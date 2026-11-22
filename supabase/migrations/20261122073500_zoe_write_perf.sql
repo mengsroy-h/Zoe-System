@@ -64,7 +64,6 @@ declare
     ids text[];
     proofs jsonb := '{}'::jsonb;
     policy jsonb := null;
-    uid_val jsonb := coalesce(to_jsonb(auth.uid()::text), 'null'::jsonb);
 begin
     if exists (
         select 1 from jsonb_object_keys(coalesce(p_ctx -> 'touched', '{}'::jsonb)) k
@@ -81,7 +80,7 @@ begin
             select d.value into policy from public.zoe_docs d where d.tenant_id = tenant and d.root = 'zoew_restore_policy' and d.key = 'shop';
         end if;
     end if;
-    return p_ctx || jsonb_build_object('restoreAuthorities', proofs, 'restorePolicy', policy, 'uid', uid_val);
+    return p_ctx || jsonb_build_object('restoreAuthorities', proofs, 'restorePolicy', policy);
 end
 $$;
 
@@ -133,473 +132,6 @@ begin
     elsif source->>'restoreAttestationId' is distinct from body->>'id' or source#>>'{restoreClaim,token}' is distinct from body->>'token'
         or source#>>'{restoreClaim,targetId}' is distinct from body->>'targetId' then raise exception 'restore-attestation-source-conflict' using errcode='42501';end if;
     return null;
-end
-$$;
-
-create or replace function private.zoe_eval(p_expr jsonb, p_ctx jsonb, p_scope jsonb) returns jsonb
-language plpgsql stable set search_path = ''
-as $$
-declare
-    kind text := p_expr ->> 't';
-    op text;
-    left_value jsonb;
-    right_value jsonb;
-    target jsonb;
-    arg jsonb;
-    value jsonb;
-    item jsonb;
-    seg text;
-    snap_path jsonb;
-    left_type text;
-    right_type text;
-    same boolean;
-    left_num numeric;
-    right_num numeric;
-    hint jsonb;
-    depth integer;
-    i integer;
-    base jsonb;
-    l_arr jsonb;
-    l_len integer;
-    fast_hit boolean := false;
-begin
-    case kind
-    when 'f03_registry_key' then
-        if p_expr <> '{"t":"f03_registry_key"}'::jsonb
-            or jsonb_typeof(p_scope -> 'loc') is distinct from 'array' then
-            return null;
-        end if;
-        if jsonb_array_length(p_scope -> 'loc') <> 2
-            or p_scope -> 'loc' ->> 0 is distinct from 'zoew_registry_releases' then
-            return null;
-        end if;
-        left_value := private.zoe_eval('{"t":"m","n":"val","o":{"t":"m","n":"child","o":{"t":"newData"},"a":[{"t":"l","v":"code"}]},"a":[]}'::jsonb, p_ctx, p_scope);
-        right_value := private.zoe_eval('{"t":"m","n":"val","o":{"t":"m","n":"child","o":{"t":"newData"},"a":[{"t":"l","v":"registryKey"}]},"a":[]}'::jsonb, p_ctx, p_scope);
-        if jsonb_typeof(left_value) is distinct from 'string' or jsonb_typeof(right_value) is distinct from 'string' then
-            return 'false'::jsonb;
-        end if;
-        return to_jsonb(length(right_value #>> '{}') > 0
-            and (right_value #>> '{}') collate "C" = private.zoe_purge_registry_key_v1(left_value #>> '{}') collate "C");
-    when 'l' then
-        return p_expr -> 'v';
-    when 'v' then
-        return p_scope -> 'vars' -> (p_expr ->> 'n');
-    when 'now' then
-        return to_jsonb((p_ctx ->> 'now')::numeric);
-    when 'auth_uid' then
-        return case when p_ctx ? 'uid' then p_ctx -> 'uid' else coalesce(to_jsonb(auth.uid()::text), 'null'::jsonb) end;
-    when 'auth_claim' then
-        if p_expr->>'n' not in ('session_id','auth_time') then return 'null'::jsonb;end if;
-        return coalesce(auth.jwt()->(p_expr->>'n'),'null'::jsonb);
-    when 'auth' then
-        return '{}'::jsonb;
-    when 'root' then
-        return jsonb_build_object('$s', 0, 'p', '[]'::jsonb);
-    when 'data' then
-        return jsonb_build_object('$s', 0, 'p', p_scope -> 'loc');
-    when 'newData' then
-        return jsonb_build_object('$s', 1, 'p', p_scope -> 'loc');
-    when 'arr' then
-        value := '[]'::jsonb;
-        for item in select e.value from jsonb_array_elements(p_expr -> 'items') e loop
-            arg := private.zoe_eval(item, p_ctx, p_scope);
-            if arg is null then
-                return null;
-            end if;
-            value := value || jsonb_build_array(arg);
-        end loop;
-        return value;
-    when '&&', '||' then
-        left_value := private.zoe_eval(p_expr -> 'l', p_ctx, p_scope);
-        if left_value is null or jsonb_typeof(left_value) <> 'boolean' then
-            return null;
-        end if;
-        if (kind = '&&' and left_value = 'false'::jsonb) or (kind = '||' and left_value = 'true'::jsonb) then
-            return left_value;
-        end if;
-        right_value := private.zoe_eval(p_expr -> 'r', p_ctx, p_scope);
-        if right_value is null or jsonb_typeof(right_value) <> 'boolean' then
-            return null;
-        end if;
-        return right_value;
-    when 'u' then
-        op := p_expr ->> 'o';
-        value := private.zoe_eval(p_expr -> 'e', p_ctx, p_scope);
-        if value is null or (jsonb_typeof(value) = 'object' and value ? '$s') then
-            return null;
-        end if;
-        if op = '!' then
-            if jsonb_typeof(value) <> 'boolean' then
-                return null;
-            end if;
-            return to_jsonb(not (value = 'true'::jsonb));
-        end if;
-        if op = '-' and jsonb_typeof(value) = 'number' then
-            return to_jsonb(-((value #>> '{}')::numeric));
-        end if;
-        return null;
-    when 'b' then
-        op := p_expr ->> 'o';
-        case p_expr -> 'l' ->> 't'
-        when 'l' then
-            left_value := p_expr -> 'l' -> 'v';
-        when 'v' then
-            left_value := p_scope -> 'vars' -> (p_expr -> 'l' ->> 'n');
-        when 'auth_uid' then
-            left_value := case when p_ctx ? 'uid' then p_ctx -> 'uid' else coalesce(to_jsonb(auth.uid()::text), 'null'::jsonb) end;
-        else
-            left_value := private.zoe_eval(p_expr -> 'l', p_ctx, p_scope);
-        end case;
-        if left_value is null then
-            return null;
-        end if;
-        case p_expr -> 'r' ->> 't'
-        when 'l' then
-            right_value := p_expr -> 'r' -> 'v';
-        when 'v' then
-            right_value := p_scope -> 'vars' -> (p_expr -> 'r' ->> 'n');
-        when 'auth_uid' then
-            right_value := case when p_ctx ? 'uid' then p_ctx -> 'uid' else coalesce(to_jsonb(auth.uid()::text), 'null'::jsonb) end;
-        else
-            right_value := private.zoe_eval(p_expr -> 'r', p_ctx, p_scope);
-        end case;
-        if right_value is null or (jsonb_typeof(left_value) = 'object' and left_value ? '$s')
-                or (jsonb_typeof(right_value) = 'object' and right_value ? '$s') then
-            return null;
-        end if;
-        left_type := jsonb_typeof(left_value);
-        right_type := jsonb_typeof(right_value);
-        if op in ('===', '==', '!==', '!=') then
-            if left_type <> right_type then
-                same := false;
-            elsif left_type in ('object', 'array') then
-                return null;
-            elsif left_type = 'number' then
-                same := (left_value #>> '{}')::numeric = (right_value #>> '{}')::numeric;
-            else
-                same := left_value = right_value;
-            end if;
-            return to_jsonb(case when op in ('===', '==') then same else not same end);
-        end if;
-        if op in ('<', '<=', '>', '>=') then
-            if left_type = 'number' and right_type = 'number' then
-                left_num := (left_value #>> '{}')::numeric;
-                right_num := (right_value #>> '{}')::numeric;
-                return to_jsonb(case op when '<' then left_num < right_num when '<=' then left_num <= right_num
-                    when '>' then left_num > right_num else left_num >= right_num end);
-            end if;
-            if left_type = 'string' and right_type = 'string' then
-                return to_jsonb(case op
-                    when '<' then (left_value #>> '{}') collate "C" < (right_value #>> '{}') collate "C"
-                    when '<=' then (left_value #>> '{}') collate "C" <= (right_value #>> '{}') collate "C"
-                    when '>' then (left_value #>> '{}') collate "C" > (right_value #>> '{}') collate "C"
-                    else (left_value #>> '{}') collate "C" >= (right_value #>> '{}') collate "C" end);
-            end if;
-            return 'false'::jsonb;
-        end if;
-        if op = '+' and left_type = 'string' and right_type = 'string' then
-            return to_jsonb((left_value #>> '{}') || (right_value #>> '{}'));
-        end if;
-        if left_type <> 'number' or right_type <> 'number' then
-            return null;
-        end if;
-        left_num := (left_value #>> '{}')::numeric;
-        right_num := (right_value #>> '{}')::numeric;
-        if op = '+' then
-            return to_jsonb(left_num::float8 + right_num::float8);
-        elsif op = '-' then
-            return to_jsonb(left_num - right_num);
-        elsif op = '*' then
-            return to_jsonb(left_num * right_num);
-        elsif op in ('/', '%') then
-            if right_num = 0 then
-                return null;
-            end if;
-            return to_jsonb(case when op = '/' then left_num / right_num else left_num % right_num end);
-        end if;
-        return null;
-    when 'p' then
-        if p_expr -> 'o' ->> 't' = 'v' then
-            value := p_scope -> 'vars' -> (p_expr -> 'o' ->> 'n');
-        else
-            value := private.zoe_eval(p_expr -> 'o', p_ctx, p_scope);
-        end if;
-        if value is null or jsonb_typeof(value) <> 'string' or p_expr ->> 'n' <> 'length' then
-            return null;
-        end if;
-        return to_jsonb(private.zoe_utf16_length(value #>> '{}'));
-    when 'm' then
-        hint := case when p_expr ? 'f' then p_expr -> 'f' when p_expr -> 'o' ? 'f' then p_expr -> 'o' -> 'f' end;
-        if hint is not null and not (p_expr ? 'f') and jsonb_typeof(p_scope -> 'loc') = 'array'
-                and jsonb_array_length(p_scope -> 'loc') >= 2 and coalesce((hint ->> 'u')::integer, 0) = 0
-                and hint ? 'l' and p_expr ->> 'n' not in ('child', 'parent')
-                and ((hint ->> 'b' = 'n' and p_scope ? 'nv') or (hint ->> 'b' = 'd' and p_scope ? 'ov')) then
-            base := case when hint ->> 'b' = 'n' then p_scope -> 'nv' else p_scope -> 'ov' end;
-            l_arr := hint -> 'l';
-            l_len := jsonb_array_length(l_arr);
-            if l_len = 0 then
-                value := base;
-            elsif l_len = 1 then
-                value := coalesce(base -> (l_arr ->> 0), 'null'::jsonb);
-            elsif l_len = 2 then
-                value := coalesce(base -> (l_arr ->> 0) -> (l_arr ->> 1), 'null'::jsonb);
-            else
-                value := coalesce(base #> array(select jsonb_array_elements_text(l_arr)), 'null'::jsonb);
-            end if;
-            fast_hit := true;
-        elsif hint is not null and jsonb_typeof(p_scope -> 'loc') = 'array' then
-            snap_path := case when hint ->> 'b' = 'r' then '[]'::jsonb else p_scope -> 'loc' end;
-            depth := coalesce((hint ->> 'u')::integer, 0);
-            if depth > jsonb_array_length(snap_path) then
-                return null;
-            end if;
-            for i in 1 .. depth loop
-                snap_path := snap_path - (jsonb_array_length(snap_path) - 1);
-            end loop;
-            if hint ? 'l' then
-                snap_path := snap_path || (hint -> 'l');
-            elsif hint ? 's' then
-                for i in 0 .. jsonb_array_length(hint -> 's') - 1 loop
-                    item := hint -> 's' -> i;
-                    if jsonb_typeof(item) = 'string' then
-                        snap_path := snap_path || item;
-                        continue;
-                    end if;
-                    arg := p_scope -> 'vars' -> (item ->> 'v');
-                    if arg is null or jsonb_typeof(arg) <> 'string' then
-                        return null;
-                    end if;
-                    seg := arg #>> '{}';
-                    if strpos(seg, '/') = 0 then
-                        if seg = '' or octet_length(seg) > 768 or seg ~ '[\]\[.#$/\x01-\x1f\x7f]' then
-                            return null;
-                        end if;
-                        snap_path := snap_path || to_jsonb(seg);
-                        continue;
-                    end if;
-                    value := snap_path;
-                    for seg in select x from unnest(string_to_array(arg #>> '{}', '/')) x loop
-                        if seg <> '' then
-                            if not private.zoe_key_ok(seg) then
-                                return null;
-                            end if;
-                            snap_path := snap_path || to_jsonb(seg);
-                        end if;
-                    end loop;
-                    if snap_path = value then
-                        return null;
-                    end if;
-                end loop;
-            end if;
-            target := jsonb_build_object('$s', case when hint ->> 'b' = 'n' then 1 else 0 end, 'p', snap_path);
-            if p_expr ? 'f' then
-                return target;
-            end if;
-        else
-            case p_expr -> 'o' ->> 't'
-            when 'newData' then
-                if p_scope ? 'nv' and p_expr ->> 'n' not in ('child', 'parent') then
-                    value := p_scope -> 'nv';
-                    fast_hit := true;
-                else
-                    target := jsonb_build_object('$s', 1, 'p', p_scope -> 'loc');
-                end if;
-            when 'data' then
-                if p_scope ? 'ov' and p_expr ->> 'n' not in ('child', 'parent') then
-                    value := p_scope -> 'ov';
-                    fast_hit := true;
-                else
-                    target := jsonb_build_object('$s', 0, 'p', p_scope -> 'loc');
-                end if;
-            when 'root' then
-                target := '{"$s":0,"p":[]}'::jsonb;
-            else
-                target := private.zoe_eval(p_expr -> 'o', p_ctx, p_scope);
-            end case;
-        end if;
-        if not fast_hit then
-            if target is null or not (jsonb_typeof(target) = 'object' and target ? '$s') then
-                return null;
-            end if;
-            if (((target ->> '$s') = '1' and p_scope ? 'nv') or ((target ->> '$s') = '0' and p_scope ? 'ov'))
-                    and target -> 'p' = p_scope -> 'loc' and p_expr ->> 'n' not in ('child', 'parent') then
-                value := case when (target ->> '$s') = '1' then p_scope -> 'nv' else p_scope -> 'ov' end;
-                fast_hit := true;
-            end if;
-        end if;
-        if fast_hit then
-            case p_expr ->> 'n'
-            when 'val' then
-                return value;
-            when 'exists' then
-                return to_jsonb(value <> 'null'::jsonb);
-            when 'isString' then
-                return to_jsonb(jsonb_typeof(value) = 'string');
-            when 'isNumber' then
-                return to_jsonb(jsonb_typeof(value) = 'number');
-            when 'isBoolean' then
-                return to_jsonb(jsonb_typeof(value) = 'boolean');
-            when 'hasChildren' then
-                if jsonb_array_length(p_expr -> 'a') = 0 then
-                    return to_jsonb(jsonb_typeof(value) = 'object');
-                end if;
-                arg := private.zoe_eval(p_expr -> 'a' -> 0, p_ctx, p_scope);
-                if arg is null or jsonb_typeof(arg) <> 'array' then
-                    return null;
-                end if;
-                for item in select e.value from jsonb_array_elements(arg) e loop
-                    if jsonb_typeof(item) <> 'string' then
-                        return null;
-                    end if;
-                end loop;
-                if jsonb_typeof(value) <> 'object' then
-                    return 'false'::jsonb;
-                end if;
-                for item in select e.value from jsonb_array_elements(arg) e loop
-                    if not value ? (item #>> '{}') then
-                        return 'false'::jsonb;
-                    end if;
-                end loop;
-                return 'true'::jsonb;
-            when 'hasChild' then
-                if p_expr -> 'a' -> 0 ->> 't' = 'l' then
-                    arg := p_expr -> 'a' -> 0 -> 'v';
-                else
-                    arg := private.zoe_eval(p_expr -> 'a' -> 0, p_ctx, p_scope);
-                end if;
-                if arg is null or jsonb_typeof(arg) <> 'string' then
-                    return null;
-                end if;
-                return to_jsonb(jsonb_typeof(value) = 'object' and value ? (arg #>> '{}'));
-            else
-                return null;
-            end case;
-        end if;
-        case p_expr ->> 'n'
-        when 'child' then
-            case p_expr -> 'a' -> 0 ->> 't'
-            when 'l' then
-                arg := p_expr -> 'a' -> 0 -> 'v';
-            when 'v' then
-                arg := p_scope -> 'vars' -> (p_expr -> 'a' -> 0 ->> 'n');
-            else
-                arg := private.zoe_eval(p_expr -> 'a' -> 0, p_ctx, p_scope);
-            end case;
-            if arg is null or jsonb_typeof(arg) <> 'string' then
-                return null;
-            end if;
-            seg := arg #>> '{}';
-            if strpos(seg, '/') = 0 then
-                if seg = '' or octet_length(seg) > 768 or seg ~ '[\]\[.#$/\x01-\x1f\x7f]' then
-                    return null;
-                end if;
-                return jsonb_build_object('$s', target -> '$s', 'p', (target -> 'p') || to_jsonb(seg));
-            end if;
-            snap_path := target -> 'p';
-            for seg in select s from unnest(string_to_array(arg #>> '{}', '/')) s loop
-                if seg <> '' then
-                    if not private.zoe_key_ok(seg) then
-                        return null;
-                    end if;
-                    snap_path := snap_path || to_jsonb(seg);
-                end if;
-            end loop;
-            if snap_path = target -> 'p' then
-                return null;
-            end if;
-            return jsonb_build_object('$s', target -> '$s', 'p', snap_path);
-        when 'parent' then
-            if jsonb_array_length(target -> 'p') = 0 then
-                return null;
-            end if;
-            return jsonb_build_object('$s', target -> '$s', 'p', (target -> 'p') - (jsonb_array_length(target -> 'p') - 1));
-        when 'val' then
-            return private.zoe_snap_val(target, p_ctx);
-        when 'exists' then
-            return to_jsonb(private.zoe_snap_exists(target, p_ctx));
-        when 'isString' then
-            if jsonb_array_length(target -> 'p') <= 1 then
-                return 'false'::jsonb;
-            end if;
-            return to_jsonb(jsonb_typeof(private.zoe_snap_val(target, p_ctx)) = 'string');
-        when 'isNumber' then
-            if jsonb_array_length(target -> 'p') <= 1 then
-                return 'false'::jsonb;
-            end if;
-            return to_jsonb(jsonb_typeof(private.zoe_snap_val(target, p_ctx)) = 'number');
-        when 'isBoolean' then
-            if jsonb_array_length(target -> 'p') <= 1 then
-                return 'false'::jsonb;
-            end if;
-            return to_jsonb(jsonb_typeof(private.zoe_snap_val(target, p_ctx)) = 'boolean');
-        when 'hasChildren' then
-            if jsonb_array_length(target -> 'p') <= 1 then
-                if jsonb_array_length(p_expr -> 'a') = 0 then
-                    return to_jsonb(private.zoe_snap_exists(target, p_ctx));
-                end if;
-                arg := private.zoe_eval(p_expr -> 'a' -> 0, p_ctx, p_scope);
-                if arg is null or jsonb_typeof(arg) <> 'array' then
-                    return null;
-                end if;
-                for item in select e.value from jsonb_array_elements(arg) e loop
-                    if jsonb_typeof(item) <> 'string' then
-                        return null;
-                    end if;
-                end loop;
-                if not private.zoe_snap_exists(target, p_ctx) then
-                    return 'false'::jsonb;
-                end if;
-                for item in select e.value from jsonb_array_elements(arg) e loop
-                    if not private.zoe_key_ok(item #>> '{}')
-                            or not private.zoe_snap_exists(jsonb_build_object('$s', target -> '$s', 'p', (target -> 'p') || item), p_ctx) then
-                        return 'false'::jsonb;
-                    end if;
-                end loop;
-                return 'true'::jsonb;
-            end if;
-            value := private.zoe_snap_val(target, p_ctx);
-            if jsonb_array_length(p_expr -> 'a') = 0 then
-                return to_jsonb(jsonb_typeof(value) = 'object');
-            end if;
-            arg := private.zoe_eval(p_expr -> 'a' -> 0, p_ctx, p_scope);
-            if arg is null or jsonb_typeof(arg) <> 'array' then
-                return null;
-            end if;
-            for item in select e.value from jsonb_array_elements(arg) e loop
-                if jsonb_typeof(item) <> 'string' then
-                    return null;
-                end if;
-            end loop;
-            if jsonb_typeof(value) <> 'object' then
-                return 'false'::jsonb;
-            end if;
-            for item in select e.value from jsonb_array_elements(arg) e loop
-                if not value ? (item #>> '{}') then
-                    return 'false'::jsonb;
-                end if;
-            end loop;
-            return 'true'::jsonb;
-        when 'hasChild' then
-            if p_expr -> 'a' -> 0 ->> 't' = 'l' then
-                arg := p_expr -> 'a' -> 0 -> 'v';
-            else
-                arg := private.zoe_eval(p_expr -> 'a' -> 0, p_ctx, p_scope);
-            end if;
-            if arg is null or jsonb_typeof(arg) <> 'string' then
-                return null;
-            end if;
-            if jsonb_array_length(target -> 'p') <= 1 then
-                return to_jsonb(private.zoe_key_ok(arg #>> '{}')
-                    and private.zoe_snap_exists(jsonb_build_object('$s', target -> '$s', 'p', (target -> 'p') || arg), p_ctx));
-            end if;
-            value := private.zoe_snap_val(target, p_ctx);
-            return to_jsonb(jsonb_typeof(value) = 'object' and value ? (arg #>> '{}'));
-        else
-            return null;
-        end case;
-    else
-        return null;
-    end case;
 end
 $$;
 
@@ -673,7 +205,7 @@ begin
         end if;
         child_path := p_path || child_key;
         if child_node ? 'v' and coalesce(private.zoe_eval(child_node -> 'v', p_ctx,
-                jsonb_build_object('vars', child_vars, 'loc', to_jsonb(child_path), 'nv', child_value)) <> 'true'::jsonb, true) then
+                jsonb_build_object('vars', child_vars, 'loc', to_jsonb(child_path))) <> 'true'::jsonb, true) then
             return false;
         end if;
         if jsonb_typeof(child_value) = 'object' and (child_node ? 'c' or child_node ? 'x')
@@ -697,22 +229,7 @@ declare
     seg text;
     scope jsonb;
     post jsonb;
-    doc_key text;
-    pre_doc jsonb;
-    post_doc jsonb;
-    ov jsonb;
-    nv jsonb;
 begin
-    if depth >= 2 then
-        doc_key := p_path[1] || '/' || p_path[2];
-        if p_path[1] <> 'zoew_restore_attestations' and (p_ctx #> array['touched', doc_key]) is not null then
-            pre_doc := coalesce(p_ctx -> 'pre' -> doc_key, 'null'::jsonb);
-            post_doc := coalesce(p_ctx -> 'post' -> doc_key, 'null'::jsonb);
-        else
-            pre_doc := private.zoe_snap_val(jsonb_build_object('$s', 0, 'p', to_jsonb(p_path[1:2])), p_ctx);
-            post_doc := private.zoe_snap_val(jsonb_build_object('$s', 1, 'p', to_jsonb(p_path[1:2])), p_ctx);
-        end if;
-    end if;
     for i in 0 .. depth loop
         if i > 0 then
             seg := p_path[i];
@@ -726,18 +243,7 @@ begin
             end if;
         end if;
         exit when node is null;
-        if i >= 2 then
-            if i = 2 then
-                ov := pre_doc;
-                nv := post_doc;
-            else
-                ov := coalesce(pre_doc #> p_path[3:i], 'null'::jsonb);
-                nv := coalesce(post_doc #> p_path[3:i], 'null'::jsonb);
-            end if;
-            scope := jsonb_build_object('vars', vars, 'loc', to_jsonb(p_path[1:i]), 'nv', nv, 'ov', ov);
-        else
-            scope := jsonb_build_object('vars', vars, 'loc', to_jsonb(p_path[1:i]));
-        end if;
+        scope := jsonb_build_object('vars', vars, 'loc', to_jsonb(p_path[1:i]));
         if not granted and node ? 'w' then
             if node -> 'w' = '{"t":"l","v":false}'::jsonb then
                 granted := false;
@@ -748,17 +254,13 @@ begin
             end if;
         end if;
         if node ? 'v' then
-            if i >= 2 then
-                if nv <> 'null'::jsonb and coalesce(private.zoe_eval(node -> 'v', p_ctx, scope) <> 'true'::jsonb, true) then
-                    return false;
-                end if;
-            elsif private.zoe_snap_exists(jsonb_build_object('$s', 1, 'p', to_jsonb(p_path[1:i])), p_ctx)
+            if private.zoe_snap_exists(jsonb_build_object('$s', 1, 'p', to_jsonb(p_path[1:i])), p_ctx)
                     and coalesce(private.zoe_eval(node -> 'v', p_ctx, scope) <> 'true'::jsonb, true) then
                 return false;
             end if;
         end if;
         if i = depth and (node ? 'c' or node ? 'x') then
-            post := case when i >= 2 then nv else private.zoe_snap_val(jsonb_build_object('$s', 1, 'p', to_jsonb(p_path)), p_ctx) end;
+            post := private.zoe_snap_val(jsonb_build_object('$s', 1, 'p', to_jsonb(p_path)), p_ctx);
             if jsonb_typeof(post) = 'object' and not private.zoe_validate_tree(node, p_path, post, vars, p_ctx) then
                 return false;
             end if;
@@ -773,7 +275,7 @@ grant execute on function private.zoe_doc_barcode_codes(jsonb) to authenticated;
 
 revoke all on function private.zoe_utf16_length(text),
     private.zoe_restore_rules_cache_v1(jsonb), private.zoe_restore_first_commit_v1(),
-    private.zoe_eval(jsonb, jsonb, jsonb), private.zoe_validate_tree(jsonb, text[], jsonb, jsonb, jsonb),
+    private.zoe_validate_tree(jsonb, text[], jsonb, jsonb, jsonb),
     private.zoe_check_location(jsonb, text[], jsonb)
     from public, anon, authenticated, service_role;
 

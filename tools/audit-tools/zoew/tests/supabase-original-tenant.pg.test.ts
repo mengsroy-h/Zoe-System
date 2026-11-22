@@ -726,14 +726,17 @@ it('C04 SQL៖ v2 RPC ACL បិទ anon និង service_role ហើយ public
 
 it('C04 minimum៖ schema និង receipt/quota/retention contract ដដែល ក្រៅពី reviewed registration · business audit · restore authority', async () => {
     expect(contractBefore).not.toBeNull(); expect(contractAfter).toEqual(contractBefore);
-    const deltaRelations = new Set(['zoe_daily_delta_heads', 'zoe_daily_delta_heads_pkey', 'zoe_daily_deltas', 'zoe_daily_deltas_pkey']);
+    const deltaRelations = new Set(['zoe_daily_delta_heads', 'zoe_daily_delta_heads_pkey', 'zoe_daily_deltas', 'zoe_daily_deltas_pkey', 'zoe_daily_deltas_tenant_doc_seq_idx']);
     const registrationRelations = new Set(['registration_protocol', 'registration_protocol_pkey']);
+    const perfIndexes = new Set(['zoe_docs_tenant_barcode_codes_idx', 'zoe_docs_tenant_tombstone_updated_idx', 'zoe_ops_tenant_created_idx']);
     const isDailyDelta = (row: any) => row.schema === 'private' && deltaRelations.has(row.name);
     const isRegistration = (row: any) => row.schema === 'private' && registrationRelations.has(row.name);
+    const isPerfIndex = (row: any) => row.schema === 'public' && row.kind === 'i' && perfIndexes.has(row.name);
     const reviewedRuntime = projectReviewedBusinessAudit(projectReviewedAttestation(contractRuntime, 'force_rls'), 'force_rls');
-    const runtimeC04Relations = reviewedRuntime.relations.filter((row: any) => !isDailyDelta(row) && !isRegistration(row));
+    const runtimeC04Relations = reviewedRuntime.relations.filter((row: any) => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row));
     expect(runtimeC04Relations).toEqual(contractAfter.relations);
     expect(contractRuntime.relations.filter(isDailyDelta).map((row: any) => row.name)).toEqual([...deltaRelations]);
+    expect(contractRuntime.relations.filter(isPerfIndex).map((row: any) => row.name)).toEqual([...perfIndexes]);
     expect(contractRuntime.relations.filter(isRegistration).map((row: any) => row.schema + '.' + row.name + ':' + row.kind).sort())
         .toEqual(['private.registration_protocol:r', 'private.registration_protocol_pkey:i']);
     expect(contractRuntime.receiptConstraints).toEqual(contractAfter.receiptConstraints);

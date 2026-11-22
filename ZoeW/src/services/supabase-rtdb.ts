@@ -486,9 +486,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const waiters = new Set();
     const dirtyRoots = new Set();
     let dirtyAll = true;
-    let writeSlotOwner = 0;
-    let writeSlotToken = 0;
-    const writeSlotWaiters: Array<() => void> = [];
+    let writeSlotTail: Promise<void> | null = null;
+    const writeSlotWakers = new Set<() => void>();
     let writeRpcInFlight = 0;
     let deferredSyncSeq = 0;
     let deferredSyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -512,28 +511,32 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         }
     };
     const wakeAllWriteSlotWaiters = () => {
-        writeSlotOwner = 0;
-        const list = writeSlotWaiters.splice(0);
+        writeSlotTail = null;
+        const list = Array.from(writeSlotWakers);
+        writeSlotWakers.clear();
         for (const wake of list) wake();
     };
     const acquireWriteSlot = async (epoch: number, admitted: () => boolean) => {
-        while (writeSlotOwner !== 0) {
-            if (closed || epoch !== sessionEpoch || !admitted()) throw new SbNetworkError('local session closed', true);
-            await new Promise<void>((resolve) => { writeSlotWaiters.push(resolve); });
-        }
+        if (closed || epoch !== sessionEpoch || !admitted()) throw new SbNetworkError('local session closed', true);
+        let wakeNext: (() => void) | null = null;
+        const next = new Promise<void>((resolve) => { wakeNext = resolve; });
+        const prev = writeSlotTail;
+        writeSlotTail = next;
+        let released = false;
+        const release = () => {
+            if (released) return;
+            released = true;
+            writeSlotWakers.delete(release);
+            if (writeSlotTail === next) writeSlotTail = null;
+            if (wakeNext) { const fn = wakeNext; wakeNext = null; fn(); }
+        };
+        writeSlotWakers.add(release);
+        if (prev) await prev;
         if (closed || epoch !== sessionEpoch || !admitted()) {
-            const next = writeSlotWaiters.shift();
-            if (next) next();
+            release();
             throw new SbNetworkError('local session closed', true);
         }
-        const token = ++writeSlotToken;
-        writeSlotOwner = token;
-        return () => {
-            if (writeSlotOwner !== token) return;
-            writeSlotOwner = 0;
-            const next = writeSlotWaiters.shift();
-            if (next) next();
-        };
+        return release;
     };
 
     const markDirty = (root) => { if (!dirtyAll) dirtyRoots.add(root); };

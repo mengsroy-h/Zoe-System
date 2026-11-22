@@ -435,7 +435,10 @@ describe('Supabase ZTO import performance & contention regressions', () => {
         const perfSql = fs.readFileSync(path.join(migDir, perfFile!), 'utf8');
         const deltaPerfSql = fs.readFileSync(path.join(migDir, deltaPerfFile!), 'utf8');
         expect(perfSql).not.toMatch(/function\s+private\.zoe_apply_engine_v1\b/i);
+        expect(perfSql).not.toMatch(/function\s+private\.zoe_eval\b/i);
+        expect(perfSql).not.toMatch(/function\s+private\.zoe_snap_val\b/i);
         expect(deltaPerfSql).not.toMatch(/function\s+private\.zoe_apply_engine_v1\b/i);
+        expect(perfSql).toContain("        if node ? 'v' then\n            if private.zoe_snap_exists(jsonb_build_object('$s', 1, 'p', to_jsonb(p_path[1:i])), p_ctx)");
         expect(perfSql).not.toContain("    docs jsonb;\nbegin\n    if tenant is null then\n        raise exception 'forbidden' using errcode = '42501';\n    end if;");
         expect(perfSql).toMatch(/create or replace function public\.zoe_find_barcode_holders\(p_code text\) returns jsonb/i);
         expect(perfSql).toMatch(/security invoker/i);

@@ -51,7 +51,7 @@
 
 ### 🔧 Rollout និងការកំណត់ដែលនៅបើក
 
-- 🧾 **Supabase ល្បឿនសរសេរ ZTO (2.50.224) — មិនទាន់អនុវត្តលើ production**៖ `20261122170000_zoe_audit_fields_perf.sql` (merge រួច) និង `20261122200000_zoe_write_timeout_perf.sql` (PR ថ្មី) ត្រូវអនុវត្តលើ Supabase ក្រោយ backup/restore rehearsal; បើ project បច្ចុប្បន្នមិនទាន់មាន SQL នៃ `20261122073500` + `073501` ត្រូវផ្ទៀង ហើយសាក canary ៣០ ➜ ១០០ ជួរ ប្រៀបធៀប 57014/500, `my_account`, Realtime auth និង audit ១:១។ កុំលុប audit rows ឬប៉ះ schema `realtime`/`supabase_migrations`។
+- 🧾 **Supabase ល្បឿនសរសេរ ZTO (SQL `20261122210000`) — មិនទាន់អនុវត្តលើ production**៖ `20261122200000_zoe_write_timeout_perf.sql` + ZoeW `2.50.224` (PR #431) អនុវត្តលើ production រួចហើយ (បំបាត់ `403` · non-heavy writes `<1s` · retry `57014`) ប៉ុន្តែ micro-benchmark ផ្ទាល់លើ Nano រកឃើញ `zoe_eval_fast` v1 យឺតជាង `zoe_eval` ២.៤៣ ដងលើ rule chain ជ្រៅ (`37.9 ms` ទល់ `15.6 ms`, depth `86–106`) ➜ បង្កើត SQL-only migration `20261122210000_zoe_eval_flat_perf.sql` (មិនប្រែ ZoeW) ត្រូវអនុវត្តក្រោយ backup/restore rehearsal ហើយសាក canary ៣០ ➜ ១០០ ជួរ ប្រៀបធៀប latency, 57014/500 និង audit ១:១។ កុំលុប audit rows ឬប៉ះ schema `realtime`/`supabase_migrations`។
 - 🔍 **ZTO Restore authority — ម្ចាស់ស្នើផ្អាក**៖ hosted Restore មិនបានរត់ ហើយមិនបន្តរហូតដល់ម្ចាស់ស្នើថ្មី។ មុនបើកប្រើ ត្រូវផ្ទៀង target និងការកំណត់ trusted authority តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន), full DB/private-state backup ដែលសាក restore បាន និង quiesced import។ Local emulator/PostgreSQL PASS មិនបញ្ជាក់ hosted readiness ទេ។
 - 🧾 **Firebase Business rules និងឧបករណ៍**៖ ផ្ទៀង dry-run/Publish artifact `firebase-database.rules.min.json` លើ project អាជីវកម្មពិត; service account ដែលមានផ្ទៀងបានតែ License Project ហើយ Business projects ឆ្លើយ PERMISSION_DENIED។ Update គ្រប់ tab/PWA/APK ជាក្រុមក្រោយ drain confirmed writes និង backup ដែលម្ចាស់រៀបចំ។ Supabase project ផ្សេងពី «ZoeW» ត្រូវផ្ទៀង migrations ដាច់ដោយឡែក។
 - 🔍 **License cutover**៖ ផ្ទេរគ្រប់ Key/ឧបករណ៍ និងផ្ទៀង signed receipt ជាមួយ Server រួចបិទ legacy ដោយ `legacyProtocolEnabled:false`។ APK gate រក្សាតាមការសម្រេចម្ចាស់គម្រោង; មិនទាន់មានភស្តុតាងបញ្ចប់ការផ្ទេរទាំងអស់។
@@ -2286,6 +2286,17 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-22 · វាស់ផ្ទាល់លើ Supabase Nano រកឃើញ `zoe_eval_fast` v1 យឺត ២.៤៣ ដងលើ rule chain ជ្រៅ (`20261122210000_zoe_eval_flat_perf.sql` · SQL-only)
+
+- **ភស្តុតាងវាស់ផ្ទាល់លើ production (`hxcvrugautxohvubwufk.supabase.co` ក្រោយ merge PR #431)**៖
+  - `public.zoe_docs` សរុបមានតែ `249` ជួរ (`75 KB`, ឯកសារធំបំផុត `1.7 KB`) · `private.zoe_rules()` `0.0 ms` · `zoe_audit_summary_v1` `8.0 ms` · `zoe_canon` `7.3 ms` · `4` doc upserts + `4` audit triggers ក្នុង `finalize` សរុប `10.2 ms`។
+  - ទោះយ៉ាងណា `zoe_write_v2` នៅប្រើ `2.12s–6.59s` លើ `zoew_scan_operations`/`zoew_scan_history_cod_dod`/`zoew_recently_deleted_cod_dod` ហើយ micro-benchmark លើ rule `zoew_scan_operations.$scanId.w` (`finalize` fail-early) បង្ហាញថា `zoe_eval_fast` v1 ប្រើ **`37.9 ms`** ធៀបនឹង `zoe_eval` ដើម **`15.6 ms`** (**យឺតជាង ២.៤៣ ដង** — បដិសេធសម្មតិកម្មថា iterative `st_expr jsonb[]` លឿនជាង recursion គ្រប់ករណី!)។
+- **មូលហេតុឫសគល់**៖ `rtdb-rules.mjs` បង្កើត binary left-recursive `&&`/`||` chain ជ្រៅដល់ `86` (`zoew_scan_operations.$scanId.w` `78 KB`), `106` (`zoew_scan_history_cod_dod.$itemId.w` `186 KB`), `121` (`pricePending.v` `251 KB`), `71` (`zoew_recently_deleted_cod_dod.$itemId.w` `61 KB`)។ ក្នុង PL/pgSQL ការសរសេរ `st_expr[top] := cur -> 'l'` ធ្វើឱ្យ Postgres `memcpy` array `st_expr` ទាំងមូល (`2.45 MB` នៅជម្រៅ `86`) រាល់ការ push (`O(D^2)` byte copy) ហើយ `st_expr` មិនរួញវិញក្រោយ `top := top - 1` ទេ។
+- **ការកែ SQL-only (`supabase/migrations/20261122210000_zoe_eval_flat_perf.sql` · ZoeW នៅ `2.50.224`)**៖
+  - បន្ថែម `private.zoe_flatten_expr_v1` + `private.zoe_flatten_rules_v1` + ផលិត `private.zoe_rules_orig_root_v1(text)` និង `private.zoe_rules_flat_root_v1(text)` ពេល migrate ដោយបំបែក `&&`/`||` chain ទៅជា N-ary flat `{"t":"and","a":[...]}` / `{"t":"or","a":[...]}` និងបង្រួម `m` ដែលមាន `f` hint ទៅ `mf`/`f` (កាត់ទំហំ rules `1,008 KB` ➜ `605 KB` · ជម្រៅ `86–121` ➜ `6–9` · `maxBinR = 0` · `maxStVal <= 291 B` · រក្សា exact AST ទាំង ៤ របស់ `zoe_validate_tree` ១០០%)។ `zoe_check_location` ប្តូរទៅ `flat_node` តែពេល `node = private.zoe_rules_orig_root_v1(seg)` ដូចគ្នាទាំងស្រុង (ធានា fallback ស្វ័យប្រវត្តិបើ rules ប្រែ)។
+  - សរសេរ `private.zoe_eval_fast` ថ្មីជា zero-bloat CEK machine ដោយដាក់ `cur_arr` ក្នុង scalar + `arr_s1..arr_s8` (មិន copy `jsonb[]` ធំ), cache `loc_pre`/`loc_post` លើឯកសារបច្ចុប្បន្ន, និងរក្សា `ext_cache` + exact mutation anchors + `do $flat_parity$` self-check។
+- **ការវាស់ fail-first និងអ្នកយាម**៖ បន្ថែមតេស្ត #8 ក្នុង `tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` (មុនកែ RED 10/11 ➜ ក្រោយកែ PASS 11/11) · អាប់ដេត `EXPECT_PRIVATE_EXEC` (`tools/audit-tools/supabase-rls-test.js`) និង `repository-file-coverage.json` · ផ្ទៀង PostgreSQL 17 ពិត + RTDB Emulator តាម GitHub Actions CI (**មិនទាន់អនុវត្ត ឬវាស់លើ Supabase hosted ពិតទេ** — ត្រូវ re-run micro-benchmark ក្រោយម្ចាស់ merge)។
 
 ### 2026-11-22 · បន្ទុក CPU 93% Supabase ពេលបញ្ចូលបញ្ជី ZTO (Client + SQL · 2.50.223)
 

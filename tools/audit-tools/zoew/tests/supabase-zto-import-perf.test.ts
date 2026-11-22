@@ -650,4 +650,65 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                 'fast-path AST matches compiled rules: ' + JSON.stringify(expected).slice(0, 80)).toBe(true);
         }
     });
+
+    it('8. SQL flattened CEK evaluator migration eliminates O(D^2) stack copies, pre-flattens heavy roots safely, and keeps all mutation/RLS anchors', () => {
+        const migDir = path.join(REPO, 'supabase', 'migrations');
+        const files = fs.readdirSync(migDir).filter((f) => /^\d{14}_[a-z0-9_]+\.sql$/.test(f)).sort();
+        const flatPerfFile = files.find((f) => f.endsWith('_zoe_eval_flat_perf.sql'));
+        expect(flatPerfFile, 'append-only flat eval perf migration exists').toBeTruthy();
+        expect(flatPerfFile! > '20261122200000_zoe_write_timeout_perf.sql').toBe(true);
+
+        const flatSql = fs.readFileSync(path.join(migDir, flatPerfFile!), 'utf8');
+        expect(flatSql, 'no SQL comments in migration').not.toMatch(/--|\/\*/);
+        expect(flatSql, 'no auth.jwt() read in new migration').not.toMatch(/auth\.jwt\s*\(/i);
+        expect(flatSql, 'never redefines SHA-256 pinned zoe_apply_engine_v1').not.toMatch(/function\s+private\.zoe_apply_engine_v1\b/i);
+        expect(flatSql, 'never redefines SHA-256 pinned zoe_eval').not.toMatch(/function\s+private\.zoe_eval\(/i);
+        expect(flatSql, 'never redefines SHA-256 pinned zoe_snap_val').not.toMatch(/function\s+private\.zoe_snap_val\b/i);
+        expect(flatSql, 'never redefines SHA-256 pinned zoe_admin_export').not.toMatch(/function\s+public\.zoe_admin_export\b/i);
+        expect(flatSql, 'never redefines zoe_audit_fields_v1').not.toMatch(/function\s+private\.zoe_audit_fields_v1\b/i);
+        expect(flatSql, 'never redefines private.zoe_rules()').not.toMatch(/function\s+private\.zoe_rules\s*\(/i);
+
+        expect(flatSql).toMatch(/create or replace function private\.zoe_flatten_expr_v1\(p_expr jsonb, p_slim boolean default false\) returns jsonb/i);
+        expect(flatSql).toMatch(/create or replace function private\.zoe_flatten_rules_v1\(p_node jsonb\) returns jsonb/i);
+        expect(flatSql).toMatch(/create or replace function private\.zoe_rules_orig_root_v1\(p_root text\) returns jsonb/i);
+        expect(flatSql).toMatch(/create or replace function private\.zoe_rules_flat_root_v1\(p_root text\) returns jsonb/i);
+        expect(flatSql).toMatch(/create or replace function private\.zoe_eval_fast\(p_expr jsonb, p_ctx jsonb, p_scope jsonb\) returns jsonb/i);
+        expect(flatSql).toMatch(/create or replace function private\.zoe_check_location\(p_rules jsonb, p_path text\[\], p_ctx jsonb\) returns boolean/i);
+
+        // Zero-bloat CEK evaluator must NOT use st_expr jsonb[] parent stack or copy cur -> 'l' onto a jsonb[] stack.
+        expect(flatSql).not.toContain('st_expr jsonb[]');
+        expect(flatSql).toContain("when 'and', 'or' then");
+        expect(flatSql).toContain("when 'f' then");
+        expect(flatSql).toContain("when 'mf' then");
+        expect(flatSql).toContain('cur_arr jsonb');
+        expect(flatSql).toContain('arr_s1 jsonb');
+
+        // Exact mutation anchors must appear once each in the updated functions.
+        const tenantAnchor = '    where z.tenant_id = tenant and z.root = snap_path[1] and z.key = snap_path[2];';
+        expect(flatSql.split(tenantAnchor).length).toBe(2);
+        const ancestorValidateAnchor = "        if node ? 'v' then\n            if private.zoe_snap_exists(jsonb_build_object('$s', 1, 'p', to_jsonb(p_path[1:i])), p_ctx)";
+        expect(flatSql.split(ancestorValidateAnchor).length).toBe(2);
+        const childValidateAnchor = "        if i = depth and (node ? 'c' or node ? 'x') then";
+        expect(flatSql.split(childValidateAnchor).length).toBe(2);
+        expect(flatSql).toContain("starts_with(p_path[1], 'zoew_')");
+        expect(flatSql).toContain('private.zoe_rules_flat_root_v1(seg)');
+        expect(flatSql).toContain('private.zoe_rules_orig_root_v1(seg)');
+
+        // Migration self-check must verify flat parity without touching zoe_canon or untouched zoe_docs.
+        expect(flatSql).toContain('do $flat_parity$');
+        expect(flatSql).not.toContain('private.zoe_canon(');
+
+        // Explicit revokes + RLS allowlist for all 4 new private functions.
+        expect(flatSql).toMatch(/revoke all on function private\.zoe_flatten_expr_v1\(jsonb, boolean\)/i);
+        expect(flatSql).toContain('private.zoe_flatten_rules_v1(jsonb)');
+        expect(flatSql).toContain('private.zoe_rules_orig_root_v1(text)');
+        expect(flatSql).toContain('private.zoe_rules_flat_root_v1(text)');
+        expect(flatSql).toContain('private.zoe_eval_fast(jsonb, jsonb, jsonb)');
+        expect(flatSql).toContain('private.zoe_check_location(jsonb, text[], jsonb)');
+
+        const rlsTestText = fs.readFileSync(path.join(REPO, 'tools', 'audit-tools', 'supabase-rls-test.js'), 'utf8');
+        for (const fnName of ['zoe_flatten_expr_v1', 'zoe_flatten_rules_v1', 'zoe_rules_orig_root_v1', 'zoe_rules_flat_root_v1']) {
+            expect(rlsTestText, fnName + ' listed in EXPECT_PRIVATE_EXEC').toContain(fnName + ': []');
+        }
+    });
 });

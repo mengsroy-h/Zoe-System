@@ -469,15 +469,18 @@ async function main() {
         const afterCatalog = await catalog();
         catalogEvidence = { before: beforeCatalog, after: afterCatalog,
             existingResetTables: beforeCatalog.relations.filter(row => row.kind === 'r' && row.name.includes('reset')).map(row => row.schema + '.' + row.name) };
-        const deltaRelations = new Set(['zoe_daily_delta_heads', 'zoe_daily_delta_heads_pkey', 'zoe_daily_deltas', 'zoe_daily_deltas_pkey']);
+        const deltaRelations = new Set(['zoe_daily_delta_heads', 'zoe_daily_delta_heads_pkey', 'zoe_daily_deltas', 'zoe_daily_deltas_pkey', 'zoe_daily_deltas_tenant_doc_seq_idx']);
         const registrationRelations = new Set(['registration_protocol', 'registration_protocol_pkey']);
+        const perfIndexes = new Set(['zoe_docs_tenant_tombstone_updated_idx', 'zoe_ops_tenant_created_idx', 'zoe_docs_tenant_barcode_codes_idx']);
         const isDailyDelta = row => row.schema === 'private' && deltaRelations.has(row.name);
         const isRegistration = row => row.schema === 'private' && registrationRelations.has(row.name);
+        const isPerfIndex = row => row.schema === 'public' && perfIndexes.has(row.name) && row.kind === 'i';
         const reviewedAuditCatalog = projectReviewedBusinessAudit(projectReviewedAttestation(afterCatalog, 'forced_rls', true), 'forced_rls', true);
-        const withoutReviewedAdditions = { ...reviewedAuditCatalog, relations: reviewedAuditCatalog.relations.filter(row => !isDailyDelta(row) && !isRegistration(row)) };
+        const withoutReviewedAdditions = { ...reviewedAuditCatalog, relations: reviewedAuditCatalog.relations.filter(row => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row)) };
         check('no new reset persistence tables or lifetime quota namespace', beforeCatalog !== null
             && isDeepStrictEqual(withoutReviewedAdditions, beforeCatalog)
             && isDeepStrictEqual(afterCatalog.relations.filter(isDailyDelta).map(row => row.name), [...deltaRelations])
+            && isDeepStrictEqual(afterCatalog.relations.filter(isPerfIndex).map(row => row.name).sort(), [...perfIndexes].sort())
             && isDeepStrictEqual(afterCatalog.relations.filter(isRegistration).map(row => row.schema + '.' + row.name + ':' + row.kind).sort(), ['private.registration_protocol:r', 'private.registration_protocol_pkey:i'])
             && catalogEvidence.existingResetTables.includes('public.member_reset_codes'), catalogEvidence);
         // F09 native-day composition regression begin.

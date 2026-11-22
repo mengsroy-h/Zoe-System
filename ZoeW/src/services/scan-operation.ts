@@ -113,6 +113,16 @@ async function readOperationNode(handle: PendingScanHandle, operation: ScanOpera
     return value;
 }
 
+async function readOperationBarcodeRoots(handle: PendingScanHandle, operation: ScanOperation) {
+    if (!operationCurrent(handle, operation)) throw new Error('Scan operation owner changed');
+    if (typeof handle.sdk.findBarcodeHolders === 'function') {
+        const found = await dbOp(handle.sdk.findBarcodeHolders(handle.db, operation.code));
+        if (!operationCurrent(handle, operation)) throw new Error('Scan operation owner changed');
+        if (Array.isArray(found) && found.length === 2) return found;
+    }
+    return await Promise.all(['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'].map(path => readOperationNode(handle, operation, path)));
+}
+
 function scanHeld(handle: PendingScanHandle, definitive = true) {
     attemptOutcomes.set(handle.record.id, definitive ? 'held' : 'retry');
     try { notePendingScan(handle, 'hold'); } catch (e) {}
@@ -175,7 +185,7 @@ async function completeImportCollected(handle: PendingScanHandle, operation: Sca
             const ownCodes = barcodeEntriesOf(target?.barcodes).filter(entry => entry.barcode?.code === operation.code);
             if (ownCodes.length) return ownCodes.length === 1 && validHolder(target, ownCodes[0].barcode, operation.targetId)
                 ? { id: operation.targetId, item: target, barcode: ownCodes[0].barcode, trash: false } : null;
-            const values = await Promise.all(roots.map(root => readOperationNode(handle, operation, root)));
+            const values = await readOperationBarcodeRoots(handle, operation);
             const holders = values.flatMap((root, index) => Object.entries(root || {}).flatMap(([id, item]: [string, any]) =>
                 barcodeEntriesOf(item?.barcodes).filter(entry => entry.barcode?.code === operation.code)
                     .map(entry => ({ id, item, barcode: entry.barcode, trash: index === 1 }))));
@@ -243,7 +253,7 @@ async function finishCommittedScan(handle: PendingScanHandle, operation: ScanOpe
         if (first) showToast(`⚠️ (${operation.code}) បានផ្ទៀងការរក្សាទុក និងប្រាក់រួច។ ភស្តុតាង ZTO ចាស់ហួសរយៈរក្សា — ត្រូវពិនិត្យស្ថានភាព ZTO ថ្មី។`);
         return liveImportCollected.has(handle) || await completeImportCollected(handle, operation, false);
     }
-    const roots = await Promise.all(['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'].map(path => readOperationNode(handle, operation, path)));
+    const roots = await readOperationBarcodeRoots(handle, operation);
     const holders = roots.flatMap(root => Object.values(root || {}).flatMap((item: any) => barcodeEntriesOf(item?.barcodes)
         .filter(({ barcode }) => barcode?.code === operation.code).map(({ barcode }) => ({ item, barcode }))));
     if (holders.length !== 1) return scanHeld(handle);

@@ -5686,6 +5686,15 @@
     },
     "tools/audit-tools/zoew/tests/deep-audit-matrix-and-scale.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "supabase/migrations/20261122073500_zoe_write_perf.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261122073501_zoe_daily_delta_perf.sql": {
+      "policy": "supabase-db"
+    },
+    "tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

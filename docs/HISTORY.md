@@ -51,7 +51,7 @@
 
 ### 🔧 Rollout និងការកំណត់ដែលនៅបើក
 
-- 🧾 **Supabase ល្បឿនសរសេរ ZTO (SQL `20261122210000`) — មិនទាន់អនុវត្តលើ production**៖ `20261122200000_zoe_write_timeout_perf.sql` + ZoeW `2.50.224` (PR #431) អនុវត្តលើ production រួចហើយ (បំបាត់ `403` · non-heavy writes `<1s` · retry `57014`) ប៉ុន្តែ micro-benchmark ផ្ទាល់លើ Nano រកឃើញ `zoe_eval_fast` v1 យឺតជាង `zoe_eval` ២.៤៣ ដងលើ rule chain ជ្រៅ (`37.9 ms` ទល់ `15.6 ms`, depth `86–106`) ➜ បង្កើត SQL-only migration `20261122210000_zoe_eval_flat_perf.sql` (មិនប្រែ ZoeW) ត្រូវអនុវត្តក្រោយ backup/restore rehearsal ហើយសាក canary ៣០ ➜ ១០០ ជួរ ប្រៀបធៀប latency, 57014/500 និង audit ១:១។ កុំលុប audit rows ឬប៉ះ schema `realtime`/`supabase_migrations`។
+- 🧾 **Supabase បញ្ចូលបញ្ជី ZTO ១០០ កញ្ចប់ (ZoeW `2.50.225`) — មិនទាន់ deploy លើ production**៖ SQL `20261122210000_zoe_eval_flat_perf.sql` (PR #432) អនុវត្តលើ production រួចហើយ (`flat_active=true` · `flat_op_ms=0.92 ms` ធៀប `37.9 ms` = ៤១ ដងលឿនជាងមុន · `zoe_write_v2` មធ្យម Δ ធ្លាក់ពី `499.3 ms` ➜ `82.2 ms`)។ កំណែ client `2.50.225` (តាមសំណើជម្រើស ខ របស់ម្ចាស់គម្រោង) រង់ចាំ merge/deploy រួចសាកបញ្ចូល ១០០ កញ្ចប់ពិត ផ្ទៀងថា ១០០/១០០ ជោគជ័យ គ្មាន stall 15s និងកាត់ចំនួន request/CPU។ កុំលុប audit rows ឬប៉ះ schema `realtime`/`supabase_migrations`។
 - 🔍 **ZTO Restore authority — ម្ចាស់ស្នើផ្អាក**៖ hosted Restore មិនបានរត់ ហើយមិនបន្តរហូតដល់ម្ចាស់ស្នើថ្មី។ មុនបើកប្រើ ត្រូវផ្ទៀង target និងការកំណត់ trusted authority តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន), full DB/private-state backup ដែលសាក restore បាន និង quiesced import។ Local emulator/PostgreSQL PASS មិនបញ្ជាក់ hosted readiness ទេ។
 - 🧾 **Firebase Business rules និងឧបករណ៍**៖ ផ្ទៀង dry-run/Publish artifact `firebase-database.rules.min.json` លើ project អាជីវកម្មពិត; service account ដែលមានផ្ទៀងបានតែ License Project ហើយ Business projects ឆ្លើយ PERMISSION_DENIED។ Update គ្រប់ tab/PWA/APK ជាក្រុមក្រោយ drain confirmed writes និង backup ដែលម្ចាស់រៀបចំ។ Supabase project ផ្សេងពី «ZoeW» ត្រូវផ្ទៀង migrations ដាច់ដោយឡែក។
 - 🔍 **License cutover**៖ ផ្ទេរគ្រប់ Key/ឧបករណ៍ និងផ្ទៀង signed receipt ជាមួយ Server រួចបិទ legacy ដោយ `legacyProtocolEnabled:false`។ APK gate រក្សាតាមការសម្រេចម្ចាស់គម្រោង; មិនទាន់មានភស្តុតាងបញ្ចប់ការផ្ទេរទាំងអស់។
@@ -81,6 +81,14 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### [2.50.225] — 2026-11-22 · បញ្ចូលបញ្ជី ZTO លើ Supabase តាមលំដាប់ និងផ្អាកការសម្អាតស្វ័យប្រវត្តិពេលកំពុងបញ្ចូល
+
+**ZoeW** (`zoew-v488` ➜ `zoew-v489`)។ ⛔ **ZoeKeyGen មិនប្រែ**។
+- **ZTO List Import លើ Supabase (`src/features/zto-list-sync.ts` · តំបន់ ZTO LOCK តាមការអនុញ្ញាតផ្ទាល់របស់ម្ចាស់គម្រោងជម្រើស ខ)**៖ លើ backend Supabase (`fb.__supabase === true`) `importZtoListRows()` រត់ `1` worker តាមលំដាប់ (ជំនួស ៤ lane ស្របគ្នាដែលបុក CAS លើឯកសារខែ/ថ្ងៃតែមួយនៅពីក្រោយ write gate តែមួយ) និងប្រើ `rowTimeoutMs = 30000ms` ជំនួស `15000ms` ដើម្បីកុំឱ្យការសរសេរយឺតធម្មតាបង្ក `stalled` ឈប់កណ្ដាលទីនៅកញ្ចប់ ៦០–៧០/១០០ · ពេលបញ្ចប់ (`finally` ទាំង `runZtoListSyncPreview` និង `importZtoListRows`) ដោះសោ `ztoListSyncInFlight = false` ហើយដាស់ `debouncedRenderAfterHistorySync()`។ Firebase មិនប្រែ (`4` workers · `15000ms` ដដែល)។
+- **ផ្អាកការសម្អាតស្វ័យប្រវត្តិពេលកំពុង Sync ZTO (`src/services/network.ts` · `src/domain/cleanup.ts`)**៖ `debouncedRenderAfterHistorySync`, `scheduleCleanupSweepContinuation` និង `runScheduledCleanup` ផ្អាក `runAutomaticCleanupRules` + background recovery sweeps ខណៈ `ztoState.ztoListSyncInFlight === true` ដើម្បីកុំឱ្យ batch សម្អាត ៨ កញ្ចប់រត់ដណ្ដើមជួរសរសេរ និងរុញកញ្ចប់ born-closed ចូលធុងសំរាមមុន `completeImportCollected` បញ្ចប់ · លើ Supabase (`fb.__supabase === true`) `runAutomaticCleanupRules(sweepLimit)` កំណត់ពិដាន batch ត្រឹម `<= 2` ដើម្បីកាត់បន្ថយការប៉ះ CAS ក្រោយបញ្ចូលចប់។
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ក្រោយអនុវត្ត SQL `20261122210000_zoe_eval_flat_perf.sql` ម្ចាស់គម្រោងរាយការណ៍ថាគ្មាន HTTP 500 ទេ ប៉ុន្តែបញ្ចូល ១០០ កញ្ចប់ជាប់នៅ ៦០–៧០ កញ្ចប់ដោយមាន request ជិត `10,000` (`+2,020` `zoe_write_v2` · `+7,244` `zoe_read` · `+651` `zoe_find_barcode_holders`)។ ការកែនេះបំបាត់ការប៉ះ CAS ពី ៤ worker + ៨ cleanup sweep ស្របគ្នា និងការផុត timeout 15s ក្នុងជួររង់ចាំ។ អ្នកយាម៖ បន្ថែមតេស្ត #9–#11 ក្នុង `tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` (fail-first RED 3/3 ➜ ក្រោយកែ PASS 14/14) · repin ZTO LOCK SHA-256 ថ្មីរបស់ `src/features/zto-list-sync.ts` (`9b46bd749c26329c792576de4694631da4835af347c05350f3a5f6fe918bd544`) ក្នុង `tools/audit-tools/zoew/tests/zto-lock.test.ts` តាមការអនុញ្ញាតផ្ទាល់របស់ម្ចាស់គម្រោង · ផ្ទៀង `zto-list-sync-test`, `zto-signed-sync`, `cleanup-sweep-batch`, `born-closed-public-baseline` និង CI ពេញលេញ (**មិនទាន់ផ្ទៀង ១០០ កញ្ចប់លើ production ពិតក្រោយ deploy ទេ**)។ សកម្មភាពដោយដៃ៖ ក្រោយម្ចាស់អនុញ្ញាត merge ត្រូវ deploy ZoeW `2.50.225` (SQL `20261122210000` អនុវត្តលើ production រួចហើយ · គ្មាន migration SQL ថ្មីទេ)។
 
 ### [2.50.224] — 2026-11-22 · បំបាត់ `57014` statement timeout លើ Supabase ពេលបញ្ចូលបញ្ជី ZTO (SQL + Client)
 
@@ -2286,6 +2294,21 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-22 · វាស់ផ្ទាល់ក្រោយ SQL `20261122210000` + កែ Client ឈប់ ៦០–៧០/១០០ និង ~10,000 requests (ZoeW `2.50.225`)
+
+- **ភស្តុតាងវាស់ផ្ទាល់លើ Supabase Nano production (`hxcvrugautxohvubwufk.supabase.co` ក្រោយ merge PR #432)**៖
+  - Micro-benchmark `20261122210000_zoe_eval_flat_perf.sql`៖ `flat_active = true` · `flat_op_ms` ធ្លាក់ពី **`37.9 ms`** (`zoe_eval_fast` v1) មក **`0.92 ms`** (**៤១ ដងលឿនជាងមុន**) · `flat_hist_ms` ធ្លាក់ពី **`2.1 ms`** មក **`0.03 ms`** (**៧០ ដងលឿនជាងមុន**)។
+  - តួលេខ Δ `pg_stat_statements` លើ `+2,020` `zoe_write_v2` / `+7,244` `zoe_read` / `+651` `zoe_find_barcode_holders` ថ្មី៖ `zoe_write_v2` មធ្យមធ្លាក់ពី `499.3 ms` ➜ **`82.2 ms`** (**៦.១ ដង**) · `zoe_read` `17.2 ms` ➜ **`3.2 ms`** (**៥.៤ ដង**) · `zoe_find_barcode_holders` `24.7 ms` ➜ **`12.4 ms`** (**២.០ ដង**) · `pg_stat_activity` ទំនេរ `0` query អ្នកប្រើ។
+- **មូលហេតុឫសគល់នៃ ~10,000 requests និងការឈប់នៅ ៦០–៧០/១០០ ដោយគ្មាន HTTP 500**៖
+  - ម្ចាស់គម្រោងរាយការណ៍ថា DevTools គ្មាន HTTP 500 តែ ១០០ កញ្ចប់ជោគជ័យតែ ៦០–៧០ ដោយមាន request ជិត `10,000` ហើយជ្រើសរើស **ជម្រើស ខ** (អនុញ្ញាតកែ ZTO LOCK `src/features/zto-list-sync.ts`)។
+  - (១) `importZtoListRows` រត់ `ZTO_LIST_IMPORT_CONCURRENCY = 4` lane ស្របគ្នា ខណៈ `monthlyRootMutation` រំលង queue លើ Supabase និង `supabase-rtdb` មាន write gate តែ `1` slot ➜ ៤ worker បុក CAS លើ `zoew_monthly_revenue_cod_dod` / `zoew_daily_pickup_cod_dod` និងរង់ចាំជួរលើស `15000ms` (`stalled = true`)។
+  - (២) `debouncedRenderAfterHistorySync` (120ms) + `runScheduledCleanup` រត់ `runAutomaticCleanupRules(CLEANUP_SWEEP_BATCH = 8)` និង background recovery sweeps ព្រមគ្នាខណៈ `ztoListSyncInFlight === true` ➜ បន្ថែម ៨ writer ដណ្ដើមជួរ និងរុញកញ្ចប់ born-closed ចូលធុងសំរាមមុន `completeImportCollected` បញ្ចប់ (បង្ខំឱ្យហៅ `zoe_find_barcode_holders` ដល់ ៣ ដងបន្ថែមក្នុងមួយកញ្ចប់)។
+- **ការកែ និងការវាស់ fail-first (`tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` #9–#11 · RED 3/3 ➜ PASS 14/14)**៖
+  - Test #9៖ មុនកែ `maxActiveScanOps = 3` ➜ ក្រោយកែ `maxActiveScanOps = 1` · `casConflicts = 0` លើ ៨ ជួរ born-closed លើ Supabase (Firebase នៅ `4` lane ដដែល)។
+  - Test #10៖ មុនកែ `cleanupInFlight.size = 6` ខណៈ `ztoListSyncInFlight = true` ➜ ក្រោយកែ `0` ពេលកំពុង sync ហើយដំណើរការវិញក្រោយចប់ដោយកំណត់ batch Supabase `<= 2`។
+  - Test #11៖ មុនកែការសរសេរយឺត `18s` ជាប់ timeout `15s` (`totalCount = undefined`) ➜ ក្រោយកែ `rowTimeoutMs = 30000ms` លើ Supabase បញ្ចប់គ្រប់ ២/២ ជួរ (Firebase នៅ `15000ms` ដដែល)។
+  - Repin ZTO LOCK SHA-256 ថ្មីរបស់ `src/features/zto-list-sync.ts` (`9b46bd749c26329c792576de4694631da4835af347c05350f3a5f6fe918bd544`) ក្នុង `tools/audit-tools/zoew/tests/zto-lock.test.ts`។
 
 ### 2026-11-22 · វាស់ផ្ទាល់លើ Supabase Nano រកឃើញ `zoe_eval_fast` v1 យឺត ២.៤៣ ដងលើ rule chain ជ្រៅ (`20261122210000_zoe_eval_flat_perf.sql` · SQL-only)
 

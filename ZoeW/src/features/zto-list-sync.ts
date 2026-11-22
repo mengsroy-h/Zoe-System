@@ -1,7 +1,7 @@
 import { viewState } from '../core/view-state';
 import { ztoListGroupModel } from '../app/components/zto/model';
 import { fieldValue, setFieldValue } from '../app/refs';
-import { dataState, ztoState } from '../core/state';
+import { dataState, firebaseState, ztoState } from '../core/state';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
@@ -26,7 +26,7 @@ import { cancelScanOperation, finishScanImportCollected, importPickupEpoch } fro
 import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked } from './zto-status';
 import { removeReturnedZtoBarcodes, ztoReturnedTargets } from './zto-returned';
 import { anyDbListenerViewIsStale } from '../services/db-listeners';
-import { armLateWrite, fetchWithTimeout, withTimeout } from '../services/network';
+import { armLateWrite, debouncedRenderAfterHistorySync, fetchWithTimeout, withTimeout } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
@@ -1198,7 +1198,10 @@ export async function runZtoListSyncPreview() {
             showToast('⚠️ ទាញបញ្ជីពី ZTO មិនបាន — សូមសាកម្ដងទៀត');
         }
     } finally {
-        if (session.ownsLock()) ztoState.ztoListSyncInFlight = false;
+        if (session.ownsLock()) {
+            ztoState.ztoListSyncInFlight = false;
+            if (session.current() && typeof debouncedRenderAfterHistorySync === 'function') debouncedRenderAfterHistorySync();
+        }
         if (session.current() && lookupApiIsPalm(cfg)) refreshZtoPalmSession();
     }
 }
@@ -1312,6 +1315,8 @@ export async function importZtoListRows() {
         let started = 0;
         let finished = 0;
         let stop = false;
+        const serializedBackend = typeof firebaseState.fb === 'object' && !!firebaseState.fb && firebaseState.fb.__supabase === true;
+        const rowTimeoutMs = serializedBackend ? 30000 : 15000;
         const runRow = async (row) => {
             if (!session.current() || !importClock.current()) return 'lost';
             if (isBarcodeAlreadyUsed(row.barcode)) return 'next';
@@ -1342,7 +1347,7 @@ export async function importZtoListRows() {
             const claimPromise = claimBarcodeInRegistry(row.barcode, scanEvidence);
             let claim = 'unknown';
             try {
-                claim = await withTimeout(claimPromise, 15000,
+                claim = await withTimeout(claimPromise, rowTimeoutMs,
                     'Barcode claim timed out');
             } catch (e) {
                 if (session.current()) releaseLateBarcodeClaim(claimPromise, row.barcode, scanEvidence);
@@ -1370,7 +1375,7 @@ export async function importZtoListRows() {
             const closedStampMs = row.closedAtZto === true ? getServerNow() : 0;
             const savePromise = addOrUpdateEntry(row.barcode, row.phone, row.cod, row.dod, 'N/A', scanEvidence.record.createdAt, closedStampMs, scanEvidence);
             try {
-                const status = await withTimeout(savePromise, 15000, 'Save timed out');
+                const status = await withTimeout(savePromise, rowTimeoutMs, 'Save timed out');
                 if (!session.current()) return 'lost';
                 if (status === true || status === false) {
                     saved++;
@@ -1423,8 +1428,12 @@ export async function importZtoListRows() {
             }
         };
         if (queue.length) setZtoListSyncNote('⏳ កំពុងបញ្ចូល 0/' + queue.length + '...');
+        const workerLimit = serializedBackend ? 1 : ZTO_LIST_IMPORT_CONCURRENCY;
         const workers = [];
-        for (let w = 0; w < ZTO_LIST_IMPORT_CONCURRENCY && w < lanes.length; w++) workers.push(worker());
+        for (let w = 0; w < ZTO_LIST_IMPORT_CONCURRENCY && w < lanes.length; w++) {
+            if (w >= workerLimit) break;
+            workers.push(worker());
+        }
         await Promise.all(workers);
         if (!session.current()) return;
         if (stop) notTried = queue.length - started;
@@ -1445,7 +1454,10 @@ export async function importZtoListRows() {
             }
         }
     } finally {
-        if (session.ownsLock()) ztoState.ztoListSyncInFlight = false;
+        if (session.ownsLock()) {
+            ztoState.ztoListSyncInFlight = false;
+            if (session.current() && typeof debouncedRenderAfterHistorySync === 'function') debouncedRenderAfterHistorySync();
+        }
     }
     if (!session.current()) return;
     if (!notTried && !closeNotTried) {

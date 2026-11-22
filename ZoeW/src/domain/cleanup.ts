@@ -5,7 +5,7 @@ import { allocateTrashGeneration, captureTrashGenerationOwner, readTrashConsumpt
 import { purgeTrashWithRegistry } from '../services/registry-purge';
 import { rowOperationActive } from '../services/row-operation-lock';
 import type { DeletedParcelRow, ParcelRow } from './parcel';
-import { dataState, firebaseState } from '../core/state';
+import { dataState, firebaseState, ztoState } from '../core/state';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerClockBounds, getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
@@ -111,7 +111,10 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
     const bounds = getServerClockBounds();
     if (!bounds) return;
     const currentTime = bounds.lowerMs;
-    const visited = sweepLimit ? dataState.cleanupSweepVisited : null;
+    const effectiveLimit = sweepLimit && typeof firebaseState.fb === 'object' && !!firebaseState.fb && firebaseState.fb.__supabase === true
+        ? Math.min(sweepLimit, 2)
+        : sweepLimit;
+    const visited = effectiveLimit ? dataState.cleanupSweepVisited : null;
     let started = 0;
 
     for (const item of dataState.scanHistory) {
@@ -119,7 +122,7 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         if (!item.id || !Array.isArray(item.barcodes)) continue;
         if (visited) {
             if (visited.has(item.id)) continue;
-            if (started >= sweepLimit) {
+            if (started >= effectiveLimit) {
                 scheduleCleanupSweepContinuation();
                 return;
             }
@@ -169,6 +172,7 @@ export function scheduleCleanupSweepContinuation() {
             dataState.cleanupSweepVisited.clear();
             return;
         }
+        if (typeof ztoState.ztoListSyncInFlight === 'boolean' && ztoState.ztoListSyncInFlight) return;
         runAutomaticCleanupRules(CLEANUP_SWEEP_BATCH);
     }, CLEANUP_SWEEP_YIELD_MS);
 }
@@ -1831,6 +1835,7 @@ export async function runAutomaticDeletedCleanup() {
 
 export function runScheduledCleanup() {
     if (!firebaseState.db || !firebaseState.isDatabaseInitialized || firebaseState.dbListenersFailed) return;
+    if (typeof ztoState.ztoListSyncInFlight === 'boolean' && ztoState.ztoListSyncInFlight) return;
     flushPendingRegistryReleases();
     runAutomaticCleanupRules(CLEANUP_SWEEP_BATCH);
     runAutomaticDeletedCleanup();

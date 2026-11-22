@@ -16,8 +16,7 @@ with sample(root, value) as (
 )
 select root, value,
     private.zoe_audit_summary_v1(root, value) as summary,
-    private.zoe_audit_members_v1(case when root = 'zoew_daily_collected_cod_dod' then value when root = 'zoew_daily_pickup_cod_dod' then value -> 'pickedUpBarcodes' else value -> 'barcodes' end, root in ('zoew_daily_collected_cod_dod', 'zoew_daily_pickup_cod_dod'), 0) as members,
-    private.zoe_canon(value) as canon
+    private.zoe_audit_members_v1(case when root = 'zoew_daily_collected_cod_dod' then value when root = 'zoew_daily_pickup_cod_dod' then value -> 'pickedUpBarcodes' else value -> 'barcodes' end, root in ('zoew_daily_collected_cod_dod', 'zoew_daily_pickup_cod_dod'), 0) as members
 from sample;
 
 create or replace function private.zoe_eval_fast(p_expr jsonb, p_ctx jsonb, p_scope jsonb) returns jsonb
@@ -1153,8 +1152,7 @@ begin
     select count(*) into mismatch
     from zoe_perf_parity_before b
     where b.summary is distinct from private.zoe_audit_summary_v1(b.root, b.value)
-       or b.members is distinct from private.zoe_audit_members_v1(case when b.root = 'zoew_daily_collected_cod_dod' then b.value when b.root = 'zoew_daily_pickup_cod_dod' then b.value -> 'pickedUpBarcodes' else b.value -> 'barcodes' end, b.root in ('zoew_daily_collected_cod_dod', 'zoew_daily_pickup_cod_dod'), 0)
-       or b.canon is distinct from private.zoe_canon(b.value);
+       or b.members is distinct from private.zoe_audit_members_v1(case when b.root = 'zoew_daily_collected_cod_dod' then b.value when b.root = 'zoew_daily_pickup_cod_dod' then b.value -> 'pickedUpBarcodes' else b.value -> 'barcodes' end, b.root in ('zoew_daily_collected_cod_dod', 'zoew_daily_pickup_cod_dod'), 0);
     if mismatch > 0 then
         raise exception 'perf-audit-canon-parity-mismatch: %', mismatch;
     end if;

@@ -669,9 +669,12 @@ describe('Supabase ZTO import performance & contention regressions', () => {
         expect(flatSql, 'never redefines private.zoe_rules()').not.toMatch(/function\s+private\.zoe_rules\s*\(/i);
 
         expect(flatSql).toMatch(/create or replace function private\.zoe_flatten_expr_v1\(p_expr jsonb, p_slim boolean default false\) returns jsonb/i);
-        expect(flatSql).toMatch(/create or replace function private\.zoe_flatten_rules_v1\(p_node jsonb\) returns jsonb/i);
-        expect(flatSql).toMatch(/create or replace function private\.zoe_rules_orig_root_v1\(p_root text\) returns jsonb/i);
+        expect(flatSql).not.toContain('do $build_flat_rules$');
+        expect(flatSql).not.toContain('zoe_flatten_rules_v1');
+        expect(flatSql).not.toContain('zoe_rules_orig_root_v1');
         expect(flatSql).toMatch(/create or replace function private\.zoe_rules_flat_root_v1\(p_root text\) returns jsonb/i);
+        expect(flatSql).toContain('do $build_flat_hashes$');
+        expect(flatSql).toMatch(/create or replace function private\.zoe_rules_orig_hash_v1\(p_root text\) returns bytea/i);
         expect(flatSql).toMatch(/create or replace function private\.zoe_eval_fast\(p_expr jsonb, p_ctx jsonb, p_scope jsonb\) returns jsonb/i);
         expect(flatSql).toMatch(/create or replace function private\.zoe_check_location\(p_rules jsonb, p_path text\[\], p_ctx jsonb\) returns boolean/i);
 
@@ -694,23 +697,82 @@ describe('Supabase ZTO import performance & contention regressions', () => {
         expect(flatSql.split(childValidateAnchor).length).toBe(2);
         expect(flatSql).toContain("starts_with(p_path[1], 'zoew_')");
         expect(flatSql).toContain('private.zoe_rules_flat_root_v1(seg)');
-        expect(flatSql).toContain('private.zoe_rules_orig_root_v1(seg)');
+        expect(flatSql).toContain("sha256(convert_to(node::text, 'UTF8')) = private.zoe_rules_orig_hash_v1(seg)");
+
+        // Static pre-flattened roots in zoe_rules_flat_root_v1 must match deterministic flattening of latest *_zoe_rules.sql byte-for-byte.
+        const flattenExpr = (expr: any, slim: boolean): any => {
+            if (!expr || typeof expr !== 'object' || Array.isArray(expr)) return expr;
+            const kind = expr.t;
+            if (kind === '&&' || kind === '||') {
+                const work = [expr];
+                const parts: any[] = [];
+                while (work.length) {
+                    const it = work.pop();
+                    if (it && it.t === kind) { work.push(it.r, it.l); }
+                    else parts.push(it);
+                }
+                if (slim || parts.length >= 5) {
+                    return { t: kind === '&&' ? 'and' : 'or', a: parts.map((e) => flattenExpr(e, true)) };
+                }
+                return { t: kind, l: flattenExpr(expr.l, false), r: flattenExpr(expr.r, false) };
+            }
+            if (kind === 'm') {
+                if (slim && Object.prototype.hasOwnProperty.call(expr, 'f')) return { t: 'f', f: expr.f };
+                if (slim && expr.o && expr.o.t === 'm' && Object.prototype.hasOwnProperty.call(expr.o, 'f')) {
+                    const a = (expr.a || []).map((e: any) => flattenExpr(e, true));
+                    return a.length ? { t: 'mf', n: expr.n, h: expr.o.f, a } : { t: 'mf', n: expr.n, h: expr.o.f };
+                }
+                const out: any = { t: 'm', n: expr.n, o: flattenExpr(expr.o, slim), a: (expr.a || []).map((e: any) => flattenExpr(e, slim)) };
+                if (Object.prototype.hasOwnProperty.call(expr, 'f')) out.f = expr.f;
+                return out;
+            }
+            if (kind === 'b') return { t: 'b', o: expr.o, l: flattenExpr(expr.l, slim), r: flattenExpr(expr.r, slim) };
+            if (kind === 'u') return { t: 'u', o: expr.o, e: flattenExpr(expr.e, slim) };
+            if (kind === 'p') return { t: 'p', n: expr.n, o: flattenExpr(expr.o, slim) };
+            if (kind === 'arr') return { t: 'arr', items: (expr.items || []).map((e: any) => flattenExpr(e, slim)) };
+            return expr;
+        };
+        const flattenTree = (node: any): any => {
+            if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
+            const out: any = {};
+            if (Object.prototype.hasOwnProperty.call(node, 'w')) out.w = flattenExpr(node.w, true);
+            if (Object.prototype.hasOwnProperty.call(node, 'v')) out.v = flattenExpr(node.v, Buffer.byteLength(JSON.stringify(node.v)) > 1500);
+            if (Object.prototype.hasOwnProperty.call(node, 'c')) {
+                out.c = {};
+                for (const k of Object.keys(node.c).sort()) out.c[k] = flattenTree(node.c[k]);
+            }
+            if (Object.prototype.hasOwnProperty.call(node, 'x')) out.x = { n: node.x.n, r: flattenTree(node.x.r) };
+            return out;
+        };
+        const rulesFile = files.filter((f) => f.endsWith('_zoe_rules.sql')).at(-1)!;
+        const rules = JSON.parse(fs.readFileSync(path.join(migDir, rulesFile), 'utf8').split('$zoe_rules_json$')[1]);
+        const expectedFlatRoots = new Map<string, any>();
+        for (const k of Object.keys(rules.c).sort()) {
+            const flat = flattenTree(rules.c[k]);
+            if (canonicalJson(flat) !== canonicalJson(rules.c[k])) expectedFlatRoots.set(k, flat);
+        }
+        const actualFlatMatches = [...flatSql.matchAll(/when '([a-z0-9_]+)' then \$zoe_f\$([\s\S]*?)\$zoe_f\$::jsonb/g)];
+        expect(actualFlatMatches.map((m) => m[1]), 'static pre-flattened root keys match compiled rules').toEqual([...expectedFlatRoots.keys()]);
+        for (const m of actualFlatMatches) {
+            expect(canonicalJson(JSON.parse(m[2])), 'static flattened root ' + m[1] + ' matches deterministic flattening').toBe(canonicalJson(expectedFlatRoots.get(m[1])));
+        }
 
         // Migration self-check must verify flat parity without touching zoe_canon or untouched zoe_docs.
         expect(flatSql).toContain('do $flat_parity$');
         expect(flatSql).not.toContain('private.zoe_canon(');
 
-        // Explicit revokes + RLS allowlist for all 4 new private functions.
+        // Explicit revokes + RLS allowlist for all 3 new private functions.
         expect(flatSql).toMatch(/revoke all on function private\.zoe_flatten_expr_v1\(jsonb, boolean\)/i);
-        expect(flatSql).toContain('private.zoe_flatten_rules_v1(jsonb)');
-        expect(flatSql).toContain('private.zoe_rules_orig_root_v1(text)');
         expect(flatSql).toContain('private.zoe_rules_flat_root_v1(text)');
+        expect(flatSql).toContain('private.zoe_rules_orig_hash_v1(text)');
         expect(flatSql).toContain('private.zoe_eval_fast(jsonb, jsonb, jsonb)');
         expect(flatSql).toContain('private.zoe_check_location(jsonb, text[], jsonb)');
 
         const rlsTestText = fs.readFileSync(path.join(REPO, 'tools', 'audit-tools', 'supabase-rls-test.js'), 'utf8');
-        for (const fnName of ['zoe_flatten_expr_v1', 'zoe_flatten_rules_v1', 'zoe_rules_orig_root_v1', 'zoe_rules_flat_root_v1']) {
+        for (const fnName of ['zoe_flatten_expr_v1', 'zoe_rules_flat_root_v1', 'zoe_rules_orig_hash_v1']) {
             expect(rlsTestText, fnName + ' listed in EXPECT_PRIVATE_EXEC').toContain(fnName + ': []');
         }
+        expect(rlsTestText).not.toContain('zoe_flatten_rules_v1');
+        expect(rlsTestText).not.toContain('zoe_rules_orig_root_v1');
     });
 });

@@ -923,7 +923,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                 verifiedAt: NOW, verifiedServerAt: NOW, palm: false, signedRows: [], from: DAY, to: DAY, total: rowCount,
                 rows: Array.from({ length: rowCount }, (_, i) => ({
                     barcode: 'SER_SB_' + String(i + 1).padStart(3, '0'),
-                    phone: '012880' + String(i).padStart(3, '0'),
+                    phone: '0120008' + String(i).padStart(2, '0'),
                     cod: 5, dod: 0,
                     at: DAY + ' 10:' + String(i).padStart(2, '0') + ':00',
                     ztoClosed: true, skip: '', from: 'fixture'
@@ -973,7 +973,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             acceptFixtureSession();
             const oldAt = NOW - ABANDON_AGE_MS - 3600000;
             dataState.scanHistory = Array.from({ length: 6 }, (_, i) => ({
-                id: 'ripe_' + i, phone: '01277700' + i, scanDate: '2026-11-10', createdAt: oldAt,
+                id: 'ripe_' + i, phone: '01200070' + i, scanDate: '2026-11-10', createdAt: oldAt,
                 count: 1, cod: 3, dod: 0, price: 3, isClosed: false,
                 barcodes: [{ code: 'RIPE_' + i, cod: 3, dod: 0, isClosed: false, createdAt: oldAt }]
             }));
@@ -1086,8 +1086,8 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             ztoState.ztoListSyncResult = {
                 verifiedAt: NOW, verifiedServerAt: NOW, palm: false, signedRows: [], from: DAY, to: DAY, total: 2,
                 rows: [
-                    { barcode: 'SLOW_SB_001', phone: '012666001', cod: 4, dod: 0, at: DAY + ' 10:00:00', ztoClosed: false, skip: '', from: 'fixture' },
-                    { barcode: 'SLOW_SB_002', phone: '012666002', cod: 6, dod: 0, at: DAY + ' 10:01:00', ztoClosed: false, skip: '', from: 'fixture' }
+                    { barcode: 'SLOW_SB_001', phone: '012000601', cod: 4, dod: 0, at: DAY + ' 10:00:00', ztoClosed: false, skip: '', from: 'fixture' },
+                    { barcode: 'SLOW_SB_002', phone: '012000602', cod: 6, dod: 0, at: DAY + ' 10:01:00', ztoClosed: false, skip: '', from: 'fixture' }
                 ]
             } as any;
 

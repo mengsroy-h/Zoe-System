@@ -456,6 +456,9 @@ export function createSupabaseSdk(makeTransport, env): SupabaseSdk {
         getForHealth(ref, timeoutMs, current, signal?: AbortSignal) {
             return ref._db.getForHealth(ref, timeoutMs, current, signal);
         },
+        findBarcodeHolders(db, code) {
+            return db.findBarcodeHolders(code);
+        },
         get(ref) {
             return ref._db.get(ref);
         },

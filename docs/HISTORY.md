@@ -81,6 +81,14 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### [2.50.223] — 2026-11-22 · កាត់បន្ថយបន្ទុក CPU Supabase ពេលបញ្ចូលបញ្ជី ZTO (Client + SQL)
+
+**ZoeW** (`zoew-v486` ➜ `zoew-v487`)។ ⛔ **ZoeKeyGen មិនប្រែ**។
+- **Client Supabase (`supabase-rtdb.ts` · `supabase-sdk.ts` · `scan-operation.ts`)**៖ បញ្ចូលកញ្ចប់ពីបញ្ជី ZTO លើ Supabase លែងបាញ់ `zoe_write_v2` ៤ ជួរព្រមគ្នាទៅជាប់ tenant lock ទេ (តម្រៀបការសរសេរតាមជួរ FIFO ក្នុង tab ដោយមិនទប់ការអាន ឬ retry backoff) · រំលង `zoe_pull_delta` ពេល broadcast Realtime ឆ្លុះត្រឡប់ការសរសេរផ្ទាល់ខ្លួន (`cursor` ឡើងលើការសរសេរផ្ទាល់ដែលជាប់លំដាប់ និងពន្យារ echo មកមុន ≤ `200ms`) · `putDocIn` រំលងការដាស់ listener ពេល `db.get()` ត្រឡប់ `seq` និងតម្លៃដដែល · បន្ថែម `findBarcodeHolders` ហៅ `zoe_find_barcode_holders` ជំនួសការទាញ `zoew_scan_history_cod_dod` + `zoew_recently_deleted_cod_dod` ទាំង root រាល់កញ្ចប់ (បើ DB ចាស់ឆ្លើយ `PGRST202` ធ្លាក់ចុះទៅ full-root `zoe_read` ដោយស្វ័យប្រវត្តិ និងចាំទុក)។ Firebase មិនប៉ះពាល់។
+- **Supabase SQL (`20261122073500_zoe_write_perf.sql` · `20261122073501_zoe_daily_delta_perf.sql`)**៖ បន្ថែម `public.zoe_find_barcode_holders` + GIN expression index លើ `public.zoe_docs` · បន្ថែម index សម្រាប់ `zoe_housekeeping` និង `zoe_daily_deltas` · បង្កើនល្បឿន `private.zoe_utf16_length` (ASCII fast path), `private.zoe_restore_rules_cache_v1` / `zoe_restore_first_commit_v1` (short-circuit ពេលមិនប៉ះ restore), `private.zoe_eval` / `zoe_check_location` / `zoe_validate_tree` (fast path តាម exact AST សម្រាប់ wildcard map ធំទាំង ៤ ហើយធ្លាក់ចុះទៅ `zoe_eval` ដោយស្វ័យប្រវត្តិបើ rules ប្រែ) និង `private.zoe_daily_diff` (`FULL OUTER JOIN` ត្រងតែ key ប្រែ) ដោយមិនប៉ះ `private.zoe_apply_engine_v1`។
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ពីមុនពេលចុចបញ្ចូលបញ្ជី ZTO លើ Supabase Compute/CPU ឡើងដល់ 93% ហើយកញ្ចប់ខ្លះចូល ខ្លះបរាជ័យ/timeout ដោយសារ lane ៤ ជួរទាញ root history/trash ពេញម្តងហើយម្តងទៀត ផ្ញើ write បុក tenant lock ព្រមគ្នា និងបង្កើត self-echo `zoe_pull_delta` រាល់ការសរសេរ។ អ្នកយាមថ្មី `tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` (មុនកែ RED 7/7 ➜ ក្រោយកែ PASS 7/7) + អាប់ដេត allowlist ក្នុង `supabase-rls-test.js` និង `supabase-pickup-reset-applied-test.cjs`។ **មិនទាន់បានរត់តេស្ត PostgreSQL ពិត (`supabase-rls-test.js` · ផ្នែក Postgres នៃ `supabase-datastore-test.js` · `supabase-pickup-reset-applied-test.cjs`) នៅ local ទេ ព្រោះម៉ាស៊ីននេះគ្មាន PostgreSQL/Docker ហើយមិនទាន់ផ្ទៀងលើ Supabase production ពិតទេ។** សកម្មភាពដោយដៃ៖ ក្រោយម្ចាស់អនុញ្ញាត merge/deploy និងធ្វើ backup Supabase រួច ត្រូវអនុវត្ត migrations ថ្មី ២ (`supabase/migrations/20261122073500_zoe_write_perf.sql` និង `supabase/migrations/20261122073501_zoe_daily_delta_perf.sql`) លើ Supabase រួច deploy ZoeW `2.50.223` (ប្រសិនបើ client ឡើងមុន DB វានៅដំណើរការតាម `PGRST202` fallback តែមិនទាន់កាត់បន្ថយ full-root read រហូត DB មាន migrations ថ្មី)។
+
 ### ZoeW [2.50.222] · ZoeKeyGen [2.24.55] — 2026-11-20 · Deep audit ប្រព័ន្ធទាំងមូល (លុយ · ស្តារ · សុវត្ថិភាព · ZTO · Android · PWA)
 
 **ZoeW** (`zoew-v485` ➜ `zoew-v486`) និង **ZoeKeyGen** (`zoekeygen-v165` ➜ `zoekeygen-v166`)៖
@@ -2269,6 +2277,18 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-22 · បន្ទុក CPU 93% Supabase ពេលបញ្ចូលបញ្ជី ZTO (Client + SQL · 2.50.223)
+
+- **រាយការណ៍ម្ចាស់គម្រោង**៖ ពេលចុចបញ្ចូលបញ្ជី ZTO លើ backend Supabase កញ្ចប់ចូលមិនរលូន (ខ្លះចូល ខ្លះបរាជ័យ) ហើយ Supabase dashboard ឡើង COMPUTE 93% · CPU 93% · MEMORY 56% ខណៈ Firebase ដំណើរការធម្មតា។
+- **មូលហេតុឫសគល់**៖ (១) `importZtoListRows` រត់ `ZTO_IMPORT_CONCURRENCY = 4` lane ស្របគ្នា តែរាល់ការសរសេរចូល `zoe_write_v2` ជាប់ tenant lock `FOR UPDATE` លើជួរ `zoe_tenants` តែមួយ ➜ ជាន់គ្នាក្នុង Postgres connection pool និងធ្វើឱ្យ `zoe_write_v2` / `zoe_pull_delta` រង់ចាំ lock រហូត timeout; (២) `completeImportCollected` / `finishCommittedScan` ហៅ `readOperationNode` ទាញ `zoew_scan_history_cod_dod` + `zoew_recently_deleted_cod_dod` ទាំង root តាម `zoe_read` រាល់កញ្ចប់; (៣) ក្រោយការសរសេរផ្ទាល់ខ្លួន `applyWriteResult` មិនរំកិល `cursor` ហើយ broadcast Realtime ពី `zoe_tenants` បង្កឱ្យ tab ខ្លួនឯងហៅ `zoe_pull_delta` ម្តងហើយម្តងទៀត; (៤) `putDocIn` mark root dirty រាល់ `db.get()` ទោះ `seq` និងតម្លៃដដែល ➜ notify clone/traverse sibling docs ទាំងអស់; (៥) ក្នុង Postgres `zoe_validate_tree` + `zoe_eval` ផ្ទៀងផ្ទាត់ wildcard maps ធំម្តងមួយៗតាម PL/pgSQL, `zoe_utf16_length` រត់ `regexp_matches` សូម្បី ASCII, `zoe_restore_rules_cache_v1` / `zoe_restore_first_commit_v1` សួរ DB ទោះមិនប៉ះ restore, `zoe_daily_diff` ហៅ recursive លើ key ដែលមិនប្រែ, និង `zoe_housekeeping` ខ្វះ partial index លើ tombstone / `zoe_ops`។
+- **ការវាស់ fail-first (`tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` · មុនកែ RED 7/7 ➜ ក្រោយកែ PASS 7/7)**៖
+  - Write concurrency (៤ `runTransaction` ស្របគ្នា)៖ `maxInFlightWrites` 4 ➜ `1` (ខណៈ `zoe_read` នៅស្របគ្នាបាន និង retry backoff ដោះ slot)។
+  - Self-echo `zoe_pull_delta` (៣ ការសរសេរផ្ទាល់ខ្លួន ទាំង broadcast ក្រោយ និងមុន HTTP)៖ `deltaPulls` 6 ➜ `0` (ខណៈការសរសេរពីឧបករណ៍ផ្សេងនៅ sync ធម្មតា)។
+  - Unchanged `db.get()` លើ root ៥០ ឯកសារ៖ sibling doc reads 49 ➜ `0` (ខណៈ `seq` ថ្មីនៅដាស់ listener)។
+  - End-to-end `importZtoListRows()` ៤ ជួរ born-closed លើ `createSupabaseDatabase` + `createSupabaseSdk` ពិត៖ `holderRpcCalls` 0 ➜ `4` · `fullRootReads` 8+ ➜ `0` · `maxInFlightWrites` 4 ➜ `1` · `deltaPulls` >0 ➜ `0` · duplicate holder negative control នៅ HOLD · `PGRST202` fallback ធ្លាក់ចុះតែ ១ ដងហើយបន្តជោគជ័យ។
+  - អ្នកយាម SQL static/AST fast-path៖ ផ្ទៀង `zoe_write_perf.sql` + `zoe_daily_delta_perf.sql` មិនប៉ះ `private.zoe_apply_engine_v1`, មិនប៉ះ anchor `zoe_read`, ប្រើ exact AST ដូច `20261120075734_zoe_rules.sql`, និងអាប់ដេត allowlist `supabase-rls-test.js` + `supabase-pickup-reset-applied-test.cjs`។
+- **ដែនកំណត់ភស្តុតាង**៖ តេស្ត PostgreSQL ពិត (`supabase-rls-test.js` · ផ្នែក Postgres នៃ `supabase-datastore-test.js` · `supabase-pickup-reset-applied-test.cjs`) មិនទាន់បានរត់នៅម៉ាស៊ីន local ទេ (គ្មាន PostgreSQL/Docker) ហើយត្រូវផ្ទៀងលើ CI Linux Postgres / Supabase staging មុន production cutover។
 
 ### 2026-11-20 · Deep audit ប្រព័ន្ធទាំងមូល (Waves 1–6) ៖ លុយ · ស្តារ · សុវត្ថិភាព · ZTO · Push · Android · QA
 
@@ -6124,6 +6144,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/supabase-unsent-tx.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-update-contract.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-bad-body.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/sw-miss-deploy-gate.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/sw-revalidation-timeout.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/tenant-app-session.test.ts` | — | ផ្នែក ៨ |

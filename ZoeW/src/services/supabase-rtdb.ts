@@ -30,6 +30,7 @@ export const SB_OPS_PER_WRITE = 500;
 export const SB_OP_REPLAY_SAFE_MS = 24 * 60 * 60 * 1000;
 export const SB_WRITE_LOCK_PREFIX = 'zoew-sb-write:';
 export const SB_SERVER_NOW_FRESH_MS = 10 * 60 * 1000;
+export const SB_SELF_ECHO_GRACE_MS = 200;
 
 export const SB_REPLAY_REFUSAL_PROOFS = Object.freeze([
     { code: '42501', message: 'permission_denied', detail: null },
@@ -485,7 +486,55 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const waiters = new Set();
     const dirtyRoots = new Set();
     let dirtyAll = true;
+    let writeSlotOwner = 0;
+    let writeSlotToken = 0;
+    const writeSlotWaiters: Array<() => void> = [];
+    let writeRpcInFlight = 0;
+    let deferredSyncSeq = 0;
+    let deferredSyncTimer: ReturnType<typeof setTimeout> | null = null;
+    let barcodeHoldersRpc = true;
     const db: any = { _sb: true };
+
+    const clearDeferredSync = () => {
+        deferredSyncSeq = 0;
+        if (deferredSyncTimer) { clearTimeout(deferredSyncTimer); deferredSyncTimer = null; }
+    };
+    const flushDeferredSync = () => {
+        if (!deferredSyncSeq) return;
+        if (deferredSyncSeq <= cursor) {
+            clearDeferredSync();
+            return;
+        }
+        if (writeRpcInFlight === 0) {
+            const target = deferredSyncSeq;
+            clearDeferredSync();
+            if (target > cursor) requestSync();
+        }
+    };
+    const wakeAllWriteSlotWaiters = () => {
+        writeSlotOwner = 0;
+        const list = writeSlotWaiters.splice(0);
+        for (const wake of list) wake();
+    };
+    const acquireWriteSlot = async (epoch: number, admitted: () => boolean) => {
+        while (writeSlotOwner !== 0) {
+            if (closed || epoch !== sessionEpoch || !admitted()) throw new SbNetworkError('local session closed', true);
+            await new Promise<void>((resolve) => { writeSlotWaiters.push(resolve); });
+        }
+        if (closed || epoch !== sessionEpoch || !admitted()) {
+            const next = writeSlotWaiters.shift();
+            if (next) next();
+            throw new SbNetworkError('local session closed', true);
+        }
+        const token = ++writeSlotToken;
+        writeSlotOwner = token;
+        return () => {
+            if (writeSlotOwner !== token) return;
+            writeSlotOwner = 0;
+            const next = writeSlotWaiters.shift();
+            if (next) next();
+        };
+    };
 
     const markDirty = (root) => { if (!dirtyAll) dirtyRoots.add(root); };
     const markAllDirty = () => { dirtyAll = true; dirtyRoots.clear(); };
@@ -554,6 +603,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         let docs = target.get(root);
         const entry = docs && docs.get(key);
         if (entry && seq < entry.s) return false;
+        if (entry && seq === entry.s && seq > 0 && canonicalJson(entry.v) === canonicalJson(value)) return false;
         if (!docs) { docs = new Map(); target.set(root, docs); }
         if (value === null) docs.set(key, { v: null, s: seq });
         else docs.set(key, { v: value, s: seq });
@@ -695,63 +745,73 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (!admitted()) throw new SbNetworkError('local session closed', true);
         const epoch = sessionEpoch;
         const topic = fn === 'zoe_write' ? writeTopic : tenantTopic;
-        const t0 = performance.now();
-        const wallStarted = Date.now();
-        let journalRow = null;
-        if (fn === 'zoe_write' && (typeof topic !== 'string' || !topic.startsWith('zoe:') || topic.length <= 4)) {
-            throw new SbRpcError('write context unavailable', 'write_context', 0, '');
-        }
-        if (fn === 'zoe_write' && writeJournal && !unjournaled) {
-            if (!authScope || !topic) throw new SbRpcError('write context unavailable', 'write_context', 0, '');
-            const prior = writeJournal.list(authScope, topic).find((row) => row.opId === args.p_op_id);
-            if (prior && prior.writeProtocol !== 2 && !(prior.stage === 'queued' && prior.sentAfter === 0 && !prior.uncertain)) {
-                throw new SbRpcError('write protocol unverified', 'write_protocol', 0, '');
-            }
-            journalRow = Object.assign({}, prior || { v: 1, scope: authScope, topic, opId: args.p_op_id,
-                ops: args.p_ops, queuedAt: Date.now() }, { writeProtocol: 2, stage: 'sent', sentAfter: prior && (prior.stage !== 'queued' || prior.uncertain) && prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen });
-            if (sbLedgerIntent(intent) && !journalRow.intent) journalRow.intent = intent;
-            if (!writeJournal.put(journalRow)) throw new SbRpcError('write journal unavailable', 'write_journal', 0, '');
-        }
-        let data;
+        const releaseWriteSlot = mutation ? await acquireWriteSlot(epoch, admitted) : null;
+        if (mutation) writeRpcInFlight++;
         try {
-            if (!admitted()) throw new SbNetworkError('local session closed', true);
-            data = await transport.rpc(fn === 'zoe_write' ? 'zoe_write_v2' : fn,
-                fn === 'zoe_write' ? Object.assign({}, args, { p_expected_tenant: topic.slice(4) }) : args, rpcTimeoutMs);
-            if (!admitted()) throw new SbNetworkError('local session closed');
-            if (fn === 'zoe_write' && (!data || typeof data !== 'object' || Array.isArray(data)
-                || data.ok !== true && data.conflict !== true)) throw new SbRpcError('write reply unreadable', 'bad_response', 0, '');
-        } catch (e) {
-            if (journalRow) {
-                let retained = null;
-                try { retained = writeJournal.list(journalRow.scope, journalRow.topic).find((row) => row.opId === journalRow.opId); }
-                catch (error) { hooks.onListenerError(error); }
-                if (retained && retained.discarded !== true) {
-                    if (e instanceof SbNetworkError && e.unsent) {
-                        if (retained.stage !== 'unresolved') retained.stage = retained.uncertain
-                            ? !authed || authScope !== retained.scope || tenantTopic !== retained.topic ? 'cancelled' : 'sent' : 'queued';
-                        writeJournal.put(retained);
-                    } else if (e instanceof SbNetworkError || e instanceof SbRpcError && e.code === 'bad_response') {
-                        retained.uncertain = true;
-                        if (retained.stage !== 'unresolved') retained.stage = !authed || authScope !== retained.scope || tenantTopic !== retained.topic ? 'cancelled' : 'sent';
-                        writeJournal.put(retained);
-                    } else if (retained.uncertain && !sbPlainCasRow(retained)) { retained.stage = 'unresolved'; writeJournal.put(retained); }
-                    else writeJournal.remove(retained.scope, retained.topic, retained.opId);
-                }
+            const t0 = performance.now();
+            const wallStarted = Date.now();
+            let journalRow = null;
+            if (fn === 'zoe_write' && (typeof topic !== 'string' || !topic.startsWith('zoe:') || topic.length <= 4)) {
+                throw new SbRpcError('write context unavailable', 'write_context', 0, '');
             }
-            if (fn === 'zoe_write' && e instanceof SbRpcError && e.code === 'bad_response') throw new SbNetworkError('write reply unreadable');
-            throw e;
+            if (fn === 'zoe_write' && writeJournal && !unjournaled) {
+                if (!authScope || !topic) throw new SbRpcError('write context unavailable', 'write_context', 0, '');
+                const prior = writeJournal.list(authScope, topic).find((row) => row.opId === args.p_op_id);
+                if (prior && prior.writeProtocol !== 2 && !(prior.stage === 'queued' && prior.sentAfter === 0 && !prior.uncertain)) {
+                    throw new SbRpcError('write protocol unverified', 'write_protocol', 0, '');
+                }
+                journalRow = Object.assign({}, prior || { v: 1, scope: authScope, topic, opId: args.p_op_id,
+                    ops: args.p_ops, queuedAt: Date.now() }, { writeProtocol: 2, stage: 'sent', sentAfter: prior && (prior.stage !== 'queued' || prior.uncertain) && prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen });
+                if (sbLedgerIntent(intent) && !journalRow.intent) journalRow.intent = intent;
+                if (!writeJournal.put(journalRow)) throw new SbRpcError('write journal unavailable', 'write_journal', 0, '');
+            }
+            let data;
+            try {
+                if (!admitted()) throw new SbNetworkError('local session closed', true);
+                data = await transport.rpc(fn === 'zoe_write' ? 'zoe_write_v2' : fn,
+                    fn === 'zoe_write' ? Object.assign({}, args, { p_expected_tenant: topic.slice(4) }) : args, rpcTimeoutMs);
+                if (!admitted()) throw new SbNetworkError('local session closed');
+                if (fn === 'zoe_write' && (!data || typeof data !== 'object' || Array.isArray(data)
+                    || data.ok !== true && data.conflict !== true)) throw new SbRpcError('write reply unreadable', 'bad_response', 0, '');
+            } catch (e) {
+                if (journalRow) {
+                    let retained = null;
+                    try { retained = writeJournal.list(journalRow.scope, journalRow.topic).find((row) => row.opId === journalRow.opId); }
+                    catch (error) { hooks.onListenerError(error); }
+                    if (retained && retained.discarded !== true) {
+                        if (e instanceof SbNetworkError && e.unsent) {
+                            if (retained.stage !== 'unresolved') retained.stage = retained.uncertain
+                                ? !authed || authScope !== retained.scope || tenantTopic !== retained.topic ? 'cancelled' : 'sent' : 'queued';
+                            writeJournal.put(retained);
+                        } else if (e instanceof SbNetworkError || e instanceof SbRpcError && e.code === 'bad_response') {
+                            retained.uncertain = true;
+                            if (retained.stage !== 'unresolved') retained.stage = !authed || authScope !== retained.scope || tenantTopic !== retained.topic ? 'cancelled' : 'sent';
+                            writeJournal.put(retained);
+                        } else if (retained.uncertain && !sbPlainCasRow(retained)) { retained.stage = 'unresolved'; writeJournal.put(retained); }
+                        else writeJournal.remove(retained.scope, retained.topic, retained.opId);
+                    }
+                }
+                if (fn === 'zoe_write' && e instanceof SbRpcError && e.code === 'bad_response') throw new SbNetworkError('write reply unreadable');
+                throw e;
+            }
+            if (journalRow && admitted() && (data.ok || data.conflict && (!journalRow.uncertain || journalRow.sentAfter > 0 && Number.isFinite(data.now)
+                && data.now - journalRow.sentAfter >= 0 && data.now - journalRow.sentAfter <= SB_OP_REPLAY_SAFE_MS))) {
+                writeJournal.remove(journalRow.scope, journalRow.topic, journalRow.opId);
+            }
+            if (!closed && epoch === sessionEpoch && topic === tenantTopic) {
+                if (fn === 'zoe_now') noteServerTime(data, t0, wallStarted);
+                else if (fn !== 'zoe_purge_execute_v1' && fn !== 'zoe_purge_status_v1'
+                    && fn !== 'zoe_pickup_reset_execute_v1' && fn !== 'zoe_pickup_reset_status_v1'
+                    && data && typeof data === 'object' && typeof data.now === 'number') noteServerTime(data.now, t0, wallStarted);
+            }
+            return data;
+        } finally {
+            if (mutation) {
+                writeRpcInFlight--;
+                if (releaseWriteSlot) releaseWriteSlot();
+                Promise.resolve().then(() => Promise.resolve().then(flushDeferredSync));
+            }
         }
-        if (journalRow && admitted() && (data.ok || data.conflict && (!journalRow.uncertain || journalRow.sentAfter > 0 && Number.isFinite(data.now)
-            && data.now - journalRow.sentAfter >= 0 && data.now - journalRow.sentAfter <= SB_OP_REPLAY_SAFE_MS))) {
-            writeJournal.remove(journalRow.scope, journalRow.topic, journalRow.opId);
-        }
-        if (!closed && epoch === sessionEpoch && topic === tenantTopic) {
-            if (fn === 'zoe_now') noteServerTime(data, t0, wallStarted);
-            else if (fn !== 'zoe_purge_execute_v1' && fn !== 'zoe_purge_status_v1'
-                && fn !== 'zoe_pickup_reset_execute_v1' && fn !== 'zoe_pickup_reset_status_v1'
-                && data && typeof data === 'object' && typeof data.now === 'number') noteServerTime(data.now, t0, wallStarted);
-        }
-        return data;
     };
 
     const ledgerRules = opt.ledgerCompanion && typeof opt.ledgerCompanion.state === 'function' && typeof opt.ledgerCompanion.witness === 'function'
@@ -1315,7 +1375,21 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         try {
             unsubscribeRealtime = transport.subscribe(tenantTopic, (payload) => {
                 const seq = payload && typeof payload.seq === 'number' ? payload.seq : Infinity;
-                if (seq > cursor) requestSync();
+                if (seq > cursor) {
+                    if (writeRpcInFlight > 0 && Number.isFinite(seq) && seq <= cursor + writeRpcInFlight) {
+                        if (seq > deferredSyncSeq) deferredSyncSeq = seq;
+                        if (!deferredSyncTimer) {
+                            deferredSyncTimer = setTimeout(() => {
+                                deferredSyncTimer = null;
+                                const target = deferredSyncSeq;
+                                deferredSyncSeq = 0;
+                                if (target > cursor) requestSync();
+                            }, SB_SELF_ECHO_GRACE_MS);
+                        }
+                    } else {
+                        requestSync();
+                    }
+                }
             }, (status) => {
                 if (generation !== realtimeGeneration) return;
                 const healthy = status === 'SUBSCRIBED';
@@ -1336,6 +1410,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const stopRealtime = () => {
         realtimeGeneration++;
         realtimeHealthy = false;
+        clearDeferredSync();
         if (realtimeRetryTimer) { clearTimeout(realtimeRetryTimer); realtimeRetryTimer = null; }
         if (unsubscribeRealtime) { try { unsubscribeRealtime(); } catch (e) {} }
         unsubscribeRealtime = null;
@@ -1349,13 +1424,20 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (w.overlay) markOpsDirty(w.ops);
     };
 
-    const applyWriteResult = (res) => {
+    const applyWriteResult = (res, advanceCursor = true) => {
         const docs = res && Array.isArray(res.docs) ? res.docs : [];
         let complete = true;
         for (const d of docs) {
             if (!('v' in d)) { complete = false; continue; }
             if (typeof d.s === 'number' && d.s > 0) putAnsweredDoc(d);
         }
+        if (advanceCursor && complete && !res.replayed && ready && !syncing && !pullStage
+            && cursor > 0 && serverTenant !== null && tenantTopic === 'zoe:' + serverTenant
+            && typeof res.seq === 'number' && Number.isSafeInteger(res.seq) && res.seq === cursor + 1) {
+            cursor = res.seq;
+            scheduleCacheSave();
+        }
+        flushDeferredSync();
         if (!complete || res.replayed) requestSync();
     };
 
@@ -1536,7 +1618,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     if (sendEpoch === sessionEpoch && authScope === w.scope && tenantTopic === w.topic) {
                         retryAttempt = 0;
                         setConnected(true);
-                        if (!purge || res.purge.proof === 'operation') applyWriteResult(res);
+                        if (!purge || res.purge.proof === 'operation') applyWriteResult(res, !purge);
                     }
                     settleWrite(w);
                     notify();
@@ -1647,6 +1729,44 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             throw new SbRpcError('bad read response', 'bad_response', 0, '');
         }
         return new SbSnapshot(ref, res.docs.length ? res.docs[0].v : null);
+    };
+
+    db.findBarcodeHolders = async (code: string) => {
+        const epoch = sessionEpoch;
+        const scope = authScope;
+        const topic = tenantTopic;
+        const current = () => !closed && epoch === sessionEpoch && scope === authScope && topic === tenantTopic;
+        if (!current()) throw disconnectError();
+        if (!barcodeHoldersRpc || typeof code !== 'string' || !code.length) return null;
+        let res;
+        try {
+            res = await rpc('zoe_find_barcode_holders', { p_code: code });
+        } catch (e) {
+            if (!current()) throw disconnectError();
+            if (e instanceof SbRpcError && e.code === 'PGRST202') {
+                barcodeHoldersRpc = false;
+                return null;
+            }
+            if (e instanceof SbNetworkError) {
+                setConnected(false);
+                scheduleRetry();
+                throw new Error('Client is offline.');
+            }
+            throw rpcFailureToError(e, ['zoew_scan_history_cod_dod']);
+        }
+        if (!current()) throw disconnectError();
+        if (!res || !Array.isArray(res.docs)) throw new SbRpcError('bad read response', 'bad_response', 0, '');
+        const history = Object.create(null);
+        const trash = Object.create(null);
+        for (const d of res.docs) {
+            if (!d || typeof d.r !== 'string' || typeof d.k !== 'string') throw new SbRpcError('bad read response', 'bad_response', 0, '');
+            if (typeof d.s === 'number' && d.s > 0) putAnsweredDoc(d);
+            if (d.v === null || d.v === undefined) continue;
+            if (d.r === 'zoew_scan_history_cod_dod') history[d.k] = cloneCanonical(d.v);
+            else if (d.r === 'zoew_recently_deleted_cod_dod') trash[d.k] = cloneCanonical(d.v);
+        }
+        notify();
+        return [Object.keys(history).length ? exportVal(history) : null, Object.keys(trash).length ? exportVal(trash) : null];
     };
 
     db.get = async (ref) => {
@@ -2095,6 +2215,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         recoveredContext = null;
         recoveryBlocked = 0;
         sessionEpoch++;
+        wakeAllWriteSlotWaiters();
+        clearDeferredSync();
         clearServerView();
         cursor = 0;
         pullFullHead = null;
@@ -2152,6 +2274,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
 
     db.close = (reason) => {
         closed = true;
+        wakeAllWriteSlotWaiters();
+        clearDeferredSync();
         Array.from(writeLocks.keys()).forEach(dropWrite);
         stopRealtime();
         if (retryTimer) clearTimeout(retryTimer);

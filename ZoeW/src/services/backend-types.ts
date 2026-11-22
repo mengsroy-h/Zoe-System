@@ -198,6 +198,7 @@ export interface BackendSdk {
     off(reference: BackendReference): void;
     get<T>(reference: BackendReference<T>): Promise<BackendSnapshot<T>>;
     getForHealth?<T>(reference: BackendReference<T>, timeoutMs: number, current: () => boolean, signal?: AbortSignal): Promise<BackendSnapshot<T>>;
+    findBarcodeHolders?(database: BackendDatabase, code: string): Promise<[Record<string, unknown> | null, Record<string, unknown> | null] | null>;
     set<T>(reference: BackendReference<T>, value: NoInfer<T> | null): Promise<void>;
     update(reference: BackendReference, values: Record<string, unknown>): Promise<void>;
     runTransaction<T>(reference: BackendReference<T>, update: (current: NoInfer<T> | null) => NoInfer<T> | null | undefined,

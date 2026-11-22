@@ -123,7 +123,7 @@ const EXPECT_PRIVATE_EXEC = {
     zoe_eval_fast: [],
     zoe_flatten_expr_v1: [],
     zoe_rules_orig_hash_v1: [],
-    zoe_rules_flat_root_v1: [],
+    zoe_rules_flat_v1: [],
     zoe_snap_exists: [],
     zoe_validate_tree: [],
     zoe_check_location: [],

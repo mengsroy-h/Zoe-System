@@ -5696,6 +5696,9 @@
     "supabase/migrations/20261122170000_zoe_audit_fields_perf.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20261122200000_zoe_write_timeout_perf.sql": {
+      "policy": "supabase-db"
+    },
     "tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts": {
       "policy": "zoew-self-verification"
     }

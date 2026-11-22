@@ -120,6 +120,7 @@ const EXPECT_PRIVATE_EXEC = {
     zoe_is_snap: [],
     zoe_snap_val: [],
     zoe_eval: [],
+    zoe_eval_fast: [],
     zoe_snap_exists: [],
     zoe_validate_tree: [],
     zoe_check_location: [],

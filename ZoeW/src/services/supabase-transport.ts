@@ -320,7 +320,9 @@ export function createSupabaseTransport(config, deps?) {
         }
         if (!res.ok) {
             if (sbStatusIsGateway(res.status)) throw new SbNetworkError('HTTP ' + res.status);
-            throw rpcErrorFrom(res.status, res.text);
+            const err = rpcErrorFrom(res.status, res.text);
+            if (res.status === 500 && err.code === '57014') throw new SbNetworkError('HTTP 500 57014');
+            throw err;
         }
         if (!res.text) return null;
         try {

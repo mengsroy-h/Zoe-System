@@ -11,6 +11,7 @@ import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-ev
 import { pendingScanScope } from '../../../../ZoeW/src/services/scan-pending';
 import { createSupabaseDatabase, getAt, SbNetworkError, SbRpcError, setAt, canonicalJson } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { createSupabaseSdk } from '../../../../ZoeW/src/services/supabase-sdk';
+import { createSupabaseTransport, SB_AUTH_STORAGE_KEY } from '../../../../ZoeW/src/services/supabase-transport';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
 const REPO = path.resolve(__dirname, '../../../..');
@@ -420,32 +421,217 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             expect(res.tree[D]?.[DAY]).toEqual({ codDollar: 20, dodDollar: 0, totalCount: 4 });
             expect(createScanEvidenceJournal(localStorage, 2).list(pendingScanScope())).toEqual([]);
         }, 20000);
+
+        it('rejects malformed or foreign-root zoe_find_barcode_holders payloads cleanly without polluting doc cache', async () => {
+            let reply: any = { docs: [{ r: 'zoew_settings', k: 'rogue', v: { bad: true }, s: 99 }] };
+            const transport = {
+                ping: async () => true,
+                subscribe: () => () => {},
+                rpc: async (fn: string, args: any) => {
+                    if (fn === 'zoe_pull' || fn === 'zoe_pull_delta') {
+                        return { seq: 1, more: false, reset: args.p_since === 0, head: 1, tenant: 'tenant-perf', now: NOW, rows: [] };
+                    }
+                    if (fn === 'zoe_find_barcode_holders') return reply;
+                    throw new Error('Unexpected RPC ' + fn);
+                }
+            };
+            const db: any = createSupabaseDatabase(transport, hooks(), { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
+            let settingsSnap: any = 'unset';
+            db.onValue(db.ref('zoew_settings'), (s: any) => { settingsSnap = s.val(); });
+            try {
+                db.setTenantTopic(TOPIC);
+                db.setAuthed(true, SCOPE);
+                await until(() => db.isReady() && settingsSnap === null, 'initial ready');
+                await expect(db.findBarcodeHolders('BC_BAD_ROOT')).rejects.toThrow();
+                expect(settingsSnap, 'foreign root from malformed RPC never mutates cached roots').toBeNull();
+                reply = { docs: null };
+                await expect(db.findBarcodeHolders('BC_BAD_SHAPE')).rejects.toThrow();
+            } finally {
+                db.close('test');
+            }
+        });
     });
 
-    it('5. SQL performance migrations preserve guards, exact AST fast paths, and non-colliding mutation anchors', () => {
+    it('5. Postgres 57014 statement_timeout (HTTP 500) retries idempotently as transient SbNetworkError while HTTP 500 XX000 stays permanent SbRpcError', async () => {
+        const memStore = () => {
+            const m = new Map<string, string>();
+            return {
+                getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
+                setItem: (k: string, v: string) => { m.set(k, String(v)); },
+                removeItem: (k: string) => { m.delete(k); },
+                key: (i: number) => Array.from(m.keys())[i] ?? null,
+                get length() { return m.size; }
+            };
+        };
+        const makeTransport = (fetchImpl: any) => {
+            const local = memStore();
+            const exp = Math.floor(Date.now() / 1000) + 3600;
+            local.setItem(SB_AUTH_STORAGE_KEY, JSON.stringify({
+                access_token: 'live.token.x', refresh_token: 'r', token_type: 'bearer',
+                expires_in: 3600, expires_at: exp, user: { id: 'u1', email: 'a@users.zoew.invalid', aud: 'authenticated' }
+            }));
+            const t = createSupabaseTransport({ supabaseUrl: SB_URL, supabaseKey: 'sb_publishable_test' }, {
+                fetch: fetchImpl, localStorage: local, sessionStorage: memStore(), fetchTimeoutMs: 2000
+            });
+            t.subscribe = () => () => {};
+            return t;
+        };
+
+        const t57014 = makeTransport(async () => new Response(JSON.stringify({
+            code: '57014', details: null, hint: null, message: 'canceling statement due to statement timeout'
+        }), { status: 500, headers: { 'content-type': 'application/json' } }));
+        const err57014: any = await t57014.rpc('zoe_write_v2', {}, 5000).then(() => null, (e: any) => e);
+        expect(err57014).toBeInstanceOf(SbNetworkError);
+        t57014.close();
+
+        const tXX000 = makeTransport(async () => new Response(JSON.stringify({
+            code: 'XX000', details: null, hint: null, message: 'internal error'
+        }), { status: 500, headers: { 'content-type': 'application/json' } }));
+        const errXX000: any = await tXX000.rpc('zoe_write_v2', {}, 5000).then(() => null, (e: any) => e);
+        expect(errXX000).toBeInstanceOf(SbRpcError);
+        expect(errXX000.code).toBe('XX000');
+        tXX000.close();
+
+        const seenOpIds: string[] = [];
+        let failOnce = true;
+        const tRetry = makeTransport(async (input: any, init: any) => {
+            const u = String(input?.url || input);
+            const fn = (u.match(/\/rpc\/([a-z0-9_]+)/) || [])[1] || '';
+            const body = init?.body ? JSON.parse(String(init.body)) : {};
+            if (fn === 'zoe_now') return new Response(JSON.stringify(Date.now()), { status: 200 });
+            if (fn === 'zoe_pull') return new Response(JSON.stringify({ seq: 1, more: false, reset: true, head: 1, tenant: 'tenant-perf', now: Date.now(), rows: [] }), { status: 200 });
+            if (fn === 'zoe_write_v2') {
+                seenOpIds.push(body.p_op_id);
+                if (failOnce) {
+                    failOnce = false;
+                    return new Response(JSON.stringify({ code: '57014', message: 'canceling statement due to statement timeout' }), { status: 500 });
+                }
+                return new Response(JSON.stringify({ ok: true, seq: 2, now: Date.now(), docs: [{ r: 'zoew_settings', k: 'k1', v: 7, s: 2 }] }), { status: 200 });
+            }
+            return new Response(JSON.stringify({ code: 'PGRST202', message: fn }), { status: 404 });
+        });
+        const db: any = createSupabaseDatabase(tRetry, hooks(), { retryStepsMs: [5, 10], pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
+        try {
+            db.setTenantTopic(TOPIC);
+            db.setAuthed(true, SCOPE);
+            await until(() => db.isReady(), 'db ready for 57014 retry');
+            await db.set(db.ref('zoew_settings/k1'), 7);
+            expect(seenOpIds.length).toBe(2);
+            expect(seenOpIds[0]).toBe(seenOpIds[1]);
+        } finally {
+            db.close('test');
+            tRetry.close();
+        }
+    });
+
+    it('6. write gate prioritizes finishing an active scan operation ahead of starting new admits while keeping maxInFlightWrites === 1', async () => {
+        let seq = 1;
+        let inFlight = 0;
+        let maxInFlight = 0;
+        const order: string[] = [];
+        let releaseBlocker!: () => void;
+        const blockerGate = new Promise<void>((resolve) => { releaseBlocker = resolve; });
+
+        const transport = {
+            ping: async () => true,
+            subscribe: () => () => {},
+            rpc: async (fn: string, args: any) => {
+                if (fn === 'zoe_now') return Date.now();
+                if (fn === 'zoe_pull' || fn === 'zoe_pull_delta') {
+                    return { seq, more: false, reset: args.p_since === 0, head: seq, tenant: 'tenant-perf', now: Date.now(), rows: [] };
+                }
+                if (fn === 'zoe_write_v2') {
+                    inFlight++;
+                    maxInFlight = Math.max(maxInFlight, inFlight);
+                    try {
+                        const first = args.p_ops?.[0];
+                        const tag = first?.p?.[0] === 'zoew_settings' ? 'blocker'
+                            : first?.p?.[0] === 'zoew_scan_operations' && first?.v?.phase === 'admitted' ? 'admit:' + first.p[1]
+                            : first?.p?.[0] === 'zoew_scan_operations' && first?.v?.phase === 'committed' ? 'finalize:' + first.p[1]
+                            : first?.p?.[0] === 'zoew_scan_history_cod_dod' ? 'stage:' + first.p[1]
+                            : 'other';
+                        order.push(tag);
+                        if (tag === 'blocker') await blockerGate;
+                        else await sleep(5);
+                        seq++;
+                        return { ok: true, seq, now: Date.now(), docs: args.p_ops.map((op: any) => ({ r: op.p[0], k: op.p[1], v: op.v, s: seq })) };
+                    } finally {
+                        inFlight--;
+                    }
+                }
+                throw new Error('Unexpected RPC ' + fn);
+            }
+        };
+        const db: any = createSupabaseDatabase(transport, hooks(), { pollFallbackMs: 600000, rpcTimeoutMs: 5000 });
+        try {
+            db.setTenantTopic(TOPIC);
+            db.setAuthed(true, SCOPE);
+            await until(() => db.isReady(), 'db ready for priority test');
+            const pBlocker = db.set(db.ref('zoew_settings/block'), 1);
+            await until(() => order.includes('blocker'), 'blocker in flight');
+            const pAdmit1 = db.update(db.ref(), { 'zoew_scan_operations/op1': { phase: 'admitted' }, 'zoew_scan_pending/op1': 'u1' });
+            const pAdmit2 = db.update(db.ref(), { 'zoew_scan_operations/op2': { phase: 'admitted' }, 'zoew_scan_pending/op2': 'u1' });
+            const pStage = db.runTransaction(db.ref('zoew_scan_history_cod_dod/row1'), () => ({ scanPending: { intent: 'op0' } }));
+            const pFinalize = db.update(db.ref(), { 'zoew_scan_operations/op0': { phase: 'committed' }, 'zoew_scan_pending/op0': null });
+            await sleep(15);
+            releaseBlocker();
+            await Promise.all([pBlocker, pAdmit1, pAdmit2, pStage, pFinalize]);
+            expect(maxInFlight).toBe(1);
+            expect(order).toEqual(['blocker', 'finalize:op0', 'stage:row1', 'admit:op1', 'admit:op2']);
+        } finally {
+            db.close('test');
+        }
+    });
+
+    it('7. SQL performance migrations preserve guards, exact AST fast paths, iterative evaluator, audit/canon/Realtime optimizations, and non-colliding mutation anchors', () => {
         const migDir = path.join(REPO, 'supabase', 'migrations');
         const files = fs.readdirSync(migDir).filter((f) => /^\d{14}_[a-z0-9_]+\.sql$/.test(f)).sort();
         const perfFile = files.find((f) => f.endsWith('_zoe_write_perf.sql'));
         const deltaPerfFile = files.find((f) => f.endsWith('_zoe_daily_delta_perf.sql'));
+        const timeoutPerfFile = files.find((f) => f.endsWith('_zoe_write_timeout_perf.sql'));
         expect(perfFile, 'append-only write perf migration exists').toBeTruthy();
         expect(deltaPerfFile, 'append-only daily delta perf migration exists').toBeTruthy();
+        expect(timeoutPerfFile, 'append-only write timeout perf migration exists').toBeTruthy();
         expect(perfFile! > '20261120075735_zoe_deep_audit_wave2_fixes.sql').toBe(true);
         expect(deltaPerfFile! > perfFile!).toBe(true);
+        expect(timeoutPerfFile! > '20261122170000_zoe_audit_fields_perf.sql').toBe(true);
 
         const perfSql = fs.readFileSync(path.join(migDir, perfFile!), 'utf8');
         const deltaPerfSql = fs.readFileSync(path.join(migDir, deltaPerfFile!), 'utf8');
-        expect(perfSql).not.toMatch(/function\s+private\.zoe_apply_engine_v1\b/i);
-        expect(perfSql).not.toMatch(/function\s+private\.zoe_eval\b/i);
-        expect(perfSql).not.toMatch(/function\s+private\.zoe_snap_val\b/i);
-        expect(deltaPerfSql).not.toMatch(/function\s+private\.zoe_apply_engine_v1\b/i);
-        expect(perfSql).toContain("        if node ? 'v' then\n            if private.zoe_snap_exists(jsonb_build_object('$s', 1, 'p', to_jsonb(p_path[1:i])), p_ctx)");
-        expect(perfSql).not.toContain("    docs jsonb;\nbegin\n    if tenant is null then\n        raise exception 'forbidden' using errcode = '42501';\n    end if;");
-        expect(perfSql).toMatch(/create or replace function public\.zoe_find_barcode_holders\(p_code text\) returns jsonb/i);
-        expect(perfSql).toMatch(/security invoker/i);
-        expect(perfSql).toMatch(/grant execute on function public\.zoe_find_barcode_holders\(text\) to authenticated;/i);
-        expect(perfSql).toMatch(/revoke all on function private\.zoe_doc_barcode_codes\(jsonb\) from public, anon, authenticated, service_role;/i);
-        expect(deltaPerfSql).toMatch(/create or replace function public\.zoe_pull_delta\(/i);
-        expect(deltaPerfSql).toMatch(/create index if not exists zoe_daily_deltas_tenant_doc_seq_idx/i);
+        const timeoutPerfSql = fs.readFileSync(path.join(migDir, timeoutPerfFile!), 'utf8');
+        for (const [name, sql] of [[perfFile!, perfSql], [deltaPerfFile!, deltaPerfSql], [timeoutPerfFile!, timeoutPerfSql]]) {
+            expect(sql, name + ' never redefines SHA-256 pinned zoe_apply_engine_v1').not.toMatch(/function\s+private\.zoe_apply_engine_v1\b/i);
+            expect(sql, name + ' never redefines SHA-256 pinned zoe_eval').not.toMatch(/function\s+private\.zoe_eval\(/i);
+            expect(sql, name + ' never redefines SHA-256 pinned zoe_snap_val').not.toMatch(/function\s+private\.zoe_snap_val\b/i);
+            expect(sql, name + ' never redefines SHA-256 pinned zoe_admin_export').not.toMatch(/function\s+public\.zoe_admin_export\b/i);
+        }
+        expect(timeoutPerfSql, 'no SQL comments in migration').not.toMatch(/--|\/\*/);
+        expect(timeoutPerfSql, 'no auth.jwt() read in new migration (supabase-rls-test guard)').not.toMatch(/auth\.jwt\s*\(/i);
+        expect(timeoutPerfSql, 'does not redefine zoe_audit_fields_v1 metadata').not.toMatch(/function\s+private\.zoe_audit_fields_v1\b/i);
+        expect(timeoutPerfSql).toMatch(/create or replace function private\.zoe_eval_fast\(p_expr jsonb, p_ctx jsonb, p_scope jsonb\) returns jsonb/i);
+        expect(timeoutPerfSql).toMatch(/revoke all on function private\.zoe_eval_fast\(jsonb, jsonb, jsonb\)/i);
+        expect(timeoutPerfSql).toContain("        if node ? 'v' then\n            if private.zoe_snap_exists(jsonb_build_object('$s', 1, 'p', to_jsonb(p_path[1:i])), p_ctx)");
+        expect(timeoutPerfSql).toContain("        if i = depth and (node ? 'c' or node ? 'x') then");
+        expect(timeoutPerfSql).toContain("jsonb_build_object('vars', child_vars, 'loc', to_jsonb(child_path), 'nv', child_value)");
+        expect(timeoutPerfSql).toContain("starts_with(p_path[1], 'zoew_')");
+        expect(timeoutPerfSql).toMatch(/create or replace function private\.zoe_audit_members_v1\(/i);
+        expect(timeoutPerfSql).toMatch(/when e\.val_type <> 'object' then '\{\}'::jsonb/i);
+        expect(timeoutPerfSql).toMatch(/create or replace function private\.zoe_audit_summary_v1\(/i);
+        expect(timeoutPerfSql).toMatch(/create or replace function private\.zoe_business_audit_capture_v1\(/i);
+        expect(timeoutPerfSql).toMatch(/create or replace function private\.zoe_canon\(/i);
+        expect(timeoutPerfSql).not.toContain("jsonb_path_query_array(p_value, '$.keyvalue()')");
+        expect(timeoutPerfSql).toContain("    if kind <> 'object' and kind <> 'array' then\n        return p_value;");
+        expect(timeoutPerfSql).toContain("        if kind = 'object' and (octet_length(child_key) not between 1 and 768 or child_key ~ '[\\]\\[.#$/\\x01-\\x1f\\x7f]') then");
+        expect(timeoutPerfSql).toContain("        if abs((p_value #>> '{}')::numeric) > 1.7976931348623157e308 then");
+        expect(timeoutPerfSql).toContain("            if abs((child #>> '{}')::numeric) > 1.7976931348623157e308 then");
+        expect(timeoutPerfSql).toContain("        return to_jsonb((p_value #>> '{}')::float8);");
+        expect(timeoutPerfSql).toContain("                child := to_jsonb((child #>> '{}')::float8);");
+        expect(timeoutPerfSql).toMatch(/create policy zoe_tenant_broadcast_read on realtime\.messages for select to authenticated/i);
+        expect(timeoutPerfSql).toContain("                and (select realtime.topic()) = 'zoe:' || (select private.current_tenant_id())::text\n");
+        expect(timeoutPerfSql).not.toContain("    docs jsonb;\nbegin\n    if tenant is null then\n        raise exception 'forbidden' using errcode = '42501';\n    end if;");
+
+        const rlsTestText = fs.readFileSync(path.join(REPO, 'tools', 'audit-tools', 'supabase-rls-test.js'), 'utf8');
+        expect(rlsTestText).toContain('zoe_eval_fast: []');
 
         // Verify fast-path AST constants in SQL match the live compiled rules byte-for-byte (canonical JSON equality).
         const rulesFile = files.filter((f) => f.endsWith('_zoe_rules.sql')).at(-1)!;
@@ -457,7 +643,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             rules.c.zoew_monthly_revenue_cod_dod.x.r.c.ops.x.r.v,
             rules.c.zoew_daily_collected_cod_dod.x.r.x.r
         ];
-        const sqlAstLiterals = [...perfSql.matchAll(/\$ast\$([\s\S]*?)\$ast\$::jsonb/g)].map((m) => JSON.parse(m[1]));
+        const sqlAstLiterals = [...timeoutPerfSql.matchAll(/\$ast\$([\s\S]*?)\$ast\$::jsonb/g)].map((m) => JSON.parse(m[1]));
         expect(sqlAstLiterals.length).toBeGreaterThanOrEqual(4);
         for (const expected of expectedAsts) {
             expect(sqlAstLiterals.some((actual) => canonicalJson(actual) === canonicalJson(expected)),

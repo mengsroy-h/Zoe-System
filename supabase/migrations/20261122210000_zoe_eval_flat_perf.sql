@@ -46,14 +46,14 @@ begin
         if p_slim and p_expr ? 'f' then
             return jsonb_build_object('t', 'f', 'f', p_expr -> 'f');
         end if;
-        if p_slim and p_expr -> 'o' ? 'f' then
+        if p_slim and (p_expr -> 'o' ->> 't') = 'm' and p_expr -> 'o' ? 'f' then
             if jsonb_array_length(p_expr -> 'a') > 0 then
                 select coalesce(jsonb_agg(private.zoe_flatten_expr_v1(u.e, true) order by u.ord), '[]'::jsonb)
                 into out_arr
                 from jsonb_array_elements(p_expr -> 'a') with ordinality as u(e, ord);
-                return jsonb_build_object('t', 'mf', 'n', p_expr -> 'n', 'f', p_expr -> 'o' -> 'f', 'a', out_arr);
+                return jsonb_build_object('t', 'mf', 'n', p_expr -> 'n', 'h', p_expr -> 'o' -> 'f', 'a', out_arr);
             end if;
-            return jsonb_build_object('t', 'mf', 'n', p_expr -> 'n', 'f', p_expr -> 'o' -> 'f');
+            return jsonb_build_object('t', 'mf', 'n', p_expr -> 'n', 'h', p_expr -> 'o' -> 'f');
         end if;
         select coalesce(jsonb_agg(private.zoe_flatten_expr_v1(u.e, p_slim) order by u.ord), '[]'::jsonb)
         into out_arr
@@ -282,7 +282,7 @@ begin
                 cur := cur_arr -> 0;
                 continue;
             when 'mf' then
-                hint := cur -> 'f';
+                hint := cur -> 'h';
                 if hint ->> 'b' <> 'r' and not loc_is_arr then
                     return null;
                 end if;
@@ -530,7 +530,7 @@ begin
                 continue;
             when 'm' then
                 mname := cur ->> 'n';
-                hint := case when cur ? 'f' then cur -> 'f' when cur -> 'o' ? 'f' then cur -> 'o' -> 'f' else null end;
+                hint := case when cur ? 'f' then cur -> 'f' when (cur -> 'o' ->> 't') in ('m', 'f') and cur -> 'o' ? 'f' then cur -> 'o' -> 'f' else null end;
                 if hint is not null and (hint ->> 'b' = 'r' or loc_is_arr) then
                     side_i := case when hint ->> 'b' = 'n' then 1 else 0 end;
                     snap_path := case when hint ->> 'b' = 'r' then '{}'::text[] else loc_arr end;
@@ -1256,7 +1256,8 @@ declare
         '{"t":"m","n":"hasChildren","o":{"t":"newData"},"a":[{"t":"arr","items":[{"t":"b","o":"+","l":{"t":"l","v":"co"},"r":{"t":"l","v":"d"}},{"t":"l","v":"barcodes"}]}]}'::jsonb,
         '{"t":"m","n":"hasChild","o":{"t":"m","n":"child","o":{"t":"root"},"a":[{"t":"l","v":"zoew_restore_attestations"}],"f":{"b":"r","l":["zoew_restore_attestations"]}},"a":[{"t":"v","n":"$k"}]}'::jsonb,
         '{"t":"b","o":"<","l":{"t":"l","v":"a"},"r":{"t":"l","v":"b"}}'::jsonb,
-        '{"t":"b","o":"===","l":{"t":"p","n":"length","o":{"t":"m","n":"val","o":{"t":"m","n":"child","o":{"t":"newData"},"a":[{"t":"l","v":"name"}],"f":{"b":"n","l":["name"]}},"a":[]}},"r":{"t":"l","v":9}}'::jsonb
+        '{"t":"b","o":"===","l":{"t":"p","n":"length","o":{"t":"m","n":"val","o":{"t":"m","n":"child","o":{"t":"newData"},"a":[{"t":"l","v":"name"}],"f":{"b":"n","l":["name"]}},"a":[]}},"r":{"t":"l","v":9}}'::jsonb,
+        '{"t":"b","o":"===","l":{"t":"m","n":"val","o":{"t":"m","n":"child","o":{"t":"m","n":"child","o":{"t":"m","n":"child","o":{"t":"root"},"a":[{"t":"l","v":"zoew_scan_history_cod_dod"}],"f":{"b":"r","l":["zoew_scan_history_cod_dod"]}},"a":[{"t":"m","n":"val","o":{"t":"m","n":"child","o":{"t":"newData"},"a":[{"t":"l","v":"id"}],"f":{"b":"n","l":["id"]}},"a":[]}]},"a":[{"t":"l","v":"cod"}]},"a":[]},"r":{"t":"l","v":2}}'::jsonb
     ];
 begin
     orig_root := rules_c -> 'zoew_scan_operations';

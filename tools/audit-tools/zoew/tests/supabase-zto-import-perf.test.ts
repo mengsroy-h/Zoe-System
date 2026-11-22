@@ -680,6 +680,8 @@ describe('Supabase ZTO import performance & contention regressions', () => {
         expect(flatSql).toContain("when 'and', 'or' then");
         expect(flatSql).toContain("when 'f' then");
         expect(flatSql).toContain("when 'mf' then");
+        expect(flatSql).toContain("hint := cur -> 'h';");
+        expect(flatSql).toContain("when (cur -> 'o' ->> 't') in ('m', 'f') and cur -> 'o' ? 'f' then cur -> 'o' -> 'f'");
         expect(flatSql).toContain('cur_arr jsonb');
         expect(flatSql).toContain('arr_s1 jsonb');
 

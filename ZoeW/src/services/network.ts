@@ -1,6 +1,6 @@
 import { modalIsOpen } from '../core/modals';
 import { addPreconnectHint } from '../platform/document-io';
-import { lookupState, uiState } from '../core/state';
+import { lookupState, uiState, ztoState } from '../core/state';
 import { CLEANUP_SWEEP_BATCH, resumeInterruptedCleanups, runAutomaticCleanupRules } from '../domain/cleanup';
 import { resumePickupIntents } from '../domain/pickup';
 import { AUTO_LOOKUP_FAIL_COOLDOWN_MS, AUTO_LOOKUP_TRANSIENT_COOLDOWN_MS } from '../features/auto-lookup';
@@ -71,12 +71,14 @@ export function debounce(fn, ms) {
 }
 
 export const debouncedRenderAfterHistorySync = debounce(() => {
-    runAutomaticCleanupRules(CLEANUP_SWEEP_BATCH);
-    resumeInterruptedCleanups();
-    resumePickupIntents();
+    if (!(typeof ztoState.ztoListSyncInFlight === 'boolean' && ztoState.ztoListSyncInFlight)) {
+        runAutomaticCleanupRules(CLEANUP_SWEEP_BATCH);
+        resumeInterruptedCleanups();
+        resumePickupIntents();
+        resumePendingScanOperations();
+        resumePriceOperations();
+    }
     warnPendingScans();
-    resumePendingScanOperations();
-    resumePriceOperations();
     refreshCurrentHistoryView();
     updateRecentPhonesList();
     refreshEntryPagePanels();

@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as clock from '../../../../ZoeW/src/core/clock';
 import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { importZtoListRows } from '../../../../ZoeW/src/features/zto-list-sync';
+import { importZtoListRows, ZTO_LIST_IMPORT_CONCURRENCY } from '../../../../ZoeW/src/features/zto-list-sync';
+import { cleanupInFlight, runScheduledCleanup } from '../../../../ZoeW/src/domain/cleanup';
+import { resetZtoTrashMode } from '../../../../ZoeW/src/services/zto-trash-mode';
+import { debouncedRenderAfterHistorySync } from '../../../../ZoeW/src/services/network';
+import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
 import { clearZtoPickupStatusStore, getZtoPickupVerdict, ztoVerdictCandidate } from '../../../../ZoeW/src/features/zto-status';
 import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-evidence';
 import { pendingScanScope } from '../../../../ZoeW/src/services/scan-pending';
@@ -780,4 +784,324 @@ describe('Supabase ZTO import performance & contention regressions', () => {
         expect(rlsTestText).not.toContain('zoe_rules_orig_root_v1');
         expect(rlsTestText).not.toContain('zoe_rules_flat_root_v1');
     });
+
+    describe('9-11. Client ZTO import serialization, cleanup pause during import, and Supabase stall-timeout resilience', () => {
+        let sessions: any[] = [];
+        beforeEach(() => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(NOW);
+            vi.spyOn(clock, 'getServerNow').mockReturnValue(NOW);
+            vi.stubGlobal('crypto', webcrypto);
+            vi.stubGlobal('confirm', () => true);
+            vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+            localStorage.clear();
+            clearZtoPickupStatusStore();
+            dbListenerFailedPaths.clear();
+            dbListenerPendingPaths.clear();
+            cleanupInFlight.clear();
+            dataState.cleanupSweepVisited.clear();
+            if (dataState.cleanupSweepTimer) { clearTimeout(dataState.cleanupSweepTimer); dataState.cleanupSweepTimer = null; }
+            localStorage.setItem('zoew_firebase_config', JSON.stringify({ supabaseUrl: SB_URL, supabaseKey: 'sb_publishable_test' }));
+            (window as any).ZoeErrors = { capture: vi.fn() };
+            sessions = [];
+        });
+        afterEach(() => {
+            for (const s of sessions) s.db.close('test');
+            ztoState.ztoListSyncInFlight = false;
+            cleanupInFlight.clear();
+            dataState.cleanupSweepVisited.clear();
+            if (dataState.cleanupSweepTimer) { clearTimeout(dataState.cleanupSweepTimer); dataState.cleanupSweepTimer = null; }
+            firebaseState.authGeneration++;
+            vi.unstubAllGlobals();
+            vi.restoreAllMocks();
+            vi.useRealTimers();
+            delete (window as any).ZoeErrors;
+        });
+
+        it('9. Supabase ZTO import serializes across lanes (0 CAS conflicts on monthly/pickup and 1 active row at a time)', async () => {
+            let seq = 10;
+            const tree: Record<string, Record<string, any>> = {};
+            const docSeq = new Map<string, number>();
+            let casConflicts = 0;
+            let activeScanOps = 0;
+            let maxActiveScanOps = 0;
+            const openOps = new Set<string>();
+            const docOf = (r: string, k: string) => ({ r, k, v: tree[r]?.[k] ?? null, s: docSeq.get(r + '/' + k) || 1 });
+
+            const transport: any = {
+                ping: async () => true,
+                subscribe: () => () => {},
+                rpc: async (fn: string, args: any) => {
+                    if (fn === 'zoe_now') return NOW;
+                    if (fn === 'zoe_pull_delta' || fn === 'zoe_pull') {
+                        return { seq, more: false, reset: args.p_since === 0, head: seq, tenant: 'tenant-perf', now: NOW, rows: [] };
+                    }
+                    if (fn === 'zoe_read') {
+                        const keys = args.p_key ? [args.p_key] : Object.keys(tree[args.p_root] || {});
+                        return { now: NOW, docs: keys.filter((k) => tree[args.p_root]?.[k] !== undefined).map((k) => docOf(args.p_root, k)) };
+                    }
+                    if (fn === 'zoe_find_barcode_holders') {
+                        const matched: any[] = [];
+                        for (const root of [H, T]) {
+                            for (const [k, item] of Object.entries(tree[root] || {})) {
+                                const list = Array.isArray(item?.barcodes) ? item.barcodes : Object.values(item?.barcodes || {});
+                                if (list.some((b: any) => b?.code === args.p_code)) matched.push(docOf(root, k));
+                            }
+                        }
+                        return { now: NOW, docs: matched };
+                    }
+                    if (fn === 'zoe_write_v2') {
+                        await sleep(3);
+                        let draft: any = copy(tree);
+                        const touched = new Set<string>();
+                        for (const op of args.p_ops) {
+                            const p = op.p as string[];
+                            if (op.k === 'cas') {
+                                const cur = getAt(draft, p);
+                                if (canonicalJson(cur) !== canonicalJson(op.x === undefined ? null : op.x)) {
+                                    casConflicts++;
+                                    return { ok: false, conflict: true, now: NOW, value: cur };
+                                }
+                                draft = setAt(draft, p, op.v) || {};
+                            } else if (op.k === 'inc') {
+                                const cur = getAt(draft, p);
+                                draft = setAt(draft, p, (typeof cur === 'number' ? cur : 0) + op.d) || {};
+                            } else {
+                                draft = setAt(draft, p, op.v) || {};
+                            }
+                            if (p[0] === 'zoew_scan_operations' && p[1]) {
+                                if (op.v?.phase === 'admitted') openOps.add(p[1]);
+                                else if (op.v?.phase === 'committed' || op.v?.phase === 'cancelled') openOps.delete(p[1]);
+                                activeScanOps = openOps.size;
+                                maxActiveScanOps = Math.max(maxActiveScanOps, activeScanOps);
+                            }
+                            if (p.length === 1) {
+                                for (const k of new Set([...Object.keys(tree[p[0]] || {}), ...Object.keys(draft[p[0]] || {})])) touched.add(p[0] + '/' + k);
+                            } else touched.add(p[0] + '/' + p[1]);
+                        }
+                        Object.keys(tree).forEach((k) => delete tree[k]);
+                        Object.assign(tree, draft);
+                        seq++;
+                        for (const tk of touched) docSeq.set(tk, seq);
+                        return { ok: true, seq, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
+                    }
+                    throw new Error('Unexpected RPC ' + fn);
+                }
+            };
+
+            const sdk: any = createSupabaseSdk(() => transport, {
+                onListenerError: vi.fn(), onAccountBlocked: vi.fn(), onTxOutcomeUnknown: vi.fn(),
+                docsCache: null, writeJournal: null, dbOptions: { deltaPull: true, pollFallbackMs: 600000, retryStepsMs: [10], rpcTimeoutMs: 5000 }
+            });
+            const app = sdk.initializeApp({ supabaseUrl: SB_URL, supabaseKey: 'sb_publishable_test' });
+            const auth = { app, currentUser: { uid: 'perf-user', getIdToken: async () => 'tok' }, _account: { tenant_id: 'tenant-perf' }, _transport: transport, _verifyAccount: async () => null };
+            app._auth = auth;
+            app._tenantTopic = TOPIC;
+            const db = sdk.getDatabase(app);
+            sessions.push({ db });
+            db.setTenantTopic(TOPIC);
+            db.setAuthed(true, SCOPE);
+            await until(() => db.isReady(), 'sb ready for serial import');
+
+            firebaseState.authGeneration++;
+            Object.assign(firebaseState, {
+                firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
+                isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true,
+                serverClockTrusted: true, hasEverConnectedToDatabase: true, serverTimeOffsetMs: 0,
+                sessionExpiryCheck: 'live', authLoginOperation: null
+            });
+            acceptFixtureSession();
+            for (const [field, p] of Object.entries({ dbRefHistory: H, dbRefDeleted: T, dbRefDailyRevenue: D, dbRefMonthlyRevenue: M, dbRefDailyPickup: P, dbRefDailyCollected: C })) {
+                (firebaseState as any)[field] = sdk.ref(db, p);
+            }
+            dataState.scanHistory = []; dataState.deletedItems = [];
+            dataState.dailyRevenueData = {}; dataState.monthlyRevenueData = {};
+            dataState.dailyPickupData = {}; dataState.dailyCollectedData = {}; uiState.toasts = [];
+            ztoState.ztoListSyncInFlight = false;
+            const rowCount = Math.max(8, ZTO_LIST_IMPORT_CONCURRENCY * 2);
+            ztoState.ztoListSyncResult = {
+                verifiedAt: NOW, verifiedServerAt: NOW, palm: false, signedRows: [], from: DAY, to: DAY, total: rowCount,
+                rows: Array.from({ length: rowCount }, (_, i) => ({
+                    barcode: 'SER_SB_' + String(i + 1).padStart(3, '0'),
+                    phone: '0120008' + String(i).padStart(2, '0'),
+                    cod: 5, dod: 0,
+                    at: DAY + ' 10:' + String(i).padStart(2, '0') + ':00',
+                    ztoClosed: true, skip: '', from: 'fixture'
+                }))
+            } as any;
+
+            await importZtoListRows();
+            expect(maxActiveScanOps, 'Supabase ZTO import runs 1 active scan operation at a time instead of fanning out 4 concurrent workers behind a 1-slot write gate').toBe(1);
+            expect(casConflicts, 'serializing lanes on Supabase eliminates monthly/pickup CAS conflict storms').toBe(0);
+            expect(resTotal(tree[D]?.[DAY]?.totalCount)).toBe(rowCount);
+            expect(tree[P]?.[DAY]?.packagesPickedUp).toBe(rowCount);
+            expect(Object.keys(tree[C]?.[DAY] || {}).length).toBe(rowCount);
+            expect(createScanEvidenceJournal(localStorage, 2).list(pendingScanScope())).toEqual([]);
+        }, 30000);
+
+        it('10. automatic cleanup sweeps pause during ztoListSyncInFlight and cap Supabase cleanup batch to <= 2', async () => {
+            resetZtoTrashMode();
+            const txCalls: string[] = [];
+            const sbFb: any = {
+                __supabase: true,
+                tenantScope: () => 'tenant-perf',
+                ref: (_db: any, p = '') => ({ path: p, key: p.split('/').pop() || null, toString: () => 'supabase:' + p }),
+                increment: (n: number) => ({ inc: n }),
+                get: async (ref: any) => ({ key: ref.key, ref, val: () => null, exists: () => false }),
+                update: async () => {},
+                runTransaction: async (ref: any) => {
+                    txCalls.push(ref.path);
+                    return new Promise(() => {});
+                },
+                onValue: () => () => {},
+                off: () => {}
+            };
+            const app = { options: { supabaseUrl: SB_URL, supabaseKey: 'sb_publishable_test' } };
+            const auth = { app, currentUser: { uid: 'perf-user', getIdToken: async () => 'tok' } };
+            const db = { app, _sb: true };
+            firebaseState.authGeneration++;
+            Object.assign(firebaseState, {
+                firebaseConfig: app.options, fb: sbFb, auth, db, isDatabaseInitialized: true,
+                isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true,
+                serverClockTrusted: true, hasEverConnectedToDatabase: true, serverTimeOffsetMs: 0,
+                sessionExpiryCheck: 'live', authLoginOperation: null, dbListenersFailed: false
+            });
+            for (const [field, p] of Object.entries({ dbRefHistory: H, dbRefDeleted: T, dbRefDailyRevenue: D, dbRefMonthlyRevenue: M, dbRefDailyPickup: P, dbRefDailyCollected: C })) {
+                (firebaseState as any)[field] = sbFb.ref(db, p);
+            }
+            clock.acceptServerClockOffset(0, Object.freeze({ epochMs: NOW, monotonicMs: performance.now(), wallMs: NOW }), false);
+            acceptFixtureSession();
+            const oldAt = NOW - ABANDON_AGE_MS - 3600000;
+            dataState.scanHistory = Array.from({ length: 6 }, (_, i) => ({
+                id: 'ripe_' + i, phone: '01200070' + i, scanDate: '2026-11-10', createdAt: oldAt,
+                count: 1, cod: 3, dod: 0, price: 3, isClosed: false,
+                barcodes: [{ code: 'RIPE_' + i, cod: 3, dod: 0, isClosed: false, createdAt: oldAt }]
+            }));
+            dataState.deletedItems = [];
+
+            ztoState.ztoListSyncInFlight = true;
+            debouncedRenderAfterHistorySync();
+            await sleep(150);
+            runScheduledCleanup();
+            await sleep(20);
+            expect(cleanupInFlight.size, 'cleanup sweeps must stay paused while ztoListSyncInFlight is active').toBe(0);
+            expect(txCalls.length, 'no cleanup transactions fired during active ZTO list sync').toBe(0);
+
+            ztoState.ztoListSyncInFlight = false;
+            runScheduledCleanup();
+            expect(cleanupInFlight.size, 'cleanup resumes after ztoListSyncInFlight clears').toBeGreaterThan(0);
+            expect(cleanupInFlight.size, 'Supabase cleanup batch stays bounded to <= 2 to prevent write-gate contention').toBeLessThanOrEqual(2);
+        });
+
+        it('11. Supabase import row timeout tolerates an 18s slow save without false 15s stall while still stopping on >30s hang', async () => {
+            vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+            vi.setSystemTime(NOW);
+            vi.spyOn(clock, 'getServerNow').mockReturnValue(NOW);
+
+            let seq = 1;
+            const tree: Record<string, Record<string, any>> = { [H]: {}, [T]: {}, [D]: {}, [M]: {}, [P]: {}, [C]: {}, zoew_barcode_registry: {} };
+            const docSeq = new Map<string, number>();
+            const docOf = (r: string, k: string) => ({ r, k, v: tree[r]?.[k] ?? null, s: docSeq.get(r + '/' + k) || 1 });
+            let stageBlocked = false;
+            let releaseStage!: () => void;
+            const stageGate = new Promise<void>((resolve) => { releaseStage = resolve; });
+            const transport: any = {
+                ping: async () => true,
+                subscribe: () => () => {},
+                rpc: async (fn: string, args: any) => {
+                    if (fn === 'zoe_now') return NOW;
+                    if (fn === 'zoe_pull_delta' || fn === 'zoe_pull') {
+                        return { seq, more: false, reset: args.p_since === 0, head: seq, tenant: 'tenant-perf', now: NOW, rows: [] };
+                    }
+                    if (fn === 'zoe_read') {
+                        const keys = args.p_key ? [args.p_key] : Object.keys(tree[args.p_root] || {});
+                        return { now: NOW, docs: keys.filter((k) => tree[args.p_root]?.[k] !== undefined).map((k) => docOf(args.p_root, k)) };
+                    }
+                    if (fn === 'zoe_write_v2') {
+                        const isStage = args.p_ops.some((op: any) => op.p[0] === H);
+                        if (isStage && !stageBlocked) {
+                            stageBlocked = true;
+                            await stageGate;
+                        }
+                        let draft: any = copy(tree);
+                        const touched = new Set<string>();
+                        for (const op of args.p_ops) {
+                            const p = op.p as string[];
+                            if (op.k === 'cas') {
+                                const cur = getAt(draft, p);
+                                if (canonicalJson(cur) !== canonicalJson(op.x === undefined ? null : op.x)) {
+                                    return { ok: false, conflict: true, now: NOW, value: cur };
+                                }
+                                draft = setAt(draft, p, op.v) || {};
+                            } else if (op.k === 'inc') {
+                                const cur = getAt(draft, p);
+                                draft = setAt(draft, p, (typeof cur === 'number' ? cur : 0) + op.d) || {};
+                            } else {
+                                draft = setAt(draft, p, op.v) || {};
+                            }
+                            if (p.length === 1) {
+                                for (const k of new Set([...Object.keys(tree[p[0]] || {}), ...Object.keys(draft[p[0]] || {})])) touched.add(p[0] + '/' + k);
+                            } else touched.add(p[0] + '/' + p[1]);
+                        }
+                        Object.keys(tree).forEach((k) => delete tree[k]);
+                        Object.assign(tree, draft);
+                        seq++;
+                        for (const tk of touched) docSeq.set(tk, seq);
+                        return { ok: true, seq, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
+                    }
+                    throw new Error('Unexpected RPC ' + fn);
+                }
+            };
+
+            const sdk: any = createSupabaseSdk(() => transport, {
+                onListenerError: vi.fn(), onAccountBlocked: vi.fn(), onTxOutcomeUnknown: vi.fn(),
+                docsCache: null, writeJournal: null, dbOptions: { deltaPull: true, pollFallbackMs: 600000, retryStepsMs: [10], rpcTimeoutMs: 60000 }
+            });
+            const app = sdk.initializeApp({ supabaseUrl: SB_URL, supabaseKey: 'sb_publishable_test' });
+            const auth = { app, currentUser: { uid: 'perf-user', getIdToken: async () => 'tok' }, _account: { tenant_id: 'tenant-perf' }, _transport: transport, _verifyAccount: async () => null };
+            app._auth = auth;
+            app._tenantTopic = TOPIC;
+            const db = sdk.getDatabase(app);
+            sessions.push({ db });
+            db.setTenantTopic(TOPIC);
+            db.setAuthed(true, SCOPE);
+            await vi.advanceTimersByTimeAsync(50);
+            expect(db.isReady()).toBe(true);
+
+            firebaseState.authGeneration++;
+            Object.assign(firebaseState, {
+                firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
+                isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true,
+                serverClockTrusted: true, hasEverConnectedToDatabase: true, serverTimeOffsetMs: 0,
+                sessionExpiryCheck: 'live', authLoginOperation: null
+            });
+            acceptFixtureSession();
+            for (const [field, p] of Object.entries({ dbRefHistory: H, dbRefDeleted: T, dbRefDailyRevenue: D, dbRefMonthlyRevenue: M, dbRefDailyPickup: P, dbRefDailyCollected: C })) {
+                (firebaseState as any)[field] = sdk.ref(db, p);
+            }
+            dataState.scanHistory = []; dataState.deletedItems = [];
+            dataState.dailyRevenueData = {}; dataState.monthlyRevenueData = {};
+            dataState.dailyPickupData = {}; dataState.dailyCollectedData = {}; uiState.toasts = [];
+            ztoState.ztoListSyncInFlight = false;
+            ztoState.ztoListSyncResult = {
+                verifiedAt: NOW, verifiedServerAt: NOW, palm: false, signedRows: [], from: DAY, to: DAY, total: 2,
+                rows: [
+                    { barcode: 'SLOW_SB_001', phone: '012000601', cod: 4, dod: 0, at: DAY + ' 10:00:00', ztoClosed: false, skip: '', from: 'fixture' },
+                    { barcode: 'SLOW_SB_002', phone: '012000602', cod: 6, dod: 0, at: DAY + ' 10:01:00', ztoClosed: false, skip: '', from: 'fixture' }
+                ]
+            } as any;
+
+            const importing = importZtoListRows();
+            await vi.waitFor(() => expect(stageBlocked, 'reached stage write').toBe(true));
+            await vi.advanceTimersByTimeAsync(18000);
+            releaseStage();
+            await importing;
+            expect(tree[D]?.[DAY]?.totalCount, 'both rows finish despite an 18s slow write on Supabase').toBe(2);
+            expect(ztoState.ztoListSyncResult, 'preview cleared when all rows finish without false stall').toBeNull();
+        });
+    });
 });
+
+function resTotal(v: unknown) {
+    return typeof v === 'number' ? v : 0;
+}

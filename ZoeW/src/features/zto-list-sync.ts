@@ -212,15 +212,18 @@ export async function resolveZtoListSignedVerdicts(cfg, rows) {
     return lost ? 0 : measured;
 }
 
+function ztoListMoneyOf(value) {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+}
+
 export function ztoListRowOf(raw, key) {
-    const cod = Number(raw.cod);
-    const dod = Number(raw.dod);
     const at = String(raw.at === undefined || raw.at === null ? '' : raw.at);
     return {
         barcode: String(raw.barcode === undefined || raw.barcode === null ? '' : raw.barcode),
         phone: normalizeStoredPhone(raw.phone),
-        cod: isFinite(cod) ? cod : 0,
-        dod: isFinite(dod) ? dod : 0,
+        cod: ztoListMoneyOf(raw.cod),
+        dod: ztoListMoneyOf(raw.dod),
         at: at,
         stampMs: ztoScanStampMillis(at),
         ztoClosed: ztoListSignedVerdict(raw, key),

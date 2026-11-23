@@ -1020,7 +1020,7 @@ function firstBody(requests) {
     // ═════════════════════════════════════════════════════════════════════
     console.log('\n== ១០. ខាង Client ៖ ការចាត់ថ្នាក់ ៤ ក្រុម ==');
     // ═════════════════════════════════════════════════════════════════════
-    const NEEDED = ['classifyZtoListRows', 'ztoListRowOf', 'ztoListSignedRowIndex', 'barcodeRegistryKey', 'pickupBarcodeKey',
+    const NEEDED = ['classifyZtoListRows', 'ztoListRowOf', 'ztoListMoneyOf', 'ztoListSignedRowIndex', 'barcodeRegistryKey', 'pickupBarcodeKey',
         'normalizeStoredPhone', 'normalizeOneStoredPhone',
         'ztoScanStampMillis', 'appZoneWallClockToMillis', 'appZoneParts',
         'barcodeAbandonIsRipe', 'barcodeAbandonBasis', 'itemAbandonRipeAt', 'trashRetentionMs', 'ztoPickupVerdictOf', 'ztoListSignedVerdict', 'ztoListRowAgeState'];
@@ -1106,6 +1106,20 @@ function firstBody(requests) {
         ok('⛔ លេខទូរស័ព្ទត្រូវបម្លែងទម្រង់ដូចការស្កេន (`855…` ➜ `0…`)',
             !!out.fresh[0] && out.fresh[0].phone === '0960000901', out.fresh[0]);
 
+        // ⛔ A557 ៖ COD/DOD ក្រោមសេនពី ZTO ➜ សេនពេលទទួល (Supabase បដិសេធតម្លៃលើស ២ ខ្ទង់ · ប្រអប់បង្ហាញ `toFixed(2)`) · អវិជ្ជមាន ➜ 0
+        let centsOut = null;
+        try {
+            centsOut = classify([{ barcode: '77130500000444', phone: '855960000902', cod: 1.005, dod: 2.675, at: '2026-09-10 10:04:00' },
+                { barcode: '77130500000555', phone: '855960000903', cod: -3, dod: '0.285', at: '2026-09-10 10:05:00' }], [], []);
+        } catch (_) { centsOut = null; }
+        const centsRows = (centsOut && centsOut.fresh) || [];
+        const isCents = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && Math.round(v * 100) / 100 === v;
+        ok('⛔ A557 ៖ COD/DOD ក្រោមសេនពី ZTO ➜ ជួរជាសេន (≤ ០.០០៥ ពីតម្លៃ ZTO) · អវិជ្ជមាន ➜ 0',
+            centsRows.length === 2 && centsRows.every((r) => isCents(r.cod) && isCents(r.dod))
+                && Math.abs(centsRows[0].cod - 1.005) <= 0.0051 && Math.abs(centsRows[0].dod - 2.675) <= 0.0051
+                && centsRows[1].cod === 0 && Math.abs(centsRows[1].dod - 0.285) <= 0.0051,
+            centsRows.map((r) => [r.barcode, r.cod, r.dod]));
+
         let emptyOut = null;
         try { emptyOut = classify([], [], []); } catch (_) { emptyOut = {}; }
         emptyOut = emptyOut || {};
@@ -1157,7 +1171,7 @@ function firstBody(requests) {
     // ═════════════════════════════════════════════════════════════════════
     const WRITERS = ['addOrUpdateEntry', 'claimBarcodeInRegistry', 'fb.set', 'fb.update',
         'fb.push', 'fb.remove', 'fb.runTransaction'];
-    const previewFns = ['runZtoListSyncPreview', 'classifyZtoListRows', 'ztoListRowOf', 'ztoListSignedRowIndex', 'renderZtoListSyncPreview',
+    const previewFns = ['runZtoListSyncPreview', 'classifyZtoListRows', 'ztoListRowOf', 'ztoListMoneyOf', 'ztoListSignedRowIndex', 'renderZtoListSyncPreview',
         'fetchZtoListPage'];
     const previewSrc = previewFns.map((name) => extractFn(APP_SRC, name) || '').join('\n');
     ok('ជាន់អប្បបរមា ៖ ស្រង់តួ function មើលជាមុនបាន', previewSrc.length > 600, previewSrc.length);
@@ -1447,7 +1461,7 @@ function firstBody(requests) {
         /id="ztoListSyncImportBtn"[^>]*data-act="importZtoListRows"/.test(HTML_SRC), true);
 
     // ⛔ ការវាស់ **ឥរិយាបថ** ៖ ស្រង់តួចូល sandbox រួចរាប់ការហៅពិត
-    const IMPORT_NAMES = ['importZtoListRows', 'classifyZtoListRows', 'ztoListRowOf', 'ztoListSignedRowIndex', 'barcodeRegistryKey',
+    const IMPORT_NAMES = ['importZtoListRows', 'classifyZtoListRows', 'ztoListRowOf', 'ztoListMoneyOf', 'ztoListSignedRowIndex', 'barcodeRegistryKey',
         'pickupBarcodeKey', 'normalizeStoredPhone', 'normalizeOneStoredPhone',
         'ztoScanStampMillis', 'appZoneWallClockToMillis', 'appZoneParts',
         'barcodeAbandonIsRipe', 'barcodeAbandonBasis', 'itemAbandonRipeAt'];

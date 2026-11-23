@@ -21,7 +21,7 @@ export const PICKUP_CLEANUP_RETRY_MS = 60 * 1000;
 
 export const pickupCleanupBatch = { inFlight: false, retryAt: new Map<string, number>(), running: null as null | Promise<boolean> };
 
-const DONE_STATUSES = ['applied', 'replayed', 'gone', 'idle'];
+const DONE_STATUSES = ['applied', 'replayed', 'gone'];
 
 function pickupCollectedReady(barcode, cutoff, collected) {
     const day = collectedDayOfStamp(barcode && barcode.closedAt);
@@ -74,6 +74,7 @@ export function runServerPickupCleanup(items): Promise<boolean> {
     const owner = captureTrashGenerationOwner();
     const bounds = getServerClockBounds();
     if (!mode || !owner || !bounds || !clock.current()) return Promise.resolve(false);
+    pickupCleanupBatch.retryAt.forEach((at, id) => { if (elapsedSince(at) >= PICKUP_CLEANUP_RETRY_MS) pickupCleanupBatch.retryAt.delete(id); });
     const plans = [];
     for (const item of Array.isArray(items) ? items : []) {
         if (plans.length >= PICKUP_CLEANUP_BATCH_MAX) break;

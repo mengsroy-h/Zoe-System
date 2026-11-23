@@ -5,7 +5,7 @@ import { expectedPickupCleanup } from './helpers/pickup-cleanup-expected';
  * ⛔ ការសម្អាត «យករួច» លើហាង Supabase ៖ App ផ្ញើកញ្ចប់ដែលដល់ពេល ≤ PICKUP_CLEANUP_BATCH_MAX ក្នុង RPC `zoe_pickup_cleanup_v1` មួយ
  *    ជំនួសការសរសេរ ៣–៤ ដង + ការអាន ២–៣ ដងក្នុងមួយកញ្ចប់ ➜ កញ្ចប់បិទចូលធុងសំរាមភ្លាមក្រោយបញ្ចូលច្រើន (owner report ៖ «កញ្ចប់ដែលបិទរួចមិនចូលធុងសំរាម»)។
  * ⛔ helper `expectedPickupCleanup()` (តេស្ត Postgres ប្រៀបធៀប RPC ជាមួយវា) ត្រូវស្មើលទ្ធផល claimAndCleanupItem('close') ពិត ៖ ផ្ទៀងនៅទីនេះ។
- * ⛔ DB គ្មាន RPC (`null`) · ស្ថានភាពផ្សេងក្រៅពី applied/replayed/gone/idle ➜ ផ្លូវចាស់សម្រាប់កញ្ចប់នោះ · ការប្តូរហាងពេល RPC ហោះ ➜ គ្មានការសរសេរបន្ត ·
+ * ⛔ DB គ្មាន RPC (`null`) · ស្ថានភាពផ្សេងក្រៅពី applied/replayed/gone (រួមទាំង idle ៖ server មិនយល់ស្របនឹងទិដ្ឋភាព client) ➜ ផ្លូវចាស់សម្រាប់កញ្ចប់នោះ · ការប្តូរហាងពេល RPC ហោះ ➜ គ្មានការសរសេរបន្ត ·
  *    Firebase មិនប្រើ RPC ទេ។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,7 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import { cleanupInFlight, cleanupJournalLive, cleanupPartialTrashId, runAutomaticCleanupRules } from '../../../../ZoeW/src/domain/cleanup';
-import { PICKUP_CLEANUP_BATCH_MAX, pickupCleanupBatch } from '../../../../ZoeW/src/domain/pickup-cleanup-batch';
+import { PICKUP_CLEANUP_BATCH_MAX, PICKUP_CLEANUP_RETRY_MS, pickupCleanupBatch } from '../../../../ZoeW/src/domain/pickup-cleanup-batch';
 import { canonicalBarcodeRegistryKey } from '../../../../ZoeW/src/domain/barcode-key';
 import { collectedMarkValueOf } from '../../../../ZoeW/src/domain/collected';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
@@ -288,6 +288,38 @@ describe('ហាង Supabase ៖ សម្អាត «យករួច» ជា�
         runAutomaticCleanupRules();
         await settle();
         expect(lab.batches).toEqual([]);
+    });
+
+    // ⛔ CLAUDE «2h/8d cleanup» ៖ a stuck or failing head never starves the tail។ Server ឆ្លើយ idle ពេលវាមិនយល់ស្របជាមួយទិដ្ឋភាព client
+    //    (claim ដែលនៅសល់របស់ទំព័រនេះ · ការបង្គត់ leaf collected ខុស A557) ➜ ជួរនោះត្រូវទៅផ្លូវចាស់ ហើយមិនកាន់ slot RPC រៀងរាល់ជុំ។
+    it('server ឆ្លើយ idle ឱ្យ ' + PICKUP_CLEANUP_BATCH_MAX + ' ជួរខាងមុខរៀងរាល់ជុំ ➜ ជួរខាងក្រោយនៅតែចូល RPC · ជួរ idle ទៅផ្លូវចាស់ ហើយរំលង RPC ១ នាទី', async () => {
+        const rows = many(PICKUP_CLEANUP_BATCH_MAX + 2);
+        install(rows, true);
+        setMode('cookie');
+        const stuck = new Set(rows.slice(0, PICKUP_CLEANUP_BATCH_MAX).map((r) => r.id));
+        lab.batchReply = (items) => ({ ok: true, seq: 1, startSeq: 0, now: getServerNow(), docs: [],
+            results: items.map((item) => (stuck.has(item.itemId) ? { opId: item.opId, itemId: item.itemId, status: 'idle' } : serverBatch([item])[0])) });
+        for (let round = 0; round < 4; round++) {
+            runAutomaticCleanupRules();
+            await settle();
+        }
+        const sent = lab.batches.flat().map((item) => item.itemId);
+        expect(sent).toEqual(expect.arrayContaining(rows.slice(PICKUP_CLEANUP_BATCH_MAX).map((r) => r.id)));
+        expect(sent.filter((id) => stuck.has(id))).toHaveLength(PICKUP_CLEANUP_BATCH_MAX);
+        expect(getAt(HISTORY)).toBeNull();
+        expect(Object.keys(getAt(TRASH))).toHaveLength(rows.length);
+        expect(getAt(DAILY + '/' + day())).toEqual({ codDollar: 1000, dodDollar: 0, totalCount: 100 });
+    });
+
+    it('retryAt មិនកើនរហូត ៖ ធាតុដែលផុត PICKUP_CLEANUP_RETRY_MS (ជួរសម្អាតតាមផ្លូវចាស់រួច ឬលែងមាន) ត្រូវលុបនៅជុំបន្ទាប់ · ធាតុថ្មីនៅដដែល', async () => {
+        install(many(1), true);
+        setMode('cookie');
+        for (let i = 0; i < 50; i++) pickupCleanupBatch.retryAt.set('id_ghost_' + i, Date.now() - 2 * PICKUP_CLEANUP_RETRY_MS);
+        pickupCleanupBatch.retryAt.set('id_recent', Date.now());
+        runAutomaticCleanupRules();
+        await settle();
+        expect([...pickupCleanupBatch.retryAt.keys()]).toEqual(['id_recent']);
+        expect(getAt(HISTORY)).toBeNull();
     });
 
     it('ប្តូរហាងពេល RPC កំពុងហោះ ➜ គ្មានផ្លូវចាស់ ឬការសរសេរបន្ត', async () => {

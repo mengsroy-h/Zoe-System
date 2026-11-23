@@ -370,3 +370,24 @@ const pin = fieldValue('securityPinInput');
 លើ DOM ផ្ទាល់ (ឧ. `.collapsed`)។ ក្នុង build វាស់តែប៉ុណ្ណោះ `tools/audit-tools/zoew/runtime/audit-compat.ts`
 បកប្រែការសរសេរនោះជា state ដដែល (ការបញ្ចូល) ខណៈ `contains()` អាន DOM ដែល React
 គូរពិត (លទ្ធផល) ➜ checker វាស់ App React ពិត។
+
+---
+
+## ១២. ផ្លូវទិន្នន័យ backend (Firebase · Supabase)
+
+ច្បាប់ និងអ្នកយាមនីមួយៗរស់ក្នុង [`CLAUDE.md`](../../CLAUDE.md) (ជួរ «Supabase adapter ↔ Firebase SDK» · «Durable writes · receipts · journal» ·
+«Supabase rules in Postgres» · «2h/8d cleanup»)។ ផ្នែកនេះបង្ហាញតែលំហូរ ៖
+
+- **ច្រកតែមួយ** ៖ កូដមុខងារហៅ `fb` (`firebaseState.fb`) ជានិច្ច ➜ Config ឧបករណ៍ជ្រើស Firebase **ឬ** Supabase មួយ (គ្មាន dual-write)។
+  Supabase ផ្ទុក chunk `supabase-backend` ដែលបង្ហាញផ្ទៃ `fb` ដូច Firebase SDK (`src/services/supabase-*.ts`)។
+- **ប្រភពការពិត** ៖ ឯកសារ backend ដែល commit រួច (ប្រវត្តិ `zoew_scan_history_cod_dod` · ធុងសំរាម · ledger · registry · receipt) ·
+  journal ក្នុងឧបករណ៍រក្សាតែចេតនាដែលមិនទាន់ចប់ · listener ផ្តល់ទិដ្ឋភាព ➜ queue ក្នុងឧបករណ៍មិនមែនភស្តុតាងថាបានរួចទេ។
+- **Firebase** ៖ SDK RTDB · ការសរសេរនីមួយៗឆ្លង `withConnectionOwnership()` (receipt · journal CAS) · rules `firebase-database.rules.json` ·
+  WebSocket តែប៉ុណ្ណោះ។
+- **Supabase** ៖ ឯកសារមួយ = ជួរ `public.zoe_docs` (`tenant_id` · `root` · `key` · `value` · `seq`) · ការសរសេរធម្មតាជា `zoe_write_v2`
+  (CAS តាម `p_op_id` · journal ក្នុង tab) · rules ដដែលចងក្រងជា SQL (`*_zoe_rules.sql`) · ការអានជា `zoe_pull` / `zoe_pull_delta`
+  ដាស់ដោយ broadcast Realtime `seq` · RPC ក្រុមលើម៉ាស៊ីនមេ ៖ `zoe_scan_commit_v2` (ស្កេន និងបញ្ចូលបញ្ជី ZTO ៖ ជំហានប្រូតូកូលស្កេនទាំងអស់ក្នុងការហៅមួយ) ·
+  `zoe_pickup_cleanup_v1` (កញ្ចប់ «យករួច» ដែលដល់ពេល ➜ ធុងសំរាម) ➜ ចម្លើយមាន `docs` ដែលបានសរសេរ (សាងពី text) ហើយ App ដាក់ចូលទិដ្ឋភាពភ្លាម ·
+  DB ដែលមិនទាន់មាន RPC ឆ្លើយ `PGRST202` ➜ App ត្រឡប់ទៅផ្លូវ `zoe_write_v2` ធម្មតា។
+- **ZTO** ៖ App ហៅ Netlify Function (`zto-order-detail`) តែប៉ុណ្ណោះ (Cookie Argus ឬ Palm) ➜ ភស្តុតាង Sign/ត្រឡប់ចូល store ក្នុងឧបករណ៍ ហើយការសរសេរ
+  ទិន្នន័យទៅ backend ដើរតាមផ្លូវខាងលើដដែល។

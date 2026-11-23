@@ -1514,7 +1514,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
 
     let writeSeq = 0;
     const enqueueWrite = (ops, path, overlay, purge = false) => {
-        const w: any = { seq: ++writeSeq, ops, path, overlay, purge, keys: ops.flatMap(opDocKeys), opId: newOpId(), scope: authScope, topic: tenantTopic, epoch: sessionEpoch };
+        const w: any = { seq: ++writeSeq, ops, path, overlay, purge, keys: ops.flatMap(opDocKeys), opId: newOpId(), scope: authScope, topic: tenantTopic, epoch: sessionEpoch, lostAttempts: 0 };
         if (purge && !writeJournal) return Promise.reject(journalUnavailable(path));
         let resolveDone;
         let rejectDone;
@@ -1685,7 +1685,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         if (sendingWrite && !e.unsent) w.uncertain = true;
                         else serverTimeStale = true;
                         if (sendEpoch === sessionEpoch && authScope === w.scope && tenantTopic === w.topic) { setConnected(false); scheduleRetry(); }
-                        await delay(retrySteps[Math.min(retryAttempt, retrySteps.length - 1)]);
+                        await delay(retrySteps[Math.min(Math.max(retryAttempt, w.lostAttempts++), retrySteps.length - 1)]);
                         continue;
                     }
                     if (w.uncertain && !purge && sbReplayRefusalProvesUnsent(e)) {

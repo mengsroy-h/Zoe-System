@@ -5725,6 +5725,24 @@
     },
     "tools/audit-tools/zoew/tests/helpers/pickup-cleanup-expected.ts": {
       "policy": "zoew-self-verification"
+    },
+    "supabase/migrations/20261123170000_zoe_batch_reply_linear.sql": {
+      "policy": "supabase-db"
+    },
+    "tools/audit-tools/zoew/tests/supabase-batch-reply-linear.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-batch-concurrency.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-write-retry-backoff.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-money-cents.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-money-cents.pg.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

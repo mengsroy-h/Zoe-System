@@ -198,10 +198,15 @@ async function networkGate(ctx, backend, expectedTenant, { restoreProof = false 
     });
     if (backend === 'supabase') {
         assert.match(String(expectedTenant || ''), /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-        await ctx.route(/\/rest\/v1\/rpc\/zoe_write(?:_v2)?$/, async (route) => {
+        // zoe_pickup_cleanup_v1 (សម្អាត «យករួច» ជាក្រុម) ក៏ផ្លាស់ history ➜ trash ដែរ ៖ ធាតុនីមួយៗ = ផ្លូវ history/<itemId> + trash/<trashId>។
+        await ctx.route(/\/rest\/v1\/rpc\/(?:zoe_write(?:_v2)?|zoe_pickup_cleanup_v1)$/, async (route) => {
             const body = route.request().postDataJSON();
-            if (/\/zoe_write_v2$/.test(route.request().url())) assert.equal(body.p_expected_tenant, expectedTenant, 'network gate v2 ត្រូវរក្សា tenant ដើមរបស់ឧបករណ៍');
-            const operations = (body.p_ops || []).map((op) => ({ path: op.p.join('/'), value: op.v }));
+            const url = route.request().url();
+            if (/\/(?:zoe_write_v2|zoe_pickup_cleanup_v1)$/.test(url)) assert.equal(body.p_expected_tenant, expectedTenant, 'network gate v2 ត្រូវរក្សា tenant ដើមរបស់ឧបករណ៍');
+            const operations = /\/zoe_pickup_cleanup_v1$/.test(url)
+                ? (body.p_items || []).flatMap((item) => [{ path: 'zoew_scan_history_cod_dod/' + item.itemId, value: item },
+                    { path: 'zoew_recently_deleted_cod_dod/' + item.trashId, value: item }])
+                : (body.p_ops || []).map((op) => ({ path: op.p.join('/'), value: op.v }));
             if (!matches(operations)) return route.continue();
             const closedBeforeWrite = await before(operations);
             if (closedBeforeWrite || state.closed) return route.abort().catch(() => {});

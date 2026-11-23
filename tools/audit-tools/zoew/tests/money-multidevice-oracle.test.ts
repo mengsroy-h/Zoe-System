@@ -620,7 +620,7 @@ it.each([undefined, '22222222-2222-4222-8222-222222222222'])('Supabase gate ប�
 
 it.each([0, 1, -1, undefined])('matrix មិនចាត់ claim journal %s ជាស្ងប់ដោយទាយ', count => {
     const { devicesSettled } = require('../../money-multidevice-core.js');
-    const state = { phase: 'ready', pending: 0, rows: 0, blocked: 0, cleanupJournal: 0, pickupJournal: 0, trashClaims: count };
+    const state = { phase: 'ready', pending: 0, rows: 0, blocked: 0, cleanupJournal: 0, pickupJournal: 0, trashClaims: count, pickupBatch: 0 };
     expect(devicesSettled([state], [true])).toBe(count === 0);
     expect(devicesSettled([state], [false])).toBe(false);
     expect(devicesSettled([state], [])).toBe(false);

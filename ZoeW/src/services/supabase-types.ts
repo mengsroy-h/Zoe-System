@@ -1,4 +1,4 @@
-import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendDatabaseFeatures, BackendPersistence, BackendPickupResetRequest, BackendPickupResetResult, BackendReference, BackendScanCommitItem, BackendScanCommitResult, BackendSdk, BackendSnapshot, BackendTokenResult, BackendTransactionResult, BackendUser } from './backend-types';
+import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendDatabaseFeatures, BackendPersistence, BackendPickupCleanupItem, BackendPickupCleanupResult, BackendPickupResetRequest, BackendPickupResetResult, BackendReference, BackendScanCommitItem, BackendScanCommitResult, BackendSdk, BackendSnapshot, BackendTokenResult, BackendTransactionResult, BackendUser } from './backend-types';
 import type { createSupabaseTransport } from './supabase-transport';
 
 export interface SupabaseSession {
@@ -51,6 +51,7 @@ export interface SupabaseDatabase extends BackendDatabaseFeatures {
     executePickupReset(reference: BackendReference, request: BackendPickupResetRequest, current?: () => boolean): Promise<BackendPickupResetResult>;
     pickupResetStatus: NonNullable<BackendSdk['pickupResetStatus']>;
     commitScanOperations(items: BackendScanCommitItem[], current?: () => boolean): Promise<BackendScanCommitResult | null>;
+    cleanupPickupBatch(items: BackendPickupCleanupItem[], current?: () => boolean): Promise<BackendPickupCleanupResult | null>;
     goOnline(): void;
     goOffline(): void;
     setTenantTopic(topic: string | null): void;

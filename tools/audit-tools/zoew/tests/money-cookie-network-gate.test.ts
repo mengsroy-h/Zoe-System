@@ -142,3 +142,38 @@ it.each([false, true])('Supabase after-commit ត្រូវរក្សា ACK
     gate.release(close); await operation;
     expect(fulfilled).toBe(close ? 0 : 1); expect(aborted).toBe(close ? 1 : 0);
 });
+// RPC សម្អាត «យករួច» ជាក្រុម (Supabase) ផ្លាស់ history ➜ trash ដោយមិនឆ្លង zoe_write ៖ gate ត្រូវចាប់វា ទើប slow · close-before-write ·
+// close-after-commit វាស់ផ្លូវពិត (CI ផ្នែក 2/5 ៖ «ការចាក់បណ្តាញត្រូវបាញ់ write ពិត (slow)»)។
+it.each(['before', 'slow', 'after'])('Supabase zoe_pickup_cleanup_v1 ឆ្លង gate %s តាមផ្លូវ history/trash ពិត', async mode => {
+    let handler: any, pattern: any, fetched = 0, fulfilled = 0, aborted = 0, continued = 0;
+    const tenant = '11111111-1111-4111-8111-111111111111';
+    const gate = await networkGate({ route: async (p: any, fn: any) => { pattern = p; handler = fn; } }, 'supabase', tenant);
+    fixtures.push({ gate });
+    const url = 'https://fixture.supabase.invalid/rest/v1/rpc/zoe_pickup_cleanup_v1';
+    expect(pattern.test(url)).toBe(true);
+    expect(pattern.test('https://fixture.supabase.invalid/rest/v1/rpc/zoe_write_v2')).toBe(true);
+    expect(pattern.test('https://fixture.supabase.invalid/rest/v1/rpc/zoe_scan_commit_v2')).toBe(false);
+    gate.arm(mode);
+    const response = { json: async () => ({ ok: true }) };
+    const body = { p_expected_tenant: tenant, p_items: [{ opId: 'pc_' + 'a'.repeat(32), itemId: 'row', mode: 'local', codes: ['C1'], trashId: 'row' }] };
+    const operation = track(handler({ request: () => ({ url: () => url, postDataJSON: () => body }),
+        fetch: async () => { fetched++; return response; }, fulfill: async () => { fulfilled++; }, abort: async () => { aborted++; },
+        continue: async () => { continued++; } }));
+    await gate.hit();
+    expect(gate.evidence().boundaries[0]).toEqual({ stage: mode, operations: [
+        { path: 'zoew_scan_history_cod_dod/row', value: body.p_items[0] }, { path: 'zoew_recently_deleted_cod_dod/row', value: body.p_items[0] }] });
+    gate.release(mode !== 'slow');
+    await operation;
+    if (mode === 'before') expect({ fetched, fulfilled, aborted, continued }).toEqual({ fetched: 0, fulfilled: 0, aborted: 1, continued: 0 });
+    if (mode === 'slow') expect({ fetched, fulfilled, aborted, continued }).toEqual({ fetched: 0, fulfilled: 0, aborted: 0, continued: 1 });
+    if (mode === 'after') expect({ fetched, fulfilled, aborted, continued }).toEqual({ fetched: 1, fulfilled: 0, aborted: 1, continued: 0 });
+});
+it('Supabase zoe_pickup_cleanup_v1 ពី tenant ផ្សេង ➜ gate បដិសេធ (មិនទាយ)', async () => {
+    let handler: any;
+    const tenant = '11111111-1111-4111-8111-111111111111';
+    const gate = await networkGate({ route: async (_p: any, fn: any) => { handler = fn; } }, 'supabase', tenant);
+    fixtures.push({ gate }); gate.arm('slow');
+    await expect(handler({ request: () => ({ url: () => 'https://fixture.supabase.invalid/rest/v1/rpc/zoe_pickup_cleanup_v1',
+        postDataJSON: () => ({ p_expected_tenant: '22222222-2222-4222-8222-222222222222', p_items: [{ itemId: 'row', trashId: 'row' }] }) }),
+    continue: async () => {} })).rejects.toThrow('tenant');
+});

@@ -323,7 +323,7 @@ function settlementFixture() {
     vm.runInContext(multiSource.slice(multiSource.indexOf('async function waitForHistoricalSettlement('), multiSource.indexOf('(async () => {')) + ';globalThis.wait = waitForHistoricalSettlement;', context);
     return context.wait;
 }
-const readyDeviceState = () => ({ phase: 'ready', pending: 0, rows: 0, blocked: 0, cleanupJournal: 0, pickupJournal: 0, trashClaims: 0 });
+const readyDeviceState = () => ({ phase: 'ready', pending: 0, rows: 0, blocked: 0, cleanupJournal: 0, pickupJournal: 0, trashClaims: 0, pickupBatch: 0 });
 it('historical browser fixture waits for competing automatic cleanup instead of treating an early return as completion', async () => {
     const wait = settlementFixture(); let tick = 0;
     const device = { state: async () => ({ ...readyDeviceState(), trashClaims: tick < 2 ? 1 : 0 }), page: { evaluate: async () => true } };

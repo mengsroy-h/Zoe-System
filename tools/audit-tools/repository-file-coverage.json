@@ -5710,6 +5710,21 @@
     },
     "tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "supabase/migrations/20261123120000_zoe_pickup_cleanup.sql": {
+      "policy": "supabase-db"
+    },
+    "ZoeW/src/domain/pickup-cleanup-batch.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/supabase-pickup-cleanup.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/pickup-cleanup-expected.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

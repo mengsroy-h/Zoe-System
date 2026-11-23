@@ -31,6 +31,7 @@ import { showToast } from '../ui/toast';
 import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
 import { getManualZtoTrashMode, getShopZtoTrashMode } from '../features/lookup-config';
 import { trashReasonOf } from '../features/trash';
+import { pickupCleanupBatch, runServerPickupCleanup, serverPickupCleanupReady } from './pickup-cleanup-batch';
 
 export const cleanupInFlight = new Set();
 
@@ -116,6 +117,12 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         : sweepLimit;
     const visited = effectiveLimit ? dataState.cleanupSweepVisited : null;
     let started = 0;
+    const batchSdk: any = firebaseState.fb;
+    const pickupBatch = [];
+    const batchPickups = !!batchSdk && batchSdk.__supabase === true && typeof batchSdk.cleanupPickupBatch === 'function';
+    const batchReady = batchPickups && !pickupCleanupBatch.inFlight && serverPickupCleanupReady();
+    const dispatchPickups = () => (pickupBatch.length ? runServerPickupCleanup(pickupBatch)
+        : batchPickups && pickupCleanupBatch.inFlight ? pickupCleanupBatch.running : undefined);
 
     for (const item of dataState.scanHistory) {
         if (rowOperationActive(item)) continue;
@@ -124,7 +131,7 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
             if (visited.has(item.id)) continue;
             if (started >= effectiveLimit) {
                 scheduleCleanupSweepContinuation();
-                return;
+                return dispatchPickups();
             }
             visited.add(item.id);
         }
@@ -144,11 +151,14 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         if (!item.isClosed && (currentTime - itemTimestamp > ABANDON_AGE_MS) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime) && !signedHold.has(b.code)) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime))) {
             claimAndCleanupItem(item.id, 'abandon', signedHold.size ? { hold: Array.from(signedHold) } : undefined);
         } else if (item.barcodes.some(b => b && b.isClosed && (mode === 'local' && typeof b.closedAt !== 'number' || barcodeCloseIsRipe(b, currentTime, mode)))) {
-            claimAndCleanupItem(item.id, 'close');
+            if (!batchPickups || !item.barcodes.some(b => barcodeCloseIsRipe(b, currentTime, mode))) claimAndCleanupItem(item.id, 'close');
+            else if (batchReady) pickupBatch.push(item);
+            else if (!pickupCleanupBatch.inFlight) claimAndCleanupItem(item.id, 'close');
         }
         if (cleanupInFlight.size > inFlight) started++;
     }
     if (visited) visited.clear();
+    return dispatchPickups();
 }
 
 export function abandonZtoSignedHolds(item, itemTimestamp, currentTime) {
@@ -1001,7 +1011,7 @@ export async function resumeCleanupJournalEntry(trashId, expectedTrash?) {
         try {
             await notifyIfSlow(retryAsync(() => (resumeIsCurrent() ? dbOp(saveSingleDeletedItemToFirebase(trashItem)) : Promise.reject(Object.assign(new Error('Cleanup session changed'), { noRetry: true }))), 3, 1500, captureConnectionOperation()),
                 TRASH_WRITE_SLOW_NOTICE_MS,
-                "⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងបញ្ចប់ការសម្អាតដែលត្រូវរំខានពីមុន… សូមកុំបិទ App។");
+                "⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងបញ្ចប់ការសម្អាតដែលត្រូវរំខានពីមុន… សូមកុំបិទ App។", TRASH_WRITE_SLOW_NOTICE_MS * 4);
             outcome = 'restored';
         } catch (writeErr) {
             return '';
@@ -1557,7 +1567,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                 .then((claimed) => { trashElsewhere = !claimed; });
             await notifyIfSlow(retryAsync(writeTrash, 4, 1500, captureConnectionOperation()),
                 TRASH_WRITE_SLOW_NOTICE_MS,
-                "⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងរក្សាទុកការសម្អាតស្វ័យប្រវត្តិ… សូមកុំបិទ App។").then(() => {
+                "⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងរក្សាទុកការសម្អាតស្វ័យប្រវត្តិ… សូមកុំបិទ App។", TRASH_WRITE_SLOW_NOTICE_MS * 4).then(() => {
                 trashSaved = true;
             }).catch(async (trashErr) => {
                 const staleIdx = dataState.deletedItems.findIndex(i => i.id === trashItem.id);

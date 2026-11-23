@@ -451,7 +451,9 @@ export async function scanCommitItem(handle: PendingScanHandle, phone, locker, c
         opId: record.id, scope: liveShopScope(), code: record.barcode, registryKey: barcodeRegistryKey(record.barcode), birth: record.createdAt,
         cod: record.cod, dod: record.dod, closed: closedStamp > 0, closedAt: closedStamp, scanDate: record.scanDate, phone, locker,
         newTargetId, payloadHash: await scanPayloadHash(phone, locker, closedStamp),
-        ...(record.pickupEpoch === undefined ? {} : { pickupEpoch: record.pickupEpoch })
+        ...(record.pickupEpoch === undefined ? {} : { pickupEpoch: record.pickupEpoch }),
+        ...(closedStamp > 0 && scanImportProofValid(record.importProof)
+            ? { signedAt: record.importProof.signedAt, signedExact: record.importProof.signedAtExact } : {})
     };
 }
 

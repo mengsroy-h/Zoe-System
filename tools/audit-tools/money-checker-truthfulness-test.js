@@ -142,6 +142,12 @@ scenario('journal observation follows current v2 entries and preserves legacy HO
         { module, require: coreRequire, window, localStorage, document: { getElementById: () => null } });
     module.exports.PAGE_OPS();
     check('empty current and legacy journals are settled', window.__state().cleanupJournal === 0 && window.__state().pickupJournal === 0);
+    // RPC សម្អាត «យករួច» ជាក្រុម (Supabase) គ្មាន journal ទេ ៖ ទ្វារស្ងប់ត្រូវឃើញវាកំពុងហោះ · បាត់ object ➜ -1 (មិនស្ងប់ មិនទាយ)។
+    check('pickup batch object absent is not settled', window.__state().pickupBatch === -1);
+    window.pickupCleanupBatch = { inFlight: true };
+    check('pickup batch in flight is not settled', window.__state().pickupBatch === 1);
+    window.pickupCleanupBatch = { inFlight: false };
+    check('idle pickup batch is settled', window.__state().pickupBatch === 0);
     localStorage.setItem(cleanupPrefix + 'current', JSON.stringify({ id: 'current', stage: 'collected' }));
     localStorage.setItem(pickupPrefix + 'intent', JSON.stringify({ id: 'intent', protocol: 2, stage: 'started' }));
     localStorage.setItem(window.CLEANUP_LEGACY_JOURNAL_KEY, '[]');
@@ -196,14 +202,14 @@ for (const file of [path.join('emu', 'money-multidevice-emu-test.js'), 'supabase
         const devicesSettled = core.exports.devicesSettled;
         check(file + ' helper ទ្វារស្ងប់រួមមាន implementation ពិត', typeof devicesSettled === 'function');
         if (typeof devicesSettled !== 'function') return;
-        const good = { pending: 0, rows: 0, phase: 'ready', cleanupJournal: 0, pickupJournal: 0, blocked: 0, trashClaims: 0 };
+        const good = { pending: 0, rows: 0, phase: 'ready', cleanupJournal: 0, pickupJournal: 0, blocked: 0, trashClaims: 0, pickupBatch: 0 };
         const settled = (states, done) => vm.runInNewContext(source.slice(gate.start, gate.end), { states, done, devicesSettled });
         check(file + ' គ្មានឧបករណ៍ មិនមែនស្ងប់', !settled([], []));
         for (const count of [2, 3]) {
             const states = Array.from({ length: count }, () => ({ ...good }));
             const done = states.map(() => true);
             check(file + ' ឧបករណ៍ ' + count + ' ស្ងប់ពិត', settled(states, done));
-            for (const key of ['pending', 'rows', 'cleanupJournal', 'pickupJournal', 'blocked', 'trashClaims']) {
+            for (const key of ['pending', 'rows', 'cleanupJournal', 'pickupJournal', 'blocked', 'trashClaims', 'pickupBatch']) {
                 for (const value of [1, -1, undefined]) {
                     states[count - 1][key] = value;
                     check(file + ' ឧបករណ៍ចុងក្រោយ ' + key + '=' + String(value) + ' មិនត្រូវស្ងប់', !settled(states, done));
@@ -310,7 +316,7 @@ for (const file of [path.join('emu', 'money-multidevice-emu-test.js'), 'supabase
         const fn = historicalProof.historical;
         const wait = vm.runInNewContext('(' + historicalSource.slice(fn.start, fn.end) + ')',
             { devicesSettled: core.exports.devicesSettled, Date, sleep: async () => {} });
-        const ready = { pending: 0, rows: 0, phase: 'ready', cleanupJournal: 0, pickupJournal: 0, blocked: 0, trashClaims: 0 };
+        const ready = { pending: 0, rows: 0, phase: 'ready', cleanupJournal: 0, pickupJournal: 0, blocked: 0, trashClaims: 0, pickupBatch: 0 };
         const cases = ['valid', 'server-not-accepted', 'ACK-false', 'ACK-not-boolean', 'ACK-throws', 'no-devices',
             ...['pending', 'rows', 'cleanupJournal', 'pickupJournal', 'blocked', 'trashClaims'].flatMap(k => [k + ':1', k + ':-1', k + ':missing'])];
         for (const kind of cases) {
@@ -344,10 +350,10 @@ for (const file of [path.join('emu', 'money-multidevice-emu-test.js'), 'supabase
             if (proof) {
                 const core = { exports: {} };
                 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'tools/audit-tools/money-multidevice-core.js'), 'utf8'), { module: core, require: coreRequire });
-                for (const kind of ['valid', 'pending', 'journal', 'claim', 'ACK-false', 'ACK-throws']) {
+                for (const kind of ['valid', 'pending', 'journal', 'claim', 'batch', 'ACK-false', 'ACK-throws']) {
                     let tick = 0;
                     const state = { pending: kind === 'pending' ? 1 : 0, rows: 0, phase: 'ready', cleanupJournal: 0,
-                        pickupJournal: kind === 'journal' ? 1 : 0, blocked: 0, trashClaims: kind === 'claim' ? 1 : 0 };
+                        pickupJournal: kind === 'journal' ? 1 : 0, blocked: 0, trashClaims: kind === 'claim' ? 1 : 0, pickupBatch: kind === 'batch' ? 1 : 0 };
                     const device = { sync: async () => {}, state: async () => state, page: { evaluate: async () => {
                         if (kind === 'ACK-throws') throw new Error('injected main ACK transport failure');
                         return kind !== 'ACK-false';

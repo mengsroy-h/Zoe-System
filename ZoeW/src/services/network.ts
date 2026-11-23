@@ -10,6 +10,7 @@ import { updateRecentPhonesList } from './db-listeners';
 import { refreshEntryPagePanels } from '../ui/entry-list';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { showToast } from '../ui/toast';
+import { elapsedSince } from '../core/elapsed';
 import { nativeFunctionRequest } from '../platform/native';
 import { refreshNotifyView } from '../features/notifications';
 import { probeDatabaseLiveness } from './connection';
@@ -149,10 +150,16 @@ export function settleLockWithin(promise, ms, label) {
     });
 }
 
-export function notifyIfSlow(promise, ms, message) {
+export function notifyIfSlow(promise, ms, message, gapMs = 0) {
     if (!promise || typeof promise.then !== 'function') return promise;
     let timer = setTimeout(() => {
         timer = null;
+        if (gapMs > 0) {
+            const memo: any = notifyIfSlow;
+            if (!(memo.shownAt instanceof Map)) memo.shownAt = new Map();
+            if (elapsedSince(memo.shownAt.get(message)) < gapMs) return;
+            memo.shownAt.set(message, Date.now());
+        }
         showToast(message);
     }, ms);
     const stop = () => {

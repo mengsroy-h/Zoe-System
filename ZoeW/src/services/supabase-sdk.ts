@@ -480,6 +480,9 @@ export function createSupabaseSdk(makeTransport, env): SupabaseSdk {
         commitScanOperations(db, items, current?) {
             return db.commitScanOperations(items, current);
         },
+        cleanupPickupBatch(db, items, current?) {
+            return db.cleanupPickupBatch(items, current);
+        },
         increment(delta) {
             return new SbIncrement(delta);
         },

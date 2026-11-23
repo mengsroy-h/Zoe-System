@@ -14,8 +14,8 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import { CLEANUP_JOURNAL_MAX, cleanupInFlight, cleanupJournalLive, runAutomaticCleanupRules, runScheduledCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
-import { debouncedRenderAfterHistorySync } from '../../../../ZoeW/src/services/network';
+import { ABANDON_AGE_MS, TRASH_WRITE_SLOW_NOTICE_MS } from '../../../../ZoeW/src/features/session';
+import { debouncedRenderAfterHistorySync, notifyIfSlow } from '../../../../ZoeW/src/services/network';
 import { getZtoTrashMode } from '../../../../ZoeW/src/features/lookup-config';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
@@ -342,4 +342,52 @@ describe('SCALE-2 ៖ ការសម្អាតច្រើនរយកញ្�
         expect(getAt(DAILY + '/' + DAY)).toMatchObject({ codDollar: OPENING_COD - 50, dodDollar: 0, totalCount: OPENING_COD - 50 });
         expect(getAt(MONTHLY + '/' + MONTH)).toMatchObject({ codDollar: OPENING_COD - 50, dodDollar: 0, totalCount: OPENING_COD - 50 });
     });
+});
+
+describe('សារ «បណ្តាញឆ្លើយមិនចេញ» នៃការសម្អាតស្វ័យប្រវត្តិ ៖ ១ សារ មិនមែន ១ សារក្នុងមួយកញ្ចប់', () => {
+    const slowNotices = () => uiState.toasts.filter((toast: any) => String(toast.msg).includes('កំពុងរក្សាទុកការសម្អាតស្វ័យប្រវត្តិ')).length;
+
+    async function hangTrashFor(count: number) {
+        install(count);
+        let entered = 0;
+        lab.hook = ({ path }) => (path.startsWith(TRASH + '/') ? (entered++, new Promise(() => {})) : undefined);
+        runAutomaticCleanupRules();
+        for (let i = 0; i < 400 && entered < count; i++) await vi.advanceTimersByTimeAsync(1);
+        expect(entered, 'trash writes ព្យួរគ្រប់កញ្ចប់').toBe(count);
+    }
+
+    beforeEach(() => { (notifyIfSlow as any).shownAt = undefined; });
+
+    afterEach(() => {
+        vi.clearAllTimers();
+        vi.useRealTimers();
+        (dataState as any).cleanupSweepTimer = null;
+        (notifyIfSlow as any).shownAt = undefined;
+    });
+
+    it('⛔ trash ព្យួរ ៥ កញ្ចប់ព្រមគ្នា ➜ សារតែ ១ · ក្រោយគម្លាត ៤ × TRASH_WRITE_SLOW_NOTICE_MS ➜ សារអាចចេញម្តងទៀត', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        await hangTrashFor(5);
+        await vi.advanceTimersByTimeAsync(TRASH_WRITE_SLOW_NOTICE_MS + 10);
+        expect(slowNotices()).toBe(1);
+        uiState.toasts = [];
+        const shown: Map<string, number> = (notifyIfSlow as any).shownAt;
+        expect(shown.size).toBe(1);
+        for (const [message, at] of shown) shown.set(message, at - TRASH_WRITE_SLOW_NOTICE_MS * 4);
+        cleanupInFlight.clear();
+        for (const id of cleanupJournalLive.keys()) cleanup.releaseCleanupJournalLive(id);
+        localStorage.clear();
+        await hangTrashFor(2);
+        await vi.advanceTimersByTimeAsync(TRASH_WRITE_SLOW_NOTICE_MS + 10);
+        expect(slowNotices()).toBe(1);
+    }, 30000);
+
+    it('ទិសផ្ទុយ ៖ កញ្ចប់តែ ១ ព្យួរ ➜ សារនៅតែចេញ (មិនលាក់ការរង់ចាំពិត)', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        await hangTrashFor(1);
+        await vi.advanceTimersByTimeAsync(TRASH_WRITE_SLOW_NOTICE_MS - 100);
+        expect(slowNotices()).toBe(0);
+        await vi.advanceTimersByTimeAsync(200);
+        expect(slowNotices()).toBe(1);
+    }, 30000);
 });

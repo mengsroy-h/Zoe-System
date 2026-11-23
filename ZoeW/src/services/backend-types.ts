@@ -132,6 +132,8 @@ export interface BackendScanCommitItem {
     newTargetId?: string;
     pickupEpoch?: number;
     payloadHash?: string;
+    signedAt?: number;
+    signedExact?: boolean;
 }
 
 export type BackendScanCommitStatus = 'applied' | 'replayed' | 'taken' | 'busy' | 'held' | 'in_progress' | 'cancelled' | 'conflict'
@@ -152,6 +154,7 @@ export interface BackendScanCommitItemResult {
     collectedSaved?: boolean;
     pickupSaved?: boolean;
     pickupResetCancelled?: boolean;
+    signSaved?: boolean;
     barcode?: Record<string, unknown>;
 }
 
@@ -162,6 +165,40 @@ export interface BackendScanCommitResult {
     now: number;
     docs: Array<{ r: string; k: string; v: unknown; s: number }>;
     results: BackendScanCommitItemResult[];
+    rpc?: string;
+}
+
+export interface BackendPickupCleanupItem {
+    opId: string;
+    itemId: string;
+    mode: 'palm' | 'cookie' | 'local';
+    codes: string[];
+    trashId: string;
+}
+
+export type BackendPickupCleanupStatus = 'applied' | 'replayed' | 'gone' | 'idle' | 'busy' | 'changed' | 'slot_taken' | 'held'
+    | 'duplicate_in_batch' | 'bad_request' | 'failed';
+
+export interface BackendPickupCleanupItemResult {
+    opId: string | null;
+    itemId?: string;
+    status: BackendPickupCleanupStatus;
+    reason?: string;
+    trashId?: string;
+    whole?: boolean;
+    codes?: string[];
+    deletedAt?: number;
+    trashGeneration?: number;
+}
+
+export interface BackendPickupCleanupResult {
+    ok: true;
+    seq: number;
+    startSeq: number;
+    now: number;
+    docs: Array<{ r: string; k: string; v: unknown; s: number }>;
+    results: BackendPickupCleanupItemResult[];
+    rpc?: string;
 }
 
 export interface BackendPickupResetResult {
@@ -269,4 +306,5 @@ export interface BackendSdk {
     executePickupReset?(reference: BackendReference, request: BackendPickupResetRequest, current?: () => boolean): Promise<BackendPickupResetResult>;
     pickupResetStatus?(reference: BackendReference, request: BackendPickupResetRequest, current?: () => boolean): Promise<{ outcome: 'applied' | 'not-applied' | 'unknown'; pickupReset: PickupResetAppliedReceipt | null }>;
     commitScanOperations?(database: BackendDatabase, items: BackendScanCommitItem[], current?: () => boolean): Promise<BackendScanCommitResult | null>;
+    cleanupPickupBatch?(database: BackendDatabase, items: BackendPickupCleanupItem[], current?: () => boolean): Promise<BackendPickupCleanupResult | null>;
 }

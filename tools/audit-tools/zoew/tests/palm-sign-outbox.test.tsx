@@ -473,8 +473,8 @@ it.each(['unloaded', 'other-id', 'other-life', 'no-deleted-at'])('ធុងស�
     if (kind === 'no-deleted-at') delete trash.deletedAt;
     dataState.deletedItems = kind === 'unloaded' ? [] : [trash]; dataState.scanHistory = [];
     online.mockReturnValue(true); await runPalmSignOutbox();
-    await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
-    expect((await jobs())[0].job.phase).not.toBe('action'); expect((await jobs())[0].row.due).toBeGreaterThan(Date.now());
+    await vi.waitFor(async () => { const settled = (await jobs())[0]; expect(settled.row.leaseUntil).toBe(0); expect(settled.row.due).toBeGreaterThan(Date.now()); });
+    expect((await jobs())[0].job.phase).not.toBe('action');
     expect(requests).toEqual([]); expect((await jobs())[0].job.photo).toBe(photos[0]);
 });
 

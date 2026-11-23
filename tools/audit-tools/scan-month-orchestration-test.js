@@ -12,16 +12,22 @@ const source = fs.readFileSync(file, 'utf8');
 const network = fs.readFileSync(path.join(ROOT, 'ZoeW/src/services/network.ts'), 'utf8');
 assert.match(network, /export const DB_OP_TIMEOUT_MS = 15000;/, 'ថវិកា production ត្រូវផ្ទៀងមុនវាស់');
 function between(start, end) {
-  const from=source.indexOf(start), to=source.indexOf(end, from);
+  const from=source.indexOf(start);
+  const ends=[].concat(end).map(e => source.indexOf(e, from)).filter(i => from >= 0 && i > from);
+  const to=ends.length ? Math.min(...ends) : -1;
   assert.ok(from >= 0 && to > from, 'ប្រភពខ្វះ៖ ' + start);
   return source.slice(from, to);
 }
+const saveSource = between('export async function saveScanOperation', '\nexport function scanImportCollectedOwned');
+const saveHelpers = ['scanPayloadHash'].filter(name => new RegExp('\\b' + name + '\\(').test(saveSource))
+  .map(name => between('async function ' + name + '(', '\n}\n') + '\n}');
 const extracted = [
   between('type MonthlyWaiter =', '\nfunction scanMonthMutation'),
   between('function scanMonthMutation', '\nfunction operationOf'),
   between('function scanMayStartEffect', '\nasync function readOperationNode'),
-  between('async function prepareScanMonth', '\nfunction stagedScanRow'),
-  between('export async function saveScanOperation', '\nexport function scanImportCollectedOwned'),
+  between('async function prepareScanMonth', ['\nfunction stagedScanRow', '\nexport function stagedScanRow']),
+  ...saveHelpers,
+  saveSource,
 ].join('\n').replaceAll('export ', '');
 const js = stripTypeScriptTypes(extracted);
 const deferred = () => { let resolve; const promise = new Promise(r => resolve = r); return { promise, resolve }; };

@@ -23,7 +23,6 @@ import { requestPinBeforeConfig } from './pin';
 import { addOrUpdateEntry, dropOptimisticBarcode } from './scan-action';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, warnPendingScans } from '../services/scan-pending';
 import { cancelScanOperation, commitScanBatchOnServer, finishScanImportCollected, importPickupEpoch, scanCommitItem } from '../services/scan-operation';
-import { SCAN_IMPORT_CACHE_TTL_MS } from '../services/scan-import-proof';
 import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, persistZtoImportVerdict, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked } from './zto-status';
 import { removeReturnedZtoBarcodes, ztoReturnedTargets } from './zto-returned';
 import { anyDbListenerViewIsStale } from '../services/db-listeners';
@@ -1397,11 +1396,9 @@ export async function importZtoListRows() {
                             saved++;
                             finishPendingScan(scanEvidence, 'saved-and-ledger-confirmed');
                         } else {
-                            const now = Date.now();
                             const binding = { v: 1 as const, provider: importProof.provider, scope: item.scope, actorUid, intent: verdict.opId,
                                 code: row.barcode, birth: item.birth, identity: importProof.identity };
                             if (verdict.holderVerified === true && verdict.collectedSaved === true && verdict.pickupSaved === true
-                                && importProof.observedAt <= now && now <= importProof.observedAt + SCAN_IMPORT_CACHE_TTL_MS
                                 && persistZtoImportVerdict(binding, importProof) === 'stored') {
                                 saved++;
                                 takenOver++;

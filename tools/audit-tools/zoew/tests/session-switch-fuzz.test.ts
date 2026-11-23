@@ -30,6 +30,8 @@ import { activeClearHistoryClaims } from '../../../../ZoeW/src/ui/history-render
 import { ZTO_TRASH_MODE_ACTIVE_MS, ZTO_TRASH_MODE_PATH, markZtoTrashMode, noteZtoTrashMode, pruneZtoTrashMode, resetZtoTrashMode, withdrawLeftZtoTrashModes, withdrawZtoTrashMode, ztoTrashModeDeviceKey } from '../../../../ZoeW/src/services/zto-trash-mode';
 import { ZTO_SWEEP_LANE_PATH, claimZtoSweepLane, noteZtoSweepLane, resetZtoSweepLane, ztoSweepLaneTurn } from '../../../../ZoeW/src/services/zto-sweep-lane';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { expectedPickupCleanup } from './helpers/pickup-cleanup-expected';
+import { runServerPickupCleanup } from '../../../../ZoeW/src/domain/pickup-cleanup-batch';
 
 // ⛔ fuzz ប្តូរ session ៖ ប្រតិបត្តិការសរសេរពិតនីមួយៗចាប់ផ្តើមក្នុងហាង A ➜ ចម្លើយនៃការហៅ Firebase ទី k មកដល់ក្រោយ macrotask ដែលប្តូរទៅហាង B
 //    (Database ថ្មី + authGeneration ថ្មី · k = ១ … N ៖ គ្រប់ចំណុច await · ការប្តូរកើតតែពេល event loop ទំនេរ ដូចសកម្មភាពអ្នកប្រើពិត) ➜ ដំណើរការ timer រហូត retry · ពិដាន dbOp · late commit អស់ ➜ **គ្មានការសរសេរណាមួយចេញក្រោយការប្តូរ**
@@ -51,7 +53,7 @@ const ID2 = 'id_1758000000002_aaaa2';
 const ID3 = 'id_1758000000003_aaaa3';
 const TID = 'id_1758000000004_tttt1';
 
-const WRITE_METHODS = new Set(['update', 'set', 'runTransaction', 'remove', 'push', 'executePickupReset', 'commitScanOperations']);
+const WRITE_METHODS = new Set(['update', 'set', 'runTransaction', 'remove', 'push', 'executePickupReset', 'commitScanOperations', 'cleanupPickupBatch']);
 const lab = {
     store: {} as Record<string, any>,
     calls: 0,
@@ -187,6 +189,21 @@ function makeFb() {
                     barcodes: [barcodeOf(item.code, item.cod, item.birth, { scanIntent: item.opId })] });
                 return { opId: item.opId, status: 'applied', replayed: false, targetId: item.newTargetId, itemId: item.newTargetId, scanDate: item.scanDate,
                     holderVerified: true, collectedSaved: true, pickupSaved: true, pickupResetCancelled: false };
+            });
+            return { ok: true, seq: 1, startSeq: 0, now: getServerNow(), docs: [], results };
+        },
+        cleanupPickupBatch: async (db: any, items: any[], current = () => true) => {
+            const bound = clone(items);
+            { const gate = noteCall('cleanupPickupBatch', HISTORY); if (gate) await gate; }
+            if (!current() || db !== DB_A) throw Object.assign(new Error('Pickup cleanup owner changed'), { txOutcome: 'not-applied' });
+            failIfRejected();
+            const results = bound.map((item: any) => {
+                const row = getAt(HISTORY + '/' + item.itemId);
+                if (!row) return { opId: item.opId, itemId: item.itemId, status: 'gone' };
+                const moved = expectedPickupCleanup(row, item.codes, item.trashId, getServerNow(), item.mode);
+                setAt(HISTORY + '/' + item.itemId, moved.history);
+                setAt(TRASH + '/' + item.trashId, moved.trash);
+                return { opId: item.opId, itemId: item.itemId, status: 'applied', trashId: item.trashId, whole: !moved.history };
             });
             return { ok: true, seq: 1, startSeq: 0, now: getServerNow(), docs: [], results };
         },
@@ -337,6 +354,8 @@ const SCENARIOS: Scenario[] = [
     { name: 'ស្កេនរក្សាទុក (addOrUpdateEntry)', run: () => addOrUpdateEntry('N1', '0960001111', 2, 0) },
     { name: 'ស្កេនរក្សាទុកតាម RPC Supabase (addOrUpdateEntry ➜ zoe_scan_commit_v1)', prepare: () => { (firebaseState.fb as any).__supabase = true; },
         run: () => addOrUpdateEntry('N4', '0960001111', 2, 0) },
+    { name: 'សម្អាត «យករួច» ជាក្រុមតាម RPC Supabase (runServerPickupCleanup ➜ zoe_pickup_cleanup_v1)', prepare: () => { (firebaseState.fb as any).__supabase = true; },
+        run: () => runServerPickupCleanup(dataState.scanHistory.filter((item: any) => item.id === ID3)) },
     { name: 'claim registry (claimBarcodeInRegistry)', run: () => claimBarcodeInRegistry('N2') },
     { name: 'ដោះ registry (releaseBarcodesInRegistry)', run: () => releaseBarcodesInRegistry(['C']) },
     { name: 'ភស្តុតាង ZTO (syncZtoFinalMarks)', prepare: () => { resetZtoFinalMarks(); ztoState.ztoFinalInFlight = false; setZtoPickupVerdict('F', true); }, run: () => syncZtoFinalMarks() },
@@ -524,6 +543,15 @@ it('scenario RPC Supabase ពិតជាឆ្លងកាត់ zoe_scan_commi
     const holder = Object.values(lab.store[HISTORY]).find((row: any) => row.barcodes.some((b: any) => b.code === 'N4')) as any;
     expect(holder.id).not.toBe(ID1);
     expect(getAt(REGISTRY + '/N4')).toMatchObject({ v: 2, actorUid: 'u1' });
+}, 60000);
+
+it('scenario សម្អាត «យករួច» ជាក្រុមពិតជាឆ្លងកាត់ zoe_pickup_cleanup_v1 ៖ ការសរសេរ ១ · កញ្ចប់ចេញពីប្រវត្តិទៅធុងសំរាម', async () => {
+    resetBetweenRuns();
+    const scenario = SCENARIOS.find((entry) => entry.name.includes('zoe_pickup_cleanup_v1'))!;
+    const baseline = await runScenario(scenario, Infinity);
+    expect(baseline.writes).toBe(1);
+    expect(getAt(HISTORY + '/' + ID3)).toBeNull();
+    expect(getAt(TRASH + '/' + ID3)).toMatchObject({ id: ID3, trashReason: 'pickup', isFromDeletion: true, trashGeneration: 1 });
 }, 60000);
 
 describe('fuzz ប្តូរ session ៖ គ្មានការសរសេរចេញក្រោយការប្តូរហាង', () => {

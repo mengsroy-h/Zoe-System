@@ -495,7 +495,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     let deferredSyncSeq = 0;
     let deferredSyncTimer: ReturnType<typeof setTimeout> | null = null;
     let barcodeHoldersRpc = true;
-    let scanCommitRpc = true;
+    const batchRpcMissing: string[] = [];
     const db: any = { _sb: true };
 
     const clearDeferredSync = () => {
@@ -791,7 +791,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     };
 
     const rpc = async (fn, args, intent?, unjournaled?, writeTopic?, ownerCurrent?) => {
-        const mutation = fn === 'zoe_write' || fn === 'zoe_purge_execute_v1' || fn === 'zoe_pickup_reset_execute_v1' || fn === 'zoe_scan_commit_v1';
+        const mutation = fn === 'zoe_write' || fn === 'zoe_purge_execute_v1' || fn === 'zoe_pickup_reset_execute_v1' || fn === 'zoe_scan_commit_v1'
+            || fn === 'zoe_scan_commit_v2' || fn === 'zoe_pickup_cleanup_v1';
         const sessionCurrent = mutation ? writeSessionWitness() : () => true;
         const admitted = () => sessionCurrent() && (typeof ownerCurrent !== 'function' || ownerCurrent());
         if (!admitted()) throw new SbNetworkError('local session closed', true);
@@ -1828,47 +1829,60 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         return [Object.keys(history).length ? exportVal(history) : null, Object.keys(trash).length ? exportVal(trash) : null];
     };
 
-    db.commitScanOperations = async (items, ownerCurrent?) => {
+    const batchCommit = async (names: string[], items, ownerCurrent, prepare?: (name: string, list: any[]) => any[]) => {
         const epoch = sessionEpoch;
         const scope = authScope;
         const topic = tenantTopic;
         const admitted = writeSessionWitness();
         const current = () => !closed && authed && epoch === sessionEpoch && scope === authScope && topic === tenantTopic && admitted()
             && (typeof ownerCurrent !== 'function' || ownerCurrent());
-        if (!scanCommitRpc) return null;
+        const available = names.filter((name) => batchRpcMissing.indexOf(name) === -1);
+        if (!available.length) return null;
         if (!current() || typeof topic !== 'string' || !topic.startsWith('zoe:') || topic.length <= 4
             || !Array.isArray(items) || !items.length) throw Object.assign(disconnectError(), { txOutcome: 'not-applied', noRetry: true });
         await waitForWriteRecovery();
         if (!current()) throw Object.assign(disconnectError(), { txOutcome: 'not-applied', noRetry: true });
         await waitForLink();
         if (!current()) throw Object.assign(disconnectError(), { txOutcome: 'not-applied', noRetry: true });
-        let res;
-        try {
-            res = await rpc('zoe_scan_commit_v1', { p_expected_tenant: topic.slice(4), p_items: items }, undefined, undefined, undefined, current);
-        } catch (e) {
-            if (e instanceof SbRpcError && e.code === 'PGRST202') {
-                scanCommitRpc = false;
-                return null;
+        for (const name of available) {
+            let res;
+            try {
+                res = await rpc(name, { p_expected_tenant: topic.slice(4), p_items: prepare ? prepare(name, items) : items }, undefined, undefined, undefined, current);
+            } catch (e) {
+                if (e instanceof SbRpcError && e.code === 'PGRST202') {
+                    batchRpcMissing.push(name);
+                    if (!current()) throw Object.assign(disconnectError(), { txOutcome: 'not-applied', noRetry: true });
+                    continue;
+                }
+                if (current()) requestSync();
+                throw e;
             }
-            if (current()) requestSync();
-            throw e;
+            if (!current()) throw Object.assign(disconnectError(), { txOutcome: 'unknown', noRetry: true });
+            const readable = !!res && typeof res === 'object' && !Array.isArray(res) && res.ok === true
+                && Number.isSafeInteger(res.seq) && Number.isSafeInteger(res.startSeq) && res.seq >= res.startSeq
+                && Array.isArray(res.docs) && Array.isArray(res.results) && res.results.length === items.length
+                && res.docs.every((d) => !!d && typeof d === 'object' && typeof d.r === 'string' && typeof d.k === 'string' && 'v' in d
+                    && Number.isSafeInteger(d.s) && d.s > res.startSeq && d.s <= res.seq)
+                && res.results.every((r, i) => !!r && typeof r === 'object' && typeof r.status === 'string'
+                    && r.opId === (typeof items[i]?.opId === 'string' ? items[i].opId : null));
+            if (!readable) {
+                requestSync();
+                throw Object.assign(new SbRpcError('batch commit reply unreadable', 'bad_response', 0, ''), { txOutcome: 'unknown', noRetry: true });
+            }
+            applyWriteResult(res, true);
+            notify();
+            return { ok: true, seq: res.seq, startSeq: res.startSeq, now: res.now, docs: [], results: cloneCanonical(res.results), rpc: name };
         }
-        if (!current()) throw Object.assign(disconnectError(), { txOutcome: 'unknown', noRetry: true });
-        const readable = !!res && typeof res === 'object' && !Array.isArray(res) && res.ok === true
-            && Number.isSafeInteger(res.seq) && Number.isSafeInteger(res.startSeq) && res.seq >= res.startSeq
-            && Array.isArray(res.docs) && Array.isArray(res.results) && res.results.length === items.length
-            && res.docs.every((d) => !!d && typeof d === 'object' && typeof d.r === 'string' && typeof d.k === 'string' && 'v' in d
-                && Number.isSafeInteger(d.s) && d.s > res.startSeq && d.s <= res.seq)
-            && res.results.every((r, i) => !!r && typeof r === 'object' && typeof r.status === 'string'
-                && r.opId === (typeof items[i]?.opId === 'string' ? items[i].opId : null));
-        if (!readable) {
-            requestSync();
-            throw Object.assign(new SbRpcError('scan commit reply unreadable', 'bad_response', 0, ''), { txOutcome: 'unknown', noRetry: true });
-        }
-        applyWriteResult(res, true);
-        notify();
-        return { ok: true, seq: res.seq, startSeq: res.startSeq, now: res.now, docs: [], results: cloneCanonical(res.results) };
+        return null;
     };
+
+    db.commitScanOperations = (items, ownerCurrent?) => batchCommit(['zoe_scan_commit_v2', 'zoe_scan_commit_v1'], items, ownerCurrent,
+        (name, list) => (name === 'zoe_scan_commit_v1' ? list.map((item) => {
+            const { signedAt, signedExact, ...rest } = item || {};
+            return rest;
+        }) : list));
+
+    db.cleanupPickupBatch = (items, ownerCurrent?) => batchCommit(['zoe_pickup_cleanup_v1'], items, ownerCurrent);
 
     db.get = async (ref) => {
         const epoch = sessionEpoch;

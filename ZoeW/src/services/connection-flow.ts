@@ -216,13 +216,13 @@ export function withConnectionOwnership(sdk) {
                     throw error;
                 }
             };
-            if (prop === 'commitScanOperations') return typeof target.commitScanOperations !== 'function' ? undefined : (db, items, ownerCurrent?) => {
+            if (prop === 'commitScanOperations' || prop === 'cleanupPickupBatch') return typeof target[prop] !== 'function' ? undefined : (db, items, ownerCurrent?) => {
                 const ownerScope = databases.get(db) || entryFor(db && db.app);
                 const owns = capture(ownerScope);
                 if (!ownerScope || !owns() || ownerScope.auth && !ownerScope.auth.currentUser) return Promise.reject(ended());
                 if (ownerScope.auth === firebaseState.auth && !connectionFlowSnapshot().canWrite) return Promise.reject(refused());
                 const current = () => owns() && (typeof ownerCurrent !== 'function' || ownerCurrent());
-                return target.commitScanOperations(db, items, current);
+                return target[prop](db, items, current);
             };
             if (prop === 'runTransaction') return (ref, updater, options) => {
                 const meta = refs.get(ref);

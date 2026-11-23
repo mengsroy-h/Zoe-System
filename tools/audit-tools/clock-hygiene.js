@@ -65,6 +65,8 @@ const LOCAL_CLOCK_OK = {
         fetchCustomerDataTableRows: 'TTL cache និង cooldown ក្រោយបរាជ័យ — local',
         noteTxOutcomeUnknown: 'បង្អួច dedup Sentry «Transaction outcome unknown» ១០ នាទីក្នុង key (database ឬ Project + tenant របស់ adapter + path) — local សុទ្ធសាធ (Firebase និង Supabase ឆ្លងកាត់ function នេះ) · នាឡិកាលោត ➜ key ថ្មី ➜ រាយការណ៍ម្តងទៀតតែប៉ុណ្ណោះ · មិនប៉ះទិន្នន័យ ឬលុយ',
         recheckZtoPickupStatus: 'ត្រាពេលចាប់ផ្តើមជុំ «🔄 ពិនិត្យម្តងទៀត» ដើម្បីរាប់ធាតុរបាដែលជុំនោះមិនបានសួរ — ប្រៀបនឹង `at` នៃសាលក្រម ZTO ដែលជាត្រាពេល local ដដែល · តែចំនួនក្នុង toast · មិនប៉ះទិន្នន័យ ឬលុយ',
+        runServerPickupCleanup: 'ត្រាពេលកញ្ចប់ដែល RPC សម្អាត «យករួច» ជាក្រុមមិនបញ្ចប់ (`pickupCleanupBatch.retryAt` · ក្នុង page) ដើម្បីរំលងវា ១ នាទី ខណៈផ្លូវចាស់ដំណើរការ — ពិដានល្បឿន local វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សាកភ្លាម) · Server សម្រេចអាយុ ២ ម៉ោងដោយនាឡិកាខ្លួនឯង · មិនសម្រេចលុយ',
+        notifyIfSlow: 'ត្រាពេលសារ «យឺត» ចុងក្រោយ (`notifyIfSlow.shownAt` · ក្នុង page) ដើម្បីបង្ហាញសារដដែលតែ ១ ក្នុងគម្លាត — cosmetic/local វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ បង្ហាញ) · មិនសម្រេច retention/លុយ',
         fetchNotifyFeed: 'ពិដានល្បឿនការទាញសារជូនដំណឹង ៦០ វិ. — local ហើយវាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ ទាញ)',
         probeApkRelease: 'ពិដានល្បឿនការសួរ GitHub Release (APK ថ្មី) ២ នាទី · ៣០ វិ. — ត្រាពេល local ដែល `checkApkRelease()` វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សួរម្តងទៀត) · មិនប៉ះទិន្នន័យ ឬលុយ',
         checkForAppUpdate: 'ត្រាស្ថានភាពប៊ូតុង «🔄 ពិនិត្យកំណែថ្មី» (`appUpdateCheck.at` · local · គ្មានការសម្រេចណាអានវា) — ការរង់ចាំការទាញសារដែលកំពុងរត់មានព្រំដែនរចនាសម្ព័ន្ធ (`APP_UPDATE_CHECK_WAIT_MAX` ជុំ) មិនពឹងនាឡិកា · មិនប៉ះទិន្នន័យ ឬលុយ',

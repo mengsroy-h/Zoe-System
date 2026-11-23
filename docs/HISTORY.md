@@ -51,7 +51,7 @@
 
 ### 🔧 Rollout និងការកំណត់ដែលនៅបើក
 
-- 🧾 **Supabase RPC `zoe_scan_commit_v1` (ZoeW `2.50.226`) — មិនទាន់អនុវត្តលើ production**៖ ក្រោយម្ចាស់អនុញ្ញាត merge ត្រូវអនុវត្ត SQL `supabase/migrations/20261123080000_zoe_scan_commit.sql` លើ project `hxcvrugautxohvubwufk` (GitHub integration ពេល merge ឬបិទភ្ជាប់ក្នុង SQL Editor) និង deploy ZoeW `2.50.226` — លំដាប់ណាក៏បាន (client មុន DB ➜ `PGRST202` fallback ទៅផ្លូវចាស់)។ បន្ទាប់មកវាស់បញ្ចូល ZTO ១០០ កញ្ចប់ពិត ៖ ១០០/១០០ ជោគជ័យ · ចំនួន request (រំពឹង ១៣ `zoe_scan_commit_v1` + ≤ ២ `zoe_read` · ០ `zoe_pull_delta`) · ពេលក្នុងមួយការហៅ ៨ កញ្ចប់ត្រូវនៅក្រោម `statement_timeout` 8s របស់ role `authenticated` (PostgreSQL 17 local វាស់ 0.61–0.81s) · ការវាស់ ១០០ កញ្ចប់ពិតរបស់ `2.50.225` មិនទាន់មាន ហើយការវាស់នេះជំនួសវា។ កុំលុប audit rows ឬប៉ះ schema `realtime`/`supabase_migrations`។
+- 🧾 **Supabase RPC `zoe_scan_commit_v2` · `zoe_pickup_cleanup_v1` (ZoeW `2.50.227`) — មិនទាន់អនុវត្តលើ production**៖ ក្រោយម្ចាស់អនុញ្ញាត merge ត្រូវអនុវត្ត SQL `supabase/migrations/20261123120000_zoe_pickup_cleanup.sql` លើ project `hxcvrugautxohvubwufk` (GitHub integration ពេល merge ឬបិទភ្ជាប់ក្នុង SQL Editor) និង deploy ZoeW `2.50.227` — លំដាប់ណាក៏បាន (client មុន DB ➜ `PGRST202` ➜ `zoe_scan_commit_v1` និងការសម្អាតផ្លូវចាស់)។ បន្ទាប់មកវាស់លើហាងពិត ៖ បញ្ចូល ZTO born-closed ➜ barcode មាន `ztoSignedAt` ភ្លាម · កញ្ចប់ «យករួច» ដល់ពេលចូលធុងសំរាមជាក្រុម ១០ (`zoe_pickup_cleanup_v1`) · ពេលក្នុងមួយការហៅនៅក្រោម `statement_timeout` 8s (PostgreSQL 17 local ៖ ៣០ ជួរក្នុងការហៅមួយ មើលផ្នែក ២) · សារ «បណ្តាញឆ្លើយមិនចេញ» មិនជាន់គ្នា។ `20261123080000_zoe_scan_commit.sql` (ZoeW `2.50.226`) អនុវត្តលើ production រួច (`list_migrations` 2026-11-23)។
 - 🔍 **ZTO Restore authority — ម្ចាស់ស្នើផ្អាក**៖ hosted Restore មិនបានរត់ ហើយមិនបន្តរហូតដល់ម្ចាស់ស្នើថ្មី។ មុនបើកប្រើ ត្រូវផ្ទៀង target និងការកំណត់ trusted authority តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន), full DB/private-state backup ដែលសាក restore បាន និង quiesced import។ Local emulator/PostgreSQL PASS មិនបញ្ជាក់ hosted readiness ទេ។
 - 🧾 **Firebase Business rules និងឧបករណ៍**៖ ផ្ទៀង dry-run/Publish artifact `firebase-database.rules.min.json` លើ project អាជីវកម្មពិត; service account ដែលមានផ្ទៀងបានតែ License Project ហើយ Business projects ឆ្លើយ PERMISSION_DENIED។ Update គ្រប់ tab/PWA/APK ជាក្រុមក្រោយ drain confirmed writes និង backup ដែលម្ចាស់រៀបចំ។ Supabase project ផ្សេងពី «ZoeW» ត្រូវផ្ទៀង migrations ដាច់ដោយឡែក។
 - 🔍 **License cutover**៖ ផ្ទេរគ្រប់ Key/ឧបករណ៍ និងផ្ទៀង signed receipt ជាមួយ Server រួចបិទ legacy ដោយ `legacyProtocolEnabled:false`។ APK gate រក្សាតាមការសម្រេចម្ចាស់គម្រោង; មិនទាន់មានភស្តុតាងបញ្ចប់ការផ្ទេរទាំងអស់។
@@ -81,6 +81,15 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### [2.50.227] — 2026-11-23 · កញ្ចប់ «យករួច» ចូលធុងសំរាមជាក្រុមលើ Supabase · ម៉ោង Sign ZTO ពេលបញ្ចូល · សារសម្អាតមួយ
+
+**ZoeW** (`zoew-v490` ➜ `zoew-v491`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ម្ចាស់គម្រោងស្នើ «ធ្វើទាំងអស់» (ជម្រើស ១ · ២ · ៣) ក្រោយរាយការណ៍ថា «បញ្ចូលលឿន តែកញ្ចប់ដែលបិទរួចមិនចូលធុងសំរាម» ហើយ «មើល Firebase ផង»។
+- **SQL ថ្មី `supabase/migrations/20261123120000_zoe_pickup_cleanup.sql` (append-only)**៖ `public.zoe_scan_commit_v2` និង `public.zoe_pickup_cleanup_v1` (security invoker) ហៅ `private.zoe_batch_commit_v1` (security definer · `search_path = ''` · ពិនិត្យ `auth.uid()` · `tenant_members` · `private.current_tenant_id()` ➜ `PT401` · tenant ដែលរំពឹង ➜ `PT409` · ចាក់សោ `zoe_tenant_state` · subtransaction ក្នុងមួយធាតុ · broadcast Realtime ១)។ `zoe_scan_commit_v2` = v1 + `signedAt`/`signedExact` ➜ ជំហាន `_9` សរសេរ `ztoSignedAt` (+ `ztoSignedExact`) លើ barcode born-closed តាម `private.zoe_apply(..., true, false)` (មិនសរសេរម៉ោងអនាគត ឬលើជួរដែលមាន marker) · `zoe_pickup_cleanup_v1` ជ្រើស barcode ដល់ពេលដោយនាឡិកា server (Palm ៖ `ztoSignedAt` ≥ ២ ម៉ោង + collected leaf · Cookie ៖ `closedAt` ≥ ២ ម៉ោង · local ៖ > ២ ម៉ោង · claim រស់របស់អ្នកផ្សេង ➜ រំលង) ផ្ទៀងស្មើបញ្ជីដែល client ផ្ញើ (`changed` ➜ មិនសរសេរ) ហើយសរសេរ `_1` ប្រវត្តិ (លុប ឬជួរដែលនៅសល់) · `_2` ធុងសំរាម (`trashReason: 'pickup'` · `trashGeneration: 1` · `trashMode` · `restoreBlocked` លើ Palm/មាន Sign) ដូចការសរសេរពី client · slot មានរួច ➜ `slot_taken` · consumption មាន ➜ `held` · replay ➜ `replayed`។ គ្មាន function ចាក់សោ ឬតារាងថ្មី · `zoe_scan_commit_v1` មិនប្រែ។
+- **Client**៖ adapter `batchCommit()` តែមួយសម្រាប់ `commitScanOperations` (`zoe_scan_commit_v2` ➜ `PGRST202` ➜ `zoe_scan_commit_v1` ដោយដក `signedAt`/`signedExact`) និង `cleanupPickupBatch` (`zoe_pickup_cleanup_v1`) · `connection-flow.ts` ចាប់យកតែពេល SDK មាន method (Firebase ➜ `undefined`) · `scanCommitItem()` ផ្ញើម៉ោង Sign ពីភស្តុតាង import · `src/domain/pickup-cleanup-batch.ts` ៖ `runAutomaticCleanupRules()` លើ Supabase ប្រមូលជួរ «យករួច» ដែលដល់ពេល ផ្ញើ ≤ `PICKUP_CLEANUP_BATCH_MAX` (១០) ក្នុងការហៅមួយ (`pickupCleanupPlan()` ៖ partial id = `cleanupPartialTrashId()` ដូចផ្លូវចាស់) · `null` (DB ចាស់) ឬស្ថានភាពក្រៅពី applied/replayed/gone/idle ➜ `claimAndCleanupItem(id, 'close')` សម្រាប់ជួរនោះ ហើយរំលង batch ១ នាទី (`PICKUP_CLEANUP_RETRY_MS`) · ការប្តូរហាងពេលហោះ ➜ គ្មានការសរសេរបន្ត · Firebase ផ្លូវចាស់ដដែល។
+- **សារ «⏳ បណ្តាញឆ្លើយមិនចេញ»**៖ `notifyIfSlow(promise, ms, message, gapMs)` បង្ហាញសារដដែលយ៉ាងច្រើនម្តងក្នុង `gapMs` (`notifyIfSlow.shownAt` · `elapsedSince()`) · ការសម្អាតស្វ័យប្រវត្តិ (Firebase និង Supabase) ប្រើ `TRASH_WRITE_SLOW_NOTICE_MS * 4`។
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ហាង Supabase ៖ កញ្ចប់ «យករួច» ចូលធុងសំរាម ១០ ក្នុងមួយការហៅ ជំនួស ~៨ ការសរសេរ/អានក្នុងមួយកញ្ចប់ · born-closed ពីបញ្ជី ZTO មានម៉ោង Sign ភ្លាម។ ហាង Firebase ៖ មានតែសារមួយ (ផ្លូវសម្អាតដដែល)។ អ្នកយាម៖ `tools/audit-tools/zoew/tests/supabase-pickup-cleanup.pg.test.ts` (PostgreSQL 17 ពិត · ៧ សេណារីយ៉ូ) · `tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts` (helper ស្មើ `claimAndCleanupItem` ពិត cookie/local/palm · batch · fallback · ប្តូរហាង · Firebase) · `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` (សារមួយ) · `tools/audit-tools/zoew/tests/session-switch-fuzz.test.ts` (សេណារីយ៉ូ batch) · `tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` (v2 + ម៉ោង Sign) · `supabase-rls-test` (EXECUTE · `PT409`/`PT401` · mutation ៧)។ សកម្មភាពដោយដៃ៖ ក្រោយម្ចាស់អនុញ្ញាត merge ត្រូវអនុវត្ត SQL `20261123120000_zoe_pickup_cleanup.sql` លើ Supabase production និង deploy ZoeW `2.50.227` (លំដាប់ណាក៏បាន) · គ្មាន Firebase rules ត្រូវ Publish។
 
 ### [2.50.226] — 2026-11-23 · Supabase រក្សាទុកការស្កេន និងបញ្ជី ZTO តាម RPC `zoe_scan_commit_v1` តែមួយ
 
@@ -2302,6 +2311,15 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-23 · កញ្ចប់ «យករួច» ចូលធុងសំរាមយឺតក្រោយបញ្ចូលលឿន ➜ RPC សម្អាតជាក្រុម · ម៉ោង Sign ពេលបញ្ចូល · សារមួយ (ZoeW `2.50.227`)
+
+- **ការវាស់លើ Supabase production (`hxcvrugautxohvubwufk` · អាន `SELECT` តែប៉ុណ្ណោះ · គ្មានការកែ)** ក្រោយអនុវត្ត `20261123080000` ៖ បញ្ចូល ZTO ២ ដង (11:16 · 11:26–11:31 UTC ៖ `scan_` ops ៧០០ និង ~១១៧០) រួចរាល់ក្នុងប្រហែល ១ និង ៥ នាទី ប៉ុន្តែការសម្អាត «យករួច» (Palm) យឺត ៖ ធុងសំរាម ៤៨ ➜ ៥៥ ➜ ៧៧ ធាតុ (11:29 · 11:34 · 11:38) · កញ្ចប់បិទគ្មាន `ztoSignedAt` ៦៨ ➜ ៩៧ ➜ ៨០ · ការសម្អាតចាប់ផ្តើមជាក្រុម (`deletedAt` ១៧ ធាតុនៅ 11:31 · ២០ ធាតុនៅ 11:38 · គ្មានអ្វីនៅចន្លោះ) · ~៤២ writes/នាទី ➜ ~៥ កញ្ចប់/នាទី (~៨ writes ក្នុងមួយកញ្ចប់)។ ទិន្នន័យ server ពេញលេញ ៖ កញ្ចប់បិទទាំង ១០៨ មាន operation `committed` · collected leaf · pickup key ➜ គ្មានការបាត់ · លុយមិនប៉ះ។
+- **មូលហេតុ**៖ (១) Palm សម្អាត ២ ម៉ោងក្រោយ `ztoSignedAt` ប៉ុន្តែ `ztoSignedAt` សរសេរដោយ `syncZtoFinalMarks()` ម្តង ២០ ជួរ (transaction មួយក្នុងមួយជួរ) (២) ការសម្អាតមួយកញ្ចប់ = អាន ២–៣ + សរសេរ ៣–៤ តាមលំដាប់ក្នុង write slot តែមួយ (៣) កញ្ចប់ច្រើនរង់ចាំព្រមគ្នា ➜ ម្នាក់ៗលើស `TRASH_WRITE_SLOW_NOTICE_MS` ➜ សារ «⏳ បណ្តាញឆ្លើយមិនចេញ…» មួយក្នុងមួយកញ្ចប់ (រូបថតម្ចាស់ ៖ ៣ សារជាន់គ្នា) ទោះបណ្តាញមិនខូច។ ការសាកល្បងលើម៉ាស៊ីននេះបង្ហាញថាផ្លូវ RPC `zoe_scan_commit_v1` បង្កើត verdict និងម៉ោង Sign បាន (៨/៨) ➜ មិនមែនការធ្លាក់របស់ RPC ទេ គឺជាចង្វាក់ក្រោយបញ្ចូល។
+- **Firebase (ម្ចាស់ស្នើ «មើល Firebase ផង»)**៖ ហាង Firebase មិនប្រើ RPC ទេ · ការសម្អាតរត់ ≤ ៨ កញ្ចប់ស្របគ្នាតាម WebSocket (គ្មាន write slot តែមួយ) ហើយ `syncZtoFinalMarks()` ដូចគ្នា ➜ ចន្លោះដែលរកឃើញនៅ Firebase គឺសារ «បណ្តាញឆ្លើយមិនចេញ» មួយក្នុងមួយកញ្ចប់ (ជួសជុលដោយ `notifyIfSlow(…, gapMs)` សម្រាប់ backend ទាំងពីរ)។ ម៉ោង Sign ពេលបញ្ចូលលើ Firebase នៅតាម `syncZtoFinalMarks()` (ការផ្លាស់ប្តូរ scan protocol របស់ Firebase ត្រូវការ rules ថ្មី ➜ មិនធ្វើក្នុងជុំនេះ)។ មិនបានវាស់លើ project Firebase ពិតទេ (គ្មានសិទ្ធិអានក្នុង session នេះ)។
+- **លេខវាស់ PostgreSQL 17 local**៖ `zoe_pickup_cleanup_v1` ៣០ ជួរ ➜ ៣៨៤ms (`seq` +៦០ · docs ៦០ · broadcast ១) · `zoe_scan_commit_v2` ➜ receipts `_1`..`_9`។ **មិនទាន់វាស់លើ Supabase Nano production ទេ**។
+- **ការវាស់ fail-first**៖ លើ tree មុនកែ ៖ `cleanup-sweep-batch` សារ ៤ (ពិដាន toast) ជំនួស ១ ➜ RED · `supabase-pickup-cleanup.pg.test.ts` គ្មាន RPC ➜ RED · `pickup-cleanup-batch.test.ts` គ្មាន module ➜ RED · ក្រោយកែ ៖ ជាប់ទាំងអស់។
+- **ព្រំដែន**៖ batch ១០ ជួរក្នុងមួយការហៅ (មួយ batch ក្នុងពេលតែមួយ) · ស្ថានភាពផ្សេង (`changed` · `busy` · `slot_taken` · `held`) ត្រឡប់ទៅផ្លូវចាស់ · ការសម្អាត «ត្រឡប់» (៨ ថ្ងៃ · ដកលុយ) និង Remove/Delete នៅផ្លូវចាស់។
 
 ### 2026-11-23 · RPC ម៉ាស៊ីនមេ `zoe_scan_commit_v1` ជំនួស request រាប់ពាន់ពេលបញ្ចូល ZTO លើ Supabase (ZoeW `2.50.226` · ជម្រើស ៣)
 
@@ -5921,7 +5939,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-resume-session.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
@@ -6081,6 +6099,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/payload-local-cache.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/phone-pickup-stale-view.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/phone-suggest-idle-scroll.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-context-creation-race.test.ts` | ផ្នែក ១ | — |
@@ -6187,6 +6206,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/supabase-original-tenant.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-overlay-increment.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-own-keys.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/supabase-pickup-cleanup.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-pickup-reset-paired-sdk.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-poll-starvation.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-probe-session-cleanup.test.ts` | ផ្នែក ២ | — |

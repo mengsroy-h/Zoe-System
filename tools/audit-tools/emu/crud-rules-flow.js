@@ -310,6 +310,12 @@ function makeSandbox(store, now) {
         // ⛔ ZTO-E1 ៖ `runAutomaticCleanupRules()` សួរ `ztoAbandonCleanupIsHeld()` មុន `abandon` ➜ sandbox គ្មាន ZTO ➜ ច្រកទ្វារពិតឆ្លើយ
         //    `false` (វាស់ដោយ module ពិតក្នុង `tools/audit-tools/zoew/tests/zto-abandon-signed-gate.test.tsx`)។
         'function ztoAbandonCleanupIsHeld() { return false; }',
+        // ⛔ ការសម្អាត «យករួច» ជាក្រុមតាម RPC (`zoe_pickup_cleanup_v1`) មានតែលើ adapter Supabase (`fb.__supabase`) ➜ sandbox នេះជា Firebase
+        //    ➜ ច្រកទ្វារពិតក្នុង `runAutomaticCleanupRules()` មិនហៅវាទេ ➜ ហៅ = បោះ ➜ ធ្លាក់ មិនមែនបៃតងស្ងាត់ (វាស់ផ្ទាល់ក្នុង
+        //    `tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts` · `supabase-money-multishop-test`)។
+        optionalConst(src, 'pickupCleanupBatch', 'const pickupCleanupBatch = { inFlight: false, retryAt: new Map(), running: null };'),
+        "function serverPickupCleanupReady() { throw new Error('crud-rules-flow: RPC ក្រុម Supabase មិនត្រូវបានគំរូ'); }",
+        "function runServerPickupCleanup() { throw new Error('crud-rules-flow: RPC ក្រុម Supabase មិនត្រូវបានគំរូ'); }",
         // ⛔ SCALE-2 ៖ ការហៅដោយគ្មាន limit (sandbox នេះ) មិនអាន state ជុំ batch ទេ ➜ stub តែដើម្បីឲ្យឈ្មោះមានក្នុង scope (ការវាស់ batch ៖ `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts`)
         "const dataState = { pickupPendingVersion: 0, cleanupSweepVisited: new Set(), cleanupSweepTimer: null };", 'function scheduleCleanupSweepContinuation() {}',
         'let serverClockTrusted = true, isDatabaseConnected = true;', extractFn(src, 'cleanupClockIsTrustworthy'),

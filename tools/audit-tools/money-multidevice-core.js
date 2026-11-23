@@ -383,6 +383,7 @@ const PAGE_OPS = function () {
         cleanupJournal: journals.cleanup.pending,
         pickupJournal: journals.pickup.pending,
         trashClaims: journals.claims.pending,
+        pickupBatch: w.pickupCleanupBatch && typeof w.pickupCleanupBatch === 'object' ? (w.pickupCleanupBatch.inFlight ? 1 : 0) : -1,
         history: Array.isArray(w.scanHistory) ? w.scanHistory.length : -1,
         codes: [].concat(w.scanHistory || [], w.deletedItems || []).filter(Boolean)
             .flatMap((it) => (Array.isArray(it.barcodes) ? it.barcodes : []).map((b) => b && b.code).concat(it.barcode ? [it.barcode] : [])).filter(Boolean),
@@ -394,7 +395,7 @@ const PAGE_OPS = function () {
 function devicesSettled(states, done) {
     return states.length > 0 && states.length === done.length && states.every((state, index) => done[index] === true
         && state.phase === 'ready' && state.pending === 0 && state.rows === 0 && state.blocked === 0
-        && state.cleanupJournal === 0 && state.pickupJournal === 0 && state.trashClaims === 0);
+        && state.cleanupJournal === 0 && state.pickupJournal === 0 && state.trashClaims === 0 && state.pickupBatch === 0);
 }
 
 async function recoveryEvidence(devices) {

@@ -31,7 +31,7 @@ import { showToast } from '../ui/toast';
 import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
 import { getManualZtoTrashMode, getShopZtoTrashMode } from '../features/lookup-config';
 import { trashReasonOf } from '../features/trash';
-import { runServerPickupCleanup } from './pickup-cleanup-batch';
+import { pickupCleanupBatch, runServerPickupCleanup, serverPickupCleanupReady } from './pickup-cleanup-batch';
 
 export const cleanupInFlight = new Set();
 
@@ -120,7 +120,9 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
     const batchSdk: any = firebaseState.fb;
     const pickupBatch = [];
     const batchPickups = !!batchSdk && batchSdk.__supabase === true && typeof batchSdk.cleanupPickupBatch === 'function';
-    const dispatchPickups = () => { if (pickupBatch.length) void runServerPickupCleanup(pickupBatch); };
+    const batchReady = batchPickups && !pickupCleanupBatch.inFlight && serverPickupCleanupReady();
+    const dispatchPickups = () => (pickupBatch.length ? runServerPickupCleanup(pickupBatch)
+        : batchPickups && pickupCleanupBatch.inFlight ? pickupCleanupBatch.running : undefined);
 
     for (const item of dataState.scanHistory) {
         if (rowOperationActive(item)) continue;
@@ -128,9 +130,8 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         if (visited) {
             if (visited.has(item.id)) continue;
             if (started >= effectiveLimit) {
-                dispatchPickups();
                 scheduleCleanupSweepContinuation();
-                return;
+                return dispatchPickups();
             }
             visited.add(item.id);
         }
@@ -150,13 +151,14 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         if (!item.isClosed && (currentTime - itemTimestamp > ABANDON_AGE_MS) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime) && !signedHold.has(b.code)) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime))) {
             claimAndCleanupItem(item.id, 'abandon', signedHold.size ? { hold: Array.from(signedHold) } : undefined);
         } else if (item.barcodes.some(b => b && b.isClosed && (mode === 'local' && typeof b.closedAt !== 'number' || barcodeCloseIsRipe(b, currentTime, mode)))) {
-            if (batchPickups && item.barcodes.some(b => barcodeCloseIsRipe(b, currentTime, mode))) pickupBatch.push(item);
-            else claimAndCleanupItem(item.id, 'close');
+            if (!batchPickups || !item.barcodes.some(b => barcodeCloseIsRipe(b, currentTime, mode))) claimAndCleanupItem(item.id, 'close');
+            else if (batchReady) pickupBatch.push(item);
+            else if (!pickupCleanupBatch.inFlight) claimAndCleanupItem(item.id, 'close');
         }
         if (cleanupInFlight.size > inFlight) started++;
     }
-    dispatchPickups();
     if (visited) visited.clear();
+    return dispatchPickups();
 }
 
 export function abandonZtoSignedHolds(item, itemTimestamp, currentTime) {

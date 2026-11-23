@@ -373,7 +373,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             }
             if (stuck) {
                 broke = 'ឧបករណ៍មិនស្ងប់ក្នុង ៦០ វិ. (pending · journal · blocked · cleanup journal) ក្រោយជុំ ' + i + '\n        '
-                    + JSON.stringify(stuck.map((s, k) => ({ dev: devices[k].name, status: s.status, phase: s.phase, pending: s.pending, blocked: s.blocked, rows: s.rows, cleanupJournal: s.cleanupJournal, pickupJournal: s.pickupJournal, trashClaims: s.trashClaims })));
+                    + JSON.stringify(stuck.map((s, k) => ({ dev: devices[k].name, status: s.status, phase: s.phase, pending: s.pending, blocked: s.blocked, rows: s.rows, cleanupJournal: s.cleanupJournal, pickupJournal: s.pickupJournal, trashClaims: s.trashClaims, pickupBatch: s.pickupBatch })));
                 const trees = await Promise.all(shops.map((shop) => tree(shop.tenant)));
                 console.log('    EVIDENCE ' + JSON.stringify({ round: i, devices: await recoveryEvidence(devices), shops: shops.map((shop, k) => ({ index: shop.index, server: trees[k], invariant: invariant(trees[k], dateKey, monthKey, shop.knownCodes, undefined, Date.now()) })) }));
                 break;

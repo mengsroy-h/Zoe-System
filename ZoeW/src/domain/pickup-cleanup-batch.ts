@@ -19,7 +19,7 @@ export const PICKUP_CLEANUP_BATCH_MAX = 10;
 
 export const PICKUP_CLEANUP_RETRY_MS = 60 * 1000;
 
-export const pickupCleanupBatch = { inFlight: false, retryAt: new Map<string, number>() };
+export const pickupCleanupBatch = { inFlight: false, retryAt: new Map<string, number>(), running: null as null | Promise<boolean> };
 
 const DONE_STATUSES = ['applied', 'replayed', 'gone', 'idle'];
 
@@ -59,17 +59,21 @@ export function serverPickupCleanupAvailable() {
     return !!sdk && sdk.__supabase === true && typeof sdk.cleanupPickupBatch === 'function';
 }
 
-export async function runServerPickupCleanup(items) {
+export function serverPickupCleanupReady() {
+    return serverPickupCleanupAvailable() && !!firebaseState.db && !sessionVerificationRequired() && !shopScopePending()
+        && cleanupClockIsTrustworthy() && firebaseState.isDatabaseConnected === true
+        && !dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) && !dbListenerViewIsStale(DB_LISTENER_KEY_DELETED);
+}
+
+export function runServerPickupCleanup(items): Promise<boolean> {
     const sdk: any = firebaseState.fb;
     const targetDb = firebaseState.db;
-    if (pickupCleanupBatch.inFlight || !serverPickupCleanupAvailable() || !targetDb || sessionVerificationRequired() || shopScopePending()) return false;
-    if (!cleanupClockIsTrustworthy() || !firebaseState.isDatabaseConnected
-        || dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) || dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return false;
+    if (pickupCleanupBatch.inFlight || !serverPickupCleanupReady()) return Promise.resolve(false);
     const mode = getShopZtoTrashMode();
     const clock = captureClockOperation();
     const owner = captureTrashGenerationOwner();
     const bounds = getServerClockBounds();
-    if (!mode || !owner || !bounds || !clock.current()) return false;
+    if (!mode || !owner || !bounds || !clock.current()) return Promise.resolve(false);
     const plans = [];
     for (const item of Array.isArray(items) ? items : []) {
         if (plans.length >= PICKUP_CLEANUP_BATCH_MAX) break;
@@ -78,7 +82,7 @@ export async function runServerPickupCleanup(items) {
         const plan = pickupCleanupPlan(item, bounds.lowerMs, mode);
         if (plan) plans.push({ opId: newPickupOpId(), itemId: item.id, mode, codes: plan.codes, trashId: plan.trashId });
     }
-    if (!plans.length) return false;
+    if (!plans.length) return Promise.resolve(false);
     const current = () => trashGenerationOwnerCurrent(owner) && clock.current() && getShopZtoTrashMode() === mode;
     pickupCleanupBatch.inFlight = true;
     plans.forEach((plan) => cleanupInFlight.add(plan.itemId));
@@ -93,6 +97,12 @@ export async function runServerPickupCleanup(items) {
         pickupCleanupBatch.inFlight = false;
     };
     call.then(release, release);
+    const running = settleServerPickupCleanup(call, plans, current);
+    pickupCleanupBatch.running = running;
+    return running;
+}
+
+async function settleServerPickupCleanup(call, plans, current) {
     let out = null;
     try {
         out = await dbOp(call, 'Pickup cleanup batch stalled');

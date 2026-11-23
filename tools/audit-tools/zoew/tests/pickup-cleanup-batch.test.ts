@@ -17,7 +17,7 @@ import { cleanupInFlight, cleanupJournalLive, cleanupPartialTrashId, runAutomati
 import { PICKUP_CLEANUP_BATCH_MAX, pickupCleanupBatch } from '../../../../ZoeW/src/domain/pickup-cleanup-batch';
 import { canonicalBarcodeRegistryKey } from '../../../../ZoeW/src/domain/barcode-key';
 import { collectedMarkValueOf } from '../../../../ZoeW/src/domain/collected';
-import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
+import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { getZtoTrashMode } from '../../../../ZoeW/src/features/lookup-config';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
@@ -306,6 +306,61 @@ describe('ហាង Supabase ៖ សម្អាត «យករួច» ជា�
         expect(Object.keys(getAt(TRASH) || {})).toEqual([]);
         expect(pickupCleanupBatch.inFlight).toBe(false);
         expect(cleanupInFlight.size).toBe(0);
+    });
+
+    // CI ផ្នែក 2/5 (supabase-money-multishop · pickup2h/offline-online) ៖ ក្រោយ goOnline ទិដ្ឋភាពនៅចាស់មួយភ្លែត ➜ RPC ក្រុមមិនអាចផ្ញើបានទេ
+    // ➜ កញ្ចប់នោះត្រូវទៅផ្លូវចាស់ (claimAndCleanupItem · journal) ដូចមុន ⛔ មិនមែនបោះបង់រហូតជុំក្រោយទេ។
+    it.each([
+        ['ទិដ្ឋភាពប្រវត្តិចាស់ (listener pending)', () => { dbListenerPendingPaths.add(DB_LISTENER_KEY_HISTORY); }],
+        ['ទិដ្ឋភាពធុងសំរាមបរាជ័យ', () => { dbListenerFailedPaths.add(DB_LISTENER_KEY_DELETED); }]
+    ])('%s ➜ ផ្លូវចាស់ claimAndCleanupItem(close) ដូចមុន · គ្មាន RPC', async (_label, gate) => {
+        install(many(2), true);
+        setMode('cookie');
+        (gate as () => void)();
+        runAutomaticCleanupRules();
+        await settle();
+        expect(lab.batches).toEqual([]);
+        expect(lab.tx.filter((path) => path.startsWith(HISTORY + '/')).length).toBeGreaterThanOrEqual(2);
+        expect(getAt(HISTORY)).toBeNull();
+        expect(Object.keys(getAt(TRASH))).toHaveLength(2);
+    });
+
+    it('ទិសផ្ទុយ ៖ offline (isDatabaseConnected false) ➜ គ្មាន RPC និងគ្មានផ្លូវចាស់ (ការសម្អាតបំផ្លាញត្រូវការការតភ្ជាប់)', async () => {
+        install(many(2), true);
+        setMode('cookie');
+        firebaseState.isDatabaseConnected = false;
+        expect(runAutomaticCleanupRules()).toBeUndefined();
+        await settle();
+        expect(lab.batches).toEqual([]);
+        expect(lab.tx).toEqual([]);
+        expect(Object.keys(getAt(HISTORY))).toHaveLength(2);
+    });
+
+    it('runAutomaticCleanupRules() ឲ្យ promise ដែលស្ងប់តែក្រោយ RPC ក្រុមចប់ · ការហៅពេល RPC ហោះ មិនទៅផ្លូវចាស់ ហើយរង់ចាំ RPC ដដែល', async () => {
+        install(many(3), true);
+        setMode('cookie');
+        let open = () => {};
+        lab.gate = new Promise<void>((resolve) => { open = resolve; });
+        const first: any = runAutomaticCleanupRules();
+        expect(first).toBeInstanceOf(Promise);
+        let firstDone = false;
+        first.then(() => { firstDone = true; });
+        await flush(10);
+        expect(lab.batches).toHaveLength(1);
+        const second: any = runAutomaticCleanupRules();
+        expect(second).toBeInstanceOf(Promise);
+        let secondDone = false;
+        second.then(() => { secondDone = true; });
+        await flush(10);
+        expect(lab.batches).toHaveLength(1);
+        expect(lab.tx).toEqual([]);
+        expect(firstDone || secondDone).toBe(false);
+        open();
+        await first;
+        await second;
+        expect(Object.keys(getAt(TRASH))).toHaveLength(3);
+        expect(getAt(HISTORY)).toBeNull();
+        expect(pickupCleanupBatch.inFlight).toBe(false);
     });
 
     it('ទិសផ្ទុយ ៖ ហាង Firebase មិនហៅ RPC ទេ (ផ្លូវចាស់ដដែល)', async () => {

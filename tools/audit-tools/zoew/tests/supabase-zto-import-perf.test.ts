@@ -15,6 +15,7 @@ import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-ev
 import { pendingScanScope } from '../../../../ZoeW/src/services/scan-pending';
 import { createSupabaseDatabase, getAt, SbNetworkError, SbRpcError, setAt, canonicalJson } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { createSupabaseSdk } from '../../../../ZoeW/src/services/supabase-sdk';
+import { stagedScanRow } from '../../../../ZoeW/src/services/scan-operation';
 import { createSupabaseTransport, SB_AUTH_STORAGE_KEY } from '../../../../ZoeW/src/services/supabase-transport';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
@@ -252,9 +253,9 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             delete (window as any).ZoeErrors;
         });
 
-        async function runBornClosedSupabase(options: { missingRpc?: boolean; duplicateTrash?: boolean } = {}) {
+        async function runBornClosedSupabase(options: { missingRpc?: boolean; duplicateTrash?: boolean; scanCommit?: boolean; rows?: number } = {}) {
             let seq = 10;
-            const tree: Record<string, Record<string, any>> = { [H]: {}, [T]: {}, [D]: {}, [M]: {}, [P]: {}, [C]: {}, zoew_barcode_registry: {} };
+            const tree: Record<string, Record<string, any>> = { [H]: {}, [T]: {}, [D]: {}, [M]: {}, [P]: {}, [C]: {}, zoew_barcode_registry: {}, zoew_scan_operations: {}, zoew_scan_pending: {} };
             const docSeq = new Map<string, number>();
             for (let i = 0; i < 40; i++) {
                 const code = 'OLDHIST' + i;
@@ -270,6 +271,9 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             let maxInFlightWrites = 0;
             let inFlightWrites = 0;
             let deltaPulls = 0;
+            let counting = false;
+            let scanCommitCalls = 0;
+            const rpcCalls: string[] = [];
             let broadcast: ((p: any) => void) | null = null;
             const docOf = (r: string, k: string) => ({ r, k, v: tree[r]?.[k] ?? null, s: docSeq.get(r + '/' + k) || 1 });
 
@@ -281,7 +285,61 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                     return () => { broadcast = null; };
                 },
                 rpc: async (fn: string, args: any) => {
+                    if (counting) rpcCalls.push(fn);
                     if (fn === 'zoe_now') return NOW;
+                    if (fn === 'zoe_scan_commit_v1') {
+                        scanCommitCalls++;
+                        if (!options.scanCommit) throw new SbRpcError('Could not find the function public.zoe_scan_commit_v1', 'PGRST202', 404, '');
+                        inFlightWrites++;
+                        maxInFlightWrites = Math.max(maxInFlightWrites, inFlightWrites);
+                        try {
+                            await sleep(5);
+                            const startSeq = seq;
+                            const touched = new Set<string>();
+                            const put = (r: string, k: string, v: any) => {
+                                tree[r] = tree[r] || {};
+                                if (v === null) delete tree[r][k]; else tree[r][k] = copy(v);
+                                seq++;
+                                docSeq.set(r + '/' + k, seq);
+                                touched.add(r + '/' + k);
+                            };
+                            const results = args.p_items.map((item: any) => {
+                                const holders = [H, T].some((root) => Object.values(tree[root] || {}).some((row: any) =>
+                                    Object.values(row?.barcodes || {}).some((b: any) => b?.code === item.code)));
+                                if (tree.zoew_barcode_registry[item.registryKey] || holders) return { opId: item.opId, status: 'taken', reason: 'holder' };
+                                const op = { v: 2, id: item.opId, actorUid: 'perf-user', scope: item.scope, code: item.code, registryKey: item.registryKey,
+                                    birth: item.birth, scanDate: item.scanDate, month: item.scanDate.slice(0, 7), cod: item.cod, dod: item.dod, count: 1,
+                                    monthToken: 'op_m' + item.opId.slice(5), phase: 'committed', targetId: item.newTargetId, payloadHash: item.payloadHash,
+                                    phone: item.phone, locker: item.locker, closedAt: item.closedAt };
+                                const row = stagedScanRow(null, op as any, item.phone, item.locker, item.closedAt);
+                                delete row.scanPending;
+                                put('zoew_scan_operations', item.opId, op);
+                                put('zoew_scan_pending', item.opId, null);
+                                put('zoew_barcode_registry', item.registryKey, { v: 2, intent: item.opId, actorUid: 'perf-user', birth: item.birth });
+                                put(H, item.newTargetId, row);
+                                for (const [root, key] of [[D, item.scanDate], [M, item.scanDate.slice(0, 7)]]) {
+                                    const bucket = tree[root][key] || { codDollar: 0, dodDollar: 0, totalCount: 0 };
+                                    put(root, key, { ...bucket, codDollar: bucket.codDollar + item.cod, dodDollar: bucket.dodDollar + item.dod, totalCount: bucket.totalCount + 1 });
+                                }
+                                if (item.closed) {
+                                    const day = new Date(item.closedAt + 7 * 3600000).toISOString().slice(0, 10);
+                                    put(C, day, { ...(tree[C][day] || {}), [item.registryKey]: { c: item.cod, d: item.dod } });
+                                    const pickup = tree[P][item.scanDate] || {};
+                                    const set = { ...(pickup.pickedUpBarcodes || {}), [item.registryKey]: item.phone };
+                                    put(P, item.scanDate, { pickupRevision: (pickup.pickupRevision || 0) + 1, pickupResetEpoch: pickup.pickupResetEpoch || 0,
+                                        packagesPickedUp: Object.keys(set).length, pickedUpPhones: Object.fromEntries(Object.values(set).map((phone) => [phone, 1])), pickedUpBarcodes: set });
+                                }
+                                return { opId: item.opId, status: 'applied', replayed: false, code: item.code, registryKey: item.registryKey, targetId: item.newTargetId,
+                                    itemId: item.newTargetId, scanDate: item.scanDate, merged: false, holderVerified: true, collectedSaved: true, pickupSaved: true,
+                                    pickupResetCancelled: false, barcode: row.barcodes[0] };
+                            });
+                            if (broadcast && seq > startSeq) broadcast({ seq });
+                            return { ok: true, startSeq, seq, now: NOW, results,
+                                docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
+                        } finally {
+                            inFlightWrites--;
+                        }
+                    }
                     if (fn === 'zoe_pull_delta' || fn === 'zoe_pull') {
                         if (args.p_since > 0) deltaPulls++;
                         const rows: any[] = [];
@@ -381,15 +439,21 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             dataState.dailyRevenueData = {}; dataState.monthlyRevenueData = {};
             dataState.dailyPickupData = {}; dataState.dailyCollectedData = {}; uiState.toasts = [];
             ztoState.ztoListSyncInFlight = false;
+            const total = options.rows || 4;
             ztoState.ztoListSyncResult = {
-                verifiedAt: NOW, verifiedServerAt: NOW, palm: false, signedRows: [], from: DAY, to: DAY, total: 4,
-                rows: [0, 1, 2, 3].map((i) => ({
+                verifiedAt: NOW, verifiedServerAt: NOW, palm: false, signedRows: [], from: DAY, to: DAY, total,
+                rows: Array.from({ length: total }, (_, i) => total === 4 ? {
                     barcode: 'BORN_SB_00' + (i + 1), phone: '01299988' + i, cod: 5, dod: 0,
                     at: DAY + ' 10:0' + i + ':00', ztoClosed: true, skip: '', from: 'fixture'
-                }))
+                } : {
+                    barcode: 'BORN_SB_' + String(i + 1).padStart(3, '0'), phone: '012000' + String(i).padStart(3, '0'), cod: 5, dod: 0,
+                    at: DAY + ' 10:' + String(Math.floor(i / 60)).padStart(2, '0') + ':' + String(i % 60).padStart(2, '0'), ztoClosed: true, skip: '', from: 'fixture'
+                })
             } as any;
+            counting = true;
             await importZtoListRows();
-            return { tree, fullRootReads, holderRpcCalls, maxInFlightWrites, deltaPulls };
+            counting = false;
+            return { tree, fullRootReads, holderRpcCalls, maxInFlightWrites, deltaPulls, scanCommitCalls, rpcCalls };
         }
 
         it('commits 4 concurrent born-closed rows with 0 full-root reads, 0 self-echo delta pulls, and serialized writes', async () => {
@@ -425,6 +489,35 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             expect(res.tree[D]?.[DAY]).toEqual({ codDollar: 20, dodDollar: 0, totalCount: 4 });
             expect(createScanEvidenceJournal(localStorage, 2).list(pendingScanScope())).toEqual([]);
         }, 20000);
+
+        it('commits 100 born-closed rows through zoe_scan_commit_v1 in chunks of 8 with at most 20 RPCs, at most 2 zoe_read and no delta pull', async () => {
+            const res = await runBornClosedSupabase({ scanCommit: true, rows: 100 });
+            expect(res.scanCommitCalls).toBe(13);
+            expect(res.rpcCalls.length, res.rpcCalls.join(',')).toBeLessThanOrEqual(20);
+            expect(res.rpcCalls.filter((fn) => fn === 'zoe_read').length).toBeLessThanOrEqual(2);
+            expect(res.rpcCalls.filter((fn) => fn === 'zoe_write_v2').length).toBeLessThanOrEqual(1);
+            expect(res.rpcCalls).not.toContain('zoe_find_barcode_holders');
+            expect(res.deltaPulls).toBe(0);
+            expect(res.fullRootReads).toEqual([]);
+            expect(res.maxInFlightWrites).toBe(1);
+            expect(res.tree[D]?.[DAY]).toEqual({ codDollar: 500, dodDollar: 0, totalCount: 100 });
+            expect(res.tree[P]?.[DAY]?.packagesPickedUp).toBe(100);
+            expect(createScanEvidenceJournal(localStorage, 2).list(pendingScanScope())).toEqual([]);
+            const bcList = (r: any) => (Array.isArray(r?.barcodes) ? r.barcodes : Object.values(r?.barcodes || {}));
+            for (const code of ['BORN_SB_001', 'BORN_SB_050', 'BORN_SB_100']) {
+                const item: any = Object.values(res.tree[H]).find((r: any) => bcList(r).some((b: any) => b?.code === code));
+                const bc = bcList(item).find((b: any) => b?.code === code);
+                expect(getZtoPickupVerdict(code, ztoVerdictCandidate(item, bc))?.closed, code).toBe(true);
+            }
+        }, 60000);
+
+        it('PGRST202 from a database without zoe_scan_commit_v1 transparently falls back once and still commits all 100 rows', async () => {
+            const res = await runBornClosedSupabase({ rows: 100 });
+            expect(res.scanCommitCalls, 'the missing RPC is cached after the first miss').toBe(1);
+            expect(res.tree[D]?.[DAY]).toEqual({ codDollar: 500, dodDollar: 0, totalCount: 100 });
+            expect(Object.keys(res.tree[C]?.[DAY] || {})).toHaveLength(100);
+            expect(createScanEvidenceJournal(localStorage, 2).list(pendingScanScope())).toEqual([]);
+        }, 120000);
 
         it('rejects malformed or foreign-root zoe_find_barcode_holders payloads cleanly without polluting doc cache', async () => {
             let reply: any = { docs: [{ r: 'zoew_settings', k: 'rogue', v: { bad: true }, s: 99 }] };
@@ -885,6 +978,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         for (const tk of touched) docSeq.set(tk, seq);
                         return { ok: true, seq, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
                     }
+                    if (fn === 'zoe_scan_commit_v1') throw new SbRpcError('Could not find the function public.zoe_scan_commit_v1', 'PGRST202', 404, '');
                     throw new Error('Unexpected RPC ' + fn);
                 }
             };
@@ -1049,6 +1143,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         for (const tk of touched) docSeq.set(tk, seq);
                         return { ok: true, seq, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
                     }
+                    if (fn === 'zoe_scan_commit_v1') throw new SbRpcError('Could not find the function public.zoe_scan_commit_v1', 'PGRST202', 404, '');
                     throw new Error('Unexpected RPC ' + fn);
                 }
             };

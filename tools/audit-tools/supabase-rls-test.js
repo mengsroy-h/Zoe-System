@@ -77,6 +77,7 @@ const EXPECT_PUBLIC_EXEC = {
     zoe_purge_status_v1: ['authenticated'],
     zoe_pickup_reset_execute_v1: ['authenticated'],
     zoe_pickup_reset_status_v1: ['authenticated'],
+    zoe_scan_commit_v1: ['authenticated'],
     zoe_read: ['authenticated'],
     zoe_find_barcode_holders: ['authenticated'],
     zoe_evidence_candidates: ['authenticated'],
@@ -156,6 +157,14 @@ const EXPECT_PRIVATE_EXEC = {
     zoe_pickup_reset_text_v1: [],
     zoe_pickup_reset_receipt_v1: [],
     zoe_pickup_reset_intent_v1: [],
+    zoe_scan_number_v1: [],
+    zoe_scan_stored_money_v1: [],
+    zoe_scan_bucket_valid_v1: [],
+    zoe_scan_inc_safe_v1: [],
+    zoe_scan_price_settled_v1: [],
+    zoe_scan_barcodes_v1: [],
+    zoe_scan_inspect_v1: [],
+    zoe_scan_commit_item_v1: [],
     zoe_root_value: [],
     zoe_merge: [],
     zoe_json_object: [],
@@ -179,6 +188,7 @@ const EXPECT_PRIVATE_EXEC = {
     zoe_purge_status_v1: ['authenticated'],
     zoe_pickup_reset_execute_v1: ['authenticated'],
     zoe_pickup_reset_status_v1: ['authenticated'],
+    zoe_scan_commit_v1: ['authenticated'],
     note_my_device: ['authenticated']
 };
 const SPLINTER_EXCLUDED_SCHEMAS = ['_timescaledb_cache', '_timescaledb_catalog', '_timescaledb_config', '_timescaledb_internal', 'auth', 'cron', 'extensions',
@@ -718,6 +728,15 @@ async function body(c, rec, extra, mode) {
     const accA = (await accountAs(WA, 'select * from public.my_account()')).rows || [];
     rec('my_account() ៖ A · សាខា 881859 · active', accA.length === 1 && accA[0].tenant_id === A && accA[0].branch_code === '881859'
         && accA[0].status === 'active' && accA[0].username === 'sokha', accA);
+    const scanItem = (code) => ({ opId: 'scan_' + '0'.repeat(31) + code.length.toString(16).slice(-1), scope: 'rls-scope', code, birth: 1790000000000,
+        cod: 1, dod: 0, closed: false, closedAt: 0, scanDate: '2026-11-23', phone: '012000777', newTargetId: 'rls_' + code.toLowerCase() });
+    const scanCommit = (who, tenant, items) => as(c, who, 'select public.zoe_scan_commit_v1($1, $2::jsonb) as r', [tenant, JSON.stringify(items)]);
+    rec('zoe_scan_commit_v1 ៖ anon ➜ permission denied', denied(await scanCommit(ANON, A, [scanItem('RLS_ANON')])));
+    rec('zoe_scan_commit_v1 ៖ service_role ➜ permission denied', denied(await scanCommit(SERVICE, A, [scanItem('RLS_SERVICE')])));
+    const crossScan = await scanCommit(WA, B, [scanItem('RLS_CROSS')]);
+    rec('zoe_scan_commit_v1 ៖ សមាជិក A ដាក់ tenant B ➜ PT409 tenant-mismatch · មិនសរសេរ', raised(crossScan, 'tenant-mismatch') && crossScan.error.code === 'PT409', crossScan);
+    const sessionlessScan = await scanCommit({ ...WA, extra: {} }, A, [scanItem('RLS_NO_SESSION')]);
+    rec('zoe_scan_commit_v1 ៖ គ្មាន session_id ➜ PT401 មិនសរសេរ', raised(sessionlessScan, 'session-revoked') && sessionlessScan.error.code === 'PT401', sessionlessScan);
     rec('anon ៖ អានតារាង ➜ permission denied', denied(await as(c, ANON, 'select * from public.tenants')));
     rec('anon ៖ my_account() ➜ permission denied', denied(await as(c, ANON, 'select * from public.my_account()')));
     rec('អ្នកគ្មានសមាជិកភាព ៖ ឃើញ tenant ០ · my_account ទទេ', (await seeTenants(PLAIN)).length === 0
@@ -1143,7 +1162,22 @@ const DATA_SESSION_LOOKUP = `    if not exists (
     return (
         select m.tenant_id`;
 
+const SCAN_COMMIT_GRANT = 'grant execute on function private.zoe_scan_commit_v1(uuid, jsonb), public.zoe_scan_commit_v1(uuid, jsonb)\n    to authenticated;';
+const SCAN_COMMIT_TENANT = "    tenant := private.current_tenant_id();\n    if tenant is null then\n        raise exception 'forbidden' using errcode = '42501';\n    end if;\n"
+    + "    if p_expected_tenant is null or tenant <> p_expected_tenant or member_tenant is distinct from tenant then\n        raise exception 'tenant-mismatch' using errcode = 'PT409';\n    end if;\n"
+    + "    if jsonb_typeof(p_items)";
+
 const MUTATIONS = [
+    ['scan commit RPC អាចហៅដោយ anon', SCAN_COMMIT_GRANT, SCAN_COMMIT_GRANT.replace('to authenticated;', 'to authenticated, anon;')],
+    ['scan commit RPC អាចហៅដោយ service_role', SCAN_COMMIT_GRANT, SCAN_COMMIT_GRANT.replace('to authenticated;', 'to authenticated, service_role;')],
+    ['scan commit item helper អាចហៅដោយ authenticated', SCAN_COMMIT_GRANT,
+        SCAN_COMMIT_GRANT + '\ngrant execute on function private.zoe_scan_commit_item_v1(uuid, uuid, jsonb) to authenticated;'],
+    ['broadcast trigger អាចហៅដោយ authenticated', SCAN_COMMIT_GRANT,
+        SCAN_COMMIT_GRANT + '\ngrant execute on function private.zoe_broadcast_seq() to authenticated;'],
+    ['public.zoe_scan_commit_v1 ជា SECURITY DEFINER', "language sql volatile security invoker set search_path = ''\nas $$\n    select private.zoe_scan_commit_v1(",
+        "language sql volatile security definer set search_path = ''\nas $$\n    select private.zoe_scan_commit_v1("],
+    ['scan commit មិនពិនិត្យ tenant ដែលរំពឹង', SCAN_COMMIT_TENANT, SCAN_COMMIT_TENANT.replace('p_expected_tenant is null or tenant <> p_expected_tenant or ', '')],
+    ['scan commit យក tenant ពីសមាជិកភាព (រំលង session សកម្ម)', SCAN_COMMIT_TENANT, SCAN_COMMIT_TENANT.replace('tenant := private.current_tenant_id();', 'tenant := member_tenant;')],
     ['restore terminal predicate ឲ្យ authenticated ហៅបាន',
         'revoke all on function private.zoe_restore_terminal_business_v1(jsonb,jsonb,text) from public,anon,authenticated,service_role;',
         'revoke all on function private.zoe_restore_terminal_business_v1(jsonb,jsonb,text) from public,anon,authenticated,service_role; grant execute on function private.zoe_restore_terminal_business_v1(jsonb,jsonb,text) to authenticated;'],

@@ -477,6 +477,9 @@ export function createSupabaseSdk(makeTransport, env): SupabaseSdk {
         pickupResetStatus(ref, request, current?) {
             return ref._db.pickupResetStatus(ref, request, current);
         },
+        commitScanOperations(db, items, current?) {
+            return db.commitScanOperations(items, current);
+        },
         increment(delta) {
             return new SbIncrement(delta);
         },

@@ -5704,6 +5704,12 @@
     },
     "tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "supabase/migrations/20261123080000_zoe_scan_commit.sql": {
+      "policy": "supabase-db"
+    },
+    "tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

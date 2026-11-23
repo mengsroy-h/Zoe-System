@@ -51,7 +51,7 @@ const ID2 = 'id_1758000000002_aaaa2';
 const ID3 = 'id_1758000000003_aaaa3';
 const TID = 'id_1758000000004_tttt1';
 
-const WRITE_METHODS = new Set(['update', 'set', 'runTransaction', 'remove', 'push', 'executePickupReset']);
+const WRITE_METHODS = new Set(['update', 'set', 'runTransaction', 'remove', 'push', 'executePickupReset', 'commitScanOperations']);
 const lab = {
     store: {} as Record<string, any>,
     calls: 0,
@@ -173,6 +173,22 @@ function makeFb() {
             const proof = getAt(ref.path)?.pickupResetApplied;
             return current() && pickupResetReceiptMatches(proof, expected)
                 ? { outcome: 'applied', pickupReset: clone(expected) } : { outcome: 'unknown', pickupReset: null };
+        },
+        commitScanOperations: async (db: any, items: any[], current = () => true) => {
+            const bound = clone(items);
+            { const gate = noteCall('commitScanOperations', 'zoew_scan_operations'); if (gate) await gate; }
+            if (!current() || db !== DB_A) throw Object.assign(new Error('Scan commit owner changed'), { txOutcome: 'not-applied' });
+            failIfRejected();
+            const results = bound.map((item: any) => {
+                if (getAt(REGISTRY + '/' + item.registryKey)) return { opId: item.opId, status: 'taken' };
+                setAt(REGISTRY + '/' + item.registryKey, { v: 2, intent: item.opId, actorUid: 'u1', birth: item.birth });
+                setAt(HISTORY + '/' + item.newTargetId, { id: item.newTargetId, phone: item.phone, scanDate: item.scanDate, createdAt: item.birth, count: 1,
+                    cod: item.cod, dod: item.dod, price: item.cod + item.dod, isClosed: false, barcode: item.code,
+                    barcodes: [barcodeOf(item.code, item.cod, item.birth, { scanIntent: item.opId })] });
+                return { opId: item.opId, status: 'applied', replayed: false, targetId: item.newTargetId, itemId: item.newTargetId, scanDate: item.scanDate,
+                    holderVerified: true, collectedSaved: true, pickupSaved: true, pickupResetCancelled: false };
+            });
+            return { ok: true, seq: 1, startSeq: 0, now: getServerNow(), docs: [], results };
         },
         onValue: () => () => {},
         off: () => {}
@@ -319,6 +335,8 @@ const SCENARIOS: Scenario[] = [
     { name: 'លុបទាំងអស់ (clearHistory)', prepare: () => { uiState.currentFilterMode = 'all'; }, run: () => clearHistory() },
     { name: 'Reset ចំនួនយករួច (resetPickupStats)', prepare: () => { uiState.currentFilterMode = 'today'; }, run: () => resetPickupStats() },
     { name: 'ស្កេនរក្សាទុក (addOrUpdateEntry)', run: () => addOrUpdateEntry('N1', '0960001111', 2, 0) },
+    { name: 'ស្កេនរក្សាទុកតាម RPC Supabase (addOrUpdateEntry ➜ zoe_scan_commit_v1)', prepare: () => { (firebaseState.fb as any).__supabase = true; },
+        run: () => addOrUpdateEntry('N4', '0960001111', 2, 0) },
     { name: 'claim registry (claimBarcodeInRegistry)', run: () => claimBarcodeInRegistry('N2') },
     { name: 'ដោះ registry (releaseBarcodesInRegistry)', run: () => releaseBarcodesInRegistry(['C']) },
     { name: 'ភស្តុតាង ZTO (syncZtoFinalMarks)', prepare: () => { resetZtoFinalMarks(); ztoState.ztoFinalInFlight = false; setZtoPickupVerdict('F', true); }, run: () => syncZtoFinalMarks() },
@@ -497,6 +515,16 @@ async function leaksOf(s: Scenario, rejectWrite = 0) {
     }
     return leaks;
 }
+
+it('scenario RPC Supabase ពិតជាឆ្លងកាត់ zoe_scan_commit_v1 (មិនមែនផ្លូវចាស់)', async () => {
+    resetBetweenRuns();
+    const scenario = SCENARIOS.find((entry) => entry.name.includes('zoe_scan_commit_v1'))!;
+    const baseline = await runScenario(scenario, Infinity);
+    expect(baseline.writes).toBe(1);
+    const holder = Object.values(lab.store[HISTORY]).find((row: any) => row.barcodes.some((b: any) => b.code === 'N4')) as any;
+    expect(holder.id).not.toBe(ID1);
+    expect(getAt(REGISTRY + '/N4')).toMatchObject({ v: 2, actorUid: 'u1' });
+}, 60000);
 
 describe('fuzz ប្តូរ session ៖ គ្មានការសរសេរចេញក្រោយការប្តូរហាង', () => {
     for (const s of SCENARIOS) {

@@ -5734,6 +5734,9 @@
     },
     "tools/audit-tools/zoew/tests/supabase-batch-concurrency.pg.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-write-retry-backoff.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

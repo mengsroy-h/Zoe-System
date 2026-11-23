@@ -614,11 +614,11 @@ it.each(modes.flatMap(mode => [false, true].map(reverse => [mode, reverse] as co
 
 // SDK/HTTP សិប្បនិម្មិត៖ backend នៅទីនេះវាស់ផ្លូវ app និង ref មិនមែន RLS/CAS របស់ DB ពិត។
 const lifecycleCases = (['firebase', 'supabase'] as const).flatMap(backend =>
-    (['cookie', 'cookie-signed', 'palm'] as const).flatMap(mode =>
+    (['sheet', 'cookie', 'cookie-signed', 'palm'] as const).flatMap(mode =>
         (['delete', 'remove', 'pickup'] as const).map(action => ({ backend, mode, action }))));
 it.each(lifecycleCases)('$backend $mode $action៖ ទិដ្ឋភាព A/B/C ចាស់ និងចុចស្ទួន ផ្ទៀងប្រាក់/registry/barcode រាល់ជំហាន', async ({ backend, mode, action }) => {
     useSyntheticBackend(backend);
-    await useMode(mode === 'palm' ? 'palm' : 'cookie');
+    await useMode(mode === 'palm' ? 'palm' : mode === 'sheet' ? 'sheet' : 'cookie');
     const id = await scan();
     const check = (where: 'history' | 'trash', deducted: boolean, closed: boolean) => {
         expectMoney(deducted ? 0 : 10, deducted ? 0 : 2, deducted ? 0 : 1);
@@ -644,6 +644,7 @@ it.each(lifecycleCases)('$backend $mode $action៖ ទិដ្ឋភាព A/B/
     if (action === 'pickup') {
         vi.setSystemTime(NOW + 2 * 3600000 - 1); await move(); sync(); check('history', false, true);
         vi.setSystemTime(NOW + 2 * 3600000);
+        if (mode === 'sheet') { await move(); sync(); check('history', false, true); vi.setSystemTime(NOW + 2 * 3600000 + 1); }
         if (mode === 'palm') { await move(); sync(); check('history', false, true); vi.setSystemTime(NOW + 3 * 3600000); }
     }
     await Promise.all([move(), move()]); sync(); check('trash', action === 'remove', closed);
@@ -653,12 +654,14 @@ it.each(lifecycleCases)('$backend $mode $action៖ ទិដ្ឋភាព A/B/
         await move(); sync(); check('trash', action === 'remove', closed);
     }
     network = async () => json({ success: true, found: true, barcode: CODE, cached: false, verifiedForRestore: true, restoreTransitionsVerified: true, ztoClosed: mode === 'cookie-signed' });
-    const allowed = mode === 'cookie' || mode === 'palm' && action !== 'pickup';
+    const allowed = mode === 'cookie' || mode === 'sheet' || mode === 'palm' && action !== 'pickup';
+    const lookups = requests.length;
     await restore(removed); check(allowed ? 'history' : 'trash', !allowed && action === 'remove', closed);
     for (let device = 0; device < 2; device++) {
         dataState.scanHistory = []; dataState.deletedItems = clone(staleTrash);
         await restore(removed); check(allowed ? 'history' : 'trash', !allowed && action === 'remove', closed);
     }
+    if (mode === 'sheet') expect(requests.length).toBe(lookups);
     expect(readCleanupJournal()).toEqual([]);
 });
 

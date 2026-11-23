@@ -5725,6 +5725,12 @@
     },
     "tools/audit-tools/zoew/tests/helpers/pickup-cleanup-expected.ts": {
       "policy": "zoew-self-verification"
+    },
+    "supabase/migrations/20261123170000_zoe_batch_reply_linear.sql": {
+      "policy": "supabase-db"
+    },
+    "tools/audit-tools/zoew/tests/supabase-batch-reply-linear.pg.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

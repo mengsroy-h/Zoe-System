@@ -1179,12 +1179,12 @@ const DATA_SESSION_LOOKUP = `    if not exists (
         select m.tenant_id`;
 
 const SCAN_COMMIT_GRANT = 'grant execute on function private.zoe_scan_commit_v1(uuid, jsonb), public.zoe_scan_commit_v1(uuid, jsonb)\n    to authenticated;';
-const SCAN_COMMIT_TENANT = "    tenant := private.current_tenant_id();\n    if tenant is null then\n        raise exception 'forbidden' using errcode = '42501';\n    end if;\n"
-    + "    if p_expected_tenant is null or tenant <> p_expected_tenant or member_tenant is distinct from tenant then\n        raise exception 'tenant-mismatch' using errcode = 'PT409';\n    end if;\n"
+const SCAN_COMMIT_TENANT = "    tenant := private.current_tenant_id();\n    if tenant is null then\n        raise exception 'forbidden' using errcode = '42501';\n"
+    + "    elsif p_expected_tenant is null or tenant <> p_expected_tenant or member_tenant is distinct from tenant then\n        raise exception 'tenant-mismatch' using errcode = 'PT409';\n    end if;\n"
     + "    if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 100";
 const BATCH_COMMIT_GRANT = 'grant execute on function private.zoe_batch_commit_v1(uuid, jsonb, text), public.zoe_scan_commit_v2(uuid, jsonb), public.zoe_pickup_cleanup_v1(uuid, jsonb)\n    to authenticated;';
-const BATCH_COMMIT_TENANT = "    tenant := private.current_tenant_id();\n    if tenant is null then\n        raise exception 'forbidden' using errcode = '42501';\n    end if;\n"
-    + "    if p_expected_tenant is null or tenant <> p_expected_tenant or member_tenant is distinct from tenant then\n        raise exception 'tenant-mismatch' using errcode = 'PT409';\n    end if;\n"
+const BATCH_COMMIT_TENANT = "    tenant := private.current_tenant_id();\n    if tenant is null then\n        raise exception 'forbidden' using errcode = '42501';\n"
+    + "    elsif p_expected_tenant is null or tenant <> p_expected_tenant or member_tenant is distinct from tenant then\n        raise exception 'tenant-mismatch' using errcode = 'PT409';\n    end if;\n"
     + "    if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and (case";
 
 const MUTATIONS = [

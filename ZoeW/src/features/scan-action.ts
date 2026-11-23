@@ -20,7 +20,7 @@ import { mergeBarcodeIntoHistoryItem, playBeep, saveSingleHistoryItemToFirebase 
 import { withTimeout } from '../services/network';
 import { probeDatabaseLiveness } from '../services/connection';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, settlePendingScanRelease } from '../services/scan-pending';
-import { cancelScanOperation, claimScanOperation, saveScanOperation, scanImportCollectedOwned } from '../services/scan-operation';
+import { cancelScanOperation, claimScanOperation, commitScanBatchOnServer, saveScanOperation, scanCommitItem, scanImportCollectedOwned } from '../services/scan-operation';
 import { TX_OUTCOME_MAX_GAP_MS, TX_ROOT_READ_TIMEOUT_MS } from '../services/tx-outcome';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -30,6 +30,31 @@ import { showToast } from '../ui/toast';
 export const SCAN_MONEY_MAX = 100000;
 
 export type ScanConfirmationOutcome = 'saving' | 'saved' | 'pending' | 'skipped';
+type ServerScanOutcome = 'saved' | 'taken' | 'refused' | 'held' | 'pending' | null;
+
+async function commitScanOnServer(handle, phone, locker, closedAt, current: () => boolean): Promise<ServerScanOutcome> {
+    const item = await scanCommitItem(handle, phone, locker, closedAt, generateUniqueId());
+    let out;
+    try {
+        out = await commitScanBatchOnServer(handle.db, [item], current);
+    } catch (error) {
+        if (pendingScanIsCurrent(handle)) { try { notePendingScan(handle, 'hold'); } catch (e) {} }
+        return 'pending';
+    }
+    if (!out) return null;
+    const result = out.results[0];
+    if (!pendingScanIsCurrent(handle)) return 'pending';
+    if (result.status === 'applied' || result.status === 'replayed') {
+        finishPendingScan(handle, 'saved-and-ledger-confirmed');
+        return 'saved';
+    }
+    if (result.status === 'taken' || result.status === 'bad_request') {
+        finishPendingScan(handle, 'not-started');
+        return result.status === 'taken' ? 'taken' : 'refused';
+    }
+    try { notePendingScan(handle, 'hold'); } catch (e) {}
+    return result.status === 'busy' || result.status === 'held' || result.status === 'in_progress' ? 'held' : 'pending';
+}
 const scanConfirmationReports = new WeakMap<object, (outcome: ScanConfirmationOutcome) => void>();
 
 export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOutcome) => void) {
@@ -197,6 +222,53 @@ export async function confirmPhone(isSkip = false) {
         scanEvidence = preparePendingScan(barcodeToSave, cod, dod, 0, 'interactive', 2);
         notePendingScan(scanEvidence, 'claim-pending');
         claimStarted = true;
+        const sdk = scanEvidence.sdk;
+        if (!!sdk && sdk.__supabase === true && typeof sdk.commitScanOperations === 'function') {
+            const serverSave = commitScanOnServer(scanEvidence, phone, locker, 0, current);
+            let server: ServerScanOutcome;
+            try {
+                server = await withTimeout(serverSave, 15000, 'Save timed out');
+            } catch (serverError) {
+                if (!current()) return;
+                lateSave = serverSave;
+                probeDatabaseLiveness('save');
+                serverSave.then((late) => {
+                    if (!current() || late !== 'saved') return;
+                    refreshCurrentHistoryView();
+                    updateRecentPhonesList();
+                    showToast(`✅ (${barcodeToSave}) រក្សាទុកបានជោគជ័យ!`);
+                }, () => {});
+                closeModal('phoneModal');
+                showToast(`⏳ កំពុងរក្សាទុក (${barcodeToSave})… សូមកុំស្កេនម្ដងទៀត។`);
+                return;
+            }
+            if (!current()) return;
+            if (server === 'taken') {
+                reportedOutcome = 'skipped';
+                rejectScanAndRefocus(`⚠️ លេខ Barcode នេះ (${barcodeToSave}) ត្រូវបានបញ្ចូលរួចហើយ! (ប្រហែលមកពី device ផ្សេង) សូមស្កេនម្ដងទៀត។`);
+                return;
+            }
+            if (server !== null) {
+                const heldAnswer = takeHeldLookupAnswer(barcodeToSave);
+                closeModal('phoneModal');
+                releaseScanModal();
+                if (server === 'saved') {
+                    reportedOutcome = 'saved';
+                    refreshCurrentHistoryView();
+                    updateRecentPhonesList();
+                    showToast(`✅ (${barcodeToSave}) រក្សាទុកបានជោគជ័យ!`);
+                    warnHeldLookupMoney(heldAnswer, barcodeToSave, cod, dod);
+                } else if (server === 'refused') {
+                    reportedOutcome = 'skipped';
+                    showToast(`⚠️ រក្សាទុកបរាជ័យ! សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត ហើយសាកល្បងស្កេន (${barcodeToSave}) ម្ដងទៀត។`);
+                } else if (server === 'held') {
+                    showToast(`⚠️ (${barcodeToSave}) មិនទាន់រក្សាទុក — ជួររបស់អតិថិជននេះកំពុងជាប់ប្រតិបត្តិការផ្សេង ឬស្ថិតិប្រាក់ត្រូវផ្ទៀង។ សូមរង់ចាំបន្តិច ហើយស្កេនម្ដងទៀត។`);
+                } else {
+                    showToast(`⏳ មិនទាន់ដឹងថា (${barcodeToSave}) បានរក្សាទុកឬអត់ទេ — App នឹងបង្ហាញតាម Server ពេលភ្ជាប់វិញ។ កុំស្កេនម្ដងទៀត។`);
+                }
+                return;
+            }
+        }
         const claimPromise = claimBarcodeInRegistry(barcodeToSave, scanEvidence);
         let claim;
         try {
@@ -322,8 +394,14 @@ export function addOrUpdateEntry(barcode, phone, cod, dod, locker = "N/A", stamp
                 || Number(stampMs) > 0 && identity.createdAt !== Number(stampMs)) throw new Error('Scan evidence identity changed');
         } catch (error) { return Promise.reject(error); }
         const run = async () => {
+            if (!preparedScan) notePendingScan(handle, 'claim-pending');
+            const sdk = handle.sdk;
+            if (handle.record.importProof === undefined && !!sdk && sdk.__supabase === true && typeof sdk.commitScanOperations === 'function') {
+                const server = await commitScanOnServer(handle, phone, locker, closedAtMs, () => pendingScanIsCurrent(handle));
+                if (server === 'saved') return true;
+                if (server !== null) return 'unknown';
+            }
             if (!preparedScan) {
-                notePendingScan(handle, 'claim-pending');
                 const claim = await claimScanOperation(handle, barcode);
                 if (claim !== 'claimed') return 'unknown';
                 notePendingScan(handle, 'claimed');

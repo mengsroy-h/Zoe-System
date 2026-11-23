@@ -22,6 +22,7 @@ import { persistZtoImportVerdict } from '../features/zto-status';
 import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-proof';
 import { rowOperationActive } from './row-operation-lock';
 import { dbOp, DB_OP_TIMEOUT_MS } from './network';
+import type { BackendScanCommitItem, BackendScanCommitResult } from './backend-types';
 
 const activeScans = new Map<string, PendingScanHandle>();
 const liveImportCollected = new WeakMap<PendingScanHandle, ScanOperation>();
@@ -371,7 +372,7 @@ async function prepareScanMonth(handle: PendingScanHandle, operation: ScanOperat
     return validLedgerBucket(bucket) && ledgerTokenSeen(bucket, operation.monthToken);
 }
 
-function stagedScanRow(current, operation: ScanOperation, phone, locker, closedAt) {
+export function stagedScanRow(current, operation: ScanOperation, phone, locker, closedAt) {
     if (current && (rowOperationActive(current) || current.clearClaim || itemHasRestoreMarkers(current)
         || barcodeEntriesOf(current.barcodes).some(({ barcode }) => barcode?.trashClaim || barcode?.trashClaimAt))) return null;
     if (current && (current.scanDate !== operation.scanDate || current.phone !== phone || (current.isClosed === true) !== (closedAt > 0))) return null;
@@ -437,15 +438,37 @@ export async function finalizeScanOperation(handle: PendingScanHandle, operation
     }
 }
 
+export async function scanPayloadHash(phone, locker, closedAt) {
+    const encoded = new TextEncoder().encode(JSON.stringify({ phone, locker, closedAt }));
+    const digest = await crypto.subtle.digest('SHA-256', encoded);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function scanCommitItem(handle: PendingScanHandle, phone, locker, closedAt, newTargetId: string): Promise<BackendScanCommitItem> {
+    const record = handle.record;
+    const closedStamp = Number(closedAt) > 0 ? Number(closedAt) : 0;
+    return {
+        opId: record.id, scope: liveShopScope(), code: record.barcode, registryKey: barcodeRegistryKey(record.barcode), birth: record.createdAt,
+        cod: record.cod, dod: record.dod, closed: closedStamp > 0, closedAt: closedStamp, scanDate: record.scanDate, phone, locker,
+        newTargetId, payloadHash: await scanPayloadHash(phone, locker, closedStamp),
+        ...(record.pickupEpoch === undefined ? {} : { pickupEpoch: record.pickupEpoch })
+    };
+}
+
+export async function commitScanBatchOnServer(db, items: BackendScanCommitItem[], current?: () => boolean): Promise<BackendScanCommitResult | null> {
+    const sdk = firebaseState.fb;
+    if (!sdk || typeof sdk.commitScanOperations !== 'function') return null;
+    const result = await sdk.commitScanOperations(db, items, current);
+    return result || null;
+}
+
 export async function saveScanOperation(handle: PendingScanHandle, phone, locker, closedAt = 0) {
     const original = operationOf(handle);
     if (!original) return 'unknown';
     if (pendingScanIsLive(original.id, handle)) originalScanHandles.add(handle);
     activeScans.set(original.id, handle);
     try {
-        const encoded = new TextEncoder().encode(JSON.stringify({ phone, locker, closedAt }));
-        const digest = await crypto.subtle.digest('SHA-256', encoded);
-        const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+        const payloadHash = await scanPayloadHash(phone, locker, closedAt);
         let operation = await readOperationNode(handle, original, SCAN_OPERATIONS_ROOT + '/' + original.id);
         if (!scanOperationSame(operation, original, false)) { scanHeld(handle); return 'unknown'; }
         if (operation.phase === 'committed') return await finishCommittedScan(handle, operation) || 'unknown';

@@ -9,7 +9,7 @@ import { ZTO_LISTSYNC_KEY, ZTO_PALM_PAGES_KEY } from '../core/storage-keys';
 import { shopScope } from '../core/shop-scope';
 import { VIEW_NOT_MEASURABLE_NOTICE, VIEW_NOT_MEASURABLE_TEXT, ZTO_SYNC_VIEW_KEYS, normalizeStoredPhone, ztoExpectedTexts, ztoMismatchTexts, ztoTextWithCodePoints } from '../core/text';
 import { getFormattedClockTime, getZoneDateKey, ztoScanStampMillis } from '../core/timezone';
-import { barcodeAbandonIsRipe, barcodeSignIdentity } from '../domain/barcode';
+import { barcodeAbandonIsRipe, barcodeSignIdentity, generateUniqueId } from '../domain/barcode';
 import { trashRetentionMs } from '../domain/cleanup';
 import { pickupBarcodeKey } from '../domain/pickup';
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseBarcodesInRegistry, releaseLateBarcodeClaim } from '../domain/registry';
@@ -22,8 +22,9 @@ import { ztoIdentityTargetTrusted } from '../platform/native';
 import { requestPinBeforeConfig } from './pin';
 import { addOrUpdateEntry, dropOptimisticBarcode } from './scan-action';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, warnPendingScans } from '../services/scan-pending';
-import { cancelScanOperation, finishScanImportCollected, importPickupEpoch } from '../services/scan-operation';
-import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked } from './zto-status';
+import { cancelScanOperation, commitScanBatchOnServer, finishScanImportCollected, importPickupEpoch, scanCommitItem } from '../services/scan-operation';
+import { SCAN_IMPORT_CACHE_TTL_MS } from '../services/scan-import-proof';
+import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, persistZtoImportVerdict, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked } from './zto-status';
 import { removeReturnedZtoBarcodes, ztoReturnedTargets } from './zto-returned';
 import { anyDbListenerViewIsStale } from '../services/db-listeners';
 import { armLateWrite, debouncedRenderAfterHistorySync, fetchWithTimeout, withTimeout } from '../services/network';
@@ -1224,6 +1225,14 @@ export async function markZtoListRowPickedUp(code, signedAt?, createdAt?, settle
     }
 }
 
+export function ztoListImportProof(result, row, birth, date) {
+    if (row.closedAtZto !== true) return undefined;
+    const signedAt = ztoSignedTimeMillis(row.signedAt);
+    return { v: 1 as const, provider: result.palm === true ? 'palm' as const : 'cookie' as const,
+        observedAt: result.verifiedAt, signedAt: signedAt || result.verifiedServerAt, signedAtExact: !!signedAt,
+        identity: JSON.stringify([date, birth, getFormattedClockTime(birth) + ' (' + date + ')', null]) };
+}
+
 export async function importZtoListRows() {
     const session = captureZtoSession();
     const importClock = captureClockOperation();
@@ -1303,20 +1312,132 @@ export async function importZtoListRows() {
     const savedDates = new Set();
     const origins = groups.existing.map(originOf);
     try {
+        let started = 0;
+        let finished = 0;
+        let stop = false;
+        const serializedBackend = typeof firebaseState.fb === 'object' && !!firebaseState.fb && firebaseState.fb.__supabase === true;
+        const rowTimeoutMs = serializedBackend ? 30000 : 15000;
+        let legacyRows = queue;
+        if (serializedBackend && typeof firebaseState.fb.commitScanOperations === 'function' && queue.length) {
+            setZtoListSyncNote('⏳ កំពុងបញ្ចូល 0/' + queue.length + '...');
+            const commitChunkSize = 8;
+            const epochs = new Map();
+            legacyRows = [];
+            for (let at = 0; at < queue.length && !stop; at += commitChunkSize) {
+                if (!session.current() || !importClock.current()) return;
+                if ((navigator.onLine as boolean) === false) { stop = true; break; }
+                const chunk = queue.slice(at, at + commitChunkSize);
+                const entries = [];
+                let failedAt = -1;
+                for (let i = 0; i < chunk.length; i++) {
+                    const row = chunk[i];
+                    if (isBarcodeAlreadyUsed(row.barcode)) continue;
+                    let scanEvidence;
+                    try {
+                        const clock = captureClockOperation();
+                        const birth = row.stampMs || getServerNow();
+                        const date = getZoneDateKey(birth, 0);
+                        const importProof = ztoListImportProof(result, row, birth, date);
+                        if (importProof && !epochs.has(date)) epochs.set(date, await importPickupEpoch(date));
+                        if (!session.current()) return;
+                        scanEvidence = preparePendingScan(row.barcode, row.cod, row.dod, birth, 'zto-import', 2, importProof,
+                            importProof ? epochs.get(date) : undefined, clock);
+                        notePendingScan(scanEvidence, 'claim-pending');
+                        const closedStampMs = row.closedAtZto === true ? getServerNow() : 0;
+                        entries.push({ row, date, scanEvidence, importProof,
+                            item: await scanCommitItem(scanEvidence, row.phone, 'N/A', closedStampMs, generateUniqueId()) });
+                    } catch (e) {
+                        if (scanEvidence) { finishPendingScan(scanEvidence, 'not-started'); releasePendingScan(scanEvidence); }
+                        if (!session.current()) return;
+                        failed++;
+                        showToast(scanEvidenceRefusalText(e, true));
+                        failedAt = i;
+                        break;
+                    }
+                }
+                if (failedAt >= 0) {
+                    for (const entry of entries) { finishPendingScan(entry.scanEvidence, 'not-started'); releasePendingScan(entry.scanEvidence); }
+                    started += failedAt + 1 - entries.length;
+                    stop = true;
+                    break;
+                }
+                started += chunk.length;
+                if (!entries.length) { finished += chunk.length; continue; }
+                const commit = commitScanBatchOnServer(firebaseState.db, entries.map((entry) => entry.item), () => session.current());
+                let out = null;
+                try {
+                    out = await withTimeout(commit, rowTimeoutMs, 'Save timed out');
+                } catch (e) {
+                    if (!session.current()) return;
+                    for (const entry of entries) {
+                        try { notePendingScan(entry.scanEvidence, 'hold'); } catch (x) {}
+                        releasePendingScanAfter(entry.scanEvidence, commit);
+                        savedDates.add(entry.date);
+                    }
+                    pending += entries.length;
+                    stalled = true;
+                    stop = true;
+                    break;
+                }
+                if (!session.current()) return;
+                if (!out) {
+                    for (const entry of entries) { finishPendingScan(entry.scanEvidence, 'not-started'); releasePendingScan(entry.scanEvidence); }
+                    started -= chunk.length;
+                    legacyRows = queue.slice(at);
+                    break;
+                }
+                const actorUid = firebaseState.auth?.currentUser?.uid;
+                for (let i = 0; i < entries.length; i++) {
+                    const { row, date, scanEvidence, importProof, item } = entries[i];
+                    const verdict = out.results[i];
+                    if (verdict.status === 'applied' || verdict.status === 'replayed') {
+                        savedDates.add(date);
+                        origins.push(originOf(row));
+                        if (!importProof) {
+                            saved++;
+                            finishPendingScan(scanEvidence, 'saved-and-ledger-confirmed');
+                        } else {
+                            const now = Date.now();
+                            const binding = { v: 1 as const, provider: importProof.provider, scope: item.scope, actorUid, intent: verdict.opId,
+                                code: row.barcode, birth: item.birth, identity: importProof.identity };
+                            if (verdict.holderVerified === true && verdict.collectedSaved === true && verdict.pickupSaved === true
+                                && importProof.observedAt <= now && now <= importProof.observedAt + SCAN_IMPORT_CACHE_TTL_MS
+                                && persistZtoImportVerdict(binding, importProof) === 'stored') {
+                                saved++;
+                                takenOver++;
+                                finishPendingScan(scanEvidence, 'saved-and-ledger-confirmed');
+                            } else {
+                                try { notePendingScan(scanEvidence, 'collected-pending', verdict.targetId); } catch (e) {}
+                                pending++;
+                            }
+                        }
+                    } else if (verdict.status === 'taken') {
+                        taken++;
+                        finishPendingScan(scanEvidence, 'not-started');
+                    } else if (verdict.status === 'bad_request') {
+                        failed++;
+                        finishPendingScan(scanEvidence, 'not-started');
+                    } else {
+                        try { notePendingScan(scanEvidence, 'hold'); } catch (e) {}
+                        pending++;
+                    }
+                    releasePendingScan(scanEvidence);
+                }
+                finished += chunk.length;
+                setZtoListSyncNote('⏳ កំពុងបញ្ចូល ' + finished + '/' + queue.length + '...');
+            }
+            if (!session.current()) return;
+            warnPendingScans();
+        }
         const laneOf = new Map();
-        for (let i = 0; i < queue.length; i++) {
-            const row = queue[i];
+        for (let i = 0; i < legacyRows.length; i++) {
+            const row = legacyRows[i];
             const laneKey = row.phone + '|' + getZoneDateKey(row.stampMs || getServerNow(), 0);
             if (!laneOf.has(laneKey)) laneOf.set(laneKey, []);
             laneOf.get(laneKey).push(row);
         }
         const lanes = Array.from(laneOf.values());
         let laneNext = 0;
-        let started = 0;
-        let finished = 0;
-        let stop = false;
-        const serializedBackend = typeof firebaseState.fb === 'object' && !!firebaseState.fb && firebaseState.fb.__supabase === true;
-        const rowTimeoutMs = serializedBackend ? 30000 : 15000;
         const runRow = async (row) => {
             if (!session.current() || !importClock.current()) return 'lost';
             if (isBarcodeAlreadyUsed(row.barcode)) return 'next';
@@ -1326,11 +1447,7 @@ export async function importZtoListRows() {
                 const clock = captureClockOperation();
                 const birth = row.stampMs || getServerNow();
                 const date = getZoneDateKey(birth, 0);
-                const signedAt = ztoSignedTimeMillis(row.signedAt);
-                const importProof = row.closedAtZto === true ? { v: 1 as const,
-                    provider: result.palm === true ? 'palm' as const : 'cookie' as const,
-                    observedAt: result.verifiedAt, signedAt: signedAt || result.verifiedServerAt, signedAtExact: !!signedAt,
-                    identity: JSON.stringify([date, birth, getFormattedClockTime(birth) + ' (' + date + ')', null]) } : undefined;
+                const importProof = ztoListImportProof(result, row, birth, date);
                 const pickupEpoch = importProof ? await importPickupEpoch(date) : undefined;
                 if (!session.current()) return 'lost';
                 scanEvidence = preparePendingScan(row.barcode, row.cod, row.dod, birth, 'zto-import', 2, importProof, pickupEpoch, clock);
@@ -1427,7 +1544,7 @@ export async function importZtoListRows() {
                 }
             }
         };
-        if (queue.length) setZtoListSyncNote('⏳ កំពុងបញ្ចូល 0/' + queue.length + '...');
+        if (legacyRows.length) setZtoListSyncNote('⏳ កំពុងបញ្ចូល ' + finished + '/' + queue.length + '...');
         const workerLimit = serializedBackend ? 1 : ZTO_LIST_IMPORT_CONCURRENCY;
         const workers = [];
         for (let w = 0; w < ZTO_LIST_IMPORT_CONCURRENCY && w < lanes.length; w++) {

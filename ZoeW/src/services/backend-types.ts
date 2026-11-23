@@ -116,6 +116,54 @@ export interface BackendPickupResetRequest {
     casText: string;
 }
 
+export interface BackendScanCommitItem {
+    opId: string;
+    scope?: string;
+    code: string;
+    registryKey?: string;
+    birth: number;
+    cod: number;
+    dod: number;
+    closed: boolean;
+    closedAt?: number;
+    scanDate: string;
+    phone: string;
+    locker?: string;
+    newTargetId?: string;
+    pickupEpoch?: number;
+    payloadHash?: string;
+}
+
+export type BackendScanCommitStatus = 'applied' | 'replayed' | 'taken' | 'busy' | 'held' | 'in_progress' | 'cancelled' | 'conflict'
+    | 'duplicate_in_batch' | 'bad_request' | 'failed';
+
+export interface BackendScanCommitItemResult {
+    opId: string | null;
+    status: BackendScanCommitStatus;
+    reason?: string;
+    code?: string;
+    registryKey?: string;
+    targetId?: string;
+    itemId?: string;
+    scanDate?: string;
+    merged?: boolean;
+    replayed?: boolean;
+    holderVerified?: boolean;
+    collectedSaved?: boolean;
+    pickupSaved?: boolean;
+    pickupResetCancelled?: boolean;
+    barcode?: Record<string, unknown>;
+}
+
+export interface BackendScanCommitResult {
+    ok: true;
+    seq: number;
+    startSeq: number;
+    now: number;
+    docs: Array<{ r: string; k: string; v: unknown; s: number }>;
+    results: BackendScanCommitItemResult[];
+}
+
 export interface BackendPickupResetResult {
     committed: boolean;
     snapshot?: BackendSnapshot;
@@ -220,4 +268,5 @@ export interface BackendSdk {
     discardPendingWrites?(database: BackendDatabase): Promise<{ count: number; paths: string[]; failed?: number }> | { count: number; paths: string[]; failed?: number };
     executePickupReset?(reference: BackendReference, request: BackendPickupResetRequest, current?: () => boolean): Promise<BackendPickupResetResult>;
     pickupResetStatus?(reference: BackendReference, request: BackendPickupResetRequest, current?: () => boolean): Promise<{ outcome: 'applied' | 'not-applied' | 'unknown'; pickupReset: PickupResetAppliedReceipt | null }>;
+    commitScanOperations?(database: BackendDatabase, items: BackendScanCommitItem[], current?: () => boolean): Promise<BackendScanCommitResult | null>;
 }

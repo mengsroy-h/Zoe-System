@@ -1,4 +1,4 @@
-import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendDatabaseFeatures, BackendPersistence, BackendPickupResetRequest, BackendPickupResetResult, BackendReference, BackendSdk, BackendSnapshot, BackendTokenResult, BackendTransactionResult, BackendUser } from './backend-types';
+import type { BackendAccount, BackendApp, BackendAuth, BackendConfig, BackendDatabaseFeatures, BackendPersistence, BackendPickupResetRequest, BackendPickupResetResult, BackendReference, BackendScanCommitItem, BackendScanCommitResult, BackendSdk, BackendSnapshot, BackendTokenResult, BackendTransactionResult, BackendUser } from './backend-types';
 import type { createSupabaseTransport } from './supabase-transport';
 
 export interface SupabaseSession {
@@ -50,6 +50,7 @@ export interface SupabaseDatabase extends BackendDatabaseFeatures {
     runTransaction<T>(reference: BackendReference<T>, updater: (value: NoInfer<T> | null) => NoInfer<T> | null | undefined): Promise<BackendTransactionResult<T>>;
     executePickupReset(reference: BackendReference, request: BackendPickupResetRequest, current?: () => boolean): Promise<BackendPickupResetResult>;
     pickupResetStatus: NonNullable<BackendSdk['pickupResetStatus']>;
+    commitScanOperations(items: BackendScanCommitItem[], current?: () => boolean): Promise<BackendScanCommitResult | null>;
     goOnline(): void;
     goOffline(): void;
     setTenantTopic(topic: string | null): void;

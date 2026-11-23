@@ -1453,7 +1453,7 @@ function firstBody(requests) {
         'barcodeAbandonIsRipe', 'barcodeAbandonBasis', 'itemAbandonRipeAt'];
     IMPORT_NAMES.push('captureZtoSession', 'ztoListSkipText', 'getZoneDateKey', 'getFormattedClockTime', 'trashRetentionMs',
         'ztoPickupVerdictOf', 'ztoListSignedVerdict', 'ztoListRowAgeState', 'ztoListRowNeedsSignedProbe',
-        'resolveZtoListSignedVerdicts', 'markZtoListRowPickedUp',
+        'resolveZtoListSignedVerdicts', 'markZtoListRowPickedUp', 'ztoListImportProof',
         'ztoListCloseTargets', 'ztoSignedTimeMillis', 'autoCloseBarcodeFromZto', 'collectOpenBarcodesForZtoStatus', 'barcodeSignBasis', 'barcodeSignIdentity', 'itemHasRestoreMarkers',
         'lookupApiIsPalm', 'lookupApiIsZto', 'ztoStatusFeatureConfig', 'ztoVerdictCandidate');
     const importParts = IMPORT_NAMES.map((name) => fnOrStub(APP_SRC, name));

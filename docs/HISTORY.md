@@ -6059,6 +6059,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/modal-focus-trap.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/modal-keyboard-device-checker.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/modal-keyboard.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/money-cookie-network-gate.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/money-cookie-readiness.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/money-multidevice-oracle.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/monthly-report-live-view.test.tsx` | ផ្នែក ២ | — |

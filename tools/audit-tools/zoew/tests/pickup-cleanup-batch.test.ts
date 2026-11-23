@@ -14,7 +14,7 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import { cleanupInFlight, cleanupJournalLive, cleanupPartialTrashId, runAutomaticCleanupRules } from '../../../../ZoeW/src/domain/cleanup';
-import { PICKUP_CLEANUP_BATCH_MAX, pickupCleanupBatch } from '../../../../ZoeW/src/domain/pickup-cleanup-batch';
+import { PICKUP_CLEANUP_BATCH_MAX, PICKUP_CLEANUP_RETRY_MS, pickupCleanupBatch } from '../../../../ZoeW/src/domain/pickup-cleanup-batch';
 import { canonicalBarcodeRegistryKey } from '../../../../ZoeW/src/domain/barcode-key';
 import { collectedMarkValueOf } from '../../../../ZoeW/src/domain/collected';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
@@ -309,6 +309,17 @@ describe('ហាង Supabase ៖ សម្អាត «យករួច» ជា�
         expect(getAt(HISTORY)).toBeNull();
         expect(Object.keys(getAt(TRASH))).toHaveLength(rows.length);
         expect(getAt(DAILY + '/' + day())).toEqual({ codDollar: 1000, dodDollar: 0, totalCount: 100 });
+    });
+
+    it('retryAt មិនកើនរហូត ៖ ធាតុដែលផុត PICKUP_CLEANUP_RETRY_MS (ជួរសម្អាតតាមផ្លូវចាស់រួច ឬលែងមាន) ត្រូវលុបនៅជុំបន្ទាប់ · ធាតុថ្មីនៅដដែល', async () => {
+        install(many(1), true);
+        setMode('cookie');
+        for (let i = 0; i < 50; i++) pickupCleanupBatch.retryAt.set('id_ghost_' + i, Date.now() - 2 * PICKUP_CLEANUP_RETRY_MS);
+        pickupCleanupBatch.retryAt.set('id_recent', Date.now());
+        runAutomaticCleanupRules();
+        await settle();
+        expect([...pickupCleanupBatch.retryAt.keys()]).toEqual(['id_recent']);
+        expect(getAt(HISTORY)).toBeNull();
     });
 
     it('ប្តូរហាងពេល RPC កំពុងហោះ ➜ គ្មានផ្លូវចាស់ ឬការសរសេរបន្ត', async () => {

@@ -21,7 +21,7 @@ export const PICKUP_CLEANUP_RETRY_MS = 60 * 1000;
 
 export const pickupCleanupBatch = { inFlight: false, retryAt: new Map<string, number>(), running: null as null | Promise<boolean> };
 
-const DONE_STATUSES = ['applied', 'replayed', 'gone', 'idle'];
+const DONE_STATUSES = ['applied', 'replayed', 'gone'];
 
 function pickupCollectedReady(barcode, cutoff, collected) {
     const day = collectedDayOfStamp(barcode && barcode.closedAt);

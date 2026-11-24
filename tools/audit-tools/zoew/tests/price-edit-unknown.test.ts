@@ -6,6 +6,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { saveEditedBarcodePrice } from '../../../../ZoeW/src/features/barcode-ops';
 import { ledgerCompanionState } from '../../../../ZoeW/src/domain/ledger';
+import { runTransactionResolved } from '../../../../ZoeW/src/services/tx-outcome';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
 const H = 'zoew_scan_history_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';
@@ -155,5 +156,71 @@ describe('C6 · C5 ៖ ការកែតម្លៃពិតគ្មាន le
         const companion = { path: H + '/itemI', code: 'A100000001', wantCod: 10, wantDod: 5, priorCod: 10, priorDod: 0 };
         expect(['holds', 'prior'].map((_, i) => ledgerCompanionState({ barcodes: [{ code: 'A100000001', cod: 10, dod: i ? 0 : 5 }] }, companion)))
             .toEqual(['holds', 'prior']);
+    });
+});
+
+describe('A564 ៖ reply នៃជំហាន settle បាត់ ➜ witness សម្រេចតាមសោ token នៃប្រតិបត្តិការ (M25)', () => {
+    let foreign: null | (() => void) = null;
+    let armed: null | (() => void) = null;
+    let settleFault: '' | 'dropped' | 'landed' = '';
+    beforeEach(() => {
+        foreign = null; armed = null; settleFault = '';
+        const raw = firebaseState.fb as any;
+        const plain = raw.runTransaction;
+        const sdk = { ...raw, runTransaction: async (r: any, fn: any, opts?: any) => {
+            if (settleFault && r.path === H + '/itemI') {
+                const next = fn(clone(getAt(r.path)));
+                if (next?.pricePending?.phase === 'settled') {
+                    const mode = settleFault; settleFault = '';
+                    if (mode === 'landed') setAt(r.path, next);
+                    foreign = armed; armed = null;
+                    throw new Error('disconnect');
+                }
+            }
+            return plain(r, fn, opts);
+        } };
+        firebaseState.fb = { ...sdk, runTransaction: (r: any, up: any, opts?: any) => runTransactionResolved(sdk, r, up, opts) } as any;
+        vi.stubGlobal('fetch', vi.fn(async (inputUrl: any) => {
+            const path = decodeURIComponent(new URL(String(inputUrl)).pathname).replace(/^\//, '').replace(/\.json$/, '');
+            if (foreign && path === H + '/itemI') { const run = foreign; foreign = null; run(); }
+            return new Response(JSON.stringify(getAt(path)), { status: 200, headers: { 'content-type': 'application/json' } });
+        }));
+    });
+    const markCalled = () => { const row = getAt(H + '/itemI'); row.isCalled = true; setAt(H + '/itemI', row); };
+    const toasts = () => uiState.toasts.map((t: any) => String(t.msg));
+
+    it('settle land ហើយជួរដោះសោ ➜ ឧបករណ៍ផ្សេងចុចហៅមុន REST read ➜ ✅ · គ្មាន Sentry money · ប្រាក់ ២០ ម្តង', async () => {
+        uiState.toasts = [];
+        settleFault = 'landed'; armed = markCalled;
+        saveEditedBarcodePrice();
+        await settle();
+        expect([armed, foreign]).toEqual([null, null]);
+        expect(getAt(H + '/itemI')).toMatchObject({ isCalled: true, pricePending: { phase: 'settled', outcome: 'committed' } });
+        expect(money()).toEqual([[20, 1], [20, 1]]);
+        expect(toasts().filter((t) => t.startsWith('✅') || t.startsWith('⏳')).map((t) => t[0])).toEqual(['✅']);
+        expect(moneyAlarm()).toBe(false);
+    });
+
+    it('settle មិន land (ជួរនៅជាប់សោ history) ហើយការសរសេរក្រៅ App ប្ដូរជួរ ➜ ⏳ មិនមែន ✅ · សោនៅ history · ប្រាក់ ២០ ម្តង', async () => {
+        uiState.toasts = [];
+        settleFault = 'dropped'; armed = markCalled;
+        saveEditedBarcodePrice();
+        await settle();
+        expect([armed, foreign]).toEqual([null, null]);
+        expect(getAt(H + '/itemI')).toMatchObject({ isCalled: true, pricePending: { phase: 'history' } });
+        expect(getAt(H + '/itemI').barcodes[0].cod).toBe(20);
+        expect(money()).toEqual([[20, 1], [20, 1]]);
+        expect(toasts().filter((t) => t.startsWith('✅') || t.startsWith('⏳')).map((t) => t[0])).toEqual(['⏳']);
+        expect(moneyAlarm()).toBe(true);
+    });
+
+    it('control ៖ settle មិន land គ្មានការប្ដូរ ➜ server = prior ➜ ⏳ · សោនៅ history', async () => {
+        uiState.toasts = [];
+        settleFault = 'dropped';
+        saveEditedBarcodePrice();
+        await settle();
+        expect(getAt(H + '/itemI').pricePending.phase).toBe('history');
+        expect(money()).toEqual([[20, 1], [20, 1]]);
+        expect(toasts().filter((t) => t.startsWith('✅') || t.startsWith('⏳')).map((t) => t[0])).toEqual(['⏳']);
     });
 });

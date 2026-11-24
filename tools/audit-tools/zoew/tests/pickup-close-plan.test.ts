@@ -110,7 +110,7 @@ it('Reset មិនលុបបំណង history ប៉ុន្តែមិន�
     expect(readPickupJournal()).toEqual([]);
 });
 
-it.each(['birth', 'restore', 'membership-add', 'membership-remove', 'duplicate', 'claim', 'trash-claim', 'nonce'])('offline basis %s ប្រែប្រួល ត្រូវ HOLD មិនជាន់ទិន្នន័យថ្មី', async kind => {
+it.each(['birth', 'restore', 'membership-add', 'membership-remove', 'duplicate', 'claim', 'trash-claim', 'nonce'].flatMap(kind => [[kind, false], [kind, true]]))('offline basis %s ប្រែប្រួល មិនជាន់ទិន្នន័យថ្មី ៖ គោលដៅមិនប៉ះ ➜ CAS មិនដែលចុះ ➜ ចប់ · គ្រប់គោលដៅប្រែ (%s) ➜ HOLD (A565)', async (kind, both) => {
     seed(['ONE', 'TWO']); await offlineClose();
     const item = tree[HISTORY].target, barcode = item.barcodes[0];
     if (kind === 'birth') barcode.createdAt++;
@@ -121,10 +121,12 @@ it.each(['birth', 'restore', 'membership-add', 'membership-remove', 'duplicate',
     if (kind === 'claim') item.clearClaim = 'other';
     if (kind === 'trash-claim') barcode.trashClaim = 'other';
     if (kind === 'nonce') barcode.pickupTransition = { intent: 'foreign', actorUid: 'proof-user', scope: 'https://proof-test.firebaseio.com', scanDate: DAY, itemId: 'target', code: 'ONE', epoch: 0, birth: barcode.createdAt, restored: 0, closed: false, closedAt: 0, changes: 1 };
+    if (both) for (const other of item.barcodes) if (!other.pickupTransition) other.pickupTransition = { intent: 'foreign-' + other.code, actorUid: 'proof-user', scope: 'https://proof-test.firebaseio.com', scanDate: DAY, itemId: 'target', code: other.code, epoch: 0, birth: other.createdAt, restored: 0, closed: false, closedAt: 0, changes: 1 };
     const before = clone(tree); await resumePickupIntents();
     expect(tree[HISTORY]).toEqual(before[HISTORY]); expect(tree[PICKUP][DAY].packagesPickedUp).toBe(0);
     expect(tree.zoew_daily_revenue_cod_dod).toEqual(before.zoew_daily_revenue_cod_dod);
-    expect(readPickupJournal()).toHaveLength(1); expect(readPickupJournal()[0].hold).toBe('recovery-pending');
+    if (both || kind === 'claim') { expect(readPickupJournal()).toHaveLength(1); expect(readPickupJournal()[0].hold).toBe('recovery-pending'); }
+    else expect(readPickupJournal()).toEqual([]);
 });
 
 it.each(['missing', 'duplicate', 'oversize', 'timestamp', 'prior', 'direction'])('ផែនការខូច %s មិនត្រូវ replay ឬបាត់ពី journal', async kind => {
@@ -296,8 +298,9 @@ it.each([false, true])('prior receipt លំដាប់ properties មិនស
 it('whole mixed row ត្រូវផ្ទៀងផ្ទាត់ already-closed basis ដែរ មិនគ្រាន់តែ changed keys', async () => {
     seed(['ONE', 'TWO']); const unchanged = tree[HISTORY].target.barcodes[1]; unchanged.isClosed = true; unchanged.closedAt = NOW - 1000;
     await offlineClose(); unchanged.closedAt++;
-    await resumePickupIntents(); expect(tree[HISTORY].target.barcodes[0].isClosed).toBe(false);
-    expect(tree[PICKUP][DAY].packagesPickedUp).toBe(0); expect(readPickupJournal()).toHaveLength(1);
+    const before = clone(tree[HISTORY]);
+    await resumePickupIntents(); expect(tree[HISTORY]).toEqual(before); expect(tree[HISTORY].target.barcodes[0].isClosed).toBe(false);
+    expect(tree[PICKUP][DAY].packagesPickedUp).toBe(0); expect(readPickupJournal()).toEqual([]);
 });
 
 it.each(['local', 'server'])('restoreClaimId/token កំពុងស្តារពិត (%s) រារាំង history/pickup replay និងរក្សាលុយ', async owner => {
@@ -934,4 +937,35 @@ it('clock sample ថ្មីធម្មតា និង offline មិនប�
     expect(acceptServerClockOffset(0, undefined, false)).toBe(true);
     expect(journal.applyClose(clone(tree[HISTORY].target))?.kind).toBe('before');
     journal.release();
+});
+
+function foreignReceipt(barcode: any, intent: string, closed: boolean, at: number) {
+    barcode.isClosed = closed; if (closed) barcode.closedAt = at; else delete barcode.closedAt;
+    barcode.pickupTransition = { intent, actorUid: 'other-user', itemId: 'target', code: barcode.code, birth: barcode.createdAt, restored: 0,
+        closed, closedAt: closed ? at : 0, epoch: 0, changes: 1, scanDate: DAY, scope: 'https://proof-test.firebaseio.com' };
+}
+
+it.each([[true], [false]])('A565 ៖ whole close ដាច់ក្រោយ crash + ឧបករណ៍ផ្សេងបិទ sibling ➜ គោលដៅនៅ basis ផែនការ = CAS មិនដែលចុះ ➜ ចប់ journal (proof=%s)', async (proof) => {
+    seed(['ONE', 'TWO']);
+    const { entry } = await offlineClose('whole');
+    const target = tree[HISTORY].target;
+    foreignReceipt(target.barcodes.find((b: any) => b.code === 'TWO'), 'pk_foreign_two', true, NOW + 1000);
+    if (!proof) {
+        const one = target.barcodes.find((b: any) => b.code === 'ONE');
+        foreignReceipt(one, 'pk_foreign_one', false, 0);
+    }
+    tree[PICKUP][DAY] = { ...tree[PICKUP][DAY], pickedUpBarcodes: { TWO: '012345678' }, pickedUpPhones: { '012345678': 1 }, packagesPickedUp: 1 };
+    load();
+    const before = clone({ history: tree[HISTORY], pickup: tree[PICKUP], money: tree.zoew_daily_revenue_cod_dod, registry: tree.zoew_barcode_registry });
+    const api = firebaseState.fb as any; const get0 = api.get;
+    let rootReads = 0;
+    api.get = async (ref: any) => { if (ref.path === HISTORY || ref.path === 'zoew_recently_deleted_cod_dod') rootReads++; return get0(ref); };
+    await resumePickupIntents();
+    expect(clone({ history: tree[HISTORY], pickup: tree[PICKUP], money: tree.zoew_daily_revenue_cod_dod, registry: tree.zoew_barcode_registry })).toEqual(before);
+    if (proof) expect(readPickupJournal()).toEqual([]);
+    else expect(readPickupJournal().map((e: any) => [e.id, e.stage, e.hold])).toEqual([[entry.id, 'started', 'recovery-pending']]);
+    rootReads = 0;
+    for (let i = 0; i < 3; i++) await resumePickupIntents();
+    expect(rootReads).toBe(proof ? 0 : 18);
+    expect(clone({ history: tree[HISTORY], pickup: tree[PICKUP], money: tree.zoew_daily_revenue_cod_dod, registry: tree.zoew_barcode_registry })).toEqual(before);
 });

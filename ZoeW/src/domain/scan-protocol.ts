@@ -3,7 +3,6 @@ export type { ScanPendingMarker } from './parcel';
 
 export const SCAN_OPERATIONS_ROOT = 'zoew_scan_operations';
 export const SCAN_PENDING_ROOT = 'zoew_scan_pending';
-export const SCAN_PROTOCOL_VERSION = 2;
 export const SCAN_PROTOCOL_MAX_INTEGER = 9007199254740990;
 export const SCAN_STORED_MONEY_TOLERANCE = 1e-7;
 export const SCAN_LEDGER_MAX_MONEY = 2 ** 28;

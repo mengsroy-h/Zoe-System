@@ -123,11 +123,15 @@ export function pricedRow(handle: PriceOperationHandle) {
     return slotPricedRow(handle.expected, handle.marker.slot, handle.marker.wantCod, handle.marker.wantDod);
 }
 
-export function priceOperationOwned(row, handle: PriceOperationHandle, phase: PriceOperationPhase, outcome?: PriceOperationOutcome) {
+function priceMarkerOwned(row, handle: PriceOperationHandle, phase: PriceOperationPhase, outcome?: PriceOperationOutcome) {
     const marker = row?.pricePending;
-    if (!priceOperationCurrent(handle) || !priceOperationMarkerValid(marker) || marker.phase !== phase
-        || marker.outcome !== outcome || !immutableKeys.every((key) => marker[key] === handle.marker[key])
-        || row.id !== undefined && row.id !== handle.itemId) return false;
+    return priceOperationCurrent(handle) && priceOperationMarkerValid(marker) && marker.phase === phase
+        && marker.outcome === outcome && immutableKeys.every((key) => marker[key] === handle.marker[key])
+        && (row.id === undefined || row.id === handle.itemId);
+}
+
+export function priceOperationOwned(row, handle: PriceOperationHandle, phase: PriceOperationPhase, outcome?: PriceOperationOutcome) {
+    if (!priceMarkerOwned(row, handle, phase, outcome)) return false;
     const expected = phase === 'history' || phase === 'settled' && outcome === 'committed' ? pricedRow(handle) : handle.expected;
     return rowIdentity(row) === rowIdentity(expected);
 }
@@ -184,7 +188,7 @@ export async function movePriceOperation(handle: PriceOperationHandle, from: Pri
         next.pricePending = { ...handle.marker, phase: to, ...(outcome ? { outcome } : {}) };
         return next;
     };
-    update.txOutcomeWitness = (row) => priceOperationOwned(row, handle, to, outcome) ? 'applied' : null;
+    update.txOutcomeWitness = (row) => (to === 'settled' ? priceMarkerOwned(row, handle, to, outcome) : priceOperationOwned(row, handle, to, outcome)) ? 'applied' : null;
     const result = await handle.sdk.runTransaction(handle.sdk.ref(handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId), update, { applyLocally: false });
     const row = result?.snapshot?.val();
     return result?.committed && priceOperationOwned(row, handle, to, outcome) ? row : null;

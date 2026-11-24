@@ -47,7 +47,6 @@
 ### 🤝 Handoff
 
 - ផ្ទៀង checkout, commit និងការកែដែលមានស្រាប់ មុនបន្តការងារ។ ការអនុញ្ញាត publish/merge/deploy យកពីសន្ទនាបច្ចុប្បន្ន; ប្រវត្តិចាស់មិនផ្ដល់សិទ្ធិថ្មី។
-- Release ZoeW បន្ទាប់ ៖ លុប constant ស្លាប់ ៣ (`PICKUP_JOURNAL_MAX_AGE_MS` · `SCAN_PROTOCOL_VERSION` · `CLEANUP_DROP_REPORT_IDS_MAX` + បញ្ជីទាញក្នុង checker ៣) ក្នុង commit ដដែល (ផ្នែក ២ · 2026-11-24)។
 - រក្សា pending/unknown journals និង private authority state ពេល upgrade/rollback; កុំ clear storage ឬលុប proof ដើម្បីបង្ខំបញ្ចប់។ ការផ្ទៀង CI មិនជំនួសការផ្ទៀង hosted configuration និងឧបករណ៍ពិត។
 
 ### 🔧 Rollout និងការកំណត់ដែលនៅបើក
@@ -78,11 +77,20 @@
 - **Repo Private — ម្ចាស់ធ្វើដោយខ្លួនឯង**៖ ម្ចាស់នឹងប្ដូរក្រោយគម្រោងកែសម្រួលរួច; source repo នៅ Public រហូតដល់ម្ចាស់ធ្វើ។ Secret scanning/Push protection នៅត្រូវផ្ទៀងដោយ GitHub admin។
 - **APK signing ដែលនៅត្រូវផ្ទៀង**៖ policies និង signing របស់ preview ព្រមទាំងការដក repository-scoped secrets ចាស់ នៅមិនទាន់មានភស្តុតាងបញ្ចប់។ ផ្ទៀង environment readback មុនដក secrets ចាស់; production release ដែលបានជោគជ័យមិនបញ្ជាក់ preview ឬការសម្អាតនេះទេ។
 - **Palm protocol ក្នុងប្រវត្តិ git — មិនកំពុងអនុវត្ត**៖ replacement bundle មិនទាន់ផ្ទៀងថាប្រើបាន ហើយមិនមាន rewrite/force-push ក្នុងការងារនេះ។ មុនបន្ត ត្រូវសំណើថ្មីពីម្ចាស់ និង candidate ដែលគ្រប head ចុងក្រោយ ព្រមទាំងផ្ទៀង refs/tree/diff និង exact leases ដើម្បីរក្សា production និង release ចាស់។ GitHub hidden PR refs/cache នៅត្រូវ provider ដោះស្រាយដាច់ដោយឡែក។
-- **សមត្ថភាពមុន launch**៖ ម្ចាស់ត្រូវសម្រេច Firebase egress/License Project, Netlify credit, Supabase realtime និងពិដាន Push; ការអានកញ្ចប់បើកម៉ោងម្តងមិនទាន់ចែករំលែក។ ជម្រើស leader សាខានៅតំបន់ LOCK; ការផ្លាស់វេនអាន Sign មិនបិទជម្រើសសមត្ថភាពផ្សេងទៀត។
+- **សមត្ថភាព — ការសម្រេចម្ចាស់**៖ ពេលអ្នកប្រើកើន ហើយ Firebase · Supabase ឬ Netlify ពេញ ឬមានបន្ទុកច្រើន ម្ចាស់ប្ដូរទៅគម្រោងបង់ប្រាក់ (Blaze · Pro · credit); បច្ចុប្បន្នធ្វើតែភាពត្រឹមត្រូវ គ្មានការប្ដូរកូដដើម្បីសន្សំ egress ឬ invocation។ នៅបើក ៖ ពិដាន Push `PUSH_SUBS_TOTAL_MAX` ជា constant ក្នុងកូដ (មិនមែនគម្រោង) ➜ release ពេលជិតដល់ពិដាន · ការអានកញ្ចប់បើកម៉ោងម្តងមិនទាន់ចែករំលែក · ជម្រើស leader សាខានៅតំបន់ LOCK។
 - **ការផ្ទេរ backend តាមជម្រើស**៖ `tools/supabase-migrate/` ប្រើតែពេលអតិថិជន Firebase ចង់ប្ដូរ ហើយត្រូវ dry-run មុន។
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### [2.50.229] — 2026-11-24 · ការកែទឹកប្រាក់ ៖ witness ជំហាន settle សម្រេចតាម token (A564) · ការបិទកញ្ចប់ដែលមិនដែលចុះ ៖ ចប់ journal pickup ដោយភស្តុតាង (A565) · លុប constant ស្លាប់ ៣
+
+**ZoeW** (`zoew-v492` ➜ `zoew-v493`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Deep audit ជុំ ២ (mutation M25 ➜ A564 · Supabase ១៦ ហាង × ៤ ឧបករណ៍ ➜ A565 · ការសម្រេចម្ចាស់ «បិទដោយភស្តុតាង»)។
+- **`src/domain/pickup.ts` (A565)**៖ `resumePickupIntents()` ៖ ក្រោយ replay ផែនការបិទ (`replayPickupClosePlan()`) ជួប conflict លើ truth ថ្មី ហើយ `pickupClosePlanNeverLanded()` ឃើញគោលដៅដែលត្រូវប្ដូរមួយនៅ basis ផែនការពិតប្រាកដ (រួម receipt មុន) · គ្មាន barcode ណាមាន receipt នៃ intent នេះ · គ្មាន addition ដែល admit ➜ CAS history atomic មិនដែលចុះ ➜ លុប journal ដោយមិនសរសេរ history · pickup · collected។ ផែនការដែលគោលដៅទាំងអស់នៅ basis (`before` ៖ ឧ. នាឡិកាមិនទាន់ទុកចិត្ត) នៅ replay បាន ⛔ មិនលុប។ មុនកែ ៖ journal `started` · `recovery-pending` ជាប់រហូត (⏳ «ការផ្ទៀងទិន្នន័យ៖ 1 រង់ចាំ») ហើយការ resume នីមួយៗ (រាល់ snapshot history និង ៦០ វិ.) អាន root history + ធុងសំរាម ៣ ដង + transaction ដែល abort។
+- **`src/services/row-operation-lock.ts` (A564)**៖ `movePriceOperation()` ជំហាន `settled` (`history ➜ settled/committed` · `cancelling ➜ settled/compensated`) ៖ `txOutcomeWitness` ពិនិត្យតែសោ `pricePending` (token · actor · slot · តម្លៃមុន/ក្រោយ · phase · outcome · id ជួរ) តាម `priceMarkerOwned()` ⛔ លែងទាមទារ identity ជួរទាំងមូល ➜ ក្រោយ settle ជួរដោះសោ ហើយឧបករណ៍ផ្សេងអាចប្ដូរ (ឧ. ចុចហៅ) មុន REST read នៃ reply ដែលបាត់ ➜ App ឃើញ settle របស់ខ្លួនបានចុះ ➜ ✅ គ្មាន Sentry money ក្លែង។ ជំហាន `admitted ➜ history`/`cancelling` (ជួរនៅជាប់សោ) រក្សា identity ជួរពេញដដែល។
+- **លុប constant ស្លាប់ ៣**៖ `PICKUP_JOURNAL_MAX_AGE_MS` (`domain/pickup.ts` · ផ្ទុយច្បាប់ journal គ្មានផុតកំណត់) · `SCAN_PROTOCOL_VERSION` (`domain/scan-protocol.ts`) · `CLEANUP_DROP_REPORT_IDS_MAX` (`domain/cleanup.ts`) + បញ្ជីទាញក្នុង `cleanup-interrupt-atomicity-test` · `tx-outcome-test` · `emu/crud-rules-flow`។ Bundle មិនប្រែដោយការលុបនេះ (tree-shaken)។
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ការកែទឹកប្រាក់ដែលបានបញ្ចប់ បង្ហាញ ✅ ទោះ reply ជំហានចុងក្រោយបាត់ ហើយជួរប្ដូរដោយឧបករណ៍ផ្សេង; ការកែដែលមិនទាន់បញ្ចប់ (សោនៅ `history`) នៅ ⏳ ហើយ resume បញ្ចប់។ ប្រាក់ផ្លាស់តែម្តង។ ការបិទកញ្ចប់ដែល App បិទភ្លាមពាក់កណ្តាល ហើយឧបករណ៍ផ្សេងប្ដូរកញ្ចប់នោះ ៖ ⏳ «ការផ្ទៀងទិន្នន័យ» បាត់ពេល resume ដោយមិនប៉ះប្រាក់ ឬ «យករួច» · ការអាន root ពេញឈប់។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/price-edit-unknown.test.ts` (A564 ៖ land + ការប្ដូរពីក្រៅ ➜ ✅ គ្មាន alarm · មិន land + ការប្ដូរ ➜ ⏳ · control) ➜ ធ្លាក់លើកូដមុនកែ · សម្លាប់ M25 · `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` (A565 ៖ proof/control · basis ៨ ប្រភេទ × គោលដៅមិនប៉ះ/ប៉ះទាំងអស់ · replay នាឡិកា uncertain/resynced នៅ replay បាន) ➜ ធ្លាក់ ៩ លើកូដមុនកែ · ដកលក្ខខណ្ឌ conflict ➜ ធ្លាក់ ២។ សកម្មភាពដោយដៃ ៖ គ្មាន (គ្មាន rules · SQL)។
 
 ### [2.50.228] — 2026-11-23 · ជួរ «យករួច» ដែល server ឆ្លើយ `idle` មិនកាន់ slot RPC ក្រុមរៀងរាល់ជុំ (A558) · backoff ការសរសេរ Supabase តាមការសរសេរនីមួយៗ (A559) · COD/DOD ពីបញ្ជី ZTO ជាសេន (A557)
 
@@ -2322,6 +2330,18 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-24 · Deep audit ជុំ ២ ៖ witness settle ការកែទឹកប្រាក់ (A564) · journal pickup ជាប់ HOLD រហូត (A565) · Supabase ១៦ ហាង × ៤ ឧបករណ៍ · npm audit · inventory ត្រា DB · ការសម្រេចម្ចាស់ សមត្ថភាព
+
+- **ការសម្រេចម្ចាស់ (សមត្ថភាព)**៖ ពេលអ្នកប្រើកើន ហើយ backend (Firebase · Supabase) ឬ Netlify ពេញ ម្ចាស់ប្ដូរទៅគម្រោងបង់ប្រាក់; បច្ចុប្បន្នធ្វើតែភាពត្រឹមត្រូវ ➜ គ្មានការប្ដូរ listener ធុងសំរាម ឬ lane Supabase ដើម្បីសន្សំ egress/invocation ក្នុងជុំនេះ (📌 «សមត្ថភាព — ការសម្រេចម្ចាស់»)។
+- **A564 · witness ជំហាន settle នៃការកែទឹកប្រាក់ទាមទារ identity ជួរទាំងមូល**៖ mutation M25 (`txOutcomeWitness` ➜ `'applied'` ជានិច្ច) រស់ Vitest ១០៣។ ការវិភាគ ៖ ជំហាន `admitted ➜ history`/`cancelling` ជួរនៅជាប់សោ (`rowOperationActive()` ➜ អ្នកសរសេរផ្សេងរំលង) ➜ identity ពេញត្រឹមត្រូវ; ជំហាន `➜ settled` ដោះសោ ➜ ឧបករណ៍ផ្សេងអាចប្ដូរជួរ (ចុចហៅ) មុន REST read នៃ reply ដែលបាត់ ➜ server ≠ sent ≠ prior ➜ witness `null` ➜ `unknown` ➜ ⏳ «App នឹងបញ្ចប់ដោយស្វ័យប្រវត្តិ» + Sentry money ខណៈសោនៅ server `settled` រួច (គ្មានអ្វីសល់ឱ្យ resume) = toast មិនពិត។ កែ ៖ ជំហាន `settled` សម្រេចតាមសោ (`priceMarkerOwned()` ៖ token ដែលប្រតិបត្តិការនីមួយៗមានតែមួយ)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/price-edit-unknown.test.ts` (A564 ៣ ករណី) ➜ ធ្លាក់លើកូដមុនកែ (land + ការប្ដូរ ➜ ⏳ ជំនួស ✅) · M25 លើកូដថ្មីត្រូវសម្លាប់ (មិន land + ការប្ដូរពីក្រៅ App ➜ ✅ ក្លែង)។ ប្រាក់មិនប្រែក្នុងករណីណាមួយ (ការកែលុយចុះក្នុងជំហាន `history` រួច)។ Release `2.50.229` (ផ្នែក ១)។
+- **A565 · journal pickup ជាប់ HOLD រហូត ក្រោយ App បិទពាក់កណ្តាល «បិទកញ្ចប់ទាំងមូល» ហើយឧបករណ៍ផ្សេងបិទ sibling**៖ រកឃើញដោយ Supabase ១៦ × ៤ (ជុំ ១ · `EVIDENCE` ៖ គោលដៅ `S7M2_0` នៅបើក គ្មាន `pickupTransition` · `S7M2_2` បិទដោយ intent ឧបករណ៍ផ្សេង)។ ឫសគល់ ៖ `replayPickupClosePlan()` ជួប conflict (basis sibling ប្រែ) ➜ `null` ➜ ច្បាប់ចាស់ «replay abort មិនមែនភស្តុតាង» ➜ HOLD គ្មានច្រកចេញ ➜ ⏳ «ការផ្ទៀងទិន្នន័យ៖ 1 រង់ចាំ» ជាប់ ហើយ resume នីមួយៗ (រាល់ snapshot history ក្រោយ debounce ១២០ ms និង ៦០ វិ.) អាន root history + ធុងសំរាម ៣ ដង (តេស្ត repro ៖ resume ៥ ដង ➜ ការអាន root ៣០ · transaction abort ៥)។ ការសម្រេចម្ចាស់ (AskUserQuestion) ៖ «បិទដោយភស្តុតាង»។ កែ ៖ `pickupClosePlanNeverLanded()` ៖ ផែនការបិទត្រឹមត្រូវ (`desiredClosed`) · `pickupClosePlanState()` = `conflict` លើ truth ថ្មីក្រោយ replay · គោលដៅដែលត្រូវប្ដូរមួយនៅ basis ពិតប្រាកដ (birth · restored · closed · closedAt · identity · receipt មុន) · គ្មាន receipt នៃ intent នេះក្នុង history/ធុងសំរាម · `allowedAddKeys` ទទេ · មិន `transitionKnown`/`pickupDone` · ជួរគ្មាន `clearClaim`/សញ្ញាស្តារ/សោ ➜ លុប journal ដោយមិនសរសេរអ្វី។ ហេតុផល ៖ CAS history ដាក់ receipt លើគ្រប់គោលដៅដែលប្ដូរក្នុងពេលតែមួយ; អ្នកសរសេរក្រោយ (បិទ/បើក) ដាក់ receipt ថ្មី ហើយការស្តារប្ដូរ `restored` ➜ គោលដៅនៅ basis ផ្ទាល់ = CAS មិនដែលចុះ។ ⛔ `before` (គោលដៅទាំងអស់នៅ basis ៖ replay ត្រូវបដិសេធដោយនាឡិកា) នៅ replay បាន ➜ មិនលុប (ការស៊ើប ៖ កំណែដំបូងគ្មានលក្ខខណ្ឌ conflict ធ្លាក់ `replay close ៖ uncertain/resynced` ➜ បន្ថែម)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` (A565 proof/control · basis ៨ ប្រភេទ × គោលដៅមិនប៉ះ/ប៉ះទាំងអស់) ➜ ធ្លាក់ ៩ លើកូដមុនកែ · mutant ដកការពិនិត្យ basis ➜ ធ្លាក់ · ដកលក្ខខណ្ឌ conflict ➜ ធ្លាក់ ២។ Pickup/recovery Vitest ៤១ ឯកសារ ១៧២៤ ✅។ CLAUDE.md ៖ ករណីលើកលែងក្នុងកថាខណ្ឌ «Only the live original operation may cancel…»។ Release `2.50.229`។
+- **M23 · M24 (witness registry ស្កេន · stage ជួរ) = mutant សមមូល**៖ ក្រោយ transaction កូដអាន server ម្តងទៀត (`readOperationNode()`) ហើយសម្រេចតាម `scanRegistryOwned()`/`scanPendingMatches()`; ជួរ/registry ជាប់សោពេលប្រតិបត្តិការ ➜ witness ក្លែងមិនប្រែលទ្ធផល (`'unknown'` ទាំងពីរ)។ គ្មានការកែ។
+- **Dead code**៖ constant ៣ លុបក្នុង release `2.50.229` (bundle មិនប្រែ · `function-surface` ២៧/០ · `cleanup-interrupt-atomicity-test` ១១០ · `tx-outcome-test` ១៤៩)។
+- **Supabase ហាងច្រើន លើសពី CI**៖ Supabase ១៦ ហាង × ៤ ឧបករណ៍ (៦៤ ឧបករណ៍ · App ពិត · adapter ពិត · Postgres ពិត · Linux ៤ CPU · `SBMONEY_SHOPS=16 SBMONEY_DEVICES=4`) លើស CI (៨ × ៣)។ ជុំ ១ ៖ ok ១៣ · FAIL ១ ➜ A565 (ឧបករណ៍ `s7d2` មិនស្ងប់ក្រោយ `runScheduledCleanup()` + ៦០ វិ. ពីរដង ៖ journal pickup ១ `started` · `recovery-pending`) ៖ ឧបករណ៍ ៦៤ ឃើញតែទិន្នន័យហាងខ្លួន · matrix ពេញលើហាង ០ (Sheet · Cookie · Palm) · `zoe_write` ២៥៥៥ សំណើ · offline+online ៨៣ · offline+reload ៦៣ · «ZTO ត្រឡប់» ប្រជែង ៣៦ · ស្តារប្រជែង ១៦។ ជុំ ២ (ក្រោយកែ) ៖ កំពុងរត់ពេល commit នេះ (លទ្ធផលកត់ក្នុង commit ឯកសារបន្ទាប់)។
+- **Dependency**៖ `npm audit` (prod + dev) លើ lockfile ៤ (`ZoeW` · `supabase` · `tools/firebase-provision` · `business-audit-functions`) ៖ vulnerability ០ គ្រប់កម្រិត។
+- **Inventory ត្រា DB (G)**៖ ត្រាអាជីវកម្ម (`createdAt` · `closedAt` · `deletedAt` · `restoredAt` · `claimedAt` · `lockerUpdatedAt` · `trashClaimAt` · `ztoSignedAt` · `ztoReturnedAt` · `ztoSentOutAt` · `ztoMisplacedAt` · scan `birth`) = `getServerNow()` (clock-hygiene AST) លើ history · ធុងសំរាម · pickup · scan operations · registry releases · trash consumptions; `ded/<trashId>.at` = `deletedAt`; receipts `zoew_write_receipts/<op>.at` = server timestamp (`.sv`) rules ≤ now; markers `zoew_settings` (`activeAt` · `completeAt` · `at`) rules ≤ now + 600000; `trashReason` · `trashMode` · `restoreBlocked` មានតែក្នុងធុងសំរាម (rules · `executeRestoreItem()` ដក)។ Supabase ៖ `zoe_docs.seq`/`updated_at` និង `zoe_business_audit` (actor · op · commit time) សរសេរដោយ server ក្នុង transaction ដដែល។ Firebase ៖ ត្រាអាជីវកម្មជាតម្លៃ client (ព្រំដែនទុកចិត្ត authenticated client · «Accepted by design») ហើយ audit trigger ត្រូវការ Functions (Blaze) ➜ តាមការសម្រេចសមត្ថភាពខាងលើ។
+- **ព្រំដែន**៖ តំបន់ A · B · K · L អានតាម guard ដែលមានស្រាប់ (CI STRICT ៥/៥) + coverage function ដែលមិនដែលរត់; មិនបានអាន function នីមួយៗដោយដៃគ្រប់ឯកសារ។ ឧបករណ៍ពិត · hosted capacity · ZTO upstream នៅ BLOCKED (📌)។
 
 ### 2026-11-24 · Deep audit ទាំងមូល ៖ witness ការផ្លាស់ទៅធុងសំរាម (A561) · ការបណ្តេញសាលក្រម ZTO (A562) · ភស្តុតាងស្តារជំនាន់ (A563) · ការសម្រេចម្ចាស់ D1 · D2 · dead code
 
@@ -5725,7 +5745,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `camera-resume-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `checker-coverage` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `cleanup-clock-guard-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `cleanup-interrupt-atomicity-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `cleanup-interrupt-atomicity-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `clear-history-claim-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `clear-history-finalization-fence-test` | — | ផ្នែក ៣ · ផ្នែក ៤ |
 | `clock-basis-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ |
@@ -5923,7 +5943,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `toast-truth-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `trash-modal-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ |
 | `ts-comments` | ផ្នែក ២ | ផ្នែក ៦ |
-| `tx-outcome-test` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `tx-outcome-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `ui-flow-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `user-guide-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `version-bump-scope` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -6148,7 +6168,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/phone-suggest-idle-scroll.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-context-creation-race.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pickup-interrupted-close.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-protocol.test.ts` | ផ្នែក ២ | — |

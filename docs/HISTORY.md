@@ -2331,6 +2331,15 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-11-24 · `exit-code-integrity` ៖ datastore មានផ្នែកផ្ទាល់ខ្លួន · mutation datastore រត់ស្របគ្នា (A567 · ឧបករណ៍ audit តែប៉ុណ្ណោះ)
+
+- **A567 · ផ្នែក `exit-code-integrity 1/4` នៅរឹមតូចលើម៉ាស៊ីនយឺត (ក្រោយ A566)**៖ វាស់លើ container ៤ CPU (`ee60f53` · run-all `RUNALL_ONLY` + ទង់ STRICT · RTDB emulator owned ពិត) ៖ ផ្នែក 1/4 ២៤០.៣ វិ. (នៅសល់ ៣៩.៧ វិ. មុន deadline កូន ២៨០ វិ.) · 2/4 ៧៥.៥ · 3/4 ៥៣.០ · 4/4 ៨៣.៧ វិ.។ ឫសគល់ ៖ `supabase-datastore-test` ពុល (`ISOLATED_LANE`) រត់ម្នាក់ឯងមុនគេ ១៦៥.៨ វិ. ទើបកូន ៣៩ ផ្សេងចាប់ផ្តើម ហើយ `checker-coverage` ពុល ៦៧.០ វិ. ក្លាយជាខ្សែវែង ➜ ផ្នែក ≈ datastore + checker-coverage ជាជួរ។ ការប្តូរកូនយឺតដែលស្គាល់ឈ្មោះចេញ (A566) មិនការពារកូនយឺតផ្សេងទៀតទេ។
+- **ជម្រើសដែលវាស់ ហើយច្រានចោល**៖ (ក) ឈប់ពេល FAIL ដំបូងពេលពុល ៖ ការពុលប៉ះតែ `ok()`; matrix mutation សម្រេចតាម `rec` ដាច់ពី `ok` ➜ datastore ពុល ១៦៨ វិ. = មិនពុល ១៦៦ វិ. (ការពុលមិនបន្ថែមពេល) · ឈប់មុនធ្វើឲ្យការពុលវាស់តែការអះអាងទី ១ (ផ្នែក A352 · ចំណាយ លែងវាស់ផ្លូវ exit) និងលាក់ការធ្លាក់ក្រោយៗក្នុងការរត់ពិត។ (ខ) ៤ ផ្នែកដដែល ដោយ datastore តែឯងក្នុងផ្នែក 1 ៖ ផ្នែករួម ៣ កាន់កូន ~៥៦ ជំនួស ~៤២។
+- **កែ**៖ (១) `poisonParts()` ៖ n ≥ ២ ➜ checker `ISOLATED_LANE` ជាផ្នែកចុងក្រោយតែឯង · កូនផ្សេងចែកវេនគ្នាលើផ្នែក 1..n−1 · run-all រត់ `--part=k/5`; លុប `SLOW_POISON` · `poisonPartitionOrder()` (ការប្តូរ runner/hang-guard និងកូនយឺតរបស់ A566) ព្រោះហេតុផលរបស់វា (កុំចែក deadline ជាមួយ datastore) ក្លាយជាការធានាតាមរចនាសម្ព័ន្ធ · ជាន់ផ្នែកឯកោ = checker ឯកោទាំងអស់ត្រូវពុល និងទទួលសាលក្រមពិត (ផ្នែករួមរក្សាជាន់ ២៥ · ២០)។ (២) `supabase-datastore-test` ៖ mutation នីមួយៗមាន DB ថ្មីរបស់ខ្លួន ➜ រត់ស្របគ្នា `SUPABASE_DS_JOBS` (លំនាំដើម ≤ ២ ព្រោះវារត់ក្នុង lane `any` ក្បែរ checker ផ្សេង) ហើយបោះពុម្ពសាលក្រមតាមលំដាប់ដដែល។ matrix ៖ ១ = ១០៧ វិ. · ២ = ៥៥ វិ. · ៤ = ៣២ វិ.; បន្ទាត់សាលក្រម ២៩២ ដូចការរត់ជាជួរ (ក្រៅពីលេខ ms ក្នុងស្លាកចំណាយ)។ ⛔ មិនបង្កើន `CHECKER_TIMEOUT` ឬថវិកាណាមួយ។
+- **អ្នកយាម**៖ ការអះអាងថ្មីក្នុង `exit-code-integrity` («checker ISOLATED_LANE មានផ្នែកផ្ទាល់ខ្លួន») ➜ ធ្លាក់លើ partition មុនកែ (`1/4 ៖ supabase-datastore-test.js + 42` · គ្រប់ n = ២..៨) · `audit-exit-state.test.ts` ផ្ទៀងបន្ទាត់ run-all ទាំង ៥។
+- **ក្រោយកែ (container ដដែល)**៖ 5/5 (datastore តែឯង) ១២២.៦ វិ. (រឹម ១៥៧ វិ.) · 1/5 ៧៩.១ · 2/5 ៦៥.៦ · 3/5 ៧២.៧ · 4/5 ៦១.៨ វិ. · PASS ទាំង ៥ · សរុប ៤០១.៨ វិ. (មុន ៤៥២.៥ វិ.)។ `RUNALL_LABEL_HINTS` នៃផ្នែកទាំង ៥ = ការរត់ម្តងនេះលើ ៤ CPU (មិនមែន median CPU ២)។
+- **ព្រំដែន**៖ container នេះលឿនជាង runner CI (datastore ពុល ១៦៦ វិ. ទល់ ~២២៥ វិ.) និង container ដែលវាស់ ២៤៣ វិ.; រឹមលើ CI អានពី log shard។ datastore ក្នុង run-all ធម្មតាប្រើ Postgres backend ២ ពេល matrix (មុន ១)។
+
 ### 2026-11-24 · Deep audit ជុំ ២ ៖ witness settle ការកែទឹកប្រាក់ (A564) · journal pickup ជាប់ HOLD រហូត (A565) · Supabase ១៦ ហាង × ៤ ឧបករណ៍ · npm audit · inventory ត្រា DB · ការសម្រេចម្ចាស់ សមត្ថភាព
 
 - **ការសម្រេចម្ចាស់ (សមត្ថភាព)**៖ ពេលអ្នកប្រើកើន ហើយ backend (Firebase · Supabase) ឬ Netlify ពេញ ម្ចាស់ប្ដូរទៅគម្រោងបង់ប្រាក់; បច្ចុប្បន្នធ្វើតែភាពត្រឹមត្រូវ ➜ គ្មានការប្ដូរ listener ធុងសំរាម ឬ lane Supabase ដើម្បីសន្សំ egress/invocation ក្នុងជុំនេះ (📌 «សមត្ថភាព — ការសម្រេចម្ចាស់»)។

@@ -18,10 +18,16 @@ process.exitCode = 1;
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const os = require('os');
 
 const ROOT = process.env.SUPABASE_DS_APP_DIR ? path.resolve(process.env.SUPABASE_DS_APP_DIR) : path.join(__dirname, '../..');
 const REPO = process.env.ZOE_REPO_ROOT ? path.resolve(process.env.ZOE_REPO_ROOT) : path.join(__dirname, '../..');
 const STRICT = process.env.SUPABASE_STRICT === '1';
+// ⛔ mutation នីមួយៗមាន DB ថ្មីរបស់ខ្លួន (`H.freshDb`) ➜ រត់ស្របគ្នាតាមចំនួនកំណត់ ហើយបោះពុម្ពសាលក្រមតាមលំដាប់ MUTATIONS ដដែល។
+//    🔴 វាស់បាន (A567 · ៤ CPU) ៖ matrix ជាជួរ ១០៧ វិ. នៃ ១៦៦ វិ. · ២ ស្របគ្នា ៥៥ វិ. · ៤ ស្របគ្នា ៣២ វិ. · សាលក្រម ២៩២ ដដែល។
+//    លំនាំដើម ≤ ២ ៖ checker នេះរត់ក្នុង lane `any` ក្បែរ checker ផ្សេង (RUNALL_JOBS) ➜ មិនយក CPU ទាំងអស់។
+const MUTATION_JOBS = Math.max(1, Math.min(8, parseInt(process.env.SUPABASE_DS_JOBS || '', 10)
+    || Math.min(2, (typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length) || 1)));
 const RULES_GENERATOR_ONLY = process.argv.includes('--rules-generator-only');
 const MIGRATIONS_DIR = path.join(ROOT, 'supabase', 'migrations');
 const DEPS_DIRS = [process.env.SUPABASE_DEPS_DIR, path.join(ROOT, 'supabase', 'node_modules'), path.join(REPO, 'supabase', 'node_modules')].filter(Boolean);
@@ -1610,7 +1616,9 @@ async function main() {
 
     console.log('\n── ២. mutation លើ migration ពិត ➜ អ្នកយាមត្រូវក្រហម ──');
     ok('mutation >= ១៥ (មាន ' + MUTATIONS.length + ')', MUTATIONS.length >= 15);
-    for (const entry of MUTATIONS) {
+    const mutationVerdict = async (entry) => {
+        const out = [];
+        const ok = (...row) => out.push(row);
         const label = entry[0];
         const pairs = Array.isArray(entry[1]) ? entry[1] : [[entry[1], entry[2]]];
         const equivalent = entry[2] === 'equivalent';
@@ -1629,24 +1637,31 @@ async function main() {
         const bad = spots.find((x) => x.problem);
         if (bad) {
             ok('mutation «' + label + '» ៖ anchor ត្រូវលេចម្តងគត់ក្នុងនិយមន័យដែលរស់ (' + bad.problem + ')', false);
-            continue;
+            return out;
         }
         let mutated = migrationSql;
         for (const x of spots.sort((p, q) => q.at - p.at)) mutated = mutated.slice(0, x.at) + x.to + mutated.slice(x.at + x.from.length);
         const r = await suite(mutated, !equivalent);
         if (r.applied && r.digest === realDigest) {
             ok('mutation «' + label + '» ៖ ប្តូរនិយមន័យដែលរស់ (anchor នៅកូដស្លាប់ ➜ digest function/policy/grant ដដែល)', false);
-            continue;
+            return out;
         }
         const caught = r.results.filter((x) => !x.pass);
         if (equivalent) {
             ok('mutation «' + label + '» ➜ អ្នកយាមនៅបៃតង (ការការពារពិតនៅកន្លែងផ្សេង)', r.applied && caught.length === 0, caught.slice(0, 3).map((x) => x.label));
-            continue;
+            return out;
         }
         ok('mutation «' + label + '» ➜ ' + (r.applied ? 'ចាប់ដោយ «' + (caught[0] ? caught[0].label : '—') + '»' : 'SQL អនុវត្តមិនបាន (មិនរាប់)'),
             r.applied && (intendedFailure ? caught.length === 1 && caught[0].label === intendedFailure : caught.length > 0),
             intendedFailure ? { expectedAssertion: intendedFailure, actualFailures: caught.map(x => x.label) } : undefined);
-    }
+        return out;
+    };
+    const verdicts = new Array(MUTATIONS.length);
+    let nextMutation = 0;
+    await Promise.all(Array.from({ length: Math.min(MUTATION_JOBS, MUTATIONS.length) }, async () => {
+        for (let i = nextMutation++; i < MUTATIONS.length; i = nextMutation++) verdicts[i] = await mutationVerdict(MUTATIONS[i]);
+    }));
+    for (const rows of verdicts) for (const row of rows) ok(...row);
     await quotaUpgradeGuard();
     await foldHintEquivalence();
     await dailyDeltaGuard();

@@ -570,10 +570,11 @@ declare -A RUNALL_LABEL_HINTS=(
     ["emu/import-native-I100-palm-mixed"]=17
     ["emu/import-native-I100-palm-mixed-same-group"]=17
     ["emu/scan-operation-sdk"]=10
-    ["exit-code-integrity 1/4 (meta)"]=100
-    ["exit-code-integrity 2/4 (meta)"]=93
-    ["exit-code-integrity 3/4 (meta)"]=169
-    ["exit-code-integrity 4/4 (meta)"]=196
+    ["exit-code-integrity 1/5 (meta)"]=80
+    ["exit-code-integrity 2/5 (meta)"]=66
+    ["exit-code-integrity 3/5 (meta)"]=73
+    ["exit-code-integrity 4/5 (meta)"]=62
+    ["exit-code-integrity 5/5 (meta)"]=123
     ["emu/scan-month-coordination-sdk"]=35
     ["emu/scan-month-delay-sdk"]=7
     ["emu/scan-month-reconnect-sdk"]=7
@@ -1057,10 +1058,11 @@ done
 run "checker-coverage (meta)" node tools/audit-tools/checker-coverage.js
 run "hang-guard (meta)" node tools/audit-tools/hang-guard.js
 run "runall-runner (meta)" node tools/audit-tools/runall-runner-test.js
-run "exit-code-integrity 1/4 (meta)" node tools/audit-tools/exit-code-integrity.js --part=1/4
-run "exit-code-integrity 2/4 (meta)" node tools/audit-tools/exit-code-integrity.js --part=2/4
-run "exit-code-integrity 3/4 (meta)" node tools/audit-tools/exit-code-integrity.js --part=3/4
-run "exit-code-integrity 4/4 (meta)" node tools/audit-tools/exit-code-integrity.js --part=4/4
+run "exit-code-integrity 1/5 (meta)" node tools/audit-tools/exit-code-integrity.js --part=1/5
+run "exit-code-integrity 2/5 (meta)" node tools/audit-tools/exit-code-integrity.js --part=2/5
+run "exit-code-integrity 3/5 (meta)" node tools/audit-tools/exit-code-integrity.js --part=3/5
+run "exit-code-integrity 4/5 (meta)" node tools/audit-tools/exit-code-integrity.js --part=4/5
+run "exit-code-integrity 5/5 (meta)" node tools/audit-tools/exit-code-integrity.js --part=5/5
 run "test-placement" node tools/audit-tools/test-placement-test.js
 run "version-bump-scope" node tools/audit-tools/version-bump-scope.js
 run "semantic-ui-color" node tools/audit-tools/semantic-ui-color-test.js

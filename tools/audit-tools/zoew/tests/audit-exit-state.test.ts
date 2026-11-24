@@ -120,8 +120,8 @@ describe('poison budget៖ ថវិកាកូនតាម deadline ពិត�
     it('run-all ផ្តល់ deadline របស់ job ទៅ checker ហើយបំបែក meta-checker ជាផ្នែកដែលគ្រប់គ្នា', () => {
         const exec = runall.slice(runall.indexOf('runall_exec() {'), runall.indexOf('runall_judge() {'));
         expect(exec).toContain('export RUNALL_JOB_TIMEOUT="$CHECKER_TIMEOUT" RUNALL_JOB_STARTED_MS="$(runall_now_ms)"');
-        for (let part = 1; part <= 4; part++) {
-            expect(runall).toContain('run "exit-code-integrity ' + part + '/4 (meta)" node tools/audit-tools/exit-code-integrity.js --part=' + part + '/4');
+        for (let part = 1; part <= 5; part++) {
+            expect(runall).toContain('run "exit-code-integrity ' + part + '/5 (meta)" node tools/audit-tools/exit-code-integrity.js --part=' + part + '/5');
         }
     });
 });

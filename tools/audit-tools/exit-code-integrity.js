@@ -669,10 +669,21 @@ const PART = (() => {
 })();
 ok('--part ត្រូវជា k/n (1 ≤ k ≤ n ≤ 8)', PART !== null, process.argv.slice(2).join(' '));
 // datastore រត់ម្នាក់ឯងមុនគេ; ប្តូរ runner ជាមួយ hang-guard ដើម្បីកុំឲ្យកូនយឺតទាំងពីរប្រជែង deadline របស់ផ្នែកដដែល។
+// 🔴 វាស់បាន (CI) ៖ datastore ពុល ~២២៥ វិ. រត់ម្នាក់ឯងមុនគេ ➜ កូនផ្សេងក្នុងផ្នែក 1/4 នៅសល់ ~៥៥ វិ.; write-stall-guard (៤៥–៥៨ វិ.) ·
+// firebase-provision (៣៤–៤៤ វិ.) នៅទីនោះធ្វើឲ្យផ្នែក 1/4 ២៧៣–២៨០ វិ. ➜ ផុតថវិកា ➜ ប្តូរវាជាមួយកូនលឿនក្នុងផ្នែកផ្សេង (ម្នាក់មួយផ្នែក)។
+const SLOW_POISON=['write-stall-guard-test.js','firebase-provision-test.js'];
 function poisonPartitionOrder(jobs) {
     const order=jobs.slice(),runner=order.indexOf('runall-runner-test.js'),guard=order.indexOf('hang-guard.js');
     const mapped=runner>=0&&guard>=0&&runner!==guard&&new Set(order).size===order.length;
     if(mapped)[order[runner],order[guard]]=[order[guard],order[runner]];
+    const store=order.indexOf('supabase-datastore-test.js');
+    const pinned=new Set(['runall-runner-test.js','hang-guard.js','supabase-datastore-test.js',...SLOW_POISON]);
+    if(store>=0)for(const slow of SLOW_POISON){
+        const at=order.indexOf(slow);
+        if(at<0||at%4!==store%4)continue;
+        const swap=order.findIndex((rel,i)=>i%4!==store%4&&!pinned.has(rel)&&!SERIAL_LANE(rel)&&!order.slice(0,i).some((r,j)=>j%4===i%4&&SLOW_POISON.includes(r)));
+        if(swap>=0)[order[at],order[swap]]=[order[swap],order[at]];
+    }
     return {order,mapped};
 }
 const partition=poisonPartitionOrder(runnable);
@@ -680,6 +691,9 @@ ok('ការប្តូរផ្នែកមាន checker ពិតទាំ�
     && ['runall-runner-test.js','hang-guard.js'].every(name=>!poisonPartitionOrder(runnable.filter(rel=>rel!==name)).mapped));
 ok('runner នៅផ្នែក4/4 ដាច់ពី datastore ផ្នែក1/4 ដោយរក្សាថវិកាដើម',
     partition.order.indexOf('runall-runner-test.js')%4===3&&partition.order.indexOf('supabase-datastore-test.js')%4===0);
+ok('កូនពុលយឺត (SLOW_POISON) មិននៅផ្នែក 1/4 ជាមួយ datastore ដែលរត់ម្នាក់ឯងមុនគេ',
+    SLOW_POISON.every(rel=>runnable.includes(rel))&&SLOW_POISON.every(rel=>partition.order.indexOf(rel)%4!==partition.order.indexOf('supabase-datastore-test.js')%4),
+    SLOW_POISON.map(rel=>rel+'@'+(partition.order.indexOf(rel)%4+1)+'/4'));
 const partitionsValid=Array.from({length:8},(_,index)=>index+1).every(n=>{
     const parts=Array.from({length:n},(_,k)=>partition.order.filter((_,i)=>i%n===k));
     const flat=parts.flat();

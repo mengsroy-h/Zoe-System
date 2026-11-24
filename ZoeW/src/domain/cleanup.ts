@@ -205,8 +205,6 @@ export const CLEANUP_LEDGER_KEYED = 'keyed';
 
 export const CLEANUP_LEDGER_RETRY_MAX = 10;
 
-export const CLEANUP_DROP_REPORT_IDS_MAX = 10;
-
 export const CLEANUP_NO_PRIOR = { d: [], m: [] };
 
 export function cleanupJournalStorageKeys() {

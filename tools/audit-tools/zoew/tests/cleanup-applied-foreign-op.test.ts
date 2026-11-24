@@ -29,6 +29,7 @@ const DAYS9 = 9 * 86400000;
 const CODE = '77130500000091', OTHER = '77130500000092';
 type Fault = { path: string; on: number; value?: any };
 const lab = { store: {} as any, hits: {} as Record<string, number>, localFirst: null as null | Fault, stale: null as null | Fault, notApplied: null as null | Fault, lost: null as null | Fault,
+    dropped: null as null | Fault, beforeRead: null as null | { path: string; run: () => void },
     holdTrash: null as null | Promise<void>, before: null as null | ((path: string, hit: number) => void), writes: [] as any[], seeded: null as any };
 const clone = <V,>(v: V): V => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 const parts = (p: string) => p.split('/').filter(Boolean);
@@ -75,6 +76,11 @@ function rawSdk() {
                 // Firebase runs the updater on its local cache first; the CAS put is in flight when the socket drops: the SDK
                 // rejects with Error('disconnect'). The put never landed.
                 change(clone(lab.stale!.value)); lab.stale = null;
+                throw new Error('disconnect');
+            }
+            if (due(lab.dropped, r.path, hit)) {
+                lab.dropped = null;
+                change(clone(getAt(r.path)));
                 throw new Error('disconnect');
             }
             if (due(lab.lost, r.path, hit)) {
@@ -130,6 +136,7 @@ beforeEach(() => {
     vi.stubGlobal('crypto', webcrypto); vi.stubGlobal('confirm', () => true); vi.stubGlobal('alert', vi.fn());
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     lab.store = {}; lab.hits = {}; lab.before = null; lab.localFirst = null; lab.stale = null; lab.notApplied = null; lab.lost = null; lab.holdTrash = null;
+    lab.dropped = null; lab.beforeRead = null;
     appLocalStore.clear(); activeRestoreClaims.clear(); restoreInFlight.clear(); cleanupInFlight.clear(); cleanupJournalLive.clear(); liveTrashClaims.clear();
     dbListenerPendingPaths.clear(); dbListenerFailedPaths.clear();
     firebaseState.authGeneration++; firebaseState.db = { name: 'audit-db', app: { options: { databaseURL: HOST } } } as any; firebaseState.fb = sdk() as any;
@@ -145,6 +152,7 @@ beforeEach(() => {
     uiState.toasts = [];
     vi.stubGlobal('fetch', vi.fn(async (input: any) => {
         const path = decodeURIComponent(new URL(String(input)).pathname).replace(/^\//, '').replace(/\.json$/, '');
+        if (lab.beforeRead && lab.beforeRead.path === path) { const run = lab.beforeRead.run; lab.beforeRead = null; run(); }
         return new Response(JSON.stringify(getAt(path)), { status: 200, headers: { 'content-type': 'application/json' } });
     }));
     (window as any).ZoeErrors = { capture: vi.fn() };
@@ -230,6 +238,41 @@ describe('a stale device whose reply is lost never moves or deducts a barcode an
         await claimAndCleanupItem(id, 'abandon'); await settle(); sync();
         expect({ money: money(), copies: trashCopiesOf(CODE).length, other: historyCopiesOf(OTHER).length, claims: claimsIn(id) })
             .toEqual({ money: [[110, 22, 11], [110, 22, 11]], copies: 1, other: 1, claims: [] });
+    });
+});
+
+describe('a lost move reply read back after another device changed the row is decided by this operation\'s claim token', () => {
+    const closeOther = (id: string) => () => {
+        const i = getAt(H + '/' + id).barcodes.findIndex((b: any) => b.code === OTHER);
+        setAt(H + '/' + id + '/barcodes/' + i + '/isClosed', true); setAt(H + '/' + id + '/barcodes/' + i + '/closedAt', NOW - 60000);
+    };
+    const state = () => ({ money: money(), trash: trashCopiesOf(CODE).map((t) => t.trashReason), history: historyCopiesOf(CODE).length, other: historyCopiesOf(OTHER).length,
+        journal: readCleanupJournal().length, markers: markersInTrash() });
+    const ops = {
+        remove: (id: string) => removeSingleBarcode(id, CODE),
+        delete: (id: string) => deleteSingleItem(id, { confirmed: true, quiet: true }),
+        abandon: (id: string) => claimAndCleanupItem(id, 'abandon')
+    } as const;
+    const seedFor = (op: keyof typeof ops) => {
+        const id = seed([CODE, OTHER]);
+        if (op === 'abandon') { setAt(H + '/' + id + '/barcodes/1/restoredAt', NOW - 3600000); lab.seeded = clone(lab.store); sync(); }
+        return id;
+    };
+    const foreign = (op: keyof typeof ops, id: string, landed: boolean) => op === 'delete' && landed
+        ? () => setAt(H + '/' + id, { ...item(id, ['77130500000093']), createdAt: NOW - 60000 })
+        : closeOther(id);
+    const expected = {
+        remove: { landed: { money: [[110, 22, 11], [110, 22, 11]], trash: ['remove'], history: 0, other: 1 }, kept: { money: [[120, 24, 12], [120, 24, 12]], trash: [], history: 1, other: 1 } },
+        delete: { landed: { money: [[120, 24, 12], [120, 24, 12]], trash: ['delete'], history: 0, other: 0 }, kept: { money: [[120, 24, 12], [120, 24, 12]], trash: [], history: 1, other: 1 } },
+        abandon: { landed: { money: [[110, 22, 11], [110, 22, 11]], trash: ['returned'], history: 0, other: 1 }, kept: { money: [[120, 24, 12], [120, 24, 12]], trash: [], history: 1, other: 1 } }
+    } as const;
+    it.each((['remove', 'delete', 'abandon'] as const).flatMap((op) => [[op, true], [op, false]] as const))('%s · move landed %s ➜ the token decides: one copy, money moved only with the barcode', async (op, landed) => {
+        const id = seedFor(op);
+        lab[landed ? 'lost' : 'dropped'] = { path: H + '/' + id, on: 2 };
+        lab.beforeRead = { path: H + '/' + id, run: foreign(op, id, landed) };
+        await ops[op](id); await settle(); sync();
+        expect(lab.beforeRead).toBeNull();
+        expect(state()).toEqual({ ...expected[op][landed ? 'landed' : 'kept'], journal: 0, markers: [] });
     });
 });
 

@@ -77,6 +77,16 @@ describe('⛔ របា «ZTO មិនទាន់បិទ» រំលឹក �
         loadZtoPickupStatusOnce();
         expect(ztoPickupStatus.size).toBe(1200);
     });
+
+    it.each([true, false])('⛔ store ពេញដោយ `false` ➜ សាលក្រមថ្មី %s មិនដែលត្រូវបណ្តេញ · ចាស់បំផុតចេញ', (closed) => {
+        for (let i = 0; i < ZTO_STATUS_MAX; i++) setZtoPickupVerdict('ZTF' + String(i).padStart(5, '0'), false, undefined, true);
+        expect(ztoPickupStatus.size).toBe(ZTO_STATUS_MAX);
+        setZtoPickupVerdict('ZTNEW00001', closed, undefined, true);
+        expect(ztoPickupStatus.size).toBe(ZTO_STATUS_MAX);
+        expect(ztoPickupStatus.get('ZTNEW00001')?.closed).toBe(closed);
+        expect(ztoPickupStatus.has('ZTF00000')).toBe(false);
+        expect(ztoPickupStatus.has('ZTF00001')).toBe(true);
+    });
 });
 
 

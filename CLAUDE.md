@@ -145,6 +145,10 @@ are evidence about that session; resolve today's authorization from the active c
 ## ⛔ Non-negotiable rules
 
 1. **Real customers and real money (COD/DOD).** Never merge to `main` without an explicit user request.
+   Pre-launch (owner decision D1): only the owner's test data exists. A cleanup that drops a legacy data shape, an old journal
+   version, a compatibility shim or an old-client path is allowed when the code becomes correct or simpler, a new guard fails on
+   the old behavior, and the history entry lists the manual actions (test devices, test data, rules Publish, SQL). Unknown or
+   HOLD outcomes of the **current** protocol are not legacy and stay protected. Test COD/DOD is handled exactly like real money.
 2. **"Delete" vs "Remove" is a business rule, not a bug** — read "Core business rule" before touching money code.
 3. **Shipped app source has no explanatory comments**: app JS/CSS, `ZoeW/src/**`, Netlify code, build configs,
    hand-maintained Gradle and shipped HTML. The enforcement scope is derived by `comments.js`/`ts-comments.js`;
@@ -640,6 +644,10 @@ day count (`tools/audit-tools/zoew/tests/expiry-return-policy.test.tsx`).
 
 Path, reason, flags and money behavior are defined only in the scenario table above. Trash labels are លុប / យករួច / ត្រឡប់ / ដក.
 
+- **Restore by Lookup mode (owner decision D2):** ZTO Palm login cleans «យករួច» only after a real Sign ➜ trash, never restorable ·
+  ZTO Cookie blob cleans a ZoeW close ➜ trash; restorable only while ZTO shows no real Sign (verified) · Sheet/Apps Script and no
+  Lookup follow the scenario table for Delete · Remove · automatic cleanup and their restore · a ZTO `-710` return scan ➜ trash
+  `returned` stamped `ztoReturnedAt`, money and parcel count deducted once. The bullets below implement it.
 - **Owner policy:** Palm pickup cleanup and every trash item containing actual ZTO Sign evidence are non-restorable. Unsigned Palm delete/remove/age-cleanup items and unsigned Cookie delete/remove/pickup items retain the deduction-aware restore flow, subject to fresh upstream verification and returned-evidence gates. Local Close never proves upstream Sign. A mixed trash item containing a signed barcode is blocked as a whole.
 - `stampTrashPolicy()` persists `trashMode` before the destructive claim/journal and `restoreBlocked: true` for Palm pickup cleanup or signed evidence. These travel with recovery; changing device mode cannot weaken them. Both backend validators fence blocked claims/history preparation/finalization and keep the flag monotonic. Historical blocked rows remain blocked; never clear a permanent flag from missing Sign evidence or a device-mode change.
 - `ztoSignedAt` is a positive finite epoch. `ztoSignedExact` identifies a validated upstream Sign timestamp; otherwise the first confirmed observation uses server time conservatively. A bounded existing status sweep enriches missing Palm times. Exact evidence may correct an observation stamp once, never across a later restore generation; dispatch/arrival time is never a Sign clock.
@@ -1742,6 +1750,8 @@ bash tools/audit-tools/emu/rules.sh
 - `permission_denied` at `repoRerunTransactionQueue` / reconnect — offline transactions replayed after auth/rules changes.
 - `"Daily/Monthly revenue underflow clamped to 0"` — safety net (frequent for one day/month ➜ suspect duplicate deduction).
 - "⚠️ ទិន្នន័យនេះលែងមានក្នុងប្រព័ន្ធ!" — item gone on the server (frequent ➜ check the device clock).
+- `ReferenceError: WebAssembly is not defined` from HeadlessChrome on deploy-preview hosts (`<hash>--zoew.netlify.app`) — a
+  crawler without WebAssembly; `noteScanEngineLoadFailed()` reports it once per page. Investigate only from a real device.
 - False positives: `ResizeObserver` (guarded) · `navigator.credentials` (`biometricPlatformAvailable()` + `try`) ·
   `crypto.subtle` (absent only where the app can't run).
 - `waitForZXingThenInitScanEngine()` uses the raw clock on purpose.

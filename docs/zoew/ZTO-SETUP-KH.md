@@ -887,7 +887,7 @@ Function ផ្ញើ header បែប browser ទៅ ZTO ជាមួយតម�
 | `ZTO_ACCEPT_LANGUAGE` | `km` | `Accept-Language` (កាត់ត្រឹម ៦០ តួ) |
 
 
-### ⛔ គម្លាតរវាង `UPSTREAM_TIMEOUT` និង `REQUEST_BUDGET`
+### ⛔ គម្លាតរវាង `ZTO_UPSTREAM_TIMEOUT_MS` និង `ZTO_REQUEST_BUDGET_MS`
 
 Function អានទិន្នន័យ Cookie ពី Netlify Blobs **ក្នុងថវិកាដដែល** ជាមួយការហៅ
 ZTO។ បង្អួចដែលនៅសល់សម្រាប់ការអាននោះគឺ ៖

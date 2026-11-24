@@ -657,9 +657,13 @@ const runnable = checkers.filter((rel) => {
 if (browserExcluded.length) console.log('   (មិនពុល checker browser ' + browserExcluded.length + ' ៖ '
     + browserExcluded.map(chain => chain.join(' → ')).join(' · ') + '; ការវាស់ AST ខាងលើនៅរក្សា)');
 
-// ⛔ `--part=k/n` ៖ checker ពុលទី i ជារបស់ផ្នែក (i mod n) + 1 ➜ ផ្នែកទាំង n រួមគ្នា = checker ពុលទាំងអស់ (តាមរចនាសម្ព័ន្ធ ·
-//    គ្មានការជាន់)។ ការអះអាង AST និង fixture រត់គ្រប់ផ្នែក។ មូលហេតុ ៖ 🔴 វាស់បាន (CI1156) ពុល ១២៥ កូនក្នុង ២៧២.៥ វិ. នៃពិដាន
-//    ៣០០ វិ. របស់ job តែមួយ ➜ deadline របស់ថវិកាកូនគ្មានរឹម ➜ ផ្នែកនីមួយៗមានពិដាន ៣០០ វិ. ផ្ទាល់ខ្លួន ⛔ មិនមែនបង្កើន CHECKER_TIMEOUT។
+// ⛔ `--part=k/n` ៖ ផ្នែកទាំង n រួមគ្នា = checker ពុលទាំងអស់ម្តងគត់ (តាមរចនាសម្ព័ន្ធ · គ្មានការជាន់)។ ការអះអាង AST និង fixture រត់គ្រប់ផ្នែក។
+//    មូលហេតុ ៖ 🔴 វាស់បាន (CI1156) ពុល ១២៥ កូនក្នុង ២៧២.៥ វិ. នៃពិដាន ៣០០ វិ. របស់ job តែមួយ ➜ deadline របស់ថវិកាកូនគ្មានរឹម ➜
+//    ផ្នែកនីមួយៗមានពិដាន ៣០០ វិ. ផ្ទាល់ខ្លួន ⛔ មិនមែនបង្កើន CHECKER_TIMEOUT។
+// ⛔ n ≥ 2 ៖ checker ISOLATED_LANE ជាផ្នែកចុងក្រោយ (k = n) តែឯង · កូនផ្សេងចែកវេនគ្នាលើផ្នែក 1..n−1 (កូនទី i ➜ (i mod (n − 1)) + 1)។
+//    🔴 វាស់បាន (A567 · container ៤ CPU) ៖ ផ្នែក 1/4 ចាស់ ២៤០.៣ វិ. = datastore ពុល ១៦៥.៨ វិ. ម្នាក់ឯងមុនគេ រួច `checker-coverage`
+//    ៦៧.០ វិ. ក្នុងកូន ៣៩ ផ្សេង ➜ រឹមត្រឹម ៣៩.៧ វិ. នៃ deadline ២៨០ វិ. (ផ្នែក 2–4 ៥៣–៨៤ វិ.)។ ការប្តូរកូនយឺតដែលស្គាល់ឈ្មោះចេញ (A566)
+//    មិនការពារកូនយឺតថ្មី ➜ ផ្នែកផ្ទាល់ខ្លួនកាត់ការចែក deadline ទាំងស្រុង ⛔ មិនមែនបង្កើនពិដាន ឬថវិកា។
 const PART = (() => {
     const arg = process.argv.slice(2).find((a) => a.startsWith('--part'));
     if (!arg) return { k: 1, n: 1 };
@@ -668,40 +672,30 @@ const PART = (() => {
     return { k: +m[1], n: +m[2] };
 })();
 ok('--part ត្រូវជា k/n (1 ≤ k ≤ n ≤ 8)', PART !== null, process.argv.slice(2).join(' '));
-// datastore រត់ម្នាក់ឯងមុនគេ; ប្តូរ runner ជាមួយ hang-guard ដើម្បីកុំឲ្យកូនយឺតទាំងពីរប្រជែង deadline របស់ផ្នែកដដែល។
-// 🔴 វាស់បាន (CI) ៖ datastore ពុល ~២២៥ វិ. រត់ម្នាក់ឯងមុនគេ ➜ កូនផ្សេងក្នុងផ្នែក 1/4 នៅសល់ ~៥៥ វិ.; write-stall-guard (៤៥–៥៨ វិ.) ·
-// firebase-provision (៣៤–៤៤ វិ.) នៅទីនោះធ្វើឲ្យផ្នែក 1/4 ២៧៣–២៨០ វិ. ➜ ផុតថវិកា ➜ ប្តូរវាជាមួយកូនលឿនក្នុងផ្នែកផ្សេង (ម្នាក់មួយផ្នែក)។
-const SLOW_POISON=['write-stall-guard-test.js','firebase-provision-test.js'];
-function poisonPartitionOrder(jobs) {
-    const order=jobs.slice(),runner=order.indexOf('runall-runner-test.js'),guard=order.indexOf('hang-guard.js');
-    const mapped=runner>=0&&guard>=0&&runner!==guard&&new Set(order).size===order.length;
-    if(mapped)[order[runner],order[guard]]=[order[guard],order[runner]];
-    const store=order.indexOf('supabase-datastore-test.js');
-    const pinned=new Set(['runall-runner-test.js','hang-guard.js','supabase-datastore-test.js',...SLOW_POISON]);
-    if(store>=0)for(const slow of SLOW_POISON){
-        const at=order.indexOf(slow);
-        if(at<0||at%4!==store%4)continue;
-        const swap=order.findIndex((rel,i)=>i%4!==store%4&&!pinned.has(rel)&&!SERIAL_LANE(rel)&&!order.slice(0,i).some((r,j)=>j%4===i%4&&SLOW_POISON.includes(r)));
-        if(swap>=0)[order[at],order[swap]]=[order[swap],order[at]];
-    }
-    return {order,mapped};
+function poisonParts(jobs, n) {
+    if (n < 2) return [jobs.slice()];
+    const shared = jobs.filter(rel => !ISOLATED_LANE(rel));
+    return Array.from({ length: n - 1 }, (_, k) => shared.filter((_, i) => i % (n - 1) === k)).concat([jobs.filter(ISOLATED_LANE)]);
 }
-const partition=poisonPartitionOrder(runnable);
-ok('ការប្តូរផ្នែកមាន checker ពិតទាំងពីរ ហើយ mapping ដែលបាត់មិនអាចបៃតង',partition.mapped
-    && ['runall-runner-test.js','hang-guard.js'].every(name=>!poisonPartitionOrder(runnable.filter(rel=>rel!==name)).mapped));
-ok('runner នៅផ្នែក4/4 ដាច់ពី datastore ផ្នែក1/4 ដោយរក្សាថវិកាដើម',
-    partition.order.indexOf('runall-runner-test.js')%4===3&&partition.order.indexOf('supabase-datastore-test.js')%4===0);
-ok('កូនពុលយឺត (SLOW_POISON) មិននៅផ្នែក 1/4 ជាមួយ datastore ដែលរត់ម្នាក់ឯងមុនគេ',
-    SLOW_POISON.every(rel=>runnable.includes(rel))&&SLOW_POISON.every(rel=>partition.order.indexOf(rel)%4!==partition.order.indexOf('supabase-datastore-test.js')%4),
-    SLOW_POISON.map(rel=>rel+'@'+(partition.order.indexOf(rel)%4+1)+'/4'));
-const partitionsValid=Array.from({length:8},(_,index)=>index+1).every(n=>{
-    const parts=Array.from({length:n},(_,k)=>partition.order.filter((_,i)=>i%n===k));
-    const flat=parts.flat();
-    return flat.length===runnable.length&&new Set(flat).size===runnable.length&&runnable.every(rel=>flat.includes(rel))
-        && parts.every((rows,k)=>rows.length===runnable.filter((_,i)=>i%n===k).length);
-});
-ok('ផ្នែក1..8 រក្សា checker គ្រប់មួយម្តងគត់ និងចំនួនក្នុងផ្នែកនីមួយៗដដែល',partitionsValid);
-const mine = PART ? partition.order.filter((_, i) => i % PART.n === PART.k - 1) : [];
+const isolatedJobs = runnable.filter(ISOLATED_LANE);
+const partitionProblems = [], isolatedShared = [];
+for (let n = 1; n <= 8; n++) {
+    const parts = poisonParts(runnable, n);
+    const flat = parts.flat();
+    const sizes = parts.slice(0, Math.max(1, n - 1)).map(rows => rows.length);
+    if (parts.length !== n || flat.length !== runnable.length || new Set(flat).size !== runnable.length
+        || !runnable.every(rel => flat.includes(rel)) || Math.max(...sizes) - Math.min(...sizes) > 1)
+        partitionProblems.push(n + ' ៖ ' + parts.map(rows => rows.length).join('/'));
+    if (n >= 2) parts.forEach((rows, k) => {
+        if (rows.some(ISOLATED_LANE) && rows.some(rel => !ISOLATED_LANE(rel)))
+            isolatedShared.push((k + 1) + '/' + n + ' ៖ ' + rows.filter(ISOLATED_LANE).join(',') + ' + ' + rows.filter(rel => !ISOLATED_LANE(rel)).length);
+    });
+}
+ok('ផ្នែក1..8 ៖ checker ពុលគ្រប់មួយម្តងគត់ · ផ្នែករួមមានចំនួនខុសគ្នា ≤ ១', partitionProblems.length === 0, partitionProblems);
+ok('⛔ checker ISOLATED_LANE មានផ្នែកផ្ទាល់ខ្លួន (n ≥ 2) ៖ គ្មានកូនផ្សេងចែក deadline ជាមួយវា',
+    isolatedJobs.length >= 1 && isolatedShared.length === 0, { isolatedJobs, isolatedShared: isolatedShared.slice(0, 8) });
+const mine = PART ? poisonParts(runnable, PART.n)[PART.k - 1] : [];
+const ISOLATED_PART = !!PART && PART.n > 1 && PART.k === PART.n;
 if (PART && PART.n > 1) {
     console.log('   ផ្នែក ' + PART.k + '/' + PART.n + ' ៖ ពុល checker ' + mine.length + ' ក្នុង ' + runnable.length);
     const listedText = fs.existsSync(RUNALL) ? fs.readFileSync(RUNALL, 'utf8').replace(/^\s*#.*$/gm, '') : '';
@@ -839,7 +833,8 @@ const slowest = timings.slice().sort((a, b) => b[1] - a[1]).slice(0, 5)
 console.log('   (ពុល ' + timings.length + ' checker ក្នុង ' + ((Date.now() - startedAt) / 1000).toFixed(1)
     + ' វិ. · ស្របគ្នា ' + CONCURRENCY + ' · យឺតជាងគេ ៖ ' + slowest + ')');
 
-const MIN_POISONED = 25;
+// ផ្នែក ISOLATED_LANE មានតែ checker ឯកោ ➜ ជាន់ = ចំនួនរបស់វាទាំងអស់ ត្រូវពុល និងទទួលសាលក្រមពិត (SKIP មិនរាប់) · ផ្នែករួមរក្សាជាន់ ២៥ · ២០។
+const MIN_POISONED = ISOLATED_PART ? Math.max(1, isolatedJobs.length) : 25;
 if (process.env.EXITCODE_CHILD || mine.includes(ZTO_IMPORT_TEST)) {
     ok('tools/audit-tools/zto-import/test.js ៖ ពុលការអះអាងពិតយ៉ាងតិច ៦៩ ➜ exit 1 ហើយឯកសារដើមមិនប្រែ',
         ztoPoison && ztoPoison.rc === 1 && ztoPoison.passed === 0 && ztoPoison.failed >= 69 && ztoPoison.unchanged,
@@ -857,7 +852,7 @@ ok('⛔ គ្មាន checker ណាផុតថវិកា ស្លាប�
 // ⛔ ការលើកលែង SKIP ត្រូវនៅ **តូច**។ បើ checker ភាគច្រើន SKIP នោះការវាស់
 // ឥរិយាបថនេះមិនគ្របអ្វីទេ ➜ បៃតងក្លែងក្លាយថ្នាក់ថ្មី (មេរៀន ៣គ)។
 const verdicts = poisoned - skippedInPoison.length;
-const MIN_VERDICTS = 20;
+const MIN_VERDICTS = ISOLATED_PART ? Math.max(1, isolatedJobs.length) : 20;
 ok('ការពុលទទួលសាលក្រមពិត >= ' + MIN_VERDICTS + ' (SKIP មិនរាប់; SKIP=' + skippedInPoison.length + ')',
     verdicts >= MIN_VERDICTS, { verdicts: verdicts, skipped: skippedInPoison });
 if (skippedInPoison.length) {

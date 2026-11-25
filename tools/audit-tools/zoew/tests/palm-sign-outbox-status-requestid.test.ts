@@ -147,7 +147,7 @@ it.each(['exact', 'wrong-hash', 'wrong-request'] as const)('C03 photo proof %sáŸ
     expect(net.responses.find(response => response.stage === 'status')?.status).toBe(200);
     expect(net.upstreamReads()).toBe(1);
     expect(localClose).toHaveBeenCalledTimes(photoProof === 'exact' ? 1 : 0);
-    if (photoProof === 'exact') expect(localClose).toHaveBeenCalledWith(job.itemId, CODE, expect.any(Function), job.parcelIdentity);
+    if (photoProof === 'exact') expect(localClose).toHaveBeenCalledWith(job.itemId, CODE, expect.any(Function), job.parcelIdentity, '2026-11-01 07:59:00');
     expect(kept.recoveryCheck).toMatchObject({ signed: true, signedStatusVerified: true, photoVerified: photoProof === 'exact' });
     expect(kept.recovery?.dismissed).toBe(photoProof === 'exact');
     expect(kept.photo).toBe(photo); expect(kept.requestId).toBe(job.requestId);

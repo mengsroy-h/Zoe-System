@@ -17,6 +17,7 @@ import type { LifecycleScope } from '../app/lifecycle/scope';
 import { showToast } from '../ui/toast';
 import { requestPinBeforeConfig } from './pin';
 import { documentIsHidden } from '../platform/document-io';
+import { elapsedSince } from '../core/elapsed';
 
 export type SignQueueView = { restartAllowed?: boolean; restartPending?: boolean; restartReady?: boolean; id: string; code: string; signMan?: string; message: string; phase: SignJob['phase']; warning?: string; continuationAllowed?: boolean; verificationRequired?: boolean; manualReviewReason?: string; recovery?: boolean; recoveryContinuation?: boolean; dismissed?: boolean; signed?: boolean; statusUnavailable?: boolean; photoVerified?: boolean; cleanupAt?: number; busy: boolean };
 export const palmSignOutboxState = createStore('palmSignOutbox', { owner: '', rows: [] as SignQueueView[], recoveryRows: [] as SignQueueView[], message: '', unreadable: 0 });
@@ -26,6 +27,8 @@ let rerun = false;
 const activeJobs = new Map<string, Promise<void>>();
 let lifecycle: LifecycleScope | null = null;
 const busyActions = new Set<string>();
+const receiptConfirmedAt = new Map<string, number>();
+const SIGNED_CLOSE_FRESH_MS = 600000;
 const PHOTO_GRACE_MS = 300000;
 const SIGN_QUEUE_WAIT_MS = 600000;
 const SIGN_CLEANUP_MS = 86400000;
@@ -369,7 +372,12 @@ function warningOf(out, code: string) {
         && typeof b.confirmationToken === 'string' && b.confirmationToken.length > 0 && b.confirmationToken.length <= 8192;
 }
 
-async function finishLocal(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob) {
+function signedStatusTime(out, job: SignJob) {
+    const at = freshSignedStatus(out, job) ? out.body.ztoSignedAt : undefined;
+    return typeof at === 'string' && at.length > 0 && at.length <= 32 ? at : undefined;
+}
+
+async function finishLocal(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, known?: { signedAt?: string }) {
     const current = () => {
         const item = dataState.scanHistory.find((row) => row.id === value.job.itemId);
         const barcode = item?.barcodes?.find((entry) => entry.code === value.job.code);
@@ -380,7 +388,16 @@ async function finishLocal(op: NonNullable<ReturnType<typeof context>>, value: S
         await waitForPhoto(op, value, originalParcelIsOpen(value.job) ? UNVERIFIED_OPEN_SIGN_TEXT : '✅ Sign រួច · ⏳ រង់ចាំផ្ទៀងរូបដើមពី ZTO; រូបនៅរក្សាទុក');
         return;
     }
-    if (await recordPalmSignResult(value.job.itemId, value.job.code, current, value.job.parcelIdentity) && current()) {
+    const confirmedAt = receiptConfirmedAt.get(value.row.id);
+    let signedAt = known?.signedAt;
+    if (!known && (!confirmedAt || elapsedSince(confirmedAt) > SIGNED_CLOSE_FRESH_MS)) {
+        try {
+            signedAt = signedStatusTime(await request(op, { stage: 'status', barcode: value.job.code, requestId: value.job.requestId }, current), value.job);
+        } catch {}
+        if (!current()) return;
+    }
+    if (await recordPalmSignResult(value.job.itemId, value.job.code, current, value.job.parcelIdentity, ...(signedAt ? [signedAt] : [])) && current()) {
+        receiptConfirmedAt.delete(value.row.id);
         if (!value.job.photoVerified) {
             await waitForPhoto(op, value, '✅ Sign រួច · ⏳ រង់ចាំផ្ទៀងរូបដើមពី ZTO; រូបនៅរក្សាទុក');
             return;
@@ -636,6 +653,7 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
             const grace = palmPhotoConfirmed(out, value.job) ? {} : { photoGraceStartedAt: value.job.photoGraceStartedAt ?? Date.now(),
                 photoGraceLastObservedAt: Math.max(value.job.photoGraceLastObservedAt || 0, Date.now()),
                 photoGraceChecks: Math.min(PHOTO_GRACE_CHECKS, (value.job.photoGraceChecks || 0) + (value.job.readOnlyProbe ? 0 : 1)) };
+            receiptConfirmedAt.set(value.row.id, Date.now());
             await updateJob(op, value, { ...grace, phase: 'confirmed', scanCompleted: true, photoVerified: palmPhotoConfirmed(out, value.job), message: '✅ Sign រួច · ⏳ កំពុងផ្ទៀងរូបដើម និងរក្សាទុកក្នុង ZoeW', confirmationToken: '', warningToken: '' }, 0, value.row.leaseUntil);
             await finishLocal(op, value);
         } else if (out.body?.code === 'ZTO_PALM_SIGN_REPORTED_REJECTED' && out.body.barcode === job.code && out.body.verificationRequired === true) {
@@ -890,7 +908,7 @@ function recoveryParentCurrent(job: SignJob) {
     return !!barcode && barcodeSignIdentity(item, barcode) === job.parcelIdentity && !barcodeZtoSigned(barcode);
 }
 
-async function inspectRecovery(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob) {
+async function inspectRecovery(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, seen?: { signedAt?: string }) {
     const job = value.job;
     const check = previousSignCheck(job);
     const actualHash = await palmOriginalPhotoHash(job.photo);
@@ -913,6 +931,7 @@ async function inspectRecovery(op: NonNullable<ReturnType<typeof context>>, valu
     try {
         const status = await request(op, { stage: 'status', barcode: job.code, requestId: job.requestId });
         if (op.current()) applyFreshSignStatus(check, status, job);
+        if (seen && op.current()) seen.signedAt = signedStatusTime(status, job);
     } catch {}
     if (!op.current()) return check;
     check.reason = manualReview(out, value.job) ? out.body.reason : out.body?.requestId && out.body.requestId !== job.requestId ? 'different_request'
@@ -942,7 +961,8 @@ async function recoverQueuedSign(id: string, resume: boolean) {
         await updateJob(op, value, { phase: 'action', readOnlyProbe: true, continueRequested: false, continuationAllowed: false,
             recoveryCheck: previousSignCheck(value.job),
             message: '⏳ កំពុងផ្ទៀងស្ថានភាព និងសិទ្ធិសំណើដើម; មិនផ្ញើ Sign។' }, 0, Date.now() + SIGN_OUTBOX_LEASE_MS);
-        const check = await inspectRecovery(op, value);
+        const seen: { signedAt?: string } = {};
+        const check = await inspectRecovery(op, value, seen);
         if (!op.current()) return;
         if (check.photoVerified && check.signedStatusVerified
             && (!value.job.photoVerified && originalParcelIsOpen(value.job)
@@ -950,7 +970,7 @@ async function recoverQueuedSign(id: string, resume: boolean) {
             await updateJob(op, value, { photoVerified: true, scanCompleted: true, recoveryCheck: check,
                 recovery: { ...value.job.recovery, dismissed: false }, signedCleanupConfirmed: false, signedCleanupAt: undefined,
                 message: '✅ Sign និងរូបដើមបានផ្ទៀង · ⏳ រង់ចាំរក្សាទុកក្នុង ZoeW' }, 0, value.row.leaseUntil);
-            await finishLocal(op, value);
+            await finishLocal(op, value, seen);
             return;
         }
         if (await retainSignedJob(op, value, check)) return;

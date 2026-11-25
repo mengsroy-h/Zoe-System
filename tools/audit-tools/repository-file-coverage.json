@@ -3568,6 +3568,9 @@
     "tools/audit-tools/zoew/tests/zto-born-closed-merge.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/zto-close-sign-day.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-cookie-life.test.ts": {
       "policy": "zoew-self-verification"
     },

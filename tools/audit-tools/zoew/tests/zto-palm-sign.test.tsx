@@ -383,6 +383,24 @@ it('ZTO Sign រួចតែ ZoeW រក្សាទុកមិនទាន់�
     expect(closeCalls()).toHaveLength(2);
     expect(await queuedJobs()).toEqual([expect.objectContaining({ signedCleanupConfirmed: true, photo: PHOTO })]);
 });
+it('ZTO ទទួល Sign រួច តែ ZoeW បិទយឺត (App បិទភ្លាម ឬលើស ១០ នាទី) ➜ អានស្ថានភាព ZTO ហើយបិទដោយម៉ោង Sign ពិត · មិន Sign ស្ទួន', async () => {
+    await openReceipt([CODE]);
+    vi.mocked(applyBarcodeCloseChange).mockResolvedValueOnce(false).mockResolvedValue(true);
+    await submit();
+    expect(closeCalls()).toHaveLength(1);
+    expect(closeCalls()[0][3]).not.toHaveProperty('closedAt');
+    const realNow = Date.now.bind(Date);
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 11 * 60 * 1000);
+    vi.mocked(fetch).mockClear();
+    installFetch(vi.fn(async (_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        return body.stage === 'status' ? json({ success: true, barcode: CODE, stage: 'status', dispatched: true, ztoClosed: true, ztoSignedAt: '2026-01-02 09:00:00' }) : signed(body.barcode);
+    }));
+    await pollQueue();
+    expect(closeCalls()).toHaveLength(2);
+    expect(closeCalls()[1][3]).toMatchObject({ closedAt: Date.UTC(2026, 0, 2, 2, 0, 0) });
+    expect(bodies().map(body => body.stage)).toEqual(['status']);
+});
 it('ប្រអប់ត្រូវការស្កេន និងរូប មុន Sign', () => {
     mount(<ZtoPalmSignModal />);
     act(() => openZtoPalmSign('item1', CODE));

@@ -16,7 +16,7 @@ import { dataState, firebaseState, securityState, uiState, ztoState } from '../.
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
+import { getZoneDateKey, ztoScanStampMillis } from '../../../../ZoeW/src/core/timezone';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import { pickupBarcodeKey, countPickedUpCustomers } from '../../../../ZoeW/src/domain/pickup';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
@@ -360,9 +360,11 @@ function verify(before: any, signed: string[]) {
     expect(getPath(HISTORY+'/priorDay')).toEqual(before[HISTORY].priorDay);
     expect(getPath(REVENUE)).toEqual(before[REVENUE]);
     expect(getPath(MONTHLY)).toEqual(before[MONTHLY]);
-    const collected = getPath(COLLECTED+'/'+DAY) || {};
-    expect(Object.keys(collected).sort()).toEqual(signed.map(pickupBarcodeKey).sort());
-    signed.forEach(code => expect(collected[pickupBarcodeKey(code)]).toEqual({ c: CODES.indexOf(code)+1,d:(CODES.indexOf(code)+1)/10 }));
+    const collected = getPath(COLLECTED) || {};
+    const pickupDayOf = (code: string) => outcomes[code] === 'elsewhere' ? getZoneDateKey(ztoScanStampMillis('2026-10-05 23:34:04'), 0) : DAY;
+    expect(Object.entries(collected).flatMap(([day, marks]: [string, any]) => Object.keys(marks || {}).map(key => key + '@' + day)).sort())
+        .toEqual(signed.map(code => pickupBarcodeKey(code) + '@' + pickupDayOf(code)).sort());
+    signed.forEach(code => expect(collected[pickupDayOf(code)][pickupBarcodeKey(code)]).toEqual({ c: CODES.indexOf(code)+1,d:(CODES.indexOf(code)+1)/10 }));
     const pickup = getPath(PICKUP+'/'+DAY) || {};
     expect(pickup.packagesPickedUp || 0).toBe(signed.length);
     expect(countPickedUpCustomers(pickup)).toBe(signed.length ? 1 : 0);

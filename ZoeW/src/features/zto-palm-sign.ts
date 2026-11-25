@@ -410,10 +410,11 @@ export async function checkZtoPalmSignStages() {
             }
             if (body.ztoClosed) {
                 if (palmSignState.results.some((row) => row.code === code && row.state === 'failed')) return;
-                const saved = await recordPalmSignResult(op.itemId, code, current, statusIdentity);
+                const signedAt = typeof body.ztoSignedAt === 'string' && body.ztoSignedAt.length <= 32 ? body.ztoSignedAt : undefined;
+                const saved = await recordPalmSignResult(op.itemId, code, current, statusIdentity, signedAt);
                 if (!current()) return;
                 const originalRetained = !!palmSignState.photos[code];
-                storeResult({ code, state: originalRetained ? 'unknown' : 'signed', saved, parcelIdentity: statusIdentity,
+                storeResult({ code, state: originalRetained ? 'unknown' : 'signed', saved, parcelIdentity: statusIdentity, ...(signedAt ? { signedAt } : {}),
                     message: originalRetained ? '✅ Sign រួច · ⏳ រង់ចាំផ្ទៀងរូបដើមពី ZTO; រូបនៅរក្សាទុក' : '✅ ZTO បានទទួលរួចហើយ' });
             } else if (body.dispatched) {
                 storeDispatchResult({ code, state: 'dispatched', proof: body.dispatchProof, message: '✅ ចែកចាយរួច' });
@@ -450,8 +451,8 @@ export async function recheckZtoPalmSign() {
                 continue;
             }
             if (row.state !== 'signed') continue;
-            const saved = await recordPalmSignResult(op.itemId, row.code, current, current.identity);
-            if (current()) storeResult({ code: row.code, state: 'signed', saved, parcelIdentity: current.identity,
+            const saved = await recordPalmSignResult(op.itemId, row.code, current, current.identity, row.signedAt);
+            if (current()) storeResult({ code: row.code, state: 'signed', saved, parcelIdentity: current.identity, ...(row.signedAt ? { signedAt: row.signedAt } : {}),
                 message: saved ? '✅ ZTO Sign ជោគជ័យ' : '✅ ZTO Sign រួច · ZoeW កំពុងរង់ចាំបញ្ជាក់' });
         }
         if (op.current()) palmSignState.message = 'បានពិនិត្យ ZTO។ រូបដែលមិនទាន់ផ្ទៀងនៅរក្សាទុក។';

@@ -6,7 +6,7 @@ import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/sr
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
+import { getZoneDateKey, ztoScanStampMillis } from '../../../../ZoeW/src/core/timezone';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import { cleanupInFlight, runAutomaticCleanupRules, runAutomaticDeletedCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
@@ -251,9 +251,10 @@ describe('signed-only list row of a parcel ZoeW already picked up, after its pic
         await importZtoListRows();
         await settle(300);
         expect(numberAfter('✅ បញ្ចូល')).toBe(1);
-        const imported = listOf(getPath(HISTORY)).flatMap((row: any) => row.barcodes).find((barcode: any) => barcode.code === other);
-        expect(imported).toMatchObject({ isClosed: true });
-        expect(imported.scanIntent).toMatch(/^scan_[a-f0-9]{32}$/);
+        const imported = listOf(getPath(HISTORY)).concat(listOf(getPath(TRASH))).flatMap((row: any) => row.barcodes).filter((barcode: any) => barcode.code === other);
+        expect(imported).toHaveLength(1);
+        expect(imported[0]).toMatchObject({ isClosed: true, closedAt: ztoScanStampMillis('2026-09-05 13:00:00') });
+        expect(imported[0].scanIntent).toMatch(/^scan_[a-f0-9]{32}$/);
     });
 });
 

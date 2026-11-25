@@ -1217,14 +1217,21 @@ export async function markZtoListRowPickedUp(code, signedAt?, createdAt?, settle
     if (createdAt !== undefined && (!(Number(createdAt) > 0) || Number(barcode?.createdAt) !== Number(createdAt))) return false;
     const expectedSignIdentity = barcodeSignIdentity(item, barcode);
     try {
+        const closedAt = ztoSignedTimeMillis(signedAt);
         const done = (await applyBarcodeCloseChange(item.id, code, true,
-            { silent: true, showModal: false, expectedSignIdentity, settlementReport })) === true;
+            { silent: true, showModal: false, expectedSignIdentity, settlementReport, ...(closedAt ? { closedAt } : {}) })) === true;
         if (done && !(createdAt !== undefined && barcode?.scanIntent)) setZtoPickupVerdict(code, true, signedAt);
         return done;
     } catch (e) {
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'money', context: 'markZtoListRowPickedUp', barcode: code });
         return false;
     }
+}
+
+function ztoListCloseStamp(row, birth) {
+    if (row.closedAtZto !== true) return 0;
+    const signed = ztoSignedTimeMillis(row.signedAt);
+    return signed && signed >= birth ? signed : getServerNow();
 }
 
 export function ztoListImportProof(result, row, birth, date) {
@@ -1345,7 +1352,7 @@ export async function importZtoListRows() {
                         scanEvidence = preparePendingScan(row.barcode, row.cod, row.dod, birth, 'zto-import', 2, importProof,
                             importProof ? epochs.get(date) : undefined, clock);
                         notePendingScan(scanEvidence, 'claim-pending');
-                        const closedStampMs = row.closedAtZto === true ? getServerNow() : 0;
+                        const closedStampMs = ztoListCloseStamp(row, birth);
                         entries.push({ row, date, scanEvidence, importProof,
                             item: await scanCommitItem(scanEvidence, row.phone, 'N/A', closedStampMs, generateUniqueId()) });
                     } catch (e) {
@@ -1489,7 +1496,7 @@ export async function importZtoListRows() {
                 refreshCurrentHistoryView();
             };
             const rowDateKey = getZoneDateKey(row.stampMs || getServerNow(), 0);
-            const closedStampMs = row.closedAtZto === true ? getServerNow() : 0;
+            const closedStampMs = ztoListCloseStamp(row, scanEvidence.record.createdAt);
             const savePromise = addOrUpdateEntry(row.barcode, row.phone, row.cod, row.dod, 'N/A', scanEvidence.record.createdAt, closedStampMs, scanEvidence);
             try {
                 const status = await withTimeout(savePromise, rowTimeoutMs, 'Save timed out');
@@ -1558,7 +1565,7 @@ export async function importZtoListRows() {
             if (!session.current()) return;
             if (stalled || notTried || (navigator.onLine as boolean) === false) { closeNotTried = closeTargets.length - i; break; }
             setZtoListSyncNote('⏳ កំពុងបិទតាម ZTO ' + (i + 1) + '/' + closeTargets.length + '...');
-            const done = await autoCloseBarcodeFromZto(closeTargets[i], dataState.scanHistory);
+            const done = await autoCloseBarcodeFromZto(closeTargets[i], dataState.scanHistory, undefined, closeSignedTimes.get(closeTargets[i].key));
             if (!session.current()) return;
             if (done === undefined) {
                 pending++;

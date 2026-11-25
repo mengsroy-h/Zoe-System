@@ -226,7 +226,8 @@ async function status(input, session, request, proof) {
                 && !!verdict.ztoArrivalAt && !verdict.ztoReturnedAt && !verdict.ztoMisplacedAt && !verdict.ztoSentOutAt
                 && !!dispatched && dispatched > reset });
     }
-    if (verdict.ztoClosed === true) return json(200, { success: true, barcode: input.barcode, stage: 'status', ztoClosed: true, dispatched: true });
+    if (verdict.ztoClosed === true) return json(200, { success: true, barcode: input.barcode, stage: 'status', ztoClosed: true, dispatched: true,
+        ...(verdict.ztoSignedAt ? { ztoSignedAt: verdict.ztoSignedAt } : {}) });
     if (matches[0].mail.isSign !== 0) return json(409, { code: 'ZTO_PALM_STATUS_UNCONFIRMED' });
     const done = !!dispatched && dispatched > reset;
     return json(200, { success: true, barcode: input.barcode, stage: 'status', ztoClosed: false, dispatched: done,

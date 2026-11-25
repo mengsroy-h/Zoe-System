@@ -96,6 +96,11 @@ export function applyBarcodeCloseState(barcode, closed, at?) {
     return barcode;
 }
 
+export function latestBarcodeCloseStamp(item, at) {
+    return barcodeEntriesOf(item?.barcodes).reduce((latest, { barcode }) =>
+        barcode?.isClosed === true && Number.isSafeInteger(barcode.closedAt) && barcode.closedAt > latest ? barcode.closedAt : latest, at);
+}
+
 export function barcodeCloseIsRipe(barcode, now, mode = 'local') {
     if (typeof now !== 'number' || !isFinite(now)) return false;
     if (mode === 'palm') {

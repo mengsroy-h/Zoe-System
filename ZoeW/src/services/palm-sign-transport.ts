@@ -4,7 +4,7 @@ import { barcodeSignIdentity } from '../domain/barcode';
 import { addZtoIdentityHeader, buildLookupRequestHeaders } from '../features/lookup-api';
 import { applyBarcodeCloseChange } from '../features/barcode-ops';
 import { scheduleZtoFinalMarks } from '../features/zto-final-marks';
-import { setZtoPickupVerdict } from '../features/zto-status';
+import { setZtoPickupVerdict, ztoSignedTimeMillis } from '../features/zto-status';
 import { resolveNativeApiUrl, ztoIdentityTargetTrusted } from '../platform/native';
 import { decryptLookupSecret } from './crypto';
 
@@ -129,7 +129,9 @@ export async function recordSigned(itemId: string, code: string, current: () => 
     scheduleZtoFinalMarks();
     if (barcode?.isClosed && expectedSignIdentity === undefined) return true;
     if (!barcode) return false;
-    return await applyBarcodeCloseChange(itemId, code, true, { silent: true, showModal: false, ...(expectedSignIdentity !== undefined ? { expectedSignIdentity } : {}) }) === true;
+    const closedAt = signedAt === undefined ? 0 : ztoSignedTimeMillis(signedAt);
+    return await applyBarcodeCloseChange(itemId, code, true, { silent: true, showModal: false, ...(expectedSignIdentity !== undefined ? { expectedSignIdentity } : {}),
+        ...(closedAt ? { closedAt } : {}) }) === true;
 }
 
 let palmSignWrites: { database: unknown; auth: number; shop: string; tail: Promise<void> } | null = null;

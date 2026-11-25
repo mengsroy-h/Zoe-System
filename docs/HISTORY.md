@@ -66,6 +66,7 @@
 - **Reset និងភស្តុតាងចាស់**៖ Client អាចប្រើ active migrations ៧២ ដដែល; SQL candidate នៅ `supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql` នៅក្រៅ auto-deploy path; promote ទៅ migrations និងអនុវត្តក្រោយ backup/drain។ Production នៅ GC ២ ថ្ងៃ; ការរក្សា typed operation receipts មិនទាន់ live។ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
+- **ថ្ងៃយកនៃការបិទពី ZTO (A568)**៖ ផ្ទៀងលើទូរស័ព្ទពិតក្រោយ 2.50.230 ៖ ✍️ Sign លើកញ្ចប់ដែល ZTO Sign ម្សិលមិញ ➜ «ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃម្សិលមិញ។ Auto-close sweep និងការនាំចូល born-closed (តំបន់ LOCK) នៅចុះម៉ោងដែល ZoeW ដឹង ➜ ត្រូវសំណើម្ចាស់មុនកែ; ទិន្នន័យចាស់ (`77130555610740` ថ្ងៃ 25 · ការនាំចូល 11-24) មិនកែដោយទាយ។
 - **ទិន្នន័យ pickup ចាស់**៖ ការជួសជុល pickup key លើជួរចាស់មានសញ្ញាស្តារ ប៉ុន្តែគ្មាន original Reset epoch/transition receipt នៅត្រូវ historical proof ឬការសម្រេចម្ចាស់តាម barcode; មិន recount ដោយទាយ។
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
@@ -82,6 +83,15 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### [2.50.230] — 2026-11-25 · ✍️ Sign លើកញ្ចប់ដែល ZTO Sign រួចពីមុន ៖ បិទតាមម៉ោង Sign ពិត ➜ «ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ចុះថ្ងៃយកពិត (A568)
+
+**ZoeW** (`zoew-v493` ➜ `zoew-v494`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ របាយការណ៍ម្ចាស់គម្រោង ៖ barcode ដែល ZTO Sign រួចម្សិលមិញ ចុច ✍️ Sign ថ្ងៃនេះលើឧបករណ៍មួយទៀត ➜ ចំណូលថ្ងៃនេះកើន ១ (មូលហេតុ និងលេខវាស់ ➜ ផ្នែក ២ A568)។
+- **Netlify `_shared/zto-palm-sign.js`**៖ ជំហាន `status` ដែល ZTO បិទរួច (`ztoClosed: true`) ឆ្លើយ `ztoSignedAt` = ម៉ោងសកម្មភាព `5` ចុងក្រោយរបស់សាខាផ្ទាល់ពី `trackingVerdict()` (ទម្រង់ `YYYY-MM-DD HH:MM:SS` ម៉ោងភ្នំពេញ)។ `ztoClosed: false` ➜ គ្មានវាលនេះ។
+- **`src/features/zto-palm-sign.ts` · `src/services/palm-sign-transport.ts`**៖ ការពិនិត្យស្ថានភាពក្នុង dialog Sign (និង «🔄 ពិនិត្យ ZTO» លើជួរ `signed` ដែលមិនទាន់រក្សាទុក) បញ្ជូន `ztoSignedAt` ទៅ `recordPalmSignResult()` ➜ `recordSigned()` បម្លែងដោយ `ztoSignedTimeMillis()` (ទម្រង់ខុស · អនាគត ➜ 0) ហើយផ្ញើជា `closedAt` ទៅ `applyBarcodeCloseChange()`។
+- **`src/features/barcode-ops.ts` · `src/domain/pickup.ts` · `src/domain/barcode.ts`**៖ `applyBarcodeCloseChange(…, { closedAt })` ទទួលម៉ោងនោះតែពេលបិទ · ចំនួនគត់ · ≤ ម៉ោង server · ≥ ការចាប់ផ្តើមជីវិត barcode (`createdAt` និង `barcodeSignBasis()` ៖ ការស្តារ) ➜ `startClose(…, at)` ដាក់ជា `serverTransitionAt` នៃផែនការបិទ (ត្រា barcode · `pickupTransition.closedAt` · replay ក្រោយ crash ប្រើម៉ោងដដែល); ផ្សេងពីនេះ ➜ ម៉ោងចុចដូចមុន។ `closedAt` ជួរ = ត្រាចុងក្រោយនៃ barcode ដែលបិទ (`latestBarcodeCloseStamp()`) ➜ ការបិទដោយម៉ោងចាស់មិនទាញត្រាជួរថយក្រោយ barcode ផ្សេងដែលបិទក្រោយ។
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ចុច ✍️ Sign លើកញ្ចប់ដែល ZTO Sign រួច ➜ App មិន Sign ស្ទួន (ដូចមុន) ហើយបិទដោយម៉ោង Sign របស់ ZTO ➜ ប្រាក់ និងចំនួនចូល «💵 ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» តាមថ្ងៃ Sign; `ztoSignedAt` ពិតប្រាកដសរសេរភ្លាម (មុននេះ ត្រាសង្កេត ➜ ត្រាពិតក្រោយ sweep)។ ថ្ងៃ Sign ចាស់ជាង retention ការរាប់ «តាមថ្ងៃយក» ➜ គ្មាន mark (ច្បាប់ retention ដដែល)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` (ករណីម្ចាស់ ១៣:០៧ ម្សិលមិញ ➜ ០៨:០៤ ថ្ងៃនេះ · recheck · reverse ៖ គ្មានម៉ោង · មុនស្តារ · អនាគត/ទម្រង់ខុស/មុនចូល ZoeW · ត្រាជួរចុងក្រោយ) ➜ ធ្លាក់ ៤ លើកូដមុនកែ · `tools/audit-tools/zoew/tests/zto-palm-sign-server.test.ts` (status ប្រាប់ម៉ោង Sign សាខាផ្ទាល់ · ក្រៅពីនោះមិនប្រាប់) ➜ ធ្លាក់លើកូដមុនកែ · mutation ដកការពារ «មុនស្តារ» ➜ ធ្លាក់ ២ · ដក «ត្រាជួរចុងក្រោយ» ➜ ធ្លាក់ ១។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · SQL; Function និង App deploy ជាមួយគ្នាពេល merge (Function ថ្មី + App ចាស់ ➜ វាលថ្មីត្រូវមិនអើពើ · App ថ្មី + Function ចាស់ ➜ បិទតាមម៉ោងចុចដូចមុន)។ ទិន្នន័យ `77130555610740` (ថ្ងៃ 2026-11-25) មិនត្រូវកែដោយការងារនេះទេ។
 
 ### [2.50.229] — 2026-11-24 · ការកែទឹកប្រាក់ ៖ witness ជំហាន settle សម្រេចតាម token (A564) · ការបិទកញ្ចប់ដែលមិនដែលចុះ ៖ ចប់ journal pickup ដោយភស្តុតាង (A565) · លុប constant ស្លាប់ ៣
 
@@ -2330,6 +2340,13 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-25 · ✍️ Sign លើកញ្ចប់ដែល ZTO Sign រួចពីមុន ចុះ «ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃចុច (A568 · ZoeW 2.50.230)
+
+- **A568 · របាយការណ៍ម្ចាស់គម្រោង**៖ «A Sign barcode ម្សិលមិញ · B មិនបានបើក App ថ្ងៃនោះ · ស្អែក B ចុច Sign ចំ barcode នោះ ➜ Sign រួចភ្លាម · ចំណូលប្រចាំថ្ងៃគត់ ១ · Sentry alert»។ ភស្តុតាង (អានតែប៉ុណ្ណោះ · Supabase `hxcvrugautxohvubwufk` `zoe_business_audit` · `zoe_docs`) ៖ `77130555610740` (COD 3.92) ចូល ZoeW 2026-11-24 08:05 (ZTO មកដល់ 11-23 12:47) · ZTO Sign 2026-11-24 13:07:51 (ម្ចាស់បញ្ជាក់) តែ history ZoeW គ្មានការបិទថ្ងៃ 24 · 2026-11-25 08:04:48 ចុច ✍️ Sign ➜ status `ztoClosed: true` ➜ `recordSigned()` បិទដោយ `closedAt` = ម៉ោងចុច ➜ `zoew_daily_collected_cod_dod/2026-11-25` មាន barcode នេះ · `2026-11-24` គ្មាន ➜ **មិនរាប់ស្ទួន តែចុះខុសថ្ងៃ**។ ត្រា `ztoSignedAt` ៖ ត្រាសង្កេត 08:04:47 ➜ ត្រាពិត 11-24 13:07:51 (`ztoSignedExact`) ពេល 08:06:39 ➜ ច្បាប់ ២ ម៉ោង Palm ដល់ពេលភ្លាម ➜ `zoe_pickup_cleanup_v1` ផ្លាស់ទៅធុងសំរាម «យករួច» តែម្តង (`pc_…_1` · `pc_…_2` ពេល 08:06:40)។ មុនកែ ជំហាន `status` មិនប្រាប់ម៉ោង Sign ហើយ `applyBarcodeCloseChange()` ប្រើ `getServerNow()` ជានិច្ច។ កែ ➜ ផ្នែក ១ [2.50.230]។
+- **Sentry `JAVASCRIPT-REACT-1M` «Pickup cleanup batch stalled»** (Android APK · 2.50.229 · 08:06:56)៖ មកពី `settleServerPickupCleanup()` ពេល `dbOp` ១៥ វិ. ផុត; edge log ៖ `zoe_pickup_cleanup_v1` ឆ្លើយ 200 នៅ 08:06:39.8 ហើយ audit ឃើញការផ្លាស់តែម្តង · ប្រាក់មិនប៉ះ (`pickup`)។ ឧបករណ៍មិនទាន់ទទួលចម្លើយក្នុង ១៥ វិ. (មូលហេតុនៅលើឧបករណ៍មិនទាន់វាស់ ៖ ចម្លើយបាត់ ឬ batch ទីពីររង់ចាំ `waitForLink()`)។ មិនកែក្នុងជុំនេះ។
+- **ថ្នាក់ដដែលក្នុងតំបន់ LOCK (មិនប៉ះ)**៖ auto-close ពី sweep (`autoCloseBarcodeFromZto()` ក្នុង `zto-status.ts`) និងការនាំចូលបញ្ជី ZTO born-closed (`zto-list-sync.ts` ៖ `closedStampMs = getServerNow()`) ក៏ចុះម៉ោងដែល ZoeW ដឹង មិនមែនម៉ោង Sign។ វាស់ ៖ `zoew_daily_collected_cod_dod/2026-11-24` មាន ៤៦២ barcode រួមទាំងកញ្ចប់ដែល ZTO Sign 11-01…11-13 ហើយនាំចូល 11-24 08:24 (`closedAt` 11-24)។ ត្រូវការសំណើម្ចាស់ (LOCK) ➜ 📌។
+- **ហេតុអ្វី ZoeW មិនបិទថ្ងៃ 24 (មិនទាន់វាស់)**៖ audit គ្មានការបិទ ZoeW នៅម៉ោង 13:07 ➜ Sign តាមផ្លូវក្រៅ ZoeW ឬការងារ Sign durable ដែល `finishLocal()` បិទតែក្រោយ `photoVerified`។ ការផ្ទៀងត្រូវការ outbox របស់ឧបករណ៍ A។
 
 ### 2026-11-24 · `exit-code-integrity` ៖ datastore មានផ្នែកផ្ទាល់ខ្លួន · mutation datastore រត់ស្របគ្នា (A567 · ឧបករណ៍ audit តែប៉ុណ្ណោះ)
 
@@ -6166,6 +6183,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/orientation-lock.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-confirmation-transport.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-journal.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-idb.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

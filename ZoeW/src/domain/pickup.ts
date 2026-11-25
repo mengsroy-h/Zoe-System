@@ -8,7 +8,7 @@ import { captureClockOperation, getServerNow } from '../core/clock';
 import { getFormattedDate } from '../core/timezone';
 import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorageKeys, readCleanupJournal } from './cleanup';
 import { reconcileCollectedHistory } from './collected';
-import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, normalizeBarcodesOf } from './barcode';
+import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf } from './barcode';
 import { barcodeRegistryKey } from './registry';
 import { clearRestoreFinalization, restorePendingCode } from '../features/restore';
 import { trashReasonDeducted } from '../features/trash';
@@ -707,11 +707,11 @@ function pickupClosePlanValid(entry) {
     });
 }
 
-function createPickupClosePlan(entry, item, desiredClosed, whole) {
+function createPickupClosePlan(entry, item, desiredClosed, whole, at = 0) {
     if (!entry || !item || item.scanDate !== entry.date || typeof desiredClosed !== 'boolean') return null;
     const targets = barcodeEntriesOf(item.barcodes).filter(({ barcode }) => entry.keys.includes(pickupBarcodeKey(barcode?.code)))
         .map(({ barcode }) => pickupCloseBasis(item, barcode));
-    const plan = { v: 1, desiredClosed, whole: whole === true, serverTransitionAt: getServerNow(), targets };
+    const plan = { v: 1, desiredClosed, whole: whole === true, serverTransitionAt: desiredClosed && at > 0 ? at : getServerNow(), targets };
     return pickupClosePlanValid({ ...entry, closePlan: plan }) ? plan : null;
 }
 
@@ -844,7 +844,7 @@ function applyPickupClosePlan(entry, item): PickupCloseApplication {
     changing.forEach((barcode) => applyBarcodeCloseState(barcode, entry.closePlan.desiredClosed, pickupCloseTimestamp(entry.closePlan)));
     const wasClosed = item.isClosed === true && typeof item.closedAt === 'number';
     item.isClosed = barcodeEntriesOf(item.barcodes).every(({ barcode }) => barcode.isClosed);
-    if (item.isClosed) { if (changing.length || !wasClosed) item.closedAt = pickupCloseTimestamp(entry.closePlan); }
+    if (item.isClosed) { if (changing.length || !wasClosed) item.closedAt = latestBarcodeCloseStamp(item, pickupCloseTimestamp(entry.closePlan)); }
     else delete item.closedAt;
     if (entry.closePlan.desiredClosed) { delete item.callMark; delete item.callMarkTime; }
     if (changing.length && !stampPickupTransition(item, previous, entry.id)) return { kind: 'conflict' };
@@ -911,6 +911,7 @@ export function pickupIntentTracker(isCurrent, itemId?, kind?) {
     let transitionKnown = false;
     let everProposed = false;
     let closeClock = null;
+    let pinnedCloseAt = 0;
     const start = (closePlan?) => {
         const saved = !!context && isCurrent() && patchPickupJournalEntry(intent, { stage: 'started', ...(closePlan ? { closePlan } : {}) });
         if (!saved) admissionFailed = true;
@@ -918,8 +919,9 @@ export function pickupIntentTracker(isCurrent, itemId?, kind?) {
     };
     return {
         context: () => context,
-        startClose: (item, desiredClosed, whole = false) => {
+        startClose: (item, desiredClosed, whole = false, at = 0) => {
             closeClock = captureClockOperation();
+            pinnedCloseAt = desiredClosed && Number.isSafeInteger(at) && at > 0 ? at : 0;
             if (!closeClock.current()) {
                 showToast('⏳ ម៉ោង server មិនទាន់ត្រឹមត្រូវ — សូម Sync/Refresh រួចសាកម្ដងទៀត។');
                 return false;
@@ -927,7 +929,7 @@ export function pickupIntentTracker(isCurrent, itemId?, kind?) {
             const entry = readPickupJournal().find((entry) => entry.id === intent);
             if (!entry || new Set(entry.keys).size !== entry.keys.length
                 || barcodeEntriesOf(item?.barcodes).filter(({ barcode }) => entry.keys.includes(pickupBarcodeKey(barcode?.code))).length > entry.keys.length) return false;
-            const plan = createPickupClosePlan(entry, item, desiredClosed, whole);
+            const plan = createPickupClosePlan(entry, item, desiredClosed, whole, pinnedCloseAt);
             if (plan?.desiredClosed && plan.targets.some((target) => !target.closed && entry.allowedAddKeys?.includes(target.key))) {
                 if (entry.stage === 'prepared' && entry.owner === pickupPageOwner && context?.intent === entry.id
                     && context.uid === entry.uid && context.scope === entry.scope && pickupContextIsCurrent(context)) removePickupJournalEntry(entry.id);
@@ -957,7 +959,7 @@ export function pickupIntentTracker(isCurrent, itemId?, kind?) {
         },
         closeTime: () => {
             const plan = readPickupJournal().find((entry) => entry.id === intent)?.closePlan;
-            return plan === undefined ? getServerNow() : pickupCloseTimestamp(plan);
+            return plan === undefined ? pinnedCloseAt || getServerNow() : pickupCloseTimestamp(plan);
         },
         acknowledgedClose: (item) => {
             if (!isCurrent() || !pickupContextIsCurrent(context)) return null;

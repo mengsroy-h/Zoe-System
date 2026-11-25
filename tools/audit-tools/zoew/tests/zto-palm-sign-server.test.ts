@@ -186,6 +186,14 @@ it('ZTO ទទួលរួចត្រូវមានហត្ថលេខាន
     vi.stubGlobal('fetch', vi.fn(async () => reply(tracks([track('5', '09:00:00', 'OTHER')], 1))));
     expect(JSON.parse((await call({ ...input(), stage: 'status' })).body).code).toBe('ZTO_PALM_STATUS_UNCONFIRMED');
 });
+it('ZTO Sign រួចពីមុន ➜ status ប្រាប់ម៉ោង Sign របស់សាខា (ZoeW បិទតាមថ្ងៃយកពិត) · Sign សាខាផ្សេង ឬមុនមកដល់ ➜ មិនប្រាប់', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply(tracks([track('3', '08:00:00'), track('5', '09:00:00'), track('5', '13:07:51', 'OTHER')], 1))));
+    expect(JSON.parse((await call({ ...input(), stage: 'status' })).body)).toEqual({ success: true, barcode: CODE, stage: 'status', ztoClosed: true, dispatched: true, ztoSignedAt: '2026-10-17 09:00:00' });
+    vi.stubGlobal('fetch', vi.fn(async () => reply(tracks([track('5', '07:00:00'), track('3', '08:00:00')], 0))));
+    const open = JSON.parse((await call({ ...input(), stage: 'status' })).body);
+    expect(open).toMatchObject({ ztoClosed: false });
+    expect('ztoSignedAt' in open).toBe(false);
+});
 it('ទទួលត្រូវមានឈ្មោះ ហើយមិនបង្កើតឈ្មោះអតិថិជនដោយខ្លួនឯង', async () => {
     const body = await receipt(PHOTO, '');
     const out = await call({ ...body, signMan: '' });

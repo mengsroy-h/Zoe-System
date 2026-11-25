@@ -2968,6 +2968,9 @@
     "tools/audit-tools/zoew/tests/palm-sign-camera.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/palm-sign-confirmation-transport.test.ts": {
       "policy": "zoew-self-verification"
     },

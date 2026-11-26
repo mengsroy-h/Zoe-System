@@ -24,7 +24,7 @@ const WANTED_FNS = [
 ];
 
 // ⛔ ZoeW ទទួល Config Supabase ផង ៖ `normalizeFirebaseConfig()` ហៅ helper ទាំងនេះ ➜ ស្រង់វាពេល function នោះយោងវា
-const SUPABASE_FNS = ['looksLikeSupabaseConfig', 'normalizeSupabaseConfig', 'supabaseKeyIsSecret', 'supabaseUrlIsAllowed', 'jwtRole',
+const SUPABASE_FNS = ['looksLikeSupabaseConfig', 'canonicalServerUrl', 'normalizeSupabaseConfig', 'supabaseKeyIsSecret', 'supabaseUrlIsAllowed', 'jwtRole',
     'supabaseConfigErrorMessage'];
 
 function walk(node, cb) {

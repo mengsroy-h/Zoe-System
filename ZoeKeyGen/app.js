@@ -4937,11 +4937,19 @@ function sbRestoreProblem(row) {
     return '';
 }
 
+function sbRestoreChangedText(policy) {
+    const at = policy ? policy.changedAt : 0;
+    if (!Number.isSafeInteger(at) || at <= 0) return '';
+    const by = seatMetaText(policy.changedBy, 80);
+    return 'កែចុងក្រោយ ' + new Date(at).toLocaleString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) + (by ? ' · ' + by : '');
+}
+
 function sbRestoreHtml(row) {
     if (sbPolicyReadFailed) return '<span class="badge badge-expired">⚠️ អានមិនបាន</span>';
+    const changed = sbRestoreChangedText(sbRestorePolicyOf(row.id));
     const problem = sbRestoreProblem(row);
-    if (problem) return '<span class="badge badge-revoked">⚠️ ' + escapeHtml(problem) + '</span>';
-    return '<span class="badge badge-active">' + escapeHtml(SB_RESTORE_MODES[sbRestorePolicyOf(row.id).mode]) + '</span>';
+    if (problem) return '<span class="badge badge-revoked" title="' + escapeHtml(changed) + '">⚠️ ' + escapeHtml(problem) + '</span>';
+    return '<span class="badge badge-active" title="' + escapeHtml(changed) + '">' + escapeHtml(SB_RESTORE_MODES[sbRestorePolicyOf(row.id).mode]) + '</span>';
 }
 
 function sbDeviceLabel(d) {
@@ -5194,7 +5202,8 @@ async function sbTenantAction(tenantId, action) {
         const currentIndex = current ? modes.indexOf(current.mode) : -1;
         const raw = prompt('របៀបស្តាររបស់ «' + tenant.name + '» (សាខា ' + tenant.branch_code + ')\n\n'
             + modes.map((m, i) => (i + 1) + ' = ' + SB_RESTORE_MODES[m]).join('\n')
-            + '\n\nបច្ចុប្បន្ន ៖ ' + (currentIndex === -1 ? '⚠️ ' + sbRestoreProblem(tenant) : SB_RESTORE_MODES[current.mode]),
+            + '\n\nបច្ចុប្បន្ន ៖ ' + (currentIndex === -1 ? '⚠️ ' + sbRestoreProblem(tenant) : SB_RESTORE_MODES[current.mode])
+            + (sbRestoreChangedText(current) ? '\n' + sbRestoreChangedText(current) : ''),
             currentIndex === -1 ? '' : String(currentIndex + 1));
         if (raw === null) return;
         const mode = modes[Number(String(raw).trim()) - 1];

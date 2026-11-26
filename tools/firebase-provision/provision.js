@@ -743,6 +743,61 @@ async function cmdRules(opts) {
     return opts.verify === true && !dryRun ? cmdVerify(opts) : EXIT.OK;
 }
 
+const RESTORE_MODES = ['palm', 'cookie', 'local'];
+const RESTORE_EPOCH_MAX = 9007199254740989;
+const RESTORE_LOG_MAX = 50;
+
+function restorePolicyEpoch(value) {
+    const epoch = value && typeof value === 'object' ? value.epoch : 0;
+    return Number.isSafeInteger(epoch) && epoch >= 1 && epoch <= RESTORE_EPOCH_MAX ? epoch : 0;
+}
+
+function restorePolicyFor(databaseUrl, mode, branch, epoch) {
+    return { v: 1, mode: mode, scope: new URL(databaseUrl).origin, branch: mode === 'local' ? '' : branch, epoch: epoch };
+}
+
+async function cmdRestorePolicy(opts) {
+    const id = flagText(opts, 'project').toLowerCase();
+    if (!PROJECT_ID_RE.test(id)) throw new UsageError('Pass --project <id>');
+    const mode = flagText(opts, 'mode');
+    if (RESTORE_MODES.indexOf(mode) === -1) throw new UsageError('--mode must be palm, cookie or local');
+    const state = loadState(id) || { projectId: id, steps: {}, users: [] };
+    const requestedBranch = flagText(opts, 'branch');
+    if (requestedBranch && !BRANCH_RE.test(requestedBranch)) throw new UsageError('--branch must be digits (the ZTO branch code)');
+    if (requestedBranch && state.branch && state.branch !== requestedBranch) {
+        throw new UsageError('Project ' + id + ' belongs to branch ' + state.branch + ', not ' + requestedBranch);
+    }
+    const branch = requestedBranch || state.branch || '';
+    if (mode !== 'local' && !BRANCH_RE.test(branch)) throw new UsageError('Pass --branch <branch code>: ZTO modes need the branch');
+    if (!(await confirm('Set the restore policy of ' + id + ' to ' + mode + (mode === 'local' ? '' : ' (branch ' + branch + ')') + '?', opts))) {
+        say('Cancelled.');
+        return EXIT.USAGE;
+    }
+    await api.login();
+    const url = await api.withDeadline(databaseUrlOf(state), STEP_TIMEOUT_MS, 'find database');
+    const current = await api.withDeadline(api.readRestorePolicy(url), STEP_TIMEOUT_MS, 'read restore policy');
+    const policy = restorePolicyFor(url, mode, branch, restorePolicyEpoch(current.value) + 1);
+    const written = await api.withDeadline(api.writeRestorePolicy(url, policy, current.etag), STEP_TIMEOUT_MS, 'write restore policy');
+    if (written.changed) {
+        say('  [FAIL] the restore policy changed meanwhile; nothing was written. Run the command again.');
+        return EXIT.FAIL;
+    }
+    const back = await api.withDeadline(api.readRestorePolicy(url), STEP_TIMEOUT_MS, 'read back restore policy');
+    if (canonicalJson(back.value) !== canonicalJson(policy)) {
+        say('  [FAIL] read-back differs from the policy written');
+        return EXIT.FAIL;
+    }
+    if (loadState(id)) {
+        const previous = current.value && typeof current.value === 'object' ? { mode: current.value.mode, epoch: current.value.epoch } : null;
+        state.restorePolicyLog = (Array.isArray(state.restorePolicyLog) ? state.restorePolicyLog : [])
+            .concat([{ at: new Date().toISOString(), from: previous, to: { mode: policy.mode, branch: policy.branch, epoch: policy.epoch } }])
+            .slice(-RESTORE_LOG_MAX);
+        saveState(state);
+    }
+    say('  [OK  ] ' + id + ' restore policy = ' + mode + ' (branch ' + (policy.branch || '-') + ', epoch ' + policy.epoch + ', scope ' + policy.scope + ') - written and read back');
+    return EXIT.OK;
+}
+
 async function cmdUser(opts) {
     const id = flagText(opts, 'project').toLowerCase();
     if (!PROJECT_ID_RE.test(id)) throw new UsageError('Pass --project <id>');
@@ -865,6 +920,7 @@ function help() {
         '  node provision.js user --project id --user name [--reset]',
         '  node provision.js verify --all | --project id[,id]',
         '  node provision.js show --project id [--branch 881859]',
+        '  node provision.js restore-policy --project id --mode palm|cookie|local [--branch 881859] [--yes]',
         '',
         'Exit codes: 0 ok, 1 failure, 2 usage/cancelled, 3 some checks could not be measured'
     ].forEach((l) => say(l));
@@ -875,7 +931,7 @@ async function main(argv) {
     const opts = parseArgs(argv);
     const cmd = opts._[0] || '';
     try {
-        const mutatesState = cmd === 'new' || cmd === 'user' || (cmd === 'rules' && opts['dry-run'] !== true)
+        const mutatesState = cmd === 'new' || cmd === 'user' || cmd === 'restore-policy' || (cmd === 'rules' && opts['dry-run'] !== true)
             || (cmd === 'show' && (typeof opts['app-url'] === 'string' || typeof opts['email-prefix'] === 'string'));
         const release = mutatesState ? acquireStateLock(cmd) : null;
         let retainLock = false;
@@ -888,6 +944,7 @@ async function main(argv) {
             if (cmd === 'user') return await cmdUser(opts);
             if (cmd === 'verify') return await cmdVerify(opts);
             if (cmd === 'show') return await cmdShow(opts);
+            if (cmd === 'restore-policy') return await cmdRestorePolicy(opts);
             if (cmd === 'doctor') return cmdDoctor();
             if (cmd === 'login') return await cmdLogin(opts);
             return help();
@@ -938,6 +995,8 @@ module.exports = {
     buildSetupLink,
     canonicalJson,
     readRulesFile,
+    restorePolicyEpoch,
+    restorePolicyFor,
     signedInReadNode,
     generatePassword,
     main

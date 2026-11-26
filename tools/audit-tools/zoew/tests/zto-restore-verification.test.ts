@@ -100,6 +100,59 @@ it('Function ស្តារពិតដែលគ្មាន secret attestor �
     expect(fixture.get('zoew_recently_deleted_cod_dod/restore_source')).not.toHaveProperty('restoreAttestationId');
 });
 
+const restoreConfiguredEnv = { SUPABASE_URL: 'https://shop.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture', ZOE_ZTO_RESTORE_ATTESTOR_SECRET: 'a'.repeat(64) };
+const restoreActor = { sub: '11111111-1111-4111-8111-111111111111', session: '22222222-2222-4222-8222-222222222222', tenant: '33333333-3333-4333-8333-333333333333' };
+const supabaseIdToken = (iss: string) => 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ iss, role: 'authenticated', sub: restoreActor.sub,
+    session_id: restoreActor.session, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url') + '.c2lnbmF0dXJl';
+const throughRealHandler = (handler: any, rpc: (name: string) => unknown) => {
+    const answers: any[] = [];
+    const provider = vi.fn(async (_input: any, _init: any): Promise<Response> => { throw new Error('ZTO must not be read'); });
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init: any) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith('/zto-restore-proof')) {
+            const response = await handler(new Request(String(input), init));
+            answers.push({ status: response.status, body: await response.clone().json() });
+            return response;
+        }
+        if (url.pathname.startsWith('/rest/v1/rpc/')) return Response.json(rpc(url.pathname.slice('/rest/v1/rpc/'.length)));
+        return provider(input, init);
+    }));
+    return { answers, provider };
+};
+
+it('Netlify SUPABASE_URL ជា project ផ្សេងពី token របស់ App ➜ RESTORE_PROJECT_MISMATCH (មិនមែន «ZTO មិនអាចបញ្ជាក់») · គ្មាន RPC · គ្មានការអាន ZTO · គ្មាន grant', async () => {
+    const real = req('../../../../ZoeW/netlify/functions/_shared/zto-restore-proof.cjs');
+    const rpcCalls: string[] = [];
+    const handler = real.createRestoreProofHandler({ env: { ...restoreConfiguredEnv, SUPABASE_URL: 'https://other-project.supabase.co' }, firebaseBackend: null,
+        fetchImpl: (input: any, init: any) => fetch(input, init), lookup: async () => { throw new Error('ZTO lookup must not run for another project'); } });
+    firebaseState.fb.getIdTokenResult = (async () => ({ token: supabaseIdToken('https://shop.supabase.co/auth/v1') })) as any;
+    const { answers, provider } = throughRealHandler(handler, (name) => { rpcCalls.push(name); return {}; });
+    await expect(verify(source())).rejects.toThrow('RESTORE_PROJECT_MISMATCH');
+    expect(answers).toEqual([{ status: 503, body: { v: 1, success: false, code: 'ZTO_RESTORE_PROJECT_MISMATCH' } }]);
+    expect(rpcCalls).toEqual([]);
+    expect(provider).not.toHaveBeenCalled();
+    expect(grant()).toBeNull();
+});
+
+it('policy ក្នុង DB មាន scope ខុសពី URL របស់ Function ➜ RESTORE_POLICY_UNSET (អ្នកគ្រប់គ្រងកំណត់ម្តងទៀត) មិនមែន 401 «ZTO មិនអាចបញ្ជាក់» · គ្មាន attest', async () => {
+    const real = req('../../../../ZoeW/netlify/functions/_shared/zto-restore-proof.cjs');
+    const rpcCalls: string[] = [];
+    const handler = real.createRestoreProofHandler({ env: restoreConfiguredEnv, firebaseBackend: null,
+        fetchImpl: (input: any, init: any) => fetch(input, init), lookup: async () => { throw new Error('ZTO lookup must not run without a valid policy'); } });
+    firebaseState.fb.getIdTokenResult = (async () => ({ token: supabaseIdToken('https://shop.supabase.co/auth/v1') })) as any;
+    const { answers, provider } = throughRealHandler(handler, (name) => {
+        rpcCalls.push(name);
+        return { v: 1, actorUid: restoreActor.sub, sessionId: restoreActor.session, tenantId: restoreActor.tenant, branch: '12345',
+            scope: 'https://other-project.supabase.co#' + restoreActor.tenant, expectedRevision: 0, now: Date.now(),
+            sessionCreatedAt: Date.now() - 60000, sessionExpiresAt: Date.now() + 3600000 };
+    });
+    await expect(verify(source())).rejects.toThrow('RESTORE_POLICY_UNSET');
+    expect(answers).toEqual([{ status: 503, body: { v: 1, success: false, code: 'ZTO_RESTORE_POLICY_UNCONFIRMED' } }]);
+    expect(rpcCalls).toEqual(['zoe_restore_context_v1']);
+    expect(provider).not.toHaveBeenCalled();
+    expect(grant()).toBeNull();
+});
+
 it('policy epoch 9007199254740991 មិនមានសុពលភាព ហើយមិនអនុញ្ញាត HTTP ឬ claim', async () => {
     fixture.set('zoew_restore_policy/shop', { v: 1, mode: 'cookie', scope: liveShopScope(), branch: '12345', epoch: 9007199254740991 });
     installProvider(vi.fn(() => { throw new Error('invalid epoch must stop before transport'); }));

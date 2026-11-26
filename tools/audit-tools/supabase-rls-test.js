@@ -102,6 +102,7 @@ const EXPECT_PRIVATE_EXEC = {
     enroll_registration_at_commit: [],
     zoe_restore_scope_base_ok_v1: [],
     zoe_admin_restore_policy_write_v1: [],
+    zoe_restore_policy_event_v1: [],
     is_platform_admin: ['authenticated'],
     current_tenant_id: ['authenticated'],
     tenant_row_active: [],

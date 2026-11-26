@@ -105,6 +105,7 @@ export const RESTORE_ZTO_NEEDS_LOOKUP_TEXT = '⚠️ ហាងនេះប្រ
 export const RESTORE_ZTO_UNCONFIRMED_TEXT = '⚠️ ZTO មិនអាចបញ្ជាក់ថាកញ្ចប់នេះមិនទាន់ Sign (ឧ. កញ្ចប់សាខាផ្សេង ឬ Function មិនទាន់កំណត់ស្ថានភាព Sign) — មិនស្តារដើម្បីការពារប្រាក់។';
 export const RESTORE_SHOP_MODE_UNSYNCED_TEXT = '⏳ ការកំណត់ ZTO របស់ហាងមិនទាន់ Sync — សូមរង់ចាំបន្តិច ហើយស្តារម្តងទៀត។';
 export const RESTORE_AUTHORITY_UNSET_TEXT = '🔒 សិទ្ធិស្តារ ZTO លើ server (Netlify) មិនទាន់កំណត់ — ការរង់ចាំមិនជួយទេ។ សូមឱ្យអ្នកគ្រប់គ្រងកំណត់វាជាមុន; កញ្ចប់នៅក្នុងធុងសំរាម មិនប៉ះប្រាក់។';
+export const RESTORE_PROJECT_MISMATCH_TEXT = '🔒 Server ស្តារ (Netlify SUPABASE_URL) ភ្ជាប់ Supabase project ផ្សេងពី App នេះ — ការរង់ចាំមិនជួយទេ។ សូមឱ្យអ្នកគ្រប់គ្រងកែ SUPABASE_URL ឱ្យដូច URL ក្នុង Config របស់ App ហើយ deploy ម្តងទៀត; កញ្ចប់នៅក្នុងធុងសំរាម មិនប៉ះប្រាក់។';
 export const RESTORE_POLICY_UNSET_TEXT = '🔒 ហាងនេះមិនទាន់មានការកំណត់ស្តារ (zoew_restore_policy) ត្រឹមត្រូវ — ការរង់ចាំមិនជួយទេ។ សូមឱ្យអ្នកគ្រប់គ្រងកំណត់វាជាមុន; កញ្ចប់នៅក្នុងធុងសំរាម មិនប៉ះប្រាក់។';
 export function restoreLostCodesText(codes) {
     return '✅ បានស្តាររួច · Barcode ' + codes.length + ' (' + codes.slice(0, 5).join(', ') + (codes.length > 5 ? ' …' : '') + ') បានចេញពីជួរអតិថិជនមុនការស្តារចប់ ហើយមិនដាក់ចូលម្តងទៀតទេ។';
@@ -869,6 +870,11 @@ export async function executeRestoreItem() {
         }
         if (error && error.message === 'RESTORE_AUTHORITY_UNSET') {
             showToast(RESTORE_AUTHORITY_UNSET_TEXT);
+            openRecentlyDeletedModal();
+            return;
+        }
+        if (error && error.message === 'RESTORE_PROJECT_MISMATCH') {
+            showToast(RESTORE_PROJECT_MISMATCH_TEXT);
             openRecentlyDeletedModal();
             return;
         }

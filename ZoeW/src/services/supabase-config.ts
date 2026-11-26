@@ -36,6 +36,16 @@ export function supabaseUrlIsAllowed(url) {
     return parsed.protocol === 'http:' && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost');
 }
 
+export function canonicalServerUrl(raw) {
+    const text = String(raw === null || raw === undefined ? '' : raw).trim();
+    try {
+        const url = new URL(text);
+        if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password && !url.search && !url.hash
+            && (url.pathname === '/' || url.pathname === '')) return url.origin;
+    } catch (e) {}
+    return text.replace(/\/+$/, '');
+}
+
 export function normalizeSupabaseConfig(parsed) {
     const config: any = {};
     const extras = [];
@@ -58,7 +68,7 @@ export function normalizeSupabaseConfig(parsed) {
     }
     if (supabaseKeyIsSecret(config.supabaseKey)) throw new Error('SB_SECRET_KEY');
     if (!supabaseUrlIsAllowed(config.supabaseUrl)) throw new Error('SB_BAD_URL');
-    config.supabaseUrl = config.supabaseUrl.replace(/\/+$/, '');
+    config.supabaseUrl = canonicalServerUrl(config.supabaseUrl);
     if (config.loginDomain !== undefined) {
         config.loginDomain = config.loginDomain.toLowerCase();
         if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(config.loginDomain) || !config.loginDomain.endsWith('.invalid')) throw new Error('SB_BAD_DOMAIN');

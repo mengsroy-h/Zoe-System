@@ -49,7 +49,7 @@ ZoeKeyGen (គ្មាន SMS · គ្មានការបង់ប្រា�
 | `admin_create_tenant(name, branch_code, expires_at)` | admin | បង្កើតហាង (គ្មានការកំណត់ស្តារ ➜ 🔄 ស្តារ ត្រូវទប់រហូតកំណត់) |
 | `admin_create_tenant_v2(name, branch_code, expires_at, restore_mode, restore_scope)` | admin | បង្កើតហាង និងការកំណត់ស្តារ `zoew_restore_policy/shop` (`palm` · `cookie` · `local` · epoch ១) ក្នុង transaction តែមួយ ៖ branch = លេខសាខាហាង (`local` ➜ ទទេ) · scope = `restore_scope` (origin `https://…` គ្មាន `/` ចុង) + `#` + tenant id |
 | `admin_set_restore_policy(tenant_id, restore_mode, restore_scope, expected_epoch)` | admin | ប្ដូរការកំណត់ស្តារ ៖ `expected_epoch` = epoch ដែលបានឃើញ (គ្មាន ឬខូច ➜ `0`) ➜ epoch + ១; ខុស ➜ `policy-changed` មិនសរសេរ |
-| `admin_restore_policies()` | admin | ការកំណត់ស្តាររបស់គ្រប់ហាង (JSON តាម tenant id ៖ mode · scope · branch · epoch · `valid`) |
+| `admin_restore_policies()` | admin | ការកំណត់ស្តាររបស់គ្រប់ហាង (JSON តាម tenant id ៖ mode · scope · branch · epoch · `valid` · ការកែចុងក្រោយ `changedAt` · `changedBy`) · រាល់ការប្តូរ (ZoeKeyGen · SQL Editor · service_role) កត់ក្នុង `private.zoe_restore_policy_events` (អានតាម SQL Editor) |
 | `admin_update_tenant(id, name?, branch_code?, expires_at?, revoked?)` | admin | ប្តូរឈ្មោះ · សាខា · ពន្យារ · បិទ/បើកវិញ (មានប្រសិទ្ធភាពភ្លាម) |
 | `admin_issue_invite(tenant_id, role, max_uses, valid_hours)` | admin | ចេញកូដអញ្ជើញ `XXXX-XXXX-XXXX-XXXX-XXXX` (**បង្ហាញតែម្តង**) |
 | `admin_revoke_invite(code_hash)` | admin | បិទកូដអញ្ជើញ |

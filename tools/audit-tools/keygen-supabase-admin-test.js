@@ -97,7 +97,7 @@ const missing = REQUIRED_SB.filter((n) => SB_FN_NAMES.indexOf(n) === -1)
     .concat(HELPER_FNS.filter((n) => !decls.has(n))).concat(HELPER_VARS.filter((n) => !decls.has(n)))
     .concat(['SB_ADMIN_ERROR_TEXT', 'SB_BRANCH_CODE_RE', 'SB_TENANT_DAYS_MAX', 'SB_INVITE_VALID_HOURS', 'SB_RESET_VALID_HOURS'].filter((n) => !decls.has(n)));
 
-const ZOEW_FNS = ['jwtRole', 'supabaseKeyIsSecret', 'supabaseUrlIsAllowed', 'normalizeSupabaseConfig', 'decodeSetupPayload'];
+const ZOEW_FNS = ['jwtRole', 'supabaseKeyIsSecret', 'supabaseUrlIsAllowed', 'canonicalServerUrl', 'normalizeSupabaseConfig', 'decodeSetupPayload'];
 const zoewSources = ZOEW_FNS.map((n) => [n, sliceNested(zoewView, n)]);
 const zoewConfigKeys = (zoewView.match(/^[ \t]*const SB_CONFIG_KEYS = (\[[^\]\n]*\]);/m) || [])[1] || null;
 const zoewMissing = zoewSources.filter((x) => !x[1]).map((x) => x[0]).concat(zoewConfigKeys ? [] : ['SB_CONFIG_KEYS']);
@@ -569,7 +569,7 @@ async function behavior() {
         const firstPolicy = tRow ? await policyOf(tRow.id) : null;
         ok('ហាងថ្មីមាន policy ស្តារក្នុង DB ៖ palm · scope = URL Supabase របស់ ZoeKeyGen + # + id ហាង · branch = សាខាហាង · epoch 1',
             !!firstPolicy && JSON.stringify(firstPolicy) === JSON.stringify({ v: 1, mode: 'palm', epoch: 1, scope: new URL(fake.url).origin + '#' + tRow.id, branch: '881859' }), firstPolicy);
-        ok('បញ្ជីហាងបង្ហាញការស្តារ «ZTO Palm»', /<span class="badge badge-active">ZTO Palm<\/span>/.test(el('sbTenantListBody').innerHTML), el('sbTenantListBody').innerHTML.slice(0, 300));
+        ok('បញ្ជីហាងបង្ហាញការស្តារ «ZTO Palm» · title = ការកែចុងក្រោយ (ពេល · អ៊ីមែល Admin)', /<span class="badge badge-active" title="កែចុងក្រោយ [^"]+ · boss@admin\.zoe\.test">ZTO Palm<\/span>/.test(el('sbTenantListBody').innerHTML), el('sbTenantListBody').innerHTML.slice(0, 300));
         const firstCode = el('sbInviteCodeText').textContent;
         const inv1 = (await c.query('select i.*, private.invite_code_hash($1) = i.code_hash as match from public.tenant_invites i where i.tenant_id = $2', [firstCode, tRow && tRow.id])).rows;
         ok('កូដអញ្ជើញម្ចាស់ហាង ៖ ក្នុង DB (hash ត្រូវ) · role owner · ប្រើ ១ ដង · ផុត ≈ ' + C.SB_INVITE_VALID_HOURS + ' ម៉ោង',
@@ -782,7 +782,7 @@ async function behavior() {
         K.answers.confirm.push(false);
         await C.sbTenantAction(tid770, 'sb-restore');
         ok('បដិសេធ confirm ➜ គ្មាន RPC · policy មិនប្រែ', setCalls() === s0 && (await policyOf(tid770)).mode === 'cookie');
-        ok('prompt បង្ហាញរបៀបបច្ចុប្បន្ន «ZTO Cookie» និងជម្រើសទាំង ៣', /បច្ចុប្បន្ន ៖ ZTO Cookie/.test(K.log.prompts[K.log.prompts.length - 1])
+        ok('prompt បង្ហាញរបៀបបច្ចុប្បន្ន «ZTO Cookie» · ការកែចុងក្រោយ និងជម្រើសទាំង ៣', /បច្ចុប្បន្ន ៖ ZTO Cookie\nកែចុងក្រោយ [^\n]+ · boss@admin\.zoe\.test/.test(K.log.prompts[K.log.prompts.length - 1])
             && /1 = ZTO Palm\n2 = ZTO Cookie\n3 = Sheet \/ គ្មាន ZTO/.test(K.log.prompts[K.log.prompts.length - 1]), K.log.prompts[K.log.prompts.length - 1]);
         K.answers.prompt.push('3');
         K.answers.confirm.push(true);
@@ -790,7 +790,7 @@ async function behavior() {
         const local770 = await policyOf(tid770);
         ok('ប្ដូរទៅ «Sheet / គ្មាន ZTO» ➜ mode local · branch ទទេ · epoch 2 · scope ដដែល', !!local770 && local770.mode === 'local' && local770.branch === ''
             && local770.epoch === 2 && local770.scope === origin + '#' + tid770, local770);
-        ok('បញ្ជីបង្ហាញ «Sheet / គ្មាន ZTO»', el('sbTenantListBody').innerHTML.indexOf('<span class="badge badge-active">Sheet / គ្មាន ZTO</span>') !== -1);
+        ok('បញ្ជីបង្ហាញ «Sheet / គ្មាន ZTO»', /<span class="badge badge-active" title="កែចុងក្រោយ [^"]+">Sheet \/ គ្មាន ZTO<\/span>/.test(el('sbTenantListBody').innerHTML));
         const other = await H.as(c, ADMIN, 'select public.admin_set_restore_policy($1, $2, $3, $4) as r', [tid770, 'cookie', origin, 2]);
         ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ ឧបករណ៍ផ្សេងប្ដូរទៅ cookie (epoch 3)', !!other.rows && other.rows[0].r.epoch === 3, other.error);
         a = K.log.alerts.length;
@@ -808,7 +808,7 @@ async function behavior() {
         ok('ក្រោយ Refresh ➜ ប្ដូរទៅ Palm បាន (epoch 4 · branch = សាខាហាង)', palm770.mode === 'palm' && palm770.epoch === 4 && palm770.branch === '770001', palm770);
         await c.query("update public.tenants set branch_code = '770002' where id = $1", [tid770]);
         await C.sbAdminRefresh();
-        ok('ប្ដូរលេខសាខាហាង ➜ ការស្តារ «⚠️ សាខាមិនត្រូវ»', /badge-revoked">⚠️ សាខាមិនត្រូវ</.test(el('sbTenantListBody').innerHTML));
+        ok('ប្ដូរលេខសាខាហាង ➜ ការស្តារ «⚠️ សាខាមិនត្រូវ»', /badge-revoked"(?: title="[^"]*")?>⚠️ សាខាមិនត្រូវ</.test(el('sbTenantListBody').innerHTML));
         K.answers.prompt.push('1');
         K.answers.confirm.push(true);
         await C.sbTenantAction(tid770, 'sb-restore');
@@ -822,7 +822,7 @@ async function behavior() {
         const legacy = await H.as(c, ADMIN, "select * from public.admin_create_tenant($1, $2, now() + interval '30 days')", ['ហាងចាស់', '550001']);
         const tidLegacy = legacy.rows ? legacy.rows[0].id : null;
         await C.sbAdminRefresh();
-        ok('ហាងដែលបង្កើតដោយ RPC ចាស់ (គ្មាន policy) ➜ «⚠️ មិនទាន់កំណត់»', !!tidLegacy && /badge-revoked">⚠️ មិនទាន់កំណត់</.test(el('sbTenantListBody').innerHTML), legacy.error);
+        ok('ហាងដែលបង្កើតដោយ RPC ចាស់ (គ្មាន policy) ➜ «⚠️ មិនទាន់កំណត់»', !!tidLegacy && /badge-revoked" title="">⚠️ មិនទាន់កំណត់</.test(el('sbTenantListBody').innerHTML), legacy.error);
         K.answers.prompt.push('2');
         K.answers.confirm.push(true);
         await C.sbTenantAction(tidLegacy, 'sb-restore');
@@ -832,7 +832,7 @@ async function behavior() {
         await H.as(c, SERVICE, 'select public.zoe_admin_write($1, $2, $3::jsonb) as r', [tidLegacy, 'restore_policy_foreign_scope1', JSON.stringify([{ k: 'set',
             p: ['zoew_restore_policy', 'shop'], v: { v: 1, mode: 'cookie', scope: 'https://other-project.supabase.co#' + tidLegacy, branch: '550001', epoch: 2 } }])]);
         await C.sbAdminRefresh();
-        ok('policy ដែល scope ជា project ផ្សេង ➜ «⚠️ URL មិនត្រូវ»', /badge-revoked">⚠️ URL មិនត្រូវ</.test(el('sbTenantListBody').innerHTML));
+        ok('policy ដែល scope ជា project ផ្សេង ➜ «⚠️ URL មិនត្រូវ»', /badge-revoked"(?: title="[^"]*")?>⚠️ URL មិនត្រូវ</.test(el('sbTenantListBody').innerHTML));
         K.answers.prompt.push('2');
         K.answers.confirm.push(true);
         await C.sbTenantAction(tidLegacy, 'sb-restore');

@@ -12,7 +12,7 @@ import { prefetchCustomerDataTableRowsIfConfigured } from './customer-table';
 import { cancelPendingLookupUnlock } from './auto-lookup';
 import { applyPinPromptText, requestPinBeforeConfig } from './pin';
 import { initFirebase } from '../services/firebase-init';
-import { isSupabaseConfig, looksLikeSupabaseConfig, normalizeSupabaseConfig, supabaseConfigErrorMessage } from '../services/supabase-config';
+import { canonicalServerUrl, isSupabaseConfig, looksLikeSupabaseConfig, normalizeSupabaseConfig, supabaseConfigErrorMessage } from '../services/supabase-config';
 import { rememberSetupInvite } from './account';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showLiveToast, showToast } from '../ui/toast';
@@ -247,6 +247,7 @@ export function normalizeFirebaseConfig(raw) {
         err.missing = missing;
         throw err;
     }
+    config.databaseURL = canonicalServerUrl(config.databaseURL);
     return { config: config, extras: extras };
 }
 

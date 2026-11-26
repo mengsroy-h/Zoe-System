@@ -49,7 +49,8 @@ function supabaseBackend(env, token, claims, budget, fetchImpl, resolveOrigin = 
     if (!publicKey || key.length > 4096 || !/^[a-f0-9]{64}$/.test(secret) || !/^[A-Za-z0-9_-]{1,32}$/.test(kid)) {
         throw new RestoreFailure('ZTO_RESTORE_NOT_CONFIGURED');
     }
-    if (claims.iss !== base + '/auth/v1' || claims.role !== 'authenticated' || !UUID.test(claims.sub)
+    if (claims.iss !== base + '/auth/v1') throw new RestoreFailure('ZTO_RESTORE_PROJECT_MISMATCH');
+    if (claims.role !== 'authenticated' || !UUID.test(claims.sub)
         || !UUID.test(claims.session_id) || !Number.isFinite(claims.exp) || claims.exp * 1000 <= now()) {
         throw new RestoreFailure('ZTO_RESTORE_AUTH_REQUIRED', 401);
     }
@@ -64,9 +65,9 @@ function supabaseBackend(env, token, claims, budget, fetchImpl, resolveOrigin = 
             const context = await rpc('zoe_restore_context_v1', { p_source_id: input.sourceId, p_token: input.token,
                 p_target_id: input.targetId, p_expected_generation: input.expectedGeneration });
             if (context.v !== 1 || context.actorUid !== claims.sub || context.sessionId !== claims.session_id
-                || !UUID.test(context.tenantId) || typeof context.branch !== 'string' || !BRANCH.test(context.branch) || typeof context.scope !== 'string' || !context.scope
-                || context.scope !== base + '#' + context.tenantId || !integer(context.expectedRevision)
+                || !UUID.test(context.tenantId) || typeof context.branch !== 'string' || !BRANCH.test(context.branch) || !integer(context.expectedRevision)
                 || !Number.isSafeInteger(context.now)) throw new RestoreFailure('ZTO_RESTORE_AUTH_REQUIRED', 401);
+            if (typeof context.scope !== 'string' || context.scope !== base + '#' + context.tenantId) throw new RestoreFailure('ZTO_RESTORE_POLICY_UNCONFIRMED');
             if (!Number.isSafeInteger(context.sessionCreatedAt) || context.sessionCreatedAt <= 0
                 || !Number.isSafeInteger(context.sessionExpiresAt) || context.sessionExpiresAt <= now()
                 || context.sessionCreatedAt + 4 * 3600000 <= now()) {

@@ -394,7 +394,8 @@ function createFake(tls) {
     }
 
     function startDb(p, name) {
-        const db = { name: name, rules: '{"rules":{".read":false,".write":false}}', puts: [], reads: [] };
+        const db = { name: name, rules: '{"rules":{".read":false,".write":false}}', puts: [], reads: [], policy: null, policyPuts: [], beforePolicyPut: null };
+        const policyEtag = () => db.policy === null ? 'null_etag' : crypto.createHash('sha1').update(JSON.stringify(db.policy)).digest('base64');
         const srv = https.createServer({ key: tls.key, cert: tls.cert }, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
@@ -410,6 +411,26 @@ function createFake(tls) {
                         db.puts.push({ dry: dry, text: body });
                         if (!dry) db.rules = body;
                         return send(res, 200, { status: 'ok' });
+                    }
+                }
+                if (u.pathname === '/zoew_restore_policy/shop.json') {
+                    if (!authed(req)) return err(res, 401, 'Unauthorized request.');
+                    if (req.method === 'GET') {
+                        const headers = { 'content-type': 'application/json' };
+                        if (String(req.headers['x-firebase-etag'] || '') === 'true') headers.etag = policyEtag();
+                        res.writeHead(200, headers);
+                        return res.end(JSON.stringify(db.policy));
+                    }
+                    if (req.method === 'PUT') {
+                        if (typeof db.beforePolicyPut === 'function') { const hook = db.beforePolicyPut; db.beforePolicyPut = null; hook(); }
+                        const ifMatch = String(req.headers['if-match'] || '');
+                        db.policyPuts.push({ ifMatch: ifMatch });
+                        if (req.headers['if-match'] !== undefined && ifMatch !== policyEtag()) {
+                            res.writeHead(412, { 'content-type': 'application/json', etag: policyEtag() });
+                            return res.end(JSON.stringify({ error: 'ETag mismatch.' }));
+                        }
+                        try { db.policy = JSON.parse(body); } catch (e) { return send(res, 400, { error: 'Invalid data; couldn\'t parse JSON object.' }); }
+                        return send(res, 200, db.policy);
                     }
                 }
                 if (req.method === 'GET' && /\.json$/.test(u.pathname)) {
@@ -857,6 +878,42 @@ async function scenarioDrift(t, ctx, toolDir) {
     }
 }
 
+async function scenarioRestorePolicy(t, ctx, toolDir) {
+    const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.៨', ['new', '--branch', '881859', '--user', 'sok']);
+    try {
+        if (!w.ok) return;
+        const { env, db } = w;
+        const origin = new URL(db.url).origin;
+        const logOf = () => ((stateOf(env, 'zoew-881859') || {}).restorePolicyLog || []);
+        const refused = await runTool(toolDir, ['restore-policy', '--project', 'zoew-881859', '--mode', 'palm'], env);
+        t('ហ.៨ restore-policy ដោយគ្មាន --yes (non-TTY) ➜ បដិសេធ exit 2 · មិនប៉ះ Database', refused.code === 2 && db.policy === null && db.policyPuts.length === 0);
+        for (const bad of [['--mode', 'PALM'], ['--mode', 'manual'], ['--mode', 'palm', '--branch', '99'], ['--mode', 'palm', '--branch', 'abc']]) {
+            const r = await runTool(toolDir, ['restore-policy', '--project', 'zoew-881859', '--yes'].concat(bad), env);
+            t('ហ.៨ restore-policy ' + bad.join(' ') + ' ➜ exit 2 · មិនប៉ះ Database', r.code === 2 && db.policy === null && db.policyPuts.length === 0, r.stderr + r.stdout.slice(-300));
+        }
+        const first = await runTool(toolDir, ['restore-policy', '--project', 'zoew-881859', '--mode', 'palm', '--yes'], env);
+        t('ហ.៨ restore-policy palm ➜ policy {v:1 · palm · scope = origin Database · branch = សាខា Project · epoch 1} · if-match ETag · អានត្រឡប់ស្មើ',
+            first.code === 0 && JSON.stringify(db.policy) === JSON.stringify({ v: 1, mode: 'palm', scope: origin, branch: '881859', epoch: 1 })
+            && db.policyPuts.length === 1 && db.policyPuts[0].ifMatch === 'null_etag', { code: first.code, policy: db.policy, puts: db.policyPuts, out: first.stdout.slice(-400) });
+        const local = await runTool(toolDir, ['restore-policy', '--project', 'zoew-881859', '--mode', 'local', '--yes'], env);
+        t('ហ.៨ restore-policy local ➜ branch ទទេ · epoch 2 (បង្កើន ១ ពីតម្លៃក្នុង Database)', local.code === 0
+            && JSON.stringify(db.policy) === JSON.stringify({ v: 1, mode: 'local', scope: origin, branch: '', epoch: 2 }), db.policy);
+        db.beforePolicyPut = () => { db.policy = { v: 1, mode: 'cookie', scope: origin, branch: '881859', epoch: 3 }; };
+        const raced = await runTool(toolDir, ['restore-policy', '--project', 'zoew-881859', '--mode', 'palm', '--yes'], env);
+        t('ហ.៨ ⛔ Admin ផ្សេងកែរវាងការអាន និងការសរសេរ ➜ 412 · exit 1 · policy របស់គេមិនត្រូវសរសេរជាន់',
+            raced.code === 1 && db.policy.mode === 'cookie' && db.policy.epoch === 3, { code: raced.code, policy: db.policy, out: raced.stdout.slice(-300) });
+        db.policy = { v: 1, mode: 'cookie', scope: 'https://other-project.firebaseio.com', branch: '881859', epoch: 'x' };
+        const repaired = await runTool(toolDir, ['restore-policy', '--project', 'zoew-881859', '--mode', 'cookie', '--yes'], env);
+        t('ហ.៨ policy ខូច (epoch មិនមែនលេខ · scope ផ្សេង) ➜ សរសេរថ្មីពី epoch 1 · scope = origin Database នេះ', repaired.code === 0
+            && JSON.stringify(db.policy) === JSON.stringify({ v: 1, mode: 'cookie', scope: origin, branch: '881859', epoch: 1 }), db.policy);
+        const log = logOf();
+        t('ហ.៨ state កត់ការប្តូរនីមួយៗ (ពី ➜ ទៅ · ពេល) តែការដែលសរសេរបាន', log.length === 3 && log[0].from === null && log[0].to.mode === 'palm'
+            && log[1].from.mode === 'palm' && log[1].to.mode === 'local' && log[2].to.mode === 'cookie' && log.every((e) => !Number.isNaN(Date.parse(e.at))), log);
+    } finally {
+        await w.done();
+    }
+}
+
 async function scenarioUsers(t, ctx, toolDir) {
     const w = await seeded(t, Object.assign({}, ctx, { toolDir }), 'ហ.៤', ['new', '--branch', '881859', '--user', 'sok,chan']);
     try {
@@ -1068,12 +1125,18 @@ const MUTATIONS = [
     { name: 'កាតណែនាំ Project ID ទទេក្នុង FIREBASE_PROJECT_IDS (មិនចងសាខា)', file: 'provision.js', from: "    return BRANCH_RE.test(branch) ? state.projectId + ':' + branch : '';", to: '    return state.projectId;', scenario: 'core' },
     { name: 'កាតបោះពុម្ពធាតុ «Project ID:<branch>» ពេលសាខាមិនស្គាល់ (បញ្ជីទាំងមូលត្រូវបដិសេធ)', file: 'provision.js',
         from: "    return BRANCH_RE.test(branch) ? state.projectId + ':' + branch : '';", to: "    return state.projectId + ':' + (branch || '<branch>');", scenario: 'core' },
-    { name: 'show មិនអាន --branch', file: 'provision.js', from: "    const branchFlag = flagText(opts, 'branch');", to: "    const branchFlag = '';", scenario: 'core' }
+    { name: 'show មិនអាន --branch', file: 'provision.js', from: "    const branchFlag = flagText(opts, 'branch');", to: "    const branchFlag = '';", scenario: 'core' },
+    { name: 'restore-policy សរសេរដោយគ្មាន if-match (ជាន់ការកែរបស់ Admin ផ្សេង)', file: 'firebase-api.js',
+        from: "        headers: { 'if-match': etag },", to: '        headers: {},', scenario: 'restore' },
+    { name: 'restore-policy មិនបង្កើន epoch', file: 'provision.js',
+        from: '    const policy = restorePolicyFor(url, mode, branch, restorePolicyEpoch(current.value) + 1);', to: '    const policy = restorePolicyFor(url, mode, branch, 1);', scenario: 'restore' },
+    { name: 'restore-policy scope ជា URL ដើម (មិនមែន origin)', file: 'provision.js',
+        from: "    return { v: 1, mode: mode, scope: new URL(databaseUrl).origin,", to: "    return { v: 1, mode: mode, scope: databaseUrl + '/',", scenario: 'restore' }
 ];
 
 const SCENARIOS = {
     core: scenarioCore, drift: scenarioDrift, users: scenarioUsers, lockdown: scenarioLockdownIgnored, adopt: scenarioAdopt,
-    slow: scenarioSlow, authinit: scenarioAuthInit
+    slow: scenarioSlow, authinit: scenarioAuthInit, restore: scenarioRestorePolicy
 };
 const JOBS = (() => {
     const asked = parseInt(process.env.FBPROVISION_JOBS || '', 10);
@@ -1282,7 +1345,7 @@ async function partialUserHandoff() {
                     readProjectEntries: projectEntriesParser() };
                 console.log('\n── ខ. ឥរិយាបថ ៖ CLI ពិត + firebase-tools ' + pin['firebase-tools'] + ' ពិត ទល់ Google ក្លែង (HTTPS) ──');
                 const fns = [scenarioCore, scenarioDrift, scenarioUsers, scenarioUnmeasured, scenarioNotLoggedIn, scenarioResume,
-                    scenarioIds, scenarioAdopt, scenarioLockdownIgnored, scenarioSlow, scenarioAuthInit];
+                    scenarioIds, scenarioAdopt, scenarioLockdownIgnored, scenarioSlow, scenarioAuthInit, scenarioRestorePolicy];
                 const recorded = await pool(fns, JOBS, async (fn) => {
                     const rec = [];
                     try {

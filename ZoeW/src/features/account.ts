@@ -8,6 +8,7 @@ import { performLogin } from './auth';
 import { rememberedLoginFor } from './login-memory';
 import { forgetLoginPassword, syncRememberPasswordBox } from './password-memory';
 import { showToast } from '../ui/toast';
+import { canonicalServerUrl } from '../services/supabase-config';
 
 export const ACCOUNT_USERNAME_RE = /^[a-z0-9_.]{3,32}$/;
 
@@ -46,7 +47,7 @@ let pendingInviteScope = '';
 let inviteRouteSeq = 0;
 
 export function inviteScopeOf(url) {
-    return typeof url === 'string' && url ? url.trim().replace(/\/+$/, '') : '';
+    return typeof url === 'string' && url ? canonicalServerUrl(url) : '';
 }
 
 export function rememberSetupInvite(code, scope?) {

@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { createPgHarness } = require(ROOT + '/tools/audit-tools/supabase-pg.js');
 const PG = createPgHarness({ depsDirs: [ROOT + '/supabase/node_modules'], shimDir: ROOT + '/tools/audit-tools/supabase-shim', wantMajor: 17 });
 const BASE = 'https://shop-policy.supabase.co';
-let c: any, c2: any, dbName = '', admin: any, member: any, branchSeq = 400000;
+let c: any, c2: any, dbName = '', admin: any, adminId = '', member: any, branchSeq = 400000;
 
 beforeAll(async () => {
     if (PG.unavailableReason()) throw new Error(PG.unavailableReason());
@@ -19,7 +19,7 @@ beforeAll(async () => {
     for (const file of fs.readdirSync(ROOT + '/supabase/migrations').filter(n => n.endsWith('.sql')).sort()) {
         await c.query(fs.readFileSync(ROOT + '/supabase/migrations/' + file, 'utf8'));
     }
-    const adminId = await PG.makeAuthUser(c, 'policy-admin@admin.zoe.invalid');
+    adminId = await PG.makeAuthUser(c, 'policy-admin@admin.zoe.invalid');
     await c.query('insert into public.platform_admins(user_id) values($1)', [adminId]);
     admin = await PG.sessionClaims(c, { role: 'authenticated', sub: adminId });
     member = await PG.sessionClaims(c, { role: 'authenticated', sub: await PG.makeAuthUser(c, 'policy-member@users.zoew.invalid') });
@@ -166,15 +166,55 @@ it('បញ្ជី policy ៖ valid ពិតតែពេល scope/branch ត�
     const staff = await PG.sessionClaims(c, { role: 'authenticated', sub: uid });
     const context = () => PG.as(c, staff, 'select public.zoe_restore_context_v1($1, $2, $3, $4) as r', ['missing_source', 'token_x', 'target_x', 0]);
     const listed = async () => (await PG.as(c, admin, 'select public.admin_restore_policies() as r')).rows[0].r[id];
-    expect(await listed()).toEqual({ mode: 'palm', scope: BASE + '#' + id, branch, epoch: 1, valid: true });
+    const byAdmin = { changedAt: expect.any(Number), changedBy: 'policy-admin@admin.zoe.invalid' };
+    expect(await listed()).toEqual({ mode: 'palm', scope: BASE + '#' + id, branch, epoch: 1, valid: true, ...byAdmin });
     expect((await context()).error?.message).toBe('restore-source-missing');
     const moved = nextBranch();
     await c.query('update public.tenants set branch_code = $2 where id = $1', [id, moved]);
     expect((await listed()).valid).toBe(false);
     expect((await context()).error?.message).toBe('restore-policy-branch-mismatch');
     expect((await setPolicy(admin, id, 'palm', BASE, 1)).rows[0].r).toMatchObject({ branch: moved, epoch: 2 });
-    expect(await listed()).toEqual({ mode: 'palm', scope: BASE + '#' + id, branch: moved, epoch: 2, valid: true });
+    expect(await listed()).toEqual({ mode: 'palm', scope: BASE + '#' + id, branch: moved, epoch: 2, valid: true, ...byAdmin });
     expect((await context()).error?.message).toBe('restore-source-missing');
     const pulled = await PG.as(c, staff, "select value from public.zoe_docs where root = 'zoew_restore_policy' and key = 'shop'");
     expect(pulled.rows).toEqual([{ value: { v: 1, mode: 'palm', scope: BASE + '#' + id, branch: moved, epoch: 2 } }]);
+});
+
+it('រាល់ការប្តូរ policy ស្តារត្រូវកត់ (អ្នកណា · ពីអ្វី ➜ អ្វី · ពេលណា) ទាំង ZoeKeyGen · SQL · ការលុប ➜ បញ្ជីបង្ហាញការកែចុងក្រោយ · តម្លៃដដែលមិនកត់', async () => {
+    const branch = nextBranch();
+    const id = (await create(admin, branch, 'palm', BASE)).rows[0].id;
+    const events = async () => (await c.query('select actor_uid, actor_role, previous_policy, policy, committed_at from private.zoe_restore_policy_events'
+        + ' where tenant_id = $1 order by id', [id])).rows;
+    const listed = async () => (await PG.as(c, admin, 'select public.admin_restore_policies() as r')).rows[0].r[id];
+    const sqlWrite = (opId: string, value: any) => c.query('select public.zoe_admin_write($1, $2, $3::jsonb) as r',
+        [id, opId, JSON.stringify([{ k: 'set', p: ['zoew_restore_policy', 'shop'], v: value }])]);
+    let rows = await events();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actor_uid: adminId, actor_role: 'authenticated', previous_policy: null, policy: { mode: 'palm', epoch: 1 } });
+    expect((await listed()).changedAt).toBe(rows[0].committed_at.getTime());
+    await setPolicy(admin, id, 'cookie', BASE, 1);
+    rows = await events();
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({ actor_uid: adminId, previous_policy: { mode: 'palm', epoch: 1 }, policy: { mode: 'cookie', epoch: 2 } });
+    const sqlPolicy = { v: 1, mode: 'local', scope: BASE + '#' + id, branch: '', epoch: 3 };
+    await sqlWrite('restore_policy_sqlpath_00001', sqlPolicy);
+    rows = await events();
+    expect(rows).toHaveLength(3);
+    expect(rows[2]).toMatchObject({ actor_uid: null, actor_role: 'postgres', previous_policy: { mode: 'cookie', epoch: 2 }, policy: sqlPolicy });
+    expect((await listed()).changedBy).toBe('SQL');
+    await sqlWrite('restore_policy_sqlsame_00001', sqlPolicy);
+    expect(await events(), 'ការសរសេរតម្លៃដដែល មិនមែនការប្តូរ').toHaveLength(3);
+    await PG.as(c, { role: 'service_role' }, 'select public.zoe_admin_write($1, $2, $3::jsonb) as r', [id, 'restore_policy_service_0001',
+        JSON.stringify([{ k: 'set', p: ['zoew_restore_policy', 'shop'], v: { ...sqlPolicy, epoch: 4 } }])]);
+    expect((await events())[3]).toMatchObject({ actor_uid: null, actor_role: 'service_role', policy: { epoch: 4 } });
+    expect((await listed()).changedBy).toBe('service_role');
+    await sqlWrite('restore_policy_sqldelete_001', null);
+    rows = await events();
+    expect(rows).toHaveLength(5);
+    expect(rows[4]).toMatchObject({ previous_policy: { epoch: 4 }, policy: null });
+    expect(await listed(), 'policy ដែលលុប មិននៅក្នុងបញ្ជី (ZoeKeyGen បង្ហាញ «មិនទាន់កំណត់»)').toBeUndefined();
+    for (const who of [member, admin, { role: 'anon' }, { role: 'service_role' }]) {
+        expect(PG.denied(await PG.as(c, who, 'select count(*) from private.zoe_restore_policy_events')), JSON.stringify(who.role || 'user')).toBe(true);
+    }
+    expect((await c.query('select count(*)::int as n from private.zoe_restore_policy_events where tenant_id = $1', [id])).rows[0].n).toBe(5);
 });

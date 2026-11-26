@@ -5755,6 +5755,9 @@
     },
     "tools/audit-tools/zoew/tests/zto-list-money-cents.pg.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/backend-url-canonical.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

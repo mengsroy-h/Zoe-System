@@ -90,6 +90,40 @@ begin
 end
 $$;
 
+create table private.zoe_restore_policy_events (
+    id bigint generated always as identity primary key,
+    tenant_id uuid not null,
+    actor_uid uuid,
+    actor_role text not null,
+    previous_policy jsonb,
+    policy jsonb,
+    committed_at timestamptz not null default transaction_timestamp()
+);
+create index zoe_restore_policy_events_tenant_idx on private.zoe_restore_policy_events (tenant_id, id desc);
+alter table private.zoe_restore_policy_events enable row level security;
+
+create function private.zoe_restore_policy_event_v1() returns trigger
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+    previous_value jsonb := case when tg_op in ('UPDATE', 'DELETE') then old.value end;
+    next_value jsonb := case when tg_op in ('INSERT', 'UPDATE') then new.value end;
+begin
+    if previous_value is not distinct from next_value then
+        return null;
+    end if;
+    insert into private.zoe_restore_policy_events (tenant_id, actor_uid, actor_role, previous_policy, policy)
+    values (case when tg_op = 'DELETE' then old.tenant_id else new.tenant_id end, auth.uid(),
+        coalesce(nullif(auth.role(), ''), current_user::text), previous_value, next_value);
+    return null;
+end
+$$;
+
+create trigger zoe_restore_policy_event_write after insert or update on public.zoe_docs
+    for each row when (new.root = 'zoew_restore_policy') execute function private.zoe_restore_policy_event_v1();
+create trigger zoe_restore_policy_event_delete after delete on public.zoe_docs
+    for each row when (old.root = 'zoew_restore_policy') execute function private.zoe_restore_policy_event_v1();
+
 create function private.admin_restore_policies()
 returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -103,9 +137,17 @@ begin
             'mode', d.value -> 'mode', 'scope', d.value -> 'scope', 'branch', d.value -> 'branch', 'epoch', d.value -> 'epoch',
             'valid', private.zoe_restore_policy_ok_v1(d.value)
                 and right(d.value ->> 'scope', 37) = '#' || t.id::text
-                and (d.value ->> 'mode' = 'local' or d.value ->> 'branch' = t.branch_code)))
+                and (d.value ->> 'mode' = 'local' or d.value ->> 'branch' = t.branch_code),
+            'changedAt', floor(extract(epoch from e.committed_at) * 1000)::bigint,
+            'changedBy', case when e.actor_role is null then null when u.email is not null then u.email::text
+                when e.actor_role = 'service_role' then 'service_role' else 'SQL' end))
         from public.tenants t
         join public.zoe_docs d on d.tenant_id = t.id and d.root = 'zoew_restore_policy' and d.key = 'shop' and d.value is not null
+        left join lateral (
+            select ev.committed_at, ev.actor_uid, ev.actor_role from private.zoe_restore_policy_events ev
+            where ev.tenant_id = t.id order by ev.id desc limit 1
+        ) e on true
+        left join auth.users u on u.id = e.actor_uid
     ), '{}'::jsonb);
 end
 $$;
@@ -132,8 +174,10 @@ as $$
 $$;
 
 revoke all on function private.zoe_restore_scope_base_ok_v1(text),
-    private.zoe_admin_restore_policy_write_v1(uuid, text, text, text, bigint)
+    private.zoe_admin_restore_policy_write_v1(uuid, text, text, text, bigint),
+    private.zoe_restore_policy_event_v1()
     from public, anon, authenticated, service_role;
+revoke all on private.zoe_restore_policy_events from public, anon, authenticated, service_role;
 
 revoke all on function private.admin_create_tenant_v2(text, text, timestamptz, text, text),
     private.admin_set_restore_policy(uuid, text, text, bigint),

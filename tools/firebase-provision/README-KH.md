@@ -30,6 +30,7 @@ CLI បច្ចុប្បន្នប្រើ `chokidar` ដែលទទួ�
 | `deploy-rules.cmd` | ដំឡើង `firebase-database.rules.min.json` (ឯកសារ Publish ដែលដេរីវេពី `firebase-database.rules.json`) ទៅ **អតិថិជនទាំងអស់** ក្នុងពេលតែមួយ រួចវាស់ឡើងវិញ |
 | `node provision.js user …` | បន្ថែមបុគ្គលិក ឬកំណត់ពាក្យសម្ងាត់ថ្មី (`--reset`) |
 | `node provision.js verify …` | អាន settings/rules និងសាកសុវត្ថិភាព Project មួយ ឬទាំងអស់; sign-up probe អាចបង្កើតគណនីសាកល្បងបើ sign-up នៅបើក ហើយព្យាយាមលុបវាវិញ |
+| `node provision.js restore-policy …` | កំណត់របៀប 🔄 ស្តារ របស់អតិថិជន (`zoew_restore_policy/shop` ៖ ZTO Palm · ZTO Cookie · Sheet / គ្មាន ZTO) ដោយមិនសរសេរជាន់ការកែរបស់អ្នកផ្សេង រួចអានត្រឡប់មកវិញ |
 | `node provision.js show …` | បង្ហាញ config និង Setup Link ម្តងទៀត · ម៉ាស៊ីនដែលគ្មាន state របស់ Project នោះ ដាក់ `--branch <លេខសាខា>` ដើម្បីបង្ហាញធាតុ `FIREBASE_PROJECT_IDS` (គ្មានវា ➜ ការព្រមាន ជំនួសធាតុ) |
 | `node provision.js doctor` | ពិនិត្យឧបករណ៍ ៖ Node · `firebase-tools` · ការ Login |
 
@@ -111,6 +112,22 @@ deploy-rules.cmd
 ឧបករណ៍បដិសេធ `firebase-database.rules.min.json` ដែលចាស់ជាងប្រភព ឬធំលើស ២៥១ ៩០៤ បៃ ➜ រត់ generator ម្តងទៀត។
 តាម Console ៖ paste ខ្លឹមសារ `firebase-database.rules.min.json` ទាំងមូល ➜ Publish (⛔ កុំ paste `firebase-database.rules.json` ៖ ធំលើសដែន Console)។ Project មួយជាក់លាក់ ៖
 `node provision.js rules --project zoew-881859`។
+
+### កំណត់ការស្តាររបស់អតិថិជន (🔄 ស្តារ)
+
+App បើក 🔄 ស្តារ លុះត្រាតែ Database មាន `zoew_restore_policy/shop` ត្រឹមត្រូវ (App · ក្បួន Rules មិនអនុញ្ញាតឲ្យសរសេរវាទេ) ៖
+
+```bat
+node provision.js restore-policy --project zoew-881859 --mode palm --yes
+```
+
+- `--mode` ៖ `palm` (ZTO Palm) · `cookie` (ZTO Cookie) · `local` (Sheet / គ្មាន ZTO)
+- សាខាយកពី state របស់ Project (ឬ `--branch <លេខសាខា>` លើម៉ាស៊ីនដែលគ្មាន state) · `local` ➜ សាខាទទេ
+- `scope` = URL Database របស់ Project (ទម្រង់ origin) ➜ ដូច Config របស់ App និង Function
+- epoch កើន ១ រាល់ការប្តូរ · បើអ្នកផ្សេងកែក្នុងពេលជាមួយគ្នា ➜ មិនសរសេរអ្វីទេ ហើយប្រាប់ឲ្យរត់ម្តងទៀត
+- ការប្តូរនីមួយៗ (ពី ➜ ទៅ · ពេល) ត្រូវបានកត់ក្នុង state របស់ Project លើម៉ាស៊ីននេះ (`restorePolicyLog`)
+
+Netlify ក៏ត្រូវការ target របស់ Project នេះដែរ (មើល [`docs/zoew/ZTO-SETUP-KH.md`](../../docs/zoew/ZTO-SETUP-KH.md) «សិទ្ធិស្តារ Palm និង Cookie»)។
 
 ### អតិថិជនចាស់ (Project ដែលបង្កើតដោយដៃ)
 

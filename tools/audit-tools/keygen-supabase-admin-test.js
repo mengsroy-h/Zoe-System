@@ -97,7 +97,7 @@ const missing = REQUIRED_SB.filter((n) => SB_FN_NAMES.indexOf(n) === -1)
     .concat(HELPER_FNS.filter((n) => !decls.has(n))).concat(HELPER_VARS.filter((n) => !decls.has(n)))
     .concat(['SB_ADMIN_ERROR_TEXT', 'SB_BRANCH_CODE_RE', 'SB_TENANT_DAYS_MAX', 'SB_INVITE_VALID_HOURS', 'SB_RESET_VALID_HOURS'].filter((n) => !decls.has(n)));
 
-const ZOEW_FNS = ['jwtRole', 'supabaseKeyIsSecret', 'supabaseUrlIsAllowed', 'normalizeSupabaseConfig', 'decodeSetupPayload'];
+const ZOEW_FNS = ['jwtRole', 'supabaseKeyIsSecret', 'supabaseUrlIsAllowed', 'canonicalServerUrl', 'normalizeSupabaseConfig', 'decodeSetupPayload'];
 const zoewSources = ZOEW_FNS.map((n) => [n, sliceNested(zoewView, n)]);
 const zoewConfigKeys = (zoewView.match(/^[ \t]*const SB_CONFIG_KEYS = (\[[^\]\n]*\]);/m) || [])[1] || null;
 const zoewMissing = zoewSources.filter((x) => !x[1]).map((x) => x[0]).concat(zoewConfigKeys ? [] : ['SB_CONFIG_KEYS']);
@@ -180,19 +180,35 @@ function staticSeams() {
     ok('SB_TENANT_DAYS_MAX = ព្រំដែនថ្ងៃរបស់ admin_extend_tenant (1–' + (extendDays ? extendDays[2] : '?') + ')', !!extendDays
         && Number(extendDays[1]) === 1 && Number(extendDays[2]) === C.SB_TENANT_DAYS_MAX, { app: C.SB_TENANT_DAYS_MAX, sql: extendDays && extendDays.slice(1) });
 
-    const called = ['admin_create_tenant', 'admin_update_tenant', 'admin_extend_tenant', 'admin_issue_invite', 'admin_issue_reset_code', 'admin_remove_member'];
-    const usedInApp = called.filter((fn) => src.indexOf("'" + fn + "'") !== -1);
+    const called = ['admin_create_tenant_v2', 'admin_update_tenant', 'admin_extend_tenant', 'admin_issue_invite', 'admin_issue_reset_code', 'admin_remove_member',
+        'admin_set_restore_policy', 'admin_restore_policies'];
+    const usedInApp = called.filter((fn) => src.indexOf("'" + fn + "'") !== -1 || src.indexOf('/rpc/' + fn + "'") !== -1);
     ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ ZoeKeyGen ហៅ RPC admin_* ទាំង ' + called.length, usedInApp.length === called.length, usedInApp);
+    ok('ZoeKeyGen មិនហៅ admin_create_tenant ចាស់ទៀត (ហាងថ្មីតែងមាន policy ស្តារក្នុង transaction ដដែល)', src.indexOf("'admin_create_tenant'") === -1);
+    const reached = new Set(called);
+    for (const fn of called) for (const m of sqlFunctionBody(fn).matchAll(/private\.(admin_[a-z0-9_]+)\(/g)) reached.add(m[1]);
     // ⛔ លើកលែងតែមួយ ៖ `*-collision` បោះតែក្រោយកូដ ~១០០ bit ប៉ះគ្នា ៥ ដងជាប់ (មិនកើតក្នុងការអនុវត្ត) ➜ សារទូទៅ «Supabase បដិសេធ (…)» គ្រប់គ្រាន់
     const COLLISION_RE = /^[a-z]+-collision$/;
     const raised = new Set();
-    for (const fn of called) for (const m of sqlFunctionBody(fn).matchAll(/raise exception '([a-z-]+)'/g)) raised.add(m[1]);
+    for (const fn of reached) for (const m of sqlFunctionBody(fn).matchAll(/raise exception '([a-z-]+)'/g)) raised.add(m[1]);
+    for (const m of sqlFunctionBody('zoe_admin_restore_policy_write_v1').matchAll(/raise exception '([a-z-]+)'/g)) raised.add(m[1]);
     const texts = Object.keys(C.SB_ADMIN_ERROR_TEXT);
     const noText = [...raised].filter((code) => texts.indexOf(code) === -1 && !COLLISION_RE.test(code));
     ok('រាល់កូដដែល RPC admin_* បោះ មានអត្ថបទខ្មែរក្នុង SB_ADMIN_ERROR_TEXT (មិនរាយកូដឆៅដល់អ្នកលក់)', raised.size >= 8 && noText.length === 0,
         { raised: [...raised], noText });
     const deadText = texts.filter((code) => !raised.has(code));
     ok('ទិសផ្ទុយ ៖ SB_ADMIN_ERROR_TEXT គ្មានកូដងាប់ (កូដដែល RPC មិនដែលបោះ)', deadText.length === 0, deadText);
+    const sqlModes = (sqlFunctionBody('admin_set_restore_policy').match(/p_restore_mode not in \(([^)]+)\)/) || [])[1];
+    const createModes = (sqlFunctionBody('admin_create_tenant_v2').match(/p_restore_mode not in \(([^)]+)\)/) || [])[1];
+    const modeKeys = Object.keys(C.SB_RESTORE_MODES || {});
+    ok('SB_RESTORE_MODES = របៀបដែល admin_set_restore_policy និង admin_create_tenant_v2 ទទួល (ដូចគ្នាទាំងពីរ)', !!sqlModes && sqlModes === createModes
+        && JSON.stringify(sqlModes.split(',').map((x) => x.trim().replace(/'/g, '')).sort()) === JSON.stringify(modeKeys.slice().sort()), { sqlModes, createModes, modeKeys });
+    const options = [...html.matchAll(/<select id="sbTenantRestoreModeSelect">([\s\S]*?)<\/select>/g)].map((m) => [...m[1].matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)]);
+    const optionPairs = options.length === 1 ? options[0].map((m) => [m[1], m[2]]) : [];
+    ok('#sbTenantRestoreModeSelect ៖ ជម្រើសទទេដំបូង (ត្រូវជ្រើសខ្លួនឯង) + របៀបគ្រប់ និងស្លាកដូច SB_RESTORE_MODES', optionPairs.length === modeKeys.length + 1
+        && optionPairs[0][0] === '' && optionPairs.slice(1).every(([v, label]) => C.SB_RESTORE_MODES[v] === label), optionPairs);
+    const epochMax = (sqlFunctionBody('admin_set_restore_policy').match(/between 1 and (\d+)/) || [])[1];
+    ok('SB_RESTORE_EPOCH_MAX = ព្រំដែន epoch ដែល admin_set_restore_policy យល់ថាត្រឹមត្រូវ', !!epochMax && Number(epochMax) === C.SB_RESTORE_EPOCH_MAX, { sql: epochMax, app: C.SB_RESTORE_EPOCH_MAX });
 
     const Z = zoewMissing.length ? null : zoewApi();
     const jwt = (claims) => 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.sig';
@@ -448,6 +464,7 @@ async function behavior() {
         fake.addUser('clerk@admin.zoe.test', 'clerk-pass-123', clerkId);
         const PUB = 'sb_publishable_' + 'k'.repeat(32);
         const SERVICE = { role: 'service_role' };
+        const ADMIN = await H.sessionClaims(c, { role: 'authenticated', sub: adminId });
         // សួរ Server ដោយ token Admin ចាស់រហូតដល់ 401 (ការដក session ដោយ logout ប្រហែលមិនទាន់ចុះ) ឬអស់ពិដាន ➜ status ចុងក្រោយ
         const revokedStatus = async (token) => {
             let status = 0;
@@ -533,14 +550,26 @@ async function behavior() {
         K.set('sbTenantBranchInput', '881859');
         K.set('sbTenantDaysInput', '30');
         a = K.log.alerts.length;
+        const noModeCalls = K.rpcCalls('admin_create_tenant_v2');
+        await C.sbCreateTenant();
+        ok('មិនទាន់ជ្រើសរបៀបស្តារ ➜ alert restore-mode-invalid · គ្មាន RPC · គ្មានហាង', K.rpcCalls('admin_create_tenant_v2') === noModeCalls
+            && alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['restore-mode-invalid']
+            && (await c.query("select count(*)::int as n from public.tenants where branch_code = '881859'")).rows[0].n === 0, alertsSince(a));
+        K.set('sbTenantRestoreModeSelect', 'palm');
+        a = K.log.alerts.length;
         const t0 = Date.now();
         await C.sbCreateTenant();
         await drain();
         const tRow = (await c.query("select * from public.tenants where branch_code = '881859'")).rows[0];
         ok('ហាងចុះក្នុង DB ៖ ឈ្មោះ · សាខា · ផុតកំណត់ ≈ ឥឡូវ + ៣០ ថ្ងៃ', !!tRow && tRow.name === XSS && !tRow.revoked
             && Math.abs(tRow.expires_at.getTime() - (t0 + 30 * 86400000)) < 60000, tRow);
-        ok('toast ✅ · គ្មាន alert · វាលឈ្មោះ/សាខាសម្អាត', K.log.toasts.some((t) => /បានបង្កើតហាង/.test(t)) && alertsSince(a).length === 0
-            && el('sbTenantNameInput').value === '' && el('sbTenantBranchInput').value === '', alertsSince(a));
+        ok('toast ✅ · គ្មាន alert · វាលឈ្មោះ/សាខា/របៀបស្តារសម្អាត', K.log.toasts.some((t) => /បានបង្កើតហាង/.test(t)) && alertsSince(a).length === 0
+            && el('sbTenantNameInput').value === '' && el('sbTenantBranchInput').value === '' && el('sbTenantRestoreModeSelect').value === '', alertsSince(a));
+        const policyOf = async (id) => (await c.query("select value from public.zoe_docs where tenant_id = $1 and root = 'zoew_restore_policy' and key = 'shop'", [id])).rows[0]?.value ?? null;
+        const firstPolicy = tRow ? await policyOf(tRow.id) : null;
+        ok('ហាងថ្មីមាន policy ស្តារក្នុង DB ៖ palm · scope = URL Supabase របស់ ZoeKeyGen + # + id ហាង · branch = សាខាហាង · epoch 1',
+            !!firstPolicy && JSON.stringify(firstPolicy) === JSON.stringify({ v: 1, mode: 'palm', epoch: 1, scope: new URL(fake.url).origin + '#' + tRow.id, branch: '881859' }), firstPolicy);
+        ok('បញ្ជីហាងបង្ហាញការស្តារ «ZTO Palm» · title = ការកែចុងក្រោយ (ពេល · អ៊ីមែល Admin)', /<span class="badge badge-active" title="កែចុងក្រោយ [^"]+ · boss@admin\.zoe\.test">ZTO Palm<\/span>/.test(el('sbTenantListBody').innerHTML), el('sbTenantListBody').innerHTML.slice(0, 300));
         const firstCode = el('sbInviteCodeText').textContent;
         const inv1 = (await c.query('select i.*, private.invite_code_hash($1) = i.code_hash as match from public.tenant_invites i where i.tenant_id = $2', [firstCode, tRow && tRow.id])).rows;
         ok('កូដអញ្ជើញម្ចាស់ហាង ៖ ក្នុង DB (hash ត្រូវ) · role owner · ប្រើ ១ ដង · ផុត ≈ ' + C.SB_INVITE_VALID_HOURS + ' ម៉ោង',
@@ -554,8 +583,8 @@ async function behavior() {
         const label1 = el('sbInviteResultLabel').textContent;
         ok('ស្លាកកូដប្រើ textContent (ឈ្មោះហាងឆៅ ➜ មិនមែន HTML)', label1.indexOf(XSS) !== -1);
         let btns = rowButtons(listHtml);
-        ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ ជួរដេកមានប៊ូតុង ៤ (sb-lookup · sb-invite · sb-extend · sb-revoke) ចង id ហាងពិត',
-            btns.length === 4 && btns.every((b) => b.id === tRow.id) && btns.map((b) => b.action).sort().join() === 'sb-extend,sb-invite,sb-lookup,sb-revoke', btns);
+        ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ ជួរដេកមានប៊ូតុង ៥ (sb-lookup · sb-restore · sb-invite · sb-extend · sb-revoke) ចង id ហាងពិត',
+            btns.length === 5 && btns.every((b) => b.id === tRow.id) && btns.map((b) => b.action).sort().join() === 'sb-extend,sb-invite,sb-lookup,sb-restore,sb-revoke', btns);
         ok('ការចុចប៊ូតុងក្នុងបញ្ជីឆ្លង sbTenantAction(dataset.tenantId, dataset.action)',
             /getElementById\('sbTenantListBody'\)[\s\S]{0,400}sbTenantAction\(btn\.dataset\.tenantId, btn\.dataset\.action\)/.test(src));
 
@@ -645,7 +674,8 @@ async function behavior() {
         ok('បដិសេធ confirm ➜ គ្មាន RPC', K.rpcCalls('admin_issue_invite') === invCalls && K.log.confirms.length === confirmsBefore + 1);
 
         console.log('   · ការផ្ទៀងផ្ទាត់ · សាខាស្ទួន · ចុចពីរដង');
-        const createCalls = () => K.rpcCalls('admin_create_tenant');
+        const createCalls = () => K.rpcCalls('admin_create_tenant_v2');
+        K.set('sbTenantRestoreModeSelect', 'palm');
         for (const [label, nm, br, days] of [['សាខាមានដកឃ្លា', 'X', '88 18', '30'], ['ឈ្មោះ ១២១ តួ', 'ក'.repeat(121), '990001', '30'],
             ['ថ្ងៃ 0', 'X', '990001', '0'], ['ថ្ងៃ ' + (C.SB_TENANT_DAYS_MAX + 1), 'X', '990001', String(C.SB_TENANT_DAYS_MAX + 1)], ['ថ្ងៃ 1.5', 'X', '990001', '1.5']]) {
             K.set('sbTenantNameInput', nm); K.set('sbTenantBranchInput', br); K.set('sbTenantDaysInput', days);
@@ -662,11 +692,17 @@ async function behavior() {
             && alertsSince(a)[0].indexOf(C.SB_ADMIN_ERROR_TEXT['branch-taken']) !== -1 && K.log.toasts.length === toastsBefore
             && el('sbTenantBranchInput').value === '881859', alertsSince(a));
         K.set('sbTenantBranchInput', '770001');
+        K.set('sbTenantRestoreModeSelect', 'cookie');
         const before2 = createCalls();
         await Promise.all([C.sbCreateTenant(), C.sbCreateTenant()]);
         await drain();
         const n770 = (await c.query("select count(*)::int as n from public.tenants where branch_code = '770001'")).rows[0].n;
         ok('ចុចពីរដងជាប់គ្នា ➜ RPC ១ · ហាង ១', createCalls() === before2 + 1 && n770 === 1, { calls: createCalls() - before2, n770 });
+        const policy770 = await policyOf((await c.query("select id from public.tenants where branch_code = '770001'")).rows[0].id);
+        ok('ហាង Cookie ➜ policy mode cookie · branch 770001 · epoch 1', !!policy770 && policy770.mode === 'cookie' && policy770.branch === '770001' && policy770.epoch === 1, policy770);
+        const failedBranch = await H.as(c, ADMIN, 'select * from public.admin_create_tenant_v2($1, $2, now() + interval \'1 day\', $3, $4)', ['dup', '770001', 'palm', new URL(fake.url).origin]);
+        ok('សាខាស្ទួនតាម RPC ថ្មី ➜ branch-taken · មិនមានហាង ឬ policy ទី ២', !!failedBranch.error && failedBranch.error.message === 'branch-taken'
+            && (await c.query("select count(*)::int as n from public.tenants where name = 'dup'")).rows[0].n === 0, failedBranch.error);
         ok('ប៊ូតុងដោះក្រោយការងារចប់', el('sbCreateTenantBtn').disabled === false && el('sbAdminLoginBtn').disabled === false && C.sbAdminBusy === false);
 
         console.log('   · ពន្យារ · បិទ/បើក');
@@ -728,6 +764,111 @@ async function behavior() {
         await C.sbTenantAction(tid770, 'sb-unknown');
         ok('id ហាងមិនស្គាល់ · action មិនស្គាល់ ➜ គ្មាន RPC', updCalls() === u0);
 
+        console.log('   · ការស្តារ (admin_set_restore_policy · admin_restore_policies)');
+        const origin = new URL(fake.url).origin;
+        const setCalls = () => K.rpcCalls('admin_set_restore_policy');
+        await C.sbAdminRefresh();
+        let s0 = setCalls();
+        K.answers.prompt.push(null);
+        await C.sbTenantAction(tid770, 'sb-restore');
+        a = K.log.alerts.length;
+        for (const raw of ['abc', '0', '4', '1.5', '']) {
+            K.answers.prompt.push(raw);
+            await C.sbTenantAction(tid770, 'sb-restore');
+        }
+        ok('prompt បោះបង់ · លេខមិនត្រឹមត្រូវ («abc» · «0» · «4» · «1.5» · ទទេ) ➜ alert restore-mode-invalid · គ្មាន RPC', setCalls() === s0
+            && alertsSince(a).length === 5 && alertsSince(a).every((t) => t === C.SB_ADMIN_ERROR_TEXT['restore-mode-invalid']), alertsSince(a));
+        K.answers.prompt.push('3');
+        K.answers.confirm.push(false);
+        await C.sbTenantAction(tid770, 'sb-restore');
+        ok('បដិសេធ confirm ➜ គ្មាន RPC · policy មិនប្រែ', setCalls() === s0 && (await policyOf(tid770)).mode === 'cookie');
+        ok('prompt បង្ហាញរបៀបបច្ចុប្បន្ន «ZTO Cookie» · ការកែចុងក្រោយ និងជម្រើសទាំង ៣', /បច្ចុប្បន្ន ៖ ZTO Cookie\nកែចុងក្រោយ [^\n]+ · boss@admin\.zoe\.test/.test(K.log.prompts[K.log.prompts.length - 1])
+            && /1 = ZTO Palm\n2 = ZTO Cookie\n3 = Sheet \/ គ្មាន ZTO/.test(K.log.prompts[K.log.prompts.length - 1]), K.log.prompts[K.log.prompts.length - 1]);
+        K.answers.prompt.push('3');
+        K.answers.confirm.push(true);
+        await C.sbTenantAction(tid770, 'sb-restore');
+        const local770 = await policyOf(tid770);
+        ok('ប្ដូរទៅ «Sheet / គ្មាន ZTO» ➜ mode local · branch ទទេ · epoch 2 · scope ដដែល', !!local770 && local770.mode === 'local' && local770.branch === ''
+            && local770.epoch === 2 && local770.scope === origin + '#' + tid770, local770);
+        ok('បញ្ជីបង្ហាញ «Sheet / គ្មាន ZTO»', /<span class="badge badge-active" title="កែចុងក្រោយ [^"]+">Sheet \/ គ្មាន ZTO<\/span>/.test(el('sbTenantListBody').innerHTML));
+        const other = await H.as(c, ADMIN, 'select public.admin_set_restore_policy($1, $2, $3, $4) as r', [tid770, 'cookie', origin, 2]);
+        ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ ឧបករណ៍ផ្សេងប្ដូរទៅ cookie (epoch 3)', !!other.rows && other.rows[0].r.epoch === 3, other.error);
+        a = K.log.alerts.length;
+        K.answers.prompt.push('1');
+        K.answers.confirm.push(true);
+        await C.sbTenantAction(tid770, 'sb-restore');
+        const stale770 = await policyOf(tid770);
+        ok('cache ចាស់ (epoch 2) ➜ policy-changed · policy របស់ឧបករណ៍ផ្សេងមិនត្រូវសរសេរជាន់ · បញ្ជីធ្វើបច្ចុប្បន្នភាព', stale770.mode === 'cookie' && stale770.epoch === 3
+            && alertsSince(a).join().indexOf(C.SB_ADMIN_ERROR_TEXT['policy-changed']) !== -1 && !!C.sbPolicyCache[tid770] && C.sbPolicyCache[tid770].epoch === 3,
+            { stale770, alerts: alertsSince(a) });
+        K.answers.prompt.push('1');
+        K.answers.confirm.push(true);
+        await C.sbTenantAction(tid770, 'sb-restore');
+        const palm770 = await policyOf(tid770);
+        ok('ក្រោយ Refresh ➜ ប្ដូរទៅ Palm បាន (epoch 4 · branch = សាខាហាង)', palm770.mode === 'palm' && palm770.epoch === 4 && palm770.branch === '770001', palm770);
+        await c.query("update public.tenants set branch_code = '770002' where id = $1", [tid770]);
+        await C.sbAdminRefresh();
+        ok('ប្ដូរលេខសាខាហាង ➜ ការស្តារ «⚠️ សាខាមិនត្រូវ»', /badge-revoked"(?: title="[^"]*")?>⚠️ សាខាមិនត្រូវ</.test(el('sbTenantListBody').innerHTML));
+        K.answers.prompt.push('1');
+        K.answers.confirm.push(true);
+        await C.sbTenantAction(tid770, 'sb-restore');
+        const fixed770 = await policyOf(tid770);
+        ok('កំណត់ម្តងទៀត ➜ branch = សាខាថ្មី 770002 · epoch 5', fixed770.branch === '770002' && fixed770.epoch === 5 && fixed770.mode === 'palm', fixed770);
+        await c.query("update public.tenants set branch_code = '770001' where id = $1", [tid770]);
+        await C.sbAdminRefresh();
+        K.answers.prompt.push('1');
+        K.answers.confirm.push(true);
+        await C.sbTenantAction(tid770, 'sb-restore');
+        const legacy = await H.as(c, ADMIN, "select * from public.admin_create_tenant($1, $2, now() + interval '30 days')", ['ហាងចាស់', '550001']);
+        const tidLegacy = legacy.rows ? legacy.rows[0].id : null;
+        await C.sbAdminRefresh();
+        ok('ហាងដែលបង្កើតដោយ RPC ចាស់ (គ្មាន policy) ➜ «⚠️ មិនទាន់កំណត់»', !!tidLegacy && /badge-revoked" title="">⚠️ មិនទាន់កំណត់</.test(el('sbTenantListBody').innerHTML), legacy.error);
+        K.answers.prompt.push('2');
+        K.answers.confirm.push(true);
+        await C.sbTenantAction(tidLegacy, 'sb-restore');
+        const legacyPolicy = tidLegacy ? await policyOf(tidLegacy) : null;
+        ok('កំណត់ការស្តារហាងគ្មាន policy (epoch ដែលរំពឹង 0) ➜ cookie · epoch 1 · branch = សាខាហាង', !!legacyPolicy && legacyPolicy.mode === 'cookie'
+            && legacyPolicy.epoch === 1 && legacyPolicy.branch === '550001' && legacyPolicy.scope === origin + '#' + tidLegacy, legacyPolicy);
+        await H.as(c, SERVICE, 'select public.zoe_admin_write($1, $2, $3::jsonb) as r', [tidLegacy, 'restore_policy_foreign_scope1', JSON.stringify([{ k: 'set',
+            p: ['zoew_restore_policy', 'shop'], v: { v: 1, mode: 'cookie', scope: 'https://other-project.supabase.co#' + tidLegacy, branch: '550001', epoch: 2 } }])]);
+        await C.sbAdminRefresh();
+        ok('policy ដែល scope ជា project ផ្សេង ➜ «⚠️ URL មិនត្រូវ»', /badge-revoked"(?: title="[^"]*")?>⚠️ URL មិនត្រូវ</.test(el('sbTenantListBody').innerHTML));
+        K.answers.prompt.push('2');
+        K.answers.confirm.push(true);
+        await C.sbTenantAction(tidLegacy, 'sb-restore');
+        const rescoped = await policyOf(tidLegacy);
+        ok('កំណត់ម្តងទៀត ➜ scope = URL Supabase របស់ ZoeKeyGen · epoch 3', rescoped.scope === origin + '#' + tidLegacy && rescoped.epoch === 3, rescoped);
+        await c.query('revoke execute on function public.admin_restore_policies() from authenticated');
+        await C.sbAdminRefresh();
+        const readFailHtml = el('sbTenantListBody').innerHTML;
+        a = K.log.alerts.length;
+        s0 = setCalls();
+        await C.sbTenantAction(tid770, 'sb-restore');
+        await c.query('grant execute on function public.admin_restore_policies() to authenticated');
+        ok('⛔ អាន policy មិនបាន ➜ «⚠️ អានមិនបាន» (មិនមែន «មិនទាន់កំណត់») · ប្ដូរមិនបាន ➜ សារឲ្យ Refresh · គ្មាន RPC',
+            /badge-expired">⚠️ អានមិនបាន</.test(readFailHtml) && readFailHtml.indexOf('មិនទាន់កំណត់') === -1 && setCalls() === s0 && /Refresh/.test(alertsSince(a).join()),
+            { html: readFailHtml.slice(0, 300), alerts: alertsSince(a) });
+        fake.setRpcHook(({ fn, phase }) => fn === 'admin_restore_policies' && phase === 'before'
+            ? { status: 404, body: { code: 'PGRST202', message: 'Could not find the function public.admin_restore_policies', details: null, hint: null } } : null);
+        await C.sbAdminRefresh();
+        const missingHtml = el('sbTenantListBody').innerHTML;
+        a = K.log.alerts.length;
+        s0 = setCalls();
+        await C.sbTenantAction(tid770, 'sb-restore');
+        fake.setRpcHook(null);
+        ok('⛔ Supabase មិនទាន់មាន admin_restore_policies (PGRST202) ➜ «⚠️ អានមិនបាន» · ប្ដូរមិនបាន ➜ សារណែនាំ migration (មិនមែន Refresh ដែលមិនជួយ) · គ្មាន RPC',
+            /badge-expired">⚠️ អានមិនបាន</.test(missingHtml) && setCalls() === s0 && alertsSince(a).join() === C.SB_ADMIN_MISSING_RPC_TEXT,
+            { html: missingHtml.slice(0, 300), alerts: alertsSince(a) });
+        await C.sbAdminRefresh();
+        a = K.log.alerts.length;
+        const p0 = K.log.prompts.length;
+        K.answers.prompt.push(null);
+        await C.sbTenantAction(tid770, 'sb-restore');
+        ok('ទិសផ្ទុយ ៖ អាន policy បានវិញ ➜ ប្ដូរបើកវិញ (prompt បង្ហាញ · គ្មានសារ)', K.log.prompts.length === p0 + 1 && alertsSince(a).length === 0,
+            { prompts: K.log.prompts.length - p0, alerts: alertsSince(a) });
+        ok('Supabase គ្មាន RPC ថ្មី (migration មិនទាន់អនុវត្ត ➜ PGRST202) ➜ សារណែនាំ migration មិនមែនកូដឆៅ',
+            C.sbAdminErrorText({ ok: false, status: 404, body: { code: 'PGRST202', message: 'Could not find the function public.admin_create_tenant_v2' } }) === C.SB_ADMIN_MISSING_RPC_TEXT);
+
         console.log('   · កូដប្តូរពាក្យសម្ងាត់');
         const resetCalls = () => K.rpcCalls('admin_issue_reset_code');
         let r0 = resetCalls();
@@ -764,7 +905,7 @@ async function behavior() {
             { calls: resetCalls() - resetBefore, displayedReset });
         ok('ចម្លើយដល់ ➜ ដោះការងារ', C.sbAdminBusy === false);
 
-        for (const [action, rpc] of [['sb-invite', 'admin_issue_invite'], ['sb-extend', 'admin_extend_tenant'], ['sb-revoke', 'admin_update_tenant']]) {
+        for (const [action, rpc] of [['sb-invite', 'admin_issue_invite'], ['sb-extend', 'admin_extend_tenant'], ['sb-revoke', 'admin_update_tenant'], ['sb-restore', 'admin_set_restore_policy']]) {
             await C.sbAdminRefresh();
             const callsBefore = K.rpcCalls(rpc);
             const invitesBefore = (await c.query('select count(*)::int as n from public.tenant_invites where tenant_id = $1', [tid770])).rows[0].n;
@@ -800,11 +941,27 @@ async function behavior() {
         //    របស់ខ្លួន (`scope=local`) ⛔ មិនមែន scope លំនាំដើមរបស់ GoTrue (`global`) ដែលដក session ទាំងអស់របស់ Admin ➜ RPC បន្ទាប់លើ
         //    ផ្ទាំងទី ២ (ឧ. ចេញកូដអញ្ជើញក្រោយបង្កើតហាង) ធ្លាក់ 401 «ផុតកំណត់»
         const Ktab = buildKeygen();
-        Ktab.set('sbAdminUrlInput', fake.url); Ktab.set('sbAdminKeyInput', PUB); Ktab.set('sbAdminEmailInput', 'boss@admin.zoe.test'); Ktab.set('sbAdminPasswordInput', 'boss-pass-123');
+        const typedUrl = fake.url.replace(/^http:/, 'HTTP:') + '/';
+        Ktab.set('sbAdminUrlInput', typedUrl); Ktab.set('sbAdminKeyInput', PUB); Ktab.set('sbAdminEmailInput', 'boss@admin.zoe.test'); Ktab.set('sbAdminPasswordInput', 'boss-pass-123');
         await Ktab.ctx.sbAdminLogin();
         await drain();
         ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ Admin ដដែលចូលលើផ្ទាំងទី ២ (session ទី ២) · អានបញ្ជីបាន', !!Ktab.ctx.sbAdminSession && Ktab.ctx.sbTenantCache.length > 0
             && Ktab.ctx.sbAdminSession.token !== C.sbAdminSession.token);
+        if (!zoewMissing.length) {
+            const tabSession = Ktab.ctx.sbAdminSession;
+            Ktab.store.setItem(Ktab.ctx.SETUP_LINK_URL_KEY, 'https://zoew.example.app/');
+            const tabLink = Ktab.ctx.sbInviteSetupLink(tabSession, 'SYNTHETICCODE');
+            const tabParam = (/#setup=([^&]+)$/.exec(tabLink) || [])[1] || '';
+            let appScope = null;
+            try {
+                const tabDecoded = zoewApi().decodeSetupPayload(decodeURIComponent(tabParam));
+                appScope = zoewApi().normalizeSupabaseConfig({ supabaseUrl: tabDecoded.supabaseUrl, supabaseKey: tabDecoded.supabaseKey }).config.supabaseUrl + '#' + tid770;
+            } catch (e) { appScope = { error: e.message }; }
+            ok('⛔ URL ដែលវាយ «' + typedUrl + '» ➜ session · Setup Link · policy ប្រើ origin ដូចគ្នា ➜ scope ដែល ZoeW ផ្ទៀង = scope ក្នុង policy (មិនមែន 🔒 ដោយសារអក្សរធំ/«/»)',
+                tabSession.url === fake.url && appScope === Ktab.ctx.sbRestoreScopeBase(tabSession) + '#' + tid770
+                && JSON.parse(Ktab.store.getItem(Ktab.ctx.SB_ADMIN_CONFIG_KEY) || '{}').url === fake.url,
+                { session: tabSession.url, link: !!tabParam, appScope, policyScope: Ktab.ctx.sbRestoreScopeBase(tabSession) + '#' + tid770 });
+        }
         const oldToken = C.sbAdminSession.token;
         const f0 = K.log.fetches.length;
         C.sbAdminLogout();
@@ -835,7 +992,7 @@ async function behavior() {
         await drain();
         ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ ចូលម្តងទៀតបាន', panelOpen() && !!C.sbAdminSession);
         const midToken = C.sbAdminSession.token;
-        K.set('sbTenantNameInput', 'ហាងកណ្តាលទី'); K.set('sbTenantBranchInput', '660001'); K.set('sbTenantDaysInput', '30');
+        K.set('sbTenantNameInput', 'ហាងកណ្តាលទី'); K.set('sbTenantBranchInput', '660001'); K.set('sbTenantDaysInput', '30'); K.set('sbTenantRestoreModeSelect', 'palm');
         const invBeforeMid = K.rpcCalls('admin_issue_invite');
         K.gate();
         a = K.log.alerts.length;
@@ -848,7 +1005,7 @@ async function behavior() {
         K.open();
         await midCreate;
         await drain(12);
-        ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ RPC បង្កើតហាងកំពុងហោះពេលចាកចេញ', K.log.fetches[fCreate - 1] && /admin_create_tenant$/.test(K.log.fetches[fCreate - 1].url));
+        ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ RPC បង្កើតហាងកំពុងហោះពេលចាកចេញ', K.log.fetches[fCreate - 1] && /admin_create_tenant_v2$/.test(K.log.fetches[fCreate - 1].url));
         // ⛔ A504 ៖ ចាកចេញពី ZoeKeyGen (🚪 · Firebase ចេញ · តួនាទីបរាជ័យ ➜ showLoginModalWithPrefill) ដក session Supabase Admin លើ Server ដូច
         //    «🔒 ចាក់សោវគ្គ» និងការស្ងៀម ១៥ នាទី ⛔ មិនមែនត្រឹមសម្អាតសតិ (token ចាស់ដែលបានលួចចម្លងនៅមានសិទ្ធិ admin_* រហូត JWT ផុត)
         const logoutRevokes = K.log.fetches.slice(fCreate, fMid);

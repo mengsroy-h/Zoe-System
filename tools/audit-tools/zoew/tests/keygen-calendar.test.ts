@@ -14,12 +14,16 @@ const fs=require('node:fs'), vm=require('node:vm');
 const root=process.argv[1], probes=JSON.parse(process.argv[2]);
 const source=fs.readFileSync(root+'/ZoeKeyGen/app.js','utf8');
 const ast=require(root+'/ZoeW/node_modules/acorn').parse(source,{ecmaVersion:'latest'});
-const names=['seatSellerContext','seatSellerRow','requireLegacySeat','routeSecureSeatLifecycle','databaseUrlOf','isFirebaseDatabaseHost','fetchWithTimeout','seatMetaText','seatDeviceLabel','escapeHtml','renderKeyList','confirmExtendKey','renderNoticeList','sbTenantState','sbDeviceLabel','sbDevicesHtml','renderSbTenantList','renderSbInviteResult','sbIssueInvite'];
+const names=['seatSellerContext','seatSellerRow','requireLegacySeat','routeSecureSeatLifecycle','databaseUrlOf','isFirebaseDatabaseHost','fetchWithTimeout','seatMetaText','seatDeviceLabel','escapeHtml','renderKeyList','confirmExtendKey','renderNoticeList','sbTenantState','sbDeviceLabel','sbDevicesHtml','sbRestoreScopeBase','sbRestorePolicyOf','sbRestoreProblem','sbRestoreChangedText','sbRestoreHtml','renderSbTenantList','renderSbInviteResult','sbIssueInvite'];
 const pieces=names.map(name=>{
  const node=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);
  if(!node) throw Error('Missing actual source function: '+name);
  return source.slice(node.start,node.end);
-});
+}).concat(['SB_RESTORE_MODES'].map(name=>{
+ const node=ast.body.find(n=>n.type==='VariableDeclaration'&&n.declarations.length===1&&n.declarations[0].id.name===name);
+ if(!node) throw Error('Missing actual source constant: '+name);
+ return source.slice(node.start,node.end).replace(/^const /,'var ');
+}));
 function fixture(ms){
  const nodes={}, effects={toasts:[],writes:[],rpc:[]};
  const c={Date,Intl,console,Promise,Number,String,Math,Map,Set,JSON,Object,Array,isFinite,isNaN,URL,AbortController,setTimeout,clearTimeout,
@@ -36,6 +40,7 @@ function fixture(ms){
   seatReadFailed:false,APP_LABELS:{ZOE:'ZoeW',ALL:'ទាំងអស់'},extendTargetId:'SYNTHETICKEY123456789',
   NOTICE_KIND_LABELS:{notice:'ដំណឹង'},noticeReadFailed:false,noticeListCache:[{id:'synthetic',at:ms,kind:'notice',title:'ដំណឹង',body:''}],
   sbMemberCache:[],sbDeviceReadFailed:false,sbDeviceCache:[],sbTenantReadFailed:false,sbMemberReadFailed:false,sbAdminBusy:false,
+  sbPolicyCache:{'synthetic-tenant':{mode:'palm',scope:'https://synthetic.supabase.co#synthetic-tenant',branch:'SYN',epoch:1,valid:true,changedAt:ms,changedBy:'admin@synthetic.invalid'}},sbPolicyReadFailed:false,sbPolicyRpcMissing:false,sbAdminSession:{url:'https://synthetic.supabase.co'},
   sbTenantCache:[{id:'synthetic-tenant',name:'ហាង',branch_code:'SYN',expires_at:new Date(ms).toISOString()}],
   sbLastInvite:null,SB_INVITE_VALID_HOURS:24
  }; c.window=c;vm.createContext(c);vm.runInContext(pieces.join('\n'),c);
@@ -78,6 +83,9 @@ for (const zone of zones) describe('KeyGen ប្រតិទិនកម្ព�
     });
     for (const field of ['notice', 'invite']) it(field + ' បង្ហាញថ្ងៃ និងម៉ោងកម្ពុជា', () => {
         for (const row of result.out) expect(row[field]).toContain(stamp(row.ms));
+    });
+    it('ការកែការស្តារចុងក្រោយ (title ស្លាក «ការស្តារ») បង្ហាញថ្ងៃ និងម៉ោងកម្ពុជា', () => {
+        for (const row of result.out) expect(row.tenant).toContain('title="កែចុងក្រោយ ' + stamp(row.ms) + ' · admin@synthetic.invalid"');
     });
     it('ទិសផ្ទុយ៖ ការបង្ហាញមិនបម្លែង epoch ដែលសរសេរ ឬ RPC', () => {
         for (const row of result.out) {

@@ -287,6 +287,36 @@ async function readRules(databaseUrl) {
     return m.utils.streamToString(res.body);
 }
 
+const RESTORE_POLICY_PATH = '/zoew_restore_policy/shop.json';
+
+async function readRestorePolicy(databaseUrl) {
+    const res = await databaseClient(databaseUrl).request({
+        method: 'GET',
+        path: RESTORE_POLICY_PATH,
+        headers: { 'X-Firebase-ETag': 'true' },
+        resolveOnHTTPError: true,
+        timeout: REQUEST_TIMEOUT_MS
+    });
+    if (res.status !== 200) throw new Error('Could not read the restore policy (HTTP ' + res.status + ')');
+    const etag = res.response && res.response.headers ? res.response.headers.get('etag') : '';
+    if (!etag) throw new Error('The database answered the restore policy without an ETag');
+    return { value: res.body === undefined ? null : res.body, etag: etag };
+}
+
+async function writeRestorePolicy(databaseUrl, policy, etag) {
+    const res = await databaseClient(databaseUrl).request({
+        method: 'PUT',
+        path: RESTORE_POLICY_PATH,
+        body: policy,
+        headers: { 'if-match': etag },
+        resolveOnHTTPError: true,
+        timeout: REQUEST_TIMEOUT_MS
+    });
+    if (res.status === 412) return { changed: true };
+    if (res.status !== 200) throw new Error('Could not write the restore policy (HTTP ' + res.status + ')');
+    return { changed: false };
+}
+
 function identityAdmin() {
     const m = load();
     return client(m.api.identityOrigin());
@@ -489,6 +519,8 @@ module.exports = {
     instanceDetails,
     deployRules,
     readRules,
+    readRestorePolicy,
+    writeRestorePolicy,
     readAuthConfig,
     lockdownGaps,
     lockDownAuth,

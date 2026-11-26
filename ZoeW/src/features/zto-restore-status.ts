@@ -87,7 +87,9 @@ export async function requestRestoreAuthorization(item, operation: RestoreProofO
     const body = out.body;
     if (!out.res.ok || !body || typeof body !== 'object' || body.v !== 1 || body.success !== true) {
         throw new Error(body?.code === 'ZTO_RESTORE_SOURCE_CHANGED' ? 'RESTORE_GENERATION_HOLD'
-            : body?.code === 'ZTO_RESTORE_NOT_CONFIGURED' ? 'RESTORE_AUTHORITY_UNSET' : 'RESTORE_ZTO_UNCONFIRMED');
+            : body?.code === 'ZTO_RESTORE_NOT_CONFIGURED' ? 'RESTORE_AUTHORITY_UNSET'
+                : body?.code === 'ZTO_RESTORE_PROJECT_MISMATCH' ? 'RESTORE_PROJECT_MISMATCH'
+                    : body?.code === 'ZTO_RESTORE_POLICY_UNCONFIRMED' ? 'RESTORE_POLICY_UNSET' : 'RESTORE_ZTO_UNCONFIRMED');
     }
     if (body.kind === 'already_applied') return { kind: 'already_applied' };
     if (!['allow', 'deny', 'released'].includes(body.kind)) throw new Error('RESTORE_ZTO_UNCONFIRMED');

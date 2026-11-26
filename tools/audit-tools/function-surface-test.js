@@ -72,6 +72,51 @@ function parse(source, rel) {
     }
 }
 
+// ⛔ ការយោងពិតគឺ identifier ដែលអានតម្លៃ (reference) ⛔ មិនមែនឈ្មោះ property (`uiState.modalDisplay` · `{ modalDisplay: x }`)
+//    ដែលដូចឈ្មោះ function ដោយចៃដន្យ — ការរាប់ទាំងនោះធ្លាប់លាក់ function ងាប់។ ករណីលើកលែង ៖ member នៃ namespace របស់
+//    dynamic import ក្នុងគម្រោង (`import('./x').then((m) => m.f())` · `const ns = await import('./x'); ns.f()` ·
+//    `(await import('./x')).f()`) ជាការហៅពិត។
+function localImport(node) {
+    return !!node && node.type === 'ImportExpression' && node.source && node.source.type === 'Literal'
+        && typeof node.source.value === 'string' && node.source.value.startsWith('.');
+}
+
+function referenceFilter(ast) {
+    const namespaces = new Set();
+    walk(ast, (node) => {
+        if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed
+            && node.callee.property.name === 'then' && localImport(node.callee.object)) {
+            const fn = node.arguments[0];
+            if (fn && fn.params && fn.params[0] && fn.params[0].type === 'Identifier') namespaces.add(fn.params[0].name);
+        }
+        if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init
+            && node.init.type === 'AwaitExpression' && localImport(node.init.argument)) namespaces.add(node.id.name);
+    });
+    const notReferences = new Set();
+    walk(ast, (node) => {
+        if (node.type === 'MemberExpression' && !node.computed) {
+            const object = node.object;
+            const namespaceMember = object.type === 'Identifier' && namespaces.has(object.name)
+                || object.type === 'AwaitExpression' && localImport(object.argument);
+            if (!namespaceMember) notReferences.add(node.property);
+        }
+        if ((node.type === 'Property' && !node.shorthand || node.type === 'PropertyDefinition'
+            || node.type === 'MethodDefinition') && !node.computed) notReferences.add(node.key);
+    });
+    return notReferences;
+}
+
+// token stream (JSX text view · តួដើម/តួជំនួសនៃ override) ៖ រំលង token ក្រោយ `.`/`?.` និង key របស់ object (`{`/`,` name `:`)
+function referenceTokens(text) {
+    const tokens = [...acorn.tokenizer(text, { ecmaVersion: 'latest', sourceType: 'module' })];
+    return tokens.filter((t, i) => {
+        if (t.type.label !== 'name') return false;
+        const prev = tokens[i - 1] && tokens[i - 1].type.label;
+        const next = tokens[i + 1] && tokens[i + 1].type.label;
+        return !(prev === '.' || prev === '?.' || (prev === '{' || prev === ',') && next === ':');
+    }).map((t) => t.value);
+}
+
 function walk(node, visit, functionDepth) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(child => walk(child, visit, functionDepth)); return; }
@@ -104,6 +149,7 @@ for (const cfg of APPS) {
     const functionNodes = [];
     const declarations = [];
     const identifierCounts = new Map();
+    const notReferences = referenceFilter(ast);
     walk(ast, (node, depth) => {
         if (node.type === 'FunctionDeclaration'
             || node.type === 'FunctionExpression'
@@ -111,7 +157,7 @@ for (const cfg of APPS) {
         if (node.type === 'FunctionDeclaration' && node.id) {
             declarations.push({ name: node.id.name, top: depth === 0 });
         }
-        if (node.type === 'Identifier') {
+        if (node.type === 'Identifier' && !notReferences.has(node)) {
             identifierCounts.set(node.name, (identifierCounts.get(node.name) || 0) + 1);
         }
     });
@@ -150,9 +196,8 @@ for (const cfg of APPS) {
     if (componentsText) {
         const body = componentsText.replace(/^import [^\n]*;$/gm, '').replace(/^export \{[\s\S]*?\};$/gm, '');
         let jsxRefs = 0;
-        for (const t of acorn.tokenizer(body, { ecmaVersion: 'latest', sourceType: 'module' })) {
-            if (t.type.label !== 'name') continue;
-            identifierCounts.set(t.value, (identifierCounts.get(t.value) || 0) + 1);
+        for (const name of referenceTokens(body)) {
+            identifierCounts.set(name, (identifierCounts.get(name) || 0) + 1);
             jsxRefs++;
         }
         check(cfg.name + '៖ ជាន់អប្បបរមា ៖ រាប់ការយោងពី JSX (`components.js`) បាន', jsxRefs > 5000, jsxRefs);
@@ -163,10 +208,18 @@ for (const cfg of APPS) {
     const originalsText = read(cfg.name + '/view-originals.js');
     if (originalsText) {
         const body = originalsText.replace(/^(\s*)(async )?function [A-Za-z_$][\w$]*/gm, '$1$2function ');
-        for (const t of acorn.tokenizer(body, { ecmaVersion: 'latest', sourceType: 'module' })) {
-            if (t.type.label !== 'name') continue;
-            identifierCounts.set(t.value, (identifierCounts.get(t.value) || 0) + 1);
+        for (const name of referenceTokens(body)) identifierCounts.set(name, (identifierCounts.get(name) || 0) + 1);
+        // ⛔ តួ **ជំនួស** (`view-overrides.js`) រស់តែក្នុងទិដ្ឋភាព checker ៖ ការយោងរបស់វា (ឧ. `modalIsOpen` ជំនួសហៅ
+        //    `modalDisplay(id)`) មិនមែនការយោងក្នុងកូដ ship ➜ ដកចេញ បើអត់ function ដែលតែ override ហៅ មើលទៅរស់
+        const overridesText = read(cfg.name + '/view-overrides.js');
+        check(cfg.name + '៖ build-audit សរសេរតួជំនួសនៃ override (`view-overrides.js`) ដើម្បីដកការយោងដែលមិន ship',
+            overridesText.length > 0, overridesText.length);
+        let overrideRefs = 0;
+        for (const name of referenceTokens(overridesText.replace(/^(\s*)(async )?function [A-Za-z_$][\w$]*/gm, '$1$2function '))) {
+            identifierCounts.set(name, (identifierCounts.get(name) || 0) - 1);
+            overrideRefs++;
         }
+        check(cfg.name + '៖ ជាន់អប្បបរមា ៖ ដកការយោងពីតួជំនួស override បាន', overrideRefs >= 20, overrideRefs);
     }
 
     const topNames = new Set(top.map((item) => item.name));
@@ -290,6 +343,7 @@ for (const pageCfg of CLASSIC_PAGES) {
 }
 
 let helperFunctions = 0;
+let helperNamed = 0;
 let parsedHelpers = 0;
 for (const rel of SHIPPED_HELPERS) {
     const source = read(rel);
@@ -305,7 +359,32 @@ for (const rel of SHIPPED_HELPERS) {
             || node.type === 'FunctionExpression'
             || node.type === 'ArrowFunctionExpression') helperFunctions++;
     });
+    // ⛔ function ដែលមានឈ្មោះក្នុង helper ដែល ship (license-verify.js · error-reporting.js · sw.js · server) ត្រូវមានអ្នកហៅ ៖
+    //    checker ដែលស្រង់ function តាមឈ្មោះចូល `vm` មិនមែនអ្នកហៅក្នុងកូដ ship ទេ (`monotonicNow` ធ្លាប់រស់តែដោយសារវា)។
+    //    ចំណុចចូល ៖ export (ESM/CJS) · ឈ្មោះក្នុង string (trigger) · `doGet`/`doPost` និង function ឯកជនដែលបញ្ចប់ដោយ `_`
+//    (រត់ពី editor/trigger) របស់ Apps Script (`.gs`)។
+    const notReferences = referenceFilter(ast);
+    const counts = new Map();
+    const named = [];
+    const exported = new Set();
+    walk(ast, (node) => {
+        if (node.type === 'FunctionDeclaration' && node.id) { named.push(node.id); notReferences.add(node.id); }
+        if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init
+            && /^(Arrow)?Function(Expression)?$/.test(node.init.type)) { named.push(node.id); notReferences.add(node.id); }
+        if ((node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration') && node.declaration) {
+            const d = node.declaration;
+            if (d.id) exported.add(d.id.name);
+            (d.declarations || []).forEach((v) => { if (v.id && v.id.name) exported.add(v.id.name); });
+        }
+        if (node.type === 'Identifier' && !notReferences.has(node)) counts.set(node.name, (counts.get(node.name) || 0) + 1);
+    });
+    const entry = (name) => exported.has(name) || rel.endsWith('.gs') && (name === 'doGet' || name === 'doPost' || name.endsWith('_'))
+        || source.includes("'" + name + "'") || source.includes('"' + name + '"');
+    const orphans = named.filter((id) => !(counts.get(id.name) > 0) && !entry(id.name)).map((id) => id.name).sort();
+    helperNamed += named.length;
+    check(rel + '៖ function ដែលមានឈ្មោះទាំងអស់មានអ្នកហៅក្នុងកូដ ship', orphans.length === 0, orphans);
 }
+check('ជាន់អប្បបរមា ៖ function មានឈ្មោះក្នុង helper/server ដែលពិនិត្យ >= 300', helperNamed >= 300, helperNamed);
 check('shipped helper/server files parse បានទាំង ' + SHIPPED_HELPERS.length,
     parsedHelpers === SHIPPED_HELPERS.length, parsedHelpers);
 check('shipped helper/server function inventory មិនទទេ', helperFunctions >= 50, helperFunctions);

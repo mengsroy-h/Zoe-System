@@ -128,7 +128,7 @@ function build(serverRecord, opts) {
         }
         function verifySignatureAndScope(keyString) { return verifyKeyString(keyString); }
     `, ctx);
-    vm.runInContext(sliceFns(src, ['readClock', 'resetServerTime', 'clockElapsed', 'trustedClock', 'getTrustedServerNow', 'acceptServerTime', 'getServerNow', 'setServerTimeOffset', 'networkLooksDown', 'sharedRequest', 'fetchWithBodyTimeout', 'storageKey', 'loadLocalRecord', 'saveLocalRecord', 'clearLocalRecord', 'recordSeenMark', 'monotonicNow', 'getDeviceId', 'licenseSeatUrl', 'seatLimitOf', 'seatHolderOf', 'readSeat', 'claimSeat', 'checkOnline', 'syncServerTime', 'activate', 'getStatus'].concat(src.includes('function checkLocalStatus(') ? ['checkLocalStatus'] : [])), ctx);
+    vm.runInContext(sliceFns(src, ['readClock', 'resetServerTime', 'clockElapsed', 'trustedClock', 'getTrustedServerNow', 'acceptServerTime', 'getServerNow', 'setServerTimeOffset', 'networkLooksDown', 'sharedRequest', 'fetchWithBodyTimeout', 'storageKey', 'loadLocalRecord', 'saveLocalRecord', 'clearLocalRecord', 'recordSeenMark', 'getDeviceId', 'licenseSeatUrl', 'seatLimitOf', 'seatHolderOf', 'readSeat', 'claimSeat', 'checkOnline', 'syncServerTime', 'activate', 'getStatus'].concat(src.includes('function checkLocalStatus(') ? ['checkLocalStatus'] : [])), ctx);
     if (opts.serverTimeSynced !== false) vm.runInContext('setServerTimeOffset(0)', ctx);
     return { ctx, store, clock };
 }

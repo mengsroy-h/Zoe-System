@@ -69,10 +69,6 @@ export function modalIsMounted(id: string): boolean {
     return meta.has(id);
 }
 
-export function modalDisplay(id: string): ModalDisplay | undefined {
-    return uiState.modalDisplay[id];
-}
-
 export const MODAL_BASE_Z = 1000;
 
 export function noteModalStack(id: string, open: boolean): void {

@@ -88,7 +88,7 @@ const RECORD_KEY = 'zoe_license_activation_' + APP;
 const FNS = [
     'readClock', 'resetServerTime', 'clockElapsed', 'trustedClock', 'getTrustedServerNow', 'acceptServerTime', 'getServerNow', 'setServerTimeOffset', 'networkLooksDown', 'sharedRequest', 'fetchWithBodyTimeout',
     'storageKey', 'loadLocalRecord', 'saveLocalRecord', 'clearLocalRecord',
-    'recordSeenMark', 'monotonicNow',
+    'recordSeenMark',
     'getDeviceId', 'licenseSeatUrl', 'seatLimitOf', 'seatHolderOf', 'readSeat', 'claimSeat',
     'checkOnline', 'syncServerTime', 'activate', 'checkLocalStatus', 'getStatus',
     'cleanMetaText', 'setDeviceMeta', 'seatMetaSame', 'noteSeatMeta'

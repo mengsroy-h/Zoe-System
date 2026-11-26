@@ -144,11 +144,9 @@ rmSync(entry);
                 '        const close = el.getAttribute ? el.getAttribute(\'data-close\') : null;\n' +
                 '        return { close: close || undefined, noDismiss: !!(el.getAttribute && el.getAttribute(\'data-nodismiss\') === \'true\') };\n    }',
             modalIsMounted: 'function modalIsMounted(id) {\n        return !!document.getElementById(id);\n    }',
-            modalDisplay: 'function modalDisplay(id) {\n        const el = document.getElementById(id);\n' +
-                '        const d = el && el.style ? el.style.display : \'\';\n        return d === \'flex\' || d === \'none\' ? d : undefined;\n    }',
             setModalDisplay: 'function setModalDisplay(id, display) {\n        if (!id || !modalIsMounted(id)) return;\n        const el = document.getElementById(id);\n' +
                 '        el.style.display = display;\n    }',
-            modalIsOpen: 'function modalIsOpen(id) {\n        return modalDisplay(id) === \'flex\';\n    }'
+            modalIsOpen: 'function modalIsOpen(id) {\n        const el = document.getElementById(id);\n        return !!(el && el.style && el.style.display === \'flex\');\n    }'
         }
     };
     // ⛔ checker ជាច្រើនរក declaration តាម `\n<ចន្លោះ>function X(` (`app.js` ដើមមិនដែលចាប់ផ្តើមដោយ declaration) ➜ module ដំបូងរបស់
@@ -157,13 +155,18 @@ rmSync(entry);
     // ⛔ តួ **ដើម** នៃ function ដែល override ➜ `view-originals.js` ៖ ការយោងក្នុងតួនោះ (ឧ. `commitNow` ➜ `allStores()`)
     //    ជាការយោងពិតក្នុងកូដ ship ដែលទិដ្ឋភាពជំនួស ➜ `function-surface` រាប់វា (បើអត់ វារាយ function រស់ថា «ងាប់»)
     const originals = [];
+    // ⛔ តួ **ជំនួស** ➜ `view-overrides.js` ៖ ការយោងដែលមានតែក្នុងទិដ្ឋភាព checker ➜ `function-surface` ដកវាចេញ
+    const overrides = [];
     // ⛔ ព្រំដែន module ៖ `app.js` ដើមរៀបម៉ូឌុលជាប់គ្នាក្នុងឯកសារតែមួយ ➜ checker ខ្លះកាត់ «ម៉ូឌុល» តាមទីតាំងអក្សរ
     //    (ឧ. ម៉ូឌុលស្ថានភាព ZTO)។ ក្នុង App React ម៉ូឌុលជា **ឯកសារ** ➜ `audit-module-views.json` ផ្ទុកទិដ្ឋភាពក្នុងមួយឯកសារ
     const moduleViews = {};
     for (const rel of order) {
         const file = path.join(ROOT, rel);
         let view = moduleView(readFileSync(file, 'utf8'), file);
-        for (const [name, replacement] of Object.entries(VIEW_OVERRIDES[rel] || {})) view = overrideFunction(view, name, replacement, originals);
+        for (const [name, replacement] of Object.entries(VIEW_OVERRIDES[rel] || {})) {
+            view = overrideFunction(view, name, replacement, originals);
+            overrides.push(replacement);
+        }
         text += view;
         moduleViews[rel] = view;
         // ⛔ state ដើមជា `let` កម្រិតកំពូល (ដូច `app.js` ដើម) ភ្លាមក្រោយឃ្លាំង ➜ dependency របស់តម្លៃដំបូងប្រកាសរួច
@@ -178,6 +181,7 @@ rmSync(entry);
     if (selfRefs.length) throw new Error('build-audit ៖ ការប្តូរ `<ឃ្លាំង>.<វាល>` បង្កើតការប្រកាសដែលយោងខ្លួនឯង (TDZ ក្នុងទិដ្ឋភាព checker) ➜ ប្តូរឈ្មោះអថេរ local ក្នុងប្រភព ៖ ' + selfRefs.join(' · '));
     writeFileSync(appPath, text);
     writeFileSync(path.join(APP, 'view-originals.js'), originals.join('\n\n') + '\n');
+    writeFileSync(path.join(APP, 'view-overrides.js'), overrides.join('\n\n') + '\n');
     for (const rel of Object.keys(moduleViews)) {
         const v = moduleViews[rel].replace(/__APP_VERSION__/g, JSON.stringify(version)).replace(/__CACHE_VERSION__/g, JSON.stringify(cacheVersion)).replace(/__FCM_CONFIGURED__/g, 'false');
         moduleViews[rel] = aliasStateFields(v, stateGroups).text;
@@ -195,6 +199,7 @@ rmSync(entry);
  *    ឯកសារចាស់ ហើយរាយការណ៍ថាបៃតងលើអ្វីដែលមិន ship។ */
 const appJs = readFileSync(path.join(APP, 'app.js'));
 const viewOriginals = readFileSync(path.join(APP, 'view-originals.js'));
+const viewOverrides = readFileSync(path.join(APP, 'view-overrides.js'));
 const moduleViewsJson = readFileSync(path.join(APP, 'audit-module-views.json'));
 execFileSync(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', APP, '--emptyOutDir'], {
     cwd: ROOT,
@@ -203,6 +208,7 @@ execFileSync(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js')
 });
 writeFileSync(path.join(APP, 'app.js'), appJs);
 writeFileSync(path.join(APP, 'view-originals.js'), viewOriginals);
+writeFileSync(path.join(APP, 'view-overrides.js'), viewOverrides);
 writeFileSync(path.join(APP, 'audit-module-views.json'), moduleViewsJson);
 
 /*

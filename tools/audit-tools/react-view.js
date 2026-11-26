@@ -279,7 +279,7 @@ const REACT_HELPERS = [
     'activeElementIsTextField', 'activeElementIsInModal', 'blurActiveElement',
     'rectOfElement', 'elementSize', 'setScrollTop', 'setElementScrollTop', 'scrollChildIntoView',
     'animateElement', 'videoElement',
-    'registerModalMeta', 'unregisterModalMeta', 'modalMeta', 'modalIsMounted', 'modalDisplay', 'setModalDisplay',
+    'registerModalMeta', 'unregisterModalMeta', 'modalMeta', 'modalIsMounted', 'setModalDisplay',
     'modalIsOpen', 'openModalIds',
     'domText', 'parseParcelNumber',
     'commitNow', 'renderNow',

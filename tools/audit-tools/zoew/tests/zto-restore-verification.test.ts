@@ -80,7 +80,7 @@ afterEach(() => {
 it('policy epoch 9007199254740991 មិនមានសុពលភាព ហើយមិនអនុញ្ញាត HTTP ឬ claim', async () => {
     fixture.set('zoew_restore_policy/shop', { v: 1, mode: 'cookie', scope: liveShopScope(), branch: '12345', epoch: 9007199254740991 });
     installProvider(vi.fn(() => { throw new Error('invalid epoch must stop before transport'); }));
-    await expect(verify(source())).rejects.toThrow('RESTORE_SHOP_MODE_UNSYNCED');
+    await expect(verify(source())).rejects.toThrow('RESTORE_POLICY_UNSET');
     expect(fetch).not.toHaveBeenCalled();
     expect(fixture.get('zoew_recently_deleted_cod_dod/restore_source')).not.toHaveProperty('restoreClaim');
     expect(grant()).toBeNull();

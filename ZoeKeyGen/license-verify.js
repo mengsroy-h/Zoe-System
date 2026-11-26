@@ -710,12 +710,6 @@
         return (record && typeof record.seenMax === 'number' && record.seenMax > 0) ? record.seenMax : 0;
     }
 
-    function monotonicNow(record) {
-        const raw = getServerNow();
-        const mark = recordSeenMark(record);
-        return raw > mark ? raw : mark;
-    }
-
 
     const statusInFlight = new Map();
 

@@ -104,6 +104,7 @@ export const restoreRecoveryHolds = new Set<string>();
 export const RESTORE_ZTO_NEEDS_LOOKUP_TEXT = '⚠️ ហាងនេះប្រើ ZTO ៖ ស្តារពីឧបករណ៍ដែលភ្ជាប់ ZTO Lookup ដើម្បីផ្ទៀងស្ថានភាព Sign មុន។';
 export const RESTORE_ZTO_UNCONFIRMED_TEXT = '⚠️ ZTO មិនអាចបញ្ជាក់ថាកញ្ចប់នេះមិនទាន់ Sign (ឧ. កញ្ចប់សាខាផ្សេង ឬ Function មិនទាន់កំណត់ស្ថានភាព Sign) — មិនស្តារដើម្បីការពារប្រាក់។';
 export const RESTORE_SHOP_MODE_UNSYNCED_TEXT = '⏳ ការកំណត់ ZTO របស់ហាងមិនទាន់ Sync — សូមរង់ចាំបន្តិច ហើយស្តារម្តងទៀត។';
+export const RESTORE_POLICY_UNSET_TEXT = '🔒 ហាងនេះមិនទាន់មានការកំណត់ស្តារ (zoew_restore_policy) ត្រឹមត្រូវ — ការរង់ចាំមិនជួយទេ។ សូមឱ្យអ្នកគ្រប់គ្រងកំណត់វាជាមុន; កញ្ចប់នៅក្នុងធុងសំរាម មិនប៉ះប្រាក់។';
 export function restoreLostCodesText(codes) {
     return '✅ បានស្តាររួច · Barcode ' + codes.length + ' (' + codes.slice(0, 5).join(', ') + (codes.length > 5 ? ' …' : '') + ') បានចេញពីជួរអតិថិជនមុនការស្តារចប់ ហើយមិនដាក់ចូលម្តងទៀតទេ។';
 }
@@ -857,6 +858,11 @@ export async function executeRestoreItem() {
         }
         if (error && error.message === 'RESTORE_SHOP_MODE_UNSYNCED') {
             showToast(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
+            openRecentlyDeletedModal();
+            return;
+        }
+        if (error && error.message === 'RESTORE_POLICY_UNSET') {
+            showToast(RESTORE_POLICY_UNSET_TEXT);
             openRecentlyDeletedModal();
             return;
         }

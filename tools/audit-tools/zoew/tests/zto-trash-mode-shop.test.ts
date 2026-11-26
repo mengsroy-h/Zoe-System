@@ -10,7 +10,7 @@ import { DB_LISTENER_KEY_DELETED, dbListenerFailedPaths, dbListenerPendingPaths 
 import { cleanupInFlight, claimAndCleanupItem, resumeInterruptedCleanups, runAutomaticCleanupRules } from '../../../../ZoeW/src/domain/cleanup';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { getShopZtoTrashMode, refreshZtoTrashModeMark, storeLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
-import { RESTORE_CLAIM_FUTURE_MS, RESTORE_CLAIM_LEASE_MS, executeRestoreItem, RESTORE_POLICY_UNSET_TEXT, RESTORE_SHOP_MODE_UNSYNCED_TEXT, RESTORE_ZTO_NEEDS_LOOKUP_TEXT, activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { RESTORE_AUTHORITY_UNSET_TEXT, RESTORE_CLAIM_FUTURE_MS, RESTORE_CLAIM_LEASE_MS, executeRestoreItem, RESTORE_POLICY_UNSET_TEXT, RESTORE_SHOP_MODE_UNSYNCED_TEXT, RESTORE_ZTO_NEEDS_LOOKUP_TEXT, RESTORE_ZTO_UNCONFIRMED_TEXT, activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { trashRestoreBlockOf } from '../../../../ZoeW/src/features/zto-final-marks';
 import { ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 import {
@@ -459,6 +459,28 @@ describe('a device without ZTO Lookup in a ZTO shop', () => {
         expect(at(`${T}/${item.id}`)).toBeNull();
         expect(at(`${H}/${request.targetId}`).barcodes).toEqual([expect.objectContaining({ code, isDeducted: false })]);
         expect(at(`${H}/${request.targetId}`).restoreAttestationId).toBeUndefined();
+        expect({ daily: store[D], monthly: store[M] }).toEqual(money);
+    });
+
+    it('restore Function without its attestor secret ➜ the admin text, nothing restored, money untouched', async () => {
+        deviceLookup(COOKIE_URL);
+        firebaseState.fb.getIdTokenResult = vi.fn(async () => ({ token: 'tok' })) as any;
+        shopMarker({ cookie: getServerNow() - HOUR });
+        put('zoew_restore_policy/shop', { v: 1, mode: 'cookie', scope: 'https://shop.firebaseio.com', branch: '881859', epoch: 1 });
+        const item = { ...closedItem('cookie_unset', 'COOKIE002'), isClosed: false, deletedAt: getServerNow() - HOUR,
+            trashReason: 'delete', trashMode: 'cookie', isFromDeletion: true };
+        item.barcodes[0].isClosed = false;
+        store[T][item.id] = clone(item); dataState.deletedItems = [clone(item)];
+        const money = { daily: clone(store[D]), monthly: clone(store[M]) };
+        const read = cleanupServerRead(at);
+        vi.stubGlobal('fetch', vi.fn((url: any, options: any) => new URL(String(url)).pathname === '/.netlify/functions/zto-restore-proof'
+            ? Promise.resolve(Response.json({ v: 1, success: false, code: 'ZTO_RESTORE_NOT_CONFIGURED' }, { status: 503 })) : read(url, options)));
+        uiState.pendingRestoreId = item.id; await executeRestoreItem();
+        expect(toasts()).toContain(RESTORE_AUTHORITY_UNSET_TEXT);
+        expect(toasts()).not.toContain(RESTORE_ZTO_UNCONFIRMED_TEXT);
+        expect(at(`${T}/${item.id}`)).toMatchObject({ trashReason: 'delete', trashMode: 'cookie' });
+        expect(at(`${T}/${item.id}`).restoreAttestationId).toBeUndefined();
+        expect(Object.values(store[H])).toEqual([]);
         expect({ daily: store[D], monthly: store[M] }).toEqual(money);
     });
 

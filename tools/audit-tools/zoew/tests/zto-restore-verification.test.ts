@@ -77,6 +77,29 @@ afterEach(() => {
     vi.unstubAllEnvs();
 });
 
+it('Function ស្តារពិតដែលគ្មាន secret attestor ➜ RESTORE_AUTHORITY_UNSET (មិនមែន «ZTO មិនអាចបញ្ជាក់») · គ្មានការអាន ZTO · គ្មាន grant', async () => {
+    const real = req('../../../../ZoeW/netlify/functions/_shared/zto-restore-proof.cjs');
+    const unconfigured = real.createRestoreProofHandler({ env: {}, firebaseBackend: null,
+        lookup: async () => { throw new Error('ZTO lookup must not run without restore authority'); } });
+    const claims = Buffer.from(JSON.stringify({ iss: 'https://shop.supabase.co/auth/v1', role: 'authenticated' })).toString('base64url');
+    firebaseState.fb.getIdTokenResult = (async () => ({ token: 'eyJhbGciOiJIUzI1NiJ9.' + claims + '.c2lnbmF0dXJl' })) as any;
+    const provider = vi.fn(async (_input: any, _init: any): Promise<Response> => { throw new Error('ZTO must not be read'); });
+    const answers: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init: any) => {
+        if (new URL(String(input)).pathname.endsWith('/zto-restore-proof')) {
+            const response = await unconfigured(new Request(String(input), init));
+            answers.push({ status: response.status, body: await response.clone().json() });
+            return response;
+        }
+        return provider(input, init);
+    }));
+    await expect(verify(source())).rejects.toThrow('RESTORE_AUTHORITY_UNSET');
+    expect(answers, 'the real handler answered its own not-configured code').toEqual([{ status: 503, body: { v: 1, success: false, code: 'ZTO_RESTORE_NOT_CONFIGURED' } }]);
+    expect(provider).not.toHaveBeenCalled();
+    expect(grant()).toBeNull();
+    expect(fixture.get('zoew_recently_deleted_cod_dod/restore_source')).not.toHaveProperty('restoreAttestationId');
+});
+
 it('policy epoch 9007199254740991 មិនមានសុពលភាព ហើយមិនអនុញ្ញាត HTTP ឬ claim', async () => {
     fixture.set('zoew_restore_policy/shop', { v: 1, mode: 'cookie', scope: liveShopScope(), branch: '12345', epoch: 9007199254740991 });
     installProvider(vi.fn(() => { throw new Error('invalid epoch must stop before transport'); }));

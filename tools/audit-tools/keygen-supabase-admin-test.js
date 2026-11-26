@@ -848,7 +848,24 @@ async function behavior() {
         ok('⛔ អាន policy មិនបាន ➜ «⚠️ អានមិនបាន» (មិនមែន «មិនទាន់កំណត់») · ប្ដូរមិនបាន ➜ សារឲ្យ Refresh · គ្មាន RPC',
             /badge-expired">⚠️ អានមិនបាន</.test(readFailHtml) && readFailHtml.indexOf('មិនទាន់កំណត់') === -1 && setCalls() === s0 && /Refresh/.test(alertsSince(a).join()),
             { html: readFailHtml.slice(0, 300), alerts: alertsSince(a) });
+        fake.setRpcHook(({ fn, phase }) => fn === 'admin_restore_policies' && phase === 'before'
+            ? { status: 404, body: { code: 'PGRST202', message: 'Could not find the function public.admin_restore_policies', details: null, hint: null } } : null);
         await C.sbAdminRefresh();
+        const missingHtml = el('sbTenantListBody').innerHTML;
+        a = K.log.alerts.length;
+        s0 = setCalls();
+        await C.sbTenantAction(tid770, 'sb-restore');
+        fake.setRpcHook(null);
+        ok('⛔ Supabase មិនទាន់មាន admin_restore_policies (PGRST202) ➜ «⚠️ អានមិនបាន» · ប្ដូរមិនបាន ➜ សារណែនាំ migration (មិនមែន Refresh ដែលមិនជួយ) · គ្មាន RPC',
+            /badge-expired">⚠️ អានមិនបាន</.test(missingHtml) && setCalls() === s0 && alertsSince(a).join() === C.SB_ADMIN_MISSING_RPC_TEXT,
+            { html: missingHtml.slice(0, 300), alerts: alertsSince(a) });
+        await C.sbAdminRefresh();
+        a = K.log.alerts.length;
+        const p0 = K.log.prompts.length;
+        K.answers.prompt.push(null);
+        await C.sbTenantAction(tid770, 'sb-restore');
+        ok('ទិសផ្ទុយ ៖ អាន policy បានវិញ ➜ ប្ដូរបើកវិញ (prompt បង្ហាញ · គ្មានសារ)', K.log.prompts.length === p0 + 1 && alertsSince(a).length === 0,
+            { prompts: K.log.prompts.length - p0, alerts: alertsSince(a) });
         ok('Supabase គ្មាន RPC ថ្មី (migration មិនទាន់អនុវត្ត ➜ PGRST202) ➜ សារណែនាំ migration មិនមែនកូដឆៅ',
             C.sbAdminErrorText({ ok: false, status: 404, body: { code: 'PGRST202', message: 'Could not find the function public.admin_create_tenant_v2' } }) === C.SB_ADMIN_MISSING_RPC_TEXT);
 
@@ -924,11 +941,27 @@ async function behavior() {
         //    របស់ខ្លួន (`scope=local`) ⛔ មិនមែន scope លំនាំដើមរបស់ GoTrue (`global`) ដែលដក session ទាំងអស់របស់ Admin ➜ RPC បន្ទាប់លើ
         //    ផ្ទាំងទី ២ (ឧ. ចេញកូដអញ្ជើញក្រោយបង្កើតហាង) ធ្លាក់ 401 «ផុតកំណត់»
         const Ktab = buildKeygen();
-        Ktab.set('sbAdminUrlInput', fake.url); Ktab.set('sbAdminKeyInput', PUB); Ktab.set('sbAdminEmailInput', 'boss@admin.zoe.test'); Ktab.set('sbAdminPasswordInput', 'boss-pass-123');
+        const typedUrl = fake.url.replace(/^http:/, 'HTTP:') + '/';
+        Ktab.set('sbAdminUrlInput', typedUrl); Ktab.set('sbAdminKeyInput', PUB); Ktab.set('sbAdminEmailInput', 'boss@admin.zoe.test'); Ktab.set('sbAdminPasswordInput', 'boss-pass-123');
         await Ktab.ctx.sbAdminLogin();
         await drain();
         ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ Admin ដដែលចូលលើផ្ទាំងទី ២ (session ទី ២) · អានបញ្ជីបាន', !!Ktab.ctx.sbAdminSession && Ktab.ctx.sbTenantCache.length > 0
             && Ktab.ctx.sbAdminSession.token !== C.sbAdminSession.token);
+        if (!zoewMissing.length) {
+            const tabSession = Ktab.ctx.sbAdminSession;
+            Ktab.store.setItem(Ktab.ctx.SETUP_LINK_URL_KEY, 'https://zoew.example.app/');
+            const tabLink = Ktab.ctx.sbInviteSetupLink(tabSession, 'SYNTHETICCODE');
+            const tabParam = (/#setup=([^&]+)$/.exec(tabLink) || [])[1] || '';
+            let appScope = null;
+            try {
+                const tabDecoded = zoewApi().decodeSetupPayload(decodeURIComponent(tabParam));
+                appScope = zoewApi().normalizeSupabaseConfig({ supabaseUrl: tabDecoded.supabaseUrl, supabaseKey: tabDecoded.supabaseKey }).config.supabaseUrl + '#' + tid770;
+            } catch (e) { appScope = { error: e.message }; }
+            ok('⛔ URL ដែលវាយ «' + typedUrl + '» ➜ session · Setup Link · policy ប្រើ origin ដូចគ្នា ➜ scope ដែល ZoeW ផ្ទៀង = scope ក្នុង policy (មិនមែន 🔒 ដោយសារអក្សរធំ/«/»)',
+                tabSession.url === fake.url && appScope === Ktab.ctx.sbRestoreScopeBase(tabSession) + '#' + tid770
+                && JSON.parse(Ktab.store.getItem(Ktab.ctx.SB_ADMIN_CONFIG_KEY) || '{}').url === fake.url,
+                { session: tabSession.url, link: !!tabParam, appScope, policyScope: Ktab.ctx.sbRestoreScopeBase(tabSession) + '#' + tid770 });
+        }
         const oldToken = C.sbAdminSession.token;
         const f0 = K.log.fetches.length;
         C.sbAdminLogout();

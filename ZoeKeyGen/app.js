@@ -4616,6 +4616,7 @@ let sbMemberReadFailed = false;
 let sbTenantReadFailed = false;
 let sbPolicyCache = {};
 let sbPolicyReadFailed = false;
+let sbPolicyRpcMissing = false;
 let sbLastInvite = null;
 let sbLastResetCode = '';
 
@@ -4730,13 +4731,14 @@ async function sbAdminLogin(event) {
     if (sbAdminBusy) return;
     const operation = captureSensitiveSession(true);
     if (!operation) { alert('សូមចូលប្រព័ន្ធសិន!'); return; }
-    const url = sbInputValue('sbAdminUrlInput').replace(/\/+$/, '');
+    const typedUrl = sbInputValue('sbAdminUrlInput').replace(/\/+$/, '');
     const key = sbInputValue('sbAdminKeyInput');
     const email = sbInputValue('sbAdminEmailInput').toLowerCase();
     const passEl = document.getElementById('sbAdminPasswordInput');
     const password = passEl ? String(passEl.value || '') : '';
-    const problem = sbAdminConfigProblem(url, key);
+    const problem = sbAdminConfigProblem(typedUrl, key);
     if (problem) { alert(problem); return; }
+    const url = new URL(typedUrl).origin;
     if (!email || !password) { alert('សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់ Admin របស់ Supabase!'); return; }
     safeStoreSet(appLocalStore, SB_ADMIN_CONFIG_KEY, JSON.stringify({ url: url, key: key, email: email }));
     const generation = ++sbAdminGeneration;
@@ -4798,6 +4800,7 @@ function sbAdminReset(expired) {
     sbTenantReadFailed = false;
     sbPolicyCache = {};
     sbPolicyReadFailed = false;
+    sbPolicyRpcMissing = false;
     sbLastInvite = null;
     sbLastResetCode = '';
     renderSbLookupTargets();
@@ -4888,6 +4891,7 @@ async function sbAdminRefresh() {
     sbDeviceReadFailed = !deviceRows;
     const policyMap = policies && policies.ok && policies.body && typeof policies.body === 'object' && !Array.isArray(policies.body) ? policies.body : null;
     sbPolicyReadFailed = !policyMap;
+    sbPolicyRpcMissing = !policyMap && !!policies && !!policies.body && policies.body.code === 'PGRST202';
     sbPolicyCache = policyMap || {};
     sbTenantCache = tenantRows || [];
     sbMemberCache = memberRows || [];
@@ -5182,7 +5186,7 @@ async function sbTenantAction(tenantId, action) {
         if (!confirm((tenant.revoked ? 'បើកហាង «' : 'បិទហាង «') + tenant.name + '» វិញ?' + (tenant.revoked ? '' : '\n\nគណនីទាំងអស់របស់ហាងនេះនឹងចាកចេញ ហើយចូលមិនបានទៀត។'))) return;
         args = { p_tenant_id: tenant.id, p_revoked: !tenant.revoked };
     } else if (action === 'sb-restore') {
-        if (sbPolicyReadFailed) { alert('អានការកំណត់ស្តារមិនបាន — សូមចុច 🔄 Refresh មុនកែ!'); return; }
+        if (sbPolicyReadFailed) { alert(sbPolicyRpcMissing ? SB_ADMIN_MISSING_RPC_TEXT : 'អានការកំណត់ស្តារមិនបាន — សូមចុច 🔄 Refresh មុនកែ!'); return; }
         const scope = sbRestoreScopeBase(session);
         if (!scope) { alert(SB_ADMIN_ERROR_TEXT['restore-scope-invalid']); return; }
         const current = sbRestorePolicyOf(tenant.id);

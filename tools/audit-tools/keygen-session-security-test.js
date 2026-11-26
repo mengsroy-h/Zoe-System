@@ -469,6 +469,7 @@ function listRefreshFixture(kind) {
         var sbDeviceReadFailed = false;
         var sbPolicyCache = {};
         var sbPolicyReadFailed = false;
+        var sbPolicyRpcMissing = false;
     `, ctx);
     vm.runInContext(realLicenseAppCodeDecl(src) + '\n' + realDecl('LICENSE_SEAT_SLOT_NAMES') + '\n' + realDecl('LICENSE_SEAT_MAX'), ctx);
     vm.runInContext(slice(['seatLimitOf', 'seatMetaText', 'seatMetaOf', 'seatDevicesOf', 'refreshKeyList', 'sbAdminRows', 'sbAdminRefresh']), ctx);

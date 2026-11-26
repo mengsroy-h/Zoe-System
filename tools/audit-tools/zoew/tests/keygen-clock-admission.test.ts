@@ -52,7 +52,7 @@ function keygen(h){
     openSecureKeySetup:async id=>{c.__effects.setupOpened=id;},
     hasUncopiedKeypair:()=>false,lockKeygenSession(){},logoutApp(){c.__effects.logout++;},sbAdminReset(){},sbAdminRevoke(){}
   });
-  const names=['RELEASE_PENDING_TEXT','serverTimeOffsetMs','serverTimeSynced','serverTimeSyncWaiters','infoListenerGeneration','INFO_LISTENER_KEY_CONNECTED','INFO_LISTENER_KEY_OFFSET','infoListenerFailedPaths','LICENSE_APP_CODE','LICENSE_SEAT_SLOT_NAMES','LICENSE_SEAT_MAX','signingPrivateKeyJwk','signingKeyLastUseAt','SIGNING_KEY_IDLE_MS','isGeneratingKey','generateKeyOwner','lastGeneratedKey','KEYGEN_IDLE_LOGOUT_MS','keygenLastActivityAt','SB_TENANT_DAYS_MAX','SB_BRANCH_CODE_RE','SB_ADMIN_IDLE_MS','sbAdminBusy','sbAdminGeneration','sbAdminLastUseAt'];
+  const names=['RELEASE_PENDING_TEXT','serverTimeOffsetMs','serverTimeSynced','serverTimeSyncWaiters','infoListenerGeneration','INFO_LISTENER_KEY_CONNECTED','INFO_LISTENER_KEY_OFFSET','infoListenerFailedPaths','LICENSE_APP_CODE','LICENSE_SEAT_SLOT_NAMES','LICENSE_SEAT_MAX','signingPrivateKeyJwk','signingKeyLastUseAt','SIGNING_KEY_IDLE_MS','isGeneratingKey','generateKeyOwner','lastGeneratedKey','KEYGEN_IDLE_LOGOUT_MS','keygenLastActivityAt','SB_TENANT_DAYS_MAX','SB_BRANCH_CODE_RE','SB_RESTORE_MODES','SB_ADMIN_IDLE_MS','sbAdminBusy','sbAdminGeneration','sbAdminLastUseAt'];
   const committedRows=new Map();
   c.fetch=async url=>{const u=new URL(String(url));if(u.origin==='https://synthetic-license.firebaseio.com' && committedRows.has(u.pathname))return response(committedRows.get(u.pathname));if(String(url)==='https://synthetic-license.firebaseio.com/license_keys/ZOE/SYNTHETICKEY123456789.json')return response({expiresAt:c.__expires||T+DAY,maxDevices:1,revoked:false});throw Error('Unexpected fixture route: '+url);};
   let fetchFixture=c.fetch;
@@ -61,7 +61,7 @@ function keygen(h){
     if(u.origin==='https://synthetic-license.firebaseio.com' && committedRows.has(u.pathname))return response(committedRows.get(u.pathname));
     return fetchFixture(url,init);
   },set:fixture=>{fetchFixture=fixture;}});
-  const functions=['publishSecureGeneratedKey','seatSellerContext','seatSellerRow','requireLegacySeat','routeSecureSeatLifecycle','databaseUrlOf','isFirebaseDatabaseHost','fetchWithTimeout','getTrustedServerNow','captureKeygenClock','keygenClockIsCurrent','getServerNow','waitForServerTimeSync','serverClockOffsetIsFromServer','detachInfoListeners','attachInfoListeners','seatLimitOf','generateLicenseKey','confirmExtendKey','releaseKeySeat','sbCreateTenant','elapsedSince','noteSigningKeyActivity','expireIdleSigningKey','noteKeygenActivity','expireIdleKeygenSession','khmerMinutes','expireIdleSbAdmin','sbAdminActivity'];
+  const functions=['publishSecureGeneratedKey','seatSellerContext','seatSellerRow','requireLegacySeat','routeSecureSeatLifecycle','databaseUrlOf','isFirebaseDatabaseHost','fetchWithTimeout','getTrustedServerNow','captureKeygenClock','keygenClockIsCurrent','getServerNow','waitForServerTimeSync','serverClockOffsetIsFromServer','detachInfoListeners','attachInfoListeners','seatLimitOf','generateLicenseKey','confirmExtendKey','releaseKeySeat','sbRestoreScopeBase','sbCreateTenant','elapsedSince','noteSigningKeyActivity','expireIdleSigningKey','noteKeygenActivity','expireIdleKeygenSession','khmerMinutes','expireIdleSbAdmin','sbAdminActivity'];
   const listeners={};
   c.__fb={off(){},onValue:(r,cb)=>listeners[r]=cb,ref:(d,p)=>p||'root',update:async (p,u)=>c.__effects.writes.push({p,u}),runTransaction:async(p,updater)=>{const val=updater(c.__expires);c.__effects.writes.push({p,val});return{committed:true,snapshot:{val:()=>val}};}};
   let updateFixture=c.__fb.update;
@@ -69,9 +69,9 @@ function keygen(h){
     for(const [key,value] of Object.entries(u||{}))committedRows.set('/'+(p==='root'?'':p+'/')+key+'.json',value);
     return result;
   }),set:fixture=>{updateFixture=fixture;}});
-  vm.runInContext(names.map(decl).join('\n')+`\nlet db={app:{options:{databaseURL:"https://synthetic-license.firebaseio.com"}}},fb=__fb,auth=null; let dbRefConnected='connected',dbRefServerTimeOffset='offset'; let isDatabaseConnected=false,hasEverConnectedToDatabase=false; let keyListSessionGeneration=1; let signingKeySessionKey=null; let authButtonIsLoggedIn=true; let extendTargetId='SYNTHETICKEY123456789'; let keyListCache=[];let seatReadFailed=false;let sbAdminSession={id:'synthetic'}; const SB_ADMIN_ERROR_TEXT={};\n`+functions.filter(name => ast.body.some(n => n.type === 'FunctionDeclaration' && n.id.name === name)).map(fn).join('\n'),c);
+  vm.runInContext(names.map(decl).join('\n')+`\nlet db={app:{options:{databaseURL:"https://synthetic-license.firebaseio.com"}}},fb=__fb,auth=null; let dbRefConnected='connected',dbRefServerTimeOffset='offset'; let isDatabaseConnected=false,hasEverConnectedToDatabase=false; let keyListSessionGeneration=1; let signingKeySessionKey=null; let authButtonIsLoggedIn=true; let extendTargetId='SYNTHETICKEY123456789'; let keyListCache=[];let seatReadFailed=false;let sbAdminSession={id:'synthetic',url:'https://synthetic.supabase.co'}; const SB_ADMIN_ERROR_TEXT={};\n`+functions.filter(name => ast.body.some(n => n.type === 'FunctionDeclaration' && n.id.name === name)).map(fn).join('\n'),c);
   c.document.getElementById('genDaysInput').value='30';c.document.getElementById('genDevicesInput').value='1';c.document.getElementById('genNoteInput').value='';
-  c.document.getElementById('sbTenantNameInput').value='Synthetic';c.document.getElementById('sbTenantBranchInput').value='SYN';c.document.getElementById('sbTenantDaysInput').value='30';
+  c.document.getElementById('sbTenantNameInput').value='Synthetic';c.document.getElementById('sbTenantBranchInput').value='SYN';c.document.getElementById('sbTenantDaysInput').value='30';c.document.getElementById('sbTenantRestoreModeSelect').value='palm';
   h.sync=()=>{c.ZoeLicense.setServerTimeOffset(h.clock.real-h.clock.wall);c.__offset=h.clock.real-h.clock.wall;vm.runInContext('serverTimeSynced=true;serverTimeOffsetMs=__offset',c);};
   h.listeners=listeners;
   return h;
@@ -145,6 +145,7 @@ it('Tenant៖ fresh endpoint time អនុញ្ញាតថ្ងៃ ៣០',a
   const h=keygen(env());h.shift(400*DAY);h.c.fetch=async url=>response({nonce:new URL(url).searchParams.get('nonce'),now:T});
   await settle(h,()=>h.c.sbCreateTenant());expect(h.c.__effects.rpc).toHaveLength(1);
   expect(Date.parse(h.c.__effects.rpc[0].payload.p_expires_at)).toBe(T+30*DAY);
+  expect(h.c.__effects.rpc[0]).toMatchObject({name:'admin_create_tenant_v2',payload:{p_restore_mode:'palm',p_restore_scope:'https://synthetic.supabase.co'}});
 });
 it('Tenant៖ session ប្តូរពេល sync មិនផ្ញើ RPC',async()=>{
   const h=keygen(env());h.c.fetch=async url=>{h.c.sbAdminIsCurrent=()=>false;return response({nonce:new URL(url).searchParams.get('nonce'),now:T});};

@@ -106,7 +106,8 @@ const BUILDER_ALLOW = {
         expStr: "toLocaleDateString('km-KH') ឬ '-'",
         sbStatusHtml: 'badge ថេរ ៣ (សកម្ម · ផុតកំណត់ · បិទ) ជ្រើសតាម sbTenantState()',
         sbMembersHtml: 'HTML សាងខាងលើ; ឈ្មោះគណនីឆ្លង escapeHtml() · class/title ម្ចាស់ថេរ (`keygen-supabase-admin-test` ៖ XSS ឈ្មោះហាង)',
-        sbDevicesCell: 'sbDevicesHtml() ៖ បន្ទាត់ឧបករណ៍ (model · ប្រព័ន្ធ · Serial · គណនី · ថ្ងៃ) ឆ្លង escapeHtml() · បន្ទាត់ «អានមិនបាន» ថេរ (`keygen-supabase-admin-test` ៖ XSS model)'
+        sbDevicesCell: 'sbDevicesHtml() ៖ បន្ទាត់ឧបករណ៍ (model · ប្រព័ន្ធ · Serial · គណនី · ថ្ងៃ) ឆ្លង escapeHtml() · បន្ទាត់ «អានមិនបាន» ថេរ (`keygen-supabase-admin-test` ៖ XSS model)',
+        sbRestoreHtml: 'badge ថេរ ៖ ស្លាករបៀបពី SB_RESTORE_MODES ឬអត្ថបទបញ្ហាថេរពី sbRestoreProblem() ឆ្លង escapeHtml() · «អានមិនបាន» ថេរ (`keygen-supabase-admin-test` ៖ ជួរឈរ «ការស្តារ»)'
     },
 };
 

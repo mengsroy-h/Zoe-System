@@ -447,6 +447,7 @@ function listRefreshFixture(kind) {
             get: (ref) => { const pending = deferred(); reads.push({ path: ref.path, ...pending }); return pending.promise; }
         },
         sbAdminList: (session, path) => { const pending = deferred(); reads.push({ path, ...pending }); return pending.promise; },
+        sbAdminRequest: (session, path) => { const pending = deferred(); reads.push({ path, ...pending }); return pending.promise; },
         sbAdminIsCurrent: (session) => session === ctx.sbAdminSession,
         sbAdminReset: () => { throw new Error('ការអានចាស់មិនត្រូវបិទ session ថ្មី'); },
         renderKeyList: () => { el('keyListBody').innerHTML = JSON.stringify(ctx.keyListCache); rendered.push('key'); },
@@ -466,6 +467,8 @@ function listRefreshFixture(kind) {
         var sbTenantReadFailed = false;
         var sbMemberReadFailed = false;
         var sbDeviceReadFailed = false;
+        var sbPolicyCache = {};
+        var sbPolicyReadFailed = false;
     `, ctx);
     vm.runInContext(realLicenseAppCodeDecl(src) + '\n' + realDecl('LICENSE_SEAT_SLOT_NAMES') + '\n' + realDecl('LICENSE_SEAT_MAX'), ctx);
     vm.runInContext(slice(['seatLimitOf', 'seatMetaText', 'seatMetaOf', 'seatDevicesOf', 'refreshKeyList', 'sbAdminRows', 'sbAdminRefresh']), ctx);
@@ -739,7 +742,9 @@ async function run() {
             const list = listRefreshFixture(kind);
             const old = list.start();
             const fresh = list.start();
-            ok(kind + '៖ លក្ខខណ្ឌចាំបាច់ — មានសំណើអាន ៣ ក្នុង refresh នីមួយៗ', old.requests.length === 3 && fresh.requests.length === 3);
+            const reads = kind === 'key' ? 3 : 4;
+            ok(kind + '៖ លក្ខខណ្ឌចាំបាច់ — មានសំណើអាន ' + reads + ' ក្នុង refresh នីមួយៗ (shop ៖ ហាង · គណនី · ឧបករណ៍ · ការស្តារ)',
+                old.requests.length === reads && fresh.requests.length === reads);
             list.answer(fresh, true, false);
             await fresh.promise;
             const before = list.body();

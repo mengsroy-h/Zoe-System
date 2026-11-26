@@ -1,4 +1,4 @@
-const APP_VERSION = '2.24.56';
+const APP_VERSION = '2.24.57';
 
 const appLocalStore = (function () { try { return window.localStorage; } catch (e) { return null; } })();
 const appSessionStore = (function () { try { return window.sessionStorage; } catch (e) { return null; } })();
@@ -4582,6 +4582,9 @@ const SB_INVITE_VALID_HOURS = 168;
 const SB_RESET_VALID_HOURS = 24;
 const SB_TENANT_DAYS_MAX = 3650;
 const SB_BRANCH_CODE_RE = /^[A-Za-z0-9_-]{1,32}$/;
+const SB_RESTORE_MODES = { palm: 'ZTO Palm', cookie: 'ZTO Cookie', local: 'Sheet / គ្មាន ZTO' };
+const SB_RESTORE_EPOCH_MAX = 9007199254740989;
+const SB_ADMIN_MISSING_RPC_TEXT = 'Supabase មិនទាន់មានមុខងារនេះទេ (migration ថ្មីមិនទាន់អនុវត្ត) — សូមរង់ចាំបន្តិច ឬពិនិត្យ Supabase ➜ Integrations ➜ GitHub!';
 const SB_ADMIN_ERROR_TEXT = {
     'branch-taken': 'លេខសាខានេះមានហាងផ្សេងប្រើរួច!',
     'tenant-invalid': 'ឈ្មោះហាង ឬលេខសាខាមិនត្រឹមត្រូវ (លេខសាខា ៖ អក្សរ/លេខ ១–៣២ តួ)!',
@@ -4594,6 +4597,9 @@ const SB_ADMIN_ERROR_TEXT = {
     'last-owner': 'មិនអាចដកម្ចាស់ចុងក្រោយបានទេ — សូមបន្ថែមម្ចាស់ហាងម្នាក់ទៀតសិន!',
     'invite-invalid': 'ការកំណត់កូដអញ្ជើញមិនត្រឹមត្រូវ!',
     'reset-invalid': 'ការកំណត់កូដប្តូរពាក្យសម្ងាត់មិនត្រឹមត្រូវ!',
+    'restore-mode-invalid': 'សូមជ្រើសរបៀបស្តារ (ZTO Palm · ZTO Cookie · Sheet / គ្មាន ZTO)!',
+    'restore-scope-invalid': 'Supabase URL ដែល ZoeKeyGen ប្រើ មិនត្រឹមត្រូវសម្រាប់ការកំណត់ស្តារ — សូមចាកចេញ ហើយចូល Supabase ម្តងទៀតជាមួយ https://<project>.supabase.co!',
+    'policy-changed': 'ការកំណត់ស្តាររបស់ហាងនេះត្រូវបានកែពីឧបករណ៍ផ្សេង — បញ្ជីត្រូវបានធ្វើបច្ចុប្បន្នភាព សូមពិនិត្យ ហើយកែម្តងទៀត!',
     'forbidden': 'គណនីនេះមិនមែន Admin របស់ Supabase ទេ (តារាង platform_admins)!'
 };
 const SB_ADMIN_IDLE_MS = 15 * 60 * 1000;
@@ -4608,6 +4614,8 @@ let sbDeviceCache = [];
 let sbDeviceReadFailed = false;
 let sbMemberReadFailed = false;
 let sbTenantReadFailed = false;
+let sbPolicyCache = {};
+let sbPolicyReadFailed = false;
 let sbLastInvite = null;
 let sbLastResetCode = '';
 
@@ -4684,6 +4692,7 @@ function sbAdminErrorText(result) {
     if (result && result.status === 401) return 'Session Supabase ផុតកំណត់ — សូមចូល Supabase ម្តងទៀត!';
     const code = result && result.body && typeof result.body.message === 'string' ? result.body.message : '';
     if (Object.prototype.hasOwnProperty.call(SB_ADMIN_ERROR_TEXT, code)) return SB_ADMIN_ERROR_TEXT[code];
+    if (result && result.body && result.body.code === 'PGRST202') return SB_ADMIN_MISSING_RPC_TEXT;
     return 'Supabase បដិសេធ (' + (code || (result ? result.status : '?')) + ')';
 }
 
@@ -4787,6 +4796,8 @@ function sbAdminReset(expired) {
     sbDeviceReadFailed = false;
     sbMemberReadFailed = false;
     sbTenantReadFailed = false;
+    sbPolicyCache = {};
+    sbPolicyReadFailed = false;
     sbLastInvite = null;
     sbLastResetCode = '';
     renderSbLookupTargets();
@@ -4814,7 +4825,7 @@ function sbAdminReset(expired) {
     if (loginBtn) loginBtn.classList.remove('hidden');
     const adminForm = document.getElementById('sbAdminForm');
     if (adminForm) adminForm.classList.remove('hidden');
-    ['sbAdminPasswordInput', 'sbTenantNameInput', 'sbTenantBranchInput', 'sbResetUsernameInput'].forEach((id) => {
+    ['sbAdminPasswordInput', 'sbTenantNameInput', 'sbTenantBranchInput', 'sbTenantRestoreModeSelect', 'sbResetUsernameInput'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.value = '';
     });
@@ -4852,15 +4863,17 @@ async function sbAdminRefresh() {
     const refreshOwner = {};
     sbAdminRefreshOwner = refreshOwner;
     const body = document.getElementById('sbTenantListBody');
-    if (body) body.innerHTML = '<tr class="empty-row"><td colspan="6">កំពុងផ្ទុក...</td></tr>';
+    if (body) body.innerHTML = '<tr class="empty-row"><td colspan="7">កំពុងផ្ទុក...</td></tr>';
     let tenants = null;
     let members = null;
     let devices = null;
+    let policies = null;
     try {
-        [tenants, members, devices] = await Promise.all([
+        [tenants, members, devices, policies] = await Promise.all([
             sbAdminList(session, '/rest/v1/tenants?select=id,name,branch_code,expires_at,revoked&order=created_at.desc,id.asc'),
             sbAdminList(session, '/rest/v1/tenant_members?select=user_id,tenant_id,username,role&order=created_at.asc,user_id.asc'),
-            sbAdminList(session, '/rest/v1/member_devices?select=tenant_id,serial,user_id,model,platform,last_seen&order=tenant_id.asc,serial.asc').catch(() => null)
+            sbAdminList(session, '/rest/v1/member_devices?select=tenant_id,serial,user_id,model,platform,last_seen&order=tenant_id.asc,serial.asc').catch(() => null),
+            sbAdminRequest(session, '/rest/v1/rpc/admin_restore_policies', 'POST', {}).catch(() => null)
         ]);
     } catch (e) {
         tenants = null;
@@ -4873,6 +4886,9 @@ async function sbAdminRefresh() {
     sbTenantReadFailed = !tenantRows;
     sbMemberReadFailed = !memberRows;
     sbDeviceReadFailed = !deviceRows;
+    const policyMap = policies && policies.ok && policies.body && typeof policies.body === 'object' && !Array.isArray(policies.body) ? policies.body : null;
+    sbPolicyReadFailed = !policyMap;
+    sbPolicyCache = policyMap || {};
     sbTenantCache = tenantRows || [];
     sbMemberCache = memberRows || [];
     sbDeviceCache = (deviceRows || []).slice().sort((a, b) => String((b && b.last_seen) || '').localeCompare(String((a && a.last_seen) || '')));
@@ -4887,6 +4903,41 @@ function sbTenantState(row) {
     if (row.revoked) return 'revoked';
     const until = Date.parse(String(row.expires_at || ''));
     return isFinite(until) && until > getServerNow() ? 'active' : 'expired';
+}
+
+function sbRestoreScopeBase(session) {
+    try {
+        return session ? new URL(session.url).origin : '';
+    } catch (e) {
+        return '';
+    }
+}
+
+function sbRestorePolicyOf(tenantId) {
+    return Object.prototype.hasOwnProperty.call(sbPolicyCache, tenantId) && sbPolicyCache[tenantId] && typeof sbPolicyCache[tenantId] === 'object'
+        ? sbPolicyCache[tenantId] : null;
+}
+
+function sbRestoreEpoch(policy) {
+    const epoch = policy ? policy.epoch : 0;
+    return Number.isSafeInteger(epoch) && epoch >= 1 && epoch <= SB_RESTORE_EPOCH_MAX ? epoch : 0;
+}
+
+function sbRestoreProblem(row) {
+    const policy = sbRestorePolicyOf(row.id);
+    if (!policy) return 'មិនទាន់កំណត់';
+    if (!Object.prototype.hasOwnProperty.call(SB_RESTORE_MODES, policy.mode)) return 'ខូច';
+    if (policy.mode !== 'local' && policy.branch !== row.branch_code) return 'សាខាមិនត្រូវ';
+    if (policy.valid !== true) return 'ខូច';
+    if (policy.scope !== sbRestoreScopeBase(sbAdminSession) + '#' + row.id) return 'URL មិនត្រូវ';
+    return '';
+}
+
+function sbRestoreHtml(row) {
+    if (sbPolicyReadFailed) return '<span class="badge badge-expired">⚠️ អានមិនបាន</span>';
+    const problem = sbRestoreProblem(row);
+    if (problem) return '<span class="badge badge-revoked">⚠️ ' + escapeHtml(problem) + '</span>';
+    return '<span class="badge badge-active">' + escapeHtml(SB_RESTORE_MODES[sbRestorePolicyOf(row.id).mode]) + '</span>';
 }
 
 function sbDeviceLabel(d) {
@@ -4944,11 +4995,11 @@ function renderSbTenantList() {
     const body = document.getElementById('sbTenantListBody');
     if (!body) return;
     if (sbTenantReadFailed) {
-        body.innerHTML = '<tr class="empty-row"><td colspan="6">⚠️ អានបញ្ជីហាងមិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច 🔄 Refresh</td></tr>';
+        body.innerHTML = '<tr class="empty-row"><td colspan="7">⚠️ អានបញ្ជីហាងមិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច 🔄 Refresh</td></tr>';
         return;
     }
     if (!sbTenantCache.length) {
-        body.innerHTML = '<tr class="empty-row"><td colspan="6">មិនទាន់មានហាង</td></tr>';
+        body.innerHTML = '<tr class="empty-row"><td colspan="7">មិនទាន់មានហាង</td></tr>';
         return;
     }
     const badges = {
@@ -4970,9 +5021,11 @@ function renderSbTenantList() {
             <td>${sbMembersHtml}${sbDevicesCell}</td>
             <td>${escapeHtml(untilText)}</td>
             <td>${sbStatusHtml}</td>
+            <td>${sbRestoreHtml(row)}</td>
             <td>
                 <div class="btn-row">
                     <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-lookup">🔗 API ស្វែងរក</button>
+                    <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-restore">🔄 ការស្តារ</button>
                     <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-invite">🎟️ កូដអញ្ជើញ</button>
                     <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-extend">⏳ ពន្យារ</button>
                     <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-revoke">${row.revoked ? '✅ បើកវិញ' : '⛔ បិទ'}</button>
@@ -5051,10 +5104,14 @@ async function sbCreateTenant() {
     const name = sbInputValue('sbTenantNameInput');
     const branch = sbInputValue('sbTenantBranchInput');
     const days = Number(sbInputValue('sbTenantDaysInput'));
+    const mode = sbInputValue('sbTenantRestoreModeSelect');
+    const scope = sbRestoreScopeBase(session);
     if (!name || name.length > 120) { alert('សូមបញ្ចូលឈ្មោះហាង (១–១២០ តួ)!'); return; }
     if (!SB_BRANCH_CODE_RE.test(branch)) { alert(SB_ADMIN_ERROR_TEXT['tenant-invalid']); return; }
     if (!Number.isInteger(days) || days < 1 || days > SB_TENANT_DAYS_MAX) { alert('សុពលភាពត្រូវជាចំនួនថ្ងៃ 1–' + SB_TENANT_DAYS_MAX + '!'); return; }
-    if (!confirm('បង្កើតហាង «' + name + '» សាខា ' + branch + ' សុពលភាព ' + days + ' ថ្ងៃ?')) return;
+    if (!Object.prototype.hasOwnProperty.call(SB_RESTORE_MODES, mode)) { alert(SB_ADMIN_ERROR_TEXT['restore-mode-invalid']); return; }
+    if (!scope) { alert(SB_ADMIN_ERROR_TEXT['restore-scope-invalid']); return; }
+    if (!confirm('បង្កើតហាង «' + name + '» សាខា ' + branch + ' សុពលភាព ' + days + ' ថ្ងៃ · ការស្តារ ' + SB_RESTORE_MODES[mode] + '?')) return;
     if (!sbAdminIsCurrent(session)) return;
     sbAdminBusy = true;
     setSbAdminBusy(true);
@@ -5067,12 +5124,13 @@ async function sbCreateTenant() {
             alert('មិនអាចផ្ទៀងផ្ទាត់ម៉ោង Server បានទេ! សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត ហើយសាកល្បងម្តងទៀត។');
             return;
         }
-        const created = await sbAdminRpc(session, 'admin_create_tenant', {
-            p_name: name, p_branch_code: branch, p_expires_at: new Date(clock.now + days * 86400000).toISOString()
+        const created = await sbAdminRpc(session, 'admin_create_tenant_v2', {
+            p_name: name, p_branch_code: branch, p_expires_at: new Date(clock.now + days * 86400000).toISOString(),
+            p_restore_mode: mode, p_restore_scope: scope
         });
         if (!sbAdminIsCurrent(session)) return;
         if (!created.ok || !created.body || typeof created.body.id !== 'string') { alert('បង្កើតហាងមិនបាន ៖ ' + sbAdminErrorText(created)); return; }
-        ['sbTenantNameInput', 'sbTenantBranchInput'].forEach((id) => {
+        ['sbTenantNameInput', 'sbTenantBranchInput', 'sbTenantRestoreModeSelect'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.value = '';
         });
@@ -5123,6 +5181,23 @@ async function sbTenantAction(tenantId, action) {
     } else if (action === 'sb-revoke') {
         if (!confirm((tenant.revoked ? 'បើកហាង «' : 'បិទហាង «') + tenant.name + '» វិញ?' + (tenant.revoked ? '' : '\n\nគណនីទាំងអស់របស់ហាងនេះនឹងចាកចេញ ហើយចូលមិនបានទៀត។'))) return;
         args = { p_tenant_id: tenant.id, p_revoked: !tenant.revoked };
+    } else if (action === 'sb-restore') {
+        if (sbPolicyReadFailed) { alert('អានការកំណត់ស្តារមិនបាន — សូមចុច 🔄 Refresh មុនកែ!'); return; }
+        const scope = sbRestoreScopeBase(session);
+        if (!scope) { alert(SB_ADMIN_ERROR_TEXT['restore-scope-invalid']); return; }
+        const current = sbRestorePolicyOf(tenant.id);
+        const modes = Object.keys(SB_RESTORE_MODES);
+        const currentIndex = current ? modes.indexOf(current.mode) : -1;
+        const raw = prompt('របៀបស្តាររបស់ «' + tenant.name + '» (សាខា ' + tenant.branch_code + ')\n\n'
+            + modes.map((m, i) => (i + 1) + ' = ' + SB_RESTORE_MODES[m]).join('\n')
+            + '\n\nបច្ចុប្បន្ន ៖ ' + (currentIndex === -1 ? '⚠️ ' + sbRestoreProblem(tenant) : SB_RESTORE_MODES[current.mode]),
+            currentIndex === -1 ? '' : String(currentIndex + 1));
+        if (raw === null) return;
+        const mode = modes[Number(String(raw).trim()) - 1];
+        if (!/^[1-9]$/.test(String(raw).trim()) || !mode) { alert(SB_ADMIN_ERROR_TEXT['restore-mode-invalid']); return; }
+        if (!confirm('កំណត់ការស្តាររបស់ «' + tenant.name + '» ជា «' + SB_RESTORE_MODES[mode] + '»?\n\nការស្តារដែលកំពុងធ្វើពេលនេះ ត្រូវចុច 🔄 ស្តារ ម្តងទៀត។')) return;
+        rpc = 'admin_set_restore_policy';
+        args = { p_tenant_id: tenant.id, p_restore_mode: mode, p_restore_scope: scope, p_expected_epoch: sbRestoreEpoch(current) };
     } else {
         return;
     }
@@ -5133,7 +5208,7 @@ async function sbTenantAction(tenantId, action) {
             if (!sbAdminIsCurrent(session)) return;
             if (!out.ok) {
                 alert('កែហាងមិនបាន ៖ ' + sbAdminErrorText(out));
-                if (out.body && out.body.message === 'tenant-changed') await sbAdminRefresh();
+                if (out.body && (out.body.message === 'tenant-changed' || out.body.message === 'policy-changed')) await sbAdminRefresh();
                 return;
             }
             showToast('✅ បានកែហាង «' + tenant.name + '»');

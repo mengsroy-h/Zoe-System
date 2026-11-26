@@ -55,6 +55,9 @@ function finish() {
 const EXPECT_PUBLIC_EXEC = {
     my_account: ['authenticated'],
     admin_create_tenant: ['authenticated'],
+    admin_create_tenant_v2: ['authenticated'],
+    admin_set_restore_policy: ['authenticated'],
+    admin_restore_policies: ['authenticated'],
     admin_update_tenant: ['authenticated'],
     admin_extend_tenant: ['authenticated'],
     admin_remove_member: ['authenticated'],
@@ -97,6 +100,8 @@ const EXPECT_PUBLIC_EXEC = {
 };
 const EXPECT_PRIVATE_EXEC = {
     enroll_registration_at_commit: [],
+    zoe_restore_scope_base_ok_v1: [],
+    zoe_admin_restore_policy_write_v1: [],
     is_platform_admin: ['authenticated'],
     current_tenant_id: ['authenticated'],
     tenant_row_active: [],
@@ -185,6 +190,9 @@ const EXPECT_PRIVATE_EXEC = {
     admin_issue_invite: ['authenticated'],
     admin_revoke_invite: ['authenticated'],
     admin_issue_reset_code: ['authenticated'],
+    admin_create_tenant_v2: ['authenticated'],
+    admin_set_restore_policy: ['authenticated'],
+    admin_restore_policies: ['authenticated'],
     zoe_write: ['authenticated'],
     zoe_write_v2: ['authenticated'],
     zoe_restore_context_v1: ['authenticated'],

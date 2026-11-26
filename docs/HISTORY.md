@@ -53,7 +53,7 @@
 
 - 🧾 **Supabase RPC ក្រុម (`zoe_scan_commit_v2` · `zoe_pickup_cleanup_v1` · A556) — វាស់លើហាងពិត**៖ migration `20261123120000_zoe_pickup_cleanup.sql` និង `20261123170000_zoe_batch_reply_linear.sql` អនុវត្តលើ project `hxcvrugautxohvubwufk` រួចតាម GitHub integration ពេល merge (`list_migrations` 2026-11-23)។ នៅត្រូវវាស់ពេល ZoeW `2.50.228` ដល់ឧបករណ៍ ៖ បញ្ចូល ZTO born-closed ➜ barcode មាន `ztoSignedAt` ភ្លាម · COD/DOD ក្រោមសេនពីបញ្ជី ZTO ចូលជាសេន (A557) · កញ្ចប់ «យករួច» ដល់ពេលចូលធុងសំរាមជាក្រុម ១០ (`zoe_pickup_cleanup_v1`) · ពេល `zoe_scan_commit_v2` លើថ្ងៃធំនៅក្រោម `statement_timeout` 8s (PostgreSQL 17 local មើលផ្នែក ២) · សារ «បណ្តាញឆ្លើយមិនចេញ» មិនជាន់គ្នា។
 - 🧾 **Supabase Auth — Leaked password protection**៖ advisor security (WARN) លើ `hxcvrugautxohvubwufk` ៖ បើក HaveIBeenPwned ក្នុង Authentication ➜ Password security (ម្ចាស់ធ្វើ · គ្មាន SQL)។
-- 🔐 **ZTO Restore authority — ហាង Supabase production (ម្ចាស់ស្នើបើក 2026-11-26)**៖ DB រួចរាល់ ៖ attestor key `restore-v1` (បង្កើតក្នុង DB · secret មិនចេញក្រៅ DB) និង `zoew_restore_policy/shop` = `palm` · epoch ១ · branch = `tenants.branch_code` · scope = URL#tenant (ផ្ទៀង validator server · ផ្នែក ២ A572)។ នៅសល់ (ម្ចាស់) ៖ (១) backup មុនបើក (ម្ចាស់ទទួលខុសត្រូវ) (២) Supabase SQL Editor ➜ អាន `secret_hex` (`select encode(secret,'hex') … kid='restore-v1'`) ➜ Netlify site `zoew` `ZOE_ZTO_RESTORE_ATTESTOR_SECRET` (Contains secret values · Functions) · ផ្ទៀង `SUPABASE_URL` · `SUPABASE_PUBLISHABLE_KEY` ➜ Trigger deploy (៣) merge ZoeW 2.50.231 (សារ 🔒 ពិត) (៤) សាកកញ្ចប់សាកល្បង ១ ៖ លុប ➜ 🔄 ស្តារ ពីឧបករណ៍ Palm ➜ ត្រលប់ history · «យករួច» នៅ 🔒។ មុនជំហាន (២) រាល់ 🔄 ស្តារ HOLD (App 2.50.230 បង្ហាញ «ZTO មិនអាចបញ្ជាក់…»)។ hosted Restore មិនទាន់រត់ពិត ➜ Local emulator/PostgreSQL PASS មិនបញ្ជាក់ hosted readiness ទេ។ ហាង Firebase ៖ target តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន)។
+- 🔐 **ZTO Restore — ហាង Supabase**៖ hosted Palm ផ្ទៀងលើ production 2026-11-26 (លុប ➜ 🔄 ស្តារ · ដក ➜ 🔄 ស្តារ ៖ Function `allow` · ledger ថ្ងៃ/ខែ = ផលបូក barcode · បង្កាន់ដៃ `ded` `back: true` · ផ្នែក ២ A573)។ នៅសល់ ៖ (១) ក្រោយ merge ZoeKeyGen 2.24.57 ពិនិត្យ Supabase ➜ Integrations ➜ GitHub ថា migration `20261126090000_zoe_admin_restore_policy.sql` អនុវត្តរួច មុនបង្កើតហាងថ្មីក្នុង ZoeKeyGen (មុនពេលនោះ ZoeKeyGen បង្ហាញ «Supabase មិនទាន់មានមុខងារនេះ…») (២) mode Cookie hosted មិនទាន់សាក (៣) ហាង Firebase ៖ target តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន)។
 - 🧾 **Firebase Business rules និងឧបករណ៍**៖ ផ្ទៀង dry-run/Publish artifact `firebase-database.rules.min.json` លើ project អាជីវកម្មពិត; service account ដែលមានផ្ទៀងបានតែ License Project ហើយ Business projects ឆ្លើយ PERMISSION_DENIED។ Update គ្រប់ tab/PWA/APK ជាក្រុមក្រោយ drain confirmed writes និង backup ដែលម្ចាស់រៀបចំ។ Supabase project ផ្សេងពី «ZoeW» ត្រូវផ្ទៀង migrations ដាច់ដោយឡែក។
 - 🔍 **License cutover**៖ ផ្ទេរគ្រប់ Key/ឧបករណ៍ និងផ្ទៀង signed receipt ជាមួយ Server រួចបិទ legacy ដោយ `legacyProtocolEnabled:false`។ APK gate រក្សាតាមការសម្រេចម្ចាស់គម្រោង; មិនទាន់មានភស្តុតាងបញ្ចប់ការផ្ទេរទាំងអស់។
 - 🧾 **Registration rollout**៖ នៅត្រូវ full hosted backup/restore និងរង់ចាំ handler ចាស់ឱ្យចប់ មុន coordinated cutover; migration/protocol readiness មិនបញ្ជាក់ជំហានទាំងនេះ។
@@ -83,6 +83,14 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeKeyGen [2.24.57] — 2026-11-26 · 🏪 កំណត់ការស្តាររបស់ហាង Supabase ក្នុង ZoeKeyGen (A573)
+
+- **`ZoeKeyGen/app.js` · `ZoeKeyGen/index.html`**៖ បង្កើតហាងត្រូវជ្រើស «🔄 ការស្តារ» (ZTO Palm · ZTO Cookie · Sheet / គ្មាន ZTO) ➜ `admin_create_tenant_v2` បង្កើតហាង និង `zoew_restore_policy/shop` (epoch ១ · branch = សាខាហាង · scope = origin Supabase របស់ ZoeKeyGen + `#` + tenant id) ក្នុង transaction តែមួយ។ បញ្ជីហាងមានជួរឈរ «ការស្តារ» (`admin_restore_policies` ៖ របៀប ឬ ⚠️ មិនទាន់កំណត់ · សាខាមិនត្រូវ · URL មិនត្រូវ · ខូច · អានមិនបាន) និងប៊ូតុង «🔄 ការស្តារ» (`admin_set_restore_policy` ៖ CAS លើ epoch ➜ `policy-changed` ពេលឧបករណ៍ផ្សេងកែមុន ➜ Refresh)។ Supabase មិនទាន់មាន RPC (`PGRST202`) ➜ សារណែនាំ migration។
+- **`supabase/migrations/20261126090000_zoe_admin_restore_policy.sql`**៖ RPC admin ៣ (definer ក្នុង `private` · wrapper invoker ក្នុង `public`) សរសេរ policy តាម `zoe_admin_write()` (seq · Realtime · bytes ដូចការសរសេរធម្មតា) · lock តាមហាង (`pg_advisory_xact_lock`) មុនអាន epoch · `admin_create_tenant` ចាស់នៅដដែល (ZoeKeyGen ចាស់)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ហាង Supabase ថ្មីមិនបាច់បើក SQL Editor ដើម្បីបើក 🔄 ស្តារ ទៀតទេ ៖ ជ្រើសរបៀបពេលបង្កើតហាង ឬចុច «🔄 ការស្តារ» លើជួរហាង។ ZoeW ៖ មិនប្រែ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts` (Postgres ពិត ៩ ៖ transaction តែមួយ · policy សរសេរបរាជ័យ ➜ គ្មានហាង · URL/mode ខុស · CAS · ឧបករណ៍ Admin ២ ព្រមគ្នា · សិទ្ធិ · ប្ដូរសាខា ➜ server ស្តារបដិសេធរហូតកំណត់ម្តងទៀត) ➜ ធ្លាក់ ៩/៩ លើកូដមុនកែ · ដក lock ➜ តេស្តព្រមគ្នាធ្លាក់ · `keygen-supabase-admin-test` (២១៨ ៖ ជ្រើសរបៀប · policy ក្នុង DB · ជួរឈរ · CAS · សាខា · URL · អានមិនបាន · ចុចស្ទួន) ➜ ធ្លាក់ ១៦ លើកូដមុនកែ · `supabase-rls-test` (សិទ្ធិ RPC ថ្មី)។ សកម្មភាពដោយដៃ ៖ គ្មាន rules; migration អនុវត្តដោយ Supabase GitHub integration ពេល merge (ពិនិត្យ «📌») · deploy ZoeKeyGen ក្រោយម្ចាស់អនុញ្ញាត merge។
 
 ### ZoeW [2.50.231] · ZoeKeyGen [2.24.56] — 2026-11-26 · 🔄 ស្តារ ៖ សារពិតពេលហាងគ្មានការកំណត់ស្តារ (A570) · លុប function ស្លាប់ ២ (A571)
 
@@ -2351,6 +2359,11 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-26 · Restore hosted Palm ផ្ទៀងលើ production · ZoeKeyGen កំណត់ការស្តារហាង Supabase (A573 · ZoeKeyGen 2.24.57)
+
+- **A573 · ហាង Supabase ថ្មីត្រូវការ SQL Editor ដើម្បីបើក 🔄 ស្តារ**៖ `admin_create_tenant` មិនសរសេរ `zoew_restore_policy/shop` ហើយ rules អនុញ្ញាតតែផ្លូវ privileged ➜ រាល់ហាងថ្មីត្រូវការជំហាន SQL ដោយដៃ (branch · scope · epoch វាយខុសបាន ➜ HOLD)។ ជួសជុល ៖ RPC admin ៣ + ZoeKeyGen (ផ្នែក ១)។ វាស់ ៖ Postgres ពិត (`supabase-admin-restore-policy.pg.test.ts` ៩ · `keygen-supabase-admin-test` ២១៨ · `supabase-rls-test` ៦៧៨ · `supabase-datastore-test` ២៩២)។ Mutation ៖ ដក `pg_advisory_xact_lock` ➜ Admin ទី ២ ដែលមាន epoch ដដែលសរសេរជាន់ (local · epoch 2) ➜ តេស្តព្រមគ្នាធ្លាក់។ ព្រំដែន ៖ scope យកពី URL ដែល ZoeKeyGen ចូល Supabase (DB មិនស្គាល់ URL សាធារណៈរបស់ខ្លួន) ➜ ZoeKeyGen ដែលភ្ជាប់ URL ខុសពី Config របស់ App បង្ហាញ «⚠️ URL មិនត្រូវ»; App ទប់ (🔒) ដដែល។
+- **Restore hosted Palm លើ production (Supabase `hxcvrugautxohvubwufk` · អានតែប៉ុណ្ណោះ)**៖ ក្រោយម្ចាស់ដាក់ `ZOE_ZTO_RESTORE_ATTESTOR_SECRET` និង merge #441 ៖ (១) លុប ➜ 🔄 ស្តារ ៖ Function `authorize` + `refresh` = `allow` (mode palm) · ធុងសំរាម ➜ history ក្នុងការសរសេរតែមួយ · ledger មិនប៉ះ (២) ដក ➜ 🔄 ស្តារ ៖ ដក COD 4.21 ១ កញ្ចប់ ➜ ស្តារ ៖ បង្កាន់ដៃ `ded/<trashId>` ថ្ងៃ និងខែ `{ cod: 4.21, count: 1, back: true }` · ledger ត្រឡប់ដូចមុនដក។ ក្រោយសាក ៖ ledger ថ្ងៃ ២៤ = ផលបូក barcode មិន `isDeducted` · ខែ = ផលបូកថ្ងៃ · barcode ស្ទួន ០ · ជួរជាប់ (finalization · scan pending · clear claim) ០ · history មានសញ្ញាធុងសំរាម/ស្តារ ០។ ការសម្អាត «យករួច» ២ ម៉ោងក្រោយ Sign រត់ក្នុងពេលដដែល (`trashMode: palm` · `restoreBlocked: true` · ប្រាក់មិនប៉ះ)។
 
 ### 2026-11-26 · Deep audit ៖ សារស្តារ «រង់ចាំ» ដែលមិនពិត (A570) · `function-surface-test` បៃតងក្លែង + function ស្លាប់ ២ (A571) · ទិន្នន័យ production ផ្ទៀងស៊ីគ្នា · បើក Restore ZTO លើ production (A572) (ZoeW 2.50.231 · ZoeKeyGen 2.24.56)
 
@@ -6304,6 +6317,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/static-checker-contracts.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-account-transport.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-account.test.tsx` | ផ្នែក ២ | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-auth-unavailable.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-auth-write-ownership.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-batch-concurrency.pg.test.ts` | ផ្នែក ២ | — |

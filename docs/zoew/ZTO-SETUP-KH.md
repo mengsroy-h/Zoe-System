@@ -570,6 +570,26 @@ Site `zoew` ➜ **Site configuration ➜ Environment variables** ៖
 
 **Supabase**៖ ក្នុង Netlify site ZoeW ដាក់ `ZOE_ZTO_RESTORE_ATTESTOR_SECRET` ជា secret ថ្មី ៣២ bytes ដែល encode ជា hex ៦៤ តួ និង `ZOE_ZTO_RESTORE_ATTESTOR_KEY_ID` ជាឈ្មោះកូនសោ ១–៣២ តួ (`restore-v1` ជាលំនាំដើម)។ កំណត់ **Contains secret values**, scope **Functions** និង deploy contexts ដែលចង់ប្រើ; កុំដាក់ក្នុង `VITE_*`, bundle ឬ source control។ អ្នកគ្រប់គ្រង DB ដាក់កូនសោដូចគ្នាក្នុង `private.zoe_restore_attestor_keys` (`kid`, `secret` ជា bytea, `active=true`) ដោយផ្លូវសុវត្ថិភាព។ Function ប្រើ publishable key និង session របស់អ្នកប្រើសម្រាប់ context; មិនត្រូវការផ្ដល់ service-role key ឱ្យ client ឬ Function នេះទេ។ ការប្ដូរកូនសោត្រូវរក្សា backup និងផ្ទៀង pending operations មុនដកកូនសោចាស់។
 
+**Supabase — ជំហាន SQL** (Supabase ➜ SQL Editor · តួនាទី `postgres`)។ ជំហាន ១ បង្កើត secret ក្នុង DB ផ្ទាល់ ហើយបង្ហាញតែ `kid`; ជំហាន ២ សរសេរ policy តាម `zoe_admin_write` (seq · Realtime · audit ដូចការសរសេរធម្មតា) ដោយយក `branch` ពី `tenants.branch_code` និង `scope` = URL Supabase ដែល App ប្រើ (គ្មាន `/` ចុង) + `#` + tenant id ហើយសរសេរតែហាងដែលមិនទាន់មាន policy; ជំហាន ៣ អាន secret ជា hex ដើម្បីដាក់ក្នុង Netlify ដោយផ្ទាល់ (កុំផ្ញើក្នុង chat ឬ ticket)។ ប្ដូរ `mode` ជា `cookie` សម្រាប់ហាង Cookie · `local` (ជាមួយ `branch` ទទេ) សម្រាប់ហាង Sheet ដែលគ្មាន ZTO។ ប្ដូរ policy ដែលមានរួច ៖ ដកលក្ខខណ្ឌ `and not exists (…)` ហើយសរសេរម្តងទៀតដោយ `epoch` + ១។
+
+```sql
+insert into private.zoe_restore_attestor_keys(kid, secret)
+values ('restore-v1', extensions.gen_random_bytes(32)) on conflict (kid) do nothing;
+
+select public.zoe_admin_write(t.id, 'restore_policy_' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 24),
+    jsonb_build_array(jsonb_build_object('k', 'set', 'p', jsonb_build_array('zoew_restore_policy', 'shop'),
+        'v', jsonb_build_object('v', 1, 'mode', 'palm', 'scope', '<SUPABASE_URL>#' || t.id::text,
+            'branch', t.branch_code, 'epoch', 1))), false) ->> 'ok' as ok
+from public.tenants t
+where t.branch_code ~ '^[A-Za-z0-9_-]{1,32}$'
+  and not exists (select 1 from public.zoe_docs d where d.tenant_id = t.id
+      and d.root = 'zoew_restore_policy' and d.key = 'shop' and d.value is not null);
+
+select encode(secret, 'hex') as secret_hex from private.zoe_restore_attestor_keys where kid = 'restore-v1';
+```
+
+ក្នុង Netlify site `zoew` ៖ `ZOE_ZTO_RESTORE_ATTESTOR_SECRET` = `secret_hex` (**Contains secret values** · scope **Functions**) · ផ្ទៀងថា `SUPABASE_URL` និង `SUPABASE_PUBLISHABLE_KEY` មានរួច · រួច **Deploys ➜ Trigger deploy**។ មុនពេលនោះ ចុច 🔄 ស្តារ ឃើញ «🔒 សិទ្ធិស្តារ ZTO លើ server (Netlify) មិនទាន់កំណត់»។ សាកលើកញ្ចប់សាកល្បងមួយ ៖ លុប ➜ 🔄 ស្តារ ពីឧបករណ៍ដែលភ្ជាប់ ZTO Lookup ➜ ត្រលប់ក្នុង history; កញ្ចប់ «យករួច» ក្នុងហាង Palm នៅ 🔒 ជានិច្ច។
+
 **Firebase**៖ ផ្ទៀង Project/RTDB instance និងការបិទ self-signup មុនកំណត់ `FIREBASE_PROJECT_IDS` ជា project→branch binding។ ក្នុង Netlify អាចដាក់ secret `ZOE_ZTO_RESTORE_FIREBASE_TARGET_<PROJECT_ID>` ដោយប្ដូរ project ID ជាអក្សរធំ និង `-` ជា `_`; តម្លៃជា JSON ដែលមានតែ `databaseURL` និង `serviceAccount` របស់គម្រោងនោះ។ Service account ត្រូវមាន project ID ត្រូវគ្នា និងសិទ្ធិ Auth read/RTDB ដែលចាំបាច់។ Legacy target តែមួយអាចប្រើ `ZOE_ZTO_RESTORE_FIREBASE_DATABASE_URL` និង `FCM_SERVICE_ACCOUNT` ដែលត្រូវ project ដដែល។ Target ខុស/បាត់ ឬ project មិនមាន branch binding ត្រូវ HOLD; គ្មាន fallback ទៅគម្រោងផ្សេង។ ផ្លូវនេះរត់ក្នុង Netlify ដូច្នេះមិនទាមទារ Firebase Cloud Functions/Blaze ទេ។ ចំនួន target ដែលដាក់បានត្រូវគោរពកម្រិត env/secret storage របស់ deployment; នេះមិនមែនការធានាសមត្ថភាពរាប់រយហាងទេ។
 
 សម្រាប់ Deploy Preview ត្រូវកំណត់ Lookup URL ទៅ Function នៅ preview origin ដូច App; canonical production URL មិនជំនួស preview Function ទេ។ Android native ប្រើ origin `https://localhost` តាម config របស់ App។ ការប្ដូរ env ត្រូវ redeploy Function ដើម្បីមានប្រសិទ្ធភាព។

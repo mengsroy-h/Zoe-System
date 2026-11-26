@@ -484,7 +484,7 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
     for (const name of ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'PICKUP_PHONE_KEY_MAX',
         'RESTORE_INTENTS_KEY', 'CLEANUP_LIVE_LOCK_PREFIX', 'CLEANUP_JOURNAL_KEY', 'CLEANUP_JOURNAL_MAX',
         'CLEANUP_STAGE_SLOT', 'CLEANUP_STAGE_MOVED', 'CLEANUP_STAGE_LEDGER', 'CLEANUP_STAGE_FLIP', 'CLEANUP_STAGE_UNDO',
-        'RESTORE_CLAIM_LEASE_MS', 'RESTORE_SHOP_MODE_UNSYNCED_TEXT', 'RESTORE_ZTO_NEEDS_LOOKUP_TEXT', 'RESTORE_ZTO_UNCONFIRMED_TEXT', 'DB_OP_TIMEOUT_MS', 'TRASH_WRITE_SLOW_NOTICE_MS', 'DAILY_COLLECTED_KEEP_DAYS',
+        'RESTORE_CLAIM_LEASE_MS', 'RESTORE_SHOP_MODE_UNSYNCED_TEXT', 'RESTORE_POLICY_UNSET_TEXT', 'RESTORE_ZTO_NEEDS_LOOKUP_TEXT', 'RESTORE_ZTO_UNCONFIRMED_TEXT', 'DB_OP_TIMEOUT_MS', 'TRASH_WRITE_SLOW_NOTICE_MS', 'DAILY_COLLECTED_KEEP_DAYS',
         'ABANDON_AGE_MS', 'TWO_HOURS_MS', 'TRASH_RETENTION_MS', 'RETURNED_TRASH_RETENTION_MS', 'LEDGER_OP_RING_MAX', 'ZTO_TRASH_MODE_ACTIVE_MS', 'TRASH_FINAL_CONFIRM_NOTE', 'RESTORE_IN_PROGRESS_CLOSE_TEXT', 'COLLECTED_SETTLE_HOLD_MS', 'TRASH_REASON_META',
         'PICKUP_KEY_ADD_MAX', 'pickupAddClock', 'pickupKeyLastAdd', 'monthlyQueues', 'livePriceTokens', 'priceOperationSeen', 'PRICE_HISTORY_ROOT', 'PRICE_LIVE_LOCK_PREFIX']) {
         const declaration = operationDeclarations.filter(node => node.type === 'VariableDeclaration').flatMap(node => node.declarations).find(node => node.id.name === name);
@@ -668,8 +668,9 @@ async function testCollectedClockFixture() {
             const beforePolicy = JSON.stringify(s.server);
             s.box.pendingRestoreId = 'fixture_item';
             await s.box.executeRestoreItem();
-            ok('គ្មាន protected policy ➜ រង់ចាំដោយមិនកែធុងសំរាម/ចំណូល/ledger — ' + method,
-                JSON.stringify(s.server) === beforePolicy && s.messages.includes(s.box.RESTORE_SHOP_MODE_UNSYNCED_TEXT), s.messages);
+            ok('គ្មាន protected policy ➜ ប្រាប់ឱ្យអ្នកគ្រប់គ្រងកំណត់ (មិនមែន «រង់ចាំ») ដោយមិនកែធុងសំរាម/ចំណូល/ledger — ' + method,
+                JSON.stringify(s.server) === beforePolicy && typeof s.box.RESTORE_POLICY_UNSET_TEXT === 'string'
+                    && s.messages.includes(s.box.RESTORE_POLICY_UNSET_TEXT) && !s.messages.includes(s.box.RESTORE_SHOP_MODE_UNSYNCED_TEXT), s.messages);
             s.write('zoew_restore_policy/shop', localRestorePolicy('https://collected-fixture.invalid'));
             s.box.pendingRestoreId = 'fixture_item';
             await s.box.executeRestoreItem();

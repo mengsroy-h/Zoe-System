@@ -37,12 +37,15 @@ export async function readRestorePolicy(isCurrent: () => boolean = () => true): 
     if (!api || !policyDatabase || !uid || !scope || !current()) throw new Error('RESTORE_SESSION_SWITCHED');
     let policy;
     try { policy = (await dbOp(api.get(api.ref(policyDatabase, 'zoew_restore_policy/shop')))).val(); }
-    catch { throw new Error(current() ? 'RESTORE_SHOP_MODE_UNSYNCED' : 'RESTORE_SESSION_SWITCHED'); }
+    catch (e) {
+        if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
+        throw new Error(/permission[_ ]denied/i.test(String((e && (e.code || e.message)) || e)) ? 'RESTORE_POLICY_UNSET' : 'RESTORE_SHOP_MODE_UNSYNCED');
+    }
     if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
     if (!policy || typeof policy !== 'object' || Array.isArray(policy) || policy.v !== 1
         || !['local', 'palm', 'cookie'].includes(policy.mode) || policy.scope !== scope
         || typeof policy.branch !== 'string' || !(policy.mode === 'local' && policy.branch === '' || /^[A-Za-z0-9_-]{1,32}$/.test(policy.branch))
-        || !Number.isSafeInteger(policy.epoch) || policy.epoch < 1 || policy.epoch > 9007199254740990) throw new Error('RESTORE_SHOP_MODE_UNSYNCED');
+        || !Number.isSafeInteger(policy.epoch) || policy.epoch < 1 || policy.epoch > 9007199254740990) throw new Error('RESTORE_POLICY_UNSET');
     return policy;
 }
 
@@ -83,7 +86,8 @@ export async function requestRestoreAuthorization(item, operation: RestoreProofO
     if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
     const body = out.body;
     if (!out.res.ok || !body || typeof body !== 'object' || body.v !== 1 || body.success !== true) {
-        throw new Error(body?.code === 'ZTO_RESTORE_SOURCE_CHANGED' ? 'RESTORE_GENERATION_HOLD' : 'RESTORE_ZTO_UNCONFIRMED');
+        throw new Error(body?.code === 'ZTO_RESTORE_SOURCE_CHANGED' ? 'RESTORE_GENERATION_HOLD'
+            : body?.code === 'ZTO_RESTORE_NOT_CONFIGURED' ? 'RESTORE_AUTHORITY_UNSET' : 'RESTORE_ZTO_UNCONFIRMED');
     }
     if (body.kind === 'already_applied') return { kind: 'already_applied' };
     if (!['allow', 'deny', 'released'].includes(body.kind)) throw new Error('RESTORE_ZTO_UNCONFIRMED');

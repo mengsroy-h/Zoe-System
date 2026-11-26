@@ -10,7 +10,7 @@ import { DB_LISTENER_KEY_DELETED, dbListenerFailedPaths, dbListenerPendingPaths 
 import { cleanupInFlight, claimAndCleanupItem, resumeInterruptedCleanups, runAutomaticCleanupRules } from '../../../../ZoeW/src/domain/cleanup';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { getShopZtoTrashMode, refreshZtoTrashModeMark, storeLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
-import { RESTORE_CLAIM_FUTURE_MS, RESTORE_CLAIM_LEASE_MS, executeRestoreItem, RESTORE_SHOP_MODE_UNSYNCED_TEXT, RESTORE_ZTO_NEEDS_LOOKUP_TEXT, activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { RESTORE_AUTHORITY_UNSET_TEXT, RESTORE_CLAIM_FUTURE_MS, RESTORE_CLAIM_LEASE_MS, executeRestoreItem, RESTORE_POLICY_UNSET_TEXT, RESTORE_SHOP_MODE_UNSYNCED_TEXT, RESTORE_ZTO_NEEDS_LOOKUP_TEXT, RESTORE_ZTO_UNCONFIRMED_TEXT, activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 import { trashRestoreBlockOf } from '../../../../ZoeW/src/features/zto-final-marks';
 import { ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 import {
@@ -370,12 +370,12 @@ describe('a device without ZTO Lookup in a ZTO shop', () => {
         put('zoew_restore_policy/shop', null);
         uiState.toasts = [];
         uiState.pendingRestoreId = 't1'; await executeRestoreItem();
-        expect(toasts()).toContain(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
+        expect(toasts()).toContain(RESTORE_POLICY_UNSET_TEXT);
         expect(at(`${T}/t1`)).toEqual(item);
         shopMarker(null);
         uiState.toasts = [];
         uiState.pendingRestoreId = 't1'; await executeRestoreItem();
-        expect(toasts()).toContain(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
+        expect(toasts()).toContain(RESTORE_POLICY_UNSET_TEXT);
         expect(at(`${T}/t1`), 'presence stamps cannot replace protected policy').toEqual(item);
         expect(writes).toEqual([]); expect(store[H]).toEqual({});
         expect(at('zoew_trash_consumptions/t1')).toBeNull();
@@ -389,6 +389,47 @@ describe('a device without ZTO Lookup in a ZTO shop', () => {
         expect(receipt).toMatchObject({ kind: 'restore', sourceId: 't1', generation: 0, actorUid: 'u1', scope: 'https://shop.firebaseio.com' });
         expect(at(`${H}/${receipt.targetId}`).barcodes).toEqual([expect.objectContaining({ code: 'C5', isDeducted: false })]);
         expect({ daily: store[D], monthly: store[M] }).toEqual(money);
+    });
+
+    it('restore policy: missing or foreign-scope policy names the admin step; only a failed read asks to wait', async () => {
+        deviceLookup(null);
+        const item = { ...closedItem('p1', 'P5'), isClosed: false, deletedAt: getServerNow() - HOUR, trashReason: 'delete', trashMode: 'local', isFromDeletion: true };
+        item.barcodes[0].isClosed = false;
+        store[T].p1 = clone(item); dataState.deletedItems = [clone(item)];
+        const money = { daily: clone(store[D]), monthly: clone(store[M]) };
+        const attempt = async () => { uiState.toasts = []; uiState.pendingRestoreId = 'p1'; await executeRestoreItem(); return toasts(); };
+        const missing = await attempt();
+        expect(missing, 'no policy on the server ➜ admin step, never «wait»').toContain(RESTORE_POLICY_UNSET_TEXT);
+        expect(missing).not.toContain(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
+        put('zoew_restore_policy/shop', { v: 1, mode: 'local', scope: 'https://other-shop.firebaseio.com', branch: '', epoch: 1 });
+        const foreign = await attempt();
+        expect(foreign, 'policy written for another shop ➜ admin step').toContain(RESTORE_POLICY_UNSET_TEXT);
+        expect(foreign).not.toContain(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
+        put('zoew_restore_policy/shop', { v: 1, mode: 'local', scope: 'https://shop.firebaseio.com', branch: '', epoch: 1 });
+        const serverGet = firebaseState.fb.get;
+        firebaseState.fb.get = (async (r: any) => {
+            if (r.path === 'zoew_restore_policy/shop') throw new Error('Client is offline.');
+            return serverGet(r);
+        }) as any;
+        const unread = await attempt();
+        expect(unread, 'a policy read that fails ➜ retry later').toContain(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
+        expect(unread).not.toContain(RESTORE_POLICY_UNSET_TEXT);
+        for (const refusal of [new Error('permission_denied'), Object.assign(new Error('permission_denied at /zoew_restore_policy/shop'), { code: 'PERMISSION_DENIED' })]) {
+            firebaseState.fb.get = (async (r: any) => {
+                if (r.path === 'zoew_restore_policy/shop') throw refusal;
+                return serverGet(r);
+            }) as any;
+            const refused = await attempt();
+            expect(refused, 'rules refusing the policy read (Firebase SDK · Supabase adapter shape) ➜ admin step, never «wait»').toContain(RESTORE_POLICY_UNSET_TEXT);
+            expect(refused).not.toContain(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
+        }
+        expect(writes, 'no attempt writes anything').toEqual([]);
+        expect(at(`${T}/p1`)).toEqual(item);
+        expect({ daily: store[D], monthly: store[M] }).toEqual(money);
+        firebaseState.fb.get = serverGet;
+        await attempt();
+        expect(at(`${T}/p1`), 'reverse ៖ a readable policy of this shop restores').toBeNull();
+        expect(Object.values(store[H]).map((row: any) => row.barcodes.map((b: any) => b.code))).toEqual([['P5']]);
     });
 
     it('Cookie device restores unsigned trash through the real issuer and refreshes proof before consuming it', async () => {
@@ -427,6 +468,28 @@ describe('a device without ZTO Lookup in a ZTO shop', () => {
         expect(at(`${T}/${item.id}`)).toBeNull();
         expect(at(`${H}/${request.targetId}`).barcodes).toEqual([expect.objectContaining({ code, isDeducted: false })]);
         expect(at(`${H}/${request.targetId}`).restoreAttestationId).toBeUndefined();
+        expect({ daily: store[D], monthly: store[M] }).toEqual(money);
+    });
+
+    it('restore Function without its attestor secret ➜ the admin text, nothing restored, money untouched', async () => {
+        deviceLookup(COOKIE_URL);
+        firebaseState.fb.getIdTokenResult = vi.fn(async () => ({ token: 'tok' })) as any;
+        shopMarker({ cookie: getServerNow() - HOUR });
+        put('zoew_restore_policy/shop', { v: 1, mode: 'cookie', scope: 'https://shop.firebaseio.com', branch: '881859', epoch: 1 });
+        const item = { ...closedItem('cookie_unset', 'COOKIE002'), isClosed: false, deletedAt: getServerNow() - HOUR,
+            trashReason: 'delete', trashMode: 'cookie', isFromDeletion: true };
+        item.barcodes[0].isClosed = false;
+        store[T][item.id] = clone(item); dataState.deletedItems = [clone(item)];
+        const money = { daily: clone(store[D]), monthly: clone(store[M]) };
+        const read = cleanupServerRead(at);
+        vi.stubGlobal('fetch', vi.fn((url: any, options: any) => new URL(String(url)).pathname === '/.netlify/functions/zto-restore-proof'
+            ? Promise.resolve(Response.json({ v: 1, success: false, code: 'ZTO_RESTORE_NOT_CONFIGURED' }, { status: 503 })) : read(url, options)));
+        uiState.pendingRestoreId = item.id; await executeRestoreItem();
+        expect(toasts()).toContain(RESTORE_AUTHORITY_UNSET_TEXT);
+        expect(toasts()).not.toContain(RESTORE_ZTO_UNCONFIRMED_TEXT);
+        expect(at(`${T}/${item.id}`)).toMatchObject({ trashReason: 'delete', trashMode: 'cookie' });
+        expect(at(`${T}/${item.id}`).restoreAttestationId).toBeUndefined();
+        expect(Object.values(store[H])).toEqual([]);
         expect({ daily: store[D], monthly: store[M] }).toEqual(money);
     });
 

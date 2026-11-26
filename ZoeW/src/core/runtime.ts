@@ -129,6 +129,7 @@ export const ACTION_ALLOWLIST = [
     "selectCustomLocker",
     "setCallMark",
     "setEntryScanMode",
+    "setThemePreference",
     "showMoreHistoryRows",
     "showMoreTrashRows",
     "startApkUpdate",

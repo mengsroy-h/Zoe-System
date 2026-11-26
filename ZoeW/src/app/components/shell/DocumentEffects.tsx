@@ -38,10 +38,15 @@ export function DocumentEffects() {
     const bootRevealing = useStoreValue(viewState, (s) => s.bootRevealing);
     const perfLite = useStoreValue(viewState, (s) => s.perfLite);
     const title = useStoreValue(viewState, (s) => s.documentTitle);
+    const themeDark = useStoreValue(uiState, (s) => s.themeDark);
 
     useLayoutEffect(() => {
         document.body.style.overflow = scrollLocked ? 'hidden' : '';
     }, [scrollLocked]);
+
+    useLayoutEffect(() => {
+        document.documentElement.dataset.theme = themeDark ? 'dark' : 'light';
+    }, [themeDark]);
 
     useBodyClass('app-locked', appLocked || sessionVerifying);
     useBodyClass('boot-reveal', bootRevealing);

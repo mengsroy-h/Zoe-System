@@ -71,6 +71,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
+- **Dark mode (2.50.233)**៖ ផ្ទៀងលើ iPhone និង Android ពិត ៖ ☰ ➜ ឧបករណ៍ ➜ «រូបរាង» ៣ ជម្រើស · ប្តូរ Dark mode ទូរស័ព្ទពេល App កំពុងបើក · ពណ៌ icon status/navigation bar (APK) · keyboard iPhone · ផ្ទាំង Config · Sign ZTO · PIN · login · បោះពុម្ព PDF/ស្លាកពេល App ងងឹត។
 - **ទូរស័ព្ទពិត**៖ history loading ក្រោយ session verification និងម៉ោងលើ iPhone/Android; PIN/logout cancel/confirm; UI/អក្សរខ្មែរ; ស្កេនជាប់ៗគ្នា និងបិទ App ភ្លាម ➜ បើកវិញបន្តការរក្សាទុក; beep ជាមួយកាស/Bluetooth; កាមេរ៉ា Sign លើ Android 11+។
 - **វគ្គ និង Setup Link**៖ ប្ដូរពាក្យសម្ងាត់ ➜ ឧបករណ៍ប្រើពាក្យសម្ងាត់ចាស់ចាកចេញ; កែ/លុបតាម Table Editor ➜ ឧបករណ៍ឃើញ; Link `#setup=` ក្នុង tab បើកស្រាប់/កូដ ១៦ តួ; ដោះឧបករណ៍ពី Key; tab ២ ប្ដូរគណនី/Config មិនសរសេរឆ្លងហាង; ប្ដូរ backend លើបណ្ដាញយឺត និងពិនិត្យ ZTO លើស ១០ កញ្ចប់។
 - **បន្ទុក និងសេវាពិត**៖ sustained hosted parcel workload, live ZTO Sign/Return mutations, Push delivery និងរាប់រយឧបករណ៍នៅមិនទាន់ផ្ទៀង។ Local load/matrix និង CI មិនជំនួស hosted capacity ឬទូរស័ព្ទពិត។
@@ -83,6 +84,16 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.233] — 2026-11-26 · 🌙 ពណ៌ងងឹត (Dark mode) ៖ ☰ ➜ ឧបករណ៍ ➜ «🎨 រូបរាង» (A575)
+
+**ZoeW** (`zoew-v496` ➜ `zoew-v497`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ មូលហេតុ និងលេខវាស់ ➜ ផ្នែក ២ A575។
+- **`src/core/theme-pref.ts` · `src/ui/theme.ts` · `src/app/components/SideDrawer.tsx`**៖ ជម្រើស ៣ ក្នុង ☰ ➜ ឧបករណ៍ (ម្ចាស់ស្នើ) ៖ 📱 តាមទូរស័ព្ទ (លំនាំដើម) · ☀️ ភ្លឺ · 🌙 ងងឹត · រក្សាទុកលើឧបករណ៍ `zoew_theme_v1` (គ្មាន ឬខូច = តាមទូរស័ព្ទ) · «តាមទូរស័ព្ទ» ដើរតាម `prefers-color-scheme` ភ្លាមៗ · ផ្ទាំងផ្សេងនៃ App ដើរតាម (`storage`) · មិនត្រូវការ PIN · នៅដដែលក្រោយចាកចេញ (ការកំណត់ឧបករណ៍ មិនមែនទិន្នន័យហាង)។
+- **`public/boot-flags.js` · `DocumentEffects`**៖ `data-theme` លើ `<html>` មុន stylesheet (គ្មានការភ្លឹបពណ៌ស) ដោយសម្រេចដូច App · APK ៖ ការប្តូរពណ៌ធ្វើឲ្យពណ៌ icon status/navigation bar វាស់ឡើងវិញ (`statusBarLayerSignature()`)។
+- **`src/styles/theme-dark.css`** (ថ្មី · នាំចូលចុងក្រោយ)៖ token ងងឹត និងការសម្រេចងងឹតសម្រាប់រាល់ច្បាប់ពណ៌ក្នុង `app.css` · `react-root.css` · រស់តែក្នុង `@media screen` ➜ ការបោះពុម្ព PDF និងស្លាកនៅលើផ្ទៃស · ⛔ `app.css` (LOCK) មិនប៉ះ · ពណ៌ក្នុង JSX ៖ ស្លាក «ចាស់» និងលេខទូរស័ព្ទក្នុងផ្ទាំង ៤ ប្រើ token (`--badge-old-*` · `--primary-text`)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+អ្នកប្រើឃើញ «🎨 រូបរាង (ពណ៌ App)» ក្នុង ☰ ➜ ឧបករណ៍; ទូរស័ព្ទដែលបើក Dark mode ស្រាប់ឃើញ App ងងឹតភ្លាមក្រោយ update (លំនាំដើម «តាមទូរស័ព្ទ») ហើយអាចជ្រើស «ភ្លឺ» ត្រឡប់វិញ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/dark-theme.test.tsx` · `tools/audit-tools/zoew/scripts/theme-check.mjs` (`npm run theme:check`)។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL · ផ្ទៀងលើ iPhone និង Android ពិត (📌)។
 
 ### ZoeW [2.50.232] — 2026-11-26 · 🔄 ស្តារ ៖ URL Server ស្តង់ដារ និងសារពិតពេល Server/ហាងមិនត្រូវគ្នា (A574)
 
@@ -2368,6 +2379,10 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-26 · Dark mode ៖ ការជាន់ selector មូលដ្ឋានលុបពណ៌ស្ថានភាព · ពណ៌ប៊ូតុងជាអក្សរខ្សោយលើផ្ទៃងងឹត (A575 · ZoeW 2.50.233)
+
+- **A575 · Dark mode (ម្ចាស់ស្នើ ៖ ☰ ➜ ឧបករណ៍ · លំនាំដើមតាមទូរស័ព្ទ · គ្មាន PIN)**៖ `app.css` ជាប់ LOCK ➜ ពណ៌ងងឹតជាច្បាប់ជាន់ `:root[data-theme="dark"] …` (specificity +២)។ វាស់បានពេលអភិវឌ្ឍ ៖ (១) ការជាន់ class មូលដ្ឋានឈ្នះលើស្ថានភាពរបស់វា ៖ «ទាំងអស់» (`.date-filter-btn.active`) · ទូបច្ចុប្បន្ន (`.locker-cell.current`) · ស្លាក «បើក» (`.drawer-toggle.is-on`) · toast ✅/⚠️/❌ (`.toast-success` …) · «ស្កេនដកកញ្ចប់» (`.mode-remove-btn.active`) បាត់ពណ៌ទាំងអស់; (២) `color: var(--primary)` ជាអក្សរ (inline JSX ៤ កន្លែង) = 3.63 លើកាតងងឹត · អក្សរប៊ូតុង «យក Barcode ពីរូបភាព» = 4.12 (< 4.5); (៣) `.filter-bar input` យកផ្ទៃប្រផេះរបស់ browser (`color-scheme: dark`)។ ឧបករណ៍ ៖ `tools/audit-tools/zoew/tests/dark-theme.test.tsx` (រាល់ច្បាប់ពណ៌មានការសម្រេចងងឹត ឬ KEEP មានហេតុផល · ស្ថានភាពដែលចាញ់ការជាន់ · កម្រិតពន្លឺ token រួម tint · inline JSX) ធ្លាក់លើ tree មុនកែ (គ្មាន module) · `theme-check.mjs` (browser ពិត ៩ ផ្ទៃ ភ្លឺ/ងងឹត ៖ hue ពណ៌អត្ថន័យ · WCAG លើអក្សរដែលមើលឃើញ · បោះពុម្ពភ្លឺ) ៖ mutation ដកច្បាប់ងងឹត `.toast-success` និង `.mode-remove-btn.active` ចេញពី build ➜ ❌ ទាំង ២។ ⚠️ មិនបានវាស់ ៖ WCAG ក្នុងពណ៌ភ្លឺ (មិនប្រែក្នុងជុំនេះ) · ផ្ទាំង Config · Sign ZTO · PIN · login ក្នុង browser · iPhone/Android ពិត។
 
 ### 2026-11-26 · ព្រំដែនស្តារដែលនៅសល់ ៖ URL · Server ខុស project · កំណត់ត្រាការប្តូរ policy · policy ហាង Firebase (A574 · ZoeW 2.50.232)
 
@@ -6098,6 +6113,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/connection-scope-discovery.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/cross-tab-shop-scope.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/daily-stats-mixed-pickup.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/dark-theme.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/db-liveness.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/deep-audit-matrix-and-scale.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/deep-audit-wave1-money-restore.test.ts` | ផ្នែក ២ | — |

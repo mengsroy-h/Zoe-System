@@ -14,7 +14,7 @@ export function ViewListModal() {
                     លេខទូរស័ព្ទ៖{' '}
                     <strong
                         id="listModalPhoneText"
-                        style={{ color: "var(--primary)", fontSize: "calc(12 * var(--fs-unit))" }}
+                        style={{ color: "var(--primary-text)", fontSize: "calc(12 * var(--fs-unit))" }}
                     >{v.listModalPhoneText}</strong>
                 </p>
                 <div

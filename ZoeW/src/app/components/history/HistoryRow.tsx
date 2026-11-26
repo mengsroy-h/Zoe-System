@@ -77,7 +77,7 @@ export const HistoryRow = memo(function HistoryRow({ row }: { row: HistoryRowMod
                         {row.statusBadge === 'closed'
                             ? <span key="closed" className="closed-badge">យកហើយ</span>
                             : row.statusBadge === 'old'
-                                ? <span key="old" style={{ ...BADGE_BASE, background: '#fef3c7', color: '#b45309' }}>ចាស់</span>
+                                ? <span key="old" style={{ ...BADGE_BASE, background: 'var(--badge-old-bg)', color: 'var(--badge-old-text)' }}>ចាស់</span>
                                 : <span key="new" style={{ ...BADGE_BASE, background: 'var(--success-light)', color: 'var(--success)' }}>ថ្មី</span>}
                     </div>
                     <div className="phone-title">

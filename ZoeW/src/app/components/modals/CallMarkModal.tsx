@@ -11,7 +11,7 @@ export function CallMarkModal() {
                 <h3>📞 សម្គាល់ការខល</h3>
                 <p>
                     លេខទូរស័ព្ទ៖{' '}
-                    <strong id="callMarkPhoneText" style={{ color: "var(--primary)" }}>{v.callMarkPhoneText}</strong>
+                    <strong id="callMarkPhoneText" style={{ color: "var(--primary-text)" }}>{v.callMarkPhoneText}</strong>
                 </p>
                 <div className="modal-btns" style={{ marginTop: "6px" }}>
                     <button

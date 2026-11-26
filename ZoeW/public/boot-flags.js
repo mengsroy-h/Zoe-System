@@ -16,6 +16,17 @@ try {
 } catch (e) {}
 
 try {
+    let storedTheme = null;
+    try { storedTheme = window.localStorage.getItem('zoew_theme_v1'); } catch (e) {}
+    let systemDark = false;
+    try {
+        systemDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches === true;
+    } catch (e) {}
+    const dark = storedTheme === 'dark' || (storedTheme !== 'light' && systemDark);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+} catch (e) {}
+
+try {
     const whenDomReady = function (fn) {
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true });
         else fn();

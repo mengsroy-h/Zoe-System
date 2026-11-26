@@ -93,6 +93,7 @@ const APP_ALLOWED = {
     [REFS + ':element.addEventListener()']: [1, 'listener `change` native (`refWithNative`) — `onChange` របស់ React ជា `input` រាល់តួអក្សរ'],
     [DOC_FX + ':.classList']: [1, '`<body>` ក្រៅ `#root` ➜ `useLayoutEffect` ពី state (លំនាំរបស់ React សម្រាប់ធាតុក្រៅ root)'],
     [DOC_FX + ':.style']: [2, '`<body>` overflow · អថេរ CSS លើ `<html>` — ក្រៅ `#root` ➜ `useLayoutEffect` ពី state'],
+    [DOC_FX + ':.dataset']: [1, '`data-theme` លើ `<html>` (Dark mode ពី `uiState.themeDark`) — ក្រៅ `#root` ➜ `useLayoutEffect` ពី state'],
     'app/components/PageEntry.tsx:.muted =': [1, 'React មិនសរសេរ attribute `muted` (បញ្ហា React #10389) ➜ ref callback របស់ component ខ្លួនឯង (iOS autoplay)'],
     'app/components/PageEntry.tsx:.setAttribute()': [1, 'ដូចខាងលើ ៖ attribute `muted` ដែល React មិនសរសេរ'],
     'app/components/modals/ConfigQrScanModal.tsx:.muted =': [1, 'ដូច `PageEntry` (វីដេអូស្កេន QR)'],

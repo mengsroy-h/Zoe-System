@@ -110,6 +110,8 @@ const ACCEPTED = {
         displayHz: 'measured display refresh rate, a device property not user data',
         displayHzMeasured: 'flag saying the refresh rate has been measured; a device property',
         displayHzPeak: 'highest refresh rate seen while the user scrolls, remembered per device (zoew_display_hz_peak_v1); a device property not user data',
+        themePref: 'appearance choice (system · light · dark) kept per device in zoew_theme_v1; a device setting not user data, survives logout on purpose',
+        themeDark: 'effective dark mode derived from themePref and the system color scheme; a device property not user data',
         keyboardOpen: 'soft keyboard currently shown (APK resize), a live device state that clears on the next resize back; not user data',
         moreMenuInputAt: 'performance.now() stamp of the last user input outside the (...) menu; a timing guard, not user data',
         moreMenuWheelAt: 'performance.now() stamp of the last wheel event (wheel-stream gap); a timing guard, not user data',

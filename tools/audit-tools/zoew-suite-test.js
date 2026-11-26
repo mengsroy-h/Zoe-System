@@ -26,13 +26,13 @@ const STEP_TIMEOUT_MS = Number(process.env.ZOEWSUITE_STEP_TIMEOUT_MS || 240000);
 
 // ⛔ លំដាប់ ៖ ឧបករណ៍លឿន និងឋិតិវន្តមុន ➜ ការធ្លាក់មូលដ្ឋាន (type) បង្ហាញមុនការរត់ browser
 const STEPS = ['typecheck', 'lint', 'slot:check', 'purity:check', 'test', 'doc:check', 'android:check',
-    'build:only', 'notice:check', 'sw:check', 'smoke', 'native:check', 'rules:check'];
+    'build:only', 'notice:check', 'sw:check', 'smoke', 'native:check', 'theme:check', 'rules:check'];
 const TEST_WORKERS = process.env.ZOEWSUITE_TEST_WORKERS || 'auto';
 // ក្រុម build/browser រក្សាពិដានដាច់ពី Vitest។ ផ្នែក test បួនប្រើ shard ដាច់គ្នា;
-// គ្មាន --part នៅរត់ជំហានទាំង១៣ដូចធម្មតា។ ទាំង test និង checker រក្សាពិដានដដែល។
+// គ្មាន --part នៅរត់ជំហានទាំង១៤ដូចធម្មតា។ ទាំង test និង checker រក្សាពិដានដដែល។
 const PART_GROUPS = [
     ['typecheck', 'lint', 'slot:check', 'purity:check', 'test', 'doc:check', 'android:check'],
-    ['build:only', 'notice:check', 'sw:check', 'smoke', 'native:check', 'rules:check'],
+    ['build:only', 'notice:check', 'sw:check', 'smoke', 'native:check', 'theme:check', 'rules:check'],
     ['test'],
     ['test'],
     ['test']

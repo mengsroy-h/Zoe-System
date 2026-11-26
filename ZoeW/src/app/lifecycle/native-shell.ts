@@ -101,7 +101,7 @@ export function statusBarLayerSignature(): string {
     const shown = uiState.modalDisplay || {};
     const modals = Object.keys(shown).filter((id) => shown[id] === 'flex').sort().join(',');
     return [modals, uiState.drawerOpen ? 1 : 0, uiState.notifyDrawerOpen ? 1 : 0, uiState.moreMenuOpen ? 1 : 0,
-        securityState.appIsLocked ? 1 : 0, viewState.appLockOpen ? 1 : 0, viewState.bootSplashPhase].join('|');
+        securityState.appIsLocked ? 1 : 0, viewState.appLockOpen ? 1 : 0, viewState.bootSplashPhase, uiState.themeDark ? 1 : 0].join('|');
 }
 
 export function statusBarInsetPx(): number {

@@ -116,10 +116,12 @@ it.each(['actorUid', 'sessionId'])('rejects a verified backend context for a dif
     expect(world.reads).toHaveLength(0);
     expect(world.applies).toHaveLength(0);
 });
-it.each([{ override: { branch: '002' }, status: 503 }, { override: { scope: 'other-scope' }, status: 401 },
+it.each([{ override: { branch: '002' }, status: 503 }, { override: { scope: 'other-scope' }, status: 503 },
     { override: { policy: null }, status: 503 }])('rejects unknown/mismatched trusted policy before upstream', async ({ override, status }) => {
     const world = fixture(override);
-    expect((await world.handler(world.request())).status).toBe(status);
+    const response = await world.handler(world.request());
+    expect(response.status).toBe(status);
+    expect((await response.json()).code).toBe('ZTO_RESTORE_POLICY_UNCONFIRMED');
     expect(world.reads).toHaveLength(0);
     expect(world.applies).toHaveLength(0);
 });

@@ -568,9 +568,9 @@ Site `zoew` ➜ **Site configuration ➜ Environment variables** ៖
 
 មុនបើក Restore ត្រូវដាក់ App, `zto-restore-proof` Function និង Business rules/migrations ដែលត្រូវគ្នា។ អ្នកគ្រប់គ្រងសរសេរ `zoew_restore_policy/shop` តាមផ្លូវ privileged របស់ backend; client អានបាន ប៉ុន្តែមិនអាចកែ។ Policy មានទម្រង់ `{ "v":1, "mode":"palm", "scope":"<canonical-backend-scope>", "branch":"<branch>", "epoch":1 }`។ `mode` ទទួល `local`, `palm` ឬ `cookie`; `scope` ជា Firebase database URL ដែល App ប្រើ ឬ Supabase origin បូក `#<tenant UUID>`។ បង្កើន epoch ពេលប្ដូរគោលការណ៍។ ប្រើសាខាពិតសម្រាប់ប្រភព ZTO; pure Sheet/local មិនធ្វើ ZTO lookup ទេ។ Policy បាត់ ឬមិនត្រឹមត្រូវទប់ Restore រហូតដល់អ្នកគ្រប់គ្រងកំណត់រួច។
 
-**Supabase**៖ ក្នុង Netlify site ZoeW ដាក់ `ZOE_ZTO_RESTORE_ATTESTOR_SECRET` ជា secret ថ្មី ៣២ bytes ដែល encode ជា hex ៦៤ តួ និង `ZOE_ZTO_RESTORE_ATTESTOR_KEY_ID` ជាឈ្មោះកូនសោ ១–៣២ តួ (`restore-v1` ជាលំនាំដើម)។ កំណត់ **Contains secret values**, scope **Functions** និង deploy contexts ដែលចង់ប្រើ; កុំដាក់ក្នុង `VITE_*`, bundle ឬ source control។ អ្នកគ្រប់គ្រង DB ដាក់កូនសោដូចគ្នាក្នុង `private.zoe_restore_attestor_keys` (`kid`, `secret` ជា bytea, `active=true`) ដោយផ្លូវសុវត្ថិភាព។ Function ប្រើ publishable key និង session របស់អ្នកប្រើសម្រាប់ context; មិនត្រូវការផ្ដល់ service-role key ឱ្យ client ឬ Function នេះទេ។ ការប្ដូរកូនសោត្រូវរក្សា backup និងផ្ទៀង pending operations មុនដកកូនសោចាស់។
+**Supabase — ម្តងសម្រាប់ project ទាំងមូល**៖ គ្រប់ហាងក្នុង Supabase project ដដែលប្រើកូនសោ និង secret តែមួយ ➜ ហាងថ្មីមិនបាច់ធ្វើជំហាន ១–៣ ខាងក្រោម ហើយមិនបាច់កែ Netlify ទៀតទេ។
 
-**Supabase — ម្តងសម្រាប់ project ទាំងមូល** (Supabase ➜ SQL Editor · តួនាទី `postgres`)។ SQL ទី ១ បង្កើត secret ក្នុង DB ផ្ទាល់ (រត់ម្តងទៀតក៏គ្មានអ្វីប្រែ); SQL ទី ២ អាន secret ជា hex ដើម្បីដាក់ក្នុង Netlify ដោយផ្ទាល់ (កុំផ្ញើក្នុង chat ឬ ticket)។ គ្រប់ហាងក្នុង project ដដែលប្រើ key និង secret តែមួយនេះ ➜ ហាងថ្មីមិនបាច់រត់ SQL នេះ ឬកែ Netlify ទៀតទេ។
+១. Supabase ➜ **SQL Editor** (តួនាទី `postgres`) ➜ បង្កើតកូនសោក្នុង DB ផ្ទាល់ (រត់ម្តងទៀតក៏គ្មានអ្វីប្រែ) ហើយអាន secret ជា hex ៦៤ តួ ៖
 
 ```sql
 insert into private.zoe_restore_attestor_keys(kid, secret)
@@ -579,7 +579,19 @@ values ('restore-v1', extensions.gen_random_bytes(32)) on conflict (kid) do noth
 select encode(secret, 'hex') as secret_hex from private.zoe_restore_attestor_keys where kid = 'restore-v1';
 ```
 
-ក្នុង Netlify site `zoew` ៖ `ZOE_ZTO_RESTORE_ATTESTOR_SECRET` = `secret_hex` (**Contains secret values** · scope **Functions**) · ផ្ទៀងថា `SUPABASE_URL` និង `SUPABASE_PUBLISHABLE_KEY` មានរួច · env ចូលជាធរមាននៅ deploy បន្ទាប់ (**Deploys ➜ Trigger deploy** ឬ deploy ពីការ merge)។ មុនពេលនោះ ចុច 🔄 ស្តារ ឃើញ «🔒 សិទ្ធិស្តារ ZTO លើ server (Netlify) មិនទាន់កំណត់»។
+២. Netlify site **`zoew`** ➜ **Environment variables** ៖
+
+| Key | តម្លៃ | ការកំណត់ |
+| --- | --- | --- |
+| `ZOE_ZTO_RESTORE_ATTESTOR_SECRET` | `secret_hex` ពីជំហាន ១ (ចម្លងពី SQL Editor ដោយផ្ទាល់ · ⛔ កុំផ្ញើក្នុង chat ឬ ticket) | ⛔ ចាំបាច់ · **Contains secret values** · scope **Functions** · deploy context **Production** (Deploy Previews តែពេលចង់សាក 🔄 ស្តារ លើ preview) |
+| `ZOE_ZTO_RESTORE_ATTESTOR_KEY_ID` | `kid` ក្នុង DB | ស្រេចចិត្ត ៖ មិនដាក់ ➜ `restore-v1` |
+| `SUPABASE_URL` · `SUPABASE_PUBLISHABLE_KEY` | ដូចផ្នែក «ហាង Supabase ៖ សាខាមកពីហាង» | ⛔ ចាំបាច់ (មានរួចពេលហាង Supabase ប្រើ ZTO) |
+
+⛔ កុំដាក់ secret ក្នុង `VITE_*` · bundle ឬ source control។ Function ប្រើ publishable key និង session របស់អ្នកប្រើ ➜ មិនត្រូវការ service-role key។
+
+៣. env ថ្មីចូលជាធរមានតែនៅ **deploy បន្ទាប់** ៖ បើនឹងមានការ merge ចូល `main` ឆាប់ៗ deploy ពីការ merge នោះគ្រប់គ្រាន់ ➜ មិនបាច់ **Trigger deploy** ដាច់ដោយឡែក (សន្សំ build Netlify); បើមិនមាន ➜ **Deploys ➜ Trigger deploy** ម្តង។ មុន deploy នោះ ចុច 🔄 ស្តារ ឃើញ «🔒 សិទ្ធិស្តារ ZTO លើ server (Netlify) មិនទាន់កំណត់»។
+
+ប្ដូរកូនសោ ៖ រក្សា backup ហើយផ្ទៀង pending operations មុនដក `active` ពីកូនសោចាស់ ហើយដាក់ secret និង `kid` ថ្មីក្នុង Netlify ក្នុង deploy តែមួយ។
 
 **Supabase — ការកំណត់ស្តាររបស់ហាងនីមួយៗ (ZoeKeyGen)**៖ ក្នុងកាត «🏪 ហាង Supabase» ជ្រើស «🔄 ការស្តារ (របៀប ZTO របស់ហាង)» ពេលបង្កើតហាង ៖ **ZTO Palm** · **ZTO Cookie** · **Sheet / គ្មាន ZTO**។ ZoeKeyGen បង្កើតហាង និង policy (epoch ១) ក្នុង transaction តែមួយ ៖ `branch` = លេខសាខារបស់ហាង (Sheet ➜ ទទេ) · `scope` = URL Supabase ដែល ZoeKeyGen ប្រើ (URL ដដែលនៅក្នុង Setup Link) + `#` + tenant id។ ហាងដែលមានស្រាប់ ៖ ចុច «🔄 ការស្តារ» លើជួរហាង ➜ វាយលេខរបៀប ➜ យល់ព្រម ➜ epoch កើន ១; បើឧបករណ៍ផ្សេងបានកែមុន ZoeKeyGen បដិសេធ ហើយធ្វើបញ្ជីឱ្យបច្ចុប្បន្នភាព។ ជួរឈរ «ការស្តារ» ៖
 

@@ -37,7 +37,10 @@ export async function readRestorePolicy(isCurrent: () => boolean = () => true): 
     if (!api || !policyDatabase || !uid || !scope || !current()) throw new Error('RESTORE_SESSION_SWITCHED');
     let policy;
     try { policy = (await dbOp(api.get(api.ref(policyDatabase, 'zoew_restore_policy/shop')))).val(); }
-    catch { throw new Error(current() ? 'RESTORE_SHOP_MODE_UNSYNCED' : 'RESTORE_SESSION_SWITCHED'); }
+    catch (e) {
+        if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
+        throw new Error(/permission[_ ]denied/i.test(String((e && (e.code || e.message)) || e)) ? 'RESTORE_POLICY_UNSET' : 'RESTORE_SHOP_MODE_UNSYNCED');
+    }
     if (!current()) throw new Error('RESTORE_SESSION_SWITCHED');
     if (!policy || typeof policy !== 'object' || Array.isArray(policy) || policy.v !== 1
         || !['local', 'palm', 'cookie'].includes(policy.mode) || policy.scope !== scope

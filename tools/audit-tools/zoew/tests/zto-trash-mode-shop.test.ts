@@ -414,6 +414,15 @@ describe('a device without ZTO Lookup in a ZTO shop', () => {
         const unread = await attempt();
         expect(unread, 'a policy read that fails ➜ retry later').toContain(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
         expect(unread).not.toContain(RESTORE_POLICY_UNSET_TEXT);
+        for (const refusal of [new Error('permission_denied'), Object.assign(new Error('permission_denied at /zoew_restore_policy/shop'), { code: 'PERMISSION_DENIED' })]) {
+            firebaseState.fb.get = (async (r: any) => {
+                if (r.path === 'zoew_restore_policy/shop') throw refusal;
+                return serverGet(r);
+            }) as any;
+            const refused = await attempt();
+            expect(refused, 'rules refusing the policy read (Firebase SDK · Supabase adapter shape) ➜ admin step, never «wait»').toContain(RESTORE_POLICY_UNSET_TEXT);
+            expect(refused).not.toContain(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
+        }
         expect(writes, 'no attempt writes anything').toEqual([]);
         expect(at(`${T}/p1`)).toEqual(item);
         expect({ daily: store[D], monthly: store[M] }).toEqual(money);

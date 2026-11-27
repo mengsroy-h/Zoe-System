@@ -1489,6 +1489,9 @@
     "tools/audit-tools/zoew/scripts/history-window-check.mjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/scripts/theme-check.mjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/scripts/menu-scroll.mjs": {
       "policy": "zoew-self-verification"
     },
@@ -1939,6 +1942,9 @@
     "ZoeW/src/core/storage-keys.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/core/theme-pref.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/core/storage.ts": {
       "policy": "zoew-app"
     },
@@ -2329,6 +2335,9 @@
     "ZoeW/src/styles/react-root.css": {
       "policy": "guard-23"
     },
+    "ZoeW/src/styles/theme-dark.css": {
+      "policy": "guard-23"
+    },
     "ZoeW/src/sw/cache-version.ts": {
       "policy": "guard-24"
     },
@@ -2369,6 +2378,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/ui/toast.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/ui/theme.ts": {
       "policy": "zoew-app"
     },
     "tools/audit-tools/zoew/tests/account-session-race.test.ts": {
@@ -3275,6 +3287,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scroll-thumb.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/dark-theme.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/sdk-listener-owner.test.ts": {

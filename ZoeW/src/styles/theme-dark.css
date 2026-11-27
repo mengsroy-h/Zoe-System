@@ -1,0 +1,323 @@
+:root {
+    --badge-old-bg: #fef3c7;
+    --badge-old-text: #b45309;
+    --primary-text: var(--primary);
+}
+
+@media screen {
+    :root[data-theme="dark"] {
+        color-scheme: dark;
+        --primary: #e11d48;
+        --primary-hover: #be123c;
+        --primary-light: rgba(244, 63, 94, 0.16);
+        --dark-bg: #020617;
+        --card-bg: #131c2e;
+        --body-bg: #0b1220;
+        --surface-2: #1a2539;
+        --surface-3: #223049;
+        --text-main: #e6eaf1;
+        --text-muted: #94a3b8;
+        --border-color: #2a3852;
+        --success: #10b981;
+        --success-light: rgba(16, 185, 129, 0.16);
+        --accent-blue: #38bdf8;
+        --accent-blue-light: rgba(56, 189, 248, 0.14);
+        --accent-purple: #a78bfa;
+        --accent-purple-light: rgba(167, 139, 250, 0.16);
+        --warning: #f59e0b;
+        --danger: #e11d48;
+        --action-primary: #2563eb;
+        --action-danger: #dc2626;
+        --action-warning: #b45309;
+        --action-success: #15803d;
+        --money-collected: #4ade80;
+        --money-pending: #fbbf24;
+        --money-total: #c4b5fd;
+        --money-dod-collected: #22d3ee;
+        --money-dod-pending: #f0abfc;
+        --ink-blue: #60a5fa;
+        --ink-red: #fda4af;
+        --ink-green: #4ade80;
+        --ink-amber: #fbbf24;
+        --ink-purple: #c4b5fd;
+        --ink-orange: #fdba74;
+        --tint-amber-bg: rgba(251, 191, 36, 0.09);
+        --tint-amber-line: rgba(251, 191, 36, 0.32);
+        --tint-green-bg: rgba(74, 222, 128, 0.09);
+        --tint-green-line: rgba(74, 222, 128, 0.32);
+        --tint-blue-bg: rgba(56, 189, 248, 0.1);
+        --tint-blue-line: rgba(56, 189, 248, 0.34);
+        --tint-purple-bg: rgba(167, 139, 250, 0.13);
+        --tint-purple-line: rgba(167, 139, 250, 0.38);
+        --tint-red-bg: rgba(244, 63, 94, 0.12);
+        --tint-red-line: rgba(244, 63, 94, 0.4);
+        --tint-orange-bg: rgba(251, 146, 60, 0.12);
+        --tint-orange-line: rgba(251, 146, 60, 0.4);
+        --badge-old-bg: rgba(251, 191, 36, 0.14);
+        --badge-old-text: #fbbf24;
+        --primary-text: var(--ink-red);
+        --modal-scrim: rgba(2, 6, 23, 0.72);
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+        --shadow-lg: 0 12px 28px -6px rgba(0, 0, 0, 0.6);
+    }
+
+    :where(:root[data-theme="dark"]) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) {
+        background-color: var(--body-bg);
+        color: var(--text-main);
+    }
+
+    :root[data-theme="dark"] #firebaseStatusText.is-connecting,
+    :root[data-theme="dark"] .zto-sync-copy span,
+    :root[data-theme="dark"] .zto-sync-go,
+    :root[data-theme="dark"] .zto-sync-no,
+    :root[data-theme="dark"] .zto-sync-code,
+    :root[data-theme="dark"] .zto-sync-meta,
+    :root[data-theme="dark"] .zto-sync-bc-none,
+    :root[data-theme="dark"] .zto-list-dup .zto-list-group-head,
+    :root[data-theme="dark"] .brand-info .pickup-pending-indicator,
+    :root[data-theme="dark"] .notify-expiry-left,
+    :root[data-theme="dark"] .zto-list-note,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-note p,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-confirmation h4 { color: var(--ink-amber); }
+
+    :root[data-theme="dark"] .nav-menu-btn:active,
+    :root[data-theme="dark"] .page-tab.active,
+    :root[data-theme="dark"] .drawer-item:active,
+    :root[data-theme="dark"] .phone-empty,
+    :root[data-theme="dark"] .count-badge,
+    :root[data-theme="dark"] .trash-sum-total,
+    :root[data-theme="dark"] .scan-remove-field-wide:first-child dd,
+    :root[data-theme="dark"] .modal-content .login-alt-btn,
+    :root[data-theme="dark"] .notify-expiry-left.is-due,
+    :root[data-theme="dark"] .notify-apk-status.is-warn,
+    :root[data-theme="dark"] .more-menu button.delete-opt,
+    :root[data-theme="dark"] #configModal .cfg-image-btn,
+    :root[data-theme="dark"] .batch-scan-count,
+    :root[data-theme="dark"] .label-image-btn,
+    :root[data-theme="dark"] .label-print-summary,
+    :root[data-theme="dark"] .remove-scan-copy span,
+    :root[data-theme="dark"] .zto-list-returned .zto-list-group-head,
+    :root[data-theme="dark"] #palmSignQueueModal .sign-queue-actions .sign-queue-delete,
+    :root[data-theme="dark"] #activationModal .modal-btns .activation-cancel { color: var(--ink-red); }
+
+    :root[data-theme="dark"] .btn-biometric,
+    :root[data-theme="dark"] .mode-btn.active,
+    :root[data-theme="dark"] .locker-cell:active,
+    :root[data-theme="dark"] .stat-card .value,
+    :root[data-theme="dark"] .app-version-line[href]::after,
+    :root[data-theme="dark"] .app-version-line[href]:hover,
+    :root[data-theme="dark"] .app-version-line[href]:focus-visible,
+    :root[data-theme="dark"] .notify-check-btn,
+    :root[data-theme="dark"] #configModal .cfg-choice-item.is-on,
+    :root[data-theme="dark"] #palmSignQueueModal .sign-queue-tabs button[aria-pressed="true"],
+    :root[data-theme="dark"] #palmSignQueueModal .sign-queue-menu-toggle[aria-expanded="true"],
+    :root[data-theme="dark"] #activationModal .activation-options > summary,
+    :root[data-theme="dark"] .zto-list-existing .zto-list-group-head,
+    :root[data-theme="dark"] .origin-chip,
+    :root[data-theme="dark"] .bc-origin-line,
+    :root[data-theme="dark"] .zto-list-origin { color: var(--ink-blue); }
+
+    :root[data-theme="dark"] .zto-list-fresh .zto-list-group-head,
+    :root[data-theme="dark"] #palmSignQueueModal .sign-queue-status.is-signed { color: var(--ink-green); }
+
+    :root[data-theme="dark"] .btn-biometric,
+    :root[data-theme="dark"] .date-filter-btn,
+    :root[data-theme="dark"] .active-locker-bar button,
+    :root[data-theme="dark"] .si-card,
+    :root[data-theme="dark"] .app-lock-card,
+    :root[data-theme="dark"] .modal-content,
+    :root[data-theme="dark"] .table-responsive,
+    :root[data-theme="dark"] #configModal .cfg-choice-item.is-on { background: var(--card-bg); }
+
+    :root[data-theme="dark"] .modal-content {
+        color: var(--text-main);
+        box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--border-color);
+    }
+    :root[data-theme="dark"] #configModal:has(.cfg-manual:not(.hidden) .cfg-fb.is-on) .modal-content,
+    :root[data-theme="dark"] #configModal:has(.cfg-link-card.cfg-fb) .modal-content {
+        box-shadow: inset 0 4px 0 #FFA000, 0 18px 40px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--border-color);
+    }
+    :root[data-theme="dark"] #configModal:has(.cfg-manual:not(.hidden) .cfg-sb.is-on) .modal-content,
+    :root[data-theme="dark"] #configModal:has(.cfg-link-card.cfg-sb) .modal-content {
+        box-shadow: inset 0 4px 0 #3ECF8E, 0 18px 40px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--border-color);
+    }
+
+    :root[data-theme="dark"] .locker-cell,
+    :root[data-theme="dark"] .stat-card,
+    :root[data-theme="dark"] .custom-date-row,
+    :root[data-theme="dark"] th,
+    :root[data-theme="dark"] .more-menu button:hover,
+    :root[data-theme="dark"] .lookup-status,
+    :root[data-theme="dark"] .trash-sum-card,
+    :root[data-theme="dark"] .trash-sub-row,
+    :root[data-theme="dark"] .stat-card-item,
+    :root[data-theme="dark"] .label-preview,
+    :root[data-theme="dark"] #configModal .cfg-link-card,
+    :root[data-theme="dark"] #configModal .cfg-manual,
+    :root[data-theme="dark"] #configModal .cfg-choice,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-status { background: var(--surface-2); }
+
+    :root[data-theme="dark"] .security-btn,
+    :root[data-theme="dark"] .nav-menu-btn,
+    :root[data-theme="dark"] .nav-bell-btn,
+    :root[data-theme="dark"] .scan-mode-row,
+    :root[data-theme="dark"] .more-btn,
+    :root[data-theme="dark"] .header-more-btn,
+    :root[data-theme="dark"] .recently-deleted-btn,
+    :root[data-theme="dark"] .modal-close-x,
+    :root[data-theme="dark"] .btn-cancel,
+    :root[data-theme="dark"] .phone-suggest-item:hover,
+    :root[data-theme="dark"] .phone-suggest-item.active,
+    :root[data-theme="dark"] .trash-expand-btn,
+    :root[data-theme="dark"] .history-more-btn,
+    :root[data-theme="dark"] .trash-more-btn,
+    :root[data-theme="dark"] .notify-page-more-btn,
+    :root[data-theme="dark"] .zto-sync-more-btn,
+    :root[data-theme="dark"] .drawer-toggle-state { background: var(--surface-3); color: var(--text-main); }
+
+    :root[data-theme="dark"] .drawer-toggle-state { color: var(--text-muted); }
+    :root[data-theme="dark"] .scan-mode-row { border-color: var(--border-color); }
+    :root[data-theme="dark"] .mode-btn.active { background: var(--surface-3); }
+
+    :root[data-theme="dark"] .custom-date-row input[type="date"],
+    :root[data-theme="dark"] .search-box input,
+    :root[data-theme="dark"] .modal-content input,
+    :root[data-theme="dark"] .modal-content select,
+    :root[data-theme="dark"] .modal-content textarea,
+    :root[data-theme="dark"] .scan-remove-field,
+    :root[data-theme="dark"] .trash-search-box,
+    :root[data-theme="dark"] .label-print-field select,
+    :root[data-theme="dark"] .app-lock input { background: var(--body-bg); color: var(--text-main); border-color: var(--border-color); }
+
+    :root[data-theme="dark"] .search-box input:focus,
+    :root[data-theme="dark"] .modal-content input:focus,
+    :root[data-theme="dark"] .modal-content select:focus,
+    :root[data-theme="dark"] .modal-content textarea:focus,
+    :root[data-theme="dark"] .custom-date-row input[type="date"]:focus,
+    :root[data-theme="dark"] .trash-search-box:focus-within { background: #0e1729; }
+
+    :root[data-theme="dark"] .phone-suggest,
+    :root[data-theme="dark"] .more-menu { background: var(--surface-2); border-color: var(--border-color); box-shadow: var(--shadow-lg); }
+
+    :root[data-theme="dark"] .zto-sync-banner,
+    :root[data-theme="dark"] .zto-sync-item,
+    :root[data-theme="dark"] .zto-list-dup,
+    :root[data-theme="dark"] .stat-card.total-pkg,
+    :root[data-theme="dark"] .financial-summary-box,
+    :root[data-theme="dark"] #permission-box,
+    :root[data-theme="dark"] .row-num-no-answer,
+    :root[data-theme="dark"] .call-mark-no-answer,
+    :root[data-theme="dark"] .manual-adjust-btn,
+    :root[data-theme="dark"] .btn-edit-item-price,
+    :root[data-theme="dark"] .lookup-status-warn,
+    :root[data-theme="dark"] .si-msg-warn,
+    :root[data-theme="dark"] .si-chip-warn,
+    :root[data-theme="dark"] .notify-summary.is-warn,
+    :root[data-theme="dark"] .notify-group-count.is-warn,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-state.is-warn,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-note,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-confirmation,
+    :root[data-theme="dark"] #palmSignQueueModal .palm-sign-confirmation,
+    :root[data-theme="dark"] #activationModal .modal-btns .activation-warning,
+    :root[data-theme="dark"] #configModal .cfg-choice-item.cfg-fb.is-on { background: var(--tint-amber-bg); border-color: var(--tint-amber-line); color: var(--ink-amber); }
+
+    :root[data-theme="dark"] .zto-list-fresh,
+    :root[data-theme="dark"] .stat-card.picked-up,
+    :root[data-theme="dark"] .lookup-status-success,
+    :root[data-theme="dark"] .si-msg-ok,
+    :root[data-theme="dark"] .si-chip-ok,
+    :root[data-theme="dark"] .trash-tag-pickup,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-state.is-ok,
+    :root[data-theme="dark"] #configModal .cfg-choice-item.cfg-sb.is-on { background: var(--tint-green-bg); border-color: var(--tint-green-line); color: var(--ink-green); }
+
+    :root[data-theme="dark"] .zto-list-btn,
+    :root[data-theme="dark"] .zto-list-existing,
+    :root[data-theme="dark"] .btn-view-list,
+    :root[data-theme="dark"] .daily-stats-btn,
+    :root[data-theme="dark"] .monthly-stats-btn,
+    :root[data-theme="dark"] .lookup-status-loading,
+    :root[data-theme="dark"] .trash-sum-kept,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-state.is-ready,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-code.is-selected,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-soft,
+    :root[data-theme="dark"] #palmSignQueueModal .sign-queue-actions .sign-queue-save,
+    :root[data-theme="dark"] #palmSignQueueModal .sign-queue-actions .sign-queue-save:hover:not(:disabled),
+    :root[data-theme="dark"] #palmSignQueueModal .sign-queue-actions .sign-queue-save:active:not(:disabled),
+    :root[data-theme="dark"] #activationModal .activation-options > summary { background: var(--tint-blue-bg); border-color: var(--tint-blue-line); color: var(--ink-blue); }
+    :root[data-theme="dark"] #activationModal .activation-options { border-color: var(--tint-blue-line); }
+    :root[data-theme="dark"] #activationModal .activation-options-body { border-top-color: var(--tint-blue-line); }
+
+    :root[data-theme="dark"] .locker-badge,
+    :root[data-theme="dark"] .row-num-wrong-number,
+    :root[data-theme="dark"] .call-mark-wrong-number,
+    :root[data-theme="dark"] .lookup-status-cache { background: var(--tint-purple-bg); border-color: var(--tint-purple-line); color: var(--ink-purple); }
+    :root[data-theme="dark"] .active-locker-bar,
+    :root[data-theme="dark"] .active-locker-bar button { border-color: var(--tint-purple-line); }
+
+    :root[data-theme="dark"] .remove-scan-banner,
+    :root[data-theme="dark"] .scan-remove-warning,
+    :root[data-theme="dark"] .row-num-no-connect,
+    :root[data-theme="dark"] .call-mark-no-connect,
+    :root[data-theme="dark"] .trash-tag-remove,
+    :root[data-theme="dark"] .lookup-status-error,
+    :root[data-theme="dark"] .si-msg-bad,
+    :root[data-theme="dark"] .si-chip-bad,
+    :root[data-theme="dark"] .si-card-danger,
+    :root[data-theme="dark"] .app-lock-msg,
+    :root[data-theme="dark"] .zto-list-returned,
+    :root[data-theme="dark"] #configModal .cfg-link-card-warn,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-state.is-error { background: var(--tint-red-bg); border-color: var(--tint-red-line); color: var(--ink-red); }
+    :root[data-theme="dark"] .remove-scan-active .scanner-section { border-color: var(--tint-red-line); box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.18); }
+    :root[data-theme="dark"] .count-badge-btn { box-shadow: inset 0 0 0 1px var(--tint-red-line); }
+
+    :root[data-theme="dark"] .trash-sum-deducted,
+    :root[data-theme="dark"] .trash-tag-returned { background: var(--tint-orange-bg); border-color: var(--tint-orange-line); color: var(--ink-orange); }
+    :root[data-theme="dark"] .trash-sum-deducted .trash-sum-money { color: var(--ink-orange); }
+    :root[data-theme="dark"] .trash-sum-deducted.trash-sum-active { border-color: #fb923c; box-shadow: inset 0 0 0 1px #fb923c; }
+
+    :root[data-theme="dark"] .called-badge,
+    :root[data-theme="dark"] .trash-tag-delete,
+    :root[data-theme="dark"] .lookup-status-offline,
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-state { background: var(--surface-3); border-color: var(--border-color); color: var(--text-muted); }
+    :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-thumb-empty { background: var(--surface-2); border-color: var(--border-color); color: var(--text-muted); }
+
+    :root[data-theme="dark"] .called-btn { background-color: #475569; }
+    :root[data-theme="dark"] .closed-row { background-color: #0f1727 !important; }
+    :root[data-theme="dark"] .closed-badge { background: #475569; }
+    :root[data-theme="dark"] .drag-handle-bar { background: #3b4a66; }
+    :root[data-theme="dark"] .page-tabbar { box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.45); }
+    :root[data-theme="dark"] .drawer-backdrop { background: rgba(2, 6, 23, 0.66); }
+    :root[data-theme="dark"] .modal { background-color: var(--modal-scrim); }
+    :root[data-theme="dark"] body.modal-keyboard .modal::after { background: linear-gradient(var(--modal-scrim), var(--modal-scrim)), var(--body-bg); }
+    :root[data-theme="dark"] .hardware-scanner-box { background: linear-gradient(135deg, #1a2539, #0d1526); border: 1px solid var(--border-color); }
+    :root[data-theme="dark"] #configModal .cfg-switch { background: #3b4a66; }
+    :root[data-theme="dark"] #configModal .cfg-switch::after { background: #e6eaf1; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+    :root[data-theme="dark"] .toast,
+    :root[data-theme="dark"] .toast-info { background-color: #26344f; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 0 1px #3b4a66; }
+    :root[data-theme="dark"] .app-update-banner { background: #1a2539; box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.55), 0 -1px 0 var(--border-color); }
+    :root[data-theme="dark"] .app-crash-card { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--border-color); }
+
+    :root[data-theme="dark"] .mode-remove-btn.active { background: var(--action-danger); color: #ffffff; box-shadow: 0 4px 12px -6px rgba(220, 38, 38, 0.8); }
+    :root[data-theme="dark"] .toast-success { background-color: #047857; }
+    :root[data-theme="dark"] .toast-warn { background-color: var(--action-warning); }
+    :root[data-theme="dark"] .toast-error { background-color: var(--danger); }
+    :root[data-theme="dark"] .upload-fallback-row .file-upload-btn { color: #e6eaf1; }
+    :root[data-theme="dark"] .upload-fallback-row .file-upload-btn:active { background-color: rgba(255, 255, 255, 0.22); }
+    :root[data-theme="dark"] .date-filter-btn.active { background: var(--action-primary); border-color: var(--action-primary); color: #ffffff; }
+    :root[data-theme="dark"] .locker-cell.current { background: var(--action-primary); border-color: var(--action-primary); color: #ffffff; }
+    :root[data-theme="dark"] .drawer-toggle.is-on .drawer-toggle-state { background: var(--action-success); color: #ffffff; }
+    :root[data-theme="dark"] .stat-card.total-pkg .value { color: var(--money-pending); }
+    :root[data-theme="dark"] .stat-card.picked-up .value { color: var(--money-collected); }
+    :root[data-theme="dark"] body.perf-lite .page-tabbar { box-shadow: none; }
+    :root[data-theme="dark"] .nav-bell-btn:active { background: var(--primary-light); border-color: var(--primary); }
+    :root[data-theme="dark"] .app-lock input:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px var(--accent-blue-light); }
+    :root[data-theme="dark"] .trash-sum-kept.trash-sum-active { border-color: var(--accent-blue); box-shadow: inset 0 0 0 1px var(--accent-blue); }
+    :root[data-theme="dark"] #configModal .cfg-link-card.cfg-fb { border-color: #FFA000; background: rgba(255, 202, 40, 0.14); }
+    :root[data-theme="dark"] #configModal .cfg-link-card.cfg-sb { border-color: #3ECF8E; background: rgba(62, 207, 142, 0.12); }
+    :root[data-theme="dark"] .modal-content input[type="checkbox"]:focus,
+    :root[data-theme="dark"] .modal-content input[type="radio"]:focus { box-shadow: none; }
+    :root[data-theme="dark"] .modal-content input[type="radio"]:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+    :root[data-theme="dark"] .mrep-table th { border-bottom-color: var(--border-color); }
+    :root[data-theme="dark"] .mrep-table thead th { background: var(--card-bg); }
+}

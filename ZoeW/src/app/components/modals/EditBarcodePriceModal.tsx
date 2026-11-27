@@ -16,7 +16,7 @@ export function EditBarcodePriceModal() {
                 <h3>💵 កែទឹកប្រាក់តាមកញ្ចប់ (COD & DOD)</h3>
                 <p>
                     Barcode:{' '}
-                    <strong id="editBcPcText" style={{ color: "var(--primary)" }}>{v.editBcPcText}</strong>
+                    <strong id="editBcPcText" style={{ color: "var(--primary-text)" }}>{v.editBcPcText}</strong>
                 </p>
                 <input type="number" id="editBcCodInput" ref={refTo('editBcCodInput')} placeholder="តម្លៃ COD ថ្មី ($)" step={0.01} min={0} />
                 <input

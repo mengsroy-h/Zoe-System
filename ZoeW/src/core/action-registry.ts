@@ -38,6 +38,7 @@ import { cancelRestoreItem, closeRecentlyDeletedModal, filterRecentlyDeleted, pr
 import { closeZtoListSyncModal, drawerZtoListSyncFlow, importZtoListRows, openZtoListSyncModal, runZtoListSyncPreview } from '../features/zto-list-sync';
 import { closeZtoSyncModal, drawerZtoAutoCloseFlow, openZtoSyncModal, recheckZtoPickupStatus } from '../features/zto-status';
 import { requestCameraPermission, toggleTorch } from '../services/camera';
+import { setThemePreference } from '../ui/theme';
 import { debouncedSearchByPhone } from '../services/scan-engine';
 import { renderEntryList, renderLockerList } from '../ui/entry-list';
 import { closeModal, dismissPhoneModal } from '../ui/modal';
@@ -179,6 +180,7 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     selectCustomLocker,
     setCallMark,
     setEntryScanMode,
+    setThemePreference,
     showMoreHistoryRows,
     showMoreTrashRows,
     startApkUpdate,

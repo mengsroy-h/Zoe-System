@@ -114,6 +114,7 @@ npm run verify           # ការពិនិត្យ ZoeW រួម; មិ
 | `npm run android:icons` | បង្កើត logo និង splash របស់ Android ពី `resources/icon.svg` |
 | `npm run android:check` | ចាក់សោលេខកំណែ APK · appId · សិទ្ធិ · logo · plugin · web មិនផ្ទុកកូដ native · config Gradle/AGP/SDK ស្ថិតក្នុងខ្សែ template របស់ Capacitor ដែលដំឡើង · workflow release APK ↔ keystore |
 | `npm run native:check` | សាក App ជាមួយ bridge Capacitor ក្លែងក្នុង Chromium (Back · ប្រវត្តិ · pause/resume · Export/Share/Print · ជីវមាត្រ · PTR) និងតារាងប្រវត្តិវែង (App និង PWA លើ Android បង្ហាញជួរជុំវិញទីតាំងរមូរ · iPhone បន្ថែមជួរ · ជួរកម្ពស់ខុសគ្នា · គ្មានចន្លោះទទេ · modal · sync · ប្តូរតម្រង ➜ កំពូល) |
+| `npm run theme:check` | សាក Dark mode ក្នុង Chromium ពិត ៖ App ពិតបើក ៩ ផ្ទៃ ក្នុងពណ៌ភ្លឺ និងងងឹត ➜ ពណ៌អត្ថន័យ (fill · អក្សរ ពណ៌ច្បាស់) នៅក្នុងគ្រួសារពណ៌ដដែល · កម្រិតពន្លឺ WCAG លើអក្សរដែលមើលឃើញ · ការបោះពុម្ពនៅភ្លឺ |
 
 ### Deploy ទៅ Netlify
 

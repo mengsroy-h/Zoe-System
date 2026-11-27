@@ -1,7 +1,7 @@
 {
   "name": "zoew",
   "private": true,
-  "version": "2.50.232",
+  "version": "2.50.233",
   "description": "ZoeW — ប្រព័ន្ធគ្រប់គ្រងអីវ៉ាន់ (React + Vite)",
   "engines": {
     "node": "^22.17.0 || >=24.0.0"
@@ -20,7 +20,7 @@
     "lint": "cd .. && node ZoeW/node_modules/eslint/bin/eslint.js --config ZoeW/eslint.config.mjs ZoeW tools/audit-tools/zoew",
     "test": "vitest run --config ../tools/audit-tools/zoew/vitest.config.mts",
     "test:watch": "vitest --config ../tools/audit-tools/zoew/vitest.config.mts",
-    "verify": "npm run typecheck && npm run lint && npm run slot:check && npm run purity:check && npm run test && npm run build:only && npm run notice:check && npm run smoke && npm run sw:check && npm run doc:check && npm run android:check && npm run native:check",
+    "verify": "npm run typecheck && npm run lint && npm run slot:check && npm run purity:check && npm run test && npm run build:only && npm run notice:check && npm run smoke && npm run sw:check && npm run doc:check && npm run android:check && npm run native:check && npm run theme:check",
     "smoke": "node ../tools/audit-tools/zoew/scripts/smoke.mjs",
     "audit:build": "node ../tools/audit-tools/zoew/scripts/build-audit.mjs",
     "sw:check": "node ../tools/audit-tools/zoew/scripts/sw-check.mjs",
@@ -29,6 +29,7 @@
     "purity:check": "node ../tools/audit-tools/zoew/scripts/react-purity-check.mjs",
     "android:check": "node ../tools/audit-tools/zoew/scripts/android-check.mjs",
     "native:check": "node ../tools/audit-tools/zoew/scripts/native-check.mjs && node ../tools/audit-tools/zoew/scripts/history-window-check.mjs",
+    "theme:check": "node ../tools/audit-tools/zoew/scripts/theme-check.mjs",
     "rules:check": "node ../tools/audit-tools/zoew/scripts/cleanup-rules-check.mjs",
     "money:core": "node ../tools/audit-tools/zoew/scripts/build-audit.mjs && node ../tools/audit-tools/money-reality-check.js --emit-core dist-audit/ZoeW/app.js ../tools/audit-tools/money-core.js",
     "postinstall": "node ../tools/audit-tools/zoew/prepare-dependencies.mjs",

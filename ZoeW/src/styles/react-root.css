@@ -121,6 +121,28 @@
 .nav-bell-btn:active { background: var(--primary-light); border-color: var(--primary); }
 .drawer-close { position: relative; }
 .drawer-close::after, .modal-close-x::after { content: ''; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+.drawer-theme {
+    display: flex; flex-direction: column; gap: 10px; width: 100%;
+    padding: 12px; border-radius: var(--radius-md);
+    background: var(--body-bg); border: 1px solid var(--border-color);
+}
+.drawer-theme-head {
+    display: flex; align-items: center; gap: 10px;
+    font-size: calc(12.5 * var(--fs-unit)); font-weight: 600; color: var(--text-main);
+}
+.drawer-theme-head .ico { font-size: calc(15 * var(--fs-unit)); flex-shrink: 0; }
+.theme-seg {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+    padding: 4px; border-radius: 10px; background: var(--card-bg); border: 1px solid var(--border-color);
+}
+.theme-seg-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 52px; min-width: 0; padding: 6px 4px; border: none; border-radius: 8px;
+    background: transparent; color: var(--text-muted);
+    font-size: calc(11 * var(--fs-unit)); font-weight: 700; text-align: center; cursor: pointer;
+}
+.theme-seg-btn.is-on { background: var(--body-bg); color: var(--text-main); box-shadow: inset 0 0 0 2px var(--action-primary); }
+.theme-seg-ico { font-size: calc(16 * var(--fs-unit)); line-height: 1; }
 .nav-bell-badge {
     position: absolute;
     top: -6px;

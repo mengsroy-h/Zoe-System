@@ -6,6 +6,7 @@ import { ROOT_ERROR_OPTIONS } from './app/root-errors';
 import './styles/app.css';
 import './styles/react-root.css';
 import './styles/native.css';
+import './styles/theme-dark.css';
 
 const host = document.getElementById('root');
 if (!host) throw new Error('#root missing from index.html');

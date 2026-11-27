@@ -1,6 +1,7 @@
 import { createStore, registerStore } from './store';
 import { appLocalStore, safeStoreGet } from './storage';
 import { ACTIVE_LOCKER_KEY, ENTRY_SCAN_MODE_KEY } from './storage-keys';
+import { storedThemePref, systemPrefersDark, themeIsDark, type ThemePref } from './theme-pref';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendAuth, BackendConfig, BackendDatabase, BackendReference, BackendSdk } from '../services/backend-types';
 import type { CollectedDayView, LedgerBucketView, PickupDayView } from '../domain/statistics';
@@ -300,6 +301,8 @@ export interface UiState {
     modalViewportHeight: number;
     modalKeyboardFit: ModalKeyboardFit | null;
     keyboardCover: number;
+    themePref: ThemePref;
+    themeDark: boolean;
     pdfExportOriginalTitle: string | null;
     monthlyReportMonth: string;
     lastRecallSignature: string;
@@ -409,6 +412,8 @@ export const uiState = createStore<UiState>('uiState', {
     modalViewportHeight: 0,
     modalKeyboardFit: null,
     keyboardCover: 0,
+    themePref: storedThemePref(),
+    themeDark: themeIsDark(storedThemePref(), systemPrefersDark()),
     pdfExportOriginalTitle: null,
     monthlyReportMonth: '',
     lastRecallSignature: '',

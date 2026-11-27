@@ -33,6 +33,40 @@ function DrawerToggle({ id, stateId, icon, label, action, on, visible = true, ex
     );
 }
 
+const THEME_OPTIONS = [
+    { pref: 'system', id: 'themePrefSystem', icon: '📱', label: 'តាមទូរស័ព្ទ' },
+    { pref: 'light', id: 'themePrefLight', icon: '☀️', label: 'ភ្លឺ' },
+    { pref: 'dark', id: 'themePrefDark', icon: '🌙', label: 'ងងឹត' }
+] as const;
+
+function ThemePicker() {
+    const current = useStoreValue(uiState, (s) => s.themePref);
+    return (
+        <div className="drawer-theme" id="drawerThemeItem">
+            <div className="drawer-theme-head">
+                <span className="ico">🎨</span>
+                <span id="drawerThemeLabel">រូបរាង (ពណ៌ App)</span>
+            </div>
+            <div className="theme-seg" role="radiogroup" aria-labelledby="drawerThemeLabel">
+                {THEME_OPTIONS.map((option) => (
+                    <button
+                        key={option.pref}
+                        type="button"
+                        role="radio"
+                        id={option.id}
+                        aria-checked={current === option.pref ? 'true' : 'false'}
+                        className={current === option.pref ? 'theme-seg-btn is-on' : 'theme-seg-btn'}
+                        onClick={onAct('setThemePreference', { args: [option.pref] })}
+                    >
+                        <span className="theme-seg-ico" aria-hidden="true">{option.icon}</span>
+                        <span>{option.label}</span>
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 export function SideDrawer() {
     const open = useStoreValue(uiState, (s) => s.drawerOpen);
     const loggedIn = useStoreValue(firebaseState, (s) => s.authButtonIsLoggedIn);
@@ -117,6 +151,7 @@ export function SideDrawer() {
                     />
                 </DrawerGroup>
                 <DrawerGroup id="drawerGroupTools" headId="drawerGroupHeadTools" bodyId="drawerGroupBodyTools" icon="🧰" label="ឧបករណ៍">
+                    <ThemePicker />
                     <button type="button" className="drawer-item" onClick={onAct("drawerLockerSettingsFlow")}>
                         <span className="ico">🗄️</span>
                         <span>កំណត់ទូ Locker</span>

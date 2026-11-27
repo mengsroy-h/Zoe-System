@@ -85,7 +85,7 @@ it('zoew-suite៖ បង្ហាញ error និងបរិបទ មិនឲ
         expect(run.logs).toContain("code: 'SYNTHETIC'");
         expect(run.logs).toContain('tests/synthetic.pg.test.ts');
         expect(run.logs).not.toContain('[Function: wrapper]');
-        expect(run.calls).toHaveLength(13);
+        expect(run.calls).toHaveLength(14);
     } finally { run.cleanup(); }
 });
 
@@ -116,7 +116,7 @@ it.each(['failed', 'timeout', 'malformed', 'missing'] as const)('zoew-suite៖ %
         if (mode !== 'missing') expect(fs.readFileSync(path.join(artifact, 'vitest.json'), 'utf8')).toBe(run.reportText);
         expect(fs.existsSync(run.reportFile)).toBe(false);
         expect(run.logs).toContain(artifact);
-        expect(run.calls).toHaveLength(13);
+        expect(run.calls).toHaveLength(14);
     } finally { run.cleanup(); }
 });
 
@@ -126,7 +126,7 @@ it('zoew-suite៖ ជោគជ័យសម្អាត report ហើយមិន
         expect(run.code).toBe(0);
         expect(fs.existsSync(run.artifacts)).toBe(false);
         expect(fs.existsSync(run.reportFile)).toBe(false);
-        expect(run.calls).toHaveLength(13);
+        expect(run.calls).toHaveLength(14);
     } finally { run.cleanup(); }
 });
 
@@ -137,7 +137,7 @@ it('zoew-suite៖ storage បដិសេធ មិនលុប report ដើម
         expect(run.logs).toContain('synthetic disk full');
         expect(fs.readFileSync(run.reportFile, 'utf8')).toBe(run.reportText);
         expect(run.logs).toContain(run.reportFile);
-        expect(run.calls).toHaveLength(13);
+        expect(run.calls).toHaveLength(14);
     } finally { run.cleanup(); }
 });
 
@@ -171,7 +171,7 @@ it('zoew-suite៖ timeout រក្សា stdout និង stderr ដាច់�
             }) } : name === 'os' ? { ...os, availableParallelism: () => 4 } : requireReal(name)
     });
     expect(processFake.exitCode).toBe(1);
-    expect(steps).toHaveLength(13);
+    expect(steps).toHaveLength(14);
     expect(limits.every(limit => limit === 240000)).toBe(true);
     expect(logs.join('\n')).toContain('LAST-TEST-MODULE');
     expect(logs.join('\n')).toContain('stderr៖');

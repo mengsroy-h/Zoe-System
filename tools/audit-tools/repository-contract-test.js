@@ -1169,7 +1169,7 @@ if (args[2] === 'test') {
                 error: result.error, signal: result.signal };
         };
         const expectedSteps = ['typecheck', 'lint', 'slot:check', 'purity:check', 'test', 'doc:check', 'android:check',
-            'build:only', 'notice:check', 'sw:check', 'smoke', 'native:check', 'rules:check'];
+            'build:only', 'notice:check', 'sw:check', 'smoke', 'native:check', 'theme:check', 'rules:check'];
         const capped = invoke('2'), automatic = invoke('auto'), missing = invoke(undefined);
         const rawTestArgs = (result) => (result.calls.find((call) => call.command === 'npm' && call.args[2] === 'test') || { args: [] }).args;
         const testArgs = (result) => {

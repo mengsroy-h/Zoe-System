@@ -730,3 +730,50 @@ it.each([NaN, Infinity, -Infinity])('retention sweep៖ ម៉ោងមិនក
     await runAutomaticDeletedCleanup();
     expect(store).toEqual(before); expect(batches).toEqual([]); expect(events).toEqual([]);
 });
+
+const OTHER_RELEASE = 'release_' + 'a'.repeat(32);
+function purgedByOtherDevice(kind: 'purge' | 'restore' = 'purge', shift: Partial<Record<'generation' | 'deletedAt' | 'receiptBirth', number>> = {}) {
+    const row = source();
+    const consumption: any = kind === 'purge' ? { ...trashConsumptionOf(row, 'purge', { uid: 'other-member', scope: liveShopScope() }),
+        ...purgeCertificateOf([{ slot: '0', id: OTHER_RELEASE, registryKey: CODE }]) }
+        : trashConsumptionOf(row, 'restore', { uid: 'other-member', scope: liveShopScope() }, 'restore_token_other', 'restored_target');
+    Object.entries(shift).forEach(([key, delta]) => { if (key !== 'receiptBirth') consumption[key] += delta; });
+    store[TRASH_CONSUMPTIONS_ROOT] = { source: consumption };
+    store.zoew_registry_releases = { [OTHER_RELEASE]: { v: 2, generation: 0, id: OTHER_RELEASE, kind: 'legacy', actorUid: 'other-member',
+        releasedBy: 'other-member', scope: liveShopScope(), code: CODE, registryKey: CODE, birth: BIRTH, trashId: 'source', slot: '0',
+        deletedAt: row.deletedAt, rowBirth: row.createdAt, rowCount: row.count } };
+    if (shift.receiptBirth) store.zoew_registry_releases[OTHER_RELEASE].birth += shift.receiptBirth;
+    delete store[T].source; delete store[R][CODE];
+}
+
+it.each(['before-read', 'before-write'])('Sentry JAVASCRIPT-REACT-1N ៖ ឧបករណ៍ផ្សេង purge ធាតុដដែលរួច (%s) ➜ បញ្ចប់ ដោយគ្មាន hold · គ្មានការសរសេរស្ទួន', async when => {
+    const captured = source(), before = money();
+    if (when === 'before-read') purgedByOtherDevice();
+    else beforeWrite = () => { beforeWrite = null; purgedByOtherDevice(); };
+    const settledStore = () => clone(store);
+    expect(await purgeTrashWithRegistry(captured)).toBe(true);
+    const after = settledStore();
+    expect({ receipts: Object.keys(after.zoew_registry_releases), source: after[T].source ?? null, money: money() })
+        .toEqual({ receipts: [OTHER_RELEASE], source: null, money: before });
+});
+
+it('Sentry JAVASCRIPT-REACT-1N ៖ cleanup ស្វ័យប្រវត្តិលើឧបករណ៍ដែលចាញ់ ៖ គ្មាន toast «⏳ ធុងសំរាមចាស់ខ្លះ» និងដកធាតុចេញពីទិដ្ឋភាព', async () => {
+    store[T].source.deletedAt = NOW - 31 * 86400000; dataState.deletedItems = [source()];
+    beforeWrite = () => { beforeWrite = null; purgedByOtherDevice(); };
+    await runAutomaticDeletedCleanup();
+    expect({ view: dataState.deletedItems.map(item => item.id), toasts: uiState.toasts.map((toast: any) => String(toast.msg)).filter(msg => msg.includes('ធុងសំរាម')) })
+        .toEqual({ view: [], toasts: [] });
+});
+
+it.each([['restore', {}], ['purge', { generation: 1 }], ['purge', { deletedAt: 1 }], ['purge', { receiptBirth: 1 }]] as const)('control ៖ consumption %s %j មិនមែន purge ដូចគ្នា ➜ HOLD ដដែល', async (kind, shift) => {
+    const captured = source();
+    purgedByOtherDevice(kind, shift);
+    expect(await purgeTrashWithRegistry(captured)).toBe(false);
+});
+
+it('control ៖ consumption របស់ហាងផ្សេង (scope ខុស) មិនមែនភស្តុតាង ➜ HOLD ដដែល', async () => {
+    const captured = source();
+    purgedByOtherDevice();
+    store[TRASH_CONSUMPTIONS_ROOT].source.scope = 'https://other-shop.firebaseio.com';
+    expect(await purgeTrashWithRegistry(captured)).toBe(false);
+});

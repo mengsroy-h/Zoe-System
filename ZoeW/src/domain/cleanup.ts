@@ -1330,6 +1330,12 @@ export function prepareCleanupClaim(id, reason, whole, partial, mode = getManual
 }
 
 
+function cleanupReadFailureTransient(error) {
+    const text = String((error && error.message) || error || '');
+    return error instanceof TypeError && /fetch|network|load failed/i.test(text) || dbOpStalled(error) || error?.code === 'DISCONNECT'
+        || text === 'Client is offline.' || /timed out$/.test(text) || /^HTTP 5\d\d$/.test(text);
+}
+
 export async function claimAndCleanupItem(id, reason, opts?) {
     if (sessionVerificationRequired()) return;
     const clock = captureClockOperation();
@@ -1443,6 +1449,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
     let preparedEntry = null;
     let pendingCleanup = false;
     let cleanupFinishing = false;
+    let claimSent = false;
     const releasePreparedClaim = () => releaseCleanupOperation(null, operation);
     let movedCodes = [];
     const settleClaim = trashClaim.settle;
@@ -1651,6 +1658,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
         if (!clock.current()) return;
         await trashClaim.start();
         if (!clock.current()) return;
+        claimSent = true;
         const claim: any = await claimTrashBarcodes(id, claimToken, (item) => {
             if ((reason === 'close' ? getShopZtoTrashMode() : getManualZtoTrashMode()) !== cleanupMode) return [];
             claimPhase = true;
@@ -1695,6 +1703,9 @@ export async function claimAndCleanupItem(id, reason, opts?) {
         if (e && e.txOutcome === 'not-applied') {
             if (preparedEntry && cleanupIsCurrent()) clearCleanupJournalEntry(preparedEntry.trashItem.id, preparedEntry.trashItem);
             console.warn('Automatic cleanup transaction was not applied (disconnect) for', id);
+        } else if (!claimSent) {
+            console.warn('Automatic cleanup stopped before any write for', id, e);
+            if (window.ZoeErrors && !cleanupReadFailureTransient(e)) ZoeErrors.capture(e, { zone: 'data', context: 'Automatic cleanup stopped before any write' });
         } else {
             console.error('Automatic cleanup transaction failed for', id, e);
             if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'money', context: 'Automatic cleanup transaction failed for' });

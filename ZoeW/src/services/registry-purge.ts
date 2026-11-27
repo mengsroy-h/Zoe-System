@@ -5,7 +5,7 @@ import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
 import { barcodeEntriesOf } from '../domain/barcode';
 import { ledgerDedOf, ledgerMonthTrimmed } from '../domain/ledger';
 import { REGISTRY_RELEASES_ROOT, registryPurgeReceiptMatches, slotRegistryPurgeIntent, type RegistryPurgeReceipt } from '../domain/registry-purge-proof';
-import { TRASH_CONSUMPTIONS_ROOT, purgeCertificateOf, trashConsumptionOf, trashGenerationOf, trashSourceUnconsumed } from '../domain/trash-generation';
+import { TRASH_CONSUMPTIONS_ROOT, purgeCertificateOf, trashConsumptionOf, trashConsumptionValid, trashGenerationOf, trashSourceUnconsumed } from '../domain/trash-generation';
 import { SCAN_OPERATIONS_ROOT, scanOperationValid, scanRegistryOwned } from '../domain/scan-protocol';
 import { dbOp } from './network';
 import { rowOperationActive } from './row-operation-lock';
@@ -80,7 +80,27 @@ export async function purgeTrashWithRegistry(source, isCurrent = () => true): Pr
         if (!original) return false;
         const captured = sourceBasis(JSON.parse(JSON.stringify(source)));
         if (!captured || sourceIdentity(captured) !== sourceIdentity(original)) return false;
+        const purgedElsewhere = async (expected) => {
+            const [left, consumed] = await Promise.all([read('zoew_recently_deleted_cod_dod/' + sourceId), read(TRASH_CONSUMPTIONS_ROOT + '/' + sourceId)]);
+            if (!current() || left !== null && left !== undefined || !trashConsumptionValid(consumed) || consumed.kind !== 'purge'
+                || consumed.sourceId !== sourceId || consumed.scope !== owner.scope || consumed.generation !== expected.generation
+                || consumed.deletedAt !== expected.deletedAt || consumed.rowBirth !== expected.rowBirth) return false;
+            const members = Array.isArray(consumed.members)
+                ? Object.fromEntries(consumed.members.map((member, index) => [String(index), member]).filter(([, member]) => member !== null && member !== undefined))
+                : consumed.members;
+            if (!members || Object.keys(members).length !== expected.entries.length) return false;
+            const found = await Promise.all(expected.entries.map(entry => members[entry.slot] ? read(REGISTRY_RELEASES_ROOT + '/' + members[entry.slot].id) : null));
+            return current() && expected.entries.every((entry, index) => {
+                const member = members[entry.slot], receipt = found[index];
+                return !!member && !!receipt && receipt.id === member.id && (!entry.scanIntent || member.id === entry.scanIntent)
+                    && receipt.v === 2 && receipt.generation === expected.generation && receipt.kind === (entry.scanIntent ? 'scan' : 'legacy')
+                    && receipt.scope === owner.scope && receipt.code === entry.code && receipt.registryKey === entry.registryKey
+                    && receipt.birth === entry.birth && receipt.trashId === sourceId && receipt.slot === entry.slot
+                    && receipt.deletedAt === expected.deletedAt && receipt.rowBirth === expected.rowBirth && receipt.rowCount === expected.rowCount;
+            });
+        };
         const authoritative = await read('zoew_recently_deleted_cod_dod/' + sourceId);
+        if (current() && (authoritative === null || authoritative === undefined)) return await purgedElsewhere(captured);
         const basis = sourceBasis(authoritative);
         if (!current() || sourceHeld(authoritative) || !basis || sourceIdentity(basis) !== sourceIdentity(captured)) return false;
         const consumed = await read(TRASH_CONSUMPTIONS_ROOT + '/' + sourceId);
@@ -139,6 +159,7 @@ export async function purgeTrashWithRegistry(source, isCurrent = () => true): Pr
         try { await dbOp(owner.sdk.update(owner.sdk.ref(owner.db), updates)); } catch (error) {}
         if (!current()) return false;
         const settled = await receiptState();
-        return current() && settled === 'done';
+        if (!current()) return false;
+        return settled === 'done' || await purgedElsewhere(basis);
     } catch (error) { return false; }
 }

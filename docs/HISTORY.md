@@ -71,7 +71,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
-- **ការសម្អាតធុងសំរាមព្រមគ្នា (2.50.234 · A576)**៖ ក្រោយ deploy ពិនិត្យ Sentry ថាគ្មាន «Transaction outcome unknown» `path: /` (`supabaseTransaction`) ថ្មី ពេលឧបករណ៍ច្រើនក្នុងហាង Supabase បើកព្រមគ្នា; ឧបករណ៍ដែលនៅ ⚠️ ការសរសេររង់ចាំ ពីកំណែមុន ៖ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ»។
+- **ការសម្អាតធុងសំរាមព្រមគ្នា (2.50.234 · A576–A578)**៖ ក្រោយ deploy ពិនិត្យ Sentry ថាគ្មាន «Transaction outcome unknown» `path: /` (`supabaseTransaction`) និង «Automatic cleanup transaction failed for» ដែលជាការអានបរាជ័យ ថ្មី ពេលឧបករណ៍ច្រើនក្នុងហាង Supabase បើកព្រមគ្នា; ឧបករណ៍ដែលនៅ ⚠️ ការសរសេររង់ចាំ ពីកំណែមុន ៖ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ»។
 - **Dark mode (2.50.233)**៖ ផ្ទៀងលើ iPhone និង Android ពិត ៖ ☰ ➜ ឧបករណ៍ ➜ «រូបរាង» ៣ ជម្រើស · ប្តូរ Dark mode ទូរស័ព្ទពេល App កំពុងបើក · ពណ៌ icon status/navigation bar (APK) · keyboard iPhone · ផ្ទាំង Config · Sign ZTO · PIN · login · បោះពុម្ព PDF/ស្លាកពេល App ងងឹត។
 - **ទូរស័ព្ទពិត**៖ history loading ក្រោយ session verification និងម៉ោងលើ iPhone/Android; PIN/logout cancel/confirm; UI/អក្សរខ្មែរ; ស្កេនជាប់ៗគ្នា និងបិទ App ភ្លាម ➜ បើកវិញបន្តការរក្សាទុក; beep ជាមួយកាស/Bluetooth; កាមេរ៉ា Sign លើ Android 11+។
 - **វគ្គ និង Setup Link**៖ ប្ដូរពាក្យសម្ងាត់ ➜ ឧបករណ៍ប្រើពាក្យសម្ងាត់ចាស់ចាកចេញ; កែ/លុបតាម Table Editor ➜ ឧបករណ៍ឃើញ; Link `#setup=` ក្នុង tab បើកស្រាប់/កូដ ១៦ តួ; ដោះឧបករណ៍ពី Key; tab ២ ប្ដូរគណនី/Config មិនសរសេរឆ្លងហាង; ប្ដូរ backend លើបណ្ដាញយឺត និងពិនិត្យ ZTO លើស ១០ កញ្ចប់។
@@ -86,13 +86,15 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.234] — 2026-11-27 · 🗑️ ឧបករណ៍ច្រើនសម្អាតធុងសំរាមព្រមគ្នា ៖ ឧបករណ៍ដែលមកក្រោយមិនជាប់ «ការសរសេររង់ចាំ» (A576)
+### ZoeW [2.50.234] — 2026-11-27 · 🗑️ ឧបករណ៍ច្រើនសម្អាតធុងសំរាមព្រមគ្នា ៖ ឧបករណ៍ដែលមកក្រោយមិនជាប់ «ការសរសេររង់ចាំ» · Sentry money ខុសពី cleanup ដែលអានបរាជ័យ (A576 · A577 · A578)
 
-**ZoeW** (`zoew-v497` ➜ `zoew-v498`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ មូលហេតុ និងលេខវាស់ ➜ ផ្នែក ២ A576។
+**ZoeW** (`zoew-v497` ➜ `zoew-v498`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ មូលហេតុ និងលេខវាស់ ➜ ផ្នែក ២ A576 · A577 · A578។
 - **`src/services/supabase-rtdb.ts`**៖ `zoe_purge_execute_v1` បដិសេធ `purge-source-conflict` (`PT409`) ពេលឧបករណ៍ផ្សេងលុប ឬប្តូរធាតុធុងសំរាមនោះមុន ➜ adapter ចាត់ជា `not-applied` (`SB_PURGE_REFUSAL_PROOFS` · `sbPurgeRefusalProvesUnsent()`) ៖ ទម្លាក់ជួរ journal · គ្មាន `recoveryBlocked` · គ្មាន Sentry «Transaction outcome unknown» · recovery ក្រោយ restart ធ្វើដូចគ្នា។ `PT409` ផ្សេង (`tenant-mismatch` · `purge-context-conflict`) នៅ HOLD ដដែល។
+- **`src/services/registry-purge.ts`** (A578)៖ ពេលធាតុធុងសំរាមបាត់ពី server ហើយ `zoew_trash_consumptions/<id>` ជា purge នៃជំនាន់ដដែល (`generation` · `deletedAt` · `rowBirth` · scope ហាង) ដែល certificate ចង្អុល receipt ត្រូវនឹង barcode របស់ source ទាំងអស់ ➜ `purgeTrashWithRegistry()` ឆ្លើយ «រួច» (ឧបករណ៍ផ្សេងលុបរួច) ➜ គ្មាន toast «⏳ ធុងសំរាមចាស់ខ្លះ…» · ធាតុចេញពីទិដ្ឋភាព; consumption `restore` · ជំនាន់ផ្សេង · receipt មិនត្រូវ · ហាងផ្សេង ➜ HOLD ដដែល។
+- **`src/domain/cleanup.ts`** (A577)៖ `claimAndCleanupItem()` ដែលបញ្ឈប់មុនផ្ញើ claim ទៅ server (ការអាន history/collected របស់ Palm មុនការសរសេរណាមួយ) ➜ មិនមែន Sentry `zone: 'money'` ទៀត ៖ បណ្តាញ (`Failed to fetch` · `Client is offline.` · `timed out` · `HTTP 5xx` · `stalled` · `DISCONNECT`) ➜ គ្មាន Sentry · ផ្សេងទៀត ➜ `zone: 'data'` «Automatic cleanup stopped before any write»; កំហុសក្រោយផ្ញើ claim នៅ money ដដែល។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
-ហាង Supabase ដែលមានឧបករណ៍ច្រើនបើក App ព្រមគ្នា ៖ ឧបករណ៍ដែលមកក្រោយក្នុងការសម្អាតធុងសំរាមចាស់ បន្តស្កេន និងរក្សាទុកធម្មតា (មុននេះអាចបង្ហាញ ⚠️ ការសរសេររង់ចាំ ហើយត្រូវ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ»)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts`។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL; ក្រោយ deploy ពិនិត្យ Sentry (📌)។
+ហាង Supabase ដែលមានឧបករណ៍ច្រើនបើក App ព្រមគ្នា ៖ ឧបករណ៍ដែលមកក្រោយក្នុងការសម្អាតធុងសំរាមចាស់ បន្តស្កេន និងរក្សាទុកធម្មតា (មុននេះអាចបង្ហាញ ⚠️ ការសរសេររង់ចាំ ហើយត្រូវ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ»)។ ឧបករណ៍ដែលចាញ់មិនបង្ហាញ «⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប» ខុស។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts` · `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` · `tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts`។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL; ក្រោយ deploy ពិនិត្យ Sentry (📌)។
 
 ### ZoeW [2.50.233] — 2026-11-26 · 🌙 ពណ៌ងងឹត (Dark mode) ៖ ☰ ➜ ឧបករណ៍ ➜ «🎨 រូបរាង» (A575)
 
@@ -2388,6 +2390,14 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-27 · Sentry JAVASCRIPT-REACT-1J · 1E · Y ៖ cleanup Palm អានបរាជ័យមុនការសរសេរ ➜ Sentry money ខុស (A577 · ZoeW 2.50.234)
+
+- **A577 · read phase មិនមែន money**៖ ការពិនិត្យ Sentry ៩០ ថ្ងៃ (មិនរាប់ HeadlessChrome) ៖ `JAVASCRIPT-REACT-1J` (2.50.222 · Windows Chrome · `Client is offline.`) · `1E` (2.50.206 · Windows Chrome · `TypeError: Failed to fetch` ទៅ RTDB REST) · `Y` (2.50.179–187 · iPhone · `disconnect`) សុទ្ធតែ `context: Automatic cleanup transaction failed for` · `zone: money`។ ផ្លូវ ៖ `claimAndCleanupItem(id, 'close')` របៀប Palm អាន `zoew_scan_history_cod_dod/<id>` និង leaf `zoew_daily_collected_cod_dod` ពី server **មុន** `claimTrashBarcodes()` (ការសរសេរ server ដំបូង) ➜ ការអានបរាជ័យឡើងដល់ catch ខាងក្រៅ ➜ Sentry money ទោះគ្មានអ្វីសរសេរ។ កែ ៖ `claimSent` កំណត់មុនផ្ញើ claim ➜ មុនពេលនោះ បណ្តាញ (`cleanupReadFailureTransient()`) ➜ `console.warn` តែប៉ុណ្ណោះ · ផ្សេងទៀត ➜ `zone: 'data'`; ក្រោយ claim នៅ money ដដែល។ អ្នកយាម `tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts` ៖ tree មុនកែ ៥ ធ្លាក់ (រាល់ករណីរាយការណ៍ `money` · store មិនប្រែ) · control ក្រោយ claim (`disconnect` លើ transaction ទី ២) នៅ money; mutation ៖ `claimSent` ជានិច្ច `true` ➜ ៥ ក្រហម · ដកតម្រង transient ➜ ៤ ក្រហម · ស្ងាត់ទាំងស្រុង ➜ ១ ក្រហម (HTTP 401 ត្រូវ `data`) · ដក `DISCONNECT` ➜ ១ ក្រហម។
+
+### 2026-11-27 · ឧបករណ៍ដែលចាញ់ការលុបធុងសំរាមព្រមគ្នា បង្ហាញ «⏳» ខុស (A578 · ZoeW 2.50.234)
+
+- **A578 · purge ដែលឧបករណ៍ផ្សេងបញ្ចប់**៖ បន្ទាប់ A576 ឧបករណ៍ដែលចាញ់ទទួល `not-applied` ប៉ុន្តែ `purgeTrashWithRegistry()` នៅឆ្លើយ `false` (receipt របស់ខ្លួនមិនមាន ឬ id legacy ចៃដន្យ/`releasedBy` ផ្សេង) ឬ `false` ភ្លាមពេលអាន source ឃើញបាត់ ➜ `runAutomaticDeletedCleanup()` បង្ហាញ «⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប។ ទិន្នន័យនៅរង់ចាំ Sync។» និងទុកធាតុក្នុងទិដ្ឋភាព។ កែ ៖ `purgedElsewhere()` ទទួលតែ source បាត់ + consumption `purge` ដែលត្រឹមត្រូវ (`trashConsumptionValid()`) នៃ source · ជំនាន់ · `deletedAt` · `rowBirth` · scope ហាងដដែល ហើយ certificate `members` ចង្អុល receipt ដែលត្រូវនឹង barcode នីមួយៗ (code · registryKey · birth · slot · kind · id scan) ⛔ មិនមែន consumption តែមួយ (tree កែលើកដំបូងធ្វើឲ្យ `atomic purge ៖ wrong-receipt` ក្រហម ➜ តឹងបន្ថែម)។ អ្នកយាម `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` ៖ tree មុនកែ ៣ ធ្លាក់ (before-read · before-write · toast/ទិដ្ឋភាព) · control `restore` · ជំនាន់ · `deletedAt` · receipt birth · scope ហាងផ្សេង នៅ HOLD; mutation ៖ ដកការពិនិត្យ birth ➜ ២ ក្រហម · ដកផ្លូវចុង ➜ ២ ក្រហម · ដក scope ➜ ១ ក្រហម។ ⚠️ ផ្លូវ Firebase fake តែប៉ុណ្ណោះ; Supabase/RTDB emulator ពិតមិនបានរត់ក្នុង session នេះ។
 
 ### 2026-11-27 · Sentry JAVASCRIPT-REACT-1N ៖ ឧបករណ៍ ២ សម្អាតធុងសំរាមដដែលព្រមគ្នា ➜ «unknown» មិនពិត និងការសរសេរជាប់ (A576 · ZoeW 2.50.234)
 
@@ -6292,7 +6302,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/print-relayout.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/purge-deduction-pending.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/push-client.test.tsx` | ផ្នែក ១ | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/push-online-resync.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/push-schedule-session.test.ts` | ផ្នែក ២ | — |

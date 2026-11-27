@@ -3448,6 +3448,9 @@
     "tools/audit-tools/zoew/tests/supabase-pull-paging.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-realtime-race.test.ts": {
       "policy": "zoew-self-verification"
     },

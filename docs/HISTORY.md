@@ -71,6 +71,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
+- **ការសម្អាតធុងសំរាមព្រមគ្នា (2.50.234 · A576)**៖ ក្រោយ deploy ពិនិត្យ Sentry ថាគ្មាន «Transaction outcome unknown» `path: /` (`supabaseTransaction`) ថ្មី ពេលឧបករណ៍ច្រើនក្នុងហាង Supabase បើកព្រមគ្នា; ឧបករណ៍ដែលនៅ ⚠️ ការសរសេររង់ចាំ ពីកំណែមុន ៖ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ»។
 - **Dark mode (2.50.233)**៖ ផ្ទៀងលើ iPhone និង Android ពិត ៖ ☰ ➜ ឧបករណ៍ ➜ «រូបរាង» ៣ ជម្រើស · ប្តូរ Dark mode ទូរស័ព្ទពេល App កំពុងបើក · ពណ៌ icon status/navigation bar (APK) · keyboard iPhone · ផ្ទាំង Config · Sign ZTO · PIN · login · បោះពុម្ព PDF/ស្លាកពេល App ងងឹត។
 - **ទូរស័ព្ទពិត**៖ history loading ក្រោយ session verification និងម៉ោងលើ iPhone/Android; PIN/logout cancel/confirm; UI/អក្សរខ្មែរ; ស្កេនជាប់ៗគ្នា និងបិទ App ភ្លាម ➜ បើកវិញបន្តការរក្សាទុក; beep ជាមួយកាស/Bluetooth; កាមេរ៉ា Sign លើ Android 11+។
 - **វគ្គ និង Setup Link**៖ ប្ដូរពាក្យសម្ងាត់ ➜ ឧបករណ៍ប្រើពាក្យសម្ងាត់ចាស់ចាកចេញ; កែ/លុបតាម Table Editor ➜ ឧបករណ៍ឃើញ; Link `#setup=` ក្នុង tab បើកស្រាប់/កូដ ១៦ តួ; ដោះឧបករណ៍ពី Key; tab ២ ប្ដូរគណនី/Config មិនសរសេរឆ្លងហាង; ប្ដូរ backend លើបណ្ដាញយឺត និងពិនិត្យ ZTO លើស ១០ កញ្ចប់។
@@ -84,6 +85,14 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.234] — 2026-11-27 · 🗑️ ឧបករណ៍ច្រើនសម្អាតធុងសំរាមព្រមគ្នា ៖ ឧបករណ៍ដែលមកក្រោយមិនជាប់ «ការសរសេររង់ចាំ» (A576)
+
+**ZoeW** (`zoew-v497` ➜ `zoew-v498`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ មូលហេតុ និងលេខវាស់ ➜ ផ្នែក ២ A576។
+- **`src/services/supabase-rtdb.ts`**៖ `zoe_purge_execute_v1` បដិសេធ `purge-source-conflict` (`PT409`) ពេលឧបករណ៍ផ្សេងលុប ឬប្តូរធាតុធុងសំរាមនោះមុន ➜ adapter ចាត់ជា `not-applied` (`SB_PURGE_REFUSAL_PROOFS` · `sbPurgeRefusalProvesUnsent()`) ៖ ទម្លាក់ជួរ journal · គ្មាន `recoveryBlocked` · គ្មាន Sentry «Transaction outcome unknown» · recovery ក្រោយ restart ធ្វើដូចគ្នា។ `PT409` ផ្សេង (`tenant-mismatch` · `purge-context-conflict`) នៅ HOLD ដដែល។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ហាង Supabase ដែលមានឧបករណ៍ច្រើនបើក App ព្រមគ្នា ៖ ឧបករណ៍ដែលមកក្រោយក្នុងការសម្អាតធុងសំរាមចាស់ បន្តស្កេន និងរក្សាទុកធម្មតា (មុននេះអាចបង្ហាញ ⚠️ ការសរសេររង់ចាំ ហើយត្រូវ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ»)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts`។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL; ក្រោយ deploy ពិនិត្យ Sentry (📌)។
 
 ### ZoeW [2.50.233] — 2026-11-26 · 🌙 ពណ៌ងងឹត (Dark mode) ៖ ☰ ➜ ឧបករណ៍ ➜ «🎨 រូបរាង» (A575)
 
@@ -2379,6 +2388,10 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-27 · Sentry JAVASCRIPT-REACT-1N ៖ ឧបករណ៍ ២ សម្អាតធុងសំរាមដដែលព្រមគ្នា ➜ «unknown» មិនពិត និងការសរសេរជាប់ (A576 · ZoeW 2.50.234)
+
+- **A576 · `purge-source-conflict` ជា `not-applied`**៖ Sentry `JAVASCRIPT-REACT-1N` (zoew@2.50.233 · iPhone iOS 18.7 · `zone: money` · `context: supabaseTransaction` · `path: /`) ក្រោយ login។ Supabase edge logs 2026-11-27 07:53:35–42 UTC ៖ iPhone ២ គ្រឿង (Safari 26.6 · 26.6.1) IP ដូចគ្នា ឆ្លាស់គ្នាលុបធាតុធុងសំរាមដដែល ៖ គ្រឿង ២៦.៦ ទទួល `zoe_purge_execute_v1` 200 ×៣ · គ្រឿង ២៦.៦.១ ទទួល 409 ×៣ ភ្លាមៗបន្ទាប់ ហើយអាន `zoe_purge_status_v1`; postgres logs ៖ `purge-source-conflict` ×៣ (Sentry dedupe ១០ នាទី ➜ ១ event)។ មូលហេតុ ៖ `enqueueWrite()` ចាត់រាល់ `SbRpcError` របស់ purge ជា unknown (`holdUnknown()` ៖ ជួរ `unresolved` · `recoveryBlocked++` · Sentry money) ទោះ SQL លើក `purge-source-conflict` តែក្នុង `zoe_purge_source_v1` · `zoe_purge_expand_v1` ដែលរត់ក្រោយការរក `zoe_ops` ក្រោម tenant lock (live `pg_proc` ៖ `zoe_ops` ទីតាំង 1367 < `zoe_purge_source_v1` 1823 < `zoe_purge_expand_v1` 2029) ➜ op មិនដែលចុះ ហើយ transaction rollback ទាំងមូល។ recovery ដោះបានតែពេល status ឆ្លើយ `release-set` (receipt ដូចគ្នាបេះបិទ ៖ គណនីដូចគ្នា + barcode មាន `scanIntent`) ករណីនេះ; គណនីផ្សេង ឬ barcode legacy ➜ `none` ➜ ឧបករណ៍ជាប់ `WRITE_RECOVERY_PENDING` រហូត PIN «លុបការសរសេររង់ចាំ»។ កែ ៖ `SB_PURGE_REFUSAL_PROOFS` (`PT409` + `purge-source-conflict` តែប៉ុណ្ណោះ) ➜ ផ្លូវផ្ទាល់ និង recovery ទម្លាក់ជួរ · `not-applied` · គ្មាន Sentry។ អ្នកយាម `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts` ៖ tree មុនកែ ៤ ធ្លាក់ (ផ្ញើលើកដំបូង ៖ `unknown` · blocked 1 · ការសរសេរបន្ទាប់ `WRITE_RECOVERY_PENDING` · Sentry 1; ACK បាត់; restart blocked 1; export proof គ្មាន); ការទាញ proof ពី SQL migrations (លើកក្រោយ lookup · មិនមុន · មិនក្នុងប្លុក replay · មិនក្នុង status); control `tenant-mismatch` · `purge-context-conflict` · `P0001` · សារផ្សេង នៅ HOLD។ Mutation ៖ ដកផ្លូវផ្ទាល់ ➜ ២ ក្រហម · ដកផ្លូវ recovery ➜ ១ ក្រហម · បន្ថែម `tenant-mismatch` ជា proof ➜ ២ ក្រហម · មិនពិនិត្យ `code` ➜ ១ ក្រហម។ ⚠️ មិនបានវាស់ ៖ Firebase ក្នុងការប្រជែងដូចគ្នា (ផ្លូវ native write recovery មិនប្រែ) · ឧបករណ៍ដែលចាញ់អាចបង្ហាញ toast «⏳ ធុងសំរាមចាស់ខ្លះ…» ម្តង ពេល receipt មិនដូចគ្នា រហូតដល់ Sync បន្ទាប់ · ឧបករណ៍ 2.50.233 ដែលជាប់រួចត្រូវ PIN «លុបការសរសេររង់ចាំ» ឬ update ហើយ reload (ជួរ `unresolved` ចាស់មិនដោះស្វ័យប្រវត្តិ)។
 
 ### 2026-11-26 · Dark mode ៖ ការជាន់ selector មូលដ្ឋានលុបពណ៌ស្ថានភាព · ពណ៌ប៊ូតុងជាអក្សរខ្សោយលើផ្ទៃងងឹត (A575 · ZoeW 2.50.233)
 
@@ -6375,6 +6388,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/supabase-poll-starvation.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-probe-session-cleanup.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-pull-paging.test.ts` | — | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-realtime-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-realtime-ws.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

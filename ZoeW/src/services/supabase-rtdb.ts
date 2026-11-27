@@ -49,6 +49,14 @@ export function sbReplayRefusalProvesUnsent(error) {
         && (proof.detail === null || proof.detail === (error.detail || '')));
 }
 
+export const SB_PURGE_REFUSAL_PROOFS = Object.freeze([
+    { code: 'PT409', message: 'purge-source-conflict' }
+].map((proof) => Object.freeze(proof)));
+
+export function sbPurgeRefusalProvesUnsent(error) {
+    return error instanceof SbRpcError && SB_PURGE_REFUSAL_PROOFS.some((proof) => proof.code === error.code && proof.message === error.message);
+}
+
 const sbLedgerTagged = (value) => !!value && typeof value === 'object' && !Array.isArray(value) && typeof value.op === 'string';
 
 const sbLedgerIntent = (intent) => !!intent && typeof intent === 'object' && (!!intent.companion || intent.kind === 'revenue-delta' || intent.kind === 'ledger-event');
@@ -1060,7 +1068,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                             }
                         } catch (error) {
                             if (error instanceof SbNetworkError) throw error;
-                            if (current()) { recoveryBlocked++; hooks.onListenerError(error); }
+                            if (sbPurgeRefusalProvesUnsent(error)) {
+                                if (!writeJournal.remove(scope, topic, row.opId) && current()) recoveryBlocked++;
+                                requestSync();
+                            } else if (current()) { recoveryBlocked++; hooks.onListenerError(error); }
                         }
                         finally { dropWrite(row.opId); }
                         continue;
@@ -1688,7 +1699,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         await delay(retrySteps[Math.min(Math.max(retryAttempt, w.lostAttempts++), retrySteps.length - 1)]);
                         continue;
                     }
-                    if (w.uncertain && !purge && sbReplayRefusalProvesUnsent(e)) {
+                    if (w.uncertain && !purge && sbReplayRefusalProvesUnsent(e) || purge && sendingWrite && sbPurgeRefusalProvesUnsent(e)) {
                         if (writeJournal) {
                             try { writeJournal.remove(w.scope, w.topic, w.opId); } catch (error) { hooks.onListenerError(error); }
                         }

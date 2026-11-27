@@ -485,7 +485,15 @@ async function testClockAdmissionFixture() {
             ok('ចម្លើយចាស់មិនដោះសោម្ចាស់ថ្មី', /finally[\s\S]*deletedCleanupOwner === owner/.test(purgeBody));
             ok('សំណើ atomic purge ឆ្លងពិដាន និងត្រូវផ្ទៀង receipt ក្រោយសរសេរ',
                 /await dbOp\(owner\.sdk\.update/.test(transport) && /const settled = await receiptState\(\)/.test(transport));
-            ok('លទ្ធផលអះអាងជោគជ័យតែពេលម្ចាស់នៅត្រឹមត្រូវ និង receipt ពេញលេញ', /return current\(\) && settled === 'done'/.test(transport));
+            const elsewhere = (transport.match(/const purgedElsewhere = async[\s\S]*?\n\s*\};\n\s*const authoritative = /) || [''])[0];
+            ok('លទ្ធផលអះអាងជោគជ័យតែពេលម្ចាស់នៅត្រឹមត្រូវ និង receipt ពេញលេញ',
+                /if \(!current\(\)\) return false;\s*return settled === 'done' \|\| await purgedElsewhere\(basis\);/.test(transport));
+            ok('purge ដែលឧបករណ៍ផ្សេងបញ្ចប់ ៖ ជោគជ័យតែពេលម្ចាស់នៅត្រឹមត្រូវ និង receipt របស់ certificate ត្រូវគ្នាទាំងអស់',
+                /consumed\.kind !== 'purge'/.test(elsewhere) && /consumed\.scope !== owner\.scope/.test(elsewhere)
+                && /consumed\.generation !== expected\.generation/.test(elsewhere)
+                && /Object\.keys\(members\)\.length !== expected\.entries\.length/.test(elsewhere)
+                && /return current\(\) && expected\.entries\.every\(/.test(elsewhere)
+                && /receipt\.trashId === sourceId && receipt\.slot === entry\.slot/.test(elsewhere));
         }
     }
 

@@ -335,6 +335,43 @@ describe('Palm cleanup រង់ចាំភស្តុតាងចំណូល
         expect(collectedDaysOf('PALM1')).toHaveLength(0);
     });
 
+    const zones = () => ((window as any).ZoeErrors.capture.mock.calls as any[]).map(([error, extra]) => [String(error?.message || error), extra?.zone]);
+    it.each([
+        ['Failed to fetch', () => { throw new TypeError('Failed to fetch'); }, []],
+        ['Client is offline.', () => { throw new Error('Client is offline.'); }, []],
+        ['disconnect', () => { throw Object.assign(new Error('disconnect'), { code: 'DISCONNECT' }); }, []],
+        ['read timed out', () => { throw new Error('Transaction outcome read timed out'); }, []],
+        ['HTTP 503', async () => new Response('{}', { status: 503 }), []],
+        ['HTTP 401', async () => new Response('{}', { status: 401 }), [['HTTP 401', 'data']]]
+    ])('Sentry JAVASCRIPT-REACT-1J · 1E · Y ៖ ការអាន %s មុនការសរសេរណាមួយ មិនមែន money · គ្មានការសរសេរ', async (_label, failure: any, expected) => {
+        const { day } = palmClosed();
+        put(`${C}/${day}/PALM1`, { c: 5, d: 0 });
+        const before = clone(store);
+        vi.stubGlobal('fetch', failure);
+        await claimAndCleanupItem('item1', 'close');
+        await settle();
+        expect({ store: clone(store), reports: zones() }).toEqual({ store: before, reports: expected });
+        vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(at(new URL(url).pathname.replace(/\.json$/, ''))), { status: 200 }));
+        await claimAndCleanupItem('item1', 'close');
+        expect(at(`${H}/item1`)).toBeNull();
+        expect(Object.values(store[T])).toHaveLength(1);
+    });
+
+    it('control ៖ កំហុសក្រោយផ្ញើ claim ទៅ server នៅតែ Sentry money', async () => {
+        const { day } = palmClosed();
+        put(`${C}/${day}/PALM1`, { c: 5, d: 0 });
+        const api = firebaseState.fb as any, original = api.runTransaction;
+        let sent = 0;
+        api.runTransaction = async (r: any, update: any) => {
+            if (r.path === `${H}/item1` && ++sent === 2) throw Object.assign(new Error('disconnect'), { txOutcome: 'unknown' });
+            return original(r, update);
+        };
+        await claimAndCleanupItem('item1', 'close');
+        await settle();
+        expect(sent).toBeGreaterThanOrEqual(2);
+        expect(zones()).toContainEqual(['disconnect', 'money']);
+    });
+
 });
 
 

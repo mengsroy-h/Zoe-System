@@ -432,11 +432,48 @@ if (PART.k === 1) {
         const stack = [];
         const inMoney = [];
         const outside = [];
+        // claimAndCleanupItem ឈប់មុនការសរសេរលើ server ដំបូង (`!claimSent`) ➜ គ្មានលុយផ្លាស់ទី
+        // ➜ capture នៅទីនោះជា `zone: 'data'` (CLAUDE.md «Error alerts»)។ ការលើកលែងនេះមានតែពេល
+        // `claimSent = true` ជា statement មុន `claimTrashBarcodes(` ភ្លាម (ការសរសេរដំបូង) ក្នុង block តែមួយ។
+        const PRE_WRITE_FN = 'claimAndCleanupItem', PRE_WRITE_FLAG = 'claimSent', PRE_WRITE_CALL = 'claimTrashBarcodes';
+        let preWriteDepth = 0;
+        const preWriteGate = { sets: 0, adjacent: 0 };
+        const isNotFlag = (test) => test && test.type === 'UnaryExpression' && test.operator === '!'
+            && test.argument && test.argument.type === 'Identifier' && test.argument.name === PRE_WRITE_FLAG;
+        const setsFlag = (stmt) => stmt && stmt.type === 'ExpressionStatement' && stmt.expression.type === 'AssignmentExpression'
+            && stmt.expression.left.type === 'Identifier' && stmt.expression.left.name === PRE_WRITE_FLAG
+            && stmt.expression.right.type === 'Literal' && stmt.expression.right.value === true;
+        const callsFirstWrite = (stmt) => {
+            let found = false;
+            (function scan(n) {
+                if (found || !n || typeof n !== 'object') return;
+                if (Array.isArray(n)) { n.forEach(scan); return; }
+                if (n.type === 'CallExpression' && n.callee && n.callee.type === 'Identifier' && n.callee.name === PRE_WRITE_CALL) { found = true; return; }
+                for (const k of Object.keys(n)) if (k !== 'loc') scan(n[k]);
+            })(stmt);
+            return found;
+        };
         for (const module of modules) {
         const ast = acorn.parse(module, { ecmaVersion: 2022, locations: true });
         (function walk(node) {
             if (!node || typeof node !== 'object') return;
             if (Array.isArray(node)) { node.forEach(walk); return; }
+            const fnNow = stack.length ? stack[stack.length - 1] : '(top)';
+            if (fnNow === PRE_WRITE_FN && (node.type === 'BlockStatement' || node.type === 'Program')) {
+                node.body.forEach((stmt, i) => {
+                    if (!setsFlag(stmt)) return;
+                    preWriteGate.sets++;
+                    if (callsFirstWrite(node.body[i + 1])) preWriteGate.adjacent++;
+                });
+            }
+            if (node.type === 'IfStatement' && fnNow === PRE_WRITE_FN && isNotFlag(node.test)) {
+                walk(node.test);
+                preWriteDepth++;
+                walk(node.consequent);
+                preWriteDepth--;
+                walk(node.alternate);
+                return;
+            }
             let pushed = false;
             if ((node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression') && node.id) {
                 stack.push(node.id.name); pushed = true;
@@ -453,7 +490,7 @@ if (PART.k === 1) {
                     }
                 }
                 const fn = stack.length ? stack[stack.length - 1] : '(top)';
-                const rec = { fn: fn, zone: zone, line: node.loc.start.line };
+                const rec = { fn: fn, zone: zone, line: node.loc.start.line, preWrite: fn === PRE_WRITE_FN && preWriteDepth > 0 };
                 if (MONEY_FNS.has(fn)) inMoney.push(rec); else outside.push(rec);
             }
             for (const k of Object.keys(node)) {
@@ -470,7 +507,14 @@ if (PART.k === 1) {
         ok(inMoney.length >= MIN_MONEY_CAPTURES,
             '⛔ ជាន់អប្បបរមា៖ capture ក្នុង function លុយ >= ' + MIN_MONEY_CAPTURES,
             'រកឃើញ ' + inMoney.length + ' — ការប្តូរឈ្មោះ function ធ្វើឲ្យការត្រួតពិនិត្យនេះទទេ');
-        const missing = inMoney.filter((r) => r.zone !== 'money');
+        const preWrite = inMoney.filter((r) => r.preWrite);
+        ok(preWriteGate.sets === 1 && preWriteGate.adjacent === 1,
+            '⛔ ' + PRE_WRITE_FN + ' ៖ `' + PRE_WRITE_FLAG + ' = true` តែមួយ នៅមុន `' + PRE_WRITE_CALL + '(` ភ្លាម (ការសរសេរ server ដំបូង)',
+            'assign ' + preWriteGate.sets + ' · ជាប់មុនការសរសេរ ' + preWriteGate.adjacent);
+        ok(preWrite.length === 1 && preWrite[0].zone === 'data',
+            '⛔ ' + PRE_WRITE_FN + ' មុនការសរសេរ (`!' + PRE_WRITE_FLAG + '`) ៖ capture តែមួយ `zone: \'data\'` (គ្មានលុយផ្លាស់ទី)',
+            preWrite.map((r) => r.fn + ':' + r.line + ' zone=' + JSON.stringify(r.zone)).join('\n        ') || 'រកមិនឃើញ');
+        const missing = inMoney.filter((r) => r.zone !== 'money' && !(r.preWrite && r.zone === 'data' && preWriteGate.adjacent === 1));
         ok(missing.length === 0, '⛔ រាល់ capture ក្នុងផ្លូវលុយ ផ្ទុក `zone: \'money\'` (alert rule ស្វែងរកបាន)',
             missing.map((r) => r.fn + ':' + r.line + ' zone=' + JSON.stringify(r.zone)).join('\n        '));
         ok(outside.some((r) => r.zone !== 'money'),

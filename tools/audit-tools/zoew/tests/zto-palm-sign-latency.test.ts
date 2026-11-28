@@ -4,10 +4,12 @@ import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const require = createRequire(import.meta.url);
 const fn = require('../../../../ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs');
+const sign = require('../../../../ZoeW/netlify/functions/_shared/zto-palm-sign.js');
 const KEY = 'sign-latency-proxy-key-0123456789';
 const CODE = '77130500000012';
+const CODE2 = '77130500000029';
 const SB = 'https://sblatency.supabase.co';
-const OSS = 'https://zto-haiwai2025.oss-cn-hongkong.aliyuncs.com/track/shortterm/bill/1/202611/' + CODE + '_1.jpg';
+const OSS_BASE = 'https://zto-haiwai2025.oss-cn-hongkong.aliyuncs.com/track/shortterm/bill/1/202611/';
 const JPEG = Buffer.concat([Buffer.from('ffd8ffc0000b080010001001011100ffda0008010100003f00', 'hex'), Buffer.alloc(64, 7), Buffer.from([255, 217])]);
 const PHOTO = JPEG.toString('base64');
 const SHA = createHash('sha256').update(JPEG).digest('hex');
@@ -21,10 +23,9 @@ type Span = { path: string; start: number; end: number; init?: any };
 let spans: Span[];
 let t0: number;
 let session: string;
-let signed: boolean;
+let parcels: Map<string, { signed: boolean; tracks: unknown[] }>;
 let blobDelay: number;
 let delays: Record<string, number>;
-let ztoTracks: unknown[];
 let blobReads: Span[];
 let blobWrites: Span[];
 let oss: (init: any) => Promise<Response>;
@@ -36,25 +37,35 @@ async function timed<T>(path: string, init: any, run: () => Promise<T>) {
     spans.push(span);
     try { return await run(); } finally { span.end = now(); }
 }
+const parcel = (code: string) => {
+    if (!parcels.has(code)) parcels.set(code, { signed: false, tracks: [{ mailNo: code, action: '3', time: '2026-11-28 08:00:00', siteCode: 'KH001' }] });
+    return parcels.get(code)!;
+};
+const codeOf = (init: any) => {
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+    return String((Array.isArray(body) ? body[0]?.billCode : body.billCode || body.billCodeList?.[0] || body.mailNos) || CODE);
+};
 async function upstream(url: unknown, init: any) {
     const target = new URL(String(url));
     if (target.origin === SB) return timed('my_account', init, () => account(init));
-    if (String(url) === OSS) return timed('photo', init, () => oss(init));
+    if (String(url).startsWith(OSS_BASE)) return timed('photo', init, () => oss(init));
     const path = target.pathname;
+    const code = codeOf(init);
+    const state = parcel(code);
     return timed(path.split('/').pop()!, init, async () => {
         await sleep(delays[path.split('/').pop()!] ?? 30);
         if (path.endsWith('doLogin') || path.endsWith('login')) return reply({ token: 'palm-token', countryCode: 'KH', siteCode: 'KH001' });
-        if (path.endsWith('queryTrackInfo')) return reply([{ mail: { mailNo: CODE, isSign: signed ? 1 : 0 }, tracks: ztoTracks }]);
-        if (path.endsWith('queryPreOrderByBillCode')) return reply({ billCode: CODE });
+        if (path.endsWith('queryTrackInfo')) return reply([{ mail: { mailNo: code, isSign: state.signed ? 1 : 0 }, tracks: state.tracks }]);
+        if (path.endsWith('queryPreOrderByBillCode')) return reply({ billCode: code });
         if (path.endsWith('newBusinessCheck')) return reply(null);
         if (path.endsWith('/add')) return reply('log-id');
         if (path.endsWith('saveScanInfo')) {
             const row = JSON.parse(init.body)[0];
-            ztoTracks = ztoTracks.concat({ mailNo: CODE, action: row.scanTypeCode === '04' ? '4' : '5', time: '2026-11-28 09:0' + ztoTracks.length + ':00', siteCode: 'KH001' });
-            if (row.scanTypeCode === '05') signed = true;
+            state.tracks = state.tracks.concat({ mailNo: code, action: row.scanTypeCode === '04' ? '4' : '5', time: '2026-11-28 09:0' + state.tracks.length + ':00', siteCode: 'KH001' });
+            if (row.scanTypeCode === '05') state.signed = true;
             return reply([]);
         }
-        if (path.endsWith('querySignPic')) return reply(signed ? [{ billCode: CODE, picType: 1, savePos: OSS }] : []);
+        if (path.endsWith('querySignPic')) return reply(state.signed ? [{ billCode: code, picType: 1, savePos: OSS_BASE + code + '_1.jpg' }] : []);
         return reply(null);
     });
 }
@@ -94,9 +105,9 @@ beforeEach(async () => {
     };
     fn.setBlobsModuleForTests({ connectLambda() {}, getStore: () => store });
     for (const [key, value] of Object.entries({ ZTO_PROXY_KEY: KEY, ZTO_PROXY_KEYS_JSON: '', ZTO_PALM_SESSION_SECRET: 'synthetic-session-secret-at-least-32-characters', ZTO_PALM_SIGN_KEY: 'synthetic-sign-key', ZTO_PALM_PASSWORD_KEY: 'zoew-test-aes-16', ZTO_DETAIL_IDENTITY: 'off', ZTO_DETAIL_BRANCH_PATHS: '' })) vi.stubEnv(key, value);
-    signed = false;
+    parcels = new Map();
     delays = {};
-    ztoTracks = [{ mailNo: CODE, action: '3', time: '2026-11-28 08:00:00', siteCode: 'KH001' }];
+    sign.resetPairForTests();
     oss = async () => new Response(JPEG, { headers: { 'content-type': 'image/jpeg', 'content-length': String(JPEG.length) } });
     account = async () => new Response(JSON.stringify([{ status: 'active', branch_code: 'KH001' }]));
     spans = [];
@@ -105,47 +116,65 @@ beforeEach(async () => {
     session = JSON.parse((await fn.handler({ httpMethod: 'POST', headers: { 'x-zoe-proxy-key': KEY }, queryStringParameters: { palm: 'login' }, body: JSON.stringify({ username: 'test-operator', password: 'test', deviceSn: 'zoew-latency-test' }) })).body).sessionToken;
     expect(session).toBeTruthy();
 });
-afterEach(() => { fn.setBlobsModuleForTests(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+afterEach(() => { fn.setBlobsModuleForTests(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sign.resetPairForTests(); });
 
-async function reserved() {
+async function reserved(signMan = 'Sokha', code = CODE) {
     const requestId = randomUUID();
-    const dispatched = JSON.parse((await call({ barcode: CODE, stage: 'dispatch', signMan: '', requestId })).body);
+    const dispatched = JSON.parse((await call({ barcode: code, stage: 'dispatch', signMan: '', requestId })).body);
     expect(dispatched).toMatchObject({ success: true, stage: 'dispatch' });
-    const base = { barcode: CODE, requestId, photoProtocol: 'original-sha256-v1', originalSHA256: SHA, reservationProtocol: 'original-reservation-v1',
-        originalFingerprint: createHash('sha256').update(JSON.stringify([CODE, requestId, 'Sokha', PHOTO])).digest('hex') };
+    const base = { barcode: code, requestId, photoProtocol: 'original-sha256-v1', originalSHA256: SHA, reservationProtocol: 'original-reservation-v1',
+        originalFingerprint: createHash('sha256').update(JSON.stringify([code, requestId, signMan, PHOTO])).digest('hex') };
     const ready = JSON.parse((await call({ ...base, stage: 'receipt-status' })).body);
     expect(ready.code).toBe('ZTO_PALM_SIGN_RESUME_READY');
-    return { ...base, stage: 'receipt', signMan: 'Sokha', photo: PHOTO, dispatchProof: dispatched.dispatchProof, reservationOwner: ready.reservationOwner, reservationToken: ready.reservationToken, background: true };
+    return { ...base, stage: 'receipt', signMan, photo: PHOTO, dispatchProof: dispatched.dispatchProof, reservationOwner: ready.reservationOwner, reservationToken: ready.reservationToken, background: true };
 }
 
 describe('ZTO Sign latency (owner request: faster Sign and status; measured 4.0–5.3 s from the 05 scan to the ZoeW close)', () => {
-    it('receipt sends its pre-order and business check at the same time, only after the claim is stored, and every write waits for both', async () => {
+    it('a receipt with no second warm ZTO connection reads the pre-order, then the business check, after the claim; after 05 the photo check starts first, the cleanup beside it, and the reply waits for both', async () => {
         const body = await reserved();
+        delays = { queryPreOrderByBillCode: 60, newBusinessCheck: 60, deleteByBillCode: 150 };
+        let settledAt = Infinity;
+        const out = JSON.parse((await call(body).then((res: any) => { settledAt = now(); return res; })).body);
+        expect(out).toMatchObject({ success: true, stage: 'receipt', ztoClosed: true, photoProof: { verified: true } });
+        const order = span('queryPreOrderByBillCode');
+        const check = span('newBusinessCheck');
+        expect(span('queryTrackInfo').end).toBeLessThanOrEqual(blobWrites[0].start);
+        expect(order.start).toBeGreaterThanOrEqual(blobWrites[0].end);
+        expect(check.start).toBeGreaterThanOrEqual(order.end);
+        expect(writes()).toHaveLength(4);
+        expect(writes().every((row) => row.start >= check.end)).toBe(true);
+        const cleanup = span('deleteByBillCode');
+        const pic = span('querySignPic');
+        expect(spans.indexOf(pic)).toBeLessThan(spans.indexOf(cleanup));
+        expect(pic.start).toBeLessThan(cleanup.end);
+        expect(span('photo').start).toBeLessThan(cleanup.end);
+        expect(settledAt).toBeGreaterThanOrEqual(cleanup.end);
+    });
+
+    it('the next receipt within the keep-alive window sends its pre-order and business check together, still after the claim, and every write waits for both', async () => {
+        await call(await reserved());
+        const body = await reserved('Sokha', CODE2);
         delays = { queryPreOrderByBillCode: 60, newBusinessCheck: 60 };
         const out = JSON.parse((await call(body)).body);
         expect(out).toMatchObject({ success: true, stage: 'receipt', ztoClosed: true });
-        const status = span('queryTrackInfo');
         const order = span('queryPreOrderByBillCode');
         const check = span('newBusinessCheck');
-        const claimed = blobWrites[0];
-        expect(status.end).toBeLessThanOrEqual(claimed.start);
-        expect(Math.min(order.start, check.start)).toBeGreaterThanOrEqual(claimed.end);
+        expect(span('queryTrackInfo').end).toBeLessThanOrEqual(blobWrites[0].start);
+        expect(Math.min(order.start, check.start)).toBeGreaterThanOrEqual(blobWrites[0].end);
         expect(check.start).toBeLessThan(order.end);
         expect(order.start).toBeLessThan(check.end);
         expect(writes()).toHaveLength(4);
         expect(writes().every((row) => row.start >= Math.max(order.end, check.end))).toBe(true);
     });
 
-    it('after 05 the photo check runs beside the sign-log cleanup, and the reply waits for both', async () => {
-        const body = await reserved();
-        delays = { deleteByBillCode: 150 };
-        let settledAt = Infinity;
-        const out = JSON.parse((await call(body).then((res: any) => { settledAt = now(); return res; })).body);
-        expect(out).toMatchObject({ success: true, ztoClosed: true, photoProof: { verified: true } });
-        const cleanup = span('deleteByBillCode');
-        expect(span('querySignPic').start).toBeLessThan(cleanup.end);
-        expect(span('photo').start).toBeLessThan(cleanup.end);
-        expect(settledAt).toBeGreaterThanOrEqual(cleanup.end);
+    it('after the keep-alive window the reads go one after the other again', async () => {
+        await call(await reserved());
+        const real = Date.now.bind(Date);
+        vi.spyOn(Date, 'now').mockImplementation(() => real() + 51000);
+        const body = await reserved('Sokha', CODE2);
+        const out = JSON.parse((await call(body)).body);
+        expect(out).toMatchObject({ success: true, ztoClosed: true });
+        expect(span('newBusinessCheck').start).toBeGreaterThanOrEqual(span('queryPreOrderByBillCode').end);
     });
 
     it('a dispatch proof that does not match never sends the pre-order or business check', async () => {
@@ -155,10 +184,19 @@ describe('ZTO Sign latency (owner request: faster Sign and status; measured 4.0�
         expect(spans.map((row) => row.path)).toEqual(['queryTrackInfo']);
     });
 
+    it('a receipt without a name sends only the pre-order, never the business check, also within the keep-alive window', async () => {
+        await call(await reserved('Sokha', CODE2));
+        const body = await reserved('');
+        const out = JSON.parse((await call(body)).body);
+        expect(out.code).toBe('ZTO_PALM_SIGN_NAME_REQUIRED');
+        expect(spans.map((row) => row.path)).toEqual(['queryTrackInfo', 'queryPreOrderByBillCode']);
+    });
+
     it('a parcel ZTO already closed ➜ no write, the reply still waits for every read it sent', async () => {
+        await call(await reserved('Sokha', CODE2));
         const body = await reserved();
-        signed = true;
-        ztoTracks = ztoTracks.concat({ mailNo: CODE, action: '5', time: '2026-11-28 09:30:00', siteCode: 'KH001' });
+        parcel(CODE).signed = true;
+        parcel(CODE).tracks.push({ mailNo: CODE, action: '5', time: '2026-11-28 09:30:00', siteCode: 'KH001' });
         delays = { queryPreOrderByBillCode: 120, newBusinessCheck: 120 };
         let settledAt = Infinity;
         const res = await call(body).then((value: any) => { settledAt = now(); return value; });

@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 const require = createRequire(import.meta.url);
 const fn = require('../../../../ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs');
-const sign = require('../../../../ZoeW/netlify/functions/_shared/zto-palm-sign.js');
 const KEY = 'sign-test-proxy-key-0123456789';
 const CODE = '77130500000012';
 const PHOTO = '/9j/AAECAwQF/9k=';
@@ -20,7 +19,6 @@ function upstream(url: unknown) {
     return reply(String(url).endsWith('saveScanInfo') ? [] : null);
 }
 beforeEach(async () => {
-    sign.resetPairForTests();
     const rows = new Map<string, { data: string; etag: string }>();
     let revision = 0;
     const store = {
@@ -38,7 +36,7 @@ beforeEach(async () => {
     session = JSON.parse((await fn.handler({ httpMethod: 'POST', headers: { 'x-zoe-proxy-key': KEY }, queryStringParameters: { palm: 'login' }, body: JSON.stringify({ username: 'test-operator', password: 'test', deviceSn: 'zoew-sign-test' }) })).body).sessionToken;
     vi.stubGlobal('fetch', vi.fn(async (url) => upstream(url)));
 });
-afterEach(() => { fn.setBlobsModuleForTests(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); sign.resetPairForTests(); });
+afterEach(() => { fn.setBlobsModuleForTests(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 const input = () => ({ photoProtocol: 'original-sha256-v1', originalSHA256: createHash('sha256').update(Buffer.from(PHOTO, 'base64')).digest('hex'), barcode: CODE, signMan: 'សុខា', photo: PHOTO, requestId, stage: 'dispatch' });
 async function reserveReceipt(inputBody: any) {
     const body = { ...inputBody, reservationProtocol: 'original-reservation-v1', refreshRequestId: randomUUID(),
@@ -68,7 +66,7 @@ it('APK ចែកចាយ 04 ➜ ទទួល 05 ប្រើ saveScanInfo ន�
     const res = await call(await reserveReceipt({ ...input(), stage: 'receipt', dispatchProof: first.dispatchProof }));
     expect(JSON.parse(res.body)).toMatchObject({ success: true, barcode: CODE, stage: 'receipt', ztoClosed: true });
     const calls = vi.mocked(fetch).mock.calls;
-    expect(calls.slice(2).map(([url]) => new URL(String(url)).pathname)).toEqual(['/zto/locus/v1/queryTrackInfo', '/zto/locus/v1/queryTrackInfo', '/zto/collect/v1/queryPreOrderByBillCode', '/zto/basic/v2/newBusinessCheck', '/zto/sign/log/v1/add', '/zto/basic/v1/saveBillPic', '/zto/basic/v1/saveScanInfo', '/zto/picture/v1/querySignPic', '/zto/sign/log/v1/deleteByBillCode']);
+    expect(calls.slice(2).map(([url]) => new URL(String(url)).pathname)).toEqual(['/zto/locus/v1/queryTrackInfo', '/zto/locus/v1/queryTrackInfo', '/zto/collect/v1/queryPreOrderByBillCode', '/zto/basic/v2/newBusinessCheck', '/zto/sign/log/v1/add', '/zto/basic/v1/saveBillPic', '/zto/basic/v1/saveScanInfo', '/zto/sign/log/v1/deleteByBillCode', '/zto/picture/v1/querySignPic']);
     expect(JSON.parse(String(calls[7][1]?.body))).toEqual({ fileName: PHOTO, picType: 1, billCode: CODE });
     expect(JSON.parse(String(calls[8][1]?.body))[0]).toMatchObject({ billCode: CODE, signMan: 'សុខា', scanTypeCode: '05', zone: 'GMT+07:00', dataFrom: 'Z10-VN-PDA' });
     expect(calls.some(([url]) => /khSign|uploadKh|payment/i.test(String(url)))).toBe(false);

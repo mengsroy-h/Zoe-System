@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const require = createRequire(import.meta.url);
 const fn = require('../../../../ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs');
-const sign = require('../../../../ZoeW/netlify/functions/_shared/zto-palm-sign.js');
 const KEY = 'sign-latency-proxy-key-0123456789';
 const CODE = '77130500000012';
 const CODE2 = '77130500000029';
@@ -25,6 +24,7 @@ let t0: number;
 let session: string;
 let parcels: Map<string, { signed: boolean; tracks: unknown[] }>;
 let blobDelay: number;
+let failAfterScan: boolean;
 let delays: Record<string, number>;
 let blobReads: Span[];
 let blobWrites: Span[];
@@ -77,12 +77,17 @@ const call = (body: unknown, headers: Record<string, string> = {}) => {
     return fn.handler({ httpMethod: 'POST', headers: { 'x-zoe-proxy-key': KEY, 'x-zoe-palm-token': session, ...headers }, queryStringParameters: { palm: 'sign' }, blobs: 'synthetic-context', body: JSON.stringify(body) });
 };
 const writes = () => spans.filter((span) => ['add', 'saveBillPic', 'saveScanInfo', 'deleteByBillCode'].includes(span.path));
+const ZTO_PATHS = new Set(['queryTrackInfo', 'queryPreOrderByBillCode', 'newBusinessCheck', 'add', 'saveBillPic', 'saveScanInfo', 'deleteByBillCode', 'querySignPic']);
+const ztoSpans = () => spans.filter((row) => ZTO_PATHS.has(row.path));
+const oneAtATime = () => ztoSpans().every((row, i, all) => i === 0 || row.start >= all[i - 1].end);
+const RECEIPT_ORDER = ['queryTrackInfo', 'queryPreOrderByBillCode', 'newBusinessCheck', 'add', 'saveBillPic', 'saveScanInfo', 'deleteByBillCode', 'querySignPic'];
 const span = (path: string) => spans.find((row) => row.path === path)!;
 
 beforeEach(async () => {
     const rows = new Map<string, { data: string; etag: string }>();
     let revision = 0;
     blobDelay = 0;
+    failAfterScan = false;
     blobReads = [];
     blobWrites = [];
     const store = {
@@ -98,6 +103,7 @@ beforeEach(async () => {
             blobWrites.push(write);
             await sleep(blobDelay);
             write.end = now();
+            if (failAfterScan && spans.some((row) => row.path === 'saveScanInfo' && row.end !== Infinity)) return { modified: false };
             const previous = rows.get(key);
             if (options?.onlyIfNew && previous || options?.onlyIfMatch && previous?.etag !== options.onlyIfMatch) return { modified: false };
             const etag = String(++revision); rows.set(key, { data, etag }); return { modified: true, etag };
@@ -107,7 +113,6 @@ beforeEach(async () => {
     for (const [key, value] of Object.entries({ ZTO_PROXY_KEY: KEY, ZTO_PROXY_KEYS_JSON: '', ZTO_PALM_SESSION_SECRET: 'synthetic-session-secret-at-least-32-characters', ZTO_PALM_SIGN_KEY: 'synthetic-sign-key', ZTO_PALM_PASSWORD_KEY: 'zoew-test-aes-16', ZTO_DETAIL_IDENTITY: 'off', ZTO_DETAIL_BRANCH_PATHS: '' })) vi.stubEnv(key, value);
     parcels = new Map();
     delays = {};
-    sign.resetPairForTests();
     oss = async () => new Response(JPEG, { headers: { 'content-type': 'image/jpeg', 'content-length': String(JPEG.length) } });
     account = async () => new Response(JSON.stringify([{ status: 'active', branch_code: 'KH001' }]));
     spans = [];
@@ -116,7 +121,7 @@ beforeEach(async () => {
     session = JSON.parse((await fn.handler({ httpMethod: 'POST', headers: { 'x-zoe-proxy-key': KEY }, queryStringParameters: { palm: 'login' }, body: JSON.stringify({ username: 'test-operator', password: 'test', deviceSn: 'zoew-latency-test' }) })).body).sessionToken;
     expect(session).toBeTruthy();
 });
-afterEach(() => { fn.setBlobsModuleForTests(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sign.resetPairForTests(); });
+afterEach(() => { fn.setBlobsModuleForTests(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 async function reserved(signMan = 'Sokha', code = CODE) {
     const requestId = randomUUID();
@@ -130,51 +135,39 @@ async function reserved(signMan = 'Sokha', code = CODE) {
 }
 
 describe('ZTO Sign latency (owner request: faster Sign and status; measured 4.0â€“5.3 s from the 05 scan to the ZoeW close)', () => {
-    it('a receipt with no second warm ZTO connection reads the pre-order, then the business check, after the claim; after 05 the photo check starts first, the cleanup beside it, and the reply waits for both', async () => {
+    it('a receipt sends ZTO one request at a time in the same order as before (a second concurrent request needs a second connection: a new TLS handshake, or an idle one ZTO may have closed silently); the signed write runs beside the cleanup, the photo check starts when the cleanup ends, the reply waits for every call', async () => {
         const body = await reserved();
-        delays = { queryPreOrderByBillCode: 60, newBusinessCheck: 60, deleteByBillCode: 150 };
+        delays = { deleteByBillCode: 150 };
         let settledAt = Infinity;
         const out = JSON.parse((await call(body).then((res: any) => { settledAt = now(); return res; })).body);
         expect(out).toMatchObject({ success: true, stage: 'receipt', ztoClosed: true, photoProof: { verified: true } });
-        const order = span('queryPreOrderByBillCode');
-        const check = span('newBusinessCheck');
-        expect(span('queryTrackInfo').end).toBeLessThanOrEqual(blobWrites[0].start);
-        expect(order.start).toBeGreaterThanOrEqual(blobWrites[0].end);
-        expect(check.start).toBeGreaterThanOrEqual(order.end);
-        expect(writes()).toHaveLength(4);
-        expect(writes().every((row) => row.start >= check.end)).toBe(true);
+        expect(ztoSpans().map((row) => row.path)).toEqual(RECEIPT_ORDER);
+        expect(oneAtATime()).toBe(true);
+        expect(span('queryPreOrderByBillCode').start).toBeGreaterThanOrEqual(blobWrites[0].end);
         const cleanup = span('deleteByBillCode');
-        const pic = span('querySignPic');
-        expect(spans.indexOf(pic)).toBeLessThan(spans.indexOf(cleanup));
-        expect(pic.start).toBeLessThan(cleanup.end);
-        expect(span('photo').start).toBeLessThan(cleanup.end);
-        expect(settledAt).toBeGreaterThanOrEqual(cleanup.end);
+        expect(blobWrites[blobWrites.length - 1].start).toBeLessThan(cleanup.end);
+        expect(span('querySignPic').start).toBeGreaterThanOrEqual(cleanup.end);
+        expect(spans.every((row) => row.end <= settledAt)).toBe(true);
     });
 
-    it('the next receipt within the keep-alive window sends its pre-order and business check together, still after the claim, and every write waits for both', async () => {
+    it('the next receipt right after the first one still sends ZTO one request at a time', async () => {
         await call(await reserved());
         const body = await reserved('Sokha', CODE2);
-        delays = { queryPreOrderByBillCode: 60, newBusinessCheck: 60 };
         const out = JSON.parse((await call(body)).body);
         expect(out).toMatchObject({ success: true, stage: 'receipt', ztoClosed: true });
-        const order = span('queryPreOrderByBillCode');
-        const check = span('newBusinessCheck');
-        expect(span('queryTrackInfo').end).toBeLessThanOrEqual(blobWrites[0].start);
-        expect(Math.min(order.start, check.start)).toBeGreaterThanOrEqual(blobWrites[0].end);
-        expect(check.start).toBeLessThan(order.end);
-        expect(order.start).toBeLessThan(check.end);
-        expect(writes()).toHaveLength(4);
-        expect(writes().every((row) => row.start >= Math.max(order.end, check.end))).toBe(true);
+        expect(ztoSpans().map((row) => row.path)).toEqual(RECEIPT_ORDER);
+        expect(oneAtATime()).toBe(true);
     });
 
-    it('after the keep-alive window the reads go one after the other again', async () => {
-        await call(await reserved());
-        const real = Date.now.bind(Date);
-        vi.spyOn(Date, 'now').mockImplementation(() => real() + 51000);
-        const body = await reserved('Sokha', CODE2);
-        const out = JSON.parse((await call(body)).body);
-        expect(out).toMatchObject({ success: true, ztoClosed: true });
-        expect(span('newBusinessCheck').start).toBeGreaterThanOrEqual(span('queryPreOrderByBillCode').end);
+    it('a journal write that fails after 05 reads no photo (as before) and the reply still waits for the cleanup', async () => {
+        const body = await reserved();
+        delays = { deleteByBillCode: 150 };
+        failAfterScan = true;
+        let settledAt = Infinity;
+        const res = await call(body).then((value: any) => { settledAt = now(); return value; });
+        expect(res.statusCode).not.toBe(200);
+        expect(spans.some((row) => row.path === 'querySignPic')).toBe(false);
+        expect(settledAt).toBeGreaterThanOrEqual(span('deleteByBillCode').end);
     });
 
     it('a dispatch proof that does not match never sends the pre-order or business check', async () => {
@@ -184,8 +177,7 @@ describe('ZTO Sign latency (owner request: faster Sign and status; measured 4.0â
         expect(spans.map((row) => row.path)).toEqual(['queryTrackInfo']);
     });
 
-    it('a receipt without a name sends only the pre-order, never the business check, also within the keep-alive window', async () => {
-        await call(await reserved('Sokha', CODE2));
+    it('a receipt without a name sends only the pre-order, never the business check', async () => {
         const body = await reserved('');
         const out = JSON.parse((await call(body)).body);
         expect(out.code).toBe('ZTO_PALM_SIGN_NAME_REQUIRED');
@@ -193,7 +185,6 @@ describe('ZTO Sign latency (owner request: faster Sign and status; measured 4.0â
     });
 
     it('a parcel ZTO already closed âžœ no write, the reply still waits for every read it sent', async () => {
-        await call(await reserved('Sokha', CODE2));
         const body = await reserved();
         parcel(CODE).signed = true;
         parcel(CODE).tracks.push({ mailNo: CODE, action: '5', time: '2026-11-28 09:30:00', siteCode: 'KH001' });

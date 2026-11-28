@@ -981,22 +981,18 @@ function firstBody(requests) {
         noArray.status === 502, { s: noArray.status, b: noArray.body });
 
     // ⛔ ផ្លូវបណ្តាញ ZTO ត្រូវ **តែមួយ** ៖ Function ផ្ញើទៅ ZTO តែតាម `ztoFetch(` (ក្នុង `requestOnce`) ហើយ `ztoFetch` ក្នុង
-    // `_shared/zto-palm.js` ជាកន្លែង `fetch(` ZTO តែមួយ (Agent ទុកការភ្ជាប់ ៦០ វិ · Cookie និង Palm ដូចគ្នា)។ `my_account` របស់
-    // **Supabase** (អត្តសញ្ញាណហាង) ក៏ទៅតាម `ztoFetch(` ដែរ (ការភ្ជាប់ ៦០ វិ · សំណើម្ចាស់គម្រោង ៖ Sign លឿនជាងមុន) ➜ `ztoFetch(`
-    // ក្នុង Function មានតែ ២ (URL ZTO `target.href` + `my_account`) · `fetch(` ផ្ទាល់នៅសល់តែវិញ្ញាបនបត្ររបស់ **Google** ➜ ដេរីវេពី URL ថេររបស់វា។
+    // `_shared/zto-palm.js` ជាកន្លែង `fetch(` ZTO តែមួយ (Agent ទុកការភ្ជាប់ ៦០ វិ · Cookie និង Palm ដូចគ្នា)។ `fetch(` ផ្ទាល់ក្នុង
+    // Function នៅសល់តែ ២ ៖ វិញ្ញាបនបត្ររបស់ **Google** និង `my_account` របស់ **Supabase** (អត្តសញ្ញាណហាង) ➜ ដេរីវេពី URL ថេររបស់វា។
     const fetchArgs = [];
     const fetchRe = /(?:^|[^.\w])fetch\s*\(([^,)]*)/g;
     let fm;
     while ((fm = fetchRe.exec(FUNCTION_SRC))) fetchArgs.push(fm[1].trim());
-    const ztoFetchArgs = [];
-    const ztoFetchRe = /\bztoFetch\s*\(([^,)]*)/g;
-    while ((fm = ztoFetchRe.exec(FUNCTION_SRC))) ztoFetchArgs.push(fm[1].trim());
-    const accountFetches = ztoFetchArgs.filter((a) => /^identity\.base \+ '\/rest\/v1\/rpc\/my_account'$/.test(a));
+    const identityFetches = fetchArgs.filter((a) => a === 'FIREBASE_CERTS_URL' || /^identity\.base \+ '\/rest\/v1\/rpc\/my_account'$/.test(a));
+    const ztoFetchCalls = (FUNCTION_SRC.match(/\bztoFetch\s*\(/g) || []).length;
     const palmRawFetches = (PALM_SRC.match(/(?:^|[^.\w])fetch\s*\(/g) || []).length;
-    ok('⛔ ផ្លូវ ZTO តែមួយ ៖ Function ហៅ `ztoFetch(` ២ ដង (ZTO `target.href` + `my_account` របស់ Supabase) · `fetch(` ផ្ទាល់តែ ១ (វិញ្ញាបនបត្រ Google) · `fetch(` ZTO តែ ១ ក្នុង `_shared/zto-palm.js`',
-        PALM_SRC.length > 8000 && ztoFetchArgs.length === 2 && ztoFetchArgs.filter((a) => a === 'target.href').length === 1 && accountFetches.length === 1
-            && fetchArgs.length === 1 && fetchArgs[0] === 'FIREBASE_CERTS_URL' && palmRawFetches === 1,
-        { fetchArgs, ztoFetchArgs, palmRawFetches });
+    ok('⛔ ផ្លូវ ZTO តែមួយ ៖ Function ហៅ `ztoFetch(` ១ ដង · `fetch(` ផ្ទាល់តែ ២ (វិញ្ញាបនបត្រ Google + `my_account` របស់ Supabase) · `fetch(` ZTO តែ ១ ក្នុង `_shared/zto-palm.js`',
+        PALM_SRC.length > 8000 && ztoFetchCalls === 1 && fetchArgs.length === 2 && identityFetches.length === 2 && palmRawFetches === 1,
+        { fetchArgs, ztoFetchCalls, palmRawFetches });
 
     // ═════════════════════════════════════════════════════════════════════
     console.log('\n== ៩. `?diag=1` ៖ ស្ថានភាពបញ្ជី គ្មានតម្លៃសម្ងាត់ ==');

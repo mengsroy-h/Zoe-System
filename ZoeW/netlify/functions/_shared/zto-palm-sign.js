@@ -87,14 +87,50 @@ function hash(value) {
     return crypto.createHash('sha256').update(value).digest('hex');
 }
 
+const PRE_ORDER_PATH = '/zto/collect/v1/queryPreOrderByBillCode';
+const BUSINESS_CHECK_PATH = '/zto/basic/v2/newBusinessCheck';
+
+function businessCheck(barcode, session, receipt) {
+    return { billCode: barcode, scanType: receipt ? 5 : 4, dataFrom: 'Z10-VN-PDA', ignoreCodBacklog: 0, ignoreDispSiteId: 0,
+        ...(session.provinceCode ? { provinceCode: session.provinceCode } : {}), ...(receipt ? { billCodeLists: [] } : {}) };
+}
+
+function dispatchProofValid(input, session, proof) {
+    let receipt;
+    try { receipt = proof.open(input.dispatchProof); } catch (_) {}
+    return !!receipt && receipt.kind === 'dispatch' && receipt.barcode === input.barcode && receipt.requestId === input.requestId
+        && receipt.tokenHash === crypto.createHash('sha256').update(session.token).digest('hex') && receipt.expiresAt > Date.now();
+}
+
+function receiptChecks(input, session, request) {
+    return [request(PRE_ORDER_PATH, { billCode: input.barcode }), request(BUSINESS_CHECK_PATH, businessCheck(input.barcode, session, true))];
+}
+
+function signReads(input, request) {
+    const sent = [];
+    let early = null;
+    return {
+        afterScan(cleanup) {
+            sent.push(cleanup);
+            if (early === null) { early = receiptPhotoProof(input, request); sent.push(early); }
+        },
+        photo() {
+            const ready = early;
+            if (!ready) return receiptPhotoProof(input, request);
+            early = false;
+            return ready;
+        },
+        settled: () => Promise.allSettled(sent)
+    };
+}
+
 function confirmationBinding(input, session) {
     return hash(JSON.stringify([session.token, input.barcode, input.stage, input.requestId, input.signMan,
         input.background ? input.photoHash || hash(input.photo) : input.photo, input.dispatchProof]));
 }
 
-async function submit(input, session, request, proof, journal, room = () => true) {
+async function submit(input, session, request, proof, journal, room = () => true, reads = null) {
     const { barcode, photo, requestId, stage } = input;
-    const scanType = stage === 'dispatch' ? 4 : 5;
     let confirmation;
     if (input.confirmationToken) {
         try { confirmation = proof.open(input.confirmationToken); } catch (_) {}
@@ -104,26 +140,24 @@ async function submit(input, session, request, proof, journal, room = () => true
         }
     }
     const signMan = input.signMan;
+    let checked;
     if (stage === 'receipt') {
-        let receipt;
-        try { receipt = proof.open(input.dispatchProof); } catch (_) {}
-        if (!receipt || receipt.kind !== 'dispatch' || receipt.barcode !== barcode || receipt.requestId !== requestId
-            || receipt.tokenHash !== crypto.createHash('sha256').update(session.token).digest('hex') || receipt.expiresAt <= Date.now()) {
-            return json(409, { code: 'ZTO_PALM_DISPATCH_REQUIRED', barcode });
-        }
-        const order = await request('/zto/collect/v1/queryPreOrderByBillCode', { billCode: barcode });
+        if (!dispatchProofValid(input, session, proof)) return json(409, { code: 'ZTO_PALM_DISPATCH_REQUIRED', barcode });
+        const [orderRead, checkRead] = await Promise.allSettled(receiptChecks(input, session, request));
+        if (orderRead.status === 'rejected') throw orderRead.reason;
+        const order = orderRead.value;
         const orderFailure = receiptPrewriteFailure(order);
         if (orderFailure) return orderFailure;
         if (!order.result || typeof order.result !== 'object' || order.result.billCode !== barcode) {
             return json(409, { code: 'ZTO_PALM_SIGN_CHECK_REJECTED', barcode });
         }
         if (!signMan || signMan.length > 120 || /[\u0000-\u001f\u007f]/.test(signMan)) return json(409, { code: 'ZTO_PALM_SIGN_NAME_REQUIRED', barcode });
+        if (checkRead.status === 'rejected') throw checkRead.reason;
+        checked = checkRead.value;
+    } else {
+        if (!session.operator) return json(401, { code: 'ZTO_PALM_RELOGIN_REQUIRED' });
+        checked = await request(BUSINESS_CHECK_PATH, businessCheck(barcode, session, false));
     }
-    if (stage === 'dispatch' && !session.operator) return json(401, { code: 'ZTO_PALM_RELOGIN_REQUIRED' });
-    const checked = await request('/zto/basic/v2/newBusinessCheck', {
-        billCode: barcode, scanType, dataFrom: 'Z10-VN-PDA', ignoreCodBacklog: 0, ignoreDispSiteId: 0,
-        ...(session.provinceCode ? { provinceCode: session.provinceCode } : {}), ...(stage === 'receipt' ? { billCodeLists: [] } : {})
-    });
     const rejected = stage === 'receipt' ? receiptPrewriteFailure(checked) : failure(checked, 'ZTO_PALM_SIGN_CHECK_REJECTED');
     if (rejected) return rejected;
     if (checked.result) {
@@ -179,7 +213,9 @@ async function submit(input, session, request, proof, journal, room = () => true
         if (errors.length) return journal ? await journal.rejected() : json(409, { code: 'ZTO_PALM_SIGN_REJECTED', barcode });
         if (stage === 'dispatch') return json(200, { success: true, provider: 'zto-palm', barcode, stage, ztoClosed: false,
             dispatchProof: proof.seal({ kind: 'dispatch', barcode, requestId, tokenHash: crypto.createHash('sha256').update(session.token).digest('hex'), expiresAt: Date.now() + 3600000 }) });
-        try { await request('/zto/sign/log/v1/deleteByBillCode', { billCodeList: [barcode] }); } catch (_) {}
+        const cleanup = request('/zto/sign/log/v1/deleteByBillCode', { billCodeList: [barcode] }).then(() => {}, () => {});
+        if (reads) reads.afterScan(cleanup);
+        else await cleanup;
         return json(200, { success: true, provider: 'zto-palm', barcode, stage, ztoClosed: true });
     } catch (_) {
         return json(504, { code: 'ZTO_PALM_SIGN_UNCONFIRMED', barcode, stage, uncertain: true });
@@ -246,13 +282,20 @@ async function receiptPhotoProof(input, request) {
             || Object.prototype.hasOwnProperty.call(row, 'picType') && row.picType !== 1
             || typeof row.savePos !== 'string' || !row.savePos.trim() || row.aliasName != null && typeof row.aliasName !== 'string')) return { verified: false, reason: 'unsupported_schema', manualReview: true };
         const result = await require('./zto-receipt-photo-readback').verifyReceiptPhoto({ authenticated: true, barcode: input.barcode,
-            expectedSha256: input.originalSHA256, receiptRefs: upstream.result.map(row => ({ source: 'palm', barcode: row.billCode, kind: 'receipt', picType: 1, url: row.savePos })) });
+            expectedSha256: input.originalSHA256, receiptRefs: upstream.result.map(row => ({ source: 'palm', barcode: row.billCode, kind: 'receipt', picType: 1, url: row.savePos })) },
+            (url, init) => require('./zto-palm').ztoFetch(url, init, true));
         return { verified: result.verified === true, reason: result.reason,
             ...(['invalid_input', 'invalid_reference', 'body_limit', 'unsupported_content_type', 'invalid_image'].includes(result.reason) ? { manualReview: true } : {}) };
     } catch (_) { return { verified: false, reason: 'upstream_unavailable' }; }
 }
 
 async function signPalm(event, session, deps, request, proof) {
+    let reads = null;
+    try { return await signPalmRun(event, session, deps, request, proof, (made) => { reads = made; return made; }); }
+    finally { if (reads) await reads.settled(); }
+}
+
+async function signPalmRun(event, session, deps, request, proof, keep) {
     const startRoom = typeof deps.remainingMs === 'function' ? deps.remainingMs() : Infinity;
     const input = readInput(event);
     if (!input) return json(400, { code: 'ZTO_PALM_SIGN_INVALID' });
@@ -274,8 +317,12 @@ async function signPalm(event, session, deps, request, proof) {
     if (input.checkOnly) return submit(input, session, request, proof);
     const room = (ms) => typeof deps.remainingMs !== 'function' || deps.remainingMs() >= Math.min(ms, startRoom / 2);
     const submission = ['receipt-warning-refresh', 'receipt-prewrite-refresh'].includes(input.stage) ? { ...input, stage: 'receipt', checkOnly: true, confirmationToken: '' } : input;
-    if (['receipt-status', 'receipt-cancel', 'receipt-warning-refresh', 'receipt-prewrite-refresh'].includes(input.stage) || input.background && input.stage === 'receipt') return withSignJournal(input, session, deps, proof,
-        (journal) => submit(submission, session, request, proof, journal, room), () => status(input, session, request, proof), () => receiptPhotoProof(input, request));
+    const journaled = () => {
+        const reads = keep(signReads(input, request));
+        return withSignJournal(input, session, deps, proof, (journal) => submit(submission, session, request, proof, journal, room, reads),
+            () => status(input, session, request, proof), reads.photo);
+    };
+    if (['receipt-status', 'receipt-cancel', 'receipt-warning-refresh', 'receipt-prewrite-refresh'].includes(input.stage) || input.background && input.stage === 'receipt') return journaled();
     const key = crypto.createHash('sha256').update(session.token + '|' + input.requestId + '|' + input.stage + '|' + input.barcode).digest('hex');
     const fingerprint = crypto.createHash('sha256').update(JSON.stringify([input.signMan, input.photo, input.dispatchProof, input.confirmationToken])).digest('hex');
     for (const [id, entry] of runs) if (entry.at < Date.now() - 600000 && !entry.active) runs.delete(id);
@@ -287,9 +334,7 @@ async function signPalm(event, session, deps, request, proof) {
     }
     if (runs.size >= RUNS_MAX) return json(429, { code: 'ZTO_RATE_LIMITED' });
     const entry = { fingerprint, at: Date.now(), active: true, promise: null };
-    entry.promise = (input.stage === 'receipt'
-        ? withSignJournal(input, session, deps, proof, (journal) => submit(submission, session, request, proof, journal, room), () => status(input, session, request, proof), () => receiptPhotoProof(input, request))
-        : submit(input, session, request, proof)).then((response) => {
+    entry.promise = (input.stage === 'receipt' ? journaled() : submit(input, session, request, proof)).then((response) => {
         entry.active = false;
         if (response.statusCode !== 200 && !JSON.parse(response.body).uncertain) runs.delete(key);
         return response;

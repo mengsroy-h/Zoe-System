@@ -1012,11 +1012,11 @@ async function verifySupabaseToken(token, identity, timeoutMs) {
     }
     const flightKey = crypto.createHash('sha256').update(JSON.stringify([identity.issuer, identity.key, token])).digest('hex');
     const out = await sharedBoundedRead(supabaseAccountInFlight, flightKey, async () => {
-        const res = await fetch(identity.base + '/rest/v1/rpc/my_account', {
+        const res = await require('./zto-palm').ztoFetch(identity.base + '/rest/v1/rpc/my_account', {
             method: 'POST',
             headers: { apikey: identity.key, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
             body: '{}'
-        });
+        }, true);
         if (!res) throw new Error('supabase:http');
         if (res.status === 401 || res.status === 403) return { denied: true };
         if (!res.ok) throw new Error('supabase:http');

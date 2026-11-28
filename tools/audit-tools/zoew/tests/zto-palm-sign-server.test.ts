@@ -598,8 +598,8 @@ it.each(['reservation', 'receipt', 'warning', 'refresh'])('handler ពិត៖ 
 });
 
 it.each([
-    { stop: 'photo', latency: { queryTrackInfo: 2000, queryPreOrderByBillCode: 1700, newBusinessCheck: 1700, add: 1700, saveBillPic: 2500 } },
-    { stop: 'scan', latency: { queryTrackInfo: 1000, queryPreOrderByBillCode: 1000, newBusinessCheck: 1000, add: 1000, saveBillPic: 2500, saveScanInfo: 2500 } }
+    { stop: 'photo', latency: { queryTrackInfo: 2000, queryPreOrderByBillCode: 1700, newBusinessCheck: 1700, add: 3400, saveBillPic: 2500 } },
+    { stop: 'scan', latency: { queryTrackInfo: 1000, queryPreOrderByBillCode: 1000, newBusinessCheck: 1000, add: 2000, saveBillPic: 2500, saveScanInfo: 2500 } }
 ])('ZTO យឺតរហូតថវិកា ៩ វិ. ជិតអស់មុនសរសេរ $stop ➜ មិនចាប់ផ្តើមសរសេរ · ចម្លើយមិនទាន់ផ្ញើ · lease ផុត ➜ ផ្ញើម្ដងទៀតដោយស្វ័យប្រវត្តិ ហើយរូប និង 05 តែម្តង', async ({ stop, latency }) => {
     const body = { ...await receipt(), background: true };
     const status = { ...body, stage: 'receipt-status', photo: undefined, signMan: undefined };

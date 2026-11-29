@@ -6,7 +6,7 @@ import { pickupBarcodeKey } from '../../../../ZoeW/src/domain/pickup';
 import { removeReturnedZtoBarcodes } from '../../../../ZoeW/src/features/zto-returned';
 import { ZTO_FINAL_RETURNED_TTL_MS, applyZtoFinalMarks, collectZtoFinalTargets, noteZtoReturnedEvidence, pruneZtoReturnedEvidence, resetZtoFinalMarks,
     trashRestoreBlockOf, ztoReturnedEvidence } from '../../../../ZoeW/src/features/zto-final-marks';
-import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-status';
+import { clearZtoPickupStatusStore, runZtoStatusSweep, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 
 // A ZTO return (-710) removes the barcode at once (scenario 8b, money deducted) and its trash copy becomes 🔒 «ត្រឡប់» only
 // through the `ztoReturnedAt` stamp written from the device's return evidence. The evidence lives ZTO_FINAL_RETURNED_TTL_MS
@@ -94,6 +94,105 @@ describe('ZTO return evidence age vs the 🔒 «ត្រឡប់» stamp', () 
         vi.setSystemTime(new Date(NOW + ZTO_FINAL_RETURNED_TTL_MS + 1000));
         pruneZtoReturnedEvidence();
         expect(ztoReturnedEvidence.has(pickupBarcodeKey('ZTRG900001'))).toBe(false);
+    });
+});
+
+describe('Palm ៖ ធាតុធុងសំរាម «ត្រឡប់» (ច្បាប់ ៨ ថ្ងៃ) បាន 🔒 ពីការអាន status=1 ម៉ោងម្តង (Cookie អានបញ្ជីត្រឡប់)', () => {
+    const PALM_URL = '/.netlify/functions/zto-order-detail?palm=1&barcode={barcode}';
+    let asked: string[] = [];
+    let reply: any = null;
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+
+    function palmSetup(code: string) {
+        appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, fastMode: true, url: window.location.origin + PALM_URL }));
+        asked = [];
+        vi.stubGlobal('fetch', vi.fn(async (u: string) => {
+            const parsed = new URL(String(u));
+            if (parsed.searchParams.get('list') === '1') return json({ success: false, list: true, enabled: false, code: 'ZTO_LIST_NOT_CONFIGURED', reason: 'signed:off' });
+            if (parsed.searchParams.get('status') === '1') asked.push(decodeURIComponent(parsed.searchParams.get('barcode') || ''));
+            return json(reply);
+        }));
+        ztoState.ztoStatusLastSweepAt = 0;
+        ztoState.ztoStatusInFlight = false;
+        ztoState.ztoStatusFailStreak = 0;
+        ztoState.ztoSignedSweepAt = 0;
+        const trash = { ...returnedTrash('p8', code), trashMode: 'palm', deletedAt: NOW - 60 * 60000 };
+        dataState.scanHistory = [];
+        dataState.deletedItems = [trash];
+        return trash;
+    }
+
+    afterEach(() => { vi.unstubAllGlobals(); dataState.deletedItems = []; });
+
+    it('ZTO ស្កេនត្រឡប់ `-710` ក្រោយការដក ➜ ត្រា `ztoReturnedAt` ➜ 🔒 · សួរម្តងក្នុងមួយម៉ោង', async () => {
+        const code = 'ZTRP800001';
+        const trash = palmSetup(code);
+        reply = { success: true, found: true, barcode: code, provider: 'zto-palm', ztoClosed: false, ztoArrivalAt: '2026-10-04 09:00:00', ztoReturnedAt: '2026-10-10 09:30:00' };
+        await runZtoStatusSweep(false);
+        expect(asked, 'Palm asks the trash «ត្រឡប់» barcode').toEqual([code]);
+        const target = collectZtoFinalTargets().find((t) => t.trash && t.path === 'zoew_recently_deleted_cod_dod/p8');
+        expect(target?.wanted[pickupBarcodeKey(code)]?.returned, 'return evidence reaches the stamp writer').toBeGreaterThan(0);
+        const stamped = applyZtoFinalMarks(JSON.parse(JSON.stringify(trash)), target!.wanted, true);
+        expect(trashRestoreBlockOf(stamped || trash)).toBe('returned');
+        expect(ztoPickupStatus.get(pickupBarcodeKey(code)), 'no pickup verdict for a trash «ត្រឡប់» barcode').toBeUndefined();
+        for (let m = 1; m <= 50; m++) {
+            vi.setSystemTime(new Date(NOW + m * 61000));
+            ztoState.ztoStatusLastSweepAt = 0;
+            await runZtoStatusSweep(false);
+        }
+        expect(asked.length, 'bounded: once per hour').toBe(1);
+    });
+
+    function terminalPalmSetup(code: string, onStatus?: () => void) {
+        const trash = { ...palmSetup(code), ztoTerminalDecision: 'returned' as const };
+        dataState.deletedItems = [trash];
+        vi.stubGlobal('fetch', vi.fn(async (u: string) => {
+            const parsed = new URL(String(u));
+            if (parsed.searchParams.get('list') === '1') return json({ success: false, list: true, enabled: false, code: 'ZTO_LIST_NOT_CONFIGURED', reason: 'signed:off' });
+            if (parsed.searchParams.get('status') === '1') {
+                asked.push(decodeURIComponent(parsed.searchParams.get('barcode') || ''));
+                onStatus?.();
+            }
+            return json(reply);
+        }));
+        return trash;
+    }
+
+    it('ធាតុ «ត្រឡប់» ដែល server សម្រេច `ztoTerminalDecision` រួច ៖ សួរតែម្តង ហើយនៅតែបានភស្តុតាងត្រឡប់', async () => {
+        const code = 'ZTRP800003';
+        terminalPalmSetup(code);
+        reply = { success: true, found: true, barcode: code, provider: 'zto-palm', ztoClosed: false, ztoArrivalAt: '2026-10-04 09:00:00', ztoReturnedAt: '2026-10-10 09:30:00' };
+        await runZtoStatusSweep(false);
+        expect(asked).toEqual([code]);
+        expect(ztoReturnedEvidence.get(pickupBarcodeKey(code)), 'the terminal entry still notes the return').toBeTruthy();
+        for (let m = 1; m <= 50; m++) {
+            vi.setSystemTime(new Date(NOW + m * 61000));
+            ztoState.ztoStatusLastSweepAt = 0;
+            await runZtoStatusSweep(false);
+        }
+        expect(asked.length, 'bounded: once per hour').toBe(1);
+    });
+
+    it('ធាតុ «ត្រឡប់» ដែលមាន `ztoTerminalDecision` ចូលជួរតែម្តង ៖ ការស្តារដែលចាប់ផ្តើមពេលកំពុងអាន ZTO ធ្វើឲ្យចម្លើយត្រូវបោះចោល', async () => {
+        const code = 'ZTRP800004';
+        const trash = terminalPalmSetup(code, () => {
+            dataState.deletedItems = [{ ...trash, restoreClaim: { token: 'r1', claimedAt: NOW } }];
+        });
+        reply = { success: true, found: true, barcode: code, provider: 'zto-palm', ztoClosed: false, ztoArrivalAt: '2026-10-04 09:00:00', ztoReturnedAt: '2026-10-10 09:30:00' };
+        await runZtoStatusSweep(false);
+        expect(asked, 'the read really ran').toEqual([code]);
+        expect(ztoPickupStatus.get(pickupBarcodeKey(code)), 'a restore that started mid-read drops the answer').toBeUndefined();
+        expect(ztoReturnedEvidence.get(pickupBarcodeKey(code))).toBeUndefined();
+    });
+
+    it('ទិសផ្ទុយ ៖ ZTO ឆ្លើយ Sign លើធាតុ «ត្រឡប់» ➜ គ្មាន verdict · គ្មានត្រា Sign (ដូច Cookie)', async () => {
+        const code = 'ZTRP800002';
+        palmSetup(code);
+        reply = { success: true, found: true, barcode: code, provider: 'zto-palm', ztoClosed: true, ztoSignedAt: '2026-10-10 09:30:00' };
+        await runZtoStatusSweep(false);
+        expect(asked).toEqual([code]);
+        expect(ztoPickupStatus.get(pickupBarcodeKey(code))).toBeUndefined();
+        expect(collectZtoFinalTargets().filter((t) => t.trash)).toEqual([]);
     });
 });
 

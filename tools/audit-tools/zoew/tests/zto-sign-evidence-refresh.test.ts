@@ -3,7 +3,7 @@ import { dataState, firebaseState, uiState, ztoState } from '../../../../ZoeW/sr
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { autoLookupInFlight } from '../../../../ZoeW/src/features/auto-lookup';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
-import { clearZtoPickupStatusStore, loadZtoPickupStatusOnce, runZtoStatusSweep, setZtoPickupVerdict, ztoPickupStatus, ztoStatusPendingCodes } from '../../../../ZoeW/src/features/zto-status';
+import { ZTO_STATUS_TTL_MS, clearZtoPickupStatusStore, loadZtoPickupStatusOnce, runZtoStatusSweep, setZtoPickupVerdict, ztoPickupStatus, ztoStatusPendingCodes } from '../../../../ZoeW/src/features/zto-status';
 import { collectZtoFinalTargets } from '../../../../ZoeW/src/features/zto-final-marks';
 
 const T0 = Date.UTC(2026, 9, 6, 3, 0, 0);
@@ -180,6 +180,45 @@ describe('ZTO Sign evidence keeps flowing to the pickup cleanup', () => {
         expect(ztoStatusPendingCodes()).toEqual([]);
         expect(detailCalls.length - before, 'no hourly loop on a parcel ZTO already signed elsewhere').toBeLessThanOrEqual(1);
         expect(ztoPickupStatus.get('ZTP0000009')?.closed).not.toBe(false);
+    });
+
+    it.each([
+        ['Palm', '/.netlify/functions/zto-order-detail?palm=1&barcode={barcode}', { provider: 'zto-palm' }],
+        ['Cookie', '/.netlify/functions/zto-order-detail?barcode={barcode}', {}]
+    ])('%s · barcode បិទក្នុង ZoeW ដែល ZTO ឆ្លើយលើកដំបូង «មិនច្បាស់» (null) ត្រូវសួរម្តងទៀតម៉ោងម្តង ➜ Sign ពេលក្រោយបានត្រា ហើយចេញតាមច្បាប់ ២ ម៉ោង', async (_mode, url, extra) => {
+        setup(url, true);
+        dataState.scanHistory = [closedItem('n', 'ZTN0000001')];
+        answer = { success: true, found: true, barcode: 'ZTN0000001', ztoClosed: null, ...extra };
+        await minuteSweeps(T0 + 30000, 50);
+        expect(detailCalls.length, 'first ask').toBe(1);
+        expect(ztoPickupStatus.get('ZTN0000001')).toMatchObject({ closed: null });
+        answer = { success: true, found: true, barcode: 'ZTN0000001', ztoClosed: true, ztoSignedAt: '2026-10-06 10:30:00', ...extra };
+        await minuteSweeps(T0 + 30000 + 61 * 60000, 3);
+        expect(detailCalls.length, 'asked again after the hour, once').toBe(2);
+        expect(ztoPickupStatus.get('ZTN0000001')).toMatchObject({ closed: true, signedAtExact: true });
+        expect(ztoStatusPendingCodes()).toEqual([]);
+        expect(collectZtoFinalTargets().map((t: any) => t.path)).toEqual(['zoew_scan_history_cod_dod/n']);
+    });
+
+    it('Palm · barcode បិទដែល ZTO ឆ្លើយ null ជានិច្ច (ZTO មិនស្គាល់ · សាខាផ្សេង) ៖ សួរម្តងទៀតម៉ោងម្តងតែក្នុង ZTO_STATUS_TTL_MS ក្រោយការបិទ មិនមែនរហូត', async () => {
+        setup('/.netlify/functions/zto-order-detail?palm=1&barcode={barcode}', true);
+        const item = closedItem('u', 'ZTN0000002');
+        dataState.scanHistory = [item];
+        answer = { success: true, found: true, barcode: 'ZTN0000002', provider: 'zto-palm', ztoClosed: null };
+        const closedAt = item.barcodes[0].closedAt;
+        const askedAt: number[] = [];
+        for (let t = T0; t <= T0 + 5 * 24 * HOUR; t += 61 * 60000) {
+            vi.setSystemTime(new Date(t));
+            ztoState.ztoStatusLastSweepAt = 0;
+            ztoState.ztoSignedSweepAt = 0;
+            const before = detailCalls.length;
+            await runZtoStatusSweep(false);
+            if (detailCalls.length > before) askedAt.push(t);
+        }
+        const inWindow = askedAt.filter((t) => t - closedAt <= ZTO_STATUS_TTL_MS);
+        expect(inWindow.length, 'hourly inside the window').toBeGreaterThanOrEqual(ZTO_STATUS_TTL_MS / HOUR / 2);
+        expect(askedAt.filter((t) => t - closedAt > ZTO_STATUS_TTL_MS), 'no hourly loop past the window').toEqual([]);
+        expect(ztoStatusPendingCodes(), 'never in the not-closed bar').toEqual([]);
     });
 
     it('ZS-3 · saving another verdict before the server clock is known keeps an exact Sign time that is newer than the device clock', () => {

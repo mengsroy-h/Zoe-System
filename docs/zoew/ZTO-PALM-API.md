@@ -1235,7 +1235,7 @@ Parent ៖ `java.lang.Enum`។
 | `tracks[]` បន្ថែម | `countryCode: String` · `problemReason: String` · `signName: String` |
 | `tracks[].id` | ចម្លើយពិតជា String ទោះ DTO ប្រកាស `int`; កុំយកវាជាចំនួនសម្រាប់គណនាលុយ |
 
-`mail` និង `isSign` ជា metadata បន្ថែមដែលអាចអវត្តមាន; បញ្ជីមកដល់ផ្ទៀងអត្តសញ្ញាណតាម envelope (`mail.mailNo` · `mailNo`) ឬ `tracks[].mailNo` ហើយយកតែ track របស់ Barcode នោះ (track ដែលមាន `mailNo` ផ្សេង · ម៉ោង/action ខូច មិនជាភស្តុតាង)។ ខ្វះ metadata ចុះហត្ថលេខាមិនលុបភស្តុតាងមកដល់ទេ។
+`mail` និង `isSign` ជា metadata បន្ថែមដែលអាចអវត្តមាន; បញ្ជីមកដល់ផ្ទៀងអត្តសញ្ញាណតាម envelope (`mail.mailNo` · `mailNo`) ឬ `tracks[].mailNo` ហើយយកតែ track របស់ Barcode នោះ (track ដែលមាន `mailNo` ផ្សេង · ម៉ោង/action ខូច មិនជាភស្តុតាង)។ ខ្វះ metadata ចុះហត្ថលេខាមិនលុបភស្តុតាងមកដល់ទេ។ កញ្ចប់ឆ្លងដែន (ចិន · វៀតណាម) ៖ លេខជើងដំបូងនៅ `mail.startNo` (និង `billInfoQuery.result.firstWayNo`) ហើយ track គ្រប់ជួរ រួមទាំងឃ្លាំងចិន គយ និងផ្លូវវៀតណាម ប្រើ `mailNo` ចុងក្រោយដដែល ➜ `status=1` វាស់កញ្ចប់ទាំងនោះដូចកញ្ចប់ក្នុងស្រុក។
 
 ភស្តុតាងមកដល់ ៖ `action="3"` + `siteCode` ត្រូវសាខា + `time` ក្នុងថ្ងៃដែលជ្រើស។ ភស្តុតាងចុះហត្ថលេខា ៖ `action="5"` ត្រូវ Barcode/សាខា ហើយមិននៅមុនការមកដល់ថ្មី (ដូចស្កេន `05` របស់ Cookie) · `mail.isSign=0` ផ្ទុយ ➜ មិនច្បាស់ (`null`) · ការពិនិត្យកញ្ចប់មួយ (`status=1`) នៅតម្រូវ `mail.isSign=1`។ ភស្តុតាងត្រឡប់ ៖ `action="-710"` (`退货中`) ត្រូវសាខា ហើយមិននៅមុនការមកដល់ចុងក្រោយ។
 

@@ -81,6 +81,7 @@ const ztoSignedCloseFailedAt = new Map();
 const ztoPickupVerdictSeenAt = new Map();
 const ztoSignedTimeProbeAt = new Map();
 const ztoStatusAskedAt = new Map();
+const ztoReturnedTrashAskedAt = new Map();
 let ztoBarWalkFrom = 0;
 
 export const ZTO_ABANDON_RESUME_GAP_MS = 5 * 60 * 1000;
@@ -222,6 +223,7 @@ export function clearZtoPickupStatusStore() {
     ztoPickupVerdictSeenAt.clear();
     ztoSignedTimeProbeAt.clear();
     ztoStatusAskedAt.clear();
+    ztoReturnedTrashAskedAt.clear();
     ztoBarWalkFrom = 0;
     ztoState.ztoSignedSplitAt = 0;
     ztoState.ztoSignedSplitFrom = '';
@@ -495,9 +497,9 @@ export function ztoSignedSweepIsDue(force) {
     return elapsedSince(ztoState.ztoSignedSweepAt) >= wait;
 }
 
-export function ztoReturnedTrashCandidates(trashToScan = dataState.deletedItems) {
+export function ztoReturnedTrashCandidates(trashToScan = dataState.deletedItems, palm = false) {
     const cfg = ztoStatusFeatureConfig();
-    if (!cfg || lookupApiIsPalm(cfg) || !ztoAutoCloseEnabled() || !cleanupClockIsTrustworthy() || shopScopePending()) return [];
+    if (!cfg || lookupApiIsPalm(cfg) !== palm || !ztoAutoCloseEnabled() || !cleanupClockIsTrustworthy() || shopScopePending()) return [];
     const now = getServerNow();
     const floor = getZoneDateKey(now, -ZTO_SIGNED_SWEEP_MAX_DAYS);
     const out = [];
@@ -520,7 +522,7 @@ export function ztoReturnedTrashCandidates(trashToScan = dataState.deletedItems)
             const key = pickupBarcodeKey(barcode.code);
             const since = barcodeReturnBasis(barcode, item.createdAt);
             if (!key || occurrences.get(key) !== 1 || !Number.isFinite(since) || since <= 0 || since > now || getZoneDateKey(since, 0) < floor) continue;
-            out.push({ key, since, itemId: String(item.id), deletedAt });
+            out.push({ key, code: String(barcode.code), since, itemId: String(item.id), deletedAt });
         }
     }
     return out;
@@ -1128,8 +1130,16 @@ export async function runZtoStatusSweep(force, dataToScan = dataState.scanHistor
         if (entry.signed && verdict?.signedAtExact === true) return false;
         return force || ztoOpenRecheckIsDue(verdict || (ztoPickupVerdictSeenAt.has(entry.key) ? { at: ztoPickupVerdictSeenAt.get(entry.key) } : null));
     });
+    const returnedTrashAll = detailDue && lookupApiIsPalm(cfg) ? ztoReturnedTrashCandidates(trashToScan, true) : null;
+    if (returnedTrashAll) {
+        const keep = new Set(returnedTrashAll.map((entry) => entry.key));
+        ztoReturnedTrashAskedAt.forEach((_at, key) => { if (!keep.has(key)) ztoReturnedTrashAskedAt.delete(key); });
+    }
+    const returnedTrashWork = (returnedTrashAll || [])
+        .filter((entry) => force || ztoOpenRecheckIsDue(ztoReturnedTrashAskedAt.has(entry.key) ? { at: ztoReturnedTrashAskedAt.get(entry.key) } : null))
+        .map((entry) => ({ ...entry, returnedTrash: true }));
     const barKeys = force && detailDue ? new Set(ztoStatusPendingList(dataToScan, trashToScan).map((entry) => entry.key)) : null;
-    const queue = detailDue ? closedWork.filter((entry) => !barKeys || !barKeys.has(entry.key)).concat(openWork, terminalWork) : [];
+    const queue = detailDue ? closedWork.filter((entry) => !barKeys || !barKeys.has(entry.key)).concat(openWork, terminalWork, returnedTrashWork) : [];
     const barWork = barKeys ? closedWork.filter((entry) => barKeys.has(entry.key))
         .sort((a, b) => ztoStatusLastAskedAt(a) - ztoStatusLastAskedAt(b))
         .slice(0, queue.length ? ZTO_STATUS_SWEEP_BATCH - 1 : ZTO_STATUS_SWEEP_BATCH) : [];
@@ -1221,6 +1231,18 @@ export async function runZtoStatusSweep(force, dataToScan = dataState.scanHistor
                 }
                 if (!session.current() || !ztoStatusNetworkAllowed(force)) break;
                 fill(i + ZTO_STATUS_READ_CONCURRENCY);
+                if (work[i].returnedTrash) {
+                    attempted++;
+                    if (i >= barCount) queuePassed++;
+                    ztoReturnedTrashAskedAt.set(work[i].key, Date.now());
+                    const back = await reads.get(work[i].key);
+                    if (!session.current() || !ztoStatusNetworkAllowed(force)) break;
+                    if (!back || !answerOwners.get(work[i].key)?.()) continue;
+                    recorded++;
+                    if (back.returnedAt && back.closed !== true) removeReturnedZtoBarcodes([{ barcode: work[i].code, at: back.returnedAt,
+                        misplaced: back.misplaced === true, sentOut: back.sentOut === true }], []);
+                    continue;
+                }
                 const prior = getZtoPickupVerdict(work[i].code, work[i].candidate);
                 const probing = !work[i].open && prior?.closed === true;
                 const holdFalse = !work[i].open && !work[i].signed && prior?.closed === false;

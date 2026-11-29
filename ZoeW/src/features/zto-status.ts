@@ -363,7 +363,8 @@ export function collectClosedBarcodesForZtoStatus(dataToScan = dataState.scanHis
                     phone: String((item && item.phone) || ''),
                     locker: String((b && b.locker) || (item && item.locker) || ''),
                     signed: barcodeZtoSigned(b),
-                    since: barcodeSignBasis(b, item)
+                    since: barcodeSignBasis(b, item),
+                    closedAt: Number.isFinite(b.closedAt) && b.closedAt > 0 ? b.closedAt : 0
                 });
             }
         }
@@ -1120,7 +1121,8 @@ export async function runZtoStatusSweep(force, dataToScan = dataState.scanHistor
             if (!verdict) return force || !ztoPickupVerdictSeenAt.has(entry.key);
             if (verdict.closed === true) return !!signTimeKeys && signTimeKeys.has(entry.key) && verdict.signedAtExact !== true
                 && (force || !ztoSignedTimeProbeAt.has(entry.key) || elapsedSince(ztoSignedTimeProbeAt.get(entry.key)) >= ZTO_OPEN_RECHECK_MS);
-            return force || (verdict.closed === false || verdict.closed === null && !entry.signed) && ztoOpenRecheckIsDue(verdict);
+            return force || (verdict.closed === false || verdict.closed === null && !entry.signed && entry.closedAt > 0
+                && getServerNow() - entry.closedAt <= ZTO_STATUS_TTL_MS) && ztoOpenRecheckIsDue(verdict);
         });
     const openWork = openAll
         .filter((entry) => force || ztoOpenRecheckIsDue(getZtoPickupVerdict(entry.code, entry.candidate)
@@ -1135,8 +1137,10 @@ export async function runZtoStatusSweep(force, dataToScan = dataState.scanHistor
         const keep = new Set(returnedTrashAll.map((entry) => entry.key));
         ztoReturnedTrashAskedAt.forEach((_at, key) => { if (!keep.has(key)) ztoReturnedTrashAskedAt.delete(key); });
     }
+    const statusKeys = returnedTrashAll ? new Set(closedAll.concat(openAll, terminalAll).map((entry) => entry.key)) : null;
     const returnedTrashWork = (returnedTrashAll || [])
-        .filter((entry) => force || ztoOpenRecheckIsDue(ztoReturnedTrashAskedAt.has(entry.key) ? { at: ztoReturnedTrashAskedAt.get(entry.key) } : null))
+        .filter((entry) => !statusKeys.has(entry.key)
+            && (force || ztoOpenRecheckIsDue(ztoReturnedTrashAskedAt.has(entry.key) ? { at: ztoReturnedTrashAskedAt.get(entry.key) } : null)))
         .map((entry) => ({ ...entry, returnedTrash: true }));
     const barKeys = force && detailDue ? new Set(ztoStatusPendingList(dataToScan, trashToScan).map((entry) => entry.key)) : null;
     const queue = detailDue ? closedWork.filter((entry) => !barKeys || !barKeys.has(entry.key)).concat(openWork, terminalWork, returnedTrashWork) : [];

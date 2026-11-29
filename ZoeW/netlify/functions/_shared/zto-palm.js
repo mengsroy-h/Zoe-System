@@ -10,6 +10,7 @@ const SSO_SCAN_ORIGIN = 'https://aargus-api.ztoglobal.com';
 const ZTO_KEEP_ALIVE_MS = 60000;
 const GLOBAL_DISPATCHER = Symbol.for('undici.globalDispatcher.1');
 const STALE_SOCKET_CODES = new Set(['UND_ERR_SOCKET', 'ECONNRESET', 'EPIPE']);
+const SIGN_READ_PATHS = new Set([TRACK_INFO_PATH, '/zto/collect/v1/queryPreOrderByBillCode', '/zto/basic/v2/newBusinessCheck', '/zto/picture/v1/querySignPic']);
 let ztoAgent = null;
 const SESSION_HEADER = 'x-zoe-palm-token';
 const SESSION_MS = 8 * 60 * 60 * 1000;
@@ -144,10 +145,26 @@ function ztoDispatcher() {
         const Agent = current ? current.constructor : null;
         if (typeof Agent !== 'function' || Agent.name !== 'Agent') return null;
         if (!ztoAgent || ztoAgent.Agent !== Agent) {
-            ztoAgent = { Agent, dispatcher: new Agent({ keepAliveTimeout: ZTO_KEEP_ALIVE_MS, keepAliveMaxTimeout: ZTO_KEEP_ALIVE_MS }) };
+            const dispatcher = new Agent({ keepAliveTimeout: ZTO_KEEP_ALIVE_MS, keepAliveMaxTimeout: ZTO_KEEP_ALIVE_MS });
+            const live = new Map();
+            const count = (step) => (origin) => {
+                try {
+                    const key = String(origin && origin.origin || origin);
+                    live.set(key, Math.max(0, (live.get(key) || 0) + step));
+                } catch (_) {}
+            };
+            try {
+                dispatcher.on('connect', count(1));
+                dispatcher.on('disconnect', count(-1));
+            } catch (_) {}
+            ztoAgent = { Agent, dispatcher, live };
         }
         return ztoAgent.dispatcher;
     } catch (_) { return null; }
+}
+
+function ztoConnections(origin = ORIGIN) {
+    return ztoAgent && ztoAgent.live ? ztoAgent.live.get(origin) || 0 : 0;
 }
 
 function staleSocketError(error) {
@@ -925,7 +942,7 @@ async function handlePalm(event, query, proxyKey, deps, env = process.env) {
             if (!resolved.session) return json(401, { code: 'ZTO_AUTH_EXPIRED', provider: 'zto-palm', reason: resolved.reason });
             const sign = require('./zto-palm-sign');
             const run = (session) => sign.signPalm(event, session, deps,
-                (path, payload) => requestPalm(path, payload, session.token, keys, deps.upstreamMs(), null, path === TRACK_INFO_PATH),
+                (path, payload) => requestPalm(path, payload, session.token, keys, deps.upstreamMs(), null, SIGN_READ_PATHS.has(path)),
                 { seal: (value) => sealSession(value, proxyKey, env), open: (value) => openSealed(value, proxyKey, sessionKey(env)), stamp: trackingStamp, verdict: trackingVerdict });
             const response = await run(resolved.session);
             if (resolved.session.source !== 'shared' || !sign.isStatusRequest(event)
@@ -1423,4 +1440,4 @@ function isPalmPreflight(query, requestedHeaders) {
     return String(requestedHeaders || '').toLowerCase().split(',').some((name) => name.trim() === SESSION_HEADER);
 }
 
-module.exports = { handlePalm, isPalmPreflight, isPalmPost, isPalmQuery, ztoDispatcher, ztoFetch, resetSharedForTests, PALM_HOST, BILL_INFO_PATH, MISPLACED_REASONS };
+module.exports = { handlePalm, isPalmPreflight, isPalmPost, isPalmQuery, ztoDispatcher, ztoConnections, ztoFetch, resetSharedForTests, PALM_HOST, BILL_INFO_PATH, MISPLACED_REASONS };

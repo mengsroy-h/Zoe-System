@@ -87,17 +87,54 @@ function hash(value) {
     return crypto.createHash('sha256').update(value).digest('hex');
 }
 
+function palmConnections() {
+    try { return require('./zto-palm').ztoConnections(); } catch (_) { return 0; }
+}
+
+function signManValid(signMan) {
+    return !!signMan && signMan.length <= 120 && !/[\u0000-\u001f\u007f]/.test(signMan);
+}
+
+function businessCheck(barcode, session, stage) {
+    return { billCode: barcode, scanType: stage === 'dispatch' ? 4 : 5, dataFrom: 'Z10-VN-PDA', ignoreCodBacklog: 0, ignoreDispSiteId: 0,
+        ...(session.provinceCode ? { provinceCode: session.provinceCode } : {}), ...(stage === 'receipt' ? { billCodeLists: [] } : {}) };
+}
+
+function settle(promise) {
+    return promise.then((value) => ({ value }), (error) => ({ error }));
+}
+
+function settledValue(read) {
+    if ('error' in read) throw read.error;
+    return read.value;
+}
+
 function signReads(input, request) {
     const sent = [];
-    let cleanup = Promise.resolve();
+    let cleanup = null;
+    const clean = () => {
+        if (!cleanup) return;
+        const start = cleanup;
+        cleanup = null;
+        sent.push(start());
+    };
     return {
-        afterScan(started) { cleanup = started; sent.push(started); },
+        afterScan(start) { cleanup = start; },
         photo() {
-            const proof = cleanup.then(() => receiptPhotoProof(input, request));
+            const spare = palmConnections() < 2;
+            const proof = receiptPhotoProof(input, (path, payload) => {
+                const read = request(path, payload);
+                if (spare) clean();
+                else read.then(clean, clean);
+                return read;
+            });
             sent.push(proof);
             return proof;
         },
-        settled: () => Promise.allSettled(sent)
+        settled: () => {
+            clean();
+            return Promise.allSettled(sent);
+        }
     };
 }
 
@@ -108,7 +145,6 @@ function confirmationBinding(input, session) {
 
 async function submit(input, session, request, proof, journal, room = () => true, reads = null) {
     const { barcode, photo, requestId, stage } = input;
-    const scanType = stage === 'dispatch' ? 4 : 5;
     let confirmation;
     if (input.confirmationToken) {
         try { confirmation = proof.open(input.confirmationToken); } catch (_) {}
@@ -118,6 +154,7 @@ async function submit(input, session, request, proof, journal, room = () => true
         }
     }
     const signMan = input.signMan;
+    let paired = null;
     if (stage === 'receipt') {
         let receipt;
         try { receipt = proof.open(input.dispatchProof); } catch (_) {}
@@ -125,19 +162,20 @@ async function submit(input, session, request, proof, journal, room = () => true
             || receipt.tokenHash !== crypto.createHash('sha256').update(session.token).digest('hex') || receipt.expiresAt <= Date.now()) {
             return json(409, { code: 'ZTO_PALM_DISPATCH_REQUIRED', barcode });
         }
-        const order = await request('/zto/collect/v1/queryPreOrderByBillCode', { billCode: barcode });
+        const named = signManValid(signMan);
+        const checks = await Promise.all([settle(request('/zto/collect/v1/queryPreOrderByBillCode', { billCode: barcode })),
+            named && palmConnections() >= 2 ? settle(request('/zto/basic/v2/newBusinessCheck', businessCheck(barcode, session, stage))) : null]);
+        const order = settledValue(checks[0]);
+        paired = checks[1];
         const orderFailure = receiptPrewriteFailure(order);
         if (orderFailure) return orderFailure;
         if (!order.result || typeof order.result !== 'object' || order.result.billCode !== barcode) {
             return json(409, { code: 'ZTO_PALM_SIGN_CHECK_REJECTED', barcode });
         }
-        if (!signMan || signMan.length > 120 || /[\u0000-\u001f\u007f]/.test(signMan)) return json(409, { code: 'ZTO_PALM_SIGN_NAME_REQUIRED', barcode });
+        if (!named) return json(409, { code: 'ZTO_PALM_SIGN_NAME_REQUIRED', barcode });
     }
     if (stage === 'dispatch' && !session.operator) return json(401, { code: 'ZTO_PALM_RELOGIN_REQUIRED' });
-    const checked = await request('/zto/basic/v2/newBusinessCheck', {
-        billCode: barcode, scanType, dataFrom: 'Z10-VN-PDA', ignoreCodBacklog: 0, ignoreDispSiteId: 0,
-        ...(session.provinceCode ? { provinceCode: session.provinceCode } : {}), ...(stage === 'receipt' ? { billCodeLists: [] } : {})
-    });
+    const checked = paired ? settledValue(paired) : await request('/zto/basic/v2/newBusinessCheck', businessCheck(barcode, session, stage));
     const rejected = stage === 'receipt' ? receiptPrewriteFailure(checked) : failure(checked, 'ZTO_PALM_SIGN_CHECK_REJECTED');
     if (rejected) return rejected;
     if (checked.result) {
@@ -193,9 +231,9 @@ async function submit(input, session, request, proof, journal, room = () => true
         if (errors.length) return journal ? await journal.rejected() : json(409, { code: 'ZTO_PALM_SIGN_REJECTED', barcode });
         if (stage === 'dispatch') return json(200, { success: true, provider: 'zto-palm', barcode, stage, ztoClosed: false,
             dispatchProof: proof.seal({ kind: 'dispatch', barcode, requestId, tokenHash: crypto.createHash('sha256').update(session.token).digest('hex'), expiresAt: Date.now() + 3600000 }) });
-        const cleanup = request('/zto/sign/log/v1/deleteByBillCode', { billCodeList: [barcode] }).then(() => {}, () => {});
+        const cleanup = () => request('/zto/sign/log/v1/deleteByBillCode', { billCodeList: [barcode] }).then(() => {}, () => {});
         if (reads) reads.afterScan(cleanup);
-        else await cleanup;
+        else await cleanup();
         return json(200, { success: true, provider: 'zto-palm', barcode, stage, ztoClosed: true });
     } catch (_) {
         return json(504, { code: 'ZTO_PALM_SIGN_UNCONFIRMED', barcode, stage, uncertain: true });
@@ -271,7 +309,11 @@ async function receiptPhotoProof(input, request) {
 
 async function signPalm(event, session, deps, request, proof) {
     let reads = null;
-    try { return await signPalmRun(event, session, deps, request, proof, (made) => { reads = made; return made; }); }
+    const send = async (path, payload) => {
+        if (palmConnections() > 0) await new Promise((resolve) => setImmediate(resolve));
+        return request(path, payload);
+    };
+    try { return await signPalmRun(event, session, deps, send, proof, (made) => { reads = made; return made; }); }
     finally { if (reads) await reads.settled(); }
 }
 

@@ -292,6 +292,16 @@ describe('every Sign call waits one event-loop turn, so undici reuses the connec
             expect(used.filter((row) => row.socket !== first).map((row) => row.path)).toEqual(['deleteByBillCode']);
             expect(savedConnections(local)).toBe(2);
             expect(savedConnections()).toBe(0);
+            const next = await reserved('Sokha', CODE2);
+            used.length = 0;
+            const again = JSON.parse((await call(next)).body);
+            expect(again).toMatchObject({ success: true, stage: 'receipt', ztoClosed: true, photoProof: { verified: true } });
+            expect(used.map((row) => row.path)).toEqual(RECEIPT_ORDER);
+            expect(savedConnections(local)).toBe(2);
+            const lead = used[0].socket;
+            expect(used.filter((row) => row.socket !== lead).map((row) => row.path)).toEqual(['newBusinessCheck']);
+            expect(span('newBusinessCheck').start).toBeLessThan(span('queryPreOrderByBillCode').end);
+            expect(writes().every(alone)).toBe(true);
             server.closeAllConnections();
             await vi.waitFor(() => expect(savedConnections(local)).toBe(0), { timeout: 3000 });
         } finally {

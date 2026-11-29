@@ -1118,7 +1118,7 @@ export async function runZtoStatusSweep(force, dataToScan = dataState.scanHistor
             if (!verdict) return force || !ztoPickupVerdictSeenAt.has(entry.key);
             if (verdict.closed === true) return !!signTimeKeys && signTimeKeys.has(entry.key) && verdict.signedAtExact !== true
                 && (force || !ztoSignedTimeProbeAt.has(entry.key) || elapsedSince(ztoSignedTimeProbeAt.get(entry.key)) >= ZTO_OPEN_RECHECK_MS);
-            return force || verdict.closed === false && ztoOpenRecheckIsDue(verdict);
+            return force || (verdict.closed === false || verdict.closed === null && !entry.signed) && ztoOpenRecheckIsDue(verdict);
         });
     const openWork = openAll
         .filter((entry) => force || ztoOpenRecheckIsDue(getZtoPickupVerdict(entry.code, entry.candidate)

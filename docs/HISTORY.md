@@ -66,6 +66,7 @@
 - **Reset និងភស្តុតាងចាស់**៖ Client អាចប្រើ active migrations ៧២ ដដែល; SQL candidate នៅ `supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql` នៅក្រៅ auto-deploy path; promote ទៅ migrations និងអនុវត្តក្រោយ backup/drain។ Production នៅ GC ២ ថ្ងៃ; ការរក្សា typed operation receipts មិនទាន់ live។ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
+- **ZTO Palm `status=1` លើកញ្ចប់ឆ្លងដែន (A581)**៖ របៀប Palm ចុច 🧪 (☰ ➜ API ស្វែងរកអតិថិជន) លើ Barcode VN/CN ដែល Sign រួច ➜ មើល `queryTrackInfo` ៖ មាន `mail.mailNo` · `mail.isSign` ហើយគ្រប់ `tracks[].mailNo` = Barcode ឬទេ។ track ជើងដំបូង ឬ `mail` អវត្តមាន ➜ `status=1` ឆ្លើយ `null` ជានិច្ច (ផ្នែក ២ A581 ក) ➜ ម្ចាស់សម្រេចកែ `trackingVerdict()`។
 - **ថ្ងៃយកនៃការបិទពី ZTO (A568 · A569)**៖ ផ្ទៀងលើទូរស័ព្ទពិតក្រោយ 2.50.230 ៖ ✍️ Sign · auto-close · ទាញបញ្ជី · ការងារ Sign ដែលបិទ App ភ្លាម លើកញ្ចប់ដែល ZTO Sign ម្សិលមិញ ➜ «ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃម្សិលមិញ។ ទិន្នន័យចាស់បានកែលើ server តាមសំណើម្ចាស់ (ផ្នែក ២ A568) ➜ ផ្ទៀងលើទូរស័ព្ទ ៖ «💵 ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃ 24 = ១៩ កញ្ចប់ (COD 80.01) · ថ្ងៃ 25 មិនមាន barcode ដែលម្ចាស់រាយការណ៍ · ថ្ងៃ 19–23 មានកញ្ចប់ដែល ZTO Sign ថ្ងៃនោះ។
 - **ទិន្នន័យ pickup ចាស់**៖ ការជួសជុល pickup key លើជួរចាស់មានសញ្ញាស្តារ ប៉ុន្តែគ្មាន original Reset epoch/transition receipt នៅត្រូវ historical proof ឬការសម្រេចម្ចាស់តាម barcode; មិន recount ដោយទាយ។
 
@@ -86,6 +87,14 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.235] — 2026-11-29 · 🔁 ZTO ៖ កញ្ចប់បិទដែល ZTO ឆ្លើយ «មិនច្បាស់» ពិនិត្យម្តងទៀតម៉ោងម្តង (A581)
+
+**ZoeW** (`zoew-v498` ➜ `zoew-v499`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ មូលហេតុ និងការវាស់ ➜ ផ្នែក ២ A581។
+- **`src/features/zto-status.ts`** (តំបន់ ZTO ចាក់សោ · សំណើម្ចាស់គម្រោង)៖ `runZtoStatusSweep()` សួរ `/detail` (`status=1`) ម្តងទៀតម៉ោងម្តង (`ZTO_OPEN_RECHECK_MS`) ចំពោះ barcode បិទដែល verdict ជា `null` (ZTO ឆ្លើយមិនច្បាស់) ហើយ record server មិនទាន់មាន `ztoSignedAt` — ដូច verdict «មិនទាន់ Sign» (`false`)។ មុននេះ `null` មិនសួរម្តងទៀតរហូត verdict ផុត ៣ ថ្ងៃ ➜ Palm ៖ កញ្ចប់ដែល ZTO Sign ក្រោយមក គ្មាន 🔒 · គ្មានត្រា · មិនចូលធុងសំរាមតាមច្បាប់ ២ ម៉ោង។ barcode ដែលមានត្រា server រួច មិនសួររៀងរាល់ម៉ោងទេ (ZS-A2 ដដែល)។ sha256 ថ្មីក្នុង LOCK (`tools/audit-tools/zoew/tests/zto-lock.test.ts`)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+កញ្ចប់ដែលបិទក្នុង ZoeW (ដោយដៃពីឧបករណ៍ Cookie/គ្មាន Lookup ឬមុនប្តូរទៅ Palm) ហើយ ZTO ឆ្លើយលើកដំបូងមិនច្បាស់ ឥឡូវបាន «🔒 Sign រួច» ក្នុង ≤ ១ ម៉ោងក្រោយ ZTO Sign ហើយចូលធុងសំរាម «យករួច» ២ ម៉ោងក្រោយ Sign។ ការហៅ Function ៖ ≤ ១ ដង/ម៉ោង/barcode បិទដែល `null` (ដូច barcode បើក)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/zto-sign-evidence-refresh.test.ts` (Palm · Cookie)។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL · Function មិនប្រែ។
 
 ### ZoeW [2.50.234] — 2026-11-27 · 🗑️ ឧបករណ៍ច្រើនសម្អាតធុងសំរាមព្រមគ្នា ៖ ឧបករណ៍ដែលមកក្រោយមិនជាប់ «ការសរសេររង់ចាំ» · Sentry money ខុសពី cleanup ដែលអានបរាជ័យ (A576 · A577 · A578)
 
@@ -2391,6 +2400,14 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-11-29 · ZTO ៖ verdict «មិនច្បាស់» (`null`) របស់ barcode បិទ មិនដែលសួរម្តងទៀត · ពិនិត្យ ZTO Cookie/Palm (A581)
+
+- **A581 · របាយការណ៍ម្ចាស់គម្រោង**៖ រូបអេក្រង់ ២ ៖ (១) «ស្កេនតាមថ្ងៃ» 605 ≠ «យក» 552 + «នៅសល់» 52 ➜ មិនមែនកំហុស ៖ កញ្ចប់ «គ្មានលេខ» មួយដែលបុគ្គលិក «លុប» (Delete រក្សាចំនួនក្នុង ledger តាមច្បាប់អាជីវកម្ម) · ម្ចាស់បញ្ជាក់ក្នុងធុងសំរាម។ (២) Palm ៖ ជួរបិទ «❌ បើក» គ្មាន 🔒 ទោះ ZTO Sign រួច ➜ ម្ចាស់បញ្ជាក់ថា App ទើបបើក មិនទាន់ sync (ក្រោយ sync ➜ 🔒)។ ការស្រាវជ្រាវ (២) រកឃើញចន្លោះពិតមួយ ➜ ម្ចាស់ស្នើ «កែចុះ ហើយពិនិត្យទាំងអស់ … cookie ឬ login mode»។
+- **Root cause**៖ `runZtoStatusSweep()` `closedWork` ៖ verdict អវត្តមាន ➜ សួរម្តង · `false` ➜ ម៉ោងម្តង · `true` មិនច្បាស់ម៉ោង (Palm) ➜ probe ម៉ោងម្តង · **`null` ➜ មិនសួរ** (លើកលែង force) រហូត verdict ផុត `ZTO_STATUS_TTL_MS` (៣ ថ្ងៃ ពេល reload)។ ការអាន Sign Palm គ្មានម៉ោង ➜ បង្វិលតែ `false` របស់ឧបករណ៍ (R5-1) ➜ `null` មិនបាន verdict «Sign» ➜ គ្មាន `ztoSignedAt` ➜ ច្បាប់ ២ ម៉ោង Palm (`barcodeCloseIsRipe(…, 'palm')` ត្រូវការត្រា) មិនដើរ · គ្មាន 🔒។ Cookie ៖ ការសម្អាតរាប់ពី `closedAt` មិនជាប់ តែត្រា Sign ក៏នៅ `null` ពេលបញ្ជី Sign មិនបើក។ `null` កើតពេល `/detail` ឆ្លើយ 200 គ្មាន `ztoClosed` (មិនទាន់មាន track `5` · `isSign` មិនទាន់ប្តូរ · track មិនពេញ · «រកមិនឃើញ»)។
+- **ការកែ**៖ `null` + គ្មានត្រា server (`!entry.signed`) ➜ សួរម្តងទៀតតាម `ztoOpenRecheckIsDue()` ដូច `false`។
+- **វាស់**៖ `tools/audit-tools/zoew/tests/zto-sign-evidence-refresh.test.ts` ករណីថ្មី Palm · Cookie (ចម្លើយដំបូង `null` ➜ ZTO Sign ➜ សួរលើកទី ២ ក្រោយ ១ ម៉ោង ➜ verdict `true` ម៉ោងពិត · មិននៅក្នុងរបា · គោលដៅត្រា) ៖ tree មុនកែ ២ ធ្លាក់ («asked again after the hour, once: expected 1 to be 2») · ក្រោយកែ ជាប់ · mutation ដក `!entry.signed` ➜ ZS-A2 ធ្លាក់ (barcode មានត្រា server ត្រូវសួររៀងរាល់ម៉ោង)។ vitest ZTO ៩១ ឯកសារ ២៣១៥ តេស្ត ជាប់។
+- **ពិនិត្យ ZTO ផ្សេងទៀតក្នុងជុំនេះ (មិនកែ)**៖ (ក) `trackingVerdict()` (`status=1`) តឹងជាង `trackEvidence()` (`tracks=`) ក្នុង `zto-palm.js` ៖ track មួយដែល `mailNo` ផ្សេង (ជើងដំបូង) ឬខូច ➜ verdict ទាំងមូល `null` · `mail` អវត្តមាន ➜ `null` ខណៈបញ្ជីរំលង track នោះ ➜ បើកញ្ចប់ឆ្លងដែន (VN · CN) មាន track ប្រភេទនេះពិត ៖ sweep Palm មិនឃើញត្រឡប់ `-710` (ការដកនៅតែកើតតាមច្បាប់ ៨ ថ្ងៃ) · barcode បិទដោយដៃនៅ `null` (ការកែនេះសួររៀងម៉ោង តែចម្លើយ `null` ដដែល)។ `tools/audit-tools/zoew/tests/zto-palm-server.test.ts` ចាក់ `null` នេះដោយចេតនា ហើយ A182 មិនទាន់វាស់ទម្រង់ពិត ➜ មិនកែដោយទាយ (📌)។ (ខ) Palm មិនអានបញ្ជីត្រឡប់សម្រាប់ធាតុធុងសំរាម «ត្រឡប់» ៨ ថ្ងៃ (`ztoReturnedTrashCandidates()` ➜ `[]`) ➜ 🔒 ត្រឡប់មកតែពេលទាញបញ្ជី · Restore ផ្ទៀង ZTO ស្រស់តាម Function ➜ ប្រាក់មិនប៉ះ (Low)។ (គ) `signed=1` ឆ្លើយ `signedOk: false` តែពេលការកំណត់បិទ · upstream បរាជ័យ ➜ HTTP error ➜ backoff ➜ មិនដោះការរង់ចាំ ៨ ថ្ងៃខុស ✅។ (ឃ) verdict ដែលបាត់ដោយ eviction (`ZTO_STATUS_MAX`) មិនសួរម្តងទៀតដោយចេតនា (ច្បាប់ «Verdict store») ✅។
 
 ### 2026-11-29 · ល្បឿន ZTO Sign និងពិនិត្យស្ថានភាព ៖ វាស់លើ production + ម៉ូដែល · ការភ្ជាប់ Supabase និងឃ្លាំងរូបទុក ៦០ វិ · ការហៅ ZTO ប្រើការភ្ជាប់ដែលទើបទំនេរ · អានស្របគ្នាពេលការភ្ជាប់ពីរបើក (A580)
 
@@ -6509,7 +6526,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/zto-returned.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-session-race.test.ts` | ផ្នែក ១ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-shop-sweep-marker.test.tsx` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/zto-sign-evidence-refresh.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/zto-sign-evidence-refresh.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-signed-cadence.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-signed-mismatch-age.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-signed-mismatch.test.tsx` | — | ផ្នែក ៨ |

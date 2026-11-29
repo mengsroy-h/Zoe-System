@@ -1000,6 +1000,12 @@ function tokenIssuer(token) {
     return parsed && typeof parsed.payload.iss === 'string' ? parsed.payload.iss : '';
 }
 
+const KEPT_SOCKET_CLOSED_CODES = new Set(['UND_ERR_SOCKET', 'ECONNRESET', 'EPIPE']);
+
+function keptSocketClosed(error) {
+    return !!error && error.name !== 'AbortError' && KEPT_SOCKET_CLOSED_CODES.has(String((error.cause && error.cause.code) || ''));
+}
+
 async function verifySupabaseToken(token, identity, timeoutMs) {
     const parsed = decodeIdToken(token);
     if (!parsed) return { ok: false, reason: 'idtoken:malformed' };
@@ -1012,11 +1018,20 @@ async function verifySupabaseToken(token, identity, timeoutMs) {
     }
     const flightKey = crypto.createHash('sha256').update(JSON.stringify([identity.issuer, identity.key, token])).digest('hex');
     const out = await sharedBoundedRead(supabaseAccountInFlight, flightKey, async () => {
-        const res = await fetch(identity.base + '/rest/v1/rpc/my_account', {
+        const init = {
             method: 'POST',
             headers: { apikey: identity.key, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
             body: '{}'
-        });
+        };
+        const kept = require('./zto-palm').ztoDispatcher();
+        let res;
+        for (let attempt = 0; attempt < 2 && !res; attempt++) {
+            try {
+                res = await fetch(identity.base + '/rest/v1/rpc/my_account', kept ? Object.assign({}, init, { dispatcher: kept }) : init);
+            } catch (error) {
+                if (attempt > 0 || !keptSocketClosed(error)) throw error;
+            }
+        }
         if (!res) throw new Error('supabase:http');
         if (res.status === 401 || res.status === 403) return { denied: true };
         if (!res.ok) throw new Error('supabase:http');

@@ -66,7 +66,7 @@ it('APK ចែកចាយ 04 ➜ ទទួល 05 ប្រើ saveScanInfo ន�
     const res = await call(await reserveReceipt({ ...input(), stage: 'receipt', dispatchProof: first.dispatchProof }));
     expect(JSON.parse(res.body)).toMatchObject({ success: true, barcode: CODE, stage: 'receipt', ztoClosed: true });
     const calls = vi.mocked(fetch).mock.calls;
-    expect(calls.slice(2).map(([url]) => new URL(String(url)).pathname)).toEqual(['/zto/locus/v1/queryTrackInfo', '/zto/locus/v1/queryTrackInfo', '/zto/collect/v1/queryPreOrderByBillCode', '/zto/basic/v2/newBusinessCheck', '/zto/sign/log/v1/add', '/zto/basic/v1/saveBillPic', '/zto/basic/v1/saveScanInfo', '/zto/sign/log/v1/deleteByBillCode', '/zto/picture/v1/querySignPic']);
+    expect(calls.slice(2).map(([url]) => new URL(String(url)).pathname)).toEqual(['/zto/locus/v1/queryTrackInfo', '/zto/locus/v1/queryTrackInfo', '/zto/collect/v1/queryPreOrderByBillCode', '/zto/basic/v2/newBusinessCheck', '/zto/sign/log/v1/add', '/zto/basic/v1/saveBillPic', '/zto/basic/v1/saveScanInfo', '/zto/picture/v1/querySignPic', '/zto/sign/log/v1/deleteByBillCode']);
     expect(JSON.parse(String(calls[7][1]?.body))).toEqual({ fileName: PHOTO, picType: 1, billCode: CODE });
     expect(JSON.parse(String(calls[8][1]?.body))[0]).toMatchObject({ billCode: CODE, signMan: 'សុខា', scanTypeCode: '05', zone: 'GMT+07:00', dataFrom: 'Z10-VN-PDA' });
     expect(calls.some(([url]) => /khSign|uploadKh|payment/i.test(String(url)))).toBe(false);

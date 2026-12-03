@@ -72,6 +72,7 @@
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
 - **Login ម្ដងទៀតក្រោយវគ្គផុត (2.50.238 · A586 · A587)**៖ ក្រោយ deploy ពិនិត្យ Sentry `JAVASCRIPT-REACT-1N` · `1Q` មិនកើតឡើងវិញ; ឧបករណ៍ Supabase ណានៅបង្ហាញ ⚠️ ការសរសេររង់ចាំ (ជួរ `unresolved` ពីកំណែចាស់) ➜ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» ម្ដង។ advisory dev/CLI ដែលនៅសល់ (`tar` 8 · `firebase-tools`) ➜ ការសម្រេចម្ចាស់។
+- **ខ្សែរមូរ APK (2.50.240 · A590)**៖ ផ្ទៀងលើ Android ពិត ៖ tab ស្កេន និង tab ទិន្នន័យ ➜ បង្រួមផ្ទាំង ➜ រមូរបញ្ជីដល់ចុង ➜ ខ្សែរមូរឈប់ក្នុងស៊ុមតារាង មិនជាន់គែមកាត ឬរបា Tab។
 - **«🔎 មើលលេខ» (2.50.239 · A589)**៖ ផ្ទៀងលើឧបករណ៍ពិត (Android APK · iPhone PWA · ម៉ាស៊ីនស្កេន Bluetooth) ៖ ទំព័រស្កេន ➜ «🔎 មើលលេខ» ➜ ស្កេនកញ្ចប់ Shopee (ZTO) ➜ លេខធំ ៤ ខ្ទង់ចុងក្រហម · កញ្ចប់មិនទាន់ចូលប្រវត្តិ (Lookup ZTO Login · Cookie) · ទូរស័ព្ទផ្តេក ៖ កាតលេខនៅជួរឈរស្តាំ កាមេរ៉ានៅឃើញ · ត្រឡប់ទៅ «បញ្ចូលកញ្ចប់» ➜ ការស្កេនបញ្ចូលធម្មតា។
 - **ជួរ «📥» (2.50.236 · A583)**៖ ផ្ទៀងលើទូរស័ព្ទពិត ៖ ZTO Login · ZTO Cookie · Sheet ➜ ស្កេនកាមេរ៉ា/ម៉ាស៊ីនស្កេន/«📋 បញ្ចូលច្រើន» ១០–២០ កញ្ចប់ ➜ «📥 បញ្ចូល» ➜ ប្រវត្តិ · ចំណូល · ប្រភព VN/CN (Cookie ៖ ពិនិត្យថា Argus `/detail` មាន `recSite`) · ⚠️ រកមិនឃើញ ➜ ✏️ · ហាង Supabase និង Firebase។
 - **ល្បឿន ZTO Sign (A580 · Function តែប៉ុណ្ណោះ)**៖ ក្រោយ merge ➜ Netlify deploy ៖ Sign ៣–៥ កញ្ចប់ជាប់គ្នាលើទូរស័ព្ទពិត (ហាង Supabase) ➜ ស្កេន ➜ «✅ ចែកចាយរួច» លឿនជាងមុន · កញ្ចប់បិទ · រូបផ្ទៀងជាប់លើកទីមួយ (គ្មាន «⏳ កំពុងផ្ទៀងរូបដើម» យូរ ៖ លំដាប់ថ្មី `querySignPic` មុន `deleteByBillCode`) · វាស់ពេល `05` ➜ ZoeW បិទ ម្តងទៀតតាម query A580 (មុន ៤.៧ វិ មធ្យម) · Sign កញ្ចប់**ក្នុងស្រុកខ្មែរ** ១ និងចិនតាមឃ្លាំងក្វាងចូវ ១ តាម ZoeW (`dataFrom: 'Z10-VN-PDA'` មិនទាន់ផ្ទៀងលើកញ្ចប់ក្នុងស្រុក) ➜ បដិសេធ ➜ ផ្ញើរូបសារ ZTO។
@@ -89,6 +90,14 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.240] — 2026-12-03 · 📏 ខ្សែរមូរ APK នៅក្នុងស៊ុមតារាង (A590)
+
+**ZoeW** (`zoew-v503` ➜ `zoew-v504`)។ ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន Function · គ្មាន rules · គ្មាន SQL។ មូលហេតុ និងការវាស់ ➜ ផ្នែក ២ A590។
+- **`src/app/behaviors/scroll-thumb.ts`** (របាយការណ៍ម្ចាស់គម្រោង ៖ «Scrollbar ធ្លាក់ផុតស៊ុម ក្នុង tab ស្កេន» · រូបថត APK)៖ បញ្ជីក្នុង `.page-main` រមូរក្រោមរបា Tab (padding-bottom = កន្លែងរបា) ➜ ផ្លូវខ្សែរមូរដកកន្លែងនោះចេញ (`scrollThumbBand(…, hiddenBottom)`) ➜ ខ្សែឈប់ត្រឹមគែមក្រោមនៃតារាងដែលមើលឃើញ។ modal · drawer មិនប្រែ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+នៅលើ APK Android ពេលរមូរដល់ចុងបញ្ជី ខ្សែរមូរនៅក្នុងស៊ុមតារាង មិនចុះជាន់គែមកាត។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` · `npm run native:check` ៤ឆ (tab ទិន្នន័យ · tab ស្កេន · safe-area ខាងក្រោម 24px)។ សកម្មភាពដោយដៃ ៖ គ្មាន (deploy ធម្មតា · APK ចេញតាម Release)។
 
 ### ZoeW [2.50.239] — 2026-12-03 · 🔎 របៀបស្កេន «មើលលេខ» ជំនួសការបោះពុម្ពស្លាក (A589)
 
@@ -2445,6 +2454,10 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-03 · ខ្សែរមូរ APK ធ្លាក់ផុតស៊ុមតារាងក្នុង tab ស្កេន (A590)
+
+- **A590 · របាយការណ៍ម្ចាស់គម្រោង** (រូបថត APK Android · tab ស្កេន ផ្ទាំងបង្រួម · ២១ កញ្ចប់)៖ ខ្សែរមូរ ៣px របស់ App (`setupScrollThumb()` · APK តែប៉ុណ្ណោះ) ចុះហួសគែមក្រោមនៃតារាង និងគែមកាត។ មូលហេតុ ៖ `.page-main .table-responsive` មាន `padding-bottom: var(--tabbar-height)` (បញ្ជីរមូរក្រោមរបា Tab) ហើយកាតត្រូវ `clip-path` កាត់ ➜ គែមតារាងដែលមើលឃើញ (`.app-card::before`) នៅ `ផ្ទាំងរមូរ.bottom − padding` តែ `scrollThumbBand()` យក `rect.bottom` កាត់ត្រឹមតែកំពូលរបា Tab ➜ ពេលផ្ទាំងរមូរចុះក្រោមកំពូលរបា (tab ស្កេន ៖ ផ្ទាំងរមូរ 877 · កំពូលរបា 810 · គែមតារាង 792) ខ្សែចប់ 808 = ហួសគែម 16px (ដូចរូបថត)។ tab ទិន្នន័យ ៖ ផ្ទាំងរមូរនៅខ្ពស់ជាង ➜ មិនទាន់ឃើញ។ កែ ៖ `scrollThumbBand(…, hiddenBottom)` ដក padding-bottom នៃផ្ទាំងរមូរក្នុង `.page-main` (កន្លែងរបា; `chrome-hidden` ➜ padding 0 ➜ ដដែល) · modal · drawer · ផ្ទាំងរមូរផ្សេង មិនប្រែ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` (ផ្ទាំងរមូរក្នុង `.page-main` padding 62px ➜ ចុងខ្សែ = `rect.bottom − 62 − 2` · បញ្ច្រាស ៖ ក្រៅ `.page-main` មិនដក) ៖ tree មុនកែ ក្រហម (716 ≠ 696) · `npm run native:check` ៤ឆ (build Android ពិត + bridge ក្លែង · ៣០ កញ្ចប់ · safe-area ខាងក្រោម 24px · វាស់ពីគែម `::before` ដែលគូរ មិនមែនពីរូបមន្ត · tab ទិន្នន័យ និង tab ស្កេន · ចុង និងដើមបញ្ជី · លក្ខខណ្ឌចាំបាច់ ៖ ផ្ទាំងបង្រួម · ឈប់ glide · ផ្ទាំងរមូររត់ក្រោមគែម > 20px · ខ្សែលេចក្រោយការរមូរនោះ) ៖ កត់ទីតាំងខ្សែ **គ្រប់ពេលវាលេច** (`MutationObserver` លើ `.scroll-thumb.shown`) ហើយវាស់ចុងធំបំផុត។ CI PR #449 ផ្នែក 3/5 ធ្លាក់លើកំណែដំបូងរបស់អ្នកយាម ៖ វាអានខ្សែតែម្ដងក្រោយការរមូរ ហើយលក្ខខណ្ឌចាំបាច់ «ខ្សែលេច» ធ្លាក់ (tab ទិន្នន័យ ចុង ៖ ធរណីមាត្រត្រូវ 791 ≤ 792 តែខ្សែលាក់វិញក្រោយ `SCROLL_THUMB_IDLE_MS` មុនការអាន លើម៉ាស៊ីន CI ផ្ទុកធ្ងន់ · នាឡិកា Playwright ដើរតាមពេលពិត)។ ការសាក ៖ ពន្យារ 1.5s មុនការអាន ➜ ក្រោយកែ 134 ok · 0 FAIL · tree មុនកែ (`04b6b47`) ក្រហម ២ (tab ទិន្នន័យ និង tab ស្កេន ចុង ៖ 808 > 791 — កំណែដំបូងចាប់បានតែ tab ស្កេន) · គ្មានការពន្យារ ➜ 134 ok · 0 FAIL។ ⚠️ មិនបានវាស់ ៖ WebView Android ពិត (កម្ពស់របា navigation ពិត) ➜ 📌។
 
 ### 2026-12-03 · «🔎 មើលលេខ» ជំនួសការបោះពុម្ពស្លាក (A589)
 
@@ -6459,7 +6472,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/scan-save-unknown.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/sdk-audit-clock-fixture.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/search-glide-hold.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/secret-pem-redaction.test.ts` | ផ្នែក ២ | — |

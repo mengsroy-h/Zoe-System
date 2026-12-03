@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
     toasts: [] as string[],
     saves: [] as any[],
     used: new Set<string>(),
+    warmups: 0,
 }));
 
 vi.mock('../../../../ZoeW/src/services/history-write', async (orig) => ({
@@ -44,7 +45,7 @@ import { confirmPhone, SCAN_MONEY_MAX, triggerScanAction } from '../../../../Zoe
 import * as scanRemove from '../../../../ZoeW/src/features/scan-remove';
 import * as toast from '../../../../ZoeW/src/ui/toast';
 import { fieldValue, setFieldValue, typeIntoElement } from '../../../../ZoeW/src/app/refs';
-import { dataState, firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, scanState, securityState, uiState , lookupState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { autoLookupFailureAt, autoLookupInFlight, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
@@ -177,8 +178,13 @@ beforeEach(() => {
     clearCustomerDataTableCache();
     autoLookupInFlight.clear(); autoLookupFailureAt.clear(); lookupFastCache.clear();
     fetchGates = [];
-    vi.stubGlobal('fetch', vi.fn(() => { const gate = deferred<any>(); fetchGates.push(gate); return gate.promise; }));
+    h.warmups = 0;
+    vi.stubGlobal('fetch', vi.fn((_url: any, init?: RequestInit) => {
+        if (init && String(init.method || '').toUpperCase() === 'OPTIONS') { h.warmups++; return Promise.resolve({ ok: true, status: 204, json: async () => ({}) }); }
+        const gate = deferred<any>(); fetchGates.push(gate); return gate.promise;
+    }));
     vi.spyOn(toast, 'showToast').mockImplementation((m: any) => { h.toasts.push(String(m)); return 0; });
+    (lookupState as any).ztoWarmupAt = 0; (lookupState as any).ztoWarmupInFlight = false;
     resetScanQueue();
     mount(<><AppPages /><BatchScanModal /><PhoneModal /><ScanRemoveModal /></>);
     step(() => {
@@ -550,6 +556,7 @@ describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយ
         await settle(50);
         await settle(50);
         expect(h.saves.map((s) => [s.phone, s.cod, s.dod])).toEqual([['012345678', 5, 1]]);
+        expect(h.warmups).toBeGreaterThan(0);
         const b = 'ZTQI' + seq + '0002';
         openLookupModal(b);
         await settle();

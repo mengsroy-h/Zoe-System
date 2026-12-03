@@ -175,13 +175,11 @@ export function updateLabelPrintPreview() {
 }
 
 export function openLabelPrintModal(scope: LabelPrintScope) {
-    if (scope.kind === 'item') {
-        const items = labelScopeItems(scope);
-        if (!labelPricesAreSettled(items)) { showToast(LABEL_PRICE_PENDING_TEXT); return false; }
-        if (!items.length || !buildLabelRows(items).length) {
-            showToast(emptyViewMessage(STATS_DAILY_VIEW_KEYS, '⚠️ គ្មានកញ្ចប់សម្រាប់បោះពុម្ពស្លាកទេ!'));
-            return false;
-        }
+    const items = labelScopeItems(scope);
+    if (!labelPricesAreSettled(items)) { showToast(LABEL_PRICE_PENDING_TEXT); return false; }
+    if (scope.kind === 'item' && (!items.length || !buildLabelRows(items).length)) {
+        showToast(emptyViewMessage(STATS_DAILY_VIEW_KEYS, '⚠️ គ្មានកញ្ចប់សម្រាប់បោះពុម្ពស្លាកទេ!'));
+        return false;
     }
     labelPrintScope = scope;
     viewState.labelPrintTitle = labelScopeTitle(scope);

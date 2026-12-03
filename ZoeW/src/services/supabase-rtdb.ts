@@ -917,7 +917,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 || prior.awaitingRecovery === true || canonicalJson(prior.ops) !== canonicalJson(row.ops)) throw new SbRpcError('purge journal unverified', 'purge_context', 0, '');
             const age = serverNowSeen - prior.sentAfter;
             if (!(prior.stage === 'purge-queued' && prior.sentAfter === 0 && !prior.uncertain
-                || prior.stage === 'sent' && prior.sentAfter > 0 && age >= 0 && age <= SB_OP_REPLAY_SAFE_MS)) {
+                || (prior.stage === 'sent' || prior.stage === 'cancelled') && prior.sentAfter > 0 && age >= 0 && age <= SB_OP_REPLAY_SAFE_MS)) {
                 throw new SbRpcError('purge journal changed', 'purge_context', 0, '');
             }
             if (serverNowIsOld()) throw new SbNetworkError('server time unavailable', true);
@@ -1057,7 +1057,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                             } else {
                                 const age = serverNowSeen - row.sentAfter;
                                 const unsent = row.stage === 'purge-queued' && row.sentAfter === 0 && !row.uncertain;
-                                if (unsent || row.stage === 'sent' && row.sentAfter > 0 && age >= 0 && age <= SB_OP_REPLAY_SAFE_MS) {
+                                if (unsent || (row.stage === 'sent' || row.stage === 'cancelled') && row.sentAfter > 0 && age >= 0 && age <= SB_OP_REPLAY_SAFE_MS) {
                                     const applied = await purgeRpc(row, false);
                                     if (!current()) return;
                                     if (applied.purge.outcome === 'applied') {
@@ -1205,6 +1205,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
 
     const waitForWriteSession = () => new Promise<void>((resolve) => {
         const wait = () => { if (closed || writeSessionCurrent()) resolve(); else waiters.add(wait); };
+        wait();
+    });
+
+    const waitForSessionView = () => new Promise<void>((resolve) => {
+        const wait = () => { if (closed || ready) resolve(); else waiters.add(wait); };
         wait();
     });
 
@@ -1651,6 +1656,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     await delay(retrySteps[Math.min(retryAttempt, retrySteps.length - 1)]);
                     continue;
                 }
+                if (!ready) { await waitForSessionView(); continue; }
                 const sendEpoch = sessionEpoch;
                 let sendingWrite = false;
                 try {

@@ -196,21 +196,22 @@ describe('ស្កេនបោះពុម្ពស្លាក ៖ ប្រ�
 });
 
 describe('ស្កេនបោះពុម្ពស្លាក ៖ ការកែតម្លៃមិនទាន់ចប់', () => {
-    it('⛔ តម្រងមានការកែតម្លៃមិនទាន់ចប់ ➜ modal បើក សាររង់ចាំ · ប៊ូតុងបោះពុម្ពតម្រងបិទ · ជួរមួយ ➜ បដិសេធ (toast) · ស្កេន Barcode នោះ ➜ មិនបោះពុម្ព', () => {
+    it('⛔ ការកែតម្លៃមិនទាន់ចប់ ➜ តម្រង និងជួរមួយមិនបើក modal (toast) · ការកែចាប់ផ្តើមក្រោយ modal បើក ➜ ស្កេន Barcode នោះមិនបោះពុម្ព', () => {
         step(() => {
             closeModal('labelPrintModal');
-            dataState.scanHistory = [Object.assign(item('P1', '0960005555', '2026-10-15', [{ code: '7710PRICE001', cod: 2 }]), { pricePending: { phase: 'admitted' } })];
+            dataState.scanHistory = [item('P1', '0960005555', '2026-10-15', [{ code: '7710PRICE001', cod: 2 }])];
         });
         step(() => { expect(openLabelPrintModal({ kind: 'filter' })).toBe(true); });
-        expect(viewState.labelPrintSummary).toBe(LABEL_PRICE_PENDING_TEXT);
-        expect((document.querySelector('#labelPrintModal .btn-confirm') as HTMLButtonElement).disabled).toBe(true);
+        step(() => { dataState.scanHistory[0].pricePending = { phase: 'admitted' }; });
         typeAndSubmit('7710PRICE001');
         expect(printed.length).toBe(0);
         expect(recent()[0]).toMatchObject({ code: '7710PRICE001', state: 'warn', note: LABEL_PRICE_PENDING_TEXT });
         step(() => closeModal('labelPrintModal'));
-        step(() => { expect(openLabelPrintModal({ kind: 'item', id: 'P1' })).toBe(false); });
-        expect(modalIsOpen('labelPrintModal')).toBe(false);
-        expect(toasts[toasts.length - 1]).toBe(LABEL_PRICE_PENDING_TEXT);
+        for (const scope of [{ kind: 'filter' }, { kind: 'item', id: 'P1' }] as const) {
+            step(() => { expect(openLabelPrintModal(scope as any)).toBe(false); });
+            expect(modalIsOpen('labelPrintModal')).toBe(false);
+            expect(toasts[toasts.length - 1]).toBe(LABEL_PRICE_PENDING_TEXT);
+        }
     });
 });
 

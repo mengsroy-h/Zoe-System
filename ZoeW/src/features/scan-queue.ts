@@ -99,8 +99,8 @@ export function scanQueueActive() {
     return !!(cfg && cfg.enabled && cfg.url);
 }
 
-function rowView(entry: QueueEntry): ScanQueueRow {
-    return { code: entry.code, state: entry.state, phone: entry.phone, cod: entry.cod, dod: entry.dod, from: entry.from, note: entry.note };
+function rowView(queuedRow: QueueEntry): ScanQueueRow {
+    return { code: queuedRow.code, state: queuedRow.state, phone: queuedRow.phone, cod: queuedRow.cod, dod: queuedRow.dod, from: queuedRow.from, note: queuedRow.note };
 }
 
 function savedQueues(): { shop: string; uid: string; codes: unknown[] }[] {
@@ -261,16 +261,16 @@ function moneyOf(value) {
     return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-function scheduleScanQueueRetry(entry: QueueEntry, note: string) {
-    entry.tries++;
-    entry.note = note;
-    if (entry.tries > SCAN_QUEUE_RETRY_STEPS_MS.length) {
-        entry.state = 'failed';
+function scheduleScanQueueRetry(queuedRow: QueueEntry, note: string) {
+    queuedRow.tries++;
+    queuedRow.note = note;
+    if (queuedRow.tries > SCAN_QUEUE_RETRY_STEPS_MS.length) {
+        queuedRow.state = 'failed';
         return;
     }
-    entry.state = 'retry';
-    entry.retryMark = Date.now();
-    entry.retryGap = SCAN_QUEUE_RETRY_STEPS_MS[entry.tries - 1];
+    queuedRow.state = 'retry';
+    queuedRow.retryMark = Date.now();
+    queuedRow.retryGap = SCAN_QUEUE_RETRY_STEPS_MS[queuedRow.tries - 1];
 }
 
 function askPinOnce() {
@@ -293,51 +293,51 @@ export function unlockScanQueueLookups() {
     requestPinBeforeConfig(resumeScanQueueAfterUnlock, 'scanQueueUnlock');
 }
 
-function runLookup(entry: QueueEntry) {
+function runScanQueueLookup(queuedRow: QueueEntry) {
     const runOwner = owner;
-    entry.state = 'looking';
-    entry.note = '🔎';
+    queuedRow.state = 'looking';
+    queuedRow.note = '🔎';
     lookupsRunning++;
     let outcome: 'fill' | 'miss' | 'busy' | 'locked' | '' = '';
-    const live = () => owner === runOwner && ownerIsLive(runOwner) && entries.indexOf(entry) !== -1 && entry.state === 'looking';
+    const live = () => owner === runOwner && ownerIsLive(runOwner) && entries.indexOf(queuedRow) !== -1 && queuedRow.state === 'looking';
     const sink = {
-        status(kind: string, text: string) { if (live()) entry.note = text; },
-        miss(text: string) { if (!live()) return; outcome = 'miss'; entry.note = text; },
+        status(kind: string, text: string) { if (live()) queuedRow.note = text; },
+        miss(text: string) { if (!live()) return; outcome = 'miss'; queuedRow.note = text; },
         fill(phoneVal, codVal, dodVal, from: string) {
             if (!live()) return;
             outcome = 'fill';
-            entry.phone = normalizeStoredPhone(phoneVal === null || phoneVal === undefined ? '' : String(phoneVal));
-            entry.cod = moneyOf(codVal);
-            entry.dod = moneyOf(dodVal);
-            entry.from = originText(from);
+            queuedRow.phone = normalizeStoredPhone(phoneVal === null || phoneVal === undefined ? '' : String(phoneVal));
+            queuedRow.cod = moneyOf(codVal);
+            queuedRow.dod = moneyOf(dodVal);
+            queuedRow.from = originText(from);
         },
         busy() { if (live()) outcome = 'busy'; },
         locked() { if (live()) outcome = 'locked'; }
     };
-    Promise.resolve().then(() => attemptAutoLookup(entry.code, sink)).catch(() => {}).then(() => {
+    Promise.resolve().then(() => attemptAutoLookup(queuedRow.code, sink)).catch(() => {}).then(() => {
         if (owner === runOwner) lookupsRunning = Math.max(0, lookupsRunning - 1);
         if (!live()) { if (owner === runOwner) pumpScanQueueLookups(); return; }
         if (outcome === 'fill') {
-            if (!entry.phone) {
-                entry.state = 'missing';
-                entry.note = '⚠️ រកឃើញ តែគ្មានលេខទូរស័ព្ទ — សូមបំពេញ';
-            } else if (entry.cod > SCAN_MONEY_MAX || entry.dod > SCAN_MONEY_MAX) {
-                entry.state = 'missing';
-                entry.note = `⚠️ COD/DOD ធំខុសធម្មតា (លើស $${SCAN_MONEY_MAX}) — សូមពិនិត្យ ហើយបំពេញដោយដៃ`;
+            if (!queuedRow.phone) {
+                queuedRow.state = 'missing';
+                queuedRow.note = '⚠️ រកឃើញ តែគ្មានលេខទូរស័ព្ទ — សូមបំពេញ';
+            } else if (queuedRow.cod > SCAN_MONEY_MAX || queuedRow.dod > SCAN_MONEY_MAX) {
+                queuedRow.state = 'missing';
+                queuedRow.note = `⚠️ COD/DOD ធំខុសធម្មតា (លើស $${SCAN_MONEY_MAX}) — សូមពិនិត្យ ហើយបំពេញដោយដៃ`;
             } else {
-                entry.state = 'found';
-                entry.note = '';
+                queuedRow.state = 'found';
+                queuedRow.note = '';
             }
         } else if (outcome === 'miss') {
-            entry.state = 'missing';
+            queuedRow.state = 'missing';
         } else if (outcome === 'busy') {
-            entry.state = 'wait';
+            queuedRow.state = 'wait';
         } else if (outcome === 'locked') {
-            entry.state = 'locked';
-            entry.note = '🔒 សូមវាយ PIN ដើម្បីដោះសោ Lookup';
+            queuedRow.state = 'locked';
+            queuedRow.note = '🔒 សូមវាយ PIN ដើម្បីដោះសោ Lookup';
             askPinOnce();
         } else {
-            scheduleScanQueueRetry(entry, entry.note && entry.note !== '🔎' ? entry.note : '⚠️ Lookup មិនឆ្លើយ — App នឹងសាកម្ដងទៀត');
+            scheduleScanQueueRetry(queuedRow, queuedRow.note && queuedRow.note !== '🔎' ? queuedRow.note : '⚠️ Lookup មិនឆ្លើយ — App នឹងសាកម្ដងទៀត');
         }
         publishScanQueue(false);
         pumpScanQueueLookups();
@@ -353,12 +353,12 @@ export function pumpScanQueueLookups() {
     }
     let nextGap = Infinity;
     let started = false;
-    for (const entry of entries) {
+    for (const queuedRow of entries) {
         if (lookupsRunning >= SCAN_QUEUE_LOOKUP_CONCURRENCY) break;
-        if (entry.state === 'wait') { runLookup(entry); started = true; continue; }
-        if (entry.state !== 'retry') continue;
-        const left = entry.retryGap - elapsedSince(entry.retryMark);
-        if (left <= 0) { runLookup(entry); started = true; }
+        if (queuedRow.state === 'wait') { runScanQueueLookup(queuedRow); started = true; continue; }
+        if (queuedRow.state !== 'retry') continue;
+        const left = queuedRow.retryGap - elapsedSince(queuedRow.retryMark);
+        if (left <= 0) { runScanQueueLookup(queuedRow); started = true; }
         else nextGap = Math.min(nextGap, left);
     }
     if (started) publishScanQueue(false);
@@ -387,9 +387,9 @@ export function retryScanQueueLookups(code?) {
 }
 
 export function removeScanQueueRow(code) {
-    const entry = findEntry(code);
-    if (!entry || entry.state === 'saving') return;
-    entries = entries.filter((e) => e !== entry);
+    const queuedRow = findEntry(code);
+    if (!queuedRow || queuedRow.state === 'saving') return;
+    entries = entries.filter((e) => e !== queuedRow);
     publishScanQueue();
     pumpScanQueueLookups();
 }
@@ -410,27 +410,27 @@ export function openScanQueueModal() {
 }
 
 export function fillScanQueueRow(code) {
-    const entry = findEntry(code);
-    if (!entry || entry.state === 'saving' || entry.state === 'looking') return;
-    if (isBarcodeAlreadyUsed(entry.code)) {
-        entries = entries.filter((e) => e !== entry);
+    const queuedRow = findEntry(code);
+    if (!queuedRow || queuedRow.state === 'saving' || queuedRow.state === 'looking') return;
+    if (isBarcodeAlreadyUsed(queuedRow.code)) {
+        entries = entries.filter((e) => e !== queuedRow);
         publishScanQueue();
-        showToast(`⚠️ លេខ Barcode នេះ (${entry.code}) មានក្នុងប្រព័ន្ធរួចហើយ!`);
+        showToast(`⚠️ លេខ Barcode នេះ (${queuedRow.code}) មានក្នុងប្រព័ន្ធរួចហើយ!`);
         return;
     }
     closeModal('scanQueueModal');
     const runOwner = owner;
-    const origin = entry.from;
-    triggerScanAction(entry.code, (outcome) => {
+    const origin = queuedRow.from;
+    triggerScanAction(queuedRow.code, (outcome) => {
         if (owner !== runOwner || !ownerIsLive(runOwner)) return;
-        if (outcome === 'saved' && origin) saveBarcodeOrigins([{ code: entry.code, from: origin }]).catch(() => 0);
-        if (entries.indexOf(entry) === -1) return;
+        if (outcome === 'saved' && origin) saveBarcodeOrigins([{ code: queuedRow.code, from: origin }]).catch(() => 0);
+        if (entries.indexOf(queuedRow) === -1) return;
         if (outcome === 'saving') return;
-        if (outcome === 'saved' || outcome === 'pending' || isBarcodeAlreadyUsed(entry.code)) {
-            entries = entries.filter((e) => e !== entry);
+        if (outcome === 'saved' || outcome === 'pending' || isBarcodeAlreadyUsed(queuedRow.code)) {
+            entries = entries.filter((e) => e !== queuedRow);
             publishScanQueue();
         }
-    }, { phone: entry.phone, cod: entry.cod, dod: entry.dod });
+    }, { phone: queuedRow.phone, cod: queuedRow.cod, dod: queuedRow.dod });
 }
 
 function rowsToImport() {
@@ -478,15 +478,15 @@ export async function importScanQueue() {
     let stop = false;
     const done = new Set<QueueEntry>();
     const origins: { code: string; from: string }[] = [];
-    const settle = (entry: QueueEntry, kind: 'saved' | 'existing' | 'taken' | 'pending' | 'failed') => {
+    const settle = (queuedRow: QueueEntry, kind: 'saved' | 'existing' | 'taken' | 'pending' | 'failed') => {
         if (kind === 'failed') {
             failed++;
-            entry.state = 'found';
-            entry.note = '⚠️ បញ្ចូលមិនបាន — សូមចុច «បញ្ចូល» ម្ដងទៀត';
+            queuedRow.state = 'found';
+            queuedRow.note = '⚠️ បញ្ចូលមិនបាន — សូមចុច «បញ្ចូល» ម្ដងទៀត';
             return;
         }
-        done.add(entry);
-        if (kind === 'saved') { saved++; if (entry.from) origins.push({ code: entry.code, from: entry.from }); }
+        done.add(queuedRow);
+        if (kind === 'saved') { saved++; if (queuedRow.from) origins.push({ code: queuedRow.code, from: queuedRow.from }); }
         else if (kind === 'existing') existing++;
         else if (kind === 'taken') taken++;
         else pending++;
@@ -500,15 +500,15 @@ export async function importScanQueue() {
                 if (!current()) return;
                 if ((navigator.onLine as boolean) === false) { stop = true; break; }
                 const chunk = queue.slice(at, at + SCAN_QUEUE_COMMIT_CHUNK);
-                const items: { entry: QueueEntry; handle: any; item: any }[] = [];
+                const items: { queuedRow: QueueEntry; handle: any; item: any }[] = [];
                 let broke = false;
-                for (const entry of chunk) {
-                    if (isBarcodeAlreadyUsed(entry.code)) { settle(entry, 'existing'); finished++; continue; }
+                for (const queuedRow of chunk) {
+                    if (isBarcodeAlreadyUsed(queuedRow.code)) { settle(queuedRow, 'existing'); finished++; continue; }
                     let handle;
                     try {
-                        handle = preparePendingScan(entry.code, entry.cod, entry.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation());
+                        handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation());
                         notePendingScan(handle, 'claim-pending');
-                        items.push({ entry, handle, item: await scanCommitItem(handle, entry.phone, 'N/A', 0, generateUniqueId()) });
+                        items.push({ queuedRow, handle, item: await scanCommitItem(handle, queuedRow.phone, 'N/A', 0, generateUniqueId()) });
                     } catch (e) {
                         if (handle) { finishPendingScan(handle, 'not-started'); releasePendingScan(handle); }
                         if (!current()) return;
@@ -529,10 +529,10 @@ export async function importScanQueue() {
                     out = await withTimeout(commit, 30000, 'Save timed out');
                 } catch (e) {
                     if (!current()) return;
-                    items.forEach(({ entry, handle }) => {
+                    items.forEach(({ queuedRow, handle }) => {
                         try { notePendingScan(handle, 'hold'); } catch (x) {}
                         releasePendingScanAfter(handle, commit);
-                        settle(entry, 'pending');
+                        settle(queuedRow, 'pending');
                     });
                     finished += items.length;
                     stop = true;
@@ -545,20 +545,20 @@ export async function importScanQueue() {
                     break;
                 }
                 const results = out.results;
-                items.forEach(({ entry, handle }, i) => {
+                items.forEach(({ queuedRow, handle }, i) => {
                     const verdict = results[i];
                     if (verdict.status === 'applied' || verdict.status === 'replayed') {
                         finishPendingScan(handle, 'saved-and-ledger-confirmed');
-                        settle(entry, 'saved');
+                        settle(queuedRow, 'saved');
                     } else if (verdict.status === 'taken') {
                         finishPendingScan(handle, 'not-started');
-                        settle(entry, 'taken');
+                        settle(queuedRow, 'taken');
                     } else if (verdict.status === 'bad_request') {
                         finishPendingScan(handle, 'not-started');
-                        settle(entry, 'failed');
+                        settle(queuedRow, 'failed');
                     } else {
                         try { notePendingScan(handle, 'hold'); } catch (x) {}
-                        settle(entry, 'pending');
+                        settle(queuedRow, 'pending');
                     }
                     releasePendingScan(handle);
                     finished++;
@@ -571,20 +571,20 @@ export async function importScanQueue() {
         if (legacy.length && !stop) {
             const lanes = new Map<string, QueueEntry[]>();
             const today = getZoneDateKey(getServerNow(), 0);
-            legacy.forEach((entry) => {
-                const key = entry.phone + '|' + today;
+            legacy.forEach((queuedRow) => {
+                const key = queuedRow.phone + '|' + today;
                 if (!lanes.has(key)) lanes.set(key, []);
-                lanes.get(key).push(entry);
+                lanes.get(key).push(queuedRow);
             });
             const laneList = Array.from(lanes.values());
             let next = 0;
-            const runRow = async (entry: QueueEntry): Promise<'next' | 'stop' | 'lost'> => {
+            const runRow = async (queuedRow: QueueEntry): Promise<'next' | 'stop' | 'lost'> => {
                 if (!current()) return 'lost';
-                if (isBarcodeAlreadyUsed(entry.code)) { settle(entry, 'existing'); return 'next'; }
+                if (isBarcodeAlreadyUsed(queuedRow.code)) { settle(queuedRow, 'existing'); return 'next'; }
                 let handle;
                 let lateWork = null;
                 try {
-                    handle = preparePendingScan(entry.code, entry.cod, entry.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation());
+                    handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation());
                     notePendingScan(handle, 'claim-pending');
                 } catch (e) {
                     if (handle) finishPendingScan(handle, 'not-started');
@@ -594,41 +594,41 @@ export async function importScanQueue() {
                     return 'stop';
                 }
                 try {
-                    const claimPromise = claimBarcodeInRegistry(entry.code, handle);
+                    const claimPromise = claimBarcodeInRegistry(queuedRow.code, handle);
                     let claim = 'unknown';
                     try {
                         claim = await withTimeout(claimPromise, SCAN_QUEUE_ROW_TIMEOUT_MS, 'Barcode claim timed out');
                     } catch (e) {
-                        if (current()) releaseLateBarcodeClaim(claimPromise, entry.code, handle);
+                        if (current()) releaseLateBarcodeClaim(claimPromise, queuedRow.code, handle);
                         claim = e && e.message === 'Barcode claim timed out' ? 'stalled' : 'unknown';
                         if (claim === 'stalled') lateWork = claimPromise;
                     }
                     if (!current()) return 'lost';
-                    if (claim === 'taken') { settle(entry, 'taken'); return 'next'; }
-                    if (claim === 'stalled') { settle(entry, 'failed'); return 'stop'; }
-                    if (claim !== 'claimed') { settle(entry, 'failed'); return 'next'; }
+                    if (claim === 'taken') { settle(queuedRow, 'taken'); return 'next'; }
+                    if (claim === 'stalled') { settle(queuedRow, 'failed'); return 'stop'; }
+                    if (claim !== 'claimed') { settle(queuedRow, 'failed'); return 'next'; }
                     try { notePendingScan(handle, 'claimed'); }
                     catch (e) {
                         if (current() && pendingScanIsCurrent(handle)) cancelScanOperation(handle);
-                        settle(entry, 'failed');
+                        settle(queuedRow, 'failed');
                         return 'stop';
                     }
                     const rollback = () => { if (sessionLive()) cancelScanOperation(handle); };
-                    const savePromise = addOrUpdateEntry(entry.code, entry.phone, entry.cod, entry.dod, 'N/A', handle.record.createdAt, 0, handle);
+                    const savePromise = addOrUpdateEntry(queuedRow.code, queuedRow.phone, queuedRow.cod, queuedRow.dod, 'N/A', handle.record.createdAt, 0, handle);
                     try {
                         const status = await withTimeout(savePromise, SCAN_QUEUE_ROW_TIMEOUT_MS, 'Save timed out');
                         if (!current()) return 'lost';
-                        settle(entry, status === true || status === false ? 'saved' : 'pending');
+                        settle(queuedRow, status === true || status === false ? 'saved' : 'pending');
                     } catch (e) {
                         if (!current()) return 'lost';
                         if (e && e.message === 'Save timed out') {
                             lateWork = savePromise;
-                            settle(entry, 'pending');
+                            settle(queuedRow, 'pending');
                             armLateWrite(savePromise, () => { if (sessionLive()) refreshCurrentHistoryView(); }, rollback, 'Scan queue import save');
                             return 'stop';
                         }
                         rollback();
-                        settle(entry, 'failed');
+                        settle(queuedRow, 'failed');
                     }
                     return 'next';
                 } finally {
@@ -639,10 +639,10 @@ export async function importScanQueue() {
             const worker = async () => {
                 while (!stop && next < laneList.length) {
                     const lane = laneList[next++];
-                    for (const entry of lane) {
+                    for (const queuedRow of lane) {
                         if (stop) return;
                         if ((navigator.onLine as boolean) === false) { stop = true; return; }
-                        const verdict = await runRow(entry);
+                        const verdict = await runRow(queuedRow);
                         finished++;
                         if (current()) { progress(); publishScanQueue(false); }
                         if (verdict !== 'next') { stop = true; return; }

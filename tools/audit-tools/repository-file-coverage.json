@@ -3463,6 +3463,9 @@
     "tools/audit-tools/zoew/tests/supabase-pull-paging.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-purge-relogin.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -5420,7 +5423,7 @@
     },
     "tools/firebase-provision/business-audit-functions/package-lock.json": {
       "policy": "firebase-business-audit-ci-only",
-      "sha256": "a87da1bf70ab6a05a588722d97460261a530ab52708a38c3bf1c49b56dafea22"
+      "sha256": "225938cffbf4a02ea796759fa171cfd4af8ba9613bbe3884f1db26004e937d48"
     },
     "tools/firebase-provision/business-audit-functions/firebase.json": {
       "policy": "firebase-business-audit-ci-only",

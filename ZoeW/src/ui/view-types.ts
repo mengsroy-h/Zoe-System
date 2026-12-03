@@ -12,6 +12,7 @@ export type { MonthlyReportView } from '../app/components/reports/MonthlyReportB
 export type { CardsView, CollectedStatCard, DailyStatCard } from '../app/components/stats/StatsCards';
 export type { TrashSummaryModel, TrashView } from '../app/components/trash/model';
 export type { LabelPrintPreview } from '../features/label-print';
+export type { LabelScanEntry } from '../features/label-scan';
 
 export type PdfExportView = (PdfTableView & { kind?: never }) | LabelPrintView;
 export type SheetImportView = Omit<SheetImportModel, 'mapping'> & {

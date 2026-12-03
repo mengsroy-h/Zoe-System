@@ -10,6 +10,7 @@ import { lookupApiIsPalm, lookupApiIsZto } from './customer-table-prefetch';
 import { addPalmSessionHeader, addZtoIdentityHeader, lookupApiIsAppsScript, lookupApiSendsHeader } from './lookup-api';
 import { PALM_CONFIG_FIELDS, refreshZtoPalmLogin } from './zto-palm-login';
 import { refreshZtoListSyncUi } from './zto-list-sync';
+import { restoreScanQueue } from './scan-queue';
 import { clearZtoPickupStatusStore, refreshZtoAutoCloseUi } from './zto-status';
 import { decryptLookupSecret, encryptLookupSecret } from '../services/crypto';
 import { fetchWithTimeout } from '../services/network';
@@ -36,6 +37,7 @@ export function refreshShopBoundUi() {
     refreshPalmSignMode();
     refreshZtoAutoCloseUi();
     refreshZtoListSyncUi();
+    restoreScanQueue();
 }
 
 export function getLookupApiConfig(adoptLegacy = true) {
@@ -89,8 +91,6 @@ export function openLookupApiConfigModal() {
 
     setFieldChecked('lookupApiEnabledCheckbox', !!cfg.enabled);
 
-    setFieldChecked('lookupApiAutoSubmitCheckbox', !!cfg.autoSubmit);
-
     setFieldChecked('lookupApiFastModeCheckbox', !!cfg.fastMode);
 
     setVal('lookupApiUrlInput', cfg.url);
@@ -135,7 +135,7 @@ export async function saveLookupApiConfig() {
     }
 
     const snapshot = {
-        autoSubmit: fieldChecked('lookupApiAutoSubmitCheckbox'), fastMode: fieldChecked('lookupApiFastModeCheckbox'),
+        fastMode: fieldChecked('lookupApiFastModeCheckbox'),
         headerName: fieldValue('lookupApiHeaderNameInput').trim(),
         phoneField: fieldValue('lookupApiPhoneFieldInput').trim() || 'phone',
         codField: fieldValue('lookupApiCodFieldInput').trim() || 'cod',

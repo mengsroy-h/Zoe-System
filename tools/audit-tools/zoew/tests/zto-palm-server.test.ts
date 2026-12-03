@@ -277,6 +277,37 @@ describe('Palm login and lookup through the real Netlify handler', () => {
         expect(res.body).not.toContain(TOKEN);
     });
 
+    it('📍 origin=1 (ជួរ «📥») ៖ ប្រភពពី recSite ឬការទទួល (action 1) ដំបូងបង្អស់ · គ្មាន origin=1 ➜ ការអានតែមួយ គ្មាន from', async () => {
+        const { sessionToken: session } = await login();
+        const bill = { status: true, result: { billCode: CODE, consigneeMobile: '012345678', cod: 2 } };
+        const tracks = { status: true, result: [{ mail: { mailNo: CODE, isSign: 0 }, tracks: [
+            { action: '3', siteCode: 'KH001', mailNo: CODE, time: '2026-10-16 09:00:00', msgLoc: '【Phnom Penh】 arrived' },
+            { action: '1', siteCode: 'CN100', mailNo: CODE, time: '2026-10-10 08:00:00', msgLoc: '【Guangzhou】 picked up' },
+            { action: '1', siteCode: 'CN200', mailNo: CODE, time: '2026-10-11 08:00:00', msgLoc: '【Yiwu】 picked up' }
+        ] }] };
+        vi.stubGlobal('fetch', vi.fn(async (url) => upstream(String(url).endsWith('/queryTrackInfo') ? tracks : bill)));
+        const plain = await call({ palm: '1', barcode: CODE }, session);
+        expect(JSON.parse(plain.body)).toMatchObject({ found: true, phone: '012345678', cod: 2 });
+        expect(JSON.parse(plain.body).from).toBeUndefined();
+        expect(fetch).toHaveBeenCalledTimes(1);
+        vi.mocked(fetch).mockClear();
+        const withOrigin = await call({ palm: '1', barcode: CODE, origin: '1' }, session);
+        expect(withOrigin.statusCode).toBe(200);
+        expect(JSON.parse(withOrigin.body)).toMatchObject({ found: true, phone: '012345678', cod: 2, from: 'Guangzhou' });
+        expect(JSON.parse(withOrigin.body).queryTrackInfo).toBeUndefined();
+        expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url).split('/').pop()).sort()).toEqual(['billInfoQuery', 'queryTrackInfo']);
+        vi.stubGlobal('fetch', vi.fn(async (url) => upstream(String(url).endsWith('/queryTrackInfo') ? tracks
+            : { status: true, result: { ...bill.result, recSite: 'Ho Chi Minh' } })));
+        expect(JSON.parse((await call({ palm: '1', barcode: CODE, origin: '1' }, session)).body)).toMatchObject({ found: true, from: 'Ho Chi Minh' });
+        vi.stubGlobal('fetch', vi.fn(async (url) => String(url).endsWith('/queryTrackInfo') ? upstream({}, 500) : upstream(bill)));
+        const failed = JSON.parse((await call({ palm: '1', barcode: CODE, origin: '1' }, session)).body);
+        expect(failed).toMatchObject({ found: true, phone: '012345678', cod: 2 });
+        expect(failed.from, 'ការអានដំណើរបរាជ័យ ➜ គ្មានប្រភព · lookup នៅតែរកឃើញ').toBeUndefined();
+        vi.stubGlobal('fetch', vi.fn(async (url) => upstream(String(url).endsWith('/queryTrackInfo')
+            ? { status: true, result: [{ mail: { mailNo: '77130599999999' }, tracks: [{ action: '1', mailNo: '77130599999999', time: '2026-10-10 08:00:00', msgLoc: '【Other】 x' }] }] } : bill)));
+        expect(JSON.parse((await call({ palm: '1', barcode: CODE, origin: '1' }, session)).body).from, 'ដំណើររបស់ Barcode ផ្សេង មិនមែនភស្តុតាង').toBeUndefined();
+    });
+
     it('🧪 អាន field ដើមរបស់ Palm ទោះ mapping Cookie មិនស្គាល់', async () => {
         const { sessionToken: session } = await login();
         vi.stubEnv('ZTO_FIELD_COD', 'cookieOnlyCod');

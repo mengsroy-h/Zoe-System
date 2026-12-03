@@ -84,7 +84,8 @@ const WRITE_ALLOW = {
     claimAndCleanupItem: 'តែ `count` — លុយឆ្លងកាត់ helper',
     dropOptimisticBarcode: 'តែ `count` — លុយឆ្លងកាត់ helper',
     executeRestoreItem: 'តែ `count` — លុយឆ្លងកាត់ helper',
-    restoreClaimedItemToScanHistory: 'តែ `count` — លុយឆ្លងកាត់ helper'
+    restoreClaimedItemToScanHistory: 'តែ `count` — លុយឆ្លងកាត់ helper',
+    runScanQueueLookup: 'ជួរ «📥» ៖ កំណត់ត្រាក្នុងឧបករណ៍ (zoew_scan_queue_v1) កត់ COD/DOD ពីចម្លើយ Lookup មុនការរក្សាទុក v2 ផ្ទៀង — មិនមែន item'
 };
 // These new exceptions belong to exact top-level declarations in one source module,
 // not any identically named function elsewhere (including nested declarations).

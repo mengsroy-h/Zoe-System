@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { dataState, uiState } from '../../../core/state';
 import { viewState } from '../../../core/view-state';
 import { updateLabelPrintPreview, type LabelPrintPreview } from '../../../features/label-print';
+import type { LabelScanEntry } from '../../../features/label-scan';
 import { onAct } from '../../actions';
 import { useStore, useStoreFields } from '../../hooks/useStore';
 import { refTo } from '../../refs';
@@ -11,8 +12,9 @@ import { Modal } from './Modal';
 export function LabelPrintModal() {
     const revision = useStore(dataState);
     const selection = useStoreFields(uiState, ['modalDisplay', 'currentFilterMode', 'customFilterDate', 'historyRenderSeq']);
-    const v = useStoreFields(viewState, ['labelPrintTitle', 'labelPrintSummary', 'labelPrintPreview']);
+    const v = useStoreFields(viewState, ['labelPrintTitle', 'labelPrintSummary', 'labelPrintPreview', 'labelScanRecent']);
     const preview = v.labelPrintPreview as LabelPrintPreview | null;
+    const recent = (Array.isArray(v.labelScanRecent) ? v.labelScanRecent : []) as LabelScanEntry[];
     useEffect(() => {
         if (selection.modalDisplay.labelPrintModal === 'flex') updateLabelPrintPreview();
     }, [revision, selection]);
@@ -20,6 +22,52 @@ export function LabelPrintModal() {
         <Modal id="labelPrintModal">
             <div className="modal-content label-print-modal-content">
                 <h3>🖨️ បោះពុម្ពស្លាកកញ្ចប់</h3>
+                <form className="label-scan-form" onSubmit={onAct('submitLabelScanForm', { evt: true })} autoComplete="off">
+                    <label className="label-scan-title" htmlFor="labelScanInput">⚡ ស្កេនកញ្ចប់ ➜ បោះពុម្ពស្លាកភ្លាម</label>
+                    <div className="label-scan-row">
+                        <input
+                            type="text"
+                            id="labelScanInput"
+                            name="labelScanBarcode"
+                            ref={refTo('labelScanInput')}
+                            placeholder="ស្កេន ឬវាយ Barcode"
+                            autoComplete="off"
+                            autoCapitalize="characters"
+                            spellCheck={false}
+                            enterKeyHint="go"
+                        />
+                        <button type="submit" className="label-scan-go" aria-label="បោះពុម្ពស្លាក Barcode នេះ">🖨️</button>
+                        <label className="label-scan-photo" htmlFor="labelScanImageInput" onClick={onAct('pickLabelScanPhoto')} aria-label="យក Barcode ពីរូបភាព">📷</label>
+                        <input
+                            type="file"
+                            id="labelScanImageInput"
+                            ref={refTo('labelScanImageInput')}
+                            accept="image/*"
+                            onChange={onAct('decodeLabelScanImage', { evt: true })}
+                        />
+                    </div>
+                </form>
+                {recent.length ? (
+                    <div className="label-scan-recent" id="labelScanRecent" aria-live="polite">
+                        {recent.map((entry) => (
+                            <div key={entry.seq} className={entry.state === 'ok' ? 'label-scan-item is-ok' : (entry.state === 'wait' ? 'label-scan-item is-wait' : 'label-scan-item is-warn')}>
+                                <div className="label-scan-main">
+                                    <span className="label-scan-phone">{entry.phone || (entry.state === 'wait' ? '⏳' : '—')}</span>
+                                    <span className="label-scan-code">{entry.code}</span>
+                                </div>
+                                {entry.note ? <div className="label-scan-note">{entry.note}</div> : null}
+                                {entry.row ? (
+                                    <div className="label-scan-actions">
+                                        <button type="button" onClick={onAct('reprintLabelScan', { args: [entry.seq] })} aria-label="បោះពុម្ពម្ដងទៀត">🖨️</button>
+                                        <button type="button" onClick={onAct('saveLabelScanImage', { args: [entry.seq] })} aria-label="រក្សាទុកជារូបភាព">🖼️</button>
+                                    </div>
+                                ) : null}
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="label-print-hint">💡 ស្កេនតាមម៉ាស៊ីនស្កេន (Bluetooth · USB) វាយលេខ ឬថត 📷 ➜ រកក្នុងប្រវត្តិ ➜ ជួរ «📥» ➜ API Lookup ហើយបោះពុម្ពស្លាកលេខទូរស័ព្ទភ្លាម។</p>
+                )}
                 <p className="label-print-scope">
                     វិសាលភាព ៖ <strong id="labelPrintTitle">{v.labelPrintTitle}</strong>
                 </p>

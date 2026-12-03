@@ -18,15 +18,15 @@ import { describe, expect, it } from 'vitest';
 const APP = path.resolve(__dirname, '../../../../ZoeW');
 
 const LOCK: Record<string, string> = {
-    'src/features/zto-palm-login.ts': '925c4d901853778e948a2c658908ee31f2edec4c4370110c97022ba65ced3a02',
-    'netlify/functions/_shared/zto-palm.js': 'a270a0f019252903255aa08839f4732dcf4d0a48c33853f3eb5d9aa7bf4eb4d1',
-    'netlify/functions/_shared/zto-order-detail-core.cjs': '2e672341c9ce98c402d2fdc8aa5a770a7c35d84bd23f9393006c32b4f779b129',
+    'src/features/zto-palm-login.ts': '6f2cc409a0213de58f0d7348ce9a2e48f88d27656c62ae082181a14bc207f66e',
+    'netlify/functions/_shared/zto-palm.js': '5dbbe6c0b7d97a49f1d60b0c49352d743e054bb742c611e6874b5c037c87fcc2',
+    'netlify/functions/_shared/zto-order-detail-core.cjs': '0337935564733d47b9e787d0b8244d263f0a924c130e08c392888fabafb9e0cf',
     'netlify/functions/zto-order-detail.mjs': '03b8bdc2ad2fa38c60880c3014e85c2de98238dc81439521941846c943833dd1',
     'src/features/zto-list-sync.ts': '3ce7a9f3db37719aa8b831ed17bfb11519b1e4726b301bb14084d2464cc61f7c',
     'src/features/zto-status.ts': '696af6a130a1f6b38c45d4c33c5243c609cfecfd42757193b44c43cd44a8e905',
     'src/services/zto-shop-sweep.ts': '492a026573d2dab1540b079810d85fd467a4a229516fa554e784d2742f696a0b',
     'src/services/zto-sweep-lane.ts': '79b926de32d0783f6018e3a9d686bd23cbaef8777db9c36548640550614867db',
-    'src/features/auto-lookup.ts': '74927a7e13e8dc1803445d596dd769d0071657e74eb61e31d61c473a3461efb4',
+    'src/features/auto-lookup.ts': 'feae4929600a56425beb9bb40dff13de201e2cf11db933d917368262a4be1837',
     'src/features/lookup-api.ts': '5360c4982d9e1ca245faf3a11b3169993314553e19afed12ed4f75a6766b107e',
     'src/app/components/zto/model.ts': 'ed245dd8ce348942528f243c89df45121c794c663d29644ed7762d510425cad9',
     'src/app/components/zto/ZtoListSyncBody.tsx': 'aedfa43f7fce10a5ecc1f30ba73abb7bd9b8c02cd8ca67af70e67bb23611fe4c',

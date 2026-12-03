@@ -5,6 +5,7 @@ import { latinDigits } from '../../core/text';
 import { isMobileDevice } from '../../core/timezone';
 import { queueScannedCode } from '../../features/batch-scan';
 import { closeConfigQrScanner } from '../../features/config-qr';
+import { submitLabelScanForm } from '../../features/label-scan';
 import { showCameraClosedBox, stopCurrentStream, submitManualBarcode } from '../../features/daily-stats';
 import { showToast } from '../../ui/toast';
 import { activeElementTakesText, elementOf, focusElementWithoutScroll, focusFieldAsIs, insertFieldText, setFieldValue, typeIntoElement, untypeFromElement, type RefName } from '../refs';
@@ -22,7 +23,7 @@ const US_PUNCTUATION: Record<string, string> = {
     NumpadSubtract: '--', NumpadAdd: '++'
 };
 const BURST_KEEP_KEYS = new Set(['Shift', 'CapsLock', 'NumLock']);
-const SCANNER_FIELDS: readonly RefName[] = ['hwScannerInput', 'batchBarcodeInput'];
+const SCANNER_FIELDS: readonly RefName[] = ['hwScannerInput', 'batchBarcodeInput', 'labelScanInput'];
 const MODAL_HOLD_FIELDS: readonly RefName[] = ['hwScannerInput', 'modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput'];
 
 interface HeldPiece {
@@ -103,7 +104,9 @@ function scannerCaptureField(): RefName | null {
     if (uiState.drawerOpen || uiState.notifyDrawerOpen || securityState.appIsLocked || activeElementTakesText()) return null;
     if (!uiState.isModalOpen) return uiState.currentAppPage === 'entry' ? 'hwScannerInput' : null;
     const stack = Array.isArray(uiState.modalStack) ? uiState.modalStack : [];
-    return stack[stack.length - 1] === 'batchScanModal' ? 'batchBarcodeInput' : null;
+    const top = stack[stack.length - 1];
+    if (top === 'labelPrintModal') return 'labelScanInput';
+    return top === 'batchScanModal' ? 'batchBarcodeInput' : null;
 }
 
 function scannerFieldOf(target: EventTarget | null): RefName | null {
@@ -120,7 +123,7 @@ function forgetScanBurst(): void {
 function scannerHoldScope(): boolean {
     if (!uiState.isModalOpen || securityState.appIsLocked || (softKeyboardShown() && !isAndroidDevice())) return false;
     const stack = Array.isArray(uiState.modalStack) ? uiState.modalStack : [];
-    if (stack[stack.length - 1] === 'batchScanModal') return false;
+    if (stack[stack.length - 1] === 'batchScanModal' || stack[stack.length - 1] === 'labelPrintModal') return false;
     if (stack[stack.length - 1] === 'ztoPalmSignModal') return true;
     const active = document.activeElement;
     if (active && MODAL_HOLD_FIELDS.some((name) => elementOf(name) === active)) return true;
@@ -231,6 +234,11 @@ export function noteScannerKeyDown(e: KeyboardEvent): void {
         forgetScanBurst();
         const field = inField ? elementOf<HTMLInputElement>(inField) : null;
         if (!field || e.key !== 'Tab' || !ended || e.shiftKey || !field.value.trim()) return;
+        if (inField === 'labelScanInput') {
+            e.preventDefault();
+            submitLabelScanForm();
+            return;
+        }
         if (inField !== 'hwScannerInput') {
             if (insertFieldText(inField, '\n')) e.preventDefault();
             return;

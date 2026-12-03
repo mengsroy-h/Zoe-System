@@ -17,6 +17,7 @@ import { saveExchangeRate } from '../features/exchange-rate';
 import { exportDataAsCsvForSheets, exportDataAsExcel, exportDataAsPDF } from '../features/export';
 import { openBatchScanModal, startBatchScan, stopBatchScan, updateBatchScanCount } from '../features/batch-scan';
 import { printLabelsFromModal, saveLabelImagesFromModal, updateLabelPrintPreview } from '../features/label-print';
+import { decodeLabelScanImage, pickLabelScanPhoto, reprintLabelScan, saveLabelScanImage, submitLabelScanForm } from '../features/label-scan';
 import { openHealthCheck, runHealthCheck } from '../features/health-check';
 import { toggleRememberPassword } from '../features/password-memory';
 import { submitLicenseInvitation, cancelLicenseInvitation, editLicenseInvitation } from '../features/license-invitations';
@@ -152,6 +153,11 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     pickSheetImportFile,
     printLabelsFromModal,
     saveLabelImagesFromModal,
+    decodeLabelScanImage,
+    pickLabelScanPhoto,
+    reprintLabelScan,
+    saveLabelScanImage,
+    submitLabelScanForm,
     promptPermanentDelete,
     promptRestoreDeletedItem,
     recheckZtoPickupStatus,

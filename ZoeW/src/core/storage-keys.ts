@@ -40,6 +40,8 @@ export const ACTIVE_LOCKER_KEY = 'zoe_active_locker';
 
 export const ENTRY_SCAN_MODE_KEY = 'zoe_entry_scan_mode';
 
+export const SCAN_QUEUE_KEY = 'zoew_scan_queue_v1';
+
 export const ZTO_STATUS_STORE_KEY = 'zoew_zto_pickup_status_v1';
 
 export const ZTO_AUTOCLOSE_KEY = 'zoew_zto_autoclose_v1';

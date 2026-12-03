@@ -15,6 +15,7 @@ import { readRestoreServerNode } from './restore';
 import { warmZtoLookupProxyNow } from './lookup-api';
 import { getLookupApiConfig } from './lookup-config';
 import { handleRemoveScan } from './scan-remove';
+import { enqueueScannedBarcode, scanQueueActive } from './scan-queue';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { mergeBarcodeIntoHistoryItem, playBeep, saveSingleHistoryItemToFirebase } from '../services/history-write';
 import { withTimeout } from '../services/network';
@@ -57,7 +58,13 @@ async function commitScanOnServer(handle, phone, locker, closedAt, current: () =
 }
 const scanConfirmationReports = new WeakMap<object, (outcome: ScanConfirmationOutcome) => void>();
 
-export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOutcome) => void) {
+export interface ManualScanFill {
+    phone?: string;
+    cod?: number;
+    dod?: number;
+}
+
+export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOutcome) => void, manual?: ManualScanFill) {
     if (!sessionUserActionAllowed('scan')) return;
     if (uiState.isModalOpen) return;
 
@@ -81,6 +88,12 @@ export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOu
         return;
     }
 
+    if (!manual && !report && scanQueueActive()) {
+        enqueueScannedBarcode(cleanBarcode);
+        safeFocusScanner();
+        return;
+    }
+
     playBeep();
     if (navigator.vibrate) navigator.vibrate(150);
 
@@ -90,15 +103,21 @@ export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOu
     scanState.phoneModalTyped = false;
     viewState.modalBarcodeText = cleanBarcode;
 
-    setFieldValue('modalPhoneInput', "");
+    setFieldValue('modalPhoneInput', manual && manual.phone ? manual.phone : "");
 
     setFieldValue('modalLockerInput', uiState.lastEnteredLocker);
 
-    setFieldValue('modalCodInput', "");
-    setFieldValue('modalDodInput', "");
+    setFieldValue('modalCodInput', manual && manual.cod > 0 ? String(manual.cod) : "");
+    setFieldValue('modalDodInput', manual && manual.dod > 0 ? String(manual.dod) : "");
 
     clearLookupStatus();
     openModalHelper('phoneModal');
+    if (manual) {
+        setTimeout(() => {
+            focusField('modalPhoneInput');
+        }, 150);
+        return;
+    }
     const lookupPromise = attemptAutoLookup(cleanBarcode);
 
     const lookupCfg = getLookupApiConfig();

@@ -9,7 +9,7 @@ import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanupServerRead } from './helpers/cleanup-server-read';
 import { createRestoreAttestationFixture } from './helpers/restore-attestation';
-import { fieldValue, refTo } from '../../../../ZoeW/src/app/refs';
+import { refTo } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState, lookupState, scanState, securityState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
 import { liveShopScope, shopScope } from '../../../../ZoeW/src/core/shop-scope';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
@@ -19,7 +19,8 @@ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import * as clock from '../../../../ZoeW/src/core/clock';
 import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, runAutomaticDeletedCleanup, trashRetentionMs } from '../../../../ZoeW/src/domain/cleanup';
-import { confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
+import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
+import { importScanQueue, resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
 import { autoLookupFailureAt, autoLookupInFlight, clearAutoLookupQueueRetries, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { applyBarcodeCloseChange, removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
@@ -156,11 +157,11 @@ async function scanned(extra: any = {}) {
     network = async url => json({ success: true, found: true, barcode: url.searchParams.get('barcode'),
         phone: '012345678', cod: 10, dod: 2, at: ztoStamp(ARRIVAL), ztoClosed: false, ...extra });
     triggerScanAction(CODE);
-    await waitFor(() => expect(fieldValue('modalPhoneInput')).toBe('012345678'));
-    expect(Number(fieldValue('modalCodInput'))).toBe(10);
-    expect(Number(fieldValue('modalDodInput'))).toBe(2);
-    await Promise.all([confirmPhone(), confirmPhone()]);
-    await waitFor(() => expect(codes(H)).toContain(CODE)); sync(); closeModal('phoneModal');
+    expect(scanState.pendingBarcode).toBeNull();
+    await waitFor(() => expect(scanQueueState.rows).toEqual([expect.objectContaining({ code: CODE, state: 'found', phone: '012345678', cod: 10, dod: 2 })]));
+    await Promise.all([importScanQueue(), importScanQueue()]);
+    await waitFor(() => expect(codes(H)).toContain(CODE)); sync();
+    expect(scanQueueState.rows).toEqual([]);
     expect(bar(CODE)).toMatchObject({ createdAt: NOW, isClosed: false });
     expect(currentItem(CODE)).toMatchObject({ createdAt: NOW, scanDate: dayOf(NOW) });
     expect(requests.some(r => r.url.searchParams.get('barcode') === CODE && !r.url.searchParams.has('status'))).toBe(true);
@@ -212,7 +213,7 @@ beforeEach(async () => {
     lab.backend = 'firebase'; lab.store = {};
     appLocalStore.clear(); clearCustomerDataTableCache(); resetZtoFinalMarks(); clearZtoPickupStatusStore();
     autoLookupFailureAt.clear(); autoLookupInFlight.clear(); lookupFastCache.clear(); clearAutoLookupQueueRetries();
-    activeRestoreClaims.clear(); restoreInFlight.clear(); cleanupInFlight.clear(); cleanupJournalLive.clear();
+    activeRestoreClaims.clear(); restoreInFlight.clear(); cleanupInFlight.clear(); cleanupJournalLive.clear(); resetScanQueue();
     dbListenerPendingPaths.clear(); dbListenerFailedPaths.clear();
     firebaseState.authGeneration++; setPartialBackendFixtureValue(firebaseState, "db", { name: 'lookup-compare-db' }); firebaseState.fb = sdk() as any;
     firebaseState.auth = { currentUser: { uid: 'money-user', getIdToken: async () => 'synthetic-id' } } as any;
@@ -240,7 +241,7 @@ beforeEach(async () => {
     (window as any).ZoeErrors = { capture: vi.fn() };
 });
 afterEach(() => {
-    resetZtoFinalMarks(); clearZtoPickupStatusStore(); clearAutoLookupQueueRetries(); clearCustomerDataTableCache();
+    resetZtoFinalMarks(); clearZtoPickupStatusStore(); clearAutoLookupQueueRetries(); clearCustomerDataTableCache(); resetScanQueue();
     firebaseState.authGeneration++; securityState.lookupSecretKey = null; closeModal('phoneModal'); unregisterModalMeta('phoneModal');
     for (const field of [...fields, 'ztoListSyncFrom', 'ztoListSyncTo'] as const) refTo(field)(null);
     vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); delete (window as any).ZoeErrors;
@@ -376,9 +377,9 @@ it.each((['firebase', 'supabase'] as const).flatMap(backend => [
     for (const [code, at, expectedDay] of [[CODE, edge - 1, before], [SECOND, edge, after]] as const) {
         establishTime(at);
         triggerScanAction(code);
-        await waitFor(() => expect(fieldValue('modalPhoneInput')).toBe('012345678'));
-        await confirmPhone();
-        await waitFor(() => expect(codes(H)).toContain(code)); sync(); closeModal('phoneModal');
+        await waitFor(() => expect(scanQueueState.rows).toEqual([expect.objectContaining({ code, state: 'found' })]));
+        await importScanQueue();
+        await waitFor(() => expect(codes(H)).toContain(code)); sync();
         expect(currentItem(code)).toMatchObject({ scanDate: expectedDay, createdAt: at });
         expect(bar(code).createdAt).toBe(at);
         expect(getAt(D + '/' + expectedDay)).toMatchObject({ totalCount: 1, codDollar: 10, dodDollar: 2 });

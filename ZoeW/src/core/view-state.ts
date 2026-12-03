@@ -1,5 +1,5 @@
 import { createStore, registerStore } from './store';
-import type { LabelPrintPreview } from '../ui/view-types';
+import type { LabelPrintPreview, LabelScanEntry } from '../ui/view-types';
 
 export type ScanRemoveTextId = 'scanRemoveBarcodeText' | 'scanRemovePhoneText' | 'scanRemoveLockerText'
     | 'scanRemoveStateText' | 'scanRemoveCodText' | 'scanRemoveDodText';
@@ -96,6 +96,7 @@ export interface ViewState {
     labelPrintTitle: string;
     labelPrintSummary: string;
     labelPrintPreview: LabelPrintPreview | null;
+    labelScanRecent: LabelScanEntry[];
     editModalBarcodeText: string;
     locationWarningText: string;
 
@@ -233,6 +234,7 @@ export const viewState = createStore<ViewState>('viewState', {
     labelPrintTitle: '',
     labelPrintSummary: '',
     labelPrintPreview: null,
+    labelScanRecent: [],
     editModalBarcodeText: '',
     locationWarningText: '',
 

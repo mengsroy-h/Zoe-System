@@ -4,11 +4,12 @@ import { createScanMemorySdk } from './helpers/scan-memory-sdk';
 /**
  * ⛔ E7 k10 ៖ ZTO ឆ្លើយលេខដាក់កន្លែង (`0` · `000` …) លើផ្លូវស្កេន (`/detail`) ➜ មុនកែ ៖ App បំពេញ `0` ក្នុងប្រអប់ ➜ រក្សាទុកស្វ័យប្រវត្តិ
  *    ➜ `addOrUpdateEntry()` បញ្ចូលកញ្ចប់អ្នកដទៃចូលជួរតែមួយ (phone `0` + ថ្ងៃដូចគ្នា) ➜ ប្រាក់ COD របស់អតិថិជន ២ នាក់ក្នុងជួរតែមួយ។
- *    ឥឡូវ Function ពិតទម្លាក់លេខដាក់កន្លែង (ដូចផ្លូវបញ្ជី) ➜ App បំពេញតែ COD/DOD · មិនរក្សាទុកស្វ័យប្រវត្តិ · «រំលង» រក្សាទុក «គ្មានលេខ»
- *    ដែលមិនដែលបញ្ចូលគ្នា។ ទិសផ្ទុយ ៖ លេខពិតដូចគ្នា ២ ដងក្នុងថ្ងៃតែមួយ នៅតែបញ្ចូលគ្នាជាជួរតែមួយ (ច្បាប់ phone + scanDate)។
+ *    ឥឡូវ Function ពិតទម្លាក់លេខដាក់កន្លែង (ដូចផ្លូវបញ្ជី) ➜ ជួរ «📥» (scan-queue.ts) ទុកកញ្ចប់ក្នុងផ្នែក «⚠️ រកមិនឃើញ» ជាមួយ COD/DOD ·
+ *    «📥 បញ្ចូល» មិនបញ្ចូលវា · «✏️ បំពេញ» បើកផ្ទាំងជាមួយ COD · «រំលង» រក្សាទុក «គ្មានលេខ» ដែលមិនដែលបញ្ចូលគ្នា។
+ *    ទិសផ្ទុយ ៖ លេខពិតដូចគ្នា ២ ដងក្នុងថ្ងៃតែមួយ ➜ «📥 បញ្ចូល» បញ្ចូលគ្នាជាជួរតែមួយ (ច្បាប់ phone + scanDate)។
  *
- *    តេស្តនេះដើរ **Function ពិត** (`handler`) តាម fetch ក្លែងរបស់ App ➜ `triggerScanAction()` · `attemptAutoLookup()` · `confirmPhone()` ·
- *    `addOrUpdateEntry()` ពិត។ ក្លែងតែ Firebase SDK (ឃ្លាំងក្នុងអង្គចងចាំ)។
+ *    តេស្តនេះដើរ **Function ពិត** (`handler`) តាម fetch ក្លែងរបស់ App ➜ `triggerScanAction()` · `attemptAutoLookup()` · ជួរ «📥» ·
+ *    `confirmPhone()` · `addOrUpdateEntry()` ពិត។ ក្លែងតែ Firebase SDK (ឃ្លាំងក្នុងអង្គចងចាំ)។
  */
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -16,10 +17,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState, scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { autoLookupFailureAt, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
+import { fillScanQueueRow, importScanQueue, resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
 
 
 const nodeRequire = createRequire(import.meta.url);
@@ -69,12 +70,13 @@ beforeEach(() => {
     upstream = {};
     appLocalStore.clear();
     appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({
-        enabled: true, autoSubmit: true, fastMode: true, url: CLIENT_URL,
+        enabled: true, fastMode: true, url: CLIENT_URL,
         phoneField: 'phone', codField: 'cod', dodField: 'dod'
     }));
     clearCustomerDataTableCache();
     lookupFastCache.clear();
     autoLookupFailureAt.clear();
+    resetScanQueue();
     dataState.scanHistory = [];
     dataState.deletedItems = [];
     uiState.isModalOpen = false;
@@ -112,17 +114,19 @@ async function settle() {
     for (let i = 0; i < 40; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-async function scanThroughZto(barcode: string) {
-    triggerScanAction(barcode);
+function queued(barcode: string) {
+    return scanQueueState.rows.find((row) => row.code === barcode);
+}
+
+async function fillAndSkip(barcode: string) {
+    fillScanQueueRow(barcode);
     await settle();
     const phoneShown = refsValue('modalPhoneInput');
     const codShown = refsValue('modalCodInput');
-    const autoSaved = !uiState.isModalOpen;
-    if (uiState.isModalOpen) {
-        await confirmPhone(true);
-        await settle();
-    }
-    return { phoneShown, codShown, autoSaved };
+    expect(uiState.isModalOpen).toBe(true);
+    await confirmPhone(true);
+    await settle();
+    return { phoneShown, codShown };
 }
 
 
@@ -133,8 +137,19 @@ describe('E7 k10 ៖ លេខដាក់កន្លែងពី ZTO មិន
                 '77130500000021': { billCode: '77130500000021', consigneeMobile: placeholder, agentAmount: 1.5 },
                 '77130500000022': { billCode: '77130500000022', consigneeMobile: placeholder, agentAmount: 2.25 }
             };
-            const first = await scanThroughZto('77130500000021');
-            const second = await scanThroughZto('77130500000022');
+            triggerScanAction('77130500000021');
+            triggerScanAction('77130500000022');
+            await settle();
+            expect(uiState.isModalOpen, 'Lookup បើក ➜ ការស្កេនចូលជួរ មិនបើកផ្ទាំង').toBe(false);
+            for (const [code, cod] of [['77130500000021', 1.5], ['77130500000022', 2.25]] as const) {
+                expect(queued(code), 'លេខដាក់កន្លែង ➜ ផ្នែក «⚠️ រកមិនឃើញ» មិនមែន «✅ រកឃើញ»').toMatchObject({ state: 'missing', phone: '', cod });
+            }
+            await importScanQueue();
+            await settle();
+            expect(dataState.scanHistory.length, '«📥 បញ្ចូល» មិនបញ្ចូលកញ្ចប់គ្មានលេខទូរស័ព្ទ').toBe(0);
+            const first = await fillAndSkip('77130500000021');
+            const second = await fillAndSkip('77130500000022');
+            expect(scanQueueState.rows).toEqual([]);
 
             const rows = dataState.scanHistory;
             expect(rows.length, 'កញ្ចប់ ២ របស់អតិថិជនផ្សេងគ្នា ➜ ២ ជួរ (មិនបញ្ចូលគ្នាក្រោម phone ' + JSON.stringify(placeholder) + ')').toBe(2);
@@ -142,8 +157,6 @@ describe('E7 k10 ៖ លេខដាក់កន្លែងពី ZTO មិន
             expect(rows.map((r: any) => r.count)).toEqual([1, 1]);
             expect(rows.map((r: any) => r.cod)).toEqual([1.5, 2.25]);
 
-            expect(first.autoSaved, 'លេខដាក់កន្លែងមិនត្រូវរក្សាទុកស្វ័យប្រវត្តិ').toBe(false);
-            expect(second.autoSaved).toBe(false);
             expect(first.phoneShown).toBe('');
             expect(second.phoneShown).toBe('');
             expect(first.codShown).toBe('1.5');
@@ -152,25 +165,33 @@ describe('E7 k10 ៖ លេខដាក់កន្លែងពី ZTO មិន
         });
     }
 
-    it('⛔ ZTO ឆ្លើយ phone "0" គ្មាន COD/DOD ➜ «រកមិនឃើញ» · ប្រអប់ទទេ · មិនរក្សាទុកស្វ័យប្រវត្តិ', async () => {
+    it('⛔ ZTO ឆ្លើយ phone "0" គ្មាន COD/DOD ➜ «⚠️ រកមិនឃើញ» ក្នុងជួរ · «📥 បញ្ចូល» មិនរក្សាទុក', async () => {
         upstream = { '77130500000023': { billCode: '77130500000023', consigneeMobile: '0' } };
         triggerScanAction('77130500000023');
         await settle();
-        expect(uiState.isModalOpen, 'មិនរក្សាទុកស្វ័យប្រវត្តិ').toBe(true);
-        expect(refsValue('modalPhoneInput')).toBe('');
-        expect(String(viewState.lookupStatus.text)).toContain('មិនឃើញទិន្នន័យ');
+        expect(uiState.isModalOpen).toBe(false);
+        expect(queued('77130500000023')).toMatchObject({ state: 'missing', phone: '', cod: 0, dod: 0 });
+        expect(String(queued('77130500000023')!.note)).toContain('មិនឃើញទិន្នន័យ');
+        await importScanQueue();
+        await settle();
         expect(dataState.scanHistory.length).toBe(0);
+        expect(queued('77130500000023')!.state).toBe('missing');
     });
 
-    it('ទិសផ្ទុយ ៖ លេខពិតដូចគ្នា ២ កញ្ចប់ក្នុងថ្ងៃតែមួយ ➜ រក្សាទុកស្វ័យប្រវត្តិ ហើយបញ្ចូលគ្នាជាជួរតែមួយ', async () => {
+    it('ទិសផ្ទុយ ៖ លេខពិតដូចគ្នា ២ កញ្ចប់ក្នុងថ្ងៃតែមួយ ➜ «📥 បញ្ចូល» ហើយបញ្ចូលគ្នាជាជួរតែមួយ', async () => {
         upstream = {
             '77130500000024': { billCode: '77130500000024', consigneeMobile: '081000403', agentAmount: 0 },
             '77130500000025': { billCode: '77130500000025', consigneeMobile: '081000403', agentAmount: 3 }
         };
-        const first = await scanThroughZto('77130500000024');
-        const second = await scanThroughZto('77130500000025');
-        expect(first.autoSaved).toBe(true);
-        expect(second.autoSaved).toBe(true);
+        triggerScanAction('77130500000024');
+        triggerScanAction('77130500000025');
+        await settle();
+        expect(uiState.isModalOpen).toBe(false);
+        expect(scanQueueState.rows.map((row) => [row.code, row.state, row.phone])).toEqual([
+            ['77130500000024', 'found', '081000403'], ['77130500000025', 'found', '081000403']]);
+        await importScanQueue();
+        await settle();
+        expect(scanQueueState.rows).toEqual([]);
         const rows = dataState.scanHistory;
         expect(rows.length).toBe(1);
         expect(rows[0].phone).toBe('081000403');

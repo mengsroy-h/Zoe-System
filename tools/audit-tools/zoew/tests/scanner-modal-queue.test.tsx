@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
     toasts: [] as string[],
     saves: [] as any[],
     used: new Set<string>(),
+    warmups: 0,
 }));
 
 vi.mock('../../../../ZoeW/src/services/history-write', async (orig) => ({
@@ -44,12 +45,13 @@ import { confirmPhone, SCAN_MONEY_MAX, triggerScanAction } from '../../../../Zoe
 import * as scanRemove from '../../../../ZoeW/src/features/scan-remove';
 import * as toast from '../../../../ZoeW/src/ui/toast';
 import { fieldValue, setFieldValue, typeIntoElement } from '../../../../ZoeW/src/app/refs';
-import { dataState, firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, scanState, securityState, uiState , lookupState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { autoLookupFailureAt, autoLookupInFlight, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { resetBatchScan, startBatchScan, stopBatchScan } from '../../../../ZoeW/src/features/batch-scan';
+import { resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
 import { noteScannerKeyDown, SCANNER_KEY_GAP_MS } from '../../../../ZoeW/src/app/behaviors/scanner-input';
 import { AppPages } from '../../../../ZoeW/src/app/components/AppPages';
 import { BatchScanModal } from '../../../../ZoeW/src/app/components/modals/BatchScanModal';
@@ -123,7 +125,7 @@ function focus(id: string) {
 
 const answer = (body: any) => fetchGates.shift()!.resolve({ ok: true, status: 200, json: async () => body });
 
-function useLookup(autoSubmit: boolean) {
+function lookupOn(autoSubmit = true) {
     appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({
         enabled: true, autoSubmit, fastMode: false,
         url: 'https://shop.example/.netlify/functions/zto-order-detail?barcode={barcode}',
@@ -131,8 +133,19 @@ function useLookup(autoSubmit: boolean) {
     }));
 }
 
+// Lookup បិទ ➜ ផ្ទាំងលេខទូរស័ព្ទជាផ្លូវស្កេន (មនុស្សវាយ)។ Lookup បើក ➜ ការស្កេនចូលជួរ «📥» (scan-queue.ts) មិនបើកផ្ទាំងទេ។
 function openScan(code: string) {
     step(() => triggerScanAction(code));
+}
+
+// ផ្ទាំង + Lookup នៅសល់តែផ្លូវមួយ ៖ «📋 បញ្ចូលច្រើន» ដែលរត់មុនបើក Lookup (`triggerScanAction(code, report)`)។
+function openLookupModal(code: string) {
+    lookupOn(true);
+    step(() => triggerScanAction(code, () => {}));
+}
+
+function typedByPerson(phone: string, cod: string, dod: string) {
+    step(() => { setFieldValue('modalPhoneInput', phone); setFieldValue('modalCodInput', cod); setFieldValue('modalDodInput', dod); });
 }
 
 const phoneModalOpen = () => (uiState.modalStack || []).includes('phoneModal');
@@ -165,9 +178,14 @@ beforeEach(() => {
     clearCustomerDataTableCache();
     autoLookupInFlight.clear(); autoLookupFailureAt.clear(); lookupFastCache.clear();
     fetchGates = [];
-    vi.stubGlobal('fetch', vi.fn(() => { const gate = deferred<any>(); fetchGates.push(gate); return gate.promise; }));
+    h.warmups = 0;
+    vi.stubGlobal('fetch', vi.fn((_url: any, init?: RequestInit) => {
+        if (init && String(init.method || '').toUpperCase() === 'OPTIONS') { h.warmups++; return Promise.resolve({ ok: true, status: 204, json: async () => ({}) }); }
+        const gate = deferred<any>(); fetchGates.push(gate); return gate.promise;
+    }));
     vi.spyOn(toast, 'showToast').mockImplementation((m: any) => { h.toasts.push(String(m)); return 0; });
-    useLookup(true);
+    (lookupState as any).ztoWarmupAt = 0; (lookupState as any).ztoWarmupInFlight = false;
+    resetScanQueue();
     mount(<><AppPages /><BatchScanModal /><PhoneModal /><ScanRemoveModal /></>);
     step(() => {
         uiState.modalDisplay = {};
@@ -189,6 +207,7 @@ beforeEach(() => {
 afterEach(() => {
     document.removeEventListener('keydown', noteScannerKeyDown, true);
     resetBatchScan();
+    resetScanQueue();
     step(() => { for (const id of (uiState.modalStack || []).slice()) closeModal(id); });
     unmount();
     vi.clearAllTimers();
@@ -199,13 +218,14 @@ afterEach(() => {
     viewState.phoneModalBusy = false;
 });
 
-describe('ម៉ាស៊ីនស្កេន ពេលផ្ទាំងលេខទូរស័ព្ទបើក ៖ Auto save ពី lookup អានតម្លៃស្អាត · ការស្កេនចូលជួរ', () => {
+describe('ម៉ាស៊ីនស្កេន ពេលផ្ទាំងលេខទូរស័ព្ទបើក ៖ យល់ព្រមអានតម្លៃស្អាត · ការស្កេនចូលជួរ', () => {
     for (const field of ['modalCodInput', 'modalPhoneInput', 'modalDodInput', 'modalLockerInput']) {
-        it('⛔ លុយ ៖ focus ' + field + ' ➜ ស្កេន B + Enter ➜ ប្រអប់នៅស្អាត · focus មិនរំកិល ➜ lookup Auto save រក្សាទុក A តាម lookup ➜ B បើកបន្ទាប់', async () => {
+        it('⛔ លុយ ៖ focus ' + field + ' ➜ ស្កេន B + Enter ➜ ប្រអប់នៅស្អាត · focus មិនរំកិល ➜ យល់ព្រម រក្សាទុក A តាមតម្លៃដែលវាយ ➜ B បើកបន្ទាប់', async () => {
             const a = 'ZTQA' + seq + '0001';
             const b = '7810' + seq + '22334455';
             openScan(a);
-            await settle();
+            await settle(200);
+            typedByPerson('012345678', '5', '1');
             focus(field);
             const fields = ['modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput'] as const;
             const before = fields.map((n) => fieldValue(n));
@@ -214,7 +234,7 @@ describe('ម៉ាស៊ីនស្កេន ពេលផ្ទាំងលេ
             expect(fields.map((n) => fieldValue(n))).toEqual(before);
             expect(document.activeElement && document.activeElement.id).toBe(field);
             expect(scanState.pendingBarcode).toBe(a);
-            answer({ found: true, phone: '012345678', cod: 5, dod: 1 });
+            await confirmPhone(false);
             await settle(50);
             await settle(50);
             expect(h.saves.map((s) => [s.phone, s.cod, s.dod])).toEqual([['012345678', 5, 1]]);
@@ -232,7 +252,7 @@ describe('ម៉ាស៊ីនស្កេន ពេលផ្ទាំងលេ
         const b = 'ZTQH' + seq + '0002';
         const c = 'ZTQH' + seq + '0003';
         openScan(a);
-        await settle();
+        await settle(200);
         focus('hwScannerInput');
         scan(b);
         wait(400);
@@ -258,7 +278,7 @@ describe('ម៉ាស៊ីនស្កេន ពេលផ្ទាំងលេ
         const a = 'ZTQS' + seq + '0001';
         const b = '7710' + seq + '00308751';
         openScan(a);
-        await settle();
+        await settle(200);
         focus('modalCodInput');
         for (const ch of b.slice(0, 6)) { press(ch); wait(8); }
         step(() => closeModal('phoneModal'));
@@ -316,7 +336,6 @@ describe('ម៉ាស៊ីនស្កេន ពេលផ្ទាំងលេ
     });
 
     it('«📋 បញ្ចូលច្រើន» កំពុងរត់ ➜ ការស្កេនថ្មីបន្ថែមចុងជួរ ➜ លំដាប់ X · Y · C', async () => {
-        useLookup(false);
         const x = 'ZTQB' + seq + '0001';
         const y = 'ZTQB' + seq + '0002';
         const c = 'ZTQB' + seq + '0003';
@@ -369,12 +388,54 @@ describe('ម៉ាស៊ីនស្កេន ពេលផ្ទាំងលេ
     });
 });
 
+describe('Lookup បើក ៖ ការស្កេនចូលជួរ «📥» មិនបើកផ្ទាំង (scan-queue.ts · សំណើម្ចាស់គម្រោង)', () => {
+    it('ប្រអប់ Barcode ៖ ម៉ាស៊ីនស្កេនស្កេន A + Enter ➜ A ចូលជួរ · គ្មានផ្ទាំង · ប្រអប់ Barcode ទទេ · Lookup រក A', async () => {
+        lookupOn();
+        const a = 'ZTQQ' + seq + '0001';
+        focus('hwScannerInput');
+        scan(a);
+        await settle();
+        expect(phoneModalOpen()).toBe(false);
+        expect(scanState.pendingBarcode).toBe('');
+        expect(scanQueueState.rows.map((r) => r.code)).toEqual([a]);
+        expect(fieldValue('hwScannerInput')).toBe('');
+        expect(fetchGates.length).toBe(1);
+    });
+
+    for (const field of ['modalCodInput', 'modalPhoneInput', 'modalDodInput']) {
+        it('⛔ លុយ ៖ ផ្ទាំង ✏️ បំពេញ A បើក · focus ' + field + ' ➜ ស្កេន B ➜ B ចូលជួរ · ប្រអប់ A ស្អាត ➜ យល់ព្រម ➜ A រក្សាទុកតម្លៃក្នុងផ្ទាំង · B មិនបើកផ្ទាំង', async () => {
+            lookupOn();
+            const a = 'ZTQE' + seq + '0101';
+            const b = '7811' + seq + '22334455';
+            step(() => triggerScanAction(a, () => {}, { phone: '012345678', cod: 5, dod: 1 }));
+            await settle(200);
+            expect(fetchGates.length).toBe(0);
+            focus(field);
+            const fields = ['modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput'] as const;
+            const before = fields.map((n) => fieldValue(n));
+            expect(before).toEqual(['012345678', '', '5', '1']);
+            scan(b);
+            await settle();
+            expect(fields.map((n) => fieldValue(n))).toEqual(before);
+            expect(scanQueueState.rows.map((r) => r.code)).toEqual([b]);
+            expect(scanState.pendingBarcode).toBe(a);
+            await confirmPhone(false);
+            await settle(50);
+            await settle(50);
+            expect(h.saves.map((s) => [s.phone, s.cod, s.dod, s.barcodes.map((x: any) => x.code)])).toEqual([['012345678', 5, 1, [a]]]);
+            expect(phoneModalOpen()).toBe(false);
+            expect(scanQueueState.rows.map((r) => r.code)).toEqual([b]);
+        });
+    }
+});
+
 describe('Fast Mode ៖ ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab · COD/DOD ធំខុសធម្មតា មិនដែលត្រូវរក្សាទុក', () => {
-    it('⛔ លុយ ៖ ម៉ាស៊ីនស្កេនគ្មាន suffix ស្កេនចូល COD ពេល lookup កំពុងរក ➜ COD នៅទទេ · ប្រាប់ ➜ Auto save រក្សាទុកតម្លៃ lookup', async () => {
+    it('⛔ លុយ ៖ ម៉ាស៊ីនស្កេនគ្មាន suffix ស្កេនចូល COD ➜ COD នៅទទេ · ប្រាប់ ➜ យល់ព្រម រក្សាទុកតម្លៃដែលវាយ', async () => {
         const a = 'ZTQY' + seq + '0001';
         const b = '7810' + seq + '55667788';
         openScan(a);
-        await settle();
+        await settle(200);
+        typedByPerson('012345678', '', '1');
         focus('modalCodInput');
         for (const ch of b) { press(ch); wait(8); }
         wait(400);
@@ -382,15 +443,15 @@ describe('Fast Mode ៖ ម៉ាស៊ីនស្កេនគ្មាន Ente
         expect(fieldValue('modalCodInput')).toBe('');
         expect(h.toasts.some((t) => t.startsWith('⚠️') && t.includes('Enter'))).toBe(true);
         expect(viewState.batchScanStatus).toBe('');
-        answer({ found: true, phone: '012345678', cod: 5, dod: 1 });
+        await confirmPhone(false);
         await settle(50);
         await settle(50);
-        expect(h.saves.map((s) => [s.phone, s.cod, s.dod])).toEqual([['012345678', 5, 1]]);
+        expect(h.saves.map((s) => [s.phone, s.cod, s.dod])).toEqual([['012345678', 0, 1]]);
     });
 
     it('⛔ ម៉ាស៊ីនស្កេនគ្មាន suffix · ប្រអប់ Barcode ក្រោយផ្ទាំង ➜ មិនចូលប្រអប់ (ការស្កេនបន្ទាប់មិនក្លាយជា «BC»)', async () => {
         openScan('ZTQZ' + seq + '0001');
-        await settle();
+        await settle(200);
         focus('hwScannerInput');
         for (const ch of 'ZTQZ' + seq + '0002') { press(ch, { shiftKey: /[A-Z]/.test(ch) }); wait(8); }
         wait(400);
@@ -400,7 +461,7 @@ describe('Fast Mode ៖ ម៉ាស៊ីនស្កេនគ្មាន Ente
 
     it('⛔ លុយ ៖ COD លើស SCAN_MONEY_MAX (បិទភ្ជាប់ · keyboard លើអេក្រង់) ➜ Auto save មិនរក្សាទុក · ផ្ទាំងនៅ · focus COD ➜ កែ ➜ រក្សាទុក', async () => {
         const a = 'ZTQU' + seq + '0001';
-        openScan(a);
+        openLookupModal(a);
         await settle();
         step(() => setFieldValue('modalCodInput', '7810122334455'));
         answer({ found: true, phone: '012345678', cod: 5, dod: 1 });
@@ -419,7 +480,6 @@ describe('Fast Mode ៖ ម៉ាស៊ីនស្កេនគ្មាន Ente
     });
 
     it('⛔ លុយ ៖ DOD លើស SCAN_MONEY_MAX · «រំលង» ក៏មិនរក្សាទុក · ទិសផ្ទុយ ៖ ត្រឹម SCAN_MONEY_MAX ➜ រក្សាទុក', async () => {
-        useLookup(false);
         openScan('ZTQT' + seq + '0001');
         await settle(200);
         step(() => setFieldValue('modalDodInput', String(SCAN_MONEY_MAX + 0.01)));
@@ -436,10 +496,10 @@ describe('Fast Mode ៖ ម៉ាស៊ីនស្កេនគ្មាន Ente
     });
 });
 
-describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយក្នុងផ្ទាំង (auto-lookup.ts · សំណើម្ចាស់គម្រោង)', () => {
+describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយក្នុងផ្ទាំង (auto-lookup.ts · ផ្លូវ «📋 បញ្ចូលច្រើន» ដែលរត់មុនបើក Lookup)', () => {
     it('⛔ លុយ ៖ វាយ COD «1» (ចង់វាយ 15) ពេល lookup កំពុងរក ➜ lookup ស្គាល់ ➜ មិនរក្សាទុកស្វ័យប្រវត្តិ · លេខទូរស័ព្ទបំពេញ · ប្រាប់ចំនួន lookup ➜ វាយបន្ត «5» ➜ យល់ព្រម ➜ COD 15', async () => {
         const a = 'ZTQL' + seq + '0001';
-        openScan(a);
+        openLookupModal(a);
         await settle();
         focus('modalCodInput');
         humanType('1');
@@ -464,7 +524,7 @@ describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយ
 
     it('⛔ lookup រកមិនឃើញ ពេលកំពុងវាយ COD ➜ cursor មិនលោតទៅលេខទូរស័ព្ទ (លេខបន្ទាប់មិនចូលប្រអប់ខុស)', async () => {
         const a = 'ZTQO' + seq + '0001';
-        openScan(a);
+        openLookupModal(a);
         await settle();
         focus('modalCodInput');
         humanType('1');
@@ -479,7 +539,7 @@ describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយ
     });
 
     it('⛔ ចុចប្រអប់ Locker (មិនទាន់វាយ) ពេល lookup កំពុងរក ➜ lookup រកមិនឃើញ ➜ cursor នៅ Locker', async () => {
-        openScan('ZTQJ' + seq + '0001');
+        openLookupModal('ZTQJ' + seq + '0001');
         await settle();
         focus('modalLockerInput');
         answer({ found: false });
@@ -490,14 +550,15 @@ describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយ
 
     it('ទិសផ្ទុយ ៖ មិនវាយអ្វីសោះ ➜ lookup ស្គាល់ ➜ Auto save ដូចដើម · lookup រកមិនឃើញ ➜ cursor ទៅលេខទូរស័ព្ទ', async () => {
         const a = 'ZTQI' + seq + '0001';
-        openScan(a);
+        openLookupModal(a);
         await settle();
         answer({ found: true, phone: '012345678', cod: 5, dod: 1 });
         await settle(50);
         await settle(50);
         expect(h.saves.map((s) => [s.phone, s.cod, s.dod])).toEqual([['012345678', 5, 1]]);
+        expect(h.warmups).toBeGreaterThan(0);
         const b = 'ZTQI' + seq + '0002';
-        openScan(b);
+        openLookupModal(b);
         await settle();
         answer({ found: false });
         await settle(400);
@@ -509,7 +570,6 @@ describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយ
 
 describe('ការវាយដោយមនុស្សក្នុងផ្ទាំងលេខទូរស័ព្ទ នៅដូចដើម (ទិសផ្ទុយ)', () => {
     it('វាយលេខទូរស័ព្ទ · Locker · COD ល្បឿនមនុស្ស + Enter ➜ តម្លៃចូលប្រអប់ · Enter ទៅប្រអប់បន្ទាប់ · គ្មានជួរ', async () => {
-        useLookup(false);
         openScan('ZTQM' + seq + '0001');
         await settle(200);
         focus('modalPhoneInput');
@@ -533,7 +593,6 @@ describe('ការវាយដោយមនុស្សក្នុងផ្ទ�
     });
 
     it('វាយលឿន ៣ តួ (ក្រោម SCANNER_MIN_CHARS) រួចឈប់ ➜ អក្សរមិនបាត់', async () => {
-        useLookup(false);
         openScan('ZTQF' + seq + '0001');
         await settle(200);
         focus('modalPhoneInput');
@@ -543,7 +602,6 @@ describe('ការវាយដោយមនុស្សក្នុងផ្ទ�
     });
 
     it('keyboard លើអេក្រង់ iPhone បង្ហាញ (visual viewport បង្រួម) ➜ គ្រាប់ចុចមិនត្រូវទប់', async () => {
-        useLookup(false);
         openScan('ZTQK' + seq + '0001');
         await settle(200);
         focus('modalPhoneInput');
@@ -555,7 +613,6 @@ describe('ការវាយដោយមនុស្សក្នុងផ្ទ�
 
     it('⛔ លុយ ៖ Android បង្ហាញ keyboard លើអេក្រង់ពេលភ្ជាប់ម៉ាស៊ីនស្កេន ➜ ការស្កេនមិនចូល COD (គ្រាប់ keyboard លើអេក្រង់ Android = Unidentified មិនត្រូវទប់)', async () => {
         vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36');
-        useLookup(false);
         const a = 'ZTQG' + seq + '0001';
         const b = 'ZTQG' + seq + '0002';
         openScan(a);
@@ -662,7 +719,7 @@ describe('U2 · U2b · U3 ៖ ម៉ាស៊ីនស្កេន Bluetooth ផ
         const a = 'ZTQP' + seq + '0001';
         const b = 'ZTQP' + seq + '00012345';
         openScan(a);
-        await settle();
+        await settle(200);
         focus('modalPhoneInput');
         scanWithPause(b, 6, 100);
         await settle();
@@ -675,33 +732,35 @@ describe('U2 · U2b · U3 ៖ ម៉ាស៊ីនស្កេន Bluetooth ផ
         expect(h.toasts.some((t) => t.startsWith('⚠️') && t.includes('ស្កេនម្ដងទៀត'))).toBe(true);
     });
 
-    it('⛔ U2b លុយ ៖ ផ្អាកក្រោយ ៣ តួ ពេល focus COD ➜ ៣ តួមិននៅក្នុង COD · កន្ទុយមិនចូលជួរ · Auto save នៅដំណើរការ', async () => {
+    it('⛔ U2b លុយ ៖ ផ្អាកក្រោយ ៣ តួ ពេល focus COD ➜ ៣ តួមិននៅក្នុង COD · កន្ទុយមិនចូលជួរ · យល់ព្រមរក្សាទុកតម្លៃដែលវាយ', async () => {
         const a = 'ZTQB' + seq + '0001';
         const b = '7810' + seq + '055667788';
         openScan(a);
-        await settle();
+        await settle(200);
+        typedByPerson('012345678', '', '1');
         focus('modalCodInput');
         scanWithPause(b, 3, 100);
         await settle();
         expect(fieldValue('modalCodInput')).toBe('');
         expect(viewState.batchScanStatus).toBe('');
-        answer({ found: true, phone: '012345678', cod: 5, dod: 1 });
+        await confirmPhone(false);
         await settle(50);
         await settle(50);
-        expect(h.saves.map((s) => [s.phone, s.cod, s.dod])).toEqual([['012345678', 5, 1]]);
+        expect(h.saves.map((s) => [s.phone, s.cod, s.dod])).toEqual([['012345678', 0, 1]]);
     });
 
     it('⛔ U3 ៖ គ្រាប់ដែលមនុស្សវាយក្នុងផ្ទាំង A ទប់នៅខណៈ A រក្សាទុក ហើយ B បើកពីជួរ ➜ មិនចូល COD របស់ B', async () => {
         const a = 'ZTQU' + seq + '0001';
         const b = 'ZTQU' + seq + '0002';
         openScan(a);
-        await settle();
+        await settle(200);
+        typedByPerson('012345678', '', '');
         focus('modalPhoneInput');
         scan(b);
         await settle();
         focus('modalCodInput');
         press('7');
-        answer({ found: true, phone: '012345678', cod: 5, dod: 1 });
+        void confirmPhone(false);
         for (let i = 0; i < 30; i++) await Promise.resolve();
         step(() => {});
         for (let i = 0; i < 30; i++) await Promise.resolve();
@@ -713,7 +772,6 @@ describe('U2 · U2b · U3 ៖ ម៉ាស៊ីនស្កេន Bluetooth ផ
     });
 
     it('ទិសផ្ទុយ ៖ មនុស្សវាយលេខទូរស័ព្ទល្បឿនធម្មតា (110ms) ហើយផ្អាក ➜ អក្សរចូលទាំងអស់ · គ្មានការបដិសេធ', async () => {
-        useLookup(false);
         openScan('ZTQN' + seq + '0001');
         await settle(200);
         focus('modalPhoneInput');

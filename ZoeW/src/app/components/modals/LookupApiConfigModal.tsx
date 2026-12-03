@@ -37,10 +37,6 @@ export function LookupApiConfigModal() {
                     <span>បើកការទាញយកទិន្នន័យស្វ័យប្រវត្តិពេលស្កេន</span>
                 </label>
                 <label className="remember-container" style={{ marginBottom: "8px" }}>
-                    <input type="checkbox" id="lookupApiAutoSubmitCheckbox" ref={refTo('lookupApiAutoSubmitCheckbox')} />
-                    <span>រក្សាទុកភ្លាមៗពេលរកឃើញលេខទូរស័ព្ទ (មិនចាំចុច "យល់ព្រម")</span>
-                </label>
-                <label className="remember-container" style={{ marginBottom: "8px" }}>
                     <input type="checkbox" id="lookupApiFastModeCheckbox" ref={refTo('lookupApiFastModeCheckbox')} />
                     <span>Fast Mode សម្រាប់ ZTO Lookup</span>
                 </label>

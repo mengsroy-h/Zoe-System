@@ -1,4 +1,4 @@
-import { fieldChecked, fieldValue, setFieldChecked, setFieldValue } from '../app/refs';
+import { fieldValue, setFieldChecked, setFieldValue } from '../app/refs';
 import { modalIsOpen } from '../core/modals';
 import { firebaseState, securityState, ztoState } from '../core/state';
 import { viewState } from '../core/view-state';
@@ -104,7 +104,7 @@ export function refreshZtoPalmLogin() {
 
 function palmConfigFor(url, headerValueEnc, account, shop, extra) {
     const next: any = {
-        enabled: true, fastMode: true, autoSubmit: fieldChecked('lookupApiAutoSubmitCheckbox'),
+        enabled: true, fastMode: true,
         url, headerName: 'X-Zoe-Proxy-Key', headerValueEnc, phoneField: 'phone', codField: 'cod', dodField: 'dod',
         palmAccount: palmAccountOf(account), shop, palmLoginAt: Date.now(), ...extra
     };

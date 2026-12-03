@@ -71,6 +71,9 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
+- **Login ម្ដងទៀតក្រោយវគ្គផុត (2.50.238 · A586 · A587)**៖ ក្រោយ deploy ពិនិត្យ Sentry `JAVASCRIPT-REACT-1N` · `1Q` មិនកើតឡើងវិញ; ឧបករណ៍ Supabase ណានៅបង្ហាញ ⚠️ ការសរសេររង់ចាំ (ជួរ `unresolved` ពីកំណែចាស់) ➜ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» ម្ដង។ advisory dev/CLI ដែលនៅសល់ (`tar` 8 · `firebase-tools`) ➜ ការសម្រេចម្ចាស់។
+- **ស្កេនបោះពុម្ពស្លាក (2.50.237 · A585)**៖ ផ្ទៀងលើឧបករណ៍ពិត ៖ ☰ (...) ➜ «🖨️ បោះពុម្ពស្លាក» ➜ ស្កេនតាមម៉ាស៊ីនស្កេន Bluetooth/USB · វាយ · ថត 📷 ➜ ស្លាកមួយចេញភ្លាមលើម៉ាស៊ីនបោះពុម្ពស្លាក (Android APK · Chrome · iPhone PWA) ដោយផ្ទាំងនៅបើក · កញ្ចប់មិនទាន់ចូលប្រវត្តិ (ជួរ «📥» · Lookup ZTO/Sheet) · iPhone ៖ ការបោះពុម្ពក្រោយចម្លើយ Lookup (មិនមែនក្នុងការចុចផ្ទាល់) អាចសួរ «អនុញ្ញាតបោះពុម្ព?»។
+- **ជួរ «📥» (2.50.236 · A583)**៖ ផ្ទៀងលើទូរស័ព្ទពិត ៖ ZTO Login · ZTO Cookie · Sheet ➜ ស្កេនកាមេរ៉ា/ម៉ាស៊ីនស្កេន/«📋 បញ្ចូលច្រើន» ១០–២០ កញ្ចប់ ➜ «📥 បញ្ចូល» ➜ ប្រវត្តិ · ចំណូល · ប្រភព VN/CN (Cookie ៖ ពិនិត្យថា Argus `/detail` មាន `recSite`) · ⚠️ រកមិនឃើញ ➜ ✏️ · ហាង Supabase និង Firebase។
 - **ល្បឿន ZTO Sign (A580 · Function តែប៉ុណ្ណោះ)**៖ ក្រោយ merge ➜ Netlify deploy ៖ Sign ៣–៥ កញ្ចប់ជាប់គ្នាលើទូរស័ព្ទពិត (ហាង Supabase) ➜ ស្កេន ➜ «✅ ចែកចាយរួច» លឿនជាងមុន · កញ្ចប់បិទ · រូបផ្ទៀងជាប់លើកទីមួយ (គ្មាន «⏳ កំពុងផ្ទៀងរូបដើម» យូរ ៖ លំដាប់ថ្មី `querySignPic` មុន `deleteByBillCode`) · វាស់ពេល `05` ➜ ZoeW បិទ ម្តងទៀតតាម query A580 (មុន ៤.៧ វិ មធ្យម) · Sign កញ្ចប់**ក្នុងស្រុកខ្មែរ** ១ និងចិនតាមឃ្លាំងក្វាងចូវ ១ តាម ZoeW (`dataFrom: 'Z10-VN-PDA'` មិនទាន់ផ្ទៀងលើកញ្ចប់ក្នុងស្រុក) ➜ បដិសេធ ➜ ផ្ញើរូបសារ ZTO។
 - **ការសម្អាតធុងសំរាមព្រមគ្នា (2.50.234 · A576–A578)**៖ ក្រោយ deploy ពិនិត្យ Sentry ថាគ្មាន «Transaction outcome unknown» `path: /` (`supabaseTransaction`) និង «Automatic cleanup transaction failed for» ដែលជាការអានបរាជ័យ ថ្មី ពេលឧបករណ៍ច្រើនក្នុងហាង Supabase បើកព្រមគ្នា; ឧបករណ៍ដែលនៅ ⚠️ ការសរសេររង់ចាំ ពីកំណែមុន ៖ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ»។
 - **Dark mode (2.50.233)**៖ ផ្ទៀងលើ iPhone និង Android ពិត ៖ ☰ ➜ ឧបករណ៍ ➜ «រូបរាង» ៣ ជម្រើស · ប្តូរ Dark mode ទូរស័ព្ទពេល App កំពុងបើក · ពណ៌ icon status/navigation bar (APK) · keyboard iPhone · ផ្ទាំង Config · Sign ZTO · PIN · login · បោះពុម្ព PDF/ស្លាកពេល App ងងឹត។
@@ -86,6 +89,39 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.238] — 2026-12-03 · 🔁 Login ម្ដងទៀតក្រោយវគ្គផុត មិនបញ្ឈប់ការសរសេរ (Supabase) · `websocket-driver` 0.8.3 · CI PR #447 (A586 · A587 · A588)
+
+**ZoeW** (`zoew-v501` ➜ `zoew-v502`) + lockfile `tools/firebase-provision/business-audit-functions`។ ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន Function · គ្មាន rules · គ្មាន SQL។ មូលហេតុ និងការវាស់ ➜ ផ្នែក ២ A586 · A587 · A588។
+- **`src/services/supabase-rtdb.ts`** (Sentry `JAVASCRIPT-REACT-1N` · `JAVASCRIPT-REACT-1Q`)៖ ការសរសេរដែលនៅរស់ឆ្លងកាត់ logout រង់ចាំការទាញពេញលើកដំបូងរបស់វគ្គថ្មី (`ready` · `waitForSessionView()`) មុនការព្យាយាមបន្ទាប់ ➜ purge មិនពិនិត្យហាងមុន server បញ្ជាក់ (`serverTenant`) ទៀតទេ។ ជួរ purge (protocol 3) ដែល logout ដាក់ជា `cancelled` (អាចផ្ញើរួច) ផ្ញើ `op_id` ដើមម្ដងទៀតក្នុង `SB_OP_REPLAY_SAFE_MS` ដូច `sent` ទាំងផ្លូវផ្ទាល់ (`purgeRpc()`) និង recovery — ដូចច្បាប់ protocol 2 ដែលមានស្រាប់។ status ឆ្លើយ applied ➜ លុបជួរ គ្មាន execute ទីពីរ · ហួសបង្អួច ឬ `unresolved` ➜ HOLD ដដែល · គណនីផ្សេង ➜ មិនផ្ញើ។
+- **CI PR #447 (ការថយក្រោយពី 2.50.236–237 · A588)**៖ `openLabelPrintModal()` បដិសេធវិសាលភាពដែលមានការកែតម្លៃមិនទាន់ចប់ម្ដងទៀត (តម្រង និងជួរមួយ ៖ toast `LABEL_PRICE_PENDING_TEXT` · គ្មាន modal — ដូច main · `output-label-settlement`) · តម្រងទទេនៅបើកសម្រាប់ស្កេន។ `scan-queue.ts` ៖ អថេរជួរ `entry` ➜ `queuedRow` (`entry` ជាឈ្មោះ item payload ក្នុង `payload-schema`) · `runLookup` ➜ `runScanQueueLookup` (allowlist `item-money-integrity-test` មានហេតុផល ៖ កំណត់ត្រាក្នុងឧបករណ៍ មិនមែន item)។ checker ៖ `connection-recovery-test` stub `resetScanQueue` · `resetLabelScan` · `scan-remove-mode-test` ទទួល parameter ទី ៣ `manual` (ឥរិយាបថ remove មុនគេដដែល)។
+- **`ZoeW/package-lock.json` · `business-audit-functions/package-lock.json`**៖ `websocket-driver` 0.7.5 ➜ 0.8.3 · `websocket-extensions` 0.1.4 ➜ 0.3.0 (GHSA critical ➜ CI «Firebase audit candidate SDK» `npm audit --audit-level=high`)។ `faye-websocket` 0.11.4 (pin របស់ `@firebase/database`) ទទួល `>=0.5.1` ➜ គ្មាន override។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ហាង Supabase ៖ iPhone ដែលចូល background ពេលកំពុងសម្អាតធុងសំរាម ហើយវគ្គផុត ➜ login ម្ដងទៀត ➜ ការសម្អាតបញ្ចប់ដោយខ្លួនឯង ហើយ App បន្តរក្សាទុកធម្មតា (មុននេះ ⚠️ ការសរសេររង់ចាំ រហូត ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ»)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-purge-relogin.test.ts` (៦)។ សកម្មភាពដោយដៃ ៖ គ្មាន env · rules · SQL; ឧបករណ៍ដែលជាប់រួចលើកំណែចាស់ (ជួរ `unresolved`) នៅត្រូវ PIN «លុបការសរសេររង់ចាំ» ម្ដង។
+
+### ZoeW [2.50.237] — 2026-12-03 · 🖨️ ស្កេនកញ្ចប់ ➜ បោះពុម្ពស្លាកលេខទូរស័ព្ទភ្លាម ក្នុងផ្ទាំងបោះពុម្ពស្លាក (A585)
+
+**ZoeW** (`zoew-v500` ➜ `zoew-v501`)។ ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន Function · គ្មាន rules · គ្មាន SQL។ មូលហេតុ និងការវាស់ ➜ ផ្នែក ២ A585។
+- **`src/features/label-scan.ts`** (ថ្មី · សំណើម្ចាស់គម្រោង)៖ `submitLabelScan()` រក Barcode តាមលំដាប់ ប្រវត្តិ (មិនគិត «បង្ហាញតែកញ្ចប់មិនទាន់យក») ➜ ធុងសំរាម (បដិសេធ) ➜ ជួរ «📥» (មានលេខ) ➜ API Lookup (`attemptAutoLookup(code, sink)`) ហើយបោះពុម្ពស្លាកមួយភ្លាម (`pdfExportView` ➜ `beginPdfPrint()`) ដោយផ្ទាំងនៅបើក ⛔ មិនសរសេរទិន្នន័យ។ គ្មានលេខទូរស័ព្ទ ➜ មិនបោះពុម្ព · ស្កេនដដែលក្នុង `LABEL_SCAN_REPEAT_MS` ➜ មិនបោះពុម្ពម្តងទៀត · Lookup ជាប់ PIN ➜ សួរ PIN (`labelScanUnlock`) រួចបោះពុម្ព · ចម្លើយ Lookup ក្រោយប្តូរ Session ➜ ទម្លាក់ · ផ្ទាំងបិទ ➜ កត់ត្រាតែមិនបោះពុម្ព។ បញ្ជីស្កេនថ្មីៗ ≤ `LABEL_SCAN_RECENT_MAX` (🖨️ ម្តងទៀត · 🖼️ រូបភាព)។ logout ➜ `resetLabelScan()`។
+- **`LabelPrintModal.tsx`**៖ ទម្រង់ «⚡ ស្កេនកញ្ចប់ ➜ បោះពុម្ពស្លាកភ្លាម» (`#labelScanInput` · 🖨️ · 📷) ខាងលើ · លេខទូរស័ព្ទចុងក្រោយធំ · `openLabelPrintModal({ kind: 'filter' })` បើកទោះតម្រងទទេ ឬមានការកែតម្លៃមិនទាន់ចប់ (សង្ខេបតាម `emptyViewMessage` ឬសាររង់ចាំ · ប៊ូតុងបោះពុម្ពតម្រងបិទ · ជួរមួយនៅបដិសេធដូចដើម) ➜ ផ្ទៀងតាម `tools/audit-tools/zoew/tests/label-print.test.tsx`។
+- **`scanner-input.ts`**៖ ម៉ាស៊ីនស្កេនពេលផ្ទាំងនេះនៅលើ ➜ តួអក្សរចូល `labelScanInput` (មិនទុក · មិនចូលជួរ) · Enter/Tab ➜ បោះពុម្ព។ **`registry.ts`** ៖ `readImageFileBarcode(file, onCode?)` ចែករំលែករវាង «📁 យក Barcode ពីរូបភាព» និង 📷 ក្នុងផ្ទាំងស្លាក។
+- **`ScanQueueModal.tsx` · `scan-queue.ts` · `pin.ts`**៖ COD/DOD ក្នុងជួរ «📥» ជាទម្រង់ `COD $0.00` · PIN ដោះសោ Lookup របស់ជួរ «📥» និងស្កេនបោះពុម្ពស្លាក មានឈ្មោះសារផ្ទាល់ខ្លួន (`scanQueueUnlock` · `labelScanUnlock`) ➜ ផ្ទៀងតាម `pin-prompt-test`។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ផ្ទាំង «🖨️ បោះពុម្ពស្លាក» ស្កេនកញ្ចប់ម្តងមួយ ➜ ស្លាកលេខទូរស័ព្ទចេញភ្លាម ទោះកញ្ចប់មិនទាន់ចូលប្រវត្តិ (ជួរ «📥» · Lookup)។ ការបោះពុម្ពតាមតម្រងដូចដើម។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/label-scan-print.test.tsx` (១២) · `tools/audit-tools/zoew/tests/label-print.test.tsx` · `layout-check` (ទម្រង់ស្កេន ៣២០ · ៤១២)។ សកម្មភាពដោយដៃ ៖ គ្មាន (គ្មាន env · rules · SQL)។
+
+### ZoeW [2.50.236] — 2026-12-03 · 📥 ស្កេនចូលជួរពេលភ្ជាប់ API Lookup ៖ បញ្ចូលកញ្ចប់ដែលរកឃើញម្តងទាំងអស់ · ប្រភព VN/CN ពី ZTO (A583 · A584)
+
+**ZoeW** (`zoew-v499` ➜ `zoew-v500`) + Netlify Function ZTO (`_shared/zto-palm.js` · `_shared/zto-order-detail-core.cjs`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ មូលហេតុ និងការវាស់ ➜ ផ្នែក ២ A583 · A584។
+- **`src/features/scan-queue.ts`** (ថ្មី · សំណើម្ចាស់គម្រោង)៖ ពេលភ្ជាប់ API Lookup (`scanQueueActive()`) ការស្កេនរបៀប «បញ្ចូលកញ្ចប់» ចូលជួរ (`enqueueScannedBarcode()` · «📋 បញ្ចូលច្រើន» ➜ `enqueueScannedBarcodes()`) ដោយមិនបើក `phoneModal` ➜ Lookup ២ ព្រមគ្នា (`attemptAutoLookup(code, sink)`) ➜ «📥 បញ្ចូល» (`importScanQueue()`) រក្សាទុកតាមទ្វារភស្តុតាងស្កេន v2 (Firebase ៖ `claimBarcodeInRegistry()` + `addOrUpdateEntry()` · Supabase ៖ `commitScanBatchOnServer()`) ម៉ោង = ពេលចុច (នាឡិកា Server) · Locker `N/A` · ប្រភពពី ZTO (`saveBarcodeOrigins()`)។ រកមិនឃើញ · គ្មានលេខទូរស័ព្ទ · COD/DOD លើស `SCAN_MONEY_MAX` ➜ «⚠️ រកមិនឃើញ» (✏️ បំពេញ ➜ ផ្ទាំងបំពេញ · ប្រភពដែល Lookup រកឃើញចូលក្រោយរក្សាទុក · 🔄 · ✕)។ ជួររក្សាទុកលើឧបករណ៍តាមហាង + គណនី (`zoew_scan_queue_v1` v2)។
+- **`src/app/components/modals/ScanQueueModal.tsx`** (ថ្មី)៖ របារ «📥 ជួរ N · ✅ · ⚠️ · 🔎» ក្រោមប្រអប់ស្កេន (`#scanQueueStrip` · «📥 បញ្ចូល N» · «👁️ មើល») និងផ្ទាំង `scanQueueModal` (ផ្នែក ✅ · 🔎 · ⚠️ · ទំព័រ ២០)។
+- **`scan-action.ts` · `batch-scan.ts`**៖ `triggerScanAction(code, report?, manual?)` ៖ គ្មាន `manual`/`report` + Lookup បើក ➜ ជួរ · `manual` (✏️) ➜ ផ្ទាំងបំពេញដែលបំពេញស្រាប់ ដោយមិន Lookup ម្តងទៀត · ម៉ាស៊ីនស្កេនពេលផ្ទាំងស្កេនបើក ➜ ជួរ។
+- **ការកំណត់ API**៖ ដកប្រអប់ធីក «✅ រក្សាទុកភ្លាមៗពេលរកឃើញលេខទូរស័ព្ទ» (`autoSubmit`) — ការសម្រេចម្ចាស់ «ចូលជួរជានិច្ច»។
+- **តំបន់ ZTO ចាក់សោ (សំណើម្ចាស់គម្រោង ៖ ជួរ + ប្រភព VN/CN ពី ZTO)**៖ `src/features/auto-lookup.ts` (sink សម្រាប់ជួរ · Palm ផ្ញើ `origin=1` · ផ្ទាំងបំពេញធ្វើដូចដើមពេលគ្មាន sink) · `src/features/zto-palm-login.ts` (ដក `autoSubmit`) · `_shared/zto-palm.js` (`?palm=1&origin=1` ៖ អាន `queryTrackInfo` ព្រមនឹង `billInfoQuery` ➜ `from` = `recSite` ➜ `customerCodeDesc` ➜ ស្លាកសកម្មភាព `1` ដំបូង ដូចបញ្ជី Palm) · `_shared/zto-order-detail-core.cjs` (`/detail` ឆ្លើយ `from` តាម `LIST_ORIGIN_PATHS`)។ sha256 ថ្មី ៤ ក្នុង LOCK (`tools/audit-tools/zoew/tests/zto-lock.test.ts`)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ភ្ជាប់ Lookup (ZTO Login · ZTO Cookie · Sheet) ➜ ស្កេនជាប់ៗគ្នាដោយមិនរង់ចាំផ្ទាំង ហើយចុច «📥 បញ្ចូល» ម្តង ➜ កញ្ចប់ដែលរកឃើញចូលប្រវត្តិទាំងអស់ (≤ ២០០ ក្នុងមួយចុច) ជាមួយប្រភព VN · CN …។ គ្មាន Lookup ➜ ផ្ទាំងបំពេញដដែល។ ការទាញបញ្ជី ZTO មិនប្រែ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/scan-queue.test.tsx` (១៦) · `tools/audit-tools/zoew/tests/session-switch-fuzz.test.ts` (សេណារីយ៉ូ ២) · `tools/audit-tools/zoew/tests/zto-palm-server.test.ts` (`origin=1`) · `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` · `tools/audit-tools/zoew/tests/zto-placeholder-phone.test.tsx` · `tools/audit-tools/zoew/tests/lookup-list-lifecycle.test.ts` · `tools/audit-tools/zoew/tests/lookup-late-answer-busy.test.ts` · `layout-check` (របារ · ផ្ទាំង ៣២០ · ៤១២) · harness `money-cookie-blob.js` (`emu/money-multidevice-emu-test` · `supabase-money-multishop-test`)។ សកម្មភាពដោយដៃ ៖ Function ZTO deploy ជាមួយ site ZoeW ពេល merge (គ្មាន env ថ្មី) · គ្មាន rules · គ្មាន SQL។ ការកំណត់ `autoSubmit` ដែលរក្សាទុករួចលើឧបករណ៍ មិនប៉ះពាល់ជួរទេ។
 
 ### ZoeW [2.50.235] — 2026-11-29 · 🔁 ZTO ៖ កញ្ចប់បិទដែល ZTO ឆ្លើយ «មិនច្បាស់» ពិនិត្យម្តងទៀតម៉ោងម្តង (A581) · Palm ៖ ធុងសំរាម «ត្រឡប់» ៨ ថ្ងៃបាន 🔒 (A582)
 
@@ -2400,6 +2436,30 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-03 · Sentry 1N/1Q ៖ purge ឆ្លងកាត់ logout បិទការសរសេរ (A586) · `websocket-driver` GHSA (A587) · CI PR #447 (A588)
+
+- **A586 · Sentry `JAVASCRIPT-REACT-1N` (regressed) + `JAVASCRIPT-REACT-1Q`** (zoew@2.50.235 · iPhone iOS 18.7 · Supabase · trace ដដែល)៖ breadcrumbs + edge logs ៖ `zoe_purge_execute_v1` 200 ចុងក្រោយ 03:14:39 UTC ➜ App ចូល background ១ ម៉ោង ៤៨ នាទី ពេល purge បន្ទាប់កំពុងផ្ញើ ➜ 05:02:01 fetch ធ្លាក់ (edge logs ៖ មិនដែលដល់ server) ➜ 05:02:02 `/auth/v1/logout` 204 ➜ login 05:02:04 ➜ `zoe_now` 05:02:05.208 ➜ 1N 24 ms ក្រោយ (មុន `zoe_pull_delta` ដំបូង 05:02:06) ➜ 05:02:07 `zoe_purge_status_v1` ➜ គ្មាន execute ➜ 05:02:57 បិទកញ្ចប់ក្រោយ ZTO Sign ជោគជ័យ ➜ `write_recovery_pending` (1Q)។ មូលហេតុ ២ ៖ (១) `resetForSignOut()` កំណត់ `serverTenant = null` ដែលត្រឡប់មកតែពីការទាញលើកដំបូង ប៉ុន្តែ loop ផ្ញើរបស់ការសរសេរដែលនៅរស់មិនរង់ចាំ `ready` (មានតែការសរសេរថ្មីរង់ចាំក្នុង `waitForWriteRecovery()`) ➜ `purgeRpc()` លើក `SbRpcError('purge context changed')` (ការពិនិត្យក្នុងឧបករណ៍ គ្មានអ្វីផ្ញើ) ➜ `holdUnknown()` (ជួរ `unresolved` · blocked · Sentry money)។ (២) `resetForSignOut()` ដាក់ជួរដែលអាចផ្ញើរួចជា `cancelled` ៖ protocol 2 ចាត់ `cancelled` ដូច `sent` តែ purge ទទួលតែ `purge-queued` · `sent` ➜ ទោះគ្មាន (១) replay ក៏ត្រូវបដិសេធ «purge journal changed» ហើយ recovery ក្រោយ reload រាប់ blocked។ Event 2026-11-29 (2.50.234) ៖ `zoe_write_v2` កំពុងផ្ញើពេល background ១៥ នាទី ➜ 401 · logout ➜ login ➜ 1N ភ្លាម — លំនាំដូចគ្នា តែការពិនិត្យដែលបដិសេធមិនទាន់បញ្ជាក់ (edge logs ហួសការរក្សាទុក) ➜ ការរង់ចាំ `ready` គ្របការសរសេរគ្រប់ប្រភេទ។ កែ ៖ `waitForSessionView()` ក្នុង loop ផ្ញើ (`!ready` ➜ រង់ចាំ ហើយពិនិត្យ scope ម្ដងទៀត) · `cancelled` ដូច `sent` សម្រាប់ purge ក្នុង `purgeRpc()` និង recovery។ អ្នកយាម `tools/audit-tools/zoew/tests/supabase-purge-relogin.test.ts` ៖ tree មុនកែ ២ ធ្លាក់ (ផ្លូវផ្ទាល់ ៖ `WRITE_RECOVERY_PENDING:unknown` · blocked 1 · Sentry 1 · ការសរសេរបន្ទាប់ធ្លាក់ — ដូច production; restart `cancelled` ៖ blocked 1) · control ៤ (status applied ➜ គ្មាន execute · ហួស `SB_OP_REPLAY_SAFE_MS` ➜ HOLD · `unresolved` ➜ HOLD · គណនីផ្សេង ➜ មិនផ្ញើ ជួរដើមនៅ)។ Mutation ៖ ដកការរង់ចាំ ➜ ១ ក្រហម · ដក `cancelled` ផ្លូវផ្ទាល់ ➜ ២ ក្រហម · ដក `cancelled` recovery ➜ ១ ក្រហម។ Supabase vitest ៥២ ឯកសារ + ៦ ពាក់ព័ន្ធ ៖ 887 ឆ្លង។ ⚠️ មិនបានវាស់ ៖ iPhone ពិត · Firebase (ផ្លូវ native write recovery មិនប្រែ) · ជួរ `unresolved` ដែលជាប់រួចមិនដោះស្វ័យប្រវត្តិ (PIN «លុបការសរសេររង់ចាំ»)។
+- **A588 · CI PR #447 ធ្លាក់ ៥ ផ្នែក (ការថយក្រោយពី 2.50.236–237 ដែលតេស្តផ្ដោតមិនឃើញ)**៖ (១) `output-label-settlement.test.tsx:147` ៖ 2.50.237 បើក modal ស្លាកពេលតម្រងមានការកែតម្លៃមិនទាន់ចប់ (សម្រាប់ស្កេន) តែអ្នកយាមលុយនេះទាមទារ «គ្មាន modal» ➜ មិនកែអ្នកយាម · ត្រឡប់ឥរិយាបថ main (តម្រង + ជួរមួយបដិសេធ) · តម្រងទទេនៅបើក · ការកែដែលចាប់ផ្ដើមក្រោយ modal បើក ➜ ស្កេន Barcode នោះបដិសេធ (`label-scan-print.test.tsx`)។ (២) `connection-recovery-test` 8 FAIL (+ `static-checker-contracts` ដែលរត់វា) ៖ `ReferenceError: resetScanQueue is not defined` ក្នុង sandbox ➜ stub ដូច `setup-link-logout-test` ➜ 257/0។ (៣) `scan-remove-mode-test` ៖ regex ចាក់សោ signature `triggerScanAction(barcode, report)` ➜ ទទួល `manual` ជាជម្រើស ➜ 79/79។ (៤) `item-money-integrity-test` ៖ `runLookup` សរសេរ `.cod`/`.dod` លើជួរ «📥» ➜ ប្តូរឈ្មោះ `runScanQueueLookup` + allowlist មានហេតុផល ➜ 52/52។ (៥) `payload-schema` ៖ `entry.note/state/retryMark/retryGap/from` ត្រូវចាត់ជា item ➜ `queuedRow` ➜ PASS។ (៦) CI លើ `fd6308c` ៖ `scanner-modal-queue.test.tsx:560` ធ្លាក់ម្ដង (cursor នៅ `hwScannerInput`) ➜ មូលហេតុ ៖ `lookupState.ztoWarmupAt` ឆ្លងពី test មុន ហើយ cooldown ៤ នាទីវាស់លើនាឡិកាក្លែងដែលចាប់ពីម៉ោងពិតរាល់ test ➜ ការកក់ ZTO (`OPTIONS`) ក្រោយ save ពេលខ្លះចេញ ពេលខ្លះមិនចេញ (តាមល្បឿនម៉ាស៊ីន) ហើយ stub `fetch` ដាក់វាក្នុងជួរ gate ដដែល ➜ `answer()` ដោះការកក់ជំនួស lookup ➜ ផលិតឡើងវិញជានិច្ចដោយកំណត់ `ztoWarmupAt = 0` ➜ កែ harness (មិនមែន App) ៖ reset `ztoWarmupAt`/`ztoWarmupInFlight` រាល់ `beforeEach` · stub ឆ្លើយ `OPTIONS` ភ្លាម · lookup ប៉ុណ្ណោះចូល gate · precondition `h.warmups > 0` ➜ 37/37 បីដង។ មេរៀន ៖ ការផ្លាស់ signature · ឈ្មោះអថេរ · ការ reset session ត្រូវ `rg` checker ដែលស្រង់ function ចេញ មុនបញ្ចប់ជុំ (ច្បាប់ Runbook ៖ CI គ្រប់ shard បៃតងទើបចប់)។
+- **Sentry ផ្សេងទៀត ៧ ថ្ងៃ**៖ `JAVASCRIPT-REACT-1P` «Pickup cleanup batch stalled» (2026-12-01 · iPhone · `zone: data`) ដូច 1M (A579) ៖ App ស្ងៀម ១ នាទីកន្លះមុន event · server idempotent ➜ មិនកែ។ `WebAssembly is not defined` ១៦ ៖ HeadlessChrome លើ deploy preview (លំនាំរំពឹងទុក)។
+- **A587 · `websocket-driver` ≤ 0.8.1 GHSA critical** (GHSA-c4gv-fww2-jp3r និង ៥ ទៀត)៖ CI «Firebase audit candidate SDK» (`npm audit --omit=dev --audit-level=high` លើ `business-audit-functions`) ធ្លាក់លើ PR #447 ខណៈ main ឆ្លងមុន advisory ចេញ។ ដំឡើង 0.8.3 (+ `websocket-extensions` 0.3.0) ក្នុង lockfile ២ ដោយ `npm update` (npm 11) · `faye-websocket` 0.11.4 ទទួល `>=0.5.1` · diff `faye-websocket` 0.11.4 ↔ 0.12.0 មានតែ `allowDrafts` និងការ parse URL ➜ round trip ពិត client ↔ server (text · binary · close 1000) ឆ្លង · `npm audit` business-audit ៖ 0 · ZoeW `--omit=dev` ៖ 0។ ⚠️ នៅសល់ (មិនបិទ CI · dev/CLI តែប៉ុណ្ណោះ) ៖ ZoeW dev (`eslint` · `typescript-eslint` · `tar` · `cross-spawn` · `ws` · `glob`/`minimatch`) និង `tools/firebase-provision` (`firebase-tools` ➜ `tar` · `cross-spawn` · `ws` · `archiver`); `npm audit fix` មិនដោះ `tar` ≤ 8.0.1 (ត្រូវ tar 8 ដែល `firebase-tools` · Netlify មិនទទួល) ហើយបន្ថយ `archiver` ➜ មិនយកក្នុងជុំនេះ។
+
+### 2026-12-03 · ស្កេនកញ្ចប់ ➜ បោះពុម្ពស្លាកលេខទូរស័ព្ទភ្លាម (A585)
+
+- **A585 · សំណើម្ចាស់គម្រោង**៖ «ថែមកន្លែងបោះពុម្ពស្លាក មានកន្លែងស្កេន កញ្ចប់ដើម្បីបោះពុម្ពលេខទូរស័ព្ទផង ងាយស្រួលស្កេនចេញលេខភ្លាម print ភ្លាម»។ ម្ចាស់ជ្រើស ៖ កន្លែងស្កេន = ក្នុងផ្ទាំងបោះពុម្ពស្លាក (ម៉ាស៊ីនស្កេន · វាយ · ថត 📷 · គ្មានកាមេរ៉ាផ្ទាល់) · Barcode មិនទាន់មានក្នុងប្រវត្តិ = រកក្នុងជួរ «📥» និង Lookup ហើយបោះពុម្ពជាមួយសម្គាល់ «មិនទាន់បញ្ចូលប្រវត្តិ»។
+- **ការរចនា**៖ ស្លាកជាការបង្ហាញ ➜ គ្មានការសរសេរ ledger · registry · ប្រវត្តិ ឬជួរ។ ការបោះពុម្ពប្រើផ្លូវដដែលនឹងការបោះពុម្ពតាមតម្រង (`#pdfExportPrintArea` · `beginPdfPrint()` · `afterprint` ➜ ការស្តារពេល `pointerdown`/`keydown` បន្ទាប់) ➜ ស្កេនបន្ទាប់ (keydown) ជម្រះទិដ្ឋភាពចាស់ មុនទិដ្ឋភាពថ្មីបោះពុម្ព។ ផ្ទាំង `.modal` មើលមិនឃើញក្នុង `@media print` ➜ មិនចាំបាច់បិទ។ ចម្លើយ Lookup ផ្ទៀង database + `authGeneration` ដែលចាប់នៅពេលស្កេន។ ម៉ាស៊ីនស្កេន ៖ `scannerHoldScope()` មិនទុកគ្រាប់សម្រាប់ផ្ទាំងនេះ ហើយ `scannerCaptureField()` ដឹកវាទៅ `labelScanInput` (focus នៅ checkbox/select ក៏ដោយ)។
+- **ការវាស់**៖ `tools/audit-tools/zoew/tests/label-scan-print.test.tsx` ១២ ៖ ការកែតម្លៃមិនទាន់ចប់ (តម្រងបើក សាររង់ចាំ · ជួរមួយបដិសេធ · ស្កេនមិនបោះពុម្ព) · ប្រវត្តិ (លេខខ្មែរ · អក្សរតូច · យករួច) ➜ បោះពុម្ពភ្លាម modal នៅបើក · ផ្ទៃបោះពុម្ពស្លាក ១ · ស្កេនពីរដង ➜ ម្តង · 🖨️ ម្តងទៀត · គ្មានលេខ/ធុងសំរាម ➜ មិនបោះពុម្ព · ជួរ «📥» ➜ ថ្ងៃនេះ · Lookup ⏳ ➜ បោះពុម្ព · រកមិនឃើញ/រវល់/គ្មានចម្លើយ · PIN ➜ បោះពុម្ព · ប្តូរ Session ➜ ទម្លាក់ · ផ្ទាំងបិទ ➜ មិនបោះពុម្ព · ម៉ាស៊ីនស្កេន Enter/Tab · 📷 · ខ្សែភ្ជាប់សកម្មភាព។ ការស៊ើបទិសផ្ទុយ ៖ ដក `labelPrintModal` ពី `scannerHoldScope()` ➜ តេស្តម៉ាស៊ីនស្កេនធ្លាក់ · ដកការផ្ទៀង Session ➜ តេស្តប្តូរ Session ធ្លាក់។ `dark-theme` ចាប់ `background` លើ input ក្នុងទម្រង់ស្កេនដែលចាញ់ច្បាប់ងងឹត ➜ ដកចេញ (input ប្រើពណ៌ modal ដដែល)។ `pin-prompt-test` (measure tree) ៖ ឈ្មោះសារ PIN `lookupUnlock` បម្រើគោលដៅ ៣ (Lookup ផ្ទាំងបំពេញ · ជួរ «📥» ពី 2.50.236 · ស្កេនបោះពុម្ព) ➜ ច្បាប់ «ឈ្មោះសារមួយ គោលដៅមួយ» ធ្លាក់ ➜ `scanQueueUnlock` · `labelScanUnlock` + គោលដៅមានឈ្មោះ `resumeLabelScanAfterUnlock()` (មិនមែន closure)។ `setup-link-logout-test` ៖ sandbox របស់ `clearSensitiveModalFields()` ខ្វះ stub `resetScanQueue` (2.50.236) ➜ ការចាកចេញ throw ក្នុង checker ➜ បន្ថែម stub `resetScanQueue` · `resetLabelScan` ➜ ១០០/១០០។ ជួរ «📥» នៃ 2.50.236 រំលង checker ទាំង ២ នេះ (មិនបានរត់ក្នុងជុំនោះ)។
+- **ព្រំដែន**៖ ម៉ាស៊ីនបោះពុម្ពស្លាកពិត · iPhone PWA · APK មិនបានវាស់ក្នុង session នេះ។ iPhone Safari អាចសួរ «អនុញ្ញាតបោះពុម្ព?» ពេល `window.print()` ក្រោយចម្លើយ Lookup ឬរូបភាព (មិនមែនក្នុងការចុច/Enter ផ្ទាល់)។ ស្លាក NIIMBOT ៖ ប្រើ 🖼️ ក្នុងបញ្ជី (ការបោះពុម្ពភ្លាមបើកផ្ទាំងបោះពុម្ពប្រព័ន្ធ)។
+
+### 2026-12-03 · ស្កេនចូលជួរ «📥» ពេលភ្ជាប់ Lookup (A583) · ជួររបស់គណនីមួយលុបជួរគណនីផ្សេងលើឧបករណ៍ដដែល (A584)
+
+- **A583 · សំណើម្ចាស់គម្រោង**៖ «ពេលមាន API Lookup សូមអោយចូលទិន្នន័យភ្លាមៗជាជួរ queue មិនបាច់លោត modal … ចុចប៉ូតុងបញ្ចូល នោះទិន្នន័យនិងចូលក្នុង list ប្រវត្តិភ្លាមដូចទាញបញ្ជី … កញ្ចប់ណារកមិនឃើញក្នុង Lookup សូមដាក់ដោយលែក … ស្កេនបញ្ចូលដោយ ZoeW ខ្លួនឯងវាប្រើម៉ោងខ្លួនឯង … អោយមានប្រភព VN/CN … រក្សាការបញ្ចូលដោយទាញបញ្ជីមានការផ្ទៀងផ្ទាត់ដូចដើម»។ ម្ចាស់ជ្រើស ៖ រកមិនឃើញ = ផ្នែកដាច់ដោយឡែក (✏️ · 🔄) · UI = របារតូច + ផ្ទាំងលម្អិត · ប្រភព = ZTO តែប៉ុណ្ណោះ · កុងតាក់ = ចូលជួរជានិច្ច (ដក `autoSubmit`)។
+- **ការរចនា**៖ ការស្កេនផ្ទាល់មិនមានម៉ោង ZTO ឬ Sign ត្រូវផ្ទៀង ➜ ជួរមិនប្រើ verdict · born-closed · ម៉ោងស្កេន ZTO នៃការទាញបញ្ជីទេ ៖ ម៉ោង = ពេលចុច «បញ្ចូល» (`getServerNow()` តាម `preparePendingScan()`) · កញ្ចប់ចូលបើក · Locker `N/A`។ លុយ និង Barcode ស្ទួនការពារដូចការស្កេនដោយដៃ ៖ ជួរនីមួយៗមានភស្តុតាង v2 ផ្ទាល់ខ្លួន (`SCAN_QUEUE_MODE`) និង claim registry ពិត; ចម្លើយមិនច្បាស់ ➜ ភស្តុតាង HOLD (`warnPendingScans()`) មិនផ្ញើម្តងទៀតពីជួរ។ Supabase ផ្ញើជាក្រុម ៨ (`commitScanBatchOnServer()` · RPC `zoe_scan_commit_v2` ដែលមានស្រាប់) ➜ គ្មាន SQL ថ្មី។ ប្រភព ៖ Cookie `/detail` មាន `recSite`/`customerCodeDesc` នៅក្នុង record ដដែល ➜ `LIST_ORIGIN_PATHS`; Palm `billInfoQuery` មិនមានប្រភព ➜ `origin=1` អាន `queryTrackInfo` ព្រមគ្នា (មិនបន្ថែមពេលរង់ចាំ ពេល `recSite` មាន) ហើយយកដូច `palmOrigin()` នៃបញ្ជី។ Sheet ➜ គ្មានប្រភព (ម្ចាស់ជ្រើស «ZTO តែប៉ុណ្ណោះ»)។
+- **ការវាស់**៖ `tools/audit-tools/zoew/tests/scan-queue.test.tsx` ១៦ (Function ZTO Cookie ពិត + SDK ក្នុងអង្គចងចាំ) ៖ រកឃើញ + ប្រភព ➜ បញ្ចូល ➜ ប្រវត្តិ · registry v2 · ចំណូល · `origins` · ចុចពីរដង ➜ បញ្ចូលម្តង · registry `taken` ➜ ♻️ · រកមិនឃើញ/គ្មានលេខ/លើសពិដាន ➜ ⚠️ · ✏️ · 🔄 · ✕ · ស្ទួន/មានរួច/ពេញ · «📋 បញ្ចូលច្រើន» · Lookup បិទ ➜ ផ្ទាំង · ជំហានសាកម្តងទៀត ➜ failed · ក្រៅបណ្ដាញរង់ចាំ · PIN ➜ សួរម្តង ➜ បន្ត · ប្តូរគណនី/ហាង · ប្តូរ session ពេលបញ្ចូល ➜ គ្មានការសរសេរ · Palm `origin=1`។ `session-switch-fuzz` បន្ថែមការបញ្ចូលជួរ (Firebase · Supabase) ➜ ចម្លើយទី k យឺតឆ្លងហាង ➜ ០ ការសរសេរ។ តេស្តដែលពឹង «Lookup + ផ្ទាំងបំពេញ» (`scanner-modal-queue` · `lookup-late-answer-busy`) ឥឡូវដើរផ្លូវ `triggerScanAction(code, report)` ដែលនៅសល់ (ការរត់ «📋 បញ្ចូលច្រើន» ដែលចាប់ផ្តើមមុនបើក Lookup) · `zto-placeholder-phone` · `lookup-list-lifecycle` ដើរតាមជួរ។
+- **A584 · ជួរមួយលើឧបករណ៍ (រកឃើញក្នុងការកែនេះ)**៖ កំណែដំបូងរក្សាជួរតែមួយ (`{shop, uid, codes}`) ➜ គណនី B ចូលលើទូរស័ព្ទដដែល ហើយស្កេន ➜ ជួររបស់ A ត្រូវជាន់ ➜ A ចូលវិញ ជួរបាត់។ តេស្ត «ប្តូរគណនី ➜ ត្រឡប់ ➜ ជួរ A មកវិញ» ធ្លាក់លើកូដនោះ។ ការកែ ៖ ទម្រង់ v2 `{v: 2, queues: [{shop, uid, codes}]}` ≤ `SCAN_QUEUE_OWNERS_MAX` ម្ចាស់ (ថ្មីមុន) ➜ គណនីនីមួយៗរក្សាជួររបស់ខ្លួន ហើយមិនឃើញជួរគណនីផ្សេង។
+- **Checker ក្នុង measure tree**៖ `function-surface-test` (`persist` · `publish` ស្ទួនឈ្មោះ module ផ្សេង ➜ `persistScanQueue` · `publishScanQueue` · export មិនប្រើ `scanQueueImportCount` ដកចេញ) · `state-hygiene` (ឈ្មោះស្ទួនដដែល) · `clock-hygiene` (`scheduleScanQueueRetry()` ត្រាពេល local វាស់តាម `elapsedSince()` ➜ ធាតុមានហេតុផល) · build-audit បដិសេធ `const db = firebaseState.db` ➜ `runDb` · `runAuth` · `runSdk`។
+- **ប្លង់ក្នុង Chromium (រកឃើញក្នុងការកែនេះ)**៖ ផ្ទាំង `scanQueueModal` ៣០ ជួរ ទទឹង ៣២០ ៖ grid ដំបូង (ប៊ូតុងកាន់ជួរឈរទី ២ ពេញកម្ពស់) គាប Barcode ១៥ តួឲ្យបំបែក ២ បន្ទាត់ ហើយសារ «⚠️ រកមិនឃើញ» ៥–៦ បន្ទាត់ក្នុងជួរឈរតូច ➜ ជួរ flex បត់ ៖ ប៊ូតុងក្បែរ Barcode ពេលគ្រប់ · ចុះបន្ទាត់ថ្មីពេលមិនគ្រប់ · លេខទូរស័ព្ទ/COD/DOD និងសារពេញទទឹង។ អ្នកយាម `layout-check` (`scanQueueLayout()` ៖ របារ និងផ្ទាំង ៣២០ · ៤១២) ៖ ការស៊ើបទិសផ្ទុយលើ build CSS ដំបូង ➜ FAIL `info-narrow` គ្រប់ជួរ · CSS ថ្មី ➜ PASS។
+- **ព្រំដែន**៖ ZTO ពិត · ទូរស័ព្ទពិត · RTDB emulator · Postgres ពិតមិនបានរត់ក្នុង session នេះ ➜ CI ជាភស្តុតាង។ Argus `/detail` ពិតមិនទាន់ផ្ទៀងថាមាន `recSite` (Cookie អាចគ្មានប្រភព); ការរកឃើញពី cache ក្នុងឧបករណ៍ (Fast Mode · Barcode ដដែលក្នុង ១០ នាទី) មិនមានប្រភព; Sheet គ្មានប្រភព។
 
 ### 2026-11-29 · ZTO ៖ verdict «មិនច្បាស់» (`null`) របស់ barcode បិទ មិនដែលសួរម្តងទៀត · ពិនិត្យ ZTO Cookie/Palm (A581)
 
@@ -5908,7 +5968,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `comments` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `compensation-order` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ |
 | `concurrent-scan-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `connection-recovery-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `connection-recovery-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `connection-state-fuzz-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៧ |
 | `csp-enforced-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
 | `csp-lazy-resource-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -5997,7 +6057,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `modal-keyboard-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `module-runtime-scope-test` | ផ្នែក ២ | — |
 | `money-checker-truthfulness-test` | ផ្នែក ២ | — |
-| `money-cookie-blob` | ផ្នែក ២ | — |
+| `money-cookie-blob` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `money-core` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-guardian-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-multidevice-core` | ផ្នែក ២ | — |
@@ -6016,7 +6076,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `panel-motion-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `panel-snap-ownership-test` | — | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `partial-pickup-cleanup-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `payload-schema` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
+| `payload-schema` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
 | `perf-check` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `periodic-network-guard-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `phone-search-swipe-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -6047,7 +6107,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `scan-engine-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `scan-month-fixture-date-test` | ផ្នែក ២ | — |
 | `scan-month-orchestration-test` | ផ្នែក ២ | — |
-| `scan-remove-mode-test` | ផ្នែក ២ | ផ្នែក ១ |
+| `scan-remove-mode-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ |
 | `sdk-offline-boot-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-surface` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `secret-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -6232,7 +6292,8 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/keygen-setup-link-output.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/keygen-supabase-code-output.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/label-image.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/label-print.test.tsx` | ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/label-print.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/label-scan-print.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/late-commit-stale-session.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/layout-react-node-ownership.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ledger-late-session-notice.test.ts` | ផ្នែក ២ | — |
@@ -6263,8 +6324,8 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/lookup-freshness-vm.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/lookup-import-race.test.ts` | ផ្នែក ១ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-key-restore-idb.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/lookup-late-answer-busy.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/lookup-list-lifecycle.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/lookup-late-answer-busy.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/lookup-list-lifecycle.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/lookup-modes-money.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/lookup-plain-header-gone.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/manual-adjust-number-browser.test.ts` | ផ្នែក ១ | — |
@@ -6306,6 +6367,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/notify-removed-seen-live.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/notify-update-check.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/orientation-lock.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/output-label-settlement.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | ផ្នែក ១ | — |
@@ -6381,11 +6443,12 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/scan-month-coordination.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-price-admission.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/scan-qr.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-save-unknown.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/sdk-audit-clock-fixture.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/search-glide-hold.test.ts` | — | ផ្នែក ៨ |
@@ -6436,6 +6499,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/supabase-poll-starvation.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-probe-session-cleanup.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-pull-paging.test.ts` | — | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/supabase-purge-relogin.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-realtime-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-realtime-ws.test.ts` | — | ផ្នែក ៧ |
@@ -6516,7 +6580,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/zto-palm-sign-server.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-palm-sign.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-partial-customer-real-close.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/zto-placeholder-phone.test.tsx` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-placeholder-phone.test.tsx` | ផ្នែក ១ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-read-sharing.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-receipt-photo-readback.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-recheck-bar-first.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |

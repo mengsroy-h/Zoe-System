@@ -1,8 +1,9 @@
-import { fieldChecked, fieldValue, setFieldChecked, setFieldValue } from '../app/refs';
+import { fieldChecked, fieldValue, focusField, setFieldChecked, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { LABEL_PRINT_OPTIONS_KEY } from '../core/storage-keys';
 import { STATS_DAILY_VIEW_KEYS } from '../core/text';
+import { isMobileDevice } from '../core/timezone';
 import { viewState } from '../core/view-state';
 import { emptyViewMessage } from '../services/db-listeners';
 import { rowOperationActive } from '../services/row-operation-lock';
@@ -52,7 +53,8 @@ export const LABEL_NO_PHONE_TEXT = '—';
 export const LABEL_PREVIEW_MAX = 6;
 export const LABEL_LAYOUTS: readonly LabelLayout[] = ['50x30', '40x30', '60x40', 'single', 'a4-3', 'a4-2'];
 export const DEFAULT_LABEL_OPTIONS: LabelOptions = { layout: '50x30', money: true, locker: true, date: true, openOnly: true };
-const LABEL_PRICE_PENDING_TEXT = '⏳ ការកែតម្លៃមិនទាន់ផ្ទៀងបញ្ចប់ — សូមរង់ចាំមុនបោះពុម្ព ឬរក្សាទុកស្លាក។';
+export const LABEL_SCOPE_EMPTY_TEXT = 'គ្មានកញ្ចប់ក្នុងតម្រងនេះ — ស្កេន Barcode ខាងលើ ដើម្បីបោះពុម្ពម្ដងមួយស្លាក';
+export const LABEL_PRICE_PENDING_TEXT = '⏳ ការកែតម្លៃមិនទាន់ផ្ទៀងបញ្ចប់ — សូមរង់ចាំមុនបោះពុម្ព ឬរក្សាទុកស្លាក។';
 
 let labelPrintScope: LabelPrintScope | null = null;
 
@@ -125,7 +127,7 @@ function labelScopeItems(scope: LabelPrintScope | null) {
     return filteredHistoryItems();
 }
 
-function labelPricesAreSettled(items) {
+export function labelPricesAreSettled(items) {
     return !(Array.isArray(items) ? items : []).some((item) => item?.pricePending != null && rowOperationActive(item));
 }
 
@@ -166,14 +168,16 @@ export function updateLabelPrintPreview() {
     viewState.labelPrintPreview = preview;
     viewState.labelPrintSummary = !settled ? LABEL_PRICE_PENDING_TEXT : rows.length
         ? 'ស្លាក ' + rows.length + ' · អតិថិជន ' + preview.customers + (rows.length > LABEL_PREVIEW_MAX ? ' · បង្ហាញគំរូ ' + LABEL_PREVIEW_MAX + ' ដំបូង' : '')
-        : (options.openOnly ? 'គ្មានកញ្ចប់ដែលមិនទាន់យកក្នុងវិសាលភាពនេះ — បិទ «បង្ហាញតែកញ្ចប់មិនទាន់យក» ដើម្បីបោះពុម្ពទាំងអស់' : 'គ្មានកញ្ចប់ក្នុងវិសាលភាពនេះ');
+        : (options.openOnly && buildLabelRows(items).length
+            ? 'គ្មានកញ្ចប់ដែលមិនទាន់យកក្នុងវិសាលភាពនេះ — បិទ «បង្ហាញតែកញ្ចប់មិនទាន់យក» ដើម្បីបោះពុម្ពទាំងអស់'
+            : emptyViewMessage(STATS_DAILY_VIEW_KEYS, LABEL_SCOPE_EMPTY_TEXT));
     return preview;
 }
 
 export function openLabelPrintModal(scope: LabelPrintScope) {
     const items = labelScopeItems(scope);
     if (!labelPricesAreSettled(items)) { showToast(LABEL_PRICE_PENDING_TEXT); return false; }
-    if (!items.length || !buildLabelRows(items).length) {
+    if (scope.kind === 'item' && (!items.length || !buildLabelRows(items).length)) {
         showToast(emptyViewMessage(STATS_DAILY_VIEW_KEYS, '⚠️ គ្មានកញ្ចប់សម្រាប់បោះពុម្ពស្លាកទេ!'));
         return false;
     }
@@ -182,6 +186,7 @@ export function openLabelPrintModal(scope: LabelPrintScope) {
     applyLabelOptionsToFields(loadLabelOptions());
     updateLabelPrintPreview();
     openModalHelper('labelPrintModal');
+    if (!isMobileDevice()) focusField('labelScanInput');
     return true;
 }
 
@@ -245,7 +250,10 @@ export function saveLabelImagesFromModal() {
         showToast('⚠️ ស្លាក ' + rows.length + ' ច្រើនពេក (រូបភាព ≤ ' + LABEL_IMAGE_MAX + ' ក្នុងមួយដង) — ជ្រើសថ្ងៃក្នុងតម្រង ឬបោះពុម្ពតាមជួរ');
         return false;
     }
-    const files = labelImageFiles(rows, options);
+    return shareLabelImages(labelImageFiles(rows, options));
+}
+
+export function shareLabelImages(files: Array<{ name: string; dataUrl: string }>) {
     if (!files.length) {
         showToast('❌ បង្កើតរូបភាពស្លាកមិនបាន — សូមផ្ទៀង Barcode និងជ្រើសទំហំស្លាកធំជាងនេះ។');
         return false;

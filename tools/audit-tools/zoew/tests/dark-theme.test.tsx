@@ -214,7 +214,7 @@ const KEEP_PATTERNS: [RegExp, string][] = [
     [/^(\.hardware-scanner-box|#video-container|\.zoom-slider-wrap) :focus-visible$/, 'ខ្សែ focus ពណ៌សលើផ្ទៃងងឹត (ប្រអប់ស្កេន · កាមេរ៉ា)'],
     [/^\.brand-logo$|^\.boot-splash-logo$/, 'Logo ក្រហមរបស់ហាង ៖ អត្តសញ្ញាណម៉ាក មិនប្តូរ'],
     [/^\.ptr-indicator\.ready \.ptr-spinner$/, 'spinner សលើរង្វង់ក្រហម (PTR)'],
-    [/^\.(mode-remove-btn\.active|locker-cell\.current|locker-custom-row button|trash-restore-btn|trash-purge-btn|si-step|si-btn-danger|date-filter-btn\.active|btn-submit-barcode|search-box button|file-upload-btn|call-btn|fix-phone-btn|btn-toggle-bc-close|batch-scan-stop|drawer-toggle\.is-on \.drawer-toggle-state)$|^#permission-box button$/,
+    [/^\.(mode-remove-btn\.active|locker-cell\.current|locker-custom-row button|trash-restore-btn|trash-purge-btn|si-step|si-btn-danger|date-filter-btn\.active|btn-submit-barcode|search-box button|file-upload-btn|call-btn|fix-phone-btn|btn-toggle-bc-close|batch-scan-stop|scan-queue-go|scan-queue-open|drawer-toggle\.is-on \.drawer-toggle-state)$|^#permission-box button$/,
         'អក្សរសលើប៊ូតុងពណ៌ ៖ fill ងងឹតនៅ ≥ 4.5 (វាស់ក្នុងតេស្តកម្រិតពន្លឺ)'],
     [/^\.(close-btn|btn-toggle-bc-close)\.(is-close-action|is-reopen-action|is-signed-lock)$|^\.trash-restore-btn\.is-zto-final$/, 'អក្សរសលើប៊ូតុង បិទ/បើក/សោ'],
     [/^\.(app-update-refresh|app-update-dismiss|app-lock-submit|toast-success|toast-warn|toast-error|notify-refresh-btn|notify-new-tag|nav-bell-badge|app-crash-reload)$/, 'អក្សរសលើប៊ូតុង/ស្លាកពណ៌'],

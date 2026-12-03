@@ -4,7 +4,8 @@
  * ⛔ ច្បាប់ ៖ ស្លាកមួយក្នុងមួយ Barcode (`buildLabelRows`) ៖ លេខទូរស័ព្ទ (គ្មានលេខ ➜ «—») · Code 128 (SVG ពី `code128Bars`) · លេខ Barcode · «COD $x · DOD $y» (តែ > 0) ·
  *    ថ្ងៃ/ខែ ពី `scanDate` · Locker (N/A ➜ គ្មាន) · ធាតុចាស់គ្មាន `barcodes` ➜ ១ · `openOnly` ➜ រំលង Barcode `isClosed`។ ម៉ឺនុយ (...) ➜ `openLabelPrintModal(scope)` ➜
  *    `labelPrintModal` (ប្លង់ `a4-3`/`a4-2`/`single` · កុងតាក់ តម្លៃ/ថ្ងៃ/Locker/តែមិនទាន់យក · រក្សាទុកក្នុង `zoew_label_print_v1` · preview ≤ `LABEL_PREVIEW_MAX`) ➜
- *    «🖨️ បោះពុម្ព» ➜ `pdfExportView { kind: 'labels', options }` ➜ `#pdfExportPrintArea` ➜ `beginPdfPrint()` · ទទេ ➜ toast តាម `emptyViewMessage` · logout ➜ `resetLabelPrint()`។
+ *    «🖨️ បោះពុម្ព» ➜ `pdfExportView { kind: 'labels', options }` ➜ `#pdfExportPrintArea` ➜ `beginPdfPrint()` · វិសាលភាពជួរទទេ ➜ toast តាម `emptyViewMessage` · តម្រងទទេ ➜ modal នៅតែបើក (ស្កេនបោះពុម្ព ៖ `label-scan-print.test.tsx`) សង្ខេបតាម `emptyViewMessage` ·
+ *    logout ➜ `resetLabelPrint()`។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -21,7 +22,7 @@ import { DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths,
 import { LABEL_PRINT_OPTIONS_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { MODAL_IDS, modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { armPdfExportRestore, restoreAfterPdfExport } from '../../../../ZoeW/src/features/export';
-import { buildLabelRows, DEFAULT_LABEL_OPTIONS, LABEL_LAYOUTS, LABEL_PREVIEW_MAX, labelDateOf, labelMoneyText, loadLabelOptions, openLabelPrintModal, printLabelsFromModal, resetLabelPrint, updateLabelPrintPreview } from '../../../../ZoeW/src/features/label-print';
+import { buildLabelRows, DEFAULT_LABEL_OPTIONS, LABEL_LAYOUTS, LABEL_PREVIEW_MAX, LABEL_SCOPE_EMPTY_TEXT, labelDateOf, labelMoneyText, loadLabelOptions, openLabelPrintModal, printLabelsFromModal, resetLabelPrint, updateLabelPrintPreview } from '../../../../ZoeW/src/features/label-print';
 import { ACTION_NAMES } from '../../../../ZoeW/src/core/action-registry';
 import { moreMenuPrintItemLabels, moreMenuPrintLabels } from '../../../../ZoeW/src/ui/more-menu';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
@@ -188,15 +189,20 @@ describe('ស្លាកកញ្ចប់ ៖ modal ➜ preview ➜ បោះ�
         expect(toasts[toasts.length - 1]).toContain('គ្មានកញ្ចប់');
     });
 
-    it('តម្រងទទេ ➜ toast គ្មាន modal · view stale ➜ សារវាស់មិនបាន · ក្នុង modal openOnly ទាំងអស់យករួច ➜ សង្ខេបណែនាំ · ប៊ូតុងបិទ · logout ➜ resetLabelPrint', () => {
+    it('⛔ តម្រងទទេ ➜ modal នៅតែបើក (ស្កេនបោះពុម្ព) · សង្ខេបប្រាប់ទទេ · ប៊ូតុងបោះពុម្ពបិទ · view stale ➜ សារវាស់មិនបាន · openOnly ទាំងអស់យករួច ➜ សង្ខេបណែនាំ · logout ➜ resetLabelPrint', () => {
         uiState.currentFilterMode = 'custom';
         uiState.customFilterDate = '2020-01-01';
-        expect(openLabelPrintModal({ kind: 'filter' })).toBe(false);
+        step(() => { expect(openLabelPrintModal({ kind: 'filter' })).toBe(true); });
+        expect(modalIsOpen('labelPrintModal')).toBe(true);
         expect(printed.length).toBe(0);
-        expect(toasts[toasts.length - 1]).toContain('គ្មានកញ្ចប់');
+        expect(viewState.labelPrintSummary).toBe(LABEL_SCOPE_EMPTY_TEXT);
+        expect((document.querySelector('#labelPrintModal .btn-confirm') as HTMLButtonElement).disabled).toBe(true);
+        expect(field('labelScanInput')).toBeTruthy();
+        step(() => closeModal('labelPrintModal'));
         dbListenerPendingPaths.add(DB_LISTENER_KEY_HISTORY);
-        expect(openLabelPrintModal({ kind: 'filter' })).toBe(false);
-        expect(toasts[toasts.length - 1]).toBe(VIEW_NOT_MEASURABLE_NOTICE);
+        step(() => { expect(openLabelPrintModal({ kind: 'filter' })).toBe(true); });
+        expect(viewState.labelPrintSummary).toBe(VIEW_NOT_MEASURABLE_NOTICE);
+        step(() => closeModal('labelPrintModal'));
         dbListenerPendingPaths.clear();
         uiState.currentFilterMode = 'all';
         dataState.scanHistory = [item('C1', '0961111111', '2026-10-15', [{ code: 'CLOSED1', isClosed: true }])];

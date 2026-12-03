@@ -6,6 +6,7 @@ import { sessionUserActionAllowed } from '../core/session-verification';
 import { viewState } from '../core/view-state';
 import { isBarcodeAlreadyUsed } from '../domain/registry';
 import { triggerScanAction, type ScanConfirmationOutcome } from './scan-action';
+import { enqueueScannedBarcode, enqueueScannedBarcodes, scanQueueActive } from './scan-queue';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 
@@ -203,6 +204,10 @@ export function queueScannedCode(raw: string): boolean {
     }
     const run = batchRun;
     const open = Array.isArray(uiState.modalStack) ? uiState.modalStack : [];
+    if (!run && uiState.entryScanMode === 'parcel' && scanQueueActive()
+        && (!open.length || SCAN_FLOW_MODALS.indexOf(open[open.length - 1]) !== -1 || open[open.length - 1] === 'scanQueueModal')) {
+        return enqueueScannedBarcode(code);
+    }
     if (!run && open.length && !open.some((id) => SCAN_FLOW_MODALS.indexOf(id) !== -1)) {
         showToast(`⚠️ Barcode (${code}) មិនបានបញ្ចូល — បិទផ្ទាំងនេះ រួចស្កេនម្ដងទៀត។`);
         return false;
@@ -242,6 +247,15 @@ export function startBatchScan() {
     setFieldValue('batchBarcodeInput', '');
     viewState.batchScanCountText = '';
     closeModal('batchScanModal');
+    if (scanQueueActive()) {
+        const out = enqueueScannedBarcodes(codes);
+        const parts = ['📥 ចូលជួរ ' + out.added + ' Barcode'];
+        if (out.used) parts.push('មានក្នុងប្រព័ន្ធរួច ' + out.used);
+        if (out.queued) parts.push('នៅក្នុងជួររួច ' + out.queued);
+        if (out.full) parts.push('ជួរពេញ មិនបានចូល ' + out.full);
+        showToast(parts.join(' · ') + ' — Lookup កំពុងរក ➜ ចុច «📥 បញ្ចូល» ពេលរួចរាល់។');
+        return;
+    }
     beginRun(codes, false);
 }
 

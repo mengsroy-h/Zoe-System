@@ -25,6 +25,8 @@ import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/features/locker';
 import { assignLockerToEntry } from '../../../../ZoeW/src/features/locker-assign';
 import { activeRestoreClaims, cancelBlockedRestore, executePermanentDelete, executeRestoreItem } from '../../../../ZoeW/src/features/restore';
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
+import { enqueueScannedBarcodes, importScanQueue, resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
+import { lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
 import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../../../../ZoeW/src/features/session';
 import { activeClearHistoryClaims } from '../../../../ZoeW/src/ui/history-render';
 import { ZTO_TRASH_MODE_ACTIVE_MS, ZTO_TRASH_MODE_PATH, markZtoTrashMode, noteZtoTrashMode, pruneZtoTrashMode, resetZtoTrashMode, withdrawLeftZtoTrashModes, withdrawZtoTrashMode, ztoTrashModeDeviceKey } from '../../../../ZoeW/src/services/zto-trash-mode';
@@ -354,6 +356,8 @@ const SCENARIOS: Scenario[] = [
     { name: 'ស្កេនរក្សាទុក (addOrUpdateEntry)', run: () => addOrUpdateEntry('N1', '0960001111', 2, 0) },
     { name: 'ស្កេនរក្សាទុកតាម RPC Supabase (addOrUpdateEntry ➜ zoe_scan_commit_v1)', prepare: () => { (firebaseState.fb as any).__supabase = true; },
         run: () => addOrUpdateEntry('N4', '0960001111', 2, 0) },
+    { name: 'ជួរ «📥» បញ្ចូល (importScanQueue)', prepare: () => seedScanQueue(false), run: () => runScanQueueImport(['Q1', 'Q2']) },
+    { name: 'ជួរ «📥» បញ្ចូលតាម RPC Supabase (importScanQueue ➜ zoe_scan_commit_v1)', prepare: () => seedScanQueue(true), run: () => runScanQueueImport(['Q3', 'Q4']) },
     { name: 'សម្អាត «យករួច» ជាក្រុមតាម RPC Supabase (runServerPickupCleanup ➜ zoe_pickup_cleanup_v1)', prepare: () => { (firebaseState.fb as any).__supabase = true; },
         run: () => runServerPickupCleanup(dataState.scanHistory.filter((item: any) => item.id === ID3)) },
     { name: 'claim registry (claimBarcodeInRegistry)', run: () => claimBarcodeInRegistry('N2') },
@@ -456,6 +460,21 @@ const SCENARIOS: Scenario[] = [
     }
 ];
 
+function seedScanQueue(supabase: boolean) {
+    resetScanQueue();
+    if (supabase) (firebaseState.fb as any).__supabase = true;
+    appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, fastMode: true, url: 'https://lookup.example/api?barcode={barcode}',
+        phoneField: 'phone', codField: 'cod', dodField: 'dod' }));
+    lookupFastCache.clear();
+    for (const code of ['Q1', 'Q2', 'Q3', 'Q4']) lookupFastCache.set(code, { storedAt: Date.now(), row: { phone: '0960005555', cod: 3, dod: 1 } });
+}
+async function runScanQueueImport(codes: string[]) {
+    expect(enqueueScannedBarcodes(codes).added).toBe(codes.length);
+    for (let i = 0; i < 50 && scanQueueState.rows.some((row) => row.state !== 'found'); i++) await Promise.resolve();
+    expect(scanQueueState.rows.map((row) => row.state)).toEqual(codes.map(() => 'found'));
+    return importScanQueue();
+}
+
 async function drain() {
     for (let i = 0; i < 45; i++) await vi.advanceTimersByTimeAsync(2000);
 }
@@ -543,6 +562,22 @@ it('scenario RPC Supabase ពិតជាឆ្លងកាត់ zoe_scan_commi
     const holder = Object.values(lab.store[HISTORY]).find((row: any) => row.barcodes.some((b: any) => b.code === 'N4')) as any;
     expect(holder.id).not.toBe(ID1);
     expect(getAt(REGISTRY + '/N4')).toMatchObject({ v: 2, actorUid: 'u1' });
+}, 60000);
+
+it('scenario ជួរ «📥» បញ្ចូលពិតជាសរសេរ ៖ Firebase តាម claim + addOrUpdateEntry · Supabase ជាបាច់តែមួយ zoe_scan_commit_v1', async () => {
+    for (const [name, codes, batched] of [['ជួរ «📥» បញ្ចូល (importScanQueue)', ['Q1', 'Q2'], false], ['ជួរ «📥» បញ្ចូលតាម RPC Supabase', ['Q3', 'Q4'], true]] as const) {
+        resetBetweenRuns();
+        const scenario = SCENARIOS.find((entry) => entry.name.startsWith(name))!;
+        const baseline = await runScenario(scenario, Infinity);
+        if (batched) expect(baseline.writes).toBe(1);
+        else expect(baseline.writes).toBeGreaterThan(2);
+        for (const code of codes) {
+            expect(getAt(REGISTRY + '/' + code)).toMatchObject({ v: 2, actorUid: 'u1' });
+            const holder = Object.values(lab.store[HISTORY]).find((row: any) => row.barcodes.some((b: any) => b.code === code)) as any;
+            expect(holder).toMatchObject({ phone: '0960005555' });
+        }
+        expect(scanQueueState.rows).toEqual([]);
+    }
 }, 60000);
 
 it('scenario សម្អាត «យករួច» ជាក្រុមពិតជាឆ្លងកាត់ zoe_pickup_cleanup_v1 ៖ ការសរសេរ ១ · កញ្ចប់ចេញពីប្រវត្តិទៅធុងសំរាម', async () => {

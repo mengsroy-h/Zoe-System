@@ -56,7 +56,6 @@ function createRuntime(existing, key, encrypt, failStorage) {
     storage.set('zoew_lookup_api_config', JSON.stringify(existing));
     const elements = {
         lookupApiEnabledCheckbox: { checked: false },
-        lookupApiAutoSubmitCheckbox: { checked: false },
         lookupApiUrlInput: { value: '' },
         lookupApiHeaderNameInput: { value: 'Authorization' },
         lookupApiHeaderValueInput: { value: '' },

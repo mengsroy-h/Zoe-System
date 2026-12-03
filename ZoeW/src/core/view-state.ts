@@ -1,10 +1,10 @@
 import { createStore, registerStore } from './store';
-import type { LabelPrintPreview, LabelScanEntry } from '../ui/view-types';
+import type { PhoneViewEntry } from '../ui/view-types';
 
 export type ScanRemoveTextId = 'scanRemoveBarcodeText' | 'scanRemovePhoneText' | 'scanRemoveLockerText'
     | 'scanRemoveStateText' | 'scanRemoveCodText' | 'scanRemoveDodText';
 
-export type EntryMode = 'parcel' | 'locker' | 'remove';
+export type EntryMode = 'parcel' | 'locker' | 'remove' | 'phone';
 
 export type DataSummaryId = 'grandTotalCount' | 'todayTotalCount' | 'todayClosedCount' | 'todayPackagesPickedUpCount'
     | 'summaryCodDollar' | 'summaryCodRiel' | 'summaryDodDollar' | 'summaryDodRiel' | 'summaryTotalDollar' | 'summaryTotalRiel';
@@ -93,10 +93,7 @@ export interface ViewState {
     callMarkPhoneText: string;
     batchScanStatus: string;
     batchScanCountText: string;
-    labelPrintTitle: string;
-    labelPrintSummary: string;
-    labelPrintPreview: LabelPrintPreview | null;
-    labelScanRecent: LabelScanEntry[];
+    phoneViewRecent: PhoneViewEntry[];
     editModalBarcodeText: string;
     locationWarningText: string;
 
@@ -231,10 +228,7 @@ export const viewState = createStore<ViewState>('viewState', {
     callMarkPhoneText: '',
     batchScanStatus: '',
     batchScanCountText: '',
-    labelPrintTitle: '',
-    labelPrintSummary: '',
-    labelPrintPreview: null,
-    labelScanRecent: [],
+    phoneViewRecent: [],
     editModalBarcodeText: '',
     locationWarningText: '',
 

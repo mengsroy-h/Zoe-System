@@ -1651,6 +1651,9 @@
     "ZoeW/src/app/components/entry/LockerListTableBody.tsx": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/components/entry/PhoneViewCard.tsx": {
+      "policy": "zoew-react-ui"
+    },
     "ZoeW/src/app/components/health/HealthAdviceBox.tsx": {
       "policy": "zoew-react-ui"
     },
@@ -1712,9 +1715,6 @@
       "policy": "zoew-react-ui"
     },
     "ZoeW/src/app/components/modals/HealthCheckModal.tsx": {
-      "policy": "zoew-react-ui"
-    },
-    "ZoeW/src/app/components/modals/LabelPrintModal.tsx": {
       "policy": "zoew-react-ui"
     },
     "ZoeW/src/app/components/modals/LocationWarningModal.tsx": {
@@ -2077,15 +2077,6 @@
     "ZoeW/src/features/health-license-status.ts": {
       "policy": "zoew-app"
     },
-    "ZoeW/src/features/label-image.ts": {
-      "policy": "zoew-app"
-    },
-    "ZoeW/src/features/label-print.ts": {
-      "policy": "zoew-app"
-    },
-    "ZoeW/src/features/label-scan.ts": {
-      "policy": "zoew-app"
-    },
     "ZoeW/src/features/license.ts": {
       "policy": "zoew-app"
     },
@@ -2108,6 +2099,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/notifications.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/phone-view.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/palm-sign-outbox.ts": {
@@ -2761,15 +2755,6 @@
     "tools/audit-tools/zoew/tests/keygen-sb-lock-ownership-fixes.test.ts": {
       "policy": "zoew-self-verification"
     },
-    "tools/audit-tools/zoew/tests/label-image.test.tsx": {
-      "policy": "zoew-self-verification"
-    },
-    "tools/audit-tools/zoew/tests/label-print.test.tsx": {
-      "policy": "zoew-self-verification"
-    },
-    "tools/audit-tools/zoew/tests/label-scan-print.test.tsx": {
-      "policy": "zoew-self-verification"
-    },
     "tools/audit-tools/zoew/tests/late-commit-stale-session.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2977,12 +2962,6 @@
     "tools/audit-tools/zoew/tests/orientation-lock.test.ts": {
       "policy": "zoew-self-verification"
     },
-    "tools/audit-tools/zoew/tests/output-label-geometry.test.tsx": {
-      "policy": "zoew-self-verification"
-    },
-    "tools/audit-tools/zoew/tests/output-label-settlement.test.tsx": {
-      "policy": "zoew-self-verification"
-    },
     "tools/audit-tools/zoew/tests/output-monthly-settlement.test.tsx": {
       "policy": "zoew-self-verification"
     },
@@ -3029,6 +3008,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/phone-suggest-idle-scroll.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/phone-view-scan.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts": {

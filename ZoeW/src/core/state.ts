@@ -425,7 +425,7 @@ export const uiState = createStore<UiState>('uiState', {
     deletedSearchQuery: '',
     trashReasonFilter: '',
     activeLocker: safeStoreGet(appLocalStore, ACTIVE_LOCKER_KEY) || '',
-    entryScanMode: safeStoreGet(appLocalStore, ENTRY_SCAN_MODE_KEY) === 'locker' ? 'locker' : 'parcel',
+    entryScanMode: (['locker', 'phone'] as EntryMode[]).find((mode) => mode === safeStoreGet(appLocalStore, ENTRY_SCAN_MODE_KEY)) || 'parcel',
     lockerBarcodeIndex: {},
     pendingLockerCode: null,
     lockerAssignGeneration: 0,

@@ -1,6 +1,6 @@
 /**
  * ⛔ រាយការណ៍ម្ចាស់គម្រោង (វីដេអូ iPhone PWA · APK) ៖ «ពេលប្តូរ Paper size កន្លែង print បាត់ទិន្នន័យពី ZoeW ឃើញតែក្រដាស ស ទាំង iOS និង Android»។
- *    វីដេអូ ៖ ផ្ទាំងបោះពុម្ពបង្ហាញស្លាក (A4 · ៧ ទំព័រ / Letter · ៤៨ ទំព័រ) ➜ ប្តូរ A3 / ISO A5 ➜ «Page 1 of 1» ស។
+ *    វីដេអូ ៖ ផ្ទាំងបោះពុម្ពបង្ហាញទិន្នន័យ (A4 · ៧ ទំព័រ / Letter · ៤៨ ទំព័រ) ➜ ប្តូរ A3 / ISO A5 ➜ «Page 1 of 1» ស។
  * មូលហេតុ ៖ WebKit (iOS) និង WebView (Android) គូរទំព័រសម្រាប់បោះពុម្ពម្តងទៀតរាល់ពេលប្តូរក្រដាស ហើយផ្ញើ `beforeprint`/`afterprint` រាល់ការគូរ ·
  *    `afterprint` ដំបូង (ក្រោយ preview ទីមួយ ខណៈផ្ទាំងបោះពុម្ពនៅបើក) សម្អាត `pdfExportView` ➜ ការគូរបន្ទាប់ឃើញ `#pdfExportPrintArea` ទទេ។
  * ⛔ ច្បាប់ ៖ `afterprint` មិនសម្អាតភ្លាម · ទិដ្ឋភាពបោះពុម្ពនៅរហូតដល់អ្នកប្រើប៉ះ App វិញ (`pointerdown` · `keydown` លើ document) ·
@@ -16,19 +16,14 @@ import * as toastModule from '../../../../ZoeW/src/ui/toast';
 import { dataState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { LABEL_PRINT_OPTIONS_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { armPdfExportRestore, beginPdfPrint, exportDataAsPDF, restoreAfterPdfExport } from '../../../../ZoeW/src/features/export';
 import { PRINT_RETURNED_EVENT } from '../../../../ZoeW/src/platform/file-output';
-import { DEFAULT_LABEL_OPTIONS, openLabelPrintModal, printLabelsFromModal, resetLabelPrint } from '../../../../ZoeW/src/features/label-print';
-import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { PdfExportPrintArea } from '../../../../ZoeW/src/app/components/PdfExportPrintArea';
-import { LabelPrintModal } from '../../../../ZoeW/src/app/components/modals/LabelPrintModal';
 import { mount, step, unmount } from './native/react-harness';
 
 const item = (id: string, phone: string, codes: string[]) =>
     ({ id, phone, scanDate: '2026-10-15', time: '08:00:00 (2026-10-15)', locker: 'N/A', barcodes: codes.map((code) => ({ code, locker: 'N/A', cod: 2.5, dod: 0, isClosed: false })) });
 
-const labels = () => document.querySelectorAll('#pdfExportPrintArea .label').length;
 const tableRows = () => document.querySelectorAll('#pdfExportPrintArea tbody tr').length;
 const relayout = () => step(() => { window.dispatchEvent(new Event('beforeprint')); window.dispatchEvent(new Event('afterprint')); });
 const userTouch = () => step(() => document.dispatchEvent(new Event('pointerdown', { bubbles: true })));
@@ -38,7 +33,6 @@ beforeEach(() => {
     printed.length = 0;
     printResult.mockReset();
     vi.spyOn(toastModule, 'showToast').mockImplementation(() => 0);
-    try { localStorage.removeItem(LABEL_PRINT_OPTIONS_KEY); } catch {}
     dbListenerPendingPaths.clear();
     dbListenerFailedPaths.clear();
     uiState.currentFilterMode = 'all';
@@ -48,11 +42,11 @@ beforeEach(() => {
     uiState.modalDisplay = {};
     uiState.modalStack = [];
     dataState.scanHistory = [item('I1', '0960001234', ['77100000308751', '77100000841']), item('I2', '0960005678', ['77100000999'])];
-    mount(<><LabelPrintModal /><PdfExportPrintArea /></>);
+    mount(<PdfExportPrintArea />);
 });
 
 afterEach(() => {
-    step(() => { closeModal('labelPrintModal'); resetLabelPrint(); restoreAfterPdfExport(); });
+    step(() => { restoreAfterPdfExport(); });
     window.removeEventListener('afterprint', armPdfExportRestore);
     window.removeEventListener(PRINT_RETURNED_EVENT, restoreAfterPdfExport);
     vi.restoreAllMocks();
@@ -61,22 +55,20 @@ afterEach(() => {
 });
 
 describe('បោះពុម្ព ៖ ប្តូរក្រដាស (គូរម្តងទៀត) ➜ ទិន្នន័យនៅ', () => {
-    it('⛔ ស្លាក ៖ afterprint ក្រោយ preview ➜ នៅ · ប្តូរក្រដាស ៣ ដង ➜ ស្លាកនៅគ្រប់ដង · ប៉ះ App វិញ ➜ សម្អាត + ចំណងជើងដើម', () => {
-        step(() => openLabelPrintModal({ kind: 'filter' }));
-        step(() => { expect(printLabelsFromModal()).toBe(true); });
+    it('⛔ PDF ៖ afterprint ក្រោយ preview ➜ នៅ · ប្តូរក្រដាស ៣ ដង ➜ ជួរនៅគ្រប់ដង · ប៉ះ App វិញ ➜ សម្អាត + ចំណងជើងដើម', () => {
+        step(() => exportDataAsPDF());
         expect(printed.length).toBe(1);
-        expect(labels()).toBe(3);
-        expect(viewState.documentTitle).toMatch(/_labels$/);
+        expect(tableRows()).toBe(4);
+        expect(viewState.documentTitle).toBe(printed[0]);
         relayout();
-        expect(labels()).toBe(3);
+        expect(tableRows()).toBe(4);
         relayout();
         relayout();
-        const view = uiState.pdfExportView;
-        expect(view && 'kind' in view && view.kind).toBe('labels');
-        expect(labels()).toBe(3);
+        expect(uiState.pdfExportView && uiState.pdfExportView.rows.length).toBe(3);
+        expect(tableRows()).toBe(4);
         userTouch();
         expect(uiState.pdfExportView).toBeNull();
-        expect(labels()).toBe(0);
+        expect(tableRows()).toBe(0);
         expect(viewState.documentTitle).toBeNull();
         expect(uiState.pdfExportOriginalTitle).toBeNull();
     });
@@ -94,47 +86,44 @@ describe('បោះពុម្ព ៖ ប្តូរក្រដាស (គូ
     });
 
     it('ការប៉ះមុន afterprint (ប៊ូតុងដែលចាប់ផ្តើមបោះពុម្ព) មិនសម្អាត · ការបោះពុម្ពថ្មី ➜ ការរង់ចាំចាស់មិនសម្អាតថ្មីមុន afterprint របស់វា', () => {
-        step(() => openLabelPrintModal({ kind: 'filter' }));
-        step(() => { printLabelsFromModal(); });
+        step(() => exportDataAsPDF());
         userTouch();
         userKey();
-        expect(labels()).toBe(3);
+        expect(tableRows()).toBe(4);
         relayout();
-        expect(labels()).toBe(3);
+        expect(tableRows()).toBe(4);
         step(() => {
             const view = uiState.pdfExportView;
-            if (!view || !('kind' in view) || view.kind !== 'labels') throw new Error('ត្រូវមានទិដ្ឋភាពបោះពុម្ពស្លាក');
-            uiState.pdfExportView = { kind: 'labels', title: 'B', labels: view.labels.slice(0, 1), options: view.options };
+            if (!view) throw new Error('ត្រូវមានទិដ្ឋភាពបោះពុម្ព PDF');
+            uiState.pdfExportView = { ...view, title: 'B', rows: view.rows.slice(0, 1) };
             beginPdfPrint('B');
         });
-        expect(labels()).toBe(1);
+        expect(tableRows()).toBe(2);
         userTouch();
-        expect(labels()).toBe(1);
+        expect(tableRows()).toBe(2);
         relayout();
-        expect(labels()).toBe(1);
+        expect(tableRows()).toBe(2);
         userTouch();
-        expect(labels()).toBe(0);
+        expect(tableRows()).toBe(0);
     });
 
     it('⛔ APK ៖ ត្រឡប់ពីផ្ទាំងបោះពុម្ព (resume ➜ PRINT_RETURNED_EVENT) ➜ សម្អាតភ្លាម + ចំណងជើងដើម · afterprint ពេលគូរ preview មិនសម្អាត', () => {
-        step(() => openLabelPrintModal({ kind: 'filter' }));
-        step(() => { printLabelsFromModal(); });
+        step(() => exportDataAsPDF());
         relayout();
         relayout();
-        expect(labels()).toBe(3);
+        expect(tableRows()).toBe(4);
         step(() => window.dispatchEvent(new Event(PRINT_RETURNED_EVENT)));
         expect(uiState.pdfExportView).toBeNull();
-        expect(labels()).toBe(0);
+        expect(tableRows()).toBe(0);
         expect(viewState.documentTitle).toBeNull();
     });
 
     it('logout (restoreAfterPdfExport) ➜ សម្អាតភ្លាម · គ្មាន listener សល់', () => {
-        step(() => openLabelPrintModal({ kind: 'filter' }));
-        step(() => { printLabelsFromModal(); });
+        step(() => exportDataAsPDF());
         relayout();
         step(() => restoreAfterPdfExport());
-        expect(labels()).toBe(0);
-        step(() => { uiState.pdfExportView = { kind: 'labels', title: 'C', labels: [], options: { ...DEFAULT_LABEL_OPTIONS } }; });
+        expect(tableRows()).toBe(0);
+        step(() => { uiState.pdfExportView = { title: 'C', headers: [], rows: [], totalRow: { cells: [] }, footer: '' }; });
         userTouch();
         expect(uiState.pdfExportView && uiState.pdfExportView.title).toBe('C');
     });

@@ -288,7 +288,7 @@ async function runBrowserChecks() {
                 };
             });
             const tag = viewport.width + '×' + viewport.height;
-            ok(tag + '៖ mode buttons ទាំង ៣ នៅក្នុងជួរ', layout.buttonCount === 3 && layout.buttonsInside, layout);
+            ok(tag + '៖ mode buttons ទាំង ៤ នៅក្នុងជួរ', layout.buttonCount === 4 && layout.buttonsInside, layout);
             ok(tag + '៖ touch target >= 44px', layout.minButtonHeight >= 44, layout.minButtonHeight);
             ok(tag + '៖ គ្មាន horizontal overflow', layout.rowOverflow <= 1 && layout.documentOverflow <= 1, layout);
             ok(tag + '៖ remove mode បង្ហាញ banner និងរក្សាបញ្ជី parcel', layout.removeActive && layout.bannerVisible && layout.parcelVisible && layout.lockerHidden, layout);

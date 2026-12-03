@@ -72,7 +72,7 @@
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
 - **Login ម្ដងទៀតក្រោយវគ្គផុត (2.50.238 · A586 · A587)**៖ ក្រោយ deploy ពិនិត្យ Sentry `JAVASCRIPT-REACT-1N` · `1Q` មិនកើតឡើងវិញ; ឧបករណ៍ Supabase ណានៅបង្ហាញ ⚠️ ការសរសេររង់ចាំ (ជួរ `unresolved` ពីកំណែចាស់) ➜ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» ម្ដង។ advisory dev/CLI ដែលនៅសល់ (`tar` 8 · `firebase-tools`) ➜ ការសម្រេចម្ចាស់។
-- **ស្កេនបោះពុម្ពស្លាក (2.50.237 · A585)**៖ ផ្ទៀងលើឧបករណ៍ពិត ៖ ☰ (...) ➜ «🖨️ បោះពុម្ពស្លាក» ➜ ស្កេនតាមម៉ាស៊ីនស្កេន Bluetooth/USB · វាយ · ថត 📷 ➜ ស្លាកមួយចេញភ្លាមលើម៉ាស៊ីនបោះពុម្ពស្លាក (Android APK · Chrome · iPhone PWA) ដោយផ្ទាំងនៅបើក · កញ្ចប់មិនទាន់ចូលប្រវត្តិ (ជួរ «📥» · Lookup ZTO/Sheet) · iPhone ៖ ការបោះពុម្ពក្រោយចម្លើយ Lookup (មិនមែនក្នុងការចុចផ្ទាល់) អាចសួរ «អនុញ្ញាតបោះពុម្ព?»។
+- **«🔎 មើលលេខ» (2.50.239 · A589)**៖ ផ្ទៀងលើឧបករណ៍ពិត (Android APK · iPhone PWA · ម៉ាស៊ីនស្កេន Bluetooth) ៖ ទំព័រស្កេន ➜ «🔎 មើលលេខ» ➜ ស្កេនកញ្ចប់ Shopee (ZTO) ➜ លេខធំ ៤ ខ្ទង់ចុងក្រហម · កញ្ចប់មិនទាន់ចូលប្រវត្តិ (Lookup ZTO Login · Cookie) · ទូរស័ព្ទផ្តេក ៖ កាតលេខនៅជួរឈរស្តាំ កាមេរ៉ានៅឃើញ · ត្រឡប់ទៅ «បញ្ចូលកញ្ចប់» ➜ ការស្កេនបញ្ចូលធម្មតា។
 - **ជួរ «📥» (2.50.236 · A583)**៖ ផ្ទៀងលើទូរស័ព្ទពិត ៖ ZTO Login · ZTO Cookie · Sheet ➜ ស្កេនកាមេរ៉ា/ម៉ាស៊ីនស្កេន/«📋 បញ្ចូលច្រើន» ១០–២០ កញ្ចប់ ➜ «📥 បញ្ចូល» ➜ ប្រវត្តិ · ចំណូល · ប្រភព VN/CN (Cookie ៖ ពិនិត្យថា Argus `/detail` មាន `recSite`) · ⚠️ រកមិនឃើញ ➜ ✏️ · ហាង Supabase និង Firebase។
 - **ល្បឿន ZTO Sign (A580 · Function តែប៉ុណ្ណោះ)**៖ ក្រោយ merge ➜ Netlify deploy ៖ Sign ៣–៥ កញ្ចប់ជាប់គ្នាលើទូរស័ព្ទពិត (ហាង Supabase) ➜ ស្កេន ➜ «✅ ចែកចាយរួច» លឿនជាងមុន · កញ្ចប់បិទ · រូបផ្ទៀងជាប់លើកទីមួយ (គ្មាន «⏳ កំពុងផ្ទៀងរូបដើម» យូរ ៖ លំដាប់ថ្មី `querySignPic` មុន `deleteByBillCode`) · វាស់ពេល `05` ➜ ZoeW បិទ ម្តងទៀតតាម query A580 (មុន ៤.៧ វិ មធ្យម) · Sign កញ្ចប់**ក្នុងស្រុកខ្មែរ** ១ និងចិនតាមឃ្លាំងក្វាងចូវ ១ តាម ZoeW (`dataFrom: 'Z10-VN-PDA'` មិនទាន់ផ្ទៀងលើកញ្ចប់ក្នុងស្រុក) ➜ បដិសេធ ➜ ផ្ញើរូបសារ ZTO។
 - **ការសម្អាតធុងសំរាមព្រមគ្នា (2.50.234 · A576–A578)**៖ ក្រោយ deploy ពិនិត្យ Sentry ថាគ្មាន «Transaction outcome unknown» `path: /` (`supabaseTransaction`) និង «Automatic cleanup transaction failed for» ដែលជាការអានបរាជ័យ ថ្មី ពេលឧបករណ៍ច្រើនក្នុងហាង Supabase បើកព្រមគ្នា; ឧបករណ៍ដែលនៅ ⚠️ ការសរសេររង់ចាំ ពីកំណែមុន ៖ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ»។
@@ -89,6 +89,15 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.239] — 2026-12-03 · 🔎 របៀបស្កេន «មើលលេខ» ជំនួសការបោះពុម្ពស្លាក (A589)
+
+**ZoeW** (`zoew-v502` ➜ `zoew-v503`)។ ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន Function · គ្មាន rules · គ្មាន SQL។ មូលហេតុ និងការវាស់ ➜ ផ្នែក ២ A589។
+- **`src/features/phone-view.ts` · `app/components/entry/PhoneViewCard.tsx`** (សំណើម្ចាស់គម្រោង)៖ របៀបស្កេនទី ៤ «🔎 មើលលេខ» ៖ ស្កេន (កាមេរ៉ា · ម៉ាស៊ីនស្កេន · រូបភាព · វាយ) ➜ លេខទូរស័ព្ទធំ (៤ ខ្ទង់ចុងធំ និងក្រហម) + Locker + COD/DOD · រកពីប្រវត្តិ ➜ ធុងសំរាម ➜ ជួរ «📥» ➜ API Lookup · មិនសរសេរទិន្នន័យ · ចម្លើយ Lookup ក្រោយប្តូរ session ត្រូវទម្លាក់ · Lookup ជាប់ PIN ➜ សួរ PIN (`phoneViewUnlock`) ហើយរកម្តងទៀត · `triggerScanAction()` បញ្ជូនការស្កេនមុនការពិនិត្យ «មានរួច» និងជួរ។ ទូរស័ព្ទផ្តេក ៖ កាតលេខនៅជួរឈរស្តាំក្រោមប្រអប់វាយ Barcode (កាមេរ៉ានៅកន្លែងដដែល) · ប៊ូតុងរបៀបទាបជាងក្នុងផ្តេក ➜ ប៊ូតុង/កន្លែងវាយទាំងអស់ចុចបានពេលទំព័រនៅកំពូល។
+- **ដកការបោះពុម្ពស្លាកចេញទាំងស្រុង** (សំណើម្ចាស់គម្រោង ៖ ម៉ាស៊ីន Niimbot ត្រូវការ App របស់វា ➜ យឺតជាងសរសេរដោយដៃ)៖ ផ្ទាំង «🖨️ បោះពុម្ពស្លាក» · ម៉ឺនុយ (...) ខាងលើ និងតាមជួរ · ស្កេនបោះពុម្ព · រក្សាទុកជារូបភាព (`label-print.ts` · `label-scan.ts` · `label-image.ts` · `LabelPrintModal.tsx` · CSS `.label-sheet` · `shareImageFiles()`) · `readImageFileBarcode()` ត្រឡប់ទៅទម្រង់មុន 2.50.237 · ការកំណត់ស្លាកដែលរក្សាលើឧបករណ៍លែងអាន (នៅក្នុង storage ចាស់ គ្មានផលប៉ះពាល់)។ PDF Export ដដែល (តារាងបោះពុម្ព · ការគូរម្ដងទៀតពេលប្តូរក្រដាស)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ទំព័រស្កេនមាន ៤ របៀប · ម៉ឺនុយ (...) គ្មាន «🖨️ បោះពុម្ពស្លាក» ទៀត។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/phone-view-scan.test.ts` · `layout-check` («🔎 មើលលេខ» ៦ ទំហំ · ផ្តេក ៤ របៀប) · `tools/audit-tools/zoew/tests/print-relayout.test.tsx` (PDF)។ សកម្មភាពដោយដៃ ៖ គ្មាន (deploy ធម្មតា)។
 
 ### ZoeW [2.50.238] — 2026-12-03 · 🔁 Login ម្ដងទៀតក្រោយវគ្គផុត មិនបញ្ឈប់ការសរសេរ (Supabase) · `websocket-driver` 0.8.3 · CI PR #447 (A586 · A587 · A588)
 
@@ -2436,6 +2445,10 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-03 · «🔎 មើលលេខ» ជំនួសការបោះពុម្ពស្លាក (A589)
+
+- **A589 · សំណើម្ចាស់គម្រោង**៖ «Niimbot មិន print ភ្លាមៗ … ដកមុខងារបោះពុម្ពស្លាកចេញហ្មង ហើយជំនួសមកវិញនូវមុខងារស្កេនកញ្ចប់ដើម្បីមើលលេខទូរស័ព្ទ» (កញ្ចប់ Shopee ពី ZTO គ្មានលេខទូរស័ព្ទលើក្រដាស ➜ បុគ្គលិកសរសេរដោយដៃ)។ ការសម្រេច ៖ របៀបស្កេនទី ៤ (មិនមែនផ្ទាំងដាច់) ដើម្បីប្រើកាមេរ៉ា · ម៉ាស៊ីនស្កេន · រូបភាព · វាយ ដដែល · លំដាប់រកដូចការស្កេនបោះពុម្ព 2.50.237 (ប្រវត្តិ ➜ ធុងសំរាម ➜ ជួរ «📥» ➜ Lookup) · ធុងសំរាម ➜ បង្ហាញលេខជាមួយ ⚠️ (មុននេះបដិសេធការបោះពុម្ព) ព្រោះការមើលមិនសរសេរអ្វី · របៀបចងចាំក្រោយ Refresh (គ្មានការសរសេរ ➜ គ្មានហានិភ័យដូចរបៀបដក)។ ការវាស់ ៖ រូបថតអេក្រង់ ៦ ទំហំ (ទូរស័ព្ទ ៣៩០ · ៣៦០ · tablet · ផ្តេក · កុំព្យូទ័រ · ងងឹត) រកឃើញ ២ ៖ (១) កុំព្យូទ័រ (ជួរឈរ ៣៤០px) «4567» ធ្លាក់ចុះបន្ទាត់ទី ២ ➜ ទំហំអក្សរ `min(calc(34 × --fs-unit), 10.5cqw)` លើកាត `container-type: inline-size`; (២) ទូរស័ព្ទផ្តេក ៖ ប៊ូតុងរបៀប ៤ បត់ ២–៣ បន្ទាត់ (ជួរ ៨៦–១០០px) ហើយកាតលេខរុញកាមេរ៉ាចុះក្រោមរបា Tab (`landscapeScanReach` ក្រហម ៥ ករណី ៖ ៧៥៦×៣៣៦ · ៧៨០×៣០០ · ៦៤០×៣៦០ របៀបមើលលេខ និងដក) ➜ ប៊ូតុងរបៀបផ្តេក `min-height: 36px` និងកាតលេខនៅជួរឈរស្តាំក្រោមប្រអប់វាយ (grid ៣ ជួរដេក ៖ ប្រអប់វាយ ១–២ · កាមេរ៉ា ២–៣ · កាត ៣ ➜ កាមេរ៉ាដូចរបៀបបញ្ចូល ±0px)។ អ្នកយាម ៖ `phone-view-scan.test.ts` ១៦ (លំដាប់ប្រភព · Lookup · session ប្តូរ · PIN · ≤ ៣ · `triggerScanAction()` គ្មានការសរសេរ · ទិសផ្ទុយ ៖ របៀបបញ្ចូល + Lookup ➜ ជួរ) · `layout-check` `phoneViewLayout` (មួយបន្ទាត់ ៦ ទំហំ · ផ្តេកកាមេរ៉ាមិនរុញ · ទិសផ្ទុយបញ្ឈរ/កុំព្យូទ័រ) · `landscapeScanReach` ៤ របៀប ➜ 238/238។ tree មុនកែ ៖ ម៉ូឌុលមិនមាន (តេស្តធ្លាក់ទាំងអស់); CSS មុនកែ ៖ `phoneViewLayout` ផ្តេក និង `landscapeScanReach` ក្រហម។ មេរៀន vitest ៖ mock `auto-lookup` ដែលហៅ `orig()` វិលជុំមក phone-view ➜ បើ scan-action ត្រូវនាំចូលមុន phone-view ចងនឹង `attemptAutoLookup` ពិត (៥ ក្រហម) ➜ នាំចូល phone-view មុនគេ។ ការដកស្លាក ៖ checker ដែលវាស់ស្លាក (`labelPrintFit` · `labelImageExport` · `labelScanLayout` · `native:check` រូបភាព NIIMBOT · គំរូស្លាកតូច) ដកចេញជាមួយមុខងារ · `printRelayoutPdf` រក្សាតារាង PDF × ក្រដាស ៧ · `print-relayout.test.tsx` ប្តូរទៅ PDF · Export ពេលការកែតម្លៃមិនទាន់ចប់ នៅយាមដោយ `export-request-snapshot.test.ts`។ ⚠️ មិនបានវាស់ ៖ ទូរស័ព្ទពិត (iPhone · Android APK) · Lookup ZTO ពិត · CI លើ tree នេះ។
 
 ### 2026-12-03 · Sentry 1N/1Q ៖ purge ឆ្លងកាត់ logout បិទការសរសេរ (A586) · `websocket-driver` GHSA (A587) · CI PR #447 (A588)
 
@@ -6291,9 +6304,6 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/keygen-secure-inventory.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/keygen-setup-link-output.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/keygen-supabase-code-output.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/label-image.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/label-print.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/label-scan-print.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/late-commit-stale-session.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/layout-react-node-ownership.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ledger-late-session-notice.test.ts` | ផ្នែក ២ | — |
@@ -6367,7 +6377,6 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/notify-removed-seen-live.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/notify-update-check.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/orientation-lock.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/output-label-settlement.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | ផ្នែក ១ | — |
@@ -6382,6 +6391,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/payload-local-cache.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/phone-pickup-stale-view.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/phone-suggest-idle-scroll.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/phone-view-scan.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

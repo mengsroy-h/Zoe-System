@@ -83,7 +83,7 @@ const ACCEPTED = {
         searchTimer: 'debounce timer, no user data',
         isVerifyingPin: 'reset by the PIN flow itself',
         configQrReader: 'torn down by closeConfigQrScanner',
-        labelScanSeq: 'លេខសម្គាល់ការស្កេនបោះពុម្ពស្លាក — លេខរាប់ឡើងសុទ្ធ (គ្មានទិន្នន័យ) ៖ ការរស់រានក្រោយចាកចេញធ្វើឲ្យចម្លើយ Lookup យឺតរបស់ Session ចាស់ (ដែលទម្លាក់ធាតុតាម seq) **មិនអាច** ទម្លាក់ធាតុថ្មីដែលមាន seq ដូចគ្នា (ការ reset វិញនឹងបើកការប៉ះគ្នា) · បញ្ជីថ្មីៗសម្អាតដោយ `resetLabelScan()`',
+        phoneViewSeq: 'លេខសម្គាល់ការស្កេន «🔎 មើលលេខ» — លេខរាប់ឡើងសុទ្ធ (គ្មានទិន្នន័យ) ៖ ការរស់រានក្រោយចាកចេញធ្វើឲ្យចម្លើយ Lookup យឺតរបស់ Session ចាស់ (ដែលទម្លាក់ធាតុតាម seq) **មិនអាច** ទម្លាក់ធាតុថ្មីដែលមាន seq ដូចគ្នា (ការ reset វិញនឹងបើកការប៉ះគ្នា) · បញ្ជីលេខសម្អាតដោយ `resetPhoneView()`',
         configQrImageSeq: 'ជំនាន់នៃការឌិកូដ QR ពីរូបភាព — លេខរាប់ឡើងសុទ្ធ (គ្មានទិន្នន័យ) ៖ ការរស់រានក្រោយចាកចេញធ្វើឲ្យការឌិកូដចាស់ដែលកំពុងហោះ **មិនត្រូវ** បំពេញប្រអប់ (ការ reset វិញនឹងបើកវាឡើងវិញ)',
         configQrScanActive: 'reset by closeConfigQrScanner',
         sheetFileGeneration: 'ជំនាន់ការអានឯកសារ Excel (នាំចូលទៅ Sheet) — លេខរាប់ឡើងសុទ្ធ គ្មានទិន្នន័យ ៖ ការរស់រានក្រោយចាកចេញធ្វើឲ្យការអានចាស់ដែលកំពុងហោះ **មិនត្រូវ** បំពេញផ្ទាំង (reset វិញនឹងបើកវាឡើងវិញ)',

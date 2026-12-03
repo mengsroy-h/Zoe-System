@@ -1,5 +1,5 @@
 export type AppPage = 'data' | 'entry';
-export type ScanMode = 'parcel' | 'locker' | 'remove';
+export type ScanMode = 'parcel' | 'locker' | 'remove' | 'phone';
 
 export interface Screen {
     page: AppPage;
@@ -11,7 +11,8 @@ export const BACK_HISTORY_LIMIT = 20;
 export function screenOf(state: { currentAppPage?: unknown; entryScanMode?: unknown }): Screen {
     const page: AppPage = state.currentAppPage === 'entry' ? 'entry' : 'data';
     if (page === 'data') return { page, mode: null };
-    const mode: ScanMode = state.entryScanMode === 'locker' ? 'locker' : (state.entryScanMode === 'remove' ? 'remove' : 'parcel');
+    const raw = state.entryScanMode;
+    const mode: ScanMode = raw === 'locker' || raw === 'remove' || raw === 'phone' ? raw : 'parcel';
     return { page, mode };
 }
 

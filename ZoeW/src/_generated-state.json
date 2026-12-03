@@ -663,7 +663,7 @@
     },
     {
       "name": "entryScanMode",
-      "init": "safeStoreGet(appLocalStore, ENTRY_SCAN_MODE_KEY) === 'locker' ? 'locker' : 'parcel'",
+      "init": "(['locker', 'phone'] as EntryMode[]).find((mode) => mode === safeStoreGet(appLocalStore, ENTRY_SCAN_MODE_KEY)) || 'parcel'",
       "line": 10304
     },
     {

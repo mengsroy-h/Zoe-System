@@ -172,6 +172,31 @@ describe('ខ្សែ scrollbar ស្តើង (APK Android)', () => {
             el.remove();
         });
 
+        it('⛔ បញ្ជីក្នុង .page-main រមូរក្រោមរបា Tab (padding-bottom) ➜ ខ្សែឈប់ត្រឹមគែមតារាងដែលមើលឃើញ', async () => {
+            await wait(SCROLL_THUMB_IDLE_MS + 60);
+            const main = document.createElement('div');
+            main.className = 'page-main';
+            document.body.appendChild(main);
+            const rect = { top: 100, bottom: 760, right: 380 };
+            const el = fakeScroller({ scrollHeight: 3000, clientHeight: 660, top: 0, rect }, main);
+            el.style.paddingBottom = '62px';
+            await scrollTo(el, 2340);
+            const v = scrollThumbState.view!;
+            expect(v.shown).toBe(true);
+            expect(window.innerHeight - 50 - 2).toBeGreaterThan(rect.bottom - 62 - 2);
+            expect(v.y + v.h).toBe(rect.bottom - 62 - 2);
+            await scrollTo(el, 0);
+            expect(scrollThumbState.view!.y).toBe(rect.top + 2);
+            main.remove();
+            await wait(SCROLL_THUMB_IDLE_MS + 60);
+            const plain = fakeScroller({ scrollHeight: 3000, clientHeight: 660, top: 0, rect });
+            plain.style.paddingBottom = '62px';
+            await scrollTo(plain, 2340);
+            const p = scrollThumbState.view!;
+            expect(p.y + p.h).toBe(Math.min(rect.bottom, window.innerHeight - 50) - 2);
+            plain.remove();
+        });
+
         it('បញ្ជីក្នុង modal ➜ ខ្សែប្រើកម្ពស់ modal ពេញ (មិនកាត់ដោយ chrome)', async () => {
             const modal = document.createElement('div');
             modal.className = 'modal';

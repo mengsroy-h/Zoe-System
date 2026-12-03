@@ -14,10 +14,10 @@ function pxOf(value) {
     return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-export function scrollThumbBand(rect, viewportHeight, overlayOpen, chromeTop, chromeBottom) {
+export function scrollThumbBand(rect, viewportHeight, overlayOpen, chromeTop, chromeBottom, hiddenBottom = 0) {
     if (!rect || !(viewportHeight > 0)) return null;
     let top = Math.max(rect.top, 0);
-    let bottom = Math.min(rect.bottom, viewportHeight);
+    let bottom = Math.min(rect.bottom - Math.max(0, Number(hiddenBottom) || 0), viewportHeight);
     if (!overlayOpen) {
         top = Math.max(top, chromeTop);
         bottom = Math.min(bottom, viewportHeight - chromeBottom);
@@ -102,7 +102,8 @@ export function setupScrollThumb() {
         const rect = el.getBoundingClientRect();
         const overlayOpen = !!uiState.isModalOpen || isSideDrawerOpen() || el.closest('.modal, .side-drawer') !== null;
         const chromeBottom = uiState.chromeHidden || uiState.keyboardOpen ? 0 : pxOf(uiState.tabbarHeightVar);
-        const band = scrollThumbBand(rect, window.innerHeight, overlayOpen, pxOf(uiState.chromeTopVar), chromeBottom);
+        const barSpace = el.closest('.page-main') ? pxOf(window.getComputedStyle(el).paddingBottom) : 0;
+        const band = scrollThumbBand(rect, window.innerHeight, overlayOpen, pxOf(uiState.chromeTopVar), chromeBottom, barSpace);
         const geo = scrollThumbGeometry(rect, band, top, el.scrollHeight, el.clientHeight);
         if (!geo) return;
         publish({ ...geo, shown: true, cut: false });

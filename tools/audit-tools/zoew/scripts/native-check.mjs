@@ -41,7 +41,7 @@ const browser = await chromium.launch({ executablePath: process.env.ZOEW_TEST_BR
 const srv = await serveDir(OUT);
 const seed = seedData();
 
-async function session({ native = true, storage = {}, session: sess = {}, respond = RESPOND_DEFAULT, safeAreaTop = 0, safeAreaBottom = 0 } = {}) {
+async function session({ native = true, storage = {}, session: sess = {}, respond = RESPOND_DEFAULT, safeAreaTop = 0, safeAreaBottom = 0, data = seed } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 414, height: 896 }, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
     const errors = [];
@@ -61,7 +61,7 @@ async function session({ native = true, storage = {}, session: sess = {}, respon
     const store = Object.assign({ zoew_firebase_config: CONFIG, zoe_active_locker: 'A5' }, storage);
     await page.addInitScript(`(() => { const s = ${JSON.stringify(store)}; for (const k in s) window.localStorage.setItem(k, s[k]);
         const t = ${JSON.stringify(sess)}; for (const k in t) window.sessionStorage.setItem(k, t[k]); })();`);
-    await page.addInitScript('(' + FAKE_SDK.toString() + ')(' + JSON.stringify(seed) + ');');
+    await page.addInitScript('(' + FAKE_SDK.toString() + ')(' + JSON.stringify(data) + ');');
     await page.clock.install({ time: HARNESS_CLOCK_START });
     /* ⛔ WebView ពេញអេក្រង់ ៖ `env(safe-area-inset-top)` ពិតតាម CDP (មិនមែន CSS ក្លែង) ➜ navbar ·
        ធាតុវាស់ ទទួល padding ដូចលើទូរស័ព្ទ។ session CDP ត្រូវរស់ពេញសេណារីយ៉ូ (ការ override ជារបស់វា)។ */
@@ -497,6 +497,72 @@ await scenario('៤ឃ២. ពណ៌រូបតំណាងរបា navigation
     await page.waitForTimeout(700);
     ok('បិទប្រអប់ ➜ រូបតំណាងរបា navigation ខ្មៅវិញ (LIGHT)', (await lastNav()) === 'LIGHT', await lastNav());
     await closeSession(s, 'របា navigation');
+});
+
+/**
+ * ⛔ ខ្សែ scrollbar របស់ APK នៅក្នុងស៊ុមតារាងដែលមើលឃើញ (សំណើម្ចាស់គម្រោង ៖ «Scrollbar ធ្លាក់ផុតស៊ុម
+ *    ក្នុង tab ស្កេន»)។ បញ្ជីក្នុង `.page-main` រមូរក្រោមរបា Tab (padding-bottom = កន្លែងរបា) ហើយកាត
+ *    កាត់ដោយ clip-path ➜ គែមតារាងពិតគឺ `.app-card::before`។ វាស់ពីគែមដែលគូរ មិនមែនពីរូបមន្ត។
+ */
+const longList = (() => {
+    const data = JSON.parse(JSON.stringify(seed));
+    const day = '2026-09-22';
+    for (let i = 0; i < 30; i++) {
+        const id = 'sb' + i;
+        const code = 'SB' + String(1000 + i);
+        const createdAt = HARNESS_CLOCK_START - 3600000 - i * 1000;
+        const time = '10:' + String(10 + Math.floor(i / 60)).padStart(2, '0') + ':' + String(i % 60).padStart(2, '0') + ' (' + day + ')';
+        data.zoew_scan_history_cod_dod[id] = { id, phone: '0880000' + String(200 + i), cod: 2, dod: 0, price: 2, count: 1, isClosed: false, isCalled: false,
+            barcodes: [{ code, cod: 2, dod: 0, locker: 'A1', isClosed: false, isDeducted: false, isFromDeletion: false, createdAt, time }],
+            time, scanDate: day, createdAt };
+        data.zoew_barcode_registry[code] = id;
+    }
+    return data;
+})();
+await scenario('៤ឆ. ខ្សែ scrollbar នៅក្នុងស៊ុមតារាង (tab ទិន្នន័យ · tab ស្កេន · safe-area ខាងក្រោម 24px)', async () => {
+    const s = await session({ data: longList, safeAreaBottom: 24 });
+    const { page } = s;
+    const settle = async (ms) => { await page.clock.runFor(ms); await page.waitForTimeout(80); };
+    for (const [index, tab, label] of [[0, 'data', 'tab ទិន្នន័យ'], [1, 'entry', 'tab ស្កេន']]) {
+        await page.evaluate((i) => document.querySelectorAll('#pageTabBar button')[i].click(), index);
+        await settle(600);
+        await page.evaluate((tab) => {
+            const side = document.getElementById(tab === 'data' ? 'dataSideSection' : 'entrySideSection');
+            if (!side.classList.contains('collapsed')) document.getElementById(tab === 'data' ? 'dragHandle' : 'entryDragHandle').click();
+        }, tab);
+        await settle(1500);
+        await settle(1500);
+        for (const pos of ['end', 'top']) {
+            await page.evaluate(([tab, pos]) => {
+                const sc = document.getElementById(tab === 'data' ? 'tableResponsive' : 'entryTableResponsive');
+                sc.scrollTop = pos === 'end' ? sc.scrollHeight : 0;
+            }, [tab, pos]);
+            await settle(50);
+            const m = await page.evaluate((tab) => {
+                const sc = document.getElementById(tab === 'data' ? 'tableResponsive' : 'entryTableResponsive');
+                const side = document.getElementById(tab === 'data' ? 'dataSideSection' : 'entrySideSection');
+                const card = sc.closest('.app-card');
+                const cr = card.getBoundingClientRect();
+                const sr = sc.getBoundingClientRect();
+                const frameBottom = cr.bottom - parseFloat(getComputedStyle(card, '::before').bottom);
+                const thumb = document.querySelector('.scroll-thumb');
+                const hit = thumb && /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(thumb.style.transform);
+                const top = hit ? Number(hit[2]) : NaN;
+                return {
+                    collapsed: side.classList.contains('collapsed'), gliding: document.getElementById('appPages').classList.contains('panel-gliding'),
+                    scrollable: sc.scrollHeight - sc.clientHeight, shown: !!thumb && thumb.classList.contains('shown'),
+                    x: hit ? Number(hit[1]) : NaN, top, bottom: top + (thumb ? parseFloat(thumb.style.height) : NaN),
+                    scrollerTop: sr.top, scrollerBottom: sr.bottom, scrollerRight: sr.right, frameBottom,
+                    tabbarTop: document.getElementById('pageTabBar').getBoundingClientRect().top
+                };
+            }, tab);
+            ok(`(លក្ខខណ្ឌចាំបាច់) ${label} ${pos} ៖ ផ្ទាំងបង្រួម · ឈប់ glide · បញ្ជីរមូរបាន · ខ្សែលេច`, m.collapsed && !m.gliding && m.scrollable > 100 && m.shown, m);
+            ok(`(លក្ខខណ្ឌចាំបាច់) ${label} ${pos} ៖ ផ្ទាំងរមូររត់ក្រោមគែមតារាង (កន្លែងរបា Tab)`, m.scrollerBottom > m.frameBottom + 20, m);
+            ok(`⛔ ${label} ${pos} ៖ ខ្សែមិនធ្លាក់ផុតគែមក្រោមតារាង`, m.bottom <= m.frameBottom - 1, m);
+            ok(`${label} ${pos} ៖ ខ្សែមិនជាន់របា Tab · មិនលើសគែមលើតារាង · នៅក្នុងគែមស្តាំ`, m.bottom <= m.tabbarTop && m.top >= m.scrollerTop && m.x < m.scrollerRight - 1, m);
+        }
+    }
+    await closeSession(s, 'scrollbar ក្នុងស៊ុម');
 });
 
 /* ── ៥. web (គ្មាន bridge) ───────────────────────────────────────────── */

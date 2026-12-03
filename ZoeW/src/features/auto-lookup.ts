@@ -288,7 +288,15 @@ export function armLookupFocus(phoneInputName, barcode, lookupPromise) {
     });
 }
 
-export async function attemptAutoLookup(barcode) {
+export interface LookupSink {
+    status(kind: string, text: string): void;
+    miss(text: string): void;
+    fill(phone, cod, dod, from: string): void;
+    busy(): void;
+    locked(): void;
+}
+
+export async function attemptAutoLookup(barcode, sink?: LookupSink) {
     const lookupKey = String(barcode || '').trim().toUpperCase();
     getLookupApiConfig();
     const operation = captureLookupOperation();
@@ -296,26 +304,29 @@ export async function attemptAutoLookup(barcode) {
     if (!cfg || !cfg.enabled || !cfg.url) { dropAutoLookupQueueEntry(lookupKey); return; }
     const isZtoLookup = lookupApiIsZto(cfg);
     const lookupSource = isZtoLookup ? 'ZTO' : 'API';
+    const status = sink ? (kind, text) => { sink.status(kind, text); return true; } : (kind, text) => setLookupStatus(barcode, kind, text);
+    const miss = sink ? (text) => sink.miss(text) : (text) => { setLookupStatus(barcode, 'warn', text); };
+    const fill = sink ? (phone, cod, dod, from) => sink.fill(phone, cod, dod, from) : (phone, cod, dod) => { applyLookupFillToModal(barcode, phone, cod, dod, cfg); };
 
     const fastCachedRow = getFastLookupRow(barcode, cfg);
     if (fastCachedRow) {
         dropAutoLookupQueueEntry(lookupKey);
-        setLookupStatus(barcode, 'cache', '⚡ រកឃើញភ្លាមពី cache ក្នុងឧបករណ៍');
-        applyLookupFillToModal(barcode, fastCachedRow.phone, fastCachedRow.cod, fastCachedRow.dod, cfg);
+        status('cache', '⚡ រកឃើញភ្លាមពី cache ក្នុងឧបករណ៍');
+        fill(fastCachedRow.phone, fastCachedRow.cod, fastCachedRow.dod, '');
         return;
     }
 
     const cachedRow = findCustomerDataTableRow(barcode);
     if (cachedRow) {
         dropAutoLookupQueueEntry(lookupKey);
-        setLookupStatus(barcode, 'cache', '⚡ រកឃើញភ្លាមពីតារាងអតិថិជន');
-        applyLookupFillToModal(barcode, cachedRow.phone, cachedRow.cod, cachedRow.dod, cfg);
+        status('cache', '⚡ រកឃើញភ្លាមពីតារាងអតិថិជន');
+        fill(cachedRow.phone, cachedRow.cod, cachedRow.dod, '');
         return;
     }
 
     if (isZtoLookup && !ztoBarcodeShapeIsValid(barcode)) {
         dropAutoLookupQueueEntry(lookupKey);
-        setLookupStatus(barcode, 'warn', ZTO_BARCODE_SHAPE_TEXT);
+        miss(ZTO_BARCODE_SHAPE_TEXT);
         return;
     }
 
@@ -323,7 +334,8 @@ export async function attemptAutoLookup(barcode) {
 
     if (lookupSecretLocked(cfg)) {
         dropAutoLookupQueueEntry(lookupKey);
-        setLookupStatus(barcode, 'warn', '🔒 សូមវាយ PIN ដើម្បីដោះសោ ' + lookupSource + ' Lookup');
+        status('warn', '🔒 សូមវាយ PIN ដើម្បីដោះសោ ' + lookupSource + ' Lookup');
+        if (sink) { sink.locked(); return; }
         if (lookupState.pendingLookupUnlockResolve) lookupState.pendingLookupUnlockResolve();
         lookupState.pendingLookupUnlockBarcode = String(barcode || '');
         return new Promise((resolve) => {
@@ -338,7 +350,7 @@ export async function attemptAutoLookup(barcode) {
 
     if ((navigator.onLine as boolean) === false) {
         dropAutoLookupQueueEntry(lookupKey);
-        setLookupStatus(barcode, 'offline', '📴 ក្រៅបណ្ដាញ — សូមភ្ជាប់បណ្ដាញ ហើយស្កេនម្ដងទៀត');
+        status('offline', '📴 ក្រៅបណ្ដាញ — សូមភ្ជាប់បណ្ដាញ ហើយស្កេនម្ដងទៀត');
         return;
     }
 
@@ -350,16 +362,18 @@ export async function attemptAutoLookup(barcode) {
     if (failedElapsed < failureCooldownMs) {
         dropAutoLookupQueueEntry(lookupKey);
         const waitSeconds = Math.max(1, Math.ceil((failureCooldownMs - failedElapsed) / 1000));
-        setLookupStatus(barcode, 'warn', '⏳ ' + lookupSource + ' ទើបខកខាន — សូមស្កេនម្ដងទៀតក្រោយ ' + waitSeconds + ' វិ.');
+        status('warn', '⏳ ' + lookupSource + ' ទើបខកខាន — សូមស្កេនម្ដងទៀតក្រោយ ' + waitSeconds + ' វិ.');
         return;
     }
 
     if (autoLookupInFlight.has(lookupKey)) {
         dropAutoLookupQueueEntry(lookupKey);
+        if (sink) { sink.busy(); return; }
         setLookupStatus(barcode, 'loading', '🔎 កំពុងស្វែងរកពី ' + lookupSource + '...');
         return;
     }
     if (autoLookupInFlight.size >= AUTO_LOOKUP_MAX_IN_FLIGHT) {
+        if (sink) { sink.busy(); return; }
         if (scheduleAutoLookupQueueRetry(barcode)) {
             setLookupStatus(barcode, 'loading', '🔎 កំពុងរង់ចាំជួរ ' + lookupSource + '...');
         } else {
@@ -373,15 +387,17 @@ export async function attemptAutoLookup(barcode) {
 
     const myGeneration = lookupState.customerDataTableSessionGeneration;
     const settleStaleLookup = () => {
+        if (sink) { sink.status('warn', '⚠️ ' + lookupSource + ' ត្រូវបានកំណត់ឡើងវិញ — សូមស្កេនម្ដងទៀត'); return; }
         if ((autoLookupInFlight.get(lookupKey) === lookupRunToken && viewState.lookupStatus?.kind === 'lookup-status-loading')
             || (!autoLookupInFlight.has(lookupKey) && viewState.lookupStatus === loadingStatus)) setLookupStatus(barcode, 'warn', '⚠️ ' + lookupSource + ' ត្រូវបានកំណត់ឡើងវិញ — សូមស្កេនម្ដងទៀត');
     };
     const startedAt = Date.now();
-    setLookupStatus(barcode, 'loading', isZtoLookup ? '🔎 កំពុងស្វែងរកពី ZTO...' : '🔎 កំពុងស្វែងរកព័ត៌មានអតិថិជន...');
+    status('loading', isZtoLookup ? '🔎 កំពុងស្វែងរកពី ZTO...' : '🔎 កំពុងស្វែងរកព័ត៌មានអតិថិជន...');
     const loadingStatus = viewState.lookupStatus;
     let identity = 'none';
     try {
-        const targetUrl = await lookupKeyedUrl(cfg, cfg.url.replace('{barcode}', encodeURIComponent(barcode)));
+        const lookupUrl = cfg.url.replace('{barcode}', encodeURIComponent(barcode));
+        const targetUrl = await lookupKeyedUrl(cfg, sink && lookupApiIsPalm(cfg) ? lookupUrl + (lookupUrl.indexOf('?') === -1 ? '?' : '&') + 'origin=1' : lookupUrl);
         const headers = {};
         if (lookupApiSendsHeader(cfg) && cfg.headerValueEnc) {
             const decrypted = await decryptLookupSecret(cfg.headerValueEnc);
@@ -425,20 +441,20 @@ export async function attemptAutoLookup(barcode) {
             if (isZtoLookup && data && data.code === 'ZTO_OTHER_BRANCH') {
                 const branchReason = safeLookupReason(data.reason);
                 if (!branchReason || branchReason === 'branch:other') {
-                    setLookupStatus(barcode, 'warn', '⚠️ កញ្ចប់នេះជារបស់សាខាផ្សេង — ZTO មិនបង្ហាញព័ត៌មានអតិថិជនទេ');
+                    miss('⚠️ កញ្ចប់នេះជារបស់សាខាផ្សេង — ZTO មិនបង្ហាញព័ត៌មានអតិថិជនទេ');
                 } else {
-                    setLookupStatus(barcode, 'warn', '⚙️ ផ្ទៀងសាខាកញ្ចប់នេះមិនបាន (Config សាខា ZTO នៅ Netlify) — ជាប់ត្រង់ ' + branchReason);
+                    miss('⚙️ ផ្ទៀងសាខាកញ្ចប់នេះមិនបាន (Config សាខា ZTO នៅ Netlify) — ជាប់ត្រង់ ' + branchReason);
                 }
                 return;
             }
-            setLookupStatus(barcode, 'warn', '⚠️ ' + lookupSource + ' មិនឃើញទិន្នន័យសម្រាប់ Barcode នេះ');
+            miss('⚠️ ' + lookupSource + ' មិនឃើញទិន្នន័យសម្រាប់ Barcode នេះ');
             return;
         }
         const elapsedSeconds = Math.max(0.1, elapsedSince(startedAt) / 1000).toFixed(1);
-        setLookupStatus(barcode, 'success', '✅ រកឃើញពី ' + (isZtoLookup ? 'ZTO' : 'API') + ' (' + elapsedSeconds + ' វិ.)');
+        status('success', '✅ រកឃើញពី ' + (isZtoLookup ? 'ZTO' : 'API') + ' (' + elapsedSeconds + ' វិ.)');
         setFastLookupRow(barcode, phoneVal, codVal, dodVal, cfg);
         rememberCustomerTableRow(barcode, phoneVal, codVal, dodVal);
-        applyLookupFillToModal(barcode, phoneVal, codVal, dodVal, cfg);
+        fill(phoneVal, codVal, dodVal, isZtoLookup && data && typeof data.from === 'string' ? data.from : '');
     } catch (e) {
         if (!operation.current()) { settleStaleLookup(); return; }
         if (myGeneration !== lookupState.customerDataTableSessionGeneration) { settleStaleLookup(); return; }
@@ -453,42 +469,42 @@ export async function attemptAutoLookup(barcode) {
             autoLookupFailureAt.delete(autoLookupFailureAt.keys().next().value);
         }
         if ((navigator.onLine as boolean) === false) {
-            setLookupStatus(barcode, 'offline', '📴 បណ្ដាញបានដាច់ — សូមភ្ជាប់ ហើយស្កេនម្ដងទៀត');
+            status('offline', '📴 បណ្ដាញបានដាច់ — សូមភ្ជាប់ ហើយស្កេនម្ដងទៀត');
         } else if (e && e.message === 'Auto lookup timed out') {
-            setLookupStatus(barcode, 'error', '⏱️ ' + lookupSource + ' ឆ្លើយតបយឺតពេក — សូមស្កេនម្ដងទៀត');
+            status('error', '⏱️ ' + lookupSource + ' ឆ្លើយតបយឺតពេក — សូមស្កេនម្ដងទៀត');
         } else if (palmRenewing) {
-            setLookupStatus(barcode, 'error', '🔄 Session ZTO ផុតកំណត់ — កំពុង Login ZTO ឡើងវិញ ➜ សូមស្កេនម្ដងទៀតបន្តិចទៀត');
+            status('error', '🔄 Session ZTO ផុតកំណត់ — កំពុង Login ZTO ឡើងវិញ ➜ សូមស្កេនម្ដងទៀតបន្តិចទៀត');
         } else if (e && e.lookupCode === 'ZTO_AUTH_EXPIRED') {
-            setLookupStatus(barcode, 'error', lookupApiIsPalm(cfg)
+            status('error', lookupApiIsPalm(cfg)
                 ? '🔒 ' + palmSessionLostText(cfg, e.lookupReason) + ' — សូម Login ZTO ម្តងទៀតក្នុងការកំណត់ API ស្វែងរក'
                 : '🔒 ZTO បដិសេធ Cookie — សូមចូល Argus ហើយរត់ ZTO Cookie Sync លើ Windows ដើម្បីផ្ទៀងផ្ទាត់ និង Sync ម្ដងទៀត');
         } else if (e && e.lookupCode === 'ZTO_IDENTITY_REQUIRED' && !identityRetry) {
-            setLookupStatus(barcode, 'error', '🔒 ZTO ត្រូវការគណនីដែលកំពុងចូល — សូមចាកចេញ ហើយចូលគណនីម្តងទៀត');
+            status('error', '🔒 ZTO ត្រូវការគណនីដែលកំពុងចូល — សូមចាកចេញ ហើយចូលគណនីម្តងទៀត');
         } else if (e && (e.lookupCode === 'ZTO_IDENTITY_UNAVAILABLE' || identityRetry)) {
-            setLookupStatus(barcode, 'error', '⚠️ ផ្ទៀងផ្ទាត់គណនីជាមួយ Server មិនបាន — សូមស្កេនម្ដងទៀត');
+            status('error', '⚠️ ផ្ទៀងផ្ទាត់គណនីជាមួយ Server មិនបាន — សូមស្កេនម្ដងទៀត');
         } else if (e && e.lookupCode === 'ZTO_AUTH_NOT_CONFIGURED') {
-            setLookupStatus(barcode, 'error', '🔒 Netlify មិនទាន់មាន Cookie ឬ Token សម្រាប់ ZTO');
+            status('error', '🔒 Netlify មិនទាន់មាន Cookie ឬ Token សម្រាប់ ZTO');
         } else if (e && (e.lookupCode === 'ZTO_CONFIG_INVALID' || e.lookupCode === 'ZTO_PROXY_NOT_CONFIGURED' || e.lookupCode === 'ZTO_PALM_NOT_CONFIGURED')) {
-            setLookupStatus(barcode, 'error', '⚙️ Config ZTO នៅ Netlify មិនត្រឹមត្រូវ'
+            status('error', '⚙️ Config ZTO នៅ Netlify មិនត្រឹមត្រូវ'
                 + (e.lookupReason ? ' — ជាប់ត្រង់ ' + e.lookupReason : ''));
         } else if (e && e.lookupCode === 'ZTO_RATE_LIMITED') {
-            setLookupStatus(barcode, 'error', '🚦 ZTO កំណត់ល្បឿន — សូមរង់ចាំបន្តិច ហើយស្កេនម្ដងទៀត');
+            status('error', '🚦 ZTO កំណត់ល្បឿន — សូមរង់ចាំបន្តិច ហើយស្កេនម្ដងទៀត');
         } else if (e && e.lookupCode === 'ZTO_TIMEOUT') {
-            setLookupStatus(barcode, 'error', '⏱️ ZTO ឆ្លើយតបយឺតពេក — សូមស្កេនម្ដងទៀត');
+            status('error', '⏱️ ZTO ឆ្លើយតបយឺតពេក — សូមស្កេនម្ដងទៀត');
         } else if (e && e.lookupCode === 'LOOKUP_BAD_BODY') {
-            setLookupStatus(barcode, 'error', '⚠️ ' + lookupSource + ' ឆ្លើយមកខូច (មិនពេញលេញ) — សូមស្កេនម្ដងទៀត');
+            status('error', '⚠️ ' + lookupSource + ' ឆ្លើយមកខូច (មិនពេញលេញ) — សូមស្កេនម្ដងទៀត');
         } else if (e && e.lookupCode === 'ZTO_BARCODE_INVALID') {
-            setLookupStatus(barcode, 'warn', ZTO_BARCODE_SHAPE_TEXT);
+            miss(ZTO_BARCODE_SHAPE_TEXT);
             return;
         } else if (e && e.lookupCode === 'ZTO_UPSTREAM_REJECTED' && lookupApiIsPalm(cfg)) {
-            setLookupStatus(barcode, 'error', '⚠️ ZTO បដិសេធសំណើ' + (e.lookupReason ? ' — ជាប់ត្រង់ ' + e.lookupReason : '')
+            status('error', '⚠️ ZTO បដិសេធសំណើ' + (e.lookupReason ? ' — ជាប់ត្រង់ ' + e.lookupReason : '')
                 + ' — សូមស្កេនម្ដងទៀត ឬ Login ZTO ម្តងទៀត');
         } else if (e && e.lookupCode === 'ZTO_UPSTREAM_UNAVAILABLE') {
-            setLookupStatus(barcode, 'error', '📡 ZTO ឆ្លើយមិនចេញ — សូមស្កេនម្ដងទៀត');
+            status('error', '📡 ZTO ឆ្លើយមិនចេញ — សូមស្កេនម្ដងទៀត');
         } else if (e && /^HTTP (401|403)$/.test(e.message || '')) {
-            setLookupStatus(barcode, 'error', '🔒 ' + lookupSource + ' Secret មិនត្រឹមត្រូវ ឬផុតកំណត់');
+            status('error', '🔒 ' + lookupSource + ' Secret មិនត្រឹមត្រូវ ឬផុតកំណត់');
         } else {
-            setLookupStatus(barcode, 'error', '⚠️ មិនអាចភ្ជាប់ ' + lookupSource + ' បាន — សូមស្កេនម្ដងទៀត');
+            status('error', '⚠️ មិនអាចភ្ជាប់ ' + lookupSource + ' បាន — សូមស្កេនម្ដងទៀត');
         }
         console.error("Lookup API error:", e);
         if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'lookup', context: "Lookup API error:" });

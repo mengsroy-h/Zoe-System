@@ -1765,6 +1765,9 @@
     "ZoeW/src/app/components/modals/RestoreWarningModal.tsx": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/components/modals/ScanQueueModal.tsx": {
+      "policy": "zoew-react-ui"
+    },
     "ZoeW/src/app/components/modals/ScanRemoveModal.tsx": {
       "policy": "zoew-react-ui"
     },
@@ -2129,6 +2132,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/scan-action.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/scan-queue.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/scan-remove.ts": {
@@ -3266,6 +3272,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-qr.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-queue.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts": {

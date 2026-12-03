@@ -280,7 +280,7 @@ function installMoneyClockWitness() {
     };
 }
 
-async function confirmWithClockWindow() {
+async function confirmWithClockWindow(action = 'confirmPhone') {
     const wallNow = Date.now;
     let before = Infinity, after = -Infinity;
     let recording = false;
@@ -304,7 +304,7 @@ async function confirmWithClockWindow() {
         } catch (error) { before = NaN; after = NaN; throw error; }
     };
     try {
-        Date.now(); await window.confirmPhone(); Date.now();
+        Date.now(); await window[action](); Date.now();
         return { before, after };
     } finally { Date.now = wallNow; }
 }
@@ -604,7 +604,7 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
     // Palm/Cookie unsigned ស្តារបានក្រោយផ្ទៀងថ្មី; Sign និង Palm pickup នៅតែបដិសេធ; Sheet ប្រើ shop mode local។
     const lookupConfigs = await Promise.all(devices.map((d) => d.page.evaluate(() => {
         const cfg = JSON.parse(localStorage.getItem('zoew_lookup_api_config'));
-        localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ ...cfg, autoSubmit: false, fastMode: false }));
+        localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ ...cfg, fastMode: false }));
         return cfg;
     })));
     const sequences = [{ signed: false, first: 'removeBarcode' }];
@@ -621,24 +621,24 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
         assert.equal(await dev.page.evaluate(() => window.getShopZtoTrashMode()), authMode === 'sheet' ? 'local' : authMode,
             labelMode + ': ទ្វាររបៀបហាងពិត');
         await leaveRestoreDialogs();
+        // Lookup បើក ➜ ស្កេនចូលជួរ «📥» (មិនបើកផ្ទាំង) ➜ Lookup រកឃើញ ➜ «📥 បញ្ចូល» ក្នុងបង្អួចម៉ោង server ពិត។
         await dev.page.evaluate((code) => window.triggerScanAction(code), code);
         try {
-            await dev.page.waitForFunction((code) => document.getElementById('modalBarcodeText')?.innerText === code
-                && document.getElementById('modalPhoneInput')?.value
-                && Number(document.getElementById('modalCodInput')?.value) === 10
-                && Number(document.getElementById('modalDodInput')?.value) === 2, code, { timeout: 15000 });
+            await dev.page.waitForFunction((code) => {
+                const row = ((window.scanQueueState && window.scanQueueState.rows) || []).find((r) => r.code === code);
+                return !window.isModalOpen && !!row && row.state === 'found' && !!row.phone && row.cod === 10 && row.dod === 2;
+            }, code, { timeout: 15000 });
         } catch (error) {
             const ui = await dev.page.evaluate(() => ({ modalOpen: window.isModalOpen, active: window.openModalIds(),
                 pendingBarcode: window.pendingBarcode, entryScanMode: window.entryScanMode,
-                barcode: document.getElementById('modalBarcodeText')?.innerText,
-                phone: document.getElementById('modalPhoneInput')?.value,
-                cod: document.getElementById('modalCodInput')?.value, dod: document.getElementById('modalDodInput')?.value,
-                lookup: document.getElementById('lookupStatus')?.textContent, online: navigator.onLine }));
+                queue: window.scanQueueState && window.scanQueueState.rows, online: navigator.onLine }));
             const calls = fixture.world.calls.slice(-6).map(({ barcode, list, palm, restore }) => ({ barcode, list, palm, restore }));
             throw new Error(labelMode + ' scan ' + code + ': ' + String(error.message) + '\n' + JSON.stringify({ ui, calls,
                 details: fixture.world.details, palmDetails: fixture.world.palmDetails, palmTracks: fixture.world.palmTracks, sheetReads: fixture.world.sheetReads }));
         }
-        const scanBounds = await dev.page.evaluate(confirmWithClockWindow);
+        const scanBounds = await dev.page.evaluate(confirmWithClockWindow, 'importScanQueue');
+        assert.deepEqual(await dev.page.evaluate((code) => window.scanQueueState.rows.filter((r) => r.code === code), code), [],
+            labelMode + ': «📥 បញ្ចូល» ➜ ចេញពីជួរ');
         await sync();
         const afterScan = await read();
         const scannedItem = Object.values(afterScan.zoew_scan_history_cod_dod || {}).find((it) => Object.values(it.barcodes || {}).some((b) => b.code === code));

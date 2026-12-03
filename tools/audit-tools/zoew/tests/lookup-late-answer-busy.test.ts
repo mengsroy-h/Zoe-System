@@ -97,6 +97,10 @@ function useConfig(autoSubmit: boolean) {
     }));
 }
 
+// ផ្ទាំង + Lookup នៅសល់តែផ្លូវ «📋 បញ្ចូលច្រើន» ដែលរត់មុនបើក Lookup (`triggerScanAction(code, report)`)។
+// Lookup បើក + ស្កេនធម្មតា ➜ ជួរ «📥» (scan-queue.ts · `scan-queue.test.ts`) មិនបើកផ្ទាំងទេ។
+const batchRun = () => {};
+
 const answer = (body: any) => fetchGate.resolve({ ok: true, status: 200, json: async () => body });
 
 beforeEach(() => {
@@ -139,7 +143,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
     it('autoSubmit ៖ ចុច រំលង ហើយចម្លើយមកយឺត ➜ claim តែម្ដង · គ្មានសារបដិសេធ · គ្មាន ✅ · ព្រមានលុយ ZTO ម្ដង', async () => {
         useConfig(true);
         const bc = 'ZTK6' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         const pressed = confirmPhone(true);
         expect(viewState.phoneModalBusy).toBe(true);
         answer({ found: true, phone: '012345678', cod: 5, dod: 1 });
@@ -168,7 +172,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
 
     it('គ្មាន autoSubmit ៖ ចុច យល់ព្រម ហើយចម្លើយមកយឺត ➜ form មិនប្ដូរ · គ្មាន ✅ · ព្រមានលុយ ZTO ម្ដង', async () => {
         const bc = 'ZTK7' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const pressed = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 7.5, dod: 2 });
@@ -190,7 +194,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
 
     it('លុយ ZTO ស្មើលុយដែលរក្សាទុក ឬសូន្យ ➜ គ្មានសារព្រមាន', async () => {
         const bc = 'ZTEQ' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         setFieldValue('modalCodInput', '7.5');
         setFieldValue('modalDodInput', '2');
@@ -204,7 +208,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
 
         h.claim = deferred<any>(); fetchGate = deferred<any>(); h.toasts.length = 0;
         const bc2 = 'ZTZERO' + String(100000 + (++seq));
-        triggerScanAction(bc2);
+        triggerScanAction(bc2, batchRun);
         setFieldValue('modalCodInput', '3');
         const pressed2 = confirmPhone(true);
         answer({ found: true, phone: '012345678', cod: 0, dod: 0 });
@@ -216,7 +220,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
 
         h.claim = deferred<any>(); fetchGate = deferred<any>(); h.toasts.length = 0;
         const bc3 = 'ZTPART' + String(100000 + (++seq));
-        triggerScanAction(bc3);
+        triggerScanAction(bc3, batchRun);
         setFieldValue('modalCodInput', '5');
         setFieldValue('modalDodInput', '2');
         const pressed3 = confirmPhone(true);
@@ -231,7 +235,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
     it('claim បរាជ័យ ➜ dialog នៅបើក · ចម្លើយដែលទុកចូល form ទទេ · ចុចម្ដងទៀតរក្សាទុកលុយ ZTO', async () => {
         useConfig(true);
         const bc = 'ZTFAIL' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalCodInput', '');
         const pressed = confirmPhone(true);
         answer({ found: true, phone: '012345678', cod: 7.5, dod: 2 });
@@ -260,7 +264,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
 
     it('claim បរាជ័យ ➜ មិនសរសេរពីលើលេខដែលអ្នកប្រើវាយរួច', async () => {
         const bc = 'ZTKEEP' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         setFieldValue('modalCodInput', '3');
         const pressed = confirmPhone(false);
@@ -276,7 +280,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
     it('រក្សាទុករួច តែស្ថិតិប្រាក់មិនទាន់ Sync ➜ នៅតែព្រមានលុយ ZTO ម្ដង', async () => {
         h.ledgerOk = false;
         const bc = 'ZTLEDGER' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const pressed = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 6, dod: 0 });
@@ -295,7 +299,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
         fakeTimers = true;
         h.save = deferred<any>();
         const bc = 'ZTSLOW' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const pressed = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 4, dod: 0 });
@@ -320,7 +324,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
         h.save = deferred<any>();
         h.save.promise.catch(() => {});
         const bc = 'ZTSLOWF' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const pressed = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 4, dod: 0 });
@@ -340,7 +344,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
         h.save = deferred<any>();
         h.ledgerOk = false;
         const bc = 'ZTSLOWL' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const pressed = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 4, dod: 0 });
@@ -357,7 +361,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
     it('Barcode មានក្នុងកញ្ចប់នៅ Server រួច (save ឆ្លើយ null) ➜ គ្មានសារព្រមានលុយ ទាំងលឿន និងយឺត', async () => {
         const today = () => dataState.scanHistory.find((i: any) => i.phone === '098765432');
         const bc = 'ZTDUP' + String(100000 + (++seq));
-        triggerScanAction('ZTSEED' + seq);
+        triggerScanAction('ZTSEED' + seq, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const seed = confirmPhone(false);
         h.claim.resolve('claimed');
@@ -365,7 +369,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
         expect(today()).toBeTruthy();
 
         h.claim = deferred<any>(); h.claims.length = 0; fetchGate = deferred<any>(); h.toasts.length = 0;
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const pressed = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 8, dod: 0 });
@@ -380,7 +384,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
         h.save = deferred<any>();
         h.claim = deferred<any>(); h.claims.length = 0; fetchGate = deferred<any>(); h.toasts.length = 0;
         const bcLate = 'ZTDUPL' + String(100000 + (++seq));
-        triggerScanAction(bcLate);
+        triggerScanAction(bcLate, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const pressedLate = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 8, dod: 0 });
@@ -397,7 +401,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
 
     it('ចម្លើយពី session ចាស់មិនចូល form ក្រោយប្ដូរ session', async () => {
         const bc = 'ZTSESS' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const pressed = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 9, dod: 3 });
@@ -418,7 +422,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
 
     it('ចុចពីរដងពេលកំពុងរក្សាទុក ➜ claim តែម្ដង', async () => {
         const bc = 'ZTTWICE' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const first = confirmPhone(false);
         const second = confirmPhone(true);
@@ -432,7 +436,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
     it('ទិសផ្ទុយ ៖ ចម្លើយមកមុនចុច + autoSubmit ➜ រក្សាទុកម្ដងជាមួយតម្លៃ ZTO', async () => {
         useConfig(true);
         const bc = 'ZTEARLY' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         answer({ found: true, phone: '012345678', cod: 5, dod: 1 });
         await flush();
         expect(h.toasts).toContain(AUTO_SAVE_TOAST);
@@ -447,7 +451,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
 
     it('ទិសផ្ទុយ ៖ ចម្លើយមកមុនចុច គ្មាន autoSubmit ➜ បំពេញ form + ✅ ហើយមិនរក្សាទុកខ្លួនឯង', async () => {
         const bc = 'ZTFILL' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         answer({ found: true, phone: '012345678', cod: 5, dod: 1 });
         await flush();
         expect(fieldValue('modalPhoneInput')).toBe('012345678');
@@ -460,7 +464,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
 
     it('ចម្លើយដែលទុកមិនឆ្លង barcode ឬ session ៖ បិទ dialog · ស្កេនថ្មី · ចាកចេញ សម្អាតវា', async () => {
         const bc = 'ZTLEAK' + String(100000 + (++seq));
-        triggerScanAction(bc);
+        triggerScanAction(bc, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const pressed = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 9, dod: 3 });
@@ -474,7 +478,7 @@ describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល di
         lookupAnswersHeldWhileSaving.set(bc.toUpperCase(), { phone: '012345678', cod: 9, dod: 3 });
         h.claim = deferred<any>(); h.claims.length = 0; fetchGate = deferred<any>(); h.toasts.length = 0;
         const next = 'ZTNEXT' + String(100000 + (++seq));
-        triggerScanAction(next);
+        triggerScanAction(next, batchRun);
         expect(lookupAnswersHeldWhileSaving.size).toBe(0);
         expect(fieldValue('modalCodInput')).toBe('');
         setFieldValue('modalPhoneInput', '098765432');
@@ -531,7 +535,7 @@ describe('v2 public confirm៖ ចម្លើយ ZTO យឺត និង atomic
     for (const committed of [true, false]) it('late answer៖ atomic committed=' + committed + ' ➜ ព្រមានតែពេលរក្សាទុកបានភស្តុតាង', async () => {
         const store = useAtomicV2Backend();
         h.ledgerOk = committed;
-        triggerScanAction('V2LATE' + committed);
+        triggerScanAction('V2LATE' + committed, batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const saving = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 6, dod: 0 });
@@ -554,7 +558,7 @@ describe('v2 public confirm៖ ចម្លើយ ZTO យឺត និង atomic
     it('v2 save ព្យួរ៖ ចុចពីរដង claim ម្ដង ហើយមិនព្រមានលុយមុន final ACK', async () => {
         useAtomicV2Backend();
         h.save = deferred<any>();
-        triggerScanAction('V2TWICE0001');
+        triggerScanAction('V2TWICE0001', batchRun);
         setFieldValue('modalPhoneInput', '098765432');
         const saving = confirmPhone(false); const duplicate = confirmPhone(false);
         answer({ found: true, phone: '012345678', cod: 6, dod: 0 });

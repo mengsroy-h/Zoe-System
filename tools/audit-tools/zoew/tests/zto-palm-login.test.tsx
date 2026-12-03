@@ -204,7 +204,7 @@ describe('Palm login UI and existing lookup flow', () => {
         for (const secret of [PASSWORD, REFRESH, 'palm-user']) expect(stored).not.toContain(secret);
         expect(await decryptLookupSecret(cfg.palmRefreshTokenEnc)).toBe(REFRESH);
         expect(cfg.palmLoginAt).toBeGreaterThanOrEqual(before);
-        act(() => { setFieldChecked('lookupApiAutoSubmitCheckbox', true); });
+        act(() => { setFieldChecked('lookupApiFastModeCheckbox', false); });
         await act(async () => { await saveLookupApiConfig(); });
         expect(getLookupApiConfig().palmRefreshTokenEnc).toEqual(cfg.palmRefreshTokenEnc);
         expect(getLookupApiConfig().palmLoginAt).toBe(cfg.palmLoginAt);
@@ -293,10 +293,10 @@ describe('Palm login UI and existing lookup flow', () => {
 
     it('preserves the session when saving lookup preferences', async () => {
         const cfg = await signIn();
-        act(() => { setFieldChecked('lookupApiAutoSubmitCheckbox', true); });
+        act(() => { setFieldChecked('lookupApiFastModeCheckbox', false); });
         await act(async () => { await saveLookupApiConfig(); });
         expect(getLookupApiConfig().palmTokenEnc).toEqual(cfg.palmTokenEnc);
-        expect(getLookupApiConfig().autoSubmit).toBe(true);
+        expect(getLookupApiConfig().fastMode).toBe(false);
     });
 
     it('disconnects Palm and clears its lookup cache and session', async () => {

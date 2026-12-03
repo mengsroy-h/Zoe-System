@@ -37,6 +37,7 @@ export const MODAL_IDS = [
     'lockerSettingsModal',
     'locationWarningModal',
     'batchScanModal',
+    'scanQueueModal',
     'labelPrintModal',
 ] as const;
 

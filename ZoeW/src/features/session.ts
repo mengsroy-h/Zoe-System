@@ -16,6 +16,7 @@ import { forgetLoginPassword, prefillRememberedPassword } from './password-memor
 import { closeConfigQrScanner } from './config-qr';
 import { restoreAfterPdfExport } from './export';
 import { SCAN_FLOW_MODALS, resetBatchScan } from './batch-scan';
+import { resetScanQueue } from './scan-queue';
 import { resetZtoPalmRefresh } from './zto-palm-login';
 import { resetLabelPrint } from './label-print';
 import { expandedTrashGroups } from './locker';
@@ -226,6 +227,8 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
     closeModal('ztoListSyncModal');
     restoreAfterPdfExport();
     resetBatchScan();
+    resetScanQueue();
+    closeModal('scanQueueModal');
     resetZtoPalmRefresh();
     closeModal('batchScanModal');
     resetLabelPrint();

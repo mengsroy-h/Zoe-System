@@ -12,6 +12,7 @@ import { MemoEntryListTableBody } from './entry/EntryListTableBody';
 import { LockerListFilterSelect } from './entry/LockerListFilterSelect';
 import { MemoLockerListTableBody } from './entry/LockerListTableBody';
 import { panelSectionClass } from './shell/panel-classes';
+import { ScanQueueStrip } from './modals/ScanQueueModal';
 
 const MODES: ReadonlyArray<{ mode: EntryMode; id: string; label: string; extra?: string }> = [
     { mode: 'parcel', id: 'modeParcelBtn', label: '📦 បញ្ចូលកញ្ចប់' },
@@ -165,6 +166,7 @@ export function PageEntry() {
                             <button type="button" className="batch-scan-stop" onClick={onAct("stopBatchScan")}>⏹️ បញ្ឈប់</button>
                         </div>
                     ) : null}
+                    {mode === 'parcel' ? <ScanQueueStrip /> : null}
                 </div>
             </div>
             <div className={searching ? 'page-main entry-search-open' : 'page-main'} id="entryMainSection" ref={refTo('entryMainSection')}>

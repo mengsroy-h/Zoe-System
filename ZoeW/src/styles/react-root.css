@@ -765,6 +765,24 @@ html.ios-standalone body.modal-keyboard .modal-content { overscroll-behavior-y: 
 .batch-scan-hint { font-size: calc(11.5 * var(--fs-unit)); color: var(--text-muted); text-align: left; margin: 0 0 8px; }
 .batch-scan-input { width: 100%; box-sizing: border-box; min-height: 160px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: calc(13 * var(--fs-unit)); line-height: 1.5; letter-spacing: 1px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
 .batch-scan-count { min-height: 1.4em; margin: 6px 0 0; font-size: calc(11.5 * var(--fs-unit)); font-weight: 700; color: var(--primary); text-align: left; }
+.scan-queue-strip { flex-wrap: wrap; }
+.scan-queue-strip-btns { display: flex; gap: 6px; flex: none; }
+.scan-queue-go, .scan-queue-open { flex: none; border: none; border-radius: var(--radius-md); padding: 4px 10px; min-height: 30px; font-size: calc(10.5 * var(--fs-unit)); font-weight: 700; cursor: pointer; color: #fff; font-family: inherit; }
+.scan-queue-go { background: var(--action-success); }
+.scan-queue-open { background: var(--action-primary); }
+.scan-queue-go:disabled { opacity: 0.55; cursor: default; }
+.scan-queue-content { text-align: left; }
+.scan-queue-section { margin: 10px 0 0; }
+.scan-queue-section h4 { margin: 0 0 6px; font-size: calc(12.5 * var(--fs-unit)); }
+.scan-queue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.scan-queue-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.scan-queue-code { flex: 1 0 auto; max-width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: calc(12.5 * var(--fs-unit)); font-weight: 700; overflow-wrap: anywhere; }
+.scan-queue-meta, .scan-queue-note { order: 2; flex: 1 0 100%; min-width: 0; font-size: calc(11 * var(--fs-unit)); overflow-wrap: anywhere; }
+.scan-queue-note { color: var(--text-muted); }
+.scan-queue-actions { order: 1; margin-left: auto; display: flex; gap: 4px; }
+.scan-queue-btn { min-height: 34px; min-width: 34px; padding: 0 8px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: transparent; color: inherit; font-size: calc(11.5 * var(--fs-unit)); font-weight: 600; cursor: pointer; font-family: inherit; }
+.scan-queue-more { margin-top: 6px; min-height: 34px; padding: 0 10px; border: 1px dashed var(--border-color); border-radius: var(--radius-md); background: transparent; color: inherit; font-family: inherit; cursor: pointer; }
+.scan-queue-progress, .scan-queue-empty { font-size: calc(11.5 * var(--fs-unit)); font-weight: 700; margin: 6px 0; }
 
 .label-sheet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4mm; --label-phone-max: 30pt; --label-phone-ls: 0.5mm; --label-money-max: 17pt; --label-code-max: 11pt; --label-code-ls: 0.6mm; }
 .label-sheet.layout-a4-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5mm; --label-phone-max: 38pt; --label-money-max: 20pt; }

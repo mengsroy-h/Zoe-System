@@ -41,7 +41,6 @@ export const REF_NAMES = [
     'lockerTableResponsive',
     'loginEmailInput',
     'loginPasswordInput',
-    'lookupApiAutoSubmitCheckbox',
     'lookupApiCodFieldInput',
     'lookupApiDodFieldInput',
     'lookupApiEnabledCheckbox',

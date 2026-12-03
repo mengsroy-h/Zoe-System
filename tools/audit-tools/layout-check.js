@@ -769,6 +769,90 @@ async function phoneModalEnterNext(browser, port) {
     await ctx.close();
 }
 
+// ⛔ ជួរ «📥» (Lookup បើក) ៖ របារក្រោមប្រអប់ស្កេន និងផ្ទាំង `scanQueueModal` វាស់ក្នុង browser ពិតលើទូរស័ព្ទ ៣២០ · ៤១២ ជាមួយ ៣០ ជួរ
+//    (✅ · 🔎 · ⚠️) ៖ គ្មានអ្វីលើស · Barcode ១៥ តួនៅមួយបន្ទាត់ (ប៊ូតុង ៣ របស់ ⚠️ ចុះបន្ទាត់ថ្មីពេលមិនគ្រប់ ជំនួសការបំបែកលេខ) ·
+//    លេខទូរស័ព្ទ/COD/DOD និងសារលាតពេញទទឹងជួរ (មិនគាបក្បែរប៊ូតុង) · ប៊ូតុងនៅក្នុងជួរ និងប៉ះបាន។
+async function scanQueueLayout(browser, port) {
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 760 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    page.on('dialog', (d) => d.dismiss().catch(() => {}));
+    await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
+    await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.waitForTimeout(900);
+    const ready = await page.evaluate(() => !!window.scanQueueState && ['switchAppPage', 'openModalHelper', 'openModalIds', 'closeModal'].every((f) => typeof window[f] === 'function'));
+    check(ready, 'ZoeW ជួរ «📥» ៖ មាន scanQueueState · switchAppPage · openModalHelper (audit build)');
+    if (!ready) { await ctx.close(); return; }
+    await page.addStyleTag({ content: '.toast-container { display: none !important; }' });
+    const seed = () => page.evaluate(async () => {
+        const rows = [];
+        for (let i = 0; i < 30; i++) {
+            const kind = ['missing', 'found', 'looking'][i % 3];
+            rows.push({ code: '7' + String(90000000000000 + i), state: kind, phone: kind === 'found' ? '0961234567' : '', cod: kind === 'found' ? 123456.78 : 0, dod: kind === 'found' ? 99.5 : 0,
+                from: kind === 'found' ? (i % 2 ? 'Vietnam' : 'China') : '', note: kind === 'missing' ? '⚠️ ZTO មិនឃើញទិន្នន័យសម្រាប់ Barcode នេះ — សូមពិនិត្យ ហើយបំពេញដោយដៃ' : '' });
+        }
+        window.scanQueueState.rows = rows;
+        await new Promise((r) => setTimeout(r, 250));
+    });
+    await page.evaluate(async () => { openModalIds().slice().forEach((id) => closeModal(id)); switchAppPage('entry'); await new Promise((r) => setTimeout(r, 250)); });
+    await seed();
+    const strips = [];
+    for (const w of [320, 412]) {
+        await page.setViewportSize({ width: w, height: 760 });
+        await page.waitForTimeout(300);
+        strips.push(await page.evaluate(() => {
+            const st = document.getElementById('scanQueueStrip');
+            if (!st) return null;
+            const sr = st.getBoundingClientRect();
+            const btns = Array.from(st.querySelectorAll('button')).map((b) => b.getBoundingClientRect());
+            return { vw: window.innerWidth, text: st.textContent, cut: st.scrollWidth > st.clientWidth + 1, inView: sr.left >= 0 && sr.right <= window.innerWidth + 1,
+                btns: btns.length, btnsInside: btns.every((r) => r.left >= sr.left - 1 && r.right <= sr.right + 1), btnH: Math.min(...btns.map((r) => r.height)) };
+        }));
+    }
+    check(strips.every((x) => x && x.btns === 2 && x.text.indexOf('30') !== -1),
+        'ZoeW ជួរ «📥» ៖ ជាន់អប្បបរមា ៖ របារបង្ហាញចំនួន ៣០ និងប៊ូតុង «📥 បញ្ចូល» · «👁️ មើល»', JSON.stringify(strips));
+    check(strips.every((x) => x && !x.cut && x.inView && x.btnsInside && x.btnH >= 30),
+        '⛔ ZoeW ជួរ «📥» ៖ របារមិនលើស · ប៊ូតុងនៅក្នុងរបារ · កម្ពស់ ≥ 30px (៣២០ · ៤១២)', JSON.stringify(strips));
+    await page.evaluate(async () => { openModalHelper('scanQueueModal'); await new Promise((r) => setTimeout(r, 300)); });
+    await seed();
+    const modals = [];
+    for (const w of [320, 412]) {
+        await page.setViewportSize({ width: w, height: 760 });
+        await page.waitForTimeout(350);
+        modals.push(await page.evaluate(() => {
+            const card = document.querySelector('#scanQueueModal .modal-content');
+            if (!card) return null;
+            const cr = card.getBoundingClientRect();
+            const rows = Array.from(card.querySelectorAll('.scan-queue-row'));
+            const lines = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); return new Set(Array.from(rg.getClientRects()).map((r) => Math.round(r.top))).size; };
+            const out = { vw: window.innerWidth, rows: rows.length, cardCut: card.scrollWidth > card.clientWidth + 1, bad: [] };
+            for (const row of rows) {
+                const rr = row.getBoundingClientRect();
+                const inner = rr.width - 18;
+                const code = row.querySelector('.scan-queue-code');
+                const info = Array.from(row.querySelectorAll('.scan-queue-meta, .scan-queue-note'));
+                const btns = Array.from(row.querySelectorAll('button')).map((b) => b.getBoundingClientRect());
+                const why = [];
+                if (rr.left < cr.left - 1 || rr.right > cr.right + 1 || row.scrollWidth > row.clientWidth + 1) why.push('row-out');
+                if (!code || lines(code) !== 1) why.push('code-lines=' + (code ? lines(code) : 0));
+                if (info.some((el) => el.getBoundingClientRect().width < inner * 0.9)) why.push('info-narrow');
+                if (btns.some((r) => r.left < rr.left - 1 || r.right > rr.right + 1 || r.height < 34)) why.push('btn');
+                if (why.length) out.bad.push(code ? code.textContent + ':' + why.join(',') : why.join(','));
+            }
+            const foot = Array.from(card.querySelectorAll('.modal-btns button')).map((b) => b.getBoundingClientRect());
+            out.foot = foot.length;
+            out.footInside = foot.every((r) => r.left >= cr.left - 1 && r.right <= cr.right + 1);
+            out.sections = Array.from(card.querySelectorAll('.scan-queue-section h4')).map((h) => h.textContent);
+            return out;
+        }));
+    }
+    check(modals.every((x) => x && x.rows >= 30 && x.sections.length === 3 && x.foot >= 3),
+        'ZoeW ជួរ «📥» ៖ ជាន់អប្បបរមា ៖ ផ្ទាំងគូរ ៣០ ជួរក្នុង ៣ ផ្នែក និងប៊ូតុងខាងក្រោម', JSON.stringify(modals.map((x) => x && { vw: x.vw, rows: x.rows, sections: x.sections, foot: x.foot })));
+    check(modals.every((x) => x && !x.cardCut && x.footInside && x.bad.length === 0),
+        '⛔ ZoeW ជួរ «📥» ៖ ផ្ទាំង ៖ ជួរមិនលើស · Barcode មួយបន្ទាត់ · ព័ត៌មាន/សារពេញទទឹងជួរ · ប៊ូតុងនៅក្នុងជួរ ≥ 34px (៣២០ · ៤១២)',
+        JSON.stringify(modals.map((x) => x && { vw: x.vw, cardCut: x.cardCut, footInside: x.footInside, bad: x.bad.slice(0, 6) })));
+    await ctx.close();
+}
+
 // ⛔ UI-5/UI-6 ៖ ជួរ 🔔 «ជិតដល់ពេលត្រឡប់» · «ដករួច» ត្រូវបង្ហាញ Locker ពេញ (ទីតាំងសម្រាប់ទៅយកកញ្ចប់ចេញពីទូ) ៖ ព័ត៌មានបត់បន្ទាត់ មិនកាត់ «…» ·
 //    ជួរមិនលើសផ្ទាំង។ វាស់ `scrollWidth`/`clientWidth` ក្នុង browser ពិតលើទូរស័ព្ទ ៣២០ · ៤១២។
 async function notifyRowLayout(browser, port) {
@@ -1683,6 +1767,7 @@ async function historyRowLayout(browser, port) {
             await ztoSyncListPaging(browser, port);
             await palmSignLayout(browser, port);
             await notifyRowLayout(browser, port);
+            await scanQueueLayout(browser, port);
             await pinEnterSubmits(browser, port);
             await toastTabbarLayout(browser, port);
             await landscapeScanReach(browser, port);

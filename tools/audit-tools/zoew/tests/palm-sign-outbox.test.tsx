@@ -2405,11 +2405,11 @@ it.each(['save', 'login', 'key', 'branch'] as const)('ការភ្ជាប�
         mount(<LookupApiConfigModal />);
         try {
             act(() => openLookupApiConfigModal());
-            setFieldChecked('lookupApiAutoSubmitCheckbox', true);
+            setFieldChecked('lookupApiFastModeCheckbox', false);
             await act(async () => { await saveLookupApiConfig(); });
         } finally { unmount(); }
         expect(window.alert).not.toHaveBeenCalled();
-        expect(JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!)).toMatchObject({ autoSubmit: true, palmAccount: config.palmAccount });
+        expect(JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!)).toMatchObject({ fastMode: false, palmAccount: config.palmAccount });
     } else {
         appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, fastMode: true, autoSubmit: false, url: config.url, headerName: 'X-Zoe-Proxy-Key',
             headerValueEnc: await encryptLookupSecret(kind === 'key' ? 'another-synthetic-key' : 'synthetic-key'), phoneField: 'phone', codField: 'cod', dodField: 'dod',

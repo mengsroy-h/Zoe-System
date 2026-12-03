@@ -2319,6 +2319,8 @@ async function requestOnce(config, headers, barcode, timeoutMs, session, plan) {
             dod: order.dod,
             ztoClosed: order.signed
         };
+        const from = pickText(orderCandidates(upstream), LIST_ORIGIN_PATHS).replace(/\s+/g, ' ').trim();
+        if (from) body.from = from;
         if (order.branches) body.branches = order.branches;
         return { kind: 'ok', body: body, barcodeConfirmed: !!order.barcode && order.barcode.toUpperCase() === barcode.toUpperCase() };
     }

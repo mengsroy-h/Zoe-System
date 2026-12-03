@@ -780,6 +780,9 @@ async function palmGet(query, session, keys, deps) {
             ...(verifyRestore ? { cached: false, verifiedForRestore: true,
                 ...(deps.trustedRestore ? { restoreTransitionsVerified: typeof tracking.verdict.ztoClosed === 'boolean' } : {}) } : {}) });
     }
+    const originTrack = query.origin === '1' && query.track !== '1'
+        ? requestPalm(TRACK_INFO_PATH, { mailType: 1, mailNos: barcode }, session.token, keys, deps.upstreamMs(), null, true).catch(() => null)
+        : null;
     const upstream = await requestPalm(BILL_INFO_PATH, { billCode: barcode }, session.token, keys, deps.upstreamMs(),
         meterFor(deps, 'palmDetail'), true);
     if (upstream.authRejected || AUTH_EXPIRED_RE.test(String(upstream.statusCode || ''))) {
@@ -787,7 +790,12 @@ async function palmGet(query, session, keys, deps) {
     }
     if (upstream.status !== true) return json(502, { code: 'ZTO_UPSTREAM_REJECTED', reason: upstreamReason(upstream) });
     const diagnostic = query.track === '1';
-    const body = deps.finish(access, lookupBody(upstream, barcode, keys, deps, diagnostic), barcode);
+    const looked = lookupBody(upstream, barcode, keys, deps, diagnostic);
+    if (originTrack && looked.found === true) {
+        const from = lookupOrigin(upstream.result, await originTrack, barcode, session.site);
+        if (from) looked.from = from;
+    }
+    const body = deps.finish(access, looked, barcode);
     if (!diagnostic || body.found !== true) return json(200, body);
     const tracking = await palmTracking(barcode, session, keys, deps);
     if (tracking.response) return tracking.response;
@@ -1143,6 +1151,14 @@ function listReadFailure(outcome, tab) {
 
 function originText(raw) {
     return typeof raw === 'string' ? raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) : '';
+}
+
+function lookupOrigin(row, track, barcode, site) {
+    const direct = row && typeof row === 'object' ? originText(row.recSite) || originText(row.customerCodeDesc) : '';
+    if (direct) return direct;
+    if (!track || track.status !== true) return '';
+    const evidence = trackEvidence(track, barcode, site);
+    return Array.isArray(evidence.tracks) ? palmOrigin({}, evidence.tracks.map((entry) => ({ ...entry.track, time: entry.time }))) : '';
 }
 
 function palmOrigin(raw, tracks) {

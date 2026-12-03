@@ -534,6 +534,24 @@ await scenario('៤ឆ. ខ្សែ scrollbar នៅក្នុងស៊ុម
         await settle(1500);
         for (const pos of ['end', 'top']) {
             await page.evaluate(([tab, pos]) => {
+                const w = window;
+                w.__thumbShows = [];
+                if (!w.__thumbObserver) {
+                    const note = (el) => {
+                        if (!el || !el.classList || !el.classList.contains('scroll-thumb') || !el.classList.contains('shown')) return;
+                        const hit = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(el.style.transform);
+                        if (!hit) return;
+                        const top = Number(hit[2]);
+                        w.__thumbShows.push({ x: Number(hit[1]), top, bottom: top + parseFloat(el.style.height) });
+                    };
+                    w.__thumbObserver = new MutationObserver((records) => {
+                        for (const r of records) {
+                            note(r.target);
+                            r.addedNodes.forEach((n) => { note(n); if (n.querySelectorAll) n.querySelectorAll('.scroll-thumb').forEach(note); });
+                        }
+                    });
+                    w.__thumbObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+                }
                 const sc = document.getElementById(tab === 'data' ? 'tableResponsive' : 'entryTableResponsive');
                 sc.scrollTop = pos === 'end' ? sc.scrollHeight : 0;
             }, [tab, pos]);
@@ -544,22 +562,20 @@ await scenario('៤ឆ. ខ្សែ scrollbar នៅក្នុងស៊ុម
                 const card = sc.closest('.app-card');
                 const cr = card.getBoundingClientRect();
                 const sr = sc.getBoundingClientRect();
-                const frameBottom = cr.bottom - parseFloat(getComputedStyle(card, '::before').bottom);
-                const thumb = document.querySelector('.scroll-thumb');
-                const hit = thumb && /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(thumb.style.transform);
-                const top = hit ? Number(hit[2]) : NaN;
+                const shows = window.__thumbShows.slice();
                 return {
                     collapsed: side.classList.contains('collapsed'), gliding: document.getElementById('appPages').classList.contains('panel-gliding'),
-                    scrollable: sc.scrollHeight - sc.clientHeight, shown: !!thumb && thumb.classList.contains('shown'),
-                    x: hit ? Number(hit[1]) : NaN, top, bottom: top + (thumb ? parseFloat(thumb.style.height) : NaN),
-                    scrollerTop: sr.top, scrollerBottom: sr.bottom, scrollerRight: sr.right, frameBottom,
+                    scrollable: sc.scrollHeight - sc.clientHeight, shows: shows.length,
+                    maxX: Math.max(...shows.map((v) => v.x)), minTop: Math.min(...shows.map((v) => v.top)), maxBottom: Math.max(...shows.map((v) => v.bottom)),
+                    scrollerTop: sr.top, scrollerBottom: sr.bottom, scrollerRight: sr.right,
+                    frameBottom: cr.bottom - parseFloat(getComputedStyle(card, '::before').bottom),
                     tabbarTop: document.getElementById('pageTabBar').getBoundingClientRect().top
                 };
             }, tab);
-            ok(`(លក្ខខណ្ឌចាំបាច់) ${label} ${pos} ៖ ផ្ទាំងបង្រួម · ឈប់ glide · បញ្ជីរមូរបាន · ខ្សែលេច`, m.collapsed && !m.gliding && m.scrollable > 100 && m.shown, m);
+            ok(`(លក្ខខណ្ឌចាំបាច់) ${label} ${pos} ៖ ផ្ទាំងបង្រួម · ឈប់ glide · បញ្ជីរមូរបាន · ខ្សែលេចក្រោយការរមូរនេះ`, m.collapsed && !m.gliding && m.scrollable > 100 && m.shows > 0, m);
             ok(`(លក្ខខណ្ឌចាំបាច់) ${label} ${pos} ៖ ផ្ទាំងរមូររត់ក្រោមគែមតារាង (កន្លែងរបា Tab)`, m.scrollerBottom > m.frameBottom + 20, m);
-            ok(`⛔ ${label} ${pos} ៖ ខ្សែមិនធ្លាក់ផុតគែមក្រោមតារាង`, m.bottom <= m.frameBottom - 1, m);
-            ok(`${label} ${pos} ៖ ខ្សែមិនជាន់របា Tab · មិនលើសគែមលើតារាង · នៅក្នុងគែមស្តាំ`, m.bottom <= m.tabbarTop && m.top >= m.scrollerTop && m.x < m.scrollerRight - 1, m);
+            ok(`⛔ ${label} ${pos} ៖ ខ្សែមិនធ្លាក់ផុតគែមក្រោមតារាង (គ្រប់ពេលដែលវាលេច)`, m.maxBottom <= m.frameBottom - 1, m);
+            ok(`${label} ${pos} ៖ ខ្សែមិនជាន់របា Tab · មិនលើសគែមលើតារាង · នៅក្នុងគែមស្តាំ`, m.maxBottom <= m.tabbarTop && m.minTop >= m.scrollerTop && m.maxX < m.scrollerRight - 1, m);
         }
     }
     await closeSession(s, 'scrollbar ក្នុងស៊ុម');

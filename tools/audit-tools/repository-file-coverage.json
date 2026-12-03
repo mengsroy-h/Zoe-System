@@ -2083,6 +2083,9 @@
     "ZoeW/src/features/label-print.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/label-scan.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/license.ts": {
       "policy": "zoew-app"
     },
@@ -2762,6 +2765,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/label-print.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/label-scan-print.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/late-commit-stale-session.test.ts": {

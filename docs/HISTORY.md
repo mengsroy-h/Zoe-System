@@ -71,6 +71,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
+- **ស្កេនបោះពុម្ពស្លាក (2.50.237 · A585)**៖ ផ្ទៀងលើឧបករណ៍ពិត ៖ ☰ (...) ➜ «🖨️ បោះពុម្ពស្លាក» ➜ ស្កេនតាមម៉ាស៊ីនស្កេន Bluetooth/USB · វាយ · ថត 📷 ➜ ស្លាកមួយចេញភ្លាមលើម៉ាស៊ីនបោះពុម្ពស្លាក (Android APK · Chrome · iPhone PWA) ដោយផ្ទាំងនៅបើក · កញ្ចប់មិនទាន់ចូលប្រវត្តិ (ជួរ «📥» · Lookup ZTO/Sheet) · iPhone ៖ ការបោះពុម្ពក្រោយចម្លើយ Lookup (មិនមែនក្នុងការចុចផ្ទាល់) អាចសួរ «អនុញ្ញាតបោះពុម្ព?»។
 - **ជួរ «📥» (2.50.236 · A583)**៖ ផ្ទៀងលើទូរស័ព្ទពិត ៖ ZTO Login · ZTO Cookie · Sheet ➜ ស្កេនកាមេរ៉ា/ម៉ាស៊ីនស្កេន/«📋 បញ្ចូលច្រើន» ១០–២០ កញ្ចប់ ➜ «📥 បញ្ចូល» ➜ ប្រវត្តិ · ចំណូល · ប្រភព VN/CN (Cookie ៖ ពិនិត្យថា Argus `/detail` មាន `recSite`) · ⚠️ រកមិនឃើញ ➜ ✏️ · ហាង Supabase និង Firebase។
 - **ល្បឿន ZTO Sign (A580 · Function តែប៉ុណ្ណោះ)**៖ ក្រោយ merge ➜ Netlify deploy ៖ Sign ៣–៥ កញ្ចប់ជាប់គ្នាលើទូរស័ព្ទពិត (ហាង Supabase) ➜ ស្កេន ➜ «✅ ចែកចាយរួច» លឿនជាងមុន · កញ្ចប់បិទ · រូបផ្ទៀងជាប់លើកទីមួយ (គ្មាន «⏳ កំពុងផ្ទៀងរូបដើម» យូរ ៖ លំដាប់ថ្មី `querySignPic` មុន `deleteByBillCode`) · វាស់ពេល `05` ➜ ZoeW បិទ ម្តងទៀតតាម query A580 (មុន ៤.៧ វិ មធ្យម) · Sign កញ្ចប់**ក្នុងស្រុកខ្មែរ** ១ និងចិនតាមឃ្លាំងក្វាងចូវ ១ តាម ZoeW (`dataFrom: 'Z10-VN-PDA'` មិនទាន់ផ្ទៀងលើកញ្ចប់ក្នុងស្រុក) ➜ បដិសេធ ➜ ផ្ញើរូបសារ ZTO។
 - **ការសម្អាតធុងសំរាមព្រមគ្នា (2.50.234 · A576–A578)**៖ ក្រោយ deploy ពិនិត្យ Sentry ថាគ្មាន «Transaction outcome unknown» `path: /` (`supabaseTransaction`) និង «Automatic cleanup transaction failed for» ដែលជាការអានបរាជ័យ ថ្មី ពេលឧបករណ៍ច្រើនក្នុងហាង Supabase បើកព្រមគ្នា; ឧបករណ៍ដែលនៅ ⚠️ ការសរសេររង់ចាំ ពីកំណែមុន ៖ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ»។
@@ -87,6 +88,17 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.237] — 2026-12-03 · 🖨️ ស្កេនកញ្ចប់ ➜ បោះពុម្ពស្លាកលេខទូរស័ព្ទភ្លាម ក្នុងផ្ទាំងបោះពុម្ពស្លាក (A585)
+
+**ZoeW** (`zoew-v500` ➜ `zoew-v501`)។ ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន Function · គ្មាន rules · គ្មាន SQL។ មូលហេតុ និងការវាស់ ➜ ផ្នែក ២ A585។
+- **`src/features/label-scan.ts`** (ថ្មី · សំណើម្ចាស់គម្រោង)៖ `submitLabelScan()` រក Barcode តាមលំដាប់ ប្រវត្តិ (មិនគិត «បង្ហាញតែកញ្ចប់មិនទាន់យក») ➜ ធុងសំរាម (បដិសេធ) ➜ ជួរ «📥» (មានលេខ) ➜ API Lookup (`attemptAutoLookup(code, sink)`) ហើយបោះពុម្ពស្លាកមួយភ្លាម (`pdfExportView` ➜ `beginPdfPrint()`) ដោយផ្ទាំងនៅបើក ⛔ មិនសរសេរទិន្នន័យ។ គ្មានលេខទូរស័ព្ទ ➜ មិនបោះពុម្ព · ស្កេនដដែលក្នុង `LABEL_SCAN_REPEAT_MS` ➜ មិនបោះពុម្ពម្តងទៀត · Lookup ជាប់ PIN ➜ សួរ PIN (`labelScanUnlock`) រួចបោះពុម្ព · ចម្លើយ Lookup ក្រោយប្តូរ Session ➜ ទម្លាក់ · ផ្ទាំងបិទ ➜ កត់ត្រាតែមិនបោះពុម្ព។ បញ្ជីស្កេនថ្មីៗ ≤ `LABEL_SCAN_RECENT_MAX` (🖨️ ម្តងទៀត · 🖼️ រូបភាព)។ logout ➜ `resetLabelScan()`។
+- **`LabelPrintModal.tsx`**៖ ទម្រង់ «⚡ ស្កេនកញ្ចប់ ➜ បោះពុម្ពស្លាកភ្លាម» (`#labelScanInput` · 🖨️ · 📷) ខាងលើ · លេខទូរស័ព្ទចុងក្រោយធំ · `openLabelPrintModal({ kind: 'filter' })` បើកទោះតម្រងទទេ ឬមានការកែតម្លៃមិនទាន់ចប់ (សង្ខេបតាម `emptyViewMessage` ឬសាររង់ចាំ · ប៊ូតុងបោះពុម្ពតម្រងបិទ · ជួរមួយនៅបដិសេធដូចដើម) ➜ ផ្ទៀងតាម `tools/audit-tools/zoew/tests/label-print.test.tsx`។
+- **`scanner-input.ts`**៖ ម៉ាស៊ីនស្កេនពេលផ្ទាំងនេះនៅលើ ➜ តួអក្សរចូល `labelScanInput` (មិនទុក · មិនចូលជួរ) · Enter/Tab ➜ បោះពុម្ព។ **`registry.ts`** ៖ `readImageFileBarcode(file, onCode?)` ចែករំលែករវាង «📁 យក Barcode ពីរូបភាព» និង 📷 ក្នុងផ្ទាំងស្លាក។
+- **`ScanQueueModal.tsx` · `scan-queue.ts` · `pin.ts`**៖ COD/DOD ក្នុងជួរ «📥» ជាទម្រង់ `COD $0.00` · PIN ដោះសោ Lookup របស់ជួរ «📥» និងស្កេនបោះពុម្ពស្លាក មានឈ្មោះសារផ្ទាល់ខ្លួន (`scanQueueUnlock` · `labelScanUnlock`) ➜ ផ្ទៀងតាម `pin-prompt-test`។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ផ្ទាំង «🖨️ បោះពុម្ពស្លាក» ស្កេនកញ្ចប់ម្តងមួយ ➜ ស្លាកលេខទូរស័ព្ទចេញភ្លាម ទោះកញ្ចប់មិនទាន់ចូលប្រវត្តិ (ជួរ «📥» · Lookup)។ ការបោះពុម្ពតាមតម្រងដូចដើម។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/label-scan-print.test.tsx` (១២) · `tools/audit-tools/zoew/tests/label-print.test.tsx` · `layout-check` (ទម្រង់ស្កេន ៣២០ · ៤១២)។ សកម្មភាពដោយដៃ ៖ គ្មាន (គ្មាន env · rules · SQL)។
 
 ### ZoeW [2.50.236] — 2026-12-03 · 📥 ស្កេនចូលជួរពេលភ្ជាប់ API Lookup ៖ បញ្ចូលកញ្ចប់ដែលរកឃើញម្តងទាំងអស់ · ប្រភព VN/CN ពី ZTO (A583 · A584)
 
@@ -2413,6 +2425,13 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-03 · ស្កេនកញ្ចប់ ➜ បោះពុម្ពស្លាកលេខទូរស័ព្ទភ្លាម (A585)
+
+- **A585 · សំណើម្ចាស់គម្រោង**៖ «ថែមកន្លែងបោះពុម្ពស្លាក មានកន្លែងស្កេន កញ្ចប់ដើម្បីបោះពុម្ពលេខទូរស័ព្ទផង ងាយស្រួលស្កេនចេញលេខភ្លាម print ភ្លាម»។ ម្ចាស់ជ្រើស ៖ កន្លែងស្កេន = ក្នុងផ្ទាំងបោះពុម្ពស្លាក (ម៉ាស៊ីនស្កេន · វាយ · ថត 📷 · គ្មានកាមេរ៉ាផ្ទាល់) · Barcode មិនទាន់មានក្នុងប្រវត្តិ = រកក្នុងជួរ «📥» និង Lookup ហើយបោះពុម្ពជាមួយសម្គាល់ «មិនទាន់បញ្ចូលប្រវត្តិ»។
+- **ការរចនា**៖ ស្លាកជាការបង្ហាញ ➜ គ្មានការសរសេរ ledger · registry · ប្រវត្តិ ឬជួរ។ ការបោះពុម្ពប្រើផ្លូវដដែលនឹងការបោះពុម្ពតាមតម្រង (`#pdfExportPrintArea` · `beginPdfPrint()` · `afterprint` ➜ ការស្តារពេល `pointerdown`/`keydown` បន្ទាប់) ➜ ស្កេនបន្ទាប់ (keydown) ជម្រះទិដ្ឋភាពចាស់ មុនទិដ្ឋភាពថ្មីបោះពុម្ព។ ផ្ទាំង `.modal` មើលមិនឃើញក្នុង `@media print` ➜ មិនចាំបាច់បិទ។ ចម្លើយ Lookup ផ្ទៀង database + `authGeneration` ដែលចាប់នៅពេលស្កេន។ ម៉ាស៊ីនស្កេន ៖ `scannerHoldScope()` មិនទុកគ្រាប់សម្រាប់ផ្ទាំងនេះ ហើយ `scannerCaptureField()` ដឹកវាទៅ `labelScanInput` (focus នៅ checkbox/select ក៏ដោយ)។
+- **ការវាស់**៖ `tools/audit-tools/zoew/tests/label-scan-print.test.tsx` ១២ ៖ ការកែតម្លៃមិនទាន់ចប់ (តម្រងបើក សាររង់ចាំ · ជួរមួយបដិសេធ · ស្កេនមិនបោះពុម្ព) · ប្រវត្តិ (លេខខ្មែរ · អក្សរតូច · យករួច) ➜ បោះពុម្ពភ្លាម modal នៅបើក · ផ្ទៃបោះពុម្ពស្លាក ១ · ស្កេនពីរដង ➜ ម្តង · 🖨️ ម្តងទៀត · គ្មានលេខ/ធុងសំរាម ➜ មិនបោះពុម្ព · ជួរ «📥» ➜ ថ្ងៃនេះ · Lookup ⏳ ➜ បោះពុម្ព · រកមិនឃើញ/រវល់/គ្មានចម្លើយ · PIN ➜ បោះពុម្ព · ប្តូរ Session ➜ ទម្លាក់ · ផ្ទាំងបិទ ➜ មិនបោះពុម្ព · ម៉ាស៊ីនស្កេន Enter/Tab · 📷 · ខ្សែភ្ជាប់សកម្មភាព។ ការស៊ើបទិសផ្ទុយ ៖ ដក `labelPrintModal` ពី `scannerHoldScope()` ➜ តេស្តម៉ាស៊ីនស្កេនធ្លាក់ · ដកការផ្ទៀង Session ➜ តេស្តប្តូរ Session ធ្លាក់។ `dark-theme` ចាប់ `background` លើ input ក្នុងទម្រង់ស្កេនដែលចាញ់ច្បាប់ងងឹត ➜ ដកចេញ (input ប្រើពណ៌ modal ដដែល)។ `pin-prompt-test` (measure tree) ៖ ឈ្មោះសារ PIN `lookupUnlock` បម្រើគោលដៅ ៣ (Lookup ផ្ទាំងបំពេញ · ជួរ «📥» ពី 2.50.236 · ស្កេនបោះពុម្ព) ➜ ច្បាប់ «ឈ្មោះសារមួយ គោលដៅមួយ» ធ្លាក់ ➜ `scanQueueUnlock` · `labelScanUnlock` + គោលដៅមានឈ្មោះ `resumeLabelScanAfterUnlock()` (មិនមែន closure)។ `setup-link-logout-test` ៖ sandbox របស់ `clearSensitiveModalFields()` ខ្វះ stub `resetScanQueue` (2.50.236) ➜ ការចាកចេញ throw ក្នុង checker ➜ បន្ថែម stub `resetScanQueue` · `resetLabelScan` ➜ ១០០/១០០។ ជួរ «📥» នៃ 2.50.236 រំលង checker ទាំង ២ នេះ (មិនបានរត់ក្នុងជុំនោះ)។
+- **ព្រំដែន**៖ ម៉ាស៊ីនបោះពុម្ពស្លាកពិត · iPhone PWA · APK មិនបានវាស់ក្នុង session នេះ។ iPhone Safari អាចសួរ «អនុញ្ញាតបោះពុម្ព?» ពេល `window.print()` ក្រោយចម្លើយ Lookup ឬរូបភាព (មិនមែនក្នុងការចុច/Enter ផ្ទាល់)។ ស្លាក NIIMBOT ៖ ប្រើ 🖼️ ក្នុងបញ្ជី (ការបោះពុម្ពភ្លាមបើកផ្ទាំងបោះពុម្ពប្រព័ន្ធ)។
 
 ### 2026-12-03 · ស្កេនចូលជួរ «📥» ពេលភ្ជាប់ Lookup (A583) · ជួររបស់គណនីមួយលុបជួរគណនីផ្សេងលើឧបករណ៍ដដែល (A584)
 
@@ -6255,7 +6274,8 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/keygen-setup-link-output.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/keygen-supabase-code-output.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/label-image.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/label-print.test.tsx` | ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/label-print.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/label-scan-print.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/late-commit-stale-session.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/layout-react-node-ownership.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ledger-late-session-notice.test.ts` | ផ្នែក ២ | — |

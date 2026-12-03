@@ -772,6 +772,76 @@ async function phoneModalEnterNext(browser, port) {
 // ⛔ ជួរ «📥» (Lookup បើក) ៖ របារក្រោមប្រអប់ស្កេន និងផ្ទាំង `scanQueueModal` វាស់ក្នុង browser ពិតលើទូរស័ព្ទ ៣២០ · ៤១២ ជាមួយ ៣០ ជួរ
 //    (✅ · 🔎 · ⚠️) ៖ គ្មានអ្វីលើស · Barcode ១៥ តួនៅមួយបន្ទាត់ (ប៊ូតុង ៣ របស់ ⚠️ ចុះបន្ទាត់ថ្មីពេលមិនគ្រប់ ជំនួសការបំបែកលេខ) ·
 //    លេខទូរស័ព្ទ/COD/DOD និងសារលាតពេញទទឹងជួរ (មិនគាបក្បែរប៊ូតុង) · ប៊ូតុងនៅក្នុងជួរ និងប៉ះបាន។
+async function labelScanLayout(browser, port) {
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 760 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    page.on('dialog', (d) => d.dismiss().catch(() => {}));
+    await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
+    await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.waitForTimeout(900);
+    const ready = await page.evaluate(() => !!window.viewState && ['openLabelPrintModal', 'openModalIds', 'closeModal'].every((f) => typeof window[f] === 'function'));
+    check(ready, 'ZoeW ស្កេនបោះពុម្ពស្លាក ៖ មាន viewState · openLabelPrintModal (audit build)');
+    if (!ready) { await ctx.close(); return; }
+    await page.addStyleTag({ content: '.toast-container { display: none !important; }' });
+    await page.evaluate(async () => {
+        openModalIds().slice().forEach((id) => closeModal(id));
+        openLabelPrintModal({ kind: 'filter' });
+        const row = (code, phone) => ({ phone, barcode: code, date: '15/10', locker: 'A12', cod: 12.5, dod: 1 });
+        window.viewState.labelScanRecent = [
+            { seq: 5, code: '77100000308751', phone: '0961234567', state: 'ok', note: '✅ រកឃើញពី ZTO (0.8 វិ.) · មិនទាន់បញ្ចូលប្រវត្តិ', row: row('77100000308751', '0961234567') },
+            { seq: 4, code: '7710WAIT0000001', phone: '', state: 'wait', note: '🔎 កំពុងស្វែងរកពី Lookup...', row: null },
+            { seq: 3, code: '771000003087519999', phone: '', state: 'warn', note: '⚠️ រកមិនឃើញក្នុងប្រវត្តិ — ស្កេនបញ្ចូលកញ្ចប់ជាមុន ឬភ្ជាប់ API Lookup', row: null },
+            { seq: 2, code: '77100000841', phone: '0889990000', state: 'ok', note: '📥 ក្នុងជួរ «📥» · មិនទាន់បញ្ចូលប្រវត្តិ', row: row('77100000841', '0889990000') },
+            { seq: 1, code: '77100000555', phone: '012000111', state: 'ok', note: '', row: row('77100000555', '012000111') }
+        ];
+        await new Promise((r) => setTimeout(r, 300));
+    });
+    const out = [];
+    for (const w of [320, 412]) {
+        await page.setViewportSize({ width: w, height: 760 });
+        await page.waitForTimeout(350);
+        out.push(await page.evaluate(() => {
+            const card = document.querySelector('#labelPrintModal .modal-content');
+            const form = card && card.querySelector('.label-scan-form');
+            if (!card || !form) return null;
+            const cr = card.getBoundingClientRect();
+            const fr = form.getBoundingClientRect();
+            const input = form.querySelector('#labelScanInput').getBoundingClientRect();
+            const btns = Array.from(form.querySelectorAll('.label-scan-go, .label-scan-photo')).map((b) => b.getBoundingClientRect());
+            const lines = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); return new Set(Array.from(rg.getClientRects()).map((r) => Math.round(r.top))).size; };
+            const items = Array.from(card.querySelectorAll('.label-scan-item'));
+            const bad = [];
+            let actions = 0;
+            for (const item of items) {
+                const ir = item.getBoundingClientRect();
+                const why = [];
+                if (ir.left < cr.left - 1 || ir.right > cr.right + 1 || item.scrollWidth > item.clientWidth + 1) why.push('item-out');
+                const phone = item.querySelector('.label-scan-phone');
+                if (!phone || lines(phone) !== 1) why.push('phone-lines');
+                const note = item.querySelector('.label-scan-note');
+                if (note && note.getBoundingClientRect().width < (ir.width - 22) * 0.9) why.push('note-narrow');
+                const acts = Array.from(item.querySelectorAll('.label-scan-actions button')).map((b) => b.getBoundingClientRect());
+                actions += acts.length;
+                if (acts.some((r) => r.left < ir.left - 1 || r.right > ir.right + 1 || r.height < 36)) why.push('btn');
+                if (why.length) bad.push(item.querySelector('.label-scan-code').textContent + ':' + why.join(','));
+            }
+            return {
+                vw: window.innerWidth, items: items.length, actions, bad,
+                cardCut: card.scrollWidth > card.clientWidth + 1,
+                formInside: fr.left >= cr.left - 1 && fr.right <= cr.right + 1 && form.scrollWidth <= form.clientWidth + 1,
+                inputW: Math.round(input.width), inputH: Math.round(input.height),
+                btns: btns.length, btnsOk: btns.every((r) => r.height >= 44 && r.width >= 44 && r.right <= fr.right + 1 && Math.abs(r.top - input.top) <= 2)
+            };
+        }));
+    }
+    check(out.every((x) => x && x.items === 5 && x.actions === 6 && x.btns === 2),
+        'ZoeW ស្កេនបោះពុម្ពស្លាក ៖ ជាន់អប្បបរមា ៖ ទម្រង់ស្កេន (🖨️ · 📷) និងបញ្ជីថ្មីៗ ៥ (ប៊ូតុង ៦)', JSON.stringify(out.map((x) => x && { vw: x.vw, items: x.items, actions: x.actions, btns: x.btns })));
+    check(out.every((x) => x && !x.cardCut && x.formInside && x.inputW >= 120 && x.inputH >= 44 && x.btnsOk && x.bad.length === 0),
+        '⛔ ZoeW ស្កេនបោះពុម្ពស្លាក ៖ វាល ≥ 120px · 🖨️ 📷 ≥ 44px ជួរដដែល · ទម្រង់មិនលើស · លេខទូរស័ព្ទមួយបន្ទាត់ · សារពេញទទឹង · ប៊ូតុង ≥ 36px (៣២០ · ៤១២)',
+        JSON.stringify(out));
+    await ctx.close();
+}
+
 async function scanQueueLayout(browser, port) {
     const ctx = await browser.newContext({ viewport: { width: 320, height: 760 }, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
@@ -1768,6 +1838,7 @@ async function historyRowLayout(browser, port) {
             await palmSignLayout(browser, port);
             await notifyRowLayout(browser, port);
             await scanQueueLayout(browser, port);
+            await labelScanLayout(browser, port);
             await pinEnterSubmits(browser, port);
             await toastTabbarLayout(browser, port);
             await landscapeScanReach(browser, port);

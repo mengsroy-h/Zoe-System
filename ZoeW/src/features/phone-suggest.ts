@@ -3,11 +3,10 @@ import { fieldValue, isFieldFocused, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
 import { sanitizePhoneNumber } from '../core/text';
 import { parseTimestampFromId } from '../domain/barcode';
-import { decodeBarcodeFromImageDataUrl } from '../domain/registry';
+import { readImageFileBarcode } from '../domain/registry';
 import { updateDailyScheduleStats } from './daily-stats';
 import { applyCurrentFilter } from './monthly-report';
 import { renderHistory } from '../ui/history-render';
-import { showToast } from '../ui/toast';
 
 export const PHONE_SUGGEST_MAX = 12;
 
@@ -111,12 +110,5 @@ export function decodeImageFile(e?) {
     if (!e.target.files || e.target.files.length === 0) return;
     const f = e.target.files[0];
     setFieldValue('fileInput', '');
-    const reader = new FileReader();
-    reader.onload = function(evt) {
-        decodeBarcodeFromImageDataUrl(evt.target.result);
-    };
-    reader.onerror = function() {
-        showToast("❌ មិនអាចអានរូបភាពនេះបានទេ។ សូមសាកល្បងរូបភាពផ្សេង។");
-    };
-    reader.readAsDataURL(f);
+    readImageFileBarcode(f);
 }

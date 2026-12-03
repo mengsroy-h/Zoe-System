@@ -276,7 +276,7 @@ function scheduleScanQueueRetry(entry: QueueEntry, note: string) {
 function askPinOnce() {
     if (pinAsked || isPinFlowPending()) return;
     pinAsked = true;
-    requestPinBeforeConfig(resumeScanQueueAfterUnlock, 'lookupUnlock');
+    requestPinBeforeConfig(resumeScanQueueAfterUnlock, 'scanQueueUnlock');
 }
 
 function resumeScanQueueAfterUnlock() {
@@ -290,7 +290,7 @@ export function unlockScanQueueLookups() {
     pinAsked = false;
     if (isPinFlowPending()) return;
     pinAsked = true;
-    requestPinBeforeConfig(resumeScanQueueAfterUnlock, 'lookupUnlock');
+    requestPinBeforeConfig(resumeScanQueueAfterUnlock, 'scanQueueUnlock');
 }
 
 function runLookup(entry: QueueEntry) {

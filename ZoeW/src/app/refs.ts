@@ -31,6 +31,8 @@ export const REF_NAMES = [
     'hwScannerInput',
     'labelLayoutSelect',
     'labelOpenOnly',
+    'labelScanImageInput',
+    'labelScanInput',
     'labelShowDate',
     'labelShowLocker',
     'labelShowMoney',

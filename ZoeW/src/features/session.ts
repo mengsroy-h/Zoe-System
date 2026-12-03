@@ -19,6 +19,7 @@ import { SCAN_FLOW_MODALS, resetBatchScan } from './batch-scan';
 import { resetScanQueue } from './scan-queue';
 import { resetZtoPalmRefresh } from './zto-palm-login';
 import { resetLabelPrint } from './label-print';
+import { resetLabelScan } from './label-scan';
 import { expandedTrashGroups } from './locker';
 import { hidePhoneSuggestions } from './phone-suggest';
 import { setPhoneSearchPulledUp } from '../app/behaviors/phone-search';
@@ -232,6 +233,7 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
     resetZtoPalmRefresh();
     closeModal('batchScanModal');
     resetLabelPrint();
+    resetLabelScan();
     closeModal('labelPrintModal');
     if (!isPinFlowPending()) securityState.pinTargetAction = null;
     uiState.pendingRestoreId = null;

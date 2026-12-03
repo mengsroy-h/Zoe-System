@@ -49,7 +49,7 @@ for (const app of ['ZoeW']) {
             console, queueMicrotask,
             document: fakeDom(pinOpen),
             localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-            hidePhoneSuggestions() {}, restoreAfterPdfExport() {}, closeConfigQrScanner() {}, resetBatchScan() {}, resetLabelPrint() {}, resetZtoFinalMarks() {},
+            hidePhoneSuggestions() {}, restoreAfterPdfExport() {}, closeConfigQrScanner() {}, resetBatchScan() {}, resetScanQueue() {}, resetLabelPrint() {}, resetLabelScan() {}, resetZtoFinalMarks() {},
             clearZtoPickupStatusStore() {},
             setPhoneSearchPulledUp() {},
             scheduleChromeLayoutSettle() {},

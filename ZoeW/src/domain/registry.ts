@@ -12,7 +12,18 @@ import { pickScanCode, readCanvasSymbols, scanQrReader } from '../services/scan-
 import { showToast } from '../ui/toast';
 import { canonicalBarcodeRegistryKey } from './barcode-key';
 
-export function decodeBarcodeFromImageDataUrl(originalDataUrl) {
+export function readImageFileBarcode(file: Blob, onCode?: (text: string) => void) {
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+        decodeBarcodeFromImageDataUrl(evt.target.result, onCode);
+    };
+    reader.onerror = function() {
+        showToast("❌ មិនអាចអានរូបភាពនេះបានទេ។ សូមសាកល្បងរូបភាពផ្សេង។");
+    };
+    reader.readAsDataURL(file);
+}
+
+export function decodeBarcodeFromImageDataUrl(originalDataUrl, onCode: (text: string) => void = (text) => { triggerScanAction(text); }) {
     if (!scanState.codeReader) return;
     loadScratchImage(originalDataUrl, async function (img) {
         const maxDim = 1600;
@@ -35,7 +46,7 @@ export function decodeBarcodeFromImageDataUrl(originalDataUrl) {
                 ctx.setTransform(1, 0, 0, 1, 0, 0);
                 const text = pickScanCode(await readCanvasSymbols(scanQrReader(true), canvas));
                 if (text) {
-                    triggerScanAction(text);
+                    onCode(text);
                     return;
                 }
             } catch (err) {

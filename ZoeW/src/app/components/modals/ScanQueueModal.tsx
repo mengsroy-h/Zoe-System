@@ -9,9 +9,9 @@ const PAGE_ROWS = 20;
 
 function moneyText(row: ScanQueueRow) {
     const parts = [];
-    if (row.cod > 0) parts.push('COD $' + row.cod);
-    if (row.dod > 0) parts.push('DOD $' + row.dod);
-    return parts.length ? parts.join(' · ') : 'COD $0';
+    if (row.cod > 0) parts.push('COD $' + row.cod.toFixed(2));
+    if (row.dod > 0) parts.push('DOD $' + row.dod.toFixed(2));
+    return parts.length ? parts.join(' · ') : 'COD $0.00';
 }
 
 function importLabel(found: number) {

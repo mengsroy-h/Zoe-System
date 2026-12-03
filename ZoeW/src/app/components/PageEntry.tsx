@@ -11,12 +11,14 @@ import { entrySearchBlurred, entrySearchFocused } from '../behaviors/entry-searc
 import { MemoEntryListTableBody } from './entry/EntryListTableBody';
 import { LockerListFilterSelect } from './entry/LockerListFilterSelect';
 import { MemoLockerListTableBody } from './entry/LockerListTableBody';
+import { PhoneViewCard } from './entry/PhoneViewCard';
 import { panelSectionClass } from './shell/panel-classes';
 import { ScanQueueStrip } from './modals/ScanQueueModal';
 
 const MODES: ReadonlyArray<{ mode: EntryMode; id: string; label: string; extra?: string }> = [
     { mode: 'parcel', id: 'modeParcelBtn', label: '📦 បញ្ចូលកញ្ចប់' },
     { mode: 'locker', id: 'modeLockerBtn', label: '📍 កំណត់ទីតាំង Locker' },
+    { mode: 'phone', id: 'modePhoneBtn', label: '🔎 មើលលេខ' },
     { mode: 'remove', id: 'modeRemoveBtn', label: '🗑️ ស្កេនដកកញ្ចប់', extra: 'mode-remove-btn' }
 ];
 
@@ -128,11 +130,14 @@ export function PageEntry() {
                         <span id="removeScanBannerDetail">{v.removeScanDetail}</span>
                     </span>
                 </div>
+                {mode === 'phone' ? <PhoneViewCard /> : null}
                 <CameraBox />
                 <div className="hardware-scanner-box" id="hardwareScannerBox">
                     <label htmlFor="hwScannerInput" id="hardwareScannerLabel">{mode === 'remove'
                         ? 'ស្កេន Barcode ដែលត្រូវដក (កាមេរ៉ា/Bluetooth/USB/វាយដោយដៃ)'
-                        : 'ស្កេន Barcode (Bluetooth/USB) ឬវាយបញ្ចូលដោយដៃ'}</label>
+                        : (mode === 'phone'
+                            ? 'ស្កេន Barcode ដើម្បីមើលលេខទូរស័ព្ទ (កាមេរ៉ា/Bluetooth/USB/វាយដោយដៃ)'
+                            : 'ស្កេន Barcode (Bluetooth/USB) ឬវាយបញ្ចូលដោយដៃ')}</label>
                     <div className="scanner-input-wrapper">
                         <span className="icon">⚡</span>
                         <input
@@ -141,7 +146,7 @@ export function PageEntry() {
                             ref={refTo('hwScannerInput')}
                             placeholder={mode === 'locker'
                                 ? 'ស្កេន Barcode ដើម្បីកំណត់ទីតាំង...'
-                                : (mode === 'remove' ? 'ស្កេន Barcode ដែលត្រូវដក...' : 'ស្កេន Barcode...')}
+                                : (mode === 'remove' ? 'ស្កេន Barcode ដែលត្រូវដក...' : (mode === 'phone' ? 'ស្កេន Barcode ដើម្បីមើលលេខ...' : 'ស្កេន Barcode...'))}
                             autoComplete="off"
                             onKeyPress={hardwareScannerKeyPress}
                         />

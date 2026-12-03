@@ -134,7 +134,7 @@ export async function confirmScannedRemoval() {
 }
 
 export function setEntryScanMode(mode?) {
-    uiState.entryScanMode = mode === 'locker' ? 'locker' : (mode === 'remove' ? 'remove' : 'parcel');
+    uiState.entryScanMode = mode === 'locker' || mode === 'remove' || mode === 'phone' ? mode : 'parcel';
     safeStoreSet(appLocalStore, ENTRY_SCAN_MODE_KEY, uiState.entryScanMode === 'remove' ? 'parcel' : uiState.entryScanMode);
     viewState.entryModeShown = uiState.entryScanMode;
     refreshRemoveScanBanner();

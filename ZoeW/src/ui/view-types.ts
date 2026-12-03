@@ -1,5 +1,4 @@
 import type { ParcelRow } from '../domain/parcel';
-import type { LabelPrintView } from '../features/label-print';
 import type { PdfTableView } from '../app/components/PdfPrintArea';
 import type { SheetImportView as SheetImportModel } from '../app/components/sheet/model';
 
@@ -11,10 +10,9 @@ export type { MoreMenuItem } from '../app/components/menu/MoreMenuContent';
 export type { MonthlyReportView } from '../app/components/reports/MonthlyReportBody';
 export type { CardsView, CollectedStatCard, DailyStatCard } from '../app/components/stats/StatsCards';
 export type { TrashSummaryModel, TrashView } from '../app/components/trash/model';
-export type { LabelPrintPreview } from '../features/label-print';
-export type { LabelScanEntry } from '../features/label-scan';
+export type { PhoneViewEntry } from '../features/phone-view';
 
-export type PdfExportView = (PdfTableView & { kind?: never }) | LabelPrintView;
+export type PdfExportView = PdfTableView;
 export type SheetImportView = Omit<SheetImportModel, 'mapping'> & {
     mapping: Record<string, SheetImportModel['mapping'][string] & { filled?: boolean }>;
 };

@@ -56,7 +56,6 @@ const LOCAL_CLOCK_OK = {
         discardUnreadablePalmSignJobs: 'Sign outbox local lease check before the explicit owner discard; revision CAS guards the IndexedDB delete, no receipt or money verdict.',
         runPalmSignOutbox: 'Sign outbox local lease/retry scheduling; authoritative receipt ACK and parcel identity checks remain required before local close.',
         actOnQueuedSign: 'Sign outbox local lease check before an explicit user action; revision CAS guards the IndexedDB write, server validates confirmation separately.',
-        markLabelScanPrinted: 'ត្រាពេលបោះពុម្ពស្លាកចុងក្រោយ (`labelScanLastPrint.at` · ក្នុង page) — ការពារការស្កេនដដែលពីរដងភ្លាមៗ វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ បោះពុម្ពបាន) · ស្លាកជាការបង្ហាញ មិនប៉ះ retention ឬលុយ',
         scheduleScanQueueRetry: 'ត្រាពេលសាក Lookup ម្ដងទៀតនៃ Barcode ក្នុងជួរ «📥» (`retryMark` · ក្នុង page) — ពិដានល្បឿន local វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សាកភ្លាម) · ម៉ោងចូលប្រវត្តិប្រើ `getServerNow()` ពេលចុច «បញ្ចូល» · មិនប៉ះ retention ឬលុយ',
 
         verifySecurityPin: 'ការជាប់សោ PIN — local ដោយចេតនា (server មិនស្គាល់វា)',

@@ -94,8 +94,6 @@
     :root[data-theme="dark"] .more-menu button.delete-opt,
     :root[data-theme="dark"] #configModal .cfg-image-btn,
     :root[data-theme="dark"] .batch-scan-count,
-    :root[data-theme="dark"] .label-image-btn,
-    :root[data-theme="dark"] .label-print-summary,
     :root[data-theme="dark"] .remove-scan-copy span,
     :root[data-theme="dark"] .zto-list-returned .zto-list-group-head,
     :root[data-theme="dark"] #palmSignQueueModal .sign-queue-actions .sign-queue-delete,
@@ -152,7 +150,6 @@
     :root[data-theme="dark"] .trash-sum-card,
     :root[data-theme="dark"] .trash-sub-row,
     :root[data-theme="dark"] .stat-card-item,
-    :root[data-theme="dark"] .label-preview,
     :root[data-theme="dark"] #configModal .cfg-link-card,
     :root[data-theme="dark"] #configModal .cfg-manual,
     :root[data-theme="dark"] #configModal .cfg-choice,
@@ -187,7 +184,6 @@
     :root[data-theme="dark"] .modal-content textarea,
     :root[data-theme="dark"] .scan-remove-field,
     :root[data-theme="dark"] .trash-search-box,
-    :root[data-theme="dark"] .label-print-field select,
     :root[data-theme="dark"] .app-lock input { background: var(--body-bg); color: var(--text-main); border-color: var(--border-color); }
 
     :root[data-theme="dark"] .search-box input:focus,

@@ -206,7 +206,6 @@ function needsDarkDecision(rule: CssRule): boolean {
 /* ការសម្រេច «មិនប្តូរពណ៌ក្នុងងងឹត» — ម្នាក់ៗមានហេតុផល ⛔ ធាតុងាប់ (selector លែងមានពណ៌) ធ្លាក់ */
 const KEEP_PATTERNS: [RegExp, string][] = [
     [/^#pdfExportPrintArea\b/, 'ផ្ទៃបោះពុម្ព PDF ៖ ក្រដាសសជានិច្ច'],
-    [/\.label-sheet\b/, 'ស្លាកកញ្ចប់ ៖ ក្រដាស/រូប PNG សជានិច្ច (ម៉ាស៊ីនស្កេនអាន barcode ខ្មៅលើស)'],
     [/^\.zto-sync-bc rect$|^\.zto-sync-bc-wrap$/, 'barcode ក្នុងរបា «មិនទាន់បិទ» ៖ បន្ទាត់ខ្មៅលើផ្ទៃស ដើម្បីស្កេនពីអេក្រង់'],
     [/^(#video-container|\.zoom-slider-wrap|\.zoom-slider-wrap span|\.torch-toggle-btn|\.camera-close-btn)$/, 'ផ្ទាំងកាមេរ៉ា ៖ ខ្មៅ/ថ្លាលើវីដេអូរួចហើយ'],
     [/^#ztoPalmSignModal \.palm-sign-(frame|camera-idle|camera-retry)$/, 'ផ្ទាំងកាមេរ៉ា Sign ៖ លើវីដេអូ'],

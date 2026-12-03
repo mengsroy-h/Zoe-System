@@ -16,8 +16,6 @@ import { requestEditBarcodePrice, requestEditPhone } from '../features/protected
 import { saveExchangeRate } from '../features/exchange-rate';
 import { exportDataAsCsvForSheets, exportDataAsExcel, exportDataAsPDF } from '../features/export';
 import { openBatchScanModal, startBatchScan, stopBatchScan, updateBatchScanCount } from '../features/batch-scan';
-import { printLabelsFromModal, saveLabelImagesFromModal, updateLabelPrintPreview } from '../features/label-print';
-import { decodeLabelScanImage, pickLabelScanPhoto, reprintLabelScan, saveLabelScanImage, submitLabelScanForm } from '../features/label-scan';
 import { openHealthCheck, runHealthCheck } from '../features/health-check';
 import { toggleRememberPassword } from '../features/password-memory';
 import { submitLicenseInvitation, cancelLicenseInvitation, editLicenseInvitation } from '../features/license-invitations';
@@ -43,7 +41,7 @@ import { setThemePreference } from '../ui/theme';
 import { debouncedSearchByPhone } from '../services/scan-engine';
 import { renderEntryList, renderLockerList } from '../ui/entry-list';
 import { closeModal, dismissPhoneModal } from '../ui/modal';
-import { filterDataByCustomDate, filterDataByDate, moreMenuClearHistory, moreMenuDelete, moreMenuEditPhone, moreMenuExchangeRate, moreMenuExport, moreMenuManualAdjust, moreMenuMonthlyReport, moreMenuPrintItemLabels, moreMenuPrintLabels, moreMenuRecentlyDeleted, moreMenuResetPickup, moreMenuViewList, toggleHeaderMoreDropdown, toggleMoreDropdown } from '../ui/more-menu';
+import { filterDataByCustomDate, filterDataByDate, moreMenuClearHistory, moreMenuDelete, moreMenuEditPhone, moreMenuExchangeRate, moreMenuExport, moreMenuManualAdjust, moreMenuMonthlyReport, moreMenuRecentlyDeleted, moreMenuResetPickup, moreMenuViewList, toggleHeaderMoreDropdown, toggleMoreDropdown } from '../ui/more-menu';
 import { closeSideDrawer, openSideDrawer, switchAppPage } from '../ui/page-nav';
 import { checkForAppUpdate, openNotifyDrawer, toggleNotifyGroup } from '../features/notifications';
 import { cancelApkUpdate, startApkUpdate } from '../features/apk-update';
@@ -129,8 +127,6 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     moreMenuExport,
     moreMenuManualAdjust,
     moreMenuMonthlyReport,
-    moreMenuPrintItemLabels,
-    moreMenuPrintLabels,
     moreMenuRecentlyDeleted,
     moreMenuResetPickup,
     moreMenuViewList,
@@ -151,13 +147,6 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     openZtoListSyncModal,
     openZtoSyncModal,
     pickSheetImportFile,
-    printLabelsFromModal,
-    saveLabelImagesFromModal,
-    decodeLabelScanImage,
-    pickLabelScanPhoto,
-    reprintLabelScan,
-    saveLabelScanImage,
-    submitLabelScanForm,
     promptPermanentDelete,
     promptRestoreDeletedItem,
     recheckZtoPickupStatus,
@@ -223,7 +212,6 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     toggleTrashGroup,
     toggleTrashReasonFilter,
     updateBatchScanCount,
-    updateLabelPrintPreview,
     verifySecurityPin,
 });
 

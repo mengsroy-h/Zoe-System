@@ -15,6 +15,7 @@ import { readRestoreServerNode } from './restore';
 import { warmZtoLookupProxyNow } from './lookup-api';
 import { getLookupApiConfig } from './lookup-config';
 import { handleRemoveScan } from './scan-remove';
+import { showScannedPhone } from './phone-view';
 import { enqueueScannedBarcode, scanQueueActive } from './scan-queue';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { mergeBarcodeIntoHistoryItem, playBeep, saveSingleHistoryItemToFirebase } from '../services/history-write';
@@ -70,6 +71,12 @@ export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOu
 
     let cleanBarcode = latinDigits(String(barcode || '')).trim();
     if (!cleanBarcode) return;
+
+    if (uiState.entryScanMode === 'phone') {
+        showScannedPhone(cleanBarcode);
+        safeFocusScanner();
+        return;
+    }
 
     if (uiState.entryScanMode === 'locker') {
         handleLockerScan(cleanBarcode);

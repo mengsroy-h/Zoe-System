@@ -31,7 +31,7 @@ vi.mock('../../../../ZoeW/src/features/zto-final-marks', () => ({ resetZtoFinalM
 vi.mock('../../../../ZoeW/src/features/zto-palm-sign', () => ({ cancelZtoPalmSign: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/zto-status', () => ({ clearZtoPickupStatusStore: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/export', () => ({ restoreAfterPdfExport: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/label-print', () => ({ resetLabelPrint: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/phone-view', () => ({ resetPhoneView: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/sheet-import', () => ({ clearSheetImportSession: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/health-check', () => ({ resetHealthCheck: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/password-memory', () => ({ forgetLoginPassword: vi.fn(), prefillRememberedPassword: vi.fn(), rememberLoginPassword: vi.fn(), rememberPasswordPrefIsOff: () => true, setRememberPasswordPref: vi.fn() }));

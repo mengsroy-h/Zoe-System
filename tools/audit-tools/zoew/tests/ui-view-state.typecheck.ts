@@ -44,6 +44,6 @@ export type EditingIdRejectsObject = Assert<RejectObject<UiState['editingItemId'
 export type RestoreIdRejectsObject = Assert<RejectObject<UiState['pendingRestoreId']>>;
 export type ActiveBarcodeRejectsObject = Assert<RejectObject<UiState['activeEditingBarcode']>>;
 export type EntryModeRejectsOther = Assert<'other' extends UiState['entryScanMode'] ? false : true>;
-export type LabelPreviewIsTyped = Assert<IsAny<Defined<ViewState['labelPrintPreview']>> extends false ? true : false>;
+export type PhoneViewIsTyped = Assert<IsAny<ViewState['phoneViewRecent'][number]> extends false ? true : false>;
 export type SetupPayloadIsNotAny = Assert<IsAny<ConfigLinkSummary['payload']> extends false ? true : false>;
 export type SetupPayloadRequiresValidation = Assert<unknown extends ConfigLinkSummary['payload'] ? true : false>;

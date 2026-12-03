@@ -1,7 +1,5 @@
 export const DRAWER_GROUP_KEY = 'zoew_drawer_groups_v1';
 
-export const LABEL_PRINT_OPTIONS_KEY = 'zoew_label_print_v1';
-
 export const DISPLAY_HZ_PEAK_KEY = 'zoew_display_hz_peak_v1';
 
 export const THEME_PREF_KEY = 'zoew_theme_v1';

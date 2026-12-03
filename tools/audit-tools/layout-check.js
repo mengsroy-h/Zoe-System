@@ -313,7 +313,7 @@ async function toastTabbarLayout(browser, port) {
 
 // ⛔ តេស្តប្រើប្រចាំថ្ងៃ (A124) ៖ ទូរស័ព្ទផ្តេក (កម្ពស់ ៣០០–៤៣០ · Android APK/Chrome · iPhone PWA) ៖ ទំព័រស្កេន «📋 បញ្ចូលច្រើន» · «📁 យក Barcode ពីរូបភាព» ·
 //    (របៀបដក) កន្លែងវាយ Barcode នៅក្រោមរបា Tab ពេលទំព័រនៅកំពូល · អូស < ~១០០px ➜ snap proximity ទាញត្រឡប់ ០ (តំបន់ហាម ⛔ មិនប៉ះ) ➜ ចុចមិនបាន។
-//    ច្បាប់ ៖ គ្រប់ប៊ូតុង/កន្លែងវាយក្នុង `#entrySideSection` (៣ របៀប) ចុចត្រូវចំកណ្តាលពេល scroll ០ · របា Tab បង្ហាញ · ទិសផ្ទុយ ៖ ទូរស័ព្ទ/tablet បញ្ឈរ ៖ ផ្ទាំងជួរឈរតែមួយ ·
+//    ច្បាប់ ៖ គ្រប់ប៊ូតុង/កន្លែងវាយក្នុង `#entrySideSection` (៤ របៀប) ចុចត្រូវចំកណ្តាលពេល scroll ០ · របា Tab បង្ហាញ · ទិសផ្ទុយ ៖ ទូរស័ព្ទ/tablet បញ្ឈរ ៖ ផ្ទាំងជួរឈរតែមួយ ·
 //    រូប Tab នៅលើអក្សរ · ទំព័រទិន្នន័យ ៖ ប៊ូតុងតម្រងនៅចុចបាន · `--tabbar-height` = កម្ពស់របា Tab ពិតក្រោយបង្វិល (toast · កាតបញ្ជីប្រើវា) · ផ្ទៃចុច Tab ≥ ៣២px។
 const LANDSCAPE_SCAN_SIZES = [[780, 360], [756, 336], [780, 300], [640, 360], [667, 375], [844, 390], [932, 430]];
 async function landscapeScanReach(browser, port) {
@@ -364,7 +364,7 @@ async function landscapeScanReach(browser, port) {
     for (const [w, h] of LANDSCAPE_SCAN_SIZES) {
         await page.setViewportSize({ width: w, height: h });
         await page.waitForTimeout(400);
-        for (const mode of ['parcel', 'locker', 'remove', 'data']) land.push(Object.assign({ w, h, mode }, await measure(mode)));
+        for (const mode of ['parcel', 'locker', 'phone', 'remove', 'data']) land.push(Object.assign({ w, h, mode }, await measure(mode)));
     }
     const portrait = [];
     for (const [w, h] of [[390, 844], [360, 780], [768, 1024]]) {
@@ -374,12 +374,12 @@ async function landscapeScanReach(browser, port) {
     }
     await ctx.close();
     const scan = land.filter((r) => r.mode !== 'data');
-    const floor = { parcel: 8, locker: 7, remove: 7 };
-    check(scan.length === LANDSCAPE_SCAN_SIZES.length * 3 && scan.every((r) => r.count >= floor[r.mode] && r.scroll === 0 && r.barTop > r.vh / 2 && r.barH > 20),
-        'ZoeW ផ្តេក ៖ ជាន់អប្បបរមា ៖ ' + LANDSCAPE_SCAN_SIZES.length + ' ទំហំ × ៣ របៀប · ប៊ូតុង/កន្លែងវាយគ្រប់ចំនួន · scroll ០ · របា Tab នៅបាត',
+    const floor = { parcel: 9, locker: 8, phone: 8, remove: 8 };
+    check(scan.length === LANDSCAPE_SCAN_SIZES.length * 4 && scan.every((r) => r.count >= floor[r.mode] && r.scroll === 0 && r.barTop > r.vh / 2 && r.barH > 20),
+        'ZoeW ផ្តេក ៖ ជាន់អប្បបរមា ៖ ' + LANDSCAPE_SCAN_SIZES.length + ' ទំហំ × ៤ របៀប · ប៊ូតុង/កន្លែងវាយគ្រប់ចំនួន · scroll ០ · របា Tab នៅបាត',
         JSON.stringify(scan.filter((r) => !(r.count >= floor[r.mode] && r.scroll === 0 && r.barTop > r.vh / 2)).map((r) => [r.w, r.h, r.mode, r.count, r.scroll, r.barTop])));
     check(scan.every((r) => r.blocked.length === 0),
-        '⛔ ZoeW ផ្តេក (A124) ៖ ទំព័រស្កេន ៖ គ្រប់ប៊ូតុង/កន្លែងវាយ (កញ្ចប់ · Locker · ដក) ចុចបានពេលទំព័រនៅកំពូល (មិននៅក្រោមរបា Tab)',
+        '⛔ ZoeW ផ្តេក (A124) ៖ ទំព័រស្កេន ៖ គ្រប់ប៊ូតុង/កន្លែងវាយ (កញ្ចប់ · Locker · មើលលេខ · ដក) ចុចបានពេលទំព័រនៅកំពូល (មិននៅក្រោមរបា Tab)',
         JSON.stringify(scan.filter((r) => r.blocked.length).map((r) => [r.w + '×' + r.h, r.mode, 'Tab ' + r.barTop, r.blocked])).slice(0, 1400));
     const data = land.filter((r) => r.mode === 'data' && r.h >= 336);
     check(data.length === LANDSCAPE_SCAN_SIZES.length - 1 && data.every((r) => r.count >= 4 && r.blocked.length === 0),
@@ -393,16 +393,9 @@ async function landscapeScanReach(browser, port) {
         JSON.stringify(portrait.filter((r) => !(r.oneColumn === true && r.tabs.every((t) => t.stacked) && r.blocked.length === 0)).map((r) => [r.w, r.h, r.mode, r.oneColumn, r.tabs, r.blocked])));
 }
 
-// ⛔ តេស្តប្រើប្រចាំថ្ងៃ ៖ ស្លាកបោះពុម្ពពិត (`LabelSheet` · `#pdfExportPrintArea` · media print) ៖ «COD $25.00 · DOD $3.50» លើស្លាក 60×40 (53.5/53.0mm) ·
-//    «COD $1234.56 · DOD $245.50» លើ 50×30 (48.8/45.0mm) ➜ ស្លាក `overflow: hidden` កាត់ចំនួនលុយលើក្រដាសពិត · 40×30 បត់លុយជា ២ បន្ទាត់ ➜ ថ្ងៃ/Locker ធ្លាក់ហួសបាតស្លាក ·
-//    A4 (៣/២ ជួរឈរ) ៖ លុយ `nowrap` ពង្រីកជួរឈរ (ស្លាកទទឹងមិនស្មើ · ជួរឈរទី ៣ ហួសក្រដាសបញ្ឈរ)។ ច្បាប់ ៖ គ្រប់ layout · A4 ផ្តេក (២៧៧mm) និងបញ្ឈរ (១៩០mm) ៖
-//    អត្ថបទគ្រប់ជួរនៅក្នុងប្រអប់ស្លាក · ស្លាកទំហំថេរ ៖ មិនហួសបាត · លេខទូរស័ព្ទមួយបន្ទាត់ · ស្លាកក្នុងក្រឡាចត្រង្គទទឹងស្មើ · សន្លឹកមិនលើសទទឹង។
-//    អក្សរ ៖ 'Liberation Sans' (មានទាំងនៅទីនេះ និង CI តាម playwright --with-deps) ➜ លទ្ធផលមិនអាស្រ័យ font ម៉ាស៊ីន។
-const LABEL_FIT_MONEY = [[2, 0], [12.5, 0], [0, 3.25], [12.5, 2], [25, 3.5], [125.5, 12.5], [1234.56, 245.5], [99999.99, 9999.99]];
-const LABEL_FIT_PHONES = ['0960000421', '012345678', '+85512345678', '0888888888'];
 // ⛔ វីដេអូម្ចាស់គម្រោង (iPhone · APK) ៖ «ពេលប្តូរ Paper size កន្លែង print បាត់ទិន្នន័យពី ZoeW ឃើញតែក្រដាស ស» — ទូរស័ព្ទគូរទំព័របោះពុម្ពម្តងទៀតរាល់ការប្តូរក្រដាស
-//   ហើយផ្ញើ `beforeprint`/`afterprint` រាល់ការគូរ ➜ Chromium `page.pdf()` ធ្វើដូចគ្នា (ព្រឹត្តិការណ៍ពិត ២ ក្នុងមួយ PDF) ➜ ស្លាក ៦ ប្លង់ + តារាង PDF × ក្រដាស ៦
-//   (A4 · A3 · A5 · Letter · Legal · A4 ផ្តេក) តាមលំដាប់ ៖ គ្រប់ PDF មានទិន្នន័យ (DOM + ចំនួនទំព័រ PDF) · ចុច App វិញ ➜ សម្អាត
+//   ហើយផ្ញើ `beforeprint`/`afterprint` រាល់ការគូរ ➜ Chromium `page.pdf()` ធ្វើដូចគ្នា (ព្រឹត្តិការណ៍ពិត ២ ក្នុងមួយ PDF) ➜ តារាង PDF × ក្រដាស ៧
+//   (A4 · A3 · A5 · Letter · Legal · A4 ផ្តេក · 4×6in) តាមលំដាប់ ៖ គ្រប់ PDF មានទិន្នន័យ (DOM + ចំនួនទំព័រ PDF) · ចុច App វិញ ➜ សម្អាត
 async function printRelayoutPdf(browser, port) {
     const ctx = await browser.newContext({ viewport: { width: 1047, height: 740 } });
     const page = await ctx.newPage();
@@ -415,247 +408,36 @@ async function printRelayoutPdf(browser, port) {
     });
     await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForTimeout(800);
-    const ready = await page.evaluate(() => typeof beginPdfPrint === 'function' && typeof buildLabelRows === 'function' && typeof normalizeLabelOptions === 'function' && typeof LABEL_LAYOUTS !== 'undefined' && typeof uiState === 'object');
-    check(ready, 'ZoeW បោះពុម្ព ៖ មាន beginPdfPrint · buildLabelRows · LABEL_LAYOUTS (audit build)');
+    const ready = await page.evaluate(() => typeof beginPdfPrint === 'function' && typeof commitNow === 'function' && typeof uiState === 'object');
+    check(ready, 'ZoeW បោះពុម្ព ៖ មាន beginPdfPrint · uiState (audit build)');
     if (!ready) { await ctx.close(); return; }
     const PAPERS = [{ format: 'A4' }, { format: 'A3' }, { format: 'A5' }, { format: 'Letter' }, { format: 'Legal' }, { format: 'A4', landscape: true },
-        { width: '4in', height: '6in', name: '4×6in' }, { width: '50mm', height: '30mm', name: '50×30', roll: true }, { width: '40mm', height: '30mm', name: '40×30', roll: true },
-        { width: '60mm', height: '40mm', name: '60×40', roll: true }];
-    const layouts = await page.evaluate(() => LABEL_LAYOUTS.slice());
-    const cases = layouts.map((layout) => ({ layout })).concat([{ layout: null }]);
-    const rows = [];
-    let pdfs = 0;
+        { width: '4in', height: '6in', name: '4×6in' }];
     await page.evaluate(() => { uiState.pdfExportView = null; commitNow(); });
-    const blank = Math.max(...await Promise.all([{ format: 'A4' }, { width: '50mm', height: '30mm' }].map(async (p) => (await page.pdf(p)).length)));
-    for (const c of cases) {
-        const n = await page.evaluate((layout) => {
-            window.print = () => {};
-            if (layout) {
-                const items = Array.from({ length: 24 }, (_, i) => ({ id: 'P' + i, phone: '0960' + String(100000 + i), scanDate: '2026-10-15', locker: 'A1',
-                    barcodes: [{ code: 'ZT77000000' + String(i).padStart(4, '0'), cod: 2.5, dod: 1, locker: 'A1', isClosed: false }] }));
-                const options = normalizeLabelOptions({ layout, money: true, date: true, locker: true, openOnly: false });
-                uiState.pdfExportView = { kind: 'labels', title: 'T', labels: buildLabelRows(items, options), options };
-            } else {
-                uiState.pdfExportView = { title: 'ZoeW — T', headers: ['ល.រ', 'លេខទូរស័ព្ទ', 'Barcode'],
-                    rows: Array.from({ length: 80 }, (_, i) => [String(i + 1), '0960' + String(100000 + i), 'ZT77000000' + String(i).padStart(4, '0')]),
-                    totalRow: { cells: ['សរុប', '', ''], spans: [1, 1, 1] }, footer: 'f' };
-            }
-            beginPdfPrint('ZoeW_relayout');
-            window.__printEvents = 0;
-            return document.querySelectorAll(layout ? '#pdfExportPrintArea .label' : '#pdfExportPrintArea tbody tr').length;
-        }, c.layout);
-        const seen = [];
-        for (const paper of PAPERS) {
-            const buf = await page.pdf(Object.assign({ printBackground: false }, paper.format ? { format: paper.format, landscape: !!paper.landscape } : { width: paper.width, height: paper.height }));
-            pdfs++;
-            const pages = (buf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
-            const dom = await page.evaluate((layout) => document.querySelectorAll(layout ? '#pdfExportPrintArea .label' : '#pdfExportPrintArea tbody tr').length, c.layout);
-            seen.push({ paper: paper.name || paper.format + (paper.landscape ? '↔' : ''), roll: !!paper.roll, dom, pages, inked: buf.length > blank * 2 });
-        }
-        const events = await page.evaluate(() => window.__printEvents);
-        await page.mouse.click(5, 5);
-        const cleared = await page.evaluate(() => ({ view: uiState.pdfExportView === null, nodes: document.querySelectorAll('#pdfExportPrintArea *').length }));
-        rows.push({ layout: c.layout || 'pdf-table', n, events, seen, cleared });
-    }
-    const broken = rows.filter((r) => r.n < 24 || r.events < PAPERS.length * 2 || r.seen.some((s) => s.dom !== r.n || !s.inked) || !r.cleared.view || r.cleared.nodes !== 0);
-    check(rows.length === layouts.length + 1 && pdfs === rows.length * PAPERS.length && broken.length === 0,
-        '⛔ ZoeW បោះពុម្ព ៖ ប្តូរក្រដាស (A4 · A3 · A5 · Letter · Legal · A4 ផ្តេក · 4×6in · ក្រដាសស្លាក ៣ ៖ beforeprint/afterprint ពិត) ➜ ស្លាក ' + layouts.length + ' ប្លង់ + តារាង PDF មានទិន្នន័យគ្រប់ PDF (' + pdfs + ') · ចុច App វិញ ➜ សម្អាត',
-        JSON.stringify(broken.slice(0, 3)));
-    // ⛔ សំណើម្ចាស់គម្រោង ៖ «ធ្វើអោយវាឆ្លាតវៃ អាចឆ្លាស់គ្រប់ប្រភេទក្រដាស» ៖ ក្រដាសតាមផ្ទាំងបោះពុម្ពសម្រេចប្លង់ (ទំហំ CSS មិនបង្ខំ) ➜ ក្រដាសស្លាក (រមូរ) ➜
-    //   ១ ស្លាក/ទំព័រ គ្រប់ប្លង់ · ក្រដាសធំ ➜ ស្លាកច្រើនក្នុងមួយទំព័រ (≥ ២ · «single» ➜ ១/ទំព័រ)
-    const dumb = rows.filter((r) => r.layout !== 'pdf-table').map((r) => ({ layout: r.layout, bad: r.seen.filter((s) =>
-        s.roll ? s.pages !== r.n : (r.layout === 'single' ? s.pages !== r.n : s.pages > (s.paper === '4×6in' ? r.n : r.n / 2))).map((s) => s.paper + ':' + s.pages) })).filter((r) => r.bad.length);
-    check(rows.length === layouts.length + 1 && dumb.length === 0,
-        '⛔ ZoeW បោះពុម្ពឆ្លាតវៃ ៖ ក្រដាសស្លាក (50×30 · 40×30 · 60×40) ➜ ១ ស្លាក/ទំព័រ គ្រប់ប្លង់ ' + layouts.length + ' · ក្រដាសធំ (A4 · A3 · A5 · Letter · Legal) ➜ ស្លាកច្រើនក្នុងមួយទំព័រ (single ➜ ១/ទំព័រ) · 4×6in ➜ ≤ ១ ទំព័រ/ស្លាក',
-        JSON.stringify(dumb));
-    await ctx.close();
-}
-
-// ⛔ សំណើម្ចាស់គម្រោង (NIIMBOT B1 ៖ Bluetooth តាម App NIIMBOT · មិនមែនម៉ាស៊ីនបោះពុម្ពរបស់ប្រព័ន្ធ) ៖ «🖼️ រក្សាទុកជារូបភាព» ➜ ស្លាកនីមួយៗជា PNG ទំហំពិត
-//   (៨ ចំណុច/mm = 203dpi ៖ 50×30 ➜ 400×240) · Barcode អានវិញបានដោយម៉ាស៊ីនស្កេនរបស់ App (ZXing ពិត) · ខ្លឹមសារមិនប៉ះគែម · ប្លង់ A4 ➜ ទំហំ 50×30 ·
-//   ចែករំលែក ៖ `navigator.share({ files })` (iPhone · Android) ជា PNG មួយស្លាកមួយឯកសារ
-const LABEL_SHARE_UA = {
-    android: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36',
-    windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36 Edg/129.0.0.0'
-};
-async function labelImageExport(browser, port) {
-    const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, userAgent: LABEL_SHARE_UA.android });
-    const page = await ctx.newPage();
-    page.on('dialog', (d) => d.dismiss().catch(() => {}));
-    await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
-    await page.addInitScript(() => {
-        window.__shared = [];
-        Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
-        Object.defineProperty(navigator, 'share', { configurable: true, value: (d) => { window.__shared.push((d.files || []).map((f) => ({ name: f.name, type: f.type, size: f.size }))); return Promise.resolve(); } });
+    const blank = (await page.pdf({ format: 'A4' })).length;
+    const n = await page.evaluate(() => {
+        window.print = () => {};
+        uiState.pdfExportView = { title: 'ZoeW — T', headers: ['ល.រ', 'លេខទូរស័ព្ទ', 'Barcode'],
+            rows: Array.from({ length: 80 }, (_, i) => [String(i + 1), '0960' + String(100000 + i), 'ZT77000000' + String(i).padStart(4, '0')]),
+            totalRow: { cells: ['សរុប', '', ''], spans: [1, 1, 1] }, footer: 'f' };
+        beginPdfPrint('ZoeW_relayout');
+        window.__printEvents = 0;
+        return document.querySelectorAll('#pdfExportPrintArea tbody tr').length;
     });
-    await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await page.waitForTimeout(800);
-    const ready = await page.evaluate(() => typeof labelImageFiles === 'function' && typeof saveLabelImagesFromModal === 'function' && typeof buildLabelRows === 'function');
-    check(ready, 'ZoeW ស្លាកជារូបភាព (NIIMBOT) ៖ មាន labelImageFiles · saveLabelImagesFromModal (audit build)');
-    if (!ready) { await ctx.close(); return; }
-    await page.waitForFunction(() => typeof scanEngineReady === 'function' && scanEngineReady(), null, { timeout: 15000 }).catch(() => {});
-    const res = await page.evaluate(async () => {
-        const items = [
-            { id: 'N1', phone: '0960001234', scanDate: '2026-10-15', locker: 'A12', barcodes: [{ code: '77100000308751', cod: 1234.56, dod: 245.5, locker: 'B7', isClosed: false }] },
-            { id: 'N2', phone: '+85512345678', scanDate: '2026-10-09', locker: 'N/A', barcodes: [{ code: 'ZT880000000123', cod: 2.5, dod: 0, locker: 'N/A', isClosed: false }] },
-            { id: 'N3', phone: 'គ្មានលេខ', scanDate: '2026-10-15', locker: 'C1', barcodes: [{ code: 'KH77100000841', cod: 0, dod: 0, locker: 'C1', isClosed: false }] }
-        ];
-        const out = [];
-        for (const [layout, mm] of [['50x30', [50, 30]], ['40x30', [40, 30]], ['60x40', [60, 40]], ['a4-3', [50, 30]]]) {
-            const options = normalizeLabelOptions({ layout, money: true, date: true, locker: true, openOnly: false });
-            const rows = buildLabelRows(items, options);
-            const files = labelImageFiles(rows, options);
-            for (let i = 0; i < files.length; i++) {
-                const img = await new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = files[i].dataUrl; });
-                if (!img) { out.push({ layout, name: files[i].name, bad: 'decode' }); continue; }
-                const c = document.createElement('canvas');
-                c.width = img.naturalWidth; c.height = img.naturalHeight;
-                const g = c.getContext('2d', { willReadFrequently: true });
-                g.drawImage(img, 0, 0);
-                const d = g.getImageData(0, 0, c.width, c.height).data;
-                let dark = 0, edge = 0;
-                for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-                    const k = (y * c.width + x) * 4;
-                    if (d[k] + d[k + 1] + d[k + 2] < 384) { dark++; if (x < 2 || y < 2 || x >= c.width - 2 || y >= c.height - 2) edge++; }
-                }
-                const read = typeof decodeBarcodeFromCanvasManual === 'function' && scanEngineReady() ? await decodeBarcodeFromCanvasManual(buildReaderOptions(true), c) : null;
-                out.push({ layout, name: files[i].name, w: c.width, h: c.height, wantW: mm[0] * 8, wantH: mm[1] * 8, ratio: dark / (c.width * c.height), edge, read, code: rows[i].barcode });
-            }
-        }
-        window.__shared = [];
-        uiState.pdfExportView = null;
-        return out;
-    });
-    const sizeBad = res.filter((r) => r.bad || r.w !== r.wantW || r.h !== r.wantH);
-    check(res.length === 12 && sizeBad.length === 0,
-        '⛔ ZoeW ស្លាកជារូបភាព ៖ PNG ទំហំពិត ៨ ចំណុច/mm (50×30 ➜ 400×240 · 40×30 ➜ 320×240 · 60×40 ➜ 480×320 · ប្លង់ A4 ➜ 400×240) · ៣ ស្លាក × ៤ ប្លង់', JSON.stringify(sizeBad.slice(0, 4)));
-    const inkBad = res.filter((r) => !(r.ratio > 0.04 && r.ratio < 0.6) || r.edge > 0);
-    check(inkBad.length === 0, '⛔ ZoeW ស្លាកជារូបភាព ៖ មានខ្លឹមសារ (ខ្មៅ ៤–៦០%) · គ្មានអ្វីប៉ះគែម ២ ចំណុច (មិនកាត់)', JSON.stringify(inkBad.slice(0, 4)));
-    const readBad = res.filter((r) => r.read !== r.code);
-    check(res.some((r) => r.read !== null) && readBad.length === 0, '⛔ ZoeW ស្លាកជារូបភាព ៖ Barcode ក្នុងរូបអានវិញបានដោយម៉ាស៊ីនស្កេនរបស់ App (ZXing) = លេខកញ្ចប់', JSON.stringify(readBad.slice(0, 4)));
-    const names = new Set(res.filter((r) => r.layout === '50x30').map((r) => r.name));
-    check(names.size === 3 && [...names].every((n) => /^ZoeW_label_[A-Za-z0-9]+\.png$/.test(n)), 'ZoeW ស្លាកជារូបភាព ៖ ឈ្មោះឯកសារ ZoeW_label_<Barcode>.png មិនស្ទួន', JSON.stringify([...names]));
-    await page.evaluate(() => { dataState.scanHistory = [{ id: 'S1', phone: '0960001111', scanDate: '2026-10-15', locker: 'A1', barcodes: [{ code: '77100000555', cod: 1, dod: 0, locker: 'A1', isClosed: false }, { code: '77100000556', cod: 0, dod: 2, locker: 'A1', isClosed: false }] }]; uiState.currentFilterMode = 'all'; });
-    const shared = await page.evaluate(() => { openLabelPrintModal({ kind: 'item', id: 'S1' }); commitNow(); const r = saveLabelImagesFromModal(); return Promise.resolve(r).then(() => ({ shared: window.__shared.slice(), open: openModalIds() })); });
-    check(shared.shared.length === 1 && shared.shared[0].length === 2 && shared.shared[0].every((f) => f.type === 'image/png' && f.size > 500 && /^ZoeW_label_77100000(555|556)\.png$/.test(f.name)),
-        '⛔ ZoeW ស្លាកជារូបភាព ៖ ប៊ូតុងក្នុងផ្ទាំងបោះពុម្ព ➜ navigator.share({ files }) ១ ដង · PNG មួយស្លាកមួយឯកសារ (២)', JSON.stringify(shared));
-    await ctx.close();
-    // ⛔ តេស្តប្រើប្រចាំថ្ងៃ (ម្ចាស់គម្រោង ៖ «រក្សាទុកស្លាក រូបភាព niimbot អត់បានលើ កុំព្យូទ័រ លោត toast រក្សាទុករូបភាពស្លាកមិនបាន») ៖ Chrome · Edge លើ Windows/Mac
-    //    មាន Web Share ➜ App បើកផ្ទាំង Share របស់ប្រព័ន្ធ · Share បដិសេធ (NotAllowedError ៖ ឯកសារច្រើន · ផុតសកម្មភាព) ➜ ❌ ។ ច្បាប់ ៖ កុំព្យូទ័រ ➜ ទាញយក PNG ពិត (download event)
-    //    ⛔ គ្មាន Share · សារ ✅ · ទូរស័ព្ទ Share បដិសេធ ➜ ទាញយកជំនួស (ទិសផ្ទុយ AbortError ➜ គ្មានទាញយក)
-    for (const [label, ua, mobile, reject] of [['កុំព្យូទ័រ Windows (Edge មាន Web Share)', LABEL_SHARE_UA.windows, false, 'NotAllowedError'],
-        ['Android Share បដិសេធ (NotAllowedError)', LABEL_SHARE_UA.android, true, 'NotAllowedError'], ['Android បោះបង់ Share (AbortError)', LABEL_SHARE_UA.android, true, 'AbortError']]) {
-        const dctx = await browser.newContext(Object.assign({ userAgent: ua, acceptDownloads: true }, mobile ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 800 } }));
-        const dpage = await dctx.newPage();
-        dpage.on('dialog', (d) => d.dismiss().catch(() => {}));
-        await dpage.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
-        await dpage.addInitScript((err) => {
-            window.__shared = 0;
-            Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
-            Object.defineProperty(navigator, 'share', { configurable: true, value: () => { window.__shared++; return Promise.reject(Object.assign(new Error('Permission denied'), { name: err })); } });
-        }, reject);
-        const downloads = [];
-        dpage.on('download', (d) => downloads.push(d.suggestedFilename()));
-        await dpage.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
-        await dpage.waitForTimeout(800);
-        const ok2 = await dpage.evaluate(() => typeof saveLabelImagesFromModal === 'function' && typeof openLabelPrintModal === 'function');
-        if (!ok2) { bad('ZoeW ស្លាកជារូបភាព ៖ ' + label + ' ៖ audit bridge'); await dctx.close(); continue; }
-        const r = await dpage.evaluate(async () => {
-            dataState.scanHistory = [{ id: 'S1', phone: '0960001111', scanDate: '2026-10-15', locker: 'A1', barcodes: [{ code: '77100000555', cod: 1, dod: 0, locker: 'A1', isClosed: false }, { code: '77100000556', cod: 0, dod: 2, locker: 'A1', isClosed: false }] }];
-            uiState.currentFilterMode = 'all';
-            openLabelPrintModal({ kind: 'item', id: 'S1' }); commitNow();
-            const done = await Promise.resolve(saveLabelImagesFromModal());
-            await new Promise((res) => setTimeout(res, 300));
-            return { done, shared: window.__shared, toasts: [...document.querySelectorAll('.toast')].map((t) => t.textContent.trim().slice(0, 60)) };
-        });
-        await dpage.waitForTimeout(800);
-        const want = reject === 'AbortError' ? 0 : 2;
-        const okFlow = r.done === true && downloads.length === want && downloads.every((n) => /^ZoeW_label_77100000(555|556)\.png$/.test(n)) &&
-            (mobile ? r.shared === 1 : r.shared === 0) && !r.toasts.some((t) => t.indexOf('❌') === 0) && (want ? r.toasts.some((t) => t.indexOf('✅ បានទាញយករូបភាពស្លាក 2') === 0) : true);
-        check(okFlow, (reject === 'AbortError' ? 'ទិសផ្ទុយ ៖ ' : '⛔ ') + 'ZoeW ស្លាកជារូបភាព ៖ ' + label + ' ➜ ' + (want ? 'ទាញយក PNG ' + want + (mobile ? ' ជំនួស' : ' (គ្មានផ្ទាំង Share)') + ' · ✅ · គ្មាន ❌' : 'គ្មានទាញយក · គ្មានសារ'),
-            JSON.stringify({ r, downloads }));
-        await dctx.close();
+    const seen = [];
+    for (const paper of PAPERS) {
+        const buf = await page.pdf(Object.assign({ printBackground: false }, paper.format ? { format: paper.format, landscape: !!paper.landscape } : { width: paper.width, height: paper.height }));
+        const pages = (buf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+        const dom = await page.evaluate(() => document.querySelectorAll('#pdfExportPrintArea tbody tr').length);
+        seen.push({ paper: paper.name || paper.format + (paper.landscape ? '↔' : ''), dom, pages, inked: buf.length > blank * 2 });
     }
-}
-
-async function labelPrintFit(browser, port) {
-    const ctx = await browser.newContext({ viewport: { width: 1047, height: 740 } });
-    const page = await ctx.newPage();
-    page.on('dialog', (d) => d.dismiss().catch(() => {}));
-    await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
-    await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await page.waitForTimeout(800);
-    const ready = await page.evaluate(() => typeof buildLabelRows === 'function' && typeof normalizeLabelOptions === 'function' && typeof commitNow === 'function' && typeof LABEL_LAYOUTS !== 'undefined' && typeof uiState === 'object');
-    check(ready, 'ZoeW ស្លាកបោះពុម្ព ៖ មាន buildLabelRows · normalizeLabelOptions · LABEL_LAYOUTS (audit build)');
-    if (!ready) { await ctx.close(); return; }
-    await page.addStyleTag({ content: '#pdfExportPrintArea .label-sheet, #pdfExportPrintArea .label-sheet * { font-family: "Liberation Sans", Arial, sans-serif !important; }' });
-    const layouts = await page.evaluate(() => LABEL_LAYOUTS.slice());
-    const results = [];
-    // ផ្ទៃក្នុងទំព័រ (px @96dpi) ៖ ក្រដាសធំ ➜ margin ១០mm · ក្រដាសស្លាក (រមូរ) ➜ margin ១.៥mm (ម៉ាស៊ីនបោះពុម្ពស្លាក ៖ ទំហំតាមផ្ទាំងបោះពុម្ព)
-    const PAPERS = [[1047, 740, 'A4 ផ្តេក · A3 បញ្ឈរ'], [718, 1047, 'A4 បញ្ឈរ'], [740, 980, 'Letter · Legal បញ្ឈរ'], [484, 718, 'A5 បញ្ឈរ'], [308, 500, '4×6in បញ្ឈរ'],
-        [178, 102, 'ក្រដាសស្លាក 50×30', true], [140, 102, 'ក្រដាសស្លាក 40×30', true], [215, 140, 'ក្រដាសស្លាក 60×40', true]];
-    for (const [w, h, paper, roll] of PAPERS) {
-        await page.setViewportSize({ width: w, height: h });
-        for (const layout of layouts) {
-            const count = await page.evaluate(({ layout, money, phones }) => {
-                const items = money.map(([cod, dod], i) => ({ id: 'L' + i, phone: phones[i % phones.length], scanDate: '2026-10-15', locker: 'A12',
-                    barcodes: [{ code: 'ZT88000000' + String(i).padStart(4, '0'), cod, dod, locker: 'B7', isClosed: false }] }));
-                const options = normalizeLabelOptions({ layout, money: true, date: true, locker: true, openOnly: false });
-                const labels = buildLabelRows(items, options);
-                uiState.pdfExportView = { kind: 'labels', title: '', labels, options };
-                commitNow();
-                return labels.length;
-            }, { layout, money: LABEL_FIT_MONEY, phones: LABEL_FIT_PHONES });
-            await page.emulateMedia({ media: 'print' });
-            await page.waitForTimeout(120);
-            const m = await page.evaluate(() => {
-                const sheet = document.querySelector('#pdfExportPrintArea .label-sheet');
-                if (!sheet) return null;
-                const labels = [...sheet.querySelectorAll('.label')];
-                const bad = [];
-                let phoneSplit = 0, moneyDrawn = 0;
-                const widths = new Set();
-                for (const lb of labels) {
-                    const lr = lb.getBoundingClientRect(), cs = getComputedStyle(lb);
-                    widths.add(Math.round(lr.width));
-                    const inL = lr.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft) - 0.5;
-                    const inR = lr.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) + 0.5;
-                    const inB = lr.bottom - parseFloat(cs.borderBottomWidth) - parseFloat(cs.paddingBottom) + 0.5;
-                    const fixed = cs.overflow === 'hidden';
-                    for (const ch of lb.children) {
-                        const range = document.createRange();
-                        range.selectNodeContents(ch);
-                        const tr = range.getBoundingClientRect(), cr = ch.getBoundingClientRect();
-                        if (ch.classList.contains('label-money') && ch.textContent) moneyDrawn++;
-                        if (tr.left < inL || tr.right > inR) bad.push(ch.className + ' «' + ch.textContent + '» [' + tr.left.toFixed(1) + ',' + tr.right.toFixed(1) + '] ⟷ [' + inL.toFixed(1) + ',' + inR.toFixed(1) + ']');
-                        if (fixed && cr.bottom > inB) bad.push(ch.className + ' «' + ch.textContent + '» បាត ' + cr.bottom.toFixed(1) + ' > ' + inB.toFixed(1));
-                        if (ch.classList.contains('label-phone') && new Set([...range.getClientRects()].map((x) => Math.round(x.top))).size > 1) phoneSplit++;
-                    }
-                }
-                const vh = window.innerHeight;
-                const tooTall = labels.filter((lb) => { const r = lb.getBoundingClientRect(); return r.height > vh + 1 || r.width > document.documentElement.clientWidth + 1; }).length;
-                return { n: labels.length, moneyDrawn, phoneSplit, bad, tooTall, widths: [...widths], sheetOver: sheet.scrollWidth - sheet.clientWidth, right: Math.round(sheet.getBoundingClientRect().right), vw: document.documentElement.clientWidth,
-                    font: getComputedStyle(sheet.querySelector('.label-money') || sheet).fontFamily };
-            });
-            await page.emulateMedia({ media: 'screen' });
-            results.push(Object.assign({ paper, roll: !!roll, layout, count }, m || { missing: true }));
-        }
-    }
-    await page.evaluate(() => { uiState.pdfExportView = null; commitNow(); });
-    check(results.length === layouts.length * PAPERS.length && PAPERS.length >= 8 && layouts.length >= 6 && results.every((r) => !r.missing && r.n === LABEL_FIT_MONEY.length && r.count === r.n && r.moneyDrawn === r.n && /Liberation/.test(r.font)),
-        'ZoeW ស្លាកបោះពុម្ព ៖ ជាន់អប្បបរមា ៖ ស្លាកពិត ' + LABEL_FIT_MONEY.length + ' (លុយ ' + LABEL_FIT_MONEY.length + ' ទំហំ) × layout ' + layouts.length + ' × ក្រដាស ' + PAPERS.length + ' (A4 ផ្តេក/បញ្ឈរ · Letter · A5 · 4×6in · ក្រដាសស្លាក ៣) គូរក្នុង print media',
-        JSON.stringify(results.filter((r) => r.missing || r.n !== LABEL_FIT_MONEY.length || r.moneyDrawn !== r.n || !/Liberation/.test(r.font || '')).slice(0, 3)));
-    check(results.every((r) => r.bad && r.bad.length === 0),
-        '⛔ ZoeW ស្លាកបោះពុម្ព ៖ គ្រប់ layout ➜ លេខទូរស័ព្ទ · Barcode · COD/DOD · ថ្ងៃ/Locker នៅក្នុងប្រអប់ស្លាក (មិនកាត់លើក្រដាស · មិនហួសបាតស្លាកទំហំថេរ)',
-        JSON.stringify(results.filter((r) => r.bad && r.bad.length).map((r) => ({ paper: r.paper, layout: r.layout, bad: r.bad.slice(0, 3), more: r.bad.length }))).slice(0, 1400));
-    check(results.every((r) => r.phoneSplit === 0),
-        '⛔ ZoeW ស្លាកបោះពុម្ព ៖ លេខទូរស័ព្ទនៅបន្ទាត់តែមួយគ្រប់ layout (មិនបំបែកលេខ)', JSON.stringify(results.filter((r) => r.phoneSplit).map((r) => [r.paper, r.layout, r.phoneSplit])));
-    check(results.every((r) => r.widths && r.widths.length === 1 && r.sheetOver <= 1 && r.right <= r.vw + 1),
-        '⛔ ZoeW ស្លាកបោះពុម្ព ៖ ស្លាកទទឹងស្មើគ្នា · សន្លឹកមិនលើសទទឹងក្រដាស (A4 ៣/២ ជួរឈរ · បញ្ឈរ/ផ្តេក · Letter · A5)',
-        JSON.stringify(results.filter((r) => !(r.widths && r.widths.length === 1 && r.sheetOver <= 1 && r.right <= r.vw + 1)).map((r) => [r.paper, r.layout, r.widths, r.sheetOver, r.right, r.vw])));
-    check(results.filter((r) => r.roll).length === layouts.length * 3 && results.every((r) => r.tooTall === 0),
-        '⛔ ZoeW ស្លាកបោះពុម្ពឆ្លាតវៃ ៖ គ្រប់ប្លង់ × ក្រដាសស្លាក (50×30 · 40×30 · 60×40) ➜ ស្លាកនីមួយៗល្មមមួយទំព័រ (ទទឹង · កម្ពស់ ≤ ផ្ទៃទំព័រ) · ក្រដាសធំ ➜ ស្លាកមិនលើសទំព័រ',
-        JSON.stringify(results.filter((r) => r.tooTall).map((r) => [r.paper, r.layout, r.tooTall])));
+    const events = await page.evaluate(() => window.__printEvents);
+    await page.mouse.click(5, 5);
+    const cleared = await page.evaluate(() => ({ view: uiState.pdfExportView === null, nodes: document.querySelectorAll('#pdfExportPrintArea *').length }));
+    const broken = seen.filter((x) => x.dom !== n || !x.inked || x.pages < 1);
+    check(n >= 80 && seen.length === PAPERS.length && events >= PAPERS.length * 2 && broken.length === 0 && cleared.view && cleared.nodes === 0,
+        '⛔ ZoeW បោះពុម្ព ៖ ប្តូរក្រដាស (A4 · A3 · A5 · Letter · Legal · A4 ផ្តេក · 4×6in ៖ beforeprint/afterprint ពិត) ➜ តារាង PDF មានទិន្នន័យគ្រប់ PDF (' + seen.length + ') · ចុច App វិញ ➜ សម្អាត',
+        JSON.stringify({ n, events, broken, cleared }));
     await ctx.close();
 }
 
@@ -769,79 +551,94 @@ async function phoneModalEnterNext(browser, port) {
     await ctx.close();
 }
 
-// ⛔ ជួរ «📥» (Lookup បើក) ៖ របារក្រោមប្រអប់ស្កេន និងផ្ទាំង `scanQueueModal` វាស់ក្នុង browser ពិតលើទូរស័ព្ទ ៣២០ · ៤១២ ជាមួយ ៣០ ជួរ
-//    (✅ · 🔎 · ⚠️) ៖ គ្មានអ្វីលើស · Barcode ១៥ តួនៅមួយបន្ទាត់ (ប៊ូតុង ៣ របស់ ⚠️ ចុះបន្ទាត់ថ្មីពេលមិនគ្រប់ ជំនួសការបំបែកលេខ) ·
-//    លេខទូរស័ព្ទ/COD/DOD និងសារលាតពេញទទឹងជួរ (មិនគាបក្បែរប៊ូតុង) · ប៊ូតុងនៅក្នុងជួរ និងប៉ះបាន។
-async function labelScanLayout(browser, port) {
-    const ctx = await browser.newContext({ viewport: { width: 320, height: 760 }, hasTouch: true, isMobile: true });
+// ⛔ សំណើម្ចាស់គម្រោង ៖ កញ្ចប់ Shopee ពី ZTO គ្មានលេខទូរស័ព្ទលើក្រដាស ➜ របៀប «🔎 មើលលេខ» បង្ហាញលេខធំ (៤ ខ្ទង់ចុងធំជាង) ឲ្យសរសេរដោយដៃ ·
+//    វាស់ក្នុង browser ពិត (៣២០ · ៣៩០ · tablet · ទូរស័ព្ទផ្តេក · កុំព្យូទ័រ ១២៨០ ៖ ជួរឈរ ៣៤០px) ៖ លេខ ១០ ខ្ទង់នៅមួយបន្ទាត់ (រូបថតកុំព្យូទ័រ ៖ «4567»
+//    ធ្លាក់ទៅបន្ទាត់ទីពីរ ➜ ទំហំអក្សរតាមទទឹងកាត `cqw`) · កាតមិនលើស · ប៊ូតុងរបៀប ៤ ក្នុងជួរ អក្សរមិនកាត់ · ផ្តេក ៖ កន្លែងវាយ Barcode ចុចបានពេលទំព័រនៅកំពូល។
+async function phoneViewLayout(browser, port) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
     page.on('dialog', (d) => d.dismiss().catch(() => {}));
     await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
     await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForTimeout(900);
-    const ready = await page.evaluate(() => !!window.viewState && ['openLabelPrintModal', 'openModalIds', 'closeModal'].every((f) => typeof window[f] === 'function'));
-    check(ready, 'ZoeW ស្កេនបោះពុម្ពស្លាក ៖ មាន viewState · openLabelPrintModal (audit build)');
+    const ready = await page.evaluate(() => !!window.viewState && ['switchAppPage', 'setEntryScanMode', 'openModalIds', 'closeModal', 'commitNow'].every((f) => typeof window[f] === 'function'));
+    check(ready, 'ZoeW «🔎 មើលលេខ» ៖ មាន viewState · setEntryScanMode (audit build)');
     if (!ready) { await ctx.close(); return; }
     await page.addStyleTag({ content: '.toast-container { display: none !important; }' });
-    await page.evaluate(async () => {
-        openModalIds().slice().forEach((id) => closeModal(id));
-        openLabelPrintModal({ kind: 'filter' });
-        const row = (code, phone) => ({ phone, barcode: code, date: '15/10', locker: 'A12', cod: 12.5, dod: 1 });
-        window.viewState.labelScanRecent = [
-            { seq: 5, code: '77100000308751', phone: '0961234567', state: 'ok', note: '✅ រកឃើញពី ZTO (0.8 វិ.) · មិនទាន់បញ្ចូលប្រវត្តិ', row: row('77100000308751', '0961234567') },
-            { seq: 4, code: '7710WAIT0000001', phone: '', state: 'wait', note: '🔎 កំពុងស្វែងរកពី Lookup...', row: null },
-            { seq: 3, code: '771000003087519999', phone: '', state: 'warn', note: '⚠️ រកមិនឃើញក្នុងប្រវត្តិ — ស្កេនបញ្ចូលកញ្ចប់ជាមុន ឬភ្ជាប់ API Lookup', row: null },
-            { seq: 2, code: '77100000841', phone: '0889990000', state: 'ok', note: '📥 ក្នុងជួរ «📥» · មិនទាន់បញ្ចូលប្រវត្តិ', row: row('77100000841', '0889990000') },
-            { seq: 1, code: '77100000555', phone: '012000111', state: 'ok', note: '', row: row('77100000555', '012000111') }
-        ];
-        await new Promise((r) => setTimeout(r, 300));
-    });
     const out = [];
-    for (const w of [320, 412]) {
-        await page.setViewportSize({ width: w, height: 760 });
+    for (const [w, h] of [[320, 700], [390, 844], [820, 1180], [844, 390], [640, 360], [1280, 800]]) {
+        await page.setViewportSize({ width: w, height: h });
         await page.waitForTimeout(350);
-        out.push(await page.evaluate(() => {
-            const card = document.querySelector('#labelPrintModal .modal-content');
-            const form = card && card.querySelector('.label-scan-form');
-            if (!card || !form) return null;
-            const cr = card.getBoundingClientRect();
-            const fr = form.getBoundingClientRect();
-            const input = form.querySelector('#labelScanInput').getBoundingClientRect();
-            const btns = Array.from(form.querySelectorAll('.label-scan-go, .label-scan-photo')).map((b) => b.getBoundingClientRect());
-            const lines = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); return new Set(Array.from(rg.getClientRects()).map((r) => Math.round(r.top))).size; };
-            const items = Array.from(card.querySelectorAll('.label-scan-item'));
-            const bad = [];
-            let actions = 0;
-            for (const item of items) {
-                const ir = item.getBoundingClientRect();
-                const why = [];
-                if (ir.left < cr.left - 1 || ir.right > cr.right + 1 || item.scrollWidth > item.clientWidth + 1) why.push('item-out');
-                const phone = item.querySelector('.label-scan-phone');
-                if (!phone || lines(phone) !== 1) why.push('phone-lines');
-                const note = item.querySelector('.label-scan-note');
-                if (note && note.getBoundingClientRect().width < (ir.width - 22) * 0.9) why.push('note-narrow');
-                const acts = Array.from(item.querySelectorAll('.label-scan-actions button')).map((b) => b.getBoundingClientRect());
-                actions += acts.length;
-                if (acts.some((r) => r.left < ir.left - 1 || r.right > ir.right + 1 || r.height < 36)) why.push('btn');
-                if (why.length) bad.push(item.querySelector('.label-scan-code').textContent + ':' + why.join(','));
-            }
-            return {
-                vw: window.innerWidth, items: items.length, actions, bad,
-                cardCut: card.scrollWidth > card.clientWidth + 1,
-                formInside: fr.left >= cr.left - 1 && fr.right <= cr.right + 1 && form.scrollWidth <= form.clientWidth + 1,
-                inputW: Math.round(input.width), inputH: Math.round(input.height),
-                btns: btns.length, btnsOk: btns.every((r) => r.height >= 44 && r.width >= 44 && r.right <= fr.right + 1 && Math.abs(r.top - input.top) <= 2)
+        out.push(Object.assign({ w, h }, await page.evaluate(async () => {
+            openModalIds().slice().forEach((id) => closeModal(id));
+            switchAppPage('entry');
+            setEntryScanMode('phone');
+            window.viewState.phoneViewRecent = [
+                { seq: 3, code: '77100000308751', phone: '0961234567', locker: 'A12', cod: 6.93, dod: 0, state: 'ok', source: 'history', note: '✅ កញ្ចប់នេះយករួចហើយ' },
+                { seq: 2, code: '771000003087519999', phone: '', locker: '', cod: 0, dod: 0, state: 'warn', source: '', note: '⚠️ រកមិនឃើញក្នុងប្រវត្តិ — ភ្ជាប់ API Lookup ដើម្បីរកពី ZTO' },
+                { seq: 1, code: '790012345601', phone: '0970002345', locker: 'B7', cod: 25.75, dod: 2, state: 'ok', source: 'queue', note: '' }
+            ];
+            commitNow();
+            const pages = document.getElementById('appPages');
+            pages.scrollTop = 0;
+            document.body.classList.remove('chrome-hidden');
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            await new Promise((r) => setTimeout(r, 150));
+            const side = document.getElementById('entrySideSection');
+            const card = document.getElementById('phoneViewCard');
+            const num = card && card.querySelector('#phoneViewCurrent .phone-view-number');
+            if (!side || !card || !num) return { missing: true };
+            const cr = card.getBoundingClientRect(), sr = side.getBoundingClientRect();
+            const tail = num.querySelector('.phone-view-tail');
+            const fs = parseFloat(getComputedStyle(num).fontSize);
+            const nr = num.getBoundingClientRect();
+            const inside = (el) => { const r = el.getBoundingClientRect(); return r.left >= cr.left - 1 && r.right <= cr.right + 1; };
+            const items = [...card.querySelectorAll('.phone-view-recent-item')];
+            const btns = [...document.querySelectorAll('.scan-mode-row .mode-btn')];
+            const row = document.querySelector('.scan-mode-row').getBoundingClientRect();
+            const input = document.getElementById('hwScannerInput');
+            const ir = input.getBoundingClientRect();
+            const hit = document.elementFromPoint(ir.left + ir.width / 2, ir.top + ir.height / 2);
+            const bar = document.getElementById('pageTabBar').getBoundingClientRect();
+            const camTop = () => Math.round(document.querySelector('#entrySideSection > .app-card').getBoundingClientRect().top);
+            const hwBox = document.getElementById('hardwareScannerBox').getBoundingClientRect();
+            const result = {
+                phoneCam: camTop(), rightColumn: cr.left >= hwBox.left - 1 && cr.top >= hwBox.bottom - 1,
+                fs: Math.round(fs), oneLine: nr.height < fs * 2, tail: tail ? tail.textContent : '', tailBig: !!tail && parseFloat(getComputedStyle(tail).fontSize) >= fs * 1.15,
+                cardIn: cr.left >= sr.left - 1 && cr.right <= sr.right + 1, cardCut: card.scrollWidth > card.clientWidth + 1, numIn: inside(num),
+                metaIn: [...card.querySelectorAll('.phone-view-meta, .phone-view-note')].every(inside), items: items.length, itemsIn: items.every(inside),
+                btns: btns.length, active: (btns.find((b) => b.classList.contains('active')) || {}).id || '',
+                btnsOk: btns.every((b) => { const r = b.getBoundingClientRect(); return r.height >= 40 && r.left >= row.left - 1 && r.right <= row.right + 1 && b.scrollWidth <= b.clientWidth + 1; }),
+                inputReach: !!hit && (hit === input || input.contains(hit) || (hit.closest && hit.closest('#hardwareScannerBox') === input.closest('#hardwareScannerBox'))) && ir.bottom <= (innerWidth < 992 ? bar.top : innerHeight) + 0.5 && ir.top >= 0
             };
-        }));
+            setEntryScanMode('parcel');
+            commitNow();
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            result.parcelCam = camTop();
+            setEntryScanMode('phone');
+            commitNow();
+            return result;
+        })));
     }
-    check(out.every((x) => x && x.items === 5 && x.actions === 6 && x.btns === 2),
-        'ZoeW ស្កេនបោះពុម្ពស្លាក ៖ ជាន់អប្បបរមា ៖ ទម្រង់ស្កេន (🖨️ · 📷) និងបញ្ជីថ្មីៗ ៥ (ប៊ូតុង ៦)', JSON.stringify(out.map((x) => x && { vw: x.vw, items: x.items, actions: x.actions, btns: x.btns })));
-    check(out.every((x) => x && !x.cardCut && x.formInside && x.inputW >= 120 && x.inputH >= 44 && x.btnsOk && x.bad.length === 0),
-        '⛔ ZoeW ស្កេនបោះពុម្ពស្លាក ៖ វាល ≥ 120px · 🖨️ 📷 ≥ 44px ជួរដដែល · ទម្រង់មិនលើស · លេខទូរស័ព្ទមួយបន្ទាត់ · សារពេញទទឹង · ប៊ូតុង ≥ 36px (៣២០ · ៤១២)',
-        JSON.stringify(out));
+    check(out.length === 6 && out.every((x) => !x.missing && x.items === 2 && x.btns === 4 && x.active === 'modePhoneBtn' && x.tail === '4567'),
+        'ZoeW «🔎 មើលលេខ» ៖ ជាន់អប្បបរមា ៖ កាតលេខ + បញ្ជីថ្មីៗ ២ · ប៊ូតុងរបៀប ៤ (មើលលេខសកម្ម) · ៤ ខ្ទង់ចុង «4567» (៦ ទំហំ)', JSON.stringify(out));
+    check(out.every((x) => x.oneLine && x.fs >= 24 && x.tailBig),
+        '⛔ ZoeW «🔎 មើលលេខ» ៖ លេខ ១០ ខ្ទង់នៅមួយបន្ទាត់ គ្រប់ទំហំ (កុំព្យូទ័រ ៖ ជួរឈរ ៣៤០px) · អក្សរ ≥ ២៤px · ៤ ខ្ទង់ចុងធំជាង', JSON.stringify(out.map((x) => [x.w, x.fs, x.oneLine, x.tailBig])));
+    check(out.every((x) => x.cardIn && !x.cardCut && x.numIn && x.metaIn && x.itemsIn && x.btnsOk),
+        '⛔ ZoeW «🔎 មើលលេខ» ៖ កាតក្នុងផ្ទាំង · លេខ · Barcode · Locker · COD/DOD · សារ មិនលើស · ប៊ូតុងរបៀប ៤ ≥ ៤០px ក្នុងជួរ អក្សរមិនកាត់', JSON.stringify(out));
+    const land = out.filter((x) => x.w > x.h && x.w < 992);
+    check(land.length === 2 && land.every((x) => x.inputReach && x.rightColumn && Math.abs(x.phoneCam - x.parcelCam) <= 2),
+        '⛔ ZoeW «🔎 មើលលេខ» ផ្តេក (៨៤៤×៣៩០ · ៦៤០×៣៦០) ៖ កាតលេខនៅជួរឈរស្តាំក្រោមកន្លែងវាយ Barcode ⛔ មិនរុញកាមេរ៉ាចុះ (កាមេរ៉ានៅកន្លែងដូចរបៀបបញ្ចូលកញ្ចប់) · កន្លែងវាយចុចបានពេលទំព័រនៅកំពូល',
+        JSON.stringify(land.map((x) => [x.w, x.h, x.inputReach, x.rightColumn, x.phoneCam, x.parcelCam])));
+    const portrait = out.filter((x) => x.w < x.h || x.w >= 992);
+    check(portrait.length === 4 && portrait.every((x) => !x.rightColumn && x.phoneCam > x.parcelCam),
+        'ទិសផ្ទុយ ៖ ZoeW «🔎 មើលលេខ» បញ្ឈរ · កុំព្យូទ័រ ៖ កាតលេខនៅលើកាមេរ៉ា (ជួរឈរតែមួយ)', JSON.stringify(portrait.map((x) => [x.w, x.h, x.rightColumn, x.phoneCam, x.parcelCam])));
     await ctx.close();
 }
 
+// ⛔ ជួរ «📥» (Lookup បើក) ៖ របារក្រោមប្រអប់ស្កេន និងផ្ទាំង `scanQueueModal` វាស់ក្នុង browser ពិតលើទូរស័ព្ទ ៣២០ · ៤១២ ជាមួយ ៣០ ជួរ
+//    (✅ · 🔎 · ⚠️) ៖ គ្មានអ្វីលើស · Barcode ១៥ តួនៅមួយបន្ទាត់ (ប៊ូតុង ៣ របស់ ⚠️ ចុះបន្ទាត់ថ្មីពេលមិនគ្រប់ ជំនួសការបំបែកលេខ) ·
+//    លេខទូរស័ព្ទ/COD/DOD និងសារលាតពេញទទឹងជួរ (មិនគាបក្បែរប៊ូតុង) · ប៊ូតុងនៅក្នុងជួរ និងប៉ះបាន។
 async function scanQueueLayout(browser, port) {
     const ctx = await browser.newContext({ viewport: { width: 320, height: 760 }, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
@@ -1431,8 +1228,7 @@ async function historyRowLayout(browser, port) {
 
             // ⛔ រាយការណ៍ម្ចាស់គម្រោង (រូបថត iPhone ក្រោយ 2.50.65) ៖ (១) ស្លាក «កញ្ចប់សរុប (នៅសល់)» ក្នុង «គ្រប់គ្រងប្រចាំថ្ងៃ» កាត់ «…» លើអេក្រង់តូច (វាស់ ៖ ៣២០ ទាំង ៣ ស្លាក · ៣៦០–៤១២
             //    ស្លាកទី ១ · ១២៨០ ទាំង ៣ ក្នុងជួរឈរ ៣៨០px) ➜ បត់បន្ទាត់ ⛔ មិនកាត់ · (២) ប៊ូតុង «📋 បញ្ចូលច្រើន» មិនស្មើ «📁 យក Barcode ពីរូបភាព» (១៨០×៣៨ ទល់ ១២៨×៤២) ➜ ទទឹង
-            //    និងកម្ពស់ស្មើគ្នា (±1px) · (៣) ផ្ទាំងបោះពុម្ពស្លាក ៖ គំរូស្លាក 50×30 (zoom 1.6) ធំជាងកន្លែងគំរូនៅ ៣២០ (២៩២/២៥៨px ➜ លេខទូរស័ព្ទកាត់) ➜ zoom តាមទទឹង ⛔ គ្មាន scroll ផ្តេក
-            //    ក្នុង `#labelPrintPreview` សម្រាប់ស្លាកតូចទាំង ៣ ទំហំ (ស្លាកពិត ៖ លេខ ១០ ខ្ទង់ · Barcode · COD/DOD · ថ្ងៃ · Locker)។
+            //    និងកម្ពស់ស្មើគ្នា (±1px)។
             if (app === 'ZoeW') {
                 const small = await page.evaluate(() => {
                     const labels = [...document.querySelectorAll('.stat-card .label')].map((l) => ({ t: l.textContent, cut: l.scrollWidth > l.clientWidth + 1, nowrap: getComputedStyle(l).whiteSpace === 'nowrap', ellipsis: getComputedStyle(l).textOverflow === 'ellipsis' }));
@@ -1447,46 +1243,20 @@ async function historyRowLayout(browser, port) {
                         inside: !!(ra && rb && row && ra.left >= row.left - 1 && rb.right <= row.right + 1), textCut: !!(a && b && (a.scrollWidth > a.clientWidth + 1 || b.scrollWidth > b.clientWidth + 1)) };
                     if (entryPage) entryPage.classList.remove('active');
                     if (dataPage && wasData) dataPage.classList.add('active');
-                    const modal = document.getElementById('labelPrintModal'), pv = document.getElementById('labelPrintPreview');
-                    const preview = [];
-                    if (modal && pv) {
-                        const prevDisplay = modal.style.display;
-                        modal.style.display = 'flex';
-                        const bars = Array.from({ length: 34 }, (_, i) => '<rect x="' + (10 + i * 4) + '" y="0" width="' + (1 + (i % 3)) + '" height="60"></rect>').join('');
-                        const label = '<div class="label"><div class="label-phone">0960000001</div><div class="label-bc"><svg viewBox="0 0 176 60" preserveAspectRatio="none">' + bars + '</svg></div>' +
-                            '<div class="label-code">77130500000000</div><div class="label-money">COD $12.40 · DOD $1.25</div><div class="label-meta"><span class="label-date">14/10</span><span class="label-locker">A12</span></div></div>';
-                        for (const layout of ['50x30', '40x30', '60x40']) {
-                            pv.innerHTML = '<div class="label-sheet layout-' + layout + '">' + label + label + '</div>';
-                            const sheet = pv.firstElementChild, phone = pv.querySelector('.label-phone');
-                            preview.push({ layout, pvW: pv.clientWidth, sheetW: Math.round(sheet.getBoundingClientRect().width), scrollX: pv.scrollWidth > pv.clientWidth + 1,
-                                phoneCut: phone.scrollWidth > phone.clientWidth + 1, zoom: getComputedStyle(sheet).zoom });
-                        }
-                        pv.innerHTML = '';
-                        modal.style.display = prevDisplay;
-                    }
-                    return { labels, buttons, preview };
+                    return { labels, buttons };
                 });
                 check(small.labels.length === 3 && small.labels.every((l) => !l.cut && !l.nowrap && !l.ellipsis),
                     '⛔ ' + label + ': ស្លាកក្រឡាស្ថិតិ «កញ្ចប់សរុប (នៅសល់)» · «ស្កេនតាមថ្ងៃ» · «អតិថិជនយក» អានបានទាំងអស់ (បត់បន្ទាត់ · មិនកាត់ «…»)', JSON.stringify(small.labels));
                 const bt = small.buttons;
                 check(!!(bt.a && bt.b) && Math.abs(bt.a[0] - bt.b[0]) <= 1 && Math.abs(bt.a[1] - bt.b[1]) <= 1 && bt.inside && !bt.textCut,
                     '⛔ ' + label + ': ប៊ូតុង «📁 យក Barcode ពីរូបភាព» និង «📋 បញ្ចូលច្រើន» ទទឹង/កម្ពស់ស្មើគ្នា · ក្នុងជួរ · អក្សរមិនកាត់', JSON.stringify(bt));
-                check(small.preview.length === 3 && small.preview.every((p) => !p.scrollX && !p.phoneCut && p.sheetW <= p.pvW + 1),
-                    '⛔ ' + label + ': គំរូស្លាកតូច (50×30 · 40×30 · 60×40) សមទទឹងកន្លែងគំរូ ⛔ គ្មាន scroll ផ្តេក · លេខទូរស័ព្ទមិនកាត់', JSON.stringify(small.preview));
 
-                // ⛔ តេស្តប្រើប្រចាំថ្ងៃគ្រប់ទំហំ ៖ (១) CSS ស្លាកបោះពុម្ព `.label { border dashed · padding 3mm · ផ្ទៃស }` ជាឈ្មោះ class ទូទៅ ➜ ជ្រាបចូល
-                //    `span.label` នៃក្រឡាស្ថិតិ «កញ្ចប់សរុប (នៅសល់)» · «ស្កេនតាមថ្ងៃ» · «អតិថិជនយក» (ប្រអប់ដាច់ៗជុំវិញស្លាក ៣ គ្រប់អេក្រង់) ➜ CSS ស្លាកនៅក្រោម
-                //    `.label-sheet` ប៉ុណ្ណោះ (ទិសផ្ទុយ ៖ ស្លាកក្នុង `.label-sheet` នៅមានគែមដាច់ៗ) · (២) «61,203,160 ៛» បត់បន្ទាត់មុន «៛» ➜ «៛» នៅម្នាក់ឯង
+                // ⛔ តេស្តប្រើប្រចាំថ្ងៃគ្រប់ទំហំ ៖ (១) ស្លាក `span.label` នៃក្រឡាស្ថិតិ «កញ្ចប់សរុប (នៅសល់)» · «ស្កេនតាមថ្ងៃ» · «អតិថិជនយក»
+                //    គ្មានប្រអប់ (គែម · padding · ផ្ទៃ) ជ្រាបចូលពីច្បាប់ `.label` ទូទៅណាមួយ · (២) «61,203,160 ៛» បត់បន្ទាត់មុន «៛» ➜ «៛» នៅម្នាក់ឯង
                 //    (៣២០ · ៣៦០ · iPad · ១២៨០) ➜ ចំនួនរៀលនៃសរុបប្រចាំថ្ងៃនៅបន្ទាត់តែមួយ (វាស់ Range តួលេខចុងក្រោយ ⟷ «៛» ពិត)
                 const statMoney = await page.evaluate(async () => {
                     const look = (l) => { const cs = getComputedStyle(l); return { border: cs.borderTopStyle, pad: cs.paddingTop + ' ' + cs.paddingLeft, bg: cs.backgroundColor }; };
                     const stat = [...document.querySelectorAll('.stat-card .label')].map((l) => Object.assign({ t: l.textContent }, look(l)));
-                    const sheet = document.createElement('div');
-                    sheet.className = 'label-sheet layout-a4-3';
-                    sheet.innerHTML = '<div class="label"><div class="label-phone">0960000001</div></div>';
-                    document.body.appendChild(sheet);
-                    const print = look(sheet.firstElementChild);
-                    sheet.remove();
                     const ids = ['summaryCodRiel', 'summaryDodRiel', 'summaryTotalRiel'];
                     const keep = viewState.dataSummary;
                     viewState.dataSummary = Object.assign({}, keep, { summaryCodDollar: '$12472.60', summaryCodRiel: '51,137,660 ៛', summaryDodDollar: '$2455.00',
@@ -1504,11 +1274,10 @@ async function historyRowLayout(browser, port) {
                     });
                     viewState.dataSummary = keep;
                     commitNow();
-                    return { stat, print, riel };
+                    return { stat, riel };
                 });
                 check(statMoney.stat.length === 3 && statMoney.stat.every((s) => s.border === 'none' && s.pad === '0px 0px' && /rgba\(0, 0, 0, 0\)|transparent/.test(s.bg)),
-                    '⛔ ' + label + ': ស្លាកក្រឡាស្ថិតិ ៣ គ្មានប្រអប់ស្លាកបោះពុម្ពជ្រាបចូល (គែម · padding · ផ្ទៃស)', JSON.stringify(statMoney.stat));
-                check(statMoney.print.border === 'dashed', 'ទិសផ្ទុយ ៖ ' + label + ': ស្លាកក្នុង `.label-sheet` នៅមានគែមដាច់ៗ', JSON.stringify(statMoney.print));
+                    '⛔ ' + label + ': ស្លាកក្រឡាស្ថិតិ ៣ គ្មានប្រអប់ជ្រាបចូល (គែម · padding · ផ្ទៃ)', JSON.stringify(statMoney.stat));
                 check(statMoney.riel.length === 3 && statMoney.riel.every((r) => r.drawn && r.split === false),
                     '⛔ ' + label + ': ចំនួនរៀលសរុបប្រចាំថ្ងៃ («61,203,160 ៛») នៅបន្ទាត់តែមួយ ⛔ «៛» មិនធ្លាក់ម្នាក់ឯង', JSON.stringify(statMoney.riel));
             }
@@ -1838,13 +1607,11 @@ async function historyRowLayout(browser, port) {
             await palmSignLayout(browser, port);
             await notifyRowLayout(browser, port);
             await scanQueueLayout(browser, port);
-            await labelScanLayout(browser, port);
+            await phoneViewLayout(browser, port);
             await pinEnterSubmits(browser, port);
             await toastTabbarLayout(browser, port);
             await landscapeScanReach(browser, port);
-            await labelPrintFit(browser, port);
             await printRelayoutPdf(browser, port);
-            await labelImageExport(browser, port);
             await tapTargetLayout(browser, port);
             await phoneModalEnterNext(browser, port);
         }

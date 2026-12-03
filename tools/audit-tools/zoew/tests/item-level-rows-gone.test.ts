@@ -2,7 +2,7 @@
  * ⛔ Phase B ជុំ ៤ (ការសម្រេចម្ចាស់ ៖ គ្មាន compat មុន launch · «លាក់នៅច្រកអាន») ៖ ជួរ/ធាតុធុងសំរាមដែលគ្មាន `barcodes`
  *    (ទម្រង់សម័យ vanilla · គ្មានអ្នកសរសេរបច្ចុប្បន្នបង្កើតវា) ឈប់ចូលកម្មវិធីនៅច្រកតែមួយ `rawSnapshotToItemList()` (Sentry `zone: 'data'`)
  *    ហើយគ្មានផ្លូវណាបកប្រែ `item.barcode` · `item.cod` · `item.isClosed` ជាកញ្ចប់ទៀតទេ ៖ ការបម្លែង (`ensureBarcodeArrayForItem()`) ·
- *    ស្ថិតិយករួច · registry · លុយ mirror · ledger companion · ស្លាក · ជួរប្រវត្តិ · 🔔 · Locker · ធុងសំរាម។
+ *    ស្ថិតិយករួច · registry · លុយ mirror · ledger companion · «🔎 មើលលេខ» · ជួរប្រវត្តិ · 🔔 · Locker · ធុងសំរាម។
  *    `pickupSetFromRecord()` អានតែ `pickedUpBarcodes` (គ្មាន `_lg_` placeholder ពីកំណត់ត្រាមុនសំណុំ barcode)។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,8 @@ import { ensureBarcodeArrayForItem } from '../../../../ZoeW/src/domain/barcode';
 import { ledgerCompanionState } from '../../../../ZoeW/src/domain/ledger';
 import { trashSlotSharesClaim } from '../../../../ZoeW/src/domain/cleanup';
 import { trashItemCodes, trashItemTotals } from '../../../../ZoeW/src/features/trash';
-import { buildLabelRows } from '../../../../ZoeW/src/features/label-print';
+import { resetPhoneView, showScannedPhone } from '../../../../ZoeW/src/features/phone-view';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/features/locker';
 import { nearExpiryView } from '../../../../ZoeW/src/features/notifications';
 import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/history/rowModel';
@@ -76,9 +77,14 @@ describe('គ្មានផ្លូវណាបកប្រែជួរគ្�
         expect(ledgerCompanionState(itemLevel(), { code: 'LEGACY0001', wantCod: 5, wantDod: 1 })).toBe('absent');
     });
 
-    it('ស្លាក · Locker · 🔔 · ជួរប្រវត្តិ ៖ គ្មានកញ្ចប់ពីវាល item', () => {
-        expect(buildLabelRows([itemLevel()])).toEqual([]);
+    it('«🔎 មើលលេខ» · Locker · 🔔 · ជួរប្រវត្តិ ៖ គ្មានកញ្ចប់ពីវាល item', () => {
         dataState.scanHistory = [itemLevel() as any, modern() as any];
+        resetPhoneView();
+        showScannedPhone('LEGACY0001');
+        expect(viewState.phoneViewRecent[0].phone).toBe('');
+        showScannedPhone('MODERN0001');
+        expect(viewState.phoneViewRecent[0].phone).toBe('012000222');
+        resetPhoneView();
         buildLockerBarcodeIndex();
         expect(Object.keys(uiState.lockerBarcodeIndex)).toEqual(['MODERN0001']);
         const legacyOld = { ...itemLevel(), barcodes: undefined };

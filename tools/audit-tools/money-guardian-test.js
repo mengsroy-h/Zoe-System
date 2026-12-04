@@ -354,7 +354,7 @@ GUARDS.forEach((g, i) => {
     if (/^SKIP/m.test(r.out)) {
         if (g.needs) absent.add(g.needs);
         if (STRICT) { ok(false, '⛔ STRICT ៖ អ្នកយាម ' + g.file + ' SKIP (ត្រូវការ ' + (g.needs || 'dependency') + ')'); }
-        else { console.log('  --    ' + g.file + ' — SKIP (ត្រូវការ ' + (g.needs || 'dependency') + ') ➜ មិនរាប់ជាអ្នកយាម'); }
+        else { console.log('  SKIP  ' + g.file + ' (ត្រូវការ ' + (g.needs || 'dependency') + ') ➜ មិនរាប់ជាអ្នកយាម'); }
         return;
     }
     const detail = r.out.split('\n').filter((line) => /\bFAIL\b|❌|Error:/.test(line)).slice(0, 12)
@@ -404,7 +404,7 @@ mutants.forEach(({ m, dir }, mi) => {
         // ⛔ គ្មានអ្នកយាមក្រហម **ព្រោះអ្នកយាមរបស់វាមិនបានរត់** — មិនមែនព្រោះ
         // កូដខូចទេ។ ការរាយវាជាការធ្លាក់ ជា «ការធ្លាក់ក្លែងក្លាយ» ដែលបញ្ជូន
         // ជុំក្រោយទៅដេញតាមខ្យល់ (មេរៀន 2026-08-29)។
-        console.log('  --    mutation មិនបានវាស់ (ត្រូវការ ' + m.needs + '): ' + m.name);
+        console.log('  SKIP  mutation មិនបានវាស់ (ត្រូវការ ' + m.needs + '): ' + m.name);
     } else {
         ok(caught.length > 0, 'mutation ត្រូវចាប់បាន: ' + m.name,
             '🔴 គ្មានអ្នកយាមណាក្រហម ➜ ថ្នាក់លុយនេះលែងមានអ្នកយាម');

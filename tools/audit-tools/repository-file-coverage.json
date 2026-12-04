@@ -3724,6 +3724,9 @@
     "tools/audit-tools/zoew/tests/zto-restore-verification.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/zto-return-basis-boundary.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-returned-cleanup.test.ts": {
       "policy": "zoew-self-verification"
     },

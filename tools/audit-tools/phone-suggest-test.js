@@ -21,6 +21,7 @@ function slice(file, names) {
 }
 
 let pass = 0, fail = 0;
+let constsChecked = false;
 function ok(label, cond, detail) {
     if (cond) { console.log('   ok    ' + label); pass++; }
     else { console.log('  FAIL   ' + label + (detail !== undefined ? '  got: ' + JSON.stringify(detail) : '')); fail++; }
@@ -123,13 +124,20 @@ function makeContext(app) {
     const recentSigDecl = (src.match(/^ *let recentPhonesSignature = .*$/m) || ['let recentPhonesSignature = null;'])[0];
     const chromeDecl = (src.match(/^ *let chromeHidden = .*$/m) || ['let chromeHidden = false;'])[0]
         + '\n' + (src.match(/^ *let phoneSearchGlide = .*$/m) || ['let phoneSearchGlide = null;'])[0];
-    vm.runInContext((consts ? consts[0] : 'const PHONE_SUGGEST_MAX = 8;') + '\n' +
-        (consts2 ? consts2[0] : 'const RECENT_PHONES_MAX = 30;') + '\n' +
+    // ⛔ ថេរអានពីកូដដែលដឹកជាមួយ App តែប៉ុណ្ណោះ ៖ តម្លៃចម្លងដោយដៃ (8 · 30) ខុសពីកូដពិត (12 · 300) ហើយធ្វើឲ្យការវាស់បៃតងលើលេខក្លែង
+    //    ពេលការដកស្រង់បរាជ័យ ➜ បាត់ = ធ្លាក់ (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់)។
+    if (!constsChecked) {
+        constsChecked = true;
+        ok('PHONE_SUGGEST_MAX អានពី app.js ពិត', !!consts, 'រកមិនឃើញ');
+        ok('RECENT_PHONES_MAX អានពី app.js ពិត', !!consts2, 'រកមិនឃើញ');
+    }
+    vm.runInContext((consts ? consts[0] : 'const PHONE_SUGGEST_MAX = 1;') + '\n' +
+        (consts2 ? consts2[0] : 'const RECENT_PHONES_MAX = 1;') + '\n' +
         (stateDecls || 'let phoneSuggestItems = []; let phoneSuggestActiveIndex = -1;') + '\n' +
         recentSigDecl + '\n' + chromeDecl +
         '\nlet isModalOpen = false;', ctx);
     vm.runInContext(slice(app + '/app.js', names.concat(present)), ctx);
-    const maxRows = consts ? parseInt(consts[0].replace(/\D/g, ''), 10) : 8;
+    const maxRows = consts ? parseInt(consts[0].replace(/\D/g, ''), 10) : 1;
     // ⛔ App React ៖ ប្រអប់ណែនាំគូរពី `uiState.phoneSuggestOpen` (class `show`) និង `phoneSuggestItems` (ជួរ) ·
     //    datalist គូរពី `dataState.recentPhonesOptions` ➜ ការវាស់អានប្រភពដែល component គូរពិត
     //    (ការគូរខ្លួនឯងវាស់ដោយ parity/browser)។ ការ focus/blur ហៅ handler JSX ពិត។

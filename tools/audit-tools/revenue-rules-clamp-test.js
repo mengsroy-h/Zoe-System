@@ -35,6 +35,18 @@ const ROOT = process.env.REVCLAMP_APP_DIR || path.join(__dirname, '../..');
 const APP = path.join(ROOT, 'ZoeW');
 
 let pass = 0, fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 function ok(label, cond, detail) {
     if (cond) { pass++; console.log('   ok    ' + label); }
     else { fail++; console.log('  FAIL   ' + label + (detail !== undefined ? '\n         ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : '')); }
@@ -407,9 +419,9 @@ function makeSandbox(seed) {
         + fnSrc.applyPickupMarksInMemory + '\n'
         + fnSrc.commitPickupMarks + '\n'
         + fnSrc.notePickupKeyAdds + '\n'
-        + ((SRC.match(/\bconst PICKUP_KEY_ADD_MAX = [^;\n]+;/) || ['const PICKUP_KEY_ADD_MAX = 2000;'])[0]) + '\n'
-        + (SRC.match(/\blet pickupAddClock = [^;\n]+;/) || ['let pickupAddClock = 0;'])[0] + '\n'
-        + (SRC.match(/\bconst pickupKeyLastAdd = new Map\(\);/) || ['const pickupKeyLastAdd = new Map();'])[0] + '\n'
+        + ((shippedDecl(SRC.match(/\bconst PICKUP_KEY_ADD_MAX = [^;\n]+;/), 'PICKUP_KEY_ADD_MAX', ['const PICKUP_KEY_ADD_MAX = 2000;']))[0]) + '\n'
+        + (shippedDecl(SRC.match(/\blet pickupAddClock = [^;\n]+;/), 'pickupAddClock', ['let pickupAddClock = 0;']))[0] + '\n'
+        + (shippedDecl(SRC.match(/\bconst pickupKeyLastAdd = new Map\(\);/), 'pickupKeyLastAdd', ['const pickupKeyLastAdd = new Map();']))[0] + '\n'
         + fnSrc.markPickupBarcodes + '\n'
         + fnSrc.revertPickupMarks + '\n'
         + fnSrc.reapplyPickupMarks + '\n'

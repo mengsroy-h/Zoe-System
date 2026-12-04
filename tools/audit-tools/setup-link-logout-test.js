@@ -5,6 +5,18 @@ const { moduleRuntime, reactRuntime } = require('./react-view');
 
 const ROOT = process.env.SETUP_APP_DIR || path.join(__dirname, '../..');
 let pass = 0, fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 function ok(cond, label, got) {
     if (cond) { pass++; console.log('   ok    ' + label); }
     else { fail++; console.log('   FAIL  ' + label + (got !== undefined ? '  ➜ ' + JSON.stringify(got) : '')); }
@@ -72,12 +84,12 @@ for (const app of ['ZoeW']) {
         // ⚠️ ការចាក់ប្រើ `typeof … === 'undefined'` ➜ កូដពិតដែលស្រង់ចូលក្រោយ
         // **ឈ្នះ** shim នេះជានិច្ច។
         vm.runInContext('if (typeof appLocalStore === \'undefined\') globalThis.appLocalStore = (typeof localStorage !== \'undefined\' ? localStorage : null); if (typeof appSessionStore === \'undefined\') globalThis.appSessionStore = (typeof sessionStorage !== \'undefined\' ? sessionStorage : null); if (typeof safeStoreGet !== \'function\') globalThis.safeStoreGet = function (s, k) { try { return s ? s.getItem(k) : null; } catch (e) { return null; } }; if (typeof safeStoreSet !== \'function\') globalThis.safeStoreSet = function (s, k, v) { try { return s ? (s.setItem(k, String(v)), true) : false; } catch (e) { return false; } }; if (typeof safeStoreRemove !== \'function\') globalThis.safeStoreRemove = function (s, k) { try { return s ? (s.removeItem(k), true) : false; } catch (e) { return false; } };', ctx);
-        const entryModeKeyDecl = (src.match(/^ *const ENTRY_SCAN_MODE_KEY = .*$/m) || ["const ENTRY_SCAN_MODE_KEY = 'zoe_entry_scan_mode';"])[0];
+        const entryModeKeyDecl = (shippedDecl(src.match(/^ *const ENTRY_SCAN_MODE_KEY = .*$/m), 'ENTRY_SCAN_MODE_KEY', ["const ENTRY_SCAN_MODE_KEY = 'zoe_entry_scan_mode';"]))[0];
         vm.runInContext(entryModeKeyDecl, ctx);
         ctx.pendingScannedRemoval = { itemId: 'id-secret', barcodeCode: 'ZTO-SECRET' };
         ctx.scanRemoveInFlight = { itemId: 'id-secret', barcodeCode: 'ZTO-SECRET', operationToken: {} };
         ctx.entryScanMode = 'remove';
-        vm.runInContext((src.match(/^ *let chromeHidden = .*$/m) || ['let chromeHidden = false;'])[0], ctx);
+        vm.runInContext((shippedDecl(src.match(/^ *let chromeHidden = .*$/m), 'chromeHidden', ['let chromeHidden = false;']))[0], ctx);
         vm.runInContext(sliceFn(src, 'showAppChrome'), ctx);
         ['scanConfirmCode', 'scanConfirmCount', 'scanConfirmAt'].forEach((n) => {
             const decl = (src.match(new RegExp('^ *let ' + n + ' = .*$', 'm')) || [])[0];
@@ -162,7 +174,7 @@ for (const app of ['ZoeW']) {
         //    ➜ ប្រកាស Map **ពិត** ពី app.js ហើយដាក់ធាតុមុនចាកចេញ (map ទទេ = ការការពារដែលងាប់)
         const heldDecl = (src.match(/^ *const lookupAnswersHeldWhileSaving = .*$/m) || [])[0];
         ok(!!heldDecl, 'រកឃើញការប្រកាស lookupAnswersHeldWhileSaving ក្នុង app.js');
-        vm.runInContext(heldDecl || 'const lookupAnswersHeldWhileSaving = new Map();', ctx);
+        vm.runInContext(shippedDecl(heldDecl, 'lookupAnswersHeldWhileSaving', 'const lookupAnswersHeldWhileSaving = new Map();'), ctx);
         vm.runInContext("lookupAnswersHeldWhileSaving.set('ZTO9999000222', { phone: '0960007345', cod: 5, dod: 1 });", ctx);
         const clearLookupStatusFn = sliceFn(src, 'clearLookupStatus');
         if (clearLookupStatusFn) vm.runInContext(clearLookupStatusFn, ctx);

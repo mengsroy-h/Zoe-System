@@ -1549,7 +1549,9 @@ Scan Management ➜ Arrival Scan ➜ a Waybill (`POST https://aargus-api.ztoglob
   function that provides the guarantee instead of hard-coding helper names, and still fail when nothing provides it.
 - ⛔ A sandbox constant (ceiling · timeout · view-key list · cleanup constant) is read from the shipped code, never hand-copied: a
   copied value keeps the checker green when the app's value changes; an owner-fixed value (concurrency 2 · 2 hours · 7×24h) is also
-  pinned. A storage failure is injected at the storage layer, never by replacing the helper that is supposed to survive it.
+  pinned. An extraction that finds nothing fails through `shippedDecl()` (its stub only keeps the other assertions running) ⛔ never
+  `X || 'const NAME = …'` (`checker-coverage` part 6គ). A storage failure is injected at the storage layer, never by replacing the
+  helper that is supposed to survive it.
 - ⛔ Never write assertions that lock a bug in.
 - ⛔ Fuzz asserts after **every** operation, not only at the end.
 - Mutation testing asks **who** catches it. Count detection only after completed behavioral assertions with coherent

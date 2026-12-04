@@ -10,6 +10,18 @@ const root = path.resolve(__dirname, '../..');
 const appRoot = process.env.CONNRECOVERY_APP_DIR ? path.resolve(process.env.CONNRECOVERY_APP_DIR) : root;
 
 let pass = 0, fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 function ok(label, cond, detail) {
     if (cond) { console.log('   ok    ' + label); pass++; }
     else { console.log('  FAIL   ' + label + (detail !== undefined ? '  got: ' + JSON.stringify(detail) : '')); fail++; }
@@ -68,7 +80,7 @@ function onlineHandlerSource(source) {
 }
 
 // ⛔ `refreshLiveToasts()` · `liveSuccessCount()` អានអថេរ module `liveSuccessAnnounced` ➜ ការប្រកាស **ពិត** ពី SRC (tree ចាស់គ្មាន ➜ 0)
-const LIVE_SUCCESS_DECL = ((typeof SRC === 'string' ? SRC : '').match(/^\s*let liveSuccessAnnounced = [^;]+;/m) || ['let liveSuccessAnnounced = 0;'])[0].trim();
+const LIVE_SUCCESS_DECL = (shippedDecl((typeof SRC === 'string' ? SRC : '').match(/^\s*let liveSuccessAnnounced = [^;]+;/m), 'liveSuccessAnnounced', ['let liveSuccessAnnounced = 0;']))[0].trim();
 
 function sliceConst(name) {
     const re = new RegExp('^\\s*const ' + name + ' = [^;]+;', 'm');
@@ -134,7 +146,7 @@ const ELAPSED_HELPER = sliceFn('elapsedSince') ||
             'barcodeEntriesOf', 'rawSnapshotToItemList', 'firebaseSdkNeedsRefresh', 'firebaseSdkReloadCount'
         ].map(sliceFn).filter(Boolean).join('\n\n') + '\n' + ['FIREBASE_SDK_RELOAD_KEY', 'FIREBASE_SDK_RELOAD_MAX', 'DB_LISTENER_KEY_HISTORY', 'DB_LISTENER_KEY_DELETED', 'VIEW_NOT_MEASURABLE_TEXT', 'VIEW_NOT_MEASURABLE_NOTICE'].map(sliceConst).filter(Boolean).join('\n') + '\n\n' + RESYNC_GUARD + '\n\n' + ELAPSED_HELPER;
         // ⛔ `refreshLiveToasts()` អានសំណុំ module `expiredLiveKeys` ➜ ការប្រកាស **ពិត** ពី SRC
-        const expiredDecl = sliceConst('expiredLiveKeys') || 'const expiredLiveKeys = new Set();';
+        const expiredDecl = shippedDecl(sliceConst('expiredLiveKeys'), 'expiredLiveKeys', 'const expiredLiveKeys = new Set();');
         const src = expiredDecl + '\n' + LIVE_SUCCESS_DECL + '\n' + 'let dbListenersFailed = false;\n' +
             'let dbListenerRecoveryTimer = null;\n' +
             'let dbListenerRecoveryAttempt = 0;\n' +
@@ -1894,9 +1906,9 @@ testToastAdmissionFixture();
             'function scheduleFirebaseSdkRetry() {}',
             'function checkPinAndOpenConfig() {}',
             'function showToast(m) { __log.toasts.push(m); }',
-            sliceConst('ZTO_SHOP_SWEEP_PATH') || 'const ZTO_SHOP_SWEEP_PATH = "";',
-            sliceConst('ZTO_TRASH_MODE_PATH') || 'const ZTO_TRASH_MODE_PATH = "";',
-            sliceConst('ZTO_SWEEP_LANE_PATH') || 'const ZTO_SWEEP_LANE_PATH = "";',
+            shippedDecl(sliceConst('ZTO_SHOP_SWEEP_PATH'), 'ZTO_SHOP_SWEEP_PATH', 'const ZTO_SHOP_SWEEP_PATH = "";'),
+            shippedDecl(sliceConst('ZTO_TRASH_MODE_PATH'), 'ZTO_TRASH_MODE_PATH', 'const ZTO_TRASH_MODE_PATH = "";'),
+            shippedDecl(sliceConst('ZTO_SWEEP_LANE_PATH'), 'ZTO_SWEEP_LANE_PATH', 'const ZTO_SWEEP_LANE_PATH = "";'),
             sliceFn('withTransactionOutcomeResolution') || 'function withTransactionOutcomeResolution(sdk) { return sdk; }',
             sliceFn('withConnectionOwnership') || '',
             sliceFn('isSupabaseConfig') || 'function isSupabaseConfig() { return false; }',
@@ -1914,7 +1926,7 @@ testToastAdmissionFixture();
             'function applyCurrentFilter() { __log.rendered = (__log.rendered || 0) + 1; __log.renderedRows = scanHistory.length; }',
             'function renderRecentlyDeleted() {}',
             'function updateRecentPhonesList() {}',
-            sliceConst('SCAN_FLOW_MODALS') || 'const SCAN_FLOW_MODALS = [];',
+            shippedDecl(sliceConst('SCAN_FLOW_MODALS'), 'SCAN_FLOW_MODALS', 'const SCAN_FLOW_MODALS = [];'),
             sliceFn('endScanFlow') || 'function endScanFlow() {}',
             omitSessionCleanup ? sliceFn('tearDownBackend').replace('endSessionUi();', '') : sliceFn('tearDownBackend'),
             initSrc.replace('firebaseConfig = JSON.parse(savedConfig);',

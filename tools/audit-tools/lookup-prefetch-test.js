@@ -23,6 +23,18 @@ const APP_JS = path.join(ROOT, 'ZoeW', 'app.js');
 const INDEX_HTML = path.join(ROOT, 'ZoeW', 'index.html');
 
 let pass = 0, fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 function ok(label, cond, detail) {
     if (cond) { console.log('   ok    ' + label); pass++; }
     else { console.log('   FAIL  ' + label + (detail !== undefined ? '  ➜ ' + JSON.stringify(detail) : '')); fail++; }
@@ -561,7 +573,7 @@ scenario('ការស្វែងរកស្វ័យប្រវត្តិ 
             //    ការវាស់ focus ៖ `layout-check` ប្រអប់ PIN ក្នុង browser ពិត)
             vm.runInContext("if (typeof isMobileDevice !== 'function') globalThis.isMobileDevice = function () { return true; }; if (typeof focusField !== 'function') globalThis.focusField = function () {};", ctx);
             const heldDecl = (SRC.match(/^ *const lookupAnswersHeldWhileSaving = .*$/m) || [])[0];
-            vm.runInContext(heldDecl || 'const lookupAnswersHeldWhileSaving = new Map();', ctx);
+            vm.runInContext(shippedDecl(heldDecl, 'lookupAnswersHeldWhileSaving', 'const lookupAnswersHeldWhileSaving = new Map();'), ctx);
             ['clearLookupStatus', 'openModalHelper', 'closeModal', 'isPinFlowPending',
                 'requestPinBeforeConfig', 'capturePinFlow', 'unlockLookupSecretForPin', 'completePinUnlock'].forEach((n) => {
                 const fnSrc = sliceFn(n);

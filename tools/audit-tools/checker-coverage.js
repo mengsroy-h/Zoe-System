@@ -1103,6 +1103,92 @@ console.log('\n=== ៦ខ. ការអះអាងត្រូវ *អាចធ
     }
 }
 
+console.log('\n=== ៦គ. ថេរ sandbox អានពីកូដដែលដឹកជាមួយ App — គ្មាន `|| \'const X = …\'` ចម្លងដោយដៃ ===');
+// ⛔ fallback `extractConst('X') || 'const X = 15000;'` បៃតងលើលេខក្លែង ពេលការស្រង់បរាជ័យ (ការប្រកាសប្តូរទម្រង់ ·
+//    ឈ្មោះប្តូរ) ៖ វាស់ ៩២ កន្លែងក្នុង ១៧ checker · មួយខុសរួច (`zoew_cleanup_journal_v1` ខណៈកូដពិត `v2:`) · `phone-suggest-test`
+//    ប្រើ 8 · 30 ខណៈកូដពិត 12 · 300 ហើយ mutation `= 50 * 2` នៅ 50/50 បៃតង។ ការស្រង់ដែលអាចបរាជ័យឆ្លងតាម `shippedDecl()`
+//    (បាត់ ➜ FAIL) ➜ ផ្នែកនេះរាប់ `||`/`??` ដែលផ្នែកស្តាំជាអត្ថបទប្រកាស (`const`/`let`/`var`) ដោយ parser ពិត។
+{
+    let acornMod = null;
+    try { acornMod = require('acorn'); } catch (e) {}
+    if (!acornMod) {
+        bad('⛔ ការត្រួតពិនិត្យ fallback ត្រូវការ acorn — វាស់មិនបាន ≠ ត្រឹមត្រូវ', 'npm i acorn');
+    } else {
+        const DECL_TEXT = /^\s*(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=/;
+        const textOf = (n) => {
+            if (!n) return null;
+            if (n.type === 'Literal' && typeof n.value === 'string') return n.value;
+            if (n.type === 'TemplateLiteral') return n.quasis.map((q) => q.value.cooked).join('');
+            if (n.type === 'BinaryExpression' && n.operator === '+') return textOf(n.left);
+            if (n.type === 'ArrayExpression' && n.elements.length === 1) return textOf(n.elements[0]);
+            return null;
+        };
+        const scanFallbacks = (name, src) => {
+            let ast = null;
+            for (const sourceType of ['script', 'module']) {
+                try { ast = acornMod.parse(src, { ecmaVersion: 'latest', sourceType, allowHashBang: true, allowReturnOutsideFunction: true }); break; } catch (e) {}
+            }
+            if (!ast) return null;
+            const found = [];
+            const visit = (node) => {
+                if (!node || typeof node.type !== 'string') return;
+                if (node.type === 'LogicalExpression' && (node.operator === '||' || node.operator === '??')) {
+                    const text = textOf(node.right);
+                    if (text !== null && DECL_TEXT.test(text)) {
+                        found.push(name + ':' + src.slice(0, node.start).split('\n').length + '  ' + text.slice(0, 60));
+                    }
+                }
+                for (const k of Object.keys(node)) {
+                    const v = node[k];
+                    if (Array.isArray(v)) v.forEach(visit);
+                    else if (v && typeof v.type === 'string') visit(v);
+                }
+            };
+            visit(ast);
+            return found;
+        };
+        const PROBES = [
+            "const a = extractConst('X') || 'const X = 15000;';",
+            "const b = (src.match(/^let y = .*$/m) || ['let y = 0;'])[0];",
+            'const c = sliceConst(src, "Z") ?? `const Z = {};`;'
+        ];
+        const caught = PROBES.filter((p) => (scanFallbacks('probe.js', p) || []).length === 1).length;
+        const control = scanFallbacks('probe.js', "const d = shippedDecl(extractConst('X'), 'X', 'const X = 1;'); const e = v || 'text';");
+        if (caught === PROBES.length && control && control.length === 0) {
+            ok('reverse probe ៖ fallback ៣ ទម្រង់ (`||` · `[…][0]` · `??`) ត្រូវចាប់ · `shippedDecl()` និងអត្ថបទធម្មតាមិនចាប់');
+        } else {
+            bad('⛔ reverse probe ៖ ការស្កេន fallback ខុស', 'ចាប់ ' + caught + '/' + PROBES.length + ' · control ' + JSON.stringify(control));
+        }
+        const offenders = [];
+        const unparsed = [];
+        let scanned = 0;
+        for (const dir of CHECKER_DIRS) {
+            let names = [];
+            try { names = fs.readdirSync(dir); } catch (e) { continue; }
+            for (const n of names) {
+                if (!/\.m?js$/.test(n) || n.startsWith('.tmp-poison-')) continue;
+                let src = '';
+                try { src = fs.readFileSync(path.join(dir, n), 'utf8'); } catch (e) { unparsed.push(n); continue; }
+                const res = scanFallbacks(n, src);
+                if (!res) { unparsed.push(n); continue; }
+                scanned++;
+                offenders.push(...res);
+            }
+        }
+        if (scanned < 100 || unparsed.length) {
+            bad('ជាន់អប្បបរមា ៖ ស្កេន fallback លើ checker >= 100 · គ្មានឯកសារ parse មិនបាន', scanned + ' · ' + unparsed.join(' · '));
+        } else {
+            ok('ស្កេន fallback លើ checker ' + scanned);
+        }
+        if (offenders.length) {
+            bad('⛔ fallback ចម្លងដោយដៃ ' + offenders.length + ' ➜ ការស្រង់បរាជ័យបៃតងលើតម្លៃក្លែង (ប្រើ `shippedDecl()` ដែលបាត់ ➜ FAIL)',
+                offenders.join('\n         '));
+        } else {
+            ok('គ្មាន fallback `|| \'const X = …\'` ចម្លងដោយដៃក្នុង checker');
+        }
+    }
+}
+
 console.log('\n=== ៧. គ្មាន checker ណានៅផ្ទុកសំណល់នៃការពុល ===');
 // ⛔⛔ 🔴 **កើតឡើងពិតក្នុងជុំ 2.20.8។** ជំនាន់ចាស់របស់
 // `exit-code-integrity.js` ពុលការអះអាង **នៅនឹងកន្លែង** រួចពឹងលើ handler

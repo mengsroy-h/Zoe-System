@@ -98,6 +98,18 @@ function makeLedgerStub(onEntry) {
 const ROOT = process.env.DBSTALL_APP_DIR || path.join(__dirname, '../..');
 
 let pass = 0, fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 function ok(label) { pass++; console.log('   ok    ' + label); }
 function bad(label, detail) {
     fail++;
@@ -358,12 +370,11 @@ function runResetPickup(mode, opts) {
     vm.runInContext(authRuntime.withoutBindings(resetRuntime.code) + '\n' + authRuntime.code, ctx);
     authRuntime.seed(ctx, config);
     loadCommon(ctx, zoewSrc);
-    vm.runInContext(sliceConst(zoewSrc, 'PICKUP_DATE_KEY_PATTERN')
-        || 'const PICKUP_DATE_KEY_PATTERN=/^\\d{4}-\\d{2}-\\d{2}$/;', ctx);
+    vm.runInContext(shippedDecl(sliceConst(zoewSrc, 'PICKUP_DATE_KEY_PATTERN'), 'PICKUP_DATE_KEY_PATTERN', 'const PICKUP_DATE_KEY_PATTERN=/^\\d{4}-\\d{2}-\\d{2}$/;'), ctx);
     vm.runInContext(resetRuntime.withoutBindings('let pickupResetInFlight = false; let pickupResetOwner = null; let authGeneration = 0;'), ctx);
     vm.runInContext('let currentFilterMode = ' + JSON.stringify(opts.filterMode || 'today') + ';', ctx);
     vm.runInContext("let customFilterDate = '';", ctx);
-    vm.runInContext((sliceConst(zoewSrc, 'DB_LISTENER_KEY_DAILY_PICKUP') || "const DB_LISTENER_KEY_DAILY_PICKUP = 'dailyPickup';")
+    vm.runInContext((shippedDecl(sliceConst(zoewSrc, 'DB_LISTENER_KEY_DAILY_PICKUP'), 'DB_LISTENER_KEY_DAILY_PICKUP', "const DB_LISTENER_KEY_DAILY_PICKUP = 'dailyPickup';"))
         + ' const dbListenerPendingPaths = new Set(); const dbListenerFailedPaths = new Set();', ctx);
     vm.runInContext(resetRuntime.withoutBindings(sliceConst(zoewSrc, 'PICKUP_PROTOCOL_MAX')), ctx);
     for (const fn of ['pickupMetadata', 'pickupResetRecord', 'buildPickupRecordFromSet', 'pickupSetSize', 'tallyPickupPhones', 'getFilterTargetDateKey', 'getPickupResetTargetDates', 'dbListenerViewIsStale', 'pickupStatsAreMeasurable', 'resetPickupStats']) {
@@ -425,11 +436,11 @@ function runPatch(mode) {
     const ctx = vm.createContext(box);
     vm.runInContext(moduleRuntime(ROOT, zoewSrc, ['src/services/row-operation-lock.ts']).code, ctx);
     loadCommon(ctx, zoewSrc);
-    vm.runInContext(sliceConst(zoewSrc, 'HISTORY_PATCH_RETRY_MAX') || 'const HISTORY_PATCH_RETRY_MAX = 5;', ctx);
-    vm.runInContext(sliceConst(zoewSrc, 'HISTORY_PATCH_QUEUE_MAX') || 'const HISTORY_PATCH_QUEUE_MAX = 50;', ctx);
+    vm.runInContext(shippedDecl(sliceConst(zoewSrc, 'HISTORY_PATCH_RETRY_MAX'), 'HISTORY_PATCH_RETRY_MAX', 'const HISTORY_PATCH_RETRY_MAX = 5;'), ctx);
+    vm.runInContext(shippedDecl(sliceConst(zoewSrc, 'HISTORY_PATCH_QUEUE_MAX'), 'HISTORY_PATCH_QUEUE_MAX', 'const HISTORY_PATCH_QUEUE_MAX = 50;'), ctx);
     vm.runInContext('const pendingHistoryPatches = new Map();', ctx);
     vm.runInContext('let scanHistory = [' + JSON.stringify(item) + '];', ctx);
-    vm.runInContext(sliceConst(zoewSrc, 'txDisconnectResolving') || 'const txDisconnectResolving = new WeakMap();', ctx);
+    vm.runInContext(shippedDecl(sliceConst(zoewSrc, 'txDisconnectResolving'), 'txDisconnectResolving', 'const txDisconnectResolving = new WeakMap();'), ctx);
     const aliases = sliceConst(zoewSrc, 'txMutationSources');
     if (aliases) vm.runInContext(aliases, ctx);
     for (const fn of ['historyPatchErrorIsDisconnect', 'queueHistoryPatchRetry', 'transactionDisconnectPending', 'armLateCommit', 'patchHistoryItemFields']) {
@@ -543,16 +554,16 @@ function runAbandonCleanup(mode) {
         //    ខ្វះឈ្មោះ វា **លាក់** ReferenceError ក្នុង `console.error` ➜ ផ្នែក
         //    «dependency បាត់» របស់ checker នេះចាប់វា។ ដូច្នេះត្រូវផ្ទុកពិត។
         sliceConst(zoewSrc, 'CLEANUP_LIVE_LOCK_PREFIX'), sliceConst(zoewSrc, 'cleanupJournalLive'), sliceConst(zoewSrc, 'cleanupResumeBarrier'),
-        sliceConst(zoewSrc, 'CLEANUP_JOURNAL_KEY') || "const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v1';",
-        sliceConst(zoewSrc, 'CLEANUP_JOURNAL_MAX') || 'const CLEANUP_JOURNAL_MAX = 200;',
-        sliceConst(zoewSrc, 'CLEANUP_STAGE_MOVED') || "const CLEANUP_STAGE_MOVED = 'moved';",
-        sliceConst(zoewSrc, 'CLEANUP_STAGE_LEDGER') || "const CLEANUP_STAGE_LEDGER = 'ledger';",
-        sliceConst(zoewSrc, 'CLEANUP_STAGE_FLIP') || "const CLEANUP_STAGE_FLIP = 'flip';",
-        sliceConst(zoewSrc, 'CLEANUP_STAGE_SLOT') || "const CLEANUP_STAGE_SLOT = 'slot';",
-        sliceConst(zoewSrc, 'CLEANUP_STAGE_UNDO') || "const CLEANUP_STAGE_UNDO = 'undo';",
-        sliceConst(zoewSrc, 'CLEANUP_LEDGER_KEYED') || "const CLEANUP_LEDGER_KEYED = 'keyed';",
-        sliceConst(zoewSrc, 'CLEANUP_LEDGER_RETRY_MAX') || 'const CLEANUP_LEDGER_RETRY_MAX = 10;',
-        sliceConst(zoewSrc, 'CLEANUP_NO_PRIOR') || 'const CLEANUP_NO_PRIOR = { d: [], m: [] };',
+        shippedDecl(sliceConst(zoewSrc, 'CLEANUP_JOURNAL_KEY'), 'CLEANUP_JOURNAL_KEY', "const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v2:';"),
+        shippedDecl(sliceConst(zoewSrc, 'CLEANUP_JOURNAL_MAX'), 'CLEANUP_JOURNAL_MAX', 'const CLEANUP_JOURNAL_MAX = 200;'),
+        shippedDecl(sliceConst(zoewSrc, 'CLEANUP_STAGE_MOVED'), 'CLEANUP_STAGE_MOVED', "const CLEANUP_STAGE_MOVED = 'moved';"),
+        shippedDecl(sliceConst(zoewSrc, 'CLEANUP_STAGE_LEDGER'), 'CLEANUP_STAGE_LEDGER', "const CLEANUP_STAGE_LEDGER = 'ledger';"),
+        shippedDecl(sliceConst(zoewSrc, 'CLEANUP_STAGE_FLIP'), 'CLEANUP_STAGE_FLIP', "const CLEANUP_STAGE_FLIP = 'flip';"),
+        shippedDecl(sliceConst(zoewSrc, 'CLEANUP_STAGE_SLOT'), 'CLEANUP_STAGE_SLOT', "const CLEANUP_STAGE_SLOT = 'slot';"),
+        shippedDecl(sliceConst(zoewSrc, 'CLEANUP_STAGE_UNDO'), 'CLEANUP_STAGE_UNDO', "const CLEANUP_STAGE_UNDO = 'undo';"),
+        shippedDecl(sliceConst(zoewSrc, 'CLEANUP_LEDGER_KEYED'), 'CLEANUP_LEDGER_KEYED', "const CLEANUP_LEDGER_KEYED = 'keyed';"),
+        shippedDecl(sliceConst(zoewSrc, 'CLEANUP_LEDGER_RETRY_MAX'), 'CLEANUP_LEDGER_RETRY_MAX', 'const CLEANUP_LEDGER_RETRY_MAX = 10;'),
+        shippedDecl(sliceConst(zoewSrc, 'CLEANUP_NO_PRIOR'), 'CLEANUP_NO_PRIOR', 'const CLEANUP_NO_PRIOR = { d: [], m: [] };'),
         'const appLocalStore = __storage;',
         sliceFrom(zoewSrc, 'safeStoreGet') || 'function safeStoreGet(store, key) { try { return store ? store.getItem(key) : null; } catch (e) { return null; } }',
         sliceFrom(zoewSrc, 'safeStoreSet') || 'function safeStoreSet(store, key, value) { try { return store ? (store.setItem(key, String(value)), true) : false; } catch (e) { return false; } }',

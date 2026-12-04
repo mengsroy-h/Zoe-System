@@ -1420,13 +1420,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                 updated.count = keptBarcodes.length;
                 recalcItemMoneyFromBarcodes(updated);
                 updated.barcode = keptBarcodes[0].code;
-                updated.isClosed = keptBarcodes.every(b => b.isClosed);
-                if (updated.isClosed) {
-                    if (!updated.closedAt) updated.closedAt = getServerNow();
-                } else {
-                    delete updated.closedAt;
-                }
-                return updated;
+                return settleRowCloseState(updated, getServerNow);
             }
 
             return currentItem;

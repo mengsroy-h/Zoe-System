@@ -206,6 +206,24 @@ it('pickup cleanup moves only the ripe barcodes of a mixed Cookie row under the 
     expect((await f.doc(H, 'local_closed_left')).closedAt).toBe(localBefore.closedAt);
 });
 
+it('pickup cleanup of a closed row whose newest barcode leaves stamps the remaining row with its own latest close, like the client', async () => {
+    const f = await fixture();
+    const held = f.barcode('PH_A', { closedAt: f.now - 5 * HOUR, trashClaim: 'tc_other_device_live', trashClaimAt: f.now - 60000 });
+    const source = f.row('cookie_held', [held, f.barcode('PH_B', { closedAt: f.now - 3 * HOUR })]);
+    await f.admin({ [H + '/cookie_held']: source });
+    const before = await f.doc(H, 'cookie_held');
+    expect(before.closedAt).toBe(f.now - 3 * HOUR);
+    const partialId = cleanupPartialTrashId('cookie_held', 'close', { ...before, barcodes: [before.barcodes['1']] });
+    const out = await f.ok('zoe_pickup_cleanup_v1', [f.pickup('cookie_held', 'cookie', ['PH_B'], partialId)]);
+    const result = out.results[0];
+    expect(result).toMatchObject({ status: 'applied', trashId: partialId, whole: false, codes: ['PH_B'] });
+    const expected = expectedPickupCleanup(before, ['PH_B'], partialId, result.deletedAt, 'cookie');
+    const left = await f.doc(H, 'cookie_held');
+    expect(left.closedAt).toBe(f.now - 5 * HOUR);
+    expect(left).toEqual(canon(expected.history));
+    expect((await f.doc(T, partialId)).closedAt).toBe(f.now - 3 * HOUR);
+});
+
 it('pickup cleanup writes nothing for a changed selection, an unripe Palm sign, a live foreign claim, a missing collected leaf, busy rows, a taken or consumed slot; takes over a stale claim and replays idempotently', async () => {
     const f = await fixture();
     const signed = f.now - 3 * HOUR;

@@ -179,3 +179,20 @@ it('ជុំសម្អាត ៖ barcode បិទគ្មានត្រា
     expect(lab.tx.filter((p) => p === H + '/' + ripe).length, 'បញ្ជាផ្ទុយ ៖ barcode ទុំ ២ ម៉ោង ចាប់ផ្តើមការសម្អាត').toBeGreaterThan(0);
     expect(row(ripe), 'ជួរទុំចេញទៅធុងសំរាម «យករួច»').toBeNull();
 });
+
+// ការសម្អាត «យករួច» មួយផ្នែកពីជួរបិទទាំងស្រុង ៖ barcode ដែលបិទក្រោយគេទុំ ហើយចេញ ខណៈ barcode ចាស់ជាងនៅក្នុងជួរ (ប្រតិបត្តិការផ្សេងកាន់វា ·
+// Palm ទុំតាម `ztoSignedAt`) ➜ មុនកែ ជួររក្សាត្រាចាស់ (`if (!updated.closedAt)`) ដែលជាត្រារបស់ barcode ដែលលែងនៅក្នុងជួរ។
+it('ការសម្អាត «យករួច» មួយផ្នែក ៖ ជួរដែលនៅបិទ យកត្រាបិទចុងក្រោយរបស់ barcode ដែលនៅ មិនមែនត្រារបស់ barcode ដែលចេញ', async () => {
+    const held = { ...bc(SHUT, NOW - 5 * 3600000), trashClaim: 'tc_other_device_live', trashClaimAt: NOW - 60000 };
+    const id = seed([held, bc(SHUT2, NOW - 3 * 3600000)]);
+    expect(row(id).closedAt, 'លក្ខខណ្ឌមុន ៖ ត្រាជួរ = barcode ដែលនឹងចេញ').toBe(NOW - 3 * 3600000);
+    await settle(claimAndCleanupItem(id, 'close'));
+    const left = row(id);
+    expect(left.barcodes.map((b: any) => b.code), 'barcode ដែលប្រតិបត្តិការផ្សេងកាន់ នៅក្នុងជួរ').toEqual([SHUT]);
+    expect(left.isClosed).toBe(true);
+    expect(left.closedAt, 'ត្រាជួរ = ត្រាបិទរបស់ barcode ដែលនៅ').toBe(NOW - 5 * 3600000);
+    sync();
+    const copy = dataState.deletedItems.find((it: any) => it.trashReason === 'pickup');
+    expect(copy?.barcodes.map((b: any) => b.code), 'barcode ទុំចេញទៅធុងសំរាម «យករួច»').toEqual([SHUT2]);
+    expect(copy.closedAt).toBe(NOW - 3 * 3600000);
+});

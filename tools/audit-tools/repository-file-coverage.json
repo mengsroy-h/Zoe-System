@@ -5794,6 +5794,9 @@
     },
     "tools/audit-tools/zoew/tests/backend-url-canonical.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/row-closed-at-stamp.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

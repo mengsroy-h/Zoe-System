@@ -12,7 +12,7 @@ import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../c
 import { CLEANUP_JOURNAL_KEY } from '../core/storage-keys';
 import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
-import { stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, stampTrashPolicy, stripHistoryOnlyMarkers } from './barcode';
+import { settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, stampTrashPolicy, stripHistoryOnlyMarkers } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedMarksFor, collectedRetentionCutoffKey, collectedSettleHeld, markCollectedRevenue, reconcileCollectedHistory, runAutomaticCollectedCleanup } from './collected';
 import { commitLedgerEventStep, ledgerDedOf, ledgerEventToken, ledgerMonthTrimmed, ledgerRecordTokens } from './ledger';
 import { capturePickupContext, pickupContextIsCurrent, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey, pickupCopyMarks, resumePickupIntents } from './pickup';
@@ -150,8 +150,8 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         const signedHold = abandonZtoSignedHolds(item, itemTimestamp, currentTime);
         if (!item.isClosed && (currentTime - itemTimestamp > ABANDON_AGE_MS) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime) && !signedHold.has(b.code)) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime))) {
             claimAndCleanupItem(item.id, 'abandon', signedHold.size ? { hold: Array.from(signedHold) } : undefined);
-        } else if (item.barcodes.some(b => b && b.isClosed && (mode === 'local' && typeof b.closedAt !== 'number' || barcodeCloseIsRipe(b, currentTime, mode)))) {
-            if (!batchPickups || !item.barcodes.some(b => barcodeCloseIsRipe(b, currentTime, mode))) claimAndCleanupItem(item.id, 'close');
+        } else if (item.barcodes.some(b => b && b.isClosed && barcodeCloseIsRipe(b, currentTime, mode))) {
+            if (!batchPickups) claimAndCleanupItem(item.id, 'close');
             else if (batchReady) pickupBatch.push(item);
             else if (!pickupCleanupBatch.inFlight) claimAndCleanupItem(item.id, 'close');
         }
@@ -1134,13 +1134,7 @@ export async function restoreClaimedItemToScanHistory(id, claimedWhole, claimedP
         updated.count = merged.length;
         recalcItemMoneyFromBarcodes(updated);
         updated.barcode = merged[0] ? merged[0].code : updated.barcode;
-        updated.isClosed = merged.length > 0 && merged.every(b => b.isClosed);
-        if (updated.isClosed) {
-            if (!updated.closedAt) updated.closedAt = getServerNow();
-        } else {
-            delete updated.closedAt;
-        }
-        return updated;
+        return settleRowCloseState(updated, getServerNow);
     }))), 3, 1500, captureConnectionOperation()).then((result) => {
         if (clearClaimBlocked || !result || !result.committed) throw new Error('CLEAR_HISTORY_IN_PROGRESS');
         return result;
@@ -1406,13 +1400,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                 updated.count = stillActive.length;
                 recalcItemMoneyFromBarcodes(updated);
                 updated.barcode = stillActive[0].code;
-                updated.isClosed = stillActive.every(b => b.isClosed);
-                if (updated.isClosed) {
-                    if (!updated.closedAt) updated.closedAt = getServerNow();
-                } else {
-                    delete updated.closedAt;
-                }
-                return updated;
+                return settleRowCloseState(updated, getServerNow);
             }
 
             return currentItem;

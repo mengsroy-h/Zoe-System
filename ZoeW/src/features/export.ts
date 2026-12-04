@@ -10,6 +10,7 @@ import { noteAppLockExcuse } from './app-lock';
 import { MONTHLY_REPORT_UNKNOWN, monthlyReportRiel, statsMoney } from './monthly-report';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
 import { barcodeRegistryKey } from '../domain/registry';
+import { ledgerDedOf } from '../domain/ledger';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { getFilteredDataByDate } from '../ui/more-menu';
 import { scanConfirmedBarcodes, scanPendingSlot } from '../domain/scan-protocol';
@@ -339,6 +340,13 @@ export function uncollectedItemValue(item, skipKeys?) {
     return out;
 }
 
+export function trashDeductionLanded(item, date) {
+    if (!item || typeof item.id !== 'string' || typeof item.deletedAt !== 'number' || !isFinite(item.deletedAt)) return false;
+    const record = dataState.dailyRevenueData && dataState.dailyRevenueData[date];
+    const entry = ledgerDedOf(record, item.id);
+    return !!entry && entry.at === item.deletedAt && !entry.back;
+}
+
 export function uncollectedValueByDate() {
     const out = {};
     const restoring = new Map();
@@ -353,6 +361,7 @@ export function uncollectedValueByDate() {
             if (!item || typeof item !== 'object') return;
             const date = String(item.scanDate === undefined || item.scanDate === null ? '' : item.scanDate);
             if (!PICKUP_DATE_KEY_PATTERN.test(date)) return;
+            if (!history && trashDeductionLanded(item, date)) return;
             const value = uncollectedItemValue(item, history && item.restoreClaimId ? restoring.get(item.restoreClaimId) : null);
             if (!value.cod && !value.dod) return;
             const bucket = out[date] || (out[date] = { cod: 0, dod: 0 });

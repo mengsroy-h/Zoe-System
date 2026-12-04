@@ -531,6 +531,28 @@ export function correctRevenueLedgerToActual(scanDateStr, applied, actualCod, ac
     });
 }
 
+export function correctDailyLedgerToActual(scanDateStr, actualCod, actualDod, actualCount) {
+    const operationDb = firebaseState.db;
+    const operationAuth = firebaseState.authGeneration;
+    const current = () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration;
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const desired = { cod: ledgerNumber(actualCod), dod: ledgerNumber(actualDod), count: ledgerNumber(actualCount) };
+    return ledgerServerVerdict(commitRevenueBucketDelta(scanDateStr, 'daily', desired.cod, desired.dod, desired.count).server).then((first) => {
+        if (!current()) return { ok: false, stale: true, daily: first };
+        if (first.unknown) return { ok: false, stale: false, pending: true, daily: first };
+        const need = { cod: r2(desired.cod - first.cod), dod: r2(desired.dod - first.dod), count: desired.count - first.count };
+        if (!need.cod && !need.dod && !need.count) return { ok: true, stale: false, daily: first };
+        return ledgerServerVerdict(commitRevenueBucketDelta(scanDateStr, 'daily', need.cod, need.dod, need.count).server).then((fix) => {
+            if (!current()) return { ok: false, stale: true, daily: first };
+            const total = ledgerMarkUnknown({ cod: r2(first.cod + fix.cod), dod: r2(first.dod + fix.dod), count: first.count + fix.count }, fix.unknown);
+            return {
+                ok: !total.unknown && total.cod === desired.cod && total.dod === desired.dod && total.count === desired.count,
+                stale: false, pending: !!total.unknown, daily: total
+            };
+        });
+    });
+}
+
 export function alignMonthlyLedgerToDaily(ymKey, dailyServer, monthlyServer, operationCurrent?) {
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;

@@ -2533,6 +2533,9 @@
     "tools/audit-tools/zoew/tests/code128-parity.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/collected-deduction-landed.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/collected-measurable-shape.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2831,6 +2834,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/manual-adjust-number-browser.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/manual-adjust-old-month.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/manual-adjust-single-flight.test.ts": {
@@ -3461,6 +3467,9 @@
       "policy": "supabase-registry-purge"
     },
     "tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-scan-refusal-evidence.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-session-revoked.test.ts": {

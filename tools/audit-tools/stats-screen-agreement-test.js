@@ -63,6 +63,7 @@ function sliceFn(src, name) {
 // ⛔ រកឈ្មោះមិនឃើញ ➜ **stub** មិនមែន exit (បើអត់ ការអះអាងខាងក្រោមត្រូវបិទបាំង)។
 const WANT = ['sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
     'statsCount', 'countPickedUpCustomers', 'uncollectedBarcodeValue', 'uncollectedItemValue',
+    'ledgerDedOf', 'trashDeductionLanded',
     'uncollectedValueByDate', 'collectedValueOf',
     'collectedMoneyText', 'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem',
     'buildMonthlyReport', 'openDailyStatsModal',

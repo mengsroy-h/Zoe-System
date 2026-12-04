@@ -158,6 +158,28 @@ try {
             [phone, openCode, closedCode, deletedCode, 'Fixture Customer'].every((value) => !plain.body.includes(value)));
     });
 
+    // ⛔ ការដកដែលចុះក្នុង ledger រួច (`ded/<trashId>` · `at` = `deletedAt`) តែទង់ `isDeducted` មិនទាន់ flip ៖ អេក្រង់មិនដកតម្លៃនោះម្តងទៀត
+    //    (`trashDeductionLanded()`) ➜ CLI ត្រូវវាស់ដូចគ្នា ៖ sandbox ត្រូវមាន helper ពិត និង ledger ថ្ងៃរបស់ dump (`dailyRevenueData`)
+    scenario('ការដកចុះ ledger រួច តែទង់មិនទាន់ flip ➜ មិនដកពីរដងដូចអេក្រង់', () => {
+        const data = JSON.parse(JSON.stringify(fixture));
+        const removedAt = closedStamp + 5000000;
+        data.zoew_recently_deleted_cod_dod['-fixture-removed-06'] = {
+            id: 'fixture-removed-06', phone, scanDate: day, cod: 4, dod: 0, price: 4, count: 1, deletedAt: removedAt,
+            isFromDeletion: false, trashReason: 'remove',
+            barcodes: [{ code: '86000000000006', cod: 4, dod: 0, isClosed: false, isDeducted: false }]
+        };
+        data.zoew_daily_revenue_cod_dod[day].ded = { 'fixture-removed-06': { at: removedAt, cod: 4, dod: 0, count: 1 } };
+        data.zoew_barcode_registry['86000000000006'] = true;
+        const landed = report(save('landed-deduction.json', data), 'landed-deduction.txt');
+        ok('ការដកចុះ ledger រួច ➜ ចំណូល(យករួច) $5.75 · មិនទាន់យក $13.50 (មិនដក $4 ម្តងទៀត)', landed.status === 0
+            && /សរុប ៖ ចំណូល\(យករួច\) \$5\.75 · មិនទាន់យក \$13\.50 · ledger ឆៅ \$19\.25/.test(landed.body), landed.text + landed.body);
+        ok('ការដកចុះ ledger រួច ➜ «ស្កេនតាមថ្ងៃ» មិនព្រមាន ledger តិចជាងកញ្ចប់', !landed.body.includes('ledger តិចជាងកញ្ចប់'), landed.body);
+        delete data.zoew_daily_revenue_cod_dod[day].ded;
+        const open = report(save('pending-deduction.json', data), 'pending-deduction.txt');
+        ok('reverse ៖ គ្មានកូនសោ ded ➜ $4 នៅតែជាកញ្ចប់មិនទាន់យក', open.status === 0
+            && /សរុប ៖ ចំណូល\(យករួច\) \$1\.75 · មិនទាន់យក \$17\.50 · ledger ឆៅ \$19\.25/.test(open.body), open.text + open.body);
+    });
+
     scenario('ការសម្អាត និងទំនាក់ទំនងមុន/ក្រោយ', () => {
         const out = path.join(tempRoot, 'redacted copy.json');
         const second = path.join(tempRoot, 'redacted second.json');

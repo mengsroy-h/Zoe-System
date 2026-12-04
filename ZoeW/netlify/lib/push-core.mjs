@@ -391,11 +391,28 @@ export function createPushService(deps) {
             if (!listed || !Array.isArray(listed.blobs) || listed.blobs.some((b) => !b || typeof b.key !== 'string')) throw new Error('subs:list');
             const keys = listed.blobs.map((b) => b.key);
             if (keys.length < PUSH_SUBS_TOTAL_MAX) return true;
+            const indexes = await store.list({ prefix: 'bykey/' });
+            if (!indexes || !Array.isArray(indexes.blobs) || indexes.blobs.some((b) => !b || typeof b.key !== 'string')) throw new Error('subs:index-list');
+            const present = new Set(keys);
+            const indexKeys = indexes.blobs.map((b) => b.key);
+            const indexed = new Set();
+            let j = 0;
+            async function indexWorker() {
+                while (scanning && j < indexKeys.length) {
+                    const cur = await readJson(indexKeys[j++]);
+                    if (!cur) continue;
+                    if (!cur.data || !Array.isArray(cur.data.subs)) throw new Error('subs:index-shape');
+                    for (const k of cur.data.subs) if (typeof k === 'string' && present.has(k)) indexed.add(k);
+                }
+            }
+            await Promise.all(Array.from({ length: PUSH_SEND_CONCURRENCY }, indexWorker));
+            const candidates = Array.from(indexed);
+            if (candidates.length < PUSH_SUBS_TOTAL_MAX) return true;
             let i = 0;
             let active = 0;
             async function worker() {
-                while (scanning && i < keys.length && active < PUSH_SUBS_TOTAL_MAX) {
-                    const rec = await readJson(keys[i++]);
+                while (scanning && i < candidates.length && active < PUSH_SUBS_TOTAL_MAX) {
+                    const rec = await readJson(candidates[i++]);
                     if (activeSubscription(rec)) active++;
                 }
             }

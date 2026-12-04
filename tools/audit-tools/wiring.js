@@ -23,6 +23,10 @@ function walk(node, cb) {
     }
 }
 
+// floor ដេរីវេពីការវាស់ — ទាបជាងចំនួនពិត តែមិនសូន្យ · ZoeW (React) ចូល DOM តាម refs (`src/app/refs.ts`) ➜ គ្មាន `getElementById` អក្សរថេរ
+//    ➜ ការពិនិត្យ id មិនពាក់ព័ន្ធ (0 ត្រូវប្រកាសច្បាស់ មិនមែនបៃតងស្ងាត់) · ZoeKeyGen vanilla ➜ floor ពិត
+const ID_FLOOR = { ZoeW: 0, ZoeKeyGen: 60 };
+const ON_VALUE_FLOOR = { ZoeW: 6, ZoeKeyGen: 2 };
 for (const app of APPS) {
     const js = fs.readFileSync(path.join(root, app, 'app.js'), 'utf8');
     const html = fs.readFileSync(path.join(root, app, 'index.html'), 'utf8');
@@ -50,6 +54,11 @@ for (const app of APPS) {
     for (const id of jsIds) {
         if (!htmlIds.has(id) && !genIds.has(id)) bad(app, 'getElementById with no HTML id', id);
     }
+    // ⛔ ការអះអាងអវត្តមាន ("គ្មាន id ខ្វះ") ត្រូវមាន floor ៖ ការស្រង់ដែលរកមិនឃើញអ្វីសោះ (ទម្រង់ build ថ្មី · module views ខុស) នឹងបៃតងលើសំណុំទទេ
+    const idFloor = ID_FLOOR[app];
+    if (idFloor === undefined) bad(app, 'getElementById floor', 'គ្មាន floor សម្រាប់ App នេះ');
+    else if (idFloor === 0 && jsIds.size > 0) bad(app, 'getElementById floor', jsIds.size + ' ការហៅអក្សរថេរ តែ floor = 0 ➜ ដាក់ floor ពិត');
+    else if (jsIds.size < idFloor) bad(app, 'getElementById floor', jsIds.size + ' < ' + idFloor + ' ➜ ការស្រង់មិនឃើញការហៅ (វាស់មិនបាន ≠ ស្អាត)');
 
     // --- 2. data-act handlers in HTML and in generated HTML strings ---
     // ចាប់ពីកំណែ 2.13.0 គ្មាន attribute `on*=` ទៀតទេ (CSP `script-src` លែងមាន
@@ -88,6 +97,7 @@ for (const app of APPS) {
     }
 
     // --- 4. onValue(dbRefX) guarded ---
+    let onValueChecked = 0;
     ast.forEach(program => walkWithParents(program, (n, parents) => {
         if (n.type !== 'CallExpression') return;
         const callee = n.callee;
@@ -95,11 +105,15 @@ for (const app of APPS) {
         if (!isOnValue || !n.arguments.length) return;
         const a0 = n.arguments[0];
         if (a0.type !== 'Identifier' || !/^dbRef/.test(a0.name)) return;
+        onValueChecked++;
         const guarded = onValueGuarded(n, parents);
         if (!guarded) {
             bad(app, 'unguarded onValue', a0.name + ' near offset ' + n.start);
         }
     }));
+    const onValueFloor = ON_VALUE_FLOOR[app] || 1;
+    if (onValueChecked < onValueFloor) bad(app, 'onValue(dbRef*) floor', onValueChecked + ' < ' + onValueFloor + ' ➜ ការស្រង់មិនឃើញ listener (វាស់មិនបាន ≠ ស្អាត)');
+    console.log('  [' + app + '] getElementById ' + (ID_FLOOR[app] === 0 ? 'មិនពាក់ព័ន្ធ (React refs)' : jsIds.size) + ' · onValue(dbRef*) ' + onValueChecked);
 }
 console.log(issues === 0 ? '\n✅ wiring clean' : '\n❌ ' + issues + ' wiring issue(s)');
 process.exit(issues === 0 ? 0 : 1);

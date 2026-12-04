@@ -67,7 +67,7 @@ function sliceShippedFn(source, name) {
 function loadSeatReleaser(onRequest) {
     const src = fs.readFileSync(path.join(ROOT, 'ZoeKeyGen/app.js'), 'utf8');
     const pendingDecl = (src.match(/^const ADMIN_WRITE_PENDING_TEXT = .*;$/m) || [])[0];
-    const releasePendingDecl = (src.match(/^const RELEASE_PENDING_TEXT = .*;$/m) || [])[0] || "const RELEASE_PENDING_TEXT = '(អវត្តមាន RELEASE_PENDING_TEXT)';";
+    const releasePendingDecl = shippedDecl((src.match(/^const RELEASE_PENDING_TEXT = .*;$/m) || [])[0], 'RELEASE_PENDING_TEXT', "const RELEASE_PENDING_TEXT = '(អវត្តមាន RELEASE_PENDING_TEXT)';");
     const names = ['releaseKeySeat', 'getTrustedServerNow', 'captureKeygenClock', 'keygenClockIsCurrent', 'patchLicenseViaRest', 'readKeyReleaseViaRest', 'databaseUrlOf', 'isFirebaseDatabaseHost', 'fetchWithTimeout'];
     const fns = names.map((name) => sliceShippedFn(src, name)).filter(Boolean);
     const sellerStart = src.indexOf('function seatSellerContext()');
@@ -147,6 +147,18 @@ const DEV_A = 'DEVICEAAAAAAAAAAAAAA';
 const DEV_B = 'DEVICEBBBBBBBBBBBBBB';
 
 let pass = 0, fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 const check = (c, label, detail) => {
     if (c) { pass++; console.log('  ok    ' + label); }
     else { fail++; console.log('  FAIL  ' + label + (detail !== undefined ? '  got: ' + JSON.stringify(detail) : '')); }

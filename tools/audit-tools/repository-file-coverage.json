@@ -2533,6 +2533,9 @@
     "tools/audit-tools/zoew/tests/code128-parity.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/collected-deduction-landed.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/collected-measurable-shape.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2831,6 +2834,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/manual-adjust-number-browser.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/manual-adjust-old-month.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/manual-adjust-single-flight.test.ts": {
@@ -3463,6 +3469,9 @@
     "tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-scan-refusal-evidence.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-session-revoked.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3584,6 +3593,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-born-closed-merge.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-certs-waiter-deadline.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-close-sign-day.test.ts": {
@@ -3722,6 +3734,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-restore-verification.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-return-basis-boundary.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-returned-cleanup.test.ts": {
@@ -5765,6 +5780,9 @@
     "supabase/migrations/20261126090000_zoe_admin_restore_policy.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20261204100000_zoe_pickup_cleanup_row_stamp.sql": {
+      "policy": "supabase-db"
+    },
     "tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -5778,6 +5796,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/backend-url-canonical.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/row-closed-at-stamp.test.ts": {
       "policy": "zoew-self-verification"
     }
   }

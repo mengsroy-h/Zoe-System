@@ -30,6 +30,7 @@ import { recalcItemMoneyFromBarcodes, rejectScanAndRefocus } from '../ui/modal-s
 import { showToast } from '../ui/toast';
 
 export const SCAN_MONEY_MAX = 100000;
+export const SCAN_COMMIT_NOT_STARTED = new Set(['busy', 'held', 'failed', 'duplicate_in_batch']);
 
 export type ScanConfirmationOutcome = 'saving' | 'saved' | 'pending' | 'skipped';
 type ServerScanOutcome = 'saved' | 'taken' | 'refused' | 'held' | 'pending' | null;
@@ -53,6 +54,9 @@ async function commitScanOnServer(handle, phone, locker, closedAt, current: () =
     if (result.status === 'taken' || result.status === 'bad_request') {
         finishPendingScan(handle, 'not-started');
         return result.status === 'taken' ? 'taken' : 'refused';
+    }
+    if (SCAN_COMMIT_NOT_STARTED.has(result.status) && finishPendingScan(handle, 'not-started')) {
+        return result.status === 'busy' || result.status === 'held' ? 'held' : 'refused';
     }
     try { notePendingScan(handle, 'hold'); } catch (e) {}
     return result.status === 'busy' || result.status === 'held' || result.status === 'in_progress' ? 'held' : 'pending';

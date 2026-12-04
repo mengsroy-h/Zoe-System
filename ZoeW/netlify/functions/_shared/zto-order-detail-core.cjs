@@ -1144,26 +1144,29 @@ function decodeIdToken(token) {
 
 async function firebaseCerts(timeoutMs) {
     if (certsState.keys && elapsedSince(certsState.at) < FIREBASE_CERTS_TTL_MS) return certsState.keys;
-    if (certsState.inFlight) return certsState.inFlight;
-    certsState.inFlight = (async () => {
-        const out = await settleWithin(async () => {
-            const res = await fetch(FIREBASE_CERTS_URL, { method: 'GET' });
-            if (!res || !res.ok) throw new Error('certs:http');
-            return await res.json();
-        }, timeoutMs, 'certs');
-        certsState.inFlight = null;
-        if (!out.ok || !out.value || typeof out.value !== 'object') return certsState.keys;
-        const keys = {};
-        Object.keys(out.value).forEach((kid) => {
-            const pem = out.value[kid];
-            if (typeof pem === 'string' && pem.indexOf('BEGIN CERTIFICATE') !== -1) keys[kid] = pem;
-        });
-        if (!Object.keys(keys).length) return certsState.keys;
-        certsState.keys = keys;
-        certsState.at = Date.now();
-        return keys;
-    })();
-    return certsState.inFlight;
+    if (!certsState.inFlight) {
+        certsState.inFlight = (async () => {
+            const out = await settleWithin(async () => {
+                const res = await fetch(FIREBASE_CERTS_URL, { method: 'GET' });
+                if (!res || !res.ok) throw new Error('certs:http');
+                return await res.json();
+            }, FIREBASE_CERTS_MAX_TIMEOUT_MS, 'certs');
+            certsState.inFlight = null;
+            if (!out.ok || !out.value || typeof out.value !== 'object') return certsState.keys;
+            const keys = {};
+            Object.keys(out.value).forEach((kid) => {
+                const pem = out.value[kid];
+                if (typeof pem === 'string' && pem.indexOf('BEGIN CERTIFICATE') !== -1) keys[kid] = pem;
+            });
+            if (!Object.keys(keys).length) return certsState.keys;
+            certsState.keys = keys;
+            certsState.at = Date.now();
+            return keys;
+        })();
+    }
+    const flight = certsState.inFlight;
+    const out = await settleWithin(() => flight, timeoutMs, 'certs');
+    return out.ok ? out.value : certsState.keys;
 }
 
 async function verifyIdToken(token, projectIds, timeoutMs, readCerts) {

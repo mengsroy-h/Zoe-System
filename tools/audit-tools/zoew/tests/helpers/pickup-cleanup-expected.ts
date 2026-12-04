@@ -1,4 +1,4 @@
-import { normalizeBarcodesOf, stampTrashPolicy, stripHistoryOnlyMarkers } from '../../../../../ZoeW/src/domain/barcode';
+import { normalizeBarcodesOf, settleRowCloseState, stampTrashPolicy, stripHistoryOnlyMarkers } from '../../../../../ZoeW/src/domain/barcode';
 import { recalcItemMoneyFromBarcodes } from '../../../../../ZoeW/src/ui/modal-stack';
 
 // លទ្ធផលដែលការសម្អាត «យករួច» ផ្លូវចាស់ (claimAndCleanupItem('close') ➜ finishCleanup) សរសេរ ៖ ធុងសំរាម + ជួរប្រវត្តិដែលនៅសល់។
@@ -26,12 +26,7 @@ export function expectedPickupCleanup(row: any, codes: string[], trashId: string
         history = { ...item, barcodes: kept, count: kept.length };
         recalcItemMoneyFromBarcodes(history);
         history.barcode = kept[0].code;
-        history.isClosed = kept.every((barcode: any) => barcode.isClosed);
-        if (history.isClosed) {
-            if (!history.closedAt) history.closedAt = deletedAt;
-        } else {
-            delete history.closedAt;
-        }
+        settleRowCloseState(history, () => deletedAt);
     }
     trash.barcodes.forEach((barcode: any) => { delete barcode.trashClaim; delete barcode.trashClaimAt; });
     stripHistoryOnlyMarkers(trash);

@@ -16,6 +16,18 @@ const { reactRuntime } = require('./react-view.js');
 
 const ROOT = process.env.CAMERA_APP_DIR || path.join(__dirname, '../..');
 let pass = 0, fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 function ok(label, cond, detail) {
     if (cond) { console.log('   ok    ' + label); pass++; }
     else { console.log('   FAIL  ' + label + (detail !== undefined ? '\n         ' + JSON.stringify(detail) : '')); fail++; }
@@ -92,7 +104,7 @@ function buildContext(opts) {
     NEEDED.filter((n) => n !== 'requestCameraPermission').forEach((n) => vm.runInContext(sliceFn(src, n), ctx));
     // ⛔ `clearLookupStatus()` សម្អាតចម្លើយ Lookup ដែលទុកពេលកំពុងរក្សាទុក ➜ ប្រកាស Map **ពិត** ពី app.js
     const heldDecl = (src.match(/^ *const lookupAnswersHeldWhileSaving = .*$/m) || [])[0];
-    vm.runInContext(heldDecl || 'const lookupAnswersHeldWhileSaving = new Map();', ctx);
+    vm.runInContext(shippedDecl(heldDecl, 'lookupAnswersHeldWhileSaving', 'const lookupAnswersHeldWhileSaving = new Map();'), ctx);
     const clearLookupStatusFn = sliceFn(src, 'clearLookupStatus');
     if (clearLookupStatusFn) vm.runInContext(clearLookupStatusFn, ctx);
     return ctx;

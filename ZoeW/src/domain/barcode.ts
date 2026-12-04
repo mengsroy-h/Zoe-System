@@ -101,6 +101,17 @@ export function latestBarcodeCloseStamp(item, at) {
         barcode?.isClosed === true && Number.isSafeInteger(barcode.closedAt) && barcode.closedAt > latest ? barcode.closedAt : latest, at);
 }
 
+export function settleRowCloseState(item, nowFn) {
+    const entries = barcodeEntriesOf(item.barcodes);
+    item.isClosed = entries.length > 0 && entries.every(({ barcode }) => !!barcode.isClosed);
+    if (item.isClosed) {
+        item.closedAt = latestBarcodeCloseStamp(item, 0) || item.closedAt || nowFn();
+    } else {
+        delete item.closedAt;
+    }
+    return item;
+}
+
 export function barcodeCloseIsRipe(barcode, now, mode = 'local') {
     if (typeof now !== 'number' || !isFinite(now)) return false;
     if (mode === 'palm') {

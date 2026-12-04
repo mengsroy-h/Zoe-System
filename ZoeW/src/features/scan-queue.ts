@@ -15,7 +15,7 @@ import { originText, saveBarcodeOrigins } from './barcode-origin';
 import { isPinFlowPending } from './config';
 import { getLookupApiConfig } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
-import { SCAN_MONEY_MAX, addOrUpdateEntry, triggerScanAction } from './scan-action';
+import { SCAN_COMMIT_NOT_STARTED, SCAN_MONEY_MAX, addOrUpdateEntry, triggerScanAction } from './scan-action';
 import { playBeep } from '../services/history-write';
 import { armLateWrite, withTimeout } from '../services/network';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, warnPendingScans } from '../services/scan-pending';
@@ -555,6 +555,8 @@ export async function importScanQueue() {
                         settle(queuedRow, 'taken');
                     } else if (verdict.status === 'bad_request') {
                         finishPendingScan(handle, 'not-started');
+                        settle(queuedRow, 'failed');
+                    } else if (SCAN_COMMIT_NOT_STARTED.has(verdict.status) && finishPendingScan(handle, 'not-started')) {
                         settle(queuedRow, 'failed');
                     } else {
                         try { notePendingScan(handle, 'hold'); } catch (x) {}

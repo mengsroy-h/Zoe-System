@@ -28,6 +28,40 @@ let pass = 0, fail = 0;
 const ok = (n, d) => { console.log('   ok    ' + n + (d ? '  ' + d : '')); pass++; };
 const bad = (n, d) => { console.log('   FAIL  ' + n + (d ? '\n         ' + d : '')); fail++; };
 
+function sdkAliasMembers(appSrc, app) {
+    let programs;
+    try {
+        programs = require('./audit-module-ast').modulePrograms(appSrc, path.join(ROOT, app, 'app.js'), { ecmaVersion: 2022, sourceType: 'script' });
+    } catch (e) {
+        return null;
+    }
+    const visit = (n, cb) => {
+        if (!n || typeof n.type !== 'string') return;
+        cb(n);
+        for (const k of Object.keys(n)) {
+            const v = n[k];
+            if (Array.isArray(v)) v.forEach((c) => visit(c, cb));
+            else if (v && typeof v.type === 'string') visit(v, cb);
+        }
+    };
+    const isFb = (e) => !!e && ((e.type === 'Identifier' && e.name === 'fb')
+        || (e.type === 'MemberExpression' && !e.computed && e.object.type === 'Identifier' && e.object.name === 'firebaseState' && e.property.name === 'fb'));
+    const out = new Map();
+    out.sites = [];
+    programs.forEach((program) => visit(program, (fn) => {
+        if (!/Function/.test(fn.type) || !fn.body) return;
+        const names = new Set();
+        visit(fn.body, (n) => { if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && isFb(n.init)) names.add(n.id.name); });
+        if (!names.size) return;
+        visit(fn.body, (n) => {
+            if (n.type !== 'MemberExpression' || n.computed || n.object.type !== 'Identifier' || !names.has(n.object.name) || n.property.type !== 'Identifier') return;
+            out.sites.push({ name: n.property.name, alias: n.object.name, index: n.start });
+            if (!out.has(n.property.name)) out.set(n.property.name, appSrc.slice(0, n.start).split('\n').length);
+        });
+    }));
+    return out;
+}
+
 // ឈ្មោះដែល `fb.X` សំដៅ តែមិនមែនជា export របស់ Firebase (property ផ្ទាល់ខ្លួន)
 const NOT_SDK_EXPORTS = new Set([]);
 
@@ -92,6 +126,19 @@ for (const app of APPS) {
         if (!used.has(m[1])) used.set(m[1], line);
     }
     ok(app + ' ៖ app.js ប្រើ `fb.X` ' + used.size + ' ឈ្មោះ');
+    // ⛔ `const sdk = firebaseState.fb;` (ចាប់ SDK មុន `await` ដើម្បីភាពជាម្ចាស់ session) ហៅ member តាម alias ➜ ការស្កេនតែ `fb.X`
+    //    មើលរំលង ១៣ ឈ្មោះ (`signInWithEmailAndPassword` · `setPersistence` · `browserSessionPersistence` · `onAuthStateChanged` · `signOut` …)
+    //    ➜ ដក export ទាំងនោះពី loader នៅតែបៃតង ខណៈ Login ខូចលើផលិតកម្ម។ alias ដេរីវេពី AST ក្នុងវិសាលភាព function ដែលប្រកាសវា។
+    const aliasUsed = sdkAliasMembers(appSrc, app);
+    if (aliasUsed === null) {
+        bad(app + ' ៖ ស្រង់ alias SDK (`const x = fb`) ពី AST មិនបាន', 'វាស់មិនបាន ≠ ត្រឹមត្រូវ');
+    } else {
+        let added = 0;
+        for (const [name, line] of aliasUsed) if (!used.has(name)) { used.set(name, line); added++; }
+        app === 'ZoeW' && aliasUsed.size < 10
+            ? bad(app + ' ៖ ជាន់អប្បបរមា ៖ member ដែលហៅតាម alias SDK >= 10', aliasUsed.size)
+            : ok(app + ' ៖ member តាម alias SDK ' + aliasUsed.size + ' ឈ្មោះ (ថ្មី ' + added + ') ចូលការផ្ទៀងដូច `fb.X`');
+    }
 
     // ⛔ ZoeW ៖ `fb` អាចជា SDK Firebase **ឬ** adapter Supabase (`createSupabaseSdk()` · តាម Config) ➜ ផ្ទៃ adapter ដេរីវេពីកូដពិត ៖
     //    (ក) រាល់ `fb.X` ដែល loader export ត្រូវមានក្នុង adapter ដែរ (បើអត់ ➜ `undefined` លើហាង Supabase)
@@ -133,18 +180,65 @@ for (const app of APPS) {
             const end = appSrc.indexOf('\n    }\n', index);
             return { name, text: appSrc.slice(fnAt, end === -1 ? appSrc.length : end) };
         };
+        // ⛔ ច្រកទ្វារ ៖ `typeof <fb|alias>.X ===|!== 'function'` ឬ `<fb|alias>.__supabase` **មុន**ការហៅក្នុង function ដដែល ·
+        //    helper ដែល function នោះហៅ (ជម្រៅ ≤ 2 ៖ `runServerPickupCleanup()` ➜ `serverPickupCleanupReady()` ➜ `serverPickupCleanupAvailable()`)
+        //    រាប់តែ `typeof …X` ឈ្មោះដដែល ឬ `__supabase` លើ SDK ខ្លួនឯង ⛔ មិនមែន `<អ្វីក៏ដោយ>.__supabase`
+        const typeofRe = (n) => new RegExp('typeof [A-Za-z_$][\\w$.]*\\.' + n.replace(/\$/g, '\\$') + " [!=]== 'function'");
+        const gateRe = (n) => new RegExp(typeofRe(n).source + '|\\b[A-Za-z_$][\\w$]*\\.__supabase\\b');
+        const fnStarts = new Map();
+        for (const m of appSrc.matchAll(/\n    (?:async )?function ([A-Za-z_$][\w$]*)\(/g)) if (!fnStarts.has(m[1])) fnStarts.set(m[1], m.index);
+        const bodyCache = new Map();
+        const fnBodyOf = (name) => {
+            if (!bodyCache.has(name)) bodyCache.set(name, fnStarts.has(name) ? enclosing(fnStarts.get(name) + 2).text : '');
+            return bodyCache.get(name);
+        };
+        // helper ដែលពិនិត្យ backend លើ SDK ខ្លួនឯង (`fb.__supabase` · `const sdk = fb; … sdk.__supabase` ៖ `accountApp()`) ជាច្រកទ្វារ
+        const sdkBackendCheck = (body) => /(?:\bfb|\bfirebaseState\.fb)\.__supabase\b/.test(body)
+            || [...body.matchAll(/\b(?:const|let|var) ([A-Za-z_$][\w$]*) = (?:fb|firebaseState\.fb)\b/g)].some((m) => new RegExp('\\b' + m[1].replace(/\$/g, '\\$') + '\\.__supabase\\b').test(body));
+        // helper រាប់ជាច្រកទ្វារតែពេលលទ្ធផលរបស់វាសម្រេចលក្ខខណ្ឌ ៖ ហៅក្នុង `if (…)`/`while (…)` · `return …` · បន្ទាត់បន្ត `&&`/`||`
+        //    ឬ `const x = [await] h(…)` ដែល `if (…x…)` ពិនិត្យនៅខាងក្រោយ ⛔ មិនមែនគ្រប់ការហៅ (`withTimeout()` ហៅ helper ផ្សេងៗ ➜ ច្រកទ្វារក្លែង)
+        const gateCallsIn = (text) => {
+            const lines = text.split('\n');
+            const out = new Set();
+            const callsOf = (t) => (t.match(/\b([A-Za-z_$][\w$]*)\(/g) || []).map((x) => x.slice(0, -1));
+            lines.forEach((line, i) => {
+                const t = line.trim();
+                if (/^(?:\}\s*else\s+)?(?:if|while)\s*\(|^return\b|^(?:&&|\|\|)/.test(t)) callsOf(t).forEach((h) => out.add(h));
+                const m = /^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?([A-Za-z_$][\w$]*)\(/.exec(t);
+                if (m && lines.slice(i + 1).some((l) => new RegExp('^\\s*(?:\\}\\s*else\\s+)?if\\s*\\(.*\\b' + m[1].replace(/\$/g, '\\$') + '\\b').test(l))) out.add(m[2]);
+            });
+            return [...out];
+        };
+        const gateMemo = new Map();
+        const helperGates = (text, self, n, depth) => {
+            if (depth > 2) return false;
+            const calls = gateCallsIn(text).filter((h) => h !== self && fnStarts.has(h));
+            return calls.some((h) => {
+                const key = h + '|' + n + '|' + depth;
+                if (!gateMemo.has(key)) {
+                    const body = fnBodyOf(h);
+                    gateMemo.set(key, !!body && (typeofRe(n).test(body) || sdkBackendCheck(body) || helperGates(body, h, n, depth + 1)));
+                }
+                return gateMemo.get(key);
+            });
+        };
+        const siteIsGated = (index, n) => {
+            const fn = enclosing(index);
+            const fnStart = appSrc.indexOf(fn.text);
+            const before = fnStart < 0 ? fn.text : appSrc.slice(fnStart, index);
+            const lineEnd = appSrc.indexOf('\n', index);
+            const upToLine = fnStart < 0 ? fn.text : appSrc.slice(fnStart, lineEnd < 0 ? appSrc.length : lineEnd);
+            return gateRe(n).test(before) || gateRe(n).test(upToLine) || helperGates(before, fn.name, n, 1);
+        };
         const unguarded = [];
         for (const n of [...used.keys()].filter((x) => !exported.has(x) && sbSurface.has(x) && x !== '__supabase')) {
             for (const mm of appSrc.matchAll(new RegExp('\\bfb\\.' + n.replace(/\$/g, '\\$') + '\\b', 'g'))) {
-                const lineStart = appSrc.lastIndexOf('\n', mm.index) + 1;
-                const line = appSrc.slice(lineStart, appSrc.indexOf('\n', mm.index));
-                if (new RegExp('typeof fb\\.' + n + " === 'function'").test(line)) continue;
-                const fn = enclosing(mm.index);
-                if (/fb\.__supabase/.test(fn.text)) continue;
-                const helper = (fn.text.match(/\b(\w+)\(\)/g) || []).map((x) => x.slice(0, -2))
-                    .find((h) => h !== fn.name && /fb\.__supabase/.test(enclosing(appSrc.indexOf('function ' + h + '(') + 1).text));
-                if (helper) continue;
+                if (siteIsGated(mm.index, n)) continue;
                 unguarded.push('fb.' + n + ' (app.js:' + appSrc.slice(0, mm.index).split('\n').length + ')');
+            }
+            for (const site of (aliasUsed && aliasUsed.sites || []).filter((x) => x.name === n)) {
+                if (siteIsGated(site.index, n)) continue;
+                unguarded.push(site.alias + '.' + n + ' (app.js:' + appSrc.slice(0, site.index).split('\n').length + ')');
             }
         }
         unguarded.length === 0

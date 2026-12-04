@@ -1029,16 +1029,17 @@ console.log('\n=== ៦ខ. ការអះអាងត្រូវ *អាចធ
                 files.push(path.join(dir, n));
             }
         }
-        let defs = 0, calls = 0;
-        const offenders = [];
-        for (const f of files) {
-            let src = '';
-            try { src = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
-            let ast = null;
+        const parseChecker = (src) => {
             for (const sourceType of ['script', 'module']) {
-                try { ast = acornMod.parse(src, { ecmaVersion: 2022, sourceType }); break; } catch (e) {}
+                try {
+                    return acornMod.parse(src, { ecmaVersion: 'latest', sourceType, allowHashBang: true, allowReturnOutsideFunction: true });
+                } catch (e) {}
             }
-            if (!ast) continue;
+            return null;
+        };
+        const scanOkArity = (name, src) => {
+            const ast = parseChecker(src);
+            if (!ast) return { parsed: false, defs: 0, calls: 0, offenders: [] };
             const arities = [];
             walk(ast, (nd) => {
                 if (nd.type === 'FunctionDeclaration' && nd.id && nd.id.name === 'ok') arities.push(nd.params.length);
@@ -1047,18 +1048,45 @@ console.log('\n=== ៦ខ. ការអះអាងត្រូវ *អាចធ
                     arities.push(nd.init.params.length);
                 }
             });
-            if (!arities.length) continue;
-            defs++;
+            if (!arities.length) return { parsed: true, defs: 0, calls: 0, offenders: [] };
             const arity = Math.max.apply(null, arities);
+            const found = [];
+            let callCount = 0;
             walk(ast, (nd) => {
                 if (nd.type !== 'CallExpression') return;
                 if (!nd.callee || nd.callee.type !== 'Identifier' || nd.callee.name !== 'ok') return;
-                calls++;
+                callCount++;
                 if (nd.arguments.length > arity) {
-                    offenders.push(path.basename(f) + ':' + src.slice(0, nd.start).split('\n').length
+                    found.push(name + ':' + src.slice(0, nd.start).split('\n').length
                         + '  ok() ទទួល ' + arity + ' តែហៅដោយ ' + nd.arguments.length);
                 }
             });
+            return { parsed: true, defs: 1, calls: callCount, offenders: found };
+        };
+        const PROBE = '#!/usr/bin/env node\nfunction ok(label) {}\nif (!process.env.PROBE) return;\nok(1 === 2, \'probe\');\n';
+        const probe = scanOkArity('probe.js', PROBE);
+        if (probe.parsed && probe.offenders.length === 1) {
+            ok('reverse probe ៖ ឯកសារមាន `#!` និង `return` កម្រិតខាងក្រៅ នៅតែស្កេន ហើយរកឃើញការហៅ `ok()` ខុស');
+        } else {
+            bad('⛔ reverse probe ៖ ឯកសារមាន `#!` ឬ `return` កម្រិតខាងក្រៅ ត្រូវតែស្កេនបាន', JSON.stringify(probe));
+        }
+        let defs = 0, calls = 0;
+        const offenders = [];
+        const unparsed = [];
+        for (const f of files) {
+            let src = '';
+            try { src = fs.readFileSync(f, 'utf8'); } catch (e) { unparsed.push(path.basename(f) + ' (អានមិនបាន)'); continue; }
+            const res = scanOkArity(path.basename(f), src);
+            if (!res.parsed) { unparsed.push(path.basename(f)); continue; }
+            defs += res.defs;
+            calls += res.calls;
+            offenders.push(...res.offenders);
+        }
+        if (unparsed.length) {
+            bad('⛔ checker ' + unparsed.length + ' parse មិនបាន ➜ ការហៅ `ok()` របស់វាមិនត្រូវបានវាស់ (វាស់មិនបាន ≠ ត្រឹមត្រូវ)',
+                unparsed.join(' · '));
+        } else {
+            ok('checker ' + files.length + ' ទាំងអស់ parse បាន (គ្មានឯកសាររំលងដោយស្ងាត់)');
         }
         const MIN_OK_DEFS = 40;
         if (defs < MIN_OK_DEFS) {
@@ -1071,6 +1099,92 @@ console.log('\n=== ៦ខ. ការអះអាងត្រូវ *អាចធ
                 offenders.join('\n         '));
         } else {
             ok('គ្មានការហៅ `ok()` ណាបញ្ជូនអាគុយម៉ង់លើសពីអ្វីដែលនិយមន័យអាន');
+        }
+    }
+}
+
+console.log('\n=== ៦គ. ថេរ sandbox អានពីកូដដែលដឹកជាមួយ App — គ្មាន `|| \'const X = …\'` ចម្លងដោយដៃ ===');
+// ⛔ fallback `extractConst('X') || 'const X = 15000;'` បៃតងលើលេខក្លែង ពេលការស្រង់បរាជ័យ (ការប្រកាសប្តូរទម្រង់ ·
+//    ឈ្មោះប្តូរ) ៖ វាស់ ៩២ កន្លែងក្នុង ១៧ checker · មួយខុសរួច (`zoew_cleanup_journal_v1` ខណៈកូដពិត `v2:`) · `phone-suggest-test`
+//    ប្រើ 8 · 30 ខណៈកូដពិត 12 · 300 ហើយ mutation `= 50 * 2` នៅ 50/50 បៃតង។ ការស្រង់ដែលអាចបរាជ័យឆ្លងតាម `shippedDecl()`
+//    (បាត់ ➜ FAIL) ➜ ផ្នែកនេះរាប់ `||`/`??` ដែលផ្នែកស្តាំជាអត្ថបទប្រកាស (`const`/`let`/`var`) ដោយ parser ពិត។
+{
+    let acornMod = null;
+    try { acornMod = require('acorn'); } catch (e) {}
+    if (!acornMod) {
+        bad('⛔ ការត្រួតពិនិត្យ fallback ត្រូវការ acorn — វាស់មិនបាន ≠ ត្រឹមត្រូវ', 'npm i acorn');
+    } else {
+        const DECL_TEXT = /^\s*(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=/;
+        const textOf = (n) => {
+            if (!n) return null;
+            if (n.type === 'Literal' && typeof n.value === 'string') return n.value;
+            if (n.type === 'TemplateLiteral') return n.quasis.map((q) => q.value.cooked).join('');
+            if (n.type === 'BinaryExpression' && n.operator === '+') return textOf(n.left);
+            if (n.type === 'ArrayExpression' && n.elements.length === 1) return textOf(n.elements[0]);
+            return null;
+        };
+        const scanFallbacks = (name, src) => {
+            let ast = null;
+            for (const sourceType of ['script', 'module']) {
+                try { ast = acornMod.parse(src, { ecmaVersion: 'latest', sourceType, allowHashBang: true, allowReturnOutsideFunction: true }); break; } catch (e) {}
+            }
+            if (!ast) return null;
+            const found = [];
+            const visit = (node) => {
+                if (!node || typeof node.type !== 'string') return;
+                if (node.type === 'LogicalExpression' && (node.operator === '||' || node.operator === '??')) {
+                    const text = textOf(node.right);
+                    if (text !== null && DECL_TEXT.test(text)) {
+                        found.push(name + ':' + src.slice(0, node.start).split('\n').length + '  ' + text.slice(0, 60));
+                    }
+                }
+                for (const k of Object.keys(node)) {
+                    const v = node[k];
+                    if (Array.isArray(v)) v.forEach(visit);
+                    else if (v && typeof v.type === 'string') visit(v);
+                }
+            };
+            visit(ast);
+            return found;
+        };
+        const PROBES = [
+            "const a = extractConst('X') || 'const X = 15000;';",
+            "const b = (src.match(/^let y = .*$/m) || ['let y = 0;'])[0];",
+            'const c = sliceConst(src, "Z") ?? `const Z = {};`;'
+        ];
+        const caught = PROBES.filter((p) => (scanFallbacks('probe.js', p) || []).length === 1).length;
+        const control = scanFallbacks('probe.js', "const d = shippedDecl(extractConst('X'), 'X', 'const X = 1;'); const e = v || 'text';");
+        if (caught === PROBES.length && control && control.length === 0) {
+            ok('reverse probe ៖ fallback ៣ ទម្រង់ (`||` · `[…][0]` · `??`) ត្រូវចាប់ · `shippedDecl()` និងអត្ថបទធម្មតាមិនចាប់');
+        } else {
+            bad('⛔ reverse probe ៖ ការស្កេន fallback ខុស', 'ចាប់ ' + caught + '/' + PROBES.length + ' · control ' + JSON.stringify(control));
+        }
+        const offenders = [];
+        const unparsed = [];
+        let scanned = 0;
+        for (const dir of CHECKER_DIRS) {
+            let names = [];
+            try { names = fs.readdirSync(dir); } catch (e) { continue; }
+            for (const n of names) {
+                if (!/\.m?js$/.test(n) || n.startsWith('.tmp-poison-')) continue;
+                let src = '';
+                try { src = fs.readFileSync(path.join(dir, n), 'utf8'); } catch (e) { unparsed.push(n); continue; }
+                const res = scanFallbacks(n, src);
+                if (!res) { unparsed.push(n); continue; }
+                scanned++;
+                offenders.push(...res);
+            }
+        }
+        if (scanned < 100 || unparsed.length) {
+            bad('ជាន់អប្បបរមា ៖ ស្កេន fallback លើ checker >= 100 · គ្មានឯកសារ parse មិនបាន', scanned + ' · ' + unparsed.join(' · '));
+        } else {
+            ok('ស្កេន fallback លើ checker ' + scanned);
+        }
+        if (offenders.length) {
+            bad('⛔ fallback ចម្លងដោយដៃ ' + offenders.length + ' ➜ ការស្រង់បរាជ័យបៃតងលើតម្លៃក្លែង (ប្រើ `shippedDecl()` ដែលបាត់ ➜ FAIL)',
+                offenders.join('\n         '));
+        } else {
+            ok('គ្មាន fallback `|| \'const X = …\'` ចម្លងដោយដៃក្នុង checker');
         }
     }
 }
@@ -1168,24 +1282,72 @@ console.log('\n=== ៨. checker ដែលមើល pageerror ត្រូវម�
 // ⛔ សញ្ញា SKIP ត្រូវនៅ **ដើមបន្ទាត់** ៖ ចៅក្រម `run-all.sh` ស្គាល់តែ `^\s*SKIP` ➜ «— SKIP» កណ្តាលបន្ទាត់
 // ធ្វើឲ្យ checker ដែលរំលងផ្នែក browser ចេញជា PASS ពេញ សូម្បីក្រោម STRICT (វាស់បាន ៖ toast-truth 48 · csp-lazy-resource 17)។
 // បន្ទាត់ពន្យល់ ២ ខាងក្រោមមិនមែនការរំលង (ពាក្យ SKIP ក្នុងប្រយោគពន្យល់)។
+// ⛔ ការស្កេនប្រើ parser ពិត ហើយអានគ្រប់ខ្សែអក្សរនៃការតភ្ជាប់ `+` (មិនមែនតែខ្សែអក្សរដំបូង) ៖ `'  --    ' + file + ' — SKIP'`
+// រត់ផុតពី regex ចាស់ (money-guardian)។ «0 SKIP» ថេរក្នុងបន្ទាត់សង្ខេប (ចំនួនសូន្យ) មិនមែនការរំលងទេ។
 // ⛔ checker `emu/*` ត្រូវស្កេនដូចគ្នា (ផ្នែក emulator របស់ run-all)។ បន្ទាត់ដែលចាប់ផ្តើមដោយសញ្ញា FAIL/PARTIAL ដែលចៅក្រមស្គាល់
 // (`FAIL ` · `❌ ` · `*** FAIL ***` · `PARTIAL PASS`) មិនអាចក្លាយជា PASS ទេ ➜ ពាក្យ SKIP ក្នុងវាមិនមែនការរំលងលាក់។
 {
     const EXPLAINS = new Set(['exit-code-integrity.js', 'version-bump-scope.js']);
     const JUDGED = /^\s*(?:SKIP\b|PARTIAL PASS\b|FAIL\s|❌\s|\*\*\* FAIL \*\*\*)/;
+    let acornSkip = null;
+    try { acornSkip = require('acorn'); } catch (e) {}
+    const HOLE = '\u0000';
+    const textsOf = (node) => {
+        if (!node) return [HOLE];
+        if (node.type === 'Literal' && typeof node.value === 'string') return [node.value];
+        if (node.type === 'TemplateLiteral') return [node.quasis.map((q) => q.value.cooked || '').join(HOLE)];
+        if (node.type === 'BinaryExpression' && node.operator === '+') {
+            const out = [];
+            for (const l of textsOf(node.left)) for (const r of textsOf(node.right)) if (out.length < 32) out.push(l + r);
+            return out;
+        }
+        if (node.type === 'ConditionalExpression') return textsOf(node.consequent).concat(textsOf(node.alternate)).slice(0, 32);
+        return [HOLE];
+    };
+    const skipLines = (name, src) => {
+        let ast = null;
+        for (const sourceType of ['script', 'module']) {
+            try { ast = acornSkip.parse(src, { ecmaVersion: 'latest', sourceType, allowHashBang: true, allowReturnOutsideFunction: true }); break; } catch (e) {}
+        }
+        if (!ast) return null;
+        const found = [];
+        const visit = (nd) => {
+            if (!nd || typeof nd !== 'object') return;
+            if (Array.isArray(nd)) { nd.forEach(visit); return; }
+            if (nd.type === 'CallExpression' && nd.callee && nd.callee.type === 'MemberExpression'
+                && nd.callee.object && nd.callee.object.name === 'console' && nd.callee.property && nd.callee.property.name === 'log'
+                && nd.arguments.length) {
+                for (const text of textsOf(nd.arguments[0])) {
+                    for (const line of text.split('\n')) {
+                        if (/\bSKIP\b/.test(line.replace(/(^|[^\d\u0000])0 SKIP\b/g, '$1'))) found.push({ name, judged: JUDGED.test(line) });
+                    }
+                }
+            }
+            for (const k of Object.keys(nd)) if (k !== 'type' && k !== 'start' && k !== 'end' && k !== 'loc') visit(nd[k]);
+        };
+        visit(ast);
+        return found;
+    };
     const midLine = [];
+    const unreadable = [];
     let skipLogs = 0;
-    for (const f of fs.readdirSync(TOOLS).concat(emuFiles.map((n) => 'emu/' + n))) {
-        if (!/\.m?js$/.test(f) || f.indexOf('.tmp-poison-') === 0 || EXPLAINS.has(f)) continue;
-        const raw = fs.readFileSync(path.join(TOOLS, f), 'utf8');
-        const re = /console\.log\(\s*(['"`])((?:\\n)*)([^'"`\n]*?)\1/g;
-        let m;
-        while ((m = re.exec(raw))) {
-            if (!/\bSKIP\b/.test(m[3])) continue;
-            skipLogs++;
-            if (!JUDGED.test(m[3])) midLine.push(f);
+    if (!acornSkip) {
+        bad('⛔ ការត្រួតពិនិត្យទីតាំង SKIP ត្រូវការ acorn — វាស់មិនបាន ≠ ត្រឹមត្រូវ', 'npm i acorn');
+    } else {
+        const probe = skipLines('probe.js', "console.log('  --    ' + file + ' — SKIP (dependency)');\nconsole.log('  SKIP  ' + file);");
+        if (probe && probe.length === 2 && !probe[0].judged && probe[1].judged) ok('reverse probe ៖ SKIP ក្នុងខ្សែអក្សរបន្ទាប់នៃការតភ្ជាប់ ត្រូវបានស្គាល់');
+        else bad('⛔ reverse probe ៖ SKIP ក្នុងខ្សែអក្សរតភ្ជាប់ត្រូវស្គាល់', JSON.stringify(probe));
+        for (const f of fs.readdirSync(TOOLS).concat(emuFiles.map((n) => 'emu/' + n))) {
+            if (!/\.m?js$/.test(f) || f.indexOf('.tmp-poison-') === 0 || EXPLAINS.has(f)) continue;
+            const found = skipLines(f, fs.readFileSync(path.join(TOOLS, f), 'utf8'));
+            if (!found) { unreadable.push(f); continue; }
+            for (const entry of found) {
+                skipLogs++;
+                if (!entry.judged) midLine.push(f);
+            }
         }
     }
+    if (unreadable.length) bad('⛔ checker parse មិនបាន ➜ ទីតាំង SKIP មិនត្រូវបានវាស់', unreadable.join(', '));
     if (skipLogs < 10) bad('ជាន់អប្បបរមា៖ សញ្ញា SKIP ក្នុង checker >= 10', skipLogs);
     else ok('ជាន់អប្បបរមា៖ សញ្ញា SKIP ក្នុង checker មាន ' + skipLogs);
     if (midLine.length) bad('⛔ checker បោះពុម្ព SKIP កណ្តាលបន្ទាត់ ➜ run-all រាប់ជា PASS ពេញ', [...new Set(midLine)].join(', '));

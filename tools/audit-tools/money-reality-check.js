@@ -46,7 +46,7 @@ function sliceConst(src, name) {
 }
 const WANT = ['ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney', 'statsCount',
     'countPickedUpCustomers', 'uncollectedBarcodeValue', 'uncollectedItemValue',
-    'uncollectedValueByDate', 'collectedValueOf', 'collectedSetFromRecord', 'collectedTotalsOfDay',
+    'ledgerDedOf', 'trashDeductionLanded', 'uncollectedValueByDate', 'collectedValueOf', 'collectedSetFromRecord', 'collectedTotalsOfDay',
     'recalcItemMoneyFromBarcodes', 'barcodeRegistryKey', 'barcodeEntriesOf', 'rawSnapshotToItemList',
     'pickupBarcodeKey', 'collectedMarkValueOf', 'appZoneParts', 'getZoneDateKey',
     'canonicalBarcodeRegistryKey', 'scanProtocolText', 'scanProtocolInteger', 'scanProtocolMoney',
@@ -170,6 +170,8 @@ const monthly = (db[N.monthly] && typeof db[N.monthly] === 'object') ? db[N.mont
 const pickup = (db[N.pickup] && typeof db[N.pickup] === 'object') ? db[N.pickup] : {};
 const collected = (db[N.collected] && typeof db[N.collected] === 'object') ? db[N.collected] : {};
 sb.scanHistory = history; sb.deletedItems = deleted;
+// ⛔ `uncollectedValueByDate()` អាន ledger ថ្ងៃ (`trashDeductionLanded()` ➜ `ded/<trashId>`) ដូចអេក្រង់ ➜ sandbox ត្រូវមាន ledger ពិតរបស់ dump
+sb.dailyRevenueData = daily;
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const $ = (n) => '$' + r2(n).toFixed(2);
@@ -604,14 +606,17 @@ say('\n── ៨. «ស្កេនតាមថ្ងៃ» = កញ្ចប់
     const alive = {};
     const deducted = {};
     const closedSet = {};
-    const addRow = (it) => {
+    // ⛔ ច្បាប់ដូច `uncollectedValueByDate()` ៖ ច្បាប់ចម្លងក្នុងធុងសំរាមដែលការដកតាមកូនសោរបស់វាចុះ ledger ថ្ងៃរួច (`trashDeductionLanded()`)
+    //    រាប់ជា «ដកលុយរួច» ទោះទង់ `isDeducted` មិនទាន់ flip ➜ មិនរាយ «ledger តិចជាងកញ្ចប់» ក្លែង
+    const addRow = (it, trash) => {
         const d = it && it.scanDate;
         if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(String(d)) || unmeasurableDay(d)) return;
         const bs = barcodesOf(it);
         if (!bs.length && it.barcodes && typeof it.barcodes === 'object') return;
         const rows = bs.length ? bs : [{ isDeducted: it.isDeducted, isClosed: it.isClosed, code: it.barcode }];
+        const landed = trash === true && sb.trashDeductionLanded(it, String(d));
         rows.forEach((b) => {
-            const isDed = (b && b.isDeducted === true) || (!bs.length && it.isDeducted === true);
+            const isDed = landed || (b && b.isDeducted === true) || (!bs.length && it.isDeducted === true);
             if (isDed) deducted[d] = (deducted[d] || 0) + 1;
             else {
                 alive[d] = (alive[d] || 0) + 1;
@@ -619,8 +624,8 @@ say('\n── ៨. «ស្កេនតាមថ្ងៃ» = កញ្ចប់
             }
         });
     };
-    history.forEach(addRow);
-    deleted.forEach(addRow);
+    history.forEach((it) => addRow(it, false));
+    deleted.forEach((it) => addRow(it, true));
 
     // ព្រំដែនដេរីវេ ៖ ថ្ងៃចាស់ជាងគេក្នុងធុងសំរាមជាយុថ្កា — មុននោះ ធុងសំរាម
     // អាចត្រូវ purge រួច ➜ ការប្រៀបធៀបលែងមានន័យ។

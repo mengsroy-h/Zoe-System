@@ -57,6 +57,27 @@ function uncollectedItemValue(item, skipKeys) {
         return out;
     }
 
+function ledgerDedOf(record, trashId) {
+        const ded = record && typeof record === 'object' && record.ded && typeof record.ded === 'object' ? record.ded : null;
+        const entry = ded && typeof trashId === 'string' ? ded[trashId] : null;
+        if (!entry || typeof entry !== 'object' || typeof entry.at !== 'number' || !isFinite(entry.at) || entry.at <= 0) return null;
+        return {
+            at: entry.at,
+            cod: Math.max(0, ledgerNumber(entry.cod)),
+            dod: Math.max(0, ledgerNumber(entry.dod)),
+            count: Math.max(0, ledgerNumber(entry.count)),
+            back: entry.back === true,
+            undo: entry.undo === true
+        };
+    }
+
+function trashDeductionLanded(item, date) {
+        if (!item || typeof item.id !== 'string' || typeof item.deletedAt !== 'number' || !isFinite(item.deletedAt)) return false;
+        const record = dailyRevenueData && dailyRevenueData[date];
+        const entry = ledgerDedOf(record, item.id);
+        return !!entry && entry.at === item.deletedAt && !entry.back;
+    }
+
 function uncollectedValueByDate() {
         const out = {};
         const restoring = new Map();
@@ -71,6 +92,7 @@ function uncollectedValueByDate() {
                 if (!item || typeof item !== 'object') return;
                 const date = String(item.scanDate === undefined || item.scanDate === null ? '' : item.scanDate);
                 if (!PICKUP_DATE_KEY_PATTERN.test(date)) return;
+                if (!history && trashDeductionLanded(item, date)) return;
                 const value = uncollectedItemValue(item, history && item.restoreClaimId ? restoring.get(item.restoreClaimId) : null);
                 if (!value.cod && !value.dod) return;
                 const bucket = out[date] || (out[date] = { cod: 0, dod: 0 });

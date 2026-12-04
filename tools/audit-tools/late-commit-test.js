@@ -43,6 +43,18 @@ const ROOT = process.env.LATECOMMIT_APP_DIR ? path.resolve(process.env.LATECOMMI
 
 let pass = 0;
 let fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 function check(condition, label, detail) {
     if (condition) { pass++; console.log('   ok    ' + label); }
     else { fail++; console.log('  FAIL   ' + label + (detail !== undefined ? '\n         ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : '')); }
@@ -119,7 +131,7 @@ check(dbOpSites >= 6, 'ឃើញ `await dbOp(fb.runTransaction(` >= 6 កន្�
 const REAL_FNS = [
     'getZtoTrashMode', 'ztoTrashModeOf', 'getShopZtoTrashMode', 'getManualZtoTrashMode', 'lastSeenShopZtoTrashMode', 'effectiveZtoTrashMode', 'shopZtoTrashMode', 'getLookupApiConfig', 'shopOwnsSetting', 'lookupApiIsZto', 'lookupApiIsPalm', 'stampTrashPolicy', 'barcodeZtoSigned', 'trashEntryIsFinal',
     'elapsedSince', 'withTimeout', 'dbOp', 'dbOpStalled', 'armLateWrite', 'retryAsync',
-    'barcodeEntriesOf', 'normalizeBarcodesOf', 'ensureBarcodeArrayForItem', 'applyBarcodeCloseState', 'barcodeCloseIsRipe', 'barcodeAbandonIsRipe', 'barcodeAbandonBasis', 'itemAbandonRipeAt',
+    'barcodeEntriesOf', 'normalizeBarcodesOf', 'ensureBarcodeArrayForItem', 'applyBarcodeCloseState', 'latestBarcodeCloseStamp', 'settleRowCloseState', 'barcodeCloseIsRipe', 'barcodeAbandonIsRipe', 'barcodeAbandonBasis', 'itemAbandonRipeAt',
     'itemHasRestoreMarkers', 'stripHistoryOnlyMarkers', 'trashClaimPolicy', 'newTrashClaimToken', 'trashClaimAge', 'trashClaimHeldByOther', 'ownLeftoverTrashClaim', 'trashClaimOwned', 'stripTrashClaim', 'itemHasLiveTrashClaim', 'trashClaimRecords', 'writeTrashClaimRecords', 'noteTrashClaim', 'forgetTrashClaim', 'pendingTrashClaims', 'trashClaimOwner', 'trashClaimOwnerIsCurrent', 'claimTrashBarcodes', 'releaseTrashClaims', 'beginTrashClaim', 'releaseLeftoverTrashClaims',
     'dropStaleRestoreMarkers', 'parseTimestampFromId', 'generateUniqueId', 'cloneRestoreItem',
     'ledgerNumber', 'ledgerAppliedDelta', 'ledgerDeltaWithClamp', 'revertLedgerRecordInMemory',
@@ -314,38 +326,38 @@ function buildWorld(seed, opts) {
     authRuntime.prepare(context, declaredConfig);
     const code = [
         reactRuntime(src, { exclude: REAL_FNS.concat(OPTIONAL_FNS, ['appLocalStore']), context }),
-        extractConst('TWO_HOURS_MS') || 'const TWO_HOURS_MS = 7200000;',
-        extractConst('COLLECTED_SETTLE_HOLD_MS') || 'const COLLECTED_SETTLE_HOLD_MS = 120000;',
-        extractConst('TRASH_FINAL_CONFIRM_NOTE') || "const TRASH_FINAL_CONFIRM_NOTE = '';",
-        extractConst('RESTORE_IN_PROGRESS_CLOSE_TEXT') || "const RESTORE_IN_PROGRESS_CLOSE_TEXT = '';",
-        extractConst('ABANDON_AGE_MS') || 'const ABANDON_AGE_MS = 604800000;',
-        extractConst('TRASH_REASON_META') || "const TRASH_REASON_META = { remove: { deducted: true }, returned: { deducted: true }, pickup: { deducted: false }, delete: { deducted: false } };",
-        extractConst('DB_OP_TIMEOUT_MS') || 'const DB_OP_TIMEOUT_MS = 15000;',
-        extractConst('LEDGER_OP_RING_MAX') || 'const LEDGER_OP_RING_MAX = 12;',
-        extractConst('PICKUP_PHONE_KEY_MAX') || 'const PICKUP_PHONE_KEY_MAX = 64;',
-        extractConst('PICKUP_KEY_ADD_MAX') || 'const PICKUP_KEY_ADD_MAX = 2000;',
-        (src.match(/\blet pickupAddClock = [^;\n]+;/) || ['let pickupAddClock = 0;'])[0],
-        (src.match(/\bconst pickupKeyLastAdd = new Map\(\);/) || ['const pickupKeyLastAdd = new Map();'])[0],
-        extractConst('APP_TIME_ZONE') || "const APP_TIME_ZONE = 'Asia/Phnom_Penh';",
-        extractConst('APP_TIME_ZONE_OFFSET_MINUTES') || 'const APP_TIME_ZONE_OFFSET_MINUTES = 420;',
-        extractConst('DAILY_COLLECTED_KEEP_DAYS') || 'const DAILY_COLLECTED_KEEP_DAYS = 7;',
-        extractConst('PICKUP_DATE_KEY_PATTERN') || 'const PICKUP_DATE_KEY_PATTERN = /^\\d{4}-\\d{2}-\\d{2}$/;',
-        extractConst('TRASH_WRITE_SLOW_NOTICE_MS') || 'const TRASH_WRITE_SLOW_NOTICE_MS = 15000;',
-        extractConst('LOCK_STALL_RELEASE_MS') || 'const LOCK_STALL_RELEASE_MS = 15000;',
-        extractConst('CLEANUP_LIVE_LOCK_PREFIX') || "const CLEANUP_LIVE_LOCK_PREFIX = 'zoew-cleanup-live-';",
-        extractConst('cleanupJournalLive') || 'const cleanupJournalLive = new Map();',
-        extractConst('cleanupResumeBarrier') || 'const cleanupResumeBarrier = { settled: Promise.resolve() };',
-        extractConst('CLEANUP_JOURNAL_KEY') || "const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v1';",
-        extractConst('CLEANUP_JOURNAL_MAX') || 'const CLEANUP_JOURNAL_MAX = 200;',
-        extractConst('CLEANUP_STAGE_MOVED') || "const CLEANUP_STAGE_MOVED = 'moved';",
-        extractConst('CLEANUP_STAGE_LEDGER') || "const CLEANUP_STAGE_LEDGER = 'ledger';",
-        extractConst('CLEANUP_STAGE_FLIP') || "const CLEANUP_STAGE_FLIP = 'flip';",
-        extractConst('CLEANUP_STAGE_SLOT') || "const CLEANUP_STAGE_SLOT = 'slot';",
-        extractConst('CLEANUP_STAGE_UNDO') || "const CLEANUP_STAGE_UNDO = 'undo';",
-        extractConst('CLEANUP_STAGE_COLLECTED') || "const CLEANUP_STAGE_COLLECTED = 'collected';",
-        extractConst('CLEANUP_LEDGER_KEYED') || "const CLEANUP_LEDGER_KEYED = 'keyed';",
-        extractConst('CLEANUP_LEDGER_RETRY_MAX') || 'const CLEANUP_LEDGER_RETRY_MAX = 10;',
-        extractConst('CLEANUP_NO_PRIOR') || 'const CLEANUP_NO_PRIOR = { d: [], m: [] };',
+        shippedDecl(extractConst('TWO_HOURS_MS'), 'TWO_HOURS_MS', 'const TWO_HOURS_MS = 7200000;'),
+        shippedDecl(extractConst('COLLECTED_SETTLE_HOLD_MS'), 'COLLECTED_SETTLE_HOLD_MS', 'const COLLECTED_SETTLE_HOLD_MS = 120000;'),
+        shippedDecl(extractConst('TRASH_FINAL_CONFIRM_NOTE'), 'TRASH_FINAL_CONFIRM_NOTE', "const TRASH_FINAL_CONFIRM_NOTE = '';"),
+        shippedDecl(extractConst('RESTORE_IN_PROGRESS_CLOSE_TEXT'), 'RESTORE_IN_PROGRESS_CLOSE_TEXT', "const RESTORE_IN_PROGRESS_CLOSE_TEXT = '';"),
+        shippedDecl(extractConst('ABANDON_AGE_MS'), 'ABANDON_AGE_MS', 'const ABANDON_AGE_MS = 604800000;'),
+        shippedDecl(extractConst('TRASH_REASON_META'), 'TRASH_REASON_META', "const TRASH_REASON_META = { remove: { deducted: true }, returned: { deducted: true }, pickup: { deducted: false }, delete: { deducted: false } };"),
+        shippedDecl(extractConst('DB_OP_TIMEOUT_MS'), 'DB_OP_TIMEOUT_MS', 'const DB_OP_TIMEOUT_MS = 15000;'),
+        shippedDecl(extractConst('LEDGER_OP_RING_MAX'), 'LEDGER_OP_RING_MAX', 'const LEDGER_OP_RING_MAX = 12;'),
+        shippedDecl(extractConst('PICKUP_PHONE_KEY_MAX'), 'PICKUP_PHONE_KEY_MAX', 'const PICKUP_PHONE_KEY_MAX = 64;'),
+        shippedDecl(extractConst('PICKUP_KEY_ADD_MAX'), 'PICKUP_KEY_ADD_MAX', 'const PICKUP_KEY_ADD_MAX = 2000;'),
+        (shippedDecl(src.match(/\blet pickupAddClock = [^;\n]+;/), 'pickupAddClock', ['let pickupAddClock = 0;']))[0],
+        (shippedDecl(src.match(/\bconst pickupKeyLastAdd = new Map\(\);/), 'pickupKeyLastAdd', ['const pickupKeyLastAdd = new Map();']))[0],
+        shippedDecl(extractConst('APP_TIME_ZONE'), 'APP_TIME_ZONE', "const APP_TIME_ZONE = 'Asia/Phnom_Penh';"),
+        shippedDecl(extractConst('APP_TIME_ZONE_OFFSET_MINUTES'), 'APP_TIME_ZONE_OFFSET_MINUTES', 'const APP_TIME_ZONE_OFFSET_MINUTES = 420;'),
+        shippedDecl(extractConst('DAILY_COLLECTED_KEEP_DAYS'), 'DAILY_COLLECTED_KEEP_DAYS', 'const DAILY_COLLECTED_KEEP_DAYS = 7;'),
+        shippedDecl(extractConst('PICKUP_DATE_KEY_PATTERN'), 'PICKUP_DATE_KEY_PATTERN', 'const PICKUP_DATE_KEY_PATTERN = /^\\d{4}-\\d{2}-\\d{2}$/;'),
+        shippedDecl(extractConst('TRASH_WRITE_SLOW_NOTICE_MS'), 'TRASH_WRITE_SLOW_NOTICE_MS', 'const TRASH_WRITE_SLOW_NOTICE_MS = 15000;'),
+        shippedDecl(extractConst('LOCK_STALL_RELEASE_MS'), 'LOCK_STALL_RELEASE_MS', 'const LOCK_STALL_RELEASE_MS = 15000;'),
+        shippedDecl(extractConst('CLEANUP_LIVE_LOCK_PREFIX'), 'CLEANUP_LIVE_LOCK_PREFIX', "const CLEANUP_LIVE_LOCK_PREFIX = 'zoew-cleanup-live-';"),
+        shippedDecl(extractConst('cleanupJournalLive'), 'cleanupJournalLive', 'const cleanupJournalLive = new Map();'),
+        shippedDecl(extractConst('cleanupResumeBarrier'), 'cleanupResumeBarrier', 'const cleanupResumeBarrier = { settled: Promise.resolve() };'),
+        shippedDecl(extractConst('CLEANUP_JOURNAL_KEY'), 'CLEANUP_JOURNAL_KEY', "const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v2:';"),
+        shippedDecl(extractConst('CLEANUP_JOURNAL_MAX'), 'CLEANUP_JOURNAL_MAX', 'const CLEANUP_JOURNAL_MAX = 200;'),
+        shippedDecl(extractConst('CLEANUP_STAGE_MOVED'), 'CLEANUP_STAGE_MOVED', "const CLEANUP_STAGE_MOVED = 'moved';"),
+        shippedDecl(extractConst('CLEANUP_STAGE_LEDGER'), 'CLEANUP_STAGE_LEDGER', "const CLEANUP_STAGE_LEDGER = 'ledger';"),
+        shippedDecl(extractConst('CLEANUP_STAGE_FLIP'), 'CLEANUP_STAGE_FLIP', "const CLEANUP_STAGE_FLIP = 'flip';"),
+        shippedDecl(extractConst('CLEANUP_STAGE_SLOT'), 'CLEANUP_STAGE_SLOT', "const CLEANUP_STAGE_SLOT = 'slot';"),
+        shippedDecl(extractConst('CLEANUP_STAGE_UNDO'), 'CLEANUP_STAGE_UNDO', "const CLEANUP_STAGE_UNDO = 'undo';"),
+        shippedDecl(extractConst('CLEANUP_STAGE_COLLECTED'), 'CLEANUP_STAGE_COLLECTED', "const CLEANUP_STAGE_COLLECTED = 'collected';"),
+        shippedDecl(extractConst('CLEANUP_LEDGER_KEYED'), 'CLEANUP_LEDGER_KEYED', "const CLEANUP_LEDGER_KEYED = 'keyed';"),
+        shippedDecl(extractConst('CLEANUP_LEDGER_RETRY_MAX'), 'CLEANUP_LEDGER_RETRY_MAX', 'const CLEANUP_LEDGER_RETRY_MAX = 10;'),
+        shippedDecl(extractConst('CLEANUP_NO_PRIOR'), 'CLEANUP_NO_PRIOR', 'const CLEANUP_NO_PRIOR = { d: [], m: [] };'),
         ...['txCanonical', 'txSameValue'].map((name) => {
             const code = extractFn(name);
             if (!code) throw new Error('late commit: missing actual function ' + name);

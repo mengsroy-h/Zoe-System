@@ -1,4 +1,4 @@
-const APP_VERSION = '2.24.57';
+const APP_VERSION = '2.24.58';
 
 const appLocalStore = (function () { try { return window.localStorage; } catch (e) { return null; } })();
 const appSessionStore = (function () { try { return window.sessionStorage; } catch (e) { return null; } })();

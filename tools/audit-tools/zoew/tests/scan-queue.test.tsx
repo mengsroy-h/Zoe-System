@@ -19,6 +19,8 @@ import { fieldValue, refTo } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { SCAN_QUEUE_KEY } from '../../../../ZoeW/src/core/storage-keys';
+import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-evidence';
+import { pendingScanScope } from '../../../../ZoeW/src/services/scan-pending';
 import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import { autoLookupFailureAt, autoLookupInFlight, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
@@ -195,6 +197,37 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         expect(scanQueueState.rows).toEqual([]);
         expect(JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY)!).queues).toEqual([]);
         expect(toasts.some((t) => t.startsWith('✅ បញ្ចូល 2 កញ្ចប់'))).toBe(true);
+    });
+
+    it('Supabase ៖ server បដិសេធមុនសរសេរ (busy · failed) ➜ ជួរនៅ «បញ្ចូលម្ដងទៀត» · ភស្តុតាងស្កេនបិទ គ្មាន HOLD', async () => {
+        upstream = {
+            [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, fcAmount: 1, recSite: 'Shenzhen' },
+            [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 4, recSite: 'Ho Chi Minh' }
+        };
+        triggerScanAction(A1);
+        triggerScanAction(A2);
+        await settle();
+        expect(row(A1)).toMatchObject({ state: 'found' });
+        const statuses = ['busy', 'failed'];
+        let commits = 0;
+        const base = memory.sdk as any;
+        firebaseState.fb = new Proxy(base, { get(target, key) {
+            if (key === '__supabase') return true;
+            if (key === 'commitScanOperations') return async (_db: any, items: any[]) => {
+                commits++;
+                return { ok: true, seq: 1, startSeq: 1, now: Date.now(), docs: [],
+                    results: items.map((item: any, i: number) => ({ opId: item.opId, status: statuses[i % statuses.length], reason: 'row_active' })) };
+            };
+            return Reflect.get(target, key);
+        } }) as any;
+        await importScanQueue();
+        await settle();
+        expect(commits).toBe(1);
+        expect(row(A1)).toMatchObject({ state: 'found' });
+        expect(row(A2)).toMatchObject({ state: 'found' });
+        expect(JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY)!).queues[0].codes).toEqual([A1, A2]);
+        expect(createScanEvidenceJournal(appLocalStore, 2).list(pendingScanScope())).toEqual([]);
+        expect(historyOwning(A1)).toBeFalsy();
     });
 
     it('Palm ➜ សំណើ Lookup របស់ជួរមាន origin=1 (Function អានដំណើរ) · ប្រភពពី Function ចូលជួរ', async () => {

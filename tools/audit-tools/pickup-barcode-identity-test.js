@@ -37,6 +37,18 @@ const ROOT = process.env.PICKUPID_APP_DIR || path.join(__dirname, '../..');
 const APP = path.join(ROOT, 'ZoeW');
 
 let pass = 0, fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 function ok(label, cond, detail) {
     if (cond) { pass++; console.log('   ok    ' + label); }
     else { fail++; console.log('  FAIL   ' + label + (detail !== undefined ? '\n         ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : '')); }
@@ -362,18 +374,18 @@ function makeDevice(shared, name) {
             if (!declaration) throw new Error('pickup identity: missing actual constant ' + name);
             return declaration;
         }),
-        sliceConst('DB_OP_TIMEOUT_MS') || 'const DB_OP_TIMEOUT_MS = 15000;',
-        sliceConst('PICKUP_PHONE_KEY_MAX') || 'const PICKUP_PHONE_KEY_MAX = 64;',
-        sliceConst('TWO_HOURS_MS') || 'const TWO_HOURS_MS = 7200000;',
-        sliceConst('APP_TIME_ZONE') || "const APP_TIME_ZONE = 'Asia/Phnom_Penh';",
-        sliceConst('APP_TIME_ZONE_OFFSET_MINUTES') || 'const APP_TIME_ZONE_OFFSET_MINUTES = 420;',
-        sliceConst('PICKUP_DATE_KEY_PATTERN') || 'const PICKUP_DATE_KEY_PATTERN = /^\\d{4}-\\d{2}-\\d{2}$/;',
-        sliceConst('DAILY_COLLECTED_KEEP_DAYS') || 'const DAILY_COLLECTED_KEEP_DAYS = 7;',
-        sliceConst('ABANDON_AGE_MS') || 'const ABANDON_AGE_MS = 604800000;',
-        sliceConst('PICKUP_KEY_ADD_MAX') || 'const PICKUP_KEY_ADD_MAX = 2000;',
-        (SRC.match(/\blet pickupAddClock = [^;\n]+;/) || ['let pickupAddClock = 0;'])[0],
-        (SRC.match(/\bconst pickupKeyLastAdd = new Map\(\);/) || ['const pickupKeyLastAdd = new Map();'])[0],
-        (SRC.match(/\bconst TRASH_REASON_META = \{[\s\S]*?\n\};/) || ["const TRASH_REASON_META = { remove: { deducted: true }, returned: { deducted: true }, pickup: { deducted: false }, delete: { deducted: false } };"])[0],
+        shippedDecl(sliceConst('DB_OP_TIMEOUT_MS'), 'DB_OP_TIMEOUT_MS', 'const DB_OP_TIMEOUT_MS = 15000;'),
+        shippedDecl(sliceConst('PICKUP_PHONE_KEY_MAX'), 'PICKUP_PHONE_KEY_MAX', 'const PICKUP_PHONE_KEY_MAX = 64;'),
+        shippedDecl(sliceConst('TWO_HOURS_MS'), 'TWO_HOURS_MS', 'const TWO_HOURS_MS = 7200000;'),
+        shippedDecl(sliceConst('APP_TIME_ZONE'), 'APP_TIME_ZONE', "const APP_TIME_ZONE = 'Asia/Phnom_Penh';"),
+        shippedDecl(sliceConst('APP_TIME_ZONE_OFFSET_MINUTES'), 'APP_TIME_ZONE_OFFSET_MINUTES', 'const APP_TIME_ZONE_OFFSET_MINUTES = 420;'),
+        shippedDecl(sliceConst('PICKUP_DATE_KEY_PATTERN'), 'PICKUP_DATE_KEY_PATTERN', 'const PICKUP_DATE_KEY_PATTERN = /^\\d{4}-\\d{2}-\\d{2}$/;'),
+        shippedDecl(sliceConst('DAILY_COLLECTED_KEEP_DAYS'), 'DAILY_COLLECTED_KEEP_DAYS', 'const DAILY_COLLECTED_KEEP_DAYS = 7;'),
+        shippedDecl(sliceConst('ABANDON_AGE_MS'), 'ABANDON_AGE_MS', 'const ABANDON_AGE_MS = 604800000;'),
+        shippedDecl(sliceConst('PICKUP_KEY_ADD_MAX'), 'PICKUP_KEY_ADD_MAX', 'const PICKUP_KEY_ADD_MAX = 2000;'),
+        (shippedDecl(SRC.match(/\blet pickupAddClock = [^;\n]+;/), 'pickupAddClock', ['let pickupAddClock = 0;']))[0],
+        (shippedDecl(SRC.match(/\bconst pickupKeyLastAdd = new Map\(\);/), 'pickupKeyLastAdd', ['const pickupKeyLastAdd = new Map();']))[0],
+        (shippedDecl(SRC.match(/\bconst TRASH_REASON_META = \{[\s\S]*?\n[ \t]*\};/), 'TRASH_REASON_META', ["const TRASH_REASON_META = { remove: { deducted: true }, returned: { deducted: true }, pickup: { deducted: false }, delete: { deducted: false } };"]))[0],
         ...['txCanonical', 'txSameValue'].map((name) => {
             const code = sliceFn(name);
             if (!code) throw new Error('pickup identity: missing actual function ' + name);

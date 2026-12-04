@@ -352,6 +352,44 @@ console.log('\n=== ការលាក់ secret មុនផ្ញើទៅ Sent
             });
         })();
 
+        // ⛔ deep audit ១០ (A602) ៖ credential ដែល App កាន់ក្នុង **state React** (មិនមែនវាល DOM ក្នុង `fieldsToBlank`) រអិលកាត់ការដេរីវេខាងលើ ៖
+        //    កូដអញ្ជើញ License (`#license-invite=` ➜ `viewState.invitationCode` ➜ Function ប្តូរជា `keyString`) និងភស្តុតាងចែកចាយដែល Server
+        //    បិទត្រា (`dispatchProof` ៖ ការអនុញ្ញាតឲ្យ Sign ទទួល `05`) — វាស់មុនកែ ៖ កូនសោ និងខ្សែអក្សរទាំងពីរលេចចេញ។
+        //    ដេរីវេ ៖ function ដែលអាន `window.location.hash` ហើយដាក់ `viewState.<X>` ដែលបញ្ចប់ដោយ Code · Key · Token · Secret · Password · Pin
+        //    (តំណ credential ដែល App លុបចេញពី URL) · `dispatchProof` មានហេតុផលខាងលើ ហើយត្រូវនៅក្នុងកូដ (ធាតុស្លាប់ ➜ FAIL)។
+        //    ទិសផ្ទុយ ៖ `invitationVerificationCode` (លេខផ្ទៀងដែលបង្ហាញទាំងសងខាង) · `invitationMessage` នៅមើលឃើញ។
+        (function () {
+            const appSrc = readApp('ZoeW');
+            const held = new Set();
+            for (const m of appSrc.matchAll(/\n    (?:async )?function [A-Za-z_$][\w$]*\([^)]*\) \{[\s\S]*?\n    \}\n/g)) {
+                if (m[0].indexOf('window.location.hash') === -1) continue;
+                for (const a of m[0].matchAll(/viewState\.([A-Za-z_$][\w$]*(?:Code|Key|Token|Secret|Password|Pin)) = /g)) held.add(a[1]);
+            }
+            const reasoned = [['dispatchProof', 'ភស្តុតាងចែកចាយដែល Server Palm បិទត្រា ៖ ការអនុញ្ញាតឲ្យ Sign ទទួល 05']];
+            reasoned.forEach(([name, why]) => {
+                ok('ធាតុមានហេតុផល `' + name + '` នៅក្នុងកូដពិត (' + why + ')', new RegExp('\\b' + name + '\\b').test(appSrc));
+                held.add(name);
+            });
+            const derived = [...held].filter((n) => n !== 'dispatchProof');
+            ok('ជាន់អប្បបរមា ៖ ដេរីវេ credential ក្នុង state ពីតំណ hash បានយ៉ាងតិច ១', derived.length >= 1, derived.join(', ') || '(ទទេ)');
+            held.forEach((name) => {
+                const probe = { extra: {} };
+                probe.extra[name] = 'STATE_CREDENTIAL_PROBE';
+                api.redactEvent(probe);
+                ok('⛔ កូនសោ `' + name + '` (credential ក្នុង state) ត្រូវលាក់', probe.extra[name] === '[redacted]', String(probe.extra[name]));
+                [name + '=STATE_CREDENTIAL_PROBE', '"' + name + '":"STATE_CREDENTIAL_PROBE"'].forEach((form) => {
+                    const out = api.redactEvent({ message: 'cfg ' + form }).message;
+                    ok('⛔ ខ្សែអក្សរ `' + form.slice(0, 44) + '` ត្រូវលាក់', out.indexOf('STATE_CREDENTIAL_PROBE') === -1, out);
+                });
+            });
+            ['invitationVerificationCode', 'invitationMessage', 'dispatchStage'].forEach((name) => {
+                const probe = { extra: {} };
+                probe.extra[name] = 'KEEP_STATE_PROBE';
+                api.redactEvent(probe);
+                ok('⛔ ទិសផ្ទុយ ៖ កូនសោ `' + name + '` មិនត្រូវលាក់', probe.extra[name] === 'KEEP_STATE_PROBE', String(probe.extra[name]));
+            });
+        })();
+
         // ⛔ deep audit ៩ (S1) ៖ ឈ្មោះ param ដែល App ខ្លួនឯងចាត់ជា secret ក្នុង URL Lookup (`lookupSetupSecretName()` ៖ ZoeW · ZoeKeyGen ·
         //    Setup Link បដិសេធ URL ដែលមានវា) ត្រូវតែជាឈ្មោះដែល redactor លាក់ក្នុងខ្សែអក្សរ ៖ URL Lookup ដែលបញ្ចូលដោយដៃ (API ផ្សេង) ចូល
         //    breadcrumb `fetch` និងសារកំហុស។ មុនកែ ៖ `accesstoken=` · `clientsecret=` · `secretkey=` · `otp=` · `hmac=` · `session=` · `pass=` រអិលកាត់។

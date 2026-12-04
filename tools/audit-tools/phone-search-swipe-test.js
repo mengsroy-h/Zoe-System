@@ -5,6 +5,18 @@ const { reactRuntime, renderFromContext, elementById, jsxHandler, sliceConst } =
 
 const ROOT = process.env.SWIPE_APP_DIR || path.join(__dirname, '../..');
 let pass = 0, fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 function ok(cond, label, got) {
     if (cond) { pass++; console.log('   ok    ' + label); }
     else { fail++; console.log('   FAIL  ' + label + (got !== undefined ? '  ➜ ' + JSON.stringify(got) : '')); }
@@ -144,8 +156,8 @@ function buildEnv(src, opts) {
     ['phoneSuggestHideTimer', 'phoneSuggestItems', 'phoneSuggestActiveIndex'].forEach((n, i) => {
         vm.runInContext(declOf(src, n, ['let phoneSuggestHideTimer = null;', 'let phoneSuggestItems = [];', 'let phoneSuggestActiveIndex = -1;'][i]), ctx);
     });
-    vm.runInContext(sliceConst(src, 'PANEL_SECTIONS') || 'const PANEL_SECTIONS = {};', ctx);
-    vm.runInContext((src.match(/^ *let chromeHidden = .*$/m) || ['let chromeHidden = false;'])[0], ctx);
+    vm.runInContext(shippedDecl(sliceConst(src, 'PANEL_SECTIONS'), 'PANEL_SECTIONS', 'const PANEL_SECTIONS = {};'), ctx);
+    vm.runInContext((shippedDecl(src.match(/^ *let chromeHidden = .*$/m), 'chromeHidden', ['let chromeHidden = false;']))[0], ctx);
     vm.runInContext(sliceFn(src, 'showAppChrome'), ctx);
     vm.runInContext(sliceFn(src, 'entryScrollerInView'), ctx);
     vm.runInContext(sliceFn(src, 'activePanelSections'), ctx);
@@ -153,7 +165,7 @@ function buildEnv(src, opts) {
     vm.runInContext(sliceFn(src, 'syncHistoryExpandedLock'), ctx);
     vm.runInContext(sliceFn(src, 'setPhoneSearchPulledUp'), ctx);
     vm.runInContext(sliceFn(src, 'phoneSearchIsActive'), ctx);
-    vm.runInContext((src.match(/^ *const iosTouchArbiter = .*$/m) || ["const iosTouchArbiter = { id: null, phase: 'idle', blockPanel: false };"])[0], ctx);
+    vm.runInContext((shippedDecl(src.match(/^ *const iosTouchArbiter = .*$/m), 'iosTouchArbiter', ["const iosTouchArbiter = { id: null, phase: 'idle', blockPanel: false };"]))[0], ctx);
     vm.runInContext(sliceFn(src, 'touchByIdentifier'), ctx);
     vm.runInContext(sliceFn(src, 'panelBlockedForTouch'), ctx);
     vm.runInContext(sliceFn(src, 'panelMayYieldToPTR'), ctx);

@@ -555,7 +555,8 @@ it('ការដកដែលបានបញ្ជាក់នៅតែបញ្�
     });
     expect(await removeSingleBarcode('p1', 'M5P0001')).toBe('done');
     expect(trashItems()).toHaveLength(1);
-    expect(trashItems()[0].closedAt).toBe(NOW);
+    expect(trashItems()[0].deletedAt, 'ពេលគម្រោងដើម មិនមែននាឡិកាដែលប្រែ').toBe(NOW);
+    expect(trashItems()[0].closedAt, 'ត្រាបិទរបស់ barcode ដែលដក (A603) មិនមែននាឡិកាដែលប្រែ').toBe(NOW - 2 * H);
     expect(serverBarcode('p1', 'M5P0001')).toBeNull();
 });
 

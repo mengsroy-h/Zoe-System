@@ -1,14 +1,14 @@
 import { fieldHasBadInput, fieldValue, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
-import { dataState, uiState } from '../core/state';
-import { STATS_COLLECTED_VIEW_KEYS, STATS_DAILY_VIEW_KEYS } from '../core/text';
+import { dataState, firebaseState, uiState } from '../core/state';
+import { DB_LISTENER_KEY_MONTHLY_REVENUE, STATS_COLLECTED_VIEW_KEYS, STATS_DAILY_VIEW_KEYS } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { sanitizeInput } from '../domain/barcode';
 import { DAILY_COLLECTED_DAY_PATTERN, DAILY_COLLECTED_KEEP_DAYS, collectedTotalsOfDay } from '../domain/collected';
-import { addRevenueToDailyAndMonthlyRecord, correctRevenueLedgerToActual } from '../domain/ledger';
+import { addRevenueToDailyAndMonthlyRecord, correctDailyLedgerToActual, correctRevenueLedgerToActual } from '../domain/ledger';
 import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } from './export';
 import { statsCount, statsMoney } from './monthly-report';
-import { emptyViewMessage } from '../services/db-listeners';
+import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { buildCollectedCardItem, buildStatCardItem } from '../ui/modal-stack';
@@ -63,18 +63,30 @@ export function submitManualAdjustment() {
     }
 
     const adjYmKey = dateVal.substring(0, 7);
-    if (!isMonthKeyRetained(adjYmKey)) {
-        if (!confirm("⚠️ ខែនេះលើសពីរយៈពេលរក្សាទុក ៣ខែ ការកែប្រែនឹងមិនត្រូវបានរក្សាទុកទេ! (ប្រព័ន្ធរក្សាទុកតែ ៣ ខែចុងក្រោយប៉ុណ្ណោះ) តើអ្នកចង់បន្តទេ?")) {
+    const monthKept = isMonthKeyRetained(adjYmKey);
+    if (!monthKept) {
+        if (dbListenerViewIsStale(DB_LISTENER_KEY_MONTHLY_REVENUE)) {
+            showToast("⏳ ស្ថិតិប្រចាំខែមិនទាន់ Sync — សូមរង់ចាំបន្តិច ហើយកែម្ដងទៀត។");
+            return;
+        }
+        if (!confirm("⚠️ ខែ " + adjYmKey + " ចាស់ជាង ៣ ខែដែលសរុបប្រចាំខែរក្សាទុក ➜ ការកែប្រែរក្សាទុកតែក្នុងស្ថិតិថ្ងៃ " + dateVal + " (របាយការណ៍ប្រចាំខែគណនាពីថ្ងៃ)។ តើអ្នកចង់បន្តទេ?")) {
             return;
         }
     }
 
     viewState.manualAdjustBusy = true;
-    const manualRevenueApplied = addRevenueToDailyAndMonthlyRecord(dateVal, codChange, dodChange, countChange);
-    correctRevenueLedgerToActual(dateVal, manualRevenueApplied, codChange, dodChange, countChange).then((status) => {
+    const operationDb = firebaseState.db;
+    const operationAuth = firebaseState.authGeneration;
+    const manualRevenueApplied = monthKept
+        ? addRevenueToDailyAndMonthlyRecord(dateVal, codChange, dodChange, countChange)
+        : { isCurrent: () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration };
+    const reconciled = monthKept
+        ? correctRevenueLedgerToActual(dateVal, manualRevenueApplied, codChange, dodChange, countChange)
+        : correctDailyLedgerToActual(dateVal, codChange, dodChange, countChange);
+    reconciled.then((status) => {
         if (!manualRevenueApplied.isCurrent() || (status && status.stale)) return;
         if (status && status.ok) {
-            showToast("✅ កែប្រែស្ថិតិ COD, DOD និងកញ្ចប់ដោយដៃបានជោគជ័យ!");
+            showToast(monthKept ? "✅ កែប្រែស្ថិតិ COD, DOD និងកញ្ចប់ដោយដៃបានជោគជ័យ!" : "✅ កែប្រែស្ថិតិថ្ងៃ " + dateVal + " ដោយដៃបានជោគជ័យ!");
             return;
         }
         const ledgerErr = new Error('Manual revenue reconciliation did not commit');

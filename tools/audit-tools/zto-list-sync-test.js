@@ -64,6 +64,18 @@ const APP_JS = path.join(ROOT, 'ZoeW', 'app.js');
 const INDEX_HTML = path.join(ROOT, 'ZoeW', 'index.html');
 
 let pass = 0, fail = 0;
+// ⛔ ការប្រកាសដែលស្រង់ពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ កុំត្រឡប់ទៅ `|| 'const X = …'`
+//    ចម្លងដោយដៃ ៖ តម្លៃចម្លងបៃតងលើលេខក្លែងពេលការស្រង់បរាជ័យ (`checker-coverage` ចាប់ fallback ប្រភេទនោះ)។
+function shippedDecl(decl, name, stub) {
+    if (decl) return decl;
+    const missing = shippedDecl.missing || (shippedDecl.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
+}
 function ok(label, cond, detail) {
     if (cond) { console.log('   ok    ' + label); pass++; }
     else { console.log('  FAIL   ' + label + (detail !== undefined ? '  got: ' + JSON.stringify(detail) : '')); fail++; }
@@ -1027,10 +1039,8 @@ function firstBody(requests) {
     const CLOCK_CONST_NAMES = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'ABANDON_AGE_MS',
         'RETURNED_TRASH_RETENTION_MS', 'TRASH_RETENTION_MS', 'ZTO_LIST_SIGNED_PROBE_MAX'];
     const NEEDED_CONSTS = CLOCK_CONST_NAMES.map((name) => constOrStub(APP_SRC, name))
-        .concat([extractConst(APP_SRC, 'ztoListSignedProbe')
-            || 'const ztoListSignedProbe = new Map();',
-        extractConst(APP_SRC, 'ztoListSignedEvidence')
-            || 'const ztoListSignedEvidence = new Set();']);
+        .concat([shippedDecl(extractConst(APP_SRC, 'ztoListSignedProbe'), 'ztoListSignedProbe', 'const ztoListSignedProbe = new Map();'),
+        shippedDecl(extractConst(APP_SRC, 'ztoListSignedEvidence'), 'ztoListSignedEvidence', 'const ztoListSignedEvidence = new Set();')]);
     ok('⛔ ស្រង់ថេរនាឡិកា/ច្បាប់សម្អាតចេញពី `app.js` បាន',
         CLOCK_CONST_NAMES.every((name) => !!extractConst(APP_SRC, name)), NEEDED_CONSTS);
     const parts = [];
@@ -1472,9 +1482,9 @@ function firstBody(requests) {
         'lookupApiIsPalm', 'lookupApiIsZto', 'ztoStatusFeatureConfig', 'ztoVerdictCandidate');
     const importParts = IMPORT_NAMES.map((name) => fnOrStub(APP_SRC, name));
     const CLOCK_CONSTS = CLOCK_CONST_NAMES.map((name) => constOrStub(APP_SRC, name))
-        .concat([extractConst(APP_SRC, 'ZTO_LIST_SKIP_TEXT') || 'const ZTO_LIST_SKIP_TEXT = {};',
-            extractConst(APP_SRC, 'ztoListSignedProbe') || 'const ztoListSignedProbe = new Map();',
-            extractConst(APP_SRC, 'ztoListSignedEvidence') || 'const ztoListSignedEvidence = new Set();',
+        .concat([shippedDecl(extractConst(APP_SRC, 'ZTO_LIST_SKIP_TEXT'), 'ZTO_LIST_SKIP_TEXT', 'const ZTO_LIST_SKIP_TEXT = {};'),
+            shippedDecl(extractConst(APP_SRC, 'ztoListSignedProbe'), 'ztoListSignedProbe', 'const ztoListSignedProbe = new Map();'),
+            shippedDecl(extractConst(APP_SRC, 'ztoListSignedEvidence'), 'ztoListSignedEvidence', 'const ztoListSignedEvidence = new Set();'),
             constOrStub(APP_SRC, 'ZTO_LIST_PROBE_CONCURRENCY'),
             constOrStub(APP_SRC, 'ZTO_LIST_IMPORT_CONCURRENCY')]);
     const importOptional = ['armLateWrite', 'releaseLateBarcodeClaim']

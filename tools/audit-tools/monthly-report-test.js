@@ -141,6 +141,11 @@ FNS.forEach((name) => {
     if (fn) vm.runInContext(fn, sandbox);
     else vm.runInContext('function ' + name + '() { throw new Error("' + name + ' បាត់ពី app.js"); }', sandbox);
 });
+// ⛔ helper ដែល `uncollectedValueByDate()` ហៅ (receipt ដកលុយដែលចុះរួច) ៖ ស្រង់កូដពិតពេលមាន · tree ចាស់គ្មានវា ➜ stub អព្យាក្រឹត
+['ledgerDedOf', 'trashDeductionLanded'].forEach((name) => {
+    const fn = sliceFn(src, name);
+    vm.runInContext(fn || ('function ' + name + '() { return ' + (name === 'ledgerDedOf' ? 'null' : 'false') + '; }'), sandbox);
+});
 
 function setData(daily, pickup, monthly) {
     sandbox.dailyRevenueData = daily || {};

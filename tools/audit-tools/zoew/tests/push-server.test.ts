@@ -477,36 +477,47 @@ describe('ការចុះឈ្មោះ · កាលវិភាគ', () => 
         const device = webSub();
         expect(await h.service.subscribe(GOOD, device.sub)).toMatchObject({ ok: true });
         const record = (await h.store.getWithMetadata(subscriptionKey(device.sub)))!.data;
-        for (let i = 0; i < PUSH_SUBS_TOTAL_MAX - 1; i++) await h.store.setJSON('sub/active-' + i, record);
+        const fixtureKeys = Array.from({ length: PUSH_SUBS_TOTAL_MAX - 1 }, (_, i) => 'sub/active-' + i);
+        for (const k of fixtureKeys) await h.store.setJSON(k, record);
+        await h.store.setJSON('bykey/FIXTURE0000000000000', { subs: fixtureKeys, revision: 'fixture' });
         expect(await h.service.subscribe(OTHER, webSub().sub)).toMatchObject({ ok: false, status: 507, reason: 'subs:full' });
         await h.service.unsubscribe(device.sub);
         expect(await h.service.subscribe(OTHER, device.sub)).toMatchObject({ ok: true });
         expect(activeSubscriptionKeys(h.store)).toHaveLength(PUSH_SUBS_TOTAL_MAX);
     });
 
-    it.each(['list', 'record'])('A292 capacity %s ខូច/អានបរាជ័យ ➜ 503 មិនចុះឈ្មោះលើសពិដាន', async (failure) => {
+    it.each(['list', 'index-list', 'index', 'index-shape', 'record'])('A292 capacity %s ខូច/អានបរាជ័យ ➜ 503 មិនចុះឈ្មោះលើសពិដាន', async (failure) => {
         const h = harness();
+        const before = new Set<string>();
         if (failure === 'list') h.store.list = async () => ({ blobs: null } as any);
         else {
             for (let i = 0; i < PUSH_SUBS_TOTAL_MAX; i++) await h.store.setJSON('sub/retired-' + i, { retired: true });
+            const fixtureKeys = failure === 'record' ? Array.from({ length: PUSH_SUBS_TOTAL_MAX }, (_, i) => 'sub/active-' + i) : [];
+            for (const k of fixtureKeys) { await h.store.setJSON(k, { kind: 'web', keyId: OTHER_KEY }); before.add(k); }
+            await h.store.setJSON('bykey/' + OTHER_KEY, failure === 'index-shape' ? { subs: 'broken' } : { subs: fixtureKeys, revision: 'fixture' });
+            const list = h.store.list;
+            if (failure === 'index-list') h.store.list = async (o: any = {}) => (o.prefix === 'bykey/' ? ({ blobs: null } as any) : list(o));
             const get = h.store.getWithMetadata;
             h.store.getWithMetadata = async (key: string) => {
-                if (key.startsWith('sub/retired-')) throw new Error('read unavailable');
+                if (failure === 'index' && key.startsWith('bykey/')) throw new Error('read unavailable');
+                if (failure === 'record' && key.startsWith('sub/active-')) throw new Error('read unavailable');
                 return get(key);
             };
         }
         expect(await h.service.subscribe(GOOD, webSub().sub)).toMatchObject({ ok: false, status: 503, reason: 'subs:unverified' });
-        expect(activeSubscriptionKeys(h.store)).toEqual([]);
+        expect(activeSubscriptionKeys(h.store).filter((k) => !before.has(k))).toEqual([]);
     });
 
     it('A292 ពិនិត្យ active capacity មិនបាន ➜ 503 · bounded reads មិនបន្តស្កេនក្រោយ timeout', async () => {
         const h = harness();
         for (let i = 0; i < PUSH_SUBS_TOTAL_MAX; i++) await h.store.setJSON('sub/retired-' + i, { retired: true });
+        for (let i = 0; i < PUSH_SEND_CONCURRENCY + 4; i++) await h.store.setJSON('bykey/IDX' + String(i).padStart(17, '0'), { subs: [], revision: 'fixture' });
         await h.service.verifyLicense(GOOD);
         const get = h.store.getWithMetadata;
         let reads = 0;
         h.store.getWithMetadata = async (key: string) => {
-            if (key.startsWith('sub/retired-')) { reads++; return new Promise(() => {}); }
+            if (key.startsWith('sub/retired-')) throw new Error('tombstone read');
+            if (key.startsWith('bykey/IDX')) { reads++; return new Promise(() => {}); }
             return get(key);
         };
         vi.useFakeTimers();
@@ -516,6 +527,26 @@ describe('ការចុះឈ្មោះ · កាលវិភាគ', () => 
         expect(reads).toBe(PUSH_SEND_CONCURRENCY);
         expect(activeSubscriptionKeys(h.store)).toEqual([]);
         vi.useRealTimers();
+    });
+
+    it('tombstone ច្រើនលើស 5000 + Blobs អានមួយៗ 50ms ៖ ការរាប់ capacity ចប់ក្នុងពិដាន ហើយឧបករណ៍ថ្មីចុះឈ្មោះបាន', async () => {
+        const h = harness();
+        for (let i = 0; i < PUSH_SUBS_TOTAL_MAX + 1000; i++) await h.store.setJSON('sub/retired-' + i, { retired: true });
+        const devices = Array.from({ length: 30 }, () => webSub());
+        for (const device of devices.slice(0, 15)) expect(await h.service.subscribe(GOOD, device.sub)).toMatchObject({ ok: true });
+        for (const device of devices.slice(15)) expect(await h.service.subscribe(OTHER, device.sub)).toMatchObject({ ok: true });
+        await h.service.verifyLicense(GOOD);
+        const get = h.store.getWithMetadata;
+        let reads = 0;
+        h.store.getWithMetadata = (key: string) => { reads++; return new Promise((resolve) => setTimeout(() => resolve(get(key)), 50)); };
+        vi.useFakeTimers();
+        try {
+            const pending = h.service.subscribe(GOOD, webSub().sub);
+            await vi.advanceTimersByTimeAsync(PUSH_READ_TIMEOUT_MS + 2000);
+            expect(await pending).toMatchObject({ ok: true });
+            expect(reads).toBeLessThan(200);
+        } finally { vi.useRealTimers(); }
+        expect(activeSubscriptionKeys(h.store)).toHaveLength(PUSH_SUBS_PER_KEY_MAX * 2);
     });
 
     it('subscribe ៖ រក្សាទុក · ចងនឹង Key · ចុះម្តងទៀតមិនស្ទួន · ពិដានក្នុងមួយ Key ➜ ទម្លាក់ចាស់ជាងគេ', async () => {

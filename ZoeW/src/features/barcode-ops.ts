@@ -7,7 +7,7 @@ import { domText, viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { formatScanStamp, getFormattedDate } from '../core/timezone';
-import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, stampTrashPolicy, stripHistoryOnlyMarkers } from '../domain/barcode';
+import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRowCloseState, stampTrashPolicy, stripHistoryOnlyMarkers } from '../domain/barcode';
 import { cleanupAdmissionMatches, cleanupPartialTrashId, prepareCleanupTrashGeneration, CLEANUP_STAGE_COLLECTED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_MOVED, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, deductCleanupRevenue, holdCleanupJournalLive, markCleanupJournalStage, patchCleanupJournalEntry, prepareCleanupClaim, remarkCleanupCollectedKept, restoreClaimedItemToScanHistory, settleCleanupDeduction } from '../domain/cleanup';
 import { collectedMarksFor, healPickupKeysLeftRow, holdCollectedSettle, markCollectedRevenue, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
@@ -158,13 +158,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
         updated.count = kept.length;
         recalcItemMoneyFromBarcodes(updated);
         updated.barcode = kept[0].code;
-        updated.isClosed = kept.every(b => b.isClosed);
-        if (updated.isClosed) {
-            if (!updated.closedAt) updated.closedAt = getServerNow();
-        } else {
-            delete updated.closedAt;
-        }
-        return updated;
+        return settleRowCloseState(updated, getServerNow);
     };
     let plannedSource = null;
     let preparedEntry = null;
@@ -233,7 +227,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
         itemToTrash.time = removedBc.time || claimedParent.time;
         itemToTrash.isClosed = removedBc.isClosed || false;
         if (itemToTrash.isClosed) {
-            itemToTrash.closedAt = claimedParent.closedAt || preparedEntry.trashItem.deletedAt;
+            itemToTrash.closedAt = latestBarcodeCloseStamp(itemToTrash, 0) || claimedParent.closedAt || preparedEntry.trashItem.deletedAt;
         } else {
             delete itemToTrash.closedAt;
         }

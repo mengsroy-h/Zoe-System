@@ -183,5 +183,3 @@ begin
         'codes', to_jsonb(picked), 'deletedAt', now_ms, 'trashGeneration', 1);
 end
 $$;
-
-revoke all on function private.zoe_pickup_cleanup_item_v1(uuid, uuid, jsonb) from public, anon, authenticated, service_role;

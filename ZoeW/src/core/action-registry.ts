@@ -28,6 +28,7 @@ import { connectSharedZtoPalm, disconnectZtoPalm, submitZtoPalmLogin } from '../
 import { exportMonthlyReportAsExcel, exportMonthlyReportAsPDF, renderMonthlyReport } from '../features/monthly-report';
 import { decodeImageFile, searchByPhone } from '../features/phone-suggest';
 import { saveNewSecurityPin, submitSecurityPinForm, verifySecurityPin } from '../features/pin';
+import { cancelChangePinFlow, drawerChangePinFlow, saveChangedSecurityPin } from '../features/pin-change';
 import { cancelPermanentDelete, executePermanentDelete, executeRestoreItem, promptPermanentDelete } from '../features/restore';
 import { confirmPhone } from '../features/scan-action';
 import { cancelScannedRemoval, confirmScannedRemoval, setEntryScanMode } from '../features/scan-remove';
@@ -64,6 +65,9 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     cancelPermanentDelete,
     cancelPinEntryFlow,
     cancelPinSetupFlow,
+    cancelChangePinFlow,
+    drawerChangePinFlow,
+    saveChangedSecurityPin,
     cancelRestoreItem,
     cancelScannedRemoval,
     checkForAppUpdate,

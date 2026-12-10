@@ -5818,6 +5818,18 @@
     },
     "tools/audit-tools/zoew/tests/row-closed-at-stamp.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/app/components/modals/ChangePinModal.tsx": {
+      "policy": "zoew-react-ui"
+    },
+    "ZoeW/src/features/pin-change.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/pin-change.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pin-change-outbox-idb.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

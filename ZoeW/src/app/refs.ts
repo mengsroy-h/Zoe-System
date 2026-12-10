@@ -5,6 +5,8 @@ export const REF_NAMES = [
     'appLockPinInput',
     'appPages',
     'batchBarcodeInput',
+    'changePinConfirmInput',
+    'changePinNewInput',
     'configQrImageInput',
     'configQrVideo',
     'confirmSecurityPinInput',

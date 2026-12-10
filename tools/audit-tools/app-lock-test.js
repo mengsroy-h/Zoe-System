@@ -624,6 +624,7 @@ async function withTimeout(promise, ms, label) {
             localStorage.removeItem('zoew_pin_fail_count');
             localStorage.removeItem('zoew_pin_lockout_until');
             localStorage.setItem('zoew_security_pin_hash', h);
+            localStorage.setItem('zoew_app_lock_v1', '1');
             localStorage.setItem('zoew_login_time', '1700000000000');
             localStorage.setItem('remembered_email', 'a@b.c');
             sessionStorage.clear();
@@ -660,11 +661,12 @@ async function withTimeout(promise, ms, label) {
             check(s.unlockedFlag === '1', 'គ្មាន PIN ➜ សម្គាល់វគ្គថាដោះសោរួច (មិនរង់ចាំសោដែលមិនមាន)', s);
         });
 
-        await group('៣. មាន PIN + វគ្គថ្មី ➜ **ចាក់សោ** ហើយទិន្នន័យលាក់ពិត', async () => {
+        await group('៣. មាន PIN + កុងតាក់បើក + វគ្គថ្មី ➜ **ចាក់សោ** ហើយទិន្នន័យលាក់ពិត', async () => {
             pinHash = await hashPinIn(PIN);
             const hash = pinHash;
             await page.evaluate((h) => {
                 localStorage.setItem('zoew_security_pin_hash', h);
+                localStorage.setItem('zoew_app_lock_v1', '1');
                 localStorage.setItem('zoew_login_time', '1700000000000');
                 localStorage.setItem('remembered_email', 'a@b.c');
                 sessionStorage.removeItem('zoew_app_unlocked');
@@ -1238,7 +1240,7 @@ async function withTimeout(promise, ms, label) {
             await unlockFresh();
             const before = await lockToggleState();
             check(before.label === 'បើក' && before.isOn === true,
-                'លក្ខខណ្ឌចាំបាច់ ៖ មាន PIN ➜ កុងតាក់រាយ «បើក» (លំនាំដើម)', before);
+                'លក្ខខណ្ឌចាំបាច់ ៖ មាន PIN + កុងតាក់បើក ➜ រាយ «បើក»', before);
 
             await tapLockToggle();
             const asked = await lockToggleState();
@@ -1306,6 +1308,46 @@ async function withTimeout(promise, ms, label) {
             const fresh = await freshSession();
             check(fresh.bodyLocked && fresh.lockShown,
                 '⛔ PIN ខុស ➜ វគ្គថ្មីនៅតែចាក់សោ', fresh);
+        });
+
+        // ⛔ សំណើម្ចាស់គម្រោង ៖ «ការចាក់សោពេលបើក App អោយ បិទជា default» ➜ ឧបករណ៍ដែលមិនដែលចុចកុងតាក់
+        //    (គ្មាន `zoew_app_lock_v1`) មិនចាក់សោ ទោះមាន Security PIN (PIN នៅការពារ Config · Lookup · លុបទាំងអស់)។
+        //    ទិសផ្ទុយ ៖ `1` (ម្ចាស់បើក) ចាក់សោ · `0` បិទ ដូចមុន (២១ · ២១ឃ)។
+        await group('២២. ⛔⛔ លំនាំដើម ៖ មាន PIN តែមិនដែលបើកកុងតាក់ ➜ **មិនចាក់សោ**', async () => {
+            await page.evaluate((h) => {
+                localStorage.setItem('zoew_security_pin_hash', h);
+                localStorage.removeItem('zoew_app_lock_v1');
+                localStorage.removeItem('zoew_pin_fail_count');
+                localStorage.removeItem('zoew_pin_lockout_until');
+                localStorage.setItem('zoew_login_time', '1700000000000');
+                localStorage.setItem('remembered_email', 'a@b.c');
+                sessionStorage.clear();
+            }, pinHash);
+            await withTimeout(load(), 30000, 'reload-default-off');
+            await settle();
+            const s = await state();
+            check(!s.bodyLocked && !s.lockShown && s.pages === 'visible' && s.unlockedFlag === '1',
+                '⛔⛔ មាន PIN · គ្មានការជ្រើស ➜ បើក App ជាវគ្គថ្មី **មិនសុំ PIN** (លំនាំដើមបិទ)', s);
+            const t = await lockToggleState();
+            check(t.label === 'បិទ' && t.isOn === false && t.pinHash === true,
+                '⛔ កុងតាក់ «ចាក់សោពេលបើក App» រាយ «បិទ» តាមលំនាំដើម · Security PIN នៅដដែល', t);
+            await leaveApp();
+            await returnToApp();
+            const back = await state();
+            check(!back.bodyLocked && !back.lockShown,
+                '⛔ លំនាំដើមបិទ ➜ ចេញពី App ហើយត្រឡប់មក ក៏មិនចាក់សោ', back);
+            await tapLockToggle();
+            const asked = await lockToggleState();
+            check(asked.pinModalOpen === true && /បើក/.test(asked.prompt),
+                'ទិសផ្ទុយ ៖ ចុចកុងតាក់ ➜ សុំ PIN ដើម្បី **បើក**', asked);
+            await answerPin(PIN);
+            const on = await lockToggleState();
+            check(on.label === 'បើក' && on.isOn === true, 'ទិសផ្ទុយ ៖ បើកដោយ PIN ➜ កុងតាក់ «បើក»', on);
+            const stored = await page.evaluate(() => localStorage.getItem('zoew_app_lock_v1'));
+            check(stored === '1', 'ទិសផ្ទុយ ៖ ការបើកសរសេរ `1` (ស្គាល់ដោយ App គ្រប់កំណែ)', stored);
+            const fresh = await freshSession();
+            check(fresh.bodyLocked && fresh.lockShown,
+                'ទិសផ្ទុយ ៖ បើករួច ➜ វគ្គថ្មី **ចាក់សោពិត**', fresh);
         });
     } catch (e) {
         bad('ផ្នែក browser បោះកំហុស', String(e && e.message ? e.message : e));

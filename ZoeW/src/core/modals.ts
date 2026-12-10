@@ -5,6 +5,7 @@ export type ModalDisplay = 'flex' | 'none';
 export const MODAL_IDS = [
     'pinModal',
     'pinSetupModal',
+    'changePinModal',
     'configModal',
     'configQrScanModal',
     'lookupApiConfigModal',

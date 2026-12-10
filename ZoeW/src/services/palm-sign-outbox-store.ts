@@ -19,6 +19,8 @@ export type SignJob = {
 };
 export type SignEnvelope = { id: string; owner: string; revision: number; leaseUntil: number; due: number; iv: Uint8Array<ArrayBuffer>; cipher: ArrayBuffer };
 export type StoredSignJob = { row: SignEnvelope; job: SignJob };
+export type SignReseal = { before: SignEnvelope; after: SignEnvelope };
+export const signOutboxActivity: { idle: () => boolean; refresh: () => Promise<void> } = { idle: () => false, refresh: async () => {} };
 export const PALM_RESERVATION_PROTOCOL = 'original-reservation-v1';
 const STORE = 'jobs';
 export const SIGN_OUTBOX_MAX = 40;
@@ -26,8 +28,9 @@ export const SIGN_OUTBOX_UNREADABLE_MAX = 40;
 export const SIGN_OUTBOX_SIGNED_MAX = 400;
 export const SIGN_OUTBOX_LEASE_MS = 90000;
 const DEADLINE_MS = 5000;
+const RESEAL_DEADLINE_MS = 60000;
 
-async function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore, result: (value: T) => void) => void): Promise<T> {
+async function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore, result: (value: T) => void) => void, deadline = DEADLINE_MS): Promise<T> {
     return new Promise<T>((resolve, reject) => {
         let db: IDBDatabase;
         let tx: IDBTransaction;
@@ -41,7 +44,7 @@ async function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectSt
             db?.close();
             if (error) reject(error); else resolve(value);
         };
-        const timer = setTimeout(() => finish(new Error('outbox:timeout')), DEADLINE_MS);
+        const timer = setTimeout(() => finish(new Error('outbox:timeout')), deadline);
         try {
             const req = indexedDB.open(PALM_SIGN_OUTBOX_DB_NAME, 1);
             req.onupgradeneeded = () => {
@@ -181,4 +184,51 @@ export function replaceSignJob(previous: SignEnvelope, next: SignEnvelope | null
             result(true);
         };
     });
+}
+
+function listAllSignJobs(): Promise<SignEnvelope[]> {
+    return transact('readonly', (store, result) => {
+        const request = store.getAll();
+        request.onsuccess = () => result(request.result);
+    }, RESEAL_DEADLINE_MS);
+}
+
+export async function prepareSignJobReseal(oldKey: CryptoKey, newKey: CryptoKey, now: number): Promise<SignReseal[] | 'busy'> {
+    const pairs: SignReseal[] = [];
+    const encoder = new TextEncoder();
+    for (const row of await listAllSignJobs()) {
+        const additionalData = encoder.encode(row.owner + '\n' + row.id);
+        let plain: ArrayBuffer;
+        try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: row.iv, additionalData }, oldKey, row.cipher); }
+        catch { continue; }
+        if (Number.isFinite(row.leaseUntil) && row.leaseUntil > now && row.leaseUntil - now <= SIGN_OUTBOX_LEASE_MS) return 'busy';
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, newKey, plain);
+        pairs.push({ before: row, after: { ...row, iv, cipher, revision: row.revision + 1 } });
+    }
+    return pairs;
+}
+
+export function commitSignJobReseal(pairs: SignReseal[], forward: boolean): Promise<boolean> {
+    if (!pairs.length) return Promise.resolve(true);
+    return transact<boolean>('readwrite', (store, result) => {
+        let left = pairs.length;
+        let refused = false;
+        for (const pair of pairs) {
+            const expected = forward ? pair.before : pair.after;
+            const request = store.get(expected.id);
+            request.onsuccess = () => {
+                if (refused) return;
+                const row = request.result as SignEnvelope | undefined;
+                if (!row || row.owner !== expected.owner || row.revision !== expected.revision || !sameEncryptedSnapshot(row, expected)) {
+                    refused = true;
+                    result(false);
+                    return;
+                }
+                if (--left) return;
+                for (const next of pairs) store.put(forward ? next.after : { ...next.before, revision: next.after.revision + 1 });
+                result(true);
+            };
+        }
+    }, RESEAL_DEADLINE_MS);
 }

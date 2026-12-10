@@ -1194,8 +1194,20 @@ function firstBody(requests) {
     ok('កូនសោកុងតាក់ `zoew_zto_listsync_v1` មាន',
         APP_SRC.indexOf("'zoew_zto_listsync_v1'") !== -1, true);
     const enabledFn = extractFn(APP_SRC, 'ztoListSyncEnabled') || '';
-    ok('⛔ កុងតាក់ **លំនាំដើមបិទ** (`=== \'1\'`)',
-        /===\s*'1'/.test(enabledFn), enabledFn.slice(0, 200));
+    // សំណើម្ចាស់គម្រោង ៖ App ថ្មី «ទាញបញ្ជីពី ZTO» បើកស្រាប់ (គ្មានតម្លៃ ➜ បើក) · បិទដោយដៃ (`0`) ➜ នៅបិទ · Fast Mode បិទ ➜ បិទ។
+    //    វាស់ function ពិតក្នុង vm ⛔ មិនមែន regex លើអក្សរ។
+    const enabledAt = (stored, fast) => {
+        try {
+            return vm.runInNewContext(enabledFn + '\n;ztoListSyncEnabled();', {
+                ztoFastModeIsOn: () => fast, appLocalStore: {}, ZTO_LISTSYNC_KEY: 'zoew_zto_listsync_v1',
+                safeStoreGet: (store, key) => (key === 'zoew_zto_listsync_v1' ? stored : null)
+            });
+        } catch (e) { return 'throw:' + e.message; }
+    };
+    const enabledCases = { absent: enabledAt(null, true), off: enabledAt('0', true), on: enabledAt('1', true), noFast: enabledAt(null, false) };
+    ok('⛔ កុងតាក់ **លំនាំដើមបើក** (សំណើម្ចាស់គម្រោង) ៖ គ្មានតម្លៃ ➜ បើក · `0` ➜ បិទ · `1` ➜ បើក · Fast Mode បិទ ➜ បិទ',
+        !!enabledFn && enabledCases.absent === true && enabledCases.off === false && enabledCases.on === true && enabledCases.noFast === false,
+        JSON.stringify(enabledCases));
 
     const ALLOW = /const ACTION_ALLOWLIST = \[([\s\S]*?)\];/.exec(APP_SRC);
     ok('ជាន់អប្បបរមា ៖ រក `ACTION_ALLOWLIST`', !!ALLOW, !!ALLOW);

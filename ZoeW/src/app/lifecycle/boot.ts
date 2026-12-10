@@ -55,6 +55,7 @@ import { listenModalFocusTrap } from '../behaviors/modal-focus-trap';
 import { applyOrientationLock } from '../../platform/orientation';
 import { oncePerPage, type LifecycleScope } from './scope';
 import { listenThemeChanges } from '../../ui/theme';
+import { listenPinHashChanges } from '../../features/pin-change';
 import { setupPalmSignOutbox } from '../../features/palm-sign-outbox';
 
 export function bootApplication(scope: LifecycleScope): void {
@@ -90,6 +91,7 @@ export function listenPushNetwork(scope: LifecycleScope): void {
 function bootShell(scope: LifecycleScope): void {
     renderAppVersionLabels();
     listenThemeChanges(scope);
+    listenPinHashChanges(scope);
 
     if (window.visualViewport) {
         scope.listen(window.visualViewport, 'resize', settleDocumentScroll);

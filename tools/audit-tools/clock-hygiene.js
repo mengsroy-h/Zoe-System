@@ -56,6 +56,9 @@ const LOCAL_CLOCK_OK = {
         discardUnreadablePalmSignJobs: 'Sign outbox local lease check before the explicit owner discard; revision CAS guards the IndexedDB delete, no receipt or money verdict.',
         runPalmSignOutbox: 'Sign outbox local lease/retry scheduling; authoritative receipt ACK and parcel identity checks remain required before local close.',
         actOnQueuedSign: 'Sign outbox local lease check before an explicit user action; revision CAS guards the IndexedDB write, server validates confirmation separately.',
+        openChangePinModal: 'ត្រាពេលបើកវគ្គ «🔑 ប្តូរ PIN» (`changeSession.openedAt` · ក្នុង page) — ពិដាន local `PIN_CHANGE_SESSION_MS` វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ ផុតពេល ➜ ផ្ទៀង PIN ម្តងទៀត ដែលជាទិសសុវត្ថិភាព) · មិនប៉ះ retention ឬលុយ',
+        changeSecurityPin: 'ពិនិត្យ lease ការងារ Sign ក្នុង IndexedDB មុនអ៊ិនគ្រីបឡើងវិញដោយ PIN ថ្មី — មូលដ្ឋាននាឡិកា local ដដែលនឹងជួរ Sign (`Date.now() + SIGN_OUTBOX_LEASE_MS`) · CAS revision ការពារការ commit · មិនសម្រេចបង្កាន់ដៃ ឬលុយ',
+        catchUpSignJobs: 'ជុំតាមក្រោយនៃការអ៊ិនគ្រីបការងារ Sign ឡើងវិញ (ការងារដែល tab ផ្សេងបន្ថែមក្នុងចន្លោះ) — lease local ដូច `changeSecurityPin` · CAS revision · មិនសម្រេចបង្កាន់ដៃ ឬលុយ',
         scheduleScanQueueRetry: 'ត្រាពេលសាក Lookup ម្ដងទៀតនៃ Barcode ក្នុងជួរ «📥» (`retryMark` · ក្នុង page) — ពិដានល្បឿន local វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សាកភ្លាម) · ម៉ោងចូលប្រវត្តិប្រើ `getServerNow()` ពេលចុច «បញ្ចូល» · មិនប៉ះ retention ឬលុយ',
 
         verifySecurityPin: 'ការជាប់សោ PIN — local ដោយចេតនា (server មិនស្គាល់វា)',

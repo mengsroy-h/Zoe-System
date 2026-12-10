@@ -1115,7 +1115,19 @@ async function historyRowLayout(browser, port) {
 //    នៅទីនេះ ⛔ មិនចម្លងពីតម្លៃ CSS។ ក្លែង ៖ `navigator.standalone` + safe-area ពិតតាម CDP (`Emulation.setSafeAreaInsetsOverride`) ·
 //    ម៉ាស៊ីន Safari 26 (Chromium គាំទ្រ `anchor-name` ពិត)។ ទិសផ្ទុយ ៖ ផ្តេកគ្មានរបាម៉ោង (safe 0) · iOS មុន 26 (`CSS.supports` ➜ false
 //    មុន boot-flags) · Safari tab (មិន standalone) ➜ padding navbar = ៨ + safe ដដែល · `--chrome-top` និងកាតបញ្ជីតាម navbar ថ្មី។
+//    របាយការណ៍ទី ២ (iOS 27 ពិត ក្រោយ 2.50.244) ៖ navbar ច្បាស់ តែក្បាលផ្ទាំង ☰ និង 🔔 នៅព្រិល (ចាប់ពី safe + ១៤px) ➜ ផ្ទាំងទាំងពីរ
+//    វាស់ដូច navbar (បើកផ្ទាំងពិត · ធាតុមើលឃើញក្នុង `.drawer-head` · ចំណុចក្នុងផ្ទៃព្រិល = ផ្ទៃខាងក្រោយផ្ទាំង) · ទិសផ្ទុយ padding លើ = safe។
+//    ម្ចាស់គម្រោងស្នើក្នុងរបាយការណ៍ដដែល ៖ របា Tab ខាងក្រោមលើ iOS PWA «ក្រាស់ពេក» (APK · Android មិនអីទេ) ៖ មុនកែ ចន្លោះជុំវិញ Tab =
+//    ៦ លើ + ៦ + safe បាត ៣៤ = ៤៦px ➜ ជាន់ខ្ពស់បំផុត `IOS_TABBAR_CHROME_MAX_PX` · Tab មិនចុះក្រោមបន្ទាត់ Home ៖ បន្ទាត់ Home iPhone
+//    (១៣៤×៥pt) នៅ ៨pt ពីគែមក្រោម ➜ គែមលើវា ១៣pt + ចន្លោះ ៦ = `IOS_HOME_INDICATOR_CLEAR_PX` · ផ្ទៃចុច ≥ ៤៤ (HIG បញ្ឈរ) · ≥ ៣២ ផ្តេក
+//    (ច្បាប់ផ្តេកដដែល)។ ទិសផ្ទុយ ៖ Safari tab មិនប្រែ · Android · APK គ្មាន `ios-standalone` (វាស់ក្នុង panel-motion-test ផ្នែក Android)។
+//    វាស់ Modal លើ iPad ១៤ ទំហំ (ម្ចាស់គម្រោងស្នើ) ៖ ទទឹង ≥ 992px (iPad ផ្តេកគ្រប់ម៉ូដែល · iPad 13" បញ្ឈរ) `app.css` ដាក់ navbar
+//    `padding: 12px 24px` ដែលលុប safe-area ចោល ➜ ☰ · logo · ចំណងជើងនៅក្រោមម៉ោង (safe − 13) ➜ ករណី `wide` ៖ navbar មិន fixed · របា Tab
+//    នៅក្រោម navbar (មិនមែនបាត) ➜ ផ្ទៀងលំដាប់ navbar ➜ Tab ➜ បញ្ជី និង padding Tab ទទឹងធំមិនប្រែ · ទិសផ្ទុយ ៖ iOS មុន 26 = ១២ + safe
+//    (ចេញពីក្រោមម៉ោង តែគ្មានចន្លោះព្រិល) · Safari tab = ១២ ដដែល។
 const IOS_EDGE_BAND_PX = 28;
+const IOS_TABBAR_CHROME_MAX_PX = 30;
+const IOS_HOME_INDICATOR_CLEAR_PX = 19;
 async function iosEdgeBandLayout(browser, port) {
     const cases = [
         { name: 'iPhone 16 Pro PWA បញ្ឈរ', w: 393, h: 852, safe: 59, standalone: true, engine26: true, clear: true },
@@ -1123,7 +1135,12 @@ async function iosEdgeBandLayout(browser, port) {
         { name: 'iPad PWA បញ្ឈរ', w: 820, h: 1180, safe: 24, standalone: true, engine26: true, clear: true },
         { name: 'iPhone PWA ផ្តេក (គ្មានរបាម៉ោង)', w: 852, h: 393, safe: 0, standalone: true, engine26: true, clear: false },
         { name: 'iPhone PWA iOS មុន 26', w: 393, h: 852, safe: 59, standalone: true, engine26: false, clear: false },
-        { name: 'iPhone Safari tab', w: 393, h: 852, safe: 59, standalone: false, engine26: true, clear: false }
+        { name: 'iPhone Safari tab', w: 393, h: 852, safe: 59, standalone: false, engine26: true, clear: false },
+        { name: 'iPad PWA ផ្តេក', w: 1180, h: 820, safe: 24, bottom: 20, standalone: true, engine26: true, clear: true, wide: true },
+        { name: 'iPad 13" PWA បញ្ឈរ', w: 1032, h: 1376, safe: 24, bottom: 20, standalone: true, engine26: true, clear: true, wide: true },
+        { name: 'iPad 9 PWA ផ្តេក (ប៊ូតុង Home)', w: 1080, h: 810, safe: 20, bottom: 0, standalone: true, engine26: true, clear: true, wide: true },
+        { name: 'iPad PWA ផ្តេក iOS មុន 26', w: 1180, h: 820, safe: 24, bottom: 20, standalone: true, engine26: false, clear: false, wide: true },
+        { name: 'iPad Safari tab ផ្តេក', w: 1180, h: 820, safe: 24, bottom: 20, standalone: false, engine26: true, clear: false, wide: true }
     ];
     for (const c of cases) {
         const ctx = await browser.newContext({ viewport: { width: c.w, height: c.h }, hasTouch: true, isMobile: true });
@@ -1137,7 +1154,7 @@ async function iosEdgeBandLayout(browser, port) {
         page.on('dialog', (d) => d.dismiss().catch(() => {}));
         await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
         const cdp = await ctx.newCDPSession(page);
-        const safeSet = await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: c.safe, left: 0, right: 0, bottom: c.safe ? 34 : 21 } })
+        const safeSet = await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: c.safe, left: 0, right: 0, bottom: c.bottom !== undefined ? c.bottom : (c.safe ? 34 : 21) } })
             .then(() => true, () => false);
         await page.addInitScript((o) => {
             if (o.standalone) Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true });
@@ -1173,9 +1190,11 @@ async function iosEdgeBandLayout(browser, port) {
             }));
             const pages = document.getElementById('appPages');
             const px = (n) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
+            const tb = document.getElementById('pageTabBar').getBoundingClientRect();
             return {
                 cls: document.documentElement.className, safe, navTop: nb.top, navH: nav.offsetHeight, padTop: parseFloat(getComputedStyle(nav).paddingTop),
-                contentTop, bandHits, chromeTop: px('--chrome-top'), pagesPad: parseFloat(getComputedStyle(pages).paddingTop)
+                contentTop, bandHits, chromeTop: px('--chrome-top'), pagesPad: parseFloat(getComputedStyle(pages).paddingTop),
+                navBottom: nb.bottom, tabTop: tb.top, tabBottom: tb.bottom, pagesTop: pages.getBoundingClientRect().top
             };
         }, IOS_EDGE_BAND_PX);
         const label = 'ZoeW navbar ' + c.name + ' (safe ' + c.safe + ')';
@@ -1184,14 +1203,97 @@ async function iosEdgeBandLayout(browser, port) {
             check(g.contentTop - g.safe >= IOS_EDGE_BAND_PX - 0.5 && g.navTop <= 0.5 && g.bandHits.every((h) => h === 'nav'),
                 '⛔ ' + label + ' ៖ logo · ចំណងជើង · ប៊ូតុង ចាប់ពី safe + ' + IOS_EDGE_BAND_PX + 'px (ក្រោមផ្ទៃព្រិល iOS 26+) · ផ្ទៃនោះជាផ្ទៃខាងក្រោយ navbar ដល់គែមលើ',
                 JSON.stringify({ cls: g.cls, contentFromSafe: Math.round(g.contentTop - g.safe), navTop: g.navTop, padTop: g.padTop, bandHits: g.bandHits }));
+        } else if (c.wide) {
+            const want = 12 + (c.standalone ? g.safe : 0);
+            check(Math.abs(g.padTop - want) <= 0.5,
+                'ទិសផ្ទុយ ៖ ' + label + ' ៖ padding navbar = ១២' + (c.standalone ? ' + safe (ចេញពីក្រោមម៉ោង · គ្មានចន្លោះព្រិល)' : ' ដដែល'),
+                JSON.stringify({ cls: g.cls, padTop: g.padTop, safe: g.safe, want }));
         } else {
             check(Math.abs(g.padTop - (8 + g.safe)) <= 0.5,
                 'ទិសផ្ទុយ ៖ ' + label + ' ៖ padding navbar = ៨ + safe ដដែល (គ្មានចន្លោះបន្ថែម)',
                 JSON.stringify({ cls: g.cls, padTop: g.padTop, safe: g.safe }));
         }
-        check(Math.abs(g.chromeTop - g.navH) <= 1 && Math.abs(g.pagesPad - (g.chromeTop + 8)) <= 1 && errors.length === 0,
-            label + ' ៖ `--chrome-top` = កម្ពស់ navbar ពិត · កាតបញ្ជីចាប់ផ្តើមក្រោម navbar · គ្មាន pageerror',
-            JSON.stringify({ chromeTop: g.chromeTop, navH: g.navH, pagesPad: g.pagesPad, errors: errors.slice(0, 2) }));
+        if (c.wide) {
+            check(Math.abs(g.chromeTop - g.navH) <= 1 && g.navTop <= 0.5 && g.tabTop >= g.navBottom - 0.5 && g.pagesTop >= g.tabBottom - 0.5 && errors.length === 0,
+                label + ' ៖ `--chrome-top` = កម្ពស់ navbar ពិត · navbar ➜ របា Tab ➜ បញ្ជី តាមលំដាប់ មិនជាន់គ្នា · គ្មាន pageerror',
+                JSON.stringify({ chromeTop: g.chromeTop, navH: g.navH, navBottom: g.navBottom, tabTop: g.tabTop, tabBottom: g.tabBottom, pagesTop: g.pagesTop, errors: errors.slice(0, 2) }));
+        } else {
+            check(Math.abs(g.chromeTop - g.navH) <= 1 && Math.abs(g.pagesPad - (g.chromeTop + 8)) <= 1 && errors.length === 0,
+                label + ' ៖ `--chrome-top` = កម្ពស់ navbar ពិត · កាតបញ្ជីចាប់ផ្តើមក្រោម navbar · គ្មាន pageerror',
+                JSON.stringify({ chromeTop: g.chromeTop, navH: g.navH, pagesPad: g.pagesPad, errors: errors.slice(0, 2) }));
+        }
+        for (const d of [{ id: 'sideDrawer', open: 'openSideDrawer', name: '☰' }, { id: 'notifyDrawer', open: 'openNotifyDrawer', name: '🔔' }]) {
+            const dm = await page.evaluate(async (o) => {
+                if (typeof window[o.open] !== 'function' || typeof closeSideDrawer !== 'function') return { missing: o.open };
+                window[o.open]();
+                if (typeof commitNow === 'function') commitNow();
+                await new Promise((r) => setTimeout(r, 450));
+                const dr = document.getElementById(o.id);
+                const head = dr && dr.querySelector('.drawer-head');
+                if (!dr || !head) return { missing: o.id };
+                const db = dr.getBoundingClientRect();
+                let contentTop = Infinity;
+                head.querySelectorAll('*').forEach((el) => {
+                    const cs = getComputedStyle(el), b = el.getBoundingClientRect();
+                    if (cs.display === 'none' || cs.visibility === 'hidden' || b.width <= 0 || b.height <= 0) return;
+                    contentTop = Math.min(contentTop, b.top);
+                });
+                const bandHits = [];
+                [db.left + 12, (db.left + db.right) / 2, db.right - 12].forEach((x) => [o.safe + 2, o.safe + o.bandPx / 2].forEach((y) => {
+                    const el = document.elementFromPoint(x, y);
+                    bandHits.push(el === dr ? 'drawer' : (el && dr.contains(el) ? 'content' : (el ? (el.id || el.className || el.tagName) : 'none')));
+                }));
+                const out = { open: dr.classList.contains('open') && db.left >= -1 && db.right <= innerWidth + 1, top: db.top, contentTop, bandHits,
+                    padTop: parseFloat(getComputedStyle(dr).paddingTop) };
+                closeSideDrawer();
+                if (typeof commitNow === 'function') commitNow();
+                await new Promise((r) => setTimeout(r, 350));
+                return out;
+            }, { id: d.id, open: d.open, safe: g.safe, bandPx: IOS_EDGE_BAND_PX });
+            const dl = 'ZoeW ' + d.name + ' ' + c.name + ' (safe ' + c.safe + ')';
+            if (c.clear) {
+                check(!dm.missing && dm.open && dm.contentTop - g.safe >= IOS_EDGE_BAND_PX - 0.5 && dm.top <= 0.5 && dm.bandHits.every((h) => h === 'drawer'),
+                    '⛔ ' + dl + ' ៖ ចំណងជើង និងប៊ូតុង ✖ ចាប់ពី safe + ' + IOS_EDGE_BAND_PX + 'px (ក្រោមផ្ទៃព្រិល iOS 26+) · ផ្ទៃនោះជាផ្ទៃខាងក្រោយផ្ទាំងដល់គែមលើ',
+                    JSON.stringify({ missing: dm.missing, open: dm.open, contentFromSafe: Math.round(dm.contentTop - g.safe), top: dm.top, padTop: dm.padTop, bandHits: dm.bandHits }));
+            } else {
+                check(!dm.missing && dm.open && Math.abs(dm.padTop - g.safe) <= 0.5,
+                    'ទិសផ្ទុយ ៖ ' + dl + ' ៖ padding លើ = safe ដដែល (គ្មានចន្លោះបន្ថែម)',
+                    JSON.stringify({ missing: dm.missing, open: dm.open, padTop: dm.padTop, safe: g.safe }));
+            }
+        }
+        const t = await page.evaluate(() => {
+            const bar = document.getElementById('pageTabBar');
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:fixed;bottom:0;height:env(safe-area-inset-bottom, 0px);width:1px;visibility:hidden;pointer-events:none';
+            document.body.appendChild(probe);
+            const safeBottom = probe.getBoundingClientRect().height;
+            probe.remove();
+            const bb = bar.getBoundingClientRect();
+            const tabs = [...bar.querySelectorAll('.page-tab')].map((el) => el.getBoundingClientRect());
+            const cs = getComputedStyle(bar);
+            return {
+                ios: document.documentElement.classList.contains('ios-standalone'), safeBottom, barH: bar.offsetHeight, barBottom: bb.bottom, vh: innerHeight,
+                tabH: Math.min(...tabs.map((r) => r.height)), tabBottom: Math.max(...tabs.map((r) => r.bottom)), tabTop: Math.min(...tabs.map((r) => r.top)),
+                padTop: parseFloat(cs.paddingTop), padBottom: parseFloat(cs.paddingBottom),
+                tabbarVar: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tabbar-height')) || 0
+            };
+        });
+        const tl = 'ZoeW របា Tab ' + c.name + ' (safe បាត ' + Math.round(t.safeBottom) + ')';
+        if (c.wide) {
+            check(Math.abs(t.padTop) <= 0.5 && Math.abs(t.padBottom) <= 0.5 && Math.abs(t.tabbarVar - t.barH) <= 1,
+                'ទិសផ្ទុយ ៖ ' + tl + ' ៖ ទទឹង ≥ 992 ៖ របា Tab នៅក្រោម navbar · padding លើក្រោម ០ ដដែល (ច្បាប់ iPhone មិនជ្រាប) · `--tabbar-height` = កម្ពស់ពិត',
+                JSON.stringify(t));
+        } else if (c.standalone) {
+            const portrait = c.h > c.w;
+            check(t.ios && t.barH - t.tabH <= IOS_TABBAR_CHROME_MAX_PX + 0.5 && t.barBottom - t.tabBottom >= IOS_HOME_INDICATOR_CLEAR_PX - 0.5 &&
+                t.barBottom >= t.vh - 0.5 && t.tabH >= (portrait ? 44 : 32) - 0.5 && Math.abs(t.tabbarVar - t.barH) <= 1,
+                '⛔ ' + tl + ' ៖ ស្តើង (ចន្លោះជុំវិញ Tab ≤ ' + IOS_TABBAR_CHROME_MAX_PX + 'px) · Tab នៅលើបន្ទាត់ Home ≥ ' + IOS_HOME_INDICATOR_CLEAR_PX +
+                'px · ផ្ទៃខាងក្រោយដល់គែមក្រោម · ផ្ទៃចុច ≥ ' + (portrait ? 44 : 32) + 'px · `--tabbar-height` = កម្ពស់ពិត',
+                JSON.stringify(t));
+        } else {
+            check(!t.ios && Math.abs(t.padTop - 6) <= 0.5 && Math.abs(t.padBottom - (6 + t.safeBottom)) <= 0.5,
+                'ទិសផ្ទុយ ៖ ' + tl + ' ៖ Safari tab (មិន standalone) ៖ padding របា Tab ៦ · ៦ + safe ដដែល', JSON.stringify(t));
+        }
         await ctx.close();
     }
 }

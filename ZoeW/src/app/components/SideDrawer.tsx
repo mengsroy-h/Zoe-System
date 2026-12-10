@@ -71,7 +71,7 @@ export function SideDrawer() {
     const open = useStoreValue(uiState, (s) => s.drawerOpen);
     const loggedIn = useStoreValue(firebaseState, (s) => s.authButtonIsLoggedIn);
     const versionLabel = useStoreValue(viewState, (s) => s.appVersionLabel);
-    const v = useStoreFields(viewState, ['backendKind', 'ztoAutoCloseOn', 'ztoAutoCloseVisible', 'ztoAutoCloseText', 'ztoListSyncOn',
+    const v = useStoreFields(viewState, ['backendKind', 'changePinVisible', 'ztoAutoCloseOn', 'ztoAutoCloseVisible', 'ztoAutoCloseText', 'ztoListSyncOn',
         'ztoListSyncDrawerVisible', 'ztoListSyncText', 'appLockToggleOn', 'appLockToggleText', 'biometricToggleOn',
         'biometricUnsupported', 'biometricToggleText', 'connectionPhase', 'scanEvidenceRetained', 'priceOperationsStuck']);
     return (
@@ -149,6 +149,15 @@ export function SideDrawer() {
                         extraClass={v.biometricUnsupported ? 'is-unsupported' : undefined}
                         stateText={v.biometricToggleText}
                     />
+                    <button
+                        type="button"
+                        className={v.changePinVisible ? 'drawer-item' : 'drawer-item hidden'}
+                        id="changePinDrawerBtn"
+                        onClick={onAct("drawerChangePinFlow")}
+                    >
+                        <span className="ico">🔑</span>
+                        <span>ប្តូរ PIN</span>
+                    </button>
                 </DrawerGroup>
                 <DrawerGroup id="drawerGroupTools" headId="drawerGroupHeadTools" bodyId="drawerGroupBodyTools" icon="🧰" label="ឧបករណ៍">
                     <ThemePicker />

@@ -609,8 +609,13 @@ function pngDiff(bufA, bufB, tol) {
                 return { mainH: Math.round(m.height), mainBottom: Math.round(m.bottom), barTop: Math.round(b.top), rows: rows(),
                     chromeTop: px('--chrome-top'), chromeBottom: px('--chrome-bottom'), ext: px('--page-extension') };
             };
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:fixed;bottom:0;width:1px;height:env(safe-area-inset-bottom, 0px);visibility:hidden;pointer-events:none';
+            document.body.appendChild(probe);
+            const safeBottom = probe.getBoundingClientRect().height;
+            probe.remove();
             const base = { vh: innerHeight, body: Math.round(document.body.getBoundingClientRect().height),
-                ios: document.documentElement.classList.contains('ios-standalone'), tabPad: parseFloat(getComputedStyle(bar).paddingBottom), tabbarH: bar.offsetHeight,
+                ios: document.documentElement.classList.contains('ios-standalone'), safeBottom, tabbarH: bar.offsetHeight,
                 navH: document.querySelector('.app-navbar').offsetHeight, total: document.querySelectorAll('#historyTableBody tr').length };
             window.showAppChrome();
             pages.scrollTo({ top: main.offsetTop - parseFloat(getComputedStyle(pages).scrollPaddingTop), behavior: 'instant' });
@@ -694,12 +699,14 @@ function pngDiff(bufA, bufB, tol) {
                 g.shown.mainBottom <= g.shown.barTop + 1 && g.hidden.mainBottom <= g.vh + 1 && g.hidden.mainH > g.shown.mainH &&
                 Math.abs(g.shown.chromeTop - g.navH) <= 1 && g.shown.rows >= 1 && g.hidden.rows >= 2;
         };
-        const brief = (r) => JSON.stringify({ safe: r.safeSet, midExt: r.midExt, vh: r.land.vh, body: r.land.body, tabbarH: r.land.tabbarH, tabPad: r.land.tabPad,
+        const brief = (r) => JSON.stringify({ safe: r.safeSet, midExt: r.midExt, vh: r.land.vh, body: r.land.body, tabbarH: r.land.tabbarH, safeBottom: r.land.safeBottom,
             total: r.land.total, shown: r.land.shown, hidden: r.land.hidden, errors: r.errors });
-        ok('iOS ផ្តេក (iPhone 16 PWA) ៖ ជាន់អប្បបរមា ៖ html.ios-standalone · safe-area env ពិត (padding របា Tab ៖ បញ្ឈរ ៦ + ៣៤ · ផ្តេក ៤ + ២១) · ជួរប្រវត្តិ ≥ ៤០ · គ្មាន pageerror',
-            [staleIOS, plainIOS].every((r) => r.safeSet && r.land.ios && r.portrait.ios && r.land.tabPad === 25 && r.portrait.tabPad === 40 &&
-                r.land.total >= 40 && r.land.vh === 393 && r.errors.length === 0) &&
-                staleBack.safeSet && staleBack.land.ios && staleBack.land.tabPad === 40 && staleBack.land.vh === 852 && staleBack.land.total >= 40 && staleBack.errors.length === 0,
+        ok('iOS ផ្តេក (iPhone 16 PWA) ៖ ជាន់អប្បបរមា ៖ html.ios-standalone · safe-area env បាតពិត (វាស់ `env()` ផ្ទាល់ ៖ បញ្ឈរ ' + SAFE.portrait.bottom +
+            ' · ផ្តេក ' + SAFE.landscape.bottom + ') · ជួរប្រវត្តិ ≥ ៤០ · គ្មាន pageerror',
+            [staleIOS, plainIOS].every((r) => r.safeSet && r.land.ios && r.portrait.ios && r.land.safeBottom === SAFE.landscape.bottom &&
+                r.portrait.safeBottom === SAFE.portrait.bottom && r.land.total >= 40 && r.land.vh === 393 && r.errors.length === 0) &&
+                staleBack.safeSet && staleBack.land.ios && staleBack.land.safeBottom === SAFE.portrait.bottom && staleBack.land.vh === 852 &&
+                staleBack.land.total >= 40 && staleBack.errors.length === 0,
             brief(staleIOS) + ' · ' + brief(plainIOS) + ' · ' + brief(staleBack));
         ok('iOS ផ្តេក ៖ ជាន់អប្បបរមា ៖ សេណារីយ៉ូចូលស្ថានភាពខូចពិត (dvh យឺតជាង `resize` ➜ ការវាស់កណ្តាលបង្វិល `--page-extension` ≥ ៣០០ · ត្រឡប់បញ្ឈរ ០ · បង្វិលធម្មតា ≤ ៤០)',
             staleIOS.midExt >= 300 && staleBack.midExt === 0 && plainIOS.midExt <= 40,

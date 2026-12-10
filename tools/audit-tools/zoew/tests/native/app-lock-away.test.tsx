@@ -15,6 +15,7 @@ import { byId, mount, step, unmount } from './react-harness';
 
 beforeEach(() => {
     appLocalStore.setItem('zoew_security_pin_hash', 'test-hash');
+    appLocalStore.setItem('zoew_app_lock_v1', '1');
     securityState.appIsLocked = false;
     securityState.appLockVeiled = false;
     securityState.appLockAwayNoted = false;
@@ -25,6 +26,7 @@ beforeEach(() => {
 afterEach(() => {
     unmount();
     appLocalStore.removeItem('zoew_security_pin_hash');
+    appLocalStore.removeItem('zoew_app_lock_v1');
     securityState.appIsLocked = false;
     securityState.appLockVeiled = false;
     securityState.appLockAwayNoted = false;

@@ -42,18 +42,16 @@ export function appLockPinIsSet() {
     }
 }
 
-export function appLockPrefIsOff() {
-    return safeStoreGet(appLocalStore, APP_LOCK_PREF_KEY) === '0';
+export function appLockPrefIsOn() {
+    return safeStoreGet(appLocalStore, APP_LOCK_PREF_KEY) === '1';
 }
 
 export function appLockIsEnabled() {
-    return appLockPinIsSet() && !appLockPrefIsOff();
+    return appLockPinIsSet() && appLockPrefIsOn();
 }
 
 export function setAppLockPref(enabled) {
-    return enabled
-        ? safeStoreRemove(appLocalStore, APP_LOCK_PREF_KEY)
-        : safeStoreSet(appLocalStore, APP_LOCK_PREF_KEY, '0');
+    return safeStoreSet(appLocalStore, APP_LOCK_PREF_KEY, enabled ? '1' : '0');
 }
 
 export function appLockUnlockedThisSession() {

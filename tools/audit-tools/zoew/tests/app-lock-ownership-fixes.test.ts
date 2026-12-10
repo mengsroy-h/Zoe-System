@@ -33,6 +33,7 @@ beforeEach(() => {
     appLocalStore.clear(); appSessionStore.clear();
     configureFixtureBackend('app-lock-ownership-fixture');
     appLocalStore.setItem('zoew_security_pin_hash', 'pin:482915');
+    appLocalStore.setItem('zoew_app_lock_v1', '1');
     Object.assign(securityState, { appIsLocked: false, appLockVeiled: false, appLockAwayNoted: false, appLockBusy: false, appLockExcuseAt: 0, lookupSecretKey: null });
     Object.assign(viewState, { appLockOpen: false, appLockMessage: '' });
     firebaseState.authGeneration++; firebaseState.auth = { currentUser: { uid: 'shop-a' } } as any;

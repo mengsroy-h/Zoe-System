@@ -1130,6 +1130,10 @@ async function iosEdgeBandLayout(browser, port) {
         const page = await ctx.newPage();
         const errors = [];
         page.on('pageerror', (e) => errors.push(e.message));
+        await page.addInitScript(() => window.addEventListener('unhandledrejection', (ev) => {
+            const m = ev.reason && ev.reason.message ? ev.reason.message : String(ev.reason);
+            setTimeout(() => { throw new Error('unhandledrejection: ' + m); }, 0);
+        }));
         page.on('dialog', (d) => d.dismiss().catch(() => {}));
         await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
         const cdp = await ctx.newCDPSession(page);

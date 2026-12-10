@@ -70,9 +70,14 @@ export function openChangePinModal(pin?) {
     if (!isMobileDevice()) focusField('changePinNewInput');
 }
 
-export function cancelChangePinFlow() {
+function endChangePin() {
     resetChangePin();
     closeModal('changePinModal');
+}
+
+export function cancelChangePinFlow() {
+    if (changeInFlight) return;
+    endChangePin();
 }
 
 function changeProblem(text: string, field: 'changePinNewInput' | 'changePinConfirmInput') {
@@ -122,7 +127,7 @@ async function changeSecurityPin(session: ChangeSession, newPin: string, isCurre
     const heldKey = securityState.lookupSecretKey;
     let forgotten = false;
     const release = () => {
-        if (securityState.lookupSecretKey !== null) return;
+        if (!isCurrent() || securityState.lookupSecretKey !== null) return;
         securityState.lookupSecretKey = heldKey;
         if (forgotten && heldKey) void rememberLookupSecretKey(heldKey).catch(() => {});
     };
@@ -263,7 +268,7 @@ export function listenPinHashChanges(scope: LifecycleScope): void {
         invalidateLookupKeyRestore();
         securityState.lookupSecretKey = null;
         sheetImportState.sheetImportKey = null;
-        if (changeSession) cancelChangePinFlow();
+        if (changeSession) endChangePin();
         refreshBiometricUi();
         refreshAppLockUi();
     });

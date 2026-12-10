@@ -34,7 +34,10 @@ import { deriveSheetImportKey } from '../../../../ZoeW/src/features/sheet-import
 import { PIN_PROMPT_MESSAGES } from '../../../../ZoeW/src/features/pin';
 import { commitSignJobReseal, prepareSignJobReseal, signOutboxActivity } from '../../../../ZoeW/src/services/palm-sign-outbox-store';
 import { refreshPalmSignQueue } from '../../../../ZoeW/src/features/palm-sign-outbox';
+import { palmSignConnectionKey } from '../../../../ZoeW/src/services/palm-sign-transport';
 import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { closeModal } from '../../../../ZoeW/src/ui/modal';
+import { dismissModal } from '../../../../ZoeW/src/ui/modal-stack';
 import {
     cancelChangePinFlow, drawerChangePinFlow, listenPinHashChanges, openChangePinModal, PIN_CHANGE_SESSION_MS, resetChangePin, saveChangedSecurityPin
 } from '../../../../ZoeW/src/features/pin-change';
@@ -154,11 +157,14 @@ describe('🔑 ប្តូរ PIN', () => {
             if (k === 'zoew_security_pin_hash') keyLog.push({ step: 'hash' });
             return real(k, v);
         });
+        const connectionBefore = await palmSignConnectionKey(before);
+        expect(connectionBefore).toContain('palm-sign-connection');
         step(() => { openChangePinModal(OLD); });
         expect(modalIsOpen('changePinModal')).toBe(true);
         typeNew(NEW, NEW);
         await save();
         spy.mockRestore();
+        expect(await palmSignConnectionKey(JSON.parse(stored(LOOKUP)!)), 'ការងារ Sign ដែលនៅក្នុងជួរ នៅជារបស់ការតភ្ជាប់ដដែល').toBe(connectionBefore);
         expect(keyLog.map((e) => e.step)).toEqual(['forget', 'hash', 'remember']);
         expect(keyLog[2].key).toBe(securityState.lookupSecretKey);
         const newKey = (await deriveLookupSecretKey(NEW)) as CryptoKey;
@@ -288,6 +294,61 @@ describe('🔑 ប្តូរ PIN', () => {
         expect((document.getElementById('changePinNewInput') as HTMLInputElement).value).toBe('');
         await save();
         unchanged();
+    });
+
+    it('session ចប់ពេលកំពុងប្តូរ (ចាកចេញ · ប្តូរ Backend · tab ផ្សេងប្តូរ PIN) ➜ កូនសោ PIN ចាស់មិនត្រឡប់មកវិញ ទាំងក្នុងអង្គចងចាំ និង IndexedDB', async () => {
+        const scope = createLifecycleScope();
+        listenPinHashChanges(scope);
+        const ends: Record<string, () => void> = {
+            logout: () => { securityState.lookupSecretKey = null; resetChangePin(); closeModal('changePinModal'); },
+            otherTab: () => {
+                appLocalStore.setItem('zoew_security_pin_hash', 'pbkdf2:bb');
+                window.dispatchEvent(new StorageEvent('storage', { key: 'zoew_security_pin_hash', oldValue: snapshot['zoew_security_pin_hash'], newValue: 'pbkdf2:bb' }));
+            }
+        };
+        const pairs = [{ before: { id: 'r1' }, after: { id: 'r1' } }] as any;
+        for (const [name, end] of Object.entries(ends)) {
+            for (const at of ['prepare', 'commit'] as const) {
+                const label = name + ' · ' + at;
+                await seedDevice();
+                const savedHash = snapshot['zoew_security_pin_hash'];
+                keyLog.length = 0;
+                vi.mocked(prepareSignJobReseal).mockReset().mockResolvedValue(pairs);
+                vi.mocked(commitSignJobReseal).mockReset().mockResolvedValue(true);
+                if (at === 'prepare') vi.mocked(prepareSignJobReseal).mockImplementationOnce(async () => { end(); return pairs; });
+                else vi.mocked(commitSignJobReseal).mockImplementationOnce(async () => { end(); return true; });
+                step(() => { openChangePinModal(OLD); });
+                typeNew(NEW, NEW);
+                await save();
+                expect(securityState.lookupSecretKey, label).toBeNull();
+                expect(keyLog.filter((e) => e.step === 'remember'), label).toEqual([]);
+                expect(stored('zoew_security_pin_hash'), label).toBe(name === 'otherTab' ? 'pbkdf2:bb' : savedHash);
+                expect(stored(LOOKUP), label).toBe(snapshot[LOOKUP]);
+                expect(vi.mocked(commitSignJobReseal).mock.calls.map((c) => c[1]), label).toEqual(at === 'commit' ? [true, false] : []);
+                expect(modalIsOpen('changePinModal'), label).toBe(false);
+            }
+        }
+        scope.dispose();
+    });
+
+    it('Back · Escape · ចុចផ្ទៃខាងក្រៅ ពេលកំពុងប្តូរ ➜ មិនកាត់ពាក់កណ្តាល · ការប្តូរបញ្ចប់', async () => {
+        let openDuringSave: boolean | undefined;
+        vi.mocked(commitSignJobReseal).mockImplementationOnce(async () => {
+            dismissModal('changePinModal');
+            openDuringSave = modalIsOpen('changePinModal');
+            return true;
+        });
+        step(() => { openChangePinModal(OLD); });
+        typeNew(NEW, NEW);
+        await save();
+        expect(openDuringSave).toBe(true);
+        expect(stored('zoew_security_pin_hash')).toBe(await hashPin(NEW));
+        expect(securityState.lookupSecretKey).not.toBeNull();
+        expect(securityState.lookupSecretKey).not.toBe(oldKey);
+        expect(modalIsOpen('changePinModal')).toBe(false);
+        step(() => { openChangePinModal(NEW); });
+        step(() => { dismissModal('changePinModal'); });
+        expect(modalIsOpen('changePinModal')).toBe(false);
     });
 
     it('tab ផ្សេងប្តូរ PIN ➜ tab នេះបោះកូនសោក្នុងអង្គចងចាំចោល · hash ដដែល ➜ មិនប៉ះ', () => {

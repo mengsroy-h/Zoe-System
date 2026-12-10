@@ -83,26 +83,63 @@ export function refreshZtoTrashModeMark() {
     return markZtoTrashMode(mode);
 }
 
-export function openLookupApiConfigModal() {
-    viewState.lookupTestResult = '';
-    refreshZtoPalmLogin();
-    const cfg = getLookupApiConfig() || {};
+export const LOOKUP_MODES = ['zto', 'sheet', 'custom'] as const;
+
+export type LookupMode = (typeof LOOKUP_MODES)[number];
+
+export function lookupModeOf(cfg): LookupMode {
+    if (!cfg || !cfg.url) return 'zto';
+    if (lookupApiIsPalm(cfg)) return 'zto';
+    if (lookupApiIsAppsScript(cfg)) return 'sheet';
+    return 'custom';
+}
+
+function fillLookupFields(cfg) {
     const setVal = (id, val) => { setFieldValue(id, val || ''); };
-
     setFieldChecked('lookupApiEnabledCheckbox', !!cfg.enabled);
-
     setFieldChecked('lookupApiFastModeCheckbox', !!cfg.fastMode);
-
     setVal('lookupApiUrlInput', cfg.url);
     viewState.lookupUrlKeyNote = cfg.urlKeyEnc ? LOOKUP_URL_KEY_NOTE : '';
     setVal('lookupApiHeaderNameInput', cfg.headerName);
     setFieldValue('lookupApiHeaderValueInput', '');
+    setFieldValue('sheetApiKeyInput', '');
     viewState.lookupHeaderValuePlaceholder = cfg.headerValueEnc ? '•••••••• (មានរួច — ទុកទទេប្រសិនបើមិនចង់ប្តូរ)' : 'ឧ. Bearer xxxxx ឬ Secret Key';
+    viewState.sheetKeyPlaceholder = cfg.urlKeyEnc ? '•••••••• (មានរួច — ទុកទទេដើម្បីរក្សា)' : 'API_KEY ដែលដាក់ក្នុង Script Properties';
     setVal('lookupApiPhoneFieldInput', cfg.phoneField || 'phone');
     setVal('lookupApiCodFieldInput', cfg.codField || 'cod');
     setVal('lookupApiDodFieldInput', cfg.dodField || 'dod');
+}
 
+export function openLookupApiConfigModal() {
+    viewState.lookupTestResult = '';
+    refreshZtoPalmLogin();
+    const cfg = getLookupApiConfig() || {};
+    viewState.lookupMode = lookupModeOf(cfg);
+    fillLookupFields(cfg);
     openModalHelper('lookupApiConfigModal');
+}
+
+export function selectLookupMode(mode) {
+    if (LOOKUP_MODES.indexOf(mode) === -1 || viewState.lookupMode === mode) return;
+    viewState.lookupTestResult = '';
+    if (mode === 'sheet') {
+        const stored = getLookupApiConfig() || {};
+        const keep = lookupApiIsAppsScript(stored) ? stored : {};
+        fillLookupFields({ enabled: true, fastMode: false, url: keep.url, urlKeyEnc: keep.urlKeyEnc });
+    } else if (mode === 'zto' && !viewState.palmLoginBusy) {
+        fillLookupFields(getLookupApiConfig() || {});
+    } else if (mode === 'custom' && viewState.lookupMode === 'sheet') {
+        setFieldValue('sheetApiKeyInput', '');
+    }
+    viewState.lookupMode = mode;
+}
+
+export function lookupFormUrl() {
+    let url = fieldValue('lookupApiUrlInput').trim();
+    if (viewState.lookupMode !== 'sheet' || !url) return url;
+    if (!url.includes('{barcode}')) url += (url.includes('?') ? '&' : '?') + 'code={barcode}';
+    const key = fieldValue('sheetApiKeyInput').trim();
+    return key ? lookupUrlWithKey(lookupUrlSplitKey(url).url, key) : url;
 }
 
 export function storeLookupApiConfig(cfg) {
@@ -126,11 +163,13 @@ export async function saveLookupApiConfig() {
     const key = securityState.lookupSecretKey;
     const current = () => generation === lookupSaveGeneration && shopScope() === shop
         && firebaseState.authGeneration === authEpoch && securityState.lookupSecretKey === key;
-    let url = fieldValue('lookupApiUrlInput').trim();
+    let url = lookupFormUrl();
     let enabled = fieldChecked('lookupApiEnabledCheckbox');
 
     if (enabled && (!url || !url.includes('{barcode}'))) {
-        alert("URL ត្រូវតែមាន {barcode} ជាកន្លែងដាក់លេខបាកូដ! (ឧ. https://example.com/api?code={barcode})");
+        alert(viewState.lookupMode === 'sheet'
+            ? "សូមបិទភ្ជាប់ URL Web App របស់ Google Apps Script (…/exec) ជាមុនសិន!"
+            : "URL ត្រូវតែមាន {barcode} ជាកន្លែងដាក់លេខបាកូដ! (ឧ. https://example.com/api?code={barcode})");
         return;
     }
 
@@ -150,6 +189,10 @@ export async function saveLookupApiConfig() {
     let headerValueEnc = existingCfg.headerValueEnc || null;
     const appsScript = lookupApiIsAppsScript({ url });
     const typedKey = appsScript ? lookupUrlSplitKey(url) : { url, secret: '' };
+    if (viewState.lookupMode === 'sheet' && url) {
+        if (!appsScript) { alert('URL នេះមិនមែន Web App របស់ Google Apps Script ទេ (script.google.com/…/exec) — API ផ្សេង ➜ ជ្រើស «⚙️ API ផ្សេង»។'); return; }
+        if (!typedKey.secret && !(existingCfg.urlKeyEnc && lookupApiIsAppsScript(existingCfg))) { alert('សូមវាយ API_KEY (ដូចក្នុង Script Properties របស់ Apps Script)។'); return; }
+    }
     const secretParams = lookupUrlSecretParams(typedKey.url);
     if (secretParams.length) {
         alert('មិនអាចរក្សាទុកបានទេ! URL API មានឈ្មោះ query ដែលជាសោសម្ងាត់ (' + secretParams.join(' · ') + ') — Secret មិនត្រូវនៅក្នុង URL ទេ ➜ សូមដាក់វាក្នុង «ឈ្មោះ Header» និង «កូនសោ Header សម្ងាត់» (អ៊ិនគ្រីបក្រោម PIN)។ Google Apps Script ៖ ដាក់តែ key=… ក្នុង URL (អ៊ិនគ្រីបដោយស្វ័យប្រវត្តិ)។');
@@ -195,6 +238,7 @@ export async function saveLookupApiConfig() {
 
     if (!storeLookupApiConfig(cfg)) return;
     setFieldValue('lookupApiHeaderValueInput', '');
+    setFieldValue('sheetApiKeyInput', '');
     setFieldValue('lookupApiUrlInput', url);
     closeModal('lookupApiConfigModal');
     refreshShopBoundUi();
@@ -216,9 +260,9 @@ export async function testLookupApiConfig(btnEl?) {
     const key = securityState.lookupSecretKey;
     const current = () => generation === lookupTestGeneration && shopScope() === shop
         && firebaseState.authGeneration === authEpoch && securityState.lookupSecretKey === key;
-    let url = fieldValue('lookupApiUrlInput').trim();
+    let url = lookupFormUrl();
     if (!url || !url.includes('{barcode}')) {
-        alert("សូមបញ្ចូល URL ដែលមាន {barcode} ជាមុនសិន!");
+        alert(viewState.lookupMode === 'sheet' ? "សូមបិទភ្ជាប់ URL Web App របស់ Google Apps Script ជាមុនសិន!" : "សូមបញ្ចូល URL ដែលមាន {barcode} ជាមុនសិន!");
         return;
     }
 

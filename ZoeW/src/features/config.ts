@@ -1,13 +1,14 @@
 import { modalIsOpen } from '../core/modals';
-import { fieldValue, setFieldValue } from '../app/refs';
+import { fieldValue, focusField, setFieldValue } from '../app/refs';
 import { firebaseState, securityState } from '../core/state';
 import { viewState, type ConfigLinkSummary } from '../core/view-state';
 import { appLocalStore, safeStoreGet, safeStoreSet, safeStoreRemove } from '../core/storage';
-import { normalizeSetupLookup, decryptSetupLookup } from '../services/setup-lookup';
+import { normalizeSetupLookup, decryptSetupLookup, lookupSetupCodeText } from '../services/setup-lookup';
 import { lookupApiIsAppsScript } from './lookup-api';
 import { encryptLookupSecret } from '../services/crypto';
 import { sameShop, shopScope } from '../core/shop-scope';
 import { storeLookupApiConfig, refreshShopBoundUi } from './lookup-config';
+import { noteSetupLinkConnected } from './next-step';
 import { prefetchCustomerDataTableRowsIfConfigured } from './customer-table';
 import { cancelPendingLookupUnlock } from './auto-lookup';
 import { applyPinPromptText, requestPinBeforeConfig } from './pin';
@@ -24,6 +25,7 @@ export function checkPinAndOpenConfig(isFirstTime = false) {
     let savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
     if (!savedPin) {
         securityState.pinFlowGeneration++;
+        viewState.pinSetupError = '';
         openModalHelper('pinSetupModal');
     } else {
         requestPinBeforeConfig(null, 'config');
@@ -388,26 +390,40 @@ export function setupLinkSummary(parsed): ConfigLinkSummary {
     };
 }
 
-export function connectPendingSetupLink() {
+export const SETUP_CODE_MISSING_TEXT = 'សូមបញ្ចូលកូដ ១៦ តួ ដែលអ្នកលក់ផ្ញើដាច់ពី Link/QR';
+
+export const SETUP_CODE_SHAPE_TEXT = 'កូដត្រូវមាន ១៦ តួ (ឧ. 7K2M-9QXA-4F8T-WZ3H) — សូមពិនិត្យម្តងទៀត';
+
+export const SETUP_CODE_WRONG_TEXT = 'កូដមិនត្រឹមត្រូវ ឬ Link ត្រូវបានកែ — សូមពិនិត្យកូដ ឬសុំ Link ថ្មីពីអ្នកលក់';
+
+export function connectPendingSetupLink(event?) {
+    if (event && typeof event.preventDefault === 'function') event.preventDefault();
     const link = viewState.configPendingLink;
     if (!link || !link.payload || !modalIsOpen('configModal')) return false;
-    return connectSetupPayload(link.payload, 'Setup Link');
+    return connectSetupPayload(link.payload, 'Setup Link', link.lookupHost ? fieldValue('setupLookupCodeInput') : undefined);
 }
 
-export function connectSetupPayload(parsed, source) {
-    if (parsed && parsed.lookup) return connectLookupSetupPayload(parsed, source);
+function askSetupCode(parsed, codeError) {
+    viewState.configPendingLink = Object.assign(setupLinkSummary(parsed), { payload: parsed, codeError });
+    focusField('setupLookupCodeInput');
+    return false;
+}
+
+export function connectSetupPayload(parsed, source, code?) {
+    if (parsed && parsed.lookup) return connectLookupSetupPayload(parsed, source, code);
     viewState.configPendingLink = null;
     applySetupPayload(parsed);
     if (!saveFirebaseConfig()) {
         viewState.configManual = true;
         return false;
     }
+    noteSetupLinkConnected();
     const host = setupLinkSummary(parsed).host;
     showToast('✅ ' + source + ' ត្រឹមត្រូវ ➜ បានរក្សាទុក Config' + (host ? ' ៖ ' + host : ''));
     return true;
 }
 
-export async function connectLookupSetupPayload(parsed, source) {
+export async function connectLookupSetupPayload(parsed, source, typedCode?) {
     if (!modalIsOpen('configModal') || !securityState.lookupSecretKey) return false;
     const previousLink = viewState.configPendingLink;
     if (previousLink && previousLink.busy) return false;
@@ -429,18 +445,28 @@ export async function connectLookupSetupPayload(parsed, source) {
         showToast('❌ Setup Link មិនត្រឹមត្រូវទេ!');
         return false;
     }
+    if (typeof typedCode !== 'string') {
+        askSetupCode(parsed, '');
+        showToast('ℹ️ Link នេះភ្ជាប់ API ស្វែងរកផង — សូមបញ្ចូលកូដ ១៦ តួពីអ្នកលក់ ហើយចុច «✅ ភ្ជាប់»');
+        return false;
+    }
+    if (!typedCode.trim()) return askSetupCode(parsed, SETUP_CODE_MISSING_TEXT);
+    if (!lookupSetupCodeText(typedCode)) return askSetupCode(parsed, SETUP_CODE_SHAPE_TEXT);
     const owner = Object.assign(setupLinkSummary(parsed), { payload: parsed, busy: true });
     viewState.configPendingLink = owner;
     const pinKey = securityState.lookupSecretKey;
     const authEpoch = firebaseState.authGeneration;
     const current = () => securityState.lookupSecretKey === pinKey && firebaseState.authGeneration === authEpoch && viewState.configPendingLink === owner && modalIsOpen('configModal');
-    let code = '';
+    let code = typedCode;
     let secret = '';
+    let wrongCode = false;
     try {
-        code = prompt('បញ្ចូលកូដ ១៦ តួ (ឧ. 7K2M-9QXA-4F8T-WZ3H) ដែលអ្នកលក់ប្រាប់ដាច់ដោយឡែកពី Link/QR៖', '') || '';
-        if (!code) return false;
-        if (!current()) return false;
-        secret = await decryptSetupLookup(lookup, code);
+        try {
+            secret = await decryptSetupLookup(lookup, code);
+        } catch (e) {
+            wrongCode = true;
+            throw e;
+        }
         code = '';
         if (!current()) return false;
         const keyInUrl = lookup.secretParam === 'key';
@@ -469,6 +495,7 @@ export async function connectLookupSetupPayload(parsed, source) {
         }
         const oldLookup = safeStoreGet(appLocalStore, 'zoew_lookup_api_config');
         if (!storeLookupApiConfig(cfg)) return false;
+        setFieldValue('setupLookupCodeInput', '');
         if (backend) {
             applySetupPayload(parsed);
             if (!saveFirebaseConfig()) {
@@ -476,6 +503,7 @@ export async function connectLookupSetupPayload(parsed, source) {
                 else safeStoreSet(appLocalStore, 'zoew_lookup_api_config', oldLookup);
                 return false;
             }
+            noteSetupLinkConnected();
         } else {
             viewState.configPendingLink = null;
             setFieldValue('setupLinkInput', '');
@@ -487,7 +515,8 @@ export async function connectLookupSetupPayload(parsed, source) {
         if (cfg.headerName && lookupApiIsAppsScript(cfg)) showToast('ℹ️ Google Apps Script មិនទទួល Header ទេ។ Header នេះមិនត្រូវផ្ញើ។');
         return true;
     } catch (e) {
-        if (current()) showToast('❌ កូដមិនត្រឹមត្រូវ ឬ Link ត្រូវបានកែ។ គ្មានការរក្សាទុក។');
+        if (current() && wrongCode) askSetupCode(parsed, SETUP_CODE_WRONG_TEXT);
+        else if (current()) showToast('❌ រក្សាទុក API ស្វែងរកមិនបាន។ គ្មានការរក្សាទុក។');
         return false;
     } finally {
         code = '';
@@ -540,6 +569,8 @@ export function cancelPinSetupFlow() {
     securityState.pinFlowGeneration++;
     securityState.pinTargetAction = null;
     setFieldValue('newSecurityPinInput', '');
+    setFieldValue('confirmSecurityPinInput', '');
+    viewState.pinSetupError = '';
     closeModal('pinSetupModal');
 }
 

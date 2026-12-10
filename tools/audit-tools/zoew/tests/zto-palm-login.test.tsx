@@ -465,16 +465,19 @@ describe('សារ Login Palm ប្រាប់មូលហេតុពិត 
         const typed = 'typed-proxy-key-0123456789\u200b';
         vi.stubGlobal('fetch', vi.fn(async () => response({ error: 'Invalid proxy key' }, 401)));
         credentials();
-        setFieldValue('lookupApiHeaderValueInput', typed);
+        setFieldValue('ztoPalmProxyKeyInput', typed);
         await act(async () => { await submitZtoPalmLogin(); });
         let text = viewState.palmLoginStatus;
         expect(text).toContain('សោភ្ជាប់ ZoeW មិនត្រឹមត្រូវ');
-        expect(text).toContain('ប្រអប់ Secret');
+        expect(text).toContain('សោដែលទើបវាយ');
+        expect(text).toContain('ពីអ្នកលក់');
+        expect(text).not.toContain('Netlify');
+        expect(viewState.palmProxyKeyOpen).toBe(true);
         expect(text).toContain(typed.length + ' តួ');
         expect(text).toContain(await fingerprint(typed));
         expect(text).toContain('មើលមិនឃើញ');
         expect(text).not.toContain('typed-proxy-key');
-        setFieldValue('lookupApiHeaderValueInput', '');
+        setFieldValue('ztoPalmProxyKeyInput', '');
         for (const run of [async () => { credentials(); await submitZtoPalmLogin(); }, () => connectSharedZtoPalm()]) {
             await act(async () => { await run(); });
             text = viewState.palmLoginStatus;
@@ -519,7 +522,7 @@ describe('App Lock ↔ Login Palm (ម្ចាស់គម្រោង ៖ «�
     }
     async function login(typed = '') {
         credentials();
-        setFieldValue('lookupApiHeaderValueInput', typed);
+        setFieldValue('ztoPalmProxyKeyInput', typed);
         await act(async () => { await submitZtoPalmLogin(); });
     }
     beforeEach(async () => {
@@ -559,7 +562,8 @@ describe('App Lock ↔ Login Palm (ម្ចាស់គម្រោង ៖ «�
         await reloadLockedThenUnlock('246802');
         await login();
         expect(fetch).not.toHaveBeenCalled();
-        expect(viewState.palmLoginStatus).toContain('ប្រអប់ Secret');
+        expect(viewState.palmLoginStatus).toContain('🔑 សោភ្ជាប់ ZoeW');
+        expect(viewState.palmProxyKeyOpen).toBe(true);
         await login(PROXY_KEY);
         expect(sentKeys()).toEqual([PROXY_KEY]);
     });

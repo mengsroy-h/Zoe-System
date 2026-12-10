@@ -8,6 +8,7 @@ import { updateAuthButton } from './auth';
 import { prefetchCustomerDataTableRowsIfConfigured } from './customer-table';
 import { captureAuthDatabaseGuard } from './exchange-rate';
 import { refreshShopBoundUi } from './lookup-config';
+import { offerNextStepAfterLogin } from './next-step';
 import { requestPinBeforeConfig } from './pin';
 import { armSessionExpiryCheck } from './session';
 import { dbListenersBelongToSession, initDatabaseListeners } from '../services/db-listeners';
@@ -322,5 +323,6 @@ export async function proceedAfterLogin(user, myAuthGeneration) {
     resumeInterruptedCleanups();
     prefetchCustomerDataTableRowsIfConfigured();
     safeFocusScanner();
+    offerNextStepAfterLogin();
     return true;
 }

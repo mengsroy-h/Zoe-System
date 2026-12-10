@@ -23,7 +23,7 @@ import { ActivationModal } from '../../../../ZoeW/src/app/components/modals/Acti
 import { LogoutConfirmModal } from '../../../../ZoeW/src/app/components/modals/LogoutConfirmModal';
 import { byId, mount, step, unmount } from './native/react-harness';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
-const fields = ['securityPinInput', 'newSecurityPinInput'] as const;
+const fields = ['securityPinInput', 'newSecurityPinInput', 'confirmSecurityPinInput'] as const;
 beforeEach(() => {
     vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear();
     configureFixtureBackend('enrollment-fixture');
@@ -65,6 +65,7 @@ it.each([false, true])('បោះបង់ PIN មិនបើកប្រអប
     expect(modalIsOpen('activationModal')).toBe(false);
     step(openSeatEnrollment);
     setFieldValue(setup ? 'newSecurityPinInput' : 'securityPinInput', '482915');
+    if (setup) setFieldValue('confirmSecurityPinInput', '482915');
     await (setup ? saveNewSecurityPin() : verifySecurityPin());
     expect(modalIsOpen('activationModal')).toBe(true);
 });

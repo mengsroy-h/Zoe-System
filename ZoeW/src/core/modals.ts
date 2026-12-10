@@ -38,6 +38,7 @@ export const MODAL_IDS = [
     'locationWarningModal',
     'batchScanModal',
     'scanQueueModal',
+    'nextStepModal',
 ] as const;
 
 export type ModalId = (typeof MODAL_IDS)[number];

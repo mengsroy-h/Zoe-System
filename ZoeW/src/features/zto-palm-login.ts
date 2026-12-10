@@ -32,10 +32,10 @@ export const PALM_CONFIG_FIELDS = ['palmTokenEnc', 'palmExpiresAt', 'palmAccount
 const PALM_LOGIN_MESSAGES = {
     ZTO_PALM_LOGIN_REJECTED: 'Server ទទួលសោភ្ជាប់ ZoeW រួច តែ ZTO បដិសេធការចូល — គណនី ឬពាក្យសម្ងាត់ ZTO មិនត្រឹមត្រូវ ឬគណនីមិនមានសិទ្ធិ។',
     ZTO_PALM_VERIFICATION_REQUIRED: 'ZTO ស្នើការផ្ទៀងផ្ទាត់បន្ថែម។ សូមផ្ទៀងផ្ទាត់តាមកម្មវិធី ZTO ផ្លូវការ។',
-    ZTO_PALM_NOT_CONFIGURED: 'Server មិនទាន់បានកំណត់ការភ្ជាប់ ZTO។',
+    ZTO_PALM_NOT_CONFIGURED: 'Server មិនទាន់បានកំណត់ការភ្ជាប់ ZTO — សូមប្រាប់អ្នកលក់។',
     ZTO_PALM_COUNTRY_UNSUPPORTED: 'Lookup នេះគាំទ្រគណនី ZTO កម្ពុជា (KH)។',
-    ZTO_PROXY_NOT_CONFIGURED: 'Server មិនទាន់បានកំណត់សោភ្ជាប់ ZoeW។',
-    ZTO_CONFIG_INVALID: 'Config ZTO នៅ Netlify មិនត្រឹមត្រូវ។',
+    ZTO_PROXY_NOT_CONFIGURED: 'Server មិនទាន់បានកំណត់សោភ្ជាប់ ZoeW — សូមប្រាប់អ្នកលក់។',
+    ZTO_CONFIG_INVALID: 'ការកំណត់ ZTO លើ Server មិនត្រឹមត្រូវ — សូមប្រាប់អ្នកលក់។',
     ZTO_IDENTITY_REQUIRED: 'Server ត្រូវការគណនី ZoeW ដែលកំពុងចូល — សូមចាកចេញ ហើយចូលគណនីម្តងទៀត។',
     ZTO_IDENTITY_UNAVAILABLE: 'ផ្ទៀងផ្ទាត់គណនី ZoeW ជាមួយ Server មិនបាន — សូមសាកម្ដងទៀត។',
     ZTO_RATE_LIMITED: 'ZTO កំណត់ល្បឿន — សូមរង់ចាំបន្តិច ហើយសាកម្ដងទៀត។',
@@ -51,7 +51,7 @@ async function proxyKeyEvidence(sent) {
         const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sent.key)));
         print = Array.from(bytes.slice(0, 4), (b) => b.toString(16).padStart(2, '0')).join('');
     } catch (_) {}
-    return (sent.typed ? 'សោពីប្រអប់ Secret' : 'សោដែលរក្សាទុកក្នុងទូរស័ព្ទ') + ' · ' + sent.key.length + ' តួ · ស្នាមម្រាម ' + print
+    return (sent.typed ? 'សោដែលទើបវាយ' : 'សោដែលរក្សាទុកក្នុងទូរស័ព្ទ') + ' · ' + sent.key.length + ' តួ · ស្នាមម្រាម ' + print
         + (/[^\x21-\x7e]/.test(sent.key) ? ' · មានតួអក្សរមើលមិនឃើញ ឬដកឃ្លា' : '');
 }
 
@@ -63,7 +63,8 @@ async function palmLoginFailureText(body, status, sent?) {
     if (!text && status === 401) {
         const evidence = await proxyKeyEvidence(sent);
         text = 'សោភ្ជាប់ ZoeW មិនត្រឹមត្រូវ — Server មិនស្គាល់សោដែលផ្ញើ' + (evidence ? ' (' + evidence + ')' : '')
-            + '។ សូមចម្លងសោភ្ជាប់ ZoeW ពីការកំណត់ Netlify ទៅប្រអប់ Secret ម្ដងទៀត។';
+            + '។ ' + PALM_PROXY_KEY_ASK;
+        viewState.palmProxyKeyOpen = true;
     }
     if (!text) text = 'ភ្ជាប់ ZTO មិនបាន (HTTP ' + status + ')។ សូមសាកម្ដងទៀត។';
     return reason ? text + ' (' + reason + ')' : text;
@@ -76,9 +77,12 @@ function palmAccountOf(account) {
     };
 }
 
+export const PALM_PROXY_KEY_ASK = 'សូមសុំ «សោភ្ជាប់ ZoeW» ពីអ្នកលក់ ហើយវាយក្នុងប្រអប់ «🔑 សោភ្ជាប់ ZoeW» (ឬបើក Link/QR ពីអ្នកលក់)។';
+
 export function cancelZtoPalmLogin() {
     editGeneration++;
     setFieldValue('ztoPalmPasswordInput', '');
+    setFieldValue('ztoPalmProxyKeyInput', '');
     viewState.palmLoginBusy = false;
 }
 
@@ -100,6 +104,7 @@ export function refreshZtoPalmLogin() {
             ? '✅ ប្រើ Login ZTO របស់ហាង (ទុកលើ Server) · សាខា ' + palmSiteText(cfg.palmAccount)
             : '✅ បានភ្ជាប់ ZTO · សាខា ' + palmSiteText(cfg.palmAccount);
     setFieldValue('ztoPalmUsernameInput', '');
+    viewState.palmProxyKeyOpen = !(cfg && String(cfg.headerName || '').toLowerCase() === 'x-zoe-proxy-key' && cfg.headerValueEnc);
 }
 
 function palmConfigFor(url, headerValueEnc, account, shop, extra) {
@@ -118,6 +123,8 @@ function applyPalmConfig(next) {
     setFieldValue('lookupApiUrlInput', next.url);
     setFieldValue('lookupApiHeaderNameInput', next.headerName);
     setFieldValue('lookupApiHeaderValueInput', '');
+    setFieldValue('ztoPalmProxyKeyInput', '');
+    viewState.palmProxyKeyOpen = false;
     for (const [field, value] of [['lookupApiPhoneFieldInput', 'phone'], ['lookupApiCodFieldInput', 'cod'], ['lookupApiDodFieldInput', 'dod']] as const) setFieldValue(field, value);
     viewState.lookupHeaderValuePlaceholder = '•••••••• (មានរួច — ទុកទទេដើម្បីរក្សា)';
     viewState.palmLoginConnected = true;
@@ -153,7 +160,7 @@ function palmEditSession() {
 }
 
 async function palmProxyKey(cfg) {
-    const typedKey = fieldValue('lookupApiHeaderValueInput').trim();
+    const typedKey = fieldValue('ztoPalmProxyKeyInput').trim() || fieldValue('lookupApiHeaderValueInput').trim();
     if (typedKey) return { key: typedKey, typed: true };
     if (!cfg || String(cfg.headerName || '').toLowerCase() !== 'x-zoe-proxy-key') return { key: '', typed: false };
     return { key: cfg.headerValueEnc ? await decryptLookupSecret(cfg.headerValueEnc) : '', typed: false };
@@ -189,7 +196,7 @@ export async function submitZtoPalmLogin(event?: Event) {
         const { base, sent, identityHeaders } = await palmRequestCredentials(cfg);
         const proxyKey = sent.key;
         if (!current()) return dropped();
-        if (!proxyKey) { viewState.palmLoginStatus = 'សូមបញ្ចូលសោភ្ជាប់ ZoeW ក្នុងប្រអប់ Secret ខាងក្រោម។'; return; }
+        if (!proxyKey) { viewState.palmLoginStatus = PALM_PROXY_KEY_ASK; viewState.palmProxyKeyOpen = true; return; }
         let deviceSn = safeStoreGet(appLocalStore, 'zoew_palm_device_id');
         if (!deviceSn || !/^[A-Za-z0-9-]{8,80}$/.test(deviceSn)) {
             deviceSn = 'zoew-' + crypto.randomUUID();
@@ -257,7 +264,7 @@ export async function connectSharedZtoPalm() {
         const { base, sent, identityHeaders } = await palmRequestCredentials(cfg);
         const proxyKey = sent.key;
         if (!current()) return;
-        if (!proxyKey) { viewState.palmLoginStatus = 'សូមបញ្ចូលសោភ្ជាប់ ZoeW ក្នុងប្រអប់ Secret ខាងក្រោម។'; return; }
+        if (!proxyKey) { viewState.palmLoginStatus = PALM_PROXY_KEY_ASK; viewState.palmProxyKeyOpen = true; return; }
         base.search = '?palm=status';
         const headers = { ...identityHeaders, 'X-Zoe-Proxy-Key': proxyKey };
         if (!current()) return;

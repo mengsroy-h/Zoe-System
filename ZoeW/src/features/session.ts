@@ -270,6 +270,7 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
         'modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput',
         'manualDateInput', 'manualCodChangeInput', 'manualDodChangeInput', 'manualCountChangeInput',
         'editModalBarcodeText', 'lookupApiHeaderValueInput', 'ztoPalmUsernameInput', 'ztoPalmPasswordInput',
+        'confirmSecurityPinInput', 'ztoPalmProxyKeyInput', 'sheetApiKeyInput', 'setupLookupCodeInput',
         'modalBarcodeText', 'pdfExportPrintArea', 'phoneSuggestBox',
         'deletedTableBody', 'deletedSearchInput', 'trashSummaryBox',
         'dailyStatsContainer', 'collectedStatsContainer',

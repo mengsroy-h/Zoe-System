@@ -15,6 +15,8 @@ export const BIOMETRIC_STORAGE_KEY = 'zoew_biometric_unlock_v1';
 
 export const APP_LOCK_SESSION_KEY = 'zoew_app_unlocked';
 
+export const NEXT_STEP_SESSION_KEY = 'zoew_next_step_v1';
+
 export const APP_LOCK_PREF_KEY = 'zoew_app_lock_v1';
 
 export const REMEMBER_PASSWORD_PREF_KEY = 'zoew_remember_password_v1';

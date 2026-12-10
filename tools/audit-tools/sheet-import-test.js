@@ -367,7 +367,8 @@ async function withTimeout(promise, ms, label) {
             check(!(await shown('sheetImportModal')), '⛔ ប្រអប់នាំចូល **មិនបើក** មុនវាយ PIN');
 
             await page.fill('#newSecurityPinInput', '123456', { timeout: 6000 });
-            await page.click('[data-act="saveNewSecurityPin"]', { timeout: 6000 });
+            await page.fill('#confirmSecurityPinInput', '123456', { timeout: 6000 });
+            await page.click('#pinSetupSaveBtn', { timeout: 6000 });
             await page.waitForTimeout(1200);
             check(await shown('sheetImportModal'), 'PIN ត្រឹមត្រូវ ➜ ប្រអប់នាំចូលបើក');
             check(await shown('siConfigForm'), 'មិនទាន់មានការតភ្ជាប់ ➜ បង្ហាញទម្រង់ជំហាន ១');

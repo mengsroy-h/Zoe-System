@@ -124,6 +124,7 @@ export function requestPinBeforeConfig(targetAction, promptKey) {
     applyPinPromptText(promptKey);
     let savedPin = safeStoreGet(appLocalStore, 'zoew_security_pin_hash');
     if (!savedPin) {
+        viewState.pinSetupError = '';
         openModalHelper('pinSetupModal');
     } else {
         setFieldValue('securityPinInput', '');
@@ -140,19 +141,39 @@ export function capturePinFlow(modalId = 'pinModal') {
     return () => generation === securityState.pinFlowGeneration && action === securityState.pinTargetAction && modalIsOpen(modalId);
 }
 
-export async function saveNewSecurityPin() {
+export const PIN_MIN_LENGTH = 6;
+
+function pinSetupProblem(text, field) {
+    viewState.pinSetupError = text;
+    focusField(field);
+}
+
+export async function saveNewSecurityPin(event?) {
+    if (event && typeof event.preventDefault === 'function') event.preventDefault();
     if (securityState.isVerifyingPin) return;
     const isCurrent = capturePinFlow('pinSetupModal');
     if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash')) return;
     let pinVal = fieldValue('newSecurityPinInput').trim();
+    const confirmVal = fieldValue('confirmSecurityPinInput').trim();
     if (!pinVal) {
-        alert("សូមបញ្ចូលលេខ PIN ឱ្យបានត្រឹមត្រូវ!");
+        pinSetupProblem('សូមវាយ PIN ថ្មី (យ៉ាងតិច ៦ ខ្ទង់)', 'newSecurityPinInput');
         return;
     }
-    if (pinVal.length < 6) {
-        alert("Security PIN ត្រូវមានយ៉ាងតិច ៦ តួអក្សរ ដើម្បីសុវត្ថិភាព!");
+    if (pinVal.length < PIN_MIN_LENGTH) {
+        pinSetupProblem('PIN ត្រូវមានយ៉ាងតិច ៦ ខ្ទង់ ដើម្បីសុវត្ថិភាព', 'newSecurityPinInput');
         return;
     }
+    if (!confirmVal) {
+        viewState.pinSetupError = '';
+        focusField('confirmSecurityPinInput');
+        return;
+    }
+    if (confirmVal !== pinVal) {
+        setFieldValue('confirmSecurityPinInput', '');
+        pinSetupProblem('PIN ទាំង ២ មិនដូចគ្នា — សូមវាយ PIN ដដែលម្តងទៀត', 'confirmSecurityPinInput');
+        return;
+    }
+    viewState.pinSetupError = '';
     securityState.isVerifyingPin = true;
     try {
         const pinHash = await hashPin(pinVal);
@@ -169,7 +190,10 @@ export async function saveNewSecurityPin() {
         return;
     } finally {
         securityState.isVerifyingPin = false;
-        if (isCurrent()) setFieldValue('newSecurityPinInput', '');
+        if (isCurrent()) {
+            setFieldValue('newSecurityPinInput', '');
+            setFieldValue('confirmSecurityPinInput', '');
+        }
     }
     closeModal('pinSetupModal');
     clearBiometricRecord();

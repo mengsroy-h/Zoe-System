@@ -6,7 +6,8 @@ import { webcrypto } from 'node:crypto';
 import { parse } from 'acorn';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeSetupLookup, decryptSetupLookup } from '../../../../ZoeW/src/services/setup-lookup';
-import { applySetupLinkFromUrl, connectSetupPayload, decodeSetupPayload } from '../../../../ZoeW/src/features/config';
+import { applySetupLinkFromUrl, applySetupLinkText, connectSetupPayload, decodeSetupPayload, SETUP_CODE_MISSING_TEXT, SETUP_CODE_SHAPE_TEXT, SETUP_CODE_WRONG_TEXT } from '../../../../ZoeW/src/features/config';
+import { clearPendingInvite, hasPendingInvite } from '../../../../ZoeW/src/features/account';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { securityState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
@@ -133,8 +134,7 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
         expect(payload.lookup.fastMode).toBe(true);
         const code = h.element('setupLookupCodeOutput').textContent.match(CODE_RE)[0];
         expect(await decryptSetupLookup(payload.lookup, code)).toBe('seller-private-header');
-        vi.mocked(prompt).mockReturnValue(code);
-        expect(await connectSetupPayload(payload, 'Setup Link')).toBe(true);
+        expect(await connectSetupPayload(payload, 'Setup Link', code)).toBe(true);
         const config = JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!);
         expect(config.url).toBe(payload.lookup.url);
         expect(config.fastMode).toBe(true);
@@ -188,8 +188,7 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
         await expect(decryptSetupLookup({ ...payload.lookup, secretParam: undefined }, code)).rejects.toThrow();
         const { secretParam: _secretParam, ...older } = payload.lookup;
         await expect(decryptSetupLookup(older, code)).rejects.toThrow();
-        vi.mocked(prompt).mockReturnValue(code);
-        expect(await connectSetupPayload(payload, 'Setup Link')).toBe(true);
+        expect(await connectSetupPayload(payload, 'Setup Link', code)).toBe(true);
         const config = JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!);
         expect(config.url).toBe('https://script.google.com/macros/s/AKfyX/exec?code={barcode}&mode=1');
         expect(JSON.stringify(config)).not.toMatch(/SHEET|KEY-9/);
@@ -599,7 +598,7 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
     it('ចុចភ្ជាប់ ➜ encrypt ក្នុងម៉ាស៊ីន និងចងហាង · គ្មានកូដ/Key ធម្មតាក្នុង storage', async () => {
         const lookup = await sealed();
         expect(appLocalStore.getItem('zoew_lookup_api_config')).toBeNull();
-        expect(await connectSetupPayload({ lookup }, 'Setup Link')).toBe(true);
+        expect(await connectSetupPayload({ lookup }, 'Setup Link', CODE)).toBe(true);
         const config = JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!);
         expect(config.shop).toBe('https://shop.firebaseio.com');
         expect(config.headerValueEnc).toBeTruthy();
@@ -610,7 +609,7 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
         const lookup = await sealed();
         for (const backend of [{ apiKey: 'k2', databaseURL: 'https://new.firebaseio.com' }, { supabaseUrl: 'https://new.supabase.co', supabaseKey: 'sb_publishable_' + 'k'.repeat(24) }]) {
             uiState.modalDisplay = { configModal: 'flex' };
-            expect(await connectSetupPayload({ ...backend, lookup }, 'Setup Link')).toBe(true);
+            expect(await connectSetupPayload({ ...backend, lookup }, 'Setup Link', CODE)).toBe(true);
             const saved = JSON.parse(appLocalStore.getItem('zoew_firebase_config')!);
             expect(saved).toEqual(backend);
             const api = JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!);
@@ -637,7 +636,7 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
         const lookup = await sealed();
         firebaseState.auth = { app: { options: { supabaseUrl: 'https://old.supabase.co' } }, _account: { tenant_id: 'old' } } as any;
         firebaseState.fb = { tenantScope: (user: any) => user._account.tenant_id } as any;
-        expect(await connectSetupPayload({ supabaseUrl: 'https://new.supabase.co', supabaseKey: 'sb_publishable_' + 'k'.repeat(24), lookup }, 'Setup Link')).toBe(true);
+        expect(await connectSetupPayload({ supabaseUrl: 'https://new.supabase.co', supabaseKey: 'sb_publishable_' + 'k'.repeat(24), lookup }, 'Setup Link', CODE)).toBe(true);
         expect(JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!).shop).toBeUndefined();
         firebaseState.auth = { app: { options: { supabaseUrl: 'https://new.supabase.co' } }, _account: { tenant_id: 'new' } } as any;
         const { getLookupApiConfig } = await import('../../../../ZoeW/src/features/lookup-config');
@@ -650,7 +649,7 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
         firebaseState.auth = { app: { options: { supabaseUrl: 'https://new.supabase.co' } }, _account: { tenant_id: 'old' } } as any;
         firebaseState.fb = { tenantScope: (user: any) => user._account.tenant_id } as any;
         firebaseState.isInitializingFirebase = true;
-        expect(await connectSetupPayload({ supabaseUrl: 'https://new.supabase.co', supabaseKey: 'sb_publishable_' + 'k'.repeat(24), lookup }, 'Setup Link')).toBe(true);
+        expect(await connectSetupPayload({ supabaseUrl: 'https://new.supabase.co', supabaseKey: 'sb_publishable_' + 'k'.repeat(24), lookup }, 'Setup Link', CODE)).toBe(true);
         expect(JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!).shop).toBeUndefined();
         firebaseState.isInitializingFirebase = false;
         firebaseState.auth._account.tenant_id = 'new';
@@ -659,8 +658,8 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
     });
     it('ចុចស្ទួន និងបិទ/បើក modal កណ្ដាល crypto ➜ ការឆ្លើយចាស់មិនសរសេរ', async () => {
         const lookup = await sealed();
-        const task = connectSetupPayload({ lookup }, 'Setup Link');
-        expect(await connectSetupPayload({ lookup }, 'Setup Link')).toBe(false);
+        const task = connectSetupPayload({ lookup }, 'Setup Link', CODE);
+        expect(await connectSetupPayload({ lookup }, 'Setup Link', CODE)).toBe(false);
         uiState.modalDisplay = {};
         viewState.configPendingLink = null;
         uiState.modalDisplay = { configModal: 'flex' };
@@ -670,16 +669,15 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
     it('កូដខុស និងបោះបង់ ➜ backend និង Lookup នៅដដែល', async () => {
         const lookup = await sealed();
         const before = appLocalStore.getItem('zoew_firebase_config');
-        for (const code of ['999999', null]) {
-            vi.mocked(prompt).mockReturnValue(code);
-            expect(await connectSetupPayload({ apiKey: 'k2', databaseURL: 'https://other.firebaseio.com', lookup }, 'Setup Link')).toBe(false);
+        for (const code of ['7K20-1QXA-4F8T-WZ3J', '999999', '']) {
+            expect(await connectSetupPayload({ apiKey: 'k2', databaseURL: 'https://other.firebaseio.com', lookup }, 'Setup Link', code)).toBe(false);
             expect(appLocalStore.getItem('zoew_firebase_config')).toBe(before);
             expect(appLocalStore.getItem('zoew_lookup_api_config')).toBeNull();
         }
     });
     it('Logout កណ្ដាល crypto ➜ គ្មានការរក្សាទុកយឺត', async () => {
         const lookup = await sealed();
-        const pending = connectSetupPayload({ lookup }, 'Setup Link');
+        const pending = connectSetupPayload({ lookup }, 'Setup Link', CODE);
         securityState.lookupSecretKey = null;
         viewState.configPendingLink = null;
         firebaseState.authGeneration++;
@@ -690,9 +688,9 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
     it('គ្មាន PIN និង configModal បិទ ➜ មិនប្រើ Link', async () => {
         const lookup = await sealed();
         securityState.lookupSecretKey = null;
-        expect(await connectSetupPayload({ lookup }, 'Setup Link')).toBe(false);
+        expect(await connectSetupPayload({ lookup }, 'Setup Link', CODE)).toBe(false);
         uiState.modalDisplay = {};
-        expect(await connectSetupPayload({ lookup }, 'Setup Link')).toBe(false);
+        expect(await connectSetupPayload({ lookup }, 'Setup Link', CODE)).toBe(false);
     });
 });
 
@@ -705,7 +703,7 @@ describe('Deep audit ៖ Link Lookup ចងហាង Supabase ជាក់លា
 
     it('combined Link ➜ កត់ហាងគោលដៅ មុនចូលគណនី · ហាងផ្សេងមិនអាចយកទៅប្រើ', async () => {
         const lookup = await targeted();
-        expect(await connectSetupPayload({ supabaseUrl: url, supabaseKey: 'sb_publishable_' + 'k'.repeat(24), lookup }, 'Setup Link')).toBe(true);
+        expect(await connectSetupPayload({ supabaseUrl: url, supabaseKey: 'sb_publishable_' + 'k'.repeat(24), lookup }, 'Setup Link', CODE)).toBe(true);
         expect(JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!).shop).toBe(target);
         firebaseState.fb = { tenantScope: () => '22222222-2222-4222-8222-222222222222' } as any;
         firebaseState.auth = { app: { options: { supabaseUrl: url } } } as any;
@@ -723,7 +721,7 @@ describe('Deep audit ៖ Link Lookup ចងហាង Supabase ជាក់លា
     });
 
     it('target Project មិនដូច backend ➜ គ្មានការរក្សាទុក', async () => {
-        expect(await connectSetupPayload({ supabaseUrl: 'https://other.supabase.co', supabaseKey: 'sb_publishable_' + 'k'.repeat(24), lookup: await targeted() }, 'Setup Link')).toBe(false);
+        expect(await connectSetupPayload({ supabaseUrl: 'https://other.supabase.co', supabaseKey: 'sb_publishable_' + 'k'.repeat(24), lookup: await targeted() }, 'Setup Link', CODE)).toBe(false);
         expect(appLocalStore.getItem('zoew_lookup_api_config')).toBeNull();
     });
 });
@@ -768,3 +766,82 @@ describe('ZoeKeyGen ៖ ជ្រើសហាង Supabase ពិតពីបញ�
         expect(h.ctx.lastGeneratedSetupLink).toBe('');
     });
 });
+
+describe('កូដ ១៦ តួក្នុងកាត Link (មិនមែនប្រអប់ prompt របស់ browser)', () => {
+    const link = (payload: any) => 'https://zoew.example/#setup=' + encodeURIComponent(encoded(payload));
+    const codeInput = () => byId('setupLookupCodeInput') as HTMLInputElement;
+    const press = () => step(() => (byId('configLinkConnectBtn') as HTMLButtonElement).click());
+    const lookupStored = () => appLocalStore.getItem('zoew_lookup_api_config');
+
+    it('បិទភ្ជាប់ Link API ➜ កាតមានវាលកូដ · គ្មាន prompt · គ្មានអ្វីរក្សាទុកមុនវាយកូដ', async () => {
+        const lookup = await sealed();
+        step(() => { applySetupLinkText(link({ lookup })); });
+        await vi.waitFor(() => expect(viewState.configPendingLink?.lookupHost).toBe('api.example.com'));
+        step(() => {});
+        expect(codeInput().value).toBe('');
+        expect(byId('configLinkCard').textContent).toContain('កូដ ១៦ តួ');
+        expect(prompt).not.toHaveBeenCalled();
+        expect(lookupStored()).toBeNull();
+    });
+
+    it('ចុច ✅ ដោយគ្មានកូដ · កូដខុសទម្រង់ · កូដខុស ➜ សារក្នុងកាត · កាតនៅ · គ្មានការរក្សាទុក', async () => {
+        const lookup = await sealed();
+        step(() => { applySetupLinkText(link({ lookup })); });
+        await vi.waitFor(() => expect(viewState.configPendingLink?.payload).toBeTruthy());
+        step(() => {});
+        press();
+        await vi.waitFor(() => expect(viewState.configPendingLink?.codeError).toBe(SETUP_CODE_MISSING_TEXT));
+        step(() => {});
+        expect(byId('configLinkCodeError').textContent).toContain(SETUP_CODE_MISSING_TEXT);
+        codeInput().value = '1234';
+        press();
+        await vi.waitFor(() => expect(viewState.configPendingLink?.codeError).toBe(SETUP_CODE_SHAPE_TEXT));
+        codeInput().value = '7K20-1QXA-4F8T-WZ3J';
+        press();
+        await vi.waitFor(() => expect(viewState.configPendingLink?.codeError).toBe(SETUP_CODE_WRONG_TEXT), { timeout: 5000 });
+        step(() => {});
+        expect(byId('configLinkCodeError').textContent).toContain(SETUP_CODE_WRONG_TEXT);
+        expect(lookupStored()).toBeNull();
+        expect(prompt).not.toHaveBeenCalled();
+    });
+
+    it('វាយកូដអក្សរតូច និងដកឃ្លា ➜ ✅ ភ្ជាប់ · Header អ៊ិនគ្រីបក្រោម PIN · វាលកូដទទេវិញ', async () => {
+        const lookup = await sealed();
+        step(() => { applySetupLinkText(link({ lookup })); });
+        await vi.waitFor(() => expect(viewState.configPendingLink?.payload).toBeTruthy());
+        step(() => {});
+        codeInput().value = ' 7k20 1qxa 4f8t wz3h ';
+        press();
+        await vi.waitFor(() => expect(lookupStored()).not.toBeNull(), { timeout: 5000 });
+        const config = JSON.parse(lookupStored()!);
+        expect(await decryptLookupSecret(config.headerValueEnc)).toBe('seller-private-header');
+        expect(lookupStored()).not.toMatch(/7K20|seller-private-header/);
+        expect(prompt).not.toHaveBeenCalled();
+    });
+
+    it('Link រួម (ហាង Supabase + កូដអញ្ជើញ + ZTO ចងហាង) ➜ Config · កូដអញ្ជើញរង់ចាំចុះឈ្មោះ · ZTO ចងហាងគោលដៅ', async () => {
+        clearPendingInvite();
+        const url = 'https://combo.supabase.co';
+        const shop = url + '#33333333-3333-4333-8333-333333333333';
+        const zto = { url: 'https://zoew.example/.netlify/functions/zto-order-detail?palm=1&barcode={barcode}', enabled: false, fastMode: true, headerName: 'X-Zoe-Proxy-Key', phoneField: 'phone', codField: 'cod', dodField: 'dod', shop };
+        const lookup = { ...zto, keyEnc: await seller.encryptSetupLookup(zto, 'shop-proxy-key', CODE) };
+        const payload = { supabaseUrl: url, supabaseKey: 'sb_publishable_' + 'k'.repeat(24), invite: 'ABCD-EFGH-JKMN-PQRS-TVWX', lookup };
+        step(() => { applySetupLinkText(link(payload)); });
+        await vi.waitFor(() => expect(viewState.configPendingLink?.invite).toBe(true));
+        step(() => {});
+        expect(byId('configLinkCard').textContent).toContain('កូដអញ្ជើញ');
+        codeInput().value = CODE;
+        press();
+        await vi.waitFor(() => expect(lookupStored()).not.toBeNull(), { timeout: 5000 });
+        expect(JSON.parse(appLocalStore.getItem('zoew_firebase_config')!)).toEqual({ supabaseUrl: url, supabaseKey: payload.supabaseKey });
+        expect(hasPendingInvite()).toBe(true);
+        const config = JSON.parse(lookupStored()!);
+        expect(config.shop).toBe(shop);
+        expect(config.enabled).toBe(false);
+        expect(config.headerName).toBe('X-Zoe-Proxy-Key');
+        expect(await decryptLookupSecret(config.headerValueEnc)).toBe('shop-proxy-key');
+        expect(lookupStored()).not.toMatch(/shop-proxy-key|ABCD-EFGH/);
+        clearPendingInvite();
+    });
+});
+

@@ -13,6 +13,7 @@ export interface ConfigLinkSummary {
     backend: 'firebase' | 'supabase' | 'lookup';
     lookupHost?: string;
     busy?: boolean;
+    codeError?: string;
     host: string;
     invite: boolean;
     official: boolean;
@@ -125,6 +126,9 @@ export interface ViewState {
 
     lookupHeaderValuePlaceholder: string;
     lookupUrlKeyNote: string;
+    lookupMode: 'zto' | 'sheet' | 'custom';
+    sheetKeyPlaceholder: string;
+    palmProxyKeyOpen: boolean;
     lookupTestBusy: boolean;
     lookupTestResult: string;
     palmLoginBusy: boolean;
@@ -136,6 +140,7 @@ export interface ViewState {
 
     pinPromptVerifyText: string;
     pinPromptSetupText: string;
+    pinSetupError: string;
 }
 
 export const viewState = createStore<ViewState>('viewState', {
@@ -266,6 +271,9 @@ export const viewState = createStore<ViewState>('viewState', {
     healthRecheckCanInterrupt: false,
     lookupHeaderValuePlaceholder: 'ឧ. Bearer xxxxx ឬ Secret Key',
     lookupUrlKeyNote: '',
+    lookupMode: 'zto',
+    sheetKeyPlaceholder: 'API_KEY ដែលដាក់ក្នុង Script Properties',
+    palmProxyKeyOpen: false,
     lookupTestBusy: false,
     lookupTestResult: '',
     palmLoginBusy: false,
@@ -276,6 +284,7 @@ export const viewState = createStore<ViewState>('viewState', {
 
     pinPromptVerifyText: 'សូមវាយលេខកូដសុវត្ថិភាពដើម្បី Config ឬ Reconfig',
     pinPromptSetupText: 'សូមកំណត់លេខកូដ PIN សម្រាប់ការពារការ Config លើកក្រោយ',
+    pinSetupError: '',
 });
 registerStore(viewState);
 viewState.markImmediate(['drawerGroupsOpen', 'drawerGroupsHidden', 'appLockOpen', 'entryModeShown',

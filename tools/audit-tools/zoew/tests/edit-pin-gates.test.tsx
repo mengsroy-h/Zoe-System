@@ -23,7 +23,7 @@ import { HistoryRow } from '../../../../ZoeW/src/app/components/history/HistoryR
 import { mount, step, unmount } from './native/react-harness';
 
 const ids = ['pinModal', 'pinSetupModal', 'editPhoneModal', 'editBarcodePriceModal', 'exchangeRateModal', 'viewListModal'];
-const fields = ['securityPinInput', 'newSecurityPinInput', 'editPhoneInput', 'editBcCodInput', 'editBcDodInput', 'exchangeRateInput'] as const;
+const fields = ['securityPinInput', 'newSecurityPinInput', 'confirmSecurityPinInput', 'editPhoneInput', 'editBcCodInput', 'editBcDodInput', 'exchangeRateInput'] as const;
 const routes = [
     { name: 'តម្លៃ Barcode', modal: 'editBarcodePriceModal', prompt: 'កែតម្លៃកញ្ចប់', open: () => {
         uiState.viewListView = [{ itemId: 'row', code: 'CODE', index: 1, locker: 'A', time: null, origin: '', moneyClass: '', money: [], sum: null, closed: false, signed: false }];
@@ -84,7 +84,7 @@ it.each(routes)('$name ៖ គ្មាន PIN ត្រូវកំណត់ស
     localStorage.removeItem('zoew_security_pin_hash'); route.open();
     expect(modalIsOpen('pinSetupModal')).toBe(true);
     expect(modalIsOpen(route.modal)).toBe(false);
-    setFieldValue('newSecurityPinInput', '482915'); await saveNewSecurityPin();
+    setFieldValue('newSecurityPinInput', '482915'); setFieldValue('confirmSecurityPinInput', '482915'); await saveNewSecurityPin();
     expect(modalIsOpen(route.modal)).toBe(true);
     expect(modalIsOpen('pinSetupModal')).toBe(false);
 });

@@ -254,6 +254,19 @@
                 </div>
                 <div id="sbInviteQrContainer" class="sb-qr qr-box"></div>
                 <button type="button" id="sbInviteQrSaveBtn" class="btn-secondary qr-save-btn hidden" data-act="saveSbInviteQr">💾 រក្សាទុក QR (រូបភាព)</button>
+                <fieldset class="fieldset-box mt-12" id="sbInviteZtoBox">
+                    <legend>➕ ភ្ជាប់ ZTO ក្នុង Link ដដែល (ជម្រើស)</legend>
+                    <div class="card-subtitle">Link តែមួយ ៖ ហាង + កូដអញ្ជើញ + ZTO ➜ អតិថិជនបើក Link វាយកូដ ១៦ តួ ១ ដង ហើយចុះឈ្មោះ ➜ មិនបាច់ចម្លងសោដោយដៃ។</div>
+                    <label for="sbInviteZtoModeSelect">របៀប ZTO របស់ហាង</label>
+                    <select id="sbInviteZtoModeSelect">
+                        <option value="palm">ZTO Palm (អតិថិជន Login គណនី ZTO ក្នុង App)</option>
+                        <option value="cookie">ZTO Cookie (ប្រើបានភ្លាម)</option>
+                    </select>
+                    <label for="sbInviteZtoKeyInput">សោភ្ជាប់ ZoeW (ZTO_PROXY_KEYS របស់ហាងនេះក្នុង Netlify)</label>
+                    <input type="password" id="sbInviteZtoKeyInput" autocomplete="off" spellcheck="false" maxlength="512">
+                    <button type="button" class="btn-primary w-full" id="sbInviteZtoBtn" data-act="sbInviteAddZto">🔗 បង្កើត Link រួម (ហាង + ZTO)</button>
+                    <p id="sbInviteZtoCodeText" role="status" aria-live="polite"></p>
+                </fieldset>
             </div>
             <div class="table-wrap">
                 <table>

@@ -1,4 +1,4 @@
-const APP_VERSION = '2.24.58';
+const APP_VERSION = '2.24.59';
 
 const appLocalStore = (function () { try { return window.localStorage; } catch (e) { return null; } })();
 const appSessionStore = (function () { try { return window.sessionStorage; } catch (e) { return null; } })();
@@ -45,6 +45,7 @@ const ACTION_ALLOWLIST = [
     "sbAdminLogout",
     "sbAdminRefresh",
     "sbCreateTenant",
+    "sbInviteAddZto",
     "sbIssueResetCode",
     "sendNotice",
     "switchKgTab",
@@ -4814,10 +4815,14 @@ function sbAdminReset(expired) {
     setSbAdminBusy(false);
     const body = document.getElementById('sbTenantListBody');
     if (body) body.innerHTML = '';
-    ['sbInviteResultLabel', 'sbInviteCodeText', 'sbInviteLinkText', 'sbResetCodeText'].forEach((id) => {
+    ['sbInviteResultLabel', 'sbInviteCodeText', 'sbInviteLinkText', 'sbInviteZtoCodeText', 'sbResetCodeText'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.textContent = '';
     });
+    const ztoKey = document.getElementById('sbInviteZtoKeyInput');
+    if (ztoKey) ztoKey.value = '';
+    const ztoMode = document.getElementById('sbInviteZtoModeSelect');
+    if (ztoMode) ztoMode.value = '';
     const qr = document.getElementById('sbInviteQrContainer');
     if (qr) qr.innerHTML = '';
     ['sbInviteResultBox', 'sbResetResultBox', 'sbAdminPanel', 'sbAdminLogoutBtn'].forEach((id) => {
@@ -5069,6 +5074,10 @@ function renderSbInviteResult() {
     if (label) label.textContent = 'កូដអញ្ជើញ ' + (sbLastInvite.role === 'owner' ? 'ម្ចាស់ហាង' : 'បុគ្គលិក') + ' សម្រាប់ «' + sbLastInvite.tenantName + '» (បង្ហាញតែម្តង · ប្រើបាន ១ ដង · ផុត ' + sbLastInvite.untilText + ')';
     if (codeText) codeText.textContent = sbLastInvite.code;
     if (linkText) linkText.textContent = sbLastInvite.link || '⚠️ មិនទាន់មាន Base URL របស់ ZoeW — សូមបំពេញវាក្នុងកាត «🔗 បង្កើត Setup Link» រួចចេញកូដម្តងទៀត (ឬផ្ញើតែកូដ)';
+    const ztoText = document.getElementById('sbInviteZtoCodeText');
+    if (ztoText) ztoText.textContent = sbLastInvite.ztoCode
+        ? '🔐 កូដ ១៦ តួ ៖ ' + sbLastInvite.ztoCode + ' — Link ខាងលើមាន ZTO ' + (sbLastInvite.ztoMode === 'cookie' ? 'Cookie' : 'Palm') + ' រួច។ ប្រាប់កូដនេះដាច់ពី Link/QR (ឧ. តាមទូរស័ព្ទ) ហើយកត់ទុកឥឡូវនេះ។'
+        : '';
     if (qr) {
         try {
             renderQrInto(qr, sbLastInvite.link);
@@ -5084,7 +5093,7 @@ function renderSbInviteResult() {
 async function sbIssueInvite(session, tenant, role) {
     if (!sbAdminIsCurrent(session)) return false;
     sbLastInvite = null;
-    ['sbInviteResultLabel', 'sbInviteCodeText', 'sbInviteLinkText'].forEach((id) => {
+    ['sbInviteResultLabel', 'sbInviteCodeText', 'sbInviteLinkText', 'sbInviteZtoCodeText'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.textContent = '';
     });
@@ -5103,11 +5112,58 @@ async function sbIssueInvite(session, tenant, role) {
         code: row.code,
         link: sbInviteSetupLink(session, row.code),
         role: role,
+        tenantId: String(tenant.id || ''),
         tenantName: String(tenant.name || ''),
+        session: session,
+        ztoCode: '',
+        ztoMode: '',
         untilText: isFinite(until) ? new Date(until).toLocaleString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) : '-'
     };
+    const policy = sbRestorePolicyOf(tenant.id);
+    const modeSelect = document.getElementById('sbInviteZtoModeSelect');
+    if (modeSelect) modeSelect.value = policy && policy.mode === 'cookie' ? 'cookie' : 'palm';
     renderSbInviteResult();
     return true;
+}
+
+const SB_INVITE_ZTO_PATH = '/.netlify/functions/zto-order-detail';
+
+async function sbInviteAddZto() {
+    const session = sbAdminSession;
+    const invite = sbLastInvite;
+    const keyInput = document.getElementById('sbInviteZtoKeyInput');
+    let key = keyInput ? keyInput.value.trim() : '';
+    let code = '';
+    if (keyInput) keyInput.value = '';
+    if (!session || !invite || invite.session !== session || !sbAdminIsCurrent(session)) return;
+    if (!invite.link) { alert('⚠️ មិនទាន់មាន Base URL របស់ ZoeW — សូមបំពេញវាក្នុងកាត «🔗 បង្កើត Setup Link» រួចចេញកូដអញ្ជើញម្តងទៀត!'); return; }
+    if (!key) { alert('សូមបិទភ្ជាប់ «សោភ្ជាប់ ZoeW» របស់ហាងនេះ (តម្លៃក្នុង ZTO_PROXY_KEYS នៅ Netlify)!'); return; }
+    if (key.length > 512 || /[^\x21-\x7e]/.test(key)) { alert('សោភ្ជាប់ ZoeW មានដកឃ្លា ឬតួអក្សរមើលមិនឃើញ — សូមចម្លងពី Netlify ម្តងទៀត!'); return; }
+    const mode = sbInputValue('sbInviteZtoModeSelect') === 'cookie' ? 'cookie' : 'palm';
+    try {
+        const base = lookupSetupBaseUrl(invite.link);
+        const lookup = lookupSetupMetadata({
+            url: base.origin + SB_INVITE_ZTO_PATH + '?' + (mode === 'palm' ? 'palm=1&' : '') + 'barcode={barcode}',
+            enabled: mode !== 'palm', fastMode: true, headerName: 'X-Zoe-Proxy-Key',
+            phoneField: 'phone', codField: 'cod', dodField: 'dod', shop: session.url + '#' + invite.tenantId
+        });
+        code = lookupSetupCode();
+        lookup.keyEnc = await encryptSetupLookup(lookup, key, code);
+        key = '';
+        if (!sbAdminIsCurrent(session) || sbLastInvite !== invite) return;
+        const payload = { supabaseUrl: session.url, supabaseKey: session.key, invite: invite.code, lookup: lookup };
+        base.hash = 'setup=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+        invite.link = base.href;
+        invite.ztoCode = code;
+        invite.ztoMode = mode;
+        renderSbInviteResult();
+        showToast('✅ Link រួម (ហាង + ZTO) រួចរាល់ — ផ្ញើ Link/QR ហើយប្រាប់កូដ ១៦ តួដាច់ដោយឡែក');
+    } catch (e) {
+        if (sbAdminIsCurrent(session) && sbLastInvite === invite) alert('បង្កើត Link រួមមិនបាន — សូមពិនិត្យ Base URL របស់ ZoeW និងសោ ហើយសាកម្តងទៀត!');
+    } finally {
+        key = '';
+        code = '';
+    }
 }
 
 async function sbCreateTenant() {

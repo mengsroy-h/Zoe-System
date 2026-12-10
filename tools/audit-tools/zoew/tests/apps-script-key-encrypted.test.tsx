@@ -11,7 +11,7 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { attemptAutoLookup, cancelPendingLookupUnlock } from '../../../../ZoeW/src/features/auto-lookup';
 import { clearCustomerDataTableCache, fetchCustomerDataTableRows } from '../../../../ZoeW/src/features/customer-table';
-import { openLookupApiConfigModal, saveLookupApiConfig, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
+import { openLookupApiConfigModal, saveLookupApiConfig, selectLookupMode, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { decryptLookupSecret, deriveLookupSecretKey, encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import { LookupApiConfigModal } from '../../../../ZoeW/src/app/components/modals/LookupApiConfigModal';
 import { byId, mount, step, unmount } from './native/react-harness';
@@ -68,6 +68,10 @@ describe('X4 ៖ key Apps Script អ៊ិនគ្រីបក្រោម PIN'
         expect(await decryptLookupSecret(cfg.urlKeyEnc)).toBe(KEY);
         step(() => openLookupApiConfigModal());
         expect(fieldValue('lookupApiUrlInput')).toBe(SCRIPT);
+        expect(viewState.lookupMode).toBe('sheet');
+        expect(viewState.sheetKeyPlaceholder).toContain('មានរួច');
+        expect(byId('sheetApiKeyInput').closest('[hidden]')).toBe(null);
+        step(() => selectLookupMode('custom'));
         expect(byId('lookupApiUrlKeyNote').textContent).toContain('អ៊ិនគ្រីប');
     });
 
@@ -78,6 +82,7 @@ describe('X4 ៖ key Apps Script អ៊ិនគ្រីបក្រោម PIN'
         step(() => setFieldValue('lookupApiUrlInput', SCRIPT));
         await saveLookupApiConfig();
         expect(await decryptLookupSecret(stored().urlKeyEnc)).toBe(KEY);
+        step(() => selectLookupMode('custom'));
         step(() => setFieldValue('lookupApiUrlInput', 'https://api.example.com/lookup?code={barcode}'));
         await saveLookupApiConfig();
         expect(stored().urlKeyEnc).toBeUndefined();

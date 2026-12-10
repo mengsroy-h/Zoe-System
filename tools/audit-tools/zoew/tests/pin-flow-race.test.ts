@@ -63,13 +63,14 @@ beforeEach(() => {
     for (const id of modalIds) { registerModalMeta(id, {}); setModalDisplay(id, 'none'); }
     refTo('securityPinInput')(document.createElement('input'));
     refTo('newSecurityPinInput')(document.createElement('input'));
+    refTo('confirmSecurityPinInput')(document.createElement('input'));
     refTo('appLockPinInput')(document.createElement('input'));
     vi.stubGlobal('alert', vi.fn());
     vi.stubGlobal('confirm', () => true);
 });
 afterEach(() => {
     for (const id of modalIds) { setModalDisplay(id, 'none'); unregisterModalMeta(id); }
-    refTo('securityPinInput')(null); refTo('newSecurityPinInput')(null);
+    refTo('securityPinInput')(null); refTo('newSecurityPinInput')(null); refTo('confirmSecurityPinInput')(null);
     refTo('appLockPinInput')(null);
     vi.unstubAllGlobals();
 });
@@ -141,6 +142,7 @@ describe('ការផ្ទៀងផ្ទាត់ PIN ចងនឹងសំ�
         const action = vi.fn();
         requestPinBeforeConfig(action, 'locker');
         setFieldValue('newSecurityPinInput', '482915');
+        setFieldValue('confirmSecurityPinInput', '482915');
         const pending = saveNewSecurityPin(); await turn();
         cancelPinSetupFlow();
         gate.resolve('pbkdf2:cancelled-pin'); await pending;

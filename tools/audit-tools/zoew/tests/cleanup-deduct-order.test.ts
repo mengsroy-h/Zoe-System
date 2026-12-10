@@ -596,6 +596,85 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         expect(journalSeenDuringRun).toBe(0);
         expect(cleanupInFlight.size).toBe(0);
     }, 20000);
+
+    const failLedgerRead = (fail: () => Promise<Response>) => {
+        const read = cleanupServerRead(getAt);
+        const state = { failing: true, reads: 0 };
+        vi.stubGlobal('fetch', vi.fn((input: string | URL | Request, init?: RequestInit) => {
+            const path = decodeURIComponent(new URL(String(input)).pathname.slice(1, -5));
+            if (state.failing && ledgerPath(path)) { state.reads++; return fail(); }
+            return read(input, init);
+        }));
+        return state;
+    };
+    const moneyCaptures = () => (window as any).ZoeErrors.capture.mock.calls.filter(([, ctx]: any[]) => ctx && ctx.zone === 'money');
+    const toastTexts = () => uiState.toasts.map((t: any) => t.msg);
+
+    it.each([
+        ['fetch rejected', () => Promise.reject(new TypeError('Failed to fetch'))],
+        ['gateway 503', () => Promise.resolve(new Response('', { status: 503 }))]
+    ] as const)('13. ការអាន ledger មុនកាត់ធ្លាក់ដោយបណ្ដាញ (%s) ➜ គ្មាន alarm ប្រាក់ · journal រង់ចាំ · resume កាត់ម្ដង', async (_kind, fail) => {
+        seed([returnedItem()]);
+        const read = failLedgerRead(fail);
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        expect(read.reads).toBeGreaterThan(0);
+        expect(getAt(HISTORY + '/' + ID)).toBeNull();
+        expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(false);
+        expect(ledger().codDollar).toBe(100);
+        expect(month().codDollar).toBe(100);
+        expect(lab.tx.filter(tx => ledgerPath(tx.path))).toEqual([]);
+        expect(readCleanupJournal()).toHaveLength(1);
+        expect(moneyCaptures()).toEqual([]);
+        expect(toastTexts()).toContain('⏳ ការសម្អាតបានរក្សាទុក — ស្ថិតិប្រាក់នឹង Sync ស្វ័យប្រវត្តិ។');
+        read.failing = false;
+        await resumeCleanupJournalEntry(ID);
+        await flush();
+        expect(ledger().codDollar).toBe(90);
+        expect(ledger().totalCount).toBe(9);
+        expect(month().codDollar).toBe(90);
+        expect(ledger().ded[ID]).toMatchObject({ cod: 10, count: 1 });
+        expect(month().ded[ID]).toMatchObject({ cod: 10, count: 1 });
+        expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(true);
+        expect(readCleanupJournal()).toEqual([]);
+        expect(moneyCaptures()).toEqual([]);
+        await resumeCleanupJournalEntry(ID);
+        expect(ledger().codDollar).toBe(90);
+        expect(month().codDollar).toBe(90);
+    }, 20000);
+
+    it('14. control ៖ ការអាន ledger ដែល server បដិសេធ (HTTP 403) នៅតែផ្ញើ Sentry money', async () => {
+        seed([returnedItem()]);
+        const read = failLedgerRead(() => Promise.resolve(new Response('', { status: 403 })));
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        expect(read.reads).toBeGreaterThan(0);
+        expect(ledger().codDollar).toBe(100);
+        expect(readCleanupJournal()).toHaveLength(1);
+        expect(moneyCaptures().map(([err, ctx]: any[]) => [err.message, ctx.context])).toEqual([['Automatic cleanup revenue awaits confirmation', 'claimAndCleanupItem ledger failed']]);
+    }, 20000);
+
+    it('15. control ៖ ledger បដិសេធការសរសេរ (បន្ទាប់ពីអានបាន) នៅតែផ្ញើ Sentry money', async () => {
+        seed([returnedItem()]);
+        lab.hook = rejectLedger;
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        expect(ledger().codDollar).toBe(100);
+        expect(journalStage()).toBe('ledger');
+        expect(moneyCaptures().map(([err]: any[]) => err.message)).toContain('Automatic cleanup revenue awaits confirmation');
+    }, 20000);
+
+    it('16. control ៖ ការអាន ledger ធ្លាក់ដោយបណ្ដាញ តែ journal បាត់ពី storage ➜ គ្មានផ្លូវ resume ➜ នៅតែផ្ញើ Sentry money', async () => {
+        seed([returnedItem()]);
+        failLedgerRead(() => {
+            for (const key of cleanupJournalStorageKeys()) (appLocalStore as Storage).removeItem(key);
+            return Promise.reject(new TypeError('Failed to fetch'));
+        });
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        expect(ledger().codDollar).toBe(100);
+        expect(moneyCaptures().map(([err]: any[]) => err.message)).toEqual(['Automatic cleanup revenue awaits confirmation']);
+    }, 20000);
 });
 
 

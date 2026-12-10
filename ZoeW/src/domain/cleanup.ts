@@ -408,7 +408,8 @@ export async function deductCleanupRevenue(itemId, trashItem, rev) {
         const stored = readCleanupJournal().find(entry => entry.trashItem.id === trashItem.id && cleanupJournalClaimMatches(entry, trashItem));
         if (!stored || stored.stage !== CLEANUP_STAGE_LEDGER || stored.ledger !== CLEANUP_LEDGER_KEYED || JSON.stringify(stored.prior) !== JSON.stringify(prior)) return 'failed';
     } catch (priorError) {
-        return firebaseState.db !== priorDb || firebaseState.authGeneration !== priorGeneration ? 'stale' : 'failed';
+        if (firebaseState.db !== priorDb || firebaseState.authGeneration !== priorGeneration) return 'stale';
+        return cleanupReadFailureTransient(priorError) && readCleanupJournal().some(entry => entry.trashItem.id === trashItem.id && cleanupJournalClaimMatches(entry, trashItem)) ? 'unread' : 'failed';
     }
     return deductCleanupLedgerKeyed(trashItem, rev, null);
 }
@@ -1602,7 +1603,8 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                 const settled = await settleCleanupDeduction(id, trashItem, revenue, false);
                 if (!settled) return;
             } else {
-                if (window.ZoeErrors) ZoeErrors.capture(new Error('Automatic cleanup revenue awaits confirmation'), { zone: 'money', context: 'claimAndCleanupItem ledger ' + deduction, itemId: id, reason });
+                if (deduction === 'unread') console.warn('Automatic cleanup ledger read deferred until the network returns', id);
+                else if (window.ZoeErrors) ZoeErrors.capture(new Error('Automatic cleanup revenue awaits confirmation'), { zone: 'money', context: 'claimAndCleanupItem ledger ' + deduction, itemId: id, reason });
                 showToast('⏳ ការសម្អាតបានរក្សាទុក — ស្ថិតិប្រាក់នឹង Sync ស្វ័យប្រវត្តិ។');
                 return;
             }

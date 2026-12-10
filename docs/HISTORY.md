@@ -71,6 +71,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
+- **ការសម្អាត «ត្រឡប់» ពេលបណ្ដាញដាច់ (2.50.242 · A605 · A606)**៖ (១) ក្រោយ deploy ពិនិត្យ Sentry `JAVASCRIPT-REACT-1T` មិនកើតឡើងវិញ (២) ក្រោយ ~2026-12-10 03:13 UTC ពិនិត្យថា `ded/id_1796200509458_2zb46xc5s` ចុះលើ ledger ថ្ងៃ 2026-12-02 (4.36) · copy ធុងសំរាមនោះត្រូវ purge · `JAVASCRIPT-REACT-D` មិនកើតឡើងវិញលើ iPhone ក្រោយបើក App (៣) ម្ចាស់សម្រេចភស្តុតាងនៃការកាត់ keyed ដំបូងលើថ្ងៃគ្មាន ring (ជម្រើស ក · ខ · គ ក្នុងផ្នែក ២ A606)។
 - **ចំណូល · ស្ថិតិ · ស្កេន Supabase (2.50.241 · A591–A595 · A603)**៖ ផ្ទៀងលើឧបករណ៍ពិតក្រោយ merge ៖ (១) ហាង Supabase ៖ ឧបករណ៍ A កែតម្លៃជួរ X ខណៈ B ស្កេនកញ្ចប់ថ្មីរបស់ X ➜ B ឃើញជួរ «📥» «បញ្ចូលម្ដងទៀត» គ្មាន ⚠️ ភស្តុតាងជាប់ (២) Remove កញ្ចប់បើកពេលបណ្ដាញដាច់មួយភ្លែត ➜ «ចំណូល (យករួច)» មិនធ្លាក់ក្រោមតម្លៃពិត (៣) កែស្ថិតិថ្ងៃនៃខែចាស់ជាង ៣ ខែ ➜ របាយការណ៍ខែប្រែតាមថ្ងៃ (៤) ឧបករណ៍ថ្មីបើក Push បាន · ZTO Login ពេល `ZTO_DETAIL_IDENTITY` = `require` នៅឆ្លើយលឿន។
 - **Login ម្ដងទៀតក្រោយវគ្គផុត (2.50.238 · A586 · A587)**៖ ក្រោយ deploy ពិនិត្យ Sentry `JAVASCRIPT-REACT-1N` · `1Q` មិនកើតឡើងវិញ; ឧបករណ៍ Supabase ណានៅបង្ហាញ ⚠️ ការសរសេររង់ចាំ (ជួរ `unresolved` ពីកំណែចាស់) ➜ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» ម្ដង។ advisory dev/CLI ដែលនៅសល់ (`tar` 8 · `firebase-tools`) ➜ ការសម្រេចម្ចាស់។
 - **ខ្សែរមូរ APK (2.50.240 · A590)**៖ ផ្ទៀងលើ Android ពិត ៖ tab ស្កេន និង tab ទិន្នន័យ ➜ បង្រួមផ្ទាំង ➜ រមូរបញ្ជីដល់ចុង ➜ ខ្សែរមូរឈប់ក្នុងស៊ុមតារាង មិនជាន់គែមកាត ឬរបា Tab។
@@ -91,6 +92,14 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.242] — 2026-12-10 · 🧹 ការសម្អាត «ត្រឡប់» ពេលបណ្ដាញដាច់ លែងរោទិ៍ Sentry ប្រាក់ក្លែង (A605)
+
+**ZoeW** (`zoew-v505` ➜ `zoew-v506`)។ ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន Function · គ្មាន rules · គ្មាន SQL។ មូលហេតុ និងការវាស់ ➜ ផ្នែក ២ A605 · A606។
+- **`src/domain/cleanup.ts`** (A605 · Sentry `JAVASCRIPT-REACT-1T`)៖ ក្រោយ copy ធុងសំរាមចុះរួច ការអាន ledger ថ្ងៃ/ខែ មុនកាត់ (`cleanupLedgerPrior()`) ដែលធ្លាក់ដោយបណ្ដាញ (`cleanupReadFailureTransient()`) ខណៈឧបករណ៍នៅរក្សា journal ➜ `deductCleanupRevenue()` ឆ្លើយ `'unread'` ➜ ការសម្អាតបង្ហាញ ⏳ ដដែល ហើយសរសេរតែ console warning ជំនួស Sentry `zone: 'money'` · journal បន្តកាត់ម្ដងពេលបណ្ដាញត្រឡប់ (ផ្លូវ resume មិនប្រែ)។ ការអានដែល Server បដិសេធ (HTTP 4xx) · journal បាត់ · ការសរសេរ ledger បរាជ័យ នៅផ្ញើ `zone: 'money'` ដដែល។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+អ្នកប្រើមិនឃើញអ្វីប្លែក (សារ ⏳ ដដែល · ប្រាក់កាត់ម្ដងដដែល)។ Sentry លែងទទួល «Automatic cleanup revenue awaits confirmation» ពេលការអានមុនកាត់ធ្លាក់ដោយបណ្ដាញ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-deduct-order.test.ts` ១៣–១៦ (tree មុនកែ ៖ ១៣ FAIL ទាំង ២ ករណី · control ១៤–១៦ PASS ទាំងមុន និងក្រោយ)។ សកម្មភាពដោយដៃ ៖ គ្មាន (deploy ធម្មតា · APK ចេញតាម Release)។ ការសម្រេចម្ចាស់លើ A606 ➜ 📌។
 
 ### ZoeW [2.50.241] · ZoeKeyGen [2.24.58] — 2026-12-04 · 💵 ចំណូលយករួចមិនដកស្ទួន · កែស្ថិតិខែចាស់ · ស្កេន Supabase ដែល Server បដិសេធ · 🔐 Sentry លាក់កូដអញ្ជើញ License · ត្រាបិទជួរ (A591–A595 · A602–A604)
 
@@ -2469,6 +2478,11 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-10 · Sentry ៖ ការសម្អាត «ត្រឡប់» ពេលបណ្ដាញដាច់ (1T) · ការកាត់ keyed ដំបូងលើថ្ងៃគ្មាន ring (D) (A605 · A606)
+
+- **A605 · alarm ប្រាក់ក្លែង ពេលការអាន ledger មុនកាត់ធ្លាក់** (Sentry `JAVASCRIPT-REACT-1T` · zoew@2.50.241 · Android APK · ហាង Supabase ➜ វាស់)៖ ឧបករណ៍ចូល background ~៣.៥ នាទី ភ្លាមក្រោយ copy ធុងសំរាមរបស់ការសម្អាត ៨ ថ្ងៃចុះ (សំណើចុងក្រោយទៅ Server 04:16:42 UTC · គ្មានសំណើទៀតរហូតដល់ 04:20:36) ➜ ការអាន ledger ថ្ងៃ/ខែ (`cleanupLedgerPrior()`) ធ្លាក់ពេលត្រឡប់មកវិញ (breadcrumb fetch failed ២ នៅមីលីវិនាទីដដែល) ➜ `deductCleanupRevenue()` ឆ្លើយ `'failed'` មុនសរសេរ ledger ណាមួយ ➜ Sentry `zone: 'money'` «Automatic cleanup revenue awaits confirmation»។ ភស្តុតាង Server (អានតែប៉ុណ្ណោះ) ៖ copy `returned` មាន barcode `isDeducted: true` · `ded/<trashId>` ថ្ងៃ និងខែ (cod 4.98 · count 1) ចុះ ~២០ វិនាទីក្រោយ ➜ journal resume កាត់ម្ដងត្រឹមត្រូវ = alarm ក្លែង (ហត្ថលេខាដូច `JAVASCRIPT-REACT-18` ចាស់លើ iPhone)។ ជួសជុលតាមលំនាំ A577 ៖ catch របស់ `deductCleanupRevenue()` ឆ្លើយ `'unread'` តែពេល session ដដែល · `cleanupReadFailureTransient()` · journal ត្រូវគ្នានៅក្នុង storage ➜ ផ្លូវ live ៖ console warning + ⏳ · resume ចាត់ non-`deducted` ជាការរង់ចាំស្រាប់ · Remove (`barcode-ops.ts`) ចាត់ non-`deducted` ជា `'pending'` ស្រាប់។ អ្នកយាម `cleanup-deduct-order.test.ts` ១៣ (fetch reject · HTTP 503) ➜ tree មុនកែ FAIL (capture money ១) · ក្រោយកែ ៖ 0 capture · ledger 100 · journal ១ ➜ resume ➜ ledger 90 · totalCount 9 · `ded` ថ្ងៃ/ខែ · `isDeducted: true` · journal ទទេ · resume ទី ២ មិនប្រែ។ Control ១៤ (HTTP 403) · ១៥ (ledger បដិសេធការសរសេរ) · ១៦ (journal បាត់ពី storage) capture money ទាំងមុន និងក្រោយកែ។
+- **A606 · ការកាត់ keyed ដំបូងលើថ្ងៃដែលគ្មាន ring ➜ resume បញ្ជាក់មិនបាន** (Sentry `JAVASCRIPT-REACT-D` · zoew@2.50.241 · iPhone Safari · ហាង Supabase ➜ វាស់ពី `zoe_business_audit` + `zoe_docs` អានតែប៉ុណ្ណោះ)៖ 2026-12-08 03:13 UTC iPhone រត់ការសម្អាត «ត្រឡប់» ~៩ ព្រមគ្នាលើ scanDate 2026-12-02 ដែល record ថ្ងៃគ្មាន `ops` និង `ded` មុនការកាត់ keyed ដំបូង (03:13:48)។ ធាតុ `id_1796200509458_2zb46xc5s` (cod 4.36) ៖ ជំហានខែចុះ 03:14:00 · ជំហានថ្ងៃមិនដែលរត់ (App ឈប់ ~03:15:52) · `prior.d` ចាប់មុន 03:13:48 ➜ `[]`។ ក្រោយ re-login 07:13 resume បញ្ចប់ធាតុ ២ ផ្សេងត្រឹមត្រូវ តែធាតុនេះ ៖ ខែ `already` · ថ្ងៃ `prior` ទទេ ➜ `ledgerPriorSeen()` false ➜ `unknown` ➜ `cleanupLedgerResult()` `'unverified'` (journal HOLD · `unverifiedReported`)។ ស្ថានភាព 2026-12-10 02:10 UTC ៖ copy ធុងសំរាមនៅ · `ded` ថ្ងៃគ្មាន ➜ ledger ថ្ងៃ 2026-12-02 ខ្ពស់ 4.36 · ledger ខែ 2026-12 ទាបជាងផលបូកថ្ងៃ 4.36 · «ចំណូល (យករួច)» នៅត្រឹមត្រូវ (copy ដែលមិនទាន់ទង់រាប់ជាបើក · របាយការណ៍ខែបូកពីថ្ងៃ)។ ផ្លូវជាសះស្បើយដែលមានស្រាប់ ៖ ក្រោយ retention ២ ថ្ងៃ (~2026-12-10 03:13 UTC) ឧបករណ៍ដែលគ្មាន journal រត់ `settlePurgeDeduction()` (គ្មាន prior ➜ ថ្ងៃ apply · ខែ already) ហើយ purge ➜ journal របស់ iPhone ចូលនិវត្តន៍តាម `cleanupTrashPurged()`។ ចន្លោះជាប្រព័ន្ធ ៖ ការកាត់ keyed ដំបូងលើ record ថ្ងៃ ឬខែដែលគ្មាន ring ចាប់ `prior` ទទេ ➜ ការរំខានរវាងជំហានខែ និងថ្ងៃ ក្លាយជា `'unverified'` រហូតដល់ purge settlement។ ជម្រើស ៖ (ក) ទទួល `prior` ទទេ + ring មិនទាន់វិល (< `LEDGER_OP_RING_MAX` · token និង `ded` អវត្តមាន) ជាភស្តុតាង «មិនទាន់ចុះ» — ការសន្មតដូច `settlePurgeDeduction()` តែខ្សោយចំពោះអ្នកសរសេរដែលទម្លាក់ ring (ខ) anchor token កំណត់ជាមុនសរសេរពេល ring ទទេ មុនចាប់ prior — រឹងមាំ តែប្តូរ protocol និង rules (គ) រក្សា HOLD ហើយទុក purge settlement ជួសជុល (បច្ចុប្បន្ន)។ ជាគោលការណ៍ភស្តុតាងប្រាក់ ➜ រង់ចាំការសម្រេចម្ចាស់ (📌) · មិនទាន់កែកូដ។
 
 ### 2026-12-04 · Deep audit ១០ ដំណាក់កាល ៖ ចំណូលយករួច · ស្ថិតិខែចាស់ · ស្កេន Supabase · Push · certs ZTO · checker បៃតងក្លែង · Sentry · ត្រាបិទជួរ (A591–A604)
 
@@ -6269,7 +6283,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/cleanup-applied-foreign-op.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-applied-ownership.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/cleanup-deduct-order.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/cleanup-deduct-order.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-foreign-slot.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-cap.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-claim-race.test.ts` | ផ្នែក ២ | — |

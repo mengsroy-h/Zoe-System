@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.244` (`zoew-v508`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.245` (`zoew-v509`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -942,7 +942,13 @@ status-bar meta turns off (owner report on iOS 27: navbar logo and title blurred
 standalone Safari 26 engine, and below 992px `react-root.css` pads the navbar top by `8px + inset + min(24px, inset × 100)` so its content
 starts at least 28px under the inset while its own background still reaches the screen edge ⛔ never move navbar content back into that
 band and never drop black-translucent for it (a meta change needs every customer to re-add the app) · no status bar (inset 0) · iOS before
-26 · Safari tabs keep `8px + inset` (`layout-check` `iosEdgeBandLayout()`, real insets through CDP).
+26 · Safari tabs keep `8px + inset` (`layout-check` `iosEdgeBandLayout()`, real insets through CDP). The ☰ and 🔔 drawers
+(`.side-drawer`) follow the same band at every width: `html.ios-scroll-edge` pads them by `inset + min(18px, inset × 100)`, so their
+header row lines up with the navbar buttons ⛔ never a drawer header inside the band.
+iOS Home Screen tab bar (owner request: too thick; APK and Android stay as they are): below 992px `html.ios-standalone` pads it
+4px on top and `max(4px, min(inset-bottom, 22px))` below, tabs 5px vertical ➜ tabs end ≥ 19px above the screen bottom (the home
+indicator's top is 13px up) and stay ≥ 44px tall (portrait) ⛔ never `6px + inset` there again · `--chrome-bottom` and
+`--tabbar-height` keep following the measured bar · Safari tabs keep the base padding (same guard).
 
 ## Pull-to-refresh — `setupIOSPullToRefresh()`
 

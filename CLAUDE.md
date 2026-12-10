@@ -944,7 +944,9 @@ starts at least 28px under the inset while its own background still reaches the 
 band and never drop black-translucent for it (a meta change needs every customer to re-add the app) · no status bar (inset 0) · iOS before
 26 · Safari tabs keep `8px + inset` (`layout-check` `iosEdgeBandLayout()`, real insets through CDP). The ☰ and 🔔 drawers
 (`.side-drawer`) follow the same band at every width: `html.ios-scroll-edge` pads them by `inset + min(18px, inset × 100)`, so their
-header row lines up with the navbar buttons ⛔ never a drawer header inside the band.
+header row lines up with the navbar buttons ⛔ never a drawer header inside the band. From 992px (iPad landscape · 13-inch portrait) the
+locked `app.css` gives the navbar a fixed `12px` top padding ➜ `react-root.css` restores `12px + inset` for `html.ios-standalone` and adds
+`min(18px, inset × 100)` for `html.ios-scroll-edge` ⛔ never wide navbar content under the iPad clock · Safari tabs and desktop keep `12px`.
 iOS Home Screen tab bar (owner request: too thick; APK and Android stay as they are): below 992px `html.ios-standalone` pads it
 4px on top and `max(4px, min(inset-bottom, 22px))` below, tabs 5px vertical ➜ tabs end ≥ 19px above the screen bottom (the home
 indicator's top is 13px up) and stay ≥ 44px tall (portrait) ⛔ never `6px + inset` there again · `--chrome-bottom` and

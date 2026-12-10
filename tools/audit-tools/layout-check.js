@@ -1121,6 +1121,10 @@ async function historyRowLayout(browser, port) {
 //    ៦ លើ + ៦ + safe បាត ៣៤ = ៤៦px ➜ ជាន់ខ្ពស់បំផុត `IOS_TABBAR_CHROME_MAX_PX` · Tab មិនចុះក្រោមបន្ទាត់ Home ៖ បន្ទាត់ Home iPhone
 //    (១៣៤×៥pt) នៅ ៨pt ពីគែមក្រោម ➜ គែមលើវា ១៣pt + ចន្លោះ ៦ = `IOS_HOME_INDICATOR_CLEAR_PX` · ផ្ទៃចុច ≥ ៤៤ (HIG បញ្ឈរ) · ≥ ៣២ ផ្តេក
 //    (ច្បាប់ផ្តេកដដែល)។ ទិសផ្ទុយ ៖ Safari tab មិនប្រែ · Android · APK គ្មាន `ios-standalone` (វាស់ក្នុង panel-motion-test ផ្នែក Android)។
+//    វាស់ Modal លើ iPad ១៤ ទំហំ (ម្ចាស់គម្រោងស្នើ) ៖ ទទឹង ≥ 992px (iPad ផ្តេកគ្រប់ម៉ូដែល · iPad 13" បញ្ឈរ) `app.css` ដាក់ navbar
+//    `padding: 12px 24px` ដែលលុប safe-area ចោល ➜ ☰ · logo · ចំណងជើងនៅក្រោមម៉ោង (safe − 13) ➜ ករណី `wide` ៖ navbar មិន fixed · របា Tab
+//    នៅក្រោម navbar (មិនមែនបាត) ➜ ផ្ទៀងលំដាប់ navbar ➜ Tab ➜ បញ្ជី និង padding Tab ទទឹងធំមិនប្រែ · ទិសផ្ទុយ ៖ iOS មុន 26 = ១២ + safe
+//    (ចេញពីក្រោមម៉ោង តែគ្មានចន្លោះព្រិល) · Safari tab = ១២ ដដែល។
 const IOS_EDGE_BAND_PX = 28;
 const IOS_TABBAR_CHROME_MAX_PX = 30;
 const IOS_HOME_INDICATOR_CLEAR_PX = 19;
@@ -1131,7 +1135,12 @@ async function iosEdgeBandLayout(browser, port) {
         { name: 'iPad PWA បញ្ឈរ', w: 820, h: 1180, safe: 24, standalone: true, engine26: true, clear: true },
         { name: 'iPhone PWA ផ្តេក (គ្មានរបាម៉ោង)', w: 852, h: 393, safe: 0, standalone: true, engine26: true, clear: false },
         { name: 'iPhone PWA iOS មុន 26', w: 393, h: 852, safe: 59, standalone: true, engine26: false, clear: false },
-        { name: 'iPhone Safari tab', w: 393, h: 852, safe: 59, standalone: false, engine26: true, clear: false }
+        { name: 'iPhone Safari tab', w: 393, h: 852, safe: 59, standalone: false, engine26: true, clear: false },
+        { name: 'iPad PWA ផ្តេក', w: 1180, h: 820, safe: 24, bottom: 20, standalone: true, engine26: true, clear: true, wide: true },
+        { name: 'iPad 13" PWA បញ្ឈរ', w: 1032, h: 1376, safe: 24, bottom: 20, standalone: true, engine26: true, clear: true, wide: true },
+        { name: 'iPad 9 PWA ផ្តេក (ប៊ូតុង Home)', w: 1080, h: 810, safe: 20, bottom: 0, standalone: true, engine26: true, clear: true, wide: true },
+        { name: 'iPad PWA ផ្តេក iOS មុន 26', w: 1180, h: 820, safe: 24, bottom: 20, standalone: true, engine26: false, clear: false, wide: true },
+        { name: 'iPad Safari tab ផ្តេក', w: 1180, h: 820, safe: 24, bottom: 20, standalone: false, engine26: true, clear: false, wide: true }
     ];
     for (const c of cases) {
         const ctx = await browser.newContext({ viewport: { width: c.w, height: c.h }, hasTouch: true, isMobile: true });
@@ -1145,7 +1154,7 @@ async function iosEdgeBandLayout(browser, port) {
         page.on('dialog', (d) => d.dismiss().catch(() => {}));
         await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
         const cdp = await ctx.newCDPSession(page);
-        const safeSet = await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: c.safe, left: 0, right: 0, bottom: c.safe ? 34 : 21 } })
+        const safeSet = await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: c.safe, left: 0, right: 0, bottom: c.bottom !== undefined ? c.bottom : (c.safe ? 34 : 21) } })
             .then(() => true, () => false);
         await page.addInitScript((o) => {
             if (o.standalone) Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true });
@@ -1181,9 +1190,11 @@ async function iosEdgeBandLayout(browser, port) {
             }));
             const pages = document.getElementById('appPages');
             const px = (n) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
+            const tb = document.getElementById('pageTabBar').getBoundingClientRect();
             return {
                 cls: document.documentElement.className, safe, navTop: nb.top, navH: nav.offsetHeight, padTop: parseFloat(getComputedStyle(nav).paddingTop),
-                contentTop, bandHits, chromeTop: px('--chrome-top'), pagesPad: parseFloat(getComputedStyle(pages).paddingTop)
+                contentTop, bandHits, chromeTop: px('--chrome-top'), pagesPad: parseFloat(getComputedStyle(pages).paddingTop),
+                navBottom: nb.bottom, tabTop: tb.top, tabBottom: tb.bottom, pagesTop: pages.getBoundingClientRect().top
             };
         }, IOS_EDGE_BAND_PX);
         const label = 'ZoeW navbar ' + c.name + ' (safe ' + c.safe + ')';
@@ -1192,14 +1203,25 @@ async function iosEdgeBandLayout(browser, port) {
             check(g.contentTop - g.safe >= IOS_EDGE_BAND_PX - 0.5 && g.navTop <= 0.5 && g.bandHits.every((h) => h === 'nav'),
                 '⛔ ' + label + ' ៖ logo · ចំណងជើង · ប៊ូតុង ចាប់ពី safe + ' + IOS_EDGE_BAND_PX + 'px (ក្រោមផ្ទៃព្រិល iOS 26+) · ផ្ទៃនោះជាផ្ទៃខាងក្រោយ navbar ដល់គែមលើ',
                 JSON.stringify({ cls: g.cls, contentFromSafe: Math.round(g.contentTop - g.safe), navTop: g.navTop, padTop: g.padTop, bandHits: g.bandHits }));
+        } else if (c.wide) {
+            const want = 12 + (c.standalone ? g.safe : 0);
+            check(Math.abs(g.padTop - want) <= 0.5,
+                'ទិសផ្ទុយ ៖ ' + label + ' ៖ padding navbar = ១២' + (c.standalone ? ' + safe (ចេញពីក្រោមម៉ោង · គ្មានចន្លោះព្រិល)' : ' ដដែល'),
+                JSON.stringify({ cls: g.cls, padTop: g.padTop, safe: g.safe, want }));
         } else {
             check(Math.abs(g.padTop - (8 + g.safe)) <= 0.5,
                 'ទិសផ្ទុយ ៖ ' + label + ' ៖ padding navbar = ៨ + safe ដដែល (គ្មានចន្លោះបន្ថែម)',
                 JSON.stringify({ cls: g.cls, padTop: g.padTop, safe: g.safe }));
         }
-        check(Math.abs(g.chromeTop - g.navH) <= 1 && Math.abs(g.pagesPad - (g.chromeTop + 8)) <= 1 && errors.length === 0,
-            label + ' ៖ `--chrome-top` = កម្ពស់ navbar ពិត · កាតបញ្ជីចាប់ផ្តើមក្រោម navbar · គ្មាន pageerror',
-            JSON.stringify({ chromeTop: g.chromeTop, navH: g.navH, pagesPad: g.pagesPad, errors: errors.slice(0, 2) }));
+        if (c.wide) {
+            check(Math.abs(g.chromeTop - g.navH) <= 1 && g.navTop <= 0.5 && g.tabTop >= g.navBottom - 0.5 && g.pagesTop >= g.tabBottom - 0.5 && errors.length === 0,
+                label + ' ៖ `--chrome-top` = កម្ពស់ navbar ពិត · navbar ➜ របា Tab ➜ បញ្ជី តាមលំដាប់ មិនជាន់គ្នា · គ្មាន pageerror',
+                JSON.stringify({ chromeTop: g.chromeTop, navH: g.navH, navBottom: g.navBottom, tabTop: g.tabTop, tabBottom: g.tabBottom, pagesTop: g.pagesTop, errors: errors.slice(0, 2) }));
+        } else {
+            check(Math.abs(g.chromeTop - g.navH) <= 1 && Math.abs(g.pagesPad - (g.chromeTop + 8)) <= 1 && errors.length === 0,
+                label + ' ៖ `--chrome-top` = កម្ពស់ navbar ពិត · កាតបញ្ជីចាប់ផ្តើមក្រោម navbar · គ្មាន pageerror',
+                JSON.stringify({ chromeTop: g.chromeTop, navH: g.navH, pagesPad: g.pagesPad, errors: errors.slice(0, 2) }));
+        }
         for (const d of [{ id: 'sideDrawer', open: 'openSideDrawer', name: '☰' }, { id: 'notifyDrawer', open: 'openNotifyDrawer', name: '🔔' }]) {
             const dm = await page.evaluate(async (o) => {
                 if (typeof window[o.open] !== 'function' || typeof closeSideDrawer !== 'function') return { missing: o.open };
@@ -1257,7 +1279,11 @@ async function iosEdgeBandLayout(browser, port) {
             };
         });
         const tl = 'ZoeW របា Tab ' + c.name + ' (safe បាត ' + Math.round(t.safeBottom) + ')';
-        if (c.standalone) {
+        if (c.wide) {
+            check(Math.abs(t.padTop) <= 0.5 && Math.abs(t.padBottom) <= 0.5 && Math.abs(t.tabbarVar - t.barH) <= 1,
+                'ទិសផ្ទុយ ៖ ' + tl + ' ៖ ទទឹង ≥ 992 ៖ របា Tab នៅក្រោម navbar · padding លើក្រោម ០ ដដែល (ច្បាប់ iPhone មិនជ្រាប) · `--tabbar-height` = កម្ពស់ពិត',
+                JSON.stringify(t));
+        } else if (c.standalone) {
             const portrait = c.h > c.w;
             check(t.ios && t.barH - t.tabH <= IOS_TABBAR_CHROME_MAX_PX + 0.5 && t.barBottom - t.tabBottom >= IOS_HOME_INDICATOR_CLEAR_PX - 0.5 &&
                 t.barBottom >= t.vh - 0.5 && t.tabH >= (portrait ? 44 : 32) - 0.5 && Math.abs(t.tabbarVar - t.barH) <= 1,

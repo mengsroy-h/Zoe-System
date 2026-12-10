@@ -366,7 +366,7 @@ await scenario('២. ជីវមាត្រ native ៖ ដោះសោ App', a
             return undefined;
         };
     };
-    const s = await session({ storage: { zoew_security_pin_hash: PIN_HASH, zoew_biometric_unlock_v1: NATIVE_RECORD }, respond });
+    const s = await session({ storage: { zoew_security_pin_hash: PIN_HASH, zoew_app_lock_v1: '1', zoew_biometric_unlock_v1: NATIVE_RECORD }, respond });
     const got = await calls(s.page, 'NativeBiometric', 'getSecureCredentials');
     ok('សោពេលបើក ➜ ហៅ BiometricPrompt (server ត្រឹមត្រូវ · ចំណងជើងខ្មែរ)', got.length === 1 && got[0].options.server === 'zoew.biometric.pin.v1' && /ក្រយៅដៃ/.test(got[0].options.reason), got);
     ok('PIN ពី Keystore ត្រឹមត្រូវ ➜ សោដោះ', await s.page.evaluate(() => !document.body.classList.contains('app-locked')));
@@ -382,7 +382,7 @@ await scenario('៣. ជីវមាត្រ native ៖ ក្រយៅដៃ�
             return undefined;
         };
     };
-    const s = await session({ storage: { zoew_security_pin_hash: PIN_HASH, zoew_biometric_unlock_v1: NATIVE_RECORD }, respond });
+    const s = await session({ storage: { zoew_security_pin_hash: PIN_HASH, zoew_app_lock_v1: '1', zoew_biometric_unlock_v1: NATIVE_RECORD }, respond });
     const state = await s.page.evaluate(() => ({
         locked: document.body.classList.contains('app-locked'),
         record: window.localStorage.getItem('zoew_biometric_unlock_v1'),
@@ -397,7 +397,7 @@ await scenario('៣. ជីវមាត្រ native ៖ ក្រយៅដៃ�
 
 /* ── ៤. pause/resume ➜ សោ App ───────────────────────────────────────── */
 await scenario('៤. សោ App ពេលចាកចេញ (pause) និងត្រឡប់មក (resume)', async () => {
-    const s = await session({ storage: { zoew_security_pin_hash: PIN_HASH }, session: { zoew_app_unlocked: '1' } });
+    const s = await session({ storage: { zoew_security_pin_hash: PIN_HASH, zoew_app_lock_v1: '1' }, session: { zoew_app_unlocked: '1' } });
     const { page } = s;
     ok('ចាប់ផ្តើមដោយមិនជាប់សោ (វគ្គដោះរួច)', await page.evaluate(() => !document.body.classList.contains('app-locked')));
     await fire(page, 'App', 'pause');

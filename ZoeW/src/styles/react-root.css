@@ -454,16 +454,20 @@ html.ios-scroll-edge .side-drawer {
     background: #3ECF8E;
     color: #0B2E1F;
 }
-#pinSetupModal .pin-setup-note {
+#changePinModal .modal-content { max-width: clamp(300px, 46vw, 520px); }
+#pinSetupModal .pin-setup-note,
+#changePinModal .pin-setup-note {
     margin: -4px 0 10px;
     font-size: calc(11.5 * var(--fs-unit));
     color: var(--text-muted);
     line-height: 1.6;
 }
-#pinSetupModal .pin-setup-form {
+#pinSetupModal .pin-setup-form,
+#changePinModal .pin-setup-form {
     margin: 0;
 }
-#pinSetupModal .pin-setup-error {
+#pinSetupModal .pin-setup-error,
+#changePinModal .pin-setup-error {
     margin: 0 0 8px;
     padding: 6px 8px;
     border-radius: 6px;

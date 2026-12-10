@@ -114,6 +114,7 @@ export function refreshAppLockUi() {
     viewState.appLockToggleText = !appLockPinIsSet() ? 'ត្រូវកំណត់ PIN' : (appLockIsEnabled() ? 'បើក' : 'បិទ');
     viewState.appLockToggleOn = appLockIsEnabled();
     viewState.appLockBiometricVisible = isBiometricEnabled();
+    viewState.changePinVisible = appLockPinIsSet();
 }
 
 export function showAppLockScreen(keepSessionFlag?) {

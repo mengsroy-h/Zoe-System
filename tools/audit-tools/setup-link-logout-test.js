@@ -149,6 +149,15 @@ for (const app of ['ZoeW']) {
         });
         const palmResetFn = sliceFn(src, 'resetZtoPalmRefresh');
         if (palmResetFn) vm.runInContext(palmResetFn, ctx);
+        // ⛔ «🔑 ប្តូរ PIN» ៖ វគ្គប្តូរ PIN ផ្ទុកកូនសោដែលដេរីវេពី PIN ដែលផ្ទៀងរួច ➜ ចាកចេញត្រូវបោះចោល (ការប្រកាស និងមុខងារពិត មិនមែន stub)
+        const pinChangeDecls = [
+            (src.match(/^ *let changeSession = .*$/m) || [])[0],
+            sliceFn(src, 'clearChangeFields'),
+            sliceFn(src, 'resetChangePin')
+        ];
+        ok(pinChangeDecls.every(Boolean), 'រកឃើញវគ្គ និងមុខងារពិតសម្រាប់សម្អាតការប្តូរ PIN');
+        pinChangeDecls.filter(Boolean).forEach((decl) => vm.runInContext(decl, ctx));
+        vm.runInContext("changeSession = { oldKey: { fake: 'pin-derived-key' }, savedHash: 'pbkdf2:aa' };", ctx);
         const pushDecls = [
             (src.match(/^ *const pushRuntime = \{[\s\S]*?^ *\};/m) || [])[0],
             (src.match(/^ *let pushSessionGeneration = .*$/m) || [])[0],
@@ -328,6 +337,7 @@ for (const app of ['ZoeW']) {
             'ចាកចេញ ➜ កូនសោ AES · URL · ពាក្យសម្ងាត់នាំចូល Excel មិនរស់រានទេ', sheetImport);
         ok(sheetImport.sig === '' && sheetImport.busy === false,
             'ចាកចេញ ➜ សម័យនាំចូល Excel ត្រូវ reset អស់ (គ្មានសោជាប់)', sheetImport);
+        ok(vm.runInContext('changeSession', ctx) === null, 'ចាកចេញ ➜ វគ្គប្តូរ PIN (កូនសោដែលដេរីវេពី PIN) ត្រូវបោះចោល');
         const palmRefresh = vm.runInContext("({ failed: palmRefreshFailedAt, rejected: palmRefreshRejectedAt, due: palmRefreshDue })", ctx);
         ok(!!palmResetFn && palmRefresh.failed === 0 && palmRefresh.rejected === 0 && palmRefresh.due === false,
             'ចាកចេញ ➜ ស្ថានភាព Login ZTO Palm ឡើងវិញ (ពិដាន · ត្រូវ Login) reset អស់', palmRefresh);

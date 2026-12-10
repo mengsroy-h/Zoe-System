@@ -44,6 +44,9 @@ export interface ViewState {
     appLockToggleText: string;
     appLockToggleOn: boolean;
     appLockBiometricVisible: boolean;
+    changePinVisible: boolean;
+    changePinError: string;
+    changePinBusy: boolean;
 
     biometricToggleText: string;
     scanEvidenceRetained: number;
@@ -165,6 +168,9 @@ export const viewState = createStore<ViewState>('viewState', {
     appLockToggleText: 'បិទ',
     appLockToggleOn: false,
     appLockBiometricVisible: false,
+    changePinVisible: false,
+    changePinError: '',
+    changePinBusy: false,
 
     biometricToggleText: 'បិទ',
     scanEvidenceRetained: 0,

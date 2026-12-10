@@ -9,6 +9,7 @@ import { SideDrawer } from './SideDrawer';
 import { NotifyDrawer } from './NotifyDrawer';
 import { PinModal } from './modals/PinModal';
 import { PinSetupModal } from './modals/PinSetupModal';
+import { ChangePinModal } from './modals/ChangePinModal';
 import { ConfigModal } from './modals/ConfigModal';
 import { ConfigQrScanModal } from './modals/ConfigQrScanModal';
 import { LookupApiConfigModal } from './modals/LookupApiConfigModal';
@@ -62,6 +63,7 @@ export function AppShell() {
             <NotifyDrawer />
             <PinModal />
             <PinSetupModal />
+            <ChangePinModal />
             <ConfigModal />
             <ConfigQrScanModal />
             <LookupApiConfigModal />

@@ -12,7 +12,7 @@ import { lookupApiIsPalm } from './customer-table-prefetch';
 import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { dbOp, fetchWithTimeout } from '../services/network';
 import { endpoint, failureMessage, headersFor, palmSignConfigKey, palmSignConnectionKey, palmSignConnectionKeyNow, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
-import { addSignJob, listSignJobs, openSignJob, PALM_RESERVATION_PROTOCOL, replaceSignJob, sealSignJob, SIGN_OUTBOX_LEASE_MS, type SignJob, type SignRecoveryCheck, type StoredSignJob } from '../services/palm-sign-outbox-store';
+import { addSignJob, listSignJobs, openSignJob, PALM_RESERVATION_PROTOCOL, replaceSignJob, sealSignJob, SIGN_OUTBOX_LEASE_MS, signOutboxActivity, type SignJob, type SignRecoveryCheck, type StoredSignJob } from '../services/palm-sign-outbox-store';
 import type { LifecycleScope } from '../app/lifecycle/scope';
 import { showToast } from '../ui/toast';
 import { requestPinBeforeConfig } from './pin';
@@ -1145,6 +1145,13 @@ export async function actOnQueuedSign(id: string, action: 'approve' | 'cancel' |
 }
 
 let discardingUnreadable = false;
+
+function palmSignOutboxIdle() {
+    return activeJobs.size === 0 && busyActions.size === 0 && !discardingUnreadable;
+}
+
+signOutboxActivity.idle = palmSignOutboxIdle;
+signOutboxActivity.refresh = refreshPalmSignQueue;
 
 export function requestDiscardUnreadablePalmSignJobs() {
     requestPinBeforeConfig(discardUnreadablePalmSignJobs, 'discardUnreadableSign');

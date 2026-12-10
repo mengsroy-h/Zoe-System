@@ -23,6 +23,7 @@ import { expandedTrashGroups } from './locker';
 import { hidePhoneSuggestions } from './phone-suggest';
 import { setPhoneSearchPulledUp } from '../app/behaviors/phone-search';
 import { clearSheetImportSession } from './sheet-import';
+import { resetChangePin } from './pin-change';
 import { ztoListSignedProbe } from './zto-list-sync';
 import { resetZtoFinalMarks } from './zto-final-marks';
 import { resetPushScheduleSession } from './push';
@@ -251,6 +252,7 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
     uiState.activeParentItemId = null;
     invalidateLookupKeyRestore();
     securityState.lookupSecretKey = null;
+    resetChangePin();
     lookupState.sheetScriptVersionSeen = null;
     cancelPendingLookupUnlock();
     clearLookupStatus();
@@ -270,7 +272,7 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
         'modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput',
         'manualDateInput', 'manualCodChangeInput', 'manualDodChangeInput', 'manualCountChangeInput',
         'editModalBarcodeText', 'lookupApiHeaderValueInput', 'ztoPalmUsernameInput', 'ztoPalmPasswordInput',
-        'confirmSecurityPinInput', 'ztoPalmProxyKeyInput', 'sheetApiKeyInput', 'setupLookupCodeInput',
+        'confirmSecurityPinInput', 'changePinNewInput', 'changePinConfirmInput', 'ztoPalmProxyKeyInput', 'sheetApiKeyInput', 'setupLookupCodeInput',
         'modalBarcodeText', 'pdfExportPrintArea', 'phoneSuggestBox',
         'deletedTableBody', 'deletedSearchInput', 'trashSummaryBox',
         'dailyStatsContainer', 'collectedStatsContainer',

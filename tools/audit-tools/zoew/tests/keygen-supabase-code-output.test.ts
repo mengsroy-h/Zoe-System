@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest';
 
 const source = readFileSync(resolve(__dirname, '../../../../ZoeKeyGen/app.js'), 'utf8');
 const ast: any = parse(source, { ecmaVersion: 'latest' });
-const names = new Set(['sbIssueInvite', 'renderSbInviteResult', 'sbIssueResetCode', 'copySbInviteCode', 'copySbInviteLink', 'saveSbInviteQr', 'copySbResetCode']);
+const names = new Set(['sbIssueInvite', 'renderSbInviteResult', 'sbIssueResetCode', 'copySbInviteCode', 'copySbInviteLink', 'saveSbInviteQr', 'copySbResetCode', 'sbRestorePolicyOf']);
 const code = ast.body.filter((n: any) => n.type === 'FunctionDeclaration' && names.has(n.id.name)).map((n: any) => source.slice(n.start, n.end)).join('\n');
 
 function harness() {
@@ -18,7 +18,7 @@ function harness() {
     const copied: string[] = [], saved: string[] = [];
     const session = {};
     const ctx: any = {
-        document: { getElementById: element }, sbLastInvite: null, sbLastResetCode: '',
+        document: { getElementById: element }, sbLastInvite: null, sbLastResetCode: '', sbPolicyCache: {},
         sbAdminSession: session, sbAdminBusy: false, SB_RESET_VALID_HOURS: 1, SB_INVITE_VALID_HOURS: 1,
         sbAdminIsCurrent: (s: object) => s === ctx.sbAdminSession,
         sbAdminWrite: async (_s: object, action: () => Promise<void>) => action(),

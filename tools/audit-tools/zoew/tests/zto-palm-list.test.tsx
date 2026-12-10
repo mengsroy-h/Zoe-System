@@ -221,6 +221,22 @@ describe('Palm ៖ ទាញបញ្ជី ZTO ដូច Cookie ដោយ track
         expect(ztoListSyncEnabled()).toBe(true);
     });
 
+    it('សំណើម្ចាស់គម្រោង ៖ App ថ្មី (គ្មានការកំណត់) ➜ ទាញបញ្ជីពី ZTO បើកស្រាប់ · បិទដោយដៃ ➜ នៅបិទ · បើកវិញ ➜ បើក', () => {
+        appLocalStore.removeItem('zoew_zto_listsync_v1');
+        expect(ztoListSyncEnabled()).toBe(true);
+        refreshZtoListSyncUi();
+        expect(viewState.ztoListSyncOn).toBe(true);
+        expect(viewState.ztoListSyncBtnVisible).toBe(true);
+        drawerZtoListSyncFlow();
+        expect(appLocalStore.getItem('zoew_zto_listsync_v1')).toBe('0');
+        expect(ztoListSyncEnabled()).toBe(false);
+        refreshZtoListSyncUi();
+        expect(viewState.ztoListSyncBtnVisible).toBe(false);
+        drawerZtoListSyncFlow();
+        expect(appLocalStore.getItem('zoew_zto_listsync_v1')).toBe('1');
+        expect(ztoListSyncEnabled()).toBe(true);
+    });
+
     it('បញ្ជីបរាជ័យ ➜ បង្ហាញ HTTP និងកូដមូលហេតុសុវត្ថិភាព', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => json({ code: 'ZTO_UPSTREAM_REJECTED', reason: 'palm:SYS400', message: 'private-upstream-detail' }, 502)));
         await runZtoListSyncPreview();

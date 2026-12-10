@@ -98,7 +98,7 @@ export function ztoListSkipText(reason) {
 
 export function ztoListSyncEnabled() {
     return ztoFastModeIsOn()
-        && safeStoreGet(appLocalStore, ZTO_LISTSYNC_KEY) === '1';
+        && safeStoreGet(appLocalStore, ZTO_LISTSYNC_KEY) !== '0';
 }
 
 export function refreshZtoListSyncUi() {

@@ -352,6 +352,12 @@ html.ios-standalone body.modal-keyboard .modal-content { overscroll-behavior-y: 
 
 .ptr-indicator { top: calc(var(--chrome-top, 51px) - 41px); }
 
+@media (max-width: 991px) {
+    html.ios-scroll-edge .app-navbar {
+        padding-top: calc(8px + env(safe-area-inset-top, 0px) + min(24px, env(safe-area-inset-top, 0px) * 100));
+    }
+}
+
 @media (min-width: 992px) {
     .ptr-indicator { top: calc(var(--chrome-top, 65px) + var(--tabbar-height, 45px) - 41px); }
 }

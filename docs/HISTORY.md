@@ -71,6 +71,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
+- **navbar iPhone ព្រិលក្រោមរបាម៉ោង (2.50.244 · A607)**៖ ផ្ទៀងលើ iPhone iOS 27 ពិត (App លើ Home Screen) ៖ បិទ App ពី App Switcher ហើយបើកវិញ ➜ ☰ បង្ហាញ 2.50.244 · logo · ឈ្មោះ App · ស្ថានភាពតភ្ជាប់ ច្បាស់ · navbar មិនខ្ពស់ពេក · ទូរស័ព្ទផ្តេក · iPad · ចំណងជើង ☰ · 🔔 · modal ពេល keyboard បើក។ នៅព្រិល ➜ ផ្ញើរូបថតអេក្រង់ ដើម្បីកែចន្លោះ ២៤px។
 - **ភ្ជាប់ហាង និង API ស្វែងរក (2.50.243 · ZoeKeyGen 2.24.59)**៖ ផ្ទៀងលើ iPhone PWA និង Android APK ពិត ៖ ZoeKeyGen បង្កើតកូដអញ្ជើញ ➜ «➕ ភ្ជាប់ ZTO ក្នុង Link ដដែល» ➜ ទូរស័ព្ទថ្មីបើក Link · វាយកូដ ១៦ តួក្នុងកាត · PIN ២ ដង · ចុះឈ្មោះ ➜ ZTO Palm ភ្ជាប់ (ឬកាត «ជំហានបន្ទាប់») · ប្រអប់ API ៣ ផ្ទាំង (Login ZTO · Sheet · API ផ្សេង) · ក្តារលេខ PIN និងក្តារចុចលើ modal។
 - **ការសម្អាត «ត្រឡប់» ពេលបណ្ដាញដាច់ (2.50.242 · A605 · A606)**៖ (១) ក្រោយ deploy ពិនិត្យ Sentry `JAVASCRIPT-REACT-1T` មិនកើតឡើងវិញ (២) ក្រោយ ~2026-12-10 03:13 UTC ពិនិត្យថា `ded/id_1796200509458_2zb46xc5s` ចុះលើ ledger ថ្ងៃ 2026-12-02 (4.36) · copy ធុងសំរាមនោះត្រូវ purge · `JAVASCRIPT-REACT-D` មិនកើតឡើងវិញលើ iPhone ក្រោយបើក App (៣) ម្ចាស់សម្រេចភស្តុតាងនៃការកាត់ keyed ដំបូងលើថ្ងៃគ្មាន ring (ជម្រើស ក · ខ · គ ក្នុងផ្នែក ២ A606)។
 - **ចំណូល · ស្ថិតិ · ស្កេន Supabase (2.50.241 · A591–A595 · A603)**៖ ផ្ទៀងលើឧបករណ៍ពិតក្រោយ merge ៖ (១) ហាង Supabase ៖ ឧបករណ៍ A កែតម្លៃជួរ X ខណៈ B ស្កេនកញ្ចប់ថ្មីរបស់ X ➜ B ឃើញជួរ «📥» «បញ្ចូលម្ដងទៀត» គ្មាន ⚠️ ភស្តុតាងជាប់ (២) Remove កញ្ចប់បើកពេលបណ្ដាញដាច់មួយភ្លែត ➜ «ចំណូល (យករួច)» មិនធ្លាក់ក្រោមតម្លៃពិត (៣) កែស្ថិតិថ្ងៃនៃខែចាស់ជាង ៣ ខែ ➜ របាយការណ៍ខែប្រែតាមថ្ងៃ (៤) ឧបករណ៍ថ្មីបើក Push បាន · ZTO Login ពេល `ZTO_DETAIL_IDENTITY` = `require` នៅឆ្លើយលឿន។
@@ -93,6 +94,16 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.244] — 2026-12-10 · 📱 iPhone (iOS 26 ឡើង) ៖ logo និងចំណងជើង navbar ចេញពីផ្ទៃព្រិលក្រោមរបាម៉ោង (A607)
+
+**ZoeW** (`zoew-v507` ➜ `zoew-v508`)។ ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន Function · គ្មាន rules · គ្មាន SQL។ របាយការណ៍ម្ចាស់គម្រោង ៖ «iOS 27 … PWA blur ខាងលើកន្លែង ជួរ navigation bar title និង logo បន្ទិច»។ មូលហេតុ និងការវាស់ ➜ ផ្នែក ២ A607។
+- **`public/boot-flags.js`**៖ App លើ Home Screen iOS (`navigator.standalone`) ដែលម៉ាស៊ីនជា Safari 26 ឡើង (`CSS.supports` `anchor-name` ឬ `animation-timeline: scroll()` ដូច `webKitAtLeast26()`) ➜ `<html class="ios-scroll-edge">` មុន stylesheet។
+- **`src/styles/react-root.css`**៖ ក្រោម 992px `html.ios-scroll-edge .app-navbar` padding លើ = ៨ + safe-area លើ + `min(24px, safe × 100)` ➜ logo · ចំណងជើង · ប៊ូតុង ☰ · 🔔 ចាប់ពី safe + ២៨px ឡើង · ផ្ទៃខាងក្រោយ navbar នៅគ្របដល់គែមលើ · គ្មានរបាម៉ោង (ផ្តេក ៖ safe 0) ➜ គ្មានចន្លោះបន្ថែម។ `--chrome-top` · កាតបញ្ជី · PTR តាមកម្ពស់ navbar ដែលវាស់ ⛔ `app.css` (ចាក់សោ) និងឯកសារតំបន់ហាមមិនប្រែ។
+- **`announcements.json`**៖ ចំណុច «App លើ Home Screen iPhone» បន្ថែមលើកំណែ 2.50.244 (2.50.243 មិនទាន់ចេញ ➜ ចំណុចរបស់វានៅដដែល)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+iPhone · iPad App លើ Home Screen (iOS 26 ឡើង) ៖ navbar ខ្ពស់ជាងមុន ២៤px ហើយ logo និងឈ្មោះ App នៅក្រោមផ្ទៃព្រិលរបស់ប្រព័ន្ធ។ Safari tab · Android · APK · iOS មុន 26 · ទូរស័ព្ទផ្តេក មិនប្រែ។ អ្នកយាម ៖ `layout-check` (`iosEdgeBandLayout()` ៖ safe-area ពិតតាម CDP · ៦ ករណី) — tree មុនកែ FAIL ៣ (iPhone 16 Pro · iPhone SE · iPad ៖ មាតិកាចាប់ពី safe + ៤px) · ទិសផ្ទុយ ៣ PASS ទាំងមុន និងក្រោយ។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL · meta status bar មិនប្រែ ➜ មិនចាំបាច់លុប App ពី Home Screen · ក្រោយ update បិទ App ពី App Switcher ហើយបើកវិញ · ផ្ទៀងលើ iPhone iOS 27 ពិត (📌)។
 
 ### ZoeW [2.50.243] · ZoeKeyGen [2.24.59] — 2026-12-10 · 🧭 ភ្ជាប់ហាង និង API ស្វែងរកបានងាយ (សំណើម្ចាស់គម្រោង)
 
@@ -2493,6 +2504,10 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-10 · iOS 27 ៖ ផ្ទៃព្រិលរបស់ប្រព័ន្ធគ្រប navbar App លើ Home Screen (A607)
+
+- **A607 · iOS 26+ «scroll edge effect» គ្រប logo និងចំណងជើង navbar** (របាយការណ៍ម្ចាស់គម្រោង · iPhone iOS 27 ➜ វាស់ទីតាំងក្នុង Chromium ពិត ជាមួយ safe-area តាម CDP; ការព្រិលខ្លួនឯងវាស់មិនបាននៅម៉ាស៊ីននេះ)៖ ចាប់ពី iOS 26 (Liquid Glass) ប្រព័ន្ធគូរការព្រិលពីលើ web app ពេញអេក្រង់ (`black-translucent` + `viewport-fit=cover`) ពីគែម safe-area លើ ចុះមកប្រហែល ៣៦px។ របាយការណ៍ខាងក្រៅ (មិនមែនឯកសារ Apple) ៖ simulator iOS 27.2 (olamva/f1-pitwall PR #560) ៖ មាតិកាចាប់ពី safe + ២៨px ច្បាស់ · safe + ១៦px នៅព្រិល · CSS · `theme-color` · meta status bar មិនបិទវា (WebKit bug 317153 · 301994 ៖ ការដក meta ទាមទារលុប App ពី Home Screen ហើយដាក់វិញ ហើយ safe-area លើក្លាយជា ០) · ផ្លូវដែលរាយការណ៍ថាដំណើរការលើឧបករណ៍ ៖ រក្សាមាតិកាក្រោមផ្ទៃនោះ (xdoubleu/tools.xdoubleu.com issue #1987)។ វាស់មុនកែ (iPhone 16 Pro · safe 59) ៖ padding navbar ៦៧ = ៨ + ៥៩ · badge 🔔 ចាប់ពី safe + ៤ · logo safe + ៨ · ចំណងជើង safe + ១០ ➜ ទាំងអស់ក្នុងផ្ទៃព្រិល។ ការជ្រើស ៖ ចន្លោះ ២៤px (logo safe + ៣២ · badge safe + ២៨) តែពេលមានរបាម៉ោង (`min(24px, safe × 100)`) និងម៉ាស៊ីន Safari 26 ឡើង (iOS មុន 26 គ្មានការព្រិល ➜ មិនខាតកម្ពស់ · App លើ Home Screen មិនមាន `Version/` ក្នុង UA ដើម្បីបែងចែក 26 និង 27) · ក្រោម 992px។ អ្នកយាម ៖ `layout-check` `iosEdgeBandLayout()`។ ⛔ មិនទាន់ផ្ទៀងលើ iPhone ពិត។ ការសង្កេត (មិនកែ ៖ គ្មានរបាយការណ៍) ៖ (ក) ≥ 992px navbar មាន padding ១២px ផ្ទាល់ (គ្មាន safe-area) ➜ iPad ផ្តេកលើ Home Screen អាចមាន logo នៅក្រោមរបាម៉ោង (ខ) ចំណងជើង ☰ · 🔔 · modal ដែលរុញទៅកំពូលពេល keyboard បើក (`--modal-safe-top`) មិនទាន់វាស់ក្នុងផ្ទៃនេះ។
 
 ### 2026-12-10 · Sentry ៖ ការសម្អាត «ត្រឡប់» ពេលបណ្ដាញដាច់ (1T) · ការកាត់ keyed ដំបូងលើថ្ងៃគ្មាន ring (D) (A605 · A606)
 

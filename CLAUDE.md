@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.243` (`zoew-v507`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.244` (`zoew-v508`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -937,6 +937,12 @@ calc(100dvh + 34px)`) and re-run `measureAppChromeSize()`. Changes here need a d
 iOS standalone also re-measures when the body or a bar's border-box resizes (`listenIOSPageSize()`): WebKit can apply `100dvh` and
 `env(safe-area-*)` after the rotation's resize event (owner photo: iPhone PWA landscape, list card 0px) ⛔ never rely on resize events alone ·
 `panel-motion-test` (stale rotation both ways · SE inset-only).
+iOS 26+ Home Screen apps get a system scroll-edge blur from the safe-area top down about 36px that no CSS, `theme-color` or
+status-bar meta turns off (owner report on iOS 27: navbar logo and title blurred) ➜ `boot-flags.js` adds `html.ios-scroll-edge` for a
+standalone Safari 26 engine, and below 992px `react-root.css` pads the navbar top by `8px + inset + min(24px, inset × 100)` so its content
+starts at least 28px under the inset while its own background still reaches the screen edge ⛔ never move navbar content back into that
+band and never drop black-translucent for it (a meta change needs every customer to re-add the app) · no status bar (inset 0) · iOS before
+26 · Safari tabs keep `8px + inset` (`layout-check` `iosEdgeBandLayout()`, real insets through CDP).
 
 ## Pull-to-refresh — `setupIOSPullToRefresh()`
 

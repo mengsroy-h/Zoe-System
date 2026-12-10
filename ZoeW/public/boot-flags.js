@@ -1,6 +1,12 @@
 try {
     const isIOSStandalone = window.navigator.standalone === true;
     if (isIOSStandalone) document.documentElement.classList.add('ios-standalone');
+    if (isIOSStandalone) {
+        const css = window.CSS;
+        const edge = !!css && typeof css.supports === 'function' &&
+            (css.supports('anchor-name: --zoe') === true || css.supports('animation-timeline: scroll()') === true);
+        if (edge) document.documentElement.classList.add('ios-scroll-edge');
+    }
     let isNativeAndroid = false;
     try {
         const cap = window.Capacitor;

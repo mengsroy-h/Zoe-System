@@ -1108,6 +1108,90 @@ async function historyRowLayout(browser, port) {
     await ctx.close();
 }
 
+// ⛔ របាយការណ៍ម្ចាស់គម្រោង (iOS 27) ៖ App លើ Home Screen iPhone ៖ ចំណងជើង និង logo ក្នុង navbar ព្រិលបន្តិច។ iOS 26+ គូរ «scroll edge
+//    effect» (Liquid Glass) ពីលើ web app ពេញអេក្រង់ ៖ ផ្ទៃព្រិលចាប់ពីគែម safe-area លើ ចុះមក ~៣៦px · CSS/meta មិនអាចបិទវាបាន
+//    (WebKit bug 317153 · 301994) ➜ ផ្លូវតែមួយដែលរាយការណ៍ថាដំណើរការ ៖ រក្សាមាតិកា navbar ឲ្យនៅក្រោមផ្ទៃនោះ ខណៈផ្ទៃខាងក្រោយ navbar
+//    (ពណ៌ស) នៅគ្របដល់គែមលើ។ កម្រិតវាស់ (simulator iOS 27.2 · olamva/f1-pitwall #560) ៖ មាតិកាចាប់ពី safe + ២៨px ច្បាស់ ➜ ជាន់អប្បបរមា
+//    នៅទីនេះ ⛔ មិនចម្លងពីតម្លៃ CSS។ ក្លែង ៖ `navigator.standalone` + safe-area ពិតតាម CDP (`Emulation.setSafeAreaInsetsOverride`) ·
+//    ម៉ាស៊ីន Safari 26 (Chromium គាំទ្រ `anchor-name` ពិត)។ ទិសផ្ទុយ ៖ ផ្តេកគ្មានរបាម៉ោង (safe 0) · iOS មុន 26 (`CSS.supports` ➜ false
+//    មុន boot-flags) · Safari tab (មិន standalone) ➜ padding navbar = ៨ + safe ដដែល · `--chrome-top` និងកាតបញ្ជីតាម navbar ថ្មី។
+const IOS_EDGE_BAND_PX = 28;
+async function iosEdgeBandLayout(browser, port) {
+    const cases = [
+        { name: 'iPhone 16 Pro PWA បញ្ឈរ', w: 393, h: 852, safe: 59, standalone: true, engine26: true, clear: true },
+        { name: 'iPhone SE PWA', w: 375, h: 667, safe: 20, standalone: true, engine26: true, clear: true },
+        { name: 'iPad PWA បញ្ឈរ', w: 820, h: 1180, safe: 24, standalone: true, engine26: true, clear: true },
+        { name: 'iPhone PWA ផ្តេក (គ្មានរបាម៉ោង)', w: 852, h: 393, safe: 0, standalone: true, engine26: true, clear: false },
+        { name: 'iPhone PWA iOS មុន 26', w: 393, h: 852, safe: 59, standalone: true, engine26: false, clear: false },
+        { name: 'iPhone Safari tab', w: 393, h: 852, safe: 59, standalone: false, engine26: true, clear: false }
+    ];
+    for (const c of cases) {
+        const ctx = await browser.newContext({ viewport: { width: c.w, height: c.h }, hasTouch: true, isMobile: true });
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        page.on('dialog', (d) => d.dismiss().catch(() => {}));
+        await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
+        const cdp = await ctx.newCDPSession(page);
+        const safeSet = await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: c.safe, left: 0, right: 0, bottom: c.safe ? 34 : 21 } })
+            .then(() => true, () => false);
+        await page.addInitScript((o) => {
+            if (o.standalone) Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true });
+            if (!o.engine26) {
+                const supports = CSS.supports.bind(CSS);
+                CSS.supports = (a, b) => (/anchor-name|animation-timeline/.test(String(a)) ? false : (b === undefined ? supports(a) : supports(a, b)));
+            }
+        }, { standalone: c.standalone, engine26: c.engine26 });
+        await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await page.waitForTimeout(900);
+        const g = await page.evaluate(async (bandPx) => {
+            if (typeof openModalIds === 'function' && typeof closeModal === 'function') openModalIds().slice().forEach((id) => closeModal(id));
+            document.body.classList.remove('boot-reveal');
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            await new Promise((r) => setTimeout(r, 200));
+            const nav = document.querySelector('.app-navbar');
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top, 0px);width:1px;visibility:hidden;pointer-events:none';
+            document.body.appendChild(probe);
+            const safe = probe.getBoundingClientRect().height;
+            probe.remove();
+            const nb = nav.getBoundingClientRect();
+            let contentTop = Infinity;
+            nav.querySelectorAll('*').forEach((el) => {
+                const cs = getComputedStyle(el), b = el.getBoundingClientRect();
+                if (cs.display === 'none' || cs.visibility === 'hidden' || b.width <= 0 || b.height <= 0) return;
+                contentTop = Math.min(contentTop, b.top);
+            });
+            const bandHits = [];
+            [12, nb.width / 2, nb.width - 12].forEach((x) => [safe + 2, safe + bandPx / 2, safe + bandPx - 2].forEach((y) => {
+                const el = document.elementFromPoint(x, y);
+                bandHits.push(el === nav ? 'nav' : (el && nav.contains(el) ? 'content' : (el ? (el.id || el.className || el.tagName) : 'none')));
+            }));
+            const pages = document.getElementById('appPages');
+            const px = (n) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
+            return {
+                cls: document.documentElement.className, safe, navTop: nb.top, navH: nav.offsetHeight, padTop: parseFloat(getComputedStyle(nav).paddingTop),
+                contentTop, bandHits, chromeTop: px('--chrome-top'), pagesPad: parseFloat(getComputedStyle(pages).paddingTop)
+            };
+        }, IOS_EDGE_BAND_PX);
+        const label = 'ZoeW navbar ' + c.name + ' (safe ' + c.safe + ')';
+        check(safeSet && Math.abs(g.safe - c.safe) <= 0.5, label + ' ៖ ជាន់អប្បបរមា ៖ safe-area env ពិតតាម CDP', JSON.stringify({ safeSet, safe: g.safe }));
+        if (c.clear) {
+            check(g.contentTop - g.safe >= IOS_EDGE_BAND_PX - 0.5 && g.navTop <= 0.5 && g.bandHits.every((h) => h === 'nav'),
+                '⛔ ' + label + ' ៖ logo · ចំណងជើង · ប៊ូតុង ចាប់ពី safe + ' + IOS_EDGE_BAND_PX + 'px (ក្រោមផ្ទៃព្រិល iOS 26+) · ផ្ទៃនោះជាផ្ទៃខាងក្រោយ navbar ដល់គែមលើ',
+                JSON.stringify({ cls: g.cls, contentFromSafe: Math.round(g.contentTop - g.safe), navTop: g.navTop, padTop: g.padTop, bandHits: g.bandHits }));
+        } else {
+            check(Math.abs(g.padTop - (8 + g.safe)) <= 0.5,
+                'ទិសផ្ទុយ ៖ ' + label + ' ៖ padding navbar = ៨ + safe ដដែល (គ្មានចន្លោះបន្ថែម)',
+                JSON.stringify({ cls: g.cls, padTop: g.padTop, safe: g.safe }));
+        }
+        check(Math.abs(g.chromeTop - g.navH) <= 1 && Math.abs(g.pagesPad - (g.chromeTop + 8)) <= 1 && errors.length === 0,
+            label + ' ៖ `--chrome-top` = កម្ពស់ navbar ពិត · កាតបញ្ជីចាប់ផ្តើមក្រោម navbar · គ្មាន pageerror',
+            JSON.stringify({ chromeTop: g.chromeTop, navH: g.navH, pagesPad: g.pagesPad, errors: errors.slice(0, 2) }));
+        await ctx.close();
+    }
+}
+
 (async () => {
     const browser = await chromium.launch({ executablePath: CHROME });
     for (const app of ['ZoeW', 'ZoeKeyGen']) {
@@ -1614,6 +1698,7 @@ async function historyRowLayout(browser, port) {
             await printRelayoutPdf(browser, port);
             await tapTargetLayout(browser, port);
             await phoneModalEnterNext(browser, port);
+            await iosEdgeBandLayout(browser, port);
         }
         if (app === 'ZoeKeyGen') await keygenPasswordForms(browser, port);
 

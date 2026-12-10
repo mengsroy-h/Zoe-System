@@ -71,6 +71,17 @@ it('ខ្លីជាង ៦ ខ្ទង់ ➜ សារក្នុងប្
     expect(alert).not.toHaveBeenCalled();
 });
 
+it.each([['អក្សរ', 'abc123'], ['លេខខ្មែរ', '១២៣៤៥៦'], ['ដកឃ្លាកណ្តាល', '482 915']])('⛔ PIN ជា%s ➜ សារក្នុងប្រអប់ · គ្មាន PIN (ក្តារលេខលើទូរស័ព្ទវាយវាមិនបាន)', async (_label, pin) => {
+    input('newSecurityPinInput').value = pin;
+    input('confirmSecurityPinInput').value = pin;
+    await saveNewSecurityPin();
+    step(() => {});
+    expect(localStorage.getItem('zoew_security_pin_hash')).toBeNull();
+    expect(byId('pinSetupError').textContent).toContain('0-9');
+    expect(target).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+});
+
 it('Enter លើវាលទី ១ (វាលបញ្ជាក់ទទេ) ➜ ទៅវាលបញ្ជាក់ · គ្មានសារខុស · គ្មាន PIN', async () => {
     input('newSecurityPinInput').value = '482915';
     await saveNewSecurityPin({ preventDefault: vi.fn() });

@@ -125,6 +125,19 @@ describe('📗 Google Sheet ៖ URL និង API_KEY ដាច់ពីគ្�
         expect(await decryptLookupSecret(stored().urlKeyEnc)).toBe(KEY);
     });
 
+    it.each([['?code=', '?code='], ['?code=123', '?code=123'], ['?code=&x=1', '?code=&x=1']])('URL …/exec%s (គ្មាន {barcode}) ➜ តម្លៃ code ក្លាយជា {barcode} · មិនបន្ថែម code ទី ២', async (_label, query) => {
+        stubFetch();
+        step(() => openLookupApiConfigModal());
+        step(() => selectLookupMode('sheet'));
+        step(() => { setFieldValue('lookupApiUrlInput', EXEC + query); setFieldValue('sheetApiKeyInput', KEY); });
+        await act(async () => { await saveLookupApiConfig(); });
+        const url = stored().url;
+        expect(url.match(/[?&]code=/g)).toHaveLength(1);
+        expect(url).toContain('code={barcode}');
+        expect(url.startsWith(EXEC + '?code={barcode}')).toBe(true);
+        expect(await decryptLookupSecret(stored().urlKeyEnc)).toBe(KEY);
+    });
+
     it('⛔ គ្មាន API_KEY (មិនវាយ មិនមានរក្សាទុក) ➜ មិនរក្សាទុក ហើយប្រាប់ឲ្យវាយ API_KEY', async () => {
         step(() => openLookupApiConfigModal());
         step(() => selectLookupMode('sheet'));

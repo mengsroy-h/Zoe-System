@@ -159,6 +159,10 @@ export async function saveNewSecurityPin(event?) {
         pinSetupProblem('សូមវាយ PIN ថ្មី (យ៉ាងតិច ៦ ខ្ទង់)', 'newSecurityPinInput');
         return;
     }
+    if (!/^[0-9]+$/.test(pinVal)) {
+        pinSetupProblem('PIN ប្រើតែលេខ 0-9 (មិនមែនអក្សរ ឬលេខខ្មែរ)', 'newSecurityPinInput');
+        return;
+    }
     if (pinVal.length < PIN_MIN_LENGTH) {
         pinSetupProblem('PIN ត្រូវមានយ៉ាងតិច ៦ ខ្ទង់ ដើម្បីសុវត្ថិភាព', 'newSecurityPinInput');
         return;

@@ -137,7 +137,9 @@ export function selectLookupMode(mode) {
 export function lookupFormUrl() {
     let url = fieldValue('lookupApiUrlInput').trim();
     if (viewState.lookupMode !== 'sheet' || !url) return url;
-    if (!url.includes('{barcode}')) url += (url.includes('?') ? '&' : '?') + 'code={barcode}';
+    if (!url.includes('{barcode}')) {
+        url = /[?&]code=/.test(url) ? url.replace(/([?&]code=)[^&#]*/, '$1{barcode}') : url + (url.includes('?') ? '&' : '?') + 'code={barcode}';
+    }
     const key = fieldValue('sheetApiKeyInput').trim();
     return key ? lookupUrlWithKey(lookupUrlSplitKey(url).url, key) : url;
 }

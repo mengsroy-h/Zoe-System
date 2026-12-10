@@ -1917,7 +1917,7 @@ testToastAdmissionFixture();
             'let pendingBarcode = "OLD_SHOP_SCAN", editingItemId = "old-shop-row", pinTargetAction = () => {}; securityState.pinFlowGeneration = 7; scanState.pendingScanSession = { db: "old", auth: 0 };',
             'const expandedTrashGroups = new Set(), ztoListSignedProbe = new Map();',
             sliceConst('ENTRY_SCAN_MODE_KEY'),
-            ...['cancelLicenseInvitation', 'clearLicenseInvitationIntent', 'resetHealthCheck', 'hidePhoneSuggestions', 'setPhoneSearchPulledUp', 'resetPushScheduleSession', 'restoreAfterPdfExport', 'resetBatchScan', 'resetScanQueue', 'resetZtoPalmRefresh', 'resetPhoneView', 'invalidateLookupKeyRestore', 'cancelPendingLookupUnlock', 'clearLookupStatus', 'clearSheetImportSession', 'forgetSupabaseDocsCache', 'resetScanConfirm', 'endPanelGlideSnapPause', 'showAppChrome', 'closeConfigQrScanner', 'cancelZtoPalmSign', 'cancelZtoPalmLogin', 'safeFocusScanner', 'resumeScanVideo'].map(name => 'function ' + name + '() { (__log.leafCalls = __log.leafCalls || []).push("' + name + '"); }'),
+            ...['cancelLicenseInvitation', 'clearLicenseInvitationIntent', 'resetHealthCheck', 'hidePhoneSuggestions', 'setPhoneSearchPulledUp', 'resetPushScheduleSession', 'restoreAfterPdfExport', 'resetBatchScan', 'resetScanQueue', 'resetZtoPalmRefresh', 'resetPhoneView', 'resetChangePin', 'invalidateLookupKeyRestore', 'cancelPendingLookupUnlock', 'clearLookupStatus', 'clearSheetImportSession', 'forgetSupabaseDocsCache', 'resetScanConfirm', 'endPanelGlideSnapPause', 'showAppChrome', 'closeConfigQrScanner', 'cancelZtoPalmSign', 'cancelZtoPalmLogin', 'safeFocusScanner', 'resumeScanVideo'].map(name => 'function ' + name + '() { (__log.leafCalls = __log.leafCalls || []).push("' + name + '"); }'),
             sliceFn('isPinFlowPending'),
             sliceFn('closeModal'),
             'const fixtureCloseModal = closeModal; closeModal = id => { (__log.closed = __log.closed || []).push(id); return fixtureCloseModal(id); };',
@@ -2149,12 +2149,16 @@ testToastAdmissionFixture();
             (reconfigured.log.leafCalls || []).includes('cancelLicenseInvitation') && (reconfigured.log.leafCalls || []).includes('clearLicenseInvitationIntent'));
         ok('ចាប់ផ្តើមដោយគ្មាន App ចាស់៖ មិនបោះបង់ការអញ្ជើញ',
             !(same.log.leafCalls || []).includes('cancelLicenseInvitation') && !(same.log.leafCalls || []).includes('clearLicenseInvitationIntent'));
+        ok('ប្តូរ Config៖ បញ្ចប់វគ្គ «🔑 ប្តូរ PIN» (resetChangePin) ⛔ គន្លឹះ PIN មិននៅឆ្លង Backend',
+            (reconfigured.log.leafCalls || []).includes('resetChangePin'), reconfigured.log.leafCalls);
         const noCleanup = runInit(false, true, true);
         for (let i = 0; i < 8; i++) { await Promise.resolve(); noCleanup.release(); }
         ok('Negative control: omitted session cleanup retains stale edit and PIN intent',
             noCleanup.log.errors.length === 0 && noCleanup.ctx.__uiState().editingItemId === 'old-shop-row'
             && noCleanup.ctx.__uiState().hasPinAction && noCleanup.ctx.__uiState().pinFlowGeneration === 7 && noCleanup.ctx.__elements.editPhoneInput.value === 'old-shop-phone'
             && noCleanup.ctx.__elements.editPhoneModal.style.display === 'flex', noCleanup.log.errors);
+        ok('Negative control: ដកការសម្អាត session ចេញ ➜ មិនហៅ resetChangePin (ការវាស់ខាងលើអាចធ្លាក់)',
+            !(noCleanup.log.leafCalls || []).includes('resetChangePin'), noCleanup.log.leafCalls);
         ok("Initialization reconfigured ៖ គ្មានកំហុសដែល catch បាំង", reconfigured.log.errors.length === 0, reconfigured.log.errors);
         ok('Reconfig ៖ បានចូលផ្លូវដោះ Firebase App ចាស់ពិត', reconfigured.log.detachedData === 1 && !reconfigured.ctx.__existingApp);
         ok('Reconfig ៖ ចំណូលប្រចាំថ្ងៃរបស់អាជីវកម្មចាស់មិននៅសល់ក្នុងសតិពេលរង់ចាំ listener ថ្មី',

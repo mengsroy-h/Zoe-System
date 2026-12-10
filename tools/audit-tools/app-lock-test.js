@@ -190,10 +190,10 @@ check(/data-act="runAppLockBiometric"/.test(html), 'មានប៊ូតុង�
 //      `lookupSecretKey` និង `zoew_sheet_import_config` (AES ពិត)។
 //   ខ. browser autofill **ពាក្យសម្ងាត់គណនី** ចូលវាល PIN ➜ ខុស ៥ ដង
 //      ➜ ជាប់សោ ១ នាទី ដោយអ្នកប្រើមិនបានធ្វើអ្វីខុសសោះ។
-// វាល PIN ដទៃទាំង ២ (`securityPinInput` · `newSecurityPinInput`) ប្រើ
+// វាល PIN ដទៃទាំង ៣ (`securityPinInput` · `newSecurityPinInput` · `confirmSecurityPinInput`) ប្រើ
 // `autocomplete="off"` រួចហើយ — វាលនេះត្រូវស៊ីគ្នា។
-const pinInputs = (html.match(/<input[^>]*id="(appLockPinInput|securityPinInput|newSecurityPinInput)"[^>]*>/g) || []);
-check(pinInputs.length === 3, 'រកឃើញវាល PIN ទាំង ៣ ក្នុង index.html', pinInputs.length);
+const pinInputs = (html.match(/<input[^>]*id="(appLockPinInput|securityPinInput|newSecurityPinInput|confirmSecurityPinInput)"[^>]*>/g) || []);
+check(pinInputs.length === 4, 'រកឃើញវាល PIN ទាំង ៤ ក្នុង index.html', pinInputs.length);
 check(pinInputs.every((t) => /autocomplete="off"/.test(t)),
     '⛔ គ្រប់វាល PIN ប្រកាស `autocomplete="off"` (កុំឲ្យ password manager យក PIN)',
     pinInputs.filter((t) => !/autocomplete="off"/.test(t)).join(' | '));

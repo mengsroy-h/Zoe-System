@@ -352,6 +352,12 @@ html.ios-standalone body.modal-keyboard .modal-content { overscroll-behavior-y: 
 
 .ptr-indicator { top: calc(var(--chrome-top, 51px) - 41px); }
 
+@media (max-width: 991px) {
+    html.ios-scroll-edge .app-navbar {
+        padding-top: calc(8px + env(safe-area-inset-top, 0px) + min(24px, env(safe-area-inset-top, 0px) * 100));
+    }
+}
+
 @media (min-width: 992px) {
     .ptr-indicator { top: calc(var(--chrome-top, 65px) + var(--tabbar-height, 45px) - 41px); }
 }
@@ -434,6 +440,203 @@ html.ios-standalone body.modal-keyboard .modal-content { overscroll-behavior-y: 
 #configModal .cfg-link-card.cfg-sb .cfg-link-card-btn {
     background: #3ECF8E;
     color: #0B2E1F;
+}
+#pinSetupModal .pin-setup-note {
+    margin: -4px 0 10px;
+    font-size: calc(11.5 * var(--fs-unit));
+    color: var(--text-muted);
+    line-height: 1.6;
+}
+#pinSetupModal .pin-setup-form {
+    margin: 0;
+}
+#pinSetupModal .pin-setup-error {
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: #FEF2F2;
+    color: #B91C1C;
+    font-size: calc(11.5 * var(--fs-unit));
+    font-weight: 600;
+    text-align: left;
+}
+#configModal .cfg-link-card-form {
+    margin: 0;
+}
+#configModal .cfg-link-code {
+    margin-top: 10px;
+}
+#configModal .cfg-link-code label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: calc(12 * var(--fs-unit));
+    font-weight: 700;
+    color: var(--text-main);
+}
+#configModal .cfg-link-code input {
+    width: 100%;
+    margin: 0 0 4px;
+    font-family: monospace;
+    font-size: calc(15 * var(--fs-unit));
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+#configModal .cfg-link-code-error {
+    margin-top: 2px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: #FEF2F2;
+    color: #B91C1C;
+    font-size: calc(11.5 * var(--fs-unit));
+    font-weight: 600;
+    line-height: 1.5;
+}
+#nextStepModal .next-step-lead {
+    margin: 0 0 10px;
+    text-align: left;
+    line-height: 1.6;
+}
+#nextStepModal .next-step-list {
+    margin: 0 0 10px;
+    padding: 10px 12px 10px 30px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--body-bg);
+    text-align: left;
+    font-size: calc(12.5 * var(--fs-unit));
+    color: var(--text-main);
+    line-height: 1.8;
+}
+#nextStepModal .next-step-note {
+    margin: 0 0 12px;
+    text-align: left;
+    font-size: calc(11 * var(--fs-unit));
+    color: var(--text-muted);
+    line-height: 1.55;
+}
+#lookupApiConfigModal [hidden] {
+    display: none !important;
+}
+#lookupApiConfigModal .lkp-lead {
+    margin: -4px 0 10px;
+    text-align: left;
+    font-size: calc(12 * var(--fs-unit));
+    color: var(--text-muted);
+    line-height: 1.6;
+}
+#lookupApiConfigModal .lkp-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 0 0 12px;
+    padding: 4px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--body-bg);
+}
+#lookupApiConfigModal .lkp-tab {
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 4px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: calc(12 * var(--fs-unit));
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+}
+#lookupApiConfigModal .lkp-tab.active {
+    border-color: var(--action-primary);
+    background: var(--card-bg);
+    color: var(--text-main);
+    box-shadow: var(--shadow-sm);
+}
+#lookupApiConfigModal .lkp-pane {
+    text-align: left;
+}
+#lookupApiConfigModal .lkp-label {
+    display: block;
+    margin: 0 0 4px;
+    text-align: left;
+    font-size: calc(11.5 * var(--fs-unit));
+    font-weight: 700;
+    color: var(--text-main);
+}
+#lookupApiConfigModal .lkp-hint {
+    margin: 2px 0 10px;
+    text-align: left;
+    font-size: calc(10.5 * var(--fs-unit));
+    color: var(--text-muted);
+    line-height: 1.55;
+}
+#lookupApiConfigModal .lkp-steps {
+    margin: 0 0 12px;
+    padding: 10px 12px 10px 30px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--body-bg);
+    font-size: calc(11.5 * var(--fs-unit));
+    color: var(--text-main);
+    line-height: 1.7;
+}
+#lookupApiConfigModal .lkp-login-form {
+    margin: 0;
+    text-align: left;
+}
+#lookupApiConfigModal .lkp-login-form label {
+    display: block;
+    margin: 0 0 4px;
+    font-size: calc(11.5 * var(--fs-unit));
+    font-weight: 700;
+    color: var(--text-main);
+}
+#lookupApiConfigModal .lkp-proxy-key,
+#lookupApiConfigModal .lkp-relogin {
+    margin: 0 0 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    text-align: left;
+}
+#lookupApiConfigModal .lkp-proxy-key summary,
+#lookupApiConfigModal .lkp-relogin summary {
+    cursor: pointer;
+    font-size: calc(11.5 * var(--fs-unit));
+    font-weight: 700;
+    color: var(--text-main);
+}
+#lookupApiConfigModal .lkp-proxy-key input {
+    margin-top: 8px;
+}
+#lookupApiConfigModal .lkp-relogin .lkp-login-form {
+    margin-top: 10px;
+}
+#lookupApiConfigModal .lkp-disconnect {
+    width: 100%;
+    min-height: 46px;
+    margin: 0 0 10px;
+    padding: 11px 12px;
+    border-radius: var(--radius-md);
+    font-weight: 700;
+    font-size: calc(11.5 * var(--fs-unit));
+    line-height: 1.45;
+    cursor: pointer;
+}
+#lookupApiConfigModal .lkp-disconnect:disabled {
+    opacity: 0.6;
+    cursor: progress;
+}
+#lookupApiConfigModal .lkp-enabled {
+    margin: 4px 0 8px;
+}
+#lookupApiConfigModal .lkp-test-result {
+    text-align: left;
+}
+#lookupApiConfigModal .lkp-test-result textarea {
+    width: 100%;
+    font-family: monospace;
 }
 #configModal .cfg-quick {
     display: flex;

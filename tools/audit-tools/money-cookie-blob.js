@@ -575,7 +575,7 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
                 if (!await rememberLookupSecretKey(lookupSecretKey)) throw new Error('PIN key មិនទុកបាន');
                 openLookupApiConfigModal();
             });
-            await d.page.locator('#lookupApiConfigModal summary').click();
+            await d.page.locator('#lookupMode_zto').click();
             await d.page.waitForSelector('#ztoPalmUsernameInput', { state: 'visible' });
             if (i === 0) {
                 await d.page.fill('#ztoPalmUsernameInput', 'palm-' + site);

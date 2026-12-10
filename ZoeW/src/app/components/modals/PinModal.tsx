@@ -12,10 +12,10 @@ export function PinModal() {
     return (
         <Modal id="pinModal" close="cancelPinEntryFlow">
             <div className="modal-content">
-                <h3>🔒 បញ្ចូល Security PIN</h3>
+                <h3>🔒 វាយលេខ PIN</h3>
                 <p id="pinModalDesc">{desc}</p>
                 <form onSubmit={onAct("submitSecurityPinForm", { evt: true })}>
-                    <input type="password" id="securityPinInput" ref={refTo('securityPinInput')} placeholder="លេខកូដ PIN (ឧ. 0000)" autoComplete="off" />
+                    <input type="password" id="securityPinInput" ref={refTo('securityPinInput')} inputMode="numeric" enterKeyHint="done" placeholder="លេខ PIN" aria-label="លេខ PIN" autoComplete="off" />
                 </form>
                 <button
                     type="button"

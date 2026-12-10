@@ -81,21 +81,16 @@ Apps Script **bound** ទៅ Sheet — deploy ដោយដៃដូចគ្ន�
 
 ### 3. ភ្ជាប់ចូល ZoeW
 
-បើក ZoeW ➜ **របា Slide (☰)** ➜ **⚙️ "API ស្វែងរកអតិថិជនស្វ័យប្រវត្តិ"** ហើយបំពេញ (ស្លាកសង្ខេបពីប្រអប់ក្នុង App ៖
-«Fast Mode សម្រាប់ ZTO Lookup» និងផ្នែក «🔐 Login ZTO» មិនប្រើជាមួយ Apps Script):
+បើក ZoeW ➜ **របា Slide (☰)** ➜ **🔌 API ស្វែងរកអតិថិជន** (វាយ PIN) ➜ ផ្ទាំង **📗 Google Sheet** ហើយបំពេញ ៖
 
 | Field ក្នុង Modal | តម្លៃត្រូវដាក់ |
 |---|---|
-| ✅ បើកការទាញយកទិន្នន័យស្វ័យប្រវត្តិពេលស្កេន | ធីក |
-| URL API | `https://script.google.com/macros/s/XXXXXXXXXX/exec?code={barcode}&key=YOUR_API_KEY` |
-| ឈ្មោះ Header | ទុកទទេ (មិនប្រើ — មើលចំណាំសុវត្ថិភាពខាងក្រោម) |
-| តម្លៃ Header / API Key / Secret | ទុកទទេ (មិនប្រើ) |
-| ឈ្មោះ Field លេខទូរស័ព្ទ | `phone` |
-| ឈ្មោះ Field COD | `cod` |
-| ឈ្មោះ Field DOD | `dod` |
+| 🔗 URL Web App (…/exec) | `https://script.google.com/macros/s/XXXXXXXXXX/exec` (App ថែម `?code={barcode}` ឲ្យ) |
+| 🔑 API_KEY | តម្លៃដូចក្នុង Script Properties (step 2.3) |
+| ✅ បើកការស្វែងរកស្វ័យប្រវត្តិពេលស្កេន | ធីក (ធីករួចជាលំនាំដើម) |
 
-ជំនួស `XXXXXXXXXX` ដោយ Web app URL ជាក់ស្តែងពី Deploy (step 2.5), និង `YOUR_API_KEY`
-ដោយតម្លៃពិតដែលដាក់ក្នុង Script Properties (step 2.3)។ ចុច **"🧪 សាកល្បង"** ជាមួយ Barcode
+ជំនួស `XXXXXXXXXX` ដោយ Web app URL ជាក់ស្តែងពី Deploy (step 2.5)។ ផ្ទាំងនេះប្រើ Field `phone` · `cod` · `dod`
+ហើយមិនផ្ញើ Header ទេ។ API_KEY ទុកទទេពេលកែលើកក្រោយ ➜ រក្សា key ចាស់។ URL ពេញដែលមាន `&key=…` ក៏បិទភ្ជាប់បានដែរ។ ចុច **"🧪 សាកល្បង"** ជាមួយ Barcode
 ណាមួយពី Sheet ជាមុនសិន ដើម្បីប្រាកដថាបានលទ្ធផល JSON ត្រឹមត្រូវ (`{"found":true,"phone":...,
 "cod":...,"dod":...}`) មុននឹងចុច **"រក្សាទុក"**។
 
@@ -124,10 +119,10 @@ Retool ព្រោះមិនចាំបាច់រង់ចាំ Network �
 ### ចំណាំសុវត្ថិភាព
 
 - Apps Script Web App (`doGet`) មិនអាចអាន HTTP Header ផ្ទាល់បានទេ (Google restriction) —
-  ដូច្នេះ field "ឈ្មោះ Header / តម្លៃ Header" ក្នុង Modal ត្រូវទុកទទេ ហើយដាក់លេខសម្ងាត់ជា
-  `key=...` ផ្ទាល់ក្នុង URL តាមខាងលើវិញ
+  ដូច្នេះផ្ទាំង 📗 Google Sheet មិនផ្ញើ Header ទេ ហើយ API_KEY វាយក្នុងប្រអប់ផ្ទាល់របស់វា
+  (ZoeW ភ្ជាប់វាជា `key=...` ពេលផ្ញើ)
 - ZoeW រក្សាទុក `key` នេះអ៊ិនគ្រីបក្រោម PIN (ដូច Header field) ហើយ URL ក្នុង Modal បង្ហាញដោយគ្មាន `key` ·
-  ចង់ប្តូរ ➜ បិទភ្ជាប់ URL ពេញដែលមាន `&key=…` ម្តងទៀត · PIN មិនទាន់ដោះ ➜ ZoeW សុំ PIN មុនស្វែងរក ·
+  ចង់ប្តូរ ➜ វាយ API_KEY ថ្មីក្នុងផ្ទាំង 📗 Google Sheet · PIN មិនទាន់ដោះ ➜ ZoeW សុំ PIN មុនស្វែងរក ·
   កុំប្រើលេខសម្ងាត់ដដែលពីកន្លែងផ្សេង
 - Setup Link/QR ពី ZoeKeyGen ៖ `key=` ត្រូវដកចេញពី URL ហើយរុំដោយកូដ ១៦ តួ ➜ Link/QR មិនមាន
   `key` ទេ។ បើធ្លាប់ចែក Link ដែលមាន `key=` ក្នុង URL ➜ ប្តូរ `API_KEY` ក្នុង Script Properties

@@ -22,7 +22,8 @@ import { submitLicenseInvitation, cancelLicenseInvitation, editLicenseInvitation
 import { submitActivationKey, repairSeatEnrollmentIdentity, prepareSeatEnrollment, clearSeatEnrollment, openSeatEnrollment, closeSeatEnrollment } from '../features/license';
 import { openLockerPicker, saveLockerSettings, selectCustomLocker } from '../features/locker';
 import { cancelLocationChange, confirmLocationChange } from '../features/locker-assign';
-import { saveLookupApiConfig, testLookupApiConfig } from '../features/lookup-config';
+import { saveLookupApiConfig, selectLookupMode, testLookupApiConfig } from '../features/lookup-config';
+import { startNextStepZto } from '../features/next-step';
 import { connectSharedZtoPalm, disconnectZtoPalm, submitZtoPalmLogin } from '../features/zto-palm-login';
 import { exportMonthlyReportAsExcel, exportMonthlyReportAsPDF, renderMonthlyReport } from '../features/monthly-report';
 import { decodeImageFile, searchByPhone } from '../features/phone-suggest';
@@ -168,6 +169,7 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     saveFirebaseConfig,
     saveLockerSettings,
     saveLookupApiConfig,
+    selectLookupMode,
     saveNewSecurityPin,
     saveSheetImportConfig,
     searchByPhone,
@@ -176,6 +178,7 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     setCallMark,
     setEntryScanMode,
     setThemePreference,
+    startNextStepZto,
     showMoreHistoryRows,
     showMoreTrashRows,
     startApkUpdate,

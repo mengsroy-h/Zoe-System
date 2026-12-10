@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 const APP = path.resolve(__dirname, '../../../../ZoeW');
 
 const LOCK: Record<string, string> = {
-    'src/features/zto-palm-login.ts': '6f2cc409a0213de58f0d7348ce9a2e48f88d27656c62ae082181a14bc207f66e',
+    'src/features/zto-palm-login.ts': '4439878f81a57c4924ba76a27bbb5b6cb9d08b7d6fb6101f3ca23d1438413389',
     'netlify/functions/_shared/zto-palm.js': '5dbbe6c0b7d97a49f1d60b0c49352d743e054bb742c611e6874b5c037c87fcc2',
     'netlify/functions/_shared/zto-order-detail-core.cjs': '7d25b41ad1a9d81f984b5ae6c63d7c91139a818fd82552f6a4790250970d72bc',
     'netlify/functions/zto-order-detail.mjs': '03b8bdc2ad2fa38c60880c3014e85c2de98238dc81439521941846c943833dd1',

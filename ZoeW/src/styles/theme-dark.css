@@ -263,6 +263,8 @@
     :root[data-theme="dark"] .app-lock-msg,
     :root[data-theme="dark"] .zto-list-returned,
     :root[data-theme="dark"] #configModal .cfg-link-card-warn,
+    :root[data-theme="dark"] #configModal .cfg-link-code-error,
+    :root[data-theme="dark"] #pinSetupModal .pin-setup-error,
     :root[data-theme="dark"] #ztoPalmSignModal .palm-sign-state.is-error { background: var(--tint-red-bg); border-color: var(--tint-red-line); color: var(--ink-red); }
     :root[data-theme="dark"] .remove-scan-active .scanner-section { border-color: var(--tint-red-line); box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.18); }
     :root[data-theme="dark"] .count-badge-btn { box-shadow: inset 0 0 0 1px var(--tint-red-line); }

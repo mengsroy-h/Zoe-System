@@ -1744,6 +1744,9 @@
     "ZoeW/src/app/components/modals/MonthlyReportModal.tsx": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/components/modals/NextStepModal.tsx": {
+      "policy": "zoew-react-ui"
+    },
     "ZoeW/src/app/components/modals/PalmSignQueueModal.tsx": {
       "policy": "zoew-self-verification"
     },
@@ -2096,6 +2099,9 @@
       "policy": "zoew-app"
     },
     "ZoeW/src/features/monthly-report.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/next-step.ts": {
       "policy": "zoew-app"
     },
     "ZoeW/src/features/notifications.ts": {
@@ -2647,6 +2653,9 @@
     "tools/audit-tools/zoew/tests/health-endpoint.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/keygen-invite-zto-link.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/license-clock-recovery.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2827,6 +2836,9 @@
     "tools/audit-tools/zoew/tests/lookup-modes-money.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/lookup-modes.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/lookup-plain-header-gone.test.tsx": {
       "policy": "zoew-self-verification"
     },
@@ -2945,6 +2957,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/network-toast.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/next-step-prompt.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/notifications.test.tsx": {
@@ -3098,6 +3113,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/pin-salted-hash-only.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pin-setup-confirm.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/price-edit-unknown.test.ts": {

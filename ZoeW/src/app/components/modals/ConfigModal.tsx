@@ -16,7 +16,7 @@ export function ConfigModal() {
             <div className="modal-content">
                 <h3>⚙️ ភ្ជាប់ប្រព័ន្ធ</h3>
                 <p className="cfg-lead">
-                    ស្កេន QR ឬបិទភ្ជាប់ <b>Setup Link</b> ដែលអ្នកលក់ផ្ញើ ➜ App ភ្ជាប់ដោយខ្លួនឯង។
+                    ស្កេន QR ឬបិទភ្ជាប់ <b>Link</b> ដែលអ្នកលក់ផ្ញើឲ្យ ➜ App ភ្ជាប់ហាងដោយខ្លួនឯង (មិនបាច់វាយអ្វីផ្សេង)។
                 </p>
                 {link ? (
                     <div className={linkSupabase ? 'cfg-link-card cfg-sb' : 'cfg-link-card cfg-fb'} id="configLinkCard">
@@ -30,9 +30,32 @@ export function ConfigModal() {
                                 ⚠️ Server នេះមិននៅលើ domain ផ្លូវការរបស់ {linkSupabase ? 'Supabase' : 'Firebase'} — ចុច «✅ ភ្ជាប់» តែពេលអ្នកប្រាកដថាអ្នកលក់ផ្ញើ Link នេះ
                             </div>
                         )}
-                        {link.lookupHost ? <div className="cfg-link-card-note">🔎 API ៖ {link.lookupHost} — ត្រូវការកូដ ១៦ តួពីអ្នកលក់</div> : null}
-                        {link.invite ? <div className="cfg-link-card-note">📝 មានកូដអញ្ជើញ (ហាងថ្មី ➜ ចុះឈ្មោះ)</div> : null}
-                        <button type="button" className="cfg-link-card-btn" id="configLinkConnectBtn" disabled={!!link.busy} onClick={onAct("connectPendingSetupLink")}>✅ ភ្ជាប់</button>
+                        {link.invite ? <div className="cfg-link-card-note">📝 មានកូដអញ្ជើញ ➜ ភ្ជាប់រួច បង្កើតឈ្មោះគណនី និងពាក្យសម្ងាត់របស់អ្នក</div> : null}
+                        <form className="cfg-link-card-form" onSubmit={onAct("connectPendingSetupLink", { evt: true })}>
+                            {link.lookupHost ? (
+                                <div className="cfg-link-code" id="configLinkCodeBox">
+                                    <label htmlFor="setupLookupCodeInput">🔐 កូដ ១៦ តួ ដែលអ្នកលក់ផ្ញើដាច់ពី Link</label>
+                                    <input
+                                        type="text"
+                                        id="setupLookupCodeInput"
+                                        ref={refTo('setupLookupCodeInput')}
+                                        placeholder="XXXX-XXXX-XXXX-XXXX"
+                                        autoComplete="off"
+                                        autoCapitalize="characters"
+                                        autoCorrect="off"
+                                        spellCheck={false}
+                                        maxLength={40}
+                                        enterKeyHint="go"
+                                        aria-invalid={link.codeError ? true : undefined}
+                                        aria-describedby={link.codeError ? 'configLinkCodeError' : 'configLinkCodeHint'}
+                                    />
+                                    {link.codeError
+                                        ? <div className="cfg-link-code-error" id="configLinkCodeError" role="alert">⚠️ {link.codeError}</div>
+                                        : <div className="cfg-link-card-note" id="configLinkCodeHint">🔎 ភ្ជាប់ API ស្វែងរកអតិថិជន ({link.lookupHost}) ផង · អក្សរតូច ឬដកឃ្លាក៏បាន</div>}
+                                </div>
+                            ) : null}
+                            <button type="submit" className="cfg-link-card-btn" id="configLinkConnectBtn" disabled={!!link.busy}>{link.busy ? '⏳ កំពុងភ្ជាប់…' : '✅ ភ្ជាប់'}</button>
+                        </form>
                     </div>
                 ) : null}
                 <div className="cfg-quick">
@@ -51,7 +74,7 @@ export function ConfigModal() {
                             type="text"
                             id="setupLinkInput"
                             ref={refTo('setupLinkInput')}
-                            placeholder="បិទភ្ជាប់ Setup Link (https://…#setup=…)"
+                            placeholder="បិទភ្ជាប់ Link ពីអ្នកលក់ (https://…#setup=…)"
                             autoComplete="off"
                             spellCheck={false}
                         />

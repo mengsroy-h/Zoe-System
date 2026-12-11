@@ -49,6 +49,18 @@ it('អនុញ្ញាត token ដដែល និងរក្សាពេ�
 it.each([NOW - 120000 - 50, NOW + 50])('រក្សាសិទ្ធិ clear នៅព្រំដែន %s', async at => {
     clear(at); await expect(claimHistoryItemForClear('source', 'mine')).rejects.toThrow('CLEAR_HISTORY_IN_PROGRESS'); expect(writes).toBe(0);
 });
+it.each([NOW + 24 * 60 * 60 * 1000, NOW + 2000])('clear ថ្មីយកជួរដែល claim ចុះពេលហួសព្រំដែនខាងមុខ %s', async at => {
+    clear(at);
+    await claimHistoryItemForClear('source', 'mine');
+    expect(server.clearClaim.token).toBe('mine');
+    expect(server.clearClaim.claimedAt).toBe(NOW);
+});
+it.each([NOW + 24 * 60 * 60 * 1000, NOW + 2000])('ដោះ clear ដែលចុះពេលហួសព្រំដែនខាងមុខ %s (គ្មានម្ចាស់ពិត ➜ មិនជាអន្ទាក់)', async at => {
+    clear(at);
+    releaseStaleClearHistoryClaim(copy(server));
+    await vi.waitFor(() => expect(writes).toBe(1));
+    expect(server.clearClaim).toBeUndefined();
+});
 it.each(['unknown', 'generation', 'owner', 'renewed', 'uncertain'])('មិនដោះ clear ពេល %s', async kind => {
     clear(kind === 'uncertain' ? NOW - 120050 : NOW - 120500);
     if (kind === 'unknown') resetServerClock();

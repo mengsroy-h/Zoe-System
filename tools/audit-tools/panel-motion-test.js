@@ -586,7 +586,8 @@ function pngDiff(bufA, bufB, tol) {
     // (body ៨៨៦ − innerHeight ៣៩៣ = ៤៩៣) នៅជាប់ ➜ `.page-main` = 100dvh − navbar − ៥៥៩ − ១៦ < ០ ➜ កាតនៅសល់តែ padding (~២២px) ·
     // ក្បាលកាតហៀរចេញ · ចន្លោះទទេ ៥៦៧px ក្រោម · គ្មានជួរ។ ក្លែង ៖ safe-area ពិតតាម CDP (env) + body ចាក់សោកម្ពស់បញ្ឈរពេលបង្វិល
     // ហើយដោះសោក្រោយ (dvh មកយឺត · គ្មាន `resize`)។ ច្បាប់ ៖ ការវាស់តាមទំហំ body ពិត ➜ កាតបញ្ជីដល់បាត (ក្រោមគ្រាប់កញ្ចក់ Tab ·
-    // កម្ពស់ដូចគ្នាពេលរបាបង្ហាញ និងលាក់ ➜ លាក់/បង្ហាញរបាមិនប្តូរ layout) · ជួរឃើញ · រមូរតារាងដល់ចុង ➜ ជួរចុងក្រោយឈប់លើគ្រាប់ Tab ≥ ៤px។
+    // កម្ពស់ដូចគ្នាពេលរបាបង្ហាញ និងលាក់ ➜ លាក់/បង្ហាញរបាមិនប្តូរ layout) · ជួរឃើញ · រមូរតារាងដល់ចុង ➜ ជួរចុងក្រោយឈប់លើគ្រាប់ Tab ≥ ៤px ·
+    // កាត = innerHeight − navbar − ១៦ (ដូចពេលពន្លាដោយដងអូស) ➜ រមូរ `#appPages` ដល់កាតបាន snap ក្រោម navbar ៨px (ប្រអប់ស្វែងរកមិនលេចសល់)។
     // iPhone SE (គ្មាន safe-area បាត) ៖ safe-area លើមកក្រោយ `resize` ប្តូរតែ padding navbar ➜ body · content-box navbar មិនប្តូរ ➜
     // `--chrome-top` ត្រូវតាម border-box navbar។ ជួរ «បង្ហាញរបា» ផ្តេក ≥ ១ (ជួរទី ២ នៅឆ្ងាយពីបាតតារាងត្រឹម ~១.៥px · អាស្រ័យពុម្ពអក្សរ)។
     {
@@ -621,7 +622,7 @@ function pngDiff(bufA, bufB, tol) {
             };
             const geo = () => {
                 const m = main.getBoundingClientRect(), b = bar.getBoundingClientRect();
-                return { mainH: Math.round(m.height), mainBottom: Math.round(m.bottom), barTop: Math.round(b.top), rows: rows(),
+                return { mainH: Math.round(m.height), mainTop: Math.round(m.top), mainBottom: Math.round(m.bottom), barTop: Math.round(b.top), rows: rows(),
                     chromeTop: px('--chrome-top'), chromeBottom: px('--chrome-bottom'), ext: px('--page-extension') };
             };
             const probe = document.createElement('div');
@@ -716,12 +717,12 @@ function pngDiff(bufA, bufB, tol) {
         const insetsSE = await rotate(true, 'insets', SE_PORTRAIT, SE_LANDSCAPE);
         const fits = (g) => {
             const ext = g.body - g.vh;
-            const shownWant = g.vh - g.shown.chromeTop - g.shown.ext - 16;
-            const hiddenWant = g.vh - g.hidden.chromeTop - g.hidden.ext - 16;
+            const shownWant = g.vh - g.shown.chromeTop - 16;
+            const hiddenWant = g.vh - g.hidden.chromeTop - 16;
             return Math.abs(g.shown.ext - ext) <= 1 && Math.abs(g.shown.chromeBottom - (g.tabbarH + ext)) <= 1 &&
                 Math.abs(g.shown.mainH - shownWant) <= 1 && Math.abs(g.hidden.mainH - hiddenWant) <= 1 && g.shown.mainH >= 150 &&
                 g.shown.mainBottom > g.shown.barTop + 8 && g.shown.mainBottom <= g.vh + 1 && g.hidden.mainBottom <= g.vh + 1 &&
-                Math.abs(g.hidden.mainH - g.shown.mainH) <= 1 && g.shown.endGap >= 4 &&
+                Math.abs(g.hidden.mainH - g.shown.mainH) <= 1 && g.shown.endGap >= 4 && Math.abs(g.shown.mainTop - (g.shown.chromeTop + 8)) <= 1 &&
                 Math.abs(g.shown.chromeTop - g.navH) <= 1 && g.shown.rows >= 1 && g.hidden.rows >= 2;
         };
         const brief = (r) => JSON.stringify({ safe: r.safeSet, midExt: r.midExt, vh: r.land.vh, body: r.land.body, tabbarH: r.land.tabbarH, safeBottom: r.land.safeBottom,

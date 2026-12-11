@@ -957,10 +957,13 @@ dark values in `theme-dark.css` · opaque `--card-bg` under `perf-lite` and redu
 padding, so `--tabbar-height`, `--chrome-bottom` and the locked `body.chrome-hidden` slide-down transform still move the whole pill off screen ⛔
 never move the gap into a margin or `bottom` offset (the hidden bar would stay visible) · tabs end ≥ 19px above the screen bottom (the home
 indicator's top is 13px up) and stay ≥ 44px tall in portrait · the list card reaches the bottom under the pill (owner request: the history
-card goes to the bottom): `react-root.css` gives the standalone `.page-main` its hidden-bar height in both states and the table a
-constant `padding-bottom: var(--tabbar-height)` ➜ the last row scrolls above the pill and showing or hiding the bar changes no layout ⛔
-never stop the Home Screen card above the pill again · Safari tabs keep the app.css iOS block (`layout-check` · `panel-motion-test`
-rotation part: card under the pill, equal height in both states, last row ≥ 4px above the pill).
+card goes to the bottom): `react-root.css` gives the standalone `.page-main` one height whether the bar shows or hides, the drag-handle
+height (`100dvh + env(safe-area-inset-bottom)` − `--chrome-top` − `--page-extension` − 16 = innerHeight − navbar − 16), and the table a
+constant `padding-bottom: var(--tabbar-height)` ➜ the last row scrolls above the pill, showing or hiding the bar changes no layout, and a
+scroll up snaps the card 8px under the navbar like the drag handle ⛔ never a shorter card (owner report: the phone search peeked above it
+and the handle stopped below the top) ⛔ never stop the Home Screen card above the pill again · Safari tabs keep the app.css iOS block
+(`layout-check` · `panel-motion-test` rotation part: card under the pill, equal height in both states, card top = navbar + 8 after the
+snap scroll, last row ≥ 4px above the pill).
 
 ## Pull-to-refresh — `setupIOSPullToRefresh()`
 

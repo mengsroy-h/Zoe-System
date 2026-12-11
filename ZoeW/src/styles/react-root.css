@@ -386,9 +386,10 @@ html.ios-standalone body.modal-keyboard .modal-content { overscroll-behavior-y: 
     .ios-standalone body.perf-lite .page-tabbar::before { background: var(--card-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
     .ios-standalone .app-pages,
     .ios-standalone .app-pages.history-expanded { padding-bottom: calc(var(--page-extension, 0px) + 8px); }
-    .ios-standalone .app-page.active > .page-main {
-        height: calc(100vh - var(--chrome-top, 63px) - var(--page-extension, 0px) - 16px);
-        height: calc(100dvh - var(--chrome-top, 63px) - var(--page-extension, 0px) - 16px);
+    .ios-standalone .app-page.active > .page-main,
+    .ios-standalone body.chrome-hidden .app-page.active > .page-main {
+        height: calc(100vh + env(safe-area-inset-bottom, 0px) - var(--chrome-top, 63px) - var(--page-extension, 0px) - 16px);
+        height: calc(100dvh + env(safe-area-inset-bottom, 0px) - var(--chrome-top, 63px) - var(--page-extension, 0px) - 16px);
     }
     .ios-standalone .app-page.active > .page-main .table-responsive { padding-bottom: var(--tabbar-height, 62px); }
 }

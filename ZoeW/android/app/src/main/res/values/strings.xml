@@ -4,4 +4,7 @@
     <string name="title_activity_main">ZoeW</string>
     <string name="package_name">com.zoesystem.zoew</string>
     <string name="custom_url_scheme">com.zoesystem.zoew</string>
+    <string name="sign_keep_alive_channel">ផ្ញើ Sign ទៅ ZTO</string>
+    <string name="sign_keep_alive_title">កំពុងផ្ញើ Sign ទៅ ZTO</string>
+    <string name="sign_keep_alive_text">ZoeW កំពុងផ្ញើ Sign ដែលរក្សាទុកទៅ ZTO។ ចុចដើម្បីបើក App។</string>
 </resources>

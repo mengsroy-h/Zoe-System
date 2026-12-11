@@ -18,6 +18,8 @@ import { showToast } from '../ui/toast';
 import { requestPinBeforeConfig } from './pin';
 import { documentIsHidden } from '../platform/document-io';
 import { elapsedSince } from '../core/elapsed';
+import { isNativeAndroid } from '../platform/native';
+import { holdSignKeepAlive } from '../platform/sign-keep-alive';
 
 export type SignQueueView = { restartAllowed?: boolean; restartPending?: boolean; restartReady?: boolean; id: string; code: string; signMan?: string; message: string; phase: SignJob['phase']; warning?: string; continuationAllowed?: boolean; verificationRequired?: boolean; manualReviewReason?: string; recovery?: boolean; recoveryContinuation?: boolean; dismissed?: boolean; signed?: boolean; statusUnavailable?: boolean; photoVerified?: boolean; cleanupAt?: number; busy: boolean };
 export const palmSignOutboxState = createStore('palmSignOutbox', { owner: '', rows: [] as SignQueueView[], recoveryRows: [] as SignQueueView[], message: '', unreadable: 0 });
@@ -36,6 +38,9 @@ const SIGN_STATUS_RECHECK_MS = 300000;
 const PHOTO_GRACE_CHECKS = 5;
 const PHOTO_POLL_DELAYS = [15000, 30000, 60000, 120000, 300000];
 const DISPATCH_REFRESH_GAP_MS = 300000;
+export const SIGN_BACKGROUND_MAX_MS = 170000;
+let hiddenSince = 0;
+let persisting = 0;
 const UNVERIFIED_OPEN_SIGN_TEXT = '⚠️ ZTO បង្ហាញថា Sign រួច តែរូបដើមមិនទាន់ផ្ទៀងត្រូវ។ កញ្ចប់ក្នុង ZoeW មិនទាន់បិទ។ រូប និងសំណើដើមនៅរក្សាទុក; សូមពិនិត្យស្ថានភាព មិនផ្ញើ Sign ស្ទួន។';
 
 function pendingDeadline(deadline: number, now: number, maximum: number) {
@@ -77,18 +82,34 @@ async function waitForPhoto(op: NonNullable<ReturnType<typeof context>>, value: 
     await updateJob(op, value, { phase: value.job.phase === 'confirmed' && value.job.photoVerified ? 'confirmed' : 'checking', ...poll, message }, Date.now() + (poll.photoPollDelay || 15000));
 }
 
+function palmSignBackgroundOpen() {
+    if (!documentIsHidden()) { hiddenSince = 0; return false; }
+    if (!isNativeAndroid()) return false;
+    if (!hiddenSince) hiddenSince = Date.now();
+    return elapsedSince(hiddenSince) < SIGN_BACKGROUND_MAX_MS;
+}
+
+function veiled() {
+    const open = palmSignBackgroundOpen();
+    return securityState.appLockVeiled && !open;
+}
+
+function sendablePending(job: SignJob, op: { signature: string; configKey: string }) {
+    return !job.recovery && job.phase !== 'action' && !job.verificationRequired && sameConnection(job, op);
+}
+
 function localContext() {
     const shop = shopScope();
     const uid = firebaseState.auth?.currentUser?.uid;
     const key = securityState.lookupSecretKey as CryptoKey;
     const operationDb = firebaseState.db;
-    if (!shop || !uid || !key || !operationDb || securityState.appIsLocked || securityState.appLockVeiled) return null;
+    if (!shop || !uid || !key || !operationDb || securityState.appIsLocked || veiled()) return null;
     const owner = JSON.stringify([shop, uid]);
     const generation = firebaseState.authGeneration;
     const scope = lifecycle;
     const current = () => shopScope() === shop && firebaseState.auth?.currentUser?.uid === uid && firebaseState.db === operationDb
         && firebaseState.authGeneration === generation && securityState.lookupSecretKey === key
-        && !securityState.appIsLocked && !securityState.appLockVeiled
+        && !securityState.appIsLocked && !veiled()
         && lifecycle === scope && !scope?.disposed;
     return { owner, key, current };
 }
@@ -128,7 +149,17 @@ export function canQueuePalmSign() {
     return typeof indexedDB !== 'undefined' && !!localContext() && !!cfg?.enabled && lookupApiIsPalm(cfg);
 }
 
-export async function persistPalmSignJob(input: Pick<SignJob, 'code' | 'itemId' | 'requestId' | 'signMan' | 'photo' | 'dispatchProof' | 'confirmationToken' | 'autoConfirm'>, current: () => boolean) {
+type SignJobInput = Pick<SignJob, 'code' | 'itemId' | 'requestId' | 'signMan' | 'photo' | 'dispatchProof' | 'confirmationToken' | 'autoConfirm'>;
+
+export async function persistPalmSignJob(input: SignJobInput, current: () => boolean) {
+    persisting++;
+    void holdSignKeepAlive(true);
+    try { await persistJob(input, current); }
+    finally { persisting--; }
+    void runPalmSignOutbox();
+}
+
+async function persistJob(input: SignJobInput, current: () => boolean) {
     const known = context();
     const op = known === undefined ? await readyContext() : known;
     if (!op || !current()) throw new Error('outbox:session');
@@ -152,7 +183,6 @@ export async function persistPalmSignJob(input: Pick<SignJob, 'code' | 'itemId' 
         palmSignOutboxState.owner = op.owner;
         palmSignOutboxState.rows = palmSignOutboxState.rows.concat({ id: row.id, code: input.code, phase: 'queued', message: '⏳ កំពុងផ្ញើរូប និង Sign ទៅ ZTO', busy: false });
     }
-    void runPalmSignOutbox();
 }
 
 async function updateJob(op: NonNullable<ReturnType<typeof localContext>>, value: StoredSignJob, patch: Partial<SignJob>, due = 0, leaseUntil = 0) {
@@ -752,6 +782,7 @@ export function runPalmSignOutbox(warmed = false): Promise<void> {
     }
     const op = known || null;
     if (!op) {
+        if (!persisting) void holdSignKeepAlive(false);
         const local = localContext();
         if (!local) return refreshPalmSignQueue();
         return (async () => { await maintainQueueLifecycle(local, (await readJobs(local)).jobs); await refreshPalmSignQueue(); })().catch(() => {});
@@ -764,7 +795,8 @@ export function runPalmSignOutbox(warmed = false): Promise<void> {
             await maintainQueueLifecycle(op, loaded.jobs);
             loaded = await readJobs(op);
             if (!op.current()) return;
-            if (navigator.onLine !== false && !documentIsHidden() && (!lifecycle || !lifecycle.disposed)) {
+            const backgroundOpen = palmSignBackgroundOpen();
+            if (navigator.onLine !== false && (!documentIsHidden() || backgroundOpen) && (!lifecycle || !lifecycle.disposed)) {
                 for (const value of loaded.jobs) {
                     if (activeJobs.size >= 2 || !op.current()) break;
                     const observedSign = (value.job.recovery || value.job.phase === 'action') && !value.job.signedCleanupAt
@@ -778,7 +810,10 @@ export function runPalmSignOutbox(warmed = false): Promise<void> {
                     activeJobs.set(value.row.id, work);
                 }
             }
-            if (op.current()) await publish(op, loaded);
+            if (op.current()) {
+                void holdSignKeepAlive(persisting > 0 || activeJobs.size > 0 || loaded.jobs.some((value) => sendablePending(value.job, op)));
+                await publish(op, loaded);
+            }
         } catch (_) {
             if (op.current()) palmSignOutboxState.message = '⚠️ បើកបញ្ជី Sign ដែលរក្សាទុកមិនបាន។ សូមកុំលុបទិន្នន័យ App។';
         }

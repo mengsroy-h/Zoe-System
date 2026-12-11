@@ -32,6 +32,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CaptureCleanupPlugin.class);
         registerPlugin(DeviceInfoPlugin.class);
         registerPlugin(ScanBeepPlugin.class);
+        registerPlugin(SignKeepAlivePlugin.class);
         lockPhoneToPortrait();
         super.onCreate(savedInstanceState);
         preferHighestRefreshRate();

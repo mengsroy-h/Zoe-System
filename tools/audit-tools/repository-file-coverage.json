@@ -1122,6 +1122,12 @@
     "ZoeW/android/app/src/main/java/com/zoesystem/zoew/ScanBeepPlugin.java": {
       "policy": "zoew-self-verification"
     },
+    "ZoeW/android/app/src/main/java/com/zoesystem/zoew/SignKeepAlivePlugin.java": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/android/app/src/main/java/com/zoesystem/zoew/SignKeepAliveService.java": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/android/app/src/main/res/drawable-land-hdpi/splash.png": {
       "policy": "guard-8",
       "sha256": "6f0269941c909eaae814112398018066495bfe6a202873c9f623b7f7477fdf87"
@@ -2215,6 +2221,9 @@
     "ZoeW/src/platform/sdk-listener-owner.ts": {
       "policy": "zoew-self-verification"
     },
+    "ZoeW/src/platform/sign-keep-alive.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/services/camera.ts": {
       "policy": "zoew-app"
     },
@@ -2948,6 +2957,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/native/sign-camera-cleanup.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/native/sign-keep-alive.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/native/status-bar-tone.test.ts": {

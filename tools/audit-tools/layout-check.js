@@ -1270,6 +1270,34 @@ async function iosChromeLayout(browser, port) {
             check(Math.abs(t.padTop) <= 0.5 && Math.abs(t.padBottom) <= 0.5 && Math.abs(t.tabbarVar - t.barH) <= 1 && !t.pillOn,
                 'ទិសផ្ទុយ ៖ ' + tl + ' ៖ ទទឹង ≥ 992 ៖ របា Tab នៅក្រោម navbar · padding លើក្រោម ០ ដដែល · គ្មានគ្រាប់កញ្ចក់ · `--tabbar-height` = កម្ពស់ពិត',
                 JSON.stringify(t));
+            for (const pg of ['data', 'entry']) {
+                const k = await page.evaluate(async (name) => {
+                    if (typeof switchAppPage !== 'function') return { missing: 'switchAppPage' };
+                    switchAppPage(name);
+                    if (typeof commitNow === 'function') commitNow();
+                    await new Promise((r) => setTimeout(r, 300));
+                    const act = document.querySelector('.app-page.active');
+                    const main = act && act.querySelector('.page-main'), side = act && act.querySelector('.page-side');
+                    if (!main || !side) return { missing: 'page-main/page-side' };
+                    const probe = document.createElement('div');
+                    probe.style.cssText = 'position:fixed;bottom:0;height:env(safe-area-inset-bottom, 0px);width:1px;visibility:hidden;pointer-events:none';
+                    document.body.appendChild(probe);
+                    const safeBottom = probe.getBoundingClientRect().height;
+                    probe.remove();
+                    return { vh: innerHeight, body: document.body.getBoundingClientRect().height, safeBottom, mainBottom: main.getBoundingClientRect().bottom,
+                        mainH: main.getBoundingClientRect().height, sideBottom: side.getBoundingClientRect().bottom };
+                }, pg);
+                const kl = 'ZoeW កាតទំព័រ ' + (pg === 'data' ? 'ទិន្នន័យ' : 'ស្កេន') + ' ' + c.name + ' (safe បាត ' + Math.round(k.safeBottom || 0) + ')';
+                if (c.standalone) {
+                    check(!k.missing && k.safeBottom === c.bottom && k.body - k.vh >= c.bottom - 0.5 && k.mainBottom <= k.vh - k.safeBottom + 0.5 &&
+                        k.mainBottom >= k.vh - Math.max(14, k.safeBottom) - 1 && k.sideBottom <= k.vh - k.safeBottom + 0.5 && k.mainH >= 300,
+                        '⛔ ' + kl + ' ៖ ទទឹង ≥ 992 ៖ body ពង្រីកក្រោម viewport ដោយ safe បាត ➜ កាតបញ្ជី និងជួរឈរឆ្វេងឈប់លើតំបន់បន្ទាត់ Home (ក្នុងអេក្រង់ · គែមក្រោមមើលឃើញ) · កាតដល់ជិតបាត',
+                        JSON.stringify(k));
+                } else {
+                    check(!k.missing && Math.abs(k.mainBottom - (k.vh - 14)) <= 1,
+                        'ទិសផ្ទុយ ៖ ' + kl + ' ៖ Safari tab ≥ 992 ៖ កាតបញ្ជីឈប់ ១៤px លើបាត viewport ដដែល', JSON.stringify(k));
+                }
+            }
         } else if (c.standalone) {
             const portrait = c.h > c.w;
             const p = t.pill || { left: 0, right: 0, top: 0, bottom: 0 };

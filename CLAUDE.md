@@ -963,7 +963,10 @@ constant `padding-bottom: var(--tabbar-height)` ➜ the last row scrolls above t
 scroll up snaps the card 8px under the navbar like the drag handle ⛔ never a shorter card (owner report: the phone search peeked above it
 and the handle stopped below the top) ⛔ never stop the Home Screen card above the pill again · Safari tabs keep the app.css iOS block
 (`layout-check` · `panel-motion-test` rotation part: card under the pill, equal height in both states, card top = navbar + 8 after the
-snap scroll, last row ≥ 4px above the pill).
+snap scroll, last row ≥ 4px above the pill). From 992px the Home Screen `.app-pages` keeps `--page-extension` + max(14px,
+`env(safe-area-inset-bottom)`) at its bottom (`react-root.css`) ➜ both columns end above the home indicator band ⛔ never the plain 14px
+there (the body extension lies below the viewport: the card's bottom edge left the screen and its last row sat under the indicator) ·
+Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
 
 ## Pull-to-refresh — `setupIOSPullToRefresh()`
 

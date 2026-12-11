@@ -405,6 +405,7 @@ html.ios-scroll-edge .side-drawer {
 @media (min-width: 992px) {
     .ptr-indicator { top: calc(var(--chrome-top, 65px) + var(--tabbar-height, 45px) - 41px); }
     html.ios-standalone .app-navbar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+    html.ios-standalone .app-pages { padding-bottom: calc(var(--page-extension, 0px) + max(14px, env(safe-area-inset-bottom, 0px))); }
     html.ios-scroll-edge .app-navbar {
         padding-top: calc(12px + env(safe-area-inset-top, 0px) + min(18px, env(safe-area-inset-top, 0px) * 100));
     }

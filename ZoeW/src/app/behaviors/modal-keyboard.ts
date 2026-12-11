@@ -71,6 +71,7 @@ let naturalBox: (ModalNaturalBox & { id: string; layout: number; width: number }
 let modalTap: { id: number; x: number; y: number; at: number; field: HTMLElement } | null = null;
 let modalButtonTap: { id: number; x: number; y: number; at: number; button: HTMLButtonElement } | null = null;
 let pressedModalButton: { button: HTMLButtonElement; until: number } | null = null;
+let composingField: EventTarget | null = null;
 let modalFocusRefused = false;
 let modalTapFocused: HTMLElement | null = null;
 let keyboardMemory: Record<string, number> | null = null;
@@ -953,7 +954,7 @@ function keyboardButtonOf(target: EventTarget | null): HTMLButtonElement | null 
     const el = target as HTMLElement | null;
     const button = el && typeof el.closest === 'function' ? el.closest('button') as HTMLButtonElement | null : null;
     const modal = button && !button.disabled ? button.closest('.modal') as HTMLElement | null : null;
-    if (!button || !modal || !modal.id || !modalIsOpen(modal.id)) return null;
+    if (!button || !modal || !modal.id || !modalIsOpen(modal.id) || composingField) return null;
     const field = textEntryField(document.activeElement);
     return field && modal.contains(field) && softKeyboardShown() ? button : null;
 }
@@ -989,6 +990,10 @@ export function swallowPressedButtonClick(e: Event): void {
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.type === 'click') pressedModalButton = null;
+}
+
+export function noteComposition(e: Event): void {
+    composingField = e.type === 'compositionstart' ? e.target : null;
 }
 
 export function forgetModalTap(e?: TouchEvent): void {
@@ -1067,6 +1072,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     modalTap = null;
     modalButtonTap = null;
     pressedModalButton = null;
+    composingField = null;
     modalFocusRefused = false;
     modalTapFocused = null;
     keyboardMemory = null;
@@ -1097,6 +1103,8 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(document, 'touchstart', noteModalButtonTouchStart, { capture: true, passive: true });
     scope.listen(document, 'touchend', tapModalButtonKeepingKeyboard, { capture: true, passive: false });
     scope.listen(document, 'touchcancel', forgetModalTap, { capture: true, passive: true });
+    scope.listen(document, 'compositionstart', noteComposition, { capture: true });
+    scope.listen(document, 'compositionend', noteComposition, { capture: true });
     scope.listen(document, 'focusin', forgetModalTapFocus, { capture: true });
     scope.listen(window, 'blur', forgetIOSTapFocus);
     scope.listen(document, 'focus', keepKeyboardFocusInPlace, { capture: true });

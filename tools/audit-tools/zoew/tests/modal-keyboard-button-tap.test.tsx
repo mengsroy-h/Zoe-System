@@ -3,7 +3,7 @@
  *    ទាល់តែ keyboard បិទសិន ទើបចុច Sign បាន។
  * ⛔ ច្បាប់ ៖ iPhone standalone · ប្រអប់បើក · ប្រអប់វាយក្នុងប្រអប់ដដែលកំពុង focus · keyboard បើក ➜ ចុច (ម្រាមដៃមួយ · មិនអូសលើស
  *    `MODAL_TAP_SLOP_PX` · មិនយូរលើស `MODAL_TAP_MAX_MS`) ប៊ូតុងក្នុងប្រអប់នោះ ➜ touchend preventDefault (iOS មិនបិទ keyboard ហើយមិនប្តូរប្លង់មុន click)
- *    ➜ App ចុចប៊ូតុងតែម្តង ហើយ click សំយោគដែល WebKit អាចនៅផ្ញើក្រោយ ➜ ទប់ ≤ `CAUGHT_CLICK_MS` (មិនចុចពីរដង)។ ទិសផ្ទុយ ៖ keyboard បិទ · អូស · សង្កត់យូរ · ម្រាមដៃពីរ · ប៊ូតុងបិទ (disabled) · លែងដៃក្រៅប៊ូតុង · ប្រអប់វាយក្រៅប្រអប់ ·
+ *    ➜ App ចុចប៊ូតុងតែម្តង (លើកលែងពេលកំពុងវាយ composition ៖ ទុកឲ្យ iOS សម្រេចអក្សរមុន) ហើយ click សំយោគដែល WebKit អាចនៅផ្ញើក្រោយ ➜ ទប់ ≤ `CAUGHT_CLICK_MS` (មិនចុចពីរដង)។ ទិសផ្ទុយ ៖ keyboard បិទ · អូស · សង្កត់យូរ · ម្រាមដៃពីរ · ប៊ូតុងបិទ (disabled) · លែងដៃក្រៅប៊ូតុង · ប្រអប់វាយក្រៅប្រអប់ ·
  *    Android · web ➜ មិនប៉ះ (browser ធ្វើខ្លួនឯង)។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -153,6 +153,19 @@ describe('iPhone standalone ៖ keyboard បើក ➜ ចុចប៊ូតុ�
         now += modalKeyboard.CAUGHT_CLICK_MS + 1;
         byId('btSign').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
         expect(signClicks).toBe(3);
+    });
+
+    it('⛔ កំពុងវាយអក្សរមិនទាន់សម្រេច (composition ៖ Pinyin · ភាសាដែលមានបេក្ខអក្សរ) ➜ មិនប៉ះ ➜ iOS បិទ keyboard ហើយសម្រេចអក្សរមុន Sign (មិន Sign ឈ្មោះពាក់កណ្តាល) · ក្រោយ compositionend ➜ ចុចម្តង Sign', () => {
+        setup();
+        const name = byId('btName') as HTMLInputElement;
+        name.focus();
+        keyboard(336);
+        name.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+        expect(tap(byId('btSign'), { x: 100, y: 700, t: 0 }, { x: 100, y: 700, t: 80 }).defaultPrevented).toBe(false);
+        expect(signClicks).toBe(0);
+        name.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '张' }));
+        expect(tap(byId('btSign'), { x: 100, y: 700, t: 1000 }, { x: 100, y: 700, t: 1080 }).defaultPrevented).toBe(true);
+        expect(signClicks).toBe(1);
     });
 
     it('ទិសផ្ទុយ ៖ keyboard បិទ · អូស · សង្កត់យូរ · ម្រាមដៃពីរ · លែងដៃក្រៅប៊ូតុង ➜ មិនប៉ះ (browser ធ្វើខ្លួនឯង)', () => {

@@ -384,14 +384,20 @@ html.ios-standalone body.modal-keyboard .modal-content { overscroll-behavior-y: 
     }
     .ios-standalone .page-tab { pointer-events: auto; border-radius: 999px; padding-top: 6px; padding-bottom: 6px; }
     .ios-standalone body.perf-lite .page-tabbar::before { background: var(--card-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .ios-standalone .app-pages { --page-foot: max(8px, env(safe-area-inset-bottom, 0px)); }
     .ios-standalone .app-pages,
-    .ios-standalone .app-pages.history-expanded { padding-bottom: calc(var(--page-extension, 0px) + 8px); }
+    .ios-standalone .app-pages.history-expanded,
+    .ios-standalone body.chrome-hidden .app-pages { padding-bottom: calc(var(--page-extension, 0px) + var(--page-foot, 8px)); }
     .ios-standalone .app-page.active > .page-main,
     .ios-standalone body.chrome-hidden .app-page.active > .page-main {
-        height: calc(100vh + env(safe-area-inset-bottom, 0px) - var(--chrome-top, 63px) - var(--page-extension, 0px) - 16px);
-        height: calc(100dvh + env(safe-area-inset-bottom, 0px) - var(--chrome-top, 63px) - var(--page-extension, 0px) - 16px);
+        height: calc(100vh + env(safe-area-inset-bottom, 0px) - var(--chrome-top, 63px) - var(--page-extension, 0px) - 8px - var(--page-foot, 8px));
+        height: calc(100dvh + env(safe-area-inset-bottom, 0px) - var(--chrome-top, 63px) - var(--page-extension, 0px) - 8px - var(--page-foot, 8px));
     }
-    .ios-standalone .app-page.active > .page-main .table-responsive { padding-bottom: var(--tabbar-height, 62px); }
+    .ios-standalone .app-page.active > .page-main .table-responsive,
+    .ios-standalone body.chrome-hidden .app-page.active > .page-main .table-responsive { padding-bottom: calc(var(--tabbar-height, 62px) + 8px - var(--page-foot, 8px)); }
+    .ios-standalone .app-page.active > .page-main .app-card:has(> .empty-state:not(.hidden)) > .table-responsive,
+    .ios-standalone body.chrome-hidden .app-page.active > .page-main .app-card:has(> .empty-state:not(.hidden)) > .table-responsive { padding-bottom: 0; }
+    .ios-standalone .app-page.active > .page-main .app-card > .empty-state { margin-bottom: calc(var(--tabbar-height, 62px) + 8px - var(--page-foot, 8px)); }
 }
 
 @media (max-width: 991px) and (prefers-reduced-transparency: reduce) {

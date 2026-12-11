@@ -587,7 +587,8 @@ function pngDiff(bufA, bufB, tol) {
     // ក្បាលកាតហៀរចេញ · ចន្លោះទទេ ៥៦៧px ក្រោម · គ្មានជួរ។ ក្លែង ៖ safe-area ពិតតាម CDP (env) + body ចាក់សោកម្ពស់បញ្ឈរពេលបង្វិល
     // ហើយដោះសោក្រោយ (dvh មកយឺត · គ្មាន `resize`)។ ច្បាប់ ៖ ការវាស់តាមទំហំ body ពិត ➜ កាតបញ្ជីដល់បាត (ក្រោមគ្រាប់កញ្ចក់ Tab ·
     // កម្ពស់ដូចគ្នាពេលរបាបង្ហាញ និងលាក់ ➜ លាក់/បង្ហាញរបាមិនប្តូរ layout) · ជួរឃើញ · រមូរតារាងដល់ចុង ➜ ជួរចុងក្រោយឈប់លើគ្រាប់ Tab ≥ ៤px ·
-    // កាត = innerHeight − navbar − ១៦ (ដូចពេលពន្លាដោយដងអូស) ➜ រមូរ `#appPages` ដល់កាតបាន snap ក្រោម navbar ៨px (ប្រអប់ស្វែងរកមិនលេចសល់)។
+    // កាត = innerHeight − navbar − ៨ − max(៨, safe-area បាត) (ដូចពេលពន្លាដោយដងអូស) ➜ រមូរ `#appPages` ដល់កាតបាន snap ក្រោម navbar ៨px (ប្រអប់ស្វែងរកមិនលេចសល់) ·
+    // បាតកាតនៅលើតំបន់ safe-area បាត (ជ្រុងកាតមិនលិចក្នុងជ្រុងមូលអេក្រង់ · scrollbar មិនត្រូវ iOS រុញឡើង) · padding តារាង និងចម្ងាយរមូរដូចគ្នាពេលរបាបង្ហាញ · លាក់។
     // iPhone SE (គ្មាន safe-area បាត) ៖ safe-area លើមកក្រោយ `resize` ប្តូរតែ padding navbar ➜ body · content-box navbar មិនប្តូរ ➜
     // `--chrome-top` ត្រូវតាម border-box navbar។ ជួរ «បង្ហាញរបា» ផ្តេក ≥ ១ (ជួរទី ២ នៅឆ្ងាយពីបាតតារាងត្រឹម ~១.៥px · អាស្រ័យពុម្ពអក្សរ)។
     {
@@ -623,7 +624,8 @@ function pngDiff(bufA, bufB, tol) {
             const geo = () => {
                 const m = main.getBoundingClientRect(), b = bar.getBoundingClientRect();
                 return { mainH: Math.round(m.height), mainTop: Math.round(m.top), mainBottom: Math.round(m.bottom), barTop: Math.round(b.top), rows: rows(),
-                    chromeTop: px('--chrome-top'), chromeBottom: px('--chrome-bottom'), ext: px('--page-extension') };
+                    chromeTop: px('--chrome-top'), chromeBottom: px('--chrome-bottom'), ext: px('--page-extension'),
+                    tablePad: Math.round(parseFloat(getComputedStyle(table).paddingBottom) || 0), scrollMax: Math.round(table.scrollHeight - table.clientHeight) };
             };
             const probe = document.createElement('div');
             probe.style.cssText = 'position:fixed;bottom:0;width:1px;height:env(safe-area-inset-bottom, 0px);visibility:hidden;pointer-events:none';
@@ -717,11 +719,13 @@ function pngDiff(bufA, bufB, tol) {
         const insetsSE = await rotate(true, 'insets', SE_PORTRAIT, SE_LANDSCAPE);
         const fits = (g) => {
             const ext = g.body - g.vh;
-            const shownWant = g.vh - g.shown.chromeTop - 16;
-            const hiddenWant = g.vh - g.hidden.chromeTop - 16;
+            const foot = Math.max(8, g.safeBottom);
+            const shownWant = g.vh - g.shown.chromeTop - 8 - foot;
+            const hiddenWant = g.vh - g.hidden.chromeTop - 8 - foot;
             return Math.abs(g.shown.ext - ext) <= 1 && Math.abs(g.shown.chromeBottom - (g.tabbarH + ext)) <= 1 &&
                 Math.abs(g.shown.mainH - shownWant) <= 1 && Math.abs(g.hidden.mainH - hiddenWant) <= 1 && g.shown.mainH >= 150 &&
-                g.shown.mainBottom > g.shown.barTop + 8 && g.shown.mainBottom <= g.vh + 1 && g.hidden.mainBottom <= g.vh + 1 &&
+                g.shown.mainBottom > g.shown.barTop + 8 && g.shown.mainBottom <= g.vh - foot + 1 && g.hidden.mainBottom <= g.vh - foot + 1 &&
+                g.shown.tablePad === g.hidden.tablePad && g.shown.scrollMax === g.hidden.scrollMax &&
                 Math.abs(g.hidden.mainH - g.shown.mainH) <= 1 && g.shown.endGap >= 4 && Math.abs(g.shown.mainTop - (g.shown.chromeTop + 8)) <= 1 &&
                 Math.abs(g.shown.chromeTop - g.navH) <= 1 && g.shown.rows >= 1 && g.hidden.rows >= 2;
         };
@@ -737,9 +741,9 @@ function pngDiff(bufA, bufB, tol) {
         ok('iOS ផ្តេក ៖ ជាន់អប្បបរមា ៖ សេណារីយ៉ូចូលស្ថានភាពខូចពិត (dvh យឺតជាង `resize` ➜ ការវាស់កណ្តាលបង្វិល `--page-extension` ≥ ៣០០ · ត្រឡប់បញ្ឈរ ០ · បង្វិលធម្មតា ≤ ៤០)',
             staleIOS.midExt >= 300 && staleBack.midExt === 0 && plainIOS.midExt <= 40,
             'stale=' + staleIOS.midExt + ' back=' + staleBack.midExt + ' plain=' + plainIOS.midExt);
-        ok('⛔ iOS ផ្តេក ៖ dvh ប្តូរក្រោយ `resize` ➜ `--page-extension` · `--chrome-bottom` វាស់ឡើងវិញតាម body ពិត · កាតបញ្ជីដល់បាតក្រោមគ្រាប់ Tab (កម្ពស់ដូចគ្នាពេលរបាបង្ហាញ · លាក់) · ជួរប្រវត្តិឃើញ',
+        ok('⛔ iOS ផ្តេក ៖ dvh ប្តូរក្រោយ `resize` ➜ `--page-extension` · `--chrome-bottom` វាស់ឡើងវិញតាម body ពិត · កាតបញ្ជីឈប់លើបន្ទាត់ Home ក្រោមគ្រាប់ Tab (កម្ពស់ · padding តារាងដូចគ្នាពេលរបាបង្ហាញ · លាក់) · ជួរប្រវត្តិឃើញ',
             fits(staleIOS.land), brief(staleIOS));
-        ok('⛔ iOS ផ្តេក ➜ បញ្ឈរ ៖ dvh ប្តូរក្រោយ `resize` ➜ extension ៣៤ វាស់ឡើងវិញ · កាតបញ្ជីដល់បាតក្រោមគ្រាប់ Tab · កម្ពស់ដូចបើកបញ្ឈរធម្មតា',
+        ok('⛔ iOS ផ្តេក ➜ បញ្ឈរ ៖ dvh ប្តូរក្រោយ `resize` ➜ extension ៣៤ វាស់ឡើងវិញ · កាតបញ្ជីឈប់លើបន្ទាត់ Home ក្រោមគ្រាប់ Tab · កម្ពស់ដូចបើកបញ្ឈរធម្មតា',
             fits(staleBack.land) && Math.abs(staleBack.land.shown.mainH - plainIOS.portrait.shown.mainH) <= 1, brief(staleBack));
         ok('ទិសផ្ទុយ ៖ iOS បង្វិលធម្មតា (dvh ទាន់ `resize`) ➜ កាតបញ្ជី · ជួរប្រវត្តិដូចគ្នា ៖ extension បញ្ឈរ ៣៤ · ផ្តេក ២១',
             fits(plainIOS.land) && fits(plainIOS.portrait) && plainIOS.land.body - plainIOS.land.vh === 21 && plainIOS.portrait.body - plainIOS.portrait.vh === 34, brief(plainIOS));

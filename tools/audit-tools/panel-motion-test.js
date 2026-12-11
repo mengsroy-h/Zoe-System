@@ -421,6 +421,20 @@ function pngDiff(bufA, bufB, tol) {
                      emptyShown: !!(empty && empty.offsetParent) };
         }, { scene, fixedBox });
         await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; } .toast-container { display: none !important; }' });
+        // ⛔ Android ពិតគ្មាន `ios-standalone` ហើយ App លើ Home Screen iOS មានកាតដល់បាតក្រោមគ្រាប់កញ្ចក់ (`layout-check` · ផ្នែកបង្វិល iOS
+        // ខាងក្រោម) ➜ គំរូនៃការប្រៀបស៊ុមក្រោមកាត = ផ្លូវ iOS Safari tab (ប្លុក `@supports` របស់ app.css · កាតឈប់លើរបា ៨px) ➜ ដក class មុនថត
+        // ហើយវាស់របាឡើងវិញ។
+        const plain = await page.evaluate(async () => {
+            document.documentElement.classList.remove('ios-standalone');
+            if (typeof window.measureAppChromeSize === 'function') window.measureAppChromeSize();
+            await new Promise((x) => setTimeout(x, 250));
+            const bar = document.getElementById('pageTabBar');
+            const pill = getComputedStyle(bar, '::before').content;
+            return { cls: document.documentElement.classList.contains('ios-standalone'), pillOff: pill === 'none' || pill === 'normal',
+                barH: bar.offsetHeight, tabbarVar: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tabbar-height')) || 0 };
+        });
+        ok(tag + ': ជាន់អប្បបរមា ៖ ការប្រៀបស៊ុមក្រោមកាតគ្មាន `ios-standalone` (Android ពិត · iOS Safari tab) · គ្មានគ្រាប់កញ្ចក់ · `--tabbar-height` = កម្ពស់របាពិត',
+            !plain.cls && plain.pillOff && plain.barH > 0 && Math.abs(plain.tabbarVar - plain.barH) <= 1, JSON.stringify(plain));
         const shots = { android: {}, ios: {} };
         for (const scene of SCENES) {
             const b = await band(scene, null);
@@ -571,7 +585,9 @@ function pngDiff(bufA, bufB, tol) {
     // innerHeight ពេល `resize` ខណៈ 100dvh នៅតម្លៃបញ្ឈរ ហើយប្តូរ dvh តែក្រោយ (គ្មាន `resize` ថ្មី) ➜ ការវាស់កណ្តាលបង្វិល
     // (body ៨៨៦ − innerHeight ៣៩៣ = ៤៩៣) នៅជាប់ ➜ `.page-main` = 100dvh − navbar − ៥៥៩ − ១៦ < ០ ➜ កាតនៅសល់តែ padding (~២២px) ·
     // ក្បាលកាតហៀរចេញ · ចន្លោះទទេ ៥៦៧px ក្រោម · គ្មានជួរ។ ក្លែង ៖ safe-area ពិតតាម CDP (env) + body ចាក់សោកម្ពស់បញ្ឈរពេលបង្វិល
-    // ហើយដោះសោក្រោយ (dvh មកយឺត · គ្មាន `resize`)។ ច្បាប់ ៖ ការវាស់តាមទំហំ body ពិត ➜ កាតពេញកន្លែងពីលើរបា Tab · ជួរឃើញ។
+    // ហើយដោះសោក្រោយ (dvh មកយឺត · គ្មាន `resize`)។ ច្បាប់ ៖ ការវាស់តាមទំហំ body ពិត ➜ កាតបញ្ជីដល់បាត (ក្រោមគ្រាប់កញ្ចក់ Tab ·
+    // កម្ពស់ដូចគ្នាពេលរបាបង្ហាញ និងលាក់ ➜ លាក់/បង្ហាញរបាមិនប្តូរ layout) · ជួរឃើញ · រមូរតារាងដល់ចុង ➜ ជួរចុងក្រោយឈប់លើគ្រាប់ Tab ≥ ៤px ·
+    // កាត = innerHeight − navbar − ១៦ (ដូចពេលពន្លាដោយដងអូស) ➜ រមូរ `#appPages` ដល់កាតបាន snap ក្រោម navbar ៨px (ប្រអប់ស្វែងរកមិនលេចសល់)។
     // iPhone SE (គ្មាន safe-area បាត) ៖ safe-area លើមកក្រោយ `resize` ប្តូរតែ padding navbar ➜ body · content-box navbar មិនប្តូរ ➜
     // `--chrome-top` ត្រូវតាម border-box navbar។ ជួរ «បង្ហាញរបា» ផ្តេក ≥ ១ (ជួរទី ២ នៅឆ្ងាយពីបាតតារាងត្រឹម ~១.៥px · អាស្រ័យពុម្ពអក្សរ)។
     {
@@ -606,7 +622,7 @@ function pngDiff(bufA, bufB, tol) {
             };
             const geo = () => {
                 const m = main.getBoundingClientRect(), b = bar.getBoundingClientRect();
-                return { mainH: Math.round(m.height), mainBottom: Math.round(m.bottom), barTop: Math.round(b.top), rows: rows(),
+                return { mainH: Math.round(m.height), mainTop: Math.round(m.top), mainBottom: Math.round(m.bottom), barTop: Math.round(b.top), rows: rows(),
                     chromeTop: px('--chrome-top'), chromeBottom: px('--chrome-bottom'), ext: px('--page-extension') };
             };
             const probe = document.createElement('div');
@@ -621,6 +637,15 @@ function pngDiff(bufA, bufB, tol) {
             pages.scrollTo({ top: main.offsetTop - parseFloat(getComputedStyle(pages).scrollPaddingTop), behavior: 'instant' });
             await frames(); await wait(250);
             const shown = geo();
+            const rowsAll = [...document.querySelectorAll('#historyTableBody tr')];
+            const scrollBefore = table.scrollTop;
+            table.scrollTop = table.scrollHeight;
+            await frames(); await wait(150);
+            const last = rowsAll.length ? rowsAll[rowsAll.length - 1].getBoundingClientRect() : null;
+            const pillTop = bar.getBoundingClientRect().top + (parseFloat(getComputedStyle(bar, '::before').top) || 0);
+            shown.endGap = last ? Math.round(Math.min(pillTop, table.getBoundingClientRect().bottom) - last.bottom) : -999;
+            table.scrollTop = scrollBefore;
+            await frames(); await wait(100);
             window.hideAppChrome();
             await frames(); await wait(350);
             const hidden = geo();
@@ -692,11 +717,12 @@ function pngDiff(bufA, bufB, tol) {
         const insetsSE = await rotate(true, 'insets', SE_PORTRAIT, SE_LANDSCAPE);
         const fits = (g) => {
             const ext = g.body - g.vh;
-            const shownWant = g.vh - g.shown.chromeTop - g.shown.chromeBottom - 16;
-            const hiddenWant = g.vh - g.hidden.chromeTop - g.hidden.ext - 16;
+            const shownWant = g.vh - g.shown.chromeTop - 16;
+            const hiddenWant = g.vh - g.hidden.chromeTop - 16;
             return Math.abs(g.shown.ext - ext) <= 1 && Math.abs(g.shown.chromeBottom - (g.tabbarH + ext)) <= 1 &&
                 Math.abs(g.shown.mainH - shownWant) <= 1 && Math.abs(g.hidden.mainH - hiddenWant) <= 1 && g.shown.mainH >= 150 &&
-                g.shown.mainBottom <= g.shown.barTop + 1 && g.hidden.mainBottom <= g.vh + 1 && g.hidden.mainH > g.shown.mainH &&
+                g.shown.mainBottom > g.shown.barTop + 8 && g.shown.mainBottom <= g.vh + 1 && g.hidden.mainBottom <= g.vh + 1 &&
+                Math.abs(g.hidden.mainH - g.shown.mainH) <= 1 && g.shown.endGap >= 4 && Math.abs(g.shown.mainTop - (g.shown.chromeTop + 8)) <= 1 &&
                 Math.abs(g.shown.chromeTop - g.navH) <= 1 && g.shown.rows >= 1 && g.hidden.rows >= 2;
         };
         const brief = (r) => JSON.stringify({ safe: r.safeSet, midExt: r.midExt, vh: r.land.vh, body: r.land.body, tabbarH: r.land.tabbarH, safeBottom: r.land.safeBottom,
@@ -711,9 +737,9 @@ function pngDiff(bufA, bufB, tol) {
         ok('iOS ផ្តេក ៖ ជាន់អប្បបរមា ៖ សេណារីយ៉ូចូលស្ថានភាពខូចពិត (dvh យឺតជាង `resize` ➜ ការវាស់កណ្តាលបង្វិល `--page-extension` ≥ ៣០០ · ត្រឡប់បញ្ឈរ ០ · បង្វិលធម្មតា ≤ ៤០)',
             staleIOS.midExt >= 300 && staleBack.midExt === 0 && plainIOS.midExt <= 40,
             'stale=' + staleIOS.midExt + ' back=' + staleBack.midExt + ' plain=' + plainIOS.midExt);
-        ok('⛔ iOS ផ្តេក ៖ dvh ប្តូរក្រោយ `resize` ➜ `--page-extension` · `--chrome-bottom` វាស់ឡើងវិញតាម body ពិត · កាតបញ្ជីពេញកន្លែងពីលើរបា Tab · ជួរប្រវត្តិឃើញ (របាបង្ហាញ · លាក់)',
+        ok('⛔ iOS ផ្តេក ៖ dvh ប្តូរក្រោយ `resize` ➜ `--page-extension` · `--chrome-bottom` វាស់ឡើងវិញតាម body ពិត · កាតបញ្ជីដល់បាតក្រោមគ្រាប់ Tab (កម្ពស់ដូចគ្នាពេលរបាបង្ហាញ · លាក់) · ជួរប្រវត្តិឃើញ',
             fits(staleIOS.land), brief(staleIOS));
-        ok('⛔ iOS ផ្តេក ➜ បញ្ឈរ ៖ dvh ប្តូរក្រោយ `resize` ➜ extension ៣៤ វាស់ឡើងវិញ · បាតកាតបញ្ជីមិនចូលក្រោមរបា Tab · កម្ពស់ដូចបើកបញ្ឈរធម្មតា',
+        ok('⛔ iOS ផ្តេក ➜ បញ្ឈរ ៖ dvh ប្តូរក្រោយ `resize` ➜ extension ៣៤ វាស់ឡើងវិញ · កាតបញ្ជីដល់បាតក្រោមគ្រាប់ Tab · កម្ពស់ដូចបើកបញ្ឈរធម្មតា',
             fits(staleBack.land) && Math.abs(staleBack.land.shown.mainH - plainIOS.portrait.shown.mainH) <= 1, brief(staleBack));
         ok('ទិសផ្ទុយ ៖ iOS បង្វិលធម្មតា (dvh ទាន់ `resize`) ➜ កាតបញ្ជី · ជួរប្រវត្តិដូចគ្នា ៖ extension បញ្ឈរ ៣៤ · ផ្តេក ២១',
             fits(plainIOS.land) && fits(plainIOS.portrait) && plainIOS.land.body - plainIOS.land.vh === 21 && plainIOS.portrait.body - plainIOS.portrait.vh === 34, brief(plainIOS));

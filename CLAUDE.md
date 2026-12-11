@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.245` (`zoew-v509`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.246` (`zoew-v510`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -938,20 +938,35 @@ calc(100dvh + 34px)`) and re-run `measureAppChromeSize()`. Changes here need a d
 iOS standalone also re-measures when the body or a bar's border-box resizes (`listenIOSPageSize()`): WebKit can apply `100dvh` and
 `env(safe-area-*)` after the rotation's resize event (owner photo: iPhone PWA landscape, list card 0px) ⛔ never rely on resize events alone ·
 `panel-motion-test` (stale rotation both ways · SE inset-only).
-iOS 26+ Home Screen apps get a system scroll-edge blur from the safe-area top down about 36px that no CSS, `theme-color` or
-status-bar meta turns off (owner report on iOS 27: navbar logo and title blurred) ➜ `boot-flags.js` adds `html.ios-scroll-edge` for a
-standalone Safari 26 engine, and below 992px `react-root.css` pads the navbar top by `8px + inset + min(24px, inset × 100)` so its content
-starts at least 28px under the inset while its own background still reaches the screen edge ⛔ never move navbar content back into that
-band and never drop black-translucent for it (a meta change needs every customer to re-add the app) · no status bar (inset 0) · iOS before
-26 · Safari tabs keep `8px + inset` (`layout-check` `iosEdgeBandLayout()`, real insets through CDP). The ☰ and 🔔 drawers
-(`.side-drawer`) follow the same band at every width: `html.ios-scroll-edge` pads them by `inset + min(18px, inset × 100)`, so their
-header row lines up with the navbar buttons ⛔ never a drawer header inside the band. From 992px (iPad landscape · 13-inch portrait) the
-locked `app.css` gives the navbar a fixed `12px` top padding ➜ `react-root.css` restores `12px + inset` for `html.ios-standalone` and adds
-`min(18px, inset × 100)` for `html.ios-scroll-edge` ⛔ never wide navbar content under the iPad clock · Safari tabs and desktop keep `12px`.
-iOS Home Screen tab bar (owner request: too thick; APK and Android stay as they are): below 992px `html.ios-standalone` pads it
-4px on top and `max(4px, min(inset-bottom, 22px))` below, tabs 5px vertical ➜ tabs end ≥ 19px above the screen bottom (the home
-indicator's top is 13px up) and stay ≥ 44px tall (portrait) ⛔ never `6px + inset` there again · `--chrome-bottom` and
-`--tabbar-height` keep following the measured bar · Safari tabs keep the base padding (same guard).
+iOS 26+ Home Screen apps draw a system scroll-edge blur under the status bar unless WebKit can tint that strip from the page: it
+hides the top scroll pocket only when the status bar obscures part of the web view and a fixed or sticky element covering ≥ 90% of the
+width with an opaque background sits at the middle of the top edge (`_shouldHideTopScrollPocket` · `_updateFixedColorExtensionViews` ·
+`LocalFrameView::fixedContainerEdges`) ➜ ZoeW `index.html` declares `apple-mobile-web-app-status-bar-style` `default` (owner request: no
+blank band above the navbar) ⛔ never `black-translucent` again (the page starts under the clock, nothing is obscured, the blur stays) ⛔
+never a translucent, `backdrop-filter` or narrower navbar · iOS reads that meta only when the app is added to the Home Screen ➜ a release
+that changes it lists «remove the app and add it again» as a manual action · the standalone top inset is then 0, so the navbar and the
+☰ · 🔔 drawers keep only their `env()` padding; Safari tabs keep `8px + inset` and from 992px `html.ios-standalone` keeps `12px + inset`.
+An app added earlier keeps `black-translucent` until it is added again ➜ `boot-flags.js` still marks a standalone Safari 26 engine
+`html.ios-scroll-edge`, whose extra padding (navbar `min(24px, inset × 100)`, from 992px `min(18px, inset × 100)`, ☰ · 🔔 drawers
+`min(18px, inset × 100)`) keeps content out of the blur and falls to 0 once the inset is 0 ⛔ never drop it while such installs may exist
+(`layout-check` `iosChromeLayout()`, real insets through CDP, one pre-change install case). ZoeKeyGen keeps its own meta.
+iOS Home Screen tab bar (owner request: Liquid Glass like current iOS apps; APK and Android unchanged): below 992px `.ios-standalone
+.page-tabbar` is a transparent full-width container that takes no taps (`pointer-events: none`, tabs `auto`) and draws a floating glass
+pill in `::before` (≤ 360px wide · ≥ 16px from each side · ≥ 14px above the screen bottom · blur + saturate · tokens `--tabbar-glass-*`,
+dark values in `theme-dark.css` · opaque `--card-bg` under `perf-lite` and reduced transparency) ➜ the gap lives in the container's own
+padding, so `--tabbar-height`, `--chrome-bottom` and the locked `body.chrome-hidden` slide-down transform still move the whole pill off screen ⛔
+never move the gap into a margin or `bottom` offset (the hidden bar would stay visible) · tabs end ≥ 19px above the screen bottom (the home
+indicator's top is 13px up) and stay ≥ 44px tall in portrait · the list card reaches the bottom under the pill (owner request: the history
+card goes to the bottom): `react-root.css` gives the standalone `.page-main` one height whether the bar shows or hides, the drag-handle
+height (`100dvh + env(safe-area-inset-bottom)` − `--chrome-top` − `--page-extension` − 16 = innerHeight − navbar − 16), and the table a
+constant `padding-bottom: var(--tabbar-height)` ➜ the last row scrolls above the pill, showing or hiding the bar changes no layout, and a
+scroll up snaps the card 8px under the navbar like the drag handle ⛔ never a shorter card (owner report: the phone search peeked above it
+and the handle stopped below the top) ⛔ never stop the Home Screen card above the pill again · Safari tabs keep the app.css iOS block
+(`layout-check` · `panel-motion-test` rotation part: card under the pill, equal height in both states, card top = navbar + 8 after the
+snap scroll, last row ≥ 4px above the pill). From 992px the Home Screen `.app-pages` keeps `--page-extension` + max(14px,
+`env(safe-area-inset-bottom)`) at its bottom (`react-root.css`) ➜ both columns end above the home indicator band ⛔ never the plain 14px
+there (the body extension lies below the viewport: the card's bottom edge left the screen and its last row sat under the indicator) ·
+Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
 
 ## Pull-to-refresh — `setupIOSPullToRefresh()`
 

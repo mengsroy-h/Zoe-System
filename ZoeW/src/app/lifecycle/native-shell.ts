@@ -7,6 +7,8 @@ import { noteAppLockAway, relockAppAfterAway } from '../../features/app-lock';
 import { runSessionExpiryCheck } from '../../features/session';
 import { setEntryScanMode } from '../../features/scan-remove';
 import { isNativeAndroid } from '../../platform/native';
+import { readNativeSleptMs } from '../../platform/boot-clock';
+import { setServerClockSuspensionProbe } from '../../core/clock';
 import { switchAppPage } from '../../ui/page-nav';
 import { createBackHistory, screenOf, type BackHistory, type Screen } from './back-history';
 import { closeTopmostLayer, topmostModal } from './layers';
@@ -16,6 +18,8 @@ import { statusBarToneFor, type StatusBarTone } from './status-bar-tone';
 
 export function setupNativeShell(scope: LifecycleScope): void {
     if (!isNativeAndroid()) return;
+    setServerClockSuspensionProbe(readNativeSleptMs);
+    scope.onDispose(() => { setServerClockSuspensionProbe(null); });
     const history = createBackHistory(() => screenOf(uiState));
     scope.onDispose(uiState.subscribe(history.observe));
     Promise.all([import('@capacitor/app'), import('@capacitor/core')]).then(async ([{ App }, core]) => {

@@ -71,6 +71,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
+- **ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គពេលបើកទូរស័ព្ទពីការដេក (2.50.248 · A619 · A620)**៖ ដំឡើង APK 2.50.248 លើ Android ពិត ៖ (១) ចូលប្រព័ន្ធ រួចបិទអេក្រង់ ១០ ទៅ ៣០ នាទី (២) បើកអេក្រង់ ហើយចុចស្វែងរកលេខទូរស័ព្ទភ្លាម ➜ ស្វែងរកបាន មិនលោតផ្ទាំង «ត្រូវផ្ទៀងផ្ទាត់វគ្គ» (៣) កែម៉ោងទូរស័ព្ទទៅមុខ ១ ម៉ោង ➜ ផ្ទាំងនៅលោតដូចមុន។ iPhone (App លើ Home Screen) ៖ បិទអេក្រង់ យូរ ➜ បើកវិញ ➜ ផ្ទាំងបង្ហាញ «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» ហើយបាត់ខ្លួនឯងពេលមានអ៊ីនធឺណិត · បិទ Wi-Fi ➜ ផ្ទាំងពេញ និងប៊ូតុងបង្ហាញភ្លាម។
 - **🔑 ប្តូរ PIN (2.50.245 · A612)**៖ ផ្ទៀងលើ iPhone PWA និង Android APK ពិត ដែលមាន API ស្វែងរក ZTO (Login ZTO) · នាំចូល Excel · ការងារ Sign ៖ ☰ ➜ ចាក់សោ និងសុវត្ថិភាព ➜ «🔑 ប្តូរ PIN» ➜ PIN បច្ចុប្បន្ន (ឬក្រយៅដៃ) ➜ PIN ថ្មី ២ ដង ➜ ស្កេនកញ្ចប់ (Lookup នៅដំណើរការ មិនសុំ Login ZTO) · បើកនាំចូល Excel ដោយ PIN ថ្មី (Sheet នៅដដែល) · បញ្ជី Sign នៅអានបាន · PIN ចាស់ត្រូវបដិសេធ · ក្រយៅដៃត្រូវបើកឡើងវិញ។
 - **ចាក់សោពេលបើក App បិទតាមលំនាំដើម (2.50.245 · A611)**៖ ទូរស័ព្ទដែលមិនដែលចុចកុងតាក់ «🔒 ចាក់សោពេលបើក App» ➜ បើក App ឬត្រឡប់មកវិញ មិនសុំ PIN · ☰ បង្ហាញ «បិទ» · ចុចវា រួចវាយ PIN ➜ «បើក» ហើយបិទ App ពី App Switcher រួចបើកវិញ ➜ សុំ PIN។ Config · API ស្វែងរក · លុបទាំងអស់ នៅសុំ PIN ដដែល។
 - **បញ្ជី ZTO បើកស្រាប់ (2.50.245 · A609)**៖ ទូរស័ព្ទដែលប្រើ ZTO Lookup + Fast Mode ហើយមិនដែលបិទកុងតាក់ ➜ ☰ ZTO «ទាញបញ្ជីកញ្ចប់ពី ZTO» បង្ហាញ «បើក» · ប៊ូតុង «📥 បញ្ជី ZTO» លេចក្បាលផ្ទាំងប្រវត្តិ · បិទវា ➜ នៅបិទក្រោយបើក App ឡើងវិញ។
@@ -98,6 +99,20 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.248] — 2026-12-11 · 🔒 ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គ ៖ App Android មិនលោតពេលបើកទូរស័ព្ទពីការដេក · iPhone ផ្ទៀងម៉ោង Server លឿនជាង (A619 · A620)
+
+**ZoeW** (`zoew-v511` ➜ `zoew-v512`)។ ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (app.css · ZTO LOCK) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «សម្រួល ការលោតផ្ទៀងផ្ទាត់វគ្គ … បើកចូល app រួចហើយរៀបចុចស្វែងរកលេខទូរស័ព្ទអោយអតិថិជន តែលោតផ្ទៀងផ្ទាត់វគ្គមក» ហើយជ្រើស «Android នាឡិកា + iPhone លឿនជាង»។
+- **`android/…/BootClockPlugin.java`** (ថ្មី · `ZoeBootClock`) និង **`src/platform/boot-clock.ts`**៖ `read()` ផ្តល់ពេលដេកសរុប `elapsedRealtime − uptimeMillis` · register មុន `super.onCreate` · web និង iPhone មិនហៅ plugin។
+- **`src/core/clock.ts`**៖ `setServerClockSuspensionProbe()` · `serverClockSettled()` · `requestServerClockRefresh()` · `SERVER_CLOCK_SUSPENSION_PROBE_MS` ៖ គំរូម៉ោង Server នីមួយៗកត់មូលដ្ឋានពេលដេក ➜ ពេលម៉ោងទូរស័ព្ទ និង monotonic ខុសគ្នា ➜ អានពេលដេកម្តងទៀត ➜ ត្រូវគ្នាក្នុង `SERVER_CLOCK_DIVERGENCE_MS` ➜ រក្សាគំរូ (ភ្ជាប់ពេលដេក) · មិនត្រូវ · យឺត · បរាជ័យ ➜ មិនទុកចិត្តដូចមុន។
+- **`src/core/session-verification.ts` · `src/features/session.ts`**៖ ពេលកំពុងអានពេលដេក សកម្មភាពអ្នកប្រើរង់ចាំ · ការពិនិត្យវគ្គរង់ចាំលទ្ធផល មុនសម្រេច · «ផ្ទៀងផ្ទាត់ម្ដងទៀត» សុំម៉ោង Server ភ្លាម។
+- **`src/services/connection.ts`**៖ អ៊ីនធឺណិតត្រឡប់មក ➜ សុំម៉ោង Server ភ្លាម មិនរង់ចាំ `SERVER_CLOCK_REFRESH_GAP_MS`។
+- **`src/app/components/AppLockScreen.tsx`**៖ `SESSION_VERIFICATION_QUIET_MS` ៖ ផ្ទាំងបង្ហាញ «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» ដំបូង · ផុតពេល ឬគ្មានអ៊ីនធឺណិត ➜ ផ្ទាំងពេញ និងប៊ូតុង។
+- **`android-check.mjs`** ៣គ+ · **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+- **sandbox · បញ្ជីហេតុផល**៖ `reconnect-ladder-test` · `periodic-network-guard-test` ស្គាល់ `requestServerClockRefresh()` · `serverClockSettled()` · `state-hygiene` (`serverClockSuspension` · `bootClockPlugin` · `bootClockMissing` ៖ របស់ឧបករណ៍ គ្មានទិន្នន័យអ្នកប្រើ) · `clock-hygiene` (`noteServerClockSuspensionBase()` · `bridgeServerClockSuspension()`)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+App Android ៖ បើកទូរស័ព្ទពីការដេក ➜ ចុចស្វែងរកបានភ្លាម មិនលោតផ្ទាំងផ្ទៀងផ្ទាត់វគ្គ (បើម៉ោងទូរស័ព្ទត្រូវនឹងពេលដេកពិត)។ iPhone · web ៖ ការផ្ទៀងម៉ោង Server ចាប់ផ្តើមភ្លាមពេលអ៊ីនធឺណិតត្រឡប់មក ហើយផ្ទាំងបង្ហាញសារស្ងប់ ៤ វិនាទីដំបូង។ វគ្គ ៤ ម៉ោង និងការផ្ទៀងម៉ោង Server ដដែល។ អ្នកយាម ៖ `session-wake-clock.test.tsx` · `native/boot-clock.test.ts` · `npm run android:check`។ សកម្មភាពដោយដៃ ៖ ដំឡើង APK 2.50.248 ហើយផ្ទៀងតាម 📌។
 
 ### ZoeW [2.50.247] — 2026-12-11 · 📱 iPhone · iPad App លើ Home Screen ៖ កាតប្រវត្តិឈប់លើបន្ទាត់ Home · Scrollbar ដល់បាត · Auto-hide មិនលោតបញ្ជី · ✍️ Sign ចុចម្តងពេល keyboard បើក (A616 · A617 · A618)
 
@@ -2541,6 +2556,11 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-11 · សំណើម្ចាស់គម្រោង ៖ ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គលោតពេលបើក App រួចចុចស្វែងរកលេខទូរស័ព្ទ
+
+- **A619 · ទូរស័ព្ទដេក ➜ ម៉ោង Server មិនទុកចិត្ត ➜ ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គលោតពេលចុចដំបូង**៖ `serverClockInterval()` ប្រៀបពេល wall (`Date.now`) និង monotonic (`performance.now`) ចាប់ពីគំរូចុងក្រោយ; ពេលទូរស័ព្ទដេក monotonic ឈប់ តែ wall បន្ត ➜ ខុសគ្នាលើស `SERVER_CLOCK_DIVERGENCE_MS` (2000) ➜ `serverClockTrusted = false` ➜ `sessionVerificationRequired()` ➜ ផ្ទាំងលោត។ ការពិនិត្យរត់ពេលចុច (`sessionUserActionAllowed`) · resume · ១ នាទីម្តង ➜ ផ្ទាំងលោតត្រង់ពេលចុចស្វែងរក ហើយរង់ចាំគំរូ Server ថ្មីតាមបណ្ដាញ។ កែ (APK) ៖ `ZoeBootClock` ផ្តល់ពេលដេកសរុបដែលអ្នកប្រើកែមិនបាន ➜ ពេលដេកពន្យល់ពេល wall ក្នុង 2000ms ➜ រក្សាគំរូ; lease ចាស់ក្រោយការដេកនៅមិនត្រឹមត្រូវ។ អ្នកយាម `session-wake-clock.test.tsx` ៖ tree មុនកែ FAIL ៨/៨ · ទិសផ្ទុយ ៖ web គ្មាន probe · ម៉ោងលោតទៅមុខលើសពេលដេក · ម៉ោងថយក្រោយ · probe បរាជ័យ/មិនឆ្លើយ (ពេលកំណត់) · ដេកមុនអានមូលដ្ឋាន ➜ មិនទុកចិត្តទាំងអស់។ `native/boot-clock.test.ts` compile Java ពិត។ មិនទាន់ផ្ទៀងលើ Android ពិត។
+- **A620 · ការសុំម៉ោង Server ថ្មីជាប់ gap ៣០ វិនាទី**៖ refresh មួយដែលរំលងព្រោះ `navigator.onLine === false` នៅតែកត់ពេល ➜ អ៊ីនធឺណិតត្រឡប់មក ឬចុច «ផ្ទៀងផ្ទាត់ម្ដងទៀត» មិនសុំម៉ោងរហូតដល់ ៣០ វិនាទី (Firebase native)។ កែ ៖ `requestServerClockRefresh()` លើ `online` និងប៊ូតុង។ ផ្ទាំងបង្ហាញ «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» ៤ វិនាទីដំបូង។ អ្នកយាមក្នុង `session-wake-clock.test.tsx` មុនកែ FAIL។
 
 ### 2026-12-11 · សំណើម្ចាស់គម្រោង ៖ Scrollbar មិនដល់បាត · ជ្រុងកាតប្រវត្តិជ្រុលចូលជ្រុងអេក្រង់ · Auto-hide មិនរលូន · Tab បាំងទំព័រស្កេន · Sign ពេល keyboard បើក
 
@@ -6250,7 +6270,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `partial-pickup-cleanup-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `payload-schema` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
 | `perf-check` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `periodic-network-guard-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
+| `periodic-network-guard-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `phone-search-swipe-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `phone-suggest-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `pickup-barcode-identity-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ |
@@ -6261,7 +6281,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `price-edit-abort-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ |
 | `raw-read-shape-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ |
 | `react-view` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៨ |
-| `reconnect-ladder-test` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
+| `reconnect-ladder-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
 | `redact-dump` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `registry-orphan-list` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៧ |
 | `registry-orphan-list-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៧ |
@@ -6524,6 +6544,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/native-receipt-retention.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/native-recovery-plain-cas.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/native/app-lock-away.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/native/boot-clock.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/native/capture-cleanup-plugin.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/native/immediate-ui.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/native/native-back.test.tsx` | — | ផ្នែក ៨ |
@@ -6637,6 +6658,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/session-listener-scope.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/session-switch-fuzz.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/session-wake-clock.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/setup-link-checker-wiring.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/setup-link-dsn-pin.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/setup-link-hashchange.test.tsx` | ផ្នែក ១ | — |

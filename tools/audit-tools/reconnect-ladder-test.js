@@ -134,7 +134,8 @@ function run({ handshakeMs, networkUpAt, connectedFromStart, ladder, budgetMs })
         retryFailedDbListenersNow: () => {}, renderConnectionStatus: () => {}, showToast: () => {},
         flushPendingHistoryPatches: () => {},
         flushPendingRegistryReleases: () => {},
-        resumePriceOperations: () => {}
+        resumePriceOperations: () => {},
+        requestServerClockRefresh: () => {}
     };
     vm.createContext(ctx);
 
@@ -259,7 +260,8 @@ function runOfflineOnline() {
         fb: { goOffline: () => {}, goOnline: () => { goOnlineAt.push(clock.now); } }, db: {},
         isDatabaseConnected: false, dbListenersFailed: false,
         renderConnectionStatus: () => {}, retryFirebaseSdkNow: () => {}, retryFailedDbListenersNow: () => {},
-        resumeZtoStatusSweep: () => {}, onDocumentVisibilityChange: () => {}, documentIsHidden: () => false
+        resumeZtoStatusSweep: () => {}, onDocumentVisibilityChange: () => {}, documentIsHidden: () => false,
+        requestServerClockRefresh: () => {}
     };
     vm.createContext(ctx);
     ctx.performance = require('node:perf_hooks').performance;

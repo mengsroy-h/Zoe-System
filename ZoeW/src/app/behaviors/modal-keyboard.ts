@@ -8,7 +8,7 @@ import { modalElement } from '../components/modals/Modal';
 import { commitNow } from '../flush';
 import { topmostModal } from '../lifecycle/layers';
 import type { LifecycleScope } from '../lifecycle/scope';
-import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
+import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll, pressElement, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
 import { KEYBOARD_MIN_INSET_PX, noteKeyboardViewport } from './chrome-autohide';
 import { ENTRY_SEARCH_FIELDS, entrySearchMovesField } from './entry-search';
 import { catchIOSSearchSyntheticTap, tapEndedInPlace } from './ios-viewport';
@@ -971,7 +971,7 @@ export function tapModalButtonKeepingKeyboard(e: TouchEvent): void {
     modalButtonTap = null;
     if (!tap || keyboardButtonOf(e.target) !== tap.button || !tapEndedInPlace(e, tap, MODAL_TAP_SLOP_PX, MODAL_TAP_MAX_MS)) return;
     e.preventDefault();
-    tap.button.click();
+    pressElement(tap.button);
 }
 
 export function forgetModalTap(e?: TouchEvent): void {

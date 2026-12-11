@@ -249,7 +249,11 @@ export function focusFieldAsIs(name: RefName): void {
 
 export function openFilePicker(name: RefName): void {
     const el = elementOf(name);
-    if (el) el.click();
+    if (el) pressElement(el);
+}
+
+export function pressElement(el: HTMLElement): void {
+    el.click();
 }
 
 export function isFieldFocused(name: RefName): boolean {

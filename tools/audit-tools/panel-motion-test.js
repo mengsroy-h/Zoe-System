@@ -648,6 +648,7 @@ function pngDiff(bufA, bufB, tol) {
             shown.endGap = last ? Math.round(Math.min(pillTop, table.getBoundingClientRect().bottom) - last.bottom) : -999;
             table.scrollTop = scrollBefore;
             await frames(); await wait(100);
+            shown.scrollMax = Math.round(table.scrollHeight - table.clientHeight);
             window.hideAppChrome();
             await frames(); await wait(350);
             const hidden = geo();
@@ -746,7 +747,7 @@ function pngDiff(bufA, bufB, tol) {
         ok('⛔ iOS ផ្តេក ➜ បញ្ឈរ ៖ dvh ប្តូរក្រោយ `resize` ➜ extension ៣៤ វាស់ឡើងវិញ · កាតបញ្ជីឈប់លើបន្ទាត់ Home ក្រោមគ្រាប់ Tab · កម្ពស់ដូចបើកបញ្ឈរធម្មតា',
             fits(staleBack.land) && Math.abs(staleBack.land.shown.mainH - plainIOS.portrait.shown.mainH) <= 1, brief(staleBack));
         ok('ទិសផ្ទុយ ៖ iOS បង្វិលធម្មតា (dvh ទាន់ `resize`) ➜ កាតបញ្ជី · ជួរប្រវត្តិដូចគ្នា ៖ extension បញ្ឈរ ៣៤ · ផ្តេក ២១',
-            fits(plainIOS.land) && fits(plainIOS.portrait) && plainIOS.land.body - plainIOS.land.vh === 21 && plainIOS.portrait.body - plainIOS.portrait.vh === 34, brief(plainIOS));
+            fits(plainIOS.land) && fits(plainIOS.portrait) && plainIOS.land.body - plainIOS.land.vh === 21 && plainIOS.portrait.body - plainIOS.portrait.vh === 34, brief(plainIOS) + ' · បញ្ឈរ ' + JSON.stringify(plainIOS.portrait));
         ok('iOS ផ្តេក (iPhone SE PWA) ៖ ជាន់អប្បបរមា ៖ safe-area លើ (២០) មកក្រោយ `resize` ➜ ការវាស់កណ្តាលបង្វិល `--chrome-top` ធំជាង navbar ផ្តេក ≥ ១៥ · body មិនប្តូរ',
             insetsSE.safeSet && insetsSE.land.ios && insetsSE.land.vh === 375 && insetsSE.land.body === 375 && insetsSE.midTop >= insetsSE.land.navH + 15 &&
                 insetsSE.land.total >= 40 && insetsSE.errors.length === 0, 'midTop=' + insetsSE.midTop + ' · ' + brief(insetsSE));

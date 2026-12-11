@@ -18,6 +18,8 @@ public class SignKeepAliveService extends Service {
     static final String CHANNEL_ID = "zoew_sign";
     static final int NOTIFICATION_ID = 7106;
     static final long HOLD_MAX_MS = 170000;
+    static boolean wanted;
+    static boolean foreground;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable expire = this::stopSelf;
@@ -32,10 +34,13 @@ public class SignKeepAliveService extends Service {
             } else {
                 startForeground(NOTIFICATION_ID, notification);
             }
-            handler.postDelayed(expire, HOLD_MAX_MS);
+            foreground = true;
         } catch (RuntimeException e) {
             stopSelf();
+            return START_NOT_STICKY;
         }
+        if (wanted) handler.postDelayed(expire, HOLD_MAX_MS);
+        else stopSelf();
         return START_NOT_STICKY;
     }
 
@@ -81,6 +86,7 @@ public class SignKeepAliveService extends Service {
 
     @Override
     public void onDestroy() {
+        foreground = false;
         handler.removeCallbacks(expire);
         super.onDestroy();
     }

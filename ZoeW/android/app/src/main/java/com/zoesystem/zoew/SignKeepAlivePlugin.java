@@ -53,16 +53,20 @@ public class SignKeepAlivePlugin extends Plugin {
         if (started) return;
         Context context = getContext();
         if (context == null) return;
+        SignKeepAliveService.wanted = true;
         try {
             ContextCompat.startForegroundService(context, new Intent(context, SignKeepAliveService.class));
             started = true;
         } catch (RuntimeException ignored) {
+            SignKeepAliveService.wanted = false;
         }
     }
 
     private void stop() {
         if (!started) return;
         started = false;
+        SignKeepAliveService.wanted = false;
+        if (!SignKeepAliveService.foreground) return;
         Context context = getContext();
         if (context == null) return;
         try {

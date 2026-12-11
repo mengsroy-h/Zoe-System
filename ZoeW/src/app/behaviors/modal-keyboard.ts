@@ -8,7 +8,7 @@ import { modalElement } from '../components/modals/Modal';
 import { commitNow } from '../flush';
 import { topmostModal } from '../lifecycle/layers';
 import type { LifecycleScope } from '../lifecycle/scope';
-import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
+import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll, pressElement, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
 import { KEYBOARD_MIN_INSET_PX, noteKeyboardViewport } from './chrome-autohide';
 import { ENTRY_SEARCH_FIELDS, entrySearchMovesField } from './entry-search';
 import { catchIOSSearchSyntheticTap, tapEndedInPlace } from './ios-viewport';
@@ -69,6 +69,9 @@ let keyboardOpenSeen = false;
 let measureQueued = false;
 let naturalBox: (ModalNaturalBox & { id: string; layout: number; width: number }) | null = null;
 let modalTap: { id: number; x: number; y: number; at: number; field: HTMLElement } | null = null;
+let modalButtonTap: { id: number; x: number; y: number; at: number; button: HTMLButtonElement } | null = null;
+let pressedModalButton: { button: HTMLButtonElement; until: number } | null = null;
+let composingField: EventTarget | null = null;
 let modalFocusRefused = false;
 let modalTapFocused: HTMLElement | null = null;
 let keyboardMemory: Record<string, number> | null = null;
@@ -947,8 +950,55 @@ export function noteModalTouchStart(e: TouchEvent): void {
     modalTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field };
 }
 
+function keyboardButtonOf(target: EventTarget | null): HTMLButtonElement | null {
+    const el = target as HTMLElement | null;
+    const button = el && typeof el.closest === 'function' ? el.closest('button') as HTMLButtonElement | null : null;
+    const modal = button && !button.disabled ? button.closest('.modal') as HTMLElement | null : null;
+    if (!button || !modal || !modal.id || !modalIsOpen(modal.id) || composingField) return null;
+    const field = textEntryField(document.activeElement);
+    return field && modal.contains(field) && softKeyboardShown() ? button : null;
+}
+
+export function noteModalButtonTouchStart(e: TouchEvent): void {
+    modalButtonTap = null;
+    pressedModalButton = null;
+    if (!usesIOSPanelHandoff() || !e.touches || e.touches.length !== 1) return;
+    const button = keyboardButtonOf(e.target);
+    if (!button) return;
+    const t = e.touches[0];
+    modalButtonTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, button };
+}
+
+export function tapModalButtonKeepingKeyboard(e: TouchEvent): void {
+    const tap = modalButtonTap;
+    modalButtonTap = null;
+    if (!tap || keyboardButtonOf(e.target) !== tap.button || !tapEndedInPlace(e, tap, MODAL_TAP_SLOP_PX, MODAL_TAP_MAX_MS)) return;
+    e.preventDefault();
+    pressElement(tap.button);
+    pressedModalButton = { button: tap.button, until: performance.now() + CAUGHT_CLICK_MS };
+}
+
+export function swallowPressedButtonClick(e: Event): void {
+    const pressed = pressedModalButton;
+    if (!pressed) return;
+    if (performance.now() > pressed.until) {
+        pressedModalButton = null;
+        return;
+    }
+    const target = e.target as Node | null;
+    if (!target || (target !== pressed.button && !pressed.button.contains(target))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.type === 'click') pressedModalButton = null;
+}
+
+export function noteComposition(e: Event): void {
+    composingField = e.type === 'compositionstart' ? e.target : null;
+}
+
 export function forgetModalTap(e?: TouchEvent): void {
     modalTap = null;
+    modalButtonTap = null;
     if (e) noteTouchesDown(e);
 }
 
@@ -1020,6 +1070,9 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     measureQueued = false;
     naturalBox = null;
     modalTap = null;
+    modalButtonTap = null;
+    pressedModalButton = null;
+    composingField = null;
     modalFocusRefused = false;
     modalTapFocused = null;
     keyboardMemory = null;
@@ -1047,7 +1100,11 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(window, 'resize', revealAfterResize);
     scope.listen(document, 'touchstart', noteModalTouchStart, { capture: true, passive: true });
     scope.listen(document, 'touchend', focusModalFieldWithoutScroll, { capture: true, passive: false });
+    scope.listen(document, 'touchstart', noteModalButtonTouchStart, { capture: true, passive: true });
+    scope.listen(document, 'touchend', tapModalButtonKeepingKeyboard, { capture: true, passive: false });
     scope.listen(document, 'touchcancel', forgetModalTap, { capture: true, passive: true });
+    scope.listen(document, 'compositionstart', noteComposition, { capture: true });
+    scope.listen(document, 'compositionend', noteComposition, { capture: true });
     scope.listen(document, 'focusin', forgetModalTapFocus, { capture: true });
     scope.listen(window, 'blur', forgetIOSTapFocus);
     scope.listen(document, 'focus', keepKeyboardFocusInPlace, { capture: true });
@@ -1056,6 +1113,8 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(document, 'focusout', notePageFieldBlur, { capture: true });
     scope.listen(document, 'mousedown', swallowCaughtClick, { capture: true });
     scope.listen(document, 'click', swallowCaughtClick, { capture: true });
+    scope.listen(document, 'mousedown', swallowPressedButtonClick, { capture: true });
+    scope.listen(document, 'click', swallowPressedButtonClick, { capture: true });
     scope.listen(document, 'mousedown', focusSyntheticTapField, { capture: true });
     scope.onDispose(() => {
         endKeyboardSession();

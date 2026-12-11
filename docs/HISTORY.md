@@ -74,6 +74,7 @@
 - **🔑 ប្តូរ PIN (2.50.245 · A612)**៖ ផ្ទៀងលើ iPhone PWA និង Android APK ពិត ដែលមាន API ស្វែងរក ZTO (Login ZTO) · នាំចូល Excel · ការងារ Sign ៖ ☰ ➜ ចាក់សោ និងសុវត្ថិភាព ➜ «🔑 ប្តូរ PIN» ➜ PIN បច្ចុប្បន្ន (ឬក្រយៅដៃ) ➜ PIN ថ្មី ២ ដង ➜ ស្កេនកញ្ចប់ (Lookup នៅដំណើរការ មិនសុំ Login ZTO) · បើកនាំចូល Excel ដោយ PIN ថ្មី (Sheet នៅដដែល) · បញ្ជី Sign នៅអានបាន · PIN ចាស់ត្រូវបដិសេធ · ក្រយៅដៃត្រូវបើកឡើងវិញ។
 - **ចាក់សោពេលបើក App បិទតាមលំនាំដើម (2.50.245 · A611)**៖ ទូរស័ព្ទដែលមិនដែលចុចកុងតាក់ «🔒 ចាក់សោពេលបើក App» ➜ បើក App ឬត្រឡប់មកវិញ មិនសុំ PIN · ☰ បង្ហាញ «បិទ» · ចុចវា រួចវាយ PIN ➜ «បើក» ហើយបិទ App ពី App Switcher រួចបើកវិញ ➜ សុំ PIN។ Config · API ស្វែងរក · លុបទាំងអស់ នៅសុំ PIN ដដែល។
 - **បញ្ជី ZTO បើកស្រាប់ (2.50.245 · A609)**៖ ទូរស័ព្ទដែលប្រើ ZTO Lookup + Fast Mode ហើយមិនដែលបិទកុងតាក់ ➜ ☰ ZTO «ទាញបញ្ជីកញ្ចប់ពី ZTO» បង្ហាញ «បើក» · ប៊ូតុង «📥 បញ្ជី ZTO» លេចក្បាលផ្ទាំងប្រវត្តិ · បិទវា ➜ នៅបិទក្រោយបើក App ឡើងវិញ។
+- **កាតប្រវត្តិលើបន្ទាត់ Home · Auto-hide · Sign ពេល keyboard បើក (2.50.247 · A616 · A617 · A618)**៖ ផ្ទៀងលើ iPhone ពិត (App លើ Home Screen) ៖ (១) បិទ App ពី App Switcher ហើយបើកវិញ ➜ ☰ បង្ហាញ 2.50.247 (២) ជ្រុងក្រោមកាតប្រវត្តិមើលឃើញពេញ មិនជ្រុលចូលជ្រុងអេក្រង់ · Scrollbar រត់ដល់បាតកាត (៣) រមូរឡើងចុះ ➜ Tab លាក់/បង្ហាញរលូន បញ្ជីមិនលោត · ជួរចុងក្រោយរមូរឡើងលើគ្រាប់ (៤) ទំព័រស្កេនទទេ ➜ សារ 📭 មិនជាន់គ្រាប់ (៥) ផ្ទាំង Sign ៖ វាយឈ្មោះ (keyboard បើក) ➜ ចុច Sign ម្តង ➜ Sign ភ្លាម · ផ្ទៀងលើ Android ផងថាការចុចម្តងនៅ Sign បាន។
 - **របាម៉ោង · របា Tab កញ្ចក់ · កាតប្រវត្តិដល់បាត (2.50.246 · A613 · A614 · A615)**៖ ផ្ទៀងលើ iPhone iOS 27 និង iPad ពិត (App លើ Home Screen) ៖ (១) App ដែលដាក់រួច ➜ បិទពី App Switcher ហើយបើកវិញ ➜ ☰ បង្ហាញ 2.50.246 · logo · ☰ · 🔔 នៅច្បាស់ដូចមុន · របា Tab ជាគ្រាប់កញ្ចក់ (២) មុនលុប App ៖ navbar គ្មាន ⚠️ ការសរសេររង់ចាំ · ការងារ Sign គ្មានជួររង់ចាំ · មាន Setup Link / Activation Key / គណនី Login ZTO ក្នុងដៃ ➜ លុប App ពី Home Screen ➜ Safari ➜ ចែករំលែក ➜ «បន្ថែមទៅ Home Screen» ➜ Login ឡើងវិញបើ iOS លុបទិន្នន័យ App ➜ របាម៉ោងពណ៌ដូច navbar (ពណ៌ភ្លឺ · ងងឹត) · អក្សរម៉ោងមើលឃើញ · គ្មានផ្ទៃព្រិល · គ្មានចន្លោះទទេលើ navbar · ☰ · 🔔 (៣) រមូរបញ្ជីប្រវត្តិ ➜ Tab លាក់/បង្ហាញរលូន · កាតដល់បាតទោះ Tab បង្ហាញ ឬលាក់ · រមូរពន្លាឡើង ➜ កាតជាប់ក្រោម navbar ប្រអប់ស្វែងរកលេខមិនលេចសល់ (ដូចចុចដងអូស) · ជួរចុងក្រោយរមូរឡើងលើគ្រាប់ · ចុចចន្លោះសងខាងគ្រាប់ ➜ ជួរបញ្ជី · PTR · ផ្តេក · iPad បញ្ឈរ (៤) iPad ផ្តេក ៖ គែមក្រោមកាតប្រវត្តិ និងកាតឆ្វេងមើលឃើញពេញ · ជួរចុងក្រោយ (រមូរដល់ចុង) និងប៊ូតុង «បិទ» នៅលើបន្ទាត់ Home មិនជាន់។
 - **ភ្ជាប់ហាង និង API ស្វែងរក (2.50.243 · ZoeKeyGen 2.24.59)**៖ ផ្ទៀងលើ iPhone PWA និង Android APK ពិត ៖ ZoeKeyGen បង្កើតកូដអញ្ជើញ ➜ «➕ ភ្ជាប់ ZTO ក្នុង Link ដដែល» ➜ ទូរស័ព្ទថ្មីបើក Link · វាយកូដ ១៦ តួក្នុងកាត · PIN ២ ដង · ចុះឈ្មោះ ➜ ZTO Palm ភ្ជាប់ (ឬកាត «ជំហានបន្ទាប់») · ប្រអប់ API ៣ ផ្ទាំង (Login ZTO · Sheet · API ផ្សេង) · ក្តារលេខ PIN និងក្តារចុចលើ modal។
 - **ការសម្អាត «ត្រឡប់» ពេលបណ្ដាញដាច់ (2.50.242 · A605 · A606)**៖ (១) ក្រោយ deploy ពិនិត្យ Sentry `JAVASCRIPT-REACT-1T` មិនកើតឡើងវិញ (២) ក្រោយ ~2026-12-10 03:13 UTC ពិនិត្យថា `ded/id_1796200509458_2zb46xc5s` ចុះលើ ledger ថ្ងៃ 2026-12-02 (4.36) · copy ធុងសំរាមនោះត្រូវ purge · `JAVASCRIPT-REACT-D` មិនកើតឡើងវិញលើ iPhone ក្រោយបើក App (៣) ម្ចាស់សម្រេចភស្តុតាងនៃការកាត់ keyed ដំបូងលើថ្ងៃគ្មាន ring (ជម្រើស ក · ខ · គ ក្នុងផ្នែក ២ A606)។
@@ -97,6 +98,16 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.247] — 2026-12-11 · 📱 iPhone · iPad App លើ Home Screen ៖ កាតប្រវត្តិឈប់លើបន្ទាត់ Home · Scrollbar ដល់បាត · Auto-hide មិនលោតបញ្ជី · ✍️ Sign ចុចម្តងពេល keyboard បើក (A616 · A617 · A618)
+
+**ZoeW** (`zoew-v510` ➜ `zoew-v511`)។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (app.css · chrome-autohide · ZTO LOCK) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «Scrollbar អត់ដល់ក្រោម ជ្រុងនៃស៊ុម ប្រវត្តិ ជ្រុលចូលបាត់ក្នុងគែមអេក្រង់ … Auto hide អត់ smooth … tab scan បាំង content ខាងក្រោម … Sign modal ពេល keyboard កំពុងមានចុច ប៉ូតុង Sign មិនបាន Sign ទេ»។
+- **`src/styles/react-root.css`** (ក្រោម 992px · `.ios-standalone` តែប៉ុណ្ណោះ)៖ `--page-foot` = `max(8px, safe-area បាត)` ➜ កាតប្រវត្តិឈប់ `--page-foot` លើបាតអេក្រង់ (iPhone មានបន្ទាត់ Home ៖ ៣៤ · iPhone SE ៖ ៨ ដដែល) ទាំងពេល Tab បង្ហាញ និងលាក់ · តារាង `padding-bottom` = `--tabbar-height` + ៨ − `--page-foot` ដូចគ្នាទាំងពេល Tab បង្ហាញ និងលាក់ (`body.chrome-hidden` មាន specificity ខ្ពស់ជាង) ➜ ជួរចុងក្រោយនៅទីតាំងដដែលនឹងមុន · ទំព័រទទេ (📭) ៖ margin ក្រោមសារ = ទំហំដដែល ➜ សារនៅលើគ្រាប់ Tab។
+- **`src/app/behaviors/modal-keyboard.ts`**៖ iOS App លើ Home Screen ពេល keyboard បើក ហើយ field ក្នុងផ្ទាំងកំពុង focus ៖ ការចុចប៊ូតុងក្នុងផ្ទាំងនោះ (ម្រាមតែមួយ · មិនអូស · មិនសង្កត់យូរ · លែងលើប៊ូតុងដដែល) ➜ `preventDefault` លើ touchend ហើយហៅ `click()` ភ្លាម (`pressElement()` ក្នុង `refs.ts`) ➜ Sign ម្តងគត់ មិនចាំបាច់បិទ keyboard មុន · click សំយោគដែល WebKit អាចនៅផ្ញើក្រោយលើប៊ូតុងដដែល ➜ ទប់ ≤ `CAUGHT_CLICK_MS` (មិនចុចពីរដង) · កំពុងវាយ composition (Pinyin ជាដើម) ➜ មិនប៉ះ ទុកឲ្យ iOS សម្រេចអក្សរមុន (មិន Sign ឈ្មោះពាក់កណ្តាល)។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+iPhone · iPad App លើ Home Screen (ក្រោម 992px) ៖ គែមក្រោម និងជ្រុងមូលកាតប្រវត្តិនៅលើបន្ទាត់ Home មិនជ្រុលចូលជ្រុងមូលអេក្រង់ · Scrollbar រត់ដល់បាតកាត · Tab លាក់/បង្ហាញ មិនប្តូរ padding តារាង ➜ បញ្ជីមិនលោត · ទំព័រស្កេនទទេ សារ 📭 មិនជាន់គ្រាប់ Tab · ផ្ទាំង Sign (និងផ្ទាំងផ្សេងទៀត) ៖ ចុចប៊ូតុងម្តងពេល keyboard បើក ➜ ប៊ូតុងធ្វើការ ហើយ keyboard នៅដដែល។ Android · APK · Safari tab · កុំព្យូទ័រ មិនប្រែ (ការចាក់សោ touch ពេល keyboard បើកមានតែ iOS ➜ Android មិនមានបញ្ហា Sign នេះ · មិនទាន់ផ្ទៀងលើ Android ពិត)។ អ្នកយាម ៖ `modal-keyboard-button-tap.test.tsx` (៦ ករណី · tree មុនកែ FAIL ១ / ជោគជ័យ ៣ · ក្រោយកែ ៤ / ៤ · ជាមួយ modal-keyboard · ios-keyboard-pan · forbidden-zone-lock · zto-lock ១០៥ / ១០៥ · ករណីទី ៥ click សំយោគស្ទួន ៖ មុនកែ FAIL ១ · ក្រោយកែ ៥ / ៥ · ករណីទី ៦ composition ៖ មុនកែ FAIL ១ · ក្រោយកែ ៦ / ៦) · `ios-home-card-foot.test.ts` (`--page-foot` · padding តារាង · variant chrome-hidden · margin សារ 📭 ៖ CSS មុនកែ FAIL ៣ · ក្រោយកែ ៣ / ៣) · `panel-motion-test` (កម្ពស់កាត = innerHeight − navbar − ៨ − `max(8, safe បាត)` · បាតកាត ≤ innerHeight − `max(8, safe)` · padding តារាង និងចម្ងាយរមូរដូចគ្នាពេល Tab បង្ហាញ និងលាក់ ➜ រត់ក្នុង CI)។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL · ក្រោយ update បិទ App ពី App Switcher ហើយបើកវិញ · ផ្ទៀងលើ iPhone ពិត (📌)។
 
 ### ZoeW [2.50.246] — 2026-12-11 · 📱 iPhone · iPad App លើ Home Screen ៖ របាម៉ោងលាបពណ៌ navbar ជំនួសផ្ទៃព្រិល · របា Tab ជាគ្រាប់កញ្ចក់អណ្តែត · កាតប្រវត្តិដល់បាត (A613 · A614 · A615)
 
@@ -2530,6 +2541,12 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-11 · សំណើម្ចាស់គម្រោង ៖ Scrollbar មិនដល់បាត · ជ្រុងកាតប្រវត្តិជ្រុលចូលជ្រុងអេក្រង់ · Auto-hide មិនរលូន · Tab បាំងទំព័រស្កេន · Sign ពេល keyboard បើក
+
+- **A616 · កាតប្រវត្តិ iOS App លើ Home Screen ឈប់ ៨px លើបាតអេក្រង់ ➜ ជ្រុងកាតក្នុងជ្រុងមូលអេក្រង់ · Scrollbar ខ្លី**៖ មុនកែ កម្ពស់កាត = innerHeight − navbar − ១៦ ➜ បាតកាតនៅ innerHeight − ៨ ក្នុងតំបន់បន្ទាត់ Home (safe បាត ៣៤) ➜ ជ្រុងមូល ១២px ធ្លាក់ក្នុងជ្រុងមូលអេក្រង់ ហើយ UIKit បន្ថយ indicator របស់ scroller ដែលជាន់ safe-area ➜ Scrollbar ឈប់មុនបាត (សម្មតិកម្មពីឯកសារ UIKit `automaticallyAdjustsScrollIndicatorInsets` · មិនទាន់ផ្ទៀងលើឧបករណ៍)។ កែ ៖ `--page-foot = max(8px, safe បាត)` ➜ កាតឈប់លើបន្ទាត់ Home។ អ្នកយាម `panel-motion-test` fits() ៖ កម្ពស់ = innerHeight − navbar − ៨ − foot · បាត ≤ innerHeight − foot (រត់ក្នុង CI · local គ្មាន Chromium)។ ⛔ មិនទាន់ផ្ទៀងលើ iPhone ពិត។
+- **A617 · Auto-hide ប្តូរ padding តារាងពី កម្ពស់ Tab ➜ ០ ➜ បញ្ជីលោត**៖ app.css (ជាប់សោ) មាន `body.chrome-hidden .app-page.active > .page-main .table-responsive { padding-bottom: 0 }` specificity (0,5,1) ឈ្នះ `.ios-standalone .app-page.active > .page-main .table-responsive` (0,5,0) ➜ រាល់ការលាក់/បង្ហាញ Tab ប្តូរ padding ៦២px ➜ reflow និង clamp ទីតាំងរមូរនៅចុងបញ្ជី (ការរមូរឡើងជួនកាលមើលទៅមិនលាក់)។ កែ ៖ បន្ថែម `.ios-standalone body.chrome-hidden …` (specificity ខ្ពស់ជាង) ក្នុង react-root.css ➜ padding ថេរ។ ទំព័រស្កេនទទេ ៖ សារ 📭 នៅបាតកាតក្រោមគ្រាប់ Tab (Android មាន margin រួច · iOS គ្មាន) ➜ margin ក្រោមសារ។ អ្នកយាម `panel-motion-test` ៖ padding តារាង និង scrollHeight − clientHeight ស្មើគ្នាពេល Tab បង្ហាញ និងលាក់។
+- **A618 · ផ្ទាំង Sign iOS ៖ ចុច Sign ពេល keyboard បើក ➜ បិទ keyboard តែប៉ុណ្ណោះ**៖ ការចាក់សោ touch ពេល keyboard បើក (iOS តែប៉ុណ្ណោះ) និង layout ផ្លាស់ពេល keyboard បិទ ➜ ការចុចដំបូងក្លាយជា blur ➜ `click` មិនទៅដល់ប៊ូតុង។ កែ ៖ `modal-keyboard.ts` ចាំ touchstart លើប៊ូតុងក្នុងផ្ទាំងបើក (field ក្នុងផ្ទាំង focus · keyboard បង្ហាញ) ➜ touchend ក្នុង slop · ពេលកំណត់ ➜ `preventDefault` + `click()`។ អ្នកយាម `modal-keyboard-button-tap.test.tsx` ៖ tree មុនកែ FAIL ១ (touchend មិន defaultPrevented) · ទិសផ្ទុយ ៖ keyboard បិទ · អូស · សង្កត់យូរ · ម្រាមពីរ · លែងលើប៊ូតុងផ្សេង · ប៊ូតុង disabled · field ក្រៅផ្ទាំង · មិនមែន iOS ➜ មិនប៉ះ។ ការពិនិត្យលើកទី ២ ៖ preventDefault រក្សា focus ➜ ពេលកំពុងវាយ Pinyin ឬ keyboard មានបេក្ខអក្សរ អក្សរមិនទាន់សម្រេច ➜ Sign អាចផ្ញើឈ្មោះពាក់កណ្តាល ➜ `noteComposition()` ចាំ compositionstart/compositionend ➜ ពេលកំពុងវាយ មិនប៉ះ (ដូចមុនកែ) · អ្នកយាម ករណី composition មុនកែ FAIL ១។ ការពិនិត្យឡើងវិញ (សំណើម្ចាស់គម្រោង) ៖ WebKit អាចនៅផ្ញើ click សំយោគក្រោយ touchend ដែល preventDefault (មានកត់ក្នុង CLAUDE.md សម្រាប់ប្រអប់វាយ) ➜ ប៊ូតុងគ្មានការការពារ busy អាចដំណើរការពីរដង ➜ `swallowPressedButtonClick()` ទប់ mousedown · click លើប៊ូតុងដដែល ≤ `CAUGHT_CLICK_MS` (touch ថ្មី ➜ លែងទប់) · អ្នកយាម ករណីទី ៥ មុនកែ FAIL ១។ Android ៖ គ្មានការចាក់សោ touch ➜ ការចុចដំបូងទៅដល់ប៊ូតុងតាមធម្មតា (ការវិភាគកូដ · មិនទាន់ផ្ទៀងលើឧបករណ៍)។
 
 ### 2026-12-11 · សំណើម្ចាស់គម្រោង ៖ iOS 27 ផ្ទៃព្រិលខាងលើដោយមិនរុញ header · របា Tab Liquid Glass · កាតប្រវត្តិដល់បាត (A613 · A614 · A615)
 
@@ -6228,7 +6245,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `offline-shell-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ |
 | `owned-rtdb-command` | ផ្នែក ២ | — |
 | `page-nav-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ |
-| `panel-motion-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `panel-motion-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `panel-snap-ownership-test` | — | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `partial-pickup-cleanup-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `payload-schema` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
@@ -6430,6 +6447,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/ios-adjusted-tap-focus.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ios-entry-search-tap.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-history-bottom.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/ios-home-card-foot.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/ios-keyboard-pan.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ios-page-field-raise.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-panel-glide-checker.test.ts` | ផ្នែក ២ | — |
@@ -6492,6 +6510,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/modal-backdrop-keep.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/modal-chrome-state.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/modal-focus-trap.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/modal-keyboard-button-tap.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/modal-keyboard-device-checker.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/modal-keyboard.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/money-cookie-network-gate.test.ts` | ផ្នែក ២ | — |

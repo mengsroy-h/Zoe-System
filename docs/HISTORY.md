@@ -109,6 +109,7 @@
 - **`src/services/connection.ts`**៖ អ៊ីនធឺណិតត្រឡប់មក ➜ សុំម៉ោង Server ភ្លាម មិនរង់ចាំ `SERVER_CLOCK_REFRESH_GAP_MS`។
 - **`src/app/components/AppLockScreen.tsx`**៖ `SESSION_VERIFICATION_QUIET_MS` ៖ ផ្ទាំងបង្ហាញ «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» ដំបូង · ផុតពេល ឬគ្មានអ៊ីនធឺណិត ➜ ផ្ទាំងពេញ និងប៊ូតុង។
 - **`android-check.mjs`** ៣គ+ · **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+- **sandbox · បញ្ជីហេតុផល**៖ `reconnect-ladder-test` · `periodic-network-guard-test` ស្គាល់ `requestServerClockRefresh()` · `serverClockSettled()` · `state-hygiene` (`serverClockSuspension` · `bootClockPlugin` · `bootClockMissing` ៖ របស់ឧបករណ៍ គ្មានទិន្នន័យអ្នកប្រើ) · `clock-hygiene` (`noteServerClockSuspensionBase()` · `bridgeServerClockSuspension()`)។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 App Android ៖ បើកទូរស័ព្ទពីការដេក ➜ ចុចស្វែងរកបានភ្លាម មិនលោតផ្ទាំងផ្ទៀងផ្ទាត់វគ្គ (បើម៉ោងទូរស័ព្ទត្រូវនឹងពេលដេកពិត)។ iPhone · web ៖ ការផ្ទៀងម៉ោង Server ចាប់ផ្តើមភ្លាមពេលអ៊ីនធឺណិតត្រឡប់មក ហើយផ្ទាំងបង្ហាញសារស្ងប់ ៤ វិនាទីដំបូង។ វគ្គ ៤ ម៉ោង និងការផ្ទៀងម៉ោង Server ដដែល។ អ្នកយាម ៖ `session-wake-clock.test.tsx` · `native/boot-clock.test.ts` · `npm run android:check`។ សកម្មភាពដោយដៃ ៖ ដំឡើង APK 2.50.248 ហើយផ្ទៀងតាម 📌។
@@ -6269,7 +6270,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `partial-pickup-cleanup-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `payload-schema` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
 | `perf-check` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `periodic-network-guard-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
+| `periodic-network-guard-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `phone-search-swipe-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `phone-suggest-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `pickup-barcode-identity-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ |
@@ -6280,7 +6281,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `price-edit-abort-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ |
 | `raw-read-shape-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ |
 | `react-view` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៨ |
-| `reconnect-ladder-test` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
+| `reconnect-ladder-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
 | `redact-dump` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `registry-orphan-list` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៧ |
 | `registry-orphan-list-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៧ |
@@ -6543,6 +6544,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/native-receipt-retention.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/native-recovery-plain-cas.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/native/app-lock-away.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/native/boot-clock.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/native/capture-cleanup-plugin.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/native/immediate-ui.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/native/native-back.test.tsx` | — | ផ្នែក ៨ |
@@ -6656,6 +6658,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/session-listener-scope.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/session-switch-fuzz.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/session-wake-clock.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/setup-link-checker-wiring.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/setup-link-dsn-pin.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/setup-link-hashchange.test.tsx` | ផ្នែក ១ | — |

@@ -43,6 +43,8 @@ const LOCAL_CLOCK_OK = {
         elapsedSince: 'ជាមូលដ្ឋាននៃពិដានល្បឿនទាំងអស់ — អានក្លាក់ឆៅ **ដើម្បីធ្វើឲ្យវាមានសុវត្ថិភាព** (ថយក្រោយ ➜ Infinity); ចាក់សោដោយ `monotonic-gate-test.js`',
         getServerNow: 'និយមន័យរបស់នាឡិកា server ខ្លួនឯង',
         serverClockIsTrustworthy: 'ផ្ទៀង wall clock ជាមួយ monotonic ដើម្បីសម្គាល់ភាពមិនប្រាកដ និងស្នើ sample ថ្មី; មិនសម្រេចអាយុកញ្ចប់ដោយ wall clock។',
+        noteServerClockSuspensionBase: 'អានមូលដ្ឋានរយៈពេលដេករបស់ APK ពេល wall clock និង monotonic នៅត្រូវគ្នា ដើម្បីសម្គាល់ភាពមិនប្រាកដ; មិនសម្រេចអាយុកញ្ចប់ វគ្គ ឬលុយដោយ wall clock។',
+        bridgeServerClockSuspension: 'ផ្ទៀង sample ដែលផ្សារដោយរយៈពេលដេកជាមួយ wall clock និង monotonic ម្តងទៀត; មិនត្រូវ ➜ invalidateServerClock ដដែល។ មិនសម្រេចអាយុកញ្ចប់ វគ្គ ឬលុយដោយ wall clock។',
         getServerClockBounds: 'គណនាព្រំដែនម៉ោង Server ពី sample ដើម និងភាពបន្ត wall/monotonic; session និង retention ប្រើ interval ដោយឡែកពី timestamp estimate។',
         acceptServerClockOffset: 'បង្កើត anchor ពេលទទួល sample Server តែប៉ុណ្ណោះ; ការអានបន្ទាប់ប្រើ monotonic មិនយក wall clock ថ្មី។',
         getZtoPickupVerdict: 'Local import-proof cache freshness only; candidate identity/provider/actor/scope must match and future observations are rejected. Not parcel age, receipt time or revenue time; scan-import-proof and scan-reboot-closure cover TTL boundaries and backward clock.',

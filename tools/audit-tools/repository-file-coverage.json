@@ -2653,6 +2653,9 @@
     "tools/audit-tools/zoew/tests/health-endpoint.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/ios-home-card-foot.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/keygen-invite-zto-link.test.ts": {
       "policy": "zoew-self-verification"
     },

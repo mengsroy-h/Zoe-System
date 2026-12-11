@@ -363,8 +363,10 @@ export function healPickupKeysLeftRow(itemId, applied) {
         if (!left.length) return true;
         const views = await readPickupTruthViews();
         if (!current()) return null;
-        const truth = new Set(pickupTruthMarks(applied.scanDate, left.map((m) => m.key), views.history, views.trash).filter((m) => m.closed).map((m) => m.key));
-        const decided = left.filter((m) => !truth.has(m.key));
+        const truthMarks = pickupTruthMarks(applied.scanDate, left.map((m) => m.key), views.history, views.trash);
+        const found = new Set(truthMarks.map((m) => m.key));
+        const truth = new Set(truthMarks.filter((m) => m.closed).map((m) => m.key));
+        const decided = left.filter((m) => found.has(m.key) && !truth.has(m.key));
         if (!decided.length) return true;
         const heldNow = await heldInRow();
         if (!current()) return null;

@@ -2869,6 +2869,9 @@
     "tools/audit-tools/zoew/tests/modal-focus-trap.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/modal-keyboard-button-tap.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/modal-keyboard-device-checker.test.ts": {
       "policy": "zoew-self-verification"
     },

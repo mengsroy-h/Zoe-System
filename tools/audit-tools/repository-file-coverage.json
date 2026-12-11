@@ -5836,6 +5836,18 @@
     },
     "tools/audit-tools/zoew/tests/pin-change-outbox-idb.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/android/app/src/main/java/com/zoesystem/zoew/BootClockPlugin.java": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/platform/boot-clock.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/native/boot-clock.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/session-wake-clock.test.tsx": {
+      "policy": "zoew-self-verification"
     }
   }
 }

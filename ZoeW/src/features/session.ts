@@ -5,7 +5,7 @@ import { MODAL_IDS } from '../core/modals';
 import { setFieldChecked, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, firebaseState, lookupState, scanState, securityState, uiState, ztoState } from '../core/state';
-import { getServerClockBounds, pendingHistoryPatches, pendingRegistryReleases, serverClockIsTrustworthy } from '../core/clock';
+import { getServerClockBounds, pendingHistoryPatches, pendingRegistryReleases, requestServerClockRefresh, serverClockIsTrustworthy, serverClockSettled } from '../core/clock';
 import { appLocalStore, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { ENTRY_SCAN_MODE_KEY } from '../core/storage-keys';
 import { hasPendingInvite, routePendingInvite } from './account';
@@ -94,6 +94,9 @@ export async function getFirebaseSessionVerdict(user) {
     try {
         const tokenResult = await withTimeout(owner.sdk.getIdTokenResult(user), DB_OP_TIMEOUT_MS, 'Session check stalled');
         if (!owner.current()) return 'unverified';
+        const settling = serverClockSettled();
+        if (settling) await settling;
+        if (!owner.current()) return 'unverified';
         const authTimeMs = new Date(tokenResult.authTime).getTime();
         if (!Number.isFinite(authTimeMs)) return 'unverified';
         sessionAuthTime = { owner, authTimeMs };
@@ -106,6 +109,7 @@ export async function getFirebaseSessionVerdict(user) {
 
 export function retrySessionVerification() {
     if ((navigator.onLine as boolean) !== false) forceDatabaseReconnect();
+    requestServerClockRefresh();
     return runSessionExpiryCheck();
 }
 
@@ -163,6 +167,8 @@ export function armSessionExpiryCheck(user, generation) {
 export function runSessionExpiryCheck() {
     if (firebaseState.sessionExpiryCheckInFlight || firebaseState.sessionExpiryCheck === 'pending' || firebaseState.sessionExpiryCheck === 'expired' || firebaseState.sessionExpiryCheck === 'signed-out') return Promise.resolve(false);
     if (!firebaseState.auth || !firebaseState.auth.currentUser) return Promise.resolve(false);
+    const settling = serverClockSettled();
+    if (settling) return settling.then(() => runSessionExpiryCheck());
     firebaseState.sessionExpiryCheckInFlight = true;
     const user = firebaseState.auth.currentUser;
     const owner = sessionExpiryOwner(user);

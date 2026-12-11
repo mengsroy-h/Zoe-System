@@ -18,13 +18,68 @@ export const SERVER_CLOCK_DIVERGENCE_MS = 2000;
 
 export const SERVER_CLOCK_REFRESH_GAP_MS = 30000;
 
+export const SERVER_CLOCK_SUSPENSION_PROBE_MS = 1500;
+
 let serverClockSample = null;
 let serverClockGeneration = 0;
 let serverClockRefresh = null;
 let serverClockRefreshAt = -Infinity;
+let serverClockSuspension: (() => unknown) | null = null;
+let serverClockBridge = null;
+let serverClockBridgeDone = null;
 
 export function setServerClockRefresh(refresh) {
     serverClockRefresh = typeof refresh === 'function' ? refresh : null;
+}
+
+export function setServerClockSuspensionProbe(probe) {
+    serverClockSuspension = typeof probe === 'function' ? probe : null;
+}
+
+export function requestServerClockRefresh() {
+    serverClockRefreshAt = -Infinity;
+    return serverClockIsTrustworthy();
+}
+
+function readServerClockSuspension(probe) {
+    let timer;
+    const ceiling = new Promise((resolve) => { timer = setTimeout(resolve, SERVER_CLOCK_SUSPENSION_PROBE_MS, null); });
+    const read = Promise.resolve().then(probe).then((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null, () => null);
+    return Promise.race([read, ceiling]).finally(() => clearTimeout(timer));
+}
+
+function noteServerClockSuspensionBase(sample) {
+    const probe = serverClockSuspension;
+    if (!probe || sample.sleepRead) return;
+    sample.sleepRead = true;
+    void readServerClockSuspension(probe).then((sleepMs) => {
+        if (sleepMs !== null && sample === serverClockSample && probe === serverClockSuspension && sample.database === firebaseState.db
+            && serverClockInterval(sample, performance.now(), Date.now())) sample.sleepMs = sleepMs;
+    });
+}
+
+function bridgeServerClockSuspension(sample) {
+    const probe = serverClockSuspension;
+    if (!probe || !firebaseState.serverClockTrusted || !Number.isFinite(sample.sleepMs)) return false;
+    serverClockBridge = sample;
+    serverClockGeneration++;
+    serverClockBridgeDone = readServerClockSuspension(probe).then((sleepMs) => {
+        if (serverClockBridge !== sample) return;
+        serverClockBridge = null;
+        if (sample !== serverClockSample || probe !== serverClockSuspension || sample.database !== firebaseState.db || !firebaseState.serverClockTrusted) return;
+        const slept = sleepMs === null ? NaN : sleepMs - sample.sleepMs;
+        const bridged = Number.isFinite(slept) && slept >= 0
+            ? { ...sample, monotonicMs: sample.monotonicMs - slept, sleepMs: sample.sleepMs + slept, sleepRead: true } : null;
+        if (bridged && serverClockInterval(bridged, performance.now(), Date.now())) serverClockSample = bridged;
+        else invalidateServerClock();
+        serverClockIsTrustworthy();
+    });
+    return true;
+}
+
+export function serverClockSettled() {
+    serverClockIsTrustworthy();
+    return serverClockBridge && serverClockBridge === serverClockSample ? serverClockBridgeDone : null;
 }
 
 function serverClockInterval(sample, monotonicMs, wallMs) {
@@ -42,8 +97,12 @@ function invalidateServerClock() {
 
 export function serverClockIsTrustworthy() {
     const sample = serverClockSample;
+    let bridging = false;
     if (sample && sample.database === firebaseState.db) {
-        if (!serverClockInterval(sample, performance.now(), Date.now())) invalidateServerClock();
+        if (serverClockBridge === sample) bridging = true;
+        else if (serverClockInterval(sample, performance.now(), Date.now())) noteServerClockSuspensionBase(sample);
+        else if (bridgeServerClockSuspension(sample)) bridging = true;
+        else invalidateServerClock();
     }
     if (!Number.isFinite(firebaseState.serverTimeOffsetMs)) invalidateServerClock();
     if (!firebaseState.serverClockTrusted && serverClockRefresh) {
@@ -57,7 +116,7 @@ export function serverClockIsTrustworthy() {
             });
         }
     }
-    return firebaseState.serverClockTrusted;
+    return firebaseState.serverClockTrusted && !bridging;
 }
 
 export function captureClockOperation() {
@@ -70,6 +129,7 @@ export function captureClockOperation() {
 export function resetServerClock() {
     serverClockGeneration++;
     serverClockSample = null;
+    serverClockBridge = null;
     serverClockRefreshAt = -Infinity;
     firebaseState.serverClockTrusted = false;
     firebaseState.serverTimeOffsetMs = 0;
@@ -100,7 +160,7 @@ export function acceptServerClockOffset(offsetMs, sample, initial) {
         && (epochMs > priorInterval.upperMs + SERVER_CLOCK_DIVERGENCE_MS || epochMs + uncertaintyMs < priorInterval.lowerMs - SERVER_CLOCK_DIVERGENCE_MS)) invalidateServerClock();
     if (!firebaseState.serverClockTrusted && firebaseState.auth?.currentUser
         && firebaseState.sessionExpiryCheck !== 'expired' && firebaseState.sessionExpiryCheck !== 'pending' && firebaseState.sessionExpiryCheck !== 'signed-out') firebaseState.sessionExpiryCheck = 'unverified';
-    serverClockSample = { database: firebaseState.db, epochMs, estimateEpochMs, monotonicMs, wallMs, uncertaintyMs, providerGeneration, source: sample };
+    serverClockSample = { database: firebaseState.db, epochMs, estimateEpochMs, monotonicMs, wallMs, uncertaintyMs, providerGeneration, source: sample, sleepMs: null, sleepRead: false };
     serverClockRefreshAt = -Infinity;
     firebaseState.serverTimeOffsetMs = offsetMs;
     firebaseState.serverClockTrusted = true;

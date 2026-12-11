@@ -242,6 +242,20 @@ ok('⛔ គ្មានសិទ្ធិទូរស័ព្ទ (READ_PHONE_ST
     !manifestPermissions.has('android.permission.READ_PHONE_STATE') && !manifestPermissions.has('android.permission.READ_PRIVILEGED_PHONE_STATE') && !/getSerial\(/.test(devicePluginSrc));
 ok('Java DeviceInfoPlugin គ្មាន comment', !/\/\/|\/\*/.test(devicePluginSrc.replace(/"(?:[^"\\]|\\.)*"/g, '""')));
 
+/* ── ៣គ+. នាឡិកា boot (`ZoeBootClock`) ────────────────────────────────────
+ * ⛔ ទូរស័ព្ទដេក ➜ performance.now ឈប់ តែ Date.now បន្ត ➜ ម៉ោង Server ក្លាយមិនទុកចិត្ត ហើយផ្ទាំងផ្ទៀងផ្ទាត់វគ្គលោត។
+ *    plugin ផ្តល់ពេលដេកសរុប (elapsedRealtime − uptimeMillis) ដែលអ្នកប្រើកែមិនបាន ➜ core/clock ភ្ជាប់ពេលដេកនោះ
+ *    បើត្រូវនឹងម៉ោងទូរស័ព្ទក្នុង SERVER_CLOCK_DIVERGENCE_MS ប៉ុណ្ណោះ; ខុស · យឺត · គ្មាន plugin ➜ មិនទុកចិត្តដូចដើម។ */
+const bootClockPluginSrc = read(`android/app/src/main/java/${(appId || '').split('.').join('/')}/BootClockPlugin.java`);
+const bootClockJsSrc = read('src/platform/boot-clock.ts');
+const bootClockPluginName = (bootClockPluginSrc.match(/@CapacitorPlugin\(name = "(\w+)"\)/) || [])[1] || '';
+const bootClockBody = javaMethodBody(bootClockPluginSrc, 'long sleptMs(');
+ok('ជាន់អប្បបរមា ៖ អាន BootClockPlugin.java · src/platform/boot-clock.ts', bootClockPluginSrc.length > 400 && bootClockJsSrc.length > 400, bootClockPluginSrc.length + ' · ' + bootClockJsSrc.length);
+ok('ឈ្មោះ plugin Java ស្មើ BOOT_CLOCK_PLUGIN_NAME ក្នុង JS', !!bootClockPluginName && bootClockJsSrc.includes(`export const BOOT_CLOCK_PLUGIN_NAME = '${bootClockPluginName}';`), bootClockPluginName);
+ok('MainActivity ៖ registerPlugin(BootClockPlugin.class) មុន super.onCreate', /registerPlugin\(BootClockPlugin\.class\);/.test(beforeSuper));
+ok('sleptMs ៖ SystemClock.elapsedRealtime() − SystemClock.uptimeMillis() មិនអវិជ្ជមាន', /SystemClock\.elapsedRealtime\(\)/.test(bootClockBody) && /SystemClock\.uptimeMillis\(\)/.test(bootClockBody) && /Math\.max\(0L,/.test(bootClockBody));
+ok('Java BootClockPlugin គ្មាន comment', !/\/\/|\/\*/.test(bootClockPluginSrc.replace(/"(?:[^"\\]|\\.)*"/g, '""')));
+
 /* ── ៣ឃ. សម្អាតរូបកាមេរ៉ា Sign (`ZoeCaptureCleanup`) ─────────────────────────
  * ⛔ Capacitor `BridgeWebChromeClient` (input `capture`) បង្កើត `JPEG_<ម៉ោង>_<លេខ>.jpg` ក្នុង
  *    getExternalFilesDir(Pictures) រាល់ការបើកកាមេរ៉ា ហើយមិនលុប ➜ រូបពេញទំហំនៅក្រៅ outbox ដែលអ៊ិនគ្រីប (USB · App ផ្សេង Android ≤ 10)។

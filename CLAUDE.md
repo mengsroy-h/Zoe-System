@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.247` (`zoew-v511`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.248` (`zoew-v512`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -1098,6 +1098,16 @@ raw `Date.now()` on purpose.
   `runAutomaticCleanupRules()` or `runAutomaticDeletedCleanup()`. Central clock validation compares wall and monotonic
   elapsed time only to detect uncertainty, never to prove tampering or parcel age. Suspension and clock changes wait for
   a fresh server sample; bounded refresh must recover without a permanent latch. Never add cleanup-local jump detectors.
+  The one exception is the Android APK sleep bridge: `setServerClockSuspensionProbe()` (wired only in `setupNativeShell()`
+  to `ZoeBootClock`, `elapsedRealtime − uptimeMillis`) records a sleep base per accepted sample; a later divergence keeps
+  the sample only when the measured sleep explains the wall elapsed within `SERVER_CLOCK_DIVERGENCE_MS`. While the probe
+  runs (ceiling `SERVER_CLOCK_SUSPENSION_PROBE_MS`) every consumer sees an untrusted clock, user actions wait
+  (`sessionUserActionAllowed()`), `runSessionExpiryCheck()` and `getFirebaseSessionVerdict()` await `serverClockSettled()`,
+  and leases from before the sleep are invalidated. A mismatch, a backward wall step, a late base read, a failed or hung
+  probe, web and iPhone all invalidate as before ⛔ never bridge without a base read taken while the interval still held.
+  `requestServerClockRefresh()` clears the refresh gap on `online` and on «ផ្ទៀងផ្ទាត់ម្ដងទៀត»; the session card shows
+  a calm «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» for `SESSION_VERIFICATION_QUIET_MS` (offline ➜ the full card at once). Guards:
+  `session-wake-clock.test.tsx` · `native/boot-clock.test.ts` · `npm run android:check`.
 - Server time advances from an accepted epoch and monotonic sample. Reject ambiguous or excessive request timing;
   cached offsets and listener reattachment cannot establish freshness. Native Firebase `.info` callbacks and an observed
   disconnected-to-connected handshake cannot prove sample age; native clock authority requires a request-bound verified

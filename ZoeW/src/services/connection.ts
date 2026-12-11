@@ -1,7 +1,7 @@
 import { viewState } from '../core/view-state';
 import { documentIsHidden, onDocumentVisibilityChange } from '../platform/document-io';
 import { dataState, firebaseState, ztoState } from '../core/state';
-import { acceptServerClockOffset, serverClockIsTrustworthy, setServerClockRefresh } from '../core/clock';
+import { acceptServerClockOffset, requestServerClockRefresh, serverClockIsTrustworthy, setServerClockRefresh } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { CLEANUP_JOURNAL_KEY, CLEANUP_LEGACY_JOURNAL_KEY, PICKUP_JOURNAL_KEY } from '../core/storage-keys';
 import { flushPendingRegistryReleases } from '../domain/registry';
@@ -209,6 +209,7 @@ export function setupConnectionRecovery() {
         if (window.ZoeLicense && typeof ZoeLicense.syncServerTime === 'function') {
             ZoeLicense.syncServerTime().catch(() => {});
         }
+        requestServerClockRefresh();
     };
     const onOffline = () => {
         clearReconnectWatchdog();

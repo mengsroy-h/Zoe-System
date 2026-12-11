@@ -15,7 +15,7 @@ import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import { openSignJob, sealSignJob, replaceSignJob, addSignJob, SIGN_OUTBOX_LEASE_MS } from '../../../../ZoeW/src/services/palm-sign-outbox-store';
 import { palmOriginalFingerprint } from '../../../../ZoeW/src/services/palm-sign-transport';
 import { openZtoPalmSign, submitZtoPalmSign, acceptPalmSignBarcode, setPalmSignName } from '../../../../ZoeW/src/features/zto-palm-sign';
-import { actOnQueuedSign, discardUnreadablePalmSignJobs, palmSignOutboxState, runPalmSignOutbox, refreshPalmSignQueue, persistPalmSignJob } from '../../../../ZoeW/src/features/palm-sign-outbox';
+import { actOnQueuedSign, discardUnreadablePalmSignJobs, palmSignOutboxState, runPalmSignOutbox, refreshPalmSignQueue, persistPalmSignJob, SIGN_BACKGROUND_MAX_MS } from '../../../../ZoeW/src/features/palm-sign-outbox';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { barcodeSignIdentity } from '../../../../ZoeW/src/domain/barcode';
@@ -30,6 +30,8 @@ import { LookupApiConfigModal } from '../../../../ZoeW/src/app/components/modals
 import { openLookupApiConfigModal, saveLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { setFieldChecked } from '../../../../ZoeW/src/app/refs';
 vi.mock('../../../../ZoeW/src/platform/queued-photo-output', () => ({ saveOriginalQueuedPhoto: vi.fn(async () => 'saved') }));
+const keepAlive = vi.hoisted(() => ({ hold: vi.fn(async (_options: { pending: boolean }) => ({ held: true })) }));
+vi.mock('@capacitor/core', () => ({ registerPlugin: (name: string) => name === 'ZoeSignKeepAlive' ? keepAlive : {} }));
 const disk = vi.hoisted(() => ({ rows: new Map<string, any>(), commit: null as null | Promise<void>, fail: false }));
 vi.mock('../../../../ZoeW/src/services/palm-sign-outbox-store', async (original) => ({ ...await original<any>(),
     listSignJobs: vi.fn(async (owner) => [...disk.rows.values()].filter((r) => r.owner === owner).map((r) => ({ ...r }))),
@@ -132,6 +134,7 @@ beforeEach(async () => {
     await runPalmSignOutbox();
 });
 afterEach(async () => {
+    delete (window as any).Capacitor;
     resetZtoFinalMarks(); ztoPickupStatus.clear(); resetZtoTrashMode();
     firebaseState.authGeneration++; securityState.lookupSecretKey = null;
     closeModal('ztoPalmSignModal'); unregisterModalMeta('ztoPalmSignModal');
@@ -2602,4 +2605,60 @@ it.each(['unknown', 'generation', 'current'])('នាឡិកា outbox៖ retr
         expect(kept.photo).toBe(old.job.photo);
         expect(requests).toEqual([]);
     } finally { serverClock.resetServerClock(); }
+});
+
+const apk = () => { (window as any).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' }; };
+const away = () => { vi.spyOn(document, 'hidden', 'get').mockReturnValue(true); securityState.appLockVeiled = true; };
+const back = () => { vi.spyOn(document, 'hidden', 'get').mockReturnValue(false); securityState.appLockVeiled = false; };
+const holds = () => keepAlive.hold.mock.calls.map(([options]) => options.pending);
+async function queuedOffline() {
+    await ready(); vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await submitZtoPalmSign();
+    expect(modalIsOpen('ztoPalmSignModal')).toBe(false); expect(disk.rows.size).toBe(3); expect(bodies('receipt')).toHaveLength(0);
+    keepAlive.hold.mockClear();
+}
+it('APK ៖ ចុច Sign ហើយចេញពី App ភ្លាម (លាក់ + ផ្ទាំងចាក់សោគ្រប) ➜ ការងារដែលរក្សាទុកផ្ញើបន្តក្នុង background · សុំ service ពេលមានការងារ ហើយលែងពេលអស់', async () => {
+    await queuedOffline(); apk(); away();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    await runPalmSignOutbox(); await expectQueueCompleted();
+    expect(closes().sort()).toEqual(codes); expect(bodies('receipt')).toHaveLength(3);
+    await runPalmSignOutbox();
+    await vi.waitFor(() => expect(holds().at(-1)).toBe(false));
+    expect(holds()).toContain(true);
+});
+it('APK ៖ ACK កំពុងរង់ចាំពេលចេញពី App ➜ ការងារមិនបោះបង់ · មិនផ្ញើ05ស្ទួន', async () => {
+    await ready(1); const ack = gate<Response>(); const normal = network;
+    network = async (body) => body.stage === 'receipt' ? ack.promise.then(() => receipt(body)) : normal(body);
+    apk();
+    await submitZtoPalmSign([codes[0]]); await vi.waitFor(() => expect(bodies('receipt')).toHaveLength(1));
+    expect(holds()).toContain(true);
+    away(); await runPalmSignOutbox();
+    ack.resolve(reply({}));
+    await vi.waitFor(() => expect(closes()).toEqual([codes[0]]));
+    await expectQueueCompleted();
+    expect(bodies('receipt')).toHaveLength(1);
+});
+it('web/iOS (ទិសផ្ទុយ) ៖ ទំព័រលាក់ ឬផ្ទាំងចាក់សោគ្រប ➜ មិនចាប់ផ្ញើ · មិនហៅ service · បើក App វិញទើបផ្ញើ', async () => {
+    await queuedOffline(); away();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    await runPalmSignOutbox(); await runPalmSignOutbox();
+    expect(bodies('receipt')).toHaveLength(0); expect(disk.rows.size).toBe(3); expect(keepAlive.hold).not.toHaveBeenCalled();
+    back(); await runPalmSignOutbox(); await expectQueueCompleted();
+    expect(closes().sort()).toEqual(codes);
+});
+it('APK ៖ លាក់លើស SIGN_BACKGROUND_MAX_MS ➜ ឈប់ចាប់ផ្ញើ និងលែង service · App ចាក់សោពិត ➜ មិនផ្ញើ · បើក App វិញ ➜ ផ្ញើ', async () => {
+    await queuedOffline(); apk(); away();
+    await runPalmSignOutbox();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    const now = Date.now(); const clock = vi.spyOn(Date, 'now').mockReturnValue(now + SIGN_BACKGROUND_MAX_MS + 1);
+    await runPalmSignOutbox(); await runPalmSignOutbox();
+    expect(bodies('receipt')).toHaveLength(0); expect(disk.rows.size).toBe(3);
+    await vi.waitFor(() => expect(holds().at(-1)).toBe(false));
+    clock.mockRestore();
+    back(); securityState.appIsLocked = true; vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    await runPalmSignOutbox(); await runPalmSignOutbox();
+    expect(bodies('receipt')).toHaveLength(0);
+    back(); securityState.appIsLocked = false;
+    await runPalmSignOutbox(); await expectQueueCompleted();
+    expect(closes().sort()).toEqual(codes); expect(bodies('receipt')).toHaveLength(3);
 });

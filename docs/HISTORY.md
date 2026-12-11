@@ -71,6 +71,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
+- **✍️ Sign ផ្ញើក្នុង background លើ APK (2.50.249 · A621)**៖ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (ល្អបំផុតមួយ Samsung និងមួយ Xiaomi/Oppo) ៖ (១) ស្កេន ៣ កញ្ចប់ ➜ ចុច Sign ➜ ចុច Home ក្នុង ១ វិនាទី ➜ ការជូនដំណឹង «កំពុងផ្ញើ Sign ទៅ ZTO» ➜ ក្នុង ៣ នាទី ZTO បង្ហាញ Sign រួច ហើយការជូនដំណឹងបាត់ (២) ដូចគ្នា តែបិទអេក្រង់ (៣) បើក «🔒 ចាក់សោពេលបើក App» ➜ ដូច (១) ➜ Sign នៅផ្ញើ ហើយបើក App វិញសួរ PIN (៤) ពេលហោះ (airplane) ➜ Sign ➜ Home ➜ បិទពេលហោះ ➜ ផ្ញើ (៥) អូសបិទ App ➜ បើកវិញ ➜ ផ្ញើបន្ត។
 - **ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គពេលបើកទូរស័ព្ទពីការដេក (2.50.248 · A619 · A620)**៖ ដំឡើង APK 2.50.248 លើ Android ពិត ៖ (១) ចូលប្រព័ន្ធ រួចបិទអេក្រង់ ១០ ទៅ ៣០ នាទី (២) បើកអេក្រង់ ហើយចុចស្វែងរកលេខទូរស័ព្ទភ្លាម ➜ ស្វែងរកបាន មិនលោតផ្ទាំង «ត្រូវផ្ទៀងផ្ទាត់វគ្គ» (៣) កែម៉ោងទូរស័ព្ទទៅមុខ ១ ម៉ោង ➜ ផ្ទាំងនៅលោតដូចមុន។ iPhone (App លើ Home Screen) ៖ បិទអេក្រង់ យូរ ➜ បើកវិញ ➜ ផ្ទាំងបង្ហាញ «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» ហើយបាត់ខ្លួនឯងពេលមានអ៊ីនធឺណិត · បិទ Wi-Fi ➜ ផ្ទាំងពេញ និងប៊ូតុងបង្ហាញភ្លាម។
 - **🔑 ប្តូរ PIN (2.50.245 · A612)**៖ ផ្ទៀងលើ iPhone PWA និង Android APK ពិត ដែលមាន API ស្វែងរក ZTO (Login ZTO) · នាំចូល Excel · ការងារ Sign ៖ ☰ ➜ ចាក់សោ និងសុវត្ថិភាព ➜ «🔑 ប្តូរ PIN» ➜ PIN បច្ចុប្បន្ន (ឬក្រយៅដៃ) ➜ PIN ថ្មី ២ ដង ➜ ស្កេនកញ្ចប់ (Lookup នៅដំណើរការ មិនសុំ Login ZTO) · បើកនាំចូល Excel ដោយ PIN ថ្មី (Sheet នៅដដែល) · បញ្ជី Sign នៅអានបាន · PIN ចាស់ត្រូវបដិសេធ · ក្រយៅដៃត្រូវបើកឡើងវិញ។
 - **ចាក់សោពេលបើក App បិទតាមលំនាំដើម (2.50.245 · A611)**៖ ទូរស័ព្ទដែលមិនដែលចុចកុងតាក់ «🔒 ចាក់សោពេលបើក App» ➜ បើក App ឬត្រឡប់មកវិញ មិនសុំ PIN · ☰ បង្ហាញ «បិទ» · ចុចវា រួចវាយ PIN ➜ «បើក» ហើយបិទ App ពី App Switcher រួចបើកវិញ ➜ សុំ PIN។ Config · API ស្វែងរក · លុបទាំងអស់ នៅសុំ PIN ដដែល។
@@ -99,6 +100,19 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.249] — 2026-12-11 · 📱 APK Android ៖ ✍️ Sign ផ្ញើទៅ ZTO បន្តពេលចេញពី App ភ្លាម (A621)
+
+**ZoeW** (`zoew-v512` ➜ `zoew-v513`)។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (app.css · ZTO LOCK) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «អោយ app run in background ពេលជូនកាលប្រញាប់ពេក ចុច Sign ភ្លាមបិទ app ភ្លាមដល់ចឹងហើយសំណើរ Sign ខ្លះអាចមិនជោគជ័យ»។
+- **`android/app/src/main/java/com/zoesystem/zoew/SignKeepAlivePlugin.java`** (ថ្មី · plugin `ZoeSignKeepAlive`)៖ `hold({ pending })` ពី JS ➜ ចាំថាមានការងារ Sign · `handleOnPause` (App ចេញពីមុខ) ពេលមានការងារ ➜ ចាប់ផ្តើម service ម្តង · `hold(true)` ដែលមកដល់ក្រោយ pause ➜ ចាប់ផ្តើមផង · `handleOnResume` · `hold(false)` · `handleOnDestroy` ➜ បញ្ឈប់ · Android បដិសេធការចាប់ផ្តើម ➜ មិនរាប់ថាកំពុងដំណើរការ ហើយ pause បន្ទាប់ព្យាយាមម្តងទៀត · ការបញ្ឈប់មុន service ហៅ `startForeground()` មិនហៅ `stopService()` (Android បំបាក់ App) ➜ service បង្ហាញការជូនដំណឹង រួចឈប់ខ្លួនឯង។
+- **`SignKeepAliveService.java`** (ថ្មី)៖ foreground service ប្រភេទ `shortService` (Android 14+ ៖ ប្រព័ន្ធផ្តល់ប្រហែល ៣ នាទី · Android ចាស់ ៖ ប្រភេទ manifest) · ការជូនដំណឹងស្ងាត់ «កំពុងផ្ញើ Sign ទៅ ZTO» (channel `zoew_sign` · IMPORTANCE_LOW · ចុច ➜ បើក App) · ឈប់ខ្លួនឯងពេល `onTimeout` · `HOLD_MAX_MS` (១៧០ វិនាទី គ្រប Android ចាស់ដែលគ្មាន timeout) · អូសបិទ App (`onTaskRemoved`)។
+- **`AndroidManifest.xml`**៖ `<service android:exported="false" android:foregroundServiceType="shortService">` · សិទ្ធិ `FOREGROUND_SERVICE` តែមួយ (`shortService` មិនត្រូវការសិទ្ធិតាមប្រភេទ) · **`strings.xml`** អត្ថបទការជូនដំណឹង · **`MainActivity.java`** `registerPlugin(SignKeepAlivePlugin.class)` មុន `super.onCreate`។
+- **`src/platform/sign-keep-alive.ts`** (ថ្មី)៖ `holdSignKeepAlive(pending)` ៖ APK តែប៉ុណ្ណោះ (web/iOS មិនផ្ទុក plugin) · ផ្ញើតែពេលតម្លៃប្តូរ តាមលំដាប់ · plugin បរាជ័យ ➜ ការហៅបន្ទាប់ព្យាយាមម្តងទៀត។
+- **`src/features/palm-sign-outbox.ts`**៖ `persistPalmSignJob()` ប្រាប់ `hold(true)` ពេលចាប់ផ្តើមរក្សា (មុន App ចេញពីមុខ) · ក្រោយរាល់ជុំ ➜ `hold(រក្សាកំពុងដំណើរការ · ការងារកំពុងផ្ញើ · ការងារដែល worker នឹងផ្ញើ)` · `palmSignBackgroundOpen()` ៖ ទំព័រលាក់ + APK Android ➜ បើក `SIGN_BACKGROUND_MAX_MS` (១៧០ វិនាទី) ពីការពិនិត្យលាក់ដំបូង · ផ្ទាំងចាក់សោគ្រប (`appLockVeiled`) មិនបញ្ឈប់ការងារក្នុងចន្លោះនោះ · `appIsLocked` នៅបញ្ឈប់ · ក្រោយចន្លោះ ➜ ដូចមុន (មិនចាប់ផ្ញើ · `hold(false)`)។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+APK Android ៖ ចុច Sign ហើយចុច Home ឬបិទអេក្រង់ភ្លាម ➜ Sign ដែលរក្សាទុកផ្ញើទៅ ZTO បន្តប្រហែល ៣ នាទី ជាមួយការជូនដំណឹង «កំពុងផ្ញើ Sign ទៅ ZTO» · ផ្ញើចប់ ឬបើក App វិញ ➜ ការជូនដំណឹងបាត់ · អូសបិទ App ពីបញ្ជី App ថ្មីៗ ➜ JavaScript ឈប់ ➜ Sign ដែលនៅសល់ផ្ញើពេលបើក App ម្តងទៀត (ដូចមុន)។ iPhone · web · កុំព្យូទ័រ មិនប្រែ (ផ្ញើតែពេល App នៅមុខ)។ អ្នកយាម ៖ `palm-sign-outbox.test.tsx` ៤ ករណីថ្មី (APK លាក់ + ផ្ទាំងចាក់សោគ្រប ➜ ផ្ញើ ៣ កញ្ចប់ · ACK រង់ចាំពេលចេញ ➜ មិនបោះបង់ · មិនផ្ញើ 05 ស្ទួន · លើសចន្លោះ ➜ ឈប់ · `appIsLocked` ➜ មិនផ្ញើ · web/iOS ទិសផ្ទុយ ➜ មិនផ្ញើ មិនហៅ service) ៖ កូដមុនកែ FAIL ៣ / ជោគជ័យ ១ (ទិសផ្ទុយ) · ក្រោយកែ ៤ / ៤ · `native/sign-keep-alive.test.ts` (Java ពិតលើ stub ៖ plugin · service SDK ៣៦ · ៣៤ · ៣៣ · ២៤ · ការបដិសេធ startForeground · manifest · JS wrapper) ៩ / ៩។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL · ដំឡើង APK ថ្មី · ⛔ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (📌)។
 
 ### ZoeW [2.50.248] — 2026-12-11 · 🔒 ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គ ៖ App Android មិនលោតពេលបើកទូរស័ព្ទពីការដេក · iPhone ផ្ទៀងម៉ោង Server លឿនជាង (A619 · A620)
 
@@ -2556,6 +2570,10 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-11 · សំណើម្ចាស់គម្រោង ៖ App Android ផ្ញើ Sign ក្នុង background ពេលចុច Sign ហើយបិទ App ភ្លាម (A621)
+
+- **A621 · ការងារ Sign ដែលរក្សាទុក ឈប់ភ្លាមពេល App ចេញពីមុខ**៖ `runPalmSignOutbox()` ចាប់ផ្ញើតែ `!documentIsHidden()` ហើយ `localContext()` / `current()` បដិសេធ `appLockVeiled` (app-lock ដាក់ផ្ទាំងគ្របពេលទំព័រលាក់) ➜ ចុច Sign ហើយ Home ភ្លាម ➜ ការងារមិនទាន់ចាប់ ឬការងារកំពុងរង់ចាំ ACK ឈប់នៅ `await` បន្ទាប់ ➜ រង់ចាំរហូតបើក App · Android អាចសម្លាប់ process ក្រោយ App ចេញពីមុខ។ Capacitor `KeepRunning` លំនាំដើម `true` ➜ `MockCordovaWebViewImpl.handlePause` មិនហៅ `pauseTimers()` ➜ JavaScript ក្នុង WebView នៅដំណើរការពេល process រស់ (អានកូដ Capacitor ដែលដំឡើង · មិនទាន់វាស់ throttle timer លើទូរស័ព្ទពិត)។ កែ ៖ foreground service `shortService` រក្សា process ពេលមានការងារ + ចន្លោះ `SIGN_BACKGROUND_MAX_MS` ដែល outbox ផ្ញើពេលលាក់/គ្រប (APK តែប៉ុណ្ណោះ)។ ជម្រើស ៖ `dataSync` ត្រូវការសិទ្ធិ `FOREGROUND_SERVICE_DATA_SYNC` (Android 14+) និងកំណត់ ៦ ម៉ោង/ថ្ងៃ (Android 15) ➜ មិនជ្រើស · ការផ្ទេរ `processJob` ទៅ Java មិនអាច (ពឹង `scanHistory` · auth · CryptoKey · protocol reservation/receipt/photo)។ ការចាប់ផ្តើមនៅក្នុង `handleOnPause` (App នៅមុខ) ព្រោះ Android 12+ បដិសេធការចាប់ផ្តើម foreground service ពី background · `hold(true)` ផ្ញើពេល `persistPalmSignJob()` ចាប់ផ្តើម (មុន IDB commit ចប់) ➜ Home ក្នុង ១ វិនាទីក៏ service ចាប់ផ្តើម។ ការពិនិត្យលាក់ក្នុង `veiled()` អានពី `documentIsHidden()` ផ្ទាល់ (មិនមែន listener) ➜ microtask រវាង listener app-lock និង listener ផ្សេងមិនឃើញ veil មុនចន្លោះបើក។ ការសាកដំបូងនៃតេស្ត ៖ mock `@capacitor/core` ដោយ spread module ដើម ➜ import ពិតសរសេរ `window.Capacitor` ថ្មី ➜ `isNativeAndroid()` = false ពាក់កណ្តាលការងារ ➜ ការងារឈប់ក្រោយ `receipt-status` (រកឃើញដោយ log `current()`) ➜ mock ពេញ (ដូច `scan-beep.test.ts`)។ ការពិនិត្យឡើងវិញមុន merge (សំណើម្ចាស់គម្រោង) ៖ plugin ហៅ `stopService()` ពេលត្រឡប់មក App ឬអស់ការងារ ទោះ service មិនទាន់ហៅ `startForeground()` (ចេញ ហើយត្រឡប់ ឬការងារចប់ ភ្លាមមុន `onStartCommand`) ➜ Android បំបាក់ App («startForegroundService() did not then call startForeground()») ➜ កែ ៖ `SignKeepAliveService.wanted` · `foreground` ➜ ការឈប់មុន `startForeground()` កត់តែ `wanted = false` ហើយ `onStartCommand` បង្ហាញការជូនដំណឹង រួច `stopSelf()` ភ្លាម (តេស្ត `early` ៖ កូដមុនកែ FAIL «stopService before startForeground crashes the app»)។ អ្នកយាម ៖ `palm-sign-outbox.test.tsx` (មុនកែ FAIL ៣) · `native/sign-keep-alive.test.ts`។ ⛔ មិនទាន់ផ្ទៀងលើ Android ពិត ៖ ROM ខ្លះ (Xiaomi · Oppo · Vivo · Samsung បិទ battery) អាចសម្លាប់ process ទោះមាន foreground service · throttle timer របស់ WebView ពេលលាក់ · ការជូនដំណឹងពេលបិទសិទ្ធិ POST_NOTIFICATIONS (service នៅដំណើរការ តែមិនបង្ហាញក្នុងថតជូនដំណឹង)។
 
 ### 2026-12-11 · សំណើម្ចាស់គម្រោង ៖ ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គលោតពេលបើក App រួចចុចស្វែងរកលេខទូរស័ព្ទ
 
@@ -6552,6 +6570,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/native/render-crash.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/native/scan-beep.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/native/sign-camera-cleanup.test.tsx` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/native/sign-keep-alive.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/native/status-bar-tone.test.ts` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/native/zto-cors.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/native/zto-preflight.test.ts` | ផ្នែក ១ | ផ្នែក ៦ |

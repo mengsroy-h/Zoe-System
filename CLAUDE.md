@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.259` (`zoew-v523`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.260` (`zoew-v524`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -846,8 +846,10 @@ hangs ➜ `withTimeout` throws ➜ the save is refused.
   from before the tap never closes it (`tools/audit-tools/zoew/tests/more-menu-scroll.test.ts` · `history-menu-dismiss-test.js`).
   An open menu follows its button while layout moves it (an empty phone search pulls down 150ms after the tap blurs it):
   `followMoreMenuAnchor()` re-places it each frame with the opening formula (`moreMenuPlacement()`) until the button holds still
-  for `MORE_MENU_FOLLOW_QUIET_MS` or `MORE_MENU_FOLLOW_MAX_MS` passes ⛔ never leave the menu where the button was when it opened
-  (owner report: ⋮ and … opened hundreds of px from their button · `history-menu-dismiss-test.js` row and header, iOS and other paths).
+  for `MORE_MENU_FOLLOW_QUIET_MS` (it covers a slow re-render, the glide hold and the iOS pull-down resnap correction) or
+  `MORE_MENU_FOLLOW_MAX_MS` passes; any rect change re-places it (no sub-pixel threshold) ⛔ never leave the menu where the button
+  was when it opened (owner report: ⋮ and … opened hundreds of px from their button · `history-menu-dismiss-test.js` row and
+  header, iOS and other paths · `tools/audit-tools/zoew/tests/more-menu-follow.test.ts` slow device and resnap timing).
 - **🩺 ពិនិត្យសុខភាពប្រព័ន្ធ** (drawer): **9** rows, read-only — network · database (`databaseHealthLabel()`) · clock · License
   (Supabase: shop status) · storage · Service Worker · customer table · Apps Script version · Lookup. Count derived from
   `runHealthCheck()`; verdicts follow the core-table row «Health check»; the Apps Script path makes no network call.
@@ -1029,12 +1031,15 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   card's expand puts `#appPages` back to 0 from code at touchend, and the old handler read it as the user scrolling to the top
   and showed the bar after a swipe up) · every scroller that scrolled in a frame is counted, each against its own last position
   (WeakMap) ⛔ never reset the travel when the scroller changes (two scrollers interleaving cancelled it) · a downward finger
-  pull ≥ `SHOW_AFTER` on a scroller already at its top shows the bar with no scroll event · iOS Home Screen
+  pull ≥ `SHOW_AFTER` on a scroller already at its top shows the bar with no scroll event (each ancestor's live `scrollTop`
+  up to `body` decides ⛔ never a remembered position: a stale one blocked the pull after a resize) · iOS Home Screen
   (`chromeTracksScroll()`, decided from `navigator.standalone`): each scroller's delta (`trackedDelta()`) ignores a negative
   step that lands at the end of a scroller whose `scrollHeight` shrank (the padding drop clamps `scrollTop` back; owner: «scroll
   ដល់ចុងក្រោយក៏នៅតែមិនលាក់»), takes a position the app wrote (`setElementScrollTop()` ➜ `takeScriptScrollTop()`) as its new
   baseline ⛔ never as user scrolling, and applies the finger-direction veto only while the finger is down (momentum after a
-  lift-off hook counts) ⛔ never `getComputedStyle` in the touch path (`layout-thrash`); the bar is scroll-linked like Facebook (owner: «research … Facebook» · «Ok ធ្វើទៅ»): each counted
+  lift-off hook counts) ⛔ never `getComputedStyle` in the touch path (`layout-thrash`) · the top zone shows the bar only on a
+  scroll toward the top; a downward scroll inside it leaves a hidden bar hidden (it popped out and slid away again) · a
+  position the app wrote stays neutral even at the top (the history card's expand writes 0 after a swipe up); the bar is scroll-linked like Facebook (owner: «research … Facebook» · «Ok ធ្វើទៅ»): each counted
   delta moves `uiState.chromeTrackShift` (0..bar height ➜ body `chrome-tracking` + `--tabbar-shift`), the bar height hides,
   0 shows, a scroll pause of `CHROME_TRACK_SETTLE_MS` with no finger finishes in the last scroll direction (owner: «ជូនលាក់
   ជូនអត់» after a nearest-state snap; under `CHROME_TRACK_MIN_PX` returns to where it started), a touch with no touch event

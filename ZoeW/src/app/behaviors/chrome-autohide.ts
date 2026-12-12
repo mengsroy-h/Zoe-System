@@ -196,9 +196,8 @@ export function setupChromeAutoHide() {
         if (performance.now() - flipAt < CHROME_FLIP_SETTLE_MS) return;
         const target = fingerTarget && fingerTarget.nodeType === 1 ? fingerTarget : null;
         if (!target || target.closest('.modal, .side-drawer')) return;
-        for (let node = target; node; node = node.parentElement) {
-            const top = lastTops.get(node);
-            if (top !== undefined && top > 1) return;
+        for (let node = target; node && node !== document.body; node = node.parentElement) {
+            if (node.scrollTop > 1) return;
         }
         showAppChrome();
     };
@@ -244,7 +243,7 @@ export function setupChromeAutoHide() {
         }, CHROME_TRACK_SETTLE_MS);
     };
     const trackScroller = (el, top, delta, now) => {
-        if (top <= TOP_ZONE) { if (trackShift >= 0 || uiState.chromeHidden) endTrack(false); return; }
+        if (top <= TOP_ZONE) { if (delta < 0 && (trackShift >= 0 || uiState.chromeHidden)) endTrack(false); return; }
         if (!(fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS)) return;
         const height = tabbar.offsetHeight || 0;
         if (height <= 0) return;

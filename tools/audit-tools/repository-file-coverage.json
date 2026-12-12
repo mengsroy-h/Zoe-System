@@ -2902,6 +2902,9 @@
     "tools/audit-tools/zoew/tests/money-operation-trace.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/more-menu-follow.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/more-menu-scroll.test.ts": {
       "policy": "zoew-self-verification"
     },

@@ -598,6 +598,62 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
             });
         });
 
+        it('⛔ របាលាក់ · បញ្ជីនៅកំពូល ➜ រមូរចុះក្នុង TOP_ZONE ➜ របាមិនលោតចេញមកហើយបាត់វិញ (កំពូលបង្ហាញតែពេលរមូរឡើងមកដល់)', async () => {
+            await asIOS(async () => {
+                await settle(list, 0);
+                await hideBar();
+                const flips = countFlips();
+                const shifts: number[] = [];
+                let y = 600;
+                touchAt(list, 'touchstart', y);
+                for (const top of [10, 25, 40, 55, 70, 90, 120, 160]) {
+                    y -= 15;
+                    touchAt(list, 'touchmove', y);
+                    await scrollTo(list, top);
+                    shifts.push(uiState.chromeTrackShift);
+                }
+                touchAt(list, 'touchend', null);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                flips.off();
+                expect(shifts).toEqual([-1, -1, -1, -1, -1, -1, -1, -1]);
+                expect(flips.get()).toBe(0);
+                expect(uiState.chromeHidden).toBe(true);
+                await fingerDrag(list, [120, 60, 30], 400, 20);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeHidden).toBe(false);
+            });
+        });
+
+        it('⛔ ទាញម្រាមដៃចុះនៅកំពូល ៖ ទីតាំងដែលចាំបានចាស់ (ទទឹង ≥ 992 មិនវាស់ scroll) មិនរារាំង ➜ វាស់ទីតាំងពិតពេលទាញ', async () => {
+            await asIOS(async () => {
+                const outer = fakeScroller(pagesEl);
+                const inner = fakeScroller(outer);
+                try {
+                    await settle(outer, 300);
+                    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
+                    await scrollTo(outer, 0);
+                    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 412 });
+                    await hideBar();
+                    touchAt(inner, 'touchstart', 300);
+                    for (const y of [300 + FINGER_DIRECTION_SLOP_PX, 320, 340, 370]) touchAt(inner, 'touchmove', y);
+                    touchAt(inner, 'touchend', null);
+                    uiState.flush();
+                    expect(outer.scrollTop).toBe(0);
+                    expect(uiState.chromeHidden).toBe(false);
+                    await hideBar();
+                    outer.scrollTop = 200;
+                    touchAt(inner, 'touchstart', 300);
+                    for (const y of [300 + FINGER_DIRECTION_SLOP_PX, 320, 340, 370]) touchAt(inner, 'touchmove', y);
+                    touchAt(inner, 'touchend', null);
+                    uiState.flush();
+                    expect(uiState.chromeHidden).toBe(true);
+                } finally {
+                    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 412 });
+                    outer.remove();
+                }
+            });
+        });
+
         it('Android ៖ មិនរំកិលតាម px (`chromeTrackShift` នៅ −1)', async () => {
             expect(chromeTracksScroll()).toBe(false);
             await settle(list, 1000);

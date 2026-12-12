@@ -49,11 +49,9 @@ export function moreMenuEditPhone(id?) { requestEditPhone(id); closeGlobalMoreMe
 
 export function moreMenuDelete(id?) { deleteSingleItem(id); closeGlobalMoreMenu(); }
 
-export const MORE_MENU_FOLLOW_QUIET_MS = 600;
+export const MORE_MENU_FOLLOW_QUIET_MS = 1500;
 
 export const MORE_MENU_FOLLOW_MAX_MS = 3000;
-
-let moreMenuFollowSeq = 0;
 
 export function showGlobalMoreMenu(btn, event, items) {
     if (event) event.stopPropagation();
@@ -98,18 +96,17 @@ export function positionMenuSafely(menuName, rect) {
 }
 
 function followMoreMenuAnchor(btn, rect, size: { width: number; height: number }) {
-    const seq = ++moreMenuFollowSeq;
     if (typeof requestAnimationFrame !== 'function') return;
     const openedAt = moreMenuOpening.at;
     let shown = rect;
     let movedAt = openedAt;
     const step = () => {
-        if (seq !== moreMenuFollowSeq || !uiState.moreMenuOpen || moreMenuOpening.anchor !== btn
+        if (!uiState.moreMenuOpen || moreMenuOpening.anchor !== btn
             || moreMenuOpening.at !== openedAt || !btn || !btn.isConnected) return;
         const now = performance.now();
         const next = rectOfElement(btn);
-        if (next && next.width > 0 && (Math.abs(next.top - shown.top) >= 0.5 || Math.abs(next.left - shown.left) >= 0.5
-            || Math.abs(next.bottom - shown.bottom) >= 0.5 || Math.abs(next.right - shown.right) >= 0.5)) {
+        if (next && next.width > 0 && (next.top !== shown.top || next.left !== shown.left
+            || next.bottom !== shown.bottom || next.right !== shown.right)) {
             shown = next;
             movedAt = now;
             uiState.moreMenuPosition = moreMenuPlacement(next, size);

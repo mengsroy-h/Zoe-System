@@ -22,7 +22,7 @@ const LOCK: Record<string, string> = {
     'src/app/behaviors/pull-to-refresh.ts': '8151b2aca1291ba78c08ac4c59b0a0f618b19633989e50994edb084e15148e33',
     'src/app/behaviors/panel-motion.ts': '80121c464a3da55e509f881aaae960c3e6de8dbb8d370c8875cc75a2f4210bf3',
     'src/app/behaviors/panels.ts': 'd63700ee43e3ce68f10ab31104b269d97d9db5676807f2a79e93fb231da56271',
-    'src/app/behaviors/chrome-autohide.ts': '1a869e534f2a34588f08bc1eced47980b4533b2ee77fe68f5343e47ed47c7af3',
+    'src/app/behaviors/chrome-autohide.ts': 'e392651787c2c8cd87c319eb72fc4a4c481fad80e3f44deb94c5f1425ebf4844',
     'src/app/behaviors/phone-search.ts': 'ab48b1ea572cb857a244ad356c11bcd2e78c7f3d60e0ad4eaa334960c89c68ea',
     'src/ui/chrome-autohide.ts': '54de996080789c214a5e20725cff58a491557198e04def6f8cd1c7e823960ca9',
     'src/ui/page-nav.ts': 'cc25e1a946db5e759b2e5666b893324bd7b069e85bc6deb4ed7206072a4cd6e5',

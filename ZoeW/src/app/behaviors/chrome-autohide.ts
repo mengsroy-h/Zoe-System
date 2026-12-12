@@ -105,6 +105,12 @@ export function noteKeyboardViewport() {
 
 export const FINGER_DIRECTION_SLOP_PX = 6;
 
+export const CHROME_TRACK_SETTLE_MS = 140;
+
+export function chromeTracksScroll() {
+    return document.documentElement.classList.contains('ios-standalone');
+}
+
 export function setupChromeAutoHide() {
     const pages = elementOf('appPages');
     const { navbar, tabbar } = appChromeElements();
@@ -129,6 +135,9 @@ export function setupChromeAutoHide() {
     let fingerStart = NaN;
     let fingerExtreme = NaN;
     let fingerTarget = null;
+    let trackShift = -1;
+    let trackTimer = null;
+    let trackEnding = false;
 
     const noteInput = () => {
         inputAt = performance.now();
@@ -141,6 +150,7 @@ export function setupChromeAutoHide() {
     };
     const noteTouch = (event) => {
         touching = !!(event.touches && event.touches.length);
+        if (event.type !== 'touchstart' && !touching && trackShift >= 0) scheduleTrackSettle();
         if (event.type === 'touchstart') {
             fingerDir = 0;
             fingerStart = fingerY(event);
@@ -186,7 +196,53 @@ export function setupChromeAutoHide() {
         && flipsSinceInput === 0 && now - flipAt >= CHROME_FLIP_SETTLE_MS;
     const againstFinger = (delta, now) => fingerDir !== 0 && (touching || now - inputAt <= CHROME_SCROLL_INTENT_MS)
         && (delta > 0 ? 1 : -1) !== fingerDir;
+    const clearTrackTimer = () => {
+        if (trackTimer !== null) clearTimeout(trackTimer);
+        trackTimer = null;
+    };
+    const endTrack = (hide) => {
+        clearTrackTimer();
+        const wasTracking = trackShift >= 0;
+        trackShift = -1;
+        trackEnding = true;
+        try {
+            if (hide) hideAppChrome(); else showAppChrome();
+            if (wasTracking) uiState.chromeTrackShift = -1;
+            commitNow();
+        } finally { trackEnding = false; }
+    };
+    const scheduleTrackSettle = () => {
+        clearTrackTimer();
+        trackTimer = setTimeout(() => {
+            trackTimer = null;
+            if (trackShift < 0) return;
+            if (touching) { scheduleTrackSettle(); return; }
+            endTrack(trackShift * 2 > (tabbar.offsetHeight || 0));
+        }, CHROME_TRACK_SETTLE_MS);
+    };
+    const trackScroller = (el, top, delta, now) => {
+        if (top <= TOP_ZONE) { if (trackShift >= 0 || uiState.chromeHidden) endTrack(false); return; }
+        if (!(touching || now - inputAt <= CHROME_SCROLL_INTENT_MS)) return;
+        const height = tabbar.offsetHeight || 0;
+        if (height <= 0) return;
+        const base = trackShift >= 0 ? trackShift : (uiState.chromeHidden ? height : 0);
+        const step = Math.max(-MAX_STEP, Math.min(MAX_STEP, delta));
+        const next = Math.max(0, Math.min(height, base + step));
+        if (next === base && trackShift < 0) return;
+        if (next >= height) { endTrack(true); return; }
+        if (next <= 0) { endTrack(false); return; }
+        if (step > 0 && (uiState.isModalOpen || window.innerWidth >= 992)) return;
+        trackShift = next;
+        uiState.chromeTrackShift = Math.round(next);
+        commitNow();
+        scheduleTrackSettle();
+    };
     uiState.subscribe(() => {
+        if (trackShift >= 0 && !trackEnding && uiState.chromeTrackShift >= 0 && uiState.chromeHidden !== hiddenSeen) {
+            clearTrackTimer();
+            trackShift = -1;
+            uiState.chromeTrackShift = -1;
+        }
         if (uiState.chromeHidden === hiddenSeen) return;
         hiddenSeen = uiState.chromeHidden;
         flipAt = performance.now();
@@ -203,6 +259,7 @@ export function setupChromeAutoHide() {
         const delta = top - seen;
         if (!delta) return;
         if (againstFinger(delta, now)) return;
+        if (chromeTracksScroll()) { trackScroller(el, top, delta, now); return; }
         if (top <= TOP_ZONE) { travel = 0; showAppChrome(); return; }
         if (!userIsScrolling(now)) { travel = 0; return; }
         const step = Math.max(-MAX_STEP, Math.min(MAX_STEP, delta));
@@ -220,7 +277,7 @@ export function setupChromeAutoHide() {
         scrollFrame = null;
         const scrolled = [...pendingScrollers];
         pendingScrollers.clear();
-        if (window.innerWidth >= 992) { showAppChrome(); return; }
+        if (window.innerWidth >= 992) { if (trackShift >= 0) endTrack(false); else showAppChrome(); return; }
         const now = performance.now();
         for (const el of scrolled) processScroller(el, now);
     };

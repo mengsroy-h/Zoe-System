@@ -9,11 +9,24 @@
  *    ជូនកាល scroll up ក៏នៅ show») ៖ WebKit iOS ឲ្យ `scrollTop` លើស [0, scrollHeight − clientHeight] ពេលបញ្ជីលោតត្រឡប់ (rubber band) ➜
  *    ការលោតត្រឡប់ពីចុងបញ្ជីជាការថយ scrollTop ដែលអ្នកប្រើមិនបានអូសចុះ ➜ របាលេចវិញ។ Android មិនលោតលើសចុង ➜ App វាស់ scrollTop ក្នុងចន្លោះ
  *    (`scrollTopInRange()`) ➜ iOS ប្រព្រឹត្តដូច Android។
+ * ⛔ iPhone App លើ Home Screen (សំណើម្ចាស់គម្រោង ៖ «auto hide នៅលើ PWA iOS នៅតែមិនល្អ … research … ពី dev ផ្សេង» · «លេខរៀងលេខ1ក្រោមគេហើយ
+ *    តែក្នុងប្រអប់ ប្រវត្តិនៅសល់ចន្លោះទៀត») ៖ ទិសគឺទិសម្រាមដៃ ដូច `UINavigationController.hidesBarsOnSwipe` របស់ Apple ៖ (១) scroll ដែល
+ *    ផ្ទុយទិសម្រាមដៃ (ឧ. ការដាក់ `#appPages` ទៅកំពូលពេលកាតប្រវត្តិពង្រីក) មិនរាប់ (២) រាប់ការរមូរគ្រប់ scroller ក្នុងស៊ុមដាច់ពីគ្នា ➜ scroller
+ *    ពីរឆ្លាស់គ្នាមិនលុបចម្ងាយ (៣) ទាញម្រាមដៃចុះ ≥ SHOW_AFTER លើបញ្ជីដែលនៅកំពូលរួច ➜ លេច (គ្មាន scroll) (៤) iOS ៖ padding តារាងក្រោម ➜ ០
+ *    ពេលរបាលាក់ (ដូច Android) · ការលាក់ជិតចុងលាក់បានដូច Android (រូបម្ចាស់គម្រោង IMG_729 ៖ ការការពារ «មិនលាក់ជិតចុង» ធ្វើឲ្យរបា
+ *    នៅលេចជួរចុងក្រោយ) · scroll clamp ពេល padding បង្រួមផ្ទុយទិសម្រាមដៃ ➜ មិនរាប់ (មូលហេតុ A617 គឺរង្វង់នេះ)។
+ * ⛔ iPhone App លើ Home Screen (សំណើម្ចាស់គម្រោង ៖ «នៅដដែលសូមអ្នកធ្វើអោយដូច android ទៅ ពេលមានចលនារមូរចុះឬឡើង auto hide ដំណើរការ
+ *    តាមហ្នឹងទៅ») ៖ ការរមូរ (រួម momentum) សម្រេចដូច Android ⛔ មិនមែនចម្ងាយម្រាមដៃតែឯង (ការអូសរហ័ស ២០px ➜ បញ្ជីរមូររាប់រយ px ➜ ត្រូវលាក់)។
+ * ⛔ iPhone App លើ Home Screen (ម្ចាស់គម្រោង ៖ «សូមresearchមើល ការរចនារបស់ Facebook …» · «Ok ធ្វើទៅ») ៖ `chromeTracksScroll()` ➜ របារំកិលតាម
+ *    ការរមូររាល់ px (`uiState.chromeTrackShift` ០..កម្ពស់របា) ដូច Facebook/Instagram ➜ ដល់កម្ពស់ ➜ លាក់ · ដល់ ០ ➜ បង្ហាញ · ឈប់រមូរ
+ *    CHROME_TRACK_SETTLE_MS ពាក់កណ្តាល ➜ ចូលតាមទិសរមូរចុងក្រោយ (ម្ចាស់គម្រោង ៖ «ជូនលាក់ជូនអត់») · តិចជាង CHROME_TRACK_MIN_PX ➜ ត្រឡប់ ·
+ *    ម្រាមដៃគ្មាន touch event CHROME_TOUCH_STALE_MS ➜ ចាត់ទុកថាលើក · បត់ទិសក្នុងការប៉ះមួយ ➜ របាប្តូរទិសក្រោយលើស CHROME_TRACK_REVERSE_PX
+ *    (ម្ចាស់គម្រោង ៖ «scroll ចុះហើយ scroll ឡើងភ្លាម … ម្តងលាក់ម្តងឃើញ») · `showAppChrome()` ពីកន្លែងផ្សេងបញ្ចប់ការរំកិល។
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { refTo } from '../../../../ZoeW/src/app/refs';
-import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
+import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, CHROME_TOUCH_STALE_MS, CHROME_TRACK_MIN_PX, CHROME_TRACK_SETTLE_MS, FINGER_DIRECTION_SLOP_PX, chromeTracksScroll, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -30,6 +43,42 @@ function fakeScroller(parent: HTMLElement) {
 }
 
 let list: HTMLElement;
+let pagesEl: HTMLElement;
+
+function touchAt(el: HTMLElement, type: string, y: number | null) {
+    const event = new Event(type, { bubbles: true });
+    Object.defineProperty(event, 'touches', { value: y === null ? [] : [{ clientY: y }] });
+    el.dispatchEvent(event);
+}
+
+async function scrollTo(el: HTMLElement, top: number) {
+    el.scrollTop = top;
+    el.dispatchEvent(new Event('scroll'));
+    await wait(40);
+}
+
+async function settle(el: HTMLElement, top: number) {
+    await wait(CHROME_SCROLL_INTENT_MS + 20);
+    await scrollTo(el, top);
+    await wait(CHROME_FLIP_SETTLE_MS + 20);
+}
+
+async function fingerDrag(el: HTMLElement, tops: number[], startY = 600, stepY = -30) {
+    let y = startY;
+    touchAt(el, 'touchstart', y);
+    for (const top of tops) {
+        y += stepY;
+        touchAt(el, 'touchmove', y);
+        await scrollTo(el, top);
+    }
+    touchAt(el, 'touchend', null);
+}
+
+async function hideBar() {
+    uiState.chromeHidden = true;
+    uiState.flush();
+    await wait(CHROME_FLIP_SETTLE_MS + 20);
+}
 
 function touch(type: string, active: boolean) {
     const event = new Event(type, { bubbles: true });
@@ -75,11 +124,13 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         const pages = document.createElement('div');
         const navbar = document.createElement('nav');
         const tabbar = document.createElement('div');
+        Object.defineProperty(tabbar, 'offsetHeight', { configurable: true, get: () => 62 });
         document.body.append(navbar, pages, tabbar);
         refTo('appPages')(pages);
         refTo('navbar')(navbar);
         refTo('pageTabBar')(tabbar);
         list = fakeScroller(pages);
+        pagesEl = pages;
         setupChromeAutoHide();
     });
 
@@ -205,5 +256,255 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         await wait(CHROME_SCROLL_INTENT_MS + 20);
         await programmaticScroll(-40);
         expect(uiState.chromeHidden).toBe(false);
+    });
+
+    it('⛔ iOS ៖ អូសម្រាមដៃឡើង ➜ លាក់ · ក្រោយលើកម្រាមដៃ កម្មវិធីដាក់ scroller ខាងក្រៅទៅកំពូល (កាតប្រវត្តិពង្រីក) ➜ របានៅលាក់', async () => {
+        const outer = fakeScroller(pagesEl);
+        await settle(outer, 200);
+        await fingerDrag(outer, [260, 320, 380]);
+        expect(uiState.chromeHidden).toBe(true);
+        await wait(CHROME_FLIP_SETTLE_MS + 20);
+        await scrollTo(outer, 0);
+        expect(uiState.chromeHidden).toBe(true);
+        outer.remove();
+    });
+
+    it('⛔ iOS ៖ របាលាក់ · បញ្ជីនៅកំពូលរួច · ទាញម្រាមដៃចុះ ≥ SHOW_AFTER (គ្មាន scroll) ➜ លេច · បញ្ជីមិននៅកំពូល ➜ នៅលាក់', async () => {
+        await settleAt(500);
+        await hideBar();
+        touchAt(list, 'touchstart', 300);
+        for (const y of [320, 340, 370]) touchAt(list, 'touchmove', y);
+        touchAt(list, 'touchend', null);
+        uiState.flush();
+        expect(uiState.chromeHidden).toBe(true);
+        await settleAt(0);
+        await hideBar();
+        touchAt(list, 'touchstart', 300);
+        for (const y of [300 + FINGER_DIRECTION_SLOP_PX, 320, 340, 370]) touchAt(list, 'touchmove', y);
+        touchAt(list, 'touchend', null);
+        uiState.flush();
+        expect(uiState.chromeHidden).toBe(false);
+    });
+
+    it('⛔ iOS ៖ scroller ពីរឆ្លាស់គ្នាក្នុងការអូសតែមួយ ➜ ចម្ងាយបញ្ជីមិនត្រូវលុប ➜ លាក់', async () => {
+        const other = fakeScroller(pagesEl);
+        await settle(other, 3000);
+        await settleAt(1000);
+        let y = 600;
+        touchAt(list, 'touchstart', y);
+        for (let i = 1; i <= 4; i++) {
+            y -= 20;
+            touchAt(list, 'touchmove', y);
+            await scrollTo(list, 1000 + 25 * i);
+            await scrollTo(other, 3000 - 40 * i);
+        }
+        touchAt(list, 'touchend', null);
+        expect(uiState.chromeHidden).toBe(true);
+        other.remove();
+    });
+
+    it('⛔ iOS ៖ ម្រាមដៃនៅអូសឡើង · scroll ថយ ៧០px ដោយមិនមែនអ្នកប្រើ ➜ របានៅលាក់', async () => {
+        await settleAt(1000);
+        let y = 600;
+        touchAt(list, 'touchstart', y);
+        for (const top of [1060, 1120, 1180]) {
+            y -= 30;
+            touchAt(list, 'touchmove', y);
+            await scrollTo(list, top);
+        }
+        expect(uiState.chromeHidden).toBe(true);
+        await wait(CHROME_FLIP_SETTLE_MS + 20);
+        touchAt(list, 'touchmove', y - 30);
+        await scrollTo(list, 1110);
+        touchAt(list, 'touchend', null);
+        expect(uiState.chromeHidden).toBe(true);
+    });
+
+    it('⛔ iOS ៖ padding តារាង ៤៨px · ជិតចុងបញ្ជី អូសម្រាមដៃឡើង ➜ លាក់ដូច Android · clamp ពេល padding បង្រួម (scroll ថយ) ➜ របានៅលាក់', async () => {
+        const main = document.createElement('div');
+        main.className = 'page-main';
+        pagesEl.appendChild(main);
+        const table = fakeScroller(main);
+        table.className = 'table-responsive';
+        table.style.paddingBottom = '48px';
+        const max = 8000 - 600;
+        document.documentElement.classList.add('ios-standalone');
+        try {
+            await settle(table, max - 150);
+            let y = 600;
+            touchAt(table, 'touchstart', y);
+            for (const top of [max - 130, max - 110, max - 90, max - 70]) {
+                y -= 30;
+                touchAt(table, 'touchmove', y);
+                await scrollTo(table, top);
+            }
+            touchAt(table, 'touchend', null);
+            expect(uiState.chromeHidden).toBe(true);
+            await scrollTo(table, max - 70 - 22);
+            await wait(CHROME_FLIP_SETTLE_MS + 20);
+            await scrollTo(table, max - 70 - 48);
+            expect(uiState.chromeHidden).toBe(true);
+        } finally {
+            document.documentElement.classList.remove('ios-standalone');
+            main.remove();
+        }
+    }, 20000);
+
+    describe('iPhone ៖ ការរមូរសម្រេចដូច Android', () => {
+        const asIOS = async (run: () => Promise<void>) => {
+            document.documentElement.classList.add('ios-standalone');
+            try { await run(); } finally { document.documentElement.classList.remove('ios-standalone'); }
+        };
+
+        it('⛔ អូសឡើងរហ័សតែ ២០px ➜ momentum រមូរចុះ ➜ លាក់', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                await fingerDrag(list, [1010, 1020], 600, -10);
+                for (const top of [1100, 1200, 1300]) await scrollTo(list, top);
+                expect(uiState.chromeHidden).toBe(true);
+            });
+        });
+
+        it('⛔ អូសចុះរហ័សតែ ២០px ➜ momentum រមូរឡើង ➜ បង្ហាញ', async () => {
+            await asIOS(async () => {
+                await settle(list, 3000);
+                await hideBar();
+                await fingerDrag(list, [2990, 2980], 400, 10);
+                for (const top of [2900, 2800, 2700]) await scrollTo(list, top);
+                expect(uiState.chromeHidden).toBe(false);
+            });
+        });
+
+        it('⛔ អូសឡើងពីកំពូលបញ្ជី ➜ លាក់ · ការដាក់ទីតាំងពីកូដទិសផ្ទុយ ➜ នៅលាក់', async () => {
+            await asIOS(async () => {
+                await settle(list, 0);
+                await fingerDrag(list, [30, 60, 90, 120, 150, 180]);
+                expect(uiState.chromeHidden).toBe(true);
+                await scrollTo(list, 40);
+                expect(uiState.chromeHidden).toBe(true);
+            });
+        });
+
+        it('⛔ ដូច Facebook ៖ រមូរចុះ ២០px ➜ របារំកិល ២០px (មិនទាន់លាក់) · រមូរបន្តដល់កម្ពស់របា ➜ លាក់', async () => {
+            await asIOS(async () => {
+                expect(chromeTracksScroll()).toBe(true);
+                await settle(list, 1000);
+                touchAt(list, 'touchstart', 600);
+                touchAt(list, 'touchmove', 580);
+                await scrollTo(list, 1020);
+                expect(uiState.chromeTrackShift).toBe(20);
+                expect(uiState.chromeHidden).toBe(false);
+                touchAt(list, 'touchmove', 540);
+                await scrollTo(list, 1060);
+                expect(uiState.chromeTrackShift).toBe(60);
+                touchAt(list, 'touchmove', 520);
+                await scrollTo(list, 1080);
+                touchAt(list, 'touchend', null);
+                expect(uiState.chromeHidden).toBe(true);
+                expect(uiState.chromeTrackShift).toBe(-1);
+            });
+        });
+
+        it('⛔ ឈប់រមូរពាក់កណ្តាល ➜ លើសពាក់កណ្តាល ➜ លាក់ · តិចជាង ➜ បង្ហាញ', async () => {
+            await asIOS(async () => {
+                await settle(list, 2000);
+                await fingerDrag(list, [2020, 2040], 600, -20);
+                expect(uiState.chromeTrackShift).toBe(40);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(true);
+                await settle(list, 3000);
+                await fingerDrag(list, [2980, 2960, 2950], 400, 15);
+                expect(uiState.chromeTrackShift).toBe(12);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(false);
+            });
+        });
+
+        it('⛔ លើកម្រាមដៃពេលរបារំកិលតិច ➜ ចូលតាមទិសរមូរចុងក្រោយ ៖ រមូរចុះ ២០px ➜ លាក់ · រមូរឡើង ២០px ➜ បង្ហាញ', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                await fingerDrag(list, [1020], 600, -20);
+                expect(uiState.chromeTrackShift).toBe(20);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(true);
+                await settle(list, 3000);
+                await fingerDrag(list, [2980], 400, 20);
+                expect(uiState.chromeTrackShift).toBe(42);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(false);
+            });
+        });
+
+        it('⛔ ម្រាមដៃមិនលើក ៖ រមូរចុះដល់លាក់ ➜ ម្រាមដៃញ័រឡើងចុះតិចៗពេលបត់ទិស ➜ របាមិនលេចៗបាត់ៗ · រមូរឡើងពិត ➜ បង្ហាញ', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                let y = 600, top = 1000;
+                const move = async (dy: number) => { y += dy; top -= dy; touchAt(list, 'touchmove', y); await scrollTo(list, top); };
+                touchAt(list, 'touchstart', y);
+                for (let i = 0; i < 5; i++) await move(-20);
+                expect(uiState.chromeHidden).toBe(true);
+                const seen: number[] = [];
+                for (const dy of [8, -8, 10, -10, 8, -8]) { await move(dy); seen.push(uiState.chromeTrackShift); }
+                expect(seen).toEqual([-1, -1, -1, -1, -1, -1]);
+                expect(uiState.chromeHidden).toBe(true);
+                for (let i = 0; i < 6; i++) await move(20);
+                touchAt(list, 'touchend', null);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeHidden).toBe(false);
+            });
+        });
+
+        it('រមូរតិចជាង CHROME_TRACK_MIN_PX ➜ ត្រឡប់ទៅដដែល', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                await fingerDrag(list, [1000 + CHROME_TRACK_MIN_PX - 2], 600, -(CHROME_TRACK_MIN_PX - 2));
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(false);
+            });
+        });
+
+        it('⛔ touchend មិនមកដល់ (ជួរដែលម្រាមដៃប៉ះត្រូវដកចេញពី DOM) ➜ ក្រោយ CHROME_TOUCH_STALE_MS របានៅតែចូល មិនជាប់ពាក់កណ្តាល', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                touchAt(list, 'touchstart', 600);
+                touchAt(list, 'touchmove', 580);
+                await scrollTo(list, 1020);
+                expect(uiState.chromeTrackShift).toBe(20);
+                await wait(CHROME_TOUCH_STALE_MS + CHROME_TRACK_SETTLE_MS * 2 + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(true);
+                touchAt(list, 'touchend', null);
+            });
+        });
+
+        it('កំពុងរំកិល ➜ ម្រាមដៃនៅលើអេក្រង់ ➜ មិនទាន់ចូល · `showAppChrome()` ពីកន្លែងផ្សេង ➜ បញ្ចប់ការរំកិល', async () => {
+            await asIOS(async () => {
+                await settle(list, 1500);
+                await hideBar();
+                touchAt(list, 'touchstart', 400);
+                touchAt(list, 'touchmove', 430);
+                await scrollTo(list, 1470);
+                expect(uiState.chromeTrackShift).toBe(32);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeTrackShift).toBe(32);
+                uiState.chromeHidden = false;
+                uiState.flush();
+                await wait(10);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                touchAt(list, 'touchend', null);
+            });
+        });
+
+        it('Android ៖ មិនរំកិលតាម px (`chromeTrackShift` នៅ −1)', async () => {
+            expect(chromeTracksScroll()).toBe(false);
+            await settle(list, 1000);
+            await fingerDrag(list, [1020], 600, -20);
+            expect(uiState.chromeTrackShift).toBe(-1);
+        });
     });
 });

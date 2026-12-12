@@ -1031,7 +1031,8 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   it clears only on a resize (back within the inset of that base, or ≥ the inset above the lowest open height) ⛔ never on blur
   (the IME is still closing). Body gets `keyboard-open` + `chrome-hidden` (bar hidden with no transition, list uses the
   hidden-bar layout); `uiState.chromeHidden` (scroll state) is never touched, so the bar returns to the state it had. iOS
-  unchanged (the keyboard overlays; Android browser/PWA: next point). Anything meaning "bar hidden" reads both fields. Capacitor `SystemBars` pads the decor by the
+  unchanged (the keyboard overlays; Android browser/PWA: next point). Anything meaning "bar hidden" reads both fields.
+  Capacitor `SystemBars` pads the decor by the
   full IME height when the show animation starts ➜ Android 11+ `MainActivity` (`KeyboardOpenHold`, platform
   `WindowInsetsAnimation` on the decor) keeps the WebView at its height from `onPrepare` (parents unclipped) until `onEnd` or
   `KEYBOARD_HOLD_MAX_MS`, so the keyboard slides over the page and the WebView shrinks once at the end ⛔ never `ViewCompat`
@@ -1041,9 +1042,9 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
 - ⛔ Android browser/PWA soft keyboard (below 992px, not the APK): Chrome resizes only the visual viewport, so the layout
   stays full height and a page card ran under the keyboard. While the phone search is focused or the history card is expanded,
   `androidWebKeyboardCover()` passes `uiState.keyboardCover` (`--keyboard-cover`) through ➜ body gets `android-keyboard` +
-  `chrome-hidden` and `.app-pages` pads its bottom by `--keyboard-cover` + `--page-extension` + 8px, so the card ends above the keyboard as on the
-  APK. A keyboard that belongs to a modal or a drawer (☰ · 🔔) changes nothing behind it. ⛔ never set `uiState.keyboardOpen`
-  there (it is APK-only and switches the modal keyboard measurement off).
+  `chrome-hidden` and `.app-pages` pads its bottom by `--keyboard-cover` + `--page-extension` + 8px, so the card ends above
+  the keyboard as on the APK. A keyboard that belongs to a modal or a drawer (☰ · 🔔) changes nothing behind it. ⛔ never
+  set `uiState.keyboardOpen` there (it is APK-only and switches the modal keyboard measurement off).
   Guard: `tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx`.
 - ⛔ Modals and drawers (☰ · 🔔) cover the bar (z-index) ➜ they never move it: `openModalHelper()` and `openSideDrawer()`
   never call `showAppChrome()`, and scrolls inside a `.modal` or `.side-drawer` never drive it. On Android a bar toggle

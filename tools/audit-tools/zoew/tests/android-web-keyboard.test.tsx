@@ -4,7 +4,7 @@
  *    Chrome Android រួញតែ visual viewport ពេល keyboard បើក (ប្លង់មិនរួញ) ➜ កាតប្រវត្តិលាតដល់បាតប្លង់ក្រោម keyboard។ APK ៖ WebView រួញ ➜
  *    `keyboard-open` + `chrome-hidden` ➜ កាតឈប់លើ keyboard។ iOS ៖ `--ios-keyboard-inset` ជា padding ក្រោម `.app-pages`។
  *    ឥឡូវ PWA/browser Android (មិនមែន APK) ពេលស្វែងរកលេខ (`search-focus`) ឬផ្ទាំងបង្រួម (`history-expanded`) ហើយ keyboard គ្រប
- *    (`uiState.keyboardCover` ពី visualViewport) ➜ body `android-keyboard` + `chrome-hidden` ➜ `.app-pages` padding ក្រោម = គម្រប + ៨។
+ *    (`uiState.keyboardCover` ពី visualViewport) ➜ body `android-keyboard` + `chrome-hidden` ➜ `.app-pages` padding ក្រោម = គម្រប + `--page-extension` + ៨ (ដូច padding របា Tab លាក់របស់ app.css)។
  *    ទិសផ្ទុយ ៖ APK · iOS · keyboard បិទ · ទំព័រធម្មតា · ≥ 992px · keyboard របស់ modal ឬផ្ទាំង ☰ · 🔔 មិនប្រែ (`uiState.keyboardOpen` មិនប៉ះ ➜ modal-keyboard ដដែល)។
  */
 import { readFileSync } from 'node:fs';
@@ -115,7 +115,7 @@ describe('PWA Android ៖ កាតប្រវត្តិឈរលើ keyboard
         expect(hasClass('android-keyboard')).toBe(true);
     });
 
-    it('CSS ៖ `.app-pages` padding ក្រោម = គម្រប keyboard + ៨ ក្នុងស្ថានភាពស្វែងរក និងផ្ទាំងបង្រួម', () => {
+    it('CSS ៖ `.app-pages` padding ក្រោម = គម្រប keyboard + `--page-extension` + ៨ ក្នុងស្ថានភាពស្វែងរក និងផ្ទាំងបង្រួម', () => {
         const decl = 'padding-bottom: calc(var(--keyboard-cover, 0px) + var(--page-extension, 0px) + 8px);';
         for (const sel of ['body.android-keyboard .app-pages:has(> .app-page.active > .page-side.search-focus)',
             'body.android-keyboard .app-pages.history-expanded']) {

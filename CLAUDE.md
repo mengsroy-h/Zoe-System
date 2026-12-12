@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.260` (`zoew-v524`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.261` (`zoew-v525`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -1037,8 +1037,7 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   step that lands at the end of a scroller whose `scrollHeight` shrank (the padding drop clamps `scrollTop` back; owner: «scroll
   ដល់ចុងក្រោយក៏នៅតែមិនលាក់»), takes a position the app wrote (`setElementScrollTop()` ➜ `takeScriptScrollTop()`) as its new
   baseline ⛔ never as user scrolling, and applies the finger-direction veto only while the finger is down (momentum after a
-  lift-off hook counts) ⛔ never `getComputedStyle` in the touch path (`layout-thrash`) · the top zone shows the bar only on a
-  scroll toward the top; a downward scroll inside it leaves a hidden bar hidden (it popped out and slid away again) · a
+  lift-off hook counts) ⛔ never `getComputedStyle` in the touch path (`layout-thrash`) · a
   position the app wrote stays neutral even at the top (the history card's expand writes 0 after a swipe up); the bar is scroll-linked like Facebook (owner: «research … Facebook» · «Ok ធ្វើទៅ»): each counted
   delta moves `uiState.chromeTrackShift` (0..bar height ➜ body `chrome-tracking` + `--tabbar-shift`), the bar height hides,
   0 shows, a scroll pause of `CHROME_TRACK_SETTLE_MS` with no finger finishes in the last scroll direction (owner: «ជូនលាក់
@@ -1051,7 +1050,8 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
 - ⛔ The bar moves only on **user** scrolling: a delta counts only during a touch or ≤ `CHROME_SCROLL_INTENT_MS` after touch ·
   wheel · key · pointer input; after the last input at most one flip; nothing counts for `CHROME_FLIP_SETTLE_MS` after any flip.
   Programmatic scroll writes (virtualizer corrections · clamps · scroll anchoring) never drive it — on the APK they formed a
-  show/hide loop on a still list. Reaching the top zone still shows it. Guards: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` ·
+  show/hide loop on a still list. Reaching the top zone (a scroll toward the top) still shows it; a downward scroll inside
+  the zone leaves a hidden bar hidden on Android and iOS alike (owner: «កែ Android ដូចគ្នា»; it popped out and slid away again). Guards: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` ·
   `gesture-test`.
 - ⛔ APK soft keyboard: the WebView resizes in one step when the IME starts opening ➜ a fixed bar would jump above it. Inside the
   same `resize` handler `noteKeyboardViewport()` (native Android only) sets `uiState.keyboardOpen` (immediate commit) when the

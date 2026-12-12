@@ -255,6 +255,29 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         expect(uiState.chromeHidden).toBe(false);
     });
 
+    it('⛔ Android ៖ របាលាក់ · បញ្ជីនៅកំពូល ➜ អ្នកប្រើរមូរចុះក្នុង TOP_ZONE ➜ របាមិនលោតចេញមកហើយបាត់វិញ · រមូរឡើងមកកំពូល ➜ បង្ហាញ', async () => {
+        expect(chromeTracksScroll()).toBe(false);
+        await settleAt(0);
+        await hideBar();
+        const flips = countFlips();
+        const seen: boolean[] = [];
+        let y = 600;
+        touchAt(list, 'touchstart', y);
+        for (const top of [10, 25, 40, 55, 70, 90, 120, 160]) {
+            y -= 15;
+            touchAt(list, 'touchmove', y);
+            await scrollTo(list, top);
+            seen.push(uiState.chromeHidden);
+        }
+        touchAt(list, 'touchend', null);
+        flips.off();
+        expect(seen).toEqual([true, true, true, true, true, true, true, true]);
+        expect(flips.get()).toBe(0);
+        await wait(CHROME_FLIP_SETTLE_MS + 20);
+        await fingerDrag(list, [120, 60, 30], 400, 20);
+        expect(uiState.chromeHidden).toBe(false);
+    });
+
     it('⛔ iOS ៖ អូសឡើងដល់ចុងបញ្ជី ➜ លាក់ · បញ្ជីលោតលើសចុងហើយត្រឡប់ (scrollTop > max ➜ max) ➜ របានៅលាក់', async () => {
         const max = 8000 - 600;
         await settleAt(max - 400);

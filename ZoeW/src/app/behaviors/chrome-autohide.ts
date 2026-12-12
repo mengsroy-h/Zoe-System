@@ -309,7 +309,7 @@ export function setupChromeAutoHide() {
         const delta = top - seen;
         if (!delta) return;
         if (againstFinger(delta, now)) return;
-        if (top <= TOP_ZONE) { travel = 0; showAppChrome(); return; }
+        if (top <= TOP_ZONE) { travel = 0; if (delta < 0) showAppChrome(); return; }
         if (!userIsScrolling(now)) { travel = 0; return; }
         const step = Math.max(-MAX_STEP, Math.min(MAX_STEP, delta));
         if (step > 0) {

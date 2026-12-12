@@ -588,7 +588,7 @@ function pngDiff(bufA, bufB, tol) {
     // ហើយដោះសោក្រោយ (dvh មកយឺត · គ្មាន `resize`)។ ច្បាប់ ៖ ការវាស់តាមទំហំ body ពិត ➜ កាតបញ្ជីដល់បាត (ក្រោមគ្រាប់កញ្ចក់ Tab ·
     // កម្ពស់ដូចគ្នាពេលរបាបង្ហាញ និងលាក់ ➜ លាក់/បង្ហាញរបាមិនប្តូរ layout) · ជួរឃើញ · រមូរតារាងដល់ចុង ➜ ជួរចុងក្រោយឈប់លើគ្រាប់ Tab ≥ ៤px ·
     // កាត = innerHeight − navbar − ៨ − max(៨, safe-area បាត) (ដូចពេលពន្លាដោយដងអូស) ➜ រមូរ `#appPages` ដល់កាតបាន snap ក្រោម navbar ៨px (ប្រអប់ស្វែងរកមិនលេចសល់) ·
-    // បាតកាតនៅលើតំបន់ safe-area បាត (ជ្រុងកាតមិនលិចក្នុងជ្រុងមូលអេក្រង់ · scrollbar មិនត្រូវ iOS រុញឡើង) · padding តារាង និងចម្ងាយរមូរដូចគ្នាពេលរបាបង្ហាញ · លាក់។
+    // បាតកាតនៅលើតំបន់ safe-area បាត (ជ្រុងកាតមិនលិចក្នុងជ្រុងមូលអេក្រង់ · scrollbar មិនត្រូវ iOS រុញឡើង) · padding តារាងស្មើគ្រាប់ Tab ពេលរបាបង្ហាញ · ០ ពេលលាក់ (ជួរចុងក្រោយដល់បាតកាត គ្មានចន្លោះទទេ)។
     // iPhone SE (គ្មាន safe-area បាត) ៖ safe-area លើមកក្រោយ `resize` ប្តូរតែ padding navbar ➜ body · content-box navbar មិនប្តូរ ➜
     // `--chrome-top` ត្រូវតាម border-box navbar។ ជួរ «បង្ហាញរបា» ផ្តេក ≥ ១ (ជួរទី ២ នៅឆ្ងាយពីបាតតារាងត្រឹម ~១.៥px · អាស្រ័យពុម្ពអក្សរ)។
     {
@@ -652,6 +652,12 @@ function pngDiff(bufA, bufB, tol) {
             window.hideAppChrome();
             await frames(); await wait(350);
             const hidden = geo();
+            table.scrollTop = table.scrollHeight;
+            await frames(); await wait(150);
+            const lastHidden = rowsAll.length ? rowsAll[rowsAll.length - 1].getBoundingClientRect() : null;
+            hidden.endGap = lastHidden ? Math.round(table.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(table).borderBottomWidth) || 0) - lastHidden.bottom) : -999;
+            table.scrollTop = scrollBefore;
+            await frames(); await wait(100);
             window.showAppChrome();
             pages.scrollTop = 0;
             await frames(); await wait(300);
@@ -726,7 +732,8 @@ function pngDiff(bufA, bufB, tol) {
             return Math.abs(g.shown.ext - ext) <= 1 && Math.abs(g.shown.chromeBottom - (g.tabbarH + ext)) <= 1 &&
                 Math.abs(g.shown.mainH - shownWant) <= 1 && Math.abs(g.hidden.mainH - hiddenWant) <= 1 && g.shown.mainH >= 150 &&
                 g.shown.mainBottom > g.shown.barTop + 8 && g.shown.mainBottom <= g.vh - foot + 1 && g.hidden.mainBottom <= g.vh - foot + 1 &&
-                g.shown.tablePad === g.hidden.tablePad && g.shown.scrollMax === g.hidden.scrollMax &&
+                g.shown.tablePad > 0 && g.hidden.tablePad === 0 && Math.abs(g.shown.scrollMax - g.hidden.scrollMax - g.shown.tablePad) <= 1 &&
+                g.hidden.endGap >= -1 && g.hidden.endGap <= 2 &&
                 Math.abs(g.hidden.mainH - g.shown.mainH) <= 1 && g.shown.endGap >= 4 && Math.abs(g.shown.mainTop - (g.shown.chromeTop + 8)) <= 1 &&
                 Math.abs(g.shown.chromeTop - g.navH) <= 1 && g.shown.rows >= 1 && g.hidden.rows >= 2;
         };
@@ -742,7 +749,7 @@ function pngDiff(bufA, bufB, tol) {
         ok('iOS ផ្តេក ៖ ជាន់អប្បបរមា ៖ សេណារីយ៉ូចូលស្ថានភាពខូចពិត (dvh យឺតជាង `resize` ➜ ការវាស់កណ្តាលបង្វិល `--page-extension` ≥ ៣០០ · ត្រឡប់បញ្ឈរ ០ · បង្វិលធម្មតា ≤ ៤០)',
             staleIOS.midExt >= 300 && staleBack.midExt === 0 && plainIOS.midExt <= 40,
             'stale=' + staleIOS.midExt + ' back=' + staleBack.midExt + ' plain=' + plainIOS.midExt);
-        ok('⛔ iOS ផ្តេក ៖ dvh ប្តូរក្រោយ `resize` ➜ `--page-extension` · `--chrome-bottom` វាស់ឡើងវិញតាម body ពិត · កាតបញ្ជីឈប់លើបន្ទាត់ Home ក្រោមគ្រាប់ Tab (កម្ពស់ · padding តារាងដូចគ្នាពេលរបាបង្ហាញ · លាក់) · ជួរប្រវត្តិឃើញ',
+        ok('⛔ iOS ផ្តេក ៖ dvh ប្តូរក្រោយ `resize` ➜ `--page-extension` · `--chrome-bottom` វាស់ឡើងវិញតាម body ពិត · កាតបញ្ជីឈប់លើបន្ទាត់ Home ក្រោមគ្រាប់ Tab (កម្ពស់ដូចគ្នា · padding តារាង ០ ពេលរបាលាក់ ➜ ជួរចុងក្រោយដល់បាតកាត) · ជួរប្រវត្តិឃើញ',
             fits(staleIOS.land), brief(staleIOS));
         ok('⛔ iOS ផ្តេក ➜ បញ្ឈរ ៖ dvh ប្តូរក្រោយ `resize` ➜ extension ៣៤ វាស់ឡើងវិញ · កាតបញ្ជីឈប់លើបន្ទាត់ Home ក្រោមគ្រាប់ Tab · កម្ពស់ដូចបើកបញ្ឈរធម្មតា',
             fits(staleBack.land) && Math.abs(staleBack.land.shown.mainH - plainIOS.portrait.shown.mainH) <= 1, brief(staleBack));

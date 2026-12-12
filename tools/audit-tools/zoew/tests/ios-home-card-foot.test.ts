@@ -2,8 +2,9 @@
  * ⛔ សំណើម្ចាស់គម្រោង (iPhone App លើ Home Screen) ៖ «Scrollbar អត់ដល់ក្រោម ជ្រុងនៃស៊ុម ប្រវត្តិ ជ្រុលចូលបាត់ក្នុងគែមអេក្រង់ ·
  *    Auto hide អត់ smooth · tab scan បាំង content ខាងក្រោម»។
  * ⛔ ច្បាប់ (react-root.css ក្រោម 992px · `.ios-standalone`) ៖ កាតឈប់ `--page-foot` = max(8px, safe-area បាត) លើបាតអេក្រង់ ·
- *    padding តារាង = `--tabbar-height` + ៨ − `--page-foot` ទាំងពេល Tab បង្ហាញ និងលាក់ (`body.chrome-hidden` ក្នុង app.css ជាប់សោ
- *    មាន specificity (0,5,1) ដាក់ padding ០ ➜ variant `.ios-standalone body.chrome-hidden` ត្រូវតែមាន) · សារ 📭 ទំព័រទទេ margin ក្រោមដូចគ្នា។
+ *    padding តារាង = `--tabbar-height` + ៨ − `--page-foot` ពេល Tab បង្ហាញ · ០ ពេល Tab លាក់ (សំណើម្ចាស់គម្រោង ៖ «លេខរៀងលេខ1ក្រោមគេហើយ
+ *    តែក្នុងប្រអប់ ប្រវត្តិនៅសល់ចន្លោះទៀត» ➜ ជួរចុងក្រោយដល់បាតកាតដូច Android) · ការលាក់មិន clamp បញ្ជីទៀត ព្រោះ `setupChromeAutoHide()`
+ *    មិនលាក់ពេលនៅជិតចុងជាង padding + MAX_STEP (chrome-autohide-intent) · សារ 📭 ទំព័រទទេ margin ក្រោមដូចគ្នា។
  *    ទិសផ្ទុយ ៖ app.css មិនប៉ះ (ច្បាប់ chrome-hidden padding ០ នៅដដែល ➜ Android · Safari tab មិនប្រែ)។
  *    ទីតាំងពិតលើ browser ៖ `panel-motion-test` (CI)។
  */
@@ -28,7 +29,7 @@ const has = (selector: string, decl: string) => rulesFor(selector).some((body) =
 
 const TABLE_PAD = 'padding-bottom: calc(var(--tabbar-height, 62px) + 8px - var(--page-foot, 8px));';
 
-describe('iOS App លើ Home Screen ៖ កាតប្រវត្តិឈប់លើបន្ទាត់ Home · padding តារាងថេរ · សារ 📭 លើគ្រាប់ Tab', () => {
+describe('iOS App លើ Home Screen ៖ កាតប្រវត្តិឈប់លើបន្ទាត់ Home · padding តារាង ០ ពេល Tab លាក់ · សារ 📭 លើគ្រាប់ Tab', () => {
     it('⛔ `--page-foot` = max(8px, safe-area បាត) ➜ កាត · `.app-pages` ប្រើវា (មិនមែន ៨px ថេរក្នុងតំបន់បន្ទាត់ Home)', () => {
         expect(has('.ios-standalone .app-pages', '--page-foot: max(8px, env(safe-area-inset-bottom, 0px));')).toBe(true);
         for (const sel of ['.ios-standalone .app-page.active > .page-main', '.ios-standalone body.chrome-hidden .app-page.active > .page-main']) {
@@ -39,10 +40,11 @@ describe('iOS App លើ Home Screen ៖ កាតប្រវត្តិឈប
         }
     });
 
-    it('⛔ padding តារាងដូចគ្នាពេល Tab បង្ហាញ និងលាក់ ➜ variant chrome-hidden ឈ្នះ app.css (Auto-hide មិន reflow)', () => {
+    it('⛔ padding តារាង = គ្រាប់ Tab ពេលបង្ហាញ · ០ ពេលលាក់ ➜ ជួរចុងក្រោយដល់បាតកាត គ្មានចន្លោះទទេ', () => {
         expect(appCss).toMatch(/body\.chrome-hidden \.app-page\.active > \.page-main \.table-responsive\s*\{\s*padding-bottom: 0;/);
         expect(has('.ios-standalone .app-page.active > .page-main .table-responsive', TABLE_PAD)).toBe(true);
-        expect(has('.ios-standalone body.chrome-hidden .app-page.active > .page-main .table-responsive', TABLE_PAD)).toBe(true);
+        expect(has('.ios-standalone body.chrome-hidden .app-page.active > .page-main .table-responsive', TABLE_PAD)).toBe(false);
+        expect(has('.ios-standalone body.chrome-hidden .app-page.active > .page-main .table-responsive', 'padding-bottom: 0;')).toBe(true);
     });
 
     it('⛔ ទំព័រទទេ (📭) ៖ margin ក្រោមសារ = padding តារាង (សារនៅលើគ្រាប់ Tab) · តារាងទទេ padding ០ ទាំងពីរស្ថានភាព', () => {

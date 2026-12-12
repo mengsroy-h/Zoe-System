@@ -9,11 +9,16 @@
  *    ជូនកាល scroll up ក៏នៅ show») ៖ WebKit iOS ឲ្យ `scrollTop` លើស [0, scrollHeight − clientHeight] ពេលបញ្ជីលោតត្រឡប់ (rubber band) ➜
  *    ការលោតត្រឡប់ពីចុងបញ្ជីជាការថយ scrollTop ដែលអ្នកប្រើមិនបានអូសចុះ ➜ របាលេចវិញ។ Android មិនលោតលើសចុង ➜ App វាស់ scrollTop ក្នុងចន្លោះ
  *    (`scrollTopInRange()`) ➜ iOS ប្រព្រឹត្តដូច Android។
+ * ⛔ iPhone App លើ Home Screen (សំណើម្ចាស់គម្រោង ៖ «auto hide នៅលើ PWA iOS នៅតែមិនល្អ … research … ពី dev ផ្សេង» · «លេខរៀងលេខ1ក្រោមគេហើយ
+ *    តែក្នុងប្រអប់ ប្រវត្តិនៅសល់ចន្លោះទៀត») ៖ ទិសគឺទិសម្រាមដៃ ដូច `UINavigationController.hidesBarsOnSwipe` របស់ Apple ៖ (១) scroll ដែល
+ *    ផ្ទុយទិសម្រាមដៃ (ឧ. ការដាក់ `#appPages` ទៅកំពូលពេលកាតប្រវត្តិពង្រីក) មិនរាប់ (២) រាប់ការរមូរគ្រប់ scroller ក្នុងស៊ុមដាច់ពីគ្នា ➜ scroller
+ *    ពីរឆ្លាស់គ្នាមិនលុបចម្ងាយ (៣) ទាញម្រាមដៃចុះ ≥ SHOW_AFTER លើបញ្ជីដែលនៅកំពូលរួច ➜ លេច (គ្មាន scroll) (៤) iOS ៖ padding តារាងក្រោម ➜ ០
+ *    ពេលរបាលាក់ (ដូច Android) ➜ មិនលាក់ពេលនៅជិតចុងជាង padding + MAX_STEP ដើម្បីកុំឲ្យ clamp លោតបញ្ជី (មូលហេតុ A617)។
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { refTo } from '../../../../ZoeW/src/app/refs';
-import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
+import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, FINGER_DIRECTION_SLOP_PX, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -30,6 +35,42 @@ function fakeScroller(parent: HTMLElement) {
 }
 
 let list: HTMLElement;
+let pagesEl: HTMLElement;
+
+function touchAt(el: HTMLElement, type: string, y: number | null) {
+    const event = new Event(type, { bubbles: true });
+    Object.defineProperty(event, 'touches', { value: y === null ? [] : [{ clientY: y }] });
+    el.dispatchEvent(event);
+}
+
+async function scrollTo(el: HTMLElement, top: number) {
+    el.scrollTop = top;
+    el.dispatchEvent(new Event('scroll'));
+    await wait(40);
+}
+
+async function settle(el: HTMLElement, top: number) {
+    await wait(CHROME_SCROLL_INTENT_MS + 20);
+    await scrollTo(el, top);
+    await wait(CHROME_FLIP_SETTLE_MS + 20);
+}
+
+async function fingerDrag(el: HTMLElement, tops: number[], startY = 600, stepY = -30) {
+    let y = startY;
+    touchAt(el, 'touchstart', y);
+    for (const top of tops) {
+        y += stepY;
+        touchAt(el, 'touchmove', y);
+        await scrollTo(el, top);
+    }
+    touchAt(el, 'touchend', null);
+}
+
+async function hideBar() {
+    uiState.chromeHidden = true;
+    uiState.flush();
+    await wait(CHROME_FLIP_SETTLE_MS + 20);
+}
 
 function touch(type: string, active: boolean) {
     const event = new Event(type, { bubbles: true });
@@ -80,6 +121,7 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         refTo('navbar')(navbar);
         refTo('pageTabBar')(tabbar);
         list = fakeScroller(pages);
+        pagesEl = pages;
         setupChromeAutoHide();
     });
 
@@ -206,4 +248,94 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         await programmaticScroll(-40);
         expect(uiState.chromeHidden).toBe(false);
     });
+
+    it('⛔ iOS ៖ អូសម្រាមដៃឡើង ➜ លាក់ · ក្រោយលើកម្រាមដៃ កម្មវិធីដាក់ scroller ខាងក្រៅទៅកំពូល (កាតប្រវត្តិពង្រីក) ➜ របានៅលាក់', async () => {
+        const outer = fakeScroller(pagesEl);
+        await settle(outer, 200);
+        await fingerDrag(outer, [260, 320, 380]);
+        expect(uiState.chromeHidden).toBe(true);
+        await wait(CHROME_FLIP_SETTLE_MS + 20);
+        await scrollTo(outer, 0);
+        expect(uiState.chromeHidden).toBe(true);
+        outer.remove();
+    });
+
+    it('⛔ iOS ៖ របាលាក់ · បញ្ជីនៅកំពូលរួច · ទាញម្រាមដៃចុះ ≥ SHOW_AFTER (គ្មាន scroll) ➜ លេច · បញ្ជីមិននៅកំពូល ➜ នៅលាក់', async () => {
+        await settleAt(500);
+        await hideBar();
+        touchAt(list, 'touchstart', 300);
+        for (const y of [320, 340, 370]) touchAt(list, 'touchmove', y);
+        touchAt(list, 'touchend', null);
+        uiState.flush();
+        expect(uiState.chromeHidden).toBe(true);
+        await settleAt(0);
+        await hideBar();
+        touchAt(list, 'touchstart', 300);
+        for (const y of [300 + FINGER_DIRECTION_SLOP_PX, 320, 340, 370]) touchAt(list, 'touchmove', y);
+        touchAt(list, 'touchend', null);
+        uiState.flush();
+        expect(uiState.chromeHidden).toBe(false);
+    });
+
+    it('⛔ iOS ៖ scroller ពីរឆ្លាស់គ្នាក្នុងការអូសតែមួយ ➜ ចម្ងាយបញ្ជីមិនត្រូវលុប ➜ លាក់', async () => {
+        const other = fakeScroller(pagesEl);
+        await settle(other, 3000);
+        await settleAt(1000);
+        let y = 600;
+        touchAt(list, 'touchstart', y);
+        for (let i = 1; i <= 4; i++) {
+            y -= 20;
+            touchAt(list, 'touchmove', y);
+            await scrollTo(list, 1000 + 25 * i);
+            await scrollTo(other, 3000 - 40 * i);
+        }
+        touchAt(list, 'touchend', null);
+        expect(uiState.chromeHidden).toBe(true);
+        other.remove();
+    });
+
+    it('⛔ iOS ៖ ម្រាមដៃនៅអូសឡើង · scroll ថយ ៧០px ដោយមិនមែនអ្នកប្រើ ➜ របានៅលាក់', async () => {
+        await settleAt(1000);
+        let y = 600;
+        touchAt(list, 'touchstart', y);
+        for (const top of [1060, 1120, 1180]) {
+            y -= 30;
+            touchAt(list, 'touchmove', y);
+            await scrollTo(list, top);
+        }
+        expect(uiState.chromeHidden).toBe(true);
+        await wait(CHROME_FLIP_SETTLE_MS + 20);
+        touchAt(list, 'touchmove', y - 30);
+        await scrollTo(list, 1110);
+        touchAt(list, 'touchend', null);
+        expect(uiState.chromeHidden).toBe(true);
+    });
+
+    it('⛔ iOS ៖ padding តារាង ៤៨px · ជិតចុងជាង padding + MAX_STEP ➜ មិនលាក់ (កុំ clamp) · ឆ្ងាយពីចុង ➜ លាក់ · Android ➜ លាក់ដូចមុន', async () => {
+        const main = document.createElement('div');
+        main.className = 'page-main';
+        pagesEl.appendChild(main);
+        const table = fakeScroller(main);
+        table.className = 'table-responsive';
+        table.style.paddingBottom = '48px';
+        const max = 8000 - 600;
+        document.documentElement.classList.add('ios-standalone');
+        try {
+            await settle(table, max - 150);
+            await fingerDrag(table, [max - 130, max - 110, max - 90, max - 70]);
+            expect(uiState.chromeHidden).toBe(false);
+            await settle(table, max - 600);
+            await fingerDrag(table, [max - 550, max - 500, max - 450]);
+            expect(uiState.chromeHidden).toBe(true);
+            uiState.chromeHidden = false;
+            uiState.flush();
+            document.documentElement.classList.remove('ios-standalone');
+            await settle(table, max - 150);
+            await fingerDrag(table, [max - 130, max - 110, max - 90, max - 70]);
+            expect(uiState.chromeHidden).toBe(true);
+        } finally {
+            document.documentElement.classList.remove('ios-standalone');
+            main.remove();
+        }
+    }, 20000);
 });

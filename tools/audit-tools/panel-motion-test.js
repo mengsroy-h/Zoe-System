@@ -639,11 +639,14 @@ function pngDiff(bufA, bufB, tol) {
             pages.scrollTo({ top: main.offsetTop - parseFloat(getComputedStyle(pages).scrollPaddingTop), behavior: 'instant' });
             await frames(); await wait(250);
             const shown = geo();
-            const rowsAll = [...document.querySelectorAll('#historyTableBody tr')];
+            const lastRow = () => {
+                const all = document.querySelectorAll('#historyTableBody tr');
+                return all.length ? all[all.length - 1].getBoundingClientRect() : null;
+            };
             const scrollBefore = table.scrollTop;
             table.scrollTop = table.scrollHeight;
             await frames(); await wait(150);
-            const last = rowsAll.length ? rowsAll[rowsAll.length - 1].getBoundingClientRect() : null;
+            const last = lastRow();
             const pillTop = bar.getBoundingClientRect().top + (parseFloat(getComputedStyle(bar, '::before').top) || 0);
             shown.endGap = last ? Math.round(Math.min(pillTop, table.getBoundingClientRect().bottom) - last.bottom) : -999;
             table.scrollTop = scrollBefore;
@@ -654,7 +657,7 @@ function pngDiff(bufA, bufB, tol) {
             const hidden = geo();
             table.scrollTop = table.scrollHeight;
             await frames(); await wait(150);
-            const lastHidden = rowsAll.length ? rowsAll[rowsAll.length - 1].getBoundingClientRect() : null;
+            const lastHidden = lastRow();
             hidden.endGap = lastHidden ? Math.round(table.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(table).borderBottomWidth) || 0) - lastHidden.bottom) : -999;
             table.scrollTop = scrollBefore;
             await frames(); await wait(100);

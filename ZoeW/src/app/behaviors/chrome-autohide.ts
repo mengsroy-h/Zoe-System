@@ -105,10 +105,6 @@ export function noteKeyboardViewport() {
 
 export const FINGER_DIRECTION_SLOP_PX = 6;
 
-export function chromeFollowsFinger() {
-    return document.documentElement.classList.contains('ios-standalone');
-}
-
 export function setupChromeAutoHide() {
     const pages = elementOf('appPages');
     const { navbar, tabbar } = appChromeElements();
@@ -133,25 +129,15 @@ export function setupChromeAutoHide() {
     let fingerStart = NaN;
     let fingerExtreme = NaN;
     let fingerTarget = null;
-    let fingerX = NaN;
-    let fingerY0 = NaN;
-    let fingerAxis = '';
-    let touchInput = false;
 
-    const noteInput = (byTouch = touchInput) => {
+    const noteInput = () => {
         inputAt = performance.now();
         flipsSinceInput = 0;
-        touchInput = byTouch;
     };
     const fingerY = (event) => {
         const point = event.touches && event.touches[0];
         const y = point ? Number(point.clientY) : NaN;
         return Number.isFinite(y) ? y : NaN;
-    };
-    const fingerXOf = (event) => {
-        const point = event.touches && event.touches[0];
-        const x = point ? Number(point.clientX) : NaN;
-        return Number.isFinite(x) ? x : NaN;
     };
     const noteTouch = (event) => {
         touching = !!(event.touches && event.touches.length);
@@ -159,25 +145,15 @@ export function setupChromeAutoHide() {
             fingerDir = 0;
             fingerStart = fingerY(event);
             fingerExtreme = fingerStart;
-            fingerY0 = fingerStart;
-            fingerX = fingerXOf(event);
-            fingerAxis = event.touches && event.touches.length > 1 ? 'pinch' : '';
             fingerTarget = event.target;
         }
-        noteInput(true);
+        noteInput();
     };
     const noteTouchMove = (event) => {
-        noteInput(true);
-        if (event.touches && event.touches.length > 1) fingerAxis = 'pinch';
+        noteInput();
         const y = fingerY(event);
         if (!Number.isFinite(y)) return;
-        if (!Number.isFinite(fingerStart)) { fingerStart = y; fingerExtreme = y; fingerY0 = y; return; }
-        if (!fingerAxis) {
-            const x = fingerXOf(event);
-            const dx = Number.isFinite(x) && Number.isFinite(fingerX) ? Math.abs(x - fingerX) : 0;
-            const dy = Math.abs(y - fingerY0);
-            if (Math.max(dx, dy) >= FINGER_DIRECTION_SLOP_PX) fingerAxis = dx > dy ? 'x' : 'y';
-        }
+        if (!Number.isFinite(fingerStart)) { fingerStart = y; fingerExtreme = y; return; }
         if (fingerDir > 0) {
             fingerExtreme = Math.min(fingerExtreme, y);
             if (y - fingerExtreme >= FINGER_DIRECTION_SLOP_PX) { fingerDir = -1; fingerStart = fingerExtreme; fingerExtreme = y; }
@@ -186,16 +162,7 @@ export function setupChromeAutoHide() {
             if (fingerExtreme - y >= FINGER_DIRECTION_SLOP_PX) { fingerDir = 1; fingerStart = fingerExtreme; fingerExtreme = y; }
         } else if (y - fingerStart <= -FINGER_DIRECTION_SLOP_PX) { fingerDir = 1; fingerExtreme = y; }
         else if (y - fingerStart >= FINGER_DIRECTION_SLOP_PX) { fingerDir = -1; fingerExtreme = y; }
-        if (chromeFollowsFinger()) followFinger(y);
-        else if (fingerDir < 0 && y - fingerStart >= SHOW_AFTER) showAtScrollerTop();
-    };
-    const followFinger = (y) => {
-        if (fingerAxis !== 'y' || window.innerWidth >= 992) return;
-        if (performance.now() - flipAt < CHROME_FLIP_SETTLE_MS) return;
-        const target = fingerTarget && fingerTarget.nodeType === 1 ? fingerTarget : null;
-        if (!target || target.closest('.modal, .side-drawer') || navbar.contains(target) || tabbar.contains(target)) return;
-        if (fingerDir > 0 && fingerStart - y >= HIDE_AFTER && !uiState.chromeHidden) hideAppChrome();
-        else if (fingerDir < 0 && y - fingerStart >= SHOW_AFTER && uiState.chromeHidden) showAppChrome();
+        if (fingerDir < 0 && y - fingerStart >= SHOW_AFTER) showAtScrollerTop();
     };
     const showAtScrollerTop = () => {
         if (!uiState.chromeHidden || window.innerWidth >= 992) return;
@@ -207,11 +174,11 @@ export function setupChromeAutoHide() {
         showAppChrome();
     };
     const noteWheel = (event) => {
-        noteInput(false);
+        noteInput();
         fingerDir = event.deltaY > 0 ? 1 : (event.deltaY < 0 ? -1 : 0);
     };
     const noteOtherInput = () => {
-        noteInput(false);
+        noteInput();
         fingerDir = 0;
     };
     const notePointerMove = (event) => { if (event.buttons && event.pointerType !== 'touch') noteOtherInput(); };
@@ -235,7 +202,6 @@ export function setupChromeAutoHide() {
         if (seen === undefined) return;
         const delta = top - seen;
         if (!delta) return;
-        if (touchInput && chromeFollowsFinger() && (touching || now - inputAt <= CHROME_SCROLL_INTENT_MS)) { travel = 0; return; }
         if (againstFinger(delta, now)) return;
         if (top <= TOP_ZONE) { travel = 0; showAppChrome(); return; }
         if (!userIsScrolling(now)) { travel = 0; return; }
@@ -273,7 +239,7 @@ export function setupChromeAutoHide() {
     document.addEventListener('touchcancel', noteTouch, listenOptions);
     document.addEventListener('wheel', noteWheel, listenOptions);
     document.addEventListener('keydown', noteOtherInput, listenOptions);
-    document.addEventListener('pointerdown', (event) => { if (event.pointerType === 'touch') noteInput(true); else noteOtherInput(); }, listenOptions);
+    document.addEventListener('pointerdown', (event) => { if (event.pointerType === 'touch') noteInput(); else noteOtherInput(); }, listenOptions);
     document.addEventListener('pointermove', notePointerMove, listenOptions);
     document.addEventListener('focusin', noteKeyboardIntent, listenOptions);
     document.addEventListener('pointerdown', noteKeyboardIntent, listenOptions);

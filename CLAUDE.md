@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.254` (`zoew-v517`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.255` (`zoew-v517`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -964,7 +964,7 @@ screen's rounded corner and iOS shortened the scroll indicator) ⛔ never end th
 gets `padding-bottom: calc(var(--tabbar-height) + 8px − var(--page-foot))` while the bar shows and 0 under `body.chrome-hidden` (owner report:
 row 1 was the last row but an empty band stayed under it with the bar hidden) ➜ the last row scrolls above the pill, or down to the card's
 bottom with the bar hidden, and a scroll up snaps the card 8px under the navbar like the drag handle · the padding drop cannot clamp the
-list into a bar flip (A617's jump) because on the Home Screen the finger alone moves the bar (bar hiding, below) · an empty card's `.empty-state` gets the same bottom margin (scan tab 📭 stays above the pill) ⛔ never a
+list into a bar flip (A617's jump) because a scroll against the finger is not counted (bar hiding, below) · an empty card's `.empty-state` gets the same bottom margin (scan tab 📭 stays above the pill) ⛔ never a
 shorter card (owner report: the phone search peeked above it and the handle stopped below the top) ⛔ never stop the Home Screen card above
 the pill again · Safari tabs keep the app.css iOS block
 (`tools/audit-tools/zoew/tests/ios-home-card-foot.test.ts` · `layout-check` · `panel-motion-test` rotation part: card under the pill, equal height in both states, card top = navbar + 8 after the
@@ -1025,13 +1025,10 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   card's expand puts `#appPages` back to 0 from code at touchend, and the old handler read it as the user scrolling to the top
   and showed the bar after a swipe up) · every scroller that scrolled in a frame is counted, each against its own last position
   (WeakMap) ⛔ never reset the travel when the scroller changes (two scrollers interleaving cancelled it) · a downward finger
-  pull ≥ `SHOW_AFTER` on a scroller already at its top shows the bar with no scroll event · iOS Home Screen
-  (`chromeFollowsFinger()`): the finger alone moves the bar, an upward vertical swipe ≥ `HIDE_AFTER` hides and a downward one
-  ≥ `SHOW_AFTER` shows, even where nothing scrolls (owner report: «អូសម្រាមដៃឡើង លាក់ ម្រាប់ដៃចុះ បង្ហាញ … ពេលខ្លះមិនលាក់សោះ»);
-  scroll deltas during a touch or its momentum are ignored there (the top zone re-showed the bar under a swipe up; the
-  expand swipe scrolls nothing) · sideways swipes, two fingers, `.modal` / `.side-drawer` and the bars themselves never move
-  it ⛔ never a near-end no-hide zone (owner screenshot: the bar stayed on the last rows). Android keeps the scroll travel.
-  Guard: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx`.
+  pull ≥ `SHOW_AFTER` on a scroller already at its top shows the bar with no scroll event · iOS uses the same scroll travel
+  as Android, momentum included ⛔ never a finger-distance-only rule (owner: «ធ្វើអោយដូច android … ពេលមានចលនារមូរចុះឬឡើង»;
+  a 20px flick scrolls hundreds of px and must hide) ⛔ never a near-end no-hide zone (owner screenshot: the bar stayed on
+  the last rows). Guard: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx`.
 - ⛔ The bar moves only on **user** scrolling: a delta counts only during a touch or ≤ `CHROME_SCROLL_INTENT_MS` after touch ·
   wheel · key · pointer input; after the last input at most one flip; nothing counts for `CHROME_FLIP_SETTLE_MS` after any flip.
   Programmatic scroll writes (virtualizer corrections · clamps · scroll anchoring) never drive it — on the APK they formed a

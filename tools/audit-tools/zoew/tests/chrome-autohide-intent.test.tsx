@@ -15,15 +15,13 @@
  *    ពីរឆ្លាស់គ្នាមិនលុបចម្ងាយ (៣) ទាញម្រាមដៃចុះ ≥ SHOW_AFTER លើបញ្ជីដែលនៅកំពូលរួច ➜ លេច (គ្មាន scroll) (៤) iOS ៖ padding តារាងក្រោម ➜ ០
  *    ពេលរបាលាក់ (ដូច Android) · ការលាក់ជិតចុងលាក់បានដូច Android (រូបម្ចាស់គម្រោង IMG_729 ៖ ការការពារ «មិនលាក់ជិតចុង» ធ្វើឲ្យរបា
  *    នៅលេចជួរចុងក្រោយ) · scroll clamp ពេល padding បង្រួមផ្ទុយទិសម្រាមដៃ ➜ មិនរាប់ (មូលហេតុ A617 គឺរង្វង់នេះ)។
- * ⛔ iPhone App លើ Home Screen (សំណើម្ចាស់គម្រោង ៖ «ធ្វើអោយពេល អូសម្រាមដៃឡើង លាក់ ម្រាប់ដៃចុះ បង្ហាញ ដូច android មក លាក់បង្ហាញដោយពេល
- *    ពេលខ្លះមិនលាក់សោះហ្មង») ៖ `chromeFollowsFinger()` ➜ ម្រាមដៃខ្លួនឯងសម្រេច ៖ អូសឡើង ≥ HIDE_AFTER ➜ លាក់ · អូសចុះ ≥ SHOW_AFTER ➜ លេច ·
- *    scroll ពេលប៉ះ/momentum មិនរាប់ ➜ (ក) អូសឡើងលើកន្លែងរមូរមិនបាន (កាតបង្រួម/ពង្រីក) ក៏លាក់ (ខ) ចន្លោះកំពូល ៥៦px មិនបង្ហាញវិញ ·
- *    អូសចំហៀង · ម្រាមដៃពីរ · ក្នុង modal/drawer · លើរបាខ្លួនឯង ➜ មិនប្តូរ · Android មិនប្តូរ។
+ * ⛔ iPhone App លើ Home Screen (សំណើម្ចាស់គម្រោង ៖ «នៅដដែលសូមអ្នកធ្វើអោយដូច android ទៅ ពេលមានចលនារមូរចុះឬឡើង auto hide ដំណើរការ
+ *    តាមហ្នឹងទៅ») ៖ ការរមូរ (រួម momentum) សម្រេចដូច Android ⛔ មិនមែនចម្ងាយម្រាមដៃតែឯង (ការអូសរហ័ស ២០px ➜ បញ្ជីរមូររាប់រយ px ➜ ត្រូវលាក់)។
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { refTo } from '../../../../ZoeW/src/app/refs';
-import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, FINGER_DIRECTION_SLOP_PX, chromeFollowsFinger, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
+import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, FINGER_DIRECTION_SLOP_PX, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -46,21 +44,6 @@ function touchAt(el: HTMLElement, type: string, y: number | null) {
     const event = new Event(type, { bubbles: true });
     Object.defineProperty(event, 'touches', { value: y === null ? [] : [{ clientY: y }] });
     el.dispatchEvent(event);
-}
-
-function touchXY(el: HTMLElement, type: string, x: number, y: number) {
-    const event = new Event(type, { bubbles: true });
-    Object.defineProperty(event, 'touches', { value: [{ clientX: x, clientY: y }] });
-    el.dispatchEvent(event);
-}
-
-async function fingerOnly(el: HTMLElement, ys: number[], xs: number[] = []) {
-    touchXY(el, 'touchstart', xs[0] ?? 200, ys[0]);
-    for (let i = 1; i < ys.length; i++) {
-        touchXY(el, 'touchmove', xs[i] ?? 200, ys[i]);
-        await wait(16);
-    }
-    touchAt(el, 'touchend', null);
 }
 
 async function scrollTo(el: HTMLElement, top: number) {
@@ -361,82 +344,39 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         }
     }, 20000);
 
-    describe('iPhone ៖ របាតាមម្រាមដៃផ្ទាល់', () => {
-        let card: HTMLElement;
-        beforeAll(() => {
-            card = document.createElement('div');
-            pagesEl.appendChild(card);
-        });
+    describe('iPhone ៖ ការរមូរសម្រេចដូច Android', () => {
         const asIOS = async (run: () => Promise<void>) => {
             document.documentElement.classList.add('ios-standalone');
             try { await run(); } finally { document.documentElement.classList.remove('ios-standalone'); }
         };
 
-        it('⛔ អូសម្រាមដៃឡើងលើកន្លែងរមូរមិនបាន ➜ លាក់ · អូសចុះ ➜ លេច', async () => {
+        it('⛔ អូសឡើងរហ័សតែ ២០px ➜ momentum រមូរចុះ ➜ លាក់', async () => {
             await asIOS(async () => {
-                expect(chromeFollowsFinger()).toBe(true);
-                await settle(list, 0);
-                await fingerOnly(card, [600, 590, 570, 550]);
-                expect(uiState.chromeHidden).toBe(true);
-                await wait(CHROME_FLIP_SETTLE_MS + 20);
-                await fingerOnly(card, [400, 410, 430, 460]);
-                expect(uiState.chromeHidden).toBe(false);
-            });
-        });
-
-        it('⛔ អូសឡើងពីកំពូលបញ្ជី (scroll ក្នុង ៥៦px) ➜ លាក់ ហើយនៅលាក់', async () => {
-            await asIOS(async () => {
-                await settle(list, 0);
-                await fingerDrag(list, [10, 20, 35, 50, 55], 600, -12);
-                expect(uiState.chromeHidden).toBe(true);
-                await scrollTo(list, 54);
-                await scrollTo(list, 40);
+                await settle(list, 1000);
+                await fingerDrag(list, [1010, 1020], 600, -10);
+                for (const top of [1100, 1200, 1300]) await scrollTo(list, top);
                 expect(uiState.chromeHidden).toBe(true);
             });
         });
 
-        it('⛔ ពាក់កណ្តាលបញ្ជី ៖ អូសចុះ ៣០px ➜ នៅលាក់ · ៦០px ➜ លេច (scroll ថយ momentum មិនប្តូរ)', async () => {
+        it('⛔ អូសចុះរហ័សតែ ២០px ➜ momentum រមូរឡើង ➜ បង្ហាញ', async () => {
             await asIOS(async () => {
                 await settle(list, 3000);
                 await hideBar();
-                await fingerDrag(list, [2990, 2975, 2970], 400, 10);
-                expect(uiState.chromeHidden).toBe(true);
-                await wait(CHROME_FLIP_SETTLE_MS + 20);
-                await fingerDrag(list, [2950, 2930, 2900, 2880, 2860, 2840], 400, 12);
-                expect(uiState.chromeHidden).toBe(false);
-                await scrollTo(list, 2700);
-                await scrollTo(list, 2500);
+                await fingerDrag(list, [2990, 2980], 400, 10);
+                for (const top of [2900, 2800, 2700]) await scrollTo(list, top);
                 expect(uiState.chromeHidden).toBe(false);
             });
         });
 
-        it('អូសចំហៀង · ក្នុង modal · ម្រាមដៃពីរ ➜ មិនប្តូរ', async () => {
+        it('⛔ អូសឡើងពីកំពូលបញ្ជី ➜ លាក់ · ការដាក់ទីតាំងពីកូដទិសផ្ទុយ ➜ នៅលាក់', async () => {
             await asIOS(async () => {
                 await settle(list, 0);
-                await fingerOnly(card, [600, 595, 590, 580], [200, 240, 280, 320]);
-                expect(uiState.chromeHidden).toBe(false);
-                const modal = document.createElement('div');
-                modal.className = 'modal';
-                const inner = document.createElement('div');
-                modal.appendChild(inner);
-                document.body.appendChild(modal);
-                await fingerOnly(inner, [600, 590, 560, 520]);
-                expect(uiState.chromeHidden).toBe(false);
-                modal.remove();
-                const two = new Event('touchstart', { bubbles: true });
-                Object.defineProperty(two, 'touches', { value: [{ clientX: 100, clientY: 600 }, { clientX: 300, clientY: 600 }] });
-                card.dispatchEvent(two);
-                for (const y of [590, 560, 520]) touchXY(card, 'touchmove', 100, y);
-                touchAt(card, 'touchend', null);
-                expect(uiState.chromeHidden).toBe(false);
+                await fingerDrag(list, [30, 60, 90, 120, 150, 180]);
+                expect(uiState.chromeHidden).toBe(true);
+                await scrollTo(list, 40);
+                expect(uiState.chromeHidden).toBe(true);
             });
-        });
-
-        it('Android ៖ អូសឡើងដោយគ្មាន scroll ➜ របានៅដដែល', async () => {
-            expect(chromeFollowsFinger()).toBe(false);
-            await settle(list, 0);
-            await fingerOnly(card, [600, 590, 570, 550, 520]);
-            expect(uiState.chromeHidden).toBe(false);
         });
     });
 });

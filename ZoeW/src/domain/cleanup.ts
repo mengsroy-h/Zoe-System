@@ -1171,17 +1171,30 @@ export function cleanupTrashLifecycleMatches(actual, expected) {
         && actual.scanDate === expected.scanDate && JSON.stringify(basis(actual)) === JSON.stringify(basis(expected));
 }
 
-export async function cleanupTrashUnconsumed(trashItem, owner = captureTrashGenerationOwner(), requireSource = false) {
-    if (!owner || !trashGenerationOwnerCurrent(owner)) return false;
+// 'ok' ➜ the slot may take this trash copy · 'held' ➜ a receipt or another copy says no · 'unreadable' ➜ the network lost a read,
+// nothing was decided (a retry may pass) ⛔ never fold 'unreadable' into 'held': an automatic cleanup that already deleted its
+// history row would stop with the parcel kept only in this device's journal (Dec 2026: one ZTO-returned parcel lost that way).
+export async function cleanupTrashSlotAdmission(trashItem, owner = captureTrashGenerationOwner(), requireSource = false): Promise<'ok' | 'held' | 'unreadable'> {
+    if (!owner || !trashGenerationOwnerCurrent(owner)) return 'held';
+    const lost = (result) => (!result.ok && result.unreadable === true && trashGenerationOwnerCurrent(owner) ? 'unreadable' : 'held');
     const consumption = await readTrashConsumption(trashItem?.id, owner);
-    if (!consumption.ok || !trashSourceUnconsumed(trashItem, consumption.value)) return false;
+    if (!consumption.ok) return lost(consumption);
+    if (!trashSourceUnconsumed(trashItem, consumption.value)) return 'held';
+    let source;
     try {
-        const source = await readRestoreServerNode(owner.sdk, owner.db, `zoew_recently_deleted_cod_dod/${trashItem.id}`);
+        source = await readRestoreServerNode(owner.sdk, owner.db, `zoew_recently_deleted_cod_dod/${trashItem.id}`);
+    } catch (error) { return trashGenerationOwnerCurrent(owner) ? 'unreadable' : 'held'; }
+    try {
         if (!trashGenerationOwnerCurrent(owner) || !(source === null && !requireSource && trashGenerationOf(trashItem) !== 0 || cleanupTrashLifecycleMatches(source, trashItem)
-            && !rowOperationActive(source) && !['restoreClaim', 'restoreClaimId', 'restoreClaimToken'].some(key => source[key] !== undefined && source[key] !== null))) return false;
-        const confirmed = await readTrashConsumption(trashItem.id, owner);
-        return confirmed.ok && trashGenerationOwnerCurrent(owner) && trashSourceUnconsumed(trashItem, confirmed.value);
-    } catch (error) { return false; }
+            && !rowOperationActive(source) && !['restoreClaim', 'restoreClaimId', 'restoreClaimToken'].some(key => source[key] !== undefined && source[key] !== null))) return 'held';
+    } catch (error) { return 'held'; }
+    const confirmed = await readTrashConsumption(trashItem.id, owner);
+    if (!confirmed.ok) return lost(confirmed);
+    return trashGenerationOwnerCurrent(owner) && trashSourceUnconsumed(trashItem, confirmed.value) ? 'ok' : 'held';
+}
+
+export async function cleanupTrashUnconsumed(trashItem, owner = captureTrashGenerationOwner(), requireSource = false) {
+    return await cleanupTrashSlotAdmission(trashItem, owner, requireSource) === 'ok';
 }
 
 export async function cleanupTrashPurged(trashItem, owner = captureTrashGenerationOwner()) {
@@ -1266,13 +1279,30 @@ export async function prepareCleanupTrashGeneration(trashItem, operation, owner 
 }
 
 export async function claimCleanupTrashSlot(trashItem, moved?, operation?, owner = captureTrashGenerationOwner()) {
-    if (!owner || !await cleanupTrashUnconsumed(trashItem, owner)) throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true });
+    const admission = owner ? await cleanupTrashSlotAdmission(trashItem, owner) : 'held';
+    // nothing sent yet: a lost read is retried by the caller (retryAsync), never a HOLD
+    if (admission === 'unreadable') throw Object.assign(new Error('TRASH_SLOT_UNREADABLE'), { trashNotSent: true });
+    if (admission !== 'ok') throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true, trashNotSent: true });
     const result = await owner.sdk.runTransaction(owner.sdk.ref(owner.db, `zoew_recently_deleted_cod_dod/${trashItem.id}`), current =>
         !trashGenerationOwnerCurrent(owner) || current ? undefined : trashItem);
     if (!trashGenerationOwnerCurrent(owner)) throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true });
     const existing = result?.snapshot?.val();
     if (!existing || !cleanupTrashLifecycleMatches(existing, trashItem)) throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true });
     return true;
+}
+
+// Remembers whether any attempt may have sent the trash copy. A lost read after a send is ambiguous (the copy may already sit
+// on the server) ➜ hold it like TRASH_GENERATION_HOLD (journal kept, resume finds the copy) ⛔ never restore to history then:
+// the parcel would be in history and in trash at once. A lost read with nothing ever sent ➜ the caller may restore.
+export function trashSendTracker() {
+    let sent = false;
+    return {
+        claim: <T>(attempt: Promise<T>): Promise<T> => attempt.then((value) => { sent = true; return value; }, (error) => {
+            if (!error?.trashNotSent) sent = true;
+            throw error;
+        }),
+        holds: (error) => error?.message === 'TRASH_GENERATION_HOLD' || (error?.message === 'TRASH_SLOT_UNREADABLE' && sent)
+    };
 }
 
 export function cleanupPartialTrashId(itemId, reason, claimedPartial) {
@@ -1551,7 +1581,8 @@ export async function claimAndCleanupItem(id, reason, opts?) {
             dataState.deletedItems.unshift(trashItem);
             let trashSaved = false;
             let trashElsewhere = false;
-            const writeTrash = () => (cleanupIsCurrent() ? claimCleanupTrashSlot(trashItem, false, operation, generationOwner) : Promise.reject(Object.assign(new Error('Cleanup session changed'), { noRetry: true })))
+            const trashSend = trashSendTracker();
+            const writeTrash = () => (cleanupIsCurrent() ? trashSend.claim(claimCleanupTrashSlot(trashItem, false, operation, generationOwner)) : Promise.reject(Object.assign(new Error('Cleanup session changed'), { noRetry: true })))
                 .then((claimed) => { trashElsewhere = !claimed; });
             await notifyIfSlow(retryAsync(writeTrash, 4, 1500, captureConnectionOperation()),
                 TRASH_WRITE_SLOW_NOTICE_MS,
@@ -1565,7 +1596,12 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                     noteCleanupSessionSwitch('trash', trashItem.id);
                     return;
                 }
-                if (trashErr?.message === 'TRASH_GENERATION_HOLD') { showToast('⏳ ការសម្អាតកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។'); return; }
+                if (trashSend.holds(trashErr)) {
+                    // the history row is already gone: the parcel now lives only in this device's journal (or in an unconfirmed trash copy) ➜ never silent
+                    if (window.ZoeErrors) ZoeErrors.capture(new Error('Cleanup trash held after the history row was deleted'), { zone: 'money', context: 'claimAndCleanupItem trash held', itemId: id, reason, cause: trashErr?.message });
+                    showToast('⏳ ការសម្អាតកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។');
+                    return;
+                }
                 if (window.ZoeErrors) ZoeErrors.capture(trashErr, { zone: 'money', context: 'claimAndCleanupItem trash write failed after retries', itemId: id, reason });
 
                 try {

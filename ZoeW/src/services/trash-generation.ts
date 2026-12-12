@@ -20,7 +20,7 @@ export function trashGenerationOwnerCurrent(owner: TrashGenerationOwner) {
         && owner.uid === firebaseState.auth?.currentUser?.uid && owner.scope === liveShopScope();
 }
 
-export async function readTrashConsumption(sourceId: string, owner: TrashGenerationOwner): Promise<{ ok: true; value: TrashConsumption | null } | { ok: false }> {
+export async function readTrashConsumption(sourceId: string, owner: TrashGenerationOwner): Promise<{ ok: true; value: TrashConsumption | null } | { ok: false; unreadable?: true }> {
     if (!trashGenerationOwnerCurrent(owner) || typeof sourceId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(sourceId)) return { ok: false };
     try {
         const ref = owner.sdk.ref(owner.db, TRASH_CONSUMPTIONS_ROOT + '/' + sourceId), url = txRestUrl(ref);
@@ -28,7 +28,7 @@ export async function readTrashConsumption(sourceId: string, owner: TrashGenerat
         if (!trashGenerationOwnerCurrent(owner)) return { ok: false };
         if (value === null) return { ok: true, value: null };
         return trashConsumptionValid(value) && value.sourceId === sourceId && value.scope === owner.scope ? { ok: true, value } : { ok: false };
-    } catch (error) { return { ok: false }; }
+    } catch (error) { return trashGenerationOwnerCurrent(owner) ? { ok: false, unreadable: true } : { ok: false }; }
 }
 
 export async function allocateTrashGeneration(sourceId: string, owner: TrashGenerationOwner, deletedAt?: number): Promise<number | null> {

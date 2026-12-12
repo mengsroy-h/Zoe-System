@@ -53,7 +53,7 @@ it.each(['unknown', 'undefined', 'malformed', 'foreign-source', 'foreign-scope']
     if (kind === 'malformed') value = { generation: 0 };
     if (kind === 'foreign-source') value = { ...receipt(), sourceId: 'other' };
     if (kind === 'foreign-scope') value = { ...receipt(), scope: 'other' };
-    expect(await readTrashConsumption('source', captured)).toEqual({ ok: false }); expect(await allocateTrashGeneration('source', captured)).toBeNull();
+    expect(await readTrashConsumption('source', captured)).toEqual(kind === 'unknown' ? { ok: false, unreadable: true } : { ok: false }); expect(await allocateTrashGeneration('source', captured)).toBeNull();
 });
 it.each(['db', 'sdk', 'uid', 'scope', 'authGeneration'])('generation ៖ read ក្រោយ %s ប្ដូរត្រូវ HOLD', async kind => {
     const captured = captureTrashGenerationOwner()!;

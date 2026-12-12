@@ -1041,7 +1041,7 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
 - ⛔ Android browser/PWA soft keyboard (below 992px, not the APK): Chrome resizes only the visual viewport, so the layout
   stays full height and a page card ran under the keyboard. While the phone search is focused or the history card is expanded,
   `androidWebKeyboardCover()` passes `uiState.keyboardCover` (`--keyboard-cover`) through ➜ body gets `android-keyboard` +
-  `chrome-hidden` and `.app-pages` pads its bottom by `--keyboard-cover` + 8px, so the card ends above the keyboard as on the
+  `chrome-hidden` and `.app-pages` pads its bottom by `--keyboard-cover` + `--page-extension` + 8px, so the card ends above the keyboard as on the
   APK. A keyboard that belongs to a modal or a drawer (☰ · 🔔) changes nothing behind it. ⛔ never set `uiState.keyboardOpen`
   there (it is APK-only and switches the modal keyboard measurement off).
   Guard: `tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx`.

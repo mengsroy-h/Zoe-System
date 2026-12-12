@@ -107,7 +107,7 @@
 **ZoeW** (`zoew-v513` ➜ `zoew-v515` · `2.50.250` / `zoew-v514` ទុកឲ្យ PR ដែលនៅបើក)។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · Android native មិនប្រែ។ សំណើម្ចាស់គម្រោង ៖ «PWA លើ android ប្រអប ប្រវត្តិមិន ឈ លើ keyboard ពេល keyboard បើក មិនដូច APK និង PWA iOS ធ្វើអោយពេល keyboard បើក មើលមិនឃើញទិន្នន័យនៅក្រោមគេ … និងជួយសម្រួល auto hide tab bar លើ PWA iOS អោយស្គាល់ពេល scroll ផង scroll up=hide scroll down=show អោយ smooth ដូច android ផង វាអត់សូវត្រូវ ជូនកាល scroll up ក៏នៅ show»។ ⛔ `chrome-autohide.ts` ស្ថិតក្នុងតំបន់ហាមប៉ះ ➜ កែតាមរបាយការណ៍ម្ចាស់គម្រោងនេះ · LOCK sha256 ក្នុង `forbidden-zone-lock.test.ts` ធ្វើបច្ចុប្បន្នភាព · ត្រូវផ្ទៀងលើ iPhone និង Android ពិតមុន merge (📌)។
 - **`src/app/behaviors/android-web-keyboard.ts`** (ថ្មី)៖ `androidWebKeyboardCover()` ៖ Android browser/PWA (មិនមែន APK · ក្រោម 992px) ពេលប្រអប់ស្វែងរកលេខទូរស័ព្ទមាន focus ឬកាតប្រវត្តិពង្រីក ➜ ឲ្យកម្ពស់ keyboard ដែលវាស់រួចស្រាប់ (`uiState.keyboardCover`) · keyboard របស់ modal ឬផ្ទាំង ☰ · 🔔 ➜ ០ (ទំព័រក្រោយមិនប្រែ) · ករណីផ្សេង ➜ ០។
 - **`src/app/components/shell/DocumentEffects.tsx`**៖ តម្លៃនោះ > ០ ➜ body `android-keyboard` + `chrome-hidden` (របា Tab លាក់ដូច APK) · ⛔ មិនប៉ះ `uiState.keyboardOpen` (APK តែប៉ុណ្ណោះ)។
-- **`src/styles/react-root.css`**៖ `body.android-keyboard` ➜ `.app-pages` padding បាត = `--keyboard-cover` + 8px ➜ កាតបញ្ចប់លើ keyboard។
+- **`src/styles/react-root.css`**៖ `body.android-keyboard` ➜ `.app-pages` padding បាត = `--keyboard-cover` + `--page-extension` + 8px (ដូច padding របា Tab លាក់របស់ app.css) ➜ កាតបញ្ចប់លើ keyboard។
 - **`src/app/behaviors/chrome-autohide.ts`**៖ `scrollTopInRange()` អានទីតាំងរមូរកាត់ក្នុង `[0, scrollHeight − clientHeight]` ➜ ការលោតលើសចុងបញ្ជីរបស់ iOS មិនរាប់ជាការអូសទិសផ្ទុយទៀតទេ។
 - **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
 

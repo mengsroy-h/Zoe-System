@@ -116,7 +116,7 @@ describe('PWA Android ៖ កាតប្រវត្តិឈរលើ keyboard
     });
 
     it('CSS ៖ `.app-pages` padding ក្រោម = គម្រប keyboard + ៨ ក្នុងស្ថានភាពស្វែងរក និងផ្ទាំងបង្រួម', () => {
-        const decl = 'padding-bottom: calc(var(--keyboard-cover, 0px) + 8px);';
+        const decl = 'padding-bottom: calc(var(--keyboard-cover, 0px) + var(--page-extension, 0px) + 8px);';
         for (const sel of ['body.android-keyboard .app-pages:has(> .app-page.active > .page-side.search-focus)',
             'body.android-keyboard .app-pages.history-expanded']) {
             expect(rulesFor(sel).some((body) => body.includes(decl))).toBe(true);

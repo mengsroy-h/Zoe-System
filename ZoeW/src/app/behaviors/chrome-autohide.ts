@@ -2,7 +2,7 @@ import { uiState } from '../../core/state';
 import { hideAppChrome, showAppChrome } from '../../ui/chrome-autohide';
 import { isNativeAndroid } from '../../platform/native';
 import { commitNow } from '../flush';
-import { activeElementIsTextField, elementOf } from '../refs';
+import { activeElementIsTextField, elementOf, takeScriptScrollTop } from '../refs';
 
 export function appChromeElements() {
     return {
@@ -114,7 +114,7 @@ export const CHROME_TOUCH_STALE_MS = 1000;
 export const CHROME_TRACK_REVERSE_PX = 24;
 
 export function chromeTracksScroll() {
-    return document.documentElement.classList.contains('ios-standalone');
+    return !!window.navigator && window.navigator.standalone === true;
 }
 
 export function setupChromeAutoHide() {
@@ -129,6 +129,7 @@ export function setupChromeAutoHide() {
     const MAX_STEP = 120;
 
     const lastTops = new WeakMap();
+    const lastHeights = new WeakMap();
     const pendingScrollers = new Set<Element>();
     let travel = 0;
     let scrollFrame = null;
@@ -195,8 +196,10 @@ export function setupChromeAutoHide() {
         if (performance.now() - flipAt < CHROME_FLIP_SETTLE_MS) return;
         const target = fingerTarget && fingerTarget.nodeType === 1 ? fingerTarget : null;
         if (!target || target.closest('.modal, .side-drawer')) return;
-        const scroller = scrollerOf(target);
-        if (scroller && scrollTopInRange(scroller) > 1) return;
+        for (let node = target; node; node = node.parentElement) {
+            const top = lastTops.get(node);
+            if (top !== undefined && top > 1) return;
+        }
         showAppChrome();
     };
     const noteWheel = (event) => {
@@ -278,17 +281,35 @@ export function setupChromeAutoHide() {
         flipsSinceInput++;
     });
 
+    const trackedDelta = (el, top, seen, now) => {
+        const height = el.scrollHeight;
+        const seenHeight = lastHeights.get(el);
+        lastHeights.set(el, height);
+        const scripted = takeScriptScrollTop(el);
+        if (seen === undefined) return 0;
+        const max = Math.max(0, height - el.clientHeight);
+        const delta = top - (scripted === undefined ? seen : Math.min(Math.max(scripted, 0), max));
+        if (!delta) return 0;
+        if (delta < 0 && seenHeight !== undefined && height < seenHeight && top >= max - 1) return 0;
+        if (fingerDown(now) && fingerDir !== 0 && (delta > 0 ? 1 : -1) !== fingerDir) return 0;
+        return delta;
+    };
+
     const processScroller = (el, now) => {
         if (!el || typeof el.scrollTop !== 'number') return;
         if (el.closest('.modal, .side-drawer')) return;
         const top = scrollTopInRange(el);
         const seen = lastTops.get(el);
         lastTops.set(el, top);
+        if (chromeTracksScroll()) {
+            const tracked = trackedDelta(el, top, seen, now);
+            if (tracked) trackScroller(el, top, tracked, now);
+            return;
+        }
         if (seen === undefined) return;
         const delta = top - seen;
         if (!delta) return;
         if (againstFinger(delta, now)) return;
-        if (chromeTracksScroll()) { trackScroller(el, top, delta, now); return; }
         if (top <= TOP_ZONE) { travel = 0; showAppChrome(); return; }
         if (!userIsScrolling(now)) { travel = 0; return; }
         const step = Math.max(-MAX_STEP, Math.min(MAX_STEP, delta));

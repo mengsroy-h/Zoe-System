@@ -25,7 +25,7 @@
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
-import { refTo } from '../../../../ZoeW/src/app/refs';
+import { refTo, setElementScrollTop } from '../../../../ZoeW/src/app/refs';
 import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, CHROME_TOUCH_STALE_MS, CHROME_TRACK_MIN_PX, CHROME_TRACK_SETTLE_MS, FINGER_DIRECTION_SLOP_PX, chromeTracksScroll, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -44,6 +44,42 @@ function fakeScroller(parent: HTMLElement) {
 
 let list: HTMLElement;
 let pagesEl: HTMLElement;
+
+function iosListScroller(parent: HTMLElement, pad: number) {
+    // WebKit iOS ពិត ៖ padding ក្រោមតារាង = `pad` ពេលរបាបង្ហាញ · ០ ពេលលាក់ (react-root.css) ➜ scrollHeight បង្រួម ➜ browser clamp
+    //    scrollTop ទៅចុងថ្មី ហើយផ្ញើ `scroll` (ការថយនេះមិនមែនជាការអូសរបស់អ្នកប្រើ)
+    const el = document.createElement('div');
+    el.style.overflowY = 'auto';
+    let top = 0;
+    const height = () => 8000 + (uiState.chromeHidden ? 0 : pad);
+    Object.defineProperty(el, 'scrollHeight', { configurable: true, get: height });
+    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => 600 });
+    Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => top, set: (v) => { top = Math.min(Math.max(v, 0), height() - 600); } });
+    let clamps = 0;
+    const off = uiState.subscribe(() => {
+        const max = height() - 600;
+        if (top <= max) return;
+        top = max;
+        clamps++;
+        setTimeout(() => el.dispatchEvent(new Event('scroll', { bubbles: true })), 0);
+    });
+    parent.appendChild(el);
+    return { el, clamps: () => clamps, remove: () => { off(); el.remove(); } };
+}
+
+function blindTouch(el: HTMLElement, type: string, down: boolean) {
+    // touch ដែលគ្មាន `clientY` ➜ App មិនដឹងទិសម្រាមដៃ (WebKit មិនធានាផ្ញើ touchmove ពេលកំពុងរមូរ native)
+    const event = new Event(type, { bubbles: true });
+    Object.defineProperty(event, 'touches', { value: down ? [{}] : [] });
+    el.dispatchEvent(event);
+}
+
+function setStandalone(on: boolean) {
+    // ផ្លូវរកឃើញដូច production ៖ `boot-flags.js` ដាក់ `html.ios-standalone` ពី `navigator.standalone === true` ហើយ `chromeTracksScroll()` អានវាដូចគ្នា
+    if (on) Object.defineProperty(window.navigator, 'standalone', { configurable: true, value: true });
+    else delete (window.navigator as { standalone?: boolean }).standalone;
+    document.documentElement.classList.toggle('ios-standalone', on);
+}
 
 function touchAt(el: HTMLElement, type: string, y: number | null) {
     const event = new Event(type, { bubbles: true });
@@ -324,36 +360,37 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         const main = document.createElement('div');
         main.className = 'page-main';
         pagesEl.appendChild(main);
-        const table = fakeScroller(main);
+        const list48 = iosListScroller(main, 48);
+        const table = list48.el;
         table.className = 'table-responsive';
-        table.style.paddingBottom = '48px';
-        const max = 8000 - 600;
-        document.documentElement.classList.add('ios-standalone');
+        const max = 8000 + 48 - 600;
+        setStandalone(true);
         try {
-            await settle(table, max - 150);
+            await settle(table, max - 100);
             let y = 600;
             touchAt(table, 'touchstart', y);
-            for (const top of [max - 130, max - 110, max - 90, max - 70]) {
-                y -= 30;
+            for (const top of [max - 80, max - 60, max - 40, max - 20, max]) {
+                y -= 20;
                 touchAt(table, 'touchmove', y);
                 await scrollTo(table, top);
             }
             touchAt(table, 'touchend', null);
+            await wait(CHROME_TRACK_SETTLE_MS + 100);
+            expect(list48.clamps()).toBe(1);
+            expect(table.scrollTop).toBe(max - 48);
             expect(uiState.chromeHidden).toBe(true);
-            await scrollTo(table, max - 70 - 22);
-            await wait(CHROME_FLIP_SETTLE_MS + 20);
-            await scrollTo(table, max - 70 - 48);
-            expect(uiState.chromeHidden).toBe(true);
+            expect(uiState.chromeTrackShift).toBe(-1);
         } finally {
-            document.documentElement.classList.remove('ios-standalone');
+            setStandalone(false);
+            list48.remove();
             main.remove();
         }
     }, 20000);
 
     describe('iPhone ៖ ការរមូរសម្រេចដូច Android', () => {
         const asIOS = async (run: () => Promise<void>) => {
-            document.documentElement.classList.add('ios-standalone');
-            try { await run(); } finally { document.documentElement.classList.remove('ios-standalone'); }
+            setStandalone(true);
+            try { await run(); } finally { setStandalone(false); }
         };
 
         it('⛔ អូសឡើងរហ័សតែ ២០px ➜ momentum រមូរចុះ ➜ លាក់', async () => {
@@ -380,7 +417,10 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
                 await settle(list, 0);
                 await fingerDrag(list, [30, 60, 90, 120, 150, 180]);
                 expect(uiState.chromeHidden).toBe(true);
-                await scrollTo(list, 40);
+                setElementScrollTop(list, 40);
+                list.dispatchEvent(new Event('scroll'));
+                await wait(40);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
                 expect(uiState.chromeHidden).toBe(true);
             });
         });
@@ -497,6 +537,64 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
                 await wait(10);
                 expect(uiState.chromeTrackShift).toBe(-1);
                 touchAt(list, 'touchend', null);
+            });
+        });
+
+        it('⛔ ដល់ចុងបញ្ជីក៏លាក់ (ម្ចាស់គម្រោង ៖ «scroll ដល់ចុងក្រោយក៏នៅតែមិនលាក់») ៖ WebKit មិនផ្ញើទិសម្រាមដៃ · ជិតចុង ➜ លាក់ ➜ padding ៣៦px ធ្លាក់ ➜ scrollTop clamp ថយ ➜ របានៅលាក់', async () => {
+            await asIOS(async () => {
+                const end = iosListScroller(pagesEl, 36);
+                const table = end.el;
+                const max = 8000 + 36 - 600;
+                try {
+                    await settle(table, max - 90);
+                    blindTouch(table, 'touchstart', true);
+                    for (const top of [max - 60, max - 30, max]) {
+                        blindTouch(table, 'touchmove', true);
+                        await scrollTo(table, top);
+                    }
+                    blindTouch(table, 'touchend', false);
+                    await wait(CHROME_TRACK_SETTLE_MS * 2 + 100);
+                    expect(end.clamps()).toBe(1);
+                    expect(table.scrollTop).toBe(max - 36);
+                    expect(uiState.chromeTrackShift).toBe(-1);
+                    expect(uiState.chromeHidden).toBe(true);
+                } finally { end.remove(); }
+            });
+        });
+
+        it('⛔ ម្រាមដៃរអិលត្រឡប់ពេលលើក (≥ FINGER_DIRECTION_SLOP_PX) ➜ momentum រមូរចុះបន្ត ➜ លាក់ (ទិសម្រាមដៃមិនបិទ momentum)', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                touchAt(list, 'touchstart', 600);
+                touchAt(list, 'touchmove', 592);
+                await scrollTo(list, 1008);
+                touchAt(list, 'touchmove', 600);
+                await scrollTo(list, 1000);
+                touchAt(list, 'touchend', null);
+                for (const top of [1100, 1200, 1300, 1400]) await scrollTo(list, top);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(true);
+            });
+        });
+
+        it('⛔ ការរមូរដោយកូដ (`setElementScrollTop` ៖ ឧ. ពង្រីកកាតប្រវត្តិដាក់ `#appPages` ទៅ ០) ពេលម្រាមដៃនៅលើ ហើយ App មិនដឹងទិស ➜ មិនរាប់ ➜ របានៅលាក់', async () => {
+            await asIOS(async () => {
+                const outer = fakeScroller(pagesEl);
+                try {
+                    await settle(outer, 300);
+                    await settle(list, 2000);
+                    await hideBar();
+                    blindTouch(list, 'touchstart', true);
+                    blindTouch(list, 'touchmove', true);
+                    setElementScrollTop(outer, 0);
+                    outer.dispatchEvent(new Event('scroll'));
+                    await wait(40);
+                    blindTouch(list, 'touchend', false);
+                    await wait(CHROME_TRACK_SETTLE_MS + 60);
+                    expect(uiState.chromeTrackShift).toBe(-1);
+                    expect(uiState.chromeHidden).toBe(true);
+                } finally { outer.remove(); }
             });
         });
 

@@ -211,6 +211,69 @@ async function checkMenuAnimation(page) {
     }
 }
 
+// ⛔ របាយការណ៍ម្ចាស់គម្រោង (iPhone · រូប ៖ ម៉ឺនុយ ⋮ ជួរ និង … ក្បាលប្រអប់ «លោតខុសទីតាំង» ពេលកំពុងស្វែងរកលេខទូរស័ព្ទ) ៖
+//    ប្រអប់ស្វែងរកទាញឡើង ➜ ចុច ⋮ ➜ ប្រអប់បាត់ focus ➜ ម៉ឺនុយបើកនៅប៊ូតុង ➜ 150ms ក្រោយ កាតរអិលចុះ (glide · គ្មាន scroll) ➜
+//    ប៊ូតុងចុះ ~290px តែម៉ឺនុយ (position: fixed) នៅទីតាំងចាស់ ➜ ម៉ឺនុយត្រូវរំកិលតាមប៊ូតុងរាល់ស៊ុម ហើយចប់នៅជាប់ប៊ូតុង
+async function checkMenuFollowsSearchPullDown(browser, origin, iosGate) {
+    const mode = iosGate ? 'iOS Home Screen' : 'ទូរស័ព្ទ (មិនមែន iOS)';
+    console.log('\n=== ' + mode + ' — ម៉ឺនុយតាមប៊ូតុងពេលប្រអប់ស្វែងរកទាញចុះ ===');
+    for (const [kind, selector] of [['row', '#historyTableBody .more-btn'], ['header', '.header-more-btn']]) {
+        const context = await browser.newContext({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true });
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.route('**', route => {
+            const url = route.request().url();
+            if (url.includes('/license-verify.js')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: LICENSE_STUB });
+            return url.startsWith(origin) ? route.continue() : route.abort();
+        });
+        await page.addInitScript(() => localStorage.setItem('zoew_firebase_config', JSON.stringify({ apiKey: 'k', databaseURL: 'https://fake-default-rtdb.firebaseio.com', projectId: 'p' })));
+        await page.addInitScript('(' + BOOT.toString() + ')(' + JSON.stringify(seedBig(20)) + ',' + iosGate + ');');
+        await page.goto(origin, { waitUntil: 'load' });
+        await page.waitForFunction(() => document.querySelectorAll('#historyTableBody tr').length > 5);
+        await page.waitForFunction(() => !document.body.classList.contains('app-locked'));
+        await settle(page);
+        const gate = await page.evaluate(() => document.documentElement.classList.contains('ios-standalone'));
+        check(gate === iosGate, kind + ': លក្ខខណ្ឌ ៖ ' + mode, 'ios-standalone=' + gate);
+        await page.locator('#searchPhoneInput').tap();
+        await page.waitForFunction(() => window.uiState.dataPanelSearchFocus === true);
+        await page.waitForTimeout(800);
+        const before = await page.locator(selector).first().boundingBox();
+        await page.evaluate(selector => {
+            const btn = document.querySelector(selector);
+            const menu = document.getElementById('globalMoreMenu');
+            const samples = [];
+            window.__menuFollow = samples;
+            const t0 = performance.now();
+            const sample = () => {
+                const b = btn.getBoundingClientRect();
+                const r = menu.getBoundingClientRect();
+                const open = menu.classList.contains('show');
+                const below = Math.abs(r.top - (b.bottom + 4));
+                const above = Math.abs(r.bottom - (b.top - 4));
+                samples.push({ t: Math.round(performance.now() - t0), open, btnTop: Math.round(b.top), menuTop: Math.round(r.top), off: Math.round(Math.min(below, above)) });
+                if (performance.now() - t0 < 1400) requestAnimationFrame(() => setTimeout(sample, 0));
+            };
+            requestAnimationFrame(() => setTimeout(sample, 0));
+        }, selector);
+        await page.touchscreen.tap(before.x + before.width / 2, before.y + before.height / 2);
+        await page.waitForTimeout(1500);
+        const samples = await page.evaluate(() => window.__menuFollow);
+        const open = samples.filter(s => s.open);
+        const end = samples[samples.length - 1];
+        const moved = end.btnTop - Math.round(before.y);
+        check(!await page.evaluate(() => window.uiState.dataPanelSearchFocus) && moved > 150,
+            kind + ': លក្ខខណ្ឌ ៖ ចុចប៊ូតុង ➜ ប្រអប់ស្វែងរកទាញចុះ ហើយប៊ូតុងរំកិលចុះ > 150px', 'moved=' + moved);
+        check(end.open && end.off <= 1,
+            kind + ': ⛔ កាតរអិលចុះចប់ ➜ ម៉ឺនុយនៅជាប់ប៊ូតុង (ក្រោម ឬលើ 4px) មិននៅទីតាំងចាស់', JSON.stringify(end));
+        const worst = open.filter(s => s.t > 200).reduce((m, s) => Math.max(m, s.off), 0);
+        check(open.length > 10 && worst <= 6,
+            kind + ': ម៉ឺនុយរំកិលជាមួយប៊ូតុងរាល់ស៊ុមពេលកាតកំពុងរអិល (គម្លាត ≤ 6px រួមទាំងចលនាបើក 4px)', 'worst=' + worst + ' frames=' + open.length);
+        check(errors.length === 0, kind + ': គ្មានកំហុស runtime', JSON.stringify(errors));
+        await context.close();
+    }
+}
+
 (async () => {
     let browser;
     let server;
@@ -403,6 +466,7 @@ async function checkMenuAnimation(page) {
             check(errors.length === 0, 'គ្មានកំហុស runtime', JSON.stringify(errors));
             await context.close();
         }
+        for (const iosGate of [true, false]) await checkMenuFollowsSearchPullDown(browser, origin, iosGate);
     } catch (error) {
         check(false, 'តេស្តដំណើរការដល់ចប់', error.stack);
     } finally {

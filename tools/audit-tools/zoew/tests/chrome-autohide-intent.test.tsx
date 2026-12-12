@@ -20,7 +20,8 @@
  * ⛔ iPhone App លើ Home Screen (ម្ចាស់គម្រោង ៖ «សូមresearchមើល ការរចនារបស់ Facebook …» · «Ok ធ្វើទៅ») ៖ `chromeTracksScroll()` ➜ របារំកិលតាម
  *    ការរមូររាល់ px (`uiState.chromeTrackShift` ០..កម្ពស់របា) ដូច Facebook/Instagram ➜ ដល់កម្ពស់ ➜ លាក់ · ដល់ ០ ➜ បង្ហាញ · ឈប់រមូរ
  *    CHROME_TRACK_SETTLE_MS ពាក់កណ្តាល ➜ ចូលតាមទិសរមូរចុងក្រោយ (ម្ចាស់គម្រោង ៖ «ជូនលាក់ជូនអត់») · តិចជាង CHROME_TRACK_MIN_PX ➜ ត្រឡប់ ·
- *    ម្រាមដៃគ្មាន touch event CHROME_TOUCH_STALE_MS ➜ ចាត់ទុកថាលើក · `showAppChrome()` ពីកន្លែងផ្សេងបញ្ចប់ការរំកិល។
+ *    ម្រាមដៃគ្មាន touch event CHROME_TOUCH_STALE_MS ➜ ចាត់ទុកថាលើក · បត់ទិសក្នុងការប៉ះមួយ ➜ របាប្តូរទិសក្រោយលើស CHROME_TRACK_REVERSE_PX
+ *    (ម្ចាស់គម្រោង ៖ «scroll ចុះហើយ scroll ឡើងភ្លាម … ម្តងលាក់ម្តងឃើញ») · `showAppChrome()` ពីកន្លែងផ្សេងបញ្ចប់ការរំកិល។
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
@@ -434,6 +435,25 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
                 expect(uiState.chromeTrackShift).toBe(42);
                 await wait(CHROME_TRACK_SETTLE_MS + 60);
                 expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(false);
+            });
+        });
+
+        it('⛔ ម្រាមដៃមិនលើក ៖ រមូរចុះដល់លាក់ ➜ ម្រាមដៃញ័រឡើងចុះតិចៗពេលបត់ទិស ➜ របាមិនលេចៗបាត់ៗ · រមូរឡើងពិត ➜ បង្ហាញ', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                let y = 600, top = 1000;
+                const move = async (dy: number) => { y += dy; top -= dy; touchAt(list, 'touchmove', y); await scrollTo(list, top); };
+                touchAt(list, 'touchstart', y);
+                for (let i = 0; i < 5; i++) await move(-20);
+                expect(uiState.chromeHidden).toBe(true);
+                const seen: number[] = [];
+                for (const dy of [8, -8, 10, -10, 8, -8]) { await move(dy); seen.push(uiState.chromeTrackShift); }
+                expect(seen).toEqual([-1, -1, -1, -1, -1, -1]);
+                expect(uiState.chromeHidden).toBe(true);
+                for (let i = 0; i < 6; i++) await move(20);
+                touchAt(list, 'touchend', null);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
                 expect(uiState.chromeHidden).toBe(false);
             });
         });

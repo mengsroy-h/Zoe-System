@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.257` (`zoew-v521`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.258` (`zoew-v522`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -1030,8 +1030,9 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   delta moves `uiState.chromeTrackShift` (0..bar height ➜ body `chrome-tracking` + `--tabbar-shift`), the bar height hides,
   0 shows, a scroll pause of `CHROME_TRACK_SETTLE_MS` with no finger finishes in the last scroll direction (owner: «ជូនលាក់
   ជូនអត់» after a nearest-state snap; under `CHROME_TRACK_MIN_PX` returns to where it started), a touch with no touch event
-  for `CHROME_TOUCH_STALE_MS` counts as lifted (a touchend on a row removed from the DOM never reaches `document`), an
-  outside `showAppChrome()` ends it · momentum counts ⛔ never a finger-distance-only rule (owner: «ធ្វើអោយដូច android … ពេលមានចលនារមូរចុះឬឡើង»;
+  for `CHROME_TOUCH_STALE_MS` counts as lifted (a touchend on a row removed from the DOM never reaches `document`), a
+  turn moves the bar only after `CHROME_TRACK_REVERSE_PX` the new way (owner: «scroll ចុះហើយ scroll ឡើងភ្លាម … ម្តងលាក់
+  ម្តងឃើញ»: finger jitter at the turn made the bar peek in and out), an outside `showAppChrome()` ends it · momentum counts ⛔ never a finger-distance-only rule (owner: «ធ្វើអោយដូច android … ពេលមានចលនារមូរចុះឬឡើង»;
   a 20px flick scrolls hundreds of px and must hide) ⛔ never a near-end no-hide zone (owner screenshot: the bar stayed on
   the last rows). Guard: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx`.
 - ⛔ The bar moves only on **user** scrolling: a delta counts only during a touch or ≤ `CHROME_SCROLL_INTENT_MS` after touch ·

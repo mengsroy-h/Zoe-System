@@ -111,6 +111,8 @@ export const CHROME_TRACK_MIN_PX = 10;
 
 export const CHROME_TOUCH_STALE_MS = 1000;
 
+export const CHROME_TRACK_REVERSE_PX = 24;
+
 export function chromeTracksScroll() {
     return document.documentElement.classList.contains('ios-standalone');
 }
@@ -144,6 +146,8 @@ export function setupChromeAutoHide() {
     let trackEnding = false;
     let trackDir = 0;
     let trackFrom = 0;
+    let motionDir = 0;
+    let reverseTravel = 0;
     let touchAt = -Infinity;
 
     const noteInput = () => {
@@ -161,6 +165,8 @@ export function setupChromeAutoHide() {
         touchAt = performance.now();
         if (event.type !== 'touchstart' && !touching && trackShift >= 0) scheduleTrackSettle();
         if (event.type === 'touchstart') {
+            motionDir = 0;
+            reverseTravel = 0;
             fingerDir = 0;
             fingerStart = fingerY(event);
             fingerExtreme = fingerStart;
@@ -241,6 +247,13 @@ export function setupChromeAutoHide() {
         if (height <= 0) return;
         const base = trackShift >= 0 ? trackShift : (uiState.chromeHidden ? height : 0);
         const step = Math.max(-MAX_STEP, Math.min(MAX_STEP, delta));
+        const dir = step > 0 ? 1 : -1;
+        if (motionDir && dir !== motionDir) {
+            reverseTravel += Math.abs(step);
+            if (reverseTravel < CHROME_TRACK_REVERSE_PX) return;
+        }
+        motionDir = dir;
+        reverseTravel = 0;
         const next = Math.max(0, Math.min(height, base + step));
         if (next === base && trackShift < 0) return;
         if (trackShift < 0) trackFrom = base;

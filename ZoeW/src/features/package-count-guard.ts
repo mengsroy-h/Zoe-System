@@ -10,10 +10,6 @@ import { rowOperationActive } from '../services/row-operation-lock';
 import { TRASH_RETENTION_MS } from './session';
 import { showToast } from '../ui/toast';
 
-// 🛡️ Runtime side of the package count guard (domain/package-count-guard.ts) · read-only · runs on the 60s cycle.
-// A gap is reported only after it holds unchanged for PACKAGE_GUARD_CONFIRM_MS on fresh views (a cleanup, pickup or scan
-// that is still settling moves it) · once per session for a day + gap · Sentry `zone: 'money'` + one toast.
-// ⛔ never writes, never repairs: fixing a lost parcel stays the owner's decision.
 export const PACKAGE_GUARD_CONFIRM_MS = 10 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PACKAGE_GUARD_VIEWS = [DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED];
@@ -41,7 +37,6 @@ function busyDays(): Set<string> {
     return days;
 }
 
-// never lets a guard fault break the 60s cycle it rides on
 export function checkPackageCountGuard(now = getServerNow()): PackageCountGap[] {
     try {
         return runPackageCountGuard(now);

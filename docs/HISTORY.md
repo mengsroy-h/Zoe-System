@@ -6459,6 +6459,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-resume-session.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
@@ -6614,6 +6615,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/notify-removed-seen-live.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/notify-update-check.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/orientation-lock.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | ផ្នែក ១ | — |

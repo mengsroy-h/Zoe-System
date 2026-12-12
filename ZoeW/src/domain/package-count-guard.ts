@@ -1,14 +1,6 @@
 import { barcodeEntriesOf } from './barcode';
 import { parseParcelNumber } from './parcel-number';
 
-// 🛡️ Package count guard (read-only) · for every scan day still inside trash retention:
-//   ស្កេនតាមថ្ងៃ (daily revenue `totalCount`) = អតិថិជនយក (daily pickup `packagesPickedUp`, closed barcodes)
-//                                              + open barcodes still in history
-//                                              + open trash barcodes whose money was not deducted (Delete · a deduction not landed yet)
-// A day where the two sides differ holds a parcel that left history without reaching trash (or the reverse).
-// Dec 2026: an automatic ZTO-returned cleanup deleted one row and never wrote its trash copy ➜ 898 scanned · 850 picked · 47 open.
-// ⛔ never repairs: it only measures and reports.
-
 export type PackageCountGap = { day: string; scanned: number; picked: number; open: number; kept: number; gap: number };
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;

@@ -1171,9 +1171,6 @@ export function cleanupTrashLifecycleMatches(actual, expected) {
         && actual.scanDate === expected.scanDate && JSON.stringify(basis(actual)) === JSON.stringify(basis(expected));
 }
 
-// 'ok' ➜ the slot may take this trash copy · 'held' ➜ a receipt or another copy says no · 'unreadable' ➜ the network lost a read,
-// nothing was decided (a retry may pass) ⛔ never fold 'unreadable' into 'held': an automatic cleanup that already deleted its
-// history row would stop with the parcel kept only in this device's journal (Dec 2026: one ZTO-returned parcel lost that way).
 export async function cleanupTrashSlotAdmission(trashItem, owner = captureTrashGenerationOwner(), requireSource = false): Promise<'ok' | 'held' | 'unreadable'> {
     if (!owner || !trashGenerationOwnerCurrent(owner)) return 'held';
     const lost = (result) => (!result.ok && result.unreadable === true && trashGenerationOwnerCurrent(owner) ? 'unreadable' : 'held');
@@ -1280,7 +1277,6 @@ export async function prepareCleanupTrashGeneration(trashItem, operation, owner 
 
 export async function claimCleanupTrashSlot(trashItem, moved?, operation?, owner = captureTrashGenerationOwner()) {
     const admission = owner ? await cleanupTrashSlotAdmission(trashItem, owner) : 'held';
-    // nothing sent yet: a lost read is retried by the caller (retryAsync), never a HOLD
     if (admission === 'unreadable') throw Object.assign(new Error('TRASH_SLOT_UNREADABLE'), { trashNotSent: true });
     if (admission !== 'ok') throw Object.assign(new Error('TRASH_GENERATION_HOLD'), { noRetry: true, trashNotSent: true });
     const result = await owner.sdk.runTransaction(owner.sdk.ref(owner.db, `zoew_recently_deleted_cod_dod/${trashItem.id}`), current =>
@@ -1291,9 +1287,6 @@ export async function claimCleanupTrashSlot(trashItem, moved?, operation?, owner
     return true;
 }
 
-// Remembers whether any attempt may have sent the trash copy. A lost read after a send is ambiguous (the copy may already sit
-// on the server) ➜ hold it like TRASH_GENERATION_HOLD (journal kept, resume finds the copy) ⛔ never restore to history then:
-// the parcel would be in history and in trash at once. A lost read with nothing ever sent ➜ the caller may restore.
 export function trashSendTracker() {
     let sent = false;
     return {
@@ -1353,7 +1346,6 @@ export function prepareCleanupClaim(id, reason, whole, partial, mode = getManual
     }
     return persisted;
 }
-
 
 function cleanupReadFailureTransient(error) {
     const text = String((error && error.message) || error || '');
@@ -1597,7 +1589,6 @@ export async function claimAndCleanupItem(id, reason, opts?) {
                     return;
                 }
                 if (trashSend.holds(trashErr)) {
-                    // the history row is already gone: the parcel now lives only in this device's journal (or in an unconfirmed trash copy) ➜ never silent
                     if (window.ZoeErrors) ZoeErrors.capture(new Error('Cleanup trash held after the history row was deleted'), { zone: 'money', context: 'claimAndCleanupItem trash held', itemId: id, reason, cause: trashErr?.message });
                     showToast('⏳ ការសម្អាតកំពុងរង់ចាំការផ្ទៀងជំនាន់ធុងសំរាម។');
                     return;

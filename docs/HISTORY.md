@@ -71,6 +71,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
+- **កាតប្រវត្តិលើ keyboard PWA Android · របា Tab iPhone តាមទិសអូស (2.50.251 · A627 · A628)**៖ ⛔ `chrome-autohide.ts` (តំបន់ហាមប៉ះ) ត្រូវផ្ទៀងលើឧបករណ៍ពិតមុន merge ៖ (១) ទូរស័ព្ទ Android ពិត App ដាក់ពី Chrome ៖ ចុចប្រអប់ស្វែងរកលេខទូរស័ព្ទ ➜ keyboard បើក ➜ កាតប្រវត្តិបញ្ចប់លើ keyboard ហើយរមូរមើលជួរចុងក្រោយបាន · របា Tab លាក់ · បិទ keyboard ➜ កាតពេញអេក្រង់វិញ ហើយរបា Tab ត្រឡប់ · បើកផ្ទាំង Sign ឬផ្ទាំងផ្សេងដែលមានប្រអប់វាយ ➜ ដូចមុន (២) iPhone App លើ Home Screen ៖ អូសម្រាមឡើងយឺតៗ ➜ របា Tab លាក់ · អូសចុះ ➜ បង្ហាញ · អូសខ្លាំងដល់ចុងបញ្ជី (បញ្ជីលោត) ➜ របានៅលាក់ · អូសដល់កំពូល ➜ បង្ហាញ (៣) APK ៖ ស្វែងរក ➜ ដូចមុន។
 - **✍️ Sign ផ្ញើក្នុង background លើ APK (2.50.249 · A621)**៖ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (ល្អបំផុតមួយ Samsung និងមួយ Xiaomi/Oppo) ៖ (១) ស្កេន ៣ កញ្ចប់ ➜ ចុច Sign ➜ ចុច Home ក្នុង ១ វិនាទី ➜ ការជូនដំណឹង «កំពុងផ្ញើ Sign ទៅ ZTO» ➜ ក្នុង ៣ នាទី ZTO បង្ហាញ Sign រួច ហើយការជូនដំណឹងបាត់ (២) ដូចគ្នា តែបិទអេក្រង់ (៣) បើក «🔒 ចាក់សោពេលបើក App» ➜ ដូច (១) ➜ Sign នៅផ្ញើ ហើយបើក App វិញសួរ PIN (៤) ពេលហោះ (airplane) ➜ Sign ➜ Home ➜ បិទពេលហោះ ➜ ផ្ញើ (៥) អូសបិទ App ➜ បើកវិញ ➜ ផ្ញើបន្ត។
 - **ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គពេលបើកទូរស័ព្ទពីការដេក (2.50.248 · A619 · A620)**៖ ដំឡើង APK 2.50.248 លើ Android ពិត ៖ (១) ចូលប្រព័ន្ធ រួចបិទអេក្រង់ ១០ ទៅ ៣០ នាទី (២) បើកអេក្រង់ ហើយចុចស្វែងរកលេខទូរស័ព្ទភ្លាម ➜ ស្វែងរកបាន មិនលោតផ្ទាំង «ត្រូវផ្ទៀងផ្ទាត់វគ្គ» (៣) កែម៉ោងទូរស័ព្ទទៅមុខ ១ ម៉ោង ➜ ផ្ទាំងនៅលោតដូចមុន។ iPhone (App លើ Home Screen) ៖ បិទអេក្រង់ យូរ ➜ បើកវិញ ➜ ផ្ទាំងបង្ហាញ «កំពុងផ្ទៀងផ្ទាត់វគ្គ…» ហើយបាត់ខ្លួនឯងពេលមានអ៊ីនធឺណិត · បិទ Wi-Fi ➜ ផ្ទាំងពេញ និងប៊ូតុងបង្ហាញភ្លាម។
 - **🔑 ប្តូរ PIN (2.50.245 · A612)**៖ ផ្ទៀងលើ iPhone PWA និង Android APK ពិត ដែលមាន API ស្វែងរក ZTO (Login ZTO) · នាំចូល Excel · ការងារ Sign ៖ ☰ ➜ ចាក់សោ និងសុវត្ថិភាព ➜ «🔑 ប្តូរ PIN» ➜ PIN បច្ចុប្បន្ន (ឬក្រយៅដៃ) ➜ PIN ថ្មី ២ ដង ➜ ស្កេនកញ្ចប់ (Lookup នៅដំណើរការ មិនសុំ Login ZTO) · បើកនាំចូល Excel ដោយ PIN ថ្មី (Sheet នៅដដែល) · បញ្ជី Sign នៅអានបាន · PIN ចាស់ត្រូវបដិសេធ · ក្រយៅដៃត្រូវបើកឡើងវិញ។
@@ -100,6 +101,30 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.252] — 2026-12-12 · 📦 ការសម្អាតស្វ័យប្រវត្តិមិនបាត់កញ្ចប់ពេលអានធុងសំរាមបរាជ័យ · អ្នកយាមចំនួនកញ្ចប់ (A629)
+
+**ZoeW** (`zoew-v515` ➜ `zoew-v516`)។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (app.css · ZTO LOCK) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «ចាំជួយពនិត្យមើល ទិន្នន័យបាត់ 1» · «ចាំកែកូដហើយសាងកូដតេស្តនឹងអ្នកយាមកុំអោយកើតករណីហ្នឹងទៀត»។ មូលហេតុ ៖ កញ្ចប់ស្កេនថ្ងៃ 2026-12-01 ត្រូវការសម្អាត ZTO ត្រឡប់លុបចេញពីប្រវត្តិ (2026-12-07) តែមិនដែលចូលធុងសំរាម និងមិនដកចំណូល ➜ ចំនួនថ្ងៃនោះលើស 1 (ទំនងបំផុត ៖ ការអានបង្កាន់ដៃធុងសំរាមបរាជ័យម្តង ក្លាយជា `TRASH_GENERATION_HOLD` ស្ងាត់)។ ទិន្នន័យផលិតកម្មមិនបានកែ។
+- **`src/services/trash-generation.ts`**៖ `readTrashConsumption()` ការអានបរាជ័យពេលម្ចាស់នៅដដែល ➜ `{ ok: false, unreadable: true }`។
+- **`src/domain/cleanup.ts`**៖ `cleanupTrashSlotAdmission()` (`ok` · `held` · `unreadable`) · `claimCleanupTrashSlot()` ៖ `unreadable` ➜ `TRASH_SLOT_UNREADABLE` (សាកម្តងទៀតតាម `retryAsync`; អស់ ➜ Sentry money + ដាក់ត្រឡប់ចូលប្រវត្តិ · បើជុំមុនអាចបានផ្ញើច្បាប់ចម្លងធុងសំរាមរួច (`trashSendTracker()`) ➜ រង់ចាំដូច HOLD មិនដាក់ត្រឡប់ ដើម្បីកុំឲ្យកញ្ចប់នៅពីរកន្លែង) · HOLD ក្រោយលុបជួរ ➜ Sentry `zone: 'money'`។
+- **`src/features/entry-ops.ts`** · **`barcode-ops.ts`**៖ HOLD ក្រោយលុប/ប្តូរជួរ ➜ Sentry។
+- **`src/domain/package-count-guard.ts`** (ថ្មី · pure) · **`src/features/package-count-guard.ts`** (ថ្មី) · **`boot.ts`**៖ អ្នកយាមរៀងរាល់ 60 វិនាទី ៖ `totalCount` = យក + នៅប្រវត្តិ + ធុងសំរាមមិនទាន់ដក · ឃើញខុសដដែល ≥ 10 នាទី ➜ Sentry money + toast ម្តង · មិនកែទិន្នន័យ · អ្នកយាមខ្លួនឯងបរាជ័យ ➜ Sentry data មិនបំបាក់ជុំ 60 វិនាទី។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ការអានបង្កាន់ដៃធុងសំរាមបរាជ័យក្នុងការសម្អាត ➜ សាកម្តងទៀត ឬដាក់កញ្ចប់ត្រឡប់ចូលប្រវត្តិ ⛔ មិនបាត់ពីទាំងពីរកន្លែង។ ថ្ងៃដែលចំនួនមិនត្រូវគ្នារួចហើយ (រួមទាំងថ្ងៃ 1 ធ្នូ មុនជួសជុល · ឬការកែចំនួនដោយដៃដែលមិនស៊ីនឹងកញ្ចប់) ➜ toast ម្តងក្នុងមួយវគ្គ (ម្តងទៀតតែពេលចន្លោះត្រូវវិញ ហើយកើតឡើងវិញ) រហូតដល់ថ្ងៃនោះហួស ២៩ ថ្ងៃ។ អ្នកយាម ៖ `cleanup-trash-unreadable.test.ts` ៥ ករណី (រួមទាំង ធុងសំរាមដល់ server តែចម្លើយបាត់ ➜ មិនដាក់ត្រឡប់ · ករណីទី ៥ ជា unit test របស់ `trashSendTracker()`) ៖ កូដមុនកែ FAIL ៣ / ៤ ករណីលំហូរ · ក្រោយកែ ៥ / ៥ · `package-count-guard.test.ts` ៨ / ៨ (ករណីថ្ងៃ 1 ធ្នូ ➜ gap 1 · ចន្លោះត្រូវវិញ ហើយកើតម្តងទៀត ➜ រាយការណ៍ម្តងទៀត)។ សកម្មភាពដោយដៃ ៖ គ្មាន · ការជួសជុលទិន្នន័យថ្ងៃ 1 ធ្នូ ចាំម្ចាស់គម្រោងសម្រេចដាច់ដោយឡែក (📌)។
+
+### ZoeW [2.50.251] — 2026-12-12 · 📱 PWA Android ៖ កាតប្រវត្តិឈរលើ keyboard · iPhone ៖ របា Tab លាក់/បង្ហាញតាមទិសអូស (A627 · A628)
+
+**ZoeW** (`zoew-v513` ➜ `zoew-v515` · `2.50.250` / `zoew-v514` ទុកឲ្យ PR ដែលនៅបើក)។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · Android native មិនប្រែ។ សំណើម្ចាស់គម្រោង ៖ «PWA លើ android ប្រអប ប្រវត្តិមិន ឈ លើ keyboard ពេល keyboard បើក មិនដូច APK និង PWA iOS ធ្វើអោយពេល keyboard បើក មើលមិនឃើញទិន្នន័យនៅក្រោមគេ … និងជួយសម្រួល auto hide tab bar លើ PWA iOS អោយស្គាល់ពេល scroll ផង scroll up=hide scroll down=show អោយ smooth ដូច android ផង វាអត់សូវត្រូវ ជូនកាល scroll up ក៏នៅ show»។ ⛔ `chrome-autohide.ts` ស្ថិតក្នុងតំបន់ហាមប៉ះ ➜ កែតាមរបាយការណ៍ម្ចាស់គម្រោងនេះ · LOCK sha256 ក្នុង `forbidden-zone-lock.test.ts` ធ្វើបច្ចុប្បន្នភាព · ត្រូវផ្ទៀងលើ iPhone និង Android ពិតមុន merge (📌)។
+- **`src/app/behaviors/android-web-keyboard.ts`** (ថ្មី)៖ `androidWebKeyboardCover()` ៖ Android browser/PWA (មិនមែន APK · ក្រោម 992px) ពេលប្រអប់ស្វែងរកលេខទូរស័ព្ទមាន focus ឬកាតប្រវត្តិពង្រីក ➜ ឲ្យកម្ពស់ keyboard ដែលវាស់រួចស្រាប់ (`uiState.keyboardCover`) · keyboard របស់ modal ឬផ្ទាំង ☰ · 🔔 ➜ ០ (ទំព័រក្រោយមិនប្រែ) · ករណីផ្សេង ➜ ០។
+- **`src/app/components/shell/DocumentEffects.tsx`**៖ តម្លៃនោះ > ០ ➜ body `android-keyboard` + `chrome-hidden` (របា Tab លាក់ដូច APK) · ⛔ មិនប៉ះ `uiState.keyboardOpen` (APK តែប៉ុណ្ណោះ)។
+- **`src/styles/react-root.css`**៖ `body.android-keyboard` ➜ `.app-pages` padding បាត = `--keyboard-cover` + `--page-extension` + 8px (ដូច padding របា Tab លាក់របស់ app.css) ➜ កាតបញ្ចប់លើ keyboard។
+- **`src/app/behaviors/chrome-autohide.ts`**៖ `scrollTopInRange()` អានទីតាំងរមូរកាត់ក្នុង `[0, scrollHeight − clientHeight]` ➜ ការលោតលើសចុងបញ្ជីរបស់ iOS មិនរាប់ជាការអូសទិសផ្ទុយទៀតទេ។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+PWA Android (Chrome · ក្រោម 992px) ៖ ចុចប្រអប់ស្វែងរកលេខទូរស័ព្ទ ឬពង្រីកកាតប្រវត្តិពេល keyboard បើក ➜ កាតបញ្ចប់លើ keyboard ហើយជួរខាងក្រោមរមូរមើលឃើញ (ដូច APK) · របា Tab លាក់ពេល keyboard បើក ហើយត្រឡប់មកវិញពេល keyboard បិទ។ ផ្ទាំង modal · APK · iPhone · កុំព្យូទ័រ មិនប្រែ។ iPhone App លើ Home Screen ៖ អូសម្រាមឡើង (មាតិការមូរចុះ) ➜ របា Tab លាក់ · អូសម្រាមចុះ ➜ បង្ហាញ (ដូច Android) · អូសខ្លាំងដល់ចុងបញ្ជី ហើយបញ្ជីលោតត្រឡប់ ➜ របានៅលាក់ (មុននេះ ៖ លេចមកវិញ)។ ចម្ងាយលាក់ ៣៦px · បង្ហាញ ៤៨px ដដែល។ អ្នកយាម ៖ `chrome-autohide-intent.test.tsx` ២ ករណីថ្មី (លោតលើសចុង · លោតលើសកំពូល) ៖ កូដមុនកែ FAIL ១ / ជោគជ័យ ៧ · ក្រោយកែ ៨ / ៨ · `android-web-keyboard.test.tsx` (ថ្មី ៥ ករណី ៖ ស្វែងរក · កាតពង្រីក · ទិសផ្ទុយ ៖ ទំព័រធម្មតា · APK · iPhone · ≥ 992px · keyboard របស់ modal ឬផ្ទាំង ☰ · 🔔 ➜ គ្មាន · ច្បាប់ CSS) ៖ កូដមុនកែ (DocumentEffects · react-root.css ពី main) FAIL ៤ / ជោគជ័យ ១ (ករណីទិសផ្ទុយ ទំព័រធម្មតា · APK · iPhone · ≥ 992px) · ក្រោយកែ ៥ / ៥ · `keyboard-tabbar.test.tsx` ជោគជ័យដដែល។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL · ក្រោយ update បិទ App ពី App Switcher ហើយបើកវិញ · ⛔ ផ្ទៀងលើ Android និង iPhone ពិត (📌)។
 
 ### ZoeW [2.50.249] — 2026-12-11 · 📱 APK Android ៖ ✍️ Sign ផ្ញើទៅ ZTO បន្តពេលចេញពី App ភ្លាម (A621)
 
@@ -2570,6 +2595,11 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-12 · សំណើម្ចាស់គម្រោង ៖ កាតប្រវត្តិមិនឈរលើ keyboard លើ PWA Android · របា Tab iPhone មិនតាមទិសអូស (A627 · A628)
+
+- **A627 · PWA Android ៖ កាតប្រវត្តិរត់ក្រោម keyboard**៖ Chrome Android (លំនាំដើម `resizes-visual`) បង្រួមតែ visual viewport ពេល keyboard បើក ➜ layout viewport ពេញកម្ពស់ដដែល ➜ កាតប្រវត្តិ (ពេលស្វែងរក ឬពង្រីក) បញ្ចប់នៅបាតអេក្រង់ក្រោម keyboard ហើយជួរខាងក្រោមមើលមិនឃើញ (រូបម្ចាស់គម្រោង ៖ APK កាតបញ្ចប់លើ keyboard ព្រោះ WebView ប្តូរទំហំ ➜ `keyboard-open` · iOS ប្រើ `--ios-keyboard-inset`)។ ការកែ ៖ `androidWebKeyboardCover()` ប្រើ `uiState.keyboardCover` ដែល modal-keyboard វាស់ពី visualViewport រួចស្រាប់ ➜ `android-keyboard` + `chrome-hidden` + padding `.app-pages` ⛔ មិនកំណត់ `uiState.keyboardOpen` (វាបិទការវាស់ keyboard របស់ modal)។ ការពិនិត្យឡើងវិញ (សំណើម្ចាស់គម្រោង ៖ «សូមផ្ទៀងផ្ទាត់ការងារអ្នកឡើងវិញទាំងអស់ក្រែងមានចន្លោះឬកំហុស») ៖ កំណែដំបូងប្តូរ padding ទំព័រ និងលាក់របា Tab ពេលកាតប្រវត្តិពង្រីក ហើយ keyboard ជារបស់ modal ឬផ្ទាំង ☰ · 🔔 ➜ បន្ថែមលក្ខខណ្ឌ ៖ មាន modal ឬផ្ទាំងបើក ➜ ០ (ករណីថ្មី ៖ កំណែដំបូង FAIL ១ / ជោគជ័យ ៤ · ក្រោយកែ ៥ / ៥)។ ការពិនិត្យឡើងវិញជុំទី ២ ៖ padding មិនរាប់ `--page-extension` ខណៈ padding របា Tab លាក់របស់ app.css រាប់ ➜ បន្ថែមក្នុង calc (ករណី CSS ពិនិត្យ declaration ពេញ)។ វាស់ ៖ `android-web-keyboard.test.tsx` លើកូដមុនកែ (DocumentEffects · react-root.css ពី main) FAIL ៤ / ជោគជ័យ ១ (ករណីទិសផ្ទុយ ទំព័រធម្មតា · APK · iPhone · ≥ 992px) · ក្រោយកែ ៥ / ៥ · `keyboard-tabbar.test.tsx` ៨ / ៨ ដដែល។ ការវាស់ក្នុង Chrome Android ពិតមិនទាន់ (📌)។
+- **A628 · iPhone ៖ របា Tab លេចមកវិញក្រោយអូសឡើង**៖ WebKit រាយការណ៍ `scrollTop` លើសចន្លោះ `[0, max]` ពេល rubber-band ➜ អូសខ្លាំងដល់ចុងបញ្ជី ➜ ទីតាំងលើស max ហើយត្រឡប់ ➜ delta អវិជ្ជមាន ≥ ៤៨px ក្នុងចន្លោះ intent ក្រោយ touch ➜ `showAppChrome()` ទោះអ្នកប្រើអូសឡើង (Android មិនចេញក្រៅចន្លោះ ➜ គ្មានបញ្ហា)។ ការកែ ៖ `scrollTopInRange()` កាត់ទីតាំងមុនគណនា delta និងពេលប្តូរ scroller។ វាស់ ៖ `chrome-autohide-intent.test.tsx` (scroller ក្លែងលោតរហូត ៩០px លើសចុង ➜ ត្រឡប់ · លោតលើសកំពូល) លើកូដមុនកែ FAIL ១ / ជោគជ័យ ៧ · ក្រោយកែ ៨ / ៨។ LOCK sha256 `chrome-autohide.ts` ធ្វើបច្ចុប្បន្នភាពតាមរបាយការណ៍ម្ចាស់គម្រោង · ផ្ទៀងលើ iPhone ពិត (📌)។
 
 ### 2026-12-11 · សំណើម្ចាស់គម្រោង ៖ App Android ផ្ញើ Sign ក្នុង background ពេលចុច Sign ហើយបិទ App ភ្លាម (A621)
 
@@ -6388,6 +6418,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/activation-retry.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/adaptive-refresh.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/android-signing-preflight.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/app-icon-logo.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/apps-script-key-encrypted.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -6417,7 +6448,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/browser-clock-fixture-contract.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/build-checker-freshness.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/camera-acquisition-owner.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/cleanup-applied-foreign-op.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-applied-ownership.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-deduct-order.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -6428,6 +6459,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-resume-session.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
@@ -6495,7 +6527,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/ios-search-viewport.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-synthetic-click-focus.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/item-level-rows-gone.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/keyboard-tabbar.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/keyboard-tabbar.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/keygen-auth-recovery-owner.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/keygen-calendar.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/keygen-invite-zto-link.test.ts` | ផ្នែក ១ | — |
@@ -6583,6 +6615,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/notify-removed-seen-live.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/notify-update-check.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/orientation-lock.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | ផ្នែក ១ | — |

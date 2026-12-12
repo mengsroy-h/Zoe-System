@@ -5,6 +5,10 @@
  *    របាប្តូរ ➜ ប្លង់ប្តូរ ➜ `scroll` ម្តងទៀត ➜ រង្វង់។ ច្បាប់ ៖ (១) រាប់តែ scroll ពេលប៉ះ/អូស ឬក្រោយ input ≤ CHROME_SCROLL_INTENT_MS
  *    (momentum) (២) ក្រោយ input ចុងក្រោយ របាប្តូរបាន ១ ដងប៉ុណ្ណោះ (៣) ក្រោយរបាប្តូរ មិនរាប់ scroll CHROME_FLIP_SETTLE_MS ·
  *    ការរមូរដល់កំពូលនៅបង្ហាញរបាដដែល។
+ * ⛔ iPhone App លើ Home Screen (សំណើម្ចាស់គម្រោង ៖ «auto hide tab bar លើ PWA iOS … scroll up=hide scroll down=show អោយ smooth ដូច android …
+ *    ជូនកាល scroll up ក៏នៅ show») ៖ WebKit iOS ឲ្យ `scrollTop` លើស [0, scrollHeight − clientHeight] ពេលបញ្ជីលោតត្រឡប់ (rubber band) ➜
+ *    ការលោតត្រឡប់ពីចុងបញ្ជីជាការថយ scrollTop ដែលអ្នកប្រើមិនបានអូសចុះ ➜ របាលេចវិញ។ Android មិនលោតលើសចុង ➜ App វាស់ scrollTop ក្នុងចន្លោះ
+ *    (`scrollTopInRange()`) ➜ iOS ប្រព្រឹត្តដូច Android។
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
@@ -14,6 +18,7 @@ import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, setupChromeAutoHide } f
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function fakeScroller(parent: HTMLElement) {
+    // scrollTop ក្លែងមិន clamp ➜ តំណាង WebKit iOS ពេលលោតលើសចុង (rubber band) · Android មិនដែលចេញក្រៅចន្លោះ
     const el = document.createElement('div');
     el.style.overflowY = 'auto';
     let top = 0;
@@ -160,6 +165,45 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         expect(uiState.chromeHidden).toBe(true);
         await wait(CHROME_SCROLL_INTENT_MS + 20);
         await programmaticScroll(20);
+        expect(uiState.chromeHidden).toBe(false);
+    });
+
+    it('⛔ iOS ៖ អូសឡើងដល់ចុងបញ្ជី ➜ លាក់ · បញ្ជីលោតលើសចុងហើយត្រឡប់ (scrollTop > max ➜ max) ➜ របានៅលាក់', async () => {
+        const max = 8000 - 600;
+        await settleAt(max - 400);
+        await userDrag([max - 300, max - 150, max]);
+        expect(uiState.chromeHidden).toBe(true);
+        await wait(CHROME_FLIP_SETTLE_MS + 20);
+        await programmaticScroll(max + 90);
+        await programmaticScroll(max + 45);
+        await programmaticScroll(max);
+        expect(uiState.chromeHidden).toBe(true);
+        touch('touchstart', true);
+        touch('touchmove', true);
+        await programmaticScroll(max + 70);
+        touch('touchend', false);
+        await programmaticScroll(max + 30);
+        await programmaticScroll(max);
+        expect(uiState.chromeHidden).toBe(true);
+    });
+
+    it('iOS ៖ ក្រោយលោតលើសចុង អ្នកប្រើអូសចុះ (រមូរឡើង) ពិត ➜ លេច · លោតលើសកំពូល (scrollTop < 0) ➜ លេច', async () => {
+        const max = 8000 - 600;
+        await settleAt(max - 300);
+        await userDrag([max - 150, max]);
+        expect(uiState.chromeHidden).toBe(true);
+        await wait(CHROME_FLIP_SETTLE_MS + 20);
+        await programmaticScroll(max + 60);
+        await programmaticScroll(max);
+        await userDrag([max - 40, max - 120]);
+        expect(uiState.chromeHidden).toBe(false);
+        await wait(CHROME_FLIP_SETTLE_MS + 20);
+        await userDrag([max - 300, max - 500]);
+        await wait(CHROME_FLIP_SETTLE_MS + 20);
+        await userDrag([max - 400, max - 200]);
+        expect(uiState.chromeHidden).toBe(true);
+        await wait(CHROME_SCROLL_INTENT_MS + 20);
+        await programmaticScroll(-40);
         expect(uiState.chromeHidden).toBe(false);
     });
 });

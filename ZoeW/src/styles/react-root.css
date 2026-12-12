@@ -322,6 +322,8 @@
     html.ios-standalone body.ios-keyboard .app-pages,
     html.ios-standalone body.ios-keyboard-list-fixed .app-page.active > .page-main .table-responsive,
     html.ios-standalone body.ios-keyboard-suggest-fixed .phone-suggest { touch-action: none; }
+    body.android-keyboard .app-pages:has(> .app-page.active > .page-side.search-focus),
+    body.android-keyboard .app-pages.history-expanded { padding-bottom: calc(var(--keyboard-cover, 0px) + var(--page-extension, 0px) + 8px); }
 }
 
 .modal { --modal-safe-top: env(safe-area-inset-top, 0px); }

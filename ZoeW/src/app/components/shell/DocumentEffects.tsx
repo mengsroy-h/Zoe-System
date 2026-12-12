@@ -3,6 +3,7 @@ import { firebaseState, uiState } from '../../../core/state';
 import { sessionVerificationRequired } from '../../../core/session-verification';
 import { viewState } from '../../../core/view-state';
 import { useStoreValue } from '../../hooks/useStore';
+import { androidWebKeyboardCover } from '../../behaviors/android-web-keyboard';
 
 let capturedBaseTitle: string | null = null;
 
@@ -33,6 +34,7 @@ export function DocumentEffects() {
     const modalViewportTop = useStoreValue(uiState, (s) => s.modalViewportTop);
     const modalViewportHeight = useStoreValue(uiState, (s) => s.modalViewportHeight);
     const keyboardCover = useStoreValue(uiState, (s) => s.keyboardCover);
+    const androidKeyboard = useStoreValue(uiState, androidWebKeyboardCover) > 0;
     const appLocked = useStoreValue(viewState, (s) => s.appLockOpen);
     const sessionVerifying = useStoreValue(firebaseState, sessionVerificationRequired);
     const bootRevealing = useStoreValue(viewState, (s) => s.bootRevealing);
@@ -51,12 +53,13 @@ export function DocumentEffects() {
     useBodyClass('app-locked', appLocked || sessionVerifying);
     useBodyClass('boot-reveal', bootRevealing);
     useBodyClass('perf-lite', perfLite);
-    useBodyClass('chrome-hidden', chromeHidden || keyboardOpen);
+    useBodyClass('chrome-hidden', chromeHidden || keyboardOpen || androidKeyboard);
     useBodyClass('keyboard-open', keyboardOpen);
     useBodyClass('ios-keyboard', iosKeyboardInset > 0);
     useBodyClass('ios-keyboard-list-fixed', iosKeyboardInset > 0 && iosKeyboardListFixed);
     useBodyClass('ios-keyboard-suggest-fixed', iosKeyboardInset > 0 && iosKeyboardSuggestFixed);
     useBodyClass('modal-keyboard', modalViewportHeight > 0);
+    useBodyClass('android-keyboard', androidKeyboard);
 
     useHtmlVar('--chrome-top', useStoreValue(uiState, (s) => s.chromeTopVar));
     useHtmlVar('--tabbar-height', useStoreValue(uiState, (s) => s.tabbarHeightVar));

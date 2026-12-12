@@ -5860,6 +5860,24 @@
     },
     "tools/audit-tools/zoew/tests/session-wake-clock.test.tsx": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/app/behaviors/android-web-keyboard.ts": {
+      "policy": "zoew-react-ui"
+    },
+    "tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/domain/package-count-guard.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/package-count-guard.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/package-count-guard.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

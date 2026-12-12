@@ -48,6 +48,7 @@ import { showToast } from '../../ui/toast';
 import { dismissModal } from '../../ui/modal-stack';
 import { closeTopmostLayer, dismissGlobalMoreMenuOutside, modalBackdropTarget, moreMenuScrollDismisses, noteMoreMenuInput } from './layers';
 import { setupNativeShell } from './native-shell';
+import { checkPackageCountGuard } from '../../features/package-count-guard';
 import { listenIOSDocumentScroll, listenIOSKeyboard, listenIOSPageSize, listenIOSSearchFocus } from '../behaviors/ios-viewport';
 import { listenEntrySearchPanel } from '../behaviors/entry-search';
 import { appLockPinFocusOptions, listenModalKeyboard, settleDocumentScroll } from '../behaviors/modal-keyboard';
@@ -197,6 +198,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         scheduleZtoFinalMarks();
         refreshZtoPalmSession();
         probeDatabaseLivenessIfIdle();
+        checkPackageCountGuard();
     });
     scope.listen(document, 'visibilitychange', () => {
         if (document.hidden) return;

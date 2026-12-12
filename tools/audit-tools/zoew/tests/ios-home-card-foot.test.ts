@@ -3,8 +3,8 @@
  *    Auto hide អត់ smooth · tab scan បាំង content ខាងក្រោម»។
  * ⛔ ច្បាប់ (react-root.css ក្រោម 992px · `.ios-standalone`) ៖ កាតឈប់ `--page-foot` = max(8px, safe-area បាត) លើបាតអេក្រង់ ·
  *    padding តារាង = `--tabbar-height` + ៨ − `--page-foot` ពេល Tab បង្ហាញ · ០ ពេល Tab លាក់ (សំណើម្ចាស់គម្រោង ៖ «លេខរៀងលេខ1ក្រោមគេហើយ
- *    តែក្នុងប្រអប់ ប្រវត្តិនៅសល់ចន្លោះទៀត» ➜ ជួរចុងក្រោយដល់បាតកាតដូច Android) · ការលាក់មិន clamp បញ្ជីទៀត ព្រោះ `setupChromeAutoHide()`
- *    មិនលាក់ពេលនៅជិតចុងជាង padding + MAX_STEP (chrome-autohide-intent) · សារ 📭 ទំព័រទទេ margin ក្រោមដូចគ្នា។
+ *    តែក្នុងប្រអប់ ប្រវត្តិនៅសល់ចន្លោះទៀត» ➜ ជួរចុងក្រោយដល់បាតកាតដូច Android) · clamp ពេល padding បង្រួមជិតចុងមិនបង្ហាញរបាវិញ ព្រោះ
+ *    `setupChromeAutoHide()` មិនរាប់ scroll ផ្ទុយទិសម្រាមដៃ (chrome-autohide-intent) · សារ 📭 ទំព័រទទេ margin ក្រោមដូចគ្នា។
  *    ទិសផ្ទុយ ៖ app.css មិនប៉ះ (ច្បាប់ chrome-hidden padding ០ នៅដដែល ➜ Android · Safari tab មិនប្រែ)។
  *    ទីតាំងពិតលើ browser ៖ `panel-motion-test` (CI)។
  */

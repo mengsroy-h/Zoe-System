@@ -5,7 +5,7 @@
  *    `keyboard-open` + `chrome-hidden` ➜ កាតឈប់លើ keyboard។ iOS ៖ `--ios-keyboard-inset` ជា padding ក្រោម `.app-pages`។
  *    ឥឡូវ PWA/browser Android (មិនមែន APK) ពេលស្វែងរកលេខ (`search-focus`) ឬផ្ទាំងបង្រួម (`history-expanded`) ហើយ keyboard គ្រប
  *    (`uiState.keyboardCover` ពី visualViewport) ➜ body `android-keyboard` + `chrome-hidden` ➜ `.app-pages` padding ក្រោម = គម្រប + ៨។
- *    ទិសផ្ទុយ ៖ APK · iOS · keyboard បិទ · ទំព័រធម្មតា · ≥ 992px មិនប្រែ (`uiState.keyboardOpen` មិនប៉ះ ➜ modal-keyboard ដដែល)។
+ *    ទិសផ្ទុយ ៖ APK · iOS · keyboard បិទ · ទំព័រធម្មតា · ≥ 992px · keyboard របស់ modal ឬផ្ទាំង ☰ · 🔔 មិនប្រែ (`uiState.keyboardOpen` មិនប៉ះ ➜ modal-keyboard ដដែល)។
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -32,13 +32,18 @@ function setWidth(width: number) {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
 }
 
+const CLOSED = { keyboardCover: 0, dataPanelSearchFocus: false, historyExpanded: false, isModalOpen: false, drawerOpen: false, notifyDrawerOpen: false };
+
 const hasClass = (c: string) => document.body.classList.contains(c);
 
-function state(cover: number, search: boolean, expanded = false) {
+function state(cover: number, search: boolean, expanded = false, overlay: 'modal' | 'drawer' | 'notify' | '' = '') {
     step(() => {
         uiState.keyboardCover = cover;
         uiState.dataPanelSearchFocus = search;
         uiState.historyExpanded = expanded;
+        uiState.isModalOpen = overlay === 'modal';
+        uiState.drawerOpen = overlay === 'drawer';
+        uiState.notifyDrawerOpen = overlay === 'notify';
     });
 }
 
@@ -89,15 +94,25 @@ describe('PWA Android ៖ កាតប្រវត្តិឈរលើ keyboard
         expect(hasClass('android-keyboard')).toBe(false);
         expect(hasClass('chrome-hidden')).toBe(false);
         setNative(true);
-        expect(androidWebKeyboardCover({ keyboardCover: 318, dataPanelSearchFocus: true, historyExpanded: false })).toBe(0);
+        expect(androidWebKeyboardCover({ ...CLOSED, keyboardCover: 318, dataPanelSearchFocus: true })).toBe(0);
         setNative(false);
         setUA(IPHONE_UA);
-        expect(androidWebKeyboardCover({ keyboardCover: 318, dataPanelSearchFocus: true, historyExpanded: false })).toBe(0);
+        expect(androidWebKeyboardCover({ ...CLOSED, keyboardCover: 318, dataPanelSearchFocus: true })).toBe(0);
         setUA(ANDROID_UA);
         setWidth(1024);
-        expect(androidWebKeyboardCover({ keyboardCover: 318, dataPanelSearchFocus: true, historyExpanded: false })).toBe(0);
+        expect(androidWebKeyboardCover({ ...CLOSED, keyboardCover: 318, dataPanelSearchFocus: true })).toBe(0);
         setWidth(412);
-        expect(androidWebKeyboardCover({ keyboardCover: 318, dataPanelSearchFocus: true, historyExpanded: false })).toBe(318);
+        expect(androidWebKeyboardCover({ ...CLOSED, keyboardCover: 318, dataPanelSearchFocus: true })).toBe(318);
+    });
+
+    it('ទិសផ្ទុយ ៖ keyboard ជារបស់ modal ឬផ្ទាំង ☰ · 🔔 (ទោះកាតប្រវត្តិពង្រីក ឬស្វែងរកនៅបើក) ➜ ទំព័រក្រោយមិនប្រែ · របា Tab មិនរើ', () => {
+        for (const overlay of ['modal', 'drawer', 'notify'] as const) {
+            state(300, true, true, overlay);
+            expect(hasClass('android-keyboard')).toBe(false);
+            expect(hasClass('chrome-hidden')).toBe(false);
+        }
+        state(300, false, true);
+        expect(hasClass('android-keyboard')).toBe(true);
     });
 
     it('CSS ៖ `.app-pages` padding ក្រោម = គម្រប keyboard + ៨ ក្នុងស្ថានភាពស្វែងរក និងផ្ទាំងបង្រួម', () => {

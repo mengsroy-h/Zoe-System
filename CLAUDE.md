@@ -1042,7 +1042,8 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   stays full height and a page card ran under the keyboard. While the phone search is focused or the history card is expanded,
   `androidWebKeyboardCover()` passes `uiState.keyboardCover` (`--keyboard-cover`) through ➜ body gets `android-keyboard` +
   `chrome-hidden` and `.app-pages` pads its bottom by `--keyboard-cover` + 8px, so the card ends above the keyboard as on the
-  APK. ⛔ never set `uiState.keyboardOpen` there (it is APK-only and switches the modal keyboard measurement off).
+  APK. A keyboard that belongs to a modal or a drawer (☰ · 🔔) changes nothing behind it. ⛔ never set `uiState.keyboardOpen`
+  there (it is APK-only and switches the modal keyboard measurement off).
   Guard: `tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx`.
 - ⛔ Modals and drawers (☰ · 🔔) cover the bar (z-index) ➜ they never move it: `openModalHelper()` and `openSideDrawer()`
   never call `showAppChrome()`, and scrolls inside a `.modal` or `.side-drawer` never drive it. On Android a bar toggle

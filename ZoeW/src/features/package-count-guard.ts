@@ -17,11 +17,6 @@ const PACKAGE_GUARD_VIEWS = [DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DAIL
 const sightings = new Map<string, number>();
 const reported = new Set<string>();
 
-export function resetPackageCountGuard() {
-    sightings.clear();
-    reported.clear();
-}
-
 function busyDays(): Set<string> {
     const days = new Set<string>();
     const scope = cleanupJournalScope();
@@ -75,5 +70,6 @@ function runPackageCountGuard(now: number): PackageCountGap[] {
             + ' កញ្ចប់ (ស្កេន ' + gap.scanned + ' · យក ' + gap.picked + ' · នៅសល់ ' + gap.open + ') — សូមប្រាប់ Admin ពិនិត្យ');
     });
     Array.from(sightings.keys()).forEach((key) => { if (!seen.has(key)) sightings.delete(key); });
+    Array.from(reported).forEach((key) => { if (!seen.has(key)) reported.delete(key); });
     return confirmed;
 }

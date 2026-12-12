@@ -3,7 +3,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { cleanupInFlight } from '../../../../ZoeW/src/domain/cleanup';
 import { findPackageCountGaps } from '../../../../ZoeW/src/domain/package-count-guard';
-import { PACKAGE_GUARD_CONFIRM_MS, checkPackageCountGuard, resetPackageCountGuard } from '../../../../ZoeW/src/features/package-count-guard';
+import { PACKAGE_GUARD_CONFIRM_MS, checkPackageCountGuard } from '../../../../ZoeW/src/features/package-count-guard';
 
 // 🛡️ ម្ចាស់គម្រោង ៖ «ចាំកែកូដហើយសាងកូដតេស្តនឹងអ្នកយាមកុំអោយកើតករណីហ្នឹងទៀត»
 // អ្នកយាមអានតែ ៖ ស្កេនតាមថ្ងៃ = អតិថិជនយក + barcode បើកក្នុងប្រវត្តិ + barcode បើកក្នុងធុងសំរាមដែលមិនទាន់ដកលុយ (រាល់ថ្ងៃស្កេន ក្នុង ៣០ ថ្ងៃ)។
@@ -55,7 +55,6 @@ describe('findPackageCountGaps (pure)', () => {
 describe('checkPackageCountGuard (runtime, read-only)', () => {
     const now = Date.parse('2026-12-12T05:00:00Z');
     beforeEach(() => {
-        resetPackageCountGuard();
         uiState.toasts = [];
         (window as any).ZoeErrors = { capture: vi.fn() };
         try { localStorage.clear(); } catch {}
@@ -64,10 +63,13 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         dbListenerFailedPaths.clear();
         firebaseState.db = { name: 'guard-db' } as any;
         firebaseState.isDatabaseConnected = true;
-        dataState.dailyRevenueData = { '2026-12-01': { totalCount: 29 } } as any;
-        dataState.dailyPickupData = { '2026-12-01': { packagesPickedUp: 28 } } as any;
+        dataState.dailyRevenueData = {} as any;
+        dataState.dailyPickupData = {} as any;
         dataState.scanHistory = [];
         dataState.deletedItems = [];
+        checkPackageCountGuard(now);
+        dataState.dailyRevenueData = { '2026-12-01': { totalCount: 29 } } as any;
+        dataState.dailyPickupData = { '2026-12-01': { packagesPickedUp: 28 } } as any;
     });
     afterEach(() => { delete (window as any).ZoeErrors; });
 
@@ -83,6 +85,18 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         checkPackageCountGuard(now + 2 * PACKAGE_GUARD_CONFIRM_MS);
         expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
         expect(JSON.stringify([dataState.dailyRevenueData, dataState.dailyPickupData, dataState.scanHistory, dataState.deletedItems])).toBe(before);
+    });
+
+    it('ចន្លោះដែលបានរាយការណ៍ ត្រូវវិញ ហើយកើតម្តងទៀត ➜ រាយការណ៍ម្តងទៀត', () => {
+        checkPackageCountGuard(now);
+        checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS);
+        expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
+        dataState.dailyPickupData = { '2026-12-01': { packagesPickedUp: 29 } } as any;
+        checkPackageCountGuard(now + 2 * PACKAGE_GUARD_CONFIRM_MS);
+        dataState.dailyPickupData = { '2026-12-01': { packagesPickedUp: 28 } } as any;
+        checkPackageCountGuard(now + 3 * PACKAGE_GUARD_CONFIRM_MS);
+        checkPackageCountGuard(now + 4 * PACKAGE_GUARD_CONFIRM_MS);
+        expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(2);
     });
 
     it('ចន្លោះដែលបាត់វិញមុន ១០ នាទី (ការសម្អាត ឬការយកកំពុងបញ្ចប់) ➜ មិនរាយការណ៍', () => {

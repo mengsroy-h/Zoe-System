@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.249` (`zoew-v513`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.251` (`zoew-v515`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -1015,6 +1015,10 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
 - ⛔ The 180ms delay and `chrome-space-released` stay removed.
 - The new-version banner (`.app-update-banner`) sits above the bottom tab bar below 992px (`bottom: var(--tabbar-height)`, `react-root.css`) and drops to the screen bottom only with `chrome-hidden` ⛔ never over the tab bar (`layout-check`).
 - rAF-coalesced scroll handler; `SHOW_AFTER` (48px) > `HIDE_AFTER` (36px) on purpose.
+- ⛔ The scroll position is read through `scrollTopInRange()` (clamped to `[0, scrollHeight − clientHeight]`) ⛔ never raw
+  `scrollTop`: iOS WebKit reports positions past both ends during rubber-band overscroll, so the bounce back from the list end
+  read as a ≥ `SHOW_AFTER` move the other way and showed the bar again after a swipe that hid it (Android never leaves the
+  range). Guard: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx`.
 - ⛔ The bar moves only on **user** scrolling: a delta counts only during a touch or ≤ `CHROME_SCROLL_INTENT_MS` after touch ·
   wheel · key · pointer input; after the last input at most one flip; nothing counts for `CHROME_FLIP_SETTLE_MS` after any flip.
   Programmatic scroll writes (virtualizer corrections · clamps · scroll anchoring) never drive it — on the APK they formed a
@@ -1026,14 +1030,20 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   it: split-screen) while a text field is focused **and** a text field got `focusin`/`pointerdown` within `KEYBOARD_INTENT_MS`;
   it clears only on a resize (back within the inset of that base, or ≥ the inset above the lowest open height) ⛔ never on blur
   (the IME is still closing). Body gets `keyboard-open` + `chrome-hidden` (bar hidden with no transition, list uses the
-  hidden-bar layout); `uiState.chromeHidden` (scroll state) is never touched, so the bar returns to the state it had. Web/iOS
-  unchanged (the keyboard overlays). Anything meaning "bar hidden" reads both fields. Capacitor `SystemBars` pads the decor by the
+  hidden-bar layout); `uiState.chromeHidden` (scroll state) is never touched, so the bar returns to the state it had. iOS
+  unchanged (the keyboard overlays; Android browser/PWA: next point). Anything meaning "bar hidden" reads both fields. Capacitor `SystemBars` pads the decor by the
   full IME height when the show animation starts ➜ Android 11+ `MainActivity` (`KeyboardOpenHold`, platform
   `WindowInsetsAnimation` on the decor) keeps the WebView at its height from `onPrepare` (parents unclipped) until `onEnd` or
   `KEYBOARD_HOLD_MAX_MS`, so the keyboard slides over the page and the WebView shrinks once at the end ⛔ never `ViewCompat`
   (below Android 11 it replaces Capacitor's insets listener). Any strip left shows the window background ➜ the bridge theme's
   `android:windowBackground` = `--body-bg`. Guards: `tools/audit-tools/zoew/tests/keyboard-tabbar.test.tsx` · `tools/audit-tools/zoew/scripts/history-window-check.mjs`
   · `npm run android:check`.
+- ⛔ Android browser/PWA soft keyboard (below 992px, not the APK): Chrome resizes only the visual viewport, so the layout
+  stays full height and a page card ran under the keyboard. While the phone search is focused or the history card is expanded,
+  `androidWebKeyboardCover()` passes `uiState.keyboardCover` (`--keyboard-cover`) through ➜ body gets `android-keyboard` +
+  `chrome-hidden` and `.app-pages` pads its bottom by `--keyboard-cover` + 8px, so the card ends above the keyboard as on the
+  APK. ⛔ never set `uiState.keyboardOpen` there (it is APK-only and switches the modal keyboard measurement off).
+  Guard: `tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx`.
 - ⛔ Modals and drawers (☰ · 🔔) cover the bar (z-index) ➜ they never move it: `openModalHelper()` and `openSideDrawer()`
   never call `showAppChrome()`, and scrolls inside a `.modal` or `.side-drawer` never drive it. On Android a bar toggle
   flips the list's `clip-path` and `.table-responsive` `padding-bottom` (`app.css`) ➜ the whole rendered list

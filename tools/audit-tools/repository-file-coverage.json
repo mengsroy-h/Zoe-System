@@ -5860,6 +5860,12 @@
     },
     "tools/audit-tools/zoew/tests/session-wake-clock.test.tsx": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/app/behaviors/android-web-keyboard.ts": {
+      "policy": "zoew-react-ui"
+    },
+    "tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx": {
+      "policy": "zoew-self-verification"
     }
   }
 }

@@ -40,6 +40,11 @@ export function scrollerOf(target) {
     return null;
 }
 
+export function scrollTopInRange(el) {
+    const max = Math.max(0, el.scrollHeight - el.clientHeight);
+    return Math.min(Math.max(el.scrollTop, 0), max);
+}
+
 export const CHROME_SCROLL_INTENT_MS = 1200;
 
 export const CHROME_FLIP_SETTLE_MS = 250;
@@ -145,13 +150,13 @@ export function setupChromeAutoHide() {
         if (window.innerWidth >= 992) { showAppChrome(); return; }
         if (!el || typeof el.scrollTop !== 'number') return;
         if (el.closest('.modal, .side-drawer')) return;
+        const top = scrollTopInRange(el);
         if (el !== activeScroller) {
             activeScroller = el;
-            lastScrollTop = el.scrollTop;
+            lastScrollTop = top;
             travel = 0;
             return;
         }
-        const top = el.scrollTop;
         const delta = top - lastScrollTop;
         lastScrollTop = top;
         if (!delta) return;

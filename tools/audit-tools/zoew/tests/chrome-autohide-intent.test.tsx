@@ -19,12 +19,13 @@
  *    តាមហ្នឹងទៅ») ៖ ការរមូរ (រួម momentum) សម្រេចដូច Android ⛔ មិនមែនចម្ងាយម្រាមដៃតែឯង (ការអូសរហ័ស ២០px ➜ បញ្ជីរមូររាប់រយ px ➜ ត្រូវលាក់)។
  * ⛔ iPhone App លើ Home Screen (ម្ចាស់គម្រោង ៖ «សូមresearchមើល ការរចនារបស់ Facebook …» · «Ok ធ្វើទៅ») ៖ `chromeTracksScroll()` ➜ របារំកិលតាម
  *    ការរមូររាល់ px (`uiState.chromeTrackShift` ០..កម្ពស់របា) ដូច Facebook/Instagram ➜ ដល់កម្ពស់ ➜ លាក់ · ដល់ ០ ➜ បង្ហាញ · ឈប់រមូរ
- *    CHROME_TRACK_SETTLE_MS ពាក់កណ្តាល ➜ ចូលទៅជិតជាង · `showAppChrome()` ពីកន្លែងផ្សេងបញ្ចប់ការរំកិល។
+ *    CHROME_TRACK_SETTLE_MS ពាក់កណ្តាល ➜ ចូលតាមទិសរមូរចុងក្រោយ (ម្ចាស់គម្រោង ៖ «ជូនលាក់ជូនអត់») · តិចជាង CHROME_TRACK_MIN_PX ➜ ត្រឡប់ ·
+ *    ម្រាមដៃគ្មាន touch event CHROME_TOUCH_STALE_MS ➜ ចាត់ទុកថាលើក · `showAppChrome()` ពីកន្លែងផ្សេងបញ្ចប់ការរំកិល។
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { refTo } from '../../../../ZoeW/src/app/refs';
-import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, CHROME_TRACK_SETTLE_MS, FINGER_DIRECTION_SLOP_PX, chromeTracksScroll, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
+import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, CHROME_TOUCH_STALE_MS, CHROME_TRACK_MIN_PX, CHROME_TRACK_SETTLE_MS, FINGER_DIRECTION_SLOP_PX, chromeTracksScroll, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -417,6 +418,47 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
                 await wait(CHROME_TRACK_SETTLE_MS + 60);
                 expect(uiState.chromeTrackShift).toBe(-1);
                 expect(uiState.chromeHidden).toBe(false);
+            });
+        });
+
+        it('⛔ លើកម្រាមដៃពេលរបារំកិលតិច ➜ ចូលតាមទិសរមូរចុងក្រោយ ៖ រមូរចុះ ២០px ➜ លាក់ · រមូរឡើង ២០px ➜ បង្ហាញ', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                await fingerDrag(list, [1020], 600, -20);
+                expect(uiState.chromeTrackShift).toBe(20);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(true);
+                await settle(list, 3000);
+                await fingerDrag(list, [2980], 400, 20);
+                expect(uiState.chromeTrackShift).toBe(42);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(false);
+            });
+        });
+
+        it('រមូរតិចជាង CHROME_TRACK_MIN_PX ➜ ត្រឡប់ទៅដដែល', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                await fingerDrag(list, [1000 + CHROME_TRACK_MIN_PX - 2], 600, -(CHROME_TRACK_MIN_PX - 2));
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(false);
+            });
+        });
+
+        it('⛔ touchend មិនមកដល់ (ជួរដែលម្រាមដៃប៉ះត្រូវដកចេញពី DOM) ➜ ក្រោយ CHROME_TOUCH_STALE_MS របានៅតែចូល មិនជាប់ពាក់កណ្តាល', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                touchAt(list, 'touchstart', 600);
+                touchAt(list, 'touchmove', 580);
+                await scrollTo(list, 1020);
+                expect(uiState.chromeTrackShift).toBe(20);
+                await wait(CHROME_TOUCH_STALE_MS + CHROME_TRACK_SETTLE_MS * 2 + 60);
+                expect(uiState.chromeTrackShift).toBe(-1);
+                expect(uiState.chromeHidden).toBe(true);
+                touchAt(list, 'touchend', null);
             });
         });
 

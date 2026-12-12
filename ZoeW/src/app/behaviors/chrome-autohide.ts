@@ -107,6 +107,10 @@ export const FINGER_DIRECTION_SLOP_PX = 6;
 
 export const CHROME_TRACK_SETTLE_MS = 140;
 
+export const CHROME_TRACK_MIN_PX = 10;
+
+export const CHROME_TOUCH_STALE_MS = 1000;
+
 export function chromeTracksScroll() {
     return document.documentElement.classList.contains('ios-standalone');
 }
@@ -138,6 +142,9 @@ export function setupChromeAutoHide() {
     let trackShift = -1;
     let trackTimer = null;
     let trackEnding = false;
+    let trackDir = 0;
+    let trackFrom = 0;
+    let touchAt = -Infinity;
 
     const noteInput = () => {
         inputAt = performance.now();
@@ -148,8 +155,10 @@ export function setupChromeAutoHide() {
         const y = point ? Number(point.clientY) : NaN;
         return Number.isFinite(y) ? y : NaN;
     };
+    const fingerDown = (now) => touching && now - touchAt < CHROME_TOUCH_STALE_MS;
     const noteTouch = (event) => {
         touching = !!(event.touches && event.touches.length);
+        touchAt = performance.now();
         if (event.type !== 'touchstart' && !touching && trackShift >= 0) scheduleTrackSettle();
         if (event.type === 'touchstart') {
             fingerDir = 0;
@@ -161,6 +170,7 @@ export function setupChromeAutoHide() {
     };
     const noteTouchMove = (event) => {
         noteInput();
+        touchAt = inputAt;
         const y = fingerY(event);
         if (!Number.isFinite(y)) return;
         if (!Number.isFinite(fingerStart)) { fingerStart = y; fingerExtreme = y; return; }
@@ -192,9 +202,9 @@ export function setupChromeAutoHide() {
         fingerDir = 0;
     };
     const notePointerMove = (event) => { if (event.buttons && event.pointerType !== 'touch') noteOtherInput(); };
-    const userIsScrolling = (now) => (touching || now - inputAt <= CHROME_SCROLL_INTENT_MS)
+    const userIsScrolling = (now) => (fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS)
         && flipsSinceInput === 0 && now - flipAt >= CHROME_FLIP_SETTLE_MS;
-    const againstFinger = (delta, now) => fingerDir !== 0 && (touching || now - inputAt <= CHROME_SCROLL_INTENT_MS)
+    const againstFinger = (delta, now) => fingerDir !== 0 && (fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS)
         && (delta > 0 ? 1 : -1) !== fingerDir;
     const clearTrackTimer = () => {
         if (trackTimer !== null) clearTimeout(trackTimer);
@@ -216,19 +226,25 @@ export function setupChromeAutoHide() {
         trackTimer = setTimeout(() => {
             trackTimer = null;
             if (trackShift < 0) return;
-            if (touching) { scheduleTrackSettle(); return; }
-            endTrack(trackShift * 2 > (tabbar.offsetHeight || 0));
+            if (fingerDown(performance.now())) { scheduleTrackSettle(); return; }
+            const height = tabbar.offsetHeight || 0;
+            const moved = Math.abs(trackShift - trackFrom);
+            if (moved < CHROME_TRACK_MIN_PX) endTrack(trackFrom * 2 > height);
+            else if (trackDir) endTrack(trackDir > 0);
+            else endTrack(trackShift * 2 > height);
         }, CHROME_TRACK_SETTLE_MS);
     };
     const trackScroller = (el, top, delta, now) => {
         if (top <= TOP_ZONE) { if (trackShift >= 0 || uiState.chromeHidden) endTrack(false); return; }
-        if (!(touching || now - inputAt <= CHROME_SCROLL_INTENT_MS)) return;
+        if (!(fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS)) return;
         const height = tabbar.offsetHeight || 0;
         if (height <= 0) return;
         const base = trackShift >= 0 ? trackShift : (uiState.chromeHidden ? height : 0);
         const step = Math.max(-MAX_STEP, Math.min(MAX_STEP, delta));
         const next = Math.max(0, Math.min(height, base + step));
         if (next === base && trackShift < 0) return;
+        if (trackShift < 0) trackFrom = base;
+        trackDir = step > 0 ? 1 : -1;
         if (next >= height) { endTrack(true); return; }
         if (next <= 0) { endTrack(false); return; }
         if (step > 0 && (uiState.isModalOpen || window.innerWidth >= 992)) return;

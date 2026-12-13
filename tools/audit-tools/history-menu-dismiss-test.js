@@ -325,12 +325,19 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
                 return !!top && b.contains(top);
             });
             const btn = scrolled ? shown[shown.length - 1] : shown[0];
-            if (!btn) return null;
+            if (!btn) {
+                // ព័ត៌មានរកមូលហេតុ ៖ អ្វីនៅពីលើប៊ូតុងនីមួយៗ និងទំហំធាតុរមូរ
+                const name = el => el ? String(el.id || (typeof el.className === 'string' ? el.className : '') || el.tagName).slice(0, 40) : null;
+                const rect = el => { const r = el.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
+                const covers = all.map(b => { const r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                    return [Math.round(r.top), name(top), name(top && top.closest('[id]'))]; }).filter(c => c[0] > -50 && c[0] < vh + 50).slice(-6);
+                return { missing: true, vh, scroller: scroller ? { name: name(scroller), rect: rect(scroller), client: scroller.clientHeight, height: scroller.scrollHeight, top: Math.round(scroller.scrollTop) } : null, covers };
+            }
             btn.setAttribute('data-kb-target', '1');
             return { scroller: scroller ? (scroller.className || scroller.id || scroller.tagName) : null, scrollTop: scroller ? Math.round(scroller.scrollTop) : 0 };
         }, { selector, scrolled });
-        check(!!setup, kind + ': លក្ខខណ្ឌ ៖ ប៊ូតុងនៅក្នុងអេក្រង់ពេល keyboard បើក');
-        if (!setup) { await context.close(); continue; }
+        check(!!setup && !setup.missing, kind + ': លក្ខខណ្ឌ ៖ ប៊ូតុងនៅក្នុងអេក្រង់ពេល keyboard បើក', JSON.stringify(setup));
+        if (!setup || setup.missing) { await context.close(); continue; }
         if (scrolled) check(scrolledTo === true && !!setup.scroller && setup.scrollTop > 0, kind + ': លក្ខខណ្ឌ ៖ ធាតុដែលផ្ទុកប៊ូតុងរមូរដល់ចុង', JSON.stringify(setup));
         await settle(page);
         await page.evaluate(() => {

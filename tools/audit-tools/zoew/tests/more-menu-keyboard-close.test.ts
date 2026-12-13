@@ -14,6 +14,7 @@ import * as layers from '../../../../ZoeW/src/app/lifecycle/layers';
 import { MORE_MENU_FOLLOW_MAX_MS, closeGlobalMoreMenu, showGlobalMoreMenu } from '../../../../ZoeW/src/ui/more-menu';
 
 const setWidth = (w: number) => Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
+const setHeight = (h: number) => Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });
 
 function openOnRowButton() {
     const table = document.createElement('div');
@@ -26,7 +27,7 @@ function openOnRowButton() {
 }
 
 describe('ម៉ឺនុយ … ⋮ ↔ keyboard បិទ (APK)', () => {
-    beforeEach(() => { setWidth(393); });
+    beforeEach(() => { setWidth(393); setHeight(420); });
     afterEach(() => { closeGlobalMoreMenu(); uiState.flush(); document.body.innerHTML = ''; });
 
     it('⛔ resize ទទឹងដដែល (keyboard បិទ) ក្រោយបើក ➜ ម៉ឺនុយនៅបើក', () => {
@@ -69,9 +70,30 @@ describe('ម៉ឺនុយ … ⋮ ↔ keyboard បិទ (APK)', () => {
         }
     });
 
-    it('ទិសផ្ទុយ ៖ ធាតុដែលផ្ទុកប៊ូតុងរមូរ (មិនមែន document) ➜ បិទដដែល', () => {
+    it('ទិសផ្ទុយ ៖ ធាតុដែលផ្ទុកប៊ូតុងរមូរ ហើយអេក្រង់មិនប្តូរកម្ពស់ (momentum · ប៊ូតុងរំកិល) ➜ បិទដដែល', () => {
         const { table } = openOnRowButton();
         expect(layers.moreMenuScrollDismisses(table)).toBe(true);
+    });
+
+    it('⛔ keyboard បិទ ➜ កម្ពស់អេក្រង់កើន ➜ ធាតុដែលផ្ទុកប៊ូតុង (តារាង · ទំព័រ) ត្រូវ browser ទាញ scrollTop មកវិញ ➜ ម៉ឺនុយនៅបើក', () => {
+        const { table } = openOnRowButton();
+        setHeight(760);
+        expect(layers.moreMenuScrollDismisses(table)).toBe(false);
+        layers.noteMoreMenuInput({ type: 'pointerdown', target: table } as unknown as Event);
+        expect(layers.moreMenuScrollDismisses(table)).toBe(true);
+    });
+
+    it('ទិសផ្ទុយ ៖ កម្ពស់ប្តូរ តែហួស MORE_MENU_FOLLOW_MAX_MS ➜ ធាតុដែលផ្ទុកប៊ូតុងរមូរ ➜ បិទ', () => {
+        const now = performance.now();
+        const { table } = openOnRowButton();
+        setHeight(760);
+        const real = performance.now.bind(performance);
+        performance.now = () => now + MORE_MENU_FOLLOW_MAX_MS + 50;
+        try {
+            expect(layers.moreMenuScrollDismisses(table)).toBe(true);
+        } finally {
+            performance.now = real;
+        }
     });
 
     it('⛔ ខ្សែភ្ជាប់ ៖ boot ចង dismissGlobalMoreMenuOnResize លើ window resize (មិនមែន closeGlobalMoreMenu ផ្ទាល់)', () => {

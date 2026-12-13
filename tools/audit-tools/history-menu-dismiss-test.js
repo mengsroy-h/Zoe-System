@@ -274,6 +274,86 @@ async function checkMenuFollowsSearchPullDown(browser, origin, iosGate) {
     }
 }
 
+// ⛔ A636 · Android WebView ៖ ប្រអប់ស្វែងរកមាន focus (keyboard បើក ➜ innerHeight តូច) ➜ ចុច ⋮ ឬ … ➜ blur ➜ keyboard បិទ ➜ innerHeight កើន
+// ➜ `resize` · `settleDocumentScroll()` · browser ទាញ scrollTop របស់ធាតុដែលផ្ទុកប៊ូតុងមកវិញ ➜ មុននេះម៉ឺនុយបិទភ្លាមក្រោយបើក
+// (ម្ចាស់គម្រោង ៖ «glitch menu មកបន្តិច … មិនបើក menu ទេ»)។ setViewportSize ជំនួស keyboard (WebView adjustResize ប្តូរ innerHeight)។
+async function checkMenuSurvivesKeyboardClose(browser, origin) {
+    console.log('\n=== Android WebView — keyboard បិទក្រោយចុចប៊ូតុង ➜ ម៉ឺនុយនៅបើកជាប់ប៊ូតុង ===');
+    const cases = [['row', '#historyTableBody .more-btn', false], ['row · បញ្ជីរមូរដល់ចុង', '#historyTableBody .more-btn', true], ['header', '.header-more-btn', false]];
+    for (const [kind, selector, scrolled] of cases) {
+        const context = await browser.newContext({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true });
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.route('**', route => {
+            const url = route.request().url();
+            if (url.includes('/license-verify.js')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: LICENSE_STUB });
+            return url.startsWith(origin) ? route.continue() : route.abort();
+        });
+        await page.addInitScript(() => localStorage.setItem('zoew_firebase_config', JSON.stringify({ apiKey: 'k', databaseURL: 'https://fake-default-rtdb.firebaseio.com', projectId: 'p' })));
+        await page.addInitScript('(' + BOOT.toString() + ')(' + JSON.stringify(seedBig(40)) + ',false);');
+        await page.goto(origin, { waitUntil: 'load' });
+        await page.waitForFunction(() => document.querySelectorAll('#historyTableBody tr').length > 5);
+        await page.waitForFunction(() => !document.body.classList.contains('app-locked'));
+        await settle(page);
+        await page.locator('#searchPhoneInput').tap();
+        await page.waitForFunction(() => window.uiState.dataPanelSearchFocus === true);
+        await page.setViewportSize({ width: 393, height: 420 });
+        await page.waitForTimeout(800);
+        const setup = await page.evaluate(({ selector, scrolled }) => {
+            const all = Array.from(document.querySelectorAll(selector));
+            let scroller = null;
+            if (scrolled && all[0]) {
+                for (let el = all[0].parentElement; el && el !== document.body; el = el.parentElement) {
+                    if (el.scrollHeight > el.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) { scroller = el; break; }
+                }
+                if (scroller) scroller.scrollTop = scroller.scrollHeight;
+            }
+            const vh = window.innerHeight;
+            const shown = all.filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top > 60 && r.bottom < vh - 20; });
+            const btn = scrolled ? shown[shown.length - 1] : shown[0];
+            if (!btn) return null;
+            btn.setAttribute('data-kb-target', '1');
+            return { scroller: scroller ? (scroller.className || scroller.id || scroller.tagName) : null, scrollTop: scroller ? Math.round(scroller.scrollTop) : 0 };
+        }, { selector, scrolled });
+        check(!!setup, kind + ': លក្ខខណ្ឌ ៖ ប៊ូតុងនៅក្នុងអេក្រង់ពេល keyboard បើក');
+        if (!setup) { await context.close(); continue; }
+        if (scrolled) check(!!setup.scroller && setup.scrollTop > 0, kind + ': លក្ខខណ្ឌ ៖ ធាតុដែលផ្ទុកប៊ូតុងរមូរដល់ចុង', JSON.stringify(setup));
+        await settle(page);
+        await page.evaluate(() => {
+            const btn = document.querySelector('[data-kb-target]');
+            window.__kbClamp = [];
+            window.addEventListener('scroll', (e) => {
+                const t = e.target;
+                if (t && t.nodeType === 1 && t.contains(btn)) window.__kbClamp.push(String(t.className || t.id || t.tagName));
+            }, { capture: true, passive: true });
+        });
+        const box = await page.locator('[data-kb-target]').boundingBox();
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForTimeout(60);
+        const opened = await page.evaluate(() => window.uiState.moreMenuOpen);
+        await page.setViewportSize({ width: 393, height: 760 });
+        await page.waitForTimeout(1600);
+        const end = await page.evaluate(() => {
+            const btn = document.querySelector('[data-kb-target]');
+            const menu = document.getElementById('globalMoreMenu');
+            if (!btn || !menu) return { missing: !btn ? 'button' : 'menu' };
+            const b = btn.getBoundingClientRect();
+            const r = menu.getBoundingClientRect();
+            const below = Math.abs(r.top - (b.bottom + 4));
+            const above = Math.abs(r.bottom - (b.top - 4));
+            return { open: !!window.uiState.moreMenuOpen && menu.classList.contains('show'), off: Math.round(Math.min(below, above)),
+                innerHeight: window.innerHeight, search: window.uiState.dataPanelSearchFocus, clamp: window.__kbClamp };
+        });
+        check(opened, kind + ': លក្ខខណ្ឌ ៖ ចុចប៊ូតុង ➜ ម៉ឺនុយបើក');
+        check(end.innerHeight === 760 && end.search === false, kind + ': លក្ខខណ្ឌ ៖ keyboard បិទ (innerHeight 420 ➜ 760) ហើយប្រអប់ស្វែងរកទាញចុះ', JSON.stringify(end));
+        if (scrolled) console.log('  info  ' + kind + ' ៖ scroll គ្មាន input លើធាតុដែលផ្ទុកប៊ូតុង ៖ ' + JSON.stringify(end.clamp));
+        check(end.open && end.off <= 1, kind + ': ⛔ keyboard បិទ ➜ ម៉ឺនុយនៅបើក ហើយជាប់ប៊ូតុង (ក្រោម ឬលើ 4px)', JSON.stringify(end));
+        check(errors.length === 0, kind + ': គ្មានកំហុស runtime', JSON.stringify(errors));
+        await context.close();
+    }
+}
+
 (async () => {
     let browser;
     let server;
@@ -467,6 +547,7 @@ async function checkMenuFollowsSearchPullDown(browser, origin, iosGate) {
             await context.close();
         }
         for (const iosGate of [true, false]) await checkMenuFollowsSearchPullDown(browser, origin, iosGate);
+        await checkMenuSurvivesKeyboardClose(browser, origin);
     } catch (error) {
         check(false, 'តេស្តដំណើរការដល់ចប់', error.stack);
     } finally {

@@ -71,7 +71,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
-- **Android ៖ ម៉ឺនុយ … · ⋮ ពេល keyboard ស្វែងរកលេខបិទ (2.50.263 · A636)**៖ ម្ចាស់គម្រោងសាក 2.50.262 លើ APK ៖ ជំហាន ១–៧ ជោគជ័យ · ជំហាន ៨ ធ្លាក់។ ផ្ទៀងលើ APK ពិត ៖ (១) ☰ បង្ហាញ 2.50.263 (២) ចុចប្រអប់ស្វែងរកលេខទូរស័ព្ទ (ទុកទទេ · keyboard បើក) ➜ ចុច … ក្បាលប្រអប់ប្រវត្តិ ➜ ម៉ឺនុយបើក ហើយនៅជាប់ប៊ូតុងពេល keyboard បិទ (៣) ធ្វើម្ដងទៀតជាមួយ ⋮ លើជួរប្រវត្តិ (៤) ម៉ឺនុយបើក ➜ ប៉ះខាងក្រៅ ឬរមូរបញ្ជី ➜ ម៉ឺនុយបិទ (៥) PWA Android និង iPhone ៖ ជំហាន ២–៣ ដូចគ្នា។
+- **Android ៖ ម៉ឺនុយ … · ⋮ ពេល keyboard ស្វែងរកលេខបិទ (2.50.263 · A636 · A637)**៖ ម្ចាស់គម្រោងសាក 2.50.262 លើ APK ៖ ជំហាន ១–៧ ជោគជ័យ · ជំហាន ៨ ធ្លាក់។ ផ្ទៀងលើ APK ពិត ៖ (១) ☰ បង្ហាញ 2.50.263 (២) ចុចប្រអប់ស្វែងរកលេខទូរស័ព្ទ (ទុកទទេ · keyboard បើក) ➜ ចុច … ក្បាលប្រអប់ប្រវត្តិ ➜ ម៉ឺនុយបើក ហើយនៅជាប់ប៊ូតុងពេល keyboard បិទ (៣) ធ្វើម្ដងទៀតជាមួយ ⋮ លើជួរប្រវត្តិ · ម្ដងទៀតក្រោយរមូរបញ្ជីប្រវត្តិចុះដល់ចុង (៤) ម៉ឺនុយបើក ➜ ប៉ះខាងក្រៅ ឬរមូរបញ្ជី ➜ ម៉ឺនុយបិទ (៥) PWA Android និង iPhone ៖ ជំហាន ២–៣ ដូចគ្នា។
 - **iPhone ៖ បញ្ជីប្រវត្តិដល់បាត · របា Tab តាមទិសម្រាមដៃ · ម៉ឺនុយ ⋮ (2.50.262 · A630–A635)**៖ ⛔ `chrome-autohide.ts` (តំបន់ហាមប៉ះ) ត្រូវផ្ទៀងលើ iPhone ពិត (App លើ Home Screen) និង Android ពិតមុន merge ៖ (១) បិទ App ពី App Switcher ហើយបើកវិញ ➜ ☰ បង្ហាញ 2.50.262 (២) រមូរបញ្ជីប្រវត្តិចុះ (អូសម្រាមដៃឡើង) ➜ របា Tab លាក់ ➜ រមូរដល់ចុង ➜ ជួរចុងក្រោយ (លេខ 1) ដល់បាតកាត គ្មានចន្លោះទទេ ហើយបញ្ជីមិនលោត (៣) អូសម្រាមដៃចុះ ➜ របា Tab បង្ហាញវិញ ហើយជួរចុងក្រោយរមូរនៅលើគ្រាប់ Tab (៤) ពង្រីកកាតប្រវត្តិដោយអូសឡើង ➜ របា Tab មិនលេចមកវិញដោយខ្លួនឯង · រមូរយឺតៗ ➜ របារំកិលតាមបញ្ជីរាល់ px · រមូរចុះបន្តិចហើយលើកម្រាមដៃ ➜ លាក់ទាំងស្រុង · រមូរឡើងបន្តិច ➜ បង្ហាញទាំងស្រុង (រលូន មិនលោតត្រឡប់) · រមូរចុះហើយឡើងភ្លាមដោយមិនលើកម្រាមដៃ ➜ របាមិនលេចៗបាត់ៗ · flick ➜ លាក់/បង្ហាញ · រមូរដល់ចុងបញ្ជី ➜ របានៅលាក់ មិនលេចមកវិញ · ពង្រីកកាតប្រវត្តិ (របាលាក់) ហើយរមូរបញ្ជីចុះពីជួរទីមួយ ➜ របានៅលាក់ មិនលោតចេញមក (៥) បញ្ជីនៅកំពូល ហើយរបាលាក់ ➜ ទាញម្រាមដៃចុះបន្តិច ➜ របា Tab បង្ហាញ (៦) រមូរលឿនៗ (momentum) ➜ របាមិនលោតទៅមក · ទំព័រស្កេន និងទំព័រទិន្នន័យដូចគ្នា (៧) Android APK និង PWA ៖ ការលាក់/បង្ហាញដូចមុន · ពង្រីកកាតប្រវត្តិ (របាលាក់) ហើយរមូរបញ្ជីចុះពីជួរទីមួយ ➜ របានៅលាក់ មិនលោតចេញមក · flick បញ្ជីចុះ (អូសឡើងលឿនហើយលើកម្រាមដៃ) ➜ របាលាក់ សូម្បីម្រាមដៃរអិលចុះបន្តិចពេលលើក · ពង្រីកកាតប្រវត្តិដោយអូសឡើង ➜ របាមិនលេចមកវិញ (៨) ចុចប្រអប់ស្វែងរកលេខទូរស័ព្ទ (ទុកទទេ) ➜ ចុច ⋮ លើជួរប្រវត្តិ ➜ ម៉ឺនុយបើកជាប់ពីក្រោម ឬពីលើប៊ូតុងនោះ · ធ្វើម្ដងទៀតជាមួយ … ក្បាលប្រអប់ប្រវត្តិ (iPhone និង Android)។
 - **កាតប្រវត្តិលើ keyboard PWA Android · របា Tab iPhone តាមទិសអូស (2.50.251 · A627 · A628)**៖ ⛔ `chrome-autohide.ts` (តំបន់ហាមប៉ះ) ត្រូវផ្ទៀងលើឧបករណ៍ពិតមុន merge ៖ (១) ទូរស័ព្ទ Android ពិត App ដាក់ពី Chrome ៖ ចុចប្រអប់ស្វែងរកលេខទូរស័ព្ទ ➜ keyboard បើក ➜ កាតប្រវត្តិបញ្ចប់លើ keyboard ហើយរមូរមើលជួរចុងក្រោយបាន · របា Tab លាក់ · បិទ keyboard ➜ កាតពេញអេក្រង់វិញ ហើយរបា Tab ត្រឡប់ · បើកផ្ទាំង Sign ឬផ្ទាំងផ្សេងដែលមានប្រអប់វាយ ➜ ដូចមុន (២) iPhone App លើ Home Screen ៖ អូសម្រាមឡើងយឺតៗ ➜ របា Tab លាក់ · អូសចុះ ➜ បង្ហាញ · អូសខ្លាំងដល់ចុងបញ្ជី (បញ្ជីលោត) ➜ របានៅលាក់ · អូសដល់កំពូល ➜ បង្ហាញ (៣) APK ៖ ស្វែងរក ➜ ដូចមុន។
 - **✍️ Sign ផ្ញើក្នុង background លើ APK (2.50.249 · A621)**៖ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (ល្អបំផុតមួយ Samsung និងមួយ Xiaomi/Oppo) ៖ (១) ស្កេន ៣ កញ្ចប់ ➜ ចុច Sign ➜ ចុច Home ក្នុង ១ វិនាទី ➜ ការជូនដំណឹង «កំពុងផ្ញើ Sign ទៅ ZTO» ➜ ក្នុង ៣ នាទី ZTO បង្ហាញ Sign រួច ហើយការជូនដំណឹងបាត់ (២) ដូចគ្នា តែបិទអេក្រង់ (៣) បើក «🔒 ចាក់សោពេលបើក App» ➜ ដូច (១) ➜ Sign នៅផ្ញើ ហើយបើក App វិញសួរ PIN (៤) ពេលហោះ (airplane) ➜ Sign ➜ Home ➜ បិទពេលហោះ ➜ ផ្ញើ (៥) អូសបិទ App ➜ បើកវិញ ➜ ផ្ញើបន្ត។
@@ -104,16 +104,16 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.263] — 2026-12-13 · 📱 Android ៖ ម៉ឺនុយ … · ⋮ បើកបានពេលកំពុងស្វែងរកលេខទូរស័ព្ទ (A636)
+### ZoeW [2.50.263] — 2026-12-13 · 📱 Android ៖ ម៉ឺនុយ … · ⋮ បើកបានពេលកំពុងស្វែងរកលេខទូរស័ព្ទ (A636 · A637)
 
 **ZoeW** (`zoew-v526` ➜ `zoew-v527`)។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · Android native មិនប្រែ · ឯកសារជាប់សោ (app.css · forbidden-zone LOCK · ZTO LOCK) មិនប៉ះ។ របាយការណ៍ម្ចាស់គម្រោង (APK 2.50.262 ជំហាន ៨) ៖ «ទាំង7 Apk រលូន តែ ទី8 apk ពេលកំពុងឈលើស្វែងរកលេខ ចុច ... ទៅវាគ្រាន់តែglitch menu មកបន្តិចហើយតារាងធ្លាក់មកធម្មតា មិនបើក menu ទេ»។
 - **`src/app/lifecycle/boot.ts`**៖ `window` `resize` ➜ `dismissGlobalMoreMenuOnResize()` ជំនួស `closeGlobalMoreMenu` ផ្ទាល់។
-- **`src/app/lifecycle/layers.ts`**៖ `moreMenuResizeDismisses()` ៖ ទទឹងប្តូរ ➜ បិទ · ទទឹងដដែល ក្នុង `MORE_MENU_FOLLOW_MAX_MS` ក្រោយបើក ហើយគ្មាន input ថ្មី ➜ នៅបើក · `moreMenuScrollDismisses()` ៖ scroll document ក្នុងលក្ខខណ្ឌដូចគ្នា ➜ នៅបើក (ធាតុផ្សេងដែលផ្ទុកប៊ូតុង ➜ បិទដូចមុន)។
-- **`src/ui/more-menu.ts`**៖ កត់ `innerWidth` ពេលបើក (`moreMenuOpenedWidth()`)។
+- **`src/app/lifecycle/layers.ts`**៖ `moreMenuResizeDismisses()` ៖ ទទឹងប្តូរ ➜ បិទ · ទទឹងដដែល ក្នុង `MORE_MENU_FOLLOW_MAX_MS` ក្រោយបើក ហើយគ្មាន input ថ្មី ➜ នៅបើក · `moreMenuScrollDismisses()` ៖ scroll document ក្នុងលក្ខខណ្ឌដូចគ្នា ➜ នៅបើក · ធាតុដែលផ្ទុកប៊ូតុង (តារាង · ទំព័រ) រមូរ ក្នុងលក្ខខណ្ឌដូចគ្នា ហើយកម្ពស់អេក្រង់ខុសពីពេលបើក ➜ នៅបើក (A637) · កម្ពស់ដដែល (momentum រំកិលប៊ូតុង) ➜ បិទដូចមុន។
+- **`src/ui/more-menu.ts`**៖ កត់ `innerWidth` (`moreMenuOpenedWidth()`) និងកម្ពស់អេក្រង់ (`innerHeight` · `visualViewport.height` ៖ `moreMenuViewportKey()` · `moreMenuOpenedViewport()`) ពេលបើក។
 - **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
-App Android ៖ ពេលប្រអប់ស្វែងរកលេខទូរស័ព្ទមាន keyboard បើក ចុច … ឬ ⋮ ➜ ម៉ឺនុយបើក ហើយនៅជាប់ប៊ូតុងពេល keyboard បិទ (មុននេះ ៖ ម៉ឺនុយលេចបន្តិចហើយបាត់)។ បង្វិលអេក្រង់ · ប៉ះខាងក្រៅ · រមូរបញ្ជី ➜ បិទដូចមុន។ iPhone · កុំព្យូទ័រ មិនប្រែ។ អ្នកយាម ៖ `more-menu-keyboard-close.test.ts` (ថ្មី ៧ ករណី) ៖ កូដមុនកែ FAIL ៦ / ជោគជ័យ ១ · ក្រោយកែ ៧ / ៧ · `more-menu-scroll.test.ts` (scroll document បិទតែក្រោយ input ថ្មី) · `more-menu-follow.test.ts`។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL · ដំឡើង APK ថ្មី · ⛔ ផ្ទៀងលើ Android ពិត (📌)។
+App Android ៖ ពេលប្រអប់ស្វែងរកលេខទូរស័ព្ទមាន keyboard បើក ចុច … ឬ ⋮ ➜ ម៉ឺនុយបើក ហើយនៅជាប់ប៊ូតុងពេល keyboard បិទ (មុននេះ ៖ ម៉ឺនុយលេចបន្តិចហើយបាត់)។ បង្វិលអេក្រង់ · ប៉ះខាងក្រៅ · រមូរបញ្ជី ➜ បិទដូចមុន។ iPhone ៖ keyboard បិទក្រោយចុច ➜ ម៉ឺនុយនៅជាប់ប៊ូតុងដូចគ្នា · កុំព្យូទ័រ មិនប្រែ។ អ្នកយាម ៖ `more-menu-keyboard-close.test.ts` (ថ្មី ៩ ករណី) ៖ កូដមុនកែ FAIL ៧ / ជោគជ័យ ២ · ក្រោយកែ ៩ / ៩ · `more-menu-scroll.test.ts` (scroll document បិទតែក្រោយ input ថ្មី) · `more-menu-follow.test.ts` · `history-menu-dismiss-test` `checkMenuSurvivesKeyboardClose()` (Chromium ៖ ជួរ ⋮ · ជួរក្រោយរមូរបញ្ជីដល់ចុង · ក្បាល … ៖ `innerHeight` ៤២០ ➜ ៧៦០ ក្រោយចុច)។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL · ដំឡើង APK ថ្មី · ⛔ ផ្ទៀងលើ Android ពិត (📌)។
 
 ### ZoeW [2.50.262] — 2026-12-13 · 📱 iPhone App លើ Home Screen ៖ បញ្ជីប្រវត្តិដល់បាតពេលរបា Tab លាក់ · របា Tab លាក់/បង្ហាញតាមទិសម្រាមដៃ · ម៉ឺនុយ ⋮ · … នៅជាប់ប៊ូតុង (A630–A635)
 
@@ -2620,6 +2620,10 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-13 · សំណើម្ចាស់គម្រោង ៖ ផ្ទៀងផ្ទាត់ការងារទាំងអស់ក្នុង PR 462 (A637)
+
+- **A637 · keyboard បិទ ➜ ធាតុដែលផ្ទុកប៊ូតុងរីកធំ ➜ browser ទាញ `scrollTop` មកវិញ ➜ ម៉ឺនុយបិទ**៖ ម្ចាស់គម្រោង ៖ «ផ្ទៀងផ្ទាត់ការងារឡើងវិញទាំងអស់រហូតលែងមានចន្លោះឬកំហុស»។ A636 ទុកម៉ឺនុយបើកពេល `resize` ទទឹងដដែល និង scroll document តែ `moreMenuScrollDismisses()` នៅបិទម៉ឺនុយពេលធាតុដែលផ្ទុកប៊ូតុងរមូរ ៖ `.app-pages` · `.table-responsive` (`overflow-y: auto`) រីកតាម `innerHeight` ពេល keyboard បិទ ➜ បើបញ្ជីរមូរជិតចុង browser ទាញ `scrollTop` មកវិញ ➜ `scroll` គ្មាន input ➜ ម៉ឺនុយបិទដដែល (APK ៖ រមូរបញ្ជីចុះ ➜ ចុចប្រអប់ស្វែងរក ➜ ចុច ⋮)។ ការកែ ៖ ក្នុង `MORE_MENU_FOLLOW_MAX_MS` ក្រោយបើក គ្មាន input ថ្មី ហើយ `innerHeight` ឬ `visualViewport.height` ខុសពីពេលបើក (`moreMenuViewportKey()`) ➜ scroll ធាតុដែលផ្ទុកប៊ូតុងមិនបិទ (`followMoreMenuAnchor()` តាមប៊ូតុង) · កម្ពស់ដដែល (momentum ពីមុនបើករំកិលប៊ូតុង) ➜ បិទដូចមុន។ វាស់ ៖ `more-menu-keyboard-close.test.ts` ករណីថ្មី ២ ៖ កូដ A636 FAIL ១ · ក្រោយកែ ៩ / ៩ · `more-menu-scroll.test.ts` · `more-menu-follow.test.ts` ជោគជ័យ · អ្នកយាម browser ថ្មី `checkMenuSurvivesKeyboardClose()` (Chromium ៣៩៣ ៖ keyboard បើក `innerHeight` ៤២០ ➜ ចុច ➜ ៧៦០ ៖ ជួរ ⋮ · ជួរក្រោយរមូរបញ្ជីដល់ចុង · ក្បាល … ➜ ម៉ឺនុយនៅបើកជាប់ប៊ូតុង ≤ ១px) រត់ក្នុង CI (ម៉ាស៊ីននេះគ្មាន Chromium)។ ការពិនិត្យផ្សេង ៖ ⋮ · … ប្រើម៉ឺនុយរួមតែមួយ (`showGlobalMoreMenu`) · `click` លើប៊ូតុងបញ្ឈប់ propagation ➜ `dismissGlobalMoreMenuOutside` · `safeFocusScanner` មិនរត់ · `pointerdown` លើប៊ូតុងកើតមុនបើក ➜ មិនរាប់ជា input ក្រោយបើក · ប៊ូតុង Back Android បិទម៉ឺនុយដូចមុន · iPhone មិនប្តូរ `innerHeight` តែប្តូរ `visualViewport.height` ពេល keyboard ➜ ច្បាប់ A637 អនុវត្តដូចគ្នា (ម៉ឺនុយនៅជាប់ប៊ូតុង មិនបិទ)។ ⛔ មិនទាន់ផ្ទៀងលើ APK ពិត (📌)។
 
 ### 2026-12-13 · របាយការណ៍ម្ចាស់គម្រោង ៖ APK ម៉ឺនុយ … មិនបើកពេលកំពុងស្វែងរកលេខ (A636)
 
@@ -6632,8 +6636,8 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/money-multidevice-oracle.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/monthly-report-live-view.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/more-menu-follow.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/more-menu-keyboard-close.test.ts` | ផ្នែក ១ | — |
-| `tools/audit-tools/zoew/tests/more-menu-scroll.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/more-menu-keyboard-close.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/more-menu-scroll.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/native-durable-write.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/native-live-failure.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/native-lost-ack-resend.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

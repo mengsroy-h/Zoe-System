@@ -1,7 +1,7 @@
 import { BACKDROP_KEEP_MODALS, modalMeta, openModalIds } from '../../core/modals';
 import { uiState } from '../../core/state';
 import { dismissModal } from '../../ui/modal-stack';
-import { MORE_MENU_FOLLOW_MAX_MS, closeGlobalMoreMenu, moreMenuAnchor, moreMenuOpenedAt, moreMenuOpenedWidth } from '../../ui/more-menu';
+import { MORE_MENU_FOLLOW_MAX_MS, closeGlobalMoreMenu, moreMenuAnchor, moreMenuOpenedAt, moreMenuOpenedViewport, moreMenuOpenedWidth, moreMenuViewportKey } from '../../ui/more-menu';
 import { closeSideDrawer, isSideDrawerOpen } from '../../ui/page-nav';
 import { modalElement } from '../components/modals/Modal';
 import { elementOf } from '../refs';
@@ -79,8 +79,10 @@ export function moreMenuScrollDismisses(scrolled: EventTarget | null): boolean {
     if (node && menu && node.nodeType === 1 && menu.contains(node)) return false;
     const anchor = moreMenuAnchor() as Node | null;
     if (!anchor || !anchor.isConnected || !node || typeof node.contains !== 'function') return true;
-    if (node.nodeType === 9 && node.contains(anchor)) return !moreMenuFollowsLayout();
-    if (node.contains(anchor)) return true;
+    if (node.contains(anchor)) {
+        if (!moreMenuFollowsLayout()) return true;
+        return node.nodeType !== 9 && moreMenuViewportKey() === moreMenuOpenedViewport();
+    }
     return moreMenuInputAt > moreMenuOpenedAt();
 }
 

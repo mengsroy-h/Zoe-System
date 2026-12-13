@@ -1145,17 +1145,81 @@ console.log('\n=== ៦គ. ថេរ sandbox អានពីកូដដែល�
                 }
             };
             visit(ast);
+            // ⛔ helper ដែលត្រឡប់ stub ស្ងាត់ៗពេលការស្រង់បរាជ័យ (`catch (e) { return fallback; }` · `return read() || fallback`)
+            //    ជាថ្នាក់ដដែល ៖ `optionalConst(src, 'X', 'const X = 15000;')` បៃតងលើលេខក្លែងដូច `||` ដែរ (វាស់ ៨១ កន្លែងក្នុង checker
+            //    លុយ ៣) ➜ រកប៉ារ៉ាម៉ែត្រដែល helper ត្រឡប់ផ្ទាល់ ហើយរាប់ការហៅដែលបញ្ជូនអត្ថបទប្រកាសទៅទីតាំងនោះ។
+            const silent = new Map();
+            const paramIndex = (fn, node) => (node && node.type === 'Identifier')
+                ? fn.params.findIndex((p) => p.type === 'Identifier' && p.name === node.name) : -1;
+            const noteSilent = (name, fn) => {
+                const idx = new Set();
+                const walk = (node) => {
+                    if (!node || typeof node.type !== 'string') return;
+                    if (node !== fn && /Function/.test(node.type)) return;
+                    if (node.type === 'CatchClause') {
+                        const body = node.body && node.body.body;
+                        if (body && body.length === 1 && body[0].type === 'ReturnStatement') {
+                            const i = paramIndex(fn, body[0].argument);
+                            if (i >= 0) idx.add(i);
+                        }
+                    }
+                    if (node.type === 'LogicalExpression' && (node.operator === '||' || node.operator === '??')) {
+                        const i = paramIndex(fn, node.right);
+                        if (i >= 0) idx.add(i);
+                    }
+                    for (const k of Object.keys(node)) {
+                        const v = node[k];
+                        if (Array.isArray(v)) v.forEach(walk);
+                        else if (v && typeof v.type === 'string') walk(v);
+                    }
+                };
+                walk(fn.body);
+                if (idx.size) silent.set(name, idx);
+            };
+            const collect = (node) => {
+                if (!node || typeof node.type !== 'string') return;
+                if (node.type === 'FunctionDeclaration' && node.id) noteSilent(node.id.name, node);
+                if (node.type === 'VariableDeclarator' && node.id && node.id.type === 'Identifier' && node.init
+                    && /^(ArrowFunctionExpression|FunctionExpression)$/.test(node.init.type)) noteSilent(node.id.name, node.init);
+                for (const k of Object.keys(node)) {
+                    const v = node[k];
+                    if (Array.isArray(v)) v.forEach(collect);
+                    else if (v && typeof v.type === 'string') collect(v);
+                }
+            };
+            collect(ast);
+            const DECL_OR_FN = /^\s*(?:(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=|(?:async\s+)?function\s*\*?\s*[A-Za-z_$])/;
+            const calls = (node) => {
+                if (!node || typeof node.type !== 'string') return;
+                if (node.type === 'CallExpression' && node.callee && node.callee.type === 'Identifier' && silent.has(node.callee.name)) {
+                    for (const i of silent.get(node.callee.name)) {
+                        const text = textOf(node.arguments[i]);
+                        if (text !== null && DECL_OR_FN.test(text)) {
+                            found.push(name + ':' + src.slice(0, node.start).split('\n').length + '  ' + node.callee.name + '(… ' + text.slice(0, 50) + ')');
+                        }
+                    }
+                }
+                for (const k of Object.keys(node)) {
+                    const v = node[k];
+                    if (Array.isArray(v)) v.forEach(calls);
+                    else if (v && typeof v.type === 'string') calls(v);
+                }
+            };
+            calls(ast);
             return found;
         };
         const PROBES = [
             "const a = extractConst('X') || 'const X = 15000;';",
             "const b = (src.match(/^let y = .*$/m) || ['let y = 0;'])[0];",
-            'const c = sliceConst(src, "Z") ?? `const Z = {};`;'
+            'const c = sliceConst(src, "Z") ?? `const Z = {};`;',
+            "const optionalConst = (s, n, fb) => { try { return x(s, n); } catch (e) { return fb; } }; optionalConst(src, 'A', 'const A = 1;');",
+            "function optionalPart(read, fallback) { return read() || fallback; } optionalPart(() => y(), 'function f() { return 0; }');"
         ];
         const caught = PROBES.filter((p) => (scanFallbacks('probe.js', p) || []).length === 1).length;
-        const control = scanFallbacks('probe.js', "const d = shippedDecl(extractConst('X'), 'X', 'const X = 1;'); const e = v || 'text';");
+        const control = scanFallbacks('probe.js', "const d = shippedDecl(extractConst('X'), 'X', 'const X = 1;'); const e = v || 'text';"
+            + " function loud(read, stub) { let d = null; try { d = read(); } catch (e) {} if (d) return d; fail++; return stub; } loud(() => 1, 'const B = 2;');");
         if (caught === PROBES.length && control && control.length === 0) {
-            ok('reverse probe ៖ fallback ៣ ទម្រង់ (`||` · `[…][0]` · `??`) ត្រូវចាប់ · `shippedDecl()` និងអត្ថបទធម្មតាមិនចាប់');
+            ok('reverse probe ៖ fallback ៥ ទម្រង់ (`||` · `[…][0]` · `??` · helper `catch` · helper `||`) ត្រូវចាប់ · `shippedDecl()` · helper ដែលរាប់ FAIL និងអត្ថបទធម្មតាមិនចាប់');
         } else {
             bad('⛔ reverse probe ៖ ការស្កេន fallback ខុស', 'ចាប់ ' + caught + '/' + PROBES.length + ' · control ' + JSON.stringify(control));
         }

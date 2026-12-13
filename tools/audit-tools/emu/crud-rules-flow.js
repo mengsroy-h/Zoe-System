@@ -59,8 +59,15 @@ function extractFn(src, name) {
     const brace = src.indexOf('{', src.indexOf('(', head));
     return (m[2] ? 'async ' : '') + src.slice(head, brace) + sliceBalanced(src, brace);
 }
-const optionalFn = (src, n, fallback) => { try { return extractFn(src, n); } catch (e) { return fallback; } };
-const optionalConst = (src, n, fallback) => { try { return extractConst(src, n); } catch (e) { return fallback; } };
+// ⛔ ការស្រង់ពីកូដដែលដឹកជាមួយ App បរាជ័យ ➜ FAIL; stub គ្រាន់តែឲ្យការអះអាងផ្សេងបន្តរត់ (checker-coverage ៦គ)
+//    ⛔ កុំត្រឡប់ stub ស្ងាត់ៗ ៖ ការប្តូរឈ្មោះថេរ ឬ helper បៃតងលើតម្លៃក្លែង។
+const shippedMissing = new Set();
+const shippedStub = (n, stub) => {
+    if (!shippedMissing.has(n)) { shippedMissing.add(n); fail++; console.log('  FAIL  ' + n + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub'); }
+    return stub;
+};
+const optionalFn = (src, n, fallback) => { try { return extractFn(src, n); } catch (e) { return shippedStub(n, fallback); } };
+const optionalConst = (src, n, fallback) => { try { return extractConst(src, n); } catch (e) { return shippedStub(n, fallback); } };
 const extractConst = (src, n) => { const m = new RegExp('\\n\\s*const ' + n + ' = ([^;]+);').exec(src); if (!m) throw new Error('missing const ' + n); return `const ${n} = ${m[1]};`; };
 
 const src = fs.readFileSync(APP, 'utf8').replace(/\r\n?/g, '\n');
@@ -287,7 +294,7 @@ function makeSandbox(store, now) {
         // `serverClockTrusted = true` ដែលជាស្ថានភាព App ដែលភ្ជាប់រួច។
         // ⛔ journal នៃការសម្អាត (2.37.2) ៖ វាធានាថាការរំខានពាក់កណ្តាលមិនលុប
         // កញ្ចប់ ➜ ផ្ទុក function ពិត; tree មុនកែ ➜ stub គ្មានផលរំខាន។
-        optionalConst(src, 'CLEANUP_JOURNAL_KEY', "const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v1';"),
+        optionalConst(src, 'CLEANUP_JOURNAL_KEY', "const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v2:';"),
         optionalConst(src, 'CLEANUP_JOURNAL_MAX', 'const CLEANUP_JOURNAL_MAX = 200;'),
         optionalConst(src, 'CLEANUP_STAGE_MOVED', "const CLEANUP_STAGE_MOVED = 'moved';"),
         optionalConst(src, 'CLEANUP_STAGE_LEDGER', "const CLEANUP_STAGE_LEDGER = 'ledger';"),

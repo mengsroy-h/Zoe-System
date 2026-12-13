@@ -106,8 +106,20 @@ function extractFn(src, name) {
 
 // ⛔ tree មុនកែគ្មានធាតុថ្មី ➜ ត្រូវ stub ជំនួសការគាំង ដើម្បីឲ្យការអះអាង
 // ឥរិយាបថនៅតែរត់ (មេរៀន 2.19.3 ៖ កុំបញ្ឈប់ checker)។
+// ⛔ ការស្រង់ពីកូដដែលដឹកជាមួយ App បរាជ័យ ➜ FAIL; stub គ្រាន់តែឲ្យការអះអាងផ្សេងបន្តរត់ (checker-coverage ៦គ)
+//    ⛔ កុំត្រឡប់ stub ស្ងាត់ៗ ៖ ការប្តូរឈ្មោះថេរ ឬ helper បៃតងលើតម្លៃក្លែង។
 function optionalPart(read, fallback) {
-    try { return read() || fallback; } catch (e) { return fallback; }
+    let decl = null;
+    try { decl = read(); } catch (e) {}
+    if (decl) return decl;
+    const name = (/^\s*(?:const|let|var|function)\s+([A-Za-z_$][\w$]*)/.exec(fallback) || [])[1] || String(fallback).slice(0, 40);
+    const missing = optionalPart.missing || (optionalPart.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return fallback;
 }
 
 function extractConst(src, name) {
@@ -270,7 +282,7 @@ function buildWorld(historySeed, startNow) {
         // ⛔ journal នៃការសម្អាត (2.37.2) ៖ វាធានាថាការរំខានពាក់កណ្តាលមិន
         //    លុបកញ្ចប់ ➜ sandbox ត្រូវផ្ទុក **function ពិត**; លើ tree មុនកែ
         //    វាអវត្តមាន ➜ stub (កុំបញ្ឈប់ checker)។
-        optionalPart(() => extractConst(src, 'CLEANUP_JOURNAL_KEY'), "const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v1';"),
+        optionalPart(() => extractConst(src, 'CLEANUP_JOURNAL_KEY'), "const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v2:';"),
         optionalPart(() => extractConst(src, 'CLEANUP_JOURNAL_MAX'), 'const CLEANUP_JOURNAL_MAX = 200;'),
         optionalPart(() => extractConst(src, 'CLEANUP_STAGE_MOVED'), "const CLEANUP_STAGE_MOVED = 'moved';"),
         optionalPart(() => extractConst(src, 'CLEANUP_STAGE_LEDGER'), "const CLEANUP_STAGE_LEDGER = 'ledger';"),

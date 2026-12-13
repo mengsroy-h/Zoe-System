@@ -23,9 +23,18 @@ function check(condition, label, detail) {
 }
 
 function optionalFunction(name, fallback) {
-    // ⛔ tree មុនកែគ្មាន helper ថ្មី ➜ ត្រូវ stub ជំនួសការគាំង ដើម្បីឲ្យការ
-    // អះអាងឥរិយាបថនៅតែរត់ (មេរៀន 2.19.3 ៖ កុំបញ្ឈប់ checker)។
-    try { return balancedFunction(name); } catch (e) { return fallback; }
+    // ⛔ tree មុនកែគ្មាន helper ថ្មី ➜ stub ជំនួសការគាំង ដើម្បីឲ្យការអះអាងឥរិយាបថនៅតែរត់ (មេរៀន 2.19.3 ៖ កុំបញ្ឈប់ checker)
+    //    តែការស្រង់ដែលបរាជ័យរាប់ FAIL (checker-coverage ៦គ) ⛔ កុំត្រឡប់ stub ស្ងាត់ៗ ៖ ការប្តូរឈ្មោះ helper បៃតងលើ stub។
+    try { return balancedFunction(name); } catch (e) { return shippedStub(name, fallback); }
+}
+function shippedStub(name, stub) {
+    const missing = shippedStub.missing || (shippedStub.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return stub;
 }
 
 function balancedFunction(name) {

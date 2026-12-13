@@ -71,7 +71,25 @@ const NEEDED = ['stripHistoryOnlyMarkers', 'assignLockerToEntry', 'claimHistoryI
 const missing = NEEDED.filter((n) => !extractFn(src, n));
 ok('រកឃើញ function ដែលត្រូវវាស់ ' + NEEDED.length, missing.length === 0, { missing: missing });
 
-function fnSource(name) { return extractFn(src, name) || ('function ' + name + '() {}'); }
+// ⛔ function ដែលស្រង់មិនបាន ➜ FAIL (stub ទទេគ្រាន់តែឲ្យការអះអាងផ្សេងរត់) ⛔ កុំត្រឡប់ stub ស្ងាត់ៗ ៖ ការប្តូរឈ្មោះ helper
+//    ដែលមិននៅក្នុង NEEDED បៃតងលើ function ទទេ (A638)។
+const fnSourceMissing = new Set();
+function fnSource(name) {
+    const code = extractFn(src, name);
+    if (code) return code;
+    if (!fnSourceMissing.has(name)) { fnSourceMissing.add(name); ok(name + ' រកឃើញក្នុងកូដដែលដឹកជាមួយ App', false); }
+    return 'function ' + name + '() {}';
+}
+// ⛔ ថេរ sandbox អានពីកូដដែលដឹកជាមួយ App (CLAUDE.md «Core tool rules») ⛔ កុំចម្លងលេខដោយដៃ
+const constSourceSeen = new Map();
+function constSource(name) {
+    if (constSourceSeen.has(name)) return constSourceSeen.get(name);
+    const m = new RegExp('\\n\\s*const ' + name + ' = ([\\s\\S]*?);\\n').exec(src);
+    ok(name + ' រកឃើញក្នុងកូដដែលដឹកជាមួយ App', !!m);
+    const code = m ? 'const ' + name + ' = ' + m[1] + ';' : 'const ' + name + ' = undefined;';
+    constSourceSeen.set(name, code);
+    return code;
+}
 
 // ── ២. Sandbox ដែលរត់កូដ ship ពិត ─────────────────────────────────────────
 function buildWorld() {
@@ -94,8 +112,9 @@ function buildWorld() {
 let serverTimeOffsetMs = 0, serverClockTrusted = true;
 let db = {}, fb = null, auth = { currentUser: { uid: 'fixture-user', email: 'a@b.c' }, app: { options: { databaseURL: 'https://fixture.invalid' } } }, authGeneration = 0;
 let lockerBarcodeIndex = {}, activeLocker = 'A1', lockerAssignGeneration = 0;
-const DB_OP_TIMEOUT_MS = 15000;
-const CLEAR_HISTORY_CLAIM_LEASE_MS = 120000;
+${constSource('DB_OP_TIMEOUT_MS')}
+${constSource('CLEAR_HISTORY_CLAIM_LEASE_MS')}
+${constSource('TRASH_REASON_META')}
 const activeClearHistoryClaims = new Map();
 function getServerNow() { return 1750000000000; }
 function showToast(m) { __log.toasts.push(String(m)); }
@@ -105,24 +124,10 @@ function openLockerPicker() {}
 function renderLockerList() {}
 function refreshCurrentHistoryView() {}
 function safeFocusScanner() {}
-function isValidLockerName(n) { return typeof n === 'string' && /^[A-Z][0-9]+$/.test(n); }
-function lockerCodeKey(c) { return String(c || '').trim().toUpperCase(); }
 function sanitizePhoneNumber(p) { return String(p || ''); }
-function getEntryCurrentLocker(e) { return (e && e.barcodeIdx !== null && e.item.barcodes[e.barcodeIdx].locker) || 'N/A'; }
-function normalizeBarcodesOf(i) { if (i && !Array.isArray(i.barcodes)) i.barcodes = []; return i; }
-function barcodeEntriesOf(v) { return Array.isArray(v) ? v.map((b, i) => ({ barcode: b, index: i })).filter((e) => e.barcode) : []; }
-function cloneRestoreItem(v) { return v ? JSON.parse(JSON.stringify(v)) : null; }
-function isActiveClearHistoryClaim(c) { return !!(c && c.token && (getServerNow() - c.claimedAt) < CLEAR_HISTORY_CLAIM_LEASE_MS); }
-function generateClearHistoryClaimToken() { return 'tok1'; }
-function trashReasonOf() { return 'delete'; }
-
-function recalcItemMoneyFromBarcodes(t) {
-    t.cod = t.barcodes.reduce((s, b) => s + (parseFloat(b.cod) || 0), 0);
-    t.dod = t.barcodes.reduce((s, b) => s + (parseFloat(b.dod) || 0), 0);
-    t.price = Math.round((t.cod + t.dod) * 100) / 100;
-}
 `;
-    const FNS = ['stripHistoryOnlyMarkers', 'stripTrashClaim', 'cleanupTrashLifecycleMatches', 'clearHistoryClaimValid', 'cleanupAdmissionMatches', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'withTimeout', 'dbOp', 'dbOpStalled', 'assignLockerToEntry',
+    const FNS = ['isValidLockerName', 'lockerCodeKey', 'getEntryCurrentLocker', 'normalizeBarcodesOf', 'barcodeEntriesOf', 'cloneRestoreItem', 'trashReasonOf', 'recalcItemMoneyFromBarcodes',
+        'stripHistoryOnlyMarkers', 'stripTrashClaim', 'cleanupTrashLifecycleMatches', 'clearHistoryClaimValid', 'cleanupAdmissionMatches', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'withTimeout', 'dbOp', 'dbOpStalled', 'assignLockerToEntry',
         'getZtoTrashMode', 'ztoTrashModeOf', 'getShopZtoTrashMode', 'getManualZtoTrashMode', 'lastSeenShopZtoTrashMode', 'effectiveZtoTrashMode', 'shopZtoTrashMode', 'getLookupApiConfig', 'shopOwnsSetting', 'sameShop', 'lookupApiIsZto', 'lookupApiIsPalm', 'stampTrashPolicy', 'barcodeZtoSigned',
         'trashClaimPolicy', 'trashClaimAge', 'trashClaimHeldByOther', 'ownLeftoverTrashClaim', 'trashClaimRecords', 'safeStoreGet', 'itemHasLiveTrashClaim',
         'claimHistoryItemForClear', 'buildClearHistoryTrashItem', 'finalizeClaimedHistoryClear'];

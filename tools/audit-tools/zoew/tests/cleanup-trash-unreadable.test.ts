@@ -3,7 +3,7 @@ import { cleanupServerRead } from './helpers/cleanup-server-read';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
-import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, trashSendTracker } from '../../../../ZoeW/src/domain/cleanup';
+import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups, trashSendTracker } from '../../../../ZoeW/src/domain/cleanup';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
 
@@ -166,6 +166,22 @@ function loseTrashReplyThenReads() {
         return undefined;
     };
 }
+// the first `unreadable` receipt reads are lost (nothing sent); the next send lands but its own reply carries `finalError`
+function loseReadsThenFinalReply(unreadable: number, finalError: () => any, landed = true) {
+    net.rowDeleted = false;
+    net.failures = unreadable;
+    net.lost = 0;
+    let replied = false;
+    lab.hook = ({ path, proposed, apply }) => {
+        if (path === HISTORY + '/' + ID && proposed === null) net.rowDeleted = true;
+        if (path === TRASH + '/' + ID && proposed && !replied) {
+            replied = true;
+            if (landed) apply();
+            throw finalError();
+        }
+        return undefined;
+    };
+}
 const flush = async (n = 40) => { for (let i = 0; i < n; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const trashCopiesOf = (code: string): any[] => Object.values(getAt(TRASH) || {}).filter((t: any) => t && Array.isArray(t.barcodes) && t.barcodes.some((b: any) => b && b.code === code));
@@ -259,7 +275,62 @@ describe('ការសម្អាតស្វ័យប្រវត្តិ ៖
         const sentOk = trashSendTracker();
         await expect(sentOk.claim(Promise.resolve(true))).resolves.toBe(true);
         expect(sentOk.holds(unreadable())).toBe(true);
+        const lostReply = () => Object.assign(new Error('disconnect'), { txOutcome: 'unknown' });
+        const finalLost = trashSendTracker();
+        await expect(finalLost.claim(Promise.reject(lostReply()))).rejects.toThrow('disconnect');
+        expect(finalLost.holds(lostReply())).toBe(true);
+        const refused = () => Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' });
+        const finalRefused = trashSendTracker();
+        await expect(finalRefused.claim(Promise.reject(refused()))).rejects.toThrow('permission_denied');
+        expect(finalRefused.holds(refused())).toBe(false);
+        const notApplied = () => Object.assign(new Error('write_journal_unavailable'), { txOutcome: 'not-applied' });
+        const finalNotApplied = trashSendTracker();
+        await expect(finalNotApplied.claim(Promise.reject(notApplied()))).rejects.toThrow('write_journal_unavailable');
+        expect(finalNotApplied.holds(notApplied())).toBe(false);
     });
+
+    it('៦. ការអានបាត់ ៣ ដង (មិនទាន់ផ្ញើ) ➜ ការផ្ញើលើកទី ៤ ដល់ server តែចម្លើយបាត់ ➜ មិនដាក់ត្រឡប់ចូលប្រវត្តិ · journal ដកលុយតែម្តង ទោះ resume ម្តងទៀត (A640)', async () => {
+        install();
+        loseReadsThenFinalReply(3, () => Object.assign(new Error('disconnect'), { txOutcome: 'unknown' }));
+        await claimAndCleanupItem(ID, 'abandon');
+        await wait(12500);
+        await flush();
+        expect(net.lost).toBe(3);
+        expect(historyCodes()).not.toContain('C');
+        expect(trashCopiesOf('C')).toHaveLength(1);
+        expect([10, 9]).toContain(getAt(DAILY + '/' + DAY).totalCount);
+        expect(readCleanupJournal()).toHaveLength(getAt(DAILY + '/' + DAY).totalCount === 10 ? 1 : 0);
+        expect((window as any).ZoeErrors.capture).toHaveBeenCalledWith(expect.objectContaining({ message: 'Cleanup trash held after the history row was deleted' }), expect.objectContaining({ zone: 'money' }));
+        expect((window as any).ZoeErrors.capture).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ context: 'claimAndCleanupItem trash write failed after retries' }));
+        lab.hook = null;
+        net.failures = 0;
+        dataState.scanHistory = Object.values(getAt(HISTORY) || {}) as any;
+        dataState.deletedItems = Object.values(getAt(TRASH) || {}) as any;
+        await resumeInterruptedCleanups();
+        await wait(500);
+        await flush();
+        expect(historyCodes()).not.toContain('C');
+        const copies = trashCopiesOf('C');
+        expect(copies).toHaveLength(1);
+        expect(copies[0].trashReason).toBe('returned');
+        expect(getAt(DAILY + '/' + DAY).totalCount).toBe(9);
+        expect(getAt(DAILY + '/' + DAY).codDollar).toBe(93);
+        expect(getAt(MONTHLY + '/' + MONTH).totalCount).toBe(9);
+        expect(readCleanupJournal()).toHaveLength(0);
+    }, 40000);
+
+    it('៧. control ៖ ការផ្ញើលើកទី ៤ ត្រូវ server បដិសេធជាស្ថាពរ ➜ ដាក់ត្រឡប់ចូលប្រវត្តិ · គ្មានធុងសំរាម · មិនកែលុយ', async () => {
+        install();
+        loseReadsThenFinalReply(3, () => Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' }), false);
+        await claimAndCleanupItem(ID, 'abandon');
+        await wait(12500);
+        await flush();
+        expect(net.lost).toBe(3);
+        expect(historyCodes()).toContain('C');
+        expect(trashCopiesOf('C')).toHaveLength(0);
+        expect(getAt(DAILY + '/' + DAY).totalCount).toBe(10);
+        expect(readCleanupJournal()).toHaveLength(0);
+    }, 40000);
 
     it('៣. គ្មានចុងផ្លូវណាដែលកញ្ចប់ «មិននៅប្រវត្តិ មិននៅធុងសំរាម» ក្រោយការអានបាត់ 0–5 ដង', async () => {
         for (const failures of [0, 2, 5]) {

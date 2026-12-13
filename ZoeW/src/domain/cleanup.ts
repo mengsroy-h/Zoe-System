@@ -25,6 +25,7 @@ import { dbListenerViewIsStale } from '../services/db-listeners';
 import { runEvidenceRetentionSweep } from '../services/evidence-retention';
 import { saveSingleDeletedItemToFirebase } from '../services/history-write';
 import { LOCK_STALL_RELEASE_MS, armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, settleLockWithin } from '../services/network';
+import { transactionOutcomeUnknown } from '../services/tx-outcome';
 import { recalcItemMoneyFromBarcodes } from '../ui/modal-stack';
 import { beginTrashClaim, claimTrashBarcodes, pendingTrashClaims, releaseLeftoverTrashClaims, trashClaimHeldByOther, trashClaimOwned } from './trash-claim';
 import { showToast } from '../ui/toast';
@@ -1294,7 +1295,8 @@ export function trashSendTracker() {
             if (!error?.trashNotSent) sent = true;
             throw error;
         }),
-        holds: (error) => error?.message === 'TRASH_GENERATION_HOLD' || (error?.message === 'TRASH_SLOT_UNREADABLE' && sent)
+        holds: (error) => error?.message === 'TRASH_GENERATION_HOLD'
+            || (sent && (error?.message === 'TRASH_SLOT_UNREADABLE' || error?.txOutcome === 'unknown' || (error?.txOutcome === undefined && transactionOutcomeUnknown(error))))
     };
 }
 

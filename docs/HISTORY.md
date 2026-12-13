@@ -107,14 +107,24 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.264] · ZoeKeyGen [2.24.60] — 2026-12-13 · 🧮 «យករួច» ៖ ការបិទ និងការលុបជួរដដែលពីឧបករណ៍ពីរព្រមគ្នា មិនបាត់កញ្ចប់ពីស្ថិតិ (A626) · 📦 Service Worker មិនលាយឯកសារ deploy ថ្មីចូល cache ចាស់ (A639)
+### ZoeW [2.50.264] · ZoeKeyGen [2.24.60] — 2026-12-13 · 🧮 «យករួច» ៖ ការបិទ និងការលុបជួរដដែលពីឧបករណ៍ពីរព្រមគ្នា មិនបាត់កញ្ចប់ពីស្ថិតិ (A626) · 📦 Service Worker មិនលាយឯកសារ deploy ថ្មីចូល cache ចាស់ (A639) · 💰 ចម្លើយធុងសំរាមបាត់ មិនដាក់កញ្ចប់ត្រឡប់ចូលប្រវត្តិ (A640) · ⚠️ អ្នកយាមចំនួនកញ្ចប់មិនរោទ៍ខុសក្រោយ Reset (A641) · 🖨️ ចាកចេញលុបលេខទូរស័ព្ទពីរបាព្រីន (A642)
 
-**ZoeW** (`zoew-v527` ➜ `zoew-v528`) · **ZoeKeyGen** (`zoekeygen-v170` ➜ `zoekeygen-v171`)។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (app.css · forbidden-zone LOCK · ZTO LOCK) មិនប៉ះ · Android native មិនប្រែ។ រកឃើញដោយ CI `emu/money-multidevice` (seed លំនាំដើម run 1) ក្នុង Deep audit (PR 459 · A622–A626) ហើយផ្ទេរមកលើ `main` `8208efc` (PR 459 បម្រុង `2.50.250` / `zoew-v514` ដែល `main` ប្រើរួច)។
+**ZoeW** (`zoew-v527` ➜ `zoew-v528`) · **ZoeKeyGen** (`zoekeygen-v170` ➜ `zoekeygen-v171`)។ Function ៖ `_shared/zto-palm.js` (A643 · ZTO LOCK តាមសិទ្ធិម្ចាស់ក្នុង prompt Deep audit ៖ «កែឯកសារក្នុង ZTO lock បានតែពេលមាន bug ពិត ដែល guard ធ្លាក់លើ tree មុនកែ») · គ្មាន rules · គ្មាន SQL · app.css និង forbidden-zone LOCK មិនប៉ះ · Android native មិនប្រែ។ A626 រកឃើញដោយ CI `emu/money-multidevice` (seed លំនាំដើម run 1) ក្នុង Deep audit (PR 459 · A622–A626) ហើយផ្ទេរមកលើ `main` `8208efc` (PR 459 បម្រុង `2.50.250` / `zoew-v514` ដែល `main` ប្រើរួច)។
 - **`src/domain/collected.ts`** `healPickupKeysLeftRow()`៖ key ដែលការបិទសរសេរ ហើយ barcode ចេញពីជួរ ត្រូវលុបតែពេលការពិត server រកឃើញ barcode នោះ ហើយវាមិនរាប់ (បើកក្នុង history · copy «ដក» · «ត្រឡប់») · រកមិនឃើញកន្លែងណាសោះ (Delete ពាក់កណ្តាលផ្លូវ ៖ ជួរចេញពី history មុន copy «លុប» ចុះ) ➜ រក្សា key។
 - **`src/sw/sw.ts`** · **`ZoeKeyGen/sw.js`** `shellDeployIsCurrent()`៖ verdict «deploy នៅដដែល» ដែលចាំទុក (`DEPLOY_CHECK_TTL_MS` 60 វិនាទី) សម្រេចតែឯកសារដែលមកដល់មុនការអាន `sw.js` របស់វាចាប់ផ្តើម (`noteShellArrival()`) · ការធ្វើឲ្យស្រស់ផ្ទៃក្រោយ (`revalidateShell()`) អានឯកសារមុន ទើបពិនិត្យ deploy ➜ deploy ថ្មីដែលចេញក្នុងចន្លោះ 60 វិនាទីនោះ មិនដាក់ឯកសារគ្មាន hash របស់វា (manifest · icon · font · vendor) ចូល cache ចាស់ទៀតទេ (ផ្លូវខកខាន cache និងការធ្វើឲ្យស្រស់)។
+- **`src/domain/cleanup.ts`** `trashSendTracker().holds()`៖ ការសរសេរធុងសំរាមដែលផ្ញើចេញ ហើយចម្លើយចុងក្រោយបាត់ (`txOutcome: 'unknown'` · `disconnect`) រង់ចាំ (journal នៅ · resume រកឃើញ copy) ដូច `TRASH_SLOT_UNREADABLE` ក្រោយផ្ញើ ⛔ មិនដាក់ត្រឡប់ចូលប្រវត្តិ ➜ ការសម្អាត · ដក · លុប (ផ្លូវតែមួយ)។
+- **`src/domain/package-count-guard.ts`** · **`src/features/package-count-guard.ts`**៖ ថ្ងៃដែល «Reset ចំនួនយករួច» (`pickupResetEpoch` > 0) មិនវាស់ · ថ្ងៃរវល់មួយជុំមិនលុបការចាំ ➜ ចន្លោះដដែលមិនរាយការណ៍ម្តងទៀតក្នុងវគ្គដដែល · Sentry ទទួលថ្ងៃក្នុង `date` (អត្តសញ្ញាណ `REPEAT_IDENTITY_KEYS`)។
+- **`src/features/label-printer.ts`** · **`src/features/phone-view.ts`**៖ ចាកចេញ (`resetPhoneView()` ➜ `resetLabelPrinterSession()`) លុបអត្ថបទរបាព្រីន និងបញ្ជីកញ្ចប់ដែលព្រីនរួច · ស្លាកក្នុងជួរដែលមិនទាន់ព្រីន មិនព្រីន និងមិនសរសេរលេខទូរស័ព្ទលើអេក្រង់។
+- **`netlify/functions/_shared/zto-palm.js`** (A643)៖ ការសរសេរ Blob CAS ដែល `@netlify/blobs` ឆ្លើយ `modified: true` គ្មាន `etag` (5xx/403 ក្រោយ retry) ជា «មិនបានសរសេរ» (`blobWriteConfirmed()`) ➜ refresh ឆ្លើយ `shared: false` · Login ឡើងវិញនៅ background មិនសរសេរជាន់ Login ដោយដៃ។
 - **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ការសម្អាតស្វ័យប្រវត្តិ · ដក · លុប ៖ បណ្តាញបាត់ចម្លើយនៃការសរសេរធុងសំរាមចុងក្រោយ ➜ កញ្ចប់មិនលេចក្នុងប្រវត្តិ និងធុងសំរាមព្រមគ្នា · ការសម្អាតបញ្ចប់ការដកលុយតែម្តង។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts` ករណី ៥ (ថ្មី ៣) · ៦ · ៧ (control) ៖ មុនកែ FAIL ២ (`C` នៅប្រវត្តិ + copy ធុងសំរាម) · ក្រោយកែ 7/7 · suite cleanup/trash/session-switch ២៦ ឯកសារ 1109/1109។
+
+អ្នកយាមចំនួនកញ្ចប់ ៖ ក្រោយ «Reset ចំនួនយករួច» គ្មាន ⚠️ «សូមប្រាប់ Admin» ខុស · ចន្លោះមួយរាយការណ៍ម្តងក្នុងមួយវគ្គ · Sentry ទទួលគ្រប់ថ្ងៃ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/package-count-guard.test.ts` ៖ មុនកែ FAIL ៤ · ក្រោយកែ 11/11។ ព្រីនស្លាក ៖ ចាកចេញ ➜ លេខទូរស័ព្ទមិននៅលើរបាព្រីន។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/label-printer.test.ts` A642 ៖ មុនកែ FAIL · ក្រោយកែ 22/22។
+
+ZTO Palm (Function) ៖ Blobs ឆ្លើយកំហុសលើការសរសេរ CAS ➜ ទូរស័ព្ទទុក session ផ្ទាល់ · session ហាងមិនត្រូវសរសេរជាន់។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/zto-palm-shared.test.ts` A643 ២ ករណី ៖ មុនកែ FAIL ២ · ក្រោយកែ 61/61 · ZTO Palm ៨ ឯកសារ 421/421 · `tools/audit-tools/zoew/tests/zto-lock.test.ts` sha256 ថ្មីនៃ `zto-palm.js`។ សកម្មភាពដោយដៃ ៖ Function deploy ជាមួយ site ពេល merge (គ្មាន env ថ្មី)។
+
 Service Worker (ZoeW · ZoeKeyGen) ៖ ពេល deploy ថ្មីចេញ ឯកសារគ្មាន hash របស់វាចូលតែ cache របស់កំណែថ្មី ➜ App មិនលាយឯកសារពីរ deploy។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/sw-miss-deploy-gate.test.ts` ៦ ករណីថ្មី (App ទាំង ២ · ផ្លូវខកខាន · ការធ្វើឲ្យស្រស់ · control) ៖ មុនកែ FAIL ៤ (ឯកសារ deploy-B ចូល cache deploy-A) · ក្រោយកែ 10/10។
 
 ឧបករណ៍ A បិទ barcode ហើយ B លុបជួរនោះក្នុងពេលជាមួយគ្នា ➜ «យករួច» (កញ្ចប់ · អតិថិជន) រាប់ barcode ដែលបិទ ហើយនៅក្នុង «លុប» ដូចការលុបធម្មតា · ការដកពីឧបករណ៍ផ្សេង (copy «ដក») នៅលុប key ដដែល។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` ២ ករណីថ្មី (បិទ barcode មួយ · បិទទាំងជួរ) ៖ `collected.ts` របស់ `main` `8208efc` FAIL ២ (key បាត់) · ក្រោយកែ 10/10 (រួម `claim-clock-boundaries.test.ts` 31/31)។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL · key ដែលបាត់រួចលើទិន្នន័យសាកល្បងមិនជួសជុលដោយស្វ័យប្រវត្តិ (Reset មិនបង្កើតវិញ) ➜ បើសង្ស័យ ពិនិត្យ dump ដោយ `money-reality-check`។
@@ -2642,6 +2652,18 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-13 · សំណើម្ចាស់គម្រោង ៖ Deep audit បន្ត (PR 459 ផ្ទេរមកលើ `main` `8208efc`) — checker ក្លែងបៃតង · Service Worker · ធុងសំរាម · អ្នកយាមចំនួនកញ្ចប់ · ព្រីនស្លាក · ZTO Palm Blobs (A638 · A639 · A640 · A641 · A642 · A643)
+
+- **មូលដ្ឋាន**៖ PR 459 (branch `claude/happy-mayer-mvdima` · Draft) ធ្វើលើ `81df0bd` ហើយ `main` ទៅមុខ ២៤ commit ➜ cherry-pick ទាំង ៣ commit មកលើ `main` `8208efc` (branch `claude/tender-knuth-kdtoxm`) · កំណែ ZoeW `2.50.250` ➜ `2.50.264`។ ការវាស់ ៖ Node 24 · Chromium ក្នុងម៉ាស៊ីន · vitest តាមផ្នែក · checker លើ measure tree · ⛔ RTDB emulator មិនមានក្នុងម៉ាស៊ីននេះ ➜ `emu/*` SKIP ក្នុងម៉ាស៊ីន (CI ជាភស្តុតាង)។ គ្មានការសរសេរទៅ Firebase/Supabase ពិត · គ្មាន ZTO ពិត។
+- **A638 · helper ស្រង់កូដក្នុង checker លុយត្រឡប់ stub ស្ងាត់ៗ (checker ក្លែងបៃតង)**៖ `partial-pickup-cleanup-test` (`optionalPart`) · `returned-trash-retention-test` (`optionalFunction`) · `emu/crud-rules-flow` (`optionalFn` · `optionalConst`) ស្រង់ function/ថេរពី `app.js` ហើយពេលរកមិនឃើញ ត្រឡប់ stub ដោយមិនរាប់ FAIL ➜ mutation `cleanupEventAt` ជា function expression ៖ `returned-trash-retention-test` មុនកែ 27 ok 0 fail (ក្លែងបៃតង) · ក្រោយកែ FAIL ១។ `locker-claim-guard-test` មាន helper សរសេរដោយដៃ ១០ (`getEntryCurrentLocker` ឆ្លើយ `'N/A'` ពេល App ពិតឆ្លើយ `null`) និងថេរចម្លងដោយដៃ ➜ ឥឡូវស្រង់ពីកូដពិត (`constSource()`) ហើយស្រង់មិនបាន ➜ FAIL ម្តង។ `checker-coverage` ផ្នែក ៦គ ចាប់ទម្រង់ helper ទាំងនេះ (param ត្រឡប់ពី `catch` ឬខាងស្តាំ `||`/`??`) ➜ មុនកែ ៨១ កន្លែងក្នុង checker លុយ ៣ · ក្រោយកែ ០ · probe បញ្ច្រាស ៥ ទម្រង់ + control។ នៅសល់ ៖ ថេរចម្លងដោយដៃធម្មតា ≈ ៩៩ ក្នុង checker មិនមែនលុយ ≈ ៣៥ (មិនទាន់ដោះ)។
+- **A639 · Service Worker ៖ verdict deploy ដែលចាំ ៦០ វិនាទី សម្រេចឯកសារដែលមកក្រោយ deploy ថ្មី**៖ `shellDeployIsCurrent()` ចាំ verdict `DEPLOY_CHECK_TTL_MS` ➜ ឯកសារគ្មាន hash របស់ deploy ថ្មីដែលមកដល់ក្នុងចន្លោះនោះ ចូល cache ចាស់ (App ទាំង ២) ➜ verdict ប្រើបានតែឯកសារដែលមកដល់មុនការពិនិត្យ (`noteShellArrival()`) · `revalidateShell()` ទាញឯកសារមុន ទើបពិនិត្យ។ `sw-miss-deploy-gate` មុនកែ FAIL ៤ · ក្រោយកែ 10/10 · SW checker ១១ ក្នុង browser ពិត ✅។
+- **A640 · ចម្លើយធុងសំរាមចុងក្រោយបាត់ ➜ កញ្ចប់នៅប្រវត្តិ និងធុងសំរាមព្រមគ្នា (លុយ)**៖ `trashSendTracker().holds()` រង់ចាំតែ `TRASH_GENERATION_HOLD` ឬ `TRASH_SLOT_UNREADABLE` ក្រោយផ្ញើ ➜ ការអានបង្កាន់ដៃបាត់ ៣ ដង (មិនទាន់ផ្ញើ) ហើយការផ្ញើលើកទី ៤ ដល់ server តែចម្លើយបាត់ (`txOutcome: 'unknown'`) ➜ `restoreClaimedItemToScanHistory()` ដាក់ជួរត្រឡប់ចូលប្រវត្តិ ខណៈ copy «ត្រឡប់» `isDeducted: false` នៅធុងសំរាម · journal ត្រូវលុប ➜ ការសម្អាតលើកក្រោយត្រូវបិទ · ការ purge ក្រោយអាចដកលុយ ហើយ barcode ក្នុងប្រវត្តិក៏ត្រូវសម្អាតម្តងទៀត (ដកពីរដង · មិនបានវាស់ផ្នែកនេះ)។ ផ្លូវដដែលក្នុង Remove (`barcode-ops.ts`) និង Delete (`entry-ops.ts`)។ កែ ៖ `holds()` រង់ចាំផងដែរពេលកំហុសចុងក្រោយជា `txOutcome: 'unknown'` ឬ `disconnect` គ្មាន `txOutcome` ក្រោយការផ្ញើ · កំហុសស្ថាពរ (`not-applied` · `permission_denied` · SDK abort) នៅដាក់ត្រឡប់ចូលប្រវត្តិដូចមុន (ការផ្ញើចុងក្រោយដែលត្រូវបដិសេធ បញ្ជាក់ថារន្ធទទេពេលនោះ)។ អ្នកយាម `cleanup-trash-unreadable.test.ts` ៖ មុនកែ FAIL ២ · ក្រោយកែ 7/7 (resume ដកលុយតែម្តង 100 ➜ 93 · ខែ 10 ➜ 9)។
+- **A641 · អ្នកយាមចំនួនកញ្ចប់ ៖ រោទ៍ខុសក្រោយ Reset · រាយការណ៍ស្ទួន · Sentry បាត់ថ្ងៃ**៖ ① «Reset ចំនួនយករួច» ធ្វើឲ្យ `packagesPickedUp` = 0 ខណៈ barcode បិទនៅប្រវត្តិ/ធុងសំរាម ➜ ចន្លោះ > 0 ➜ Sentry money + ⚠️ «សូមប្រាប់ Admin» រាល់វគ្គ រហូត ២៩ ថ្ងៃ ➜ ថ្ងៃ `pickupResetEpoch` > 0 មិនវាស់ ② ថ្ងៃរវល់មួយជុំលុប `sightings`/`reported` ➜ ចន្លោះដដែលរាយការណ៍ម្តងទៀតក្នុងវគ្គដដែល ➜ ថ្ងៃរវល់រក្សាការចាំ ③ field `day` មិននៅក្នុង `REPEAT_IDENTITY_KEYS` (`date`) ➜ `ZoeErrors.capture()` ចាត់ថ្ងៃទី ២ ជាព្រឹត្តិការណ៍ដដែល ហើយបោះចោល ➜ field `date`។ `package-count-guard.test.ts` មុនកែ FAIL ៤ · ក្រោយកែ 11/11។
+- **A642 · ព្រីនស្លាក ៖ លេខទូរស័ព្ទនៅលើរបាព្រីនក្រោយចាកចេញ (ទិន្នន័យអតិថិជនក្រោយ logout)**៖ `labelPrinterState.note` និង `printerRuntime.printed` រស់ក្រោយ `clearSensitiveModalFields()` · ស្លាកក្នុងជួរដែលចាប់ផ្តើមក្រោយចាកចេញ សរសេរលេខទូរស័ព្ទលើអេក្រង់ម្តងទៀត ➜ `resetLabelPrinterSession()` (ពី `resetPhoneView()`) ៖ សម្អាតអត្ថបទ · បញ្ជី · វគ្គថ្មី (ស្លាកចាស់មិនព្រីន មិនសរសេរ)។ `label-printer.test.ts` មុនកែ FAIL · ក្រោយកែ 22/22។
+- **A643 · ZTO Palm ៖ `@netlify/blobs` 11.1.3 ឆ្លើយ `{ modified: true, etag: '' }` លើការសរសេរ CAS ដែល Blobs ឆ្លើយ 5xx/403 (ក្រោយ retry ៥ ដង)**៖ `writeShared()` · `addSiteIndex()` ទុកជាជោគជ័យ ➜ ① `?palm=refresh` ឆ្លើយ `shared: true` ទាំង Blob ទទេ ➜ ទូរស័ព្ទបោះ session ផ្ទាល់ ហើយស្កេនទទួល `palm:no-session` ② lease របស់ការ Login ឡើងវិញនៅ background «ជោគជ័យ» ជាមួយ etag ទទេ ➜ ការសរសេរចុងក្រោយ `{ etag: '' }` ក្លាយជាការសរសេរគ្មានលក្ខខណ្ឌ ➜ ជាន់ session ដែល Login ដោយដៃ។ កែ ៖ `blobWriteConfirmed()` (ការសរសេរ CAS ត្រូវមាន etag)។ `zto-palm-shared.test.ts` មុនកែ FAIL ២ · ក្រោយកែ 61/61 · `zto-lock.test.ts` sha256 ថ្មី (សិទ្ធិម្ចាស់ក្នុង prompt Deep audit)។ **នៅបើក (A644)** ៖ SDK ដដែលនៅក្នុង `netlify/lib/push-core.mjs` (`updateIndex()` · ការ claim សេចក្តីជូនដំណឹង · ការរំលឹកម៉ោង ៨ ➜ at-most-once អាចបាក់ពេល Blobs ខូច) · `license-seat-stage.mjs` (`stage-recorded` + receipt ពេល Blob មិនបានរក្សាទុក ➜ ពិដានឧបករណ៍អាចលើសពេល Blobs ខូច) · `license-invitations.mjs` · `zto-order-detail-core.cjs` `writeCookieLife()` (diag) ➜ មិនទាន់កែ (fake store ក្នុងតេស្ត License មិនត្រឡប់ etag ➜ ត្រូវកែ fake ជាមុន)។
+- **រកឃើញដែលមិនទាន់កែ (កត់ទុក)**៖ ZTO Function ៖ 401 ដែលមិន retry ឆ្លើយមុន companion/ការអានសាខាបញ្ចប់ (core · `palmList`) · Palm ទុកចិត្តសាខាពី email សម្រាប់ project មិនចង ខណៈ `/detail` បដិសេធ (`otherBranch`) · `exact=1` សាខាបងប្អូនជាសហជីពគ្រប់ project (config ខុស ➜ 503 `palm:branch-unread` ➜ ការរង់ចាំ ៨ ថ្ងៃផុត) · `ZTO_PROXY_KEY` ចាស់មិនត្រូវ `PROXY_KEY_MIN_LENGTH` ➜ សំណួរ policy · CLAUDE.md ជួរ «Timeout · retry» សរសេរ PostgREST 500 ជាចុងក្រោយ តែកូដ retry 500 + `57014` (statement_timeout) ដោយចេតនា ➜ ត្រូវកែឯកសារ។
+- **មិនបានវាស់**៖ ឧបករណ៍ពិត (iPhone · Android · Niimbot) · ZTO ពិត · Firebase/Supabase project ពិត · Blobs ពិត (5xx/403 វាស់តាម source SDK + fake) · `emu/*` ក្នុងម៉ាស៊ីន (គ្មាន emulator JAR) · `money-guardian` (run-all តែប៉ុណ្ណោះ ➜ CI)។
 
 ### 2026-12-13 · សំណើម្ចាស់គម្រោង ៖ ផ្ទៀងផ្ទាត់ការងារទាំងអស់ក្នុង PR 462 (A637)
 
@@ -6544,7 +6566,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-resume-session.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
@@ -6621,7 +6643,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/keygen-secure-inventory.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/keygen-setup-link-output.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/keygen-supabase-code-output.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/label-printer.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/label-printer.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/late-commit-stale-session.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/layout-react-node-ownership.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ledger-late-session-notice.test.ts` | ផ្នែក ២ | — |
@@ -6703,7 +6725,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/notify-removed-seen-live.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/notify-update-check.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/orientation-lock.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | ផ្នែក ១ | — |

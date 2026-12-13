@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.252` (`zoew-v516`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.262` (`zoew-v526`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -844,6 +844,12 @@ hangs ➜ `withTimeout` throws ➜ the save is refused.
   **after** opening (`moreMenuScrollDismisses()` · `noteMoreMenuInput()`: input inside the menu or on its button never counts ·
   a `wheel` counts only when it starts a stream after a `MORE_MENU_WHEEL_GAP_MS` pause) ⛔ momentum or wheel inertia left over
   from before the tap never closes it (`tools/audit-tools/zoew/tests/more-menu-scroll.test.ts` · `history-menu-dismiss-test.js`).
+  An open menu follows its button while layout moves it (an empty phone search pulls down 150ms after the tap blurs it):
+  `followMoreMenuAnchor()` re-places it each frame with the opening formula (`moreMenuPlacement()`) until the button holds still
+  for `MORE_MENU_FOLLOW_QUIET_MS` (it covers a slow re-render, the glide hold and the iOS pull-down resnap correction) or
+  `MORE_MENU_FOLLOW_MAX_MS` passes; any rect change re-places it (no sub-pixel threshold) ⛔ never leave the menu where the button
+  was when it opened (owner report: ⋮ and … opened hundreds of px from their button · `history-menu-dismiss-test.js` row and
+  header, iOS and other paths · `tools/audit-tools/zoew/tests/more-menu-follow.test.ts` slow device and resnap timing).
 - **🩺 ពិនិត្យសុខភាពប្រព័ន្ធ** (drawer): **9** rows, read-only — network · database (`databaseHealthLabel()`) · clock · License
   (Supabase: shop status) · storage · Service Worker · customer table · Apps Script version · Lookup. Count derived from
   `runHealthCheck()`; verdicts follow the core-table row «Health check»; the Apps Script path makes no network call.
@@ -961,14 +967,14 @@ card goes to the bottom): `react-root.css` gives the standalone `.page-main` one
 height minus `--page-foot` (= max(8px, `env(safe-area-inset-bottom)`)) ➜ card height = innerHeight − navbar − 8 − foot and the card ends
 `--page-foot` above the screen bottom, under the pill (A616: ending 8px up inside the home indicator band put its rounded corners inside the
 screen's rounded corner and iOS shortened the scroll indicator) ⛔ never end the Home Screen card inside the safe-area bottom again · the table
-gets a constant `padding-bottom: calc(var(--tabbar-height) + 8px − var(--page-foot))` with `.ios-standalone body.chrome-hidden` variants
-(A617: the locked app.css `body.chrome-hidden … .table-responsive { padding-bottom: 0 }` out-ranked the plain rule and every hide/show
-reflowed the list) ➜ the last row scrolls above the pill, showing or hiding the bar changes no layout, and a scroll up snaps the card 8px
-under the navbar like the drag handle · an empty card's `.empty-state` gets the same bottom margin (scan tab 📭 stays above the pill) ⛔ never a
+gets `padding-bottom: calc(var(--tabbar-height) + 8px − var(--page-foot))` while the bar shows and 0 under `body.chrome-hidden` (owner report:
+row 1 was the last row but an empty band stayed under it with the bar hidden) ➜ the last row scrolls above the pill, or down to the card's
+bottom with the bar hidden, and a scroll up snaps the card 8px under the navbar like the drag handle · the padding drop cannot clamp the
+list into a bar flip (A617's jump) because a backward clamp at the end of a scroller that just got shorter is not counted (bar hiding, below) · an empty card's `.empty-state` gets the same bottom margin (scan tab 📭 stays above the pill) ⛔ never a
 shorter card (owner report: the phone search peeked above it and the handle stopped below the top) ⛔ never stop the Home Screen card above
 the pill again · Safari tabs keep the app.css iOS block
 (`tools/audit-tools/zoew/tests/ios-home-card-foot.test.ts` · `layout-check` · `panel-motion-test` rotation part: card under the pill, equal height in both states, card top = navbar + 8 after the
-snap scroll, last row ≥ 4px above the pill, equal table padding and scroll range in both states). From 992px the Home Screen `.app-pages` keeps `--page-extension` + max(14px,
+snap scroll, last row ≥ 4px above the pill, table padding 0 with the bar hidden and the last row at the card's bottom). From 992px the Home Screen `.app-pages` keeps `--page-extension` + max(14px,
 `env(safe-area-inset-bottom)`) at its bottom (`react-root.css`) ➜ both columns end above the home indicator band ⛔ never the plain 14px
 there (the body extension lies below the viewport: the card's bottom edge left the screen and its last row sat under the indicator) ·
 Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
@@ -1019,10 +1025,36 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   `scrollTop`: iOS WebKit reports positions past both ends during rubber-band overscroll, so the bounce back from the list end
   read as a ≥ `SHOW_AFTER` move the other way and showed the bar again after a swipe that hid it (Android never leaves the
   range). Guard: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx`.
+- ⛔ The direction is the **finger's** (Apple `hidesBarsOnSwipe`: an upward swipe hides, a downward swipe shows): touchmove
+  `clientY` sets the direction after `FINGER_DIRECTION_SLOP_PX`, wheel `deltaY` sets it too, keys and mouse clear it · each
+  scroller's delta goes through `trackedDelta()` on Android and iOS alike: while the finger is down a delta against that
+  direction is not counted, and momentum after the lift counts even when the finger hooked back as it lifted (owner: «scroll
+  ដល់ចុងក្រោយក៏នៅតែមិនលាក់» · «កែ Android flick ដូច iPhone») · a position the app wrote (`setElementScrollTop()` ➜
+  `takeScriptScrollTop()`) becomes the new baseline ⛔ never user scrolling (the history card's expand writes `#appPages`
+  0 at touchend after a swipe up; the old handler read it as scrolling to the top and showed the bar) · one exception, on
+  Android only: an app write that moves a scroller up into the top zone (a filter or search sends the list back to the top)
+  still shows the bar unless the finger moved up within `CHROME_SCROLL_INTENT_MS` (`fingerMovedUp()`: that expand) · on iOS
+  it stays neutral (a touch may carry no `clientY`) ·
+  a negative step that lands at the end of a scroller whose `scrollHeight` shrank is a clamp (the padding drop), not a
+  scroll · every scroller that scrolled in a frame is counted, each against its own last position
+  (WeakMap) ⛔ never reset the travel when the scroller changes (two scrollers interleaving cancelled it) · a downward finger
+  pull ≥ `SHOW_AFTER` on a scroller already at its top shows the bar with no scroll event (each ancestor's live `scrollTop`
+  up to `body` decides ⛔ never a remembered position: a stale one blocked the pull after a resize) ⛔ never
+  `getComputedStyle` in the touch path (`layout-thrash`) · iOS Home Screen (`chromeTracksScroll()`, decided from
+  `navigator.standalone`): the bar is scroll-linked like Facebook (owner: «research … Facebook» · «Ok ធ្វើទៅ»): each counted
+  delta moves `uiState.chromeTrackShift` (0..bar height ➜ body `chrome-tracking` + `--tabbar-shift`), the bar height hides,
+  0 shows, a scroll pause of `CHROME_TRACK_SETTLE_MS` with no finger finishes in the last scroll direction (owner: «ជូនលាក់
+  ជូនអត់» after a nearest-state snap; under `CHROME_TRACK_MIN_PX` returns to where it started), a touch with no touch event
+  for `CHROME_TOUCH_STALE_MS` counts as lifted (a touchend on a row removed from the DOM never reaches `document`), a
+  turn moves the bar only after `CHROME_TRACK_REVERSE_PX` the new way (owner: «scroll ចុះហើយ scroll ឡើងភ្លាម … ម្តងលាក់
+  ម្តងឃើញ»: finger jitter at the turn made the bar peek in and out), an outside `showAppChrome()` ends it · momentum counts ⛔ never a finger-distance-only rule (owner: «ធ្វើអោយដូច android … ពេលមានចលនារមូរចុះឬឡើង»;
+  a 20px flick scrolls hundreds of px and must hide) ⛔ never a near-end no-hide zone (owner screenshot: the bar stayed on
+  the last rows). Guard: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx`.
 - ⛔ The bar moves only on **user** scrolling: a delta counts only during a touch or ≤ `CHROME_SCROLL_INTENT_MS` after touch ·
   wheel · key · pointer input; after the last input at most one flip; nothing counts for `CHROME_FLIP_SETTLE_MS` after any flip.
   Programmatic scroll writes (virtualizer corrections · clamps · scroll anchoring) never drive it — on the APK they formed a
-  show/hide loop on a still list. Reaching the top zone still shows it. Guards: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` ·
+  show/hide loop on a still list. Reaching the top zone (a scroll toward the top) still shows it; a downward scroll inside
+  the zone leaves a hidden bar hidden on Android and iOS alike (owner: «កែ Android ដូចគ្នា»; it popped out and slid away again). Guards: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` ·
   `gesture-test`.
 - ⛔ APK soft keyboard: the WebView resizes in one step when the IME starts opening ➜ a fixed bar would jump above it. Inside the
   same `resize` handler `noteKeyboardViewport()` (native Android only) sets `uiState.keyboardOpen` (immediate commit) when the

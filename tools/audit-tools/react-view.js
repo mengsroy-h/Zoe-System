@@ -277,7 +277,7 @@ const REACT_HELPERS = [
     'elementOf', 'field', 'fieldValue', 'setFieldValue', 'fieldChecked', 'setFieldChecked',
     'focusField', 'focusFieldAsIs', 'openFilePicker', 'isFieldFocused',
     'activeElementIsTextField', 'activeElementIsInModal', 'blurActiveElement',
-    'rectOfElement', 'elementSize', 'setScrollTop', 'setElementScrollTop', 'scrollChildIntoView',
+    'rectOfElement', 'elementSize', 'setScrollTop', 'setElementScrollTop', 'takeScriptScrollTop', 'scrollChildIntoView',
     'animateElement', 'videoElement',
     'registerModalMeta', 'unregisterModalMeta', 'modalMeta', 'modalIsMounted', 'setModalDisplay',
     'modalIsOpen', 'openModalIds',
@@ -295,8 +295,9 @@ const REACT_HELPERS = [
     'observationIsCurrent', 'stopObservation', 'scheduleObservation', 'watchFirebaseWebsocket', 'firebaseWebsocketIsBlocked', 'isSupabaseConfig', 'ztoListPageLimit'
 ];
 
-// ⛔ ថេរដែល helper ខាងលើអាន (`REF_NAMES` ៖ ឈ្មោះ ref ដែលចង `ref={…}` ពិត · `TEXT_BLANKERS` ៖ អត្ថបទ viewState)
-const REACT_CONSTS = ['appLocalStore', 'appSessionStore', 'REF_NAMES', 'TEXT_BLANKERS', 'NATIVE_QUERY_HEADER', 'NATIVE_QUERY_MAX',
+// ⛔ ថេរដែល helper ខាងលើអាន (`REF_NAMES` ៖ ឈ្មោះ ref ដែលចង `ref={…}` ពិត · `TEXT_BLANKERS` ៖ អត្ថបទ viewState ·
+//    `scriptScrollTops` ៖ ទីតាំងដែល `setElementScrollTop()` សរសេរ សម្រាប់ `takeScriptScrollTop()`)
+const REACT_CONSTS = ['appLocalStore', 'appSessionStore', 'REF_NAMES', 'TEXT_BLANKERS', 'scriptScrollTops', 'NATIVE_QUERY_HEADER', 'NATIVE_QUERY_MAX',
     'FIREBASE_WEBSOCKET_WAIT_MS', 'FIREBASE_WEBSOCKET_RECHECK_MS', 'FIREBASE_WEBSOCKET_BLOCKED_TEXT'];
 
 function sliceConst(src, name) {

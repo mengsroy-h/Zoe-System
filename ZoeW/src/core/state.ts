@@ -380,6 +380,7 @@ export interface UiState {
     tabbarHeightVar: string;
     pageExtensionVar: string;
     chromeBottomVar: string;
+    chromeTrackShift: number;
 }
 
 export const uiState = createStore<UiState>('uiState', {
@@ -491,6 +492,7 @@ export const uiState = createStore<UiState>('uiState', {
     tabbarHeightVar: '',
     pageExtensionVar: '',
     chromeBottomVar: '',
+    chromeTrackShift: -1,
 });
 registerStore(uiState);
 uiState.markImmediate(['modalDisplay', 'modalStack', 'drawerOpen', 'notifyDrawerOpen', 'moreMenuOpen', 'moreMenuPosition', 'currentAppPage',

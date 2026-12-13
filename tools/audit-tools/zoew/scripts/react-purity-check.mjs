@@ -86,7 +86,7 @@ const APP_ALLOWED = {
     [REFS + ':.value =']: [3, 'input **uncontrolled** (`defaultValue`) — React ណែនាំ ref សម្រាប់វា (`setFieldValue` · `typeIntoElement` ៖ ប្រអប់ `type=number` ដែលមិនទទួល `setRangeText` ពេលវាលែង focus · `untypeFromElement` ៖ ដកអក្សរក្បាលការស្កេនដែលម៉ាស៊ីនស្កេនផ្អាកកណ្តាល បានវាយចូលប្រអប់)'],
     [REFS + ':document.execCommand']: [1, REFS_WHY + 'ការវាយអក្សរដូចគ្រាប់ពិតនៅ caret (`typeIntoElement` ៖ គ្រាប់ចុចដែលម៉ាស៊ីនស្កេនទប់ពេលផ្ទាំងបើក ត្រឡប់ចូលប្រអប់វិញពេលជាការវាយរបស់មនុស្ស · `insertText` ដើរលើ `type=number` · ជាមួយ undo · `input`)'],
     [REFS + ':.checked =']: [1, 'input **uncontrolled** (`defaultChecked`) — React ណែនាំ ref សម្រាប់វា (`setFieldChecked`)'],
-    [REFS + ':.scrollTop =']: [2, REFS_WHY + 'ទីតាំងរមូរ (`setScrollTop` · `setElementScrollTop`)'],
+    [REFS + ':.scrollTop =']: [1, REFS_WHY + 'ទីតាំងរមូរ (`setElementScrollTop` ៖ `setScrollTop` ឆ្លងកាត់វា ➜ ការរមូរដោយកូដគ្រប់ទាំងអស់ចាំទុកសម្រាប់ `takeScriptScrollTop()` · របា Tab មិនរាប់វាជាការរមូររបស់អ្នកប្រើ)'],
     [REFS + ':.scrollIntoView()']: [2, REFS_WHY + 'ការរមូរកូនឲ្យមើលឃើញ (`scrollChildIntoView`) · ការត្រឡប់ visual viewport ដែល keyboard Chrome រំកិលទៅកំពូល (`resetVisualViewportPan` ៖ `window.scrollTo` រំកិលតែ layout viewport)'],
     [REFS + ':.setRangeText()']: [1, REFS_WHY + 'ការបញ្ចូលអក្សរនៅ caret ដូចការវាយ (`insertFieldText` ៖ ម៉ាស៊ីនស្កេន ៖ គ្រាប់ keyboard ខ្មែរ ➜ តួអក្សរ US · ការស្កេនពេលគ្មានអ្វី focus)'],
     [REFS + ':.animate()']: [1, REFS_WHY + 'ចលនា Web Animations (FLIP របស់ផ្ទាំង · `animateElement`)'],

@@ -304,14 +304,23 @@ export function elementSize(name: RefName): { width: number; height: number } {
     return el ? { width: el.offsetWidth, height: el.offsetHeight } : { width: 0, height: 0 };
 }
 
+const scriptScrollTops = new WeakMap<Element, number>();
+
+export function takeScriptScrollTop(el: Element): number | undefined {
+    const top = scriptScrollTops.get(el);
+    if (top !== undefined) scriptScrollTops.delete(el);
+    return top;
+}
+
 export function setScrollTop(name: RefName, top: number): void {
     commitNow();
-    const el = elementOf(name);
-    if (el) el.scrollTop = top;
+    setElementScrollTop(elementOf(name), top);
 }
 
 export function setElementScrollTop(el: Element | null | undefined, top: number): void {
-    if (el) (el as HTMLElement).scrollTop = top;
+    if (!el) return;
+    (el as HTMLElement).scrollTop = top;
+    if (Number.isFinite(top)) scriptScrollTops.set(el, top);
 }
 
 export function scrollChildIntoView(name: RefName, index: number): void {

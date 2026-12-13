@@ -1010,6 +1010,17 @@ const GESTURE = function (steps) {
     await scrollTo(0);
     const scrollWorks = await scrollTo(60);
     ok('ការកំណត់ scrollTop ក្នុងតេស្តដំណើរការពិត (មិនមែន smooth)', scrollWorks === 60, scrollWorks);
+    // iPhone Home Screen (`chromeTracksScroll()`) ៖ របារំកិលតាមការរមូររាល់ px ហើយចូលលាក់ក្រោយឈប់រមូរ CHROME_TRACK_SETTLE_MS (សំណើម្ចាស់គម្រោង ៖ ដូច Facebook)
+    const tracking = await page.evaluate(() => ({
+        ios: typeof window.chromeTracksScroll === 'function' && window.chromeTracksScroll(),
+        shift: window.uiState.chromeTrackShift, hidden: window.uiState.chromeHidden,
+        tabH: document.getElementById('pageTabBar').offsetHeight, settle: window.CHROME_TRACK_SETTLE_MS
+    }));
+    if (tracking.ios) {
+        ok('iPhone Home Screen ៖ រមូរចុះ ៦០px ➜ របា Tab រំកិលតាម ៦០px មុនចូល (scroll-linked)',
+            tracking.tabH > 60 ? tracking.shift === 60 && tracking.hidden === false : tracking.hidden === true, tracking);
+        await page.evaluate((ms) => new Promise((r) => setTimeout(r, ms)), (Number(tracking.settle) || 0) + 80);
+    }
     ok('រមូរចុះ ➜ លាក់របា Tab', await hidden() === true);
     await page.evaluate(() => new Promise((r) => setTimeout(r, 340)));
     const barsWhileHidden = await page.evaluate(() => {

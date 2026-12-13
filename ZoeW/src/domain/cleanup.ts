@@ -376,7 +376,7 @@ function cleanupLedgerUnanchored(record) {
 
 async function anchorCleanupLedger(api, anchorDb, daily, scanDate, current) {
     const ymKey = String(scanDate).substring(0, 7);
-    const anchor = 'op_a' + crypto.randomUUID().replace(/-/g, '');
+    const anchor = 'op_a' + ledgerEventToken(scanDate, getServerNow() + '|' + Math.random(), daily ? 'd' : 'm').slice(4);
     const ref = api.ref(anchorDb, daily ? `zoew_daily_revenue_cod_dod/${scanDate}` : 'zoew_monthly_revenue_cod_dod');
     const update = (latest) => {
         if (!current()) return undefined;

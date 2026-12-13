@@ -82,7 +82,7 @@ const FNS = ['appZoneParts', 'getZoneDateKey', 'getFormattedDate', 'elapsedSince
     'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep',
     'addRevenueToDailyAndMonthlyRecord', 'revertRevenueLedgerDelta', 'restoreClaimedItemToScanHistory',
     'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery',
-    'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerPrior', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue',
+    'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue',
     'settleCleanupDeduction', 'resolveCleanupSlot', 'claimCleanupTrashSlot', 'ensureBarcodeArrayForItem', 'collectedSettleHolds', 'collectedSettleHeld', 'claimAndCleanupItem'];
 // ⛔ id ធុងសំរាមកំណត់សម្រាប់ការ claim ពាក់កណ្តាល ៖ tree មុនកែគ្មាន ➜ stub (ផ្លូវចាស់មិនហៅវា)
 const OPTIONAL_CORE_FNS = { cleanupPartialTrashId: 'function cleanupPartialTrashId() { return generateUniqueId(); }', trashSlotSharesClaim: 'function trashSlotSharesClaim() { return true; }' };
@@ -136,6 +136,16 @@ function makeRun(opts) {
         runTransaction: (ref, fn) => {
             if (bump()) return hung();
             const p = ref.path;
+            // ⛔ A652 ៖ record គ្មាន token ➜ App ចង token anchor `op_a…` មុនចាប់ `prior` (A647) ➜ `refuseAnchor` បដិសេធតែ
+            //    transaction anchor នោះ ➜ `prior` ទទេ ➜ សេណារីយ៉ូ «សាលក្រមមិនច្បាស់» របស់ protocol បច្ចុប្បន្ន។
+            if (opts.refuseAnchor) {
+                const peekCur = p === 'zoew_monthly_revenue_cod_dod' ? server.monthly : p.indexOf('zoew_daily_revenue_cod_dod/') === 0 ? server.daily[p.split('/')[1]] : undefined;
+                const peek = peekCur === undefined ? undefined : fn(JSON.parse(JSON.stringify(peekCur === undefined ? null : peekCur)));
+                const anchorOp = (r) => !!r && typeof r === 'object' && typeof r.op === 'string' && r.op.indexOf('op_a') === 0;
+                if (anchorOp(peek) || (peek && typeof peek === 'object' && Object.keys(peek).some((k) => anchorOp(peek[k])))) {
+                    return Promise.reject(Object.assign(new Error('PERMISSION_DENIED: anchor refused'), { code: 'PERMISSION_DENIED' }));
+                }
+            }
             if (opts.stopBeforePath === p || (opts.stopBeforePathPrefix && p.startsWith(opts.stopBeforePathPrefix))) { crashed = true; return hung(); }
             const landed = opts.landAt === writes || opts.loseReplyAtPath === p;
             // ⛔ ការសរសេរធុងសំរាមរបស់ការសម្អាត = transaction create-if-absent លើ `trash/<id>` ➜ ទ្វារដដែលនឹង `update` ត្រូវឆ្លងកាត់ច្រក `trashGate`
@@ -522,7 +532,7 @@ function packagePlaces(server) {
     //    (ច្បាប់ «មិនអាចផ្ទៀងផ្ទាត់ ≠ ខុស» ៖ ការដកជាសកម្មភាពបំផ្លាញ ➜ ត្រូវ
     //     ទុកសិន ហើយ **ប្រាប់អ្នកប្រើ** មិនមែនស្ងាត់)
     {
-        const run = makeRun({ stopBeforePath: 'zoew_monthly_revenue_cod_dod' });
+        const run = makeRun({ stopBeforePath: 'zoew_monthly_revenue_cod_dod', refuseAnchor: true });
         seedItem(run, BARCODES);
         vm.runInContext("claimAndCleanupItem('" + ITEM_ID + "', 'abandon');", run.ctx);
         await settleRun(run, 500);
@@ -678,7 +688,7 @@ function packagePlaces(server) {
     //    សាលក្រម `ledger` = ការសរសេរធុងសំរាមចុះរួចពិត ➜ បើវាបាត់ឥឡូវ នោះ
     //    ជាការសម្រេចរបស់អ្នកប្រើ (purge ឬស្តារ) មិនមែនការបាត់បង់ទេ។
     {
-        const run = makeRun({ stopBeforePath: 'zoew_monthly_revenue_cod_dod' });
+        const run = makeRun({ stopBeforePath: 'zoew_monthly_revenue_cod_dod', refuseAnchor: true });
         seedItem(run, BARCODES);
         vm.runInContext("claimAndCleanupItem('" + ITEM_ID + "', 'abandon');", run.ctx);
         await settleRun(run, 500);

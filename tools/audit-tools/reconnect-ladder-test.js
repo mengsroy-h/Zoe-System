@@ -79,9 +79,11 @@ if (!connectedCb) {
 // ── គំរូនៃ connection របស់ Firebase RTDB ─────────────────────────────
 // ⛔ ស្រង់ពី SDK ពិត (A649) ៖ រកមិនឃើញ ➜ FAIL មិនមែន stub
 function sdkConst(name) {
-    const dirs = [path.join(appRoot, 'ZoeW'), path.join(root, 'ZoeW')];
+    // ⛔ measure root ចង node_modules នៅ root (`$M/node_modules`) និង NODE_PATH មិនមែន `$M/ZoeW/node_modules` ទេ (A652)
+    const dirs = [path.join(appRoot, 'ZoeW', 'node_modules'), path.join(root, 'ZoeW', 'node_modules'), path.join(appRoot, 'node_modules'), path.join(root, 'node_modules')]
+        .concat(String(process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean));
     for (const dir of dirs) {
-        const file = path.join(dir, 'node_modules', '@firebase', 'database', 'dist', 'index.esm.js');
+        const file = path.join(dir, '@firebase', 'database', 'dist', 'index.esm.js');
         if (!fs.existsSync(file)) continue;
         const m = new RegExp('\\b(?:const|var|let) ' + name + ' = ([0-9.* ]+);').exec(fs.readFileSync(file, 'utf8'));
         if (m && /^[0-9.* ]+$/.test(m[1])) return m[1].split('*').reduce((a, x) => a * Number(x.trim()), 1);

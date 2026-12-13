@@ -155,7 +155,7 @@ const REAL_FNS = ['barcodeRegistryKey', 'getZtoPickupVerdict', 'resolveZtoPickup
     'saveSingleDeletedItemToFirebase',
     'restoreClaimedItemToScanHistory',
     'ledgerNumber', 'ledgerDeltaWithClamp', 'ledgerAppliedDelta', 'applyLedgerBucketDelta', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'runLedgerTransaction',
-    'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult', 'resolveCleanupSlot', 'claimCleanupTrashSlot', 'ensureBarcodeArrayForItem', 'collectedSettleHolds', 'collectedSettleHeld', 'claimAndCleanupItem',
+    'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult', 'resolveCleanupSlot', 'claimCleanupTrashSlot', 'ensureBarcodeArrayForItem', 'collectedSettleHolds', 'collectedSettleHeld', 'claimAndCleanupItem',
     'runAutomaticCleanupRules'
 ];
 
@@ -163,8 +163,9 @@ function buildWorld(historySeed, startNow) {
     const store = {
         zoew_scan_history_cod_dod: clone(historySeed),
         zoew_recently_deleted_cod_dod: {},
-        zoew_daily_revenue_cod_dod: { '2026-08-19': { codDollar: 100, dodDollar: 100, totalCount: 20 } },
-        zoew_monthly_revenue_cod_dod: { '2026-08': { codDollar: 100, dodDollar: 100, totalCount: 20 } }
+        // ⛔ record ledger រាងផលិតកម្ម (ស្កេនដាក់ `op` + ring `ops`) ➜ គ្មាន anchor A647 ចូលរាប់ក្នុង `ledgerEvents` (A652)
+        zoew_daily_revenue_cod_dod: { '2026-08-19': { codDollar: 100, dodDollar: 100, totalCount: 20, op: 'op_seeddaily01', ops: { op_seeddaily01: 1 } } },
+        zoew_monthly_revenue_cod_dod: { '2026-08': { codDollar: 100, dodDollar: 100, totalCount: 20, op: 'op_seedmonth01', ops: { op_seedmonth01: 1 } } }
     };
     const world = { store, now: startNow, revenueLog: [], reconcileLog: [], ledgerEvents: [], transactionCalls: 0, commits: 0 };
     const DAILY_PREFIX = 'zoew_daily_revenue_cod_dod/';

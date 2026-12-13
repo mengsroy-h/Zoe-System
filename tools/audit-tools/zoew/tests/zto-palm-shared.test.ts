@@ -28,6 +28,7 @@ let entries: Map<string, Entry>;
 let hangReads = false;
 let blobReadGate: Promise<void> | null = null;
 let failWrites = false;
+let conditionalOutage = false;
 let reads = 0;
 let tokens = 0;
 let logins: Array<Record<string, unknown>>;
@@ -56,6 +57,7 @@ function useBlobs() {
         },
         async set(key: string, value: string, options: any) {
             if (failWrites) throw new Error('blobs down');
+            if (conditionalOutage && options && (options.onlyIfMatch || options.onlyIfNew)) return { modified: true, etag: '' };
             const e = entries.get(key);
             if (options && options.onlyIfMatch && (!e || e.etag !== options.onlyIfMatch)) return { modified: false };
             if (options && options.onlyIfNew && e) return { modified: false };
@@ -133,6 +135,7 @@ beforeEach(() => {
     hangReads = false;
     blobReadGate = null;
     failWrites = false;
+    conditionalOutage = false;
     reads = 0;
     tokens = 0;
     logins = [];
@@ -503,6 +506,45 @@ describe('ZTO Palm Login ម្តង ➜ session របស់ហាងនៅល
         vi.useRealTimers();
         const device = await scan({ key: KEY_B, session: fallback.sessionToken });
         expect(device.statusCode, 'session ផ្ទាល់ទូរស័ព្ទនៅប្រើបាន').toBe(200);
+    });
+
+    it('A643 ៖ Blobs ឆ្លើយ 5xx/403 លើការសរសេរ CAS (@netlify/blobs ត្រឡប់ modified:true · etag ទទេ ហើយមិនបានរក្សាទុក) ➜ refresh ឆ្លើយ shared:false · ទូរស័ព្ទទុក session ផ្ទាល់', async () => {
+        const own = parse(await login(KEY_A, 'device-user'));
+        entries.clear();
+        coldContainer();
+        conditionalOutage = true;
+        const res = await call({ palm: 'refresh' }, { body: { refreshToken: own.refreshToken } });
+        expect(res.statusCode).toBe(200);
+        const body = parse(res);
+        expect(entries.has(SLOT_A), 'Blobs មិនបានរក្សាទុក').toBe(false);
+        expect(body.shared, 'session ហាងមិនមាន ➜ មិនប្រាប់ទូរស័ព្ទឲ្យបោះ session ផ្ទាល់').toBe(false);
+        conditionalOutage = false;
+        coldContainer();
+        const device = await scan({ session: body.sessionToken });
+        expect(device.statusCode, 'session ផ្ទាល់ទូរស័ព្ទនៅប្រើបាន').toBe(200);
+    });
+
+    it('A643 ៖ Login ឡើងវិញនៅ background ពេល Blobs ឆ្លើយ 5xx/403 លើ CAS ➜ មិនសរសេរជាន់ session Login ដោយដៃដែលមកក្រោយ', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-10-17T01:00:00Z'));
+        await login(KEY_A, 'old-user');
+        vi.setSystemTime(new Date('2026-10-17T05:30:00Z'));
+        let release: (() => void) | null = null;
+        loginAnswer = (body) => {
+            if (body.userName !== 'old-user') return respond({ status: true, result: { token: 'manual-token', countryCode: 'KH', siteCode: 'KH001', siteName: 'Test branch' } });
+            return new Promise<Response>((resolve) => { release = () => resolve(respond({ status: true, result: { token: 'renewal-token', countryCode: 'KH', siteCode: 'KH001', siteName: 'Test branch' } })); });
+        };
+        conditionalOutage = true;
+        coldContainer();
+        expect((await scan()).statusCode).toBe(200);
+        await new Promise((r) => setTimeout(r, 30));
+        expect((await login(KEY_A, 'new-user')).statusCode).toBe(200);
+        if (release) (release as () => void)();
+        await new Promise((r) => setTimeout(r, 30));
+        conditionalOutage = false;
+        coldContainer();
+        await scan();
+        expect(seen[seen.length - 1], 'session របស់ Login ដោយដៃនៅក្នុង Blob').toBe('manual-token');
     });
 
     it('session ផ្ទាល់ទូរស័ព្ទ (កំណែចាស់) + session ហាង ➜ ប្រើ session ហាង', async () => {

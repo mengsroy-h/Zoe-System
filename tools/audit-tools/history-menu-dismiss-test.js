@@ -313,6 +313,25 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
         }, selector);
         // ការរមូរដាក់ (chrome-autohide លាក់របា ➜ padding តារាងប្តូរ) ត្រូវស្ងប់មុនចុច ➜ មិនមែន momentum ដែលរំកិលប៊ូតុង
         if (scrolled) await page.waitForTimeout(900);
+        // នៅចុងបញ្ជី ជួរចុងក្រោយអាចនៅក្រោមក្បាលតារាង (sticky) ➜ រមូរឡើងបន្តិច (មិនលើស 200px ពីចុង) រហូតប៊ូតុងមួយចុចបាន
+        //    keyboard បិទ ➜ ប្រអប់ខ្ពស់ឡើង ~340px ➜ scrollTop នៅតែលើសចុងថ្មី ➜ browser នៅតែកាត់ scrollTop (scroll គ្មាន input)
+        const nudged = !scrolled ? 0 : await page.evaluate((selector) => {
+            const scroller = document.querySelector('[data-kb-scroller]');
+            if (!scroller) return -1;
+            const hittable = () => Array.from(document.querySelectorAll(selector)).some(b => {
+                const r = b.getBoundingClientRect();
+                if (!(r.width > 0 && r.top > 60 && r.bottom < window.innerHeight - 20)) return false;
+                const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                return !!top && b.contains(top);
+            });
+            const end = scroller.scrollHeight - scroller.clientHeight;
+            for (let up = 0; up <= 200; up += 10) {
+                scroller.scrollTop = end - up;
+                if (hittable()) return up;
+            }
+            return -1;
+        }, selector);
+        if (scrolled && nudged > 0) await page.waitForTimeout(900);
         const setup = await page.evaluate(({ selector, scrolled }) => {
             const all = Array.from(document.querySelectorAll(selector));
             const scroller = scrolled ? document.querySelector('[data-kb-scroller]') : null;
@@ -334,11 +353,12 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
                 return { missing: true, vh, scroller: scroller ? { name: name(scroller), rect: rect(scroller), client: scroller.clientHeight, height: scroller.scrollHeight, top: Math.round(scroller.scrollTop) } : null, covers };
             }
             btn.setAttribute('data-kb-target', '1');
-            return { scroller: scroller ? (scroller.className || scroller.id || scroller.tagName) : null, scrollTop: scroller ? Math.round(scroller.scrollTop) : 0 };
+            return { scroller: scroller ? (scroller.className || scroller.id || scroller.tagName) : null, scrollTop: scroller ? Math.round(scroller.scrollTop) : 0,
+                gap: scroller ? Math.round(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop) : 0 };
         }, { selector, scrolled });
         check(!!setup && !setup.missing, kind + ': លក្ខខណ្ឌ ៖ ប៊ូតុងនៅក្នុងអេក្រង់ពេល keyboard បើក', JSON.stringify(setup));
         if (!setup || setup.missing) { await context.close(); continue; }
-        if (scrolled) check(scrolledTo === true && !!setup.scroller && setup.scrollTop > 0, kind + ': លក្ខខណ្ឌ ៖ ធាតុដែលផ្ទុកប៊ូតុងរមូរដល់ចុង', JSON.stringify(setup));
+        if (scrolled) check(scrolledTo === true && !!setup.scroller && setup.scrollTop > 0 && setup.gap <= 200, kind + ': លក្ខខណ្ឌ ៖ ធាតុដែលផ្ទុកប៊ូតុងរមូរជិតចុង (មិនលើស 200px)', JSON.stringify(Object.assign({ nudged }, setup)));
         await settle(page);
         await page.evaluate(() => {
             const btn = document.querySelector('[data-kb-target]');
@@ -376,7 +396,7 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
         });
         check(opened.open && opened.hit, kind + ': លក្ខខណ្ឌ ៖ ចុចប៊ូតុង ➜ ម៉ឺនុយបើក', JSON.stringify(opened));
         check(end.innerHeight === 760 && end.search === false, kind + ': លក្ខខណ្ឌ ៖ keyboard បិទ (innerHeight 420 ➜ 760) ហើយប្រអប់ស្វែងរកទាញចុះ', JSON.stringify(end));
-        if (scrolled) console.log('  info  ' + kind + ' ៖ scroll គ្មាន input លើធាតុដែលផ្ទុកប៊ូតុង ៖ ' + JSON.stringify(end.clamp));
+        if (scrolled) check(Array.isArray(end.clamp) && end.clamp.length > 0, kind + ': លក្ខខណ្ឌ ៖ keyboard បិទ ➜ browser កាត់ scrollTop (scroll គ្មាន input លើធាតុដែលផ្ទុកប៊ូតុង)', JSON.stringify(end.clamp));
         check(end.open && end.off <= 1, kind + ': ⛔ keyboard បិទ ➜ ម៉ឺនុយនៅបើក ហើយជាប់ប៊ូតុង (ក្រោម ឬលើ 4px)', JSON.stringify(end));
         check(errors.length === 0, kind + ': គ្មានកំហុស runtime', JSON.stringify(errors));
         await context.close();

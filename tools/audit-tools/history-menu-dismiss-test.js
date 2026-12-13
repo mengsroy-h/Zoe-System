@@ -317,7 +317,13 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
             const all = Array.from(document.querySelectorAll(selector));
             const scroller = scrolled ? document.querySelector('[data-kb-scroller]') : null;
             const vh = window.innerHeight;
-            const shown = all.filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top > 60 && r.bottom < vh - 20; });
+            // ប៊ូតុងត្រូវមើលឃើញ ហើយគ្មានអ្វីគ្របពីលើ (ឧ. របាខាងក្រោម) ➜ ម្រាមដៃចុចត្រូវប៊ូតុងពិត
+            const shown = all.filter(b => {
+                const r = b.getBoundingClientRect();
+                if (!(r.width > 0 && r.top > 60 && r.bottom < vh - 20)) return false;
+                const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                return !!top && b.contains(top);
+            });
             const btn = scrolled ? shown[shown.length - 1] : shown[0];
             if (!btn) return null;
             btn.setAttribute('data-kb-target', '1');
@@ -340,9 +346,14 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
         const still = await page.evaluate(() => { const n = window.__kbClamp.length; window.__kbClamp = []; return n; });
         check(still === 0, kind + ': លក្ខខណ្ឌ ៖ គ្មាន scroll ពេលចុច (ប៊ូតុងនៅស្ងៀម)', 'scroll=' + still);
         const box = await page.locator('[data-kb-target]').boundingBox();
+        const cover = await page.evaluate(({ x, y }) => {
+            const top = document.elementFromPoint(x, y);
+            return top && !document.querySelector('[data-kb-target]').contains(top) ? String(top.id || top.className || top.tagName) : null;
+        }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
         await page.waitForTimeout(60);
         const opened = await page.evaluate(() => ({ open: window.uiState.moreMenuOpen, hit: window.__kbTapHit, scroll: window.__kbClamp.slice() }));
+        opened.cover = cover;
         await page.setViewportSize({ width: 393, height: 760 });
         await page.waitForTimeout(1600);
         const end = await page.evaluate(() => {

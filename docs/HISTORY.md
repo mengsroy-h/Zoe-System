@@ -107,13 +107,16 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.264] — 2026-12-13 · 🧮 «យករួច» ៖ ការបិទ និងការលុបជួរដដែលពីឧបករណ៍ពីរព្រមគ្នា មិនបាត់កញ្ចប់ពីស្ថិតិ (A626)
+### ZoeW [2.50.264] · ZoeKeyGen [2.24.60] — 2026-12-13 · 🧮 «យករួច» ៖ ការបិទ និងការលុបជួរដដែលពីឧបករណ៍ពីរព្រមគ្នា មិនបាត់កញ្ចប់ពីស្ថិតិ (A626) · 📦 Service Worker មិនលាយឯកសារ deploy ថ្មីចូល cache ចាស់ (A639)
 
-**ZoeW** (`zoew-v527` ➜ `zoew-v528`)។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (app.css · forbidden-zone LOCK · ZTO LOCK) មិនប៉ះ · Android native មិនប្រែ។ រកឃើញដោយ CI `emu/money-multidevice` (seed លំនាំដើម run 1) ក្នុង Deep audit (PR 459 · A622–A626) ហើយផ្ទេរមកលើ `main` `8208efc` (PR 459 បម្រុង `2.50.250` / `zoew-v514` ដែល `main` ប្រើរួច)។
+**ZoeW** (`zoew-v527` ➜ `zoew-v528`) · **ZoeKeyGen** (`zoekeygen-v170` ➜ `zoekeygen-v171`)។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (app.css · forbidden-zone LOCK · ZTO LOCK) មិនប៉ះ · Android native មិនប្រែ។ រកឃើញដោយ CI `emu/money-multidevice` (seed លំនាំដើម run 1) ក្នុង Deep audit (PR 459 · A622–A626) ហើយផ្ទេរមកលើ `main` `8208efc` (PR 459 បម្រុង `2.50.250` / `zoew-v514` ដែល `main` ប្រើរួច)។
 - **`src/domain/collected.ts`** `healPickupKeysLeftRow()`៖ key ដែលការបិទសរសេរ ហើយ barcode ចេញពីជួរ ត្រូវលុបតែពេលការពិត server រកឃើញ barcode នោះ ហើយវាមិនរាប់ (បើកក្នុង history · copy «ដក» · «ត្រឡប់») · រកមិនឃើញកន្លែងណាសោះ (Delete ពាក់កណ្តាលផ្លូវ ៖ ជួរចេញពី history មុន copy «លុប» ចុះ) ➜ រក្សា key។
+- **`src/sw/sw.ts`** · **`ZoeKeyGen/sw.js`** `shellDeployIsCurrent()`៖ verdict «deploy នៅដដែល» ដែលចាំទុក (`DEPLOY_CHECK_TTL_MS` 60 វិនាទី) សម្រេចតែឯកសារដែលមកដល់មុនការអាន `sw.js` របស់វាចាប់ផ្តើម (`noteShellArrival()`) · ការធ្វើឲ្យស្រស់ផ្ទៃក្រោយ (`revalidateShell()`) អានឯកសារមុន ទើបពិនិត្យ deploy ➜ deploy ថ្មីដែលចេញក្នុងចន្លោះ 60 វិនាទីនោះ មិនដាក់ឯកសារគ្មាន hash របស់វា (manifest · icon · font · vendor) ចូល cache ចាស់ទៀតទេ (ផ្លូវខកខាន cache និងការធ្វើឲ្យស្រស់)។
 - **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+Service Worker (ZoeW · ZoeKeyGen) ៖ ពេល deploy ថ្មីចេញ ឯកសារគ្មាន hash របស់វាចូលតែ cache របស់កំណែថ្មី ➜ App មិនលាយឯកសារពីរ deploy។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/sw-miss-deploy-gate.test.ts` ៦ ករណីថ្មី (App ទាំង ២ · ផ្លូវខកខាន · ការធ្វើឲ្យស្រស់ · control) ៖ មុនកែ FAIL ៤ (ឯកសារ deploy-B ចូល cache deploy-A) · ក្រោយកែ 10/10។
+
 ឧបករណ៍ A បិទ barcode ហើយ B លុបជួរនោះក្នុងពេលជាមួយគ្នា ➜ «យករួច» (កញ្ចប់ · អតិថិជន) រាប់ barcode ដែលបិទ ហើយនៅក្នុង «លុប» ដូចការលុបធម្មតា · ការដកពីឧបករណ៍ផ្សេង (copy «ដក») នៅលុប key ដដែល។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` ២ ករណីថ្មី (បិទ barcode មួយ · បិទទាំងជួរ) ៖ `collected.ts` របស់ `main` `8208efc` FAIL ២ (key បាត់) · ក្រោយកែ 10/10 (រួម `claim-clock-boundaries.test.ts` 31/31)។ សកម្មភាពដោយដៃ ៖ គ្មាន rules · គ្មាន SQL · key ដែលបាត់រួចលើទិន្នន័យសាកល្បងមិនជួសជុលដោយស្វ័យប្រវត្តិ (Reset មិនបង្កើតវិញ) ➜ បើសង្ស័យ ពិនិត្យ dump ដោយ `money-reality-check`។
 
 ### ZoeW [2.50.263] — 2026-12-13 · 🖨️ ព្រីនស្លាកលេខទូរស័ព្ទ និងតម្លៃលើម៉ាស៊ីន Niimbot ភ្លាមក្រោយស្កេន (ផ្លូវ NiimBlue) · 📱 Android ៖ ម៉ឺនុយ … · ⋮ បើកបានពេលកំពុងស្វែងរកលេខទូរស័ព្ទ (A636 · A637)
@@ -6860,7 +6863,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/supabase-write-bad-body.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-write-retry-backoff.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-zto-import-perf.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/sw-miss-deploy-gate.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/sw-miss-deploy-gate.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/sw-revalidation-timeout.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/tenant-app-session.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/three-device-recovery.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

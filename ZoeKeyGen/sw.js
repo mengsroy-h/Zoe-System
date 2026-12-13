@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'zoekeygen-v170';
+const CACHE_VERSION = 'zoekeygen-v171';
 
 const CORE_SHELL = [
     './',
@@ -130,11 +130,17 @@ const REVALIDATE_MAX_IN_FLIGHT = 3;
 const revalidateInFlight = new Set();
 
 const DEPLOY_CHECK_TTL_MS = 60000;
+let shellArrivals = 0;
 let deployCheck = null;
 
-function shellDeployIsCurrent() {
+function noteShellArrival() {
+    shellArrivals += 1;
+    return shellArrivals;
+}
+
+function shellDeployIsCurrent(arrival) {
     const now = Date.now();
-    if (deployCheck && now >= deployCheck.at && now - deployCheck.at < DEPLOY_CHECK_TTL_MS)
+    if (deployCheck && deployCheck.after >= arrival && now >= deployCheck.at && now - deployCheck.at < DEPLOY_CHECK_TTL_MS)
         return deployCheck.current;
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const markers = ["'" + CACHE_VERSION + "'", '"' + CACHE_VERSION + '"'];
@@ -160,7 +166,7 @@ function shellDeployIsCurrent() {
             .then((response) => (!settled && response && response.ok ? response.text() : ''))
             .then((text) => finish(markers.some((marker) => text.indexOf(marker) !== -1)), () => finish(false));
     });
-    deployCheck = { at: now, current };
+    deployCheck = { at: now, after: shellArrivals, current };
     return current;
 }
 
@@ -197,11 +203,11 @@ function revalidateShell(cache, request, cacheKey) {
             }
         }, REVALIDATE_TIMEOUT_MS);
         const target = typeof cacheKey === 'string' ? cacheKey : request;
-        shellDeployIsCurrent().then((current) => {
-            if (!current || released)
+        fetch(target, controller ? { signal: controller.signal, cache: 'no-cache' } : { cache: 'no-cache' }).then((response) => {
+            if (released || !response || !response.ok || response.redirected || !responseFitsKey(cacheKey, response))
                 return;
-            return fetch(target, controller ? { signal: controller.signal, cache: 'no-cache' } : { cache: 'no-cache' }).then((response) => {
-                if (released || !response || !response.ok || response.redirected || !responseFitsKey(cacheKey, response))
+            return shellDeployIsCurrent(noteShellArrival()).then((current) => {
+                if (!current || released)
                     return;
                 return cache.put(cacheKey, response.clone());
             });
@@ -298,7 +304,7 @@ self.addEventListener('fetch', (event) => {
                     .then((response) => {
                         if (isShell && response && response.ok && !response.redirected && responseFitsKey(cacheKey, response)) {
                             const copy = response.clone();
-                            const store = shellDeployIsCurrent().then((current) => (current ? cache.put(cacheKey, copy) : undefined)).catch(() => {});
+                            const store = shellDeployIsCurrent(noteShellArrival()).then((current) => (current ? cache.put(cacheKey, copy) : undefined)).catch(() => {});
                             try { event.waitUntil(store); } catch (e) {}
                         }
                         return response;

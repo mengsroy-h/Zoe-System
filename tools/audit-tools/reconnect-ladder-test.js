@@ -10,7 +10,9 @@
 // SDK នៅតូច ➜ **គ្មានអ្វីត្រូវ reset** ➜ ការចំណាយសុទ្ធសាធ។
 //
 // ⚠️ តេស្តនេះរត់កូដពិតចេញពី `app.js` ធៀបនឹង **គំរូ** នៃ connection របស់ RTDB
-// (backoff min ១ វិ., ×1.3, max ៣០ វិ. — តម្លៃដែល firebase-js-sdk ប្រកាស)។
+// (backoff min · ×multiplier · max ស្រង់ពី `@firebase/database` ដែល App ដំឡើងពិត ៖ ១ វិ. · ×1.3 · ៥ នាទីសម្រាប់ client
+// ធម្មតា — ⛔ មិនមែន ៣០ វិ. ដែលជាតម្លៃ admin ៖ គំរូចាស់សរសេរដោយដៃ ៣០ វិ. ➜ SDK ភ្ជាប់វិញក្នុង ៣០ វិ. ជានិច្ច ➜
+// mutation «watchdog ឈប់ក្រោយជំហានដំបូង» រស់រានលើការដាច់ server វែង (A649))។
 // វាមិនវាស់បណ្តាញពិតទេ — វាវាស់ **តក្កវិជ្ជានៃ ladder** ធៀបនឹងគំរូនោះ។
 // ការអះអាងសំខាន់មិនមែនជាលេខ ms ដាច់ខាតទេ គឺជា **ការប្រៀបធៀបផ្ទាល់**៖
 // កូដដែល ship រួច មិនត្រូវយឺតជាង ladder ចាស់ក្នុងសេណារីយ៉ូណាមួយឡើយ។
@@ -75,9 +77,26 @@ if (!connectedCb) {
 }
 
 // ── គំរូនៃ connection របស់ Firebase RTDB ─────────────────────────────
-const SDK_MIN_DELAY = 1000, SDK_MULT = 1.3, SDK_MAX_DELAY = 30000;
+// ⛔ ស្រង់ពី SDK ពិត (A649) ៖ រកមិនឃើញ ➜ FAIL មិនមែន stub
+function sdkConst(name) {
+    const dirs = [path.join(appRoot, 'ZoeW'), path.join(root, 'ZoeW')];
+    for (const dir of dirs) {
+        const file = path.join(dir, 'node_modules', '@firebase', 'database', 'dist', 'index.esm.js');
+        if (!fs.existsSync(file)) continue;
+        const m = new RegExp('\\b(?:const|var|let) ' + name + ' = ([0-9.* ]+);').exec(fs.readFileSync(file, 'utf8'));
+        if (m && /^[0-9.* ]+$/.test(m[1])) return m[1].split('*').reduce((a, x) => a * Number(x.trim()), 1);
+    }
+    return null;
+}
+const SDK_MIN_DELAY = sdkConst('RECONNECT_MIN_DELAY'), SDK_MULT = sdkConst('RECONNECT_DELAY_MULTIPLIER'), SDK_MAX_DELAY = sdkConst('RECONNECT_MAX_DELAY_DEFAULT');
+if (![SDK_MIN_DELAY, SDK_MULT, SDK_MAX_DELAY].every((x) => Number.isFinite(x) && x > 0)) {
+    console.log('  FAIL   ស្រង់ backoff របស់ @firebase/database មិនបាន (npm ci --prefix ZoeW)  got: ' + JSON.stringify([SDK_MIN_DELAY, SDK_MULT, SDK_MAX_DELAY]));
+    console.log('\nសរុប: 0 ok, 1 FAIL');
+    process.exit(1);
+}
+const WATCHDOG_STEPS = (() => { const c = sliceConst('RECONNECT_WATCHDOG_STEPS_MS'); return c ? JSON.parse(c.replace(/^const \w+ = /, '').replace(/;$/, '')) : null; })();
 
-function run({ handshakeMs, networkUpAt, connectedFromStart, ladder, budgetMs }) {
+function run({ handshakeMs, networkUpAt, serverUpAt, connectedFromStart, ladder, budgetMs }) {
     const clock = { now: 0, seq: 0, timers: [] };
     const setTimeoutFake = (fn, ms) => {
         const t = { fn, at: clock.now + (ms || 0), id: ++clock.seq };
@@ -89,6 +108,7 @@ function run({ handshakeMs, networkUpAt, connectedFromStart, ladder, budgetMs })
         connected: false, everConnected: false, connectedAt: null, started: 0, aborted: 0 };
     const log = { goOffline: 0, goOnline: 0 };
     const networkUp = () => clock.now >= networkUpAt;
+    const serverUp = () => clock.now >= Math.max(networkUpAt, serverUpAt || 0);
 
     function cancelAttempt() {
         if (sim.attemptTimerId !== null) { clearTimeoutFake(sim.attemptTimerId); sim.attemptTimerId = null; sim.aborted++; }
@@ -102,7 +122,7 @@ function run({ handshakeMs, networkUpAt, connectedFromStart, ladder, budgetMs })
         sim.started++;
         sim.attemptTimerId = setTimeoutFake(() => {
             sim.attemptTimerId = null;
-            if (networkUp()) {
+            if (serverUp()) {
                 sim.connected = true; sim.everConnected = true;
                 if (sim.connectedAt === null) sim.connectedAt = clock.now;
                 sim.backoff = SDK_MIN_DELAY;
@@ -111,7 +131,7 @@ function run({ handshakeMs, networkUpAt, connectedFromStart, ladder, budgetMs })
                 sim.backoff = Math.min(SDK_MAX_DELAY, sim.backoff * SDK_MULT);
                 scheduleAttempt(sim.backoff);
             }
-        }, networkUp() ? handshakeMs : 1000);
+        }, serverUp() ? handshakeMs : 1000);
     }
 
     const fb = {
@@ -196,7 +216,8 @@ const SCENARIOS = [
     { name: 'boot ក្រៅបណ្តាញ ➜ WiFi ២០ វិ.',         handshakeMs: 2000,  networkUpAt: 20000, needsCycle: true },
     { name: 'boot ក្រៅបណ្តាញ ➜ WiFi ៦០ វិ.',         handshakeMs: 2000,  networkUpAt: 60000, needsCycle: true },
     { name: 'boot ក្រៅបណ្តាញ ➜ WiFi ៦០ វិ. + hs ៨ វិ.', handshakeMs: 8000, networkUpAt: 60000, needsCycle: true },
-    { name: 'ធ្លាប់ភ្ជាប់ ➜ ដាច់ ➜ ត្រឡប់មក ៦០ វិ.', handshakeMs: 2000,  networkUpAt: 60000, connectedFromStart: true, needsCycle: true }
+    { name: 'ធ្លាប់ភ្ជាប់ ➜ ដាច់ ➜ ត្រឡប់មក ៦០ វិ.', handshakeMs: 2000,  networkUpAt: 60000, connectedFromStart: true, needsCycle: true },
+    { name: 'ធ្លាប់ភ្ជាប់ ➜ WiFi នៅ · server ដាច់ ២០ នាទី', handshakeMs: 2000, networkUpAt: 0, serverUpAt: 1200000, connectedFromStart: true, needsCycle: true, longOutage: true, budgetMs: 1800000 }
 ];
 
 console.log('\n=== ពេលដល់ស្ថានភាព «ភ្ជាប់» (គំរូ RTDB) ===');
@@ -206,8 +227,8 @@ console.log('-'.repeat(94));
 
 const results = [];
 for (const sc of SCENARIOS) {
-    const oldR = run({ ...sc, ladder: 'old', budgetMs: 240000 });
-    const newR = run({ ...sc, ladder: 'shipped', budgetMs: 240000 });
+    const oldR = run({ ...sc, ladder: 'old', budgetMs: sc.budgetMs || 240000 });
+    const newR = run({ ...sc, ladder: 'shipped', budgetMs: sc.budgetMs || 240000 });
     results.push({ sc, oldR, newR });
     const f = (r) => (r.connectedAt === null ? 'មិនភ្ជាប់' : Math.round(r.connectedAt) + ' (ab=' + r.aborted + ')');
     const d = (oldR.connectedAt !== null && newR.connectedAt !== null)
@@ -235,6 +256,15 @@ results.filter((r) => r.sc.continuous).forEach(({ sc, newR }) => {
 results.filter((r) => r.sc.needsCycle).forEach(({ sc, newR }) => {
     ok('បណ្តាញត្រឡប់មក ➜ វដ្ត reset backoff **នៅតែប្រើ** ៖ ' + sc.name,
         newR.goOffline >= 1, newR.goOffline);
+});
+
+// ៣ក. ⛔ server ដាច់វែងខណៈ WiFi នៅ ៖ backoff របស់ SDK ឡើងដល់នាទី ➜ watchdog ត្រូវបន្តវដ្តតាមជំហានចុងក្រោយ ➜
+//     ភ្ជាប់វិញក្នុង (ជំហានចុងក្រោយ + handshake) ក្រោយ server ត្រឡប់ (A649)
+ok('ស្រង់ RECONNECT_WATCHDOG_STEPS_MS ពី App បាន', Array.isArray(WATCHDOG_STEPS) && WATCHDOG_STEPS.length > 0, WATCHDOG_STEPS);
+results.filter((r) => r.sc.longOutage).forEach(({ sc, newR }) => {
+    const bound = sc.serverUpAt + (WATCHDOG_STEPS ? WATCHDOG_STEPS[WATCHDOG_STEPS.length - 1] : 0) + sc.handshakeMs + 1000;
+    ok('server ដាច់វែង ➜ watchdog នៅវដ្ត ➜ ភ្ជាប់វិញមុន ' + bound + ' ms ៖ ' + sc.name,
+        !!WATCHDOG_STEPS && newR.connectedAt !== null && newR.connectedAt <= bound, { connectedAt: newR.connectedAt, bound });
 });
 
 // ៤. ⛔ `offline` ➜ `online` ត្រូវចាប់ផ្តើមជណ្តើរ **ពីជំហានដំបូង** — handler `offline` ក្នុង `setupConnectionRecovery()` ពិត

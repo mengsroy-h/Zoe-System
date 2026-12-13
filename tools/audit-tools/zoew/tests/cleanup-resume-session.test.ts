@@ -482,10 +482,12 @@ describe('resume ការសម្អាតដែលត្រូវរំខា
 
     it('២. stage moved (ធុងសំរាមមានក្នុង A) ៖ ប្តូរទៅហាង B ក្រោយជំហាន ledger ខែ ➜ ជំហានថ្ងៃ · flip មិនសរសេរក្នុង B', async () => {
         await install('moved', true);
-        switchOnce((i) => i.kind === 'tx' && i.path === MONTHLY);
+        switchOnce((i) => i.kind === 'tx' && i.path === MONTHLY && !!(getAt(MONTHLY + '/' + MONTH + '/ded/' + ID)));
         await resumeCleanupJournalEntry(ID);
         await new Promise((resolve) => setTimeout(resolve, 50));
-        expect(writesTo(DB_A)).toEqual([MONTHLY]);
+        expect(writesTo(DB_A).filter((p) => p === MONTHLY)).toEqual([MONTHLY, MONTHLY]);
+        expect(getAt(MONTHLY + '/' + MONTH + '/ded/' + ID)).toBeTruthy();
+        expect(getAt(DAILY + '/' + DAY + '/ded/' + ID)).toBeNull();
         expect(writesTo(DB_B)).toEqual([]);
     }, 20000);
 

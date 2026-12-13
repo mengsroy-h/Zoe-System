@@ -14,7 +14,7 @@ import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY
 import { getFormattedDate } from '../core/timezone';
 import { settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, stampTrashPolicy, stripHistoryOnlyMarkers } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedMarksFor, collectedRetentionCutoffKey, collectedSettleHeld, markCollectedRevenue, reconcileCollectedHistory, runAutomaticCollectedCleanup } from './collected';
-import { commitLedgerEventStep, ledgerDedOf, ledgerEventToken, ledgerMonthTrimmed, ledgerRecordTokens } from './ledger';
+import { commitLedgerEventStep, ledgerDedOf, ledgerEventToken, ledgerMonthTrimmed, ledgerOpRing, ledgerRecordTokens } from './ledger';
 import { capturePickupContext, pickupContextIsCurrent, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey, pickupCopyMarks, resumePickupIntents } from './pickup';
 import { flushPendingRegistryReleases } from './registry';
 import { releaseStaleClearHistoryClaim } from '../features/clear-history';
@@ -370,16 +370,44 @@ export function cleanupEventAmounts(rev) {
     };
 }
 
+function cleanupLedgerUnanchored(record) {
+    return !!record && typeof record === 'object' && !ledgerRecordTokens(record).length;
+}
+
+async function anchorCleanupLedger(api, anchorDb, daily, scanDate, current) {
+    const ymKey = String(scanDate).substring(0, 7);
+    const anchor = 'op_a' + crypto.randomUUID().replace(/-/g, '');
+    const ref = api.ref(anchorDb, daily ? `zoew_daily_revenue_cod_dod/${scanDate}` : 'zoew_monthly_revenue_cod_dod');
+    try {
+        await dbOp(api.runTransaction(ref, (latest) => {
+            if (!current()) return undefined;
+            if (daily) return cleanupLedgerUnanchored(latest) ? { ...latest, op: anchor, ops: ledgerOpRing(latest, anchor) } : undefined;
+            const months = latest && typeof latest === 'object' ? latest : null;
+            if (!months || ledgerMonthTrimmed(months, ymKey) || !cleanupLedgerUnanchored(months[ymKey])) return undefined;
+            return { ...months, [ymKey]: { ...months[ymKey], op: anchor, ops: ledgerOpRing(months[ymKey], anchor) } };
+        }));
+    } catch (e) {}
+}
+
 export async function cleanupLedgerPrior(scanDate) {
     const priorDb = firebaseState.db;
     const priorGeneration = firebaseState.authGeneration;
     const priorScope = shopScope();
     const api = firebaseState.fb;
-    const records = await Promise.all([
+    const current = () => firebaseState.db === priorDb && firebaseState.authGeneration === priorGeneration && shopScope() === priorScope;
+    const read = () => Promise.all([
         readRestoreServerNode(api, priorDb, `zoew_daily_revenue_cod_dod/${scanDate}`),
         readRestoreServerNode(api, priorDb, `zoew_monthly_revenue_cod_dod/${String(scanDate).substring(0, 7)}`)
     ]);
-    if (firebaseState.db !== priorDb || firebaseState.authGeneration !== priorGeneration || shopScope() !== priorScope) throw new Error('CLEANUP_SESSION_CHANGED');
+    let records = await read();
+    if (!current()) throw new Error('CLEANUP_SESSION_CHANGED');
+    const anchors = [0, 1].filter(index => cleanupLedgerUnanchored(records[index]));
+    if (anchors.length) {
+        await Promise.all(anchors.map(index => anchorCleanupLedger(api, priorDb, index === 0, scanDate, current)));
+        if (!current()) throw new Error('CLEANUP_SESSION_CHANGED');
+        records = await read();
+        if (!current()) throw new Error('CLEANUP_SESSION_CHANGED');
+    }
     return { d: ledgerRecordTokens(records[0]), m: ledgerRecordTokens(records[1]) };
 }
 

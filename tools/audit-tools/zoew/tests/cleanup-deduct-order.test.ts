@@ -360,9 +360,14 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
     it('1. ledger មិនទាន់ឆ្លើយ · restore គ្មាន receipt ត្រូវរង់ចាំ · bucket ចាស់គ្មាន witness រក្សា journal និងមិនប៉ះប្រាក់', async () => {
         seed([returnedItem()]);
         let release = () => {};
-        lab.hook = ({ path, prior }) => ledgerPath(path) ? new Promise((resolve) => {
-            release = () => resolve({ committed: false, snapshot: snap(makeRef(path), prior) });
-        }) : undefined;
+        lab.hook = ({ path, prior, proposed }) => {
+            if (!ledgerPath(path)) return undefined;
+            const record = path === MONTHLY ? proposed && proposed[MONTH] : proposed;
+            if (!(record && record.ded && record.ded[ID])) return Promise.reject(Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' }));
+            return new Promise((resolve) => {
+                release = () => resolve({ committed: false, snapshot: snap(makeRef(path), prior) });
+            });
+        };
         const pending = claimAndCleanupItem(ID, 'abandon');
         await flush();
         expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(false);
@@ -674,6 +679,60 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         await flush();
         expect(ledger().codDollar).toBe(100);
         expect(moneyCaptures().map(([err]: any[]) => err.message)).toEqual(['Automatic cleanup revenue awaits confirmation']);
+    }, 20000);
+
+    const stopBeforeDailyDebit = (refuseAnchor: boolean) => {
+        lab.hook = ({ path, proposed }) => {
+            if (!ledgerPath(path)) return undefined;
+            const record = path === MONTHLY ? proposed && proposed[MONTH] : proposed;
+            const debit = !!(record && record.ded && record.ded[ID]);
+            if ((!debit && refuseAnchor) || (debit && path === DAILY + '/' + DAY)) return Promise.reject(Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' }));
+            return undefined;
+        };
+    };
+
+    it('17. A606 ៖ ការកាត់ keyed ដំបូងលើថ្ងៃ និងខែគ្មាន ring ដាច់ក្រោយជំហានខែ ➜ resume កាត់ថ្ងៃម្ដង (anchor មុនចាប់ prior)', async () => {
+        seed([returnedItem()]);
+        expect(ledger().ops).toBeUndefined();
+        expect(month().ops).toBeUndefined();
+        stopBeforeDailyDebit(false);
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        expect(month().codDollar).toBe(90);
+        expect(ledger().codDollar).toBe(100);
+        expect(journalStage()).toBe('ledger');
+        const prior = readCleanupJournal()[0].prior;
+        expect(prior.d.length).toBeGreaterThan(0);
+        expect(prior.m.length).toBeGreaterThan(0);
+        lab.hook = null;
+        await resumeCleanupJournalEntry(ID);
+        await flush();
+        expect(ledger().codDollar).toBe(90);
+        expect(ledger().totalCount).toBe(9);
+        expect(month().codDollar).toBe(90);
+        expect(ledger().ded[ID]).toMatchObject({ cod: 10, count: 1 });
+        expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(true);
+        expect(readCleanupJournal()).toEqual([]);
+        await resumeCleanupJournalEntry(ID);
+        expect(ledger().codDollar).toBe(90);
+        expect(month().codDollar).toBe(90);
+    }, 20000);
+
+    it('18. control A606 ៖ anchor ត្រូវបដិសេធ ➜ prior ទទេ ➜ resume នៅ HOLD មិនកាត់ថ្ងៃ (unknown នៅតែការពារ)', async () => {
+        seed([returnedItem()]);
+        stopBeforeDailyDebit(true);
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        expect(month().codDollar).toBe(90);
+        expect(ledger().codDollar).toBe(100);
+        expect(readCleanupJournal()[0].prior).toEqual({ d: [], m: [] });
+        lab.hook = null;
+        await resumeCleanupJournalEntry(ID);
+        await flush();
+        expect(ledger().codDollar).toBe(100);
+        expect(month().codDollar).toBe(90);
+        expect(readCleanupJournal()).toHaveLength(1);
+        expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(false);
     }, 20000);
 });
 

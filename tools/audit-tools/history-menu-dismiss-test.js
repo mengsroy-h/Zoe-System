@@ -311,7 +311,7 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
             }
             return false;
         }, selector);
-        // การរមូរដាក់ (chrome-autohide លាក់របា ➜ padding តារាងប្តូរ) ត្រូវស្ងប់មុនចុច ➜ មិនមែន momentum ដែលរំកិលប៊ូតុង
+        // ការរមូរដាក់ (chrome-autohide លាក់របា ➜ padding តារាងប្តូរ) ត្រូវស្ងប់មុនចុច ➜ មិនមែន momentum ដែលរំកិលប៊ូតុង
         if (scrolled) await page.waitForTimeout(900);
         const setup = await page.evaluate(({ selector, scrolled }) => {
             const all = Array.from(document.querySelectorAll(selector));

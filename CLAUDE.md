@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.261` (`zoew-v525`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.262` (`zoew-v526`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -1026,19 +1026,22 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   read as a ≥ `SHOW_AFTER` move the other way and showed the bar again after a swipe that hid it (Android never leaves the
   range). Guard: `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx`.
 - ⛔ The direction is the **finger's** (Apple `hidesBarsOnSwipe`: an upward swipe hides, a downward swipe shows): touchmove
-  `clientY` sets the direction after `FINGER_DIRECTION_SLOP_PX`, wheel `deltaY` sets it too, keys and mouse clear it · while a
-  touch lasts or ≤ `CHROME_SCROLL_INTENT_MS` after, a scroll delta against that direction is not counted (on iOS the history
-  card's expand puts `#appPages` back to 0 from code at touchend, and the old handler read it as the user scrolling to the top
-  and showed the bar after a swipe up) · every scroller that scrolled in a frame is counted, each against its own last position
+  `clientY` sets the direction after `FINGER_DIRECTION_SLOP_PX`, wheel `deltaY` sets it too, keys and mouse clear it · each
+  scroller's delta goes through `trackedDelta()` on Android and iOS alike: while the finger is down a delta against that
+  direction is not counted, and momentum after the lift counts even when the finger hooked back as it lifted (owner: «scroll
+  ដល់ចុងក្រោយក៏នៅតែមិនលាក់» · «កែ Android flick ដូច iPhone») · a position the app wrote (`setElementScrollTop()` ➜
+  `takeScriptScrollTop()`) becomes the new baseline ⛔ never user scrolling (the history card's expand writes `#appPages`
+  0 at touchend after a swipe up; the old handler read it as scrolling to the top and showed the bar) · one exception, on
+  Android only: an app write that moves a scroller up into the top zone (a filter or search sends the list back to the top)
+  still shows the bar unless the finger moved up within `CHROME_SCROLL_INTENT_MS` (`fingerMovedUp()`: that expand) · on iOS
+  it stays neutral (a touch may carry no `clientY`) ·
+  a negative step that lands at the end of a scroller whose `scrollHeight` shrank is a clamp (the padding drop), not a
+  scroll · every scroller that scrolled in a frame is counted, each against its own last position
   (WeakMap) ⛔ never reset the travel when the scroller changes (two scrollers interleaving cancelled it) · a downward finger
   pull ≥ `SHOW_AFTER` on a scroller already at its top shows the bar with no scroll event (each ancestor's live `scrollTop`
-  up to `body` decides ⛔ never a remembered position: a stale one blocked the pull after a resize) · iOS Home Screen
-  (`chromeTracksScroll()`, decided from `navigator.standalone`): each scroller's delta (`trackedDelta()`) ignores a negative
-  step that lands at the end of a scroller whose `scrollHeight` shrank (the padding drop clamps `scrollTop` back; owner: «scroll
-  ដល់ចុងក្រោយក៏នៅតែមិនលាក់»), takes a position the app wrote (`setElementScrollTop()` ➜ `takeScriptScrollTop()`) as its new
-  baseline ⛔ never as user scrolling, and applies the finger-direction veto only while the finger is down (momentum after a
-  lift-off hook counts) ⛔ never `getComputedStyle` in the touch path (`layout-thrash`) · a
-  position the app wrote stays neutral even at the top (the history card's expand writes 0 after a swipe up); the bar is scroll-linked like Facebook (owner: «research … Facebook» · «Ok ធ្វើទៅ»): each counted
+  up to `body` decides ⛔ never a remembered position: a stale one blocked the pull after a resize) ⛔ never
+  `getComputedStyle` in the touch path (`layout-thrash`) · iOS Home Screen (`chromeTracksScroll()`, decided from
+  `navigator.standalone`): the bar is scroll-linked like Facebook (owner: «research … Facebook» · «Ok ធ្វើទៅ»): each counted
   delta moves `uiState.chromeTrackShift` (0..bar height ➜ body `chrome-tracking` + `--tabbar-shift`), the bar height hides,
   0 shows, a scroll pause of `CHROME_TRACK_SETTLE_MS` with no finger finishes in the last scroll direction (owner: «ជូនលាក់
   ជូនអត់» after a nearest-state snap; under `CHROME_TRACK_MIN_PX` returns to where it started), a touch with no touch event

@@ -317,15 +317,45 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         expect(uiState.chromeHidden).toBe(false);
     });
 
-    it('⛔ iOS ៖ អូសម្រាមដៃឡើង ➜ លាក់ · ក្រោយលើកម្រាមដៃ កម្មវិធីដាក់ scroller ខាងក្រៅទៅកំពូល (កាតប្រវត្តិពង្រីក) ➜ របានៅលាក់', async () => {
+    it('⛔ អូសម្រាមដៃឡើង ➜ លាក់ · ក្រោយលើកម្រាមដៃ កម្មវិធីដាក់ scroller ខាងក្រៅទៅកំពូល (កាតប្រវត្តិពង្រីក ៖ `setElementScrollTop`) ➜ របានៅលាក់', async () => {
         const outer = fakeScroller(pagesEl);
         await settle(outer, 200);
         await fingerDrag(outer, [260, 320, 380]);
         expect(uiState.chromeHidden).toBe(true);
         await wait(CHROME_FLIP_SETTLE_MS + 20);
-        await scrollTo(outer, 0);
+        setElementScrollTop(outer, 0);
+        outer.dispatchEvent(new Event('scroll'));
+        await wait(40);
         expect(uiState.chromeHidden).toBe(true);
         outer.remove();
+    });
+
+    it('⛔ Android ៖ របាលាក់ · ចុចតម្រង ➜ App ដាក់បញ្ជីទៅកំពូល (`setElementScrollTop` ដូច `HistoryTableBody`) ➜ បង្ហាញ', async () => {
+        // ផ្លូវពិតនៃការប្តូរតម្រង · ស្វែងរក ៖ `historyViewKey` ថ្មី ➜ `setElementScrollTop(tableResponsive, 0)` ឬ virtualizer `scrollToFn`
+        expect(chromeTracksScroll()).toBe(false);
+        await settleAt(1000);
+        await userDrag([1100, 1200]);
+        expect(uiState.chromeHidden).toBe(true);
+        await wait(CHROME_FLIP_SETTLE_MS + 20);
+        touchAt(list, 'touchstart', 300);
+        touchAt(list, 'touchend', null);
+        setElementScrollTop(list, 0);
+        list.dispatchEvent(new Event('scroll'));
+        await wait(40);
+        expect(uiState.chromeHidden).toBe(false);
+    });
+
+    it('⛔ Android ៖ flick ដែលម្រាមដៃរអិលត្រឡប់ពេលលើក (≥ FINGER_DIRECTION_SLOP_PX) ➜ momentum រមូរចុះបន្ត ➜ លាក់ (ដូច iPhone)', async () => {
+        expect(chromeTracksScroll()).toBe(false);
+        await settleAt(1000);
+        touchAt(list, 'touchstart', 600);
+        touchAt(list, 'touchmove', 592);
+        await scrollTo(list, 1008);
+        touchAt(list, 'touchmove', 600);
+        await scrollTo(list, 1000);
+        touchAt(list, 'touchend', null);
+        for (const top of [1100, 1200, 1300, 1400]) await scrollTo(list, top);
+        expect(uiState.chromeHidden).toBe(true);
     });
 
     it('⛔ iOS ៖ របាលាក់ · បញ្ជីនៅកំពូលរួច · ទាញម្រាមដៃចុះ ≥ SHOW_AFTER (គ្មាន scroll) ➜ លេច · បញ្ជីមិននៅកំពូល ➜ នៅលាក់', async () => {

@@ -212,8 +212,7 @@ export function setupChromeAutoHide() {
     const notePointerMove = (event) => { if (event.buttons && event.pointerType !== 'touch') noteOtherInput(); };
     const userIsScrolling = (now) => (fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS)
         && flipsSinceInput === 0 && now - flipAt >= CHROME_FLIP_SETTLE_MS;
-    const againstFinger = (delta, now) => fingerDir !== 0 && (fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS)
-        && (delta > 0 ? 1 : -1) !== fingerDir;
+    const fingerMovedUp = (now) => fingerDir > 0 && (fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS);
     const clearTrackTimer = () => {
         if (trackTimer !== null) clearTimeout(trackTimer);
         trackTimer = null;
@@ -280,11 +279,10 @@ export function setupChromeAutoHide() {
         flipsSinceInput++;
     });
 
-    const trackedDelta = (el, top, seen, now) => {
+    const trackedDelta = (el, top, seen, scripted, now) => {
         const height = el.scrollHeight;
         const seenHeight = lastHeights.get(el);
         lastHeights.set(el, height);
-        const scripted = takeScriptScrollTop(el);
         if (seen === undefined) return 0;
         const max = Math.max(0, height - el.clientHeight);
         const delta = top - (scripted === undefined ? seen : Math.min(Math.max(scripted, 0), max));
@@ -300,16 +298,13 @@ export function setupChromeAutoHide() {
         const top = scrollTopInRange(el);
         const seen = lastTops.get(el);
         lastTops.set(el, top);
-        if (chromeTracksScroll()) {
-            const tracked = trackedDelta(el, top, seen, now);
-            if (tracked) trackScroller(el, top, tracked, now);
-            return;
-        }
-        if (seen === undefined) return;
-        const delta = top - seen;
+        const scripted = takeScriptScrollTop(el);
+        const delta = trackedDelta(el, top, seen, scripted, now);
+        if (chromeTracksScroll()) { if (delta) trackScroller(el, top, delta, now); return; }
+        const scriptedToTop = scripted !== undefined && seen !== undefined && top < seen && !fingerMovedUp(now);
+        if (top <= TOP_ZONE && (delta < 0 || scriptedToTop)) { travel = 0; showAppChrome(); return; }
         if (!delta) return;
-        if (againstFinger(delta, now)) return;
-        if (top <= TOP_ZONE) { travel = 0; if (delta < 0) showAppChrome(); return; }
+        if (top <= TOP_ZONE) { travel = 0; return; }
         if (!userIsScrolling(now)) { travel = 0; return; }
         const step = Math.max(-MAX_STEP, Math.min(MAX_STEP, delta));
         if (step > 0) {

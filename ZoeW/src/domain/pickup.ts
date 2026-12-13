@@ -769,7 +769,7 @@ function pickupReopenRowDeleted(entry, historyItems, trashItems) {
         if (matches.length !== 1 || !trashItems.includes(matches[0].item)) return false;
         const { item, barcode } = matches[0];
         holders.add(item);
-        return item.trashReason === 'delete' && item.scanDate === entry.date && !item.clearClaim && !itemHasRestoreMarkers(item) && !rowOperationActive(item)
+        return ['delete', 'remove', 'returned', 'pickup'].includes(item.trashReason) && item.scanDate === entry.date && !item.clearClaim && !itemHasRestoreMarkers(item) && !rowOperationActive(item)
             && barcode.trashClaim === undefined && barcode.trashClaimAt === undefined && pickupCloseBasisSame(pickupCloseBasis(item, barcode), target);
     }) || holders.size !== 1) return false;
     const [holder] = [...holders] as any[];

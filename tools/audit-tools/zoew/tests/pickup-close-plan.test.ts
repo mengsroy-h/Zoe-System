@@ -970,9 +970,9 @@ it.each([[true], [false]])('A565 ៖ whole close ដាច់ក្រោយ cra
     expect(clone({ history: tree[HISTORY], pickup: tree[PICKUP], money: tree.zoew_daily_revenue_cod_dod, registry: tree.zoew_barcode_registry })).toEqual(before);
 });
 
-function moveTargetToDeleteTrash(mutate?: (barcode: any) => void) {
+function moveTargetToDeleteTrash(mutate?: (barcode: any) => void, reason = 'delete') {
     const row = clone(tree[HISTORY].target); delete tree[HISTORY].target;
-    const copy = { ...row, id: 'target_del', isFromDeletion: true, trashReason: 'delete', deletedAt: NOW - 1000, trashGeneration: 1,
+    const copy = { ...row, id: 'target_del', isFromDeletion: true, trashReason: reason, deletedAt: NOW - 1000, trashGeneration: 1,
         barcodes: row.barcodes.map((barcode: any) => ({ ...barcode, isFromDeletion: true })) };
     if (mutate) mutate(copy.barcodes[0]);
     tree.zoew_recently_deleted_cod_dod = { target_del: copy };
@@ -995,6 +995,25 @@ it.each([['closedAt', (b: any) => { b.closedAt = NOW - 5000; }], ['reopened', (b
     ['claim', (b: any) => { b.trashClaim = 'x'; }], ['restored', (b: any) => { b.restoredAt = NOW - 2000; }]])('reopen offline ➜ copy ធុងសំរាមខុស basis (%s) ➜ HOLD មិនចូលនិវត្តន៍ (A648 control)', async (_kind, mutate) => {
     await offlineClose('whole', true);
     moveTargetToDeleteTrash(mutate as any);
+    const before = clone(tree);
+    await resumePickupIntents();
+    expect(readPickupJournal()).toHaveLength(1); expect(readPickupJournal()[0].hold).toBe('recovery-pending');
+    expect(tree).toEqual(before);
+});
+
+it.each([['remove'], ['returned'], ['pickup']])('reopen offline ខណៈឧបករណ៍ផ្សេងផ្លាស់ជួរទៅធុងសំរាម (%s) ➜ copy កាន់ basis ដើម ➜ journal ចូលនិវត្តន៍ · ទិន្នន័យមិនប៉ះ (A656)', async (reason) => {
+    await offlineClose('whole', true);
+    moveTargetToDeleteTrash(undefined, reason);
+    const before = clone(tree);
+    await resumePickupIntents();
+    expect(readPickupJournal()).toEqual([]);
+    expect(tree).toEqual(before);
+    const final = clone(tree); await resumePickupIntents(); expect(tree).toEqual(final);
+});
+
+it('reopen offline ➜ copy ធុងសំរាមមូលហេតុមិនស្គាល់ ➜ HOLD មិនចូលនិវត្តន៍ (A656 control)', async () => {
+    await offlineClose('whole', true);
+    moveTargetToDeleteTrash(undefined, 'unknown');
     const before = clone(tree);
     await resumePickupIntents();
     expect(readPickupJournal()).toHaveLength(1); expect(readPickupJournal()[0].hold).toBe('recovery-pending');

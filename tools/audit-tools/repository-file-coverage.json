@@ -5825,6 +5825,9 @@
     "supabase/migrations/20261204100000_zoe_pickup_cleanup_row_stamp.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20261213130346_zoe_rules.sql": {
+      "policy": "supabase-db"
+    },
     "tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts": {
       "policy": "zoew-self-verification"
     },

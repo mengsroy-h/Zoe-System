@@ -141,8 +141,8 @@ function seedItem(id: string, codes: string[], closed: string[]) {
     }
 }
 function seedRevenue() {
-    setPath('zoew_daily_revenue_cod_dod/' + DAY, { codDollar: 100, dodDollar: 10, totalCount: 10 });
-    setPath('zoew_monthly_revenue_cod_dod/' + DAY.substring(0, 7), { codDollar: 100, dodDollar: 10, totalCount: 10 });
+    setPath('zoew_daily_revenue_cod_dod/' + DAY, { codDollar: 100, dodDollar: 10, totalCount: 10, op: 'op_seed_scan_d', ops: { op_seed_scan_d: 1 } });
+    setPath('zoew_monthly_revenue_cod_dod/' + DAY.substring(0, 7), { codDollar: 100, dodDollar: 10, totalCount: 10, op: 'op_seed_scan_m', ops: { op_seed_scan_m: 1 } });
 }
 function loadViewsFromServer() {
     const hist = getPath(HISTORY) || {};

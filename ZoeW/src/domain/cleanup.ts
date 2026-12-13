@@ -14,7 +14,7 @@ import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY
 import { getFormattedDate } from '../core/timezone';
 import { settleRowCloseState, stripTrashClaim, barcodeAbandonIsRipe, barcodeCloseIsRipe, barcodeReturnCounts, barcodeSignBasis, itemAbandonRipeAt, barcodeEntriesOf, ensureBarcodeArrayForItem, itemHasRestoreMarkers, normalizeBarcodesOf, parseTimestampFromId, stampTrashPolicy, stripHistoryOnlyMarkers } from './barcode';
 import { collectedDayOfStamp, collectedMarkValueOf, collectedMarksFor, collectedRetentionCutoffKey, collectedSettleHeld, markCollectedRevenue, reconcileCollectedHistory, runAutomaticCollectedCleanup } from './collected';
-import { commitLedgerEventStep, ledgerDedOf, ledgerEventToken, ledgerMonthTrimmed, ledgerOpRing, ledgerRecordTokens } from './ledger';
+import { commitLedgerEventStep, ledgerDedOf, ledgerEventToken, ledgerMonthTrimmed, ledgerOpRing, ledgerRecordTokens, ledgerTokenSeen } from './ledger';
 import { capturePickupContext, pickupContextIsCurrent, commitPickupMarks, getPickupPhoneKey, pickupBarcodeKey, pickupCopyMarks, resumePickupIntents } from './pickup';
 import { flushPendingRegistryReleases } from './registry';
 import { releaseStaleClearHistoryClaim } from '../features/clear-history';
@@ -378,14 +378,20 @@ async function anchorCleanupLedger(api, anchorDb, daily, scanDate, current) {
     const ymKey = String(scanDate).substring(0, 7);
     const anchor = 'op_a' + crypto.randomUUID().replace(/-/g, '');
     const ref = api.ref(anchorDb, daily ? `zoew_daily_revenue_cod_dod/${scanDate}` : 'zoew_monthly_revenue_cod_dod');
+    const update = (latest) => {
+        if (!current()) return undefined;
+        if (daily) return cleanupLedgerUnanchored(latest) ? { ...latest, op: anchor, ops: ledgerOpRing(latest, anchor) } : undefined;
+        const months = latest && typeof latest === 'object' ? latest : null;
+        if (!months || ledgerMonthTrimmed(months, ymKey) || !cleanupLedgerUnanchored(months[ymKey])) return undefined;
+        return { ...months, [ymKey]: { ...months[ymKey], op: anchor, ops: ledgerOpRing(months[ymKey], anchor) } };
+    };
+    update.txOutcomeWitness = (server) => {
+        const record = daily ? server : server && typeof server === 'object' ? server[ymKey] : null;
+        if (!record || typeof record !== 'object') return null;
+        return ledgerTokenSeen(record, anchor) ? 'applied' : 'not-applied';
+    };
     try {
-        await dbOp(api.runTransaction(ref, (latest) => {
-            if (!current()) return undefined;
-            if (daily) return cleanupLedgerUnanchored(latest) ? { ...latest, op: anchor, ops: ledgerOpRing(latest, anchor) } : undefined;
-            const months = latest && typeof latest === 'object' ? latest : null;
-            if (!months || ledgerMonthTrimmed(months, ymKey) || !cleanupLedgerUnanchored(months[ymKey])) return undefined;
-            return { ...months, [ymKey]: { ...months[ymKey], op: anchor, ops: ledgerOpRing(months[ymKey], anchor) } };
-        }));
+        await dbOp(api.runTransaction(ref, update));
     } catch (e) {}
 }
 

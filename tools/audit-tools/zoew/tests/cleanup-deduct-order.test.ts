@@ -29,7 +29,8 @@ const lab = {
     store: {} as Record<string, any>,
     tx: [] as { path: string; prior: any; proposed: any }[],
     hook: null as TxHook | null,
-    beforeTx: null as ((path: string) => void) | null
+    beforeTx: null as ((path: string) => void) | null,
+    updaters: [] as { path: string; updater: any; proposed: any }[]
 };
 
 function clone<T>(value: T): T {
@@ -98,6 +99,7 @@ function makeFb() {
             const prior = getAt(ref.path);
             const proposed = updater(clone(prior));
             lab.tx.push({ path: ref.path, prior: clone(prior), proposed: clone(proposed) });
+            lab.updaters.push({ path: ref.path, updater, proposed: clone(proposed) });
             if (proposed === undefined) return { committed: false, snapshot: snap(ref, prior) };
             const apply = () => setAt(ref.path, proposed);
             if (lab.hook) {
@@ -209,6 +211,7 @@ async function interruptedCleanupRestored(stage: 'flip' | 'ledger' | 'collected'
 beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(cleanupServerRead(getAt)));
     lab.tx = [];
+    lab.updaters = [];
     lab.hook = null;
     lab.beforeTx = null;
     uiState.toasts = [];
@@ -733,6 +736,27 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         expect(month().codDollar).toBe(90);
         expect(readCleanupJournal()).toHaveLength(1);
         expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(false);
+    }, 20000);
+
+    it('19. A651 ៖ anchor ថ្ងៃ និងខែ មាន txOutcomeWitness ➜ ដាច់ពេលសរសេរ មិនទុកលទ្ធផល unknown', async () => {
+        seed([returnedItem()]);
+        stopBeforeDailyDebit(false);
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        const anchorOf = (value: any) => [value, value && value[MONTH]].map((record: any) => record && typeof record.op === 'string' && record.op.startsWith('op_a') ? record.op : null).find(Boolean);
+        const anchors = lab.updaters.filter((entry) => entry.proposed !== undefined && anchorOf(entry.proposed));
+        expect(anchors.map((entry) => entry.path).sort()).toEqual([DAILY + '/' + DAY, MONTHLY].sort());
+        for (const entry of anchors) {
+            const token = anchorOf(entry.proposed);
+            const daily = entry.path !== MONTHLY;
+            const wrap = (record: any) => (daily ? record : { [MONTH]: record });
+            const bare = { codDollar: 100, dodDollar: 0, totalCount: 10 };
+            expect(typeof entry.updater.txOutcomeWitness).toBe('function');
+            expect(entry.updater.txOutcomeWitness(wrap({ ...bare, op: 'op_later_write', ops: { [token]: 1, op_later_write: 2 } }), wrap(bare))).toBe('applied');
+            expect(entry.updater.txOutcomeWitness(wrap(bare), wrap(bare))).toBe('not-applied');
+            expect(entry.updater.txOutcomeWitness(wrap({ ...bare, op: 'op_other_anchor', ops: { op_other_anchor: 1 } }), wrap(bare))).toBe('not-applied');
+            expect(entry.updater.txOutcomeWitness(daily ? null : {}, wrap(bare))).toBeNull();
+        }
     }, 20000);
 });
 

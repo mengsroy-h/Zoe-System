@@ -300,15 +300,22 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
         await page.waitForFunction(() => window.uiState.dataPanelSearchFocus === true);
         await page.setViewportSize({ width: 393, height: 420 });
         await page.waitForTimeout(800);
+        const scrolledTo = !scrolled ? null : await page.evaluate((selector) => {
+            const first = document.querySelector(selector);
+            for (let el = first && first.parentElement; el && el !== document.body; el = el.parentElement) {
+                if (el.scrollHeight > el.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
+                    el.scrollTop = el.scrollHeight;
+                    el.setAttribute('data-kb-scroller', '1');
+                    return true;
+                }
+            }
+            return false;
+        }, selector);
+        // การរមូរដាក់ (chrome-autohide លាក់របា ➜ padding តារាងប្តូរ) ត្រូវស្ងប់មុនចុច ➜ មិនមែន momentum ដែលរំកិលប៊ូតុង
+        if (scrolled) await page.waitForTimeout(900);
         const setup = await page.evaluate(({ selector, scrolled }) => {
             const all = Array.from(document.querySelectorAll(selector));
-            let scroller = null;
-            if (scrolled && all[0]) {
-                for (let el = all[0].parentElement; el && el !== document.body; el = el.parentElement) {
-                    if (el.scrollHeight > el.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) { scroller = el; break; }
-                }
-                if (scroller) scroller.scrollTop = scroller.scrollHeight;
-            }
+            const scroller = scrolled ? document.querySelector('[data-kb-scroller]') : null;
             const vh = window.innerHeight;
             const shown = all.filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top > 60 && r.bottom < vh - 20; });
             const btn = scrolled ? shown[shown.length - 1] : shown[0];
@@ -318,7 +325,7 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
         }, { selector, scrolled });
         check(!!setup, kind + ': លក្ខខណ្ឌ ៖ ប៊ូតុងនៅក្នុងអេក្រង់ពេល keyboard បើក');
         if (!setup) { await context.close(); continue; }
-        if (scrolled) check(!!setup.scroller && setup.scrollTop > 0, kind + ': លក្ខខណ្ឌ ៖ ធាតុដែលផ្ទុកប៊ូតុងរមូរដល់ចុង', JSON.stringify(setup));
+        if (scrolled) check(scrolledTo === true && !!setup.scroller && setup.scrollTop > 0, kind + ': លក្ខខណ្ឌ ៖ ធាតុដែលផ្ទុកប៊ូតុងរមូរដល់ចុង', JSON.stringify(setup));
         await settle(page);
         await page.evaluate(() => {
             const btn = document.querySelector('[data-kb-target]');
@@ -327,11 +334,15 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
                 const t = e.target;
                 if (t && t.nodeType === 1 && t.contains(btn)) window.__kbClamp.push(String(t.className || t.id || t.tagName));
             }, { capture: true, passive: true });
+            document.addEventListener('pointerdown', (e) => { window.__kbTapHit = btn.contains(e.target); }, { capture: true, passive: true });
         });
+        await page.waitForTimeout(300);
+        const still = await page.evaluate(() => { const n = window.__kbClamp.length; window.__kbClamp = []; return n; });
+        check(still === 0, kind + ': លក្ខខណ្ឌ ៖ គ្មាន scroll ពេលចុច (ប៊ូតុងនៅស្ងៀម)', 'scroll=' + still);
         const box = await page.locator('[data-kb-target]').boundingBox();
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
         await page.waitForTimeout(60);
-        const opened = await page.evaluate(() => window.uiState.moreMenuOpen);
+        const opened = await page.evaluate(() => ({ open: window.uiState.moreMenuOpen, hit: window.__kbTapHit, scroll: window.__kbClamp.slice() }));
         await page.setViewportSize({ width: 393, height: 760 });
         await page.waitForTimeout(1600);
         const end = await page.evaluate(() => {
@@ -345,7 +356,7 @@ async function checkMenuSurvivesKeyboardClose(browser, origin) {
             return { open: !!window.uiState.moreMenuOpen && menu.classList.contains('show'), off: Math.round(Math.min(below, above)),
                 innerHeight: window.innerHeight, search: window.uiState.dataPanelSearchFocus, clamp: window.__kbClamp };
         });
-        check(opened, kind + ': លក្ខខណ្ឌ ៖ ចុចប៊ូតុង ➜ ម៉ឺនុយបើក');
+        check(opened.open && opened.hit, kind + ': លក្ខខណ្ឌ ៖ ចុចប៊ូតុង ➜ ម៉ឺនុយបើក', JSON.stringify(opened));
         check(end.innerHeight === 760 && end.search === false, kind + ': លក្ខខណ្ឌ ៖ keyboard បិទ (innerHeight 420 ➜ 760) ហើយប្រអប់ស្វែងរកទាញចុះ', JSON.stringify(end));
         if (scrolled) console.log('  info  ' + kind + ' ៖ scroll គ្មាន input លើធាតុដែលផ្ទុកប៊ូតុង ៖ ' + JSON.stringify(end.clamp));
         check(end.open && end.off <= 1, kind + ': ⛔ keyboard បិទ ➜ ម៉ឺនុយនៅបើក ហើយជាប់ប៊ូតុង (ក្រោម ឬលើ 4px)', JSON.stringify(end));

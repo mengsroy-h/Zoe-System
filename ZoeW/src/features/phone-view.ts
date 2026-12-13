@@ -6,7 +6,7 @@ import { hapticScan } from '../platform/haptics';
 import { playBeep } from '../services/history-write';
 import { attemptAutoLookup, type LookupSink } from './auto-lookup';
 import { isPinFlowPending } from './config';
-import { autoPrintPhoneLabel } from './label-printer';
+import { autoPrintPhoneLabel, resetLabelPrinterSession } from './label-printer';
 import { requestPinBeforeConfig } from './pin';
 import { scanQueueActive, scanQueueState } from './scan-queue';
 
@@ -215,4 +215,5 @@ export function showScannedPhone(raw): boolean {
 export function resetPhoneView() {
     phoneViewPinPending = null;
     viewState.phoneViewRecent = [];
+    resetLabelPrinterSession();
 }

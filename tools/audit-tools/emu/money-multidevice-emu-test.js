@@ -39,6 +39,10 @@ const OPS = parseInt(process.env.MONEYMD_OPS || '12', 10);
 const RUN0 = parseInt(process.env.MONEYMD_RUN0 || '0', 10);
 const DEVICES = Math.max(2, Math.min(5, parseInt(process.env.MONEYMD_DEVICES || '3', 10) || 3));
 const DEBUG = process.env.MONEYMD_DEBUG === '1';
+// A625 ករណី ខ ៖ seed ដែលធ្លាក់ពីមុន រត់ជាប់ក្នុង CI លំនាំដើម (journal ស្តារ protocol ៣ ជាប់ `recovery-pending`)។
+// កំណត់ MONEYMD_RUN0 ឬ MONEYMD_RUNS ដោយដៃ ➜ រត់តែជួរដែលស្នើ។
+const REGRESSION = process.env.MONEYMD_RUN0 === undefined && process.env.MONEYMD_RUNS === undefined ? [{ run: 31, ops: 16 }] : [];
+const PLAN = Array.from({ length: RUNS }, (_, k) => ({ run: RUN0 + k, ops: OPS })).concat(REGRESSION.filter((extra) => extra.run < RUN0 || extra.run >= RUN0 + RUNS));
 const ONLINE_TEXT = 'ភ្ជាប់ Server រួចរាល់';
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json',
     '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
@@ -194,7 +198,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
     };
 
     const OPNAMES = ['scan', 'closeOrder', 'closeBarcode', 'removeBarcode', 'deleteItem', 'restore', 'editPrice', 'sweep', 'closeBarcode', 'removeBarcode', 'restore', 'zreturn'];
-    for (let run = RUN0; run < RUN0 + RUNS; run++) {
+    for (const { run, ops } of PLAN) {
         const NS = emuNamespace('demo-zoe-moneymd');
         const owner = (p, method, body) => fetch('http://127.0.0.1:' + EMU_PORT + '/' + p + '?ns=' + NS, {
             method: method || 'GET', headers: { Authorization: 'Bearer owner' }, body: body === undefined ? undefined : JSON.stringify(body)
@@ -230,7 +234,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
         try {
             for (const dev of devices) { if (!(await dev.login())) { broke = 'ប្រអប់ចូលមិនលេច (' + dev.name + ')'; break; } }
             if (!broke) for (const dev of devices) { if ((await dev.waitOnline(30000, 5)) < 0) { broke = 'ឧបករណ៍ ' + dev.name + ' មិនដល់ «' + ONLINE_TEXT + '» + ប្រវត្តិ ៥ ជួរ ៖ ' + JSON.stringify(await dev.state()); break; } }
-            if (!broke && run === RUN0) {
+            if (!broke && run === PLAN[0].run) {
                 const code = 'HISTV2_' + run;
                 const birth = now - 9 * 24 * 3600 * 1000;
                 const read = async () => (await (await owner('.json')).json()) || {};
@@ -265,7 +269,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
                 trail.push('historicalV2:admit>abandon>restore:' + code);
             }
             let expectation;
-            if (!broke && run === RUN0) for (const authMode of ['sheet', 'cookie', 'palm']) {
+            if (!broke && run === PLAN[0].run) for (const authMode of ['sheet', 'cookie', 'palm']) {
                 const result = await restoreFlows({ expectation, devices, read: async () => (await (await owner('.json')).json()) || {},
                 write: async (ops) => {
                     const patch = Object.fromEntries(ops.map((o) => [o.p.join('/'), o.v]));
@@ -273,7 +277,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
                 }, dateKey, monthKey, knownCodes, fixture: cookie, origin, site: '1', tag: 'firebase', backend: 'firebase', authMode });
                 expectation = result.expectation;
             }
-            for (let i = 0; i < OPS && !broke; i++) {
+            for (let i = 0; i < ops && !broke; i++) {
                 const plan = devices.map((dev) => {
                     const pick = r();
                     const wanted = i === 1 ? 'zreturn' : OPNAMES[Math.floor(r() * OPNAMES.length)];
@@ -396,13 +400,13 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
     await browser.close().catch(() => {});
     await new Promise((resolve) => staticServer.close(resolve));
     cookie.close();
-    check(runsDone === RUNS && brokenRuns === 0, 'អថេរលុយ · ស្ថិតិ · registry · barcode រក្សាបាន ក្នុង ' + runsDone + ' លំដាប់ × ' + OPS + ' ជុំ (ឧបករណ៍ ' + DEVICES + ' ស្របគ្នា · SDK ពិត · rules ពិត)', runFailures.join('\n'));
+    check(runsDone === PLAN.length && brokenRuns === 0, 'អថេរលុយ · ស្ថិតិ · registry · barcode រក្សាបាន ក្នុង ' + runsDone + ' លំដាប់ × ' + OPS + ' ជុំ (ឧបករណ៍ ' + DEVICES + ' ស្របគ្នា · SDK ពិត · rules ពិត)', runFailures.join('\n'));
     check(stuckDevices === 0, 'គ្មានឧបករណ៍ជាប់ (blocked · journal · pending) ក្រោយ offline/reload', stuckDevices);
     check(injections.offlineReload > 0 && injections.offlineOnline > 0, 'ជាន់អប្បបរមា ៖ ការចាក់ offline+reload (' + injections.offlineReload + ') និង offline+online (' + injections.offlineOnline + ') បានបាញ់ពិត', injections);
     check(injections.sweepRace > 0, 'ជាន់អប្បបរមា ៖ ការសម្អាតស្វ័យប្រវត្តិប្រជែងពីរឧបករណ៍បានបាញ់ពិត (' + injections.sweepRace + ')', injections);
-    check(OPS < 2 || injections.returnRace >= RUNS, 'ជាន់អប្បបរមា ៖ «ZTO ត្រឡប់» ប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើ barcode ដដែលបានបាញ់ពិត (' + injections.returnRace + ')', injections);
+    check(OPS < 2 || injections.returnRace >= PLAN.length, 'ជាន់អប្បបរមា ៖ «ZTO ត្រឡប់» ប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើ barcode ដដែលបានបាញ់ពិត (' + injections.returnRace + ')', injections);
     check(injections.concurrent > 0, 'ជាន់អប្បបរមា ៖ ប្រតិបត្តិការស្របគ្នាពីរឧបករណ៍បានបាញ់ពិត (' + injections.concurrent + ')', injections);
-    check(OPS < 3 || injections.restoreRace >= RUNS, 'ជាន់អប្បបរមា ៖ ការស្តារប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើកញ្ចប់ «ZTO ត្រឡប់» ស្តារបានពិតគ្រប់លំដាប់ (' + injections.restoreRace + '/' + RUNS + ') — គ្មានត្រារបៀបធុងសំរាមចាស់ពី flow មុនបិទការស្តារ', injections);
+    check(OPS < 3 || injections.restoreRace >= PLAN.length, 'ជាន់អប្បបរមា ៖ ការស្តារប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើកញ្ចប់ «ZTO ត្រឡប់» ស្តារបានពិតគ្រប់លំដាប់ (' + injections.restoreRace + '/' + PLAN.length + ') — គ្មានត្រារបៀបធុងសំរាមចាស់ពី flow មុនបិទការស្តារ', injections);
     console.log('\n' + (fail ? 'FAIL ' + fail + ' / ok ' + pass : 'PASS ' + pass + '/' + pass));
     process.exitCode = fail ? 1 : 0;
 })().catch((e) => { console.log('  FAIL  checker បោះកំហុស ៖ ' + (e && e.stack || e)); process.exitCode = 1; });

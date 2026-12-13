@@ -33,7 +33,9 @@ export function findPackageCountGaps(input: {
         if (!DAY_RE.test(day) || day < input.sinceDay || (input.untilDay && day > input.untilDay)) return;
         const scanned = parseParcelNumber(input.dailyRevenue[day] && input.dailyRevenue[day].totalCount);
         if (!Number.isFinite(scanned)) return;
-        const pickedRaw = input.dailyPickup && input.dailyPickup[day] ? parseParcelNumber(input.dailyPickup[day].packagesPickedUp) : 0;
+        const pickup = input.dailyPickup && input.dailyPickup[day];
+        if (pickup && Number.isSafeInteger(pickup.pickupResetEpoch) && pickup.pickupResetEpoch > 0) return;
+        const pickedRaw = pickup ? parseParcelNumber(pickup.packagesPickedUp) : 0;
         const picked = Number.isFinite(pickedRaw) ? pickedRaw : 0;
         const gap = scanned - picked - (open.get(day) || 0) - (kept.get(day) || 0);
         if (gap !== 0) gaps.push({ day, scanned, picked, open: open.get(day) || 0, kept: kept.get(day) || 0, gap });

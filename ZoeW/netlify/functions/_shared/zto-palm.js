@@ -457,6 +457,11 @@ async function sharedEntry(label, proxyKey, env, deps, canWait) {
     return read.ok ? read.value.entry : sharedSessions.get(label) || null;
 }
 
+function blobWriteConfirmed(result, options) {
+    if (!result || result.modified !== true) return false;
+    return !(options.onlyIfMatch || options.onlyIfNew) || (typeof result.etag === 'string' && result.etag !== '');
+}
+
 async function writeShared(label, data, store, proxyKey, env, condition) {
     const text = sealSession(data, proxyKey, env, sessionKey(env, SHARED_SEAL_LABEL));
     const options = { metadata: { at: Date.now() } };
@@ -465,6 +470,7 @@ async function writeShared(label, data, store, proxyKey, env, condition) {
     const out = await settleWithin(() => store.set(SHARED_KEY_PREFIX + label, text, options), SHARED_WRITE_TIMEOUT_MS);
     if (!out.ok) return 'failed';
     if (out.value && out.value.modified === false) return 'conflict';
+    if (!blobWriteConfirmed(out.value, options)) return 'failed';
     rememberShared(label, openShared(text, proxyKey, env), out.value && typeof out.value.etag === 'string' ? out.value.etag : '', false);
     return 'ok';
 }
@@ -578,6 +584,7 @@ async function addSiteIndex(label, store, site, prefetched) {
         const out = await settleWithin(() => store.set(SHARED_INDEX_PREFIX + label, JSON.stringify({ v: 1, sites }), options), SHARED_WRITE_TIMEOUT_MS);
         if (!out.ok) return false;
         if (out.value && out.value.modified === false) continue;
+        if (!blobWriteConfirmed(out.value, options)) return false;
         sharedIndexes.set(label, { sites, etag: out.value && typeof out.value.etag === 'string' ? out.value.etag : '', missing: false, readAt: Date.now() });
         return true;
     }

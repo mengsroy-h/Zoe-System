@@ -663,6 +663,26 @@ describe('ការបញ្ជូនដំណឹងពីអ្នកលក់'
         expect([a.reason, b.reason].sort()).toEqual(['race', 'sent']);
     });
 
+    it('A644 ៖ Blobs ឆ្លើយ 5xx/403 លើការ claim ledger (@netlify/blobs ត្រឡប់ modified:true · etag ទទេ) ➜ មិនផ្ញើ · Blobs ល្អវិញ ➜ ផ្ញើតែម្តង', async () => {
+        const h = harness({ notices: {} });
+        await withSubs(h, 1);
+        await h.service.dispatchNotices();
+        const fresh = NOW - 1000;
+        h.notices = { [noticeId(fresh)]: { kind: 'notice', title: 'ថ្មី', at: fresh } };
+        let count = 0;
+        h.push = () => { count++; return { status: 201 }; };
+        const set = h.store.setJSON.bind(h.store);
+        let outage = true;
+        h.store.setJSON = async (key: string, value: unknown, opts: any = {}) => (outage && key === 'state/notices' && (opts.onlyIfMatch || opts.onlyIfNew))
+            ? { modified: true, etag: '' } as any : set(key, value, opts);
+        await h.service.dispatchNotices();
+        expect(count, 'ledger មិនបានកត់ ➜ មិនផ្ញើ').toBe(0);
+        outage = false;
+        await h.service.dispatchNotices();
+        await h.service.dispatchNotices();
+        expect(count).toBe(1);
+    });
+
     it('ដំណឹងចាស់ជាង ២៤ ម៉ោង (server ដាច់យូរ) ➜ មិនផ្ញើ តែ ledger រំកិល · ការអានធ្លាក់ ➜ មិនប៉ះ ledger', async () => {
         const h = harness({ notices: {} });
         await withSubs(h, 1);

@@ -147,7 +147,8 @@ export function createSeatStageService({ store, enabled = false, publicKeys = LI
                 next.revision++;
                 if (now() >= command.expiresAt) return result(409, 'request-expired');
                 const written = await store.setJSON(path, next, current ? { onlyIfMatch: current.etag } : { onlyIfNew: true });
-                if (!written || written.modified !== true) return result(409, 'revision-changed');
+                if (written?.modified === false) return result(409, 'revision-changed');
+                if (written?.modified !== true || typeof written.etag !== 'string' || !written.etag) return result(503, 'outcome-unverified');
                 if (command.action === 'prove' && next.mode === 'active' && now() >= next.licenseExpiresAt) return result(403, 'license-expired');
                 const receipt = command.action === 'prove' && next.mode === 'active' ? signedReceipt(signer, command, next, time) : null;
                 return result(200, 'stage-recorded', { revision: next.revision, releaseEpoch: next.releaseEpoch, mode: next.mode, proofVerified: command.action === 'prove',

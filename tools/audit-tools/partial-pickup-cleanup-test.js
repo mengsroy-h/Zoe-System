@@ -106,8 +106,20 @@ function extractFn(src, name) {
 
 // ⛔ tree មុនកែគ្មានធាតុថ្មី ➜ ត្រូវ stub ជំនួសការគាំង ដើម្បីឲ្យការអះអាង
 // ឥរិយាបថនៅតែរត់ (មេរៀន 2.19.3 ៖ កុំបញ្ឈប់ checker)។
+// ⛔ ការស្រង់ពីកូដដែលដឹកជាមួយ App បរាជ័យ ➜ FAIL; stub គ្រាន់តែឲ្យការអះអាងផ្សេងបន្តរត់ (checker-coverage ៦គ)
+//    ⛔ កុំត្រឡប់ stub ស្ងាត់ៗ ៖ ការប្តូរឈ្មោះថេរ ឬ helper បៃតងលើតម្លៃក្លែង។
 function optionalPart(read, fallback) {
-    try { return read() || fallback; } catch (e) { return fallback; }
+    let decl = null;
+    try { decl = read(); } catch (e) {}
+    if (decl) return decl;
+    const name = (/^\s*(?:const|let|var|function)\s+([A-Za-z_$][\w$]*)/.exec(fallback) || [])[1] || String(fallback).slice(0, 40);
+    const missing = optionalPart.missing || (optionalPart.missing = new Set());
+    if (!missing.has(name)) {
+        missing.add(name);
+        fail++;
+        console.log('  FAIL   ' + name + ' រកមិនឃើញក្នុងកូដដែលដឹកជាមួយ App ➜ ការវាស់ដែលពឹងលើវាប្រើ stub');
+    }
+    return fallback;
 }
 
 function extractConst(src, name) {
@@ -143,7 +155,7 @@ const REAL_FNS = ['barcodeRegistryKey', 'getZtoPickupVerdict', 'resolveZtoPickup
     'saveSingleDeletedItemToFirebase',
     'restoreClaimedItemToScanHistory',
     'ledgerNumber', 'ledgerDeltaWithClamp', 'ledgerAppliedDelta', 'applyLedgerBucketDelta', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'runLedgerTransaction',
-    'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult', 'resolveCleanupSlot', 'claimCleanupTrashSlot', 'ensureBarcodeArrayForItem', 'collectedSettleHolds', 'collectedSettleHeld', 'claimAndCleanupItem',
+    'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult', 'resolveCleanupSlot', 'claimCleanupTrashSlot', 'ensureBarcodeArrayForItem', 'collectedSettleHolds', 'collectedSettleHeld', 'claimAndCleanupItem',
     'runAutomaticCleanupRules'
 ];
 
@@ -151,8 +163,9 @@ function buildWorld(historySeed, startNow) {
     const store = {
         zoew_scan_history_cod_dod: clone(historySeed),
         zoew_recently_deleted_cod_dod: {},
-        zoew_daily_revenue_cod_dod: { '2026-08-19': { codDollar: 100, dodDollar: 100, totalCount: 20 } },
-        zoew_monthly_revenue_cod_dod: { '2026-08': { codDollar: 100, dodDollar: 100, totalCount: 20 } }
+        // ⛔ record ledger រាងផលិតកម្ម (ស្កេនដាក់ `op` + ring `ops`) ➜ គ្មាន anchor A647 ចូលរាប់ក្នុង `ledgerEvents` (A652)
+        zoew_daily_revenue_cod_dod: { '2026-08-19': { codDollar: 100, dodDollar: 100, totalCount: 20, op: 'op_seeddaily01', ops: { op_seeddaily01: 1 } } },
+        zoew_monthly_revenue_cod_dod: { '2026-08': { codDollar: 100, dodDollar: 100, totalCount: 20, op: 'op_seedmonth01', ops: { op_seedmonth01: 1 } } }
     };
     const world = { store, now: startNow, revenueLog: [], reconcileLog: [], ledgerEvents: [], transactionCalls: 0, commits: 0 };
     const DAILY_PREFIX = 'zoew_daily_revenue_cod_dod/';
@@ -270,7 +283,7 @@ function buildWorld(historySeed, startNow) {
         // ⛔ journal នៃការសម្អាត (2.37.2) ៖ វាធានាថាការរំខានពាក់កណ្តាលមិន
         //    លុបកញ្ចប់ ➜ sandbox ត្រូវផ្ទុក **function ពិត**; លើ tree មុនកែ
         //    វាអវត្តមាន ➜ stub (កុំបញ្ឈប់ checker)។
-        optionalPart(() => extractConst(src, 'CLEANUP_JOURNAL_KEY'), "const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v1';"),
+        optionalPart(() => extractConst(src, 'CLEANUP_JOURNAL_KEY'), "const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v2:';"),
         optionalPart(() => extractConst(src, 'CLEANUP_JOURNAL_MAX'), 'const CLEANUP_JOURNAL_MAX = 200;'),
         optionalPart(() => extractConst(src, 'CLEANUP_STAGE_MOVED'), "const CLEANUP_STAGE_MOVED = 'moved';"),
         optionalPart(() => extractConst(src, 'CLEANUP_STAGE_LEDGER'), "const CLEANUP_STAGE_LEDGER = 'ledger';"),

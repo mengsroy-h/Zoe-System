@@ -72,7 +72,9 @@ export function createInvitationService({ store, enabled = false, encryptionKey,
                         return out(409, 'request-expired');
                     next.revision++;
                     const written = await store.setJSON(path, next, { onlyIfMatch: current.etag });
-                    return written?.modified === true ? out(200, 'invitation-recorded', { revision: next.revision, releaseEpoch: next.releaseEpoch, ...extra }) : out(409, 'revision-changed');
+                    if (written?.modified === false)
+                        return out(409, 'revision-changed');
+                    return written?.modified === true && typeof written.etag === 'string' && written.etag ? out(200, 'invitation-recorded', { revision: next.revision, releaseEpoch: next.releaseEpoch, ...extra }) : out(503, 'outcome-unverified');
                 };
                 if (c.action === 'list') {
                     const data = { invitations: Object.entries(next.invitations).map(([id, i]) => view(id, i)), receiptKeyFingerprint: signer.fingerprint };

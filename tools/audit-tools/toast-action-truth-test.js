@@ -27,6 +27,12 @@ function ok(label, condition, detail) {
     console.log('  FAIL  ' + label + (detail === undefined ? '' : '\n        ' + JSON.stringify(detail)));
 }
 
+// ⛔ ពិដាន `DB_OP_TIMEOUT_MS` អានពីកូដដែលដឹកជាមួយ App ៖ បាត់ ➜ FAIL (stub 0 តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់) · ⛔ មិនចម្លងលេខដោយដៃ
+const DB_OP_TIMEOUT_MATCH = /\bconst DB_OP_TIMEOUT_MS = (\d+);/.exec(APP);
+ok('ថេរ DB_OP_TIMEOUT_MS ស្រង់ពីកូដដែលដឹកជាមួយ App (⛔ មិនចម្លងដោយដៃ)', !!DB_OP_TIMEOUT_MATCH);
+const DB_OP_TIMEOUT_VALUE = DB_OP_TIMEOUT_MATCH ? Number(DB_OP_TIMEOUT_MATCH[1]) : 0;
+const DB_OP_TIMEOUT_DECL = 'const DB_OP_TIMEOUT_MS = ' + DB_OP_TIMEOUT_VALUE + ';';
+
 function sliceFn(source, name) {
     let start = source.indexOf('function ' + name + '(');
     if (start === -1) return '';
@@ -206,9 +212,9 @@ async function runRateSessionChecks() {
                 authRuntime.install(context, declaredConfig);
                 // ⛔ `dbOp` ពិតហៅ `probeDatabaseLiveness()` ពេលព្យួរ (ការវាស់ភាពរស់ ៖ `emu/app-network-e2e-test`) ➜ stub «មិនវាស់»
                 vm.runInContext('var probeDatabaseLiveness = function () { return Promise.resolve(null); };', context);
-                vm.runInContext('const DB_OP_TIMEOUT_MS = 15000;\n' + functions, context);
+                vm.runInContext(DB_OP_TIMEOUT_DECL + '\n' + functions, context);
                 const pending = context.saveExchangeRate();
-                const timeout = [...timers.values()].find((entry) => entry.ms === 15000);
+                const timeout = [...timers.values()].find((entry) => entry.ms === DB_OP_TIMEOUT_VALUE);
                 if (schedule === 'ពិដានមុនប្ដូរ' && timeout) { timeout.fn(); await pending; lateReached++; }
                 if (change) {
                     changes[change](context);

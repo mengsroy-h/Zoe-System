@@ -29,7 +29,8 @@ const lab = {
     store: {} as Record<string, any>,
     tx: [] as { path: string; prior: any; proposed: any }[],
     hook: null as TxHook | null,
-    beforeTx: null as ((path: string) => void) | null
+    beforeTx: null as ((path: string) => void) | null,
+    updaters: [] as { path: string; updater: any; proposed: any }[]
 };
 
 function clone<T>(value: T): T {
@@ -98,6 +99,7 @@ function makeFb() {
             const prior = getAt(ref.path);
             const proposed = updater(clone(prior));
             lab.tx.push({ path: ref.path, prior: clone(prior), proposed: clone(proposed) });
+            lab.updaters.push({ path: ref.path, updater, proposed: clone(proposed) });
             if (proposed === undefined) return { committed: false, snapshot: snap(ref, prior) };
             const apply = () => setAt(ref.path, proposed);
             if (lab.hook) {
@@ -209,6 +211,7 @@ async function interruptedCleanupRestored(stage: 'flip' | 'ledger' | 'collected'
 beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(cleanupServerRead(getAt)));
     lab.tx = [];
+    lab.updaters = [];
     lab.hook = null;
     lab.beforeTx = null;
     uiState.toasts = [];
@@ -360,9 +363,14 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
     it('1. ledger មិនទាន់ឆ្លើយ · restore គ្មាន receipt ត្រូវរង់ចាំ · bucket ចាស់គ្មាន witness រក្សា journal និងមិនប៉ះប្រាក់', async () => {
         seed([returnedItem()]);
         let release = () => {};
-        lab.hook = ({ path, prior }) => ledgerPath(path) ? new Promise((resolve) => {
-            release = () => resolve({ committed: false, snapshot: snap(makeRef(path), prior) });
-        }) : undefined;
+        lab.hook = ({ path, prior, proposed }) => {
+            if (!ledgerPath(path)) return undefined;
+            const record = path === MONTHLY ? proposed && proposed[MONTH] : proposed;
+            if (!(record && record.ded && record.ded[ID])) return Promise.reject(Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' }));
+            return new Promise((resolve) => {
+                release = () => resolve({ committed: false, snapshot: snap(makeRef(path), prior) });
+            });
+        };
         const pending = claimAndCleanupItem(ID, 'abandon');
         await flush();
         expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(false);
@@ -674,6 +682,81 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         await flush();
         expect(ledger().codDollar).toBe(100);
         expect(moneyCaptures().map(([err]: any[]) => err.message)).toEqual(['Automatic cleanup revenue awaits confirmation']);
+    }, 20000);
+
+    const stopBeforeDailyDebit = (refuseAnchor: boolean) => {
+        lab.hook = ({ path, proposed }) => {
+            if (!ledgerPath(path)) return undefined;
+            const record = path === MONTHLY ? proposed && proposed[MONTH] : proposed;
+            const debit = !!(record && record.ded && record.ded[ID]);
+            if ((!debit && refuseAnchor) || (debit && path === DAILY + '/' + DAY)) return Promise.reject(Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' }));
+            return undefined;
+        };
+    };
+
+    it('17. A606 ៖ ការកាត់ keyed ដំបូងលើថ្ងៃ និងខែគ្មាន ring ដាច់ក្រោយជំហានខែ ➜ resume កាត់ថ្ងៃម្ដង (anchor មុនចាប់ prior)', async () => {
+        seed([returnedItem()]);
+        expect(ledger().ops).toBeUndefined();
+        expect(month().ops).toBeUndefined();
+        stopBeforeDailyDebit(false);
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        expect(month().codDollar).toBe(90);
+        expect(ledger().codDollar).toBe(100);
+        expect(journalStage()).toBe('ledger');
+        const prior = readCleanupJournal()[0].prior;
+        expect(prior.d.length).toBeGreaterThan(0);
+        expect(prior.m.length).toBeGreaterThan(0);
+        lab.hook = null;
+        await resumeCleanupJournalEntry(ID);
+        await flush();
+        expect(ledger().codDollar).toBe(90);
+        expect(ledger().totalCount).toBe(9);
+        expect(month().codDollar).toBe(90);
+        expect(ledger().ded[ID]).toMatchObject({ cod: 10, count: 1 });
+        expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(true);
+        expect(readCleanupJournal()).toEqual([]);
+        await resumeCleanupJournalEntry(ID);
+        expect(ledger().codDollar).toBe(90);
+        expect(month().codDollar).toBe(90);
+    }, 20000);
+
+    it('18. control A606 ៖ anchor ត្រូវបដិសេធ ➜ prior ទទេ ➜ resume នៅ HOLD មិនកាត់ថ្ងៃ (unknown នៅតែការពារ)', async () => {
+        seed([returnedItem()]);
+        stopBeforeDailyDebit(true);
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        expect(month().codDollar).toBe(90);
+        expect(ledger().codDollar).toBe(100);
+        expect(readCleanupJournal()[0].prior).toEqual({ d: [], m: [] });
+        lab.hook = null;
+        await resumeCleanupJournalEntry(ID);
+        await flush();
+        expect(ledger().codDollar).toBe(100);
+        expect(month().codDollar).toBe(90);
+        expect(readCleanupJournal()).toHaveLength(1);
+        expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(false);
+    }, 20000);
+
+    it('19. A651 ៖ anchor ថ្ងៃ និងខែ មាន txOutcomeWitness ➜ ដាច់ពេលសរសេរ មិនទុកលទ្ធផល unknown', async () => {
+        seed([returnedItem()]);
+        stopBeforeDailyDebit(false);
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        const anchorOf = (value: any) => [value, value && value[MONTH]].map((record: any) => record && typeof record.op === 'string' && record.op.startsWith('op_a') ? record.op : null).find(Boolean);
+        const anchors = lab.updaters.filter((entry) => entry.proposed !== undefined && anchorOf(entry.proposed));
+        expect(anchors.map((entry) => entry.path).sort()).toEqual([DAILY + '/' + DAY, MONTHLY].sort());
+        for (const entry of anchors) {
+            const token = anchorOf(entry.proposed);
+            const daily = entry.path !== MONTHLY;
+            const wrap = (record: any) => (daily ? record : { [MONTH]: record });
+            const bare = { codDollar: 100, dodDollar: 0, totalCount: 10 };
+            expect(typeof entry.updater.txOutcomeWitness).toBe('function');
+            expect(entry.updater.txOutcomeWitness(wrap({ ...bare, op: 'op_later_write', ops: { [token]: 1, op_later_write: 2 } }), wrap(bare))).toBe('applied');
+            expect(entry.updater.txOutcomeWitness(wrap(bare), wrap(bare))).toBe('not-applied');
+            expect(entry.updater.txOutcomeWitness(wrap({ ...bare, op: 'op_other_anchor', ops: { op_other_anchor: 1 } }), wrap(bare))).toBe('not-applied');
+            expect(entry.updater.txOutcomeWitness(daily ? null : {}, wrap(bare))).toBeNull();
+        }
     }, 20000);
 });
 

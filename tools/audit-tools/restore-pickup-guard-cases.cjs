@@ -70,6 +70,23 @@ function restorePickupGuardCases({ uid = 'scan-user', scope = 'firebase|local', 
             wantCod: 5, wantDod: 0, phase: 'settled', outcome };
     });
 
+    const otherCode = 'RPG_OTHER', otherPhone = '099000111';
+    const pickedBefore = f => {
+        Object.assign(f.before, { packagesPickedUp: 1, pickedUpPhones: { [otherPhone]: 1 }, pickedUpBarcodes: { [otherCode]: otherPhone } });
+        f.value.packagesPickedUp = 2;
+        f.value.pickedUpPhones = { [otherPhone]: 1, [phone]: 1 };
+        f.value.pickedUpBarcodes = { [otherCode]: otherPhone, [code]: phone };
+    };
+    positive('valid-guard-keeps-other-picked-barcodes', pickedBefore);
+    add('guard-cannot-change-other-picked-barcode', 'invalid-guard', f => {
+        pickedBefore(f); f.value.pickedUpBarcodes[otherCode] = phone; f.value.pickedUpPhones = { [phone]: 2 };
+        return [user(f)];
+    });
+    add('guard-cannot-add-other-barcode', 'invalid-guard', f => {
+        pickedBefore(f); f.value.pickedUpBarcodes.RPG_EXTRA = phone; f.value.pickedUpPhones[phone] = 2; f.value.packagesPickedUp = 3;
+        return [user(f)];
+    });
+
     race('race-history-reopened-before-write', f => {
         const row = copy(f.row); row.isClosed = false; delete row.closedAt;
         row.barcodes[0].isClosed = false; delete row.barcodes[0].closedAt;

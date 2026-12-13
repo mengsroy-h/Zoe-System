@@ -1,4 +1,5 @@
 import { rowOperationActive } from '../services/row-operation-lock';
+import { elapsedSince } from '../core/elapsed';
 import { dataState, firebaseState } from '../core/state';
 import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
@@ -303,11 +304,16 @@ export async function commitPickupMarks(scanDateStr, marks, existingOnly = false
             }
             if (droppedClosed) return null;
         }
+        if (entry?.commitTries !== undefined && pickupContextIsCurrent(owner)) patchPickupJournalEntry(owner.intent, { commitTries: undefined, commitRefusedAt: undefined });
         return true;
     } catch (e) {
         const stillCurrent = owner ? pickupContextIsCurrent(owner)
             : (startDb === firebaseState.db && startGeneration === firebaseState.authGeneration && e?.message !== 'PICKUP_CONTEXT_CHANGED');
-        if (owner?.intent && stillCurrent) patchPickupJournalEntry(owner.intent, { hold: 'recovery-pending' });
+        if (owner?.intent && stillCurrent) {
+            const refused = pickupWriteRefused(e) && readPickupJournal().find((entry) => entry.id === owner.intent);
+            if (refused) notePickupCommitRefused(refused);
+            else patchPickupJournalEntry(owner.intent, { hold: 'recovery-pending' });
+        }
         if (!quiet && stillCurrent) showToast("⚠️ ស្ថិតិយកកំពុងរង់ចាំផ្ទៀងផ្ទាត់ — សូមរង់ចាំ Sync។");
     }
     return null;
@@ -627,7 +633,7 @@ function pickupRestorePlanValid(entry) {
 }
 
 function pickupRestoreEntryValid(entry) {
-    const fields = ['id', 'protocol', 'kind', 'stage', 'owner', 'locked', 'scope', 'uid', 'date', 'keys', 'at', 'item', 'pickupResetEpoch', 'allowedAddKeys', 'restorePlan', 'transitionKnown', 'pickupDone', 'hold', 'collectedTries', 'existingOnly', 'outcome'];
+    const fields = ['id', 'protocol', 'kind', 'stage', 'owner', 'locked', 'scope', 'uid', 'date', 'keys', 'at', 'item', 'pickupResetEpoch', 'allowedAddKeys', 'restorePlan', 'transitionKnown', 'pickupDone', 'hold', 'collectedTries', 'commitTries', 'commitRefusedAt', 'existingOnly', 'outcome'];
     if (entry.kind !== 'restore' || !['prepared', 'started'].includes(entry.stage) || Object.keys(entry).some(key => !fields.includes(key))
         || !pickupTransitionText(entry.id, 128) || !pickupTransitionText(entry.owner, 128) || typeof entry.locked !== 'boolean'
         || !pickupTransitionText(entry.scope, 2048) || !pickupTransitionText(entry.uid, 2048) || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)
@@ -635,6 +641,7 @@ function pickupRestoreEntryValid(entry) {
         || entry.keys.some(key => !pickupTransitionText(key, 768)) || entry.transitionKnown !== undefined && typeof entry.transitionKnown !== 'boolean'
         || entry.pickupDone !== undefined && typeof entry.pickupDone !== 'boolean' || entry.existingOnly !== undefined && typeof entry.existingOnly !== 'boolean'
         || entry.hold !== undefined && !pickupTransitionText(entry.hold, 64) || entry.collectedTries !== undefined && !pickupTransitionNumber(entry.collectedTries)
+        || entry.commitTries !== undefined && !pickupTransitionNumber(entry.commitTries) || entry.commitRefusedAt !== undefined && !pickupTransitionNumber(entry.commitRefusedAt)
         || entry.outcome !== undefined && entry.outcome !== 'not-applied') return false;
     const captured = entry.pickupResetEpoch !== undefined || entry.allowedAddKeys !== undefined;
     if ((captured || entry.stage === 'started') && (!pickupTransitionNumber(entry.pickupResetEpoch) || !Array.isArray(entry.allowedAddKeys)
@@ -756,6 +763,24 @@ function pickupClosePlanNeverLanded(entry, historyItems, trashItems) {
         const barcode = matches[0].barcode;
         return barcode.trashClaim === undefined && barcode.trashClaimAt === undefined && pickupCloseBasisSame(pickupCloseBasis(item, barcode), target);
     });
+}
+
+function pickupReopenRowDeleted(entry, historyItems, trashItems) {
+    if (!pickupClosePlanValid(entry) || entry.protocol === 3 || entry.closePlan.desiredClosed !== false || entry.transitionKnown === true
+        || !entry.closePlan.targets.some((target) => target.closed) || historyItems.some((item) => item?.id === entry.item)) return false;
+    const records = [...historyItems, ...trashItems].flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => ({ item, barcode })));
+    if (records.some(({ barcode }) => barcode?.pickupTransition?.intent === entry.id)) return false;
+    const holders = new Set();
+    if (!entry.closePlan.targets.every((target) => {
+        const matches = records.filter(({ barcode }) => pickupBarcodeKey(barcode?.code) === target.key);
+        if (matches.length !== 1 || !trashItems.includes(matches[0].item)) return false;
+        const { item, barcode } = matches[0];
+        holders.add(item);
+        return ['delete', 'remove', 'returned', 'pickup'].includes(item.trashReason) && item.scanDate === entry.date && !item.clearClaim && !itemHasRestoreMarkers(item) && !rowOperationActive(item)
+            && barcode.trashClaim === undefined && barcode.trashClaimAt === undefined && pickupCloseBasisSame(pickupCloseBasis(item, barcode), target);
+    }) || holders.size !== 1) return false;
+    const [holder] = [...holders] as any[];
+    return !entry.closePlan.whole || barcodeEntriesOf(holder.barcodes).length === entry.closePlan.targets.length;
 }
 
 function pickupForeignCloseTargets(entry, historyItems, trashItems) {
@@ -1139,6 +1164,22 @@ export function notePickupCollectedRefused(entry) {
     patchPickupJournalEntry(entry.id, { hold: 'recovery-pending', collectedTries: Math.min(tries, CLEANUP_LEDGER_RETRY_MAX) });
 }
 
+export const PICKUP_COMMIT_REFUSED_RETRY_MS = 10 * 60 * 1000;
+
+function pickupWriteRefused(error) {
+    return /^(?:database\/)?permission_denied$/i.test(String(error?.code || ''));
+}
+
+function notePickupCommitRefused(entry) {
+    const tries = (typeof entry.commitTries === 'number' && isFinite(entry.commitTries) ? entry.commitTries : 0) + 1;
+    if (tries === CLEANUP_LEDGER_RETRY_MAX && window.ZoeErrors) ZoeErrors.capture(new Error('Pickup journal day write refused'), { zone: 'data', context: 'resumePickupIntents commit', itemId: pickupJournalItemId(entry.item) || entry.id });
+    patchPickupJournalEntry(entry.id, { hold: 'recovery-pending', commitTries: Math.min(tries, CLEANUP_LEDGER_RETRY_MAX), ...(tries >= CLEANUP_LEDGER_RETRY_MAX ? { commitRefusedAt: Date.now() } : {}) });
+}
+
+function pickupCommitWaits(entry) {
+    return entry.commitTries >= CLEANUP_LEDGER_RETRY_MAX && elapsedSince(entry.commitRefusedAt) < PICKUP_COMMIT_REFUSED_RETRY_MS;
+}
+
 function pickupRecoveryRowBusy(entry, truth) {
     return [...truth.history, ...truth.trash].some((item) => rowOperationActive(item)
         && (item.id === entry.item || item.scanDate === entry.date
@@ -1219,7 +1260,7 @@ export async function resumePickupIntents() {
                         truth = await readPickupTruthViews();
                         if (!resumeIsCurrent()) return;
                         if (pickupRecoveryRowBusy(stored, truth)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
-                        if (!proven && pickupClosePlanNeverLanded(stored, truth.history, truth.trash)) { removePickupJournalEntry(stored.id); return; }
+                        if (!proven && (pickupClosePlanNeverLanded(stored, truth.history, truth.trash) || pickupReopenRowDeleted(stored, truth.history, truth.trash))) { removePickupJournalEntry(stored.id); return; }
                     }
                     if (proven && patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...proven])],
                         ...(proven.some((key) => !stored.allowedAddKeys.includes(key)) ? { pickupDone: false } : {}) })) {
@@ -1233,6 +1274,7 @@ export async function resumePickupIntents() {
                     .filter((mark) => (!restore || stored.restorePlan.targets.some(target => target.key === mark.key))
                         && (!mark.closed || stored.allowedAddKeys.includes(mark.key)) && (stored.pickupDone !== true || !mark.closed && !pickupKeyAddedSince(mark.key, since)));
                 if (!resetChanged && !transitionUnknown) {
+                    if (pickupCommitWaits(stored)) return;
                     const result = await commitPickupMarks(stored.date, marks, stored.existingOnly === true, true, undefined, context, true);
                     if (!resumeIsCurrent() || result !== true) return;
                     notePickupIntentDone(stored.id);

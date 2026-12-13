@@ -355,6 +355,10 @@ export function createPushService(deps) {
         return out ? { data: out.data, etag: out.etag } : null;
     }
 
+    function writeConfirmed(res) {
+        return !!(res && res.modified === true && typeof res.etag === 'string' && res.etag);
+    }
+
     async function updateIndex(keyId, mutate) {
         for (let attempt = 0; attempt < 4; attempt++) {
             const cur = await readJson('bykey/' + keyId);
@@ -362,7 +366,8 @@ export function createPushService(deps) {
             const next = await mutate(list.slice());
             const opts = cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true };
             const res = await store.setJSON('bykey/' + keyId, { subs: next, revision: crypto.randomUUID() }, opts);
-            if (res && res.modified) return next;
+            if (writeConfirmed(res)) return next;
+            if (res && res.modified !== false) return null;
         }
         return null;
     }
@@ -694,7 +699,7 @@ export function createPushService(deps) {
         let pending = carried.concat(due);
         if (!pending.length) {
             const claim = await store.setJSON('state/notices', { lastId: nextLast, at: startedAt }, { onlyIfMatch: ledger.etag });
-            return { ok: true, reason: claim && claim.modified ? 'stale' : 'race', sent: 0 };
+            return { ok: true, reason: writeConfirmed(claim) ? 'stale' : 'race', sent: 0 };
         }
         const keys = (await allSubscriptionKeys()).sort();
         const total = { sent: 0, gone: 0, fail: 0, skip: 0, cut: 0, notices: pending.length };
@@ -705,8 +710,8 @@ export function createPushService(deps) {
             const chunk = keys.filter((k) => k > head.after).slice(0, PUSH_NOTICE_CHUNK);
             const after = chunk.length === PUSH_NOTICE_CHUNK ? [{ id: head.id, after: chunk[chunk.length - 1] }].concat(pending.slice(1)) : pending.slice(1);
             const claim = await store.setJSON('state/notices', { lastId: nextLast, at: startedAt, carry: after }, { onlyIfMatch: etag });
-            if (!claim || !claim.modified) return Object.assign({ ok: true, reason: total.sent ? 'partial' : 'race' }, total);
-            etag = typeof claim.etag === 'string' && claim.etag ? claim.etag : ((await readJson('state/notices')) || {}).etag;
+            if (!writeConfirmed(claim)) return Object.assign({ ok: true, reason: total.sent ? 'partial' : 'race' }, total);
+            etag = claim.etag;
             pending = after;
             if (!chunk.length) continue;
             const tally = await sendToKeys(chunk, noticeMessage(byId.get(head.id)), startedAt, undefined, true);
@@ -769,7 +774,7 @@ export function createPushService(deps) {
             if (!keys.length) return;
             if (!claimOpen()) { total.cut++; return 'cut'; }
             const claim = await store.setJSON(ledgerKey, { day: zone.day, at: startedAt }, ledger ? { onlyIfMatch: ledger.etag } : { onlyIfNew: true });
-            if (!claim || !claim.modified) return;
+            if (!writeConfirmed(claim)) return;
             total.keys++;
             const tally = await sendToKeys(keys, expiryMessage(count, sched.data.at), startedAt, keyId, true);
             Object.keys(tally).forEach((k) => { total[k] = (total[k] || 0) + tally[k]; });

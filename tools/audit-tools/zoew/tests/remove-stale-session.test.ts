@@ -39,6 +39,9 @@ function commitLedger() {
     return batch.length;
 }
 
+const SEED_DAY = { codDollar: 8, dodDollar: 0, totalCount: 2, op: 'op_seed_scan_d', ops: { op_seed_scan_d: 1 } };
+const SEED_MONTH = { codDollar: 8, dodDollar: 0, totalCount: 2, op: 'op_seed_scan_m', ops: { op_seed_scan_m: 1 } };
+
 beforeEach(() => {
     firebaseState.serverClockTrusted = true;
     firebaseState.serverTimeOffsetMs = 0;
@@ -46,8 +49,8 @@ beforeEach(() => {
     ledgerPending = [];
     trashDocs = {};
     ledgerDocs = {
-        zoew_daily_revenue_cod_dod: { [DAY]: { codDollar: 8, dodDollar: 0, totalCount: 2 } },
-        zoew_monthly_revenue_cod_dod: { '2026-10': { codDollar: 8, dodDollar: 0, totalCount: 2 } },
+        zoew_daily_revenue_cod_dod: { [DAY]: { ...SEED_DAY } },
+        zoew_monthly_revenue_cod_dod: { '2026-10': { ...SEED_MONTH } },
         zoew_daily_pickup_cod_dod: { [DAY]: { packagesPickedUp: 0, pickupRevision: 1, pickupResetEpoch: 0 } }
     };
     localStorage.clear(); cleanupInFlight.clear(); cleanupJournalLive.clear();
@@ -103,8 +106,8 @@ beforeEach(() => {
         ]
     }] as any;
     dataState.deletedItems = [];
-    dataState.dailyRevenueData = { [DAY]: { codDollar: 8, dodDollar: 0, totalCount: 2 } };
-    dataState.monthlyRevenueData = { '2026-10': { codDollar: 8, dodDollar: 0, totalCount: 2 } };
+    dataState.dailyRevenueData = { [DAY]: { ...SEED_DAY } };
+    dataState.monthlyRevenueData = { '2026-10': { ...SEED_MONTH } };
 });
 
 afterEach(() => {
@@ -196,8 +199,8 @@ describe('ការឆ្លើយ trash ចាស់មិនលុបទិដ
         expect(dataState.scanHistory[0].barcodes.map((entry: any) => entry.code).sort()).toEqual(['ZTX0001', 'ZTX0002']);
         expect(dataState.deletedItems).toEqual([]);
         expect(ledgerPending).toHaveLength(0);
-        expect(ledgerDocs.zoew_daily_revenue_cod_dod[DAY]).toEqual({ codDollar: 8, dodDollar: 0, totalCount: 2 });
-        expect(ledgerDocs.zoew_monthly_revenue_cod_dod['2026-10']).toEqual({ codDollar: 8, dodDollar: 0, totalCount: 2 });
+        expect(ledgerDocs.zoew_daily_revenue_cod_dod[DAY]).toEqual(SEED_DAY);
+        expect(ledgerDocs.zoew_monthly_revenue_cod_dod['2026-10']).toEqual(SEED_MONTH);
         expect(readCleanupJournal()).toEqual([]);
     });
     it.each([true, false])('រក្សា trash ហាងថ្មីក្រោយ rejection របស់ហាងចាស់ · id ដូចគ្នា=%s', async sameId => {

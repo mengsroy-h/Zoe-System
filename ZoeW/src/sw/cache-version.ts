@@ -1,1 +1,1 @@
-export const CACHE_VERSION = 'zoew-v527';
+export const CACHE_VERSION = 'zoew-v528';

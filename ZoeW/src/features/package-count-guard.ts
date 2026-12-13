@@ -14,8 +14,8 @@ export const PACKAGE_GUARD_CONFIRM_MS = 10 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PACKAGE_GUARD_VIEWS = [DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED];
 
-const sightings = new Map<string, number>();
-const reported = new Set<string>();
+const sightings = new Map<string, { at: number; day: string }>();
+const reported = new Map<string, string>();
 
 function busyDays(): Set<string> {
     const days = new Set<string>();
@@ -58,18 +58,18 @@ function runPackageCountGuard(now: number): PackageCountGap[] {
         const key = scope + '|' + gap.day + '|' + gap.gap;
         seen.add(key);
         const first = sightings.get(key);
-        if (first === undefined) { sightings.set(key, now); return; }
-        if (now - first < PACKAGE_GUARD_CONFIRM_MS) return;
+        if (first === undefined) { sightings.set(key, { at: now, day: gap.day }); return; }
+        if (now - first.at < PACKAGE_GUARD_CONFIRM_MS) return;
         confirmed.push(gap);
         if (reported.has(key)) return;
-        reported.add(key);
+        reported.set(key, gap.day);
         if (window.ZoeErrors) ZoeErrors.capture(new Error('Package count gap: a parcel left history without reaching trash'), {
-            zone: 'money', context: 'package count guard', day: gap.day, scanned: gap.scanned, picked: gap.picked, open: gap.open, kept: gap.kept, gap: gap.gap
+            zone: 'money', context: 'package count guard', date: gap.day, scanned: gap.scanned, picked: gap.picked, open: gap.open, kept: gap.kept, gap: gap.gap
         });
         showToast('⚠️ ចំនួនកញ្ចប់ថ្ងៃ ' + gap.day + ' មិនត្រូវគ្នា ' + (gap.gap > 0 ? gap.gap : '−' + -gap.gap)
             + ' កញ្ចប់ (ស្កេន ' + gap.scanned + ' · យក ' + gap.picked + ' · នៅសល់ ' + gap.open + ') — សូមប្រាប់ Admin ពិនិត្យ');
     });
-    Array.from(sightings.keys()).forEach((key) => { if (!seen.has(key)) sightings.delete(key); });
-    Array.from(reported).forEach((key) => { if (!seen.has(key)) reported.delete(key); });
+    Array.from(sightings.entries()).forEach(([key, sighting]) => { if (!seen.has(key) && !busy.has(sighting.day)) sightings.delete(key); });
+    Array.from(reported.entries()).forEach(([key, day]) => { if (!seen.has(key) && !busy.has(day)) reported.delete(key); });
     return confirmed;
 }

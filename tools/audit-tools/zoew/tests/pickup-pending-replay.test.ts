@@ -198,3 +198,59 @@ it('pending replay ៖ history ACK មាន receipt តែ lock មកក្រ
     expect(tree[PICKUP][DAY].packagesPickedUp).toBe(0); expect(tree.zoew_daily_collected_cod_dod).toBeUndefined();
     expect(readPickupJournal()).toHaveLength(1); expect(readPickupJournal()[0].hold).toBe('recovery-pending');
 });
+
+function refusePickupDay(error: () => any) {
+    const transact = firebaseState.fb.runTransaction, tries = { count: 0 };
+    firebaseState.fb.runTransaction = (async (ref: any, updater: any) => {
+        if (ref.path !== PICKUP + '/' + DAY) return transact(ref, updater);
+        tries.count++; throw error();
+    }) as any;
+    return { tries, allow: () => { firebaseState.fb.runTransaction = transact; } };
+}
+const denied = () => Object.assign(new Error('permission_denied at /' + PICKUP + '/' + DAY + ': Client doesn\'t have permission to access the desired data.'), { code: 'PERMISSION_DENIED' });
+
+it('«យករួច» ដែល rules បដិសេធ ៖ ព្យាយាមត្រឹមពិដាន ➜ HOLD + Sentry ម្តង ➜ សាកម្តងទៀតយឺតៗ ➜ rules ទទួល ➜ ចូលនិវត្តន៍ (A657)', async () => {
+    await parked('confirmed');
+    const captures: any[] = [];
+    (window as any).ZoeErrors = { capture: (error: any, extra: any) => { captures.push({ message: error?.message, extra }); } };
+    try {
+        const day = clone(tree[PICKUP][DAY]);
+        const lab = refusePickupDay(denied);
+        for (let round = 0; round < 25; round++) await resumePickupIntents();
+        expect(lab.tries.count, 'បដិសេធ ➜ ឈប់នៅពិដាន មិនមែនរាល់ជុំ').toBe(10);
+        expect(tree[PICKUP][DAY], 'ស្ថិតិមិនប៉ះ').toEqual(day);
+        expect(readPickupJournal().map((e: any) => [e.hold, e.commitTries]), 'journal នៅ HOLD').toEqual([['recovery-pending', 10]]);
+        const commitDrops = () => captures.filter(c => c.extra?.context === 'resumePickupIntents commit');
+        expect(commitDrops().map(c => [c.extra.zone, c.extra.itemId]), 'Sentry data ម្តង').toEqual([['data', 'target']]);
+        vi.setSystemTime(NOW + 10 * 60 * 1000);
+        await resumePickupIntents(); await resumePickupIntents();
+        expect(lab.tries.count, 'ក្រោយចន្លោះពេល ៖ សាកម្តង').toBe(11);
+        expect(commitDrops(), 'មិនរាយការណ៍ម្តងទៀត').toHaveLength(1);
+        lab.allow();
+        vi.setSystemTime(NOW + 20 * 60 * 1000);
+        await resumePickupIntents();
+        expect(tree[PICKUP][DAY].pickedUpBarcodes, 'rules ទទួល ➜ ស្ថិតិចូល').toEqual({ ONE: '012345678' });
+        expect(readPickupJournal(), 'ចូលនិវត្តន៍').toEqual([]);
+    } finally { delete (window as any).ZoeErrors; }
+});
+
+it('«យករួច» ធ្លាក់ដោយបណ្តាញ (មិនមែន rules) ៖ មិនរាប់ពិដាន · សាករាល់ជុំដូចដើម (A657 control)', async () => {
+    await parked('confirmed');
+    const lab = refusePickupDay(() => new Error('disconnect'));
+    for (let round = 0; round < 12; round++) await resumePickupIntents();
+    expect(lab.tries.count).toBe(12);
+    expect(readPickupJournal().map((e: any) => [e.hold, e.commitTries])).toEqual([['recovery-pending', undefined]]);
+});
+
+it('«យករួច» បដិសេធខ្លះ រួច rules ទទួល ៖ ចំនួនបដិសេធត្រូវលុបចោល ទោះ journal នៅសល់ដោយ mirror (A657)', async () => {
+    await parked('confirmed');
+    const lab = refusePickupDay(denied);
+    for (let round = 0; round < 3; round++) await resumePickupIntents();
+    expect(readPickupJournal().map((e: any) => e.commitTries)).toEqual([3]);
+    lab.allow();
+    const update = firebaseState.fb.update;
+    firebaseState.fb.update = (async (ref: any, values: any) => { if (ref.path.startsWith('zoew_daily_collected_cod_dod')) throw denied(); return update(ref, values); }) as any;
+    await resumePickupIntents();
+    expect(tree[PICKUP][DAY].pickedUpBarcodes).toEqual({ ONE: '012345678' });
+    expect(readPickupJournal().map((e: any) => [e.commitTries, e.commitRefusedAt])).toEqual([[undefined, undefined]]);
+});

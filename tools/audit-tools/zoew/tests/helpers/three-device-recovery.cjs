@@ -258,7 +258,8 @@ async function scenario(seed, point, mode) {
   let restorePhase = point.includes("finalize") || point === "post-prepare";
   const action = (d) => mode === "remove" ? d.app.removeSingleBarcode(f.id, "C") : d.app.deleteSingleItem(f.id, { confirmed: true, quiet: true });
   let historyCalls = 0;
-  const hit = { device: "A", point, when: point.startsWith("pre-") || point === "delayed-finalize" ? "pre" : "post", match: (kind, p, v) => point.includes("finalize") ? kind === "update" && Object.keys(v || {}).some((k) => k.startsWith("zoew_restore_finalizations/")) : point === "post-prepare" ? kind === "tx" && p.startsWith(H + "/") : point === "post-month" ? kind === "tx" && (p === M || p.startsWith(M + "/")) : point === "post-day" ? kind === "tx" && p.startsWith(D + "/") : kind === "tx" && p === H + "/" + f.id && ++historyCalls === (point.endsWith("-claim") ? 1 : 2) };
+  const ringed = (p) => { const r = p === M ? (get(M) || {})[f.month] : get(p); return !!(r && r.ops); };
+  const hit = { device: "A", point, when: point.startsWith("pre-") || point === "delayed-finalize" ? "pre" : "post", match: (kind, p, v) => point.includes("finalize") ? kind === "update" && Object.keys(v || {}).some((k) => k.startsWith("zoew_restore_finalizations/")) : point === "post-prepare" ? kind === "tx" && p.startsWith(H + "/") : point === "post-month" ? kind === "tx" && (p === M || p.startsWith(M + "/")) && ringed(p) : point === "post-day" ? kind === "tx" && p.startsWith(D + "/") && ringed(p) : kind === "tx" && p === H + "/" + f.id && ++historyCalls === (point.endsWith("-claim") ? 1 : 2) };
   let id;
   if (restorePhase) {
     await Promise.all([action(a), action(b), action(c)]);
@@ -292,8 +293,8 @@ async function scenario(seed, point, mode) {
     b.sync();
     c.sync();
     if (get(H + "/" + f.id)) await Promise.all([action(a), action(b), action(c)]);
-    if (process.env.LEGACY_BASELINE || process.env.MISSING_DAILY) {
-      if (process.env.MISSING_DAILY) assert.equal(get(D + "/" + f.day), null); else assert.equal(get(D + "/" + f.day).codDollar, 1e4);
+    if (process.env.MISSING_DAILY) {
+      assert.equal(get(D + "/" + f.day), null);
       assert.ok(Math.abs(get(M + "/" + f.month).codDollar - (1e4 - f.cod)) < 1e-7);
       assert.equal(a.app.readCleanupJournal().length, 1);
       assert.deepEqual(get(H + "/neighbor"), f.neighbor);

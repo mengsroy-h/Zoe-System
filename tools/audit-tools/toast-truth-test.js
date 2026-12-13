@@ -346,7 +346,7 @@ const PROBE_CONSTS = ['TOAST_LIFETIME_MS', 'TOAST_LIVE_LIMIT_MS', 'TOAST_CLASSES
 // ដាច់ដោយឡែក; ZoeKeyGen គ្មានពិដាននោះទេ — វាមានតែស្ថានភាព «ចាកចេញ»។
 const PROBE_CONSTS_EXTRA = {
     ZoeW: ['SESSION_EXPIRED_TOAST', 'SESSION_SIGNED_OUT_TOAST'],
-    ZoeKeyGen: ['SESSION_SIGNED_OUT_TOAST']
+    ZoeKeyGen: ['SESSION_SIGNED_OUT_TOAST', 'CONNECTING_GRACE_ATTEMPTS']
 };
 
 // App React ៖ toast ជា state (`uiState.toasts`) ដែល `ToastList` គូរ ➜ function ចម្លងដែលចាក់ចូលទំព័រ **មិនគូរអ្វីទេ** ➜
@@ -405,7 +405,6 @@ function buildProbe(app) {
         'let sessionExpiryCheck = \'live\';\n' +
         'let isSignedInUiActive = true;\n' +
         'let auth = { currentUser: { uid: \'probe\' } };\n' +
-        'const CONNECTING_GRACE_ATTEMPTS = 3;\n' +
         'const dbListenerPendingPaths = new Set();\n' +
         parts.join('\n') + '\n' +
         'return {\n' +

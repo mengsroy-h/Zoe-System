@@ -27,7 +27,7 @@ describe('ឧបករណ៍ A/B/C ឯករាជ្យ · journal លើថា
         process.env.NEGATIVE_CONTROL = 'lost-journal';
         await expect(lab.scenario(6, 'post-history', 'remove')).rejects.toThrow(/zoew_daily_revenue_cod_dod/);
     });
-    it('គ្មានភស្តុតាងចាស់ · រក្សា journal និងមិនបូកតាមសន្មត', async () => {
+    it('ledger ចាស់គ្មាន ring · anchor មុនចាប់ prior · បិទក្រោយដកខែ · បើកវិញបញ្ចប់ដកថ្ងៃម្ដង (A606)', async () => {
         process.env.LEGACY_BASELINE = '1';
         await lab.scenario(6, 'post-month', 'remove');
     });

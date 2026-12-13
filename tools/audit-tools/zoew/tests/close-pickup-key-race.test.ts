@@ -250,6 +250,33 @@ it('M3 ៖ single-barcode close · another device Removes it before the re-write
     expect(pickupCount()).toBe(0);
 });
 
+// A626 ៖ `deleteSingleItem()` removes the row from history first and writes its «លុប» trash copy after that commit. A heal that reads
+// in between finds the barcode nowhere ➜ it deleted the key, and the trash copy then held the barcode closed without it (CI emu run 1).
+function deleteInTransitOnOtherDevice(id: string) {
+    const row = getAt(HISTORY + '/' + id);
+    setAt(HISTORY + '/' + id, null);
+    return () => setAt(TRASH + '/' + id, { ...row, trashReason: 'delete', isFromDeletion: true, deletedAt: NOW,
+        barcodes: row.barcodes.map((b: any) => ({ ...b, isFromDeletion: true })) });
+}
+
+it.each([['single', 'ZZD0001'], ['whole', 'ZZD0101']])('A626 ៖ %s close · another device Deletes the row (trash copy not yet written when the heal reads) ➜ the key stays', async (mode, code) => {
+    const id = 'd_' + mode;
+    seedItem(id, [code], []);
+    loadViewsFromServer();
+    let landTrash: () => void = () => {};
+    await holdPickupWrite(2, async () => { landTrash = deleteInTransitOnOtherDevice(id); });
+    if (mode === 'single') await toggleIndividualBarcodeClose(id, code);
+    else await toggleCloseStatus(id);
+    await sleep(40);
+    expect(getAt(HISTORY + '/' + id), 'លក្ខខណ្ឌមុន ៖ ជួរចេញពី history ពេល heal អាន').toBeNull();
+    expect(trashItems(), 'លក្ខខណ្ឌមុន ៖ copy ធុងសំរាមមិនទាន់ចុះ').toEqual([]);
+    landTrash();
+    expect(trashItems().map((t) => [t.trashReason, t.barcodes[0].isClosed])).toEqual([['delete', true]]);
+    expect(pickupKeys()).toEqual([key(code)]);
+    expect(pickupCount()).toBe(1);
+    expect((getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones).toEqual({ [PHONE]: 1 });
+});
+
 it('control ៖ no foreign Remove ➜ the close keeps both keys', async () => {
     seedItem('c3', ['ZZR0001', 'ZZR0002'], []);
     loadViewsFromServer();

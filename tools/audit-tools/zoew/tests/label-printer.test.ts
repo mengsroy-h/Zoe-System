@@ -346,6 +346,28 @@ describe('ស្កេន ➜ ព្រីនភ្លាម', () => {
         expect(labelPrinterState.note).toContain('គ្មានលេខទូរស័ព្ទដែលព្រីនបាន');
     });
 
+    it('A642 ៖ ចាកចេញ (resetPhoneView ពី clearSensitiveModalFields) ➜ លេខទូរស័ព្ទមិននៅលើអេក្រង់ · ស្លាកដែលមិនទាន់ព្រីនមិនព្រីន · កញ្ចប់ដដែលក្នុងវគ្គថ្មីព្រីនបាន', async () => {
+        await connectLabelPrinter();
+        dataState.scanHistory = [historyItem('ZT930', '017777777', 4)] as any;
+        showScannedPhone('ZT930');
+        await settle();
+        expect(tasks).toHaveLength(1);
+        expect(labelPrinterState.note).toContain('017777777');
+        resetPhoneView();
+        expect(labelPrinterState.note).not.toContain('017777777');
+        dataState.scanHistory = [historyItem('ZT931', '016666660', 2)] as any;
+        showScannedPhone('ZT931');
+        resetPhoneView();
+        await settle();
+        expect(tasks).toHaveLength(1);
+        expect(labelPrinterState.note).not.toContain('016666660');
+        expect(labelPrinterState.status).toBe('ready');
+        dataState.scanHistory = [historyItem('ZT930', '017777777', 4)] as any;
+        showScannedPhone('ZT930');
+        await settle();
+        expect(tasks).toHaveLength(2);
+    });
+
     it('iPhone / browser គ្មាន Bluetooth ➜ ប្រាប់ថាភ្ជាប់មិនបាន', async () => {
         support = 'none';
         await connectLabelPrinter();

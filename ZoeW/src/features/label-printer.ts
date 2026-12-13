@@ -25,6 +25,7 @@ const printerRuntime = {
     client: null as NiimbotAbstractClient | null,
     queue: Promise.resolve() as Promise<void>,
     pending: 0,
+    session: 0,
     printed: new Set<string>()
 };
 
@@ -212,6 +213,12 @@ export async function disconnectLabelPrinter(): Promise<void> {
     if (client) await client.disconnect().catch(() => {});
 }
 
+export function resetLabelPrinterSession(): void {
+    printerRuntime.session++;
+    printerRuntime.printed.clear();
+    setPrinter({ note: '' });
+}
+
 export function toggleLabelAutoPrint(): void {
     const next = !labelPrinterState.autoPrint;
     setPrinter({ autoPrint: next });
@@ -253,14 +260,17 @@ function queuePhoneLabel(entry: PhoneViewEntry | null | undefined, autoKey: stri
         return false;
     }
     const text = phoneLabelText(entry);
+    const session = printerRuntime.session;
     printerRuntime.pending++;
     setPrinter({ status: 'printing', note: '🖨️ កំពុងព្រីន ' + text.phone });
     printerRuntime.queue = printerRuntime.queue.then(async () => {
         try {
+            if (printerRuntime.session !== session) return;
             if (printerRuntime.client !== client || !client.isConnected()) throw new Error('ម៉ាស៊ីនព្រីនបានផ្តាច់');
             await printOnce(client, text);
-            setPrinter({ note: '✅ ព្រីនរួច ' + text.phone });
+            if (printerRuntime.session === session) setPrinter({ note: '✅ ព្រីនរួច ' + text.phone });
         } catch (e) {
+            if (printerRuntime.session !== session) return;
             if (autoKey) printerRuntime.printed.delete(autoKey);
             setPrinter({ note: '⚠️ ព្រីនមិនចេញ ' + text.phone + ' — ' + String((e as any)?.message || e) });
         } finally {

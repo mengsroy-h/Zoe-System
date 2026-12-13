@@ -746,7 +746,10 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             rules.c.zoew_monthly_revenue_cod_dod.x.r.c.ops.x.r.v,
             rules.c.zoew_daily_collected_cod_dod.x.r.x.r
         ];
-        const sqlAstLiterals = [...timeoutPerfSql.matchAll(/\$ast\$([\s\S]*?)\$ast\$::jsonb/g)].map((m) => JSON.parse(m[1]));
+        const validateTreeFile = files.filter((f) => /create or replace function private\.zoe_validate_tree\(/i.test(fs.readFileSync(path.join(migDir, f), 'utf8'))).at(-1)!;
+        expect(validateTreeFile >= timeoutPerfFile!, 'newest zoe_validate_tree definition is the write-timeout migration or a later one').toBe(true);
+        const fastPathSql = fs.readFileSync(path.join(migDir, validateTreeFile), 'utf8');
+        const sqlAstLiterals = [...fastPathSql.matchAll(/\$ast\$([\s\S]*?)\$ast\$::jsonb/g)].map((m) => JSON.parse(m[1]));
         expect(sqlAstLiterals.length).toBeGreaterThanOrEqual(4);
         for (const expected of expectedAsts) {
             expect(sqlAstLiterals.some((actual) => canonicalJson(actual) === canonicalJson(expected)),
@@ -856,7 +859,23 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             const flat = flattenTree(rules.c[k]);
             if (canonicalJson(flat) !== canonicalJson(rules.c[k])) expectedFlatMap[k] = flat;
         }
-        const flatMapMatch = flatSql.match(/\$zoe_f\$([\s\S]*?)\$zoe_f\$::jsonb/);
+        const flatMapFile = files.filter((f) => fs.readFileSync(path.join(migDir, f), 'utf8').includes('$zoe_f$')).at(-1)!;
+        const hashFile = files.filter((f) => fs.readFileSync(path.join(migDir, f), 'utf8').includes('do $build_flat_hash$')).at(-1)!;
+        expect(flatMapFile >= flatPerfFile!, 'newest pre-flattened map is the flat-eval migration or a later one').toBe(true);
+        expect(hashFile > rulesFile, 'zoe_rules_orig_hash_v1 is rebuilt after the newest *_zoe_rules.sql, or the flat path is off for every write').toBe(true);
+        expect(flatMapFile, 'pre-flattened map and rules hash are rebuilt in the same migration').toBe(hashFile);
+        for (const f of files.filter((name) => name > flatPerfFile!)) {
+            const sql = fs.readFileSync(path.join(migDir, f), 'utf8');
+            if (!sql.includes('$zoe_f$') && !/create or replace function private\.zoe_validate_tree\(/i.test(sql)) continue;
+            expect(sql, f + ' no SQL comments').not.toMatch(/--|\/\*/);
+            expect(sql, f + ' no auth.jwt() read').not.toMatch(/auth\.jwt\s*\(/i);
+            expect(sql, f + ' never redefines SHA-256 pinned zoe_apply_engine_v1').not.toMatch(/function\s+private\.zoe_apply_engine_v1\b/i);
+            expect(sql, f + ' never redefines SHA-256 pinned zoe_eval').not.toMatch(/function\s+private\.zoe_eval\(/i);
+            expect(sql, f + ' never redefines SHA-256 pinned zoe_snap_val').not.toMatch(/function\s+private\.zoe_snap_val\b/i);
+            expect(sql, f + ' never redefines private.zoe_rules()').not.toMatch(/function\s+private\.zoe_rules\s*\(/i);
+            expect(sql, f + ' revokes the functions it defines').toMatch(/revoke all on function [^;]*private\.zoe_rules_flat_v1\(\)[^;]*from public, anon, authenticated, service_role;/i);
+        }
+        const flatMapMatch = fs.readFileSync(path.join(migDir, flatMapFile), 'utf8').match(/\$zoe_f\$([\s\S]*?)\$zoe_f\$::jsonb/);
         expect(flatMapMatch, 'static pre-flattened JSONB map literal present').toBeTruthy();
         const actualFlatMap = JSON.parse(flatMapMatch![1]);
         expect(Object.keys(actualFlatMap).sort(), 'static pre-flattened root keys match compiled rules').toEqual(Object.keys(expectedFlatMap).sort());

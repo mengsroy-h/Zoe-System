@@ -5828,6 +5828,9 @@
     "supabase/migrations/20261213130346_zoe_rules.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20261213132626_zoe_rules_fast_sync.sql": {
+      "policy": "supabase-db"
+    },
     "tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts": {
       "policy": "zoew-self-verification"
     },

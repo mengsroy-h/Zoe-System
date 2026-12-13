@@ -46,7 +46,7 @@ import { setupIOSPullToRefresh } from '../behaviors/pull-to-refresh';
 import { setupScrollThumb } from '../behaviors/scroll-thumb';
 import { showToast } from '../../ui/toast';
 import { dismissModal } from '../../ui/modal-stack';
-import { closeTopmostLayer, dismissGlobalMoreMenuOutside, modalBackdropTarget, moreMenuScrollDismisses, noteMoreMenuInput } from './layers';
+import { closeTopmostLayer, dismissGlobalMoreMenuOnResize, dismissGlobalMoreMenuOutside, modalBackdropTarget, moreMenuScrollDismisses, noteMoreMenuInput } from './layers';
 import { setupNativeShell } from './native-shell';
 import { checkPackageCountGuard } from '../../features/package-count-guard';
 import { listenIOSDocumentScroll, listenIOSKeyboard, listenIOSPageSize, listenIOSSearchFocus } from '../behaviors/ios-viewport';
@@ -276,7 +276,7 @@ function startGlobalDismissals(scope: LifecycleScope): void {
     scope.listen(window, 'scroll', (e) => {
         if (moreMenuScrollDismisses(e.target)) closeGlobalMoreMenu();
     }, { capture: true, passive: true });
-    scope.listen(window, 'resize', closeGlobalMoreMenu);
+    scope.listen(window, 'resize', dismissGlobalMoreMenuOnResize);
 
     scope.listen(document, 'click', (e) => {
         const id = modalBackdropTarget(e.target);

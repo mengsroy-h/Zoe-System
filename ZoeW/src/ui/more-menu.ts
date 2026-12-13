@@ -14,7 +14,7 @@ import { requestPinBeforeConfig } from '../features/pin';
 import { openManualAdjustModal } from '../features/stats-modals';
 import { openRecentlyDeletedModal } from '../features/trash';
 
-const moreMenuOpening: { anchor: unknown; at: number } = { anchor: null, at: 0 };
+const moreMenuOpening: { anchor: unknown; at: number; width: number } = { anchor: null, at: 0, width: 0 };
 
 export function closeGlobalMoreMenu() {
     moreMenuOpening.anchor = null;
@@ -27,6 +27,10 @@ export function moreMenuAnchor(): unknown {
 
 export function moreMenuOpenedAt(): number {
     return moreMenuOpening.at;
+}
+
+export function moreMenuOpenedWidth(): number {
+    return moreMenuOpening.width;
 }
 
 export function moreMenuExport() { openExportDataModal(); closeGlobalMoreMenu(); }
@@ -59,6 +63,7 @@ export function showGlobalMoreMenu(btn, event, items) {
     if (!rect) return;
     moreMenuOpening.anchor = btn;
     moreMenuOpening.at = performance.now();
+    moreMenuOpening.width = window.innerWidth;
     uiState.moreMenuItems = items;
     uiState.moreMenuOpen = true;
     uiState.touch();

@@ -8,7 +8,7 @@
  *   ៣. សិទ្ធិ ៖ កាមេរ៉ា · ញ័រ · ហាម backup (កៅអី License មិនត្រូវក្លែង)
  *   ៤. Logo ៖ រាល់ density មាន PNG ៤ ទំហំត្រឹមត្រូវ · adaptive/themed icon
  *   ៥. Plugin ៖ រាល់ plugin ក្នុង package.json ត្រូវ sync ចូល Android project
- *   ៦. Web មិនផ្ទុកកូដ native ៖ គ្មាន import static ពី `@capacitor/*`/`@capgo/*`
+ *   ៦. Web មិនផ្ទុកកូដ native ៖ គ្មាន import static ពី `@capacitor/*`/`@capacitor-community/*`/`@capgo/*`
  *      ក្រៅ `src/platform/native-biometric.ts` · chunk native មិនចូល Service Worker
  *   ៧. config build Android ↔ template របស់ Capacitor ដែលដំឡើង ៖ SDK · AndroidX ស្មើ ·
  *      AGP · Gradle · google-services ស្ថិតក្នុងខ្សែ major.minor ដដែល (patch ឡើងបាន)
@@ -128,6 +128,8 @@ const manifest = read('android/app/src/main/AndroidManifest.xml');
 ok('សិទ្ធិ CAMERA (ស្កេន Barcode)', manifest.includes('android.permission.CAMERA'));
 ok('AndroidManifest គ្មាន screenOrientation (MainActivity សម្រេច ៖ tablet បង្វិលបាន)', !/screenOrientation/.test(manifest));
 ok('សិទ្ធិ VIBRATE (សញ្ញាស្កេន)', manifest.includes('android.permission.VIBRATE'));
+ok('សិទ្ធិ BLUETOOTH_SCAN មិនប្រើដើម្បីរកទីតាំង (neverForLocation · ម៉ាស៊ីនព្រីនស្លាក)', /android\.permission\.BLUETOOTH_SCAN"\s+android:usesPermissionFlags="neverForLocation"/.test(manifest));
+ok('សិទ្ធិ BLUETOOTH_CONNECT (ម៉ាស៊ីនព្រីនស្លាក)', manifest.includes('android.permission.BLUETOOTH_CONNECT'));
 ok('កាមេរ៉ាមិនមែនលក្ខខណ្ឌដំឡើង (required=false)', /android\.hardware\.camera"\s+android:required="false"/.test(manifest));
 ok('ហាម backup (កៅអី License មិនត្រូវក្លែងតាមការស្តារ)', manifest.includes('android:allowBackup="false"'));
 ok('ហាមផ្ទេរទិន្នន័យទៅទូរស័ព្ទថ្មី (dataExtractionRules)', manifest.includes('@xml/data_extraction_rules') &&
@@ -363,7 +365,7 @@ ok(`ប្រអប់ splash ស្ថិតក្នុងរង្វង់�
 /* ── ៥. Plugin ────────────────────────────────────────────────────────── */
 const pkg = JSON.parse(read('package.json') || '{}');
 const allDeps = Object.assign({}, pkg.dependencies, pkg.devDependencies);
-const plugins = Object.keys(allDeps).filter((n) => /^@(capacitor|capgo)\//.test(n) &&
+const plugins = Object.keys(allDeps).filter((n) => /^@(capacitor|capacitor-community|capgo)\//.test(n) &&
     !['@capacitor/core', '@capacitor/cli', '@capacitor/android'].includes(n));
 const settings = read('android/capacitor.settings.gradle');
 ok('ជាន់អប្បបរមា ៖ plugin native >= 5', plugins.length >= 5, plugins.length);
@@ -371,7 +373,7 @@ for (const name of plugins) {
     const dir = `../node_modules/${name}/android`;
     ok(`plugin ${name} sync ចូល Android project`, settings.includes(dir));
 }
-for (const want of ['@capacitor/app', '@capgo/capacitor-native-biometric', '@capacitor/filesystem', '@capacitor/share', '@capgo/capacitor-printer', '@capacitor/push-notifications']) {
+for (const want of ['@capacitor/app', '@capgo/capacitor-native-biometric', '@capacitor/filesystem', '@capacitor/share', '@capgo/capacitor-printer', '@capacitor/push-notifications', '@capacitor-community/bluetooth-le']) {
     ok(`plugin ដែល App ពឹង ៖ ${want}`, plugins.includes(want));
 }
 
@@ -386,7 +388,7 @@ function walk(dir, out = []) {
 }
 const srcFiles = exists('src') ? walk(path.join(ROOT, 'src')) : [];
 ok('ជាន់អប្បបរមា ៖ ស្កេនឯកសារ src >= 100', srcFiles.length >= 100, srcFiles.length);
-const staticNative = srcFiles.filter((f) => /^\s*import\s[^;]*from\s+['"]@(capacitor|capgo)\//m.test(fs.readFileSync(f, 'utf8')))
+const staticNative = srcFiles.filter((f) => /^\s*import\s[^;]*from\s+['"]@(capacitor|capacitor-community|capgo)\//m.test(fs.readFileSync(f, 'utf8')))
     .map((f) => path.relative(ROOT, f).split(path.sep).join('/'));
 ok('import static ពី plugin native មានតែក្នុង src/platform/native-biometric.ts',
     staticNative.length === 1 && staticNative[0] === 'src/platform/native-biometric.ts', staticNative.join(', '));

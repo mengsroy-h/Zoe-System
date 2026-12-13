@@ -32,12 +32,13 @@ describe('ម៉ឺនុយ (…) ↔ scroll', () => {
         expect(moreMenuScrollDismisses(table)).toBe(true);
     });
 
-    it('ធាតុដែលរមូរផ្ទុកប៊ូតុង (…) ➜ បិទ · document ➜ បិទ · ប៊ូតុងបាត់ពី DOM ➜ បិទ', () => {
+    it('ធាតុដែលរមូរផ្ទុកប៊ូតុង (…) ➜ បិទ · document ក្រោយ input ថ្មី ➜ បិទ (គ្មាន input ៖ more-menu-keyboard-close) · ប៊ូតុងបាត់ពី DOM ➜ បិទ', () => {
         const { card, header, table, rowBtn } = setup();
         showGlobalMoreMenu(rowBtn, null, []);
         expect(moreMenuScrollDismisses(table)).toBe(true);
         showGlobalMoreMenu(header, null, []);
         expect(moreMenuScrollDismisses(card)).toBe(true);
+        noteMoreMenuInput();
         expect(moreMenuScrollDismisses(document)).toBe(true);
         header.remove();
         expect(moreMenuScrollDismisses(table)).toBe(true);

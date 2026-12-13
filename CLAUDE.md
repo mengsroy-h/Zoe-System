@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.262` (`zoew-v526`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.263` (`zoew-v527`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.59` (`zoekeygen-v170`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -850,6 +850,15 @@ hangs ➜ `withTimeout` throws ➜ the save is refused.
   `MORE_MENU_FOLLOW_MAX_MS` passes; any rect change re-places it (no sub-pixel threshold) ⛔ never leave the menu where the button
   was when it opened (owner report: ⋮ and … opened hundreds of px from their button · `history-menu-dismiss-test.js` row and
   header, iOS and other paths · `tools/audit-tools/zoew/tests/more-menu-follow.test.ts` slow device and resnap timing).
+  The keyboard closing after the tap blurs the phone search is layout too: within `MORE_MENU_FOLLOW_MAX_MS` of opening and with
+  no user input after it, a window `resize` that keeps the width (the Android WebView grows `innerHeight`), a document
+  scroll (`settleDocumentScroll()` back to 0) and a scroll of a box that holds the button once the viewport height differs
+  from opening (`moreMenuViewportKey()`: the box grows and the browser pulls its `scrollTop` back) leave the menu open for the
+  follow loop (`dismissGlobalMoreMenuOnResize()` · `moreMenuResizeDismisses()` · `moreMenuScrollDismisses()`); a width change,
+  new input, a later resize or scroll, or a box scroll with the same viewport height (momentum moves the button) still closes
+  it ⛔ never bind `closeGlobalMoreMenu` to `resize` directly (owner report, APK: «ចុច ... ទៅវាគ្រាន់តែ glitch menu មកបន្តិច …
+  មិនបើក menu ទេ» · `tools/audit-tools/zoew/tests/more-menu-keyboard-close.test.ts` · `history-menu-dismiss-test.js`
+  `checkMenuSurvivesKeyboardClose()` row, scrolled row and header in Chromium with `innerHeight` 420 ➜ 760).
 - **🩺 ពិនិត្យសុខភាពប្រព័ន្ធ** (drawer): **9** rows, read-only — network · database (`databaseHealthLabel()`) · clock · License
   (Supabase: shop status) · storage · Service Worker · customer table · Apps Script version · Lookup. Count derived from
   `runHealthCheck()`; verdicts follow the core-table row «Health check»; the Apps Script path makes no network call.

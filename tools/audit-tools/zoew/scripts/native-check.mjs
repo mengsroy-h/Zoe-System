@@ -702,6 +702,36 @@ await scenario('៤ច. model · serial ឧបករណ៍ (APK ៖ ZoeDevice)',
     await closeSession(s, 'device-info');
 });
 
+const BLE_KT = fs.readFileSync(path.join(ROOT, 'node_modules/@capacitor-community/bluetooth-le/android/src/main/java/com/capacitorjs/community/plugins/bluetoothle/BluetoothLe.kt'), 'utf8');
+const BLE_METHODS = [...BLE_KT.matchAll(/@PluginMethod\s+fun (\w+)\(call: PluginCall\)/g)].map((m) => m[1]);
+const bleRespond = new Function(`(${RESPOND_DEFAULT.toString()})();
+    window.Capacitor.PluginHeaders.push({ name: 'BluetoothLe', methods: ${JSON.stringify(BLE_METHODS)}.map((m) => ({ name: m, rtype: 'promise' })).concat([{ name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'promise' }]) });
+    const base = window.__nativeRespond;
+    window.__nativeRespond = (plugin, method, options) => {
+        if (plugin === 'BluetoothLe' && method === 'requestDevice') return { __reject: true, message: 'requestDevice cancelled.' };
+        return base ? base(plugin, method, options) : undefined;
+    };`);
+await scenario('៤ជ. ម៉ាស៊ីនព្រីនស្លាក Niimbot (APK ៖ BluetoothLe)', async () => {
+    const s = await session({ respond: bleRespond });
+    const { page } = s;
+    ok('(លក្ខខណ្ឌចាំបាច់) Kotlin មាន @PluginMethod initialize · requestDevice · connect · getServices · startNotifications · writeWithoutResponse · disconnect',
+        ['initialize', 'requestDevice', 'connect', 'getServices', 'startNotifications', 'writeWithoutResponse', 'disconnect'].every((m) => BLE_METHODS.includes(m)), BLE_METHODS);
+    await page.click('#pageTabEntry'); await page.waitForTimeout(150);
+    await page.click('#modePhoneBtn'); await page.waitForTimeout(200);
+    ok('របៀប «🔎 មើលលេខ» មានប៊ូតុង «ភ្ជាប់ម៉ាស៊ីន»', await page.isVisible('#labelPrinterConnectBtn'));
+    ok('មុនចុច ៖ មិនទាន់ហៅ Bluetooth', (await calls(page, 'BluetoothLe')).length === 0);
+    await page.click('#labelPrinterConnectBtn');
+    await page.waitForTimeout(600);
+    const init = await calls(page, 'BluetoothLe', 'initialize');
+    ok('ចុច ➜ BluetoothLe.initialize (androidNeverForLocation)', init.length === 1 && init[0].options.androidNeverForLocation === true, init);
+    const req = await calls(page, 'BluetoothLe', 'requestDevice');
+    ok('➜ requestDevice សុំសេវា Niimbot', req.length === 1 && (req[0].options.optionalServices || []).includes('e7810a71-73ae-499d-8c15-faa9aef0c3f2'), req);
+    const note = await page.textContent('#labelPrinterBar');
+    ok('បោះបង់ការជ្រើសម៉ាស៊ីន ➜ ប្រាប់ ហើយប៊ូតុងភ្ជាប់នៅដដែល', note.includes('បោះបង់') && await page.isVisible('#labelPrinterConnectBtn'), note);
+    ok('គ្មាន «not implemented» (JS ហៅតែ method ដែល Kotlin មាន)', !(await page.evaluate(() => (window.__rejections || []).some((r) => /not implemented/.test(r)))));
+    await closeSession(s, 'label-printer');
+});
+
 await scenario('៥. web ធម្មតា (គ្មាន bridge) ៖ មិនប៉ះ', async () => {
     const s = await session({ native: false });
     const { page } = s;

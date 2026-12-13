@@ -146,7 +146,7 @@ export default defineConfig({
                     groups: [
                         { name: 'preload-helper', test: /vite[\\/]preload-helper/, priority: 3 },
                         { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 2 },
-                        { name: NATIVE_CHUNK, test: /node_modules[\\/]@(capacitor|capgo)[\\/]|[\\/]src[\\/]platform[\\/]native-biometric/, priority: 1 }
+                        { name: NATIVE_CHUNK, test: /node_modules[\\/]@(capacitor|capacitor-community|capgo)[\\/]|[\\/]src[\\/]platform[\\/]native-biometric/, priority: 1 }
                     ]
                 }
             }

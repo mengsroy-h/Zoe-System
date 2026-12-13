@@ -22,7 +22,7 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
 
 
 ===============================================================================
-បញ្ជីកូដភាគីទីបីដែល ship (៩)
+បញ្ជីកូដភាគីទីបីដែល ship (១១)
 ===============================================================================
 
 -------------------------------------------------------------------------------
@@ -154,6 +154,36 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
    គេហទំព័រ        : https://github.com/TanStack/virtual
    អត្ថបទអាជ្ញាប័ណ្ណ : មើលផ្នែក «អត្ថបទ MIT License» ខាងក្រោម
 
+-------------------------------------------------------------------------------
+១០. NiimBlueLib — កំណែ 0.50.0 (ពិធីការម៉ាស៊ីនព្រីនស្លាក Niimbot) និងកញ្ចប់រង
+-------------------------------------------------------------------------------
+   ឯកសារដែល ship  : bundle របស់ ZoeW ក្នុង dist/assets/ (ផ្ទុកតាម import() ពេលភ្ជាប់ម៉ាស៊ីន)
+   កញ្ចប់ npm      : `@mmote/niimbluelib@0.50.0` · `async-mutex@0.5.0` · `eventemitter3@5.0.4` ·
+                     `crc-32@1.2.2` (Apache License 2.0)
+   តួនាទី          : ភ្ជាប់ និងព្រីនស្លាកលើម៉ាស៊ីន Niimbot ពីរបៀប «🔎 មើលលេខ»
+   អាជ្ញាប័ណ្ណ      : MIT License (niimbluelib · async-mutex · eventemitter3) ·
+                     Apache License 2.0 (crc-32)
+   កម្មសិទ្ធិ       : Copyright (c) 2024 MultiMote ·
+                     Copyright (c) 2016 Christian Speckner ·
+                     Copyright (c) 2014 Arnout Kazemier ·
+                     Copyright (C) 2014-present SheetJS LLC (crc-32)
+   គេហទំព័រ        : https://github.com/MultiMote/niimbluelib ·
+                     https://github.com/DirtyHairy/async-mutex ·
+                     https://github.com/primus/eventemitter3 ·
+                     https://github.com/SheetJS/js-crc32
+   អត្ថបទអាជ្ញាប័ណ្ណ : មើលផ្នែក «អត្ថបទ MIT License» និង «អត្ថបទ Apache License 2.0» ខាងក្រោម
+
+-------------------------------------------------------------------------------
+១១. Capacitor Bluetooth LE — @capacitor-community/bluetooth-le 8.4.0
+-------------------------------------------------------------------------------
+   ឯកសារដែល ship  : bundle របស់ ZoeW ក្នុង dist/assets/ · App Android (APK)
+   កញ្ចប់ npm      : `@capacitor-community/bluetooth-le@8.4.0`
+   តួនាទី          : App Android ភ្ជាប់ម៉ាស៊ីនព្រីនស្លាកតាម Bluetooth
+   អាជ្ញាប័ណ្ណ      : MIT License
+   កម្មសិទ្ធិ       : Copyright (c) 2021 Capacitor plugin for Bluetooth Low Energy
+   គេហទំព័រ        : https://github.com/capacitor-community/bluetooth-le
+   អត្ថបទអាជ្ញាប័ណ្ណ : មើលផ្នែក «អត្ថបទ MIT License» ខាងក្រោម
+
 
 ===============================================================================
 កូដភាគីទីបីក្នុង repository ដែលមិន ship ទៅអតិថិជន (២)
@@ -163,7 +193,7 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
 (ឧ. ដាក់ជាសាធារណៈ) attribution ខាងក្រោមត្រូវនៅជាមួយ ៖
 
 -------------------------------------------------------------------------------
-១០. SQL ពី Supabase — tools/audit-tools/supabase-shim/ (00 · 01 · 02 · 03 · 04)
+១២. SQL ពី Supabase — tools/audit-tools/supabase-shim/ (00 · 01 · 02 · 03 · 04)
 -------------------------------------------------------------------------------
    តួនាទី          : ធ្វើត្រាប់ schema/role របស់ Supabase ពិត ក្នុងអ្នកយាម
                      (05-realtime.sql ជាកូដរបស់ Zoe-System មិនមែនច្បាប់ចម្លង)
@@ -175,7 +205,7 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
                      LICENSES/MIT-supabase-auth.txt
 
 -------------------------------------------------------------------------------
-១១. Gradle Wrapper — ZoeW/android/gradlew · gradlew.bat ·
+១៣. Gradle Wrapper — ZoeW/android/gradlew · gradlew.bat ·
     gradle/wrapper/gradle-wrapper.jar
 -------------------------------------------------------------------------------
    តួនាទី          : build App Android
@@ -216,7 +246,7 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
 
 
 ===============================================================================
-អត្ថបទ MIT License (អនុវត្តលើធាតុទី ២ · ៤ · ៥ · ៦ · ៧ និងទី ៩)
+អត្ថបទ MIT License (អនុវត្តលើធាតុទី ២ · ៤ · ៥ · ៦ · ៧ · ៩ · ១០ និងទី ១១)
 ===============================================================================
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -239,7 +269,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 ===============================================================================
-អត្ថបទ Apache License 2.0 (អនុវត្តលើធាតុទី ១ · ៣ និងទី ១១)
+អត្ថបទ Apache License 2.0 (អនុវត្តលើធាតុទី ១ · ៣ · ១០ (crc-32) និងទី ១៣)
 ===============================================================================
 
 អត្ថបទពេញលេញ ស្ថិតក្នុង ៖ LICENSES/Apache-2.0.txt

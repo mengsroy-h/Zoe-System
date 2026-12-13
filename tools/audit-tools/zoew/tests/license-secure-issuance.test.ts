@@ -33,7 +33,7 @@ async function harness(receipts = true) {
         getWithMetadata: async () => state ? { data: structuredClone(state), etag: String(etag) } : null,
         setJSON: vi.fn(async (_path: string, next: any, options: any) => {
             if (options.onlyIfNew ? state !== null : options.onlyIfMatch !== String(etag)) return { modified: false };
-            state = structuredClone(next); etag++; return { modified: true };
+            state = structuredClone(next); etag++; return { modified: true, etag: String(etag) };
         })
     };
     const service = createSeatStageService({ store, enabled: true, publicKeys: [seller.publicKey], now: () => now,

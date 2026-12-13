@@ -17,12 +17,13 @@ async function signed(key: webcrypto.CryptoKey, value: any) {
 }
 async function fixture(receipts = false) {
     const seller = await keys(), device = await keys(), impostor = await keys();
-    let row: any = null, etag = 0;
+    let row: any = null, etag = 0, outage = false;
     const store = {
         getWithMetadata: async () => row ? { data: structuredClone(row), etag: String(etag) } : null,
         setJSON: async (_key: string, value: any, opts: any) => {
+            if (outage && (opts.onlyIfNew || opts.onlyIfMatch)) return { modified: true, etag: '' };
             if ((opts.onlyIfNew && row) || (opts.onlyIfMatch && opts.onlyIfMatch !== String(etag))) return { modified: false };
-            row = structuredClone(value); etag++; return { modified: true };
+            row = structuredClone(value); etag++; return { modified: true, etag: String(etag) };
         }
     };
     const receiptPair = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
@@ -33,7 +34,7 @@ async function fixture(receipts = false) {
     const request = async (who: any, action: string, revision: number, extra = {}) => service.execute(await signed(who.privateKey, { ...base, action, revision, ...extra }));
     const configure = () => request(seller, 'configure', 0, { licenseExpiresAt: now + 86400000, maxDevices: 1, revoked: false });
     const enroll = async (display?: any) => request(seller, 'enroll', 1, { slot: 'd1', publicKey: device.publicKey, releaseEpoch: 0, enrollment: await signed(device.privateKey, { domain: 'zoe-license-enrollment-v1', audience: 'https://zoew.netlify.app', app: base.app, keyId: base.keyId, publicKey: device.publicKey, nonce: '0123456789abcdef0123456789abcdef', ...(display ? { display } : {}) }) });
-    return { service, seller, device, impostor, request, configure, enroll, row: () => row, store, base, receiptPublicKey };
+    return { service, seller, device, impostor, request, configure, enroll, row: () => row, store, base, receiptPublicKey, outage: (on: boolean) => { outage = on; } };
 }
 describe('ការចុះឈ្មោះ License ជាដំណាក់កាល', () => {
     it('បិទតាមលំនាំដើម ដោយមិនអានឬសរសេរទិន្នន័យ', async () => {
@@ -53,6 +54,19 @@ describe('ការចុះឈ្មោះ License ជាដំណាក់ក�
             }
         } finally { if (old === undefined) delete process.env.ZOE_LICENSE_SEAT_STAGE; else process.env.ZOE_LICENSE_SEAT_STAGE = old; }
     });
+    it('A644 ៖ Blobs ឆ្លើយ 5xx/403 លើការសរសេរ CAS (@netlify/blobs ត្រឡប់ modified:true · etag ទទេ) ➜ មិនប្រាប់ថាបានកត់ · លទ្ធផលមិនប្រាកដ', async () => {
+        const f = await fixture();
+        expect((await f.configure()).status).toBe(200);
+        const before = JSON.stringify(f.row());
+        f.outage(true);
+        const res = await f.enroll();
+        expect(res.status).toBe(503);
+        expect(res.body).toMatchObject({ reason: 'outcome-unverified' });
+        expect(JSON.stringify(f.row())).toBe(before);
+        f.outage(false);
+        expect((await f.enroll()).status).toBe(200);
+    });
+
     it('ទាមទារអ្នកលក់ចុះឈ្មោះ មិនជឿឧបករណ៍ដែលចម្លងលេខសម្គាល់', async () => {
         const f = await fixture(); expect((await f.configure()).status).toBe(200);
         expect((await f.request(f.device, 'enroll', 1, { slot: 'd1', publicKey: f.device.publicKey, releaseEpoch: 0 })).status).toBe(403);

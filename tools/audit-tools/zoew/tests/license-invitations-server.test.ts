@@ -12,14 +12,16 @@ const sign = (key: any, c: any) => { const payload = Buffer.from(JSON.stringify(
 it('បិទនៅពេលគ្មានការកំណត់សម្ងាត់', async () => { expect((await createInvitationService({ enabled: true }).execute({})).status).toBe(503); });
 async function fixture(display?: any) {
     const seller = keys(), device = keys(), receipt = keys(), stranger = keys();
-    let time = 1800000000000, etag = 1;
+    let time = 1800000000000, etag = 1, outage = false;
     let row: any = { schema: 1, revision: 1, releaseEpoch: 0, maxDevices: 1, licenseExpiresAt: time + 86400000, revoked: false, mode: 'staged', seats: {} };
     const store = { getWithMetadata: async () => ({ data: structuredClone(row), etag: String(etag) }), setJSON: async (_: any, v: any, o: any) => {
+            if (outage && o.onlyIfMatch)
+                return { modified: true, etag: '' };
             if (o.onlyIfMatch !== String(etag))
                 return { modified: false };
             row = structuredClone(v);
             etag++;
-            return { modified: true };
+            return { modified: true, etag: String(etag) };
         } };
     const service = createInvitationService({ store, enabled: true, encryptionKey: crypto.randomBytes(32).toString('base64url'), publicKeys: [seller.publicKey], receiptPrivateJwk: receipt.privateKey.export({ format: 'jwk' }), now: () => time });
     const keyId = 'SYNTHETICKEY123456789', inviteId = keyId + '.0123456789ABCDEF';
@@ -29,7 +31,7 @@ async function fixture(display?: any) {
     const keyString = 'ZOEKEY-' + license.payload + '.' + license.signature;
     const enrollment = sign(device, { domain: 'zoe-license-enrollment-v1', audience: base.audience, app: 'ZOE', keyId, inviteId, target: 'pwa', nonce: '0123456789abcdef0123456789abcdef', publicKey: device.publicKey, ...(display ? { display } : {}) });
     const create = () => call(seller, 'create', { revision: 1, target: 'pwa', invitationExpiresAt: time + 60000, keyString });
-    return { service, store, seller, device, receipt, stranger, base, call, keyString, enrollment, create, row: () => row, advance: (ms = 70000) => { time += ms; } };
+    return { service, store, seller, device, receipt, stranger, base, call, keyString, enrollment, create, row: () => row, advance: (ms = 70000) => { time += ms; }, outage: (on: boolean) => { outage = on; } };
 }
 it('រក្សាសោអ៊ិនគ្រីប ហើយផ្តល់តែឧបករណ៍ដែលបានអនុម័ត', async () => {
     const f = await fixture();
@@ -45,6 +47,16 @@ it('រក្សាសោអ៊ិនគ្រីប ហើយផ្តល់ត
     expect((await call(device, 'status', { requestId })).body.keyString).toBe(keyString);
     f.row().releaseEpoch++;
     expect((await call(device, 'status', { requestId })).status).toBe(410);
+});
+it('A644 ៖ Blobs ឆ្លើយ 5xx/403 លើការសរសេរ CAS (modified:true · etag ទទេ) ➜ មិនប្រាប់ថាបានកត់ការអញ្ជើញ · លទ្ធផលមិនប្រាកដ', async () => {
+    const f = await fixture();
+    const before = JSON.stringify(f.row());
+    f.outage(true);
+    const res = await f.create();
+    expect(res.status).toBe(503);
+    expect(JSON.stringify(f.row())).toBe(before);
+    f.outage(false);
+    expect((await f.create()).status).toBe(200);
 });
 it('ការស្នើម្តងទៀតរក្សាលេខដដែល និងបញ្ជីមិនប្តូរកំណែ', async () => {
     const f = await fixture();

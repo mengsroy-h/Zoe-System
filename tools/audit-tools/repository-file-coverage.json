@@ -1005,7 +1005,7 @@
     "NOTICE": {
       "policy": "guard-7",
       "encoding": "lf-text",
-      "sha256": "edc4713cb7ab921710ebc9ec278a3ca25e8ebca14319745f1bf3f586de504ed8"
+      "sha256": "692caa40d46b7c3263b8c7f2a4a28888d9b8dd2933810ea96fc86b0984463a2a"
     },
     "README.md": {
       "policy": "guard-13"
@@ -5883,6 +5883,18 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/package-count-guard.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/app/components/entry/LabelPrinterBar.tsx": {
+      "policy": "zoew-react-ui"
+    },
+    "ZoeW/src/features/label-printer.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/platform/niimbot-transport.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/label-printer.test.ts": {
       "policy": "zoew-self-verification"
     }
   }

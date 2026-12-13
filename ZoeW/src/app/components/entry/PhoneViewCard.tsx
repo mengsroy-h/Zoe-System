@@ -1,6 +1,8 @@
 import { viewState } from '../../../core/view-state';
 import { phoneViewMoneyText, phoneViewParts, type PhoneViewEntry, type PhoneViewState } from '../../../features/phone-view';
 import { useStoreFields } from '../../hooks/useStore';
+import { labelPrintable } from '../../../features/label-printer';
+import { LabelPrinterBar } from './LabelPrinterBar';
 
 const STATE_CLASS: Record<PhoneViewState, string> = { ok: '', wait: ' is-wait', warn: ' is-warn' };
 
@@ -59,6 +61,7 @@ export function PhoneViewCard() {
                     ))}
                 </ul>
             ) : null}
+            <LabelPrinterBar canPrint={labelPrintable(current)} />
         </div>
     );
 }

@@ -1077,6 +1077,12 @@ html.ios-scroll-edge .side-drawer {
 .phone-view-recent-item.is-warn { border-left-color: var(--warning); }
 .phone-view-recent-phone { font-size: calc(15 * var(--fs-unit)); font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
 .phone-view-recent-phone .phone-view-tail { margin-left: 0.08em; font-size: 1em; }
+.label-printer-bar { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px dashed var(--border-color); font-size: calc(12 * var(--fs-unit)); color: var(--text-muted); }
+.label-printer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.label-printer-status { font-weight: 700; color: var(--text-main); overflow-wrap: anywhere; }
+.label-printer-bar.is-ready .label-printer-status { color: var(--success); }
+.label-printer-auto { display: inline-flex; align-items: center; gap: 6px; color: var(--text-main); }
+.label-printer-note { font-size: calc(11 * var(--fs-unit)); line-height: 1.45; overflow-wrap: anywhere; }
 .stat-card .label { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.3; }
 .financial-row #summaryCodRiel, .financial-row #summaryDodRiel, .financial-row #summaryTotalRiel { white-space: nowrap; }
 

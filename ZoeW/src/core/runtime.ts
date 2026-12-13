@@ -168,4 +168,8 @@ export const ACTION_ALLOWLIST = [
     "toggleTrashReasonFilter",
     "updateBatchScanCount",
     "verifySecurityPin",
+    "connectLabelPrinter",
+    "disconnectLabelPrinter",
+    "printLatestPhoneLabel",
+    "toggleLabelAutoPrint",
 ];

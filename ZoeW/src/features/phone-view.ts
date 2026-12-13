@@ -1,10 +1,12 @@
 import { dataState, firebaseState } from '../core/state';
 import { normalizeStoredPhone } from '../core/text';
+import { getFormattedDate } from '../core/timezone';
 import { viewState } from '../core/view-state';
 import { hapticScan } from '../platform/haptics';
 import { playBeep } from '../services/history-write';
 import { attemptAutoLookup, type LookupSink } from './auto-lookup';
 import { isPinFlowPending } from './config';
+import { autoPrintPhoneLabel } from './label-printer';
 import { requestPinBeforeConfig } from './pin';
 import { scanQueueActive, scanQueueState } from './scan-queue';
 
@@ -25,6 +27,7 @@ export interface PhoneViewEntry {
     state: PhoneViewState;
     source: PhoneViewSource;
     note: string;
+    date?: string;
 }
 
 interface PhoneViewHit {
@@ -32,6 +35,7 @@ interface PhoneViewHit {
     locker: string;
     cod: number;
     dod: number;
+    date: string;
 }
 
 let phoneViewSeq = 0;
@@ -84,14 +88,16 @@ function barcodeIn(item, key: string) {
 }
 
 function hitOf(item, barcode): PhoneViewHit {
-    return { phone: phoneOf(item.phone), locker: lockerOf(barcode.locker, item.locker), cod: phoneViewMoney(barcode.cod), dod: phoneViewMoney(barcode.dod) };
+    return { phone: phoneOf(item.phone), locker: lockerOf(barcode.locker, item.locker), cod: phoneViewMoney(barcode.cod), dod: phoneViewMoney(barcode.dod), date: String(item.scanDate || '') };
 }
 
 function showPhone(seq: number, code: string, hit: PhoneViewHit, source: PhoneViewSource, note: string, state: PhoneViewState = 'ok') {
-    putPhoneViewEntry({ seq, code, phone: hit.phone, locker: hit.locker, cod: hit.cod, dod: hit.dod, state, source, note });
+    const entry: PhoneViewEntry = { seq, code, phone: hit.phone, locker: hit.locker, cod: hit.cod, dod: hit.dod, state, source, note, date: hit.date };
+    putPhoneViewEntry(entry);
     if (state === 'ok') {
         playBeep();
         hapticScan();
+        autoPrintPhoneLabel(entry);
     } else {
         warnFeedback();
     }
@@ -102,7 +108,7 @@ function warnFeedback() {
 }
 
 function showWarning(seq: number, code: string, note: string, hit?: PhoneViewHit | null, source: PhoneViewSource = '') {
-    const base = hit || { phone: '', locker: '', cod: 0, dod: 0 };
+    const base = hit || { phone: '', locker: '', cod: 0, dod: 0, date: '' };
     putPhoneViewEntry({ seq, code, phone: base.phone, locker: base.locker, cod: base.cod, dod: base.dod, state: 'warn', source, note });
     warnFeedback();
 }
@@ -147,7 +153,7 @@ function lookupPhone(seq: number, code: string, partial: PhoneViewHit | null) {
         const locker = partial ? partial.locker : '';
         if (outcome === 'fill' && found.phone) {
             const saved = partial ? '' : PHONE_VIEW_NOT_SAVED_TEXT;
-            showPhone(seq, code, { phone: found.phone, locker, cod: found.cod, dod: found.dod }, 'lookup', [note, saved].filter(Boolean).join(' · '));
+            showPhone(seq, code, { phone: found.phone, locker, cod: found.cod, dod: found.dod, date: (partial && partial.date) || getFormattedDate() }, 'lookup', [note, saved].filter(Boolean).join(' · '));
             return;
         }
         if (outcome === 'locked') {
@@ -192,7 +198,7 @@ export function showScannedPhone(raw): boolean {
         }
         const queued = (Array.isArray(scanQueueState.rows) ? scanQueueState.rows : []).find((r) => r && phoneOf(r.phone) && String(r.code).toUpperCase() === key);
         if (queued) {
-            showPhone(seq, code, { phone: phoneOf(queued.phone), locker: '', cod: phoneViewMoney(queued.cod), dod: phoneViewMoney(queued.dod) }, 'queue', '📥 ក្នុងជួរ «📥» · ' + PHONE_VIEW_NOT_SAVED_TEXT);
+            showPhone(seq, code, { phone: phoneOf(queued.phone), locker: '', cod: phoneViewMoney(queued.cod), dod: phoneViewMoney(queued.dod), date: getFormattedDate() }, 'queue', '📥 ក្នុងជួរ «📥» · ' + PHONE_VIEW_NOT_SAVED_TEXT);
             return true;
         }
     }

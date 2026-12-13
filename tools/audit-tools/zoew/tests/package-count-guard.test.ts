@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
@@ -50,6 +52,17 @@ describe('findPackageCountGaps (pure)', () => {
         });
         expect(gaps).toEqual([]);
     });
+
+    it('A641 ៖ ថ្ងៃដែល «Reset ចំនួនយករួច» (pickupResetEpoch > 0) ➜ មិនវាស់ (barcode បិទមុន Reset មិនរាប់ក្នុងចំនួនយក តាមការសម្រេច)', () => {
+        const gaps = findPackageCountGaps({
+            dailyRevenue: { '2026-12-04': { totalCount: 3 }, '2026-12-06': { totalCount: 1 } },
+            dailyPickup: { '2026-12-04': { packagesPickedUp: 0, pickupRevision: 2, pickupResetEpoch: 1 }, '2026-12-06': { packagesPickedUp: 0, pickupRevision: 1, pickupResetEpoch: 0 } },
+            history: [row('h1', '2026-12-04', [b('A', { isClosed: true }), b('B', { isClosed: true })]), row('h2', '2026-12-06', [b('C', { isClosed: true })])],
+            trash: [row('t1', '2026-12-04', [b('D', { isClosed: true })], { trashReason: 'pickup' })],
+            sinceDay: '2026-11-13'
+        });
+        expect(gaps).toEqual([{ day: '2026-12-06', scanned: 1, picked: 0, open: 0, kept: 0, gap: 1 }]);
+    });
 });
 
 describe('checkPackageCountGuard (runtime, read-only)', () => {
@@ -80,7 +93,7 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         const confirmed = checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS);
         expect(confirmed.map((gap) => [gap.day, gap.gap])).toEqual([['2026-12-01', 1]]);
         expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
-        expect((window as any).ZoeErrors.capture).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ zone: 'money', day: '2026-12-01', gap: 1 }));
+        expect((window as any).ZoeErrors.capture).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ zone: 'money', date: '2026-12-01', gap: 1 }));
         expect(uiState.toasts.length).toBeGreaterThan(0);
         checkPackageCountGuard(now + 2 * PACKAGE_GUARD_CONFIRM_MS);
         expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
@@ -97,6 +110,36 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         checkPackageCountGuard(now + 3 * PACKAGE_GUARD_CONFIRM_MS);
         checkPackageCountGuard(now + 4 * PACKAGE_GUARD_CONFIRM_MS);
         expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(2);
+    });
+
+    it('A641 ៖ ចន្លោះដែលរាយការណ៍រួច ហើយថ្ងៃនោះជាប់រវល់មួយជុំ (ស្កេនកំពុងរក្សាទុក) ➜ មិនរាយការណ៍ម្តងទៀតក្នុងវគ្គដដែល', () => {
+        checkPackageCountGuard(now);
+        checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS);
+        expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
+        dataState.scanHistory = [row('p1', '2026-12-01', [], { scanPending: { op: 'x' } })] as any;
+        checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS + 60000);
+        dataState.scanHistory = [];
+        checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS + 120000);
+        checkPackageCountGuard(now + 3 * PACKAGE_GUARD_CONFIRM_MS);
+        expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
+    });
+
+    it('A641 ៖ Sentry ទទួលគ្រប់ថ្ងៃដែលមានចន្លោះ ៖ ថ្ងៃនៅក្នុងឈ្មោះ field ដែល ZoeErrors ប្រើជាអត្តសញ្ញាណ (REPEAT_IDENTITY_KEYS)', () => {
+        const source = readFileSync(path.resolve(__dirname, '../../../../ZoeW/public/error-reporting.js'), 'utf8');
+        const listed = /const REPEAT_IDENTITY_KEYS = \[([^\]]*)\]/.exec(source);
+        expect(listed).not.toBeNull();
+        const identityKeys = Array.from(listed![1].matchAll(/'([^']+)'/g), (m) => m[1]);
+        expect(identityKeys.length).toBeGreaterThan(0);
+        dataState.dailyRevenueData = { '2026-12-01': { totalCount: 29 }, '2026-12-02': { totalCount: 5 } } as any;
+        dataState.dailyPickupData = { '2026-12-01': { packagesPickedUp: 28 }, '2026-12-02': { packagesPickedUp: 3 } } as any;
+        checkPackageCountGuard(now);
+        checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS);
+        const calls = (window as any).ZoeErrors.capture.mock.calls;
+        expect(calls).toHaveLength(2);
+        calls.forEach((call: any, i: number) => {
+            const day = ['2026-12-01', '2026-12-02'][i];
+            expect(identityKeys.some((key) => call[1][key] === day)).toBe(true);
+        });
     });
 
     it('ចន្លោះដែលបាត់វិញមុន ១០ នាទី (ការសម្អាត ឬការយកកំពុងបញ្ចប់) ➜ មិនរាយការណ៍', () => {

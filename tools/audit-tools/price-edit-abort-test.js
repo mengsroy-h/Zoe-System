@@ -238,13 +238,16 @@ function makeCtx(mode) {
     vm.runInContext('var probeDatabaseLiveness = function () { return Promise.resolve(null); };', ctx);
     // ⛔ ការអាន server ក្នុង sandbox ឆ្លង `fb.get` (គ្មាន REST) · ជួររង់ចាំ monthly mutation ពិត (`monthlyRootMutation`)
     vm.runInContext('var txRestUrl = function () { return null; }; var txReadServerValue = function () { return Promise.reject(new Error("rest unused")); }; var monthlyQueues = new WeakMap();', ctx);
-    vm.runInContext('const DB_OP_TIMEOUT_MS = ' + (DB_OP_TIMEOUT ? DB_OP_TIMEOUT[1] : '15000') + ';\n'
-        + 'const DAILY_COLLECTED_KEEP_DAYS = ' + (COLLECTED_DAYS ? COLLECTED_DAYS[1] : '7') + ';\n'
+    ok('ថេរ DB_OP_TIMEOUT_MS · DAILY_COLLECTED_KEEP_DAYS ស្រង់ពីកូដដែលដឹកជាមួយ App (⛔ មិនចម្លងដោយដៃ)', !!(DB_OP_TIMEOUT && COLLECTED_DAYS),
+        { DB_OP_TIMEOUT_MS: !!DB_OP_TIMEOUT, DAILY_COLLECTED_KEEP_DAYS: !!COLLECTED_DAYS });
+    const SHARED_CONSTS = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'LEDGER_OP_RING_MAX', 'TRASH_WRITE_SLOW_NOTICE_MS']
+        .map(name => ({ name, declaration: new RegExp('const ' + name + ' = [^;]+;').exec(SRC) }));
+    const sharedMissing = SHARED_CONSTS.filter(entry => !entry.declaration).map(entry => entry.name);
+    ok('ថេរ sandbox ' + SHARED_CONSTS.length + ' ស្រង់ពីកូដដែលដឹកជាមួយ App', sharedMissing.length === 0, { missing: sharedMissing });
+    vm.runInContext('const DB_OP_TIMEOUT_MS = ' + (DB_OP_TIMEOUT ? DB_OP_TIMEOUT[1] : '0') + ';\n'
+        + 'const DAILY_COLLECTED_KEEP_DAYS = ' + (COLLECTED_DAYS ? COLLECTED_DAYS[1] : '0') + ';\n'
         + 'const PICKUP_DATE_KEY_PATTERN = /^\\d{4}-\\d{2}-\\d{2}$/;\n'
-        + ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'LEDGER_OP_RING_MAX', 'TRASH_WRITE_SLOW_NOTICE_MS'].map(name => {
-            const declaration = new RegExp('const ' + name + ' = [^;]+;').exec(SRC);
-            return declaration ? declaration[0] : '';
-        }).join('\n') + '\n'
+        + SHARED_CONSTS.map(entry => entry.declaration ? entry.declaration[0] : '').join('\n') + '\n'
         + NEEDED.filter((n) => sliceFn(n)).map(sliceFn).join('\n'), ctx);
     const operation = moduleRuntime(ROOT, SRC, ['src/core/shop-scope.ts', 'src/domain/barcode-key.ts', 'src/domain/scan-protocol.ts', 'src/services/row-operation-lock.ts', 'src/services/price-operation.ts']);
     vm.runInContext(operation.code, ctx);

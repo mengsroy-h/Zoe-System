@@ -183,7 +183,7 @@ async function renewalHarness(expiresAt = 999999) {
         setJSON: vi.fn(async (_path: string, next: typeof saved, options: any) => {
             if (options.onlyIfMatch !== String(saved.revision)) return { modified: false };
             saved = structuredClone(next);
-            return { modified: true };
+            return { modified: true, etag: String(saved.revision) };
         })
     };
     const service = createSeatStageService({ store, enabled: true, now: () => 1000000,
@@ -255,7 +255,7 @@ async function migrationHarness(expiresAt: unknown = 5000000.75) {
         getWithMetadata: async () => ({ data: structuredClone(saved), etag: String(saved.revision) }),
         setJSON: vi.fn(async (_path: string, next: any, options: any) => {
             if (options.onlyIfMatch !== String(saved.revision)) return { modified: false };
-            saved = structuredClone(next); return { modified: true };
+            saved = structuredClone(next); return { modified: true, etag: String(saved.revision) };
         })
     };
     const service = createSeatStageService({ store, enabled: true, now: () => 1000000,

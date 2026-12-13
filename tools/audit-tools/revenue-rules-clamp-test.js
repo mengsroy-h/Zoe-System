@@ -425,7 +425,7 @@ function makeSandbox(seed) {
         + fnSrc.markPickupBarcodes + '\n'
         + fnSrc.revertPickupMarks + '\n'
         + fnSrc.reapplyPickupMarks + '\n'
-        + 'const PICKUP_PHONE_KEY_MAX = 64;\n'
+        + (shippedDecl(SRC.match(/\bconst PICKUP_PHONE_KEY_MAX = [^;\n]+;/), 'PICKUP_PHONE_KEY_MAX', ['const PICKUP_PHONE_KEY_MAX = 64;']))[0] + '\n'
         + 'function mark(code, phone, closed) { return { key: pickupBarcodeKey(code), phoneKey: phone, closed: closed }; }\n'),
         ctx);
     return ctx;

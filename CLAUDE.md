@@ -746,6 +746,7 @@ pickedUpPhones   = count per value        ← derived mirror
 - Barcode key = `barcodeRegistryKey(code)`. The server verdict beats the local view (`reapplyPickupMarks()` writes it and
   removes local marks it excludes). A failed write never rolls memory back — toast and let the next snapshot heal.
 - A rejected close and pickup-intent recovery read history/trash from the server before reconciling pickup marks; unreadable data retains the intent. An unchanged mark preserves Reset instead of resurrecting older closed barcodes.
+- A pickup-day write the rules refuse (`permission_denied`, either backend) counts `commitTries` on its journal entry; at `CLEANUP_LEDGER_RETRY_MAX` the entry holds `recovery-pending`, reports Sentry `zone: 'data'` once and tries again only every `PICKUP_COMMIT_REFUSED_RETRY_MS`; a committed write clears the count. Other failures retry uncounted ⛔ never a refused write re-sent on every listener event, never a refusal that drops the entry.
 - A phone edit must reassign only barcode identities already counted in that day's pickup record; changing an owner must not
   create a missing key or restore a Reset count. Scan merges change nothing.
 - `pickupSetFromRecord(record)` reads only `pickedUpBarcodes` (absent ➜ empty set) ⛔ never seed a day from a recount of history or from

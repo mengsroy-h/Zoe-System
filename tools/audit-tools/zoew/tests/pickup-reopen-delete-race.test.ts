@@ -206,11 +206,16 @@ function stampForeignClaim(id: string) {
     row.barcodes.forEach((b: any) => { b.trashClaim = 'tc_other_device'; b.trashClaimAt = NOW; });
     setAt(HISTORY + '/' + id, row);
 }
-function deleteRowLeavingGap(id: string) {
+type TrashReason = 'delete' | 'remove' | 'pickup';
+function deleteRowLeavingGap(id: string, reason: TrashReason = 'delete') {
     const row = getAt(HISTORY + '/' + id);
     setAt(HISTORY + '/' + id, null);
-    return () => setAt(TRASH + '/' + id, { ...row, trashReason: 'delete', isFromDeletion: true, deletedAt: NOW,
-        barcodes: row.barcodes.map((b: any) => { const copy = { ...b, isFromDeletion: true }; delete copy.trashClaim; delete copy.trashClaimAt; return copy; }) });
+    const fromDeletion = reason !== 'remove';
+    return () => setAt(TRASH + '/' + id, { ...row, trashReason: reason, isFromDeletion: fromDeletion, deletedAt: NOW,
+        barcodes: row.barcodes.map((b: any) => {
+            const copy = { ...b, isFromDeletion: fromDeletion, ...(reason === 'remove' ? { isDeducted: true } : {}) };
+            delete copy.trashClaim; delete copy.trashClaimAt; return copy;
+        }) });
 }
 function bumpPickupRevisionElsewhere() {
     const day = getAt(PICKUP + '/' + DAY) || {};
@@ -228,7 +233,7 @@ async function resetPickupDay() {
     await callPartialBackendFixtureMethod(firebaseState.fb, 'runTransaction', [makeRef(DB, PICKUP + '/' + DAY), pickup.pickupResetRecord]);
 }
 
-async function reopenDuringDelete(opts: { refuseRollback?: boolean } = {}) {
+async function reopenDuringDelete(opts: { refuseRollback?: boolean; reason?: TrashReason } = {}) {
     seedItem(ID, CODES, CODES);
     await pickup.capturePickupContext(DAY);
     loadViewsFromServer();
@@ -250,7 +255,7 @@ async function reopenDuringDelete(opts: { refuseRollback?: boolean } = {}) {
         return null;
     };
     lab.getGate = (path: string) => {
-        if (path === HISTORY && !landTrash) landTrash = deleteRowLeavingGap(ID);
+        if (path === HISTORY && !landTrash) landTrash = deleteRowLeavingGap(ID, opts.reason);
         return null;
     };
     const adapter: any = firebaseState.fb;
@@ -324,8 +329,12 @@ it('control ៖ the rollback is refused, then a Reset clears the day ➜ the rec
     expect(pickupCount()).toBe(0);
 });
 
-async function reopenThenPageDies() {
+async function reopenThenPageDies(opts: { reason?: TrashReason; resetFirst?: boolean } = {}) {
     seedItem(ID, CODES, CODES);
+    if (opts.resetFirst) {
+        await resetPickupDay();
+        expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ Reset សម្អាត key មុនការបើកឡើងវិញ').toEqual([]);
+    }
     await pickup.capturePickupContext(DAY);
     loadViewsFromServer();
     lab.txGate = (path: string) => (path === HISTORY + '/' + ID ? new Promise<void>(() => {}) : null);
@@ -334,7 +343,7 @@ async function reopenThenPageDies() {
     expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ ការសរសេរ optimistic លុប key រួច').toEqual([]);
     expect(pickup.readPickupJournal().map((e) => e.stage), 'លក្ខខណ្ឌមុន ៖ journal នៅ').toEqual(['started']);
     lab.txGate = null;
-    deleteRowLeavingGap(ID)();
+    deleteRowLeavingGap(ID, opts.reason)();
     firebaseState.authGeneration++;
 }
 
@@ -363,4 +372,66 @@ it('control ៖ a committed reopen with no concurrent Delete deletes the keys', 
     expect(pickupCount()).toBe(0);
     await resumeNow();
     expect(pickupKeys()).toEqual([]);
+});
+
+function expectKeysCleared() {
+    expect(pickupKeys()).toEqual([]);
+    expect(pickupCount() || 0).toBe(0);
+    expect(pickup.readPickupJournal()).toEqual([]);
+}
+function putKeysBackElsewhere() {
+    const day = getAt(PICKUP + '/' + DAY) || {};
+    const metadata = pickup.pickupMetadata(day);
+    const set: Record<string, string> = {};
+    KEYS.forEach((k) => { set[k] = PHONE; });
+    setAt(PICKUP + '/' + DAY, { ...day, pickedUpBarcodes: set, packagesPickedUp: KEYS.length, pickedUpPhones: { [PHONE]: KEYS.length },
+        pickupRevision: metadata.revision + 1, pickupResetEpoch: metadata.epoch });
+}
+
+it('control ៖ a Reset in the same epoch before the reopen · the page dies · the other device finishes its Delete ➜ the keys stay cleared and the journal empties', async () => {
+    await reopenThenPageDies({ resetFirst: true });
+    const [entry] = pickup.readPickupJournal();
+    expect(entry.allowedAddKeys, 'លក្ខខណ្ឌមុន ៖ គ្មាន key ដែលការបើកឡើងវិញបានលុប').toEqual([]);
+    expect(pickup.pickupMetadata(getAt(PICKUP + '/' + DAY)).epoch, 'លក្ខខណ្ឌមុន ៖ epoch ដូច journal').toBe(entry.pickupResetEpoch);
+    await resumeNow();
+    expect(trashItems().map((t) => t.trashReason), 'លក្ខខណ្ឌមុន ៖ copy «លុប» ចុះហើយ').toEqual(['delete']);
+    expectKeysCleared();
+});
+
+it('control ៖ the page dies after its optimistic reopen write · the trash copy is a Remove copy ➜ the keys stay deleted', async () => {
+    await reopenThenPageDies({ reason: 'remove' });
+    await resumeNow();
+    expect(trashItems().map((t) => t.trashReason), 'លក្ខខណ្ឌមុន ៖ copy «ដក» ចុះហើយ').toEqual(['remove']);
+    expectKeysCleared();
+});
+
+it('control ៖ the page dies after its optimistic reopen write · the trash copy is a pickup-cleanup copy ➜ the keys come back', async () => {
+    await reopenThenPageDies({ reason: 'pickup' });
+    await resumeNow();
+    expect(trashItems().map((t) => [t.trashReason, t.barcodes.every((b: any) => b.isClosed)])).toEqual([['pickup', true]]);
+    expect(pickupKeys()).toEqual(KEYS);
+    expect(pickupCount()).toBe(KEYS.length);
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('the rollback is refused · a third writer puts the keys back · the trash copy never lands ➜ the entry retires without a hold', async () => {
+    await reopenDuringDelete({ refuseRollback: true });
+    expect(pickup.readPickupJournal().length, 'លក្ខខណ្ឌមុន ៖ journal នៅ').toBe(1);
+    expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ key បាត់').toEqual([]);
+    putKeysBackElsewhere();
+    await resumeNow();
+    expect(trashItems(), 'លក្ខខណ្ឌមុន ៖ copy ធុងសំរាមមិនដែលចុះ').toEqual([]);
+    expect(pickup.readPickupJournal(), 'key មានវិញហើយ ➜ គ្មានអ្វីកំពុងហោះ ➜ មិនរង់ចាំ').toEqual([]);
+    expect(pickupKeys()).toEqual(KEYS);
+    expect(pickupCount()).toBe(KEYS.length);
+});
+
+it('control ៖ the rollback is refused, then a Remove copy appears ➜ the keys stay deleted', async () => {
+    const landTrash = await reopenDuringDelete({ refuseRollback: true, reason: 'remove' });
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'ការងារមិនទាន់ដឹងលទ្ធផល ➜ journal នៅ').toBe(1);
+    landTrash();
+    await resumeNow();
+    expect(trashItems().map((t) => t.trashReason), 'លក្ខខណ្ឌមុន ៖ copy «ដក» ចុះហើយ').toEqual(['remove']);
+    expectKeysCleared();
 });

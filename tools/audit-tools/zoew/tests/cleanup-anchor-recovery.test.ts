@@ -61,13 +61,13 @@ describe('Firebase ៖ anchor ដែល App បិទកណ្តាលផ្ល
         vi.stubGlobal('fetch', async (url: string) => Response.json(clone(get(new URL(String(url)).pathname.replace(/^\//, '').replace(/\.json$/, ''))) ?? null));
         return { server, get, put };
     }
-    function lab(transaction: any) {
+    function lab(transaction: any, extra: any = {}) {
         const app = { options: { databaseURL: HOST } };
         const auth = { app, currentUser: { uid: 'A', getIdToken: async () => 'fake-token' } };
         const db = { app };
         const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => HOST + '/' + path }),
             update: vi.fn(async () => {}), set: vi.fn(async () => {}), runTransaction: transaction, deleteApp: async () => {},
-            onAuthStateChanged: (a: any, cb: any) => { cb(a.currentUser); return () => {}; } };
+            onAuthStateChanged: (a: any, cb: any) => { cb(a.currentUser); return () => {}; }, ...extra };
         const sdk = withTransactionOutcomeResolution(raw);
         sdk.getAuth(app); sdk.getDatabase(app);
         Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, isDatabaseInitialized: true,
@@ -129,6 +129,17 @@ describe('Firebase ៖ anchor ដែល App បិទកណ្តាលផ្ល
         expect({ ...(await reopen(w, false)), daily: w.server.daily }).toEqual({ later: 'sent', blocked: 0, journalRows: 0, daily: TOKENLESS });
     }, 30000);
 
+    it('A658 ៖ anchor កាត់កណ្តាលផ្លូវ ➜ បើកវិញ rules បដិសេធការអានថ្ងៃនោះ (HTTP 401) ➜ ជួរ anchor ទម្លាក់ (plain) មិន blocked · server មិនប្រែ', async () => {
+        const w = world(TOKENLESS, RINGED);
+        const { journaled } = await anchorThenCrash(w, true, true);
+        vi.stubGlobal('fetch', async (url: string) => {
+            const p = new URL(String(url)).pathname.replace(/^\//, '').replace(/\.json$/, '');
+            return p === DAY_PATH ? new Response('{"error":"Permission denied"}', { status: 401 }) : Response.json(clone(w.get(p)) ?? null);
+        });
+        expect({ journaled, ...(await reopen(w, true)), daily: w.server.daily })
+            .toEqual({ journaled: 1, later: 'sent', blocked: 0, journalRows: 0, daily: TOKENLESS });
+    }, 30000);
+
     it('A658 ៖ server នៅដដែល + Web Locks ➜ anchor replay ពេលបើកវិញ (record ទទួល token anchor)', async () => {
         const w = world(TOKENLESS, RINGED);
         await anchorThenCrash(w, true, true);
@@ -155,6 +166,51 @@ describe('Firebase ៖ anchor ដែល App បិទកណ្តាលផ្ល
                 .toEqual({ later: 'sent', blocked: 0, journalRows: 0, cod: 29, count: 2, ring: 2, anchored: true });
         }, 30000);
     }
+
+    it('control ៖ anchor ផ្ញើពេល offline + ការសរសេរ ledger W រង់ចាំពីក្រោយ ➜ ភ្ជាប់វិញ ➜ ដាច់ម្តងទៀត (disconnect) ➜ W rerun លើ server ទៅជា prepared (base គ្មាន anchor) ➜ មិន blocked · លុយត្រូវ', async () => {
+        vi.stubGlobal('navigator', { ...globalThis.navigator, onLine: true, locks: webLocks });
+        const w = world(TOKENLESS, RINGED);
+        const q: Record<string, any[]> = {};
+        let connCb: any = null;
+        const latest = (p: string) => { const items = q[p] || []; return items.length ? clone(items[items.length - 1].out) : clone(w.get(p)); };
+        const run = lab((ref: any, updater: any) => {
+            const p = pathOf(ref);
+            return new Promise((resolve, reject) => {
+                const input = latest(p);
+                const out = updater(clone(input));
+                if (out === undefined) { resolve({ committed: false, snapshot: { val: () => input } }); return; }
+                (q[p] ||= []).push({ updater, out, resolve, reject });
+            });
+        }, { onValue: (ref: any, cb: any) => { if (pathOf(ref) === '.info/connected') connCb = cb; return () => {}; } });
+        run.sdk.onValue(run.sdk.ref(run.db, '.info/connected'), () => {});
+        connCb({ val: () => false });
+        expect((run.sdk as any).connectionEpoch(run.sdk.ref(run.db, DAY_PATH))).not.toBeNull();
+        cleanupLedgerPrior(DAY).catch(() => {});
+        await vi.waitFor(() => expect((q[DAY_PATH] || []).length).toBe(1));
+        commitDailyRevenueDelta(DAY, 5, 0, 1, null, true).catch(() => {});
+        await vi.waitFor(() => expect((q[DAY_PATH] || []).length).toBe(2));
+        for (let i = 0; i < 60; i++) await Promise.resolve();
+        const wRow = journalRows().find(r => r.row.intent);
+        expect(String(wRow?.row.ops[0].x.op)).toMatch(/^op_a/);
+        connCb({ val: () => true });
+        const [head, ...rest] = q[DAY_PATH];
+        q[DAY_PATH] = [];
+        let base = clone(w.get(DAY_PATH));
+        for (const t of rest) {
+            const out = t.updater(clone(base));
+            if (out === undefined) t.resolve({ committed: false, snapshot: { val: () => base } });
+            else { t.out = out; q[DAY_PATH].push(t); base = out; }
+        }
+        head.reject(new Error('disconnect'));
+        for (let i = 0; i < 200; i++) await Promise.resolve();
+        await new Promise(r => setTimeout(r, 50));
+        const rows = journalRows().map(r => ({ intent: !!r.row.intent, xop: r.row.ops[0]?.x?.op ?? null, stage: r.row.stage }));
+        expect(rows).toEqual([{ intent: true, xop: null, stage: 'prepared' }]);
+        await run.sdk.deleteApp(run.app);
+        const out = await reopen(w, true);
+        expect({ ...out, cod: w.server.daily.codDollar, count: w.server.daily.totalCount })
+            .toEqual({ later: 'sent', blocked: 0, journalRows: 0, cod: 29, count: 2 });
+    }, 30000);
 
     it('control ៖ anchor ខែកាត់កណ្តាលផ្លូវ ➜ ខែប្រែដោយឧបករណ៍ផ្សេង ➜ មិន blocked', async () => {
         const w = world(RINGED, TOKENLESS);

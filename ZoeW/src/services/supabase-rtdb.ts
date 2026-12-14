@@ -984,7 +984,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             return undo;
         }
         if (held !== 'holds') return null;
-        if (witnessed !== 'not-applied' && typeof ledgerRules.superseded === 'function'
+        if (witnessed !== 'not-applied' && !(row.stage === 'queued' && row.uncertain !== true) && typeof ledgerRules.superseded === 'function'
             && ledgerRules.superseded(exportVal(cloneCanonical(serverValueAt(op.p))), exportVal(cloneCanonical(op.x === undefined ? null : op.x)), intent)) return 'hold';
         const apply = { ...intent };
         delete apply.companion;

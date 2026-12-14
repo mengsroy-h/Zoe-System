@@ -4,6 +4,7 @@
  *    ច្បាប់ (companionDecision ក្នុង supabase-rtdb · ledgerJournalSuperseded) ៖ barcode `holds` + ring មាន seq ខ្ពស់ជាង token យើង ➜
  *    **រក្សា row** (recoveryState().blocked) មិនបូក COD លើកទី ២ (ដូច settleRow() របស់ Firebase) ·
  *    ring បរទេសមានតែ seq ទាបជាងយើង (ឧបករណ៍ផ្សេងសរសេរជាន់ ring) ➜ អនុវត្ត delta តាម intent ដូចដើម ·
+ *    row `queued` មិន uncertain (មិនដែលផ្ញើ) ➜ អនុវត្តម្តង ទោះ ring ពេញ ·
  *    ring មាន seq ខ្ពស់ជាងយើងតិចជាង ១២ (ring មិនទាន់ពេញ ➜ token យើងមិនអាចធ្លាក់ចេញ ➜ CAS យើងមិនដែលចុះ) ➜ អនុវត្ត មិន HOLD។
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -60,11 +61,11 @@ const before = { codDollar: 40, dodDollar: 0, totalCount: 2, op: 'op_prior_day',
 const intent = { ...ledgerDeltaIntent('daily', DAY, 5, 0, 1, ledgerDeltaCompanion('item1', 'B1', 5, 0, undefined, undefined, CREATED_AT)), token: 'op_mine_token_1' };
 
 /** journal ទុក CAS ledger (+5) ជា `sent` · uncertain ➜ server មាន `ledgerOnServer` + barcode B1 = 5 (holds) ➜ បើក session ថ្មីឲ្យ recovery រត់ */
-async function recoverWith(ledgerOnServer: any, base: any = before) {
+async function recoverWith(ledgerOnServer: any, base: any = before, rowStage: any = { stage: 'sent', uncertain: true }) {
     const server = fakeServer(); const journal = makeJournal();
     server.set(LEDGER, ledgerOnServer);
     server.set(ITEM, { id: 'item1', phone: '012000111', scanDate: DAY, barcodes: [{ code: 'B1', cod: 5, dod: 0, isClosed: false, createdAt: CREATED_AT }] });
-    journal.put({ v: 1, writeProtocol: 2, scope: 'scope', topic: 'zoe:t1', opId: 'operation_abcdefghijkl', stage: 'sent', uncertain: true,
+    journal.put({ v: 1, writeProtocol: 2, scope: 'scope', topic: 'zoe:t1', opId: 'operation_abcdefghijkl', ...rowStage,
         sentAfter: Date.now() - 1000, queuedAt: Date.now() - 1000, ops: [{ k: 'cas', p: LEDGER.split('/'), x: base, v: ledgerJournalUpdate(base, intent) }], intent });
     const db = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
         { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal,
@@ -114,4 +115,13 @@ it('⛔ ring មិនទាន់ពេញ ៖ ledger គ្មាន ring (Sup
     expect(Object.keys(record.ops).length, 'ring មានតែ ២ (មិនពេញ ១២) ➜ token យើងមិនដែលនៅទីនោះ').toBe(2);
     const out = await recoverWith(record, ringless);
     expect(out, 'HOLD ទូលាយពេក ៖ row ជាប់ blocked ហើយការបោះបង់បាត់ COD ស្កេន').toEqual({ ledger: 43, rows: 0, blocked: 0, ledgerWrites: 1 });
+});
+
+it('⛔ row `queued` មិន uncertain (មិនដែលផ្ញើ) · ការសរសេរក្រោយ ១៣ ដងពី base ដដែល · barcode holds ➜ អនុវត្តម្តង មិន HOLD', async () => {
+    let record: any = before;
+    for (let i = 0; i < LEDGER_OP_RING_MAX + 1; i++) record = ledgerJournalUpdate(record, { kind: 'revenue-delta', bucket: 'daily', key: DAY, cod: 1, dod: 0, count: 1, token: 'op_other_dev_' + String(i).padStart(2, '0') });
+    expect(record.codDollar).toBe(53);
+    expect(ledgerJournalWitness(record, before, intent)).toBe(null);
+    const out = await recoverWith(record, before, { stage: 'queued', uncertain: false });
+    expect(out, 'row មិនដែលផ្ញើត្រូវ HOLD ➜ ការបោះបង់បាត់ COD ស្កេន').toEqual({ ledger: 58, rows: 0, blocked: 0, ledgerWrites: 1 });
 });

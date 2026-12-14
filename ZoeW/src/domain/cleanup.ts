@@ -390,7 +390,6 @@ async function anchorCleanupLedger(api, anchorDb, daily, scanDate, current) {
         if (!record || typeof record !== 'object') return null;
         return ledgerTokenSeen(record, anchor) ? 'applied' : 'not-applied';
     };
-    update.txAdvisory = true;
     try {
         await dbOp(api.runTransaction(ref, update));
     } catch (e) {}

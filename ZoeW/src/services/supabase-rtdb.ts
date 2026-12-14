@@ -73,7 +73,8 @@ const sbMonthMoved = (base, next) => canonicalJson(sbLedgerBody(next))
     !== canonicalJson(sbLedgerBody(base === undefined || base === null ? { codDollar: 0, dodDollar: 0, totalCount: 0 } : base));
 
 export function sbPlainCasRow(row) {
-    return !!row && !row.intent && Array.isArray(row.ops) && row.ops.length > 0 && row.ops.every((op) => op && op.k === 'cas' && !sbLedgerTagged(op.v)
+    return !!row && !row.intent && Array.isArray(row.ops) && row.ops.length > 0 && row.ops.every((op) => op && op.k === 'cas'
+        && (!sbLedgerTagged(op.v) || !!op.x && typeof op.x === 'object' && !Array.isArray(op.x) && !sbMonthMoved(op.x, op.v))
         && !(Array.isArray(op.p) && op.p.length === 1 && op.p[0] === 'zoew_monthly_revenue_cod_dod'
             && op.v && typeof op.v === 'object' && Object.keys(op.v).some((month) => sbLedgerTagged(op.v[month]))
             && Object.keys(op.v).some((month) => sbMonthMoved(op.x && typeof op.x === 'object' ? op.x[month] : null, op.v[month]))));

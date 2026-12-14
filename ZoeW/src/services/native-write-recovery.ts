@@ -131,7 +131,10 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
         ended.catch(() => {});
         return running;
     };
-    const plainCasRow = (row) => !row.hash && !row.intent && row.ops.every((op) => !(op.v && typeof op.v === 'object' && op.v.op));
+    const identityBody = (value) => { const body = { ...value }; delete body.op; delete body.ops; return body; };
+    const identityOnlyCas = (op) => op.k === 'cas' && !!op.v && typeof op.v === 'object' && !Array.isArray(op.v)
+        && !!op.x && typeof op.x === 'object' && !Array.isArray(op.x) && txSameValue(identityBody(op.v), identityBody(op.x));
+    const plainCasRow = (row) => !row.hash && !row.intent && row.ops.every((op) => !(op.v && typeof op.v === 'object' && op.v.op) || identityOnlyCas(op));
     const recoverRow = async (row, canReplay, copyRoots?) => {
         try { await settleRow(row, canReplay, copyRoots || copyRootsReader()); }
         catch (e) {
@@ -292,7 +295,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                 const latest = result && result.snapshot && result.snapshot.val();
                 if (result && result.committed || latest && (latest.op === token || latest.ops && latest.ops[token])) continue;
             }
-            if (token) resolved = false;
+            if (token && !identityOnlyCas(op)) resolved = false;
         }
         if (current()) { if (resolved) remove(row.opId); else state.blocked++; }
     };
@@ -324,7 +327,8 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
             const rows = journal.list(scope, topic);
             const companion = (row) => !!(row.intent && row.intent.companion);
             const copyRoots = copyRootsReader();
-            for (const row of rows.filter(row => !companion(row)).concat(rows.filter(companion))) {
+            const identityRow = (row) => !row.hash && !row.intent && row.ops.some(identityOnlyCas);
+            for (const row of rows.filter(identityRow).concat(rows.filter(row => !identityRow(row) && !companion(row)), rows.filter(companion))) {
                 if (!current()) return;
                 const result = await operationLock(row.opId, true, async allowed => { await recoverRow(row, allowed, copyRoots); return true; });
                 if (result === null) { externalRows.push(row); state.external++; }

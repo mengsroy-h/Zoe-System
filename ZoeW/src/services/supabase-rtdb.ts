@@ -828,7 +828,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     priorMaySent ? { uncertain: true } : {});
                 if (sbLedgerIntent(intent) && !journalRow.intent) journalRow.intent = intent;
                 if (!writeJournal.put(journalRow)) {
-                    if (prior && !priorMaySent) writeJournal.remove(prior.scope, prior.topic, prior.opId);
+                    if (prior && !priorMaySent && typeof ownerCurrent === 'function') writeJournal.remove(prior.scope, prior.topic, prior.opId);
                     throw new SbRpcError('write journal unavailable', 'write_journal', 0, '');
                 }
             }

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { barcodeSignIdentity } from '../../../../ZoeW/src/domain/barcode';
@@ -335,4 +337,63 @@ it('ផ្នែកខាងក្រោម ៖ «បិទ» ខាងឆ្វ
     const tools = [...document.querySelectorAll('.palm-sign-tools button')];
     expect(tools.map((b) => b.textContent!.trim())).toEqual(['📷', '🖼']);
     expect(tools.map((b) => b.getAttribute('aria-label'))).toEqual(['ថតរូបកញ្ចប់', 'ជ្រើសរូបពី Gallery']);
+});
+
+it('APK ៖ keyboard បង្រួម WebView (កម្ពស់ថយ ទទឹងដដែល) ➜ ស៊ុមកាមេរ៉ា និងប្រអប់បញ្ជីមិនបង្រួម · បិទ keyboard ឬបង្វិលអេក្រង់ ➜ វាស់ថ្មី', async () => {
+    const realW = window.innerWidth;
+    const realH = window.innerHeight;
+    const size = (w: number, h: number) => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });
+        window.dispatchEvent(new Event('resize'));
+    };
+    try {
+        size(393, 851);
+        multiDayHistory();
+        mount(<ZtoPalmSignModal />);
+        await act(async () => { await openRow(); });
+        const content = () => document.querySelector('#ztoPalmSignModal .palm-sign-content') as HTMLElement;
+        expect(content().style.getPropertyValue('--palm-sign-vh')).toBe('851px');
+        await act(async () => { size(393, 520); });
+        expect(content().style.getPropertyValue('--palm-sign-vh')).toBe('851px');
+        await act(async () => { size(393, 851); });
+        expect(content().style.getPropertyValue('--palm-sign-vh')).toBe('851px');
+        await act(async () => { size(851, 393); });
+        expect(content().style.getPropertyValue('--palm-sign-vh')).toBe('393px');
+        await act(async () => { size(851, 393); size(851, 300); });
+        expect(content().style.getPropertyValue('--palm-sign-vh')).toBe('393px');
+    } finally {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: realW });
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: realH });
+    }
+});
+
+it('កម្ពស់ស៊ុមកាមេរ៉ា និងប្រអប់បញ្ជី គិតពីកម្ពស់ស្ថិតស្ថេរ (--palm-sign-vh) មិនមែន lvh ដែលប្រែពេល WebView APK បង្រួមដោយ keyboard', () => {
+    const css = readFileSync(path.resolve(__dirname, '../../../../ZoeW/src/styles/react-root.css'), 'utf8');
+    const rule = (sel: string) => { const m = css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}')); return m ? m[1] : ''; };
+    for (const sel of ['#ztoPalmSignModal .palm-sign-camera', '#ztoPalmSignModal .palm-sign-codes']) {
+        const body = rule(sel);
+        expect(body, sel).toMatch(/var\(--palm-sign-vh/);
+        expect(body.replace(/var\(--palm-sign-vh,\s*100lvh\)/g, ''), sel).not.toMatch(/\d+(lvh|vh|svh|dvh)\b/);
+    }
+});
+
+it('iOS ៖ ផ្ទាំង Sign បើកដោយមិនមាន transform (WebKit គណនា sticky footer ពីទំហំដែល scale 0.92 ➜ របាប៊ូតុងលោតពេលចលនាចប់)', () => {
+    const css = readFileSync(path.resolve(__dirname, '../../../../ZoeW/src/styles/react-root.css'), 'utf8');
+    const app = readFileSync(path.resolve(__dirname, '../../../../ZoeW/src/styles/app.css'), 'utf8');
+    const start = css.indexOf('@supports (-webkit-touch-callout: none)');
+    const blocks: string[] = [];
+    for (let at = start; at !== -1; at = css.indexOf('@supports (-webkit-touch-callout: none)', at + 1)) {
+        let depth = 0; let i = css.indexOf('{', at); const open = i;
+        for (; i < css.length; i++) { if (css[i] === '{') depth++; else if (css[i] === '}' && --depth === 0) break; }
+        blocks.push(css.slice(open + 1, i));
+    }
+    const hit = blocks.map((b) => b.match(/#ztoPalmSignModal \.modal-content\s*\{([^}]*)\}/)).find(Boolean);
+    expect(hit, 'iOS rule for #ztoPalmSignModal .modal-content').toBeTruthy();
+    const name = (hit![1].match(/animation(?:-name)?\s*:\s*([\w-]+)/) || [])[1];
+    expect(name).toBeTruthy();
+    const frames = (app + css).match(new RegExp('@keyframes ' + name + '\\s*\\{([\\s\\S]*?)\\}\\s*\\}'));
+    expect(frames, '@keyframes ' + name).toBeTruthy();
+    expect(frames![1]).not.toMatch(/transform/);
+    expect(frames![1]).toMatch(/opacity/);
 });

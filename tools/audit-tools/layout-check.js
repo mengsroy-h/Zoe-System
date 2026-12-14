@@ -997,6 +997,19 @@ async function palmSignLayout(browser, port) {
         check(!!m.sign && m.sign.top >= 0 && m.sign.bottom <= m.foot.vh + 0.5 && m.closeLeft, tag + '«Sign» ឃើញក្នុងអេក្រង់ នៅខាងស្តាំ «បិទ»', JSON.stringify({ sign: m.sign, closeLeft: m.closeLeft }));
         check(m.rowShown >= 24, tag + 'ជួរកញ្ចប់ទីមួយឃើញ ≥ 24px ពីលើរបាខាងក្រោម (មិនបាត់ list)', String(m.rowShown));
     }
+    const sizes = () => page.evaluate(() => {
+        const cam = document.querySelector('#ztoPalmSignModal .palm-sign-camera');
+        const list = document.querySelector('#ztoPalmSignModal .palm-sign-codes');
+        return cam && list ? { cam: cam.getBoundingClientRect().height, list: parseFloat(getComputedStyle(list).maxHeight) } : null;
+    });
+    await page.setViewportSize({ width: 393, height: 851 });
+    await page.waitForTimeout(250);
+    const open = await sizes();
+    await page.setViewportSize({ width: 393, height: 520 });
+    await page.waitForTimeout(250);
+    const typing = await sizes();
+    check(!!open && !!typing && Math.abs(open.cam - typing.cam) < 0.5 && Math.abs(open.list - typing.list) < 0.5 && open.cam < 230,
+        '⛔ ZoeW Sign ZTO Palm ៖ WebView APK បង្រួមដោយ keyboard (851 ➜ 520) ➜ ស៊ុមកាមេរ៉ា និងប្រអប់បញ្ជីមិនប្តូរកម្ពស់ (ផ្ទាំងមិនកន្ត្រាក់)', JSON.stringify({ open, typing }));
     await ctx.close();
 }
 

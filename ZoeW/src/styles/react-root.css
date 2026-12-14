@@ -1088,12 +1088,13 @@ html.ios-scroll-edge .side-drawer {
 
 
 #ztoPalmSignModal .palm-sign-content { max-width: clamp(340px, 52vw, 560px); text-align: left; }
+@supports (-webkit-touch-callout: none) { #ztoPalmSignModal .modal-content { animation: modalFadeIn 0.2s ease; } }
 #ztoPalmSignModal .palm-sign-content > h3 { margin-bottom: 10px; text-align: center; }
 #ztoPalmSignModal .palm-sign-hint { margin: 0 0 8px; font-size: calc(10.5 * var(--fs-unit)); line-height: 1.6; text-align: center; }
 #ztoPalmSignModal .palm-sign-name label,
 #ztoPalmSignModal .palm-sign-manual label { display: block; margin-bottom: 4px; color: var(--text-muted); font-size: calc(10 * var(--fs-unit)); font-weight: 700; }
 #ztoPalmSignModal .palm-sign-name input { margin-bottom: 0; text-align: left; }
-#ztoPalmSignModal .palm-sign-camera { position: relative; height: clamp(170px, 48vw, 230px); height: clamp(120px, min(48vw, 24lvh), 230px); margin-bottom: 10px; overflow: hidden; border-radius: var(--radius-lg); background: var(--dark-bg); }
+#ztoPalmSignModal .palm-sign-camera { position: relative; height: clamp(170px, 48vw, 230px); height: clamp(120px, min(48vw, calc(var(--palm-sign-vh, 100lvh) * 0.24)), 230px); margin-bottom: 10px; overflow: hidden; border-radius: var(--radius-lg); background: var(--dark-bg); }
 #ztoPalmSignModal .palm-sign-video { display: block; width: 100%; height: 100%; object-fit: cover; }
 #ztoPalmSignModal .palm-sign-frame { position: absolute; inset: 22% 12%; border: 2px solid rgba(255, 255, 255, 0.9); border-radius: var(--radius-md); box-shadow: 0 0 0 999px rgba(15, 23, 42, 0.28); pointer-events: none; }
 #ztoPalmSignModal .palm-sign-camera-idle { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; color: #e2e8f0; font-size: calc(11 * var(--fs-unit)); font-weight: 700; line-height: 1.6; text-align: center; }
@@ -1102,7 +1103,7 @@ html.ios-scroll-edge .side-drawer {
 #ztoPalmSignModal .palm-sign-status p { margin: 0; color: var(--text-main); font-size: calc(10.5 * var(--fs-unit)); font-weight: 600; line-height: 1.55; overflow-wrap: anywhere; }
 #ztoPalmSignModal .palm-sign-status p + p { margin-top: 4px; }
 #ztoPalmSignModal .palm-sign-list-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: var(--text-muted); font-size: calc(10 * var(--fs-unit)); font-weight: 700; }
-#ztoPalmSignModal .palm-sign-codes { display: grid; gap: 8px; margin: 0 0 12px; padding: 0 8px 8px; max-height: 260px; max-height: clamp(150px, 34lvh, 360px); overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+#ztoPalmSignModal .palm-sign-codes { display: grid; gap: 8px; margin: 0 0 12px; padding: 0 8px 8px; max-height: 260px; max-height: clamp(150px, calc(var(--palm-sign-vh, 100lvh) * 0.34), 360px); overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
 #ztoPalmSignModal .palm-sign-codes > :first-child { margin-top: 8px; }
 #ztoPalmSignModal .palm-sign-spin { display: inline-block; width: 12px; height: 12px; margin-left: 4px; vertical-align: -1px; border: 2px solid var(--border-color); border-top-color: var(--action-primary); border-radius: 50%; visibility: hidden; }
 #ztoPalmSignModal .palm-sign-spin.is-on { visibility: visible; animation: palmSignSpin 0.8s linear infinite; }

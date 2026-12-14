@@ -394,19 +394,23 @@ export function stagedScanRow(current, operation: ScanOperation, phone, locker, 
     return row;
 }
 
-export async function finalizeScanOperation(handle: PendingScanHandle, operation: ScanOperation) {
+export async function finalizeScanOperation(handle: PendingScanHandle, operation: ScanOperation, stagedRow?: any) {
     if (!scanOperationValid(operation) || operation.phase !== 'prepared' || !operation.targetId) return scanHeld(handle);
     try {
-        const saved = await readOperationNode(handle, operation, SCAN_OPERATIONS_ROOT + '/' + operation.id);
+        const settle = (read: Promise<any>): Promise<{ value?: any, error?: any }> => read.then(value => ({ value }), error => ({ error }));
+        const [saved, ...nodes] = await Promise.all([
+            readOperationNode(handle, operation, SCAN_OPERATIONS_ROOT + '/' + operation.id),
+            stagedRow === undefined ? settle(readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId)) : Promise.resolve<{ value?: any, error?: any }>({ value: stagedRow }),
+            settle(readOperationNode(handle, operation, 'zoew_barcode_registry/' + operation.registryKey)),
+            settle(readOperationNode(handle, operation, 'zoew_monthly_revenue_cod_dod/' + operation.month)),
+            settle(readOperationNode(handle, operation, 'zoew_daily_revenue_cod_dod/' + operation.scanDate))
+        ]);
         if (!scanOperationSame(saved, operation)) return scanHeld(handle);
         if (saved.phase === 'committed') return await finishCommittedScan(handle, saved);
         if (saved.phase !== 'prepared') return scanHeld(handle);
-        const [row, registry, seen, daily] = await Promise.all([
-            readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId),
-            readOperationNode(handle, operation, 'zoew_barcode_registry/' + operation.registryKey),
-            readOperationNode(handle, operation, 'zoew_monthly_revenue_cod_dod/' + operation.month),
-            readOperationNode(handle, operation, 'zoew_daily_revenue_cod_dod/' + operation.scanDate)
-        ]);
+        const failed = nodes.find(node => 'error' in node);
+        if (failed) throw failed.error;
+        const [row, registry, seen, daily] = nodes.map(node => node.value);
         if (!scanPendingMatches(row, operation) || !scanRegistryOwned(registry, operation) || daily !== null && !validLedgerBucket(daily)) return scanHeld(handle);
         let month = seen;
         if (!validLedgerBucket(month) || !ledgerTokenSeen(month, operation.monthToken)) {
@@ -514,11 +518,12 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
             if (result?.committed === false) await cancelScanOperation(handle);
             return 'unknown';
         }
+        const staged = JSON.parse(JSON.stringify(row));
         const at = dataState.scanHistory.findIndex(item => item.id === operation.targetId);
         if (at >= 0) dataState.scanHistory[at] = row;
         else dataState.scanHistory.push(row);
         refreshCurrentHistoryView();
-        return await finalizeScanOperation(handle, operation) || 'unknown';
+        return await finalizeScanOperation(handle, operation, staged) || 'unknown';
     } catch (e) {
         scanHeld(handle);
         return 'unknown';
@@ -543,7 +548,7 @@ async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation)
         else if (operation.phase === 'cancelled') finishCancelledScan(handle);
         else if (operation.phase === 'prepared') {
             const row = await readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
-            if (scanPendingMatches(row, operation)) await finalizeScanOperation(handle, operation);
+            if (scanPendingMatches(row, operation)) await finalizeScanOperation(handle, operation, row);
             else if (!row?.scanPending) await cancelScanOperation(handle);
             else scanHeld(handle);
         } else await cancelScanOperation(handle);

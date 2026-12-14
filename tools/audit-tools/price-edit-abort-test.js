@@ -240,7 +240,7 @@ function makeCtx(mode) {
     vm.runInContext('var txRestUrl = function () { return null; }; var txReadServerValue = function () { return Promise.reject(new Error("rest unused")); }; var monthlyQueues = new WeakMap();', ctx);
     ok('ថេរ DB_OP_TIMEOUT_MS · DAILY_COLLECTED_KEEP_DAYS ស្រង់ពីកូដដែលដឹកជាមួយ App (⛔ មិនចម្លងដោយដៃ)', !!(DB_OP_TIMEOUT && COLLECTED_DAYS),
         { DB_OP_TIMEOUT_MS: !!DB_OP_TIMEOUT, DAILY_COLLECTED_KEEP_DAYS: !!COLLECTED_DAYS });
-    const SHARED_CONSTS = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'LEDGER_OP_RING_MAX', 'TRASH_WRITE_SLOW_NOTICE_MS']
+    const SHARED_CONSTS = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'LEDGER_OP_RING_MAX', 'TRASH_WRITE_SLOW_NOTICE_MS', 'SCAN_MONEY_MAX']
         .map(name => ({ name, declaration: new RegExp('const ' + name + ' = [^;]+;').exec(SRC) }));
     const sharedMissing = SHARED_CONSTS.filter(entry => !entry.declaration).map(entry => entry.name);
     ok('ថេរ sandbox ' + SHARED_CONSTS.length + ' ស្រង់ពីកូដដែលដឹកជាមួយ App', sharedMissing.length === 0, { missing: sharedMissing });

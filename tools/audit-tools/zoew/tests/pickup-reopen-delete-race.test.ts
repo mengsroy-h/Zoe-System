@@ -1,0 +1,597 @@
+/**
+ * CI emu run (money-multidevice seed 31) ៖ device b reopens a closed row while device c Deletes it. c's claim makes b's history
+ * transaction abort, but b's optimistic «យករួច» write had already deleted the keys of the closed barcodes and moved the pickup
+ * revision. b's rollback took its fence before its own write landed ➜ refused «version-conflict»; the recovery then read history and
+ * trash inside c's Delete gap (row gone, trash copy not yet written), found the barcodes nowhere and retired the journal ➜ the keys of
+ * parcels still closed in «លុប» trash were lost for good (Delete keeps keys). Scenarios: the live rollback, a rollback refused by a
+ * third writer, the page dying after the optimistic write, plus controls (a committed reopen deletes the keys · a Reset stays).
+ */
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
+import { callPartialBackendFixtureMethod } from './helpers/backend-fixture';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
+import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
+import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
+import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
+import * as pickup from '../../../../ZoeW/src/domain/pickup';
+import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
+import { activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+
+const clockLab = vi.hoisted(() => ({ widenMs: 0 }));
+vi.mock('../../../../ZoeW/src/core/clock', async (load) => {
+    const actual = await load<any>();
+    return { ...actual, getServerClockBounds: () => {
+        const bounds = actual.getServerClockBounds();
+        return bounds && clockLab.widenMs ? { lowerMs: bounds.lowerMs - clockLab.widenMs, upperMs: bounds.upperMs + clockLab.widenMs } : bounds;
+    } };
+});
+
+const HISTORY = 'zoew_scan_history_cod_dod';
+const TRASH = 'zoew_recently_deleted_cod_dod';
+const PICKUP = 'zoew_daily_pickup_cod_dod';
+const MIRROR = 'zoew_daily_collected_cod_dod';
+const DAILY = 'zoew_daily_revenue_cod_dod';
+const MONTHLY = 'zoew_monthly_revenue_cod_dod';
+const H = 60 * 60 * 1000;
+const NOW = Date.UTC(2026, 9, 5, 9, 30, 0);
+const DAY = getZoneDateKey(NOW - 2 * H, 0);
+const MONTH = DAY.substring(0, 7);
+const PHONE = '0960007345';
+const DB = { name: 'rd-shop' };
+const SHOP_CONFIG = JSON.stringify({ apiKey: 'k', databaseURL: 'https://rd-pickup-default-rtdb.firebaseio.com', projectId: 'p' });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const key = (code: string) => barcodeRegistryKey(code);
+
+const lab = { store: {} as Record<string, any>, hang: [] as string[], txGate: null as null | ((path: string) => Promise<void> | null),
+    getGate: null as null | ((path: string) => Promise<void> | null), getFail: false, getHang: false };
+
+const clone = <T>(value: T): T => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
+const split = (path: string) => String(path || '').split('/').filter(Boolean);
+function getAt(path: string) {
+    let cur: any = lab.store;
+    for (const part of split(path)) {
+        if (cur === null || cur === undefined || typeof cur !== 'object') return null;
+        cur = cur[part];
+    }
+    return cur === undefined ? null : clone(cur);
+}
+function setAt(path: string, value: any) {
+    const parts = split(path);
+    let cur: any = lab.store;
+    for (let i = 0; i < parts.length - 1; i++) {
+        if (cur[parts[i]] === null || cur[parts[i]] === undefined || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+        cur = cur[parts[i]];
+    }
+    if (value === null || value === undefined) delete cur[parts[parts.length - 1]];
+    else cur[parts[parts.length - 1]] = clone(value);
+}
+const hangs = (path: string) => lab.hang.some((prefix) => path.indexOf(prefix) === 0);
+const makeRef = (db: any, path = '') => ({ db, path: split(path).join('/'), key: split(path).pop() || null });
+const snap = (ref: any, value: any) => ({ key: ref && ref.key, ref, val: () => clone(value), exists: () => value !== null && value !== undefined });
+function makeFb() {
+    return {
+        ref: (db: any, path = '') => makeRef(db, path),
+        increment: (n: number) => ({ __inc__: n }),
+        get: async (ref: any) => {
+            const gate = lab.getGate ? lab.getGate(ref.path) : null;
+            if (gate) await gate;
+            if (lab.getHang) return new Promise(() => {});
+            if (lab.getFail) throw new Error('read failed');
+            await sleep(1);
+            return snap(ref, getAt(ref.path));
+        },
+        set: async (ref: any, value: any) => { await sleep(1); setAt(ref.path, value); },
+        update: async (ref: any, updates: any) => {
+            const paths = Object.keys(updates).map((k) => [ref.path, k].filter(Boolean).join('/'));
+            if (paths.some(hangs)) return new Promise(() => {});
+            await sleep(1);
+            paths.forEach((path, i) => {
+                let value = updates[Object.keys(updates)[i]];
+                if (value && typeof value === 'object' && value.__inc__ !== undefined) value = (Number(getAt(path)) || 0) + value.__inc__;
+                setAt(path, value);
+            });
+        },
+        runTransaction: (ref: any, updater: any) => {
+            if (hangs(ref.path)) return new Promise(() => {});
+            const gate = lab.txGate ? lab.txGate(ref.path) : null;
+            return (gate || Promise.resolve()).then(() => sleep(1)).then(() => {
+                const prior = getAt(ref.path);
+                const proposed = updater(clone(prior));
+                if (proposed === undefined) return { committed: false, snapshot: snap(ref, prior) };
+                setAt(ref.path, proposed);
+                return { committed: true, snapshot: snap(ref, getAt(ref.path)) };
+            });
+        },
+        onValue: () => () => {},
+        off: () => {}
+    };
+}
+
+function seedItem(id: string, codes: string[], closed: string[]) {
+    const barcodes = codes.map((code, i) => {
+        const b: any = { code, isClosed: closed.includes(code), cod: 4 + i, dod: 1, isDeducted: false, isFromDeletion: false, createdAt: NOW - 3 * H, time: '13:30:00', locker: 'N/A' };
+        if (b.isClosed) b.closedAt = NOW - 2 * H;
+        return b;
+    });
+    const cod = barcodes.reduce((s: number, b: any) => s + b.cod, 0);
+    const item: any = { id, phone: PHONE, scanDate: DAY, isClosed: barcodes.every((b: any) => b.isClosed), createdAt: NOW - 3 * H,
+        cod, dod: codes.length, price: cod + codes.length, count: codes.length, barcode: codes[0], time: '13:30:00 (' + DAY + ')', barcodes };
+    if (item.isClosed) item.closedAt = NOW - 2 * H;
+    setAt(HISTORY + '/' + id, item);
+    codes.forEach((code) => setAt('zoew_barcode_registry/' + key(code), true));
+    const pickedUp = barcodes.filter((b: any) => b.isClosed);
+    pickedUp.forEach((b: any) => setAt(MIRROR + '/' + getZoneDateKey(b.closedAt, 0) + '/' + key(b.code), { c: b.cod, d: b.dod }));
+    if (pickedUp.length) {
+        const set: Record<string, string> = {};
+        pickedUp.forEach((b: any) => { set[key(b.code)] = PHONE; });
+        setAt(PICKUP + '/' + DAY, { packagesPickedUp: pickedUp.length, pickedUpPhones: { [PHONE]: pickedUp.length }, pickedUpBarcodes: set });
+    }
+    setAt(DAILY + '/' + DAY, { codDollar: 100, dodDollar: 10, totalCount: 10 });
+    setAt(MONTHLY + '/' + MONTH, { codDollar: 100, dodDollar: 10, totalCount: 10 });
+}
+function loadViewsFromServer() {
+    const list = (root: string) => { const raw = getAt(root) || {}; return Object.keys(raw).map((k) => Object.assign({ id: k }, raw[k])); };
+    dataState.scanHistory = list(HISTORY);
+    dataState.deletedItems = list(TRASH);
+    dataState.dailyPickupData = getAt(PICKUP) || {};
+    dataState.dailyCollectedData = getAt(MIRROR) || {};
+    dataState.dailyRevenueData = getAt(DAILY) || {};
+    dataState.monthlyRevenueData = getAt(MONTHLY) || {};
+}
+const pickupKeys = () => Object.keys((getAt(PICKUP + '/' + DAY) || {}).pickedUpBarcodes || {}).sort();
+const pickupCount = () => (getAt(PICKUP + '/' + DAY) || {}).packagesPickedUp;
+const trashItems = () => Object.entries(getAt(TRASH) || {}).map(([id, item]: [string, any]) => ({ ...item, id }));
+
+beforeEach(() => {
+    clockLab.widenMs = 0;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(NOW));
+    lab.store = {};
+    lab.hang = [];
+    lab.txGate = null;
+    lab.getGate = null;
+    lab.getFail = false;
+    lab.getHang = false;
+    appLocalStore.clear();
+    appLocalStore.setItem('zoew_firebase_config', SHOP_CONFIG);
+    dbListenerPendingPaths.clear();
+    dbListenerFailedPaths.clear();
+    dataState.scanHistory = [];
+    dataState.deletedItems = [];
+    dataState.dailyRevenueData = {};
+    dataState.monthlyRevenueData = {};
+    dataState.dailyCollectedData = {};
+    dataState.dailyPickupData = {};
+    dataState.pickupResumeInFlight = false;
+    dataState.cleanupResumeInFlight = false;
+    uiState.toasts = [];
+    uiState.scanRemoveInFlight = null;
+    pickup.pickupIntentsLive.clear();
+    cleanup.cleanupJournalLive.clear();
+    cleanup.cleanupInFlight.clear();
+    activeRestoreClaims.clear();
+    restoreInFlight.clear();
+    firebaseState.authGeneration++;
+    firebaseState.auth = { currentUser: { uid: 'rd-pickup' } } as any;
+    firebaseState.db = DB as any;
+    firebaseState.firebaseConfig = { databaseURL: 'https://rd-pickup-default-rtdb.firebaseio.com' } as any;
+    firebaseState.isDatabaseInitialized = true;
+    firebaseState.dbListenersFailed = false;
+    firebaseState.isDatabaseConnected = true;
+    firebaseState.hasEverConnectedToDatabase = true;
+    firebaseState.serverClockTrusted = true;
+    firebaseState.serverTimeOffsetMs = 0;
+    firebaseState.fb = makeFb() as any;
+    for (const [name, path] of [['dbRefHistory', HISTORY], ['dbRefDeleted', TRASH], ['dbRefDailyRevenue', DAILY], ['dbRefMonthlyRevenue', MONTHLY],
+        ['dbRefDailyCollected', MIRROR], ['dbRefDailyPickup', PICKUP], ['dbRefRegistry', 'zoew_barcode_registry']] as const) {
+        (firebaseState as any)[name] = makeRef(DB, path);
+    }
+    firebaseState.dbLivenessProbe = Promise.resolve(null) as any;
+    vi.stubGlobal('confirm', () => true);
+    vi.stubGlobal('alert', () => undefined);
+    (window as any).ZoeErrors = { capture: () => {} };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    delete (window as any).ZoeErrors;
+    firebaseState.dbLivenessProbe = null as any;
+    firebaseState.serverClockTrusted = false;
+    firebaseState.isDatabaseConnected = false;
+    firebaseState.isDatabaseInitialized = false;
+});
+
+const ID = 'r1';
+const CODES = ['ZZW0001', 'ZZW0002', 'ZZW0003'];
+const KEYS = CODES.map(key).sort();
+
+function stampForeignClaim(id: string) {
+    const row = getAt(HISTORY + '/' + id);
+    if (!row) return;
+    row.barcodes.forEach((b: any) => { b.trashClaim = 'tc_other_device'; b.trashClaimAt = NOW; });
+    setAt(HISTORY + '/' + id, row);
+}
+type TrashReason = 'delete' | 'remove' | 'pickup';
+function deleteRowLeavingGap(id: string, reason: TrashReason = 'delete') {
+    const row = getAt(HISTORY + '/' + id);
+    setAt(HISTORY + '/' + id, null);
+    const fromDeletion = reason !== 'remove';
+    return () => setAt(TRASH + '/' + id, { ...row, trashReason: reason, isFromDeletion: fromDeletion, deletedAt: NOW,
+        barcodes: row.barcodes.map((b: any) => {
+            const copy = { ...b, isFromDeletion: fromDeletion, ...(reason === 'remove' ? { isDeducted: true } : {}) };
+            delete copy.trashClaim; delete copy.trashClaimAt; return copy;
+        }) });
+}
+function bumpPickupRevisionElsewhere() {
+    const day = getAt(PICKUP + '/' + DAY) || {};
+    const metadata = pickup.pickupMetadata(day);
+    setAt(PICKUP + '/' + DAY, { ...day, pickupRevision: metadata.revision + 1, pickupResetEpoch: metadata.epoch });
+}
+async function resumeNow() {
+    pickup.pickupIntentsLive.clear();
+    cleanup.cleanupJournalLive.clear();
+    loadViewsFromServer();
+    await pickup.resumePickupIntents();
+    await sleep(30);
+}
+async function resetPickupDay() {
+    await callPartialBackendFixtureMethod(firebaseState.fb, 'runTransaction', [makeRef(DB, PICKUP + '/' + DAY), pickup.pickupResetRecord]);
+}
+
+async function reopenDuringDelete(opts: { refuseRollback?: boolean; reason?: TrashReason } = {}) {
+    seedItem(ID, CODES, CODES);
+    await pickup.capturePickupContext(DAY);
+    loadViewsFromServer();
+    expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ key ទាំង ៣').toEqual(KEYS);
+    let landTrash: null | (() => void) = null;
+    let historyAborted = false;
+    let releaseOptimistic!: () => void;
+    const optimisticGate = new Promise<void>((resolve) => { releaseOptimistic = resolve; });
+    let optimisticLanded!: () => void;
+    const optimisticApplied = new Promise<void>((resolve) => { optimisticLanded = resolve; });
+    let staleFenceServed = false;
+    let pickupTx = 0;
+    lab.txGate = (path: string) => {
+        if (path === HISTORY + '/' + ID) { stampForeignClaim(ID); return null; }
+        if (path !== PICKUP + '/' + DAY) return null;
+        pickupTx++;
+        if (pickupTx === 1) return optimisticGate;
+        if (pickupTx === 2 && opts.refuseRollback) { bumpPickupRevisionElsewhere(); return null; }
+        return null;
+    };
+    lab.getGate = (path: string) => {
+        if (path === HISTORY && !landTrash) landTrash = deleteRowLeavingGap(ID, opts.reason);
+        return null;
+    };
+    const adapter: any = firebaseState.fb;
+    const get = adapter.get;
+    const runTransaction = adapter.runTransaction;
+    adapter.runTransaction = async (ref: any, updater: any) => {
+        const result = await runTransaction(ref, updater);
+        if (ref.path === HISTORY + '/' + ID && !result.committed) historyAborted = true;
+        if (ref.path === PICKUP + '/' + DAY && pickupTx === 1 && result.committed) optimisticLanded();
+        return result;
+    };
+    adapter.get = async (ref: any) => {
+        if (ref.path === PICKUP + '/' + DAY && historyAborted && !staleFenceServed) {
+            staleFenceServed = true;
+            const before = getAt(ref.path);
+            releaseOptimistic();
+            await optimisticApplied;
+            return snap(ref, before);
+        }
+        return get(ref);
+    };
+    await toggleCloseStatus(ID);
+    await sleep(30);
+    releaseOptimistic();
+    await optimisticApplied;
+    await sleep(40);
+    expect(historyAborted, 'លក្ខខណ្ឌមុន ៖ ការបើកឡើងវិញ abort ដោយ claim របស់ឧបករណ៍ c').toBe(true);
+    expect(getAt(HISTORY + '/' + ID), 'លក្ខខណ្ឌមុន ៖ ជួរចេញពី history (Delete របស់ c)').toBeNull();
+    expect(trashItems(), 'លក្ខខណ្ឌមុន ៖ copy ធុងសំរាមមិនទាន់ចុះ').toEqual([]);
+    lab.txGate = null;
+    lab.getGate = null;
+    adapter.get = get;
+    adapter.runTransaction = runTransaction;
+    return () => { expect(landTrash, 'លក្ខខណ្ឌមុន ៖ ការអានការពិតបានឆ្លងកាត់ចន្លោះ Delete').not.toBeNull(); landTrash!(); };
+}
+
+function expectKeysKept() {
+    expect(trashItems().map((t) => [t.trashReason, t.barcodes.every((b: any) => b.isClosed)])).toEqual([['delete', true]]);
+    expect(pickupKeys()).toEqual(KEYS);
+    expect(pickupCount()).toBe(KEYS.length);
+    expect((getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones).toEqual({ [PHONE]: KEYS.length });
+}
+
+it('reopen aborted by a concurrent Delete · own optimistic write lands after the rollback starts ➜ the keys of the deleted closed barcodes stay', async () => {
+    const landTrash = await reopenDuringDelete();
+    expect(pickupKeys(), 'ការដកវិញផ្ទាល់ត្រូវដាក់ key វិញ ទោះការអានការពិតធ្លាក់ក្នុងចន្លោះ Delete').toEqual(KEYS);
+    expect(pickup.readPickupJournal(), 'ការដកវិញផ្ទាល់មិនត្រូវ Server បដិសេធ (version-conflict)').toEqual([]);
+    await resumeNow();
+    landTrash();
+    await resumeNow();
+    expectKeysKept();
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('reopen aborted by a concurrent Delete · the rollback is refused by a third writer · recovery reads inside the Delete gap ➜ it waits, then restores the keys', async () => {
+    const landTrash = await reopenDuringDelete({ refuseRollback: true });
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'ការងារមិនទាន់ដឹងលទ្ធផល ➜ journal នៅ').toBe(1);
+    landTrash();
+    await resumeNow();
+    expectKeysKept();
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('control ៖ the rollback is refused, then a Reset clears the day ➜ the recovery never brings the keys back', async () => {
+    const landTrash = await reopenDuringDelete({ refuseRollback: true });
+    landTrash();
+    await resetPickupDay();
+    await resumeNow();
+    expect(pickupKeys()).toEqual([]);
+    expect(pickupCount()).toBe(0);
+});
+
+async function reopenThenPageDies(opts: { reason?: TrashReason; resetFirst?: boolean } = {}) {
+    seedItem(ID, CODES, CODES);
+    if (opts.resetFirst) {
+        await resetPickupDay();
+        expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ Reset សម្អាត key មុនការបើកឡើងវិញ').toEqual([]);
+    }
+    await pickup.capturePickupContext(DAY);
+    loadViewsFromServer();
+    lab.txGate = (path: string) => (path === HISTORY + '/' + ID ? new Promise<void>(() => {}) : null);
+    void toggleCloseStatus(ID);
+    await sleep(40);
+    expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ ការសរសេរ optimistic លុប key រួច').toEqual([]);
+    expect(pickup.readPickupJournal().map((e) => e.stage), 'លក្ខខណ្ឌមុន ៖ journal នៅ').toEqual(['started']);
+    lab.txGate = null;
+    deleteRowLeavingGap(ID, opts.reason)();
+    firebaseState.authGeneration++;
+}
+
+it('the page dies after its optimistic reopen write · the other device finishes its Delete ➜ the recovery restores the keys', async () => {
+    await reopenThenPageDies();
+    await resumeNow();
+    expectKeysKept();
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('control ៖ the page dies after its optimistic reopen write · a Reset clears the day before the recovery ➜ the keys stay cleared', async () => {
+    await reopenThenPageDies();
+    await resetPickupDay();
+    await resumeNow();
+    expect(pickupKeys()).toEqual([]);
+    expect(pickupCount()).toBe(0);
+});
+
+it('control ៖ a committed reopen with no concurrent Delete deletes the keys', async () => {
+    seedItem(ID, CODES, CODES);
+    loadViewsFromServer();
+    await toggleCloseStatus(ID);
+    await sleep(40);
+    expect(((getAt(HISTORY + '/' + ID) || {}).barcodes || []).every((b: any) => !b.isClosed), 'លក្ខខណ្ឌមុន ៖ ការបើក commit').toBe(true);
+    expect(pickupKeys()).toEqual([]);
+    expect(pickupCount()).toBe(0);
+    await resumeNow();
+    expect(pickupKeys()).toEqual([]);
+});
+
+function expectKeysCleared() {
+    expect(pickupKeys()).toEqual([]);
+    expect(pickupCount() || 0).toBe(0);
+    expect(pickup.readPickupJournal()).toEqual([]);
+}
+function putKeysBackElsewhere() {
+    const day = getAt(PICKUP + '/' + DAY) || {};
+    const metadata = pickup.pickupMetadata(day);
+    const set: Record<string, string> = {};
+    KEYS.forEach((k) => { set[k] = PHONE; });
+    setAt(PICKUP + '/' + DAY, { ...day, pickedUpBarcodes: set, packagesPickedUp: KEYS.length, pickedUpPhones: { [PHONE]: KEYS.length },
+        pickupRevision: metadata.revision + 1, pickupResetEpoch: metadata.epoch });
+}
+
+it('control ៖ a Reset in the same epoch before the reopen · the page dies · the other device finishes its Delete ➜ the keys stay cleared and the journal empties', async () => {
+    await reopenThenPageDies({ resetFirst: true });
+    const [entry] = pickup.readPickupJournal();
+    expect(entry.allowedAddKeys, 'លក្ខខណ្ឌមុន ៖ គ្មាន key ដែលការបើកឡើងវិញបានលុប').toEqual([]);
+    expect(pickup.pickupMetadata(getAt(PICKUP + '/' + DAY)).epoch, 'លក្ខខណ្ឌមុន ៖ epoch ដូច journal').toBe(entry.pickupResetEpoch);
+    await resumeNow();
+    expect(trashItems().map((t) => t.trashReason), 'លក្ខខណ្ឌមុន ៖ copy «លុប» ចុះហើយ').toEqual(['delete']);
+    expectKeysCleared();
+});
+
+it('control ៖ the page dies after its optimistic reopen write · the trash copy is a Remove copy ➜ the keys stay deleted', async () => {
+    await reopenThenPageDies({ reason: 'remove' });
+    await resumeNow();
+    expect(trashItems().map((t) => t.trashReason), 'លក្ខខណ្ឌមុន ៖ copy «ដក» ចុះហើយ').toEqual(['remove']);
+    expectKeysCleared();
+});
+
+it('control ៖ the page dies after its optimistic reopen write · the trash copy is a pickup-cleanup copy ➜ the keys come back', async () => {
+    await reopenThenPageDies({ reason: 'pickup' });
+    await resumeNow();
+    expect(trashItems().map((t) => [t.trashReason, t.barcodes.every((b: any) => b.isClosed)])).toEqual([['pickup', true]]);
+    expect(pickupKeys()).toEqual(KEYS);
+    expect(pickupCount()).toBe(KEYS.length);
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('the rollback is refused · a third writer puts the keys back · the trash copy never lands ➜ the entry retires without a hold', async () => {
+    await reopenDuringDelete({ refuseRollback: true });
+    expect(pickup.readPickupJournal().length, 'លក្ខខណ្ឌមុន ៖ journal នៅ').toBe(1);
+    expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ key បាត់').toEqual([]);
+    putKeysBackElsewhere();
+    await resumeNow();
+    expect(trashItems(), 'លក្ខខណ្ឌមុន ៖ copy ធុងសំរាមមិនដែលចុះ').toEqual([]);
+    expect(pickup.readPickupJournal(), 'key មានវិញហើយ ➜ គ្មានអ្វីកំពុងហោះ ➜ មិនរង់ចាំ').toEqual([]);
+    expect(pickupKeys()).toEqual(KEYS);
+    expect(pickupCount()).toBe(KEYS.length);
+});
+
+it('control ៖ the rollback is refused, then a Remove copy appears ➜ the keys stay deleted', async () => {
+    const landTrash = await reopenDuringDelete({ refuseRollback: true, reason: 'remove' });
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'ការងារមិនទាន់ដឹងលទ្ធផល ➜ journal នៅ').toBe(1);
+    landTrash();
+    await resumeNow();
+    expect(trashItems().map((t) => t.trashReason), 'លក្ខខណ្ឌមុន ៖ copy «ដក» ចុះហើយ').toEqual(['remove']);
+    expectKeysCleared();
+});
+
+// Review of A679 ៖ the in-flight hold waits for the Delete's trash copy. A copy that never comes (✖️ permanent delete · 2-day or
+// 30-day purge before the recovery) must not hold the entry forever: past PICKUP_KEY_INFLIGHT_HOLD_MS on the trusted server clock
+// the entry retires from truth without re-adding the key, with one Sentry `zone: 'data'` report. An untrusted clock keeps holding,
+// and a device clock that jumps while the server clock does not keeps holding too.
+function captureSpy() {
+    const capture = vi.fn();
+    (window as any).ZoeErrors = { capture };
+    return capture;
+}
+const dataReports = (capture: any) => capture.mock.calls.filter(([, ctx]: any) => ctx && ctx.zone === 'data' && ctx.context === 'resumePickupIntents in-flight');
+
+it('A679 review ៖ the trash copy is permanently deleted before the recovery ➜ held within the bound, then retires without the key and reports once', async () => {
+    const landTrash = await reopenDuringDelete({ refuseRollback: true });
+    const capture = captureSpy();
+    await resumeNow();
+    expect(pickup.readPickupJournal().map((e: any) => e.hold), 'លក្ខខណ្ឌមុន ៖ រង់ចាំ copy ធុងសំរាម').toEqual(['recovery-pending']);
+    landTrash();
+    setAt(TRASH + '/' + ID, null);
+    vi.setSystemTime(new Date(NOW + pickup.PICKUP_KEY_INFLIGHT_HOLD_MS - 60 * 1000));
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'ក្នុងរយៈពេលកំណត់ ➜ នៅរង់ចាំ').toBe(1);
+    expect(dataReports(capture)).toEqual([]);
+    vi.setSystemTime(new Date(NOW + pickup.PICKUP_KEY_INFLIGHT_HOLD_MS + 60 * 1000));
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'ហួសរយៈពេល ➜ entry ចប់ពីការពិត').toEqual([]);
+    expect(pickupKeys(), 'មិនដាក់ key វិញក្រោយរយៈពេល').toEqual([]);
+    expect(pickupCount() || 0).toBe(0);
+    expect(dataReports(capture).length, 'Sentry zone data ម្តង').toBe(1);
+    await resumeNow();
+    expect(dataReports(capture).length, 'មិនរាយការណ៍ម្តងទៀត').toBe(1);
+});
+
+it('A679 review ៖ past the bound but the server clock is untrusted ➜ the entry keeps holding and nothing is reported', async () => {
+    await reopenDuringDelete({ refuseRollback: true });
+    const capture = captureSpy();
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'លក្ខខណ្ឌមុន ៖ journal នៅ').toBe(1);
+    vi.setSystemTime(new Date(NOW + 2 * pickup.PICKUP_KEY_INFLIGHT_HOLD_MS));
+    firebaseState.serverClockTrusted = false;
+    await resumeNow();
+    expect(pickup.readPickupJournal().map((e: any) => e.hold), 'នាឡិកាមិនទុកចិត្ត ➜ នៅរង់ចាំ').toEqual(['recovery-pending']);
+    expect(dataReports(capture)).toEqual([]);
+    firebaseState.serverClockTrusted = true;
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'នាឡិកាទុកចិត្តវិញ ➜ ចប់').toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(dataReports(capture).length).toBe(1);
+});
+
+it('A679 review ៖ the device clock jumps past the bound while the server clock does not ➜ the entry keeps holding', async () => {
+    await reopenDuringDelete({ refuseRollback: true });
+    const capture = captureSpy();
+    await resumeNow();
+    vi.setSystemTime(new Date(NOW + 2 * pickup.PICKUP_KEY_INFLIGHT_HOLD_MS));
+    firebaseState.serverTimeOffsetMs = -2 * pickup.PICKUP_KEY_INFLIGHT_HOLD_MS;
+    await resumeNow();
+    expect(pickup.readPickupJournal().map((e: any) => e.hold), 'នាឡិកាឧបករណ៍ទេ នាឡិកា Server ➜ នៅរង់ចាំ').toEqual(['recovery-pending']);
+    expect(dataReports(capture)).toEqual([]);
+});
+
+// Second review of A679 ៖ each part of the bound is pinned. The report is sent once even when the entry outlives the bound (its day write
+// refused) · the bound is read on the lower clock bound · the stamp is taken when the entry is created (an untrusted clock at the first
+// resume never restarts it) · a stamp ahead of the server clock is taken again from now (never held forever, never expired at once).
+const BOUND = pickup.PICKUP_KEY_INFLIGHT_HOLD_MS;
+const MIN = 60 * 1000;
+async function reopenWithTrashNeverLanding() {
+    const landTrash = await reopenDuringDelete({ refuseRollback: true });
+    landTrash();
+    setAt(TRASH + '/' + ID, null);
+    const [entry] = pickup.readPickupJournal();
+    expect(entry && entry.serverAt, 'លក្ខខណ្ឌមុន ៖ journal មានត្រា Server').toBeTypeOf('number');
+    return entry;
+}
+const journalHolds = () => pickup.readPickupJournal().map((e: any) => e.hold);
+
+it('A679 review ៖ past the bound the day write is refused ➜ the entry stays and the in-flight report is sent once across resumes', async () => {
+    await reopenWithTrashNeverLanding();
+    const capture = captureSpy();
+    vi.setSystemTime(new Date(NOW + BOUND + MIN));
+    const adapter: any = firebaseState.fb;
+    const runTransaction = adapter.runTransaction;
+    let refused = 0;
+    adapter.runTransaction = async (ref: any, updater: any) => {
+        if (ref.path !== PICKUP + '/' + DAY) return runTransaction(ref, updater);
+        refused++;
+        return { committed: false, snapshot: snap(ref, getAt(ref.path)) };
+    };
+    await resumeNow();
+    expect(refused, 'លក្ខខណ្ឌមុន ៖ ការសរសេរថ្ងៃត្រូវបដិសេធ').toBeGreaterThan(0);
+    expect(pickup.readPickupJournal().map((e: any) => e.inFlightExpired), 'entry នៅ ហើយកត់ថារាយការណ៍រួច').toEqual([true]);
+    expect(dataReports(capture).length).toBe(1);
+    const before = refused;
+    await resumeNow();
+    expect(refused, 'លក្ខខណ្ឌមុន ៖ resume ទីពីរបានដល់ការសរសេរម្តងទៀត').toBeGreaterThan(before);
+    expect(pickup.readPickupJournal().length).toBe(1);
+    expect(dataReports(capture).length, 'មិនរាយការណ៍ម្តងទៀតពេល entry នៅ').toBe(1);
+    adapter.runTransaction = runTransaction;
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(dataReports(capture).length).toBe(1);
+});
+
+it('A679 review ៖ the bound is read on the lower server clock bound ➜ past it on the upper bound only, the entry keeps holding', async () => {
+    await reopenWithTrashNeverLanding();
+    const capture = captureSpy();
+    clockLab.widenMs = 5 * MIN;
+    vi.setSystemTime(new Date(NOW + BOUND + MIN));
+    await resumeNow();
+    expect(journalHolds(), 'ហួសតែលើព្រំខាងលើ ➜ នៅរង់ចាំ').toEqual(['recovery-pending']);
+    expect(dataReports(capture)).toEqual([]);
+    vi.setSystemTime(new Date(NOW + BOUND + 2 * clockLab.widenMs + MIN));
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'ហួសលើព្រំខាងក្រោម ➜ ចប់').toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(dataReports(capture).length).toBe(1);
+});
+
+it('A679 review ៖ the bound counts from the entry creation ➜ an untrusted clock at the first resume never restarts it', async () => {
+    const entry = await reopenWithTrashNeverLanding();
+    expect(entry.serverAt, 'ត្រាពេលបង្កើត entry').toBe(NOW);
+    const capture = captureSpy();
+    firebaseState.serverClockTrusted = false;
+    vi.setSystemTime(new Date(NOW + 10 * MIN));
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'នាឡិកាមិនទុកចិត្ត ➜ នៅរង់ចាំ').toBe(1);
+    expect(pickup.readPickupJournal()[0].serverAt, 'នាឡិកាមិនទុកចិត្តមិនប្តូរត្រា').toBe(NOW);
+    firebaseState.serverClockTrusted = true;
+    vi.setSystemTime(new Date(NOW + BOUND + MIN));
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'ហួសរយៈពេលគិតពីការបង្កើត ➜ ចប់').toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(dataReports(capture).length).toBe(1);
+});
+
+it('A679 review ៖ a stamp ahead of the server clock is taken again from now ➜ held, then retires past the bound from the new stamp', async () => {
+    const entry = await reopenWithTrashNeverLanding();
+    const capture = captureSpy();
+    expect(pickup.patchPickupJournalEntry(entry.id, { serverAt: NOW + H }), 'លក្ខខណ្ឌមុន ៖ ត្រានៅអនាគត').toBe(true);
+    await resumeNow();
+    expect(journalHolds(), 'ត្រាអនាគត ➜ នៅរង់ចាំ មិនចប់ភ្លាម').toEqual(['recovery-pending']);
+    expect(pickup.readPickupJournal()[0].serverAt, 'ត្រាថ្មីពីពេលនេះ').toBe(NOW);
+    expect(dataReports(capture)).toEqual([]);
+    vi.setSystemTime(new Date(NOW + BOUND + MIN));
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'ហួសរយៈពេលគិតពីត្រាថ្មី ➜ ចប់').toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(dataReports(capture).length).toBe(1);
+});

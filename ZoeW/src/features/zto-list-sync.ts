@@ -7,7 +7,7 @@ import { elapsedSince } from '../core/elapsed';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { ZTO_LISTSYNC_KEY, ZTO_PALM_PAGES_KEY } from '../core/storage-keys';
 import { shopScope } from '../core/shop-scope';
-import { VIEW_NOT_MEASURABLE_NOTICE, VIEW_NOT_MEASURABLE_TEXT, ZTO_SYNC_VIEW_KEYS, normalizeStoredPhone, ztoExpectedTexts, ztoMismatchTexts, ztoTextWithCodePoints } from '../core/text';
+import { DB_LISTENER_KEY_DAILY_PICKUP, VIEW_NOT_MEASURABLE_NOTICE, VIEW_NOT_MEASURABLE_TEXT, ZTO_SYNC_VIEW_KEYS, normalizeStoredPhone, ztoExpectedTexts, ztoMismatchTexts, ztoTextWithCodePoints } from '../core/text';
 import { getFormattedClockTime, getZoneDateKey, ztoScanStampMillis } from '../core/timezone';
 import { barcodeAbandonIsRipe, barcodeSignIdentity, generateUniqueId } from '../domain/barcode';
 import { trashRetentionMs } from '../domain/cleanup';
@@ -23,7 +23,7 @@ import { requestPinBeforeConfig } from './pin';
 import { addOrUpdateEntry, dropOptimisticBarcode } from './scan-action';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, warnPendingScans } from '../services/scan-pending';
 import { cancelScanOperation, commitScanBatchOnServer, finishScanImportCollected, importPickupEpoch, scanCommitItem } from '../services/scan-operation';
-import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, persistZtoImportVerdict, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked } from './zto-status';
+import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, persistZtoImportVerdict, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked, ztoOldestOpenStamp, ztoOpenSinceDay } from './zto-status';
 import { removeReturnedZtoBarcodes, ztoReturnedTargets } from './zto-returned';
 import { anyDbListenerViewIsStale } from '../services/db-listeners';
 import { armLateWrite, debouncedRenderAfterHistorySync, fetchWithTimeout, withTimeout } from '../services/network';
@@ -281,11 +281,19 @@ export function classifyZtoListRows(rows, historyList, trashList, signedRows?, r
     };
     addKnown(historyList);
     addKnown(trashList);
+    const pickedUpBefore = new Set();
+    if (pickupData && typeof pickupData === 'object') {
+        Object.keys(pickupData).forEach((day) => {
+            const marks = pickupData[day] && pickupData[day].pickedUpBarcodes;
+            if (marks && typeof marks === 'object') Object.keys(marks).forEach((mark) => pickedUpBefore.add(mark));
+        });
+    }
 
     const best = new Map();
     const order = [];
     const signedIndex = ztoListSignedRowIndex(signedRows);
     const arrivalKeys = new Set();
+    const returnedIndex = ztoListSignedRowIndex(range && range.returned);
     for (let i = 0; i < list.length; i++) {
         const raw = list[i] || {};
         const key = pickupBarcodeKey(raw.barcode);
@@ -297,7 +305,7 @@ export function classifyZtoListRows(rows, historyList, trashList, signedRows?, r
             continue;
         }
         const ageState = ztoListRowAgeState(row.stampMs, bounds.lowerMs);
-        if (ageState === 'purged') {
+        if (ageState === 'purged' || (ageState === 'old' && row.ztoClosed !== true && !known.has(key) && pickedUpBefore.has(key))) {
             row.skip = 'too-old-purged';
             out.skipped.push(row);
             continue;
@@ -321,7 +329,6 @@ export function classifyZtoListRows(rows, historyList, trashList, signedRows?, r
             out.duplicate.push(row);
         }
     }
-    const returnedIndex = ztoListSignedRowIndex(range && range.returned);
     for (let i = 0; i < order.length; i++) {
         const row = best.get(order[i]);
         const back = returnedIndex.get(row.key);
@@ -333,17 +340,14 @@ export function classifyZtoListRows(rows, historyList, trashList, signedRows?, r
             row.sentUnverified = row.sentOut && back.sentUnverified === true;
             row.inZoew = known.has(row.key);
             out.returned.push(row);
+        } else if (!known.has(row.key) && pickedUpBefore.has(row.key)) {
+            row.closedAtZto = false;
+            row.skip = 'too-old-purged';
+            out.skipped.push(row);
         } else if (known.has(row.key)) out.existing.push(row);
         else out.fresh.push(row);
     }
     if (!range || typeof range.from !== 'string' || typeof range.to !== 'string') return out;
-    const pickedUpBefore = new Set();
-    if (pickupData && typeof pickupData === 'object') {
-        Object.keys(pickupData).forEach((day) => {
-            const marks = pickupData[day] && pickupData[day].pickedUpBarcodes;
-            if (marks && typeof marks === 'object') Object.keys(marks).forEach((mark) => pickedUpBefore.add(mark));
-        });
-    }
     signedIndex.forEach((raw, key) => {
         if (arrivalKeys.has(key)) return;
         const row = ztoListRowOf(raw, key);
@@ -473,12 +477,21 @@ export function absorbZtoListSigned(out, body) {
     }
 }
 
+export function ztoListRangeStart(start, to) {
+    const end = Date.parse(String(to) + 'T00:00:00Z');
+    if (!isFinite(end)) return start;
+    const floor = new Date(end - (ZTO_LIST_RANGE_MAX_DAYS - 1) * 86400000).toISOString().slice(0, 10);
+    return start < floor ? floor : start;
+}
+
 export async function fetchZtoReturnedPages(cfg, from, to, problemFrom = from) {
     const [back, sent] = await Promise.all([fetchZtoScanPages(cfg, from, to, 'returned'), fetchZtoScanPages(cfg, from, to, 'sent')]);
     const backKeys = new Set(back.returned.map((row) => pickupBarcodeKey(row.barcode)));
     const backShort = back.state === 'failed' || back.state === 'partial';
     const sends = backShort ? [] : sent.returned.filter((row) => !backKeys.has(pickupBarcodeKey(row.barcode)));
-    const problem = sends.length ? await fetchZtoScanPages(cfg, problemFrom < from ? problemFrom : from, to, 'problem') : { returned: [], state: 'ok' };
+    const today = getZoneDateKey(getServerNow(), 0);
+    const problemTo = to > today && from <= today ? today : to;
+    const problem = sends.length ? await fetchZtoScanPages(cfg, ztoListRangeStart(problemFrom < from ? problemFrom : from, problemTo), problemTo, 'problem') : { returned: [], state: 'ok' };
     const problemAt = new Map(problem.returned.map((row) => [pickupBarcodeKey(row.barcode), row.at]));
     const unsure = problem.state === 'ok' ? null : { sentUnverified: true };
     const left = sends.map((row) => {
@@ -546,7 +559,7 @@ export async function fetchZtoListAllPages(cfg, from, to) {
     if (lookupApiIsPalm(cfg)) return fetchZtoPalmListAllPages(cfg, from, to);
     const out = { rows: [], signed: [], signedRows: [], pages: 0, total: 0, pageLimit: ZTO_LIST_CLIENT_MAX_PAGES, site: '', siteName: '', otherScans: 0, signedMismatch: 0,
         signedMismatchTexts: [], signedDescExpected: [], signedState: 'none', returned: [], returnedState: 'failed', sentState: 'failed' };
-    const returnedRun = fetchZtoReturnedPages(cfg, from, to);
+    const returnedRun = fetchZtoReturnedPages(cfg, from, to, ztoOpenSinceDay(ztoOldestOpenStamp(dataState.scanHistory), from));
     let arrivalTotals = 0;
     const absorb = (body, arrival) => {
         if (!body) return;
@@ -588,13 +601,15 @@ export async function fetchZtoListAllPages(cfg, from, to) {
         const last = Math.min(out.pages, out.pageLimit);
         const signedLast = signedFailed ? readSigned : Math.min(signedPages, out.pageLimit);
         if (last <= readArrival && signedLast <= readSigned) break;
-        const signedFrom = Math.max(last, readSigned) + 1;
         const arrivalWork = [];
         for (let page = readArrival + 1; page <= last; page++) {
             arrivalWork.push(fetchZtoListPage(cfg, from, to, page, page > readSigned && page <= signedLast ? 'withSigned' : undefined));
         }
+        const signedOnlyPages = [];
         const signedWork = [];
-        for (let page = signedFrom; page <= signedLast; page++) {
+        for (let page = readSigned + 1; page <= signedLast; page++) {
+            if (page > readArrival && page <= last) continue;
+            signedOnlyPages.push(page);
             signedWork.push(fetchZtoListPage(cfg, from, to, page, 'signed').catch(() => null));
         }
         const signedSettled = Promise.all(signedWork);
@@ -610,7 +625,7 @@ export async function fetchZtoListAllPages(cfg, from, to) {
         }
         for (let i = 0; i < extraSigned.length; i++) {
             if (!extraSigned[i] || extraSigned[i].signedOk !== true) signedFailed = true;
-            else if (signedFrom + i === signedLast) signedTail = { pages: extraSigned[i].pages, unknown: extraSigned[i].pagesUnknown === true };
+            else if (signedOnlyPages[i] === signedLast) signedTail = { pages: extraSigned[i].pages, unknown: extraSigned[i].pagesUnknown === true };
             absorb(extraSigned[i], false);
         }
         if (arrivalOpen) {
@@ -995,7 +1010,7 @@ export function renderZtoListSyncPreview() {
     const misplacedCount = groups.returned.filter((row) => row.misplaced === true).length;
     const sentOutCount = groups.returned.filter((row) => row.sentOut === true).length;
     const removedLabels = ['ត្រឡប់', 'ខុសទីតាំង', 'បញ្ជូនចេញ'].filter((label) => groups.returned.some((row) => row.removeInZoew && ztoListTrashLabel(row) === label));
-    const stale = anyDbListenerViewIsStale(ZTO_SYNC_VIEW_KEYS);
+    const stale = anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]);
     const freshTitle = stale ? '🆕 ថ្មី ➜ ' + VIEW_NOT_MEASURABLE_TEXT : '🆕 ថ្មី (មិនទាន់មានក្នុង ZoeW)';
     const existingTitle = stale ? '✅ មានក្នុង ZoeW រួច ➜ ' + VIEW_NOT_MEASURABLE_TEXT : '✅ មានក្នុង ZoeW រួច';
     ztoState.ztoListPreview = {
@@ -1263,7 +1278,7 @@ export async function importZtoListRows() {
         showToast('⚠️ ក្រៅបណ្ដាញ — មិនអាចបញ្ចូលបានទេ');
         return;
     }
-    if (anyDbListenerViewIsStale(ZTO_SYNC_VIEW_KEYS)) {
+    if (anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP])) {
         showToast('⏳ ' + VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
         return;
     }
@@ -1333,8 +1348,8 @@ export async function importZtoListRows() {
             const epochs = new Map();
             legacyRows = [];
             for (let at = 0; at < queue.length && !stop; at += commitChunkSize) {
-                if (!session.current() || !importClock.current()) return;
-                if ((navigator.onLine as boolean) === false) { stop = true; break; }
+                if (!session.current()) return;
+                if (!importClock.current() || (navigator.onLine as boolean) === false) { stop = true; break; }
                 const chunk = queue.slice(at, at + commitChunkSize);
                 const entries = [];
                 let failedAt = -1;
@@ -1633,8 +1648,10 @@ export function openZtoListSyncModal() {
     if (!fieldValue('ztoListSyncFrom')) setFieldValue('ztoListSyncFrom', getZoneDateKey(now, -(ZTO_LIST_DEFAULT_DAYS - 1)));
     if (!fieldValue('ztoListSyncTo')) setFieldValue('ztoListSyncTo', getZoneDateKey(now, 0));
     ztoState.ztoListSyncResult = null;
-    ztoListSignedProbe.clear();
-    ztoListSignedEvidence.clear();
+    if (!ztoState.ztoListSyncInFlight) {
+        ztoListSignedProbe.clear();
+        ztoListSignedEvidence.clear();
+    }
     renderZtoListSyncPreview();
     setZtoListSyncNote('🏢 សាខាមកពីគណនីដែលចូលប្រព័ន្ធ — ជ្រើសជួរកាលបរិច្ឆេទ រួចចុច «📥 ទាញបញ្ជី»');
     openModalHelper('ztoListSyncModal');
@@ -1642,8 +1659,10 @@ export function openZtoListSyncModal() {
 
 export function closeZtoListSyncModal() {
     ztoState.ztoListSyncResult = null;
-    ztoListSignedProbe.clear();
-    ztoListSignedEvidence.clear();
+    if (!ztoState.ztoListSyncInFlight) {
+        ztoListSignedProbe.clear();
+        ztoListSignedEvidence.clear();
+    }
     closeModal('ztoListSyncModal');
 }
 

@@ -983,6 +983,9 @@ export async function resumeCleanupJournalEntry(trashId, expectedTrash?) {
             if (!collected && entry.stage !== CLEANUP_STAGE_UNDO && await cleanupTrashPurged(trashItem, generationOwner)) {
                 clearCleanupJournalEntry(trashItem.id, trashItem, entry.scope);
                 if (window.ZoeErrors) ZoeErrors.capture(new Error('Cleanup journal retired: trash purged'), { zone: 'data', context: 'resumeCleanupJournalEntry purged', itemId: trashItem.id });
+            } else if ((entry.stage === CLEANUP_STAGE_SLOT || entry.stage === CLEANUP_STAGE_MOVED) && await cleanupTrashRestored(trashItem, generationOwner)) {
+                clearCleanupJournalEntry(trashItem.id, trashItem, entry.scope);
+                if (window.ZoeErrors) ZoeErrors.capture(new Error('Cleanup journal retired: trash restored'), { zone: 'data', context: 'resumeCleanupJournalEntry restored', itemId: trashItem.id });
             }
             return '';
         }
@@ -1235,6 +1238,14 @@ export async function cleanupTrashPurged(trashItem, owner = captureTrashGenerati
     const receipt = consumption.ok ? consumption.value : null;
     return trashGenerationOwnerCurrent(owner) && trashConsumptionValid(receipt) && receipt.kind === 'purge' && receipt.sourceId === trashItem.id
         && receipt.generation === trashGenerationOf(trashItem) && receipt.deletedAt === trashItem.deletedAt;
+}
+
+export async function cleanupTrashRestored(trashItem, owner = captureTrashGenerationOwner()) {
+    if (!owner || !trashGenerationOwnerCurrent(owner)) return false;
+    const consumption = await readTrashConsumption(trashItem?.id, owner);
+    const receipt = consumption.ok ? consumption.value : null;
+    return trashGenerationOwnerCurrent(owner) && trashConsumptionValid(receipt) && receipt.kind === 'restore' && receipt.sourceId === trashItem.id
+        && receipt.generation === trashGenerationOf(trashItem) && receipt.deletedAt === trashItem.deletedAt && receipt.rowBirth === (trashItem.createdAt ?? 0);
 }
 
 async function cleanupCollectedRestoreProven(trashItem, owner, expectedReceipt?, entry?) {

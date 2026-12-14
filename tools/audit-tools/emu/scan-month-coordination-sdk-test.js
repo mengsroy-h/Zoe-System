@@ -132,7 +132,7 @@ export { ztoState, firebaseState, dataState, uiState } from './ZoeW/src/core/sta
         const row={barcode:code,phone:'0910000000',cod:0.1,dod:0.5,at:arrival,ztoClosed:true,skip:'',from:'cn'};
         api.ztoState.ztoListSyncResult={palm:true,verifiedAt:now,verifiedServerAt:now,rows:[row],signedRows:[{...row,at:signed}],from:arrival.slice(0,10),to:localTime(now).slice(0,10),total:1};
         api.initDatabaseListeners();
-        await bounded((async()=>{while(api.anyDbListenerViewIsStale(['history','deleted']))await pause(10);})(),'cleanup-history-ready');
+        await bounded((async()=>{while(api.anyDbListenerViewIsStale(['history','deleted','dailyPickup']))await pause(10);})(),'cleanup-history-ready');
         const held=new Promise(resolve=>commitGate={held:false,resolve});
         const importing=bounded(api.importZtoListRows(),'cleanup-import');
         const ack=await bounded(held,'cleanup-final-ack');
@@ -174,8 +174,8 @@ export { ztoState, firebaseState, dataState, uiState } from './ZoeW/src/core/sta
     const rows=Array.from({length:100},(_,index)=>({barcode:'SYNTHETIC'+index,phone:'09'+String(10000000+index%8),cod:[0.1,0.2,1.35,4.99,0,10][index%6],dod:0,at:fixtureDates.at,ztoClosed:modes[0]==='--mixed'&&index%2===0,skip:'',from:'cn'}));
     api.ztoState.ztoListSyncResult={verifiedAt:Date.now(),verifiedServerAt:Date.now(),rows,signedRows:[],from:fixtureDates.from,to:fixtureDates.to,total:rows.length};
     api.initDatabaseListeners();
-    await bounded((async()=>{while(api.anyDbListenerViewIsStale(['history','deleted']))await pause(10);})(),'history-trash-ready');
-    console.log('PRODUCTION_ADMISSION',JSON.stringify({pending:[...api.dbListenerPendingPaths],failed:[...api.dbListenerFailedPaths],importGuard:api.anyDbListenerViewIsStale(['history','deleted'])}));
+    await bounded((async()=>{while(api.anyDbListenerViewIsStale(['history','deleted','dailyPickup']))await pause(10);})(),'history-trash-ready');
+    console.log('PRODUCTION_ADMISSION',JSON.stringify({pending:[...api.dbListenerPendingPaths],failed:[...api.dbListenerFailedPaths],importGuard:api.anyDbListenerViewIsStale(['history','deleted','dailyPickup'])}));
     const outcomes=[];const start=Date.now();await bounded(api.importZtoListRows(),'actual100ZTOimport');
     const after=await owner();assert.ok(after, '100-row import must write a nonempty database');const summary={offOrigin,roots:after,ms:Date.now()-start,outcomes,errors,daily:after[D],monthly:after[M],pending:api.createScanEvidenceJournal(localStorage,2).list(api.pendingScanScope()),operations:Object.values(after.zoew_scan_operations||{}).map(o=>({id:o.id,code:o.code,phase:o.phase,monthToken:o.monthToken,targetId:o.targetId})),history:after[H]};
     if(summary.pending.length) console.error('SCAN_PENDING_DIAGNOSTIC',JSON.stringify(summary.pending.map(record=>({

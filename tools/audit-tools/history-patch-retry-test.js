@@ -122,6 +122,7 @@ function build(mode, opts) {
         scheduleHistoryViewRefresh: () => {},
         normalizeBarcodesOf: (x) => x,
         getServerNow: () => 1700000000000,
+        getServerClockBounds: () => ({ lowerMs: 1700000000000, upperMs: 1700000000000 }),
         __server: server,
         __toasts: toasts,
         __mode: { value: mode }

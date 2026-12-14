@@ -2,7 +2,7 @@ import { webcrypto } from 'node:crypto';
 import { pickupResetAttemptId, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../../../../ZoeW/src/domain/pickup-reset-proof';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createSupabaseSdk, docsCacheScope } from '../../../../ZoeW/src/services/supabase-sdk';
-import { ledgerCompanionCopyState, ledgerCompanionState, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate, ledgerJournalWitness, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
+import { LEDGER_COMPANION_RULES, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
 import { SbNetworkError } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
 import { withConnectionOwnership, connectionFlowSnapshot } from '../../../../ZoeW/src/services/connection-flow';
@@ -111,7 +111,7 @@ function fixture() {
         const sdk = withConnectionOwnership(createSupabaseSdk(() => transport, {
             onListenerError: (e: any) => errors.push(String(e.message || e)), onTenantChanged() {},
             onAccountBlocked() {}, docsCache: null, writeJournal: journal,
-            ledgerCompanion: { state: ledgerCompanionState, copy: ledgerCompanionCopyState, witness: ledgerJournalWitness, update: ledgerJournalUpdate },
+            ledgerCompanion: LEDGER_COMPANION_RULES,
             pickupReset: { cas: pickupResetCasOf, receiptMatches: pickupResetReceiptMatches, boundReceipt: async (...args: any[]) => {
                 if (beforeHash) await beforeHash();
                 return (pickupResetBoundReceipt as any)(...args);

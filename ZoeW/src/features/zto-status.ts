@@ -637,6 +637,22 @@ function ztoSignMayPrecedeToday(entry, dataToScan) {
     return !basis || getZoneDateKey(basis, 0) < getZoneDateKey(getServerNow(), 0);
 }
 
+function ztoSignedMatchSkipped(dataToScan, signedFor) {
+    const list = Array.isArray(dataToScan) ? dataToScan : dataState.scanHistory;
+    for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (!item || !item.id || !(item.clearClaim || itemHasRestoreMarkers(item))) continue;
+        const codes = Array.isArray(item.barcodes) ? item.barcodes : [];
+        for (let j = 0; j < codes.length; j++) {
+            const b = codes[j];
+            if (!b || b.isClosed) continue;
+            const key = pickupBarcodeKey(b.code);
+            if (key && signedFor({ key: key, since: barcodeSignBasis(b, item) })) return true;
+        }
+    }
+    return false;
+}
+
 function ztoSignedSweepNothing() {
     return { closed: 0, flipped: 0, more: false, keys: new Set(), signedCodes: null, signedRange: null };
 }
@@ -754,6 +770,7 @@ export async function closeZtoSignedBarcodes(cfg, entries, dataToScan, force?, p
         out.flipped++;
     }
     if (out.flipped) saveZtoPickupStatus();
+    if (finished && ztoSignedMatchSkipped(dataToScan, signedFor)) finished = false;
     const rangeComplete = !!open.length && finished && !signed.partial && !signed.truncated;
     const mismatched = ztoListPositiveCount(signed.signedMismatch) > 0;
     const coversMismatch = !ztoState.ztoSignedMismatchFrom || range.from <= ztoState.ztoSignedMismatchFrom;
@@ -1290,7 +1307,7 @@ export async function runZtoStatusSweep(force, dataToScan = dataState.scanHistor
     else if (attempted > 0) ztoState.ztoStatusFailStreak++;
     renderZtoSyncViews(dataToScan, trashToScan);
     if ((recorded > 0 && work.length === ZTO_STATUS_SWEEP_BATCH) || signedMore) {
-        scheduleZtoStatusSweep(Math.min(ztoStatusSweepGapMs(), laneWaitMs || Infinity) + 500);
+        scheduleZtoStatusSweep(Math.min(signedMore ? ZTO_STATUS_SWEEP_GAP_MS : ztoStatusSweepGapMs(), laneWaitMs || Infinity) + 500);
     } else if (ztoSignedLivePollWanted(dataToScan, trashToScan)) {
         scheduleZtoStatusSweep((laneWaitMs || ztoSignedSweepCadenceMs()) + 500);
     }

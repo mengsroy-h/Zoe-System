@@ -2530,6 +2530,18 @@
     "tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/restore-cycle-money.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-modal-bad-input.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3322,6 +3334,9 @@
     "tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-round-trips.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scan-save-unknown.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3454,10 +3469,16 @@
     "tools/audit-tools/zoew/tests/supabase-journal-full.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-journal-put-failure.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-journal-recovery.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-ledger-replay-companion.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-companion-ring-evicted.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-live-op-retention.test.ts": {
@@ -3510,6 +3531,9 @@
     },
     "tools/audit-tools/zoew/tests/supabase-registry-purge.pg.test.ts": {
       "policy": "supabase-registry-purge"
+    },
+    "tools/audit-tools/zoew/tests/supabase-rules-hash-once.pg.test.ts": {
+      "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts": {
       "policy": "zoew-self-verification"
@@ -4059,7 +4083,7 @@
     },
     "tools/audit-tools/emu/import-paired-sdk-test.js": {
       "policy": "import-paired-harness-integrity",
-      "sha256": "778055a4272bea92649598fad95abb56cd92ecda700a3dcacd674d1def008cd5"
+      "sha256": "d6360e626a4ee8d277179697ed17b691be7faffd23b913c33b0049171bf283d3"
     },
     "tools/audit-tools/emu/ledger-revert-emu-test.js": {
       "policy": "guard-1"
@@ -5807,6 +5831,9 @@
     "tools/audit-tools/zoew/tests/supabase-pickup-cleanup.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/revenue-rules-parity.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -5832,6 +5859,9 @@
       "policy": "supabase-db"
     },
     "supabase/migrations/20261213132626_zoe_rules_fast_sync.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261214070000_zoe_rules_hash_once.sql": {
       "policy": "supabase-db"
     },
     "tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts": {
@@ -5904,6 +5934,48 @@
       "policy": "zoew-app"
     },
     "tools/audit-tools/zoew/tests/label-printer.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-companion-reject-renewal.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-cookie-revalidate-blob-down.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-palm-refresh-other-branch.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-palm-shared-missing-etag.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-palm-signed-short-page.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-signed-skipped-markers.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-signed-more-cadence.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-signed-page-skip.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-signed-page-skip-function.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-reopen-evidence.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-problem-window.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-purged-pickup-reimport.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-batch-clock-stop.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts": {
       "policy": "zoew-self-verification"
     }
   }

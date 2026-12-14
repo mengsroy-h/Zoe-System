@@ -5,7 +5,7 @@ import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { CLEANUP_JOURNAL_KEY, CLEANUP_LEGACY_JOURNAL_KEY, PICKUP_JOURNAL_KEY } from '../core/storage-keys';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
-import { captureClockOperation, getServerNow } from '../core/clock';
+import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { getFormattedDate } from '../core/timezone';
 import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorageKeys, readCleanupJournal } from './cleanup';
 import { reconcileCollectedHistory } from './collected';
@@ -439,6 +439,8 @@ export function beginPickupIntent(scanDateStr, keys, itemId?, ownership?) {
     if (safeStoreGet(appLocalStore, PICKUP_JOURNAL_V2_PREFIX + id) !== null) return null;
     const entry: any = { id, protocol: ownership?.kind === 'restore' ? 3 : 2, ...(ownership?.kind === 'restore' ? { kind: 'restore' } : {}), stage: 'prepared', owner: pickupPageOwner, locked: ownership?.locked === true, scope, uid, date: scanDateStr, keys: list, at: Date.now() };
     if (pickupJournalItemId(itemId)) entry.item = itemId;
+    const serverAt = entry.protocol === 2 ? pickupServerStampNow() : 0;
+    if (pickupServerStampValid(serverAt)) entry.serverAt = serverAt;
     if (entry.protocol === 3 && !pickupRestoreEntryValid(entry)) return null;
     if (!writePickupJournal([entry])) return null;
     pickupIntentsLive.add(id);
@@ -1180,6 +1182,39 @@ function pickupCommitWaits(entry) {
     return entry.commitTries >= CLEANUP_LEDGER_RETRY_MAX && elapsedSince(entry.commitRefusedAt) < PICKUP_COMMIT_REFUSED_RETRY_MS;
 }
 
+function pickupKeyInFlight(entry, truth, presentKeys) {
+    const seen = new Set(pickupTruthMarks(entry.date, entry.keys, truth.history, truth.trash).map((mark) => mark.key));
+    const present = new Set(presentKeys || []);
+    return entry.keys.some((key) => entry.allowedAddKeys.includes(key) && !seen.has(key) && !present.has(key));
+}
+
+export const PICKUP_KEY_INFLIGHT_HOLD_MS = 30 * 60 * 1000;
+
+export function pickupServerStampValid(value) {
+    return Number.isSafeInteger(value) && value > 0;
+}
+
+function pickupServerStampNow() {
+    const bounds = getServerClockBounds();
+    return bounds ? Math.ceil(bounds.upperMs) : 0;
+}
+
+function pickupInFlightHoldExpired(entry) {
+    const bounds = getServerClockBounds();
+    if (!bounds) return false;
+    if (!pickupServerStampValid(entry.serverAt) || entry.serverAt > bounds.upperMs) {
+        patchPickupJournalEntry(entry.id, { serverAt: Math.ceil(bounds.upperMs) });
+        return false;
+    }
+    return bounds.lowerMs - entry.serverAt >= PICKUP_KEY_INFLIGHT_HOLD_MS;
+}
+
+function notePickupInFlightExpired(entry) {
+    if (entry.inFlightExpired === true) return;
+    if (window.ZoeErrors) ZoeErrors.capture(new Error('Pickup journal in-flight key never reappeared'), { zone: 'data', context: 'resumePickupIntents in-flight', itemId: pickupJournalItemId(entry.item) || entry.id });
+    patchPickupJournalEntry(entry.id, { inFlightExpired: true });
+}
+
 function pickupRecoveryRowBusy(entry, truth) {
     return [...truth.history, ...truth.trash].some((item) => rowOperationActive(item)
         && (item.id === entry.item || item.scanDate === entry.date
@@ -1260,7 +1295,14 @@ export async function resumePickupIntents() {
                         truth = await readPickupTruthViews();
                         if (!resumeIsCurrent()) return;
                         if (pickupRecoveryRowBusy(stored, truth)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
-                        if (!proven && (pickupClosePlanNeverLanded(stored, truth.history, truth.trash) || pickupReopenRowDeleted(stored, truth.history, truth.trash))) { removePickupJournalEntry(stored.id); return; }
+                        if (!proven && pickupClosePlanNeverLanded(stored, truth.history, truth.trash)) { removePickupJournalEntry(stored.id); return; }
+                        if (!proven && pickupReopenRowDeleted(stored, truth.history, truth.trash)) {
+                            const kept = resetChanged ? [] : pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
+                                .filter((mark) => mark.closed && stored.allowedAddKeys.includes(mark.key) && !day.presentKeys.includes(mark.key));
+                            if (kept.length && await commitPickupMarks(stored.date, kept, false, true, undefined, context, true) !== true) return;
+                            if (resumeIsCurrent()) removePickupJournalEntry(stored.id);
+                            return;
+                        }
                     }
                     if (proven && patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...proven])],
                         ...(proven.some((key) => !stored.allowedAddKeys.includes(key)) ? { pickupDone: false } : {}) })) {
@@ -1273,6 +1315,13 @@ export async function resumePickupIntents() {
                 const marks = pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
                     .filter((mark) => (!restore || stored.restorePlan.targets.some(target => target.key === mark.key))
                         && (!mark.closed || stored.allowedAddKeys.includes(mark.key)) && (stored.pickupDone !== true || !mark.closed && !pickupKeyAddedSince(mark.key, since)));
+                if (!restore && !resetChanged && !transitionUnknown && stored.outcome === 'not-applied' && pickupKeyInFlight(stored, truth, day.presentKeys)) {
+                    if (!pickupInFlightHoldExpired(stored)) {
+                        patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
+                        return;
+                    }
+                    notePickupInFlightExpired(stored);
+                }
                 if (!resetChanged && !transitionUnknown) {
                     if (pickupCommitWaits(stored)) return;
                     const result = await commitPickupMarks(stored.date, marks, stored.existingOnly === true, true, undefined, context, true);

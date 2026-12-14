@@ -740,7 +740,7 @@ it.each(['legacy', 'scan'].flatMap(kind => ['copy', 'purge-race', 'purge-termina
     dataState.scanHistory = Object.values(getAt(HISTORY) || {});
     dataState.deletedItems = [];
     await resumeCleanupJournalEntry(oldTrashId);
-    expect(readCleanupJournal().some(entry => entry.trashItem.id === oldTrashId)).toBe(true);
+    expect(readCleanupJournal().some(entry => entry.trashItem.id === oldTrashId), 'A663 ៖ copy ចាស់ត្រូវ Restore ស៊ី ➜ journal ចាស់ចូលនិវត្តន៍ (មិនរាប់ក្នុង CLEANUP_JOURNAL_MAX)').toBe(false);
     expect({ daily: getAt(DAILY), monthly: getAt(MONTHLY) }).toEqual(before);
     if (scenario === 'purge-race') {
         expect.soft(trashCopiesOf('A')).toHaveLength(1);

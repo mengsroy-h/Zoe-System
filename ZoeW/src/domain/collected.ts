@@ -325,9 +325,9 @@ export function reapplyPickupMarks(applied, marks, scanDateStr, existingOnly = f
     const onlyExisting = existingOnly || applied?.existingOnly === true;
     if (excludedFromServer && excluded.length) {
         const requested = new Set(excluded.map((p) => p.key));
-        const resolved = revertPickupMarks({ scanDate: day, existingOnly: onlyExisting, previous: excluded,
-            context: applied?.context, marks: ((applied && applied.marks) || []).filter((m) => m && requested.has(m.key)) }, null, true);
         const written = next.length ? markPickupBarcodes(day, next, onlyExisting, applied?.context) : null;
+        const resolved = revertPickupMarks({ scanDate: day, existingOnly: onlyExisting, previous: excluded, context: applied?.context,
+            commit: Promise.all([applied && applied.commit, written && written.commit]), marks: ((applied && applied.marks) || []).filter((m) => m && requested.has(m.key)) }, null, true);
         const commit = Promise.all([resolved.commit, written ? written.commit : true]).then(([truth, saved]) => (truth === true && saved === true ? true : null));
         return { scanDate: day, marks: next, context: applied?.context, previous: written ? written.previous : [], changed: !!(written && written.changed), commit, excludedReverted: true, ...(onlyExisting ? { existingOnly: true } : {}) };
     }
@@ -385,6 +385,7 @@ export function revertPickupMarks(applied, truthMarks?, refreshFromServer = fals
         const rollbackGeneration = firebaseState.authGeneration;
         const commit = Promise.resolve(applied.context).then(async (owner) => {
             if (!owner) return null;
+            await dbOp(Promise.resolve(applied.commit)).catch(() => null);
             const fence = await capturePickupContext(applied.scanDate, owner);
             const views = await readPickupTruthViews();
             if (rollbackDb !== firebaseState.db || rollbackGeneration !== firebaseState.authGeneration) return null;

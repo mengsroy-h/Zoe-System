@@ -94,3 +94,100 @@ describe('a Cookie ZTO rejected is not kept alive by a Blob read that fails', ()
         expect(sent.slice(before)).toContain(ENV);
     });
 });
+
+describe('a Blobs outage after an unconfirmed renewal write costs one blocking read, not one per request', () => {
+    it('later requests inside the retry window answer from memory without waiting on Blobs, and revalidate after it', async () => {
+        const realNow = Date.now.bind(Date);
+        let offset = 0;
+        vi.spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
+        const SYNCED = 'BOS-MAN-SESSION=synced-session-value-4321';
+        let blobDown = false;
+        let blobValue = GOOD;
+        let hungReads = 0;
+        const hung: Array<() => void> = [];
+        const get = vi.fn(() => {
+            if (blobDown) {
+                hungReads += 1;
+                return new Promise((resolve) => { hung.push(() => resolve({ data: blobValue, etag: etag(blobValue), metadata: {} })); });
+            }
+            return Promise.resolve({ data: blobValue, etag: etag(blobValue), metadata: {} });
+        });
+        const set = vi.fn(async () => ({ modified: false }));
+        fn.setBlobsModuleForTests({ connectLambda() {}, getStore() { return { getWithMetadata: get, set }; } });
+        const sent: string[] = [];
+        vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+            sent.push(init.headers.Cookie);
+            return order(JSON.parse(init.body).billCode, sent.length === 1 ? 'BOS-MAN-SESSION=' + ROTATED_VALUE : '');
+        }));
+        expect((await call('PROBE000021')).statusCode).toBe(200);
+        expect(set).toHaveBeenCalledTimes(1);
+        blobDown = true;
+        const t0 = realNow();
+        expect((await call('PROBE000022')).statusCode).toBe(200);
+        expect(realNow() - t0).toBeGreaterThanOrEqual(500);
+        expect(hungReads).toBe(1);
+        const durations: number[] = [];
+        for (let i = 0; i < 4; i++) {
+            const t = realNow();
+            const out = await call('PROBE00003' + i);
+            durations.push(realNow() - t);
+            expect(out.statusCode).toBe(200);
+        }
+        expect(Math.max(...durations)).toBeLessThan(300);
+        expect(sent.slice(1).every((c) => c === 'BOS-MAN-SESSION=' + ROTATED_VALUE)).toBe(true);
+        blobDown = false;
+        blobValue = SYNCED;
+        hung.splice(0).forEach((resume) => resume());
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        offset += 120000;
+        const before = sent.length;
+        expect((await call('PROBE000041')).statusCode).toBe(200);
+        expect(sent[before]).toBe(SYNCED);
+    });
+
+    it('a ZTO 401 inside the retry window still falls back to the env Cookie at once', async () => {
+        const ENV = 'BOS-MAN-SESSION=env-session-value-7777';
+        process.env.ZTO_COOKIE = ENV;
+        let blobDown = false;
+        const get = vi.fn(() => blobDown ? new Promise(() => {}) : Promise.resolve({ data: GOOD, etag: etag(GOOD), metadata: {} }));
+        fn.setBlobsModuleForTests({ connectLambda() {}, getStore() { return { getWithMetadata: get, set: vi.fn(async () => ({ modified: false })) }; } });
+        const ROTATED = 'BOS-MAN-SESSION=' + ROTATED_VALUE;
+        const sent: string[] = [];
+        let reject = false;
+        vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+            sent.push(init.headers.Cookie);
+            if (reject && init.headers.Cookie === ROTATED) return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } });
+            return order(JSON.parse(init.body).billCode, sent.length === 1 ? ROTATED : '');
+        }));
+        expect((await call('PROBE000051')).statusCode).toBe(200);
+        blobDown = true;
+        expect((await call('PROBE000052')).statusCode).toBe(200);
+        expect((await call('PROBE000053')).statusCode).toBe(200);
+        reject = true;
+        const before = sent.length;
+        await call('PROBE000054');
+        await call('PROBE000055');
+        expect(sent.slice(before)).toContain(ENV);
+        expect(sent[sent.length - 1]).toBe(ENV);
+    });
+});
+
+describe('an unconfirmed renewal write followed by a Blob read that answers with no entry', () => {
+    it('falls back to the env Cookie: an empty store is a witness, not an outage', async () => {
+        const ENV = 'BOS-MAN-SESSION=env-session-value-5555';
+        process.env.ZTO_COOKIE = ENV;
+        let gone = false;
+        const get = vi.fn(() => Promise.resolve(gone ? null : { data: GOOD, etag: etag(GOOD), metadata: {} }));
+        fn.setBlobsModuleForTests({ connectLambda() {}, getStore() { return { getWithMetadata: get, set: vi.fn(async () => ({ modified: false })) }; } });
+        const sent: string[] = [];
+        vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+            sent.push(init.headers.Cookie);
+            return order(JSON.parse(init.body).billCode, sent.length === 1 ? 'BOS-MAN-SESSION=' + ROTATED_VALUE : '');
+        }));
+        expect((await call('PROBE000061')).statusCode).toBe(200);
+        gone = true;
+        const before = sent.length;
+        expect((await call('PROBE000062')).statusCode).toBe(200);
+        expect(sent[before]).toBe(ENV);
+    });
+});

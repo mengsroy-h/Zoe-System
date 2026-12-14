@@ -95,3 +95,55 @@ describe('guard ៖ sign companion grows after arrival pages were read plain', (
         expect(complete && !out.signed.includes('ZTSIGNPAGE03'), 'asked: ' + asked.join(',')).toBe(false);
     });
 });
+
+describe('guard ៖ every sign page is requested exactly once and a signed-only tail keeps the read going', () => {
+    const ok = (body: any) => Promise.resolve(json(Object.assign({ success: true, list: true, enabled: true, maxPages: 20 }, body)));
+    const run = async (answer: (mode: string, page: number) => any) => {
+        const asked: string[] = [];
+        vi.stubGlobal('fetch', vi.fn((url: string) => {
+            const q = new URL(url).searchParams;
+            const page = Number(q.get('page'));
+            if (q.get('returned') === '1') return ok({ kind: 'returned', rows: [], returned: null, returnedOk: false });
+            if (q.get('sent') === '1') return ok({ kind: 'sent', rows: [], sent: null, sentOk: false });
+            const mode = q.get('signed') === '1' ? 'signed' : (q.get('withSigned') === '1' ? 'withSigned' : 'plain');
+            asked.push(mode + ':' + page);
+            return ok(answer(mode, page));
+        }));
+        const cfg = JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!);
+        const out: any = await fetchZtoListAllPages(cfg, '2026-10-03', '2026-10-06');
+        const signReads = new Map<number, number>();
+        asked.filter((a) => !a.startsWith('plain:')).forEach((a) => {
+            const page = Number(a.split(':')[1]);
+            signReads.set(page, (signReads.get(page) || 0) + 1);
+        });
+        return { out, asked, signReads };
+    };
+
+    it('arrival and sign lists both 3 known pages ➜ each sign page rides one request only', async () => {
+        const { out, asked, signReads } = await run((mode, page) => {
+            if (mode === 'signed') return { kind: 'signed', rows: [], signed: ['ZTSIGNKNOWN' + page], signedOk: true, pages: 3, total: 3 };
+            const arrival = { rows: [row('ZTARRIVEK00' + page)], pages: 3, total: 3 };
+            return mode === 'plain' ? arrival : { ...arrival, signed: ['ZTSIGNKNOWN' + page], signedOk: true, signedPages: 3 };
+        });
+        expect(out.rows.length, 'precondition: 3 arrival pages read').toBe(3);
+        expect({ signedState: out.signedState, signed: out.signed.slice().sort(), reads: [...signReads.entries()].sort() },
+            'asked: ' + asked.join(','))
+            .toEqual({ signedState: 'ok', signed: ['ZTSIGNKNOWN1', 'ZTSIGNKNOWN2', 'ZTSIGNKNOWN3'], reads: [[1, 1], [2, 1], [3, 1]] });
+    });
+
+    it('a metaless sign list longer than the arrival list ➜ the signed-only last page decides the continuation', async () => {
+        const { out, asked, signReads } = await run((mode, page) => {
+            if (mode === 'signed') {
+                return page === 3
+                    ? { kind: 'signed', rows: [], signed: ['ZTSIGNTAIL3'], signedOk: true, pages: 4, total: 0, pagesUnknown: true }
+                    : { kind: 'signed', rows: [], signed: ['ZTSIGNTAIL' + page], signedOk: true, pages: page, total: 0 };
+            }
+            const arrival = { rows: [row('ZTARRIVET00' + page)], pages: 2, total: 2 };
+            return mode === 'plain' ? arrival : { ...arrival, signed: ['ZTSIGNTAIL' + page], signedOk: true, signedPages: 3, signedPagesUnknown: true };
+        });
+        expect(out.rows.length, 'precondition: 2 arrival pages read').toBe(2);
+        expect({ signedState: out.signedState, signed: out.signed.slice().sort(), reads: [...signReads.entries()].sort() },
+            'sign page 3 (signed-only) says a 4th page exists ➜ read it: ' + asked.join(','))
+            .toEqual({ signedState: 'ok', signed: ['ZTSIGNTAIL1', 'ZTSIGNTAIL2', 'ZTSIGNTAIL3', 'ZTSIGNTAIL4'], reads: [[1, 1], [2, 1], [3, 1], [4, 1]] });
+    });
+});

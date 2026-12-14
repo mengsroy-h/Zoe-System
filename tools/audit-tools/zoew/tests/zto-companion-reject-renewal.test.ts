@@ -25,6 +25,11 @@ function jsonResponse(data: any, status = 200) {
     Object.defineProperty(out.headers, 'getSetCookie', { value: () => [] });
     return out;
 }
+function jsonRejection(data: any) {
+    const out = new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+    Object.defineProperty(out.headers, 'getSetCookie', { value: () => ['BOS-MAN-SESSION=' + ANON + '; Path=/'] });
+    return out;
+}
 function loginRedirect() {
     const out = new Response(null, { status: 302, headers: { location: 'https://sso.example.invalid/login' } });
     Object.defineProperty(out.headers, 'getSetCookie', { value: () => ['BOS-MAN-SESSION=' + ANON + '; Path=/'] });
@@ -70,4 +75,32 @@ describe('a rejected companion answer never renews the Cookie', () => {
         await fn.handler({ httpMethod: 'GET', headers: { 'x-zoe-proxy-key': KEY }, queryStringParameters: { barcode: 'PROBE000001' }, blobs: 'ctx' });
         expect(sent).toEqual([GOOD]);
     });
+
+    for (const rejection of [{ code: '401', msg: 'unauthorized' }, { code: 'not_login' }, { errorCode: 403 }]) {
+        it('arrival ok + withSigned companion HTTP 200 JSON rejection ' + JSON.stringify(rejection) + ' with Set-Cookie: Blob keeps the good Cookie', async () => {
+            const set = vi.fn(async () => ({ modified: true, etag: 'next' }));
+            fn.setBlobsModuleForTests({ connectLambda() {}, getStore() {
+                return { getWithMetadata: async () => ({ data: GOOD, etag: etag(GOOD), metadata: {} }), set };
+            } });
+            vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
+                if (url.startsWith('https://audit.invalid/')) return jsonResponse([{ status: 'active', branch_code: '700001' }]);
+                const body = JSON.parse(init.body);
+                if (body.condition.scanTypeCode === '05') return jsonRejection(rejection);
+                return jsonResponse({ code: '0', data: { records: [], pages: 1, total: 0 } });
+            }));
+            const res = await fn.handler({ httpMethod: 'GET', headers: { 'x-zoe-proxy-key': KEY, 'x-zoe-id-token': token() },
+                queryStringParameters: { list: '1', from: '2026-10-24', to: '2026-10-24', page: '1', withSigned: '1' }, blobs: 'ctx' });
+            expect(res.statusCode).toBe(200);
+            expect(JSON.parse(res.body).signedOk).toBe(false);
+            const written = set.mock.calls.filter(([key]: any) => key === 'cookie').map(([, value]: any) => String(value));
+            expect(written.filter((v) => v.includes(ANON))).toEqual([]);
+            const sent: string[] = [];
+            vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+                sent.push(init.headers.Cookie);
+                return jsonResponse({ code: '0', data: { billCode: 'PROBE000001', consigneePhone: '012345678', agentAmount: 5 } });
+            }));
+            await fn.handler({ httpMethod: 'GET', headers: { 'x-zoe-proxy-key': KEY }, queryStringParameters: { barcode: 'PROBE000001' }, blobs: 'ctx' });
+            expect(sent).toEqual([GOOD]);
+        });
+    }
 });

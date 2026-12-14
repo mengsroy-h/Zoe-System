@@ -293,6 +293,7 @@ export function classifyZtoListRows(rows, historyList, trashList, signedRows?, r
     const order = [];
     const signedIndex = ztoListSignedRowIndex(signedRows);
     const arrivalKeys = new Set();
+    const returnedIndex = ztoListSignedRowIndex(range && range.returned);
     for (let i = 0; i < list.length; i++) {
         const raw = list[i] || {};
         const key = pickupBarcodeKey(raw.barcode);
@@ -304,7 +305,9 @@ export function classifyZtoListRows(rows, historyList, trashList, signedRows?, r
             continue;
         }
         const ageState = ztoListRowAgeState(row.stampMs, bounds.lowerMs);
-        if (ageState === 'purged' || (!known.has(key) && pickedUpBefore.has(key))) {
+        const back = returnedIndex.get(key);
+        const returned = ageState === 'fresh' && !!back && row.ztoClosed !== true && back.at >= row.at;
+        if (ageState === 'purged' || (!known.has(key) && pickedUpBefore.has(key) && !returned)) {
             row.skip = 'too-old-purged';
             out.skipped.push(row);
             continue;
@@ -328,7 +331,6 @@ export function classifyZtoListRows(rows, historyList, trashList, signedRows?, r
             out.duplicate.push(row);
         }
     }
-    const returnedIndex = ztoListSignedRowIndex(range && range.returned);
     for (let i = 0; i < order.length; i++) {
         const row = best.get(order[i]);
         const back = returnedIndex.get(row.key);
@@ -473,12 +475,21 @@ export function absorbZtoListSigned(out, body) {
     }
 }
 
+export function ztoListRangeStart(start, to) {
+    const end = Date.parse(String(to) + 'T00:00:00Z');
+    if (!isFinite(end)) return start;
+    const floor = new Date(end - (ZTO_LIST_RANGE_MAX_DAYS - 1) * 86400000).toISOString().slice(0, 10);
+    return start < floor ? floor : start;
+}
+
 export async function fetchZtoReturnedPages(cfg, from, to, problemFrom = from) {
     const [back, sent] = await Promise.all([fetchZtoScanPages(cfg, from, to, 'returned'), fetchZtoScanPages(cfg, from, to, 'sent')]);
     const backKeys = new Set(back.returned.map((row) => pickupBarcodeKey(row.barcode)));
     const backShort = back.state === 'failed' || back.state === 'partial';
     const sends = backShort ? [] : sent.returned.filter((row) => !backKeys.has(pickupBarcodeKey(row.barcode)));
-    const problem = sends.length ? await fetchZtoScanPages(cfg, problemFrom < from ? problemFrom : from, to, 'problem') : { returned: [], state: 'ok' };
+    const today = getZoneDateKey(getServerNow(), 0);
+    const problemTo = to > today && from <= today ? today : to;
+    const problem = sends.length ? await fetchZtoScanPages(cfg, ztoListRangeStart(problemFrom < from ? problemFrom : from, problemTo), problemTo, 'problem') : { returned: [], state: 'ok' };
     const problemAt = new Map(problem.returned.map((row) => [pickupBarcodeKey(row.barcode), row.at]));
     const unsure = problem.state === 'ok' ? null : { sentUnverified: true };
     const left = sends.map((row) => {

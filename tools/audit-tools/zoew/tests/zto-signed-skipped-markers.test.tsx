@@ -120,3 +120,21 @@ describe('guard ៖ a signed match hidden behind restore markers must not make t
         expect(abandoned('rowP'), '⛔ ZTO signed P ➜ it must close as pickup, never expire as abandon (deduct)').toBe(false);
     });
 });
+
+describe('guard ៖ a signed match hidden behind a Delete-all claim must not make the sign read complete', () => {
+    it('signed 8-day parcel whose row carried a clearClaim during the read is not abandoned once the claim clears', async () => {
+        const claimed = openItem('rowC', 'ZTPRB00003', 8 * DAY);
+        claimed.clearClaim = { token: 'clear-tok', claimedAt: NOW - 1000, deletedAt: NOW - 1000, trashGeneration: 1 };
+        dataState.scanHistory = [claimed, openItem('rowD', 'ZTPRB00004', 2 * DAY)];
+        vi.stubGlobal('fetch', vi.fn(async () => signedPage(['ZTPRB00003'])));
+        await runZtoStatusSweep(false);
+        expect(fetch, 'precondition: the sign list was read').toHaveBeenCalled();
+        expect(h.calls, 'precondition: C was not closed (row skipped while claimed)').toEqual([]);
+        const released = openItem('rowC', 'ZTPRB00003', 8 * DAY);
+        vi.setSystemTime(new Date(NOW + 5000));
+        dataState.scanHistory = [released, dataState.scanHistory[1]];
+        expect.soft(ztoAbandonCleanupIsHeld(NOW - DAY), 'a read that left a signed match open is not complete ➜ abandon must keep waiting').toBe(true);
+        await cleanupNow();
+        expect(abandoned('rowC'), '⛔ ZTO signed C ➜ it must close as pickup, never expire as abandon (deduct)').toBe(false);
+    });
+});

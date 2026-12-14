@@ -72,3 +72,15 @@ it('a short page inside the reported total is never answered as a complete page'
     expect(verdict, 'a page short of its own total must fail (like palm:list-3-truncated) or be flagged, never read as complete')
         .not.toMatch(/^complete with/);
 });
+
+it('a short signed-tab candidate page inside the reported total is never answered as a complete page', async () => {
+    const loginRes = await fn.handler({ httpMethod: 'POST', headers: { 'x-zoe-proxy-key': KEY }, queryStringParameters: { palm: 'login' },
+        body: JSON.stringify({ username: 'u', password: 'p', deviceSn: 'zoew-owner-device' }) });
+    expect(loginRes.statusCode).toBe(200);
+    const session = JSON.parse(loginRes.body).sessionToken;
+    const res = await fn.handler({ httpMethod: 'GET', headers: { 'x-zoe-proxy-key': KEY, 'x-zoe-palm-token': session },
+        queryStringParameters: { palm: '1', list: '1', candidates: '1', tabs: '5', from: '2026-10-21', to: '2026-10-21', page: '1' } });
+    const body = JSON.parse(res.body);
+    expect(res.statusCode, 'a tab-5 page short of its own total must fail like palm:list-5-truncated').not.toBe(200);
+    expect(String(body.reason || '')).toContain('truncated');
+});

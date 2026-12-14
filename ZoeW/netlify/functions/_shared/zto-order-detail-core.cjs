@@ -74,6 +74,7 @@ const COOKIE_STORE_NAME = 'zto-auth';
 const COOKIE_STORE_KEY = 'cookie';
 const COOKIE_CACHE_TTL_MS = 60000;
 const COOKIE_STORE_TIMEOUT_MS = 3000;
+const COOKIE_REVALIDATE_RETRY_MS = 10000;
 const COOKIE_RENEW_MIN_GAP_MS = 60000;
 const COOKIE_RENEW_WRITE_TIMEOUT_MS = 900;
 const COOKIE_BUDGET_RESERVE_MS = 1200;
@@ -138,7 +139,7 @@ const cookieState = {
     authIdentity: '', version: 0, storeCookie: '', storeEtag: '', storeMissing: false,
     blobSyncedAt: 0, blobRenewedAt: 0,
     renewAttemptValue: '', renewAttemptEtag: '',
-    pendingRenewal: null, obsolete: new Set(), mustRevalidate: false
+    pendingRenewal: null, obsolete: new Set(), mustRevalidate: false, revalidateRetryAt: 0
 };
 function cookieLifeBucket() {
     return { syncedAt: 0, acceptedAt: 0, acceptWrittenAt: 0, rejectWrittenAt: 0, failedAt: 0, inFlight: false };
@@ -264,6 +265,7 @@ function replaceCookieValue(value) {
     while (cookieState.obsolete.size > 32) cookieState.obsolete.delete(cookieState.obsolete.values().next().value);
     cookieState.value = value;
     cookieState.version += 1;
+    cookieState.revalidateRetryAt = 0;
     cookieState.authIdentity = '';
     cookieState.authRejectedAt = 0;
     cookieState.authAcceptedAt = 0;
@@ -434,6 +436,11 @@ async function resolveCookieCredential(netlifyEvent, env, options) {
         return currentCookieCredential(opened.store);
     }
     const blocking = !!(options && options.blocking);
+    if (!skipCache && cookieState.mustRevalidate && cookieState.value && opened.store && !cookieState.authRejectedAt
+        && elapsedSince(cookieState.revalidateRetryAt) < COOKIE_REVALIDATE_RETRY_MS) {
+        refreshCookieInBackground(opened.store);
+        return currentCookieCredential(opened.store);
+    }
     if (!skipCache && !blocking && !cookieState.mustRevalidate && cookieState.value && opened.store) {
         refreshCookieInBackground(opened.store);
         return currentCookieCredential(opened.store);
@@ -465,6 +472,7 @@ async function resolveCookieCredential(netlifyEvent, env, options) {
     }
     if (opened.store && !(readTimeoutMs > 0)) cookieState.storeReason = 'budget';
     if (cookieState.value && (!cookieState.mustRevalidate || (opened.store && !storeWitness && !cookieState.authRejectedAt))) {
+        if (cookieState.mustRevalidate) cookieState.revalidateRetryAt = Date.now();
         return currentCookieCredential(opened.store);
     }
     const envCookie = sanitizeEnvCookie(env.ZTO_COOKIE);
@@ -588,6 +596,7 @@ function invalidateCookieCache(session) {
     if (session && !cookieSessionIsCurrent(session)) return;
     cookieState.at = 0;
     cookieState.mustRevalidate = true;
+    cookieState.revalidateRetryAt = 0;
 }
 
 function noteCookieRejected(session) {
@@ -660,6 +669,7 @@ async function flushCookieRenewal(session, timeoutMs) {
             cookieState.storeReason = result && result.modified === false ? 'write:conflict' : 'write:unconfirmed';
             cookieState.at = 0;
             cookieState.mustRevalidate = true;
+            cookieState.revalidateRetryAt = 0;
             return;
         }
         cookieState.storeCookie = pending.value;
@@ -3195,6 +3205,7 @@ exports.resetCachesForTests = function resetCachesForTests() {
     cookieWriteInFlight = null;
     cookieLifeState = cookieLifeBucket();
     cookieState.mustRevalidate = false;
+    cookieState.revalidateRetryAt = 0;
     cookieState.value = '';
     cookieState.source = '';
     cookieState.at = 0;

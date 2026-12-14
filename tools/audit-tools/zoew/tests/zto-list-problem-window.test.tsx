@@ -14,7 +14,7 @@ import { dataState, firebaseState, securityState, uiState, ztoState } from '../.
 import { sealLookupHeader } from './helpers/sealed-lookup';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
-import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
+import { runZtoListSyncPreview, ZTO_LIST_RANGE_MAX_DAYS } from '../../../../ZoeW/src/features/zto-list-sync';
 import { ztoReturnedKindOf } from '../../../../ZoeW/src/features/zto-returned';
 
 const req = createRequire(import.meta.url);
@@ -123,6 +123,32 @@ describe('guard ៖ list pull ➜ send-out of a parcel that entered ZoeW before 
         expect({ kind: ztoReturnedKindOf(entry), problemListFrom: problemFrom },
             'ZTO recorded «ទីតាំងមិនត្រឹមត្រូវ» after the parcel entered ZoeW and before the send')
             .toEqual({ kind: 'misplaced', problemListFrom: [dk(6)] });
+    });
+
+    it('`to` after today with an open parcel older than 30 days ➜ the problem read stays inside the Function range limit', async () => {
+        const CODE = 'ZTMISOLD0002';
+        const OLD = 'ZTOLDOPEN0002';
+        refTo('ztoListSyncFrom')(Object.assign(document.createElement('input'), { value: dk(3) }));
+        refTo('ztoListSyncTo')(Object.assign(document.createElement('input'), { value: dk(-1) }));
+        dataState.scanHistory = [
+            { id: 'h1', phone: '0977000111', scanDate: dk(40), createdAt: Date.now() - 40 * DAY,
+                barcodes: [{ code: OLD, cod: 2, dod: 0, isClosed: false, createdAt: Date.now() - 40 * DAY }] },
+            { id: 'h2', phone: '0977000112', scanDate: dk(6), createdAt: Date.now() - 6 * DAY,
+                barcodes: [{ code: CODE, cod: 2, dod: 0, isClosed: false, createdAt: Date.now() - 6 * DAY }] }] as any;
+        rowsUp = [arrival(CODE, 6, '08'), problem(CODE, 5, '12'), send(CODE, 1, '13')];
+        await runZtoListSyncPreview();
+        const result: any = ztoState.ztoListSyncResult;
+        expect(result, 'pull answered').toBeTruthy();
+        const sent = (result.returned || []).find((r: any) => r.barcode === CODE);
+        expect(sent, 'precondition: the send of the open ZoeW parcel is in the pull result').toBeTruthy();
+        const problemReads = (globalThis.fetch as any).mock.calls.map((call: any[]) => new URL(String(call[0]), window.location.origin))
+            .filter((u: URL) => u.pathname.endsWith('/zto-order-detail') && u.searchParams.get('problem') === '1')
+            .map((u: URL) => [u.searchParams.get('from'), u.searchParams.get('to')]);
+        const spanOk = problemReads.every(([a, b]: any) => (Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / DAY <= ZTO_LIST_RANGE_MAX_DAYS - 1);
+        expect({ sentState: result.sentState, unverified: sent.sentUnverified === true, kind: ztoReturnedKindOf(sent),
+            problemRead: problemReads.length > 0, spanOk },
+            'the problem list (30) answered within the range the Function accepts, so the send is classified, never «unverified»')
+            .toEqual({ sentState: 'ok', unverified: false, kind: 'misplaced', problemRead: true, spanOk: true });
     });
 });
 

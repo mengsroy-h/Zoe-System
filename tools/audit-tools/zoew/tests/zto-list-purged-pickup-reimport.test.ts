@@ -9,9 +9,10 @@ import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { pickupBarcodeKey } from '../../../../ZoeW/src/domain/pickup';
-import { classifyZtoListRows, importZtoListRows, renderZtoListSyncPreview, ztoListSignedEvidence } from '../../../../ZoeW/src/features/zto-list-sync';
+import { classifyZtoListRows, importZtoListRows, renderZtoListSyncPreview, ztoListCloseTargets, ztoListSignedEvidence } from '../../../../ZoeW/src/features/zto-list-sync';
 import { DB_LISTENER_KEY_DAILY_PICKUP, VIEW_NOT_MEASURABLE_TEXT, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { uiState, ztoState } from '../../../../ZoeW/src/core/state';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 
 const NOW = Date.UTC(2026, 9, 6, 3, 0, 0);
 beforeEach(() => {
@@ -51,5 +52,43 @@ describe('guard ៖ the pickup view the purged-pickup check reads must be fresh'
         expect(titles, 'preview titles while the pickup view is stale').toContain(VIEW_NOT_MEASURABLE_TEXT);
         await importZtoListRows();
         expect(JSON.stringify(uiState.toasts), 'import refused while the pickup view is stale').toContain('មិនអាចបញ្ចូលបានទេ');
+    });
+});
+
+describe('guard ៖ returned and known rows that also hold a pickup key', () => {
+    const CODE = 'ZTPICKED0003';
+    const pickup = { [getZoneDateKey(NOW - 2 * 86400000, 0)]: { pickedUpBarcodes: { [pickupBarcodeKey(CODE)]: '0960007345' } } };
+    const arrival = { barcode: CODE, phone: '0960007345', cod: 5, dod: 1, at: '2026-10-03 09:00:00', ztoClosed: null, skip: '' };
+    const kinds = (groups: any) => ({
+        fresh: groups.fresh.map((r: any) => r.barcode), existing: groups.existing.map((r: any) => r.barcode),
+        returned: groups.returned.map((r: any) => r.barcode), purged: groups.skipped.filter((r: any) => r.skip === 'too-old-purged').map((r: any) => r.barcode) });
+
+    it('a row ZTO return-scanned after its arrival, not in ZoeW, is shown «↩️ returned», never too-old-purged', () => {
+        const groups: any = classifyZtoListRows([arrival], [], [], [],
+            { from: '2026-10-03', to: '2026-10-06', returned: [{ barcode: CODE, at: '2026-10-04 10:00:00' }] }, pickup);
+        expect(kinds(groups), 'returned classification wins over the pickup key').toEqual({ fresh: [], existing: [], returned: [CODE], purged: [] });
+        expect(groups.returned[0].inZoew, 'the returned row is marked not in ZoeW').toBe(false);
+    });
+
+    it('a row whose return scan predates its arrival (earlier cycle) and that holds a pickup key stays too-old-purged', () => {
+        const groups: any = classifyZtoListRows([arrival], [], [], [],
+            { from: '2026-10-03', to: '2026-10-06', returned: [{ barcode: CODE, at: '2026-10-01 10:00:00' }] }, pickup);
+        expect(kinds(groups), 'not returned ➜ the pickup key holds it').toEqual({ fresh: [], existing: [], returned: [], purged: [CODE] });
+    });
+
+    it('a barcode ZoeW already holds in history with a pickup key stays «existing» (eligible to close), never too-old-purged', () => {
+        const history = [{ id: 'h1', phone: '0960007345', scanDate: '2026-10-03', createdAt: NOW - 3 * 86400000,
+            barcodes: [{ code: CODE, cod: 5, dod: 1, isClosed: false, createdAt: NOW - 3 * 86400000 }] }];
+        ztoListSignedEvidence.add(pickupBarcodeKey(CODE));
+        const groups: any = classifyZtoListRows([arrival], history, [], [], { from: '2026-10-03', to: '2026-10-06', returned: [] }, pickup);
+        expect(kinds(groups), 'known barcode with a pickup key').toEqual({ fresh: [], existing: [CODE], returned: [], purged: [] });
+        expect({ ztoClosed: groups.existing[0].ztoClosed, closedAtZto: groups.existing[0].closedAtZto },
+            'the existing row carries the ZTO close verdict that drives the close').toEqual({ ztoClosed: true, closedAtZto: true });
+        appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, fastMode: true, url: 'https://zoew.example/.netlify/functions/zto-order-detail?barcode={barcode}' }));
+        try {
+            expect(ztoListCloseTargets(groups.existing, history).map((t: any) => t.code), 'the open barcode is a close target').toEqual([CODE]);
+        } finally {
+            appLocalStore.removeItem('zoew_lookup_api_config');
+        }
     });
 });

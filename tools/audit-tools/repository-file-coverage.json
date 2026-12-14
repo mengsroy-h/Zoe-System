@@ -3334,6 +3334,9 @@
     "tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-round-trips.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scan-save-unknown.test.ts": {
       "policy": "zoew-self-verification"
     },

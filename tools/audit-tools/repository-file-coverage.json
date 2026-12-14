@@ -2506,6 +2506,9 @@
     "tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/cleanup-applied-foreign-op.test.ts": {
       "policy": "zoew-self-verification"
     },

@@ -110,6 +110,11 @@ const submit = async (codes = [CODE]) => {
     await refreshPalmSignQueue();
 };
 const closeCalls = () => vi.mocked(applyBarcodeCloseChange).mock.calls;
+function holdOpenWithScanned(code: string) {
+    palmSignState.photos = { ...palmSignState.photos, [code]: PHOTO };
+    palmSignState.selectedCodes = [...palmSignState.selectedCodes, code];
+    palmSignState.dispatching = { ...palmSignState.dispatching, [code]: true };
+}
 async function openDispatch(codes = [CODE, SECOND]) {
     openZtoPalmSign('item1', codes.length === 1 ? codes[0] : undefined);
     await vi.waitFor(() => expect(palmSignState.checking).toBe(false));
@@ -498,7 +503,7 @@ it('✕ ដករូបកញ្ចប់ ➜ មិន Sign កញ្ចប់�
     removePalmSignScan(SECOND);
     await submit();
     expect(bodies().map((body) => body.barcode)).toEqual([CODE, CODE]);
-    expect(modalIsOpen('ztoPalmSignModal')).toBe(true);
+    expect(modalIsOpen('ztoPalmSignModal')).toBe(false);
 });
 it('ចែកចាយរួចក្នុង ZTO ➜ មិនផ្ញើ 04 ម្តងទៀត · Sign ប្រើភស្តុតាងដែលមាន', async () => {
     installFetch(vi.fn(async (_url, init) => {
@@ -701,7 +706,7 @@ it('Gallery បើក picker រូបដោយគ្មាន capture ហើយ
     expect(input.accept).toBe('image/*');
     expect(input.hasAttribute('capture')).toBe(false);
     const click = vi.spyOn(input, 'click').mockImplementation(() => {});
-    const button = [...document.querySelectorAll('button')].find((el) => el.textContent?.includes('ជ្រើសរូបពី Gallery'))!;
+    const button = [...document.querySelectorAll('button')].find((el) => el.getAttribute('aria-label') === 'ជ្រើសរូបពី Gallery')!;
     act(() => button.click());
     expect(click).toHaveBeenCalledOnce();
     installFetch(vi.fn(async () => warning()));
@@ -961,7 +966,7 @@ it('Sign កញ្ចប់ដែលពិនិត្យរួច មិនច�
         receiptReply.resolve(signed(CODE));
         await sending;
         expect(closeCalls().map((row) => row[1])).toEqual([CODE]);
-        expect(palmSignState.results.find((row) => row.code === CODE)?.state).toBe('queued');
+        expect(modalIsOpen('ztoPalmSignModal')).toBe(false);
         expect(await queuedJobs()).toEqual([expect.objectContaining({ signedCleanupConfirmed: true, photo: PHOTO })]);
     } finally {
         receiptReply.resolve(signed(CODE));
@@ -996,6 +1001,7 @@ it('status និង receipt ដែលឆ្លើយព្រមគ្នា �
     try {
         await vi.waitFor(() => expect(palmSignState.checked[CODE]).toBe(true));
         setPalmSignName('សុខា'); acceptPalmSignBarcode(CODE, PHOTO);
+        holdOpenWithScanned(SECOND);
         sending = submit([CODE]);
         await vi.waitFor(() => expect(receipts).toBe(1));
         slowStatus.resolve(json({ success: true, barcode: SECOND, stage: 'status', dispatched: true, ztoClosed: true }));
@@ -1080,6 +1086,7 @@ it.each(['busy', 'confirmation'] as const)('status កញ្ចប់ផ្ស�
     openZtoPalmSign('item1');
     await vi.waitFor(() => expect(palmSignState.checked[CODE]).toBe(true));
     setPalmSignName('សុខា'); acceptPalmSignBarcode(CODE, PHOTO);
+    holdOpenWithScanned(SECOND);
     const sending = submit([CODE]);
     try {
         await vi.waitFor(() => expect(bodies().some((body) => body.stage === 'receipt')).toBe(true));

@@ -211,13 +211,45 @@ it('កញ្ចប់ថ្ងៃផ្សេងដែលមិនបានស�
     expect(bodies().some((body) => body.barcode === OLDER && body.stage !== 'status')).toBe(false);
 });
 
-it('កញ្ចប់ជួរថ្ងៃនេះមិនទាន់ស្កេន៖ ផ្ទាំងនៅបើក ទោះកញ្ចប់ថ្ងៃផ្សេង Sign រួច', async () => {
+it('អតិថិជនយកខ្លះ៖ ស្កេនខ្លះ រួចចុច Sign ➜ ផ្ទាំងបិទភ្លាម · តែកញ្ចប់ដែលបានស្កេនចូលបញ្ជី Sign · កញ្ចប់ផ្សេងនៅបើក', async () => {
     multiDayHistory();
     await openRow();
     palmSignState.requestId = REQUEST;
     await scanAll([CODE, OLD_A]);
     await submit([CODE, OLD_A]);
+    expect(modalIsOpen('ztoPalmSignModal')).toBe(false);
+    const jobs = await queuedJobs();
+    expect(jobs.map((job) => job.code).sort()).toEqual([CODE, OLD_A].sort());
+    expect(bodies().some((body) => [SECOND, OLDER].includes(body.barcode) && body.stage !== 'status')).toBe(false);
+    await pollQueue();
+    expect(closeCalls().map((call) => call[1]).sort()).toEqual([CODE, OLD_A].sort());
+});
+
+it('ជួរតែមួយ ៥ កញ្ចប់ អតិថិជនយក ៣ ➜ ស្កេន ៣ ចុច Sign ➜ ផ្ទាំងបិទភ្លាម · ២ ទៀតនៅបើក មិន Sign', async () => {
+    const codes = Array.from({ length: 5 }, (_, i) => String(77130500000101 + i));
+    dataState.scanHistory = [{ id: 'item1', phone: PHONE, scanDate: '2026-12-14', createdAt: NOW, isClosed: false, barcodes: codes.map((code) => ({ code, isClosed: false })) }];
+    await openRow();
+    palmSignState.requestId = REQUEST;
+    await scanAll(codes.slice(0, 3));
+    await submit(codes.slice(0, 3));
+    expect(modalIsOpen('ztoPalmSignModal')).toBe(false);
+    expect((await queuedJobs()).map((job) => job.code).sort()).toEqual(codes.slice(0, 3).sort());
+    expect(bodies().filter((body) => codes.slice(3).includes(body.barcode)).every((body) => body.stage === 'status')).toBe(true);
+    await pollQueue();
+    expect(closeCalls().map((call) => call[1]).sort()).toEqual(codes.slice(0, 3).sort());
+});
+
+it('កញ្ចប់ដែលបានស្កេនតែមិនទាន់រួចរាល់ (កំពុងចែកចាយ) ➜ ចុច Sign មិនបិទផ្ទាំង ហើយមិនបាត់រូប', async () => {
+    multiDayHistory();
+    await openRow();
+    palmSignState.requestId = REQUEST;
+    await scanAll([CODE]);
+    palmSignState.photos = { ...palmSignState.photos, [SECOND]: PHOTO };
+    palmSignState.selectedCodes = [...palmSignState.selectedCodes, SECOND];
+    palmSignState.dispatching = { ...palmSignState.dispatching, [SECOND]: true };
+    await submit([CODE]);
     expect(modalIsOpen('ztoPalmSignModal')).toBe(true);
+    expect(palmSignState.photos[SECOND]).toBe(PHOTO);
 });
 
 it('Sign ពីបញ្ជី Barcode (មួយកញ្ចប់) នៅតែមួយកញ្ចប់ដូចមុន', async () => {
@@ -255,4 +287,52 @@ it('ជួរ «គ្មានលេខ» មិននាំជួរ «គ្�
     dataState.scanHistory.push({ id: 'item9', phone: 'គ្មានលេខ', scanDate: '2026-12-11', createdAt: NOW - 3 * DAY, isClosed: false, barcodes: [{ code: '77130500000091', isClosed: false }] } as any);
     await openRow('item5');
     expect(palmSignState.codes).toEqual([NO_PHONE]);
+});
+
+it('ទឹកប្រាក់សរុបមួយបន្ទាត់ ៖ តែកញ្ចប់ដែលបានស្កេន · $ និង ៛ តាមអត្រាក្នុង App · គ្មាន COD/DOD', async () => {
+    multiDayHistory();
+    dataState.exchangeRateRiel = 4000;
+    (dataState.scanHistory[0] as any).barcodes = [{ code: CODE, isClosed: false, cod: 4.5, dod: 0.5 }, { code: SECOND, isClosed: false, cod: 2, dod: 0 }];
+    (dataState.scanHistory[2] as any).barcodes[0].cod = 6.25;
+    mount(<ZtoPalmSignModal />);
+    await act(async () => { await openRow(); });
+    const total = () => document.querySelector('.palm-sign-total') as HTMLElement;
+    expect(total().textContent).toContain('0 កញ្ចប់');
+    await act(async () => { await scanAll([CODE, OLD_A]); });
+    expect(total().textContent).toContain('2 កញ្ចប់');
+    expect(total().querySelector('.palm-sign-usd')!.textContent).toBe('$11.25');
+    expect(total().querySelector('.palm-sign-khr')!.textContent).toBe((18000 + 2000 + 25000).toLocaleString() + ' ៛');
+    expect(total().textContent).not.toMatch(/COD|DOD/);
+});
+
+it('ពិនិត្យស្ថានភាព ZTO ៖ រង្វង់ loading ក្នុងក្បាលបញ្ជី · គ្មានបន្ទាត់ស្ថានភាព · ធាតុដដែលមុន និងក្រោយ (ផ្ទាំងមិនរីករួម)', async () => {
+    multiDayHistory();
+    let release!: () => void;
+    const gate = new Promise<void>((yes) => { release = yes; });
+    installFetch(vi.fn(async (_url, init) => { const body = JSON.parse(String(init?.body)); await gate; return json({ success: true, barcode: body.barcode, stage: 'status', dispatched: false, ztoClosed: false }); }));
+    mount(<ZtoPalmSignModal />);
+    act(() => openZtoPalmSign('item1'));
+    await vi.waitFor(() => expect(palmSignState.checking).toBe(true));
+    const spin = () => document.querySelector('.palm-sign-list-head .palm-sign-spin') as HTMLElement;
+    expect(spin().classList.contains('is-on')).toBe(true);
+    expect(document.querySelector('.palm-sign-status')).toBeNull();
+    const before = document.querySelector('#ztoPalmSignModal .modal-content')!.children.length;
+    await act(async () => { release(); await vi.waitFor(() => expect(palmSignState.checking).toBe(false)); });
+    expect(spin().classList.contains('is-on')).toBe(false);
+    expect(document.querySelector('.palm-sign-status')).toBeNull();
+    expect(document.querySelector('#ztoPalmSignModal .modal-content')!.children.length).toBe(before);
+});
+
+it('ផ្នែកខាងក្រោម ៖ «បិទ» ខាងឆ្វេង «✍️ Sign» ខាងស្តាំ ជាមួយទឹកប្រាក់សរុប · 📷 🖼 មានតែ emoji និងឈ្មោះសម្រាប់កម្មវិធីអានអេក្រង់', async () => {
+    multiDayHistory();
+    mount(<ZtoPalmSignModal />);
+    await act(async () => { await openRow(); });
+    const foot = document.querySelector('.palm-sign-foot') as HTMLElement;
+    const buttons = [...foot.querySelectorAll('button')].map((b) => b.textContent!.trim());
+    expect(buttons[0]).toBe('បិទ');
+    expect(buttons[1]).toContain('Sign');
+    expect(foot.querySelector('.palm-sign-total')).not.toBeNull();
+    const tools = [...document.querySelectorAll('.palm-sign-tools button')];
+    expect(tools.map((b) => b.textContent!.trim())).toEqual(['📷', '🖼']);
+    expect(tools.map((b) => b.getAttribute('aria-label'))).toEqual(['ថតរូបកញ្ចប់', 'ជ្រើសរូបពី Gallery']);
 });

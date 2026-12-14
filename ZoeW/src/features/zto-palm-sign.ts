@@ -60,8 +60,22 @@ function palmSignJobCodes() {
     return new Set([...palmSignOutboxState.rows, ...palmSignOutboxState.recoveryRows].map((row) => row?.code).filter((code) => typeof code === 'string'));
 }
 
-export function palmSignPrimary(code: string) {
-    return palmSignState.itemOf[code] === palmSignState.itemId;
+export function palmSignScannedMoney() {
+    let cod = 0;
+    let dod = 0;
+    let count = 0;
+    for (const code of palmSignState.selectedCodes) {
+        if (!palmSignState.codes.includes(code)) continue;
+        const item = dataState.scanHistory.find((row) => row.id === palmSignState.itemOf[code]);
+        const barcode = Array.isArray(item?.barcodes) ? item.barcodes.find((b) => b && b.code === code) : null;
+        count++;
+        cod += Number(barcode?.cod) || 0;
+        dod += Number(barcode?.dod) || 0;
+    }
+    const rate = Number(dataState.exchangeRateRiel) || 0;
+    const usd = Math.round((cod + dod) * 100) / 100;
+    const riel = Math.round(Math.round(cod * 100) / 100 * rate) + Math.round(Math.round(dod * 100) / 100 * rate);
+    return { count, usd, riel };
 }
 
 function primeScanFeedback() {
@@ -243,8 +257,8 @@ function operation() {
 
 
 function finishPalmSign(current: () => boolean) {
-    const required = palmSignState.codes.filter((code) => palmSignPrimary(code) || palmSignState.selectedCodes.includes(code)
-        || palmSignState.results.some((row) => row.code === code));
+    const scanned = palmSignState.selectedCodes.filter((code) => palmSignState.codes.includes(code));
+    const required = scanned.length ? scanned : palmSignState.codes;
     if (!current() || !required.length || !required.every((code) =>
         palmSignState.results.some((row) => row.code === code && (row.state === 'queued' || row.state === 'signed' && row.saved === true)))) return false;
     const count = required.length;
@@ -415,7 +429,7 @@ export async function checkZtoPalmSignStages() {
     const due = palmSignState.codes.filter((code) => !palmSignState.checked[code] && !palmSignSigned(code));
     if (!due.length) return;
     palmSignState.checking = true;
-    palmSignState.message = 'កំពុងពិនិត្យស្ថានភាព ZTO…';
+    palmSignState.message = '';
     let statusFailure = '';
     try {
         const headers = { ...await headersFor(op.cfg), 'Content-Type': 'application/json' };

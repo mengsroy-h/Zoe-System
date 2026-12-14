@@ -435,3 +435,63 @@ it('control ៖ the rollback is refused, then a Remove copy appears ➜ the keys
     expect(trashItems().map((t) => t.trashReason), 'លក្ខខណ្ឌមុន ៖ copy «ដក» ចុះហើយ').toEqual(['remove']);
     expectKeysCleared();
 });
+
+// Review of A679 ៖ the in-flight hold waits for the Delete's trash copy. A copy that never comes (✖️ permanent delete · 2-day or
+// 30-day purge before the recovery) must not hold the entry forever: past PICKUP_KEY_INFLIGHT_HOLD_MS on the trusted server clock
+// the entry retires from truth without re-adding the key, with one Sentry `zone: 'data'` report. An untrusted clock keeps holding,
+// and a device clock that jumps while the server clock does not keeps holding too.
+function captureSpy() {
+    const capture = vi.fn();
+    (window as any).ZoeErrors = { capture };
+    return capture;
+}
+const dataReports = (capture: any) => capture.mock.calls.filter(([, ctx]: any) => ctx && ctx.zone === 'data' && ctx.context === 'resumePickupIntents in-flight');
+
+it('A679 review ៖ the trash copy is permanently deleted before the recovery ➜ held within the bound, then retires without the key and reports once', async () => {
+    const landTrash = await reopenDuringDelete({ refuseRollback: true });
+    const capture = captureSpy();
+    await resumeNow();
+    expect(pickup.readPickupJournal().map((e: any) => e.hold), 'លក្ខខណ្ឌមុន ៖ រង់ចាំ copy ធុងសំរាម').toEqual(['recovery-pending']);
+    landTrash();
+    setAt(TRASH + '/' + ID, null);
+    vi.setSystemTime(new Date(NOW + pickup.PICKUP_KEY_INFLIGHT_HOLD_MS - 60 * 1000));
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'ក្នុងរយៈពេលកំណត់ ➜ នៅរង់ចាំ').toBe(1);
+    expect(dataReports(capture)).toEqual([]);
+    vi.setSystemTime(new Date(NOW + pickup.PICKUP_KEY_INFLIGHT_HOLD_MS + 60 * 1000));
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'ហួសរយៈពេល ➜ entry ចប់ពីការពិត').toEqual([]);
+    expect(pickupKeys(), 'មិនដាក់ key វិញក្រោយរយៈពេល').toEqual([]);
+    expect(pickupCount() || 0).toBe(0);
+    expect(dataReports(capture).length, 'Sentry zone data ម្តង').toBe(1);
+    await resumeNow();
+    expect(dataReports(capture).length, 'មិនរាយការណ៍ម្តងទៀត').toBe(1);
+});
+
+it('A679 review ៖ past the bound but the server clock is untrusted ➜ the entry keeps holding and nothing is reported', async () => {
+    await reopenDuringDelete({ refuseRollback: true });
+    const capture = captureSpy();
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'លក្ខខណ្ឌមុន ៖ journal នៅ').toBe(1);
+    vi.setSystemTime(new Date(NOW + 2 * pickup.PICKUP_KEY_INFLIGHT_HOLD_MS));
+    firebaseState.serverClockTrusted = false;
+    await resumeNow();
+    expect(pickup.readPickupJournal().map((e: any) => e.hold), 'នាឡិកាមិនទុកចិត្ត ➜ នៅរង់ចាំ').toEqual(['recovery-pending']);
+    expect(dataReports(capture)).toEqual([]);
+    firebaseState.serverClockTrusted = true;
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'នាឡិកាទុកចិត្តវិញ ➜ ចប់').toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(dataReports(capture).length).toBe(1);
+});
+
+it('A679 review ៖ the device clock jumps past the bound while the server clock does not ➜ the entry keeps holding', async () => {
+    await reopenDuringDelete({ refuseRollback: true });
+    const capture = captureSpy();
+    await resumeNow();
+    vi.setSystemTime(new Date(NOW + 2 * pickup.PICKUP_KEY_INFLIGHT_HOLD_MS));
+    firebaseState.serverTimeOffsetMs = -2 * pickup.PICKUP_KEY_INFLIGHT_HOLD_MS;
+    await resumeNow();
+    expect(pickup.readPickupJournal().map((e: any) => e.hold), 'នាឡិកាឧបករណ៍ទេ នាឡិកា Server ➜ នៅរង់ចាំ').toEqual(['recovery-pending']);
+    expect(dataReports(capture)).toEqual([]);
+});

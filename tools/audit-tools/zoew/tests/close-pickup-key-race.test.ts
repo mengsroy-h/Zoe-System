@@ -396,3 +396,30 @@ it('M2 ៖ another device closes the barcode again while the heal reads the shop
     expect(fired, 'លក្ខខណ្ឌមុន ៖ ឧបករណ៍ផ្សេងបិទម្តងទៀតពេល heal អាន').toBe(true);
     expect(pickupKeys()).toEqual([K]);
 });
+
+// Review of A679 ៖ a whole-row close re-writes the keys the server verdict names and, beside them, reverts from truth a key its own
+// optimistic write marked that the verdict excludes (`reapplyPickupMarks(…, true)`). Here the row has no close plan (a barcode without
+// `createdAt`), so the verdict comes from the server row: another device closed ZZS0001 after this device read its view ➜ only ZZS0002
+// changes and ZZS0001 is excluded. That revert captured its revision fence while the re-write was still in flight ➜ the re-write's own
+// commit moved the revision, the revert was refused (`version-conflict`) and the pickup journal stayed held for recovery. The revert now
+// waits for the re-write before it reads its fence.
+it('A679 review ៖ whole-row close · an excluded key is reverted beside the re-write ➜ both land on the live path, no held journal', async () => {
+    seedItem('c4', ['ZZS0001', 'ZZS0002'], []);
+    const row = getAt(HISTORY + '/c4');
+    delete row.barcodes[1].createdAt;
+    setAt(HISTORY + '/c4', row);
+    loadViewsFromServer();
+    row.barcodes[0].isClosed = true;
+    row.barcodes[0].closedAt = NOW - H;
+    setAt(HISTORY + '/c4', row);
+    setAt(MIRROR + '/' + getZoneDateKey(NOW - H, 0) + '/' + key('ZZS0001'), { c: 4, d: 1 });
+    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 1, pickedUpPhones: { [PHONE]: 1 }, pickedUpBarcodes: { [key('ZZS0001')]: PHONE }, pickupRevision: 1, pickupResetEpoch: 0 });
+    await toggleCloseStatus('c4');
+    await sleep(60);
+    expect(serverBarcode('c4', 'ZZS0002')?.isClosed, 'លក្ខខណ្ឌមុន ៖ ការបិទ commit').toBe(true);
+    expect(serverBarcode('c4', 'ZZS0001')?.closedAt, 'លក្ខខណ្ឌមុន ៖ ZZS0001 រក្សាត្រាបិទរបស់ឧបករណ៍ផ្សេង').toBe(NOW - H);
+    expect(pickup.readPickupJournal().map((e: any) => e.hold || e.stage), 'journal ទទេក្រោយផ្លូវផ្ទាល់ (មុន recovery)').toEqual([]);
+    expect(pickupKeys()).toEqual([key('ZZS0001'), key('ZZS0002')].sort());
+    expect(pickupCount()).toBe(2);
+    expect((getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones).toEqual({ [PHONE]: 2 });
+});

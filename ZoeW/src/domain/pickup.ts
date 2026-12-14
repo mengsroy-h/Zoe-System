@@ -5,7 +5,7 @@ import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { CLEANUP_JOURNAL_KEY, CLEANUP_LEGACY_JOURNAL_KEY, PICKUP_JOURNAL_KEY } from '../core/storage-keys';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
-import { captureClockOperation, getServerNow } from '../core/clock';
+import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { getFormattedDate } from '../core/timezone';
 import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorageKeys, readCleanupJournal } from './cleanup';
 import { reconcileCollectedHistory } from './collected';
@@ -439,6 +439,8 @@ export function beginPickupIntent(scanDateStr, keys, itemId?, ownership?) {
     if (safeStoreGet(appLocalStore, PICKUP_JOURNAL_V2_PREFIX + id) !== null) return null;
     const entry: any = { id, protocol: ownership?.kind === 'restore' ? 3 : 2, ...(ownership?.kind === 'restore' ? { kind: 'restore' } : {}), stage: 'prepared', owner: pickupPageOwner, locked: ownership?.locked === true, scope, uid, date: scanDateStr, keys: list, at: Date.now() };
     if (pickupJournalItemId(itemId)) entry.item = itemId;
+    const bounds = entry.protocol === 2 ? getServerClockBounds() : null;
+    if (bounds) entry.serverAt = Math.ceil(bounds.upperMs);
     if (entry.protocol === 3 && !pickupRestoreEntryValid(entry)) return null;
     if (!writePickupJournal([entry])) return null;
     pickupIntentsLive.add(id);
@@ -1186,6 +1188,24 @@ function pickupKeyInFlight(entry, truth, presentKeys) {
     return entry.keys.some((key) => entry.allowedAddKeys.includes(key) && !seen.has(key) && !present.has(key));
 }
 
+export const PICKUP_KEY_INFLIGHT_HOLD_MS = 30 * 60 * 1000;
+
+function pickupInFlightHoldExpired(entry) {
+    const bounds = getServerClockBounds();
+    if (!bounds) return false;
+    if (!Number.isSafeInteger(entry.serverAt) || entry.serverAt <= 0 || entry.serverAt > bounds.upperMs) {
+        patchPickupJournalEntry(entry.id, { serverAt: Math.ceil(bounds.upperMs) });
+        return false;
+    }
+    return bounds.lowerMs - entry.serverAt >= PICKUP_KEY_INFLIGHT_HOLD_MS;
+}
+
+function notePickupInFlightExpired(entry) {
+    if (entry.inFlightExpired === true) return;
+    if (window.ZoeErrors) ZoeErrors.capture(new Error('Pickup journal in-flight key never reappeared'), { zone: 'data', context: 'resumePickupIntents in-flight', itemId: pickupJournalItemId(entry.item) || entry.id });
+    patchPickupJournalEntry(entry.id, { inFlightExpired: true });
+}
+
 function pickupRecoveryRowBusy(entry, truth) {
     return [...truth.history, ...truth.trash].some((item) => rowOperationActive(item)
         && (item.id === entry.item || item.scanDate === entry.date
@@ -1287,8 +1307,11 @@ export async function resumePickupIntents() {
                     .filter((mark) => (!restore || stored.restorePlan.targets.some(target => target.key === mark.key))
                         && (!mark.closed || stored.allowedAddKeys.includes(mark.key)) && (stored.pickupDone !== true || !mark.closed && !pickupKeyAddedSince(mark.key, since)));
                 if (!restore && !resetChanged && !transitionUnknown && stored.outcome === 'not-applied' && pickupKeyInFlight(stored, truth, day.presentKeys)) {
-                    patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
-                    return;
+                    if (!pickupInFlightHoldExpired(stored)) {
+                        patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
+                        return;
+                    }
+                    notePickupInFlightExpired(stored);
                 }
                 if (!resetChanged && !transitionUnknown) {
                     if (pickupCommitWaits(stored)) return;

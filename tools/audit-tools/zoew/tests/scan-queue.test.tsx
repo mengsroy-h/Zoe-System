@@ -296,6 +296,42 @@ describe('ជួរ «📥» ៖ រកមិនឃើញ ➜ ផ្នែក «
         expect(toasts.some((t) => t.includes('⚠️ រកមិនឃើញ 3 (នៅក្នុងជួរ)'))).toBe(true);
     });
 
+    it('A680 ៖ Lookup Sheet/API ឆ្លើយ COD/DOD អវិជ្ជមាន ឬមិនមែនជាលេខ ➜ «⚠️» មិនបញ្ចូលជា $0 · ក្រឡាទទេ ➜ $0 ធម្មតា · ✏️ ប្រអប់ទទេ', async () => {
+        const A5 = '77130500000105';
+        lookupConfig({ url: 'https://sheet.example.invalid/api?barcode={barcode}', phoneField: 'data.phone', codField: 'data.cod', dodField: 'data.dod' });
+        upstream = {
+            [A1]: { phone: '081000201', cod: -5, dod: 0 },
+            [A2]: { phone: '081000202', cod: 'abc', dod: 1 },
+            [A3]: { phone: '081000203', cod: 4, dod: '-2' },
+            [A4]: { phone: '081000204', cod: '', dod: null },
+            [A5]: { phone: '081000205', cod: ' 3.5 ', dod: -0.001 }
+        };
+        for (const code of [A1, A2, A3, A4, A5]) triggerScanAction(code);
+        await settle(120);
+        expect(functionCalls, 'Lookup Sheet/API មិនឆ្លងកាត់ Function ZTO (ដែលកាត់តម្លៃអវិជ្ជមាន)').toEqual([]);
+        expect(row(A1), 'COD -5 ពី Lookup មិនមែន ✅ $0').toMatchObject({ state: 'missing', cod: 0 });
+        expect(row(A1)!.note).toContain('COD «-5»');
+        expect(row(A2), 'COD «abc» ពី Lookup មិនមែន ✅ $0').toMatchObject({ state: 'missing', cod: 0, dod: 1 });
+        expect(row(A2)!.note).toContain('COD «abc»');
+        expect(row(A3), 'DOD -2 ពី Lookup មិនមែន ✅ $0').toMatchObject({ state: 'missing', cod: 4, dod: 0 });
+        expect(row(A3)!.note).toContain('DOD «-2»');
+        expect(row(A4), 'ក្រឡាទទេ ➜ $0 ដូចមុន').toMatchObject({ state: 'found', cod: 0, dod: 0 });
+        expect(row(A5), 'លេខមានដកឃ្លា · -0.001 បង្គត់ជា 0 ដូចផ្ទាំងស្កេន').toMatchObject({ state: 'found', cod: 3.5, dod: 0 });
+        await importScanQueue();
+        await settle(120);
+        for (const code of [A1, A2, A3]) {
+            expect(historyOwning(code), code + ' មិនចូលប្រវត្តិ').toBeUndefined();
+            expect((memory.get(R) || {})[barcodeRegistryKey(code)], code + ' មិន claim registry').toBeUndefined();
+        }
+        expect(historyOwning(A4)).toBeTruthy();
+        expect(historyOwning(A5)).toBeTruthy();
+        expect(scanQueueState.rows.map((r) => r.code)).toEqual([A1, A2, A3]);
+        fillScanQueueRow(A1);
+        expect(scanState.pendingBarcode).toBe(A1);
+        expect(fieldValue('modalCodInput'), '✏️ មិនដាក់ $0 ជំនួសតម្លៃខុស').toBe('');
+        expect(fieldValue('modalPhoneInput')).toBe('081000201');
+    });
+
     it('✏️ បំពេញ ➜ ផ្ទាំងលេខទូរស័ព្ទមាន COD ពី Lookup · គ្មាន Lookup ម្ដងទៀត ➜ វាយលេខ ➜ យល់ព្រម ➜ ចូលប្រវត្តិ ជាមួយប្រភព ZTO · ចេញពីជួរ', async () => {
         upstream = { [A3]: { billCode: A3, consigneeMobile: '', agentAmount: 2, recSite: 'Guangzhou' } };
         triggerScanAction(A3);

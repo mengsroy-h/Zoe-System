@@ -257,8 +257,14 @@ export function enqueueScannedBarcodes(codes: string[]) {
 }
 
 function moneyOf(value) {
-    const n = Math.round((parseFloat(value) || 0) * 100) / 100;
-    return Number.isFinite(n) && n > 0 ? n : 0;
+    const text = typeof value === 'string' ? value.trim() : value;
+    if (text === null || text === undefined || text === '') return 0;
+    const n = Math.round(parseFloat(text) * 100) / 100;
+    return Number.isFinite(n) && n >= 0 ? n + 0 : NaN;
+}
+
+function moneyIssueText(label: string, value) {
+    return `⚠️ ${label} «${String(value).trim().slice(0, 24)}» មិនត្រឹមត្រូវ (អវិជ្ជមាន ឬមិនមែនជាលេខ) — សូមពិនិត្យ ហើយបំពេញដោយដៃ`;
 }
 
 function scheduleScanQueueRetry(queuedRow: QueueEntry, note: string) {
@@ -299,6 +305,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
     queuedRow.note = '🔎';
     lookupsRunning++;
     let outcome: 'fill' | 'miss' | 'busy' | 'locked' | '' = '';
+    let moneyIssue = '';
     const live = () => owner === runOwner && ownerIsLive(runOwner) && entries.indexOf(queuedRow) !== -1 && queuedRow.state === 'looking';
     const sink = {
         status(kind: string, text: string) { if (live()) queuedRow.note = text; },
@@ -307,8 +314,11 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
             if (!live()) return;
             outcome = 'fill';
             queuedRow.phone = normalizeStoredPhone(phoneVal === null || phoneVal === undefined ? '' : String(phoneVal));
-            queuedRow.cod = moneyOf(codVal);
-            queuedRow.dod = moneyOf(dodVal);
+            const cod = moneyOf(codVal);
+            const dod = moneyOf(dodVal);
+            moneyIssue = Number.isNaN(cod) ? moneyIssueText('COD', codVal) : Number.isNaN(dod) ? moneyIssueText('DOD', dodVal) : '';
+            queuedRow.cod = Number.isNaN(cod) ? 0 : cod;
+            queuedRow.dod = Number.isNaN(dod) ? 0 : dod;
             queuedRow.from = originText(from);
         },
         busy() { if (live()) outcome = 'busy'; },
@@ -318,7 +328,10 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
         if (owner === runOwner) lookupsRunning = Math.max(0, lookupsRunning - 1);
         if (!live()) { if (owner === runOwner) pumpScanQueueLookups(); return; }
         if (outcome === 'fill') {
-            if (!queuedRow.phone) {
+            if (moneyIssue) {
+                queuedRow.state = 'missing';
+                queuedRow.note = moneyIssue;
+            } else if (!queuedRow.phone) {
                 queuedRow.state = 'missing';
                 queuedRow.note = '⚠️ រកឃើញ តែគ្មានលេខទូរស័ព្ទ — សូមបំពេញ';
             } else if (queuedRow.cod > SCAN_MONEY_MAX || queuedRow.dod > SCAN_MONEY_MAX) {

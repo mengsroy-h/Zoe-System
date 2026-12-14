@@ -63,6 +63,7 @@
 
 ### 🔍 Recovery និងចន្លោះការផ្ទៀង
 
+- **Palm refresh ៖ `ZTO_OTHER_BRANCH` ពេលសាខាគណនី ZoeW រកមិនឃើញ (ពិនិត្យ `223140a` · អានពីកូដ មិនទាន់វាស់)**៖ A672 ធ្វើឲ្យ refresh ដែល Server ឆ្លើយ `ZTO_OTHER_BRANCH` លុប refresh token។ `otherBranch()` (`zto-palm.js`) ក៏ឆ្លើយកូដនេះពេលគណនីផ្ទៀងរួចតែគ្មានសាខា (binding `server` · `bound` · `mismatch` ៖ ឧ. ហាង Supabase គ្មានលេខសាខា) ➜ សារ «សាខាផ្សេង» មិនត្រូវ ហើយក្រោយកែ Config ឧបករណ៍ត្រូវ Login Palm ដោយដៃម្តងទៀត។ ត្រូវការការសម្រេចម្ចាស់ ៖ កូដ/មូលហេតុដាច់សម្រាប់ «គ្មានសាខា» ឬទុកដូចនេះ។
 - **Reset និងភស្តុតាងចាស់**៖ Client អាចប្រើ active migrations ៧២ ដដែល; SQL candidate នៅ `supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql` នៅក្រៅ auto-deploy path; promote ទៅ migrations និងអនុវត្តក្រោយ backup/drain។ Production នៅ GC ២ ថ្ងៃ; ការរក្សា typed operation receipts មិនទាន់ live។ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
@@ -105,6 +106,16 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.270] — 2026-12-14 · 📥 ជួរស្កេនមិនបញ្ចូល COD/DOD អវិជ្ជមាន ឬមិនមែនជាលេខជា $0 (A680)
+
+**ZoeW** (`zoew-v533` ➜ `zoew-v534`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · app.css) មិនប៉ះ · Android native មិនប្រែ។
+- **`src/features/scan-queue.ts`** (A680)៖ API Lookup ឆ្លើយ COD ឬ DOD អវិជ្ជមាន (`-5`) ឬមិនមែនជាលេខ (`abc`) ➜ ជួរចូល «⚠️ រកមិនឃើញ» ជាមួយសារប្រាប់ប្រអប់ និងតម្លៃ · «📥 បញ្ចូល» មិនបញ្ចូលវា · ✏️ បើកផ្ទាំងដែលប្រអប់នោះទទេ។ ក្រឡាទទេ ➜ $0 ដូចមុន។
+- **`public/guide.html`**៖ ផ្នែកជួរ «📥» ប្រាប់ករណីនេះ។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ពេល API Lookup (Google Sheet ឬ API ផ្សេង) ឆ្លើយ COD/DOD អវិជ្ជមាន ឬមិនមែនជាលេខ ជួរ «📥» លែងបង្ហាញ ✅ ហើយលែងបញ្ចូលវាជា $0 ៖ កញ្ចប់ចូល «⚠️» ឲ្យបុគ្គលិកពិនិត្យ និងបំពេញដោយដៃ (ដូចផ្ទាំងស្កេនចាប់ពី 2.50.266)។ Lookup ZTO មិនប្រែ (Function កាត់តម្លៃអវិជ្ជមានជា 0)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/scan-queue.test.tsx` ករណី A680 (មុនកែ FAIL · ក្រោយកែ 18/18)។ សកម្មភាពដោយដៃ ៖ គ្មាន។
 
 ### ZoeW [2.50.269] — 2026-12-14 · 🧮 «យករួច» មិនបាត់ពេលឧបករណ៍មួយបើកជួរវិញ ខណៈឧបករណ៍មួយទៀតលុបជួរនោះ (A679)
 
@@ -2715,6 +2726,11 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ ពិនិត្យការងារដែលទើប merge (PR 469 · `223140a`) ➜ «យល់ព្រម កែជួរ «📥» ឲ្យបដិសេធ COD អវិជ្ជមាន» (A680)
+
+- **A680 · ជួរ «📥» បញ្ចូល COD/DOD អវិជ្ជមាន ឬមិនមែនជាលេខពី Lookup ជា $0**៖ A660 (2.50.266) ធ្វើឲ្យផ្ទាំងស្កេន និងផ្ទាំងកែតម្លៃ បដិសេធ COD/DOD អវិជ្ជមាន ឬខុសទម្រង់ តែផ្លូវបងប្អូនពេល Lookup បើក — ជួរ «📥» (`runScanQueueLookup()` ➜ `moneyOf()`) — នៅប្តូរ `-5` · `abc` · `-2` ជា 0 ហើយបង្ហាញ ✅ ➜ «📥 បញ្ចូល» រក្សាទុកជា $0។ Lookup ZTO មិនរងផល (`pickNumber()` កាត់អវិជ្ជមាននៅ Function)។ Reader Apps Script (`toMoney`) អនុញ្ញាត `-` ហើយឆ្លើយ `null` ចំពោះអត្ថបទខុសទម្រង់ ➜ `null` នៅរាប់ជាក្រឡាទទេ ($0 ដូចមុន ព្រោះ API ផ្សេងប្រើ `null` សម្រាប់ «គ្មានតម្លៃ»)។ វាស់ ៖ តេស្តបណ្ដោះអាសន្នលើ `223140a` (Lookup Sheet ក្លែង) ៖ ជួរ ៣ ✅ $0 ហើយចូលប្រវត្តិទាំង ៣។ កែ ៖ `moneyOf()` ឆ្លើយ `NaN` សម្រាប់តម្លៃមិនទទេដែលអវិជ្ជមាន ឬមិនមែនជាលេខ (`null` · `undefined` · `''` ➜ 0 ដូចមុន · `-0.001` បង្គត់ជា 0 ដូចផ្ទាំងស្កេន) ➜ «⚠️» ជាមួយសារប្រាប់ប្រអប់ និងតម្លៃ (≤ ២៤ តួ) · cod/dod ក្នុងជួរ = 0 ➜ ✏️ ប្រអប់ទទេ (មិនដាក់ $0)។ អ្នកយាម `scan-queue.test.tsx` ករណី A680 ៖ មុនកែ FAIL (`COD -5 ពី Lookup មិនមែន ✅ $0`) · ក្រោយកែ 18/18 · `scanner-modal-queue` · `zto-placeholder-phone` · `lookup-list-lifecycle` រួម 116/116។
+- **ការពិនិត្យ merge `223140a` (PR 466–469)**៖ CI លើ `223140a` ៖ run-all ៥/៥ · APK · Supabase Preview · actual-auth · ZTO/native ជោគជ័យ។ Node 24 ក្នុង session ៖ typecheck · lint · តេស្តដែល merge បន្ថែម/កែ ២៩ ឯកសារ (406) · តេស្តពាក់ព័ន្ធ ៩៧ ឯកសារ (2187) ជោគជ័យ។ `zoe_check_location()` ក្នុង `20261214070000` ធៀបនិយមន័យចុងក្រោយ (`20261122210000`) ប្តូរតែបន្ទាត់ `use_flat`។ មិនបានដំណើរការ ៖ run-all ពេញក្នុង session · emulator · pg · ឧបករណ៍ពិត · ស្ថានភាព migration លើ production។
 
 ### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ «កែ race មុន» Merge ➜ «យករួច» បាត់ពេលបើកជួរវិញ ខណៈឧបករណ៍ផ្សេងលុប (A679)
 

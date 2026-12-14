@@ -1,9 +1,9 @@
 import { capturePalmSignPhoto, palmSignLocation, palmSignPhotoFromFile, startPalmSignCamera, startPalmSignLocation, subscribePalmSignLocation } from '../../../services/palm-sign-camera';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { palmSignState, type PalmSignResult } from '../../../core/palm-sign-state';
-import { uiState } from '../../../core/state';
+import { dataState, uiState } from '../../../core/state';
 import { noteAppLockExcuse } from '../../../features/app-lock';
-import { acceptPalmSignBarcode, cancelPalmSignConfirmation, confirmPalmSignWarning, checkZtoPalmSignStages, palmSignCodeOf, palmSignWantsFrame, recheckZtoPalmSign, removePalmSignScan, setPalmSignName, submitZtoPalmSign } from '../../../features/zto-palm-sign';
+import { acceptPalmSignBarcode, cancelPalmSignConfirmation, confirmPalmSignWarning, checkZtoPalmSignStages, palmSignCodeOf, palmSignScannedMoney, palmSignWantsFrame, recheckZtoPalmSign, removePalmSignScan, setPalmSignName, submitZtoPalmSign } from '../../../features/zto-palm-sign';
 import { closeModal } from '../../../ui/modal';
 import { useStoreFields, useStoreValue } from '../../hooks/useStore';
 import { Modal } from './Modal';
@@ -35,7 +35,8 @@ function CodeNote({ title, text }: { title: string; text: string }) {
 }
 
 function SignForm() {
-    const v = useStoreFields(palmSignState, ['codes', 'selectedCodes', 'busy', 'message', 'results', 'dispatchResults', 'dispatching', 'photos', 'checking', 'checked', 'signMan', 'confirmation', 'warnings', 'problemScans']);
+    const v = useStoreFields(palmSignState, ['codes', 'selectedCodes', 'busy', 'message', 'results', 'dispatchResults', 'dispatching', 'photos', 'checking', 'checked', 'signMan', 'confirmation', 'warnings', 'problemScans', 'itemId', 'itemOf', 'dayOf']);
+    useStoreFields(dataState, ['scanHistory', 'exchangeRateRiel']);
     const [barcode, setBarcode] = useState('');
     const [message, setMessage] = useState('');
     const [preparing, setPreparing] = useState(false);
@@ -86,11 +87,16 @@ function SignForm() {
         finally { setPreparing(false); }
     };
     const takePhoto = (file: File, source: 'camera' | 'gallery') => source === 'camera' ? readCameraCapture(file, () => applyPhoto(file, source)) : applyPhoto(file, source);
+    const multiDay = new Set(v.codes.map((code) => v.itemOf[code])).size > 1;
+    const money = palmSignScannedMoney();
+    const checksNeeded = (v.codes.some((code) => !v.checked[code] && !signedOf(code)) && !v.checking)
+        || v.results.some((row) => row.state === 'unknown' || row.state === 'signed' && !row.saved);
     const signLabel = allReceived ? '✅ Sign រួច' : needsName && ready.length ? '👤 សូមវាយឈ្មោះអ្នកទទួល' : '✍️ Sign' + (ready.length ? ' (' + ready.length + ')' : '');
     return (
         <div className="modal-content palm-sign-content">
             <h3>✍️ Sign · ZTO</h3>
             <p className="palm-sign-hint">ស្កេន Barcode ឬ QR លើបុង ➜ វាយឈ្មោះអ្នកទទួល ➜ ចុច «✍️ Sign»។</p>
+            {multiDay ? <p className="palm-sign-hint">📅 លេខនេះមានកញ្ចប់បើកពីថ្ងៃផ្សេងផង។ ស្កេនតែកញ្ចប់ដែលប្រគល់ឲ្យអតិថិជន ➜ Sign ជាមួយគ្នា។</p> : null}
             <div className="palm-sign-camera">
                 <video id="palmSignVideo" ref={refTo('palmSignVideo')} autoPlay playsInline muted className="palm-sign-video" />
                 {canScan ? <span className="palm-sign-frame" aria-hidden="true" /> : <span className="palm-sign-camera-idle">{idle}</span>}
@@ -106,9 +112,9 @@ function SignForm() {
                 <input id="palmSignName" value={v.signMan} onChange={(event) => setPalmSignName(event.target.value)} maxLength={120} required placeholder="វាយឈ្មោះអ្នកទទួល"
                     disabled={disabled} autoComplete="off" />
             </div> : null}
-            {preparing || message || v.message || v.checking ? <div className="palm-sign-status">
+            {preparing || message || v.message ? <div className="palm-sign-status">
                 {preparing || message ? <p role="status" aria-live="polite">{preparing ? 'កំពុងអានរូបភាព…' : message}</p> : null}
-                {v.message || v.checking ? <p role="status" aria-live="polite">{v.message || 'កំពុងពិនិត្យស្ថានភាព ZTO…'}</p> : null}
+                {v.message ? <p role="status" aria-live="polite">{v.message}</p> : null}
             </div> : null}
             {v.confirmation ? <section className="palm-sign-confirmation" role="alertdialog" aria-labelledby="palmSignWarningTitle" aria-describedby="palmSignWarningMessage">
                 <h4 id="palmSignWarningTitle">⚠️ បញ្ជាក់កញ្ចប់ · {v.confirmation.code}</h4>
@@ -118,12 +124,17 @@ function SignForm() {
                     <button type="button" className="btn-confirm" disabled={v.busy} onClick={() => void confirmPalmSignWarning()}>បញ្ជាក់ និងបន្ត</button>
                 </div>
             </section> : null}
-            <div className="palm-sign-list-head"><span>📦 កញ្ចប់ {v.codes.length}</span><span>📷 បានស្កេន {scanned}/{v.codes.length}</span></div>
+            <div className="palm-sign-list-head"><span>📦 កញ្ចប់ {v.codes.length} <i className={'palm-sign-spin' + (v.checking ? ' is-on' : '')} role="status"
+                aria-label={v.checking ? 'កំពុងពិនិត្យស្ថានភាព ZTO' : undefined} /></span><span>📷 បានស្កេន {scanned}/{v.codes.length}</span></div>
             <div className="palm-sign-codes">
-                {v.codes.map((code) => {
+                {v.codes.map((code, index) => {
                     const view = codeView(code, v, v.confirmation?.code === code);
                     const photo = v.photos[code];
-                    return <div key={code} className={'palm-sign-code' + (photo ? ' is-selected' : '')}>
+                    const rowId = v.itemOf[code];
+                    const groupSize = v.codes.filter((value) => v.itemOf[value] === rowId).length;
+                    const day = multiDay && (index === 0 || v.itemOf[v.codes[index - 1]] !== rowId)
+                        ? <div className="palm-sign-day"><span>📅 {v.dayOf[code] || '—'}{rowId === v.itemId ? ' · ជួរដែលបានចុច' : ''}</span><span>{groupSize} កញ្ចប់</span></div> : null;
+                    return <Fragment key={code}>{day}<div className={'palm-sign-code' + (photo ? ' is-selected' : '')}>
                         {photo ? <img className="palm-sign-thumbnail" src={'data:image/jpeg;base64,' + photo} alt={'រូបកញ្ចប់ ' + code} />
                             : <span className="palm-sign-thumb-empty" aria-hidden="true">📷</span>}
                         <span className="palm-sign-code-body">
@@ -134,18 +145,18 @@ function SignForm() {
                         </span>
                         {photo && !signedOf(code) ? <button type="button" className="palm-sign-remove" disabled={disabled} aria-label={'ដករូប ' + code}
                             onClick={() => removePalmSignScan(code)}>✕</button> : null}
-                    </div>;
+                    </div></Fragment>;
                 })}
             </div>
             <div className="palm-sign-tools">
                 <input id="palmSignPhotoInput" ref={photoInputRef} type="file" accept="image/*" capture="environment" hidden disabled={!canScan}
                     onChange={(event) => { const file = event.target.files?.[0]; setFieldValue('palmSignPhotoInput', ''); if (file) void takePhoto(file, 'camera'); }} />
-                <button type="button" className="palm-sign-soft" disabled={!canScan}
-                    onClick={() => { noteAppLockExcuse(); openFilePicker('palmSignPhotoInput'); }}>📷 ថតរូបកញ្ចប់</button>
+                <button type="button" className="palm-sign-soft palm-sign-icon" disabled={!canScan} aria-label="ថតរូបកញ្ចប់" title="ថតរូបកញ្ចប់"
+                    onClick={() => { noteAppLockExcuse(); openFilePicker('palmSignPhotoInput'); }}>📷</button>
                 <input id="palmSignGalleryInput" ref={refTo('palmSignGalleryInput')} type="file" accept="image/*" hidden disabled={!canScan}
                     onChange={(event) => { const file = event.target.files?.[0]; setFieldValue('palmSignGalleryInput', ''); if (file) void takePhoto(file, 'gallery'); }} />
-                <button type="button" className="palm-sign-soft" disabled={!canScan}
-                    onClick={() => { noteAppLockExcuse(); openFilePicker('palmSignGalleryInput'); }}>🖼 ជ្រើសរូបពី Gallery</button>
+                <button type="button" className="palm-sign-soft palm-sign-icon" disabled={!canScan} aria-label="ជ្រើសរូបពី Gallery" title="ជ្រើសរូបពី Gallery"
+                    onClick={() => { noteAppLockExcuse(); openFilePicker('palmSignGalleryInput'); }}>🖼</button>
             </div>
             <form className="palm-sign-manual" onSubmit={(event) => { event.preventDefault(); if (!disabled) addBarcode(barcode); }}>
                 <label htmlFor="palmSignBarcode">⌨️ ម៉ាស៊ីនស្កេន ឬវាយ Barcode</label>
@@ -156,14 +167,20 @@ function SignForm() {
                     <button type="submit" className="palm-sign-soft" disabled={!canScan}>＋ បន្ថែម</button>
                 </div>
             </form>
-            <div className="modal-btns palm-sign-actions">
-                <button type="button" className="btn-confirm palm-sign-submit" disabled={disabled || needsName || !ready.length}
-                    onClick={() => void submitZtoPalmSign()}>{signLabel}</button>
+            {checksNeeded ? <div className="modal-btns palm-sign-checks">
                 {v.codes.some((code) => !v.checked[code] && !signedOf(code)) && !v.checking
                     ? <button type="button" className="palm-sign-soft" disabled={disabled} onClick={() => void checkZtoPalmSignStages()}>🔄 ពិនិត្យស្ថានភាព ZTO</button> : null}
                 {v.results.some((row) => row.state === 'unknown' || row.state === 'signed' && !row.saved)
                     ? <button type="button" className="palm-sign-soft" disabled={disabled} onClick={() => void recheckZtoPalmSign()}>🔄 ពិនិត្យ ZTO</button> : null}
-                <button type="button" className="btn-cancel" disabled={v.busy} onClick={() => closeModal('ztoPalmSignModal')}>បិទ</button>
+            </div> : null}
+            <div className="palm-sign-foot">
+                <div className="palm-sign-total" role="status"><b>💵 សរុប {money.count} កញ្ចប់</b>
+                    <span className="palm-sign-usd">${money.usd.toFixed(2)}</span><span className="palm-sign-khr">{money.riel.toLocaleString()} ៛</span></div>
+                <div className="modal-btns palm-sign-actions">
+                    <button type="button" className="btn-cancel" disabled={v.busy} onClick={() => closeModal('ztoPalmSignModal')}>បិទ</button>
+                    <button type="button" className="btn-confirm palm-sign-submit" disabled={disabled || needsName || !ready.length}
+                        onClick={() => void submitZtoPalmSign()}>{signLabel}</button>
+                </div>
             </div>
         </div>
     );

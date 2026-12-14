@@ -298,6 +298,16 @@ function focusedModalField(): HTMLElement | null {
     return el.closest('.modal') ? el : null;
 }
 
+function stickyFootTop(node: Element, field: Element, box: DOMRect): number {
+    let edge = box.bottom;
+    for (const child of Array.from(node.children)) {
+        if (child.contains(field) || window.getComputedStyle(child).position !== 'sticky') continue;
+        const r = child.getBoundingClientRect();
+        if (r.height > 0 && r.top > box.top && r.bottom >= box.bottom - 1) edge = Math.min(edge, r.top);
+    }
+    return edge;
+}
+
 export function revealFocusedModalField(): void {
     const field = focusedModalField();
     if (!field) return;
@@ -306,9 +316,10 @@ export function revealFocusedModalField(): void {
         if (!scrollsY(node)) continue;
         const box = node.getBoundingClientRect();
         const rect = field.getBoundingClientRect();
-        const margin = Math.min(MODAL_FIELD_MARGIN_PX, Math.max(0, (box.height - rect.height) / 2));
+        const end = stickyFootTop(node, field, box);
+        const margin = Math.min(MODAL_FIELD_MARGIN_PX, Math.max(0, (end - box.top - rect.height) / 2));
         const top = box.top + margin;
-        const bottom = box.bottom - margin;
+        const bottom = end - margin;
         let delta = rect.bottom > bottom ? rect.bottom - bottom : 0;
         if (rect.top - delta < top) delta = rect.top - top;
         if (delta) setElementScrollTop(node, node.scrollTop + delta);

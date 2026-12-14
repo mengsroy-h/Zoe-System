@@ -1,12 +1,14 @@
 import { rowOperationActive } from '../services/row-operation-lock';
 import { endpoint, failureMessage, headersFor, palmSignConfigKey, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
-import { canQueuePalmSign, persistPalmSignJob } from './palm-sign-outbox';
+import { canQueuePalmSign, palmSignOutboxState, persistPalmSignJob } from './palm-sign-outbox';
 import { capturePalmSignPhoto } from '../services/palm-sign-camera';
 import { dataState, firebaseState, securityState } from '../core/state';
 import { palmSignState, type PalmSignResult, type PalmSignConfirmation } from '../core/palm-sign-state';
 import { modalIsOpen } from '../core/modals';
 import { shopScope } from '../core/shop-scope';
-import { barcodeSignIdentity } from '../domain/barcode';
+import { barcodeSignIdentity, itemHasRestoreMarkers } from '../domain/barcode';
+import { itemHasLiveTrashClaim } from '../domain/trash-claim';
+import { getServerNow } from '../core/clock';
 import { getLookupApiConfig } from './lookup-config';
 import { lookupApiIsPalm } from './customer-table-prefetch';
 import { noteZtoPalmSessionRejected } from './zto-palm-login';
@@ -46,6 +48,36 @@ async function runPool<T>(items: T[], limit: number, work: (item: T) => Promise<
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
 }
 
+function sameCustomerOpenRows(item) {
+    const phone = item?.phone;
+    if (typeof phone !== 'string' || !phone || phone === 'គ្មានលេខ') return [];
+    return dataState.scanHistory.filter((row) => row && row.id !== item.id && row.phone === phone && Array.isArray(row.barcodes)
+        && !rowOperationActive(row) && !itemHasRestoreMarkers(row) && !row.clearClaim && !itemHasLiveTrashClaim(row, getServerNow()))
+        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || String(b.scanDate || '').localeCompare(String(a.scanDate || '')));
+}
+
+function palmSignJobCodes() {
+    return new Set([...palmSignOutboxState.rows, ...palmSignOutboxState.recoveryRows].map((row) => row?.code).filter((code) => typeof code === 'string'));
+}
+
+export function palmSignScannedMoney() {
+    let cod = 0;
+    let dod = 0;
+    let count = 0;
+    for (const code of palmSignState.selectedCodes) {
+        if (!palmSignState.codes.includes(code)) continue;
+        const item = dataState.scanHistory.find((row) => row.id === palmSignState.itemOf[code]);
+        const barcode = Array.isArray(item?.barcodes) ? item.barcodes.find((b) => b && b.code === code) : null;
+        count++;
+        cod += Number(barcode?.cod) || 0;
+        dod += Number(barcode?.dod) || 0;
+    }
+    const rate = Number(dataState.exchangeRateRiel) || 0;
+    const usd = Math.round((cod + dod) * 100) / 100;
+    const riel = Math.round(Math.round(cod * 100) / 100 * rate) + Math.round(Math.round(dod * 100) / 100 * rate);
+    return { count, usd, riel };
+}
+
 function primeScanFeedback() {
     primeBeep();
 }
@@ -70,11 +102,29 @@ export function openZtoPalmSign(itemId: string, barcode?: string) {
     if (rowOperationActive(item)) { showToast('⏳ កញ្ចប់នេះកំពុងរង់ចាំផ្ទៀងប្រតិបត្តិការ។ សូមរង់ចាំសិន។'); return; }
     const codes = Array.isArray(item?.barcodes) ? item.barcodes.filter((b) => !b.isClosed && (!barcode || b.code === barcode)).map((b) => b.code) : [];
     if (!codes.length) { showToast('⚠️ រកមិនឃើញកញ្ចប់បើកដែលមាន Barcode សម្រាប់ Sign។'); return; }
+    const order: string[] = [];
+    const itemOf: Record<string, string> = {};
+    const dayOf: Record<string, string> = {};
+    const take = (row, code: string) => {
+        if (Object.prototype.hasOwnProperty.call(itemOf, code)) return;
+        order.push(code);
+        itemOf[code] = row.id;
+        dayOf[code] = typeof row.scanDate === 'string' ? row.scanDate : '';
+    };
+    codes.forEach((code) => take(item, code));
+    if (!barcode) {
+        const pending = palmSignJobCodes();
+        for (const row of sameCustomerOpenRows(item)) {
+            for (const b of row.barcodes) if (b && !b.isClosed && typeof b.code === 'string' && b.code && !pending.has(b.code)) take(row, b.code);
+        }
+    }
     primeScanFeedback();
     palmSignState.generation++;
     pendingPalmSignPhotos.clear();
     palmSignState.itemId = itemId;
-    palmSignState.codes = [...new Set<string>(codes)];
+    palmSignState.itemOf = itemOf;
+    palmSignState.dayOf = dayOf;
+    palmSignState.codes = order;
     palmSignState.selectedCodes = [];
     palmSignState.photos = {};
     palmSignState.checked = {};
@@ -97,6 +147,8 @@ export function cancelZtoPalmSign() {
     palmSignState.codes = [];
     palmSignState.selectedCodes = [];
     palmSignState.itemId = '';
+    palmSignState.itemOf = {};
+    palmSignState.dayOf = {};
     palmSignState.checked = {};
     palmSignState.dispatching = {};
     palmSignState.confirmation = null;
@@ -192,21 +244,24 @@ function operation() {
     const signDatabase = firebaseState.db;
     const secret = securityState.lookupSecretKey;
     const generation = palmSignState.generation;
-    const itemId = palmSignState.itemId;
+    const itemOf = { ...palmSignState.itemOf };
+    const itemFor = (code: string) => Object.prototype.hasOwnProperty.call(itemOf, code) ? itemOf[code] : '';
     const signature = palmSignConfigKey(cfg);
     const current = () => generation === palmSignState.generation && shopScope() === shop && auth === firebaseState.authGeneration
         && firebaseState.db === signDatabase && securityState.lookupSecretKey === secret && modalIsOpen('ztoPalmSignModal')
         && palmSignConfigKey(getLookupApiConfig()) === signature && palmSignMode();
     const ready = () => (!!op.cfg?.palmTokenEnc || !!op.cfg?.palmShared) && !!securityState.lookupSecretKey && !!shopScope();
-    const op = { cfg, itemId, current, ready, generation };
+    const op = { cfg, itemFor, current, ready, generation };
     return op;
 }
 
 
 function finishPalmSign(current: () => boolean) {
-    if (!current() || !palmSignState.codes.length || !palmSignState.codes.every((code) =>
+    const scanned = palmSignState.selectedCodes.filter((code) => palmSignState.codes.includes(code));
+    const required = scanned.length ? scanned : palmSignState.codes;
+    if (!current() || !required.length || !required.every((code) =>
         palmSignState.results.some((row) => row.code === code && (row.state === 'queued' || row.state === 'signed' && row.saved === true)))) return false;
-    const count = palmSignState.codes.length;
+    const count = required.length;
     const queued = palmSignState.results.some((row) => row.state === 'queued');
     if (!queued) scanSuccessFeedback();
     closeModal('ztoPalmSignModal');
@@ -253,12 +308,13 @@ function itemHoldsOpen(itemId: string, code: string) {
 }
 
 function currentSignParcel(op: ReturnType<typeof operation>, code: string, expectedIdentity?: string) {
-    const item = dataState.scanHistory.find((row) => row.id === op.itemId);
+    const itemId = op.itemFor(code);
+    const item = dataState.scanHistory.find((row) => row.id === itemId);
     const barcode = item?.barcodes?.find((entry) => entry.code === code);
     const identity = expectedIdentity ?? (barcode ? barcodeSignIdentity(item, barcode) : '');
     return Object.assign(() => {
         if (!op.current() || !identity) return false;
-        const currentItem = dataState.scanHistory.find((row) => row.id === op.itemId);
+        const currentItem = dataState.scanHistory.find((row) => row.id === itemId);
         const currentBarcode = currentItem?.barcodes?.find((entry) => entry.code === code);
         return !!currentBarcode && barcodeSignIdentity(currentItem, currentBarcode) === identity;
     }, { identity });
@@ -269,15 +325,15 @@ export async function dispatchPalmSignCode(code: string, approval?: PalmSignConf
         || palmSignState.results.some((row) => row.code === code && ['unknown', 'queued'].includes(row.state))
         || palmSignState.dispatching[code] || !palmSignState.photos[code]) return;
     const op = operation();
-    if (!op.ready() || !itemHoldsOpen(op.itemId, code)) return;
+    if (!op.ready() || !itemHoldsOpen(op.itemFor(code), code)) return;
     const current = currentSignParcel(op, code);
     palmSignState.dispatching = { ...palmSignState.dispatching, [code]: true };
     let result: PalmSignResult | null = null;
     try {
         const headers = { ...await headersFor(op.cfg), 'Content-Type': 'application/json' };
-        if (!current() || !itemHoldsOpen(op.itemId, code)) return;
+        if (!current() || !itemHoldsOpen(op.itemFor(code), code)) return;
         const out = await requestPalmSignWithConfirmation((body) => {
-            if (!itemHoldsOpen(op.itemId, code)) throw new Error('palm:pending');
+            if (!itemHoldsOpen(op.itemFor(code), code)) throw new Error('palm:pending');
             return fetchWithTimeout(endpoint(op.cfg, 'sign'), { method: 'POST', headers,
                 body: JSON.stringify(body) }, 45000, 'Palm dispatch timed out', (r) => r.json().catch(() => null));
         },
@@ -334,15 +390,15 @@ async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation) {
     palmSignState.busy = true;
     palmSignState.message = 'កំពុងរក្សារូប និងការងារ Sign…';
     try {
-        const jobs = chosen.map((code) => ({ current: currentSignParcel(op, code), input: { code, itemId: op.itemId, photo: palmSignState.photos[code], signMan,
+        const jobs = chosen.map((code) => ({ current: currentSignParcel(op, code), input: { code, itemId: op.itemFor(code), photo: palmSignState.photos[code], signMan,
             requestId: palmSignState.requestId, dispatchProof: palmSignProof(code),
             confirmationToken: approval?.code === code ? approval.token : undefined, autoConfirm: true } }));
         await runPool(jobs, PALM_SIGN_SEND_CONCURRENCY, async ({ input: job, current }) => {
             if (!op.current()) return false;
-            if (!current() || !itemHoldsOpen(op.itemId, job.code)) return;
+            if (!current() || !itemHoldsOpen(op.itemFor(job.code), job.code)) return;
             let result: PalmSignResult;
             try {
-                await persistPalmSignJob(job, () => current() && itemHoldsOpen(op.itemId, job.code));
+                await persistPalmSignJob(job, () => current() && itemHoldsOpen(op.itemFor(job.code), job.code));
                 result = { code: job.code, state: 'queued', message: '⏳ បានរក្សាទុក · កំពុងផ្ញើរូប និង Sign ទៅ ZTO' };
             } catch (error) {
                 result = { code: job.code, state: 'failed', message: error?.message === 'outbox:duplicate'
@@ -373,14 +429,14 @@ export async function checkZtoPalmSignStages() {
     const due = palmSignState.codes.filter((code) => !palmSignState.checked[code] && !palmSignSigned(code));
     if (!due.length) return;
     palmSignState.checking = true;
-    palmSignState.message = 'កំពុងពិនិត្យស្ថានភាព ZTO…';
+    palmSignState.message = '';
     let statusFailure = '';
     try {
         const headers = { ...await headersFor(op.cfg), 'Content-Type': 'application/json' };
         const url = endpoint(op.cfg, 'sign');
         await runPool(due, PALM_SIGN_STATUS_CONCURRENCY, async (code) => {
             if (!op.current()) return false;
-            const statusItem = dataState.scanHistory.find((row) => row.id === op.itemId);
+            const statusItem = dataState.scanHistory.find((row) => row.id === op.itemFor(code));
             const statusBarcode = statusItem?.barcodes?.find((row) => row.code === code);
             const statusIdentity = barcodeSignIdentity(statusItem, statusBarcode);
             const parcelCurrent = currentSignParcel(op, code);
@@ -411,7 +467,7 @@ export async function checkZtoPalmSignStages() {
             if (body.ztoClosed) {
                 if (palmSignState.results.some((row) => row.code === code && row.state === 'failed')) return;
                 const signedAt = typeof body.ztoSignedAt === 'string' && body.ztoSignedAt.length <= 32 ? body.ztoSignedAt : undefined;
-                const saved = await recordPalmSignResult(op.itemId, code, current, statusIdentity, signedAt);
+                const saved = await recordPalmSignResult(op.itemFor(code), code, current, statusIdentity, signedAt);
                 if (!current()) return;
                 const originalRetained = !!palmSignState.photos[code];
                 storeResult({ code, state: originalRetained ? 'unknown' : 'signed', saved, parcelIdentity: statusIdentity, ...(signedAt ? { signedAt } : {}),
@@ -451,7 +507,7 @@ export async function recheckZtoPalmSign() {
                 continue;
             }
             if (row.state !== 'signed') continue;
-            const saved = await recordPalmSignResult(op.itemId, row.code, current, current.identity, row.signedAt);
+            const saved = await recordPalmSignResult(op.itemFor(row.code), row.code, current, current.identity, row.signedAt);
             if (current()) storeResult({ code: row.code, state: 'signed', saved, parcelIdentity: current.identity, ...(row.signedAt ? { signedAt: row.signedAt } : {}),
                 message: saved ? '✅ ZTO Sign ជោគជ័យ' : '✅ ZTO Sign រួច · ZoeW កំពុងរង់ចាំបញ្ជាក់' });
         }

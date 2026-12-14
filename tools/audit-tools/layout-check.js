@@ -909,7 +909,9 @@ async function ztoSyncListPaging(browser, port) {
 
 // ⛔ ✍️ Sign · ZTO Palm ៖ ជួរកញ្ចប់ (`.palm-sign-code`) ដែលមានស្លាកស្កេនបញ្ហា + សារព្រមាន ZTO + លទ្ធផល ត្រូវពង្រីកតាមខ្លឹមសារ — ⛔ មិនត្រួតលើគ្នា
 //    ឬកាត់អត្ថបទ (បញ្ជី flex column មាន max-height ធ្លាប់បង្រួមជួរ ➜ អត្ថបទជួរមួយគ្របជួរបន្ទាប់ លើ Preview 390px) · ប៊ូតុងទាំងអស់នៅក្នុងប្រអប់ ·
-//    កម្ពស់ ≥ 40px · «📷 ថតរូបកញ្ចប់» និង «🖼 ជ្រើសរូបពី Gallery» ទំហំស្មើគ្នា នៅជួរតែមួយ។ វាស់ `getBoundingClientRect()` ក្នុង browser ពិត ៤ ទទឹង។
+//    កម្ពស់ ≥ 40px · ប៊ូតុង 📷 និង 🖼 (aria-label «ថតរូបកញ្ចប់» · «ជ្រើសរូបពី Gallery») ទំហំស្មើគ្នា នៅជួរតែមួយ ·
+//    របាខាងក្រោម (សរុប + «បិទ» ឆ្វេង · «Sign» ស្តាំ) នៅបាតប្រអប់ ហើយឃើញក្នុងអេក្រង់ · អេក្រង់តូច 320×568 នៅតែឃើញជួរកញ្ចប់ពីលើរបាខាងក្រោម។
+//    វាស់ `getBoundingClientRect()` ក្នុង browser ពិត ៥ ទំហំ។
 async function palmSignLayout(browser, port) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
@@ -941,8 +943,8 @@ async function palmSignLayout(browser, port) {
         s.message = 'សូមអានសារ ZTO ហើយបញ្ជាក់ ឬបោះបង់។';
         openModalHelper('ztoPalmSignModal');
     });
-    for (const width of [320, 390, 768, 1280]) {
-        await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
+    for (const [width, height] of [[320, 568], [320, 844], [390, 844], [768, 900], [1280, 900]]) {
+        await page.setViewportSize({ width, height });
         await page.waitForTimeout(250);
         const m = await page.evaluate(() => {
             const box = document.querySelector('#ztoPalmSignModal .modal-content');
@@ -952,11 +954,28 @@ async function palmSignLayout(browser, port) {
                 return { top: r.top, bottom: r.bottom, over: el.scrollHeight - el.clientHeight, wide: el.scrollWidth - el.clientWidth };
             });
             const br = box.getBoundingClientRect();
-            const buttons = [...box.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => ({ text: b.textContent.trim(), ...b.getBoundingClientRect().toJSON() }));
-            const tool = (word) => buttons.find((b) => b.text.includes(word));
+            const buttons = [...box.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => ({ text: b.textContent.trim(), label: b.getAttribute('aria-label') || '', ...b.getBoundingClientRect().toJSON() }));
+            const tool = (word) => buttons.find((b) => b.label.includes(word));
             const shot = tool('ថតរូបកញ្ចប់');
             const gallery = tool('Gallery');
+            const foot = box.querySelector('.palm-sign-foot');
+            const fr = foot ? foot.getBoundingClientRect() : null;
+            const acts = foot ? [...foot.querySelectorAll('.palm-sign-actions button')].map((b) => ({ text: b.textContent.trim(), ...b.getBoundingClientRect().toJSON() })) : [];
+            const sign = acts.find((b) => b.text.includes('Sign'));
+            const close = acts.find((b) => b.text === 'បិទ');
+            const list = box.querySelector('.palm-sign-codes');
+            const firstRow = box.querySelector('.palm-sign-code');
+            const listAt = list ? list.getBoundingClientRect().top - br.top + box.scrollTop : 0;
+            if (list && listAt + 32 > box.clientHeight) box.scrollTop = listAt - 8;
+            const lr = list ? list.getBoundingClientRect() : null;
+            const rr = firstRow ? firstRow.getBoundingClientRect() : null;
+            const fr2 = foot ? foot.getBoundingClientRect() : null;
+            box.scrollTop = 0;
             return {
+                foot: fr ? { gap: Math.abs(br.bottom - fr.bottom), top: fr.top, bottom: fr.bottom, vh: innerHeight } : null,
+                sign: sign ? { top: sign.top, bottom: sign.bottom, left: sign.left } : null,
+                closeLeft: close && sign ? close.right <= sign.left + 0.5 : false,
+                rowShown: rr && lr && fr2 ? Math.min(rr.bottom, lr.bottom, fr2.top) - Math.max(rr.top, lr.top, br.top) : -1,
                 rows: rows.length,
                 overlaps: rows.slice(1).filter((r, i) => r.top < rows[i].bottom - 0.5).length,
                 clipped: rows.filter((r) => r.over > 1 || r.wide > 1).length,
@@ -973,7 +992,10 @@ async function palmSignLayout(browser, port) {
         check(m.overlaps === 0 && m.clipped === 0, '⛔ ' + tag + 'ជួរកញ្ចប់ (ស្លាកបញ្ហា · សារព្រមាន · លទ្ធផល) មិនត្រួតលើគ្នា និងមិនកាត់អត្ថបទ', JSON.stringify(m));
         check(m.boxWide <= 1 && m.outside.length === 0, tag + 'ប៊ូតុង និងខ្លឹមសារនៅក្នុងប្រអប់ (គ្មានរមូរផ្តេក)', JSON.stringify(m));
         check(m.short.length === 0, tag + 'ប៊ូតុងទាំងអស់កម្ពស់ ≥ 40px', JSON.stringify(m.short));
-        check(!!m.tools && m.tools.dw <= 1 && m.tools.dh <= 1 && m.tools.dy <= 1, tag + '«📷 ថតរូបកញ្ចប់» និង «🖼 ជ្រើសរូបពី Gallery» ទំហំស្មើ នៅជួរតែមួយ', JSON.stringify(m.tools));
+        check(!!m.tools && m.tools.dw <= 1 && m.tools.dh <= 1 && m.tools.dy <= 1, tag + 'ប៊ូតុង 📷 និង 🖼 ទំហំស្មើ នៅជួរតែមួយ', JSON.stringify(m.tools));
+        check(!!m.foot && m.foot.gap <= 1 && m.foot.bottom <= m.foot.vh + 0.5, tag + 'របាសរុប + ប៊ូតុង នៅបាតប្រអប់ ហើយនៅក្នុងអេក្រង់', JSON.stringify(m.foot));
+        check(!!m.sign && m.sign.top >= 0 && m.sign.bottom <= m.foot.vh + 0.5 && m.closeLeft, tag + '«Sign» ឃើញក្នុងអេក្រង់ នៅខាងស្តាំ «បិទ»', JSON.stringify({ sign: m.sign, closeLeft: m.closeLeft }));
+        check(m.rowShown >= 24, tag + 'ជួរកញ្ចប់ទីមួយឃើញ ≥ 24px ពីលើរបាខាងក្រោម (មិនបាត់ list)', String(m.rowShown));
     }
     await ctx.close();
 }

@@ -1052,8 +1052,9 @@ const SAFE_TOP = function (px) {
                     check(!down.keyboard && Math.abs(down.top - initial.top) <= 1.5 && down.running === 0,
                         '⛔ ' + dev.label + ' · ' + field + ' ៖ បិទ keyboard ➜ កាតត្រឡប់ទីតាំងដើម', JSON.stringify({ initial, down }));
                 }
-                // keyboard បើករួច (WebView បង្រួម) ➜ ចុចប្រអប់វាយ Barcode ដែលលេចតែគែមលើនៅបាតកាត ➜ ចាប់ (focus preventScroll) ហើយ App រមូរវាចូលក្នុងកាត
-                //    (`revealFocusedModalField()`) ⛔ WebView មិនរមូរឲ្យទៀតទេពេល preventScroll ➜ បើ App មិនរមូរ អ្នកប្រើវាយមើលមិនឃើញ
+                // keyboard បើករួច (WebView បង្រួម) ➜ ចុចប្រអប់វាយ Barcode ដែលលេចតែគែមលើនៅបាតផ្ទៃមើលឃើញនៃកាត (ពីលើរបាខាងក្រោម sticky `.palm-sign-foot`)
+                //    ➜ ចាប់ (focus preventScroll) ហើយ App រមូរវាចូលក្នុងកាត ពីលើរបា (`revealFocusedModalField()`) ⛔ WebView មិនរមូរឲ្យទៀតទេពេល preventScroll ➜
+                //    បើ App មិនរមូរ ឬរមូរទៅក្រោយរបា អ្នកប្រើវាយមើលមិនឃើញ
                 {
                     await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
                     await page.locator('#palmSignName').tap();
@@ -1065,11 +1066,13 @@ const SAFE_TOP = function (px) {
                         const card = document.querySelector('#ztoPalmSignModal .modal-content');
                         const f = document.getElementById('palmSignBarcode');
                         const c = card.getBoundingClientRect();
-                        card.scrollTop += f.getBoundingClientRect().top - (c.bottom - 8);
+                        const foot = card.querySelector('.palm-sign-foot');
+                        const edge = () => Math.min(c.bottom, foot ? foot.getBoundingClientRect().top : c.bottom);
+                        card.scrollTop += f.getBoundingClientRect().top - (edge() - 8);
                         const r = f.getBoundingClientRect();
                         window.__touchEnds = [];
                         window.__focusLog = [];
-                        return { x: Math.round(r.left + r.width / 2), y: Math.round(Math.min(r.top + 3, c.bottom - 4)), hidden: r.bottom > c.bottom + 1, keyboard: uiState.keyboardOpen };
+                        return { x: Math.round(r.left + r.width / 2), y: Math.round(Math.min(r.top + 3, edge() - 4)), hidden: r.bottom > edge() + 1, keyboard: uiState.keyboardOpen, foot: !!foot };
                     });
                     if (spot.hidden) revealedSign++;
                     await page.touchscreen.tap(spot.x, spot.y);
@@ -1078,13 +1081,15 @@ const SAFE_TOP = function (px) {
                         const card = document.querySelector('#ztoPalmSignModal .modal-content');
                         const c = card.getBoundingClientRect();
                         const r = document.getElementById('palmSignBarcode').getBoundingClientRect();
+                        const foot = card.querySelector('.palm-sign-foot');
+                        const edge = Math.min(c.bottom, foot ? foot.getBoundingClientRect().top : c.bottom);
                         return { active: document.activeElement.id, ends: window.__touchEnds.slice(), focus: window.__focusLog.slice(), ft: Math.round(r.top), fb: Math.round(r.bottom),
-                            ct: Math.round(c.top), cb: Math.round(c.bottom), pan: visualViewport.offsetTop };
+                            ct: Math.round(c.top), cb: Math.round(edge), pan: visualViewport.offsetTop };
                     });
-                    check(spot.keyboard && switched.active === 'palmSignBarcode' && switched.ends.length === 1 && switched.ends[0] === true &&
+                    check(spot.keyboard && spot.foot && switched.active === 'palmSignBarcode' && switched.ends.length === 1 && switched.ends[0] === true &&
                         switched.focus.length === 1 && switched.focus[0].id === 'palmSignBarcode' && switched.focus[0].preventScroll &&
                         switched.ft >= switched.ct - 1 && switched.fb <= switched.cb + 1 && switched.pan === 0,
-                        '⛔ ' + dev.label + ' ៖ keyboard បើក · ចុច Barcode ដែលលេចតែគែមលើនៅបាតកាត ➜ ចាប់ (focus preventScroll) ➜ App រមូរវាចូលក្នុងកាត · ទំព័រមិនរំកិល',
+                        '⛔ ' + dev.label + ' ៖ keyboard បើក · ចុច Barcode ដែលលេចតែគែមលើពីលើរបាខាងក្រោម ➜ ចាប់ (focus preventScroll) ➜ App រមូរវាចូលក្នុងកាត ពីលើរបា · ទំព័រមិនរំកិល',
                         JSON.stringify({ spot, switched }));
                     await page.setViewportSize({ width: dev.w, height: dev.h });
                     await page.evaluate(() => { window.__kb.set(0); window.__kb.pan(0); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });

@@ -5905,6 +5905,45 @@
     },
     "tools/audit-tools/zoew/tests/label-printer.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-companion-reject-renewal.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-cookie-revalidate-blob-down.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-palm-refresh-other-branch.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-palm-shared-missing-etag.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-palm-signed-short-page.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-signed-skipped-markers.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-signed-more-cadence.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-signed-page-skip.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-signed-page-skip-function.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-reopen-evidence.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-problem-window.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-purged-pickup-reimport.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-batch-clock-stop.test.tsx": {
+      "policy": "zoew-self-verification"
     }
   }
 }

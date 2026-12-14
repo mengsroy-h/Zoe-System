@@ -464,7 +464,7 @@ async function resolveCookieCredential(netlifyEvent, env, options) {
         }
     }
     if (opened.store && !(readTimeoutMs > 0)) cookieState.storeReason = 'budget';
-    if (!cookieState.mustRevalidate && cookieState.value) {
+    if (cookieState.value && (!cookieState.mustRevalidate || (opened.store && !storeWitness && !cookieState.authRejectedAt))) {
         return currentCookieCredential(opened.store);
     }
     const envCookie = sanitizeEnvCookie(env.ZTO_COOKIE);
@@ -2238,7 +2238,6 @@ async function requestOnce(config, headers, barcode, timeoutMs, session, plan) {
         const response = await require('./zto-palm').ztoFetch(target.href, init, true);
         if (controller.signal.aborted) throw abortError();
         noteUpstreamSetCookie(response);
-        noteCookieRenewal(session, response);
         const contentType = response.headers && response.headers.get
             ? (response.headers.get('content-type') || '')
             : '';
@@ -2277,6 +2276,7 @@ async function requestOnce(config, headers, barcode, timeoutMs, session, plan) {
         }
 
         if (ztoAuthRejected(response, upstream)) return { kind: 'authRejected' };
+        noteCookieRenewal(session, response);
         if (!response.ok || !upstreamSucceeded(upstream)) {
             noteUpstreamReject(response.status, upstream);
             return {

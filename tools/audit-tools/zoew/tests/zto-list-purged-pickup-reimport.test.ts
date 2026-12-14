@@ -1,0 +1,37 @@
+import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
+/**
+ * Guard (list, failed before the fix) — an arrival row whose barcode ZoeW already picked up (key in the day's
+ * `pickedUpBarcodes`) but which is gone from history AND trash (its «យករួច» trash copy was permanently
+ * deleted with ✖️, which also releases the registry key) is classified «🆕 ថ្មី» and imported born
+ * closed ➜ its COD/DOD enter the ledger a second time. The same evidence already stops a signed-only
+ * row (`too-old-purged`, "ការបញ្ចូល = ហានិភ័យលុយបូកស្ទួន"); the arrival-row door does not look at it.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
+import { pickupBarcodeKey } from '../../../../ZoeW/src/domain/pickup';
+import { classifyZtoListRows, ztoListSignedEvidence } from '../../../../ZoeW/src/features/zto-list-sync';
+
+const NOW = Date.UTC(2026, 9, 6, 3, 0, 0);
+beforeEach(() => {
+    resetServerClock();
+    acceptServerClockOffset(NOW - Date.now(), { epochMs: NOW, wallMs: Date.now(), monotonicMs: performance.now() }, false);
+    ztoListSignedEvidence.clear();
+});
+afterEach(() => { resetServerClock(); ztoListSignedEvidence.clear(); });
+
+describe('guard ៖ arrival row of a parcel already picked up whose trash copy was permanently deleted', () => {
+    it('is never offered as 🆕 new (import would count its money twice)', () => {
+        const CODE = 'ZTPICKED0001';
+        const arrivedAt = '2026-10-03 09:00:00';
+        ztoListSignedEvidence.add(pickupBarcodeKey(CODE)); // ZTO signed it (born-closed verdict)
+        const pickup = { [getZoneDateKey(NOW - 2 * 86400000, 0)]: { pickedUpBarcodes: { [pickupBarcodeKey(CODE)]: '0960007345' } } };
+        const groups: any = classifyZtoListRows(
+            [{ barcode: CODE, phone: '0960007345', cod: 5, dod: 1, at: arrivedAt, ztoClosed: null, skip: '' }],
+            [], [], [], { from: '2026-10-03', to: '2026-10-06', returned: [] }, pickup);
+        // control: the same evidence on the signed-only door is honoured
+        const signedOnly: any = classifyZtoListRows([], [], [],
+            [{ barcode: CODE, phone: '0960007345', cod: 5, dod: 1, at: '2026-10-04 10:00:00' }], { from: '2026-10-03', to: '2026-10-06', returned: [] }, pickup);
+        expect(signedOnly.fresh.map((r: any) => r.barcode), 'control: signed-only row with the same pickup key is held').toEqual([]);
+        expect(groups.fresh.map((r: any) => r.barcode), 'arrival row with a pickup key but no history/trash copy').toEqual([]);
+    });
+});

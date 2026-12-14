@@ -467,6 +467,7 @@ async function writeShared(label, data, store, proxyKey, env, condition) {
     const options = { metadata: { at: Date.now() } };
     if (condition && condition.etag) options.onlyIfMatch = condition.etag;
     else if (condition && condition.fresh) options.onlyIfNew = true;
+    else if (condition && 'etag' in condition) return 'failed';
     const out = await settleWithin(() => store.set(SHARED_KEY_PREFIX + label, text, options), SHARED_WRITE_TIMEOUT_MS);
     if (!out.ok) return 'failed';
     if (out.value && out.value.modified === false) return 'conflict';
@@ -666,7 +667,8 @@ function otherBranch(access, site) {
 
 function writeCondition(read) {
     if (!read || !read.ok) return null;
-    return read.entry && !read.entry.missing ? { etag: read.entry.etag } : { fresh: true };
+    if (read.entry && !read.entry.missing) return read.entry.etag ? { etag: read.entry.etag } : null;
+    return { fresh: true };
 }
 
 async function palmLogin(event, credential, proxyKey, keys, deps, env, joining) {
@@ -1020,6 +1022,10 @@ function pageIsPastEnd(page, pages, total, size) {
     return pages !== null && page > pages;
 }
 
+function pageShort(length, page, total, size) {
+    return total !== null && length < Math.max(0, Math.min(size, total - (page - 1) * size));
+}
+
 function signedListBody(page, session, result, keys, deps) {
     const container = result.result;
     if (!container || typeof container !== 'object' || Array.isArray(container)) throw new Error('upstream:json');
@@ -1055,6 +1061,7 @@ function signedListBody(page, session, result, keys, deps) {
     }
     const counted = otherScans + signedScans;
     const pagesKnown = reported !== null && !(list.length && page > reported) && !(reportedTotal !== null && reportedTotal > reported * pageSize);
+    if (pagesKnown && servedSize > 0 && pageShort(list.length, page, reportedTotal, pageSize)) throw invalidPalmResponse('list-5-truncated');
     const readOn = list.length >= pageSize || (reportedTotal !== null && reportedTotal > (page - 1) * pageSize + list.length);
     const body = {
         success: true, list: true, enabled: true, kind: 'signed', page,
@@ -1101,6 +1108,7 @@ function candidatePage(upstream, page, requestedSize, kind) {
     if (reported === 0 && list.length) throw invalidPalmResponse('list-' + kind + '-pages');
     if (!list.length && total !== null && !pageIsPastEnd(page, reported, total, pageSize)) throw invalidPalmResponse('list-' + kind + '-count');
     const known = reported !== null && !(list.length && page > reported) && !(total !== null && total > reported * pageSize);
+    if (known && servedSize > 0 && pageShort(list.length, page, total, pageSize)) throw invalidPalmResponse('list-' + kind + '-truncated');
     const readOn = list.length >= pageSize || (total !== null && total > (page - 1) * pageSize + list.length);
     return { list, pages: known ? reported : (readOn ? page + 1 : (list.length ? page : page - 1)), unknown: !known && readOn };
 }

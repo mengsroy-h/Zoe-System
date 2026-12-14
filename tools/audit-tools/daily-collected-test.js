@@ -486,7 +486,7 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
         'CLEANUP_STAGE_SLOT', 'CLEANUP_STAGE_MOVED', 'CLEANUP_STAGE_LEDGER', 'CLEANUP_STAGE_FLIP', 'CLEANUP_STAGE_UNDO',
         'RESTORE_CLAIM_LEASE_MS', 'RESTORE_SHOP_MODE_UNSYNCED_TEXT', 'RESTORE_POLICY_UNSET_TEXT', 'RESTORE_ZTO_NEEDS_LOOKUP_TEXT', 'RESTORE_ZTO_UNCONFIRMED_TEXT', 'DB_OP_TIMEOUT_MS', 'TRASH_WRITE_SLOW_NOTICE_MS', 'DAILY_COLLECTED_KEEP_DAYS',
         'ABANDON_AGE_MS', 'TWO_HOURS_MS', 'TRASH_RETENTION_MS', 'RETURNED_TRASH_RETENTION_MS', 'LEDGER_OP_RING_MAX', 'ZTO_TRASH_MODE_ACTIVE_MS', 'TRASH_FINAL_CONFIRM_NOTE', 'RESTORE_IN_PROGRESS_CLOSE_TEXT', 'COLLECTED_SETTLE_HOLD_MS', 'TRASH_REASON_META',
-        'PICKUP_KEY_ADD_MAX', 'pickupAddClock', 'pickupKeyLastAdd', 'monthlyQueues', 'livePriceTokens', 'priceOperationSeen', 'PRICE_HISTORY_ROOT', 'PRICE_LIVE_LOCK_PREFIX']) {
+        'PICKUP_KEY_ADD_MAX', 'pickupAddClock', 'pickupKeyLastAdd', 'monthlyQueues', 'livePriceTokens', 'priceOperationSeen', 'PRICE_HISTORY_ROOT', 'PRICE_LIVE_LOCK_PREFIX', 'SCAN_MONEY_MAX']) {
         const declaration = operationDeclarations.filter(node => node.type === 'VariableDeclaration').flatMap(node => node.declarations).find(node => node.id.name === name);
         if (declaration && !protocolRuntime.names.has(name)) box[name] = vm.runInContext("(" + SRC.slice(declaration.init.start, declaration.init.end) + ")", box);
     }

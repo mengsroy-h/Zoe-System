@@ -18,6 +18,15 @@ import * as pickup from '../../../../ZoeW/src/domain/pickup';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 
+const clockLab = vi.hoisted(() => ({ widenMs: 0 }));
+vi.mock('../../../../ZoeW/src/core/clock', async (load) => {
+    const actual = await load<any>();
+    return { ...actual, getServerClockBounds: () => {
+        const bounds = actual.getServerClockBounds();
+        return bounds && clockLab.widenMs ? { lowerMs: bounds.lowerMs - clockLab.widenMs, upperMs: bounds.upperMs + clockLab.widenMs } : bounds;
+    } };
+});
+
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';
 const PICKUP = 'zoew_daily_pickup_cod_dod';
@@ -135,6 +144,7 @@ const pickupCount = () => (getAt(PICKUP + '/' + DAY) || {}).packagesPickedUp;
 const trashItems = () => Object.entries(getAt(TRASH) || {}).map(([id, item]: [string, any]) => ({ ...item, id }));
 
 beforeEach(() => {
+    clockLab.widenMs = 0;
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
     lab.store = {};
@@ -494,4 +504,94 @@ it('A679 review ៖ the device clock jumps past the bound while the server clock
     await resumeNow();
     expect(pickup.readPickupJournal().map((e: any) => e.hold), 'នាឡិកាឧបករណ៍ទេ នាឡិកា Server ➜ នៅរង់ចាំ').toEqual(['recovery-pending']);
     expect(dataReports(capture)).toEqual([]);
+});
+
+// Second review of A679 ៖ each part of the bound is pinned. The report is sent once even when the entry outlives the bound (its day write
+// refused) · the bound is read on the lower clock bound · the stamp is taken when the entry is created (an untrusted clock at the first
+// resume never restarts it) · a stamp ahead of the server clock is taken again from now (never held forever, never expired at once).
+const BOUND = pickup.PICKUP_KEY_INFLIGHT_HOLD_MS;
+const MIN = 60 * 1000;
+async function reopenWithTrashNeverLanding() {
+    const landTrash = await reopenDuringDelete({ refuseRollback: true });
+    landTrash();
+    setAt(TRASH + '/' + ID, null);
+    const [entry] = pickup.readPickupJournal();
+    expect(entry && entry.serverAt, 'លក្ខខណ្ឌមុន ៖ journal មានត្រា Server').toBeTypeOf('number');
+    return entry;
+}
+const journalHolds = () => pickup.readPickupJournal().map((e: any) => e.hold);
+
+it('A679 review ៖ past the bound the day write is refused ➜ the entry stays and the in-flight report is sent once across resumes', async () => {
+    await reopenWithTrashNeverLanding();
+    const capture = captureSpy();
+    vi.setSystemTime(new Date(NOW + BOUND + MIN));
+    const adapter: any = firebaseState.fb;
+    const runTransaction = adapter.runTransaction;
+    let refused = 0;
+    adapter.runTransaction = async (ref: any, updater: any) => {
+        if (ref.path !== PICKUP + '/' + DAY) return runTransaction(ref, updater);
+        refused++;
+        return { committed: false, snapshot: snap(ref, getAt(ref.path)) };
+    };
+    await resumeNow();
+    expect(refused, 'លក្ខខណ្ឌមុន ៖ ការសរសេរថ្ងៃត្រូវបដិសេធ').toBeGreaterThan(0);
+    expect(pickup.readPickupJournal().map((e: any) => e.inFlightExpired), 'entry នៅ ហើយកត់ថារាយការណ៍រួច').toEqual([true]);
+    expect(dataReports(capture).length).toBe(1);
+    const before = refused;
+    await resumeNow();
+    expect(refused, 'លក្ខខណ្ឌមុន ៖ resume ទីពីរបានដល់ការសរសេរម្តងទៀត').toBeGreaterThan(before);
+    expect(pickup.readPickupJournal().length).toBe(1);
+    expect(dataReports(capture).length, 'មិនរាយការណ៍ម្តងទៀតពេល entry នៅ').toBe(1);
+    adapter.runTransaction = runTransaction;
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(dataReports(capture).length).toBe(1);
+});
+
+it('A679 review ៖ the bound is read on the lower server clock bound ➜ past it on the upper bound only, the entry keeps holding', async () => {
+    await reopenWithTrashNeverLanding();
+    const capture = captureSpy();
+    clockLab.widenMs = 5 * MIN;
+    vi.setSystemTime(new Date(NOW + BOUND + MIN));
+    await resumeNow();
+    expect(journalHolds(), 'ហួសតែលើព្រំខាងលើ ➜ នៅរង់ចាំ').toEqual(['recovery-pending']);
+    expect(dataReports(capture)).toEqual([]);
+    vi.setSystemTime(new Date(NOW + BOUND + 2 * clockLab.widenMs + MIN));
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'ហួសលើព្រំខាងក្រោម ➜ ចប់').toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(dataReports(capture).length).toBe(1);
+});
+
+it('A679 review ៖ the bound counts from the entry creation ➜ an untrusted clock at the first resume never restarts it', async () => {
+    const entry = await reopenWithTrashNeverLanding();
+    expect(entry.serverAt, 'ត្រាពេលបង្កើត entry').toBe(NOW);
+    const capture = captureSpy();
+    firebaseState.serverClockTrusted = false;
+    vi.setSystemTime(new Date(NOW + 10 * MIN));
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'នាឡិកាមិនទុកចិត្ត ➜ នៅរង់ចាំ').toBe(1);
+    expect(pickup.readPickupJournal()[0].serverAt, 'នាឡិកាមិនទុកចិត្តមិនប្តូរត្រា').toBe(NOW);
+    firebaseState.serverClockTrusted = true;
+    vi.setSystemTime(new Date(NOW + BOUND + MIN));
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'ហួសរយៈពេលគិតពីការបង្កើត ➜ ចប់').toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(dataReports(capture).length).toBe(1);
+});
+
+it('A679 review ៖ a stamp ahead of the server clock is taken again from now ➜ held, then retires past the bound from the new stamp', async () => {
+    const entry = await reopenWithTrashNeverLanding();
+    const capture = captureSpy();
+    expect(pickup.patchPickupJournalEntry(entry.id, { serverAt: NOW + H }), 'លក្ខខណ្ឌមុន ៖ ត្រានៅអនាគត').toBe(true);
+    await resumeNow();
+    expect(journalHolds(), 'ត្រាអនាគត ➜ នៅរង់ចាំ មិនចប់ភ្លាម').toEqual(['recovery-pending']);
+    expect(pickup.readPickupJournal()[0].serverAt, 'ត្រាថ្មីពីពេលនេះ').toBe(NOW);
+    expect(dataReports(capture)).toEqual([]);
+    vi.setSystemTime(new Date(NOW + BOUND + MIN));
+    await resumeNow();
+    expect(pickup.readPickupJournal(), 'ហួសរយៈពេលគិតពីត្រាថ្មី ➜ ចប់').toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(dataReports(capture).length).toBe(1);
 });

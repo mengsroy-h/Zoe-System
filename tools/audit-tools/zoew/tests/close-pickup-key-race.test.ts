@@ -423,3 +423,53 @@ it('A679 review ៖ whole-row close · an excluded key is reverted beside the re
     expect(pickupCount()).toBe(2);
     expect((getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones).toEqual({ [PHONE]: 2 });
 });
+
+// Review of A679 (Supabase reordering) ៖ the revert of an excluded key also waits for the caller's original optimistic write, not only
+// for the re-write. When the optimistic write lands after the re-write, a revert that read its fence before it was refused
+// (`version-conflict`) and the journal stayed held for recovery.
+it('A679 review ៖ whole-row close · the original optimistic write lands after the re-write ➜ the excluded key revert is not refused', async () => {
+    seedItem('c5', ['ZZT0001', 'ZZT0002'], []);
+    const row = getAt(HISTORY + '/c5');
+    delete row.barcodes[1].createdAt;
+    setAt(HISTORY + '/c5', row);
+    loadViewsFromServer();
+    row.barcodes[0].isClosed = true;
+    row.barcodes[0].closedAt = NOW - H;
+    setAt(HISTORY + '/c5', row);
+    setAt(MIRROR + '/' + getZoneDateKey(NOW - H, 0) + '/' + key('ZZT0001'), { c: 4, d: 1 });
+    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 1, pickedUpPhones: { [PHONE]: 1 }, pickedUpBarcodes: { [key('ZZT0001')]: PHONE }, pickupRevision: 1, pickupResetEpoch: 0 });
+    let releaseOptimistic!: () => void;
+    const optimisticGate = new Promise<void>((resolve) => { releaseOptimistic = resolve; });
+    let optimisticLanded!: () => void;
+    const optimisticApplied = new Promise<void>((resolve) => { optimisticLanded = resolve; });
+    const order: number[] = [];
+    let seen = 0;
+    lab.txGate = (path: string) => {
+        if (path !== PICKUP + '/' + DAY) return null;
+        seen++;
+        if (seen === 1) return optimisticGate;
+        if (seen === 3) { releaseOptimistic(); return optimisticApplied; }
+        return null;
+    };
+    const adapter: any = firebaseState.fb;
+    const runTransaction = adapter.runTransaction;
+    adapter.runTransaction = async (ref: any, updater: any) => {
+        const nth = ref.path === PICKUP + '/' + DAY ? seen + 1 : 0;
+        const result = await runTransaction(ref, updater);
+        if (nth) order.push(result.committed ? nth : -nth);
+        if (nth === 1) optimisticLanded();
+        if (nth === 2) setTimeout(releaseOptimistic, 50);
+        return result;
+    };
+    await toggleCloseStatus('c5');
+    await sleep(120);
+    adapter.runTransaction = runTransaction;
+    lab.txGate = null;
+    expect(serverBarcode('c5', 'ZZT0002')?.isClosed, 'លក្ខខណ្ឌមុន ៖ ការបិទ commit').toBe(true);
+    expect(order.slice(0, 2), 'លក្ខខណ្ឌមុន ៖ ការសរសេរ optimistic ចុះក្រោយការសរសេរឡើងវិញ').toEqual([2, 1]);
+    expect(order.every((n) => n > 0), 'គ្មានការសរសេរ «យករួច» ណាត្រូវបដិសេធ ' + JSON.stringify(order)).toBe(true);
+    expect(pickup.readPickupJournal().map((e: any) => e.hold || e.stage), 'journal ទទេក្រោយផ្លូវផ្ទាល់ (មុន recovery)').toEqual([]);
+    expect(pickupKeys()).toEqual([key('ZZT0001'), key('ZZT0002')].sort());
+    expect(pickupCount()).toBe(2);
+    expect((getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones).toEqual({ [PHONE]: 2 });
+});

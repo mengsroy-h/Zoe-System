@@ -743,7 +743,7 @@ pickedUpPhones   = count per value        ← derived mirror
   trash copy) ⛔ never retire it without that key while its journal entry is younger than `PICKUP_KEY_INFLIGHT_HOLD_MS` on the trusted server
   clock (`serverAt`, stamped at creation, re-stamped when missing or ahead; untrusted clock ➜ keep holding); past it the entry retires from truth
   without re-adding the missing key, with one Sentry `zone: 'data'` (`inFlightExpired`) ⛔ never re-add a key after the bound (a Remove, Reset or
-  purge may have cleared it). A whole-row close's revert of an excluded key passes its re-write as `commit` (`reapplyPickupMarks()`), so it waits for it too. Reset governs
+  purge may have cleared it). A close/reopen's revert of an excluded key passes its original optimistic write and its re-write as `commit` (`reapplyPickupMarks()`), so it waits for both. Reset governs
   counts, not desired history: an exact plan may finish history using its captured timestamp after Reset, but cannot re-add
   older pickup keys. Preserve ambiguous combined history/pickup evidence across Reset instead of deleting it as count-only cancellation.
 - «យករួច» follows money (owner decision): a closed copy in trash that deducted money (`remove` · `returned`: `trashReasonDeducted()`) and a

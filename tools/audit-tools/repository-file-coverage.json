@@ -2530,6 +2530,18 @@
     "tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/restore-cycle-money.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-modal-bad-input.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3458,6 +3470,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-ledger-replay-companion.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-companion-ring-evicted.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-live-op-retention.test.ts": {
@@ -5805,6 +5820,9 @@
       "policy": "zoew-app"
     },
     "tools/audit-tools/zoew/tests/supabase-pickup-cleanup.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/revenue-rules-parity.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts": {

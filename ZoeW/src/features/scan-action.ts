@@ -1,4 +1,4 @@
-import { fieldValue, focusField, setFieldValue } from '../app/refs';
+import { fieldHasBadInput, fieldValue, focusField, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, firebaseState, scanState, uiState } from '../core/state';
 import { getServerNow } from '../core/clock';
@@ -193,6 +193,13 @@ export async function confirmPhone(isSkip = false) {
     let phone = isSkip ? "គ្មានលេខ" : normalizeStoredPhone(fieldValue('modalPhoneInput'));
     let rawLocker = fieldValue('modalLockerInput').trim();
     let locker = rawLocker;
+    const badField = fieldHasBadInput('modalCodInput') ? 'modalCodInput' : (fieldHasBadInput('modalDodInput') ? 'modalDodInput' : null);
+    if (badField) {
+        const label = badField === 'modalCodInput' ? 'COD' : 'DOD';
+        showToast(`⚠️ ${label} មិនមែនជាលេខត្រឹមត្រូវទេ។ មិនបានរក្សាទុកទេ ៖ សូមកែ ${label} ហើយចុច «យល់ព្រម» ម្ដងទៀត។`);
+        focusField(badField);
+        return;
+    }
     let cod = Math.round((parseFloat(fieldValue('modalCodInput')) || 0) * 100) / 100;
     let dod = Math.round((parseFloat(fieldValue('modalDodInput')) || 0) * 100) / 100;
 

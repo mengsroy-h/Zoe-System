@@ -984,6 +984,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             return undo;
         }
         if (held !== 'holds') return null;
+        if (witnessed !== 'not-applied' && typeof ledgerRules.superseded === 'function'
+            && ledgerRules.superseded(exportVal(cloneCanonical(serverValueAt(op.p))), exportVal(cloneCanonical(op.x === undefined ? null : op.x)), intent)) return 'hold';
         const apply = { ...intent };
         delete apply.companion;
         return apply;
@@ -1141,7 +1143,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     if (!current()) return;
                     if (topic !== 'zoe:' + serverTenant) { recoveryBlocked++; continue; }
                     const decided = companionDecision(row);
-                    if (decided) {
+                    if (decided === 'hold') recoveryBlocked++;
+                    else if (decided) {
                         followUps.push({ intent: decided, opId: row.opId });
                         companionRecoveries.set(row.opId, current);
                     } else writeJournal.remove(scope, topic, row.opId);

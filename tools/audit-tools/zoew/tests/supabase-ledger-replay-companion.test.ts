@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
  *    (`holds` ➜ transaction ថ្មីពី intent (idempotent តាម token) · `prior` + ចុះរួច ➜ ដកវិញ · ផ្សេង ➜ ទម្លាក់)។
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ledgerCompanionCopyState, ledgerCompanionState, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate, ledgerJournalWitness, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
+import { LEDGER_COMPANION_RULES, ledgerCompanionCopyState, ledgerCompanionState, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate, ledgerJournalWitness, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
 import { SbNetworkError, SbRpcError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
 
 const DAY = '2026-10-14';
@@ -63,7 +63,7 @@ const makeJournal = () => {
 async function open(server: ReturnType<typeof fakeServer>, journal: any, waitForListener = true) {
     const db = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
         { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal,
-            ledgerCompanion: { state: ledgerCompanionState, copy: ledgerCompanionCopyState, witness: ledgerJournalWitness, update: ledgerJournalUpdate } });
+            ledgerCompanion: LEDGER_COMPANION_RULES });
     db.setTenantTopic('zoe:t1');
     db.setAuthed(true, 'scope');
     let fired = false;
@@ -168,7 +168,7 @@ it.each(['apply', 'undo'] as const)('បិទ session ក្រោយសម្�
     const interrupted = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {},
         onWriteRecovery: () => { stopped = true; interrupted.close('reload'); } },
     { retryStepsMs: [5], pollFallbackMs: 600000, writeJournal: journal,
-        ledgerCompanion: { state: ledgerCompanionState, copy: ledgerCompanionCopyState, witness: ledgerJournalWitness, update: ledgerJournalUpdate } });
+        ledgerCompanion: LEDGER_COMPANION_RULES });
     interrupted.setTenantTopic('zoe:t1'); interrupted.setAuthed(true, 'scope');
     for (let i = 0; i < 100 && !stopped; i++) await wait(5);
     interrupted.close('test');

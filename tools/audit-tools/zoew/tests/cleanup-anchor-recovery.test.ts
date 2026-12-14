@@ -151,18 +151,20 @@ describe('Firebase ៖ anchor ដែល App បិទកណ្តាលផ្ល
     for (const order of ['queuedAt', 'anchor-after'] as const) {
         it(`A658 (reviewer) ៖ ការសរសេរ ledger ថ្ងៃដដែលគណនាលើ anchor កំពុងរង់ចាំ ➜ App បិទ ➜ បើកវិញ ទាំងពីរ replay តាមលំដាប់ (${order})`, async () => {
             const w = world(TOKENLESS, RINGED);
+            let anchorOp = '';
             const { journaled } = await anchorThenCrash(w, true, true, async (run) => {
+                anchorOp = run.sent.find((s: any) => s.path === DAY_PATH).op;
                 commitDailyRevenueDelta(DAY, 5, 0, 1, null, true);
-                await vi.waitFor(() => expect(run.sent.some((s: any) => s.path === DAY_PATH && !String(s.op).startsWith('op_a'))).toBe(true));
+                await vi.waitFor(() => expect(run.sent.some((s: any) => s.path === DAY_PATH && s.op !== anchorOp)).toBe(true));
                 for (let i = 0; i < 60; i++) await Promise.resolve();
                 const intent = journalRows().find(r => r.row.intent);
-                expect(intent?.row.ops[0].x.op, 'W គណនាលើ state ក្នុងម៉ាស៊ីនដែលមាន anchor').toMatch(/^op_a/);
+                expect(intent?.row.ops[0].x.op, 'W គណនាលើ state ក្នុងម៉ាស៊ីនដែលមាន anchor').toBe(anchorOp);
                 if (order === 'anchor-after') localStorage.setItem(intent!.key, JSON.stringify({ ...intent!.row, queuedAt: 0 }));
             });
             expect(journaled).toBe(2);
             const out = await reopen(w, true);
             const ring = Object.keys(w.server.daily.ops || {});
-            expect({ ...out, cod: w.server.daily.codDollar, count: w.server.daily.totalCount, ring: ring.length, anchored: ring.some(t => t.startsWith('op_a')) })
+            expect({ ...out, cod: w.server.daily.codDollar, count: w.server.daily.totalCount, ring: ring.length, anchored: ring.includes(anchorOp) })
                 .toEqual({ later: 'sent', blocked: 0, journalRows: 0, cod: 29, count: 2, ring: 2, anchored: true });
         }, 30000);
     }

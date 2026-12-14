@@ -439,8 +439,8 @@ export function beginPickupIntent(scanDateStr, keys, itemId?, ownership?) {
     if (safeStoreGet(appLocalStore, PICKUP_JOURNAL_V2_PREFIX + id) !== null) return null;
     const entry: any = { id, protocol: ownership?.kind === 'restore' ? 3 : 2, ...(ownership?.kind === 'restore' ? { kind: 'restore' } : {}), stage: 'prepared', owner: pickupPageOwner, locked: ownership?.locked === true, scope, uid, date: scanDateStr, keys: list, at: Date.now() };
     if (pickupJournalItemId(itemId)) entry.item = itemId;
-    const bounds = entry.protocol === 2 ? getServerClockBounds() : null;
-    if (bounds) entry.serverAt = Math.ceil(bounds.upperMs);
+    const serverAt = entry.protocol === 2 ? pickupServerStampNow() : 0;
+    if (pickupServerStampValid(serverAt)) entry.serverAt = serverAt;
     if (entry.protocol === 3 && !pickupRestoreEntryValid(entry)) return null;
     if (!writePickupJournal([entry])) return null;
     pickupIntentsLive.add(id);
@@ -1190,10 +1190,19 @@ function pickupKeyInFlight(entry, truth, presentKeys) {
 
 export const PICKUP_KEY_INFLIGHT_HOLD_MS = 30 * 60 * 1000;
 
+export function pickupServerStampValid(value) {
+    return Number.isSafeInteger(value) && value > 0;
+}
+
+function pickupServerStampNow() {
+    const bounds = getServerClockBounds();
+    return bounds ? Math.ceil(bounds.upperMs) : 0;
+}
+
 function pickupInFlightHoldExpired(entry) {
     const bounds = getServerClockBounds();
     if (!bounds) return false;
-    if (!Number.isSafeInteger(entry.serverAt) || entry.serverAt <= 0 || entry.serverAt > bounds.upperMs) {
+    if (!pickupServerStampValid(entry.serverAt) || entry.serverAt > bounds.upperMs) {
         patchPickupJournalEntry(entry.id, { serverAt: Math.ceil(bounds.upperMs) });
         return false;
     }

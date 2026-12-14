@@ -212,6 +212,7 @@ function makeCtx(opts) {
         showToast: (m) => toasts.push(m),
         refreshCurrentHistoryView: () => { sandbox.__refreshed = (sandbox.__refreshed || 0) + 1; },
         getServerNow: () => NOW,
+        getServerClockBounds: () => ({ estimateMs: NOW, lowerMs: NOW, upperMs: NOW }),
         db: opts.db === undefined ? { app: { options: config } } : opts.db,
         dbRefDailyPickup: opts.dbRefDailyPickup === undefined ? {} : opts.dbRefDailyPickup,
         fb: opts.fb === undefined ? {

@@ -122,3 +122,26 @@ it('PostgreSQL ពិត ៖ rules ត្រូវជំនួសក្នុង
         expect(await flatOk(), 'តម្លៃ GUC ដែលសញ្ញាមិនត្រូវ ➜ មិនប្រើ').toBe(true);
     } finally { await c.query('rollback'); }
 });
+
+it('PostgreSQL ពិត ៖ savepoint ៖ rollback to ➜ GUC ត្រឡប់ទៅស្នាមមុន (=t ត្រឹមត្រូវ) · release ➜ drift នៅ false', async () => {
+    await c.query('begin');
+    try {
+        expect(await flatOk()).toBe(true);
+        const first = await cached();
+        await c.query('savepoint drift_a');
+        await replaceRules("private.zoe_rules() || '{\"zz_drift\":1}'::jsonb");
+        expect(await flatOk()).toBe(false);
+        await c.query('rollback to savepoint drift_a');
+        expect(await direct()).toBe(true);
+        expect(await cached(), 'rollback to savepoint ➜ GUC ត្រឡប់មកស្នាមមុន').toBe(first);
+        expect(await flatOk()).toBe(true);
+        await c.query('savepoint drift_b');
+        await replaceRules("private.zoe_rules() || '{\"zz_drift\":1}'::jsonb");
+        expect(await flatOk()).toBe(false);
+        await c.query('release savepoint drift_b');
+        expect(await direct()).toBe(false);
+        expect(await flatOk(), 'release ➜ rules ថ្មីនៅ ➜ false').toBe(false);
+    } finally { await c.query('rollback'); }
+    expect(await direct()).toBe(true);
+    expect(await flatOk()).toBe(true);
+});

@@ -270,6 +270,36 @@ it.each([R, D, M] as const)('[speed-scan] finalize អាន %s បរាជ័�
     expect(evidence()).toEqual([]);
 });
 
+it('[speed-scan] finalize អានខែបរាជ័យតែម្ដង (អានឡើងវិញបាន) ➜ នៅតែ HOLD មិនប្រើខែទទេ ➜ recovery commit ម្ដង', async () => {
+    makeNative();
+    let armed = false;
+    let failed = 0;
+    failRead = path => {
+        if (!armed || !path.startsWith(M + '/')) return false;
+        armed = false;
+        failed++;
+        return true;
+    };
+    const fetchBefore = globalThis.fetch;
+    let staged = false;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+        const path = decodeURIComponent(new URL(String(args[0])).pathname).replace(/^\//, '').replace(/\.json$/, '');
+        if (!staged && path.startsWith(H + '/') && get(path)?.scanPending) { staged = true; armed = true; }
+        return fetchBefore(...args);
+    });
+    expect(await addOrUpdateEntry(CODE, '012345678', 5, 0, 'A', NOW, 0)).not.toBe(true);
+    expect(staged).toBe(true);
+    expect(failed).toBe(1);
+    expect(operation().phase, 'ការអានខែបរាជ័យ ➜ បោះកំហុស ➜ HOLD មិនមែនរៀបចំខែថ្មីហើយ commit').toBe('prepared');
+    expect(money()).toEqual([[10, 0, 1], [10, 0, 1]]);
+    expect(evidence()).toHaveLength(1);
+    vi.stubGlobal('fetch', fetchBefore);
+    await resumePendingScanOperations(); await flush();
+    expect(operation().phase).toBe('committed');
+    expect(money()).toEqual([[15, 0, 2], [15, 0, 2]]);
+    expect(evidence()).toEqual([]);
+});
+
 it('[speed-scan] operation ក្លាយជា committed (ផ្លូវផ្សេង) មុន finalize ហើយអាន registry បរាជ័យ ➜ បញ្ចប់ដោយ receipt មិនបូកម្ដងទៀត', async () => {
     await crashAfterStage();
     churnMonthRing(12);

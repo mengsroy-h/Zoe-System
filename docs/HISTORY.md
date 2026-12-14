@@ -106,6 +106,16 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.267] — 2026-12-14 · ⚡ ការស្កេនរក្សាទុកលឿនជាងមុន ៖ Firebase រង់ចាំ server តិចជាងមុន (A665) · Supabase ពិនិត្យ rules លឿនជាងមុន (A666)
+
+**ZoeW** (`zoew-v530` ➜ `zoew-v531`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ធ្វើលើ PR 466 (2.50.266 · Audit លុយ/ledger) តាមការជ្រើសរបស់ម្ចាស់ ៖ merge 466 មុន ហើយ 467 បន្ទាប់។ គ្មាន Function · គ្មាន rules Firebase · **SQL ៖ migration ១ `20261214070000_zoe_rules_hash_once.sql` (A666)** · ឯកសារជាប់សោ (app.css · forbidden-zone LOCK · ZTO LOCK) មិនប៉ះ · Android native មិនប្រែ។ សំណើម្ចាស់ ៖ «វាស់ល្បឿន read write sync ជាមួយ ZTO និង Backend ទាំងពីរ … បង្កើនល្បឿន តែកុំអោយប៉ះពាល់ដល់អ្វីផ្សេង»។
+- **`src/services/scan-operation.ts`** (A665)៖ ជំហានបញ្ចប់ការស្កេន (`finalizeScanOperation()`) អាន op ព្រមគ្នាជាមួយជួរ · registry · ledger ខែ និងថ្ងៃ (មុននេះអាន op មុន ទើបអានផ្សេង) · ជំហានរក្សាទុកផ្ញើជួរដែលទើបអានពី server (copy) ឲ្យជំហានបញ្ចប់ ➜ មិនអានជួរដដែលម្តងទៀត · recovery ក្រោយបើក App ក៏ផ្ញើជួររបស់វាដូចគ្នា។ ការអានដែលបរាជ័យ ➜ HOLD ដូចមុន · op `committed` រួច ➜ បញ្ចប់តាមបង្កាន់ដៃដូចមុន។
+- **`supabase/migrations/20261214070000_zoe_rules_hash_once.sql`** (A666)៖ `private.zoe_rules_flat_ok_v1()` គណនា `sha256(zoe_rules())` តែម្តងក្នុង transaction មួយ (ចាំក្នុង GUC ក្នុង transaction ដែលភ្ជាប់នឹងស្នាម `oid@ctid@xmin` របស់ `zoe_rules` និង `zoe_rules_orig_hash_v1`) · `private.zoe_check_location()` ចម្លងពី `20261122210000` ប្តូរតែមួយបន្ទាត់ទៅប្រើ helper នេះ។ rules ប្តូរក្នុង transaction ដដែល ➜ ស្នាមប្តូរ ➜ គណនាថ្មី · transaction ថ្មី ➜ គណនាថ្មី។ Rules មិនប្តូរ។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ហាង Firebase ៖ ការស្កេនមួយកញ្ចប់រង់ចាំ server ជាប់គ្នា ១៧ ➜ ១៦ ជុំ ហើយអានជួរស្កេនពី server ១ ដងជំនួស ២ (recovery ក៏ ២ ➜ ១)។ ហាង Supabase (Postgres 17 ក្នុងម៉ាស៊ីន) ៖ ស្កេន ១ កញ្ចប់ ហាងទទេ 69 ➜ 59.5 ms · ហាងមាន ៣០០០ ស្កេន 81 ➜ 63.6 ms · ក្រុម ៨ 80 ➜ 62.7 ms ក្នុងមួយកញ្ចប់ · CAS និង pull ដូចមុន។ លុយ ៖ ច្បាប់ និងលទ្ធផលដូចមុន ១០០%។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/scan-round-trips.test.ts` (ថ្មី ៧ ករណី ៖ ជម្រៅជុំ server · ការអានជួរ · ការអានបរាជ័យ R/D/M ➜ HOLD ហើយ recovery commit ម្តង · ការអានខែបរាជ័យតែម្តង ➜ HOLD · op committed ដោយផ្លូវផ្សេង) ៖ `main` `2454628` FAIL ២ · ក្រោយកែ 7/7 · `tools/audit-tools/zoew/tests/supabase-rules-hash-once.pg.test.ts` (ថ្មី ៤ ករណី · savepoint រួមផង) ៖ គ្មាន migration FAIL ៤ · ក្រោយ 4/4។ សកម្មភាពដោយដៃ ៖ គ្មាន (Supabase ដាក់ migration ពេល merge · Firebase គ្មាន rules ត្រូវ Publish)។
+
 ### ZoeW [2.50.266] — 2026-12-14 · 💵 COD/DOD ខុសទម្រង់ ឬធំខុសធម្មតា មិនរក្សាទុក (A660 · A661) · 🧾 recovery ledger Supabase មិនបូកស្ទួន (A662) · 🗑️ journal សម្អាតដែលធុងសំរាមត្រូវស្តារ ចូលនិវត្តន៍ (A663) · 💾 journal Supabase សរសេរមិនចូល មិនបូកស្ទួន (A664)
 
 **ZoeW** (`zoew-v529` ➜ `zoew-v530`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (app.css · forbidden-zone LOCK · ZTO LOCK) មិនប៉ះ · Android native មិនប្រែ។
@@ -2689,6 +2699,19 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ វាស់ល្បឿន read · write · sync ជាមួយ ZTO និង Backend ទាំងពីរ ➜ ស្កេន Firebase (A665) · rules Supabase (A666) · ការបង្កើនល្បឿនដែលមិនធ្វើ
+
+- **សំណើ**៖ «វាស់ល្បឿននៃការ read write sync ជាមួយ ZTO និង Backend ទាំងពីរ … អាចបង្កើនល្បឿនអោយលឿនបំផុតដល់កម្រិតណា តែកុំអោយការបង្កើនល្បឿនប៉ះពាល់ដល់អ្វីផ្សេង» · ម្ចាស់ជ្រើស «ធ្វើក្រុម ក និង ខ» (ខ = ឯកសារ ZTO LOCK) · «ផ្ទៀងផ្ទាត់ម្តងហើយម្តងទៀតរហូតដល់លែងមានចន្លោះឬកំហុស ទើបខ្ញុំយល់ព្រម merge»។
+- **ការវាស់ (`main` `2454628`)**៖ Supabase (Postgres 17 ក្នុងម៉ាស៊ីន · migration ទាំងអស់ · គ្មានបណ្តាញ) ៖ `zoe_scan_commit_v2` ១ កញ្ចប់ 69 ms (ហាងទទេ) · 81 ms (៣០០០ ស្កេន) · ៨ កញ្ចប់ 641 ms · `zoe_write_v2` CAS 6.3 ms · `zoe_pull_delta` 3.3 ms · pull ពេញ ៣០០០ ស្កេន 305 ms។ ស្កេនមួយកញ្ចប់ហៅ `zoe_check_location` ~១៦ ដង ហើយរាល់ដងគណនា `sha256(zoe_rules()::text)` (~1 ms)។ Firebase (រាប់ពីកូដ ហើយវាស់ដោយ guard) ៖ ស្កេនមួយកញ្ចប់ ១៧ ជុំ server ជាប់គ្នា · ជួរស្កេនត្រូវអាន ២ ដង។ ZTO ៖ មិនវាស់ផ្ទាល់ (គ្មានការហៅ ZTO ពិតពីម៉ាស៊ីននេះ)។
+- **A665 · ស្កេន Firebase អានជួរស្ទួន និងអាន op មុនការអានផ្សេង**៖ `finalizeScanOperation()` អាន op ហើយទើបអានជួរ · registry · ខែ · ថ្ងៃ ហើយជួរដែល `saveScanOperation()` ទើបអានឡើងវិញ ត្រូវអានម្តងទៀត។ ការកែ ៖ អាន op ព្រមគ្នាជាមួយ ៤ ទៀត (ការអានផ្សេងដែលបរាជ័យ រង់ចាំរហូតពិនិត្យ op រួច ➜ op `committed` ➜ `finishCommittedScan` · ផ្សេងពីនោះ ➜ បោះកំហុស ➜ HOLD ដូចមុន) · save និង recovery ផ្ញើជួរដែលអានរួច (copy JSON)។ **ការបង្កើនល្បឿនដែលបោះបង់** ៖ រំលងការអាន op មុនសរសេរ admitted ក្នុង claim ➜ ការអាន REST មានពេលកំណត់ តែ `sdk.update` គ្មាន ➜ offline/យឺត claim នឹងរង់ចាំ ហើយដាក់ការសរសេរ admitted ក្នុងជួរ ជំនួសការបរាជ័យភ្លាម ➜ មិនធ្វើ។ អ្នកយាម `scan-round-trips.test.ts` ៧ ករណី ៖ `main` FAIL ២ (ជម្រៅ 17 > 16 · ជួរអាន ២ ដង) · ក្រោយកែ 7/7 · `scan-finalize-month-ring` ដដែល។ ការពិនិត្យឯករាជ្យ (subagent អានតែប៉ុណ្ណោះ) ៖ ជួរដែលផ្ញើចូល finalize ស្មើការអានលើកទី ២ ចាស់គ្រប់ផ្លូវ ព្រោះ rules `$itemId/.write` ហាមប្តូរជួរពេលមាន `scanPending` · mutation ដក `if (failed) throw` រួចពីតេស្ត ៦ ចាស់ ➜ បន្ថែមករណី «ការអានខែបរាជ័យតែម្តង» (mutation ➜ FAIL ១)។
+- **A666 · Supabase គណនា hash rules ~១៦ ដងក្នុងស្កេនមួយកញ្ចប់**៖ migration `20261214070000_zoe_rules_hash_once.sql` ៖ `private.zoe_rules_flat_ok_v1()` ចាំលទ្ធផលក្នុង GUC `zoe.rules_flat_ok_v1` (transaction-local) ជាមួយស្នាម `oid@ctid@xmin` នៃ `zoe_rules` និង `zoe_rules_orig_hash_v1` (pg_proc) ➜ `create or replace` ក្នុង transaction ដដែល ➜ ctid ប្តូរ ➜ គណនាថ្មី · GUC ក្លែង (ស្នាមចាស់) ➜ មិនប្រើ · rollback ➜ ត្រឡប់ត្រឹមត្រូវ។ `zoe_check_location()` ចម្លងពី `20261122210000` ប្តូរតែបន្ទាត់ `use_flat`។ ការផ្ទៀងខ្លួនឯងក្នុង migration ៥ ករណី។ វាស់ ៖ ១ កញ្ចប់ 69 ➜ 59.5 ms · ៣០០០ ស្កេន 81 ➜ 63.6 ms · ក្រុម ៨ 80 ➜ 62.7 ms/កញ្ចប់។ អ្នកយាម `supabase-rules-hash-once.pg.test.ts` ៤ ករណី (savepoint ៖ rollback to ➜ ស្នាមមុន · release ➜ false) ៖ គ្មាន migration FAIL ៤ · ក្រោយ 4/4 · ព្រំដែន ៖ GUC `zoe.rules_flat_ok_v1` កំណត់បានដោយ SQL ផ្ទាល់ (ស្នាមត្រឹមត្រូវ + `=t` ➜ true ទោះ rules ខុស) ដូច `zoe.internal_write` · `zoe.raw_docs` ដែលមានស្រាប់ ➜ PostgREST/RPC គ្មានផ្លូវហៅ `set_config` ឬកំណត់ GUC ឈ្មោះសេរី · `supabase-rls-test` 678 · `supabase-datastore-test` 292 · `supabase-scan-rules-test` 549/0 · `supabase-data-tools-test` 160 · `supabase-audit-archive-test` 40 · vitest supabase/pg ៨៧ ឯកសារ 1188/1188។
+- **ការបង្កើនល្បឿនដែលពិនិត្យ ហើយមិនធ្វើ (ក្រុម ខ ៖ ZTO LOCK មិនប៉ះ)**៖
+  - Function ចាំ `my_account` ៣០–៦០ វិនាទី ៖ `zto-list-sync-test` ផ្នែក ២០ ទាមទារ «token ដដែលត្រូវផ្ទៀង session រាល់សំណើ» និង «session ត្រូវដក ➜ JWT ចាស់បិទភ្លាម» ➜ cache នឹងបន្ថយ guard សុវត្ថិភាព។
+  - Palm `/getUserInfo` ព្រមគ្នាជាមួយ `/scan/page/scan` ៖ `zto-palm-server.test.ts` «another SSO branch or redirect blocks detail read» ទាមទារការហៅ Argus តែ ១ ពេលអត្តសញ្ញាណខុស ➜ មិនអាចផ្ញើការអានបញ្ជីមុនផ្ទៀង · ចាំអត្តសញ្ញាណឆ្លងសំណើ ៖ ទំព័រដំណើរការព្រមគ្នារួច ចំណេញតែពេល instance ក្តៅក្នុង TTL ➜ ចំណេញតិច ប្រឈមលើការផ្ទៀងអត្តសញ្ញាណ។
+  - ទាញទំព័រដែលចាំមុន ៖ Palm ដាក់ទំព័រដែលចាំ (`ztoPalmPageHint()`) ជាមួយទំព័រ ១ រួចហើយ · Cookie ទាញទំព័រ ២..N ព្រមគ្នារួចហើយ · `problem` ព្រមគ្នា ➜ ហៅ ZTO បន្ថែមរាល់ជុំ ទោះគ្មានកញ្ចប់ «ផ្ញើចេញ» ➜ មិនធ្វើ។
+  - ក្រុមបញ្ចូល Supabase ៨ ➜ ១៦ ៖ ៨ ជ្រើសដោយសារ `statement_timeout` 8s (១០០ កញ្ចប់ 9.8s) ហើយមិនទាន់វាស់លើ Supabase hosted · ១៦ ពន្យារ tenant lock ពីរដង (ទូរស័ព្ទផ្សេងរង់ចាំ) ➜ មិនធ្វើ។
+  - notify Supabase រំលង root ដែលមិនប្រែ ៖ `canonicalJson` history ៣០០០ ជួរ (1.8 MB) 33 ms + clone 15 ms លើកុំព្យូទ័រ · ការរំលងដោយសុវត្ថិភាពត្រូវការ version root ឬ memo ក្នុង doc ➜ ហានិភ័យ listener (អេក្រង់ · លុយ) ចាស់ · មិនទាន់វាស់លើទូរស័ព្ទ ➜ ទុកពេលក្រោយ។
 
 ### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ Audit តាមផ្នែក — ផ្នែកទី ១ លុយ/ledger (A660 ➜ A664)
 
@@ -6562,6 +6585,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `supabase-money-multishop-test` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `supabase-pg` | — | ផ្នែក ៧ |
 | `supabase-rls-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ |
+| `supabase-scan-rules-test` | ផ្នែក ២ | — |
 | `sw-abort-propagation-test` | — | ផ្នែក ១ · ផ្នែក ២ |
 | `sw-backend-chunk-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `sw-cache-failure-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -6892,6 +6916,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/scan-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-round-trips.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-save-unknown.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -6953,6 +6978,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-realtime-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-realtime-ws.test.ts` | — | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/supabase-rules-hash-once.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-refusal-evidence.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

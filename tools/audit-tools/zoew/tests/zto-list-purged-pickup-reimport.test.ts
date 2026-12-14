@@ -76,6 +76,25 @@ describe('guard ៖ returned and known rows that also hold a pickup key', () => 
         expect(kinds(groups), 'not returned ➜ the pickup key holds it').toEqual({ fresh: [], existing: [], returned: [], purged: [CODE] });
     });
 
+    it('arrival, return, arrival again (not in ZoeW, pickup key) ➜ one group, the one the latest arrival implies: too-old-purged', () => {
+        const again = { ...arrival, at: '2026-10-05 09:00:00' };
+        const groups: any = classifyZtoListRows([arrival, again], [], [], [],
+            { from: '2026-10-03', to: '2026-10-06', returned: [{ barcode: CODE, at: '2026-10-04 10:00:00' }] }, pickup);
+        const shown = [...groups.fresh, ...groups.existing, ...groups.returned, ...groups.skipped].filter((r: any) => r.barcode === CODE);
+        expect({ kinds: kinds(groups), shown: shown.map((r: any) => r.at), duplicate: groups.duplicate.map((r: any) => r.at) },
+            'the return predates the latest arrival: the winning row is not returned, so the pickup key holds it')
+            .toEqual({ kinds: { fresh: [], existing: [], returned: [], purged: [CODE] }, shown: [again.at], duplicate: [arrival.at] });
+    });
+
+    it('arrival, arrival again, return (not in ZoeW, pickup key) ➜ one group: «↩️ returned» on the latest arrival', () => {
+        const again = { ...arrival, at: '2026-10-04 09:00:00' };
+        const groups: any = classifyZtoListRows([arrival, again], [], [], [],
+            { from: '2026-10-03', to: '2026-10-06', returned: [{ barcode: CODE, at: '2026-10-05 10:00:00' }] }, pickup);
+        const shown = [...groups.fresh, ...groups.existing, ...groups.returned, ...groups.skipped].filter((r: any) => r.barcode === CODE);
+        expect({ kinds: kinds(groups), shown: shown.map((r: any) => r.at), duplicate: groups.duplicate.map((r: any) => r.at) },
+            'the return follows the latest arrival').toEqual({ kinds: { fresh: [], existing: [], returned: [CODE], purged: [] }, shown: [again.at], duplicate: [arrival.at] });
+    });
+
     it('a barcode ZoeW already holds in history with a pickup key stays «existing» (eligible to close), never too-old-purged', () => {
         const history = [{ id: 'h1', phone: '0960007345', scanDate: '2026-10-03', createdAt: NOW - 3 * 86400000,
             barcodes: [{ code: CODE, cod: 5, dod: 1, isClosed: false, createdAt: NOW - 3 * 86400000 }] }];

@@ -305,9 +305,7 @@ export function classifyZtoListRows(rows, historyList, trashList, signedRows?, r
             continue;
         }
         const ageState = ztoListRowAgeState(row.stampMs, bounds.lowerMs);
-        const back = returnedIndex.get(key);
-        const returned = ageState === 'fresh' && !!back && row.ztoClosed !== true && back.at >= row.at;
-        if (ageState === 'purged' || (!known.has(key) && pickedUpBefore.has(key) && !returned)) {
+        if (ageState === 'purged' || (ageState === 'old' && row.ztoClosed !== true && !known.has(key) && pickedUpBefore.has(key))) {
             row.skip = 'too-old-purged';
             out.skipped.push(row);
             continue;
@@ -342,6 +340,10 @@ export function classifyZtoListRows(rows, historyList, trashList, signedRows?, r
             row.sentUnverified = row.sentOut && back.sentUnverified === true;
             row.inZoew = known.has(row.key);
             out.returned.push(row);
+        } else if (!known.has(row.key) && pickedUpBefore.has(row.key)) {
+            row.closedAtZto = false;
+            row.skip = 'too-old-purged';
+            out.skipped.push(row);
         } else if (known.has(row.key)) out.existing.push(row);
         else out.fresh.push(row);
     }

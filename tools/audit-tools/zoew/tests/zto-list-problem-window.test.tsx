@@ -150,6 +150,51 @@ describe('guard ៖ list pull ➜ send-out of a parcel that entered ZoeW before 
             'the problem list (30) answered within the range the Function accepts, so the send is classified, never «unverified»')
             .toEqual({ sentState: 'ok', unverified: false, kind: 'misplaced', problemRead: true, spanOk: true });
     });
+
+    it('`to` after today ➜ a wrong-location scan 30 days back stays inside the problem read (its window ends today, not on `to`)', async () => {
+        const CODE = 'ZTMISOLD0003';
+        const OLD = 'ZTOLDOPEN0003';
+        refTo('ztoListSyncFrom')(Object.assign(document.createElement('input'), { value: dk(3) }));
+        refTo('ztoListSyncTo')(Object.assign(document.createElement('input'), { value: dk(-1) }));
+        dataState.scanHistory = [
+            { id: 'h1', phone: '0977000111', scanDate: dk(40), createdAt: Date.now() - 40 * DAY,
+                barcodes: [{ code: OLD, cod: 2, dod: 0, isClosed: false, createdAt: Date.now() - 40 * DAY }] },
+            { id: 'h2', phone: '0977000112', scanDate: dk(31), createdAt: Date.now() - 31 * DAY,
+                barcodes: [{ code: CODE, cod: 2, dod: 0, isClosed: false, createdAt: Date.now() - 31 * DAY }] }] as any;
+        rowsUp = [arrival(CODE, 31, '08'), problem(CODE, 30, '12'), send(CODE, 1, '13')];
+        await runZtoListSyncPreview();
+        const result: any = ztoState.ztoListSyncResult;
+        expect(result, 'pull answered').toBeTruthy();
+        const sent = (result.returned || []).find((r: any) => r.barcode === CODE);
+        expect(sent, 'precondition: the send of the open ZoeW parcel is in the pull result').toBeTruthy();
+        const problemReads = (globalThis.fetch as any).mock.calls.map((call: any[]) => new URL(String(call[0]), window.location.origin))
+            .filter((u: URL) => u.pathname.endsWith('/zto-order-detail') && u.searchParams.get('problem') === '1')
+            .map((u: URL) => [u.searchParams.get('from'), u.searchParams.get('to')]);
+        expect({ sentState: result.sentState, unverified: sent.sentUnverified === true, kind: ztoReturnedKindOf(sent), problemReads },
+            'ZTO recorded «ទីតាំងមិនត្រឹមត្រូវ» 30 days back, after the parcel entered ZoeW and before the send')
+            .toEqual({ sentState: 'ok', unverified: false, kind: 'misplaced', problemReads: [[dk(30), dk(0)]] });
+    });
+
+    it('`from` and `to` both after today with an old open parcel ➜ the problem read span stays inside the Function range limit', async () => {
+        const CODE = 'ZTMISOLD0004';
+        const OLD = 'ZTOLDOPEN0004';
+        refTo('ztoListSyncFrom')(Object.assign(document.createElement('input'), { value: dk(-1) }));
+        refTo('ztoListSyncTo')(Object.assign(document.createElement('input'), { value: dk(-3) }));
+        dataState.scanHistory = [
+            { id: 'h1', phone: '0977000111', scanDate: dk(40), createdAt: Date.now() - 40 * DAY,
+                barcodes: [{ code: OLD, cod: 2, dod: 0, isClosed: false, createdAt: Date.now() - 40 * DAY }] },
+            { id: 'h2', phone: '0977000112', scanDate: dk(6), createdAt: Date.now() - 6 * DAY,
+                barcodes: [{ code: CODE, cod: 2, dod: 0, isClosed: false, createdAt: Date.now() - 6 * DAY }] }] as any;
+        rowsUp = [arrival(CODE, 6, '08'), problem(CODE, 5, '12'), send(CODE, -2, '13')];
+        await runZtoListSyncPreview();
+        const problemReads = (globalThis.fetch as any).mock.calls.map((call: any[]) => new URL(String(call[0]), window.location.origin))
+            .filter((u: URL) => u.pathname.endsWith('/zto-order-detail') && u.searchParams.get('problem') === '1')
+            .map((u: URL) => [u.searchParams.get('from'), u.searchParams.get('to')]);
+        const spans = problemReads.map(([a, b]: any) => (Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / DAY + 1);
+        expect({ problemRead: problemReads.length > 0, spanOk: spans.every((n: number) => n >= 1 && n <= ZTO_LIST_RANGE_MAX_DAYS) },
+            'the problem list (30) is asked over at most ' + ZTO_LIST_RANGE_MAX_DAYS + ' days, inclusive, ending on `to`')
+            .toEqual({ problemRead: true, spanOk: true });
+    });
 });
 
 beforeEach(() => {

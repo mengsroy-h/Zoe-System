@@ -191,3 +191,39 @@ describe('an unconfirmed renewal write followed by a Blob read that answers with
         expect(sent[before]).toBe(ENV);
     });
 });
+
+describe('a ZTO 401 inside the retry window without time left to re-read ends the window', () => {
+    it('the next request within the window sends the env Cookie, never the Cookie ZTO just rejected', async () => {
+        const ENV = 'BOS-MAN-SESSION=env-session-value-3333';
+        process.env.ZTO_COOKIE = ENV;
+        process.env.ZTO_UPSTREAM_TIMEOUT_MS = '3000';
+        let blobDown = false;
+        const get = vi.fn(() => blobDown ? new Promise(() => {}) : Promise.resolve({ data: GOOD, etag: etag(GOOD), metadata: {} }));
+        fn.setBlobsModuleForTests({ connectLambda() {}, getStore() { return { getWithMetadata: get, set: vi.fn(async () => ({ modified: false })) }; } });
+        const ROTATED = 'BOS-MAN-SESSION=' + ROTATED_VALUE;
+        const sent: string[] = [];
+        let reject = false;
+        vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+            sent.push(init.headers.Cookie);
+            if (reject && init.headers.Cookie === ROTATED) {
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+                return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } });
+            }
+            return order(JSON.parse(init.body).billCode, sent.length === 1 ? ROTATED : '');
+        }));
+        expect((await call('PROBE000071')).statusCode).toBe(200);
+        blobDown = true;
+        expect((await call('PROBE000072')).statusCode).toBe(200);
+        expect(sent[sent.length - 1]).toBe(ROTATED);
+        reject = true;
+        const rejected = await call('PROBE000073');
+        expect(rejected.statusCode).toBe(401);
+        expect(JSON.parse(rejected.body).code).toBe('ZTO_AUTH_EXPIRED');
+        expect(sent[sent.length - 1]).toBe(ROTATED);
+        const before = sent.length;
+        const next = await call('PROBE000074');
+        expect(sent.slice(before)).not.toContain(ROTATED);
+        expect(sent.slice(before)).toContain(ENV);
+        expect(next.statusCode).toBe(200);
+    }, 15000);
+});

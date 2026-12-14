@@ -86,6 +86,7 @@ function TwoModals() {
                         <input id="mkReadonly" type="text" readOnly />
                         <textarea id="mkArea" defaultValue="abc" />
                     </div>
+                    <div id="mkFoot" style={{ position: 'sticky', bottom: 0 }} />
                 </div>
             </Modal>
             <Modal id="editPhoneModal" style={{ paddingTop: '12px' }}>
@@ -464,6 +465,25 @@ describe('ប្រអប់ ⟷ keyboard ៖ listener · state · DOM (Modal �
         content.scrollTop = 300;
         modalKeyboard.revealFocusedModalField();
         expect(content.scrollTop).toBe(300 + (100 - 300) - (50 + modalKeyboard.MODAL_FIELD_MARGIN_PX));
+    });
+
+    it('⛔ របាខាងក្រោម sticky (ផ្ទាំង Sign) ➜ ប្រអប់វាយរមូរមកពីលើរបា មិនលាក់ពីក្រោយរបា · របាគ្មានកម្ពស់ ➜ ដូចមុន', async () => {
+        const { content } = openLong();
+        await settle();
+        scrollable(content, 900, 400);
+        content.scrollTop = 0;
+        box(content, 50, 400);
+        const foot = byId('mkFoot');
+        foot.getBoundingClientRect = () => rect(370, 80);
+        const field = byId('mkField');
+        field.getBoundingClientRect = () => rect(600 - content.scrollTop, 40);
+        field.focus();
+        modalKeyboard.revealFocusedModalField();
+        expect(field.getBoundingClientRect().bottom).toBe(370 - modalKeyboard.MODAL_FIELD_MARGIN_PX);
+        content.scrollTop = 0;
+        foot.getBoundingClientRect = () => rect(0, 0);
+        modalKeyboard.revealFocusedModalField();
+        expect(field.getBoundingClientRect().bottom).toBe(450 - modalKeyboard.MODAL_FIELD_MARGIN_PX);
     });
 
     it('⛔ អ្នករមូរតូច (ទាបជាងប្រអប់វាយ + គម្លាតពីរ) ➜ គម្លាតបង្រួម ប្រអប់វាយនៅក្នុង · ប្រអប់វាយខ្ពស់ជាងផ្ទៃ ➜ ផ្នែកខាងលើនៅកំពូលផ្ទៃ', async () => {

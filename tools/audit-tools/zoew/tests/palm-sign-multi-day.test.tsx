@@ -368,13 +368,13 @@ it('APK ៖ keyboard បង្រួម WebView (កម្ពស់ថយ ទទ
     }
 });
 
-it('កម្ពស់ស៊ុមកាមេរ៉ា និងប្រអប់បញ្ជី គិតពីកម្ពស់ស្ថិតស្ថេរ (--palm-sign-vh) មិនមែន lvh ដែលប្រែពេល WebView APK បង្រួមដោយ keyboard', () => {
+it('កម្ពស់ស៊ុមកាមេរ៉ា និងប្រអប់បញ្ជី = max(កម្ពស់ស្ថិតស្ថេរ --palm-sign-vh, 100lvh) ៖ WebView APK បង្រួមដោយ keyboard មិនបង្រួមវា · iOS · Chrome ដូច 2.50.270 (lvh)', () => {
     const css = readFileSync(path.resolve(__dirname, '../../../../ZoeW/src/styles/react-root.css'), 'utf8');
     const rule = (sel: string) => { const m = css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}')); return m ? m[1] : ''; };
     for (const sel of ['#ztoPalmSignModal .palm-sign-camera', '#ztoPalmSignModal .palm-sign-codes']) {
         const body = rule(sel);
-        expect(body, sel).toMatch(/var\(--palm-sign-vh/);
-        expect(body.replace(/var\(--palm-sign-vh,\s*100lvh\)/g, ''), sel).not.toMatch(/\d+(lvh|vh|svh|dvh)\b/);
+        expect(body, sel).toMatch(/max\(var\(--palm-sign-vh,\s*0px\),\s*100lvh\)/);
+        expect(body.replace(/max\(var\(--palm-sign-vh,\s*0px\),\s*100lvh\)/g, ''), sel).not.toMatch(/\d+(lvh|vh|svh|dvh)\b/);
     }
 });
 

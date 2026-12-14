@@ -118,6 +118,10 @@ it('PostgreSQL ពិត ៖ rules ត្រូវជំនួសក្នុង
     try {
         expect(await direct()).toBe(true);
         expect(await flatOk()).toBe(true);
+        const stamp = String(await cached()).replace(/=t$/, '');
+        await c.query("select set_config('zoe.rules_flat_ok_v1', $1, true)", [stamp + '=f']);
+        expect(await flatOk(), 'ស្នាមត្រឹមត្រូវ ➜ ប្រើលទ្ធផលដែលចាំ (មិនគណនា hash ម្ដងទៀត)').toBe(false);
+        expect(await direct()).toBe(true);
         await c.query("select set_config('zoe.rules_flat_ok_v1', 'forged@(0,0)@0=f', true)");
         expect(await flatOk(), 'តម្លៃ GUC ដែលសញ្ញាមិនត្រូវ ➜ មិនប្រើ').toBe(true);
     } finally { await c.query('rollback'); }

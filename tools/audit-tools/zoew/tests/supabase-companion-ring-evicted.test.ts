@@ -3,7 +3,8 @@
  *    ឧបករណ៍ផ្សេងសរសេរថ្ងៃដដែល LEDGER_OP_RING_MAX (១២) ដង ➜ token របស់យើងធ្លាក់ចេញពី ring `ops` ➜ witness សម្រេចមិនបាន (null)។
  *    ច្បាប់ (companionDecision ក្នុង supabase-rtdb · ledgerJournalSuperseded) ៖ barcode `holds` + ring មាន seq ខ្ពស់ជាង token យើង ➜
  *    **រក្សា row** (recoveryState().blocked) មិនបូក COD លើកទី ២ (ដូច settleRow() របស់ Firebase) ·
- *    ring បរទេសមានតែ seq ទាបជាងយើង (ឧបករណ៍ផ្សេងសរសេរជាន់ ring) ➜ អនុវត្ត delta តាម intent ដូចដើម។
+ *    ring បរទេសមានតែ seq ទាបជាងយើង (ឧបករណ៍ផ្សេងសរសេរជាន់ ring) ➜ អនុវត្ត delta តាម intent ដូចដើម ·
+ *    ring មាន seq ខ្ពស់ជាងយើងតិចជាង ១២ (ring មិនទាន់ពេញ ➜ token យើងមិនអាចធ្លាក់ចេញ ➜ CAS យើងមិនដែលចុះ) ➜ អនុវត្ត មិន HOLD។
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LEDGER_COMPANION_RULES, LEDGER_OP_RING_MAX, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate, ledgerJournalWitness } from '../../../../ZoeW/src/domain/ledger';
@@ -59,12 +60,12 @@ const before = { codDollar: 40, dodDollar: 0, totalCount: 2, op: 'op_prior_day',
 const intent = { ...ledgerDeltaIntent('daily', DAY, 5, 0, 1, ledgerDeltaCompanion('item1', 'B1', 5, 0, undefined, undefined, CREATED_AT)), token: 'op_mine_token_1' };
 
 /** journal ទុក CAS ledger (+5) ជា `sent` · uncertain ➜ server មាន `ledgerOnServer` + barcode B1 = 5 (holds) ➜ បើក session ថ្មីឲ្យ recovery រត់ */
-async function recoverWith(ledgerOnServer: any) {
+async function recoverWith(ledgerOnServer: any, base: any = before) {
     const server = fakeServer(); const journal = makeJournal();
     server.set(LEDGER, ledgerOnServer);
     server.set(ITEM, { id: 'item1', phone: '012000111', scanDate: DAY, barcodes: [{ code: 'B1', cod: 5, dod: 0, isClosed: false, createdAt: CREATED_AT }] });
     journal.put({ v: 1, writeProtocol: 2, scope: 'scope', topic: 'zoe:t1', opId: 'operation_abcdefghijkl', stage: 'sent', uncertain: true,
-        sentAfter: Date.now() - 1000, queuedAt: Date.now() - 1000, ops: [{ k: 'cas', p: LEDGER.split('/'), x: before, v: ledgerJournalUpdate(before, intent) }], intent });
+        sentAfter: Date.now() - 1000, queuedAt: Date.now() - 1000, ops: [{ k: 'cas', p: LEDGER.split('/'), x: base, v: ledgerJournalUpdate(base, intent) }], intent });
     const db = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
         { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal,
             ledgerCompanion: LEDGER_COMPANION_RULES });
@@ -104,4 +105,13 @@ it('ទិសផ្ទុយ ៖ ring បរទេសមានតែ seq ទា�
     const foreign = { codDollar: 50, dodDollar: 0, totalCount: 3, op: 'op_other_dev', ops: { op_other_dev: 3 } };
     const out = await recoverWith(foreign);
     expect(out).toEqual({ ledger: 55, rows: 0, blocked: 0, ledgerWrites: 1 });
+});
+
+it('⛔ ring មិនទាន់ពេញ ៖ ledger គ្មាន ring (Supabase SQL ស្កេនសរសេរ inc) · CAS យើងមិនដែលចុះ · ការសរសេរក្រោយ ២ ដង ➜ អនុវត្ត delta មិន HOLD', async () => {
+    const ringless = { codDollar: 40, dodDollar: 0, totalCount: 2 };
+    let record: any = ringless;
+    for (let i = 0; i < 2; i++) record = ledgerJournalUpdate(record, { kind: 'revenue-delta', bucket: 'daily', key: DAY, cod: -1, dod: 0, count: -1, token: 'op_other_dev_' + String(i).padStart(2, '0') });
+    expect(Object.keys(record.ops).length, 'ring មានតែ ២ (មិនពេញ ១២) ➜ token យើងមិនដែលនៅទីនោះ').toBe(2);
+    const out = await recoverWith(record, ringless);
+    expect(out, 'HOLD ទូលាយពេក ៖ row ជាប់ blocked ហើយការបោះបង់បាត់ COD ស្កេន').toEqual({ ledger: 43, rows: 0, blocked: 0, ledgerWrites: 1 });
 });

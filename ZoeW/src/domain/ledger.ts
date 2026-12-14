@@ -185,7 +185,7 @@ export function ledgerJournalWitness(value, prior, intent) {
 export function ledgerJournalSuperseded(value, sent, intent) {
     const mine = ledgerOpRing(ledgerJournalRecord(sent, intent), intent.token)[intent.token];
     const ring = ledgerOpRingOf(ledgerJournalRecord(value, intent));
-    return Object.keys(ring).some((key) => ring[key] > mine);
+    return Object.keys(ring).filter((key) => ring[key] > mine).length >= LEDGER_OP_RING_MAX;
 }
 
 export function ledgerJournalUpdate(value, intent) {

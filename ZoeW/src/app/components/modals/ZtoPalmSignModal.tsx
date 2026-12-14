@@ -1,5 +1,5 @@
 import { capturePalmSignPhoto, palmSignLocation, palmSignPhotoFromFile, startPalmSignCamera, startPalmSignLocation, subscribePalmSignLocation } from '../../../services/palm-sign-camera';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { palmSignState, type PalmSignResult } from '../../../core/palm-sign-state';
 import { dataState, uiState } from '../../../core/state';
 import { noteAppLockExcuse } from '../../../features/app-lock';
@@ -34,6 +34,22 @@ function CodeNote({ title, text }: { title: string; text: string }) {
     return <details className="palm-sign-note"><summary>{title}</summary><p>{text}</p></details>;
 }
 
+export function nextPalmSignViewport(prev: { w: number; h: number } | null, w: number, h: number) {
+    if (!(w > 0 && h > 0)) return prev;
+    if (!prev || w !== prev.w || h > prev.h) return { w, h };
+    return prev;
+}
+
+function usePalmSignViewport() {
+    const [view, setView] = useState(() => nextPalmSignViewport(null, window.innerWidth, window.innerHeight));
+    useEffect(() => {
+        const onResize = () => setView((prev) => nextPalmSignViewport(prev, window.innerWidth, window.innerHeight));
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
+    return view;
+}
+
 function SignForm() {
     const v = useStoreFields(palmSignState, ['codes', 'selectedCodes', 'busy', 'message', 'results', 'dispatchResults', 'dispatching', 'photos', 'checking', 'checked', 'signMan', 'confirmation', 'warnings', 'problemScans', 'itemId', 'itemOf', 'dayOf']);
     useStoreFields(dataState, ['scanHistory', 'exchangeRateRiel']);
@@ -42,6 +58,7 @@ function SignForm() {
     const [preparing, setPreparing] = useState(false);
     const [cameraEpoch, setCameraEpoch] = useState(0);
     const [locationStatus, setLocationStatus] = useState(palmSignLocation.status);
+    const viewport = usePalmSignViewport();
     const signedOf = (code: string) => v.results.some((r) => r.code === code && r.state === 'signed');
     const allReceived = v.codes.length > 0 && v.codes.every(signedOf);
     const disabled = v.busy || preparing || !!v.confirmation;
@@ -93,7 +110,7 @@ function SignForm() {
         || v.results.some((row) => row.state === 'unknown' || row.state === 'signed' && !row.saved);
     const signLabel = allReceived ? '✅ Sign រួច' : needsName && ready.length ? '👤 សូមវាយឈ្មោះអ្នកទទួល' : '✍️ Sign' + (ready.length ? ' (' + ready.length + ')' : '');
     return (
-        <div className="modal-content palm-sign-content">
+        <div className="modal-content palm-sign-content" style={viewport ? { '--palm-sign-vh': viewport.h + 'px' } as CSSProperties : undefined}>
             <h3>✍️ Sign · ZTO</h3>
             <p className="palm-sign-hint">ស្កេន Barcode ឬ QR លើបុង ➜ វាយឈ្មោះអ្នកទទួល ➜ ចុច «✍️ Sign»។</p>
             {multiDay ? <p className="palm-sign-hint">📅 លេខនេះមានកញ្ចប់បើកពីថ្ងៃផ្សេងផង។ ស្កេនតែកញ្ចប់ដែលប្រគល់ឲ្យអតិថិជន ➜ Sign ជាមួយគ្នា។</p> : null}

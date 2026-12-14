@@ -107,6 +107,16 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.271] — 2026-12-15 · ✍️ ផ្ទាំង Sign មិនលោតពេលបើក (iPhone) និងមិនកន្ត្រាក់ពេលវាយឈ្មោះ (APK) (A683)
+
+**ZoeW** (`zoew-v534` ➜ `zoew-v535`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · app.css) មិនប៉ះ · Android native មិនប្រែ។ របាយការណ៍ម្ចាស់ (វីដេអូ ២ លើឧបករណ៍ពិត ៖ PWA Android ល្អ) ៖ iPhone PWA ពេលបើក Sign របាប៊ូតុង «បិទ» · «Sign» លោតបន្តិច · APK ពេលចុចប្រអប់ឈ្មោះ ស៊ុមកាមេរ៉ាបង្រួមបន្តិច ធ្វើឲ្យខ្លឹមសារក្នុងផ្ទាំងកន្ត្រាក់។
+- **`react-root.css`**៖ iOS WebKit (`@supports (-webkit-touch-callout: none)`) ៖ ផ្ទាំង Sign បើកដោយ `modalFadeIn` (opacity) ជំនួស `modalPopIn` (scale) · កម្ពស់ស៊ុមកាមេរ៉ា និង `max-height` ប្រអប់បញ្ជីគិតពី max(`--palm-sign-vh`, `100lvh`) ជំនួស `lvh` តែឯង ➜ iPhone · Chrome · desktop ដូច 2.50.270 (lvh ≥ កម្ពស់ window) តែ APK មិនបង្រួមពេល keyboard បើក។
+- **`ZtoPalmSignModal.tsx`**៖ `--palm-sign-vh` = កម្ពស់ window (`nextPalmSignViewport()`) ៖ ថ្មីតែពេលទទឹងប្រែ (បង្វិល) ឬកម្ពស់កើន (បិទ keyboard) · កម្ពស់ថយដោយ keyboard មិនប្តូរ។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិនរីកពីតូច) ហើយរបាខាងក្រោមនៅនឹងកន្លែង។ APK ៖ ចុចប្រអប់ឈ្មោះ ស៊ុមកាមេរ៉ា និងបញ្ជីកញ្ចប់រក្សាកម្ពស់ដដែល។ Android PWA · desktop មិនប្រែ (ការបើកដោយ scale ដដែល · Chrome មិនបង្រួម layout ដោយ keyboard)។ អ្នកយាម ៖ `palm-sign-multi-day.test.tsx` +៣ ករណី (មុនកែ FAIL ៣ · ក្រោយកែ 16/16) · `layout-check` (851 ➜ 520 ស៊ុមកាមេរ៉ា និងបញ្ជីមិនប្តូរ)។ សកម្មភាពដោយដៃ ៖ គ្មាន។
+
 ### ZoeW [2.50.270] — 2026-12-14 · ✍️ Sign កញ្ចប់ច្រើនថ្ងៃ · ទឹកប្រាក់សរុប · បិទភ្លាម · 📥 ជួរស្កេនមិនបញ្ចូល COD/DOD ខុសជា $0 (A680 · A681 · A682)
 
 **ZoeW** (`zoew-v533` ➜ `zoew-v534`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · app.css) មិនប៉ះ · Android native មិនប្រែ។ សំណើម្ចាស់ ៖ «លេខទូរស័ព្ទអតិថិជនតែមួយ កញ្ចប់ច្រើនតែនៅថ្ងៃខុសគ្នា ពេលចូល modal Sign អោយនាំចូលកញ្ចប់ដែលថ្ងៃខុសគ្នាចូលផង»។
@@ -2729,6 +2739,11 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-15 · របាយការណ៍ម្ចាស់គម្រោង ៖ ផ្ទាំង Sign លោត (iPhone) · កន្ត្រាក់ (APK) ក្រោយ 2.50.270 (A683)
+
+- **A683 · iPhone ៖ sticky footer គណនាពីទំហំដែលកំពុង scale**៖ វីដេអូ iPhone PWA (ខ្ញុំមើលតែរូបដកពីវីដេអូ ៤៧ រូប/វិនាទី មិនបានមើលវីដេអូផ្ទាល់) ៖ ក្នុង ~០.២៦ វិនាទីនៃ `modalPopIn` (`scale(0.92)`) របា `.palm-sign-foot` (`position: sticky`) ឈរខ្ពស់ជាងបាតប្រអប់ ~៥០ px (គ្របប្រអប់វាយ Barcode) ហើយលោតចុះដល់បាតពេលចលនាចប់ ៖ WebKit គណនាតំណែង sticky ពី scrollport ដែលកំពុង scale (0.08 × កម្ពស់ ~650 px ≈ 52 px) ហើយមិនគណនាម្តងទៀតរហូតចលនាចប់។ ការកែ ៖ លើ iOS WebKit តែប៉ុណ្ណោះ ផ្ទាំង Sign បើកដោយ `modalFadeIn` (opacity គ្មាន transform) ➜ គ្មាន scale គ្មានលោត។ Chromium មិនមានកំហុសនេះ ➜ Android មិនប្រែ។
+- **APK ៖ `lvh` ប្រែពេល WebView បង្រួម (A683 ត)**៖ វីដេអូ APK ៖ ចុចប្រអប់ឈ្មោះ ➜ ពេល keyboard បើកចប់ (`KeyboardOpenHold` បញ្ចេញ WebView) ស៊ុមកាមេរ៉ាពី ~១១០ ទៅ ~៧៥ (ខ្នាតរូប) ៖ ក្នុង WebView APK `lvh` = កម្ពស់ WebView ខ្លួនឯង ➜ `clamp(120px, min(48vw, 24lvh), 230px)` និង `34lvh` នៃបញ្ជីប្រែតាម keyboard (Chrome PWA បង្រួមតែ visual viewport ➜ មិនប្រែ ➜ ម្ចាស់ថា PWA Android ល្អ)។ ការកែ ៖ max(`--palm-sign-vh`, `100lvh`) ដែល `--palm-sign-vh` ជាកម្ពស់ window ថ្មីតែពេលទទឹងប្រែ ឬកម្ពស់កើន ➜ ជុំពិនិត្យ ២ ៖ ដំបូងប្រើ var តែឯង ធ្វើឲ្យ Safari/Chrome ក្នុង tab (របា URL បង្រួម window) កាមេរ៉ាតូចជាង 2.50.270 បន្តិច ➜ ដាក់ max ជាមួយ lvh ដើម្បីកុំប្រែអ្វីក្រៅ APK។ អ្នកយាម ៖ `palm-sign-multi-day.test.tsx` ៣ ករណី (resize 851 ➜ 520 ➜ 851 ➜ បង្វិល 393 ➜ 300 · CSS គ្មាន `vh` ផ្ទាល់ · iOS rule ប្រើ keyframes គ្មាន transform) ៖ មុនកែ FAIL ៣ · ក្រោយកែ 16/16 · ៤១ ឯកសារ ១២៦៦ ករណីបៃតង · `layout-check` (Chromium ពិត) ➜ CI។ មិនទាន់ផ្ទៀងលើ iPhone និង APK ពិត។
 
 ### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ Sign កញ្ចប់ច្រើនថ្ងៃ (A680) · វាស់ការស្កេន Supabase ម្តងទៀតក្រោយ A666
 

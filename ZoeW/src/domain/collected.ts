@@ -385,6 +385,7 @@ export function revertPickupMarks(applied, truthMarks?, refreshFromServer = fals
         const rollbackGeneration = firebaseState.authGeneration;
         const commit = Promise.resolve(applied.context).then(async (owner) => {
             if (!owner) return null;
+            await dbOp(Promise.resolve(applied.commit)).catch(() => null);
             const fence = await capturePickupContext(applied.scanDate, owner);
             const views = await readPickupTruthViews();
             if (rollbackDb !== firebaseState.db || rollbackGeneration !== firebaseState.authGeneration) return null;

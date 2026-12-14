@@ -1180,6 +1180,12 @@ function pickupCommitWaits(entry) {
     return entry.commitTries >= CLEANUP_LEDGER_RETRY_MAX && elapsedSince(entry.commitRefusedAt) < PICKUP_COMMIT_REFUSED_RETRY_MS;
 }
 
+function pickupKeyInFlight(entry, truth, presentKeys) {
+    const seen = new Set(pickupTruthMarks(entry.date, entry.keys, truth.history, truth.trash).map((mark) => mark.key));
+    const present = new Set(presentKeys || []);
+    return entry.keys.some((key) => entry.allowedAddKeys.includes(key) && !seen.has(key) && !present.has(key));
+}
+
 function pickupRecoveryRowBusy(entry, truth) {
     return [...truth.history, ...truth.trash].some((item) => rowOperationActive(item)
         && (item.id === entry.item || item.scanDate === entry.date
@@ -1260,7 +1266,14 @@ export async function resumePickupIntents() {
                         truth = await readPickupTruthViews();
                         if (!resumeIsCurrent()) return;
                         if (pickupRecoveryRowBusy(stored, truth)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
-                        if (!proven && (pickupClosePlanNeverLanded(stored, truth.history, truth.trash) || pickupReopenRowDeleted(stored, truth.history, truth.trash))) { removePickupJournalEntry(stored.id); return; }
+                        if (!proven && pickupClosePlanNeverLanded(stored, truth.history, truth.trash)) { removePickupJournalEntry(stored.id); return; }
+                        if (!proven && pickupReopenRowDeleted(stored, truth.history, truth.trash)) {
+                            const kept = resetChanged ? [] : pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
+                                .filter((mark) => mark.closed && stored.allowedAddKeys.includes(mark.key) && !day.presentKeys.includes(mark.key));
+                            if (kept.length && await commitPickupMarks(stored.date, kept, false, true, undefined, context, true) !== true) return;
+                            if (resumeIsCurrent()) removePickupJournalEntry(stored.id);
+                            return;
+                        }
                     }
                     if (proven && patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...proven])],
                         ...(proven.some((key) => !stored.allowedAddKeys.includes(key)) ? { pickupDone: false } : {}) })) {
@@ -1273,6 +1286,10 @@ export async function resumePickupIntents() {
                 const marks = pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
                     .filter((mark) => (!restore || stored.restorePlan.targets.some(target => target.key === mark.key))
                         && (!mark.closed || stored.allowedAddKeys.includes(mark.key)) && (stored.pickupDone !== true || !mark.closed && !pickupKeyAddedSince(mark.key, since)));
+                if (!restore && !resetChanged && !transitionUnknown && stored.outcome === 'not-applied' && pickupKeyInFlight(stored, truth, day.presentKeys)) {
+                    patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
+                    return;
+                }
                 if (!resetChanged && !transitionUnknown) {
                     if (pickupCommitWaits(stored)) return;
                     const result = await commitPickupMarks(stored.date, marks, stored.existingOnly === true, true, undefined, context, true);

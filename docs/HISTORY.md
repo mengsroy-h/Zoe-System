@@ -106,6 +106,14 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.269] — 2026-12-14 · 🧮 «យករួច» មិនបាត់ពេលឧបករណ៍មួយបើកជួរវិញ ខណៈឧបករណ៍មួយទៀតលុបជួរនោះ (A679)
+
+**ZoeW** (`zoew-v532` ➜ `zoew-v533` · ដាក់លើ PR 468 ៖ merge តាមលំដាប់ 466 ➜ 467 ➜ 468 ➜ PR នេះ)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · app.css) មិនប៉ះ · Android native មិនប្រែ។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ឧបករណ៍មួយបើកជួរទាំងមូលវិញ ខណៈឧបករណ៍មួយទៀតលុបជួរនោះ ➜ «យករួច» រក្សា key កញ្ចប់ដែលបិទ (មុននេះ ៖ ខ្វះ ៣ ជារៀងរហូតក្នុង CI `emu/money-multidevice` seed 31 · លុយ និង ledger ត្រូវ)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (ថ្មី ៦ ករណី ៖ មុនកែ FAIL ៣ · ក្រោយកែ 6/6)។ សកម្មភាពដោយដៃ ៖ គ្មាន។
+
 ### ZoeW [2.50.268] — 2026-12-14 · 🔒 Audit ឯកសារ ZTO ដែលជាប់សោ ៖ បញ្ជី ZTO មិនបញ្ចូលកញ្ចប់យករួចស្ទួន (A667) · Cookie ZTO មិនបាត់ពេល Blobs ដាច់ (A668 · A669) · ការពិនិត្យ Sign មិនបញ្ចប់មុនពេល និងមិនរង់ចាំ backoff (A670 · A671) · Palm (A672–A674) · ផ្ទាំងបញ្ជី ZTO (A675–A678)
 
 **ZoeW** (`zoew-v531` ➜ `zoew-v532` · ដាក់លើ PR 466 · 467 ៖ merge តាមលំដាប់ 466 ➜ 467 ➜ 468)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Function `zto-order-detail` (A668 · A669 · A673 · A674) · គ្មាន rules · គ្មាន SQL · Android native មិនប្រែ · forbidden-zone LOCK មិនប៉ះ។ **ZTO LOCK** ៖ សំណើម្ចាស់គម្រោង «ខ. កែទាំង ១២» (2026-12-14) ➜ sha256 ថ្មីសម្រាប់ `zto-palm-login.ts` · `zto-palm.js` · `zto-order-detail-core.cjs` · `zto-list-sync.ts` · `zto-status.ts`។
@@ -2707,6 +2715,11 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ «កែ race មុន» Merge ➜ «យករួច» បាត់ពេលបើកជួរវិញ ខណៈឧបករណ៍ផ្សេងលុប (A679)
+
+- **A679 · key «យករួច» បាត់ពេលការបើកជួរវិញប្រជែងនឹង Delete**៖ CI `emu/money-multidevice` seed 31 លើ `a260e266` ៖ `packagesPickedUp` 1 ≠ 4 (key ៣ នៃ `md31_3` បាត់ · COD/DOD · ledger · mirror ត្រូវ)។ ការស៊ើបឯករាជ្យ ៖ មិនមែនមកពី PR 468 (seed គ្មាន Lookup ZTO)។ ឧបករណ៍ c លុបជួរ (`deleteSingleItem()` ៖ claim ➜ ជួរប្រវត្តិ `null` ➜ ច្បាប់ធុងសំរាម ៖ ចន្លោះដែល barcode គ្មាននៅកន្លែងណា) · ឧបករណ៍ b បើកជួរទាំងមូលវិញ ៖ transaction ប្រវត្តិ abort ដោយ `trashClaim` របស់ c តែការសរសេរ optimistic លុប key របស់ b ចុះរួច (revision R ➜ R+1)។ ផ្លូវបាត់ ៣ ៖ (១) `revertPickupMarks()` យក fence ពេល `applied.context` មុនការសរសេររបស់ខ្លួនចុះ ➜ ការត្រឡប់ key ត្រូវ `compareRevision` បដិសេធ (`version-conflict`) · (២) recovery អានការពិតក្នុងចន្លោះ Delete ➜ `pickupTruthMarks()` រកមិនឃើញ ➜ ចូលនិវត្តន៍គ្មាន key · (៣) App b ងាប់ក្រោយការសរសេរ optimistic ហើយ Delete ចប់ ➜ `pickupReopenRowDeleted()` ចូលនិវត្តន៍គ្មានការសរសេរ។ កែ ៖ (១) `collected.ts` ការត្រឡប់រង់ចាំ `applied.commit` (≤ `DB_OP_TIMEOUT_MS`) មុនយក fence · (២) `pickup.ts` `pickupKeyInFlight()` ៖ intent `not-applied` ដែល key អាចបន្ថែមវិញ (ក្នុង `allowedAddKeys` · មិនមានក្នុងថ្ងៃ) រកមិនឃើញក្នុងប្រវត្តិ និងធុងសំរាម ➜ `recovery-pending` · (៣) ច្រកចេញ `pickupReopenRowDeleted()` បន្ថែម key វិញមុនចូលនិវត្តន៍ តែ barcode ដែលច្បាប់ `delete` · `pickup` កាន់បិទ (គ្មានក្រោយ Reset · `remove` · `returned` មិនបន្ថែម)។ ជម្រើស (៤) បដិសេធការបើកវិញលើជួរមាន `trashClaim` មិនចាំបាច់ (ទិដ្ឋភាពចាស់របស់ b មិនឃើញ claim · transaction ប្រវត្តិបដិសេធរួចហើយ)។ អ្នកយាម `pickup-reopen-delete-race.test.ts` (fake SDK របស់ `close-pickup-key-race.test.ts` · លំដាប់តាម gate មិនពឹង timing ៖ ការត្រឡប់ផ្ទាល់ · ការត្រឡប់ត្រូវបដិសេធ + recovery ក្នុងចន្លោះ · App ងាប់ + Delete ចប់ · control Reset ២ · control បើកវិញដែលចុះពិត) ៖ មុនកែ FAIL ៣ · ក្រោយកែ 6/6 · ដក (១) ឬ (២) ឬ (៣) ម្តងមួយ ➜ FAIL។ `pickup-close-plan.test.ts` ៖ រង្វិល microtask ៣០ ➜ ៦០ (ការត្រឡប់រង់ចាំការសរសេររបស់ខ្លួនឥឡូវ · assertion មិនប្រែ)។
+- **ដែនកំណត់**៖ intent ដែល `pickupKeyInFlight()` កាន់ នៅ HOLD ជារៀងរហូត បើច្បាប់ធុងសំរាមត្រូវលុបជាអចិន្ត្រៃយ៍មុន recovery ឃើញវា (key គ្មាននៅកន្លែងណា ៖ «unknown stays protected») ➜ សញ្ញា «កំពុងរង់ចាំផ្ទៀងផ្ទាត់» នៅលើឧបករណ៍នោះ។
 
 ### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ Audit ឯកសារ ZTO ដែលជាប់សោ ១៣ ឡើងវិញ ➜ «ខ. កែទាំង ១២» (A667–A678)
 
@@ -6879,6 +6892,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/pickup-interrupted-close.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-pending-replay.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-protocol.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-repair-truth-contract.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-reset-definite-outcome.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

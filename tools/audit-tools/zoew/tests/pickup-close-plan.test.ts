@@ -203,7 +203,7 @@ it.each([false, true])('live original committed:false ទោះ prior-proposal=%
         expect(updater(get(ref.path))).toBeUndefined();
         return { committed: false, snapshot: { val: () => get(ref.path) } };
     };
-    await toggleCloseStatus('target'); for (let i = 0; i < 30; i++) await Promise.resolve();
+    await toggleCloseStatus('target'); for (let i = 0; i < 60; i++) await Promise.resolve();
     expect(proposals).toBe(proposed ? 1 : 0); expect(tree[PICKUP][DAY].packagesPickedUp).toBe(0);
     expect(readPickupJournal()).toHaveLength(0);
 });

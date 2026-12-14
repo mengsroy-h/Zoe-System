@@ -5974,6 +5974,9 @@
     },
     "tools/audit-tools/zoew/tests/zto-list-batch-clock-stop.test.tsx": {
       "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

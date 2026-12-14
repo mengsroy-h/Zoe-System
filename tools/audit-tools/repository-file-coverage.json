@@ -3466,6 +3466,9 @@
     "tools/audit-tools/zoew/tests/supabase-journal-full.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-journal-put-failure.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-journal-recovery.test.ts": {
       "policy": "zoew-self-verification"
     },

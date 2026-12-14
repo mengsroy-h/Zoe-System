@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
  *    (`holds` ➜ transaction ថ្មីពី intent (idempotent តាម token) · `prior` + ចុះរួច ➜ ដកវិញ · ផ្សេង ➜ ទម្លាក់)។
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { LEDGER_COMPANION_RULES, ledgerCompanionCopyState, ledgerCompanionState, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate, ledgerJournalWitness, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
+import { LEDGER_COMPANION_RULES, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
 import { SbNetworkError, SbRpcError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
 
 const DAY = '2026-10-14';
@@ -416,7 +416,7 @@ it.each(cases)('$name', async ({birth,price,applied,legacy,trash,expected}:any) 
     journal.remove=(s,t,id)=>{const result=remove(s,t,id);if(!journal.rows.size)complete();return result;};
     const db=createSupabaseDatabase(server.transport,{onListenerError:()=>{},onSynced:()=>{},onForbidden:()=>{},onTxOutcomeUnknown:()=>{}},
         {retryStepsMs:[5],pollFallbackMs:600000,rpcTimeoutMs:1000,writeJournal:journal,
-            ledgerCompanion:{state:ledgerCompanionState,copy:ledgerCompanionCopyState,witness:ledgerJournalWitness,update:ledgerJournalUpdate}});
+            ledgerCompanion:LEDGER_COMPANION_RULES});
     try {
         db.setTenantTopic('zoe:t1');db.setAuthed(true,'scope');
         await retired;

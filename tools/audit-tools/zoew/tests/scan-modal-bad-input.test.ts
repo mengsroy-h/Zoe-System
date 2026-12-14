@@ -1,6 +1,7 @@
 /**
  * ⛔ ប្រអប់ស្កេន (confirmPhone) ត្រូវបដិសេធ COD/DOD ដែលមានលេខខុសទម្រង់ ដូចការកែលុយដោយដៃ (submitManualAdjustment) ៖
  *    `<input type="number">` ពិតរាយការណ៍ value '' + validity.badInput ពេលវាយ "5-" · "1e" ➜ parseFloat('') = 0 ➜ កញ្ចប់ចុះ $0។
+ *    COD/DOD អវិជ្ជមាន ➜ មិនរក្សាទុកដែរ (ម្ចាស់យល់ព្រម ២០២៦-១២-១៤ ៖ មិនប្តូរជា 0 ស្ងាត់ៗ)។
  *    ច្បាប់ ៖ badInput ➜ មិនរក្សាទុក (គ្មានជួរថ្មីក្នុង history) ហើយ ledger ថ្ងៃ/ខែនៅដដែល។
  */
 import { webcrypto } from 'node:crypto';
@@ -150,6 +151,14 @@ async function scanWith(cod: string, dod: string) {
 it.each(['modalCodInput', 'modalDodInput'] as const)('⛔ %s មានលេខខុសទម្រង់ (badInput) ➜ មិនរក្សាទុកកញ្ចប់តម្លៃ 0 · ledger នៅដដែល', async (field) => {
     await scanWith('5', '0');
     badInput(field);
+    await confirmPhone();
+    await flush();
+    expect(rowsOf(PHONE)).toHaveLength(0);
+    expect(money()).toEqual([[10, 0, 1], [10, 0, 1]]);
+});
+
+it.each([['-5', '0'], ['5', '-1']] as const)('⛔ COD %s · DOD %s អវិជ្ជមាន ➜ មិនរក្សាទុកកញ្ចប់ (មិនប្តូរជា 0 ស្ងាត់ៗ) · ledger នៅដដែល', async (cod, dod) => {
+    await scanWith(cod, dod);
     await confirmPhone();
     await flush();
     expect(rowsOf(PHONE)).toHaveLength(0);

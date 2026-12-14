@@ -1,7 +1,8 @@
 /**
  * ⛔ កែតម្លៃ barcode (saveEditedBarcodePrice) ត្រូវបដិសេធមុនសរសេរអ្វីទាំងអស់ ដូចប្រអប់ស្កេន និងការកែលុយដោយដៃ ៖
  *    ១. ប្រអប់ COD/DOD មានលេខខុសទម្រង់ (`<input type="number">` ៖ value '' + validity.badInput ពេលវាយ "1e" · "5-" · "2..5") ➜ មិនរក្សាទុក $0
- *    ២. ចំនួនលើស SCAN_MONEY_MAX (ឧ. លេខ Barcode ចូលខុសប្រអប់ COD) ➜ មិនរក្សាទុក
+ *    ២. COD/DOD អវិជ្ជមាន (ឧ. "-5") ➜ មិនរក្សាទុក (មិនប្តូរជា 0 ស្ងាត់ៗ)
+ *    ៣. ចំនួនលើស SCAN_MONEY_MAX (ឧ. លេខ Barcode ចូលខុសប្រអប់ COD) ➜ មិនរក្សាទុក
  *    ក្នុងករណីទាំងពីរ តម្លៃ barcode និង ledger ថ្ងៃ/ខែនៅដដែល ហើយគ្មានការសរសេរទៅ server។
  */
 import { webcrypto } from 'node:crypto';
@@ -111,6 +112,13 @@ async function expectRefused() {
 describe('⛔ កែតម្លៃ barcode ៖ ប្រអប់មានលេខខុសទម្រង់ (badInput) មិនត្រូវរក្សាទុកតម្លៃ 0', () => {
     it.each(['editBcCodInput', 'editBcDodInput'] as const)('%s មានលេខខុសទម្រង់ ➜ តម្លៃ barcode និង ledger នៅ 10', async (field) => {
         badInput(field);
+        await expectRefused();
+    });
+});
+
+describe('⛔ កែតម្លៃ barcode ៖ COD/DOD អវិជ្ជមានត្រូវបដិសេធ មិនប្តូរជា 0 ស្ងាត់ៗ (ម្ចាស់យល់ព្រម ២០២៦-១២-១៤)', () => {
+    it.each([['editBcCodInput', '-5'], ['editBcDodInput', '-0.5']] as const)('%s = %s ➜ តម្លៃ barcode និង ledger នៅ 10', async (field, value) => {
+        input(field, value);
         await expectRefused();
     });
 });

@@ -660,8 +660,15 @@ export async function saveEditedBarcodePrice() {
     }
     let newCod = Math.round((parseFloat(fieldValue('editBcCodInput')) || 0) * 100) / 100;
     let newDod = Math.round((parseFloat(fieldValue('editBcDodInput')) || 0) * 100) / 100;
-    if (!Number.isFinite(newCod) || newCod < 0) newCod = 0;
-    if (!Number.isFinite(newDod) || newDod < 0) newDod = 0;
+    const negative = newCod < 0 ? 'editBcCodInput' : (newDod < 0 ? 'editBcDodInput' : null);
+    if (negative) {
+        const label = negative === 'editBcCodInput' ? 'COD' : 'DOD';
+        showToast(`⚠️ ${label} មិនអាចតិចជាង 0 ទេ។ មិនបានរក្សាទុកទេ ៖ សូមកែ ${label} ហើយចុចរក្សាទុកម្ដងទៀត។`);
+        focusField(negative);
+        return;
+    }
+    if (!Number.isFinite(newCod)) newCod = 0;
+    if (!Number.isFinite(newDod)) newDod = 0;
     const oversized = newCod > SCAN_MONEY_MAX ? 'editBcCodInput' : (newDod > SCAN_MONEY_MAX ? 'editBcDodInput' : null);
     if (oversized) {
         const label = oversized === 'editBcCodInput' ? 'COD' : 'DOD';

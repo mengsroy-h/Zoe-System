@@ -2,7 +2,7 @@ import { captureConnectionOperation } from '../services/connection-flow';
 import { captureTrashGenerationOwner, trashGenerationOwnerCurrent } from '../services/trash-generation';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { modalIsOpen, setModalDisplay } from '../core/modals';
-import { fieldValue, setFieldValue } from '../app/refs';
+import { fieldHasBadInput, fieldValue, focusField, setFieldValue } from '../app/refs';
 import { domText, viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
@@ -27,6 +27,7 @@ import { admitPriceOperation, capturePriceOperation, priceOperationCurrent } fro
 import { finishPriceOperation, withPriceOperationLock } from '../services/price-operation';
 import { readRestoreServerNode } from './restore';
 import { parseParcelNumber } from '../domain/parcel-number';
+import { SCAN_MONEY_MAX } from './scan-action';
 import type { ParcelRow } from '../domain/parcel';
 
 export function openViewListModal(id?) {
@@ -650,10 +651,32 @@ export function closeEditBarcodeModal() {
 }
 
 export async function saveEditedBarcodePrice() {
+    const badField = fieldHasBadInput('editBcCodInput') ? 'editBcCodInput' : (fieldHasBadInput('editBcDodInput') ? 'editBcDodInput' : null);
+    if (badField) {
+        const label = badField === 'editBcCodInput' ? 'COD' : 'DOD';
+        showToast(`⚠️ ${label} មិនមែនជាលេខត្រឹមត្រូវទេ។ មិនបានរក្សាទុកទេ ៖ សូមកែ ${label} ហើយចុចរក្សាទុកម្ដងទៀត។`);
+        focusField(badField);
+        return;
+    }
     let newCod = Math.round((parseFloat(fieldValue('editBcCodInput')) || 0) * 100) / 100;
     let newDod = Math.round((parseFloat(fieldValue('editBcDodInput')) || 0) * 100) / 100;
-    if (!Number.isFinite(newCod) || newCod < 0) newCod = 0;
-    if (!Number.isFinite(newDod) || newDod < 0) newDod = 0;
+    const negative = newCod < 0 ? 'editBcCodInput' : (newDod < 0 ? 'editBcDodInput' : null);
+    if (negative) {
+        const label = negative === 'editBcCodInput' ? 'COD' : 'DOD';
+        showToast(`⚠️ ${label} មិនអាចតិចជាង 0 ទេ។ មិនបានរក្សាទុកទេ ៖ សូមកែ ${label} ហើយចុចរក្សាទុកម្ដងទៀត។`);
+        focusField(negative);
+        return;
+    }
+    if (!Number.isFinite(newCod)) newCod = 0;
+    if (!Number.isFinite(newDod)) newDod = 0;
+    const oversized = newCod > SCAN_MONEY_MAX ? 'editBcCodInput' : (newDod > SCAN_MONEY_MAX ? 'editBcDodInput' : null);
+    if (oversized) {
+        const label = oversized === 'editBcCodInput' ? 'COD' : 'DOD';
+        const amount = oversized === 'editBcCodInput' ? newCod : newDod;
+        showToast(`⚠️ ${label} $${amount} ធំខុសធម្មតា (លើស $${SCAN_MONEY_MAX}) — ប្រហែលជាលេខ Barcode ឬលេខទូរស័ព្ទចូលខុសប្រអប់។ មិនបានរក្សាទុកទេ ៖ សូមកែ ${label} ហើយចុចរក្សាទុកម្ដងទៀត។`);
+        focusField(oversized);
+        return;
+    }
     const item = dataState.scanHistory.find((entry) => entry.id === uiState.activeParentItemId);
     if (!item) { closeModal('editBarcodePriceModal'); return; }
     const handle = capturePriceOperation(item, uiState.activeEditingBarcode, newCod, newDod);

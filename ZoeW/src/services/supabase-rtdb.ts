@@ -822,10 +822,15 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 if (prior && prior.writeProtocol !== 2 && !(prior.stage === 'queued' && prior.sentAfter === 0 && !prior.uncertain)) {
                     throw new SbRpcError('write protocol unverified', 'write_protocol', 0, '');
                 }
+                const priorMaySent = !!prior && (prior.stage !== 'queued' || prior.uncertain === true);
                 journalRow = Object.assign({}, prior || { v: 1, scope: authScope, topic, opId: args.p_op_id,
-                    ops: args.p_ops, queuedAt: Date.now() }, { writeProtocol: 2, stage: 'sent', sentAfter: prior && (prior.stage !== 'queued' || prior.uncertain) && prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen });
+                    ops: args.p_ops, queuedAt: Date.now() }, { writeProtocol: 2, stage: 'sent', sentAfter: priorMaySent && prior.sentAfter > 0 ? prior.sentAfter : serverNowSeen },
+                    priorMaySent ? { uncertain: true } : {});
                 if (sbLedgerIntent(intent) && !journalRow.intent) journalRow.intent = intent;
-                if (!writeJournal.put(journalRow)) throw new SbRpcError('write journal unavailable', 'write_journal', 0, '');
+                if (!writeJournal.put(journalRow)) {
+                    if (prior && !priorMaySent && typeof ownerCurrent === 'function') writeJournal.remove(prior.scope, prior.topic, prior.opId);
+                    throw new SbRpcError('write journal unavailable', 'write_journal', 0, '');
+                }
             }
             let data;
             try {
@@ -984,6 +989,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             return undo;
         }
         if (held !== 'holds') return null;
+        if (witnessed !== 'not-applied' && !(row.stage === 'queued' && row.uncertain !== true) && typeof ledgerRules.superseded === 'function'
+            && ledgerRules.superseded(exportVal(cloneCanonical(serverValueAt(op.p))), exportVal(cloneCanonical(op.x === undefined ? null : op.x)), intent)) return 'hold';
         const apply = { ...intent };
         delete apply.companion;
         return apply;
@@ -1141,7 +1148,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                     if (!current()) return;
                     if (topic !== 'zoe:' + serverTenant) { recoveryBlocked++; continue; }
                     const decided = companionDecision(row);
-                    if (decided) {
+                    if (decided === 'hold') recoveryBlocked++;
+                    else if (decided) {
                         followUps.push({ intent: decided, opId: row.opId });
                         companionRecoveries.set(row.opId, current);
                     } else writeJournal.remove(scope, topic, row.opId);

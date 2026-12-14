@@ -5,7 +5,7 @@
 // `zoew-sb-write:<opId>` (Firebase holds `zoew-write:<opId>` the same way) ➜ another tab never sends, recovers or discards
 // it; a row nobody holds (its tab closed) is still recovered.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ledgerCompanionState, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate, ledgerJournalWitness, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
+import { LEDGER_COMPANION_RULES, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
 import { SbNetworkError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
 
@@ -94,7 +94,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 async function openTab(server: any, name: string) {
   const db: any = createSupabaseDatabase(server.transport(name), { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: () => {} },
     { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: createLocalWriteJournal(lab.storage),
-      ledgerCompanion: { state: ledgerCompanionState, witness: ledgerJournalWitness, update: ledgerJournalUpdate } });
+      ledgerCompanion: LEDGER_COMPANION_RULES });
   db.setTenantTopic('zoe:t1'); db.setAuthed(true, 'scope');
   for (let i = 0; i < 200 && !db.isReady(); i++) await wait(5);
   return db;

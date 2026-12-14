@@ -2530,6 +2530,18 @@
     "tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/restore-cycle-money.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-modal-bad-input.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3322,6 +3334,9 @@
     "tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-round-trips.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scan-save-unknown.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3454,10 +3469,16 @@
     "tools/audit-tools/zoew/tests/supabase-journal-full.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-journal-put-failure.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-journal-recovery.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-ledger-replay-companion.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-companion-ring-evicted.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-live-op-retention.test.ts": {
@@ -3510,6 +3531,9 @@
     },
     "tools/audit-tools/zoew/tests/supabase-registry-purge.pg.test.ts": {
       "policy": "supabase-registry-purge"
+    },
+    "tools/audit-tools/zoew/tests/supabase-rules-hash-once.pg.test.ts": {
+      "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts": {
       "policy": "zoew-self-verification"
@@ -5807,6 +5831,9 @@
     "tools/audit-tools/zoew/tests/supabase-pickup-cleanup.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/revenue-rules-parity.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -5832,6 +5859,9 @@
       "policy": "supabase-db"
     },
     "supabase/migrations/20261213132626_zoe_rules_fast_sync.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261214070000_zoe_rules_hash_once.sql": {
       "policy": "supabase-db"
     },
     "tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts": {

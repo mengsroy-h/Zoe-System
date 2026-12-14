@@ -182,6 +182,12 @@ export function ledgerJournalWitness(value, prior, intent) {
     return ledgerOpWitness(record, ledgerJournalRecord(prior, intent), intent.token);
 }
 
+export function ledgerJournalSuperseded(value, sent, intent) {
+    const mine = ledgerOpRing(ledgerJournalRecord(sent, intent), intent.token)[intent.token];
+    const ring = ledgerOpRingOf(ledgerJournalRecord(value, intent));
+    return Object.keys(ring).filter((key) => ring[key] > mine).length >= LEDGER_OP_RING_MAX;
+}
+
 export function ledgerJournalUpdate(value, intent) {
     const daily = intent.bucket === 'daily';
     const months = daily ? null : value && typeof value === 'object' ? value : {};
@@ -708,3 +714,5 @@ export function commitMonthlyRevenueDelta(ymKey, codToAdd, dodToAdd, countToAdd,
         return ledgerRejectionVerdict(error);
     });
 }
+
+export const LEDGER_COMPANION_RULES = Object.freeze({ state: ledgerCompanionState, copy: ledgerCompanionCopyState, witness: ledgerJournalWitness, update: ledgerJournalUpdate, superseded: ledgerJournalSuperseded });

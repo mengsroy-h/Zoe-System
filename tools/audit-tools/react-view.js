@@ -274,7 +274,7 @@ function wrappedTransactionCallSites(sources) {
 }
 
 const REACT_HELPERS = [
-    'elementOf', 'field', 'fieldValue', 'setFieldValue', 'fieldChecked', 'setFieldChecked',
+    'elementOf', 'field', 'fieldValue', 'fieldHasBadInput', 'setFieldValue', 'fieldChecked', 'setFieldChecked',
     'focusField', 'focusFieldAsIs', 'openFilePicker', 'isFieldFocused',
     'activeElementIsTextField', 'activeElementIsInModal', 'blurActiveElement',
     'rectOfElement', 'elementSize', 'setScrollTop', 'setElementScrollTop', 'takeScriptScrollTop', 'scrollChildIntoView',

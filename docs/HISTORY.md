@@ -108,11 +108,34 @@
 
 ### ZoeW [2.50.268] — 2026-12-14 · 🔒 Audit ឯកសារ ZTO ដែលជាប់សោ ៖ បញ្ជី ZTO មិនបញ្ចូលកញ្ចប់យករួចស្ទួន (A667) · Cookie ZTO មិនបាត់ពេល Blobs ដាច់ (A668 · A669) · ការពិនិត្យ Sign មិនបញ្ចប់មុនពេល និងមិនរង់ចាំ backoff (A670 · A671) · Palm (A672–A674) · ផ្ទាំងបញ្ជី ZTO (A675–A678)
 
-**ZoeW** (`zoew-v529` ➜ `zoew-v532` · លេខកំណែរំលង 2.50.266 · 2.50.267 ដែល PR 466 · 467 កំពុងប្រើ)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Function `zto-order-detail` (A668 · A669 · A673 · A674) · គ្មាន rules · គ្មាន SQL · Android native មិនប្រែ · forbidden-zone LOCK មិនប៉ះ។ **ZTO LOCK** ៖ សំណើម្ចាស់គម្រោង «ខ. កែទាំង ១២» (2026-12-14) ➜ sha256 ថ្មីសម្រាប់ `zto-palm-login.ts` · `zto-palm.js` · `zto-order-detail-core.cjs` · `zto-list-sync.ts` · `zto-status.ts`។
+**ZoeW** (`zoew-v531` ➜ `zoew-v532` · ដាក់លើ PR 466 · 467 ៖ merge តាមលំដាប់ 466 ➜ 467 ➜ 468)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Function `zto-order-detail` (A668 · A669 · A673 · A674) · គ្មាន rules · គ្មាន SQL · Android native មិនប្រែ · forbidden-zone LOCK មិនប៉ះ។ **ZTO LOCK** ៖ សំណើម្ចាស់គម្រោង «ខ. កែទាំង ១២» (2026-12-14) ➜ sha256 ថ្មីសម្រាប់ `zto-palm-login.ts` · `zto-palm.js` · `zto-order-detail-core.cjs` · `zto-list-sync.ts` · `zto-status.ts`។
 - **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 ការទាញបញ្ជី ZTO មិនបញ្ចូលកញ្ចប់ដែលយករួច ហើយច្បាប់ធុងសំរាមរបស់វាលុបរួច (COD មិនរាប់ពីរដង) · Cookie ZTO ដែលនៅដំណើរការ នៅប្រើបានពេល Netlify Blobs ដាច់ · ការពិនិត្យ Sign មិនដោះការរង់ចាំ ៧ ថ្ងៃ ខណៈកញ្ចប់ដែល Sign លាក់នៅក្រោយសញ្ញាស្តារ ហើយបន្តរៀងរាល់ ២០ វិនាទី · Palm ៖ refresh ដែលក្លាយជាសាខាផ្សេងសុំ Login · Blob គ្មាន ETag មិនសរសេរជាន់ · ទំព័រ Sign ខ្លីមិនរាប់ថាគ្រប់ · ផ្ទាំងបញ្ជី ZTO អានគ្រប់ទំព័រ Sign · រក្សាភស្តុតាងពេលបិទ/បើកក្នុងពេលទាញ · អានបញ្ជីបញ្ហាពីថ្ងៃកញ្ចប់បើកចាស់ជាងគេ · Supabase បាត់នាឡិកាកណ្តាលការបញ្ចូល ➜ ប្រាប់ «មិនទាន់បញ្ចូល N»។ អ្នកយាម ៖ ១៣ ឯកសារថ្មី (ផ្នែក ២ · 2026-12-14 · A667–A678) ៖ `main` `2454628` FAIL 15/16 · ក្រោយកែ 16/16 · តេស្ត ZTO · lookup · scan-queue 2620/2620 (`lookup-key-restore-idb` ត្រូវការ Chromium ➜ CI)។ សកម្មភាពដោយដៃ ៖ គ្មាន (Function deploy ជាមួយ App)។ គោលការណ៍ថ្មី (A667) ៖ កញ្ចប់ក្នុង `pickedUpBarcodes` ដែលលែងមានក្នុងប្រវត្តិ និងធុងសំរាម ➜ «too-old-purged» ទោះជាជួរមកដល់ ➜ បើត្រូវបញ្ចូលវិញ ៖ ស្កេនដោយដៃ។
+
+### ZoeW [2.50.267] — 2026-12-14 · ⚡ ការស្កេនរក្សាទុកលឿនជាងមុន ៖ Firebase រង់ចាំ server តិចជាងមុន (A665) · Supabase ពិនិត្យ rules លឿនជាងមុន (A666)
+
+**ZoeW** (`zoew-v530` ➜ `zoew-v531`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ ធ្វើលើ PR 466 (2.50.266 · Audit លុយ/ledger) តាមការជ្រើសរបស់ម្ចាស់ ៖ merge 466 មុន ហើយ 467 បន្ទាប់។ គ្មាន Function · គ្មាន rules Firebase · **SQL ៖ migration ១ `20261214070000_zoe_rules_hash_once.sql` (A666)** · ឯកសារជាប់សោ (app.css · forbidden-zone LOCK · ZTO LOCK) មិនប៉ះ · Android native មិនប្រែ។ សំណើម្ចាស់ ៖ «វាស់ល្បឿន read write sync ជាមួយ ZTO និង Backend ទាំងពីរ … បង្កើនល្បឿន តែកុំអោយប៉ះពាល់ដល់អ្វីផ្សេង»។
+- **`src/services/scan-operation.ts`** (A665)៖ ជំហានបញ្ចប់ការស្កេន (`finalizeScanOperation()`) អាន op ព្រមគ្នាជាមួយជួរ · registry · ledger ខែ និងថ្ងៃ (មុននេះអាន op មុន ទើបអានផ្សេង) · ជំហានរក្សាទុកផ្ញើជួរដែលទើបអានពី server (copy) ឲ្យជំហានបញ្ចប់ ➜ មិនអានជួរដដែលម្តងទៀត · recovery ក្រោយបើក App ក៏ផ្ញើជួររបស់វាដូចគ្នា។ ការអានដែលបរាជ័យ ➜ HOLD ដូចមុន · op `committed` រួច ➜ បញ្ចប់តាមបង្កាន់ដៃដូចមុន។
+- **`supabase/migrations/20261214070000_zoe_rules_hash_once.sql`** (A666)៖ `private.zoe_rules_flat_ok_v1()` គណនា `sha256(zoe_rules())` តែម្តងក្នុង transaction មួយ (ចាំក្នុង GUC ក្នុង transaction ដែលភ្ជាប់នឹងស្នាម `oid@ctid@xmin` របស់ `zoe_rules` និង `zoe_rules_orig_hash_v1`) · `private.zoe_check_location()` ចម្លងពី `20261122210000` ប្តូរតែមួយបន្ទាត់ទៅប្រើ helper នេះ។ rules ប្តូរក្នុង transaction ដដែល ➜ ស្នាមប្តូរ ➜ គណនាថ្មី · transaction ថ្មី ➜ គណនាថ្មី។ Rules មិនប្តូរ។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ហាង Firebase ៖ ការស្កេនមួយកញ្ចប់រង់ចាំ server ជាប់គ្នា ១៧ ➜ ១៦ ជុំ ហើយអានជួរស្កេនពី server ១ ដងជំនួស ២ (recovery ក៏ ២ ➜ ១)។ ហាង Supabase (Postgres 17 ក្នុងម៉ាស៊ីន) ៖ ស្កេន ១ កញ្ចប់ ហាងទទេ 69 ➜ 59.5 ms · ហាងមាន ៣០០០ ស្កេន 81 ➜ 63.6 ms · ក្រុម ៨ 80 ➜ 62.7 ms ក្នុងមួយកញ្ចប់ · CAS និង pull ដូចមុន។ លុយ ៖ ច្បាប់ និងលទ្ធផលដូចមុន ១០០%។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/scan-round-trips.test.ts` (ថ្មី ៧ ករណី ៖ ជម្រៅជុំ server · ការអានជួរ · ការអានបរាជ័យ R/D/M ➜ HOLD ហើយ recovery commit ម្តង · ការអានខែបរាជ័យតែម្តង ➜ HOLD · op committed ដោយផ្លូវផ្សេង) ៖ `main` `2454628` FAIL ២ · ក្រោយកែ 7/7 · `tools/audit-tools/zoew/tests/supabase-rules-hash-once.pg.test.ts` (ថ្មី ៤ ករណី · savepoint រួមផង) ៖ គ្មាន migration FAIL ៤ · ក្រោយ 4/4។ សកម្មភាពដោយដៃ ៖ គ្មាន (Supabase ដាក់ migration ពេល merge · Firebase គ្មាន rules ត្រូវ Publish)។
+
+### ZoeW [2.50.266] — 2026-12-14 · 💵 COD/DOD ខុសទម្រង់ ឬធំខុសធម្មតា មិនរក្សាទុក (A660 · A661) · 🧾 recovery ledger Supabase មិនបូកស្ទួន (A662) · 🗑️ journal សម្អាតដែលធុងសំរាមត្រូវស្តារ ចូលនិវត្តន៍ (A663) · 💾 journal Supabase សរសេរមិនចូល មិនបូកស្ទួន (A664)
+
+**ZoeW** (`zoew-v529` ➜ `zoew-v530`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (app.css · forbidden-zone LOCK · ZTO LOCK) មិនប៉ះ · Android native មិនប្រែ។
+- **`src/features/barcode-ops.ts`** `saveEditedBarcodePrice()` (A660 · A661)៖ ប្រអប់ COD/DOD ដែល `validity.badInput` (វាយ `5-` · `1e`) · តម្លៃអវិជ្ជមាន (`-5`) ឬតម្លៃលើស `SCAN_MONEY_MAX` ➜ toast ប្រាប់ប្រអប់ · focus ប្រអប់នោះ · មិនសរសេរអ្វីទាំងអស់ ⛔ មិនរក្សាទុកជា $0។
+- **`src/features/scan-action.ts`** `confirmPhone()` (A660)៖ ប្រអប់ COD/DOD ដែល `validity.badInput` ឬតម្លៃអវិជ្ជមាន ➜ បដិសេធដូចតម្លៃធំខុសធម្មតា (toast · focus · មិន claim · មិនសរសេរ)។
+- **`src/services/supabase-rtdb.ts`** `companionDecision()` · **`src/domain/ledger.ts`** `ledgerJournalSuperseded()` · `LEDGER_COMPANION_RULES` (A662)៖ ជួរ companion ដែល witness សម្រេចមិនបាន ហើយ ring របស់ server មាន seq ធំជាង seq របស់ intent យ៉ាងតិច ១២ (token ត្រូវរុញចេញ) ➜ HOLD (blocked) ដូច Firebase ⛔ មិនបូក delta ម្តងទៀត · `firebase-init.ts` និងតេស្តប្រើ object rules តែមួយ។
+- **`src/services/supabase-rtdb.ts`** `rpc()` (A664)៖ ការផ្ញើឡើងវិញដែល row មុនមិនមែន `queued` (ឬ uncertain) សរសេរ `uncertain` មុនផ្ញើ · journal សរសេរមុនផ្ញើធ្លាក់ក្នុង `runTransaction()` ➜ ដក row `queued` មុន (មិនដែលផ្ញើ) ចេញ · ក្នុង recovery ពេលបើក App រក្សាទុក (blocked)។
+- **`src/domain/cleanup.ts`** `resumeCleanupJournalEntry()` · `cleanupTrashRestored()` (A663)៖ journal ដែលនៅ stage `slot`/`moved` ហើយ copy ធុងសំរាមរបស់វាត្រូវឧបករណ៍ផ្សេងស្តាររួច (consumption `restore` · source · generation · `deletedAt` · row birth ត្រូវគ្នា) ➜ ចូលនិវត្តន៍ ជាមួយ Sentry `zone: 'data'`។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+វាយ COD ឬ DOD ខុសទម្រង់ក្នុងផ្ទាំងស្កេន ឬផ្ទាំងកែតម្លៃ ➜ App ប្រាប់ឲ្យកែប្រអប់នោះ (មុននេះ ៖ រក្សាទុកជា $0 ហើយកាត់ប្រាក់ថ្ងៃ និងខែ)។ ផ្ទាំងកែតម្លៃបដិសេធតម្លៃលើស $100000 ដូចផ្ទាំងស្កេន។ ផ្នែកផ្សេងមិនប្រែសម្រាប់អ្នកប្រើ។ អ្នកយាម ៖ `price-edit-input-guard` · `scan-modal-bad-input` · `supabase-companion-ring-evicted` · `supabase-journal-put-failure` · `cleanup-journal-restored-retire` (ផ្នែក ២)។ **សកម្មភាពដែលត្រូវធ្វើដោយដៃ ៖ គ្មាន** (គ្មាន rules · គ្មាន migration)។
 
 ### ZoeW [2.50.265] — 2026-12-14 · 💾 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើម មិនរារាំងការសរសេរពេលបើកវិញ (A658)
 
@@ -2702,6 +2725,31 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 - **A678 · Supabase បាត់នាឡិកាកណ្តាលការបញ្ចូល ➜ `return` ស្ងាត់**៖ គ្មាន «មិនទាន់បញ្ចូល N» ដូចផ្លូវ Firebase។ កែ ៖ នាឡិកា ឬ offline ➜ `stop` · `break` ➜ សេចក្តីសង្ខេប · session បាត់ ➜ `return` ដូចមុន។ អ្នកយាម `zto-list-batch-clock-stop.test.tsx`។
 - **ផ្ទៀង (ran)**៖ `main` + guard ១៣ ឯកសារ ៖ FAIL 15/16 (ករណី 401 របស់ A668 ជាប់លើ `main` ដោយត្រឹមត្រូវ) · ក្រោយកែ 16/16 · vitest `zto-*` · `lookup-*` · `scan-queue*` 113 ឯកសារ ៖ 2620 ជាប់ · `lookup-key-restore-idb` ត្រូវការ Chromium (CI) · typecheck · lint · `repository-file-coverage` ជាប់ · checker Cookie (`zto-cookie-store` · `zto-budget` · `zto-cookie-session` · `zto-signed-status`) ជាប់ · checker ត្រូវការ measure tree ➜ CI។
 - **ដែនកំណត់**៖ A674 ទំព័រខ្លីដែលគ្មាន `pageSize` មិនទាន់ចាប់ · A673 index សាខានៅគ្មានលក្ខខណ្ឌ · ផ្ទៀងលើ ZTO ពិតមិនទាន់ធ្វើ (គ្មានការហៅ Palm write)។
+
+### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ វាស់ល្បឿន read · write · sync ជាមួយ ZTO និង Backend ទាំងពីរ ➜ ស្កេន Firebase (A665) · rules Supabase (A666) · ការបង្កើនល្បឿនដែលមិនធ្វើ
+
+- **សំណើ**៖ «វាស់ល្បឿននៃការ read write sync ជាមួយ ZTO និង Backend ទាំងពីរ … អាចបង្កើនល្បឿនអោយលឿនបំផុតដល់កម្រិតណា តែកុំអោយការបង្កើនល្បឿនប៉ះពាល់ដល់អ្វីផ្សេង» · ម្ចាស់ជ្រើស «ធ្វើក្រុម ក និង ខ» (ខ = ឯកសារ ZTO LOCK) · «ផ្ទៀងផ្ទាត់ម្តងហើយម្តងទៀតរហូតដល់លែងមានចន្លោះឬកំហុស ទើបខ្ញុំយល់ព្រម merge»។
+- **ការវាស់ (`main` `2454628`)**៖ Supabase (Postgres 17 ក្នុងម៉ាស៊ីន · migration ទាំងអស់ · គ្មានបណ្តាញ) ៖ `zoe_scan_commit_v2` ១ កញ្ចប់ 69 ms (ហាងទទេ) · 81 ms (៣០០០ ស្កេន) · ៨ កញ្ចប់ 641 ms · `zoe_write_v2` CAS 6.3 ms · `zoe_pull_delta` 3.3 ms · pull ពេញ ៣០០០ ស្កេន 305 ms។ ស្កេនមួយកញ្ចប់ហៅ `zoe_check_location` ~១៦ ដង ហើយរាល់ដងគណនា `sha256(zoe_rules()::text)` (~1 ms)។ Firebase (រាប់ពីកូដ ហើយវាស់ដោយ guard) ៖ ស្កេនមួយកញ្ចប់ ១៧ ជុំ server ជាប់គ្នា · ជួរស្កេនត្រូវអាន ២ ដង។ ZTO ៖ មិនវាស់ផ្ទាល់ (គ្មានការហៅ ZTO ពិតពីម៉ាស៊ីននេះ)។
+- **A665 · ស្កេន Firebase អានជួរស្ទួន និងអាន op មុនការអានផ្សេង**៖ `finalizeScanOperation()` អាន op ហើយទើបអានជួរ · registry · ខែ · ថ្ងៃ ហើយជួរដែល `saveScanOperation()` ទើបអានឡើងវិញ ត្រូវអានម្តងទៀត។ ការកែ ៖ អាន op ព្រមគ្នាជាមួយ ៤ ទៀត (ការអានផ្សេងដែលបរាជ័យ រង់ចាំរហូតពិនិត្យ op រួច ➜ op `committed` ➜ `finishCommittedScan` · ផ្សេងពីនោះ ➜ បោះកំហុស ➜ HOLD ដូចមុន) · save និង recovery ផ្ញើជួរដែលអានរួច (copy JSON)។ **ការបង្កើនល្បឿនដែលបោះបង់** ៖ រំលងការអាន op មុនសរសេរ admitted ក្នុង claim ➜ ការអាន REST មានពេលកំណត់ តែ `sdk.update` គ្មាន ➜ offline/យឺត claim នឹងរង់ចាំ ហើយដាក់ការសរសេរ admitted ក្នុងជួរ ជំនួសការបរាជ័យភ្លាម ➜ មិនធ្វើ។ អ្នកយាម `scan-round-trips.test.ts` ៧ ករណី ៖ `main` FAIL ២ (ជម្រៅ 17 > 16 · ជួរអាន ២ ដង) · ក្រោយកែ 7/7 · `scan-finalize-month-ring` ដដែល។ ការពិនិត្យឯករាជ្យ (subagent អានតែប៉ុណ្ណោះ) ៖ ជួរដែលផ្ញើចូល finalize ស្មើការអានលើកទី ២ ចាស់គ្រប់ផ្លូវ ព្រោះ rules `$itemId/.write` ហាមប្តូរជួរពេលមាន `scanPending` · mutation ដក `if (failed) throw` រួចពីតេស្ត ៦ ចាស់ ➜ បន្ថែមករណី «ការអានខែបរាជ័យតែម្តង» (mutation ➜ FAIL ១)។
+- **A666 · Supabase គណនា hash rules ~១៦ ដងក្នុងស្កេនមួយកញ្ចប់**៖ migration `20261214070000_zoe_rules_hash_once.sql` ៖ `private.zoe_rules_flat_ok_v1()` ចាំលទ្ធផលក្នុង GUC `zoe.rules_flat_ok_v1` (transaction-local) ជាមួយស្នាម `oid@ctid@xmin` នៃ `zoe_rules` និង `zoe_rules_orig_hash_v1` (pg_proc) ➜ `create or replace` ក្នុង transaction ដដែល ➜ ctid ប្តូរ ➜ គណនាថ្មី · GUC ក្លែង (ស្នាមចាស់) ➜ មិនប្រើ · rollback ➜ ត្រឡប់ត្រឹមត្រូវ។ `zoe_check_location()` ចម្លងពី `20261122210000` ប្តូរតែបន្ទាត់ `use_flat`។ migration គ្មាន `do` block ផ្ទៀងខ្លួនឯង ៖ block នោះគណនា hash rules ៣ ដង (~១៣០ ms) ហើយ `supabase-rls-test` អនុវត្ត migration ទាំងអស់ ~១២៥ ដង ➜ CI ផ្នែក 2/5 លើ `df9eefe` ៖ `supabase-rls` 303.8s លើសពិដាន 300s (ព្យួរ)។ ការផ្ទៀងដដែលនៅក្នុងអ្នកយាម pg ខាងក្រោម (រួមទាំង «ស្នាមត្រឹមត្រូវ ➜ ប្រើលទ្ធផលដែលចាំ» ៖ ផ្លូវ cache ត្រូវដក ➜ FAIL ១ · ស្តារ ➜ 4/4 · អ្នកពិនិត្យឯករាជ្យរកឃើញ)។ វាស់ ៖ ១ កញ្ចប់ 69 ➜ 59.5 ms · ៣០០០ ស្កេន 81 ➜ 63.6 ms · ក្រុម ៨ 80 ➜ 62.7 ms/កញ្ចប់។ អ្នកយាម `supabase-rules-hash-once.pg.test.ts` ៤ ករណី (savepoint ៖ rollback to ➜ ស្នាមមុន · release ➜ false) ៖ គ្មាន migration FAIL ៤ · ក្រោយ 4/4 · ព្រំដែន ៖ GUC `zoe.rules_flat_ok_v1` កំណត់បានដោយ SQL ផ្ទាល់ (ស្នាមត្រឹមត្រូវ + `=t` ➜ true ទោះ rules ខុស) ដូច `zoe.internal_write` · `zoe.raw_docs` ដែលមានស្រាប់ ➜ PostgREST/RPC គ្មានផ្លូវហៅ `set_config` ឬកំណត់ GUC ឈ្មោះសេរី · `supabase-rls-test` 678 · `supabase-datastore-test` 292 · `supabase-scan-rules-test` 549/0 · `supabase-data-tools-test` 160 · `supabase-audit-archive-test` 40 · vitest supabase/pg ៨៧ ឯកសារ 1188/1188។
+- **ការសង្កេត (មិនកែ)**៖ `supabase-rls-test` លើ `main` ប្រើ 245–285s នៃពិដាន 300s ក្នុង CI ផ្នែក 2/5 (run ៤ ចុងក្រោយ) ព្រោះ mutation នីមួយៗអនុវត្ត migration ទាំងអស់ពីដើម ➜ migration ធ្ងន់បន្តិចទៀតនឹងលើសពិដាន។ CLAUDE.md ហាមដោះស្រាយដោយដំឡើង `CHECKER_TIMEOUT` ➜ ផ្លូវត្រឹមត្រូវគឺធ្វើឲ្យ checker លឿន (ឧ. template ក្រោយ migration ដែល mutation មិនប៉ះ) ក្នុងការងារដាច់ដោយឡែក។
+- **ការបង្កើនល្បឿនដែលពិនិត្យ ហើយមិនធ្វើ (ក្រុម ខ ៖ ZTO LOCK មិនប៉ះ)**៖
+  - Function ចាំ `my_account` ៣០–៦០ វិនាទី ៖ `zto-list-sync-test` ផ្នែក ២០ ទាមទារ «token ដដែលត្រូវផ្ទៀង session រាល់សំណើ» និង «session ត្រូវដក ➜ JWT ចាស់បិទភ្លាម» ➜ cache នឹងបន្ថយ guard សុវត្ថិភាព។
+  - Palm `/getUserInfo` ព្រមគ្នាជាមួយ `/scan/page/scan` ៖ `zto-palm-server.test.ts` «another SSO branch or redirect blocks detail read» ទាមទារការហៅ Argus តែ ១ ពេលអត្តសញ្ញាណខុស ➜ មិនអាចផ្ញើការអានបញ្ជីមុនផ្ទៀង · ចាំអត្តសញ្ញាណឆ្លងសំណើ ៖ ទំព័រដំណើរការព្រមគ្នារួច ចំណេញតែពេល instance ក្តៅក្នុង TTL ➜ ចំណេញតិច ប្រឈមលើការផ្ទៀងអត្តសញ្ញាណ។
+  - ទាញទំព័រដែលចាំមុន ៖ Palm ដាក់ទំព័រដែលចាំ (`ztoPalmPageHint()`) ជាមួយទំព័រ ១ រួចហើយ · Cookie ទាញទំព័រ ២..N ព្រមគ្នារួចហើយ · `problem` ព្រមគ្នា ➜ ហៅ ZTO បន្ថែមរាល់ជុំ ទោះគ្មានកញ្ចប់ «ផ្ញើចេញ» ➜ មិនធ្វើ។
+  - ក្រុមបញ្ចូល Supabase ៨ ➜ ១៦ ៖ ៨ ជ្រើសដោយសារ `statement_timeout` 8s (១០០ កញ្ចប់ 9.8s) ហើយមិនទាន់វាស់លើ Supabase hosted · ១៦ ពន្យារ tenant lock ពីរដង (ទូរស័ព្ទផ្សេងរង់ចាំ) ➜ មិនធ្វើ។
+  - notify Supabase រំលង root ដែលមិនប្រែ ៖ `canonicalJson` history ៣០០០ ជួរ (1.8 MB) 33 ms + clone 15 ms លើកុំព្យូទ័រ · ការរំលងដោយសុវត្ថិភាពត្រូវការ version root ឬ memo ក្នុង doc ➜ ហានិភ័យ listener (អេក្រង់ · លុយ) ចាស់ · មិនទាន់វាស់លើទូរស័ព្ទ ➜ ទុកពេលក្រោយ។
+
+### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ Audit តាមផ្នែក — ផ្នែកទី ១ លុយ/ledger (A660 ➜ A664)
+
+- **វិធី**៖ branch `claude/money-ledger-audit` ពី `main` `2454628` (ZoeW 2.50.265)។ subagent ៥ រកស្របគ្នាតាមផ្នែករង ៖ `domain/ledger.ts` និង recovery ledger · ការសម្អាត/ដក/លុប · ការស្តារ/purge · ការបង្ហាញចំណូល និងលុយចូលពីការស្កេន/កែតម្លៃ · SQL Supabase និង rules។ ចំណុចនីមួយៗត្រូវមានតេស្តធ្លាក់លើ `2454628` មុនកែ។ ផ្នែករងស្តារ/purge និង SQL/rules រកមិនឃើញកំហុស (តេស្តបញ្ជាក់ `restore-cycle-money.test.ts` · `revenue-rules-parity.pg.test.ts` លើ Postgres ក្នុងម៉ាស៊ីន បៃតងលើ `2454628`)។
+- **A660 · COD/DOD ខុសទម្រង់រក្សាទុកជា $0 (ផ្ទាំងកែតម្លៃ · ផ្ទាំងស្កេន)**៖ `<input type="number">` ដែលវាយ `5-` · `1e` · `2..5` ឆ្លើយ `value === ''` និង `validity.badInput` ➜ `parseFloat('') || 0` = 0 ➜ ការកែតម្លៃសរសេរ barcode $0 ហើយកាត់ ledger ថ្ងៃ និងខែ (10 ➜ 0) ជាមួយ ✅ · ផ្ទាំងស្កេនរក្សាទុកកញ្ចប់ COD $0។ `submitManualAdjustment()` បដិសេធ badInput រួចហើយ ប៉ុន្តែប្រអប់លុយពីរនេះទេ។ អ្នកយាម `price-edit-input-guard.test.ts` (FAIL ៤/៥ លើ `2454628` ៖ `expected 10 to be +0`) · `scan-modal-bad-input.test.ts` (FAIL ២/៣ ៖ ជួរត្រូវបានសរសេរ)។ **ម្ចាស់យល់ព្រម (2026-12-14 «យល់ព្រម»)** ៖ COD/DOD អវិជ្ជមាន (`-5`) បដិសេធដូចគ្នា (toast · focus · មិនសរសេរ) ជំនួស clamp ជា 0 ស្ងាត់ៗ ➜ ករណីថ្មីក្នុងអ្នកយាមទាំងពីរ FAIL ៤/៤ មុនកែ (`expected 10 to be +0` · ជួរត្រូវបានសរសេរ) ➜ បៃតង។
+- **A661 · ផ្ទាំងកែតម្លៃគ្មាន `SCAN_MONEY_MAX`**៖ ផ្ទាំងស្កេន និង `scan-queue` បដិសេធលើស $100000 (លេខ Barcode ឬលេខទូរស័ព្ទចូលខុសប្រអប់) តែការកែតម្លៃទទួល ➜ 885012345678 ចូលជា COD និង ledger។ កែឲ្យដូចផ្ទាំងស្កេន (toast · focus · មិនសរសេរ)។ ⚠️ ប្រសិនម្ចាស់ត្រូវការតម្លៃលើស $100000 ក្នុងការកែ នេះជាសំណួរគោលការណ៍។ អ្នកយាម ៖ ករណីក្នុង `price-edit-input-guard.test.ts`។
+- **A662 · recovery companion លើ Supabase បូក delta ស្កេនពីរដង ពេល token ចេញពី ring**៖ ជួរ `revenue-delta` មាន `companion` (ផ្លូវ `addOrUpdateEntry` legacy ឬជួរពី client ចាស់) ចុះលើ server តែចម្លើយបាត់ · ឧបករណ៍ផ្សេងសរសេរថ្ងៃនោះ ≥ ១២ ដង (`LEDGER_OP_RING_MAX`) ➜ token របស់យើងចេញពី ring ➜ `ledgerJournalWitness()` = `null` · barcode `holds` ➜ `companionDecision()` ត្រឡប់ `apply` ➜ COD 57 ➜ 62។ Firebase (`native-write-recovery.ts` `settleRow`) HOLD ជួរដដែល។ កែ ៖ `ledgerJournalSuperseded()` (ring server មាន seq ធំជាង seq ដែល intent នឹងទទួល យ៉ាងតិច `LEDGER_OP_RING_MAX` ➜ ring រុញ token យើងចេញបាន ➜ សម្រេចមិនបាន) ➜ HOLD `recoveryBlocked` · តិចជាង ១២ ➜ ring មិនដែលរុញ token យើងចេញ ➜ CAS មិនដែលចុះ ➜ apply (អ្នកពិនិត្យឯករាជ្យជុំ ១ ៖ ច្បាប់ «seq ធំជាងមួយ» HOLD ledger Supabase គ្មាន ring ដែលការស្កេន SQL សរសេរ ➜ ករណីទី ៣ ក្នុងអ្នកយាម) · ring ដែលមានតែ seq តូចជាង (fixture សំយោគក្នុង `supabase-ledger-replay-companion` ករណីទី ១ ៖ គ្មាន writer ពិតណាទម្លាក់ ring ទេ ព្រោះគ្រប់ writer ឆ្លង `ledgerOpRing()`) នៅ apply ដូចមុន · row `queued` មិន `uncertain` (មិនដែលផ្ញើ) ➜ apply ម្តង ទោះ ring ពេញ (អ្នកពិនិត្យឯករាជ្យជុំ ៣ ៖ ករណីទី ៤ ក្នុងអ្នកយាម)។ `firebase-init.ts` និងតេស្តប្រើ `LEDGER_COMPANION_RULES` តែមួយ ⛔ មិនចម្លង wiring ដោយដៃ។ អ្នកយាម `supabase-companion-ring-evicted.test.ts` (ករណី ១ FAIL លើ `2454628` ៖ `expected 62 to be 57` · ករណី ៣ FAIL លើច្បាប់ទូលាយ ៖ `blocked: 1`)។
+- **A663 · journal សម្អាតនៅ `slot`/`moved` ដែលធុងសំរាមត្រូវស្តារលើឧបករណ៍ផ្សេង មិនចូលនិវត្តន៍**៖ លុប (ឬការសម្អាត «យករួច») ៖ ធុងសំរាមចុះ · App ស្លាប់មុន `clearCleanupJournalEntry()` · ឧបករណ៍ផ្សេងស្តារ ➜ consumption `restore` ➜ `cleanupTrashUnconsumed()` false · ផ្លូវភស្តុតាងស្តាររត់តែ stage `collected`/`flip`/`ledger` · `cleanupTrashPurged()` មើលតែ `purge` (A534) ➜ journal នៅជារៀងរហូត ➜ រាប់ក្នុង `CLEANUP_JOURNAL_MAX` (ពេលពេញ ការសម្អាតស្វ័យប្រវត្តិ រួមទាំងការកាត់ «ត្រឡប់» ឈប់) · `busyDays()` រំលងថ្ងៃនោះ។ កែ ៖ `cleanupTrashRestored()` (kind `restore` · source · generation · `deletedAt` · row birth) ➜ ចូលនិវត្តន៍។ សុវត្ថិភាព ៖ ការស្តារ copy `remove`/`returned` ត្រូវការ receipt ledger ទាំងពីរ (`restoreLedgerKeyFor()` ➜ `RESTORE_LEDGER_PENDING`) ដូច្នេះ consumption `restore` លើ `slot`/`moved` មានន័យថាគ្មានលុយជំពាក់។ អ្នកយាម `cleanup-journal-restored-retire.test.ts` ករណី ៦ · ៧ (FAIL លើ `2454628` ៖ `[['delete','slot']]` · `[['close','slot']]`) · ករណី ១–៥ ផ្ទៀង Remove/abandon/Delete មួយដង។
+- **A664 · journal Supabase សរសេរមិនចូល (storage ពេញ) ធ្វើឲ្យ row ដែលចុះរួចអានថា «មិនដែលផ្ញើ»** (អ្នកពិនិត្យឯករាជ្យជុំ ៤ · មានលើ `2454628` ដែរ)៖ `queued` ត្រូវសង់ពី row ដែលរក្សាទុក មិនមែនពីអ្វីដែល tab ឃើញ ៖ (ក) ផ្ញើចុះ ចម្លើយបាត់ · `put()` ដែលសម្គាល់ `uncertain` ធ្លាក់ (មិនពិនិត្យតម្លៃត្រឡប់) ➜ ការប៉ុនប៉ងបន្ទាប់ unsent ➜ `queued` មិន uncertain ➜ token ចេញពី ring ➜ recovery apply ➜ 57 ➜ 62 · (ខ) row `queued` · `put()` មុនផ្ញើធ្លាក់ ➜ `write_journal` not-applied ➜ `runLedgerTransaction()` ផ្ញើ token ដដែលក្នុង row ថ្មី ហើយចុះ ➜ row ចាស់នៅ `queued` ➜ recovery apply ម្តងទៀត។ កែ ៖ row មុនមិនមែន `queued` (ឬ uncertain) ➜ row មុនផ្ញើមាន `uncertain` · `put()` មុនផ្ញើធ្លាក់ក្នុង `runTransaction()` ➜ ដក row `queued` មុន (មិនដែលផ្ញើ) ចេញ។ អ្នកពិនិត្យជុំ ៥ ៖ ការដកនេះកាលរត់ក្នុង recovery ពេលបើក App ដែរ (គ្មានអ្នក retry) ➜ ការដក -5 បាត់ស្ងាត់ (COD 40 ជំនួស 35) ➜ ដកតែពេលមានអ្នកហៅរស់ (`ownerCurrent`) · recovery រក្សា row ហើយរាប់ blocked។ អ្នកយាម `supabase-journal-put-failure.test.ts` (ក · ខ FAIL មុនកែ ៖ `expected 62 to be 57` · គ FAIL លើការកែជុំ ៤ ៖ `{"rows":0,"blocked":0,"cod":40}`)។ `supabase-durable-discard.test.ts` C08 (known-unsent ក្រោយ unknown) ៖ ចំណុចកណ្តាលរឹងជាងមុន ពី `queued` ទៅ `sent` + `uncertain` (tab ទី ២ ផ្ញើលើ row `sent` របស់ tab ទី ១ ដែលនៅហោះ ដូច្នេះ known-unsent របស់ខ្លួនមិនបញ្ជាក់ថាមិនដែលផ្ញើ) · ចុងក្រោយ និង HOLD ក្រោយ restart ដដែល។ ការសង្កេត (មិនកែ) ៖ row មិនដែលផ្ញើដែលរក្សាទុកជា `sent` (App ស្លាប់ចន្លោះ put និងការផ្ញើ) ក្រោយ ring ពេញ ➜ HOLD រហូតម្ចាស់បោះបង់ (CLAUDE.md ហាមផ្ញើ CAS companion ឡើងវិញ)។
+- **ការសង្កេត (មិនមែនកំហុសលុយ · មិនកែ)**៖ (១) Supabase scan commit ផ្តល់ seq month token 2 ពេលខែមិនទាន់មាន ខណៈ client ផ្តល់ 1 ➜ recovery ឆ្លើយ unknown ជំនួស not-applied (ទិសសុវត្ថិភាព)។ (២) ការស្តារដែលអាន record ខែមុនខែនោះត្រូវ trim ហើយ finalize ក្រោយ trim អាចបង្កើតខែឡើងវិញ (ត្រូវការ `scanDate` ចាស់ ≥ ៤ ខែក្នុងធុងសំរាម ៣០ ថ្ងៃ ➜ មិនអាចកើតជាក់ស្តែង)។ (៣) ជួរ ledger journal ខែដែលត្រូវ trim មុនបើក App វិញ ➜ blocked រង់ចាំម្ចាស់បោះបង់ (ភាពអាចប្រើ មិនមែនលុយ)។ (៤) «💵 ចំណូលប្រចាំថ្ងៃ» បង្ហាញកាតចាស់ពេល listener `dailyCollected` មិនទាន់ sync (មិនបង្ហាញ `—`)។ ទុកសម្រាប់ផ្នែក UI។ (៥) ~~សំណួរគោលការណ៍~~ `-5` ក្នុងប្រអប់ COD/DOD ➜ ម្ចាស់សម្រេចបដិសេធ (កែក្នុង A660)។ (៦) journal `slot`/`moved` ដែលឧបករណ៍ផ្សេងស្តារ ➜ លុប ➜ ស្តារ/purge ម្តងទៀត (generation ឡើង) មុនឧបករណ៍នេះតភ្ជាប់ ➜ receipt មិនត្រូវ generation ➜ នៅរហូតដល់ receipt ផុតកំណត់ (ភាពរស់ · គ្មានលុយ · មិនផលិតឡើងវិញ)។
+- **ផ្ទៀង (ran)**៖ typecheck · lint (០ warning) · `strip-comments` · vitest ឯកសារថ្មី ៦ និងជិតខាង (supabase journal · cleanup-ledger-key · trash-retry-session · purge-deduction-pending · `cleanup-applied-ownership.test.ts` · `static-checker-contracts.test.ts`) បៃតង។ អ្នកពិនិត្យឯករាជ្យជុំ ២ (vitest ទាំងអស់ ៖ ធ្លាក់តែ ៖ ឯកសារត្រូវការ Chromium) ៖ `cleanup-applied-ownership.test.ts` រំពឹងថា journal ចាស់នៅក្រោយ Restore + Remove ថ្មី ➜ A663 ធ្វើឲ្យវាចូលនិវត្តន៍ ➜ ការរំពឹងប្តូរជា «ចូលនិវត្តន៍» (ការត្រួតលុយមិនប្រែ ៖ ledger ស្មើមុន) · sandbox ស្រង់កូដ ៣ ខ្វះ `SCAN_MONEY_MAX` / `fieldHasBadInput` (`daily-collected-test` · `price-edit-abort-test` · `emu/restore-mutation-emu-test` · `react-view.js`) ➜ បន្ថែមក្នុងបញ្ជីស្រង់ (មិនចម្លងដោយដៃ)។ CI លើ `3da9c1b` ៖ `emu/trash-generation-sdk` រំពឹងថា journal ចាស់នៅក្រោយ Restore (`0 !== 1`) ➜ ការរំពឹងប្តូរជា «ចូលនិវត្តន៍» ក្នុងគ្រប់ករណី (ledger · registry · trash មិនប្រែ ៖ `deepEqual` មុន/ក្រោយ replay នៅដដែល)។ `supabase-cross-tab-journal.test.ts` ប្រើ `LEDGER_COMPANION_RULES` ដូច production។ `price-edit-abort-test` លើ fixture source-view ៖ ok 54។ `money:core` មិនរត់ក្នុងម៉ាស៊ីននេះ (Chromium ទាញយកមិនបាន) តែ `money-core.js` មិនផ្ទុកអនុគមន៍ដែលកែ។ CI ៥ ផ្នែកជាភស្តុតាងចុងក្រោយ។
 
 ### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ ពិនិត្យការងារ Deep audit ដែល merge (PR 464 · `d91ae18`) ➜ anchor A647 រារាំងការសរសេរ (A658) · ឯកសារ (A659)
 
@@ -6564,6 +6612,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `supabase-money-multishop-test` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `supabase-pg` | — | ផ្នែក ៧ |
 | `supabase-rls-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ |
+| `supabase-scan-rules-test` | ផ្នែក ២ | — |
 | `sw-abort-propagation-test` | — | ផ្នែក ១ · ផ្នែក ២ |
 | `sw-backend-chunk-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `sw-cache-failure-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -6640,6 +6689,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/cleanup-foreign-slot.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-cap.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-claim-race.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/cleanup-resume-session.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -6839,6 +6889,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/pin-flow-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pin-salted-hash-only.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pin-setup-confirm.test.tsx` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/price-edit-unknown.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/price-operation-lock.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -6867,10 +6918,12 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/remove-stale-session.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/report-import-dialog.test.tsx` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/restore-cycle-money.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/restore-prepared-retry.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/restore-resync-read-gate.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/restore-terminal-cancel.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/retry-shared-contract.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/revenue-rules-parity.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/row-closed-at-stamp.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/rtdb-websocket-only.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-camera-session.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -6883,12 +6936,14 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/scan-finalize-month-ring.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/scan-image-qr.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-late-claim-evidence.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-modal-bad-input.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-month-coordination.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-price-admission.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/scan-qr.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-round-trips.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-save-unknown.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -6921,13 +6976,16 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/supabase-batch-concurrency.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-batch-reply-linear.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-clock-skew.test.ts` | — | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/supabase-companion-ring-evicted.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-cross-tab-journal.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-cross-tab-signout.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/supabase-durable-discard.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-fake-clock-wire.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-gateway-5xx.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-head-regress.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-health-observation.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-journal-full.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/supabase-journal-put-failure.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-journal-recovery.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-ledger-replay-companion.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-live-op-retention.test.ts` | ផ្នែក ២ | — |
@@ -6947,6 +7005,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-realtime-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-realtime-ws.test.ts` | — | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/supabase-rules-hash-once.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-refusal-evidence.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

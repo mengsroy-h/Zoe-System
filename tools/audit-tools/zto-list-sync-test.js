@@ -1287,6 +1287,7 @@ function firstBody(requests) {
     ok('ជាន់អប្បបរមា ៖ ស្រង់ `renderZtoListSyncPreview` បាន', renderFn.length > 200, renderFn.length);
     ok('⛔ ទិដ្ឋភាពមិនស្រស់ ➜ ប្រអប់ត្រូវប្រាប់ «វាស់មិនបាន» (មិនអះអាង «ថ្មី» ជាការពិត)',
         renderFn.indexOf('ZTO_SYNC_VIEW_KEYS') !== -1
+        && renderFn.indexOf('DB_LISTENER_KEY_DAILY_PICKUP') !== -1
         && /VIEW_NOT_MEASURABLE/.test(renderFn), renderFn.slice(0, 200));
     ok('⛔ ក្រុមទាំង ៤ ដេរីវេពី `classifyZtoListRows()` (រូបមន្តតែមួយ)',
         renderFn.indexOf('classifyZtoListRows(') !== -1, true);
@@ -1464,6 +1465,7 @@ function firstBody(requests) {
         /finally\s*\{[^}]*ztoListSyncInFlight = false/.test(importFn), true);
     ok('⛔ ច្រកទ្វារ «វាស់បាន» ៖ ទិដ្ឋភាពមិនស្រស់ ➜ **មិនបញ្ចូល**',
         importFn.indexOf('ZTO_SYNC_VIEW_KEYS') !== -1
+        && importFn.indexOf('DB_LISTENER_KEY_DAILY_PICKUP') !== -1
         && importFn.indexOf('anyDbListenerViewIsStale') !== -1, importFn.slice(0, 300));
     ok('⛔ ក្រៅបណ្ដាញ ➜ មិនបញ្ចូល', /navigator\.onLine === false/.test(importFn), true);
     // ⛔ ខ្សែស្របគ្នា **មានពិដាន** (សំណើម្ចាស់គម្រោង ៖ «ចុច បញ្ចូលក៏យឺត») ៖ `Promise.all` លើ worker ≤ `ZTO_LIST_IMPORT_CONCURRENCY`
@@ -1524,6 +1526,7 @@ function firstBody(requests) {
             ztoListSyncInFlight: false,
             ztoListSyncResult: null,
             ZTO_SYNC_VIEW_KEYS: ['history', 'deleted'],
+            DB_LISTENER_KEY_DAILY_PICKUP: 'dailyPickup',
             navigator: { onLine: true },
             URL,
             location: { href: 'https://example.invalid/' },

@@ -58,7 +58,7 @@ it('រចនាសម្ព័ន្ធ ៖ zoe_check_location live ហៅ zoe_
     expect(sql).toMatch(/revoke all on function private\.zoe_rules_flat_ok_v1\(\),\s+private\.zoe_check_location\(jsonb, text\[\], jsonb\)\s+from public, anon, authenticated, service_role;/);
     expect(sql, 'migration គ្មាន comment').not.toMatch(/--|\/\*/);
     expect(sql, 'មិនជំនួស private.zoe_rules()').not.toMatch(/function\s+private\.zoe_rules\s*\(/i);
-    expect(sql).toContain('do $rules_hash_once$');
+    expect(sql, 'គ្មាន do block ៖ supabase-rls អនុវត្ត migration ទាំងអស់ ~១២៥ ដង ក្រោមពិដាន 300s').not.toMatch(/^\s*do\s/im);
 });
 
 beforeAll(async () => {

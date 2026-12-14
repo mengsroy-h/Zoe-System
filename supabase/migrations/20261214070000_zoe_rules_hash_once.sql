@@ -94,35 +94,6 @@ begin
 end
 $$;
 
-do $rules_hash_once$
-declare
-    direct boolean := sha256(convert_to(private.zoe_rules()::text, 'UTF8')) = private.zoe_rules_orig_hash_v1();
-    first_ok boolean;
-    again_ok boolean;
-    cached text;
-begin
-    perform pg_catalog.set_config('zoe.rules_flat_ok_v1', '', true);
-    first_ok := private.zoe_rules_flat_ok_v1();
-    cached := pg_catalog.current_setting('zoe.rules_flat_ok_v1', true);
-    again_ok := private.zoe_rules_flat_ok_v1();
-    if first_ok is distinct from direct or again_ok is distinct from direct then
-        raise exception 'rules-hash-once-mismatch: direct=% first=% again=%', direct, first_ok, again_ok;
-    end if;
-    if cached is null or cached !~ '^[0-9]+@\([0-9]+,[0-9]+\)@[0-9]+,[0-9]+@\([0-9]+,[0-9]+\)@[0-9]+=[tf]$' then
-        raise exception 'rules-hash-once-stamp: %', cached;
-    end if;
-    perform pg_catalog.set_config('zoe.rules_flat_ok_v1', split_part(cached, '=', 1) || case when direct then '=f' else '=t' end, true);
-    if private.zoe_rules_flat_ok_v1() is not distinct from direct then
-        raise exception 'rules-hash-once-cache-unused';
-    end if;
-    perform pg_catalog.set_config('zoe.rules_flat_ok_v1', 'stale@(0,0)@0=t', true);
-    if private.zoe_rules_flat_ok_v1() is distinct from direct then
-        raise exception 'rules-hash-once-stale-stamp';
-    end if;
-    perform pg_catalog.set_config('zoe.rules_flat_ok_v1', '', true);
-end
-$rules_hash_once$;
-
 revoke all on function private.zoe_rules_flat_ok_v1(),
     private.zoe_check_location(jsonb, text[], jsonb)
     from public, anon, authenticated, service_role;

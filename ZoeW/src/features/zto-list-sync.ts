@@ -7,7 +7,7 @@ import { elapsedSince } from '../core/elapsed';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { ZTO_LISTSYNC_KEY, ZTO_PALM_PAGES_KEY } from '../core/storage-keys';
 import { shopScope } from '../core/shop-scope';
-import { VIEW_NOT_MEASURABLE_NOTICE, VIEW_NOT_MEASURABLE_TEXT, ZTO_SYNC_VIEW_KEYS, normalizeStoredPhone, ztoExpectedTexts, ztoMismatchTexts, ztoTextWithCodePoints } from '../core/text';
+import { DB_LISTENER_KEY_DAILY_PICKUP, VIEW_NOT_MEASURABLE_NOTICE, VIEW_NOT_MEASURABLE_TEXT, ZTO_SYNC_VIEW_KEYS, normalizeStoredPhone, ztoExpectedTexts, ztoMismatchTexts, ztoTextWithCodePoints } from '../core/text';
 import { getFormattedClockTime, getZoneDateKey, ztoScanStampMillis } from '../core/timezone';
 import { barcodeAbandonIsRipe, barcodeSignIdentity, generateUniqueId } from '../domain/barcode';
 import { trashRetentionMs } from '../domain/cleanup';
@@ -972,6 +972,8 @@ export function setZtoListSyncNote(text) {
     viewState.ztoListSyncNote = text;
 }
 
+const ZTO_LIST_VIEW_KEYS = [...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP];
+
 export function renderZtoListSyncPreview() {
     const result = ztoState.ztoListSyncResult;
     if (!result) {
@@ -997,7 +999,7 @@ export function renderZtoListSyncPreview() {
     const misplacedCount = groups.returned.filter((row) => row.misplaced === true).length;
     const sentOutCount = groups.returned.filter((row) => row.sentOut === true).length;
     const removedLabels = ['ត្រឡប់', 'ខុសទីតាំង', 'បញ្ជូនចេញ'].filter((label) => groups.returned.some((row) => row.removeInZoew && ztoListTrashLabel(row) === label));
-    const stale = anyDbListenerViewIsStale(ZTO_SYNC_VIEW_KEYS);
+    const stale = anyDbListenerViewIsStale(ZTO_LIST_VIEW_KEYS);
     const freshTitle = stale ? '🆕 ថ្មី ➜ ' + VIEW_NOT_MEASURABLE_TEXT : '🆕 ថ្មី (មិនទាន់មានក្នុង ZoeW)';
     const existingTitle = stale ? '✅ មានក្នុង ZoeW រួច ➜ ' + VIEW_NOT_MEASURABLE_TEXT : '✅ មានក្នុង ZoeW រួច';
     ztoState.ztoListPreview = {
@@ -1265,7 +1267,7 @@ export async function importZtoListRows() {
         showToast('⚠️ ក្រៅបណ្ដាញ — មិនអាចបញ្ចូលបានទេ');
         return;
     }
-    if (anyDbListenerViewIsStale(ZTO_SYNC_VIEW_KEYS)) {
+    if (anyDbListenerViewIsStale(ZTO_LIST_VIEW_KEYS)) {
         showToast('⏳ ' + VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
         return;
     }

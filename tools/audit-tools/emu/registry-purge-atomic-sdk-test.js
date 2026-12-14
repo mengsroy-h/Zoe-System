@@ -359,7 +359,10 @@ const encodePath = node => String(node).split('/').filter(Boolean).map(encodeURI
 const allowedOrigins = new Set();
 // ពិដាន socket ទៅ emulator ដូច browser ពិត (HTTP/1.1 ៖ connection មានកំណត់ក្នុងមួយ host) ៖ App អាន receipt/owner ស្របគ្នា
 // រហូត ~៥០០ ➜ agent លំនាំដើមរបស់ Node (maxSockets គ្មានដែន) បើក socket ~៥០០ ក្នុងពេលតែមួយ (CI1159 · CI1160 shard 2 គាំង)
-const LOOPBACK_AGENT = new http.Agent({ keepAlive: true, maxSockets: 16 });
+// socket ទំនេររបស់ client ត្រូវបិទមុន server (Node ៖ keepAliveTimeout លំនាំដើម ៥s · agent Node 24 មិនគោរព hint «Keep-Alive: timeout=5»)
+// ➜ បើមិនដូច្នោះ ការអានដំបូងនៃករណីបន្ទាប់ (ក្រោយការរៀបចំ fixture ≥ ៥s) យក socket ដែល server ទើបបិទ ➜ ECONNRESET ចៃដន្យ (F03 CI)
+const LOOPBACK_IDLE_MS = 2000;
+const LOOPBACK_AGENT = new http.Agent({ keepAlive: true, maxSockets: 16, timeout: LOOPBACK_IDLE_MS });
 function request(url, init = {}) {
     const target = new URL(url);
     if (!allowedOrigins.has(target.origin) || target.hostname !== '127.0.0.1' || target.protocol !== 'http:') return Promise.reject(new Error('Request escaped owned loopback'));
@@ -1204,6 +1207,28 @@ async function verifySupabaseSdkObserverInChild() {
         requireCheck('actual SDK observer preserves ownership refusal after read', (await pending.catch(e => e))?.code === 'CONNECTION_SCOPE_CHANGED'
             && reads === 3 && trace.inFlight === 0 && trace.peak === 1 && trace.events.at(-1).code === 'CONNECTION_SCOPE_CHANGED');
     } finally { await runtime.restore(); fs.rmSync(runtime.scratch, { recursive: true, force: true }); }
+}
+async function verifyLoopbackIdleRetire() {
+    const server = http.createServer((req, res) => { res.writeHead(200); res.end('{}'); });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+        const port = server.address().port, key = '127.0.0.1:' + port + ':';
+        const get = () => new Promise((resolve, reject) => {
+            const req = http.request({ host: '127.0.0.1', port, path: '/', agent: LOOPBACK_AGENT, timeout: WAIT_MS }, response => {
+                response.resume(); response.on('end', () => resolve(req.reusedSocket));
+            });
+            req.on('error', reject); req.end();
+        });
+        await get();
+        await new Promise(resolve => setTimeout(resolve, 100));
+        const pooled = (LOOPBACK_AGENT.freeSockets[key] || []).length;
+        const reused = await get();
+        await new Promise(resolve => setTimeout(resolve, LOOPBACK_IDLE_MS + 400));
+        const idleLeft = (LOOPBACK_AGENT.freeSockets[key] || []).length;
+        requireCheck('loopback agent retires idle keep-alive sockets before the server keep-alive timeout',
+            LOOPBACK_IDLE_MS > 0 && LOOPBACK_IDLE_MS + 1000 <= server.keepAliveTimeout && pooled === 1 && reused === true && idleLeft === 0,
+            { idleMs: LOOPBACK_IDLE_MS, serverKeepAliveMs: server.keepAliveTimeout, pooled, reused, idleLeft });
+    } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 }
 async function verifySupabasePreflightTrace() {
     const trace = new SupabasePreflightTrace(), value = {}, error = Object.assign(new Error('SECRET_BODY'), { code: 'ECONNRESET' });
@@ -2537,7 +2562,7 @@ async function main() {
     }
     if (FIXTURES_ONLY && STRICT) throw new Error('fixtures-only cannot satisfy CI STRICT');
     verifyConstruction(); verifyNativeTrace(); await verifyFailureEvidence(); await verifyReceiptAndFixtureOwnership(); await verifyBoundedDeadline(); verifyControlledTimingGates();
-    verifyGuardConstruction(); await verifySupabasePreflightTrace(); await verifySupabaseSdkObserver();
+    verifyGuardConstruction(); await verifyLoopbackIdleRetire(); await verifySupabasePreflightTrace(); await verifySupabaseSdkObserver();
     nativeComponentPlan();
     if (FIXTURES_ONLY) { report('FIXTURES_ONLY_UNRUN', { nativeRuntime: 'UNRUN', supabaseRuntime: 'UNRUN' }); process.exitCode = fail ? 1 : 0; return; }
     for (const file of SOURCE_FILES) requireCheck('source input ' + file, fs.existsSync(path.join(ROOT, file)));

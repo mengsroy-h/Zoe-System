@@ -1,5 +1,5 @@
 import { capturePalmSignPhoto, palmSignLocation, palmSignPhotoFromFile, startPalmSignCamera, startPalmSignLocation, subscribePalmSignLocation } from '../../../services/palm-sign-camera';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { palmSignState, type PalmSignResult } from '../../../core/palm-sign-state';
 import { uiState } from '../../../core/state';
 import { noteAppLockExcuse } from '../../../features/app-lock';
@@ -35,7 +35,7 @@ function CodeNote({ title, text }: { title: string; text: string }) {
 }
 
 function SignForm() {
-    const v = useStoreFields(palmSignState, ['codes', 'selectedCodes', 'busy', 'message', 'results', 'dispatchResults', 'dispatching', 'photos', 'checking', 'checked', 'signMan', 'confirmation', 'warnings', 'problemScans']);
+    const v = useStoreFields(palmSignState, ['codes', 'selectedCodes', 'busy', 'message', 'results', 'dispatchResults', 'dispatching', 'photos', 'checking', 'checked', 'signMan', 'confirmation', 'warnings', 'problemScans', 'itemId', 'itemOf', 'dayOf']);
     const [barcode, setBarcode] = useState('');
     const [message, setMessage] = useState('');
     const [preparing, setPreparing] = useState(false);
@@ -86,11 +86,13 @@ function SignForm() {
         finally { setPreparing(false); }
     };
     const takePhoto = (file: File, source: 'camera' | 'gallery') => source === 'camera' ? readCameraCapture(file, () => applyPhoto(file, source)) : applyPhoto(file, source);
+    const multiDay = new Set(v.codes.map((code) => v.itemOf[code])).size > 1;
     const signLabel = allReceived ? '✅ Sign រួច' : needsName && ready.length ? '👤 សូមវាយឈ្មោះអ្នកទទួល' : '✍️ Sign' + (ready.length ? ' (' + ready.length + ')' : '');
     return (
         <div className="modal-content palm-sign-content">
             <h3>✍️ Sign · ZTO</h3>
             <p className="palm-sign-hint">ស្កេន Barcode ឬ QR លើបុង ➜ វាយឈ្មោះអ្នកទទួល ➜ ចុច «✍️ Sign»។</p>
+            {multiDay ? <p className="palm-sign-hint">📅 លេខនេះមានកញ្ចប់បើកពីថ្ងៃផ្សេងផង។ ស្កេនតែកញ្ចប់ដែលប្រគល់ឲ្យអតិថិជន ➜ Sign ជាមួយគ្នា។</p> : null}
             <div className="palm-sign-camera">
                 <video id="palmSignVideo" ref={refTo('palmSignVideo')} autoPlay playsInline muted className="palm-sign-video" />
                 {canScan ? <span className="palm-sign-frame" aria-hidden="true" /> : <span className="palm-sign-camera-idle">{idle}</span>}
@@ -120,10 +122,14 @@ function SignForm() {
             </section> : null}
             <div className="palm-sign-list-head"><span>📦 កញ្ចប់ {v.codes.length}</span><span>📷 បានស្កេន {scanned}/{v.codes.length}</span></div>
             <div className="palm-sign-codes">
-                {v.codes.map((code) => {
+                {v.codes.map((code, index) => {
                     const view = codeView(code, v, v.confirmation?.code === code);
                     const photo = v.photos[code];
-                    return <div key={code} className={'palm-sign-code' + (photo ? ' is-selected' : '')}>
+                    const rowId = v.itemOf[code];
+                    const groupSize = v.codes.filter((value) => v.itemOf[value] === rowId).length;
+                    const day = multiDay && (index === 0 || v.itemOf[v.codes[index - 1]] !== rowId)
+                        ? <div className="palm-sign-day"><span>📅 {v.dayOf[code] || '—'}{rowId === v.itemId ? ' · ជួរដែលបានចុច' : ''}</span><span>{groupSize} កញ្ចប់</span></div> : null;
+                    return <Fragment key={code}>{day}<div className={'palm-sign-code' + (photo ? ' is-selected' : '')}>
                         {photo ? <img className="palm-sign-thumbnail" src={'data:image/jpeg;base64,' + photo} alt={'រូបកញ្ចប់ ' + code} />
                             : <span className="palm-sign-thumb-empty" aria-hidden="true">📷</span>}
                         <span className="palm-sign-code-body">
@@ -134,7 +140,7 @@ function SignForm() {
                         </span>
                         {photo && !signedOf(code) ? <button type="button" className="palm-sign-remove" disabled={disabled} aria-label={'ដករូប ' + code}
                             onClick={() => removePalmSignScan(code)}>✕</button> : null}
-                    </div>;
+                    </div></Fragment>;
                 })}
             </div>
             <div className="palm-sign-tools">

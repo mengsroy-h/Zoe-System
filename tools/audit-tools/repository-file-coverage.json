@@ -3040,6 +3040,9 @@
     "tools/audit-tools/zoew/tests/palm-sign-journal.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/palm-sign-multi-day.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/palm-sign-outbox-idb.test.ts": {
       "policy": "zoew-self-verification"
     },

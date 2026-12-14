@@ -1103,6 +1103,7 @@ html.ios-scroll-edge .side-drawer {
 #ztoPalmSignModal .palm-sign-status p + p { margin-top: 4px; }
 #ztoPalmSignModal .palm-sign-list-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: var(--text-muted); font-size: calc(10 * var(--fs-unit)); font-weight: 700; }
 #ztoPalmSignModal .palm-sign-codes { display: grid; gap: 8px; margin: 0 0 12px; }
+#ztoPalmSignModal .palm-sign-day { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; padding-bottom: 2px; border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: calc(10 * var(--fs-unit)); font-weight: 700; }
 #ztoPalmSignModal .palm-sign-code { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; margin: 0; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--card-bg); text-align: left; }
 #ztoPalmSignModal .palm-sign-code.is-selected { border-color: var(--action-primary); background: #f5f9ff; box-shadow: 0 0 0 1px var(--action-primary); }
 #ztoPalmSignModal .palm-sign-code-body { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }

@@ -106,6 +106,16 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.270] — 2026-12-14 · ✍️ Sign កញ្ចប់ច្រើនថ្ងៃរបស់អតិថិជនម្នាក់ក្នុងផ្ទាំងតែមួយ (A680)
+
+**ZoeW** (`zoew-v533` ➜ `zoew-v534`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · app.css) មិនប៉ះ · Android native មិនប្រែ។ សំណើម្ចាស់ ៖ «លេខទូរស័ព្ទអតិថិជនតែមួយ កញ្ចប់ច្រើនតែនៅថ្ងៃខុសគ្នា ពេលចូល modal Sign អោយនាំចូលកញ្ចប់ដែលថ្ងៃខុសគ្នាចូលផង»។
+- **`src/features/zto-palm-sign.ts`** · **`src/core/palm-sign-state.ts`**៖ `openZtoPalmSign()` ពីជួរអតិថិជន (គ្មាន Barcode) នាំ Barcode បើកនៃជួរផ្សេងដែលមានលេខទូរស័ព្ទដដែល (`sameCustomerOpenRows()` ៖ មិនមែន «គ្មានលេខ» · គ្មាន `scanPending`/`pricePending` សកម្ម · គ្មាន marker ស្តារ · គ្មាន `clearClaim` · គ្មាន `trashClaim` សកម្ម) ថ្ងៃថ្មីមុន (`createdAt`) · លើកលែង Barcode ដែលមានក្នុងបញ្ជី Sign រង់ចាំ ឬសង្គ្រោះ។ `palmSignState.itemOf` / `dayOf` ចង Barcode នីមួយៗនឹងជួររបស់វា ➜ ការពិនិត្យស្ថានភាព · ចែកចាយ · ការងារ Sign (`itemId`) · `recordPalmSignResult()` ប្រើជួររបស់ Barcode នោះ (មុននេះ `palmSignState.itemId` តែមួយ)។ `finishPalmSign()` បិទផ្ទាំងពេល Barcode នៃជួរដែលបានចុច និង Barcode ថ្ងៃផ្សេងដែលបានស្កេន/មានលទ្ធផល ត្រូវរក្សាទុក ឬ Sign រួចគ្រប់ ➜ កញ្ចប់ថ្ងៃផ្សេងដែលមិនបានស្កេនមិនរារាំង។ ចុច Sign លើ Barcode មួយក្នុងបញ្ជី Barcode ➜ តែកញ្ចប់នោះដូចមុន។
+- **`ZtoPalmSignModal.tsx`** · **`react-root.css`**៖ ក្រុមតាមថ្ងៃ (`.palm-sign-day` ៖ ថ្ងៃ · «ជួរដែលបានចុច» · ចំនួន) និងសារខ្លីមួយ តែពេលមានជួរច្រើន។
+- **`announcements.json`** · **`guide.html`** · **`docs/zoew/ZTO-PALM.md`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+ចុច «✍️ Sign» លើជួរអតិថិជន ➜ ផ្ទាំងបង្ហាញកញ្ចប់បើកនៃលេខដដែលពីថ្ងៃផ្សេងផង ➜ ស្កេនតែកញ្ចប់ដែលប្រគល់ ហើយ Sign ម្តង។ កញ្ចប់នីមួយៗបិទក្នុងជួររបស់ថ្ងៃវា (ចំនួន លុយ «យករួច» រាប់តាមជួរដដែល)។ ការពិនិត្យស្ថានភាព ZTO អានកញ្ចប់ថ្ងៃផ្សេងផង (ព្រមគ្នាមិនលើស ៤ · ជួរដែលបានចុចមុន)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/palm-sign-multi-day.test.tsx` (ថ្មី ៨ ករណី ៖ មុនកែ FAIL ៥ · ក្រោយកែ 8/8)។ សកម្មភាពដោយដៃ ៖ គ្មាន។
+
 ### ZoeW [2.50.269] — 2026-12-14 · 🧮 «យករួច» មិនបាត់ពេលឧបករណ៍មួយបើកជួរវិញ ខណៈឧបករណ៍មួយទៀតលុបជួរនោះ (A679)
 
 **ZoeW** (`zoew-v532` ➜ `zoew-v533` · ដាក់លើ PR 468 ៖ merge តាមលំដាប់ 466 ➜ 467 ➜ 468 ➜ PR នេះ)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · app.css) មិនប៉ះ · Android native មិនប្រែ។
@@ -2715,6 +2725,12 @@ env ថ្មីស្រេចចិត្ត `ZTO_LIST_RETURN_SCAN_TYPE` (ល�
 2. មិនត្រូវការ env ថ្មី។ ការទាញបញ្ជីមកដល់ក្នុងរបៀប Palm នៅតែបិទ; ការកែនេះផ្តល់ទិន្នន័យសម្រាប់រៀបចំជំហានបន្ទាប់។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ Sign កញ្ចប់ច្រើនថ្ងៃ (A680) · វាស់ការស្កេន Supabase ម្តងទៀតក្រោយ A666
+
+- **សំណើ**៖ «លេខទូរស័ព្ទអតិថិជនតែមួយ កញ្ចប់ច្រើនតែនៅថ្ងៃខុសគ្នា ពេលចូល modal Sign អោយនាំចូល … ស្កេន Sign ខ្ជិលចេញចូលម្តងមួយ» · ម្ចាស់ជ្រើស «ធ្វើ ១ និង ៣ ចំណែក ២ ចាំ» (២ = ប្តូរតំបន់ Netlify Functions ➜ ត្រូវបង់ ➜ មិនធ្វើ)។
+- **A680 · ផ្ទាំង Sign ចងនឹងជួរតែមួយ**៖ `openZtoPalmSign()` យកតែ Barcode នៃជួរដែលចុច ហើយ `operation()` ចាប់ `itemId` តែមួយ ➜ អតិថិជនមានកញ្ចប់ ៣ ថ្ងៃ ត្រូវបើកផ្ទាំង ៣ ដង (ស្កេនឈ្មោះ និងរង់ចាំការពិនិត្យ ៣ ដង)។ ការកែ ៖ ផែនទី Barcode ➜ ជួរ (`itemOf`) ដែលចាប់ក្នុង `operation()` (`itemFor()`) ជំនួស `op.itemId` គ្រប់កន្លែង (ពិនិត្យ · ចែកចាយ · `persistPalmSignJob` · `recordPalmSignResult` · ពិនិត្យ ZTO ឡើងវិញ) · ការផ្ទៀងអត្តសញ្ញាណ (`barcodeSignIdentity`) និងសម័យ (`palmSignConfigKey` · shop · auth · db · PIN key) ដូចមុន ក្នុងមួយ (ជួរ · Barcode)។ Outbox រក្សា `itemId` ក្នុងការងារនីមួយៗរួចហើយ ➜ មិនប្រែ។ ជួរដែលមិននាំចូល ៖ «គ្មានលេខ» (មិន merge ដូចការស្កេន) · `rowOperationActive` · marker ស្តារ · `clearClaim` · `trashClaim` សកម្ម (គ្មាននាឡិកា ➜ ចាត់ជាសកម្ម) · Barcode ក្នុងបញ្ជី Sign រង់ចាំ/សង្គ្រោះ ➜ មិនផ្ញើ Sign ទៅជួរដែលកំពុងប្រែ ឬដែលការបិទនឹងត្រូវបដិសេធ។ អ្នកយាម `palm-sign-multi-day.test.tsx` ៨ ករណី (លំដាប់ និងការចង · ការងារ និងការបិទតាមជួរ · កញ្ចប់មិនបានស្កេនមិនរារាំង · ជួរដែលចុចមិនទាន់ស្កេនរារាំង · Barcode មួយ · ការលើកលែង · ក្រុមតាមថ្ងៃ · «គ្មានលេខ») ៖ `main` `223140a` FAIL ៥ · ក្រោយកែ 8/8 · mutation ១០ (ដកតម្រងនីមួយៗ · ដក `!b.isClosed` · ច្បាប់បិទផ្ទាំងចាស់ · `itemFor` ➜ ជួរដែលចុច · ដកការតម្រៀប · នាំចូលពេលមាន Barcode) ➜ FAIL គ្រប់ ១០។ `zto-palm-sign*` · `palm-sign-*` · `modal-backdrop-keep` · `zto-lock` · `forbidden-zone-lock` · `batch-scan` ៖ 20 ឯកសារបៃតង · `palm-sign-outbox-idb` មិនបានរត់ (គ្មាន Chromium ក្នុងម៉ាស៊ីននេះ · មិនប៉ះ store) ➜ CI។
+- **ការវាស់ ៣ (អានតែប៉ុណ្ណោះ · Supabase hosted)**៖ `pg_stat_statements` ចាប់ពី 2026-11-23 ៖ `zoe_scan_commit_v2` 218 ដង · មធ្យម 1075.6 ms (DB) · `zoe_write_v2` 141.6 ms។ ហាងមានទិន្នន័យតិច (ធុងសំរាម 888 · ស្កេន ops 1121 · ប្រវត្តិ 227 ជួរ) ➜ ការហៅមួយជាក្រុម (≤ `SCAN_QUEUE_COMMIT_CHUNK` 8) ប្រហែល ៥ កញ្ចប់ ➜ ~២០០ ms ក្នុងមួយកញ្ចប់ (ម៉ាស៊ីនក្នុង 63–81 ms)។ ការហៅចុងក្រោយ 08:14 UTC មុន migration A666 ➜ មិនទាន់មានលេខក្រោយ A666 ➜ វាស់ពី edge logs ក្រោយការស្កេនពិតលើកក្រោយ។
 
 ### 2026-12-14 · សំណើម្ចាស់គម្រោង ៖ «កែ race មុន» Merge ➜ «យករួច» បាត់ពេលបើកជួរវិញ ខណៈឧបករណ៍ផ្សេងលុប (A679)
 
@@ -6879,6 +6895,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-confirmation-transport.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-journal.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/palm-sign-multi-day.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-idb.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-store-unit.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |

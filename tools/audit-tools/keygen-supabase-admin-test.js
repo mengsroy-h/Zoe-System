@@ -438,6 +438,235 @@ async function adminMutationFailureModes() {
     await newWork;
     ok('ការងារថ្មីចប់ ➜ ដោះប៊ូតុង និងបង្ហាញតែកូដថ្មី', C.sbAdminBusy === false && K.dom.el('sbIssueResetBtn').disabled === false && C.sbLastResetCode === 'new-code');
 }
+async function liveListPress() {
+    console.log('-- ១ខ. 🟢 ធ្វើបច្ចុប្បន្នភាពរាល់នាទី ខណៈកំពុងចុច/focus កាតហាង (function ពិត · DOM ពិត happy-dom) --');
+    let Window = null;
+    for (const dir of [path.join(REPO, 'ZoeW', 'node_modules'), path.join(ROOT, 'ZoeW', 'node_modules')]) {
+        try { ({ Window } = require(require.resolve('happy-dom', { paths: [dir] }))); break; } catch (e) {}
+    }
+    if (!Window) {
+        if (STRICT) ok('SUPABASE_STRICT=1 ៖ ត្រូវការ happy-dom (npm ci --prefix ZoeW)', false);
+        else skipped.push('happy-dom');
+        return;
+    }
+    ok('app ៖ ចុចចុះក្នុងបញ្ជីហាង (pointerdown · keydown) ➜ sbListPress · លែង (pointerup · pointercancel · keyup · window blur) ➜ sbListRelease · ការធ្វើបច្ចុប្បន្នភាព 🟢 គូរតាម renderSbTenantListQuiet',
+        /\['pointerdown', 'keydown'\]\.forEach\(\(evt\) => document\.addEventListener\(evt, sbListPress, \{ capture: true, passive: true \}\)\)/.test(src)
+        && /\['pointerup', 'pointercancel', 'keyup'\]\.forEach\(\(evt\) => document\.addEventListener\(evt, sbListRelease, \{ capture: true, passive: true \}\)\)/.test(src)
+        && /window\.addEventListener\('blur', sbListRelease\)/.test(src)
+        && /sbDeviceReadFailed = false;\n\s*renderSbTenantListQuiet\(\);\n/.test(sliceNested(src, 'sbActivityRefresh') || ''));
+    const win = new Window({ url: 'https://keygen.zoe.test/' });
+    try {
+        const doc = win.document;
+        doc.body.innerHTML = ((html.match(/<body[^>]*>([\s\S]*)<\/body>/i) || [])[1] || '').replace(/<script[\s\S]*?<\/script>/gi, '');
+        const K = buildKeygen();
+        const C = K.ctx;
+        C.document = doc;
+        const future = new Date(Date.now() + 30 * 86400000).toISOString();
+        C.sbAdminSession = { url: 'https://admin.zoe.test', key: 'publishable-test', token: 'test', operation: C.captureSensitiveSession(true) };
+        C.sbTenantCache = [
+            { id: 't1', name: 'ហាង ១', branch_code: 'B1', expires_at: future, revoked: false },
+            { id: 't2', name: 'ហាង ២', branch_code: 'B2', expires_at: future, revoked: false }
+        ];
+        C.sbMemberCache = [{ tenant_id: 't2', username: 'sokha', role: 'owner' }];
+        let reads = 0;
+        C.sbAdminList = async () => { reads++; return { ok: true, status: 200, body: [{ tenant_id: 't2', serial: 'a1b2c3d4e5f6071' + (reads % 10), user_id: 'u', model: 'Pixel ' + reads, platform: 'Android', last_seen: new Date().toISOString() }] }; };
+        C.sbAdminRequest = async () => ({ ok: true, status: 200, body: Date.now() });
+        if (typeof C.sbListPress === 'function' && typeof C.sbListRelease === 'function') {
+            ['pointerdown', 'keydown'].forEach((evt) => doc.addEventListener(evt, C.sbListPress, { capture: true, passive: true }));
+            ['pointerup', 'pointercancel', 'keyup'].forEach((evt) => doc.addEventListener(evt, C.sbListRelease, { capture: true, passive: true }));
+            win.addEventListener('blur', C.sbListRelease);
+        }
+        const list = doc.getElementById('sbTenantListBody');
+        const find = (action, id, user) => list && list.querySelector('[data-action="' + action + '"][data-tenant-id="' + id + '"]' + (user ? '[data-username="' + user + '"]' : ''));
+        const refresh = async () => { await C.sbActivityRefresh(true); await drain(); };
+        C.renderSbTenantList();
+        ok('លក្ខខណ្ឌ ៖ បញ្ជីហាងពិតពី index.html · ប៊ូតុង ••• ហាង ២ · ប៊ូតុងគណនី', !!find('sb-toggle', 't1') && !!find('sb-toggle', 't2') && !!find('sb-reset-member', 't2', 'sokha'));
+        const focusCase = async (action, id, user) => {
+            const before = find(action, id, user);
+            before.focus();
+            const readsBefore = reads;
+            await refresh();
+            const now = doc.activeElement;
+            return { read: reads === readsBefore + 1, replaced: !before.isConnected, tag: now && now.tagName, action: now && now.dataset && now.dataset.action,
+                tenant: now && now.dataset && now.dataset.tenantId, user: now && now.dataset && now.dataset.username || '' };
+        };
+        const f1 = await focusCase('sb-toggle', 't2');
+        ok('⛔ focus លើ ••• ហាង ២ ➜ ធ្វើបច្ចុប្បន្នភាព 🟢 គូរបញ្ជីថ្មី ➜ focus នៅលើ ••• ហាង ២ ថ្មី (មិនធ្លាក់ទៅ BODY)',
+            f1.read && f1.replaced && f1.tag === 'BUTTON' && f1.action === 'sb-toggle' && f1.tenant === 't2', f1);
+        const f2 = await focusCase('sb-reset-member', 't2', 'sokha');
+        ok('⛔ focus លើប៊ូតុងគណនី sokha ➜ ក្រោយគូរថ្មី focus នៅប៊ូតុងគណនីដដែល', f2.read && f2.replaced && f2.action === 'sb-reset-member' && f2.tenant === 't2' && f2.user === 'sokha', f2);
+        const search = doc.getElementById('sbTenantSearchInput');
+        if (search) {
+            search.focus();
+            await refresh();
+            ok('focus ក្នុងប្រអប់ស្វែងរក (ក្រៅកាត) ➜ ក្រោយគូរថ្មី focus នៅប្រអប់ដដែល', doc.activeElement === search, doc.activeElement && doc.activeElement.id);
+            search.blur();
+        }
+        const pressCase = async (down, up, target) => {
+            const btn = find('sb-toggle', 't1');
+            const at = target || btn;
+            const readsBefore = reads;
+            down(at);
+            await refresh();
+            const kept = btn.isConnected;
+            up(at);
+            let clicked = false;
+            const onClick = () => { clicked = true; };
+            btn.addEventListener('click', onClick);
+            if (btn.isConnected) btn.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+            const beforeTimer = btn.isConnected;
+            await sleep(5);
+            await drain();
+            return { read: reads === readsBefore + 1, kept, clicked, beforeTimer, renderedAfter: !btn.isConnected, held: C.sbListRenderHeld === true };
+        };
+        const PE = win.PointerEvent || win.MouseEvent;
+        const ptr = (type) => (el) => el.dispatchEvent(new PE(type, { bubbles: true, composed: true }));
+        const key = (type) => (el) => el.dispatchEvent(new win.KeyboardEvent(type, { key: ' ', bubbles: true }));
+        const p1 = await pressCase(ptr('pointerdown'), ptr('pointerup'));
+        ok('⛔ ចុចម៉ៅស៍ចុះលើ ••• ហាង ១ · ការធ្វើបច្ចុប្បន្នភាព 🟢 មកដល់មុនលែង ➜ ប៊ូតុងនៅដដែល (click ទៅដល់) ➜ លែងហើយទើបគូរថ្មី',
+            p1.read && p1.kept && p1.clicked && p1.renderedAfter && !p1.held, p1);
+        const p2 = await pressCase(key('keydown'), key('keyup'));
+        ok('⛔ ចុច Space លើ ••• (keydown) · ការធ្វើបច្ចុប្បន្នភាពមកដល់មុន keyup ➜ ប៊ូតុងនៅដដែល ➜ keyup ហើយទើបគូរថ្មី',
+            p2.read && p2.kept && p2.clicked && p2.renderedAfter && !p2.held, p2);
+        const p3 = await pressCase(ptr('pointerdown'), () => win.dispatchEvent(new win.Event('blur')));
+        ok('ចុចចុះ ហើយបង្អួចបាត់ focus (គ្មាន pointerup) ➜ ដោះ ហើយគូរថ្មី (មិនជាប់រហូត)', p3.read && p3.kept && p3.renderedAfter && !p3.held, p3);
+        const p4 = await pressCase(ptr('pointerdown'), ptr('pointercancel'));
+        ok('pointercancel (អូសរមូរលើទូរស័ព្ទ) ➜ ដោះ ហើយគូរថ្មី', p4.read && p4.kept && p4.renderedAfter && !p4.held, p4);
+        const outside = await pressCase(ptr('pointerdown'), ptr('pointerup'), doc.getElementById('sbTenantSearchInput') || doc.body);
+        ok('ចុចក្រៅបញ្ជីហាង ➜ ការធ្វើបច្ចុប្បន្នភាពគូរភ្លាម (មិនពន្យារ)', outside.read && !outside.kept, outside);
+        const btn = find('sb-toggle', 't1');
+        const readsIdle = reads;
+        await refresh();
+        ok('មិនចុចអ្វី ➜ ការធ្វើបច្ចុប្បន្នភាពគូរភ្លាម · ទិន្នន័យថ្មីបង្ហាញ', reads === readsIdle + 1 && !btn.isConnected && list.innerHTML.indexOf('Pixel ' + reads) !== -1, { reads });
+        const held = find('sb-toggle', 't1');
+        ptr('pointerdown')(held);
+        await refresh();
+        C.sbAdminReset(false);
+        ptr('pointerup')(held);
+        await sleep(5);
+        await drain();
+        ok('ចុចចុះ · ចាកចេញ Supabase មុនលែង ➜ ការគូរពន្យារមិនបង្ហាញហាងចាស់', list.innerHTML.indexOf('data-tenant-card') === -1 && C.sbTenantCache.length === 0, list.innerHTML.slice(0, 200));
+        ok('⛔ គ្មាន console.error', K.log.errors.length === 0, K.log.errors);
+    } finally {
+        try { await win.happyDOM.close(); } catch (e) {}
+    }
+}
+
+async function liveOwnerRace() {
+    console.log('-- ១គ. 🟢 ការអានរាល់នាទី ប្រណាំងជាមួយ Refresh ពេញ · ចាកចេញ · គណនី ZoeKeyGen ផ្សេង (function ពិត · DOM ពិត happy-dom) --');
+    let Window = null;
+    for (const dir of [path.join(REPO, 'ZoeW', 'node_modules'), path.join(ROOT, 'ZoeW', 'node_modules')]) {
+        try { ({ Window } = require(require.resolve('happy-dom', { paths: [dir] }))); break; } catch (e) {}
+    }
+    if (!Window) {
+        if (STRICT) ok('SUPABASE_STRICT=1 ៖ ត្រូវការ happy-dom (npm ci --prefix ZoeW)', false);
+        else skipped.push('happy-dom');
+        return;
+    }
+    const win = new Window({ url: 'https://keygen.zoe.test/' });
+    try {
+        const doc = win.document;
+        doc.body.innerHTML = ((html.match(/<body[^>]*>([\s\S]*)<\/body>/i) || [])[1] || '').replace(/<script[\s\S]*?<\/script>/gi, '');
+        const K = buildKeygen();
+        const C = K.ctx;
+        C.document = doc;
+        const future = new Date(Date.now() + 30 * 86400000).toISOString();
+        const tenants = [{ id: 't1', name: 'ហាង ១', branch_code: 'B1', expires_at: future, revoked: false }];
+        const login = () => { C.sbAdminSession = { url: 'https://admin.zoe.test', key: 'publishable-test', token: 'test', operation: C.captureSensitiveSession(true) }; return C.sbAdminSession; };
+        const waiting = [];
+        const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
+        const deviceRow = (model) => ({ tenant_id: 't1', serial: 'b1b2c3d4e5f60718', user_id: 'u', model: 'Pixel ' + model, platform: 'Android', last_seen: new Date().toISOString() });
+        let reads = 0;
+        C.sbAdminList = (session, pathName) => {
+            reads++;
+            const d = deferred();
+            waiting.push({ path: pathName, session, resolve: d.resolve });
+            return d.promise;
+        };
+        C.sbAdminRequest = async (session, pathName) => (/admin_restore_policies/.test(pathName) ? { ok: true, status: 200, body: {} } : { ok: true, status: 200, body: Date.now() });
+        const take = (pred) => { const i = waiting.findIndex(pred); return i === -1 ? null : waiting.splice(i, 1)[0]; };
+        const answerFull = (model) => {
+            for (;;) {
+                const w = take((x) => x.path !== C.SB_DEVICES_PATH || x.full);
+                if (!w) break;
+                w.resolve({ ok: true, status: 200, body: /tenants\?/.test(w.path) ? tenants : /tenant_members/.test(w.path) ? [] : [deviceRow(model)] });
+            }
+        };
+        const list = doc.getElementById('sbTenantListBody');
+        const shown = () => (list.innerHTML.match(/Pixel [A-Za-z]+/g) || []).join(',');
+        const startFull = () => {
+            const n = waiting.length;
+            const run = C.sbAdminRefresh();
+            waiting.slice(n).forEach((w) => { w.full = true; });
+            return run;
+        };
+        let session = login();
+        let full = startFull();
+        answerFull('Base');
+        await full; await drain();
+        ok('លក្ខខណ្ឌ ៖ Refresh ពេញបង្ហាញឧបករណ៍ · គ្មានម្ចាស់ការអាន', shown() === 'Pixel Base' && C.sbActivityOwner === null, shown());
+
+        let r0 = reads;
+        const actA = C.sbActivityRefresh(true);
+        const oldAct = take((w) => w.path === C.SB_DEVICES_PATH && !w.full);
+        full = startFull();
+        answerFull('Full');
+        await full; await drain();
+        oldAct && oldAct.resolve({ ok: true, status: 200, body: [deviceRow('Stale')] });
+        await actA; await drain();
+        ok('⛔ ក ៖ ការអានរាល់នាទីកំពុងរង់ចាំ · Refresh ពេញចប់មុន ➜ ចម្លើយចាស់មកក្រោយមិនសរសេរពីលើ (នៅ Pixel Full)', !!oldAct && shown() === 'Pixel Full' && C.sbActivityOwner === null,
+            { shown: shown(), owner: C.sbActivityOwner, reads: reads - r0 });
+
+        r0 = reads;
+        full = startFull();
+        const during = C.sbActivityRefresh(true);
+        await drain();
+        const blocked = reads - r0;
+        answerFull('Full2');
+        await full; await drain();
+        const leaked = take((w) => w.path === C.SB_DEVICES_PATH && !w.full);
+        if (leaked) leaked.resolve({ ok: true, status: 200, body: [deviceRow('Leak')] });
+        await during; await drain();
+        const nextAct = C.sbActivityRefresh(true);
+        const after = take((w) => w.path === C.SB_DEVICES_PATH && !w.full);
+        after && after.resolve({ ok: true, status: 200, body: [deviceRow('Next')] });
+        await nextAct; await drain();
+        ok('⛔ គ ៖ Refresh ពេញកំពុងដំណើរការ ➜ ការអានរាល់នាទីមិនចាប់ផ្តើម · Refresh ពេញចប់ ➜ ដោះម្ចាស់ ➜ ការអានបន្ទាប់ដើរ',
+            blocked === 3 && !leaked && !!after && shown() === 'Pixel Next' && C.sbActivityOwner === null, { blocked, shown: shown(), owner: C.sbActivityOwner });
+
+        const actB = C.sbActivityRefresh(true);
+        const oldSessionAct = take((w) => w.path === C.SB_DEVICES_PATH && !w.full);
+        C.sbAdminReset(false);
+        session = login();
+        full = startFull();
+        answerFull('NewLogin');
+        await full; await drain();
+        oldSessionAct && oldSessionAct.resolve({ ok: true, status: 200, body: [deviceRow('OldSession')] });
+        await actB; await drain();
+        r0 = reads;
+        const freshAct = C.sbActivityRefresh(true);
+        const freshRead = take((w) => w.path === C.SB_DEVICES_PATH && !w.full);
+        freshRead && freshRead.resolve({ ok: true, status: 200, body: [deviceRow('Fresh')] });
+        await freshAct; await drain();
+        ok('⛔ ខ ៖ ចាកចេញ ហើយចូល Supabase ម្តងទៀត ខណៈការអានចាស់រង់ចាំ ➜ ចម្លើយ session ចាស់មិនបង្ហាញ · ការអានថ្មីមិនជាប់ម្ចាស់ចាស់',
+            !!oldSessionAct && !!freshRead && reads === r0 + 1 && shown() === 'Pixel Fresh' && C.sbActivityOwner === null, { shown: shown(), owner: C.sbActivityOwner });
+
+        const realUser = C.auth && C.auth.currentUser;
+        const actC = C.sbActivityRefresh(true);
+        const otherAct = take((w) => w.path === C.SB_DEVICES_PATH && !w.full);
+        if (C.auth) C.auth.currentUser = { uid: 'keygen-admin-other' };
+        otherAct && otherAct.resolve({ ok: true, status: 200, body: [deviceRow('OtherUser')] });
+        await actC; await drain();
+        const otherShown = shown();
+        if (C.auth) C.auth.currentUser = realUser;
+        ok('⛔ ឃ ៖ គណនី ZoeKeyGen ផ្សេងចូលខណៈការអានរង់ចាំ ➜ ចម្លើយមិនបង្ហាញ (នៅ Pixel Fresh)', !!otherAct && !!C.auth && otherShown === 'Pixel Fresh', { shown: otherShown });
+        ok('⛔ គ្មាន console.error', K.log.errors.length === 0, K.log.errors);
+        void session;
+    } finally {
+        try { await win.happyDOM.close(); } catch (e) {}
+    }
+}
+
 function rowButtons(innerHTML) {
     return [...String(innerHTML).matchAll(/<button class="btn-mini" data-tenant-id="([^"]*)" data-action="([^"]*)">([^<]*)<\/button>/g)]
         .map((m) => ({ id: decodeEntities(m[1]), action: m[2], text: m[3] }));
@@ -1289,6 +1518,8 @@ async function behavior() {
     if (!missing.length && SB_IDS.length) {
         try { staticSeams(); } catch (e) { ok('ផ្នែក ១ មិនគាំង', false, String(e && e.stack || e)); }
         try { await adminMutationFailureModes(); } catch (e) { ok('ការវាស់ចុចស្ទួន/បរាជ័យមិនគាំង', false, String(e && e.stack || e)); }
+        try { await liveListPress(); } catch (e) { ok('ការវាស់ចុច/focus ពេលធ្វើបច្ចុប្បន្នភាព 🟢 មិនគាំង', false, String(e && e.stack || e)); }
+    try { await liveOwnerRace(); } catch (e) { ok('ការប្រណាំងម្ចាស់ការអាន 🟢 មិនគាំង', false, String(e && e.stack || e)); }
         await behavior();
     }
     finish();

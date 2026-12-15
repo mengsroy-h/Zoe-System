@@ -56,14 +56,21 @@ function row(tenant: string) {
 }
 
 function fakeNetwork(tenant: string) {
-    const state = { notes: [] as any[], fail: false, auth: [] as string[] };
+    const state = { notes: [] as any[], fail: false, auth: [] as string[], hold: null as null | Promise<void>, mode: '' as '' | 'network' | 'hang' | 'revoked',
+        logouts: 0, evidence: 0 };
     const json = (body: any, status: number) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     const fetch = async (input: any, init: any) => {
         const u = String(input && input.url ? input.url : input);
-        if (u.includes('/auth/v1/logout')) return new Response(null, { status: 204 });
+        if (u.includes('/auth/v1/logout')) { state.logouts += 1; return new Response(null, { status: 204 }); }
+        if (u.includes('/auth/v1/token')) return json({ error: 'invalid_grant', error_description: 'refused' }, 400);
         if (u.includes('/rest/v1/rpc/my_account')) return json([row(tenant)], 200);
+        if (u.includes('/rest/v1/rpc/zoe_evidence_candidates_page')) { state.evidence += 1; return json({ docs: [] }, 200); }
         if (u.includes('/rest/v1/rpc/note_my_device')) {
             state.auth.push(String(((init && init.headers) || {}).Authorization || ''));
+            if (state.hold) await state.hold;
+            if (state.mode === 'network') throw new TypeError('Failed to fetch');
+            if (state.mode === 'hang') return new Promise<Response>(() => {});
+            if (state.mode === 'revoked') return json({ code: 'PT401', message: 'session-revoked' }, 401);
             if (state.fail) return json({ code: 'XX000', message: 'boom' }, 500);
             state.notes.push(JSON.parse(String(init && init.body)));
             return json(true, 200);
@@ -71,6 +78,12 @@ function fakeNetwork(tenant: string) {
         return json({ code: 'PGRST202', message: 'not found' }, 404);
     };
     return { state, fetch };
+}
+
+function gate() {
+    let open: () => void = () => {};
+    const promise = new Promise<void>((resolve) => { open = resolve; });
+    return { promise, open };
 }
 
 const realSetTimeout = globalThis.setTimeout;
@@ -246,6 +259,98 @@ describe('Supabase ៖ កត់ឧបករណ៍តាមហាង (`note_my_d
         events.get('visibilitychange')!();
         expect(calls.includes('noteShopDevice'), 'App ត្រឡប់មកអេក្រង់ ➜ ផ្ញើសញ្ញា «នៅប្រើ»').toBe(true);
     });
+
+    it('⛔ ដំណាលគ្នា ៖ ការហៅ ៥ ដងខណៈការផ្ញើមុននៅរង់ចាំ ➜ RPC តែ ១ · ទាំងអស់ទទួល true', async () => {
+        vi.useFakeTimers();
+        const net = gate();
+        const b = await bootShop('tenant-g', 'u7');
+        b.net.state.hold = net.promise;
+        await settle(() => b.net.state.auth.length >= 1);
+        expect(b.net.state.auth.length, 'boot ផ្ញើម្តង ហើយរង់ចាំ').toBe(1);
+        const calls = [0, 1, 2, 3, 4].map(() => noteShopDevice());
+        await settle(() => b.net.state.auth.length > 1, 0, 400);
+        expect(b.net.state.auth.length, 'ការហៅដំណាលគ្នាប្រើការផ្ញើដដែល').toBe(1);
+        net.open();
+        expect(await Promise.all(calls)).toEqual([true, true, true, true, true]);
+        expect(b.net.state.notes.length).toBe(1);
+        expect(await noteShopDevice()).toBe(true);
+        expect(b.net.state.auth.length, 'ក្រោយជោគជ័យ ➜ មិនស្ទួន').toBe(1);
+    });
+
+    it('⛔ ចេញពីគណនី ហើយចូលគណនីហាងផ្សេង ខណៈការផ្ញើចាស់នៅរង់ចាំ ➜ ចម្លើយចាស់ = false · គណនីថ្មីផ្ញើម្តង · គ្មានការផ្ញើបន្ថែម', async () => {
+        vi.useFakeTimers();
+        const net = gate();
+        const a = await bootShop('tenant-h', 'u8');
+        a.net.state.hold = net.promise;
+        await settle(() => a.net.state.auth.length >= 1);
+        const old = noteShopDevice();
+        let outDone = false;
+        a.sdk.signOut(firebaseState.auth).then(() => { outDone = true; }, () => { outDone = true; });
+        await settle(() => outDone, 1500);
+        expect(outDone, 'ចេញពីគណនីរួច (មុនកំណត់ពេល fetch)').toBe(true);
+        const b = await bootShop('tenant-i', 'u9');
+        await settle(() => b.net.state.notes.length >= 1);
+        expect(b.net.state.notes.length, 'គណនីថ្មីផ្ញើម្តង').toBe(1);
+        expect(b.net.state.auth[0]).toBe('Bearer live.token.u9');
+        net.open();
+        expect(await old, 'ចម្លើយរបស់គណនីចាស់មិនរាប់ថាជោគជ័យ').toBe(false);
+        expect(await noteShopDevice()).toBe(true);
+        await settle(() => false, 1000, 200);
+        expect(a.net.state.auth.length, 'គណនីចាស់ ៖ គ្មានការផ្ញើបន្ថែម').toBe(1);
+        expect(b.net.state.auth.length, 'គណនីថ្មី ៖ គ្មានការផ្ញើស្ទួន').toBe(1);
+    });
+
+    it('⛔ ចេញពីគណនីពាក់កណ្តាលការផ្ញើ ➜ false · ផុតគម្លាតក៏គ្មាន RPC ទៀត', async () => {
+        vi.useFakeTimers();
+        const net = gate();
+        const a = await bootShop('tenant-j', 'u10');
+        a.net.state.hold = net.promise;
+        await settle(() => a.net.state.auth.length >= 1);
+        const pending = noteShopDevice();
+        let outDone = false;
+        a.sdk.signOut(firebaseState.auth).then(() => { outDone = true; }, () => { outDone = true; });
+        await settle(() => outDone, 1500);
+        expect(outDone).toBe(true);
+        net.open();
+        expect(await pending).toBe(false);
+        await vi.advanceTimersByTimeAsync(SHOP_DEVICE_RETRY_MS + SHOP_DEVICE_HEARTBEAT_MS + 1000);
+        expect(await noteShopDevice(), 'គ្មានគណនី ➜ មិនផ្ញើ').toBe(false);
+        expect(a.net.state.auth.length, 'គ្មាន RPC បន្ថែម').toBe(1);
+    });
+
+    it('⛔ ការផ្ញើធ្លាក់ (អ៊ីនធឺណិតដាច់ · 500 · គាំង) មិនប៉ះការងារផ្សេង ៖ គណនីនៅ · គ្មាន logout · evidence នៅដើរ · session ត្រូវដក (PT401) ➜ ចេញពិត', async () => {
+        vi.useFakeTimers();
+        const cases: Array<['network' | 'hang' | '' | 'revoked', string, string]> = [['network', 'tenant-k', 'u11'], ['', 'tenant-l', 'u12'], ['hang', 'tenant-m', 'u13'], ['revoked', 'tenant-n', 'u14']];
+        for (const [mode, tenant, uid] of cases) {
+            const net = gate();
+            const b = await bootShop(tenant, uid);
+            b.net.state.hold = net.promise;
+            await settle(() => b.net.state.auth.length >= 1);
+            const auth: any = firebaseState.auth;
+            const first = noteShopDevice();
+            b.net.state.mode = mode;
+            if (!mode) b.net.state.fail = true;
+            net.open();
+            if (mode === 'hang') await vi.advanceTimersByTimeAsync(21000);
+            else await settle(() => false, 1000, 200);
+            expect(await first, 'ធ្លាក់ ➜ false (' + (mode || '500') + ')').toBe(false);
+            if (mode === 'revoked') {
+                await settle(() => !auth.currentUser && !harness.local.getItem(SB_AUTH_STORAGE_KEY), 3000);
+                expect(auth.currentUser, 'session ត្រូវដក ➜ ចេញពិត').toBeFalsy();
+                expect(harness.local.getItem(SB_AUTH_STORAGE_KEY)).toBeNull();
+                continue;
+            }
+            expect(auth.currentUser && auth.currentUser.uid, 'គណនីនៅ (' + (mode || '500') + ')').toBe(uid);
+            expect(b.net.state.logouts, 'គ្មាន logout').toBe(0);
+            expect(harness.local.getItem(SB_AUTH_STORAGE_KEY), 'session នៅក្នុងឧបករណ៍').not.toBeNull();
+            const docs = await b.sdk.evidenceCandidates(auth, 'zoew_scans', Date.now(), 10);
+            expect(docs, 'evidence មិនជាប់គាំងដោយ note_my_device').toEqual([]);
+            expect(b.net.state.evidence).toBe(1);
+            const tries = b.net.state.auth.length;
+            expect(await noteShopDevice(), 'ក្នុងគម្លាត ➜ មិនសាកម្តងទៀត').toBe(false);
+            expect(b.net.state.auth.length).toBe(tries);
+        }
+    }, 60000);
 
     it('ទិសផ្ទុយ ៖ ហាង Firebase · ហាងមិនទាន់ស្គាល់ · គ្មាន serial ➜ មិនហៅ', async () => {
         const calls: any[] = [];

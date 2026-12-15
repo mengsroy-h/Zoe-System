@@ -855,6 +855,59 @@ async function body(c, rec, extra, mode) {
     rec('ពិដាន ៣០ ឧបករណ៍ក្នុងមួយហាង ➜ ឧបករណ៍ឃើញចាស់ជាងគេចេញ · ឧបករណ៍ចុងក្រោយនៅ',
         capRows.length === 30 && capRows.some((d) => d.serial === 'b0' + String(31).padStart(14, '0')), capRows.length);
     rec('ពិដាន ហាង B ➜ ហាង A មិនប៉ះ', (await devRows()).filter((d) => d.tenant_id === A).length === 1);
+    const shopB = async () => {
+        const r = await rowsOr('select serial, extract(epoch from now() - last_seen)::float8 as age from public.member_devices where tenant_id = $1', [B]);
+        return Array.isArray(r) ? r : [];
+    };
+    const seqB = async () => String(((await rowsOr('select seq::text as seq from public.zoe_tenant_state where tenant_id = $1', [B]))[0] || {}).seq);
+    const seqB0 = await seqB();
+    const pool = [];
+    for (let i = 0; i < 10; i++) pool.push(await connect('postgres', c.database));
+    extra.push(...pool);
+    const burst = async (serials) => {
+        const lanes = pool.map(() => []);
+        serials.forEach((s, i) => lanes[i % pool.length].push(s));
+        const errs = [];
+        await Promise.all(lanes.map(async (list, k) => {
+            for (const s of list) {
+                const r = await as(pool[k], WB, 'select public.note_my_device($1, $2, $3) as ok', [s, 'Phone', 'Android 13']);
+                if (r.error) errs.push(r.error.code + ' ' + r.error.message);
+            }
+        }));
+        return errs;
+    };
+    const liveSer = (await shopB()).map((d) => d.serial).sort();
+    const hb = [];
+    for (let round = 0; round < 3; round++) {
+        await c.query("update public.member_devices set last_seen = now() - interval '5 minutes' where tenant_id = $1", [B]);
+        const errs = await burst(liveSer);
+        const rows = await shopB();
+        hb.push({ round, errs: errs.slice(0, 3), n: rows.length, stale: rows.filter((d) => !(d.age >= 0 && d.age < 60)).length });
+    }
+    rec('note_my_device ដំណាលគ្នា ៖ ឧបករណ៍ ៣០ ផ្ញើសញ្ញាព្រមគ្នាពី ១០ connection × ៣ ជុំ ➜ គ្មានកំហុស · នៅ ៣០ ជួរ · គ្រប់ជួរថ្មី · seq ហាងមិនឡើង',
+        liveSer.length === 30 && hb.every((h) => h.errs.length === 0 && h.n === 30 && h.stale === 0) && (await seqB()) === seqB0, { hb, seqB0 });
+    await c.query("update public.member_devices set last_seen = now() - interval '5 minutes' where tenant_id = $1", [B]);
+    const sameErrs = await burst(Array(10).fill(liveSer[0]));
+    const sameRows = (await shopB()).filter((d) => d.serial === liveSer[0]);
+    rec('note_my_device ដំណាលគ្នា ៖ serial ដដែលពី ១០ connection ព្រមគ្នា ➜ គ្មានកំហុស · ១ ជួរ · ថ្មី',
+        sameErrs.length === 0 && sameRows.length === 1 && sameRows[0].age < 60 && (await shopB()).length === 30, { sameErrs: sameErrs.slice(0, 3), sameRows });
+    const extraSer = [0, 1, 2, 3].map((i) => 'c0' + String(i).padStart(14, '0'));
+    const seed = "insert into public.member_devices (tenant_id, serial, user_id, model, platform, last_seen) select $1, s, $2, 'Phone', 'Android 13', now() - $3::interval from unnest($4::text[]) s";
+    const over = [];
+    for (let round = 0; round < 8; round++) {
+        await c.query('delete from public.member_devices where tenant_id = $1', [B]);
+        await c.query(seed, [B, uB1, '9 minutes', liveSer]);
+        await c.query(seed, [B, uB1, '6 minutes', extraSer]);
+        const errs = await burst(liveSer);
+        const rows = await shopB();
+        const have = new Set(rows.map((d) => d.serial));
+        over.push({ round, errs: errs.slice(0, 2), nErr: errs.length, n: rows.length, lost: liveSer.filter((x) => !have.has(x)).length,
+            stale: rows.filter((d) => !(d.age >= 0 && d.age < 60)).length });
+    }
+    rec('note_my_device ដំណាលគ្នាលើសពិដាន ៖ ៣៤ ជួរ (ឧបករណ៍ ៣០ ប្រើ ៩ នាទីមុន + ៤ ប្រើ ៦ នាទីមុន) · ឧបករណ៍ ៣០ ផ្ញើសញ្ញាព្រមគ្នា × ៨ ជុំ ➜ គ្មាន deadlock · គ្មានឧបករណ៍កំពុងប្រើបាត់ · នៅ ៣០ ជួរថ្មីពិតប្រាកដ',
+        over.every((o) => o.nErr === 0 && o.lost === 0 && o.n === 30 && o.stale === 0), over);
+    await note(WB, 'c1' + '0'.repeat(14), 'Phone', 'Android 13');
+    rec('note_my_device ដំណាលគ្នា ៖ ការហៅធម្មតាបន្ទាប់ ➜ ហាងនៅ ៣០ ជួរ', (await shopB()).length === 30);
     await c.query('update public.tenants set revoked = true where id = $1', [A]);
     const devRevoked = await note(WA, SER_A, 'x', 'y');
     await c.query('update public.tenants set revoked = false where id = $1', [A]);
@@ -1418,6 +1471,7 @@ const MUTATIONS = [
         "    v_tenant := (select t.id from public.tenants t order by t.created_at limit 1);\n"],
     ['note_my_device ទទួលហាងបិទ', "    if v_tenant is null then\n        raise exception 'shop-inactive' using errcode = '42501';\n    end if;\n    if v_serial", '    if v_serial'],
     ['member_devices គ្មានពិដានក្នុងមួយហាង', '        order by x.last_seen desc, x.serial offset 30', '        order by x.last_seen desc, x.serial offset 300'],
+    ['note_my_device គ្មានសោក្នុងមួយហាង (សញ្ញាព្រមគ្នា ➜ deadlock · លុបឧបករណ៍រស់)', "    perform pg_advisory_xact_lock(hashtextextended('zoe_member_devices:' || v_tenant::text, 0));\n", ''],
     ['note_my_device សរសេររាល់ការហៅ (គ្មានគម្លាត ៤ នាទី)', "            or d.last_seen < now() - interval '4 minutes';", "            or true;"],
     ['note_my_device សញ្ញា «នៅប្រើ» ធ្វើបច្ចុប្បន្នភាពតែ ១ ម៉ោងម្តង', "            or d.last_seen < now() - interval '4 minutes';", "            or d.last_seen < now() - interval '1 hour';"],
     ['note_my_device ឲ្យ anon ហៅបាន', 'private.note_my_device(text, text, text), public.note_my_device(text, text, text)\n    to authenticated;',

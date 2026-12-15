@@ -20,6 +20,7 @@ begin
         or v_model ~ '[[:cntrl:]]' or v_platform ~ '[[:cntrl:]]' then
         raise exception 'device-invalid' using errcode = '22023';
     end if;
+    perform pg_advisory_xact_lock(hashtextextended('zoe_member_devices:' || v_tenant::text, 0));
     insert into public.member_devices as d (tenant_id, serial, user_id, model, platform)
     values (v_tenant, v_serial, v_uid, v_model, v_platform)
     on conflict (tenant_id, serial) do update

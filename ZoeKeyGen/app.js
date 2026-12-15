@@ -4735,6 +4735,8 @@ let sbActivityReadAt = 0;
 let sbActivityReadServerAt = 0;
 let sbActivityRefreshFailed = false;
 let sbActivityOwner = null;
+let sbListPressed = false;
+let sbListRenderHeld = false;
 let sbMemberReadFailed = false;
 let sbTenantReadFailed = false;
 let sbPolicyCache = {};
@@ -5071,7 +5073,7 @@ async function sbActivityRefresh(force) {
         const read = sbApplyDeviceRead(devices, clock);
         sbActivityRefreshFailed = !read;
         if (read) sbDeviceReadFailed = false;
-        renderSbTenantList();
+        renderSbTenantListQuiet();
     } finally {
         if (sbActivityOwner === owner) sbActivityOwner = null;
     }
@@ -5265,7 +5267,50 @@ function sbTenantMatches(row, query) {
     return sbMemberCache.some((m) => m.tenant_id === row.id && String(m.username || '').toLowerCase().indexOf(query) !== -1);
 }
 
+function sbListFocusKey(body) {
+    const el = typeof document !== 'undefined' ? document.activeElement : null;
+    if (!el || el === body || typeof body.contains !== 'function' || !body.contains(el) || !el.dataset || !el.dataset.action) return null;
+    return { tag: el.tagName, action: el.dataset.action, tenant: el.dataset.tenantId || '', user: el.dataset.username || '' };
+}
+
+function sbListRestoreFocus(body, key) {
+    if (!key || typeof body.querySelectorAll !== 'function') return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected !== false) return;
+    const match = Array.prototype.find.call(body.querySelectorAll('[data-action]'), (el) => el.tagName === key.tag
+        && el.dataset.action === key.action && (el.dataset.tenantId || '') === key.tenant && (el.dataset.username || '') === key.user);
+    if (match && typeof match.focus === 'function') match.focus({ preventScroll: true });
+}
+
+function sbListPress(event) {
+    const body = document.getElementById('sbTenantListBody');
+    if (body && event && event.target && typeof body.contains === 'function' && body.contains(event.target)) sbListPressed = true;
+}
+
+function sbListRelease() {
+    if (!sbListPressed) return;
+    sbListPressed = false;
+    if (!sbListRenderHeld) return;
+    sbListRenderHeld = false;
+    setTimeout(renderSbTenantList, 0);
+}
+
+function renderSbTenantListQuiet() {
+    if (sbListPressed) {
+        sbListRenderHeld = true;
+        return;
+    }
+    renderSbTenantList();
+}
+
 function renderSbTenantList() {
+    const body = document.getElementById('sbTenantListBody');
+    const focusKey = body ? sbListFocusKey(body) : null;
+    paintSbTenantList();
+    if (body) sbListRestoreFocus(body, focusKey);
+}
+
+function paintSbTenantList() {
     renderSbLookupTargets();
     const body = document.getElementById('sbTenantListBody');
     if (!body) return;
@@ -6155,6 +6200,9 @@ document.addEventListener('DOMContentLoaded', () => {
     setInterval(expireIdleSbAdmin, 30000);
     setInterval(expireIdleKeygenSession, 30000);
     setInterval(() => { sbActivityRefresh(false); }, SB_ACTIVITY_REFRESH_MS);
+    ['pointerdown', 'keydown'].forEach((evt) => document.addEventListener(evt, sbListPress, { capture: true, passive: true }));
+    ['pointerup', 'pointercancel', 'keyup'].forEach((evt) => document.addEventListener(evt, sbListRelease, { capture: true, passive: true }));
+    window.addEventListener('blur', sbListRelease);
 
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) return;

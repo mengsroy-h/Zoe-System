@@ -47,6 +47,30 @@ describe('ខ្សែ scrollbar ស្តើង (APK Android)', () => {
         expect(scrollThumbGeometry(rect, null, 0, 1000, 200)).toBe(null);
     });
 
+    // ⛔ របាយការណ៍ម្ចាស់ ៖ «scroll bar ក្នុង modal ដូចអត់ smooth»។ ផ្លូវខ្សែក្នុងផ្ទាំង Sign ខ្លី (ឈប់ខាងលើរបា) ➜ ១ ជំហានរមូរ ៣px
+    //    ផ្លាស់ខ្សែ ~០.៥៦ CSS px ➜ បង្គត់ជា px គត់ ➜ ខ្សែលោតម្តង ១px រៀងរាល់ ២ frame (វាស់ ៖ ផ្លាស់ ៧៩ ដងក្នុង ១៣០ ជំហាន)។
+    //    pixelRatio ➜ ទីតាំងតាមភីកសែលអេក្រង់ ➜ ផ្លាស់រាល់ជំហាន · pixelRatio ១ (លំនាំដើម) ➜ px គត់ដូចមុន។
+    it('⛔ ទីតាំងខ្សែតាមភីកសែលអេក្រង់ (pixelRatio) ➜ ផ្លាស់រាល់ជំហានរមូរ · លំនាំដើម ១ ➜ px គត់ដូចមុន', () => {
+        const rect = { top: 360, bottom: 648, right: 360 };
+        const band = { top: 362, bottom: 558 };
+        const ratio = 2.75;
+        const ys: number[] = [];
+        for (let top = 0; top <= 60; top += 3) {
+            const geo = scrollThumbGeometry(rect, band, top, 1044, 288, ratio)!;
+            const ideal = band.top + (band.bottom - band.top - geo.h) * top / (1044 - 288);
+            expect(Math.abs(geo.y - ideal)).toBeLessThanOrEqual(0.5 / ratio + 1e-9);
+            expect(Math.abs(geo.y * ratio - Math.round(geo.y * ratio))).toBeLessThan(1e-9);
+            ys.push(geo.y);
+        }
+        expect(ys.slice(1).every((y, i) => y > ys[i]), 'ផ្លាស់រាល់ជំហាន ' + JSON.stringify(ys)).toBe(true);
+        for (let top = 0; top <= 60; top += 3) {
+            const plain = scrollThumbGeometry(rect, band, top, 1044, 288)!;
+            expect(plain).toEqual(scrollThumbGeometry(rect, band, top, 1044, 288, 1));
+            expect(Number.isInteger(plain.y)).toBe(true);
+        }
+        for (const bad of [0, -1, NaN, Infinity]) expect(scrollThumbGeometry(rect, band, 30, 1044, 288, bad)).toEqual(scrollThumbGeometry(rect, band, 30, 1044, 288));
+    });
+
     it('មិនជាន់ navbar/របា Tab ៖ ផ្ទាំងរមូរពេញអេក្រង់ ➜ ខ្សែនៅចន្លោះ chrome · ក្នុង modal ➜ ពេញអេក្រង់', () => {
         const full = { top: 0, bottom: 800, right: 390 };
         expect(scrollThumbBand(full, 800, false, 60, 50)).toEqual({ top: 62, bottom: 748 });
@@ -257,6 +281,53 @@ describe('ខ្សែ scrollbar ស្តើង (APK Android)', () => {
             expect(scrollThumbState.view!.y + scrollThumbState.view!.h).toBe(420 - 2);
             modal.remove();
         });
+
+        it('⛔ ក្នុង modal ៖ ខ្សែផ្លាស់រាល់ជំហានរមូរ តាមភីកសែលអេក្រង់ · បញ្ជីក្នុងទំព័រ និង drawer ៖ px គត់ដូចមុន (មិនប៉ះពាល់)', async () => {
+            const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+            Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => 2.75 });
+            try {
+                const sweep = async (list: HTMLElement) => {
+                    const ys: number[] = [];
+                    await wait(SCROLL_THUMB_IDLE_MS + 60);
+                    for (let top = 3; top <= 60; top += 3) {
+                        await scrollTo(list, top);
+                        expect(scrollThumbState.view!.shown).toBe(true);
+                        ys.push(scrollThumbState.view!.y);
+                    }
+                    return ys;
+                };
+                const modal = document.createElement('div');
+                modal.className = 'modal';
+                document.body.appendChild(modal);
+                const card = modalCard({ top: 100, bottom: 700 }, modal);
+                const inModal = fakeScroller({ scrollHeight: 1044, clientHeight: 288, top: 0, rect: { top: 360, bottom: 648, right: 360 } }, card);
+                stickyChild(card, { top: 560, bottom: 700 });
+                const ys = await sweep(inModal);
+                expect(ys.slice(1).every((y, i) => y > ys[i]), 'modal ៖ ផ្លាស់រាល់ជំហាន ' + JSON.stringify(ys)).toBe(true);
+                expect(ys.some((y) => !Number.isInteger(y))).toBe(true);
+                expect(ys.every((y) => Math.abs(y * 2.75 - Math.round(y * 2.75)) < 1e-9)).toBe(true);
+                expect((document.querySelector('.scroll-thumb') as HTMLElement).style.transform).toBe('translate3d(355px, ' + ys[ys.length - 1] + 'px, 0)');
+                modal.remove();
+                const onPage = fakeScroller({ scrollHeight: 1044, clientHeight: 288, top: 0, rect: { top: 360, bottom: 648, right: 360 } });
+                const page = await sweep(onPage);
+                const band = scrollThumbBand({ top: 360, bottom: 648, right: 360 }, window.innerHeight, false, 60, 50);
+                expect(page).toEqual(Array.from({ length: 20 }, (_, i) => scrollThumbGeometry({ top: 360, bottom: 648, right: 360 }, band, 3 * (i + 1), 1044, 288)!.y));
+                expect(page.every((y) => Number.isInteger(y)), 'ទំព័រ ៖ px គត់ដូចមុន').toBe(true);
+                onPage.remove();
+                const drawer = document.createElement('div');
+                drawer.className = 'side-drawer';
+                document.body.appendChild(drawer);
+                const inDrawer = fakeScroller({ scrollHeight: 1044, clientHeight: 288, top: 0, rect: { top: 360, bottom: 648, right: 360 } }, drawer);
+                const side = await sweep(inDrawer);
+                const sideBand = scrollThumbBand({ top: 360, bottom: 648, right: 360 }, window.innerHeight, true, 60, 50);
+                expect(side).toEqual(Array.from({ length: 20 }, (_, i) => scrollThumbGeometry({ top: 360, bottom: 648, right: 360 }, sideBand, 3 * (i + 1), 1044, 288)!.y));
+                expect(side.every((y) => Number.isInteger(y)), 'drawer ៖ px គត់ដូចមុន').toBe(true);
+                drawer.remove();
+            } finally {
+                if (own) Object.defineProperty(window, 'devicePixelRatio', own);
+                else delete (window as any).devicePixelRatio;
+            }
+        }, 20000);
 
         it('⛔ បញ្ជីក្នុង modal ដែលនៅសល់តិចជាង ២៤px មុនរបា sticky ➜ គ្មានខ្សែ (មិនគូរលើរបា)', async () => {
             await wait(SCROLL_THUMB_IDLE_MS + 60);

@@ -7,6 +7,7 @@ export interface StoreMeta {
     version(): number;
     flush(): void;
     markImmediate(fields: readonly string[]): void;
+    markQuiet(fields: readonly string[], onChange: () => void): void;
 }
 
 const registry: StoreMeta[] = [];
@@ -29,6 +30,8 @@ export function createStore<T extends object>(name: string, initial: T): T & Sto
     let version = 0;
     let queued = false;
     let immediate: Set<PropertyKey> | null = null;
+    let quiet: Set<PropertyKey> | null = null;
+    let quietChange: (() => void) | null = null;
 
     const notify = () => {
         queued = false;
@@ -49,7 +52,8 @@ export function createStore<T extends object>(name: string, initial: T): T & Sto
         touch: bump,
         version: () => version,
         flush: () => { if (queued) notify(); },
-        markImmediate: (fields: readonly string[]) => { immediate = new Set(fields); }
+        markImmediate: (fields: readonly string[]) => { immediate = new Set(fields); },
+        markQuiet: (fields: readonly string[], onChange: () => void) => { quiet = new Set(fields); quietChange = onChange; }
     };
 
     const target = Object.assign(Object.create(null) as object, initial, meta) as T & StoreMeta;
@@ -59,6 +63,10 @@ export function createStore<T extends object>(name: string, initial: T): T & Sto
             const prev = (obj as never as Record<PropertyKey, unknown>)[prop];
             (obj as never as Record<PropertyKey, unknown>)[prop] = value;
             if (!Object.is(prev, value)) {
+                if (quiet && quiet.has(prop)) {
+                    if (quietChange) { try { quietChange(); } catch (e) { } }
+                    return true;
+                }
                 bump();
                 if (immediate && immediate.has(prop)) commitImmediately();
             }

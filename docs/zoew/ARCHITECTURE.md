@@ -71,7 +71,8 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
 បូក **`viewState`** (`src/core/view-state.ts`) ៖ អត្ថបទ · ស្លាក · ទង់រវល់ ·
 ស្ថានភាពប៊ូតុង ជា state ដែល JSX អាន ➜ កូដមុខងារមិនសរសេរ `textContent` ·
 `disabled` · `style.display` ចូល DOM ដោយផ្ទាល់ទេ។
-`ptrState` និង `scrollThumbState` ក្នុង `state.ts` កាន់ទិដ្ឋភាពចលនាដាច់ដោយឡែក ដើម្បីឲ្យ component របស់វាជាវតែការប្រែដែលពាក់ព័ន្ធ។
+`ptrState` · `scrollThumbState` និង `chromeTrackState` ក្នុង `state.ts` កាន់ទិដ្ឋភាពចលនាដាច់ដោយឡែក ដើម្បីឲ្យ component របស់វាជាវតែការប្រែដែលពាក់ព័ន្ធ។
+`uiState.chromeTrackShift` ជាវាលស្ងាត់ (`markQuiet`) ៖ ការសរសេររាល់ស៊ុមរមូរមិនប្រែ `uiState` ទេ តែចម្លងទៅ `chromeTrackState` ➜ មានតែ `PageTabBar` (អថេរ `--tabbar-shift` លើរបាផ្ទាល់) និងថ្នាក់ body `chrome-tracking` ជាវ។
 
 ឃ្លាំងនីមួយៗជា **Proxy** ៖ ការសរសេរ `dataState.scanHistory = x` ត្រូវចាប់
 ហើយជូនដំណឹងក្នុង microtask តែមួយ។ React ជាវតាម `useSyncExternalStore`។

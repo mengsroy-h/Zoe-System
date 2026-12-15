@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.273` (`zoew-v537`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.274` (`zoew-v538`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · card "🏪 ហាង Supabase" (shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.24.60` (`zoekeygen-v171`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -1064,7 +1064,10 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   up to `body` decides ⛔ never a remembered position: a stale one blocked the pull after a resize) ⛔ never
   `getComputedStyle` in the touch path (`layout-thrash`) · iOS Home Screen (`chromeTracksScroll()`, decided from
   `navigator.standalone`): the bar is scroll-linked like Facebook (owner: «research … Facebook» · «Ok ធ្វើទៅ»): each counted
-  delta moves `uiState.chromeTrackShift` (0..bar height ➜ body `chrome-tracking` + `--tabbar-shift`), the bar height hides,
+  delta moves `uiState.chromeTrackShift` (0..bar height ➜ body `chrome-tracking` + `--tabbar-shift` inline on `#pageTabBar`
+  ⛔ never on `<html>` and never a `uiState` bump: the field is `markQuiet`, mirrored to `chromeTrackState`, so a scroll frame
+  re-renders only `PageTabBar` (owner: «ចលនាអត់សូវ រអិល smooth សោះ»: every `useStore(uiState)` reader and a page-wide style
+  recalc ran each frame; guard `tools/audit-tools/zoew/tests/ios-tabbar-track-render.test.tsx`)), the bar height hides,
   0 shows, a scroll pause of `CHROME_TRACK_SETTLE_MS` with no finger finishes in the last scroll direction (owner: «ជូនលាក់
   ជូនអត់» after a nearest-state snap; under `CHROME_TRACK_MIN_PX` returns to where it started), a touch with no touch event
   for `CHROME_TOUCH_STALE_MS` counts as lifted (a touchend on a row removed from the DOM never reaches `document`), a

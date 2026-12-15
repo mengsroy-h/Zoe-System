@@ -27,6 +27,27 @@ export function scrollThumbBand(rect, viewportHeight, overlayOpen, chromeTop, ch
     return bottom - top >= SCROLL_THUMB_MIN_PX ? { top, bottom } : null;
 }
 
+const CLIPS_Y = new Set(['auto', 'scroll', 'hidden', 'clip']);
+
+export function scrollerVisibleRect(el, rect) {
+    let top = rect.top;
+    let bottom = rect.bottom;
+    for (let node = el.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+        if (!CLIPS_Y.has(window.getComputedStyle(node).overflowY)) continue;
+        const box = node.getBoundingClientRect();
+        const inner = box.top + (node.clientTop || 0);
+        const end = inner + node.clientHeight;
+        top = Math.max(top, inner);
+        bottom = Math.min(bottom, end);
+        for (const child of Array.from(node.children) as Element[]) {
+            if (child.contains(el) || window.getComputedStyle(child).position !== 'sticky') continue;
+            const r = child.getBoundingClientRect();
+            if (r.height > 0 && r.top > top && r.top < bottom && r.bottom >= end - 1) bottom = r.top;
+        }
+    }
+    return { top, bottom, right: rect.right };
+}
+
 export function scrollThumbGeometry(rect, band, scrollTop, scrollHeight, clientHeight) {
     const range = scrollHeight - clientHeight;
     if (!rect || !band || !(range > 1) || !(clientHeight > 0)) return null;
@@ -100,10 +121,12 @@ export function setupScrollThumb() {
         if (lastTop.get(el) === top) return;
         lastTop.set(el, top);
         const rect = el.getBoundingClientRect();
-        const overlayOpen = !!uiState.isModalOpen || isSideDrawerOpen() || el.closest('.modal, .side-drawer') !== null;
+        const inOverlay = el.closest('.modal, .side-drawer') !== null;
+        const overlayOpen = !!uiState.isModalOpen || isSideDrawerOpen() || inOverlay;
         const chromeBottom = uiState.chromeHidden || uiState.keyboardOpen ? 0 : pxOf(uiState.tabbarHeightVar);
         const barSpace = el.closest('.page-main') ? pxOf(window.getComputedStyle(el).paddingBottom) : 0;
-        const band = scrollThumbBand(rect, window.innerHeight, overlayOpen, pxOf(uiState.chromeTopVar), chromeBottom, barSpace);
+        const shown = inOverlay ? scrollerVisibleRect(el, rect) : rect;
+        const band = scrollThumbBand(shown, window.innerHeight, overlayOpen, pxOf(uiState.chromeTopVar), chromeBottom, barSpace);
         const geo = scrollThumbGeometry(rect, band, top, el.scrollHeight, el.clientHeight);
         if (!geo) return;
         publish({ ...geo, shown: true, cut: false });

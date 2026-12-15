@@ -582,6 +582,76 @@ await scenario('៤ឆ. ខ្សែ scrollbar នៅក្នុងស៊ុម
     await closeSession(s, 'scrollbar ក្នុងស៊ុម');
 });
 
+/**
+ * ⛔ ខ្សែ scrollbar របស់ APK ក្នុង modal (របាយការណ៍ម្ចាស់ ៖ «scrollbar ខាងក្នុង list លេចចេញផុត» ក្នុងផ្ទាំង Sign) ៖
+ *    បញ្ជីកញ្ចប់ `.palm-sign-codes` ជាប្រអប់រមូរក្នុងប្រអប់ `.modal-content` ដែលរមូរ ហើយរបា `.palm-sign-foot` (sticky)
+ *    គ្របចុងក្រោមបញ្ជី ➜ ខ្សែត្រូវឈប់ត្រឹមគែមលើរបា (មិនគូរលើរបា ឬក្រោមបាតប្រអប់)។ ធាតុនៅក្នុង
+ *    `#ztoPalmSignModal` ពិត ➜ CSS ពិតនៃផ្ទាំង Sign (`max-height` បញ្ជី · sticky `bottom: -18px`) · layout Chromium ពិត។
+ */
+await scenario('៤ឆ២. ខ្សែ scrollbar បញ្ជីក្នុងផ្ទាំង Sign មិនធ្លាក់ចូលរបា sticky ខាងក្រោម', async () => {
+    const s = await session();
+    const { page } = s;
+    const settle = async (ms) => { await page.clock.runFor(ms); await page.waitForTimeout(80); };
+    const built = await page.evaluate(() => {
+        const modal = document.getElementById('ztoPalmSignModal');
+        if (!modal) return false;
+        modal.style.display = 'flex';
+        const card = document.createElement('div');
+        card.className = 'modal-content palm-sign-content';
+        card.id = 'thumbProbeCard';
+        const rows = Array.from({ length: 12 }, (_, i) => '<div class="palm-sign-code"><span class="palm-sign-thumb-empty">📷</span><span class="palm-sign-code-body"><span class="palm-sign-code-no">7713050000' + String(1000 + i) + '</span><small class="palm-sign-state is-wait">⏳</small></span></div>').join('');
+        card.innerHTML = '<h3>Sign</h3><div class="palm-sign-camera" style="height: 280px"></div><div class="palm-sign-name"><label>👤</label><input></div>'
+            + '<div class="palm-sign-list-head"><span>📦</span></div><div class="palm-sign-codes" id="thumbProbeList">' + rows + '</div>'
+            + '<div class="palm-sign-tools"><button class="palm-sign-soft palm-sign-icon">📷</button></div>'
+            + '<div class="palm-sign-foot" id="thumbProbeFoot"><div class="palm-sign-total"><b>💵</b></div><div class="modal-btns palm-sign-actions"><button class="btn-cancel">បិទ</button><button class="btn-confirm">Sign</button></div></div>';
+        modal.appendChild(card);
+        return true;
+    });
+    ok('(លក្ខខណ្ឌចាំបាច់) មាន #ztoPalmSignModal ពិតក្នុង DOM', built);
+    await settle(400);
+    for (const pos of ['end', 'top']) {
+        await page.evaluate((pos) => {
+            const w = window;
+            w.__thumbShows = [];
+            if (!w.__thumbObserver) {
+                const note = (el) => {
+                    if (!el || !el.classList || !el.classList.contains('scroll-thumb') || !el.classList.contains('shown')) return;
+                    const hit = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(el.style.transform);
+                    if (!hit) return;
+                    const top = Number(hit[2]);
+                    w.__thumbShows.push({ x: Number(hit[1]), top, bottom: top + parseFloat(el.style.height) });
+                };
+                w.__thumbObserver = new MutationObserver((records) => {
+                    for (const r of records) {
+                        note(r.target);
+                        r.addedNodes.forEach((n) => { note(n); if (n.querySelectorAll) n.querySelectorAll('.scroll-thumb').forEach(note); });
+                    }
+                });
+                w.__thumbObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+            }
+            const list = document.getElementById('thumbProbeList');
+            list.scrollTop = pos === 'end' ? list.scrollHeight : 0;
+        }, pos);
+        await settle(50);
+        const m = await page.evaluate(() => {
+            const card = document.getElementById('thumbProbeCard').getBoundingClientRect();
+            const list = document.getElementById('thumbProbeList');
+            const lr = list.getBoundingClientRect();
+            const fr = document.getElementById('thumbProbeFoot').getBoundingClientRect();
+            const shows = window.__thumbShows.slice();
+            return {
+                scrollable: list.scrollHeight - list.clientHeight, shows: shows.length,
+                maxX: Math.max(...shows.map((v) => v.x)), minTop: Math.min(...shows.map((v) => v.top)), maxBottom: Math.max(...shows.map((v) => v.bottom)),
+                listTop: lr.top, listBottom: lr.bottom, listRight: lr.right, footTop: fr.top, cardTop: card.top, cardBottom: card.bottom
+            };
+        });
+        ok(`(លក្ខខណ្ឌចាំបាច់) ${pos} ៖ បញ្ជីរមូរបាន · ខ្សែលេច · របា sticky គ្របចុងក្រោមបញ្ជី (ដូចរូបម្ចាស់)`, m.scrollable > 100 && m.shows > 0 && m.listBottom > m.footTop + 20 && m.footTop < m.cardBottom, m);
+        ok(`⛔ ${pos} ៖ ខ្សែមិនធ្លាក់ចូលរបា sticky ខាងក្រោម (គ្រប់ពេលដែលវាលេច)`, m.maxBottom <= m.footTop, m);
+        ok(`${pos} ៖ ខ្សែនៅក្នុងបញ្ជី ៖ មិនលើសគែមលើបញ្ជី ឬប្រអប់ · នៅក្នុងគែមស្តាំបញ្ជី`, m.minTop >= Math.max(m.listTop, m.cardTop) && m.maxX < m.listRight - 1, m);
+    }
+    await closeSession(s, 'scrollbar ក្នុងផ្ទាំង Sign');
+});
+
 /* ── ៥. web (គ្មាន bridge) ───────────────────────────────────────────── */
 await scenario('៤គ. ប្រវត្តិថយក្រោយ (Back ម្តងមួយជំហាន)', async () => {
     const s = await session();

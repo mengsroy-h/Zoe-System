@@ -9,6 +9,7 @@ import { useStoreFields, useStoreValue } from '../../hooks/useStore';
 import { Modal } from './Modal';
 import { openFilePicker, refTo, refWithNative, setFieldValue } from '../../refs';
 import { readCameraCapture, releaseCameraCaptures } from '../../../platform/capture-cleanup';
+import { BLANK_VIDEO_POSTER } from '../../../services/camera';
 
 type CodeView = { tone: string; text: string };
 
@@ -115,7 +116,7 @@ function SignForm() {
             <p className="palm-sign-hint">ស្កេន Barcode ឬ QR លើបុង ➜ វាយឈ្មោះអ្នកទទួល ➜ ចុច «✍️ Sign»។</p>
             {multiDay ? <p className="palm-sign-hint">📅 លេខនេះមានកញ្ចប់បើកពីថ្ងៃផ្សេងផង។ ស្កេនតែកញ្ចប់ដែលប្រគល់ឲ្យអតិថិជន ➜ Sign ជាមួយគ្នា។</p> : null}
             <div className="palm-sign-camera">
-                <video id="palmSignVideo" ref={refTo('palmSignVideo')} autoPlay playsInline muted className="palm-sign-video" />
+                <video id="palmSignVideo" ref={refTo('palmSignVideo')} poster={BLANK_VIDEO_POSTER} autoPlay playsInline muted className="palm-sign-video" />
                 {canScan ? <span className="palm-sign-frame" aria-hidden="true" /> : <span className="palm-sign-camera-idle">{idle}</span>}
                 {canScan ? <button type="button" className="palm-sign-camera-retry" onClick={() => setCameraEpoch((value) => value + 1)}>🔄 កាមេរ៉ា</button> : null}
             </div>

@@ -9,6 +9,8 @@ import { LIVE_SCAN_BACKOFF, LIVE_SCAN_MAX_INTERVAL_MS, LIVE_SCAN_MIN_INTERVAL_MS
 import { onScanVideoPause } from '../ui/modal';
 import { showToast } from '../ui/toast';
 
+export const BLANK_VIDEO_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 export function requestCameraPermission() {
     noteAppLockExcuse();
     if (scanState.isCameraStarting) return;

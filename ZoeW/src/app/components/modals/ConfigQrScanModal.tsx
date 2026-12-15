@@ -1,6 +1,7 @@
 import { Modal } from './Modal';
 import { onAct } from '../../actions';
 import { refTo } from '../../refs';
+import { BLANK_VIDEO_POSTER } from '../../../services/camera';
 
 const qrVideoRef = refTo('configQrVideo');
 
@@ -17,6 +18,7 @@ export function ConfigQrScanModal() {
                 <p>ដាក់ QR Code ចូលក្នុងស៊ុមកាមេរ៉ា — Config នឹងបំពេញដោយស្វ័យប្រវត្តិ (មិនទាន់រក្សាទុក សូមចុច "រក្សាទុក" ម្តងទៀត)។</p>
                 <video
                     id="configQrVideo"
+                    poster={BLANK_VIDEO_POSTER}
                     style={{ width: "100%", borderRadius: "8px", background: "#000" }}
                     playsInline
                     muted

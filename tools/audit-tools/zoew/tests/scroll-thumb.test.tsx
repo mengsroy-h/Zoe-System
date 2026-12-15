@@ -209,5 +209,67 @@ describe('ខ្សែ scrollbar ស្តើង (APK Android)', () => {
             expect(window.innerHeight - 50).toBeLessThan(Math.min(780, window.innerHeight) - 2);
             modal.remove();
         });
+
+        const modalCard = (rect: { top: number; bottom: number }, modal: HTMLElement) => {
+            const card = document.createElement('div');
+            card.className = 'modal-content';
+            card.style.overflowY = 'auto';
+            Object.defineProperty(card, 'clientTop', { configurable: true, get: () => 0 });
+            Object.defineProperty(card, 'clientHeight', { configurable: true, get: () => rect.bottom - rect.top });
+            card.getBoundingClientRect = () => ({ top: rect.top, bottom: rect.bottom, right: 380, left: 20, width: 360, height: rect.bottom - rect.top, x: 20, y: rect.top, toJSON() {} }) as DOMRect;
+            modal.appendChild(card);
+            return card;
+        };
+        const stickyChild = (card: HTMLElement, rect: { top: number; bottom: number }) => {
+            const el = document.createElement('div');
+            el.style.position = 'sticky';
+            el.getBoundingClientRect = () => ({ top: rect.top, bottom: rect.bottom, right: 380, left: 20, width: 360, height: rect.bottom - rect.top, x: 20, y: rect.top, toJSON() {} }) as DOMRect;
+            card.appendChild(el);
+            return el;
+        };
+
+        it('⛔ បញ្ជីក្នុងផ្ទាំង modal ដែលរបាខាងក្រោម sticky គ្រប (ផ្ទាំង Sign) ➜ ខ្សែឈប់ត្រឹមរបា មិនធ្លាក់ចូលរបា ឬផុតប្រអប់', async () => {
+            await wait(SCROLL_THUMB_IDLE_MS + 60);
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            document.body.appendChild(modal);
+            const card = modalCard({ top: 100, bottom: 700 }, modal);
+            stickyChild(card, { top: 100, bottom: 130 });
+            const rect = { top: 380, bottom: 740, right: 360 };
+            const list = fakeScroller({ scrollHeight: 2000, clientHeight: 360, top: 0, rect }, card);
+            stickyChild(card, { top: 560, bottom: 700 });
+            expect(window.innerHeight).toBeGreaterThan(rect.bottom);
+            await scrollTo(list, 1640);
+            const end = scrollThumbState.view!;
+            expect(end.shown).toBe(true);
+            expect(end.y + end.h).toBe(560 - 2);
+            expect(end.x).toBe(360 - 2 - 3);
+            await scrollTo(list, 0);
+            expect(scrollThumbState.view!.y).toBe(380 + 2);
+            await wait(SCROLL_THUMB_IDLE_MS + 60);
+            rect.top = 60;
+            rect.bottom = 420;
+            await scrollTo(list, 10);
+            const up = scrollThumbState.view!;
+            expect(up.shown).toBe(true);
+            expect(up.y).toBeGreaterThanOrEqual(100 + 2);
+            await scrollTo(list, 1640);
+            expect(scrollThumbState.view!.y + scrollThumbState.view!.h).toBe(420 - 2);
+            modal.remove();
+        });
+
+        it('⛔ បញ្ជីក្នុង modal ដែលនៅសល់តិចជាង ២៤px មុនរបា sticky ➜ គ្មានខ្សែ (មិនគូរលើរបា)', async () => {
+            await wait(SCROLL_THUMB_IDLE_MS + 60);
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            document.body.appendChild(modal);
+            const card = modalCard({ top: 100, bottom: 700 }, modal);
+            const before = scrollThumbState.view;
+            const list = fakeScroller({ scrollHeight: 2000, clientHeight: 300, top: 0, rect: { top: 540, bottom: 840, right: 360 } }, card);
+            stickyChild(card, { top: 560, bottom: 700 });
+            await scrollTo(list, 500);
+            expect(scrollThumbState.view).toBe(before);
+            modal.remove();
+        });
     });
 });

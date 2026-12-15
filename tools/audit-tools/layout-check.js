@@ -1013,6 +1013,93 @@ async function palmSignLayout(browser, port) {
     await ctx.close();
 }
 
+// ⛔ ផ្ទាំង Sign ៖ ស៊ុមផ្ទាំងមិនរីក មិនរួម ពេលខ្លឹមសារខាងក្នុងប្រែក្រោយបើក (របាយការណ៍ម្ចាស់ ៖ APK ផ្ទាំងរីកទំហំពេលស្ថានភាព ZTO ·
+//    ស្លាកស្កេនបញ្ហាមកដល់ · PWA Android មិនរីកព្រោះផ្ទាំងពេញកម្ពស់អតិបរមារួចហើយ)។ ស្ថានភាពនៅ APK ៖ ខ្លឹមសារពេលបើកខ្លីជាងកម្ពស់អតិបរមា
+//    (វីដេអូ ៖ ៦៧២ ក្នុង ៧២៥ CSS px)។ អក្សរខ្មែរក្នុង Chromium headless (Unifont) ខ្ពស់ជាងលើទូរស័ព្ទ ➜ 384×1080 (ទទឹងទូរស័ព្ទម្ចាស់) និងថេប្លេត
+//    768×1200 ត្រូវចាប់ផ្តើមខ្លីជាងអតិបរមា (លក្ខខណ្ឌចាំបាច់ · ចន្លោះសល់ ~១៣០ · ~១៧០px ➜ Chromium កំណែផ្សេងរុំអក្សរខុសបន្តិច ក៏នៅខ្លីជាង)។ កាមេរ៉ាកំពុងបើក (getUserMedia មិនទាន់ឆ្លើយ) ដូចលើឧបករណ៍។
+//    ការប្រែនៅក្នុងផ្ទាំង (បញ្ជី · សារ · ការបញ្ជាក់ · កញ្ចប់ ១ ➜ ៥ ➜ ១) ➜ ស៊ុម (top · bottom) ដដែល · របាខាងក្រោមនៅបាតផ្ទាំង។
+async function palmSignStableFrame(browser, port) {
+    const code = '77130500000021';
+    const more = ['77130500000022', '77130500000023', '77130500000024', '77130500000025'];
+    for (const [width, height, short] of [[384, 1080, true], [768, 1200, true], [384, 853, false], [320, 568, false], [1280, 900, false]]) {
+        const ctx = await browser.newContext({ viewport: { width, height } });
+        const page = await ctx.newPage();
+        await page.addInitScript(() => {
+            if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+        });
+        page.on('dialog', (d) => d.dismiss().catch(() => {}));
+        await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
+        await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await page.waitForTimeout(800);
+        const tag = 'ZoeW Sign ZTO Palm ' + width + '×' + height + ' ៖ ';
+        const ready = await page.evaluate(() => typeof openModalHelper === 'function' && !!window.palmSignState);
+        check(ready, tag + 'មាន openModalHelper · palmSignState (audit build)');
+        if (!ready) { await ctx.close(); continue; }
+        await page.evaluate((c) => {
+            const s = window.palmSignState;
+            s.codes = [c];
+            s.signMan = '';
+            openModalHelper('ztoPalmSignModal');
+        }, code);
+        await page.waitForTimeout(900);
+        const frame = () => page.evaluate(() => {
+            const box = document.querySelector('#ztoPalmSignModal .modal-content');
+            const foot = box && box.querySelector('.palm-sign-foot');
+            if (!box || !foot) return null;
+            const r = box.getBoundingClientRect();
+            const f = foot.getBoundingClientRect();
+            const used = [...box.children].reduce((sum, el) => sum + el.getBoundingClientRect().height + (parseFloat(getComputedStyle(el).marginTop) || 0) + (parseFloat(getComputedStyle(el).marginBottom) || 0), 0)
+                - (parseFloat(getComputedStyle(foot).marginTop) || 0) + (parseFloat(getComputedStyle(box).paddingTop) || 0) + (parseFloat(getComputedStyle(box).paddingBottom) || 0);
+            const cap = parseFloat(getComputedStyle(box).maxHeight);
+            return { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, footGap: Math.round((r.bottom - f.bottom) * 10) / 10,
+                rows: box.querySelectorAll('.palm-sign-code').length, spare: Math.round((cap - used) * 10) / 10 };
+        });
+        const base = await frame();
+        check(!!base && base.rows === 1, tag + '(លក្ខខណ្ឌចាំបាច់) ផ្ទាំងបើក ជួរកញ្ចប់ ១', JSON.stringify(base));
+        if (!base) { await ctx.close(); continue; }
+        if (short) check(base.spare > 1, tag + '(លក្ខខណ្ឌចាំបាច់) ខ្លឹមសារពេលបើកខ្លីជាងកម្ពស់អតិបរមា (ដូច APK ម្ចាស់)', JSON.stringify(base));
+        const steps = [
+            ['ស្ថានភាព ZTO + ស្លាកស្កេនបញ្ហា', ([c]) => {
+                const s = window.palmSignState;
+                s.checked = { [c]: true };
+                s.dispatchResults = [{ code: c, state: 'dispatched', proof: 'p', message: '✅' }];
+                s.problemScans = { [c]: { action: '-579', time: '2026-12-14 09:24:41', message: 'ទាក់ទងអតិថិជនមិនបាន' } };
+            }],
+            ['សារព្រមាន ZTO + សារស្ថានភាព', ([c]) => {
+                const s = window.palmSignState;
+                s.warnings = { [c]: 'កញ្ចប់នេះមានបញ្ហា «ទាក់ទងអតិថិជនមិនបាន»។ សូមពិនិត្យជាមួយអតិថិជនមុនបញ្ជាក់។' };
+                s.message = 'សូមអានសារ ZTO ហើយបញ្ជាក់ ឬបោះបង់។';
+            }],
+            ['ការបញ្ជាក់កញ្ចប់', ([c]) => {
+                window.palmSignState.confirmation = { code: c, message: 'ZTO ស្នើឲ្យបញ្ជាក់កញ្ចប់នេះ មុនទទួល។', token: 't', codes: [c], current: () => true };
+            }],
+            ['កញ្ចប់ ១ ➜ ៥', ([c, rest]) => {
+                const s = window.palmSignState;
+                s.confirmation = null;
+                s.codes = [c, ...rest];
+            }],
+            ['កញ្ចប់ ៥ ➜ ១ គ្មានសារ', ([c]) => {
+                const s = window.palmSignState;
+                s.codes = [c];
+                s.problemScans = {};
+                s.warnings = {};
+                s.message = '';
+                s.dispatchResults = [];
+                s.checked = {};
+            }]
+        ];
+        for (const [label, step] of steps) {
+            await page.evaluate(step, [code, more]);
+            await page.waitForTimeout(200);
+            const now = await frame();
+            check(!!now && Math.abs(now.top - base.top) < 0.6 && Math.abs(now.bottom - base.bottom) < 0.6,
+                '⛔ ' + tag + label + ' ➜ ស៊ុមផ្ទាំងមិនរីក មិនរួម (ការប្រែនៅក្នុងផ្ទាំង)', JSON.stringify({ base, now }));
+            check(!!now && Math.abs(now.footGap) <= 1, tag + label + ' ➜ របាសរុប + ប៊ូតុង នៅបាតផ្ទាំង', JSON.stringify(now));
+        }
+        await ctx.close();
+    }
+}
+
 // ⛔ UI-3 ៖ banner «កំណែថ្មី» (`position: fixed; bottom: 0`) មិនត្រូវគ្របរបា Tab ខាងក្រោម (ទូរស័ព្ទ/ថេប្លេត < 992px) ៖ នៅពីលើរបា ·
 //    របាលាក់ (`chrome-hidden`) ➜ ចុះដល់បាត · desktop (របា Tab នៅខាងលើ) ➜ នៅបាតដដែល។ វាស់ `getBoundingClientRect()` ក្នុង browser ពិត។
 async function updateBannerLayout(browser, port) {
@@ -1855,6 +1942,7 @@ async function iosChromeLayout(browser, port) {
             await updateBannerLayout(browser, port);
             await ztoSyncListPaging(browser, port);
             await palmSignLayout(browser, port);
+            await palmSignStableFrame(browser, port);
             await notifyRowLayout(browser, port);
             await scanQueueLayout(browser, port);
             await phoneViewLayout(browser, port);

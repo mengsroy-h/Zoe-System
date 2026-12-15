@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { acceptFixtureSession } from './helpers/accepted-session';
@@ -396,4 +396,27 @@ it('iOS ៖ ផ្ទាំង Sign បើកដោយមិនមាន transfo
     expect(frames, '@keyframes ' + name).toBeTruthy();
     expect(frames![1]).not.toMatch(/transform/);
     expect(frames![1]).toMatch(/opacity/);
+});
+
+it('⛔ ស៊ុមកាមេរ៉ាមុនរូបភាពមកដល់ ៖ គ្រប់ <video> មាន poster ថ្លា (WebView APK គូររូប ▶ ប្រផេះពេលគ្មាន poster · PWA ខ្មៅ)', async () => {
+    const root = path.resolve(__dirname, '../../../../ZoeW/src');
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.tsx') ? [path.join(dir, e.name)] : []);
+    const videos = walk(root).flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/<video\b[^>]*>/g)].map((m) => ({ file: path.relative(root, file), tag: m[0] })));
+    expect(videos.length).toBeGreaterThanOrEqual(3);
+    for (const v of videos) expect(v.tag, v.file).toMatch(/\bposter=\{BLANK_VIDEO_POSTER\}/);
+    const { BLANK_VIDEO_POSTER } = await import('../../../../ZoeW/src/services/camera');
+    const m = /^data:image\/gif;base64,([A-Za-z0-9+/=]+)$/.exec(BLANK_VIDEO_POSTER);
+    expect(m).toBeTruthy();
+    const gif = Buffer.from(m![1], 'base64');
+    expect(gif.subarray(0, 6).toString('latin1')).toBe('GIF89a');
+    expect([gif.readUInt16LE(6), gif.readUInt16LE(8)]).toEqual([1, 1]);
+    const gce = gif.indexOf(Buffer.from([0x21, 0xf9, 0x04]));
+    expect(gce).toBeGreaterThan(0);
+    expect(gif[gce + 3] & 1).toBe(1);
+    const toml = readFileSync(path.resolve(__dirname, '../../../../ZoeW/netlify.toml'), 'utf8');
+    expect((toml.match(/img-src[^;"]*/) || [''])[0]).toMatch(/\bdata:/);
+    multiDayHistory();
+    mount(<ZtoPalmSignModal />);
+    await act(async () => { await openRow(); });
+    expect(document.getElementById('palmSignVideo')!.getAttribute('poster')).toBe(BLANK_VIDEO_POSTER);
 });

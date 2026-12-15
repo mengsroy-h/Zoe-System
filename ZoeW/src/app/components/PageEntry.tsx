@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { scanState, uiState } from '../../core/state';
 import { viewState, type EntryMode } from '../../core/view-state';
-import { applyCameraZoomFromSlider } from '../../services/camera';
+import { BLANK_VIDEO_POSTER, applyCameraZoomFromSlider } from '../../services/camera';
 import { onAct } from '../actions';
 import { useStoreFields, useStoreValue } from '../hooks/useStore';
 import { refTo } from '../refs';
@@ -48,6 +48,7 @@ function CameraBox() {
                 <div className="scan-line"></div>
                 <video
                     id="video"
+                    poster={BLANK_VIDEO_POSTER}
                     playsInline
                     autoPlay
                     muted

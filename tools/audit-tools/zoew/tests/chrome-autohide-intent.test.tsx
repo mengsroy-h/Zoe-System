@@ -26,7 +26,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { refTo, setElementScrollTop } from '../../../../ZoeW/src/app/refs';
-import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, CHROME_TOUCH_STALE_MS, CHROME_TRACK_MIN_PX, CHROME_TRACK_SETTLE_MS, FINGER_DIRECTION_SLOP_PX, chromeTracksScroll, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
+import { CHROME_FINGER_FRESH_MS, CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, CHROME_TOUCH_STALE_MS, CHROME_TRACK_MIN_PX, CHROME_TRACK_SETTLE_MS, FINGER_DIRECTION_SLOP_PX, chromeTracksScroll, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -571,6 +571,30 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
                 await wait(CHROME_TOUCH_STALE_MS + CHROME_TRACK_SETTLE_MS * 2 + 60);
                 expect(uiState.chromeTrackShift).toBe(-1);
                 expect(uiState.chromeHidden).toBe(true);
+                touchAt(list, 'touchend', null);
+            });
+        });
+
+        it('⛔ អូសឡើងចុះញាប់ៗ (វីដេអូម្ចាស់ IMG_822) ៖ អូសម្រាមដៃចុះ ➜ touch event លែងមកដល់ `document` ➜ flick ឡើង (បញ្ជីរមូរចុះ) ➜ លាក់ ⛔ ទិសម្រាមដៃចាស់មិនបិទ', async () => {
+            await asIOS(async () => {
+                await settle(list, 1200);
+                let y = 300;
+                touchAt(list, 'touchstart', y);
+                for (const top of [1160, 1120, 1080, 1040]) {
+                    y += 40;
+                    touchAt(list, 'touchmove', y);
+                    await scrollTo(list, top);
+                }
+                expect(uiState.chromeHidden).toBe(false);
+                await scrollTo(list, 1020);
+                await wait(CHROME_FINGER_FRESH_MS + 20);
+                const shifts: number[] = [];
+                for (const top of [1070, 1130, 1200, 1270]) {
+                    await scrollTo(list, top);
+                    shifts.push(uiState.chromeTrackShift);
+                }
+                expect(uiState.chromeHidden).toBe(true);
+                expect(shifts[0]).toBeGreaterThan(0);
                 touchAt(list, 'touchend', null);
             });
         });

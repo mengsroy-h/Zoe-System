@@ -111,6 +111,8 @@ export const CHROME_TRACK_MIN_PX = 10;
 
 export const CHROME_TOUCH_STALE_MS = 1000;
 
+export const CHROME_FINGER_FRESH_MS = 120;
+
 export const CHROME_TRACK_REVERSE_PX = 24;
 
 export function chromeTracksScroll() {
@@ -212,6 +214,7 @@ export function setupChromeAutoHide() {
     const notePointerMove = (event) => { if (event.buttons && event.pointerType !== 'touch') noteOtherInput(); };
     const userIsScrolling = (now) => (fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS)
         && flipsSinceInput === 0 && now - flipAt >= CHROME_FLIP_SETTLE_MS;
+    const fingerSteers = (now) => fingerDown(now) && (!chromeTracksScroll() || now - touchAt <= CHROME_FINGER_FRESH_MS);
     const fingerMovedUp = (now) => fingerDir > 0 && (fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS);
     const clearTrackTimer = () => {
         if (trackTimer !== null) clearTimeout(trackTimer);
@@ -288,7 +291,7 @@ export function setupChromeAutoHide() {
         const delta = top - (scripted === undefined ? seen : Math.min(Math.max(scripted, 0), max));
         if (!delta) return 0;
         if (delta < 0 && seenHeight !== undefined && height < seenHeight && top >= max - 1) return 0;
-        if (fingerDown(now) && fingerDir !== 0 && (delta > 0 ? 1 : -1) !== fingerDir) return 0;
+        if (fingerSteers(now) && fingerDir !== 0 && (delta > 0 ? 1 : -1) !== fingerDir) return 0;
         return delta;
     };
 

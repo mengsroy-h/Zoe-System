@@ -25,7 +25,8 @@ import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendin
 import { cancelScanOperation, commitScanBatchOnServer, finishScanImportCollected, importPickupEpoch, scanCommitItem } from '../services/scan-operation';
 import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, persistZtoImportVerdict, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked, ztoOldestOpenStamp, ztoOpenSinceDay } from './zto-status';
 import { removeReturnedZtoBarcodes, ztoReturnedTargets } from './zto-returned';
-import { anyDbListenerViewIsStale } from '../services/db-listeners';
+import { anyDbListenerViewIsStale, requestDailyArchive } from '../services/db-listeners';
+import { dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
 import { armLateWrite, debouncedRenderAfterHistorySync, fetchWithTimeout, withTimeout } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -1010,7 +1011,7 @@ export function renderZtoListSyncPreview() {
     const misplacedCount = groups.returned.filter((row) => row.misplaced === true).length;
     const sentOutCount = groups.returned.filter((row) => row.sentOut === true).length;
     const removedLabels = ['ត្រឡប់', 'ខុសទីតាំង', 'បញ្ជូនចេញ'].filter((label) => groups.returned.some((row) => row.removeInZoew && ztoListTrashLabel(row) === label));
-    const stale = anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]);
+    const stale = anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]) || !dailyScopeLoaded('');
     const freshTitle = stale ? '🆕 ថ្មី ➜ ' + VIEW_NOT_MEASURABLE_TEXT : '🆕 ថ្មី (មិនទាន់មានក្នុង ZoeW)';
     const existingTitle = stale ? '✅ មានក្នុង ZoeW រួច ➜ ' + VIEW_NOT_MEASURABLE_TEXT : '✅ មានក្នុង ZoeW រួច';
     ztoState.ztoListPreview = {
@@ -1278,7 +1279,8 @@ export async function importZtoListRows() {
         showToast('⚠️ ក្រៅបណ្ដាញ — មិនអាចបញ្ចូលបានទេ');
         return;
     }
-    if (anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP])) {
+    if (anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]) || !dailyScopeLoaded('')) {
+        requestDailyArchive();
         showToast('⏳ ' + VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
         return;
     }
@@ -1652,10 +1654,15 @@ export function openZtoListSyncModal() {
         ztoListSignedProbe.clear();
         ztoListSignedEvidence.clear();
     }
+    requestDailyArchive();
     renderZtoListSyncPreview();
     setZtoListSyncNote('🏢 សាខាមកពីគណនីដែលចូលប្រព័ន្ធ — ជ្រើសជួរកាលបរិច្ឆេទ រួចចុច «📥 ទាញបញ្ជី»');
     openModalHelper('ztoListSyncModal');
 }
+
+watchDailyArchive(() => {
+    if (dailyScopeLoaded('') && ztoState.ztoListSyncResult && !ztoState.ztoListSyncInFlight) renderZtoListSyncPreview();
+});
 
 export function closeZtoListSyncModal() {
     ztoState.ztoListSyncResult = null;

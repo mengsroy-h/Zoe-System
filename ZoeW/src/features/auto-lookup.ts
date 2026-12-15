@@ -8,7 +8,7 @@ import { isPinFlowPending } from './config';
 import { findCustomerDataTableRow, getNestedField, rememberCustomerTableRow } from './customer-table';
 import { lookupApiIsPalm, lookupApiIsZto, safeLookupReason, scheduleCustomerTableSoonRefresh, ztoBarcodeShapeIsValid } from './customer-table-prefetch';
 import { addPalmSessionHeader, addZtoIdentityHeader, lookupApiSendsHeader, ztoIdentityRefusalIsTransient } from './lookup-api';
-import { noteZtoPalmSessionRejected, palmSessionLostText } from './zto-palm-login';
+import { ZTO_BRANCH_UNSET_TEXT, noteZtoPalmSessionRejected, palmSessionLostText, ztoBranchUnsetReason } from './zto-palm-login';
 import { getLookupApiConfig, lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
 import { confirmPhone } from './scan-action';
@@ -442,6 +442,10 @@ export async function attemptAutoLookup(barcode, sink?: LookupSink) {
                 const branchReason = safeLookupReason(data.reason);
                 if (!branchReason || branchReason === 'branch:other') {
                     miss('⚠️ កញ្ចប់នេះជារបស់សាខាផ្សេង — ZTO មិនបង្ហាញព័ត៌មានអតិថិជនទេ');
+                } else if (branchReason === 'branch:palm-other-branch') {
+                    miss('🏢 Login ZTO លើទូរស័ព្ទនេះជាសាខាផ្សេងពីគណនី ZoeW — សូម Login ZTO របស់សាខានេះក្នុង «API ស្វែងរកអតិថិជន»');
+                } else if (ztoBranchUnsetReason(data)) {
+                    miss('⚙️ ' + ZTO_BRANCH_UNSET_TEXT + ' (' + branchReason + ')');
                 } else {
                     miss('⚙️ ផ្ទៀងសាខាកញ្ចប់នេះមិនបាន (Config សាខា ZTO នៅ Netlify) — ជាប់ត្រង់ ' + branchReason);
                 }

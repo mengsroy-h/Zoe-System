@@ -19,11 +19,16 @@ export const PALM_REFRESH_AGE_MS = 4 * 60 * 60 * 1000;
 export const PALM_REFRESH_RETRY_MS = 2 * 60 * 1000;
 export const PALM_REFRESH_REJECTED_GAP_MS = 60 * 1000;
 export const PALM_REFRESH_TIMEOUT_MS = 15000;
+export const PALM_REFRESH_CONFIG_RETRY_MS = 15 * 60 * 1000;
+export const ZTO_BRANCH_UNSET_REASONS = ['site:missing', 'site:project-branch', 'branch:no-account-site', 'branch:project-mismatch'];
+export const ZTO_BRANCH_UNSET_TEXT = 'គណនី ZoeW ដែលកំពុងចូលមិនទាន់មានលេខសាខា ZTO ត្រឹមត្រូវ — សូមប្រាប់អ្នកលក់ឲ្យកំណត់លេខសាខា';
 export const PALM_REFRESH_FINAL_CODES = ['ZTO_PALM_REFRESH_INVALID', 'ZTO_PALM_LOGIN_REJECTED', 'ZTO_PALM_VERIFICATION_REQUIRED', 'ZTO_PALM_COUNTRY_UNSUPPORTED', 'ZTO_OTHER_BRANCH'];
 
 let palmRefreshRun = null;
 let palmRefreshFailedAt = 0;
 let palmRefreshRejectedAt = 0;
+let palmRefreshHeldAt = 0;
+let palmRefreshHeldNoted = '';
 let palmRefreshDue = false;
 
 const PALM_DEVICE_FIELDS = ['palmTokenEnc', 'palmExpiresAt', 'palmRefreshTokenEnc'];
@@ -55,10 +60,16 @@ async function proxyKeyEvidence(sent) {
         + (/[^\x21-\x7e]/.test(sent.key) ? ' · មានតួអក្សរមើលមិនឃើញ ឬដកឃ្លា' : '');
 }
 
+export function ztoBranchUnsetReason(body) {
+    if (!body || body.code !== 'ZTO_OTHER_BRANCH') return '';
+    const reason = safeLookupReason(body.reason);
+    return ZTO_BRANCH_UNSET_REASONS.indexOf(reason) !== -1 ? reason : '';
+}
+
 async function palmLoginFailureText(body, status, sent?) {
     const code = body && typeof body.code === 'string' ? body.code : '';
     const reason = safeLookupReason(body && body.reason);
-    let text = PALM_LOGIN_MESSAGES[code];
+    let text = ztoBranchUnsetReason(body) ? ZTO_BRANCH_UNSET_TEXT + '។' : PALM_LOGIN_MESSAGES[code];
     if (!text && code) text = 'Server ZTO ឆ្លើយ ' + safeLookupReason(code) + ' (HTTP ' + status + ')។';
     if (!text && status === 401) {
         const evidence = await proxyKeyEvidence(sent);
@@ -277,6 +288,11 @@ export async function connectSharedZtoPalm() {
             if (current()) viewState.palmLoginStatus = text;
             return;
         }
+        if (body.branchUnset) {
+            const reason = safeLookupReason(body.reason);
+            viewState.palmLoginStatus = ZTO_BRANCH_UNSET_TEXT + '។' + (reason ? ' (' + reason + ')' : '');
+            return;
+        }
         if (body.otherBranch) { viewState.palmLoginStatus = PALM_LOGIN_MESSAGES.ZTO_OTHER_BRANCH; return; }
         if (body.branchUnknown) {
             viewState.palmLoginStatus = 'សោភ្ជាប់នេះមាន Login ZTO ច្រើនសាខា ហើយ Server មិនស្គាល់សាខារបស់គណនី ZoeW នេះ — សូម Login ZTO ដោយគណនីរបស់សាខានេះ។';
@@ -337,6 +353,7 @@ export function noteZtoPalmSessionRejected(cfg) {
         palmRefreshRejectedAt = Date.now();
         palmRefreshDue = true;
         palmRefreshFailedAt = 0;
+        palmRefreshHeldAt = 0;
     }
     refreshZtoPalmSession();
     return true;
@@ -363,6 +380,7 @@ async function runZtoPalmRefresh() {
     const due = palmRefreshDue || !Number.isFinite(Number(cfg.palmLoginAt)) || elapsedSince(Number(cfg.palmLoginAt)) >= PALM_REFRESH_AGE_MS;
     if (!due) return 'fresh';
     if (palmRefreshFailedAt && elapsedSince(palmRefreshFailedAt) < PALM_REFRESH_RETRY_MS) return 'skipped';
+    if (palmRefreshHeldAt && elapsedSince(palmRefreshHeldAt) < PALM_REFRESH_CONFIG_RETRY_MS) return 'skipped';
     const key = securityState.lookupSecretKey;
     const shop = shopScope();
     if (!key || !shop || (navigator.onLine as boolean) === false || ztoState.ztoListSyncInFlight || viewState.palmLoginBusy) return 'skipped';
@@ -395,6 +413,15 @@ async function runZtoPalmRefresh() {
         const ok = out.res.ok && body && body.success === true && typeof body.sessionToken === 'string' && body.sessionToken
             && typeof body.refreshToken === 'string' && body.refreshToken && Number.isFinite(body.expiresAt);
         const moved = ok && palmAccountOf(body.account).siteCode !== site;
+        const unset = !out.res.ok ? ztoBranchUnsetReason(body) : '';
+        if (unset) {
+            palmRefreshHeldAt = Date.now();
+            if (palmRefreshHeldNoted !== shop + '|' + unset) {
+                palmRefreshHeldNoted = shop + '|' + unset;
+                showToast('⚠️ Login ZTO ស្វ័យប្រវត្តិរង់ចាំ — ' + ZTO_BRANCH_UNSET_TEXT + ' (' + unset + ')។ Login ZTO នៅរក្សាទុក ហើយដំណើរការវិញដោយខ្លួនឯង');
+            }
+            return 'held';
+        }
         if (moved || (!out.res.ok && PALM_REFRESH_FINAL_CODES.indexOf(code) !== -1)) {
             storedLookupConfigWith(stored, {}, ['palmRefreshTokenEnc']);
             palmRefreshDue = false;
@@ -421,6 +448,8 @@ async function runZtoPalmRefresh() {
             return 'failed';
         }
         palmRefreshFailedAt = 0;
+        palmRefreshHeldAt = 0;
+        palmRefreshHeldNoted = '';
         palmRefreshDue = false;
         if (asked) showToast('✅ Login ZTO ឡើងវិញរួច — សូមស្កេន ឬទាញម្តងទៀត');
         return 'renewed';
@@ -442,5 +471,7 @@ export function notePalmSiteName(site, siteName) {
 export function resetZtoPalmRefresh() {
     palmRefreshFailedAt = 0;
     palmRefreshRejectedAt = 0;
+    palmRefreshHeldAt = 0;
+    palmRefreshHeldNoted = '';
     palmRefreshDue = false;
 }

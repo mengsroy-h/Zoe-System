@@ -22,7 +22,7 @@ export interface CollectedStatCard {
     riel: string;
 }
 
-export interface CardsView<T> { empty: string | null; cards: T[] }
+export interface CardsView<T> { empty: string | null; cards: T[]; note?: string | null }
 
 export function DailyStatsCards() {
     useStore(uiState);
@@ -49,6 +49,7 @@ export function DailyStatsCards() {
                     </div>
                 </div>
             ))}
+            {view.note ? <p style={{ textAlign: 'center', color: '#888', padding: '12px' }}>{view.note}</p> : null}
         </>
     );
 }

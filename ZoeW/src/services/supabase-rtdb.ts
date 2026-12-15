@@ -271,6 +271,91 @@ class SbSnapshot {
     }
 }
 
+class SbQueryConstraint {
+    type: string;
+    value: string | null;
+    constructor(type, value) {
+        this.type = type;
+        this.value = value;
+    }
+}
+
+export function sbOrderByKey() {
+    return new SbQueryConstraint('orderByKey', null);
+}
+
+export function sbStartAt(value) {
+    return new SbQueryConstraint('startAt', value);
+}
+
+export function sbEndBefore(value) {
+    return new SbQueryConstraint('endBefore', value);
+}
+
+class SbQuery {
+    _db: any;
+    _path: string[];
+    _start: string | null;
+    _endBefore: string | null;
+    ref: SbRef;
+    constructor(ref, start, endBefore) {
+        this._db = ref._db;
+        this._path = ref._path;
+        this._start = start;
+        this._endBefore = endBefore;
+        this.ref = ref;
+    }
+    get key() {
+        return this.ref.key;
+    }
+    toString() {
+        return this.ref.toString();
+    }
+}
+
+export function sbQuery(ref, ...constraints) {
+    if (!(ref instanceof SbRef)) throw new Error('query() expects a database reference');
+    if (ref._path[0] === '.info') throw new Error('query() on ' + describe(ref._path) + ' is not supported');
+    let ordered = false;
+    let start = null;
+    let endBefore = null;
+    for (const constraint of constraints) {
+        if (!(constraint instanceof SbQueryConstraint)) throw new Error('query() received an unsupported constraint');
+        if (constraint.type === 'orderByKey') {
+            if (ordered) throw new Error('query() can only order by key once');
+            ordered = true;
+        } else if (typeof constraint.value !== 'string' || !constraint.value.length) {
+            throw new Error(constraint.type + '() with orderByKey() expects a non-empty string key');
+        } else if (constraint.type === 'startAt') {
+            if (start !== null) throw new Error('startAt() can only be set once');
+            start = constraint.value;
+        } else if (constraint.type === 'endBefore') {
+            if (endBefore !== null) throw new Error('endBefore() can only be set once');
+            endBefore = constraint.value;
+        }
+    }
+    if (!ordered && (start !== null || endBefore !== null)) throw new Error('query() bounds require orderByKey()');
+    return new SbQuery(ref, start, endBefore);
+}
+
+function sbQueryRange(ref) {
+    return ref instanceof SbQuery ? { start: ref._start, endBefore: ref._endBefore } : null;
+}
+
+function sbRangeNode(node, range) {
+    if (!range) return node;
+    if (node === null || typeof node !== 'object') return null;
+    const out = Object.create(null);
+    let kept = 0;
+    for (const key of Object.keys(node)) {
+        if (range.start !== null && nameCompare(key, range.start) < 0) continue;
+        if (range.endBefore !== null && nameCompare(key, range.endBefore) >= 0) continue;
+        out[key] = node[key];
+        kept++;
+    }
+    return kept ? out : null;
+}
+
 class SbRef {
     _db: any;
     _path: string[];
@@ -733,7 +818,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
 
     const fireListener = (l, getDoc?) => {
         if (closed || !ready || l.cancelled || !listeners.has(l)) return;
-        const node = valueAt(l.path, getDoc);
+        const node = sbRangeNode(valueAt(l.path, getDoc), l.range);
         const json = canonicalJson(node);
         if (l.fired && json === l.last) return;
         l.fired = true;
@@ -1769,7 +1854,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             Promise.resolve().then(fireInfo);
             return () => infoListeners.delete(l);
         }
-        const l: any = { ref, path: ref._path, cb, errCb, fired: false, last: null, cancelled: false };
+        const range = sbQueryRange(ref);
+        const l: any = { ref: range ? ref.ref : ref, path: ref._path, range, cb, errCb, fired: false, last: null, cancelled: false };
         listeners.add(l);
         if (forbidden || !ready) {
             requestSync();
@@ -1781,7 +1867,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
 
     db.off = (ref) => {
         const key = describe(ref._path);
-        listeners.forEach((l: any) => { if (describe(l.path) === key) { l.cancelled = true; listeners.delete(l); } });
+        const range = sbQueryRange(ref);
+        const sameRange = (l) => !range || (!!l.range && l.range.start === range.start && l.range.endBefore === range.endBefore);
+        listeners.forEach((l: any) => { if (describe(l.path) === key && sameRange(l)) { l.cancelled = true; listeners.delete(l); } });
         infoListeners.forEach((l: any) => { if (describe(l.path) === key) infoListeners.delete(l); });
     };
 

@@ -150,6 +150,12 @@ export function withConnectionOwnership(sdk) {
                 refs.set(ref, { ownerScope: databases.get(db) || entryFor(db && db.app), db, path: String(path || '').replace(/^\/+/, '') });
                 return ref;
             };
+            if (prop === 'query') return typeof target.query !== 'function' ? target.query : (ref, ...constraints) => {
+                const query = target.query(ref, ...constraints);
+                const meta = refs.get(ref);
+                if (meta && query && typeof query === 'object') refs.set(query, meta);
+                return query;
+            };
             if (prop === 'onValue') return (ref, cb, errCb) => {
                 const meta = refs.get(ref) || { ownerScope: null, path: String(ref) };
                 return listen(meta.ownerScope, meta.path, cb, (deliver, current, cancel) => target.onValue(ref, (snapshot) => {

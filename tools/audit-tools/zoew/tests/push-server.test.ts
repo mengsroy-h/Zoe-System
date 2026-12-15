@@ -14,7 +14,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     FCM_CHANNEL_ID as SERVER_FCM_CHANNEL, LICENSE_APP_CODE, LICENSE_DB_URL_DEFAULT, LICENSE_KEY_PREFIX, LICENSE_PUBLIC_KEYS_JWK,
-    PUSH_EXPIRY_HOUR, PUSH_NOTICE_MAX_AGE_MS, PUSH_OPEN_URL, PUSH_SCHEDULE_MAX_AGE_MS, PUSH_SUBS_PER_KEY_MAX, PUSH_SUBS_TOTAL_MAX,
+    PUSH_EXPIRY_HOUR, PUSH_NOTICE_MAX_AGE_MS, PUSH_OPEN_URL, PUSH_SCHEDULE_MAX_AGE_MS, PUSH_SUBS_PER_KEY_MAX, PUSH_SUBS_TOTAL_MAX, PUSH_SUBS_TOTAL_CEILING,
     PUSH_READ_TIMEOUT_MS, PUSH_SEND_TIMEOUT_MS, PUSH_SEND_CONCURRENCY, PUSH_RUN_BUDGET_MS,
     b64urlDecode, b64urlEncode, createPushService, encryptWebPushPayload, handlePushRequest, readPushConfig,
     resetPushStateForTests, runPushCron, subscriptionKey, supabaseTenantKeyId, vapidAuthorization, webPushEndpointAllowed
@@ -527,6 +527,33 @@ describe('ការចុះឈ្មោះ · កាលវិភាគ', () => 
         expect(reads).toBe(PUSH_SEND_CONCURRENCY);
         expect(activeSubscriptionKeys(h.store)).toEqual([]);
         vi.useRealTimers();
+    });
+
+    it('A696 env PUSH_SUBS_TOTAL_MAX ៖ តម្លៃត្រឹមត្រូវលើកពិដាន · ខុស ➜ លំនាំដើម + reason · មិនអាចបន្ថយ', () => {
+        expect(readPushConfig({}).subsTotalMax).toBe(PUSH_SUBS_TOTAL_MAX);
+        expect(readPushConfig({}).reasons).not.toContain('subs:max-invalid');
+        expect(readPushConfig({ PUSH_SUBS_TOTAL_MAX: ' 20000 ' }).subsTotalMax).toBe(20000);
+        expect(readPushConfig({ PUSH_SUBS_TOTAL_MAX: String(PUSH_SUBS_TOTAL_CEILING) }).subsTotalMax).toBe(PUSH_SUBS_TOTAL_CEILING);
+        for (const bad of ['abc', '1e5', '-5', '20000.5', '0x7000', '100', String(PUSH_SUBS_TOTAL_MAX - 1), String(PUSH_SUBS_TOTAL_CEILING + 1), '99999999999999999999']) {
+            const cfg = readPushConfig({ PUSH_SUBS_TOTAL_MAX: bad });
+            expect(cfg.subsTotalMax, bad).toBe(PUSH_SUBS_TOTAL_MAX);
+            expect(cfg.reasons, bad).toContain('subs:max-invalid');
+        }
+    });
+
+    it('A696 ពិដាន env ខ្ពស់ជាងលំនាំដើម ➜ ឧបករណ៍ថ្មីចុះឈ្មោះបានពេល active = លំនាំដើម · ដល់ពិដាន env ➜ 507', async () => {
+        const h = harness({ env: Object.assign(vapidEnv(), { PUSH_SUBS_TOTAL_MAX: String(PUSH_SUBS_TOTAL_MAX + 2) }) });
+        const device = webSub();
+        expect(await h.service.subscribe(GOOD, device.sub)).toMatchObject({ ok: true });
+        const record = (await h.store.getWithMetadata(subscriptionKey(device.sub)))!.data;
+        const fixtureKeys = Array.from({ length: PUSH_SUBS_TOTAL_MAX - 1 }, (_, i) => 'sub/active-' + i);
+        for (const k of fixtureKeys) await h.store.setJSON(k, record);
+        await h.store.setJSON('bykey/FIXTURE0000000000000', { subs: fixtureKeys, revision: 'fixture' });
+        expect(activeSubscriptionKeys(h.store)).toHaveLength(PUSH_SUBS_TOTAL_MAX);
+        expect(await h.service.subscribe(OTHER, webSub().sub)).toMatchObject({ ok: true });
+        expect(await h.service.subscribe(OTHER, webSub().sub)).toMatchObject({ ok: true });
+        expect(await h.service.subscribe(OTHER, webSub().sub)).toMatchObject({ ok: false, status: 507, reason: 'subs:full' });
+        expect(activeSubscriptionKeys(h.store)).toHaveLength(PUSH_SUBS_TOTAL_MAX + 2);
     });
 
     it('tombstone ច្រើនលើស 5000 + Blobs អានមួយៗ 50ms ៖ ការរាប់ capacity ចប់ក្នុងពិដាន ហើយឧបករណ៍ថ្មីចុះឈ្មោះបាន', async () => {

@@ -1,6 +1,7 @@
 import { fieldHasBadInput, fieldValue, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
+import { modalIsOpen } from '../core/modals';
 import { DB_LISTENER_KEY_MONTHLY_REVENUE, STATS_COLLECTED_VIEW_KEYS, STATS_DAILY_VIEW_KEYS } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { sanitizeInput } from '../domain/barcode';
@@ -8,7 +9,8 @@ import { DAILY_COLLECTED_DAY_PATTERN, DAILY_COLLECTED_KEEP_DAYS, collectedTotals
 import { addRevenueToDailyAndMonthlyRecord, correctDailyLedgerToActual, correctRevenueLedgerToActual } from '../domain/ledger';
 import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } from './export';
 import { statsCount, statsMoney } from './monthly-report';
-import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
+import { dbListenerViewIsStale, emptyViewMessage, requestDailyArchive } from '../services/db-listeners';
+import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { buildCollectedCardItem, buildStatCardItem } from '../ui/modal-stack';
@@ -105,16 +107,17 @@ export function submitManualAdjustment() {
     refreshCurrentHistoryView();
 }
 
-export function openDailyStatsModal() {
-
-    let sortedKeys = Object.keys(dataState.dailyRevenueData).sort().reverse();
+export function renderDailyStatsView() {
+    const sortedKeys = Object.keys(dataState.dailyRevenueData).filter((dateStr) => dailyScopeLoaded(dateStr)).sort().reverse();
     const uncollectedMap = uncollectedValueByDate();
+    const archiveNote = dailyArchiveNote();
 
     if (sortedKeys.length === 0) {
-        uiState.dailyStatsView = { empty: emptyViewMessage(STATS_DAILY_VIEW_KEYS, 'គ្មានទិន្នន័យប្រចាំថ្ងៃទេ'), cards: [] };
+        uiState.dailyStatsView = { empty: archiveNote || emptyViewMessage(STATS_DAILY_VIEW_KEYS, 'គ្មានទិន្នន័យប្រចាំថ្ងៃទេ'), cards: [], note: null };
     } else {
         uiState.dailyStatsView = {
             empty: null,
+            note: archiveNote,
             cards: sortedKeys.map((dateStr) => {
                 const data = dataState.dailyRevenueData[dateStr] || {};
                 return buildStatCardItem('ថ្ងៃទី', dateStr,
@@ -124,9 +127,17 @@ export function openDailyStatsModal() {
         };
     }
     uiState.touch();
+}
 
+export function openDailyStatsModal() {
+    requestDailyArchive();
+    renderDailyStatsView();
     openModalHelper('dailyStatsModal');
 }
+
+watchDailyArchive(() => {
+    if (modalIsOpen('dailyStatsModal')) renderDailyStatsView();
+});
 
 export function openCollectedStatsModal() {
 

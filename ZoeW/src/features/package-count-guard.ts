@@ -6,6 +6,7 @@ import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENE
 import { findPackageCountGaps, type PackageCountGap } from '../domain/package-count-guard';
 import { cleanupInFlight, cleanupJournalScope, readCleanupJournal } from '../domain/cleanup';
 import { dbListenerViewIsStale } from '../services/db-listeners';
+import { dailyScopeLoaded } from '../services/daily-window';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { TRASH_RETENTION_MS } from './session';
 import { showToast } from '../ui/toast';
@@ -51,7 +52,7 @@ function runPackageCountGuard(now: number): PackageCountGap[] {
         dailyRevenue: dataState.dailyRevenueData, dailyPickup: dataState.dailyPickupData,
         history: dataState.scanHistory, trash: dataState.deletedItems,
         sinceDay: getFormattedDate(new Date(now - TRASH_RETENTION_MS + DAY_MS))
-    }).filter((gap) => !busy.has(gap.day));
+    }).filter((gap) => !busy.has(gap.day) && dailyScopeLoaded(gap.day));
     const seen = new Set<string>();
     const confirmed: PackageCountGap[] = [];
     gaps.forEach((gap) => {

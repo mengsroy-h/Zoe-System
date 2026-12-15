@@ -1,4 +1,4 @@
-import { SbIncrement, SbNetworkError, SbRpcError, createSupabaseDatabase } from './supabase-rtdb';
+import { SbIncrement, SbNetworkError, SbRpcError, createSupabaseDatabase, sbEndBefore, sbOrderByKey, sbQuery, sbStartAt } from './supabase-rtdb';
 import { createIdbDocsCache } from './supabase-docs-cache';
 import { createLocalWriteJournal } from './write-journal';
 import { SB_LOGIN_DOMAIN_DEFAULT, isSupabaseConfig } from './supabase-config';
@@ -452,6 +452,18 @@ export function createSupabaseSdk(makeTransport, env): SupabaseSdk {
         },
         off(ref) {
             return ref._db.off(ref);
+        },
+        query(ref, ...constraints) {
+            return sbQuery(ref, ...constraints);
+        },
+        orderByKey() {
+            return sbOrderByKey();
+        },
+        startAt(value) {
+            return sbStartAt(value);
+        },
+        endBefore(value) {
+            return sbEndBefore(value);
         },
         getForHealth(ref, timeoutMs, current, signal?: AbortSignal) {
             return ref._db.getForHealth(ref, timeoutMs, current, signal);

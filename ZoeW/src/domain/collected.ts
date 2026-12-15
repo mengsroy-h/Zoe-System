@@ -7,10 +7,10 @@ import { elapsedSince } from '../core/elapsed';
 import { liveShopScope } from '../core/shop-scope';
 import { scanConfirmedBarcodes, scanPendingSlot } from './scan-protocol';
 import { applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, countPickedUpCustomers, markPickupBarcodes, pickupAddClockNow, pickupBarcodeKey, pickupCopyMarks, pickupKeyAddedSince, pickupTruthMarks, readPickupTruthViews } from './pickup';
-import { getCurrentFilterLabel, getPickupResetTargetDates, pickupStatsAreMeasurable } from '../features/export';
+import { getCurrentFilterLabel, getPickupResetTargetDates, pickupStatsAreMeasurable, pickupStatsScope } from '../features/export';
 import { statsMoney } from '../features/monthly-report';
 import { requestPinBeforeConfig } from '../features/pin';
-import { dbListenerViewIsStale } from '../services/db-listeners';
+import { dbListenerViewIsStale, requestDailyArchive } from '../services/db-listeners';
 import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
@@ -434,7 +434,8 @@ export async function resetPickupStats() {
         return;
     }
     const filterLabel = getCurrentFilterLabel();
-    if (!pickupStatsAreMeasurable()) {
+    if (!pickupStatsAreMeasurable(pickupStatsScope())) {
+        requestDailyArchive();
         showToast(`⏳ ចំនួន «យករួច» មិនទាន់ Sync — សូមរង់ចាំបន្តិច រួច Reset តម្រង «${filterLabel}» ម្តងទៀត។`);
         return;
     }

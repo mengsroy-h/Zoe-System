@@ -5,7 +5,9 @@ import { countPickedUpCustomers, getPickupPhoneKey } from '../domain/pickup';
 import { scanConfirmedBarcodes } from '../domain/scan-protocol';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { rowOperationActive } from '../services/row-operation-lock';
-import { getFilterTargetDateKey, pickupStatsAreMeasurable } from './export';
+import { getFilterTargetDateKey, pickupStatsAreMeasurable, pickupStatsScope } from './export';
+import { dailyScopeLoaded } from '../services/daily-window';
+import { requestDailyArchive } from '../services/db-listeners';
 import { MONTHLY_REPORT_UNKNOWN } from './monthly-report';
 import { triggerScanAction } from './scan-action';
 import { resetLiveScanQuality, resetScanConfirm } from '../services/scan-engine';
@@ -25,7 +27,11 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
     let dodTotal = 0;
 
     const targetDateKey = getFilterTargetDateKey();
-    const pickupUnknown = !isSearchScoped && (!!targetDateKey || uiState.currentFilterMode === 'all') && !pickupStatsAreMeasurable();
+    const statsScoped = !isSearchScoped && (!!targetDateKey || uiState.currentFilterMode === 'all');
+    const statsScope = pickupStatsScope();
+    const revenueUnknown = statsScoped && !dailyScopeLoaded(statsScope);
+    if (revenueUnknown) requestDailyArchive();
+    const pickupUnknown = statsScoped && !pickupStatsAreMeasurable(statsScope);
 
     if (!isSearchScoped && targetDateKey && dataState.dailyRevenueData[targetDateKey]) {
         selectedAllPackages = parseParcelNumber(dataState.dailyRevenueData[targetDateKey].totalCount) || 0;
@@ -89,7 +95,7 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
 
     viewState.dataSummary = {
         grandTotalCount: String(filteredRemainingCount),
-        todayTotalCount: String(selectedAllPackages),
+        todayTotalCount: revenueUnknown ? MONTHLY_REPORT_UNKNOWN : String(selectedAllPackages),
         todayClosedCount: pickupUnknown ? MONTHLY_REPORT_UNKNOWN : String(selectedClosedCount),
         todayPackagesPickedUpCount: pickupUnknown ? MONTHLY_REPORT_UNKNOWN : String(selectedPackagesPickedUpCount),
         summaryCodDollar: `$${codTotal.toFixed(2)}`,

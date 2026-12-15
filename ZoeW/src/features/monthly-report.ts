@@ -1,5 +1,6 @@
 import { viewState } from '../core/view-state';
 import { dataState, uiState } from '../core/state';
+import { modalIsOpen } from '../core/modals';
 import { PICKUP_DATE_KEY_PATTERN, getServerNow } from '../core/clock';
 import { STATS_DAILY_VIEW_KEYS } from '../core/text';
 import { getFormattedClockTime, getZoneDateKey } from '../core/timezone';
@@ -7,7 +8,8 @@ import { ledgerNumber } from '../domain/ledger';
 import { countPickedUpCustomers } from '../domain/pickup';
 import { updateDailyScheduleStats } from './daily-stats';
 import { beginPdfPrint, collectedMoneyText, collectedRielText, collectedValueIsMeasurable, collectedValueOf, exportFailureMessage, forceSheetTextCells, loadScriptOnce, pickupStatsAreMeasurable, uncollectedValueByDate } from './export';
-import { emptyViewMessage } from '../services/db-listeners';
+import { emptyViewMessage, requestDailyArchive } from '../services/db-listeners';
+import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
 import { renderHistory } from '../ui/history-render';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { getFilteredDataByDate } from '../ui/more-menu';
@@ -69,14 +71,19 @@ export function buildMonthlyReport(ym) {
             picked: 0, customers: 0, activeDays: 0, pickupRate: null, collectedMeasurable: false, pickupMeasurable: false
         },
         ledger: null,
-        mismatch: false
+        mismatch: false,
+        loaded: true
     };
     if (!month) return report;
+    if (!dailyScopeLoaded(month)) {
+        report.loaded = false;
+        return report;
+    }
     const revenueMap = (dataState.dailyRevenueData && typeof dataState.dailyRevenueData === 'object') ? dataState.dailyRevenueData : {};
     const pickupMap = (dataState.dailyPickupData && typeof dataState.dailyPickupData === 'object') ? dataState.dailyPickupData : {};
     const uncollectedMap = uncollectedValueByDate();
     report.totals.collectedMeasurable = collectedValueIsMeasurable(month);
-    report.totals.pickupMeasurable = pickupStatsAreMeasurable();
+    report.totals.pickupMeasurable = pickupStatsAreMeasurable(month);
     const dates = {};
     [revenueMap, pickupMap].forEach((map) => {
         Object.keys(map).forEach((key) => {
@@ -164,6 +171,7 @@ export function monthlyReportRows(report) {
 
 export function buildMonthlyReportView(month = uiState.monthlyReportMonth) {
     const report = buildMonthlyReport(month);
+    if (!report.loaded) return { empty: dailyArchiveNote() || MONTHLY_REPORT_UNKNOWN, tiles: [], mismatch: null, headers: [], rows: [] };
     if (!report.month || !report.days.length) {
         return { empty: emptyViewMessage(STATS_DAILY_VIEW_KEYS, 'គ្មានទិន្នន័យសម្រាប់ខែនេះទេ'), tiles: [], mismatch: null, headers: [], rows: [] };
     }
@@ -212,19 +220,38 @@ export function renderMonthlyReport() {
     uiState.touch();
 }
 
-export function openMonthlyReportModal() {
+function refreshMonthlyReportMonths() {
     const months = monthlyReportAvailableMonths();
     const currentMonth = getZoneDateKey(getServerNow(), 0).substring(0, 7);
     if (months.indexOf(currentMonth) === -1) months.unshift(currentMonth);
     if (months.indexOf(uiState.monthlyReportMonth) === -1) uiState.monthlyReportMonth = months[0] || currentMonth;
     uiState.monthlyReportMonths = months;
     uiState.touch();
+}
+
+export function openMonthlyReportModal() {
+    requestDailyArchive();
+    refreshMonthlyReportMonths();
     openModalHelper('monthlyReportModal');
     renderMonthlyReport();
 }
 
+watchDailyArchive(() => {
+    if (!modalIsOpen('monthlyReportModal')) return;
+    refreshMonthlyReportMonths();
+    renderMonthlyReport();
+});
+
+function monthlyReportArchivePending(report) {
+    if (report.loaded) return false;
+    requestDailyArchive();
+    showToast(dailyArchiveNote() || ('⏳ ' + MONTHLY_REPORT_UNKNOWN));
+    return true;
+}
+
 export async function exportMonthlyReportAsExcel() {
     const report = buildMonthlyReport(uiState.monthlyReportMonth);
+    if (monthlyReportArchivePending(report)) return;
     if (!report.days.length) { showToast(emptyViewMessage(STATS_DAILY_VIEW_KEYS, "⚠️ គ្មានទិន្នន័យសម្រាប់ខែនេះទេ!")); return; }
     const filename = monthlyReportFilenameBase() + '.xlsx';
     closeModal('monthlyReportModal');
@@ -250,6 +277,7 @@ export async function exportMonthlyReportAsExcel() {
 
 export function exportMonthlyReportAsPDF() {
     const report = buildMonthlyReport(uiState.monthlyReportMonth);
+    if (monthlyReportArchivePending(report)) return;
     if (!report.days.length) { showToast(emptyViewMessage(STATS_DAILY_VIEW_KEYS, "⚠️ គ្មានទិន្នន័យសម្រាប់ខែនេះទេ!")); return; }
     closeModal('monthlyReportModal');
     const totals = report.totals;

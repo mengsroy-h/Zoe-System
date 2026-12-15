@@ -1,0 +1,214 @@
+/**
+ * ⛔ សំណើម្ចាស់គម្រោង (2026-12-15 ៖ «ចំណុចដែលត្រូវការការសម្រេចរបស់ខ្ញុំ ... កែសម្រួលអោយត្រឹមត្រូវបំផុតតាមស្តង់ដារ») ៖
+ *    គណនី ZoeW ដែលផ្ទៀងរួច តែគ្មានលេខសាខា ZTO (ហាង Supabase គ្មាន `branch_code` · គណនី Firebase លើគម្រោងដែលចងសាខា តែ email គ្មានសាខា)
+ *    ឬលេខសាខាដែលការចង `FIREBASE_PROJECT_IDS` មិនរាប់ ➜ មិនមែន «សាខាផ្សេង» ទេ។
+ *    Guard (ធ្លាក់លើកូដមុនកែ) ៖ Server បដិសេធមុន Login ZTO ដោយហេតុផលផ្ទាល់ខ្លួន (`site:missing` · `site:project-branch` ·
+ *    `branch:no-account-site` · `branch:project-mismatch`) · App រក្សា refresh token · ប្រាប់អ្វីត្រូវកែ (ម្តងក្នុងមួយវគ្គ) · មិនហៅ Server
+ *    រៀងរាល់ ២ នាទី · ជាសះស្បើយដោយខ្លួនឯងពេលអ្នកលក់កំណត់លេខសាខា។ Control ៖ សាខាផ្សេងពិតនៅលុប refresh token ដូចមុន (A672)។
+ *    App ពិត + Function ពិត + ZTO Palm ក្លែង (`zto-palm-harness.ts`) លើ backend ទាំង ២។
+ */
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mount, unmount } from './native/react-harness';
+import { LookupApiConfigModal } from '../../../../ZoeW/src/app/components/modals/LookupApiConfigModal';
+import { scanState, uiState } from '../../../../ZoeW/src/core/state';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
+import { openLookupApiConfigModal } from '../../../../ZoeW/src/features/lookup-config';
+import { attemptAutoLookup } from '../../../../ZoeW/src/features/auto-lookup';
+import { healthLookupRow } from '../../../../ZoeW/src/features/health-check';
+import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
+import {
+    PALM_REFRESH_AGE_MS, PALM_REFRESH_CONFIG_RETRY_MS, PALM_REFRESH_RETRY_MS, cancelZtoPalmLogin, connectSharedZtoPalm,
+    refreshZtoPalmSession, resetZtoPalmRefresh
+} from '../../../../ZoeW/src/features/zto-palm-login';
+import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
+import {
+    ARRIVED, KEY, NOW, OTHER_SITE, SITE, fn, fx, identityToken, noteText, palmLoginBody, setupWorld, signIn,
+    storePalmConfig, supabaseToken, teardownWorld, toastTexts, world, type Backend
+} from './zto-palm-harness';
+
+const STORE = 'zoew_lookup_api_config';
+const stored = () => JSON.parse(String(appLocalStore.getItem(STORE)));
+const UNSET_TEXT = 'មិនទាន់មានលេខសាខា ZTO';
+
+afterEach(() => {
+    act(() => cancelZtoPalmLogin());
+    unmount();
+    uiState.modalDisplay = {};
+    uiState.isModalOpen = false;
+    resetZtoPalmRefresh();
+    teardownWorld();
+});
+
+function bindProjectToBranch() {
+    process.env.FIREBASE_PROJECT_IDS = fx.TEST_PROJECT + ':' + SITE;
+    fn.resetCachesForTests();
+}
+
+function unsetToken(backend: Backend) {
+    if (backend === 'firebase') return fx.tokenForSite('');
+    const token = supabaseToken('user-without-branch');
+    world.sbAccounts.set(token, [{ tenant_id: 't-' + SITE, branch_code: '', status: 'active' }]);
+    return token;
+}
+
+async function serve(query: Record<string, string>, idToken: string, init: { session?: string; body?: unknown } = {}) {
+    const headers: Record<string, string> = { 'x-zoe-proxy-key': KEY, 'x-zoe-id-token': idToken };
+    if (init.session) headers['x-zoe-palm-token'] = init.session;
+    const res = await fn.handler({ httpMethod: init.body === undefined ? 'GET' : 'POST', headers, queryStringParameters: query,
+        body: init.body === undefined ? '' : JSON.stringify(init.body) });
+    return { status: res.statusCode, body: JSON.parse(res.body) };
+}
+
+function countRefreshCalls() {
+    const calls: string[] = [];
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (u: any, init: any) => {
+        if (String(u).includes('palm=refresh')) calls.push(String(u));
+        return inner(u, init);
+    }));
+    return calls;
+}
+
+describe.each(['firebase', 'supabase'] as Backend[])('Palm ៖ គណនី ZoeW គ្មានលេខសាខា ZTO (backend %s · identity require)', (backend) => {
+    it('Server បដិសេធមុន Login ZTO ដោយហេតុផល «គ្មានសាខា» លើគ្រប់ផ្លូវ (login · refresh · ស្កេន · status · 🩺 · បញ្ជី · ប្រើ Login ហាង)', async () => {
+        const { session } = await setupWorld(backend, 'require');
+        if (backend === 'firebase') bindProjectToBranch();
+        const token = unsetToken(backend);
+        world.logins.length = 0;
+
+        const login = await serve({ palm: 'login' }, token, { body: { username: 'palm-user', password: 'palm-pass', deviceSn: 'zoew-harness-device' } });
+        expect(login, 'login').toEqual({ status: 403, body: { code: 'ZTO_OTHER_BRANCH', reason: 'site:missing' } });
+        expect(world.logins, 'គ្មាន Login ZTO ឥតប្រយោជន៍').toHaveLength(0);
+
+        const lookup = await serve({ palm: '1', barcode: ARRIVED[0] }, token, { session });
+        expect(lookup.body, 'ស្កេន').toMatchObject({ found: false, code: 'ZTO_OTHER_BRANCH', reason: 'branch:no-account-site' });
+        const status = await serve({ palm: '1', barcode: ARRIVED[0], status: '1' }, token, { session });
+        expect(status.body, 'status').toMatchObject({ found: false, code: 'ZTO_OTHER_BRANCH', reason: 'branch:no-account-site' });
+        const health = await serve({ palm: '1', health: '1' }, token, { session });
+        expect(health, '🩺').toEqual({ status: 403, body: { code: 'ZTO_OTHER_BRANCH', provider: 'zto-palm', reason: 'site:missing' } });
+        const list = await serve({ palm: '1', list: '1', signed: '1', from: '2026-10-05', to: '2026-10-06', page: '1' }, token, { session });
+        expect(list.body, 'បញ្ជី').toMatchObject({ enabled: false, code: 'ZTO_LIST_NOT_CONFIGURED', reason: 'site:missing' });
+        const shared = await serve({ palm: 'status' }, token);
+        expect(shared, 'ប្រើ Login ហាង').toEqual({ status: 200, body: { success: true, provider: 'zto-palm', shared: false, rejected: false,
+            branchUnset: true, reason: 'site:missing' } });
+        expect(world.zto, 'គ្មានការអាន ZTO').toEqual([]);
+        expect(world.logins).toHaveLength(0);
+    });
+
+    it('refresh ផ្ទៃក្រោយ ៖ រក្សា refresh token · សារម្តង · មិនហៅ Server រៀងរាល់ ២ នាទី · ជាសះស្បើយពេលកំណត់លេខសាខា', async () => {
+        await setupWorld(backend, 'require');
+        if (backend === 'firebase') bindProjectToBranch();
+        resetZtoPalmRefresh();
+        const body = await palmLoginBody('palm-user', identityToken(backend));
+        await storePalmConfig(backend, body.sessionToken, undefined, {
+            palmRefreshTokenEnc: await encryptLookupSecret(body.refreshToken), palmLoginAt: NOW - PALM_REFRESH_AGE_MS - 60000, palmExpiresAt: body.expiresAt
+        });
+        signIn(backend, unsetToken(backend), SITE);
+        uiState.toasts = [];
+        world.logins.length = 0;
+        const calls = countRefreshCalls();
+
+        const first = await refreshZtoPalmSession();
+        expect({ first, kept: !!stored().palmRefreshTokenEnc, logins: world.logins.length, calls: calls.length })
+            .toEqual({ first: 'held', kept: true, logins: 0, calls: 1 });
+        const toasts = toastTexts();
+        expect(toasts, 'សារមួយប្រាប់មូលហេតុពិត').toHaveLength(1);
+        expect(toasts[0]).toContain(UNSET_TEXT);
+        expect(toasts[0]).not.toContain('សាខាផ្សេង');
+
+        for (let i = 1; i <= 5; i++) {
+            vi.setSystemTime(new Date(NOW + i * (PALM_REFRESH_RETRY_MS + 1000)));
+            expect(await refreshZtoPalmSession()).toBe('skipped');
+        }
+        expect(calls, 'ក្នុងគម្លាតការកំណត់ ៖ គ្មានការហៅ Server').toHaveLength(1);
+
+        vi.setSystemTime(new Date(NOW + PALM_REFRESH_CONFIG_RETRY_MS + 1000));
+        expect(await refreshZtoPalmSession()).toBe('held');
+        expect(calls).toHaveLength(2);
+        expect(toastTexts(), 'សារមិនស្ទួន').toHaveLength(1);
+        expect(stored().palmRefreshTokenEnc).toBeTruthy();
+
+        signIn(backend, identityToken(backend, SITE), SITE);
+        vi.setSystemTime(new Date(NOW + 2 * PALM_REFRESH_CONFIG_RETRY_MS + 2000));
+        expect(await refreshZtoPalmSession(), 'អ្នកលក់កំណត់លេខសាខា ➜ refresh ដំណើរការវិញ').toBe('renewed');
+        expect(world.logins).toHaveLength(1);
+        expect(stored().palmRefreshTokenEnc).toBeTruthy();
+    });
+
+    it('App ប្រាប់ «គ្មានលេខសាខា» មិនមែន «សាខាផ្សេង» ៖ ប្រើ Login ហាង · ស្កេន · 🩺 · ទាញបញ្ជី', async () => {
+        await setupWorld(backend, 'require');
+        if (backend === 'firebase') bindProjectToBranch();
+        signIn(backend, unsetToken(backend), SITE);
+        world.logins.length = 0;
+
+        mount(<LookupApiConfigModal />);
+        act(() => openLookupApiConfigModal());
+        await act(async () => { await connectSharedZtoPalm(); });
+        expect(viewState.palmLoginStatus).toContain(UNSET_TEXT);
+        expect(viewState.palmLoginStatus).not.toContain('សាខាផ្សេង');
+        act(() => { uiState.modalDisplay = {}; uiState.isModalOpen = false; });
+
+        scanState.pendingBarcode = ARRIVED[0];
+        scanState.phoneModalTyped = false;
+        uiState.isModalOpen = true;
+        await act(async () => { await attemptAutoLookup(ARRIVED[0]); });
+        expect(viewState.lookupStatus.text).toContain(UNSET_TEXT);
+        expect(viewState.lookupStatus.text).not.toContain('សាខាផ្សេង');
+        uiState.isModalOpen = false;
+
+        const row = await healthLookupRow();
+        expect(row.detail).toContain(UNSET_TEXT);
+        expect(row.detail).not.toContain('សាខាផ្សេង');
+
+        await runZtoListSyncPreview();
+        expect(noteText()).toContain('គ្មានលេខសាខា');
+        expect(noteText()).not.toContain('សាខាផ្សេង');
+        expect(world.logins).toHaveLength(0);
+    });
+
+    it('control ៖ គណនី Palm ជាសាខាផ្សេងពិត ➜ refresh លុប refresh token (A672) · ស្កេនប្រាប់ «សាខាផ្សេង»', async () => {
+        await setupWorld(backend, 'require');
+        resetZtoPalmRefresh();
+        const body = await palmLoginBody('palm-user', identityToken(backend));
+        await storePalmConfig(backend, body.sessionToken, undefined, {
+            palmRefreshTokenEnc: await encryptLookupSecret(body.refreshToken), palmLoginAt: NOW - PALM_REFRESH_AGE_MS - 60000, palmExpiresAt: body.expiresAt
+        });
+        world.loginSites.set('palm-user', OTHER_SITE);
+        expect(await refreshZtoPalmSession()).toBe('rejected');
+        expect(stored().palmRefreshTokenEnc).toBeUndefined();
+        expect(toastTexts().join(' ')).toContain('សាខាផ្សេង');
+
+        signIn(backend, identityToken(backend, OTHER_SITE), OTHER_SITE);
+        await storePalmConfig(backend, body.sessionToken, OTHER_SITE);
+        scanState.pendingBarcode = ARRIVED[0];
+        scanState.phoneModalTyped = false;
+        uiState.isModalOpen = true;
+        await act(async () => { await attemptAutoLookup(ARRIVED[0]); });
+        expect(viewState.lookupStatus.text).toContain('សាខាផ្សេង');
+        expect(viewState.lookupStatus.text).not.toContain('Netlify');
+    });
+});
+
+describe('Palm ៖ លេខសាខា email មិនស្ថិតក្នុងការចង FIREBASE_PROJECT_IDS (Firebase · mismatch)', () => {
+    it('Server បដិសេធមុន Login ZTO ដោយ site:project-branch · ស្កេន branch:project-mismatch · App ប្រាប់ឲ្យកែការកំណត់', async () => {
+        const { session } = await setupWorld('firebase', 'require');
+        bindProjectToBranch();
+        const token = fx.tokenForSite(OTHER_SITE);
+        world.logins.length = 0;
+        const login = await serve({ palm: 'login' }, token, { body: { username: 'palm-user', password: 'palm-pass', deviceSn: 'zoew-harness-device' } });
+        expect(login).toEqual({ status: 403, body: { code: 'ZTO_OTHER_BRANCH', reason: 'site:project-branch' } });
+        expect(world.logins).toHaveLength(0);
+        const lookup = await serve({ palm: '1', barcode: ARRIVED[0] }, token, { session });
+        expect(lookup.body).toMatchObject({ found: false, code: 'ZTO_OTHER_BRANCH', reason: 'branch:project-mismatch' });
+
+        signIn('firebase', token, SITE);
+        scanState.pendingBarcode = ARRIVED[0];
+        scanState.phoneModalTyped = false;
+        uiState.isModalOpen = true;
+        await act(async () => { await attemptAutoLookup(ARRIVED[0]); });
+        expect(viewState.lookupStatus.text).toContain(UNSET_TEXT);
+        expect(viewState.lookupStatus.text).toContain('branch:project-mismatch');
+    });
+});

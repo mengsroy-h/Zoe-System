@@ -1019,8 +1019,8 @@ async function palmSignLayout(browser, port) {
 //    768×1200 ត្រូវចាប់ផ្តើមខ្លីជាងអតិបរមា (លក្ខខណ្ឌចាំបាច់ · ចន្លោះសល់ ~១៣០ · ~១៧០px ➜ Chromium កំណែផ្សេងរុំអក្សរខុសបន្តិច ក៏នៅខ្លីជាង)។ កាមេរ៉ាកំពុងបើក (getUserMedia មិនទាន់ឆ្លើយ) ដូចលើឧបករណ៍។
 //    ការប្រែនៅក្នុងផ្ទាំង (បញ្ជី · សារ · ការបញ្ជាក់ · កញ្ចប់ ១ ➜ ៥ ➜ ១) ➜ ស៊ុម (top · bottom) ដដែល · របាខាងក្រោមនៅបាតផ្ទាំង។
 async function palmSignStableFrame(browser, port) {
-    const code = '77130557893553';
-    const more = ['77130557893554', '77130557893555', '77130557893556', '77130557893557'];
+    const code = '77130500000021';
+    const more = ['77130500000022', '77130500000023', '77130500000024', '77130500000025'];
     for (const [width, height, short] of [[384, 1080, true], [768, 1200, true], [384, 853, false], [320, 568, false], [1280, 900, false]]) {
         const ctx = await browser.newContext({ viewport: { width, height } });
         const page = await ctx.newPage();

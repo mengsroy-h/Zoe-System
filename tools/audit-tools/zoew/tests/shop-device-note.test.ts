@@ -4,6 +4,8 @@
  *    ច្បាប់ ៖ គណនីស្គាល់ហាង (`onTenantChanged` ➜ `noteShopDevice()`) ➜ RPC `note_my_device` (serial · model · ប្រព័ន្ធ ពី `loadDeviceInfo()`)
  *    ម្តងក្នុងមួយទំព័រ/គណនី/ព័ត៌មាន · ធ្លាក់ ➜ សាកម្តងទៀតក្រោយ `SHOP_DEVICE_RETRY_MS` (វដ្ត ៦០ វិ.) · ហាងនិងគណនីមកពី server (`auth.uid()`) ·
  *    ហាង Firebase ➜ គ្មានការហៅ (កៅអី License កត់រួច)។ ⛔ ការបង្ហាញតែប៉ុណ្ណោះ — មិនសម្រេចសិទ្ធិចូល។
+ *    សញ្ញា «នៅប្រើ» (សំណើម្ចាស់គម្រោង ៖ ZoeKeyGen បង្ហាញ 🟢 ហាងដែលកំពុងប្រើ) ៖ ផ្ញើម្តងទៀតរៀងរាល់ `SHOP_DEVICE_HEARTBEAT_MS`
+ *    តែពេល App នៅលើអេក្រង់ និងមានអ៊ីនធឺណិត · ត្រឡប់មកអេក្រង់ ➜ ផ្ញើភ្លាម (`visibilitychange`) · លាក់/គ្មានអ៊ីនធឺណិត ➜ មិនផ្ញើ មិនកត់ថាធ្លាក់។
  *    ⛔ Serial = SHA-256 ពិត (`crypto.subtle` ➜ thread pool) ក្រោម fake timers ➜ រង់ចាំដោយ tick ពិត (`settle()`) រហូតដល់ note មកដល់
  *    (ពិដាន) — មិនមែនចំនួន fake ms ថេរ (CI ដែលរវល់ ➜ digest យឺត ➜ `[]`)។
  */
@@ -11,7 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { SHOP_DEVICE_RETRY_MS, noteShopDevice } from '../../../../ZoeW/src/features/shop-device';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { SHOP_DEVICE_HEARTBEAT_MS, SHOP_DEVICE_RETRY_MS, noteShopDevice } from '../../../../ZoeW/src/features/shop-device';
 import { appSerialOf, loadDeviceInfo } from '../../../../ZoeW/src/features/device-info';
 import { loadSupabaseFb } from '../../../../ZoeW/src/services/firebase-init';
 import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_STORAGE_KEY } from '../../../../ZoeW/src/services/supabase-transport';
@@ -51,14 +56,21 @@ function row(tenant: string) {
 }
 
 function fakeNetwork(tenant: string) {
-    const state = { notes: [] as any[], fail: false, auth: [] as string[] };
+    const state = { notes: [] as any[], fail: false, auth: [] as string[], hold: null as null | Promise<void>, mode: '' as '' | 'network' | 'hang' | 'revoked',
+        logouts: 0, evidence: 0 };
     const json = (body: any, status: number) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     const fetch = async (input: any, init: any) => {
         const u = String(input && input.url ? input.url : input);
-        if (u.includes('/auth/v1/logout')) return new Response(null, { status: 204 });
+        if (u.includes('/auth/v1/logout')) { state.logouts += 1; return new Response(null, { status: 204 }); }
+        if (u.includes('/auth/v1/token')) return json({ error: 'invalid_grant', error_description: 'refused' }, 400);
         if (u.includes('/rest/v1/rpc/my_account')) return json([row(tenant)], 200);
+        if (u.includes('/rest/v1/rpc/zoe_evidence_candidates_page')) { state.evidence += 1; return json({ docs: [] }, 200); }
         if (u.includes('/rest/v1/rpc/note_my_device')) {
             state.auth.push(String(((init && init.headers) || {}).Authorization || ''));
+            if (state.hold) await state.hold;
+            if (state.mode === 'network') throw new TypeError('Failed to fetch');
+            if (state.mode === 'hang') return new Promise<Response>(() => {});
+            if (state.mode === 'revoked') return json({ code: 'PT401', message: 'session-revoked' }, 401);
             if (state.fail) return json({ code: 'XX000', message: 'boom' }, 500);
             state.notes.push(JSON.parse(String(init && init.body)));
             return json(true, 200);
@@ -66,6 +78,12 @@ function fakeNetwork(tenant: string) {
         return json({ code: 'PGRST202', message: 'not found' }, 404);
     };
     return { state, fetch };
+}
+
+function gate() {
+    let open: () => void = () => {};
+    const promise = new Promise<void>((resolve) => { open = resolve; });
+    return { promise, open };
 }
 
 const realSetTimeout = globalThis.setTimeout;
@@ -171,6 +189,168 @@ describe('Supabase ៖ កត់ឧបករណ៍តាមហាង (`note_my_d
         expect(second.net.state.notes.length, 'ហាង D ទទួលឧបករណ៍ដដែល').toBe(1);
         expect(second.net.state.auth[0]).toBe('Bearer live.token.u4');
     });
+
+    it('⛔ សញ្ញា «នៅប្រើ» ៖ ក្នុង SHOP_DEVICE_HEARTBEAT_MS មិនផ្ញើស្ទួន · ផុតគម្លាត ➜ ផ្ញើម្តងទៀត (token គណនីនោះ)', async () => {
+        vi.useFakeTimers();
+        const b = await bootShop('tenant-e', 'u5');
+        await settle(() => b.net.state.notes.length >= 1);
+        expect(b.net.state.notes.length).toBe(1);
+        expect(SHOP_DEVICE_HEARTBEAT_MS, 'គម្លាត ≤ ៥ នាទី (ZoeKeyGen ៖ កំពុងប្រើ = ១០ នាទីចុងក្រោយ)').toBeLessThanOrEqual(5 * 60 * 1000);
+        await advance(SHOP_DEVICE_HEARTBEAT_MS - 30000);
+        expect(await noteShopDevice()).toBe(true);
+        expect(b.net.state.notes.length, 'មុនគម្លាត ➜ មិនផ្ញើ').toBe(1);
+        await advance(31000);
+        expect(await noteShopDevice()).toBe(true);
+        expect(b.net.state.notes.length, 'ផុតគម្លាត ➜ ផ្ញើម្តងទៀត').toBe(2);
+        expect(b.net.state.notes[1]).toEqual(b.net.state.notes[0]);
+        expect(b.net.state.auth[1]).toBe('Bearer live.token.u5');
+        expect(await noteShopDevice()).toBe(true);
+        expect(b.net.state.notes.length, 'ទើបផ្ញើ ➜ មិនស្ទួន').toBe(2);
+    });
+
+    it('⛔ App លាក់ (ផ្ទៃក្រោយ) · គ្មានអ៊ីនធឺណិត ➜ មិនផ្ញើសញ្ញា «នៅប្រើ» · មិនកត់ថាធ្លាក់ ➜ ត្រឡប់មកវិញ ➜ ផ្ញើភ្លាម', async () => {
+        vi.useFakeTimers();
+        const b = await bootShop('tenant-f', 'u6');
+        await settle(() => b.net.state.notes.length >= 1);
+        expect(b.net.state.notes.length).toBe(1);
+        await advance(SHOP_DEVICE_HEARTBEAT_MS + 1000);
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+        expect(await noteShopDevice(), 'លាក់ ➜ មិនផ្ញើ').toBe(false);
+        expect(b.net.state.notes.length).toBe(1);
+        hidden.mockRestore();
+        const offline = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+        expect(await noteShopDevice(), 'គ្មានអ៊ីនធឺណិត ➜ មិនផ្ញើ').toBe(false);
+        expect(b.net.state.auth.length, 'គ្មានការហៅ RPC').toBe(1);
+        offline.mockRestore();
+        expect(await noteShopDevice(), 'នៅលើអេក្រង់ + អ៊ីនធឺណិត ➜ ផ្ញើភ្លាម (មិនរង់ចាំ SHOP_DEVICE_RETRY_MS)').toBe(true);
+        expect(b.net.state.notes.length).toBe(2);
+    });
+
+    it('⛔ boot ពិត ៖ វដ្ត ៦០ វិ. និង App ត្រឡប់មកអេក្រង់ ហៅ noteShopDevice() · App លាក់ ➜ មិនហៅ', () => {
+        const source = readFileSync('src/app/lifecycle/boot.ts', 'utf8');
+        const parsed = ts.createSourceFile('boot.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+        const node = parsed.statements.find((st) => ts.isFunctionDeclaration(st) && st.name?.text === 'startPeriodicTasks');
+        expect(node, 'startPeriodicTasks ពិតក្នុង boot.ts').toBeTruthy();
+        const code = ts.transpileModule(node!.getText(parsed), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+        const calls: string[] = [];
+        const names = new Set<string>();
+        const walk = (n: ts.Node) => {
+            if (ts.isIdentifier(n) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !ts.isParameter(n.parent)
+                && !(ts.isFunctionDeclaration(n.parent) && n.parent.name === n) && !ts.isTypeReferenceNode(n.parent)) names.add(n.text);
+            ts.forEachChild(n, walk);
+        };
+        walk(node!);
+        const context: any = { document: { hidden: false }, uiState: { currentAppPage: 'data' } };
+        for (const name of names) {
+            if (name in context || name === 'scope') continue;
+            context[name] = /^[A-Z][A-Z0-9_]*$/.test(name) ? 1 : () => { calls.push(name); };
+        }
+        const every: Array<{ ms: number; fn: () => void }> = [];
+        const events = new Map<string, () => void>();
+        const start = vm.runInNewContext(code + '; startPeriodicTasks;', context);
+        start({ every: (ms: number, fn: () => void) => every.push({ ms, fn }), listen: (_t: any, ev: string, fn: () => void) => events.set(ev, fn) });
+        every.filter((row) => row.ms === 60000).forEach((row) => row.fn());
+        expect(calls.filter((n) => n === 'noteShopDevice').length, 'វដ្ត ៦០ វិ.').toBe(1);
+        calls.length = 0;
+        context.document.hidden = true;
+        events.get('visibilitychange')!();
+        expect(calls, 'App លាក់ ➜ គ្មានការហៅ').toEqual([]);
+        context.document.hidden = false;
+        events.get('visibilitychange')!();
+        expect(calls.includes('noteShopDevice'), 'App ត្រឡប់មកអេក្រង់ ➜ ផ្ញើសញ្ញា «នៅប្រើ»').toBe(true);
+    });
+
+    it('⛔ ដំណាលគ្នា ៖ ការហៅ ៥ ដងខណៈការផ្ញើមុននៅរង់ចាំ ➜ RPC តែ ១ · ទាំងអស់ទទួល true', async () => {
+        vi.useFakeTimers();
+        const net = gate();
+        const b = await bootShop('tenant-g', 'u7');
+        b.net.state.hold = net.promise;
+        await settle(() => b.net.state.auth.length >= 1);
+        expect(b.net.state.auth.length, 'boot ផ្ញើម្តង ហើយរង់ចាំ').toBe(1);
+        const calls = [0, 1, 2, 3, 4].map(() => noteShopDevice());
+        await settle(() => b.net.state.auth.length > 1, 0, 400);
+        expect(b.net.state.auth.length, 'ការហៅដំណាលគ្នាប្រើការផ្ញើដដែល').toBe(1);
+        net.open();
+        expect(await Promise.all(calls)).toEqual([true, true, true, true, true]);
+        expect(b.net.state.notes.length).toBe(1);
+        expect(await noteShopDevice()).toBe(true);
+        expect(b.net.state.auth.length, 'ក្រោយជោគជ័យ ➜ មិនស្ទួន').toBe(1);
+    });
+
+    it('⛔ ចេញពីគណនី ហើយចូលគណនីហាងផ្សេង ខណៈការផ្ញើចាស់នៅរង់ចាំ ➜ ចម្លើយចាស់ = false · គណនីថ្មីផ្ញើម្តង · គ្មានការផ្ញើបន្ថែម', async () => {
+        vi.useFakeTimers();
+        const net = gate();
+        const a = await bootShop('tenant-h', 'u8');
+        a.net.state.hold = net.promise;
+        await settle(() => a.net.state.auth.length >= 1);
+        const old = noteShopDevice();
+        let outDone = false;
+        a.sdk.signOut(firebaseState.auth).then(() => { outDone = true; }, () => { outDone = true; });
+        await settle(() => outDone, 1500);
+        expect(outDone, 'ចេញពីគណនីរួច (មុនកំណត់ពេល fetch)').toBe(true);
+        const b = await bootShop('tenant-i', 'u9');
+        await settle(() => b.net.state.notes.length >= 1);
+        expect(b.net.state.notes.length, 'គណនីថ្មីផ្ញើម្តង').toBe(1);
+        expect(b.net.state.auth[0]).toBe('Bearer live.token.u9');
+        net.open();
+        expect(await old, 'ចម្លើយរបស់គណនីចាស់មិនរាប់ថាជោគជ័យ').toBe(false);
+        expect(await noteShopDevice()).toBe(true);
+        await settle(() => false, 1000, 200);
+        expect(a.net.state.auth.length, 'គណនីចាស់ ៖ គ្មានការផ្ញើបន្ថែម').toBe(1);
+        expect(b.net.state.auth.length, 'គណនីថ្មី ៖ គ្មានការផ្ញើស្ទួន').toBe(1);
+    });
+
+    it('⛔ ចេញពីគណនីពាក់កណ្តាលការផ្ញើ ➜ false · ផុតគម្លាតក៏គ្មាន RPC ទៀត', async () => {
+        vi.useFakeTimers();
+        const net = gate();
+        const a = await bootShop('tenant-j', 'u10');
+        a.net.state.hold = net.promise;
+        await settle(() => a.net.state.auth.length >= 1);
+        const pending = noteShopDevice();
+        let outDone = false;
+        a.sdk.signOut(firebaseState.auth).then(() => { outDone = true; }, () => { outDone = true; });
+        await settle(() => outDone, 1500);
+        expect(outDone).toBe(true);
+        net.open();
+        expect(await pending).toBe(false);
+        await vi.advanceTimersByTimeAsync(SHOP_DEVICE_RETRY_MS + SHOP_DEVICE_HEARTBEAT_MS + 1000);
+        expect(await noteShopDevice(), 'គ្មានគណនី ➜ មិនផ្ញើ').toBe(false);
+        expect(a.net.state.auth.length, 'គ្មាន RPC បន្ថែម').toBe(1);
+    });
+
+    it('⛔ ការផ្ញើធ្លាក់ (អ៊ីនធឺណិតដាច់ · 500 · គាំង) មិនប៉ះការងារផ្សេង ៖ គណនីនៅ · គ្មាន logout · evidence នៅដើរ · session ត្រូវដក (PT401) ➜ ចេញពិត', async () => {
+        vi.useFakeTimers();
+        const cases: Array<['network' | 'hang' | '' | 'revoked', string, string]> = [['network', 'tenant-k', 'u11'], ['', 'tenant-l', 'u12'], ['hang', 'tenant-m', 'u13'], ['revoked', 'tenant-n', 'u14']];
+        for (const [mode, tenant, uid] of cases) {
+            const net = gate();
+            const b = await bootShop(tenant, uid);
+            b.net.state.hold = net.promise;
+            await settle(() => b.net.state.auth.length >= 1);
+            const auth: any = firebaseState.auth;
+            const first = noteShopDevice();
+            b.net.state.mode = mode;
+            if (!mode) b.net.state.fail = true;
+            net.open();
+            if (mode === 'hang') await vi.advanceTimersByTimeAsync(21000);
+            else await settle(() => false, 1000, 200);
+            expect(await first, 'ធ្លាក់ ➜ false (' + (mode || '500') + ')').toBe(false);
+            if (mode === 'revoked') {
+                await settle(() => !auth.currentUser && !harness.local.getItem(SB_AUTH_STORAGE_KEY), 3000);
+                expect(auth.currentUser, 'session ត្រូវដក ➜ ចេញពិត').toBeFalsy();
+                expect(harness.local.getItem(SB_AUTH_STORAGE_KEY)).toBeNull();
+                continue;
+            }
+            expect(auth.currentUser && auth.currentUser.uid, 'គណនីនៅ (' + (mode || '500') + ')').toBe(uid);
+            expect(b.net.state.logouts, 'គ្មាន logout').toBe(0);
+            expect(harness.local.getItem(SB_AUTH_STORAGE_KEY), 'session នៅក្នុងឧបករណ៍').not.toBeNull();
+            const docs = await b.sdk.evidenceCandidates(auth, 'zoew_scans', Date.now(), 10);
+            expect(docs, 'evidence មិនជាប់គាំងដោយ note_my_device').toEqual([]);
+            expect(b.net.state.evidence).toBe(1);
+            const tries = b.net.state.auth.length;
+            expect(await noteShopDevice(), 'ក្នុងគម្លាត ➜ មិនសាកម្តងទៀត').toBe(false);
+            expect(b.net.state.auth.length).toBe(tries);
+        }
+    }, 60000);
 
     it('ទិសផ្ទុយ ៖ ហាង Firebase · ហាងមិនទាន់ស្គាល់ · គ្មាន serial ➜ មិនហៅ', async () => {
         const calls: any[] = [];

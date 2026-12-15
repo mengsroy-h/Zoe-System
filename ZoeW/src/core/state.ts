@@ -499,6 +499,14 @@ uiState.markImmediate(['modalDisplay', 'modalStack', 'drawerOpen', 'notifyDrawer
     'dataPanelCollapsed', 'entryPanelCollapsed', 'entrySearchActive', 'dataPanelSearchFocus', 'historyExpanded', 'panelGliding',
     'phoneSuggestOpen', 'chromeHidden', 'keyboardOpen']);
 
+export interface ChromeTrackState {
+    shift: number;
+}
+
+export const chromeTrackState = createStore<ChromeTrackState>('chromeTrackState', { shift: -1 });
+registerStore(chromeTrackState);
+uiState.markQuiet(['chromeTrackShift'], () => { chromeTrackState.shift = uiState.chromeTrackShift; });
+
 export interface PtrView {
     transform: string;
     opacity: string;

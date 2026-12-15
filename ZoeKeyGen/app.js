@@ -1,4 +1,4 @@
-const APP_VERSION = '2.24.60';
+const APP_VERSION = '2.25.0';
 
 const appLocalStore = (function () { try { return window.localStorage; } catch (e) { return null; } })();
 const appSessionStore = (function () { try { return window.sessionStorage; } catch (e) { return null; } })();
@@ -50,7 +50,21 @@ const ACTION_ALLOWLIST = [
     "sendNotice",
     "switchKgTab",
     "toggleBiometricUnlock",
-    "verifySecurityPin"
+    "verifySecurityPin",
+    "openKgSettings",
+    "kgStartNewShop",
+    "kgToggleNewShop",
+    "setSbTenantFilter",
+    "setKeyFilter",
+    "renderSbTenantList",
+    "renderKeyList",
+    "saveSetupLinkBaseUrl",
+    "setKgAskDays",
+    "refreshKgAskPreview",
+    "confirmKgAsk",
+    "cancelKgAsk",
+    "setExtendDays",
+    "refreshExtendPreview"
 ];
 function readActionArgs(el, event) {
     const raw = el.getAttribute('data-args');
@@ -915,6 +929,11 @@ function closeModal(id) {
     }
     if (id === 'keypairModal') {
         clearKeypairOutputs();
+    }
+    if (id === 'kgAskModal' && kgAskPending) {
+        const pending = kgAskPending;
+        kgAskPending = null;
+        pending.resolve(null);
     }
 }
 
@@ -1836,6 +1855,17 @@ function showLoginModalWithPrefill() {
     keyListCache = [];
     const keyListBody = document.getElementById('keyListBody');
     if (keyListBody) keyListBody.innerHTML = '';
+    kgOpenItems.shop.clear();
+    kgOpenItems.key.clear();
+    keyListFilter = 'all';
+    sbTenantFilter = 'all';
+    ['keySearchInput', 'sbTenantSearchInput'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
+    ['kgAttentionList', 'kgHomeShopText', 'kgHomeKeyText', 'kgLiveList', 'kgHomeLiveText', 'sbLiveLegend'].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = ''; });
+    ['kgLiveCard', 'kgHomeLiveText'].forEach((id) => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
+    const newShopBox = document.getElementById('sbNewShopBox');
+    if (newShopBox) newShopBox.classList.add('hidden');
+    ['kgAskTitle', 'kgAskText', 'kgAskPreview', 'kgAskChoiceBox', 'kgAskOkBtn', 'extendPreview'].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = ''; });
+    ['kgAskDaysInput', 'extendDaysInput'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
     noticeListCache = [];
     noticeReadFailed = false;
     noticeRefreshOwner = null;
@@ -2422,6 +2452,8 @@ function expireIdleSigningKey() {
 function updateSigningKeyBadge() {
     const form = document.getElementById('signingKeyForm');
     if (form) form.classList.toggle('hidden', !!signingPrivateKeyJwk);
+    const help = document.getElementById('signingKeyHelp');
+    if (help) help.classList.toggle('hidden', !!signingPrivateKeyJwk);
     refreshKgStatus();
     const badge = document.getElementById('signingKeyStatusBadge');
     if (!badge) return;
@@ -3173,7 +3205,7 @@ async function refreshKeyList() {
     if (!tbody || !db) return;
     const refreshOwner = {};
     keyListRefreshOwner = refreshOwner;
-    tbody.innerHTML = '<tr class="empty-row"><td colspan="6">កំពុងផ្ទុក...</td></tr>';
+    tbody.innerHTML = '<div class="kg-empty">កំពុងផ្ទុក...</div>';
     const myGeneration = keyListSessionGeneration;
     try {
         const [publicResult, metaResult, seatResult] = await withTimeout(Promise.allSettled([
@@ -3241,27 +3273,104 @@ async function refreshKeyList() {
         if (myGeneration !== keyListSessionGeneration || keyListRefreshOwner !== refreshOwner) return;
         console.error(e);
         if (window.ZoeErrors) ZoeErrors.capture(e, { context: 'refreshKeyList' });
-        tbody.innerHTML = '<tr class="empty-row"><td colspan="6">មិនអាចផ្ទុកទិន្នន័យបានទេ</td></tr>';
+        tbody.innerHTML = '<div class="kg-empty">មិនអាចផ្ទុកទិន្នន័យបានទេ</div>';
     }
+}
+
+const KG_SOON_MS = 7 * 86400000;
+const kgOpenItems = { shop: new Set(), key: new Set() };
+let keyListFilter = 'all';
+let sbTenantFilter = 'all';
+
+function khmerNumber(n) {
+    return String(n).replace(/\d/g, (d) => '០១២៣៤៥៦៧៨៩'[Number(d)]);
+}
+
+function kgSearchText(id) {
+    const el = document.getElementById(id);
+    return el && typeof el.value === 'string' ? el.value.trim().toLowerCase() : '';
+}
+
+function kgDateText(ms) {
+    return new Date(ms).toLocaleDateString('km-KH', { timeZone: 'Asia/Phnom_Penh' });
+}
+
+function kgDaysLeftText(ms, now) {
+    const days = Math.ceil((ms - now) / 86400000);
+    if (days > 0) return 'ផុតក្នុង ' + khmerNumber(days) + ' ថ្ងៃ';
+    const ago = Math.floor((now - ms) / 86400000);
+    return ago > 0 ? 'ផុតកំណត់ ' + khmerNumber(ago) + ' ថ្ងៃមុន' : 'ផុតកំណត់ថ្ងៃនេះ';
+}
+
+function kgSetFilterChips(barId, filter, counts) {
+    const bar = document.getElementById(barId);
+    if (!bar || typeof bar.querySelectorAll !== 'function') return;
+    bar.querySelectorAll('[data-filter]').forEach((chip) => {
+        const on = chip.getAttribute('data-filter') === filter;
+        chip.classList.toggle('on', on);
+        chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const count = chip.querySelector('span');
+        const key = chip.getAttribute('data-filter');
+        if (count && Object.prototype.hasOwnProperty.call(counts, key)) count.textContent = khmerNumber(counts[key]);
+    });
+}
+
+function toggleKgItem(kind, id) {
+    const set = kgOpenItems[kind];
+    if (!set || !id) return;
+    if (set.has(id)) set.delete(id); else set.add(id);
+    if (kind === 'shop') renderSbTenantList(); else renderKeyList();
+}
+
+function keyRowCategory(row, now) {
+    const secure = row.paths.some((p) => row.perApp[p] && row.perApp[p].seatProtocol === 2);
+    if (secure) return 'secure';
+    if (row.revoked || (row.expiresAt && now > row.expiresAt)) return 'off';
+    if (row.expiresAt && row.expiresAt - now <= KG_SOON_MS) return 'soon';
+    return 'active';
+}
+
+function setKeyFilter(filter) {
+    keyListFilter = ['all', 'active', 'soon', 'off'].indexOf(filter) === -1 ? 'all' : filter;
+    renderKeyList();
 }
 
 function renderKeyList() {
     const tbody = document.getElementById('keyListBody');
     if (!tbody) return;
+    const now = getServerNow();
+    const counts = { all: keyListCache.length, active: 0, soon: 0, off: 0 };
+    keyListCache.forEach((row) => {
+        const category = keyRowCategory(row, now);
+        if (category === 'soon') { counts.soon++; counts.active++; } else if (counts[category] !== undefined) counts[category]++;
+    });
+    kgSetFilterChips('keyFilterBar', keyListFilter, counts);
+    refreshKgStatus();
     if (!keyListCache.length) {
-        tbody.innerHTML = '<tr class="empty-row"><td colspan="6">មិនទាន់មាន Key</td></tr>';
+        tbody.innerHTML = '<div class="kg-empty">មិនទាន់មាន Key</div>';
         return;
     }
-    const now = getServerNow();
-    tbody.innerHTML = keyListCache.map((row) => {
+    const query = kgSearchText('keySearchInput');
+    const shown = keyListCache.filter((row) => {
+        const category = keyRowCategory(row, now);
+        if (keyListFilter === 'active' && category !== 'active' && category !== 'soon') return false;
+        if (keyListFilter !== 'all' && keyListFilter !== 'active' && category !== keyListFilter) return false;
+        return !query || String(row.id).toLowerCase().indexOf(query) !== -1 || String(row.note || '').toLowerCase().indexOf(query) !== -1;
+    });
+    if (!shown.length) {
+        tbody.innerHTML = '<div class="kg-empty">គ្មាន Key ត្រូវនឹងការស្វែងរក ឬតម្រងនេះ</div>';
+        return;
+    }
+    tbody.innerHTML = shown.map((row) => {
         const secure = row.paths.some((p) => row.perApp[p] && row.perApp[p].seatProtocol === 2);
         let statusHtml;
         if (secure) statusHtml = '<span class="badge badge-scope">🔐 សូមពិនិត្យតាមគ្រប់គ្រងឧបករណ៍សុវត្ថិភាព</span>';
         else if (row.revoked) statusHtml = '<span class="badge badge-revoked">Revoked</span>';
         else if (row.expiresAt && now > row.expiresAt) statusHtml = '<span class="badge badge-expired">ផុតកំណត់</span>';
+        else if (row.expiresAt && row.expiresAt - now <= KG_SOON_MS) statusHtml = '<span class="badge badge-expired">' + escapeHtml(kgDaysLeftText(row.expiresAt, now)) + '</span>';
         else statusHtml = '<span class="badge badge-active">Active</span>';
 
-        const expStr = secure ? 'ពិនិត្យពី Server សុវត្ថិភាព' : row.expiresAt ? new Date(row.expiresAt).toLocaleDateString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) : '-';
+        const expStr = secure ? 'ពិនិត្យពី Server សុវត្ថិភាព' : row.expiresAt ? kgDateText(row.expiresAt) : '-';
 
         let seatHtml;
         if (secure) {
@@ -3279,23 +3388,23 @@ function renderKeyList() {
         if (!secure && row.inconsistent) {
             const perAppText = row.paths.map((p) => (APP_LABELS[p] || p) + ' = '
                 + (row.perApp[p].revoked ? 'Revoked' : 'Active') + ', ផុតកំណត់ '
-                + (row.perApp[p].expiresAt ? new Date(row.perApp[p].expiresAt).toLocaleDateString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) : '-')).join(' · ');
+                + (row.perApp[p].expiresAt ? kgDateText(row.perApp[p].expiresAt) : '-')).join(' · ');
             statusHtml += ` <span class="badge badge-revoked" title="${escapeHtml('ស្ថានភាពមិនដូចគ្នារវាង App (ការធ្វើបច្ចុប្បន្នភាពមុនជោគជ័យមិនពេញលេញ)៖ ' + perAppText)}">⚠️ មិនត្រូវគ្នា</span>`;
         }
 
-        const isPartialAll = false;
-        const scopeLabel = escapeHtml(APP_LABELS[row.scope] || row.scope);
-        const scopeHtml = isPartialAll
-            ? `<span class="badge badge-scope" title="${escapeHtml('សកម្មតែលើ: ' + row.paths.map((p) => APP_LABELS[p] || p).join(', '))}">${scopeLabel} ⚠️</span>`
-            : `<span class="badge badge-scope">${scopeLabel}</span>`;
+        const scopeHtml = `<span class="badge badge-scope">${escapeHtml(APP_LABELS[row.scope] || row.scope)}</span>`;
+        const open = kgOpenItems.key.has(row.id);
 
-        return `<tr>
-            <td>${scopeHtml}</td>
-            <td>${escapeHtml(row.id)}</td>
-            <td class="note-cell">${escapeHtml(row.note || '-')}</td>
-            <td>${expStr}</td>
-            <td>${statusHtml} ${seatHtml}</td>
-            <td>
+        return `<div class="kg-item" data-open="${open ? 'true' : 'false'}">
+            <div class="kg-item-head">
+                <div class="kg-item-main">
+                    <div class="kg-item-top"><b>${escapeHtml(row.note || 'គ្មានចំណាំ')}</b> ${statusHtml}</div>
+                    <div class="kg-item-meta"><code>${escapeHtml(row.id)}</code> · ${scopeHtml} · ផុត ${escapeHtml(expStr)}</div>
+                    <div class="kg-item-seats">${seatHtml}</div>
+                </div>
+                <button type="button" class="kg-more" data-key-id="${escapeHtml(row.id)}" data-action="key-toggle" aria-expanded="${open ? 'true' : 'false'}" aria-label="គ្រប់គ្រង Key">•••</button>
+            </div>
+            <div class="kg-item-panel">
                 <div class="btn-row">
                     <button class="btn-mini" data-key-id="${escapeHtml(row.id)}" data-action="revoke">${secure ? '⛔ បិទ / បើក' : row.revoked ? '✅ សង្គ្រោះ' : '⛔ Revoke'}</button>
                     <button class="btn-mini" data-key-id="${escapeHtml(row.id)}" data-action="extend">⏳ បន្ថែម</button>
@@ -3303,8 +3412,8 @@ function renderKeyList() {
                     <button class="btn-mini" data-key-id="${escapeHtml(row.id)}" data-action="release">🔓 ដោះឧបករណ៍</button>
                     <button class="btn-mini seat-action-info" data-key-id="${escapeHtml(row.id)}" data-action="${secure && row.secureIssued === true ? 'secure-setup' : 'secure-seats'}">${secure && row.secureIssued === true ? '🔐 រៀបចំ / បន្ត Key សុវត្ថិភាព' : '🔐 គ្រប់គ្រងឧបករណ៍សុវត្ថិភាព'}</button>
                 </div>
-            </td>
-        </tr>`;
+            </div>
+        </div>`;
     }).join('');
 }
 
@@ -4232,6 +4341,7 @@ function openExtendModal(id) {
     extendTargetId = id;
     document.getElementById('extendDaysInput').value = 30;
     openModalHelper('extendModal');
+    refreshExtendPreview();
 }
 
 function databaseUrlOf(database) {
@@ -4579,11 +4689,18 @@ const SB_ADMIN_CONFIG_KEY = 'zoekeygen_supabase_v1';
 const SB_ADMIN_TIMEOUT_MS = 15000;
 const SB_ADMIN_PAGE_ROWS = 500;
 const SB_ADMIN_LIST_MAX_PAGES = 200;
+const SB_DEVICES_PATH = '/rest/v1/member_devices?select=tenant_id,serial,user_id,model,platform,last_seen&order=tenant_id.asc,serial.asc';
+const SB_DEVICE_LIVE_MS = 10 * 60 * 1000;
+const SB_DEVICE_RECENT_MS = 24 * 60 * 60 * 1000;
+const SB_ACTIVITY_REFRESH_MS = 60 * 1000;
+const SB_ACTIVITY_STALE_MS = 50 * 1000;
+const SB_LIVE_LABELS = { on: 'កំពុងប្រើ', day: 'ប្រើក្នុង ២៤ ម៉ោង', off: 'មិនបានប្រើលើស ២៤ ម៉ោង', none: 'មិនទាន់មានឧបករណ៍', unknown: 'អានឧបករណ៍មិនបាន' };
 const SB_INVITE_VALID_HOURS = 168;
 const SB_RESET_VALID_HOURS = 24;
 const SB_TENANT_DAYS_MAX = 3650;
 const SB_BRANCH_CODE_RE = /^[A-Za-z0-9_-]{1,32}$/;
 const SB_RESTORE_MODES = { palm: 'ZTO Palm', cookie: 'ZTO Cookie', local: 'Sheet / គ្មាន ZTO' };
+const SB_RESTORE_MODE_HINTS = { palm: 'ហាង Login គណនី ZTO ក្នុង App', cookie: 'ប្រើ Cookie Sync ពី Windows', local: 'Google Sheet ឬមិនប្រើ API ស្វែងរក' };
 const SB_RESTORE_EPOCH_MAX = 9007199254740989;
 const SB_ADMIN_MISSING_RPC_TEXT = 'Supabase មិនទាន់មានមុខងារនេះទេ (migration ថ្មីមិនទាន់អនុវត្ត) — សូមរង់ចាំបន្តិច ឬពិនិត្យ Supabase ➜ Integrations ➜ GitHub!';
 const SB_ADMIN_ERROR_TEXT = {
@@ -4613,6 +4730,13 @@ let sbTenantCache = [];
 let sbMemberCache = [];
 let sbDeviceCache = [];
 let sbDeviceReadFailed = false;
+let sbServerClockOffset = null;
+let sbActivityReadAt = 0;
+let sbActivityReadServerAt = 0;
+let sbActivityRefreshFailed = false;
+let sbActivityOwner = null;
+let sbListPressed = false;
+let sbListRenderHeld = false;
 let sbMemberReadFailed = false;
 let sbTenantReadFailed = false;
 let sbPolicyCache = {};
@@ -4787,6 +4911,8 @@ async function sbAdminLogin(event) {
 }
 
 function sbAdminReset(expired) {
+    closeModal('kgAskModal');
+    closeModal('sbInviteModal');
     sbAdminGeneration++;
     sbAdminRefreshOwner = null;
     sbAdminSession = null;
@@ -4797,6 +4923,13 @@ function sbAdminReset(expired) {
     sbMemberCache = [];
     sbDeviceCache = [];
     sbDeviceReadFailed = false;
+    sbServerClockOffset = null;
+    sbActivityReadAt = 0;
+    sbActivityReadServerAt = 0;
+    sbActivityRefreshFailed = false;
+    sbActivityOwner = null;
+    sbListPressed = false;
+    sbListRenderHeld = false;
     sbMemberReadFailed = false;
     sbTenantReadFailed = false;
     sbPolicyCache = {};
@@ -4815,6 +4948,8 @@ function sbAdminReset(expired) {
     setSbAdminBusy(false);
     const body = document.getElementById('sbTenantListBody');
     if (body) body.innerHTML = '';
+    const legend = document.getElementById('sbLiveLegend');
+    if (legend) legend.textContent = '';
     ['sbInviteResultLabel', 'sbInviteCodeText', 'sbInviteLinkText', 'sbInviteZtoCodeText', 'sbResetCodeText'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.textContent = '';
@@ -4870,42 +5005,147 @@ async function sbAdminRefresh() {
     if (!session || !sbAdminIsCurrent(session)) return;
     const refreshOwner = {};
     sbAdminRefreshOwner = refreshOwner;
+    sbActivityOwner = refreshOwner;
     const body = document.getElementById('sbTenantListBody');
-    if (body) body.innerHTML = '<tr class="empty-row"><td colspan="7">កំពុងផ្ទុក...</td></tr>';
+    if (body) body.innerHTML = '<div class="kg-empty">កំពុងផ្ទុក...</div>';
     let tenants = null;
     let members = null;
     let devices = null;
     let policies = null;
+    let clock = null;
     try {
-        [tenants, members, devices, policies] = await Promise.all([
+        [tenants, members, devices, policies, clock] = await Promise.all([
             sbAdminList(session, '/rest/v1/tenants?select=id,name,branch_code,expires_at,revoked&order=created_at.desc,id.asc'),
             sbAdminList(session, '/rest/v1/tenant_members?select=user_id,tenant_id,username,role&order=created_at.asc,user_id.asc'),
-            sbAdminList(session, '/rest/v1/member_devices?select=tenant_id,serial,user_id,model,platform,last_seen&order=tenant_id.asc,serial.asc').catch(() => null),
-            sbAdminRequest(session, '/rest/v1/rpc/admin_restore_policies', 'POST', {}).catch(() => null)
+            sbAdminList(session, SB_DEVICES_PATH).catch(() => null),
+            sbAdminRequest(session, '/rest/v1/rpc/admin_restore_policies', 'POST', {}).catch(() => null),
+            sbAdminRequest(session, '/rest/v1/rpc/zoe_now', 'POST', {}).catch(() => null)
         ]);
     } catch (e) {
         tenants = null;
     }
+    if (sbActivityOwner === refreshOwner) sbActivityOwner = null;
     if (!sbAdminIsCurrent(session) || sbAdminRefreshOwner !== refreshOwner) return;
     if (tenants && tenants.status === 401) { sbAdminReset(true); return; }
     const tenantRows = sbAdminRows(tenants);
     const memberRows = sbAdminRows(members);
-    const deviceRows = sbAdminRows(devices);
     sbTenantReadFailed = !tenantRows;
     sbMemberReadFailed = !memberRows;
-    sbDeviceReadFailed = !deviceRows;
+    sbDeviceReadFailed = !sbApplyDeviceRead(devices, clock);
+    sbActivityRefreshFailed = false;
     const policyMap = policies && policies.ok && policies.body && typeof policies.body === 'object' && !Array.isArray(policies.body) ? policies.body : null;
     sbPolicyReadFailed = !policyMap;
     sbPolicyRpcMissing = !policyMap && !!policies && !!policies.body && policies.body.code === 'PGRST202';
     sbPolicyCache = policyMap || {};
     sbTenantCache = tenantRows || [];
     sbMemberCache = memberRows || [];
-    sbDeviceCache = (deviceRows || []).slice().sort((a, b) => String((b && b.last_seen) || '').localeCompare(String((a && a.last_seen) || '')));
+    if (sbDeviceReadFailed) sbDeviceCache = [];
     renderSbTenantList();
 }
 
 function sbAdminRows(res) {
     return res && res.ok && Array.isArray(res.body) ? res.body : null;
+}
+
+function sbApplyDeviceRead(devices, clock) {
+    const serverNow = clock && clock.ok ? clock.body : NaN;
+    if (typeof serverNow === 'number' && Number.isSafeInteger(serverNow) && serverNow > 0) sbServerClockOffset = serverNow - Date.now();
+    const rows = sbAdminRows(devices);
+    if (!rows) return false;
+    sbDeviceCache = rows.slice().sort((a, b) => String((b && b.last_seen) || '').localeCompare(String((a && a.last_seen) || '')));
+    sbActivityReadAt = Date.now();
+    sbActivityReadServerAt = sbActivityNow();
+    return true;
+}
+
+async function sbActivityRefresh(force) {
+    const session = sbAdminSession;
+    if (!session || !sbAdminIsCurrent(session) || sbActivityOwner) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (force !== true && elapsedSince(sbActivityReadAt) < SB_ACTIVITY_STALE_MS) return;
+    const owner = {};
+    sbActivityOwner = owner;
+    try {
+        const [devices, clock] = await Promise.all([
+            sbAdminList(session, SB_DEVICES_PATH).catch(() => null),
+            sbAdminRequest(session, '/rest/v1/rpc/zoe_now', 'POST', {}).catch(() => null)
+        ]);
+        if (!sbAdminIsCurrent(session) || sbActivityOwner !== owner) return;
+        if (devices && devices.status === 401) { sbAdminReset(true); return; }
+        const read = sbApplyDeviceRead(devices, clock);
+        sbActivityRefreshFailed = !read;
+        if (read) sbDeviceReadFailed = false;
+        renderSbTenantListQuiet();
+    } finally {
+        if (sbActivityOwner === owner) sbActivityOwner = null;
+    }
+}
+
+function sbActivityNow() {
+    return Number.isFinite(sbServerClockOffset) ? Date.now() + sbServerClockOffset : getServerNow();
+}
+
+function sbDeviceAge(device, now) {
+    const seen = Date.parse(String((device && device.last_seen) || ''));
+    return isFinite(seen) ? Math.max(0, now - seen) : Infinity;
+}
+
+function sbLiveOf(age) {
+    if (age <= SB_DEVICE_LIVE_MS) return 'on';
+    return age <= SB_DEVICE_RECENT_MS ? 'day' : 'off';
+}
+
+function sbShopActivity(tenantId, now) {
+    if (sbDeviceReadFailed) return { state: 'unknown', live: 0, lastAge: Infinity, devices: [] };
+    const devices = sbDeviceCache.filter((d) => d && d.tenant_id === tenantId);
+    let live = 0;
+    let lastAge = Infinity;
+    devices.forEach((d) => {
+        const age = sbDeviceAge(d, now);
+        if (age <= SB_DEVICE_LIVE_MS) live++;
+        if (age < lastAge) lastAge = age;
+    });
+    const state = !devices.length ? 'none' : live ? 'on' : sbLiveOf(lastAge);
+    return { state, live, lastAge, devices };
+}
+
+function kgAgoText(age) {
+    if (!isFinite(age)) return '-';
+    if (age < 60000) return 'ឥឡូវនេះ';
+    if (age < 3600000) return khmerNumber(Math.floor(age / 60000)) + ' នាទីមុន';
+    if (age < 86400000) return khmerNumber(Math.floor(age / 3600000)) + ' ម៉ោងមុន';
+    return khmerNumber(Math.floor(age / 86400000)) + ' ថ្ងៃមុន';
+}
+
+function sbActivityText(act) {
+    if (act.state === 'unknown') return '⚠️ អានឧបករណ៍មិនបាន';
+    if (act.state === 'none') return 'មិនទាន់មានឧបករណ៍ចូលហាង';
+    if (act.state === 'on') return 'កំពុងប្រើ · ' + khmerNumber(act.live) + ' ឧបករណ៍';
+    if (act.state === 'day') return 'ប្រើចុងក្រោយ ' + kgAgoText(act.lastAge);
+    return 'មិនបានប្រើ ' + khmerNumber(Math.floor(act.lastAge / 86400000)) + ' ថ្ងៃ';
+}
+
+function sbLiveDotHtml(state) {
+    const label = Object.prototype.hasOwnProperty.call(SB_LIVE_LABELS, state) ? SB_LIVE_LABELS[state] : SB_LIVE_LABELS.unknown;
+    return '<span class="kg-live" data-live="' + escapeHtml(state) + '" role="img" aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '"></span>';
+}
+
+function sbClockText(ms) {
+    return new Date(ms).toLocaleTimeString('km-KH', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
+
+function renderSbLiveLegend() {
+    const legend = document.getElementById('sbLiveLegend');
+    if (!legend) return;
+    if (!sbAdminIsCurrent(sbAdminSession) || sbTenantReadFailed) { legend.textContent = ''; return; }
+    if (sbDeviceReadFailed) {
+        legend.innerHTML = sbLiveDotHtml('unknown') + escapeHtml(' អានបញ្ជីឧបករណ៍មិនបាន — មិនដឹងថាហាងណាកំពុងប្រើ');
+        return;
+    }
+    const at = sbActivityReadServerAt ? sbClockText(sbActivityReadServerAt) : '-';
+    const text = ' កំពុងប្រើ = មានឧបករណ៍បើក App ក្នុង ' + khmerNumber(SB_DEVICE_LIVE_MS / 60000) + ' នាទីចុងក្រោយ · ធ្វើបច្ចុប្បន្នភាពរាល់នាទី ('
+        + at + ')' + (sbActivityRefreshFailed ? ' · ⚠️ ធ្វើបច្ចុប្បន្នភាពមិនបាន — ទិន្នន័យពេល ' + at : '');
+    legend.innerHTML = sbLiveDotHtml('on') + escapeHtml(text);
 }
 
 function sbTenantState(row) {
@@ -4957,7 +5197,8 @@ function sbRestoreHtml(row) {
     return '<span class="badge badge-active" title="' + escapeHtml(changed) + '">' + escapeHtml(SB_RESTORE_MODES[sbRestorePolicyOf(row.id).mode]) + '</span>';
 }
 
-function sbDeviceLabel(d) {
+function sbDeviceLabel(d, now) {
+    const at = Number.isFinite(now) ? now : sbActivityNow();
     const parts = [];
     const model = seatMetaText(d.model, 80);
     const platform = seatMetaText(d.platform, 40);
@@ -4967,15 +5208,18 @@ function sbDeviceLabel(d) {
     const member = sbMemberCache.find((m) => m.user_id && m.user_id === d.user_id);
     if (member) parts.push(member.username);
     const seen = Date.parse(String(d.last_seen || ''));
-    parts.push('ប្រើចុងក្រោយ ' + (isFinite(seen) ? new Date(seen).toLocaleDateString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) : '-'));
+    const age = sbDeviceAge(d, at);
+    parts.push('ប្រើចុងក្រោយ ' + (isFinite(seen) ? kgAgoText(age) + (age >= SB_DEVICE_RECENT_MS ? ' (' + kgDateText(seen) + ')' : '') : '-'));
     return parts.join(' · ');
 }
 
-function sbDevicesHtml(tenantId) {
+function sbDevicesHtml(tenantId, now) {
     if (sbDeviceReadFailed) return '<div class="seat-device-list"><div class="seat-device-line">⚠️ អានបញ្ជីឧបករណ៍មិនបាន</div></div>';
     const list = sbDeviceCache.filter((d) => d && d.tenant_id === tenantId);
     if (!list.length) return '';
-    return '<div class="seat-device-list">' + list.map((d) => '<div class="seat-device-line">' + escapeHtml(sbDeviceLabel(d)) + '</div>').join('') + '</div>';
+    const at = Number.isFinite(now) ? now : sbActivityNow();
+    return '<div class="seat-device-list">' + list.map((d) => '<div class="seat-device-line" data-live="' + escapeHtml(sbLiveOf(sbDeviceAge(d, at))) + '">'
+        + escapeHtml(sbDeviceLabel(d, at)) + '</div>').join('') + '</div>';
 }
 
 function renderSbLookupTargets() {
@@ -5007,16 +5251,103 @@ function prepareSbLookupSetup(session, tenant) {
     showToast('ℹ️ បំពេញ URL API និង Header សម្រាប់ «' + tenant.name + '» រួចបង្កើត Link។');
 }
 
+function sbTenantCategory(row, now) {
+    const state = sbTenantState(row);
+    if (state !== 'active') return 'off';
+    const until = Date.parse(String(row.expires_at || ''));
+    return isFinite(until) && until - now <= KG_SOON_MS ? 'soon' : 'active';
+}
+
+function setSbTenantFilter(filter) {
+    sbTenantFilter = ['all', 'live', 'active', 'soon', 'off'].indexOf(filter) === -1 ? 'all' : filter;
+    renderSbTenantList();
+}
+
+function sbTenantMatches(row, query) {
+    if (!query) return true;
+    if (String(row.name || '').toLowerCase().indexOf(query) !== -1 || String(row.branch_code || '').toLowerCase().indexOf(query) !== -1) return true;
+    return sbMemberCache.some((m) => m.tenant_id === row.id && String(m.username || '').toLowerCase().indexOf(query) !== -1);
+}
+
+function sbListFocusKey(body) {
+    const el = typeof document !== 'undefined' ? document.activeElement : null;
+    if (!el || el === body || typeof body.contains !== 'function' || !body.contains(el) || !el.dataset || !el.dataset.action) return null;
+    return { tag: el.tagName, action: el.dataset.action, tenant: el.dataset.tenantId || '', user: el.dataset.username || '' };
+}
+
+function sbListRestoreFocus(body, key) {
+    if (!key || typeof body.querySelectorAll !== 'function') return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected !== false) return;
+    const match = Array.prototype.find.call(body.querySelectorAll('[data-action]'), (el) => el.tagName === key.tag
+        && el.dataset.action === key.action && (el.dataset.tenantId || '') === key.tenant && (el.dataset.username || '') === key.user);
+    if (match && typeof match.focus === 'function') match.focus({ preventScroll: true });
+}
+
+function sbListPress(event) {
+    const body = document.getElementById('sbTenantListBody');
+    if (body && event && event.target && typeof body.contains === 'function' && body.contains(event.target)) sbListPressed = true;
+}
+
+function sbListRelease() {
+    if (!sbListPressed) return;
+    sbListPressed = false;
+    if (!sbListRenderHeld) return;
+    sbListRenderHeld = false;
+    setTimeout(renderSbTenantList, 0);
+}
+
+function renderSbTenantListQuiet() {
+    if (sbListPressed) {
+        sbListRenderHeld = true;
+        return;
+    }
+    renderSbTenantList();
+}
+
 function renderSbTenantList() {
+    const body = document.getElementById('sbTenantListBody');
+    const focusKey = body ? sbListFocusKey(body) : null;
+    paintSbTenantList();
+    if (body) sbListRestoreFocus(body, focusKey);
+}
+
+function paintSbTenantList() {
     renderSbLookupTargets();
     const body = document.getElementById('sbTenantListBody');
     if (!body) return;
+    const now = getServerNow();
+    const liveNow = sbActivityNow();
+    const counts = { all: sbTenantCache.length, live: 0, active: 0, soon: 0, off: 0 };
+    sbTenantCache.forEach((row) => {
+        const category = sbTenantCategory(row, now);
+        counts[category]++;
+        if (category === 'soon') counts.active++;
+        if (sbShopActivity(row.id, liveNow).state === 'on') counts.live++;
+    });
+    kgSetFilterChips('sbTenantFilterBar', sbTenantFilter, counts);
+    renderSbLiveLegend();
+    refreshKgStatus();
     if (sbTenantReadFailed) {
-        body.innerHTML = '<tr class="empty-row"><td colspan="7">⚠️ អានបញ្ជីហាងមិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច 🔄 Refresh</td></tr>';
+        body.innerHTML = '<div class="kg-empty">⚠️ អានបញ្ជីហាងមិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច 🔄 Refresh</div>';
         return;
     }
     if (!sbTenantCache.length) {
-        body.innerHTML = '<tr class="empty-row"><td colspan="7">មិនទាន់មានហាង</td></tr>';
+        body.innerHTML = '<div class="kg-empty">មិនទាន់មានហាង</div>';
+        return;
+    }
+    const query = kgSearchText('sbTenantSearchInput');
+    const shown = sbTenantCache.filter((row) => {
+        const category = sbTenantCategory(row, now);
+        if (sbTenantFilter === 'live' && sbShopActivity(row.id, liveNow).state !== 'on') return false;
+        if (sbTenantFilter === 'active' && category === 'off') return false;
+        if (sbTenantFilter === 'soon' && category !== 'soon') return false;
+        if (sbTenantFilter === 'off' && category !== 'off') return false;
+        return sbTenantMatches(row, query);
+    });
+    if (!shown.length) {
+        body.innerHTML = '<div class="kg-empty">គ្មានហាងត្រូវនឹងការស្វែងរក ឬតម្រងនេះ</div>';
+        setSbAdminBusy(sbAdminBusy);
         return;
     }
     const badges = {
@@ -5024,33 +5355,69 @@ function renderSbTenantList() {
         expired: '<span class="badge badge-expired">ផុតកំណត់</span>',
         revoked: '<span class="badge badge-revoked">បិទ</span>'
     };
-    body.innerHTML = sbTenantCache.map((row) => {
-        const sbStatusHtml = badges[sbTenantState(row)];
-        const sbMembersHtml = sbMemberReadFailed ? '<span class="sb-member">⚠️ អានបញ្ជីគណនីមិនបាន</span>' : (sbMemberCache.filter((m) => m.tenant_id === row.id)
-            .map((m) => (m.role === 'owner' ? '<span class="sb-member sb-owner" title="ម្ចាស់ហាង">' : '<span class="sb-member">') + escapeHtml(m.username) + '</span>'
-                + '<button class="btn-mini" data-tenant-id="' + escapeHtml(row.id) + '" data-username="' + escapeHtml(m.username) + '" data-action="sb-remove-member">ដកចេញពីហាង</button>').join('') || '-');
-        const sbDevicesCell = sbDevicesHtml(row.id);
+    body.innerHTML = shown.map((row) => {
         const until = Date.parse(String(row.expires_at || ''));
-        const untilText = isFinite(until) ? new Date(until).toLocaleDateString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) : '-';
-        return `<tr>
-            <td>${escapeHtml(row.name)}</td>
-            <td>${escapeHtml(row.branch_code)}</td>
-            <td>${sbMembersHtml}${sbDevicesCell}</td>
-            <td>${escapeHtml(untilText)}</td>
-            <td>${sbStatusHtml}</td>
-            <td>${sbRestoreHtml(row)}</td>
-            <td>
+        const untilText = isFinite(until) ? kgDateText(until) : '-';
+        const soon = sbTenantCategory(row, now) === 'soon' && isFinite(until);
+        const sbStatusHtml = badges[sbTenantState(row)];
+        const sbDevicesCell = sbDevicesHtml(row.id, liveNow);
+        const act = sbShopActivity(row.id, liveNow);
+        const members = sbMemberCache.filter((m) => m.tenant_id === row.id);
+        const memberSummary = sbMemberReadFailed ? '⚠️ អានបញ្ជីគណនីមិនបាន'
+            : members.length ? members.map((m) => m.username).join(' · ') : 'មិនទាន់មានគណនី';
+        const deviceCount = sbDeviceReadFailed ? '' : ' · 📱 ' + khmerNumber(sbDeviceCache.filter((d) => d && d.tenant_id === row.id).length) + ' ឧបករណ៍';
+        const summary = 'គណនី ៖ ' + memberSummary + deviceCount;
+        const sbMembersHtml = sbMemberReadFailed ? '<span class="sb-member">⚠️ អានបញ្ជីគណនីមិនបាន</span>' : (members
+            .map((m) => '<div class="kg-member">' + (m.role === 'owner' ? '<span class="sb-member sb-owner" title="ម្ចាស់ហាង">' : '<span class="sb-member">') + escapeHtml(m.username) + '</span>'
+                + '<span class="kg-member-acts"><button class="btn-mini" data-tenant-id="' + escapeHtml(row.id) + '" data-username="' + escapeHtml(m.username) + '" data-action="sb-reset-member">🔑 ពាក្យសម្ងាត់</button>'
+                + '<button class="btn-mini" data-tenant-id="' + escapeHtml(row.id) + '" data-username="' + escapeHtml(m.username) + '" data-action="sb-remove-member">ដកចេញពីហាង</button></span></div>').join('')
+            || '<div class="kg-member">-</div>');
+        const changed = sbPolicyReadFailed ? '' : sbRestoreChangedText(sbRestorePolicyOf(row.id));
+        const open = kgOpenItems.shop.has(row.id);
+        return `<div class="kg-item" data-open="${open ? 'true' : 'false'}" data-tenant-card="${escapeHtml(row.id)}">
+            <div class="kg-item-head">
+                <div class="kg-item-main">
+                    <div class="kg-item-top">${sbLiveDotHtml(act.state)}<b>${escapeHtml(row.name)}</b> ${sbStatusHtml}${soon ? ' <span class="badge badge-expired">' + escapeHtml(kgDaysLeftText(until, now)) + '</span>' : ''}</div>
+                    <div class="kg-item-meta"><span class="kg-live-text" data-live="${escapeHtml(act.state)}">${escapeHtml(sbActivityText(act))}</span></div>
+                    <div class="kg-item-meta">សាខា ${escapeHtml(row.branch_code)} · ផុត ${escapeHtml(untilText)} · ${sbRestoreHtml(row)}</div>
+                    <div class="kg-item-meta">${escapeHtml(summary)}</div>
+                </div>
+                <button type="button" class="kg-more" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-toggle" aria-expanded="${open ? 'true' : 'false'}" aria-label="គ្រប់គ្រងហាង">•••</button>
+            </div>
+            <div class="kg-item-panel">
                 <div class="btn-row">
-                    <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-lookup">🔗 API ស្វែងរក</button>
-                    <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-restore">🔄 ការស្តារ</button>
                     <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-invite">🎟️ កូដអញ្ជើញ</button>
                     <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-extend">⏳ ពន្យារ</button>
+                    <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-restore">🔄 ការស្តារ</button>
+                    <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-lookup">🔗 API ស្វែងរក</button>
                     <button class="btn-mini" data-tenant-id="${escapeHtml(row.id)}" data-action="sb-revoke">${row.revoked ? '✅ បើកវិញ' : '⛔ បិទ'}</button>
                 </div>
-            </td>
-        </tr>`;
+                ${changed ? '<div class="kg-item-note">🔄 ' + escapeHtml(changed) + '</div>' : ''}
+                <div class="kg-panel-label">👥 គណនី</div>
+                ${sbMembersHtml}
+                ${sbDevicesCell ? '<div class="kg-panel-label">📱 ឧបករណ៍</div>' + sbDevicesCell : ''}
+            </div>
+        </div>`;
     }).join('');
     setSbAdminBusy(sbAdminBusy);
+}
+
+function sbTenantRowAction(btn) {
+    const act = btn.dataset.action;
+    if (act === 'sb-toggle') toggleKgItem('shop', btn.dataset.tenantId);
+    else if (act === 'sb-reset-member') sbResetMember(btn.dataset.username);
+    else if (act === 'sb-remove-member') sbRemoveMember(btn.dataset.tenantId, btn.dataset.username);
+    else return false;
+    return true;
+}
+
+function sbResetMember(username) {
+    const input = document.getElementById('sbResetUsernameInput');
+    if (!input || !sbAdminSession || sbAdminBusy) return;
+    input.value = String(username || '');
+    const card = document.getElementById('sbResetCard');
+    if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'center' });
+    return sbIssueResetCode();
 }
 
 function sbInviteSetupLink(session, code) {
@@ -5073,7 +5440,7 @@ function renderSbInviteResult() {
     if (!box || !sbLastInvite) return;
     if (label) label.textContent = 'កូដអញ្ជើញ ' + (sbLastInvite.role === 'owner' ? 'ម្ចាស់ហាង' : 'បុគ្គលិក') + ' សម្រាប់ «' + sbLastInvite.tenantName + '» (បង្ហាញតែម្តង · ប្រើបាន ១ ដង · ផុត ' + sbLastInvite.untilText + ')';
     if (codeText) codeText.textContent = sbLastInvite.code;
-    if (linkText) linkText.textContent = sbLastInvite.link || '⚠️ មិនទាន់មាន Base URL របស់ ZoeW — សូមបំពេញវាក្នុងកាត «🔗 បង្កើត Setup Link» រួចចេញកូដម្តងទៀត (ឬផ្ញើតែកូដ)';
+    if (linkText) linkText.textContent = sbLastInvite.link || '⚠️ មិនទាន់មាន Base URL របស់ ZoeW — សូមកំណត់វាក្នុង ⚙️ ការកំណត់ រួចចេញកូដម្តងទៀត (ឬផ្ញើតែកូដ)';
     const ztoText = document.getElementById('sbInviteZtoCodeText');
     if (ztoText) ztoText.textContent = sbLastInvite.ztoCode
         ? '🔐 កូដ ១៦ តួ ៖ ' + sbLastInvite.ztoCode + ' — Link ខាងលើមាន ZTO ' + (sbLastInvite.ztoMode === 'cookie' ? 'Cookie' : 'Palm') + ' រួច។ ប្រាប់កូដនេះដាច់ពី Link/QR (ឧ. តាមទូរស័ព្ទ) ហើយកត់ទុកឥឡូវនេះ។'
@@ -5087,11 +5454,15 @@ function renderSbInviteResult() {
     }
     const qrSave = document.getElementById('sbInviteQrSaveBtn');
     if (qrSave) qrSave.classList.toggle('hidden', !sbLastInvite.link);
+    const steps = document.getElementById('sbInviteSteps');
+    if (steps) steps.classList.toggle('hidden', sbLastInvite.role !== 'owner');
     box.classList.remove('hidden');
+    openModalHelper('sbInviteModal');
 }
 
 async function sbIssueInvite(session, tenant, role) {
     if (!sbAdminIsCurrent(session)) return false;
+    closeModal('sbInviteModal');
     sbLastInvite = null;
     ['sbInviteResultLabel', 'sbInviteCodeText', 'sbInviteLinkText', 'sbInviteZtoCodeText'].forEach((id) => {
         const el = document.getElementById(id);
@@ -5136,7 +5507,7 @@ async function sbInviteAddZto() {
     let code = '';
     if (keyInput) keyInput.value = '';
     if (!session || !invite || invite.session !== session || !sbAdminIsCurrent(session)) return;
-    if (!invite.link) { alert('⚠️ មិនទាន់មាន Base URL របស់ ZoeW — សូមបំពេញវាក្នុងកាត «🔗 បង្កើត Setup Link» រួចចេញកូដអញ្ជើញម្តងទៀត!'); return; }
+    if (!invite.link) { alert('⚠️ មិនទាន់មាន Base URL របស់ ZoeW — សូមកំណត់វាក្នុង ⚙️ ការកំណត់ រួចចេញកូដអញ្ជើញម្តងទៀត!'); return; }
     if (!key) { alert('សូមបិទភ្ជាប់ «សោភ្ជាប់ ZoeW» របស់ហាងនេះ (តម្លៃក្នុង ZTO_PROXY_KEYS នៅ Netlify)!'); return; }
     if (key.length > 512 || /[^\x21-\x7e]/.test(key)) { alert('សោភ្ជាប់ ZoeW មានដកឃ្លា ឬតួអក្សរមើលមិនឃើញ — សូមចម្លងពី Netlify ម្តងទៀត!'); return; }
     const mode = sbInputValue('sbInviteZtoModeSelect') === 'cookie' ? 'cookie' : 'palm';
@@ -5202,6 +5573,8 @@ async function sbCreateTenant() {
             const el = document.getElementById(id);
             if (el) el.value = '';
         });
+        const newShopBox = document.getElementById('sbNewShopBox');
+        if (newShopBox) newShopBox.classList.add('hidden');
         showToast('✅ បានបង្កើតហាង «' + name + '»');
         await sbIssueInvite(session, created.body, 'owner');
         await sbAdminRefresh();
@@ -5240,8 +5613,12 @@ async function sbTenantAction(tenantId, action) {
         });
     }
     if (action === 'sb-extend') {
-        const raw = prompt('ពន្យារហាង «' + tenant.name + '» ប៉ុន្មានថ្ងៃ? (1–' + SB_TENANT_DAYS_MAX + ')', '30');
-        if (raw === null) return;
+        const until = Date.parse(String(tenant.expires_at || ''));
+        const raw = await kgAsk({
+            kind: 'days', title: '⏳ ពន្យារ «' + tenant.name + '»', value: 30, max: SB_TENANT_DAYS_MAX, base: isFinite(until) ? until : null, okText: '⏳ ពន្យារ',
+            text: 'ផុតបច្ចុប្បន្ន ' + (isFinite(until) ? kgDateText(until) : '-') + ' · ថ្ងៃថ្មីគិតពីថ្ងៃផុត (ហាងផុតកំណត់រួច ➜ គិតពីថ្ងៃនេះ)។'
+        });
+        if (raw === null || !sbAdminIsCurrent(session) || sbAdminBusy) return;
         const days = Number(String(raw).trim());
         if (!Number.isInteger(days) || days < 1 || days > SB_TENANT_DAYS_MAX) { alert('ចំនួនថ្ងៃមិនត្រឹមត្រូវ!'); return; }
         rpc = 'admin_extend_tenant';
@@ -5255,16 +5632,16 @@ async function sbTenantAction(tenantId, action) {
         if (!scope) { alert(SB_ADMIN_ERROR_TEXT['restore-scope-invalid']); return; }
         const current = sbRestorePolicyOf(tenant.id);
         const modes = Object.keys(SB_RESTORE_MODES);
-        const currentIndex = current ? modes.indexOf(current.mode) : -1;
-        const raw = prompt('របៀបស្តាររបស់ «' + tenant.name + '» (សាខា ' + tenant.branch_code + ')\n\n'
-            + modes.map((m, i) => (i + 1) + ' = ' + SB_RESTORE_MODES[m]).join('\n')
-            + '\n\nបច្ចុប្បន្ន ៖ ' + (currentIndex === -1 ? '⚠️ ' + sbRestoreProblem(tenant) : SB_RESTORE_MODES[current.mode])
-            + (sbRestoreChangedText(current) ? '\n' + sbRestoreChangedText(current) : ''),
-            currentIndex === -1 ? '' : String(currentIndex + 1));
-        if (raw === null) return;
-        const mode = modes[Number(String(raw).trim()) - 1];
-        if (!/^[1-9]$/.test(String(raw).trim()) || !mode) { alert(SB_ADMIN_ERROR_TEXT['restore-mode-invalid']); return; }
-        if (!confirm('កំណត់ការស្តាររបស់ «' + tenant.name + '» ជា «' + SB_RESTORE_MODES[mode] + '»?\n\nការស្តារដែលកំពុងធ្វើពេលនេះ ត្រូវចុច 🔄 ស្តារ ម្តងទៀត។')) return;
+        const currentMode = current && modes.indexOf(current.mode) !== -1 ? current.mode : '';
+        const mode = await kgAsk({
+            kind: 'choice', title: '🔄 ការស្តារ «' + tenant.name + '»', value: currentMode, okText: 'រក្សាទុក',
+            text: 'សាខា ' + tenant.branch_code + ' · បច្ចុប្បន្ន ៖ ' + (currentMode ? SB_RESTORE_MODES[currentMode] : '⚠️ ' + sbRestoreProblem(tenant))
+                + (sbRestoreChangedText(current) ? ' · ' + sbRestoreChangedText(current) : '')
+                + '។ ជ្រើសរបៀប ZTO ដែលហាងនេះប្រើ ៖ វាសម្រេចថាកញ្ចប់ក្នុងធុងសំរាមស្តារបានឬអត់។ ការស្តារដែលកំពុងធ្វើពេលនេះ ត្រូវចុច 🔄 ស្តារ ម្តងទៀត។',
+            options: modes.map((m) => ({ value: m, label: SB_RESTORE_MODES[m], hint: SB_RESTORE_MODE_HINTS[m] || '' }))
+        });
+        if (mode === null || !sbAdminIsCurrent(session) || sbAdminBusy) return;
+        if (modes.indexOf(mode) === -1) { alert(SB_ADMIN_ERROR_TEXT['restore-mode-invalid']); return; }
         rpc = 'admin_set_restore_policy';
         args = { p_tenant_id: tenant.id, p_restore_mode: mode, p_restore_scope: scope, p_expected_epoch: sbRestoreEpoch(current) };
     } else {
@@ -5421,9 +5798,9 @@ function setupIOSPullToRefresh() {
     }, { passive: true });
 }
 
-const KG_TAB_CLASS = { create: 'kg-tab-create', list: 'kg-tab-list', link: 'kg-tab-link', shop: 'kg-tab-shop', notice: 'kg-tab-notice' };
+const KG_TAB_CLASS = { home: 'kg-tab-home', shop: 'kg-tab-shop', key: 'kg-tab-key', link: 'kg-tab-link', notice: 'kg-tab-notice', settings: 'kg-tab-settings' };
 const KG_TABS = Object.keys(KG_TAB_CLASS);
-const KG_TAB_KEY = 'zoekeygen_tab_v1';
+const KG_TAB_KEY = 'zoekeygen_tab_v2';
 
 const KEYGEN_IDLE_LOGOUT_MS = 30 * 60 * 1000;
 let keygenLastActivityAt = 0;
@@ -5461,10 +5838,17 @@ function setKgText(id, text) {
     if (el) el.textContent = text;
 }
 
+function kgBaseUrlText() {
+    const input = document.getElementById('setupLinkUrlInput');
+    const raw = safeStoreGet(appLocalStore, SETUP_LINK_URL_KEY) || (input && typeof input.value === 'string' ? input.value.trim() : '');
+    try { return lookupSetupBaseUrl(raw).href; } catch (e) { return ''; }
+}
+
 function refreshKgStatus() {
     const loggedIn = !!authButtonIsLoggedIn;
     const keyLoaded = !!signingPrivateKeyJwk;
     const shopIn = !!sbAdminSession;
+    const baseUrl = kgBaseUrlText();
     const chip = (id, on, text) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -5472,21 +5856,137 @@ function refreshKgStatus() {
         el.classList.toggle('on', on);
     };
     chip('kgChipLogin', loggedIn, loggedIn ? '🔐 ចូលរួច' : '🔐 មិនទាន់ចូល');
-    chip('kgChipKey', keyLoaded, keyLoaded ? '🔑 Signing Key Load រួច' : '🔑 Signing Key មិនទាន់ Load');
     chip('kgChipShop', shopIn, shopIn ? '🏪 Supabase Admin ចូលរួច' : '🏪 Supabase មិនទាន់ចូល');
+    chip('kgChipKey', keyLoaded, keyLoaded ? '🔑 Signing Key Load រួច' : '🔑 Signing Key · ពេលធ្វើ Key Firebase');
     const user = auth && auth.currentUser && auth.currentUser.email ? auth.currentUser.email : '';
     setKgText('kgSessionUser', loggedIn && user ? user : '—');
     setKgText('kgSessionKey', keyLoaded ? 'Load រួច · ដកចេញក្រោយមិនប្រើ ' + khmerMinutes(SIGNING_KEY_IDLE_MS) + ' នាទី' : 'មិនទាន់ Load');
     setKgText('kgSessionShop', shopIn ? 'ចូលរួច · ដកចេញក្រោយមិនប្រើ ' + khmerMinutes(SB_ADMIN_IDLE_MS) + ' នាទី' : 'មិនទាន់ចូល');
     setKgText('kgSessionNote', 'ចាកចេញពី ZoeKeyGen ដោយស្វ័យប្រវត្តិក្រោយមិនប្រើ ' + khmerMinutes(KEYGEN_IDLE_LOGOUT_MS)
         + ' នាទី · PIN ការពារ Config · ការចងចាំ និងស្ដារ Signing Key · ការចូលដោយក្រយៅដៃ · «ចាក់សោវគ្គឥឡូវ» ដក Signing Key និង Supabase Admin ចេញពីសតិភ្លាម។');
+    let host = '';
+    try { host = shopIn ? new URL(sbAdminSession.url).host : ''; } catch (e) {}
+    const email = document.getElementById('sbAdminEmailInput');
+    setKgText('sbAdminLineText', 'Supabase Admin ចូលរួច' + (email && email.value ? ' · ' + email.value : '') + (host ? ' · ' + host : ''));
+    setKgText('setupLinkBaseShow', baseUrl || 'មិនទាន់កំណត់');
     if (!loggedIn) kgNextTarget = { text: 'ចូលប្រព័ន្ធ', login: true };
-    else if (!keyLoaded) kgNextTarget = { text: 'Load Signing Key (១)', tab: 'create', id: 'signingKeyForm' };
-    else kgNextTarget = { text: 'រួចរាល់ — បង្កើត Key (២) · បញ្ជី (៣) · ហាង (៤)', tab: 'create', id: 'genDaysInput', done: true };
+    else if (!shopIn) kgNextTarget = { text: 'ចូល Supabase Admin ដើម្បីគ្រប់គ្រងហាង', tab: 'shop', id: 'sbAdminUrlInput' };
+    else if (!baseUrl) kgNextTarget = { text: 'កំណត់ Base URL របស់ ZoeW (សម្រាប់ Link អញ្ជើញ)', tab: 'settings', id: 'setupLinkUrlInput' };
+    else kgNextTarget = { text: 'រួចរាល់ — បង្កើត ឬគ្រប់គ្រងហាងបាន', tab: 'shop', id: 'sbNewShopBtn', done: true };
     const btn = document.getElementById('kgNextBtn');
     if (btn) {
         btn.textContent = (kgNextTarget.done ? '✅ ' : '➡️ ជំហានបន្ទាប់ ៖ ') + kgNextTarget.text;
         btn.classList.toggle('done', !!kgNextTarget.done);
+    }
+    renderKgHome();
+}
+
+function kgAttentionItems() {
+    if (!authButtonIsLoggedIn) return [];
+    const now = getServerNow();
+    const items = [];
+    if (sbAdminIsCurrent(sbAdminSession) && !sbTenantReadFailed) {
+        sbTenantCache.forEach((row) => {
+            const state = sbTenantState(row);
+            const until = Date.parse(String(row.expires_at || ''));
+            if (state === 'revoked' || !isFinite(until)) return;
+            if (state === 'expired' || until - now <= KG_SOON_MS) {
+                items.push({ rank: until, kind: 'shop', id: row.id, action: 'sb-extend', title: row.name, text: kgDaysLeftText(until, now) + ' (' + kgDateText(until) + ')', button: '⏳ ពន្យារ' });
+                return;
+            }
+            const problem = sbPolicyReadFailed ? '' : sbRestoreProblem(row);
+            if (problem) items.push({ rank: Infinity, kind: 'shop', id: row.id, action: 'sb-restore', title: row.name, text: 'ការស្តារ ៖ ⚠️ ' + problem, button: '🔄 កំណត់' });
+        });
+    }
+    keyListCache.forEach((row) => {
+        if (keyRowCategory(row, now) !== 'soon') return;
+        items.push({ rank: row.expiresAt, kind: 'key', id: row.id, action: 'extend', title: 'Key · ' + (row.note || row.id), text: kgDaysLeftText(row.expiresAt, now) + ' (' + kgDateText(row.expiresAt) + ')', button: '⏳ បន្ថែម' });
+    });
+    return items.sort((x, y) => x.rank - y.rank).slice(0, 8);
+}
+
+function kgLiveShops() {
+    if (!authButtonIsLoggedIn || !sbAdminIsCurrent(sbAdminSession) || sbTenantReadFailed || sbDeviceReadFailed) return [];
+    const liveNow = sbActivityNow();
+    return sbTenantCache.map((row) => ({ row, act: sbShopActivity(row.id, liveNow), now: liveNow })).filter((x) => x.act.state === 'on');
+}
+
+function kgLiveDevicesText(item) {
+    const live = item.act.devices.filter((d) => sbDeviceAge(d, item.now) <= SB_DEVICE_LIVE_MS);
+    const names = live.slice(0, 3).map((d) => {
+        const member = sbMemberCache.find((m) => m.user_id && m.user_id === d.user_id);
+        const model = seatMetaText(d.model, 80);
+        return (member ? member.username : 'គណនីមិនស្គាល់') + (model ? ' (' + model + ')' : '');
+    });
+    return khmerNumber(live.length) + ' ឧបករណ៍ · ' + names.join(' · ') + (live.length > 3 ? ' · …' : '');
+}
+
+function renderKgLive(live) {
+    const card = document.getElementById('kgLiveCard');
+    const list = document.getElementById('kgLiveList');
+    const homeLive = document.getElementById('kgHomeLiveText');
+    const shown = authButtonIsLoggedIn && sbAdminIsCurrent(sbAdminSession) && !sbTenantReadFailed;
+    if (card) card.classList.toggle('hidden', !shown);
+    if (homeLive) {
+        homeLive.textContent = shown && live.length ? khmerNumber(live.length) + ' ហាងកំពុងប្រើឥឡូវ' : '';
+        homeLive.classList.toggle('hidden', !(shown && live.length));
+    }
+    if (!list) return;
+    if (!shown) { list.textContent = ''; return; }
+    if (sbDeviceReadFailed) { list.innerHTML = '<div class="kg-empty">⚠️ អានបញ្ជីឧបករណ៍មិនបាន — មិនដឹងថាហាងណាកំពុងប្រើ</div>'; return; }
+    list.innerHTML = live.length ? live.map((item) => '<div class="kg-attn"><div class="kg-attn-text"><b>' + sbLiveDotHtml('on') + escapeHtml(item.row.name) + '</b><span>'
+        + escapeHtml(kgLiveDevicesText(item)) + '</span></div>'
+        + '<button type="button" class="btn-mini seat-action-info" data-kg-kind="shop" data-kg-id="' + escapeHtml(item.row.id) + '" data-kg-do="sb-open">មើល</button></div>').join('')
+        : '<div class="kg-empty">' + escapeHtml('មិនទាន់មានហាងកំពុងប្រើក្នុង ' + khmerNumber(SB_DEVICE_LIVE_MS / 60000) + ' នាទីចុងក្រោយ') + '</div>';
+}
+
+function renderKgHome() {
+    const now = getServerNow();
+    const shopText = document.getElementById('kgHomeShopText');
+    if (shopText) {
+        if (!authButtonIsLoggedIn || !sbAdminIsCurrent(sbAdminSession)) shopText.textContent = 'ចូល Supabase Admin ដើម្បីមើលហាង';
+        else if (sbTenantReadFailed) shopText.textContent = '⚠️ អានបញ្ជីហាងមិនបាន';
+        else shopText.textContent = khmerNumber(sbTenantCache.length) + ' ហាង · ' + khmerNumber(sbTenantCache.filter((row) => sbTenantCategory(row, now) !== 'off').length) + ' សកម្ម';
+    }
+    renderKgLive(kgLiveShops());
+    const keyText = document.getElementById('kgHomeKeyText');
+    if (keyText) keyText.textContent = authButtonIsLoggedIn ? khmerNumber(keyListCache.length) + ' Key · អតិថិជន Firebase' : '—';
+    const list = document.getElementById('kgAttentionList');
+    if (!list) return;
+    const items = kgAttentionItems();
+    list.innerHTML = items.length ? items.map((item) => '<div class="kg-attn"><div class="kg-attn-text"><b>' + escapeHtml(item.title) + '</b><span>' + escapeHtml(item.text) + '</span></div>'
+        + '<button type="button" class="btn-mini seat-action-info" data-kg-kind="' + escapeHtml(item.kind) + '" data-kg-id="' + escapeHtml(item.id) + '" data-kg-do="' + escapeHtml(item.action) + '">' + escapeHtml(item.button) + '</button></div>').join('')
+        : '<div class="kg-empty">✅ មិនទាន់មានអ្វីត្រូវធ្វើ</div>';
+}
+
+function sbTenantCardOf(id) {
+    const body = document.getElementById('sbTenantListBody');
+    if (!body || typeof body.querySelectorAll !== 'function') return null;
+    return Array.from(body.querySelectorAll('[data-tenant-card]')).find((el) => el.getAttribute('data-tenant-card') === id) || null;
+}
+
+function runKgAttention(kind, id, action) {
+    if (kind === 'shop') {
+        switchKgTab('shop');
+        kgOpenItems.shop.add(id);
+        renderSbTenantList();
+        if (action === 'sb-open') {
+            if (!sbTenantCardOf(id)) {
+                sbTenantFilter = 'all';
+                const search = document.getElementById('sbTenantSearchInput');
+                if (search) search.value = '';
+                renderSbTenantList();
+            }
+            const card = sbTenantCardOf(id);
+            if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'center' });
+            return;
+        }
+        sbTenantAction(id, action);
+    } else if (kind === 'key') {
+        switchKgTab('key');
+        kgOpenItems.key.add(id);
+        renderKeyList();
+        openExtendModal(id);
     }
 }
 
@@ -5496,13 +5996,175 @@ function goToKgNext() {
     if (target.login) { showLoginModalWithPrefill(); return; }
     switchKgTab(target.tab);
     const el = document.getElementById(target.id);
-    const card = el && el.closest ? el.closest('.app-card') : null;
-    if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'start' });
-    if (el && typeof el.focus === 'function' && target.id === 'genDaysInput') el.focus({ preventScroll: true });
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center' });
+    if (el && typeof el.focus === 'function') el.focus({ preventScroll: true });
+}
+
+function openKgSettings() {
+    if (authButtonIsLoggedIn) switchKgTab('settings');
+    else openConfigFlow();
+}
+
+function kgToggleNewShop(force) {
+    const box = document.getElementById('sbNewShopBox');
+    if (!box) return;
+    const show = typeof force === 'boolean' ? force : box.classList.contains('hidden');
+    box.classList.toggle('hidden', !show);
+    if (!show) return;
+    const name = document.getElementById('sbTenantNameInput');
+    if (typeof box.scrollIntoView === 'function') box.scrollIntoView({ block: 'start' });
+    if (name) name.focus({ preventScroll: true });
+}
+
+function kgStartNewShop() {
+    switchKgTab('shop');
+    if (sbAdminIsCurrent(sbAdminSession)) { kgToggleNewShop(true); return; }
+    const field = document.getElementById('sbAdminUrlInput');
+    const target = field && !field.value ? field : document.getElementById('sbAdminPasswordInput');
+    if (target) target.focus({ preventScroll: true });
+    showToast('ℹ️ សូមចូល Supabase Admin មុន ទើបបង្កើតហាងបាន');
+}
+
+function saveSetupLinkBaseUrl() {
+    const input = document.getElementById('setupLinkUrlInput');
+    if (!input) return;
+    const raw = input.value.trim();
+    if (!raw) {
+        safeStoreRemove(appLocalStore, SETUP_LINK_URL_KEY);
+        refreshKgStatus();
+        return;
+    }
+    let base;
+    try { base = lookupSetupBaseUrl(raw); } catch (e) { alert('សូមបញ្ចូល Base URL ត្រឹមត្រូវ (ចាប់ផ្តើមដោយ https://)!'); return; }
+    input.value = base.origin + base.pathname;
+    safeStoreSet(appLocalStore, SETUP_LINK_URL_KEY, input.value);
+    refreshKgStatus();
+    showToast('✅ រក្សាទុក Base URL ៖ ' + input.value);
+}
+
+let kgAskPending = null;
+
+function kgAskDaysValue() {
+    const input = document.getElementById('kgAskDaysInput');
+    const raw = input ? String(input.value).trim() : '';
+    const days = Number(raw);
+    return /^\d+$/.test(raw) ? days : NaN;
+}
+
+function refreshKgAskPreview() {
+    const pending = kgAskPending;
+    const preview = document.getElementById('kgAskPreview');
+    const ok = document.getElementById('kgAskOkBtn');
+    if (!pending || !preview || !ok) return;
+    const spec = pending.spec;
+    let text = '';
+    let valid = false;
+    if (spec.kind === 'days') {
+        const days = kgAskDaysValue();
+        valid = Number.isInteger(days) && days >= 1 && days <= spec.max;
+        if (!valid) text = '⚠️ ចំនួនថ្ងៃត្រូវជាលេខគត់ ១ ដល់ ' + khmerNumber(spec.max);
+        else if (spec.base !== null && spec.base !== undefined) text = 'ផុតថ្មីប្រមាណ ៖ ' + kgDateText(Math.max(spec.base, getServerNow()) + days * 86400000);
+        document.querySelectorAll('#kgAskQuick [data-act="setKgAskDays"]').forEach((chip) => {
+            chip.classList.toggle('on', chip.getAttribute('data-args') === '[' + days + ']');
+        });
+    } else {
+        const picked = document.querySelector('#kgAskChoiceBox input[name="kgAskChoice"]:checked');
+        valid = !!picked;
+        document.querySelectorAll('#kgAskChoiceBox .kg-choice').forEach((el) => {
+            const radio = el.querySelector('input');
+            el.classList.toggle('on', !!radio && radio.checked);
+        });
+    }
+    preview.textContent = text;
+    preview.classList.toggle('hidden', !text);
+    preview.classList.toggle('bad', !valid);
+    ok.disabled = !valid;
+}
+
+function setKgAskDays(days) {
+    const input = document.getElementById('kgAskDaysInput');
+    if (!input || !kgAskPending) return;
+    input.value = String(days);
+    refreshKgAskPreview();
+}
+
+function kgAsk(spec) {
+    if (kgAskPending) closeModal('kgAskModal');
+    return new Promise((resolve) => {
+        kgAskPending = { resolve: resolve, spec: spec };
+        setKgText('kgAskTitle', spec.title || '');
+        setKgText('kgAskText', spec.text || '');
+        const ok = document.getElementById('kgAskOkBtn');
+        if (ok) ok.textContent = spec.okText || 'យល់ព្រម';
+        const daysBox = document.getElementById('kgAskDaysBox');
+        const choiceBox = document.getElementById('kgAskChoiceBox');
+        if (daysBox) daysBox.classList.toggle('hidden', spec.kind !== 'days');
+        if (choiceBox) {
+            choiceBox.classList.toggle('hidden', spec.kind !== 'choice');
+            choiceBox.innerHTML = spec.kind === 'choice' ? spec.options.map((option) => '<label class="kg-choice"><input type="radio" name="kgAskChoice" value="'
+                + escapeHtml(option.value) + '" data-act="refreshKgAskPreview" data-on="change"' + (option.value === spec.value ? ' checked' : '') + '><span><b>'
+                + escapeHtml(option.label) + '</b>' + (option.hint ? '<span>' + escapeHtml(option.hint) + '</span>' : '') + '</span></label>').join('') : '';
+        }
+        const input = document.getElementById('kgAskDaysInput');
+        if (input) {
+            input.max = String(spec.max || '');
+            input.value = spec.kind === 'days' ? String(spec.value || '') : '';
+        }
+        openModalHelper('kgAskModal');
+        refreshKgAskPreview();
+        const first = spec.kind === 'days' ? input : document.querySelector('#kgAskChoiceBox input:checked, #kgAskChoiceBox input');
+        if (first) first.focus({ preventScroll: true });
+    });
+}
+
+function confirmKgAsk() {
+    const pending = kgAskPending;
+    if (!pending) return;
+    let value;
+    if (pending.spec.kind === 'days') {
+        const days = kgAskDaysValue();
+        if (!Number.isInteger(days) || days < 1 || days > pending.spec.max) { refreshKgAskPreview(); return; }
+        value = String(days);
+    } else {
+        const picked = document.querySelector('#kgAskChoiceBox input[name="kgAskChoice"]:checked');
+        if (!picked) { refreshKgAskPreview(); return; }
+        value = picked.value;
+    }
+    kgAskPending = null;
+    closeModal('kgAskModal');
+    pending.resolve(value);
+}
+
+function cancelKgAsk() {
+    closeModal('kgAskModal');
+}
+
+function setExtendDays(days) {
+    const input = document.getElementById('extendDaysInput');
+    if (!input) return;
+    input.value = String(days);
+    refreshExtendPreview();
+}
+
+function refreshExtendPreview() {
+    const preview = document.getElementById('extendPreview');
+    const input = document.getElementById('extendDaysInput');
+    if (!preview || !input) return;
+    const row = keyListCache.find((r) => r.id === extendTargetId);
+    const days = Number(input.value);
+    const secure = !!row && row.paths.some((p) => row.perApp[p] && row.perApp[p].seatProtocol === 2);
+    let text = '';
+    if (secure) text = 'ℹ️ ថ្ងៃផុតពិតរបស់ Key សុវត្ថិភាពនៅលើ Server សុវត្ថិភាព';
+    else if (row && row.expiresAt && Number.isFinite(days) && days > 0) text = 'ផុតថ្មីប្រមាណ ៖ ' + kgDateText(Math.max(row.expiresAt, getServerNow()) + days * 86400000);
+    preview.textContent = text;
+    preview.classList.toggle('hidden', !text);
+    document.querySelectorAll('#extendModal [data-act="setExtendDays"]').forEach((chip) => {
+        chip.classList.toggle('on', chip.getAttribute('data-args') === '[' + days + ']');
+    });
 }
 
 function switchKgTab(name) {
-    const tab = KG_TABS.indexOf(name) === -1 ? 'create' : name;
+    const tab = KG_TABS.indexOf(name) === -1 ? 'home' : name;
     const box = document.getElementById('appContainer');
     if (!box) return;
     KG_TABS.forEach((t) => box.classList.toggle(KG_TAB_CLASS[t], t === tab));
@@ -5522,7 +6184,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateSigningKeyBadge();
     restoreSetupLinkBaseUrl();
     restoreSbAdminConfig();
-    switchKgTab(safeStoreGet(appLocalStore, KG_TAB_KEY) || 'create');
+    switchKgTab(safeStoreGet(appLocalStore, KG_TAB_KEY) || 'home');
     refreshKgStatus();
     refreshBiometricUi();
     setupIOSPullToRefresh();
@@ -5539,6 +6201,10 @@ document.addEventListener('DOMContentLoaded', () => {
     setInterval(expireIdleSigningKey, 30000);
     setInterval(expireIdleSbAdmin, 30000);
     setInterval(expireIdleKeygenSession, 30000);
+    setInterval(() => { sbActivityRefresh(false); }, SB_ACTIVITY_REFRESH_MS);
+    ['pointerdown', 'keydown'].forEach((evt) => document.addEventListener(evt, sbListPress, { capture: true, passive: true }));
+    ['pointerup', 'pointercancel', 'keyup'].forEach((evt) => document.addEventListener(evt, sbListRelease, { capture: true, passive: true }));
+    window.addEventListener('blur', sbListRelease);
 
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) return;
@@ -5549,6 +6215,7 @@ document.addEventListener('DOMContentLoaded', () => {
         retryFirebaseSdkNow();
         nudgeDatabaseConnection();
         retryPendingRoleCheck();
+        sbActivityRefresh(false);
     });
 
     requestSessionSigningKeyRestoreIfEligible();
@@ -5568,7 +6235,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const btn = e.target.closest('button[data-key-id]');
             if (!btn) return;
             const id = btn.dataset.keyId;
-            if (btn.dataset.action === 'revoke') toggleRevokeKey(id);
+            if (btn.dataset.action === 'key-toggle') toggleKgItem('key', id);
+            else if (btn.dataset.action === 'revoke') toggleRevokeKey(id);
             else if (btn.dataset.action === 'extend') openExtendModal(id);
             else if (btn.dataset.action === 'devices') setKeySeatLimit(id);
             else if (btn.dataset.action === 'release') releaseKeySeat(id);
@@ -5582,11 +6250,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (sbTenantListBody) {
         sbTenantListBody.addEventListener('click', (e) => {
             const btn = e.target.closest('button[data-tenant-id]');
-            if (!btn) return;
-            if (btn.dataset.action === 'sb-remove-member') { sbRemoveMember(btn.dataset.tenantId, btn.dataset.username); return; }
-            sbTenantAction(btn.dataset.tenantId, btn.dataset.action);
+            if (btn && !sbTenantRowAction(btn)) sbTenantAction(btn.dataset.tenantId, btn.dataset.action);
         });
     }
+
+    ['kgAttentionList', 'kgLiveList'].forEach((listId) => {
+        const list = document.getElementById(listId);
+        if (!list) return;
+        list.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-kg-kind]');
+            if (btn) runKgAttention(btn.dataset.kgKind, btn.dataset.kgId, btn.dataset.kgDo);
+        });
+    });
 
     const noticeListBody = document.getElementById('noticeListBody');
     if (noticeListBody) {

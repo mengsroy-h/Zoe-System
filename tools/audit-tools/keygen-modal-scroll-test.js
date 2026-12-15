@@ -68,6 +68,17 @@ async function scenario(browser, origin, size, reducedMotion) {
             document.querySelectorAll('.modal.active').forEach((modal) => window.closeModal(modal.id));
             document.getElementById('appContainer')?.classList.remove('hidden');
             document.getElementById('bootSplash')?.remove();
+            // ទំព័រជាផ្ទាំង ៖ ជ្រើសផ្ទាំងដែលវែងជាងគេ (ស្រង់ពីប៊ូតុង switchKgTab ពិត) ដើម្បីឲ្យទំព័ររំកិលបានមុនវាស់ការចាក់សោ
+            if (typeof window.switchKgTab === 'function') {
+                const tabs = [...new Set([...document.querySelectorAll('[data-act="switchKgTab"][data-args]')].map((b) => { try { return JSON.parse(b.getAttribute('data-args'))[0]; } catch (e) { return ''; } }).filter(Boolean))];
+                let best = null;
+                for (const tab of tabs) {
+                    window.switchKgTab(tab);
+                    const h = document.documentElement.scrollHeight;
+                    if (!best || h > best.h) best = { tab, h };
+                }
+                if (best) window.switchKgTab(best.tab);
+            }
         });
         const ids = await page.locator('.modal').evaluateAll((modals) => modals.map((modal) => modal.id));
         await page.evaluate(() => window.scrollTo(0, 100));

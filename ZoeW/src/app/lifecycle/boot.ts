@@ -204,6 +204,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         if (document.hidden) return;
         runSessionExpiryCheck();
         sweepRecallHighlights();
+        noteShopDevice();
         retryZtoShopSweepListener();
         retryZtoTrashModeListener();
         retryZtoSweepLaneListener();

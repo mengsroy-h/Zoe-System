@@ -28,7 +28,7 @@ function harness() {
         renderQrInto: (el: HTMLElement) => { el.innerHTML = '<svg></svg>'; },
         copySensitiveText: async (text: string, current: () => boolean) => { if (text && current()) copied.push(text); },
         saveQrImage: (text: string) => { if (text) saved.push(text); },
-        alert: vi.fn(), confirm: () => true, showToast: vi.fn()
+        alert: vi.fn(), confirm: () => true, showToast: vi.fn(), openModalHelper: vi.fn(), closeModal: vi.fn()
     };
     runInNewContext(code, ctx);
     return { ctx, session, element, copied, saved };

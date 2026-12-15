@@ -84,7 +84,7 @@ const LOCAL_CLOCK_OK = {
         releaseCameraCaptures: 'ព្រំដែន `before` នៃការបោសឯកសារកាមេរ៉ាបណ្ដោះអាសន្ន JPEG_*.jpg របស់ APK — Java ប្រៀបនឹង `File.lastModified()` ដែលជានាឡិកាឧបករណ៍ដដែល (System.currentTimeMillis) ➜ ⛔ វា **ត្រូវតែ** ជា Date.now() មិនមែន getServerNow() (offset server ធ្វើឲ្យព្រំដែនរំកិល ហើយអាចលុបរូបដែលទើបថត) · ឯកសារដែលការអានកាមេរ៉ាកំពុងហោះ ➜ before = 0 · មិនសរសេរទៅ server · មិនប៉ះ retention ឬលុយ',
         notePalmSignPosition: 'ត្រាពេលទីតាំង GPS ចុងក្រោយក្នុងផ្ទាំង Sign — local សុទ្ធសាធ វាស់តាម `elapsedSince()` (`palmSignCurrentFix()` ៖ ចាស់ជាង ២ នាទី ឬថយក្រោយ ➜ Infinity ➜ មិនប្រើកូអរដោនេ ➜ រូបមានតែម៉ោង) · ម៉ោងលើរូបមកពី `getServerNow()` · មិនប៉ះ retention ឬលុយ',
         startPalmSignCamera: 'ត្រាការរមូរ · ការចាប់ផ្តើមប៉ះ · wheel ចុងក្រោយ ដើម្បីផ្អាកការអាន Barcode ផ្ទាល់របស់ផ្ទាំង Sign រហូតស្ងប់ `PALM_SIGN_SCROLL_PAUSE_MS` (A687 ៖ main thread ទំនេរឲ្យការរមូរ) — local សុទ្ធសាធ វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ អានបន្តភ្លាម) ➜ ⛔ វា **ត្រូវតែ** ជា Date.now() (ត្រា getServerNow() ➜ Infinity ➜ មិនផ្អាក) · មិនប៉ះ retention ឬលុយ',
-        noteShopDevice: 'ត្រាពេលការផ្ញើឧបករណ៍ហាង Supabase ធ្លាក់ (`note_my_device`) — គម្លាតសាកម្តងទៀត local ៥ នាទី (`SHOP_DEVICE_RETRY_MS`) វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សាកម្តងទៀត) · មិនសរសេរត្រាពេលទៅ server (ថ្ងៃ `last_seen` មកពី now() របស់ Postgres) · មិនប៉ះ retention ឬលុយ',
+        noteShopDevice: 'ត្រាពេលការផ្ញើឧបករណ៍ហាង Supabase ជោគជ័យ ឬធ្លាក់ (`note_my_device`) — គម្លាតសញ្ញាប្រើ local ៥ នាទី (`SHOP_DEVICE_HEARTBEAT_MS`) និងគម្លាតសាកម្តងទៀត local ៥ នាទី (`SHOP_DEVICE_RETRY_MS`) វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សាកម្តងទៀត) · មិនសរសេរត្រាពេលទៅ server (ថ្ងៃ `last_seen` មកពី now() របស់ Postgres) · មិនប៉ះ retention ឬលុយ',
         resyncPush: 'ត្រាពេលចុះឈ្មោះ Push/ផ្ញើកាលវិភាគចុងក្រោយ — ពិដានល្បឿន local (២៤ ម៉ោង · ១០ នាទី · ៦ ម៉ោង) វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ ចុះឈ្មោះ/ផ្ញើម្តងទៀត) · មិនប៉ះ retention ឬលុយ · ម៉ោងផុតកំណត់ដែលផ្ញើទៅ server មកពី `getServerNow()`',
         syncExpirySchedule: 'ត្រាពេលចុះឈ្មោះ Push/ផ្ញើកាលវិភាគចុងក្រោយ — ពិដានល្បឿន local (២៤ ម៉ោង · ១០ នាទី · ៦ ម៉ោង) វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ ចុះឈ្មោះ/ផ្ញើម្តងទៀត) · មិនប៉ះ retention ឬលុយ · ម៉ោងផុតកំណត់ដែលផ្ញើទៅ server មកពី `getServerNow()`',
         settlePushUnsubscribe: 'ត្រាពេល Server ឆ្លើយបដិសេធការបិទ Push (`offFailedAt`) — ពិដានសាកម្តងទៀត local (១៥ នាទី) វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សាកម្តងទៀត) · មិនប៉ះ retention ឬលុយ',
@@ -155,6 +155,8 @@ const LOCAL_CLOCK_OK = {
         retryFirebaseSdkNow: 'ពិដានល្បឿននៃការផ្ទុក SDK ឡើងវិញ — local',
         reloadForFirebaseSdk: 'គម្លាតអប្បបរមារវាងការផ្ទុកទំព័រឡើងវិញ — local សុទ្ធសាធ (server មិនស្គាល់វា ហើយវាមិនប៉ះ retention/revenue សោះ)',
         runBiometricUnlock: 'ការជាប់សោ PIN ដដែល (ការប្រៀបធៀបថ្ងៃឈប់ ៖ ថយក្រោយ ➜ lockout យូរជាង = ទិសសុវត្ថិភាព)',
+        sbApplyDeviceRead: 'ត្រាពេលអានឧបករណ៍ហាងចុងក្រោយ (វាស់តាម `elapsedSince()` សម្រាប់ចន្លោះអាន ១ នាទី) និង offset ម៉ោង Postgres (`zoe_now` ដក ម៉ោងឧបករណ៍ពេលទទួល) — សម្រាប់ចំណុច 🟢 ប៉ុណ្ណោះ · មិនសរសេរ server · មិនប៉ះ retention ឬលុយ',
+        sbActivityNow: 'ម៉ោង Postgres ប៉ាន់ = ម៉ោងឧបករណ៍ + offset ពី `zoe_now` (ធ្វើឲ្យស្រស់រាល់នាទី) ➜ អាយុ `last_seen` មិនពឹងម៉ោងកុំព្យូទ័រ Admin · សម្រាប់បង្ហាញប៉ុណ្ណោះ',
     },
     'ZoeW/license-verify.js': {
         getServerNow: 'និយមន័យរបស់នាឡិកា server ខ្លួនឯង',

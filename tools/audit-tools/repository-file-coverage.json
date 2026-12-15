@@ -2776,6 +2776,9 @@
     "tools/audit-tools/zoew/tests/ios-synthetic-click-focus.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/ios-tabbar-track-render.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/item-level-rows-gone.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -5865,6 +5868,9 @@
       "policy": "supabase-db"
     },
     "supabase/migrations/20261214070000_zoe_rules_hash_once.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261215100000_zoe_device_heartbeat.sql": {
       "policy": "supabase-db"
     },
     "tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts": {

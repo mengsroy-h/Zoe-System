@@ -60,230 +60,136 @@
         </div>
     </div>
     <div class="nav-right-actions">
-        <button class="security-btn" data-act="openConfigFlow">⚙️ Config</button>
+        <button class="security-btn" id="navSettingsBtn" data-act="openKgSettings" aria-label="ការកំណត់">⚙️</button>
         <button class="security-btn" id="navAuthBtn" data-act="navAuthFlow">🔑 ចូល</button>
     </div>
 </header>
 
-<div class="app-container hidden kg-tab-create" id="appContainer">
+<div class="app-container hidden kg-tab-home" id="appContainer">
 
-    <div class="kg-status" id="kgStatus" role="status" aria-live="polite">
+    <nav class="kg-tabbar" id="kgTabBar" aria-label="ផ្ទាំង">
+        <button type="button" class="kg-tab active" data-tab="home" data-act="switchKgTab" data-args='["home"]'><span class="tab-ico">🏠</span><span>ដើម</span></button>
+        <button type="button" class="kg-tab" data-tab="shop" data-act="switchKgTab" data-args='["shop"]'><span class="tab-ico">🏪</span><span>ហាង</span></button>
+        <button type="button" class="kg-tab" data-tab="key" data-act="switchKgTab" data-args='["key"]'><span class="tab-ico">🔑</span><span>Key</span></button>
+        <button type="button" class="kg-tab" data-tab="link" data-act="switchKgTab" data-args='["link"]'><span class="tab-ico">🔗</span><span>Link</span></button>
+        <button type="button" class="kg-tab" data-tab="notice" data-act="switchKgTab" data-args='["notice"]'><span class="tab-ico">🔔</span><span>ដំណឹង</span></button>
+        <button type="button" class="kg-tab kg-tab-side" data-tab="settings" data-act="switchKgTab" data-args='["settings"]'><span class="tab-ico">⚙️</span><span>ការកំណត់</span></button>
+    </nav>
+
+    <main class="kg-main" id="kgMain">
+
+    <div class="kg-status" id="kgStatus" data-tab="home" role="status" aria-live="polite">
         <span class="kg-chip" id="kgChipLogin">🔐 មិនទាន់ចូល</span>
-        <span class="kg-chip" id="kgChipKey">🔑 Signing Key មិនទាន់ Load</span>
         <span class="kg-chip" id="kgChipShop">🏪 Supabase មិនទាន់ចូល</span>
+        <span class="kg-chip" id="kgChipKey">🔑 Signing Key មិនទាន់ Load</span>
         <button type="button" class="kg-next" id="kgNextBtn" data-act="goToKgNext">➡️ ជំហានបន្ទាប់ ៖ ចូលប្រព័ន្ធ</button>
     </div>
 
-    <div class="app-card card-wide" data-tab="create">
-        <div class="card-header">
-            <div class="card-title">១ · 🔑 Signing Key</div>
-            <span class="badge badge-revoked" id="signingKeyStatusBadge">មិនទាន់ Load</span>
-        </div>
-        <div class="card-subtitle mb-10">
-            Private Key មិនត្រូវបានរក្សាទុកនៅឯណាឡើយ ជាលំនាំដើម (មិនមែន localStorage មិនមែន Firebase) — វានៅតែក្នុងសតិ browser
-            រហូតដល់អ្នកបិទទំព័រ ឬ Refresh។ សូមរក្សា Private Key របស់អ្នកឲ្យបានសុវត្ថិភាព (ឧ. Password Manager)។
-            ចង់ចៀសវាង Paste ម្តងទៀតរាល់ពេល Reload/Multitasking? ជ្រើសរើសខាងក្រោម (ត្រូវការ PIN ដើម្បីការពារ)។
-        </div>
-
-        <form id="signingKeyForm" data-act="loadSigningKey" data-evt="1" data-on="submit">
-            <input type="text" id="signingKeyUsername" class="hidden" name="username" autocomplete="username" value="ZoeKeyGen Signing Key" readonly tabindex="-1" aria-hidden="true">
-            <label for="privateKeyInput">បិទភ្ជាប់ Private Key (JWK JSON) ឬបំពេញពី Password Manager</label>
-            <input type="password" id="privateKeyInput" name="password" autocomplete="current-password" spellcheck="false" autocapitalize="none" placeholder='{"kty":"EC","crv":"P-256","d":"...","x":"...","y":"..."}'>
-            <label class="check-row">
-                <input type="checkbox" id="rememberSigningKeyCheckbox" class="check-box">
-                🔒 ចងចាំ Key នេះសម្រាប់ Session នេះ (ត្រូវការ PIN ពេល Reload)
-            </label>
-            <div class="btn-row mb-8">
-                <button type="submit" class="btn-primary" id="loadSigningKeyBtn">📥 Load Key</button>
-            </div>
-        </form>
-        <div class="btn-row mb-8">
-            <button type="button" class="btn-secondary" data-act="clearSigningKey">🗑️ សម្អាត</button>
-        </div>
-
-        <details>
-            <summary class="details-summary">មិនទាន់មាន Signing Key? បង្កើត Keypair ថ្មី</summary>
-            <div class="mt-10">
-                <div class="danger-box">
-                    ការបង្កើត Keypair ថ្មីនឹងធ្វើឲ្យ Key ចាស់ៗទាំងអស់ (ដែល Verify ដោយ Public Key ចាស់) ប្រើលែងកើតទៀត លុះត្រាតែ
-                    អ្នកយក Public Key ថ្មីទៅដាក់ជំនួសក្នុងឯកសារ <code>license-verify.js</code> របស់ ZoeW និង ZoeKeyGen ទាំងពីរ រួច Deploy ឡើងវិញ។
-                </div>
-                <button class="btn-secondary w-full" data-act="generateNewKeypair">🆕 បង្កើត Keypair ថ្មី</button>
-            </div>
-        </details>
+    <div class="kg-home-grid" data-tab="home">
+        <button type="button" class="kg-tile kg-tile-primary" data-act="kgStartNewShop"><span class="kg-tile-ico">➕</span><span class="kg-tile-text"><b>បង្កើតហាងថ្មី</b><span>ឈ្មោះ · សាខា ➜ កូដអញ្ជើញ + QR ➜ ភ្ជាប់ ZTO</span></span><span class="kg-tile-go">›</span></button>
+        <button type="button" class="kg-tile" data-act="switchKgTab" data-args='["shop"]'><span class="kg-tile-ico">🏪</span><span class="kg-tile-text"><b>ហាង Supabase</b><span id="kgHomeShopText">ចូល Supabase ដើម្បីមើលហាង</span><span class="kg-live-text hidden" data-live="on" id="kgHomeLiveText"></span></span></button>
+        <button type="button" class="kg-tile" data-act="switchKgTab" data-args='["key"]'><span class="kg-tile-ico">🔑</span><span class="kg-tile-text"><b>Key Firebase</b><span id="kgHomeKeyText">កំពុងផ្ទុក...</span></span></button>
     </div>
 
-    <div class="app-card" data-tab="create">
+    <div class="app-card hidden" data-tab="home" id="kgLiveCard">
         <div class="card-header">
-            <div class="card-title">២ · ✨ បង្កើត Key ថ្មី</div>
+            <div class="card-title"><span class="kg-live" data-live="on" aria-hidden="true"></span>កំពុងប្រើឥឡូវ</div>
         </div>
-
-        <div class="form-grid">
-            <div>
-                <label for="genDaysInput">សុពលភាព (ថ្ងៃ)</label>
-                <input type="number" id="genDaysInput" value="30" min="1" step="1">
-            </div>
-            <div>
-                <label for="genDevicesInput">ចំនួនឧបករណ៍ (១–៥)</label>
-                <input type="number" id="genDevicesInput" value="1" min="1" max="5" step="1">
-            </div>
-            <div>
-                <label for="genNoteInput">កំណត់ចំណាំ (ជម្រើស — ឧ. ឈ្មោះបុគ្គលិក/ឧបករណ៍)</label>
-                <input type="text" id="genNoteInput" placeholder="ឧ. ម៉ាស៊ីនស្កេនកន្លែងទី ១">
-            </div>
-        </div>
-        <p>Key សុវត្ថិភាពត្រូវការអនុម័តសំណើពីឧបករណ៍ផ្ទាល់ មុនប្រើប្រាស់។</p>
-        <button class="btn-primary w-full" id="genGenerateBtn" data-act="generateLicenseKey">🔐 Generate Key</button>
-
-        <div id="genResultBox" class="hidden mt-12">
-            <label>Key ដែលបានបង្កើត (ចម្លងផ្ញើឲ្យអ្នកប្រើប្រាស់)</label>
-            <div class="key-output" id="genResultKey"></div>
-            <button class="btn-secondary w-full" data-act="copyGeneratedKey">📋 ចម្លង Key</button>
-        </div>
+        <div class="kg-attn-list" id="kgLiveList"></div>
     </div>
 
-    <div class="app-card" data-tab="create">
+    <div class="app-card" data-tab="home">
         <div class="card-header">
-            <div class="card-title">🔒 វគ្គ និងសុវត្ថិភាព</div>
+            <div class="card-title">⚠️ ត្រូវយកចិត្តទុកដាក់</div>
         </div>
-        <ul class="kg-session-list">
-            <li><span>អ្នកប្រើ</span><b id="kgSessionUser">—</b></li>
-            <li><span>Signing Key</span><b id="kgSessionKey">មិនទាន់ Load</b></li>
-            <li><span>Supabase Admin</span><b id="kgSessionShop">មិនទាន់ចូល</b></li>
-        </ul>
-        <div class="card-subtitle mb-10" id="kgSessionNote"></div>
-        <div class="btn-row">
-            <button type="button" class="btn-secondary" data-act="lockKeygenSession">🔒 ចាក់សោវគ្គឥឡូវ</button>
-            <button type="button" class="btn-secondary" data-act="openConfigFlow">⚙️ Config · PIN · ក្រយៅដៃ</button>
-        </div>
+        <div class="kg-attn-list" id="kgAttentionList"><div class="kg-empty">មិនទាន់មានអ្វីត្រូវធ្វើ</div></div>
     </div>
 
-    <div class="app-card card-wide" data-tab="list">
+    <div class="app-card" data-tab="shop">
         <div class="card-header">
-            <div class="card-title">៣ · 📋 បញ្ជី Key ទាំងអស់</div>
-            <button class="btn-mini" data-act="refreshKeyList">🔄 Refresh</button>
-        </div>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>App</th>
-                        <th>ID</th>
-                        <th>ចំណាំ</th>
-                        <th>ផុតកំណត់</th>
-                        <th>ស្ថានភាព</th>
-                        <th>សកម្មភាព</th>
-                    </tr>
-                </thead>
-                <tbody id="keyListBody">
-                    <tr class="empty-row"><td colspan="6">កំពុងផ្ទុក...</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="app-card card-wide" data-tab="shop">
-        <div class="card-header">
-            <div class="card-title">៤ · 🏪 ហាង Supabase (Project តែមួយ)</div>
+            <div class="card-title">🏪 ហាង Supabase</div>
             <button class="btn-mini" data-act="sbAdminRefresh">🔄 Refresh</button>
         </div>
-        <div class="card-subtitle mb-8">
-            បង្កើតហាងថ្មី (ឈ្មោះ · លេខសាខា ZTO · សុពលភាព) រួចផ្ញើ <b>Setup Link ដែលមានកូដអញ្ជើញ</b> ឲ្យម្ចាស់ហាង ៖ គាត់បើក Link ➜ ចុះឈ្មោះដោយខ្លួនឯង
-            ➜ គណនីចងនឹងហាង និងសាខាដោយស្វ័យប្រវត្តិ។ ចូលដោយគណនី Admin របស់ Supabase
-            (តារាង <code>platform_admins</code>)។ ⛔ ប្រើតែ <b>Publishable key</b> — ហាមដាក់ Secret key ទីនេះ។
-        </div>
         <form id="sbAdminForm" data-act="sbAdminLogin" data-evt="1" data-on="submit">
+        <div class="card-subtitle mb-8">
+        ចូលដោយគណនី Admin របស់ Supabase (តារាង <code>platform_admins</code>) ដើម្បីបង្កើត និងគ្រប់គ្រងហាង។ ⛔ ប្រើតែ <b>Publishable key</b> — ហាមដាក់ Secret key ទីនេះ។
+        </div>
         <div class="form-grid">
-            <div class="col-half">
-                <label for="sbAdminUrlInput">Supabase URL</label>
-                <input type="text" id="sbAdminUrlInput" placeholder="https://xxxx.supabase.co" autocomplete="off" spellcheck="false">
-            </div>
-            <div class="col-half">
-                <label for="sbAdminKeyInput">Publishable key</label>
-                <input type="text" id="sbAdminKeyInput" placeholder="sb_publishable_..." autocomplete="off" spellcheck="false">
-            </div>
-            <div class="col-half">
-                <label for="sbAdminEmailInput">អ៊ីមែល Admin (Supabase)</label>
-                <input type="email" id="sbAdminEmailInput" name="username" autocomplete="username">
-            </div>
-            <div class="col-half">
-                <label for="sbAdminPasswordInput">ពាក្យសម្ងាត់ Admin</label>
-                <input type="password" id="sbAdminPasswordInput" name="password" autocomplete="current-password">
-            </div>
+        <div class="col-half">
+        <label for="sbAdminUrlInput">Supabase URL</label>
+        <input type="text" id="sbAdminUrlInput" placeholder="https://xxxx.supabase.co" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="col-half">
+        <label for="sbAdminKeyInput">Publishable key</label>
+        <input type="text" id="sbAdminKeyInput" placeholder="sb_publishable_..." autocomplete="off" spellcheck="false">
+        </div>
+        <div class="col-half">
+        <label for="sbAdminEmailInput">អ៊ីមែល Admin (Supabase)</label>
+        <input type="email" id="sbAdminEmailInput" name="username" autocomplete="username">
+        </div>
+        <div class="col-half">
+        <label for="sbAdminPasswordInput">ពាក្យសម្ងាត់ Admin</label>
+        <input type="password" id="sbAdminPasswordInput" name="password" autocomplete="current-password">
+        </div>
         </div>
         <div class="btn-row">
-            <button type="submit" class="btn-primary" id="sbAdminLoginBtn">🔐 ចូល Supabase ជា Admin</button>
+        <button type="submit" class="btn-primary" id="sbAdminLoginBtn">🔐 ចូល Supabase ជា Admin</button>
         </div>
         </form>
-        <div class="btn-row">
-            <button type="button" class="btn-secondary hidden" id="sbAdminLogoutBtn" data-act="sbAdminLogout">🚪 ចាកចេញ Supabase</button>
-        </div>
         <div id="sbAdminPanel" class="hidden">
-            <label>➕ ហាងថ្មី</label>
-            <div class="form-grid">
-                <div class="col-half">
-                    <label for="sbTenantNameInput">ឈ្មោះហាង</label>
-                    <input type="text" id="sbTenantNameInput" maxlength="120" placeholder="ឧ. ហាង សុខា">
-                </div>
-                <div class="col-half">
-                    <label for="sbTenantBranchInput">លេខសាខា ZTO</label>
-                    <input type="text" id="sbTenantBranchInput" maxlength="32" inputmode="numeric" placeholder="ឧ. 881859">
-                </div>
-                <div class="col-half">
-                    <label for="sbTenantDaysInput">សុពលភាព (ថ្ងៃ)</label>
-                    <input type="number" id="sbTenantDaysInput" min="1" max="3650" value="30">
-                </div>
-                <div class="col-half">
-                    <label for="sbTenantRestoreModeSelect">🔄 ការស្តារ (របៀប ZTO របស់ហាង)</label>
-                    <select id="sbTenantRestoreModeSelect">
-                        <option value="">— ជ្រើស —</option>
-                        <option value="palm">ZTO Palm</option>
-                        <option value="cookie">ZTO Cookie</option>
-                        <option value="local">Sheet / គ្មាន ZTO</option>
-                    </select>
-                </div>
+            <div class="kg-line">
+                <span class="kg-line-dot"></span>
+                <span class="kg-line-text" id="sbAdminLineText">Supabase Admin ចូលរួច</span>
+                <button type="button" class="btn-mini hidden" id="sbAdminLogoutBtn" data-act="sbAdminLogout">🚪 ចាកចេញ</button>
             </div>
-            <button class="btn-primary" id="sbCreateTenantBtn" data-act="sbCreateTenant">➕ បង្កើតហាង + កូដអញ្ជើញម្ចាស់ហាង</button>
-            <div id="sbInviteResultBox" class="hidden">
-                <label id="sbInviteResultLabel">កូដអញ្ជើញ (បង្ហាញតែម្តង)</label>
-                <div class="key-output" id="sbInviteCodeText"></div>
-                <div class="key-output sb-link-output" id="sbInviteLinkText"></div>
+            <button type="button" class="btn-primary w-full kg-big-btn" id="sbNewShopBtn" data-act="kgToggleNewShop">➕ បង្កើតហាងថ្មី</button>
+            <div id="sbNewShopBox" class="kg-subcard hidden">
+                <ol class="kg-steps">
+                    <li class="cur">ព័ត៌មាន</li>
+                    <li>កូដអញ្ជើញ · Link · QR</li>
+                    <li>ភ្ជាប់ ZTO (ជម្រើស)</li>
+                </ol>
+                <div class="form-grid">
+                    <div class="col-half">
+                        <label for="sbTenantNameInput">ឈ្មោះហាង</label>
+                        <input type="text" id="sbTenantNameInput" maxlength="120" placeholder="ឧ. ហាង សុខា">
+                    </div>
+                    <div class="col-half">
+                        <label for="sbTenantBranchInput">លេខសាខា ZTO</label>
+                        <input type="text" id="sbTenantBranchInput" maxlength="32" inputmode="numeric" placeholder="ឧ. 881859">
+                    </div>
+                    <div class="col-half">
+                        <label for="sbTenantDaysInput">សុពលភាព (ថ្ងៃ)</label>
+                        <input type="number" id="sbTenantDaysInput" min="1" max="3650" value="30">
+                    </div>
+                    <div class="col-half">
+                        <label for="sbTenantRestoreModeSelect">🔄 ការស្តារ (របៀប ZTO របស់ហាង)</label>
+                        <select id="sbTenantRestoreModeSelect">
+                            <option value="">— ជ្រើស —</option>
+                            <option value="palm">ZTO Palm</option>
+                            <option value="cookie">ZTO Cookie</option>
+                            <option value="local">Sheet / គ្មាន ZTO</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="btn-row">
-                    <button class="btn-secondary" data-act="copySbInviteLink">📋 ចម្លង Setup Link</button>
-                    <button class="btn-secondary" data-act="copySbInviteCode">📋 ចម្លងកូដ</button>
+                    <button class="btn-primary" id="sbCreateTenantBtn" data-act="sbCreateTenant">➕ បង្កើតហាង + កូដអញ្ជើញម្ចាស់ហាង</button>
+                    <button type="button" class="btn-secondary" data-act="kgToggleNewShop">បោះបង់</button>
                 </div>
-                <div id="sbInviteQrContainer" class="sb-qr qr-box"></div>
-                <button type="button" id="sbInviteQrSaveBtn" class="btn-secondary qr-save-btn hidden" data-act="saveSbInviteQr">💾 រក្សាទុក QR (រូបភាព)</button>
-                <fieldset class="fieldset-box mt-12" id="sbInviteZtoBox">
-                    <legend>➕ ភ្ជាប់ ZTO ក្នុង Link ដដែល (ជម្រើស)</legend>
-                    <div class="card-subtitle">Link តែមួយ ៖ ហាង + កូដអញ្ជើញ + ZTO ➜ អតិថិជនបើក Link វាយកូដ ១៦ តួ ១ ដង ហើយចុះឈ្មោះ ➜ មិនបាច់ចម្លងសោដោយដៃ។</div>
-                    <label for="sbInviteZtoModeSelect">របៀប ZTO របស់ហាង</label>
-                    <select id="sbInviteZtoModeSelect">
-                        <option value="palm">ZTO Palm (អតិថិជន Login គណនី ZTO ក្នុង App)</option>
-                        <option value="cookie">ZTO Cookie (ប្រើបានភ្លាម)</option>
-                    </select>
-                    <label for="sbInviteZtoKeyInput">សោភ្ជាប់ ZoeW (ZTO_PROXY_KEYS របស់ហាងនេះក្នុង Netlify)</label>
-                    <input type="password" id="sbInviteZtoKeyInput" autocomplete="off" spellcheck="false" maxlength="512">
-                    <button type="button" class="btn-primary w-full" id="sbInviteZtoBtn" data-act="sbInviteAddZto">🔗 បង្កើត Link រួម (ហាង + ZTO)</button>
-                    <p id="sbInviteZtoCodeText" role="status" aria-live="polite"></p>
-                </fieldset>
             </div>
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ហាង</th>
-                            <th>សាខា</th>
-                            <th>គណនី</th>
-                            <th>ផុតកំណត់</th>
-                            <th>ស្ថានភាព</th>
-                            <th>ការស្តារ</th>
-                            <th>សកម្មភាព</th>
-                        </tr>
-                    </thead>
-                    <tbody id="sbTenantListBody"></tbody>
-                </table>
+            <div class="kg-search-row">
+                <input type="search" id="sbTenantSearchInput" class="kg-search" placeholder="🔎 ស្វែងរកឈ្មោះហាង · លេខសាខា · គណនី" autocomplete="off" spellcheck="false" data-act="renderSbTenantList" data-on="input">
+                <div class="kg-chips" id="sbTenantFilterBar">
+                    <button type="button" class="kg-filter on" data-filter="all" data-act="setSbTenantFilter" data-args='["all"]'>ទាំងអស់ <span id="sbFilterCountAll">0</span></button>
+                    <button type="button" class="kg-filter kg-filter-live" data-filter="live" data-act="setSbTenantFilter" data-args='["live"]'>កំពុងប្រើ <span id="sbFilterCountLive">0</span></button>
+                    <button type="button" class="kg-filter" data-filter="active" data-act="setSbTenantFilter" data-args='["active"]'>សកម្ម <span id="sbFilterCountActive">0</span></button>
+                    <button type="button" class="kg-filter" data-filter="soon" data-act="setSbTenantFilter" data-args='["soon"]'>ជិតផុត <span id="sbFilterCountSoon">0</span></button>
+                    <button type="button" class="kg-filter" data-filter="off" data-act="setSbTenantFilter" data-args='["off"]'>ផុត · បិទ <span id="sbFilterCountOff">0</span></button>
+                </div>
             </div>
+            <div class="kg-live-legend" id="sbLiveLegend"></div>
+            <div class="kg-list" id="sbTenantListBody"></div>
+            <div class="kg-subcard" id="sbResetCard">
             <label for="sbResetUsernameInput">🔑 អតិថិជនភ្លេចពាក្យសម្ងាត់ — ឈ្មោះគណនី</label>
             <div class="btn-row">
                 <input type="text" id="sbResetUsernameInput" maxlength="32" placeholder="ឧ. sokha" autocomplete="off" spellcheck="false">
@@ -293,22 +199,95 @@
                 <div class="key-output" id="sbResetCodeText"></div>
                 <button class="btn-secondary" data-act="copySbResetCode">📋 ចម្លងកូដ</button>
             </div>
+            </div>
         </div>
     </div>
 
-    <div class="app-card card-wide" data-tab="link">
+    <div class="app-card" data-tab="key">
         <div class="card-header">
-            <div class="card-title">៥ · 🔗 បង្កើត Setup Link</div>
+            <div class="card-title">🔑 Signing Key</div>
+            <span class="badge badge-revoked" id="signingKeyStatusBadge">មិនទាន់ Load</span>
+        </div>
+        <div class="card-subtitle mb-10" id="signingKeyHelp">
+            ត្រូវការពេលបង្កើត ឬគ្រប់គ្រង Key Firebase ប៉ុណ្ណោះ។ Private Key នៅតែក្នុងសតិ browser (មិនរក្សាទុកក្នុង localStorage ឬ Firebase) ហើយដកចេញក្រោយមិនប្រើ ១៥ នាទី។
+            ចង់ចៀសវាង Paste ម្តងទៀតពេល Reload? ធីក «ចងចាំ» (ត្រូវការ PIN)។
+        </div>
+        <form id="signingKeyForm" data-act="loadSigningKey" data-evt="1" data-on="submit">
+        <input type="text" id="signingKeyUsername" class="hidden" name="username" autocomplete="username" value="ZoeKeyGen Signing Key" readonly tabindex="-1" aria-hidden="true">
+        <label for="privateKeyInput">បិទភ្ជាប់ Private Key (JWK JSON) ឬបំពេញពី Password Manager</label>
+        <input type="password" id="privateKeyInput" name="password" autocomplete="current-password" spellcheck="false" autocapitalize="none" placeholder='{"kty":"EC","crv":"P-256","d":"...","x":"...","y":"..."}'>
+        <label class="check-row">
+        <input type="checkbox" id="rememberSigningKeyCheckbox" class="check-box">
+        🔒 ចងចាំ Key នេះសម្រាប់ Session នេះ (ត្រូវការ PIN ពេល Reload)
+        </label>
+        <div class="btn-row mb-8">
+        <button type="submit" class="btn-primary" id="loadSigningKeyBtn">📥 Load Key</button>
+        </div>
+        </form>
+        <div class="btn-row">
+            <button type="button" class="btn-secondary" data-act="clearSigningKey">🗑️ សម្អាត Signing Key</button>
+        </div>
+    </div>
+
+    <div class="app-card" data-tab="key">
+        <div class="card-header">
+            <div class="card-title">✨ បង្កើត Key ថ្មី</div>
+        </div>
+        <div class="form-grid">
+        <div>
+        <label for="genDaysInput">សុពលភាព (ថ្ងៃ)</label>
+        <input type="number" id="genDaysInput" value="30" min="1" step="1">
+        </div>
+        <div>
+        <label for="genDevicesInput">ចំនួនឧបករណ៍ (១–៥)</label>
+        <input type="number" id="genDevicesInput" value="1" min="1" max="5" step="1">
+        </div>
+        <div>
+        <label for="genNoteInput">កំណត់ចំណាំ (ជម្រើស — ឧ. ឈ្មោះបុគ្គលិក/ឧបករណ៍)</label>
+        <input type="text" id="genNoteInput" placeholder="ឧ. ម៉ាស៊ីនស្កេនកន្លែងទី ១">
+        </div>
+        </div>
+        <p>Key សុវត្ថិភាពត្រូវការអនុម័តសំណើពីឧបករណ៍ផ្ទាល់ មុនប្រើប្រាស់។</p>
+        <button class="btn-primary w-full" id="genGenerateBtn" data-act="generateLicenseKey">🔐 Generate Key</button>
+
+        <div id="genResultBox" class="hidden mt-12">
+        <label>Key ដែលបានបង្កើត (ចម្លងផ្ញើឲ្យអ្នកប្រើប្រាស់)</label>
+        <div class="key-output" id="genResultKey"></div>
+        <button class="btn-secondary w-full" data-act="copyGeneratedKey">📋 ចម្លង Key</button>
+        </div>
+    </div>
+
+    <div class="app-card" data-tab="key">
+        <div class="card-header">
+            <div class="card-title">📋 Key ទាំងអស់</div>
+            <button class="btn-mini" data-act="refreshKeyList">🔄 Refresh</button>
+        </div>
+        <div class="kg-search-row">
+            <input type="search" id="keySearchInput" class="kg-search" placeholder="🔎 ស្វែងរកចំណាំ · ID" autocomplete="off" spellcheck="false" data-act="renderKeyList" data-on="input">
+            <div class="kg-chips" id="keyFilterBar">
+                <button type="button" class="kg-filter on" data-filter="all" data-act="setKeyFilter" data-args='["all"]'>ទាំងអស់ <span id="keyFilterCountAll">0</span></button>
+                <button type="button" class="kg-filter" data-filter="active" data-act="setKeyFilter" data-args='["active"]'>សកម្ម <span id="keyFilterCountActive">0</span></button>
+                <button type="button" class="kg-filter" data-filter="soon" data-act="setKeyFilter" data-args='["soon"]'>ជិតផុត <span id="keyFilterCountSoon">0</span></button>
+                <button type="button" class="kg-filter" data-filter="off" data-act="setKeyFilter" data-args='["off"]'>ផុត · បិទ <span id="keyFilterCountOff">0</span></button>
+            </div>
+        </div>
+        <div class="kg-list" id="keyListBody">
+            <div class="kg-empty">កំពុងផ្ទុក...</div>
+        </div>
+    </div>
+
+    <div class="app-card" data-tab="link">
+        <div class="card-header">
+            <div class="card-title">🔗 បង្កើត Setup Link</div>
         </div>
         <div class="card-subtitle mb-10">
-            បង្កើត Link មួយសម្រាប់ភ្ជាប់ Config Firebase/Supabase និង API ស្វែងរកអតិថិជនលើឧបករណ៍អតិថិជន — បើក Link នេះម្តងលើឧបករណ៍គោលដៅ
-            (App នឹងសួរបញ្ជាក់មុននឹងកំណត់) ជំនួសការ Paste Config JSON ដោយដៃរាល់ឧបករណ៍។ Config Firebase មិនមែនជាព័ត៌មានសម្ងាត់ទេ
-            (សុវត្ថិភាពពិតប្រាកដស្ថិតនៅ Server-side Rules) ប៉ុន្តែសូមចម្លងផ្ញើ Link នេះទៅឧបករណ៍គោលដៅផ្ទាល់ (ឧ. តាម Telegram) មិនមែនផ្សព្វផ្សាយជាសាធារណៈ។
+            Link មួយភ្ជាប់ Config Firebase/Supabase និង API ស្វែងរកអតិថិជនលើឧបករណ៍អតិថិជន — បើក Link ម្តងលើឧបករណ៍គោលដៅ (App សួរបញ្ជាក់មុនកំណត់)
+            ជំនួសការ Paste Config JSON ដោយដៃ។ Config Firebase មិនមែនព័ត៌មានសម្ងាត់ទេ (សុវត្ថិភាពនៅ Server-side Rules) ប៉ុន្តែសូមផ្ញើ Link ទៅឧបករណ៍គោលដៅផ្ទាល់ (ឧ. Telegram) មិនមែនផ្សព្វផ្សាយជាសាធារណៈ។
         </div>
-
-        <label for="setupLinkUrlInput">Base URL របស់ ZoeW (ចងចាំដោយស្វ័យប្រវត្តិ)</label>
-        <input type="text" id="setupLinkUrlInput" placeholder="https://your-app.netlify.app">
-
+        <div class="kg-line kg-line-soft">
+            <span class="kg-line-text">🌐 Base URL ៖ <b id="setupLinkBaseShow">មិនទាន់កំណត់</b></span>
+            <button type="button" class="btn-mini" data-act="switchKgTab" data-args='["settings"]'>⚙️ កែ</button>
+        </div>
         <label for="setupLinkConfigInput">Config Firebase ឬ Supabase របស់ជំនួញនេះ — ទុកទទេសម្រាប់ Link ដែលមានតែ API</label>
         <textarea id="setupLinkConfigInput" placeholder='បិទភ្ជាប់អ្វីដែល copy ពី Firebase Console ទាំងស្រុងបានតែម្តង៖
 
@@ -329,7 +308,7 @@ const firebaseConfig = {
             <label class="check-line"><input type="checkbox" class="check-box" id="setupLookupIncludeCheckbox"> ដាក់ API ក្នុង Link/QR</label>
             <label for="setupLookupUrlInput">URL API ដែលមាន {barcode} — HTTPS ឬផ្លូវចាប់ផ្ដើម /</label>
             <input type="text" id="setupLookupUrlInput" autocomplete="off" spellcheck="false" placeholder="/.netlify/functions/zto-order-detail?barcode={barcode}">
-            <p>ផ្លូវចាប់ផ្ដើម / ប្រើ domain ពី Base URL របស់ ZoeW ខាងលើ។ URL HTTPS ពេញប្រើ domain របស់វា។</p>
+            <p>ផ្លូវចាប់ផ្ដើម / ប្រើ domain ពី Base URL របស់ ZoeW (⚙️ ការកំណត់)។ URL HTTPS ពេញប្រើ domain របស់វា។</p>
             <label for="setupLookupHeaderInput">ឈ្មោះ Header (ឧ. X-Zoe-Proxy-Key)</label>
             <input type="text" id="setupLookupHeaderInput" autocomplete="off" spellcheck="false">
             <label for="setupLookupSecretInput">កូនសោ Header សម្ងាត់</label>
@@ -354,9 +333,9 @@ const firebaseConfig = {
         </div>
     </div>
 
-    <div class="app-card card-wide" data-tab="notice">
+    <div class="app-card" data-tab="notice">
         <div class="card-header">
-            <div class="card-title">៦ · 🔔 ផ្ញើដំណឹងទៅ ZoeW</div>
+            <div class="card-title">🔔 ផ្ញើដំណឹងទៅ ZoeW</div>
             <button class="btn-mini" data-act="refreshNoticeList">🔄 Refresh</button>
         </div>
         <div class="card-subtitle mb-8">
@@ -385,13 +364,48 @@ const firebaseConfig = {
         </ul>
     </div>
 
-    <nav class="kg-tabbar" id="kgTabBar" aria-label="ផ្ទាំង">
-        <button type="button" class="kg-tab active" data-tab="create" data-act="switchKgTab" data-args='["create"]'><span class="tab-ico">✨</span><span>បង្កើត</span></button>
-        <button type="button" class="kg-tab" data-tab="list" data-act="switchKgTab" data-args='["list"]'><span class="tab-ico">📋</span><span>បញ្ជី</span></button>
-        <button type="button" class="kg-tab" data-tab="shop" data-act="switchKgTab" data-args='["shop"]'><span class="tab-ico">🏪</span><span>ហាង</span></button>
-        <button type="button" class="kg-tab" data-tab="link" data-act="switchKgTab" data-args='["link"]'><span class="tab-ico">🔗</span><span>Link</span></button>
-        <button type="button" class="kg-tab" data-tab="notice" data-act="switchKgTab" data-args='["notice"]'><span class="tab-ico">🔔</span><span>ដំណឹង</span></button>
-    </nav>
+    <div class="app-card" data-tab="settings">
+        <div class="card-header">
+            <div class="card-title">🌐 Base URL របស់ ZoeW</div>
+        </div>
+        <label for="setupLinkUrlInput">Base URL (ឧ. https://zoew.netlify.app)</label>
+        <input type="text" id="setupLinkUrlInput" placeholder="https://your-app.netlify.app" autocomplete="off" spellcheck="false" data-act="saveSetupLinkBaseUrl" data-on="change">
+        <div class="card-subtitle">ប្រើរួមដោយ Link អញ្ជើញហាង និង Setup Link — កំណត់ម្តង ហើយរក្សាទុកដោយស្វ័យប្រវត្តិ។</div>
+    </div>
+
+    <div class="app-card" data-tab="settings">
+        <div class="card-header">
+            <div class="card-title">🔒 វគ្គ និងសុវត្ថិភាព</div>
+        </div>
+        <ul class="kg-session-list">
+            <li><span>អ្នកប្រើ</span><b id="kgSessionUser">—</b></li>
+            <li><span>Signing Key</span><b id="kgSessionKey">មិនទាន់ Load</b></li>
+            <li><span>Supabase Admin</span><b id="kgSessionShop">មិនទាន់ចូល</b></li>
+        </ul>
+        <div class="card-subtitle mb-10" id="kgSessionNote"></div>
+        <div class="btn-row">
+            <button type="button" class="btn-secondary" data-act="lockKeygenSession">🔒 ចាក់សោវគ្គឥឡូវ</button>
+            <button type="button" class="btn-secondary" data-act="openConfigFlow">⚙️ Config License · PIN · ក្រយៅដៃ</button>
+        </div>
+    </div>
+
+    <div class="app-card kg-danger-card" data-tab="settings">
+        <div class="card-header">
+            <div class="card-title">⚠️ តំបន់គ្រោះថ្នាក់</div>
+        </div>
+        <details>
+        <summary class="details-summary">មិនទាន់មាន Signing Key? បង្កើត Keypair ថ្មី</summary>
+        <div class="mt-10">
+        <div class="danger-box">
+        ការបង្កើត Keypair ថ្មីនឹងធ្វើឲ្យ Key ចាស់ៗទាំងអស់ (ដែល Verify ដោយ Public Key ចាស់) ប្រើលែងកើតទៀត លុះត្រាតែ
+        អ្នកយក Public Key ថ្មីទៅដាក់ជំនួសក្នុងឯកសារ <code>license-verify.js</code> របស់ ZoeW និង ZoeKeyGen ទាំងពីរ រួច Deploy ឡើងវិញ។
+        </div>
+        <button class="btn-secondary w-full" data-act="generateNewKeypair">🆕 បង្កើត Keypair ថ្មី</button>
+        </div>
+        </details>
+    </div>
+
+    </main>
 
 </div>
 
@@ -544,10 +558,80 @@ const firebaseConfig = {
         <h3>⏳ បន្ថែមសុពលភាព</h3>
         <p>បញ្ចូលចំនួនថ្ងៃបន្ថែម ៖ បូកលើថ្ងៃផុតកំណត់បច្ចុប្បន្ន (Key ដែលផុតកំណត់រួច ➜ គិតពីថ្ងៃនេះ)</p>
         <p class="modal-note-danger">ℹ️ ថ្ងៃផុតកំណត់ថ្មីរក្សាទុកលើ Server ៖ គ្រឿងដែល Activate រួចទទួលថ្ងៃថ្មីពេលពិនិត្យ Key បន្ទាប់ (ត្រូវការអ៊ីនធឺណិត) ហើយគ្រឿងថ្មី ឬគ្រឿងដែល Reset <strong>Activate Key នេះបានរហូតដល់ថ្ងៃថ្មី</strong> តាមចំនួនឧបករណ៍របស់ Key។</p>
-        <input type="number" id="extendDaysInput" value="30" min="1" step="1">
+        <div class="kg-quick">
+            <button type="button" class="kg-filter" data-act="setExtendDays" data-args='[30]'>+30</button>
+            <button type="button" class="kg-filter" data-act="setExtendDays" data-args='[90]'>+90</button>
+            <button type="button" class="kg-filter" data-act="setExtendDays" data-args='[180]'>+180</button>
+            <button type="button" class="kg-filter" data-act="setExtendDays" data-args='[365]'>+365</button>
+        </div>
+        <input type="number" id="extendDaysInput" value="30" min="1" step="1" data-act="refreshExtendPreview" data-on="input">
+        <div id="extendPreview" class="kg-preview hidden" role="status" aria-live="polite"></div>
         <div class="modal-btns">
             <button class="btn-confirm" data-act="confirmExtendKey">រក្សាទុក</button>
             <button class="btn-cancel" data-act="closeModal" data-args='["extendModal"]'>បោះបង់</button>
+        </div>
+    </div>
+</div>
+
+<div id="sbInviteModal" class="modal" data-nodismiss="true">
+    <div class="modal-content modal-w-460 kg-invite-panel">
+        <h3>🎟️ កូដអញ្ជើញ</h3>
+        <div id="sbInviteResultBox">
+        <ol class="kg-steps" id="sbInviteSteps">
+        <li class="done">ព័ត៌មាន</li>
+        <li class="cur">កូដអញ្ជើញ · Link · QR</li>
+        <li>ភ្ជាប់ ZTO (ជម្រើស)</li>
+        </ol>
+        <label id="sbInviteResultLabel">កូដអញ្ជើញ (បង្ហាញតែម្តង)</label>
+        <div class="key-output" id="sbInviteCodeText"></div>
+        <div class="key-output sb-link-output" id="sbInviteLinkText"></div>
+        <div class="btn-row">
+        <button class="btn-secondary" data-act="copySbInviteLink">📋 ចម្លង Setup Link</button>
+        <button class="btn-secondary" data-act="copySbInviteCode">📋 ចម្លងកូដ</button>
+        </div>
+        <div id="sbInviteQrContainer" class="sb-qr qr-box"></div>
+        <button type="button" id="sbInviteQrSaveBtn" class="btn-secondary qr-save-btn hidden" data-act="saveSbInviteQr">💾 រក្សាទុក QR (រូបភាព)</button>
+        <fieldset class="fieldset-box mt-12" id="sbInviteZtoBox">
+        <legend>➕ ភ្ជាប់ ZTO ក្នុង Link ដដែល (ជម្រើស)</legend>
+        <div class="card-subtitle">Link តែមួយ ៖ ហាង + កូដអញ្ជើញ + ZTO ➜ អតិថិជនបើក Link វាយកូដ ១៦ តួ ១ ដង ហើយចុះឈ្មោះ ➜ មិនបាច់ចម្លងសោដោយដៃ។</div>
+        <label for="sbInviteZtoModeSelect">របៀប ZTO របស់ហាង</label>
+        <select id="sbInviteZtoModeSelect">
+        <option value="palm">ZTO Palm (អតិថិជន Login គណនី ZTO ក្នុង App)</option>
+        <option value="cookie">ZTO Cookie (ប្រើបានភ្លាម)</option>
+        </select>
+        <label for="sbInviteZtoKeyInput">សោភ្ជាប់ ZoeW (ZTO_PROXY_KEYS របស់ហាងនេះក្នុង Netlify)</label>
+        <input type="password" id="sbInviteZtoKeyInput" autocomplete="off" spellcheck="false" maxlength="512">
+        <button type="button" class="btn-primary w-full" id="sbInviteZtoBtn" data-act="sbInviteAddZto">🔗 បង្កើត Link រួម (ហាង + ZTO)</button>
+        <p id="sbInviteZtoCodeText" role="status" aria-live="polite"></p>
+        </fieldset>
+        </div>
+        <div class="modal-btns mt-12">
+            <button class="btn-cancel" data-act="closeModal" data-args='["sbInviteModal"]'>✅ រួចរាល់</button>
+        </div>
+    </div>
+</div>
+
+<div id="kgAskModal" class="modal" data-close="cancelKgAsk">
+    <div class="modal-content modal-w-380 kg-ask-panel">
+        <h3 id="kgAskTitle"></h3>
+        <p id="kgAskText"></p>
+        <div id="kgAskDaysBox" class="hidden">
+            <div class="kg-quick" id="kgAskQuick">
+                <button type="button" class="kg-filter" data-act="setKgAskDays" data-args='[30]'>+30</button>
+                <button type="button" class="kg-filter" data-act="setKgAskDays" data-args='[90]'>+90</button>
+                <button type="button" class="kg-filter" data-act="setKgAskDays" data-args='[180]'>+180</button>
+                <button type="button" class="kg-filter" data-act="setKgAskDays" data-args='[365]'>+365</button>
+            </div>
+            <label for="kgAskDaysInput">ចំនួនថ្ងៃ</label>
+            <input type="number" id="kgAskDaysInput" min="1" step="1" inputmode="numeric" data-act="refreshKgAskPreview" data-on="input">
+        </div>
+        <div id="kgAskChoiceBox" class="kg-choices hidden"></div>
+        <div id="kgAskPreview" class="kg-preview hidden" role="status" aria-live="polite"></div>
+        <div class="modal-btns">
+            <div class="modal-btns-row">
+                <button type="button" class="btn-confirm" id="kgAskOkBtn" data-act="confirmKgAsk">យល់ព្រម</button>
+                <button type="button" class="btn-cancel" data-act="cancelKgAsk">បោះបង់</button>
+            </div>
         </div>
     </div>
 </div>

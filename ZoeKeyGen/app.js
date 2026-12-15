@@ -1860,7 +1860,8 @@ function showLoginModalWithPrefill() {
     keyListFilter = 'all';
     sbTenantFilter = 'all';
     ['keySearchInput', 'sbTenantSearchInput'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
-    ['kgAttentionList', 'kgHomeShopText', 'kgHomeKeyText'].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = ''; });
+    ['kgAttentionList', 'kgHomeShopText', 'kgHomeKeyText', 'kgLiveList', 'kgHomeLiveText', 'sbLiveLegend'].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = ''; });
+    ['kgLiveCard', 'kgHomeLiveText'].forEach((id) => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
     const newShopBox = document.getElementById('sbNewShopBox');
     if (newShopBox) newShopBox.classList.add('hidden');
     ['kgAskTitle', 'kgAskText', 'kgAskPreview', 'kgAskChoiceBox', 'kgAskOkBtn', 'extendPreview'].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = ''; });
@@ -4688,6 +4689,12 @@ const SB_ADMIN_CONFIG_KEY = 'zoekeygen_supabase_v1';
 const SB_ADMIN_TIMEOUT_MS = 15000;
 const SB_ADMIN_PAGE_ROWS = 500;
 const SB_ADMIN_LIST_MAX_PAGES = 200;
+const SB_DEVICES_PATH = '/rest/v1/member_devices?select=tenant_id,serial,user_id,model,platform,last_seen&order=tenant_id.asc,serial.asc';
+const SB_DEVICE_LIVE_MS = 10 * 60 * 1000;
+const SB_DEVICE_RECENT_MS = 24 * 60 * 60 * 1000;
+const SB_ACTIVITY_REFRESH_MS = 60 * 1000;
+const SB_ACTIVITY_STALE_MS = 50 * 1000;
+const SB_LIVE_LABELS = { on: 'កំពុងប្រើ', day: 'ប្រើក្នុង ២៤ ម៉ោង', off: 'មិនបានប្រើលើស ២៤ ម៉ោង', none: 'មិនទាន់មានឧបករណ៍', unknown: 'អានឧបករណ៍មិនបាន' };
 const SB_INVITE_VALID_HOURS = 168;
 const SB_RESET_VALID_HOURS = 24;
 const SB_TENANT_DAYS_MAX = 3650;
@@ -4723,6 +4730,11 @@ let sbTenantCache = [];
 let sbMemberCache = [];
 let sbDeviceCache = [];
 let sbDeviceReadFailed = false;
+let sbServerClockOffset = null;
+let sbActivityReadAt = 0;
+let sbActivityReadServerAt = 0;
+let sbActivityRefreshFailed = false;
+let sbActivityOwner = null;
 let sbMemberReadFailed = false;
 let sbTenantReadFailed = false;
 let sbPolicyCache = {};
@@ -4909,6 +4921,11 @@ function sbAdminReset(expired) {
     sbMemberCache = [];
     sbDeviceCache = [];
     sbDeviceReadFailed = false;
+    sbServerClockOffset = null;
+    sbActivityReadAt = 0;
+    sbActivityReadServerAt = 0;
+    sbActivityRefreshFailed = false;
+    sbActivityOwner = null;
     sbMemberReadFailed = false;
     sbTenantReadFailed = false;
     sbPolicyCache = {};
@@ -4927,6 +4944,8 @@ function sbAdminReset(expired) {
     setSbAdminBusy(false);
     const body = document.getElementById('sbTenantListBody');
     if (body) body.innerHTML = '';
+    const legend = document.getElementById('sbLiveLegend');
+    if (legend) legend.textContent = '';
     ['sbInviteResultLabel', 'sbInviteCodeText', 'sbInviteLinkText', 'sbInviteZtoCodeText', 'sbResetCodeText'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.textContent = '';
@@ -4982,42 +5001,147 @@ async function sbAdminRefresh() {
     if (!session || !sbAdminIsCurrent(session)) return;
     const refreshOwner = {};
     sbAdminRefreshOwner = refreshOwner;
+    sbActivityOwner = refreshOwner;
     const body = document.getElementById('sbTenantListBody');
     if (body) body.innerHTML = '<div class="kg-empty">កំពុងផ្ទុក...</div>';
     let tenants = null;
     let members = null;
     let devices = null;
     let policies = null;
+    let clock = null;
     try {
-        [tenants, members, devices, policies] = await Promise.all([
+        [tenants, members, devices, policies, clock] = await Promise.all([
             sbAdminList(session, '/rest/v1/tenants?select=id,name,branch_code,expires_at,revoked&order=created_at.desc,id.asc'),
             sbAdminList(session, '/rest/v1/tenant_members?select=user_id,tenant_id,username,role&order=created_at.asc,user_id.asc'),
-            sbAdminList(session, '/rest/v1/member_devices?select=tenant_id,serial,user_id,model,platform,last_seen&order=tenant_id.asc,serial.asc').catch(() => null),
-            sbAdminRequest(session, '/rest/v1/rpc/admin_restore_policies', 'POST', {}).catch(() => null)
+            sbAdminList(session, SB_DEVICES_PATH).catch(() => null),
+            sbAdminRequest(session, '/rest/v1/rpc/admin_restore_policies', 'POST', {}).catch(() => null),
+            sbAdminRequest(session, '/rest/v1/rpc/zoe_now', 'POST', {}).catch(() => null)
         ]);
     } catch (e) {
         tenants = null;
     }
+    if (sbActivityOwner === refreshOwner) sbActivityOwner = null;
     if (!sbAdminIsCurrent(session) || sbAdminRefreshOwner !== refreshOwner) return;
     if (tenants && tenants.status === 401) { sbAdminReset(true); return; }
     const tenantRows = sbAdminRows(tenants);
     const memberRows = sbAdminRows(members);
-    const deviceRows = sbAdminRows(devices);
     sbTenantReadFailed = !tenantRows;
     sbMemberReadFailed = !memberRows;
-    sbDeviceReadFailed = !deviceRows;
+    sbDeviceReadFailed = !sbApplyDeviceRead(devices, clock);
+    sbActivityRefreshFailed = false;
     const policyMap = policies && policies.ok && policies.body && typeof policies.body === 'object' && !Array.isArray(policies.body) ? policies.body : null;
     sbPolicyReadFailed = !policyMap;
     sbPolicyRpcMissing = !policyMap && !!policies && !!policies.body && policies.body.code === 'PGRST202';
     sbPolicyCache = policyMap || {};
     sbTenantCache = tenantRows || [];
     sbMemberCache = memberRows || [];
-    sbDeviceCache = (deviceRows || []).slice().sort((a, b) => String((b && b.last_seen) || '').localeCompare(String((a && a.last_seen) || '')));
+    if (sbDeviceReadFailed) sbDeviceCache = [];
     renderSbTenantList();
 }
 
 function sbAdminRows(res) {
     return res && res.ok && Array.isArray(res.body) ? res.body : null;
+}
+
+function sbApplyDeviceRead(devices, clock) {
+    const serverNow = clock && clock.ok ? clock.body : NaN;
+    if (typeof serverNow === 'number' && Number.isSafeInteger(serverNow) && serverNow > 0) sbServerClockOffset = serverNow - Date.now();
+    const rows = sbAdminRows(devices);
+    if (!rows) return false;
+    sbDeviceCache = rows.slice().sort((a, b) => String((b && b.last_seen) || '').localeCompare(String((a && a.last_seen) || '')));
+    sbActivityReadAt = Date.now();
+    sbActivityReadServerAt = sbActivityNow();
+    return true;
+}
+
+async function sbActivityRefresh(force) {
+    const session = sbAdminSession;
+    if (!session || !sbAdminIsCurrent(session) || sbActivityOwner) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (force !== true && elapsedSince(sbActivityReadAt) < SB_ACTIVITY_STALE_MS) return;
+    const owner = {};
+    sbActivityOwner = owner;
+    try {
+        const [devices, clock] = await Promise.all([
+            sbAdminList(session, SB_DEVICES_PATH).catch(() => null),
+            sbAdminRequest(session, '/rest/v1/rpc/zoe_now', 'POST', {}).catch(() => null)
+        ]);
+        if (!sbAdminIsCurrent(session) || sbActivityOwner !== owner) return;
+        if (devices && devices.status === 401) { sbAdminReset(true); return; }
+        const read = sbApplyDeviceRead(devices, clock);
+        sbActivityRefreshFailed = !read;
+        if (read) sbDeviceReadFailed = false;
+        renderSbTenantList();
+    } finally {
+        if (sbActivityOwner === owner) sbActivityOwner = null;
+    }
+}
+
+function sbActivityNow() {
+    return Number.isFinite(sbServerClockOffset) ? Date.now() + sbServerClockOffset : getServerNow();
+}
+
+function sbDeviceAge(device, now) {
+    const seen = Date.parse(String((device && device.last_seen) || ''));
+    return isFinite(seen) ? Math.max(0, now - seen) : Infinity;
+}
+
+function sbLiveOf(age) {
+    if (age <= SB_DEVICE_LIVE_MS) return 'on';
+    return age <= SB_DEVICE_RECENT_MS ? 'day' : 'off';
+}
+
+function sbShopActivity(tenantId, now) {
+    if (sbDeviceReadFailed) return { state: 'unknown', live: 0, lastAge: Infinity, devices: [] };
+    const devices = sbDeviceCache.filter((d) => d && d.tenant_id === tenantId);
+    let live = 0;
+    let lastAge = Infinity;
+    devices.forEach((d) => {
+        const age = sbDeviceAge(d, now);
+        if (age <= SB_DEVICE_LIVE_MS) live++;
+        if (age < lastAge) lastAge = age;
+    });
+    const state = !devices.length ? 'none' : live ? 'on' : sbLiveOf(lastAge);
+    return { state, live, lastAge, devices };
+}
+
+function kgAgoText(age) {
+    if (!isFinite(age)) return '-';
+    if (age < 60000) return 'ឥឡូវនេះ';
+    if (age < 3600000) return khmerNumber(Math.floor(age / 60000)) + ' នាទីមុន';
+    if (age < 86400000) return khmerNumber(Math.floor(age / 3600000)) + ' ម៉ោងមុន';
+    return khmerNumber(Math.floor(age / 86400000)) + ' ថ្ងៃមុន';
+}
+
+function sbActivityText(act) {
+    if (act.state === 'unknown') return '⚠️ អានឧបករណ៍មិនបាន';
+    if (act.state === 'none') return 'មិនទាន់មានឧបករណ៍ចូលហាង';
+    if (act.state === 'on') return 'កំពុងប្រើ · ' + khmerNumber(act.live) + ' ឧបករណ៍';
+    if (act.state === 'day') return 'ប្រើចុងក្រោយ ' + kgAgoText(act.lastAge);
+    return 'មិនបានប្រើ ' + khmerNumber(Math.floor(act.lastAge / 86400000)) + ' ថ្ងៃ';
+}
+
+function sbLiveDotHtml(state) {
+    const label = Object.prototype.hasOwnProperty.call(SB_LIVE_LABELS, state) ? SB_LIVE_LABELS[state] : SB_LIVE_LABELS.unknown;
+    return '<span class="kg-live" data-live="' + escapeHtml(state) + '" role="img" aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '"></span>';
+}
+
+function sbClockText(ms) {
+    return new Date(ms).toLocaleTimeString('km-KH', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
+
+function renderSbLiveLegend() {
+    const legend = document.getElementById('sbLiveLegend');
+    if (!legend) return;
+    if (!sbAdminIsCurrent(sbAdminSession) || sbTenantReadFailed) { legend.textContent = ''; return; }
+    if (sbDeviceReadFailed) {
+        legend.innerHTML = sbLiveDotHtml('unknown') + escapeHtml(' អានបញ្ជីឧបករណ៍មិនបាន — មិនដឹងថាហាងណាកំពុងប្រើ');
+        return;
+    }
+    const at = sbActivityReadServerAt ? sbClockText(sbActivityReadServerAt) : '-';
+    const text = ' កំពុងប្រើ = មានឧបករណ៍បើក App ក្នុង ' + khmerNumber(SB_DEVICE_LIVE_MS / 60000) + ' នាទីចុងក្រោយ · ធ្វើបច្ចុប្បន្នភាពរាល់នាទី ('
+        + at + ')' + (sbActivityRefreshFailed ? ' · ⚠️ ធ្វើបច្ចុប្បន្នភាពមិនបាន — ទិន្នន័យពេល ' + at : '');
+    legend.innerHTML = sbLiveDotHtml('on') + escapeHtml(text);
 }
 
 function sbTenantState(row) {
@@ -5069,7 +5193,8 @@ function sbRestoreHtml(row) {
     return '<span class="badge badge-active" title="' + escapeHtml(changed) + '">' + escapeHtml(SB_RESTORE_MODES[sbRestorePolicyOf(row.id).mode]) + '</span>';
 }
 
-function sbDeviceLabel(d) {
+function sbDeviceLabel(d, now) {
+    const at = Number.isFinite(now) ? now : sbActivityNow();
     const parts = [];
     const model = seatMetaText(d.model, 80);
     const platform = seatMetaText(d.platform, 40);
@@ -5079,15 +5204,18 @@ function sbDeviceLabel(d) {
     const member = sbMemberCache.find((m) => m.user_id && m.user_id === d.user_id);
     if (member) parts.push(member.username);
     const seen = Date.parse(String(d.last_seen || ''));
-    parts.push('ប្រើចុងក្រោយ ' + (isFinite(seen) ? new Date(seen).toLocaleDateString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) : '-'));
+    const age = sbDeviceAge(d, at);
+    parts.push('ប្រើចុងក្រោយ ' + (isFinite(seen) ? kgAgoText(age) + (age >= SB_DEVICE_RECENT_MS ? ' (' + kgDateText(seen) + ')' : '') : '-'));
     return parts.join(' · ');
 }
 
-function sbDevicesHtml(tenantId) {
+function sbDevicesHtml(tenantId, now) {
     if (sbDeviceReadFailed) return '<div class="seat-device-list"><div class="seat-device-line">⚠️ អានបញ្ជីឧបករណ៍មិនបាន</div></div>';
     const list = sbDeviceCache.filter((d) => d && d.tenant_id === tenantId);
     if (!list.length) return '';
-    return '<div class="seat-device-list">' + list.map((d) => '<div class="seat-device-line">' + escapeHtml(sbDeviceLabel(d)) + '</div>').join('') + '</div>';
+    const at = Number.isFinite(now) ? now : sbActivityNow();
+    return '<div class="seat-device-list">' + list.map((d) => '<div class="seat-device-line" data-live="' + escapeHtml(sbLiveOf(sbDeviceAge(d, at))) + '">'
+        + escapeHtml(sbDeviceLabel(d, at)) + '</div>').join('') + '</div>';
 }
 
 function renderSbLookupTargets() {
@@ -5127,7 +5255,7 @@ function sbTenantCategory(row, now) {
 }
 
 function setSbTenantFilter(filter) {
-    sbTenantFilter = ['all', 'active', 'soon', 'off'].indexOf(filter) === -1 ? 'all' : filter;
+    sbTenantFilter = ['all', 'live', 'active', 'soon', 'off'].indexOf(filter) === -1 ? 'all' : filter;
     renderSbTenantList();
 }
 
@@ -5142,13 +5270,16 @@ function renderSbTenantList() {
     const body = document.getElementById('sbTenantListBody');
     if (!body) return;
     const now = getServerNow();
-    const counts = { all: sbTenantCache.length, active: 0, soon: 0, off: 0 };
+    const liveNow = sbActivityNow();
+    const counts = { all: sbTenantCache.length, live: 0, active: 0, soon: 0, off: 0 };
     sbTenantCache.forEach((row) => {
         const category = sbTenantCategory(row, now);
         counts[category]++;
         if (category === 'soon') counts.active++;
+        if (sbShopActivity(row.id, liveNow).state === 'on') counts.live++;
     });
     kgSetFilterChips('sbTenantFilterBar', sbTenantFilter, counts);
+    renderSbLiveLegend();
     refreshKgStatus();
     if (sbTenantReadFailed) {
         body.innerHTML = '<div class="kg-empty">⚠️ អានបញ្ជីហាងមិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច 🔄 Refresh</div>';
@@ -5161,6 +5292,7 @@ function renderSbTenantList() {
     const query = kgSearchText('sbTenantSearchInput');
     const shown = sbTenantCache.filter((row) => {
         const category = sbTenantCategory(row, now);
+        if (sbTenantFilter === 'live' && sbShopActivity(row.id, liveNow).state !== 'on') return false;
         if (sbTenantFilter === 'active' && category === 'off') return false;
         if (sbTenantFilter === 'soon' && category !== 'soon') return false;
         if (sbTenantFilter === 'off' && category !== 'off') return false;
@@ -5181,7 +5313,8 @@ function renderSbTenantList() {
         const untilText = isFinite(until) ? kgDateText(until) : '-';
         const soon = sbTenantCategory(row, now) === 'soon' && isFinite(until);
         const sbStatusHtml = badges[sbTenantState(row)];
-        const sbDevicesCell = sbDevicesHtml(row.id);
+        const sbDevicesCell = sbDevicesHtml(row.id, liveNow);
+        const act = sbShopActivity(row.id, liveNow);
         const members = sbMemberCache.filter((m) => m.tenant_id === row.id);
         const memberSummary = sbMemberReadFailed ? '⚠️ អានបញ្ជីគណនីមិនបាន'
             : members.length ? members.map((m) => m.username).join(' · ') : 'មិនទាន់មានគណនី';
@@ -5194,10 +5327,11 @@ function renderSbTenantList() {
             || '<div class="kg-member">-</div>');
         const changed = sbPolicyReadFailed ? '' : sbRestoreChangedText(sbRestorePolicyOf(row.id));
         const open = kgOpenItems.shop.has(row.id);
-        return `<div class="kg-item" data-open="${open ? 'true' : 'false'}">
+        return `<div class="kg-item" data-open="${open ? 'true' : 'false'}" data-tenant-card="${escapeHtml(row.id)}">
             <div class="kg-item-head">
                 <div class="kg-item-main">
-                    <div class="kg-item-top"><b>${escapeHtml(row.name)}</b> ${sbStatusHtml}${soon ? ' <span class="badge badge-expired">' + escapeHtml(kgDaysLeftText(until, now)) + '</span>' : ''}</div>
+                    <div class="kg-item-top">${sbLiveDotHtml(act.state)}<b>${escapeHtml(row.name)}</b> ${sbStatusHtml}${soon ? ' <span class="badge badge-expired">' + escapeHtml(kgDaysLeftText(until, now)) + '</span>' : ''}</div>
+                    <div class="kg-item-meta"><span class="kg-live-text" data-live="${escapeHtml(act.state)}">${escapeHtml(sbActivityText(act))}</span></div>
                     <div class="kg-item-meta">សាខា ${escapeHtml(row.branch_code)} · ផុត ${escapeHtml(untilText)} · ${sbRestoreHtml(row)}</div>
                     <div class="kg-item-meta">${escapeHtml(summary)}</div>
                 </div>
@@ -5724,6 +5858,41 @@ function kgAttentionItems() {
     return items.sort((x, y) => x.rank - y.rank).slice(0, 8);
 }
 
+function kgLiveShops() {
+    if (!authButtonIsLoggedIn || !sbAdminIsCurrent(sbAdminSession) || sbTenantReadFailed || sbDeviceReadFailed) return [];
+    const liveNow = sbActivityNow();
+    return sbTenantCache.map((row) => ({ row, act: sbShopActivity(row.id, liveNow), now: liveNow })).filter((x) => x.act.state === 'on');
+}
+
+function kgLiveDevicesText(item) {
+    const live = item.act.devices.filter((d) => sbDeviceAge(d, item.now) <= SB_DEVICE_LIVE_MS);
+    const names = live.slice(0, 3).map((d) => {
+        const member = sbMemberCache.find((m) => m.user_id && m.user_id === d.user_id);
+        const model = seatMetaText(d.model, 80);
+        return (member ? member.username : 'គណនីមិនស្គាល់') + (model ? ' (' + model + ')' : '');
+    });
+    return khmerNumber(live.length) + ' ឧបករណ៍ · ' + names.join(' · ') + (live.length > 3 ? ' · …' : '');
+}
+
+function renderKgLive(live) {
+    const card = document.getElementById('kgLiveCard');
+    const list = document.getElementById('kgLiveList');
+    const homeLive = document.getElementById('kgHomeLiveText');
+    const shown = authButtonIsLoggedIn && sbAdminIsCurrent(sbAdminSession) && !sbTenantReadFailed;
+    if (card) card.classList.toggle('hidden', !shown);
+    if (homeLive) {
+        homeLive.textContent = shown && live.length ? khmerNumber(live.length) + ' ហាងកំពុងប្រើឥឡូវ' : '';
+        homeLive.classList.toggle('hidden', !(shown && live.length));
+    }
+    if (!list) return;
+    if (!shown) { list.textContent = ''; return; }
+    if (sbDeviceReadFailed) { list.innerHTML = '<div class="kg-empty">⚠️ អានបញ្ជីឧបករណ៍មិនបាន — មិនដឹងថាហាងណាកំពុងប្រើ</div>'; return; }
+    list.innerHTML = live.length ? live.map((item) => '<div class="kg-attn"><div class="kg-attn-text"><b>' + sbLiveDotHtml('on') + escapeHtml(item.row.name) + '</b><span>'
+        + escapeHtml(kgLiveDevicesText(item)) + '</span></div>'
+        + '<button type="button" class="btn-mini seat-action-info" data-kg-kind="shop" data-kg-id="' + escapeHtml(item.row.id) + '" data-kg-do="sb-open">មើល</button></div>').join('')
+        : '<div class="kg-empty">' + escapeHtml('មិនទាន់មានហាងកំពុងប្រើក្នុង ' + khmerNumber(SB_DEVICE_LIVE_MS / 60000) + ' នាទីចុងក្រោយ') + '</div>';
+}
+
 function renderKgHome() {
     const now = getServerNow();
     const shopText = document.getElementById('kgHomeShopText');
@@ -5732,6 +5901,7 @@ function renderKgHome() {
         else if (sbTenantReadFailed) shopText.textContent = '⚠️ អានបញ្ជីហាងមិនបាន';
         else shopText.textContent = khmerNumber(sbTenantCache.length) + ' ហាង · ' + khmerNumber(sbTenantCache.filter((row) => sbTenantCategory(row, now) !== 'off').length) + ' សកម្ម';
     }
+    renderKgLive(kgLiveShops());
     const keyText = document.getElementById('kgHomeKeyText');
     if (keyText) keyText.textContent = authButtonIsLoggedIn ? khmerNumber(keyListCache.length) + ' Key · អតិថិជន Firebase' : '—';
     const list = document.getElementById('kgAttentionList');
@@ -5742,11 +5912,28 @@ function renderKgHome() {
         : '<div class="kg-empty">✅ មិនទាន់មានអ្វីត្រូវធ្វើ</div>';
 }
 
+function sbTenantCardOf(id) {
+    const body = document.getElementById('sbTenantListBody');
+    if (!body || typeof body.querySelectorAll !== 'function') return null;
+    return Array.from(body.querySelectorAll('[data-tenant-card]')).find((el) => el.getAttribute('data-tenant-card') === id) || null;
+}
+
 function runKgAttention(kind, id, action) {
     if (kind === 'shop') {
         switchKgTab('shop');
         kgOpenItems.shop.add(id);
         renderSbTenantList();
+        if (action === 'sb-open') {
+            if (!sbTenantCardOf(id)) {
+                sbTenantFilter = 'all';
+                const search = document.getElementById('sbTenantSearchInput');
+                if (search) search.value = '';
+                renderSbTenantList();
+            }
+            const card = sbTenantCardOf(id);
+            if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'center' });
+            return;
+        }
         sbTenantAction(id, action);
     } else if (kind === 'key') {
         switchKgTab('key');
@@ -5967,6 +6154,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setInterval(expireIdleSigningKey, 30000);
     setInterval(expireIdleSbAdmin, 30000);
     setInterval(expireIdleKeygenSession, 30000);
+    setInterval(() => { sbActivityRefresh(false); }, SB_ACTIVITY_REFRESH_MS);
 
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) return;
@@ -5977,6 +6165,7 @@ document.addEventListener('DOMContentLoaded', () => {
         retryFirebaseSdkNow();
         nudgeDatabaseConnection();
         retryPendingRoleCheck();
+        sbActivityRefresh(false);
     });
 
     requestSessionSigningKeyRestoreIfEligible();
@@ -6015,13 +6204,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    const attention = document.getElementById('kgAttentionList');
-    if (attention) {
-        attention.addEventListener('click', (e) => {
+    ['kgAttentionList', 'kgLiveList'].forEach((listId) => {
+        const list = document.getElementById(listId);
+        if (!list) return;
+        list.addEventListener('click', (e) => {
             const btn = e.target.closest('button[data-kg-kind]');
             if (btn) runKgAttention(btn.dataset.kgKind, btn.dataset.kgId, btn.dataset.kgDo);
         });
-    }
+    });
 
     const noticeListBody = document.getElementById('noticeListBody');
     if (noticeListBody) {

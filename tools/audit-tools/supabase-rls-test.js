@@ -221,7 +221,17 @@ const migrationFiles = fs.existsSync(MIGRATIONS_DIR)
     ? fs.readdirSync(MIGRATIONS_DIR).filter((f) => /^\d{14}_[a-z0-9_]+\.sql$/.test(f)).sort()
     : [];
 ok('រកឃើញ migration >= 1 ក្នុង supabase/migrations (ឃើញ ' + migrationFiles.length + ')', migrationFiles.length >= 1);
-const migrationSql = migrationFiles.map((f) => fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8')).join('\n;\n');
+const migrationTexts = migrationFiles.map((f) => fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
+const migrationSql = migrationTexts.join('\n;\n');
+function liveMutation(from, to) {
+    let at = -1;
+    for (let i = migrationTexts.length - 1; i >= 0; i--) if (migrationTexts[i].includes(from)) { at = i; break; }
+    if (at < 0) return { hits: 0, file: '', sql: migrationSql };
+    const hits = migrationTexts[at].split(from).length - 1;
+    const texts = migrationTexts.slice();
+    texts[at] = texts[at].replace(from, () => to);
+    return { hits, file: migrationFiles[at], sql: texts.join('\n;\n') };
+}
 
 const configPath = path.join(ROOT, 'supabase', 'config.toml');
 const configText = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : '';
@@ -815,8 +825,20 @@ async function body(c, rec, extra, mode) {
     const seenBefore = (await devRows()).find((d) => d.serial === SER_A);
     await note(WA, SER_A, 'Samsung SM-A546E', 'Android 14');
     const seenSame = (await devRows()).find((d) => d.serial === SER_A);
-    rec('note_my_device ៖ ព័ត៌មានដដែលក្នុង ១ ម៉ោង ➜ មិនសរសេរ (last_seen ដដែល)', !!seenBefore && !!seenSame
+    rec('note_my_device ៖ ព័ត៌មានដដែលក្នុង ៤ នាទី ➜ មិនសរសេរ (last_seen ដដែល)', !!seenBefore && !!seenSame
         && seenSame.last_seen === seenBefore.last_seen && /\.\d+/.test(seenBefore.last_seen), { seenBefore, seenSame });
+    const seenAge = async () => {
+        const r = await rowsOr('select extract(epoch from now() - last_seen)::float8 as age from public.member_devices where serial = $1', [SER_A]);
+        return Array.isArray(r) && r[0] ? Number(r[0].age) : NaN;
+    };
+    await c.query("update public.member_devices set last_seen = now() - interval '3 minutes' where serial = $1", [SER_A]);
+    await note(WA, SER_A, 'Samsung SM-A546E', 'Android 14');
+    const age3 = await seenAge();
+    rec('note_my_device ៖ ប្រើចុងក្រោយ ៣ នាទីមុន ➜ មិនសរសេរ (last_seen នៅ ៣ នាទីមុន)', age3 >= 175 && age3 < 240, { age3 });
+    await c.query("update public.member_devices set last_seen = now() - interval '5 minutes' where serial = $1", [SER_A]);
+    await note(WA, SER_A, 'Samsung SM-A546E', 'Android 14');
+    const age5 = await seenAge();
+    rec('note_my_device ៖ ប្រើចុងក្រោយ ៥ នាទីមុន ➜ សញ្ញា «នៅប្រើ» សរសេរ last_seen = ឥឡូវ', age5 >= 0 && age5 < 60, { age5 });
     await note(await H.sessionClaims(c, { role: 'authenticated', sub: uA2 }), SER_A.toUpperCase(), 'Samsung SM-A546E', 'Android 15');
     const seenNew = (await devRows()).filter((d) => d.tenant_id === A);
     rec('note_my_device ៖ serial អក្សរធំ = ឧបករណ៍ដដែល · គណនី/ប្រព័ន្ធថ្មី ➜ កែជួរដដែល (គ្មានជួរស្ទួន)',
@@ -1396,7 +1418,8 @@ const MUTATIONS = [
         "    v_tenant := (select t.id from public.tenants t order by t.created_at limit 1);\n"],
     ['note_my_device ទទួលហាងបិទ', "    if v_tenant is null then\n        raise exception 'shop-inactive' using errcode = '42501';\n    end if;\n    if v_serial", '    if v_serial'],
     ['member_devices គ្មានពិដានក្នុងមួយហាង', '        order by x.last_seen desc, x.serial offset 30', '        order by x.last_seen desc, x.serial offset 300'],
-    ['note_my_device សរសេររាល់ការហៅ (គ្មានគម្លាត ១ ម៉ោង)', "            or d.last_seen < now() - interval '1 hour';", "            or true;"],
+    ['note_my_device សរសេររាល់ការហៅ (គ្មានគម្លាត ៤ នាទី)', "            or d.last_seen < now() - interval '4 minutes';", "            or true;"],
+    ['note_my_device សញ្ញា «នៅប្រើ» ធ្វើបច្ចុប្បន្នភាពតែ ១ ម៉ោងម្តង', "            or d.last_seen < now() - interval '4 minutes';", "            or d.last_seen < now() - interval '1 hour';"],
     ['note_my_device ឲ្យ anon ហៅបាន', 'private.note_my_device(text, text, text), public.note_my_device(text, text, text)\n    to authenticated;',
         'private.note_my_device(text, text, text), public.note_my_device(text, text, text)\n    to authenticated, anon;'],
     ['zoe_admin_export · zoe_admin_tenants គ្មាន revoke (grant លំនាំដើម ➜ PUBLIC)',
@@ -1428,12 +1451,12 @@ async function main() {
     console.log('\n── ៣. mutation លើ migration ពិត ➜ អ្នកយាមត្រូវក្រហម ──');
     ok('mutation >= ១៥ (មាន ' + MUTATIONS.length + ')', MUTATIONS.length >= 15);
     for (const [label, from, to] of MUTATIONS) {
-        const hits = migrationSql.split(from).length - 1;
-        if (hits !== 1) {
-            ok('mutation «' + label + '» ៖ anchor ត្រូវលេចម្តងគត់ក្នុង migration (ឃើញ ' + hits + ')', false);
+        const live = liveMutation(from, to);
+        if (live.hits !== 1) {
+            ok('mutation «' + label + '» ៖ anchor ត្រូវលេចម្តងគត់ក្នុង migration ចុងក្រោយដែលកំណត់វា' + (live.file ? ' (' + live.file + ')' : '') + ' (ឃើញ ' + live.hits + ')', false);
             continue;
         }
-        const { results, applied } = await suite('default-grants', migrationSql.replace(from, () => to), true);
+        const { results, applied } = await suite('default-grants', live.sql, true);
         const caught = results.filter((r) => !r.pass);
         ok('mutation «' + label + '» ➜ ' + (applied ? 'ចាប់ដោយ «' + (caught[0] ? caught[0].label : '—') + '»' : 'SQL អនុវត្តមិនបាន (មិនរាប់)'),
             applied && caught.length > 0);

@@ -87,8 +87,15 @@
 
     <div class="kg-home-grid" data-tab="home">
         <button type="button" class="kg-tile kg-tile-primary" data-act="kgStartNewShop"><span class="kg-tile-ico">➕</span><span class="kg-tile-text"><b>បង្កើតហាងថ្មី</b><span>ឈ្មោះ · សាខា ➜ កូដអញ្ជើញ + QR ➜ ភ្ជាប់ ZTO</span></span><span class="kg-tile-go">›</span></button>
-        <button type="button" class="kg-tile" data-act="switchKgTab" data-args='["shop"]'><span class="kg-tile-ico">🏪</span><span class="kg-tile-text"><b>ហាង Supabase</b><span id="kgHomeShopText">ចូល Supabase ដើម្បីមើលហាង</span></span></button>
+        <button type="button" class="kg-tile" data-act="switchKgTab" data-args='["shop"]'><span class="kg-tile-ico">🏪</span><span class="kg-tile-text"><b>ហាង Supabase</b><span id="kgHomeShopText">ចូល Supabase ដើម្បីមើលហាង</span><span class="kg-live-text hidden" data-live="on" id="kgHomeLiveText"></span></span></button>
         <button type="button" class="kg-tile" data-act="switchKgTab" data-args='["key"]'><span class="kg-tile-ico">🔑</span><span class="kg-tile-text"><b>Key Firebase</b><span id="kgHomeKeyText">កំពុងផ្ទុក...</span></span></button>
+    </div>
+
+    <div class="app-card hidden" data-tab="home" id="kgLiveCard">
+        <div class="card-header">
+            <div class="card-title"><span class="kg-live" data-live="on" aria-hidden="true"></span>កំពុងប្រើឥឡូវ</div>
+        </div>
+        <div class="kg-attn-list" id="kgLiveList"></div>
     </div>
 
     <div class="app-card" data-tab="home">
@@ -174,11 +181,13 @@
                 <input type="search" id="sbTenantSearchInput" class="kg-search" placeholder="🔎 ស្វែងរកឈ្មោះហាង · លេខសាខា · គណនី" autocomplete="off" spellcheck="false" data-act="renderSbTenantList" data-on="input">
                 <div class="kg-chips" id="sbTenantFilterBar">
                     <button type="button" class="kg-filter on" data-filter="all" data-act="setSbTenantFilter" data-args='["all"]'>ទាំងអស់ <span id="sbFilterCountAll">0</span></button>
+                    <button type="button" class="kg-filter kg-filter-live" data-filter="live" data-act="setSbTenantFilter" data-args='["live"]'>កំពុងប្រើ <span id="sbFilterCountLive">0</span></button>
                     <button type="button" class="kg-filter" data-filter="active" data-act="setSbTenantFilter" data-args='["active"]'>សកម្ម <span id="sbFilterCountActive">0</span></button>
                     <button type="button" class="kg-filter" data-filter="soon" data-act="setSbTenantFilter" data-args='["soon"]'>ជិតផុត <span id="sbFilterCountSoon">0</span></button>
                     <button type="button" class="kg-filter" data-filter="off" data-act="setSbTenantFilter" data-args='["off"]'>ផុត · បិទ <span id="sbFilterCountOff">0</span></button>
                 </div>
             </div>
+            <div class="kg-live-legend" id="sbLiveLegend"></div>
             <div class="kg-list" id="sbTenantListBody"></div>
             <div class="kg-subcard" id="sbResetCard">
             <label for="sbResetUsernameInput">🔑 អតិថិជនភ្លេចពាក្យសម្ងាត់ — ឈ្មោះគណនី</label>

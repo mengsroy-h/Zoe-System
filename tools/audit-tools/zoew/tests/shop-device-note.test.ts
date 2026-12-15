@@ -4,6 +4,8 @@
  *    ច្បាប់ ៖ គណនីស្គាល់ហាង (`onTenantChanged` ➜ `noteShopDevice()`) ➜ RPC `note_my_device` (serial · model · ប្រព័ន្ធ ពី `loadDeviceInfo()`)
  *    ម្តងក្នុងមួយទំព័រ/គណនី/ព័ត៌មាន · ធ្លាក់ ➜ សាកម្តងទៀតក្រោយ `SHOP_DEVICE_RETRY_MS` (វដ្ត ៦០ វិ.) · ហាងនិងគណនីមកពី server (`auth.uid()`) ·
  *    ហាង Firebase ➜ គ្មានការហៅ (កៅអី License កត់រួច)។ ⛔ ការបង្ហាញតែប៉ុណ្ណោះ — មិនសម្រេចសិទ្ធិចូល។
+ *    សញ្ញា «នៅប្រើ» (សំណើម្ចាស់គម្រោង ៖ ZoeKeyGen បង្ហាញ 🟢 ហាងដែលកំពុងប្រើ) ៖ ផ្ញើម្តងទៀតរៀងរាល់ `SHOP_DEVICE_HEARTBEAT_MS`
+ *    តែពេល App នៅលើអេក្រង់ និងមានអ៊ីនធឺណិត · ត្រឡប់មកអេក្រង់ ➜ ផ្ញើភ្លាម (`visibilitychange`) · លាក់/គ្មានអ៊ីនធឺណិត ➜ មិនផ្ញើ មិនកត់ថាធ្លាក់។
  *    ⛔ Serial = SHA-256 ពិត (`crypto.subtle` ➜ thread pool) ក្រោម fake timers ➜ រង់ចាំដោយ tick ពិត (`settle()`) រហូតដល់ note មកដល់
  *    (ពិដាន) — មិនមែនចំនួន fake ms ថេរ (CI ដែលរវល់ ➜ digest យឺត ➜ `[]`)។
  */
@@ -11,7 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acceptFixtureSession } from './helpers/accepted-session';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { SHOP_DEVICE_RETRY_MS, noteShopDevice } from '../../../../ZoeW/src/features/shop-device';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { SHOP_DEVICE_HEARTBEAT_MS, SHOP_DEVICE_RETRY_MS, noteShopDevice } from '../../../../ZoeW/src/features/shop-device';
 import { appSerialOf, loadDeviceInfo } from '../../../../ZoeW/src/features/device-info';
 import { loadSupabaseFb } from '../../../../ZoeW/src/services/firebase-init';
 import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_STORAGE_KEY } from '../../../../ZoeW/src/services/supabase-transport';
@@ -170,6 +175,76 @@ describe('Supabase ៖ កត់ឧបករណ៍តាមហាង (`note_my_d
         await settle(() => second.net.state.notes.length >= 1);
         expect(second.net.state.notes.length, 'ហាង D ទទួលឧបករណ៍ដដែល').toBe(1);
         expect(second.net.state.auth[0]).toBe('Bearer live.token.u4');
+    });
+
+    it('⛔ សញ្ញា «នៅប្រើ» ៖ ក្នុង SHOP_DEVICE_HEARTBEAT_MS មិនផ្ញើស្ទួន · ផុតគម្លាត ➜ ផ្ញើម្តងទៀត (token គណនីនោះ)', async () => {
+        vi.useFakeTimers();
+        const b = await bootShop('tenant-e', 'u5');
+        await settle(() => b.net.state.notes.length >= 1);
+        expect(b.net.state.notes.length).toBe(1);
+        expect(SHOP_DEVICE_HEARTBEAT_MS, 'គម្លាត ≤ ៥ នាទី (ZoeKeyGen ៖ កំពុងប្រើ = ១០ នាទីចុងក្រោយ)').toBeLessThanOrEqual(5 * 60 * 1000);
+        await advance(SHOP_DEVICE_HEARTBEAT_MS - 30000);
+        expect(await noteShopDevice()).toBe(true);
+        expect(b.net.state.notes.length, 'មុនគម្លាត ➜ មិនផ្ញើ').toBe(1);
+        await advance(31000);
+        expect(await noteShopDevice()).toBe(true);
+        expect(b.net.state.notes.length, 'ផុតគម្លាត ➜ ផ្ញើម្តងទៀត').toBe(2);
+        expect(b.net.state.notes[1]).toEqual(b.net.state.notes[0]);
+        expect(b.net.state.auth[1]).toBe('Bearer live.token.u5');
+        expect(await noteShopDevice()).toBe(true);
+        expect(b.net.state.notes.length, 'ទើបផ្ញើ ➜ មិនស្ទួន').toBe(2);
+    });
+
+    it('⛔ App លាក់ (ផ្ទៃក្រោយ) · គ្មានអ៊ីនធឺណិត ➜ មិនផ្ញើសញ្ញា «នៅប្រើ» · មិនកត់ថាធ្លាក់ ➜ ត្រឡប់មកវិញ ➜ ផ្ញើភ្លាម', async () => {
+        vi.useFakeTimers();
+        const b = await bootShop('tenant-f', 'u6');
+        await settle(() => b.net.state.notes.length >= 1);
+        expect(b.net.state.notes.length).toBe(1);
+        await advance(SHOP_DEVICE_HEARTBEAT_MS + 1000);
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+        expect(await noteShopDevice(), 'លាក់ ➜ មិនផ្ញើ').toBe(false);
+        expect(b.net.state.notes.length).toBe(1);
+        hidden.mockRestore();
+        const offline = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+        expect(await noteShopDevice(), 'គ្មានអ៊ីនធឺណិត ➜ មិនផ្ញើ').toBe(false);
+        expect(b.net.state.auth.length, 'គ្មានការហៅ RPC').toBe(1);
+        offline.mockRestore();
+        expect(await noteShopDevice(), 'នៅលើអេក្រង់ + អ៊ីនធឺណិត ➜ ផ្ញើភ្លាម (មិនរង់ចាំ SHOP_DEVICE_RETRY_MS)').toBe(true);
+        expect(b.net.state.notes.length).toBe(2);
+    });
+
+    it('⛔ boot ពិត ៖ វដ្ត ៦០ វិ. និង App ត្រឡប់មកអេក្រង់ ហៅ noteShopDevice() · App លាក់ ➜ មិនហៅ', () => {
+        const source = readFileSync('src/app/lifecycle/boot.ts', 'utf8');
+        const parsed = ts.createSourceFile('boot.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+        const node = parsed.statements.find((st) => ts.isFunctionDeclaration(st) && st.name?.text === 'startPeriodicTasks');
+        expect(node, 'startPeriodicTasks ពិតក្នុង boot.ts').toBeTruthy();
+        const code = ts.transpileModule(node!.getText(parsed), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+        const calls: string[] = [];
+        const names = new Set<string>();
+        const walk = (n: ts.Node) => {
+            if (ts.isIdentifier(n) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !ts.isParameter(n.parent)
+                && !(ts.isFunctionDeclaration(n.parent) && n.parent.name === n) && !ts.isTypeReferenceNode(n.parent)) names.add(n.text);
+            ts.forEachChild(n, walk);
+        };
+        walk(node!);
+        const context: any = { document: { hidden: false }, uiState: { currentAppPage: 'data' } };
+        for (const name of names) {
+            if (name in context || name === 'scope') continue;
+            context[name] = /^[A-Z][A-Z0-9_]*$/.test(name) ? 1 : () => { calls.push(name); };
+        }
+        const every: Array<{ ms: number; fn: () => void }> = [];
+        const events = new Map<string, () => void>();
+        const start = vm.runInNewContext(code + '; startPeriodicTasks;', context);
+        start({ every: (ms: number, fn: () => void) => every.push({ ms, fn }), listen: (_t: any, ev: string, fn: () => void) => events.set(ev, fn) });
+        every.filter((row) => row.ms === 60000).forEach((row) => row.fn());
+        expect(calls.filter((n) => n === 'noteShopDevice').length, 'វដ្ត ៦០ វិ.').toBe(1);
+        calls.length = 0;
+        context.document.hidden = true;
+        events.get('visibilitychange')!();
+        expect(calls, 'App លាក់ ➜ គ្មានការហៅ').toEqual([]);
+        context.document.hidden = false;
+        events.get('visibilitychange')!();
+        expect(calls.includes('noteShopDevice'), 'App ត្រឡប់មកអេក្រង់ ➜ ផ្ញើសញ្ញា «នៅប្រើ»').toBe(true);
     });
 
     it('ទិសផ្ទុយ ៖ ហាង Firebase · ហាងមិនទាន់ស្គាល់ · គ្មាន serial ➜ មិនហៅ', async () => {

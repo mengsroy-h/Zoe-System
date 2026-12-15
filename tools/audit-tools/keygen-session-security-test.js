@@ -483,8 +483,12 @@ function listRefreshFixture(kind) {
         var sbPolicyCache = {};
         var sbPolicyReadFailed = false;
         var sbPolicyRpcMissing = false;
+        var sbServerClockOffset = null, sbActivityReadAt = 0, sbActivityReadServerAt = 0, sbActivityRefreshFailed = false, sbActivityOwner = null;
     `, ctx);
     vm.runInContext(realLicenseAppCodeDecl(src) + '\n' + realDecl('LICENSE_SEAT_SLOT_NAMES') + '\n' + realDecl('LICENSE_SEAT_MAX'), ctx);
+    if (src.includes('function sbApplyDeviceRead(')) {
+        vm.runInContext(realDecl('SB_DEVICES_PATH') + '\nvar getServerNow = () => Date.now();\n' + slice(['sbApplyDeviceRead', 'sbActivityNow']), ctx);
+    }
     vm.runInContext(slice(['seatLimitOf', 'seatMetaText', 'seatMetaOf', 'seatDevicesOf', 'refreshKeyList', 'sbAdminRows', 'sbAdminRefresh']), ctx);
     const start = () => {
         const promise = kind === 'key' ? ctx.refreshKeyList() : ctx.sbAdminRefresh();
@@ -756,8 +760,8 @@ async function run() {
             const list = listRefreshFixture(kind);
             const old = list.start();
             const fresh = list.start();
-            const reads = kind === 'key' ? 3 : 4;
-            ok(kind + '៖ លក្ខខណ្ឌចាំបាច់ — មានសំណើអាន ' + reads + ' ក្នុង refresh នីមួយៗ (shop ៖ ហាង · គណនី · ឧបករណ៍ · ការស្តារ)',
+            const reads = kind === 'key' ? 3 : (src.includes("'/rest/v1/rpc/zoe_now'") ? 5 : 4);
+            ok(kind + '៖ លក្ខខណ្ឌចាំបាច់ — មានសំណើអាន ' + reads + ' ក្នុង refresh នីមួយៗ (shop ៖ ហាង · គណនី · ឧបករណ៍ · ការស្តារ · ម៉ោង Postgres)',
                 old.requests.length === reads && fresh.requests.length === reads);
             list.answer(fresh, true, false);
             await fresh.promise;

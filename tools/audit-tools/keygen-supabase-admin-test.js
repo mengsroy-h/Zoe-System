@@ -91,7 +91,7 @@ const HELPER_FNS = [...['keygenIdleStamp', 'keygenIdleElapsed', 'getTrustedServe
     'safeStoreSet', 'lookupSetupBaseUrl', 'escapeHtml', 'copySensitiveText', 'showLoginModalWithPrefill', 'makeQrCode', 'renderQrInto',
     'downloadQrPng', 'saveQrImage', 'seatMetaText',
     // បញ្ជីហាងជាកាត ៖ helper ស្រង់តែពេលមាន ➜ tree មុនកែ (តារាង) នៅវាស់ឥរិយាបថបាន ហើយការអះអាងខាងក្រោមធ្លាក់ពិត (មិនគាំងពេលស្រង់)
-    ...['khmerNumber', 'kgSearchText', 'kgDateText', 'kgDaysLeftText', 'kgSetFilterChips'].filter(n => decls.has(n))];
+    ...['khmerNumber', 'kgSearchText', 'kgDateText', 'kgDaysLeftText', 'kgSetFilterChips', 'kgAgoText'].filter(n => decls.has(n))];
 const HELPER_VARS = ['SETUP_LINK_URL_KEY', 'QR_MAX_MODULES', 'lookupSetupGeneration', 'secureKeySetup', ...['KG_SOON_MS', 'kgOpenItems'].filter(n => decls.has(n))];
 const REQUIRED_SB = ['sbAdminConfigProblem', 'sbAdminLogin', 'sbAdminLogout', 'sbAdminReset', 'sbAdminRefresh', 'renderSbTenantList', 'sbCreateTenant',
     'sbTenantAction', 'sbIssueInvite', 'sbIssueResetCode', 'copySbInviteLink', 'copySbInviteCode', 'copySbResetCode', 'restoreSbAdminConfig'];
@@ -647,11 +647,74 @@ async function behavior() {
         ok('សមាជិកកត់ឧបករណ៍ (RPC ពិត)', !!noted.rows && noted.rows[0].ok === true, noted.error);
         await C.sbAdminRefresh();
         const devHtml = el('sbTenantListBody').innerHTML;
-        const devLine = (devHtml.match(/<div class="seat-device-line">([^<]*)<\/div>/) || [])[1] || '';
+        const devLine = (devHtml.match(/<div class="seat-device-line"(?: data-live="[a-z]+")?>([^<]*)<\/div>/) || [])[1] || '';
         ok('បន្ទាត់ឧបករណ៍ក្រោមហាង ៖ model · ប្រព័ន្ធ · Serial · គណនី · ថ្ងៃប្រើចុងក្រោយ (គ្មាន emoji)',
             decodeEntities(devLine).indexOf(DEV_XSS + ' · Android 15 · Serial a1b2c3d4e5f60718 · sokha · ប្រើចុងក្រោយ ') === 0
             && !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(decodeEntities(devLine)), devLine);
         ok('⛔ XSS ៖ model ឧបករណ៍ escape (គ្មាន <img ឆៅ)', devHtml.indexOf('<img') === -1 && devHtml.indexOf('&lt;img src=x onerror=alert(2)&gt;') !== -1);
+        if (typeof C.sbActivityRefresh === 'function') {
+            console.log('   · 🟢 ហាងកំពុងប្រើ (member_devices.last_seen ពិត · ម៉ោង Postgres zoe_now)');
+            const cardOf = (html) => html.split('<div class="kg-item" ').find((part) => part.indexOf('data-tenant-card="' + tRow.id + '"') !== -1) || '';
+            const liveCard = cardOf(devHtml);
+            ok('🟢 ឧបករណ៍ទើបប្រើ ➜ ចំណុច data-live="on" មុនឈ្មោះហាង · «កំពុងប្រើ · ១ ឧបករណ៍» · បន្ទាត់ឧបករណ៍ data-live="on" «ប្រើចុងក្រោយ ឥឡូវនេះ»',
+                /<span class="kg-live" data-live="on" role="img" aria-label="កំពុងប្រើ"[^>]*><\/span><b>/.test(liveCard) && liveCard.indexOf('កំពុងប្រើ · ១ ឧបករណ៍') !== -1
+                && /<div class="seat-device-line" data-live="on">[^<]*ប្រើចុងក្រោយ ឥឡូវនេះ<\/div>/.test(liveCard), liveCard.slice(0, 700));
+            ok('🟢 ពន្យល់ក្រោមតម្រង ៖ «១០ នាទីចុងក្រោយ» មកពីថេរ SB_DEVICE_LIVE_MS · ម៉ោងធ្វើបច្ចុប្បន្នភាព',
+                C.SB_DEVICE_LIVE_MS === 10 * 60 * 1000 && /កំពុងប្រើ = មានឧបករណ៍បើក App ក្នុង ១០ នាទីចុងក្រោយ · ធ្វើបច្ចុប្បន្នភាពរាល់នាទី \(/.test(el('sbLiveLegend').innerHTML),
+                el('sbLiveLegend').innerHTML);
+            const RealDate = Date;
+            const SKEW = 2 * 3600000;
+            class SkewDate extends RealDate {
+                constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + SKEW); }
+                static now() { return RealDate.now() + SKEW; }
+            }
+            const realGsn = C.getServerNow;
+            C.Date = SkewDate;
+            C.getServerNow = () => RealDate.now() + SKEW;
+            let skewCard = '';
+            try {
+                await C.sbActivityRefresh(true);
+                skewCard = cardOf(el('sbTenantListBody').innerHTML);
+            } finally {
+                C.Date = RealDate;
+                C.getServerNow = realGsn;
+            }
+            ok('⛔ ម៉ោងកុំព្យូទ័រ Admin លឿន ២ ម៉ោង ➜ ហាងនៅ 🟢 «កំពុងប្រើ» (អាយុ last_seen វាស់តាម Postgres `zoe_now` មិនមែនម៉ោងឧបករណ៍)',
+                /data-live="on"/.test(skewCard) && skewCard.indexOf('កំពុងប្រើ · ១ ឧបករណ៍') !== -1 && K.rpcCalls('zoe_now') >= 1, skewCard.slice(0, 500));
+            await c.query("update public.member_devices set last_seen = now() - interval '15 minutes' where serial = 'a1b2c3d4e5f60718'");
+            const useBefore = C.sbAdminLastUseAt;
+            await C.sbActivityRefresh(true);
+            const dayCard = cardOf(el('sbTenantListBody').innerHTML);
+            ok('ប្រើចុងក្រោយ ១៥ នាទីមុន (> ១០ នាទី) ➜ ចំណុចលឿង data-live="day" · «ប្រើចុងក្រោយ ១៥ នាទីមុន» · ឧបករណ៍ data-live="day"',
+                /<span class="kg-live" data-live="day"/.test(dayCard) && dayCard.indexOf('ប្រើចុងក្រោយ ១៥ នាទីមុន') !== -1
+                && /<div class="seat-device-line" data-live="day">/.test(dayCard) && !/data-live="on"/.test(dayCard), dayCard.slice(0, 500));
+            ok('⛔ ការធ្វើបច្ចុប្បន្នភាពរាល់នាទី មិនរាប់ជាសកម្មភាព Admin (មិនពន្យារការចាកចេញពេលមិនប្រើ)', C.sbAdminLastUseAt === useBefore, { useBefore, after: C.sbAdminLastUseAt });
+            await c.query("update public.member_devices set last_seen = now() - interval '50 hours' where serial = 'a1b2c3d4e5f60718'");
+            await C.sbActivityRefresh(true);
+            const offCard = cardOf(el('sbTenantListBody').innerHTML);
+            ok('មិនបានប្រើ ២ ថ្ងៃ ➜ ចំណុចប្រផេះ data-live="off" · «មិនបានប្រើ ២ ថ្ងៃ» · ឧបករណ៍មានថ្ងៃខែ',
+                /<span class="kg-live" data-live="off"/.test(offCard) && offCard.indexOf('មិនបានប្រើ ២ ថ្ងៃ') !== -1
+                && /<div class="seat-device-line" data-live="off">[^<]*ប្រើចុងក្រោយ ២ ថ្ងៃមុន \(/.test(offCard), offCard.slice(0, 500));
+            const fetchesBefore = K.log.fetches.length;
+            await C.sbActivityRefresh(false);
+            ok('ទើបធ្វើបច្ចុប្បន្នភាព (< SB_ACTIVITY_STALE_MS) ➜ មិនអានម្តងទៀត', K.log.fetches.length === fetchesBefore);
+            K.dom.document.hidden = true;
+            await C.sbActivityRefresh(true);
+            delete K.dom.document.hidden;
+            C.sbActivityOwner = {};
+            await C.sbActivityRefresh(true);
+            C.sbActivityOwner = null;
+            ok('ផ្ទាំងលាក់ · ការអានពេញកំពុងដំណើរការ ➜ មិនអាន', K.log.fetches.length === fetchesBefore);
+            await c.query('revoke select on table public.member_devices from authenticated');
+            await C.sbActivityRefresh(true);
+            const staleHtml = el('sbTenantListBody').innerHTML;
+            const staleLegend = el('sbLiveLegend').innerHTML;
+            await c.query('grant select on table public.member_devices to authenticated');
+            ok('⛔ ធ្វើបច្ចុប្បន្នភាពមិនបាន ➜ រក្សាទិន្នន័យចុងក្រោយ (មិនប្រែជា «គ្មាន») · ពន្យល់ «⚠️ ធ្វើបច្ចុប្បន្នភាពមិនបាន — ទិន្នន័យពេល …»',
+                /data-live="off"/.test(cardOf(staleHtml)) && staleHtml.indexOf('អានបញ្ជីឧបករណ៍មិនបាន') === -1 && /⚠️ ធ្វើបច្ចុប្បន្នភាពមិនបាន — ទិន្នន័យពេល /.test(staleLegend), staleLegend);
+            await C.sbActivityRefresh(true);
+            ok('អានបានវិញ ➜ លុបការព្រមាន', !/ធ្វើបច្ចុប្បន្នភាពមិនបាន/.test(el('sbLiveLegend').innerHTML), el('sbLiveLegend').innerHTML);
+        }
         await c.query('revoke select on table public.member_devices from authenticated');
         await C.sbAdminRefresh();
         const devFailHtml = el('sbTenantListBody').innerHTML;

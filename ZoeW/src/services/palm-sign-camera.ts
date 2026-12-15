@@ -4,7 +4,7 @@ import { getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { scanState } from '../core/state';
 import { appZoneParts, appZoneWallClockToMillis } from '../core/timezone';
-import { createScratchCanvas, loadScratchFont, loadScratchImage } from '../platform/document-io';
+import { createScratchCanvas, loadScratchFont, loadScratchImage, onDocumentScrollInput } from '../platform/document-io';
 import { withTimeout } from './network';
 import { initScanEngine, readCanvasSymbols } from './scan-engine';
 import { nativeScanResults, scanQrReader } from './scan-formats';
@@ -16,6 +16,8 @@ export const PALM_SIGN_LIVE_FAST_DIM = 960;
 export const PALM_SIGN_LIVE_GAP_MS = 60;
 
 export const PALM_SIGN_LIVE_DEEP_EVERY = 4;
+
+export const PALM_SIGN_SCROLL_PAUSE_MS = 300;
 
 export const PALM_SIGN_IMAGE_DIMS = [1600, 2600];
 
@@ -446,9 +448,15 @@ export function startPalmSignCamera(onScan: (code: string, photo: string) => voi
     let owned = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let round = 0;
+    let movedAt = 0;
+    const stopMoves = onDocumentScrollInput(() => { movedAt = Date.now(); });
     const active = () => !cancelled && !!videoElement('palmSignVideo');
     const scan = async () => {
         if (!active()) return;
+        if (elapsedSince(movedAt) < PALM_SIGN_SCROLL_PAUSE_MS) {
+            timer = setTimeout(() => void scan(), PALM_SIGN_LIVE_GAP_MS);
+            return;
+        }
         try {
             const canvas = frame();
             const capturedAt = getServerNow();
@@ -488,6 +496,7 @@ export function startPalmSignCamera(onScan: (code: string, photo: string) => voi
     })();
     return () => {
         cancelled = true;
+        stopMoves();
         settle();
         if (timer) clearTimeout(timer);
         if (owned) stream?.getTracks().forEach((track) => track.stop());

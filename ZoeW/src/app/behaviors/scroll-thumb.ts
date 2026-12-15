@@ -48,15 +48,16 @@ export function scrollerVisibleRect(el, rect) {
     return { top, bottom, right: rect.right };
 }
 
-export function scrollThumbGeometry(rect, band, scrollTop, scrollHeight, clientHeight) {
+export function scrollThumbGeometry(rect, band, scrollTop, scrollHeight, clientHeight, pixelRatio = 1) {
     const range = scrollHeight - clientHeight;
     if (!rect || !band || !(range > 1) || !(clientHeight > 0)) return null;
     const track = band.bottom - band.top;
     const h = Math.min(track, Math.max(SCROLL_THUMB_MIN_PX, Math.round(track * clientHeight / scrollHeight)));
     const ratio = Math.min(1, Math.max(0, scrollTop / range));
+    const unit = pixelRatio > 0 && Number.isFinite(pixelRatio) ? pixelRatio : 1;
     return {
         x: Math.round(rect.right - SCROLL_THUMB_INSET_PX - SCROLL_THUMB_WIDTH_PX),
-        y: Math.round(band.top + (track - h) * ratio),
+        y: Math.round((band.top + (track - h) * ratio) * unit) / unit,
         h
     };
 }
@@ -121,13 +122,14 @@ export function setupScrollThumb() {
         if (lastTop.get(el) === top) return;
         lastTop.set(el, top);
         const rect = el.getBoundingClientRect();
-        const inOverlay = el.closest('.modal, .side-drawer') !== null;
+        const inModal = el.closest('.modal') !== null;
+        const inOverlay = inModal || el.closest('.side-drawer') !== null;
         const overlayOpen = !!uiState.isModalOpen || isSideDrawerOpen() || inOverlay;
         const chromeBottom = uiState.chromeHidden || uiState.keyboardOpen ? 0 : pxOf(uiState.tabbarHeightVar);
         const barSpace = el.closest('.page-main') ? pxOf(window.getComputedStyle(el).paddingBottom) : 0;
         const shown = inOverlay ? scrollerVisibleRect(el, rect) : rect;
         const band = scrollThumbBand(shown, window.innerHeight, overlayOpen, pxOf(uiState.chromeTopVar), chromeBottom, barSpace);
-        const geo = scrollThumbGeometry(rect, band, top, el.scrollHeight, el.clientHeight);
+        const geo = scrollThumbGeometry(rect, band, top, el.scrollHeight, el.clientHeight, inModal ? window.devicePixelRatio : 1);
         if (!geo) return;
         publish({ ...geo, shown: true, cut: false });
         tracked = el;

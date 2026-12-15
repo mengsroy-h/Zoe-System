@@ -4928,6 +4928,8 @@ function sbAdminReset(expired) {
     sbActivityReadServerAt = 0;
     sbActivityRefreshFailed = false;
     sbActivityOwner = null;
+    sbListPressed = false;
+    sbListRenderHeld = false;
     sbMemberReadFailed = false;
     sbTenantReadFailed = false;
     sbPolicyCache = {};

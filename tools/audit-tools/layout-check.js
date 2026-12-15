@@ -72,7 +72,8 @@ function reportHeaders(root) {
 const DESKTOP_MIN_CONTAINER = 900;
 const DESKTOP = {
     ZoeW: { container: '.app-pages', card: '.app-card', reveal: [], hide: [] },
-    ZoeKeyGen: { container: '.app-container', card: '.app-card', reveal: ['#appContainer'], hide: [] },
+    // ZoeKeyGen ជាផ្ទាំង (Tab) ៖ ផ្ទាំងដើមបង្ហាញ ➜ ជួរឈរ desktop = របារចំហៀង (`.kg-tabbar`) ក្បែរខ្លឹមសារ + ប្រអប់ទំព័រដើម (`.kg-tile`) ក្បែរគ្នា
+    ZoeKeyGen: { container: '.app-container', card: '.kg-tabbar, .kg-tile', reveal: ['#appContainer'], hide: [] },
 };
 
 const cardRowsAt = (page, cfg) => page.evaluate((c) => {
@@ -1683,10 +1684,14 @@ async function iosChromeLayout(browser, port) {
                 const t = probe.getBoundingClientRect();
                 probe.remove();
                 if (wasHidden) app.classList.add('hidden');
-                return { visible, toastBottom: Math.round(t.bottom), barTop: Math.round(barRect.top) };
+                const bottomBar = barRect.width >= innerWidth * 0.9 && barRect.bottom >= innerHeight - 1;
+                const overlap = t.left < barRect.right && t.right > barRect.left && t.top < barRect.bottom && t.bottom > barRect.top;
+                return { visible, bottomBar, overlap, toastBottom: Math.round(t.bottom), barTop: Math.round(barRect.top) };
             });
             if (!tabOverlap.skip && tabOverlap.visible) {
-                check(tabOverlap.toastBottom <= tabOverlap.barTop + 1, label + ': toast ឈរខាងលើរបា Tab (មិនលិចក្រោមវា)', tabOverlap);
+                // របាខាងក្រោម (ទូរស័ព្ទ) ➜ toast ខាងលើវា · របារចំហៀង (desktop) ➜ toast មិនជាន់វា
+                check(tabOverlap.bottomBar ? tabOverlap.toastBottom <= tabOverlap.barTop + 1 : !tabOverlap.overlap,
+                    label + ': toast ឈរខាងលើរបា Tab (មិនលិចក្រោមវា)', tabOverlap);
             }
 
             if (app === 'ZoeW') {
@@ -1730,7 +1735,7 @@ async function iosChromeLayout(browser, port) {
 
             // ⛔ QR របស់ ZoeKeyGen (Setup Link · កូដអញ្ជើញ) ៖ Link ពិតវែង (Config ពេញ ➜ QR ធំ) ➜ SVG ទំហំថេរ
             //    (`cellSize` × module) ធំជាងកាតលើទូរស័ព្ទ ➜ `text-align: center` មិនអាចដាក់កណ្តាលធាតុធំជាងកន្សោម ➜ ហៀរស្តាំ (រូបថតម្ចាស់គម្រោង)។
-            //    វាស់តាម `renderQrInto()` ពិត ៖ ការ៉េ · ក្នុងកាត · គម្លាតឆ្វេង ≈ ស្តាំ · គ្រប់ទំហំអេក្រង់។
+            //    វាស់តាម `renderQrInto()` ពិត ៖ ការ៉េ · ក្នុងកាត (ឬប្រអប់កូដអញ្ជើញ) · គម្លាតឆ្វេង ≈ ស្តាំ · គ្រប់ទំហំអេក្រង់។
             if (app === 'ZoeKeyGen') {
                 const qrGeo = await page.evaluate((cfg) => {
                     if (typeof generateSetupLink !== 'function' || typeof renderSbInviteResult !== 'function' || typeof switchKgTab !== 'function') {
@@ -1743,7 +1748,7 @@ async function iosChromeLayout(browser, port) {
                     const measure = (id) => {
                         const box = document.getElementById(id);
                         const svg = box && box.querySelector('svg');
-                        const card = box && box.closest('.app-card');
+                        const card = box && (box.closest('.app-card') || box.closest('.modal-content'));
                         if (!svg || !card) return { id, missing: !box ? 'box' : !svg ? 'svg' : 'card' };
                         const r = svg.getBoundingClientRect();
                         const cr = card.getBoundingClientRect();
@@ -1769,15 +1774,19 @@ async function iosChromeLayout(browser, port) {
                     document.getElementById('setupLinkResultBox').classList.add('hidden');
                     document.getElementById('setupLinkQrContainer').innerHTML = '';
                     switchKgTab('shop');
+                    const inviteModal = document.getElementById('sbInviteModal');
+                    if (inviteModal) inviteModal.style.display = '';
                     const shown = reveal('sbInviteResultBox');
                     sbLastInvite = { link: cfg.inviteLink, code: 'ABCD-EFGH', role: 'owner', tenantName: 'Zoe', untilText: '—' };
                     renderSbInviteResult();
                     list.push(measure('sbInviteQrContainer'));
+                    if (typeof closeModal === 'function') closeModal('sbInviteModal');
+                    if (inviteModal) inviteModal.style.display = 'none';
                     sbLastInvite = null;
                     document.getElementById('sbInviteQrContainer').innerHTML = '';
                     document.getElementById('sbInviteResultBox').classList.add('hidden');
                     shown.forEach((el) => el.classList.add('hidden'));
-                    switchKgTab('create');
+                    switchKgTab('home');
                     if (hostHidden) host.classList.add('hidden');
                     return { list };
                 }, QR_PROBE);

@@ -14,25 +14,25 @@ const fs=require('node:fs'), vm=require('node:vm');
 const root=process.argv[1], probes=JSON.parse(process.argv[2]);
 const source=fs.readFileSync(root+'/ZoeKeyGen/app.js','utf8');
 const ast=require(root+'/ZoeW/node_modules/acorn').parse(source,{ecmaVersion:'latest'});
-const names=['seatSellerContext','seatSellerRow','requireLegacySeat','routeSecureSeatLifecycle','databaseUrlOf','isFirebaseDatabaseHost','fetchWithTimeout','seatMetaText','seatDeviceLabel','escapeHtml','renderKeyList','confirmExtendKey','renderNoticeList','sbTenantState','sbDeviceLabel','sbDevicesHtml','sbRestoreScopeBase','sbRestorePolicyOf','sbRestoreProblem','sbRestoreChangedText','sbRestoreHtml','renderSbTenantList','renderSbInviteResult','sbIssueInvite'];
+const names=['seatSellerContext','seatSellerRow','requireLegacySeat','routeSecureSeatLifecycle','databaseUrlOf','isFirebaseDatabaseHost','fetchWithTimeout','seatMetaText','seatDeviceLabel','escapeHtml','renderKeyList','confirmExtendKey','renderNoticeList','sbTenantState','sbDeviceLabel','sbDevicesHtml','sbRestoreScopeBase','sbRestorePolicyOf','sbRestoreProblem','sbRestoreChangedText','sbRestoreHtml','renderSbTenantList','renderSbInviteResult','sbIssueInvite','keyRowCategory','kgSetFilterChips','kgSearchText','kgDateText','kgDaysLeftText','khmerNumber','sbTenantCategory','sbTenantMatches'];
 const pieces=names.map(name=>{
  const node=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);
  if(!node) throw Error('Missing actual source function: '+name);
  return source.slice(node.start,node.end);
-}).concat(['SB_RESTORE_MODES'].map(name=>{
+}).concat(['SB_RESTORE_MODES','KG_SOON_MS','kgOpenItems','keyListFilter','sbTenantFilter'].map(name=>{
  const node=ast.body.find(n=>n.type==='VariableDeclaration'&&n.declarations.length===1&&n.declarations[0].id.name===name);
  if(!node) throw Error('Missing actual source constant: '+name);
- return source.slice(node.start,node.end).replace(/^const /,'var ');
+ return source.slice(node.start,node.end).replace(/^(?:const|let) /,'var ');
 }));
 function fixture(ms){
- const nodes={}, effects={toasts:[],writes:[],rpc:[]};
+ const nodes={keySearchInput:{value:''},sbTenantSearchInput:{value:''}}, effects={toasts:[],writes:[],rpc:[]};
  const c={Date,Intl,console,Promise,Number,String,Math,Map,Set,JSON,Object,Array,isFinite,isNaN,URL,AbortController,setTimeout,clearTimeout,
   fetch:async url=>{if(String(url)!=='https://synthetic-license.firebaseio.com/license_keys/ZOE/SYNTHETICKEY123456789.json')throw Error('Unexpected fixture route: '+url);return{ok:true,json:async()=>({expiresAt:ms-86400000,maxDevices:1,revoked:false})};},
   document:{getElementById:id=>nodes[id]||(nodes[id]={innerHTML:'',textContent:'',value:'1',classList:{toggle(){},add(){},remove(){}}})},
   getServerNow:()=>ms-86400000,captureSensitiveSession:()=>({}),adminOperationIsCurrent:()=>true,isSensitiveSessionCurrent:()=>true,signingPrivateKeyJwk:null,
   waitForServerTimeSync:async()=>true,captureKeygenClock:()=>({now:ms-86400000}),keygenClockIsCurrent:()=>true,
   withTimeout:async p=>p,showToast:message=>effects.toasts.push(message),alert:message=>{throw Error(message);},
-  closeModal(){},refreshKeyList(){},renderSbLookupTargets(){},setSbAdminBusy(){},sbAdminIsCurrent:()=>true,
+  closeModal(){},openModalHelper(){},refreshKgStatus(){},refreshKeyList(){},renderSbLookupTargets(){},setSbAdminBusy(){},sbAdminIsCurrent:()=>true,
   sbAdminRpc:async(session,name,payload)=>{effects.rpc.push({name,payload});return{ok:true,body:[{code:'synthetic',expires_at:new Date(ms).toISOString()}]};},
   sbInviteSetupLink:()=>'',renderQrInto(){},sbAdminErrorText:()=>'',
   fb:{ref:(db,p)=>p,runTransaction:async(p,updater)=>{const value=updater(ms-86400000);effects.writes.push({p,value});return{committed:true,snapshot:{val:()=>value}};}},

@@ -16,7 +16,7 @@ function realLicenseAppCodeDecl(source) {
 // ⛔ ស្លាក និងថេរកៅអីត្រូវ **ស្រង់ចេញពីកូដ ship ពិត** មិនមែនចម្លងមកទីនេះ ៖
 //    ច្បាប់ចម្លងក្នុង sandbox ធ្វើឲ្យតេស្តវាស់អ្វីដែលវាសរសេរខ្លួនឯង។
 function realDecl(source, name) {
-    const m = source.match(new RegExp('^const ' + name + ' = .*;$', 'm'));
+    const m = source.match(new RegExp('^(?:const|let) ' + name + ' = .*;$', 'm'));
     if (!m) throw new Error('not found: const ' + name + ' ក្នុង ZoeKeyGen/app.js');
     return m[0];
 }
@@ -76,6 +76,8 @@ async function build(publicData, metaData, seatData) {
     vm.runInContext(realLicenseAppCodeDecl(src), ctx);
     vm.runInContext([realDecl(src, 'APP_LABELS'), realDecl(src, 'LICENSE_SEAT_SLOT_NAMES'),
         realDecl(src, 'LICENSE_SEAT_MAX')].join('\n'), ctx);
+    // បញ្ជីជាកាត ៖ ថេរ · តម្រង · កាតបើក ស្រង់ពីកូដ ship ពិត (មិនចម្លង)
+    vm.runInContext(['KG_SOON_MS', 'kgOpenItems', 'keyListFilter'].filter((n) => new RegExp('^(?:const|let) ' + n + ' = ', 'm').test(src)).map((n) => realDecl(src, n)).join('\n'), ctx);
     vm.runInContext(`
         var keyListCache = [];
         var keyListSessionGeneration = 0;
@@ -83,8 +85,10 @@ async function build(publicData, metaData, seatData) {
         function withTimeout(p) { return p; }
         function getServerNow() { return 0; }
         function renderKeyListStub() { __log.rendered = keyListCache; }
+        function refreshKgStatus() {}
     `, ctx);
     vm.runInContext(sliceFns(src, ['seatLimitOf', 'seatDevicesOf', 'refreshKeyList', 'renderKeyList', 'escapeHtml']
+        .concat(['keyRowCategory', 'kgSearchText', 'kgSetFilterChips', 'kgDateText', 'kgDaysLeftText', 'khmerNumber'].filter((n) => src.includes('function ' + n + '(')))
         .concat(SEAT_META_FNS.filter((n) => src.includes('function ' + n + '(')))), ctx);
     vm.runInContext('const __origRender = renderKeyList;', ctx);
     await vm.runInContext('refreshKeyList()', ctx);

@@ -40,7 +40,7 @@ async function scenario(action, stage) {
   let enteredGate = false;
   const ctx = vm.createContext({URL, atob, console, Date, Promise, performance: {now: () => Date.now()},
     document: {getElementById: el, querySelectorAll: () => []},
-    safeStoreSet() {}, safeStoreRemove() {}, updateSigningKeyBadge() {}, refreshKgStatus() {},
+    safeStoreSet() {}, safeStoreRemove() {}, updateSigningKeyBadge() {}, refreshKgStatus() {}, closeModal() {},
     renderSbLookupTargets() {}, showToast: t => toasts.push(t), alert: t => alerts.push(t),
     sbAdminRefresh: async () => {},
     fetchWithTimeout: async (url, _init) => {

@@ -357,7 +357,23 @@ const D = (() => { const t = new Date(); return t.getFullYear() + '-' + String(t
         const box = document.getElementById('appContainer');
         if (box) box.classList.remove('hidden');
         const tabs = [];
-        for (const t of ['create', 'list', 'shop', 'link', 'notice']) { if (typeof window.switchKgTab === 'function') window.switchKgTab(t); tabs.push(t); }
+        const tabNames = [...new Set([...document.querySelectorAll('[data-act="switchKgTab"][data-args]')].map((b) => { try { return JSON.parse(b.getAttribute('data-args'))[0]; } catch (e) { return ''; } }).filter(Boolean))];
+        for (const t of tabNames) {
+            if (typeof window.switchKgTab !== 'function') break;
+            window.switchKgTab(t);
+            if (box && box.classList.contains('kg-tab-' + t)) tabs.push(t);
+        }
+        const asks = [];
+        if (typeof window.kgAsk === 'function') {
+            window.kgAsk({ kind: 'choice', title: 'probe', text: 'probe', value: 'b', okText: 'ok', options: [{ value: 'a', label: 'A', hint: 'a' }, { value: 'b', label: 'B', hint: 'b' }] });
+            await new Promise((r) => setTimeout(r, 100));
+            asks.push(document.querySelectorAll('#kgAskChoiceBox .kg-choice.on').length);
+            window.kgAsk({ kind: 'days', title: 'probe', text: 'probe', value: 30, max: 365, base: Date.now(), okText: 'ok' });
+            await new Promise((r) => setTimeout(r, 100));
+            asks.push(!document.getElementById('kgAskPreview').classList.contains('hidden'));
+            if (typeof window.cancelKgAsk === 'function') window.cancelKgAsk();
+        }
+        if (typeof window.switchKgTab === 'function') window.switchKgTab('home');
         const qrBox = document.getElementById('setupLinkQrContainer');
         const qrOk = typeof window.renderQrInto === 'function' && window.renderQrInto(qrBox, 'https://zoew.example/setup?x=1') && !!qrBox.querySelector('svg');
         const pin = document.getElementById('pinModal');
@@ -376,10 +392,13 @@ const D = (() => { const t = new Date(); return t.getFullYear() + '-' + String(t
         document.body.appendChild(probe);
         await new Promise((r) => setTimeout(r, 200));
         const violations = window.__cspViolations || [];
-        return { tabs, qrOk, widths, checkRowFlex: checkRow ? getComputedStyle(checkRow).display : null, statusFlex: status ? getComputedStyle(status).display : null,
+        return { tabs, tabNames, asks, qrOk, widths, checkRowFlex: checkRow ? getComputedStyle(checkRow).display : null, statusFlex: status ? getComputedStyle(status).display : null,
             beforeProbe: violations.slice(0, before), probeViolations: violations.slice(before) };
     });
-    ok('ZoeKeyGen ៖ ០ ការរំលោភ CSP ពេល boot · ផ្ទាំងទាំង ៥ · ប្រអប់ PIN · QR (SVG)', kg.beforeProbe.length === 0 && kg.tabs.length === 5 && kg.qrOk === true, kg);
+    ok('ZoeKeyGen ៖ ០ ការរំលោភ CSP ពេល boot · គ្រប់ផ្ទាំង (ស្រង់ពីប៊ូតុង switchKgTab ពិត ≥ ៦ ហើយបើកបានទាំងអស់) · ប្រអប់ PIN · ប្រអប់ kgAsk (ជ្រើស · ចំនួនថ្ងៃ) · QR (SVG)',
+        kg.beforeProbe.length === 0 && kg.tabNames.length >= 6 && kg.tabs.length === kg.tabNames.length
+        && ['home', 'shop', 'key', 'link', 'notice', 'settings'].every((t) => kg.tabs.indexOf(t) !== -1)
+        && kg.asks[0] === 1 && kg.asks[1] === true && kg.qrOk === true, kg);
     ok('ZoeKeyGen ៖ ទទឹងប្រអប់តាម class (`modal-w-300` < `modal-w-460`) · QR មានទទឹង · check-row និង status ជា flex (style ចេញពី style.css)',
         kg.widths.pin > 100 && kg.widths.keypair > kg.widths.pin && kg.widths.qr > 50 && kg.checkRowFlex === 'flex' && kg.statusFlex === 'flex', kg.widths);
     ok('ZoeKeyGen ៖ probe ផ្ទុយ — style attribute ដែលចាក់ត្រូវ CSP បដិសេធពិត (`style-src-attr`)',

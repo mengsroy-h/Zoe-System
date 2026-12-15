@@ -165,8 +165,9 @@ describe('ការគ្រប់គ្រងឧបករណ៍សុវត្�
         const h = await harness(); const body = { innerHTML: '' };
         Object.assign(h.ctx, { document: { getElementById: () => body }, getServerNow: () => 1000000,
             keyListCache: [{ id: 'ABCDEFGHIJKLMNOP', paths: ['ZOE'], perApp: { ZOE: { seatProtocol: 2 } }, scope: 'ZOE', expiresAt: 5000000, maxDevices: 5, seatDevices: [], revoked: false }],
-            APP_LABELS: { ZOE: 'ZOE' }, escapeHtml: String, seatReadFailed: false });
-        const renderer = source.slice(source.indexOf('function renderKeyList()'), begin);
+            APP_LABELS: { ZOE: 'ZOE' }, escapeHtml: String, seatReadFailed: false, refreshKgStatus: () => {} });
+        const listStart = source.indexOf('const KG_SOON_MS') !== -1 ? source.indexOf('const KG_SOON_MS') : source.indexOf('function renderKeyList()');
+        const renderer = source.slice(listStart, begin);
         vm.runInContext(renderer, h.ctx); h.ctx.renderKeyList();
         expect(body.innerHTML).toContain('ពិនិត្យពី Server សុវត្ថិភាព');
         expect(body.innerHTML).not.toContain('badge-active');

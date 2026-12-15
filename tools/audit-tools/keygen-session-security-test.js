@@ -255,6 +255,7 @@ function build(options) {
         'seatLimitOf',
         'generateLicenseKey',
         'openExtendModal',
+        ...(src.indexOf('function refreshExtendPreview(') !== -1 ? ['refreshExtendPreview', 'kgDateText'] : []),
         ...(src.indexOf('function readExpiresAtViaRest(') !== -1 ? ['readDatabaseUrlFromConfig', 'isFirebaseDatabaseHost', 'fetchWithTimeout', 'databaseUrlOf', 'readExpiresAtViaRest'] : []),
         'confirmExtendKey',
         'toggleRevokeKey',

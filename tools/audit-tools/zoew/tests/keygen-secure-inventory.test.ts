@@ -152,8 +152,9 @@ describe('បញ្ជីឧបករណ៍សុវត្ថិភាពរប�
     it('មុខងារថ្មីអានពីគ្រប់គ្រងសោដោយមិនផ្លាស់ប្ដូរសិទ្ធិ', async () => {
         mount();
         const ctx = vm.createContext({ document });
-        vm.runInContext(source.slice(source.indexOf('function renderKeyList('), source.indexOf('function seatSellerContext(')), ctx);
-        Object.assign(ctx, { keyListCache: [{ id: keyId, paths: ['ZOE'], perApp: { ZOE: { seatProtocol: 2 } }, scope: 'ZOE', seatDevices: [] }], getServerNow: () => 1, APP_LABELS: { ZOE: 'ZoeW' }, escapeHtml: (text: string) => text });
+        const listStart = source.indexOf('const KG_SOON_MS') !== -1 ? source.indexOf('const KG_SOON_MS') : source.indexOf('function renderKeyList(');
+        vm.runInContext(source.slice(listStart, source.indexOf('function seatSellerContext(')), ctx);
+        Object.assign(ctx, { refreshKgStatus: () => {}, keyListCache: [{ id: keyId, paths: ['ZOE'], perApp: { ZOE: { seatProtocol: 2 } }, scope: 'ZOE', seatDevices: [] }], getServerNow: () => 1, APP_LABELS: { ZOE: 'ZoeW' }, escapeHtml: (text: string) => text });
         ctx.renderKeyList();
         expect(document.querySelector('[data-action="secure-inventory"]')?.getAttribute('data-key-id')).toBe(keyId);
         expect(document.querySelector('[data-act="openSetupSeatInventory"]')).not.toBeNull();

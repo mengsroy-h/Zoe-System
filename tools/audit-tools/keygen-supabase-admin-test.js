@@ -89,8 +89,10 @@ const SB_FN_NAMES = [...decls.keys()].filter((n) => decls.get(n).kind === 'funct
 const SB_VAR_NAMES = [...decls.keys()].filter((n) => decls.get(n).kind !== 'function' && /^(SB_|sb[A-Z])/.test(n));
 const HELPER_FNS = [...['keygenIdleStamp', 'keygenIdleElapsed', 'getTrustedServerNow', 'captureKeygenClock'].filter(n => decls.has(n)), 'fetchWithTimeout', 'elapsedSince', 'captureSensitiveSession', 'isSensitiveSessionCurrent', 'invalidateSensitiveSession', 'clearSecureKeySetup', ...(decls.has('lookupSetupScrubUrl') ? ['lookupSetupScrubUrl', 'lookupSetupSecretName'] : []), 'adminOwnerIsCurrent', 'adminOperationIsCurrent', 'safeStoreGet',
     'safeStoreSet', 'lookupSetupBaseUrl', 'escapeHtml', 'copySensitiveText', 'showLoginModalWithPrefill', 'makeQrCode', 'renderQrInto',
-    'downloadQrPng', 'saveQrImage', 'seatMetaText'];
-const HELPER_VARS = ['SETUP_LINK_URL_KEY', 'QR_MAX_MODULES', 'lookupSetupGeneration', 'secureKeySetup'];
+    'downloadQrPng', 'saveQrImage', 'seatMetaText',
+    // បញ្ជីហាងជាកាត ៖ helper ស្រង់តែពេលមាន ➜ tree មុនកែ (តារាង) នៅវាស់ឥរិយាបថបាន ហើយការអះអាងខាងក្រោមធ្លាក់ពិត (មិនគាំងពេលស្រង់)
+    ...['khmerNumber', 'kgSearchText', 'kgDateText', 'kgDaysLeftText', 'kgSetFilterChips'].filter(n => decls.has(n))];
+const HELPER_VARS = ['SETUP_LINK_URL_KEY', 'QR_MAX_MODULES', 'lookupSetupGeneration', 'secureKeySetup', ...['KG_SOON_MS', 'kgOpenItems'].filter(n => decls.has(n))];
 const REQUIRED_SB = ['sbAdminConfigProblem', 'sbAdminLogin', 'sbAdminLogout', 'sbAdminReset', 'sbAdminRefresh', 'renderSbTenantList', 'sbCreateTenant',
     'sbTenantAction', 'sbIssueInvite', 'sbIssueResetCode', 'copySbInviteLink', 'copySbInviteCode', 'copySbResetCode', 'restoreSbAdminConfig'];
 const missing = REQUIRED_SB.filter((n) => SB_FN_NAMES.indexOf(n) === -1)
@@ -304,7 +306,7 @@ function makeDom() {
 
 function buildKeygen(env) {
     const dom = makeDom();
-    const log = { alerts: [], toasts: [], confirms: [], prompts: [], fetches: [], clipboard: [], errors: [] };
+    const log = { alerts: [], toasts: [], confirms: [], prompts: [], asks: [], fetches: [], clipboard: [], errors: [] };
     const answers = { confirm: [], prompt: [] };
     let gate = null;
     let responseGate = null;
@@ -330,6 +332,8 @@ function buildKeygen(env) {
         alert: (m) => log.alerts.push(String(m)),
         confirm: (m) => { log.confirms.push(String(m)); return answers.confirm.length ? answers.confirm.shift() : true; },
         prompt: (m, d) => { log.prompts.push(String(m)); return answers.prompt.length ? answers.prompt.shift() : d; },
+        // ប្រអប់ក្នុង App (`kgAsk()`) ៖ ចម្លើយពីជួរដដែល (ចំនួនថ្ងៃ · គន្លឹះរបៀបស្តារ · null = បោះបង់) · ជួរទទេ ➜ តម្លៃដើមរបស់ប្រអប់ (ដូច prompt() ចាស់) · spec កត់ទុកសម្រាប់អះអាងអត្ថបទ និងជម្រើស
+        kgAsk: (spec) => { log.asks.push(spec); log.prompts.push(String(spec.text)); return Promise.resolve(answers.prompt.length ? answers.prompt.shift() : (spec.value == null ? null : String(spec.value))); },
         showToast: (m) => log.toasts.push(String(m)),
         getServerNow: () => Date.now(),
         performance: { now: () => Date.now() },
@@ -394,9 +398,15 @@ async function adminMutationFailureModes() {
             if (mode === 'reject') C.fetch = () => Promise.reject(new Error('offline'));
             if (mode === 'absent') C.fetch = undefined;
             if (mode === 'hang' || mode === 'late') C.fetch = () => new Promise((resolve) => { finishResponse = resolve; });
+            const busyNow = () => C.sbAdminBusy === true && K.dom.el('sbIssueResetBtn').disabled === true;
+            // sb-extend រង់ចាំប្រអប់ក្នុង App (async) មុនការងារចាប់ផ្តើម ➜ វាស់ស្ថានភាពនៅពេលការងារចាប់ផ្តើមពិត (ការហៅ setSbAdminBusy(true) ដំបូង)
+            let busyAtStart = null;
+            const realSetBusy = C.setSbAdminBusy;
+            C.setSbAdminBusy = (b) => { realSetBusy(b); if (b && busyAtStart === null) busyAtStart = busyNow(); };
             const pending = action === 'reset' ? C.sbIssueResetCode() : action === 'remove' ? C.sbRemoveMember('tenant-test', 'sokha') : C.sbTenantAction('tenant-test', action);
-            ok(action + ' / ' + mode + ' ៖ ការងារចាប់ផ្តើម ➜ ប៊ូតុងចេញកូដជាប់', C.sbAdminBusy === true && K.dom.el('sbIssueResetBtn').disabled === true);
+            const busySync = busyNow();
             await pending;
+            ok(action + ' / ' + mode + ' ៖ ការងារចាប់ផ្តើម ➜ ប៊ូតុងចេញកូដជាប់', action === 'sb-extend' ? busyAtStart === true : busySync && busyAtStart === true, { busySync, busyAtStart });
             ok(action + ' / ' + mode + ' ៖ បរាជ័យ/ដល់ពិដាន ➜ ប្រាប់បញ្ហា · ដោះប៊ូតុង', C.sbAdminBusy === false && K.dom.el('sbIssueResetBtn').disabled === false && K.log.alerts.length === 1);
             if (mode === 'late') {
                 const before = JSON.stringify([K.log.alerts, K.log.toasts, C.sbLastInvite, C.sbLastResetCode]);
@@ -772,21 +782,22 @@ async function behavior() {
         K.answers.prompt.push(null);
         await C.sbTenantAction(tid770, 'sb-restore');
         a = K.log.alerts.length;
-        for (const raw of ['abc', '0', '4', '1.5', '']) {
+        for (const raw of ['abc', '0', '4', '1.5', '', 'palm ', 'constructor']) {
             K.answers.prompt.push(raw);
             await C.sbTenantAction(tid770, 'sb-restore');
         }
-        ok('prompt បោះបង់ · លេខមិនត្រឹមត្រូវ («abc» · «0» · «4» · «1.5» · ទទេ) ➜ alert restore-mode-invalid · គ្មាន RPC', setCalls() === s0
-            && alertsSince(a).length === 5 && alertsSince(a).every((t) => t === C.SB_ADMIN_ERROR_TEXT['restore-mode-invalid']), alertsSince(a));
-        K.answers.prompt.push('3');
-        K.answers.confirm.push(false);
+        ok('ប្រអប់បោះបង់ · តម្លៃមិនមែនគន្លឹះរបៀប («abc» · «0» · «4» · «1.5» · ទទេ · «palm » · «constructor») ➜ alert restore-mode-invalid · គ្មាន RPC', setCalls() === s0
+            && alertsSince(a).length === 7 && alertsSince(a).every((t) => t === C.SB_ADMIN_ERROR_TEXT['restore-mode-invalid']), alertsSince(a));
+        const restoreAsk = K.log.asks[K.log.asks.length - 1];
+        ok('ប្រអប់ការស្តារ ៖ ប្រភេទជ្រើស · របៀបបច្ចុប្បន្ន «ZTO Cookie» ជ្រើសរួច · ការកែចុងក្រោយ · ជម្រើសទាំង ៣ តាម SB_RESTORE_MODES (គន្លឹះ + ស្លាក)',
+            !!restoreAsk && restoreAsk.kind === 'choice' && restoreAsk.value === 'cookie'
+            && /បច្ចុប្បន្ន ៖ ZTO Cookie · កែចុងក្រោយ [^·]+ · boss@admin\.zoe\.test/.test(restoreAsk.text)
+            && JSON.stringify(restoreAsk.options.map((o) => [o.value, o.label])) === JSON.stringify(Object.keys(C.SB_RESTORE_MODES).map((m) => [m, C.SB_RESTORE_MODES[m]])),
+            restoreAsk);
+        const confirmsBeforeRestore = K.log.confirms.length;
+        K.answers.prompt.push('local');
         await C.sbTenantAction(tid770, 'sb-restore');
-        ok('បដិសេធ confirm ➜ គ្មាន RPC · policy មិនប្រែ', setCalls() === s0 && (await policyOf(tid770)).mode === 'cookie');
-        ok('prompt បង្ហាញរបៀបបច្ចុប្បន្ន «ZTO Cookie» · ការកែចុងក្រោយ និងជម្រើសទាំង ៣', /បច្ចុប្បន្ន ៖ ZTO Cookie\nកែចុងក្រោយ [^\n]+ · boss@admin\.zoe\.test/.test(K.log.prompts[K.log.prompts.length - 1])
-            && /1 = ZTO Palm\n2 = ZTO Cookie\n3 = Sheet \/ គ្មាន ZTO/.test(K.log.prompts[K.log.prompts.length - 1]), K.log.prompts[K.log.prompts.length - 1]);
-        K.answers.prompt.push('3');
-        K.answers.confirm.push(true);
-        await C.sbTenantAction(tid770, 'sb-restore');
+        ok('ជ្រើសក្នុងប្រអប់ = ការបញ្ជាក់ (គ្មាន confirm() ទី ២)', K.log.confirms.length === confirmsBeforeRestore);
         const local770 = await policyOf(tid770);
         ok('ប្ដូរទៅ «Sheet / គ្មាន ZTO» ➜ mode local · branch ទទេ · epoch 2 · scope ដដែល', !!local770 && local770.mode === 'local' && local770.branch === ''
             && local770.epoch === 2 && local770.scope === origin + '#' + tid770, local770);
@@ -794,37 +805,32 @@ async function behavior() {
         const other = await H.as(c, ADMIN, 'select public.admin_set_restore_policy($1, $2, $3, $4) as r', [tid770, 'cookie', origin, 2]);
         ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ ឧបករណ៍ផ្សេងប្ដូរទៅ cookie (epoch 3)', !!other.rows && other.rows[0].r.epoch === 3, other.error);
         a = K.log.alerts.length;
-        K.answers.prompt.push('1');
-        K.answers.confirm.push(true);
+        K.answers.prompt.push('palm');
         await C.sbTenantAction(tid770, 'sb-restore');
         const stale770 = await policyOf(tid770);
         ok('cache ចាស់ (epoch 2) ➜ policy-changed · policy របស់ឧបករណ៍ផ្សេងមិនត្រូវសរសេរជាន់ · បញ្ជីធ្វើបច្ចុប្បន្នភាព', stale770.mode === 'cookie' && stale770.epoch === 3
             && alertsSince(a).join().indexOf(C.SB_ADMIN_ERROR_TEXT['policy-changed']) !== -1 && !!C.sbPolicyCache[tid770] && C.sbPolicyCache[tid770].epoch === 3,
             { stale770, alerts: alertsSince(a) });
-        K.answers.prompt.push('1');
-        K.answers.confirm.push(true);
+        K.answers.prompt.push('palm');
         await C.sbTenantAction(tid770, 'sb-restore');
         const palm770 = await policyOf(tid770);
         ok('ក្រោយ Refresh ➜ ប្ដូរទៅ Palm បាន (epoch 4 · branch = សាខាហាង)', palm770.mode === 'palm' && palm770.epoch === 4 && palm770.branch === '770001', palm770);
         await c.query("update public.tenants set branch_code = '770002' where id = $1", [tid770]);
         await C.sbAdminRefresh();
         ok('ប្ដូរលេខសាខាហាង ➜ ការស្តារ «⚠️ សាខាមិនត្រូវ»', /badge-revoked"(?: title="[^"]*")?>⚠️ សាខាមិនត្រូវ</.test(el('sbTenantListBody').innerHTML));
-        K.answers.prompt.push('1');
-        K.answers.confirm.push(true);
+        K.answers.prompt.push('palm');
         await C.sbTenantAction(tid770, 'sb-restore');
         const fixed770 = await policyOf(tid770);
         ok('កំណត់ម្តងទៀត ➜ branch = សាខាថ្មី 770002 · epoch 5', fixed770.branch === '770002' && fixed770.epoch === 5 && fixed770.mode === 'palm', fixed770);
         await c.query("update public.tenants set branch_code = '770001' where id = $1", [tid770]);
         await C.sbAdminRefresh();
-        K.answers.prompt.push('1');
-        K.answers.confirm.push(true);
+        K.answers.prompt.push('palm');
         await C.sbTenantAction(tid770, 'sb-restore');
         const legacy = await H.as(c, ADMIN, "select * from public.admin_create_tenant($1, $2, now() + interval '30 days')", ['ហាងចាស់', '550001']);
         const tidLegacy = legacy.rows ? legacy.rows[0].id : null;
         await C.sbAdminRefresh();
         ok('ហាងដែលបង្កើតដោយ RPC ចាស់ (គ្មាន policy) ➜ «⚠️ មិនទាន់កំណត់»', !!tidLegacy && /badge-revoked" title="">⚠️ មិនទាន់កំណត់</.test(el('sbTenantListBody').innerHTML), legacy.error);
-        K.answers.prompt.push('2');
-        K.answers.confirm.push(true);
+        K.answers.prompt.push('cookie');
         await C.sbTenantAction(tidLegacy, 'sb-restore');
         const legacyPolicy = tidLegacy ? await policyOf(tidLegacy) : null;
         ok('កំណត់ការស្តារហាងគ្មាន policy (epoch ដែលរំពឹង 0) ➜ cookie · epoch 1 · branch = សាខាហាង', !!legacyPolicy && legacyPolicy.mode === 'cookie'
@@ -833,8 +839,7 @@ async function behavior() {
             p: ['zoew_restore_policy', 'shop'], v: { v: 1, mode: 'cookie', scope: 'https://other-project.supabase.co#' + tidLegacy, branch: '550001', epoch: 2 } }])]);
         await C.sbAdminRefresh();
         ok('policy ដែល scope ជា project ផ្សេង ➜ «⚠️ URL មិនត្រូវ»', /badge-revoked"(?: title="[^"]*")?>⚠️ URL មិនត្រូវ</.test(el('sbTenantListBody').innerHTML));
-        K.answers.prompt.push('2');
-        K.answers.confirm.push(true);
+        K.answers.prompt.push('cookie');
         await C.sbTenantAction(tidLegacy, 'sb-restore');
         const rescoped = await policyOf(tidLegacy);
         ok('កំណត់ម្តងទៀត ➜ scope = URL Supabase របស់ ZoeKeyGen · epoch 3', rescoped.scope === origin + '#' + tidLegacy && rescoped.epoch === 3, rescoped);

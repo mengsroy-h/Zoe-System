@@ -1122,6 +1122,7 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
 
 ## Barcode scanner
 
+- Every camera `<video>` (scan page · Config QR · Sign) carries the transparent `BLANK_VIDEO_POSTER` (`services/camera.ts`): without a `poster` the Android WebView paints its grey ▶ placeholder until the first frame ⛔ never a camera `<video>` without it (`tools/audit-tools/zoew/tests/palm-sign-multi-day.test.tsx` derives every `<video>` from the source).
 - ZXing-WASM in the repo (`vendor/zxing-wasm.js` + `vendor/zxing_reader.wasm`, both in `CORE_SHELL`) via
   `ZXingWASM.readBarcodes(imageData, options)` ⛔ CSP needs `'wasm-unsafe-eval'`.
 - **Code 128 + QR only** (`SCAN_FORMAT_NAMES = ['Code128']` for the live band · `SCAN_QR_FORMAT_NAMES` / `NATIVE_SCAN_QR_FORMAT_NAMES` in

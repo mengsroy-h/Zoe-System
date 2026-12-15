@@ -7,7 +7,7 @@ export function onDocumentVisibilityChange(fn: () => void): () => void {
     return () => document.removeEventListener('visibilitychange', fn);
 }
 
-const SCROLL_INPUT_EVENTS = ['scroll', 'touchstart', 'touchmove', 'wheel'];
+const SCROLL_INPUT_EVENTS = ['scroll', 'touchstart', 'wheel'];
 
 export function onDocumentScrollInput(fn: () => void): () => void {
     const options = { capture: true, passive: true };

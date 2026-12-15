@@ -106,7 +106,7 @@ it('iOS (គ្មាន BarcodeDetector) ៖ frame ធម្មតាអាន�
 // ⛔ របាយការណ៍ម្ចាស់ ៖ ខ្សែរមូរក្នុងផ្ទាំង Sign (APK) មិនរលូន។ វាស់ (Chromium · CPU ÷៤ · កាមេរ៉ាក្លែង · ១៤ កញ្ចប់) ៖ ការអានបាកូដរាល់
 //    ជុំ (drawImage frame + ZXing លើ main thread) កាន់ main thread ~៦៧% ➜ ខ្សែ (គូរដោយ JS រាល់ frame) លោតរហូតដល់ ~៤៧០ms ·
 //    កាមេរ៉ាឈប់ ➜ frame ១៧ms ថេរ។ ពេលអូស/រមូរ អ្នកប្រើមិនតម្រង់កាមេរ៉ា ➜ ផ្អាកការអាន រហូតស្ងប់ PALM_SIGN_SCROLL_PAUSE_MS។
-it('↕️ រមូរបញ្ជី · អូសម្រាមដៃ · wheel ➜ ផ្អាកការអានបាកូដ (main thread ទំនេរឲ្យការរមូរ) · ស្ងប់ ➜ អានបន្ត · បិទផ្ទាំង ➜ ដក listener', async () => {
+it('↕️ រមូរបញ្ជី · ចាប់ផ្តើមប៉ះ · wheel ➜ ផ្អាកការអានបាកូដ (main thread ទំនេរឲ្យការរមូរ) · ស្ងប់ ➜ អានបន្ត · ម្រាមដៃនៅលើអេក្រង់ (touchmove) មិនផ្អាក · បិទផ្ទាំង ➜ ដក listener', async () => {
     vi.useFakeTimers();
     const added = vi.spyOn(document, 'addEventListener');
     const removed = vi.spyOn(document, 'removeEventListener');
@@ -118,7 +118,7 @@ it('↕️ រមូរបញ្ជី · អូសម្រាមដៃ · whee
         const calls = () => vi.mocked(readCanvasSymbols).mock.calls.length;
         const before = calls();
         expect(before, '(លក្ខខណ្ឌចាំបាច់) ការអានបាកូដកំពុងរត់មុនរមូរ').toBeGreaterThan(1);
-        const kinds = ['scroll', 'touchmove', 'wheel', 'touchstart'];
+        const kinds = ['scroll', 'touchstart', 'wheel'];
         for (let i = 0; i < 24; i++) {
             const kind = kinds[i % kinds.length];
             (kind === 'scroll' ? list : document).dispatchEvent(new Event(kind));
@@ -128,6 +128,12 @@ it('↕️ រមូរបញ្ជី · អូសម្រាមដៃ · whee
         expect(during, '⛔ រមូរ ១.២ វិនាទី ➜ មិនអានបាកូដ (ក្រៅពីជុំដែលកំពុងរត់)').toBeLessThanOrEqual(1);
         await vi.advanceTimersByTimeAsync(PALM_SIGN_SCROLL_PAUSE_MS + PALM_SIGN_LIVE_GAP_MS * 4);
         expect(calls(), 'ស្ងប់ ➜ អានបន្ត').toBeGreaterThan(before + during + 1);
+        const resting = calls();
+        for (let i = 0; i < 20; i++) {
+            document.dispatchEvent(new Event('touchmove'));
+            await vi.advanceTimersByTimeAsync(50);
+        }
+        expect(calls() - resting, '⛔ ម្រាមដៃនៅលើអេក្រង់ពេលតម្រង់កាមេរ៉ា (touchmove តិចៗ គ្មានការរមូរ) ១ វិនាទី ➜ នៅអានបាកូដ').toBeGreaterThan(5);
         close();
         const on = added.mock.calls.filter(([type]) => kinds.includes(String(type)));
         const off = removed.mock.calls.filter(([type]) => kinds.includes(String(type)));

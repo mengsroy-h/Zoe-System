@@ -2776,6 +2776,9 @@
     "tools/audit-tools/zoew/tests/ios-synthetic-click-focus.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/ios-tabbar-track-render.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/item-level-rows-gone.test.ts": {
       "policy": "zoew-self-verification"
     },

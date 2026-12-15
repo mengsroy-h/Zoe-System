@@ -26,7 +26,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { refTo, setElementScrollTop } from '../../../../ZoeW/src/app/refs';
-import { CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, CHROME_TOUCH_STALE_MS, CHROME_TRACK_MIN_PX, CHROME_TRACK_SETTLE_MS, FINGER_DIRECTION_SLOP_PX, chromeTracksScroll, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
+import { CHROME_FINGER_FRESH_MS, CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, CHROME_TOUCH_STALE_MS, CHROME_TRACK_CHAIN_MS, CHROME_TRACK_MIN_PX, CHROME_TRACK_SETTLE_MS, FINGER_DIRECTION_SLOP_PX, chromeTracksScroll, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -574,6 +574,67 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
                 touchAt(list, 'touchend', null);
             });
         });
+
+        it('⛔ អូសឡើងចុះញាប់ៗ (វីដេអូម្ចាស់ IMG_822) ៖ អូសម្រាមដៃចុះ ➜ touch event លែងមកដល់ `document` ➜ flick ឡើង (បញ្ជីរមូរចុះ) ➜ លាក់ ⛔ ទិសម្រាមដៃចាស់មិនបិទ', async () => {
+            await asIOS(async () => {
+                await settle(list, 1200);
+                let y = 300;
+                touchAt(list, 'touchstart', y);
+                for (const top of [1160, 1120, 1080, 1040]) {
+                    y += 40;
+                    touchAt(list, 'touchmove', y);
+                    await scrollTo(list, top);
+                }
+                expect(uiState.chromeHidden).toBe(false);
+                await scrollTo(list, 1020);
+                await wait(CHROME_FINGER_FRESH_MS + 20);
+                const shifts: number[] = [];
+                for (const top of [1070, 1130, 1200, 1270]) {
+                    await scrollTo(list, top);
+                    shifts.push(uiState.chromeTrackShift);
+                }
+                expect(uiState.chromeHidden).toBe(true);
+                expect(shifts[0]).toBeGreaterThan(0);
+                touchAt(list, 'touchend', null);
+            });
+        });
+
+        it('⛔ flick ពេលបញ្ជីកំពុង momentum (កំណត់ត្រា iPhone ម្ចាស់ A691) ៖ iOS មិនផ្ញើ touch event ➜ ផុត CHROME_SCROLL_INTENT_MS ➜ ការរមូរជាប់គ្នាក្នុង CHROME_TRACK_CHAIN_MS នៅរាប់ ➜ បត់ទិសបង្ហាញ · បត់ម្តងទៀតលាក់', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                await fingerDrag(list, [1040, 1080, 1120, 1160, 1200], 600, -40);
+                expect(uiState.chromeHidden).toBe(true);
+                let top = 1200;
+                const until = performance.now() + CHROME_SCROLL_INTENT_MS + 200;
+                while (performance.now() < until) {
+                    top += 10;
+                    await scrollTo(list, top);
+                }
+                expect(uiState.chromeHidden).toBe(true);
+                for (let i = 0; i < 6; i++) {
+                    top -= 40;
+                    await scrollTo(list, top);
+                }
+                expect(uiState.chromeHidden).toBe(false);
+                for (let i = 0; i < 6; i++) {
+                    top += 40;
+                    await scrollTo(list, top);
+                }
+                expect(uiState.chromeHidden).toBe(true);
+            });
+        }, 20000);
+
+        it('⛔ ការរមូរដាច់ពីការរមូររបស់អ្នកប្រើលើស CHROME_TRACK_CHAIN_MS ហើយផុត CHROME_SCROLL_INTENT_MS ➜ មិនរាប់ ➜ របានៅដដែល', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                await fingerDrag(list, [1040, 1080, 1120, 1160, 1200], 600, -40);
+                expect(uiState.chromeHidden).toBe(true);
+                await wait(Math.max(CHROME_SCROLL_INTENT_MS, CHROME_TRACK_CHAIN_MS) + 40);
+                for (const next of [1160, 1120, 1080, 1040]) await scrollTo(list, next);
+                expect(uiState.chromeHidden).toBe(true);
+                expect(uiState.chromeTrackShift).toBe(-1);
+            });
+        }, 20000);
 
         it('កំពុងរំកិល ➜ ម្រាមដៃនៅលើអេក្រង់ ➜ មិនទាន់ចូល · `showAppChrome()` ពីកន្លែងផ្សេង ➜ បញ្ចប់ការរំកិល', async () => {
             await asIOS(async () => {

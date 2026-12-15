@@ -1,12 +1,19 @@
-import { uiState } from '../../core/state';
+import type { CSSProperties } from 'react';
+import { chromeTrackState, uiState } from '../../core/state';
 import { onAct } from '../actions';
 import { useStoreValue } from '../hooks/useStore';
 import { refTo } from '../refs';
 
 export function PageTabBar() {
     const page = useStoreValue(uiState, (s) => s.currentAppPage);
+    const shift = useStoreValue(chromeTrackState, (s) => s.shift);
     return (
-        <nav className="page-tabbar" id="pageTabBar" ref={refTo('pageTabBar')}>
+        <nav
+            className="page-tabbar"
+            id="pageTabBar"
+            ref={refTo('pageTabBar')}
+            style={shift >= 0 ? { '--tabbar-shift': shift + 'px' } as CSSProperties : undefined}
+        >
             <button
                 type="button"
                 className={page === 'data' ? 'page-tab active' : 'page-tab'}

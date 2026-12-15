@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import { firebaseState, uiState } from '../../../core/state';
+import { chromeTrackState, firebaseState, uiState } from '../../../core/state';
 import { sessionVerificationRequired } from '../../../core/session-verification';
 import { viewState } from '../../../core/view-state';
 import { useStoreValue } from '../../hooks/useStore';
@@ -41,7 +41,7 @@ export function DocumentEffects() {
     const perfLite = useStoreValue(viewState, (s) => s.perfLite);
     const title = useStoreValue(viewState, (s) => s.documentTitle);
     const themeDark = useStoreValue(uiState, (s) => s.themeDark);
-    const chromeTrackShift = useStoreValue(uiState, (s) => s.chromeTrackShift);
+    const chromeTracking = useStoreValue(chromeTrackState, (s) => s.shift >= 0);
 
     useLayoutEffect(() => {
         document.body.style.overflow = scrollLocked ? 'hidden' : '';
@@ -55,7 +55,7 @@ export function DocumentEffects() {
     useBodyClass('boot-reveal', bootRevealing);
     useBodyClass('perf-lite', perfLite);
     useBodyClass('chrome-hidden', chromeHidden || keyboardOpen || androidKeyboard);
-    useBodyClass('chrome-tracking', chromeTrackShift >= 0);
+    useBodyClass('chrome-tracking', chromeTracking);
     useBodyClass('keyboard-open', keyboardOpen);
     useBodyClass('ios-keyboard', iosKeyboardInset > 0);
     useBodyClass('ios-keyboard-list-fixed', iosKeyboardInset > 0 && iosKeyboardListFixed);
@@ -67,7 +67,6 @@ export function DocumentEffects() {
     useHtmlVar('--tabbar-height', useStoreValue(uiState, (s) => s.tabbarHeightVar));
     useHtmlVar('--page-extension', useStoreValue(uiState, (s) => s.pageExtensionVar));
     useHtmlVar('--chrome-bottom', useStoreValue(uiState, (s) => s.chromeBottomVar));
-    useHtmlVar('--tabbar-shift', Math.max(0, chromeTrackShift) + 'px');
     useHtmlVar('--ios-keyboard-inset', iosKeyboardInset > 0 ? iosKeyboardInset + 'px' : '0px');
     useHtmlVar('--modal-kb-pan', modalViewportHeight > 0 ? modalViewportTop + 'px' : '0px');
     useHtmlVar('--modal-kb-line', modalViewportHeight > 0 ? (modalViewportTop + modalViewportHeight) + 'px' : '100%');

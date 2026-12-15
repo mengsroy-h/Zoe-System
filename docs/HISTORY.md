@@ -6873,6 +6873,7 @@ class `rpto`/`rqto` (field response) · screen ដែលហៅ ➜ [`docs/zoew/Z
 | `tools/audit-tools/zoew/tests/ios-search-tap-focus.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-search-viewport.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-synthetic-click-focus.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/ios-tabbar-track-render.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/item-level-rows-gone.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/keyboard-tabbar.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/keygen-auth-recovery-owner.test.ts` | ផ្នែក ២ | — |

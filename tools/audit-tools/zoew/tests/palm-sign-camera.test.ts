@@ -1,7 +1,8 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { scanState } from '../../../../ZoeW/src/core/state';
 import {
-    PALM_SIGN_FIX_MAX_ACCURACY_M, PALM_SIGN_FIX_MAX_AGE_MS, PALM_SIGN_IMAGE_DIMS, PALM_SIGN_LIVE_DEEP_EVERY, PALM_SIGN_STAMP_COLOR, PALM_SIGN_STAMP_SIZE, notePalmSignPosition,
+    PALM_SIGN_FIX_MAX_ACCURACY_M, PALM_SIGN_FIX_MAX_AGE_MS, PALM_SIGN_IMAGE_DIMS, PALM_SIGN_LIVE_DEEP_EVERY, PALM_SIGN_LIVE_GAP_MS, PALM_SIGN_SCROLL_PAUSE_MS, PALM_SIGN_STAMP_COLOR,
+    PALM_SIGN_STAMP_SIZE, notePalmSignPosition,
     PALM_SIGN_FRESH_SHOT_MS, palmSignCurrentFix, palmSignDecodeImage, palmSignExifShot, palmSignFileStampLines, palmSignLocation, palmSignPhotoFromFile, palmSignPickCode,
     palmSignStampLines, readPhotoExif,
     capturePalmSignPhoto, loadPalmSignStampFont, stampPalmSignPhoto, startPalmSignCamera, startPalmSignLocation
@@ -101,6 +102,44 @@ it('iOS (គ្មាន BarcodeDetector) ៖ frame ធម្មតាអាន�
     const options = vi.mocked(readCanvasSymbols).mock.calls.slice(0, PALM_SIGN_LIVE_DEEP_EVERY).map((call) => call[0] as any);
     expect(options.every((o) => o.formats.join() === 'Code128,QRCode' && o.maxNumberOfSymbols > 1)).toBe(true);
     expect(options.map((o) => o.tryHarder)).toEqual([...Array(PALM_SIGN_LIVE_DEEP_EVERY - 1).fill(false), true]);
+});
+// ⛔ របាយការណ៍ម្ចាស់ ៖ ខ្សែរមូរក្នុងផ្ទាំង Sign (APK) មិនរលូន។ វាស់ (Chromium · CPU ÷៤ · កាមេរ៉ាក្លែង · ១៤ កញ្ចប់) ៖ ការអានបាកូដរាល់
+//    ជុំ (drawImage frame + ZXing លើ main thread) កាន់ main thread ~៦៧% ➜ ខ្សែ (គូរដោយ JS រាល់ frame) លោតរហូតដល់ ~៤៧០ms ·
+//    កាមេរ៉ាឈប់ ➜ frame ១៧ms ថេរ។ ពេលអូស/រមូរ អ្នកប្រើមិនតម្រង់កាមេរ៉ា ➜ ផ្អាកការអាន រហូតស្ងប់ PALM_SIGN_SCROLL_PAUSE_MS។
+it('↕️ រមូរបញ្ជី · អូសម្រាមដៃ · wheel ➜ ផ្អាកការអានបាកូដ (main thread ទំនេរឲ្យការរមូរ) · ស្ងប់ ➜ អានបន្ត · បិទផ្ទាំង ➜ ដក listener', async () => {
+    vi.useFakeTimers();
+    const added = vi.spyOn(document, 'addEventListener');
+    const removed = vi.spyOn(document, 'removeEventListener');
+    const list = document.createElement('div');
+    document.body.appendChild(list);
+    try {
+        const close = startPalmSignCamera(vi.fn(), vi.fn(), () => true, known);
+        await vi.advanceTimersByTimeAsync(PALM_SIGN_LIVE_GAP_MS * 4);
+        const calls = () => vi.mocked(readCanvasSymbols).mock.calls.length;
+        const before = calls();
+        expect(before, '(លក្ខខណ្ឌចាំបាច់) ការអានបាកូដកំពុងរត់មុនរមូរ').toBeGreaterThan(1);
+        const kinds = ['scroll', 'touchmove', 'wheel', 'touchstart'];
+        for (let i = 0; i < 24; i++) {
+            const kind = kinds[i % kinds.length];
+            (kind === 'scroll' ? list : document).dispatchEvent(new Event(kind));
+            await vi.advanceTimersByTimeAsync(50);
+        }
+        const during = calls() - before;
+        expect(during, '⛔ រមូរ ១.២ វិនាទី ➜ មិនអានបាកូដ (ក្រៅពីជុំដែលកំពុងរត់)').toBeLessThanOrEqual(1);
+        await vi.advanceTimersByTimeAsync(PALM_SIGN_SCROLL_PAUSE_MS + PALM_SIGN_LIVE_GAP_MS * 4);
+        expect(calls(), 'ស្ងប់ ➜ អានបន្ត').toBeGreaterThan(before + during + 1);
+        close();
+        const on = added.mock.calls.filter(([type]) => kinds.includes(String(type)));
+        const off = removed.mock.calls.filter(([type]) => kinds.includes(String(type)));
+        expect(on.map(([type]) => type).sort(), 'listener capture · passive លើ document').toEqual([...kinds].sort());
+        expect(on.every(([, , o]) => (o as any)?.capture === true && (o as any)?.passive === true)).toBe(true);
+        expect(off.map(([type, fn]) => [type, fn]).sort(), 'បិទផ្ទាំង ➜ ដក listener ដូចគ្នា').toEqual(on.map(([type, fn]) => [type, fn]).sort());
+    } finally {
+        list.remove();
+        added.mockRestore();
+        removed.mockRestore();
+        vi.useRealTimers();
+    }
 });
 it('iOS ៖ QR លេខកញ្ចប់ក្នុង frame ➜ onScan ជាមួយលេខកញ្ចប់ និងរូប frame', async () => {
     vi.mocked(readCanvasSymbols).mockResolvedValue([{ format: 'QRCode', text: 'promo' }, { format: 'QRCode', text: OWN }]);

@@ -7,6 +7,14 @@ export function onDocumentVisibilityChange(fn: () => void): () => void {
     return () => document.removeEventListener('visibilitychange', fn);
 }
 
+const SCROLL_INPUT_EVENTS = ['scroll', 'touchstart', 'touchmove', 'wheel'];
+
+export function onDocumentScrollInput(fn: () => void): () => void {
+    const options = { capture: true, passive: true };
+    for (const type of SCROLL_INPUT_EVENTS) document.addEventListener(type, fn, options);
+    return () => { for (const type of SCROLL_INPUT_EVENTS) document.removeEventListener(type, fn, options); };
+}
+
 export function resetDocumentScroll(inner?: () => void): void {
     const root = document.scrollingElement || document.documentElement;
     if (root) root.scrollTop = 0;

@@ -1074,6 +1074,9 @@ Safari tabs keep 14px (`layout-check` wide cases, data and scan pages).
   finger direction drops opposite deltas only while the last touch event is ≤ `CHROME_FINGER_FRESH_MS` old ⛔ never for the
   whole `CHROME_TOUCH_STALE_MS` (owner: «ពេលខ្លះខ្ញុំធ្វើម្រាមឡើងចុះឡើងចុះ ក៏ពេលនុះ ម្រាមដៃខ្ញុំអូសឡើង ក៏របាបង្ហាញ» +
   video: WebKit stopped sending touchmove, the stale downward direction ate a fast fling and the bar stood still), a
+  scroll within `CHROME_TRACK_CHAIN_MS` of a counted user scroll counts too ⛔ never only `CHROME_SCROLL_INTENT_MS` after the
+  last touch event (owner iPhone trace: flicks during momentum send no touch event at all, so 1.2s after the last touchend
+  every scroll was dropped and the bar froze; script scrolls never count or extend the chain), a
   turn moves the bar only after `CHROME_TRACK_REVERSE_PX` the new way (owner: «scroll ចុះហើយ scroll ឡើងភ្លាម … ម្តងលាក់
   ម្តងឃើញ»: finger jitter at the turn made the bar peek in and out), an outside `showAppChrome()` ends it · momentum counts ⛔ never a finger-distance-only rule (owner: «ធ្វើអោយដូច android … ពេលមានចលនារមូរចុះឬឡើង»;
   a 20px flick scrolls hundreds of px and must hide) ⛔ never a near-end no-hide zone (owner screenshot: the bar stayed on

@@ -35,7 +35,6 @@ import { consumePushOpenRequest, ensureNativePushListeners, handleServiceWorkerM
 import { NATIVE_SCAN_FORMAT_NAMES, initScanEngine, scanEngineReady, upgradeNativeDetectorForQr } from '../../services/scan-engine';
 import { revealAppAfterBoot, showUpdateAvailableBanner } from '../../ui/boot-splash';
 import { setupChromeAutoHide } from '../behaviors/chrome-autohide';
-import { setupChromeTrace } from '../behaviors/chrome-trace';
 import { sweepRecallHighlights } from '../../ui/history-refresh';
 import { cleanupResources } from '../../ui/modal';
 import { closeGlobalMoreMenu } from '../../ui/more-menu';
@@ -253,7 +252,6 @@ function startInteractions(): void {
         initBiometricUi();
         setupSwipeGestures();
         setupChromeAutoHide();
-        setupChromeTrace();
         setupAdaptivePerformance();
         setupIOSPullToRefresh();
         setupScrollThumb();

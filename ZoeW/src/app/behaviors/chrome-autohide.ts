@@ -115,6 +115,8 @@ export const CHROME_FINGER_FRESH_MS = 120;
 
 export const CHROME_TRACK_REVERSE_PX = 24;
 
+export const CHROME_TRACK_CHAIN_MS = 300;
+
 export function chromeTracksScroll() {
     return !!window.navigator && window.navigator.standalone === true;
 }
@@ -152,6 +154,7 @@ export function setupChromeAutoHide() {
     let motionDir = 0;
     let reverseTravel = 0;
     let touchAt = -Infinity;
+    let trackChainAt = -Infinity;
 
     const noteInput = () => {
         inputAt = performance.now();
@@ -245,8 +248,10 @@ export function setupChromeAutoHide() {
         }, CHROME_TRACK_SETTLE_MS);
     };
     const trackScroller = (el, top, delta, now) => {
+        const userScroll = fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS || now - trackChainAt <= CHROME_TRACK_CHAIN_MS;
+        if (userScroll) trackChainAt = now;
         if (top <= TOP_ZONE) { if (delta < 0 && (trackShift >= 0 || uiState.chromeHidden)) endTrack(false); return; }
-        if (!(fingerDown(now) || now - inputAt <= CHROME_SCROLL_INTENT_MS)) return;
+        if (!userScroll) return;
         const height = tabbar.offsetHeight || 0;
         if (height <= 0) return;
         const base = trackShift >= 0 ? trackShift : (uiState.chromeHidden ? height : 0);

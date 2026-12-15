@@ -6,8 +6,6 @@ import { DeviceInfoLine } from './device/DeviceInfoLine';
 import { DrawerGroup } from './DrawerGroup';
 import { SCAN_EVIDENCE_EXIT_LABEL } from '../../services/scan-pending';
 import { PRICE_EXIT_LABEL } from '../../core/text';
-import { chromeTraceAvailable, copyChromeTrace } from '../behaviors/chrome-trace';
-import { showToast } from '../../ui/toast';
 
 interface DrawerToggleProps {
     id: string;
@@ -213,7 +211,6 @@ export function SideDrawer() {
                     <span className="drawer-auth-label">{loggedIn ? 'ចាកចេញ' : 'ចូល'}</span>
                 </button>
                 {loggedIn && v.backendKind === 'firebase' && <button type="button" className="drawer-item" id="drawerSeatEnrollment" onClick={onAct('openSeatEnrollment')}>🔐 ចុះឈ្មោះឧបករណ៍</button>}
-                {chromeTraceAvailable() && <button type="button" className="drawer-item" id="drawerChromeTrace" onClick={() => { void copyChromeTrace().then((ok) => showToast(ok ? '📋 បានចម្លងកំណត់ត្រារបា Tab' : '❌ ចម្លងមិនបាន')); }}>📋 ចម្លងកំណត់ត្រារបា Tab</button>}
                 <a
                     className="app-version-line"
                     data-app-version=""

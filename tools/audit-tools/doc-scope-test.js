@@ -1359,8 +1359,34 @@ function emuRunnerTargets(runAll) {
 // ច្បាប់ ZTO ដដែលសរសេរ ២ កន្លែងក្នុង CLAUDE.md (ជួរតារាងស្នូល + ផ្នែក ZTO) ➜ ច្បាប់ស្ទួនក្លាយជាច្បាប់ផ្ទុយគ្នាពេលកែតែមួយ។
 (function noDuplicateWriting() {
     const dupsOf = (list) => [...new Set(list.filter((x, i) => list.indexOf(x) !== i))];
-    const versionHeads = (t) => [...t.matchAll(/^### \[(\d+\.\d+\.\d+[^\]]*)\]/gm)].map((m) => m[1]);
+    // ក្បាលកំណែមាន ៣ ទម្រង់ ៖ `### [X.Y.Z]` · `### ZoeW [X.Y.Z]` · `### ZoeKeyGen [X.Y.Z]` (+ `· ZoeKeyGen [X.Y.Z]` ក្នុងក្បាលតែមួយ)។
+    // មុននេះ regex ស្គាល់តែទម្រង់ទី ១ ➜ ក្បាល `### ZoeW […]` ទាំងអស់ (កំណែថ្មីៗ) រួចពីការពិនិត្យស្ទួន/លំដាប់ (បៃតងក្លែង)។
+    // សោ ៖ ZoeW គ្មានបុព្វបទ (ទម្រង់ទី ១ និងទី ២ ប៉ះគ្នា) · ZoeKeyGen/ZoeImport មានបុព្វបទ (លេខដូចគ្នាជាកំណែផ្សេង)។
+    const versionHeads = (t) => [...t.matchAll(/^### (?:(ZoeW|ZoeKeyGen|ZoeImport) )?\[(\d+\.\d+\.\d+[^\]]*)\](?: · ZoeKeyGen \[(\d+\.\d+\.\d+)\])?/gm)]
+        .flatMap((m) => [(m[1] && m[1] !== 'ZoeW' ? m[1] + ' ' : '') + m[2]].concat(m[3] ? ['ZoeKeyGen ' + m[3]] : []));
     const findingIds = (t) => [...t.matchAll(/^\| (A\d+) \|/gm)].map((m) => m[1]);
+    // ការរកឃើញថ្មីៗសរសេរជា bullet `- **A692 · …**` មិនមែនជួរតារាង `| A692 |` ➜ ពិនិត្យ «លេខមួយ ➜ ផ្នែកកាលបរិច្ឆេទមួយ»
+    // (bullet ច្រើនក្នុងផ្នែកដដែល = ការរកឃើញតែមួយ · កំណត់ត្រាកំណែយោងលេខ A ដោយមិនកំណត់វា ➜ មិនរាប់)។
+    function findingSections(t, tag) {
+        const out = new Map();
+        let sec = null;
+        t.split('\n').forEach((l, i) => {
+            if (/^#{1,3} /.test(l)) { sec = /^### (?:(?:ZoeW|ZoeKeyGen|ZoeImport) )?\[\d/.test(l) || !/^### /.test(l) ? null : tag + ':' + (i + 1); return; }
+            const m = sec && /^(?:\| |[-*] \*\*)(A\d+)(?=[ *:·|—])/.exec(l);
+            if (!m) return;
+            if (!out.has(m[1])) out.set(m[1], new Set());
+            out.get(m[1]).add(sec);
+        });
+        return out;
+    }
+    function findingIdsInManySections(...docs) {
+        const all = new Map();
+        docs.forEach(([t, tag]) => findingSections(t, tag).forEach((secs, id) => {
+            if (!all.has(id)) all.set(id, new Set());
+            secs.forEach((s) => all.get(id).add(s));
+        }));
+        return [...all].filter(([, s]) => s.size > 1).map(([id, s]) => id + ' (' + [...s].join(' · ') + ')');
+    }
     const semver = (s) => ((/(\d+)\.(\d+)\.(\d+)/.exec(s) || []).slice(1, 4).map(Number));
     const newerOrEqual = (x, y) => { for (let i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; } return true; };
     function partSlice(text, startRe) {
@@ -1370,7 +1396,7 @@ function emuRunnerTargets(runAll) {
         return next === -1 ? text.slice(at) : text.slice(at, at + 3 + next);
     }
     function versionOrderProblems(text) {
-        const v = versionHeads(text).map((s) => ({ s, n: semver(s) })).filter((x) => x.n.length === 3);
+        const v = versionHeads(text).filter((s) => !/^Zoe/.test(s)).map((s) => ({ s, n: semver(s) })).filter((x) => x.n.length === 3);
         const out = [];
         for (let i = 1; i < v.length; i++) if (!newerOrEqual(v[i - 1].n, v[i].n)) out.push(v[i - 1].s + ' ➜ ' + v[i].s);
         return out;
@@ -1423,6 +1449,11 @@ function emuRunnerTargets(runAll) {
     check(allIds.length >= 100 && dupsOf(allIds).length === 0,
         '⛔ ប្រវត្តិ ៖ លេខការរកឃើញស៊េរី A (`| A123 |`) មួយក្នុងមួយ ក្នុងឯកសារប្រវត្តិទាំង ២ (លេខក្នុងជុំមួយៗ M1 · T1 ជាលេខមូលដ្ឋាន)',
         'ស្ទួន ៖ ' + dupsOf(allIds).join(' · ') + ' · សរុប ' + allIds.length);
+    const idSections = findingSections(hist, 'H').size + findingSections(histArchive, 'A').size;
+    const reusedIds = findingIdsInManySections([hist, 'HISTORY.md'], [histArchive, 'HISTORY-ARCHIVE.md']);
+    check(idSections >= 400 && reusedIds.length === 0,
+        '⛔ ប្រវត្តិ ៖ លេខ A មួយកំណត់ក្នុងផ្នែកកាលបរិច្ឆេទតែមួយ (ជួរតារាង `| A123 |` ឬ bullet `- **A123 ·`) ក្នុងឯកសារប្រវត្តិទាំង ២',
+        'លេខ A ' + idSections + ' · ប្រើក្នុងច្រើនផ្នែក ៖ ' + reusedIds.slice(0, 6).join(' · '));
     const p1 = partSlice(hist, /^## 📗 ផ្នែក ១/m);
     const p2 = partSlice(hist, /^## 🐛 ផ្នែក ២/m);
     check(p1.length > 10000 && versionOrderProblems(p1).length === 0,
@@ -1444,6 +1475,13 @@ function emuRunnerTargets(runAll) {
         + '## 🐛 ផ្នែក ២\n### 2026-10-01 — a\n| A1 | x |\n### 2026-10-03 — b\n| A1 | y |\n## 🔎 លិបិក្រម\n| `b` | x |\n| `a` | x |\n';
     const probeClaude = 'Verdicts only in localStorage never touch money and writes only via applyBarcodeCloseChange here\n'
         + '| row | Verdicts only in localStorage never touch money and writes only via applyBarcodeCloseChange here |\n';
+    const probeForms = '## 📗 ផ្នែក ១\n### ZoeW [2.0.1] · ZoeKeyGen [1.0.1] — x\n### ZoeKeyGen [1.0.1] — y\n### [2.0.2] — z\n### ZoeW [2.0.1] — w\n'
+        + '## 🐛 ផ្នែក ២\n### 2026-10-03 · a\n- **A7 · x**\n- **A7 · ការបន្ត**\n### 2026-10-01 · b\n- **A7 · y**\n';
+    const probeFormsHeads = versionHeads(probeForms);
+    check(dupsOf(probeFormsHeads).sort().join(',') === '2.0.1,ZoeKeyGen 1.0.1' && versionOrderProblems(probeForms).length === 1
+        && findingIdsInManySections([probeForms, 'p']).length === 1
+        && findingIdsInManySections(['## 🐛 ផ្នែក ២\n### 2026-10-03 · a\n- **A7 · x**\n- **A7 · ការបន្ត**\n| A8 | y |\n', 'p']).length === 0,
+        'ផ្នែក ៨ ៖ probe ក្បាល `### ZoeW […]` · `ZoeKeyGen […]` ស្ទួន/លំដាប់ខុស និងលេខ A bullet ក្នុង ២ ផ្នែក ➜ ចាប់ · bullet បន្តក្នុងផ្នែកដដែល ➜ មិនចាប់');
     check(dupsOf(versionHeads(probeDoc)).length === 1 && dupsOf(findingIds(probeDoc)).length === 1
         && versionOrderProblems(probeDoc).length === 1 && dateOrderProblems(probeDoc).length === 1
         && pendingLines(probeDoc) > 80 && repeatedPhrases(probeClaude).length >= 1 && indexOrderProblems(probeDoc).length === 1

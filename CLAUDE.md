@@ -1697,6 +1697,9 @@ The shell examples below use Bash on Linux/WSL; browser and emulator prerequisit
 A Linux container whose preinstalled Playwright Chromium is another revision: link it where the checkers look, as `audit.yml`
 does (`/opt/pw-browsers/chromium-1194/chrome-linux` ➜ the installed `chrome-linux*` folder · `/opt/pw-browsers/chromium` ➜ its
 `chrome`) ⛔ otherwise browser checkers report a missing browser (SKIP).
+A container whose system Node/npm is older than the CI toolchain (`npm ci` then reports the lockfile out of sync): fetch the
+Node 24 Linux tarball and its `SHASUMS256.txt` from nodejs.org into the session scratch directory, verify the checksum and
+prepend its `bin` to `PATH` for every npm, Vitest and checker command ⛔ never regenerate the lockfile to satisfy an older npm.
 Windows without WSL (Git Bash): checkers default to `/opt/pw-browsers/…` ➜ export every `ZOEW_TEST_BROWSER`/`*_CHROME`
 variable named in those `process.env.X || '/opt/pw-browsers…'` defaults to an installed Chrome before building the measure
 tree · `@embedded-postgres/linux-x64` has no Windows build ➜ real-Postgres Supabase guards SKIP there.
@@ -1742,7 +1745,10 @@ scopes and must remain nonzero, including after BASE presentation pipelines. Ori
 completion or permission to replay. Guards: `runall-runner-test` and `tools/audit-tools/zoew/tests/owned-rtdb-command.test.ts`.
 
 Export `ZOE_RTDB_JAR` to the absolute path of an already prepared JAR matching the pinned firebase-tools emulator
-metadata. CI supplies it through its existing cache-preparation step. The helper validates size/checksum, process
+metadata. CI supplies it through its existing cache-preparation step. When the active request authorizes emulator checks
+and no prepared JAR exists, run `npm ci --prefix tools/firebase-provision --ignore-scripts`, take `remoteUrl` and
+`expectedChecksumSHA256` of `database` in its `firebase-tools/lib/emulator/downloadableEmulatorInfo.json`, download into the
+scratch directory and verify the checksum before exporting. The helper validates size/checksum, process
 identity, listener ownership and readiness; it does not install or download an emulator. Missing prerequisites fail
 STRICT verification. Source-only/fake-process controls do not prove actual JVM startup, teardown or backend behavior;
 verify ordinary CI on the changed revision before operational closure.
@@ -1778,7 +1784,8 @@ RUNALL_STRICT=1 CRUD_FLOW_STRICT=1 VERSIONSCOPE_STRICT=1 MONEYGUARD_STRICT=1 SUP
 ```
 
 - Do not launch or install a local emulator without task authorization. Normal run-all owns its child lifecycle; never use a manually started server to bypass its ownership checks.
-- `money-guardian-test.js` runs only inside run-all (`MONEYGUARD_STRICT=1`).
+- `money-guardian-test.js` runs only inside run-all (`MONEYGUARD_STRICT=1`); so does `exit-code-integrity` (`RUNALL_ONLY=exit-code-integrity`):
+  run alone it lacks `ZOE_REPO_ROOT` and the owned emulator, and its poisoned children crash on missing paths ➜ a false FAIL.
 - ⚠️ **Never `pkill -f <pattern>`** — any pattern appearing in your own command kills your shell. Let processes finish, use
   `timeout`, or stop only an authorized standalone process whose captured identity and ownership you have verified;
   a PID or port match alone is not ownership proof.

@@ -129,6 +129,8 @@ function palmConfigFor(url, headerValueEnc, account, shop, extra) {
 
 function applyPalmConfig(next) {
     if (!storeLookupApiConfig(next)) return false;
+    palmRefreshHeldAt = 0;
+    palmRefreshHeldNoted = '';
     setFieldChecked('lookupApiEnabledCheckbox', true);
     setFieldChecked('lookupApiFastModeCheckbox', true);
     setFieldValue('lookupApiUrlInput', next.url);

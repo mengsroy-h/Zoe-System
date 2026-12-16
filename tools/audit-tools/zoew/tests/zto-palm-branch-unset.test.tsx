@@ -10,6 +10,7 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from './native/react-harness';
+import { setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { LookupApiConfigModal } from '../../../../ZoeW/src/app/components/modals/LookupApiConfigModal';
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
@@ -20,7 +21,7 @@ import { healthLookupRow } from '../../../../ZoeW/src/features/health-check';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import {
     PALM_REFRESH_AGE_MS, PALM_REFRESH_CONFIG_RETRY_MS, PALM_REFRESH_REJECTED_GAP_MS, PALM_REFRESH_RETRY_MS, cancelZtoPalmLogin,
-    connectSharedZtoPalm, noteZtoPalmSessionRejected, refreshZtoPalmSession, resetZtoPalmRefresh
+    connectSharedZtoPalm, noteZtoPalmSessionRejected, refreshZtoPalmSession, resetZtoPalmRefresh, submitZtoPalmLogin
 } from '../../../../ZoeW/src/features/zto-palm-login';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import {
@@ -155,6 +156,42 @@ describe.each(['firebase', 'supabase'] as Backend[])('Palm ៖ គណនី ZoeW
         expect(await refreshZtoPalmSession(), 'អ្នកលក់កំណត់លេខសាខា ➜ refresh ដំណើរការវិញ').toBe('renewed');
         expect(world.logins).toHaveLength(1);
         expect(stored().palmRefreshTokenEnc).toBeTruthy();
+    });
+
+    it('Login ZTO ដោយដៃជោគជ័យ (អ្នកលក់កំណត់លេខសាខារួច) ➜ បញ្ចប់ការរង់ចាំ ➜ 401 ពិតរបស់ស្កេនមិនបង្ហាញ «គ្មានលេខសាខា»', async () => {
+        await setupWorld(backend, 'require');
+        if (backend === 'firebase') bindProjectToBranch();
+        resetZtoPalmRefresh();
+        const body = await palmLoginBody('palm-user', identityToken(backend));
+        await storePalmConfig(backend, body.sessionToken, undefined, {
+            palmRefreshTokenEnc: await encryptLookupSecret(body.refreshToken), palmLoginAt: NOW - PALM_REFRESH_AGE_MS - 60000, palmExpiresAt: body.expiresAt
+        });
+        signIn(backend, unsetToken(backend), SITE);
+        expect(await refreshZtoPalmSession()).toBe('held');
+
+        signIn(backend, identityToken(backend, SITE), SITE);
+        mount(<LookupApiConfigModal />);
+        act(() => openLookupApiConfigModal());
+        setFieldValue('ztoPalmUsernameInput', 'palm-user');
+        setFieldValue('ztoPalmPasswordInput', 'palm-pass');
+        await act(async () => { await submitZtoPalmLogin(); });
+        expect(viewState.palmLoginConnected, 'Login ZTO ដោយដៃបាន').toBe(true);
+        act(() => { uiState.modalDisplay = {}; uiState.isModalOpen = false; });
+
+        const inner = globalThis.fetch;
+        vi.stubGlobal('fetch', vi.fn(async (u: any, init: any) => {
+            if (String(u).includes('barcode=')) {
+                return new Response(JSON.stringify({ code: 'ZTO_AUTH_EXPIRED', reason: 'palm:login-rejected' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+            }
+            return inner(u, init);
+        }));
+        scanState.pendingBarcode = ARRIVED[2];
+        scanState.phoneModalTyped = false;
+        uiState.isModalOpen = true;
+        await act(async () => { await attemptAutoLookup(ARRIVED[2]); });
+        uiState.isModalOpen = false;
+        vi.stubGlobal('fetch', inner);
+        expect(viewState.lookupStatus.text, 'ការរង់ចាំចប់ ➜ ប្រាប់មូលហេតុ session ពិត').not.toContain(UNSET_TEXT);
     });
 
     it('App ប្រាប់ «គ្មានលេខសាខា» មិនមែន «សាខាផ្សេង» ៖ ប្រើ Login ហាង · ស្កេន · 🩺 · ទាញបញ្ជី', async () => {

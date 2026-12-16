@@ -7,10 +7,10 @@ import { elapsedSince } from '../core/elapsed';
 import { liveShopScope } from '../core/shop-scope';
 import { scanConfirmedBarcodes, scanPendingSlot } from './scan-protocol';
 import { applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, countPickedUpCustomers, markPickupBarcodes, pickupAddClockNow, pickupBarcodeKey, pickupCopyMarks, pickupKeyAddedSince, pickupTruthMarks, readPickupTruthViews } from './pickup';
-import { getCurrentFilterLabel, getPickupResetTargetDates, pickupStatsAreMeasurable } from '../features/export';
+import { getCurrentFilterLabel, getPickupResetTargetDates, pickupStatsAreMeasurable, pickupStatsScope } from '../features/export';
 import { statsMoney } from '../features/monthly-report';
 import { requestPinBeforeConfig } from '../features/pin';
-import { dbListenerViewIsStale } from '../services/db-listeners';
+import { dbListenerViewIsStale, requestDailyArchive } from '../services/db-listeners';
 import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
@@ -323,7 +323,7 @@ export function reapplyPickupMarks(applied, marks, scanDateStr, existingOnly = f
     const excluded = ((applied && applied.previous) || []).filter((p) => !keep[p.key]);
     const day = scanDateStr || (applied && applied.scanDate);
     const onlyExisting = existingOnly || applied?.existingOnly === true;
-    if (excludedFromServer && excluded.length) {
+    if ((excludedFromServer || excluded.some((p) => p.unknown === true)) && excluded.length) {
         const requested = new Set(excluded.map((p) => p.key));
         const written = next.length ? markPickupBarcodes(day, next, onlyExisting, applied?.context) : null;
         const resolved = revertPickupMarks({ scanDate: day, existingOnly: onlyExisting, previous: excluded, context: applied?.context,
@@ -400,11 +400,16 @@ export function revertPickupMarks(applied, truthMarks?, refreshFromServer = fals
     const wanted = new Map<string, any>();
     (applied.marks || []).forEach((mark) => { if (mark && mark.key) wanted.set(mark.key, mark); });
     const marks = applied.previous.map((p) => {
+        if (p.unknown === true) {
+            const found = truth.get(p.key);
+            return found ? { key: p.key, phoneKey: found.phoneKey, closed: !!found.closed } : null;
+        }
         const requested = wanted.get(p.key);
         const changed = requested && (!!requested.closed !== !!p.closed || requested.closed && requested.phoneKey !== p.phoneKey);
         const current = changed ? truth.get(p.key) || p : p;
         return { key: p.key, phoneKey: current.phoneKey, closed: !!current.closed };
-    });
+    }).filter(Boolean);
+    if (!marks.length) return Object.assign({}, applied, { commit: Promise.resolve(null), pickupCommit: undefined, marks: undefined, reverted: true });
     applyPickupMarksInMemory(applied.scanDate, marks, applied.existingOnly === true);
     const commit = commitPickupMarks(applied.scanDate, marks, applied.existingOnly === true, false, undefined, applied.context, applied.compareRevision === true);
     return Object.assign({}, applied, { commit: commit, pickupCommit: undefined, marks: undefined, reverted: true });
@@ -434,7 +439,8 @@ export async function resetPickupStats() {
         return;
     }
     const filterLabel = getCurrentFilterLabel();
-    if (!pickupStatsAreMeasurable()) {
+    if (!pickupStatsAreMeasurable(pickupStatsScope())) {
+        requestDailyArchive();
         showToast(`⏳ ចំនួន «យករួច» មិនទាន់ Sync — សូមរង់ចាំបន្តិច រួច Reset តម្រង «${filterLabel}» ម្តងទៀត។`);
         return;
     }

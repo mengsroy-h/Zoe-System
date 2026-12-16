@@ -276,6 +276,9 @@ function makeCtx(opts) {
     vm.runInContext(['safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'generateUniqueId'].map(sliceFn).join('\n'), ctx);
     vm.runInContext(pickupRuntime.code, ctx);
     vm.runInContext(toastRuntime.code, ctx);
+    // ⛔ រយៈថ្ងៃ (A695) ៖ `dailyScopeLoaded()` · `pickupStatsScope()` ពិត ➜ checker នេះរត់ជាមួយ `window: 'ready'` (មូលហេតុនៅបន្ទាត់ខាងក្រោម)
+    // ⛔ លំនាំដើមនៃ checker នេះ ៖ រយៈបើក + ថ្ងៃចាស់មកដល់រួច ('ready') ➜ «ទាំងអស់» វាស់បាន · `opts.window` = 'pending' វាស់ច្រក ៤.៤ខ
+    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { context: sandbox, window: opts.window || 'ready' }), ctx);
     ['getFilterTargetDateKey', 'getPickupResetTargetDates', 'getCurrentFilterLabel',
      'dbListenerViewIsStale', 'pickupStatsAreMeasurable', 'resetPickupStats'].filter((n) => !pickupRuntime.names.has(n)).forEach((n) => vm.runInContext(fnSrc[n], ctx));
     return { ctx, sandbox };
@@ -385,6 +388,15 @@ async function runReset(opts) {
         ok('«ទាំងអស់» ➜ សរសេរគ្រប់ថ្ងៃក្នុង ledger', r.writes.length === 3, r.writes.map((w) => w.path));
         ok('«ទាំងអស់» ➜ គ្រប់ថ្ងៃក្លាយជា 0',
             Object.keys(r.ledger).every((d) => r.ledger[d].packagesPickedUp === 0), r.ledger);
+    }
+
+    // ៤.៤ខ ⛔ រយៈថ្ងៃបើក ថ្ងៃចាស់មិនទាន់មក (A695) ៖ «ទាំងអស់» មិនសរសេរ · ថ្ងៃក្នុងរយៈ («ម្សិលមិញ») Reset ធម្មតា
+    {
+        const r = await runReset({ mode: 'all', window: 'pending', ledger: JSON.parse(JSON.stringify(LEDGER)) });
+        ok('⛔ ថ្ងៃចាស់មិនទាន់មក ➜ «ទាំងអស់» មិនសរសេរ', r.writes.length === 0, r.writes.map((w) => w.path));
+        ok('⛔ ថ្ងៃចាស់មិនទាន់មក ➜ ប្រាប់ «មិនទាន់ Sync»', r.toasts.some((t) => String(t).indexOf('មិនទាន់ Sync') !== -1), r.toasts);
+        const y = await runReset({ mode: 'yesterday', window: 'pending', ledger: JSON.parse(JSON.stringify(LEDGER)) });
+        ok('រយៈបើក ➜ «ម្សិលមិញ» (ក្នុងរយៈ) Reset ធម្មតា', y.writes.length === 1 && y.writes[0].path.endsWith('/2026-08-26'), y.writes);
     }
 
     // ៤.៥ កូនសោមិនមែនកាលបរិច្ឆេទ ត្រូវរំលង (កុំសរសេរទៅផ្លូវចម្លែក)

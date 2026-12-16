@@ -25,14 +25,15 @@ import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendin
 import { cancelScanOperation, commitScanBatchOnServer, finishScanImportCollected, importPickupEpoch, scanCommitItem } from '../services/scan-operation';
 import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, persistZtoImportVerdict, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked, ztoOldestOpenStamp, ztoOpenSinceDay } from './zto-status';
 import { removeReturnedZtoBarcodes, ztoReturnedTargets } from './zto-returned';
-import { anyDbListenerViewIsStale } from '../services/db-listeners';
+import { anyDbListenerViewIsStale, requestDailyArchive } from '../services/db-listeners';
+import { dailyArchiveNote, dailyScopeLoaded, waitDailyArchive, watchDailyArchive } from '../services/daily-window';
 import { armLateWrite, debouncedRenderAfterHistorySync, fetchWithTimeout, withTimeout } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
 import { showToast } from '../ui/toast';
 import { saveBarcodeOrigins } from './barcode-origin';
-import { notePalmSiteName, noteZtoPalmSessionRejected, palmRefreshAvailable, palmSessionLostText, refreshZtoPalmSession } from './zto-palm-login';
+import { ZTO_BRANCH_UNSET_REASONS, ZTO_BRANCH_UNSET_TEXT, notePalmSiteName, noteZtoPalmSessionRejected, palmRefreshAvailable, palmRefreshHeld, palmSessionLostText, refreshZtoPalmSession } from './zto-palm-login';
 
 export const ZTO_FAST_MODE_HINT = 'ℹ️ សូមគូស «Fast Mode សម្រាប់ ZTO Lookup» ក្នុង API ស្វែងរកជាមុនសិន';
 
@@ -1010,7 +1011,7 @@ export function renderZtoListSyncPreview() {
     const misplacedCount = groups.returned.filter((row) => row.misplaced === true).length;
     const sentOutCount = groups.returned.filter((row) => row.sentOut === true).length;
     const removedLabels = ['ត្រឡប់', 'ខុសទីតាំង', 'បញ្ជូនចេញ'].filter((label) => groups.returned.some((row) => row.removeInZoew && ztoListTrashLabel(row) === label));
-    const stale = anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]);
+    const stale = anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]) || !dailyScopeLoaded('');
     const freshTitle = stale ? '🆕 ថ្មី ➜ ' + VIEW_NOT_MEASURABLE_TEXT : '🆕 ថ្មី (មិនទាន់មានក្នុង ZoeW)';
     const existingTitle = stale ? '✅ មានក្នុង ZoeW រួច ➜ ' + VIEW_NOT_MEASURABLE_TEXT : '✅ មានក្នុង ZoeW រួច';
     ztoState.ztoListPreview = {
@@ -1192,6 +1193,9 @@ export async function runZtoListSyncPreview() {
             } else if (reason === 'site:tenant-expired' || reason === 'site:tenant-revoked') {
                 setZtoListSyncNote(reason === 'site:tenant-expired' ? '🏢 ហាងនេះផុតកំណត់ — សូមទាក់ទងអ្នកលក់ដើម្បីពន្យារ' : '🏢 ហាងនេះត្រូវបានបិទ — សូមទាក់ទងអ្នកលក់');
                 showToast('ℹ️ ហាងនេះមិនអាចទាញបញ្ជី ZTO បានទេ');
+            } else if (ZTO_BRANCH_UNSET_REASONS.indexOf(reason) !== -1) {
+                setZtoListSyncNote('🏢 ' + ZTO_BRANCH_UNSET_TEXT + ' (' + reason + ')');
+                showToast('ℹ️ គណនីនេះមិនទាន់ភ្ជាប់នឹងសាខា ZTO ទេ');
             } else if (reason.indexOf('site:') === 0) {
                 setZtoListSyncNote('🏢 គណនីនេះគ្មានលេខសាខា ZTO — សូមទាក់ទងអ្នកគ្រប់គ្រងប្រព័ន្ធ');
                 showToast('ℹ️ គណនីនេះមិនទាន់ភ្ជាប់នឹងសាខា ZTO ទេ');
@@ -1203,6 +1207,9 @@ export async function runZtoListSyncPreview() {
                     + reason + ') — សូមមើល ZTO-SETUP-KH.md ផ្នែក ៤គ');
                 showToast('⚠️ មុខងារបញ្ជី ZTO មិនទាន់កំណត់នៅ server');
             }
+        } else if (e && e.httpStatus === 401 && lookupApiIsPalm(cfg) && palmRefreshHeld(cfg)) {
+            setZtoListSyncNote('⚙️ ' + ZTO_BRANCH_UNSET_TEXT + ' — Login ZTO នៅរក្សាទុក ហើយដំណើរការវិញដោយខ្លួនឯង');
+            showToast('⚠️ ' + ZTO_BRANCH_UNSET_TEXT);
         } else if (e && e.httpStatus === 401 && lookupApiIsPalm(cfg) && palmRefreshAvailable(cfg)) {
             setZtoListSyncNote('🔄 Session ZTO ផុតកំណត់ — កំពុង Login ឡើងវិញដោយស្វ័យប្រវត្តិ ➜ សូមទាញម្តងទៀតបន្តិចទៀត');
             showToast('ℹ️ កំពុង Login ZTO ឡើងវិញ');
@@ -1257,6 +1264,8 @@ export function ztoListImportProof(result, row, birth, date) {
         identity: JSON.stringify([date, birth, getFormattedClockTime(birth) + ' (' + date + ')', null]) };
 }
 
+let ztoListArchiveWaiting = false;
+
 export async function importZtoListRows() {
     const session = captureZtoSession();
     const importClock = captureClockOperation();
@@ -1278,8 +1287,23 @@ export async function importZtoListRows() {
         showToast('⚠️ ក្រៅបណ្ដាញ — មិនអាចបញ្ចូលបានទេ');
         return;
     }
-    if (anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP])) {
-        showToast('⏳ ' + VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
+    if (!dailyScopeLoaded('') && !anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP])) {
+        if (ztoListArchiveWaiting) {
+            showToast(dailyArchiveNote() || '⏳ ' + VIEW_NOT_MEASURABLE_TEXT);
+            return;
+        }
+        ztoListArchiveWaiting = true;
+        try {
+            if (requestDailyArchive()) await waitDailyArchive();
+        } finally {
+            ztoListArchiveWaiting = false;
+        }
+        if (!session.current() || !importClock.current() || ztoState.ztoListSyncInFlight || ztoState.ztoListSyncResult !== result) return;
+    }
+    if (anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]) || !dailyScopeLoaded('')) {
+        const archiveNote = !anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]) ? dailyArchiveNote() : null;
+        requestDailyArchive();
+        showToast('⏳ ' + VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ' + (archiveNote ? '។ ' + archiveNote : ''));
         return;
     }
     const groups = classifyZtoListRows(result.rows, dataState.scanHistory, dataState.deletedItems, result.signedRows, result, dataState.dailyPickupData);
@@ -1652,10 +1676,15 @@ export function openZtoListSyncModal() {
         ztoListSignedProbe.clear();
         ztoListSignedEvidence.clear();
     }
+    requestDailyArchive();
     renderZtoListSyncPreview();
     setZtoListSyncNote('🏢 សាខាមកពីគណនីដែលចូលប្រព័ន្ធ — ជ្រើសជួរកាលបរិច្ឆេទ រួចចុច «📥 ទាញបញ្ជី»');
     openModalHelper('ztoListSyncModal');
 }
+
+watchDailyArchive(() => {
+    if (dailyScopeLoaded('') && ztoState.ztoListSyncResult && !ztoState.ztoListSyncInFlight) renderZtoListSyncPreview();
+});
 
 export function closeZtoListSyncModal() {
     ztoState.ztoListSyncResult = null;

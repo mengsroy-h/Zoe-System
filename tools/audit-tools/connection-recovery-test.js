@@ -436,6 +436,9 @@ function buildContext(backend = 'supabase') {
     ]);
     vm.runInContext(pickupResetRecovery.code, ctx);
     vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts'] }]).code, ctx);
+    // ⛔ រយៈថ្ងៃ (A695) ៖ `detachDatabaseListeners()`/`initDatabaseListeners()` ពិតហៅ helper បង្អួចថ្ងៃ ➜ កូដពិត
+    //    (SDK ក្លែងនេះគ្មាន `query` ➜ listener ថ្ងៃទាញឫសទាំងមូលដូចមុន · `firebaseState.dailyWindowFrom` = '')
+    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: REQUIRED_FNS, context: ctx }), ctx);
     const declaredConfig = backend === 'supabase' ? { supabaseUrl: 'https://connection-fixture.supabase.co' } : { databaseURL: 'https://connection-fixture.invalid' };
     ctx.db.app = { options: declaredConfig };
     authRuntime.install(ctx, declaredConfig);

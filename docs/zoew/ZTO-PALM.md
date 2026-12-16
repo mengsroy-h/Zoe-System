@@ -151,6 +151,10 @@ URL, header និង field mapping ដោយស្វ័យប្រវត្�
   Login ដែល ZTO ឆ្លើយ `SYSTEM_ERROR` (កូដដែល ZTO ក៏ឆ្លើយ token ស្លាប់ដែរ) មិនមែនការបដិសេធគណនីទេ ➜ «ZTO មិនឆ្លើយ» (502 `ZTO_UNAVAILABLE` ·
   `palm:SYSTEM_ERROR`) ៖ គ្មានសញ្ញា «បដិសេធ» · App រក្សា refresh token · ZTO ល្អវិញ ➜ Login ឡើងវិញដោយខ្លួនឯង។
 - `ZTO_DETAIL_IDENTITY=require` ➜ គណនី Palm ត្រូវជាសាខាដូចគណនី ZoeW ដែលកំពុងចូល មុន Server ទុក session (`ZTO_OTHER_BRANCH` · `site:palm-other-branch`)។
+  គណនី ZoeW ដែលហាងមិនទាន់មានលេខសាខា (`site:missing`) ឬ email ក្រៅសាខាដែលគម្រោង Firebase ចង (`site:project-branch`) ➜ Server បដិសេធ
+  `ZTO_OTHER_BRANCH` ជាមួយមូលហេតុនោះ មុនអាន Blob ឬ Login ZTO ➜ App បង្ហាញ «គណនី ZoeW … មិនទាន់មានលេខសាខា ZTO ត្រឹមត្រូវ — សូមប្រាប់អ្នកលក់ឲ្យកំណត់លេខសាខា» ·
+  Login ឡើងវិញដោយខ្លួនឯងរក្សា refresh token ហើយរង់ចាំ ១៥ នាទី មុនសាកម្តងទៀត (មិនមែនការបដិសេធគណនី Palm) ·
+  «🏪 ប្រើ Login ZTO របស់ហាង» ឆ្លើយ `branchUnset` · ការស្កេន · 🩺 · បញ្ជី ប្រាប់សារដដែល (`branch:no-account-site` · `branch:project-mismatch`)។
 - ប៊ូតុង **ផ្តាច់ ZTO** ផ្តាច់តែទូរស័ព្ទនោះ (មិនហៅ Server) ៖ session របស់សាខានៅក្នុង Blob ➜ ទូរស័ព្ទផ្សេងនៃសាខាប្រើបានដដែល · ចុច «ប្រើ Login ZTO របស់ហាង»
   ដើម្បីភ្ជាប់វិញ · Function គ្មានផ្លូវលុប session របស់សាខា ➜ Login ដោយគណនីថ្មីជំនួស session ចាស់ ·
   ប្តូរ `ZTO_PALM_SESSION_SECRET` ឬសោភ្ជាប់ ➜ session ហាងបើកមិនបាន ➜ Login ម្តងទៀត · ប្តូរពាក្យសម្ងាត់ Palm ➜ ZTO បដិសេធការ Login ឡើងវិញ ➜ Login ម្តងទៀត។

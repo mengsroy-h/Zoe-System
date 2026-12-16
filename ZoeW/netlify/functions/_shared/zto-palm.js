@@ -658,11 +658,24 @@ function sessionResponse(data, credential, proxyKey, env, shared) {
     });
 }
 
-function otherBranch(access, site) {
-    if (!access || !access.verified) return false;
+const BRANCH_SITE_REASONS = { other: 'site:palm-other-branch', unset: 'site:missing', project: 'site:project-branch' };
+const BRANCH_LOOKUP_REASONS = { other: 'branch:palm-other-branch', unset: 'branch:no-account-site', project: 'branch:project-mismatch' };
+
+function branchRefusal(access, site) {
+    if (!access || !access.verified) return '';
     const accountSite = trackingCode(access.site);
-    if (!accountSite) return access.binding === 'mismatch' || access.binding === 'bound' || access.binding === 'server';
-    return accountSite !== trackingCode(site);
+    if (accountSite) return accountSite === trackingCode(site) ? '' : 'other';
+    if (access.binding === 'mismatch') return 'project';
+    return access.binding === 'bound' || access.binding === 'server' ? 'unset' : '';
+}
+
+function otherBranch(access, site) {
+    return branchRefusal(access, site) !== '';
+}
+
+function accountBranchRefusal(access) {
+    const kind = branchRefusal(access, '');
+    return kind === 'other' ? '' : kind;
 }
 
 function writeCondition(read) {
@@ -674,6 +687,8 @@ function writeCondition(read) {
 async function palmLogin(event, credential, proxyKey, keys, deps, env, joining) {
     const access = await deps.loginAccess();
     if (access && access.response) return access.response;
+    const unknown = accountBranchRefusal(access);
+    if (unknown) return json(403, { code: 'ZTO_OTHER_BRANCH', reason: BRANCH_SITE_REASONS[unknown] });
     const store = sharedStoreOf(deps);
     let readSlot = '';
     let read = null;
@@ -711,6 +726,10 @@ async function palmLogin(event, credential, proxyKey, keys, deps, env, joining) 
 async function palmStatus(event, proxyKey, deps, env) {
     const access = await deps.loginAccess();
     if (access && access.response) return access.response;
+    const unknown = accountBranchRefusal(access);
+    if (unknown) {
+        return json(200, { success: true, provider: 'zto-palm', shared: false, rejected: false, branchUnset: true, reason: BRANCH_SITE_REASONS[unknown] });
+    }
     const store = sharedStoreOf(deps);
     if (!store) return json(503, { code: 'ZTO_PALM_STORE_UNAVAILABLE' });
     const identity = access && access.verified ? access.site : (typeof deps.identitySite === 'function' ? await deps.identitySite() : '');
@@ -760,7 +779,8 @@ async function palmPost(event, query, proxyKey, keys, deps, env) {
 async function palmHealth(session, keys, deps) {
     const access = await deps.lookupAccess();
     if (access && access.response) return access.response;
-    if (otherBranch(access, session.site)) return json(403, { code: 'ZTO_OTHER_BRANCH', provider: 'zto-palm' });
+    const refusal = branchRefusal(access, session.site);
+    if (refusal) return json(403, { code: 'ZTO_OTHER_BRANCH', provider: 'zto-palm', reason: BRANCH_SITE_REASONS[refusal] });
     const upstream = await requestPalm(DISPATCH_LIST_PATH, { billStatus: '1', status: 0, pageNum: 1, pageSize: 1 }, session.token, keys,
         deps.upstreamMs(), null, true);
     if (upstream.authRejected || AUTH_EXPIRED_RE.test(String(upstream.statusCode || ''))) return json(401, { code: 'ZTO_AUTH_EXPIRED', provider: 'zto-palm' });
@@ -776,12 +796,16 @@ async function palmGet(query, session, keys, deps) {
     const access = await deps.lookupAccess();
     if (access && access.response) return access.response;
     const verifyRestore = query.restore === '1';
-    if (otherBranch(access, session.site) && query.status !== '1' && !verifyRestore) {
-        return json(200, { success: false, found: false, barcode, code: 'ZTO_OTHER_BRANCH', reason: 'branch:palm-other-branch' });
+    const refusal = branchRefusal(access, session.site);
+    if (refusal && query.status !== '1' && !verifyRestore) {
+        return json(200, { success: false, found: false, barcode, code: 'ZTO_OTHER_BRANCH', reason: BRANCH_LOOKUP_REASONS[refusal] });
     }
     if (query.status === '1' || verifyRestore) {
-        if (access?.verified && (otherBranch(access, session.site) || trackingCode(access.site) !== trackingCode(session.site))) {
-            return json(200, { success: false, found: false, barcode, code: 'ZTO_OTHER_BRANCH', reason: 'branch:other' });
+        const exact = refusal || (access?.verified && trackingCode(access.site) !== trackingCode(session.site)
+            ? (trackingCode(access.site) ? 'other' : 'unset') : '');
+        if (exact) {
+            return json(200, { success: false, found: false, barcode, code: 'ZTO_OTHER_BRANCH',
+                reason: exact === 'other' ? 'branch:other' : BRANCH_LOOKUP_REASONS[exact] });
         }
         const tracking = await palmTracking(barcode, session, keys, deps);
         if (tracking.response) return tracking.response;
@@ -1398,8 +1422,9 @@ async function palmList(query, session, keys, deps) {
     }
     const access = await deps.lookupAccess();
     if (access && access.response) return access.response;
-    if (otherBranch(access, session.site)) {
-        return json(200, { success: false, list: true, enabled: false, code: 'ZTO_LIST_NOT_CONFIGURED', reason: 'site:palm-other-branch' });
+    const refusal = branchRefusal(access, session.site);
+    if (refusal) {
+        return json(200, { success: false, list: true, enabled: false, code: 'ZTO_LIST_NOT_CONFIGURED', reason: BRANCH_SITE_REASONS[refusal] });
     }
     if (query.signed !== '1') {
         if (!trackingCode(session.site)) return json(200, { success: false, list: true, enabled: false, code: 'ZTO_LIST_NOT_CONFIGURED', reason: 'site:palm-missing' });

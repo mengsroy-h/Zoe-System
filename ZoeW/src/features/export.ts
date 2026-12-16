@@ -9,6 +9,7 @@ import { getFormattedClockTime, getFormattedDate, getZoneDateKey } from '../core
 import { noteAppLockExcuse } from './app-lock';
 import { MONTHLY_REPORT_UNKNOWN, monthlyReportRiel, statsMoney } from './monthly-report';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
+import { dailyScopeLoaded } from '../services/daily-window';
 import { barcodeRegistryKey } from '../domain/registry';
 import { ledgerDedOf } from '../domain/ledger';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -87,6 +88,10 @@ export function getPickupResetTargetDates() {
     }
     const key = getFilterTargetDateKey();
     return PICKUP_DATE_KEY_PATTERN.test(key) ? [key] : [];
+}
+
+export function pickupStatsScope() {
+    return uiState.currentFilterMode === 'all' ? '' : getFilterTargetDateKey();
 }
 
 export function getCurrentFilterLabel() {
@@ -387,11 +392,12 @@ export function collectedValueIsMeasurable(scope = '') {
             && !(typeof item.scanDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.scanDate) && !item.scanDate.startsWith(prefix)))
         && !dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)
         && !dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)
-        && !dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_REVENUE);
+        && !dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_REVENUE)
+        && dailyScopeLoaded(scope);
 }
 
-export function pickupStatsAreMeasurable() {
-    return !dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_PICKUP);
+export function pickupStatsAreMeasurable(scope = '') {
+    return !dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_PICKUP) && dailyScopeLoaded(scope);
 }
 
 export function collectedMoneyText(dollar, measurable) {

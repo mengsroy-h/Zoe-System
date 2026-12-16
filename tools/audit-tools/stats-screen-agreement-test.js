@@ -66,7 +66,7 @@ const WANT = ['sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 
     'ledgerDedOf', 'trashDeductionLanded',
     'uncollectedValueByDate', 'collectedValueOf',
     'collectedMoneyText', 'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem',
-    'buildMonthlyReport', 'openDailyStatsModal',
+    'buildMonthlyReport', 'openDailyStatsModal', 'renderDailyStatsView',
     'dbListenerViewIsStale', 'anyDbListenerViewIsStale', 'emptyViewMessage'];
 function readAppConst(name) {
     const m = new RegExp('const\\s+' + name + "\\s*=\\s*'([^']*)'").exec(SRC);
@@ -129,6 +129,7 @@ function buildSandbox(state) {
     // ⛔ ZoeW ជា React ៖ អេក្រង់សរសេរ view model ក្នុង `uiState` ➜ ឃ្លាំងពិតចូល sandbox មុនមុខងារ ហើយ «ធាតុផ្ទុក»
     //    គូរ **JSX ពិត** (`StatsCards.tsx`) ពីស្ថានភាពរបស់ sandbox រាល់ការអាន
     vm.runInContext(reactRuntime(SRC, { exclude: WANT, context: sandbox }), sandbox);
+    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: WANT, context: sandbox }), sandbox);
     vm.runInContext(bodies, sandbox);
     sandbox.__containers = {
         dailyStatsContainer: renderedContainer(ROOT, sandbox, 'src/app/components/stats/StatsCards.tsx', 'DailyStatsCards'),

@@ -92,7 +92,7 @@ it('M-05៖ zto-palm.js ត្រូវ fail-closed ពេល access.binding=mis
     const body = JSON.parse(res.body);
     expect(upstreamCalled).toBe(false);
     expect(body.success).toBe(false);
-    expect(body.reason).toBe('site:palm-other-branch');
+    expect(body.reason).toBe('site:project-branch');
 
     const emptySiteList = await palmList(
         { from: '2026-11-18', to: '2026-11-18', page: '1', signed: '1' },

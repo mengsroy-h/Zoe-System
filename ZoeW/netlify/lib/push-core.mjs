@@ -19,6 +19,7 @@ export const PUSH_SCHEDULE_MAX_TIMES = 2000;
 export const PUSH_SCHEDULE_HORIZON_MS = 9 * 24 * 60 * 60 * 1000;
 export const PUSH_SUBS_PER_KEY_MAX = 10;
 export const PUSH_SUBS_TOTAL_MAX = 5000;
+export const PUSH_SUBS_TOTAL_CEILING = 100000;
 export const PUSH_SEND_CONCURRENCY = 16;
 export const PUSH_EXPIRY_CONCURRENCY = 16;
 export const PUSH_NOTICE_CHUNK = PUSH_SEND_CONCURRENCY;
@@ -120,6 +121,13 @@ export function readPushConfig(env) {
     if (dbRaw && /^https:\/\/[a-z0-9-]+\.(firebaseio\.com|[a-z0-9-]+\.firebasedatabase\.app)$/.test(dbRaw)) cfg.licenseDbUrl = dbRaw;
     cfg.supabase = readSupabaseIdentity(e);
     if (!cfg.supabase) cfg.reasons.push('supabase:unset');
+    cfg.subsTotalMax = PUSH_SUBS_TOTAL_MAX;
+    const subsRaw = String(e.PUSH_SUBS_TOTAL_MAX || '').trim();
+    if (subsRaw) {
+        const subsMax = /^[0-9]{1,9}$/.test(subsRaw) ? Number(subsRaw) : NaN;
+        if (subsMax >= PUSH_SUBS_TOTAL_MAX && subsMax <= PUSH_SUBS_TOTAL_CEILING) cfg.subsTotalMax = subsMax;
+        else cfg.reasons.push('subs:max-invalid');
+    }
     return cfg;
 }
 
@@ -389,13 +397,19 @@ export function createPushService(deps) {
         });
     }
 
+    function subsTotalMax() {
+        const max = cfg.subsTotalMax;
+        return Number.isSafeInteger(max) && max >= PUSH_SUBS_TOTAL_MAX && max <= PUSH_SUBS_TOTAL_CEILING ? max : PUSH_SUBS_TOTAL_MAX;
+    }
+
     async function subscriptionCapacity() {
         let scanning = true;
+        const max = subsTotalMax();
         const result = await settleWithin(async () => {
             const listed = await store.list({ prefix: 'sub/' });
             if (!listed || !Array.isArray(listed.blobs) || listed.blobs.some((b) => !b || typeof b.key !== 'string')) throw new Error('subs:list');
             const keys = listed.blobs.map((b) => b.key);
-            if (keys.length < PUSH_SUBS_TOTAL_MAX) return true;
+            if (keys.length < max) return true;
             const indexes = await store.list({ prefix: 'bykey/' });
             if (!indexes || !Array.isArray(indexes.blobs) || indexes.blobs.some((b) => !b || typeof b.key !== 'string')) throw new Error('subs:index-list');
             const present = new Set(keys);
@@ -412,17 +426,17 @@ export function createPushService(deps) {
             }
             await Promise.all(Array.from({ length: PUSH_SEND_CONCURRENCY }, indexWorker));
             const candidates = Array.from(indexed);
-            if (candidates.length < PUSH_SUBS_TOTAL_MAX) return true;
+            if (candidates.length < max) return true;
             let i = 0;
             let active = 0;
             async function worker() {
-                while (scanning && i < candidates.length && active < PUSH_SUBS_TOTAL_MAX) {
+                while (scanning && i < candidates.length && active < max) {
                     const rec = await readJson(candidates[i++]);
                     if (activeSubscription(rec)) active++;
                 }
             }
             await Promise.all(Array.from({ length: PUSH_SEND_CONCURRENCY }, worker));
-            return active < PUSH_SUBS_TOTAL_MAX;
+            return active < max;
         }, PUSH_READ_TIMEOUT_MS);
         scanning = false;
         return result.ok ? result.value : null;
@@ -814,7 +828,8 @@ export function createPushService(deps) {
         dispatchExpiry: dispatchExpiry,
         noticeMessage: noticeMessage,
         expiryMessage: expiryMessage,
-        sendToKeys: sendToKeys
+        sendToKeys: sendToKeys,
+        subsTotalMax: subsTotalMax
     };
 }
 
@@ -852,7 +867,9 @@ export async function handlePushRequest(req, service, nowFn) {
         return jsonResponse(200, {
             vapidPublicKey: service.config.vapid ? service.config.vapid.publicKey : '',
             web: !!service.config.vapid,
-            fcm: !!service.config.fcm
+            fcm: !!service.config.fcm,
+            subsMax: service.subsTotalMax(),
+            reasons: Array.isArray(service.config.reasons) ? service.config.reasons.slice() : []
         });
     }
     if (req.method !== 'POST') return jsonResponse(405, { ok: false, reason: 'method' });

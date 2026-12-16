@@ -3,7 +3,8 @@ import { elapsedSince } from '../core/elapsed';
 import { fetchWithTimeout, withTimeout } from './network';
 import { txDisconnectResolving, txMutationSources } from './tx-disconnect';
 import { withFirebaseAuthOwnership } from './firebase-auth-owner';
-import { withConnectionOwnership } from './connection-flow';
+import { captureConnectionOperation, withConnectionOwnership } from './connection-flow';
+import { dailyScopeLoaded } from './daily-window';
 import { assertPickupResetApplied, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
 
 export { txDisconnectResolving };
@@ -236,7 +237,80 @@ export function txTrackResolving(key, error) {
     };
 }
 
+const TX_DAILY_WINDOW_ROOTS = new Set(['zoew_daily_revenue_cod_dod', 'zoew_daily_pickup_cod_dod']);
+
+export function txDailyDayOf(ref) {
+    const keys = [];
+    let node = ref;
+    for (let i = 0; node && typeof node === 'object' && i < 64; i++) {
+        const key = node.key;
+        if (key === null || key === undefined) break;
+        keys.unshift(String(key));
+        node = node.parent;
+    }
+    if (keys.length < 2 || !TX_DAILY_WINDOW_ROOTS.has(keys[0])) return '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(keys[1]) ? keys[1] : '';
+}
+
+function txHoldDailyDay(sdk, ref, day = txDailyDayOf(ref)) {
+    if (!day || dailyScopeLoaded(day) || !sdk || typeof sdk.onValue !== 'function') return null;
+    const owner = captureConnectionOperation();
+    return new Promise<() => void>((resolve, reject) => {
+        let off = null;
+        let released = false;
+        let settled = false;
+        let unwatch = () => {};
+        const release = () => {
+            released = true;
+            if (typeof off !== 'function') return;
+            const stop = off;
+            off = null;
+            try { stop(); } catch (e) {}
+        };
+        const finish = (error?) => {
+            if (settled) return;
+            settled = true;
+            unwatch();
+            if (error) {
+                release();
+                reject(error);
+            } else resolve(release);
+        };
+        try {
+            off = sdk.onValue(ref, () => finish(), (error) => finish(error || new Error('Daily day read failed')));
+        } catch (e) {
+            finish(e || new Error('Daily day read failed'));
+        }
+        if (released) release();
+        if (!settled) {
+            const stop = owner.watch(() => finish(Object.assign(new Error('Connection session changed'),
+                { code: 'CONNECTION_SCOPE_CHANGED', noRetry: true, txOutcome: 'not-applied' })));
+            if (settled) stop(); else unwatch = stop;
+        }
+    });
+}
+
 export function runTransactionResolved(sdk, ref, updater, options) {
+    const hold = txHoldDailyDay(sdk, ref);
+    if (!hold) return runTransactionLoaded(sdk, ref, updater, options);
+    const source: any = { promise: null };
+    const held = hold.then((release) => {
+        let run;
+        try {
+            run = runTransactionLoaded(sdk, ref, updater, options);
+        } catch (e) {
+            release();
+            throw e;
+        }
+        source.promise = run;
+        Promise.resolve(run).then(release, release);
+        return run;
+    });
+    txMutationSources.set(held, source);
+    return held;
+}
+
+function runTransactionLoaded(sdk, ref, updater, options) {
     const pathKey = txPathKey(txRestUrl(ref));
     const blockers = txResolvingBlockers(pathKey);
     if (blockers.length) {
@@ -373,6 +447,8 @@ export async function executeNativePickupReset(sdk, ref, request, current, owner
     const bound = await nativePickupResetBinding(request, current, owner);
     const url = txRestUrl(ref);
     if (!url || new URL(url).pathname !== '/zoew_daily_pickup_cod_dod/' + bound.cas.day + '.json') throw resetUnsent();
+    const hold = txHoldDailyDay(sdk, ref, bound.cas.day);
+    const release = hold ? await hold.catch((error) => { throw resetRefused(error); }) : null;
     let result;
     let proposed = false;
     try {
@@ -382,11 +458,13 @@ export async function executeNativePickupReset(sdk, ref, request, current, owner
             return { ...bound.cas.operation.v, pickupResetApplied: bound.receipt };
         }, { applyLocally: false });
     } catch (error) {
+        if (release) release();
         const status = await nativePickupResetRead(ref, bound.original, current, owner);
         if (status.outcome === 'applied') return { committed: true, pickupReset: status.pickupReset, txOutcome: 'applied' };
         const lostReply = error?.txOutcome === 'unknown' || /^(?:disconnect|DISCONNECT)$/.test(String(error?.code || error?.message || ''));
         throw status.atBasis && !lostReply ? resetRefused(error) : resetUnknown(error);
     }
+    if (release) release();
     if (result?.committed === false) {
         if (!proposed) return current() ? result : { committed: false };
         const status = await nativePickupResetRead(ref, bound.original, current, owner);

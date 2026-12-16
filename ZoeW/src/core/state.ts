@@ -49,6 +49,9 @@ export interface FirebaseState {
     dbListenerPendingSeen: number;
     dbListenerProgressAt: number;
     dbListenerGeneration: number;
+    dailyWindowFrom: string;
+    dailyArchiveState: 'idle' | 'pending' | 'ready' | 'failed';
+    dailyArchiveFailedAt: number;
     infoListenersFailed: boolean;
     infoListenerRecoveryTimer: any;
     infoListenerRecoveryAttempt: number;
@@ -111,6 +114,9 @@ export const firebaseState = createStore<FirebaseState>('firebaseState', {
     dbListenerPendingSeen: 0,
     dbListenerProgressAt: 0,
     dbListenerGeneration: 0,
+    dailyWindowFrom: '',
+    dailyArchiveState: 'idle',
+    dailyArchiveFailedAt: 0,
     infoListenersFailed: false,
     infoListenerRecoveryTimer: null,
     infoListenerRecoveryAttempt: 0,

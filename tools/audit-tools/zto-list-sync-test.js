@@ -1614,6 +1614,10 @@ function firstBody(requests) {
                 + '\nglobalThis.__signedEvidence = ztoListSignedEvidence;'
                 + '\nglobalThis.__probeMax = ZTO_LIST_SIGNED_PROBE_MAX;'
                 + '\nglobalThis.__conc = ZTO_LIST_IMPORT_CONCURRENCY;', box);
+            // ⛔ រយៈថ្ងៃ (A695) ៖ `dailyScopeLoaded()` · `waitDailyArchive()` ពិត · checker នេះរត់ជាមួយ `window: 'ready'` (មូលហេតុនៅបន្ទាត់ខាងក្រោម)
+            //    (ការរង់ចាំថ្ងៃចាស់ មានតេស្តក្នុង `tools/audit-tools/zoew/tests/daily-window.test.ts`)
+            // រយៈបើក ថ្ងៃចាស់មកដល់រួច ('ready') ៖ ការបញ្ចូលត្រូវការគ្រប់ថ្ងៃ (`too-old-purged`) · ការរង់ចាំ និងការបដិសេធពេលថ្ងៃចាស់មិនទាន់មក ➜ `daily-window.test.ts`
+            vm.runInContext(require('./react-view').dailyWindowRuntime(APP_SRC, { exclude: IMPORT_NAMES, context: box, window: 'ready' }), box);
             const cancelActual = box.cancelScanOperation;
             Object.defineProperty(box, 'cancelScanOperation', { configurable: true, value: handle => {
                 const result = cancelActual(handle); calls.cancel.push(result); return result;

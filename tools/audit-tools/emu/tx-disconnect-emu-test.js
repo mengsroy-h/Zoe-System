@@ -13,6 +13,8 @@
 //       ➜ បើ barcode ចុះឈ្មោះរួចដោយកញ្ចប់ផ្សេង server មាន `true` ដដែល ➜ «ស្មើតម្លៃដែលផ្ញើ» មិនមែនភស្តុតាង ➜ មិនត្រូវ `claimed`
 //    ឃ. ledger ៖ ឧបករណ៍ផ្សេងដកចំនួនដូចគ្នាពីមូលដ្ឋានដដែល ខណៈសំណើរបស់យើងបាត់ ➜ តម្លៃលើ server ដូចយើងបេះបិទ ➜ token `op`
 //       ក្នុង `runLedgerTransaction()` ពិតរបស់ App ត្រូវធ្វើឲ្យ wrapper **មិន** ជឿ «applied»
+//    ង. A699 ៖ listener ប្រចាំថ្ងៃជា query `startAt` ➜ SDK ពិតរត់ updater លើ cache ទទេ (`null`) នៃថ្ងៃចាស់ ➜ បោះបង់ក្នុងម៉ាស៊ីន
+//       ➜ wrapper ពិតត្រូវភ្ជាប់ថ្ងៃនោះមុន ➜ updater ឃើញតម្លៃពិត ហើយការដកចុះដល់ server
 'use strict';
 
 process.exitCode = 1;
@@ -241,7 +243,7 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
     const box = {
         console: { log: () => {}, error: () => {}, warn: () => {} },
         JSON, Math, Object, Array, String, Number, Promise, Error, URL, Set, Map, WeakMap, Proxy, Reflect, RegExp,
-        setTimeout, clearTimeout, AbortController, fetch,
+        setTimeout, clearTimeout, queueMicrotask, AbortController, fetch,
         navigator: { onLine: true },
         resolveNativeApiUrl: (u) => u,
         nativeFunctionRequest: (u, o) => ({ url: u, options: o }),
@@ -258,11 +260,11 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
     const ctx = vm.createContext(box);
     const authRuntime = localAuthRuntime(ROOT, SRC);
     authRuntime.prepare(ctx, app.options);
-    const parts = [require('../react-view.js').reactRuntime(SRC, { context: box }), 'const txOutcomeUnknownReported = new Set();'];
-    ['TX_OUTCOME_READ_TIMEOUT_MS', 'TX_OUTCOME_RETRY_GAP_MS', 'TX_OUTCOME_MAX_GAP_MS', 'TX_OUTCOME_MAX_REFUSALS', 'TX_OUTCOME_GATE_RELEASE_FAILS', 'txResolvingPaths', 'txDisconnectResolving', 'LEDGER_OP_RING_MAX'].forEach((c) => { const s = sliceConst(SRC, c); if (s) parts.push(s); });
+    const parts = [require('../react-view.js').reactRuntime(SRC, { context: box }), require('../react-view.js').dailyWindowRuntime(SRC, { context: box }), 'const txOutcomeUnknownReported = new Set();'];
+    ['TX_OUTCOME_READ_TIMEOUT_MS', 'TX_OUTCOME_RETRY_GAP_MS', 'TX_OUTCOME_MAX_GAP_MS', 'TX_OUTCOME_MAX_REFUSALS', 'TX_OUTCOME_GATE_RELEASE_FAILS', 'txResolvingPaths', 'txDisconnectResolving', 'txMutationSources', 'TX_DAILY_WINDOW_ROOTS', 'LEDGER_OP_RING_MAX'].forEach((c) => { const s = sliceConst(SRC, c); if (s) parts.push(s); });
     const FNS = ['elapsedSince', 'withTimeout', 'fetchWithTimeout', 'transactionOutcomeUnknown', 'txCloneJson', 'txCanonical', 'txSameValue', 'txRestUrl',
         'txReadServerValue', 'txDelay', 'txReadWasRefused', 'txResolveOutcome', 'txPathKey', 'txResolvingBlockers', 'txTrackResolving',
-        'txSnapshotOf', 'reportTxOutcomeUnknown', 'noteTxOutcomeUnknown', 'runTransactionResolved',
+        'txSnapshotOf', 'reportTxOutcomeUnknown', 'noteTxOutcomeUnknown', 'txDailyDayOf', 'txHoldDailyDay', 'runTransactionLoaded', 'runTransactionResolved',
         'barcodeRegistryKey', 'claimBarcodeInRegistry', 'runLedgerTransaction', 'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerNumber', 'ledgerAppliedDelta', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged'];
     const missing = FNS.filter((n) => !sliceFrom(SRC, n));
     check(missing.length === 0, 'wrapper ពិតរបស់ App មានក្នុងកូដ ship', missing);
@@ -381,6 +383,30 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
         check(proxy.state.fired > firedBeforeD, 'លក្ខខណ្ឌចាំបាច់ ៖ សំណើ put របស់យើងត្រូវកាត់ (ការសរសេររបស់ឧបករណ៍ផ្សេងចុះមុន)', proxy.state.fired);
         check(afterD && afterD.codDollar === 5 && !afterD.op, 'លក្ខខណ្ឌចាំបាច់ ៖ server មានតម្លៃដូចយើង (5) តែជារបស់ឧបករណ៍ផ្សេង', afterD);
         check(!(outD && outD.committed), '⛔⛔ wrapper + runLedgerTransaction ពិត ➜ **មិនមែន** committed (ការដករបស់យើងមិនបានចុះ)', outD);
+
+        console.log('\n── ង. A699 ៖ ថ្ងៃក្រៅបង្អួច (listener ប្រចាំថ្ងៃជា query `startAt`) ──');
+        proxy.state.mode = null;
+        await waitConnected();
+        await restWrite('zoew_daily_revenue_cod_dod', { '2026-06-10': { codDollar: 5 }, '2026-12-15': { codDollar: 9 } });
+        const windowOff = sdkDb.onValue(sdkDb.query(sdkDb.ref(db, 'zoew_daily_revenue_cod_dod'), sdkDb.orderByKey(), sdkDb.startAt('2026-10-01')), () => {});
+        await settle(400);
+        const oldDay = sdkDb.ref(db, 'zoew_daily_revenue_cod_dod/2026-06-10');
+        const minusOne = (cur) => (cur === null ? undefined : { codDollar: cur.codDollar - 1 });
+        let rawSeen = 'none';
+        const rawE = await sdkDb.runTransaction(oldDay, (cur) => { if (rawSeen === 'none') rawSeen = cur; return minusOne(cur); });
+        check(rawSeen === null && rawE.committed === false, 'លក្ខខណ្ឌចាំបាច់ ៖ SDK ពិតរត់ updater លើ cache ទទេ (`null`) ➜ បោះបង់ក្នុងម៉ាស៊ីន មិនដល់ server', { rawSeen, committed: rawE.committed });
+        vm.runInContext("firebaseState.dailyWindowFrom = '2026-10-01'; firebaseState.dailyArchiveState = 'pending';", ctx);
+        let heldSeen = 'none';
+        let outE = null;
+        try {
+            const r = await resolved(oldDay, (cur) => { if (heldSeen === 'none') heldSeen = cur; return minusOne(cur); });
+            outE = { committed: r && r.committed };
+        } catch (e) { outE = { error: String(e && e.message) }; }
+        vm.runInContext("firebaseState.dailyWindowFrom = ''; firebaseState.dailyArchiveState = 'idle';", ctx);
+        windowOff();
+        const afterE = await restRead('zoew_daily_revenue_cod_dod/2026-06-10');
+        check(heldSeen && heldSeen.codDollar === 5, '⛔⛔ wrapper ពិត ➜ updater ឃើញតម្លៃពិតនៃថ្ងៃចាស់ (5) មិនមែន `null`', heldSeen);
+        check(outE && outE.committed === true && afterE && afterE.codDollar === 4, '⛔⛔ wrapper ពិត ➜ ការដកថ្ងៃចាស់ចុះដល់ server (5 ➜ 4)', { outE, afterE });
     } finally {
         try { sdkDb.goOffline(db); } catch (e) {}
         try { await sdkApp.deleteApp(app); } catch (e) {}

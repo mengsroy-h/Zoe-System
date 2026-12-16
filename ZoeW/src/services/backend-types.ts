@@ -89,6 +89,15 @@ export interface BackendReference<T = unknown> {
     toString(): string;
 }
 
+export interface BackendQueryConstraint {
+    readonly type?: string;
+}
+
+export interface BackendQuery<T = unknown> {
+    readonly __valueType?: T;
+    toString(): string;
+}
+
 export interface BackendSnapshot<T = unknown> {
     readonly key: string | null;
     readonly ref: BackendReference<T> | null;
@@ -279,8 +288,12 @@ export interface BackendSdk {
     getDatabase(app: BackendApp): BackendDatabase;
     ref<Path extends BackendKnownPath>(database: BackendDatabase, path: Path): BackendReference<BackendPathValue<Path>>;
     ref<T = unknown>(database: BackendDatabase, path?: string): BackendReference<T>;
-    onValue<T>(reference: BackendReference<T>, callback: (snapshot: BackendSnapshot<T>) => void, onError?: (error: Error) => void): () => void;
-    off(reference: BackendReference): void;
+    onValue<T>(reference: BackendReference<T> | BackendQuery<T>, callback: (snapshot: BackendSnapshot<T>) => void, onError?: (error: Error) => void): () => void;
+    off(reference: BackendReference | BackendQuery): void;
+    query?<T>(reference: BackendReference<T>, ...constraints: BackendQueryConstraint[]): BackendQuery<T>;
+    orderByKey?(): BackendQueryConstraint;
+    startAt?(value: string): BackendQueryConstraint;
+    endBefore?(value: string): BackendQueryConstraint;
     get<T>(reference: BackendReference<T>): Promise<BackendSnapshot<T>>;
     getForHealth?<T>(reference: BackendReference<T>, timeoutMs: number, current: () => boolean, signal?: AbortSignal): Promise<BackendSnapshot<T>>;
     findBarcodeHolders?(database: BackendDatabase, code: string): Promise<[Record<string, unknown> | null, Record<string, unknown> | null] | null>;

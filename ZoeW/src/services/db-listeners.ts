@@ -19,10 +19,137 @@ import { attachZtoShopSweepListener, resetZtoShopSweep } from './zto-shop-sweep'
 import { attachZtoTrashModeListener, resetZtoTrashMode } from './zto-trash-mode';
 import { attachZtoSweepLaneListener, resetZtoSweepLane } from './zto-sweep-lane';
 import { resumePickupResetOutcomes } from './pickup-reset';
+import { DAILY_ARCHIVE_RETRY_MS, dailyWindowStartKey, notifyDailyArchiveWatchers } from './daily-window';
 
 export const dbListenerReportedFailures = new Set();
 
 let listenersAuthGeneration = -1;
+
+type DailyKind = 'revenue' | 'pickup';
+
+const dailyWindow = {
+    generation: -1,
+    db: null as any,
+    authGeneration: -1,
+    wanted: false,
+    reported: false,
+    attempt: 0,
+    recent: { revenue: null, pickup: null } as Record<DailyKind, any>,
+    archive: { revenue: null, pickup: null } as Record<DailyKind, any>,
+    windowOffs: [] as Array<() => void>,
+    archiveOffs: [] as Array<() => void>
+};
+
+function dailyQueriesSupported(sdk) {
+    return !!sdk && typeof sdk.query === 'function' && typeof sdk.orderByKey === 'function'
+        && typeof sdk.startAt === 'function' && typeof sdk.endBefore === 'function';
+}
+
+function dropDailyListeners(offs: Array<() => void>) {
+    offs.splice(0).forEach((off) => { try { off(); } catch (e) {} });
+}
+
+function applyDailyView(kind: DailyKind, keepRecent = false) {
+    const current = kind === 'revenue' ? dataState.dailyRevenueData : dataState.dailyPickupData;
+    const from = firebaseState.dailyWindowFrom;
+    let recent = dailyWindow.recent[kind] || {};
+    if (keepRecent && from && dailyWindow.recent[kind] && current && typeof current === 'object') {
+        recent = {};
+        for (const key of Object.keys(current)) if (key >= from) recent[key] = current[key];
+    }
+    const view = Object.assign({}, dailyWindow.archive[kind] || {}, recent);
+    if (kind === 'revenue') dataState.dailyRevenueData = view;
+    else dataState.dailyPickupData = view;
+}
+
+function failDailyArchive(error) {
+    dropDailyListeners(dailyWindow.archiveOffs);
+    dailyWindow.attempt++;
+    dailyWindow.archive = { revenue: null, pickup: null };
+    firebaseState.dailyArchiveState = 'failed';
+    firebaseState.dailyArchiveFailedAt = Date.now();
+    applyDailyView('revenue', true);
+    applyDailyView('pickup', true);
+    if (!dailyWindow.reported) {
+        dailyWindow.reported = true;
+        if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'data', context: 'daily archive listener' });
+    }
+    notifyDailyArchiveWatchers();
+    debouncedRenderAfterHistorySync();
+}
+
+function attachDailyArchive(listenerGeneration) {
+    const sdk = firebaseState.fb;
+    const from = firebaseState.dailyWindowFrom;
+    dropDailyListeners(dailyWindow.archiveOffs);
+    const attempt = ++dailyWindow.attempt;
+    dailyWindow.archive = { revenue: null, pickup: null };
+    firebaseState.dailyArchiveState = 'pending';
+    const owns = () => listenerGeneration === firebaseState.dbListenerGeneration && dailyWindow.generation === listenerGeneration && dailyWindow.attempt === attempt;
+    const refs: Record<DailyKind, any> = { revenue: firebaseState.dbRefDailyRevenue, pickup: firebaseState.dbRefDailyPickup };
+    (['revenue', 'pickup'] as DailyKind[]).forEach((kind) => {
+        if (!owns()) return;
+        if (!refs[kind]) { dailyWindow.archive[kind] = {}; return; }
+        try {
+            const off = sdk.onValue(sdk.query(refs[kind], sdk.orderByKey(), sdk.endBefore(from)), (snapshot) => {
+                if (!owns()) return;
+                dailyWindow.archive[kind] = snapshot.val() || {};
+                applyDailyView(kind, true);
+                if (firebaseState.dailyArchiveState === 'pending' && dailyWindow.archive.revenue && dailyWindow.archive.pickup) {
+                    firebaseState.dailyArchiveState = 'ready';
+                    dailyWindow.reported = false;
+                    notifyDailyArchiveWatchers();
+                }
+                debouncedRenderAfterHistorySync();
+            }, (error) => {
+                if (owns()) failDailyArchive(error);
+            });
+            if (typeof off === 'function') dailyWindow.archiveOffs.push(off);
+        } catch (error) {
+            if (owns()) failDailyArchive(error);
+        }
+    });
+    if (owns() && firebaseState.dailyArchiveState === 'pending' && dailyWindow.archive.revenue && dailyWindow.archive.pickup) {
+        firebaseState.dailyArchiveState = 'ready';
+        notifyDailyArchiveWatchers();
+    }
+}
+
+export function requestDailyArchive() {
+    if (!firebaseState.dailyWindowFrom || !firebaseState.fb || dailyWindow.generation !== firebaseState.dbListenerGeneration) return false;
+    const state = firebaseState.dailyArchiveState;
+    if (state === 'pending' || state === 'ready') return true;
+    if (state === 'failed' && elapsedSince(firebaseState.dailyArchiveFailedAt) < DAILY_ARCHIVE_RETRY_MS) return false;
+    dailyWindow.wanted = true;
+    attachDailyArchive(dailyWindow.generation);
+    return true;
+}
+
+function beginDailyWindow(listenerGeneration) {
+    dropDailyListeners(dailyWindow.windowOffs);
+    dropDailyListeners(dailyWindow.archiveOffs);
+    const sameSession = dailyWindow.db === firebaseState.db && dailyWindow.authGeneration === firebaseState.authGeneration;
+    dailyWindow.wanted = sameSession && dailyWindow.wanted;
+    if (!sameSession) dailyWindow.reported = false;
+    dailyWindow.db = firebaseState.db;
+    dailyWindow.authGeneration = firebaseState.authGeneration;
+    dailyWindow.generation = listenerGeneration;
+    dailyWindow.attempt++;
+    dailyWindow.recent = { revenue: null, pickup: null };
+    dailyWindow.archive = { revenue: null, pickup: null };
+    firebaseState.dailyWindowFrom = dailyQueriesSupported(firebaseState.fb) ? dailyWindowStartKey(getServerNow()) : '';
+    firebaseState.dailyArchiveState = 'idle';
+    firebaseState.dailyArchiveFailedAt = 0;
+    return firebaseState.dailyWindowFrom;
+}
+
+function dailyWindowTarget(ref, from) {
+    return from ? firebaseState.fb.query(ref, firebaseState.fb.orderByKey(), firebaseState.fb.startAt(from)) : ref;
+}
+
+function keepDailyWindowOff(off, from) {
+    if (from && typeof off === 'function') dailyWindow.windowOffs.push(off);
+}
 
 export function dbListenersBelongToSession() {
     return firebaseState.isDatabaseInitialized && listenersAuthGeneration === firebaseState.authGeneration;
@@ -33,6 +160,13 @@ export function detachDatabaseListeners() {
     resetZtoShopSweep();
     resetZtoTrashMode();
     resetZtoSweepLane();
+    dropDailyListeners(dailyWindow.windowOffs);
+    dropDailyListeners(dailyWindow.archiveOffs);
+    dailyWindow.attempt++;
+    dailyWindow.recent = { revenue: null, pickup: null };
+    dailyWindow.archive = { revenue: null, pickup: null };
+    firebaseState.dailyArchiveState = 'idle';
+    firebaseState.dailyArchiveFailedAt = 0;
     if (!firebaseState.fb) return;
     [firebaseState.dbRefDailyRevenue, firebaseState.dbRefMonthlyRevenue, firebaseState.dbRefDailyPickup, firebaseState.dbRefDailyCollected, firebaseState.dbRefHistory, firebaseState.dbRefDeleted, firebaseState.dbRefExchangeRate]
         .forEach((ref) => { if (ref) { try { firebaseState.fb.off(ref); } catch (e) {} } });
@@ -202,16 +336,19 @@ export function initDatabaseListeners() {
     attachZtoTrashModeListener(listenerGeneration);
     attachZtoSweepLaneListener(listenerGeneration);
 
+    const dailyFrom = beginDailyWindow(listenerGeneration);
+
     if (firebaseState.dbRefDailyRevenue) {
-        firebaseState.fb.onValue(firebaseState.dbRefDailyRevenue, (snapshot) => {
+        keepDailyWindowOff(firebaseState.fb.onValue(dailyWindowTarget(firebaseState.dbRefDailyRevenue, dailyFrom), (snapshot) => {
             if (listenerGeneration !== firebaseState.dbListenerGeneration) return;
-            dataState.dailyRevenueData = snapshot.val() || {};
+            dailyWindow.recent.revenue = snapshot.val() || {};
+            applyDailyView('revenue');
             noteDbListenerAlive(DB_LISTENER_KEY_DAILY_REVENUE);
             debouncedRenderAfterHistorySync();
         }, (err) => {
             if (listenerGeneration !== firebaseState.dbListenerGeneration) return;
             handleDbListenerError(err, DB_LISTENER_KEY_DAILY_REVENUE);
-        });
+        }), dailyFrom);
     }
 
     if (firebaseState.dbRefMonthlyRevenue) {
@@ -227,15 +364,16 @@ export function initDatabaseListeners() {
     }
 
     if (firebaseState.dbRefDailyPickup) {
-        firebaseState.fb.onValue(firebaseState.dbRefDailyPickup, (snapshot) => {
+        keepDailyWindowOff(firebaseState.fb.onValue(dailyWindowTarget(firebaseState.dbRefDailyPickup, dailyFrom), (snapshot) => {
             if (listenerGeneration !== firebaseState.dbListenerGeneration) return;
-            dataState.dailyPickupData = snapshot.val() || {};
+            dailyWindow.recent.pickup = snapshot.val() || {};
+            applyDailyView('pickup');
             noteDbListenerAlive('dailyPickup');
             debouncedRenderAfterHistorySync();
         }, (err) => {
             if (listenerGeneration !== firebaseState.dbListenerGeneration) return;
             handleDbListenerError(err, 'dailyPickup');
-        });
+        }), dailyFrom);
     }
 
     if (firebaseState.dbRefDailyCollected) {
@@ -323,6 +461,9 @@ export function initDatabaseListeners() {
         handleDbListenerError(err, DB_LISTENER_KEY_DELETED);
     });
     }
+
+    if (dailyFrom && dailyWindow.wanted) attachDailyArchive(listenerGeneration);
+    notifyDailyArchiveWatchers();
 
     firebaseState.isDatabaseInitialized = true;
     listenersAuthGeneration = firebaseState.authGeneration;

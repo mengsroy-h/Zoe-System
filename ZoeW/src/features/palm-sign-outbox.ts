@@ -687,7 +687,7 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
             await updateJob(op, value, { ...grace, phase: 'confirmed', scanCompleted: true, photoVerified: palmPhotoConfirmed(out, value.job), message: '✅ Sign រួច · ⏳ កំពុងផ្ទៀងរូបដើម និងរក្សាទុកក្នុង ZoeW', confirmationToken: '', warningToken: '' }, 0, value.row.leaseUntil);
             await finishLocal(op, value);
         } else if (out.body?.code === 'ZTO_PALM_SIGN_REPORTED_REJECTED' && out.body.barcode === job.code && out.body.verificationRequired === true) {
-            await updateJob(op, value, { phase: 'action', verificationRequired: true, message: failureMessage(out.body.code), confirmationToken: '', warningToken: '' });
+            await updateJob(op, value, { phase: 'action', verificationRequired: true, message: failureMessage(out.body.code, out.body.reason, op.cfg), confirmationToken: '', warningToken: '' });
         } else if (warningOf(out, job.code)) {
             await updateJob(op, value, { phase: 'action', message: out.body.message, confirmationToken: '', warningToken: out.body.confirmationToken });
             showToast('⚠️ ' + job.code + ' · សូមបើកបញ្ជី Sign ដើម្បីបញ្ជាក់សារ ZTO');
@@ -700,7 +700,7 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
         } else {
             const code = out.body.code;
             const message = code === 'ZTO_PALM_SIGN_CHECK_REJECTED' && typeof out.body.message === 'string' && out.body.message.length <= 4000
-                ? out.body.message : failureMessage(code, out.body.reason);
+                ? out.body.message : failureMessage(code, out.body.reason, op.cfg);
             await updateJob(op, value, { phase: 'action', message, warningToken: '', confirmationToken: '' });
             if (code === 'ZTO_AUTH_EXPIRED' || code === 'ZTO_PALM_RELOGIN_REQUIRED') noteZtoPalmSessionRejected(op.cfg);
         }

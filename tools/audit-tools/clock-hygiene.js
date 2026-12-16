@@ -142,7 +142,8 @@ const LOCAL_CLOCK_OK = {
         confirmLiveScan: 'បង្អួច «២ ស៊ុមជាប់គ្នា» — local',
         processScannedCode: 'debounce ការស្កេនស្ទួន ២.៥ វិ. — local',
         renderLoop: 'ចង្វាក់ស៊ុម (fallback ពី performance.now)',
-        loop: 'ចង្វាក់ស៊ុមនៃការស្កេន (fallback ពី performance.now)'
+        loop: 'ចង្វាក់ស៊ុមនៃការស្កេន (fallback ពី performance.now)',
+        failDailyArchive: 'ត្រាពេលទាញថ្ងៃចាស់ (A695) បរាជ័យ (`dailyArchiveFailedAt`) — គម្លាតសាកម្តងទៀត local `DAILY_ARCHIVE_RETRY_MS` វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សាកម្តងទៀត) · បង្ហាញតែប៉ុណ្ណោះ · មិនប៉ះ retention ឬលុយ'
     },
     'ZoeKeyGen/app.js': {
         '<top>': 'ថេរពេល boot splash និង throttle `reg.update()` — cosmetic/local',

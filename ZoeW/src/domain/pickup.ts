@@ -14,6 +14,7 @@ import { barcodeRegistryKey } from './registry';
 import { clearRestoreFinalization, restorePendingCode } from '../features/restore';
 import { trashReasonDeducted } from '../features/trash';
 import { dbListenerViewIsStale } from '../services/db-listeners';
+import { dailyScopeLoaded } from '../services/daily-window';
 import { LOCK_STALL_RELEASE_MS, dbOp, settleLockWithin } from '../services/network';
 import { TX_ROOT_READ_TIMEOUT_MS, txDelay, txReadServerValue, txRestUrl, txSameValue } from '../services/tx-outcome';
 import { showToast } from '../ui/toast';
@@ -102,6 +103,10 @@ export function pickupCopyMarks(item, inTrash) {
 }
 
 export function applyPickupMarksInMemory(scanDateStr, marks, existingOnly = false) {
+    if (!dailyScopeLoaded(scanDateStr)) {
+        const unknown = (marks || []).filter((m) => m && m.key).map((m) => ({ key: m.key, phoneKey: null, closed: false, unknown: true }));
+        return { previous: unknown, changed: false };
+    }
     const set = pickupSetFromRecord(dataState.dailyPickupData[scanDateStr] || null);
     const previous = (marks || []).filter((m) => m && m.key).map((m) => ({
         key: m.key,

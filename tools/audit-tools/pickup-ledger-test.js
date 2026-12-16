@@ -145,6 +145,8 @@ vm.runInContext(protocolRuntime.code + '\n' + protocolRuntime.withoutBindings([
     ...NEEDED_FNS.map((n) => sliceFn(n) || ('function ' + n + '() { return undefined; }')),
     'this.api = { getPickupPhoneKey, countPickedUpCustomers, markPickupBarcodes, revertPickupMarks, collectPickupMarks, pickupBarcodeKey };'
 ].filter(Boolean).join('\n\n')), ctx);
+// ⛔ រយៈថ្ងៃ (A695) ៖ `applyPickupMarksInMemory()` ពិតហៅ `dailyScopeLoaded()` ➜ helper ពិត · រយៈបើកលំនាំដើមរបស់ `dailyWindowRuntime()` (ថ្ងៃ fixture នៅក្នុងរយៈ · ថ្ងៃចាស់មិនទាន់មក)
+vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { context: ctx }), ctx);
 const API = ctx.api;
 const DAY = '2026-08-27';
 

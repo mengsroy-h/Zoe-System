@@ -97,6 +97,10 @@ function firebaseApi(sdkDb, db) {
         increment: (n) => sdkDb.increment(n),
         onValue: (r, cb, err) => sdkDb.onValue(r, cb, err),
         off: (r) => sdkDb.off(r),
+        query: (r, ...c) => sdkDb.query(r, ...c),
+        orderByKey: () => sdkDb.orderByKey(),
+        startAt: (v) => sdkDb.startAt(v),
+        endBefore: (v) => sdkDb.endBefore(v),
         settle: () => sleep(250)
     };
 }
@@ -111,6 +115,10 @@ function adapterApi(sdk, db) {
         increment: (n) => sdk.increment(n),
         onValue: (r, cb, err) => sdk.onValue(r, cb, err),
         off: (r) => sdk.off(r),
+        query: (r, ...c) => sdk.query(r, ...c),
+        orderByKey: () => sdk.orderByKey(),
+        startAt: (v) => sdk.startAt(v),
+        endBefore: (v) => sdk.endBefore(v),
         settle: () => sleep(150)
     };
 }
@@ -230,6 +238,28 @@ async function scenario(api) {
     await step('set whole doc replaced', () => api.set(api.ref('sbp_t1/a'), { only: true }));
     await step('boolean/string/number leaves', () => api.set(api.ref('sbp_t1/n'), { s: 'ក្រហម 😀', b: false, z: 0, neg: -1.25, big: 9007199254740991 }));
     await step('get leaves', () => api.get(api.ref('sbp_t1/n')).then(snapVal));
+    // A695 ៖ listener ប្រចាំថ្ងៃប្រើ query (orderByKey + startAt · endBefore) ➜ តម្លៃ · ការប្រែក្នុង/ក្រៅចន្លោះ · transaction លើថ្ងៃ
+    //    ក្នុងចន្លោះ (មាន cache) និងក្រៅ listener ទាំងអស់ (SDK ចាប់ផ្តើមពី null) · off(query) · off(ref) ត្រូវដូច SDK Firebase ពិត
+    await step('daily days', () => api.set(api.ref('sbp_daily'), { '2026-06-10': { c: 1 }, '2026-09-30': { c: 2 }, '2026-10-01': { c: 3 }, '2026-12-15': { c: 4 } }));
+    const dailyBase = api.ref('sbp_daily');
+    const dailyQuery = (name, query) => {
+        counts[name] = 0;
+        api.onValue(query, (snap) => { last[name] = J(snap.val()); counts[name]++; }, (e) => { last[name] = 'ERR ' + (e && e.code); });
+        return query;
+    };
+    dailyQuery('daily window', api.query(dailyBase, api.orderByKey(), api.startAt('2026-10-01')));
+    const archive = dailyQuery('daily archive', api.query(dailyBase, api.orderByKey(), api.endBefore('2026-10-01')));
+    dailyQuery('daily empty', api.query(dailyBase, api.orderByKey(), api.startAt('2027-01-01')));
+    await until(() => counts['daily window'] > 0 && counts['daily archive'] > 0 && counts['daily empty'] > 0, 15000);
+    await step('daily query initial', () => null, { immediate: false });
+    await step('daily write old day', () => api.set(api.ref('sbp_daily/2026-05-01'), { c: 5 }));
+    await step('daily write new day', () => api.set(api.ref('sbp_daily/2026-12-16'), { c: 6 }));
+    await step('daily update across range', () => api.update(dailyBase, { '2026-06-10/c': 7, '2026-12-15/c': 8 }));
+    await step('daily tx inside window', () => api.tx(api.ref('sbp_daily/2026-12-15'), (v) => (v ? { c: v.c + 1 } : { c: 100 })).then(txOut), { immediate: false });
+    await step('daily off(query) only that query', () => { api.off(archive); return api.set(api.ref('sbp_daily/2026-01-01'), { c: 9 }); });
+    await step('daily tx outside every listener', () => api.tx(api.ref('sbp_daily/2026-06-10'), (v) => (v ? { c: v.c + 1 } : { c: 100 })).then(txOut), { immediate: false });
+    await step('daily get outside every listener', () => api.get(api.ref('sbp_daily/2026-06-10')).then(snapVal));
+    await step('daily off(ref) removes every query there', () => { api.off(dailyBase); return api.set(api.ref('sbp_daily/2026-12-17'), { c: 10 }); });
     return { trace, counts };
 }
 

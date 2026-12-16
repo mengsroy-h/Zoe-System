@@ -413,6 +413,8 @@ const tick = (n) => new Promise((resolve) => setTimeout(resolve, n || 0));
             const absent = names.filter((name) => !sliceFn(name));
             ok('callback ' + finalPath + ' ៖ ផ្ទុក listener និង helper ពិតគ្រប់', absent.length === 0, absent);
             vm.runInContext(names.map((name) => sliceFn(name) || 'function ' + name + '() {}').join('\n'), ctx);
+            // ⛔ រយៈថ្ងៃ (A695) ៖ helper បង្អួចថ្ងៃពិតដែល listener ហៅ (SDK ក្លែងគ្មាន `query` ➜ ឫសទាំងមូល)
+            vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: names, context: ctx }), ctx);
             vm.runInContext('initDatabaseListeners()', ctx);
             ok('ទិដ្ឋភាពចាស់ត្រូវបានផ្អាកពេលភ្ជាប់ឡើងវិញ',
                 ctx.uiState.notifyView.measurable === false && ctx.uiState.notifyRemovedView.measurable === false);

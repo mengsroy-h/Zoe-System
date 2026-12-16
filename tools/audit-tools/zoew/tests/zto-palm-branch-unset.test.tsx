@@ -296,6 +296,22 @@ describe.each(['firebase', 'supabase'] as Backend[])('Palm ៖ គណនី ZoeW
     });
 });
 
+describe('Palm ៖ គណនីគ្មានលេខសាខា លើគម្រោង Firebase ដែលមិនចងសាខា', () => {
+    it('Sign · status ៖ មូលហេតុ «គ្មានលេខសាខា» ដូចគ្នា (មិនមែន «សាខាមិនត្រូវគ្នា»)', async () => {
+        const { session } = await setupWorld('firebase', 'require');
+        const token = fx.tokenForSite('');
+        const status = await serve({ palm: '1', barcode: ARRIVED[0], status: '1' }, token, { session });
+        const sign = await serve({ palm: 'sign' }, token, { session, body: { barcode: ARRIVED[0], stage: 'status', requestId: '00000000-0000-4000-8000-000000000002' } });
+        if (status.body.code === 'ZTO_OTHER_BRANCH') expect(status.body.reason, 'status').toBe('branch:no-account-site');
+        if (sign.status === 403) {
+            expect(sign.body, 'Sign').toEqual({ code: 'ZTO_OTHER_BRANCH', reason: 'site:missing' });
+            expect(failureMessage(sign.body.code, sign.body.reason)).toContain(UNSET_TEXT);
+        }
+        expect([status.body.code, sign.status], 'ជាន់អប្បបរមា ៖ ផ្លូវទាំងពីរបដិសេធ').toEqual(['ZTO_OTHER_BRANCH', 403]);
+        expect(world.zto).toEqual([]);
+    });
+});
+
 describe('Palm ៖ លេខសាខា email មិនស្ថិតក្នុងការចង FIREBASE_PROJECT_IDS (Firebase · mismatch)', () => {
     it('Server បដិសេធមុន Login ZTO ដោយ site:project-branch · ស្កេន branch:project-mismatch · App ប្រាប់ឲ្យកែការកំណត់', async () => {
         const { session } = await setupWorld('firebase', 'require');

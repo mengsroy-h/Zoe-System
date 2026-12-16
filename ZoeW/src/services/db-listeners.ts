@@ -49,8 +49,15 @@ function dropDailyListeners(offs: Array<() => void>) {
     offs.splice(0).forEach((off) => { try { off(); } catch (e) {} });
 }
 
-function applyDailyView(kind: DailyKind) {
-    const view = Object.assign({}, dailyWindow.archive[kind] || {}, dailyWindow.recent[kind] || {});
+function applyDailyView(kind: DailyKind, keepRecent = false) {
+    const current = kind === 'revenue' ? dataState.dailyRevenueData : dataState.dailyPickupData;
+    const from = firebaseState.dailyWindowFrom;
+    let recent = dailyWindow.recent[kind] || {};
+    if (keepRecent && from && dailyWindow.recent[kind] && current && typeof current === 'object') {
+        recent = {};
+        for (const key of Object.keys(current)) if (key >= from) recent[key] = current[key];
+    }
+    const view = Object.assign({}, dailyWindow.archive[kind] || {}, recent);
     if (kind === 'revenue') dataState.dailyRevenueData = view;
     else dataState.dailyPickupData = view;
 }
@@ -61,8 +68,8 @@ function failDailyArchive(error) {
     dailyWindow.archive = { revenue: null, pickup: null };
     firebaseState.dailyArchiveState = 'failed';
     firebaseState.dailyArchiveFailedAt = Date.now();
-    applyDailyView('revenue');
-    applyDailyView('pickup');
+    applyDailyView('revenue', true);
+    applyDailyView('pickup', true);
     if (!dailyWindow.reported) {
         dailyWindow.reported = true;
         if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'data', context: 'daily archive listener' });
@@ -87,7 +94,7 @@ function attachDailyArchive(listenerGeneration) {
             const off = sdk.onValue(sdk.query(refs[kind], sdk.orderByKey(), sdk.endBefore(from)), (snapshot) => {
                 if (!owns()) return;
                 dailyWindow.archive[kind] = snapshot.val() || {};
-                applyDailyView(kind);
+                applyDailyView(kind, true);
                 if (firebaseState.dailyArchiveState === 'pending' && dailyWindow.archive.revenue && dailyWindow.archive.pickup) {
                     firebaseState.dailyArchiveState = 'ready';
                     dailyWindow.reported = false;

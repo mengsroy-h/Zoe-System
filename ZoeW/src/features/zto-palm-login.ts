@@ -349,11 +349,11 @@ export function noteZtoPalmSessionRejected(cfg) {
     if (!palmRefreshAvailable(current)) return false;
     if (cfg && JSON.stringify(cfg.palmTokenEnc) !== JSON.stringify(current.palmTokenEnc)) return true;
     if (!palmRefreshRun) {
+        if (palmRefreshHeldAt && elapsedSince(palmRefreshHeldAt) < PALM_REFRESH_CONFIG_RETRY_MS) return false;
         if (palmRefreshRejectedAt && elapsedSince(palmRefreshRejectedAt) < PALM_REFRESH_REJECTED_GAP_MS) return true;
         palmRefreshRejectedAt = Date.now();
         palmRefreshDue = true;
         palmRefreshFailedAt = 0;
-        palmRefreshHeldAt = 0;
     }
     refreshZtoPalmSession();
     return true;

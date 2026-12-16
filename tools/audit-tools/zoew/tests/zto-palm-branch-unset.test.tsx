@@ -14,13 +14,13 @@ import { LookupApiConfigModal } from '../../../../ZoeW/src/app/components/modals
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { openLookupApiConfigModal } from '../../../../ZoeW/src/features/lookup-config';
+import { getLookupApiConfig, openLookupApiConfigModal } from '../../../../ZoeW/src/features/lookup-config';
 import { attemptAutoLookup } from '../../../../ZoeW/src/features/auto-lookup';
 import { healthLookupRow } from '../../../../ZoeW/src/features/health-check';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import {
-    PALM_REFRESH_AGE_MS, PALM_REFRESH_CONFIG_RETRY_MS, PALM_REFRESH_RETRY_MS, cancelZtoPalmLogin, connectSharedZtoPalm,
-    refreshZtoPalmSession, resetZtoPalmRefresh
+    PALM_REFRESH_AGE_MS, PALM_REFRESH_CONFIG_RETRY_MS, PALM_REFRESH_REJECTED_GAP_MS, PALM_REFRESH_RETRY_MS, cancelZtoPalmLogin,
+    connectSharedZtoPalm, noteZtoPalmSessionRejected, refreshZtoPalmSession, resetZtoPalmRefresh
 } from '../../../../ZoeW/src/features/zto-palm-login';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import {
@@ -121,8 +121,11 @@ describe.each(['firebase', 'supabase'] as Backend[])('Palm ៖ គណនី ZoeW
         for (let i = 1; i <= 5; i++) {
             vi.setSystemTime(new Date(NOW + i * (PALM_REFRESH_RETRY_MS + 1000)));
             expect(await refreshZtoPalmSession()).toBe('skipped');
+            vi.setSystemTime(new Date(NOW + i * (PALM_REFRESH_RETRY_MS + 1000) + PALM_REFRESH_REJECTED_GAP_MS + 1000));
+            expect(noteZtoPalmSessionRejected(getLookupApiConfig()), 'Palm 401 ពេលរង់ចាំការកំណត់ ➜ មិនមែន «កំពុង Login ឡើងវិញ»').toBe(false);
+            expect(await refreshZtoPalmSession()).toBe('skipped');
         }
-        expect(calls, 'ក្នុងគម្លាតការកំណត់ ៖ គ្មានការហៅ Server').toHaveLength(1);
+        expect(calls, 'ក្នុងគម្លាតការកំណត់ ៖ គ្មានការហៅ Server (Palm 401 មិនលុបការរង់ចាំ ១៥ នាទី)').toHaveLength(1);
 
         vi.setSystemTime(new Date(NOW + PALM_REFRESH_CONFIG_RETRY_MS + 1000));
         expect(await refreshZtoPalmSession()).toBe('held');

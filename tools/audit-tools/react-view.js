@@ -302,7 +302,11 @@ const REACT_CONSTS = ['appLocalStore', 'appSessionStore', 'REF_NAMES', 'TEXT_BLA
 
 // A695 ៖ រយៈថ្ងៃនៃ listener ប្រចាំថ្ងៃ (`services/daily-window.ts` និងផ្នែករបស់ `services/db-listeners.ts`)។ អេក្រង់ និងការសម្រេច
 // ដែល checker ស្រង់ (ស្ថិតិ · Reset · «យករួច» · detach) ហៅ helper ទាំងនេះ ➜ យកពីកូដពិតទាំងអស់ ⛔ រកមិនឃើញ ➜ បោះកំហុស (មិន stub)។
-// sandbox គ្មាន `firebaseState` ➜ ឃ្លាំងតូចដែលមានតម្លៃដំបូងពិតនៃវាលរយៈថ្ងៃ (រយៈបិទ ➜ គ្រប់ថ្ងៃ «មានក្នុងទិដ្ឋភាព» ដូច SDK គ្មាន query)។
+// sandbox គ្មាន `firebaseState` ➜ ឃ្លាំងតូចដែលមានតម្លៃដំបូងពិតនៃវាលរយៈថ្ងៃ។
+// ⛔ រយៈថ្ងៃបើកជាលំនាំដើម (ដូច App ពិតក្រោយ listener ភ្ជាប់ ៖ ថ្ងៃក្នុងរយៈមកដល់ · ថ្ងៃចាស់មិនទាន់ស្នើ) ➜ checker ទាំងអស់វាស់ផ្លូវរយៈបើក ៖
+//    `options.window` ៖ លំនាំដើម / 'pending' = រយៈចាប់ពី `DAILY_WINDOW_TEST_FROM` (ថ្ងៃ fixture ទាំងអស់នៅក្នុងរយៈ) ថ្ងៃចាស់មិនទាន់មក
+//    ('' = គ្រប់ថ្ងៃ ➜ មិនទាន់វាស់បាន) · 'ready' = ថ្ងៃចាស់មកដល់រួច · 'off' = តម្លៃដំបូងរបស់ store (រយៈបិទ ដូច SDK គ្មាន query)។
+const DAILY_WINDOW_TEST_FROM = '2000-01-01';
 const DAILY_WINDOW_CONSTS = ['DAILY_WINDOW_MONTHS', 'DAILY_ARCHIVE_RETRY_MS', 'DAILY_ARCHIVE_WAIT_MS', 'DAILY_SCOPE_PATTERN', 'dailyArchiveWatchers', 'dailyWindow'];
 const DAILY_WINDOW_FNS = ['dailyWindowStartKey', 'dailyScopeLoaded', 'dailyArchiveNote', 'watchDailyArchive', 'waitDailyArchive',
     'notifyDailyArchiveWatchers', 'dailyQueriesSupported', 'dropDailyListeners', 'applyDailyView', 'failDailyArchive', 'attachDailyArchive',
@@ -324,6 +328,11 @@ function dailyWindowRuntime(src, options) {
     if (lost.length) throw new Error('react-view ៖ រកតម្លៃដំបូងរយៈថ្ងៃក្នុង firebaseState មិនឃើញ ៖ ' + lost.join(', '));
     const parts = ['if (typeof firebaseState === "undefined") globalThis.firebaseState = {'
         + DAILY_WINDOW_STATE_FIELDS.map((name) => name + ': ' + init[name]).join(', ') + '};'];
+    const mode = (options && options.window) || 'pending';
+    if (mode !== 'off' && mode !== 'pending' && mode !== 'ready') throw new Error('react-view ៖ window មិនស្គាល់ ៖ ' + mode);
+    if (mode !== 'off') parts.push('firebaseState.dailyWindowFrom = ' + JSON.stringify(DAILY_WINDOW_TEST_FROM) + '; firebaseState.dailyArchiveState = '
+        + JSON.stringify(mode) + '; firebaseState.dailyArchiveFailedAt = 0;',
+        'if (typeof fb === "undefined") globalThis.fb = null; if (typeof dbListenerGeneration === "undefined") globalThis.dbListenerGeneration = 0;');
     for (const name of DAILY_WINDOW_CONSTS) {
         if (exclude.has(name)) continue;
         const c = sliceConst(src, name);
@@ -819,6 +828,6 @@ async function waitAuditBridge(page, name = 'initScanEngine', budgetMs = AUDIT_B
 
 module.exports = {
     auditAcorn, appCodeLabel, readAppCode, scanEvidenceRuntime, scanRecoveryRuntime, moduleRuntime, memoryStorage, wrappedTransactionCallSites, swShell, auditModuleSourceRanges, auditModuleSources, actionUsages, waitAuditBridge, AUDIT_BRIDGE_WAIT_MS,
-    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, reactRuntime, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS,
+    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, reactRuntime, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS, DAILY_WINDOW_TEST_FROM,
     renderComponent, renderFromContext, renderedContainer, renderedElement, topLevelElements, elementById, jsxHandler
 };

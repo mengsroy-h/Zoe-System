@@ -541,15 +541,19 @@ describe('ការចុះឈ្មោះ · កាលវិភាគ', () => 
         }
     });
 
-    it('A696 ?op=config បង្ហាញពិដានដែល Function ប្រើពិត (env ត្រឹមត្រូវ ➜ តម្លៃ env · ខុស ➜ លំនាំដើម)', async () => {
+    it('A696 ?op=config បង្ហាញពិដានដែល Function ប្រើពិត (env ត្រឹមត្រូវ ➜ តម្លៃ env · ខុស ➜ លំនាំដើម + ហេតុផល subs:max-invalid)', async () => {
         const read = async (value: string) => {
             const h = harness({ env: Object.assign(vapidEnv(), { PUSH_SUBS_TOTAL_MAX: value }) });
             const res = await handlePushRequest(new Request('https://zoew.netlify.app/.netlify/functions/push?op=config'), h.service);
-            return (await res.json()).subsMax;
+            return await res.json();
         };
-        expect(await read('20000')).toBe(20000);
-        expect(await read('abc')).toBe(PUSH_SUBS_TOTAL_MAX);
-        expect(await read(String(PUSH_SUBS_TOTAL_CEILING + 1))).toBe(PUSH_SUBS_TOTAL_MAX);
+        expect((await read('20000')).subsMax).toBe(20000);
+        expect((await read('20000')).reasons).not.toContain('subs:max-invalid');
+        expect((await read('abc')).subsMax).toBe(PUSH_SUBS_TOTAL_MAX);
+        expect((await read('abc')).reasons, 'env ខុសប្រាប់ហេតុផលក្នុង ?op=config').toContain('subs:max-invalid');
+        expect((await read(String(PUSH_SUBS_TOTAL_CEILING + 1))).subsMax).toBe(PUSH_SUBS_TOTAL_MAX);
+        const shown = (await read('abc')).reasons as string[];
+        expect(shown.every((reason) => /^[a-z]+:[a-z-]+$/.test(reason)), 'ហេតុផលជាកូដខ្លី គ្មានតម្លៃ env').toBe(true);
     });
 
     it('A696 ពិដាន env ខ្ពស់ជាងលំនាំដើម ➜ ឧបករណ៍ថ្មីចុះឈ្មោះបានពេល active = លំនាំដើម · ដល់ពិដាន env ➜ 507', async () => {

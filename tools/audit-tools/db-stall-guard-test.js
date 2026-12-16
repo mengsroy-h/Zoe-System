@@ -378,7 +378,8 @@ function runResetPickup(mode, opts) {
         + ' const dbListenerPendingPaths = new Set(); const dbListenerFailedPaths = new Set();', ctx);
     vm.runInContext(resetRuntime.withoutBindings(sliceConst(zoewSrc, 'PICKUP_PROTOCOL_MAX')), ctx);
     // ⛔ រយៈថ្ងៃ (A695) ៖ `pickupStatsScope()` · `dailyScopeLoaded()` ពិត · គ្មាន `firebaseState.dailyWindowFrom` = ទិដ្ឋភាពពេញ
-    vm.runInContext(require('./react-view').dailyWindowRuntime(zoewSrc, { context: box }), ctx);
+    // រយៈបើក ថ្ងៃចាស់មកដល់រួច ('ready') ៖ checker នេះវាស់ការព្យួរនៃ Reset «ទាំងអស់» លើទិដ្ឋភាពពេញ · ការបដិសេធពេលថ្ងៃចាស់មិនទាន់មក ➜ `pickup-reset-test` ៤.៤ខ
+    vm.runInContext(require('./react-view').dailyWindowRuntime(zoewSrc, { context: box, window: 'ready' }), ctx);
     for (const fn of ['pickupMetadata', 'pickupResetRecord', 'buildPickupRecordFromSet', 'pickupSetSize', 'tallyPickupPhones', 'getFilterTargetDateKey', 'getPickupResetTargetDates', 'dbListenerViewIsStale', 'pickupStatsAreMeasurable', 'resetPickupStats']) {
         const s = sliceFrom(zoewSrc, fn);
         if (!s) return { missing: fn };

@@ -199,6 +199,28 @@ describe('A695 ៖ proxy ម្ចាស់ការតភ្ជាប់ និ
         expect(raw.off).toHaveBeenCalledWith(base);
     });
 
+    it('off(query) ៖ ដកតែ query នោះ · query ផ្សេងនៅទីតាំងដដែលនៅដំណើរការ (ដូច adapter Supabase)', () => {
+        const { app, db, raw, offs } = rawSdk();
+        const sdk: any = withConnectionOwnership(raw);
+        sdk.getAuth(app);
+        sdk.getDatabase(app);
+        Object.assign(firebaseState, { fb: sdk, db });
+        const base = sdk.ref(db, REV);
+        const seen: string[] = [];
+        sdk.onValue(sdk.query(base, sdk.orderByKey(), sdk.startAt(FROM)), () => seen.push('window'));
+        const archive = sdk.query(base, sdk.orderByKey(), sdk.endBefore(FROM));
+        sdk.onValue(archive, () => seen.push('archive'));
+        sdk.off(archive);
+        expect(raw.off).toHaveBeenCalledWith(archive);
+        expect(offs.archive).toHaveBeenCalledTimes(1);
+        expect(offs.window, 'query ថ្ងៃថ្មីនៅដំណើរការ').not.toHaveBeenCalled();
+        const deliverWindow = raw.onValue.mock.calls[0][1];
+        deliverWindow({ val: () => ({}) });
+        expect(seen, 'callback ថ្ងៃថ្មីនៅទទួលទិន្នន័យ').toEqual(['window']);
+        sdk.off(base);
+        expect(offs.window).toHaveBeenCalledTimes(1);
+    });
+
     it('SDK គ្មាន query ➜ proxy មិនបង្កើត query ក្លែង', () => {
         const { raw } = rawSdk();
         delete raw.query;

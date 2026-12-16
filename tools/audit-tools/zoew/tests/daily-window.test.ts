@@ -231,6 +231,27 @@ describe('A695 ៖ listener ប្រចាំថ្ងៃទាញតែ ៣ �
         expect(dataState.dailyRevenueData['2026-12-15'].codDollar).toBe(11);
     });
 
+    it('⛔ ថ្ងៃចាស់មកដល់ ឬបរាជ័យ ➜ មិនលុបថ្ងៃក្នុងរយៈ ៣ ខែដែល App ទើបកែក្នុងម៉ាស៊ីន (មុន snapshot ថ្មីនៃរយៈ)', () => {
+        attach();
+        deliverWindow();
+        dataState.dailyPickupData['2026-12-16'] = { packagesPickedUp: 1, pickedUpPhones: { '099': 1 }, pickedUpBarcodes: { LOCAL1: '099' } };
+        dataState.dailyPickupData['2026-12-15'] = { ...dataState.dailyPickupData['2026-12-15'], pickedUpBarcodes: { NEW1: '015', LOCAL2: '015' } };
+        requestDailyArchive();
+        deliverArchive();
+        expect(keys(dataState.dailyPickupData)).toEqual(['2026-06-10', '2026-12-15', '2026-12-16']);
+        expect(Object.keys(dataState.dailyPickupData['2026-12-15'].pickedUpBarcodes).sort()).toEqual(['LOCAL2', 'NEW1']);
+        detachDatabaseListeners();
+        attach();
+        deliverWindow();
+        dataState.dailyRevenueData['2026-12-16'] = { codDollar: 1, totalCount: 1 };
+        requestDailyArchive();
+        archiveRows(PICK)[0].err!(new Error('permission_denied'));
+        expect(firebaseState.dailyArchiveState).toBe('failed');
+        expect(keys(dataState.dailyRevenueData)).toEqual(['2026-10-01', '2026-12-15', '2026-12-16']);
+        deliverWindow();
+        expect(keys(dataState.dailyRevenueData), 'snapshot ថ្មីនៃរយៈនៅជាការពិត').toEqual(['2026-10-01', '2026-12-15']);
+    });
+
     it('ថ្ងៃចាស់ទាញមិនបាន ➜ «បរាជ័យ» · Sentry ម្តង · រង់ចាំ DAILY_ARCHIVE_RETRY_MS មុនសាកម្តងទៀត', () => {
         attach();
         deliverWindow();
@@ -525,6 +546,7 @@ describe('A695 ៖ អេក្រង់ និងការសម្រេចដ
         archiveRows(REV)[0].err?.(new Error('permission_denied'));
         await importing;
         expect(toastText()).toContain(VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
+        expect(toastText(), 'សារប្រាប់មូលហេតុ ៖ ទាញថ្ងៃចាស់មិនបាន').toContain('ទាញទិន្នន័យថ្ងៃមុន ' + FROM + ' មិនបាន');
         expect(confirm).not.toHaveBeenCalled();
         expect(sdk.runTransaction).not.toHaveBeenCalled();
         expect(sdk.set).not.toHaveBeenCalled();
@@ -588,6 +610,7 @@ describe('A695 ៖ អេក្រង់ និងការសម្រេចដ
         vi.advanceTimersByTime(2);
         await importing;
         expect(toastText()).toContain(VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
+        expect(toastText(), 'សារប្រាប់មូលហេតុ ៖ ថ្ងៃចាស់នៅកំពុងទាញ').toContain('កំពុងទាញទិន្នន័យថ្ងៃមុន ' + FROM);
         expect(confirm).not.toHaveBeenCalled();
         ztoState.ztoListSyncResult = null;
     });
@@ -610,6 +633,7 @@ describe('A695 ៖ អេក្រង់ និងការសម្រេចដ
         expect(firebaseState.dailyArchiveState).toBe('failed');
         expect(done).toBe(true);
         expect(toastText()).toContain(VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
+        expect(toastText(), 'សារប្រាប់មូលហេតុ ៖ ទាញថ្ងៃចាស់មិនបាន').toContain('ទាញទិន្នន័យថ្ងៃមុន ' + FROM + ' មិនបាន');
         expect(confirm).not.toHaveBeenCalled();
         vi.advanceTimersByTime(DAILY_ARCHIVE_WAIT_MS + 1);
         await importing;

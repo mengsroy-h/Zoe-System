@@ -868,7 +868,8 @@ export async function handlePushRequest(req, service, nowFn) {
             vapidPublicKey: service.config.vapid ? service.config.vapid.publicKey : '',
             web: !!service.config.vapid,
             fcm: !!service.config.fcm,
-            subsMax: service.subsTotalMax()
+            subsMax: service.subsTotalMax(),
+            reasons: Array.isArray(service.config.reasons) ? service.config.reasons.slice() : []
         });
     }
     if (req.method !== 'POST') return jsonResponse(405, { ok: false, reason: 'method' });

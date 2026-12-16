@@ -115,9 +115,9 @@ export function withConnectionOwnership(sdk) {
         if (!ownerScope.recovery || ownerScope.recovery.uid !== uid || !ownerScope.recovery.current()) ownerScope.recovery = createNativeWriteRecovery(sdk, ownerScope.auth, ownedDb, capture(ownerScope), () => report(), captureConnectionOperation);
         return ownerScope.recovery;
     };
-    const listen = (ownerScope, path, callback, start, bound = true) => {
+    const listen = (ownerScope, path, callback, start, bound = true, target = null) => {
         for (const row of [...streams]) if (row.ownerScope === ownerScope && row.path === path && row.callback === callback) stop(row);
-        const row: any = { ownerScope, path, callback, active: true, off: null };
+        const row: any = { ownerScope, path, callback, target, active: true, off: null };
         const current = capture(ownerScope, bound);
         streams.add(row);
         try { row.off = start((...args) => { if (row.active && current()) callback(...args); }, () => row.active && current(), () => stop(row)); }
@@ -153,7 +153,7 @@ export function withConnectionOwnership(sdk) {
             if (prop === 'query') return typeof target.query !== 'function' ? target.query : (ref, ...constraints) => {
                 const query = target.query(ref, ...constraints);
                 const meta = refs.get(ref);
-                if (meta && query && typeof query === 'object') refs.set(query, meta);
+                if (meta && query && typeof query === 'object') refs.set(query, { ...meta, query: true });
                 return query;
             };
             if (prop === 'onValue') return (ref, cb, errCb) => {
@@ -166,11 +166,11 @@ export function withConnectionOwnership(sdk) {
                     }
                     deliver(snapshot);
                 },
-                    (e) => { if (!current()) return; cancel(); if (errCb) errCb(e); else console.error(e); }), !meta.path.startsWith('.info/'));
+                    (e) => { if (!current()) return; cancel(); if (errCb) errCb(e); else console.error(e); }), !meta.path.startsWith('.info/'), ref);
             };
             if (prop === 'off') return (ref) => {
                 const meta = refs.get(ref);
-                if (meta) for (const row of [...streams]) if (row.ownerScope === meta.ownerScope && row.path === meta.path) stop(row);
+                if (meta) for (const row of [...streams]) if (row.ownerScope === meta.ownerScope && row.path === meta.path && (!meta.query || row.target === ref)) stop(row);
                 return target.off(ref);
             };
             if (prop === 'onAuthStateChanged') return (auth, cb) => listen(entryFor(auth.app), '@auth', cb,

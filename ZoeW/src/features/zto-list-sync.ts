@@ -1295,8 +1295,9 @@ export async function importZtoListRows() {
         if (!session.current() || !importClock.current() || ztoState.ztoListSyncInFlight || ztoState.ztoListSyncResult !== result) return;
     }
     if (anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]) || !dailyScopeLoaded('')) {
+        const archiveNote = !anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]) ? dailyArchiveNote() : null;
         requestDailyArchive();
-        showToast('⏳ ' + VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
+        showToast('⏳ ' + VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ' + (archiveNote ? '។ ' + archiveNote : ''));
         return;
     }
     const groups = classifyZtoListRows(result.rows, dataState.scanHistory, dataState.deletedItems, result.signedRows, result, dataState.dailyPickupData);

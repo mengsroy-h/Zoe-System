@@ -195,7 +195,8 @@ function buildSandbox(state) {
     vm.createContext(sandbox);
     vm.runInContext(require('./react-view').moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', 'src/domain/scan-protocol.ts', 'src/services/row-operation-lock.ts']).code, sandbox);
     vm.runInContext(reactRuntime(SRC, { exclude: WANT, context: sandbox }), sandbox);
-    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: WANT, context: sandbox }), sandbox);
+    // រយៈបើក ថ្ងៃចាស់មកដល់រួច ('ready') ៖ checker នេះវាស់ listener ព្យួរ/ងាប់ · ពេលថ្ងៃចាស់មិនទាន់មក អេក្រង់បង្ហាញ `dailyArchiveNote()` ➜ `daily-window.test.ts`
+    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: WANT, context: sandbox, window: 'ready' }), sandbox);
     vm.runInContext(CONSTS + '\n' + bodies, sandbox);
     sandbox.__containers = {};
     for (const [id, [rel, name]] of Object.entries(SCREEN_COMPONENTS)) {

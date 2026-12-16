@@ -109,7 +109,7 @@ function buildSandbox(state) {
     // ⛔ ZoeW ជា React ៖ អេក្រង់សរសេរ view model ក្នុង `uiState` ➜ ឃ្លាំងពិតចូល sandbox មុនមុខងារ ហើយ «ធាតុផ្ទុក»
     //    គូរ **JSX ពិត** (`StatsCards.tsx`) ពីស្ថានភាពរបស់ sandbox រាល់ការអាន
     vm.runInContext(reactRuntime(SRC, { exclude: WANT, context: sandbox }), sandbox);
-    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: WANT, context: sandbox }), sandbox);
+    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: WANT, context: sandbox, window: state.window || 'ready' }), sandbox);
     vm.runInContext(bodies, sandbox);
     sandbox.__containers = {
         dailyStatsContainer: renderedContainer(ROOT, sandbox, 'src/app/components/stats/StatsCards.tsx', 'DailyStatsCards'),
@@ -181,6 +181,17 @@ scenario('⛔ ទិសផ្ទុយ៖ listener រស់ទាំងអស�
     const report = s.buildMonthlyReport('2026-09');
     ok('របាយការណ៍ខែរាយថាវាស់បាន ពេលទិដ្ឋភាពគ្រប់',
         report.totals.collectedMeasurable === true);
+});
+
+// ------------------------------------------------------------------
+// ⛔ រយៈថ្ងៃបើក ថ្ងៃចាស់មិនទាន់មក (A695) ៖ listener រស់ទាំងអស់ តែ «គ្រប់ថ្ងៃ» វាស់មិនបាន · ថ្ងៃ/ខែក្នុងរយៈវាស់បាន
+scenario('⛔ រយៈថ្ងៃបើក ថ្ងៃចាស់មិនទាន់មក ➜ «គ្រប់ថ្ងៃ» «—» · ខែក្នុងរយៈវាស់បាន', () => {
+    const s = buildSandbox(Object.assign(staleLedgerState([], []), { window: 'pending' }));
+    ok('⛔ ថ្ងៃចាស់មិនទាន់មក ➜ «គ្រប់ថ្ងៃ» វាស់មិនបាន', s.collectedValueIsMeasurable() === false);
+    ok('ខែក្នុងរយៈ ➜ វាស់បាន', s.collectedValueIsMeasurable('2026-09') === true);
+    ok('ថ្ងៃក្នុងរយៈ ➜ វាស់បាន', s.collectedValueIsMeasurable('2026-09-01') === true);
+    const report = s.buildMonthlyReport('2026-09');
+    ok('របាយការណ៍ខែក្នុងរយៈវាស់បាន', report.totals.collectedMeasurable === true);
 });
 
 // ------------------------------------------------------------------

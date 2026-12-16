@@ -28,6 +28,7 @@ let palmRefreshRun = null;
 let palmRefreshFailedAt = 0;
 let palmRefreshRejectedAt = 0;
 let palmRefreshHeldAt = 0;
+let palmRefreshHeldFor = '';
 let palmRefreshHeldNoted = '';
 let palmRefreshDue = false;
 
@@ -346,8 +347,13 @@ export function palmRefreshAvailable(cfg?) {
     return !!(current && lookupApiIsPalm(current) && current.palmRefreshTokenEnc);
 }
 
-export function palmRefreshHeld() {
-    return !!palmRefreshHeldAt && elapsedSince(palmRefreshHeldAt) < PALM_REFRESH_CONFIG_RETRY_MS;
+function palmHoldSignature(cfg) {
+    return JSON.stringify([shopScope(), cfg && cfg.palmRefreshTokenEnc || null]);
+}
+
+export function palmRefreshHeld(cfg?) {
+    return !!palmRefreshHeldAt && elapsedSince(palmRefreshHeldAt) < PALM_REFRESH_CONFIG_RETRY_MS
+        && palmRefreshHeldFor === palmHoldSignature(cfg || getLookupApiConfig());
 }
 
 export function noteZtoPalmSessionRejected(cfg) {
@@ -355,7 +361,7 @@ export function noteZtoPalmSessionRejected(cfg) {
     if (!palmRefreshAvailable(current)) return false;
     if (cfg && JSON.stringify(cfg.palmTokenEnc) !== JSON.stringify(current.palmTokenEnc)) return true;
     if (!palmRefreshRun) {
-        if (palmRefreshHeld()) return false;
+        if (palmRefreshHeld(current)) return false;
         if (palmRefreshRejectedAt && elapsedSince(palmRefreshRejectedAt) < PALM_REFRESH_REJECTED_GAP_MS) return true;
         palmRefreshRejectedAt = Date.now();
         palmRefreshDue = true;
@@ -386,7 +392,7 @@ async function runZtoPalmRefresh() {
     const due = palmRefreshDue || !Number.isFinite(Number(cfg.palmLoginAt)) || elapsedSince(Number(cfg.palmLoginAt)) >= PALM_REFRESH_AGE_MS;
     if (!due) return 'fresh';
     if (palmRefreshFailedAt && elapsedSince(palmRefreshFailedAt) < PALM_REFRESH_RETRY_MS) return 'skipped';
-    if (palmRefreshHeldAt && elapsedSince(palmRefreshHeldAt) < PALM_REFRESH_CONFIG_RETRY_MS) return 'skipped';
+    if (palmRefreshHeld(cfg)) return 'skipped';
     const key = securityState.lookupSecretKey;
     const shop = shopScope();
     if (!key || !shop || (navigator.onLine as boolean) === false || ztoState.ztoListSyncInFlight || viewState.palmLoginBusy) return 'skipped';
@@ -422,6 +428,7 @@ async function runZtoPalmRefresh() {
         const unset = !out.res.ok ? ztoBranchUnsetReason(body) : '';
         if (unset) {
             palmRefreshHeldAt = Date.now();
+            palmRefreshHeldFor = palmHoldSignature(cfg);
             if (palmRefreshHeldNoted !== shop + '|' + unset) {
                 palmRefreshHeldNoted = shop + '|' + unset;
                 showToast('⚠️ Login ZTO ស្វ័យប្រវត្តិរង់ចាំ — ' + ZTO_BRANCH_UNSET_TEXT + ' (' + unset + ')។ Login ZTO នៅរក្សាទុក ហើយដំណើរការវិញដោយខ្លួនឯង');

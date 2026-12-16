@@ -21,7 +21,7 @@ import { healthLookupRow } from '../../../../ZoeW/src/features/health-check';
 import { runZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import {
     PALM_REFRESH_AGE_MS, PALM_REFRESH_CONFIG_RETRY_MS, PALM_REFRESH_REJECTED_GAP_MS, PALM_REFRESH_RETRY_MS, cancelZtoPalmLogin,
-    connectSharedZtoPalm, noteZtoPalmSessionRejected, refreshZtoPalmSession, resetZtoPalmRefresh, submitZtoPalmLogin
+    connectSharedZtoPalm, noteZtoPalmSessionRejected, palmRefreshHeld, refreshZtoPalmSession, resetZtoPalmRefresh, submitZtoPalmLogin
 } from '../../../../ZoeW/src/features/zto-palm-login';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import {
@@ -192,6 +192,26 @@ describe.each(['firebase', 'supabase'] as Backend[])('Palm ៖ គណនី ZoeW
         uiState.isModalOpen = false;
         vi.stubGlobal('fetch', inner);
         expect(viewState.lookupStatus.text, 'ការរង់ចាំចប់ ➜ ប្រាប់មូលហេតុ session ពិត').not.toContain(UNSET_TEXT);
+    });
+
+    it('ការរង់ចាំចងនឹង Login ZTO ដែលវាបានរង់ចាំ ៖ ផ្ទាំងផ្សេង Login ថ្មី (refresh token ផ្សេង) ➜ ផ្ទាំងនេះលែងរង់ចាំ', async () => {
+        await setupWorld(backend, 'require');
+        if (backend === 'firebase') bindProjectToBranch();
+        resetZtoPalmRefresh();
+        const body = await palmLoginBody('palm-user', identityToken(backend));
+        await storePalmConfig(backend, body.sessionToken, undefined, {
+            palmRefreshTokenEnc: await encryptLookupSecret(body.refreshToken), palmLoginAt: NOW - PALM_REFRESH_AGE_MS - 60000, palmExpiresAt: body.expiresAt
+        });
+        signIn(backend, unsetToken(backend), SITE);
+        expect(await refreshZtoPalmSession()).toBe('held');
+        expect(palmRefreshHeld()).toBe(true);
+        const next = stored();
+        next.palmRefreshTokenEnc = await encryptLookupSecret('refresh-from-another-tab');
+        appLocalStore.setItem(STORE, JSON.stringify(next));
+        expect(palmRefreshHeld(), 'Login ZTO ផ្សេង ➜ ការរង់ចាំចាស់មិនប៉ះវា').toBe(false);
+        const calls = countRefreshCalls();
+        await refreshZtoPalmSession();
+        expect(calls, 'refresh ដំណើរការវិញភ្លាម').toHaveLength(1);
     });
 
     it('App ប្រាប់ «គ្មានលេខសាខា» មិនមែន «សាខាផ្សេង» ៖ ប្រើ Login ហាង · ស្កេន · 🩺 · ទាញបញ្ជី', async () => {

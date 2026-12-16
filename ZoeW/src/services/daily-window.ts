@@ -47,6 +47,7 @@ export function watchDailyArchive(watcher: () => void) {
 
 export function waitDailyArchive(timeoutMs = DAILY_ARCHIVE_WAIT_MS) {
     if (dailyScopeLoaded('')) return Promise.resolve(true);
+    if (firebaseState.dailyArchiveState !== 'pending') return Promise.resolve(false);
     return new Promise<boolean>((resolve) => {
         let stop = () => {};
         const finish = () => {

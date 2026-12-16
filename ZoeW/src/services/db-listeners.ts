@@ -123,6 +123,7 @@ function beginDailyWindow(listenerGeneration) {
     dropDailyListeners(dailyWindow.archiveOffs);
     const sameSession = dailyWindow.db === firebaseState.db && dailyWindow.authGeneration === firebaseState.authGeneration;
     dailyWindow.wanted = sameSession && dailyWindow.wanted;
+    if (!sameSession) dailyWindow.reported = false;
     dailyWindow.db = firebaseState.db;
     dailyWindow.authGeneration = firebaseState.authGeneration;
     dailyWindow.generation = listenerGeneration;

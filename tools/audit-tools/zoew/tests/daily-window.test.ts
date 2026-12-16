@@ -259,6 +259,22 @@ describe('A695 ៖ listener ប្រចាំថ្ងៃទាញតែ ៣ �
         expect(dailyScopeLoaded('')).toBe(true);
     });
 
+    it('⛔ session ថ្មី ៖ ថ្ងៃចាស់ទាញមិនបាន ➜ Sentry ម្តងទៀត (មិនលាក់ដោយសារ session មុនរាយការណ៍រួច)', () => {
+        attach();
+        deliverWindow();
+        requestDailyArchive();
+        archiveRows(REV)[0].err!(new Error('permission_denied'));
+        expect(captured.filter((c) => c.extra?.context === 'daily archive listener')).toHaveLength(1);
+        firebaseState.authGeneration++;
+        acceptFixtureSession();
+        initDatabaseListeners();
+        deliverWindow();
+        expect(requestDailyArchive()).toBe(true);
+        archiveRows(PICK)[0].err!(new Error('permission_denied'));
+        expect(firebaseState.dailyArchiveState).toBe('failed');
+        expect(captured.filter((c) => c.extra?.context === 'daily archive listener')).toHaveLength(2);
+    });
+
     it('ភ្ជាប់ឡើងវិញក្នុង session ដដែល ➜ ទាញថ្ងៃចាស់ម្តងទៀតដោយខ្លួនឯង · session ថ្មី ➜ មិនទាញ', () => {
         attach();
         deliverWindow();
@@ -573,6 +589,31 @@ describe('A695 ៖ អេក្រង់ និងការសម្រេចដ
         await importing;
         expect(toastText()).toContain(VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
         expect(confirm).not.toHaveBeenCalled();
+        ztoState.ztoListSyncResult = null;
+    });
+
+    it('បញ្ចូលបញ្ជី ZTO ៖ ភ្ជាប់ថ្ងៃចាស់បរាជ័យភ្លាម (onValue បោះកំហុស) ➜ បដិសេធភ្លាម មិនរង់ចាំ DAILY_ARCHIVE_WAIT_MS', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+        vi.setSystemTime(new Date(NOW));
+        attach();
+        deliverWindow();
+        const onValue = sdk.onValue;
+        sdk.onValue = (target: any, cb: any, err: any) => {
+            if (target.end !== undefined) throw new Error('query refused');
+            return onValue(target, cb, err);
+        };
+        ztoState.ztoListSyncInFlight = false;
+        ztoState.ztoListSyncResult = { rows: [{ barcode: 'NEW9', phone: '017', cod: 1, dod: 0, at: '2026-12-10 10:00:00' }], signedRows: [] } as any;
+        let done = false;
+        const importing = importZtoListRows().then(() => { done = true; });
+        for (let i = 0; i < 20 && !done; i++) await Promise.resolve();
+        expect(firebaseState.dailyArchiveState).toBe('failed');
+        expect(done).toBe(true);
+        expect(toastText()).toContain(VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
+        expect(confirm).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(DAILY_ARCHIVE_WAIT_MS + 1);
+        await importing;
+        sdk.onValue = onValue;
         ztoState.ztoListSyncResult = null;
     });
 

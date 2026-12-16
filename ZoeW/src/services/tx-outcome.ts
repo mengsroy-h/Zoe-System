@@ -3,7 +3,7 @@ import { elapsedSince } from '../core/elapsed';
 import { fetchWithTimeout, withTimeout } from './network';
 import { txDisconnectResolving, txMutationSources } from './tx-disconnect';
 import { withFirebaseAuthOwnership } from './firebase-auth-owner';
-import { withConnectionOwnership } from './connection-flow';
+import { captureConnectionOperation, withConnectionOwnership } from './connection-flow';
 import { dailyScopeLoaded } from './daily-window';
 import { assertPickupResetApplied, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
 
@@ -254,10 +254,12 @@ export function txDailyDayOf(ref) {
 
 function txHoldDailyDay(sdk, ref, day = txDailyDayOf(ref)) {
     if (!day || dailyScopeLoaded(day) || !sdk || typeof sdk.onValue !== 'function') return null;
+    const owner = captureConnectionOperation();
     return new Promise<() => void>((resolve, reject) => {
         let off = null;
         let released = false;
         let settled = false;
+        let unwatch = () => {};
         const release = () => {
             released = true;
             if (typeof off !== 'function') return;
@@ -268,6 +270,7 @@ function txHoldDailyDay(sdk, ref, day = txDailyDayOf(ref)) {
         const finish = (error?) => {
             if (settled) return;
             settled = true;
+            unwatch();
             if (error) {
                 release();
                 reject(error);
@@ -279,6 +282,11 @@ function txHoldDailyDay(sdk, ref, day = txDailyDayOf(ref)) {
             finish(e || new Error('Daily day read failed'));
         }
         if (released) release();
+        if (!settled) {
+            const stop = owner.watch(() => finish(Object.assign(new Error('Connection session changed'),
+                { code: 'CONNECTION_SCOPE_CHANGED', noRetry: true, txOutcome: 'not-applied' })));
+            if (settled) stop(); else unwatch = stop;
+        }
     });
 }
 

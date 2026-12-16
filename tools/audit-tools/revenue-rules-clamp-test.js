@@ -428,7 +428,7 @@ function makeSandbox(seed) {
         + (shippedDecl(SRC.match(/\bconst PICKUP_PHONE_KEY_MAX = [^;\n]+;/), 'PICKUP_PHONE_KEY_MAX', ['const PICKUP_PHONE_KEY_MAX = 64;']))[0] + '\n'
         + 'function mark(code, phone, closed) { return { key: pickupBarcodeKey(code), phoneKey: phone, closed: closed }; }\n'),
         ctx);
-    // ⛔ រយៈថ្ងៃ (A695) ៖ `applyPickupMarksInMemory()` ពិតហៅ `dailyScopeLoaded()` ➜ helper ពិត · គ្មាន `firebaseState.dailyWindowFrom` = ទិដ្ឋភាពពេញ
+    // ⛔ រយៈថ្ងៃ (A695) ៖ `applyPickupMarksInMemory()` ពិតហៅ `dailyScopeLoaded()` ➜ helper ពិត · រយៈបើកលំនាំដើមរបស់ `dailyWindowRuntime()` (ថ្ងៃ fixture នៅក្នុងរយៈ · ថ្ងៃចាស់មិនទាន់មក)
     vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { context: ctx }), ctx);
     return ctx;
 }

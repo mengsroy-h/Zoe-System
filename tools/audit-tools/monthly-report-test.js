@@ -115,7 +115,7 @@ const sandbox = {
 };
 vm.createContext(sandbox);
     vm.runInContext(require('./react-view').moduleRuntime(ROOT, src, ['src/domain/barcode-key.ts', 'src/domain/scan-protocol.ts', 'src/services/row-operation-lock.ts']).code, sandbox);
-// ⛔ រយៈថ្ងៃ (A695) ៖ helper ពិត · sandbox គ្មាន `firebaseState.dailyWindowFrom` = ទិដ្ឋភាពពេញ
+// ⛔ រយៈថ្ងៃ (A695) ៖ helper ពិត · រយៈបើកលំនាំដើមរបស់ `dailyWindowRuntime()` (ថ្ងៃ fixture នៅក្នុងរយៈ · ថ្ងៃចាស់មិនទាន់មក)
 vm.runInContext(require('./react-view').dailyWindowRuntime(src, { context: sandbox }), sandbox);
 
 const CONSTS = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'PICKUP_DATE_KEY_PATTERN',

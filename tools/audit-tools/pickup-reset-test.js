@@ -276,7 +276,7 @@ function makeCtx(opts) {
     vm.runInContext(['safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'generateUniqueId'].map(sliceFn).join('\n'), ctx);
     vm.runInContext(pickupRuntime.code, ctx);
     vm.runInContext(toastRuntime.code, ctx);
-    // ⛔ រយៈថ្ងៃ (A695) ៖ `dailyScopeLoaded()` · `pickupStatsScope()` ពិត ➜ sandbox គ្មាន `firebaseState.dailyWindowFrom` = ទិដ្ឋភាពពេញ
+    // ⛔ រយៈថ្ងៃ (A695) ៖ `dailyScopeLoaded()` · `pickupStatsScope()` ពិត ➜ រយៈបើកលំនាំដើមរបស់ `dailyWindowRuntime()` (ថ្ងៃ fixture នៅក្នុងរយៈ · ថ្ងៃចាស់មិនទាន់មក)
     // ⛔ លំនាំដើមនៃ checker នេះ ៖ រយៈបើក + ថ្ងៃចាស់មកដល់រួច ('ready') ➜ «ទាំងអស់» វាស់បាន · `opts.window` = 'pending' វាស់ច្រក ៤.៤ខ
     vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { context: sandbox, window: opts.window || 'ready' }), ctx);
     ['getFilterTargetDateKey', 'getPickupResetTargetDates', 'getCurrentFilterLabel',

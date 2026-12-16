@@ -172,3 +172,27 @@ describe('A699 ៖ transaction លើថ្ងៃក្រៅបង្អួច 
         firebaseState.firebaseConfig = null;
     });
 });
+
+describe('A700 ៖ ការរង់ចាំថ្ងៃចាស់ មិនជាប់គាំងពេលប្តូរវគ្គ', () => {
+    it('⛔ snapshot ថ្ងៃចាស់មិនទាន់មក ហើយវគ្គប្តូរ (ចាកចេញ · ប្តូរហាង) ➜ transaction បដិសេធ CONNECTION_SCOPE_CHANGED · updater មិនរត់ · listener ដក', async () => {
+        let offs = 0;
+        const sdk = {
+            onValue: vi.fn(() => () => { offs++; }),
+            runTransaction: vi.fn(async () => ({ committed: true, snapshot: { val: () => null } }))
+        };
+        const updater = vi.fn(deduct);
+        let settled: any = null;
+        const run = Promise.resolve(runTransactionResolved(sdk as any, makeRef('zoew_daily_revenue_cod_dod/2026-06-10'), updater, undefined))
+            .then((v) => { settled = { v }; }, (e) => { settled = { e }; });
+        await Promise.resolve();
+        expect(sdk.onValue).toHaveBeenCalledTimes(1);
+        expect(settled, 'មុនប្តូរវគ្គ ៖ នៅរង់ចាំ snapshot').toBeNull();
+        firebaseState.authGeneration++;
+        await run;
+        expect(settled?.e?.code, 'ប្តូរវគ្គ ➜ បដិសេធ មិនជាប់គាំងរហូត').toBe('CONNECTION_SCOPE_CHANGED');
+        expect(settled.e.txOutcome).toBe('not-applied');
+        expect(updater).not.toHaveBeenCalled();
+        expect(sdk.runTransaction).not.toHaveBeenCalled();
+        expect(offs, 'listener ថ្ងៃចាស់ត្រូវដក').toBe(1);
+    });
+});

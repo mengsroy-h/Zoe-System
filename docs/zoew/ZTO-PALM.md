@@ -190,6 +190,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
   URL ដែលមាន `palm` ជាន់គ្នា ➜ Netlify ជានិច្ច។
 - **ការប្តូរដោយដៃ តែប៉ុណ្ណោះ** ៖ App មិនប្តូរផ្លូវដោយខ្លួនឯងទេ។ Supabase Edge Functions ទាំងមូលគាំង ➜ Palm ឈប់ទាំងពីរផ្លូវ (ឃ្លាំងនៅទីនោះ) · Cookie នៅដំណើរការ។
   ការត្រឡប់ទៅ Netlify ជួយពេល `zto-order-detail` នៅ Singapore ខូច មិនមែនពេល Supabase ទាំងមូលគាំងទេ។
+  ផ្លូវ Netlify ក្រោយដាក់ secret យឺតជាងមុនការផ្លាស់ ព្រោះឃ្លាំងនៅ Singapore (Ohio ⇄ Singapore រាល់ការអាន/សរសេរ) ➜ វាជាផ្លូវបម្រុង។
 
 ### ដាក់ឲ្យដំណើរការ (ម្ចាស់ធ្វើតាមលំដាប់)
 
@@ -220,6 +221,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
 4. **Netlify** ➜ env `ZTO_PALM_STORE_SECRET` = តម្លៃក្នុង `palm-store.env` · `SUPABASE_URL` (មានស្រាប់សម្រាប់ហាង Supabase · បើមិនទាន់ ៖ ដាក់ `https://<project-ref>.supabase.co`) ➜ redeploy
    **ពេលគ្មាននរណាកំពុង Sign** ៖ ពេល redeploy ផ្លាស់ instance ចាស់ (Netlify Blobs) និងថ្មី (Supabase) អាចរត់ព្រមគ្នាមួយភ្លែត ➜ ការសរសេរពី instance ចាស់មិនចូល Supabase ទេ។
    ⛔ Netlify មិនត្រូវការ key Supabase ណាមួយទេ។ ➜ **លុប `palm-store.env`** (`rm palm-store.env`)។
+   ចាប់ពីពេលនេះ Palm លើ Netlify អាន/សរសេរឃ្លាំងនៅ Singapore ➜ ការហៅមួយៗយឺតជាង Netlify Blobs បន្តិច ➜ ធ្វើជំហាន ៥ ក្រោយបន្តិច។
 5. រង់ចាំពីរបីនាទីក្រោយ redeploy ហើយ **ZoeKeyGen** ➜ ហាង Supabase Admin ➜ កាត «⚡ ផ្លូវ ZTO Palm របស់ App» ➜ **⚡ ប្តូរទៅ Singapore**។
    ZoeKeyGen ហៅ `?zoe-probe=1` ទាំងពីរកន្លែងមុន (probe ត្រូវឆ្លើយ `{v:1, probed:true}`) ហើយ Supabase ពិនិត្យម្តងទៀតមុនប្តូរ ៖
 

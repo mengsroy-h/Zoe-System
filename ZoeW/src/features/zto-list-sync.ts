@@ -33,7 +33,7 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
 import { showToast } from '../ui/toast';
 import { saveBarcodeOrigins } from './barcode-origin';
-import { notePalmSiteName, noteZtoPalmSessionRejected, palmRefreshAvailable, palmSessionLostText, refreshZtoPalmSession } from './zto-palm-login';
+import { ZTO_BRANCH_UNSET_TEXT, notePalmSiteName, noteZtoPalmSessionRejected, palmRefreshAvailable, palmRefreshHeld, palmSessionLostText, refreshZtoPalmSession } from './zto-palm-login';
 
 export const ZTO_FAST_MODE_HINT = 'ℹ️ សូមគូស «Fast Mode សម្រាប់ ZTO Lookup» ក្នុង API ស្វែងរកជាមុនសិន';
 
@@ -1204,6 +1204,9 @@ export async function runZtoListSyncPreview() {
                     + reason + ') — សូមមើល ZTO-SETUP-KH.md ផ្នែក ៤គ');
                 showToast('⚠️ មុខងារបញ្ជី ZTO មិនទាន់កំណត់នៅ server');
             }
+        } else if (e && e.httpStatus === 401 && lookupApiIsPalm(cfg) && palmRefreshHeld(cfg)) {
+            setZtoListSyncNote('⚙️ ' + ZTO_BRANCH_UNSET_TEXT + ' — Login ZTO នៅរក្សាទុក ហើយដំណើរការវិញដោយខ្លួនឯង');
+            showToast('⚠️ ' + ZTO_BRANCH_UNSET_TEXT);
         } else if (e && e.httpStatus === 401 && lookupApiIsPalm(cfg) && palmRefreshAvailable(cfg)) {
             setZtoListSyncNote('🔄 Session ZTO ផុតកំណត់ — កំពុង Login ឡើងវិញដោយស្វ័យប្រវត្តិ ➜ សូមទាញម្តងទៀតបន្តិចទៀត');
             showToast('ℹ️ កំពុង Login ZTO ឡើងវិញ');

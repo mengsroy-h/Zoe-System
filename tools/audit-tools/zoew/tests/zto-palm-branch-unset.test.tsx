@@ -205,6 +205,17 @@ describe.each(['firebase', 'supabase'] as Backend[])('Palm ៖ គណនី ZoeW
         signIn(backend, unsetToken(backend), SITE);
         expect(await refreshZtoPalmSession()).toBe('held');
         expect(palmRefreshHeld()).toBe(true);
+        const inner = globalThis.fetch;
+        vi.stubGlobal('fetch', vi.fn(async (u: any, init: any) => {
+            if (String(u).includes('list=1')) {
+                return new Response(JSON.stringify({ code: 'ZTO_AUTH_EXPIRED', reason: 'palm:no-session' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+            }
+            return inner(u, init);
+        }));
+        await runZtoListSyncPreview();
+        vi.stubGlobal('fetch', inner);
+        expect(noteText(), 'ទាញបញ្ជីពេលរង់ចាំការកំណត់ ៖ ប្រាប់មូលហេតុពិត (មិនមែន «កំពុង Login ឡើងវិញ»)').toContain(UNSET_TEXT);
+        expect(noteText()).not.toContain('កំពុង Login ឡើងវិញ');
         const next = stored();
         next.palmRefreshTokenEnc = await encryptLookupSecret('refresh-from-another-tab');
         appLocalStore.setItem(STORE, JSON.stringify(next));

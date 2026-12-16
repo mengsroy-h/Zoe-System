@@ -828,7 +828,8 @@ export function createPushService(deps) {
         dispatchExpiry: dispatchExpiry,
         noticeMessage: noticeMessage,
         expiryMessage: expiryMessage,
-        sendToKeys: sendToKeys
+        sendToKeys: sendToKeys,
+        subsTotalMax: subsTotalMax
     };
 }
 
@@ -866,7 +867,8 @@ export async function handlePushRequest(req, service, nowFn) {
         return jsonResponse(200, {
             vapidPublicKey: service.config.vapid ? service.config.vapid.publicKey : '',
             web: !!service.config.vapid,
-            fcm: !!service.config.fcm
+            fcm: !!service.config.fcm,
+            subsMax: service.subsTotalMax()
         });
     }
     if (req.method !== 'POST') return jsonResponse(405, { ok: false, reason: 'method' });

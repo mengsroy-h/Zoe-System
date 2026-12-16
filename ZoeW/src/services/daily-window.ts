@@ -5,6 +5,8 @@ export const DAILY_WINDOW_MONTHS = 3;
 
 export const DAILY_ARCHIVE_RETRY_MS = 15000;
 
+export const DAILY_ARCHIVE_WAIT_MS = 15000;
+
 const DAILY_SCOPE_PATTERN = /^\d{4}-\d{2}(-\d{2})?$/;
 
 const dailyArchiveWatchers = new Set<() => void>();
@@ -41,6 +43,22 @@ export function dailyArchiveNote() {
 export function watchDailyArchive(watcher: () => void) {
     dailyArchiveWatchers.add(watcher);
     return () => { dailyArchiveWatchers.delete(watcher); };
+}
+
+export function waitDailyArchive(timeoutMs = DAILY_ARCHIVE_WAIT_MS) {
+    if (dailyScopeLoaded('')) return Promise.resolve(true);
+    return new Promise<boolean>((resolve) => {
+        let stop = () => {};
+        const finish = () => {
+            clearTimeout(timer);
+            stop();
+            resolve(dailyScopeLoaded(''));
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        stop = watchDailyArchive(() => {
+            if (dailyScopeLoaded('') || firebaseState.dailyArchiveState !== 'pending') finish();
+        });
+    });
 }
 
 export function notifyDailyArchiveWatchers() {

@@ -377,6 +377,8 @@ function runResetPickup(mode, opts) {
     vm.runInContext((shippedDecl(sliceConst(zoewSrc, 'DB_LISTENER_KEY_DAILY_PICKUP'), 'DB_LISTENER_KEY_DAILY_PICKUP', "const DB_LISTENER_KEY_DAILY_PICKUP = 'dailyPickup';"))
         + ' const dbListenerPendingPaths = new Set(); const dbListenerFailedPaths = new Set();', ctx);
     vm.runInContext(resetRuntime.withoutBindings(sliceConst(zoewSrc, 'PICKUP_PROTOCOL_MAX')), ctx);
+    // ⛔ រយៈថ្ងៃ (A695) ៖ `pickupStatsScope()` · `dailyScopeLoaded()` ពិត · គ្មាន `firebaseState.dailyWindowFrom` = ទិដ្ឋភាពពេញ
+    vm.runInContext(require('./react-view').dailyWindowRuntime(zoewSrc, { context: box }), ctx);
     for (const fn of ['pickupMetadata', 'pickupResetRecord', 'buildPickupRecordFromSet', 'pickupSetSize', 'tallyPickupPhones', 'getFilterTargetDateKey', 'getPickupResetTargetDates', 'dbListenerViewIsStale', 'pickupStatsAreMeasurable', 'resetPickupStats']) {
         const s = sliceFrom(zoewSrc, fn);
         if (!s) return { missing: fn };

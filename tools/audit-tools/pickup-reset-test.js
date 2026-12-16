@@ -276,6 +276,8 @@ function makeCtx(opts) {
     vm.runInContext(['safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'generateUniqueId'].map(sliceFn).join('\n'), ctx);
     vm.runInContext(pickupRuntime.code, ctx);
     vm.runInContext(toastRuntime.code, ctx);
+    // ⛔ រយៈថ្ងៃ (A695) ៖ `dailyScopeLoaded()` · `pickupStatsScope()` ពិត ➜ sandbox គ្មាន `firebaseState.dailyWindowFrom` = ទិដ្ឋភាពពេញ
+    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { context: sandbox }), ctx);
     ['getFilterTargetDateKey', 'getPickupResetTargetDates', 'getCurrentFilterLabel',
      'dbListenerViewIsStale', 'pickupStatsAreMeasurable', 'resetPickupStats'].filter((n) => !pickupRuntime.names.has(n)).forEach((n) => vm.runInContext(fnSrc[n], ctx));
     return { ctx, sandbox };

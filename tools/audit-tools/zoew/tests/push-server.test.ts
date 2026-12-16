@@ -541,6 +541,17 @@ describe('ការចុះឈ្មោះ · កាលវិភាគ', () => 
         }
     });
 
+    it('A696 ?op=config បង្ហាញពិដានដែល Function ប្រើពិត (env ត្រឹមត្រូវ ➜ តម្លៃ env · ខុស ➜ លំនាំដើម)', async () => {
+        const read = async (value: string) => {
+            const h = harness({ env: Object.assign(vapidEnv(), { PUSH_SUBS_TOTAL_MAX: value }) });
+            const res = await handlePushRequest(new Request('https://zoew.netlify.app/.netlify/functions/push?op=config'), h.service);
+            return (await res.json()).subsMax;
+        };
+        expect(await read('20000')).toBe(20000);
+        expect(await read('abc')).toBe(PUSH_SUBS_TOTAL_MAX);
+        expect(await read(String(PUSH_SUBS_TOTAL_CEILING + 1))).toBe(PUSH_SUBS_TOTAL_MAX);
+    });
+
     it('A696 ពិដាន env ខ្ពស់ជាងលំនាំដើម ➜ ឧបករណ៍ថ្មីចុះឈ្មោះបានពេល active = លំនាំដើម · ដល់ពិដាន env ➜ 507', async () => {
         const h = harness({ env: Object.assign(vapidEnv(), { PUSH_SUBS_TOTAL_MAX: String(PUSH_SUBS_TOTAL_MAX + 2) }) });
         const device = webSub();
@@ -1139,7 +1150,7 @@ describe('HTTP ៖ handlePushRequest', () => {
         expect(opt.headers.get('Access-Control-Allow-Origin')).toBe('*');
         const cfg = await handlePushRequest(req('GET', 'config'), h.service);
         const cfgText = await cfg.text();
-        expect(JSON.parse(cfgText)).toMatchObject({ web: true, fcm: true });
+        expect(JSON.parse(cfgText)).toMatchObject({ web: true, fcm: true, subsMax: PUSH_SUBS_TOTAL_MAX });
         expect(cfgText).not.toContain(h.service.config.vapid.privateKey);
         expect(cfgText).not.toContain('PRIVATE KEY');
         const sub = await handlePushRequest(req('POST', 'subscribe', JSON.stringify({ license: GOOD, sub: webSub().sub })), h.service);

@@ -500,6 +500,8 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
         probeDatabaseLiveness: () => Promise.resolve(null)
     });
     vm.runInContext(protocolRuntime.code, box);
+    // ⛔ រយៈថ្ងៃ (A695) ៖ `applyPickupMarksInMemory()` ពិតហៅ `dailyScopeLoaded()` ➜ helper ពិត · គ្មាន `firebaseState.dailyWindowFrom` = ទិដ្ឋភាពពេញ
+    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { context: box }), box);
     box.acceptServerClockOffset(0, Object.freeze({ epochMs: now, wallMs: box.Date.now(), monotonicMs: box.performance.now(), uncertaintyMs: 0 }));
     box.sessionExpiryCheck = 'live';
     return { box, server, calls, messages, read, write, advanceClock(ms) { now += ms; clockAdvanceMs += ms; }, sync() {

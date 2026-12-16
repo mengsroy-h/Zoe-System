@@ -67,7 +67,7 @@ const WANT = ['sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 
     'ledgerDedOf', 'trashDeductionLanded',
     'uncollectedValueByDate', 'collectedValueOf', 'collectedMoneyText',
     'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem', 'buildMonthlyReport',
-    'openDailyStatsModal', 'collectedValueIsMeasurable', 'pickupStatsAreMeasurable',
+    'openDailyStatsModal', 'renderDailyStatsView', 'collectedValueIsMeasurable', 'pickupStatsAreMeasurable',
     'dbListenerViewIsStale',
     // ⛔ ឈ្មោះចាស់មុន 2.31.6 — ត្រូវស្រង់ដែរ ដើម្បីឲ្យ tree មុនកែ **រត់បាន រួចរាយលេខខុស**
     // (បើអត់ sandbox បាក់ដោយ ReferenceError ➜ យើងដឹងតែថា «ធ្លាក់» មិនដឹងថា *លេខប៉ុន្មាន*)
@@ -120,6 +120,7 @@ function buildSandbox(state) {
     vm.createContext(sandbox);
     // ⛔ ZoeW ជា React ៖ អេក្រង់សរសេរ view model ក្នុង `uiState` ហើយ JSX គូរ ➜ ឃ្លាំងពិតចូល sandbox មុនមុខងារ
     vm.runInContext(reactRuntime(SRC, { exclude: WANT, context: sandbox }), sandbox);
+    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: WANT, context: sandbox }), sandbox);
     const protocol = moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', 'src/domain/scan-protocol.ts']);
     vm.runInContext(protocol.code + '\n' + protocol.withoutBindings(bodies), sandbox);
     return sandbox;

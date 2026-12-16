@@ -2236,6 +2236,9 @@
     "ZoeW/src/services/crypto.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/services/daily-window.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/services/db-listeners.ts": {
       "policy": "zoew-app"
     },
@@ -2531,6 +2534,12 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/daily-window.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-old-day-revert.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/restore-cycle-money.test.ts": {
@@ -3454,6 +3463,9 @@
     "tools/audit-tools/zoew/tests/supabase-cross-tab-signout.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-daily-query.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-durable-discard.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3737,6 +3749,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-palm-backends.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-palm-branch-unset.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-palm-harness.ts": {

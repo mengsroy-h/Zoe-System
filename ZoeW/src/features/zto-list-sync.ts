@@ -26,7 +26,7 @@ import { cancelScanOperation, commitScanBatchOnServer, finishScanImportCollected
 import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, persistZtoImportVerdict, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked, ztoOldestOpenStamp, ztoOpenSinceDay } from './zto-status';
 import { removeReturnedZtoBarcodes, ztoReturnedTargets } from './zto-returned';
 import { anyDbListenerViewIsStale, requestDailyArchive } from '../services/db-listeners';
-import { dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
+import { dailyArchiveNote, dailyScopeLoaded, waitDailyArchive, watchDailyArchive } from '../services/daily-window';
 import { armLateWrite, debouncedRenderAfterHistorySync, fetchWithTimeout, withTimeout } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -1258,6 +1258,8 @@ export function ztoListImportProof(result, row, birth, date) {
         identity: JSON.stringify([date, birth, getFormattedClockTime(birth) + ' (' + date + ')', null]) };
 }
 
+let ztoListArchiveWaiting = false;
+
 export async function importZtoListRows() {
     const session = captureZtoSession();
     const importClock = captureClockOperation();
@@ -1278,6 +1280,19 @@ export async function importZtoListRows() {
     if ((navigator.onLine as boolean) === false) {
         showToast('⚠️ ក្រៅបណ្ដាញ — មិនអាចបញ្ចូលបានទេ');
         return;
+    }
+    if (!dailyScopeLoaded('') && !anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP])) {
+        if (ztoListArchiveWaiting) {
+            showToast(dailyArchiveNote() || '⏳ ' + VIEW_NOT_MEASURABLE_TEXT);
+            return;
+        }
+        ztoListArchiveWaiting = true;
+        try {
+            if (requestDailyArchive()) await waitDailyArchive();
+        } finally {
+            ztoListArchiveWaiting = false;
+        }
+        if (!session.current() || !importClock.current() || ztoState.ztoListSyncInFlight || ztoState.ztoListSyncResult !== result) return;
     }
     if (anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]) || !dailyScopeLoaded('')) {
         requestDailyArchive();

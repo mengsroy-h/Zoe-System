@@ -19,7 +19,7 @@ import { buildMonthlyReport, buildMonthlyReportView, exportMonthlyReportAsExcel,
 import { openDailyStatsModal } from '../../../../ZoeW/src/features/stats-modals';
 import { classifyZtoListRows, importZtoListRows, openZtoListSyncModal, renderZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
-import { DAILY_ARCHIVE_RETRY_MS, DAILY_WINDOW_MONTHS, dailyScopeLoaded, dailyWindowStartKey } from '../../../../ZoeW/src/services/daily-window';
+import { DAILY_ARCHIVE_RETRY_MS, DAILY_ARCHIVE_WAIT_MS, DAILY_WINDOW_MONTHS, dailyScopeLoaded, dailyWindowStartKey } from '../../../../ZoeW/src/services/daily-window';
 import { detachDatabaseListeners, initDatabaseListeners, requestDailyArchive } from '../../../../ZoeW/src/services/db-listeners';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { PACKAGE_GUARD_CONFIRM_MS, checkPackageCountGuard } from '../../../../ZoeW/src/features/package-count-guard';
@@ -160,7 +160,7 @@ beforeEach(() => {
 
 afterEach(() => {
     detachDatabaseListeners();
-    ['dailyStatsModal', 'monthlyReportModal'].forEach((id) => { try { closeModal(id); } catch (e) {} unregisterModalMeta(id); });
+    ['dailyStatsModal', 'monthlyReportModal'].forEach((id) => { try { closeModal(id); } catch {} unregisterModalMeta(id); });
     vi.unstubAllGlobals();
     vi.useRealTimers();
     appLocalStore.clear();
@@ -499,17 +499,80 @@ describe('A695 ៖ អេក្រង់ និងការសម្រេចដ
         expect(paths()).toEqual(['zoew_recently_deleted_cod_dod/trashNew', 'zoew_recently_deleted_cod_dod/trashOld']);
     });
 
-    it('⛔ បញ្ចូលបញ្ជី ZTO មុនទាញ «យករួច» ចាស់ ➜ បដិសេធ (ការពារបញ្ចូលកញ្ចប់យករួចដែលបានលុបចោលម្តងទៀត)', async () => {
+    it('⛔ បញ្ចូលបញ្ជី ZTO មុនទាញ «យករួច» ចាស់ ➜ រង់ចាំ · ថ្ងៃចាស់ទាញមិនបាន ➜ បដិសេធ (ការពារបញ្ចូលកញ្ចប់យករួចដែលបានលុបចោលម្តងទៀត)', async () => {
         attach();
         deliverWindow();
         ztoState.ztoListSyncInFlight = false;
         ztoState.ztoListSyncResult = { rows: [{ barcode: 'OLD1', phone: '012', cod: 1, dod: 0, at: '2026-12-10 10:00:00' }], signedRows: [] } as any;
-        await importZtoListRows();
+        const importing = importZtoListRows();
+        expect(firebaseState.dailyArchiveState).toBe('pending');
+        archiveRows(REV)[0].err?.(new Error('permission_denied'));
+        await importing;
         expect(toastText()).toContain(VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
+        expect(confirm).not.toHaveBeenCalled();
         expect(sdk.runTransaction).not.toHaveBeenCalled();
         expect(sdk.set).not.toHaveBeenCalled();
         expect(sdk.update).not.toHaveBeenCalled();
-        expect(firebaseState.dailyArchiveState).toBe('pending');
+        ztoState.ztoListSyncResult = null;
+    });
+
+    it('បញ្ចូលបញ្ជី ZTO ៖ ថ្ងៃចាស់មកដល់ពេលរង់ចាំ ➜ បន្ត · «យករួច» ចាស់ (OLD1) មិនបញ្ចូលម្តងទៀត · សួរតែកញ្ចប់ថ្មី · ចុចស្ទួនពេលរង់ចាំ ➜ មិនសួរពីរដង', async () => {
+        attach();
+        deliverWindow();
+        ztoState.ztoListSyncInFlight = false;
+        ztoState.ztoListSyncResult = { rows: [], signedRows: [
+            { barcode: 'OLD1', phone: '012', cod: 1, dod: 0, at: '2026-12-10 10:00:00', from: '' },
+            { barcode: 'NEW9', phone: '017', cod: 1, dod: 0, at: '2026-12-10 11:00:00', from: '' }
+        ], from: '2026-12-01', to: '2026-12-15', total: 2 } as any;
+        const importing = importZtoListRows();
+        await importZtoListRows();
+        expect(toastText()).toContain('⏳ កំពុងទាញទិន្នន័យថ្ងៃមុន');
+        expect(confirm).not.toHaveBeenCalled();
+        deliverArchive();
+        await importing;
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(String((confirm as any).mock.calls[0][0])).toContain('បញ្ចូល 1 កញ្ចប់ថ្មី');
+        expect(sdk.runTransaction).not.toHaveBeenCalled();
+        ztoState.ztoListSyncResult = null;
+    });
+
+    it('បញ្ចូលបញ្ជី ZTO ៖ បិទផ្ទាំង (បញ្ជីលែងមាន) ឬប្តូរវគ្គពេលរង់ចាំ ➜ មិនបន្ត', async () => {
+        attach();
+        deliverWindow();
+        ztoState.ztoListSyncInFlight = false;
+        ztoState.ztoListSyncResult = { rows: [{ barcode: 'NEW9', phone: '017', cod: 1, dod: 0, at: '2026-12-10 10:00:00' }], signedRows: [] } as any;
+        const closed = importZtoListRows();
+        ztoState.ztoListSyncResult = null;
+        deliverArchive();
+        await closed;
+        expect(confirm).not.toHaveBeenCalled();
+        detachDatabaseListeners();
+        attach();
+        deliverWindow();
+        ztoState.ztoListSyncResult = { rows: [{ barcode: 'NEW9', phone: '017', cod: 1, dod: 0, at: '2026-12-10 10:00:00' }], signedRows: [] } as any;
+        const switched = importZtoListRows();
+        firebaseState.authGeneration++;
+        deliverArchive();
+        await switched;
+        expect(confirm).not.toHaveBeenCalled();
+        ztoState.ztoListSyncResult = null;
+    });
+
+    it('បញ្ចូលបញ្ជី ZTO ៖ ថ្ងៃចាស់មិនឆ្លើយក្នុង DAILY_ARCHIVE_WAIT_MS ➜ ឈប់រង់ចាំ ➜ បដិសេធ', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+        vi.setSystemTime(new Date(NOW));
+        attach();
+        deliverWindow();
+        ztoState.ztoListSyncInFlight = false;
+        ztoState.ztoListSyncResult = { rows: [{ barcode: 'NEW9', phone: '017', cod: 1, dod: 0, at: '2026-12-10 10:00:00' }], signedRows: [] } as any;
+        const importing = importZtoListRows();
+        vi.advanceTimersByTime(DAILY_ARCHIVE_WAIT_MS - 1);
+        await Promise.resolve();
+        expect(toastText()).not.toContain('មិនអាចបញ្ចូលបានទេ');
+        vi.advanceTimersByTime(2);
+        await importing;
+        expect(toastText()).toContain(VIEW_NOT_MEASURABLE_TEXT + ' — មិនអាចបញ្ចូលបានទេ');
+        expect(confirm).not.toHaveBeenCalled();
         ztoState.ztoListSyncResult = null;
     });
 
@@ -547,7 +610,7 @@ describe('A695 ៖ អេក្រង់ និងការសម្រេចដ
             expect((ztoState.ztoListPreview as any).groups[0].title).toContain('(1)');
         } finally {
             ztoState.ztoListSyncResult = null;
-            try { closeModal('ztoListSyncModal'); } catch (e) {}
+            try { closeModal('ztoListSyncModal'); } catch {}
             unregisterModalMeta('ztoListSyncModal');
         }
     });

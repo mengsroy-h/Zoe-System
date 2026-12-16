@@ -394,6 +394,8 @@ function makeDevice(shared, name) {
         ...REAL_FNS.map((n) => fnSrc[n]),
         eitherSrc
     ].join('\n\n'))).runInContext(ctx);
+    // ⛔ រយៈថ្ងៃ (A695) ៖ `applyPickupMarksInMemory()` ពិតហៅ `dailyScopeLoaded()` ➜ helper ពិត · គ្មាន `firebaseState.dailyWindowFrom` = ទិដ្ឋភាពពេញ
+    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { context: ctx }), ctx);
 
     dev.ctx = ctx;
     dev.sync = () => {

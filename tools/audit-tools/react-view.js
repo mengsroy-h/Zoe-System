@@ -300,6 +300,45 @@ const REACT_HELPERS = [
 const REACT_CONSTS = ['appLocalStore', 'appSessionStore', 'REF_NAMES', 'TEXT_BLANKERS', 'scriptScrollTops', 'NATIVE_QUERY_HEADER', 'NATIVE_QUERY_MAX',
     'FIREBASE_WEBSOCKET_WAIT_MS', 'FIREBASE_WEBSOCKET_RECHECK_MS', 'FIREBASE_WEBSOCKET_BLOCKED_TEXT'];
 
+// A695 ៖ រយៈថ្ងៃនៃ listener ប្រចាំថ្ងៃ (`services/daily-window.ts` និងផ្នែករបស់ `services/db-listeners.ts`)។ អេក្រង់ និងការសម្រេច
+// ដែល checker ស្រង់ (ស្ថិតិ · Reset · «យករួច» · detach) ហៅ helper ទាំងនេះ ➜ យកពីកូដពិតទាំងអស់ ⛔ រកមិនឃើញ ➜ បោះកំហុស (មិន stub)។
+// sandbox គ្មាន `firebaseState` ➜ ឃ្លាំងតូចដែលមានតម្លៃដំបូងពិតនៃវាលរយៈថ្ងៃ (រយៈបិទ ➜ គ្រប់ថ្ងៃ «មានក្នុងទិដ្ឋភាព» ដូច SDK គ្មាន query)។
+const DAILY_WINDOW_CONSTS = ['DAILY_WINDOW_MONTHS', 'DAILY_ARCHIVE_RETRY_MS', 'DAILY_ARCHIVE_WAIT_MS', 'DAILY_SCOPE_PATTERN', 'dailyArchiveWatchers', 'dailyWindow'];
+const DAILY_WINDOW_FNS = ['dailyWindowStartKey', 'dailyScopeLoaded', 'dailyArchiveNote', 'watchDailyArchive', 'waitDailyArchive',
+    'notifyDailyArchiveWatchers', 'dailyQueriesSupported', 'dropDailyListeners', 'applyDailyView', 'failDailyArchive', 'attachDailyArchive',
+    'requestDailyArchive', 'beginDailyWindow', 'dailyWindowTarget', 'keepDailyWindowOff', 'pickupStatsScope'];
+const DAILY_WINDOW_STATE_FIELDS = ['dailyWindowFrom', 'dailyArchiveState', 'dailyArchiveFailedAt'];
+
+function dailyWindowRuntime(src, options) {
+    const exclude = new Set((options && options.exclude) || []);
+    if (options && options.context) for (const k of Object.keys(options.context)) exclude.add(k);
+    const store = /^ *const firebaseState = createStore\('firebaseState', \{/m.exec(src);
+    if (!store) throw new Error('react-view ៖ រក createStore(firebaseState) មិនឃើញ');
+    const acorn = auditAcorn();
+    const obj = acorn.parseExpressionAt(src, src.indexOf('createStore(', store.index), { ecmaVersion: 'latest' }).arguments[1];
+    const init = {};
+    for (const p of obj.properties) {
+        if (p.type === 'Property' && !p.computed && p.key.type === 'Identifier' && DAILY_WINDOW_STATE_FIELDS.includes(p.key.name)) init[p.key.name] = literalInit(p.value, src);
+    }
+    const lost = DAILY_WINDOW_STATE_FIELDS.filter((name) => init[name] === undefined || init[name] === 'undefined');
+    if (lost.length) throw new Error('react-view ៖ រកតម្លៃដំបូងរយៈថ្ងៃក្នុង firebaseState មិនឃើញ ៖ ' + lost.join(', '));
+    const parts = ['if (typeof firebaseState === "undefined") globalThis.firebaseState = {'
+        + DAILY_WINDOW_STATE_FIELDS.map((name) => name + ': ' + init[name]).join(', ') + '};'];
+    for (const name of DAILY_WINDOW_CONSTS) {
+        if (exclude.has(name)) continue;
+        const c = sliceConst(src, name);
+        if (!c) throw new Error('react-view ៖ រក const ' + name + ' (រយៈថ្ងៃ) មិនឃើញ');
+        parts.push(c);
+    }
+    for (const name of DAILY_WINDOW_FNS) {
+        if (exclude.has(name)) continue;
+        const fn = sliceFunction(src, name);
+        if (!fn) throw new Error('react-view ៖ រក function ' + name + ' (រយៈថ្ងៃ) មិនឃើញ');
+        parts.push(fn);
+    }
+    return parts.join('\n');
+}
+
 function sliceConst(src, name) {
     const acorn = auditAcorn();
     const m = new RegExp('^( *)const ' + name + ' = ', 'm').exec(src);
@@ -780,6 +819,6 @@ async function waitAuditBridge(page, name = 'initScanEngine', budgetMs = AUDIT_B
 
 module.exports = {
     auditAcorn, appCodeLabel, readAppCode, scanEvidenceRuntime, scanRecoveryRuntime, moduleRuntime, memoryStorage, wrappedTransactionCallSites, swShell, auditModuleSourceRanges, auditModuleSources, actionUsages, waitAuditBridge, AUDIT_BRIDGE_WAIT_MS,
-    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, reactRuntime,
+    REACT_HELPERS, REACT_CONSTS, sliceFunction, sliceConst, storeDefinitions, reactRuntime, dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS,
     renderComponent, renderFromContext, renderedContainer, renderedElement, topLevelElements, elementById, jsxHandler
 };

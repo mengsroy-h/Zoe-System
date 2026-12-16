@@ -360,7 +360,12 @@ function makeSandbox(store, now) {
     ].join('\n\n');
     const runtime = moduleRuntime(ROOT, src, [{ path: 'src/core/clock.ts', expose: ['serverClockIsTrustworthy', 'cleanupClockIsTrustworthy', 'captureClockOperation', 'getServerClockBounds', 'acceptServerClockOffset', 'resetServerClock'] }, 'src/core/session-verification.ts', { path: 'src/services/scan-import-proof.ts', expose: ['createScanImportProofCache'] }, 'src/domain/scan-protocol.ts', { path: 'src/domain/registry-purge-proof.ts', expose: ['REGISTRY_RELEASES_ROOT', 'REGISTRY_PURGE_MAX_WRITES', 'boundedRegistryPurgeIntent', 'slotRegistryPurgeIntent', 'registryPurgeReceiptValid', 'registryPurgeReceiptMatches', 'registryPurgeIntent'] }, { path: 'src/services/registry-purge.ts', expose: ['purgeTrashWithRegistry'] }, 'src/domain/barcode-key.ts', 'src/services/row-operation-lock.ts', 'src/domain/trash-generation.ts', 'src/services/trash-generation.ts', 'src/core/storage-keys.ts', 'src/core/shop-scope.ts', { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied'] }, 'src/domain/pickup.ts', 'src/domain/cleanup.ts']);
     authRuntime.prepare(ctx, ctx.db.app.options);
-    SANDBOX_SOURCE = runtime.code + '\n' + authRuntime.withoutBindings(runtime.withoutBindings(assembled)) + '\n' + authRuntime.code;
+    // ⛔ រយៈថ្ងៃ (A695) ៖ `applyPickupMarksInMemory()` ពិតហៅ `dailyScopeLoaded()` ➜ ស្រង់តែ helper នោះ និងថេររបស់វាពីកូដពិត
+    //    (គ្មាន `firebaseState.dailyWindowFrom` = ទិដ្ឋភាពពេញ) ➜ guard dependency ខាងក្រោមនៅតែផ្ទៀងរាល់ឈ្មោះ
+    const { dailyWindowRuntime, DAILY_WINDOW_FNS, DAILY_WINDOW_CONSTS } = require('../react-view');
+    const dailyScope = dailyWindowRuntime(src, { context: ctx, exclude: DAILY_WINDOW_FNS.filter((n) => n !== 'dailyScopeLoaded')
+        .concat(DAILY_WINDOW_CONSTS.filter((n) => n !== 'DAILY_SCOPE_PATTERN')) });
+    SANDBOX_SOURCE = runtime.code + '\n' + authRuntime.withoutBindings(runtime.withoutBindings(assembled)) + '\n' + authRuntime.code + '\n' + dailyScope;
     new vm.Script(SANDBOX_SOURCE).runInContext(ctx);
     authRuntime.seed(ctx, ctx.db.app.options);
     ctx.acceptServerClockOffset(0, Object.freeze({ epochMs: now, wallMs: Date.now(), monotonicMs: performance.now(), uncertaintyMs: 0 }));

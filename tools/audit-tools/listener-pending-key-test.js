@@ -303,9 +303,10 @@ ok('រកឃើញការប្រកាស DB_LISTENER_KEY_DELETED ក្ន
         return Object.prototype.hasOwnProperty.call(constKeys, t) ? constKeys[t] : null;
     };
 
-    // ចែកតួ initDatabaseListeners ជាប្លុកក្នុងមួយ listener តាម `fb.onValue(<ref>`
+    // ចែកតួ initDatabaseListeners ជាប្លុកក្នុងមួយ listener តាម `fb.onValue(<ref>` ឬ `fb.onValue(<wrapper>(<ref>, …)`
+    // (A695 ៖ listener ប្រចាំថ្ងៃសួរ `dailyWindowTarget(<ref>, from)` ➜ ref មូលដ្ឋាននៅតែជាអាគុយម៉ង់ទីមួយ)
     const calls = [];
-    const onValueRe = /fb\.onValue\(\s*([A-Za-z_$][\w$]*)\s*,/g;
+    const onValueRe = /fb\.onValue\(\s*(?:[A-Za-z_$][\w$]*\(\s*)?([A-Za-z_$][\w$]*)\s*,/g;
     let om;
     while ((om = onValueRe.exec(initFn)) !== null) calls.push({ ref: om[1], at: om.index });
     calls.forEach((c, i) => { c.body = initFn.slice(c.at, i + 1 < calls.length ? calls[i + 1].at : initFn.length); });

@@ -4,6 +4,7 @@ import { fetchWithTimeout, withTimeout } from './network';
 import { txDisconnectResolving, txMutationSources } from './tx-disconnect';
 import { withFirebaseAuthOwnership } from './firebase-auth-owner';
 import { withConnectionOwnership } from './connection-flow';
+import { dailyScopeLoaded } from './daily-window';
 import { assertPickupResetApplied, pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../domain/pickup-reset-proof';
 
 export { txDisconnectResolving };
@@ -236,11 +237,77 @@ export function txTrackResolving(key, error) {
     };
 }
 
+const TX_DAILY_WINDOW_ROOTS = new Set(['zoew_daily_revenue_cod_dod', 'zoew_daily_pickup_cod_dod']);
+
+export function txDailyDayOf(ref) {
+    const keys = [];
+    let node = ref;
+    for (let i = 0; node && typeof node === 'object' && i < 64; i++) {
+        const key = node.key;
+        if (key === null || key === undefined) break;
+        keys.unshift(String(key));
+        node = node.parent;
+    }
+    if (keys.length < 2 || !TX_DAILY_WINDOW_ROOTS.has(keys[0])) return '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(keys[1]) ? keys[1] : '';
+}
+
+function txHoldDailyDay(sdk, ref) {
+    const day = txDailyDayOf(ref);
+    if (!day || dailyScopeLoaded(day) || !sdk || typeof sdk.onValue !== 'function') return null;
+    return new Promise<() => void>((resolve, reject) => {
+        let off = null;
+        let released = false;
+        let settled = false;
+        const release = () => {
+            released = true;
+            if (typeof off !== 'function') return;
+            const stop = off;
+            off = null;
+            try { stop(); } catch (e) {}
+        };
+        const finish = (error?) => {
+            if (settled) return;
+            settled = true;
+            if (error) {
+                release();
+                reject(error);
+            } else resolve(release);
+        };
+        try {
+            off = sdk.onValue(ref, () => finish(), (error) => finish(error || new Error('Daily day read failed')));
+        } catch (e) {
+            finish(e || new Error('Daily day read failed'));
+        }
+        if (released) release();
+    });
+}
+
 export function runTransactionResolved(sdk, ref, updater, options) {
+    const hold = txHoldDailyDay(sdk, ref);
+    if (!hold) return runTransactionLoaded(sdk, ref, updater, options);
+    const source: any = { promise: null };
+    const held = hold.then((release) => {
+        let run;
+        try {
+            run = runTransactionLoaded(sdk, ref, updater, options);
+        } catch (e) {
+            release();
+            throw e;
+        }
+        source.promise = run;
+        Promise.resolve(run).then(release, release);
+        return run;
+    });
+    txMutationSources.set(held, source);
+    return held;
+}
+
+function runTransactionLoaded(sdk, ref, updater, options) {
     const pathKey = txPathKey(txRestUrl(ref));
     const blockers = txResolvingBlockers(pathKey);
     if (blockers.length) {
-        const waited = Promise.all(blockers.map((b) => b.released)).then(() => runTransactionResolved(sdk, ref, updater, options));
+        const waited = Promise.all(blockers.map((b) => b.released)).then(() => runTransactionLoaded(sdk, ref, updater, options));
         txDisconnectResolving.set(waited, blockers[0].error);
         waited.then(() => txDisconnectResolving.delete(waited), () => txDisconnectResolving.delete(waited));
         return waited;

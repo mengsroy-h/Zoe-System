@@ -78,7 +78,7 @@ const FNS = ['patchHistoryItemFields', 'historyPatchErrorIsDisconnect', 'queueHi
     'elapsedSince', 'fetchWithTimeout', 'transactionOutcomeUnknown', 'txCloneJson', 'txCanonical', 'txSameValue',
     'txRestUrl', 'txReadServerValue', 'txDelay', 'txReadWasRefused', 'txResolveOutcome', 'txPathKey', 'txResolvingBlockers', 'txTrackResolving',
     'txSnapshotOf', 'reportTxOutcomeUnknown', 'noteTxOutcomeUnknown',
-    'transactionDisconnectPending', 'runTransactionResolved', 'withTransactionOutcomeResolution'];
+    'transactionDisconnectPending', 'txDailyDayOf', 'txHoldDailyDay', 'runTransactionLoaded', 'runTransactionResolved', 'withTransactionOutcomeResolution'];
 const src = {};
 FNS.forEach((n) => {
     src[n] = sliceFn(n);
@@ -87,7 +87,7 @@ FNS.forEach((n) => {
 
 const DECLS = ['pendingHistoryPatches', 'HISTORY_PATCH_RETRY_MAX', 'HISTORY_PATCH_QUEUE_MAX', 'historyPatchFlushInFlight',
     'appLockExcuseAt', 'DB_OP_TIMEOUT_MS', 'TX_OUTCOME_READ_TIMEOUT_MS', 'TX_ROOT_READ_TIMEOUT_MS', 'TX_OUTCOME_RETRY_GAP_MS', 'TX_OUTCOME_MAX_GAP_MS',
-    'TX_OUTCOME_MAX_REFUSALS', 'TX_OUTCOME_GATE_RELEASE_FAILS', 'txResolvingPaths', 'txOutcomeUnknownReported', 'txDisconnectResolving', 'txMutationSources'];
+    'TX_OUTCOME_MAX_REFUSALS', 'TX_OUTCOME_GATE_RELEASE_FAILS', 'txResolvingPaths', 'txOutcomeUnknownReported', 'txDisconnectResolving', 'txMutationSources', 'TX_DAILY_WINDOW_ROOTS'];
 const decls = [];
 DECLS.forEach((n) => {
     const m = SRC.match(new RegExp('^ *(?:let|const) ' + n + ' = .*$', 'm'));
@@ -159,6 +159,7 @@ function build(mode, opts) {
     vm.createContext(ctx);
     vm.runInContext(require('./react-view').moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', 'src/domain/scan-protocol.ts', 'src/services/row-operation-lock.ts']).code, ctx);
     vm.runInContext(reactRuntime(SRC, { exclude: FNS, context: ctx }), ctx);
+    vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: FNS, context: ctx }), ctx);
     vm.runInContext(authRuntime.code, ctx);
     authRuntime.seed(ctx, ctx.firebaseConfig);
     // ⛔ `dbOp` ពិតហៅ `probeDatabaseLiveness()` ពេលព្យួរ (ការវាស់ភាពរស់ ៖ `emu/app-network-e2e-test`) ➜ stub «មិនវាស់»

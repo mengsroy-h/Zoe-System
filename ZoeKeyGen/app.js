@@ -4720,7 +4720,8 @@ const SB_ADMIN_ERROR_TEXT = {
     'restore-scope-invalid': 'Supabase URL ដែល ZoeKeyGen ប្រើ មិនត្រឹមត្រូវសម្រាប់ការកំណត់ស្តារ — សូមចាកចេញ ហើយចូល Supabase ម្តងទៀតជាមួយ https://<project>.supabase.co!',
     'policy-changed': 'ការកំណត់ស្តាររបស់ហាងនេះត្រូវបានកែពីឧបករណ៍ផ្សេង — បញ្ជីត្រូវបានធ្វើបច្ចុប្បន្នភាព សូមពិនិត្យ ហើយកែម្តងទៀត!',
     'forbidden': 'គណនីនេះមិនមែន Admin របស់ Supabase ទេ (តារាង platform_admins)!',
-    'zto-palm-route:store-missing': 'Supabase មិនទាន់មាន secret ឃ្លាំង ZTO Palm ទេ — សូមកំណត់ private.set_zto_palm_store_secret() សិន!',
+    'zto-palm-route:store-missing': 'Supabase មិនទាន់មាន secret ឃ្លាំង ZTO Palm ទេ — សូមកំណត់ private.set_zto_palm_store_secret_hash() សិន!',
+    'zto-palm-route:changed': 'ផ្លូវ ZTO Palm ត្រូវបានប្តូរពីឧបករណ៍ផ្សេង — បានធ្វើបច្ចុប្បន្នភាព សូមពិនិត្យ ហើយសម្រេចម្តងទៀត!',
     'zto-palm-route:netlify-not-ready': 'Netlify មិនទាន់ភ្ជាប់ឃ្លាំង ZTO Palm រួមទេ (ZTO_PALM_STORE_SECRET ឬ deploy ថ្មី) — App នៅ Netlify ដដែល!',
     'zto-palm-route:edge-not-ready': 'Function នៅ Singapore មិនទាន់ deploy ឬមិនទាន់មាន secret ឃ្លាំងទេ — App នៅ Netlify ដដែល!',
     'zto-palm-route:secrets-differ': 'Secret ZTO របស់ Netlify និង Singapore មិនដូចគ្នាទាំងស្រុងទេ — សូមដាក់ឲ្យដូចគ្នាសិន · App នៅ Netlify ដដែល!'
@@ -5103,10 +5104,19 @@ function renderSbPalmRoute(busy) {
     if (netlifyBtn) netlifyBtn.disabled = !!busy || !usable || state.route === 'netlify';
 }
 
+const SB_PALM_PROBE_SIDES = ['Netlify', 'Singapore'];
+
 async function sbProbePalmSides(session) {
-    await Promise.all(SB_PALM_PROBES.map((url) => fetchWithTimeout(url, { method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error' },
-        SB_PALM_PROBE_TIMEOUT_MS, 'ZTO Palm probe timed out', (res) => res.text()).catch(() => null)));
-    return sbAdminIsCurrent(session);
+    const results = await Promise.all(SB_PALM_PROBES.map((url) => fetchWithTimeout(url, { method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error' },
+        SB_PALM_PROBE_TIMEOUT_MS, 'ZTO Palm probe timed out', (res) => res.json()).then((out) => out.body, () => null)));
+    if (!sbAdminIsCurrent(session)) return false;
+    const failed = results.map((body, i) => (body && body.v === 1 && body.probed === true ? '' : SB_PALM_PROBE_SIDES[i]
+        + ' (' + (body && typeof body.reason === 'string' && /^[a-z]{1,24}$/.test(body.reason) ? body.reason : 'មិនឆ្លើយ') + ')')).filter(Boolean);
+    if (failed.length) {
+        alert('ផ្ទៀងឃ្លាំង ZTO Palm មិនជាប់ ៖ ' + failed.join(' · ') + ' — App នៅ Netlify ដដែល!');
+        return false;
+    }
+    return true;
 }
 
 async function sbSetPalmRoute(route) {
@@ -5119,7 +5129,7 @@ async function sbSetPalmRoute(route) {
     if (!confirm(question)) return;
     await sbAdminWrite(session, async () => {
         if (route === 'edge' && !(await sbProbePalmSides(session))) return;
-        const out = await sbAdminRpc(session, 'admin_set_zto_palm_route', { p_route: route });
+        const out = await sbAdminRpc(session, 'admin_set_zto_palm_route', { p_route: route, p_expected: sbPalmRouteState.route });
         if (!sbAdminIsCurrent(session)) return;
         if (!out.ok || !sbPalmRouteValid(out.body)) {
             alert(sbAdminErrorText(out));

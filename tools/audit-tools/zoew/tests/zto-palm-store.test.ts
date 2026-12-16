@@ -1,43 +1,61 @@
 /**
- * ឃ្លាំង Login និងកំណត់ត្រា Sign ZTO Palm នៅ Supabase (`_shared/zto-palm-store.cjs`) ៖ ការកំណត់ · RPC · CAS · កំហុស · ការបែងចែក key។
+ * ឃ្លាំង Login និងកំណត់ត្រា Sign ZTO Palm នៅ Supabase (`_shared/zto-palm-store.cjs` · `_shared/zto-palm-store-fn.cjs`) ៖
+ * ការកំណត់ · ផ្លូវ REST (Edge) និង Function (Netlify) · CAS · pin · កំហុស · ការបែងចែក key · ការផ្លាស់ពី Netlify Blobs · ផ្លូវ route។
  */
 import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
-import { createFakePalmStore, palmStoreEnv, STORE_KEY, STORE_SECRET, STORE_URL } from './helpers/palm-store-fake';
+import { createFakePalmStore, edgeStoreEnv, FUNCTION_URL, palmStoreEnv, REST_PREFIX, SERVICE_KEY, STORE_SECRET, STORE_URL } from './helpers/palm-store-fake';
 
 const req = createRequire(import.meta.url);
 const ps = req('../../../../ZoeW/netlify/functions/_shared/zto-palm-store.cjs');
+const fnMod = req('../../../../ZoeW/netlify/functions/_shared/zto-palm-store-fn.cjs');
 
 const SESSION = 'palm-session/shop-a/881859';
 const SITES = 'palm-sites/shop-a';
 const SIGN = 'palm-sign-v1/' + 'a'.repeat(64);
+const HEX64 = /^[0-9a-f]{64}$/;
 
 function memoryBlobs() {
     const data = new Map<string, string>();
+    const meta = new Map<string, Record<string, unknown>>();
     const store = {
         get: vi.fn(async (key: string) => data.get(key) ?? null),
-        getWithMetadata: vi.fn(async (key: string) => data.has(key) ? { data: data.get(key), etag: 'inner', metadata: {} } : null),
+        getWithMetadata: vi.fn(async (key: string) => data.has(key) ? { data: data.get(key), etag: 'inner', metadata: meta.get(key) ?? {} } : null),
         getMetadata: vi.fn(async () => null),
         set: vi.fn(async (key: string, value: string) => { data.set(key, value); return { modified: true, etag: 'inner' }; }),
         setJSON: vi.fn(async (key: string, value: unknown) => { data.set(key, JSON.stringify(value)); return { modified: true, etag: 'inner' }; }),
         delete: vi.fn(async (key: string) => { data.delete(key); }),
         list: vi.fn(async () => ({ blobs: [] }))
     };
-    return { data, store, blobs: { getStore: vi.fn(() => store) } };
+    return { data, meta, store, blobs: { getStore: vi.fn(() => store) } };
+}
+
+function edgeReady(fake: ReturnType<typeof createFakePalmStore>, env = edgeStoreEnv()) {
+    const fp = ps.palmConfigFingerprint(env);
+    fake.probes.set('netlify', fp);
+    fake.probes.set('edge', fp);
+    fake.setRoute('edge');
+    return fp;
 }
 
 describe('palmStoreConfig', () => {
-    it('បិទ (មិនផ្លាស់) ពេលគ្មាន secret', () => {
-        expect(ps.palmStoreConfig({})).toEqual({ enabled: false, ok: false, problem: '' });
-        expect(ps.palmStoreConfig({ SUPABASE_URL: STORE_URL, SUPABASE_PUBLISHABLE_KEY: STORE_KEY })).toMatchObject({ enabled: false });
-        expect(ps.palmStoreConfig(undefined)).toMatchObject({ enabled: false });
+    it('Netlify ៖ បិទ (មិនផ្លាស់) ពេលគ្មាន secret · URL នៅសម្រាប់អាន route', () => {
+        expect(ps.palmStoreConfig({}, 'netlify')).toEqual({ enabled: false, ok: false, problem: '', side: 'netlify', transport: 'function', url: '', apiKey: '' });
+        expect(ps.palmStoreConfig({ SUPABASE_URL: STORE_URL }, 'netlify')).toEqual({ enabled: false, ok: false, problem: '', side: 'netlify', transport: 'function', url: STORE_URL, apiKey: '' });
+        expect(ps.palmStoreConfig(undefined, 'netlify')).toMatchObject({ enabled: false, side: 'netlify' });
+        expect(ps.palmStoreConfig({})).toMatchObject({ side: 'netlify', transport: 'function' });
     });
-    it('ទទួល secret + URL https origin + key', () => {
-        expect(ps.palmStoreConfig(palmStoreEnv())).toEqual({ enabled: true, ok: true, problem: '', url: STORE_URL, apiKey: STORE_KEY, secret: STORE_SECRET });
-        expect(ps.palmStoreConfig(palmStoreEnv({ SUPABASE_URL: STORE_URL + '/' })).url).toBe(STORE_URL);
-        expect(ps.palmStoreConfig({ ZTO_PALM_STORE_SECRET: STORE_SECRET, ZTO_PALM_STORE_URL: 'https://other.supabase.co', SUPABASE_URL: STORE_URL, SUPABASE_ANON_KEY: STORE_KEY }))
-            .toMatchObject({ ok: true, url: 'https://other.supabase.co', apiKey: STORE_KEY });
-        expect(ps.palmStoreConfig(palmStoreEnv({ ZTO_PALM_STORE_KEY: 'sb_publishable_' + 'z'.repeat(24) })).apiKey).toBe('sb_publishable_' + 'z'.repeat(24));
+    it('Netlify ៖ secret + URL ➜ ផ្លូវ Function គ្មាន secret key Supabase', () => {
+        const config = ps.palmStoreConfig(palmStoreEnv({ ZOE_SECRET_KEY: SERVICE_KEY }), 'netlify');
+        expect(config).toEqual({ enabled: true, ok: true, problem: '', side: 'netlify', transport: 'function', url: STORE_URL, apiKey: '', secret: STORE_SECRET, fingerprint: expect.stringMatching(HEX64) });
+        expect(ps.palmStoreConfig(palmStoreEnv({ SUPABASE_URL: STORE_URL + '/' }), 'netlify').url).toBe(STORE_URL);
+        expect(ps.palmStoreConfig(palmStoreEnv({ ZTO_PALM_STORE_URL: 'https://other.supabase.co' }), 'netlify').url).toBe('https://other.supabase.co');
+    });
+    it('Edge ៖ secret + URL + ZOE_SECRET_KEY ➜ ផ្លូវ REST · មិនអាន ZTO_PALM_STORE_URL · មិនប្រើ SUPABASE_SERVICE_ROLE_KEY', () => {
+        expect(ps.palmStoreConfig(edgeStoreEnv(), 'edge')).toEqual({ enabled: true, ok: true, problem: '', side: 'edge', transport: 'rest', url: STORE_URL, apiKey: SERVICE_KEY, secret: STORE_SECRET, fingerprint: expect.stringMatching(HEX64) });
+        expect(ps.palmStoreConfig(edgeStoreEnv({ ZTO_PALM_STORE_URL: 'https://other.supabase.co' }), 'edge').url).toBe(STORE_URL);
+        const legacy = { ZTO_PALM_STORE_SECRET: STORE_SECRET, SUPABASE_URL: STORE_URL, SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY };
+        expect(ps.palmStoreConfig(legacy, 'edge')).toEqual({ enabled: true, ok: false, problem: 'ZOE_SECRET_KEY', side: 'edge', transport: 'rest', url: '', apiKey: '' });
     });
     it.each([
         [{ ZTO_PALM_STORE_SECRET: 'short' }, 'ZTO_PALM_STORE_SECRET'],
@@ -50,31 +68,80 @@ describe('palmStoreConfig', () => {
         [{ SUPABASE_URL: 'https://palmstore.supabase.co?x=1' }, 'SUPABASE_URL'],
         [{ SUPABASE_URL: 'not a url' }, 'SUPABASE_URL'],
         [{ SUPABASE_URL: '' }, 'SUPABASE_URL'],
-        [{ SUPABASE_PUBLISHABLE_KEY: 'short' }, 'SUPABASE_PUBLISHABLE_KEY'],
-        [{ SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ ' + 'p'.repeat(24) }, 'SUPABASE_PUBLISHABLE_KEY'],
-        [{ SUPABASE_PUBLISHABLE_KEY: '' }, 'SUPABASE_PUBLISHABLE_KEY']
-    ])('ការកំណត់ខុស %j ➜ បិទទ្វារ (%s)', (patch, problem) => {
-        expect(ps.palmStoreConfig(palmStoreEnv(patch))).toEqual({ enabled: true, ok: false, problem });
+        [{ ZOE_SECRET_KEY: 'short' }, 'ZOE_SECRET_KEY'],
+        [{ ZOE_SECRET_KEY: 'zoe service key with spaces 123' }, 'ZOE_SECRET_KEY'],
+        [{ ZOE_SECRET_KEY: '' }, 'ZOE_SECRET_KEY']
+    ])('Edge ៖ ការកំណត់ខុស %j ➜ បិទទ្វារ (%s)', (patch, problem) => {
+        expect(ps.palmStoreConfig(edgeStoreEnv(patch), 'edge')).toMatchObject({ enabled: true, ok: false, problem, side: 'edge' });
+        expect(ps.palmStoreConfig(edgeStoreEnv(patch), 'edge').secret).toBeUndefined();
+    });
+    it('Netlify ៖ secret ខុស ឬ URL ខុស ➜ បិទទ្វារ · ZOE_SECRET_KEY មិនចាំបាច់', () => {
+        expect(ps.palmStoreConfig(palmStoreEnv({ ZTO_PALM_STORE_SECRET: 'short' }), 'netlify')).toMatchObject({ enabled: true, ok: false, problem: 'ZTO_PALM_STORE_SECRET' });
+        expect(ps.palmStoreConfig(palmStoreEnv({ SUPABASE_URL: 'http://x.co' }), 'netlify')).toMatchObject({ enabled: true, ok: false, problem: 'SUPABASE_URL' });
+        expect(ps.palmStoreConfig(palmStoreEnv(), 'netlify').ok).toBe(true);
     });
 });
 
-describe('createPalmStore', () => {
-    const make = (fake = createFakePalmStore(), timeoutMs?: number) => ({ fake, store: ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv()), { fetch: fake.fetch, timeoutMs }) });
+describe('createPalmStore ៖ ផ្លូវ REST (Edge)', () => {
+    const make = (fake = createFakePalmStore(), timeoutMs?: number) => ({ fake, store: ps.createPalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), { fetch: fake.fetch, timeoutMs }) });
 
-    it('ហៅ RPC តាម POST · apikey ក្នុង header · secret ក្នុង body · មិនតាម redirect · គ្មាន Authorization', async () => {
+    it('POST · apikey និង Bearer ជា secret key · secret ឃ្លាំងក្នុង body · side និង fingerprint · មិនតាម redirect', async () => {
         const { fake, store } = make();
+        const fp = edgeReady(fake);
         await store.getWithMetadata(SESSION, { type: 'text', consistency: 'strong' });
         const call = fake.calls[0];
-        expect(call.url).toBe(STORE_URL + '/rest/v1/rpc/zto_palm_blob_get_v1');
+        expect(call.url).toBe(REST_PREFIX + 'zto_palm_blob_get_v1');
         expect(call.init.method).toBe('POST');
         expect(call.init.redirect).toBe('error');
         const headers = new Headers(call.init.headers);
-        expect(headers.get('apikey')).toBe(STORE_KEY);
-        expect(headers.get('authorization')).toBeNull();
-        expect(headers.get('content-type')).toBe('application/json');
-        expect(call.body).toEqual({ p_secret: STORE_SECRET, p_key: SESSION });
+        expect(headers.get('apikey')).toBe(SERVICE_KEY);
+        expect(headers.get('authorization')).toBe('Bearer ' + SERVICE_KEY);
+        expect(call.body).toEqual({ p_secret: STORE_SECRET, p_key: SESSION, p_side: 'edge', p_fingerprint: fp });
         expect(call.url).not.toContain(STORE_SECRET);
         expect(call.init.signal).toBeInstanceOf(AbortSignal);
+    });
+
+    it('pin ៖ route netlify គ្មាន pin ➜ Edge ប្រើឃ្លាំងមិនបាន (CONFIG) · ក្រោយប្តូរ ➜ បាន · fingerprint ខុស pin ➜ CONFIG', async () => {
+        const { fake, store } = make();
+        await expect(store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_CONFIG' });
+        edgeReady(fake);
+        expect(await store.get(SESSION)).toBeNull();
+        const other = ps.createPalmStore(ps.palmStoreConfig(edgeStoreEnv({ ZTO_PALM_SIGN_KEY: 'k'.repeat(40) }), 'edge'), { fetch: fake.fetch });
+        await expect(other.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_CONFIG' });
+        await expect(other.set(SESSION, 'x', {})).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_CONFIG' });
+        expect(fake.rows.size).toBe(0);
+        fake.setRoute('netlify');
+        expect(await store.get(SESSION)).toBeNull();
+        await expect(other.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_CONFIG' });
+    });
+
+    it('secret key ខុស (PostgREST 401) ➜ REFUSED · secret ឃ្លាំងខុស (403 forbidden) ➜ REFUSED', async () => {
+        const fake = createFakePalmStore(STORE_SECRET, 'another-service-key-' + 'z'.repeat(20));
+        await expect(make(fake).store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_REFUSED' });
+        const wrongSecret = createFakePalmStore('another-secret-' + 'x'.repeat(24));
+        edgeReady(wrongSecret);
+        await expect(make(wrongSecret).store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_REFUSED' });
+    });
+});
+
+describe('createPalmStore ៖ ផ្លូវ Function (Netlify)', () => {
+    const make = (fake = createFakePalmStore(), timeoutMs?: number) => ({ fake, store: ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv(), 'netlify'), { fetch: fake.fetch, timeoutMs }) });
+
+    it('POST ទៅ Function · body {rpc,args} · គ្មាន apikey/Authorization · Function បញ្ជូនទៅ PostgREST ដោយ secret key', async () => {
+        const { fake, store } = make();
+        await store.getWithMetadata(SESSION, { type: 'text' });
+        const call = fake.calls[0];
+        expect(call.url).toBe(FUNCTION_URL);
+        expect(call.init.method).toBe('POST');
+        expect(call.init.redirect).toBe('error');
+        const headers = new Headers(call.init.headers);
+        expect(headers.get('apikey')).toBeNull();
+        expect(headers.get('authorization')).toBeNull();
+        const fp = ps.palmConfigFingerprint(palmStoreEnv());
+        expect(call.body).toEqual({ rpc: 'zto_palm_blob_get_v1', args: { p_secret: STORE_SECRET, p_key: SESSION, p_side: 'netlify', p_fingerprint: fp } });
+        expect(JSON.stringify(call)).not.toContain(SERVICE_KEY);
+        expect(fake.restCalls).toHaveLength(1);
+        expect(new Headers(fake.restCalls[0].init.headers).get('authorization')).toBe('Bearer ' + SERVICE_KEY);
     });
 
     it('រកមិនឃើញ ➜ null · get ➜ null', async () => {
@@ -87,20 +154,36 @@ describe('createPalmStore', () => {
         const { fake, store } = make();
         const first = await store.set(SESSION, 'v1', { onlyIfNew: true, metadata: { at: 1 } });
         expect(first).toEqual({ modified: true, etag: expect.stringMatching(/^[0-9a-f-]{36}$/) });
-        expect(fake.calls.at(-1)!.body).toEqual({ p_secret: STORE_SECRET, p_key: SESSION, p_value: 'v1', p_metadata: { at: 1 }, p_mode: 'new', p_etag: null });
+        expect(fake.calls.at(-1)!.body.args).toMatchObject({ p_secret: STORE_SECRET, p_key: SESSION, p_value: 'v1', p_metadata: { at: 1 }, p_mode: 'new', p_etag: null, p_side: 'netlify' });
         expect(await store.set(SESSION, 'v2', { onlyIfNew: true })).toEqual({ modified: false });
         expect(await store.getWithMetadata(SESSION, { type: 'text' })).toEqual({ data: 'v1', etag: first.etag, metadata: { at: 1 } });
         expect(await store.set(SESSION, 'v2', { onlyIfMatch: 'wrong-etag' })).toEqual({ modified: false });
         const second = await store.set(SESSION, 'v2', { onlyIfMatch: first.etag, metadata: { at: 2 } });
         expect(second.modified).toBe(true);
         expect(second.etag).not.toBe(first.etag);
-        expect(fake.calls.at(-1)!.body).toMatchObject({ p_mode: 'match', p_etag: first.etag });
+        expect(fake.calls.at(-1)!.body.args).toMatchObject({ p_mode: 'match', p_etag: first.etag });
         expect(await store.set(SESSION, 'v3', { onlyIfMatch: first.etag })).toEqual({ modified: false });
         const third = await store.set(SITES, '{"v":1,"sites":["881859"]}', {});
         expect(third.modified).toBe(true);
-        expect(fake.calls.at(-1)!.body).toMatchObject({ p_mode: 'any', p_etag: null, p_metadata: {} });
+        expect(fake.calls.at(-1)!.body.args).toMatchObject({ p_mode: 'any', p_etag: null, p_metadata: {} });
         expect(await store.get(SESSION)).toBe('v2');
         expect(await store.set(SIGN, 'journal', { onlyIfMatch: 'x' })).toEqual({ modified: false });
+    });
+
+    it('pin ៖ route edge ➜ Netlify ដែល fingerprint ស្មើ pin ប្រើបាន · fingerprint ខុស ➜ CONFIG មិនអាន មិនសរសេរ', async () => {
+        const fake = createFakePalmStore();
+        const same = ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv(), 'netlify'), { fetch: fake.fetch });
+        const fp = ps.palmConfigFingerprint(palmStoreEnv());
+        fake.probes.set('netlify', fp);
+        fake.probes.set('edge', fp);
+        fake.setRoute('edge');
+        expect((await same.set(SESSION, 'v1', { onlyIfNew: true })).modified).toBe(true);
+        const drift = ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv({ ZTO_PROXY_KEYS: 'shop=' + 'x'.repeat(32) }), 'netlify'), { fetch: fake.fetch });
+        await expect(drift.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_CONFIG' });
+        await expect(drift.set(SESSION, 'v2', {})).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_CONFIG' });
+        expect(fake.rows.get(SESSION)?.value).toBe('v1');
+        fake.setRoute('netlify');
+        expect(await drift.get(SESSION)).toBe('v1');
     });
 
     it.each([
@@ -128,9 +211,14 @@ describe('createPalmStore', () => {
     });
 
     it.each([
-        ['403 secret ខុស', () => new Response('{"code":"42501"}', { status: 403 }), 'ZTO_PALM_STORE_REFUSED'],
+        ['403 forbidden', () => Response.json({ code: '42501', message: 'forbidden' }, { status: 403 }), 'ZTO_PALM_STORE_REFUSED'],
+        ['403 config-differs', () => Response.json({ code: '42501', message: 'zto-palm-store:config-differs' }, { status: 403 }), 'ZTO_PALM_STORE_CONFIG'],
+        ['401 config-differs', () => Response.json({ code: '42501', message: 'zto-palm-store:config-differs' }, { status: 401 }), 'ZTO_PALM_STORE_CONFIG'],
+        ['403 message ផ្សេងដែលមាន config-differs', () => Response.json({ message: 'x zto-palm-store:config-differs' }, { status: 403 }), 'ZTO_PALM_STORE_REFUSED'],
         ['401 key ខុស', () => new Response('{}', { status: 401 }), 'ZTO_PALM_STORE_REFUSED'],
         ['500', () => new Response('{}', { status: 500 }), 'ZTO_PALM_STORE_HTTP'],
+        ['503 Function គ្មានការកំណត់', () => Response.json({ code: 'ZTO_PALM_STORE_FN_UNCONFIGURED' }, { status: 503 }), 'ZTO_PALM_STORE_HTTP'],
+        ['404 Function មិនទាន់ deploy', () => new Response('{}', { status: 404 }), 'ZTO_PALM_STORE_HTTP'],
         ['400 key ខុស', () => new Response('{"code":"23514"}', { status: 400 }), 'ZTO_PALM_STORE_HTTP'],
         ['204', () => new Response(null, { status: 204 }), 'ZTO_PALM_STORE_HTTP'],
         ['200 មិនមែន JSON', () => new Response('<html>', { status: 200 }), 'ZTO_PALM_STORE_SHAPE'],
@@ -174,15 +262,104 @@ describe('createPalmStore', () => {
         expect(aborted).toBe(true);
     });
 
-    it('secret ខុស (ម៉ាស៊ីនមេបដិសេធ) ➜ REFUSED', async () => {
-        const fake = createFakePalmStore('another-secret-' + 'x'.repeat(24));
-        await expect(make(fake).store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_REFUSED' });
+    it('header មកទាន់ តែ body យឺតពេក ➜ TIMEOUT (មិនរង់ចាំគ្មានកំណត់) · body ខូច ➜ SHAPE', async () => {
+        const fake = createFakePalmStore();
+        let aborted = false;
+        fake.setFault((call) => {
+            const response = new Response(new ReadableStream({ start() {} }), { status: 200 });
+            call.init.signal!.addEventListener('abort', () => { aborted = true; });
+            return response;
+        });
+        const started = Date.now();
+        await expect(make(fake, 40).store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_TIMEOUT' });
+        expect(Date.now() - started).toBeLessThan(2000);
+        expect(aborted).toBe(true);
+        fake.setFault(() => new Response('{"v":1,', { status: 200 }));
+        await expect(make(fake).store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_SHAPE' });
     });
 
     it('មិនអាចបង្កើតពីការកំណត់ខុស', () => {
-        expect(() => ps.createPalmStore(ps.palmStoreConfig({}))).toThrow(expect.objectContaining({ code: 'ZTO_PALM_STORE_UNCONFIGURED' }));
-        expect(() => ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv({ SUPABASE_URL: 'http://x.co' })))).toThrow(expect.objectContaining({ code: 'ZTO_PALM_STORE_UNCONFIGURED' }));
+        expect(() => ps.createPalmStore(ps.palmStoreConfig({}, 'netlify'))).toThrow(expect.objectContaining({ code: 'ZTO_PALM_STORE_UNCONFIGURED' }));
+        expect(() => ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv({ SUPABASE_URL: 'http://x.co' }), 'netlify'))).toThrow(expect.objectContaining({ code: 'ZTO_PALM_STORE_UNCONFIGURED' }));
+        expect(() => ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv(), 'edge'))).toThrow(expect.objectContaining({ code: 'ZTO_PALM_STORE_UNCONFIGURED' }));
         expect(() => ps.createPalmStore(null)).toThrow(expect.objectContaining({ code: 'ZTO_PALM_STORE_UNCONFIGURED' }));
+    });
+});
+
+describe('Function zto-palm-store (ផ្លូវ server ទៅ server)', () => {
+    const env = { SUPABASE_URL: STORE_URL, ZOE_SECRET_KEY: SERVICE_KEY };
+    const okArgs = { p_secret: STORE_SECRET, p_key: SESSION, p_side: 'netlify', p_fingerprint: 'a'.repeat(64) };
+    const post = (body: unknown, init: RequestInit = {}) => new Request(FUNCTION_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body), ...init });
+    const upstream = () => {
+        const seen: { url: string; init: RequestInit }[] = [];
+        const fetch = vi.fn(async (url: string, init: RequestInit) => { seen.push({ url, init }); return Response.json({ v: 1, found: false }); });
+        return { seen, fetch };
+    };
+
+    it('បញ្ជូនទៅ /rest/v1/rpc/<rpc> ដោយ apikey និង Bearer · ឆ្លង status និង body · គ្មាន CORS', async () => {
+        const up = upstream();
+        const handler = fnMod.createStoreFunctionHandler({ env, fetch: up.fetch });
+        const res = await handler(post({ rpc: 'zto_palm_blob_get_v1', args: okArgs }));
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ v: 1, found: false });
+        expect(res.headers.get('access-control-allow-origin')).toBeNull();
+        expect(res.headers.get('cache-control')).toBe('no-store');
+        expect(up.seen[0].url).toBe(REST_PREFIX + 'zto_palm_blob_get_v1');
+        expect(up.seen[0].init.redirect).toBe('error');
+        const headers = new Headers(up.seen[0].init.headers);
+        expect(headers.get('apikey')).toBe(SERVICE_KEY);
+        expect(headers.get('authorization')).toBe('Bearer ' + SERVICE_KEY);
+        expect(JSON.parse(String(up.seen[0].init.body))).toEqual(okArgs);
+        const pass = fnMod.createStoreFunctionHandler({ env, fetch: async () => Response.json({ code: '42501', message: 'forbidden' }, { status: 403 }) });
+        const refused = await pass(post({ rpc: 'zto_palm_blob_get_v1', args: okArgs }));
+        expect(refused.status).toBe(403);
+        expect(await refused.json()).toEqual({ code: '42501', message: 'forbidden' });
+    });
+
+    it('RPC តាមបញ្ជីតែ ៤ · argument ស្មើឈ្មោះ SQL', () => {
+        expect(Object.keys(fnMod.RPC_ARGS).sort()).toEqual([...ps.STORE_RPCS].sort());
+        expect(fnMod.RPC_ARGS.zto_palm_route_v1).toEqual([]);
+    });
+
+    it.each([
+        ['method GET', () => new Request(FUNCTION_URL, { method: 'GET' }), 405],
+        ['method OPTIONS', () => new Request(FUNCTION_URL, { method: 'OPTIONS' }), 405],
+        ['មិនមែន JSON', () => post('nope'), 400],
+        ['array', () => post([]), 400],
+        ['key បន្ថែម', () => post({ rpc: 'zto_palm_blob_get_v1', args: okArgs, x: 1 }), 400],
+        ['rpc មិនស្គាល់', () => post({ rpc: 'admin_set_zto_palm_route', args: { p_route: 'edge', p_expected: 'netlify' } }), 400],
+        ['rpc តាម prototype', () => post({ rpc: 'constructor', args: {} }), 400],
+        ['argument ខ្វះ', () => post({ rpc: 'zto_palm_blob_get_v1', args: { p_secret: STORE_SECRET, p_key: SESSION } }), 400],
+        ['argument បន្ថែម', () => post({ rpc: 'zto_palm_route_v1', args: { p_x: '1' } }), 400],
+        ['argument មិនមែន string', () => post({ rpc: 'zto_palm_blob_get_v1', args: { ...okArgs, p_key: 7 } }), 400],
+        ['p_etag ជា number', () => post({ rpc: 'zto_palm_blob_set_v1', args: { ...okArgs, p_value: 'v', p_metadata: {}, p_mode: 'any', p_etag: 1 } }), 400],
+        ['p_metadata ជា array', () => post({ rpc: 'zto_palm_blob_set_v1', args: { ...okArgs, p_value: 'v', p_metadata: [], p_mode: 'any', p_etag: null } }), 400],
+        ['p_key ជា null', () => post({ rpc: 'zto_palm_blob_get_v1', args: { ...okArgs, p_key: null } }), 400],
+        ['body ធំពេក', () => post({ rpc: 'zto_palm_route_v1', args: {}, pad: 'x'.repeat(300000) }), 413],
+        ['UTF-8 ខូច', () => new Request(FUNCTION_URL, { method: 'POST', body: new Uint8Array([0x7b, 0xff, 0x7d]) }), 413]
+    ])('បដិសេធ %s មុនបញ្ជូន', async (_name, make, status) => {
+        const up = upstream();
+        const handler = fnMod.createStoreFunctionHandler({ env, fetch: up.fetch });
+        const res = await handler(make());
+        expect(res.status).toBe(status);
+        expect(up.fetch).not.toHaveBeenCalled();
+    });
+
+    it('គ្មាន ZOE_SECRET_KEY ឬ URL ខុស ➜ 503 មិនបញ្ជូន · មិនអាន SUPABASE_SERVICE_ROLE_KEY', async () => {
+        for (const bad of [{}, { SUPABASE_URL: STORE_URL }, { SUPABASE_URL: STORE_URL, SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY }, { SUPABASE_URL: 'http://x.co', ZOE_SECRET_KEY: SERVICE_KEY }, { SUPABASE_URL: STORE_URL, ZOE_SECRET_KEY: 'short' }]) {
+            const up = upstream();
+            const res = await fnMod.createStoreFunctionHandler({ env: bad, fetch: up.fetch })(post({ rpc: 'zto_palm_route_v1', args: {} }));
+            expect(res.status, JSON.stringify(bad)).toBe(503);
+            expect(up.fetch).not.toHaveBeenCalled();
+        }
+    });
+
+    it('ចម្លើយ upstream មិនមែន JSON ➜ 502 · បណ្តាញដាច់ ➜ 502 · យឺត ➜ 504', async () => {
+        const call = () => post({ rpc: 'zto_palm_route_v1', args: {} });
+        expect((await fnMod.createStoreFunctionHandler({ env, fetch: async () => new Response('<html>', { status: 200 }) })(call())).status).toBe(502);
+        expect((await fnMod.createStoreFunctionHandler({ env, fetch: async () => { throw new TypeError('down'); } })(call())).status).toBe(502);
+        const slow = fnMod.createStoreFunctionHandler({ env, timeoutMs: 30, fetch: (_url: string, init: RequestInit) => new Promise((_r, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))) });
+        expect((await slow(call())).status).toBe(504);
     });
 });
 
@@ -193,7 +370,7 @@ describe('ការបែងចែក key', () => {
         for (const key of ['zto-cookie', 'palm-sessionx/a', 'xpalm-session/a', '', null, undefined, 7]) expect(ps.isPalmKey(key)).toBe(false);
     });
 
-    it('blobsForNetlify ៖ គ្មាន secret ➜ ប្រើ Netlify Blobs ដដែល (វត្ថុដដែល)', () => {
+    it('blobsForNetlify ៖ គ្មាន secret និងគ្មាន SUPABASE_URL ➜ ប្រើ Netlify Blobs ដដែល (វត្ថុដដែល)', () => {
         const mem = memoryBlobs();
         expect(ps.blobsForNetlify(mem.blobs, {})).toBe(mem.blobs);
     });
@@ -221,9 +398,8 @@ describe('ការបែងចែក key', () => {
         expect(mem.data.has('cookie-state')).toBe(false);
         await store.list({ prefix: 'x' });
         expect(mem.store.list).toHaveBeenCalledWith({ prefix: 'x' });
-        expect(fake.calls.every((c) => c.body.p_key === SESSION)).toBe(true);
+        expect(fake.calls.every((c) => c.kind === 'function' && c.body.args.p_key === SESSION)).toBe(true);
         expect(mem.store.set.mock.calls.some(([key]) => ps.isPalmKey(key))).toBe(false);
-        expect(mem.store.getWithMetadata.mock.calls.some(([key]) => ps.isPalmKey(key))).toBe(false);
     });
 
     it('blobsForNetlify ៖ វិធីផ្សេងលើ key Palm បដិសេធ មិនធ្លាក់ទៅ Netlify Blobs', async () => {
@@ -254,7 +430,7 @@ describe('ការបែងចែក key', () => {
 
     it('palmOnlyBlobs ៖ តែ key Palm · គ្មានការចូល Netlify Blobs', async () => {
         const fake = createFakePalmStore();
-        const palm = ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv()), { fetch: fake.fetch });
+        const palm = ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv(), 'netlify'), { fetch: fake.fetch });
         const blobs = ps.palmOnlyBlobs(palm);
         const store = blobs.getStore('zto-auth');
         expect(blobs.getStore({ name: 'other' })).toBe(store);
@@ -269,65 +445,182 @@ describe('ការបែងចែក key', () => {
     });
 });
 
-describe('probe សោការពារ (ប្តូរទៅ Singapore បានតែពេល Netlify និង Edge ប្រើ secret ដូចគ្នា)', () => {
+describe('ការផ្លាស់ Login ពី Netlify Blobs ទៅ Supabase (ពេល Netlify ទទួល secret)', () => {
+    it('Supabase គ្មាន ➜ អាន Netlify Blobs ➜ ចម្លងដោយ onlyIfNew ➜ ប្រើ row Supabase · Blobs មិនប្រែ', async () => {
+        const mem = memoryBlobs();
+        mem.data.set(SESSION, 'old-sealed');
+        mem.meta.set(SESSION, { at: 7 });
+        const fake = createFakePalmStore();
+        const store = ps.blobsForNetlify(mem.blobs, palmStoreEnv(), { fetch: fake.fetch }).getStore('zto-auth');
+        const got = await store.getWithMetadata(SESSION, { type: 'text', consistency: 'strong' });
+        expect(got).toEqual({ data: 'old-sealed', etag: fake.rows.get(SESSION)!.etag, metadata: { at: 7 } });
+        expect(got.etag).not.toBe('inner');
+        expect(fake.calls.map((c) => c.body.args.p_mode ?? 'get')).toEqual(['get', 'new', 'get']);
+        expect(mem.data.get(SESSION)).toBe('old-sealed');
+        expect(mem.store.set).not.toHaveBeenCalled();
+        expect(await store.get(SESSION)).toBe('old-sealed');
+        expect(mem.store.getWithMetadata).toHaveBeenCalledTimes(1);
+    });
+
+    it('race ៖ ឧបករណ៍ផ្សេងសរសេរ Supabase ចន្លោះពេលអាន ➜ onlyIfNew មិនជាន់ ➜ ឃើញតម្លៃថ្មីរបស់ Supabase មិនមែនតម្លៃចាស់ពី Blobs', async () => {
+        const mem = memoryBlobs();
+        mem.data.set(SIGN, 'old-journal');
+        const fake = createFakePalmStore();
+        const other = ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv(), 'netlify'), { fetch: fake.fetch });
+        let raced = false;
+        mem.store.getWithMetadata.mockImplementation(async (key: string) => {
+            if (!raced) { raced = true; await other.set(SIGN, 'new-journal', { onlyIfNew: true }); }
+            return { data: mem.data.get(key), etag: 'inner', metadata: {} };
+        });
+        const store = ps.blobsForNetlify(mem.blobs, palmStoreEnv(), { fetch: fake.fetch }).getStore('zto-auth');
+        const got = await store.getWithMetadata(SIGN, { type: 'text' });
+        expect(got.data).toBe('new-journal');
+        expect(fake.rows.get(SIGN)?.value).toBe('new-journal');
+    });
+
+    it('Blobs គ្មាន ឬបរាជ័យ ➜ null · Supabase បរាជ័យ ➜ បោះ (មិនធ្លាក់ទៅ Blobs)', async () => {
+        const mem = memoryBlobs();
+        const fake = createFakePalmStore();
+        const store = ps.blobsForNetlify(mem.blobs, palmStoreEnv(), { fetch: fake.fetch }).getStore('zto-auth');
+        expect(await store.getWithMetadata(SESSION, { type: 'text' })).toBeNull();
+        mem.store.getWithMetadata.mockRejectedValueOnce(new Error('blobs down'));
+        expect(await store.getWithMetadata(SESSION, { type: 'text' })).toBeNull();
+        mem.data.set(SESSION, 'old');
+        fake.setFault(() => new Response('{}', { status: 500 }));
+        const before = mem.store.getWithMetadata.mock.calls.length;
+        await expect(store.getWithMetadata(SESSION, { type: 'text' })).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_HTTP' });
+        expect(mem.store.getWithMetadata.mock.calls.length).toBe(before);
+    });
+
+    it('ការសរសេរទៅតែ Supabase · មិនដែលសរសេរ Netlify Blobs', async () => {
+        const mem = memoryBlobs();
+        const fake = createFakePalmStore();
+        const store = ps.blobsForNetlify(mem.blobs, palmStoreEnv(), { fetch: fake.fetch }).getStore('zto-auth');
+        await store.set(SESSION, 'fresh', { onlyIfNew: true });
+        expect(fake.rows.get(SESSION)?.value).toBe('fresh');
+        expect(mem.store.set).not.toHaveBeenCalled();
+    });
+});
+
+describe('Netlify គ្មាន secret តែមាន SUPABASE_URL ៖ គោរព route', () => {
+    const gated = (fake: ReturnType<typeof createFakePalmStore>, now = () => 1_000_000) => {
+        const mem = memoryBlobs();
+        mem.data.set(SESSION, 'blob-session');
+        const store = ps.blobsForNetlify(mem.blobs, { SUPABASE_URL: STORE_URL }, { fetch: fake.fetch, now }).getStore('zto-auth');
+        return { mem, store };
+    };
+
+    it('route netlify ➜ ប្រើ Netlify Blobs ដូចមុន', async () => {
+        const fake = createFakePalmStore();
+        const { mem, store } = gated(fake);
+        expect(await store.get(SESSION)).toBe('blob-session');
+        await store.set(SITES, 's', {});
+        expect(mem.data.get(SITES)).toBe('s');
+        expect(fake.calls.every((c) => c.kind === 'function' && c.body.rpc === 'zto_palm_route_v1')).toBe(true);
+    });
+
+    it('route edge ➜ key Palm បរាជ័យ ROUTED (មិនសរសេរ Blobs ចាស់) · key ផ្សេងដំណើរការ', async () => {
+        const fake = createFakePalmStore();
+        fake.state.route = 'edge';
+        const { mem, store } = gated(fake);
+        await expect(store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_ROUTED' });
+        await expect(store.set(SESSION, 'x', {})).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_ROUTED' });
+        expect(mem.data.get(SESSION)).toBe('blob-session');
+        await store.set('cookie', 'ok');
+        expect(mem.data.get('cookie')).toBe('ok');
+    });
+
+    it('Function មិនទាន់ deploy (404) ឬអាន route មិនបាន ➜ ប្រើ Blobs (ដូចមុនការផ្លាស់)', async () => {
+        const absent = createFakePalmStore();
+        absent.setFault(() => new Response('{"code":"NOT_FOUND"}', { status: 404 }));
+        expect(await gated(absent).store.get(SESSION)).toBe('blob-session');
+        const down = createFakePalmStore();
+        down.setFault(() => { throw new TypeError('down'); });
+        expect(await gated(down).store.get(SESSION)).toBe('blob-session');
+    });
+
+    it('route ទុក ៣០ វិនាទី · ការហៅព្រមគ្នាចែករួម · route មិនស្គាល់មិនទុក', async () => {
+        const fake = createFakePalmStore();
+        let now = 1_000_000;
+        const { store } = gated(fake, () => now);
+        await Promise.all([store.get(SESSION), store.get(SESSION), store.get(SESSION)]);
+        expect(fake.calls).toHaveLength(1);
+        fake.state.route = 'edge';
+        now += 29_999;
+        expect(await store.get(SESSION)).toBe('blob-session');
+        expect(fake.calls).toHaveLength(1);
+        now += 1;
+        await expect(store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_ROUTED' });
+        expect(fake.calls).toHaveLength(2);
+        const flaky = createFakePalmStore();
+        flaky.setFault(() => { throw new TypeError('down'); });
+        const second = gated(flaky, () => now).store;
+        await second.get(SESSION);
+        await second.get(SESSION);
+        expect(flaky.calls).toHaveLength(2);
+    });
+});
+
+describe('probe សោការពារ (ប្តូរទៅ Singapore បានតែពេល Netlify និង Edge ប្រើការកំណត់ដូចគ្នា)', () => {
     const SECRETS = { ZTO_PALM_SESSION_SECRET: 's'.repeat(40), ZTO_PALM_SIGN_KEY: 'k'.repeat(40), ZTO_PALM_PASSWORD_KEY: 'zoew-test-aes-16',
         ZTO_PROXY_KEY: 'legacy-' + 'l'.repeat(30), ZTO_PROXY_KEYS: 'shop=' + 'x'.repeat(32) + ',other=' + 'y'.repeat(32),
         ZTO_DETAIL_IDENTITY: 'require', ZTO_DETAIL_BRANCH_PATHS: 'off', FIREBASE_PROJECT_IDS: 'zoe-a,zoe-b' };
-    const read = (env: Record<string, string>) => (name: string) => env[name];
-    const fp = (env: Record<string, string>) => ps.palmConfigFingerprint(read(env));
+    const fp = (env: Record<string, string> | ((name: string) => string | undefined)) => ps.palmConfigFingerprint(env);
 
-    it('isProbeQuery ៖ តែ zoe-probe=1 តែមួយ', () => {
+    it('isProbeQuery · isRouteQuery ៖ តែ query តែមួយ =1', () => {
         expect(ps.isProbeQuery({ 'zoe-probe': '1' })).toBe(true);
-        for (const q of [null, undefined, {}, { 'zoe-probe': '0' }, { 'zoe-probe': 1 }, { 'zoe-probe': '1', palm: '1' }, { palm: '1' }, { 'ZOE-PROBE': '1' }, 'zoe-probe=1']) {
+        expect(ps.isRouteQuery({ 'zoe-route': '1' })).toBe(true);
+        for (const q of [null, undefined, {}, { 'zoe-probe': '0' }, { 'zoe-probe': 1 }, { 'zoe-probe': '1', palm: '1' }, { palm: '1' }, { 'ZOE-PROBE': '1' }, 'zoe-probe=1', { 'zoe-route': '1' }]) {
             expect(ps.isProbeQuery(q as any)).toBe(false);
         }
+        for (const q of [{ 'zoe-probe': '1' }, { 'zoe-route': '1', palm: '1' }, { 'zoe-route': 'yes' }]) expect(ps.isRouteQuery(q as any)).toBe(false);
     });
 
-    it('fingerprint ៖ ប្រែតាម secret នីមួយៗ · តម្លៃដើមដដែល (ដកឃ្លា · អក្សរធំ · លំដាប់ក៏ខុស) · មិនមាន secret ក្នុងលទ្ធផល', () => {
+    it('fingerprint ៖ ប្រែតាមការកំណត់ Palm នីមួយៗ (២៨) · តម្លៃដើមដដែល · មិនមាន secret ក្នុងលទ្ធផល · មិនរាប់ការកំណត់ឃ្លាំង', () => {
+        expect(ps.PROBE_NAMES).toHaveLength(28);
         const base = fp(SECRETS);
-        expect(base).toMatch(/^[0-9a-f]{64}$/);
-        for (const name of Object.keys(SECRETS)) {
-            expect(fp({ ...SECRETS, [name]: (SECRETS as any)[name] + 'z' }), name).not.toBe(base);
-            expect(fp({ ...SECRETS, [name]: '' }), name).not.toBe(base);
+        expect(base).toMatch(HEX64);
+        for (const name of ps.PROBE_NAMES) {
+            expect(fp({ ...SECRETS, [name]: ((SECRETS as any)[name] ?? '') + 'z' }), name).not.toBe(base);
         }
+        for (const name of Object.keys(SECRETS)) expect(fp({ ...SECRETS, [name]: '' }), name).not.toBe(base);
         for (const changed of [{ ZTO_PROXY_KEYS: 'other=' + 'y'.repeat(32) + ',shop=' + 'x'.repeat(32) }, { FIREBASE_PROJECT_IDS: 'zoe-b,zoe-a' },
-            { FIREBASE_PROJECT_IDS: 'ZOE-A,zoe-b' }, { ZTO_DETAIL_IDENTITY: 'REQUIRE' }, { ZTO_PALM_SIGN_KEY: SECRETS.ZTO_PALM_SIGN_KEY + ' ' },
-            { ZTO_PROXY_KEY: ' ' + SECRETS.ZTO_PROXY_KEY }, { ZTO_PALM_SESSION_SECRET: SECRETS.ZTO_PALM_SESSION_SECRET + '\n' }]) {
+            { ZTO_PALM_SIGN_KEY: SECRETS.ZTO_PALM_SIGN_KEY + ' ' }, { ZTO_PROXY_KEY: ' ' + SECRETS.ZTO_PROXY_KEY }, { ZTO_LIST_PAGE_SIZE: '50' }, { ZTO_FIELD_COD: 'cod2' }]) {
             expect(fp({ ...SECRETS, ...changed }), JSON.stringify(Object.keys(changed))).not.toBe(base);
         }
         expect(fp({ ...SECRETS })).toBe(base);
         const missing = { ...SECRETS } as Record<string, any>;
         delete missing.ZTO_DETAIL_BRANCH_PATHS;
         expect(fp({ ...missing, ZTO_DETAIL_BRANCH_PATHS: '' })).toBe(fp(missing));
-        expect(fp({ ...SECRETS, SUPABASE_URL: 'https://other.supabase.co', ZTO_PALM_STORE_SECRET: 'q'.repeat(40), ZTO_LIST_URL: 'x' })).toBe(base);
-        expect(fp({ ...SECRETS, ZTO_PROXY_KEYS: 'shop=' + 'X'.repeat(32) + ',other=' + 'y'.repeat(32) })).not.toBe(base);
-        expect(fp({ ...SECRETS, ZTO_PROXY_KEY: '', ZTO_PROXY_KEYS: 'default=' + SECRETS.ZTO_PROXY_KEY + ',shop=' + 'x'.repeat(32) + ',other=' + 'y'.repeat(32) })).not.toBe(base);
+        expect(fp({ ...SECRETS, SUPABASE_URL: 'https://other.supabase.co', ZTO_PALM_STORE_SECRET: 'q'.repeat(40), ZOE_SECRET_KEY: SERVICE_KEY, ZTO_PALM_STORE_URL: 'https://x.co' })).toBe(base);
+        expect(fp((name: string) => (SECRETS as any)[name])).toBe(base);
     });
 
-    it('probePalmStore ៖ ផ្ញើ fingerprint ទៅ RPC · ១០ វិនាទីម្តង · ការហៅព្រមគ្នាចែករួម', async () => {
+    it('probePalmStore ៖ Netlify តាម Function · Edge តាម REST · ១០ វិនាទីម្តង · ការហៅព្រមគ្នាចែករួម', async () => {
         ps.resetProbesForTests();
         const fake = createFakePalmStore();
-        const env = palmStoreEnv(SECRETS);
         let now = 1_000_000;
         const opts = { fetch: fake.fetch, now: () => now };
-        const config = ps.palmStoreConfig(env);
-        const [a, b] = await Promise.all([ps.probePalmStore(config, read(env), 'netlify', opts), ps.probePalmStore(config, read(env), 'netlify', opts)]);
+        const net = ps.palmStoreConfig(palmStoreEnv(SECRETS), 'netlify');
+        const edge = ps.palmStoreConfig(edgeStoreEnv(SECRETS), 'edge');
+        const [a, b] = await Promise.all([ps.probePalmStore(net, 'netlify', opts), ps.probePalmStore(net, 'netlify', opts)]);
         expect(a).toEqual({ v: 1, side: 'netlify', probed: true, reason: '' });
         expect(b).toEqual(a);
         expect(fake.calls.length).toBe(1);
-        expect(fake.calls[0].url).toBe(STORE_URL + '/rest/v1/rpc/zto_palm_probe_v1');
-        expect(fake.calls[0].body).toEqual({ p_secret: STORE_SECRET, p_side: 'netlify', p_fingerprint: fp(SECRETS) });
-        expect(new Headers(fake.calls[0].init.headers).get('apikey')).toBe(STORE_KEY);
+        expect(fake.calls[0].url).toBe(FUNCTION_URL);
+        expect(fake.calls[0].body).toEqual({ rpc: 'zto_palm_probe_v1', args: { p_secret: STORE_SECRET, p_side: 'netlify', p_fingerprint: fp(SECRETS) } });
         expect(JSON.stringify(fake.calls[0].body)).not.toContain('k'.repeat(40));
         now += 9_999;
-        await ps.probePalmStore(config, read(env), 'netlify', opts);
+        await ps.probePalmStore(net, 'netlify', opts);
         expect(fake.calls.length).toBe(1);
-        await ps.probePalmStore(config, read(env), 'edge', opts);
+        expect(await ps.probePalmStore(edge, 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: true, reason: '' });
         expect(fake.calls.length).toBe(2);
+        expect(fake.calls[1].url).toBe(REST_PREFIX + 'zto_palm_probe_v1');
         now += 1;
-        await ps.probePalmStore(config, read(env), 'netlify', opts);
+        await ps.probePalmStore(net, 'netlify', opts);
         expect(fake.calls.length).toBe(3);
-        expect([...fake.probes.keys()].sort()).toEqual(['edge', 'netlify']);
+        expect(fake.probes.get('netlify')).toBe(fp(SECRETS));
+        expect(fake.probes.get('edge')).toBe(fp(SECRETS));
         ps.resetProbesForTests();
     });
 
@@ -335,26 +628,53 @@ describe('probe សោការពារ (ប្តូរទៅ Singapore បា
         ps.resetProbesForTests();
         const fake = createFakePalmStore();
         const opts = { fetch: fake.fetch };
-        expect(await ps.probePalmStore(ps.palmStoreConfig({}), read({}), 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: false, reason: 'disabled' });
-        expect(await ps.probePalmStore(ps.palmStoreConfig({ ZTO_PALM_STORE_SECRET: 'short' }), read({}), 'netlify', opts))
-            .toEqual({ v: 1, side: 'netlify', probed: false, reason: 'unconfigured' });
-        const env = palmStoreEnv(SECRETS);
-        expect(await ps.probePalmStore(ps.palmStoreConfig(env), read(env), 'ohio', opts)).toEqual({ v: 1, side: '', probed: false, reason: 'side' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig({}, 'netlify'), 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: false, reason: 'disabled' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig({ ZTO_PALM_STORE_SECRET: 'short' }, 'netlify'), 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: false, reason: 'unconfigured' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(palmStoreEnv(), 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'unconfigured' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: false, reason: 'unconfigured' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'ohio', opts)).toEqual({ v: 1, side: '', probed: false, reason: 'side' });
         expect(fake.calls.length).toBe(0);
-        const wrong = palmStoreEnv({ ...SECRETS, ZTO_PALM_STORE_SECRET: STORE_SECRET + 'x' });
-        expect(await ps.probePalmStore(ps.palmStoreConfig(wrong), read(wrong), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'refused' });
+        const wrong = edgeStoreEnv({ ZTO_PALM_STORE_SECRET: STORE_SECRET + 'x' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(wrong, 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'refused' });
         ps.resetProbesForTests();
         fake.setFault(() => new Response('{"v":1,"ok":false}', { status: 200 }));
-        expect(await ps.probePalmStore(ps.palmStoreConfig(env), read(env), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'shape' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'shape' });
         ps.resetProbesForTests();
         fake.setFault(() => { throw new Error('down'); });
-        expect(await ps.probePalmStore(ps.palmStoreConfig(env), read(env), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'network' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'network' });
         ps.resetProbesForTests();
-        await expect(ps.createPalmStore(ps.palmStoreConfig(env), opts).probe('edge', 'A'.repeat(64))).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_PROBE' });
-        await expect(ps.createPalmStore(ps.palmStoreConfig(env), opts).probe('ohio', 'a'.repeat(64))).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_PROBE' });
     });
 
     it('probeHeaders ៖ JSON · no-store · CORS * (គ្មានទិន្នន័យសម្ងាត់)', () => {
         expect(ps.probeHeaders()).toEqual({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+    });
+});
+
+describe('routeReply (GET ?zoe-route=1)', () => {
+    it('Edge អាន REST · Netlify អានតាម Function (គ្មាន secret ក៏បាន) · គ្មាន URL ➜ unconfigured', async () => {
+        const fake = createFakePalmStore();
+        expect(await ps.routeReply(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), { fetch: fake.fetch })).toEqual({ v: 1, route: 'netlify', reason: '' });
+        expect(fake.calls[0].url).toBe(REST_PREFIX + 'zto_palm_route_v1');
+        fake.state.route = 'edge';
+        expect(await ps.routeReply(ps.palmStoreConfig({ SUPABASE_URL: STORE_URL }, 'netlify'), { fetch: fake.fetch })).toEqual({ v: 1, route: 'edge', reason: '' });
+        expect(fake.calls[1].body).toEqual({ rpc: 'zto_palm_route_v1', args: {} });
+        expect(await ps.routeReply(ps.palmStoreConfig({}, 'netlify'), { fetch: fake.fetch })).toEqual({ v: 1, route: '', reason: 'unconfigured' });
+        expect(await ps.routeReply(ps.palmStoreConfig(palmStoreEnv(), 'edge'), { fetch: fake.fetch })).toEqual({ v: 1, route: '', reason: 'unconfigured' });
+        expect(fake.calls).toHaveLength(2);
+    });
+
+    it('Function មិនទាន់ deploy (404) ➜ absent · ចម្លើយខុស ឬបណ្តាញដាច់ ➜ failed', async () => {
+        const net = ps.palmStoreConfig({ SUPABASE_URL: STORE_URL }, 'netlify');
+        const edge = ps.palmStoreConfig(edgeStoreEnv(), 'edge');
+        const fake = createFakePalmStore();
+        fake.setFault(() => new Response('{}', { status: 404 }));
+        expect(await ps.routeReply(net, { fetch: fake.fetch })).toEqual({ v: 1, route: '', reason: 'absent' });
+        expect(await ps.routeReply(edge, { fetch: fake.fetch })).toEqual({ v: 1, route: '', reason: 'failed' });
+        for (const body of [{ v: 1, route: 'ohio' }, { v: 2, route: 'edge' }, null, [{ v: 1, route: 'edge' }]]) {
+            fake.setFault(() => Response.json(body));
+            expect(await ps.routeReply(net, { fetch: fake.fetch }), JSON.stringify(body)).toEqual({ v: 1, route: '', reason: 'failed' });
+        }
+        fake.setFault(() => { throw new TypeError('down'); });
+        expect(await ps.routeReply(edge, { fetch: fake.fetch })).toEqual({ v: 1, route: '', reason: 'failed' });
     });
 });

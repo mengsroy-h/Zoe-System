@@ -10,7 +10,12 @@ const env = new Proxy({}, {
         return globalThis.Netlify?.env?.get(key) ?? process.env[key];
     }
 });
-const lookup = (event, identity) => core.createTrustedRestoreHandler(palmStore.blobsForNetlify(blobs, env))(event, identity);
+let routed = null;
+const lookup = (event, identity) => {
+    const key = palmStore.netlifyStoreKey(env);
+    if (!routed || routed.key !== key) routed = { key, blobs: palmStore.blobsForNetlify(blobs, env) };
+    return core.createTrustedRestoreHandler(routed.blobs)(event, identity);
+};
 const handler = proof.createRestoreProofHandler({ env, lookup,
     firebaseBackend: firebase.createFirebaseBackend({ verifyActor: core.verifyRestoreFirebaseActor }) });
 

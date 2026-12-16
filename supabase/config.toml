@@ -25,3 +25,6 @@ verify_jwt = false
 
 [functions.zto-order-detail]
 verify_jwt = false
+
+[functions.zto-palm-store]
+verify_jwt = false

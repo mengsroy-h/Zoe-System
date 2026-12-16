@@ -65,6 +65,8 @@ ZoeKeyGen (គ្មាន SMS · គ្មានការបង់ប្រា�
 | `register` (ពិនិត្យកូដ) | `invite` · `check: true` | `200 {ok:true, code:"invite-usable"}` · `403 invite-invalid` (ប្រើរួច/ផុត) — ⛔ មិនបង្កើតគណនី មិនស៊ីកូដ ៖ ZoeW ប្រើវាសម្រេចថាត្រូវបើកប្រអប់ចុះឈ្មោះ ឬចូលប្រព័ន្ធ |
 | `reset-password` | `username` · `resetCode` · `password` | `200 {ok:true, code:"password-reset"}` |
 | `zto-order-detail` | ដូច `/.netlify/functions/zto-order-detail` (`palm=1` · `status` · `login` · `refresh` · `sign`) | ZTO Palm តាម Singapore ៖ App ហៅវាតែពេល ZoeKeyGen ប្តូរផ្លូវទៅ Singapore · ច្បាប់ · secret និងជំហានដាក់ឲ្យដំណើរការ មើល [ZTO-PALM.md](../docs/zoew/ZTO-PALM.md) |
+| `zto-order-detail` (`GET ?zoe-route=1` · `?zoe-probe=1`) | — | `200 {v:1, route, reason}` ផ្លូវ Palm សម្រាប់ App · `{v:1, side, probed, reason}` សម្រាប់ ZoeKeyGen (CORS `*` · គ្មាន key) |
+| `zto-palm-store` | `{rpc, args}` តែ RPC ឃ្លាំង Palm ៤ (`zto_palm_blob_get_v1` · `zto_palm_blob_set_v1` · `zto_palm_probe_v1` · `zto_palm_route_v1`) | ឆ្លើយលទ្ធផល RPC ដដែល ៖ Netlify ប្រើវាជំនួស key Supabase · សិទ្ធិពិតគឺ secret ឃ្លាំងដែល SQL ពិនិត្យ · ត្រូវការ `ZOE_SECRET_KEY` (⛔ គ្មាន service-role ជំនួស) |
 
 `code` ពេលបរាជ័យ (ZoeW បកប្រែជាអក្សរខ្មែរ) ៖ `bad-request` · `invite-invalid` · `username-invalid` · `password-short` · `password-long` (លើស ៧២ byte) ·
 `password-weak` · `username-taken` · `reset-code-invalid` · `account-invalid` · `origin-denied` · `body-too-large` · `server-unconfigured` · `db-unavailable` ·
@@ -218,10 +220,10 @@ npx supabase@3.0.0 functions deploy reset-password --no-verify-jwt --remote=<pro
 | `ZOE_LOGIN_DOMAIN` | ✅ | ⛔ **ត្រូវបញ្ចប់ដោយ `.invalid`** ហើយស្មើ `loginDomain` ក្នុង Config ZoeW (លំនាំដើម `users.zoew.invalid`) |
 | `ZOE_ALLOWED_ORIGINS` | ✅ | origin ពេញ (`https://…` គ្មាន path) បំបែកដោយ `,` · `https://localhost` សម្រាប់ App Android |
 
-Deploy ពី GitHub deploy `register` · `reset-password` · `zto-order-detail` (ប្រកាសក្នុង `config.toml` ជាមួយ `verify_jwt = false`) រាល់ merge ចូល `main` ➜ ពាក្យបញ្ជា
+Deploy ពី GitHub deploy `register` · `reset-password` · `zto-order-detail` · `zto-palm-store` (ប្រកាសក្នុង `config.toml` ជាមួយ `verify_jwt = false`) រាល់ merge ចូល `main` ➜ ពាក្យបញ្ជា
 `functions deploy` ខាងលើចាំបាច់តែលើកដំបូង ឬពេលមិនប្រើ GitHub · secret នៅដដែលឆ្លង deploy ⛔ កុំដាក់ secret ក្នុង `config.toml`។
 
-⛔ Secret របស់ Supabase ប្រើរួមគ្រប់ Function ក្នុង project ៖ `secrets set` ឈ្មោះដដែល សរសេរជាន់តម្លៃចាស់ ➜ secret របស់ `zto-order-detail` កំណត់តាម [ZTO-PALM.md](../docs/zoew/ZTO-PALM.md) ហើយកុំកំណត់ `ZOE_ALLOWED_ORIGINS` ឡើងវិញសម្រាប់វា។
+⛔ Secret របស់ Supabase ប្រើរួមគ្រប់ Function ក្នុង project ៖ `secrets set` ឈ្មោះដដែល សរសេរជាន់តម្លៃចាស់ ➜ secret របស់ `zto-order-detail` · `zto-palm-store` កំណត់តាម [ZTO-PALM.md](../docs/zoew/ZTO-PALM.md) ហើយកុំកំណត់ `ZOE_ALLOWED_ORIGINS` ឡើងវិញសម្រាប់វា។
 
 Secret ខ្វះ/ខុស ➜ function ឆ្លើយ `503 server-unconfigured` (fail closed)។ `--no-verify-jwt` ចាំបាច់ ៖ key ប្រភេទថ្មី (`sb_publishable_…`) មិនមែន JWT ហើយ
 អ្នកចុះឈ្មោះមិនទាន់មានគណនី ➜ function ផ្ទៀងកូដអញ្ជើញដោយខ្លួនឯង។

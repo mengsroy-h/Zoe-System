@@ -1,12 +1,23 @@
 'use strict';
 
+const crypto = require('crypto');
+
 const PALM_KEY_PREFIXES = ['palm-session/', 'palm-sites/', 'palm-sign-v1/'];
 const STORE_SECRET_RE = /^[A-Za-z0-9_-]{32,256}$/;
-const STORE_TIMEOUT_MS = 4000;
+const STORE_TIMEOUT_MS = 2000;
+const STORE_FUNCTION_PATH = '/functions/v1/zto-palm-store';
+const ROUTE_CACHE_MS = 30000;
+const ROUTE_TIMEOUT_MS = 1500;
 const PROBE_NAMES = ['ZTO_PALM_SESSION_SECRET', 'ZTO_PALM_SIGN_KEY', 'ZTO_PALM_PASSWORD_KEY', 'ZTO_PROXY_KEY', 'ZTO_PROXY_KEYS',
-    'ZTO_DETAIL_IDENTITY', 'ZTO_DETAIL_BRANCH_PATHS', 'FIREBASE_PROJECT_IDS'];
+    'ZTO_DETAIL_IDENTITY', 'ZTO_DETAIL_BRANCH_PATHS', 'FIREBASE_PROJECT_IDS',
+    'ZTO_FIELD_BARCODE', 'ZTO_FIELD_SIGNED', 'ZTO_FIELD_PHONE', 'ZTO_FIELD_COD', 'ZTO_FIELD_DOD', 'ZTO_SIGNED_VALUES',
+    'ZTO_SITE_EMAIL_PREFIX', 'ZTO_LIST_URL', 'ZTO_LIST_MAX_PAGES', 'ZTO_LIST_PAGE_SIZE', 'ZTO_LIST_SCAN_TYPE', 'ZTO_LIST_SCAN_DESC',
+    'ZTO_LIST_SIGNED_SCAN_TYPE', 'ZTO_LIST_SIGNED_SCAN_DESC', 'ZTO_LIST_SEND_SCAN_TYPE', 'ZTO_LIST_RETURN_SCAN_TYPE',
+    'ZTO_LIST_PROBLEM_SCAN_TYPE', 'ZTO_LIST_MISPLACED_REASONS', 'ZTO_CACHE_TTL_MS', 'ZTO_NOT_FOUND_CACHE_TTL_MS'];
 const PROBE_GAP_MS = 10000;
 const PROBE_SIDES = ['netlify', 'edge'];
+const ROUTES = ['netlify', 'edge'];
+const STORE_RPCS = ['zto_palm_blob_get_v1', 'zto_palm_blob_set_v1', 'zto_palm_probe_v1', 'zto_palm_route_v1'];
 const probeState = new Map();
 
 function isPalmKey(key) {
@@ -24,6 +35,11 @@ function storeUrl(raw) {
     }
 }
 
+function readerOf(env) {
+    if (typeof env === 'function') return (name) => env(name);
+    return (name) => (env ? env[name] : undefined);
+}
+
 function publishableFromKeys(raw) {
     let parsed;
     try { parsed = JSON.parse(String(raw || '')); } catch (_) { return ''; }
@@ -39,16 +55,30 @@ function edgePublishableKey(read) {
     return publishableFromKeys(read('SUPABASE_PUBLISHABLE_KEYS')) || String(read('SUPABASE_ANON_KEY') || '').trim();
 }
 
-function palmStoreConfig(env) {
-    const get = (name) => String((env && env[name]) || '').trim();
+function palmConfigFingerprint(env) {
+    const read = readerOf(env);
+    const values = PROBE_NAMES.map((name) => {
+        const raw = read(name);
+        return raw === undefined || raw === null ? '' : String(raw);
+    });
+    return crypto.createHash('sha256').update(JSON.stringify(['zoe-zto-palm-probe-v2'].concat(values))).digest('hex');
+}
+
+function palmStoreConfig(env, side) {
+    const read = readerOf(env);
+    const get = (name) => String(read(name) || '').trim();
+    const which = side === 'edge' ? 'edge' : 'netlify';
     const secret = get('ZTO_PALM_STORE_SECRET');
-    const url = storeUrl(get('ZTO_PALM_STORE_URL') || get('SUPABASE_URL'));
-    const apiKey = get('ZTO_PALM_STORE_KEY') || get('SUPABASE_PUBLISHABLE_KEY') || get('SUPABASE_ANON_KEY');
-    if (!secret) return { enabled: false, ok: false, problem: '' };
-    if (!STORE_SECRET_RE.test(secret)) return { enabled: true, ok: false, problem: 'ZTO_PALM_STORE_SECRET' };
-    if (!url) return { enabled: true, ok: false, problem: 'SUPABASE_URL' };
-    if (apiKey.length < 20 || /\s/.test(apiKey)) return { enabled: true, ok: false, problem: 'SUPABASE_PUBLISHABLE_KEY' };
-    return { enabled: true, ok: true, problem: '', url, apiKey, secret };
+    const url = storeUrl(which === 'edge' ? get('SUPABASE_URL') : (get('ZTO_PALM_STORE_URL') || get('SUPABASE_URL')));
+    const apiKey = which === 'edge' ? get('ZOE_SECRET_KEY') : '';
+    const keyOk = which === 'netlify' || (apiKey.length >= 20 && !/\s/.test(apiKey));
+    const transport = which === 'edge' ? 'rest' : 'function';
+    const base = { side: which, transport, url: keyOk ? url : '', apiKey: keyOk ? apiKey : '' };
+    if (!secret) return Object.assign({ enabled: false, ok: false, problem: '' }, base);
+    if (!STORE_SECRET_RE.test(secret)) return Object.assign({ enabled: true, ok: false, problem: 'ZTO_PALM_STORE_SECRET' }, base);
+    if (!url) return Object.assign({ enabled: true, ok: false, problem: 'SUPABASE_URL' }, base);
+    if (!keyOk) return Object.assign({ enabled: true, ok: false, problem: 'ZOE_SECRET_KEY' }, base);
+    return Object.assign({ enabled: true, ok: true, problem: '' }, base, { secret, fingerprint: palmConfigFingerprint(read) });
 }
 
 function storeError(code) {
@@ -57,49 +87,93 @@ function storeError(code) {
     return error;
 }
 
-function createPalmStore(config, options = {}) {
+function rpcRequest(config, name, payload) {
+    if (config.transport === 'rest') {
+        return {
+            url: config.url + '/rest/v1/rpc/' + name,
+            headers: { apikey: config.apiKey, Authorization: 'Bearer ' + config.apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(payload)
+        };
+    }
+    return {
+        url: config.url + STORE_FUNCTION_PATH,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ rpc: name, args: payload })
+    };
+}
+
+async function callRpc(config, name, payload, options) {
     const fetchImpl = options.fetch || ((input, init) => globalThis.fetch(input, init));
     const timeoutMs = Number.isFinite(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : STORE_TIMEOUT_MS;
-    if (!config || config.ok !== true) throw storeError('unconfigured');
-    async function rpc(name, args) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const controller = new AbortController();
+    let timer = null;
+    const expired = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+            try { controller.abort(); } catch (_) {}
+            reject(storeError('timeout'));
+        }, timeoutMs);
+    });
+    expired.catch(() => {});
+    const request = rpcRequest(config, name, payload);
+    try {
         let response;
         try {
-            response = await fetchImpl(config.url + '/rest/v1/rpc/' + name, {
+            response = await Promise.race([fetchImpl(request.url, {
                 method: 'POST',
-                headers: { apikey: config.apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify(Object.assign({ p_secret: config.secret }, args)),
+                headers: request.headers,
+                body: request.body,
                 signal: controller.signal,
                 redirect: 'error'
-            });
-        } catch (_) {
+            }), expired]);
+        } catch (error) {
+            if (error && error.code === 'ZTO_PALM_STORE_TIMEOUT') throw error;
             throw storeError(controller.signal.aborted ? 'timeout' : 'network');
-        } finally {
-            clearTimeout(timer);
         }
         let body = null;
-        try { body = await response.json(); } catch (_) { body = null; }
-        if (response.status !== 200) throw storeError(response.status === 401 || response.status === 403 ? 'refused' : 'http');
+        try {
+            body = await Promise.race([response.json(), expired]);
+        } catch (error) {
+            if (error && error.code === 'ZTO_PALM_STORE_TIMEOUT') throw error;
+            body = null;
+        }
+        return { status: response.status, body };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function createPalmStore(config, options = {}) {
+    if (!config || config.ok !== true) throw storeError('unconfigured');
+    async function rpc(name, args, gated) {
+        const payload = Object.assign({ p_secret: config.secret }, args);
+        if (gated) Object.assign(payload, { p_side: config.side, p_fingerprint: config.fingerprint });
+        const { status, body } = await callRpc(config, name, payload, options);
+        if (status !== 200) {
+            if (status === 401 || status === 403) {
+                throw storeError(body && body.message === 'zto-palm-store:config-differs' ? 'config' : 'refused');
+            }
+            throw storeError('http');
+        }
         if (!body || typeof body !== 'object' || Array.isArray(body) || body.v !== 1) throw storeError('shape');
         return body;
     }
     function checkKey(key) {
         if (!isPalmKey(key)) throw storeError('key');
     }
+    async function getWithMetadata(key, opts) {
+        checkKey(key);
+        const type = opts && opts.type;
+        if (type !== undefined && type !== 'text') throw storeError('type');
+        const body = await rpc('zto_palm_blob_get_v1', { p_key: key }, true);
+        if (body.found === false) return null;
+        if (body.found !== true || typeof body.value !== 'string' || typeof body.etag !== 'string' || !body.etag
+            || !body.metadata || typeof body.metadata !== 'object' || Array.isArray(body.metadata)) throw storeError('shape');
+        return { data: body.value, etag: body.etag, metadata: body.metadata };
+    }
     return Object.freeze({
-        async getWithMetadata(key, opts) {
-            checkKey(key);
-            const type = opts && opts.type;
-            if (type !== undefined && type !== 'text') throw storeError('type');
-            const body = await rpc('zto_palm_blob_get_v1', { p_key: key });
-            if (body.found === false) return null;
-            if (body.found !== true || typeof body.value !== 'string' || typeof body.etag !== 'string' || !body.etag
-                || !body.metadata || typeof body.metadata !== 'object' || Array.isArray(body.metadata)) throw storeError('shape');
-            return { data: body.value, etag: body.etag, metadata: body.metadata };
-        },
+        getWithMetadata,
         async get(key, opts) {
-            const found = await this.getWithMetadata(key, opts);
+            const found = await getWithMetadata(key, opts);
             return found ? found.data : null;
         },
         async set(key, value, opts) {
@@ -112,32 +186,57 @@ function createPalmStore(config, options = {}) {
             const metadata = o.metadata === undefined ? {} : o.metadata;
             if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) throw storeError('metadata');
             const mode = o.onlyIfMatch ? 'match' : o.onlyIfNew ? 'new' : 'any';
-            const body = await rpc('zto_palm_blob_set_v1', { p_key: key, p_value: value, p_metadata: metadata, p_mode: mode, p_etag: o.onlyIfMatch || null });
+            const body = await rpc('zto_palm_blob_set_v1', { p_key: key, p_value: value, p_metadata: metadata, p_mode: mode, p_etag: o.onlyIfMatch || null }, true);
             if (body.modified === false) return { modified: false };
             if (body.modified !== true || typeof body.etag !== 'string' || !body.etag) throw storeError('shape');
             return { modified: true, etag: body.etag };
         },
-        async probe(side, fingerprint) {
-            if (PROBE_SIDES.indexOf(side) === -1 || !/^[0-9a-f]{64}$/.test(String(fingerprint || ''))) throw storeError('probe');
-            const body = await rpc('zto_palm_probe_v1', { p_side: side, p_fingerprint: fingerprint });
+        async probe() {
+            const body = await rpc('zto_palm_probe_v1', { p_side: config.side, p_fingerprint: config.fingerprint }, false);
             if (body.ok !== true) throw storeError('shape');
             return true;
         }
     });
 }
 
+async function readRoute(config, options = {}) {
+    const { status, body } = await callRpc(config, 'zto_palm_route_v1', {}, Object.assign({}, options, { timeoutMs: options.routeTimeoutMs || ROUTE_TIMEOUT_MS }));
+    if (status === 404 && config.transport === 'function') return 'absent';
+    if (status !== 200 || !body || typeof body !== 'object' || Array.isArray(body) || body.v !== 1 || ROUTES.indexOf(body.route) === -1) throw storeError('route');
+    return body.route;
+}
+
+function createRouteGate(config, options = {}) {
+    let cached = null;
+    let pending = null;
+    const now = () => (options.now || Date.now)();
+    return async function routeNow() {
+        const at = now();
+        if (cached && at - cached.at >= 0 && at - cached.at < ROUTE_CACHE_MS) return cached.route;
+        if (pending) return pending;
+        const run = (async () => {
+            let route;
+            try { route = await readRoute(config, options); } catch (_) { route = 'unknown'; }
+            if (route !== 'unknown') cached = { route, at: now() };
+            return route;
+        })();
+        pending = run;
+        try { return await run; } finally { if (pending === run) pending = null; }
+    };
+}
+
 function refusePalmKey() {
     return Promise.reject(storeError('key'));
 }
 
-function routePalmBlobs(blobs, palmStore) {
-    if (!palmStore) return blobs;
+function routePalmBlobs(blobs, palmFor) {
     return Object.freeze({
         getStore(...args) {
             const inner = blobs.getStore(...args);
+            const palm = palmFor(inner);
             const pass = (method) => (key, ...rest) => {
                 if (isPalmKey(key)) {
-                    if (method === 'getWithMetadata' || method === 'get' || method === 'set') return palmStore[method](key, ...rest);
+                    if (method === 'getWithMetadata' || method === 'get' || method === 'set') return palm[method](key, ...rest);
                     return refusePalmKey();
                 }
                 return inner[method](key, ...rest);
@@ -169,41 +268,89 @@ function palmOnlyBlobs(palmStore) {
     return Object.freeze({ getStore: () => store });
 }
 
-function blobsForNetlify(blobs, env, options) {
-    const config = palmStoreConfig(env);
-    if (!config.enabled) return blobs;
-    if (!config.ok) return routePalmBlobs(blobs, Object.freeze({ get: () => Promise.reject(storeError('unconfigured')), getWithMetadata: () => Promise.reject(storeError('unconfigured')), set: () => Promise.reject(storeError('unconfigured')) }));
-    return routePalmBlobs(blobs, createPalmStore(config, options));
+function migratingStore(store, inner) {
+    async function getWithMetadata(key, opts) {
+        const hit = await store.getWithMetadata(key, opts);
+        if (hit) return hit;
+        let old = null;
+        try { old = await inner.getWithMetadata(key, { type: 'text' }); } catch (_) { old = null; }
+        if (!old || typeof old.data !== 'string') return null;
+        const metadata = old.metadata && typeof old.metadata === 'object' && !Array.isArray(old.metadata) ? old.metadata : {};
+        await store.set(key, old.data, { onlyIfNew: true, metadata });
+        return store.getWithMetadata(key, opts);
+    }
+    return Object.freeze({
+        getWithMetadata,
+        async get(key, opts) {
+            const found = await getWithMetadata(key, opts);
+            return found ? found.data : null;
+        },
+        set: (key, value, opts) => store.set(key, value, opts)
+    });
 }
 
-function palmConfigFingerprint(read) {
-    const crypto = require('crypto');
-    const values = PROBE_NAMES.map((name) => {
-        const raw = read(name);
-        return raw === undefined || raw === null ? '' : String(raw);
-    });
-    return crypto.createHash('sha256').update(JSON.stringify(['zoe-zto-palm-probe-v1'].concat(values))).digest('hex');
+function refusingStore(code) {
+    const refuse = () => Promise.reject(storeError(code));
+    return Object.freeze({ get: refuse, getWithMetadata: refuse, set: refuse });
+}
+
+function gatedBlobsStore(routeNow, inner) {
+    const gated = (method) => async (key, ...rest) => {
+        if ((await routeNow()) === 'edge') throw storeError('routed');
+        return inner[method](key, ...rest);
+    };
+    return Object.freeze({ get: gated('get'), getWithMetadata: gated('getWithMetadata'), set: gated('set') });
+}
+
+function blobsForNetlify(blobs, env, options = {}) {
+    const config = palmStoreConfig(env, 'netlify');
+    if (!config.enabled) {
+        if (!config.url) return blobs;
+        const routeNow = options.routeGate || createRouteGate(config, options);
+        return routePalmBlobs(blobs, (inner) => gatedBlobsStore(routeNow, inner));
+    }
+    if (!config.ok) {
+        const refusing = refusingStore('unconfigured');
+        return routePalmBlobs(blobs, () => refusing);
+    }
+    const store = createPalmStore(config, options);
+    return routePalmBlobs(blobs, (inner) => migratingStore(store, inner));
+}
+
+function netlifyStoreKey(env) {
+    const read = readerOf(env);
+    return JSON.stringify([read('ZTO_PALM_STORE_SECRET') || '', read('ZTO_PALM_STORE_URL') || '', read('SUPABASE_URL') || '', palmConfigFingerprint(read)]);
+}
+
+function isOnlyQuery(query, name) {
+    if (!query || typeof query !== 'object') return false;
+    const keys = Object.keys(query);
+    return keys.length === 1 && keys[0] === name && query[name] === '1';
 }
 
 function isProbeQuery(query) {
-    if (!query || typeof query !== 'object') return false;
-    const keys = Object.keys(query);
-    return keys.length === 1 && keys[0] === 'zoe-probe' && query['zoe-probe'] === '1';
+    return isOnlyQuery(query, 'zoe-probe');
 }
 
-function probePalmStore(config, read, side, options = {}) {
+function isRouteQuery(query) {
+    return isOnlyQuery(query, 'zoe-route');
+}
+
+function probePalmStore(config, side, options = {}) {
     if (PROBE_SIDES.indexOf(side) === -1) return Promise.resolve({ v: 1, side: '', probed: false, reason: 'side' });
-    if (!config || config.ok !== true) return Promise.resolve({ v: 1, side, probed: false, reason: config && config.enabled ? 'unconfigured' : 'disabled' });
+    if (!config || config.ok !== true || config.side !== side) {
+        return Promise.resolve({ v: 1, side, probed: false, reason: config && config.enabled ? 'unconfigured' : 'disabled' });
+    }
     const now = (options.now || Date.now)();
     const last = probeState.get(side);
     if (last && last.pending) return last.pending;
-    if (last && now - last.at < PROBE_GAP_MS) return Promise.resolve(last.result);
+    if (last && now - last.at >= 0 && now - last.at < PROBE_GAP_MS) return Promise.resolve(last.result);
     const entry = { at: now, result: null, pending: null };
     probeState.set(side, entry);
     entry.pending = (async () => {
         let result;
         try {
-            await createPalmStore(config, options).probe(side, palmConfigFingerprint(read));
+            await createPalmStore(config, options).probe();
             result = { v: 1, side, probed: true, reason: '' };
         } catch (error) {
             const code = String(error && error.code || '');
@@ -216,6 +363,16 @@ function probePalmStore(config, read, side, options = {}) {
     return entry.pending;
 }
 
+async function routeReply(config, options = {}) {
+    if (!config || !config.url) return { v: 1, route: '', reason: 'unconfigured' };
+    try {
+        const route = await readRoute(config, options);
+        return route === 'absent' ? { v: 1, route: '', reason: 'absent' } : { v: 1, route, reason: '' };
+    } catch (_) {
+        return { v: 1, route: '', reason: 'failed' };
+    }
+}
+
 function probeHeaders() {
     return { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' };
 }
@@ -224,4 +381,8 @@ function resetProbesForTests() {
     probeState.clear();
 }
 
-module.exports = { palmConfigFingerprint, isProbeQuery, probePalmStore, probeHeaders, resetProbesForTests, edgePublishableKey, PALM_KEY_PREFIXES, isPalmKey, palmStoreConfig, createPalmStore, routePalmBlobs, palmOnlyBlobs, blobsForNetlify };
+module.exports = {
+    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, ROUTE_CACHE_MS,
+    isPalmKey, edgePublishableKey, palmStoreConfig, palmConfigFingerprint, createPalmStore, refusingStore, routePalmBlobs, palmOnlyBlobs, blobsForNetlify, netlifyStoreKey,
+    createRouteGate, isProbeQuery, isRouteQuery, probePalmStore, routeReply, probeHeaders, resetProbesForTests
+};

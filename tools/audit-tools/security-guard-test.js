@@ -545,7 +545,7 @@ function publicRules(rules) {
 
 // ── ឆ. Supabase ───────────────────────────────────────────────────────────────────
 console.log('\n== ឆ. Supabase (Edge Functions · migration) ==');
-const VERIFY_JWT_OFF_ALLOW = { register: 'ចុះឈ្មោះដោយលេខកូដអញ្ជើញ ១០០ bit (មិនទាន់មាន session)', 'reset-password': 'កំណត់ពាក្យសម្ងាត់ថ្មីដោយលេខកូដ ១០០ bit (មិនទាន់មាន session)', 'zto-order-detail': 'ZTO Palm ផ្ទៀងដោយ X-Zoe-Proxy-Key និង Id Token ក្នុង function ដូច Netlify (App Firebase គ្មាន session Supabase)' };
+const VERIFY_JWT_OFF_ALLOW = { register: 'ចុះឈ្មោះដោយលេខកូដអញ្ជើញ ១០០ bit (មិនទាន់មាន session)', 'reset-password': 'កំណត់ពាក្យសម្ងាត់ថ្មីដោយលេខកូដ ១០០ bit (មិនទាន់មាន session)', 'zto-order-detail': 'ZTO Palm ផ្ទៀងដោយ X-Zoe-Proxy-Key និង Id Token ក្នុង function ដូច Netlify (App Firebase គ្មាន session Supabase)', 'zto-palm-store': 'ផ្លូវបញ្ជូន server ទៅ server ពី Netlify ទៅ RPC ឃ្លាំង Palm ៖ SQL ផ្ទៀងពាក្យសម្ងាត់ឃ្លាំង (hash) គ្រប់ការហៅ · RPC តាមបញ្ជីជាក់លាក់ · គ្មាន CORS' };
 {
     const config = TEXT.get('supabase/config.toml') || '';
     ok(config.length > 0, 'ជាន់អប្បបរមា ៖ អាន supabase/config.toml បាន');

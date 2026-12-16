@@ -11,17 +11,6 @@ const QUERY_HEADER_MAX = 2048;
 const CORS_HEADER_NAME_RE = /^[A-Za-z0-9-]{1,64}$/;
 const BASE_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 
-function readEnv(env) {
-    const out = Object.create(null);
-    for (const name of ['ZTO_PALM_STORE_SECRET', 'ZTO_PALM_STORE_URL', 'ZTO_PALM_STORE_KEY', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_ANON_KEY', 'ZOE_ALLOWED_ORIGINS']) {
-        const value = typeof env === 'function' ? env(name) : env && env[name];
-        if (typeof value === 'string') out[name] = value;
-    }
-    const key = palmStore.edgePublishableKey((name) => typeof env === 'function' ? env(name) : env && env[name]);
-    if (key) out.SUPABASE_PUBLISHABLE_KEY = key;
-    return out;
-}
-
 function exactOrigin(raw) {
     try {
         const url = new URL(raw);
@@ -43,13 +32,13 @@ function allowedOrigins(raw) {
 function queryOf(url, headers) {
     const out = Object.create(null);
     if (url.search) {
-        for (const [key, value] of url.searchParams) if (!(key in out)) out[key] = value;
+        for (const [key, value] of url.searchParams) out[key] = value;
         return { query: out, direct: true };
     }
     const raw = headers.get(QUERY_HEADER) || '';
     if (!raw || raw.length > QUERY_HEADER_MAX) return { query: out, direct: false };
     try {
-        for (const [key, value] of new URLSearchParams(raw)) if (!(key in out)) out[key] = value;
+        for (const [key, value] of new URLSearchParams(raw)) out[key] = value;
     } catch (_) {
         return { query: Object.create(null), direct: false };
     }
@@ -112,13 +101,15 @@ async function readBody(request) {
 
 function createEdgeHandler(options) {
     const rawEnv = options && options.env;
-    const env = readEnv(rawEnv);
-    const read = (name) => typeof rawEnv === 'function' ? rawEnv(name) : rawEnv && rawEnv[name];
-    const origins = allowedOrigins(env.ZOE_ALLOWED_ORIGINS);
-    const config = palmStore.palmStoreConfig(env);
-    const run = config.ok
-        ? core.createModernHandler(palmStore.palmOnlyBlobs(palmStore.createPalmStore(config, { fetch: options && options.storeFetch })))
-        : null;
+    const read = (name) => {
+        const value = typeof rawEnv === 'function' ? rawEnv(name) : rawEnv && rawEnv[name];
+        return typeof value === 'string' ? value : undefined;
+    };
+    const storeOptions = { fetch: options && options.storeFetch };
+    const origins = allowedOrigins(read('ZOE_ALLOWED_ORIGINS'));
+    const config = palmStore.palmStoreConfig(read, 'edge');
+    const store = config.ok ? palmStore.createPalmStore(config, storeOptions) : palmStore.refusingStore('unconfigured');
+    const run = core.createModernHandler(palmStore.palmOnlyBlobs(store));
     return async function edgeHandler(request) {
         const cors = corsFor(request, origins);
         let url;
@@ -134,17 +125,20 @@ function createEdgeHandler(options) {
             return respond(204, null, cors, { Allow: 'GET, POST, OPTIONS' });
         }
         if (method === 'GET' && direct && palmStore.isProbeQuery(query)) {
-            const result = await palmStore.probePalmStore(config, read, 'edge', { fetch: options && options.storeFetch });
+            const result = await palmStore.probePalmStore(config, 'edge', storeOptions);
+            return respond(200, JSON.stringify(result), null, palmStore.probeHeaders());
+        }
+        if (method === 'GET' && direct && palmStore.isRouteQuery(query)) {
+            const result = await palmStore.routeReply(config, storeOptions);
             return respond(200, JSON.stringify(result), null, palmStore.probeHeaders());
         }
         if (!palm.isPalmQuery(query)) return json(404, { code: 'ZTO_EDGE_PALM_ONLY' }, cors);
-        if (!run) return json(503, { code: 'ZTO_PALM_STORE_UNCONFIGURED', reason: config.problem || 'ZTO_PALM_STORE_SECRET' }, cors);
         if (method !== 'GET' && method !== 'POST') return json(405, { error: 'Method not allowed' }, cors);
         let body = null;
         if (method === 'POST') {
-            const read = await readBody(request);
-            if (!read.ok) return json(413, { code: 'ZTO_EDGE_BODY_TOO_LARGE' }, cors);
-            body = read.text;
+            const posted = await readBody(request);
+            if (!posted.ok) return json(413, { code: 'ZTO_EDGE_BODY_TOO_LARGE' }, cors);
+            body = posted.text;
         }
         const headers = {};
         request.headers.forEach((value, name) => { headers[name.toLowerCase()] = value; });

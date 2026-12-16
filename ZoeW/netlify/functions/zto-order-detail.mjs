@@ -10,10 +10,18 @@ const env = new Proxy({}, {
     }
 });
 
+let routed = null;
+
 export default withLambda(async (event, context) => {
     if (event && event.httpMethod === 'GET' && palmStore.isProbeQuery(event.queryStringParameters)) {
-        const result = await palmStore.probePalmStore(palmStore.palmStoreConfig(env), (name) => env[name], 'netlify');
+        const result = await palmStore.probePalmStore(palmStore.palmStoreConfig(env, 'netlify'), 'netlify');
         return { statusCode: 200, headers: palmStore.probeHeaders(), body: JSON.stringify(result) };
     }
-    return core.createModernHandler(palmStore.blobsForNetlify(blobs, env))(event, context);
+    if (event && event.httpMethod === 'GET' && palmStore.isRouteQuery(event.queryStringParameters)) {
+        const result = await palmStore.routeReply(palmStore.palmStoreConfig(env, 'netlify'));
+        return { statusCode: 200, headers: palmStore.probeHeaders(), body: JSON.stringify(result) };
+    }
+    const key = palmStore.netlifyStoreKey(env);
+    if (!routed || routed.key !== key) routed = { key, blobs: palmStore.blobsForNetlify(blobs, env) };
+    return core.createModernHandler(routed.blobs)(event, context);
 });

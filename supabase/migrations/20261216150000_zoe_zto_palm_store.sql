@@ -22,10 +22,11 @@ create table private.zto_palm_store_secret (
 create table private.zto_palm_route (
     id boolean primary key default true check (id),
     route text not null check (route in ('netlify', 'edge')),
+    pinned_fingerprint text check (pinned_fingerprint is null or pinned_fingerprint ~ '^[0-9a-f]{64}$'),
     changed_at timestamptz not null default now(),
     changed_by uuid
 );
-insert into private.zto_palm_route (id, route, changed_at, changed_by) values (true, 'netlify', now(), null);
+insert into private.zto_palm_route (id, route, pinned_fingerprint, changed_at, changed_by) values (true, 'netlify', null, now(), null);
 
 create table private.zto_palm_probe (
     side text primary key check (side in ('netlify', 'edge')),
@@ -49,29 +50,53 @@ as $$
             where s.secret_hash = encode(sha256(convert_to('zoe-zto-palm-store:' || p_secret, 'UTF8')), 'hex'))
 $$;
 
-create function private.set_zto_palm_store_secret(p_secret text) returns text
+create function private.set_zto_palm_store_secret_hash(p_secret_hash text) returns text
 language plpgsql volatile security definer set search_path = ''
 as $$
 begin
-    if p_secret is null or length(p_secret) < 32 or length(p_secret) > 256 or p_secret !~ '^[A-Za-z0-9_-]+$' then
-        raise exception 'secret must be 32-256 characters of A-Z a-z 0-9 _ -' using errcode = '22023';
+    if p_secret_hash is null or p_secret_hash !~ '^[0-9a-f]{64}$' then
+        raise exception 'secret hash must be 64 lowercase hex characters' using errcode = '22023';
     end if;
     insert into private.zto_palm_store_secret (id, secret_hash, changed_at)
-    values (true, encode(sha256(convert_to('zoe-zto-palm-store:' || p_secret, 'UTF8')), 'hex'), now())
+    values (true, p_secret_hash, now())
     on conflict (id) do update set secret_hash = excluded.secret_hash, changed_at = excluded.changed_at;
     return 'ok';
 end
 $$;
 
-create function public.zto_palm_blob_get_v1(p_secret text, p_key text) returns jsonb
+create function private.zto_palm_store_pin_ok(p_side text, p_fingerprint text) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+    select coalesce((
+        select case
+            when p_side = 'netlify' and r.route = 'netlify' then true
+            else r.pinned_fingerprint is not null and r.pinned_fingerprint = p_fingerprint
+        end
+        from private.zto_palm_route r where r.id), false)
+        and coalesce(p_side in ('netlify', 'edge'), false)
+        and coalesce(p_fingerprint ~ '^[0-9a-f]{64}$', false)
+$$;
+
+create function private.zto_palm_store_gate(p_secret text, p_side text, p_fingerprint text) returns void
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+    if not private.zto_palm_store_allowed(p_secret) then
+        raise exception 'forbidden' using errcode = '42501';
+    end if;
+    if not private.zto_palm_store_pin_ok(p_side, p_fingerprint) then
+        raise exception 'zto-palm-store:config-differs' using errcode = '42501';
+    end if;
+end
+$$;
+
+create function public.zto_palm_blob_get_v1(p_secret text, p_key text, p_side text, p_fingerprint text) returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
     hit private.zto_palm_blobs;
 begin
-    if not private.zto_palm_store_allowed(p_secret) then
-        raise exception 'forbidden' using errcode = '42501';
-    end if;
+    perform private.zto_palm_store_gate(p_secret, p_side, p_fingerprint);
     select * into hit from private.zto_palm_blobs b where b.key = p_key;
     if hit.key is null then
         return jsonb_build_object('v', 1, 'found', false);
@@ -80,7 +105,7 @@ begin
 end
 $$;
 
-create function public.zto_palm_blob_set_v1(p_secret text, p_key text, p_value text, p_metadata jsonb, p_mode text, p_etag text)
+create function public.zto_palm_blob_set_v1(p_secret text, p_key text, p_value text, p_metadata jsonb, p_mode text, p_etag text, p_side text, p_fingerprint text)
 returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -88,9 +113,7 @@ declare
     next_etag text := gen_random_uuid()::text;
     written text;
 begin
-    if not private.zto_palm_store_allowed(p_secret) then
-        raise exception 'forbidden' using errcode = '42501';
-    end if;
+    perform private.zto_palm_store_gate(p_secret, p_side, p_fingerprint);
     if p_mode is null or p_mode not in ('new', 'match', 'any') or p_value is null
         or (p_mode = 'match' and (p_etag is null or p_etag = '')) then
         raise exception 'bad request' using errcode = '22023';
@@ -144,8 +167,8 @@ as $$
         'storeReady', exists (select 1 from secret),
         'netlifySeenAt', (select floor(extract(epoch from n.seen_at) * 1000)::bigint from n),
         'edgeSeenAt', (select floor(extract(epoch from e.seen_at) * 1000)::bigint from e),
-        'netlifyCurrent', coalesce((select n.seen_at >= secret.changed_at from n, secret), false),
-        'edgeCurrent', coalesce((select e.seen_at >= secret.changed_at from e, secret), false),
+        'netlifyCurrent', coalesce((select n.seen_at >= secret.changed_at and n.seen_at > now() - interval '2 minutes' from n, secret), false),
+        'edgeCurrent', coalesce((select e.seen_at >= secret.changed_at and e.seen_at > now() - interval '2 minutes' from e, secret), false),
         'probesMatch', coalesce((select n.fingerprint = e.fingerprint from n, e), false))
 $$;
 
@@ -155,18 +178,25 @@ as $$
     select jsonb_build_object('v', 1, 'route', coalesce((select r.route from private.zto_palm_route r where r.id), 'netlify'))
 $$;
 
-create function private.admin_set_zto_palm_route(p_route text) returns jsonb
+create function private.admin_set_zto_palm_route(p_route text, p_expected text) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
     ready jsonb;
+    cur private.zto_palm_route;
+    pin text;
 begin
     if not (select private.is_platform_admin()) then
         raise exception 'forbidden' using errcode = '42501';
     end if;
-    if p_route is null or p_route not in ('netlify', 'edge') then
+    if p_route is null or p_route not in ('netlify', 'edge') or p_expected is null or p_expected not in ('netlify', 'edge') then
         raise exception 'bad route' using errcode = '22023';
     end if;
+    select * into cur from private.zto_palm_route r where r.id for update;
+    if cur.route is distinct from p_expected then
+        raise exception 'zto-palm-route:changed' using errcode = 'P0001';
+    end if;
+    pin := cur.pinned_fingerprint;
     if p_route = 'edge' then
         ready := private.zto_palm_route_readiness();
         if not (ready->>'storeReady')::boolean then
@@ -181,10 +211,11 @@ begin
         if not (ready->>'probesMatch')::boolean then
             raise exception 'zto-palm-route:secrets-differ' using errcode = 'P0001';
         end if;
+        select p.fingerprint into pin from private.zto_palm_probe p where p.side = 'netlify';
     end if;
-    insert into private.zto_palm_route (id, route, changed_at, changed_by)
-    values (true, p_route, now(), auth.uid())
-    on conflict (id) do update set route = excluded.route, changed_at = excluded.changed_at, changed_by = excluded.changed_by;
+    update private.zto_palm_route
+    set route = p_route, pinned_fingerprint = pin, changed_at = now(), changed_by = auth.uid()
+    where id;
     return private.admin_zto_palm_route();
 end
 $$;
@@ -199,17 +230,17 @@ begin
         raise exception 'forbidden' using errcode = '42501';
     end if;
     select * into cur from private.zto_palm_route r where r.id;
-    return jsonb_build_object('v', 1, 'route', coalesce(cur.route, 'netlify'),
+    return jsonb_build_object('v', 1, 'route', coalesce(cur.route, 'netlify'), 'pinned', cur.pinned_fingerprint is not null,
         'changedAt', case when cur.changed_at is null then null else floor(extract(epoch from cur.changed_at) * 1000)::bigint end,
         'changedBy', (select u.email::text from auth.users u where u.id = cur.changed_by))
         || private.zto_palm_route_readiness();
 end
 $$;
 
-create function public.admin_set_zto_palm_route(p_route text) returns jsonb
+create function public.admin_set_zto_palm_route(p_route text, p_expected text) returns jsonb
 language sql volatile security invoker set search_path = ''
 as $$
-    select private.admin_set_zto_palm_route(p_route)
+    select private.admin_set_zto_palm_route(p_route, p_expected)
 $$;
 
 create function public.admin_zto_palm_route() returns jsonb
@@ -219,25 +250,27 @@ as $$
 $$;
 
 revoke all on function private.zto_palm_store_allowed(text),
-    private.set_zto_palm_store_secret(text),
+    private.set_zto_palm_store_secret_hash(text),
+    private.zto_palm_store_pin_ok(text, text),
+    private.zto_palm_store_gate(text, text, text),
     private.zto_palm_route_readiness(),
-    public.zto_palm_probe_v1(text, text, text),
-    private.admin_set_zto_palm_route(text),
+    private.admin_set_zto_palm_route(text, text),
     private.admin_zto_palm_route(),
-    public.zto_palm_blob_get_v1(text, text),
-    public.zto_palm_blob_set_v1(text, text, text, jsonb, text, text),
+    public.zto_palm_blob_get_v1(text, text, text, text),
+    public.zto_palm_blob_set_v1(text, text, text, jsonb, text, text, text, text),
+    public.zto_palm_probe_v1(text, text, text),
     public.zto_palm_route_v1(),
-    public.admin_set_zto_palm_route(text),
+    public.admin_set_zto_palm_route(text, text),
     public.admin_zto_palm_route()
     from public, anon, authenticated, service_role;
-grant execute on function public.zto_palm_blob_get_v1(text, text),
-    public.zto_palm_blob_set_v1(text, text, text, jsonb, text, text),
-    public.zto_palm_probe_v1(text, text, text)
-    to anon, service_role;
-grant execute on function public.zto_palm_route_v1() to anon, authenticated;
-grant execute on function private.admin_set_zto_palm_route(text),
+grant execute on function public.zto_palm_blob_get_v1(text, text, text, text),
+    public.zto_palm_blob_set_v1(text, text, text, jsonb, text, text, text, text),
+    public.zto_palm_probe_v1(text, text, text),
+    public.zto_palm_route_v1()
+    to service_role;
+grant execute on function private.admin_set_zto_palm_route(text, text),
     private.admin_zto_palm_route(),
-    public.admin_set_zto_palm_route(text),
+    public.admin_set_zto_palm_route(text, text),
     public.admin_zto_palm_route()
     to authenticated;
 

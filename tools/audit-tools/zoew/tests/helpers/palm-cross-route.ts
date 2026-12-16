@@ -1,12 +1,13 @@
 /**
- * ពិភពសាកល្បង ZTO Palm ផ្លូវពីរ ៖ Netlify (core ក្នុង Node) និង Singapore (bundle Edge ពិត) ចែកឃ្លាំង Supabase តែមួយ
- * តាម fetch PostgREST ដែលអ្នកហៅផ្តល់ (ក្លែង ឬ SQL ពិត) ជាមួយ ZTO ក្លែងដែលកត់ការហៅ និងអាចទប់/បំបែកជំហាន។
+ * ពិភពសាកល្បង ZTO Palm ផ្លូវពីរ ៖ Netlify (core ក្នុង Node · ឃ្លាំងតាម Function `zto-palm-store`) និង Singapore (bundle Edge ពិត · PostgREST ផ្ទាល់)
+ * ចែកឃ្លាំង Supabase តែមួយ តាម fetch ដែលអ្នកហៅផ្តល់ (ក្លែង ឬ SQL ពិត) ជាមួយ ZTO ក្លែងដែលកត់ការហៅ និងអាចទប់/បំបែកជំហាន។
+ * `probeBoth()` ផ្ញើ probe ពីផ្លូវទាំងពីរ (ត្រូវការមុនប្តូរទៅ Singapore ដើម្បីចាក់ pin)។
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { expect, vi } from 'vitest';
-import { palmStoreEnv } from './palm-store-fake';
+import { edgeStoreEnv } from './palm-store-fake';
 
 const require = createRequire(import.meta.url);
 export const core = require('../../../../../ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs');
@@ -166,10 +167,18 @@ export function setupWorld(fetchStore: StoreFetch, extraEnv: Record<string, stri
     core.setBlobsModuleForTests(null);
     for (const [key, value] of Object.entries({ ZTO_PROXY_KEY: KEY, ZTO_PROXY_KEYS_JSON: '', ZTO_TOKEN: '', ZTO_AUTHORIZATION: '', ZTO_COOKIE: '',
         ZTO_PALM_SESSION_SECRET: 'cross-route-session-secret-at-least-32-chars', ZTO_PALM_SIGN_KEY: 'cross-route-sign-key',
-        ZTO_PALM_PASSWORD_KEY: 'zoew-test-aes-16', ZTO_DETAIL_IDENTITY: 'off', ZTO_DETAIL_BRANCH_PATHS: '', ZOE_ALLOWED_ORIGINS: WEB, ...palmStoreEnv(), ...extraEnv })) vi.stubEnv(key, value);
+        ZTO_PALM_PASSWORD_KEY: 'zoew-test-aes-16', ZTO_DETAIL_IDENTITY: 'off', ZTO_DETAIL_BRANCH_PATHS: '', ZOE_ALLOWED_ORIGINS: WEB, ...edgeStoreEnv(), ...extraEnv })) vi.stubEnv(key, value);
     installFetch();
     servers.netlify = netlifyServer();
     servers.edge = edgeServer();
+}
+
+export async function probeBoth() {
+    ps.resetProbesForTests();
+    const netlify = await ps.probePalmStore(ps.palmStoreConfig(process.env, 'netlify'), 'netlify');
+    const edge = await ps.probePalmStore(ps.palmStoreConfig(process.env, 'edge'), 'edge');
+    ps.resetProbesForTests();
+    return { netlify, edge };
 }
 
 export function teardownWorld() {

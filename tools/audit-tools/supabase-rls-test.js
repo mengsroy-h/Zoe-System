@@ -96,9 +96,22 @@ const EXPECT_PUBLIC_EXEC = {
     zoe_admin_audit_tenants: ['service_role'],
     zoe_admin_audit_export: ['service_role'],
     zoe_admin_audit_restore: ['service_role'],
-    note_my_device: ['authenticated']
+    note_my_device: ['authenticated'],
+    zto_palm_blob_get_v1: ['service_role'],
+    zto_palm_blob_set_v1: ['service_role'],
+    zto_palm_probe_v1: ['service_role'],
+    zto_palm_route_v1: ['service_role'],
+    admin_set_zto_palm_route: ['authenticated'],
+    admin_zto_palm_route: ['authenticated']
 };
 const EXPECT_PRIVATE_EXEC = {
+    zto_palm_store_allowed: [],
+    set_zto_palm_store_secret_hash: [],
+    zto_palm_store_pin_ok: [],
+    zto_palm_store_gate: [],
+    zto_palm_route_readiness: [],
+    admin_set_zto_palm_route: ['authenticated'],
+    admin_zto_palm_route: ['authenticated'],
     enroll_registration_at_commit: [],
     zoe_restore_scope_base_ok_v1: [],
     zoe_admin_restore_policy_write_v1: [],

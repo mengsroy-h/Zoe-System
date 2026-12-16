@@ -24,6 +24,7 @@ import {
     connectSharedZtoPalm, noteZtoPalmSessionRejected, palmRefreshHeld, refreshZtoPalmSession, resetZtoPalmRefresh, submitZtoPalmLogin
 } from '../../../../ZoeW/src/features/zto-palm-login';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
+import { failureMessage } from '../../../../ZoeW/src/services/palm-sign-transport';
 import {
     ARRIVED, KEY, NOW, OTHER_SITE, SITE, fn, fx, identityToken, noteText, palmLoginBody, setupWorld, signIn,
     storePalmConfig, supabaseToken, teardownWorld, toastTexts, world, type Backend
@@ -216,6 +217,18 @@ describe.each(['firebase', 'supabase'] as Backend[])('Palm ៖ គណនី ZoeW
         vi.stubGlobal('fetch', inner);
         expect(noteText(), 'ទាញបញ្ជីពេលរង់ចាំការកំណត់ ៖ ប្រាប់មូលហេតុពិត (មិនមែន «កំពុង Login ឡើងវិញ»)').toContain(UNSET_TEXT);
         expect(noteText()).not.toContain('កំពុង Login ឡើងវិញ');
+        vi.stubGlobal('fetch', vi.fn(async (u: any, init: any) => {
+            if (String(u).includes('verify=1')) {
+                return new Response(JSON.stringify({ code: 'ZTO_AUTH_EXPIRED', reason: 'palm:no-session' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+            }
+            return inner(u, init);
+        }));
+        const row = await healthLookupRow();
+        vi.stubGlobal('fetch', inner);
+        expect(row.detail, '🩺 ពេលរង់ចាំការកំណត់ ៖ មូលហេតុពិត (មិនមែន «Login ម្តងទៀត»)').toContain(UNSET_TEXT);
+        const signText = failureMessage('ZTO_AUTH_EXPIRED', 'palm:no-session', getLookupApiConfig());
+        expect(signText, 'Sign ពេលរង់ចាំការកំណត់ ៖ មូលហេតុពិត').toContain(UNSET_TEXT);
+        expect(failureMessage('ZTO_AUTH_EXPIRED', 'palm:no-session'), 'control ៖ គ្មាន cfg ➜ សារដើម').not.toContain(UNSET_TEXT);
         const next = stored();
         next.palmRefreshTokenEnc = await encryptLookupSecret('refresh-from-another-tab');
         appLocalStore.setItem(STORE, JSON.stringify(next));

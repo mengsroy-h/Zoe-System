@@ -17,7 +17,7 @@ import { lookupApiIsPalm, lookupApiIsZto, safeLookupReason } from './customer-ta
 import { licenseFailureMessage } from './license';
 import { addPalmSessionHeader, addZtoIdentityHeader, lookupApiIsAppsScript } from './lookup-api';
 import { getLookupApiConfig } from './lookup-config';
-import { ZTO_BRANCH_UNSET_TEXT, ztoBranchUnsetReason } from './zto-palm-login';
+import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from './zto-palm-login';
 import { decryptLookupSecret } from '../services/crypto';
 import { DB_LIVENESS_PROBE_TIMEOUT_MS } from '../services/connection';
 import { dbListenerViewIsStale } from '../services/db-listeners';
@@ -577,6 +577,9 @@ async function healthPalmLookupRow(cfg, headers, signal: AbortSignal | undefined
             }
             return healthRow('info', title, (session && session.source === 'shared' ? 'មាន session ZTO របស់ហាងលើ Server' : 'មាន session ZTO')
                 + ' — សូមស្កេនកញ្ចប់ ដើម្បីផ្ទៀងផ្ទាត់ជាមួយ ZTO' + ztoUpstreamTimingText(body, true));
+        }
+        if (code === 'ZTO_AUTH_EXPIRED' && palmRefreshHeld(cfg)) {
+            return healthRow('warn', title, ZTO_BRANCH_UNSET_TEXT + ' — Login ZTO នៅរក្សាទុក ហើយដំណើរការវិញដោយខ្លួនឯង។');
         }
         if (code === 'ZTO_AUTH_EXPIRED') {
             return healthRow('warn', title, 'Session ZTO ផុតកំណត់ — សូម Login ZTO ម្តងទៀតក្នុង «API ស្វែងរកអតិថិជន»');

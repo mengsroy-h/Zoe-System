@@ -700,7 +700,7 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
         } else {
             const code = out.body.code;
             const message = code === 'ZTO_PALM_SIGN_CHECK_REJECTED' && typeof out.body.message === 'string' && out.body.message.length <= 4000
-                ? out.body.message : failureMessage(code, out.body.reason);
+                ? out.body.message : failureMessage(code, out.body.reason, op.cfg);
             await updateJob(op, value, { phase: 'action', message, warningToken: '', confirmationToken: '' });
             if (code === 'ZTO_AUTH_EXPIRED' || code === 'ZTO_PALM_RELOGIN_REQUIRED') noteZtoPalmSessionRejected(op.cfg);
         }

@@ -361,7 +361,7 @@ export async function dispatchPalmSignCode(code: string, approval?: PalmSignConf
         } else {
             const warning = body.code === 'ZTO_PALM_SIGN_CHECK_REJECTED' && typeof body.message === 'string' && body.message.length <= 4000 ? body.message : '';
             if (warning) palmSignState.warnings = { ...palmSignState.warnings, [code]: warning };
-            result = { code, state: 'failed', message: warning ? '⛔ ZTO មិនអនុញ្ញាតឲ្យចែកចាយ' : failureMessage(body.code, body.reason) };
+            result = { code, state: 'failed', message: warning ? '⛔ ZTO មិនអនុញ្ញាតឲ្យចែកចាយ' : failureMessage(body.code, body.reason, op.cfg) };
             if (body.code === 'ZTO_AUTH_EXPIRED' || body.code === 'ZTO_PALM_RELOGIN_REQUIRED') noteZtoPalmSessionRejected(op.cfg);
         }
     } catch (_) {
@@ -456,7 +456,7 @@ export async function checkZtoPalmSignStages() {
             if (!out.res.ok || body?.success !== true || body.barcode !== code || body.stage !== 'status'
                 || typeof body.dispatched !== 'boolean' || typeof body.ztoClosed !== 'boolean'
                 || body.dispatched && !body.ztoClosed && !body.dispatchProof) {
-                statusFailure = failureMessage(body?.code, body?.reason);
+                statusFailure = failureMessage(body?.code, body?.reason, op.cfg);
                 return;
             }
             const problem = body.problemScan;

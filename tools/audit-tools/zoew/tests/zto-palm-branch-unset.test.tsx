@@ -268,7 +268,7 @@ describe.each(['firebase', 'supabase'] as Backend[])('Palm ៖ គណនី ZoeW
         expect(row.detail).not.toContain('សាខាផ្សេង');
 
         await runZtoListSyncPreview();
-        expect(noteText()).toContain('គ្មានលេខសាខា');
+        expect(noteText(), 'ទាញបញ្ជី ៖ សារដូចស្កេន · 🩺 · Login').toContain(UNSET_TEXT);
         expect(noteText()).not.toContain('សាខាផ្សេង');
         expect(world.logins).toHaveLength(0);
     });

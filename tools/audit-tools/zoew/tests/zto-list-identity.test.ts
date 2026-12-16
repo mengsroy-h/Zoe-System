@@ -93,7 +93,7 @@ describe('ZTO-G2 ៖ ការផ្ទៀងអត្តសញ្ញាណប�
     for (const reason of ['site:no-account', 'site:missing', 'site:invalid']) {
         it('ទិសផ្ទុយ ៖ ' + reason + ' ➜ «គ្មានលេខសាខា» ដដែល', async () => {
             const out = await pullWithReason(reason);
-            expect(out.note).toContain(NO_BRANCH);
+            expect(out.note).toContain(reason === 'site:missing' ? 'មិនទាន់មានលេខសាខា ZTO' : NO_BRANCH);
         });
     }
 });

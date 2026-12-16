@@ -4,6 +4,7 @@ import { build as esbuildBuild } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
+import { ztoPalmEdgeOriginForBuild } from './src/platform/zto-palm-edge-origin';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -129,7 +130,8 @@ export default defineConfig({
     define: {
         __APP_VERSION__: JSON.stringify(readAppVersion()),
         __CACHE_VERSION__: JSON.stringify(readCacheVersion()),
-        __FCM_CONFIGURED__: JSON.stringify(existsSync(path.join(ROOT, 'android/app/google-services.json')))
+        __FCM_CONFIGURED__: JSON.stringify(existsSync(path.join(ROOT, 'android/app/google-services.json'))),
+        __ZTO_PALM_EDGE_ORIGIN__: JSON.stringify(ztoPalmEdgeOriginForBuild(process.env))
     },
     build: {
         target: 'es2020',

@@ -490,8 +490,8 @@ function listRefreshFixture(kind) {
         vm.runInContext(realDecl('SB_DEVICES_PATH') + '\nvar getServerNow = () => Date.now();\n' + slice(['sbApplyDeviceRead', 'sbActivityNow']), ctx);
     }
     if (src.includes('function sbApplyPalmRoute(')) {
-        // កុងតាក់ផ្លូវ ZTO Palm ៖ Supabase ក្នុងតេស្តនេះមិនមែនរបស់ App ➜ មិនអានផ្លូវ (keygen-supabase-admin-test វាស់ឥរិយាបថពិត)
-        vm.runInContext(realDecl('SB_PALM_EDGE_ORIGIN') + '\nvar sbApplyPalmRoute = () => {};\nvar sbPalmRouteSets = 0;', ctx);
+        // កុងតាក់ផ្លូវ ZTO Palm ៖ Refresh អាន admin_zto_palm_route ពី Supabase ដែលចូល (A712) · ការអនុវត្តលទ្ធផលវាស់ក្នុង keygen-supabase-admin-test
+        vm.runInContext('var sbApplyPalmRoute = () => {};\nvar sbPalmRouteSets = 0;', ctx);
     }
     vm.runInContext(slice(['seatLimitOf', 'seatMetaText', 'seatMetaOf', 'seatDevicesOf', 'refreshKeyList', 'sbAdminRows', 'sbAdminRefresh']), ctx);
     const start = () => {
@@ -764,8 +764,8 @@ async function run() {
             const list = listRefreshFixture(kind);
             const old = list.start();
             const fresh = list.start();
-            const reads = kind === 'key' ? 3 : (src.includes("'/rest/v1/rpc/zoe_now'") ? 5 : 4);
-            ok(kind + '៖ លក្ខខណ្ឌចាំបាច់ — មានសំណើអាន ' + reads + ' ក្នុង refresh នីមួយៗ (shop ៖ ហាង · គណនី · ឧបករណ៍ · ការស្តារ · ម៉ោង Postgres)',
+            const reads = kind === 'key' ? 3 : 4 + (src.includes("'/rest/v1/rpc/zoe_now'") ? 1 : 0) + (src.includes("'/rest/v1/rpc/admin_zto_palm_route'") ? 1 : 0);
+            ok(kind + '៖ លក្ខខណ្ឌចាំបាច់ — មានសំណើអាន ' + reads + ' ក្នុង refresh នីមួយៗ (shop ៖ ហាង · គណនី · ឧបករណ៍ · ការស្តារ · ម៉ោង Postgres · ផ្លូវ ZTO Palm)',
                 old.requests.length === reads && fresh.requests.length === reads);
             list.answer(fresh, true, false);
             await fresh.promise;

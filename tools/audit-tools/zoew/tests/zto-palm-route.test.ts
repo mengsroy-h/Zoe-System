@@ -3,7 +3,7 @@
  * App អានផ្លូវ (`GET ?zoe-route=1` ពី Function នៅ Singapore មុន រួច Netlify) ម្តងរាល់ ២ នាទី ដោយគ្មាន key ឬ credential ហើយផ្ញើតែសំណើ Palm (palm = 1 · status · login · refresh · sign)
  * ដែលទៅ Function ZoeW ពិត (`https://zoew.netlify.app`) ទៅ Edge · Cookie mode · Function ផ្សេង · origin ផ្សេង ➜ នៅ Netlify ជានិច្ច។
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NATIVE_QUERY_HEADER } from '../../../../ZoeW/src/platform/native';
@@ -67,7 +67,7 @@ afterEach(() => {
 
 describe('តម្លៃថេរ', () => {
     it('Edge origin · path · TTL ២ នាទី · គ្មាន key Supabase ណាមួយក្នុង App សម្រាប់អានផ្លូវ', async () => {
-        expect(ZTO_PALM_EDGE_ORIGIN).toBe('https://hxcvrugautxohvubwufk.supabase.co');
+        expect(ZTO_PALM_EDGE_ORIGIN).toBe('https://zoe-edge-test.supabase.co');
         expect(ZTO_PALM_EDGE_PATH).toBe('/functions/v1/zto-order-detail');
         const mod = await import('../../../../ZoeW/src/platform/zto-palm-route');
         expect(Object.keys(mod).filter((k) => /KEY|PUBLISHABLE|SECRET/.test(k) && k !== 'ZTO_PALM_ROUTE_STORE_KEY')).toEqual([]);
@@ -80,8 +80,10 @@ describe('A707 ៖ platform/native មិនទាញ services/network ចូល
     it('zto-palm-route.ts import តែ core/* · fetchWithTimeout មកតាម nativeFunctionRequest (គ្មានកូដរត់ពេល import)', () => {
         const src = readFileSync(join(__dirname, '../../../../ZoeW/src/platform/zto-palm-route.ts'), 'utf8');
         const imports = [...src.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-        expect(imports.every((p) => p.startsWith('../core/')), imports.join(',')).toBe(true);
+        expect(imports.every((p) => p.startsWith('../core/') || p === './zto-palm-edge-origin'), imports.join(',')).toBe(true);
         expect(src).not.toMatch(/import\(/);
+        const edgeOrigin = readFileSync(join(__dirname, '../../../../ZoeW/src/platform/zto-palm-edge-origin.ts'), 'utf8');
+        expect(edgeOrigin).not.toMatch(/\bimport\b/);
         const net = readFileSync(join(__dirname, '../../../../ZoeW/src/services/network.ts'), 'utf8');
         expect(net).toMatch(/nativeFunctionRequest\(url, opts, fetchWithTimeout\)/);
         expect(net).not.toMatch(/zto-palm-route/);
@@ -366,5 +368,88 @@ describe('A711 ៖ App ភ្ញាក់ពីគេង ឬអ៊ីនធឺ�
         }
         expect(calls).toHaveLength(0);
         expect(window.localStorage.getItem(ZTO_PALM_ROUTE_STORE_KEY)).toBeNull();
+    });
+});
+
+describe('A712 ៖ URL Supabase មកពី env `SUPABASE_URL` ពេល build (សំណើម្ចាស់ ៖ «ដាក់ ក្នុង env ងាយស្រួលថ្ងៃក្រោយចង់ប្តូរ projec supabase ថ្មី») · គ្មាន project ចងក្នុងកូដ', () => {
+    it.each([
+        ['https://abcdefghijklmnopqrst.supabase.co', 'https://abcdefghijklmnopqrst.supabase.co'],
+        ['  HTTPS://AbCdEfGhIjKlMnOpQrSt.supabase.co//  ', 'https://abcdefghijklmnopqrst.supabase.co'],
+        ['https://api.example.com', 'https://api.example.com'],
+        ['', ''],
+        [undefined, ''],
+        ['http://abcdefghijklmnopqrst.supabase.co', ''],
+        ['https://abcdefghijklmnopqrst.supabase.co/rest/v1', ''],
+        ['https://u:p@abcdefghijklmnopqrst.supabase.co', ''],
+        ['https://abcdefghijklmnopqrst.supabase.co:8443', ''],
+        ['https://abcdefghijklmnopqrst.supabase.co?x=1', ''],
+        ['https://abcdefghijklmnopqrst.supabase.co#x', ''],
+        ['https://localhost', ''],
+        ['https://bad host.supabase.co', '']
+    ])('env %j ➜ origin %j', async (raw, want) => {
+        const { ztoPalmEdgeOriginFromEnv } = await import('../../../../ZoeW/src/platform/zto-palm-edge-origin');
+        expect(ztoPalmEdgeOriginFromEnv(raw)).toBe(want);
+    });
+
+    it('build លើ Netlify ដែលខ្វះ ឬខុស SUPABASE_URL ➜ build ធ្លាក់ (មិនចេញ App ដែលបាត់ Singapore ស្ងាត់ៗ) · build ក្រៅ Netlify ➜ \'\' (Palm នៅ Netlify)', async () => {
+        const { ztoPalmEdgeOriginForBuild } = await import('../../../../ZoeW/src/platform/zto-palm-edge-origin');
+        expect(() => ztoPalmEdgeOriginForBuild({ NETLIFY: 'true' })).toThrow(/SUPABASE_URL/);
+        expect(() => ztoPalmEdgeOriginForBuild({ NETLIFY: 'true', SUPABASE_URL: 'http://x.supabase.co' })).toThrow(/SUPABASE_URL/);
+        expect(ztoPalmEdgeOriginForBuild({ NETLIFY: 'true', SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co/' })).toBe('https://abcdefghijklmnopqrst.supabase.co');
+        expect(ztoPalmEdgeOriginForBuild({})).toBe('');
+        expect(ztoPalmEdgeOriginForBuild({ SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' })).toBe('https://abcdefghijklmnopqrst.supabase.co');
+    });
+
+    it('vite.config ចាក់ __ZTO_PALM_EDGE_ORIGIN__ ពី ztoPalmEdgeOriginForBuild(process.env) · App អានតែពី define (មិនមែន localStorage · Config · URL)', () => {
+        const root = join(__dirname, '../../../../ZoeW');
+        const vite = readFileSync(join(root, 'vite.config.mts'), 'utf8');
+        expect(vite).toMatch(/__ZTO_PALM_EDGE_ORIGIN__: JSON\.stringify\(ztoPalmEdgeOriginForBuild\(process\.env\)\)/);
+        const src = readFileSync(join(root, 'src/platform/zto-palm-route.ts'), 'utf8');
+        expect(src).toMatch(/export const ZTO_PALM_EDGE_ORIGIN = ztoPalmEdgeOriginFromEnv\(typeof __ZTO_PALM_EDGE_ORIGIN__ === 'string' \? __ZTO_PALM_EDGE_ORIGIN__ : ''\);/);
+    });
+
+    it('harness ឬ bundler ដែលគ្មាន define __ZTO_PALM_EDGE_ORIGIN__ ➜ module ផ្ទុកបាន (គ្មាន ReferenceError) · origin ទទេ ➜ Palm នៅ Netlify', async () => {
+        const { build } = await import('esbuild');
+        const entry = join(__dirname, '../../../../ZoeW/src/platform/zto-palm-route.ts');
+        const out = await build({ entryPoints: [entry], bundle: true, format: 'cjs', platform: 'node', write: false, logLevel: 'silent' });
+        const mod: { exports: Record<string, unknown> } = { exports: {} };
+        const g = globalThis as Record<string, unknown>;
+        const had = Object.prototype.hasOwnProperty.call(g, '__ZTO_PALM_EDGE_ORIGIN__');
+        const saved = g.__ZTO_PALM_EDGE_ORIGIN__;
+        delete g.__ZTO_PALM_EDGE_ORIGIN__;
+        try {
+            new Function('module', 'exports', 'require', out.outputFiles[0].text)(mod, mod.exports, () => ({}));
+        } finally {
+            if (had) g.__ZTO_PALM_EDGE_ORIGIN__ = saved;
+        }
+        expect(mod.exports.ZTO_PALM_EDGE_ORIGIN).toBe('');
+        expect((mod.exports.ztoPalmEdgeTarget as (t: string) => string)('https://zoew.netlify.app/.netlify/functions/zto-order-detail?palm=1')).toBe('');
+    });
+
+    it('គ្មាន origin (build ក្រៅ Netlify ឬ APK គ្មាន SUPABASE_URL) ➜ មិនអានផ្លូវពី Singapore · ផ្លូវ edge ដែលចាំ ➜ Palm នៅ Netlify', async () => {
+        const { ztoPalmRouteSourcesFor, ztoPalmEdgeTargetFor } = await import('../../../../ZoeW/src/platform/zto-palm-route');
+        expect(ztoPalmRouteSourcesFor('')).toEqual([NETLIFY_ROUTE]);
+        expect(ztoPalmRouteSourcesFor(ZTO_PALM_EDGE_ORIGIN)).toEqual([EDGE_ROUTE, NETLIFY_ROUTE]);
+        setRoute('edge');
+        expect(ztoPalmEdgeTargetFor('', FN + '?palm=1&barcode=KH1')).toBe('');
+        expect(ztoPalmEdgeTargetFor(ZTO_PALM_EDGE_ORIGIN, FN + '?palm=1&barcode=KH1')).toBe(EDGE + '?palm=1&barcode=KH1');
+    });
+
+    it('⛔ គ្មាន URL project Supabase ពិតចងក្នុងកូដ ship ឬ Function (ZoeW · ZoeKeyGen · Netlify · Supabase Functions)', () => {
+        const repo = join(__dirname, '../../../..');
+        const files: string[] = [];
+        const walk = (dir: string) => {
+            for (const e of readdirSync(dir, { withFileTypes: true })) {
+                if (e.name === 'node_modules' || e.name.startsWith('dist') || e.name === 'android' || e.name.startsWith('.')) continue;
+                const full = join(dir, e.name);
+                if (e.isDirectory()) walk(full);
+                else if (/\.(m?[jt]sx?|cjs|html|json|toml)$/.test(e.name)) files.push(full);
+            }
+        };
+        ['ZoeW/src', 'ZoeW/netlify', 'ZoeW/public', 'ZoeKeyGen', 'supabase/functions'].forEach((d) => walk(join(repo, d)));
+        ['ZoeW/index.html', 'ZoeW/vite.config.mts', 'ZoeW/.env.android', 'ZoeW/netlify.toml'].forEach((f) => files.push(join(repo, f)));
+        expect(files.length).toBeGreaterThan(200);
+        const hits = files.filter((f) => /https?:\/\/[a-z0-9]{20}\.supabase\.co/i.test(readFileSync(f, 'utf8'))).map((f) => f.slice(repo.length + 1));
+        expect(hits).toEqual([]);
     });
 });

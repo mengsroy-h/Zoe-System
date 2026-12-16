@@ -1508,19 +1508,16 @@ async function behavior() {
         const palmText = () => String(el('sbPalmRouteText').textContent || '');
         const palmButtons = () => [el('sbPalmRouteEdgeBtn').disabled, el('sbPalmRouteNetlifyBtn').disabled];
         const palmRouteNow = async () => (await c.query('select route from private.zto_palm_route')).rows[0].route;
-        const realOrigin = C.SB_PALM_EDGE_ORIGIN;
-        ok('ថេរ ៖ App អានផ្លូវពី Supabase ពិតតែមួយ · probe ទាំងពីរ https · ?zoe-probe=1', realOrigin === 'https://hxcvrugautxohvubwufk.supabase.co'
-            && C.SB_PALM_PROBES.length === 2 && C.SB_PALM_PROBES.every((u) => /^https:\/\/[^/]+\/(\.netlify\/functions|functions\/v1)\/zto-order-detail\?zoe-probe=1$/.test(u)), C.SB_PALM_PROBES);
+        ok('A712 ៖ គ្មាន URL project Supabase ចងក្នុង ZoeKeyGen · probe Netlify https ?zoe-probe=1 · probe Singapore = Supabase ដែលចូល',
+            C.SB_PALM_EDGE_ORIGIN === undefined && !/[a-z0-9]{20}\.supabase\.co/i.test(src)
+            && /^https:\/\/[^/]+\/\.netlify\/functions\/zto-order-detail\?zoe-probe=1$/.test(C.SB_PALM_NETLIFY_PROBE)
+            && JSON.stringify(C.sbPalmProbeUrls(C.sbAdminSession)) === JSON.stringify([C.SB_PALM_NETLIFY_PROBE, C.sbAdminSession.url + '/functions/v1/zto-order-detail?zoe-probe=1']),
+            C.sbPalmProbeUrls(C.sbAdminSession));
         let pf0 = K.log.fetches.length;
         await C.sbAdminRefresh();
-        ok('Supabase ផ្សេង ➜ មិនអាន admin_zto_palm_route · ប៊ូតុងទាំងពីរបិទ · ប្រាប់ថាមិនមែន Supabase របស់ App',
-            !K.log.fetches.slice(pf0).some((f) => f.url.endsWith('/rpc/admin_zto_palm_route')) && palmButtons().every(Boolean) && /មិនមែនទេ/.test(palmText()), palmText());
+        ok('A712 ៖ Supabase ដែលចូល ➜ អាន admin_zto_palm_route ពី project នោះ (ផ្គូផ្គង project ការពារដោយ pin SUPABASE_URL ក្នុង SQL ➜ secrets-differ)',
+            K.log.fetches.slice(pf0).some((f) => f.url === C.sbAdminSession.url + '/rest/v1/rpc/admin_zto_palm_route'), K.log.fetches.slice(pf0).map((f) => f.url));
         a = K.log.alerts.length;
-        pf0 = K.log.fetches.length;
-        const confirms0 = K.log.confirms.length;
-        await C.sbSetPalmRoute('edge');
-        ok('Supabase ផ្សេង ➜ sbSetPalmRoute មិនសួរ · មិនហៅ RPC', K.log.fetches.length === pf0 && K.log.confirms.length === confirms0 && alertsSince(a).length === 0);
-        C.SB_PALM_EDGE_ORIGIN = C.sbAdminSession.url;
         C.SB_PALM_COPY_GAP_MS = 5;
         const probeLog = [];
         const probeSides = { netlify: 'a'.repeat(64), edge: 'a'.repeat(64) };
@@ -1529,7 +1526,7 @@ async function behavior() {
         const setStoreSecret = (secret) => c.query('select private.set_zto_palm_store_secret_hash($1)', [hashOf(secret)]);
         const sandboxFetch = C.fetch;
         C.fetch = async (url, init) => {
-            const side = String(url) === C.SB_PALM_PROBES[0] ? 'netlify' : String(url) === C.SB_PALM_PROBES[1] ? 'edge' : null;
+            const side = String(url) === C.SB_PALM_NETLIFY_PROBE ? 'netlify' : String(url) === C.sbAdminSession.url + C.SB_PALM_EDGE_PROBE_PATH ? 'edge' : null;
             if (!side) return sandboxFetch(url, init);
             probeLog.push({ side, at: K.log.fetches.length, init });
             const fp = probeSides[side];
@@ -1725,16 +1722,6 @@ async function behavior() {
         await C.sbAdminRefresh();
         const clerkPalm = await H.as(c, await H.sessionClaims(c, { role: 'authenticated', sub: clerkId }), 'select public.admin_set_zto_palm_route($1, $2)', ['edge', 'netlify']);
         ok('គណនីមិនមែន Admin ➜ ប្តូរផ្លូវមិនបាន (forbidden) · ផ្លូវនៅ netlify', clerkPalm.error?.message === 'forbidden' && await palmRouteNow() === 'netlify', clerkPalm);
-        C.SB_PALM_EDGE_ORIGIN = realOrigin;
-        probeLog.length = 0;
-        const confirmsOther = K.log.confirms.length;
-        pf0 = K.log.fetches.length;
-        await C.sbSetPalmRoute('edge');
-        ok('ស្ថានភាពផ្លូវនៅសល់ ទោះ Supabase ដែលចូលមិនមែនរបស់ App ➜ មិនសួរ · មិន probe · មិនហៅ RPC',
-            C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify' && K.log.confirms.length === confirmsOther && probeLog.length === 0
-            && K.log.fetches.length === pf0 && await palmRouteNow() === 'netlify');
-        C.renderSbPalmRoute(false);
-        ok('… ហើយប៊ូតុងទាំងពីរបិទ', palmButtons().every(Boolean) && /មិនមែនទេ/.test(palmText()), palmText());
         C.fetch = sandboxFetch;
         }
         ok('⛔ គ្មាន console.error ពីផ្លូវខាងលើ', K.log.errors.length === 0, K.log.errors);

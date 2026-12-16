@@ -1,8 +1,9 @@
 import { elapsedSince } from '../core/elapsed';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
+import { ztoPalmEdgeOriginFromEnv } from './zto-palm-edge-origin';
 
 export const ZTO_PALM_NETLIFY_ORIGIN = 'https://zoew.netlify.app';
-export const ZTO_PALM_EDGE_ORIGIN = 'https://hxcvrugautxohvubwufk.supabase.co';
+export const ZTO_PALM_EDGE_ORIGIN = ztoPalmEdgeOriginFromEnv(typeof __ZTO_PALM_EDGE_ORIGIN__ === 'string' ? __ZTO_PALM_EDGE_ORIGIN__ : '');
 export const ZTO_PALM_EDGE_PATH = '/functions/v1/zto-order-detail';
 export const ZTO_PALM_ROUTE_STORE_KEY = 'zoew_zto_palm_route_v1';
 export const ZTO_PALM_ROUTE_TTL_MS = 120000;
@@ -13,7 +14,12 @@ const PALM_FUNCTION_PATH = '/.netlify/functions/zto-order-detail';
 const PALM_VALUES = ['1', 'status', 'login', 'refresh', 'sign'];
 const ROUTES = ['netlify', 'edge'];
 
-const ROUTE_SOURCES = [ZTO_PALM_EDGE_ORIGIN + ZTO_PALM_EDGE_PATH + '?zoe-route=1', ZTO_PALM_NETLIFY_ORIGIN + PALM_FUNCTION_PATH + '?zoe-route=1'];
+export function ztoPalmRouteSourcesFor(edgeOrigin: string): string[] {
+    const netlify = ZTO_PALM_NETLIFY_ORIGIN + PALM_FUNCTION_PATH + '?zoe-route=1';
+    return edgeOrigin ? [edgeOrigin + ZTO_PALM_EDGE_PATH + '?zoe-route=1', netlify] : [netlify];
+}
+
+const ROUTE_SOURCES = ztoPalmRouteSourcesFor(ZTO_PALM_EDGE_ORIGIN);
 
 type RouteEntry = { route: string; at: number };
 type RouteFetcher = (url: string, options: any, ms: number, timeoutMsg: string, readBody: (res: Response) => any) => Promise<any>;
@@ -121,6 +127,11 @@ export function currentZtoPalmRoute(): string {
 }
 
 export function ztoPalmEdgeTarget(target: string): string {
+    return ztoPalmEdgeTargetFor(ZTO_PALM_EDGE_ORIGIN, target);
+}
+
+export function ztoPalmEdgeTargetFor(edgeOrigin: string, target: string): string {
+    if (!edgeOrigin) return '';
     let url: URL;
     try { url = new URL(String(target), window.location.href); } catch { return ''; }
     if (url.origin !== ZTO_PALM_NETLIFY_ORIGIN || url.username || url.password) return '';
@@ -128,5 +139,5 @@ export function ztoPalmEdgeTarget(target: string): string {
     const palm = url.searchParams.getAll('palm');
     if (palm.length !== 1 || PALM_VALUES.indexOf(palm[0]) === -1) return '';
     if (currentZtoPalmRoute() !== 'edge') return '';
-    return ZTO_PALM_EDGE_ORIGIN + ZTO_PALM_EDGE_PATH + url.search;
+    return edgeOrigin + ZTO_PALM_EDGE_PATH + url.search;
 }

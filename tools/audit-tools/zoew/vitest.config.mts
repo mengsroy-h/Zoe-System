@@ -12,7 +12,8 @@ export default defineConfig({
     define: {
         __APP_VERSION__: JSON.stringify('test'),
         __CACHE_VERSION__: JSON.stringify('test'),
-        __FCM_CONFIGURED__: JSON.stringify(true)
+        __FCM_CONFIGURED__: JSON.stringify(true),
+        __ZTO_PALM_EDGE_ORIGIN__: JSON.stringify('https://zoe-edge-test.supabase.co')
     },
     test: {
         environment: 'happy-dom',

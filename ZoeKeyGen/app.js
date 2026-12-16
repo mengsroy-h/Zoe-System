@@ -4727,11 +4727,12 @@ const SB_ADMIN_ERROR_TEXT = {
     'zto-palm-route:secrets-differ': 'Secret ZTO របស់ Netlify និង Singapore មិនដូចគ្នាទាំងស្រុងទេ — សូមដាក់ឲ្យដូចគ្នាសិន · ផ្លូវ ZTO Palm មិនប្តូរ!',
     'zto-palm-route:netlify-not-copied': 'Netlify មិនទាន់ចម្លង Login ZTO ពី Netlify Blobs ទៅឃ្លាំងរួមរួចទេ — សូមរង់ចាំ ២ នាទី ហើយសាកម្តងទៀត · App នៅ Netlify ដដែល!'
 };
-const SB_PALM_EDGE_ORIGIN = 'https://hxcvrugautxohvubwufk.supabase.co';
-const SB_PALM_PROBES = [
-    'https://zoew.netlify.app/.netlify/functions/zto-order-detail?zoe-probe=1',
-    SB_PALM_EDGE_ORIGIN + '/functions/v1/zto-order-detail?zoe-probe=1'
-];
+const SB_PALM_NETLIFY_PROBE = 'https://zoew.netlify.app/.netlify/functions/zto-order-detail?zoe-probe=1';
+const SB_PALM_EDGE_PROBE_PATH = '/functions/v1/zto-order-detail?zoe-probe=1';
+
+function sbPalmProbeUrls(session) {
+    return [SB_PALM_NETLIFY_PROBE, session.url + SB_PALM_EDGE_PROBE_PATH];
+}
 const SB_PALM_ROUTE_NAMES = { edge: 'Singapore (Supabase Edge)', netlify: 'Netlify (អាមេរិក)' };
 const SB_PALM_PROBE_TIMEOUT_MS = 20000;
 const SB_PALM_COPY_TRIES = 3;
@@ -5045,7 +5046,7 @@ async function sbAdminRefresh() {
             sbAdminList(session, SB_DEVICES_PATH).catch(() => null),
             sbAdminRequest(session, '/rest/v1/rpc/admin_restore_policies', 'POST', {}).catch(() => null),
             sbAdminRequest(session, '/rest/v1/rpc/zoe_now', 'POST', {}).catch(() => null),
-            session.url === SB_PALM_EDGE_ORIGIN ? sbAdminRequest(session, '/rest/v1/rpc/admin_zto_palm_route', 'POST', {}).catch(() => null) : null
+            sbAdminRequest(session, '/rest/v1/rpc/admin_zto_palm_route', 'POST', {}).catch(() => null)
         ]);
     } catch (e) {
         tenants = null;
@@ -5091,10 +5092,9 @@ function renderSbPalmRoute(busy) {
     const netlifyBtn = document.getElementById('sbPalmRouteNetlifyBtn');
     const session = sbAdminSession;
     const state = sbPalmRouteState;
-    const usable = !!session && session.url === SB_PALM_EDGE_ORIGIN && sbPalmRouteValid(state);
+    const usable = !!session && sbPalmRouteValid(state);
     let line = '';
     if (!session) line = '';
-    else if (session.url !== SB_PALM_EDGE_ORIGIN) line = 'App អានផ្លូវ ZTO Palm ពី ' + SB_PALM_EDGE_ORIGIN + ' តែប៉ុណ្ណោះ — Supabase ដែលចូលនេះមិនមែនទេ។';
     else if (!sbPalmRouteRead) line = 'កំពុងផ្ទុក...';
     else if (state && state.missing) line = SB_ADMIN_MISSING_RPC_TEXT;
     else if (!usable) line = 'អានផ្លូវ ZTO Palm មិនបាន — សូមចុច 🔄 Refresh!';
@@ -5126,7 +5126,7 @@ async function sbProbePalmSides(session) {
     for (let attempt = 0; attempt < SB_PALM_COPY_TRIES; attempt++) {
         if (attempt) await new Promise((resolve) => setTimeout(resolve, SB_PALM_COPY_GAP_MS));
         if (!sbAdminIsCurrent(session)) return false;
-        results = await Promise.all(SB_PALM_PROBES.map(sbPalmProbeOnce));
+        results = await Promise.all(sbPalmProbeUrls(session).map(sbPalmProbeOnce));
         if (!sbAdminIsCurrent(session)) return false;
         if (!results.some((body) => body && body.v === 1 && body.probed === true && body.copied === false)) break;
     }
@@ -5143,7 +5143,7 @@ async function sbProbePalmSides(session) {
 }
 
 async function sbProbePalmNetlify(session) {
-    const body = await sbPalmProbeOnce(SB_PALM_PROBES[0]);
+    const body = await sbPalmProbeOnce(SB_PALM_NETLIFY_PROBE);
     if (!sbAdminIsCurrent(session)) return false;
     if (body && body.v === 1 && body.probed === true) return true;
     alert('Netlify មិនទាន់ភ្ជាប់ឃ្លាំង ZTO Palm រួមទេ (' + (body && typeof body.reason === 'string' && /^[a-z]{1,24}$/.test(body.reason) ? body.reason : 'មិនឆ្លើយ')
@@ -5153,7 +5153,7 @@ async function sbProbePalmNetlify(session) {
 
 async function sbSetPalmRoute(route) {
     const session = sbAdminSession;
-    if (!session || session.url !== SB_PALM_EDGE_ORIGIN || (route !== 'edge' && route !== 'netlify')) return;
+    if (!session || (route !== 'edge' && route !== 'netlify')) return;
     if (!sbPalmRouteValid(sbPalmRouteState) || sbPalmRouteState.route === route) return;
     const expected = sbPalmRouteState.route;
     const question = route === 'edge'

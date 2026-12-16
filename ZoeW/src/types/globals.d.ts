@@ -55,6 +55,7 @@ declare global {
     const __APP_VERSION__: string;
     const __CACHE_VERSION__: string;
     const __FCM_CONFIGURED__: boolean;
+    const __ZTO_PALM_EDGE_ORIGIN__: string;
 }
 
 export {};

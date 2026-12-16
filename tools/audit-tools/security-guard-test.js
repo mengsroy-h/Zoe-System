@@ -234,13 +234,22 @@ console.log('\n== ខ. App ដែល ship (bundle client) ==');
     const vite = TEXT.get('ZoeW/vite.config.mts') || '';
     ok(/sourcemap:\s*false/.test(vite), 'vite.config ៖ `sourcemap: false` (bundle ផលិតកម្មគ្មាន .map)');
     ok(!/envPrefix\s*:/.test(vite) && !/loadEnv\s*\(/.test(vite), 'vite.config ៖ គ្មាន `envPrefix`/`loadEnv` (env ផ្សេងក្រៅ VITE_* មិនចូល bundle)');
-    const DEFINE_ALLOW = ['__APP_VERSION__', '__CACHE_VERSION__', '__FCM_CONFIGURED__', '__CORE_SHELL__', '__OPTIONAL_SHELL__', '__BACKEND_SHELL__'];
+    const DEFINE_ALLOW = ['__APP_VERSION__', '__CACHE_VERSION__', '__FCM_CONFIGURED__', '__CORE_SHELL__', '__OPTIONAL_SHELL__', '__BACKEND_SHELL__', '__ZTO_PALM_EDGE_ORIGIN__'];
     const defineKeys = [];
     const dre = /define:\s*\{([\s\S]*?)\}/g;
     let dm;
     while ((dm = dre.exec(vite)) !== null) { const kre = /(__[A-Z_]+__)\s*:/g; let km; while ((km = kre.exec(dm[1])) !== null) defineKeys.push(km[1]); }
     ok(defineKeys.length >= 3 && defineKeys.every((k) => DEFINE_ALLOW.indexOf(k) !== -1) && !/define:\s*\{[\s\S]*?process\.env\.(?!VITE_EXPOSE_GLOBALS)/.test(vite),
         'vite.config ៖ `define` តែក្នុងបញ្ជី ហើយមិនបញ្ចូល process.env ទៅក្នុង bundle', defineKeys.join(' · '));
+    // A712 ៖ origin ZTO Palm Singapore ពី env SUPABASE_URL ពេល build ➜ bundle ទទួលតែ origin https ដែលផ្ទៀងរួច (មិនមែន process.env ទាំងមូល · មិនមែន env ផ្សេង)
+    const edgeOriginSrc = TEXT.get('ZoeW/src/platform/zto-palm-edge-origin.ts') || '';
+    const edgeDefines = vite.match(/__ZTO_PALM_EDGE_ORIGIN__\s*:[^\n]*/g) || [];
+    const edgeEnvNames = [...edgeOriginSrc.matchAll(/\benv\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]);
+    ok(edgeDefines.length === 1 && edgeDefines[0].trim() === '__ZTO_PALM_EDGE_ORIGIN__: JSON.stringify(ztoPalmEdgeOriginForBuild(process.env))'
+        && edgeEnvNames.length >= 2 && edgeEnvNames.every((n) => n === 'SUPABASE_URL' || n === 'NETLIFY')
+        && /return EDGE_ORIGIN_RE\.test\(value\) \? value : '';/.test(edgeOriginSrc) && /const origin = ztoPalmEdgeOriginFromEnv\(env\.SUPABASE_URL\);/.test(edgeOriginSrc)
+        && /return origin;\n\}/.test(edgeOriginSrc) && !/process\.env/.test(edgeOriginSrc),
+        'vite.config ៖ `__ZTO_PALM_EDGE_ORIGIN__` = origin https ដែលផ្ទៀងពី SUPABASE_URL តែមួយ (zto-palm-edge-origin.ts អានតែ SUPABASE_URL · NETLIFY)', edgeDefines.join(' · ') + ' | ' + edgeEnvNames.join(','));
 }
 
 // ── គ. ទិន្នន័យអតិថិជន (PII) ──────────────────────────────────────────────────────

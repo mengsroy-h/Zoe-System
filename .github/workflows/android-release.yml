@@ -268,7 +268,10 @@ jobs:
 
       - name: Build web (--mode android) ➜ cap sync
         if: steps.keystore.outputs.ready == 'true'
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
         run: |
+          if [ -z "$SUPABASE_URL" ]; then echo "::warning::GitHub Variable SUPABASE_URL មិនទាន់មាន ➜ APK នេះ ZTO Palm នៅ Netlify ជានិច្ច (មិនទៅ Singapore)"; fi
           npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
           npm run android:check --prefix ZoeW
           npm run android:sync --prefix ZoeW

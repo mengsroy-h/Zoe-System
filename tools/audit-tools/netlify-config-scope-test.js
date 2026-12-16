@@ -357,9 +357,10 @@ EXPECTED.forEach((rel) => {
     ok(app + ' ៖ ⛔ `SECRETS_SCAN_OMIT_KEYS` លើកលែងតែ `SUPABASE_URL` (URL សាធារណៈ · មិនមែន secret)',
         omitKeys === undefined || omitKeys === 'SUPABASE_URL', omitKeys);
     const routeFile = app + '/src/platform/zto-palm-route.ts';
-    const edge = fs.existsSync(path.join(ROOT, routeFile)) ? (read(routeFile).match(/ZTO_PALM_EDGE_ORIGIN = '(https:\/\/[a-z0-9]+\.supabase\.co)'/) || [])[1] : undefined;
+    const edge = fs.existsSync(path.join(ROOT, routeFile)) && /ZTO_PALM_EDGE_ORIGIN = ztoPalmEdgeOriginFromEnv\(typeof __ZTO_PALM_EDGE_ORIGIN__ === 'string' \? __ZTO_PALM_EDGE_ORIGIN__ : ''\)/.test(read(routeFile));
+    if (app === 'ZoeW') ok('ZoeW ៖ ជាន់អប្បបរមា ៖ រក origin ZTO Palm ពី env ឃើញក្នុង `' + routeFile + '`', edge, routeFile);
     if (edge) {
-        ok(app + ' ៖ origin ZTO Palm Singapore ចងក្នុងកូដ (`' + edge + '`) ស្មើតម្លៃ env `SUPABASE_URL` ➜ Netlify ស្កេនឃើញ ហើយ build ធ្លាក់ ➜ ត្រូវ `SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL"` ក្នុង `[build.environment]`',
+        ok(app + ' ៖ bundle មាន origin ZTO Palm ពី env `SUPABASE_URL` (A712) ➜ Netlify ស្កេនឃើញតម្លៃ ហើយ build ធ្លាក់ ➜ ត្រូវ `SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL"` ក្នុង `[build.environment]`',
             omitKeys === 'SUPABASE_URL' && /\[build\.environment\][^\[]*SECRETS_SCAN_OMIT_KEYS/.test(src), omitKeys);
     }
 });

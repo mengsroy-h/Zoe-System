@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'zoekeygen-v172';
+const CACHE_VERSION = 'zoekeygen-v173';
 
 const CORE_SHELL = [
     './',

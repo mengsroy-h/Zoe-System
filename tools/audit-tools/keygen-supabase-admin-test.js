@@ -183,7 +183,7 @@ function staticSeams() {
         && Number(extendDays[1]) === 1 && Number(extendDays[2]) === C.SB_TENANT_DAYS_MAX, { app: C.SB_TENANT_DAYS_MAX, sql: extendDays && extendDays.slice(1) });
 
     const called = ['admin_create_tenant_v2', 'admin_update_tenant', 'admin_extend_tenant', 'admin_issue_invite', 'admin_issue_reset_code', 'admin_remove_member',
-        'admin_set_restore_policy', 'admin_restore_policies'];
+        'admin_set_restore_policy', 'admin_restore_policies', 'admin_set_zto_palm_route', 'admin_zto_palm_route'];
     const usedInApp = called.filter((fn) => src.indexOf("'" + fn + "'") !== -1 || src.indexOf('/rpc/' + fn + "'") !== -1);
     ok('⛔ លក្ខខណ្ឌចាំបាច់ ៖ ZoeKeyGen ហៅ RPC admin_* ទាំង ' + called.length, usedInApp.length === called.length, usedInApp);
     ok('ZoeKeyGen មិនហៅ admin_create_tenant ចាស់ទៀត (ហាងថ្មីតែងមាន policy ស្តារក្នុង transaction ដដែល)', src.indexOf("'admin_create_tenant'") === -1);
@@ -192,8 +192,8 @@ function staticSeams() {
     // ⛔ លើកលែងតែមួយ ៖ `*-collision` បោះតែក្រោយកូដ ~១០០ bit ប៉ះគ្នា ៥ ដងជាប់ (មិនកើតក្នុងការអនុវត្ត) ➜ សារទូទៅ «Supabase បដិសេធ (…)» គ្រប់គ្រាន់
     const COLLISION_RE = /^[a-z]+-collision$/;
     const raised = new Set();
-    for (const fn of reached) for (const m of sqlFunctionBody(fn).matchAll(/raise exception '([a-z-]+)'/g)) raised.add(m[1]);
-    for (const m of sqlFunctionBody('zoe_admin_restore_policy_write_v1').matchAll(/raise exception '([a-z-]+)'/g)) raised.add(m[1]);
+    for (const fn of reached) for (const m of sqlFunctionBody(fn).matchAll(/raise exception '([a-z:-]+)'/g)) raised.add(m[1]);
+    for (const m of sqlFunctionBody('zoe_admin_restore_policy_write_v1').matchAll(/raise exception '([a-z:-]+)'/g)) raised.add(m[1]);
     const texts = Object.keys(C.SB_ADMIN_ERROR_TEXT);
     const noText = [...raised].filter((code) => texts.indexOf(code) === -1 && !COLLISION_RE.test(code));
     ok('រាល់កូដដែល RPC admin_* បោះ មានអត្ថបទខ្មែរក្នុង SB_ADMIN_ERROR_TEXT (មិនរាយកូដឆៅដល់អ្នកលក់)', raised.size >= 8 && noText.length === 0,
@@ -1503,6 +1503,111 @@ async function behavior() {
         await c.query("insert into public.tenant_members(user_id,tenant_id,username,role) values($1,$2,'remove_duplicate','member')", [spare, removeTenant]);
         const duplicateRemove = await Promise.all([1, 2].map(() => C.sbAdminRpc(C.sbAdminSession, 'admin_remove_member', argsRemove('remove_duplicate'))));
         ok('ដកម្នាក់ពីរដងព្រមគ្នា ➜ មួយជោគជ័យ មួយ member-not-found', duplicateRemove.filter((r) => r.ok).length === 1 && duplicateRemove.filter((r) => r.body?.message === 'member-not-found').length === 1, duplicateRemove);
+        {
+        console.log('   · កុងតាក់ផ្លូវ ZTO Palm (Singapore ⇄ Netlify)');
+        const palmText = () => String(el('sbPalmRouteText').textContent || '');
+        const palmButtons = () => [el('sbPalmRouteEdgeBtn').disabled, el('sbPalmRouteNetlifyBtn').disabled];
+        const palmRouteNow = async () => (await c.query('select route from private.zto_palm_route')).rows[0].route;
+        const realOrigin = C.SB_PALM_EDGE_ORIGIN;
+        ok('ថេរ ៖ App អានផ្លូវពី Supabase ពិតតែមួយ · probe ទាំងពីរ https · ?zoe-probe=1', realOrigin === 'https://hxcvrugautxohvubwufk.supabase.co'
+            && C.SB_PALM_PROBES.length === 2 && C.SB_PALM_PROBES.every((u) => /^https:\/\/[^/]+\/(\.netlify\/functions|functions\/v1)\/zto-order-detail\?zoe-probe=1$/.test(u)), C.SB_PALM_PROBES);
+        let pf0 = K.log.fetches.length;
+        await C.sbAdminRefresh();
+        ok('Supabase ផ្សេង ➜ មិនអាន admin_zto_palm_route · ប៊ូតុងទាំងពីរបិទ · ប្រាប់ថាមិនមែន Supabase របស់ App',
+            !K.log.fetches.slice(pf0).some((f) => f.url.endsWith('/rpc/admin_zto_palm_route')) && palmButtons().every(Boolean) && /មិនមែនទេ/.test(palmText()), palmText());
+        a = K.log.alerts.length;
+        pf0 = K.log.fetches.length;
+        const confirms0 = K.log.confirms.length;
+        await C.sbSetPalmRoute('edge');
+        ok('Supabase ផ្សេង ➜ sbSetPalmRoute មិនសួរ · មិនហៅ RPC', K.log.fetches.length === pf0 && K.log.confirms.length === confirms0 && alertsSince(a).length === 0);
+        C.SB_PALM_EDGE_ORIGIN = C.sbAdminSession.url;
+        const probeLog = [];
+        const probeSides = { netlify: 'a'.repeat(64), edge: 'a'.repeat(64) };
+        let probeSecret = '';
+        const sandboxFetch = C.fetch;
+        C.fetch = (url, init) => {
+            const side = String(url) === C.SB_PALM_PROBES[0] ? 'netlify' : String(url) === C.SB_PALM_PROBES[1] ? 'edge' : null;
+            if (!side) return sandboxFetch(url, init);
+            probeLog.push({ side, at: K.log.fetches.length, init });
+            const write = probeSecret && probeSides[side]
+                ? c.query('select public.zto_palm_probe_v1($1,$2,$3)', [probeSecret, side, probeSides[side]])
+                : Promise.resolve();
+            return write.then(() => new Response('{"side":"' + side + '","probed":true}', { status: 200 }));
+        };
+        await C.sbAdminRefresh();
+        ok('Supabase របស់ App ➜ អានផ្លូវ · netlify · គ្មានឃ្លាំង ➜ ❌ · ប៊ូតុង Netlify បិទ (ផ្លូវបច្ចុប្បន្ន) · Singapore បើក',
+            C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify' && C.sbPalmRouteState.storeReady === false
+            && /^ឥឡូវ ៖ Netlify/.test(palmText()) && /ឃ្លាំងរួម ❌/.test(palmText()) && palmButtons()[0] === false && palmButtons()[1] === true, [C.sbPalmRouteState, palmText()]);
+        K.answers.confirm.push(false);
+        pf0 = K.log.fetches.length;
+        await C.sbSetPalmRoute('edge');
+        ok('បោះបង់ confirm ➜ គ្មាន probe · គ្មាន RPC · ផ្លូវនៅ netlify', probeLog.length === 0 && K.log.fetches.length === pf0 && await palmRouteNow() === 'netlify');
+        a = K.log.alerts.length;
+        await C.sbSetPalmRoute('edge');
+        ok('គ្មាន secret ឃ្លាំង ➜ probe ទាំងពីរមុន RPC · សារ store-missing ជាខ្មែរ · ផ្លូវនៅ netlify · ប៊ូតុងដោះ',
+            probeLog.length === 2 && alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['zto-palm-route:store-missing']
+            && await palmRouteNow() === 'netlify' && C.sbAdminBusy === false && palmButtons()[0] === false, { alerts: alertsSince(a), probes: probeLog.length });
+        probeSecret = 'zoe-palm-store-test-secret-' + 'x'.repeat(16);
+        await c.query('select private.set_zto_palm_store_secret($1)', [probeSecret]);
+        probeSides.edge = null;
+        probeLog.length = 0;
+        a = K.log.alerts.length;
+        await C.sbSetPalmRoute('edge');
+        ok('Singapore មិនទាន់ឆ្លើយ probe ➜ edge-not-ready · ផ្លូវនៅ netlify', alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['zto-palm-route:edge-not-ready']
+            && await palmRouteNow() === 'netlify', alertsSince(a));
+        probeSides.edge = 'b'.repeat(64);
+        a = K.log.alerts.length;
+        await C.sbSetPalmRoute('edge');
+        ok('Secret Netlify និង Singapore ខុសគ្នា ➜ secrets-differ · ផ្លូវនៅ netlify', alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['zto-palm-route:secrets-differ']
+            && await palmRouteNow() === 'netlify' && /Secret ដូចគ្នា ❌/.test(palmText()), [alertsSince(a), palmText()]);
+        await c.query('select private.set_zto_palm_store_secret($1)', [probeSecret]);
+        probeSides.edge = 'a'.repeat(64);
+        probeSides.netlify = null;
+        a = K.log.alerts.length;
+        await C.sbSetPalmRoute('edge');
+        ok('ប្តូរ secret ឃ្លាំង ➜ probe Netlify ចាស់មិនរាប់ · netlify-not-ready · ផ្លូវនៅ netlify', alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['zto-palm-route:netlify-not-ready']
+            && await palmRouteNow() === 'netlify', alertsSince(a));
+        probeSides.netlify = 'a'.repeat(64);
+        probeLog.length = 0;
+        a = K.log.alerts.length;
+        const toastsBefore = K.log.toasts.length;
+        const setHold = K.holdResponse('admin_set_zto_palm_route');
+        const setting = C.sbSetPalmRoute('edge');
+        await setHold.received.promise;
+        ok('កំពុងប្តូរ ➜ ប៊ូតុងទាំងពីរបិទ (ចុចស្ទួនមិនបាន)', palmButtons().every(Boolean) && C.sbAdminBusy === true);
+        const setCallAt = K.log.fetches.findLastIndex((f) => f.url.endsWith('/rpc/admin_set_zto_palm_route') && f.body && f.body.p_route === 'edge');
+        setHold.resolve();
+        await setting;
+        ok('ទាំងពីរត្រៀម · secret ដូចគ្នា ➜ probe ទាំងពីរមុន RPC · ផ្លូវ edge ក្នុង DB · toast · ប៊ូតុង Singapore បិទ Netlify បើក',
+            await palmRouteNow() === 'edge' && probeLog.length === 2 && probeLog.every((p) => p.at <= setCallAt && p.init.credentials === 'omit' && p.init.redirect === 'error')
+            && alertsSince(a).length === 0 && K.log.toasts.slice(toastsBefore).some((t) => /Singapore/.test(t))
+            && /^ឥឡូវ ៖ Singapore/.test(palmText()) && palmButtons()[0] === true && palmButtons()[1] === false, { probes: probeLog, setCallAt, alerts: alertsSince(a), text: palmText() });
+        const anonRoute = await fetch(fake.url + '/rest/v1/rpc/zto_palm_route_v1', { method: 'POST', headers: { apikey: PUB, 'Content-Type': 'application/json' }, body: '{}' });
+        const anonBody = await anonRoute.json().catch(() => null);
+        ok('App (anon) អានផ្លូវថ្មី edge បាន · គ្មាន secret ឬ fingerprint ក្នុងចម្លើយ', anonRoute.status === 200 && anonBody && anonBody.route === 'edge'
+            && !/[0-9a-f]{64}/.test(JSON.stringify(anonBody)) && JSON.stringify(anonBody).indexOf(probeSecret) === -1, anonBody);
+        probeSides.netlify = null;
+        probeSides.edge = null;
+        await c.query('select private.set_zto_palm_store_secret($1)', [probeSecret]);
+        probeLog.length = 0;
+        a = K.log.alerts.length;
+        await C.sbSetPalmRoute('netlify');
+        ok('ត្រឡប់ Netlify ➜ មិន probe · ជោគជ័យជានិច្ច ទោះ probe មិនត្រៀម', probeLog.length === 0 && alertsSince(a).length === 0 && await palmRouteNow() === 'netlify'
+            && /^ឥឡូវ ៖ Netlify/.test(palmText()), alertsSince(a));
+        const clerkPalm = await H.as(c, await H.sessionClaims(c, { role: 'authenticated', sub: clerkId }), 'select public.admin_set_zto_palm_route($1)', ['edge']);
+        ok('គណនីមិនមែន Admin ➜ ប្តូរផ្លូវមិនបាន (forbidden) · ផ្លូវនៅ netlify', clerkPalm.error?.message === 'forbidden' && await palmRouteNow() === 'netlify', clerkPalm);
+        C.SB_PALM_EDGE_ORIGIN = realOrigin;
+        probeLog.length = 0;
+        const confirmsOther = K.log.confirms.length;
+        pf0 = K.log.fetches.length;
+        await C.sbSetPalmRoute('edge');
+        ok('ស្ថានភាពផ្លូវនៅសល់ ទោះ Supabase ដែលចូលមិនមែនរបស់ App ➜ មិនសួរ · មិន probe · មិនហៅ RPC',
+            C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify' && K.log.confirms.length === confirmsOther && probeLog.length === 0
+            && K.log.fetches.length === pf0 && await palmRouteNow() === 'netlify');
+        C.renderSbPalmRoute(false);
+        ok('… ហើយប៊ូតុងទាំងពីរបិទ', palmButtons().every(Boolean) && /មិនមែនទេ/.test(palmText()), palmText());
+        C.fetch = sandboxFetch;
+        }
         ok('⛔ គ្មាន console.error ពីផ្លូវខាងលើ', K.log.errors.length === 0, K.log.errors);
     } catch (e) {
         ok('ការវាស់មិនគាំង', false, String(e && e.stack || e));

@@ -396,7 +396,8 @@ function cspProblems(app, toml, usedHosts) {
 
 // ⛔ CORS របស់ Function (Netlify · Supabase Edge) ៖ `Access-Control-Allow-Origin: *` តែក្នុងបញ្ជីដែលមានហេតុផល · `Allow-Credentials` ហាម
 const CORS_STAR_ALLOW = {
-    'ZoeW/netlify/lib/push-core.mjs': 'Push ៖ ផ្ទៀងផ្ទាត់ដោយ Activation Key / session token ក្នុង body (គ្មាន Cookie) ➜ origin ផ្សេងគ្មាន credential ដែល browser ភ្ជាប់ឲ្យដោយស្វ័យប្រវត្តិ'
+    'ZoeW/netlify/lib/push-core.mjs': 'Push ៖ ផ្ទៀងផ្ទាត់ដោយ Activation Key / session token ក្នុង body (គ្មាន Cookie) ➜ origin ផ្សេងគ្មាន credential ដែល browser ភ្ជាប់ឲ្យដោយស្វ័យប្រវត្តិ',
+    'ZoeW/netlify/functions/_shared/zto-palm-store.cjs': 'probeHeaders() តែ GET ?zoe-probe=1 ៖ ZoeKeyGen អានពី origin ផ្សេង · ចម្លើយគ្មាន secret ឬ fingerprint (តែ side · probed · reason) · គ្មាន Cookie ឬ credential'
 };
 function corsProblems(name, text) {
     const p = [];
@@ -544,7 +545,7 @@ function publicRules(rules) {
 
 // ── ឆ. Supabase ───────────────────────────────────────────────────────────────────
 console.log('\n== ឆ. Supabase (Edge Functions · migration) ==');
-const VERIFY_JWT_OFF_ALLOW = { register: 'ចុះឈ្មោះដោយលេខកូដអញ្ជើញ ១០០ bit (មិនទាន់មាន session)', 'reset-password': 'កំណត់ពាក្យសម្ងាត់ថ្មីដោយលេខកូដ ១០០ bit (មិនទាន់មាន session)' };
+const VERIFY_JWT_OFF_ALLOW = { register: 'ចុះឈ្មោះដោយលេខកូដអញ្ជើញ ១០០ bit (មិនទាន់មាន session)', 'reset-password': 'កំណត់ពាក្យសម្ងាត់ថ្មីដោយលេខកូដ ១០០ bit (មិនទាន់មាន session)', 'zto-order-detail': 'ZTO Palm ផ្ទៀងដោយ X-Zoe-Proxy-Key និង Id Token ក្នុង function ដូច Netlify (App Firebase គ្មាន session Supabase)' };
 {
     const config = TEXT.get('supabase/config.toml') || '';
     ok(config.length > 0, 'ជាន់អប្បបរមា ៖ អាន supabase/config.toml បាន');

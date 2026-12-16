@@ -209,3 +209,74 @@ it('SDK ពិតបាត់ context បដិសេធដោយគ្មាន
     expect((await isolated.createModernHandler(sdk)(event)).statusCode).toBe(503);
     expect(fetch).not.toHaveBeenCalled();
 });
+
+it('មាន ZTO_PALM_STORE_SECRET ៖ Login Palm តាម Netlify សរសេរ Login ទៅ Supabase (ឃ្លាំងរួមជាមួយ Singapore) មិនមែន Netlify Blobs', async () => {
+    const { createFakePalmStore, palmStoreEnv } = await import('./helpers/palm-store-fake');
+    const store = createFakePalmStore();
+    for (const [key, value] of Object.entries(palmStoreEnv())) vi.stubEnv(key, value);
+    const netlifyBlobs: string[] = [];
+    vi.stubEnv('NETLIFY_BLOBS_CONTEXT', Buffer.from(JSON.stringify({ edgeURL: 'https://cached.blobs.invalid', uncachedEdgeURL: 'https://strong.blobs.invalid',
+        token: 'synthetic-blob-token', siteID: 'test-site', deployID: 'test-deploy' })).toString('base64'));
+    const token = ['eyJhbGciOiJSUzI1NiJ9', Buffer.from(JSON.stringify({ sub: JSON.stringify({ accessToken: 'entry-sso' }) })).toString('base64url'), 'signature'].join('.');
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init: any) => {
+        const href = input instanceof Request ? input.url : String(input);
+        if (href.startsWith('https://palmstore.supabase.co/')) return store.fetch(href, init);
+        if (href.includes('.blobs.invalid')) { netlifyBlobs.push(href); return new Response(null, { status: 404 }); }
+        if (href.endsWith('/zto/system/v1/doLogin')) return Response.json({ status: true, result: { token, countryCode: 'KH', siteCode: '881859', siteName: 'Test branch' } });
+        throw new Error('unexpected fetch ' + href);
+    }));
+    const response = await call('POST', '?palm=login', { 'X-Zoe-Proxy-Key': KEY, 'Content-Type': 'application/json' },
+        JSON.stringify({ username: 'entry-user', password: 'test', deviceSn: 'zoew-modern-test' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, shared: true });
+    expect([...store.rows.keys()].some((key) => key.startsWith('palm-session/'))).toBe(true);
+    expect(netlifyBlobs.filter((href) => href.includes('palm-'))).toEqual([]);
+});
+
+it('ZTO_PALM_STORE_SECRET កំណត់ខុស ៖ មិនធ្លាក់ទៅ Netlify Blobs ហើយ Login នៅលើឧបករណ៍នេះតែប៉ុណ្ណោះ (shared false)', async () => {
+    vi.stubEnv('ZTO_PALM_STORE_SECRET', 'too-short');
+    const touched: string[] = [];
+    vi.stubEnv('NETLIFY_BLOBS_CONTEXT', Buffer.from(JSON.stringify({ edgeURL: 'https://cached.blobs.invalid', uncachedEdgeURL: 'https://strong.blobs.invalid',
+        token: 'synthetic-blob-token', siteID: 'test-site', deployID: 'test-deploy' })).toString('base64'));
+    const token = ['eyJhbGciOiJSUzI1NiJ9', Buffer.from(JSON.stringify({ sub: JSON.stringify({ accessToken: 'entry-sso' }) })).toString('base64url'), 'signature'].join('.');
+    vi.stubGlobal('fetch', vi.fn(async (input: any) => {
+        const href = input instanceof Request ? input.url : String(input);
+        touched.push(href);
+        if (href.endsWith('/zto/system/v1/doLogin')) return Response.json({ status: true, result: { token, countryCode: 'KH', siteCode: '881859', siteName: 'Test branch' } });
+        return new Response(null, { status: 404 });
+    }));
+    const response = await call('POST', '?palm=login', { 'X-Zoe-Proxy-Key': KEY, 'Content-Type': 'application/json' },
+        JSON.stringify({ username: 'entry-user', password: 'test', deviceSn: 'zoew-modern-test' }));
+    expect(touched.filter((href) => href.includes('blobs.invalid'))).toEqual([]);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, shared: false });
+});
+
+it('GET ?zoe-probe=1 ៖ Netlify រាយការណ៍ fingerprint secret ទៅឃ្លាំងរួម (ZoeKeyGen ប្រើមុនប្តូរទៅ Singapore) · មិនប៉ះ ZTO · មិនប៉ះ Netlify Blobs', async () => {
+    const { createFakePalmStore, palmStoreEnv } = await import('./helpers/palm-store-fake');
+    const req = createRequire(import.meta.url);
+    const ps = req('../../../../ZoeW/netlify/functions/_shared/zto-palm-store.cjs');
+    ps.resetProbesForTests();
+    const store = createFakePalmStore();
+    for (const [key, value] of Object.entries(palmStoreEnv({ ZTO_PALM_SIGN_KEY: 'k'.repeat(40) }))) vi.stubEnv(key, value);
+    const touched: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init: any) => {
+        const href = input instanceof Request ? input.url : String(input);
+        touched.push(href);
+        if (href.startsWith('https://palmstore.supabase.co/')) return store.fetch(href, init);
+        throw new Error('unexpected fetch ' + href);
+    }));
+    const response = await call('GET', '?zoe-probe=1', {});
+    expect(response.status).toBe(200);
+    expect(response.headers.get('access-control-allow-origin')).toBe('*');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({ v: 1, side: 'netlify', probed: true, reason: '' });
+    expect(touched).toEqual(['https://palmstore.supabase.co/rest/v1/rpc/zto_palm_probe_v1']);
+    expect(store.probes.get('netlify')).toBe(ps.palmConfigFingerprint((name: string) => process.env[name]));
+    const mixed = await call('GET', '?zoe-probe=1&palm=1', {});
+    expect(mixed.headers.get('access-control-allow-origin')).not.toBe('*');
+    const post = await call('POST', '?zoe-probe=1', { 'Content-Type': 'application/json' }, '{}');
+    expect(post.headers.get('access-control-allow-origin')).not.toBe('*');
+    expect(touched.length).toBe(1);
+    ps.resetProbesForTests();
+});

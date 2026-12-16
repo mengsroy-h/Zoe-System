@@ -1,3 +1,5 @@
+import { ztoPalmEdgeTarget } from './zto-palm-route';
+
 function bridge(): any {
     try {
         return (window as any).Capacitor || null;
@@ -60,6 +62,8 @@ export function nativeFunctionRequest(url: string, options: any): { url: string;
     const target = resolveNativeApiUrl(url);
     const unchanged = { url: target, options };
     try {
+        const edge = ztoPalmEdgeTarget(target);
+        if (edge) return queryToHeader(edge, options) || { url: edge, options };
         return moveQueryToHeader(target, options) || unchanged;
     } catch {
         return unchanged;
@@ -70,6 +74,10 @@ function moveQueryToHeader(target: string, options: any): { url: string; options
     if (!isNativeApp() || typeof target !== 'string') return null;
     const origin = nativeWebOrigin();
     if (!origin || !target.startsWith(origin + '/.netlify/functions/')) return null;
+    return queryToHeader(target, options);
+}
+
+function queryToHeader(target: string, options: any): { url: string; options: any } | null {
     const method = String((options && options.method) || 'GET').toUpperCase();
     if (method !== 'GET') return null;
     const headers = options && options.headers;

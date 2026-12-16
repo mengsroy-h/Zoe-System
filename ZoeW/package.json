@@ -1,7 +1,7 @@
 {
   "name": "zoew",
   "private": true,
-  "version": "2.50.275",
+  "version": "2.50.276",
   "description": "ZoeW — ប្រព័ន្ធគ្រប់គ្រងអីវ៉ាន់ (React + Vite)",
   "engines": {
     "node": "^22.17.0 || >=24.0.0"
@@ -31,6 +31,7 @@
     "native:check": "node ../tools/audit-tools/zoew/scripts/native-check.mjs && node ../tools/audit-tools/zoew/scripts/history-window-check.mjs",
     "theme:check": "node ../tools/audit-tools/zoew/scripts/theme-check.mjs",
     "rules:check": "node ../tools/audit-tools/zoew/scripts/cleanup-rules-check.mjs",
+    "zto:edge": "node ../tools/audit-tools/zoew/scripts/zto-edge-bundle.mjs",
     "money:core": "node ../tools/audit-tools/zoew/scripts/build-audit.mjs && node ../tools/audit-tools/money-reality-check.js --emit-core dist-audit/ZoeW/app.js ../tools/audit-tools/money-core.js",
     "postinstall": "node ../tools/audit-tools/zoew/prepare-dependencies.mjs",
     "pretypecheck": "node ../tools/audit-tools/zoew/prepare-dependencies.mjs",

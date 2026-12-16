@@ -489,6 +489,10 @@ function listRefreshFixture(kind) {
     if (src.includes('function sbApplyDeviceRead(')) {
         vm.runInContext(realDecl('SB_DEVICES_PATH') + '\nvar getServerNow = () => Date.now();\n' + slice(['sbApplyDeviceRead', 'sbActivityNow']), ctx);
     }
+    if (src.includes('function sbApplyPalmRoute(')) {
+        // កុងតាក់ផ្លូវ ZTO Palm ៖ Supabase ក្នុងតេស្តនេះមិនមែនរបស់ App ➜ មិនអានផ្លូវ (keygen-supabase-admin-test វាស់ឥរិយាបថពិត)
+        vm.runInContext(realDecl('SB_PALM_EDGE_ORIGIN') + '\nvar sbApplyPalmRoute = () => {};', ctx);
+    }
     vm.runInContext(slice(['seatLimitOf', 'seatMetaText', 'seatMetaOf', 'seatDevicesOf', 'refreshKeyList', 'sbAdminRows', 'sbAdminRefresh']), ctx);
     const start = () => {
         const promise = kind === 'key' ? ctx.refreshKeyList() : ctx.sbAdminRefresh();

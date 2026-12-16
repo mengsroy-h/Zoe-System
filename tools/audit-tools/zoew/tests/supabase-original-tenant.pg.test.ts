@@ -732,13 +732,19 @@ it('C04 minimum៖ schema និង receipt/quota/retention contract ដដែ�
     const isDailyDelta = (row: any) => row.schema === 'private' && deltaRelations.has(row.name);
     const isRegistration = (row: any) => row.schema === 'private' && registrationRelations.has(row.name);
     const isPerfIndex = (row: any) => row.schema === 'public' && row.kind === 'i' && perfIndexes.has(row.name);
+    const palmRelations = new Set(['zto_palm_blobs', 'zto_palm_blobs_pkey', 'zto_palm_probe', 'zto_palm_probe_pkey', 'zto_palm_route', 'zto_palm_route_pkey',
+        'zto_palm_store_secret', 'zto_palm_store_secret_pkey']);
+    const isPalmStore = (row: any) => row.schema === 'private' && palmRelations.has(row.name);
     const reviewedRuntime = projectReviewedBusinessAudit(projectReviewedAttestation(contractRuntime, 'force_rls'), 'force_rls');
-    const runtimeC04Relations = reviewedRuntime.relations.filter((row: any) => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row));
+    const runtimeC04Relations = reviewedRuntime.relations.filter((row: any) => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row) && !isPalmStore(row));
     expect(runtimeC04Relations).toEqual(contractAfter.relations);
     expect(contractRuntime.relations.filter(isDailyDelta).map((row: any) => row.name)).toEqual([...deltaRelations]);
     expect(contractRuntime.relations.filter(isPerfIndex).map((row: any) => row.name)).toEqual([...perfIndexes]);
     expect(contractRuntime.relations.filter(isRegistration).map((row: any) => row.schema + '.' + row.name + ':' + row.kind).sort())
         .toEqual(['private.registration_protocol:r', 'private.registration_protocol_pkey:i']);
+    const palmRows = contractRuntime.relations.filter(isPalmStore);
+    expect(palmRows.map((row: any) => row.name).sort()).toEqual([...palmRelations].sort());
+    expect(palmRows.filter((row: any) => row.kind === 'r').every((row: any) => row.rls === true && row.acl === '{postgres=arwdDxtm/postgres}')).toBe(true);
     expect(contractRuntime.receiptConstraints).toEqual(contractAfter.receiptConstraints);
     const housekeepingSelfMark = ["    prior_raw text := current_setting('zoe.raw_docs', true);\n", "    perform set_config('zoe.raw_docs', 'on', true);\n",
         "    perform set_config('zoe.raw_docs', coalesce(prior_raw, ''), true);\n"];

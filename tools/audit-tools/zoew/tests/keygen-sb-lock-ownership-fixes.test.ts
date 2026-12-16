@@ -20,7 +20,7 @@ for (const n of ast.body) {
 const fns = ['keygenIdleStamp', 'captureSensitiveSession', 'isSensitiveSessionCurrent', 'adminOwnerIsCurrent', 'adminOperationIsCurrent',
   'invalidateSensitiveSession', 'clearSecureKeySetup', 'clearSigningKey', 'lockKeygenSession', 'sbAdminLogin',
   'sbAdminLogout', 'sbAdminReset', 'sbAdminConfigProblem', 'sbAdminJwtRole',
-  'sbAdminRequest', 'setSbAdminBusy', 'sbInputValue'];
+  'sbAdminRequest', 'setSbAdminBusy', 'sbInputValue', ...['renderSbPalmRoute', 'sbPalmRouteValid', 'sbPalmMark'].filter(n => decl.has(n))];
 const vars = ['secureKeySetup', ...[...decl.keys()].filter(n => /^(sb[A-Z]|SB_)/.test(n) && !/^\s*(async )?function/.test(decl.get(n)))];
 const code = [...vars, ...fns].map(n => {assert(decl.has(n), n); return decl.get(n);}).join('\n');
 function deferred() {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};}

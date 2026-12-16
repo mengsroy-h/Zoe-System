@@ -1,0 +1,245 @@
+/**
+ * ZTO Palm ផ្លាស់ទៅ Supabase Edge Function នៅ Singapore (សំណើម្ចាស់គម្រោង ១៦ ធ្នូ ៖ «ក ផ្លាស់ Palm ទាំងអស់» · «ក ZoeKeyGen»)។
+ * App អានផ្លូវ (`zto_palm_route_v1`) ពី Supabase ម្តងរាល់ ២ នាទី ហើយផ្ញើតែសំណើ Palm (palm = 1 · status · login · refresh · sign)
+ * ដែលទៅ Function ZoeW ពិត (`https://zoew.netlify.app`) ទៅ Edge · Cookie mode · Function ផ្សេង · origin ផ្សេង ➜ នៅ Netlify ជានិច្ច។
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nativeFunctionRequest, NATIVE_QUERY_HEADER } from '../../../../ZoeW/src/platform/native';
+import {
+    currentZtoPalmRoute,
+    refreshZtoPalmRoute,
+    resetZtoPalmRouteForTests,
+    ztoPalmEdgeTarget,
+    ZTO_PALM_EDGE_ORIGIN,
+    ZTO_PALM_EDGE_PATH,
+    ZTO_PALM_NETLIFY_ORIGIN,
+    ZTO_PALM_ROUTE_PUBLISHABLE,
+    ZTO_PALM_ROUTE_RETRY_MS,
+    ZTO_PALM_ROUTE_STORE_KEY,
+    ZTO_PALM_ROUTE_TIMEOUT_MS,
+    ZTO_PALM_ROUTE_TTL_MS
+} from '../../../../ZoeW/src/platform/zto-palm-route';
+
+const FN = ZTO_PALM_NETLIFY_ORIGIN + '/.netlify/functions/zto-order-detail';
+const EDGE = ZTO_PALM_EDGE_ORIGIN + ZTO_PALM_EDGE_PATH;
+const RPC = ZTO_PALM_EDGE_ORIGIN + '/rest/v1/rpc/zto_palm_route_v1';
+
+function setRoute(route: string, at = Date.now()) {
+    window.localStorage.setItem(ZTO_PALM_ROUTE_STORE_KEY, JSON.stringify({ route, at }));
+}
+
+function routeFetch(reply: () => Promise<Response> | Response) {
+    const calls: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
+        calls.push({ url, init });
+        return reply();
+    }));
+    return calls;
+}
+
+const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+
+beforeEach(() => {
+    window.localStorage.clear();
+    resetZtoPalmRouteForTests();
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    delete (window as any).Capacitor;
+    window.localStorage.clear();
+    resetZtoPalmRouteForTests();
+});
+
+describe('តម្លៃថេរ', () => {
+    it('Edge origin · path · key សាធារណៈ (publishable ⛔ មិនមែន secret) · TTL ២ នាទី', () => {
+        expect(ZTO_PALM_EDGE_ORIGIN).toBe('https://hxcvrugautxohvubwufk.supabase.co');
+        expect(ZTO_PALM_EDGE_PATH).toBe('/functions/v1/zto-order-detail');
+        expect(ZTO_PALM_ROUTE_PUBLISHABLE).toMatch(/^sb_publishable_[A-Za-z0-9_-]+$/);
+        expect(ZTO_PALM_NETLIFY_ORIGIN).toBe('https://zoew.netlify.app');
+        expect([ZTO_PALM_ROUTE_TTL_MS, ZTO_PALM_ROUTE_TIMEOUT_MS, ZTO_PALM_ROUTE_RETRY_MS]).toEqual([120000, 5000, 15000]);
+    });
+});
+
+describe('ztoPalmEdgeTarget ៖ តែ Palm ទៅ Function ZoeW ពិត ពេលផ្លូវ = edge', () => {
+    beforeEach(() => { routeFetch(() => new Response('{}', { status: 500 })); });
+
+    it('គ្មានផ្លូវក្នុងឃ្លាំង ➜ Netlify (លំនាំដើម) · ផ្លូវ netlify ➜ Netlify', () => {
+        expect(ztoPalmEdgeTarget(FN + '?palm=1&barcode=KH1')).toBe('');
+        setRoute('netlify');
+        expect(ztoPalmEdgeTarget(FN + '?palm=1&barcode=KH1')).toBe('');
+    });
+
+    it.each([
+        '?palm=1&barcode=KH1', '?palm=1&list=1&from=2026-12-01&to=2026-12-16&page=2', '?palm=status', '?palm=login', '?palm=refresh', '?palm=sign', '?palm=1'
+    ])('ផ្លូវ edge ➜ %s ទៅ Edge ដោយ query ដដែល', (query) => {
+        setRoute('edge');
+        expect(ztoPalmEdgeTarget(FN + query)).toBe(EDGE + query);
+        expect(ztoPalmEdgeTarget(FN + '/' + query)).toBe(EDGE + query);
+        expect(ztoPalmEdgeTarget(FN + query + '#x')).toBe(EDGE + query);
+    });
+
+    it.each([
+        FN + '?barcode=KH1', FN + '?list=1', FN + '?status=1', FN + '?palm=0', FN + '?palm=delete', FN + '?zoe-probe=1', FN, FN + '?barcode=KH1&palm=1x',
+        ZTO_PALM_NETLIFY_ORIGIN + '/.netlify/functions/zto-restore-proof?palm=1', ZTO_PALM_NETLIFY_ORIGIN + '/.netlify/functions/zto-order-detailx?palm=1',
+        'https://deploy-preview-480--zoew.netlify.app/.netlify/functions/zto-order-detail?palm=1', 'http://zoew.netlify.app/.netlify/functions/zto-order-detail?palm=1',
+        'https://zoew.netlify.app.evil.example/.netlify/functions/zto-order-detail?palm=1', 'https://u:p@zoew.netlify.app/.netlify/functions/zto-order-detail?palm=1',
+        '/.netlify/functions/zto-order-detail?palm=1', 'https://evil.example/.netlify/functions/zto-order-detail?palm=1', 'not a url', ''
+    ])('ផ្លូវ edge តែ %s ➜ នៅ Netlify (Cookie mode · Function ផ្សេង · origin ផ្សេង)', (url) => {
+        setRoute('edge');
+        expect(ztoPalmEdgeTarget(url)).toBe('');
+    });
+
+    it('palm ជាន់គ្នា ➜ តម្លៃដំបូងសម្រេច (ដូច Edge `queryOf()`)', () => {
+        setRoute('edge');
+        expect(ztoPalmEdgeTarget(FN + '?palm=1&palm=delete')).toBe(EDGE + '?palm=1&palm=delete');
+        expect(ztoPalmEdgeTarget(FN + '?palm=delete&palm=1')).toBe('');
+    });
+});
+
+describe('nativeFunctionRequest ៖ ច្រកតែមួយរបស់ fetchWithTimeout', () => {
+    beforeEach(() => { routeFetch(() => new Response('{}', { status: 500 })); });
+
+    it('web ៖ GET Palm ➜ Edge · query ទៅ X-Zoe-Query (មិននៅក្នុង log URL) · header ដើមនៅដដែល', () => {
+        setRoute('edge');
+        const headers = { 'X-Zoe-Proxy-Key': 'k', 'X-Zoe-Palm-Token': 's' };
+        const out = nativeFunctionRequest(FN + '?palm=1&barcode=KH1', { method: 'GET', headers, credentials: 'same-origin' });
+        expect(out.url).toBe(EDGE);
+        expect(out.options.headers).toEqual({ ...headers, [NATIVE_QUERY_HEADER]: 'palm=1&barcode=KH1' });
+        expect(out.options.credentials).toBe('same-origin');
+        expect(headers).toEqual({ 'X-Zoe-Proxy-Key': 'k', 'X-Zoe-Palm-Token': 's' });
+    });
+
+    it('POST Sign · OPTIONS warmup ➜ Edge ដោយ query ក្នុង URL · body ដដែល', () => {
+        setRoute('edge');
+        const post = { method: 'POST', headers: { 'X-Zoe-Proxy-Key': 'k' }, body: '{"a":1}' };
+        expect(nativeFunctionRequest(FN + '?palm=sign', post)).toEqual({ url: EDGE + '?palm=sign', options: post });
+        const warm = { method: 'OPTIONS', cache: 'no-store' };
+        expect(nativeFunctionRequest(FN + '?palm=1', warm)).toEqual({ url: EDGE + '?palm=1', options: warm });
+    });
+
+    it('ផ្លូវ netlify ➜ web មិនប្តូរអ្វីទាំងអស់', () => {
+        setRoute('netlify');
+        const opts = { method: 'GET', headers: { 'X-Zoe-Proxy-Key': 'k' } };
+        expect(nativeFunctionRequest(FN + '?palm=1&barcode=KH1', opts)).toEqual({ url: FN + '?palm=1&barcode=KH1', options: opts });
+    });
+
+    it('APK ៖ ផ្លូវ relative ➜ origin Netlify ➜ Edge · Cookie mode នៅ Netlify ដោយ X-Zoe-Query ដូចមុន', () => {
+        vi.stubEnv('VITE_NATIVE_WEB_ORIGIN', 'https://zoew.netlify.app');
+        (window as any).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' };
+        setRoute('edge');
+        const opts = { method: 'GET', headers: { 'X-Zoe-Proxy-Key': 'k' } };
+        const palm = nativeFunctionRequest('/.netlify/functions/zto-order-detail?palm=1&barcode=KH1', opts);
+        expect(palm.url).toBe(EDGE);
+        expect(palm.options.headers[NATIVE_QUERY_HEADER]).toBe('palm=1&barcode=KH1');
+        const cookie = nativeFunctionRequest('/.netlify/functions/zto-order-detail?barcode=KH1', opts);
+        expect(cookie.url).toBe(FN);
+        expect(cookie.options.headers[NATIVE_QUERY_HEADER]).toBe('barcode=KH1');
+        setRoute('netlify');
+        expect(nativeFunctionRequest('/.netlify/functions/zto-order-detail?palm=1&barcode=KH1', opts).url).toBe(FN);
+    });
+});
+
+describe('អានផ្លូវពី Supabase', () => {
+    it('គ្មានឃ្លាំង ➜ សំណើនេះ Netlify · អានផ្លូវក្រោយខ្នង (POST · apikey សាធារណៈ · គ្មាន credential) ➜ សំណើបន្ទាប់ Edge', async () => {
+        const calls = routeFetch(() => Response.json({ v: 1, route: 'edge' }));
+        expect(currentZtoPalmRoute()).toBe('netlify');
+        await flush();
+        expect(calls).toHaveLength(1);
+        expect(calls[0].url).toBe(RPC);
+        expect(calls[0].init).toMatchObject({ method: 'POST', credentials: 'omit', cache: 'no-store', body: '{}' });
+        expect(calls[0].init.headers).toEqual({ apikey: ZTO_PALM_ROUTE_PUBLISHABLE, 'Content-Type': 'application/json' });
+        expect(JSON.stringify(calls[0].init)).not.toMatch(/sb_secret_|service_role|x-zoe/i);
+        expect(currentZtoPalmRoute()).toBe('edge');
+        expect(calls).toHaveLength(1);
+    });
+
+    it('ផ្លូវថ្មីក្នុង ២ នាទី ➜ មិនអានម្តងទៀត · ផុត ២ នាទី ➜ ប្រើផ្លូវចាស់សំណើនេះ ហើយអានថ្មី', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(10_000_000);
+        const calls = routeFetch(() => Response.json({ v: 1, route: 'netlify' }));
+        setRoute('edge');
+        vi.setSystemTime(10_000_000 + ZTO_PALM_ROUTE_TTL_MS - 1);
+        expect(currentZtoPalmRoute()).toBe('edge');
+        await flush();
+        expect(calls).toHaveLength(0);
+        vi.setSystemTime(10_000_000 + ZTO_PALM_ROUTE_TTL_MS);
+        expect(currentZtoPalmRoute()).toBe('edge');
+        await flush();
+        expect(calls).toHaveLength(1);
+        expect(currentZtoPalmRoute()).toBe('netlify');
+    });
+
+    it('នាឡិកាថយក្រោយ (at នៅអនាគត) ➜ ចាត់ថាចាស់ ហើយអានថ្មី', async () => {
+        const calls = routeFetch(() => Response.json({ v: 1, route: 'edge' }));
+        setRoute('netlify', Date.now() + 60_000);
+        expect(currentZtoPalmRoute()).toBe('netlify');
+        await flush();
+        expect(calls).toHaveLength(1);
+        expect(currentZtoPalmRoute()).toBe('edge');
+    });
+
+    it.each([
+        ['500', () => new Response('{}', { status: 500 })],
+        ['route ខុស', () => Response.json({ v: 1, route: 'cloudflare' })],
+        ['គ្មាន v', () => Response.json({ route: 'edge' })],
+        ['v ផ្សេង', () => Response.json({ v: 2, route: 'edge' })],
+        ['មិនមែន JSON', () => new Response('<html>', { status: 200 })],
+        ['បណ្តាញខូច', () => { throw new TypeError('Failed to fetch'); }]
+    ])('ចម្លើយ %s ➜ រក្សាផ្លូវចុងក្រោយ (⛔ មិនប្តូរដោយខ្លួនឯង) · រង់ចាំ ១៥ វិនាទីមុនអានម្តងទៀត', async (_name, reply) => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(20_000_000);
+        setRoute('edge', 20_000_000 - ZTO_PALM_ROUTE_TTL_MS - 1);
+        const calls = routeFetch(reply as any);
+        expect(await refreshZtoPalmRoute()).toBe('edge');
+        expect(currentZtoPalmRoute()).toBe('edge');
+        await flush();
+        expect(calls).toHaveLength(1);
+        vi.setSystemTime(20_000_000 + ZTO_PALM_ROUTE_RETRY_MS - 1);
+        expect(await refreshZtoPalmRoute()).toBe('edge');
+        expect(calls).toHaveLength(1);
+        vi.setSystemTime(20_000_000 + ZTO_PALM_ROUTE_RETRY_MS);
+        await refreshZtoPalmRoute();
+        expect(calls).toHaveLength(2);
+    });
+
+    it('ការអានព្រមគ្នា ➜ សំណើតែមួយ', async () => {
+        let release: (r: Response) => void = () => {};
+        const calls = routeFetch(() => new Promise<Response>((resolve) => { release = resolve; }));
+        const a = refreshZtoPalmRoute();
+        const b = refreshZtoPalmRoute();
+        currentZtoPalmRoute();
+        currentZtoPalmRoute();
+        await flush();
+        expect(calls).toHaveLength(1);
+        release(Response.json({ v: 1, route: 'edge' }));
+        expect(await a).toBe('edge');
+        expect(await b).toBe('edge');
+    });
+
+    it('Supabase មិនឆ្លើយ ➜ បោះបង់ក្នុង ៥ វិនាទី · abort · រក្សាផ្លូវចាស់', async () => {
+        vi.useFakeTimers();
+        setRoute('netlify', 0);
+        let signal: AbortSignal | undefined;
+        vi.stubGlobal('fetch', vi.fn((_url: string, init: any) => { signal = init.signal; return new Promise(() => {}); }));
+        const pending = refreshZtoPalmRoute();
+        await vi.advanceTimersByTimeAsync(ZTO_PALM_ROUTE_TIMEOUT_MS - 1);
+        expect(signal?.aborted).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(await pending).toBe('netlify');
+        expect(signal?.aborted).toBe(true);
+    });
+
+    it('ឃ្លាំងខូច (JSON ខុស · route ខុស · at មិនមែនលេខ) ➜ Netlify ហើយអានថ្មី', async () => {
+        const calls = routeFetch(() => Response.json({ v: 1, route: 'netlify' }));
+        for (const raw of ['{', JSON.stringify({ route: 'evil', at: Date.now() }), JSON.stringify({ route: 'edge', at: 'x' }), JSON.stringify(null)]) {
+            window.localStorage.setItem(ZTO_PALM_ROUTE_STORE_KEY, raw);
+            resetZtoPalmRouteForTests();
+            expect(ztoPalmEdgeTarget(FN + '?palm=1&barcode=KH1')).toBe('');
+            await flush();
+        }
+        expect(calls.length).toBe(4);
+    });
+});

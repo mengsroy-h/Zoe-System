@@ -14,7 +14,7 @@ let routed = null;
 
 export default withLambda(async (event, context) => {
     if (event && event.httpMethod === 'GET' && palmStore.isProbeQuery(event.queryStringParameters)) {
-        const result = await palmStore.probePalmStore(palmStore.palmStoreConfig(env, 'netlify'), 'netlify');
+        const result = await palmStore.probePalmStore(palmStore.palmStoreConfig(env, 'netlify'), 'netlify', { blobs });
         return { statusCode: 200, headers: palmStore.probeHeaders(), body: JSON.stringify(result) };
     }
     if (event && event.httpMethod === 'GET' && palmStore.isRouteQuery(event.queryStringParameters)) {

@@ -11,8 +11,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SERVICE_KEY, createFakePalmStore, palmStoreEnv } from './helpers/palm-store-fake';
-import { BUNDLE, CODE, EDGE_URL, KEY, WEB, count, dispatch, edgeServer, loadBundle, login, netlifyBlobKeys, ps, reserve, scans, send, servers,
-    setupWorld, signInput, teardownWorld, zto, accounts, fixture, supabaseToken, netlifyServer, core, probeBoth } from './helpers/palm-cross-route';
+import { memoryBlobs, BUNDLE, CODE, EDGE_URL, KEY, WEB, count, dispatch, edgeServer, loadBundle, login, netlifyBlobKeys, ps, reserve, scans, send, servers,
+    setupWorld, signInput, teardownWorld, zto, accounts, fixture, supabaseToken, netlifyServer, core, probeBoth, ageNetlifyBlobs } from './helpers/palm-cross-route';
 
 const require = createRequire(import.meta.url);
 let bundle: any;
@@ -107,7 +107,7 @@ describe('ច្រក HTTP របស់ Singapore', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('ឃ្លាំងមិនទាន់កំណត់ ៖ 503 ZTO_PALM_STORE_UNCONFIGURED មិនហៅ ZTO', async () => {
+    it('ឃ្លាំងមិនទាន់កំណត់ ៖ Sign 503 ZTO_PALM_SIGN_STORE_UNAVAILABLE មិនហៅ ZTO', async () => {
         const { sessionToken } = await login('edge');
         const input = await dispatch('edge', sessionToken);
         const { body } = await reserve('edge', sessionToken, input);
@@ -122,7 +122,9 @@ describe('ច្រក HTTP របស់ Singapore', () => {
             const handler = edgeServer();
             const signed = await handler(new Request(EDGE_URL + '?palm=sign', { method: 'POST', headers: { 'X-Zoe-Proxy-Key': KEY, 'X-Zoe-Palm-Token': sessionToken, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
             expect(signed.status, name + '=' + value).toBe(503);
-            expect((await signed.json()).success).not.toBe(true);
+            const signedBody = await signed.json();
+            expect(signedBody.success).not.toBe(true);
+            expect(signedBody.code, name + '=' + value).toBe('ZTO_PALM_SIGN_STORE_UNAVAILABLE');
             const wrongKey = await handler(new Request(EDGE_URL + '?palm=status', { headers: { 'X-Zoe-Proxy-Key': 'wrong' } }));
             expect(wrongKey.status, 'សោ proxy ពិនិត្យមុនឃ្លាំង ' + name).toBe(401);
             vi.stubEnv(name, good);
@@ -201,23 +203,23 @@ describe('សោការពារ probe ៖ Singapore និង Netlify រា�
         };
         ps.resetProbesForTests();
         vi.setSystemTime(new Date('2026-12-16T10:00:00Z'));
-        expect(await probeEdge(edgeServer())).toEqual({ v: 1, side: 'edge', probed: true, reason: '' });
-        expect(await ps.probePalmStore(ps.palmStoreConfig(process.env, 'netlify'), 'netlify', { fetch: store.fetch }))
-            .toEqual({ v: 1, side: 'netlify', probed: true, reason: '' });
+        expect(await probeEdge(edgeServer())).toEqual({ v: 1, side: 'edge', probed: true, copied: true, reason: '' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(process.env, 'netlify'), 'netlify', { fetch: store.fetch, blobs: memoryBlobs() }))
+            .toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
         expect(store.calls.filter((c) => c.body.rpc === 'zto_palm_probe_v1' || c.url.endsWith('zto_palm_probe_v1')).map((c) => c.kind)).toEqual(['rest', 'function']);
         expect(store.probes.get('edge')).toMatch(/^[0-9a-f]{64}$/);
         expect(store.probes.get('edge')).toBe(store.probes.get('netlify'));
         expect(zto.calls).toEqual([]);
         vi.setSystemTime(new Date('2026-12-16T10:00:11Z'));
         const drifted = bundle.createEdgeHandler({ env: (n: string) => n === 'ZTO_PALM_SIGN_KEY' ? 'another-sign-key' : process.env[n], storeFetch: store.fetch });
-        expect(await probeEdge(drifted)).toEqual({ v: 1, side: 'edge', probed: true, reason: '' });
+        expect(await probeEdge(drifted)).toEqual({ v: 1, side: 'edge', probed: true, copied: true, reason: '' });
         expect(store.probes.get('edge')).not.toBe(store.probes.get('netlify'));
         vi.setSystemTime(new Date('2026-12-16T10:00:22Z'));
         vi.stubEnv('ZTO_PALM_STORE_SECRET', '');
-        expect(await probeEdge(edgeServer())).toEqual({ v: 1, side: 'edge', probed: false, reason: 'disabled' });
+        expect(await probeEdge(edgeServer())).toEqual({ v: 1, side: 'edge', probed: false, copied: false, reason: 'disabled' });
         vi.stubEnv('ZTO_PALM_STORE_SECRET', palmStoreEnv().ZTO_PALM_STORE_SECRET);
         vi.stubEnv('ZOE_SECRET_KEY', '');
-        expect(await probeEdge(edgeServer())).toEqual({ v: 1, side: 'edge', probed: false, reason: 'unconfigured' });
+        expect(await probeEdge(edgeServer())).toEqual({ v: 1, side: 'edge', probed: false, copied: false, reason: 'unconfigured' });
         for (const q of ['zoe-probe=1&palm=1', 'zoe-probe=2']) {
             const res = await edgeServer()(new Request(EDGE_URL + '?' + q, { method: 'GET' }));
             expect(res.headers.get('access-control-allow-origin')).not.toBe('*');
@@ -486,11 +488,17 @@ describe('race ពេលដាក់ ZTO_PALM_STORE_SECRET លើ Netlify ជា
         return { input, body, sessionToken };
     }
 
-    it('05 ផ្ញើរួចតែចម្លើយបាត់ ➜ ដាក់សោឃ្លាំងលើ Netlify ➜ Netlify ចម្លង session/journal ពី Netlify Blobs (onlyIfNew) ➜ សាកម្តងទៀតដោយ reservation ចាស់ ៖ ផ្ទៀង track មិនផ្ញើ 05/រូបម្តងទៀត · Singapore ឃើញ journal ដដែល', async () => {
+    it('05 ផ្ញើរួចតែចម្លើយបាត់ ➜ ដាក់សោឃ្លាំងលើ Netlify ➜ ក្នុង ២ នាទីដំបូង journal ក្នុង Blobs មិនចម្លង (503 គ្មាន 05) ➜ ក្រោយ ២ នាទី Netlify ចម្លង session/journal (onlyIfNew) ➜ សាកម្តងទៀតដោយ reservation ចាស់ ៖ ផ្ទៀង track មិនផ្ញើ 05/រូបម្តងទៀត · Singapore ឃើញ journal ដដែល', async () => {
         const { body, sessionToken } = await signOnPlainNetlify(true);
         const before = scans();
         const pics = count('saveBillPic');
         const status = { ...body, stage: 'receipt-status', photo: undefined, signMan: undefined };
+        const early = await send('netlify', 'palm=sign', status, sessionToken);
+        expect(early.status).toBe(503);
+        expect(early.body.code).toBe('ZTO_PALM_SIGN_STORE_UNAVAILABLE');
+        expect([...store.rows.keys()].some((k) => k.startsWith('palm-sign-v1/'))).toBe(false);
+        expect(scans()).toBe(before);
+        ageNetlifyBlobs(120_001);
         const retry = await send('netlify', 'palm=sign', status, sessionToken);
         expect(retry.body).toMatchObject({ success: true, ztoClosed: true });
         expect([...store.rows.keys()].some((k) => k.startsWith('palm-sign-v1/'))).toBe(true);
@@ -504,6 +512,7 @@ describe('race ពេលដាក់ ZTO_PALM_STORE_SECRET លើ Netlify ជា
 
     it('កក់រួចតែមិនទាន់ផ្ញើ ➜ ដាក់សោឃ្លាំងលើ Netlify ➜ Netlify ចម្លង journal ហើយ reservation ចាស់ផ្ញើ 05 តែម្តង · ឧបករណ៍ទីពីរលើ Singapore ឃើញថាបិទហើយ', async () => {
         const { body, sessionToken } = await signOnPlainNetlify(false);
+        ageNetlifyBlobs(120_001);
         const before = scans();
         const pics = count('saveBillPic');
         const out = await send('netlify', 'palm=sign', body, sessionToken);
@@ -535,6 +544,24 @@ describe('race ពេលដាក់ ZTO_PALM_STORE_SECRET លើ Netlify ជា
         }
         expect(scans()).toBe(before);
         expect(count('saveBillPic')).toBe(pics);
+    });
+
+    it('probe Netlify ចម្លង Login · សាខា · journal ទាំងអស់ពី Blobs មុនប្តូរ ➜ ផ្លូវ Singapore មិនបាច់ Login ឡើងវិញ (ទូរស័ព្ទមិនបានបើកក្នុងចន្លោះ) · journal ដដែល (05 តែម្តង)', async () => {
+        const { body, sessionToken } = await signOnPlainNetlify(true);
+        const early = await probeBoth();
+        expect(early.netlify).toMatchObject({ probed: true, copied: false, reason: 'copying' });
+        expect(() => store.setRoute('edge')).toThrow('fake: netlify not copied');
+        ageNetlifyBlobs(120_001);
+        const probes = await probeBoth();
+        expect(probes.netlify).toMatchObject({ probed: true, copied: true });
+        for (const prefix of ['palm-session/', 'palm-sites/', 'palm-sign-v1/']) expect([...store.rows.keys()].some((k) => k.startsWith(prefix)), prefix).toBe(true);
+        store.setRoute('edge');
+        const before = scans();
+        expect((await send('edge', 'palm=status', undefined, '')).body).toMatchObject({ success: true });
+        const status = { ...body, stage: 'receipt-status', photo: undefined, signMan: undefined };
+        expect((await send('edge', 'palm=sign', status, sessionToken)).body).toMatchObject({ success: true, ztoClosed: true });
+        expect(scans()).toBe(before);
+        expect(zto.logins).toBe(1);
     });
 
     it('ឧបករណ៍ពីរអាន key ដដែលព្រមគ្នាពេលចម្លង ៖ onlyIfNew មិនសរសេរជាន់ · ទាំងពីរបានតម្លៃដូចគ្នា', async () => {
@@ -637,10 +664,41 @@ describe('pin និងកុងតាក់ ៖ ឃ្លាំងបដិស�
     });
 });
 
+describe('ឃ្លាំងអានមិនបាន ៖ មិនប្រាប់ថា Login ZTO បាត់ (A706)', () => {
+    it.each(['netlify', 'edge'] as const)('%s ៖ អាន Login រួម ឬបញ្ជីសាខាមិនបាន (memory ទទេ) ➜ 503 ZTO_PALM_STORE_UNAVAILABLE retryable មិនមែន 401 palm:no-session · Login ពិតបាត់ ➜ 401 ដដែល', async (route) => {
+        await login('edge');
+        for (const prefix of ['palm-session/', 'palm-sites/']) {
+            core.resetCachesForTests();
+            await loadBundle(true);
+            servers.netlify = netlifyServer();
+            servers.edge = edgeServer();
+            store.setFault((c) => (c.body?.args?.p_key ?? c.body?.p_key ?? '').startsWith(prefix) ? new Response('{}', { status: 500 }) : null);
+            store.setRestFault((c) => String(c.body?.p_key ?? '').startsWith(prefix) ? new Response('{}', { status: 500 }) : null);
+            const before = zto.calls.length;
+            const out = await send(route, 'palm=1&barcode=' + CODE, undefined, '');
+            expect(out.status, prefix).toBe(503);
+            expect(out.body, prefix).toMatchObject({ code: 'ZTO_PALM_STORE_UNAVAILABLE', provider: 'zto-palm', reason: 'palm:store', retryable: true });
+            const sign = await send(route, 'palm=sign', { ...signInput(), stage: 'receipt-status', reservationProtocol: 'original-reservation-v1' }, '');
+            expect(sign.status, prefix).toBe(503);
+            expect(zto.calls.length).toBe(before);
+            store.setFault(null);
+            store.setRestFault(null);
+        }
+        for (const key of [...store.rows.keys()].filter((k) => k.startsWith('palm-session/'))) store.rows.delete(key);
+        core.resetCachesForTests();
+        await loadBundle(true);
+        servers.netlify = netlifyServer();
+        servers.edge = edgeServer();
+        expect((await send(route, 'palm=1&barcode=' + CODE, undefined, '')).body).toMatchObject({ code: 'ZTO_AUTH_EXPIRED', reason: 'palm:no-session' });
+    });
+});
+
 describe('សំណួរពិសេស និង query ជាន់គ្នា ៖ Netlify និង Singapore ឆ្លើយដូចគ្នា', () => {
     it('GET ?zoe-route=1 លើ Singapore ៖ ប្រាប់កុងតាក់ពី Supabase · CORS * · no-store · មិនត្រូវការ key · មិនប៉ះ ZTO · លាយ palm ➜ មិនមែនសំណួរផ្លូវ', async () => {
         for (const want of ['edge', 'netlify', 'edge'] as const) {
             store.setRoute(want);
+            await loadBundle(true);
+            servers.edge = edgeServer();
             const out = await send('edge', 'zoe-route=1', undefined, '', { 'x-zoe-proxy-key': '' });
             expect(out.status, want).toBe(200);
             expect(out.body).toEqual({ v: 1, route: want, reason: '' });
@@ -656,21 +714,38 @@ describe('សំណួរពិសេស និង query ជាន់គ្ន�
         expect(zto.calls).toEqual([]);
     });
 
-    it.each([
-        ['palm=delete&palm=status', true], ['palm=status&palm=status', true], ['palm=status&palm=delete', false], ['palm=sign&palm=delete', false]
-    ])('%s ៖ Netlify និង Singapore យក palm ចុងក្រោយដូចគ្នា (Netlify ពិតក៏ដាក់ query ចុងក្រោយ) · palm មិនស្គាល់ ➜ បដិសេធទាំងពីរ · គ្មាន ZTO', async (query, valid) => {
+    it.each(['palm=delete&palm=status', 'palm=status&palm=status', 'palm=status&palm=delete', 'palm=sign&palm=delete', 'palm=status&barcode=KH1&barcode=KH2'])(
+        'Singapore បដិសេធ query ដែលមាន key ជាន់ %s (App ផ្ញើ palm ជាន់ទៅ Netlify) ➜ 404 · គ្មាន ZTO · គ្មានឃ្លាំង', async (query) => {
         const session = (await login('netlify')).sessionToken;
         const before = zto.calls.length;
-        const onNetlify = await send('netlify', query, undefined, session);
-        const onEdge = await send('edge', query, undefined, session);
-        if (valid) {
-            expect(onEdge.status).toBe(onNetlify.status);
-            expect(onEdge.body).toMatchObject({ success: onNetlify.body.success });
-        } else {
-            expect(onNetlify.body?.success).not.toBe(true);
-            expect(onEdge.status).toBe(404);
-            expect(onEdge.body).toEqual({ code: 'ZTO_EDGE_PALM_ONLY' });
-            expect(zto.calls.length).toBe(before);
+        store.calls.length = 0;
+        store.restCalls.length = 0;
+        for (const method of ['GET', 'OPTIONS']) {
+            const res = await servers.edge(new Request(EDGE_URL + '?' + query, { method, headers: { 'x-zoe-proxy-key': KEY, 'x-zoe-palm-token': session, origin: WEB } }));
+            expect(res.status, method).toBe(404);
+            expect(await res.json()).toEqual({ code: 'ZTO_EDGE_PALM_ONLY' });
         }
+        const preflight = await servers.edge(new Request(EDGE_URL + '?' + query, { method: 'OPTIONS', headers: { origin: WEB, 'access-control-request-method': 'GET', 'access-control-request-headers': 'x-zoe-query, x-zoe-proxy-key' } }));
+        expect(preflight.status, 'preflight X-Zoe-Query').toBe(404);
+        expect(zto.calls.length).toBe(before);
+        expect(store.restCalls).toHaveLength(0);
+    });
+
+    it.each(['palm=diag&palm=1&diag=1', 'palm=x&palm=1&barcode=KH1', 'palm=1&barcode=KH1&barcode=KH2', 'palm=1&palm=1'])(
+        'X-Zoe-Query មាន key ជាន់ %s ➜ Singapore 404 មិនដល់ Cookie mode ឬ diag (Edge និង core មិនអាន key ជាន់ខុសគ្នា)', async (header) => {
+        vi.stubEnv('ZTO_COOKIE', 'cookie=1');
+        servers.edge = edgeServer();
+        vi.mocked(fetch).mockClear();
+        const res = await servers.edge(new Request(EDGE_URL, { method: 'GET', headers: { 'x-zoe-proxy-key': KEY, 'x-zoe-query': header, origin: WEB } }));
+        expect(res.status).toBe(404);
+        expect(await res.json()).toEqual({ code: 'ZTO_EDGE_PALM_ONLY' });
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('X-Zoe-Query តែមួយ ៖ Edge ផ្តល់ query ដែលខ្លួនអានទៅ core ហើយដក header ចេញ (core មិនអានម្តងទៀត)', async () => {
+        const session = (await login('edge')).sessionToken;
+        const res = await servers.edge(new Request(EDGE_URL, { method: 'GET', headers: { 'x-zoe-proxy-key': KEY, 'x-zoe-query': 'palm=status', 'x-zoe-palm-token': session, origin: WEB } }));
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({ success: true });
     });
 });

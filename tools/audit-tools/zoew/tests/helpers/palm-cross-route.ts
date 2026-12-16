@@ -27,12 +27,14 @@ export const zto = { dead: new Set<string>(), issued: [] as string[], used: [] a
 let bundle: any;
 let storeFetch: StoreFetch;
 let netlifyBlobs = new Map<string, string>();
+let netlifyMeta = new Map<string, Record<string, unknown>>();
 export const servers: { netlify: any; edge: any } = { netlify: null, edge: null };
 export const accounts = new Map<string, string>();
 export const fixture = require('../../../idtoken-fixture.js');
 export const supabaseToken = (sub: string, iss = 'https://palmstore.supabase.co/auth/v1') => [{ alg: 'HS256', typ: 'JWT' },
     { iss, role: 'authenticated', sub, exp: Math.floor(Date.now() / 1000) + 3600 }].map((v) => Buffer.from(JSON.stringify(v)).toString('base64url')).join('.') + '.signature';
 export const netlifyBlobKeys = () => [...netlifyBlobs.keys()];
+export const ageNetlifyBlobs = (ms: number) => { for (const [k, m] of netlifyMeta) if (typeof m.at === 'number') netlifyMeta.set(k, { ...m, at: m.at - ms }); };
 
 let bundleInstance = 0;
 export async function loadBundle(fresh = false) {
@@ -100,9 +102,14 @@ function installFetch() {
 export function memoryBlobs() {
     const s = {
         get: async (key: string) => netlifyBlobs.get(key) ?? null,
-        getWithMetadata: async (key: string) => netlifyBlobs.has(key) ? { data: netlifyBlobs.get(key), etag: 'n', metadata: {} } : null,
-        set: async (key: string, value: string) => { netlifyBlobs.set(key, value); return { modified: true, etag: 'n' }; },
-        delete: async (key: string) => { netlifyBlobs.delete(key); }
+        getWithMetadata: async (key: string) => netlifyBlobs.has(key) ? { data: netlifyBlobs.get(key), etag: 'n', metadata: netlifyMeta.get(key) ?? {} } : null,
+        set: async (key: string, value: string, opts?: { metadata?: Record<string, unknown> }) => {
+            netlifyBlobs.set(key, value);
+            netlifyMeta.set(key, opts?.metadata ?? {});
+            return { modified: true, etag: 'n' };
+        },
+        delete: async (key: string) => { netlifyBlobs.delete(key); },
+        list: async (o?: { prefix?: string }) => ({ blobs: [...netlifyBlobs.keys()].filter((k) => !o?.prefix || k.startsWith(o.prefix)).map((key) => ({ key, etag: 'n' })), directories: [] })
     };
     return { getStore: () => s };
 }
@@ -161,9 +168,11 @@ export const scans = () => zto.calls.filter((p) => p.endsWith('saveScanInfo')).l
 export function setupWorld(fetchStore: StoreFetch, extraEnv: Record<string, string> = {}) {
     storeFetch = fetchStore;
     netlifyBlobs = new Map();
+    netlifyMeta = new Map();
     Object.assign(zto, { dead: new Set(), issued: [], used: [], calls: [], signed: false, dispatched: false, gate: null, fail: null, logins: 0 });
     accounts.clear();
     core.resetCachesForTests();
+    ps.resetRouteRepliesForTests();
     core.setBlobsModuleForTests(null);
     for (const [key, value] of Object.entries({ ZTO_PROXY_KEY: KEY, ZTO_PROXY_KEYS_JSON: '', ZTO_TOKEN: '', ZTO_AUTHORIZATION: '', ZTO_COOKIE: '',
         ZTO_PALM_SESSION_SECRET: 'cross-route-session-secret-at-least-32-chars', ZTO_PALM_SIGN_KEY: 'cross-route-sign-key',
@@ -175,7 +184,7 @@ export function setupWorld(fetchStore: StoreFetch, extraEnv: Record<string, stri
 
 export async function probeBoth() {
     ps.resetProbesForTests();
-    const netlify = await ps.probePalmStore(ps.palmStoreConfig(process.env, 'netlify'), 'netlify');
+    const netlify = await ps.probePalmStore(ps.palmStoreConfig(process.env, 'netlify'), 'netlify', { blobs: memoryBlobs() });
     const edge = await ps.probePalmStore(ps.palmStoreConfig(process.env, 'edge'), 'edge');
     ps.resetProbesForTests();
     return { netlify, edge };

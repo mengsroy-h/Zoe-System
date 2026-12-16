@@ -289,7 +289,7 @@ describe('ZTO Palm Login ម្តង ➜ session របស់ហាងនៅល
         expect(seen).toEqual(Array(6).fill('zto-token-1'));
     });
 
-    it('ការអាន Blob រួមបរាជ័យ ៖ មិនរក្សា Promise ខូច ហើយការស្កេនបន្ទាប់អានឡើងវិញបាន', async () => {
+    it('ការអាន Blob រួមបរាជ័យ ៖ 503 អាចសាកម្តងទៀត (មិនប្រាប់ថា Login បាត់) · មិនរក្សា Promise ខូច ហើយការស្កេនបន្ទាប់អានឡើងវិញបាន', async () => {
         await login();
         coldContainer();
         reads = 0;
@@ -299,7 +299,8 @@ describe('ZTO Palm Login ម្តង ➜ session របស់ហាងនៅល
         await new Promise((resolve) => setTimeout(resolve, 20));
         reject(new Error('synthetic Blob unavailable'));
         const responses = await Promise.all(running);
-        expect(responses.map((response) => response.statusCode)).toEqual([401, 401, 401]);
+        expect(responses.map((response) => response.statusCode)).toEqual([503, 503, 503]);
+        expect(JSON.parse(responses[0].body)).toMatchObject({ code: 'ZTO_PALM_STORE_UNAVAILABLE', reason: 'palm:store', retryable: true });
         expect(reads).toBe(1);
         blobReadGate = null;
         expect((await scan({ site: 'KH001' })).statusCode).toBe(200);
@@ -322,7 +323,7 @@ describe('ZTO Palm Login ម្តង ➜ session របស់ហាងនៅល
         const second = scan({ site: 'KH001' }).then((response) => { secondDone = true; return response; });
         await vi.advanceTimersByTimeAsync(1850);
         expect([firstDone, secondDone]).toEqual([true, false]);
-        expect((await first).statusCode).toBe(401);
+        expect((await first).statusCode).toBe(503);
         release();
         await vi.advanceTimersByTimeAsync(0);
         expect((await second).statusCode).toBe(200);

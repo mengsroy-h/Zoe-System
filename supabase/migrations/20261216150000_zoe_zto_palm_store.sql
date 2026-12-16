@@ -31,6 +31,7 @@ insert into private.zto_palm_route (id, route, pinned_fingerprint, changed_at, c
 create table private.zto_palm_probe (
     side text primary key check (side in ('netlify', 'edge')),
     fingerprint text not null check (fingerprint ~ '^[0-9a-f]{64}$'),
+    copied boolean not null default false,
     seen_at timestamptz not null default now()
 );
 
@@ -141,18 +142,18 @@ begin
 end
 $$;
 
-create function public.zto_palm_probe_v1(p_secret text, p_side text, p_fingerprint text) returns jsonb
+create function public.zto_palm_probe_v1(p_secret text, p_side text, p_fingerprint text, p_copied boolean) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
 begin
     if not private.zto_palm_store_allowed(p_secret) then
         raise exception 'forbidden' using errcode = '42501';
     end if;
-    if p_side is null or p_side not in ('netlify', 'edge') or p_fingerprint is null or p_fingerprint !~ '^[0-9a-f]{64}$' then
+    if p_side is null or p_side not in ('netlify', 'edge') or p_fingerprint is null or p_fingerprint !~ '^[0-9a-f]{64}$' or p_copied is null then
         raise exception 'bad request' using errcode = '22023';
     end if;
-    insert into private.zto_palm_probe (side, fingerprint, seen_at) values (p_side, p_fingerprint, now())
-    on conflict (side) do update set fingerprint = excluded.fingerprint, seen_at = excluded.seen_at;
+    insert into private.zto_palm_probe (side, fingerprint, copied, seen_at) values (p_side, p_fingerprint, p_copied, now())
+    on conflict (side) do update set fingerprint = excluded.fingerprint, copied = excluded.copied, seen_at = excluded.seen_at;
     return jsonb_build_object('v', 1, 'ok', true);
 end
 $$;
@@ -161,7 +162,7 @@ create function private.zto_palm_route_readiness() returns jsonb
 language sql stable security definer set search_path = ''
 as $$
     with secret as (select s.changed_at from private.zto_palm_store_secret s where s.id),
-    n as (select p.fingerprint, p.seen_at from private.zto_palm_probe p where p.side = 'netlify'),
+    n as (select p.fingerprint, p.copied, p.seen_at from private.zto_palm_probe p where p.side = 'netlify'),
     e as (select p.fingerprint, p.seen_at from private.zto_palm_probe p where p.side = 'edge')
     select jsonb_build_object(
         'storeReady', exists (select 1 from secret),
@@ -169,6 +170,7 @@ as $$
         'edgeSeenAt', (select floor(extract(epoch from e.seen_at) * 1000)::bigint from e),
         'netlifyCurrent', coalesce((select n.seen_at >= secret.changed_at and n.seen_at > now() - interval '2 minutes' from n, secret), false),
         'edgeCurrent', coalesce((select e.seen_at >= secret.changed_at and e.seen_at > now() - interval '2 minutes' from e, secret), false),
+        'netlifyCopied', coalesce((select n.copied from n), false),
         'probesMatch', coalesce((select n.fingerprint = e.fingerprint from n, e), false))
 $$;
 
@@ -198,6 +200,7 @@ begin
     end if;
     pin := cur.pinned_fingerprint;
     if p_route = 'edge' then
+        perform 1 from private.zto_palm_probe p for share;
         ready := private.zto_palm_route_readiness();
         if not (ready->>'storeReady')::boolean then
             raise exception 'zto-palm-route:store-missing' using errcode = 'P0001';
@@ -210,6 +213,9 @@ begin
         end if;
         if not (ready->>'probesMatch')::boolean then
             raise exception 'zto-palm-route:secrets-differ' using errcode = 'P0001';
+        end if;
+        if not (ready->>'netlifyCopied')::boolean then
+            raise exception 'zto-palm-route:netlify-not-copied' using errcode = 'P0001';
         end if;
         select p.fingerprint into pin from private.zto_palm_probe p where p.side = 'netlify';
     end if;
@@ -258,14 +264,14 @@ revoke all on function private.zto_palm_store_allowed(text),
     private.admin_zto_palm_route(),
     public.zto_palm_blob_get_v1(text, text, text, text),
     public.zto_palm_blob_set_v1(text, text, text, jsonb, text, text, text, text),
-    public.zto_palm_probe_v1(text, text, text),
+    public.zto_palm_probe_v1(text, text, text, boolean),
     public.zto_palm_route_v1(),
     public.admin_set_zto_palm_route(text, text),
     public.admin_zto_palm_route()
     from public, anon, authenticated, service_role;
 grant execute on function public.zto_palm_blob_get_v1(text, text, text, text),
     public.zto_palm_blob_set_v1(text, text, text, jsonb, text, text, text, text),
-    public.zto_palm_probe_v1(text, text, text),
+    public.zto_palm_probe_v1(text, text, text, boolean),
     public.zto_palm_route_v1()
     to service_role;
 grant execute on function private.admin_set_zto_palm_route(text, text),

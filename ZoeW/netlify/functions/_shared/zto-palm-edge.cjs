@@ -29,20 +29,25 @@ function allowedOrigins(raw) {
     return out;
 }
 
-function queryOf(url, headers) {
+function collect(params) {
     const out = Object.create(null);
+    for (const [key, value] of params) {
+        if (Object.prototype.hasOwnProperty.call(out, key)) return null;
+        out[key] = value;
+    }
+    return out;
+}
+
+function queryOf(url, headers) {
     if (url.search) {
-        for (const [key, value] of url.searchParams) out[key] = value;
-        return { query: out, direct: true };
+        const direct = collect(url.searchParams);
+        return direct ? { query: direct, direct: true, repeated: false } : { query: Object.create(null), direct: true, repeated: true };
     }
     const raw = headers.get(QUERY_HEADER) || '';
-    if (!raw || raw.length > QUERY_HEADER_MAX) return { query: out, direct: false };
-    try {
-        for (const [key, value] of new URLSearchParams(raw)) out[key] = value;
-    } catch (_) {
-        return { query: Object.create(null), direct: false };
-    }
-    return { query: out, direct: false };
+    if (!raw || raw.length > QUERY_HEADER_MAX) return { query: Object.create(null), direct: false, repeated: false };
+    let moved = null;
+    try { moved = collect(new URLSearchParams(raw)); } catch (_) { return { query: Object.create(null), direct: false, repeated: false }; }
+    return moved ? { query: moved, direct: false, repeated: false } : { query: Object.create(null), direct: false, repeated: true };
 }
 
 function corsFor(request, origins) {
@@ -114,7 +119,8 @@ function createEdgeHandler(options) {
         const cors = corsFor(request, origins);
         let url;
         try { url = new URL(request.url); } catch (_) { return json(400, { code: 'ZTO_EDGE_BAD_URL' }, cors); }
-        const { query, direct } = queryOf(url, request.headers);
+        const { query, direct, repeated } = queryOf(url, request.headers);
+        if (repeated) return json(404, { code: 'ZTO_EDGE_PALM_ONLY' }, cors);
         const method = request.method.toUpperCase();
         if (method === 'OPTIONS') {
             const requested = request.headers.get('access-control-request-headers') || '';
@@ -144,10 +150,11 @@ function createEdgeHandler(options) {
         request.headers.forEach((value, name) => { headers[name.toLowerCase()] = value; });
         delete headers['x-nf-site-id'];
         delete headers['x-nf-deploy-id'];
+        delete headers[QUERY_HEADER];
         const event = {
             httpMethod: method,
             headers,
-            queryStringParameters: direct ? Object.assign({}, query) : null,
+            queryStringParameters: Object.assign({}, query),
             body,
             isBase64Encoded: false,
             path: url.pathname,

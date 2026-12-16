@@ -3,7 +3,7 @@
  * ការកំណត់ · ផ្លូវ REST (Edge) និង Function (Netlify) · CAS · pin · កំហុស · ការបែងចែក key · ការផ្លាស់ពី Netlify Blobs · ផ្លូវ route។
  */
 import { createRequire } from 'node:module';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakePalmStore, edgeStoreEnv, FUNCTION_URL, palmStoreEnv, REST_PREFIX, SERVICE_KEY, STORE_SECRET, STORE_URL } from './helpers/palm-store-fake';
 
 const req = createRequire(import.meta.url);
@@ -25,7 +25,7 @@ function memoryBlobs() {
         set: vi.fn(async (key: string, value: string) => { data.set(key, value); return { modified: true, etag: 'inner' }; }),
         setJSON: vi.fn(async (key: string, value: unknown) => { data.set(key, JSON.stringify(value)); return { modified: true, etag: 'inner' }; }),
         delete: vi.fn(async (key: string) => { data.delete(key); }),
-        list: vi.fn(async () => ({ blobs: [] }))
+        list: vi.fn(async (o?: { prefix?: string }) => ({ blobs: [...data.keys()].filter((k) => !o?.prefix || k.startsWith(o.prefix)).map((key) => ({ key, etag: 'inner' })), directories: [] }))
     };
     return { data, meta, store, blobs: { getStore: vi.fn(() => store) } };
 }
@@ -34,6 +34,7 @@ function edgeReady(fake: ReturnType<typeof createFakePalmStore>, env = edgeStore
     const fp = ps.palmConfigFingerprint(env);
     fake.probes.set('netlify', fp);
     fake.probes.set('edge', fp);
+    fake.copied.set('netlify', true);
     fake.setRoute('edge');
     return fp;
 }
@@ -176,6 +177,7 @@ describe('createPalmStore ៖ ផ្លូវ Function (Netlify)', () => {
         const fp = ps.palmConfigFingerprint(palmStoreEnv());
         fake.probes.set('netlify', fp);
         fake.probes.set('edge', fp);
+        fake.copied.set('netlify', true);
         fake.setRoute('edge');
         expect((await same.set(SESSION, 'v1', { onlyIfNew: true })).modified).toBe(true);
         const drift = ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv({ ZTO_PROXY_KEYS: 'shop=' + 'x'.repeat(32) }), 'netlify'), { fetch: fake.fetch });
@@ -478,13 +480,13 @@ describe('ការផ្លាស់ Login ពី Netlify Blobs ទៅ Supabase
         expect(fake.rows.get(SIGN)?.value).toBe('new-journal');
     });
 
-    it('Blobs គ្មាន ឬបរាជ័យ ➜ null · Supabase បរាជ័យ ➜ បោះ (មិនធ្លាក់ទៅ Blobs)', async () => {
+    it('Blobs គ្មាន ➜ null · Blobs បរាជ័យ ➜ បោះ OLD · Supabase បរាជ័យ ➜ បោះ (មិនធ្លាក់ទៅ Blobs)', async () => {
         const mem = memoryBlobs();
         const fake = createFakePalmStore();
         const store = ps.blobsForNetlify(mem.blobs, palmStoreEnv(), { fetch: fake.fetch }).getStore('zto-auth');
         expect(await store.getWithMetadata(SESSION, { type: 'text' })).toBeNull();
         mem.store.getWithMetadata.mockRejectedValueOnce(new Error('blobs down'));
-        expect(await store.getWithMetadata(SESSION, { type: 'text' })).toBeNull();
+        await expect(store.getWithMetadata(SESSION, { type: 'text' })).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_OLD' });
         mem.data.set(SESSION, 'old');
         fake.setFault(() => new Response('{}', { status: 500 }));
         const before = mem.store.getWithMetadata.mock.calls.length;
@@ -539,7 +541,7 @@ describe('Netlify គ្មាន secret តែមាន SUPABASE_URL ៖ គោ
         expect(await gated(down).store.get(SESSION)).toBe('blob-session');
     });
 
-    it('route ទុក ៣០ វិនាទី · ការហៅព្រមគ្នាចែករួម · route មិនស្គាល់មិនទុក', async () => {
+    it('route ទុក ៣០ វិនាទី · ការហៅព្រមគ្នាចែករួម · route មិនស្គាល់ទុក ១៥ វិនាទី', async () => {
         const fake = createFakePalmStore();
         let now = 1_000_000;
         const { store } = gated(fake, () => now);
@@ -557,7 +559,7 @@ describe('Netlify គ្មាន secret តែមាន SUPABASE_URL ៖ គោ
         const second = gated(flaky, () => now).store;
         await second.get(SESSION);
         await second.get(SESSION);
-        expect(flaky.calls).toHaveLength(2);
+        expect(flaky.calls).toHaveLength(1);
     });
 });
 
@@ -592,7 +594,7 @@ describe('probe សោការពារ (ប្តូរទៅ Singapore បា
         const missing = { ...SECRETS } as Record<string, any>;
         delete missing.ZTO_DETAIL_BRANCH_PATHS;
         expect(fp({ ...missing, ZTO_DETAIL_BRANCH_PATHS: '' })).toBe(fp(missing));
-        expect(fp({ ...SECRETS, SUPABASE_URL: 'https://other.supabase.co', ZTO_PALM_STORE_SECRET: 'q'.repeat(40), ZOE_SECRET_KEY: SERVICE_KEY, ZTO_PALM_STORE_URL: 'https://x.co' })).toBe(base);
+        expect(fp({ ...SECRETS, ZTO_PALM_STORE_SECRET: 'q'.repeat(40), ZOE_SECRET_KEY: SERVICE_KEY, ZTO_PALM_STORE_URL: 'https://x.co' })).toBe(base);
         expect(fp((name: string) => (SECRETS as any)[name])).toBe(base);
     });
 
@@ -600,27 +602,27 @@ describe('probe សោការពារ (ប្តូរទៅ Singapore បា
         ps.resetProbesForTests();
         const fake = createFakePalmStore();
         let now = 1_000_000;
-        const opts = { fetch: fake.fetch, now: () => now };
+        const opts = { fetch: fake.fetch, now: () => now, blobs: memoryBlobs().blobs };
         const net = ps.palmStoreConfig(palmStoreEnv(SECRETS), 'netlify');
         const edge = ps.palmStoreConfig(edgeStoreEnv(SECRETS), 'edge');
         const [a, b] = await Promise.all([ps.probePalmStore(net, 'netlify', opts), ps.probePalmStore(net, 'netlify', opts)]);
-        expect(a).toEqual({ v: 1, side: 'netlify', probed: true, reason: '' });
+        expect(a).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
         expect(b).toEqual(a);
         expect(fake.calls.length).toBe(1);
         expect(fake.calls[0].url).toBe(FUNCTION_URL);
-        expect(fake.calls[0].body).toEqual({ rpc: 'zto_palm_probe_v1', args: { p_secret: STORE_SECRET, p_side: 'netlify', p_fingerprint: fp(SECRETS) } });
+        expect(fake.calls[0].body).toEqual({ rpc: 'zto_palm_probe_v1', args: { p_secret: STORE_SECRET, p_side: 'netlify', p_fingerprint: fp(palmStoreEnv(SECRETS)), p_copied: true } });
         expect(JSON.stringify(fake.calls[0].body)).not.toContain('k'.repeat(40));
         now += 9_999;
         await ps.probePalmStore(net, 'netlify', opts);
         expect(fake.calls.length).toBe(1);
-        expect(await ps.probePalmStore(edge, 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: true, reason: '' });
+        expect(await ps.probePalmStore(edge, 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: true, copied: true, reason: '' });
         expect(fake.calls.length).toBe(2);
         expect(fake.calls[1].url).toBe(REST_PREFIX + 'zto_palm_probe_v1');
         now += 1;
         await ps.probePalmStore(net, 'netlify', opts);
         expect(fake.calls.length).toBe(3);
-        expect(fake.probes.get('netlify')).toBe(fp(SECRETS));
-        expect(fake.probes.get('edge')).toBe(fp(SECRETS));
+        expect(fake.probes.get('netlify')).toBe(fp(palmStoreEnv(SECRETS)));
+        expect(fake.probes.get('edge')).toBe(fp(edgeStoreEnv(SECRETS)));
         ps.resetProbesForTests();
     });
 
@@ -628,20 +630,20 @@ describe('probe សោការពារ (ប្តូរទៅ Singapore បា
         ps.resetProbesForTests();
         const fake = createFakePalmStore();
         const opts = { fetch: fake.fetch };
-        expect(await ps.probePalmStore(ps.palmStoreConfig({}, 'netlify'), 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: false, reason: 'disabled' });
-        expect(await ps.probePalmStore(ps.palmStoreConfig({ ZTO_PALM_STORE_SECRET: 'short' }, 'netlify'), 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: false, reason: 'unconfigured' });
-        expect(await ps.probePalmStore(ps.palmStoreConfig(palmStoreEnv(), 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'unconfigured' });
-        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: false, reason: 'unconfigured' });
-        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'ohio', opts)).toEqual({ v: 1, side: '', probed: false, reason: 'side' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig({}, 'netlify'), 'netlify', opts)).toEqual({ v: 1, side: 'netlify', copied: false, probed: false, reason: 'disabled' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig({ ZTO_PALM_STORE_SECRET: 'short' }, 'netlify'), 'netlify', opts)).toEqual({ v: 1, side: 'netlify', copied: false, probed: false, reason: 'unconfigured' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(palmStoreEnv(), 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', copied: false, probed: false, reason: 'unconfigured' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'netlify', opts)).toEqual({ v: 1, side: 'netlify', copied: false, probed: false, reason: 'unconfigured' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'ohio', opts)).toEqual({ v: 1, side: '', copied: false, probed: false, reason: 'side' });
         expect(fake.calls.length).toBe(0);
         const wrong = edgeStoreEnv({ ZTO_PALM_STORE_SECRET: STORE_SECRET + 'x' });
-        expect(await ps.probePalmStore(ps.palmStoreConfig(wrong, 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'refused' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(wrong, 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', copied: false, probed: false, reason: 'refused' });
         ps.resetProbesForTests();
         fake.setFault(() => new Response('{"v":1,"ok":false}', { status: 200 }));
-        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'shape' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', copied: false, probed: false, reason: 'shape' });
         ps.resetProbesForTests();
         fake.setFault(() => { throw new Error('down'); });
-        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: false, reason: 'network' });
+        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'edge', opts)).toEqual({ v: 1, side: 'edge', copied: false, probed: false, reason: 'network' });
         ps.resetProbesForTests();
     });
 
@@ -651,6 +653,7 @@ describe('probe សោការពារ (ប្តូរទៅ Singapore បា
 });
 
 describe('routeReply (GET ?zoe-route=1)', () => {
+    beforeEach(() => ps.resetRouteRepliesForTests());
     it('Edge អាន REST · Netlify អានតាម Function (គ្មាន secret ក៏បាន) · គ្មាន URL ➜ unconfigured', async () => {
         const fake = createFakePalmStore();
         expect(await ps.routeReply(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), { fetch: fake.fetch })).toEqual({ v: 1, route: 'netlify', reason: '' });
@@ -671,10 +674,156 @@ describe('routeReply (GET ?zoe-route=1)', () => {
         expect(await ps.routeReply(net, { fetch: fake.fetch })).toEqual({ v: 1, route: '', reason: 'absent' });
         expect(await ps.routeReply(edge, { fetch: fake.fetch })).toEqual({ v: 1, route: '', reason: 'failed' });
         for (const body of [{ v: 1, route: 'ohio' }, { v: 2, route: 'edge' }, null, [{ v: 1, route: 'edge' }]]) {
+            ps.resetRouteRepliesForTests();
             fake.setFault(() => Response.json(body));
             expect(await ps.routeReply(net, { fetch: fake.fetch }), JSON.stringify(body)).toEqual({ v: 1, route: '', reason: 'failed' });
         }
         fake.setFault(() => { throw new TypeError('down'); });
+        ps.resetRouteRepliesForTests();
         expect(await ps.routeReply(edge, { fetch: fake.fetch })).toEqual({ v: 1, route: '', reason: 'failed' });
+    });
+});
+
+describe('ការពិនិត្យលើកទី ២ (A706)', () => {
+    const OLD_AT = 1_000_000 - 120_001;
+    const now = () => 1_000_000;
+
+    it('ចម្លងពី Blobs អានដោយ consistency strong · Blobs បរាជ័យ ➜ បោះ មិនចាត់ទុកថា «គ្មាន» ហើយមិនសរសេរ Supabase', async () => {
+        const mem = memoryBlobs();
+        mem.data.set(SESSION, 'old');
+        const fake = createFakePalmStore();
+        const store = ps.blobsForNetlify(mem.blobs, palmStoreEnv(), { fetch: fake.fetch, now }).getStore('zto-auth');
+        await store.getWithMetadata(SESSION, { type: 'text' });
+        expect(mem.store.getWithMetadata).toHaveBeenCalledWith(SESSION, { type: 'text', consistency: 'strong' });
+        const fresh = createFakePalmStore();
+        const other = ps.blobsForNetlify(mem.blobs, palmStoreEnv(), { fetch: fresh.fetch, now }).getStore('zto-auth');
+        mem.store.getWithMetadata.mockRejectedValueOnce(new Error('blobs down'));
+        await expect(other.getWithMetadata(SIGN, { type: 'text' })).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_OLD' });
+        expect(fresh.rows.has(SIGN)).toBe(false);
+        expect(fresh.calls.filter((c) => c.body.args?.p_mode)).toHaveLength(0);
+    });
+
+    it('កំណត់ត្រា Sign ក្នុង Blobs ដែលសរសេរក្នុង ២ នាទីចុងក្រោយ ➜ មិនចម្លង (SETTLING) · ចាស់ជាង ឬគ្មាន at ➜ ចម្លង · Login ចម្លងភ្លាម', async () => {
+        expect(ps.JOURNAL_SETTLE_MS).toBe(120_000);
+        const mem = memoryBlobs();
+        mem.data.set(SIGN, 'journal');
+        mem.meta.set(SIGN, { at: 1_000_000 - 119_999 });
+        mem.data.set(SESSION, 'session');
+        mem.meta.set(SESSION, { at: 1_000_000 - 1 });
+        const fake = createFakePalmStore();
+        const store = ps.blobsForNetlify(mem.blobs, palmStoreEnv(), { fetch: fake.fetch, now }).getStore('zto-auth');
+        await expect(store.getWithMetadata(SIGN, { type: 'text' })).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_SETTLING' });
+        expect(fake.rows.has(SIGN)).toBe(false);
+        expect((await store.getWithMetadata(SESSION, { type: 'text' })).data).toBe('session');
+        mem.meta.set(SIGN, { at: OLD_AT });
+        expect((await store.getWithMetadata(SIGN, { type: 'text' })).data).toBe('journal');
+        const SIGN2 = 'palm-sign-v1/' + 'b'.repeat(64);
+        mem.data.set(SIGN2, 'no-at');
+        expect((await store.getWithMetadata(SIGN2, { type: 'text' })).data).toBe('no-at');
+    });
+
+    it('probe Netlify ចម្លង key Palm ទាំងអស់ពី Blobs មុន (onlyIfNew · strong) ➜ copied · មិនចម្លង key ក្រៅ Palm · មិនជាន់ Supabase', async () => {
+        ps.resetProbesForTests();
+        const mem = memoryBlobs();
+        mem.data.set(SESSION, 'old-session');
+        mem.data.set(SITES, 'old-sites');
+        mem.data.set(SIGN, 'old-journal');
+        mem.meta.set(SIGN, { at: OLD_AT });
+        mem.data.set('cookie-token', 'cookie');
+        const fake = createFakePalmStore();
+        await ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv(), 'netlify'), { fetch: fake.fetch }).set(SITES, 'newer-sites', { onlyIfNew: true });
+        const out = await ps.probePalmStore(ps.palmStoreConfig(palmStoreEnv(), 'netlify'), 'netlify', { fetch: fake.fetch, now, blobs: mem.blobs });
+        expect(out).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
+        expect(mem.blobs.getStore).toHaveBeenCalledWith('zto-auth');
+        expect(fake.rows.get(SESSION)?.value).toBe('old-session');
+        expect(fake.rows.get(SIGN)?.value).toBe('old-journal');
+        expect(fake.rows.get(SITES)?.value).toBe('newer-sites');
+        expect(fake.rows.has('cookie-token')).toBe(false);
+        for (const call of mem.store.getWithMetadata.mock.calls as unknown[][]) expect(call[1]).toEqual({ type: 'text', consistency: 'strong' });
+        expect(fake.calls.filter((c) => c.body.args?.p_mode).every((c) => c.body.args.p_mode === 'new')).toBe(true);
+        const probe = fake.calls.find((c) => c.body.rpc === 'zto_palm_probe_v1');
+        expect(probe?.body.args.p_copied).toBe(true);
+        expect(fake.copied.get('netlify')).toBe(true);
+        expect(mem.store.set).not.toHaveBeenCalled();
+        ps.resetProbesForTests();
+    });
+
+    it('probe Netlify ៖ កំណត់ត្រា Sign ថ្មីពេក ឬ list/អាន Blobs បរាជ័យ ➜ copied false (reason copying) · មិនទុក ១០ វិនាទី · Edge copied true ជានិច្ច', async () => {
+        ps.resetProbesForTests();
+        const mem = memoryBlobs();
+        mem.data.set(SIGN, 'young');
+        mem.meta.set(SIGN, { at: 1_000_000 - 5 });
+        const fake = createFakePalmStore();
+        const opts = { fetch: fake.fetch, now, blobs: mem.blobs };
+        const net = ps.palmStoreConfig(palmStoreEnv(), 'netlify');
+        expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
+        expect(fake.copied.get('netlify')).toBe(false);
+        mem.meta.set(SIGN, { at: OLD_AT });
+        expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
+        ps.resetProbesForTests();
+        mem.store.list.mockRejectedValueOnce(new Error('list down'));
+        expect((await ps.probePalmStore(net, 'netlify', opts)).copied).toBe(false);
+        ps.resetProbesForTests();
+        expect((await ps.probePalmStore(net, 'netlify', { fetch: fake.fetch, now })).copied).toBe(false);
+        ps.resetProbesForTests();
+        expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'edge', { fetch: fake.fetch, now }))
+            .toEqual({ v: 1, side: 'edge', probed: true, copied: true, reason: '' });
+        expect(fake.copied.get('edge')).toBe(true);
+        ps.resetProbesForTests();
+    });
+
+    it('Netlify គ្មាន secret ៖ អាន route មិនបាន ➜ ទុក «មិនស្គាល់» ១៥ វិនាទី (មិនហៅ Singapore រាល់ការអាន)', async () => {
+        expect(ps.ROUTE_UNKNOWN_CACHE_MS).toBe(15_000);
+        const mem = memoryBlobs();
+        mem.data.set(SESSION, 'blob-session');
+        const flaky = createFakePalmStore();
+        flaky.setFault(() => new Response('{"code":"ZTO_PALM_STORE_FN_UNCONFIGURED"}', { status: 503 }));
+        let at = 1_000_000;
+        const store = ps.blobsForNetlify(mem.blobs, { SUPABASE_URL: STORE_URL }, { fetch: flaky.fetch, now: () => at }).getStore('zto-auth');
+        expect(await store.get(SESSION)).toBe('blob-session');
+        at += 14_999;
+        expect(await store.get(SESSION)).toBe('blob-session');
+        expect(flaky.calls).toHaveLength(1);
+        at += 1;
+        await store.get(SESSION);
+        expect(flaky.calls).toHaveLength(2);
+    });
+
+    it('routeReply ទុកចម្លើយ ៣០ វិនាទី · បរាជ័យទុក ៥ វិនាទី (GET ?zoe-route=1 មិនហៅ Supabase រាល់សំណើ)', async () => {
+        ps.resetRouteRepliesForTests();
+        const fake = createFakePalmStore();
+        let at = 2_000_000;
+        const opts = { fetch: fake.fetch, now: () => at };
+        const edge = ps.palmStoreConfig(edgeStoreEnv(), 'edge');
+        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: 'netlify', reason: '' });
+        fake.state.route = 'edge';
+        at += 29_999;
+        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: 'netlify', reason: '' });
+        expect(fake.calls).toHaveLength(1);
+        at += 1;
+        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: 'edge', reason: '' });
+        fake.setFault(() => { throw new TypeError('down'); });
+        at += 30_000;
+        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: '', reason: 'failed' });
+        at += 4_999;
+        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: '', reason: 'failed' });
+        expect(fake.calls).toHaveLength(3);
+        at += 1;
+        await ps.routeReply(edge, opts);
+        expect(fake.calls).toHaveLength(4);
+        ps.resetRouteRepliesForTests();
+    });
+
+    it('ពេលវេលា ៖ Function ឈប់បញ្ជូនមុន Netlify ឈប់រង់ចាំ · Netlify ឈប់រង់ចាំមុនកំណត់ត្រា Sign (2500 ms)', () => {
+        expect(fnMod.FORWARD_TIMEOUT_MS + 500).toBeLessThanOrEqual(ps.STORE_TIMEOUT_MS);
+        expect(ps.STORE_TIMEOUT_MS).toBeLessThan(2500);
+    });
+
+    it('fingerprint រាប់ origin SUPABASE_URL (Supabase ផ្ទៀង identity) · / ចុងក្រោយមិនប្រែ · ZTO_PALM_STORE_URL មិនរាប់', () => {
+        const base = ps.palmConfigFingerprint({ SUPABASE_URL: 'https://hxcv.supabase.co' });
+        expect(ps.palmConfigFingerprint({ SUPABASE_URL: 'https://hxcv.supabase.co/' })).toBe(base);
+        expect(ps.palmConfigFingerprint({ SUPABASE_URL: 'https://other.supabase.co' })).not.toBe(base);
+        expect(ps.palmConfigFingerprint({})).not.toBe(base);
+        expect(ps.palmConfigFingerprint({ SUPABASE_URL: 'https://hxcv.supabase.co', ZTO_PALM_STORE_URL: 'https://x.supabase.co' })).toBe(base);
     });
 });

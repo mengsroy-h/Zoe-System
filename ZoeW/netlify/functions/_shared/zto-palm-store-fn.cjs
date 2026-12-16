@@ -1,11 +1,11 @@
 'use strict';
 
 const MAX_BODY_BYTES = 262144;
-const FORWARD_TIMEOUT_MS = 3000;
+const FORWARD_TIMEOUT_MS = 1500;
 const RPC_ARGS = Object.freeze({
     zto_palm_blob_get_v1: ['p_fingerprint', 'p_key', 'p_secret', 'p_side'],
     zto_palm_blob_set_v1: ['p_etag', 'p_fingerprint', 'p_key', 'p_metadata', 'p_mode', 'p_secret', 'p_side', 'p_value'],
-    zto_palm_probe_v1: ['p_fingerprint', 'p_secret', 'p_side'],
+    zto_palm_probe_v1: ['p_copied', 'p_fingerprint', 'p_secret', 'p_side'],
     zto_palm_route_v1: []
 });
 const HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
@@ -61,6 +61,8 @@ function validCall(parsed) {
         const value = args[name];
         if (name === 'p_metadata') {
             if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+        } else if (name === 'p_copied') {
+            if (typeof value !== 'boolean') return null;
         } else if (!(typeof value === 'string' || (name === 'p_etag' && value === null))) {
             return null;
         }
@@ -111,4 +113,4 @@ function createStoreFunctionHandler(options) {
     };
 }
 
-module.exports = { createStoreFunctionHandler, RPC_ARGS, MAX_BODY_BYTES };
+module.exports = { createStoreFunctionHandler, RPC_ARGS, MAX_BODY_BYTES, FORWARD_TIMEOUT_MS };

@@ -4,10 +4,16 @@ const crypto = require('crypto');
 
 const PALM_KEY_PREFIXES = ['palm-session/', 'palm-sites/', 'palm-sign-v1/'];
 const STORE_SECRET_RE = /^[A-Za-z0-9_-]{32,256}$/;
-const STORE_TIMEOUT_MS = 2000;
+const STORE_TIMEOUT_MS = 2200;
 const STORE_FUNCTION_PATH = '/functions/v1/zto-palm-store';
 const ROUTE_CACHE_MS = 30000;
 const ROUTE_TIMEOUT_MS = 1500;
+const ROUTE_UNKNOWN_CACHE_MS = 15000;
+const ROUTE_REPLY_FAILED_MS = 5000;
+const JOURNAL_PREFIX = 'palm-sign-v1/';
+const JOURNAL_SETTLE_MS = 120000;
+const AUTH_STORE_NAME = 'zto-auth';
+const STRONG_TEXT = Object.freeze({ type: 'text', consistency: 'strong' });
 const PROBE_NAMES = ['ZTO_PALM_SESSION_SECRET', 'ZTO_PALM_SIGN_KEY', 'ZTO_PALM_PASSWORD_KEY', 'ZTO_PROXY_KEY', 'ZTO_PROXY_KEYS',
     'ZTO_DETAIL_IDENTITY', 'ZTO_DETAIL_BRANCH_PATHS', 'FIREBASE_PROJECT_IDS',
     'ZTO_FIELD_BARCODE', 'ZTO_FIELD_SIGNED', 'ZTO_FIELD_PHONE', 'ZTO_FIELD_COD', 'ZTO_FIELD_DOD', 'ZTO_SIGNED_VALUES',
@@ -19,6 +25,7 @@ const PROBE_SIDES = ['netlify', 'edge'];
 const ROUTES = ['netlify', 'edge'];
 const STORE_RPCS = ['zto_palm_blob_get_v1', 'zto_palm_blob_set_v1', 'zto_palm_probe_v1', 'zto_palm_route_v1'];
 const probeState = new Map();
+const routeReplies = new Map();
 
 function isPalmKey(key) {
     return typeof key === 'string' && PALM_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
@@ -61,7 +68,8 @@ function palmConfigFingerprint(env) {
         const raw = read(name);
         return raw === undefined || raw === null ? '' : String(raw);
     });
-    return crypto.createHash('sha256').update(JSON.stringify(['zoe-zto-palm-probe-v2'].concat(values))).digest('hex');
+    const identity = storeUrl(String(read('SUPABASE_URL') || '').trim());
+    return crypto.createHash('sha256').update(JSON.stringify(['zoe-zto-palm-probe-v3', identity].concat(values))).digest('hex');
 }
 
 function palmStoreConfig(env, side) {
@@ -191,8 +199,8 @@ function createPalmStore(config, options = {}) {
             if (body.modified !== true || typeof body.etag !== 'string' || !body.etag) throw storeError('shape');
             return { modified: true, etag: body.etag };
         },
-        async probe() {
-            const body = await rpc('zto_palm_probe_v1', { p_side: config.side, p_fingerprint: config.fingerprint }, false);
+        async probe(copied) {
+            const body = await rpc('zto_palm_probe_v1', { p_side: config.side, p_fingerprint: config.fingerprint, p_copied: copied === true }, false);
             if (body.ok !== true) throw storeError('shape');
             return true;
         }
@@ -212,12 +220,13 @@ function createRouteGate(config, options = {}) {
     const now = () => (options.now || Date.now)();
     return async function routeNow() {
         const at = now();
-        if (cached && at - cached.at >= 0 && at - cached.at < ROUTE_CACHE_MS) return cached.route;
+        const keep = cached && cached.route === 'unknown' ? ROUTE_UNKNOWN_CACHE_MS : ROUTE_CACHE_MS;
+        if (cached && at - cached.at >= 0 && at - cached.at < keep) return cached.route;
         if (pending) return pending;
         const run = (async () => {
             let route;
             try { route = await readRoute(config, options); } catch (_) { route = 'unknown'; }
-            if (route !== 'unknown') cached = { route, at: now() };
+            cached = { route, at: now() };
             return route;
         })();
         pending = run;
@@ -268,15 +277,37 @@ function palmOnlyBlobs(palmStore) {
     return Object.freeze({ getStore: () => store });
 }
 
-function migratingStore(store, inner) {
+function settling(key, metadata, now) {
+    if (!key.startsWith(JOURNAL_PREFIX) || !Number.isFinite(metadata.at)) return false;
+    const age = now - metadata.at;
+    return age < JOURNAL_SETTLE_MS;
+}
+
+async function readOld(inner, key) {
+    let old;
+    try { old = await inner.getWithMetadata(key, STRONG_TEXT); } catch (_) { throw storeError('old'); }
+    if (!old) return null;
+    if (typeof old.data !== 'string') throw storeError('old');
+    const metadata = old.metadata && typeof old.metadata === 'object' && !Array.isArray(old.metadata) ? old.metadata : {};
+    return { data: old.data, metadata };
+}
+
+async function copyOld(store, inner, key, now) {
+    const old = await readOld(inner, key);
+    if (!old) return 'none';
+    if (settling(key, old.metadata, now)) return 'settling';
+    await store.set(key, old.data, { onlyIfNew: true, metadata: old.metadata });
+    return 'copied';
+}
+
+function migratingStore(store, inner, options) {
+    const now = () => (options.now || Date.now)();
     async function getWithMetadata(key, opts) {
         const hit = await store.getWithMetadata(key, opts);
         if (hit) return hit;
-        let old = null;
-        try { old = await inner.getWithMetadata(key, { type: 'text' }); } catch (_) { old = null; }
-        if (!old || typeof old.data !== 'string') return null;
-        const metadata = old.metadata && typeof old.metadata === 'object' && !Array.isArray(old.metadata) ? old.metadata : {};
-        await store.set(key, old.data, { onlyIfNew: true, metadata });
+        const copied = await copyOld(store, inner, key, now());
+        if (copied === 'none') return null;
+        if (copied === 'settling') throw storeError('settling');
         return store.getWithMetadata(key, opts);
     }
     return Object.freeze({
@@ -314,7 +345,7 @@ function blobsForNetlify(blobs, env, options = {}) {
         return routePalmBlobs(blobs, () => refusing);
     }
     const store = createPalmStore(config, options);
-    return routePalmBlobs(blobs, (inner) => migratingStore(store, inner));
+    return routePalmBlobs(blobs, (inner) => migratingStore(store, inner, options));
 }
 
 function netlifyStoreKey(env) {
@@ -336,10 +367,33 @@ function isRouteQuery(query) {
     return isOnlyQuery(query, 'zoe-route');
 }
 
+async function listedKeys(inner, prefix) {
+    const listed = await inner.list({ prefix });
+    const blobs = listed && Array.isArray(listed.blobs) ? listed.blobs : null;
+    if (!blobs) throw storeError('old');
+    return blobs.map((blob) => blob && blob.key).filter((key) => typeof key === 'string' && key.startsWith(prefix));
+}
+
+async function backfillFromBlobs(store, blobs, now) {
+    if (!blobs || typeof blobs.getStore !== 'function') return false;
+    let complete = true;
+    try {
+        const inner = blobs.getStore(AUTH_STORE_NAME);
+        for (const prefix of PALM_KEY_PREFIXES) {
+            for (const key of await listedKeys(inner, prefix)) {
+                if (await copyOld(store, inner, key, now) === 'settling') complete = false;
+            }
+        }
+    } catch (_) {
+        return false;
+    }
+    return complete;
+}
+
 function probePalmStore(config, side, options = {}) {
-    if (PROBE_SIDES.indexOf(side) === -1) return Promise.resolve({ v: 1, side: '', probed: false, reason: 'side' });
+    if (PROBE_SIDES.indexOf(side) === -1) return Promise.resolve({ v: 1, side: '', probed: false, copied: false, reason: 'side' });
     if (!config || config.ok !== true || config.side !== side) {
-        return Promise.resolve({ v: 1, side, probed: false, reason: config && config.enabled ? 'unconfigured' : 'disabled' });
+        return Promise.resolve({ v: 1, side, probed: false, copied: false, reason: config && config.enabled ? 'unconfigured' : 'disabled' });
     }
     const now = (options.now || Date.now)();
     const last = probeState.get(side);
@@ -350,14 +404,17 @@ function probePalmStore(config, side, options = {}) {
     entry.pending = (async () => {
         let result;
         try {
-            await createPalmStore(config, options).probe();
-            result = { v: 1, side, probed: true, reason: '' };
+            const store = createPalmStore(config, options);
+            const copied = side === 'edge' ? true : await backfillFromBlobs(store, options.blobs, now);
+            await store.probe(copied);
+            result = { v: 1, side, probed: true, copied, reason: copied ? '' : 'copying' };
         } catch (error) {
             const code = String(error && error.code || '');
-            result = { v: 1, side, probed: false, reason: /^ZTO_PALM_STORE_[A-Z]+$/.test(code) ? code.slice(15).toLowerCase() : 'failed' };
+            result = { v: 1, side, probed: false, copied: false, reason: /^ZTO_PALM_STORE_[A-Z]+$/.test(code) ? code.slice(15).toLowerCase() : 'failed' };
         }
         entry.result = result;
         entry.pending = null;
+        if (!result.copied && probeState.get(side) === entry) probeState.delete(side);
         return result;
     })();
     return entry.pending;
@@ -365,12 +422,20 @@ function probePalmStore(config, side, options = {}) {
 
 async function routeReply(config, options = {}) {
     if (!config || !config.url) return { v: 1, route: '', reason: 'unconfigured' };
+    const now = () => (options.now || Date.now)();
+    const key = config.transport + ' ' + config.url;
+    const at = now();
+    const last = routeReplies.get(key);
+    if (last && at - last.at >= 0 && at - last.at < (last.reply.reason === '' ? ROUTE_CACHE_MS : ROUTE_REPLY_FAILED_MS)) return last.reply;
+    let reply;
     try {
         const route = await readRoute(config, options);
-        return route === 'absent' ? { v: 1, route: '', reason: 'absent' } : { v: 1, route, reason: '' };
+        reply = route === 'absent' ? { v: 1, route: '', reason: 'absent' } : { v: 1, route, reason: '' };
     } catch (_) {
-        return { v: 1, route: '', reason: 'failed' };
+        reply = { v: 1, route: '', reason: 'failed' };
     }
+    routeReplies.set(key, { at: now(), reply });
+    return reply;
 }
 
 function probeHeaders() {
@@ -381,8 +446,12 @@ function resetProbesForTests() {
     probeState.clear();
 }
 
+function resetRouteRepliesForTests() {
+    routeReplies.clear();
+}
+
 module.exports = {
-    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, ROUTE_CACHE_MS,
+    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, ROUTE_CACHE_MS, ROUTE_UNKNOWN_CACHE_MS, JOURNAL_SETTLE_MS,
     isPalmKey, edgePublishableKey, palmStoreConfig, palmConfigFingerprint, createPalmStore, refusingStore, routePalmBlobs, palmOnlyBlobs, blobsForNetlify, netlifyStoreKey,
-    createRouteGate, isProbeQuery, isRouteQuery, probePalmStore, routeReply, probeHeaders, resetProbesForTests
+    createRouteGate, isProbeQuery, isRouteQuery, probePalmStore, routeReply, probeHeaders, resetProbesForTests, resetRouteRepliesForTests
 };

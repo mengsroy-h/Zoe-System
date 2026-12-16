@@ -437,7 +437,7 @@ function sharedReadTimeout(deps) {
     return Math.max(300, Math.min(SHARED_READ_TIMEOUT_MS, remainingOf(deps) - 1500));
 }
 
-async function sharedEntry(label, proxyKey, env, deps, canWait) {
+async function sharedEntry(label, proxyKey, env, deps, canWait, note) {
     const store = sharedStoreOf(deps);
     const cached = sharedSessions.get(label) || null;
     if (!store || sharedEntryFresh(cached)) return cached;
@@ -454,6 +454,7 @@ async function sharedEntry(label, proxyKey, env, deps, canWait) {
         sharedLoads.set(flightKey, loading);
     }
     const read = await settleWithin(() => loading, sharedReadTimeout(deps));
+    if (note && (!read.ok || !read.value.ok)) note.failed = true;
     return read.ok ? read.value.entry : sharedSessions.get(label) || null;
 }
 
@@ -593,9 +594,9 @@ async function addSiteIndex(label, store, site, prefetched) {
 }
 
 async function singleIndexedSite(deps, store) {
-    if (!store || !deps.keyLabel) return { site: '', sites: [] };
+    if (!store || !deps.keyLabel) return { site: '', sites: [], failed: false };
     const index = await readSiteIndex(deps.keyLabel, store, sharedReadTimeout(deps), false);
-    return { site: index.sites.length === 1 ? index.sites[0] : '', sites: index.sites };
+    return { site: index.sites.length === 1 ? index.sites[0] : '', sites: index.sites, failed: !index.ok };
 }
 
 async function resolvePalmSession(event, proxyKey, env, deps) {
@@ -607,14 +608,28 @@ async function resolvePalmSession(event, proxyKey, env, deps) {
     const store = sharedStoreOf(deps);
     let site = slotSite(deps.headerOf(event, SITE_HEADER)) || (own ? slotSite(own.site) : '');
     let sites = [];
-    if (!site && !own) ({ site, sites } = await singleIndexedSite(deps, store));
+    const note = { failed: false };
+    if (!site && !own) {
+        const indexed = await singleIndexedSite(deps, store);
+        site = indexed.site;
+        sites = indexed.sites;
+        if (indexed.failed) note.failed = true;
+    }
     const slot = slotOf(deps, site);
-    const entry = slot ? await sharedEntry(slot, proxyKey, env, deps, !own) : null;
+    const entry = slot ? await sharedEntry(slot, proxyKey, env, deps, !own, note) : null;
     const data = entry && entry.data;
     if (data && data.kind === 'shared') return { session: sharedView(data), entry, slot };
     if (own) return { session: own, entry, slot };
-    const reason = data && data.kind === 'rejected' ? 'palm:login-rejected' : (!site && sites.length > 1 ? 'palm:branch-unknown' : 'palm:no-session');
+    const reason = data && data.kind === 'rejected' ? 'palm:login-rejected' : note.failed ? 'palm:store'
+        : (!site && sites.length > 1 ? 'palm:branch-unknown' : 'palm:no-session');
     return { reason, entry, slot };
+}
+
+function noSession(resolved) {
+    if (resolved.reason === 'palm:store') {
+        return json(503, { code: 'ZTO_PALM_STORE_UNAVAILABLE', provider: 'zto-palm', reason: 'palm:store', retryable: true });
+    }
+    return json(401, { code: 'ZTO_AUTH_EXPIRED', provider: 'zto-palm', reason: resolved.reason });
 }
 
 function clearRenewFailures(label) {
@@ -980,7 +995,7 @@ async function handlePalm(event, query, proxyKey, deps, env = process.env) {
         const keys = protocolKeys(env);
         if (event.httpMethod === 'POST' && query.palm === 'sign') {
             const resolved = await resolvePalmSession(event, proxyKey, env, deps);
-            if (!resolved.session) return json(401, { code: 'ZTO_AUTH_EXPIRED', provider: 'zto-palm', reason: resolved.reason });
+            if (!resolved.session) return noSession(resolved);
             const sign = require('./zto-palm-sign');
             const run = (session) => sign.signPalm(event, session, deps,
                 (path, payload) => requestPalm(path, payload, session.token, keys, deps.upstreamMs(), null, SIGN_READ_PATHS.has(path)),
@@ -998,7 +1013,7 @@ async function handlePalm(event, query, proxyKey, deps, env = process.env) {
         const resolved = await resolvePalmSession(event, proxyKey, env, deps);
         if (query.diag === '1') {
             if (query.verify === '1') {
-                if (!resolved.session) return json(401, { code: 'ZTO_AUTH_EXPIRED', provider: 'zto-palm', reason: resolved.reason });
+                if (!resolved.session) return noSession(resolved);
                 const checked = await palmGetShared({ health: '1' }, resolved, proxyKey, keys, deps, env);
                 if (checked.statusCode !== 200) return checked;
             }
@@ -1008,7 +1023,7 @@ async function handlePalm(event, query, proxyKey, deps, env = process.env) {
             if (typeof deps.runtimeReport === 'function') body.runtime = deps.runtimeReport();
             return json(200, body);
         }
-        if (!resolved.session) return json(401, { code: 'ZTO_AUTH_EXPIRED', provider: 'zto-palm', reason: resolved.reason });
+        if (!resolved.session) return noSession(resolved);
         return await palmGetShared(query, resolved, proxyKey, keys, deps, env);
     } catch (error) {
         return palmFailure(error);

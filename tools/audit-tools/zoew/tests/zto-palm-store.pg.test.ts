@@ -65,7 +65,7 @@ const get = (who: any, secret: any, key: string, side: any = 'netlify', fp: any 
     callSql(c, who, 'zto_palm_blob_get_v1', { p_secret: secret, p_key: key, p_side: side, p_fingerprint: fp });
 const set = (who: any, secret: string, key: string, value: string | null, mode: any, etag: string | null = null, metadata: any = { at: 1 }, side: any = 'netlify', fp: any = FP_A) =>
     callSql(c, who, 'zto_palm_blob_set_v1', { p_secret: secret, p_key: key, p_value: value, p_metadata: metadata, p_mode: mode, p_etag: etag, p_side: side, p_fingerprint: fp });
-const probe = (who: any, secret: string, side: any, fp: any) => callSql(c, who, 'zto_palm_probe_v1', { p_secret: secret, p_side: side, p_fingerprint: fp });
+const probe = (who: any, secret: string, side: any, fp: any, copied: any = true) => callSql(c, who, 'zto_palm_probe_v1', { p_secret: secret, p_side: side, p_fingerprint: fp, p_copied: copied });
 const route = (who: any) => PG.as(c, who, 'select public.zto_palm_route_v1() as r');
 const switchTo = (who: any, to: any, expected: any) => PG.as(c, who, 'select public.admin_set_zto_palm_route($1, $2) as r', [to, expected]);
 const routeInfo = () => PG.as(c, admin, 'select public.admin_zto_palm_route() as r');
@@ -105,9 +105,11 @@ async function resetStore() {
     await setSecret(SECRET);
 }
 
+const emptyBlobs = { getStore: () => ({ list: async () => ({ blobs: [], directories: [] }), getWithMetadata: async () => null }) };
+
 async function pinBoth(netlifyEnv: any, edgeEnv: any, fetchImpl: any) {
     ps.resetProbesForTests();
-    const n = await ps.probePalmStore(ps.palmStoreConfig(netlifyEnv, 'netlify'), 'netlify', { fetch: fetchImpl });
+    const n = await ps.probePalmStore(ps.palmStoreConfig(netlifyEnv, 'netlify'), 'netlify', { fetch: fetchImpl, blobs: emptyBlobs });
     const e = await ps.probePalmStore(ps.palmStoreConfig(edgeEnv, 'edge'), 'edge', { fetch: fetchImpl });
     ps.resetProbesForTests();
     return [n, e];
@@ -276,6 +278,7 @@ it('កុងតាក់ ៖ ចាប់ផ្តើម netlify · service_rol
     for (const [side, fp] of [['ohio', FP_A], [null, FP_A], ['netlify', 'A1'.repeat(32)], ['netlify', 'a1'], ['edge', null]]) {
         expect((await probe(SERVICE, SECRET, side, fp)).error?.code).toBe('22023');
     }
+    expect((await probe(SERVICE, SECRET, 'netlify', FP_A, null)).error?.code, 'p_copied null').toBe('22023');
     expect((await probe(SERVICE, SECRET, 'edge', FP_B)).rows?.[0].r).toEqual({ v: 1, ok: true });
     expect((await switchTo(admin, 'edge', 'netlify')).error?.message).toBe('zto-palm-route:secrets-differ');
     expect((await routeInfo()).rows?.[0].r).toMatchObject({ route: 'netlify', pinned: false, storeReady: true, netlifyCurrent: true, edgeCurrent: true, probesMatch: false });
@@ -293,8 +296,15 @@ it('កុងតាក់ ៖ ចាប់ផ្តើម netlify · service_rol
     expect((await route(SERVICE)).rows?.[0].r).toEqual({ v: 1, route: 'netlify' });
     await setSecret(SECRET);
     await c.query("update private.zto_palm_probe set seen_at = now() + interval '1 second'");
+    await probe(SERVICE, SECRET, 'netlify', FP_A, false);
+    await c.query("update private.zto_palm_probe set seen_at = now() + interval '1 second'");
+    expect((await routeInfo()).rows?.[0].r).toMatchObject({ netlifyCopied: false, probesMatch: true });
+    expect((await switchTo(admin, 'edge', 'netlify')).error?.message, 'Netlify មិនទាន់ចម្លង Login ពី Blobs').toBe('zto-palm-route:netlify-not-copied');
+    expect((await route(SERVICE)).rows?.[0].r).toEqual({ v: 1, route: 'netlify' });
+    await probe(SERVICE, SECRET, 'netlify', FP_A, true);
+    await c.query("update private.zto_palm_probe set seen_at = now() + interval '1 second'");
     const flipped = (await switchTo(admin, 'edge', 'netlify')).rows?.[0].r;
-    expect(flipped).toMatchObject({ v: 1, route: 'edge', pinned: true, changedBy: 'palm-route-admin@admin.zoe.invalid', storeReady: true, probesMatch: true });
+    expect(flipped).toMatchObject({ v: 1, route: 'edge', pinned: true, changedBy: 'palm-route-admin@admin.zoe.invalid', storeReady: true, probesMatch: true, netlifyCopied: true });
     expect(flipped.changedAt).toBeGreaterThan(Date.now() - 60000);
     expect(await pinned()).toBe(FP_A);
     expect((await route(SERVICE)).rows?.[0].r).toEqual({ v: 1, route: 'edge' });
@@ -324,6 +334,23 @@ it('pin ពេលផ្លូវ = edge ៖ fingerprint ស្មើ pin ទើ�
     expect((await get(SERVICE, SECRET, SIGN_KEY, 'edge', FP_A)).error?.message).toBe('zto-palm-store:config-differs');
     expect((await get(SERVICE, SECRET, SIGN_KEY, 'edge', FP_B)).rows?.[0].r.found).toBe(true);
     expect((await switchTo(admin, 'netlify', 'edge')).rows?.[0].r.route).toBe('netlify');
+});
+
+it('race probe Netlify (fingerprint ថ្មី មិនទាន់ commit) ព្រមនឹង Admin ប្តូរទៅ edge ៖ Admin រង់ចាំ probe ហើយឃើញ fingerprint ថ្មី ➜ secrets-differ មិន pin fingerprint ចាស់', async () => {
+    await resetStore();
+    await probe(SERVICE, SECRET, 'netlify', FP_A);
+    await probe(SERVICE, SECRET, 'edge', FP_A);
+    await c2.query('begin');
+    await c2.query('set local role service_role');
+    await c2.query('select public.zto_palm_probe_v1($1, $2, $3, $4)', [SECRET, 'netlify', FP_B, true]);
+    const pendingAdmin = adminTxn(c, 'edge', 'netlify');
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    await c2.query('commit');
+    const out = await pendingAdmin;
+    if (!out.error) await c.query('commit');
+    expect(out.error).toBe('zto-palm-route:secrets-differ');
+    expect((await route(SERVICE)).rows?.[0].r.route).toBe('netlify');
+    expect(await pinned()).not.toBe(FP_A);
 });
 
 it('race Admin ពីរនាក់ចុចប្តូរព្រមគ្នា (p_expected ដដែល) ៖ មួយជោគជ័យ មួយទទួល zto-palm-route:changed', async () => {
@@ -367,8 +394,8 @@ it('differential ៖ adapter ពិត (Netlify តាម Function · Singapore 
         () => n.get(sites),
         () => e.set(key, 'x'.repeat(65537), {}),
         () => n.set(key, 'x', { metadata: { pad: 'y'.repeat(2100) } }),
-        () => n.probe(),
-        () => e.probe()
+        () => n.probe(true),
+        () => e.probe(true)
     ];
     const run = async (fetchImpl: any) => {
         const n = ps.createPalmStore(ps.palmStoreConfig(NETLIFY_ENV, 'netlify'), { fetch: fetchImpl });
@@ -489,16 +516,16 @@ it('probe ពិតពី Netlify និង Singapore លើ SQL ពិត ៖ s
     }
     const [n0, e0] = await pinBoth(base, { ...base, ZTO_PALM_STORE_SECRET: SECRET + 'q' }, real);
     expect(n0.probed).toBe(true);
-    expect(e0).toEqual({ v: 1, side: 'edge', probed: false, reason: 'refused' });
+    expect(e0).toEqual({ v: 1, side: 'edge', probed: false, copied: false, reason: 'refused' });
     const [, ek] = await pinBoth(base, { ...base, ZOE_SECRET_KEY: 'another-secret-key-0123456789' }, real);
-    expect(ek).toEqual({ v: 1, side: 'edge', probed: false, reason: 'refused' });
+    expect(ek).toEqual({ v: 1, side: 'edge', probed: false, copied: false, reason: 'refused' });
     const [, eu] = await pinBoth(base, { ...base, ZOE_SECRET_KEY: '' }, real);
-    expect(eu).toEqual({ v: 1, side: 'edge', probed: false, reason: 'unconfigured' });
+    expect(eu).toEqual({ v: 1, side: 'edge', probed: false, copied: false, reason: 'unconfigured' });
     const [nw, ew] = await pinBoth(base, { ...base, ZTO_PALM_SIGN_KEY: base.ZTO_PALM_SIGN_KEY + ' ' }, real);
     expect([nw.probed, ew.probed]).toEqual([true, true]);
     expect((await toEdge()).error?.message).toBe('zto-palm-route:secrets-differ');
     const [n1, e1] = await pinBoth(base, { ...base, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_' + 'q'.repeat(24) }, real);
-    expect([n1, e1]).toEqual([{ v: 1, side: 'netlify', probed: true, reason: '' }, { v: 1, side: 'edge', probed: true, reason: '' }]);
+    expect([n1, e1]).toEqual([{ v: 1, side: 'netlify', probed: true, copied: true, reason: '' }, { v: 1, side: 'edge', probed: true, copied: true, reason: '' }]);
     expect((await toEdge()).rows?.[0].r).toMatchObject({ route: 'edge', pinned: true, probesMatch: true });
     const fps = (await c.query('select side, fingerprint from private.zto_palm_probe order by side')).rows;
     expect(fps.map((r: any) => r.side)).toEqual(['edge', 'netlify']);

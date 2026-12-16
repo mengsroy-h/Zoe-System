@@ -259,7 +259,7 @@ it('ZTO_PALM_STORE_SECRET កំណត់ខុស ៖ មិនធ្លាក�
     expect(await response.json()).toMatchObject({ success: true, shared: false });
 });
 
-it('GET ?zoe-route=1 ៖ Netlify ប្រាប់កុងតាក់ពី Supabase តាម Function zto-palm-store (គ្មាន secret ក៏បាន) · CORS * · no-store · មិនប៉ះ ZTO ឬ Netlify Blobs', async () => {
+it('GET ?zoe-route=1 ៖ Netlify ប្រាប់កុងតាក់ពី Supabase តាម Function zto-palm-store (គ្មាន secret ក៏បាន) · ទុក ៣០ វិនាទី · CORS * · no-store · មិនប៉ះ ZTO ឬ Netlify Blobs', async () => {
     const { createFakePalmStore } = await import('./helpers/palm-store-fake');
     const store = createFakePalmStore();
     vi.stubEnv('SUPABASE_URL', 'https://palmstore.supabase.co');
@@ -271,8 +271,11 @@ it('GET ?zoe-route=1 ៖ Netlify ប្រាប់កុងតាក់ពី S
         if (href.startsWith('https://palmstore.supabase.co/')) return store.fetch(href, init);
         throw new Error('unexpected fetch ' + href);
     }));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-16T10:00:00Z'));
     for (const want of ['netlify', 'edge'] as const) {
         store.state.route = want;
+        vi.setSystemTime(Date.now() + 30_000);
         const response = await call('GET', '?zoe-route=1', {});
         expect(response.status).toBe(200);
         expect(response.headers.get('access-control-allow-origin')).toBe('*');
@@ -280,6 +283,10 @@ it('GET ?zoe-route=1 ៖ Netlify ប្រាប់កុងតាក់ពី S
         expect(await response.json()).toEqual({ v: 1, route: want, reason: '' });
     }
     expect(touched).toEqual(['https://palmstore.supabase.co/functions/v1/zto-palm-store', 'https://palmstore.supabase.co/functions/v1/zto-palm-store']);
+    store.state.route = 'netlify';
+    expect(await (await call('GET', '?zoe-route=1', {})).json(), 'ទុក ៣០ វិនាទី').toEqual({ v: 1, route: 'edge', reason: '' });
+    expect(touched.length).toBe(2);
+    vi.useRealTimers();
     const mixed = await call('GET', '?zoe-route=1&palm=1', {});
     expect(mixed.headers.get('access-control-allow-origin')).not.toBe('*');
     const post = await call('POST', '?zoe-route=1', { 'Content-Type': 'application/json' }, '{}');
@@ -287,7 +294,7 @@ it('GET ?zoe-route=1 ៖ Netlify ប្រាប់កុងតាក់ពី S
     expect(touched.length).toBe(2);
 });
 
-it('GET ?zoe-probe=1 ៖ Netlify រាយការណ៍ fingerprint secret ទៅឃ្លាំងរួម (ZoeKeyGen ប្រើមុនប្តូរទៅ Singapore) · មិនប៉ះ ZTO · មិនប៉ះ Netlify Blobs', async () => {
+it('GET ?zoe-probe=1 ៖ Netlify ផ្តល់ Netlify Blobs ដើម្បីចម្លង Login រួចរាយការណ៍ fingerprint secret ទៅឃ្លាំងរួម (ZoeKeyGen ប្រើមុនប្តូរទៅ Singapore) · មិនប៉ះ ZTO · ចម្លងមិនបាន ➜ copied false', async () => {
     const { createFakePalmStore, palmStoreEnv } = await import('./helpers/palm-store-fake');
     const req = createRequire(import.meta.url);
     const ps = req('../../../../ZoeW/netlify/functions/_shared/zto-palm-store.cjs');
@@ -301,11 +308,13 @@ it('GET ?zoe-probe=1 ៖ Netlify រាយការណ៍ fingerprint secret ទ
         if (href.startsWith('https://palmstore.supabase.co/')) return store.fetch(href, init);
         throw new Error('unexpected fetch ' + href);
     }));
+    expect(readFileSync(ENTRY, 'utf8')).toContain("palmStore.probePalmStore(palmStore.palmStoreConfig(env, 'netlify'), 'netlify', { blobs })");
     const response = await call('GET', '?zoe-probe=1', {});
     expect(response.status).toBe(200);
     expect(response.headers.get('access-control-allow-origin')).toBe('*');
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.json()).toEqual({ v: 1, side: 'netlify', probed: true, reason: '' });
+    expect(await response.json(), 'គ្មាន Netlify Blobs ក្នុងតេស្ត ➜ មិនទាន់ចម្លង ➜ ZoeKeyGen មិនឲ្យប្តូរ').toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
+    expect(store.copied.get('netlify')).toBe(false);
     expect(touched).toEqual(['https://palmstore.supabase.co/functions/v1/zto-palm-store']);
     expect(store.probes.get('netlify')).toBe(ps.palmStoreConfig(process.env, 'netlify').fingerprint);
     expect(store.probes.get('netlify')).toMatch(/^[0-9a-f]{64}$/);

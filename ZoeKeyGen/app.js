@@ -4724,7 +4724,8 @@ const SB_ADMIN_ERROR_TEXT = {
     'zto-palm-route:changed': 'ផ្លូវ ZTO Palm ត្រូវបានប្តូរពីឧបករណ៍ផ្សេង — បានធ្វើបច្ចុប្បន្នភាព សូមពិនិត្យ ហើយសម្រេចម្តងទៀត!',
     'zto-palm-route:netlify-not-ready': 'Netlify មិនទាន់ភ្ជាប់ឃ្លាំង ZTO Palm រួមទេ (ZTO_PALM_STORE_SECRET ឬ deploy ថ្មី) — App នៅ Netlify ដដែល!',
     'zto-palm-route:edge-not-ready': 'Function នៅ Singapore មិនទាន់ deploy ឬមិនទាន់មាន secret ឃ្លាំងទេ — App នៅ Netlify ដដែល!',
-    'zto-palm-route:secrets-differ': 'Secret ZTO របស់ Netlify និង Singapore មិនដូចគ្នាទាំងស្រុងទេ — សូមដាក់ឲ្យដូចគ្នាសិន · App នៅ Netlify ដដែល!'
+    'zto-palm-route:secrets-differ': 'Secret ZTO របស់ Netlify និង Singapore មិនដូចគ្នាទាំងស្រុងទេ — សូមដាក់ឲ្យដូចគ្នាសិន · App នៅ Netlify ដដែល!',
+    'zto-palm-route:netlify-not-copied': 'Netlify មិនទាន់ចម្លង Login ZTO ពី Netlify Blobs ទៅឃ្លាំងរួមរួចទេ — សូមរង់ចាំ ២ នាទី ហើយសាកម្តងទៀត · App នៅ Netlify ដដែល!'
 };
 const SB_PALM_EDGE_ORIGIN = 'https://hxcvrugautxohvubwufk.supabase.co';
 const SB_PALM_PROBES = [
@@ -4733,6 +4734,8 @@ const SB_PALM_PROBES = [
 ];
 const SB_PALM_ROUTE_NAMES = { edge: 'Singapore (Supabase Edge)', netlify: 'Netlify (អាមេរិក)' };
 const SB_PALM_PROBE_TIMEOUT_MS = 20000;
+const SB_PALM_COPY_TRIES = 3;
+const SB_PALM_COPY_GAP_MS = 4000;
 let sbPalmRouteState = null;
 let sbPalmRouteRead = false;
 const SB_ADMIN_IDLE_MS = 15 * 60 * 1000;
@@ -4838,7 +4841,7 @@ function sbAdminErrorText(result) {
 }
 
 function setSbAdminBusy(busy) {
-    ['sbAdminLoginBtn', 'sbCreateTenantBtn', 'sbIssueResetBtn'].forEach((id) => {
+    ['sbAdminLoginBtn', 'sbCreateTenantBtn', 'sbIssueResetBtn', 'sbAdminRefreshBtn'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.disabled = !!busy;
     });
@@ -5097,7 +5100,8 @@ function renderSbPalmRoute(busy) {
         line = 'ឥឡូវ ៖ ' + SB_PALM_ROUTE_NAMES[state.route]
             + (state.changedAt ? ' · ' + new Date(state.changedAt).toLocaleString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) : '')
             + '\nឃ្លាំងរួម ' + sbPalmMark(state.storeReady) + ' · Netlify ' + sbPalmMark(state.netlifyCurrent === true)
-            + ' · Singapore ' + sbPalmMark(state.edgeCurrent === true) + ' · Secret ដូចគ្នា ' + sbPalmMark(state.probesMatch === true);
+            + ' · Singapore ' + sbPalmMark(state.edgeCurrent === true) + ' · Secret ដូចគ្នា ' + sbPalmMark(state.probesMatch === true)
+            + ' · ចម្លង Login ' + sbPalmMark(state.netlifyCopied === true);
     }
     if (text) text.textContent = line;
     if (edgeBtn) edgeBtn.disabled = !!busy || !usable || state.route === 'edge';
@@ -5106,14 +5110,31 @@ function renderSbPalmRoute(busy) {
 
 const SB_PALM_PROBE_SIDES = ['Netlify', 'Singapore'];
 
+function sbPalmProbeOnce(url) {
+    return fetchWithTimeout(url, { method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error' },
+        SB_PALM_PROBE_TIMEOUT_MS, 'ZTO Palm probe timed out', (res) => res.json()).then((out) => out.body, () => null);
+}
+
+function sbPalmProbeOk(body) {
+    return !!body && body.v === 1 && body.probed === true && body.copied === true;
+}
+
 async function sbProbePalmSides(session) {
-    const results = await Promise.all(SB_PALM_PROBES.map((url) => fetchWithTimeout(url, { method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error' },
-        SB_PALM_PROBE_TIMEOUT_MS, 'ZTO Palm probe timed out', (res) => res.json()).then((out) => out.body, () => null)));
-    if (!sbAdminIsCurrent(session)) return false;
-    const failed = results.map((body, i) => (body && body.v === 1 && body.probed === true ? '' : SB_PALM_PROBE_SIDES[i]
+    let results = [];
+    for (let attempt = 0; attempt < SB_PALM_COPY_TRIES; attempt++) {
+        if (attempt) await new Promise((resolve) => setTimeout(resolve, SB_PALM_COPY_GAP_MS));
+        if (!sbAdminIsCurrent(session)) return false;
+        results = await Promise.all(SB_PALM_PROBES.map(sbPalmProbeOnce));
+        if (!sbAdminIsCurrent(session)) return false;
+        if (!results.some((body) => body && body.v === 1 && body.probed === true && body.copied === false)) break;
+    }
+    const failed = results.map((body, i) => (sbPalmProbeOk(body) ? '' : SB_PALM_PROBE_SIDES[i]
         + ' (' + (body && typeof body.reason === 'string' && /^[a-z]{1,24}$/.test(body.reason) ? body.reason : 'មិនឆ្លើយ') + ')')).filter(Boolean);
     if (failed.length) {
-        alert('ផ្ទៀងឃ្លាំង ZTO Palm មិនជាប់ ៖ ' + failed.join(' · ') + ' — App នៅ Netlify ដដែល!');
+        const copying = results.some((body) => body && body.probed === true && body.copied === false);
+        alert('ផ្ទៀងឃ្លាំង ZTO Palm មិនជាប់ ៖ ' + failed.join(' · ')
+            + (copying ? ' — Netlify កំពុងចម្លង Login ZTO ពី Netlify Blobs (កំណត់ត្រា Sign ថ្មីរង់ចាំ ២ នាទី) សូមសាកម្តងទៀតបន្តិចទៀត' : '')
+            + ' — App នៅ Netlify ដដែល!');
         return false;
     }
     return true;
@@ -5123,13 +5144,14 @@ async function sbSetPalmRoute(route) {
     const session = sbAdminSession;
     if (!session || session.url !== SB_PALM_EDGE_ORIGIN || (route !== 'edge' && route !== 'netlify')) return;
     if (!sbPalmRouteValid(sbPalmRouteState) || sbPalmRouteState.route === route) return;
+    const expected = sbPalmRouteState.route;
     const question = route === 'edge'
         ? 'ប្តូរ ZTO Palm (Login · ស្កេន · Sign) របស់ App ទាំងអស់ទៅ Singapore? App ប្តូរក្នុងប្រហែល ២ នាទី · មិនបាច់ Login ZTO ម្តងទៀត។'
         : 'ប្តូរ ZTO Palm របស់ App ទាំងអស់ត្រឡប់ទៅ Netlify វិញ? App ប្តូរក្នុងប្រហែល ២ នាទី · មិនបាច់ Login ZTO ម្តងទៀត។';
     if (!confirm(question)) return;
     await sbAdminWrite(session, async () => {
         if (route === 'edge' && !(await sbProbePalmSides(session))) return;
-        const out = await sbAdminRpc(session, 'admin_set_zto_palm_route', { p_route: route, p_expected: sbPalmRouteState.route });
+        const out = await sbAdminRpc(session, 'admin_set_zto_palm_route', { p_route: route, p_expected: expected });
         if (!sbAdminIsCurrent(session)) return;
         if (!out.ok || !sbPalmRouteValid(out.body)) {
             alert(sbAdminErrorText(out));

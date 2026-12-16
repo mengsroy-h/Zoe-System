@@ -34,6 +34,7 @@ export function edgeStoreEnv(extra: Record<string, string> = {}) {
 export function createFakePalmStore(secret = STORE_SECRET, serviceKey = SERVICE_KEY) {
     const rows = new Map<string, Row>();
     const probes = new Map<string, string>();
+    const copied = new Map<string, boolean>();
     const calls: PalmStoreCall[] = [];
     const restCalls: PalmStoreCall[] = [];
     const state = { route: 'netlify' as 'netlify' | 'edge', pinned: null as string | null };
@@ -80,8 +81,10 @@ export function createFakePalmStore(secret = STORE_SECRET, serviceKey = SERVICE_
         }
         if (name === 'zto_palm_probe_v1') {
             if (body.p_secret !== secret) return pgError(403, '42501', 'forbidden');
-            if (!['netlify', 'edge'].includes(body.p_side) || typeof body.p_fingerprint !== 'string' || !HEX64.test(body.p_fingerprint)) return pgError(400, '22023', 'bad request');
+            if (!['netlify', 'edge'].includes(body.p_side) || typeof body.p_fingerprint !== 'string' || !HEX64.test(body.p_fingerprint)
+                || typeof body.p_copied !== 'boolean') return pgError(400, '22023', 'bad request');
             probes.set(body.p_side, body.p_fingerprint);
+            copied.set(body.p_side, body.p_copied);
             return json(200, { v: 1, ok: true });
         }
         return pgError(404, 'PGRST202');
@@ -119,6 +122,7 @@ export function createFakePalmStore(secret = STORE_SECRET, serviceKey = SERVICE_
         if (route === 'edge') {
             const pin = probes.get('netlify');
             if (!pin || probes.get('edge') !== pin) throw new Error('fake: probes differ');
+            if (copied.get('netlify') !== true) throw new Error('fake: netlify not copied');
             state.pinned = pin;
         }
         state.route = route;
@@ -126,6 +130,7 @@ export function createFakePalmStore(secret = STORE_SECRET, serviceKey = SERVICE_
     return {
         rows,
         probes,
+        copied,
         calls,
         restCalls,
         state,

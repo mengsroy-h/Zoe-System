@@ -250,6 +250,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
    |---|---|---|
    | ផ្ទៀងឃ្លាំង … `disabled` | Function នោះគ្មាន `ZTO_PALM_STORE_SECRET` (ច្រើនតែ Netlify មិនទាន់ redeploy ក្រោយដាក់ env) | ជំហាន ៣–៤ |
    | ផ្ទៀងឃ្លាំង … `refused` / `unconfigured` / `មិនឆ្លើយ` | Function មួយគ្មាន/ខុស secret ឃ្លាំង · គ្មាន `ZOE_SECRET_KEY` · មិនទាន់ deploy | ជំហាន ២–៤ |
+   | ផ្ទៀងឃ្លាំង … Singapore (`origin`) | secret Supabase `ZOE_ALLOWED_ORIGINS` គ្មាន `https://zoew.netlify.app` ➜ App web នឹងត្រូវ CORS បដិសេធ | បន្ថែម origin ទៅតម្លៃដែលមានស្រាប់ (កុំលុប origin ផ្សេង) ➜ ចុចម្តងទៀត |
    | Supabase មិនទាន់មាន secret ឃ្លាំង | ជំហាន ២ មិនទាន់ធ្វើ | ជំហាន ២ |
    | Netlify / Singapore មិនទាន់ភ្ជាប់ឃ្លាំង | probe មិនទាន់ឃើញក្នុង ២ នាទីចុងក្រោយ ឬចាស់ជាង secret ឃ្លាំង | ចុចម្តងទៀត · ពិនិត្យជំហាន ៣–៤ |
    | Secret ZTO មិនដូចគ្នា | env Palm មួយខុសគ្នាសូម្បីតែមួយតួ (ដកឃ្លា · អក្សរធំតូច) ឬ `SUPABASE_URL` ផ្សេង project | ពិនិត្យជំហាន ៣–៤ |

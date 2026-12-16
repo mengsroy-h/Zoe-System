@@ -1663,6 +1663,21 @@ async function behavior() {
         ok('ត្រឡប់ Netlify ➜ មិន probe · ជោគជ័យជានិច្ច ទោះ probe មិនត្រៀម · pin នៅដដែល (Sign ដែលកំពុងរត់នៅ Singapore បញ្ចប់បាន)', probeLog.length === 0 && alertsSince(a).length === 0 && await palmRouteNow() === 'netlify'
             && (await c.query('select pinned_fingerprint from private.zto_palm_route')).rows[0].pinned_fingerprint === 'a'.repeat(64)
             && /^ឥឡូវ ៖ Netlify/.test(palmText()), alertsSince(a));
+        await c.query("update private.zto_palm_route set route = 'edge'");
+        await C.sbAdminRefresh();
+        const routeHold = K.holdResponse('admin_zto_palm_route');
+        const staleRefresh = C.sbAdminRefresh();
+        await routeHold.received.promise;
+        a = K.log.alerts.length;
+        await C.sbSetPalmRoute('netlify');
+        const afterSet = C.sbPalmRouteState && C.sbPalmRouteState.route;
+        routeHold.resolve();
+        await staleRefresh;
+        ok('Refresh ដែលចាប់ផ្តើមមុនការប្តូរ ហើយចប់ក្រោយ ➜ មិនសរសេរផ្លូវចាស់ជាន់ (A708) · ឃើញ Netlify ដូច DB', afterSet === 'netlify' && await palmRouteNow() === 'netlify'
+            && C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify' && /^ឥឡូវ ៖ Netlify/.test(palmText()) && alertsSince(a).length === 0,
+            [afterSet, C.sbPalmRouteState, palmText(), alertsSince(a)]);
+        await C.sbAdminRefresh();
+        ok('Refresh ក្រោយនោះ ➜ អានផ្លូវពី DB ធម្មតា', C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify', C.sbPalmRouteState);
         for (const mode of ['offline', 'lost']) {
             await c.query("update private.zto_palm_route set route = 'edge'");
             await C.sbAdminRefresh();

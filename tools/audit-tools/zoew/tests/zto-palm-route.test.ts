@@ -194,7 +194,7 @@ describe('អានផ្លូវ ៖ Singapore មុន រួច Netlify', (
         await flush();
         expect(calls).toHaveLength(1);
         expect(calls[0].url).toBe(EDGE_ROUTE);
-        expect(calls[0].init).toMatchObject({ method: 'GET', credentials: 'omit', cache: 'no-store' });
+        expect(calls[0].init).toMatchObject({ method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error' });
         expect(calls[0].init.headers).toBeUndefined();
         expect(calls[0].init.body).toBeUndefined();
         expect(JSON.stringify(calls[0].init)).not.toMatch(/sb_|service_role|x-zoe|apikey/i);
@@ -211,7 +211,7 @@ describe('អានផ្លូវ ៖ Singapore មុន រួច Netlify', (
         setRoute('edge', 1);
         expect(await refreshZtoPalmRoute()).toBe('netlify');
         expect(calls.map((c) => c.url)).toEqual([EDGE_ROUTE, NETLIFY_ROUTE]);
-        expect(calls[1].init).toMatchObject({ method: 'GET', credentials: 'omit', cache: 'no-store' });
+        expect(calls[1].init).toMatchObject({ method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error' });
         expect(calls[1].init.headers).toBeUndefined();
         expect(currentZtoPalmRoute()).toBe('netlify');
     });

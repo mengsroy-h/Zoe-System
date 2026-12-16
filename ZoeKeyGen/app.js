@@ -4738,6 +4738,7 @@ const SB_PALM_COPY_TRIES = 3;
 const SB_PALM_COPY_GAP_MS = 4000;
 let sbPalmRouteState = null;
 let sbPalmRouteRead = false;
+let sbPalmRouteSets = 0;
 const SB_ADMIN_IDLE_MS = 15 * 60 * 1000;
 let sbAdminSession = null;
 let sbAdminLastUseAt = 0;
@@ -5026,6 +5027,7 @@ async function sbAdminRefresh() {
     const session = sbAdminSession;
     if (!session || !sbAdminIsCurrent(session)) return;
     const refreshOwner = {};
+    const palmSets = sbPalmRouteSets;
     sbAdminRefreshOwner = refreshOwner;
     sbActivityOwner = refreshOwner;
     const body = document.getElementById('sbTenantListBody');
@@ -5064,7 +5066,7 @@ async function sbAdminRefresh() {
     sbTenantCache = tenantRows || [];
     sbMemberCache = memberRows || [];
     if (sbDeviceReadFailed) sbDeviceCache = [];
-    sbApplyPalmRoute(palmRoute);
+    if (palmSets === sbPalmRouteSets) sbApplyPalmRoute(palmRoute);
     renderSbTenantList();
 }
 
@@ -5166,6 +5168,7 @@ async function sbSetPalmRoute(route) {
             await sbAdminRefresh();
             return;
         }
+        sbPalmRouteSets++;
         sbPalmRouteRead = true;
         sbPalmRouteState = out.body;
         showToast(out.body.route === 'edge' ? '⚡ ZTO Palm ប្តូរទៅ Singapore — App ប្តូរក្នុងប្រហែល ២ នាទី' : '✅ ZTO Palm ត្រឡប់ទៅ Netlify — App ប្តូរក្នុងប្រហែល ២ នាទី', 'success');

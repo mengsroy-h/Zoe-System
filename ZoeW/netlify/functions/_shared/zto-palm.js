@@ -565,7 +565,7 @@ async function readSiteIndex(label, store, timeoutMs, force) {
         return Object.assign({ ok: true }, cached);
     }
     const read = store ? await settleWithin(() => store.getWithMetadata(SHARED_INDEX_PREFIX + label, { type: 'text' }), timeoutMs) : { ok: false };
-    if (!read.ok) return cached ? Object.assign({ ok: !force }, cached) : { ok: false, sites: [], etag: '', missing: false };
+    if (!read.ok) return cached ? Object.assign({ ok: !force && cached.sites.length > 0 }, cached) : { ok: false, sites: [], etag: '', missing: false };
     const entry = { sites: indexSites(read.value && read.value.data), etag: read.value && typeof read.value.etag === 'string' ? read.value.etag : '',
         missing: !read.value, readAt: Date.now() };
     sharedIndexes.set(label, entry);

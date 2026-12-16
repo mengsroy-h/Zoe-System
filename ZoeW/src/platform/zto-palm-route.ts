@@ -62,7 +62,7 @@ function routeOfReply(body: any): string {
 async function readRouteFrom(source: string): Promise<string> {
     try {
         if (!routeFetcher) return '';
-        const out = await routeFetcher(source, { method: 'GET', cache: 'no-store', credentials: 'omit', scope: 'page' },
+        const out = await routeFetcher(source, { method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error', scope: 'page' },
             ZTO_PALM_ROUTE_TIMEOUT_MS, 'ZTO Palm route timed out', (res: Response) => (res && res.ok ? res.json() : null));
         return routeOfReply(out && out.body);
     } catch {

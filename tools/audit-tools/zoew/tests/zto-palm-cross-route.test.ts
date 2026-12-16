@@ -229,6 +229,24 @@ describe('សោការពារ probe ៖ Singapore និង Netlify រា�
         vi.useRealTimers();
         ps.resetProbesForTests();
     });
+
+    it('ZOE_ALLOWED_ORIGINS គ្មាន origin App web ➜ probe Singapore មិនត្រៀម (origin) · មិនកត់ probe ➜ ប្តូរទៅ Singapore មិនបាន (A708)', async () => {
+        ps.resetProbesForTests();
+        const before = store.calls.length;
+        const edgeProbe = store.probes.get('edge');
+        for (const raw of ['https://localhost', 'https://keygen.example', 'https://zoew.netlify.app/', 'http://zoew.netlify.app', '']) {
+            const handler = bundle.createEdgeHandler({ env: (n: string) => n === 'ZOE_ALLOWED_ORIGINS' ? raw : process.env[n], storeFetch: store.fetch });
+            const res = await handler(new Request(EDGE_URL + '?zoe-probe=1', { method: 'GET' }));
+            expect(res.status, raw).toBe(200);
+            expect(await res.json(), raw).toEqual({ v: 1, side: 'edge', probed: false, copied: false, reason: 'origin' });
+        }
+        expect(store.calls.length).toBe(before);
+        expect(store.probes.get('edge')).toBe(edgeProbe);
+        const ok = bundle.createEdgeHandler({ env: (n: string) => n === 'ZOE_ALLOWED_ORIGINS' ? 'https://keygen.example, ' + WEB : process.env[n], storeFetch: store.fetch });
+        const res = await ok(new Request(EDGE_URL + '?zoe-probe=1', { method: 'GET' }));
+        expect(await res.json()).toEqual({ v: 1, side: 'edge', probed: true, copied: true, reason: '' });
+        ps.resetProbesForTests();
+    });
 });
 
 describe('ឆ្លងផ្លូវ ៖ Login ស្កេន និង Sign ចែកឃ្លាំងតែមួយ', () => {
@@ -695,6 +713,36 @@ describe('ឃ្លាំងអានមិនបាន ៖ មិនប្រ�
         servers.netlify = netlifyServer();
         servers.edge = edgeServer();
         expect((await send(route, 'palm=1&barcode=' + CODE, undefined, '')).body).toMatchObject({ code: 'ZTO_AUTH_EXPIRED', reason: 'palm:no-session' });
+    });
+});
+
+describe('បញ្ជីសាខាទទេក្នុង memory ហើយអានឃ្លាំងមិនបាន ៖ មិនប្រាប់ថា Login ZTO បាត់ (A708)', () => {
+    it.each([['netlify', 'edge'], ['edge', 'netlify']] as const)('%s ចាំបញ្ជីទទេ · Login លើ %s · ក្រោយ ៦០ វិ. អានបញ្ជីមិនបាន ➜ 503 ZTO_PALM_STORE_UNAVAILABLE មិនមែន 401 palm:no-session', async (route, other) => {
+        core.resetCachesForTests();
+        await loadBundle(true);
+        servers.netlify = netlifyServer();
+        servers.edge = edgeServer();
+        vi.setSystemTime(new Date('2026-12-16T10:00:00Z'));
+        try {
+            const empty = await send(route, 'palm=1&barcode=' + CODE, undefined, '');
+            expect(empty.body).toMatchObject({ code: 'ZTO_AUTH_EXPIRED', reason: 'palm:no-session' });
+            await login(other);
+            vi.setSystemTime(new Date('2026-12-16T10:01:01Z'));
+            store.setFault((c) => String(c.body?.args?.p_key ?? c.body?.p_key ?? '').startsWith('palm-sites/') ? new Response('{}', { status: 500 }) : null);
+            store.setRestFault((c) => String(c.body?.p_key ?? '').startsWith('palm-sites/') ? new Response('{}', { status: 500 }) : null);
+            const before = zto.calls.length;
+            const out = await send(route, 'palm=1&barcode=' + CODE, undefined, '');
+            expect(out.status).toBe(503);
+            expect(out.body).toMatchObject({ code: 'ZTO_PALM_STORE_UNAVAILABLE', provider: 'zto-palm', reason: 'palm:store', retryable: true });
+            expect(zto.calls.length).toBe(before);
+            store.setFault(null);
+            store.setRestFault(null);
+            expect((await send(route, 'palm=1&barcode=' + CODE, undefined, '')).body.code).not.toBe('ZTO_AUTH_EXPIRED');
+        } finally {
+            store.setFault(null);
+            store.setRestFault(null);
+            vi.useRealTimers();
+        }
     });
 });
 

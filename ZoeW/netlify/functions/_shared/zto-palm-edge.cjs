@@ -5,6 +5,7 @@ const palm = require('./zto-palm');
 const palmStore = require('./zto-palm-store.cjs');
 
 const NATIVE_APP_ORIGIN = 'https://localhost';
+const WEB_APP_ORIGIN = 'https://zoew.netlify.app';
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const QUERY_HEADER = 'x-zoe-query';
 const QUERY_HEADER_MAX = 2048;
@@ -131,7 +132,8 @@ function createEdgeHandler(options) {
             return respond(204, null, cors, { Allow: 'GET, POST, OPTIONS' });
         }
         if (method === 'GET' && direct && palmStore.isProbeQuery(query)) {
-            const result = await palmStore.probePalmStore(config, 'edge', storeOptions);
+            const result = origins.has(WEB_APP_ORIGIN) ? await palmStore.probePalmStore(config, 'edge', storeOptions)
+                : { v: 1, side: 'edge', probed: false, copied: false, reason: 'origin' };
             return respond(200, JSON.stringify(result), null, palmStore.probeHeaders());
         }
         if (method === 'GET' && direct && palmStore.isRouteQuery(query)) {

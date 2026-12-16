@@ -3,7 +3,8 @@ import { Buffer } from 'node:buffer';
 import { setImmediate, clearImmediate } from 'node:timers';
 import palmStore from './zto-palm-store.cjs';
 
-const read = (name) => realProcess.env[name];
+const raw = (name) => realProcess.env[name];
+const read = (name) => (name === 'AWS_REGION' ? raw('AWS_REGION') || raw('SB_REGION') : raw(name));
 const env = new Proxy(Object.create(null), {
     get(_target, name) {
         if (typeof name !== 'string') return undefined;

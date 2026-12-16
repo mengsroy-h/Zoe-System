@@ -164,6 +164,20 @@ describe('ច្រក HTTP របស់ Singapore', () => {
         expect(res.headers.get('access-control-allow-origin')).toBe(WEB);
     });
 
+    it('🩺 Palm លើ Singapore ៖ តំបន់ Function មកពី SB_REGION របស់ Supabase (គ្មាន AWS_REGION) ➜ «Function នៅ ap-southeast-1» (A710)', async () => {
+        vi.stubEnv('AWS_REGION', '');
+        vi.stubEnv('SB_REGION', 'ap-southeast-1');
+        const res = await servers.edge(new Request(EDGE_URL + '?palm=1&diag=1', { headers: { 'X-Zoe-Proxy-Key': KEY, Origin: WEB } }));
+        const body = await res.json();
+        expect(body).toMatchObject({ provider: 'zto-palm', runtime: { region: 'ap-southeast-1' } });
+        vi.stubEnv('SB_REGION', 'bad region');
+        const bad = await (await servers.edge(new Request(EDGE_URL + '?palm=1&diag=1', { headers: { 'X-Zoe-Proxy-Key': KEY, Origin: WEB } }))).json();
+        expect(bad.runtime).toEqual({ region: null });
+        vi.stubEnv('AWS_REGION', 'us-east-2');
+        const aws = await (await servers.edge(new Request(EDGE_URL + '?palm=1&diag=1', { headers: { 'X-Zoe-Proxy-Key': KEY, Origin: WEB } }))).json();
+        expect(aws.runtime).toEqual({ region: 'us-east-2' });
+    });
+
     it('ឃ្លាំងលើ Singapore ៖ PostgREST ផ្ទាល់ដោយ ZOE_SECRET_KEY តែមួយ (គ្មាន SUPABASE_SERVICE_ROLE_KEY ជំនួស) · key សាធារណៈនៅសម្រាប់អត្តសញ្ញាណតែប៉ុណ្ណោះ', async () => {
         vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', '');
         vi.stubEnv('SUPABASE_PUBLISHABLE_KEYS', JSON.stringify({ default: 'sb_publishable_' + 'p'.repeat(24) }));

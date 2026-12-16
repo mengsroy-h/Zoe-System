@@ -13,7 +13,7 @@ const ROUTE_REPLY_FAILED_MS = 5000;
 const JOURNAL_PREFIX = 'palm-sign-v1/';
 const JOURNAL_SETTLE_MS = 120000;
 const BACKFILL_KEYS_PER_CALL = 200;
-const BACKFILL_BUDGET_MS = 8000;
+const BACKFILL_BUDGET_MS = 4000;
 const AUTH_STORE_NAME = 'zto-auth';
 const STRONG_TEXT = Object.freeze({ type: 'text', consistency: 'strong' });
 const PROBE_NAMES = ['ZTO_PALM_SESSION_SECRET', 'ZTO_PALM_SIGN_KEY', 'ZTO_PALM_PASSWORD_KEY', 'ZTO_PROXY_KEY', 'ZTO_PROXY_KEYS',
@@ -390,18 +390,21 @@ async function listedKeys(inner, prefix) {
 async function backfillFromBlobs(store, blobs, clock) {
     if (!blobs || typeof blobs.getStore !== 'function') return false;
     const started = clock();
+    const over = (at) => at - started < 0 || at - started >= BACKFILL_BUDGET_MS;
     let complete = true;
     try {
         const inner = blobs.getStore({ name: AUTH_STORE_NAME, consistency: 'strong' });
         for (const prefix of PALM_KEY_PREFIXES) {
+            if (over(clock())) return false;
             const keys = await listedKeys(inner, prefix);
             for (let i = 0; i < keys.length; i += BACKFILL_KEYS_PER_CALL) {
+                if (over(clock())) return false;
                 const chunk = keys.slice(i, i + BACKFILL_KEYS_PER_CALL);
                 const have = await store.existing(chunk);
                 for (const key of chunk) {
                     if (have.has(key)) continue;
                     const at = clock();
-                    if (at - started < 0 || at - started >= BACKFILL_BUDGET_MS) return false;
+                    if (over(at)) return false;
                     if (await copyOld(store, inner, key, at) === 'settling') complete = false;
                 }
             }

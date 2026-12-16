@@ -4724,7 +4724,7 @@ const SB_ADMIN_ERROR_TEXT = {
     'zto-palm-route:changed': 'ផ្លូវ ZTO Palm ត្រូវបានប្តូរពីឧបករណ៍ផ្សេង — បានធ្វើបច្ចុប្បន្នភាព សូមពិនិត្យ ហើយសម្រេចម្តងទៀត!',
     'zto-palm-route:netlify-not-ready': 'Netlify មិនទាន់ភ្ជាប់ឃ្លាំង ZTO Palm រួមទេ (ZTO_PALM_STORE_SECRET ឬ deploy ថ្មី) — ផ្លូវ ZTO Palm មិនប្តូរ!',
     'zto-palm-route:edge-not-ready': 'Function នៅ Singapore មិនទាន់ deploy ឬមិនទាន់មាន secret ឃ្លាំងទេ — App នៅ Netlify ដដែល!',
-    'zto-palm-route:secrets-differ': 'Secret ZTO របស់ Netlify និង Singapore មិនដូចគ្នាទាំងស្រុងទេ — សូមដាក់ឲ្យដូចគ្នាសិន · App នៅ Netlify ដដែល!',
+    'zto-palm-route:secrets-differ': 'Secret ZTO របស់ Netlify និង Singapore មិនដូចគ្នាទាំងស្រុងទេ — សូមដាក់ឲ្យដូចគ្នាសិន · ផ្លូវ ZTO Palm មិនប្តូរ!',
     'zto-palm-route:netlify-not-copied': 'Netlify មិនទាន់ចម្លង Login ZTO ពី Netlify Blobs ទៅឃ្លាំងរួមរួចទេ — សូមរង់ចាំ ២ នាទី ហើយសាកម្តងទៀត · App នៅ Netlify ដដែល!'
 };
 const SB_PALM_EDGE_ORIGIN = 'https://hxcvrugautxohvubwufk.supabase.co';

@@ -1671,6 +1671,13 @@ async function behavior() {
         await C.sbSetPalmRoute('netlify');
         ok('probe Netlify ឆ្លើយ ok តែ DB មិនឃើញ probe ថ្មី ➜ RPC បដិសេធ netlify-not-ready · ផ្លូវនៅ Singapore', alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['zto-palm-route:netlify-not-ready']
             && await palmRouteNow() === 'edge', alertsSince(a));
+        probeSides.netlify = 'b'.repeat(64);
+        probeLog.length = 0;
+        a = K.log.alerts.length;
+        await C.sbSetPalmRoute('netlify');
+        ok('ត្រឡប់ Netlify ពេល env Palm របស់ Netlify ខុស pin ➜ RPC បដិសេធ secrets-differ · សារមិនប្រាប់ថា App នៅ Netlify · ផ្លូវនៅ Singapore (A710)',
+            alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['zto-palm-route:secrets-differ'] && /ផ្លូវ ZTO Palm មិនប្តូរ/.test(alertsSince(a).join())
+            && !/App នៅ Netlify/.test(alertsSince(a).join()) && await palmRouteNow() === 'edge', alertsSince(a));
         probeSides.netlify = 'copying';
         probeLog.length = 0;
         a = K.log.alerts.length;

@@ -71,6 +71,7 @@ as $$
     select coalesce((
         select case
             when p_side = 'netlify' and r.route = 'netlify' then true
+            when r.route = 'netlify' and (r.changed_at is null or r.changed_at <= now() - interval '5 minutes') then false
             else r.pinned_fingerprint is not null and r.pinned_fingerprint = p_fingerprint
         end
         from private.zto_palm_route r where r.id), false)
@@ -242,6 +243,9 @@ begin
         end if;
         if not (ready->>'netlifyCurrent')::boolean then
             raise exception 'zto-palm-route:netlify-not-ready' using errcode = 'P0001';
+        end if;
+        if pin is not null and pin is distinct from (select p.fingerprint from private.zto_palm_probe p where p.side = 'netlify') then
+            raise exception 'zto-palm-route:secrets-differ' using errcode = 'P0001';
         end if;
     end if;
     update private.zto_palm_route

@@ -328,7 +328,7 @@ it('កុងតាក់ ៖ ចាប់ផ្តើម netlify · service_rol
     expect((await c.query('select count(*)::int as n from private.zto_palm_route')).rows[0].n).toBe(1);
 });
 
-it('pin ពេលផ្លូវ = edge ៖ fingerprint ស្មើ pin ទើបប្រើបាន · ប្តូរត្រឡប់ netlify រក្សា pin · ប្តូរទៅ edge ម្តងទៀតចាក់ pin ថ្មី', async () => {
+it('pin ពេលផ្លូវ = edge ៖ fingerprint ស្មើ pin ទើបប្រើបាន · ត្រឡប់ netlify ទាល់តែ Netlify ស្មើ pin (A710) · Singapore ប្រើបានតែ ៥ នាទីក្រោយត្រឡប់ · ប្តូរទៅ edge ម្តងទៀតចាក់ pin ថ្មី', async () => {
     expect((await route(SERVICE)).rows?.[0].r.route).toBe('edge');
     for (const side of ['netlify', 'edge']) {
         expect((await set(SERVICE, SECRET, SIGN_KEY, side, 'any', null, {}, side, FP_A)).rows?.[0].r.modified).toBe(true);
@@ -338,11 +338,20 @@ it('pin ពេលផ្លូវ = edge ៖ fingerprint ស្មើ pin ទើ�
     }
     await probe(SERVICE, SECRET, 'netlify', FP_B);
     expect((await get(SERVICE, SECRET, SIGN_KEY, 'netlify', FP_B)).error?.message, 'probe ថ្មីមិនប្តូរ pin').toBe('zto-palm-store:config-differs');
+    expect((await switchTo(admin, 'netlify', 'edge')).error?.message, 'Netlify ខុស pin ➜ App លើ Singapore និង Netlify នឹងបិទកំណត់ត្រាដោយ secret ខុសគ្នា').toBe('zto-palm-route:secrets-differ');
+    expect((await route(SERVICE)).rows?.[0].r).toEqual({ v: 1, route: 'edge' });
+    await probe(SERVICE, SECRET, 'netlify', FP_A);
     expect((await switchTo(admin, 'netlify', 'edge')).rows?.[0].r).toMatchObject({ route: 'netlify', pinned: true });
     expect(await pinned()).toBe(FP_A);
     expect((await get(SERVICE, SECRET, SIGN_KEY, 'netlify', FP_B)).rows?.[0].r.found).toBe(true);
     expect((await get(SERVICE, SECRET, SIGN_KEY, 'edge', FP_A)).rows?.[0].r.found, 'Sign ដែលកំពុងរត់នៅ Singapore បញ្ចប់បាន').toBe(true);
     expect((await get(SERVICE, SECRET, SIGN_KEY, 'edge', FP_B)).error?.message).toBe('zto-palm-store:config-differs');
+    await c.query("update private.zto_palm_route set changed_at = now() - interval '299 seconds'");
+    expect((await get(SERVICE, SECRET, SIGN_KEY, 'edge', FP_A)).rows?.[0].r.found, 'App ដែលនៅ Singapore ក្នុង ៥ នាទី').toBe(true);
+    await c.query("update private.zto_palm_route set changed_at = now() - interval '301 seconds'");
+    expect((await get(SERVICE, SECRET, SIGN_KEY, 'edge', FP_A)).error?.message, 'ក្រោយ ៥ នាទី Singapore លែងប្រើឃ្លាំងពេលផ្លូវ = netlify').toBe('zto-palm-store:config-differs');
+    expect((await set(SERVICE, SECRET, SIGN_KEY, 'late', 'any', null, {}, 'edge', FP_A)).error?.message).toBe('zto-palm-store:config-differs');
+    await probe(SERVICE, SECRET, 'netlify', FP_B);
     expect((await switchTo(admin, 'edge', 'netlify')).error?.message).toBe('zto-palm-route:secrets-differ');
     await probe(SERVICE, SECRET, 'edge', FP_B);
     expect((await switchTo(admin, 'edge', 'netlify')).rows?.[0].r.route).toBe('edge');
@@ -368,8 +377,11 @@ it('ត្រឡប់ទៅ Netlify ៖ ទាល់តែ Netlify ភ្ជា
     await setSecret(SECRET);
     await probe(SERVICE, SECRET, 'netlify', FP_A, false);
     await c.query("update private.zto_palm_probe set seen_at = now() + interval '1 second' where side = 'netlify'");
+    expect((await switchTo(admin, 'netlify', 'edge')).error?.message, 'Netlify ខុស pin (A710)').toBe('zto-palm-route:secrets-differ');
+    await probe(SERVICE, SECRET, 'netlify', FP_B, false);
+    await c.query("update private.zto_palm_probe set seen_at = now() + interval '1 second' where side = 'netlify'");
     await c.query("update private.zto_palm_probe set seen_at = now() - interval '1 hour' where side = 'edge'");
-    expect((await switchTo(admin, 'netlify', 'edge')).rows?.[0].r).toMatchObject({ route: 'netlify', pinned: true, netlifyCurrent: true, edgeCurrent: false, probesMatch: false, netlifyCopied: false });
+    expect((await switchTo(admin, 'netlify', 'edge')).rows?.[0].r).toMatchObject({ route: 'netlify', pinned: true, netlifyCurrent: true, edgeCurrent: false, netlifyCopied: false });
     expect(await pinned()).toBe(FP_B);
 });
 

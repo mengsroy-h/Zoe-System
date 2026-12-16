@@ -837,9 +837,10 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         ps.resetProbesForTests();
     });
 
-    it('probe Netlify ៖ ចម្លងក្នុងពេលកំណត់ ៨ វិនាទី ➜ ហួស ➜ copying · probe បន្ទាប់ចម្លងបន្ត មិនចាប់ផ្តើមពីដើម (A707)', async () => {
+    it('probe Netlify ៖ ចម្លងក្នុងពេលកំណត់ ៤ វិនាទី ➜ ហួស ➜ copying · probe បន្ទាប់ចម្លងបន្ត មិនចាប់ផ្តើមពីដើម (A707 · A710)', async () => {
         ps.resetProbesForTests();
-        expect(ps.BACKFILL_BUDGET_MS).toBe(8000);
+        expect(ps.BACKFILL_BUDGET_MS).toBe(4000);
+        expect(ps.BACKFILL_BUDGET_MS + 2 * ps.STORE_TIMEOUT_MS, 'ការចម្លងចុងក្រោយ + probe នៅក្នុង ១០ វិ. របស់ Netlify').toBeLessThanOrEqual(9000);
         const mem = memoryBlobs();
         for (let i = 0; i < 250; i++) {
             const key = 'palm-sign-v1/' + i.toString(16).padStart(64, '0');
@@ -855,8 +856,8 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         expect(first).toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
         expect(fake.copied.get('netlify')).toBe(false);
         const afterFirst = fake.rows.size;
-        expect(afterFirst).toBeGreaterThan(70);
-        expect(afterFirst).toBeLessThanOrEqual(81);
+        expect(afterFirst).toBeGreaterThan(30);
+        expect(afterFirst).toBeLessThanOrEqual(41);
         let runs = 1;
         let out = first;
         while (!out.copied && runs < 10) {
@@ -865,9 +866,31 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
             runs++;
         }
         expect(out).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
-        expect(runs).toBe(4);
+        expect(runs).toBe(7);
         expect(fake.rows.size).toBe(250);
         expect(fake.calls.filter((c) => c.body.args?.p_mode)).toHaveLength(250);
+        ps.resetProbesForTests();
+    });
+
+    it('probe Netlify ៖ ពិនិត្យពេលកំណត់មុនសួរ key ម្តងៗ ផង (Supabase យឺត ➜ មិនហួសពេល Function · A710)', async () => {
+        ps.resetProbesForTests();
+        const mem = memoryBlobs();
+        for (let i = 0; i < 600; i++) {
+            const key = 'palm-sign-v1/' + i.toString(16).padStart(64, '0');
+            mem.data.set(key, 'j' + i);
+            mem.meta.set(key, { at: OLD_AT });
+        }
+        const fake = createFakePalmStore();
+        let clock = 1_000_000;
+        const net = ps.palmStoreConfig(palmStoreEnv(), 'netlify');
+        const opts = { fetch: fake.fetch, now: () => clock, blobs: mem.blobs };
+        clock += 60 * 60 * 1000;
+        expect((await ps.probePalmStore(net, 'netlify', opts)).copied).toBe(true);
+        ps.resetProbesForTests();
+        fake.calls.length = 0;
+        fake.setFault((call) => { if (call.body.rpc === 'zto_palm_blob_keys_v1') clock += 2500; return null; });
+        expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
+        expect(fake.calls.filter((c) => c.body.rpc === 'zto_palm_blob_keys_v1')).toHaveLength(2);
         ps.resetProbesForTests();
     });
 

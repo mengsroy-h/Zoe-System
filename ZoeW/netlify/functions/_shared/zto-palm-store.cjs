@@ -23,6 +23,7 @@ const PROBE_NAMES = ['ZTO_PALM_SESSION_SECRET', 'ZTO_PALM_SIGN_KEY', 'ZTO_PALM_P
     'ZTO_LIST_SIGNED_SCAN_TYPE', 'ZTO_LIST_SIGNED_SCAN_DESC', 'ZTO_LIST_SEND_SCAN_TYPE', 'ZTO_LIST_RETURN_SCAN_TYPE',
     'ZTO_LIST_PROBLEM_SCAN_TYPE', 'ZTO_LIST_MISPLACED_REASONS', 'ZTO_CACHE_TTL_MS', 'ZTO_NOT_FOUND_CACHE_TTL_MS'];
 const PROBE_GAP_MS = 10000;
+const PROBE_RETRY_MS = 2000;
 const PROBE_SIDES = ['netlify', 'edge'];
 const ROUTES = ['netlify', 'edge'];
 const STORE_RPCS = ['zto_palm_blob_get_v1', 'zto_palm_blob_keys_v1', 'zto_palm_blob_set_v1', 'zto_palm_probe_v1', 'zto_palm_route_v1'];
@@ -391,7 +392,7 @@ async function backfillFromBlobs(store, blobs, clock) {
     const started = clock();
     let complete = true;
     try {
-        const inner = blobs.getStore(AUTH_STORE_NAME);
+        const inner = blobs.getStore({ name: AUTH_STORE_NAME, consistency: 'strong' });
         for (const prefix of PALM_KEY_PREFIXES) {
             const keys = await listedKeys(inner, prefix);
             for (let i = 0; i < keys.length; i += BACKFILL_KEYS_PER_CALL) {
@@ -419,7 +420,7 @@ function probePalmStore(config, side, options = {}) {
     const now = (options.now || Date.now)();
     const last = probeState.get(side);
     if (last && last.pending) return last.pending;
-    if (last && now - last.at >= 0 && now - last.at < PROBE_GAP_MS) return Promise.resolve(last.result);
+    if (last && now - last.at >= 0 && now - last.at < (last.retry ? PROBE_RETRY_MS : PROBE_GAP_MS)) return Promise.resolve(last.result);
     const entry = { at: now, result: null, pending: null };
     probeState.set(side, entry);
     entry.pending = (async () => {
@@ -435,7 +436,7 @@ function probePalmStore(config, side, options = {}) {
         }
         entry.result = result;
         entry.pending = null;
-        if (!result.copied && probeState.get(side) === entry) probeState.delete(side);
+        if (!result.copied && probeState.get(side) === entry) probeState.set(side, { at: (options.now || Date.now)(), result, pending: null, retry: true });
         return result;
     })();
     return entry.pending;
@@ -472,7 +473,7 @@ function resetRouteRepliesForTests() {
 }
 
 module.exports = {
-    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, ROUTE_CACHE_MS, ROUTE_UNKNOWN_CACHE_MS, JOURNAL_SETTLE_MS, BACKFILL_KEYS_PER_CALL, BACKFILL_BUDGET_MS,
+    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, PROBE_RETRY_MS, ROUTE_CACHE_MS, ROUTE_UNKNOWN_CACHE_MS, JOURNAL_SETTLE_MS, BACKFILL_KEYS_PER_CALL, BACKFILL_BUDGET_MS,
     isPalmKey, edgePublishableKey, palmStoreConfig, palmConfigFingerprint, createPalmStore, refusingStore, routePalmBlobs, palmOnlyBlobs, blobsForNetlify, netlifyStoreKey,
     createRouteGate, isProbeQuery, isRouteQuery, probePalmStore, routeReply, probeHeaders, resetProbesForTests, resetRouteRepliesForTests
 };

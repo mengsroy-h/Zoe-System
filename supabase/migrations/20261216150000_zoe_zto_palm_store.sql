@@ -234,6 +234,15 @@ begin
             raise exception 'zto-palm-route:netlify-not-copied' using errcode = 'P0001';
         end if;
         select p.fingerprint into pin from private.zto_palm_probe p where p.side = 'netlify';
+    else
+        perform 1 from private.zto_palm_probe p where p.side = 'netlify' for share;
+        ready := private.zto_palm_route_readiness();
+        if not (ready->>'storeReady')::boolean then
+            raise exception 'zto-palm-route:store-missing' using errcode = 'P0001';
+        end if;
+        if not (ready->>'netlifyCurrent')::boolean then
+            raise exception 'zto-palm-route:netlify-not-ready' using errcode = 'P0001';
+        end if;
     end if;
     update private.zto_palm_route
     set route = p_route, pinned_fingerprint = pin, changed_at = now(), changed_by = auth.uid()

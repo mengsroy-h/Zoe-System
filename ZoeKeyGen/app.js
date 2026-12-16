@@ -4722,7 +4722,7 @@ const SB_ADMIN_ERROR_TEXT = {
     'forbidden': 'គណនីនេះមិនមែន Admin របស់ Supabase ទេ (តារាង platform_admins)!',
     'zto-palm-route:store-missing': 'Supabase មិនទាន់មាន secret ឃ្លាំង ZTO Palm ទេ — សូមកំណត់ private.set_zto_palm_store_secret_hash() សិន!',
     'zto-palm-route:changed': 'ផ្លូវ ZTO Palm ត្រូវបានប្តូរពីឧបករណ៍ផ្សេង — បានធ្វើបច្ចុប្បន្នភាព សូមពិនិត្យ ហើយសម្រេចម្តងទៀត!',
-    'zto-palm-route:netlify-not-ready': 'Netlify មិនទាន់ភ្ជាប់ឃ្លាំង ZTO Palm រួមទេ (ZTO_PALM_STORE_SECRET ឬ deploy ថ្មី) — App នៅ Netlify ដដែល!',
+    'zto-palm-route:netlify-not-ready': 'Netlify មិនទាន់ភ្ជាប់ឃ្លាំង ZTO Palm រួមទេ (ZTO_PALM_STORE_SECRET ឬ deploy ថ្មី) — ផ្លូវ ZTO Palm មិនប្តូរ!',
     'zto-palm-route:edge-not-ready': 'Function នៅ Singapore មិនទាន់ deploy ឬមិនទាន់មាន secret ឃ្លាំងទេ — App នៅ Netlify ដដែល!',
     'zto-palm-route:secrets-differ': 'Secret ZTO របស់ Netlify និង Singapore មិនដូចគ្នាទាំងស្រុងទេ — សូមដាក់ឲ្យដូចគ្នាសិន · App នៅ Netlify ដដែល!',
     'zto-palm-route:netlify-not-copied': 'Netlify មិនទាន់ចម្លង Login ZTO ពី Netlify Blobs ទៅឃ្លាំងរួមរួចទេ — សូមរង់ចាំ ២ នាទី ហើយសាកម្តងទៀត · App នៅ Netlify ដដែល!'
@@ -5142,6 +5142,15 @@ async function sbProbePalmSides(session) {
     return true;
 }
 
+async function sbProbePalmNetlify(session) {
+    const body = await sbPalmProbeOnce(SB_PALM_PROBES[0]);
+    if (!sbAdminIsCurrent(session)) return false;
+    if (body && body.v === 1 && body.probed === true) return true;
+    alert('Netlify មិនទាន់ភ្ជាប់ឃ្លាំង ZTO Palm រួមទេ (' + (body && typeof body.reason === 'string' && /^[a-z]{1,24}$/.test(body.reason) ? body.reason : 'មិនឆ្លើយ')
+        + ') — ត្រឡប់ទៅ Netlify ពេលនេះនឹងប្រើ Login និងកំណត់ត្រា Sign ចាស់ក្នុង Netlify Blobs · ដាក់ ZTO_PALM_STORE_SECRET លើ Netlify ហើយ deploy ម្តងទៀត — App នៅ Singapore ដដែល!');
+    return false;
+}
+
 async function sbSetPalmRoute(route) {
     const session = sbAdminSession;
     if (!session || session.url !== SB_PALM_EDGE_ORIGIN || (route !== 'edge' && route !== 'netlify')) return;
@@ -5153,6 +5162,7 @@ async function sbSetPalmRoute(route) {
     if (!confirm(question)) return;
     await sbAdminWrite(session, async () => {
         if (route === 'edge' && !(await sbProbePalmSides(session))) return;
+        if (route === 'netlify' && !(await sbProbePalmNetlify(session))) return;
         let out;
         try {
             out = await sbAdminRpc(session, 'admin_set_zto_palm_route', { p_route: route, p_expected: expected });

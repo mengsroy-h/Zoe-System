@@ -1638,7 +1638,7 @@ async function behavior() {
         probeLog.length = 0;
         await C.sbSetPalmRoute('netlify');
         ok('ឧបករណ៍ផ្សេងប្តូររួចហើយ (p_expected ចាស់) ➜ zto-palm-route:changed · Refresh · មិនប្តូរជាន់', alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['zto-palm-route:changed']
-            && C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify' && await palmRouteNow() === 'netlify' && probeLog.length === 0, [alertsSince(a), C.sbPalmRouteState]);
+            && C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify' && await palmRouteNow() === 'netlify' && probeLog.length === 1 && probeLog[0].side === 'netlify', [alertsSince(a), C.sbPalmRouteState, probeLog]);
         await c.query("update private.zto_palm_route set route = 'edge'");
         await C.sbAdminRefresh();
         K.answers.confirm.push(() => {
@@ -1659,10 +1659,27 @@ async function behavior() {
         await setStoreSecret(probeSecret);
         probeLog.length = 0;
         a = K.log.alerts.length;
+        const setsBeforeDown = setCalls().length;
         await C.sbSetPalmRoute('netlify');
-        ok('ត្រឡប់ Netlify ➜ មិន probe · ជោគជ័យជានិច្ច ទោះ probe មិនត្រៀម · pin នៅដដែល (Sign ដែលកំពុងរត់នៅ Singapore បញ្ចប់បាន)', probeLog.length === 0 && alertsSince(a).length === 0 && await palmRouteNow() === 'netlify'
+        ok('ត្រឡប់ Netlify ពេល Netlify មិនភ្ជាប់ឃ្លាំង ➜ probe តែ Netlify ម្តង មុន RPC · ប្រាប់ · មិនហៅ RPC · ផ្លូវនៅ Singapore (Netlify Blobs ចាស់មិនបើក · A709)',
+            probeLog.length === 1 && probeLog[0].side === 'netlify' && probeLog[0].init.redirect === 'error' && alertsSince(a).length === 1 && /Netlify/.test(alertsSince(a)[0])
+            && setCalls().length === setsBeforeDown && await palmRouteNow() === 'edge' && /^ឥឡូវ ៖ Singapore/.test(palmText()) && C.sbAdminBusy === false, { probes: probeLog, alerts: alertsSince(a) });
+        await setStoreSecret(probeSecret);
+        probeSides.netlify = 'nowrite';
+        probeLog.length = 0;
+        a = K.log.alerts.length;
+        await C.sbSetPalmRoute('netlify');
+        ok('probe Netlify ឆ្លើយ ok តែ DB មិនឃើញ probe ថ្មី ➜ RPC បដិសេធ netlify-not-ready · ផ្លូវនៅ Singapore', alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['zto-palm-route:netlify-not-ready']
+            && await palmRouteNow() === 'edge', alertsSince(a));
+        probeSides.netlify = 'copying';
+        probeLog.length = 0;
+        a = K.log.alerts.length;
+        await C.sbSetPalmRoute('netlify');
+        ok('ត្រឡប់ Netlify ពេល Netlify ភ្ជាប់ឃ្លាំង (ទោះនៅចម្លង · Singapore មិនឆ្លើយ) ➜ ជោគជ័យ · probe តែ Netlify · pin នៅដដែល (Sign ដែលកំពុងរត់នៅ Singapore បញ្ចប់បាន)',
+            probeLog.length === 1 && probeLog[0].side === 'netlify' && alertsSince(a).length === 0 && await palmRouteNow() === 'netlify'
             && (await c.query('select pinned_fingerprint from private.zto_palm_route')).rows[0].pinned_fingerprint === 'a'.repeat(64)
-            && /^ឥឡូវ ៖ Netlify/.test(palmText()), alertsSince(a));
+            && /^ឥឡូវ ៖ Netlify/.test(palmText()), { probes: probeLog, alerts: alertsSince(a) });
+        probeSides.netlify = 'a'.repeat(64);
         await c.query("update private.zto_palm_route set route = 'edge'");
         await C.sbAdminRefresh();
         const routeHold = K.holdResponse('admin_zto_palm_route');

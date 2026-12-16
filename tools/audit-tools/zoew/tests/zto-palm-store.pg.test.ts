@@ -352,6 +352,27 @@ it('pin ពេលផ្លូវ = edge ៖ fingerprint ស្មើ pin ទើ�
     expect((await switchTo(admin, 'netlify', 'edge')).rows?.[0].r.route).toBe('netlify');
 });
 
+it('ត្រឡប់ទៅ Netlify ៖ ទាល់តែ Netlify ភ្ជាប់ឃ្លាំង (probe Netlify ថ្មីក្នុង ២ នាទី និងក្រោយសោឃ្លាំង) ➜ Netlify គ្មានសោមិនបើក Netlify Blobs ចាស់ · មិនត្រូវការ Singapore ឬ copied (A709)', async () => {
+    await probe(SERVICE, SECRET, 'netlify', FP_B);
+    await probe(SERVICE, SECRET, 'edge', FP_B);
+    expect((await switchTo(admin, 'edge', 'netlify')).rows?.[0].r.route).toBe('edge');
+    await c.query("update private.zto_palm_probe set seen_at = now() - interval '121 seconds' where side = 'netlify'");
+    expect((await switchTo(admin, 'netlify', 'edge')).error?.message).toBe('zto-palm-route:netlify-not-ready');
+    expect((await route(SERVICE)).rows?.[0].r).toEqual({ v: 1, route: 'edge' });
+    await probe(SERVICE, SECRET, 'netlify', FP_B);
+    await c.query("update private.zto_palm_store_secret set changed_at = now() + interval '1 second'");
+    expect((await switchTo(admin, 'netlify', 'edge')).error?.message, 'probe មុនប្តូរសោឃ្លាំងមិនរាប់').toBe('zto-palm-route:netlify-not-ready');
+    await c.query('delete from private.zto_palm_store_secret');
+    expect((await switchTo(admin, 'netlify', 'edge')).error?.message).toBe('zto-palm-route:store-missing');
+    expect((await route(SERVICE)).rows?.[0].r).toEqual({ v: 1, route: 'edge' });
+    await setSecret(SECRET);
+    await probe(SERVICE, SECRET, 'netlify', FP_A, false);
+    await c.query("update private.zto_palm_probe set seen_at = now() + interval '1 second' where side = 'netlify'");
+    await c.query("update private.zto_palm_probe set seen_at = now() - interval '1 hour' where side = 'edge'");
+    expect((await switchTo(admin, 'netlify', 'edge')).rows?.[0].r).toMatchObject({ route: 'netlify', pinned: true, netlifyCurrent: true, edgeCurrent: false, probesMatch: false, netlifyCopied: false });
+    expect(await pinned()).toBe(FP_B);
+});
+
 it('race probe Netlify (fingerprint ថ្មី មិនទាន់ commit) ព្រមនឹង Admin ប្តូរទៅ edge ៖ Admin រង់ចាំ probe ហើយឃើញ fingerprint ថ្មី ➜ secrets-differ មិន pin fingerprint ចាស់', async () => {
     await resetStore();
     await probe(SERVICE, SECRET, 'netlify', FP_A);

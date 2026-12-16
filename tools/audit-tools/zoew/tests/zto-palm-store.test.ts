@@ -737,7 +737,7 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         await ps.createPalmStore(ps.palmStoreConfig(palmStoreEnv(), 'netlify'), { fetch: fake.fetch }).set(SITES, 'newer-sites', { onlyIfNew: true });
         const out = await ps.probePalmStore(ps.palmStoreConfig(palmStoreEnv(), 'netlify'), 'netlify', { fetch: fake.fetch, now, blobs: mem.blobs });
         expect(out).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
-        expect(mem.blobs.getStore).toHaveBeenCalledWith('zto-auth');
+        expect(mem.blobs.getStore.mock.calls).toEqual([[{ name: 'zto-auth', consistency: 'strong' }]]);
         expect(fake.rows.get(SESSION)?.value).toBe('old-session');
         expect(fake.rows.get(SIGN)?.value).toBe('old-journal');
         expect(fake.rows.get(SITES)?.value).toBe('newer-sites');
@@ -751,7 +751,7 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         ps.resetProbesForTests();
     });
 
-    it('probe Netlify ៖ កំណត់ត្រា Sign ថ្មីពេក ឬ list/អាន Blobs បរាជ័យ ➜ copied false (reason copying) · មិនទុក ១០ វិនាទី · Edge copied true ជានិច្ច', async () => {
+    it('probe Netlify ៖ កំណត់ត្រា Sign ថ្មីពេក ឬ list/អាន Blobs បរាជ័យ ➜ copied false (reason copying) · ទុកតែ ២ វិនាទី (មិនទុក ១០ វិនាទី) · Edge copied true ជានិច្ច', async () => {
         ps.resetProbesForTests();
         const mem = memoryBlobs();
         mem.data.set(SIGN, 'young');
@@ -762,6 +762,8 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
         expect(fake.copied.get('netlify')).toBe(false);
         mem.meta.set(SIGN, { at: OLD_AT });
+        expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
+        ps.resetProbesForTests();
         expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
         ps.resetProbesForTests();
         mem.store.list.mockRejectedValueOnce(new Error('list down'));
@@ -772,6 +774,40 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         expect(await ps.probePalmStore(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), 'edge', { fetch: fake.fetch, now }))
             .toEqual({ v: 1, side: 'edge', probed: true, copied: true, reason: '' });
         expect(fake.copied.get('edge')).toBe(true);
+        ps.resetProbesForTests();
+    });
+
+    it('probe ដែលមិនទាន់ copied ឬបរាជ័យ ➜ ចាំ ២ វិនាទី (អ្នកណាក៏ហៅ ?zoe-probe=1 ជាប់ៗមិនបាន) · ក្រោយ ២ វិនាទី probe ម្តងទៀត (A709)', async () => {
+        ps.resetProbesForTests();
+        expect(ps.PROBE_RETRY_MS).toBe(2000);
+        let t = 1_000_000;
+        const mem = memoryBlobs();
+        mem.data.set(SIGN, 'young');
+        mem.meta.set(SIGN, { at: t - 5 });
+        const fake = createFakePalmStore();
+        const opts = { fetch: fake.fetch, now: () => t, blobs: mem.blobs };
+        const net = ps.palmStoreConfig(palmStoreEnv(), 'netlify');
+        expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
+        const calls = fake.calls.length;
+        const lists = mem.store.list.mock.calls.length;
+        t += ps.PROBE_RETRY_MS - 1;
+        mem.meta.set(SIGN, { at: OLD_AT });
+        expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
+        expect(fake.calls.length).toBe(calls);
+        expect(mem.store.list.mock.calls.length).toBe(lists);
+        t += 1;
+        expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
+        expect(fake.calls.length).toBeGreaterThan(calls);
+        const edge = ps.palmStoreConfig(edgeStoreEnv(), 'edge');
+        fake.setFault(() => { throw new Error('down'); });
+        expect((await ps.probePalmStore(edge, 'edge', opts)).reason).toBe('network');
+        const failed = fake.calls.length;
+        fake.setFault(null);
+        t += ps.PROBE_RETRY_MS - 1;
+        expect((await ps.probePalmStore(edge, 'edge', opts)).reason).toBe('network');
+        expect(fake.calls.length).toBe(failed);
+        t += 1;
+        expect(await ps.probePalmStore(edge, 'edge', opts)).toEqual({ v: 1, side: 'edge', probed: true, copied: true, reason: '' });
         ps.resetProbesForTests();
     });
 
@@ -824,6 +860,7 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         let runs = 1;
         let out = first;
         while (!out.copied && runs < 10) {
+            clock += ps.PROBE_RETRY_MS;
             out = await ps.probePalmStore(net, 'netlify', opts);
             runs++;
         }

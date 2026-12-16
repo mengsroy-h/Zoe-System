@@ -336,3 +336,35 @@ describe('អានផ្លូវ ៖ Singapore មុន រួច Netlify', (
         expect(calls.every((c) => c.url === EDGE_ROUTE)).toBe(true);
     });
 });
+
+describe('A711 ៖ App ភ្ញាក់ពីគេង ឬអ៊ីនធឺណិតត្រឡប់មកវិញ ➜ អានផ្លូវភ្លាម (សំណើ Palm ដំបូងមិនទៅផ្លូវចាស់)', () => {
+    it.each(['visibilitychange', 'online'])('ផ្លូវ edge ចាស់ជាង ២ នាទី ➜ %s ➜ អានផ្លូវ ➜ Palm ទៅ Netlify', async (event) => {
+        routeFetch(() => reply('netlify'));
+        setRoute('edge', Date.now() - ZTO_PALM_ROUTE_TTL_MS - 1);
+        (event === 'online' ? window : document).dispatchEvent(new Event(event));
+        await vi.waitFor(() => expect(JSON.parse(String(window.localStorage.getItem(ZTO_PALM_ROUTE_STORE_KEY))).route).toBe('netlify'));
+        expect(ztoPalmEdgeTarget(FN + '?palm=1&barcode=KH1')).toBe('');
+    });
+
+    it('ផ្លូវថ្មី (ក្រោម ២ នាទី) ➜ ភ្ញាក់មិនអានផ្លូវ', async () => {
+        const calls = routeFetch(() => reply('netlify'));
+        setRoute('edge');
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('online'));
+        await flush();
+        expect(calls).toHaveLength(0);
+        expect(ztoPalmEdgeTarget(FN + '?palm=1&barcode=KH1')).toBe(EDGE + '?palm=1&barcode=KH1');
+    });
+
+    it('មិនដែលប្រើ Palm (គ្មានផ្លូវចាំ) ➜ ភ្ញាក់ ឬ online ១០ ដងមិនហៅ Supabase (ហាង Cookie/Firebase មិនខាតកូតា Edge)', async () => {
+        const calls = routeFetch(() => reply('edge'));
+        window.localStorage.removeItem(ZTO_PALM_ROUTE_STORE_KEY);
+        for (let i = 0; i < 10; i++) {
+            document.dispatchEvent(new Event('visibilitychange'));
+            window.dispatchEvent(new Event('online'));
+            await flush();
+        }
+        expect(calls).toHaveLength(0);
+        expect(window.localStorage.getItem(ZTO_PALM_ROUTE_STORE_KEY)).toBeNull();
+    });
+});

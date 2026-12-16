@@ -14,6 +14,10 @@ const JOURNAL_PREFIX = 'palm-sign-v1/';
 const JOURNAL_SETTLE_MS = 120000;
 const BACKFILL_KEYS_PER_CALL = 200;
 const BACKFILL_BUDGET_MS = 4000;
+const BACKFILL_DEADLINE_MS = BACKFILL_BUDGET_MS + STORE_TIMEOUT_MS;
+const BACKFILL_PARALLEL = 6;
+const BACKFILL_SEEN_MS = 600000;
+const BACKFILL_SEEN_MAX = 100000;
 const AUTH_STORE_NAME = 'zto-auth';
 const STRONG_TEXT = Object.freeze({ type: 'text', consistency: 'strong' });
 const PROBE_NAMES = ['ZTO_PALM_SESSION_SECRET', 'ZTO_PALM_SIGN_KEY', 'ZTO_PALM_PASSWORD_KEY', 'ZTO_PROXY_KEY', 'ZTO_PROXY_KEYS',
@@ -29,6 +33,7 @@ const ROUTES = ['netlify', 'edge'];
 const STORE_RPCS = ['zto_palm_blob_get_v1', 'zto_palm_blob_keys_v1', 'zto_palm_blob_set_v1', 'zto_palm_probe_v1', 'zto_palm_route_v1'];
 const probeState = new Map();
 const routeReplies = new Map();
+const backfillSeen = new Map();
 
 function isPalmKey(key) {
     return typeof key === 'string' && PALM_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
@@ -387,32 +392,73 @@ async function listedKeys(inner, prefix) {
     return blobs.map((blob) => blob && blob.key).filter((key) => typeof key === 'string' && key.startsWith(prefix));
 }
 
-async function backfillFromBlobs(store, blobs, clock) {
+function seenFor(config) {
+    const id = crypto.createHash('sha256').update(JSON.stringify([config.transport, config.url, config.secret])).digest('hex');
+    if (!backfillSeen.has(id)) backfillSeen.set(id, new Map());
+    return backfillSeen.get(id);
+}
+
+async function backfillFromBlobs(store, blobs, clock, seen, run) {
     if (!blobs || typeof blobs.getStore !== 'function') return false;
     const started = clock();
-    const over = (at) => at - started < 0 || at - started >= BACKFILL_BUDGET_MS;
+    const over = (at) => run.stopped || at - started < 0 || at - started >= BACKFILL_BUDGET_MS;
+    const known = (key) => {
+        const at = seen.get(key);
+        if (at === undefined) return false;
+        const age = clock() - at;
+        return age >= 0 && age < BACKFILL_SEEN_MS;
+    };
+    const mark = (key) => {
+        if (seen.size >= BACKFILL_SEEN_MAX) seen.clear();
+        seen.set(key, clock());
+    };
     let complete = true;
+    const pool = async (items, work) => {
+        let next = 0;
+        const worker = async () => {
+            while (next < items.length) {
+                if (over(clock())) { run.stopped = true; return; }
+                const item = items[next++];
+                try { await work(item); } catch (error) { run.stopped = true; throw error; }
+            }
+        };
+        await Promise.all(Array.from({ length: Math.min(BACKFILL_PARALLEL, items.length) }, worker));
+        if (run.stopped) throw storeError('budget');
+    };
     try {
         const inner = blobs.getStore({ name: AUTH_STORE_NAME, consistency: 'strong' });
         for (const prefix of PALM_KEY_PREFIXES) {
             if (over(clock())) return false;
-            const keys = await listedKeys(inner, prefix);
-            for (let i = 0; i < keys.length; i += BACKFILL_KEYS_PER_CALL) {
-                if (over(clock())) return false;
-                const chunk = keys.slice(i, i + BACKFILL_KEYS_PER_CALL);
+            const keys = (await listedKeys(inner, prefix)).filter((key) => !known(key));
+            const chunks = [];
+            for (let i = 0; i < keys.length; i += BACKFILL_KEYS_PER_CALL) chunks.push(keys.slice(i, i + BACKFILL_KEYS_PER_CALL));
+            const missing = [];
+            await pool(chunks, async (chunk) => {
                 const have = await store.existing(chunk);
                 for (const key of chunk) {
-                    if (have.has(key)) continue;
-                    const at = clock();
-                    if (over(at)) return false;
-                    if (await copyOld(store, inner, key, at) === 'settling') complete = false;
+                    if (have.has(key)) mark(key);
+                    else missing.push(key);
                 }
-            }
+            });
+            await pool(missing, async (key) => {
+                const result = await copyOld(store, inner, key, clock());
+                if (result === 'settling') complete = false;
+                else mark(key);
+            });
         }
     } catch (_) {
         return false;
     }
     return complete;
+}
+
+function withinDeadline(work, run, ms) {
+    let timer = null;
+    const late = new Promise((resolve) => {
+        timer = setTimeout(() => { run.stopped = true; resolve(false); }, ms);
+        if (timer && typeof timer.unref === 'function') timer.unref();
+    });
+    return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 function probePalmStore(config, side, options = {}) {
@@ -430,7 +476,9 @@ function probePalmStore(config, side, options = {}) {
         let result;
         try {
             const store = createPalmStore(config, options);
-            const copied = side === 'edge' ? true : await backfillFromBlobs(store, options.blobs, () => (options.now || Date.now)());
+            const run = { stopped: false };
+            const deadline = Number.isFinite(options.backfillDeadlineMs) && options.backfillDeadlineMs > 0 ? options.backfillDeadlineMs : BACKFILL_DEADLINE_MS;
+            const copied = side === 'edge' ? true : await withinDeadline(backfillFromBlobs(store, options.blobs, () => (options.now || Date.now)(), seenFor(config), run), run, deadline);
             await store.probe(copied);
             result = { v: 1, side, probed: true, copied, reason: copied ? '' : 'copying' };
         } catch (error) {
@@ -469,6 +517,7 @@ function probeHeaders() {
 
 function resetProbesForTests() {
     probeState.clear();
+    backfillSeen.clear();
 }
 
 function resetRouteRepliesForTests() {
@@ -476,7 +525,7 @@ function resetRouteRepliesForTests() {
 }
 
 module.exports = {
-    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, PROBE_RETRY_MS, ROUTE_CACHE_MS, ROUTE_UNKNOWN_CACHE_MS, JOURNAL_SETTLE_MS, BACKFILL_KEYS_PER_CALL, BACKFILL_BUDGET_MS,
+    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, PROBE_RETRY_MS, ROUTE_CACHE_MS, ROUTE_UNKNOWN_CACHE_MS, JOURNAL_SETTLE_MS, BACKFILL_KEYS_PER_CALL, BACKFILL_BUDGET_MS, BACKFILL_DEADLINE_MS, BACKFILL_PARALLEL, BACKFILL_SEEN_MS,
     isPalmKey, edgePublishableKey, palmStoreConfig, palmConfigFingerprint, createPalmStore, refusingStore, routePalmBlobs, palmOnlyBlobs, blobsForNetlify, netlifyStoreKey,
     createRouteGate, isProbeQuery, isRouteQuery, probePalmStore, routeReply, probeHeaders, resetProbesForTests, resetRouteRepliesForTests
 };

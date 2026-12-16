@@ -186,8 +186,8 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
     - កំណត់ត្រា Sign (`palm-sign-v1/`) ដែលចាស់តិចជាង ២ នាទី មិនចម្លងទេ ៖ instance Netlify ចាស់ (មុន redeploy) អាចកំពុងសរសេរវា ➜ Sign កញ្ចប់នោះរង់ចាំ (503 · App សាកម្តងទៀត)។
       session និងបញ្ជីសាខាចម្លងភ្លាម។
     - **probe Netlify ចម្លងទាំងអស់** ៖ `?zoe-probe=1` លើ Netlify រាយ key Palm ទាំង ៣ ក្នុង Netlify Blobs ហើយចម្លងអ្វីដែលមិនទាន់មាន ➜ ឆ្លើយ `copied: true` តែពេលចម្លងរួចទាំងអស់
-      (Singapore ឆ្លើយ `copied: true` ជានិច្ច)។ វាសួរ `zto_palm_blob_keys_v1` ម្តង ២០០ key ហើយរំលង key ដែលមានរួច · ចម្លងក្នុង ៤ វិ. ម្តង (ពិនិត្យមុនការរាយ · ការសួរ key · ការចម្លងនីមួយៗ ➜ ការចម្លងចុងក្រោយ និង probe នៅក្នុង ១០ វិ. របស់ Netlify) ➜ មិនទាន់រួច ➜ `copying`
-      ហើយ probe ក្រោយបន្តតែ key ដែលនៅខ្វះ (ហាងធំអាចត្រូវចុចពីរបីដង)។ instance នីមួយៗទុកលទ្ធផល probe ៖ `copied` ➜ ១០ វិ. · មិនទាន់ `copied` ឬបរាជ័យ ➜ ២ វិ.
+      (Singapore ឆ្លើយ `copied: true` ជានិច្ច)។ វាសួរ `zto_palm_blob_keys_v1` ម្តង ២០០ key ហើយរំលង key ដែលមានរួច · ចម្លងក្នុង ៤ វិ. ម្តង (ពិនិត្យមុនការរាយ · ការសួរ key · ការចម្លងនីមួយៗ) · សួរ key និងចម្លងព្រមគ្នា ៦ · Netlify Blobs ឬឃ្លាំងគាំង ➜ ឈប់ក្រោយ ៤ វិ. + timeout ឃ្លាំង ➜ ការចម្លង និង probe នៅក្នុង ១០ វិ. របស់ Netlify ➜ មិនទាន់រួច ➜ `copying`
+      ហើយ probe ក្រោយបន្តតែ key ដែលនៅខ្វះ ៖ instance ចាំ key ដែលឃើញក្នុងឃ្លាំងរួច ១០ នាទី ➜ មិនសួរម្តងទៀត (ហាងធំអាចត្រូវចុចច្រើនដង តែរាល់ដងទៅមុខ)។ instance នីមួយៗទុកលទ្ធផល probe ៖ `copied` ➜ ១០ វិ. · មិនទាន់ `copied` ឬបរាជ័យ ➜ ២ វិ.
       (`PROBE_RETRY_MS` · នរណាហៅ `?zoe-probe=1` ជាប់ៗក៏មិនបង្កើនការអាន Netlify Blobs ឬ Supabase ដែរ)។ Supabase មិនឲ្យប្តូរទៅ Singapore ទេ រហូតដល់ probe Netlify ថ្មីបំផុតកត់ `copied` ➜ Singapore ឃើញ Login ទាំងអស់ ទោះហាងមិនទាន់ប្រើ Netlify ក្រោយដាក់ secret។
   - **pin** ៖ ពេលប្តូរទៅ Singapore ➜ Supabase ចាក់ fingerprint នៃ env Palm របស់ Netlify (sha256 មិនមែនតម្លៃ)។ ពេលផ្លូវ = Singapore ➜ Function ណាដែល env Palm ខុស pin
     ហៅឃ្លាំងមិនបាន (`config-differs`) ➜ secret Sign ពីរកន្លែងខុសគ្នាមិនអាចសរសេរកំណត់ត្រាចូលគ្នាបានទេ។
@@ -201,7 +201,8 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
   - ការការពារ 04 ស្ទួន (ចុះទិន្នន័យកញ្ចប់ម្តងទៀតក្នុងពេលខ្លី) នៅក្នុង memory របស់ instance នីមួយៗ មិនរួមគ្នារវាង Netlify និង Singapore ទេ ៖ 04 ទ្វេដងមិនខូចទិន្នន័យ (ZTO ទទួលដដែល) ហើយ 05 (Sign) នៅការពារដោយកំណត់ត្រាក្នុងឃ្លាំងរួម។
 - **App អានផ្លូវ** ៖ `GET …/functions/v1/zto-order-detail?zoe-route=1` (Singapore) មុន · បរាជ័យ ➜ `GET /.netlify/functions/zto-order-detail?zoe-route=1` ·
   គ្មាន header · គ្មាន key · ទុក ~២ នាទី (localStorage · មិនបាន ➜ memory)។ អានមិនបាន ➜ ប្រើផ្លូវចុងក្រោយដែលដឹង · មិនដែលដឹង ➜ Netlify។
-  URL ដែលមាន `palm` ជាន់គ្នា ➜ Netlify ជានិច្ច។
+  URL ដែលមាន `palm` ជាន់គ្នា ➜ Netlify ជានិច្ច។ App ភ្ញាក់ពីគេង ឬអ៊ីនធឺណិតត្រឡប់មកវិញ ហើយផ្លូវដែលចាំចាស់ជាង ~២ នាទី ➜ អានផ្លូវភ្លាម (ឧបករណ៍មិនដែលប្រើ Palm គ្មានផ្លូវចាំ ➜ មិនហៅ Supabase)
+  (សំណើ Palm ដែលផ្ញើមុនការអានចប់ អាចទៅផ្លូវចាស់ ➜ Singapore ក្រោយ ៥ នាទីបដិសេធ 503 ដែលសាកម្តងទៀតបាន មិនដែល Sign ពីរដង)។
 - **ការប្តូរដោយដៃ តែប៉ុណ្ណោះ** ៖ App មិនប្តូរផ្លូវដោយខ្លួនឯងទេ។ Supabase Edge Functions ទាំងមូលគាំង ➜ Palm ឈប់ទាំងពីរផ្លូវ (ឃ្លាំងនៅទីនោះ) · Cookie នៅដំណើរការ។
   ការត្រឡប់ទៅ Netlify ជួយពេល `zto-order-detail` នៅ Singapore ខូច មិនមែនពេល Supabase ទាំងមូលគាំងទេ។
   ផ្លូវ Netlify ក្រោយដាក់ secret យឺតជាងមុនការផ្លាស់ ព្រោះឃ្លាំងនៅ Singapore (Ohio ⇄ Singapore រាល់ការអាន/សរសេរ) ➜ វាជាផ្លូវបម្រុង។

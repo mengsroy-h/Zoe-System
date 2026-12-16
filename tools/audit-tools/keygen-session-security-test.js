@@ -491,7 +491,7 @@ function listRefreshFixture(kind) {
     }
     if (src.includes('function sbApplyPalmRoute(')) {
         // កុងតាក់ផ្លូវ ZTO Palm ៖ Supabase ក្នុងតេស្តនេះមិនមែនរបស់ App ➜ មិនអានផ្លូវ (keygen-supabase-admin-test វាស់ឥរិយាបថពិត)
-        vm.runInContext(realDecl('SB_PALM_EDGE_ORIGIN') + '\nvar sbApplyPalmRoute = () => {};', ctx);
+        vm.runInContext(realDecl('SB_PALM_EDGE_ORIGIN') + '\nvar sbApplyPalmRoute = () => {};\nvar sbPalmRouteSets = 0;', ctx);
     }
     vm.runInContext(slice(['seatLimitOf', 'seatMetaText', 'seatMetaOf', 'seatDevicesOf', 'refreshKeyList', 'sbAdminRows', 'sbAdminRefresh']), ctx);
     const start = () => {

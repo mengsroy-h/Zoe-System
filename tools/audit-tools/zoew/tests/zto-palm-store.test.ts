@@ -837,7 +837,7 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         ps.resetProbesForTests();
     });
 
-    it('probe Netlify ៖ ចម្លងក្នុងពេលកំណត់ ៤ វិនាទី ➜ ហួស ➜ copying · probe បន្ទាប់ចម្លងបន្ត មិនចាប់ផ្តើមពីដើម (A707 · A710)', async () => {
+    it('probe Netlify ៖ ចម្លងក្នុងពេលកំណត់ ៤ វិនាទី ➜ ហួស ➜ copying · probe បន្ទាប់ចម្លងបន្ត មិនចាប់ផ្តើមពីដើម (A707 · A710 · A711)', async () => {
         ps.resetProbesForTests();
         expect(ps.BACKFILL_BUDGET_MS).toBe(4000);
         expect(ps.BACKFILL_BUDGET_MS + 2 * ps.STORE_TIMEOUT_MS, 'ការចម្លងចុងក្រោយ + probe នៅក្នុង ១០ វិ. របស់ Netlify').toBeLessThanOrEqual(9000);
@@ -857,7 +857,7 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         expect(fake.copied.get('netlify')).toBe(false);
         const afterFirst = fake.rows.size;
         expect(afterFirst).toBeGreaterThan(30);
-        expect(afterFirst).toBeLessThanOrEqual(41);
+        expect(afterFirst, 'ចម្លងដែលកំពុងរត់ពេលហួសពេលកំណត់ (A711 ៖ ព្រមគ្នា ៦)').toBeLessThanOrEqual(40 + ps.BACKFILL_PARALLEL);
         let runs = 1;
         let out = first;
         while (!out.copied && runs < 10) {
@@ -866,7 +866,7 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
             runs++;
         }
         expect(out).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
-        expect(runs).toBe(7);
+        expect(runs).toBe(6);
         expect(fake.rows.size).toBe(250);
         expect(fake.calls.filter((c) => c.body.args?.p_mode)).toHaveLength(250);
         ps.resetProbesForTests();
@@ -893,6 +893,105 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         expect(fake.calls.filter((c) => c.body.rpc === 'zto_palm_blob_keys_v1')).toHaveLength(2);
         ps.resetProbesForTests();
     });
+
+    it('ហាងធំ ៥០០០ key ៖ សួរ key យឺត ➜ probe ចាំ key ដែលឃើញរួច មិនចាប់ផ្តើមពីដើម ➜ ចប់ (A711)', async () => {
+        ps.resetProbesForTests();
+        const mem = memoryBlobs();
+        for (let i = 0; i < 5000; i++) {
+            const key = 'palm-sign-v1/' + i.toString(16).padStart(64, '0');
+            mem.data.set(key, 'j' + i);
+            mem.meta.set(key, { at: OLD_AT });
+        }
+        const fake = createFakePalmStore();
+        let clock = 1_000_000;
+        const net = ps.palmStoreConfig(palmStoreEnv(), 'netlify');
+        const opts = { fetch: fake.fetch, now: () => clock, blobs: mem.blobs };
+        let out = await ps.probePalmStore(net, 'netlify', opts);
+        for (let runs = 1; !out.copied && runs < 50; runs++) { clock += ps.PROBE_RETRY_MS; out = await ps.probePalmStore(net, 'netlify', opts); }
+        expect(out.copied).toBe(true);
+        expect(fake.rows.size).toBe(5000);
+        ps.resetProbesForTests();
+        fake.calls.length = 0;
+        fake.setFault((call) => { if (call.body.rpc === 'zto_palm_blob_keys_v1') clock += 400; return null; });
+        out = await ps.probePalmStore(net, 'netlify', opts);
+        let runs = 1;
+        while (!out.copied && runs < 50) { clock += ps.PROBE_RETRY_MS; out = await ps.probePalmStore(net, 'netlify', opts); runs++; }
+        expect(out).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
+        expect(runs).toBeLessThanOrEqual(4);
+        expect(fake.calls.filter((c) => c.body.rpc === 'zto_palm_blob_keys_v1')).toHaveLength(25);
+        expect(fake.calls.filter((c) => c.body.args?.p_mode)).toHaveLength(0);
+        ps.resetProbesForTests();
+    });
+
+    it('key ដែលឃើញរួចចាំតែ ១០ នាទី ➜ ក្រោយនោះសួរ Supabase ម្តងទៀត ហើយចម្លងអ្វីដែលបាត់ (A711)', async () => {
+        ps.resetProbesForTests();
+        expect(ps.BACKFILL_SEEN_MS).toBe(10 * 60 * 1000);
+        const mem = memoryBlobs();
+        mem.data.set(SESSION, 'old-session');
+        const fake = createFakePalmStore();
+        let clock = 1_000_000;
+        const net = ps.palmStoreConfig(palmStoreEnv(), 'netlify');
+        const opts = { fetch: fake.fetch, now: () => clock, blobs: mem.blobs };
+        expect((await ps.probePalmStore(net, 'netlify', opts)).copied).toBe(true);
+        expect(fake.rows.has(SESSION)).toBe(true);
+        fake.rows.delete(SESSION);
+        fake.calls.length = 0;
+        clock += ps.BACKFILL_SEEN_MS - 1;
+        expect((await ps.probePalmStore(net, 'netlify', opts)).copied).toBe(true);
+        expect(fake.calls.filter((c) => c.body.rpc === 'zto_palm_blob_keys_v1')).toHaveLength(0);
+        clock += ps.PROBE_GAP_MS;
+        expect((await ps.probePalmStore(net, 'netlify', opts)).copied).toBe(true);
+        expect(fake.calls.filter((c) => c.body.rpc === 'zto_palm_blob_keys_v1')).toHaveLength(1);
+        expect(fake.rows.has(SESSION)).toBe(true);
+        ps.resetProbesForTests();
+    });
+
+    it('Instance ថ្មី ៖ សួរ key និងចម្លងព្រមគ្នា ៦ (មិនមួយៗ) (A711)', async () => {
+        ps.resetProbesForTests();
+        expect(ps.BACKFILL_PARALLEL).toBe(6);
+        const mem = memoryBlobs();
+        for (let i = 0; i < 2000; i++) {
+            const key = 'palm-sign-v1/' + i.toString(16).padStart(64, '0');
+            mem.data.set(key, 'j' + i);
+            mem.meta.set(key, { at: OLD_AT });
+        }
+        const fake = createFakePalmStore();
+        const peak = { keys: 0, sets: 0 };
+        const live = { keys: 0, sets: 0 };
+        const slow = async (input: any, init: any) => {
+            const rpc = JSON.parse(String(init?.body || '{}')).rpc;
+            const kind = rpc === 'zto_palm_blob_keys_v1' ? 'keys' : rpc === 'zto_palm_blob_set_v1' ? 'sets' : '';
+            if (kind) { live[kind]++; peak[kind] = Math.max(peak[kind], live[kind]); }
+            try { await new Promise((r) => setTimeout(r, 2)); return await fake.fetch(input, init); } finally { if (kind) live[kind]--; }
+        };
+        const net = ps.palmStoreConfig(palmStoreEnv(), 'netlify');
+        const out = await ps.probePalmStore(net, 'netlify', { fetch: slow, now, blobs: mem.blobs });
+        expect(out.copied).toBe(true);
+        expect(fake.rows.size).toBe(2000);
+        expect(peak).toEqual({ keys: 6, sets: 6 });
+        ps.resetProbesForTests();
+    });
+
+    it('Netlify Blobs គាំង (list/អាន មិនឆ្លើយ) ➜ probe ឆ្លើយ copying ក្នុងពេលកំណត់ មិនហួស ១០ វិ. របស់ Netlify (A711)', async () => {
+        ps.resetProbesForTests();
+        expect(ps.BACKFILL_DEADLINE_MS).toBe(ps.BACKFILL_BUDGET_MS + ps.STORE_TIMEOUT_MS);
+        expect(ps.BACKFILL_DEADLINE_MS + ps.STORE_TIMEOUT_MS, 'ការចម្លង + probe នៅក្នុង ១០ វិ. របស់ Netlify').toBeLessThanOrEqual(9000);
+        const fake = createFakePalmStore();
+        const net = ps.palmStoreConfig(palmStoreEnv(), 'netlify');
+        for (const stuck of ['list', 'read']) {
+            const mem = memoryBlobs();
+            mem.data.set(SESSION, 'old-session');
+            if (stuck === 'list') mem.store.list.mockImplementation(() => new Promise(() => {}));
+            else mem.store.getWithMetadata.mockImplementation(() => new Promise(() => {}));
+            fake.calls.length = 0;
+            const started = Date.now();
+            const out = await ps.probePalmStore(net, 'netlify', { fetch: fake.fetch, now, blobs: mem.blobs, backfillDeadlineMs: 40 });
+            expect(out, stuck).toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
+            expect(Date.now() - started, stuck).toBeLessThan(1000);
+            expect(fake.calls.map((c) => c.body.rpc).at(-1), stuck).toBe('zto_palm_probe_v1');
+            ps.resetProbesForTests();
+        }
+    }, 5000);
 
     it('probe Netlify ៖ Supabase ឆ្លើយ key ខុសរូប ➜ copied false (copying) មិនរំលង key (A707)', async () => {
         ps.resetProbesForTests();

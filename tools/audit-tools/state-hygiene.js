@@ -213,6 +213,7 @@ ACCEPTED.ZoeKeyGen = Object.assign({}, ACCEPTED.ZoeW, {
     isGeneratingKey: 'reset by generateLicenseKey itself',
     generateAlreadyTimedOut: 'reset by generateLicenseKey itself',
     keyListSessionGeneration: 'monotonic guard counter',
+    sbPalmRouteSets: 'លំដាប់ការប្តូរផ្លូវ ZTO Palm កើនជានិច្ច (A708); reset អាចឱ្យ Refresh ចាស់មានលេខដូចការប្តូរថ្មី ហើយសរសេរផ្លូវចាស់ជាន់ · ជាលេខ គ្មានទិន្នន័យឬសោ',
     extendTargetId: 'key id only, modal blanked on logout',
     isSignedInUiActive: 'reset in showLoginModalWithPrefill itself',
     keypairPrivateCopied: 'reset in showLoginModalWithPrefill itself',

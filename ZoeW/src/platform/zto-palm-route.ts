@@ -22,9 +22,23 @@ let inFlight: Promise<string> | null = null;
 let failedAt = 0;
 let memoryRoute: RouteEntry | null = null;
 let routeFetcher: RouteFetcher | null = null;
+let wakeWatched = false;
 
 export function setZtoPalmRouteFetcher(fetcher: RouteFetcher): void {
     routeFetcher = fetcher;
+    watchWake();
+}
+
+function watchWake(): void {
+    if (wakeWatched || typeof window === 'undefined' || typeof document === 'undefined') return;
+    wakeWatched = true;
+    const wake = () => {
+        if (document.visibilityState === 'hidden') return;
+        const cached = readCached();
+        if (cached && elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('online', wake);
 }
 
 function parseCached(raw: unknown): RouteEntry | null {

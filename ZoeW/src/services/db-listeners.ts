@@ -463,6 +463,7 @@ export function initDatabaseListeners() {
     }
 
     if (dailyFrom && dailyWindow.wanted) attachDailyArchive(listenerGeneration);
+    notifyDailyArchiveWatchers();
 
     firebaseState.isDatabaseInitialized = true;
     listenersAuthGeneration = firebaseState.authGeneration;

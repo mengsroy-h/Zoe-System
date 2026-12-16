@@ -19,7 +19,7 @@ import { buildMonthlyReport, buildMonthlyReportView, exportMonthlyReportAsExcel,
 import { openDailyStatsModal } from '../../../../ZoeW/src/features/stats-modals';
 import { classifyZtoListRows, importZtoListRows, openZtoListSyncModal, renderZtoListSyncPreview } from '../../../../ZoeW/src/features/zto-list-sync';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
-import { DAILY_ARCHIVE_RETRY_MS, DAILY_ARCHIVE_WAIT_MS, DAILY_WINDOW_MONTHS, dailyScopeLoaded, dailyWindowStartKey } from '../../../../ZoeW/src/services/daily-window';
+import { DAILY_ARCHIVE_RETRY_MS, DAILY_ARCHIVE_WAIT_MS, DAILY_WINDOW_MONTHS, dailyScopeLoaded, dailyWindowStartKey, waitDailyArchive } from '../../../../ZoeW/src/services/daily-window';
 import { detachDatabaseListeners, initDatabaseListeners, requestDailyArchive } from '../../../../ZoeW/src/services/db-listeners';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { PACKAGE_GUARD_CONFIRM_MS, checkPackageCountGuard } from '../../../../ZoeW/src/features/package-count-guard';
@@ -294,6 +294,25 @@ describe('A695 ៖ listener ប្រចាំថ្ងៃទាញតែ ៣ �
         archiveRows(PICK)[0].err!(new Error('permission_denied'));
         expect(firebaseState.dailyArchiveState).toBe('failed');
         expect(captured.filter((c) => c.extra?.context === 'daily archive listener')).toHaveLength(2);
+    });
+
+    it('⛔ វគ្គថ្មីភ្ជាប់ listener ពេលការរង់ចាំថ្ងៃចាស់នៃវគ្គមុនមិនទាន់ចប់ ➜ ការរង់ចាំចប់ភ្លាម (មិនរារាំងហាងថ្មី ១៥ វិ.) · វគ្គដដែលភ្ជាប់ឡើងវិញ ➜ បន្តរង់ចាំ', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+        vi.setSystemTime(new Date(NOW));
+        attach();
+        deliverWindow();
+        expect(requestDailyArchive()).toBe(true);
+        let done: boolean | null = null;
+        waitDailyArchive().then((v) => { done = v; });
+        attach();
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+        expect(firebaseState.dailyArchiveState, 'វគ្គដដែល ៖ ទាញថ្ងៃចាស់ម្តងទៀត').toBe('pending');
+        expect(done, 'វគ្គដដែលភ្ជាប់ឡើងវិញ ➜ នៅរង់ចាំ').toBeNull();
+        detachDatabaseListeners();
+        firebaseState.authGeneration++;
+        attach();
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+        expect(done, 'វគ្គថ្មី ➜ ការរង់ចាំចាស់ចប់ភ្លាម').toBe(false);
     });
 
     it('ភ្ជាប់ឡើងវិញក្នុង session ដដែល ➜ ទាញថ្ងៃចាស់ម្តងទៀតដោយខ្លួនឯង · session ថ្មី ➜ មិនទាញ', () => {

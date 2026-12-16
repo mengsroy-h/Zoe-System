@@ -8,7 +8,7 @@ import { isPinFlowPending } from './config';
 import { findCustomerDataTableRow, getNestedField, rememberCustomerTableRow } from './customer-table';
 import { lookupApiIsPalm, lookupApiIsZto, safeLookupReason, scheduleCustomerTableSoonRefresh, ztoBarcodeShapeIsValid } from './customer-table-prefetch';
 import { addPalmSessionHeader, addZtoIdentityHeader, lookupApiSendsHeader, ztoIdentityRefusalIsTransient } from './lookup-api';
-import { ZTO_BRANCH_UNSET_TEXT, noteZtoPalmSessionRejected, palmSessionLostText, ztoBranchUnsetReason } from './zto-palm-login';
+import { ZTO_BRANCH_UNSET_TEXT, noteZtoPalmSessionRejected, palmRefreshHeld, palmSessionLostText, ztoBranchUnsetReason } from './zto-palm-login';
 import { getLookupApiConfig, lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
 import { confirmPhone } from './scan-action';
@@ -465,9 +465,10 @@ export async function attemptAutoLookup(barcode, sink?: LookupSink) {
         autoLookupFailureAt.delete(lookupKey);
         const identityRetry = !!(e && e.lookupCode === 'ZTO_IDENTITY_REQUIRED' && ztoIdentityRefusalIsTransient(e.lookupReason, identity));
         const palmRenewing = !!(e && e.lookupCode === 'ZTO_AUTH_EXPIRED' && lookupApiIsPalm(cfg) && noteZtoPalmSessionRejected(cfg));
+        const palmHeld = !!(e && e.lookupCode === 'ZTO_AUTH_EXPIRED' && lookupApiIsPalm(cfg) && !palmRenewing && palmRefreshHeld());
         autoLookupFailureAt.set(lookupKey, {
             at: Date.now(),
-            ms: lookupFailureCooldownMs(lookupFailureIsDefinitive(e) && !identityRetry && !palmRenewing ? 'definitive' : 'transient')
+            ms: lookupFailureCooldownMs(lookupFailureIsDefinitive(e) && !identityRetry && !palmRenewing && !palmHeld ? 'definitive' : 'transient')
         });
         while (autoLookupFailureAt.size > AUTO_LOOKUP_FAILURE_MAX) {
             autoLookupFailureAt.delete(autoLookupFailureAt.keys().next().value);
@@ -476,6 +477,8 @@ export async function attemptAutoLookup(barcode, sink?: LookupSink) {
             status('offline', '📴 បណ្ដាញបានដាច់ — សូមភ្ជាប់ ហើយស្កេនម្ដងទៀត');
         } else if (e && e.message === 'Auto lookup timed out') {
             status('error', '⏱️ ' + lookupSource + ' ឆ្លើយតបយឺតពេក — សូមស្កេនម្ដងទៀត');
+        } else if (palmHeld) {
+            status('error', '⚙️ ' + ZTO_BRANCH_UNSET_TEXT + ' — Login ZTO នៅរក្សាទុក ហើយដំណើរការវិញដោយខ្លួនឯង');
         } else if (palmRenewing) {
             status('error', '🔄 Session ZTO ផុតកំណត់ — កំពុង Login ZTO ឡើងវិញ ➜ សូមស្កេនម្ដងទៀតបន្តិចទៀត');
         } else if (e && e.lookupCode === 'ZTO_AUTH_EXPIRED') {

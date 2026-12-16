@@ -127,6 +127,23 @@ describe.each(['firebase', 'supabase'] as Backend[])('Palm ៖ គណនី ZoeW
         }
         expect(calls, 'ក្នុងគម្លាតការកំណត់ ៖ គ្មានការហៅ Server (Palm 401 មិនលុបការរង់ចាំ ១៥ នាទី)').toHaveLength(1);
 
+        const inner = globalThis.fetch;
+        vi.stubGlobal('fetch', vi.fn(async (u: any, init: any) => {
+            if (String(u).includes('barcode=')) {
+                return new Response(JSON.stringify({ code: 'ZTO_AUTH_EXPIRED', reason: 'palm:no-session' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+            }
+            return inner(u, init);
+        }));
+        scanState.pendingBarcode = ARRIVED[1];
+        scanState.phoneModalTyped = false;
+        uiState.isModalOpen = true;
+        await act(async () => { await attemptAutoLookup(ARRIVED[1]); });
+        uiState.isModalOpen = false;
+        expect(viewState.lookupStatus.text, 'ស្កេនពេលរង់ចាំការកំណត់ ៖ សារដូច toast (មិនប្រាប់ឲ្យ Login ដោយដៃ)').toContain(UNSET_TEXT);
+        expect(viewState.lookupStatus.text).not.toContain('សូម Login ZTO ម្តងទៀត');
+        vi.stubGlobal('fetch', inner);
+        expect(calls).toHaveLength(1);
+
         vi.setSystemTime(new Date(NOW + PALM_REFRESH_CONFIG_RETRY_MS + 1000));
         expect(await refreshZtoPalmSession()).toBe('held');
         expect(calls).toHaveLength(2);

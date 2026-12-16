@@ -66,6 +66,7 @@ const get = (who: any, secret: any, key: string, side: any = 'netlify', fp: any 
 const set = (who: any, secret: string, key: string, value: string | null, mode: any, etag: string | null = null, metadata: any = { at: 1 }, side: any = 'netlify', fp: any = FP_A) =>
     callSql(c, who, 'zto_palm_blob_set_v1', { p_secret: secret, p_key: key, p_value: value, p_metadata: metadata, p_mode: mode, p_etag: etag, p_side: side, p_fingerprint: fp });
 const probe = (who: any, secret: string, side: any, fp: any, copied: any = true) => callSql(c, who, 'zto_palm_probe_v1', { p_secret: secret, p_side: side, p_fingerprint: fp, p_copied: copied });
+const keysOf = (who: any, secret: any, keys: any, side: any = 'netlify', fp: any = FP_A) => callSql(c, who, 'zto_palm_blob_keys_v1', { p_secret: secret, p_keys: keys, p_side: side, p_fingerprint: fp });
 const route = (who: any) => PG.as(c, who, 'select public.zto_palm_route_v1() as r');
 const switchTo = (who: any, to: any, expected: any) => PG.as(c, who, 'select public.admin_set_zto_palm_route($1, $2) as r', [to, expected]);
 const routeInfo = () => PG.as(c, admin, 'select public.admin_zto_palm_route() as r');
@@ -138,6 +139,7 @@ it('មិនទាន់មានសោឃ្លាំង ៖ service_role ទ�
         expect(PG.denied(await set(who, SECRET, SESSION_KEY, 'v', 'any'))).toBe(true);
         expect(PG.denied(await probe(who, SECRET, 'netlify', FP_A))).toBe(true);
         expect(PG.denied(await route(who))).toBe(true);
+        expect(PG.denied(await keysOf(who, SECRET, [SESSION_KEY]))).toBe(true);
     }
 });
 
@@ -185,6 +187,20 @@ it('pin មុនប្តូរលើកដំបូង ៖ Netlify (ផ្ល�
     }
     expect((await c.query('select count(*)::int as n from private.zto_palm_blobs')).rows[0].n).toBe(0);
     expect((await probe(SERVICE, SECRET, 'edge', FP_A)).rows?.[0].r).toEqual({ v: 1, ok: true });
+});
+
+it('zto_palm_blob_keys_v1 ៖ ឆ្លើយតែ key ដែលមាន តម្រៀប · សោ/pin ខុសបដិសេធ · លើស ២០០ ឬ null ➜ 22023 (A707)', async () => {
+    await resetStore();
+    await set(SERVICE, SECRET, SESSION_KEY, 's', 'new');
+    await set(SERVICE, SECRET, 'palm-sites/keys-shop', 'x', 'new');
+    expect((await keysOf(SERVICE, SECRET, ['palm-sites/keys-shop', 'palm-sign-v1/' + '0'.repeat(64), SESSION_KEY, SESSION_KEY])).rows?.[0].r)
+        .toEqual({ v: 1, keys: ['palm-sites/keys-shop', SESSION_KEY].sort() });
+    expect((await keysOf(SERVICE, SECRET, [])).rows?.[0].r).toEqual({ v: 1, keys: [] });
+    expect((await keysOf(SERVICE, SECRET, Array.from({ length: 200 }, (_, i) => 'palm-sites/k' + i))).rows?.[0].r).toEqual({ v: 1, keys: [] });
+    expect((await keysOf(SERVICE, SECRET, Array.from({ length: 201 }, (_, i) => 'palm-sites/k' + i))).error?.code).toBe('22023');
+    expect((await keysOf(SERVICE, SECRET, null)).error?.code).toBe('22023');
+    expect((await keysOf(SERVICE, SECRET + 'x', [SESSION_KEY])).error?.message).toBe('forbidden');
+    expect((await keysOf(SERVICE, SECRET, [SESSION_KEY], 'edge', FP_A)).error?.message).toBe('zto-palm-store:config-differs');    await resetStore();
 });
 
 it('CAS ៖ new · match · any ធ្វើដូច Netlify Blobs (onlyIfNew · onlyIfMatch · set)', async () => {
@@ -394,6 +410,11 @@ it('differential ៖ adapter ពិត (Netlify តាម Function · Singapore 
         () => n.get(sites),
         () => e.set(key, 'x'.repeat(65537), {}),
         () => n.set(key, 'x', { metadata: { pad: 'y'.repeat(2100) } }),
+        () => n.set(key, 'x', { metadata: { pad: 'y'.repeat(2018) } }),
+        () => n.set(sites, 'x', { metadata: { a: 1, bb: [1, 2], pad: 'y'.repeat(2018) } }),
+        async () => [...await n.existing([key, sites, 'palm-session/none/X1'])].sort(),
+        async () => [...await e.existing([])],
+        () => n.existing(Array.from({ length: 201 }, (_, i) => 'palm-sites/k' + i)),
         () => n.probe(true),
         () => e.probe(true)
     ];

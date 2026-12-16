@@ -5151,7 +5151,15 @@ async function sbSetPalmRoute(route) {
     if (!confirm(question)) return;
     await sbAdminWrite(session, async () => {
         if (route === 'edge' && !(await sbProbePalmSides(session))) return;
-        const out = await sbAdminRpc(session, 'admin_set_zto_palm_route', { p_route: route, p_expected: expected });
+        let out;
+        try {
+            out = await sbAdminRpc(session, 'admin_set_zto_palm_route', { p_route: route, p_expected: expected });
+        } catch (_) {
+            if (!sbAdminIsCurrent(session)) return;
+            alert('ប្តូរផ្លូវ ZTO Palm មិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយមើលផ្លូវបច្ចុប្បន្នខាងលើ!');
+            await sbAdminRefresh();
+            return;
+        }
         if (!sbAdminIsCurrent(session)) return;
         if (!out.ok || !sbPalmRouteValid(out.body)) {
             alert(sbAdminErrorText(out));
@@ -5160,7 +5168,7 @@ async function sbSetPalmRoute(route) {
         }
         sbPalmRouteRead = true;
         sbPalmRouteState = out.body;
-        showToast(out.body.route === 'edge' ? '⚡ ZTO Palm ប្តូរទៅ Singapore — App ប្តូរក្នុងប្រហែល ២ នាទី' : '✅ ZTO Palm ត្រឡប់ទៅ Netlify — App ប្តូរក្នុងប្រហែល ២ នាទី');
+        showToast(out.body.route === 'edge' ? '⚡ ZTO Palm ប្តូរទៅ Singapore — App ប្តូរក្នុងប្រហែល ២ នាទី' : '✅ ZTO Palm ត្រឡប់ទៅ Netlify — App ប្តូរក្នុងប្រហែល ២ នាទី', 'success');
     });
     renderSbPalmRoute(sbAdminBusy);
 }

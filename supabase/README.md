@@ -66,7 +66,7 @@ ZoeKeyGen (គ្មាន SMS · គ្មានការបង់ប្រា�
 | `reset-password` | `username` · `resetCode` · `password` | `200 {ok:true, code:"password-reset"}` |
 | `zto-order-detail` | ដូច `/.netlify/functions/zto-order-detail` (`palm=1` · `status` · `login` · `refresh` · `sign`) | ZTO Palm តាម Singapore ៖ App ហៅវាតែពេល ZoeKeyGen ប្តូរផ្លូវទៅ Singapore · ច្បាប់ · secret និងជំហានដាក់ឲ្យដំណើរការ មើល [ZTO-PALM.md](../docs/zoew/ZTO-PALM.md) |
 | `zto-order-detail` (`GET ?zoe-route=1` · `?zoe-probe=1`) | — | `200 {v:1, route, reason}` ផ្លូវ Palm សម្រាប់ App · `{v:1, side, probed, copied, reason}` សម្រាប់ ZoeKeyGen (Netlify ៖ `copied` = ចម្លង Login ពី Netlify Blobs រួចទាំងអស់ · Singapore ៖ `true` ជានិច្ច · CORS `*` · គ្មាន key) · query ជាន់គ្នា ➜ 404 |
-| `zto-palm-store` | `{rpc, args}` តែ RPC ឃ្លាំង Palm ៤ (`zto_palm_blob_get_v1` · `zto_palm_blob_set_v1` · `zto_palm_probe_v1` · `zto_palm_route_v1`) | ឆ្លើយលទ្ធផល RPC ដដែល ៖ Netlify ប្រើវាជំនួស key Supabase · សិទ្ធិពិតគឺ secret ឃ្លាំងដែល SQL ពិនិត្យ · ត្រូវការ `ZOE_SECRET_KEY` (⛔ គ្មាន service-role ជំនួស) |
+| `zto-palm-store` | `{rpc, args}` តែ RPC ឃ្លាំង Palm ៥ (`zto_palm_blob_get_v1` · `zto_palm_blob_keys_v1` · `zto_palm_blob_set_v1` · `zto_palm_probe_v1` · `zto_palm_route_v1`) | ឆ្លើយលទ្ធផល RPC ដដែល ៖ Netlify ប្រើវាជំនួស key Supabase · សិទ្ធិពិតគឺ secret ឃ្លាំងដែល SQL ពិនិត្យ · ត្រូវការ `ZOE_SECRET_KEY` (⛔ គ្មាន service-role ជំនួស) |
 
 `code` ពេលបរាជ័យ (ZoeW បកប្រែជាអក្សរខ្មែរ) ៖ `bad-request` · `invite-invalid` · `username-invalid` · `password-short` · `password-long` (លើស ៧២ byte) ·
 `password-weak` · `username-taken` · `reset-code-invalid` · `account-invalid` · `origin-denied` · `body-too-large` · `server-unconfigured` · `db-unavailable` ·

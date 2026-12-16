@@ -1,3 +1,4 @@
+import { elapsedSince } from '../core/elapsed';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 
 export const ZTO_PALM_NETLIFY_ORIGIN = 'https://zoew.netlify.app';
@@ -14,11 +15,19 @@ const ROUTES = ['netlify', 'edge'];
 
 const ROUTE_SOURCES = [ZTO_PALM_EDGE_ORIGIN + ZTO_PALM_EDGE_PATH + '?zoe-route=1', ZTO_PALM_NETLIFY_ORIGIN + PALM_FUNCTION_PATH + '?zoe-route=1'];
 
-let inFlight: Promise<string> | null = null;
-let failedAt = -Infinity;
-let memoryRoute: { route: string; at: number } | null = null;
+type RouteEntry = { route: string; at: number };
+type RouteFetcher = (url: string, options: any, ms: number, timeoutMsg: string, readBody: (res: Response) => any) => Promise<any>;
 
-function parseCached(raw: unknown): { route: string; at: number } | null {
+let inFlight: Promise<string> | null = null;
+let failedAt = 0;
+let memoryRoute: RouteEntry | null = null;
+let routeFetcher: RouteFetcher | null = null;
+
+export function setZtoPalmRouteFetcher(fetcher: RouteFetcher): void {
+    routeFetcher = fetcher;
+}
+
+function parseCached(raw: unknown): RouteEntry | null {
     if (!raw) return null;
     try {
         const parsed = JSON.parse(String(raw));
@@ -29,15 +38,19 @@ function parseCached(raw: unknown): { route: string; at: number } | null {
     }
 }
 
-function readCached(): { route: string; at: number } | null {
+function readCached(): RouteEntry | null {
     const parsed = parseCached(safeStoreGet(appLocalStore, ZTO_PALM_ROUTE_STORE_KEY));
-    const stored = parsed && parsed.at <= Date.now() ? parsed : null;
+    const stored = parsed && Number.isFinite(elapsedSince(parsed.at)) ? parsed : null;
     if (stored && (!memoryRoute || stored.at > memoryRoute.at)) return stored;
     return memoryRoute;
 }
 
-function remember(route: string): void {
-    const entry = { route, at: Date.now() };
+function ztoPalmRouteStamp(): number {
+    return Date.now();
+}
+
+function rememberZtoPalmRoute(route: string): void {
+    const entry = { route, at: ztoPalmRouteStamp() };
     memoryRoute = entry;
     safeStoreSet(appLocalStore, ZTO_PALM_ROUTE_STORE_KEY, JSON.stringify(entry));
 }
@@ -47,51 +60,33 @@ function routeOfReply(body: any): string {
 }
 
 async function readRouteFrom(source: string): Promise<string> {
-    let controller: AbortController | null = null;
-    try { controller = new AbortController(); } catch { controller = null; }
-    let timer: any = null;
     try {
-        const pending = fetch(source, {
-            method: 'GET',
-            cache: 'no-store',
-            credentials: 'omit',
-            signal: controller ? controller.signal : undefined
-        });
-        const timeout = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => {
-                if (controller) { try { controller.abort(); } catch {} }
-                reject(new Error('timeout'));
-            }, ZTO_PALM_ROUTE_TIMEOUT_MS);
-        });
-        timeout.catch(() => {});
-        const res: Response = await Promise.race([pending, timeout]);
-        const body = res && res.ok ? await Promise.race([res.json(), timeout]) : null;
-        return routeOfReply(body);
+        if (!routeFetcher) return '';
+        const out = await routeFetcher(source, { method: 'GET', cache: 'no-store', credentials: 'omit', scope: 'page' },
+            ZTO_PALM_ROUTE_TIMEOUT_MS, 'ZTO Palm route timed out', (res: Response) => (res && res.ok ? res.json() : null));
+        return routeOfReply(out && out.body);
     } catch {
         return '';
-    } finally {
-        if (timer) clearTimeout(timer);
     }
 }
 
 export function refreshZtoPalmRoute(): Promise<string> {
     if (inFlight) return inFlight;
-    const now = Date.now();
-    if (now >= failedAt && now - failedAt < ZTO_PALM_ROUTE_RETRY_MS) return Promise.resolve(currentRouteValue());
+    if (elapsedSince(failedAt) < ZTO_PALM_ROUTE_RETRY_MS) return Promise.resolve(currentRouteValue());
     const run = (async () => {
         try {
             for (const source of ROUTE_SOURCES) {
                 const route = await readRouteFrom(source);
                 if (route) {
-                    remember(route);
-                    failedAt = -Infinity;
+                    rememberZtoPalmRoute(route);
+                    failedAt = 0;
                     return route;
                 }
             }
-            failedAt = Date.now();
+            failedAt = ztoPalmRouteStamp();
             return currentRouteValue();
         } catch {
-            failedAt = Date.now();
+            failedAt = ztoPalmRouteStamp();
             return currentRouteValue();
         }
     })();
@@ -107,8 +102,7 @@ function currentRouteValue(): string {
 
 export function currentZtoPalmRoute(): string {
     const cached = readCached();
-    const now = Date.now();
-    if (!cached || cached.at > now || now - cached.at >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(() => {});
+    if (!cached || elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(() => {});
     return cached ? cached.route : 'netlify';
 }
 
@@ -121,10 +115,4 @@ export function ztoPalmEdgeTarget(target: string): string {
     if (palm.length !== 1 || PALM_VALUES.indexOf(palm[0]) === -1) return '';
     if (currentZtoPalmRoute() !== 'edge') return '';
     return ZTO_PALM_EDGE_ORIGIN + ZTO_PALM_EDGE_PATH + url.search;
-}
-
-export function resetZtoPalmRouteForTests(): void {
-    inFlight = null;
-    failedAt = -Infinity;
-    memoryRoute = null;
 }

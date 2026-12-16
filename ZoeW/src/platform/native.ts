@@ -1,4 +1,4 @@
-import { ztoPalmEdgeTarget } from './zto-palm-route';
+import { setZtoPalmRouteFetcher, ztoPalmEdgeTarget } from './zto-palm-route';
 
 function bridge(): any {
     try {
@@ -58,10 +58,11 @@ export const NATIVE_QUERY_HEADER = 'X-Zoe-Query';
 
 const NATIVE_QUERY_MAX = 2048;
 
-export function nativeFunctionRequest(url: string, options: any): { url: string; options: any } {
+export function nativeFunctionRequest(url: string, options: any, routeFetcher?: Parameters<typeof setZtoPalmRouteFetcher>[0]): { url: string; options: any } {
     const target = resolveNativeApiUrl(url);
     const unchanged = { url: target, options };
     try {
+        if (routeFetcher) setZtoPalmRouteFetcher(routeFetcher);
         const edge = ztoPalmEdgeTarget(target);
         if (edge) return queryToHeader(edge, options) || { url: edge, options };
         return moveQueryToHeader(target, options) || unchanged;

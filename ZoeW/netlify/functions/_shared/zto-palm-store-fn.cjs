@@ -4,6 +4,7 @@ const MAX_BODY_BYTES = 262144;
 const FORWARD_TIMEOUT_MS = 1500;
 const RPC_ARGS = Object.freeze({
     zto_palm_blob_get_v1: ['p_fingerprint', 'p_key', 'p_secret', 'p_side'],
+    zto_palm_blob_keys_v1: ['p_fingerprint', 'p_keys', 'p_secret', 'p_side'],
     zto_palm_blob_set_v1: ['p_etag', 'p_fingerprint', 'p_key', 'p_metadata', 'p_mode', 'p_secret', 'p_side', 'p_value'],
     zto_palm_probe_v1: ['p_copied', 'p_fingerprint', 'p_secret', 'p_side'],
     zto_palm_route_v1: []
@@ -63,6 +64,8 @@ function validCall(parsed) {
             if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
         } else if (name === 'p_copied') {
             if (typeof value !== 'boolean') return null;
+        } else if (name === 'p_keys') {
+            if (!Array.isArray(value) || value.length > 200 || !value.every((key) => typeof key === 'string')) return null;
         } else if (!(typeof value === 'string' || (name === 'p_etag' && value === null))) {
             return null;
         }

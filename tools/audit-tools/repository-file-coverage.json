@@ -1355,6 +1355,12 @@
     "ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs": {
       "policy": "guard-27"
     },
+    "ZoeW/netlify/functions/_shared/zto-palm-edge-process.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/netlify/functions/_shared/zto-palm-edge.cjs": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/netlify/functions/_shared/zto-palm-photo-status.js": {
       "policy": "zoew-self-verification"
     },
@@ -1368,6 +1374,12 @@
       "policy": "zoew-self-verification"
     },
     "ZoeW/netlify/functions/_shared/zto-palm-sign.js": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/netlify/functions/_shared/zto-palm-store-fn.cjs": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/netlify/functions/_shared/zto-palm-store.cjs": {
       "policy": "zoew-self-verification"
     },
     "ZoeW/netlify/functions/_shared/zto-palm.js": {
@@ -2731,6 +2743,12 @@
     "tools/audit-tools/zoew/tests/helpers/cleanup-server-read.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/palm-cross-route.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/palm-store-fake.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/purge-slot-model.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3757,6 +3775,9 @@
     "tools/audit-tools/zoew/tests/zto-palm-branch-unset.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/zto-palm-cross-route.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-palm-harness.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3784,6 +3805,9 @@
     "tools/audit-tools/zoew/tests/zto-palm-returned.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/zto-palm-route.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-palm-server.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3805,6 +3829,12 @@
     "tools/audit-tools/zoew/tests/zto-palm-sign.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/zto-palm-store.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-palm-store.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-partial-customer-real-close.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3824,6 +3854,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-remind-days.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-restore-proof-entry.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-restore-verification.test.ts": {
@@ -5218,6 +5251,9 @@
     "tools/audit-tools/zoew/scripts/source-function-reachability.mjs": {
       "policy": "source-function-report"
     },
+    "tools/audit-tools/zoew/scripts/zto-edge-bundle.mjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/source-function-reachability.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -5891,6 +5927,9 @@
     "supabase/migrations/20261215100000_zoe_device_heartbeat.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20261216150000_zoe_zto_palm_store.sql": {
+      "policy": "supabase-db"
+    },
     "tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -5960,6 +5999,9 @@
     "ZoeW/src/platform/niimbot-transport.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/platform/zto-palm-route.ts": {
+      "policy": "zoew-app"
+    },
     "tools/audit-tools/zoew/tests/label-printer.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -6004,6 +6046,24 @@
     },
     "tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "supabase/functions/zto-order-detail/index.ts": {
+      "policy": "supabase-functions"
+    },
+    "supabase/functions/zto-order-detail/zto-palm-edge.d.ts": {
+      "policy": "supabase-functions"
+    },
+    "supabase/functions/zto-order-detail/zto-palm-edge.js": {
+      "policy": "supabase-functions"
+    },
+    "supabase/functions/zto-palm-store/index.ts": {
+      "policy": "supabase-functions"
+    },
+    "supabase/functions/zto-palm-store/zto-palm-store-fn.d.ts": {
+      "policy": "supabase-functions"
+    },
+    "supabase/functions/zto-palm-store/zto-palm-store-fn.js": {
+      "policy": "supabase-functions"
     }
   }
 }

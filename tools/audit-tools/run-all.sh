@@ -11,7 +11,7 @@
 #   RUNALL_RESUME=1        រត់ checker ដែលមិនទាន់ PASS ពេញលេញ លើ tree ដដែល
 #   RUNALL_ONLY=a,b        រត់តែ checker ដែលមានឈ្មោះ (ស្លាក ឬ tools/audit-tools/<ឈ្មោះ>.js)
 #   RUNALL_SHARD=k/n       រត់តែផ្នែកទី k ក្នុង n (CI ៖ job ស្របគ្នាលើ runner ច្រើន · ផ្នែកទាំង n រួមគ្នា = បញ្ជីពេញ)
-#   CHECKER_TIMEOUT=N     កំណត់ដោយផ្ទាល់សម្រាប់គ្រប់ checker; លំនាំដើម 300s, money matrix RTDB 2400s / Supabase 3000s
+#   CHECKER_TIMEOUT=N     កំណត់ដោយផ្ទាល់សម្រាប់គ្រប់ checker; លំនាំដើម 300s, money matrix RTDB 2400s / Supabase 3000s · supabase-rls 600s (mutation ១២៥ លើ migration ពិតទាំងអស់ ➜ ~២២០s នៅជាប់ពិដាន 300s)
 RUNALL_CALLER_PWD="$PWD"
 BASE="${1:-}"
 if [ "$#" -gt 0 ]; then
@@ -304,6 +304,7 @@ runall_timeout_for() {
     case "$(runall_script_of "$@")" in
         tools/audit-tools/emu/money-multidevice-emu-test.js) printf 2400 ;;
         tools/audit-tools/supabase-money-multishop-test.js) printf 3000 ;;
+        tools/audit-tools/supabase-rls-test.js) printf 600 ;;
         *) printf '%s' "$CHECKER_TIMEOUT" ;;
     esac
 }
@@ -915,7 +916,7 @@ runall_drain() {  # រត់បញ្ជីទាំងមូល ➜ 0 · ប�
     runall_order
     RUNALL_COMPLETED=0; RUNALL_PROGRESS_TOTAL=${#RUNALL_ORDER[@]}
     local timeout_note="${CHECKER_TIMEOUT}s/checker"
-    if [ -z "$RUNALL_TIMEOUT_OVERRIDE" ]; then timeout_note="$timeout_note · money RTDB 2400s / Supabase 3000s"; fi
+    if [ -z "$RUNALL_TIMEOUT_OVERRIDE" ]; then timeout_note="$timeout_note · money RTDB 2400s / Supabase 3000s · supabase-rls 600s"; fi
     echo "   (រត់ស្របគ្នា ${RUNALL_JOBS} checker · browser អតិបរមា ${RUNALL_BROWSER_JOBS} · emulator អតិបរមា 1 · checker ប្រភេទ meta រត់ដាច់តែឯង · ពិដាន $timeout_note)"
     trap 'runall_abort' INT TERM HUP
     while :; do

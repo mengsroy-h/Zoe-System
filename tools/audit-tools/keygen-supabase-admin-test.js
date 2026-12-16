@@ -1663,6 +1663,27 @@ async function behavior() {
         ok('ត្រឡប់ Netlify ➜ មិន probe · ជោគជ័យជានិច្ច ទោះ probe មិនត្រៀម · pin នៅដដែល (Sign ដែលកំពុងរត់នៅ Singapore បញ្ចប់បាន)', probeLog.length === 0 && alertsSince(a).length === 0 && await palmRouteNow() === 'netlify'
             && (await c.query('select pinned_fingerprint from private.zto_palm_route')).rows[0].pinned_fingerprint === 'a'.repeat(64)
             && /^ឥឡូវ ៖ Netlify/.test(palmText()), alertsSince(a));
+        for (const mode of ['offline', 'lost']) {
+            await c.query("update private.zto_palm_route set route = 'edge'");
+            await C.sbAdminRefresh();
+            const before = C.fetch;
+            C.fetch = (url, init) => {
+                if (!String(url).endsWith('/rpc/admin_set_zto_palm_route')) return before(url, init);
+                if (mode === 'offline') return Promise.reject(new Error('offline'));
+                return Promise.resolve(before(url, init)).then(() => Promise.reject(new Error('reply lost')));
+            };
+            a = K.log.alerts.length;
+            let threw = null;
+            try { await C.sbSetPalmRoute('netlify'); } catch (e) { threw = e; }
+            C.fetch = before;
+            const want = mode === 'offline' ? 'edge' : 'netlify';
+            ok('ប្តូរផ្លូវ ៖ អ៊ីនធឺណិតដាច់ (' + mode + ') ➜ ប្រាប់ជាខ្មែរ · Refresh បង្ហាញផ្លូវពិត (' + want + ') · មិនបោះកំហុស · ប៊ូតុងបើកវិញ (A707)',
+                threw === null && alertsSince(a).join() === 'ប្តូរផ្លូវ ZTO Palm មិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយមើលផ្លូវបច្ចុប្បន្នខាងលើ!'
+                && await palmRouteNow() === want && C.sbPalmRouteState && C.sbPalmRouteState.route === want && C.sbAdminBusy === false
+                && el('sbAdminRefreshBtn').disabled === false, { threw: threw && String(threw), alerts: alertsSince(a), state: C.sbPalmRouteState });
+        }
+        await c.query("update private.zto_palm_route set route = 'netlify'");
+        await C.sbAdminRefresh();
         const clerkPalm = await H.as(c, await H.sessionClaims(c, { role: 'authenticated', sub: clerkId }), 'select public.admin_set_zto_palm_route($1, $2)', ['edge', 'netlify']);
         ok('គណនីមិនមែន Admin ➜ ប្តូរផ្លូវមិនបាន (forbidden) · ផ្លូវនៅ netlify', clerkPalm.error?.message === 'forbidden' && await palmRouteNow() === 'netlify', clerkPalm);
         C.SB_PALM_EDGE_ORIGIN = realOrigin;

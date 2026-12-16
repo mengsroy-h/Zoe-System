@@ -106,6 +106,22 @@ begin
 end
 $$;
 
+create function public.zto_palm_blob_keys_v1(p_secret text, p_keys text[], p_side text, p_fingerprint text) returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+    found text[];
+begin
+    perform private.zto_palm_store_gate(p_secret, p_side, p_fingerprint);
+    if p_keys is null or coalesce(cardinality(p_keys), 0) > 200 then
+        raise exception 'bad request' using errcode = '22023';
+    end if;
+    select coalesce(array_agg(b.key order by b.key), '{}'::text[]) into found
+    from private.zto_palm_blobs b where b.key = any(p_keys);
+    return jsonb_build_object('v', 1, 'keys', to_jsonb(found));
+end
+$$;
+
 create function public.zto_palm_blob_set_v1(p_secret text, p_key text, p_value text, p_metadata jsonb, p_mode text, p_etag text, p_side text, p_fingerprint text)
 returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -263,6 +279,7 @@ revoke all on function private.zto_palm_store_allowed(text),
     private.admin_set_zto_palm_route(text, text),
     private.admin_zto_palm_route(),
     public.zto_palm_blob_get_v1(text, text, text, text),
+    public.zto_palm_blob_keys_v1(text, text[], text, text),
     public.zto_palm_blob_set_v1(text, text, text, jsonb, text, text, text, text),
     public.zto_palm_probe_v1(text, text, text, boolean),
     public.zto_palm_route_v1(),
@@ -270,6 +287,7 @@ revoke all on function private.zto_palm_store_allowed(text),
     public.admin_zto_palm_route()
     from public, anon, authenticated, service_role;
 grant execute on function public.zto_palm_blob_get_v1(text, text, text, text),
+    public.zto_palm_blob_keys_v1(text, text[], text, text),
     public.zto_palm_blob_set_v1(text, text, text, jsonb, text, text, text, text),
     public.zto_palm_probe_v1(text, text, text, boolean),
     public.zto_palm_route_v1()

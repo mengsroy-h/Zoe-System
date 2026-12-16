@@ -3,13 +3,11 @@
  * App អានផ្លូវ (`GET ?zoe-route=1` ពី Function នៅ Singapore មុន រួច Netlify) ម្តងរាល់ ២ នាទី ដោយគ្មាន key ឬ credential ហើយផ្ញើតែសំណើ Palm (palm = 1 · status · login · refresh · sign)
  * ដែលទៅ Function ZoeW ពិត (`https://zoew.netlify.app`) ទៅ Edge · Cookie mode · Function ផ្សេង · origin ផ្សេង ➜ នៅ Netlify ជានិច្ច។
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nativeFunctionRequest, NATIVE_QUERY_HEADER } from '../../../../ZoeW/src/platform/native';
+import { NATIVE_QUERY_HEADER } from '../../../../ZoeW/src/platform/native';
 import {
-    currentZtoPalmRoute,
-    refreshZtoPalmRoute,
-    resetZtoPalmRouteForTests,
-    ztoPalmEdgeTarget,
     ZTO_PALM_EDGE_ORIGIN,
     ZTO_PALM_EDGE_PATH,
     ZTO_PALM_NETLIFY_ORIGIN,
@@ -28,6 +26,8 @@ function setRoute(route: string, at = Date.now()) {
     window.localStorage.setItem(ZTO_PALM_ROUTE_STORE_KEY, JSON.stringify({ route, at }));
 }
 
+const reply = (route: string) => Response.json({ v: 1, route, reason: '' });
+
 function routeFetch(reply: () => Promise<Response> | Response) {
     const calls: any[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
@@ -39,9 +39,22 @@ function routeFetch(reply: () => Promise<Response> | Response) {
 
 const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 
-beforeEach(() => {
+let routeMod: typeof import('../../../../ZoeW/src/platform/zto-palm-route');
+let nativeMod: typeof import('../../../../ZoeW/src/platform/native');
+async function freshRouteModules() {
+    vi.resetModules();
+    routeMod = await import('../../../../ZoeW/src/platform/zto-palm-route');
+    nativeMod = await import('../../../../ZoeW/src/platform/native');
+    routeMod.setZtoPalmRouteFetcher((await import('../../../../ZoeW/src/services/network')).fetchWithTimeout);
+}
+const currentZtoPalmRoute: typeof routeMod.currentZtoPalmRoute = (...args) => routeMod.currentZtoPalmRoute(...args);
+const refreshZtoPalmRoute: typeof routeMod.refreshZtoPalmRoute = (...args) => routeMod.refreshZtoPalmRoute(...args);
+const ztoPalmEdgeTarget: typeof routeMod.ztoPalmEdgeTarget = (...args) => routeMod.ztoPalmEdgeTarget(...args);
+const nativeFunctionRequest: typeof nativeMod.nativeFunctionRequest = (...args) => nativeMod.nativeFunctionRequest(...args);
+
+beforeEach(async () => {
     window.localStorage.clear();
-    resetZtoPalmRouteForTests();
+    await freshRouteModules();
 });
 
 afterEach(() => {
@@ -50,7 +63,6 @@ afterEach(() => {
     vi.unstubAllEnvs();
     delete (window as any).Capacitor;
     window.localStorage.clear();
-    resetZtoPalmRouteForTests();
 });
 
 describe('តម្លៃថេរ', () => {
@@ -61,6 +73,38 @@ describe('តម្លៃថេរ', () => {
         expect(Object.keys(mod).filter((k) => /KEY|PUBLISHABLE|SECRET/.test(k) && k !== 'ZTO_PALM_ROUTE_STORE_KEY')).toEqual([]);
         expect(ZTO_PALM_NETLIFY_ORIGIN).toBe('https://zoew.netlify.app');
         expect([ZTO_PALM_ROUTE_TTL_MS, ZTO_PALM_ROUTE_TIMEOUT_MS, ZTO_PALM_ROUTE_RETRY_MS]).toEqual([120000, 5000, 15000]);
+    });
+});
+
+describe('A707 ៖ platform/native មិនទាញ services/network ចូល (import វង់ ➜ ម៉ូឌុលផ្សេងខូច ដូចតេស្តបោះពុម្ព)', () => {
+    it('zto-palm-route.ts import តែ core/* · fetchWithTimeout មកតាម nativeFunctionRequest (គ្មានកូដរត់ពេល import)', () => {
+        const src = readFileSync(join(__dirname, '../../../../ZoeW/src/platform/zto-palm-route.ts'), 'utf8');
+        const imports = [...src.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+        expect(imports.every((p) => p.startsWith('../core/')), imports.join(',')).toBe(true);
+        expect(src).not.toMatch(/import\(/);
+        const net = readFileSync(join(__dirname, '../../../../ZoeW/src/services/network.ts'), 'utf8');
+        expect(net).toMatch(/nativeFunctionRequest\(url, opts, fetchWithTimeout\)/);
+        expect(net).not.toMatch(/zto-palm-route/);
+    });
+
+    it('មិនទាន់មាន fetcher ➜ មិន fetch ឆៅ · រក្សាផ្លូវ Netlify', async () => {
+        vi.resetModules();
+        routeMod = await import('../../../../ZoeW/src/platform/zto-palm-route');
+        const calls = routeFetch(() => reply('edge'));
+        expect(await refreshZtoPalmRoute()).toBe('netlify');
+        expect(calls).toHaveLength(0);
+    });
+
+    it('nativeFunctionRequest ទទួល fetcher ➜ ចុះឈ្មោះ ➜ អានផ្លូវតាម fetcher នោះ', async () => {
+        vi.resetModules();
+        routeMod = await import('../../../../ZoeW/src/platform/zto-palm-route');
+        nativeMod = await import('../../../../ZoeW/src/platform/native');
+        const seen: string[] = [];
+        const fetcher = vi.fn(async (url: string) => { seen.push(url); return { body: { v: 1, route: 'edge', reason: '' } }; });
+        expect(nativeFunctionRequest(FN + '?palm=1&barcode=KH1', { method: 'GET' }, fetcher as any).url).toBe(FN + '?palm=1&barcode=KH1');
+        await flush();
+        expect(seen).toEqual([EDGE_ROUTE]);
+        expect(ztoPalmEdgeTarget(FN + '?palm=1&barcode=KH1')).toBe(EDGE + '?palm=1&barcode=KH1');
     });
 });
 
@@ -145,7 +189,7 @@ describe('nativeFunctionRequest ៖ ច្រកតែមួយរបស់ fetc
 
 describe('អានផ្លូវ ៖ Singapore មុន រួច Netlify', () => {
     it('គ្មានឃ្លាំង ➜ សំណើនេះ Netlify · អានផ្លូវក្រោយខ្នង (GET · គ្មាន header · គ្មាន credential) ➜ សំណើបន្ទាប់ Edge', async () => {
-        const calls = routeFetch(() => Response.json({ v: 1, route: 'edge' }));
+        const calls = routeFetch(() => reply('edge'));
         expect(currentZtoPalmRoute()).toBe('netlify');
         await flush();
         expect(calls).toHaveLength(1);
@@ -163,8 +207,8 @@ describe('អានផ្លូវ ៖ Singapore មុន រួច Netlify', (
         ['ចម្លើយខុស', () => Response.json({ v: 1, route: 'cloudflare' })],
         ['បណ្តាញខូច', () => { throw new TypeError('Failed to fetch'); }]
     ])('Singapore %s ➜ អានពី Netlify ជំនួស (Netlify ក៏អានកុងតាក់ដដែលក្នុង Supabase)', async (_name, edgeReply) => {
-        const calls = routeFetch(() => (calls.length === 1 ? (edgeReply as any)() : Response.json({ v: 1, route: 'netlify' })));
-        setRoute('edge', 0);
+        const calls = routeFetch(() => (calls.length === 1 ? (edgeReply as any)() : reply('netlify')));
+        setRoute('edge', 1);
         expect(await refreshZtoPalmRoute()).toBe('netlify');
         expect(calls.map((c) => c.url)).toEqual([EDGE_ROUTE, NETLIFY_ROUTE]);
         expect(calls[1].init).toMatchObject({ method: 'GET', credentials: 'omit', cache: 'no-store' });
@@ -173,7 +217,7 @@ describe('អានផ្លូវ ៖ Singapore មុន រួច Netlify', (
     });
 
     it('រក្សាទុកក្នុង localStorage មិនបាន (private mode · ពេញ) ➜ ចាំក្នុង memory · មិនត្រឡប់ទៅ Netlify រាល់សំណើ', async () => {
-        const calls = routeFetch(() => Response.json({ v: 1, route: 'edge' }));
+        const calls = routeFetch(() => reply('edge'));
         const spy = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
         try {
             expect(await refreshZtoPalmRoute()).toBe('edge');
@@ -188,7 +232,7 @@ describe('អានផ្លូវ ៖ Singapore មុន រួច Netlify', (
     it('ផ្លូវថ្មីក្នុង ២ នាទី ➜ មិនអានម្តងទៀត · ផុត ២ នាទី ➜ ប្រើផ្លូវចាស់សំណើនេះ ហើយអានថ្មី', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(10_000_000);
-        const calls = routeFetch(() => Response.json({ v: 1, route: 'netlify' }));
+        const calls = routeFetch(() => reply('netlify'));
         setRoute('edge');
         vi.setSystemTime(10_000_000 + ZTO_PALM_ROUTE_TTL_MS - 1);
         expect(currentZtoPalmRoute()).toBe('edge');
@@ -202,11 +246,27 @@ describe('អានផ្លូវ ៖ Singapore មុន រួច Netlify', (
     });
 
     it('នាឡិកាថយក្រោយ (at នៅអនាគត) ➜ ចាត់ថាចាស់ ហើយអានថ្មី', async () => {
-        const calls = routeFetch(() => Response.json({ v: 1, route: 'edge' }));
+        const calls = routeFetch(() => reply('edge'));
         setRoute('netlify', Date.now() + 60_000);
         expect(currentZtoPalmRoute()).toBe('netlify');
         await flush();
         expect(calls).toHaveLength(1);
+        expect(currentZtoPalmRoute()).toBe('edge');
+    });
+
+    it('អានមិនបាន រួចនាឡិកាថយក្រោយ ➜ មិនជាប់ការសម្រាក ១៥ វិនាទីរហូត · អានម្តងទៀតភ្លាម', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(1_800_000_000_000);
+        let fail = true;
+        const calls = routeFetch(() => (fail ? new Response('{}', { status: 500 }) : reply('edge')));
+        expect(await refreshZtoPalmRoute()).toBe('netlify');
+        expect(calls.map((c) => c.url)).toEqual([EDGE_ROUTE, NETLIFY_ROUTE]);
+        expect(await refreshZtoPalmRoute()).toBe('netlify');
+        expect(calls).toHaveLength(2);
+        fail = false;
+        vi.setSystemTime(1_800_000_000_000 - 3_600_000);
+        expect(await refreshZtoPalmRoute()).toBe('edge');
+        expect(calls).toHaveLength(3);
         expect(currentZtoPalmRoute()).toBe('edge');
     });
 
@@ -244,14 +304,14 @@ describe('អានផ្លូវ ៖ Singapore មុន រួច Netlify', (
         currentZtoPalmRoute();
         await flush();
         expect(calls).toHaveLength(1);
-        release(Response.json({ v: 1, route: 'edge' }));
+        release(reply('edge'));
         expect(await a).toBe('edge');
         expect(await b).toBe('edge');
     });
 
     it('ទាំងពីរកន្លែងមិនឆ្លើយ ➜ បោះបង់កន្លែងនីមួយៗក្នុង ៥ វិនាទី · abort · រក្សាផ្លូវចាស់', async () => {
         vi.useFakeTimers();
-        setRoute('edge', 0);
+        setRoute('edge', 1);
         const signals: AbortSignal[] = [];
         vi.stubGlobal('fetch', vi.fn((_url: string, init: any) => { signals.push(init.signal); return new Promise(() => {}); }));
         const pending = refreshZtoPalmRoute();
@@ -265,10 +325,10 @@ describe('អានផ្លូវ ៖ Singapore មុន រួច Netlify', (
     });
 
     it('ឃ្លាំងខូច (JSON ខុស · route ខុស · at មិនមែនលេខ) ➜ Netlify ហើយអានថ្មី', async () => {
-        const calls = routeFetch(() => Response.json({ v: 1, route: 'netlify' }));
+        const calls = routeFetch(() => reply('netlify'));
         for (const raw of ['{', JSON.stringify({ route: 'evil', at: Date.now() }), JSON.stringify({ route: 'edge', at: 'x' }), JSON.stringify(null)]) {
             window.localStorage.setItem(ZTO_PALM_ROUTE_STORE_KEY, raw);
-            resetZtoPalmRouteForTests();
+            await freshRouteModules();
             expect(ztoPalmEdgeTarget(FN + '?palm=1&barcode=KH1')).toBe('');
             await flush();
         }

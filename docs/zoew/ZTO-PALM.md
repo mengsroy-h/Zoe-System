@@ -176,8 +176,8 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
 
 - **ឃ្លាំងរួម** ៖ ពេល Netlify មាន `ZTO_PALM_STORE_SECRET` ➜ session ហាង (`palm-session/`) · បញ្ជីសាខា (`palm-sites/`) · កំណត់ត្រា Sign (`palm-sign-v1/`)
   នៅក្នុង Supabase (`private.zto_palm_blobs`) ជំនួស Netlify Blobs ➜ Netlify និង Singapore អានកន្លែងតែមួយ ➜ ប្តូរផ្លូវមិនបាច់ Login ZTO ម្តងទៀត ហើយកញ្ចប់មិន Sign ពីរដង។
-  - Singapore ហៅ RPC ផ្ទាល់ដោយ `ZOE_SECRET_KEY` · Netlify ⛔ គ្មាន key Supabase ទេ ៖ វាហៅ Function តូច `zto-palm-store` ដែលបញ្ជូនតែ RPC ឃ្លាំង ៤
-    (`zto_palm_blob_get_v1` · `zto_palm_blob_set_v1` · `zto_palm_probe_v1` · `zto_palm_route_v1`)។ RPC ទាំងនេះហៅបានតែ `service_role` ហើយពិនិត្យ secret ឃ្លាំងរាល់ដង
+  - Singapore ហៅ RPC ផ្ទាល់ដោយ `ZOE_SECRET_KEY` · Netlify ⛔ គ្មាន key Supabase ទេ ៖ វាហៅ Function តូច `zto-palm-store` ដែលបញ្ជូនតែ RPC ឃ្លាំង ៥
+    (`zto_palm_blob_get_v1` · `zto_palm_blob_keys_v1` · `zto_palm_blob_set_v1` · `zto_palm_probe_v1` · `zto_palm_route_v1`)។ RPC ទាំងនេះហៅបានតែ `service_role` ហើយពិនិត្យ secret ឃ្លាំងរាល់ដង
     (Postgres ទុកតែ hash sha256 · secret ខុស ➜ `forbidden`)។ anon · authenticated ហៅមិនបាន · តារាងក្នុង `private` គ្មាន API role ណាអានបាន។
     `zto_palm_route_v1` តែមួយគត់មិនពិនិត្យ secret ៖ វាឆ្លើយតែ `netlify` ឬ `edge` (គ្មាន session · secret · fingerprint) ដើម្បីឲ្យ Netlify ដែលគ្មាន secret ដឹងថាត្រូវបដិសេធ key Palm។
   - **ផ្លាស់ Login ពី Netlify Blobs ដោយខ្លួនឯង** ៖ Netlify ទទួល secret ហើយ ➜ key ណាមិនទាន់មានក្នុង Supabase ➜ អានពី Netlify Blobs (strong read) ម្តង ហើយចម្លងដោយ `onlyIfNew`
@@ -186,12 +186,15 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
     - កំណត់ត្រា Sign (`palm-sign-v1/`) ដែលចាស់តិចជាង ២ នាទី មិនចម្លងទេ ៖ instance Netlify ចាស់ (មុន redeploy) អាចកំពុងសរសេរវា ➜ Sign កញ្ចប់នោះរង់ចាំ (503 · App សាកម្តងទៀត)។
       session និងបញ្ជីសាខាចម្លងភ្លាម។
     - **probe Netlify ចម្លងទាំងអស់** ៖ `?zoe-probe=1` លើ Netlify រាយ key Palm ទាំង ៣ ក្នុង Netlify Blobs ហើយចម្លងអ្វីដែលមិនទាន់មាន ➜ ឆ្លើយ `copied: true` តែពេលចម្លងរួចទាំងអស់
-      (Singapore ឆ្លើយ `copied: true` ជានិច្ច)។ Supabase មិនឲ្យប្តូរទៅ Singapore ទេ រហូតដល់ probe Netlify ថ្មីបំផុតកត់ `copied` ➜ Singapore ឃើញ Login ទាំងអស់ ទោះហាងមិនទាន់ប្រើ Netlify ក្រោយដាក់ secret។
+      (Singapore ឆ្លើយ `copied: true` ជានិច្ច)។ វាសួរ `zto_palm_blob_keys_v1` ម្តង ២០០ key ហើយរំលង key ដែលមានរួច · ចម្លងក្នុង ៨ វិ. ម្តង ➜ មិនទាន់រួច ➜ `copying`
+      ហើយ probe ក្រោយបន្តតែ key ដែលនៅខ្វះ (ហាងធំអាចត្រូវចុចពីរបីដង)។ Supabase មិនឲ្យប្តូរទៅ Singapore ទេ រហូតដល់ probe Netlify ថ្មីបំផុតកត់ `copied` ➜ Singapore ឃើញ Login ទាំងអស់ ទោះហាងមិនទាន់ប្រើ Netlify ក្រោយដាក់ secret។
   - **pin** ៖ ពេលប្តូរទៅ Singapore ➜ Supabase ចាក់ fingerprint នៃ env Palm របស់ Netlify (sha256 មិនមែនតម្លៃ)។ ពេលផ្លូវ = Singapore ➜ Function ណាដែល env Palm ខុស pin
     ហៅឃ្លាំងមិនបាន (`config-differs`) ➜ secret Sign ពីរកន្លែងខុសគ្នាមិនអាចសរសេរកំណត់ត្រាចូលគ្នាបានទេ។
     fingerprint រាប់ទាំង `SUPABASE_URL` ៖ Netlify ត្រូវមាន `SUPABASE_URL` ជា project ដូចគ្នានឹង Function នៅ Singapore (project ផ្សេង ➜ probe មិនដូចគ្នា ➜ មិនឲ្យប្តូរ)។
     ផ្លូវ = Netlify ➜ Netlify ប្រើឃ្លាំងបានជានិច្ច (ផ្លូវត្រឡប់ក្រោយមិនអាស្រ័យ Singapore)។
   - គ្មាន secret ➜ Netlify Blobs ដដែល (តែបើផ្លូវ = Singapore ➜ Netlify បដិសេធ key Palm ➜ មិន Sign ពីឃ្លាំងចាស់) · secret ខុសទម្រង់ ➜ Palm បរាជ័យបិទទ្វារ។
+    Netlify ដែលគ្មាន secret តែមាន `SUPABASE_URL` អានផ្លូវ (`zto_palm_route_v1` · ≤ ១.៥ វិ. · ទុក ៣០ វិ.) · អានមិនបាន ➜ «មិនស្គាល់» ១៥ វិ. ហើយប្រើ Netlify Blobs
+    លើកលែង instance ដែលធ្លាប់អានឃើញ Singapore ➜ នៅបដិសេធ key Palm រហូតអានផ្លូវបានម្តងទៀត។
   - ឃ្លាំងមិនឆ្លើយ · មិនទាន់កំណត់ · `config-differs` · កំណត់ត្រា Sign កំពុងរង់ចាំ ២ នាទី ➜ App ឃើញ 503 ដែលសាកម្តងទៀតបាន ៖ Sign ➜ `ZTO_PALM_SIGN_STORE_UNAVAILABLE` (មិនហៅ ZTO 05) ·
     ស្កេន · បញ្ជី ➜ `ZTO_PALM_STORE_UNAVAILABLE` (`reason: palm:store`)។ ⛔ មិនប្រាប់ថា «Login ZTO មិនមាន» (401) ពេលអានឃ្លាំងមិនបាន ៖ 401 តែពេលឃ្លាំងឆ្លើយថាគ្មាន session ពិត។
   - ការការពារ 04 ស្ទួន (ចុះទិន្នន័យកញ្ចប់ម្តងទៀតក្នុងពេលខ្លី) នៅក្នុង memory របស់ instance នីមួយៗ មិនរួមគ្នារវាង Netlify និង Singapore ទេ ៖ 04 ទ្វេដងមិនខូចទិន្នន័យ (ZTO ទទួលដដែល) ហើយ 05 (Sign) នៅការពារដោយកំណត់ត្រាក្នុងឃ្លាំងរួម។
@@ -207,7 +210,8 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
 ⛔ secret វាយ ឬបិទភ្ជាប់តែក្នុង terminal · Dashboard Supabase · Netlify ផ្ទាល់ — កុំ paste ក្នុង chat · កុំ commit · កុំដាក់ក្នុង `config.toml`។
 
 1. **Merge** ➜ Supabase អនុវត្ត migration `zoe_zto_palm_store` ហើយ deploy Function `zto-order-detail` និង `zto-palm-store` · Netlify deploy។
-   មិនទាន់ប្រែអ្វីទេ (ផ្លូវ = Netlify · Netlify គ្មាន secret ➜ Netlify Blobs ដដែល)។
+   Login ស្កេន Sign នៅ Netlify Blobs ដដែល (ផ្លូវ = Netlify · Netlify គ្មាន secret) ៖ ប្រែតែការអានផ្លូវ ៖ instance Netlify ដែលមាន `SUPABASE_URL`
+   អាន `zto_palm_route_v1` (≤ ១.៥ វិ. ម្តងក្នុង ៣០ វិ.) ហើយ App អាន `?zoe-route=1` ម្តងក្នុង ~២ នាទី។
 2. **បង្កើត secret ឃ្លាំង** ក្នុង terminal ក្នុងថតបណ្តោះអាសន្ន **ក្រៅ repo** (ឯកសារ mode 600 · ពាក្យបញ្ជាបង្ហាញតែ hash) ៖
 
    ```sh
@@ -226,6 +230,9 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
    ```
 
    - ប្រើ `ZTO_PROXY_KEYS` បើ Netlify ប្រើវា · env ដែល Netlify មិនមាន ➜ មិនបាច់ដាក់ · env ZTO ផ្សេងដែល Netlify កំណត់ (ឧ. `ZTO_UPSTREAM_TIMEOUT_MS`) ដាក់ដូចគ្នា។
+   - fingerprint (pin) រាប់ env ២៨ ក្នុង `PROBE_NAMES` (`netlify/functions/_shared/zto-palm-store.cjs`) + origin `SUPABASE_URL` ៖ ក្រៅពីខាងលើ មាន `ZTO_FIELD_*` ·
+     `ZTO_SIGNED_VALUES` · `ZTO_SITE_EMAIL_PREFIX` · `ZTO_LIST_*` · `ZTO_CACHE_TTL_MS` · `ZTO_NOT_FOUND_CACHE_TTL_MS` ➜ ណាដែល Netlify មាន ត្រូវដាក់តួអក្សរដដែល
+     (ខុសមួយ ➜ «Secret ZTO មិនដូចគ្នា»)។
    - ⛔ **`ZOE_SECRET_KEY` ចាំបាច់** (Dashboard ➜ API Keys ➜ secret key `sb_secret_…`) ៖ Function Palm ⛔ មិនប្រើ `SUPABASE_SERVICE_ROLE_KEY` ជំនួសទេ ·
      preview branch ក៏ត្រូវដាក់ key របស់ branch ផង។ បើ `register` កំពុងប្រើ service-role ដោយសារគ្មាន `ZOE_SECRET_KEY` ➜ ការដាក់វាប្តូរ `register` ទៅប្រើ secret key ដែរ (សិទ្ធិដូចគ្នា)។
    - ⛔ secret របស់ Supabase ប្រើរួមគ្រប់ Function ៖ `ZOE_ALLOWED_ORIGINS` មានស្រាប់សម្រាប់ `register` ➜ កុំសរសេរជាន់ · ត្រូវមាន `https://zoew.netlify.app`
@@ -236,16 +243,17 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
    ⛔ Netlify មិនត្រូវការ key Supabase ណាមួយទេ។ ➜ **លុបថតបណ្តោះអាសន្ន** (`rm -r "$PALM_DIR"`)។ `.gitignore` ក៏មិនឲ្យ commit `palm-store.env` ដែរ។
    ចាប់ពីពេលនេះ Palm លើ Netlify អាន/សរសេរឃ្លាំងនៅ Singapore ➜ ការហៅមួយៗយឺតជាង Netlify Blobs បន្តិច ➜ ធ្វើជំហាន ៥ ក្រោយបន្តិច។
 5. រង់ចាំពីរបីនាទីក្រោយ redeploy ហើយ **ZoeKeyGen** ➜ ហាង Supabase Admin ➜ កាត «⚡ ផ្លូវ ZTO Palm របស់ App» ➜ **⚡ ប្តូរទៅ Singapore**។
-   ZoeKeyGen ហៅ `?zoe-probe=1` ទាំងពីរកន្លែងមុន (probe ត្រូវឆ្លើយ `{v:1, probed:true, copied:true}` · Netlify នៅចម្លង ➜ ZoeKeyGen សាកម្តងទៀត ៣ ដង ម្តង ~៤ វិ.)
+   ZoeKeyGen ហៅ `?zoe-probe=1` ទាំងពីរកន្លែងមុន (probe ត្រូវឆ្លើយ `{v:1, probed:true, copied:true}` · Netlify នៅចម្លង ➜ ZoeKeyGen សាក ៣ លើកសរុប ឃ្លាត ~៤ វិ.)
    ហើយ Supabase ពិនិត្យម្តងទៀតមុនប្តូរ ៖
 
    | សារ | មូលហេតុ | ធ្វើ |
    |---|---|---|
+   | ផ្ទៀងឃ្លាំង … `disabled` | Function នោះគ្មាន `ZTO_PALM_STORE_SECRET` (ច្រើនតែ Netlify មិនទាន់ redeploy ក្រោយដាក់ env) | ជំហាន ៣–៤ |
    | ផ្ទៀងឃ្លាំង … `refused` / `unconfigured` / `មិនឆ្លើយ` | Function មួយគ្មាន/ខុស secret ឃ្លាំង · គ្មាន `ZOE_SECRET_KEY` · មិនទាន់ deploy | ជំហាន ២–៤ |
    | Supabase មិនទាន់មាន secret ឃ្លាំង | ជំហាន ២ មិនទាន់ធ្វើ | ជំហាន ២ |
    | Netlify / Singapore មិនទាន់ភ្ជាប់ឃ្លាំង | probe មិនទាន់ឃើញក្នុង ២ នាទីចុងក្រោយ ឬចាស់ជាង secret ឃ្លាំង | ចុចម្តងទៀត · ពិនិត្យជំហាន ៣–៤ |
    | Secret ZTO មិនដូចគ្នា | env Palm មួយខុសគ្នាសូម្បីតែមួយតួ (ដកឃ្លា · អក្សរធំតូច) ឬ `SUPABASE_URL` ផ្សេង project | ពិនិត្យជំហាន ៣–៤ |
-   | ផ្ទៀងឃ្លាំង … `copying` · Netlify មិនទាន់ចម្លង Login | Netlify នៅចម្លង Login ពី Netlify Blobs · កំណត់ត្រា Sign ក្នុង ២ នាទីចុងក្រោយរង់ចាំ | រង់ចាំ ២ នាទី ហើយចុចម្តងទៀត |
+   | ផ្ទៀងឃ្លាំង … `copying` · Netlify មិនទាន់ចម្លង Login | Netlify នៅចម្លង Login ពី Netlify Blobs (៨ វិ. ម្តង · ហាងធំត្រូវច្រើនដង) · កំណត់ត្រា Sign ក្នុង ២ នាទីចុងក្រោយរង់ចាំ | រង់ចាំ ២ នាទី ហើយចុចម្តងទៀត រហូតបាន |
    | ផ្លូវប្រែរួចហើយ | Admin ផ្សេងទើបប្តូរ | មើលផ្លូវថ្មី ហើយសម្រេចម្តងទៀត |
 
 **ត្រឡប់ក្រោយ** ៖ ZoeKeyGen ➜ **↩️ ត្រឡប់ទៅ Netlify** (គ្មានលក្ខខណ្ឌ · App ប្តូរក្នុង ~២ នាទី · មិនបាច់ Login · pin នៅដដែល)។

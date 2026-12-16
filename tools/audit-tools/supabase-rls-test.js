@@ -98,6 +98,7 @@ const EXPECT_PUBLIC_EXEC = {
     zoe_admin_audit_restore: ['service_role'],
     note_my_device: ['authenticated'],
     zto_palm_blob_get_v1: ['service_role'],
+    zto_palm_blob_keys_v1: ['service_role'],
     zto_palm_blob_set_v1: ['service_role'],
     zto_palm_probe_v1: ['service_role'],
     zto_palm_route_v1: ['service_role'],

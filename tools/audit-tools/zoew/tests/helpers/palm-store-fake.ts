@@ -17,6 +17,15 @@ const storeFn = req('../../../../../ZoeW/netlify/functions/_shared/zto-palm-stor
 const KEY_RE = /^(palm-session\/[a-z0-9][a-z0-9-]{0,31}\/[A-Z0-9_-]{1,32}|palm-sites\/[a-z0-9][a-z0-9-]{0,31}|palm-sign-v1\/[0-9a-f]{64})$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 
+function jsonbText(value: unknown): string {
+    if (Array.isArray(value)) return '[' + value.map(jsonbText).join(', ') + ']';
+    if (value && typeof value === 'object') {
+        const keys = Object.keys(value).sort((x, y) => Buffer.byteLength(x) - Buffer.byteLength(y) || Buffer.compare(Buffer.from(x), Buffer.from(y)));
+        return '{' + keys.map((k) => JSON.stringify(k) + ': ' + jsonbText((value as Record<string, unknown>)[k])).join(', ') + '}';
+    }
+    return JSON.stringify(value);
+}
+
 export const STORE_URL = 'https://palmstore.supabase.co';
 export const SERVICE_KEY = 'zoe-service-key-' + 'k'.repeat(24);
 export const STORE_SECRET = 'palm-store-secret-' + 's'.repeat(24);
@@ -63,6 +72,13 @@ export function createFakePalmStore(secret = STORE_SECRET, serviceKey = SERVICE_
             const hit = typeof body.p_key === 'string' ? rows.get(body.p_key) : undefined;
             return json(200, hit ? { v: 1, found: true, value: hit.value, etag: hit.etag, metadata: hit.metadata } : { v: 1, found: false });
         }
+        if (name === 'zto_palm_blob_keys_v1') {
+            const refused = gate(body);
+            if (refused) return refused;
+            if (!Array.isArray(body.p_keys) || body.p_keys.length > 200) return pgError(400, '22023', 'bad request');
+            const found = [...new Set(body.p_keys.filter((key: unknown) => typeof key === 'string' && rows.has(key)))].sort() as string[];
+            return json(200, { v: 1, keys: found });
+        }
         if (name === 'zto_palm_blob_set_v1') {
             const refused = gate(body);
             if (refused) return refused;
@@ -70,11 +86,11 @@ export function createFakePalmStore(secret = STORE_SECRET, serviceKey = SERVICE_
             if (!['new', 'match', 'any'].includes(mode) || typeof body.p_value !== 'string' || (mode === 'match' && !body.p_etag)) return pgError(400, '22023', 'bad request');
             const key = body.p_key;
             const metadata = body.p_metadata ?? {};
-            if (typeof key !== 'string' || !KEY_RE.test(key) || Buffer.byteLength(body.p_value) > 65536
-                || typeof metadata !== 'object' || Array.isArray(metadata) || JSON.stringify(metadata).length > 2048) return pgError(400, '23514');
-            const hit = rows.get(key);
+            const hit = typeof key === 'string' ? rows.get(key) : undefined;
             if (mode === 'new' && hit) return json(200, { v: 1, modified: false });
             if (mode === 'match' && (!hit || hit.etag !== body.p_etag)) return json(200, { v: 1, modified: false });
+            if (typeof key !== 'string' || !KEY_RE.test(key) || Buffer.byteLength(body.p_value) > 65536
+                || typeof metadata !== 'object' || metadata === null || Array.isArray(metadata) || Buffer.byteLength(jsonbText(metadata)) > 2048) return pgError(400, '23514');
             const etag = randomUUID();
             rows.set(key, { value: body.p_value, etag, metadata });
             return json(200, { v: 1, modified: true, etag });

@@ -337,6 +337,9 @@ describe('Function zto-palm-store (ផ្លូវ server ទៅ server)', () =>
         ['p_etag ជា number', () => post({ rpc: 'zto_palm_blob_set_v1', args: { ...okArgs, p_value: 'v', p_metadata: {}, p_mode: 'any', p_etag: 1 } }), 400],
         ['p_metadata ជា array', () => post({ rpc: 'zto_palm_blob_set_v1', args: { ...okArgs, p_value: 'v', p_metadata: [], p_mode: 'any', p_etag: null } }), 400],
         ['p_key ជា null', () => post({ rpc: 'zto_palm_blob_get_v1', args: { ...okArgs, p_key: null } }), 400],
+        ['p_keys មិនមែន array (A707)', () => post({ rpc: 'zto_palm_blob_keys_v1', args: { p_secret: STORE_SECRET, p_side: 'netlify', p_fingerprint: 'f', p_keys: 'palm-sites/a' } }), 400],
+        ['p_keys លើស ២០០ (A707)', () => post({ rpc: 'zto_palm_blob_keys_v1', args: { p_secret: STORE_SECRET, p_side: 'netlify', p_fingerprint: 'f', p_keys: Array.from({ length: 201 }, (_, i) => 'palm-sites/k' + i) } }), 400],
+        ['p_keys មានធាតុមិនមែន string (A707)', () => post({ rpc: 'zto_palm_blob_keys_v1', args: { p_secret: STORE_SECRET, p_side: 'netlify', p_fingerprint: 'f', p_keys: ['palm-sites/a', 7] } }), 400],
         ['body ធំពេក', () => post({ rpc: 'zto_palm_route_v1', args: {}, pad: 'x'.repeat(300000) }), 413],
         ['UTF-8 ខូច', () => new Request(FUNCTION_URL, { method: 'POST', body: new Uint8Array([0x7b, 0xff, 0x7d]) }), 413]
     ])('បដិសេធ %s មុនបញ្ជូន', async (_name, make, status) => {
@@ -770,6 +773,101 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
             .toEqual({ v: 1, side: 'edge', probed: true, copied: true, reason: '' });
         expect(fake.copied.get('edge')).toBe(true);
         ps.resetProbesForTests();
+    });
+
+    it('probe Netlify ៖ key ដែលមានក្នុង Supabase រួច ➜ មិនអាន Blobs មិនសរសេរម្តងទៀត · សួរ Supabase ម្តង ២០០ key (A707)', async () => {
+        ps.resetProbesForTests();
+        expect(ps.BACKFILL_KEYS_PER_CALL).toBe(200);
+        const mem = memoryBlobs();
+        for (let i = 0; i < 300; i++) {
+            const key = 'palm-sign-v1/' + i.toString(16).padStart(64, '0');
+            mem.data.set(key, 'j' + i);
+            mem.meta.set(key, { at: OLD_AT });
+        }
+        const fake = createFakePalmStore();
+        const net = ps.palmStoreConfig(palmStoreEnv(), 'netlify');
+        const opts = { fetch: fake.fetch, now, blobs: mem.blobs };
+        expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
+        expect(fake.rows.size).toBe(300);
+        const keyCalls = fake.calls.filter((c) => c.body.rpc === 'zto_palm_blob_keys_v1');
+        expect(keyCalls).toHaveLength(2);
+        expect(keyCalls.map((c) => c.body.args.p_keys.length)).toEqual([200, 100]);
+        ps.resetProbesForTests();
+        fake.calls.length = 0;
+        mem.store.getWithMetadata.mockClear();
+        expect(await ps.probePalmStore(net, 'netlify', opts)).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
+        expect(mem.store.getWithMetadata).not.toHaveBeenCalled();
+        expect(fake.calls.map((c) => c.body.rpc)).toEqual(['zto_palm_blob_keys_v1', 'zto_palm_blob_keys_v1', 'zto_palm_probe_v1']);
+        ps.resetProbesForTests();
+    });
+
+    it('probe Netlify ៖ ចម្លងក្នុងពេលកំណត់ ៨ វិនាទី ➜ ហួស ➜ copying · probe បន្ទាប់ចម្លងបន្ត មិនចាប់ផ្តើមពីដើម (A707)', async () => {
+        ps.resetProbesForTests();
+        expect(ps.BACKFILL_BUDGET_MS).toBe(8000);
+        const mem = memoryBlobs();
+        for (let i = 0; i < 250; i++) {
+            const key = 'palm-sign-v1/' + i.toString(16).padStart(64, '0');
+            mem.data.set(key, 'j' + i);
+            mem.meta.set(key, { at: OLD_AT });
+        }
+        const fake = createFakePalmStore();
+        let clock = 1_000_000;
+        fake.setFault((call) => { if (call.body.args?.p_mode) clock += 100; return null; });
+        const net = ps.palmStoreConfig(palmStoreEnv(), 'netlify');
+        const opts = { fetch: fake.fetch, now: () => clock, blobs: mem.blobs };
+        const first = await ps.probePalmStore(net, 'netlify', opts);
+        expect(first).toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
+        expect(fake.copied.get('netlify')).toBe(false);
+        const afterFirst = fake.rows.size;
+        expect(afterFirst).toBeGreaterThan(70);
+        expect(afterFirst).toBeLessThanOrEqual(81);
+        let runs = 1;
+        let out = first;
+        while (!out.copied && runs < 10) {
+            out = await ps.probePalmStore(net, 'netlify', opts);
+            runs++;
+        }
+        expect(out).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
+        expect(runs).toBe(4);
+        expect(fake.rows.size).toBe(250);
+        expect(fake.calls.filter((c) => c.body.args?.p_mode)).toHaveLength(250);
+        ps.resetProbesForTests();
+    });
+
+    it('probe Netlify ៖ Supabase ឆ្លើយ key ខុសរូប ➜ copied false (copying) មិនរំលង key (A707)', async () => {
+        ps.resetProbesForTests();
+        const mem = memoryBlobs();
+        mem.data.set(SESSION, 'old-session');
+        const fake = createFakePalmStore();
+        const net = ps.palmStoreConfig(palmStoreEnv(), 'netlify');
+        for (const bad of [{ v: 1 }, { v: 1, keys: 'x' }, { v: 1, keys: [SITES] }, { v: 1, keys: [7] }]) {
+            fake.setRestFault((call) => call.url.endsWith('zto_palm_blob_keys_v1') ? new Response(JSON.stringify(bad), { status: 200, headers: { 'Content-Type': 'application/json' } }) : null);
+            expect(await ps.probePalmStore(net, 'netlify', { fetch: fake.fetch, now, blobs: mem.blobs })).toEqual({ v: 1, side: 'netlify', probed: true, copied: false, reason: 'copying' });
+            expect(fake.rows.has(SESSION)).toBe(false);
+            ps.resetProbesForTests();
+        }
+    });
+
+    it('Netlify គ្មាន secret ៖ ធ្លាប់អាន route = Singapore ហើយក្រោយមកអានមិនបាន ➜ នៅបដិសេធ key Palm (A707)', async () => {
+        const mem = memoryBlobs();
+        mem.data.set(SESSION, 'blob-session');
+        const fake = createFakePalmStore();
+        edgeReady(fake);
+        let at = 1_000_000;
+        const store = ps.blobsForNetlify(mem.blobs, { SUPABASE_URL: STORE_URL }, { fetch: fake.fetch, now: () => at }).getStore('zto-auth');
+        await expect(store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_ROUTED' });
+        fake.setFault(() => new Response('{}', { status: 503 }));
+        at += 31_000;
+        await expect(store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_ROUTED' });
+        at += 5_000;
+        await expect(store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_ROUTED' });
+        fake.setFault(null);
+        fake.setRoute('netlify');
+        at += 16_000;
+        expect(await store.get(SESSION)).toBe('blob-session');
+        fake.setFault(() => new Response('{}', { status: 503 }));
+        at += 31_000;
+        expect(await store.get(SESSION)).toBe('blob-session');
     });
 
     it('Netlify គ្មាន secret ៖ អាន route មិនបាន ➜ ទុក «មិនស្គាល់» ១៥ វិនាទី (មិនហៅ Singapore រាល់ការអាន)', async () => {

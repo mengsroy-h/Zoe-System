@@ -283,8 +283,9 @@ describe('race ពេលប្តូរកុងតាក់ Singapore ↔ Netli
         store.setRoute('edge');
         expect(store.state).toMatchObject({ route: 'edge' });
         const retry = await send('edge', 'palm=sign', body, sessionToken);
-        expect(retry.body.success).not.toBe(true);
-        expect(retry.body.uncertain === true || retry.status === 409 || retry.status === 503).toBe(true);
+        expect(retry.status).toBe(409);
+        expect(retry.body).toMatchObject({ code: 'ZTO_PALM_SIGN_UNCONFIRMED', uncertain: true });
+        expect(retry.body.success).toBeUndefined();
         release();
         expect((await running).body).toMatchObject({ success: true, ztoClosed: true });
         expect(scans()).toBe(2);
@@ -370,7 +371,9 @@ describe('race ពេលប្តូរកុងតាក់ Singapore ↔ Netli
         const before = scans();
         store.setFault(() => { throw new TypeError('fetch failed'); });
         const out = await send('edge', 'palm=sign', body, sessionToken);
-        expect(out.body.success).not.toBe(true);
+        expect(out.status).toBe(503);
+        expect(out.body).toMatchObject({ code: 'ZTO_PALM_SIGN_STORE_UNAVAILABLE', retryable: true });
+        expect(out.body.success).toBeUndefined();
         expect(scans()).toBe(before);
         expect(count('saveBillPic')).toBe(0);
         store.setFault(null);
@@ -652,7 +655,9 @@ describe('pin និងកុងតាក់ ៖ ឃ្លាំងបដិស�
         store.setRoute('netlify');
         expect(store.state.pinned).toMatch(/^[0-9a-f]{64}$/);
         const retry = await send('netlify', 'palm=sign', body, sessionToken);
-        expect(retry.body.success).not.toBe(true);
+        expect(retry.status).toBe(409);
+        expect(retry.body).toMatchObject({ code: 'ZTO_PALM_SIGN_UNCONFIRMED', uncertain: true });
+        expect(retry.body.success).toBeUndefined();
         release();
         expect((await running).body).toMatchObject({ success: true, ztoClosed: true });
         const settled = await send('netlify', 'palm=sign', { ...body, stage: 'receipt-status', photo: undefined, signMan: undefined }, sessionToken);

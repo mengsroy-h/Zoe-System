@@ -12,6 +12,8 @@ const ROUTE_UNKNOWN_CACHE_MS = 15000;
 const ROUTE_REPLY_FAILED_MS = 5000;
 const JOURNAL_PREFIX = 'palm-sign-v1/';
 const JOURNAL_SETTLE_MS = 120000;
+const BACKFILL_KEYS_PER_CALL = 200;
+const BACKFILL_BUDGET_MS = 8000;
 const AUTH_STORE_NAME = 'zto-auth';
 const STRONG_TEXT = Object.freeze({ type: 'text', consistency: 'strong' });
 const PROBE_NAMES = ['ZTO_PALM_SESSION_SECRET', 'ZTO_PALM_SIGN_KEY', 'ZTO_PALM_PASSWORD_KEY', 'ZTO_PROXY_KEY', 'ZTO_PROXY_KEYS',
@@ -23,7 +25,7 @@ const PROBE_NAMES = ['ZTO_PALM_SESSION_SECRET', 'ZTO_PALM_SIGN_KEY', 'ZTO_PALM_P
 const PROBE_GAP_MS = 10000;
 const PROBE_SIDES = ['netlify', 'edge'];
 const ROUTES = ['netlify', 'edge'];
-const STORE_RPCS = ['zto_palm_blob_get_v1', 'zto_palm_blob_set_v1', 'zto_palm_probe_v1', 'zto_palm_route_v1'];
+const STORE_RPCS = ['zto_palm_blob_get_v1', 'zto_palm_blob_keys_v1', 'zto_palm_blob_set_v1', 'zto_palm_probe_v1', 'zto_palm_route_v1'];
 const probeState = new Map();
 const routeReplies = new Map();
 
@@ -199,6 +201,13 @@ function createPalmStore(config, options = {}) {
             if (body.modified !== true || typeof body.etag !== 'string' || !body.etag) throw storeError('shape');
             return { modified: true, etag: body.etag };
         },
+        async existing(keys) {
+            if (!Array.isArray(keys) || keys.length > BACKFILL_KEYS_PER_CALL) throw storeError('keys');
+            keys.forEach(checkKey);
+            const body = await rpc('zto_palm_blob_keys_v1', { p_keys: keys }, true);
+            if (!Array.isArray(body.keys) || !body.keys.every((key) => typeof key === 'string' && keys.indexOf(key) !== -1)) throw storeError('shape');
+            return new Set(body.keys);
+        },
         async probe(copied) {
             const body = await rpc('zto_palm_probe_v1', { p_side: config.side, p_fingerprint: config.fingerprint, p_copied: copied === true }, false);
             if (body.ok !== true) throw storeError('shape');
@@ -217,16 +226,19 @@ async function readRoute(config, options = {}) {
 function createRouteGate(config, options = {}) {
     let cached = null;
     let pending = null;
+    let lastRead = '';
     const now = () => (options.now || Date.now)();
     return async function routeNow() {
         const at = now();
         const keep = cached && cached.route === 'unknown' ? ROUTE_UNKNOWN_CACHE_MS : ROUTE_CACHE_MS;
-        if (cached && at - cached.at >= 0 && at - cached.at < keep) return cached.route;
+        if (cached && at - cached.at >= 0 && at - cached.at < keep) return cached.route === 'unknown' && lastRead === 'edge' ? 'edge' : cached.route;
         if (pending) return pending;
         const run = (async () => {
             let route;
-            try { route = await readRoute(config, options); } catch (_) { route = 'unknown'; }
-            cached = { route, at: now() };
+            let known = true;
+            try { route = await readRoute(config, options); } catch (_) { route = lastRead === 'edge' ? 'edge' : 'unknown'; known = false; }
+            if (known) lastRead = route;
+            cached = { route: known ? route : 'unknown', at: now() };
             return route;
         })();
         pending = run;
@@ -374,14 +386,23 @@ async function listedKeys(inner, prefix) {
     return blobs.map((blob) => blob && blob.key).filter((key) => typeof key === 'string' && key.startsWith(prefix));
 }
 
-async function backfillFromBlobs(store, blobs, now) {
+async function backfillFromBlobs(store, blobs, clock) {
     if (!blobs || typeof blobs.getStore !== 'function') return false;
+    const started = clock();
     let complete = true;
     try {
         const inner = blobs.getStore(AUTH_STORE_NAME);
         for (const prefix of PALM_KEY_PREFIXES) {
-            for (const key of await listedKeys(inner, prefix)) {
-                if (await copyOld(store, inner, key, now) === 'settling') complete = false;
+            const keys = await listedKeys(inner, prefix);
+            for (let i = 0; i < keys.length; i += BACKFILL_KEYS_PER_CALL) {
+                const chunk = keys.slice(i, i + BACKFILL_KEYS_PER_CALL);
+                const have = await store.existing(chunk);
+                for (const key of chunk) {
+                    if (have.has(key)) continue;
+                    const at = clock();
+                    if (at - started < 0 || at - started >= BACKFILL_BUDGET_MS) return false;
+                    if (await copyOld(store, inner, key, at) === 'settling') complete = false;
+                }
             }
         }
     } catch (_) {
@@ -405,7 +426,7 @@ function probePalmStore(config, side, options = {}) {
         let result;
         try {
             const store = createPalmStore(config, options);
-            const copied = side === 'edge' ? true : await backfillFromBlobs(store, options.blobs, now);
+            const copied = side === 'edge' ? true : await backfillFromBlobs(store, options.blobs, () => (options.now || Date.now)());
             await store.probe(copied);
             result = { v: 1, side, probed: true, copied, reason: copied ? '' : 'copying' };
         } catch (error) {
@@ -451,7 +472,7 @@ function resetRouteRepliesForTests() {
 }
 
 module.exports = {
-    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, ROUTE_CACHE_MS, ROUTE_UNKNOWN_CACHE_MS, JOURNAL_SETTLE_MS,
+    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, ROUTE_CACHE_MS, ROUTE_UNKNOWN_CACHE_MS, JOURNAL_SETTLE_MS, BACKFILL_KEYS_PER_CALL, BACKFILL_BUDGET_MS,
     isPalmKey, edgePublishableKey, palmStoreConfig, palmConfigFingerprint, createPalmStore, refusingStore, routePalmBlobs, palmOnlyBlobs, blobsForNetlify, netlifyStoreKey,
     createRouteGate, isProbeQuery, isRouteQuery, probePalmStore, routeReply, probeHeaders, resetProbesForTests, resetRouteRepliesForTests
 };

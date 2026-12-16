@@ -95,6 +95,10 @@ describe.each(['firebase', 'supabase'] as Backend[])('Palm ៖ គណនី ZoeW
         const shared = await serve({ palm: 'status' }, token);
         expect(shared, 'ប្រើ Login ហាង').toEqual({ status: 200, body: { success: true, provider: 'zto-palm', shared: false, rejected: false,
             branchUnset: true, reason: 'site:missing' } });
+        const sign = await serve({ palm: 'sign' }, token, { session, body: { barcode: ARRIVED[0], stage: 'status', requestId: '00000000-0000-4000-8000-000000000001' } });
+        expect(sign, 'Sign').toEqual({ status: 403, body: { code: 'ZTO_OTHER_BRANCH', reason: 'site:missing' } });
+        expect(failureMessage(sign.body.code, sign.body.reason), 'Sign ៖ សារគ្មានលេខសាខា (មិនមែន «មិនត្រូវគ្នា»)').toContain(UNSET_TEXT);
+        expect(failureMessage('ZTO_OTHER_BRANCH', 'branch:other'), 'control ៖ សាខាផ្សេងពិត').not.toContain(UNSET_TEXT);
         expect(world.zto, 'គ្មានការអាន ZTO').toEqual([]);
         expect(world.logins).toHaveLength(0);
     });

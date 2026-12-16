@@ -5,12 +5,13 @@ import { addZtoIdentityHeader, buildLookupRequestHeaders } from '../features/loo
 import { applyBarcodeCloseChange } from '../features/barcode-ops';
 import { scheduleZtoFinalMarks } from '../features/zto-final-marks';
 import { setZtoPickupVerdict, ztoSignedTimeMillis } from '../features/zto-status';
-import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld } from '../features/zto-palm-login';
+import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from '../features/zto-palm-login';
 import { resolveNativeApiUrl, ztoIdentityTargetTrusted } from '../platform/native';
 import { decryptLookupSecret } from './crypto';
 
 export function failureMessage(code: string, reason = '', cfg?) {
     if (code === 'ZTO_AUTH_EXPIRED' && cfg && palmRefreshHeld(cfg)) return ZTO_BRANCH_UNSET_TEXT + ' — Login ZTO នៅរក្សាទុក ហើយដំណើរការវិញដោយខ្លួនឯង។';
+    if (ztoBranchUnsetReason({ code, reason })) return ZTO_BRANCH_UNSET_TEXT + '។';
     if (reason === 'palm:no-session') return 'សាខានេះមិនទាន់មាន Login ZTO លើ Server។ សូម Login ZTO ជាមុនសិន។';
     if (reason === 'palm:branch-unknown') return 'សូមភ្ជាប់ Login ZTO របស់សាខានេះជាមុនសិន។';
     if (reason === 'palm:login-rejected') return 'ZTO បដិសេធគណនី ZTO របស់សាខា។ សូម Login ម្ដងទៀត។';

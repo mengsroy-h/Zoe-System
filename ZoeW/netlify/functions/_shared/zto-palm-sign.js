@@ -324,7 +324,9 @@ async function signPalmRun(event, session, deps, request, proof, keep) {
     const access = await deps.lookupAccess();
     if (access?.response) return access.response;
     if (!session.site || (access?.verified && String(access.site).trim().toUpperCase() !== session.site.trim().toUpperCase())) {
-        return json(403, { code: 'ZTO_OTHER_BRANCH' });
+        const unset = access?.verified && !String(access.site || '').trim()
+            ? (access.binding === 'mismatch' ? 'site:project-branch' : access.binding === 'bound' || access.binding === 'server' ? 'site:missing' : '') : '';
+        return json(403, unset ? { code: 'ZTO_OTHER_BRANCH', reason: unset } : { code: 'ZTO_OTHER_BRANCH' });
     }
     if (['receipt', 'receipt-status', 'receipt-cancel', 'receipt-warning-refresh', 'receipt-prewrite-refresh'].includes(input.stage) && (input.photoProtocol !== PHOTO_PROTOCOL || !/^[a-f0-9]{64}$/.test(input.originalSHA256 || ''))) return json(409, { code: 'ZTO_PALM_SIGN_PROTOCOL_REQUIRED', barcode: input.barcode });
     if ((input.stage === 'receipt' && !input.checkOnly || ['receipt-status', 'receipt-cancel', 'receipt-warning-refresh', 'receipt-prewrite-refresh'].includes(input.stage)) && input.reservationProtocol !== 'original-reservation-v1') return json(409, { code: 'ZTO_PALM_SIGN_PROTOCOL_REQUIRED', barcode: input.barcode });

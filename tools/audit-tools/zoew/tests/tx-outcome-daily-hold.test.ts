@@ -1,6 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { webcrypto } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
+import { acceptFixtureSession } from './helpers/accepted-session';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
-import { runTransactionResolved } from '../../../../ZoeW/src/services/tx-outcome';
+import { pickupResetAttemptId, pickupResetBatchHash, pickupResetCasText } from '../../../../ZoeW/src/domain/pickup-reset-proof';
+import { executeNativePickupReset, runTransactionResolved, txPathKey, txRestUrl, txTrackResolving } from '../../../../ZoeW/src/services/tx-outcome';
 
 type Ref = { key: string | null; parent: Ref | null; path: string; toString(): string };
 
@@ -40,6 +45,7 @@ function localFirstSdk(server: Record<string, any>, opts: { failListen?: Error }
             };
         },
         async runTransaction(ref: Ref, fn: (v: any) => any) {
+            await Promise.resolve();
             const local = covered(ref.path) ? (server[ref.path] ?? null) : null;
             seen.push(local);
             let next = fn(local);
@@ -66,6 +72,8 @@ beforeEach(() => {
 afterEach(() => {
     firebaseState.dailyWindowFrom = '';
     firebaseState.dailyArchiveState = 'idle';
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
 
 describe('A699 ៖ transaction លើថ្ងៃក្រៅបង្អួច (Firebase ដំណើរការលើ cache មុន)', () => {
@@ -107,5 +115,60 @@ describe('A699 ៖ transaction លើថ្ងៃក្រៅបង្អួច 
         await expect(runTransactionResolved(sdk, makeRef('zoew_daily_revenue_cod_dod/2026-06-10'), deduct, undefined)).rejects.toBe(denied);
         expect(sdk.seen).toEqual([]);
         expect(sdk.active()).toBe(0);
+    });
+
+    it('⛔ រង់ចាំ transaction មុនលើផ្លូវដដែល ពេលនោះការទាញថ្ងៃចាស់បរាជ័យ ➜ ពិនិត្យការភ្ជាប់ថ្ងៃម្តងទៀតមុនដំណើរការ', async () => {
+        firebaseState.firebaseConfig = { databaseURL: 'https://audit.firebaseio.com' };
+        firebaseState.dailyArchiveState = 'ready';
+        const path = 'zoew_daily_revenue_cod_dod/2026-06-10';
+        const server = { [path]: { codDollar: 5 } };
+        const sdk = localFirstSdk(server);
+        const ref = makeRef(path);
+        const release = txTrackResolving(txPathKey(txRestUrl(ref)), new Error('disconnect'));
+        const run: any = runTransactionResolved(sdk, ref, deduct, undefined);
+        await Promise.resolve();
+        firebaseState.dailyArchiveState = 'failed';
+        release();
+        const result: any = await run;
+        expect(sdk.seen[0]).toEqual({ codDollar: 5 });
+        expect(result.committed).toBe(true);
+        expect(server[path]).toEqual({ codDollar: 4 });
+        expect(sdk.active()).toBe(0);
+        firebaseState.firebaseConfig = null;
+    });
+
+    it('⛔ សម្អាត «យករួច» ថ្ងៃចាស់ (Firebase) ខណៈថ្ងៃចាស់មិនទាន់ទាញ ➜ ឃើញតម្លៃពិត ហើយ commit · អានបដិសេធ ➜ មិនទាន់ផ្ញើ', async () => {
+        vi.stubGlobal('crypto', webcrypto);
+        const scope = 'https://demo-reset-project.firebaseio.com';
+        const tenant = 'demo-reset-project';
+        const actorUid = 'native-owner';
+        const day = '2026-06-10';
+        const basis = { packagesPickedUp: 1, pickedUpPhones: { synthetic: 1 }, pickedUpBarcodes: { SYNTHETIC_1: 'synthetic' }, pickupRevision: 4, pickupResetEpoch: 2 };
+        const desired = { packagesPickedUp: 0, pickedUpPhones: null, pickedUpBarcodes: null, pickupRevision: 5, pickupResetEpoch: 3 };
+        firebaseState.firebaseConfig = { databaseURL: scope };
+        setPartialBackendFixtureValue(firebaseState, 'auth', { currentUser: { uid: actorUid, getIdToken: vi.fn(async () => 'synthetic-token') } });
+        appLocalStore.clear();
+        appLocalStore.setItem('zoew_firebase_config', JSON.stringify({ databaseURL: scope }));
+        acceptFixtureSession();
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(server[path]), { status: 200 })));
+        const batchId = 'synthetic-batch';
+        const context = { v: 1, scope, batchId, batchHash: await pickupResetBatchHash(tenant, scope, actorUid, batchId, [day]), dayId: batchId + ':' + day, day, nonce: 'synthetic-nonce' };
+        const casText = pickupResetCasText(day, basis, desired);
+        const request = { tenant, actorUid, context, casText, attemptId: await pickupResetAttemptId(tenant, actorUid, context, casText) };
+        const path = 'zoew_daily_pickup_cod_dod/' + day;
+        const server: Record<string, any> = { [path]: basis };
+        const ref = { ...makeRef(path), toString: () => scope + '/' + path };
+        const owner = { tenant, actorUid, tokenRealm: async () => tenant };
+        const refused = localFirstSdk(server, { failListen: new Error('permission_denied') });
+        await expect(executeNativePickupReset(refused, ref, request, () => true, owner)).rejects.toMatchObject({ txOutcome: 'not-applied' });
+        expect(refused.seen).toEqual([]);
+        expect(server[path]).toEqual(basis);
+        const sdk = localFirstSdk(server);
+        const result: any = await executeNativePickupReset(sdk, ref, request, () => true, owner);
+        expect(sdk.seen[0]).toEqual(basis);
+        expect(result.committed).toBe(true);
+        expect(server[path]).toMatchObject(desired);
+        expect(sdk.active()).toBe(0);
+        firebaseState.firebaseConfig = null;
     });
 });

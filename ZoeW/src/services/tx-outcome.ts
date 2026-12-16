@@ -252,8 +252,7 @@ export function txDailyDayOf(ref) {
     return /^\d{4}-\d{2}-\d{2}$/.test(keys[1]) ? keys[1] : '';
 }
 
-function txHoldDailyDay(sdk, ref) {
-    const day = txDailyDayOf(ref);
+function txHoldDailyDay(sdk, ref, day = txDailyDayOf(ref)) {
     if (!day || dailyScopeLoaded(day) || !sdk || typeof sdk.onValue !== 'function') return null;
     return new Promise<() => void>((resolve, reject) => {
         let off = null;
@@ -307,7 +306,7 @@ function runTransactionLoaded(sdk, ref, updater, options) {
     const pathKey = txPathKey(txRestUrl(ref));
     const blockers = txResolvingBlockers(pathKey);
     if (blockers.length) {
-        const waited = Promise.all(blockers.map((b) => b.released)).then(() => runTransactionLoaded(sdk, ref, updater, options));
+        const waited = Promise.all(blockers.map((b) => b.released)).then(() => runTransactionResolved(sdk, ref, updater, options));
         txDisconnectResolving.set(waited, blockers[0].error);
         waited.then(() => txDisconnectResolving.delete(waited), () => txDisconnectResolving.delete(waited));
         return waited;
@@ -440,6 +439,8 @@ export async function executeNativePickupReset(sdk, ref, request, current, owner
     const bound = await nativePickupResetBinding(request, current, owner);
     const url = txRestUrl(ref);
     if (!url || new URL(url).pathname !== '/zoew_daily_pickup_cod_dod/' + bound.cas.day + '.json') throw resetUnsent();
+    const hold = txHoldDailyDay(sdk, ref, bound.cas.day);
+    const release = hold ? await hold.catch((error) => { throw resetRefused(error); }) : null;
     let result;
     let proposed = false;
     try {
@@ -449,11 +450,13 @@ export async function executeNativePickupReset(sdk, ref, request, current, owner
             return { ...bound.cas.operation.v, pickupResetApplied: bound.receipt };
         }, { applyLocally: false });
     } catch (error) {
+        if (release) release();
         const status = await nativePickupResetRead(ref, bound.original, current, owner);
         if (status.outcome === 'applied') return { committed: true, pickupReset: status.pickupReset, txOutcome: 'applied' };
         const lostReply = error?.txOutcome === 'unknown' || /^(?:disconnect|DISCONNECT)$/.test(String(error?.code || error?.message || ''));
         throw status.atBasis && !lostReply ? resetRefused(error) : resetUnknown(error);
     }
+    if (release) release();
     if (result?.committed === false) {
         if (!proposed) return current() ? result : { committed: false };
         const status = await nativePickupResetRead(ref, bound.original, current, owner);

@@ -378,7 +378,11 @@ describe('A712 ៖ URL Supabase មកពី env `SUPABASE_URL` ពេល build 
     it.each([
         ['https://abcdefghijklmnopqrst.supabase.co', 'https://abcdefghijklmnopqrst.supabase.co'],
         ['  HTTPS://AbCdEfGhIjKlMnOpQrSt.supabase.co//  ', 'https://abcdefghijklmnopqrst.supabase.co'],
-        ['https://api.example.com', 'https://api.example.com'],
+        ['https://api.example.com', ''],
+        ['https://a.b.supabase.co', ''],
+        ['https://evilsupabase.co', ''],
+        ['https://abcdefghijklmnopqrst.supabase.co.evil.com', ''],
+        ['https://-abc.supabase.co', ''],
         ['', ''],
         [undefined, ''],
         ['http://abcdefghijklmnopqrst.supabase.co', ''],
@@ -398,6 +402,7 @@ describe('A712 ៖ URL Supabase មកពី env `SUPABASE_URL` ពេល build 
         const { ztoPalmEdgeOriginForBuild } = await import('../../../../ZoeW/src/platform/zto-palm-edge-origin');
         expect(() => ztoPalmEdgeOriginForBuild({ NETLIFY: 'true' })).toThrow(/SUPABASE_URL/);
         expect(() => ztoPalmEdgeOriginForBuild({ NETLIFY: 'true', SUPABASE_URL: 'http://x.supabase.co' })).toThrow(/SUPABASE_URL/);
+        expect(() => ztoPalmEdgeOriginForBuild({ NETLIFY: 'true', SUPABASE_URL: 'https://api.example.com' })).toThrow(/SUPABASE_URL/);
         expect(ztoPalmEdgeOriginForBuild({ NETLIFY: 'true', SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co/' })).toBe('https://abcdefghijklmnopqrst.supabase.co');
         expect(ztoPalmEdgeOriginForBuild({})).toBe('');
         expect(ztoPalmEdgeOriginForBuild({ SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' })).toBe('https://abcdefghijklmnopqrst.supabase.co');

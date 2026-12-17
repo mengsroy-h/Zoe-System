@@ -34,7 +34,7 @@ interface ShopExpirySaved {
 
 export const shopExpiryRuntime = {
     license: null as null | { owner: string; expiresAt: number },
-    account: null as null | { owner: string; tenant: string; active: boolean; expiresAt: number },
+    account: null as null | { owner: string; tenant: string; active: boolean; expiresAt: number; at: number },
     checkOwner: '',
     checkedAt: 0,
     checking: false,
@@ -139,7 +139,7 @@ async function recheckAccountExpiry(owner: string, tenant: string) {
         const row = Array.isArray(rows) ? rows[0] : null;
         if (current() && row && String(row.tenant_id || '') === tenant) {
             const at = Date.parse(String(row.expires_at || ''));
-            shopExpiryRuntime.account = { owner, tenant, active: row.status === 'active', expiresAt: Number.isFinite(at) ? at : 0 };
+            shopExpiryRuntime.account = { owner, tenant, active: row.status === 'active', expiresAt: Number.isFinite(at) ? at : 0, at: Date.now() };
             changed = true;
         }
     } catch (e) {
@@ -147,6 +147,12 @@ async function recheckAccountExpiry(owner: string, tenant: string) {
         shopExpiryRuntime.checking = false;
     }
     if (changed && current()) refreshShopExpiryView();
+}
+
+function accountConfirmed(owner: string) {
+    const row = accountRow();
+    const live = shopExpiryRuntime.account;
+    return !!(row && live && live.owner === owner && live.tenant === String(row.tenant_id || '') && elapsedSince(live.at) < SHOP_EXPIRY_RECHECK_MS);
 }
 
 function maybeRecheckAccount(owner: string) {
@@ -180,6 +186,7 @@ export function refreshShopExpiryView() {
     const seen = (sameShop && saved.seen === day) || shopExpiryRuntime.seen === mark;
     setNotice({ shop, day, daysLeft, expiresAt, title, detail, isNew: !seen });
     if ((sameShop && saved.toast === day) || shopExpiryRuntime.toasted === mark || documentIsHidden()) return;
+    if (viewState.backendKind === 'supabase' && !accountConfirmed(owner)) return;
     shopExpiryRuntime.toasted = mark;
     writeShopExpirySaved({ shop, seen: sameShop ? saved.seen : '', toast: day });
     showToast('⚠️ ' + title + ' — ' + detail);

@@ -13,6 +13,12 @@
 //      ➜ grant ច្បាស់លាស់របស់ migration គ្រប់គ្រាន់ ហើយ RLS រាំងទាំង ២ របៀប
 //   ៥. **mutation** លើ migration ពិត ➜ អ្នកយាមត្រូវក្រហម (ភស្តុតាងថាវាធ្លាក់បាន) · mutation ដែលធ្វើឲ្យ SQL
 //      លែងអនុវត្តបាន មិនរាប់ជា «ចាប់បាន» ទេ
+//      ⛔ ល្បឿន (ពិដាន `CHECKER_TIMEOUT` ដដែល ⛔ មិនដំឡើងពិដាន) ៖ migration ដែលនៅមុនឯកសារ mutation មិនប្តូរ ➜ database គំរូ
+//      មួយក្នុងមួយទីតាំងកាត់ (`prefixTemplates()` ៖ អនុវត្តម្តង ជាផ្នែកៗតាមលំដាប់) · mutation នីមួយៗចម្លង database គំរូ (`cloneDb`)
+//      ហើយអនុវត្តតែឯកសារដែលប្តូរ + ឯកសារបន្ទាប់ ក្នុង query តែមួយ · រត់ស្របគ្នា ≤ `MUTATION_JOBS` (លំនាំដើម ≤ ២ ដូច
+//      `supabase-datastore-test` ៖ lane `any`) · សាលក្រមបោះពុម្ពតាមលំដាប់ MUTATIONS ដដែល · database ចម្លងលុបចោលក្រោយ suite
+//      · control ៖ database គំរូចុងក្រោយ (migration ទាំងអស់ ឆ្លងគ្រប់ទីតាំងកាត់) ត្រូវបៃតងទាំងមូល ➜ ការកាត់មិនបង្កើតការចាប់ក្លែង។
+//      🔴 លេខដែលវាស់ (ពេលមុន/ក្រោយ · ការបែងចែកពេល) ៖ docs/HISTORY.md A731។
 //
 // ⛔ បញ្ជីអ្នកមានសិទ្ធិ (តារាង · function) **ដេរីវេពី catalog ពិត** ➜ តារាង/function ថ្មីដែលមិនទាន់ចាត់ថ្នាក់ ➜ FAIL
 //    (កុំបន្ថែមឈ្មោះក្នុង EXPECT ដោយគ្មានការសម្រេចថា role ណាគួរហៅវា)។
@@ -22,6 +28,7 @@
 process.exitCode = 1;
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -237,14 +244,15 @@ const migrationFiles = fs.existsSync(MIGRATIONS_DIR)
 ok('រកឃើញ migration >= 1 ក្នុង supabase/migrations (ឃើញ ' + migrationFiles.length + ')', migrationFiles.length >= 1);
 const migrationTexts = migrationFiles.map((f) => fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
 const migrationSql = migrationTexts.join('\n;\n');
+const MUTATION_JOBS = Math.max(1, Math.min(8, parseInt(process.env.SUPABASE_RLS_JOBS || '', 10)
+    || Math.min(2, (typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length) || 1)));
 function liveMutation(from, to) {
     let at = -1;
     for (let i = migrationTexts.length - 1; i >= 0; i--) if (migrationTexts[i].includes(from)) { at = i; break; }
-    if (at < 0) return { hits: 0, file: '', sql: migrationSql };
+    if (at < 0) return { hits: 0, file: '', at, suffix: '' };
     const hits = migrationTexts[at].split(from).length - 1;
-    const texts = migrationTexts.slice();
-    texts[at] = texts[at].replace(from, () => to);
-    return { hits, file: migrationFiles[at], sql: texts.join('\n;\n') };
+    const mutated = migrationTexts[at].replace(from, () => to);
+    return { hits, file: migrationFiles[at], at, suffix: [mutated].concat(migrationTexts.slice(at + 1)).join('\n;\n') };
 }
 
 const configPath = path.join(ROOT, 'supabase', 'config.toml');
@@ -339,7 +347,7 @@ for (const f of ['00-initial-schema.sql', '01-auth-schema.sql', '02-auth-functio
 
 const { createPgHarness } = require('./supabase-pg.js');
 const H = createPgHarness({ depsDirs: DEPS_DIRS, shimDir: SHIM_DIR, wantMajor, unixSockets: process.env.SUPABASE_PG_TCP_ONLY !== '1' });
-const { connect, freshDb, as, makeAuthUser, denied, raised } = H;
+const { connect, freshDb, cloneDb, dropDb, as, makeAuthUser, denied, raised } = H;
 
 if (fail > 0) {
     finish();
@@ -353,14 +361,33 @@ if (fail > 0) {
 }
 
 const STOP = Symbol('stop');
-async function suite(mode, sql, stopOnFail) {
+const DEFAULT_GRANTS_SQL = 'alter default privileges for role postgres in schema public grant all on sequences to anon,authenticated,service_role;'
+    + 'alter default privileges for role postgres in schema public grant execute on functions to public,anon,authenticated,service_role';
+
+async function prefixTemplates(cutsWanted) {
+    const cuts = [...new Set(cutsWanted.concat([migrationTexts.length]))].sort((a, b) => a - b);
+    const templates = new Map();
+    let db = await freshDb('default-grants');
+    await db.c.query(DEFAULT_GRANTS_SQL);
+    let done = 0;
+    for (const cut of cuts) {
+        if (cut > done) await db.c.query(migrationTexts.slice(done, cut).join('\n;\n'));
+        done = cut;
+        await db.c.end();
+        templates.set(cut, db.name);
+        if (cut < migrationTexts.length) db = await cloneDb(db.name);
+    }
+    return templates;
+}
+
+async function suite(mode, sql, stopOnFail, template) {
     const results = [];
     const rec = (label, cond, detail) => {
         results.push({ label, pass: !!cond, detail });
         if (!cond && stopOnFail) throw STOP;
     };
-    const { c } = await freshDb(mode);
-    if(mode==='default-grants')await c.query('alter default privileges for role postgres in schema public grant all on sequences to anon,authenticated,service_role;alter default privileges for role postgres in schema public grant execute on functions to public,anon,authenticated,service_role');
+    const { c, name } = template ? await cloneDb(template) : await freshDb(mode);
+    if (!template && mode === 'default-grants') await c.query(DEFAULT_GRANTS_SQL);
     const extra = [];
     let applied = false;
     try {
@@ -378,6 +405,7 @@ async function suite(mode, sql, stopOnFail) {
     } finally {
         for (const x of extra) try { await x.end(); } catch (e) {}
         try { await c.end(); } catch (e) {}
+        if (template) try { await dropDb(name); } catch (e) {}
     }
     return { results, applied };
 }
@@ -1516,18 +1544,30 @@ async function main() {
         ok('របៀប ' + mode + ' ៖ ការអះអាង >= ៨០ (ឃើញ ' + results.length + ')', results.length >= 80, results.length);
     }
 
-    console.log('\n── ៣. mutation លើ migration ពិត ➜ អ្នកយាមត្រូវក្រហម ──');
+    console.log('\n── ៣. mutation លើ migration ពិត ➜ អ្នកយាមត្រូវក្រហម (database គំរូ · ស្របគ្នា ' + MUTATION_JOBS + ') ──');
     ok('mutation >= ១៥ (មាន ' + MUTATIONS.length + ')', MUTATIONS.length >= 15);
-    for (const [label, from, to] of MUTATIONS) {
-        const live = liveMutation(from, to);
+    const plans = MUTATIONS.map(([label, from, to]) => ({ label, live: liveMutation(from, to) }));
+    const t1 = Date.now();
+    const templates = await prefixTemplates(plans.filter((p) => p.live.hits === 1).map((p) => p.live.at));
+    const control = await suite('default-grants', 'select 1', false, templates.get(migrationTexts.length));
+    const controlFailed = control.results.filter((r) => !r.pass).map((r) => r.label);
+    ok('control ៖ database គំរូចុងក្រោយ (migration ' + migrationTexts.length + ' ជាផ្នែកៗ · ទីតាំងកាត់ ' + templates.size + ') ➜ suite ទាំងមូលបៃតង (' + control.results.length + ')',
+        control.applied && controlFailed.length === 0 && control.results.length >= 80, controlFailed.slice(0, 5));
+    const mutationVerdict = async ({ label, live }) => {
         if (live.hits !== 1) {
-            ok('mutation «' + label + '» ៖ anchor ត្រូវលេចម្តងគត់ក្នុង migration ចុងក្រោយដែលកំណត់វា' + (live.file ? ' (' + live.file + ')' : '') + ' (ឃើញ ' + live.hits + ')', false);
-            continue;
+            return ['mutation «' + label + '» ៖ anchor ត្រូវលេចម្តងគត់ក្នុង migration ចុងក្រោយដែលកំណត់វា' + (live.file ? ' (' + live.file + ')' : '') + ' (ឃើញ ' + live.hits + ')', false];
         }
-        const { results, applied } = await suite('default-grants', live.sql, true);
+        const { results, applied } = await suite('default-grants', live.suffix, true, templates.get(live.at));
         const caught = results.filter((r) => !r.pass);
-        ok('mutation «' + label + '» ➜ ' + (applied ? 'ចាប់ដោយ «' + (caught[0] ? caught[0].label : '—') + '»' : 'SQL អនុវត្តមិនបាន (មិនរាប់)'),
-            applied && caught.length > 0);
-    }
+        return ['mutation «' + label + '» ➜ ' + (applied ? 'ចាប់ដោយ «' + (caught[0] ? caught[0].label : '—') + '»' : 'SQL អនុវត្តមិនបាន (មិនរាប់)'),
+            applied && caught.length > 0];
+    };
+    const verdicts = new Array(plans.length);
+    let nextMutation = 0;
+    await Promise.all(Array.from({ length: Math.min(MUTATION_JOBS, plans.length) }, async () => {
+        for (let i = nextMutation++; i < plans.length; i = nextMutation++) verdicts[i] = await mutationVerdict(plans[i]);
+    }));
+    for (const v of verdicts) ok(...v);
+    console.log('  (mutation ' + plans.length + ' · ' + (Date.now() - t1) + 'ms)');
     finish();
 }

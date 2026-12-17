@@ -475,7 +475,7 @@ async function main() {
         const isDailyDelta = row => row.schema === 'private' && deltaRelations.has(row.name);
         const isRegistration = row => row.schema === 'private' && registrationRelations.has(row.name);
         const isPerfIndex = row => row.schema === 'public' && perfIndexes.has(row.name) && row.kind === 'i';
-        const palmRelations = new Set(['zto_palm_blobs', 'zto_palm_blobs_pkey', 'zto_palm_probe', 'zto_palm_probe_pkey', 'zto_palm_route', 'zto_palm_route_pkey',
+        const palmRelations = new Set(['zto_palm_blobs', 'zto_palm_blobs_pkey', 'zto_palm_blobs_journal_age_idx', 'zto_palm_probe', 'zto_palm_probe_pkey', 'zto_palm_route', 'zto_palm_route_pkey',
             'zto_palm_store_secret', 'zto_palm_store_secret_pkey']);
         const isPalmStore = row => row.schema === 'private' && palmRelations.has(row.name);
         const reviewedAuditCatalog = projectReviewedBusinessAudit(projectReviewedAttestation(afterCatalog, 'forced_rls', true), 'forced_rls', true);

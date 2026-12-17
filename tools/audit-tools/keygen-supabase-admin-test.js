@@ -1508,13 +1508,16 @@ async function behavior() {
         const palmText = () => String(el('sbPalmRouteText').textContent || '');
         const palmButtons = () => [el('sbPalmRouteEdgeBtn').disabled, el('sbPalmRouteNetlifyBtn').disabled];
         const palmRouteNow = async () => (await c.query('select route from private.zto_palm_route')).rows[0].route;
+        const palmLiveSettled = async () => { for (let i = 0; i < 2000 && C.sbPalmLive && C.sbPalmLive.checking; i++) await new Promise((r) => setTimeout(r, 5)); };
+        const palmRefresh = async () => { await C.sbAdminRefresh(); await palmLiveSettled(); };
+        let probeGate = null;
         ok('A712 ៖ គ្មាន URL project Supabase ចងក្នុង ZoeKeyGen · probe Netlify https ?zoe-probe=1 · probe Singapore = Supabase ដែលចូល',
             C.SB_PALM_EDGE_ORIGIN === undefined && !/[a-z0-9]{20}\.supabase\.co/i.test(src)
             && /^https:\/\/[^/]+\/\.netlify\/functions\/zto-order-detail\?zoe-probe=1$/.test(C.SB_PALM_NETLIFY_PROBE)
             && JSON.stringify(C.sbPalmProbeUrls(C.sbAdminSession)) === JSON.stringify([C.SB_PALM_NETLIFY_PROBE, C.sbAdminSession.url + '/functions/v1/zto-order-detail?zoe-probe=1']),
             C.sbPalmProbeUrls(C.sbAdminSession));
         let pf0 = K.log.fetches.length;
-        await C.sbAdminRefresh();
+        await palmRefresh();
         ok('A712 ៖ Supabase ដែលចូល ➜ អាន admin_zto_palm_route ពី project នោះ (ផ្គូផ្គង project ការពារដោយ pin SUPABASE_URL ក្នុង SQL ➜ secrets-differ)',
             K.log.fetches.slice(pf0).some((f) => f.url === C.sbAdminSession.url + '/rest/v1/rpc/admin_zto_palm_route'), K.log.fetches.slice(pf0).map((f) => f.url));
         a = K.log.alerts.length;
@@ -1526,9 +1529,10 @@ async function behavior() {
         const setStoreSecret = (secret) => c.query('select private.set_zto_palm_store_secret_hash($1)', [hashOf(secret)]);
         const sandboxFetch = C.fetch;
         C.fetch = async (url, init) => {
-            const side = String(url) === C.SB_PALM_NETLIFY_PROBE ? 'netlify' : String(url) === C.sbAdminSession.url + C.SB_PALM_EDGE_PROBE_PATH ? 'edge' : null;
+            const side = String(url) === C.SB_PALM_NETLIFY_PROBE ? 'netlify' : C.sbAdminSession && String(url) === C.sbAdminSession.url + C.SB_PALM_EDGE_PROBE_PATH ? 'edge' : null;
             if (!side) return sandboxFetch(url, init);
             probeLog.push({ side, at: K.log.fetches.length, init });
+            if (probeGate) await probeGate;
             const fp = probeSides[side];
             if (fp === null) return new Response('upstream down', { status: 503 });
             if (fp === 'nowrite') return new Response(JSON.stringify({ v: 1, side, probed: true, copied: true, reason: '' }), { status: 200 });
@@ -1541,10 +1545,12 @@ async function behavior() {
                 : copying ? { v: 1, side, probed: true, copied: false, reason: 'copying' } : { v: 1, side, probed: true, copied: true, reason: '' }), { status: 200 });
         };
         const setCalls = () => K.log.fetches.filter((f) => f.url.endsWith('/rpc/admin_set_zto_palm_route'));
-        await C.sbAdminRefresh();
+        await palmRefresh();
         ok('Supabase របស់ App ➜ អានផ្លូវ · netlify · គ្មានឃ្លាំង ➜ ❌ · ប៊ូតុង Netlify បិទ (ផ្លូវបច្ចុប្បន្ន) · Singapore បើក',
             C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify' && C.sbPalmRouteState.storeReady === false && C.sbPalmRouteState.pinned === false
             && /^ឥឡូវ ៖ Netlify/.test(palmText()) && /ឃ្លាំងរួម ❌/.test(palmText()) && palmButtons()[0] === false && palmButtons()[1] === true, [C.sbPalmRouteState, palmText()]);
+        ok('ឃ្លាំងមិនទាន់កំណត់ ➜ Refresh មិន probe Function ណាទេ (គ្មានអ្វីត្រូវផ្ទៀង) · Netlify ❌ · Singapore ❌ គ្មានមូលហេតុ',
+            probeLog.length === 0 && C.sbPalmLive === null && /Netlify ❌ · Singapore ❌ ·/.test(palmText()), [probeLog, palmText()]);
         K.answers.confirm.push(false);
         pf0 = K.log.fetches.length;
         await C.sbSetPalmRoute('edge');
@@ -1630,6 +1636,73 @@ async function behavior() {
         const anonRoute = await H.as(c, { role: 'anon' }, 'select public.zto_palm_route_v1() as r');
         ok('Function (service_role) អានផ្លូវថ្មី edge · គ្មាន secret ឬ fingerprint ក្នុងចម្លើយ · anon អានផ្ទាល់មិនបាន', serviceRoute.rows && serviceRoute.rows[0].r.route === 'edge'
             && !/[0-9a-f]{64}/.test(JSON.stringify(serviceRoute.rows)) && JSON.stringify(serviceRoute.rows).indexOf(probeSecret) === -1 && H.denied(anonRoute), [serviceRoute, anonRoute]);
+        {
+        await c.query("update private.zto_palm_probe set seen_at = now() - interval '2 hours'");
+        const staleSql = (await H.as(c, ADMIN, 'select public.admin_zto_palm_route() as r')).rows[0].r;
+        ok('A733 ៖ ២ ម៉ោងក្រោយប្តូរ (គ្មាន probe ថ្មី) ➜ SQL netlifyCurrent/edgeCurrent = false (ច្រកសម្រាប់ប្តូរ ២ នាទី) ទោះ Function ដំណើរការ',
+            staleSql.route === 'edge' && staleSql.netlifyCurrent === false && staleSql.edgeCurrent === false && staleSql.probesMatch === true, staleSql);
+        probeLog.length = 0;
+        let openGate;
+        probeGate = new Promise((resolve) => { openGate = resolve; });
+        const readsBefore = K.log.fetches.filter((f) => f.url.endsWith('/rpc/admin_zto_palm_route')).length;
+        await C.sbAdminRefresh();
+        const whileChecking = palmText();
+        ok('A733 ៖ Refresh (ឃ្លាំងរួចរាល់) ➜ probe ទាំងពីរខាងនៅផ្ទៃក្រោយ (credentials omit · redirect error) · កំពុងផ្ទៀង ➜ Netlify ⏳ · Singapore ⏳ · ប៊ូតុង Refresh មិនជាប់រង់ចាំ',
+            probeLog.length === 2 && probeLog.map((p) => p.side).sort().join() === 'edge,netlify' && probeLog.every((p) => p.init.credentials === 'omit' && p.init.redirect === 'error')
+            && /Netlify ⏳ · Singapore ⏳/.test(whileChecking) && C.sbAdminBusy === false && el('sbAdminRefreshBtn').disabled === false, [probeLog, whileChecking]);
+        openGate();
+        probeGate = null;
+        await palmLiveSettled();
+        const liveText = palmText();
+        const reads = K.log.fetches.filter((f) => f.url.endsWith('/rpc/admin_zto_palm_route')).length - readsBefore;
+        ok('A733 ៖ probe ជាប់ ➜ អានផ្លូវម្តងទៀត ➜ Netlify ✅ · Singapore ✅ ជាមួយម៉ោងផ្ទៀងចុងក្រោយ · មិនមែន ❌ ទៀត',
+            reads === 2 && /Netlify ✅ \S+.* · Singapore ✅ \S+/.test(liveText) && !/❌/.test(liveText.split('\n')[1]) && C.sbPalmRouteState.edgeCurrent === true
+            && C.sbPalmRouteState.netlifyCurrent === true && C.sbPalmLive && C.sbPalmLive.checking === false, [reads, liveText]);
+        probeSides.edge = null;
+        probeSides.netlify = 'nowrite';
+        await c.query("update private.zto_palm_probe set seen_at = now() - interval '2 hours'");
+        await palmRefresh();
+        ok('A733 ៖ Singapore មិនឆ្លើយ ➜ Singapore ❌ (មិនឆ្លើយ) · Netlify ឆ្លើយ ok តែ DB មិនឃើញ probe ➜ Netlify ❌ (DB មិនឃើញ probe)',
+            /Netlify ❌ \(DB មិនឃើញ probe\) · Singapore ❌ \(មិនឆ្លើយ\)/.test(palmText()), palmText());
+        probeSides.edge = 'a'.repeat(64);
+        probeSides.netlify = 'a'.repeat(64);
+        await c.query("update private.zto_palm_probe set seen_at = now() - interval '2 hours'");
+        probeGate = new Promise((resolve) => { openGate = resolve; });
+        await C.sbAdminRefresh();
+        const firstCheck = C.sbPalmLive;
+        probeLog.length = 0;
+        await C.sbAdminRefresh();
+        const secondCheck = C.sbPalmLive;
+        openGate();
+        probeGate = null;
+        await palmLiveSettled();
+        await new Promise((r) => setTimeout(r, 50));
+        ok('A733 ៖ Refresh ពីរដងជាន់គ្នា ➜ ការផ្ទៀងថ្មីជាងគេជាម្ចាស់ · ការផ្ទៀងចាស់មិនសរសេរជាន់ · ចប់ ✅',
+            firstCheck !== secondCheck && C.sbPalmLive && C.sbPalmLive.owner === secondCheck.owner && C.sbPalmLive.checking === false
+            && /Netlify ✅ .* · Singapore ✅ /.test(palmText()), [palmText()]);
+        // ការផ្ទៀងចាស់ចប់ក្រោយការផ្ទៀងថ្មី ៖ probe នីមួយៗរង់ចាំច្រកដែលមានពេលវាចាប់ផ្តើម ➜ បើកច្រកថ្មីមុន ➜ ការផ្ទៀងថ្មីចប់ ✅ ➜
+        // បើកច្រកចាស់ ➜ ការផ្ទៀងចាស់ត្រូវឈប់មុនអានផ្លូវ (គ្មានការអានទី ២) ហើយមិនយកកាតជាម្ចាស់វិញ
+        await c.query("update private.zto_palm_probe set seen_at = now() - interval '2 hours'");
+        let openOld;
+        probeGate = new Promise((resolve) => { openOld = resolve; });
+        await C.sbAdminRefresh();
+        const oldCheck = C.sbPalmLive;
+        let openNew;
+        probeGate = new Promise((resolve) => { openNew = resolve; });
+        await C.sbAdminRefresh();
+        const newCheck = C.sbPalmLive;
+        const lateReadsBefore = K.log.fetches.filter((f) => f.url.endsWith('/rpc/admin_zto_palm_route')).length;
+        openNew();
+        await palmLiveSettled();
+        const newDone = C.sbPalmLive && C.sbPalmLive.owner === newCheck.owner && C.sbPalmLive.checking === false;
+        openOld();
+        probeGate = null;
+        await new Promise((r) => setTimeout(r, 150));
+        ok('A733 ៖ ការផ្ទៀងចាស់ចប់ក្រោយការផ្ទៀងថ្មី ➜ ឈប់មុនអានផ្លូវ (អានតែម្តង ពីការផ្ទៀងថ្មី) · កាតនៅជារបស់ការផ្ទៀងថ្មី ✅',
+            oldCheck !== newCheck && newDone && C.sbPalmLive && C.sbPalmLive.owner === newCheck.owner && C.sbPalmLive.checking === false
+            && K.log.fetches.filter((f) => f.url.endsWith('/rpc/admin_zto_palm_route')).length - lateReadsBefore === 1
+            && /Netlify ✅ .* · Singapore ✅ /.test(palmText()), [newDone, palmText()]);
+        }
         await c.query("update private.zto_palm_route set route = 'netlify'");
         a = K.log.alerts.length;
         probeLog.length = 0;
@@ -1637,7 +1710,7 @@ async function behavior() {
         ok('ឧបករណ៍ផ្សេងប្តូររួចហើយ (p_expected ចាស់) ➜ zto-palm-route:changed · Refresh · មិនប្តូរជាន់', alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['zto-palm-route:changed']
             && C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify' && await palmRouteNow() === 'netlify' && probeLog.length === 1 && probeLog[0].side === 'netlify', [alertsSince(a), C.sbPalmRouteState, probeLog]);
         await c.query("update private.zto_palm_route set route = 'edge'");
-        await C.sbAdminRefresh();
+        await palmRefresh();
         K.answers.confirm.push(() => {
             c.query("update private.zto_palm_route set route = 'netlify'");
             C.sbPalmRouteState = Object.assign({}, C.sbPalmRouteState, { route: 'netlify' });
@@ -1650,7 +1723,7 @@ async function behavior() {
             expectedCall && expectedCall.body && expectedCall.body.p_expected === 'edge' && alertsSince(a).join() === C.SB_ADMIN_ERROR_TEXT['zto-palm-route:changed']
             && await palmRouteNow() === 'netlify', [expectedCall && expectedCall.body, alertsSince(a)]);
         await c.query("update private.zto_palm_route set route = 'edge'");
-        await C.sbAdminRefresh();
+        await palmRefresh();
         probeSides.netlify = null;
         probeSides.edge = null;
         await setStoreSecret(probeSecret);
@@ -1685,7 +1758,7 @@ async function behavior() {
             && /^ឥឡូវ ៖ Netlify/.test(palmText()), { probes: probeLog, alerts: alertsSince(a) });
         probeSides.netlify = 'a'.repeat(64);
         await c.query("update private.zto_palm_route set route = 'edge'");
-        await C.sbAdminRefresh();
+        await palmRefresh();
         const routeHold = K.holdResponse('admin_zto_palm_route');
         const staleRefresh = C.sbAdminRefresh();
         await routeHold.received.promise;
@@ -1697,11 +1770,11 @@ async function behavior() {
         ok('Refresh ដែលចាប់ផ្តើមមុនការប្តូរ ហើយចប់ក្រោយ ➜ មិនសរសេរផ្លូវចាស់ជាន់ (A708) · ឃើញ Netlify ដូច DB', afterSet === 'netlify' && await palmRouteNow() === 'netlify'
             && C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify' && /^ឥឡូវ ៖ Netlify/.test(palmText()) && alertsSince(a).length === 0,
             [afterSet, C.sbPalmRouteState, palmText(), alertsSince(a)]);
-        await C.sbAdminRefresh();
+        await palmRefresh();
         ok('Refresh ក្រោយនោះ ➜ អានផ្លូវពី DB ធម្មតា', C.sbPalmRouteState && C.sbPalmRouteState.route === 'netlify', C.sbPalmRouteState);
         for (const mode of ['offline', 'lost']) {
             await c.query("update private.zto_palm_route set route = 'edge'");
-            await C.sbAdminRefresh();
+            await palmRefresh();
             const before = C.fetch;
             C.fetch = (url, init) => {
                 if (!String(url).endsWith('/rpc/admin_set_zto_palm_route')) return before(url, init);
@@ -1719,9 +1792,81 @@ async function behavior() {
                 && el('sbAdminRefreshBtn').disabled === false, { threw: threw && String(threw), alerts: alertsSince(a), state: C.sbPalmRouteState });
         }
         await c.query("update private.zto_palm_route set route = 'netlify'");
-        await C.sbAdminRefresh();
+        await palmRefresh();
         const clerkPalm = await H.as(c, await H.sessionClaims(c, { role: 'authenticated', sub: clerkId }), 'select public.admin_set_zto_palm_route($1, $2)', ['edge', 'netlify']);
         ok('គណនីមិនមែន Admin ➜ ប្តូរផ្លូវមិនបាន (forbidden) · ផ្លូវនៅ netlify', clerkPalm.error?.message === 'forbidden' && await palmRouteNow() === 'netlify', clerkPalm);
+        {
+        let openGate;
+        probeGate = new Promise((resolve) => { openGate = resolve; });
+        await C.sbAdminRefresh();
+        const checking = C.sbPalmLive && C.sbPalmLive.checking === true;
+        const readsBefore = K.log.fetches.filter((f) => f.url.endsWith('/rpc/admin_zto_palm_route')).length;
+        C.sbAdminLogout();
+        openGate();
+        probeGate = null;
+        await new Promise((r) => setTimeout(r, 100));
+        ok('A733 ៖ ចាកចេញ Admin ខណៈកំពុងផ្ទៀង ➜ លទ្ធផលចាស់មិនអានផ្លូវ · មិនបង្ហាញ · ស្ថានភាពសម្អាត',
+            checking && C.sbPalmLive === null && C.sbPalmRouteState === null && palmText() === ''
+            && K.log.fetches.filter((f) => f.url.endsWith('/rpc/admin_zto_palm_route')).length === readsBefore, [checking, palmText()]);
+        }
+        {
+        // ចាកចេញ ខណៈការផ្ទៀងកំពុងអានផ្លូវម្តងទៀត (probe ចប់រួច) ➜ ចម្លើយដែលមកក្រោយមិនសរសេរស្ថានភាព ឬកាតឡើងវិញ
+        fill(fake.url, PUB, 'boss@admin.zoe.test', 'boss-pass-123');
+        await C.sbAdminLogin();
+        await palmLiveSettled();
+        const loggedIn = !!C.sbAdminSession && !!C.sbPalmRouteState && C.sbPalmRouteState.storeReady === true;
+        let openGate;
+        probeGate = new Promise((resolve) => { openGate = resolve; });
+        await C.sbAdminRefresh();
+        const routeHold = K.holdResponse('admin_zto_palm_route');
+        openGate();
+        probeGate = null;
+        const held = await Promise.race([routeHold.received.promise.then(() => true), new Promise((r) => setTimeout(() => r(false), 3000))]);
+        const rereading = held && !!C.sbPalmLive && C.sbPalmLive.checking === true;
+        C.sbAdminLogout();
+        routeHold.resolve();
+        await new Promise((r) => setTimeout(r, 150));
+        ok('A733 ៖ ចាកចេញ ខណៈការផ្ទៀងកំពុងអានផ្លូវម្តងទៀត ➜ ចម្លើយក្រោយចាកចេញមិនសរសេរស្ថានភាព · កាតទទេ',
+            loggedIn && rereading && C.sbPalmLive === null && C.sbPalmRouteState === null && palmText() === '', [loggedIn, held, rereading, palmText()]);
+        }
+        {
+        // ចាកចេញ ខណៈកំពុងប្តូរផ្លូវ (RPC ប្តូរជាប់) ➜ ទង់ «កំពុងប្តូរ» សម្អាត · ចូលម្តងទៀត ➜ Refresh ផ្ទៀង Function ដូចធម្មតា ·
+        // ការប្តូរចាស់ដែលចប់ក្រោយមិនដោះទង់ ឬកាតរបស់ session ថ្មី
+        probeSides.netlify = 'a'.repeat(64);
+        probeSides.edge = 'a'.repeat(64);
+        fill(fake.url, PUB, 'boss@admin.zoe.test', 'boss-pass-123');
+        await C.sbAdminLogin();
+        await palmLiveSettled();
+        const routeBefore = C.sbPalmRouteState && C.sbPalmRouteState.route;
+        const setHold = K.holdResponse('admin_set_zto_palm_route');
+        const oldSwitch = C.sbSetPalmRoute(routeBefore === 'edge' ? 'netlify' : 'edge');
+        const reached = await Promise.race([setHold.received.promise.then(() => true), new Promise((r) => setTimeout(() => r(false), 5000))]);
+        const flagged = !!C.sbPalmSwitching;
+        C.sbAdminLogout();
+        const clearedOnLogout = C.sbPalmSwitching === null;
+        fill(fake.url, PUB, 'boss@admin.zoe.test', 'boss-pass-123');
+        probeLog.length = 0;
+        await C.sbAdminLogin();
+        await palmLiveSettled();
+        const liveProbes = probeLog.length;
+        const newLive = C.sbPalmLive;
+        ok('A733 ៖ ចាកចេញ ខណៈកំពុងប្តូរផ្លូវ ➜ ទង់កំពុងប្តូរសម្អាត · ចូលម្តងទៀត ➜ Refresh ផ្ទៀង Function ទាំងពីរ',
+            reached && flagged && clearedOnLogout && liveProbes === 2 && !!newLive && newLive.checking === false
+            && /Netlify ✅ .* · Singapore ✅ /.test(palmText()), { reached, flagged, clearedOnLogout, liveProbes, text: palmText() });
+        const routeNow = C.sbPalmRouteState && C.sbPalmRouteState.route;
+        const newHold = K.holdResponse('admin_set_zto_palm_route');
+        const newSwitch = C.sbSetPalmRoute(routeNow === 'edge' ? 'netlify' : 'edge');
+        const newReached = await Promise.race([newHold.received.promise.then(() => true), new Promise((r) => setTimeout(() => r(false), 5000))]);
+        const newFlag = C.sbPalmSwitching;
+        setHold.resolve();
+        await oldSwitch;
+        const keptDuringNew = !!newFlag && C.sbPalmSwitching === newFlag;
+        newHold.resolve();
+        await newSwitch;
+        ok('A733 ៖ ការប្តូរចាស់ (session មុន) ចប់ខណៈការប្តូរថ្មីកំពុងរត់ ➜ មិនដោះទង់របស់ការប្តូរថ្មី · ការប្តូរថ្មីចប់ ➜ ទង់សម្អាត',
+            newReached && keptDuringNew && C.sbPalmSwitching === null && C.sbPalmRouteState && C.sbPalmRouteState.route !== routeNow,
+            { newReached, keptDuringNew, route: C.sbPalmRouteState && C.sbPalmRouteState.route, routeNow });
+        }
         C.fetch = sandboxFetch;
         }
         ok('⛔ គ្មាន console.error ពីផ្លូវខាងលើ', K.log.errors.length === 0, K.log.errors);

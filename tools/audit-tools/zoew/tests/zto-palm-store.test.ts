@@ -794,6 +794,54 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         ps.resetProbesForTests();
     });
 
+    it('កំណត់ត្រា Sign ក្នុង Blobs ចាស់ជាង ៩០ ថ្ងៃ ➜ មិនចម្លងត្រឡប់ (អាន ឬ probe) ដូចជួរដែល SQL លុប · ៩០ ថ្ងៃ ឬតិចជាង ➜ ចម្លង · at នាពេលអនាគត ➜ SETTLING ដូចមុន · Login និងបញ្ជីសាខាចាស់ ➜ ចម្លងជានិច្ច (A734)', async () => {
+        const DAY = 86_400_000;
+        const sql = readFileSync(join(__dirname, '../../../../supabase/migrations/20261217090000_zoe_zto_palm_journal_retention.sql'), 'utf8');
+        const days = sql.match(/updated_at < now\(\) - interval '(\d+) days'/);
+        expect(days).not.toBeNull();
+        expect(ps.JOURNAL_RETENTION_MS).toBe(Number(days![1]) * DAY);
+        const T = 400 * DAY;
+        const at = () => T;
+        const SIGN_OLD = 'palm-sign-v1/' + 'c'.repeat(64);
+        const SIGN_EDGE = 'palm-sign-v1/' + 'd'.repeat(64);
+        const SIGN_FUTURE = 'palm-sign-v1/' + 'e'.repeat(64);
+        const mem = memoryBlobs();
+        mem.data.set(SIGN_OLD, 'expired');
+        mem.meta.set(SIGN_OLD, { at: T - ps.JOURNAL_RETENTION_MS - 1 });
+        mem.data.set(SIGN_EDGE, 'edge');
+        mem.meta.set(SIGN_EDGE, { at: T - ps.JOURNAL_RETENTION_MS });
+        mem.data.set(SIGN_FUTURE, 'future');
+        mem.meta.set(SIGN_FUTURE, { at: T + DAY });
+        mem.data.set(SESSION, 'old-session');
+        mem.meta.set(SESSION, { at: 1 });
+        mem.data.set(SITES, 'old-sites');
+        mem.meta.set(SITES, { at: 1 });
+        const fake = createFakePalmStore();
+        const store = ps.blobsForNetlify(mem.blobs, palmStoreEnv(), { fetch: fake.fetch, now: at }).getStore('zto-auth');
+        expect(await store.getWithMetadata(SIGN_OLD, { type: 'text' })).toBeNull();
+        expect(await store.get(SIGN_OLD)).toBeNull();
+        expect(fake.rows.has(SIGN_OLD)).toBe(false);
+        expect(fake.calls.filter((c) => c.body.args?.p_mode)).toHaveLength(0);
+        expect((await store.getWithMetadata(SIGN_EDGE, { type: 'text' })).data).toBe('edge');
+        await expect(store.getWithMetadata(SIGN_FUTURE, { type: 'text' })).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_SETTLING' });
+        expect(fake.rows.has(SIGN_FUTURE)).toBe(false);
+        expect((await store.getWithMetadata(SESSION, { type: 'text' })).data).toBe('old-session');
+        mem.data.delete(SIGN_FUTURE);
+
+        ps.resetProbesForTests();
+        const probeFake = createFakePalmStore();
+        const out = await ps.probePalmStore(ps.palmStoreConfig(palmStoreEnv(), 'netlify'), 'netlify', { fetch: probeFake.fetch, now: at, blobs: mem.blobs });
+        expect(out).toEqual({ v: 1, side: 'netlify', probed: true, copied: true, reason: '' });
+        expect(probeFake.rows.has(SIGN_OLD)).toBe(false);
+        expect(probeFake.rows.get(SIGN_EDGE)?.value).toBe('edge');
+        expect(probeFake.rows.get(SESSION)?.value).toBe('old-session');
+        expect(probeFake.rows.get(SITES)?.value).toBe('old-sites');
+        expect(mem.data.get(SIGN_OLD)).toBe('expired');
+        expect(mem.store.set).not.toHaveBeenCalled();
+        expect(mem.store.delete).not.toHaveBeenCalled();
+        ps.resetProbesForTests();
+    });
+
     it('probe ដែលមិនទាន់ copied ឬបរាជ័យ ➜ ចាំ ២ វិនាទី (អ្នកណាក៏ហៅ ?zoe-probe=1 ជាប់ៗមិនបាន) · ក្រោយ ២ វិនាទី probe ម្តងទៀត (A709)', async () => {
         ps.resetProbesForTests();
         expect(ps.PROBE_RETRY_MS).toBe(2000);

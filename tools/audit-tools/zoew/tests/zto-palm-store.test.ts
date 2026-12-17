@@ -3,6 +3,8 @@
  * ការកំណត់ · ផ្លូវ REST (Edge) និង Function (Netlify) · CAS · pin · កំហុស · ការបែងចែក key · ការផ្លាស់ពី Netlify Blobs · ផ្លូវ route។
  */
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakePalmStore, edgeStoreEnv, FUNCTION_URL, palmStoreEnv, REST_PREFIX, SERVICE_KEY, STORE_SECRET, STORE_URL } from './helpers/palm-store-fake';
 
@@ -579,6 +581,19 @@ describe('probe សោការពារ (ប្តូរទៅ Singapore បា
             expect(ps.isProbeQuery(q as any)).toBe(false);
         }
         for (const q of [{ 'zoe-probe': '1' }, { 'zoe-route': '1', palm: '1' }, { 'zoe-route': 'yes' }]) expect(ps.isRouteQuery(q as any)).toBe(false);
+    });
+
+    it('fingerprint ៖ បញ្ជី PROBE_NAMES និង tag ចាក់ ➜ ប្តូរ = ជំហាន rollout របស់ម្ចាស់ (ផ្លូវ Singapore ➜ ↩️ មុន merge · ⚡ ក្រោយ deploy · ZTO-PALM.md «ត្រឡប់ក្រោយ»)', () => {
+        expect(ps.PROBE_NAMES).toEqual(['ZTO_PALM_SESSION_SECRET', 'ZTO_PALM_SIGN_KEY', 'ZTO_PALM_PASSWORD_KEY', 'ZTO_PROXY_KEY', 'ZTO_PROXY_KEYS',
+            'ZTO_DETAIL_IDENTITY', 'ZTO_DETAIL_BRANCH_PATHS', 'FIREBASE_PROJECT_IDS',
+            'ZTO_FIELD_BARCODE', 'ZTO_FIELD_SIGNED', 'ZTO_FIELD_PHONE', 'ZTO_FIELD_COD', 'ZTO_FIELD_DOD', 'ZTO_SIGNED_VALUES',
+            'ZTO_SITE_EMAIL_PREFIX', 'ZTO_LIST_URL', 'ZTO_LIST_MAX_PAGES', 'ZTO_LIST_PAGE_SIZE', 'ZTO_LIST_SCAN_TYPE', 'ZTO_LIST_SCAN_DESC',
+            'ZTO_LIST_SIGNED_SCAN_TYPE', 'ZTO_LIST_SIGNED_SCAN_DESC', 'ZTO_LIST_SEND_SCAN_TYPE', 'ZTO_LIST_RETURN_SCAN_TYPE',
+            'ZTO_LIST_PROBLEM_SCAN_TYPE', 'ZTO_LIST_MISPLACED_REASONS', 'ZTO_CACHE_TTL_MS', 'ZTO_NOT_FOUND_CACHE_TTL_MS']);
+        const src = readFileSync(join(__dirname, '../../../../ZoeW/netlify/functions/_shared/zto-palm-store.cjs'), 'utf8');
+        expect(src.match(/'zoe-zto-palm-probe-v\d+'/g)).toEqual(["'zoe-zto-palm-probe-v3'"]);
+        const doc = readFileSync(join(__dirname, '../../../../docs/zoew/ZTO-PALM.md'), 'utf8');
+        expect(doc).toMatch(/PR ក្រោយៗដែលប្តូរ `PROBE_NAMES`[^\n]*↩️ មុន merge · ⚡ ក្រោយ deploy/);
     });
 
     it('fingerprint ៖ ប្រែតាមការកំណត់ Palm នីមួយៗ (២៨) · តម្លៃដើមដដែល · មិនមាន secret ក្នុងលទ្ធផល · មិនរាប់ការកំណត់ឃ្លាំង', () => {

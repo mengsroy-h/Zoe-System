@@ -108,6 +108,7 @@ node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('h
 កុំដាក់ secret នេះក្នុង `VITE_*`, URL, source control ឬ frontend។ ប្តូរ secret នេះ
 នឹងធ្វើឱ្យ session Palm ដែលមានស្រាប់ត្រូវ login ម្តងទៀត។ `ZTO_PROXY_KEYS`
 (សោតាមហាង) ក៏គាំទ្រដែរ; session នីមួយៗចងជាមួយ proxy key ដែលបាន login។
+⛔ ក្រោយ ZTO Palm តាម Singapore ៖ ប្តូរ secret នេះ ឬ `ZTO_PROXY_KEYS` (បន្ថែមហាង · ដកសោលេច) ពេលផ្លូវ = Singapore ➜ ↩️ ត្រឡប់ទៅ Netlify មុន (មើល «ត្រឡប់ក្រោយ» ខាងក្រោម)។
 
 ផ្លូវ Palm អនុវត្តការកំណត់ដូច `/detail` របស់ Argus៖
 
@@ -304,8 +305,10 @@ Netlify មិនឆ្លើយ ឬមិនភ្ជាប់ឃ្លាំ�
 ⛔ កុំ rollback Netlify ទៅ deploy ក្រោយ PR នេះ តែមុនជំហាន ៤ ពេល App ប្រើ Netlify ឬកំពុងត្រឡប់ ៖ deploy នោះមិនស្គាល់ឃ្លាំង ➜ Sign ពីឃ្លាំងចាស់។
 ⛔ កុំដក `ZTO_PALM_STORE_SECRET` ពី Netlify ដើម្បីត្រឡប់ ៖ Netlify នឹងត្រឡប់ទៅ Netlify Blobs ចាស់ (session · កំណត់ត្រា Sign ចាស់)។
 ក្រោយត្រឡប់ ➜ Singapore ប្រើឃ្លាំងបានតែ ៥ នាទី (App ដែលនៅ Singapore បញ្ចប់ការងារ) ➜ ក្រោយនោះ `config-differs`។
-ប្តូរ env Palm ណាមួយ (រួមទាំង `FIREBASE_PROJECT_IDS` ពេលបន្ថែមហាង Firebase ថ្មី · `ZTO_LIST_*` · `ZTO_FIELD_*` ៖ បញ្ជីពេញក្នុង `PROBE_NAMES`) ឬ secret ឃ្លាំង ➜ ពេលផ្លូវ = Singapore ➜ ត្រឡប់ទៅ Netlify **មុន** ហើយរង់ចាំ ៥ នាទី ➜ ប្តូរទាំងពីរកន្លែង · redeploy Netlify ➜ ⚡ ប្តូរមក Singapore វិញ (ចាក់ pin ថ្មី)។
-⛔ ប្តូររួចពេលនៅ Singapore (Netlify «Secret ZTO … មិនដូចគ្នា» · ↩️ បដិសេធ · ឬ Palm 503 គ្រប់ហាងក្រោយប្តូរ Supabase ផង) ➜ ZoeKeyGen ជួសជុលមិនបាន ៖ ដាក់តម្លៃ**ចាស់**វិញទាំង Netlify (redeploy) និង Supabase (`secrets set`) ➜ ទាំងពីរស្មើ pin វិញ ➜ ↩️ ត្រឡប់ទៅ Netlify ➜ ធ្វើតាមលំដាប់ខាងលើ។
+ប្តូរ env Palm ណាមួយ (រួមទាំង `ZTO_PROXY_KEYS` ពេលបន្ថែមហាង ឬដកសោលេច · `ZTO_PALM_SESSION_SECRET` · `FIREBASE_PROJECT_IDS` ពេលបន្ថែមហាង Firebase ថ្មី · `ZTO_LIST_*` · `ZTO_FIELD_*` ៖ បញ្ជីពេញក្នុង `PROBE_NAMES`) ឬ secret ឃ្លាំង ➜ ពេលផ្លូវ = Singapore ➜ ត្រឡប់ទៅ Netlify **មុន** ហើយរង់ចាំ ៥ នាទី ➜ ប្តូរទាំងពីរកន្លែង · redeploy Netlify ➜ ⚡ ប្តូរមក Singapore វិញ (ចាក់ pin ថ្មី)។
+⛔ ប្តូររួចពេលនៅ Singapore (Netlify «Secret ZTO … មិនដូចគ្នា» · ↩️ បដិសេធ · ឬ Palm 503 គ្រប់ហាងក្រោយប្តូរ Supabase ផង) ➜ ZoeKeyGen ជួសជុលមិនបាន ៖ ដាក់តម្លៃ**ចាស់**វិញទាំង Netlify (redeploy) និង Supabase (`secrets set`) (env ដែលទើបបន្ថែមឈ្មោះថ្មី ➜ `secrets unset` មិនមែន `set`) ➜ ទាំងពីរស្មើ pin វិញ ➜ ↩️ ត្រឡប់ទៅ Netlify ➜ ធ្វើតាមលំដាប់ខាងលើ។
+⛔ សោហាងលេច ពេលផ្លូវ = Singapore ៖ ↩️ ត្រឡប់ទៅ Netlify ភ្លាម ➜ ក្រោយ ៥ នាទី Singapore បដិសេធគ្រប់សំណើ (សោលេចលែងប្រើបាន) ➜ ដកសោពីទាំង Netlify និង Supabase ➜ redeploy ➜ ⚡ វិញ · កុំដកតែ Netlify (Singapore នៅទទួលសោនោះ)។
+⛔ PR ក្រោយៗដែលប្តូរ `PROBE_NAMES` · tag fingerprint ឬរបៀប hash ឬបន្ថែម env ដែល Palm អាន ➜ fingerprint ទាំងពីរខាងប្រែពេល deploy ➜ បើផ្លូវ = Singapore ពេល merge ➜ Palm 503 គ្រប់ហាង ➜ ↩️ មុន merge · ⚡ ក្រោយ deploy (តេស្ត `zto-palm-store.test.ts` ចាក់បញ្ជីនេះ)។
 
 ## ព្រំដែននៃការភ្ជាប់
 

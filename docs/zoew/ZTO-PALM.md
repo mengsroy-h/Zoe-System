@@ -195,7 +195,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
     ផ្លូវ = Netlify ➜ Netlify ប្រើឃ្លាំងបានជានិច្ច (ផ្លូវត្រឡប់ក្រោយមិនអាស្រ័យ Singapore)។
   - គ្មាន secret ➜ Netlify Blobs ដដែល (តែបើផ្លូវ = Singapore ➜ Netlify បដិសេធ key Palm ➜ មិន Sign ពីឃ្លាំងចាស់) · secret ខុសទម្រង់ ➜ Palm បរាជ័យបិទទ្វារ។
     Netlify ដែលគ្មាន secret តែមាន `SUPABASE_URL` អានផ្លូវ (`zto_palm_route_v1` · ≤ ១.៥ វិ. · ទុក ៣០ វិ.) · អានមិនបាន ➜ «មិនស្គាល់» ១៥ វិ. ហើយប្រើ Netlify Blobs
-    លើកលែង instance ដែលធ្លាប់អានឃើញ Singapore ➜ នៅបដិសេធ key Palm រហូតអានផ្លូវបានម្តងទៀត។
+    លើកលែង instance ដែលធ្លាប់អានឃើញ Singapore ➜ នៅបដិសេធ key Palm រហូតអានផ្លូវបានម្តងទៀត (Function `zto-palm-store` ឆ្លើយ 404 ក៏រាប់ថាអានមិនបាន · A716)។
   - ឃ្លាំងមិនឆ្លើយ · មិនទាន់កំណត់ · `config-differs` · កំណត់ត្រា Sign កំពុងរង់ចាំ ២ នាទី ➜ App ឃើញ 503 ដែលសាកម្តងទៀតបាន ៖ Sign ➜ `ZTO_PALM_SIGN_STORE_UNAVAILABLE` (មិនហៅ ZTO 05) ·
     ស្កេន · បញ្ជី ➜ `ZTO_PALM_STORE_UNAVAILABLE` (`reason: palm:store`)។ ⛔ មិនប្រាប់ថា «Login ZTO មិនមាន» (401) ពេលអានឃ្លាំងមិនបាន ៖ 401 តែពេលឃ្លាំងឆ្លើយថាគ្មាន session ពិត។
   - ការការពារ 04 ស្ទួន (ចុះទិន្នន័យកញ្ចប់ម្តងទៀតក្នុងពេលខ្លី) នៅក្នុង memory របស់ instance នីមួយៗ មិនរួមគ្នារវាង Netlify និង Singapore ទេ ៖ 04 ទ្វេដងមិនខូចទិន្នន័យ (ZTO ទទួលដដែល) ហើយ 05 (Sign) នៅការពារដោយកំណត់ត្រាក្នុងឃ្លាំងរួម។

@@ -1007,6 +1007,30 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         }
     });
 
+    it('Netlify គ្មាន secret ៖ ធ្លាប់អាន route = Singapore ហើយក្រោយមក Function ឆ្លើយ 404 ➜ នៅបដិសេធ key Palm (A716)', async () => {
+        const mem = memoryBlobs();
+        mem.data.set(SESSION, 'blob-session');
+        const fake = createFakePalmStore();
+        edgeReady(fake);
+        let at = 1_000_000;
+        const store = ps.blobsForNetlify(mem.blobs, { SUPABASE_URL: STORE_URL }, { fetch: fake.fetch, now: () => at }).getStore('zto-auth');
+        await expect(store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_ROUTED' });
+        fake.setFault(() => new Response('{"code":"NOT_FOUND"}', { status: 404 }));
+        at += 31_000;
+        await expect(store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_ROUTED' });
+        await expect(store.set(SESSION, 'stale', {})).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_ROUTED' });
+        at += 31_000;
+        await expect(store.get(SESSION)).rejects.toMatchObject({ code: 'ZTO_PALM_STORE_ROUTED' });
+        expect(mem.data.get(SESSION)).toBe('blob-session');
+        fake.setFault(null);
+        fake.setRoute('netlify');
+        at += 31_000;
+        expect(await store.get(SESSION)).toBe('blob-session');
+        fake.setFault(() => new Response('{"code":"NOT_FOUND"}', { status: 404 }));
+        at += 31_000;
+        expect(await store.get(SESSION)).toBe('blob-session');
+    });
+
     it('Netlify គ្មាន secret ៖ ធ្លាប់អាន route = Singapore ហើយក្រោយមកអានមិនបាន ➜ នៅបដិសេធ key Palm (A707)', async () => {
         const mem = memoryBlobs();
         mem.data.set(SESSION, 'blob-session');

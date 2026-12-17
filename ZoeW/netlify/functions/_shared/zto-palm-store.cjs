@@ -243,6 +243,7 @@ function createRouteGate(config, options = {}) {
             let route;
             let known = true;
             try { route = await readRoute(config, options); } catch (_) { route = lastRead === 'edge' ? 'edge' : 'unknown'; known = false; }
+            if (known && route === 'absent' && lastRead === 'edge') { route = 'edge'; known = false; }
             if (known) lastRead = route;
             cached = { route: known ? route : 'unknown', at: now() };
             return route;

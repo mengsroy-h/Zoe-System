@@ -197,10 +197,12 @@ export function refreshShopExpiryView() {
     const detail = shopExpiryDetail(expiresAt);
     const seen = (sameShop && saved.seen === day) || shopExpiryRuntime.seen === mark;
     setNotice({ shop, day, daysLeft, expiresAt, title, detail, isNew: !seen });
-    if (!toastDue || (supabase && !accountConfirmed(owner, SHOP_EXPIRY_TOAST_FRESH_MS))) return;
-    shopExpiryRuntime.toasted = mark;
-    writeShopExpirySaved({ shop, seen: sameShop ? saved.seen : '', toast: day });
-    showToast('⚠️ ' + title + ' — ' + detail);
+    if (toastDue && !(supabase && !accountConfirmed(owner, SHOP_EXPIRY_TOAST_FRESH_MS))) {
+        shopExpiryRuntime.toasted = mark;
+        writeShopExpirySaved({ shop, seen: sameShop ? saved.seen : '', toast: day });
+        showToast('⚠️ ' + title + ' — ' + detail);
+    }
+    if (uiState.notifyDrawerOpen && !documentIsHidden()) markShopExpirySeen();
 }
 
 export function markShopExpirySeen() {

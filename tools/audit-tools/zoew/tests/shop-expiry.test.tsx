@@ -69,6 +69,7 @@ beforeEach(() => {
     uiState.updateReady = false;
     resetShopExpiry();
     (window as any).ZoeErrors = { capture: vi.fn() };
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ items: [] }), { status: 200 }))));
 });
 
 afterEach(() => {
@@ -107,6 +108,7 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         step(() => { refreshNotifyView(); });
         expect(uiState.shopExpiryNotice!.isNew).toBe(false);
         expect(shopToasts(), 'ថ្ងៃដដែល ➜ toast តែម្តង').toHaveLength(1);
+        step(() => { closeSideDrawer(); });
         clock = NOW + DAY;
         step(() => { refreshNotifyView(); });
         expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2, isNew: true, title: shopExpiryTitle(2) });
@@ -131,6 +133,49 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2, expiresAt: exp, isNew: true });
         expect(shopToasts()).toHaveLength(1);
         expect(shopExpiryScheduleTag()).toBe('|shop:' + exp);
+    });
+
+    it('⛔ ចុច Push ➜ App បើក 🔔 មុនវគ្គរួច ➜ ជួររំលឹកលេចក្នុង 🔔 ដែលកំពុងបើក ➜ ឃើញហើយ · បិទ 🔔 ➜ ផ្លាក ០ (មិននៅ ១)', async () => {
+        const exp = NOW + 2 * DAY;
+        firebaseState.isDatabaseInitialized = false;
+        mount(<><AppNavbar /><NotifyDrawer /></>);
+        step(() => { openNotifyDrawer(); });
+        expect(uiState.shopExpiryNotice, 'វគ្គមិនទាន់រួច ➜ គ្មានជួរ').toBeNull();
+        await activateWith(exp);
+        firebaseState.isDatabaseInitialized = true;
+        step(() => { refreshNotifyView(); });
+        expect(document.getElementById('notifyShopExpiry')!.textContent).toContain(shopExpiryTitle(2));
+        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2, isNew: false });
+        expect(shopToasts()).toHaveLength(1);
+        step(() => { closeSideDrawer(); });
+        expect(notifyBadgeCount(null, [], [], null, uiState.shopExpiryNotice)).toBe(0);
+        expect(document.getElementById('navNotifyBadge')).toBeNull();
+        step(() => { refreshNotifyView(); });
+        expect(uiState.shopExpiryNotice!.isNew, 'ថ្ងៃដដែល ➜ ផ្លាកមិនត្រឡប់មកវិញ').toBe(false);
+        clock = NOW + DAY;
+        step(() => { refreshNotifyView(); });
+        expect(uiState.shopExpiryNotice, 'ថ្ងៃថ្មី (🔔 បិទ) ➜ ថ្មីម្តងទៀត').toMatchObject({ daysLeft: 1, isNew: true });
+        expect(document.getElementById('navNotifyBadge')!.textContent).toBe('1');
+    });
+
+    it('🔔 បើកពេលឆ្លងថ្ងៃ ➜ ឃើញហើយភ្លាម · 🔔 បើកតែ App នៅខាងក្រោយ ➜ មិនទាន់ឃើញ រហូតត្រឡប់មកមើល', async () => {
+        await activateWith(NOW + 3 * DAY);
+        step(() => { openNotifyDrawer(); });
+        expect(uiState.shopExpiryNotice!.isNew).toBe(false);
+        clock = NOW + DAY;
+        step(() => { refreshNotifyView(); });
+        expect(uiState.shopExpiryNotice, 'កំពុងមើល 🔔 ➜ គ្មានផ្លាក').toMatchObject({ daysLeft: 2, isNew: false });
+        expect(shopToasts()).toHaveLength(2);
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+        clock = NOW + 2 * DAY;
+        step(() => { refreshNotifyView(); });
+        expect(uiState.shopExpiryNotice, 'App នៅខាងក្រោយ ➜ មិនទាន់ឃើញ').toMatchObject({ daysLeft: 1, isNew: true });
+        expect(shopToasts()).toHaveLength(2);
+        hidden.mockReturnValue(false);
+        step(() => { refreshNotifyView(); });
+        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 1, isNew: false });
+        expect(shopToasts()).toHaveLength(3);
+        expect(JSON.parse(appLocalStore!.getItem(SHOP_EXPIRY_STATE_KEY) || '{}'), 'ឃើញ និង toast ថ្ងៃដដែលនៅទាំងពីរ').toMatchObject({ seen: uiState.shopExpiryNotice!.day, toast: uiState.shopExpiryNotice!.day });
     });
 
     it('នៅសល់ ៤ ថ្ងៃ ➜ គ្មាន · Extend (License ពិនិត្យ ១៥ នាទីម្តង) ➜ បាត់ · Key លែងសកម្ម ➜ បាត់', async () => {
@@ -350,6 +395,35 @@ describe('ហាង Supabase ៖ ថ្ងៃផុតពី my_account ផ្�
         expect(shopToasts(), 'ផ្ទាល់បញ្ជាក់ ➜ toast ម្តង').toHaveLength(1);
         refreshShopExpiryView();
         expect(shopToasts()).toHaveLength(1);
+    });
+
+    it('⛔ ចម្លើយ my_account មកក្រោយវគ្គប្តូរ (authGeneration) ➜ មិនប្រើ · ចម្លើយរបស់វគ្គចាស់មិនបញ្ជាក់វគ្គថ្មី', async () => {
+        const row = { tenant_id: TENANT, status: 'active', expires_at: new Date(NOW + 2 * DAY).toISOString() };
+        const answers: Array<(rows: any[]) => void> = [];
+        const rpc = vi.fn(() => new Promise<any[]>((resolve) => { answers.push(resolve); }));
+        supabaseShop(row, rpc);
+        refreshShopExpiryView();
+        expect(rpc).toHaveBeenCalledTimes(1);
+        firebaseState.authGeneration++;
+        answers[0]([{ ...row }]);
+        await flush();
+        expect(uiState.shopExpiryNotice, 'ចម្លើយវគ្គចាស់ ➜ មិនបង្ហាញ').toBeNull();
+        expect(shopToasts()).toHaveLength(0);
+        firebaseState.authGeneration--;
+        clock = NOW + SHOP_EXPIRY_RETRY_MS + 1;
+        refreshShopExpiryView();
+        expect(rpc).toHaveBeenCalledTimes(2);
+        answers[1]([{ ...row }]);
+        await flush();
+        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2, isNew: true });
+        firebaseState.authGeneration++;
+        refreshShopExpiryView();
+        expect(uiState.shopExpiryNotice, 'វគ្គថ្មី (គ្មាន reset) ➜ ចម្លើយវគ្គចាស់មិនបញ្ជាក់').toBeNull();
+        expect(rpc, 'វគ្គថ្មី ➜ អានផ្ទាល់ភ្លាម').toHaveBeenCalledTimes(3);
+        answers[2]([{ ...row }]);
+        await flush();
+        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2 });
+        expect(shopToasts(), 'ហាងដដែល ថ្ងៃដដែល ➜ toast តែម្តង').toHaveLength(1);
     });
 
     it('ថ្ងៃថ្មី ខណៈ App បើក ➜ toast ក្រោយចម្លើយផ្ទាល់ថ្មី (≤ ២ នាទី) មិនប្រើចម្លើយពីយប់មិញ', async () => {

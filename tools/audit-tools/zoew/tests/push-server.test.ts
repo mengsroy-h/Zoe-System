@@ -1572,5 +1572,26 @@ describe('⏳ រំលឹកគណនីហាងជិតផុតកំណត
         expect(out.shopExpiry).toMatchObject({ keys: 1, sent: 1 });
         expect(out.expiry).toMatchObject({ reason: 'not-hour' });
         expect(sent).toHaveLength(1);
+        const order: string[] = [];
+        for (const name of ['dispatchExpiry', 'dispatchShopExpiry', 'dispatchNotices']) {
+            const fn = (h.service as any)[name].bind(h.service);
+            (h.service as any)[name] = async (...args: any[]) => { order.push(name); return fn(...args); };
+        }
+        await runPushCron(h.service, () => h.clock.now);
+        expect(order, 'លំដាប់ ៖ ផុតកញ្ចប់ ➜ គណនីហាង ➜ ដំណឹងអ្នកលក់').toEqual(['dispatchExpiry', 'dispatchShopExpiry', 'dispatchNotices']);
+    });
+
+    it('⛔ cron ២ រត់ព្រមគ្នាម៉ោង ៩ ➜ ចាក់សោថ្ងៃ (ETag) ➜ ផ្ញើតែ ១ ដង', async () => {
+        const h = harness();
+        h.db[KEY_ID].expiresAt = at9 + DAY;
+        h.clock.now = at9 - 3600e3;
+        await h.service.subscribe(GOOD, webSub().sub);
+        const sent = collect(h);
+        h.clock.now = at9;
+        const [a, b] = await Promise.all([h.service.dispatchShopExpiry(), h.service.dispatchShopExpiry()]);
+        expect(sent).toHaveLength(1);
+        expect((a.sent || 0) + (b.sent || 0)).toBe(1);
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ sent: 0 });
+        expect(sent).toHaveLength(1);
     });
 });

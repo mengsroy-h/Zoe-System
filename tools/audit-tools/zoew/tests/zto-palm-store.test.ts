@@ -659,10 +659,10 @@ describe('routeReply (GET ?zoe-route=1)', () => {
     beforeEach(() => ps.resetRouteRepliesForTests());
     it('Edge អាន REST · Netlify អានតាម Function (គ្មាន secret ក៏បាន) · គ្មាន URL ➜ unconfigured', async () => {
         const fake = createFakePalmStore();
-        expect(await ps.routeReply(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), { fetch: fake.fetch })).toEqual({ v: 1, route: 'netlify', reason: '' });
+        expect(await ps.routeReply(ps.palmStoreConfig(edgeStoreEnv(), 'edge'), { fetch: fake.fetch })).toEqual({ v: 1, route: 'netlify', reason: '', origin: ps.palmStoreConfig(edgeStoreEnv(), 'edge').url });
         expect(fake.calls[0].url).toBe(REST_PREFIX + 'zto_palm_route_v1');
         fake.state.route = 'edge';
-        expect(await ps.routeReply(ps.palmStoreConfig({ SUPABASE_URL: STORE_URL }, 'netlify'), { fetch: fake.fetch })).toEqual({ v: 1, route: 'edge', reason: '' });
+        expect(await ps.routeReply(ps.palmStoreConfig({ SUPABASE_URL: STORE_URL }, 'netlify'), { fetch: fake.fetch })).toEqual({ v: 1, route: 'edge', reason: '', origin: new URL(STORE_URL).origin });
         expect(fake.calls[1].body).toEqual({ rpc: 'zto_palm_route_v1', args: {} });
         expect(await ps.routeReply(ps.palmStoreConfig({}, 'netlify'), { fetch: fake.fetch })).toEqual({ v: 1, route: '', reason: 'unconfigured' });
         expect(await ps.routeReply(ps.palmStoreConfig(palmStoreEnv(), 'edge'), { fetch: fake.fetch })).toEqual({ v: 1, route: '', reason: 'unconfigured' });

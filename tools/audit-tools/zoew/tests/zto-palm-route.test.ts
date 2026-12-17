@@ -26,7 +26,7 @@ function setRoute(route: string, at = Date.now()) {
     window.localStorage.setItem(ZTO_PALM_ROUTE_STORE_KEY, JSON.stringify({ route, at }));
 }
 
-const reply = (route: string) => Response.json({ v: 1, route, reason: '' });
+const reply = (route: string, origin: string = ZTO_PALM_EDGE_ORIGIN) => Response.json({ v: 1, route, reason: '', origin });
 
 function routeFetch(reply: () => Promise<Response> | Response) {
     const calls: any[] = [];
@@ -406,6 +406,29 @@ describe('A712 ៖ URL Supabase មកពី env `SUPABASE_URL` ពេល build 
         expect(vite).toMatch(/__ZTO_PALM_EDGE_ORIGIN__: JSON\.stringify\(ztoPalmEdgeOriginForBuild\(process\.env\)\)/);
         const src = readFileSync(join(root, 'src/platform/zto-palm-route.ts'), 'utf8');
         expect(src).toMatch(/export const ZTO_PALM_EDGE_ORIGIN = ztoPalmEdgeOriginFromEnv\(typeof __ZTO_PALM_EDGE_ORIGIN__ === 'string' \? __ZTO_PALM_EDGE_ORIGIN__ : ''\);/);
+    });
+
+    it.each([
+        ['project ផ្សេង (ប្តូរ SUPABASE_URL ក្នុង Netlify ហើយ App ចាស់)', 'https://bbbbbbbbbbbbbbbbbbbb.supabase.co'],
+        ['Netlify ចាស់គ្មាន origin', undefined],
+        ['origin ខុសទម្រង់', 'http://zoe-edge-test.supabase.co']
+    ])('A713 ៖ Singapore អានមិនបាន ➜ Netlify ឆ្លើយ edge តែ %s ➜ មិនផ្ញើ Palm ទៅ edge ដែលចងក្នុង App · នៅ Netlify', async (_name, origin) => {
+        const calls = routeFetch(() => (calls.length === 1 ? new Response('{}', { status: 503 }) : Response.json({ v: 1, route: 'edge', reason: '', origin })));
+        expect(await refreshZtoPalmRoute()).toBe('netlify');
+        expect(calls.map((c) => c.url)).toEqual([EDGE_ROUTE, NETLIFY_ROUTE]);
+        expect(currentZtoPalmRoute()).toBe('netlify');
+        expect(ztoPalmEdgeTarget(FN + '?palm=sign')).toBe('');
+    });
+
+    it('A713 ៖ Netlify ឆ្លើយ edge សម្រាប់ project ដូចគ្នា (origin ផ្ទៀងស្មើ) ➜ edge · Singapore ខ្លួនឯងឆ្លើយ edge ➜ edge', async () => {
+        const calls = routeFetch(() => (calls.length === 1 ? new Response('{}', { status: 503 }) : reply('edge', ZTO_PALM_EDGE_ORIGIN.toUpperCase() + '/')));
+        expect(await refreshZtoPalmRoute()).toBe('edge');
+        expect(ztoPalmEdgeTarget(FN + '?palm=sign')).toBe(EDGE + '?palm=sign');
+        await freshRouteModules();
+        window.localStorage.clear();
+        const again = routeFetch(() => Response.json({ v: 1, route: 'edge', reason: '' }));
+        expect(await refreshZtoPalmRoute()).toBe('edge');
+        expect(again.map((c) => c.url)).toEqual([EDGE_ROUTE]);
     });
 
     it('harness ឬ bundler ដែលគ្មាន define __ZTO_PALM_EDGE_ORIGIN__ ➜ module ផ្ទុកបាន (គ្មាន ReferenceError) · origin ទទេ ➜ Palm នៅ Netlify', async () => {

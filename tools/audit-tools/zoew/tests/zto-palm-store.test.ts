@@ -592,6 +592,8 @@ describe('probe សោការពារ (ប្តូរទៅ Singapore បា
             'ZTO_LIST_PROBLEM_SCAN_TYPE', 'ZTO_LIST_MISPLACED_REASONS', 'ZTO_CACHE_TTL_MS', 'ZTO_NOT_FOUND_CACHE_TTL_MS']);
         const src = readFileSync(join(__dirname, '../../../../ZoeW/netlify/functions/_shared/zto-palm-store.cjs'), 'utf8');
         expect(src.match(/'zoe-zto-palm-probe-v\d+'/g)).toEqual(["'zoe-zto-palm-probe-v3'"]);
+        expect(fp(SECRETS)).toBe('1ce47adacbe7a731ea584d98aadae71ca905a4072786f8b8429ab5b83ab4e922');
+        expect(fp({ ...SECRETS, SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' })).toBe('bf307adcbfc3d10a609b83b327bb7282d204f31e4583b78c787b3b251d99daad');
         const doc = readFileSync(join(__dirname, '../../../../docs/zoew/ZTO-PALM.md'), 'utf8');
         expect(doc).toMatch(/PR ក្រោយៗដែលប្តូរ `PROBE_NAMES`[^\n]*↩️ មុន merge · ⚡ ក្រោយ deploy/);
     });

@@ -252,6 +252,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
    **ពេលគ្មាននរណាកំពុង Sign** ៖ ពេល redeploy ផ្លាស់ instance ចាស់ (Netlify Blobs) និងថ្មី (Supabase) អាចរត់ព្រមគ្នាមួយភ្លែត ➜ ការសរសេរពី instance ចាស់មិនចូល Supabase ទេ។
    ⛔ Netlify មិនត្រូវការ key Supabase ណាមួយទេ។ ➜ **លុបថតបណ្តោះអាសន្ន** (`rm -r "$PALM_DIR"`)។ `.gitignore` ក៏មិនឲ្យ commit `palm-store.env` ដែរ។
    ចាប់ពីពេលនេះ Palm លើ Netlify អាន/សរសេរឃ្លាំងនៅ Singapore ➜ ការហៅមួយៗយឺតជាង Netlify Blobs បន្តិច ➜ ធ្វើជំហាន ៥ ក្រោយបន្តិច។
+   ⛔ **Deploy Preview · branch deploy** ប្រើ Netlify Blobs `zto-auth` តែមួយជាមួយ Production ៖ Preview ដែល build មុន PR នេះ (ឧ. PR ចាស់ដែលមិនទាន់ rebase) ឬគ្មាន `ZTO_PALM_STORE_SECRET` ក្នុង context **Deploy Previews / Functions** នៅអាន/សរសេរ Netlify Blobs ចាស់ ➜ ក្រោយជំហាននេះ កុំ Login · ស្កេន · Sign Palm លើ Preview ទាំងនោះ (កំណត់ត្រា Sign ចាស់ ➜ 05 អាចផ្ញើពីរដង · Login ZTO ម្តងទៀតអាចដក Login របស់ Production) ➜ rebase PR ចាស់លើ `main` ថ្មី ហើយដាក់ env ឃ្លាំងដូច Production ក្នុង context Deploy Previews មុនសាក Palm លើ Preview។
    **APK Android** ៖ GitHub ➜ Settings ➜ Secrets and variables ➜ Actions ➜ **Variables** ➜ `SUPABASE_URL` = តម្លៃដូច Netlify (មិនមែន secret) ➜ APK Release បន្ទាប់ទៅ Singapore បាន។
 5. រង់ចាំពីរបីនាទីក្រោយ redeploy ហើយ **ZoeKeyGen** ➜ ហាង Supabase Admin ➜ កាត «⚡ ផ្លូវ ZTO Palm របស់ App» ➜ **⚡ ប្តូរទៅ Singapore**។
    ZoeKeyGen ហៅ `?zoe-probe=1` ទាំងពីរកន្លែងមុន (probe ត្រូវឆ្លើយ `{v:1, probed:true, copied:true}` · Netlify នៅចម្លង ➜ ZoeKeyGen សាក ៣ លើកសរុប ឃ្លាត ~៤ វិ.)
@@ -265,7 +266,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
    | Supabase មិនទាន់មាន secret ឃ្លាំង | ជំហាន ២ មិនទាន់ធ្វើ | ជំហាន ២ |
    | Netlify / Singapore មិនទាន់ភ្ជាប់ឃ្លាំង | probe មិនទាន់ឃើញក្នុង ២ នាទីចុងក្រោយ ឬចាស់ជាង secret ឃ្លាំង | ចុចម្តងទៀត · ពិនិត្យជំហាន ៣–៤ |
    | Secret ZTO មិនដូចគ្នា | env Palm មួយខុសគ្នាសូម្បីតែមួយតួ (ដកឃ្លា · អក្សរធំតូច) ឬ `SUPABASE_URL` ផ្សេង project | ពិនិត្យជំហាន ៣–៤ |
-   | ផ្ទៀងឃ្លាំង … `copying` · Netlify មិនទាន់ចម្លង Login | Netlify នៅចម្លង Login ពី Netlify Blobs (៤ វិ. ម្តង · ហាងធំត្រូវច្រើនដង) · កំណត់ត្រា Sign ក្នុង ២ នាទីចុងក្រោយរង់ចាំ | រង់ចាំ ២ នាទី ហើយចុចម្តងទៀត រហូតបាន |
+   | ផ្ទៀងឃ្លាំង … `copying` · Netlify មិនទាន់ចម្លង Login | Netlify នៅចម្លង Login ពី Netlify Blobs (៤ វិ. ម្តង · ហាងធំត្រូវច្រើនដង) · កំណត់ត្រា Sign ក្នុង ២ នាទីចុងក្រោយរង់ចាំ | រង់ចាំ ២ នាទី ហើយចុចម្តងទៀត រហូតបាន · នៅ `copying` លើស ១០ នាទី ➜ ប្រាប់អ្នកកែកូដ (ហាងមានកំណត់ត្រា Sign ច្រើនពេក ៖ ការរាយ key ក្នុង ៤ វិ. មិនគ្រប់) · App នៅ Netlify ដដែល |
    | ផ្លូវប្រែរួចហើយ | Admin ផ្សេងទើបប្តូរ | មើលផ្លូវថ្មី ហើយសម្រេចម្តងទៀត |
 
 **ត្រឡប់ក្រោយ** ៖ ZoeKeyGen ➜ **↩️ ត្រឡប់ទៅ Netlify** (App ប្តូរក្នុង ~២ នាទី · មិនបាច់ Login · pin នៅដដែល)។

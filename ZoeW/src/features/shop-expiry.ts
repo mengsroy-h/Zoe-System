@@ -36,7 +36,7 @@ interface ShopExpirySaved {
 }
 
 export const shopExpiryRuntime = {
-    license: null as null | { owner: string; expiresAt: number; at: number; stale: boolean },
+    license: null as null | { owner: string; expiresAt: number; at: number },
     licenseWanted: false,
     licenseAskedAt: 0,
     account: null as null | { owner: string; tenant: string; active: boolean; expiresAt: number; at: number },
@@ -100,19 +100,14 @@ export function noteLicenseExpiry(status) {
     const exp = status && status.state === 'active' ? Number(status.exp) : NaN;
     const prev = shopExpiryRuntime.license;
     if (!owner || viewState.backendKind !== 'firebase' || !Number.isFinite(exp) || exp <= 0) shopExpiryRuntime.license = null;
-    else if (status.checkedOnline === true) shopExpiryRuntime.license = { owner, expiresAt: exp, at: Date.now(), stale: false };
-    else shopExpiryRuntime.license = prev && prev.owner === owner ? Object.assign({}, prev, { stale: true }) : null;
+    else if (status.checkedOnline === true) shopExpiryRuntime.license = { owner, expiresAt: exp, at: Date.now() };
+    else shopExpiryRuntime.license = prev && prev.owner === owner && prev.at > 0 ? prev : { owner, expiresAt: exp, at: 0 };
     refreshShopExpiryView();
 }
 
-function licenseShown(owner: string) {
+function licenseConfirmed(owner: string, maxAgeMs: number) {
     const license = shopExpiryRuntime.license;
-    return !!(license && license.owner === owner && (!license.stale || elapsedSince(license.at) < SHOP_EXPIRY_CONFIRM_MS));
-}
-
-function licenseFresh(owner: string) {
-    const license = shopExpiryRuntime.license;
-    return !!(license && license.owner === owner && !license.stale && elapsedSince(license.at) < SHOP_EXPIRY_TOAST_FRESH_MS);
+    return !!(license && license.owner === owner && license.at > 0 && elapsedSince(license.at) < maxAgeMs);
 }
 
 export function shopExpiryWantsLicenseCheck() {
@@ -216,14 +211,14 @@ export function refreshShopExpiryView() {
         maybeRecheckAccount(owner, toastDue && !accountConfirmed(owner, SHOP_EXPIRY_TOAST_FRESH_MS));
         if (!accountConfirmed(owner, SHOP_EXPIRY_CONFIRM_MS)) { setNotice(null); return; }
     } else {
-        shopExpiryRuntime.licenseWanted = toastDue && !licenseFresh(owner);
-        if (!licenseShown(owner)) { setNotice(null); return; }
+        shopExpiryRuntime.licenseWanted = (toastDue && !licenseConfirmed(owner, SHOP_EXPIRY_TOAST_FRESH_MS)) || !licenseConfirmed(owner, SHOP_EXPIRY_RECHECK_MS);
+        if (!licenseConfirmed(owner, SHOP_EXPIRY_CONFIRM_MS)) { setNotice(null); return; }
     }
     const title = shopExpiryTitle(daysLeft);
     const detail = shopExpiryDetail(expiresAt);
     const seen = (sameShop && saved.seen === day) || shopExpiryRuntime.seen === mark;
     setNotice({ shop, day, daysLeft, expiresAt, title, detail, isNew: !seen });
-    if (toastDue && (supabase ? accountConfirmed(owner, SHOP_EXPIRY_TOAST_FRESH_MS) : licenseFresh(owner))) {
+    if (toastDue && (supabase ? accountConfirmed(owner, SHOP_EXPIRY_TOAST_FRESH_MS) : licenseConfirmed(owner, SHOP_EXPIRY_TOAST_FRESH_MS))) {
         shopExpiryRuntime.toasted = mark;
         writeShopExpirySaved({ shop, seen: sameShop ? saved.seen : '', toast: day });
         showToast('⚠️ ' + title + ' — ' + detail);

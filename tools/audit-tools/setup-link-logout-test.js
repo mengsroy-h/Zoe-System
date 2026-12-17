@@ -173,7 +173,7 @@ for (const app of ['ZoeW']) {
         ];
         ok(shopExpiryDecls.every(Boolean), 'រកឃើញ state និងមុខងារពិតសម្រាប់សម្អាតការរំលឹកគណនីហាងជិតផុតកំណត់');
         shopExpiryDecls.filter(Boolean).forEach((decl) => vm.runInContext(decl, ctx));
-        vm.runInContext("shopExpiryRuntime.license = { owner: 'old', expiresAt: 1, at: 1, stale: false }; shopExpiryRuntime.licenseWanted = true; shopExpiryRuntime.licenseAskedAt = 9; shopExpiryRuntime.account = { owner: 'old', tenant: 't', active: true, expiresAt: 1, at: 1 };"
+        vm.runInContext("shopExpiryRuntime.license = { owner: 'old', expiresAt: 1, at: 1 }; shopExpiryRuntime.licenseWanted = true; shopExpiryRuntime.licenseAskedAt = 9; shopExpiryRuntime.account = { owner: 'old', tenant: 't', active: true, expiresAt: 1, at: 1 };"
             + " shopExpiryRuntime.checkOwner = 'old'; shopExpiryRuntime.checkedAt = 5; shopExpiryRuntime.checkFailed = true; shopExpiryRuntime.seen = 'old|d'; shopExpiryRuntime.toasted = 'old|d';"
             + " uiState.shopExpiryNotice = { shop: 'old', day: 'd', daysLeft: 1, expiresAt: 1, title: 't', detail: 'x', isNew: true };", ctx);
         const keyRestoreDecls = [

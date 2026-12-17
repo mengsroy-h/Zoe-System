@@ -225,7 +225,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
    Login ស្កេន Sign នៅ Netlify Blobs ដដែល (ផ្លូវ = Netlify · Netlify គ្មាន secret) ៖ ប្រែតែការអានផ្លូវ ៖ instance Netlify ដែលមាន `SUPABASE_URL`
    អាន `zto_palm_route_v1` (≤ ១.៥ វិ. ម្តងក្នុង ៣០ វិ.) ហើយ App អាន `?zoe-route=1` ម្តងក្នុង ~២ នាទី។
    រហូតដល់ជំហាន ៣ ផ្លូវអានមិនបាន (Function Supabase មិនទាន់មាន `ZOE_SECRET_KEY`) ➜ App ដែលប្រើ Palm អានផ្លូវម្តងទៀតរៀងរាល់ ១៥ វិ. (Singapore + Netlify) ហើយ Netlify អាន ≤ ១.៥ វិ. រៀងរាល់ ១៥–៣០ វិ. ➜ Palm យឺតបន្តិច (A720) ➜ ធ្វើជំហាន ២–៣ ភ្លាមក្រោយ Merge។
-   ⛔ **មុន Merge** ៖ Netlify env `SUPABASE_URL` = `https://<project-ref>.supabase.co` ត្រូវមានរួច ហើយ scope រាប់ **Builds** (A719) ៖ ខ្វះ ➜ build Production ធ្លាក់ ➜ Netlify នៅ deploy ចាស់ (App ចាស់ដំណើរការធម្មតា) តែ Supabase អនុវត្ត migration · deploy Function រួចហើយ ➜ ដាក់ env ហើយ redeploy មុនជំហាន ២។
+   ⛔ **មុន Merge** ៖ Netlify env `SUPABASE_URL` = `https://<project-ref>.supabase.co` ត្រូវមានរួច ហើយ scope រាប់ **Builds** ក្នុង deploy context ទាំងអស់ (Production · Deploy Previews · Branch deploys ៖ ខ្វះ context ណា ➜ build ក្នុង context នោះធ្លាក់ · A719 · A722) ៖ ខ្វះ ➜ build Production ធ្លាក់ ➜ Netlify នៅ deploy ចាស់ (App ចាស់ដំណើរការធម្មតា) តែ Supabase អនុវត្ត migration · deploy Function រួចហើយ ➜ ដាក់ env ហើយ redeploy មុនជំហាន ២។
 2. **បង្កើត secret ឃ្លាំង** ក្នុង terminal ក្នុងថតបណ្តោះអាសន្ន **ក្រៅ repo** (ឯកសារ mode 600 · ពាក្យបញ្ជាបង្ហាញតែ hash) ៖
 
    ```sh
@@ -270,7 +270,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
    - `"probed":false` ផ្សេងទៀត ➜ Palm លើ Netlify ឆ្លើយ 503 រហូតកែរួច (មិន Sign ពីរដង · ទិន្នន័យចាស់នៅ Netlify Blobs) ➜ **កុំលុបថត** ៖
      - `refused` ៖ hash ក្នុង SQL មិនស្មើ secret (ដាក់ hash ម្តងទៀតតាមពាក្យបញ្ជា hash ពី secret ដដែលក្នុងជំហាន ២) ឬ secret ឃ្លាំងក្នុង Netlify · Supabase មិនស្មើ `palm-store.env` ឬ `ZOE_SECRET_KEY` ខុស/ត្រូវដកចេញ (ជំហាន ៣)។
      - `unconfigured` ៖ តម្លៃ `ZTO_PALM_STORE_SECRET` ខុសទម្រង់ (ឧ. បិទភ្ជាប់ទាំង `ZTO_PALM_STORE_SECRET=`) ឬ `SUPABASE_URL` ខ្វះ/ខុសក្នុង scope Functions (ជំហាន ៤) · Singapore ៖ ខ្វះ `ZOE_SECRET_KEY` (ជំហាន ៣)។
-     - `http` ៖ Function `zto-palm-store` គ្មាន `ZOE_SECRET_KEY` ឬមិនទាន់ deploy (ជំហាន ១ · ៣)។
+     - `http` ៖ Function `zto-palm-store` គ្មាន `ZOE_SECRET_KEY` ឬមិនទាន់ deploy (ជំហាន ១ · ៣) ឬ Supabase យឺតមួយភ្លែត (បើកម្តងទៀតមុន · A722)។
      - `timeout` · `network` ៖ រង់ចាំមួយភ្លែតហើយបើកម្តងទៀត · `shape` · `failed` ៖ ប្រាប់អ្នកកែកូដ។
      ➜ កែ ➜ redeploy Netlify (បើប្តូរ env Netlify) ➜ បើកម្តងទៀត។ បាត់ `palm-store.env` ➜ ធ្វើជំហាន ២–៤ ម្តងទៀតជាមួយ secret **ថ្មី** (hash ថ្មី · Supabase · Netlify)។
    - ⛔ កុំដក `ZTO_PALM_STORE_SECRET` ពី Netlify ជំនួសការកែ (ច្បាប់ «ត្រឡប់ក្រោយ» ខាងក្រោម)។
@@ -291,7 +291,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
    | Netlify / Singapore មិនទាន់ភ្ជាប់ឃ្លាំង | probe មិនទាន់ឃើញក្នុង ២ នាទីចុងក្រោយ ឬចាស់ជាង secret ឃ្លាំង · ZoeKeyGen ចូល Supabase project ផ្សេងពី `SUPABASE_URL` របស់ Netlify | ចុចម្តងទៀត · ពិនិត្យជំហាន ៣–៤ · ពិនិត្យថា ZoeKeyGen ចូល project ដូច `SUPABASE_URL` |
    | Secret ZTO មិនដូចគ្នា | env Palm មួយខុសគ្នាសូម្បីតែមួយតួ (ដកឃ្លា · អក្សរធំតូច) ឬ `SUPABASE_URL` ផ្សេង project | ពិនិត្យជំហាន ៣–៤ |
    | ផ្ទៀងឃ្លាំង … `copying` · Netlify មិនទាន់ចម្លង Login | Netlify នៅចម្លង Login ពី Netlify Blobs (៤ វិ. ម្តង · ហាងធំត្រូវច្រើនដង) · កំណត់ត្រា Sign ក្នុង ២ នាទីចុងក្រោយរង់ចាំ | រង់ចាំ ២ នាទី ហើយចុចម្តងទៀត រហូតបាន · នៅ `copying` លើស ១០ នាទី ➜ ប្រាប់អ្នកកែកូដ (ហាងមានកំណត់ត្រា Sign ច្រើនពេក ៖ ការរាយ key ក្នុង ៤ វិ. មិនគ្រប់ · ឬ key ចាស់ក្នុង Netlify Blobs ខុសទម្រង់ដែល Supabase ទទួល) · App នៅ Netlify ដដែល |
-   | ផ្ទៀងឃ្លាំង … `http` · `timeout` · `network` · `shape` | `http` ៖ Function `zto-palm-store` គ្មាន `ZOE_SECRET_KEY` ឬមិនទាន់ deploy · `timeout` · `network` ៖ ការតភ្ជាប់ · `shape` ៖ ចម្លើយខុសទម្រង់ | `http` ៖ ជំហាន ៣ · `timeout` · `network` ៖ ចុចម្តងទៀត · `shape` ៖ ប្រាប់អ្នកកែកូដ |
+   | ផ្ទៀងឃ្លាំង … `http` · `timeout` · `network` · `shape` | `http` ៖ Function `zto-palm-store` គ្មាន `ZOE_SECRET_KEY` ឬមិនទាន់ deploy · `timeout` · `network` ៖ ការតភ្ជាប់ · `shape` ៖ ចម្លើយខុសទម្រង់ | `http` ៖ ចុចម្តងទៀតមួយដង ➜ នៅដដែល ➜ ជំហាន ១ · ៣ · `timeout` · `network` ៖ ចុចម្តងទៀត · `shape` ៖ ប្រាប់អ្នកកែកូដ |
    | ផ្លូវប្រែរួចហើយ | Admin ផ្សេងទើបប្តូរ | មើលផ្លូវថ្មី ហើយសម្រេចម្តងទៀត |
 
 **ត្រឡប់ក្រោយ** ៖ ZoeKeyGen ➜ **↩️ ត្រឡប់ទៅ Netlify** (App ប្តូរក្នុង ~២ នាទី · មិនបាច់ Login · pin នៅដដែល)។

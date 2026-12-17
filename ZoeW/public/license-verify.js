@@ -805,7 +805,8 @@
         return {
             state: 'active',
             exp: ceiling,
-            daysLeft: Math.max(0, Math.ceil((ceiling - now) / 86400000))
+            daysLeft: Math.max(0, Math.ceil((ceiling - now) / 86400000)),
+            checkedOnline: online.ok === true
         };
     }
 

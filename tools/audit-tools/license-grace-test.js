@@ -159,6 +159,7 @@ const LIVE = { revoked: false, expiresAt: 1000000 + 30 * 86400000 };
     h = build('offline', { store: { [STORE_KEY]: live } });
     let st = await vm.runInContext("getStatus('" + APP + "')", h.ctx);
     ok('ក្រៅបណ្ដាញក្នុងអំឡុងអនុគ្រោះ ➜ នៅតែ active', st.state === 'active', st.state);
+    ok('⛔ ក្រៅបណ្ដាញ ➜ `checkedOnline` false (ថ្ងៃផុតពី record ចាស់ ៖ ZoeW មិនរំលឹកឲ្យបង់ប្រាក់ពីវា)', st.checkedOnline === false, st);
 
     h.clock.now = 1000000 + GRACE + 60000;
     h.clock.mono = GRACE + 60000;
@@ -347,11 +348,17 @@ const LIVE = { revoked: false, expiresAt: 1000000 + 30 * 86400000 };
             const st5 = await vm.runInContext("getStatus('" + APP + "')", hs.ctx);
             ok('⛔ Server ឆ្លើយ ' + status + ' ➜ License **មិនត្រូវលុប** (នៅ active ក្នុងអនុគ្រោះ)',
                 !!hs.store[STORE_KEY] && st5.state === 'active', JSON.stringify(st5));
+            ok('⛔ Server ឆ្លើយ ' + status + ' ➜ `checkedOnline` false', st5.checkedOnline === false, st5);
             const ha = build(LIVE, { keyStatus: status });
             const ra = await vm.runInContext("activate('KEY1', '" + APP + "')", ha.ctx);
             ok('⛔ Server ឆ្លើយ ' + status + ' ពេល Activate ➜ បដិសេធជា «network» (មិនមែន Key ខុស) · មិនរក្សាទុក',
                 ra.valid === false && ra.reason === 'network' && !ha.store[STORE_KEY], ra);
         }
+
+        const hl = build(LIVE, { store: liveRec() });
+        const stl = await vm.runInContext("getStatus('" + APP + "')", hl.ctx);
+        ok('License Project ឆ្លើយផ្ទាល់ ➜ active · `checkedOnline` true · `exp` = `expiresAt` ក្នុង License Project',
+            stl.state === 'active' && stl.checkedOnline === true && stl.exp === LIVE.expiresAt, stl);
 
         const emptySeat = {};
         let puts = 0;

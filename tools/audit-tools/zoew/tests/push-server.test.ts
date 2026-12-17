@@ -1555,6 +1555,27 @@ describe('⏳ រំលឹកគណនីហាងជិតផុតកំណត
         vi.useRealTimers();
     });
 
+    it('⛔ កំណត់ត្រាថ្ងៃផុតរត់ស្របការងារ subscribe/schedule (មិនមុន) ➜ Blobs យឺតមិនបូកពេលលើចម្លើយ (code review ជុំទី ៤)', async () => {
+        const h = harness();
+        h.clock.now = at9 - 3600e3;
+        const read = h.store.getWithMetadata.bind(h.store);
+        h.store.getWithMetadata = (key: string) => (key.startsWith('shop/') ? new Promise(() => {}) : read(key));
+        vi.useFakeTimers();
+        let answered = false;
+        const sub = h.service.subscribe(GOOD, webSub().sub).then((r: any) => { answered = true; return r; });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(activeSubscriptionKeys(h.store), 'ការចុះឈ្មោះរួចខណៈកំណត់ត្រាថ្ងៃផុតនៅរង់ចាំ').toHaveLength(1);
+        expect(answered, 'ចម្លើយរង់ចាំកំណត់ត្រា (ក្នុងពិដាន) មិនទុកការងារបន្ទាប់ចម្លើយ').toBe(false);
+        await vi.advanceTimersByTimeAsync(PUSH_READ_TIMEOUT_MS + 1);
+        expect(await sub).toMatchObject({ ok: true });
+        const sched = h.service.saveSchedule(GOOD, [at9 + 3600e3]);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(h.store.data.has('sched/' + KEY_ID), 'កាលវិភាគសរសេររួចខណៈកំណត់ត្រាថ្ងៃផុតនៅរង់ចាំ').toBe(true);
+        await vi.advanceTimersByTimeAsync(PUSH_READ_TIMEOUT_MS + 1);
+        expect(await sched).toMatchObject({ ok: true, count: 1 });
+        vi.useRealTimers();
+    });
+
     it('cron ៖ ម៉ោង ៩ ➜ រំលឹកហាងមុនដំណឹងអ្នកលក់ · ម៉ោង ៨ ➜ មិនអានកំណត់ត្រាហាង', async () => {
         const h = harness({ notices: {} });
         h.db[KEY_ID].expiresAt = at9 + DAY;

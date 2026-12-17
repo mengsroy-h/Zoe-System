@@ -11,7 +11,7 @@ import { prefetchCustomerDataTableRowsIfConfigured } from '../../features/custom
 import { CUSTOMER_TABLE_CACHE_MS } from '../../features/customer-table-prefetch';
 import { setupHardwareScanner, setupVisibilityHandling } from '../behaviors/scanner-input';
 import { routeLicenseInvitation, resumeLicenseInvitation, cancelLicenseInvitation } from '../../features/license-invitations';
-import { LICENSE_RECHECK_INTERVAL_MS, runPeriodicLicenseCheck } from '../../features/license';
+import { LICENSE_RECHECK_INTERVAL_MS, runPeriodicLicenseCheck, runShopExpiryLicenseCheck } from '../../features/license';
 import { warmZtoLookupProxyNow } from '../../features/lookup-api';
 import { refreshShopBoundUi, refreshZtoTrashModeMark } from '../../features/lookup-config';
 import { runSessionExpiryCheck } from '../../features/session';
@@ -199,6 +199,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         refreshZtoPalmSession();
         probeDatabaseLivenessIfIdle();
         checkPackageCountGuard();
+        runShopExpiryLicenseCheck();
     });
     scope.listen(document, 'visibilitychange', () => {
         if (document.hidden) return;
@@ -217,6 +218,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
         scheduleZtoFinalMarks();
         refreshZtoPalmSession();
         notifyPeriodicTick();
+        runShopExpiryLicenseCheck();
         resyncPush();
         syncExpirySchedule();
         if (uiState.currentAppPage === 'entry') warmZtoLookupProxyNow();

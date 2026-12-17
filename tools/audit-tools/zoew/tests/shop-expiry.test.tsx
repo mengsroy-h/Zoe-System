@@ -11,7 +11,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { ensureAppActivated, cancelActivationRetry } from '../../../../ZoeW/src/features/license';
+import { ensureAppActivated, cancelActivationRetry, runShopExpiryLicenseCheck } from '../../../../ZoeW/src/features/license';
 import { notifyBadgeCount, openNotifyDrawer, refreshNotifyView } from '../../../../ZoeW/src/features/notifications';
 import { PUSH_STATE_KEY, pushRuntime, scheduleSignature, syncExpirySchedule } from '../../../../ZoeW/src/features/push';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
@@ -38,8 +38,8 @@ async function flush() {
     for (let i = 0; i < 10; i++) await Promise.resolve();
 }
 
-async function activateWith(exp: number, state = 'active') {
-    (window as any).ZoeLicense = { getStatus: vi.fn(async () => ({ state, exp, daysLeft: Math.ceil((exp - clock) / DAY) })), activationKeyString: () => 'ZOEKEY-payload.signature' };
+async function activateWith(exp: number, state = 'active', checkedOnline = true) {
+    (window as any).ZoeLicense = { getStatus: vi.fn(async () => ({ state, exp, daysLeft: Math.ceil((exp - clock) / DAY), checkedOnline })), activationKeyString: () => 'ZOEKEY-payload.signature' };
     expect(await ensureAppActivated()).toBe(state === 'active');
 }
 
@@ -112,6 +112,8 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         clock = NOW + DAY;
         step(() => { refreshNotifyView(); });
         expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2, isNew: true, title: shopExpiryTitle(2) });
+        expect(shopToasts(), 'ថ្ងៃថ្មី ➜ toast រង់ចាំ License ផ្ទាល់ថ្មី').toHaveLength(1);
+        await runShopExpiryLicenseCheck();
         expect(shopToasts(), 'ថ្ងៃថ្មី ➜ toast ម្តងទៀត').toHaveLength(2);
         clock = NOW + 3 * DAY - 3600e3;
         step(() => { refreshNotifyView(); });
@@ -165,6 +167,7 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         clock = NOW + DAY;
         step(() => { refreshNotifyView(); });
         expect(uiState.shopExpiryNotice, 'កំពុងមើល 🔔 ➜ គ្មានផ្លាក').toMatchObject({ daysLeft: 2, isNew: false });
+        await runShopExpiryLicenseCheck();
         expect(shopToasts()).toHaveLength(2);
         const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
         clock = NOW + 2 * DAY;
@@ -174,6 +177,7 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         hidden.mockReturnValue(false);
         step(() => { refreshNotifyView(); });
         expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 1, isNew: false });
+        await runShopExpiryLicenseCheck();
         expect(shopToasts()).toHaveLength(3);
         expect(JSON.parse(appLocalStore!.getItem(SHOP_EXPIRY_STATE_KEY) || '{}'), 'ឃើញ និង toast ថ្ងៃដដែលនៅទាំងពីរ').toMatchObject({ seen: uiState.shopExpiryNotice!.day, toast: uiState.shopExpiryNotice!.day });
     });
@@ -229,7 +233,7 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
             if (key === SHOP_EXPIRY_STATE_KEY) throw new Error('QuotaExceededError');
             setItem(key, value);
         });
-        noteLicenseExpiry({ state: 'active', exp: NOW + DAY });
+        noteLicenseExpiry({ state: 'active', exp: NOW + DAY, checkedOnline: true });
         expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 1 });
         expect(appLocalStore!.getItem(SHOP_EXPIRY_STATE_KEY)).toBeNull();
         for (let i = 0; i < 5; i++) { clock += 60e3; refreshNotifyView(); }
@@ -239,6 +243,93 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         for (let i = 0; i < 3; i++) { clock += 60e3; refreshNotifyView(); }
         expect(uiState.shopExpiryNotice!.isNew, 'បើក 🔔 រួច ➜ ផ្លាកមិនត្រឡប់មកវិញ').toBe(false);
         expect(notifyBadgeCount(null, [], [], null, uiState.shopExpiryNotice)).toBe(0);
+    });
+
+    it('⛔ License ពិនិត្យក្រៅបណ្ដាញ (`checkedOnline` false · ថ្ងៃផុតពី record ចាស់) ➜ គ្មានជួរ ផ្លាក toast (code review ជុំទី ៤)', async () => {
+        mount(<><AppNavbar /><NotifyDrawer /></>);
+        await activateWith(NOW + 2 * DAY, 'active', false);
+        step(() => { refreshNotifyView(); });
+        expect(uiState.shopExpiryNotice).toBeNull();
+        expect(document.getElementById('navNotifyBadge')).toBeNull();
+        expect(shopToasts()).toHaveLength(0);
+        await activateWith(NOW + 2 * DAY);
+        expect(uiState.shopExpiryNotice, 'License ឆ្លើយផ្ទាល់ ➜ រំលឹក').toMatchObject({ daysLeft: 2, isNew: true });
+        expect(shopToasts()).toHaveLength(1);
+    });
+
+    it('⛔ Extend ខណៈឧបករណ៍ក្រៅបណ្ដាញ ➜ ថ្ងៃបន្ទាប់ (ក្រៅបណ្ដាញ) មិនរំលឹកពី License ចាស់ · ក្នុង ៦០ នាទីនៅបង្ហាញ (មិនលោតបាត់) · ចូលបណ្ដាញវិញ ➜ គ្មាន', async () => {
+        const exp = NOW + 3 * DAY;
+        await activateWith(exp);
+        expect(shopToasts()).toHaveLength(1);
+        clock = NOW + 30 * 60e3;
+        await activateWith(exp, 'active', false);
+        expect(uiState.shopExpiryNotice, 'ក្រៅបណ្ដាញក្នុង ៦០ នាទីក្រោយ License ផ្ទាល់ ➜ នៅបង្ហាញ').toMatchObject({ daysLeft: 3 });
+        clock = NOW + SHOP_EXPIRY_CONFIRM_MS + 1;
+        step(() => { refreshNotifyView(); });
+        expect(uiState.shopExpiryNotice, 'ក្រៅបណ្ដាញលើស ៦០ នាទី ➜ មិនបង្ហាញពី License ចាស់').toBeNull();
+        clock = NOW + DAY;
+        await activateWith(exp, 'active', false);
+        step(() => { refreshNotifyView(); });
+        expect(uiState.shopExpiryNotice, 'ថ្ងៃថ្មីក្រៅបណ្ដាញ ➜ គ្មានជួរ').toBeNull();
+        expect(shopToasts(), 'ថ្ងៃថ្មីក្រៅបណ្ដាញ ➜ គ្មាន toast «បង់ប្រាក់»').toHaveLength(1);
+        await activateWith(exp + 30 * DAY);
+        expect(uiState.shopExpiryNotice, 'ចូលបណ្ដាញ ➜ Extend រួច ➜ គ្មាន').toBeNull();
+        expect(shopToasts()).toHaveLength(1);
+    });
+
+    it.each([[true, 'Extend មុនអធ្រាត្រ ➜ គ្មាន toast'], [false, 'មិន Extend ➜ toast ក្រោយ License ផ្ទាល់']])('⛔ ថ្ងៃថ្មីពាក់កណ្ដាលអធ្រាត្រ ➜ toast រង់ចាំ License ផ្ទាល់ថ្មី (≤ ២ នាទី) · %s · %s', async (extended) => {
+        const exp = NOW + 3 * DAY;
+        const midnight = NOW + 14 * 3600e3;
+        await activateWith(exp);
+        clock = midnight - 15 * 60e3;
+        await activateWith(exp);
+        expect(shopToasts()).toHaveLength(1);
+        const getStatus = vi.fn(async () => ({ state: 'active', exp: extended ? exp + 30 * DAY : exp, daysLeft: 9, checkedOnline: true }));
+        (window as any).ZoeLicense.getStatus = getStatus;
+        clock = midnight + 60e3;
+        step(() => { refreshNotifyView(); });
+        expect(shopToasts(), 'License ពី ២៣:៤៥ ➜ មិនទាន់ toast').toHaveLength(1);
+        expect(getStatus).not.toHaveBeenCalled();
+        await runShopExpiryLicenseCheck();
+        expect(getStatus, 'toast ដល់ពេល ➜ ពិនិត្យ License ផ្ទាល់ភ្លាម').toHaveBeenCalledTimes(1);
+        if (extended) {
+            expect(uiState.shopExpiryNotice).toBeNull();
+            expect(shopToasts()).toHaveLength(1);
+        } else {
+            expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2 });
+            expect(shopToasts()).toHaveLength(2);
+        }
+        step(() => { refreshNotifyView(); });
+        await runShopExpiryLicenseCheck();
+        expect(getStatus, 'toast រួច ឬ Extend ➜ មិនពិនិត្យបន្ថែម').toHaveBeenCalledTimes(1);
+    });
+
+    it('⛔ ពិនិត្យ License សម្រាប់ toast ≤ ១ ដងក្នុង ២ នាទី · ក្រៅបណ្ដាញ ➜ មិនពិនិត្យ', async () => {
+        const exp = NOW + 2 * DAY;
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+        await activateWith(exp);
+        hidden.mockReturnValue(false);
+        clock = NOW + 10 * 60e3;
+        const getStatus = vi.fn(async () => ({ state: 'active', exp, daysLeft: 2, checkedOnline: false }));
+        (window as any).ZoeLicense.getStatus = getStatus;
+        step(() => { refreshNotifyView(); });
+        expect(shopToasts(), 'License ពី ១០ នាទីមុន ➜ មិនទាន់ toast').toHaveLength(0);
+        await runShopExpiryLicenseCheck();
+        expect(getStatus).toHaveBeenCalledTimes(1);
+        expect(shopToasts(), 'ចម្លើយក្រៅបណ្ដាញ ➜ មិន toast').toHaveLength(0);
+        step(() => { refreshNotifyView(); });
+        await runShopExpiryLicenseCheck();
+        expect(getStatus, '≤ ១ ដងក្នុង ២ នាទី').toHaveBeenCalledTimes(1);
+        const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        clock += SHOP_EXPIRY_RETRY_MS + 1;
+        step(() => { refreshNotifyView(); });
+        await runShopExpiryLicenseCheck();
+        expect(getStatus, 'navigator ក្រៅបណ្ដាញ ➜ មិនពិនិត្យ').toHaveBeenCalledTimes(1);
+        online.mockReturnValue(true);
+        getStatus.mockImplementation(async () => ({ state: 'active', exp, daysLeft: 2, checkedOnline: true }));
+        await runShopExpiryLicenseCheck();
+        expect(getStatus).toHaveBeenCalledTimes(2);
+        expect(shopToasts(), 'License ផ្ទាល់ ➜ toast ម្តង').toHaveLength(1);
     });
 
     it('⛔ App នៅខាងក្រោយ (hidden) ➜ មិន toast មិនកត់ថ្ងៃ toast · ត្រឡប់មកមើល ➜ toast ម្តង', async () => {
@@ -463,13 +554,13 @@ describe('កាលវិភាគ Push ៖ ថ្ងៃផុតប្រែ �
         localStorage.setItem(PUSH_STATE_KEY, JSON.stringify({ on: true, schedSig: scheduleSignature([]), schedAt: Date.now() }));
         expect(await syncExpirySchedule()).toBe(false);
         expect(posts).toHaveLength(0);
-        noteLicenseExpiry({ state: 'active', exp: NOW + 20 * DAY });
+        noteLicenseExpiry({ state: 'active', exp: NOW + 20 * DAY, checkedOnline: true });
         expect(shopExpiryScheduleTag()).toBe('|shop:' + (NOW + 20 * DAY));
         expect(await syncExpirySchedule()).toBe(true);
         expect(posts).toEqual(['schedule']);
         Object.assign(pushRuntime, { scheduleAttemptAt: 0 });
         expect(await syncExpirySchedule()).toBe(false);
-        noteLicenseExpiry({ state: 'active', exp: NOW + 50 * DAY });
+        noteLicenseExpiry({ state: 'active', exp: NOW + 50 * DAY, checkedOnline: true });
         expect(await syncExpirySchedule()).toBe(true);
         expect(posts).toEqual(['schedule', 'schedule']);
     });

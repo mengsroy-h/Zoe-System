@@ -26,7 +26,7 @@ vi.mock('../../../../ZoeW/src/features/auth', () => ({ updateAuthButton: effects
 vi.mock('../../../../ZoeW/src/features/customer-table', () => ({ prefetchCustomerDataTableRowsIfConfigured: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/lookup-config', () => ({ refreshShopBoundUi: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/session', () => ({ armSessionExpiryCheck: effects.arm }));
-vi.mock('../../../../ZoeW/src/features/shop-expiry', () => ({ noteLicenseExpiry: vi.fn(), refreshShopExpiryView: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/shop-expiry', () => ({ noteLicenseExpiry: vi.fn(), refreshShopExpiryView: vi.fn(), shopExpiryWantsLicenseCheck: vi.fn(() => false) }));
 vi.mock('../../../../ZoeW/src/features/next-step', () => ({ offerNextStepAfterLogin: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/pin', () => ({ requestPinBeforeConfig: vi.fn(() => { throw new Error('ការសង្គ្រោះម៉ោងមិនត្រូវបើក PIN'); }) }));
 vi.mock('../../../../ZoeW/src/domain/cleanup', () => ({ resumeInterruptedCleanups: vi.fn() }));

@@ -479,10 +479,22 @@ export function createPushService(deps) {
         return result.ok ? result.value : null;
     }
 
+    async function alongsideShopNote(lic, run) {
+        const noted = noteShopExpiry(lic);
+        try {
+            return await run();
+        } finally {
+            await noted;
+        }
+    }
+
     async function subscribe(credential, rawSub, platform) {
         const lic = await verifyIdentity(credential);
         if (!lic.ok) return lic;
-        await noteShopExpiry(lic);
+        return alongsideShopNote(lic, () => subscribeVerified(lic, rawSub, platform));
+    }
+
+    async function subscribeVerified(lic, rawSub, platform) {
         const norm = normalizeSubscription(rawSub);
         if (!norm.ok) return { ok: false, status: 400, reason: norm.reason };
         if (norm.sub.kind === 'web' && !cfg.vapid) return { ok: false, status: 503, reason: 'vapid:unset' };
@@ -556,7 +568,10 @@ export function createPushService(deps) {
     async function saveSchedule(credential, times) {
         const lic = await verifyIdentity(credential);
         if (!lic.ok) return lic;
-        await noteShopExpiry(lic);
+        return alongsideShopNote(lic, () => saveScheduleVerified(lic, times));
+    }
+
+    async function saveScheduleVerified(lic, times) {
         if (!Array.isArray(times) || times.length > PUSH_SCHEDULE_MAX_TIMES) return { ok: false, status: 400, reason: 'schedule:shape' };
         const at = now();
         const clean = [];

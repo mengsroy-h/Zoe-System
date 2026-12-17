@@ -10,7 +10,7 @@ import { captureAuthDatabaseGuard } from './exchange-rate';
 import { refreshShopBoundUi } from './lookup-config';
 import { offerNextStepAfterLogin } from './next-step';
 import { requestPinBeforeConfig } from './pin';
-import { noteLicenseExpiry, refreshShopExpiryView } from './shop-expiry';
+import { noteLicenseExpiry, refreshShopExpiryView, shopExpiryWantsLicenseCheck } from './shop-expiry';
 import { armSessionExpiryCheck } from './session';
 import { dbListenersBelongToSession, initDatabaseListeners } from '../services/db-listeners';
 import { withTimeout } from '../services/network';
@@ -102,6 +102,10 @@ export function runPeriodicLicenseCheck() {
     }).finally(() => {
         firebaseState.licenseRecheckInFlight = false;
     });
+}
+
+export function runShopExpiryLicenseCheck() {
+    return shopExpiryWantsLicenseCheck() ? runPeriodicLicenseCheck() : Promise.resolve(false);
 }
 
 let seatEnrollmentOperation = null;

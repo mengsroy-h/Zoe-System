@@ -123,6 +123,7 @@
 
 - ពីមុន ៖ មានតែ 🩺 (ពេលអ្នកប្រើបើក) ប្រាប់ Activation Key ជិតផុត ≤ ៧ ថ្ងៃ · ហាង Supabase គ្មានការព្រមានទេ។ ឥឡូវ ៖ ៣ ថ្ងៃមុនថ្ងៃផុត ជួរ «⏳» ក្នុង 🔔 + សារម្តងក្នុងមួយថ្ងៃ + Push ម៉ោង ៩ ព្រឹក រហូតថ្ងៃផុត។
 - អ្នកយាម ៖ `tools/audit-tools/zoew/tests/shop-expiry.test.tsx` (ថ្មី ១៤ ៖ Firebase តាម `ensureAppActivated()` ពិត · Supabase ៥ (រកឃើញដោយ code review ពីរជុំ ៖ ទាំង ៥ បរាជ័យលើកូដមុន) ៖ cache ចាស់ (Extend ខណៈ App បើកពេញយប់) ➜ គ្មានជួរ ផ្លាក toast មុនចម្លើយ `my_account` ផ្ទាល់ · auth-unavailable/ក្រៅបណ្ដាញ ➜ មិនបង្ហាញពី cache ហើយព្យាយាមវិញក្រោយ ២ នាទី (មិនមែន ៣០) · ចម្លើយក្នុង ៦០ នាទីនៅបង្ហាញ (មិនលោតបាត់ៗ) · ថ្ងៃថ្មីពាក់កណ្ដាលអធ្រាត្រ ➜ អានផ្ទាល់ភ្លាមមុន toast · ចម្លើយហាងផ្សេង ➜ មិនប្រើ · App នៅខាងក្រោយ (hidden) ➜ មិន toast មិនកត់ថ្ងៃ toast ➜ ត្រឡប់មកមើល ➜ toast ម្តង (បរាជ័យលើកូដមុន ៖ toast ចេញពេល hidden ហើយបាត់ដោយគ្មាននរណាឃើញ) · storage បដិសេធ ➜ toast នៅតែម្តងក្នុងមួយថ្ងៃ ហើយផ្លាកមិនត្រឡប់ក្រោយបើក 🔔 (សញ្ញាក្នុងអង្គចងចាំ `shopExpiryRuntime.seen` · `toasted` ៖ បរាជ័យលើកូដមុន ៖ toast រាល់ ៦០ វិនាទី) · លំដាប់ចូលពិត (Activation មុន Listener ➜ ថ្ងៃផុតភ្ជាប់វគ្គ ឯការបង្ហាញរង់ចាំ Listener ➜ រំលឹកភ្លាម មិនរង់ចាំការពិនិត្យ License ១៥ នាទី ៖ បរាជ័យលើកូដដែលភ្ជាប់ថ្ងៃផុតនឹងទិដ្ឋភាព) · ៤ ថ្ងៃ ➜ គ្មាន · Extend ➜ បាត់ · ម៉ោងមិនទុកចិត្ត · វគ្គ/ហាងផ្សេង · ចាកចេញ · storage បដិសេធ · Supabase my_account ផ្ទាល់ ≤ ១ ដង/៣០ នាទី · ហាងផ្សេងក្នុងចម្លើយ · ក្រៅបណ្ដាញ · ហត្ថលេខាកាលវិភាគ) · `push-server.test.ts` (+៩ ៖ ថ្ងៃផុតដែលកត់ឆ្ងាយ/ផុតរួច ➜ ០ សំណើ License ក្នុង ១២ run (បរាជ័យលើកូដមុន ៖ ១២ សំណើ) · Key គ្មានឧបករណ៍ ➜ ០ សំណើ License (បរាជ័យលើកូដមុន) · ស្នាមភ្ជាប់អត្ថបទ/ថ្ងៃនៅសល់ពាក់កណ្ដាលអធ្រាត្រស្មើ App · D-3…D-0 ម្តងក្នុងមួយថ្ងៃ ហើយឌិគ្រីបបាន · ក្រៅម៉ោង · Extend/Revoke/Key បាត់ · License ដាច់ ➜ run បន្ទាប់ · Supabase ៤៨ ម៉ោង/check-in/Extend · គម្លាតសរសេរ ១ ម៉ោង + Blobs ព្យួរ · cron លំដាប់)។ Mutation ៧/៧ ត្រូវចាប់ ៖ ថ្ងៃផុតពីកំណត់ត្រា (មិនអាន License ផ្ទាល់) · schedule មិនកត់ · ម៉ោង ៨ · បើក 🔔 មិនកត់ថាឃើញ · ហត្ថលេខាមិនរាប់ថ្ងៃផុត · toast រាល់ refresh · ម្ចាស់មិនរាប់ `authGeneration` · ស្លាក «ថ្មី» ក្នុងជួរ «⏳» មានចន្លោះពីចំណងជើង (`.notify-shop-expiry`)។
+- CI លើ `b981430` ធ្លាក់ ៣ shard ៖ checker ដែលចាក់កូដពិតចូល `vm` មិនស្គាល់ការហៅថ្មី ➜ `setup-link-logout-test` (ចាកចេញ ➜ `resetShopExpiry is not defined`) · `connection-recovery-test` (ប្តូរ Config) · `periodic-network-guard-test` (`noteLicenseExpiry`) · `tools/audit-tools/zoew/tests/license-clock-recovery.test.ts` (ការនាំចូល `shop-expiry` ទាញ `action-registry` កាត់ mock `session`)។ កែតែអ្នកយាម (កូដ App ដដែល) ៖ `setup-link-logout-test` ចាក់ `shopExpiryRuntime` + `resetShopExpiry()` ពិត ហើយអះអាងថាចាកចេញសម្អាតថ្ងៃផុត · ការរំលឹក · ជួរ «⏳» (mutation ដក `uiState.shopExpiryNotice = null` ➜ ធ្លាក់) · `connection-recovery-test` អះអាងថាប្តូរ Config ហៅ `resetShopExpiry` · `periodic-network-guard-test` កត់ `noteLicenseExpiry` ជាផលប៉ះពាល់ ➜ ចម្លើយ License ចាស់ក្រោយប្តូរវគ្គមិនកត់ថ្ងៃផុត។
 - ព្រំដែនដែលទទួលស្គាល់ ៖ ហាង Supabase ដែលត្រូវបិទ ឬ Extend ខណៈគ្មានឧបករណ៍បើក App អាចទទួល Push ចាស់បន្ថែមរហូត ៤៨ ម៉ោង (Function មិនមាន service key) · ហាង Supabase គ្មានឧបករណ៍បើក App លើស ៤៨ ម៉ោង ➜ Push ម៉ោង ៩ ឈប់ (បើក App វិញ ➜ សារ និងជួរ «⏳» ហើយកាលវិភាគកត់ថ្ងៃផុតម្តងទៀត) · Push ទៅដល់តែឧបករណ៍ដែលបើក 📲 · ផុតកំណត់រួច ➜ App សួរ Activation Key / បិទហាង (មិនមែនការរំលឹក)។
 - សកម្មភាពដោយដៃ ៖ គ្មាន (merge ➜ Netlify deploy App និង Function `push` · `push-cron` · គ្មាន rules Firebase · SQL · env ថ្មី)។ ក្រោយ deploy ៖ ZoeKeyGen ដាក់ Key ឬហាងសាកល្បងឲ្យផុតក្នុង ២ ថ្ងៃ ➜ បើក ZoeW ➜ ឃើញសារ និងជួរ «⏳» ក្នុង 🔔 · ថ្ងៃបន្ទាប់ម៉ោង ៩ ទូរស័ព្ទដែលបើក 📲 ទទួល Push (iPhone PWA · Android APK)។
 
@@ -1696,7 +1697,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `semantic-ui-color-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ |
 | `sentry-load-race-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-browser-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `setup-link-logout-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `setup-link-logout-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-roundtrip-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `shared-fns` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sheet-import-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
@@ -1894,7 +1895,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/ledger-stale-session.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ledger-unknown-no-retry.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ledger-writer-contract.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/license-clock-recovery.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/license-clock-recovery.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/license-invitations-seller.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/license-invitations-server.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/license-invitations.test.ts` | — | ផ្នែក ៨ |

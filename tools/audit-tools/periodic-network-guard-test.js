@@ -259,6 +259,8 @@ const SEAT_ENROLLMENT_DECL = (source.match(/(?:^|\n)[ \t]*(let seatEnrollmentOpe
             updateAuthButton: () => effects.push('auth'),
             safeFocusScanner: () => effects.push('scanner'),
             armSessionExpiryCheck: () => effects.push('arm'),
+            noteLicenseExpiry: () => effects.push('shop-expiry'),
+            refreshShopExpiryView: () => effects.push('shop-expiry-view'),
             initDatabaseListeners: () => { effects.push('listeners'); return true; },
             window: { ZoeErrors: null },
             ZoeErrors: { capture: () => effects.push('error') }

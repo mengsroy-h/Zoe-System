@@ -228,7 +228,7 @@ it('អាយុ journal Sign ៖ set ដែលឆ្លងច្រកលុប
         [key, days]);
     const expired = async () => (await c.query(
         "select key from private.zto_palm_blobs where key like 'palm-sign-v1/%' and updated_at < now() - interval '90 days'")).rows.map((r: any) => r.key).sort();
-    for (let i = 1; i <= 60; i++) await aged(journal(i), 91 + i);
+    for (let n = 0; n < 60; n++) { const i = (n * 37) % 60 + 1; await aged(journal(i), 91 + i); }
     await aged(journal(100), 89);
     await aged(SESSION_KEY, 400);
     await aged('palm-sites/shop-a', 400);
@@ -236,7 +236,18 @@ it('អាយុ journal Sign ៖ set ដែលឆ្លងច្រកលុប
     expect((await set(SERVICE, SECRET, SIGN_KEY, null, 'new')).error?.code).toBe('22023');
     expect((await set(SERVICE, SECRET, SIGN_KEY, 'v', 'match')).error?.code).toBe('22023');
     expect((await expired()).length).toBe(60);
-    expect((await set(SERVICE, SECRET, SIGN_KEY, 'fresh', 'new')).rows?.[0].r).toMatchObject({ modified: true });
+    // ជួរបញ្ចូលតាមលំដាប់ច្របល់ (មិនតាមអាយុ) ➜ បិទការអានតាម index ➜ seq scan មិនឆ្លើយតាមអាយុ ➜ មានតែ `order by updated_at` ទើបលុប ៥០ ចាស់មុនគេ
+    // ⛔ connection ថ្មី ៖ plpgsql ទុកផែនការរបស់ `delete` ក្នុង session (`c` ហៅ set ច្រើនដងរួច ➜ ផែនការ index ចាស់មិនប្តូរតាម GUC)
+    const fresh = await PG.connect('postgres', dbName);
+    try {
+        await fresh.query('set enable_indexscan = off');
+        await fresh.query('set enable_bitmapscan = off');
+        const pruned = await callSql(fresh, SERVICE, 'zto_palm_blob_set_v1', { p_secret: SECRET, p_key: SIGN_KEY, p_value: 'fresh', p_metadata: { at: 1 },
+            p_mode: 'new', p_etag: null, p_side: 'netlify', p_fingerprint: FP_A });
+        expect(pruned.rows?.[0].r).toMatchObject({ modified: true });
+    } finally {
+        await fresh.end();
+    }
     expect(await expired()).toEqual(Array.from({ length: 10 }, (_, k) => journal(k + 1)).sort());
     const etag = (await c.query('select etag from private.zto_palm_blobs where key = $1', [journal(1)])).rows[0].etag;
     expect((await set(SERVICE, SECRET, journal(1), 'advanced', 'match', etag)).rows?.[0].r).toMatchObject({ modified: true });

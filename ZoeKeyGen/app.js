@@ -4741,7 +4741,7 @@ let sbPalmRouteState = null;
 let sbPalmRouteRead = false;
 let sbPalmRouteSets = 0;
 let sbPalmLive = null;
-let sbPalmSwitching = false;
+let sbPalmSwitching = null;
 const SB_ADMIN_IDLE_MS = 15 * 60 * 1000;
 let sbAdminSession = null;
 let sbAdminLastUseAt = 0;
@@ -4963,6 +4963,7 @@ function sbAdminReset(expired) {
     sbPalmRouteState = null;
     sbPalmRouteRead = false;
     sbPalmLive = null;
+    sbPalmSwitching = null;
     renderSbPalmRoute(false);
     renderSbLookupTargets();
     const lookupTarget = document.getElementById('setupLookupTenantSelect');
@@ -5196,7 +5197,8 @@ async function sbSetPalmRoute(route) {
         ? 'ប្តូរ ZTO Palm (Login · ស្កេន · Sign) របស់ App ទាំងអស់ទៅ Singapore? App ប្តូរក្នុងប្រហែល ២ នាទី · មិនបាច់ Login ZTO ម្តងទៀត។'
         : 'ប្តូរ ZTO Palm របស់ App ទាំងអស់ត្រឡប់ទៅ Netlify វិញ? App ប្តូរក្នុងប្រហែល ២ នាទី · មិនបាច់ Login ZTO ម្តងទៀត។';
     if (!confirm(question)) return;
-    sbPalmSwitching = true;
+    const switching = {};
+    sbPalmSwitching = switching;
     try {
         await sbAdminWrite(session, async () => {
             if (route === 'edge' && !(await sbProbePalmSides(session))) return;
@@ -5223,7 +5225,7 @@ async function sbSetPalmRoute(route) {
             showToast(out.body.route === 'edge' ? '⚡ ZTO Palm ប្តូរទៅ Singapore — App ប្តូរក្នុងប្រហែល ២ នាទី' : '✅ ZTO Palm ត្រឡប់ទៅ Netlify — App ប្តូរក្នុងប្រហែល ២ នាទី', 'success');
         });
     } finally {
-        sbPalmSwitching = false;
+        if (sbPalmSwitching === switching) sbPalmSwitching = null;
     }
     renderSbPalmRoute(sbAdminBusy);
 }

@@ -732,7 +732,7 @@ it('C04 minimum៖ schema និង receipt/quota/retention contract ដដែ�
     const isDailyDelta = (row: any) => row.schema === 'private' && deltaRelations.has(row.name);
     const isRegistration = (row: any) => row.schema === 'private' && registrationRelations.has(row.name);
     const isPerfIndex = (row: any) => row.schema === 'public' && row.kind === 'i' && perfIndexes.has(row.name);
-    const palmRelations = new Set(['zto_palm_blobs', 'zto_palm_blobs_pkey', 'zto_palm_probe', 'zto_palm_probe_pkey', 'zto_palm_route', 'zto_palm_route_pkey',
+    const palmRelations = new Set(['zto_palm_blobs', 'zto_palm_blobs_pkey', 'zto_palm_blobs_journal_age_idx', 'zto_palm_probe', 'zto_palm_probe_pkey', 'zto_palm_route', 'zto_palm_route_pkey',
         'zto_palm_store_secret', 'zto_palm_store_secret_pkey']);
     const isPalmStore = (row: any) => row.schema === 'private' && palmRelations.has(row.name);
     const reviewedRuntime = projectReviewedBusinessAudit(projectReviewedAttestation(contractRuntime, 'force_rls'), 'force_rls');

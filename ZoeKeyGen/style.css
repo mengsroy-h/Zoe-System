@@ -507,6 +507,7 @@ input[type="radio"]:focus-visible,
 .kg-line-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .kg-big-btn { min-height: 46px; margin-bottom: 12px; }
 .kg-subcard { margin-bottom: 12px; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--body-bg); }
+.kg-pre-line { margin: 4px 0 8px; font-size: calc(13 * var(--fs-unit)); white-space: pre-line; overflow-wrap: anywhere; }
 .kg-steps { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; counter-reset: kgstep; }
 .kg-steps li {
     counter-increment: kgstep; display: flex; align-items: center; gap: 5px; font-size: calc(10.5 * var(--fs-unit)); font-weight: 700;

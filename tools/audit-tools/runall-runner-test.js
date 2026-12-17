@@ -646,7 +646,8 @@ ok('checker ដទៃចប់ជា PASS ខណៈ fx-hang ព្យួរ', /f
 // The timeout shim records real arguments, then delegates to GNU timeout unchanged.
 console.log('\n=== ៣ខ. scoped money matrix deadlines · explicit override · ordinary hang guard ===');
 const deadlineScripts = [EMU + 'money-multidevice-emu-test.js',
-    'tools/audit-tools/supabase-money-multishop-test.js', 'tools/audit-tools/rules-duplicate-keys.js'];
+    'tools/audit-tools/supabase-money-multishop-test.js', 'tools/audit-tools/rules-duplicate-keys.js',
+    'tools/audit-tools/supabase-rls-test.js'];
 const realTimeout = String(cp.spawnSync('sh', ['-c', 'command -v timeout'], { encoding: 'utf8' }).stdout || '').trim();
 function runDeadlineFixture(override, hanging) {
     const dir = newCase(deadlineScripts.map((rel) => [rel, { hang: hanging }]));
@@ -675,23 +676,24 @@ function runDeadlineFixture(override, hanging) {
         ms: Date.now() - t0, deadlines: Object.fromEntries(deadlines.map(([limit, file]) => [file, limit])), events: readLog(dir) };
 }
 const deadlineDefaults = runDeadlineFixture(undefined, false);
-ok('money matrix defaults use 2400s RTDB / 3000s Supabase; ordinary checker keeps 300s',
+ok('money matrix defaults use 2400s RTDB / 3000s Supabase; supabase-rls 600s; ordinary checker keeps 300s',
     deadlineDefaults.rc === 0 && deadlineDefaults.deadlines[deadlineScripts[0]] === '2400'
-    && deadlineDefaults.deadlines[deadlineScripts[1]] === '3000' && deadlineDefaults.deadlines[deadlineScripts[2]] === '300',
+    && deadlineDefaults.deadlines[deadlineScripts[1]] === '3000' && deadlineDefaults.deadlines[deadlineScripts[2]] === '300'
+    && deadlineDefaults.deadlines[deadlineScripts[3]] === '600',
     deadlineDefaults);
-ok('default deadlines execute all three fixtures to completion',
-    deadlineDefaults.events.filter((event) => event.kind === 'end').length === 3, deadlineDefaults.events);
+ok('default deadlines execute all four fixtures to completion',
+    deadlineDefaults.events.filter((event) => event.kind === 'end').length === 4, deadlineDefaults.events);
 const deadlineOverride = runDeadlineFixture('1', true);
-ok('explicit CHECKER_TIMEOUT overrides both money budgets and ordinary checker',
+ok('explicit CHECKER_TIMEOUT overrides both money budgets, supabase-rls and ordinary checker',
     deadlineScripts.every((file) => deadlineOverride.deadlines[file] === '1'), deadlineOverride.deadlines);
-ok('all three hanging fixtures fail within the explicit budget, with named timeout failures',
-    deadlineOverride.rc === 3 && deadlineOverride.ms < 20000
-    && ['emu/money-multidevice', 'supabase-money-multishop', 'rules-duplicate-keys'].every((label) =>
+ok('all four hanging fixtures fail within the explicit budget, with named timeout failures',
+    deadlineOverride.rc === 4 && deadlineOverride.ms < 20000
+    && ['emu/money-multidevice', 'supabase-money-multishop', 'rules-duplicate-keys', 'supabase-rls'].every((label) =>
         deadlineOverride.out.split('\n').some((line) => line.trim().startsWith(label) && /FAIL.*ព្យួរ.*1s/.test(line)))
     && deadlineOverride.events.filter((event) => event.kind === 'end').length === 0, deadlineOverride);
 for (const override of ['', '0', '2m']) {
     const result = runDeadlineFixture(override, false);
-    const expected = override ? [override, override, override] : ['2400', '3000', '300'];
+    const expected = override ? [override, override, override, override] : ['2400', '3000', '300', '600'];
     ok('CHECKER_TIMEOUT=' + JSON.stringify(override) + ' preserves empty/default, disabled and GNU duration semantics',
         result.rc === 0 && deadlineScripts.every((file, index) => result.deadlines[file] === expected[index]), result.deadlines);
 }

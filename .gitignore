@@ -65,3 +65,6 @@ audit-tools/zto-import/.tmp-poison-*
 audit-tools/zoew/scripts/.tmp-poison-*
 audit-tools/zoew/*.tsbuildinfo
 audit-tools/zoew/test-results/
+
+# ZTO Palm store secret file (docs/zoew/ZTO-PALM.md step 2): never committed
+palm-store.env

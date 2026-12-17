@@ -108,6 +108,7 @@ node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('h
 កុំដាក់ secret នេះក្នុង `VITE_*`, URL, source control ឬ frontend។ ប្តូរ secret នេះ
 នឹងធ្វើឱ្យ session Palm ដែលមានស្រាប់ត្រូវ login ម្តងទៀត។ `ZTO_PROXY_KEYS`
 (សោតាមហាង) ក៏គាំទ្រដែរ; session នីមួយៗចងជាមួយ proxy key ដែលបាន login។
+⛔ ក្រោយ ZTO Palm តាម Singapore ៖ ប្តូរ secret នេះ ឬ `ZTO_PROXY_KEYS` (បន្ថែមហាង · ដកសោលេច) ពេលផ្លូវ = Singapore ➜ ↩️ ត្រឡប់ទៅ Netlify មុន (មើល «ត្រឡប់ក្រោយ» ខាងក្រោម)។
 
 ផ្លូវ Palm អនុវត្តការកំណត់ដូច `/detail` របស់ Argus៖
 
@@ -128,7 +129,7 @@ URL, header និង field mapping ដោយស្វ័យប្រវត្�
 
 ## Session និងទិន្នន័យ (Login ម្តង ➜ ប្រើគ្រប់ទូរស័ព្ទក្នុងហាង)
 
-- Login ជោគជ័យ ➜ Function ទុក **session Palm របស់សាខា** ក្នុង Netlify Blobs (store `zto-auth` ដដែលនឹង Cookie · key `palm-session/<label>/<សាខា>` ·
+- Login ជោគជ័យ ➜ Function ទុក **session Palm របស់សាខា** ក្នុង Netlify Blobs ឬឃ្លាំង Supabase ពេល Netlify មាន `ZTO_PALM_STORE_SECRET` (មើល «ZTO Palm តាម Singapore») (store `zto-auth` ដដែលនឹង Cookie · key `palm-session/<label>/<សាខា>` ·
   `<label>` = ឈ្មោះសោភ្ជាប់ក្នុង `ZTO_PROXY_KEYS`, សោ `ZTO_PROXY_KEY` = `default` · `<សាខា>` = `siteCode` របស់គណនី Palm) ៖ token ZTO · ឈ្មោះគណនី ·
   ពាក្យសម្ងាត់ក្នុងទម្រង់ដែល ZTO ទទួល · `deviceSn` · សាខា ទាំងអស់ AES-GCM ដោយសោដែលមកពី `ZTO_PALM_SESSION_SECRET` (ស្លាកផ្សេងពី session ទូរស័ព្ទ)
   ហើយចងនឹងសោភ្ជាប់ ➜ Blob ចម្លងទៅសោផ្សេង បើកមិនបាន។ បញ្ជីសាខាដែល Login រួចរបស់សោនីមួយ (`palm-sites/<label>` ៖ លេខសាខាប៉ុណ្ណោះ) ជួយទូរស័ព្ទដែលមិនទាន់ដឹងសាខា។
@@ -168,6 +169,151 @@ URL, header និង field mapping ដោយស្វ័យប្រវត្�
 - គាំទ្រគណនីកម្ពុជា `KH` សម្រាប់ flow COD/DOD បច្ចុប្បន្ន។
 - App រក្សាតែសាខា (`siteCode` · `siteName`) មិនរក្សាឈ្មោះគណនី Palm ទេ។
 - ប្រសិនបើ ZTO ស្នើ CAPTCHA/verification, App បង្ហាញសារឱ្យផ្ទៀងផ្ទាត់តាម ZTO ផ្លូវការ។
+
+## ZTO Palm តាម Singapore (Supabase Edge Function)
+
+Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Ohio) និង Supabase Edge Function (Singapore · ជិត ZTO)។ Login · ស្កេន · បញ្ជី · Sign Palm
+ទៅតាមផ្លូវដែល Admin ជ្រើសក្នុង ZoeKeyGen។ Cookie mode និង Function ផ្សេង នៅ Netlify ជានិច្ច។
+
+- **ឃ្លាំងរួម** ៖ ពេល Netlify មាន `ZTO_PALM_STORE_SECRET` ➜ session ហាង (`palm-session/`) · បញ្ជីសាខា (`palm-sites/`) · កំណត់ត្រា Sign (`palm-sign-v1/`)
+  នៅក្នុង Supabase (`private.zto_palm_blobs`) ជំនួស Netlify Blobs ➜ Netlify និង Singapore អានកន្លែងតែមួយ ➜ ប្តូរផ្លូវមិនបាច់ Login ZTO ម្តងទៀត ហើយកញ្ចប់មិន Sign ពីរដង។
+  - Singapore ហៅ RPC ផ្ទាល់ដោយ `ZOE_SECRET_KEY` · Netlify ⛔ គ្មាន key Supabase ទេ ៖ វាហៅ Function តូច `zto-palm-store` ដែលបញ្ជូនតែ RPC ឃ្លាំង ៥
+    (`zto_palm_blob_get_v1` · `zto_palm_blob_keys_v1` · `zto_palm_blob_set_v1` · `zto_palm_probe_v1` · `zto_palm_route_v1`)។ RPC ទាំងនេះហៅបានតែ `service_role` ហើយពិនិត្យ secret ឃ្លាំងរាល់ដង
+    (Postgres ទុកតែ hash sha256 · secret ខុស ➜ `forbidden`)។ anon · authenticated ហៅមិនបាន · តារាងក្នុង `private` គ្មាន API role ណាអានបាន។
+    `zto_palm_route_v1` តែមួយគត់មិនពិនិត្យ secret ៖ វាឆ្លើយតែ `netlify` ឬ `edge` (គ្មាន session · secret · fingerprint) ដើម្បីឲ្យ Netlify ដែលគ្មាន secret ដឹងថាត្រូវបដិសេធ key Palm។
+  - **ផ្លាស់ Login ពី Netlify Blobs ដោយខ្លួនឯង** ៖ Netlify ទទួល secret ហើយ ➜ key ណាមិនទាន់មានក្នុង Supabase ➜ អានពី Netlify Blobs (strong read · រាយ key ក៏ strong) ម្តង ហើយចម្លងដោយ `onlyIfNew`
+    (មិនជាន់តម្លៃថ្មីដែលឧបករណ៍ផ្សេងទើបសរសេរ)។ Netlify លែងសរសេរ Netlify Blobs សម្រាប់ key Palm ➜ ហាងមិនបាច់ Login ZTO ម្តងទៀតទេ។
+    - អាន Netlify Blobs មិនបាន ➜ បរាជ័យបិទទ្វារ (មិនចាត់ទុកថា «គ្មាន» ទេ ព្រោះកំណត់ត្រា Sign ដែលបាត់អាចនាំឲ្យ Sign ពីរដង)។
+    - កំណត់ត្រា Sign (`palm-sign-v1/`) ដែលចាស់តិចជាង ២ នាទី មិនចម្លងទេ ៖ instance Netlify ចាស់ (មុន redeploy) អាចកំពុងសរសេរវា ➜ Sign កញ្ចប់នោះរង់ចាំ (503 · App សាកម្តងទៀត)។
+      session និងបញ្ជីសាខាចម្លងភ្លាម។
+    - **probe Netlify ចម្លងទាំងអស់** ៖ `?zoe-probe=1` លើ Netlify រាយ key Palm ទាំង ៣ ក្នុង Netlify Blobs ហើយចម្លងអ្វីដែលមិនទាន់មាន ➜ ឆ្លើយ `copied: true` តែពេលចម្លងរួចទាំងអស់
+      (Singapore ឆ្លើយ `copied: true` ជានិច្ច)។ វាសួរ `zto_palm_blob_keys_v1` ម្តង ២០០ key ហើយរំលង key ដែលមានរួច · ចម្លងក្នុង ៤ វិ. ម្តង (ពិនិត្យមុនការរាយ · ការសួរ key · ការចម្លងនីមួយៗ) · សួរ key និងចម្លងព្រមគ្នា ៦ · Netlify Blobs ឬឃ្លាំងគាំង ➜ ឈប់ក្រោយ ៤ វិ. + timeout ឃ្លាំង ➜ ការចម្លង និង probe នៅក្នុង ១០ វិ. របស់ Netlify ➜ មិនទាន់រួច ➜ `copying`
+      ហើយ probe ក្រោយបន្តតែ key ដែលនៅខ្វះ ៖ instance ចាំ key ដែលឃើញក្នុងឃ្លាំងរួច ១០ នាទី ➜ មិនសួរម្តងទៀត (ហាងធំអាចត្រូវចុចច្រើនដង តែរាល់ដងទៅមុខ)។ instance នីមួយៗទុកលទ្ធផល probe ៖ `copied` ➜ ១០ វិ. · មិនទាន់ `copied` ឬបរាជ័យ ➜ ២ វិ.
+      (`PROBE_RETRY_MS` · នរណាហៅ `?zoe-probe=1` ជាប់ៗក៏មិនបង្កើនការអាន Netlify Blobs ឬ Supabase ដែរ)។ Supabase មិនឲ្យប្តូរទៅ Singapore ទេ រហូតដល់ probe Netlify ថ្មីបំផុតកត់ `copied` ➜ Singapore ឃើញ Login ទាំងអស់ ទោះហាងមិនទាន់ប្រើ Netlify ក្រោយដាក់ secret។
+  - **pin** ៖ ពេលប្តូរទៅ Singapore ➜ Supabase ចាក់ fingerprint នៃ env Palm របស់ Netlify (sha256 មិនមែនតម្លៃ)។ ពេលផ្លូវ = Singapore ➜ Function ណាដែល env Palm ខុស pin
+    ហៅឃ្លាំងមិនបាន (`config-differs`) ➜ secret Sign ពីរកន្លែងខុសគ្នាមិនអាចសរសេរកំណត់ត្រាចូលគ្នាបានទេ។
+    fingerprint រាប់ទាំង `SUPABASE_URL` ៖ Netlify ត្រូវមាន `SUPABASE_URL` ជា project ដូចគ្នានឹង Function នៅ Singapore (project ផ្សេង ➜ probe មិនដូចគ្នា ➜ មិនឲ្យប្តូរ)។
+    ផ្លូវ = Netlify ➜ Netlify ប្រើឃ្លាំងបានជានិច្ច (ផ្លូវត្រឡប់ក្រោយមិនអាស្រ័យ Singapore)។
+  - គ្មាន secret ➜ Netlify Blobs ដដែល (តែបើផ្លូវ = Singapore ➜ Netlify បដិសេធ key Palm ➜ មិន Sign ពីឃ្លាំងចាស់) · secret ខុសទម្រង់ ➜ Palm បរាជ័យបិទទ្វារ។
+    Netlify ដែលគ្មាន secret តែមាន `SUPABASE_URL` អានផ្លូវ (`zto_palm_route_v1` · ≤ ១.៥ វិ. · ទុក ៣០ វិ.) · អានមិនបាន ➜ «មិនស្គាល់» ១៥ វិ. ហើយប្រើ Netlify Blobs
+    លើកលែង instance ដែលធ្លាប់អានឃើញ Singapore ➜ នៅបដិសេធ key Palm រហូតអានផ្លូវបានម្តងទៀត (Function `zto-palm-store` ឆ្លើយ 404 ក៏រាប់ថាអានមិនបាន · A716)។
+  - ឃ្លាំងមិនឆ្លើយ · មិនទាន់កំណត់ · `config-differs` · កំណត់ត្រា Sign កំពុងរង់ចាំ ២ នាទី ➜ App ឃើញ 503 ដែលសាកម្តងទៀតបាន ៖ Sign ➜ `ZTO_PALM_SIGN_STORE_UNAVAILABLE` (មិនហៅ ZTO 05) ·
+    ស្កេន · បញ្ជី ➜ `ZTO_PALM_STORE_UNAVAILABLE` (`reason: palm:store`)។ ⛔ មិនប្រាប់ថា «Login ZTO មិនមាន» (401) ពេលអានឃ្លាំងមិនបាន ៖ 401 តែពេលឃ្លាំងឆ្លើយថាគ្មាន session ពិត។
+  - ការការពារ 04 ស្ទួន (ចុះទិន្នន័យកញ្ចប់ម្តងទៀតក្នុងពេលខ្លី) នៅក្នុង memory របស់ instance នីមួយៗ មិនរួមគ្នារវាង Netlify និង Singapore ទេ ៖ 04 ទ្វេដងមិនខូចទិន្នន័យ (ZTO ទទួលដដែល) ហើយ 05 (Sign) នៅការពារដោយកំណត់ត្រាក្នុងឃ្លាំងរួម។
+- **URL Singapore មកពី env (A712)** ៖ App យក origin ពី env `SUPABASE_URL` ពេល build (Netlify env ដដែល · APK ៖ GitHub Variable `SUPABASE_URL`) ➜ ប្តូរ project Supabase ៖ ប្តូរ env ហើយ deploy ម្តងទៀត មិនបាច់កែកូដ។
+  ទម្រង់ត្រូវតែ `https://<project-ref>.supabase.co` (A718) ៖ CSP របស់ App web ទទួលតែ `*.supabase.co` ➜ custom domain ➜ build លើ Netlify ធ្លាក់ (មិនចេញ App ដែល Palm ត្រូវ CSP បិទ)។
+  ⛔ មុនប្តូរ project ៖ ZoeKeyGen (project ចាស់) ➜ **↩️ ត្រឡប់ទៅ Netlify** ហើយរង់ចាំ ៥ នាទី ➜ ទើបប្តូរ `SUPABASE_URL` (ជំហាន ២–៤ លើ project ថ្មី) ➜ ⚡ ប្តូរមក Singapore ក្នុង project ថ្មី។ ទុកផ្លូវ project ចាស់ = Netlify ជានិច្ច ៖ APK ចាស់ (build ជាមួយ project ចាស់) អានផ្លូវពី Singapore ចាស់ ➜ `netlify` ➜ ទៅ Netlify (ឃ្លាំងថ្មី)។ បើប្តូរ env ពេលផ្លូវ project ចាស់នៅ `edge` ➜ APK ចាស់នៅប្រើឃ្លាំងចាស់ ខណៈ Netlify ប្រើឃ្លាំងថ្មី ➜ កំណត់ត្រា Sign បែកពីរកន្លែង ➜ 05 អាចផ្ញើពីរដង។
+  `vite.config` ចាក់ `__ZTO_PALM_EDGE_ORIGIN__` = origin https ដែលផ្ទៀងរួច (គ្មាន path · port · credential) · build លើ Netlify ដែលខ្វះ ឬខុស ➜ build ធ្លាក់ (deploy ចាស់នៅដដែល) ·
+  APK គ្មាន Variable ➜ Palm នៅ Netlify ជានិច្ច (CI ព្រមាន)។ ⛔ App មិនអាន origin ពី Config · Setup Link · localStorage ឬ URL ទេ។
+  ZoeKeyGen probe Singapore ត្រង់ Supabase ដែលចូល · Supabase ផ្សេងពី `SUPABASE_URL` របស់ Netlify ➜ probe Netlify កត់ក្នុង project ផ្សេង ➜ «Netlify មិនទាន់ភ្ជាប់ឃ្លាំង» (ឬ «Secret ZTO មិនដូចគ្នា») មិនប្តូរ (A720)។
+  ការស្កេន secret របស់ Netlify ឃើញតម្លៃ `SUPABASE_URL` ក្នុង bundle ➜ `ZoeW/netlify.toml` លើកលែងតែ key នេះ (`SECRETS_SCAN_OMIT_KEYS`)។
+- **App អានផ្លូវ** ៖ `GET …/functions/v1/zto-order-detail?zoe-route=1` (Singapore) មុន · បរាជ័យ ➜ `GET /.netlify/functions/zto-order-detail?zoe-route=1` ·
+  គ្មាន header · គ្មាន key · ទុក ~២ នាទី (localStorage · មិនបាន ➜ memory)។ អានមិនបាន ➜ ប្រើផ្លូវចុងក្រោយដែលដឹង · មិនដែលដឹង ➜ Netlify។
+  Netlify ឆ្លើយ `edge` ជាមួយ `origin` ឃ្លាំងរបស់កុងតាក់ ➜ App ទៅ Singapore តែពេល `origin` ស្មើ origin របស់ App · project ផ្សេង ឬគ្មាន `origin` ➜ Netlify។
+  URL ដែលមាន `palm` ជាន់គ្នា ➜ Netlify ជានិច្ច។ App ភ្ញាក់ពីគេង ឬអ៊ីនធឺណិតត្រឡប់មកវិញ ហើយផ្លូវដែលចាំចាស់ជាង ~២ នាទី ➜ អានផ្លូវភ្លាម (ឧបករណ៍មិនដែលប្រើ Palm គ្មានផ្លូវចាំ ➜ មិនហៅ Supabase)
+  (សំណើ Palm ដែលផ្ញើមុនការអានចប់ អាចទៅផ្លូវចាស់ ➜ Singapore ក្រោយ ៥ នាទីបដិសេធ 503 ដែលសាកម្តងទៀតបាន មិនដែល Sign ពីរដង)។
+- **ការប្តូរដោយដៃ តែប៉ុណ្ណោះ** ៖ App មិនប្តូរផ្លូវដោយខ្លួនឯងទេ។ Supabase Edge Functions ទាំងមូលគាំង ➜ Palm ឈប់ទាំងពីរផ្លូវ (ឃ្លាំងនៅទីនោះ) · Cookie នៅដំណើរការ។
+  ការត្រឡប់ទៅ Netlify ជួយពេល `zto-order-detail` នៅ Singapore ខូច មិនមែនពេល Supabase ទាំងមូលគាំងទេ។
+  ផ្លូវ Netlify ក្រោយដាក់ secret យឺតជាងមុនការផ្លាស់ ព្រោះឃ្លាំងនៅ Singapore (Ohio ⇄ Singapore រាល់ការអាន/សរសេរ) ➜ វាជាផ្លូវបម្រុង។
+  ផ្លូវ Netlify ក្រោយដាក់ secret ៖ key Palm ដែលមិនទាន់មានក្នុង Supabase (ឧ. កំណត់ត្រា Sign នៃកញ្ចប់ថ្មី) នៅអាន Netlify Blobs ម្តង ➜ Netlify Blobs គាំង ➜ Sign កញ្ចប់ថ្មីលើផ្លូវ Netlify 503 (បិទទ្វារ · មិន Sign ពីរដង)។
+  🩺 ZTO (Palm) បង្ហាញ «Function នៅ …» ពី `AWS_REGION` (Netlify) ឬ `SB_REGION` (Supabase) ➜ `ap-southeast-1` = App ប្រើ Singapore។
+
+### ដាក់ឲ្យដំណើរការ (ម្ចាស់ធ្វើតាមលំដាប់)
+
+⛔ secret វាយ ឬបិទភ្ជាប់តែក្នុង terminal · Dashboard Supabase · Netlify ផ្ទាល់ — កុំ paste ក្នុង chat · កុំ commit · កុំដាក់ក្នុង `config.toml`។
+
+1. **Merge** ➜ Supabase អនុវត្ត migration `zoe_zto_palm_store` ហើយ deploy Function `zto-order-detail` និង `zto-palm-store` · Netlify deploy។
+   Login ស្កេន Sign នៅ Netlify Blobs ដដែល (ផ្លូវ = Netlify · Netlify គ្មាន secret) ៖ ប្រែតែការអានផ្លូវ ៖ instance Netlify ដែលមាន `SUPABASE_URL`
+   អាន `zto_palm_route_v1` (≤ ១.៥ វិ. ម្តងក្នុង ៣០ វិ.) ហើយ App អាន `?zoe-route=1` ម្តងក្នុង ~២ នាទី។
+   រហូតដល់ជំហាន ៣ ផ្លូវអានមិនបាន (Function Supabase មិនទាន់មាន `ZOE_SECRET_KEY`) ➜ App ដែលប្រើ Palm អានផ្លូវម្តងទៀតរៀងរាល់ ១៥ វិ. (Singapore + Netlify) ហើយ Netlify អាន ≤ ១.៥ វិ. រៀងរាល់ ១៥–៣០ វិ. ➜ Palm យឺតបន្តិច (A720) ➜ ធ្វើជំហាន ២–៣ ភ្លាមក្រោយ Merge។
+   ⛔ **មុន Merge** ៖ Netlify env `SUPABASE_URL` = `https://<project-ref>.supabase.co` ត្រូវមានរួច ហើយ scope រាប់ **Builds** ក្នុង deploy context ទាំងអស់ (Production · Deploy Previews · Branch deploys ៖ ខ្វះ context ណា ➜ build ក្នុង context នោះធ្លាក់ · A719 · A722) ៖ ខ្វះ ➜ build Production ធ្លាក់ ➜ Netlify នៅ deploy ចាស់ (App ចាស់ដំណើរការធម្មតា) តែ Supabase អនុវត្ត migration · deploy Function រួចហើយ ➜ ដាក់ env ហើយ redeploy មុនជំហាន ២។
+2. **បង្កើត secret ឃ្លាំង** ក្នុង terminal ក្នុងថតបណ្តោះអាសន្ន **ក្រៅ repo** (ឯកសារ mode 600 · ពាក្យបញ្ជាបង្ហាញតែ hash) ៖
+
+   ```sh
+   PALM_DIR="$(mktemp -d)" && chmod 700 "$PALM_DIR" && cd "$PALM_DIR" && echo "$PALM_DIR"
+   node -e "const c=require('node:crypto');const s=c.randomBytes(32).toString('base64url');require('node:fs').writeFileSync('palm-store.env','ZTO_PALM_STORE_SECRET='+s+'\n',{mode:0o600});console.log(c.createHash('sha256').update('zoe-zto-palm-store:'+s).digest('hex'))"
+   chmod 600 "$PALM_DIR/palm-store.env"
+   ```
+
+   កត់ផ្លូវថតដែលបង្ហាញ ហើយកុំបិទ terminal នេះរហូតដល់ផ្ទៀងក្នុងជំហាន ៤ រួច (បិទ ➜ រកថតតាមផ្លូវដែលកត់ ៖ `cd <ផ្លូវ>` · A721)។
+   ➜ Supabase **SQL Editor** ៖ `select private.set_zto_palm_store_secret_hash('<hash ៦៤ តួដែលទើបបង្ហាញ>');` (secret ខ្លួនវាមិនចូល SQL ទេ)។
+   ⛔ ពាក្យបញ្ជាខាងលើបង្កើត secret **ថ្មី** ហើយសរសេរជាន់ `palm-store.env` រាល់ពេលរត់ ➜ ត្រូវការ hash ម្តងទៀតពី secret ដដែល (A720) ➜ រត់ក្នុង `$PALM_DIR` ៖
+
+   ```sh
+   node -e "const c=require('node:crypto');const m=require('node:fs').readFileSync('palm-store.env','utf8').match(/^ZTO_PALM_STORE_SECRET=(.+)$/m);console.log(m?c.createHash('sha256').update('zoe-zto-palm-store:'+m[1].trim()).digest('hex'):'រក ZTO_PALM_STORE_SECRET មិនឃើញ')"
+   ```
+
+3. **Supabase Function secrets** ៖ បើក `palm-store.env` ក្នុង editor ហើយថែមបន្ទាត់ `NAME=value` នៃ env ZTO Palm ស្មើ Netlify **តួអក្សរដដែល** ៖
+
+   ```sh
+   # palm-store.env ៖ ZTO_PALM_STORE_SECRET (ជំហាន ២) + ZTO_PROXY_KEY · ZTO_PALM_SESSION_SECRET · ZTO_PALM_SIGN_KEY · ZTO_PALM_PASSWORD_KEY
+   #                   ZTO_DETAIL_IDENTITY · ZTO_DETAIL_BRANCH_PATHS · FIREBASE_PROJECT_IDS (ដូច Netlify)
+   npx supabase@3.0.0 secrets set --remote=<project-ref> --env-file "$PALM_DIR/palm-store.env"
+   ```
+
+   - ប្រើ `ZTO_PROXY_KEYS` បើ Netlify ប្រើវា · env ដែល Netlify មិនមាន ➜ មិនបាច់ដាក់ · env ZTO ផ្សេងដែល Netlify កំណត់ (ឧ. `ZTO_UPSTREAM_TIMEOUT_MS`) ដាក់ដូចគ្នា។
+   - fingerprint (pin) រាប់ env ២៨ ក្នុង `PROBE_NAMES` (`netlify/functions/_shared/zto-palm-store.cjs`) + origin `SUPABASE_URL` ៖ ក្រៅពីខាងលើ មាន `ZTO_FIELD_*` ·
+     `ZTO_SIGNED_VALUES` · `ZTO_SITE_EMAIL_PREFIX` · `ZTO_LIST_*` · `ZTO_CACHE_TTL_MS` · `ZTO_NOT_FOUND_CACHE_TTL_MS` ➜ ណាដែល Netlify មាន ត្រូវដាក់តួអក្សរដដែល
+     (ខុសមួយ ➜ «Secret ZTO មិនដូចគ្នា»)។
+   - ⛔ **`ZOE_SECRET_KEY` ចាំបាច់** (Dashboard ➜ API Keys ➜ secret key `sb_secret_…`) ៖ Function Palm ⛔ មិនប្រើ `SUPABASE_SERVICE_ROLE_KEY` ជំនួសទេ ·
+     preview branch ក៏ត្រូវដាក់ key របស់ branch ផង។ បើ `register` កំពុងប្រើ service-role ដោយសារគ្មាន `ZOE_SECRET_KEY` ➜ ការដាក់វាប្តូរ `register` ទៅប្រើ secret key ដែរ (សិទ្ធិដូចគ្នា)។
+   - ⛔ secret របស់ Supabase ប្រើរួមគ្រប់ Function ៖ `ZOE_ALLOWED_ORIGINS` មានស្រាប់សម្រាប់ `register` ➜ កុំសរសេរជាន់ · ត្រូវមាន `https://zoew.netlify.app`
+     (APK `https://localhost` Function ទទួលដោយខ្លួនឯង)។ `SUPABASE_URL` Supabase ដាក់ឲ្យស្រាប់។
+4. **Netlify** ➜ env `ZTO_PALM_STORE_SECRET` = តម្លៃក្នុង `palm-store.env` · `SUPABASE_URL` = `https://<project-ref>.supabase.co` **project ដូចជំហាន ៣**
+   (មានស្រាប់សម្រាប់ហាង Supabase · scope ត្រូវរាប់ទាំង **Functions** និង **Builds** ៖ Functions ៖ Netlify ហៅឃ្លាំង (ខ្វះ ➜ Palm 503 ក្រោយ redeploy) · Builds ៖ App អានពេល build · កុំកំណត់ `ZTO_PALM_STORE_URL` ទៅ project ផ្សេង) ➜ redeploy
+   **ពេលគ្មាននរណាកំពុង Sign** ៖ ពេល redeploy ផ្លាស់ instance ចាស់ (Netlify Blobs) និងថ្មី (Supabase) អាចរត់ព្រមគ្នាមួយភ្លែត ➜ ការសរសេរពី instance ចាស់មិនចូល Supabase ទេ។
+   ⛔ Netlify មិនត្រូវការ key Supabase ណាមួយទេ។
+   **ផ្ទៀងភ្លាមក្រោយ redeploy (A719 · A721)** ៖ ចាប់ពីពេលនេះ Palm លើ Netlify (Login · ស្កេន · Sign) អាន/សរសេរតែឃ្លាំងនៅ Singapore ➜ បើកពីរ URL ក្នុង browser ៖
+   Netlify `https://zoew.netlify.app/.netlify/functions/zto-order-detail?zoe-probe=1` · Singapore `https://<project-ref>.supabase.co/functions/v1/zto-order-detail?zoe-probe=1`
+   - ទាំងពីរ `"probed":true` (`copied` true ឬ false ក៏បាន ៖ false = Netlify នៅចម្លង Login ពី Netlify Blobs) ➜ ភ្ជាប់ឃ្លាំងបានទាំងពីរ ➜ **លុបថតបណ្តោះអាសន្ន** (`rm -r "$PALM_DIR"`) ➜ Login · ស្កេន ១ កញ្ចប់លើហាងពិត ➜ ជំហាន ៥។
+   - `"reason":"disabled"` ➜ Function នោះមិនទាន់ឃើញ `ZTO_PALM_STORE_SECRET` ➜ Netlify ៖ scope Functions ខ្វះ ឬមិនទាន់ redeploy (Netlify នៅប្រើ Netlify Blobs ដដែល · Palm ដំណើរការ) ➜ កែជំហាន ៤ · Singapore ៖ ជំហាន ៣ ➜ បើកម្តងទៀត។
+   - `"reason":"origin"` (Singapore) ➜ `ZOE_ALLOWED_ORIGINS` គ្មាន `https://zoew.netlify.app` ➜ ជំហាន ៣។
+   - `"probed":false` ផ្សេងទៀត ➜ Palm លើ Netlify ឆ្លើយ 503 រហូតកែរួច (មិន Sign ពីរដង · ទិន្នន័យចាស់នៅ Netlify Blobs) ➜ **កុំលុបថត** ៖
+     - `refused` ៖ hash ក្នុង SQL មិនស្មើ secret (ដាក់ hash ម្តងទៀតតាមពាក្យបញ្ជា hash ពី secret ដដែលក្នុងជំហាន ២) ឬ secret ឃ្លាំងក្នុង Netlify · Supabase មិនស្មើ `palm-store.env` ឬ `ZOE_SECRET_KEY` ខុស/ត្រូវដកចេញ (ជំហាន ៣)។
+     - `unconfigured` ៖ តម្លៃ `ZTO_PALM_STORE_SECRET` ខុសទម្រង់ (ឧ. បិទភ្ជាប់ទាំង `ZTO_PALM_STORE_SECRET=`) ឬ `SUPABASE_URL` ខ្វះ/ខុសក្នុង scope Functions (ជំហាន ៤) · Singapore ៖ ខ្វះ `ZOE_SECRET_KEY` (ជំហាន ៣)។
+     - `http` ៖ Function `zto-palm-store` គ្មាន `ZOE_SECRET_KEY` ឬមិនទាន់ deploy (ជំហាន ១ · ៣) ឬ Supabase យឺតមួយភ្លែត (បើកម្តងទៀតមុន · A722)។
+     - `timeout` · `network` ៖ រង់ចាំមួយភ្លែតហើយបើកម្តងទៀត · `shape` · `failed` ៖ ប្រាប់អ្នកកែកូដ។
+     ➜ កែ ➜ redeploy Netlify (បើប្តូរ env Netlify) ➜ បើកម្តងទៀត។ បាត់ `palm-store.env` ➜ ធ្វើជំហាន ២–៤ ម្តងទៀតជាមួយ secret **ថ្មី** (hash ថ្មី · Supabase · Netlify)។
+   - ⛔ កុំដក `ZTO_PALM_STORE_SECRET` ពី Netlify ជំនួសការកែ (ច្បាប់ «ត្រឡប់ក្រោយ» ខាងក្រោម)។
+   `.gitignore` ក៏មិនឲ្យ commit `palm-store.env` ដែរ។
+   ការហៅឃ្លាំងមួយៗពី Netlify (Ohio) ទៅ Singapore យឺតជាង Netlify Blobs ហើយ Sign មួយហៅឃ្លាំងប្រហែល ៦ ដង ➜ ចន្លោះជំហាន ៤ និង ៥ (និងក្រោយត្រឡប់ទៅ Netlify) Sign លើ Netlify អាចយឺតជាងមុន PR នេះ ហើយកញ្ចប់ខ្លះអាចចូល «មិនច្បាស់» ញឹកជាងមុន (បិទទ្វារ · មិនផ្ញើ 05 ពីរដង) ➜ ធ្វើជំហាន ៤ ពេលគ្មាននរណា Sign ហើយធ្វើជំហាន ៥ ភ្លាមក្រោយផ្ទៀងខាងលើ។
+   ⛔ **Deploy Preview · branch deploy** ប្រើ Netlify Blobs `zto-auth` តែមួយជាមួយ Production ៖ Preview ដែល build មុន PR នេះ (ឧ. PR ចាស់ដែលមិនទាន់ rebase) ឬគ្មាន `ZTO_PALM_STORE_SECRET` ក្នុង context **Deploy Previews / Functions** នៅអាន/សរសេរ Netlify Blobs ចាស់ ➜ ក្រោយជំហាននេះ កុំ Login · ស្កេន · Sign Palm លើ Preview ទាំងនោះ (កំណត់ត្រា Sign ចាស់ ➜ 05 អាចផ្ញើពីរដង · Login ZTO ម្តងទៀតអាចដក Login របស់ Production) ➜ rebase PR ចាស់លើ `main` ថ្មី ហើយដាក់ env ឃ្លាំងដូច Production ក្នុង context Deploy Previews មុនសាក Palm លើ Preview។
+   **APK Android** ៖ GitHub ➜ Settings ➜ Secrets and variables ➜ Actions ➜ **Variables** ➜ `SUPABASE_URL` = តម្លៃដូច Netlify (មិនមែន secret) ➜ APK Release បន្ទាប់ទៅ Singapore បាន។
+5. រង់ចាំពីរបីនាទីក្រោយ redeploy ហើយ **ZoeKeyGen** ➜ ហាង Supabase Admin ➜ កាត «⚡ ផ្លូវ ZTO Palm របស់ App» ➜ **⚡ ប្តូរទៅ Singapore**។
+   ZoeKeyGen ហៅ `?zoe-probe=1` ទាំងពីរកន្លែងមុន (probe ត្រូវឆ្លើយ `{v:1, probed:true, copied:true}` · Netlify នៅចម្លង ➜ ZoeKeyGen សាក ៣ លើកសរុប ឃ្លាត ~៤ វិ.)
+   ហើយ Supabase ពិនិត្យម្តងទៀតមុនប្តូរ ៖
+
+   | សារ | មូលហេតុ | ធ្វើ |
+   |---|---|---|
+   | ផ្ទៀងឃ្លាំង … `disabled` | Function នោះគ្មាន `ZTO_PALM_STORE_SECRET` (ច្រើនតែ Netlify មិនទាន់ redeploy ក្រោយដាក់ env) | ជំហាន ៣–៤ |
+   | ផ្ទៀងឃ្លាំង … `refused` / `unconfigured` / `មិនឆ្លើយ` | Function មួយគ្មាន/ខុស secret ឃ្លាំង · គ្មាន `ZOE_SECRET_KEY` · មិនទាន់ deploy | ជំហាន ២–៤ |
+   | ផ្ទៀងឃ្លាំង … Singapore (`origin`) | secret Supabase `ZOE_ALLOWED_ORIGINS` គ្មាន `https://zoew.netlify.app` ➜ App web នឹងត្រូវ CORS បដិសេធ | បន្ថែម origin ទៅតម្លៃដែលមានស្រាប់ (កុំលុប origin ផ្សេង) ➜ ចុចម្តងទៀត |
+   | Supabase មិនទាន់មាន secret ឃ្លាំង | ជំហាន ២ មិនទាន់ធ្វើ | ជំហាន ២ |
+   | Netlify / Singapore មិនទាន់ភ្ជាប់ឃ្លាំង | probe មិនទាន់ឃើញក្នុង ២ នាទីចុងក្រោយ ឬចាស់ជាង secret ឃ្លាំង · ZoeKeyGen ចូល Supabase project ផ្សេងពី `SUPABASE_URL` របស់ Netlify | ចុចម្តងទៀត · ពិនិត្យជំហាន ៣–៤ · ពិនិត្យថា ZoeKeyGen ចូល project ដូច `SUPABASE_URL` |
+   | Secret ZTO មិនដូចគ្នា | env Palm មួយខុសគ្នាសូម្បីតែមួយតួ (ដកឃ្លា · អក្សរធំតូច) ឬ `SUPABASE_URL` ផ្សេង project | ពិនិត្យជំហាន ៣–៤ |
+   | ផ្ទៀងឃ្លាំង … `copying` · Netlify មិនទាន់ចម្លង Login | Netlify នៅចម្លង Login ពី Netlify Blobs (៤ វិ. ម្តង · ហាងធំត្រូវច្រើនដង) · កំណត់ត្រា Sign ក្នុង ២ នាទីចុងក្រោយរង់ចាំ | រង់ចាំ ២ នាទី ហើយចុចម្តងទៀត រហូតបាន · នៅ `copying` លើស ១០ នាទី ➜ ប្រាប់អ្នកកែកូដ (ហាងមានកំណត់ត្រា Sign ច្រើនពេក ៖ ការរាយ key ក្នុង ៤ វិ. មិនគ្រប់ · ឬ key ចាស់ក្នុង Netlify Blobs ខុសទម្រង់ដែល Supabase ទទួល) · App នៅ Netlify ដដែល |
+   | ផ្ទៀងឃ្លាំង … `http` · `timeout` · `network` · `shape` | `http` ៖ Function `zto-palm-store` គ្មាន `ZOE_SECRET_KEY` ឬមិនទាន់ deploy · `timeout` · `network` ៖ ការតភ្ជាប់ · `shape` ៖ ចម្លើយខុសទម្រង់ | `http` ៖ ចុចម្តងទៀតមួយដង ➜ នៅដដែល ➜ ជំហាន ១ · ៣ · `timeout` · `network` ៖ ចុចម្តងទៀត · `shape` ៖ ប្រាប់អ្នកកែកូដ |
+   | ផ្លូវប្រែរួចហើយ | Admin ផ្សេងទើបប្តូរ | មើលផ្លូវថ្មី ហើយសម្រេចម្តងទៀត |
+
+**ត្រឡប់ក្រោយ** ៖ ZoeKeyGen ➜ **↩️ ត្រឡប់ទៅ Netlify** (App ប្តូរក្នុង ~២ នាទី · មិនបាច់ Login · pin នៅដដែល)។
+ZoeKeyGen ហៅ `?zoe-probe=1` លើ Netlify មុន ហើយ Supabase ប្តូរតែពេលមានឃ្លាំង · probe Netlify ក្នុង ២ នាទីចុងក្រោយ · env Palm របស់ Netlify ស្មើ pin
+(ខុស ➜ «Secret ZTO … មិនដូចគ្នា» ៖ App លើ Singapore និង Netlify នឹងបិទ Login/កំណត់ត្រា Sign ដោយ secret ខុសគ្នា ➜ ដាក់ env Netlify ឲ្យដូច Singapore វិញ) ៖
+Netlify មិនឆ្លើយ ឬមិនភ្ជាប់ឃ្លាំង (គ្មាន `ZTO_PALM_STORE_SECRET` · deploy ចាស់) ➜ «Netlify មិនទាន់ភ្ជាប់ឃ្លាំង» ហើយ App នៅ Singapore ដដែល
+(ព្រោះ Netlify បែបនោះនឹងប្រើ Netlify Blobs ចាស់ ➜ កំណត់ត្រា Sign ចាស់ ➜ 05 អាចផ្ញើពីរដង)។ ពិនិត្យជំហាន ៤ ហើយចុចម្តងទៀត។
+⛔ កុំ rollback Netlify (Deploys ➜ Publish deploy ចាស់) ទៅ deploy **មុន PR នេះ** ទោះផ្លូវជា Singapore ក៏ដោយ ៖ App web ក្នុង deploy នោះហៅ Netlify ជានិច្ច ហើយ Function របស់វាអាន/សរសេរ Netlify Blobs ចាស់ ➜ មិនឃើញកំណត់ត្រា Sign ក្នុង Supabase ➜ 05 អាចផ្ញើពីរដង · Login ZTO ចាស់អាចដក Login បច្ចុប្បន្ន។
+⛔ ដូចគ្នា ៖ កុំ **Revert** PR នេះលើ GitHub (ឬសុំ Claude «revert PR 478») ហើយកុំ merge PR ក្រោយៗដែលដក `blobsForNetlify` ឬការបញ្ជូនឃ្លាំងចេញពី `zto-order-detail.mjs` · `zto-restore-proof.mjs` ទោះផ្លូវណាក៏ដោយ ៖ deploy ថ្មីនោះជាកូដមុន PR នេះ (Netlify Blobs ចាស់ ➜ 05 អាចផ្ញើពីរដង) ហើយ migration · Function · ផ្លូវក្នុង Supabase នៅដដែល។ ការត្រឡប់ក្រោយតែមួយគត់ ៖ ZoeKeyGen ↩️។
+⛔ កុំ rollback Netlify ទៅ deploy ក្រោយ PR នេះ តែមុនជំហាន ៤ ពេល App ប្រើ Netlify ឬកំពុងត្រឡប់ ៖ deploy នោះមិនស្គាល់ឃ្លាំង ➜ Sign ពីឃ្លាំងចាស់។
+⛔ កុំដក `ZTO_PALM_STORE_SECRET` ពី Netlify ដើម្បីត្រឡប់ ៖ Netlify នឹងត្រឡប់ទៅ Netlify Blobs ចាស់ (session · កំណត់ត្រា Sign ចាស់)។
+ក្រោយត្រឡប់ ➜ Singapore ប្រើឃ្លាំងបានតែ ៥ នាទី (App ដែលនៅ Singapore បញ្ចប់ការងារ) ➜ ក្រោយនោះ `config-differs`។
+ប្តូរ env Palm ណាមួយ (រួមទាំង `ZTO_PROXY_KEYS` ពេលបន្ថែមហាង ឬដកសោលេច · `ZTO_PALM_SESSION_SECRET` · `FIREBASE_PROJECT_IDS` ពេលបន្ថែមហាង Firebase ថ្មី · `ZTO_LIST_*` · `ZTO_FIELD_*` ៖ បញ្ជីពេញក្នុង `PROBE_NAMES`) ឬ secret ឃ្លាំង ➜ ពេលផ្លូវ = Singapore ➜ ត្រឡប់ទៅ Netlify **មុន** ហើយរង់ចាំ ៥ នាទី ➜ ប្តូរទាំងពីរកន្លែង · redeploy Netlify ➜ ⚡ ប្តូរមក Singapore វិញ (ចាក់ pin ថ្មី)។
+⛔ ប្តូររួចពេលនៅ Singapore (Netlify «Secret ZTO … មិនដូចគ្នា» · ↩️ បដិសេធ · ឬ Palm 503 គ្រប់ហាងក្រោយប្តូរ Supabase ផង) ➜ ZoeKeyGen ជួសជុលមិនបាន (⚡ បិទពេលផ្លូវ Singapore) ➜ Supabase ➜ **SQL Editor** ៖
+   ```sql
+   update private.zto_palm_route set route = 'netlify', changed_at = now() - interval '5 minutes', changed_by = null where id and route = 'edge';
+   select route, changed_at from private.zto_palm_route;
+   ```
+   ត្រូវឃើញ `netlify` ➜ Netlify ប្រើឃ្លាំងបានភ្លាមជាមួយ env បច្ចុប្បន្នរបស់វា · Singapore បដិសេធភ្លាម (App ប្តូរក្នុង ~២ នាទី · ចន្លោះនោះ Palm លើ Singapore ឆ្លើយ 503 ហើយសាកម្តងទៀត · មិនផ្ញើ 05 ពីរដង) ➜ ដាក់ env ដូចគ្នាទាំង Netlify (redeploy) និង Supabase (env ដែលត្រូវដក ➜ `secrets unset`) ➜ ⚡ ប្តូរមក Singapore វិញ (ចាក់ pin ថ្មី)។ ⛔ SQL នេះសម្រាប់តែករណីនេះ ៖ ករណីធម្មតាប្រើ ↩️ ក្នុង ZoeKeyGen។
+⛔ សោហាងលេច ពេលផ្លូវ = Singapore ៖ ↩️ ត្រឡប់ទៅ Netlify ភ្លាម ➜ ដកសោពីទាំង Netlify និង Supabase ភ្លាម (មិនបាច់រង់ចាំ ៥ នាទី ៖ ដកសោមួយមិនប៉ះហាងផ្សេង) ➜ redeploy Netlify ➜ ក្រោយ ៥ នាទីពី ↩️ Singapore បដិសេធគ្រប់សំណើ (ចង់ឲ្យបដិសេធភ្លាម ➜ រត់ SQL ខាងលើ) ➜ ⚡ វិញ · កុំដកតែ Netlify ដោយមិន ↩️ (Singapore នៅទទួលសោនោះ)។
+⛔ PR ក្រោយៗដែលប្តូរ `PROBE_NAMES` · tag fingerprint ឬរបៀប hash ឬបន្ថែម env ដែល Palm អាន ➜ fingerprint ទាំងពីរខាងប្រែពេល deploy ➜ បើផ្លូវ = Singapore ពេល merge ➜ Palm 503 គ្រប់ហាង ➜ ↩️ មុន merge · ⚡ ក្រោយ deploy (តេស្ត `zto-palm-store.test.ts` ចាក់បញ្ជីនេះ · tag · និងតម្លៃ fingerprint គំរូ)។
 
 ## ព្រំដែននៃការភ្ជាប់
 

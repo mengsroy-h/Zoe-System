@@ -42,6 +42,7 @@ const LOCAL_CLOCK_OK = {
         registerServiceWorker: 'throttle `reg.update()` ១៥ នាទី — cosmetic/local ហើយវាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ update ភ្លាម)',
         elapsedSince: 'ជាមូលដ្ឋាននៃពិដានល្បឿនទាំងអស់ — អានក្លាក់ឆៅ **ដើម្បីធ្វើឲ្យវាមានសុវត្ថិភាព** (ថយក្រោយ ➜ Infinity); ចាក់សោដោយ `monotonic-gate-test.js`',
         getServerNow: 'និយមន័យរបស់នាឡិកា server ខ្លួនឯង',
+        ztoPalmRouteStamp: 'ត្រាពេល cache ផ្លូវ ZTO Palm (Singapore ⇄ Netlify) ក្នុង localStorage និងពេលអានផ្លូវបរាជ័យចុងក្រោយ ៖ វាស់តែតាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ អានផ្លូវម្តងទៀត · ត្រានៅអនាគតមិនទុកចិត្ត) · មិនមែនម៉ោង Sign · retention ឬលុយ ហើយផ្លូវពិតជារបស់ Server',
         serverClockIsTrustworthy: 'ផ្ទៀង wall clock ជាមួយ monotonic ដើម្បីសម្គាល់ភាពមិនប្រាកដ និងស្នើ sample ថ្មី; មិនសម្រេចអាយុកញ្ចប់ដោយ wall clock។',
         noteServerClockSuspensionBase: 'អានមូលដ្ឋានរយៈពេលដេករបស់ APK ពេល wall clock និង monotonic នៅត្រូវគ្នា ដើម្បីសម្គាល់ភាពមិនប្រាកដ; មិនសម្រេចអាយុកញ្ចប់ វគ្គ ឬលុយដោយ wall clock។',
         bridgeServerClockSuspension: 'ផ្ទៀង sample ដែលផ្សារដោយរយៈពេលដេកជាមួយ wall clock និង monotonic ម្តងទៀត; មិនត្រូវ ➜ invalidateServerClock ដដែល។ មិនសម្រេចអាយុកញ្ចប់ វគ្គ ឬលុយដោយ wall clock។',

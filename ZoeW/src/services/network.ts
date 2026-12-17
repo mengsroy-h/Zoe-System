@@ -233,7 +233,7 @@ export function fetchWithTimeout(url, options, ms, timeoutMsg, readBody?): Promi
         }, ms);
         let pending;
         try {
-            const request = nativeFunctionRequest(url, opts);
+            const request = nativeFunctionRequest(url, opts, fetchWithTimeout);
             pending = fetch(request.url, request.options);
         } catch (err) {
             settled = true;

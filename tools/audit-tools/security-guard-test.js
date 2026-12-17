@@ -234,13 +234,30 @@ console.log('\n== ខ. App ដែល ship (bundle client) ==');
     const vite = TEXT.get('ZoeW/vite.config.mts') || '';
     ok(/sourcemap:\s*false/.test(vite), 'vite.config ៖ `sourcemap: false` (bundle ផលិតកម្មគ្មាន .map)');
     ok(!/envPrefix\s*:/.test(vite) && !/loadEnv\s*\(/.test(vite), 'vite.config ៖ គ្មាន `envPrefix`/`loadEnv` (env ផ្សេងក្រៅ VITE_* មិនចូល bundle)');
-    const DEFINE_ALLOW = ['__APP_VERSION__', '__CACHE_VERSION__', '__FCM_CONFIGURED__', '__CORE_SHELL__', '__OPTIONAL_SHELL__', '__BACKEND_SHELL__'];
+    const DEFINE_ALLOW = ['__APP_VERSION__', '__CACHE_VERSION__', '__FCM_CONFIGURED__', '__CORE_SHELL__', '__OPTIONAL_SHELL__', '__BACKEND_SHELL__', '__ZTO_PALM_EDGE_ORIGIN__'];
     const defineKeys = [];
     const dre = /define:\s*\{([\s\S]*?)\}/g;
     let dm;
     while ((dm = dre.exec(vite)) !== null) { const kre = /(__[A-Z_]+__)\s*:/g; let km; while ((km = kre.exec(dm[1])) !== null) defineKeys.push(km[1]); }
     ok(defineKeys.length >= 3 && defineKeys.every((k) => DEFINE_ALLOW.indexOf(k) !== -1) && !/define:\s*\{[\s\S]*?process\.env\.(?!VITE_EXPOSE_GLOBALS)/.test(vite),
         'vite.config ៖ `define` តែក្នុងបញ្ជី ហើយមិនបញ្ចូល process.env ទៅក្នុង bundle', defineKeys.join(' · '));
+    // A712 ៖ origin ZTO Palm Singapore ពី env SUPABASE_URL ពេល build ➜ bundle ទទួលតែ origin https ដែលផ្ទៀងរួច (មិនមែន process.env ទាំងមូល · មិនមែន env ផ្សេង)
+    const edgeOriginSrc = TEXT.get('ZoeW/src/platform/zto-palm-edge-origin.ts') || '';
+    const edgeDefines = vite.match(/__ZTO_PALM_EDGE_ORIGIN__\s*:[^\n]*/g) || [];
+    const edgeBuildFn = (vite.match(/\nexport function ztoPalmEdgeOriginForBuild\(env: Record<string, string \| undefined>\): string \{\n[\s\S]*?\n\}\n/) || [''])[0];
+    const edgeEnvNames = [...edgeBuildFn.matchAll(/\benv\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]);
+    ok(edgeDefines.length === 1 && edgeDefines[0].trim() === '__ZTO_PALM_EDGE_ORIGIN__: JSON.stringify(ztoPalmEdgeOriginForBuild(process.env))'
+        && edgeEnvNames.length >= 2 && edgeEnvNames.every((n) => n === 'SUPABASE_URL' || n === 'NETLIFY')
+        && /return EDGE_ORIGIN_RE\.test\(value\) \? value : '';/.test(edgeOriginSrc) && /const origin = ztoPalmEdgeOriginFromEnv\(env\.SUPABASE_URL\);/.test(edgeBuildFn)
+        && /return origin;\n\}/.test(edgeBuildFn) && !/process\.env|\benv\./.test(edgeOriginSrc) && !/ForBuild/.test(edgeOriginSrc),
+        'vite.config ៖ `__ZTO_PALM_EDGE_ORIGIN__` = origin https ដែលផ្ទៀងពី SUPABASE_URL តែមួយ (`ztoPalmEdgeOriginForBuild` ក្នុង vite.config អានតែ SUPABASE_URL · NETLIFY · zto-palm-edge-origin.ts មិនអាន env)', edgeDefines.join(' · ') + ' | ' + edgeEnvNames.join(','));
+    // A724 ៖ APK build ព្រមាន SUPABASE_URL ខ្វះ ឬខុសទម្រង់ ដោយ regex ដូច EDGE_ORIGIN_RE របស់ App (មិនដូច ➜ APK នៅ Netlify ជានិច្ចដោយស្ងាត់)
+    const androidWf = TEXT.get('.github/workflows/android-release.yml') || '';
+    const appEdgeRe = ((edgeOriginSrc.match(/const EDGE_ORIGIN_RE = \/(.+)\/;/) || [])[1] || '').replace(/\\\//g, '/').replace(/\(\?:/g, '(').replace(/\$$/, '/*$');
+    const wfEdgeRe = (androidWf.match(/elif ! \[\[ "\$\(printf '%s' "\$SUPABASE_URL" \| sed -e 's\/\^\[\[:space:\]\]\*\/\/' -e 's\/\[\[:space:\]\]\*\$\/\/' \| tr 'A-Z' 'a-z'\)" =~ (\S+) \]\]; then echo "::warning::GitHub Variable SUPABASE_URL /) || [])[1] || '';
+    ok(appEdgeRe.length > 20 && wfEdgeRe === appEdgeRe && /if \[ -z "\$SUPABASE_URL" \]; then echo "::warning::GitHub Variable SUPABASE_URL/.test(androidWf)
+        && /SUPABASE_URL: \$\{\{ vars\.SUPABASE_URL \}\}/.test(androidWf),
+        'android-release ៖ ព្រមានពេល GitHub Variable SUPABASE_URL ខ្វះ ឬមិនដូច EDGE_ORIGIN_RE របស់ App', wfEdgeRe + ' | ' + appEdgeRe);
 }
 
 // ── គ. ទិន្នន័យអតិថិជន (PII) ──────────────────────────────────────────────────────
@@ -396,7 +413,9 @@ function cspProblems(app, toml, usedHosts) {
 
 // ⛔ CORS របស់ Function (Netlify · Supabase Edge) ៖ `Access-Control-Allow-Origin: *` តែក្នុងបញ្ជីដែលមានហេតុផល · `Allow-Credentials` ហាម
 const CORS_STAR_ALLOW = {
-    'ZoeW/netlify/lib/push-core.mjs': 'Push ៖ ផ្ទៀងផ្ទាត់ដោយ Activation Key / session token ក្នុង body (គ្មាន Cookie) ➜ origin ផ្សេងគ្មាន credential ដែល browser ភ្ជាប់ឲ្យដោយស្វ័យប្រវត្តិ'
+    'ZoeW/netlify/lib/push-core.mjs': 'Push ៖ ផ្ទៀងផ្ទាត់ដោយ Activation Key / session token ក្នុង body (គ្មាន Cookie) ➜ origin ផ្សេងគ្មាន credential ដែល browser ភ្ជាប់ឲ្យដោយស្វ័យប្រវត្តិ',
+    'ZoeW/netlify/functions/_shared/zto-palm-store.cjs': 'probeHeaders() តែ GET ?zoe-probe=1 (ZoeKeyGen) និង GET ?zoe-route=1 (App អានផ្លូវ) ពី origin ផ្សេង · ចម្លើយគ្មាន secret ឬ fingerprint (តែ side · probed · copied · reason · route · origin ជា URL Supabase សាធារណៈ) · គ្មាន Cookie ឬ credential',
+    'supabase/functions/zto-order-detail/zto-palm-edge.js': 'bundle ពី _shared/zto-palm-store.cjs (probeHeaders ដដែល · តេស្ត zto:edge --check ស្មើកូដ Netlify) ៖ តែ ?zoe-probe=1 និង ?zoe-route=1 · គ្មាន secret · គ្មាន credential'
 };
 function corsProblems(name, text) {
     const p = [];
@@ -405,7 +424,7 @@ function corsProblems(name, text) {
     return p;
 }
 {
-    const fnFiles = [...TEXT.keys()].filter((n) => /^ZoeW\/netlify\/(functions|lib)\/.+\.(?:c?js|mjs)$/.test(n) || /^supabase\/functions\/.+\.ts$/.test(n));
+    const fnFiles = [...TEXT.keys()].filter((n) => /^ZoeW\/netlify\/(functions|lib)\/.+\.(?:c?js|mjs)$/.test(n) || /^supabase\/functions\/.+\.(?:ts|js)$/.test(n));
     ok(fnFiles.length >= 5, 'ជាន់អប្បបរមា ៖ ឯកសារ Function (Netlify · Supabase Edge) ≥ ៥', fnFiles.length);
     ok(['ZoeW/netlify/functions/zto-order-detail.mjs', 'ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs']
         .every((name) => fnFiles.includes(name)), 'ស្កេន CORS ៖ modern entry និង core ក្នុង _shared ត្រូវបានរាប់');
@@ -544,7 +563,7 @@ function publicRules(rules) {
 
 // ── ឆ. Supabase ───────────────────────────────────────────────────────────────────
 console.log('\n== ឆ. Supabase (Edge Functions · migration) ==');
-const VERIFY_JWT_OFF_ALLOW = { register: 'ចុះឈ្មោះដោយលេខកូដអញ្ជើញ ១០០ bit (មិនទាន់មាន session)', 'reset-password': 'កំណត់ពាក្យសម្ងាត់ថ្មីដោយលេខកូដ ១០០ bit (មិនទាន់មាន session)' };
+const VERIFY_JWT_OFF_ALLOW = { register: 'ចុះឈ្មោះដោយលេខកូដអញ្ជើញ ១០០ bit (មិនទាន់មាន session)', 'reset-password': 'កំណត់ពាក្យសម្ងាត់ថ្មីដោយលេខកូដ ១០០ bit (មិនទាន់មាន session)', 'zto-order-detail': 'ZTO Palm ផ្ទៀងដោយ X-Zoe-Proxy-Key និង Id Token ក្នុង function ដូច Netlify (App Firebase គ្មាន session Supabase)', 'zto-palm-store': 'ផ្លូវបញ្ជូន server ទៅ server ពី Netlify ទៅ RPC ឃ្លាំង Palm ៖ SQL ផ្ទៀងពាក្យសម្ងាត់ឃ្លាំង (hash) គ្រប់ការហៅ · RPC តាមបញ្ជីជាក់លាក់ · គ្មាន CORS' };
 {
     const config = TEXT.get('supabase/config.toml') || '';
     ok(config.length > 0, 'ជាន់អប្បបរមា ៖ អាន supabase/config.toml បាន');

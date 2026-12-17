@@ -475,13 +475,18 @@ async function main() {
         const isDailyDelta = row => row.schema === 'private' && deltaRelations.has(row.name);
         const isRegistration = row => row.schema === 'private' && registrationRelations.has(row.name);
         const isPerfIndex = row => row.schema === 'public' && perfIndexes.has(row.name) && row.kind === 'i';
+        const palmRelations = new Set(['zto_palm_blobs', 'zto_palm_blobs_pkey', 'zto_palm_probe', 'zto_palm_probe_pkey', 'zto_palm_route', 'zto_palm_route_pkey',
+            'zto_palm_store_secret', 'zto_palm_store_secret_pkey']);
+        const isPalmStore = row => row.schema === 'private' && palmRelations.has(row.name);
         const reviewedAuditCatalog = projectReviewedBusinessAudit(projectReviewedAttestation(afterCatalog, 'forced_rls', true), 'forced_rls', true);
-        const withoutReviewedAdditions = { ...reviewedAuditCatalog, relations: reviewedAuditCatalog.relations.filter(row => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row)) };
+        const withoutReviewedAdditions = { ...reviewedAuditCatalog, relations: reviewedAuditCatalog.relations.filter(row => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row) && !isPalmStore(row)) };
         check('no new reset persistence tables or lifetime quota namespace', beforeCatalog !== null
             && isDeepStrictEqual(withoutReviewedAdditions, beforeCatalog)
             && isDeepStrictEqual(afterCatalog.relations.filter(isDailyDelta).map(row => row.name), [...deltaRelations])
             && isDeepStrictEqual(afterCatalog.relations.filter(isPerfIndex).map(row => row.name).sort(), [...perfIndexes].sort())
             && isDeepStrictEqual(afterCatalog.relations.filter(isRegistration).map(row => row.schema + '.' + row.name + ':' + row.kind).sort(), ['private.registration_protocol:r', 'private.registration_protocol_pkey:i'])
+            && isDeepStrictEqual(afterCatalog.relations.filter(isPalmStore).map(row => row.name).sort(), [...palmRelations].sort())
+            && afterCatalog.relations.filter(isPalmStore).every(row => row.kind !== 'r' || (row.rls === true && !/anon|authenticated|service_role/.test(row.acl || '')))
             && catalogEvidence.existingResetTables.includes('public.member_reset_codes'), catalogEvidence);
         // F09 native-day composition regression begin.
         {

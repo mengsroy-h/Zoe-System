@@ -348,6 +348,22 @@ EXPECTED.forEach((rel) => {
         /microphone=\(\)/.test(pp) && pp.indexOf(geo ? 'geolocation=(self)' : 'geolocation=()') !== -1 && /payment=\(\)/.test(pp)
         && pp.indexOf(camera ? 'camera=(self)' : 'camera=()') !== -1, pp);
 });
+EXPECTED.forEach((rel) => {
+    const src = read(rel);
+    const app = rel.split('/')[0];
+    const omitKeys = (src.match(/^\s*SECRETS_SCAN_OMIT_KEYS\s*=\s*"([^"]*)"/m) || [])[1];
+    ok(app + ' ៖ ⛔ មិនបិទការស្កេន secret របស់ Netlify (`SECRETS_SCAN_ENABLED` · `SECRETS_SCAN_OMIT_PATHS` · `SECRETS_SCAN_SMART_DETECTION_ENABLED`)',
+        !/SECRETS_SCAN_ENABLED|SECRETS_SCAN_OMIT_PATHS|SECRETS_SCAN_SMART_DETECTION/.test(src), rel);
+    ok(app + ' ៖ ⛔ `SECRETS_SCAN_OMIT_KEYS` លើកលែងតែ `SUPABASE_URL` (URL សាធារណៈ · មិនមែន secret)',
+        omitKeys === undefined || omitKeys === 'SUPABASE_URL', omitKeys);
+    const routeFile = [app + '/src/platform/zto-palm-route.ts', app + '/app.js'].find((f) => fs.existsSync(path.join(ROOT, f))) || app + '/src/platform/zto-palm-route.ts';
+    const edge = fs.existsSync(path.join(ROOT, routeFile)) && /ZTO_PALM_EDGE_ORIGIN = ztoPalmEdgeOriginFromEnv\(typeof __ZTO_PALM_EDGE_ORIGIN__ === 'string' \? __ZTO_PALM_EDGE_ORIGIN__ : ''\)/.test(read(routeFile));
+    if (app === 'ZoeW') ok('ZoeW ៖ ជាន់អប្បបរមា ៖ រក origin ZTO Palm ពី env ឃើញក្នុង `' + routeFile + '`', edge, routeFile);
+    if (edge) {
+        ok(app + ' ៖ bundle មាន origin ZTO Palm ពី env `SUPABASE_URL` (A712) ➜ Netlify ស្កេនឃើញតម្លៃ ហើយ build ធ្លាក់ ➜ ត្រូវ `SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL"` ក្នុង `[build.environment]`',
+            omitKeys === 'SUPABASE_URL' && /\[build\.environment\][^\[]*SECRETS_SCAN_OMIT_KEYS/.test(src), omitKeys);
+    }
+});
 ok('⛔ ជាន់អប្បបរមា ៖ រក header `/*` ឃើញក្នុង App ទាំង ' + EXPECTED.length, headerApps === EXPECTED.length, headerApps);
 
 console.log('');

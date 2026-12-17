@@ -1,4 +1,4 @@
-const APP_VERSION = '2.25.0';
+const APP_VERSION = '2.25.1';
 
 const appLocalStore = (function () { try { return window.localStorage; } catch (e) { return null; } })();
 const appSessionStore = (function () { try { return window.sessionStorage; } catch (e) { return null; } })();
@@ -47,6 +47,7 @@ const ACTION_ALLOWLIST = [
     "sbCreateTenant",
     "sbInviteAddZto",
     "sbIssueResetCode",
+    "sbSetPalmRoute",
     "sendNotice",
     "switchKgTab",
     "toggleBiometricUnlock",
@@ -4718,8 +4719,27 @@ const SB_ADMIN_ERROR_TEXT = {
     'restore-mode-invalid': 'សូមជ្រើសរបៀបស្តារ (ZTO Palm · ZTO Cookie · Sheet / គ្មាន ZTO)!',
     'restore-scope-invalid': 'Supabase URL ដែល ZoeKeyGen ប្រើ មិនត្រឹមត្រូវសម្រាប់ការកំណត់ស្តារ — សូមចាកចេញ ហើយចូល Supabase ម្តងទៀតជាមួយ https://<project>.supabase.co!',
     'policy-changed': 'ការកំណត់ស្តាររបស់ហាងនេះត្រូវបានកែពីឧបករណ៍ផ្សេង — បញ្ជីត្រូវបានធ្វើបច្ចុប្បន្នភាព សូមពិនិត្យ ហើយកែម្តងទៀត!',
-    'forbidden': 'គណនីនេះមិនមែន Admin របស់ Supabase ទេ (តារាង platform_admins)!'
+    'forbidden': 'គណនីនេះមិនមែន Admin របស់ Supabase ទេ (តារាង platform_admins)!',
+    'zto-palm-route:store-missing': 'Supabase មិនទាន់មាន secret ឃ្លាំង ZTO Palm ទេ — សូមកំណត់ private.set_zto_palm_store_secret_hash() សិន!',
+    'zto-palm-route:changed': 'ផ្លូវ ZTO Palm ត្រូវបានប្តូរពីឧបករណ៍ផ្សេង — បានធ្វើបច្ចុប្បន្នភាព សូមពិនិត្យ ហើយសម្រេចម្តងទៀត!',
+    'zto-palm-route:netlify-not-ready': 'Netlify មិនទាន់ភ្ជាប់ឃ្លាំង ZTO Palm រួមទេ (ZTO_PALM_STORE_SECRET ឬ deploy ថ្មី) — ផ្លូវ ZTO Palm មិនប្តូរ!',
+    'zto-palm-route:edge-not-ready': 'Function នៅ Singapore មិនទាន់ deploy ឬមិនទាន់មាន secret ឃ្លាំងទេ — App នៅ Netlify ដដែល!',
+    'zto-palm-route:secrets-differ': 'Secret ZTO របស់ Netlify និង Singapore មិនដូចគ្នាទាំងស្រុងទេ — សូមដាក់ឲ្យដូចគ្នាសិន · ផ្លូវ ZTO Palm មិនប្តូរ!',
+    'zto-palm-route:netlify-not-copied': 'Netlify មិនទាន់ចម្លង Login ZTO ពី Netlify Blobs ទៅឃ្លាំងរួមរួចទេ — សូមរង់ចាំ ២ នាទី ហើយសាកម្តងទៀត · App នៅ Netlify ដដែល!'
 };
+const SB_PALM_NETLIFY_PROBE = 'https://zoew.netlify.app/.netlify/functions/zto-order-detail?zoe-probe=1';
+const SB_PALM_EDGE_PROBE_PATH = '/functions/v1/zto-order-detail?zoe-probe=1';
+
+function sbPalmProbeUrls(session) {
+    return [SB_PALM_NETLIFY_PROBE, session.url + SB_PALM_EDGE_PROBE_PATH];
+}
+const SB_PALM_ROUTE_NAMES = { edge: 'Singapore (Supabase Edge)', netlify: 'Netlify (អាមេរិក)' };
+const SB_PALM_PROBE_TIMEOUT_MS = 20000;
+const SB_PALM_COPY_TRIES = 3;
+const SB_PALM_COPY_GAP_MS = 4000;
+let sbPalmRouteState = null;
+let sbPalmRouteRead = false;
+let sbPalmRouteSets = 0;
 const SB_ADMIN_IDLE_MS = 15 * 60 * 1000;
 let sbAdminSession = null;
 let sbAdminLastUseAt = 0;
@@ -4823,10 +4843,11 @@ function sbAdminErrorText(result) {
 }
 
 function setSbAdminBusy(busy) {
-    ['sbAdminLoginBtn', 'sbCreateTenantBtn', 'sbIssueResetBtn'].forEach((id) => {
+    ['sbAdminLoginBtn', 'sbCreateTenantBtn', 'sbIssueResetBtn', 'sbAdminRefreshBtn'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.disabled = !!busy;
     });
+    renderSbPalmRoute(!!busy);
     document.querySelectorAll('#sbTenantListBody button').forEach((el) => { el.disabled = !!busy; });
 }
 
@@ -4937,6 +4958,9 @@ function sbAdminReset(expired) {
     sbPolicyRpcMissing = false;
     sbLastInvite = null;
     sbLastResetCode = '';
+    sbPalmRouteState = null;
+    sbPalmRouteRead = false;
+    renderSbPalmRoute(false);
     renderSbLookupTargets();
     const lookupTarget = document.getElementById('setupLookupTenantSelect');
     if (lookupTarget) lookupTarget.value = '';
@@ -4950,7 +4974,7 @@ function sbAdminReset(expired) {
     if (body) body.innerHTML = '';
     const legend = document.getElementById('sbLiveLegend');
     if (legend) legend.textContent = '';
-    ['sbInviteResultLabel', 'sbInviteCodeText', 'sbInviteLinkText', 'sbInviteZtoCodeText', 'sbResetCodeText'].forEach((id) => {
+    ['sbInviteResultLabel', 'sbInviteCodeText', 'sbInviteLinkText', 'sbInviteZtoCodeText', 'sbResetCodeText', 'sbPalmRouteText'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.textContent = '';
     });
@@ -5004,6 +5028,7 @@ async function sbAdminRefresh() {
     const session = sbAdminSession;
     if (!session || !sbAdminIsCurrent(session)) return;
     const refreshOwner = {};
+    const palmSets = sbPalmRouteSets;
     sbAdminRefreshOwner = refreshOwner;
     sbActivityOwner = refreshOwner;
     const body = document.getElementById('sbTenantListBody');
@@ -5013,13 +5038,15 @@ async function sbAdminRefresh() {
     let devices = null;
     let policies = null;
     let clock = null;
+    let palmRoute = null;
     try {
-        [tenants, members, devices, policies, clock] = await Promise.all([
+        [tenants, members, devices, policies, clock, palmRoute] = await Promise.all([
             sbAdminList(session, '/rest/v1/tenants?select=id,name,branch_code,expires_at,revoked&order=created_at.desc,id.asc'),
             sbAdminList(session, '/rest/v1/tenant_members?select=user_id,tenant_id,username,role&order=created_at.asc,user_id.asc'),
             sbAdminList(session, SB_DEVICES_PATH).catch(() => null),
             sbAdminRequest(session, '/rest/v1/rpc/admin_restore_policies', 'POST', {}).catch(() => null),
-            sbAdminRequest(session, '/rest/v1/rpc/zoe_now', 'POST', {}).catch(() => null)
+            sbAdminRequest(session, '/rest/v1/rpc/zoe_now', 'POST', {}).catch(() => null),
+            sbAdminRequest(session, '/rest/v1/rpc/admin_zto_palm_route', 'POST', {}).catch(() => null)
         ]);
     } catch (e) {
         tenants = null;
@@ -5040,7 +5067,123 @@ async function sbAdminRefresh() {
     sbTenantCache = tenantRows || [];
     sbMemberCache = memberRows || [];
     if (sbDeviceReadFailed) sbDeviceCache = [];
+    if (palmSets === sbPalmRouteSets) sbApplyPalmRoute(palmRoute);
     renderSbTenantList();
+}
+
+function sbPalmRouteValid(body) {
+    return !!body && typeof body === 'object' && !Array.isArray(body) && body.v === 1
+        && (body.route === 'edge' || body.route === 'netlify') && typeof body.storeReady === 'boolean';
+}
+
+function sbApplyPalmRoute(result) {
+    sbPalmRouteRead = true;
+    sbPalmRouteState = result && result.ok && sbPalmRouteValid(result.body) ? result.body : (result && result.body && result.body.code === 'PGRST202' ? { missing: true } : null);
+    renderSbPalmRoute(sbAdminBusy);
+}
+
+function sbPalmMark(okay) {
+    return okay ? '✅' : '❌';
+}
+
+function renderSbPalmRoute(busy) {
+    const text = document.getElementById('sbPalmRouteText');
+    const edgeBtn = document.getElementById('sbPalmRouteEdgeBtn');
+    const netlifyBtn = document.getElementById('sbPalmRouteNetlifyBtn');
+    const session = sbAdminSession;
+    const state = sbPalmRouteState;
+    const usable = !!session && sbPalmRouteValid(state);
+    let line = '';
+    if (!session) line = '';
+    else if (!sbPalmRouteRead) line = 'កំពុងផ្ទុក...';
+    else if (state && state.missing) line = SB_ADMIN_MISSING_RPC_TEXT;
+    else if (!usable) line = 'អានផ្លូវ ZTO Palm មិនបាន — សូមចុច 🔄 Refresh!';
+    else {
+        line = 'ឥឡូវ ៖ ' + SB_PALM_ROUTE_NAMES[state.route]
+            + (state.changedAt ? ' · ' + new Date(state.changedAt).toLocaleString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) : '')
+            + '\nឃ្លាំងរួម ' + sbPalmMark(state.storeReady) + ' · Netlify ' + sbPalmMark(state.netlifyCurrent === true)
+            + ' · Singapore ' + sbPalmMark(state.edgeCurrent === true) + ' · Secret ដូចគ្នា ' + sbPalmMark(state.probesMatch === true)
+            + ' · ចម្លង Login ' + sbPalmMark(state.netlifyCopied === true);
+    }
+    if (text) text.textContent = line;
+    if (edgeBtn) edgeBtn.disabled = !!busy || !usable || state.route === 'edge';
+    if (netlifyBtn) netlifyBtn.disabled = !!busy || !usable || state.route === 'netlify';
+}
+
+const SB_PALM_PROBE_SIDES = ['Netlify', 'Singapore'];
+
+function sbPalmProbeOnce(url) {
+    return fetchWithTimeout(url, { method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error' },
+        SB_PALM_PROBE_TIMEOUT_MS, 'ZTO Palm probe timed out', (res) => res.json()).then((out) => out.body, () => null);
+}
+
+function sbPalmProbeOk(body) {
+    return !!body && body.v === 1 && body.probed === true && body.copied === true;
+}
+
+async function sbProbePalmSides(session) {
+    let results = [];
+    for (let attempt = 0; attempt < SB_PALM_COPY_TRIES; attempt++) {
+        if (attempt) await new Promise((resolve) => setTimeout(resolve, SB_PALM_COPY_GAP_MS));
+        if (!sbAdminIsCurrent(session)) return false;
+        results = await Promise.all(sbPalmProbeUrls(session).map(sbPalmProbeOnce));
+        if (!sbAdminIsCurrent(session)) return false;
+        if (!results.some((body) => body && body.v === 1 && body.probed === true && body.copied === false)) break;
+    }
+    const failed = results.map((body, i) => (sbPalmProbeOk(body) ? '' : SB_PALM_PROBE_SIDES[i]
+        + ' (' + (body && typeof body.reason === 'string' && /^[a-z]{1,24}$/.test(body.reason) ? body.reason : 'មិនឆ្លើយ') + ')')).filter(Boolean);
+    if (failed.length) {
+        const copying = results.some((body) => body && body.probed === true && body.copied === false);
+        alert('ផ្ទៀងឃ្លាំង ZTO Palm មិនជាប់ ៖ ' + failed.join(' · ')
+            + (copying ? ' — Netlify កំពុងចម្លង Login ZTO ពី Netlify Blobs (កំណត់ត្រា Sign ថ្មីរង់ចាំ ២ នាទី) សូមសាកម្តងទៀតបន្តិចទៀត' : '')
+            + ' — App នៅ Netlify ដដែល!');
+        return false;
+    }
+    return true;
+}
+
+async function sbProbePalmNetlify(session) {
+    const body = await sbPalmProbeOnce(SB_PALM_NETLIFY_PROBE);
+    if (!sbAdminIsCurrent(session)) return false;
+    if (body && body.v === 1 && body.probed === true) return true;
+    alert('Netlify មិនទាន់ភ្ជាប់ឃ្លាំង ZTO Palm រួមទេ (' + (body && typeof body.reason === 'string' && /^[a-z]{1,24}$/.test(body.reason) ? body.reason : 'មិនឆ្លើយ')
+        + ') — ត្រឡប់ទៅ Netlify ពេលនេះនឹងប្រើ Login និងកំណត់ត្រា Sign ចាស់ក្នុង Netlify Blobs · ដាក់ ZTO_PALM_STORE_SECRET លើ Netlify ហើយ deploy ម្តងទៀត — App នៅ Singapore ដដែល!');
+    return false;
+}
+
+async function sbSetPalmRoute(route) {
+    const session = sbAdminSession;
+    if (!session || (route !== 'edge' && route !== 'netlify')) return;
+    if (!sbPalmRouteValid(sbPalmRouteState) || sbPalmRouteState.route === route) return;
+    const expected = sbPalmRouteState.route;
+    const question = route === 'edge'
+        ? 'ប្តូរ ZTO Palm (Login · ស្កេន · Sign) របស់ App ទាំងអស់ទៅ Singapore? App ប្តូរក្នុងប្រហែល ២ នាទី · មិនបាច់ Login ZTO ម្តងទៀត។'
+        : 'ប្តូរ ZTO Palm របស់ App ទាំងអស់ត្រឡប់ទៅ Netlify វិញ? App ប្តូរក្នុងប្រហែល ២ នាទី · មិនបាច់ Login ZTO ម្តងទៀត។';
+    if (!confirm(question)) return;
+    await sbAdminWrite(session, async () => {
+        if (route === 'edge' && !(await sbProbePalmSides(session))) return;
+        if (route === 'netlify' && !(await sbProbePalmNetlify(session))) return;
+        let out;
+        try {
+            out = await sbAdminRpc(session, 'admin_set_zto_palm_route', { p_route: route, p_expected: expected });
+        } catch (_) {
+            if (!sbAdminIsCurrent(session)) return;
+            alert('ប្តូរផ្លូវ ZTO Palm មិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយមើលផ្លូវបច្ចុប្បន្នខាងលើ!');
+            await sbAdminRefresh();
+            return;
+        }
+        if (!sbAdminIsCurrent(session)) return;
+        if (!out.ok || !sbPalmRouteValid(out.body)) {
+            alert(sbAdminErrorText(out));
+            await sbAdminRefresh();
+            return;
+        }
+        sbPalmRouteSets++;
+        sbPalmRouteRead = true;
+        sbPalmRouteState = out.body;
+        showToast(out.body.route === 'edge' ? '⚡ ZTO Palm ប្តូរទៅ Singapore — App ប្តូរក្នុងប្រហែល ២ នាទី' : '✅ ZTO Palm ត្រឡប់ទៅ Netlify — App ប្តូរក្នុងប្រហែល ២ នាទី', 'success');
+    });
+    renderSbPalmRoute(sbAdminBusy);
 }
 
 function sbAdminRows(res) {

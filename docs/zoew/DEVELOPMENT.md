@@ -101,6 +101,7 @@ npm run verify           # ការពិនិត្យ ZoeW រួម; មិ
 | `npm run purity:check` | **React ១០០%** ៖ កូដមុខងារ (`core` · `domain` · `features` · `services` · `ui` · `platform`) ប៉ះ DOM **០** កន្លែង · ស្រទាប់ React (`src/app/**`) សរសេរ DOM **០** ក្រៅច្រកចេញ (`refs.ts` · `DocumentEffects` · ពិដានតឹង) · component មិនស្វែងរក DOM តាម id · ឈ្មោះ ref គ្រប់ឈ្មោះមាន `ref={…}` ពិតចង (មើល [`ARCHITECTURE.md`](ARCHITECTURE.md) ផ្នែក ១១) |
 | `npm run smoke` | Build tree ដែលចង់វាស់មុន; checker បដិសេធ manifest/SW version ខុសពី source មុនបើក browser · រកកំហុស runtime · ⛔ build ផលិតកម្មគ្មាន bridge វាស់ (`expose-globals` · `__auditRebind`) · syntax ក្នុង build ស្ថិតក្នុង `build.target` · design token CSS (`--x: value`) ទៅដល់ build ដូចដែលសរសេរ (minifier CSS មិនសរសេរតម្លៃឡើងវិញ) |
 | `npm run money:core` | ស្រង់កូដលុយពិតចូល `tools/audit-tools/money-core.js` សម្រាប់ `check-money.cmd` (អ្នកយាមភាពស្រស់ធ្លាក់ពេលកូដលុយប្រែ) |
+| `npm run zto:edge` | ចម្លងកូដ ZTO Palm ពី `ZoeW/netlify/functions/_shared` ទៅ `supabase/functions` (Edge Function Singapore) · `-- --check` ធ្លាក់បើច្បាប់ចម្លងលែងដូចប្រភព |
 | `npm run sw:check` | Build មុន ហើយផ្ទៀង manifest/cache version, activated worker និងសំបកក្នុង cache ដែលរំពឹង; `DIST_DIR` ជ្រើស build ផ្សេង។ ការផ្ទៀងកំណែមិនជំនួស rebuild ពេល source ប្រែតែកំណែដដែលទេ |
 | `npm run doc:check` | ផ្ទៀងផ្ទាត់ថាការអះអាងក្នុងឯកសារស៊ីនឹងកូដ (បញ្ជី slot · កំណែ · ពាក្យបញ្ជា) |
 | `npm run audit:build` | build វាស់ (`dist-audit/ZoeW`) សម្រាប់ `tools/audit-tools/` — ⛔ `bash tools/audit-tools/run-all.sh` (ពី root) build វាដោយខ្លួនឯង ហើយរត់ checker ទាំងអស់ |

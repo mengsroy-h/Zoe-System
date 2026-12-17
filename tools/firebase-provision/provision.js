@@ -617,6 +617,10 @@ function printCard(state, config, settings, passwords, notes) {
         say('     which turns the ZTO list and /detail branch checks off for every customer. Print the exact entry with:');
         say('       node provision.js show --project ' + state.projectId + ' --branch (the ZTO branch digits)');
     }
+    say('     ZTO Palm via Singapore: FIREBASE_PROJECT_IDS must be the same in Supabase Function secrets. If ZoeKeyGen shows');
+    say('     the ZTO Palm route as Singapore, first press Back to Netlify and wait 5 minutes, then change Netlify and Supabase,');
+    say('     Trigger deploy, and switch to Singapore again. Changing it while on Singapore stops ZTO Palm for every shop');
+    say('     (docs/zoew/ZTO-PALM.md, Rollback).');
 }
 
 function projectIdsEntry(state) {

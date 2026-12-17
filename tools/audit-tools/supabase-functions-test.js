@@ -977,7 +977,32 @@ async function main() {
     const migrationSql = migrations.map((f) => read(path.join(SB, 'migrations', f))).join('\n');
     ok('migration គ្មាន comment', migrations.length >= 1 && !/^\s*--/m.test(migrationSql));
     let allowSuffix = null;
-    for (const d of fnDirs) {
+    const ZTO_EDGE_SPECS = {
+        'zto-order-detail': { bundle: 'zto-palm-edge', factory: 'createEdgeHandler' },
+        'zto-palm-store': { bundle: 'zto-palm-store-fn', factory: 'createStoreFunctionHandler' }
+    };
+    const ZTO_EDGE_FNS = Object.keys(ZTO_EDGE_SPECS);
+    const accountDirs = fnDirs.filter((d) => ZTO_EDGE_FNS.indexOf(d) === -1);
+    ok('Edge Function គណនី ៖ register និង reset-password', JSON.stringify(accountDirs) === JSON.stringify(['register', 'reset-password']), accountDirs);
+    ok('Edge Function ZTO ៖ zto-order-detail និង zto-palm-store', ZTO_EDGE_FNS.every((d) => fnDirs.indexOf(d) !== -1), fnDirs);
+    for (const d of ZTO_EDGE_FNS.filter((x) => fnDirs.indexOf(x) !== -1)) {
+        const spec = ZTO_EDGE_SPECS[d];
+        const dir = path.join(FN_DIR, d);
+        const files = fs.readdirSync(dir).sort();
+        const want = ['index.ts', spec.bundle + '.d.ts', spec.bundle + '.js'];
+        ok('functions/' + d + ' ៖ មានតែ ' + want.join(' · '), JSON.stringify(files) === JSON.stringify(want), files);
+        const src = read(path.join(dir, 'index.ts'));
+        ok('functions/' + d + '/index.ts ៖ Deno.serve(' + spec.factory + ') អានតែ Deno.env',
+            src === "import { " + spec.factory + " } from './" + spec.bundle + ".js';\n\nDeno.serve(" + spec.factory + "({ env: (name: string) => Deno.env.get(name) }));\n");
+        const bundle = read(path.join(dir, spec.bundle + '.js'));
+        ok('functions/' + d + '/' + spec.bundle + '.js ៖ គ្មាន console · គ្មាន secret · គ្មាន comment',
+            bundle.length > 1000 && !/\bconsole\./.test(bundle) && !/sb_secret_[A-Za-z0-9_-]{6}|service_role|eyJhbGciOi/i.test(bundle) && !/^\s*\/\/(?!# )|\/\*/m.test(bundle));
+    }
+    {
+        const gen = cp.spawnSync(process.execPath, [path.join(__dirname, 'zoew', 'scripts', 'zto-edge-bundle.mjs'), '--check'], { encoding: 'utf8', timeout: 120000 });
+        ok('functions ZTO ៖ bundle ស្មើកូដ Netlify ឥឡូវ (npm --prefix ZoeW run zto:edge)', gen.status === 0, (gen.stdout + gen.stderr).slice(-1500));
+    }
+    for (const d of accountDirs) {
         const src = read(path.join(FN_DIR, d, 'index.ts'));
         const handlers = ['handleRegister', 'handleResetPassword'].filter((h) => new RegExp('\\b' + h + '\\(').test(src));
         ok('functions/' + d + '/index.ts ៖ Deno.serve + handleHttp + readConfig + handler ១',

@@ -108,7 +108,7 @@
     <div class="app-card" data-tab="shop">
         <div class="card-header">
             <div class="card-title">🏪 ហាង Supabase</div>
-            <button class="btn-mini" data-act="sbAdminRefresh">🔄 Refresh</button>
+            <button class="btn-mini" id="sbAdminRefreshBtn" data-act="sbAdminRefresh">🔄 Refresh</button>
         </div>
         <form id="sbAdminForm" data-act="sbAdminLogin" data-evt="1" data-on="submit">
         <div class="card-subtitle mb-8">
@@ -189,6 +189,14 @@
             </div>
             <div class="kg-live-legend" id="sbLiveLegend"></div>
             <div class="kg-list" id="sbTenantListBody"></div>
+            <div class="kg-subcard" id="sbPalmRouteCard">
+            <label>⚡ ផ្លូវ ZTO Palm របស់ App (Login · ស្កេន · Sign)</label>
+            <div class="kg-pre-line" id="sbPalmRouteText"></div>
+            <div class="btn-row">
+                <button type="button" id="sbPalmRouteEdgeBtn" class="btn-secondary" data-act="sbSetPalmRoute" data-args='["edge"]' disabled>⚡ ប្តូរទៅ Singapore</button>
+                <button type="button" id="sbPalmRouteNetlifyBtn" class="btn-secondary" data-act="sbSetPalmRoute" data-args='["netlify"]' disabled>↩️ ត្រឡប់ទៅ Netlify</button>
+            </div>
+            </div>
             <div class="kg-subcard" id="sbResetCard">
             <label for="sbResetUsernameInput">🔑 អតិថិជនភ្លេចពាក្យសម្ងាត់ — ឈ្មោះគណនី</label>
             <div class="btn-row">

@@ -406,7 +406,7 @@ function cspProblems(app, toml, usedHosts) {
 // ⛔ CORS របស់ Function (Netlify · Supabase Edge) ៖ `Access-Control-Allow-Origin: *` តែក្នុងបញ្ជីដែលមានហេតុផល · `Allow-Credentials` ហាម
 const CORS_STAR_ALLOW = {
     'ZoeW/netlify/lib/push-core.mjs': 'Push ៖ ផ្ទៀងផ្ទាត់ដោយ Activation Key / session token ក្នុង body (គ្មាន Cookie) ➜ origin ផ្សេងគ្មាន credential ដែល browser ភ្ជាប់ឲ្យដោយស្វ័យប្រវត្តិ',
-    'ZoeW/netlify/functions/_shared/zto-palm-store.cjs': 'probeHeaders() តែ GET ?zoe-probe=1 (ZoeKeyGen) និង GET ?zoe-route=1 (App អានផ្លូវ) ពី origin ផ្សេង · ចម្លើយគ្មាន secret ឬ fingerprint (តែ side · probed · copied · reason · route) · គ្មាន Cookie ឬ credential',
+    'ZoeW/netlify/functions/_shared/zto-palm-store.cjs': 'probeHeaders() តែ GET ?zoe-probe=1 (ZoeKeyGen) និង GET ?zoe-route=1 (App អានផ្លូវ) ពី origin ផ្សេង · ចម្លើយគ្មាន secret ឬ fingerprint (តែ side · probed · copied · reason · route · origin ជា URL Supabase សាធារណៈ) · គ្មាន Cookie ឬ credential',
     'supabase/functions/zto-order-detail/zto-palm-edge.js': 'bundle ពី _shared/zto-palm-store.cjs (probeHeaders ដដែល · តេស្ត zto:edge --check ស្មើកូដ Netlify) ៖ តែ ?zoe-probe=1 និង ?zoe-route=1 · គ្មាន secret · គ្មាន credential'
 };
 function corsProblems(name, text) {

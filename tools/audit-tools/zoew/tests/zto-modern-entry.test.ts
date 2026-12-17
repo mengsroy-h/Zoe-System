@@ -280,11 +280,11 @@ it('GET ?zoe-route=1 ៖ Netlify ប្រាប់កុងតាក់ពី S
         expect(response.status).toBe(200);
         expect(response.headers.get('access-control-allow-origin')).toBe('*');
         expect(response.headers.get('cache-control')).toBe('no-store');
-        expect(await response.json()).toEqual({ v: 1, route: want, reason: '' });
+        expect(await response.json()).toEqual({ v: 1, route: want, reason: '', origin: 'https://palmstore.supabase.co' });
     }
     expect(touched).toEqual(['https://palmstore.supabase.co/functions/v1/zto-palm-store', 'https://palmstore.supabase.co/functions/v1/zto-palm-store']);
     store.state.route = 'netlify';
-    expect(await (await call('GET', '?zoe-route=1', {})).json(), 'ទុក ៣០ វិនាទី').toEqual({ v: 1, route: 'edge', reason: '' });
+    expect(await (await call('GET', '?zoe-route=1', {})).json(), 'ទុក ៣០ វិនាទី').toEqual({ v: 1, route: 'edge', reason: '', origin: 'https://palmstore.supabase.co' });
     expect(touched.length).toBe(2);
     vi.useRealTimers();
     const mixed = await call('GET', '?zoe-route=1&palm=1', {});

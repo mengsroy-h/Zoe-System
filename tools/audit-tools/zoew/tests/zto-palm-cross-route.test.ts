@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SERVICE_KEY, createFakePalmStore, palmStoreEnv } from './helpers/palm-store-fake';
+import { SERVICE_KEY, STORE_URL, createFakePalmStore, palmStoreEnv } from './helpers/palm-store-fake';
 import { memoryBlobs, BUNDLE, CODE, EDGE_URL, KEY, WEB, count, dispatch, edgeServer, loadBundle, login, netlifyBlobKeys, ps, reserve, scans, send, servers,
     setupWorld, signInput, teardownWorld, zto, accounts, fixture, supabaseToken, netlifyServer, core, probeBoth, ageNetlifyBlobs } from './helpers/palm-cross-route';
 
@@ -768,7 +768,7 @@ describe('សំណួរពិសេស និង query ជាន់គ្ន�
             servers.edge = edgeServer();
             const out = await send('edge', 'zoe-route=1', undefined, '', { 'x-zoe-proxy-key': '' });
             expect(out.status, want).toBe(200);
-            expect(out.body).toEqual({ v: 1, route: want, reason: '' });
+            expect(out.body).toEqual({ v: 1, route: want, reason: '', origin: STORE_URL });
             expect(out.headers.get('access-control-allow-origin')).toBe('*');
             expect(out.headers.get('cache-control')).toBe('no-store');
         }

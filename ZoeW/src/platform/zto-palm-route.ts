@@ -14,9 +14,10 @@ const PALM_FUNCTION_PATH = '/.netlify/functions/zto-order-detail';
 const PALM_VALUES = ['1', 'status', 'login', 'refresh', 'sign'];
 const ROUTES = ['netlify', 'edge'];
 
+const NETLIFY_ROUTE_SOURCE = ZTO_PALM_NETLIFY_ORIGIN + PALM_FUNCTION_PATH + '?zoe-route=1';
+
 export function ztoPalmRouteSourcesFor(edgeOrigin: string): string[] {
-    const netlify = ZTO_PALM_NETLIFY_ORIGIN + PALM_FUNCTION_PATH + '?zoe-route=1';
-    return edgeOrigin ? [edgeOrigin + ZTO_PALM_EDGE_PATH + '?zoe-route=1', netlify] : [netlify];
+    return edgeOrigin ? [edgeOrigin + ZTO_PALM_EDGE_PATH + '?zoe-route=1', NETLIFY_ROUTE_SOURCE] : [NETLIFY_ROUTE_SOURCE];
 }
 
 const ROUTE_SOURCES = ztoPalmRouteSourcesFor(ZTO_PALM_EDGE_ORIGIN);
@@ -75,16 +76,19 @@ function rememberZtoPalmRoute(route: string): void {
     safeStoreSet(appLocalStore, ZTO_PALM_ROUTE_STORE_KEY, JSON.stringify(entry));
 }
 
-function routeOfReply(body: any): string {
-    return body && typeof body === 'object' && body.v === 1 && ROUTES.indexOf(body.route) !== -1 ? body.route : '';
+function routeOfReply(body: any, fromEdge: boolean): string {
+    if (!body || typeof body !== 'object' || body.v !== 1 || ROUTES.indexOf(body.route) === -1) return '';
+    if (body.route !== 'edge' || fromEdge) return body.route;
+    const origin = ztoPalmEdgeOriginFromEnv(body.origin);
+    return origin && origin === ZTO_PALM_EDGE_ORIGIN ? 'edge' : 'netlify';
 }
 
-async function readRouteFrom(source: string): Promise<string> {
+async function readRouteFrom(source: string, fromEdge: boolean): Promise<string> {
     try {
         if (!routeFetcher) return '';
         const out = await routeFetcher(source, { method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error', scope: 'page' },
             ZTO_PALM_ROUTE_TIMEOUT_MS, 'ZTO Palm route timed out', (res: Response) => (res && res.ok ? res.json() : null));
-        return routeOfReply(out && out.body);
+        return routeOfReply(out && out.body, fromEdge);
     } catch {
         return '';
     }
@@ -96,7 +100,7 @@ export function refreshZtoPalmRoute(): Promise<string> {
     const run = (async () => {
         try {
             for (const source of ROUTE_SOURCES) {
-                const route = await readRouteFrom(source);
+                const route = await readRouteFrom(source, source !== NETLIFY_ROUTE_SOURCE);
                 if (route) {
                     rememberZtoPalmRoute(route);
                     failedAt = 0;

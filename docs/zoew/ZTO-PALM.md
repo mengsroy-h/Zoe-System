@@ -206,6 +206,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
   ការស្កេន secret របស់ Netlify ឃើញតម្លៃ `SUPABASE_URL` ក្នុង bundle ➜ `ZoeW/netlify.toml` លើកលែងតែ key នេះ (`SECRETS_SCAN_OMIT_KEYS`)។
 - **App អានផ្លូវ** ៖ `GET …/functions/v1/zto-order-detail?zoe-route=1` (Singapore) មុន · បរាជ័យ ➜ `GET /.netlify/functions/zto-order-detail?zoe-route=1` ·
   គ្មាន header · គ្មាន key · ទុក ~២ នាទី (localStorage · មិនបាន ➜ memory)។ អានមិនបាន ➜ ប្រើផ្លូវចុងក្រោយដែលដឹង · មិនដែលដឹង ➜ Netlify។
+  Netlify ឆ្លើយ `edge` ជាមួយ `origin` ឃ្លាំងរបស់កុងតាក់ ➜ App ទៅ Singapore តែពេល `origin` ស្មើ origin របស់ App · project ផ្សេង ឬគ្មាន `origin` ➜ Netlify។
   URL ដែលមាន `palm` ជាន់គ្នា ➜ Netlify ជានិច្ច។ App ភ្ញាក់ពីគេង ឬអ៊ីនធឺណិតត្រឡប់មកវិញ ហើយផ្លូវដែលចាំចាស់ជាង ~២ នាទី ➜ អានផ្លូវភ្លាម (ឧបករណ៍មិនដែលប្រើ Palm គ្មានផ្លូវចាំ ➜ មិនហៅ Supabase)
   (សំណើ Palm ដែលផ្ញើមុនការអានចប់ អាចទៅផ្លូវចាស់ ➜ Singapore ក្រោយ ៥ នាទីបដិសេធ 503 ដែលសាកម្តងទៀតបាន មិនដែល Sign ពីរដង)។
 - **ការប្តូរដោយដៃ តែប៉ុណ្ណោះ** ៖ App មិនប្តូរផ្លូវដោយខ្លួនឯងទេ។ Supabase Edge Functions ទាំងមូលគាំង ➜ Palm ឈប់ទាំងពីរផ្លូវ (ឃ្លាំងនៅទីនោះ) · Cookie នៅដំណើរការ។

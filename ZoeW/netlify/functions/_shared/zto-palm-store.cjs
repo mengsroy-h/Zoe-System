@@ -503,7 +503,7 @@ async function routeReply(config, options = {}) {
     let reply;
     try {
         const route = await readRoute(config, options);
-        reply = route === 'absent' ? { v: 1, route: '', reason: 'absent' } : { v: 1, route, reason: '' };
+        reply = route === 'absent' ? { v: 1, route: '', reason: 'absent' } : { v: 1, route, reason: '', origin: config.url };
     } catch (_) {
         reply = { v: 1, route: '', reason: 'failed' };
     }

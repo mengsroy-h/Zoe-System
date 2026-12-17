@@ -1052,13 +1052,13 @@ describe('ការពិនិត្យលើកទី ២ (A706)', () => {
         let at = 2_000_000;
         const opts = { fetch: fake.fetch, now: () => at };
         const edge = ps.palmStoreConfig(edgeStoreEnv(), 'edge');
-        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: 'netlify', reason: '' });
+        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: 'netlify', reason: '', origin: edge.url });
         fake.state.route = 'edge';
         at += 29_999;
-        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: 'netlify', reason: '' });
+        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: 'netlify', reason: '', origin: edge.url });
         expect(fake.calls).toHaveLength(1);
         at += 1;
-        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: 'edge', reason: '' });
+        expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: 'edge', reason: '', origin: edge.url });
         fake.setFault(() => { throw new TypeError('down'); });
         at += 30_000;
         expect(await ps.routeReply(edge, opts)).toEqual({ v: 1, route: '', reason: 'failed' });

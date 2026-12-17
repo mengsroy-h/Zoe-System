@@ -676,10 +676,10 @@ function runDeadlineFixture(override, hanging) {
         ms: Date.now() - t0, deadlines: Object.fromEntries(deadlines.map(([limit, file]) => [file, limit])), events: readLog(dir) };
 }
 const deadlineDefaults = runDeadlineFixture(undefined, false);
-ok('money matrix defaults use 2400s RTDB / 3000s Supabase; supabase-rls 600s; ordinary checker keeps 300s',
+ok('money matrix defaults use 2400s RTDB / 3000s Supabase; supabase-rls and ordinary checker keep 300s',
     deadlineDefaults.rc === 0 && deadlineDefaults.deadlines[deadlineScripts[0]] === '2400'
     && deadlineDefaults.deadlines[deadlineScripts[1]] === '3000' && deadlineDefaults.deadlines[deadlineScripts[2]] === '300'
-    && deadlineDefaults.deadlines[deadlineScripts[3]] === '600',
+    && deadlineDefaults.deadlines[deadlineScripts[3]] === '300',
     deadlineDefaults);
 ok('default deadlines execute all four fixtures to completion',
     deadlineDefaults.events.filter((event) => event.kind === 'end').length === 4, deadlineDefaults.events);
@@ -693,7 +693,7 @@ ok('all four hanging fixtures fail within the explicit budget, with named timeou
     && deadlineOverride.events.filter((event) => event.kind === 'end').length === 0, deadlineOverride);
 for (const override of ['', '0', '2m']) {
     const result = runDeadlineFixture(override, false);
-    const expected = override ? [override, override, override, override] : ['2400', '3000', '300', '600'];
+    const expected = override ? [override, override, override, override] : ['2400', '3000', '300', '300'];
     ok('CHECKER_TIMEOUT=' + JSON.stringify(override) + ' preserves empty/default, disabled and GNU duration semantics',
         result.rc === 0 && deadlineScripts.every((file, index) => result.deadlines[file] === expected[index]), result.deadlines);
 }

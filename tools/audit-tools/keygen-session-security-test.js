@@ -490,8 +490,10 @@ function listRefreshFixture(kind) {
         vm.runInContext(realDecl('SB_DEVICES_PATH') + '\nvar getServerNow = () => Date.now();\n' + slice(['sbApplyDeviceRead', 'sbActivityNow']), ctx);
     }
     if (src.includes('function sbApplyPalmRoute(')) {
-        // កុងតាក់ផ្លូវ ZTO Palm ៖ Refresh អាន admin_zto_palm_route ពី Supabase ដែលចូល (A712) · ការអនុវត្តលទ្ធផលវាស់ក្នុង keygen-supabase-admin-test
-        vm.runInContext('var sbApplyPalmRoute = () => {};\nvar sbPalmRouteSets = 0;', ctx);
+        // កុងតាក់ផ្លូវ ZTO Palm ៖ Refresh អាន admin_zto_palm_route ពី Supabase ដែលចូល (A712) · ការអនុវត្តលទ្ធផល និងការផ្ទៀង Function
+        // ផ្ទៃក្រោយ (`sbPalmLiveCheck` · A733) វាស់ក្នុង keygen-supabase-admin-test ➜ នៅទីនេះ stub ដែលមិនផ្ទៀង (ផ្លូវមិនទាន់អាន)
+        vm.runInContext('var sbApplyPalmRoute = () => {};\nvar sbPalmRouteSets = 0;\nvar sbPalmSwitching = false;\nvar sbPalmRouteState = null;\nvar sbPalmLive = null;'
+            + '\nvar sbPalmRouteValid = () => false;\nvar sbPalmLiveCheck = () => Promise.resolve();', ctx);
     }
     vm.runInContext(slice(['seatLimitOf', 'seatMetaText', 'seatMetaOf', 'seatDevicesOf', 'refreshKeyList', 'sbAdminRows', 'sbAdminRefresh']), ctx);
     const start = () => {

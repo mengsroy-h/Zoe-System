@@ -5930,6 +5930,9 @@
     "supabase/migrations/20261216150000_zoe_zto_palm_store.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20261217090000_zoe_zto_palm_journal_retention.sql": {
+      "policy": "supabase-db"
+    },
     "tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts": {
       "policy": "zoew-self-verification"
     },

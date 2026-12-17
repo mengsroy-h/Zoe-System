@@ -220,6 +220,38 @@ it('CAS ៖ new · match · any ធ្វើដូច Netlify Blobs (onlyIfNew �
     expect((await get(SERVICE, SECRET, SESSION_KEY)).rows?.[0].r).toEqual({ v: 1, found: true, value: 'sealed-3', etag: third.etag, metadata: { at: 3 } });
 });
 
+it('អាយុ journal Sign ៖ set ដែលឆ្លងច្រកលុប journal palm-sign-v1 ដែលមិនបានសរសេរលើស ៩០ ថ្ងៃ ≤ ៥០ ចាស់មុនគេ · key ដែលកំពុងសរសេរ · journal ក្មេងជាង · session · sites នៅ · ការហៅដែលត្រូវបដិសេធមិនលុបអ្វី', async () => {
+    await resetStore();
+    const journal = (i: number) => 'palm-sign-v1/' + i.toString(16).padStart(64, '0');
+    const aged = (key: string, days: number) => c.query(
+        "insert into private.zto_palm_blobs(key, value, etag, metadata, updated_at) values ($1, 'old', gen_random_uuid()::text, '{}', now() - make_interval(days => $2))",
+        [key, days]);
+    const expired = async () => (await c.query(
+        "select key from private.zto_palm_blobs where key like 'palm-sign-v1/%' and updated_at < now() - interval '90 days'")).rows.map((r: any) => r.key).sort();
+    for (let i = 1; i <= 60; i++) await aged(journal(i), 91 + i);
+    await aged(journal(100), 89);
+    await aged(SESSION_KEY, 400);
+    await aged('palm-sites/shop-a', 400);
+    expect((await set(SERVICE, SECRET + 'x', SIGN_KEY, 'v', 'new')).error?.message).toBe('forbidden');
+    expect((await set(SERVICE, SECRET, SIGN_KEY, null, 'new')).error?.code).toBe('22023');
+    expect((await set(SERVICE, SECRET, SIGN_KEY, 'v', 'match')).error?.code).toBe('22023');
+    expect((await expired()).length).toBe(60);
+    expect((await set(SERVICE, SECRET, SIGN_KEY, 'fresh', 'new')).rows?.[0].r).toMatchObject({ modified: true });
+    expect(await expired()).toEqual(Array.from({ length: 10 }, (_, k) => journal(k + 1)).sort());
+    const etag = (await c.query('select etag from private.zto_palm_blobs where key = $1', [journal(1)])).rows[0].etag;
+    expect((await set(SERVICE, SECRET, journal(1), 'advanced', 'match', etag)).rows?.[0].r).toMatchObject({ modified: true });
+    expect(await expired()).toEqual([]);
+    const rows = (await c.query('select key, value from private.zto_palm_blobs')).rows;
+    expect(rows.map((r: any) => r.key).sort()).toEqual([SESSION_KEY, 'palm-sites/shop-a', journal(1), journal(100), SIGN_KEY].sort());
+    expect(rows.find((r: any) => r.key === journal(1)).value).toBe('advanced');
+    await aged(journal(200), 120);
+    expect((await set(SERVICE, SECRET, SIGN_KEY, 'again', 'match', 'not-the-etag-0000-0000-000000000000')).rows?.[0].r).toEqual({ v: 1, modified: false });
+    expect(await expired()).toEqual([]);
+    const idx = (await c.query("select indexdef from pg_indexes where schemaname = 'private' and indexname = 'zto_palm_blobs_journal_age_idx'")).rows;
+    expect(idx.length).toBe(1);
+    expect(idx[0].indexdef).toContain("'palm-sign-v1/%'");
+});
+
 it('ពាក្យបញ្ជាខុស ៖ mode មិនស្គាល់ · match គ្មាន etag · តម្លៃ null ត្រូវបដិសេធ', async () => {
     expect((await set(SERVICE, SECRET, SIGN_KEY, 'v', 'replace')).error?.code).toBe('22023');
     expect((await set(SERVICE, SECRET, SIGN_KEY, 'v', 'match', null)).error?.code).toBe('22023');

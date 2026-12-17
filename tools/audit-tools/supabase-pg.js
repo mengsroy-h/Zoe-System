@@ -1,6 +1,7 @@
 // Postgres ពិតសម្រាប់អ្នកយាម Supabase (`supabase-rls-test` · `supabase-datastore-test`) ៖ រកកម្មវិធី Postgres តាមកំណែ major ·
 // initdb/postgres ជា user មិនមែន root (setpriv) · port ចៃដន្យលើ 127.0.0.1 · ស្លាប់តាមអ្នកយាម (pdeathsig) · template ដែលមាន
-// role/schema របស់ Supabase (`supabase-shim/*.sql`) · database ថ្មីក្នុងមួយសេណារីយ៉ូ · ធ្វើត្រាប់ PostgREST (`set local role` + JWT claims)។
+// role/schema របស់ Supabase (`supabase-shim/*.sql`) · database ថ្មីក្នុងមួយសេណារីយ៉ូ (`freshDb`) ឬចម្លងពី database គំរូ (`cloneDb` ·
+// `dropDb`) · ធ្វើត្រាប់ PostgREST (`set local role` + JWT claims)។
 // ⛔ ម៉ូឌុលនេះមិនអះអាងអ្វីទេ ៖ វាជា harness តែប៉ុណ្ណោះ ➜ ការធ្លាក់ត្រូវរាយការណ៍ដោយអ្នកហៅ។
 'use strict';
 
@@ -227,6 +228,20 @@ function createPgHarness(opts) {
         return { name, c };
     }
 
+    async function cloneDb(template) {
+        const name = 'zoe_' + process.pid + '_' + (++dbSeq);
+        const admin = await connect('supabase_admin', 'template1');
+        try { await admin.query('create database ' + name + ' template ' + template + ' owner postgres'); }
+        finally { await admin.end(); }
+        return { name, c: await connect('postgres', name) };
+    }
+
+    async function dropDb(name) {
+        const admin = await connect('supabase_admin', 'template1');
+        try { await admin.query('drop database if exists ' + name + ' with (force)'); }
+        finally { await admin.end(); }
+    }
+
     async function as(c, who, sql, params) {
         await c.query('begin');
         try {
@@ -257,7 +272,7 @@ function createPgHarness(opts) {
     }
 
     return {
-        PG, pgBin, bins, unavailableReason, start, stop, stopForEvidence, connect, freshDb, as, makeAuthUser, sessionClaims,
+        PG, pgBin, bins, unavailableReason, start, stop, stopForEvidence, connect, freshDb, cloneDb, dropDb, as, makeAuthUser, sessionClaims,
         shimFiles: [].concat(SHIM_FILES.asPostgres, SHIM_FILES.asAdmin, SHIM_FILES.asAuthAdmin),
         denied: (r) => !!r.error && r.error.code === '42501' && /^permission denied/.test(r.error.message),
         raised: (r, token) => !!r.error && r.error.message === token

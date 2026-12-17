@@ -399,7 +399,9 @@ describe('A712 ៖ URL Supabase មកពី env `SUPABASE_URL` ពេល build 
     });
 
     it('build លើ Netlify ដែលខ្វះ ឬខុស SUPABASE_URL ➜ build ធ្លាក់ (មិនចេញ App ដែលបាត់ Singapore ស្ងាត់ៗ) · build ក្រៅ Netlify ➜ \'\' (Palm នៅ Netlify)', async () => {
-        const { ztoPalmEdgeOriginForBuild } = await import('../../../../ZoeW/src/platform/zto-palm-edge-origin');
+        const edgeOrigin = readFileSync(join(__dirname, '../../../../ZoeW/src/platform/zto-palm-edge-origin.ts'), 'utf8');
+        expect(edgeOrigin).not.toMatch(/ForBuild|NETLIFY|throw /);
+        const { ztoPalmEdgeOriginForBuild } = await import('../../../../ZoeW/vite.config.mts');
         expect(() => ztoPalmEdgeOriginForBuild({ NETLIFY: 'true' })).toThrow(/SUPABASE_URL/);
         expect(() => ztoPalmEdgeOriginForBuild({ NETLIFY: 'true', SUPABASE_URL: 'http://x.supabase.co' })).toThrow(/SUPABASE_URL/);
         expect(() => ztoPalmEdgeOriginForBuild({ NETLIFY: 'true', SUPABASE_URL: 'https://api.example.com' })).toThrow(/SUPABASE_URL/);

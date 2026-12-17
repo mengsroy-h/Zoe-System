@@ -5,11 +5,3 @@ export function ztoPalmEdgeOriginFromEnv(raw: unknown): string {
     const value = raw.trim().replace(/\/+$/, '').toLowerCase();
     return EDGE_ORIGIN_RE.test(value) ? value : '';
 }
-
-export function ztoPalmEdgeOriginForBuild(env: Record<string, string | undefined>): string {
-    const origin = ztoPalmEdgeOriginFromEnv(env.SUPABASE_URL);
-    if (!origin && env.NETLIFY === 'true') {
-        throw new Error('SUPABASE_URL ខ្វះ ឬមិនមែន https://<project>.supabase.co ➜ ដាក់ក្នុង Netlify env (Builds) ហើយ deploy ម្តងទៀត');
-    }
-    return origin;
-}

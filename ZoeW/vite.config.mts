@@ -4,9 +4,17 @@ import { build as esbuildBuild } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { ztoPalmEdgeOriginForBuild } from './src/platform/zto-palm-edge-origin';
+import { ztoPalmEdgeOriginFromEnv } from './src/platform/zto-palm-edge-origin';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
+
+export function ztoPalmEdgeOriginForBuild(env: Record<string, string | undefined>): string {
+    const origin = ztoPalmEdgeOriginFromEnv(env.SUPABASE_URL);
+    if (!origin && env.NETLIFY === 'true') {
+        throw new Error('SUPABASE_URL ខ្វះ ឬមិនមែន https://<project>.supabase.co ➜ ដាក់ក្នុង Netlify env (Builds) ហើយ deploy ម្តងទៀត');
+    }
+    return origin;
+}
 
 const NATIVE_CHUNK = 'native-plugins';
 const NATIVE_CHUNK_RE = new RegExp('^\\./assets/' + NATIVE_CHUNK + '-[^/]+\\.js$');

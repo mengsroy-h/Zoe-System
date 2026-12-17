@@ -300,6 +300,7 @@ ZoeKeyGen ហៅ `?zoe-probe=1` លើ Netlify មុន ហើយ Supabase ប�
 Netlify មិនឆ្លើយ ឬមិនភ្ជាប់ឃ្លាំង (គ្មាន `ZTO_PALM_STORE_SECRET` · deploy ចាស់) ➜ «Netlify មិនទាន់ភ្ជាប់ឃ្លាំង» ហើយ App នៅ Singapore ដដែល
 (ព្រោះ Netlify បែបនោះនឹងប្រើ Netlify Blobs ចាស់ ➜ កំណត់ត្រា Sign ចាស់ ➜ 05 អាចផ្ញើពីរដង)។ ពិនិត្យជំហាន ៤ ហើយចុចម្តងទៀត។
 ⛔ កុំ rollback Netlify (Deploys ➜ Publish deploy ចាស់) ទៅ deploy **មុន PR នេះ** ទោះផ្លូវជា Singapore ក៏ដោយ ៖ App web ក្នុង deploy នោះហៅ Netlify ជានិច្ច ហើយ Function របស់វាអាន/សរសេរ Netlify Blobs ចាស់ ➜ មិនឃើញកំណត់ត្រា Sign ក្នុង Supabase ➜ 05 អាចផ្ញើពីរដង · Login ZTO ចាស់អាចដក Login បច្ចុប្បន្ន។
+⛔ ដូចគ្នា ៖ កុំ **Revert** PR នេះលើ GitHub (ឬសុំ Claude «revert PR 478») ហើយកុំ merge PR ក្រោយៗដែលដក `blobsForNetlify` ឬការបញ្ជូនឃ្លាំងចេញពី `zto-order-detail.mjs` · `zto-restore-proof.mjs` ទោះផ្លូវណាក៏ដោយ ៖ deploy ថ្មីនោះជាកូដមុន PR នេះ (Netlify Blobs ចាស់ ➜ 05 អាចផ្ញើពីរដង) ហើយ migration · Function · ផ្លូវក្នុង Supabase នៅដដែល។ ការត្រឡប់ក្រោយតែមួយគត់ ៖ ZoeKeyGen ↩️។
 ⛔ កុំ rollback Netlify ទៅ deploy ក្រោយ PR នេះ តែមុនជំហាន ៤ ពេល App ប្រើ Netlify ឬកំពុងត្រឡប់ ៖ deploy នោះមិនស្គាល់ឃ្លាំង ➜ Sign ពីឃ្លាំងចាស់។
 ⛔ កុំដក `ZTO_PALM_STORE_SECRET` ពី Netlify ដើម្បីត្រឡប់ ៖ Netlify នឹងត្រឡប់ទៅ Netlify Blobs ចាស់ (session · កំណត់ត្រា Sign ចាស់)។
 ក្រោយត្រឡប់ ➜ Singapore ប្រើឃ្លាំងបានតែ ៥ នាទី (App ដែលនៅ Singapore បញ្ចប់ការងារ) ➜ ក្រោយនោះ `config-differs`។

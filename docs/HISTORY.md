@@ -122,7 +122,7 @@
 
 - ពីមុន ៖ កាតបង្ហាញ «Netlify ❌ · Singapore ❌» ២ នាទីក្រោយការប្តូររាល់ដង ទោះ Function ទាំងពីរដំណើរការ (ម្ចាស់រាយការណ៍ជាមួយរូបថត ១៥:៣៣)។ ឥឡូវ ៖ ✅ ជាមួយម៉ោងផ្ទៀងចុងក្រោយ។
 - អ្នកយាម ៖ `keygen-supabase-admin-test` (A733 ៦ ៖ SQL ចាស់ ២ ម៉ោង ➜ readiness false · Refresh ➜ probe ២ · ⏳ · ✅ ម៉ោង · ❌ (មិនឆ្លើយ) · ❌ (DB មិនឃើញ probe) · Refresh ជាន់គ្នា · ចាកចេញខណៈកំពុងផ្ទៀង) ធ្លាក់លើ `app.js` មុនកែ · `zto-palm-store.pg.test.ts` (A730) · `zto-palm-store.test.ts` (A734)។
-- សកម្មភាពដោយដៃ ៖ គ្មាន (merge ➜ Netlify deploy ZoeKeyGen · Supabase អនុវត្ត migration)។ ក្រោយ deploy ៖ បើក ZoeKeyGen ➜ ហាង ➜ 🔄 Refresh ➜ កាតត្រូវបង្ហាញ ✅ ទាំងពីរ (iPhone/Android ពិត)។
+- សកម្មភាពដោយដៃ ៖ គ្មាន (merge ➜ Netlify deploy ZoeKeyGen និង Function ZoeW · Supabase GitHub integration អនុវត្ត migration និង deploy Edge Function ឡើងវិញ ៖ Edge មិនចម្លងពី Blobs ទេ ➜ ឥរិយាបថ Edge ដដែល)។ ក្រោយ deploy ៖ បើក ZoeKeyGen ➜ ហាង ➜ 🔄 Refresh ➜ កាតត្រូវបង្ហាញ ✅ ទាំងពីរ (iPhone/Android ពិត)។
 
 ### ZoeW [2.50.276] · ZoeKeyGen [2.25.1] — 2026-12-16 · 🇸🇬 ZTO Palm (Login · ស្កេន · បញ្ជី · Sign) អាចរត់តាម Supabase Edge Function នៅ Singapore ជិត ZTO · ⚡ កុងតាក់ Singapore ⇄ Netlify ក្នុង ZoeKeyGen · 🗄️ ឃ្លាំង Palm រួមក្នុង Supabase (A701 · A702 · A703 · A704 · A706 · A707 · A708 · A709 · A710 · A711 · A712 · A713 · A714 · A715 · A716 · A717 · A718 · A719 · A720 · A721 · A722 · A723 · A724 · A725 · A726 · A727 · A728 · A729)
 

@@ -1411,6 +1411,11 @@ function emuRunnerTargets(runAll) {
         const p = partSlice(text, /^## 📌 /m);
         return p ? p.trimEnd().split('\n').length : -1;
     }
+    const PENDING_MAX_CHARS = 20000;
+    function pendingChars(text) {
+        const p = partSlice(text, /^## 📌 /m);
+        return p ? [...p.trimEnd()].length : -1;
+    }
     function repeatedPhrases(text) {
         const lines = text.split('\n');
         const seen = new Map();
@@ -1461,9 +1466,10 @@ function emuRunnerTargets(runAll) {
     check(p2.length > 10000 && [...p2.matchAll(/^### \d{4}-\d{2}-\d{2}/gm)].length >= 20 && dateOrderProblems(p2).length === 0,
         '⛔ HISTORY.md ផ្នែក ២ ៖ ផ្នែកតាមកាលបរិច្ឆេទ ថ្មីនៅលើ (លំដាប់ចុះ)', dateOrderProblems(p2).slice(0, 8).join(' · '));
     const pending = pendingLines(hist);
-    check(pending > 10 && pending <= 80,
-        '⛔ HISTORY.md «📌 ការងារដែលនៅសល់» ≤ ៨០ បន្ទាត់ — តែការងារដែលនៅបើក (ធាតុបញ្ជាក់រួច ➜ លុប · គ្មានខ្សែ branch/PR ចាស់)',
-        'បន្ទាត់ ' + pending);
+    const pendingSize = pendingChars(hist);
+    check(pending > 10 && pending <= 80 && pendingSize > 2000 && pendingSize <= PENDING_MAX_CHARS,
+        '⛔ HISTORY.md «📌 ការងារដែលនៅសល់» ≤ ៨០ បន្ទាត់ និង ≤ ' + PENDING_MAX_CHARS + ' តួ — តែការងារដែលនៅបើក (ធាតុបញ្ជាក់រួច ➜ លុប · ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល ➜ បញ្ចូលគ្នា · គ្មានខ្សែ branch/PR ចាស់)',
+        'បន្ទាត់ ' + pending + ' · តួ ' + pendingSize);
     const claudeRepeats = repeatedPhrases(claude);
     check(claude.length > 50000 && claudeRepeats.length === 0,
         '⛔ CLAUDE.md ៖ គ្មានឃ្លា ១០ ពាក្យដដែលលើ ២ បន្ទាត់ (ច្បាប់ ១២ ៖ ច្បាប់ស្ទួន ➜ ច្បាប់ផ្ទុយគ្នា · ផ្នែកផ្សេង *យោង* មិនចម្លង)',
@@ -1484,9 +1490,10 @@ function emuRunnerTargets(runAll) {
         'ផ្នែក ៨ ៖ probe ក្បាល `### ZoeW […]` · `ZoeKeyGen […]` ស្ទួន/លំដាប់ខុស និងលេខ A bullet ក្នុង ២ ផ្នែក ➜ ចាប់ · bullet បន្តក្នុងផ្នែកដដែល ➜ មិនចាប់');
     check(dupsOf(versionHeads(probeDoc)).length === 1 && dupsOf(findingIds(probeDoc)).length === 1
         && versionOrderProblems(probeDoc).length === 1 && dateOrderProblems(probeDoc).length === 1
-        && pendingLines(probeDoc) > 80 && repeatedPhrases(probeClaude).length >= 1 && indexOrderProblems(probeDoc).length === 1
+        && pendingLines(probeDoc) > 80 && pendingChars('## 📌 x\n' + ('ក'.repeat(1000) + '\n').repeat(21) + '## 📗 y\n') > PENDING_MAX_CHARS
+        && pendingChars('## 📌 x\n' + 'a\n'.repeat(85) + '## 📗 y\n') <= PENDING_MAX_CHARS && repeatedPhrases(probeClaude).length >= 1 && indexOrderProblems(probeDoc).length === 1
         && repeatedPhrases('alpha beta gamma delta epsilon zeta eta theta iota kappa lambda\nmu nu\n').length === 0,
-        'ផ្នែក ៨ ៖ probe ទិសទាំង ២ (កំណែស្ទួន · លេខស្ទួន · លំដាប់ខុស · 📌 វែង · ឃ្លាស្ទួន · លិបិក្រមមិនតម្រៀប ➜ ចាប់ · អត្ថបទធម្មតា ➜ មិនចាប់)');
+        'ផ្នែក ៨ ៖ probe ទិសទាំង ២ (កំណែស្ទួន · លេខស្ទួន · លំដាប់ខុស · 📌 វែង (បន្ទាត់ · តួ) · ឃ្លាស្ទួន · លិបិក្រមមិនតម្រៀប ➜ ចាប់ · អត្ថបទធម្មតា ➜ មិនចាប់)');
 })();
 
 // BEGIN operational-doc-contracts

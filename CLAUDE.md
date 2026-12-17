@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.277` (`zoew-v541`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.278` (`zoew-v542`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · tab "🏪 ហាង" (Supabase shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.25.3` (`zoekeygen-v175`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -213,7 +213,7 @@ are evidence about that session; resolve today's authorization from the active c
     ⛔ Other docs **reference** these rules, never copy them. A new core-table row only when the rule gets a **new guard**.
     `doc-scope-test` fails on versions/dates in this file outside the header table and on the same ```` ``` ```` block in 2
     files (`docs/` exempt). ⛔ No duplicate writing (owner request): no 10-word phrase repeats on two lines of this file ·
-    `docs/HISTORY.md` «📌» holds only open items (≤ 80 lines; a confirmed or done item is deleted ⛔ never a chain of old
+    `docs/HISTORY.md` «📌» holds only open items (≤ 80 lines and ≤ 20000 characters; a confirmed or done item is deleted · items whose behavior a later version changed merge into one current checklist ⛔ never a chain of old
     branches/PRs — git is the evidence) · one `### [X.Y.Z]` heading per version and one `A<n>` id per finding across both
     history files · part 1 newest version first · part 2 newest date first · the 🔎 index is one sorted table.
 
@@ -299,7 +299,7 @@ Jump to [checker/release](#checker-release-and-repository-contracts), [money/rec
 | **New Firebase project tool** | One project per customer · sign-up disabled **and measured** by a real sign-up attempt · Auth settings and rules read back · ⛔ never silently adopt (`--adopt`) or reset passwords (`--reset`) · `pendingProject` recorded before creation · step ceilings · passwords never in files · email ↔ `siteCodeFromEmail()` · Setup Link ↔ `decodeSetupPayload()` · `firebase-tools` pinned · the restore policy (`restore-policy`) is written only with the read ETag as `if-match` (another writer ➜ nothing written) at epoch + 1, scope = the Database origin, then read back and logged in the project state · measured with real `firebase-tools` over HTTPS | `firebase-provision-test` |
 | **CLI dependency consumers** | Resolve runtime contracts from the actual consuming module and pinned lock, not an ambient hoisted package. Exercise native file watching with literal target paths, unrelated-path negatives and owned teardown. Remove compatibility shims only after dependency/import graphs and actual runtime behavior prove no active consumer; keep the corresponding real-consumer regression. Registry audit alone does not prove hand-maintained code safe. | `firebase-provision-test` |
 | **Netlify config** | ⛔ No root `netlify.toml` (read by both sites) · CSP · `functions` · headers match what the app ships | `netlify-config-scope-test` |
-| **Document scope** | READMEs and `ZTO-SETUP-KH.md` usage only · history only in `docs/HISTORY*.md` · `CLAUDE.md` rules only (no versions/dates outside the header table) · no duplicate writing (rule 12: repeated phrases · «📌» ≤ 80 lines · unique version headings and `A<n>` ids · history order · sorted index) · current-version claims derived from code (incl. `CACHE_VERSION`) · checker lists derived (guide words · `listReadmeFiles()` · UI surfaces · 🩺 rows · `collectedValueOf()` screens · 📝 count · every `tools/audit-tools/*.js` in its README · `money-reality-check.js` section counts) · removed surfaces never live in docs (storage keys exist in shipped code) · new surfaces appear in `guide.html` (`licenseFailureMessage()` · `LICENSE_SEAT_SLOTS`) · every `run "emu/…"` named in the Runbook degradation paragraph | `doc-scope-test` · `user-guide-test` |
+| **Document scope** | READMEs and `ZTO-SETUP-KH.md` usage only · history only in `docs/HISTORY*.md` · `CLAUDE.md` rules only (no versions/dates outside the header table) · no duplicate writing (rule 12: repeated phrases · «📌» ≤ 80 lines and ≤ 20000 characters · unique version headings and `A<n>` ids · history order · sorted index) · current-version claims derived from code (incl. `CACHE_VERSION`) · checker lists derived (guide words · `listReadmeFiles()` · UI surfaces · 🩺 rows · `collectedValueOf()` screens · 📝 count · every `tools/audit-tools/*.js` in its README · `money-reality-check.js` section counts) · removed surfaces never live in docs (storage keys exist in shipped code) · new surfaces appear in `guide.html` (`licenseFailureMessage()` · `LICENSE_SEAT_SLOTS`) · every `run "emu/…"` named in the Runbook degradation paragraph | `doc-scope-test` · `user-guide-test` |
 | **Netlify Base directory** | «Accepted by design» (Netlify UI only) | 📝 |
 
 ### Money, barcode identity and recovery
@@ -729,7 +729,7 @@ pickedUpPhones   = count per value        ← derived mirror
 - Only the live original operation may cancel from its own actual `committed:false`, with the current session and owned started
   journal intact. After a prior updater proposal, require a valid desired-close plan whose changing targets were not admitted
   pickup additions; authoritative pickup rollback must settle before journal removal. A replay abort, unknown outcome,
-  reopen, malformed/legacy plan or previously admitted changing target supplies no such cancellation proof. Two exceptions (owner
+  reopen, malformed/legacy plan or previously admitted changing target supplies no such cancellation proof. Three exceptions (owner
   decisions). First: a fresh recovery replay of a valid close plan that meets a basis conflict, while a changing target is still at its
   exact plan basis (prior receipt included), no barcode carries this intent's receipt and no addition was admitted, proves the
   atomic history CAS never landed ➜ the entry retires with no history, pickup or collected write (`pickupClosePlanNeverLanded()`);
@@ -737,7 +737,10 @@ pickedUpPhones   = count per value        ← derived mirror
   protocol 3, `transitionKnown` not true, a closed target) whose history row is gone, whose intent left no receipt, and whose every target sits
   once, at its exact plan basis and unclaimed, in a single trash copy (`delete` · `remove` · `returned` · `pickup`, same `scanDate`, no
   `clearClaim`, restore marker or live operation; a whole-row plan keeps its barcode count) never landed either ➜ it retires
-  after re-adding the keys of targets a `delete` · `pickup` copy still holds closed (none after a Reset; `remove` · `returned` copies add none) (`pickupReopenRowDeleted()`); any other shape stays HOLD.
+  after re-adding the keys of targets a `delete` · `pickup` copy still holds closed (none after a Reset; `remove` · `returned` copies add none) (`pickupReopenRowDeleted()`). Third, at the same recovery point: a close plan (same
+  gates as the first) whose every changing target left the history rows for one open trash copy (`delete` · `remove` · `returned`) at its
+  plan basis, unclaimed and without this intent's receipt anywhere, never closed on the server ➜ it retires writing nothing (`pickupCloseTargetsLeftRow()`:
+  an offline close lost to a reload while another device Deleted or Removed the parcel); the Delete gap (found nowhere) keeps holding. Any other shape stays HOLD.
   The live rollback of a refused close/reopen takes its revision fence only after its own optimistic pickup write settles (≤ `DB_OP_TIMEOUT_MS`) ⛔ never
   before it (its own write would refuse the rollback). A `not-applied` intent whose recovery finds a key it may re-add (in `allowedAddKeys`, absent from the
   day) in neither history nor trash holds `recovery-pending` (`pickupKeyInFlight()`: a Delete or cleanup move may sit between its history write and its

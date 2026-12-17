@@ -15,6 +15,7 @@ import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import * as pickup from '../../../../ZoeW/src/domain/pickup';
+import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 
@@ -595,3 +596,98 @@ it('A679 review ៖ a stamp ahead of the server clock is taken again from now �
     expect(pickupKeys()).toEqual([]);
     expect(dataReports(capture).length).toBe(1);
 });
+
+/*
+ * A737 (deep audit · emu/money-multidevice seeds 102 · 104 with 5 devices) ៖ a device closes an open barcode, its page dies before the
+ * history transaction leaves (offline + reload) and another device Deletes the row or Removes that barcode. The close plan's target now
+ * sits open, at its exact plan basis, in one trash copy and the row no longer holds it ➜ the atomic close never landed, nothing was
+ * admitted, so the entry retires without any write. Before the fix it stayed «recovery-pending» for good (money and counts were right).
+ */
+async function closeThenPageDies(code: string | null) {
+    seedItem(ID, CODES, []);
+    await pickup.capturePickupContext(DAY);
+    loadViewsFromServer();
+    lab.txGate = (path: string) => (path === HISTORY + '/' + ID ? new Promise<void>(() => {}) : null);
+    if (code) void applyBarcodeCloseChange(ID, code, true, {});
+    else void toggleCloseStatus(ID);
+    await sleep(40);
+    expect(pickup.readPickupJournal().map((e) => [e.stage, e.closePlan && e.closePlan.desiredClosed]), 'លក្ខខណ្ឌមុន ៖ journal បិទនៅ').toEqual([['started', true]]);
+    expect((getAt(HISTORY + '/' + ID).barcodes as any[]).every((b) => !b.isClosed), 'លក្ខខណ្ឌមុន ៖ ការបិទមិនដែលចុះ server').toBe(true);
+    lab.txGate = null;
+    firebaseState.authGeneration++;
+}
+function removeBarcodeElsewhere(code: string, reason: 'remove' | 'returned' = 'remove') {
+    const row = getAt(HISTORY + '/' + ID);
+    const moved = row.barcodes.find((b: any) => b.code === code);
+    const rest = row.barcodes.filter((b: any) => b.code !== code);
+    setAt(HISTORY + '/' + ID, { ...row, barcodes: rest, count: rest.length, barcode: rest[0].code });
+    setAt(TRASH + '/id_remove_' + key(code), { ...row, id: 'id_remove_' + key(code), barcodes: [{ ...moved, isDeducted: true, isFromDeletion: false }],
+        count: 1, barcode: code, trashReason: reason, isFromDeletion: false, deletedAt: NOW });
+}
+const journalHoldList = () => pickup.readPickupJournal().map((e) => e.hold || '');
+
+it('A737 ៖ close of one barcode · page dies · another device Deletes the row ➜ the journal retires, no pickup key, the trash copy stays open', async () => {
+    await closeThenPageDies(CODES[0]);
+    deleteRowLeavingGap(ID, 'delete')();
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(pickupCount() || 0).toBe(0);
+    expect(trashItems().map((t) => [t.trashReason, t.barcodes.some((b: any) => b.isClosed)])).toEqual([['delete', false]]);
+});
+
+it('A737 ៖ close of one barcode · page dies · another device Removes that barcode ➜ the journal retires, no pickup key, the row keeps the rest open', async () => {
+    await closeThenPageDies(CODES[0]);
+    removeBarcodeElsewhere(CODES[0]);
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect((getAt(HISTORY + '/' + ID).barcodes as any[]).map((b) => [b.code, b.isClosed])).toEqual([[CODES[1], false], [CODES[2], false]]);
+});
+
+it('A737 ៖ close of one barcode · page dies · another device moves it to «ត្រឡប់» (8-day rule · ZTO return) ➜ the journal retires without a key', async () => {
+    await closeThenPageDies(CODES[1]);
+    removeBarcodeElsewhere(CODES[1], 'returned');
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+});
+
+it('A737 ៖ whole-row close · page dies · another device Deletes the row ➜ the journal retires without a key', async () => {
+    await closeThenPageDies(null);
+    deleteRowLeavingGap(ID, 'delete')();
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+});
+
+it('A737 control ៖ the Delete gap (row gone · trash copy not yet written) keeps the journal holding until the copy lands', async () => {
+    await closeThenPageDies(CODES[0]);
+    const landTrash = deleteRowLeavingGap(ID, 'delete');
+    await resumeNow();
+    expect(journalHoldList(), 'កញ្ចប់រកមិនឃើញកន្លែងណា ➜ រង់ចាំ').toEqual(['recovery-pending']);
+    landTrash();
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+});
+
+it('A737 control ៖ the close landed (pickup write hung) · another device Deletes the row ➜ the closed key is still written (Delete keeps keys)', async () => {
+    seedItem(ID, CODES, []);
+    await pickup.capturePickupContext(DAY);
+    loadViewsFromServer();
+    lab.hang = [PICKUP + '/'];
+    void applyBarcodeCloseChange(ID, CODES[0], true, {});
+    await sleep(60);
+    const closed = (getAt(HISTORY + '/' + ID).barcodes as any[]).find((b) => b.code === CODES[0]);
+    expect(closed && closed.isClosed, 'លក្ខខណ្ឌមុន ៖ ការបិទចុះ server').toBe(true);
+    expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ key មិនទាន់សរសេរ').toEqual([]);
+    expect(pickup.readPickupJournal().length, 'លក្ខខណ្ឌមុន ៖ journal នៅ').toBe(1);
+    lab.hang = [];
+    firebaseState.authGeneration++;
+    deleteRowLeavingGap(ID, 'delete')();
+    await resumeNow();
+    expect(pickupKeys()).toEqual([key(CODES[0])]);
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+

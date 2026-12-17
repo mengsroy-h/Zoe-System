@@ -772,6 +772,22 @@ function pickupClosePlanNeverLanded(entry, historyItems, trashItems) {
     });
 }
 
+function pickupCloseTargetsLeftRow(entry, historyItems, trashItems) {
+    if (!pickupClosePlanValid(entry) || entry.protocol === 3 || entry.closePlan.desiredClosed !== true || entry.transitionKnown === true
+        || entry.pickupDone === true || !Array.isArray(entry.allowedAddKeys) || entry.allowedAddKeys.length) return false;
+    const records = [...historyItems, ...trashItems].flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => ({ item, barcode })));
+    if (records.some(({ barcode }) => barcode?.pickupTransition?.intent === entry.id)) return false;
+    const changed = entry.closePlan.targets.filter((target) => target.closed !== true);
+    return changed.length > 0 && changed.every((target) => {
+        const matches = records.filter(({ barcode }) => pickupBarcodeKey(barcode?.code) === target.key);
+        if (matches.length !== 1 || !trashItems.includes(matches[0].item)) return false;
+        const { item, barcode } = matches[0];
+        return ['delete', 'remove', 'returned'].includes(item.trashReason) && item.scanDate === entry.date && !item.clearClaim
+            && !itemHasRestoreMarkers(item) && !rowOperationActive(item) && barcode.trashClaim === undefined && barcode.trashClaimAt === undefined
+            && pickupCloseBasisSame(pickupCloseBasis(item, barcode), target);
+    });
+}
+
 function pickupReopenRowDeleted(entry, historyItems, trashItems) {
     if (!pickupClosePlanValid(entry) || entry.protocol === 3 || entry.closePlan.desiredClosed !== false || entry.transitionKnown === true
         || !entry.closePlan.targets.some((target) => target.closed) || historyItems.some((item) => item?.id === entry.item)) return false;
@@ -1300,7 +1316,10 @@ export async function resumePickupIntents() {
                         truth = await readPickupTruthViews();
                         if (!resumeIsCurrent()) return;
                         if (pickupRecoveryRowBusy(stored, truth)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
-                        if (!proven && pickupClosePlanNeverLanded(stored, truth.history, truth.trash)) { removePickupJournalEntry(stored.id); return; }
+                        if (!proven && (pickupClosePlanNeverLanded(stored, truth.history, truth.trash) || pickupCloseTargetsLeftRow(stored, truth.history, truth.trash))) {
+                            removePickupJournalEntry(stored.id);
+                            return;
+                        }
                         if (!proven && pickupReopenRowDeleted(stored, truth.history, truth.trash)) {
                             const kept = resetChanged ? [] : pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
                                 .filter((mark) => mark.closed && stored.allowedAddKeys.includes(mark.key) && !day.presentKeys.includes(mark.key));

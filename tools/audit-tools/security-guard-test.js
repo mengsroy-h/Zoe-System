@@ -251,6 +251,13 @@ console.log('\n== ខ. App ដែល ship (bundle client) ==');
         && /return EDGE_ORIGIN_RE\.test\(value\) \? value : '';/.test(edgeOriginSrc) && /const origin = ztoPalmEdgeOriginFromEnv\(env\.SUPABASE_URL\);/.test(edgeBuildFn)
         && /return origin;\n\}/.test(edgeBuildFn) && !/process\.env|\benv\./.test(edgeOriginSrc) && !/ForBuild/.test(edgeOriginSrc),
         'vite.config ៖ `__ZTO_PALM_EDGE_ORIGIN__` = origin https ដែលផ្ទៀងពី SUPABASE_URL តែមួយ (`ztoPalmEdgeOriginForBuild` ក្នុង vite.config អានតែ SUPABASE_URL · NETLIFY · zto-palm-edge-origin.ts មិនអាន env)', edgeDefines.join(' · ') + ' | ' + edgeEnvNames.join(','));
+    // A724 ៖ APK build ព្រមាន SUPABASE_URL ខ្វះ ឬខុសទម្រង់ ដោយ regex ដូច EDGE_ORIGIN_RE របស់ App (មិនដូច ➜ APK នៅ Netlify ជានិច្ចដោយស្ងាត់)
+    const androidWf = TEXT.get('.github/workflows/android-release.yml') || '';
+    const appEdgeRe = ((edgeOriginSrc.match(/const EDGE_ORIGIN_RE = \/(.+)\/;/) || [])[1] || '').replace(/\\\//g, '/').replace(/\(\?:/g, '(').replace(/\$$/, '/*$');
+    const wfEdgeRe = (androidWf.match(/elif ! \[\[ "\$\(printf '%s' "\$SUPABASE_URL" \| sed -e 's\/\^\[\[:space:\]\]\*\/\/' -e 's\/\[\[:space:\]\]\*\$\/\/' \| tr 'A-Z' 'a-z'\)" =~ (\S+) \]\]; then echo "::warning::GitHub Variable SUPABASE_URL /) || [])[1] || '';
+    ok(appEdgeRe.length > 20 && wfEdgeRe === appEdgeRe && /if \[ -z "\$SUPABASE_URL" \]; then echo "::warning::GitHub Variable SUPABASE_URL/.test(androidWf)
+        && /SUPABASE_URL: \$\{\{ vars\.SUPABASE_URL \}\}/.test(androidWf),
+        'android-release ៖ ព្រមានពេល GitHub Variable SUPABASE_URL ខ្វះ ឬមិនដូច EDGE_ORIGIN_RE របស់ App', wfEdgeRe + ' | ' + appEdgeRe);
 }
 
 // ── គ. ទិន្នន័យអតិថិជន (PII) ──────────────────────────────────────────────────────

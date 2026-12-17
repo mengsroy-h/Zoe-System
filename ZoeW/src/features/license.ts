@@ -10,6 +10,7 @@ import { captureAuthDatabaseGuard } from './exchange-rate';
 import { refreshShopBoundUi } from './lookup-config';
 import { offerNextStepAfterLogin } from './next-step';
 import { requestPinBeforeConfig } from './pin';
+import { noteLicenseExpiry, refreshShopExpiryView, shopExpiryWantsLicenseCheck } from './shop-expiry';
 import { armSessionExpiryCheck } from './session';
 import { dbListenersBelongToSession, initDatabaseListeners } from '../services/db-listeners';
 import { withTimeout } from '../services/network';
@@ -49,12 +50,14 @@ export async function ensureAppActivated() {
     if (viewState.backendKind === 'supabase') {
         pendingActivation = null;
         closeModal('activationModal');
+        refreshShopExpiryView();
         return true;
     }
     const hasInvitation = restoreLicenseInvitationIntent();
     const sessionIsCurrent = captureAuthDatabaseGuard();
     const status = await ZoeLicense.getStatus(LICENSE_APP_CODE);
     if (!sessionIsCurrent()) return false;
+    noteLicenseExpiry(status);
     pendingActivation = status.reason === 'clock-unverified' ? { isCurrent: sessionIsCurrent, user: firebaseState.auth && firebaseState.auth.currentUser, generation: firebaseState.authGeneration } : null;
     if (status.state === 'active') {
         if (hasInvitation) { viewState.seatEnrollmentOnly = true; openModalHelper('activationModal'); }
@@ -99,6 +102,10 @@ export function runPeriodicLicenseCheck() {
     }).finally(() => {
         firebaseState.licenseRecheckInFlight = false;
     });
+}
+
+export function runShopExpiryLicenseCheck() {
+    return shopExpiryWantsLicenseCheck() ? runPeriodicLicenseCheck() : Promise.resolve(false);
 }
 
 let seatEnrollmentOperation = null;

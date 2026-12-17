@@ -360,6 +360,7 @@ export interface UiState {
     notifyDrawerOpen: boolean;
     notifyView: import('../features/notifications').NotifyView | null;
     notifyRemovedView: import('../features/notifications').NotifyRemovedView | null;
+    shopExpiryNotice: import('../features/shop-expiry').ShopExpiryNotice | null;
     notifyRemovedSeenIds: string[];
     notifyFeed: import('../features/notifications').NotifyFeedItem[];
     notifySellerFeed: import('../features/notifications').NotifyFeedItem[];
@@ -472,6 +473,7 @@ export const uiState = createStore<UiState>('uiState', {
     notifyDrawerOpen: false,
     notifyView: null,
     notifyRemovedView: null,
+    shopExpiryNotice: null,
     notifyRemovedSeenIds: [],
     notifyFeed: [],
     notifySellerFeed: [],

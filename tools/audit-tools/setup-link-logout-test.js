@@ -167,6 +167,15 @@ for (const app of ['ZoeW']) {
         ok(pushDecls.every(Boolean), 'រកឃើញ state និងមុខងារពិតសម្រាប់សម្អាត Push schedule');
         pushDecls.filter(Boolean).forEach((decl) => vm.runInContext(decl, ctx));
         vm.runInContext('pushScheduleRun = { current: () => true }; pushRuntime.scheduleInFlight = true; pushRuntime.scheduleAttemptAt = 123;', ctx);
+        const shopExpiryDecls = [
+            (src.match(/^ *const shopExpiryRuntime = \{[\s\S]*?^ *\};/m) || [])[0],
+            sliceFn(src, 'resetShopExpiry')
+        ];
+        ok(shopExpiryDecls.every(Boolean), 'រកឃើញ state និងមុខងារពិតសម្រាប់សម្អាតការរំលឹកគណនីហាងជិតផុតកំណត់');
+        shopExpiryDecls.filter(Boolean).forEach((decl) => vm.runInContext(decl, ctx));
+        vm.runInContext("shopExpiryRuntime.license = { owner: 'old', expiresAt: 1, at: 1 }; shopExpiryRuntime.licenseWanted = true; shopExpiryRuntime.licenseAskedAt = 9; shopExpiryRuntime.account = { owner: 'old', tenant: 't', active: true, expiresAt: 1, at: 1 };"
+            + " shopExpiryRuntime.checkOwner = 'old'; shopExpiryRuntime.checkedAt = 5; shopExpiryRuntime.checkFailed = true; shopExpiryRuntime.seen = 'old|d'; shopExpiryRuntime.toasted = 'old|d';"
+            + " uiState.shopExpiryNotice = { shop: 'old', day: 'd', daysLeft: 1, expiresAt: 1, title: 't', detail: 'x', isNew: true };", ctx);
         const keyRestoreDecls = [
             (src.match(/^ *let lookupKeyRestoreOwner = .*$/m) || [])[0],
             sliceFn(src, 'invalidateLookupKeyRestore')
@@ -313,6 +322,11 @@ for (const app of ['ZoeW']) {
         const pushSchedule = vm.runInContext('({ owner: pushScheduleRun, pending: pushRuntime.scheduleInFlight, attempted: pushRuntime.scheduleAttemptAt })', ctx);
         ok(pushSchedule.owner === null && pushSchedule.pending === false && pushSchedule.attempted === 0,
             'ចាកចេញ ➜ សម្អាតម្ចាស់ និងស្ថានភាពរង់ចាំ Push schedule', pushSchedule);
+        const shopExpiryAfter = vm.runInContext('({ license: shopExpiryRuntime.license, wanted: shopExpiryRuntime.licenseWanted, asked: shopExpiryRuntime.licenseAskedAt, account: shopExpiryRuntime.account, owner: shopExpiryRuntime.checkOwner,'
+            + ' checkedAt: shopExpiryRuntime.checkedAt, failed: shopExpiryRuntime.checkFailed, seen: shopExpiryRuntime.seen, toasted: shopExpiryRuntime.toasted, notice: uiState.shopExpiryNotice })', ctx);
+        ok(shopExpiryAfter.license === null && shopExpiryAfter.wanted === false && shopExpiryAfter.asked === 0 && shopExpiryAfter.account === null && shopExpiryAfter.owner === '' && shopExpiryAfter.checkedAt === 0
+            && shopExpiryAfter.failed === false && shopExpiryAfter.seen === '' && shopExpiryAfter.toasted === '' && shopExpiryAfter.notice === null,
+            'ចាកចេញ ➜ ថ្ងៃផុតកំណត់ និងការរំលឹកគណនីហាងចាស់មិនរស់រាន', shopExpiryAfter);
         ok(vm.runInContext('lookupKeyRestoreOwner', ctx) === null, 'ចាកចេញ ➜ បោះបង់ការស្តារ key ដែលកំពុងរង់ចាំ');
         ok(ctx.document._els.ztoPalmUsernameInput.value === '' && ctx.document._els.ztoPalmPasswordInput.value === '',
             'ចាកចេញ ➜ គណនី និងពាក្យសម្ងាត់ Palm ក្នុងផ្ទាំងត្រូវសម្អាត');

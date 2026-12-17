@@ -4,6 +4,7 @@ import { APP_VERSION } from '../../core/version';
 import { NOTIFY_EXPIRY_HOURS_MAX, NOTIFY_GROUP_EXPIRY, NOTIFY_GROUP_REMOVED, NOTIFY_RETURN_DUE_TEXT, NOTIFY_RETURN_POLICY_TEXT, NOTIFY_RETURN_SOON_TEXT, NOTIFY_RETURN_STEP_TEXT, newerAppVersion, visibleNotifyFeed, type NotifyExpiryRow, type NotifyFeedItem, type NotifyRemovedRow, type NotifyRemovedView, type NotifyView } from '../../features/notifications';
 import { APK_ERROR_TEXT, type ApkReleaseState, type ApkUpdateState } from '../../features/apk-update';
 import { PUSH_STATUS_TEXT, type PushStatus } from '../../features/push';
+import type { ShopExpiryNotice } from '../../features/shop-expiry';
 import { isNativeApp } from '../../platform/native';
 import { onAct } from '../actions';
 import { useStoreFields } from '../hooks/useStore';
@@ -39,6 +40,19 @@ function PushSection({ status }: { status: PushStatus }) {
                     {status === 'on' ? '🔕 បិទការជូនដំណឹង' : (status === 'busy' ? '⏳ កំពុងភ្ជាប់…' : '🔔 បើកការជូនដំណឹង')}
                 </button>
             ) : null}
+        </section>
+    );
+}
+
+function ShopExpirySection({ notice }: { notice: ShopExpiryNotice | null }) {
+    if (!notice) return null;
+    return (
+        <section className="notify-section" id="notifyShopExpirySection">
+            <div className="notify-summary is-warn notify-shop-expiry" id="notifyShopExpiry">
+                <strong>{notice.title}</strong>
+                {notice.isNew ? <span className="notify-new-tag">ថ្មី</span> : null}
+                <div>{notice.detail}</div>
+            </div>
         </section>
     );
 }
@@ -314,7 +328,7 @@ function FeedSection({ feed, seen }: { feed: NotifyFeedItem[]; seen: string[] })
 }
 
 export function NotifyDrawer() {
-    const s = useStoreFields(uiState, ['notifyDrawerOpen', 'notifyView', 'notifyRemovedView', 'notifyFeed', 'notifySellerFeed', 'notifySeenIds', 'notifyDismissedIds', 'updateReady', 'pushStatus', 'appUpdateCheck']);
+    const s = useStoreFields(uiState, ['notifyDrawerOpen', 'notifyView', 'notifyRemovedView', 'shopExpiryNotice', 'notifyFeed', 'notifySellerFeed', 'notifySeenIds', 'notifyDismissedIds', 'updateReady', 'pushStatus', 'appUpdateCheck']);
     const open = s.notifyDrawerOpen;
     return (
         <aside className={open ? 'side-drawer side-drawer-right open' : 'side-drawer side-drawer-right'} id="notifyDrawer" aria-hidden={open ? 'false' : 'true'}>
@@ -331,6 +345,7 @@ export function NotifyDrawer() {
                 </button>
             </div>
             <div className="drawer-body">
+                <ShopExpirySection notice={s.shopExpiryNotice} />
                 <PushSection status={s.pushStatus} />
                 <ExpirySection view={s.notifyView} />
                 <RemovedSection view={s.notifyRemovedView} />

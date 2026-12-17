@@ -1920,7 +1920,7 @@ testToastAdmissionFixture();
             'let pendingBarcode = "OLD_SHOP_SCAN", editingItemId = "old-shop-row", pinTargetAction = () => {}; securityState.pinFlowGeneration = 7; scanState.pendingScanSession = { db: "old", auth: 0 };',
             'const expandedTrashGroups = new Set(), ztoListSignedProbe = new Map();',
             sliceConst('ENTRY_SCAN_MODE_KEY'),
-            ...['cancelLicenseInvitation', 'clearLicenseInvitationIntent', 'resetHealthCheck', 'hidePhoneSuggestions', 'setPhoneSearchPulledUp', 'resetPushScheduleSession', 'restoreAfterPdfExport', 'resetBatchScan', 'resetScanQueue', 'resetZtoPalmRefresh', 'resetPhoneView', 'resetChangePin', 'invalidateLookupKeyRestore', 'cancelPendingLookupUnlock', 'clearLookupStatus', 'clearSheetImportSession', 'forgetSupabaseDocsCache', 'resetScanConfirm', 'endPanelGlideSnapPause', 'showAppChrome', 'closeConfigQrScanner', 'cancelZtoPalmSign', 'cancelZtoPalmLogin', 'safeFocusScanner', 'resumeScanVideo'].map(name => 'function ' + name + '() { (__log.leafCalls = __log.leafCalls || []).push("' + name + '"); }'),
+            ...['cancelLicenseInvitation', 'clearLicenseInvitationIntent', 'resetHealthCheck', 'hidePhoneSuggestions', 'setPhoneSearchPulledUp', 'resetPushScheduleSession', 'resetShopExpiry', 'restoreAfterPdfExport', 'resetBatchScan', 'resetScanQueue', 'resetZtoPalmRefresh', 'resetPhoneView', 'resetChangePin', 'invalidateLookupKeyRestore', 'cancelPendingLookupUnlock', 'clearLookupStatus', 'clearSheetImportSession', 'forgetSupabaseDocsCache', 'resetScanConfirm', 'endPanelGlideSnapPause', 'showAppChrome', 'closeConfigQrScanner', 'cancelZtoPalmSign', 'cancelZtoPalmLogin', 'safeFocusScanner', 'resumeScanVideo'].map(name => 'function ' + name + '() { (__log.leafCalls = __log.leafCalls || []).push("' + name + '"); }'),
             sliceFn('isPinFlowPending'),
             sliceFn('closeModal'),
             'const fixtureCloseModal = closeModal; closeModal = id => { (__log.closed = __log.closed || []).push(id); return fixtureCloseModal(id); };',
@@ -2154,6 +2154,8 @@ testToastAdmissionFixture();
             !(same.log.leafCalls || []).includes('cancelLicenseInvitation') && !(same.log.leafCalls || []).includes('clearLicenseInvitationIntent'));
         ok('ប្តូរ Config៖ បញ្ចប់វគ្គ «🔑 ប្តូរ PIN» (resetChangePin) ⛔ គន្លឹះ PIN មិននៅឆ្លង Backend',
             (reconfigured.log.leafCalls || []).includes('resetChangePin'), reconfigured.log.leafCalls);
+        ok('ប្តូរ Config៖ សម្អាតការរំលឹកគណនីហាងជិតផុតកំណត់ (resetShopExpiry) ⛔ ថ្ងៃផុតរបស់ហាងចាស់មិនឆ្លង Backend',
+            (reconfigured.log.leafCalls || []).includes('resetShopExpiry'), reconfigured.log.leafCalls);
         const noCleanup = runInit(false, true, true);
         for (let i = 0; i < 8; i++) { await Promise.resolve(); noCleanup.release(); }
         ok('Negative control: omitted session cleanup retains stale edit and PIN intent',

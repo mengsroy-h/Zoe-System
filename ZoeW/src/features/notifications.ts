@@ -10,6 +10,7 @@ import { elapsedSince } from '../core/elapsed';
 import { barcodeAbandonIsRipe, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, parseTimestampFromId } from '../domain/barcode';
 import { checkApkRelease } from './apk-update';
 import { LICENSE_APP_CODE } from './license';
+import { markShopExpirySeen, refreshShopExpiryView } from './shop-expiry';
 import { trashDisplayReasonOf, trashReasonOf } from './trash';
 import { isNativeApp, nativeWebOrigin } from '../platform/native';
 import { dbListenerViewIsStale, emptyViewMessage } from '../services/db-listeners';
@@ -224,6 +225,7 @@ export function refreshNotifyView() {
         || !firebaseState.isDatabaseInitialized || dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY);
     uiState.notifyView = nearExpiryView(dataState.scanHistory, getServerNow(), stale);
     refreshNotifyRemovedView();
+    refreshShopExpiryView();
 }
 
 export function removedParcelsView(deleted, now, stale, seen): NotifyRemovedView {
@@ -453,10 +455,11 @@ export function unseenFeedCount(items, seen) {
     return (Array.isArray(items) ? items : []).filter((it) => it && !seenSet.has(it.id)).length;
 }
 
-export function notifyBadgeCount(view, items, seen, removed?) {
+export function notifyBadgeCount(view, items, seen, removed?, shopNotice?) {
     const expiring = view && view.measurable ? Number(view.packages) || 0 : 0;
     const removedNew = removed && removed.measurable ? Number(removed.unseen) || 0 : 0;
-    return expiring + removedNew + unseenFeedCount(items, seen);
+    const shopNew = shopNotice && shopNotice.isNew ? 1 : 0;
+    return expiring + removedNew + shopNew + unseenFeedCount(items, seen);
 }
 
 export function markNotifyFeedSeen() {
@@ -533,6 +536,7 @@ export function openNotifyDrawer() {
     refreshDrawerGroups();
     refreshNotifyView();
     uiState.notifyDrawerOpen = true;
+    markShopExpirySeen();
     clearAppBadge();
     checkApkRelease(newerAppVersion(uiState.notifyFeed));
     fetchNotifyFeed(true).then(() => checkApkRelease(newerAppVersion(uiState.notifyFeed)));

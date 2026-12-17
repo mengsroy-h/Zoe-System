@@ -10,6 +10,7 @@ import { dbListenerViewIsStale } from '../services/db-listeners';
 import { fetchWithTimeout, withTimeout } from '../services/network';
 import { LICENSE_APP_CODE } from './license';
 import { dismissNotifyFeed, expiryScheduleTimes, fetchNotifyFeed, openNotifyDrawer } from './notifications';
+import { shopExpiryScheduleTag } from './shop-expiry';
 import { noteAppLockExcuse } from './app-lock';
 
 export type PushStatus = 'unknown' | 'unsupported' | 'needs-install' | 'native-unconfigured' | 'no-license'
@@ -671,7 +672,7 @@ export function syncExpirySchedule(force?: boolean): Promise<boolean> {
     if (pushIdentityMissing()) return Promise.resolve(false);
     const clock = captureClockOperation();
     const times = expiryScheduleTimes(dataState.scanHistory, getServerNow());
-    const sig = scheduleSignature(times);
+    const sig = scheduleSignature(times) + shopExpiryScheduleTag();
     if (!force && sig === saved.schedSig && elapsedSince(saved.schedAt) < PUSH_SCHEDULE_REFRESH_MS) return Promise.resolve(false);
     const scheduleDb = firebaseState.db;
     const generation = firebaseState.authGeneration;

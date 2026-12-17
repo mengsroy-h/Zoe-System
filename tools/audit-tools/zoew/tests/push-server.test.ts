@@ -16,13 +16,15 @@ import {
     FCM_CHANNEL_ID as SERVER_FCM_CHANNEL, LICENSE_APP_CODE, LICENSE_DB_URL_DEFAULT, LICENSE_KEY_PREFIX, LICENSE_PUBLIC_KEYS_JWK,
     PUSH_EXPIRY_HOUR, PUSH_NOTICE_MAX_AGE_MS, PUSH_OPEN_URL, PUSH_SCHEDULE_MAX_AGE_MS, PUSH_SUBS_PER_KEY_MAX, PUSH_SUBS_TOTAL_MAX, PUSH_SUBS_TOTAL_CEILING,
     PUSH_READ_TIMEOUT_MS, PUSH_SEND_TIMEOUT_MS, PUSH_SEND_CONCURRENCY, PUSH_RUN_BUDGET_MS,
+    PUSH_SHOP_EXPIRY_DAYS, PUSH_SHOP_EXPIRY_HOUR, PUSH_SHOP_NOTE_GAP_MS, PUSH_SHOP_PAY_TEXT, PUSH_SHOP_RECORD_MAX_AGE_MS,
     b64urlDecode, b64urlEncode, createPushService, encryptWebPushPayload, handlePushRequest, readPushConfig,
-    resetPushStateForTests, runPushCron, subscriptionKey, supabaseTenantKeyId, vapidAuthorization, webPushEndpointAllowed
+    resetPushStateForTests, runPushCron, shopExpiryDaysLeft as serverShopExpiryDaysLeft, subscriptionKey, supabaseTenantKeyId, vapidAuthorization, webPushEndpointAllowed
 } from '../../../../ZoeW/netlify/lib/push-core.mjs';
 import { LICENSE_APP_CODE as CLIENT_APP_CODE } from '../../../../ZoeW/src/features/license';
 import { FCM_CHANNEL_ID as CLIENT_FCM_CHANNEL, PUSH_OPEN_PARAM } from '../../../../ZoeW/src/features/push';
 import { expiryScheduleTimes, nearExpiryView } from '../../../../ZoeW/src/features/notifications';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
+import { SHOP_EXPIRY_PAY_TEXT, SHOP_EXPIRY_REMIND_DAYS, shopExpiryDaysLeft, shopExpiryDetail, shopExpiryTitle } from '../../../../ZoeW/src/features/shop-expiry';
 
 const LICENSE_SRC = readFileSync(path.resolve(__dirname, '../../../../ZoeW', 'public', 'license-verify.js'), 'utf8');
 const ANDROID_MANIFEST = readFileSync(path.resolve(__dirname, '../../../../ZoeW', 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
@@ -258,7 +260,7 @@ describe('ស្នាមភ្ជាប់ ៖ ដេរីវេពីកូ�
 describe('អត្តសញ្ញាណ ៖ Activation Key', () => {
     it('Key ពិត + License Project ល្អ ➜ ទទួល · ផ្ទៀង marker រាល់សំណើ', async () => {
         const h = harness();
-        expect(await h.service.verifyLicense(GOOD)).toEqual({ ok: true, keyId: KEY_ID });
+        expect(await h.service.verifyLicense(GOOD)).toEqual({ ok: true, keyId: KEY_ID, expiresAt: h.db[KEY_ID].expiresAt, source: 'license' });
         await h.service.verifyLicense(GOOD);
         expect(h.calls.filter((c) => c.url.includes('/license_keys/'))).toHaveLength(2);
     });
@@ -1353,4 +1355,264 @@ it.each(['rejected', 'unknown'])('រំលឹក៖ ជោគជ័យមួយ
     h.push = url => { attempts.push(url); return { status: 201 }; };
     expect(await h.service.dispatchExpiry()).toMatchObject({ keys: 0, sent: 0 });
     expect(attempts).toHaveLength(2);
+});
+
+
+describe('⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (ម៉ោង ៩ ព្រឹក Asia/Phnom_Penh · ៣ ថ្ងៃមុន · រៀងរាល់ថ្ងៃ)', () => {
+    const DAY = 24 * 3600e3;
+    const at9 = Date.UTC(2026, 8, 29, PUSH_SHOP_EXPIRY_HOUR - 7, 2, 0);
+    const TENANT_C = '33333333-4444-5555-6666-777777777777';
+    const SB_EXPIRING = sbJwt('u-expiring', { exp: Math.floor(NOW / 1000) + 30 * 86400 });
+    const shopKey = (keyId: string) => 'shop/' + keyId;
+
+    function collect(h: Harness) {
+        const sent: { url: string; body: Buffer }[] = [];
+        h.push = (url, init) => { sent.push({ url, body: init.body }); return { status: 201 }; };
+        return sent;
+    }
+
+    it('ស្នាមភ្ជាប់ ៖ ចំនួនថ្ងៃ · អត្ថបទ · ការគណនាថ្ងៃនៅសល់ (ព្រំដែនពាក់កណ្ដាលអធ្រាត្រ Phnom Penh) ស្មើ App', () => {
+        expect(PUSH_SHOP_EXPIRY_DAYS).toBe(SHOP_EXPIRY_REMIND_DAYS);
+        expect(PUSH_SHOP_PAY_TEXT).toBe(SHOP_EXPIRY_PAY_TEXT);
+        const svc = harness().service;
+        const midnight = Date.UTC(2026, 9, 1, 17, 0, 0);
+        const exps = [midnight - 1, midnight, midnight + 1, at9 + 3 * DAY, at9 + 3 * DAY + 15 * 3600e3, at9 + 6 * 3600e3];
+        const ats = [at9, midnight - DAY - 1, midnight - DAY, midnight - 2 * DAY + 1, at9 - 9 * 3600e3, midnight - 1];
+        for (const exp of exps) {
+            for (const at of ats) expect(serverShopExpiryDaysLeft(exp, at), exp + '@' + at).toBe(shopExpiryDaysLeft(exp, at));
+            for (let d = 0; d <= PUSH_SHOP_EXPIRY_DAYS; d++) {
+                const msg = svc.shopExpiryMessage(d, exp);
+                expect(msg.title).toBe(shopExpiryTitle(d));
+                expect(msg.body).toBe(shopExpiryDetail(exp));
+            }
+        }
+        expect(serverShopExpiryDaysLeft(at9, at9)).toBe(-1);
+        expect(serverShopExpiryDaysLeft(NaN, at9)).toBe(-1);
+        expect(shopExpiryDaysLeft(at9 - 1, at9)).toBe(-1);
+        expect(shopExpiryTitle(0)).toContain('ថ្ងៃនេះ');
+        expect(shopExpiryTitle(2)).toContain('2 ថ្ងៃ');
+    });
+
+    it('Activation Key ៖ ៣ ថ្ងៃមុន ➜ ម៉ោង ៩ ម្តងក្នុងមួយថ្ងៃ រហូតថ្ងៃផុត · ផុតរួច ➜ ឈប់ · Key ផ្សេងមិនទទួល · ឧបករណ៍ឌិគ្រីបបាន', async () => {
+        const h = harness();
+        const exp = at9 + 3 * DAY + 5 * 3600e3;
+        h.db[KEY_ID].expiresAt = exp;
+        h.clock.now = at9 - 3600e3;
+        const mine = webSub();
+        const other = webSub();
+        expect(await h.service.subscribe(GOOD, mine.sub)).toMatchObject({ ok: true });
+        expect(await h.service.subscribe(OTHER, other.sub)).toMatchObject({ ok: true });
+        expect(JSON.parse(h.store.data.get(shopKey(KEY_ID))!.value)).toMatchObject({ expiresAt: exp, source: 'license' });
+        const sent = collect(h);
+        for (let d = 0; d <= 4; d++) {
+            h.clock.now = at9 + d * DAY;
+            await h.service.dispatchShopExpiry();
+            h.clock.now += 5 * 60e3;
+            expect(await h.service.dispatchShopExpiry(), 'ម្តងក្នុងមួយថ្ងៃ').toMatchObject({ sent: 0, keys: 0 });
+        }
+        expect(sent.map((x) => x.url)).toEqual([mine.sub.endpoint, mine.sub.endpoint, mine.sub.endpoint, mine.sub.endpoint]);
+        const msgs = sent.map((x) => decryptWebPush(x.body, mine.ua));
+        expect(msgs.map((m) => m.title)).toEqual([3, 2, 1, 0].map(shopExpiryTitle));
+        msgs.forEach((m) => {
+            expect(m.body).toBe(shopExpiryDetail(exp));
+            expect(m.body).toContain(SHOP_EXPIRY_PAY_TEXT);
+            expect(m.url).toBe(PUSH_OPEN_URL);
+        });
+    });
+
+    it('ក្រៅម៉ោង ៩ · នៅសល់ ៤ ថ្ងៃ ➜ គ្មាន · Extend · Revoke · Key បាត់ក្រោយកត់ ➜ គ្មាន (អាន License ផ្ទាល់ពេលផ្ញើ)', async () => {
+        const h = harness();
+        h.db[KEY_ID].expiresAt = at9 + 4 * DAY;
+        h.clock.now = at9 - 3600e3;
+        await h.service.subscribe(GOOD, webSub().sub);
+        const sent = collect(h);
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ reason: 'not-hour' });
+        h.clock.now = at9;
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 0 });
+        expect(JSON.parse(h.store.data.get(shopKey(KEY_ID))!.value).expiresAt).toBe(at9 + 4 * DAY);
+        h.db[KEY_ID] = { expiresAt: at9 + 30 * DAY, revoked: false };
+        h.clock.now = at9 + DAY;
+        expect(await h.service.dispatchShopExpiry(), 'Extend ក្រោយកត់ ➜ គ្មាន').toMatchObject({ keys: 0 });
+        h.db[KEY_ID] = { expiresAt: at9 + 2 * DAY, revoked: true };
+        expect(await h.service.dispatchShopExpiry(), 'Revoke ➜ គ្មាន').toMatchObject({ keys: 0 });
+        delete h.db[KEY_ID];
+        expect(await h.service.dispatchShopExpiry(), 'Key បាត់ ➜ គ្មាន').toMatchObject({ keys: 0 });
+        expect(sent).toHaveLength(0);
+        expect(h.store.data.has('state/shop-expiry/' + KEY_ID)).toBe(false);
+    });
+
+    it('⛔ ថ្ងៃផុតដែលកត់នៅឆ្ងាយ (> ៣ ថ្ងៃ) ឬផុតរួច ➜ មិនអាន License Project រាល់ run ម៉ោង ៩ (Key ចាស់ៗមិនបង្កើតសំណើ ១២ ដង/ថ្ងៃ)', async () => {
+        const h = harness();
+        h.db[KEY_ID].expiresAt = at9 + 10 * DAY;
+        h.clock.now = at9 - 3600e3;
+        await h.service.subscribe(GOOD, webSub().sub);
+        const licenseReads = () => h.calls.filter((c) => c.url.includes('/license_keys/')).length;
+        const before = licenseReads();
+        for (let run = 0; run < 12; run++) {
+            h.clock.now = at9 + run * 5 * 60e3;
+            expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 0 });
+        }
+        expect(licenseReads() - before, 'ឆ្ងាយ ➜ ០ សំណើ').toBe(0);
+        h.store.data.set(shopKey(KEY_ID), { value: JSON.stringify({ expiresAt: at9 - DAY, source: 'license', at: at9 - 2 * DAY }), etag: 'old' });
+        h.clock.now = at9 + DAY;
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 0 });
+        expect(licenseReads() - before, 'ផុតរួច ➜ ០ សំណើ').toBe(0);
+        h.db[KEY_ID].expiresAt = at9 + 3 * DAY;
+        h.clock.now = at9 + DAY - 3600e3;
+        await h.service.subscribe(GOOD, webSub().sub);
+        const sent = collect(h);
+        const mid = licenseReads();
+        h.clock.now = at9 + DAY;
+        expect(await h.service.dispatchShopExpiry(), 'ចូលបង្អួច ➜ អានផ្ទាល់ ហើយផ្ញើ').toMatchObject({ keys: 1 });
+        expect(licenseReads() - mid).toBe(1);
+        expect(sent.length).toBeGreaterThan(0);
+    });
+
+    it('⛔ Key ក្នុងបង្អួច តែគ្មានឧបករណ៍ចុះឈ្មោះ (`bykey/` ទទេ) ➜ មិនអាន License Project', async () => {
+        const h = harness();
+        h.db[KEY_ID].expiresAt = at9 + 2 * DAY;
+        h.clock.now = at9 - 3600e3;
+        expect(await h.service.saveSchedule(GOOD, [])).toMatchObject({ ok: true });
+        expect(h.store.data.has(shopKey(KEY_ID))).toBe(true);
+        expect(h.store.data.has('bykey/' + KEY_ID)).toBe(false);
+        const before = h.calls.filter((c) => c.url.includes('/license_keys/')).length;
+        h.clock.now = at9;
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 0, sent: 0 });
+        expect(h.calls.filter((c) => c.url.includes('/license_keys/')).length - before).toBe(0);
+    });
+
+    it('⛔ License Project ដាច់ ➜ មិនផ្ញើ មិនចាក់សោថ្ងៃនេះ ➜ run បន្ទាប់ក្នុងម៉ោង ៩ ផ្ញើ ១ ដង', async () => {
+        const opts = { dbDown: false };
+        const h = harness(opts);
+        h.db[KEY_ID].expiresAt = at9 + DAY;
+        h.clock.now = at9 - 3600e3;
+        await h.service.subscribe(GOOD, webSub().sub);
+        const sent = collect(h);
+        opts.dbDown = true;
+        h.clock.now = at9;
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 0 });
+        expect(h.store.data.has('state/shop-expiry/' + KEY_ID)).toBe(false);
+        opts.dbDown = false;
+        h.clock.now = at9 + 5 * 60e3;
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 1, sent: 1 });
+        h.clock.now = at9 + 10 * 60e3;
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 0 });
+        expect(sent).toHaveLength(1);
+    });
+
+    it('ហាង Supabase ៖ ថ្ងៃផុតមកពី my_account ដែល Server ខ្លួនឯងអាន · ហាងផ្សេងមិនទទួល · កំណត់ត្រាចាស់ជាង ៤៨ ម៉ោង ➜ ស្ងាត់ · Extend ➜ ឧបករណ៍ check-in ➜ ឈប់', async () => {
+        const h = harness({ env: sbEnv() });
+        const exp = at9 + 3 * DAY;
+        SB_ACCOUNTS[SB_EXPIRING] = { tenant_id: TENANT_C, status: 'active', role: 'owner', expires_at: new Date(exp).toISOString() };
+        try {
+            h.clock.now = at9 - 3600e3;
+            const mine = webSub();
+            const other = webSub();
+            expect(await h.service.subscribe({ supabase: SB_EXPIRING }, mine.sub)).toMatchObject({ ok: true });
+            expect(await h.service.subscribe({ supabase: SB_OTHER }, other.sub)).toMatchObject({ ok: true });
+            const keyId = supabaseTenantKeyId(TENANT_C);
+            expect(JSON.parse(h.store.data.get(shopKey(keyId))!.value)).toMatchObject({ expiresAt: exp, source: 'supabase' });
+            expect(h.store.data.has(shopKey(supabaseTenantKeyId(TENANT_B))), 'គ្មាន expires_at ➜ មិនកត់').toBe(false);
+            const sent = collect(h);
+            h.clock.now = at9;
+            expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 1, sent: 1 });
+            expect(decryptWebPush(sent[0].body, mine.ua).title).toBe(shopExpiryTitle(3));
+            h.clock.now = at9 + DAY;
+            expect(await h.service.dispatchShopExpiry(), '២៥ ម៉ោង ➜ នៅទុកចិត្ត').toMatchObject({ keys: 1, sent: 1 });
+            h.clock.now = at9 + 2 * DAY;
+            expect(h.clock.now - (at9 - 3600e3)).toBeGreaterThan(PUSH_SHOP_RECORD_MAX_AGE_MS);
+            expect(await h.service.dispatchShopExpiry(), 'គ្មានឧបករណ៍ check-in លើស ៤៨ ម៉ោង ➜ មិនអះអាងលើទិន្នន័យចាស់').toMatchObject({ keys: 0 });
+            expect(await h.service.saveSchedule({ supabase: SB_EXPIRING }, [])).toMatchObject({ ok: true });
+            h.clock.now += 5 * 60e3;
+            expect(await h.service.dispatchShopExpiry(), 'check-in ➜ ថ្ងៃដដែលនៅផ្ញើបាន').toMatchObject({ keys: 1, sent: 1 });
+            SB_ACCOUNTS[SB_EXPIRING] = { ...SB_ACCOUNTS[SB_EXPIRING], expires_at: new Date(exp + 30 * DAY).toISOString() };
+            expect(await h.service.saveSchedule({ supabase: SB_EXPIRING }, [])).toMatchObject({ ok: true });
+            expect(JSON.parse(h.store.data.get(shopKey(keyId))!.value).expiresAt, 'Extend ➜ សរសេរភ្លាម (មិនរង់ចាំគម្លាត ១ ម៉ោង)').toBe(exp + 30 * DAY);
+            h.clock.now = at9 + 3 * DAY;
+            expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 0 });
+            expect(sent.map((x) => x.url)).toEqual([mine.sub.endpoint, mine.sub.endpoint, mine.sub.endpoint]);
+        } finally {
+            delete SB_ACCOUNTS[SB_EXPIRING];
+        }
+    });
+
+    it('កំណត់ត្រាថ្ងៃផុត ៖ ថ្ងៃដដែលក្នុង ១ ម៉ោង ➜ មិនសរសេរម្តងទៀត · Blobs ព្យួរ ➜ subscribe/schedule នៅឆ្លើយក្នុងពិដាន', async () => {
+        const h = harness();
+        h.clock.now = at9 - 3600e3;
+        const set = vi.spyOn(h.store, 'setJSON');
+        await h.service.saveSchedule(GOOD, []);
+        await h.service.saveSchedule(GOOD, []);
+        expect(set.mock.calls.filter((c) => c[0] === shopKey(KEY_ID))).toHaveLength(1);
+        h.clock.now += PUSH_SHOP_NOTE_GAP_MS + 1;
+        await h.service.saveSchedule(GOOD, []);
+        expect(set.mock.calls.filter((c) => c[0] === shopKey(KEY_ID))).toHaveLength(2);
+        const read = h.store.getWithMetadata.bind(h.store);
+        h.store.getWithMetadata = (key: string) => (key.startsWith('shop/') ? new Promise(() => {}) : read(key));
+        vi.useFakeTimers();
+        const pending = h.service.saveSchedule(GOOD, []);
+        await vi.advanceTimersByTimeAsync(PUSH_READ_TIMEOUT_MS + 1);
+        expect(await pending).toMatchObject({ ok: true });
+        vi.useRealTimers();
+    });
+
+    it('⛔ កំណត់ត្រាថ្ងៃផុតរត់ស្របការងារ subscribe/schedule (មិនមុន) ➜ Blobs យឺតមិនបូកពេលលើចម្លើយ (code review ជុំទី ៤)', async () => {
+        const h = harness();
+        h.clock.now = at9 - 3600e3;
+        const read = h.store.getWithMetadata.bind(h.store);
+        h.store.getWithMetadata = (key: string) => (key.startsWith('shop/') ? new Promise(() => {}) : read(key));
+        vi.useFakeTimers();
+        let answered = false;
+        const sub = h.service.subscribe(GOOD, webSub().sub).then((r: any) => { answered = true; return r; });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(activeSubscriptionKeys(h.store), 'ការចុះឈ្មោះរួចខណៈកំណត់ត្រាថ្ងៃផុតនៅរង់ចាំ').toHaveLength(1);
+        expect(answered, 'ចម្លើយរង់ចាំកំណត់ត្រា (ក្នុងពិដាន) មិនទុកការងារបន្ទាប់ចម្លើយ').toBe(false);
+        await vi.advanceTimersByTimeAsync(PUSH_READ_TIMEOUT_MS + 1);
+        expect(await sub).toMatchObject({ ok: true });
+        const sched = h.service.saveSchedule(GOOD, [at9 + 3600e3]);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(h.store.data.has('sched/' + KEY_ID), 'កាលវិភាគសរសេររួចខណៈកំណត់ត្រាថ្ងៃផុតនៅរង់ចាំ').toBe(true);
+        await vi.advanceTimersByTimeAsync(PUSH_READ_TIMEOUT_MS + 1);
+        expect(await sched).toMatchObject({ ok: true, count: 1 });
+        vi.useRealTimers();
+    });
+
+    it('cron ៖ ម៉ោង ៩ ➜ រំលឹកហាងមុនដំណឹងអ្នកលក់ · ម៉ោង ៨ ➜ មិនអានកំណត់ត្រាហាង', async () => {
+        const h = harness({ notices: {} });
+        h.db[KEY_ID].expiresAt = at9 + DAY;
+        h.clock.now = at9 - 3600e3;
+        await h.service.subscribe(GOOD, webSub().sub);
+        const lists: string[] = [];
+        const list = h.store.list.bind(h.store);
+        h.store.list = async (opts: any = {}) => { lists.push(opts.prefix || ''); return list(opts); };
+        const sent = collect(h);
+        const at8 = await runPushCron(h.service, () => h.clock.now);
+        expect(at8.shopExpiry).toMatchObject({ reason: 'not-hour' });
+        expect(lists).not.toContain('shop/');
+        h.clock.now = at9;
+        const out = await runPushCron(h.service, () => h.clock.now);
+        expect(out.shopExpiry).toMatchObject({ keys: 1, sent: 1 });
+        expect(out.expiry).toMatchObject({ reason: 'not-hour' });
+        expect(sent).toHaveLength(1);
+        const order: string[] = [];
+        for (const name of ['dispatchExpiry', 'dispatchShopExpiry', 'dispatchNotices']) {
+            const fn = (h.service as any)[name].bind(h.service);
+            (h.service as any)[name] = async (...args: any[]) => { order.push(name); return fn(...args); };
+        }
+        await runPushCron(h.service, () => h.clock.now);
+        expect(order, 'លំដាប់ ៖ ផុតកញ្ចប់ ➜ គណនីហាង ➜ ដំណឹងអ្នកលក់').toEqual(['dispatchExpiry', 'dispatchShopExpiry', 'dispatchNotices']);
+    });
+
+    it('⛔ cron ២ រត់ព្រមគ្នាម៉ោង ៩ ➜ ចាក់សោថ្ងៃ (ETag) ➜ ផ្ញើតែ ១ ដង', async () => {
+        const h = harness();
+        h.db[KEY_ID].expiresAt = at9 + DAY;
+        h.clock.now = at9 - 3600e3;
+        await h.service.subscribe(GOOD, webSub().sub);
+        const sent = collect(h);
+        h.clock.now = at9;
+        const [a, b] = await Promise.all([h.service.dispatchShopExpiry(), h.service.dispatchShopExpiry()]);
+        expect(sent).toHaveLength(1);
+        expect((a.sent || 0) + (b.sent || 0)).toBe(1);
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ sent: 0 });
+        expect(sent).toHaveLength(1);
+    });
 });

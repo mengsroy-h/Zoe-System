@@ -27,6 +27,7 @@ import { resetChangePin } from './pin-change';
 import { ztoListSignedProbe } from './zto-list-sync';
 import { resetZtoFinalMarks } from './zto-final-marks';
 import { resetPushScheduleSession } from './push';
+import { resetShopExpiry } from './shop-expiry';
 import { clearZtoPickupStatusStore } from './zto-status';
 import { DB_OP_TIMEOUT_MS, withTimeout } from '../services/network';
 import { forceDatabaseReconnect } from '../services/connection';
@@ -222,6 +223,7 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
     clearZtoPickupStatusStore();
     resetZtoFinalMarks();
     resetPushScheduleSession();
+    resetShopExpiry();
     ztoState.ztoBannerView = null;
     ztoState.ztoSyncListView = null;
     ztoState.ztoStatusModalSig = '';

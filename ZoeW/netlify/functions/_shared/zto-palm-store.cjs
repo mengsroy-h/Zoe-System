@@ -12,6 +12,7 @@ const ROUTE_UNKNOWN_CACHE_MS = 15000;
 const ROUTE_REPLY_FAILED_MS = 5000;
 const JOURNAL_PREFIX = 'palm-sign-v1/';
 const JOURNAL_SETTLE_MS = 120000;
+const JOURNAL_RETENTION_MS = 90 * 86400000;
 const BACKFILL_KEYS_PER_CALL = 200;
 const BACKFILL_BUDGET_MS = 4000;
 const BACKFILL_DEADLINE_MS = BACKFILL_BUDGET_MS + STORE_TIMEOUT_MS;
@@ -302,6 +303,11 @@ function settling(key, metadata, now) {
     return age < JOURNAL_SETTLE_MS;
 }
 
+function expired(key, metadata, now) {
+    if (!key.startsWith(JOURNAL_PREFIX) || !Number.isFinite(metadata.at)) return false;
+    return now - metadata.at > JOURNAL_RETENTION_MS;
+}
+
 async function readOld(inner, key) {
     let old;
     try { old = await inner.getWithMetadata(key, STRONG_TEXT); } catch (_) { throw storeError('old'); }
@@ -313,7 +319,7 @@ async function readOld(inner, key) {
 
 async function copyOld(store, inner, key, now) {
     const old = await readOld(inner, key);
-    if (!old) return 'none';
+    if (!old || expired(key, old.metadata, now)) return 'none';
     if (settling(key, old.metadata, now)) return 'settling';
     await store.set(key, old.data, { onlyIfNew: true, metadata: old.metadata });
     return 'copied';
@@ -526,7 +532,7 @@ function resetRouteRepliesForTests() {
 }
 
 module.exports = {
-    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, PROBE_RETRY_MS, ROUTE_CACHE_MS, ROUTE_UNKNOWN_CACHE_MS, JOURNAL_SETTLE_MS, BACKFILL_KEYS_PER_CALL, BACKFILL_BUDGET_MS, BACKFILL_DEADLINE_MS, BACKFILL_PARALLEL, BACKFILL_SEEN_MS,
+    PALM_KEY_PREFIXES, PROBE_NAMES, STORE_RPCS, STORE_FUNCTION_PATH, STORE_TIMEOUT_MS, PROBE_RETRY_MS, ROUTE_CACHE_MS, ROUTE_UNKNOWN_CACHE_MS, JOURNAL_SETTLE_MS, JOURNAL_RETENTION_MS, BACKFILL_KEYS_PER_CALL, BACKFILL_BUDGET_MS, BACKFILL_DEADLINE_MS, BACKFILL_PARALLEL, BACKFILL_SEEN_MS,
     isPalmKey, edgePublishableKey, palmStoreConfig, palmConfigFingerprint, createPalmStore, refusingStore, routePalmBlobs, palmOnlyBlobs, blobsForNetlify, netlifyStoreKey,
     createRouteGate, isProbeQuery, isRouteQuery, probePalmStore, routeReply, probeHeaders, resetProbesForTests, resetRouteRepliesForTests
 };

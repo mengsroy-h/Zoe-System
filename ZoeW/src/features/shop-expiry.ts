@@ -5,6 +5,7 @@ import { firebaseState, uiState } from '../core/state';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { appZoneParts, getZoneDateKey } from '../core/timezone';
 import { viewState } from '../core/view-state';
+import { documentIsHidden } from '../platform/document-io';
 import { captureConnectionOperation } from '../services/connection-flow';
 import { withTimeout } from '../services/network';
 import { showToast } from '../ui/toast';
@@ -36,7 +37,9 @@ export const shopExpiryRuntime = {
     account: null as null | { owner: string; tenant: string; active: boolean; expiresAt: number },
     checkOwner: '',
     checkedAt: 0,
-    checking: false
+    checking: false,
+    seen: '',
+    toasted: ''
 };
 
 function zoneDayNumber(ms: number) {
@@ -169,12 +172,15 @@ export function refreshShopExpiryView() {
     if (viewState.backendKind === 'supabase') maybeRecheckAccount(owner);
     const shop = shopScope();
     const day = getZoneDateKey(now, 0);
+    const mark = shop + '|' + day;
     const saved = readShopExpirySaved();
     const sameShop = saved.shop === shop;
     const title = shopExpiryTitle(daysLeft);
     const detail = shopExpiryDetail(expiresAt);
-    setNotice({ shop, day, daysLeft, expiresAt, title, detail, isNew: !(sameShop && saved.seen === day) });
-    if (sameShop && saved.toast === day) return;
+    const seen = (sameShop && saved.seen === day) || shopExpiryRuntime.seen === mark;
+    setNotice({ shop, day, daysLeft, expiresAt, title, detail, isNew: !seen });
+    if ((sameShop && saved.toast === day) || shopExpiryRuntime.toasted === mark || documentIsHidden()) return;
+    shopExpiryRuntime.toasted = mark;
     writeShopExpirySaved({ shop, seen: sameShop ? saved.seen : '', toast: day });
     showToast('⚠️ ' + title + ' — ' + detail);
 }
@@ -182,6 +188,7 @@ export function refreshShopExpiryView() {
 export function markShopExpirySeen() {
     const notice = uiState.shopExpiryNotice;
     if (!notice || !notice.isNew || notice.shop !== shopScope()) return;
+    shopExpiryRuntime.seen = notice.shop + '|' + notice.day;
     const saved = readShopExpirySaved();
     writeShopExpirySaved({ shop: notice.shop, seen: notice.day, toast: saved.shop === notice.shop ? saved.toast : '' });
     setNotice(Object.assign({}, notice, { isNew: false }));
@@ -192,5 +199,7 @@ export function resetShopExpiry() {
     shopExpiryRuntime.account = null;
     shopExpiryRuntime.checkOwner = '';
     shopExpiryRuntime.checkedAt = 0;
+    shopExpiryRuntime.seen = '';
+    shopExpiryRuntime.toasted = '';
     uiState.shopExpiryNotice = null;
 }

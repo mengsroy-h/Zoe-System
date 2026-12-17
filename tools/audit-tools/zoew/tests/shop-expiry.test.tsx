@@ -187,6 +187,26 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         noteLicenseExpiry({ state: 'active', exp: NOW + DAY });
         expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 1 });
         expect(appLocalStore!.getItem(SHOP_EXPIRY_STATE_KEY)).toBeNull();
+        for (let i = 0; i < 5; i++) { clock += 60e3; refreshNotifyView(); }
+        expect(shopToasts(), 'ផ្ទុកមិនបាន ➜ នៅតែ toast ម្តងក្នុងមួយថ្ងៃ (មិនមែនរាល់ ៦០ វិនាទី)').toHaveLength(1);
+        openNotifyDrawer();
+        expect(uiState.shopExpiryNotice!.isNew).toBe(false);
+        for (let i = 0; i < 3; i++) { clock += 60e3; refreshNotifyView(); }
+        expect(uiState.shopExpiryNotice!.isNew, 'បើក 🔔 រួច ➜ ផ្លាកមិនត្រឡប់មកវិញ').toBe(false);
+        expect(notifyBadgeCount(null, [], [], null, uiState.shopExpiryNotice)).toBe(0);
+    });
+
+    it('⛔ App នៅខាងក្រោយ (hidden) ➜ មិន toast មិនកត់ថ្ងៃ toast · ត្រឡប់មកមើល ➜ toast ម្តង', async () => {
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+        await activateWith(NOW + DAY);
+        expect(uiState.shopExpiryNotice, 'ជួរ 🔔 នៅតែមាន').toMatchObject({ daysLeft: 1, isNew: true });
+        refreshNotifyView();
+        expect(shopToasts(), 'hidden ➜ toast មិនទាន់ចេញ').toHaveLength(0);
+        expect(JSON.parse(appLocalStore!.getItem(SHOP_EXPIRY_STATE_KEY) || '{}').toast || '').toBe('');
+        hidden.mockReturnValue(false);
+        refreshNotifyView();
+        refreshNotifyView();
+        expect(shopToasts()).toHaveLength(1);
     });
 });
 

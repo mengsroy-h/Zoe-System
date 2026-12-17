@@ -1441,6 +1441,33 @@ describe('⏳ រំលឹកគណនីហាងជិតផុតកំណត
         expect(h.store.data.has('state/shop-expiry/' + KEY_ID)).toBe(false);
     });
 
+    it('⛔ ថ្ងៃផុតដែលកត់នៅឆ្ងាយ (> ៣ ថ្ងៃ) ឬផុតរួច ➜ មិនអាន License Project រាល់ run ម៉ោង ៩ (Key ចាស់ៗមិនបង្កើតសំណើ ១២ ដង/ថ្ងៃ)', async () => {
+        const h = harness();
+        h.db[KEY_ID].expiresAt = at9 + 10 * DAY;
+        h.clock.now = at9 - 3600e3;
+        await h.service.subscribe(GOOD, webSub().sub);
+        const licenseReads = () => h.calls.filter((c) => c.url.includes('/license_keys/')).length;
+        const before = licenseReads();
+        for (let run = 0; run < 12; run++) {
+            h.clock.now = at9 + run * 5 * 60e3;
+            expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 0 });
+        }
+        expect(licenseReads() - before, 'ឆ្ងាយ ➜ ០ សំណើ').toBe(0);
+        h.store.data.set(shopKey(KEY_ID), { value: JSON.stringify({ expiresAt: at9 - DAY, source: 'license', at: at9 - 2 * DAY }), etag: 'old' });
+        h.clock.now = at9 + DAY;
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 0 });
+        expect(licenseReads() - before, 'ផុតរួច ➜ ០ សំណើ').toBe(0);
+        h.db[KEY_ID].expiresAt = at9 + 3 * DAY;
+        h.clock.now = at9 + DAY - 3600e3;
+        await h.service.subscribe(GOOD, webSub().sub);
+        const sent = collect(h);
+        const mid = licenseReads();
+        h.clock.now = at9 + DAY;
+        expect(await h.service.dispatchShopExpiry(), 'ចូលបង្អួច ➜ អានផ្ទាល់ ហើយផ្ញើ').toMatchObject({ keys: 1 });
+        expect(licenseReads() - mid).toBe(1);
+        expect(sent.length).toBeGreaterThan(0);
+    });
+
     it('⛔ License Project ដាច់ ➜ មិនផ្ញើ មិនចាក់សោថ្ងៃនេះ ➜ run បន្ទាប់ក្នុងម៉ោង ៩ ផ្ញើ ១ ដង', async () => {
         const opts = { dbDown: false };
         const h = harness(opts);

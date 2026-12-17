@@ -886,6 +886,8 @@ export function createPushService(deps) {
         const rec = await readJson('shop/' + keyId);
         const seen = rec && rec.data;
         if (!seen || typeof seen.expiresAt !== 'number' || !isFinite(seen.expiresAt) || seen.expiresAt <= 0) return 0;
+        const storedLeft = shopExpiryDaysLeft(seen.expiresAt, startedAt);
+        if (storedLeft < 0 || storedLeft > PUSH_SHOP_EXPIRY_DAYS) return 0;
         if (seen.source === 'license') {
             const life = await readLicenseLifecycle(keyId, seen.expiresAt);
             return life.ok ? life.expiresAt : 0;

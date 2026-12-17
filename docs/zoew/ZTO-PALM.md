@@ -249,7 +249,7 @@ Function `zto-order-detail` មានពីរកន្លែង ៖ Netlify (Oh
    - ⛔ secret របស់ Supabase ប្រើរួមគ្រប់ Function ៖ `ZOE_ALLOWED_ORIGINS` មានស្រាប់សម្រាប់ `register` ➜ កុំសរសេរជាន់ · ត្រូវមាន `https://zoew.netlify.app`
      (APK `https://localhost` Function ទទួលដោយខ្លួនឯង)។ `SUPABASE_URL` Supabase ដាក់ឲ្យស្រាប់។
 4. **Netlify** ➜ env `ZTO_PALM_STORE_SECRET` = តម្លៃក្នុង `palm-store.env` · `SUPABASE_URL` = `https://<project-ref>.supabase.co` **project ដូចជំហាន ៣**
-   (មានស្រាប់សម្រាប់ហាង Supabase · scope ត្រូវរាប់ Builds ផង ព្រោះ App អានពេល build · កុំកំណត់ `ZTO_PALM_STORE_URL` ទៅ project ផ្សេង) ➜ redeploy
+   (មានស្រាប់សម្រាប់ហាង Supabase · scope ត្រូវរាប់ទាំង **Functions** និង **Builds** ៖ Functions ៖ Netlify ហៅឃ្លាំង (ខ្វះ ➜ Palm 503 ក្រោយ redeploy) · Builds ៖ App អានពេល build · កុំកំណត់ `ZTO_PALM_STORE_URL` ទៅ project ផ្សេង) ➜ redeploy
    **ពេលគ្មាននរណាកំពុង Sign** ៖ ពេល redeploy ផ្លាស់ instance ចាស់ (Netlify Blobs) និងថ្មី (Supabase) អាចរត់ព្រមគ្នាមួយភ្លែត ➜ ការសរសេរពី instance ចាស់មិនចូល Supabase ទេ។
    ⛔ Netlify មិនត្រូវការ key Supabase ណាមួយទេ។ ➜ **លុបថតបណ្តោះអាសន្ន** (`rm -r "$PALM_DIR"`)។ `.gitignore` ក៏មិនឲ្យ commit `palm-store.env` ដែរ។
    ចាប់ពីពេលនេះ Palm លើ Netlify អាន/សរសេរឃ្លាំងនៅ Singapore ➜ ការហៅមួយៗយឺតជាង Netlify Blobs បន្តិច ➜ ធ្វើជំហាន ៥ ក្រោយបន្តិច។

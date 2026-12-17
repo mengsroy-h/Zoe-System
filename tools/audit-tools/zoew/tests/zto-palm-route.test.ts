@@ -80,10 +80,13 @@ describe('A707 ៖ platform/native មិនទាញ services/network ចូល
     it('zto-palm-route.ts import តែ core/* · fetchWithTimeout មកតាម nativeFunctionRequest (គ្មានកូដរត់ពេល import)', () => {
         const src = readFileSync(join(__dirname, '../../../../ZoeW/src/platform/zto-palm-route.ts'), 'utf8');
         const imports = [...src.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-        expect(imports.every((p) => p.startsWith('../core/') || p === './zto-palm-edge-origin'), imports.join(',')).toBe(true);
+        expect(imports.every((p) => p.startsWith('../core/') || p === './zto-palm-edge-origin' || p === './document-io'), imports.join(',')).toBe(true);
         expect(src).not.toMatch(/import\(/);
         const edgeOrigin = readFileSync(join(__dirname, '../../../../ZoeW/src/platform/zto-palm-edge-origin.ts'), 'utf8');
         expect(edgeOrigin).not.toMatch(/\bimport\b/);
+        const documentIo = readFileSync(join(__dirname, '../../../../ZoeW/src/platform/document-io.ts'), 'utf8');
+        expect(documentIo).not.toMatch(/\bimport\b/);
+        expect(src).not.toMatch(/\bdocument\./);
         const net = readFileSync(join(__dirname, '../../../../ZoeW/src/services/network.ts'), 'utf8');
         expect(net).toMatch(/nativeFunctionRequest\(url, opts, fetchWithTimeout\)/);
         expect(net).not.toMatch(/zto-palm-route/);

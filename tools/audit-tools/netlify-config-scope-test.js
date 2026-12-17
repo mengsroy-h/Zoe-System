@@ -356,7 +356,7 @@ EXPECTED.forEach((rel) => {
         !/SECRETS_SCAN_ENABLED|SECRETS_SCAN_OMIT_PATHS|SECRETS_SCAN_SMART_DETECTION/.test(src), rel);
     ok(app + ' ៖ ⛔ `SECRETS_SCAN_OMIT_KEYS` លើកលែងតែ `SUPABASE_URL` (URL សាធារណៈ · មិនមែន secret)',
         omitKeys === undefined || omitKeys === 'SUPABASE_URL', omitKeys);
-    const routeFile = app + '/src/platform/zto-palm-route.ts';
+    const routeFile = [app + '/src/platform/zto-palm-route.ts', app + '/app.js'].find((f) => fs.existsSync(path.join(ROOT, f))) || app + '/src/platform/zto-palm-route.ts';
     const edge = fs.existsSync(path.join(ROOT, routeFile)) && /ZTO_PALM_EDGE_ORIGIN = ztoPalmEdgeOriginFromEnv\(typeof __ZTO_PALM_EDGE_ORIGIN__ === 'string' \? __ZTO_PALM_EDGE_ORIGIN__ : ''\)/.test(read(routeFile));
     if (app === 'ZoeW') ok('ZoeW ៖ ជាន់អប្បបរមា ៖ រក origin ZTO Palm ពី env ឃើញក្នុង `' + routeFile + '`', edge, routeFile);
     if (edge) {

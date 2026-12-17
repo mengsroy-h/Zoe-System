@@ -5999,6 +5999,9 @@
     "ZoeW/src/platform/niimbot-transport.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/platform/zto-palm-edge-origin.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/platform/zto-palm-route.ts": {
       "policy": "zoew-app"
     },

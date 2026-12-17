@@ -15,6 +15,9 @@ export const SHOP_EXPIRY_PAY_TEXT = 'សូមទាក់ទងអ្នកល�
 export const SHOP_EXPIRY_STATE_KEY = 'zoew_shop_expiry_v1';
 export const SHOP_EXPIRY_RECHECK_MS = 30 * 60 * 1000;
 export const SHOP_EXPIRY_RECHECK_TIMEOUT_MS = 8000;
+export const SHOP_EXPIRY_RETRY_MS = 2 * 60 * 1000;
+export const SHOP_EXPIRY_CONFIRM_MS = 2 * SHOP_EXPIRY_RECHECK_MS;
+export const SHOP_EXPIRY_TOAST_FRESH_MS = 2 * 60 * 1000;
 
 export interface ShopExpiryNotice {
     shop: string;
@@ -38,6 +41,7 @@ export const shopExpiryRuntime = {
     checkOwner: '',
     checkedAt: 0,
     checking: false,
+    checkFailed: false,
     seen: '',
     toasted: ''
 };
@@ -132,6 +136,7 @@ async function recheckAccountExpiry(owner: string, tenant: string) {
     shopExpiryRuntime.checkOwner = owner;
     shopExpiryRuntime.checkedAt = Date.now();
     let changed = false;
+    shopExpiryRuntime.checkFailed = true;
     try {
         const rows = await withTimeout(transport.rpc('my_account', {}, SHOP_EXPIRY_RECHECK_TIMEOUT_MS,
             { observational: true, current, deadline: performance.now() + SHOP_EXPIRY_RECHECK_TIMEOUT_MS }),
@@ -140,6 +145,7 @@ async function recheckAccountExpiry(owner: string, tenant: string) {
         if (current() && row && String(row.tenant_id || '') === tenant) {
             const at = Date.parse(String(row.expires_at || ''));
             shopExpiryRuntime.account = { owner, tenant, active: row.status === 'active', expiresAt: Number.isFinite(at) ? at : 0, at: Date.now() };
+            shopExpiryRuntime.checkFailed = false;
             changed = true;
         }
     } catch (e) {
@@ -149,16 +155,17 @@ async function recheckAccountExpiry(owner: string, tenant: string) {
     if (changed && current()) refreshShopExpiryView();
 }
 
-function accountConfirmed(owner: string) {
+function accountConfirmed(owner: string, maxAgeMs: number) {
     const row = accountRow();
     const live = shopExpiryRuntime.account;
-    return !!(row && live && live.owner === owner && live.tenant === String(row.tenant_id || '') && elapsedSince(live.at) < SHOP_EXPIRY_RECHECK_MS);
+    return !!(row && live && live.owner === owner && live.tenant === String(row.tenant_id || '') && elapsedSince(live.at) < maxAgeMs);
 }
 
-function maybeRecheckAccount(owner: string) {
+function maybeRecheckAccount(owner: string, wantFresh: boolean) {
     const row = accountRow();
     if (!row || !row.tenant_id || shopExpiryRuntime.checking || (navigator.onLine as boolean) === false) return;
-    if (shopExpiryRuntime.checkOwner === owner && elapsedSince(shopExpiryRuntime.checkedAt) < SHOP_EXPIRY_RECHECK_MS) return;
+    const gap = shopExpiryRuntime.checkFailed ? SHOP_EXPIRY_RETRY_MS : (wantFresh ? SHOP_EXPIRY_TOAST_FRESH_MS : SHOP_EXPIRY_RECHECK_MS);
+    if (shopExpiryRuntime.checkOwner === owner && elapsedSince(shopExpiryRuntime.checkedAt) < gap) return;
     void recheckAccountExpiry(owner, String(row.tenant_id));
 }
 
@@ -175,18 +182,22 @@ export function refreshShopExpiryView() {
     const expiresAt = shopExpiresAt();
     const daysLeft = shopExpiryDaysLeft(expiresAt, now);
     if (daysLeft < 0 || daysLeft > SHOP_EXPIRY_REMIND_DAYS) { setNotice(null); return; }
-    if (viewState.backendKind === 'supabase') maybeRecheckAccount(owner);
     const shop = shopScope();
     const day = getZoneDateKey(now, 0);
     const mark = shop + '|' + day;
     const saved = readShopExpirySaved();
     const sameShop = saved.shop === shop;
+    const toastDue = !(sameShop && saved.toast === day) && shopExpiryRuntime.toasted !== mark && !documentIsHidden();
+    const supabase = viewState.backendKind === 'supabase';
+    if (supabase) {
+        maybeRecheckAccount(owner, toastDue && !accountConfirmed(owner, SHOP_EXPIRY_TOAST_FRESH_MS));
+        if (!accountConfirmed(owner, SHOP_EXPIRY_CONFIRM_MS)) { setNotice(null); return; }
+    }
     const title = shopExpiryTitle(daysLeft);
     const detail = shopExpiryDetail(expiresAt);
     const seen = (sameShop && saved.seen === day) || shopExpiryRuntime.seen === mark;
     setNotice({ shop, day, daysLeft, expiresAt, title, detail, isNew: !seen });
-    if ((sameShop && saved.toast === day) || shopExpiryRuntime.toasted === mark || documentIsHidden()) return;
-    if (viewState.backendKind === 'supabase' && !accountConfirmed(owner)) return;
+    if (!toastDue || (supabase && !accountConfirmed(owner, SHOP_EXPIRY_TOAST_FRESH_MS))) return;
     shopExpiryRuntime.toasted = mark;
     writeShopExpirySaved({ shop, seen: sameShop ? saved.seen : '', toast: day });
     showToast('⚠️ ' + title + ' — ' + detail);
@@ -206,6 +217,7 @@ export function resetShopExpiry() {
     shopExpiryRuntime.account = null;
     shopExpiryRuntime.checkOwner = '';
     shopExpiryRuntime.checkedAt = 0;
+    shopExpiryRuntime.checkFailed = false;
     shopExpiryRuntime.seen = '';
     shopExpiryRuntime.toasted = '';
     uiState.shopExpiryNotice = null;

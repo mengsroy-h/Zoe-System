@@ -1468,6 +1468,19 @@ describe('⏳ រំលឹកគណនីហាងជិតផុតកំណត
         expect(sent.length).toBeGreaterThan(0);
     });
 
+    it('⛔ Key ក្នុងបង្អួច តែគ្មានឧបករណ៍ចុះឈ្មោះ (`bykey/` ទទេ) ➜ មិនអាន License Project', async () => {
+        const h = harness();
+        h.db[KEY_ID].expiresAt = at9 + 2 * DAY;
+        h.clock.now = at9 - 3600e3;
+        expect(await h.service.saveSchedule(GOOD, [])).toMatchObject({ ok: true });
+        expect(h.store.data.has(shopKey(KEY_ID))).toBe(true);
+        expect(h.store.data.has('bykey/' + KEY_ID)).toBe(false);
+        const before = h.calls.filter((c) => c.url.includes('/license_keys/')).length;
+        h.clock.now = at9;
+        expect(await h.service.dispatchShopExpiry()).toMatchObject({ keys: 0, sent: 0 });
+        expect(h.calls.filter((c) => c.url.includes('/license_keys/')).length - before).toBe(0);
+    });
+
     it('⛔ License Project ដាច់ ➜ មិនផ្ញើ មិនចាក់សោថ្ងៃនេះ ➜ run បន្ទាប់ក្នុងម៉ោង ៩ ផ្ញើ ១ ដង', async () => {
         const opts = { dbDown: false };
         const h = harness(opts);

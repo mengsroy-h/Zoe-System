@@ -16,7 +16,7 @@ import { notifyBadgeCount, openNotifyDrawer, refreshNotifyView } from '../../../
 import { PUSH_STATE_KEY, pushRuntime, scheduleSignature, syncExpirySchedule } from '../../../../ZoeW/src/features/push';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import {
-    SHOP_EXPIRY_PAY_TEXT, SHOP_EXPIRY_RECHECK_MS, SHOP_EXPIRY_REMIND_DAYS, SHOP_EXPIRY_STATE_KEY, noteLicenseExpiry,
+    SHOP_EXPIRY_CONFIRM_MS, SHOP_EXPIRY_PAY_TEXT, SHOP_EXPIRY_RECHECK_MS, SHOP_EXPIRY_REMIND_DAYS, SHOP_EXPIRY_RETRY_MS, SHOP_EXPIRY_STATE_KEY, noteLicenseExpiry,
     refreshShopExpiryView, resetShopExpiry, shopExpiryDetail, shopExpiryScheduleTag, shopExpiryTitle
 } from '../../../../ZoeW/src/features/shop-expiry';
 import { closeSideDrawer } from '../../../../ZoeW/src/ui/page-nav';
@@ -210,7 +210,7 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
     });
 });
 
-describe('ហាង Supabase ៖ ថ្ងៃផុតពី my_account', () => {
+describe('ហាង Supabase ៖ ថ្ងៃផុតពី my_account ផ្ទាល់ (cache តែសម្រេចថាត្រូវអានឬទេ)', () => {
     const SB = 'https://abcdefghijklmnopqrst.supabase.co';
     const TENANT = '11111111-2222-3333-4444-555555555555';
 
@@ -222,7 +222,7 @@ describe('ហាង Supabase ៖ ថ្ងៃផុតពី my_account', () => 
         acceptFixtureSession();
     }
 
-    it('ក្នុងបង្អួច ៣ ថ្ងៃ ➜ រំលឹក + អាន my_account ផ្ទាល់ (observational) ➜ Extend ➜ បាត់ · ≤ ១ ដងក្នុង ៣០ នាទី', async () => {
+    it('ក្នុងបង្អួច ៣ ថ្ងៃ ➜ អាន my_account ផ្ទាល់ (observational) ➜ រំលឹកពីចម្លើយ · Extend ➜ បាត់ · ≤ ១ ដងក្នុង ៣០ នាទី · ក្រៅបង្អួចមិនអាន', async () => {
         const row = { tenant_id: TENANT, status: 'active', expires_at: new Date(NOW + 2 * DAY).toISOString() };
         const live = { ...row };
         const rpc = vi.fn(async (_name: string, _args: any, _timeout: number, opts: any) => {
@@ -231,12 +231,14 @@ describe('ហាង Supabase ៖ ថ្ងៃផុតពី my_account', () => 
         });
         supabaseShop(row, rpc);
         expect(await ensureAppActivated()).toBe(true);
-        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2, title: shopExpiryTitle(2) });
         expect(rpc).toHaveBeenCalledTimes(1);
         expect(rpc.mock.calls[0][0]).toBe('my_account');
+        expect(uiState.shopExpiryNotice, 'មុនចម្លើយផ្ទាល់ ➜ មិនទាន់បង្ហាញ').toBeNull();
         await flush();
-        expect(uiState.shopExpiryNotice, 'my_account ផ្ទាល់ដដែល ➜ នៅរំលឹក').not.toBeNull();
+        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2, title: shopExpiryTitle(2), isNew: true });
+        expect(shopToasts()).toHaveLength(1);
         live.expires_at = new Date(NOW + 32 * DAY).toISOString();
+        clock = NOW + 10 * 60e3;
         refreshShopExpiryView();
         await flush();
         expect(rpc, 'មិនអានម្តងទៀតក្នុង ៣០ នាទី').toHaveBeenCalledTimes(1);
@@ -249,53 +251,91 @@ describe('ហាង Supabase ៖ ថ្ងៃផុតពី my_account', () => 
         refreshShopExpiryView();
         await flush();
         expect(rpc, 'ក្រៅបង្អួច ➜ មិនអាន').toHaveBeenCalledTimes(2);
+        expect(shopToasts()).toHaveLength(1);
     });
 
-    it('ហាងបិទ/ផុត (status) ➜ គ្មាន · my_account ផ្ទាល់ថាបិទ ➜ បាត់ · ហាងផ្សេងក្នុងចម្លើយ ➜ មិនប្រើ', async () => {
+    it('ហាងបិទ (status) ➜ គ្មាន · ចម្លើយហាងផ្សេង ➜ មិនប្រើ ហើយមិនបង្ហាញ · ផ្ទាល់ថាបិទ ➜ បាត់', async () => {
         const row = { tenant_id: TENANT, status: 'revoked', expires_at: new Date(NOW + DAY).toISOString() };
-        const rpc = vi.fn(async () => [{ ...row, status: 'active', tenant_id: 'other-tenant', expires_at: new Date(NOW + 90 * DAY).toISOString() }]);
+        const rpc = vi.fn(async () => [{ ...row, status: 'active', tenant_id: 'other-tenant', expires_at: new Date(NOW + DAY).toISOString() }]);
         supabaseShop(row, rpc);
         refreshShopExpiryView();
         expect(uiState.shopExpiryNotice).toBeNull();
+        expect(rpc, 'cache ថាបិទ ➜ មិនអាន').not.toHaveBeenCalled();
         row.status = 'active';
         refreshShopExpiryView();
         await flush();
-        expect(uiState.shopExpiryNotice, 'ចម្លើយហាងផ្សេង ➜ នៅប្រើ cache').toMatchObject({ daysLeft: 1 });
+        expect(rpc).toHaveBeenCalledTimes(1);
+        expect(uiState.shopExpiryNotice, 'ចម្លើយហាងផ្សេង ➜ មិនបញ្ជាក់').toBeNull();
+        rpc.mockImplementation(async () => [{ ...row }]);
+        clock = NOW + SHOP_EXPIRY_RETRY_MS + 1;
+        refreshShopExpiryView();
+        await flush();
+        expect(rpc, 'មិនបញ្ជាក់ ➜ អានម្តងទៀតក្រោយ ២ នាទី').toHaveBeenCalledTimes(2);
+        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 1 });
         rpc.mockImplementation(async () => [{ ...row, status: 'revoked' }]);
-        clock = NOW + SHOP_EXPIRY_RECHECK_MS + 1;
+        clock = NOW + SHOP_EXPIRY_RETRY_MS + SHOP_EXPIRY_RECHECK_MS + 2;
         refreshShopExpiryView();
         await flush();
         expect(uiState.shopExpiryNotice).toBeNull();
     });
 
-    it('អាន my_account ផ្ទាល់មិនបាន · ក្រៅបណ្ដាញ ➜ ប្រើថ្ងៃផុតចុងក្រោយ (មិនបោះ)', async () => {
+    it('⛔ អានផ្ទាល់បរាជ័យ (auth-unavailable · ក្រៅបណ្ដាញ) ➜ មិនបង្ហាញពី cache · ព្យាយាមម្តងទៀតក្រោយ ២ នាទី (មិនមែន ៣០) · ចម្លើយចាស់ជាង ៦០ នាទី ➜ បាត់', async () => {
         const row = { tenant_id: TENANT, status: 'active', expires_at: new Date(NOW + DAY).toISOString() };
-        const rpc = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+        const rpc = vi.fn(async (): Promise<any[]> => { throw Object.assign(new Error('auth-unavailable'), { name: 'SbNetworkError' }); });
         supabaseShop(row, rpc);
         refreshShopExpiryView();
         await flush();
-        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 1 });
-        vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
-        clock = NOW + SHOP_EXPIRY_RECHECK_MS + 1;
+        expect(uiState.shopExpiryNotice, 'មិនបានបញ្ជាក់ ➜ គ្មានជួរ គ្មានផ្លាក').toBeNull();
+        expect(shopToasts()).toHaveLength(0);
+        clock = NOW + 60e3;
         refreshShopExpiryView();
         await flush();
         expect(rpc).toHaveBeenCalledTimes(1);
+        clock = NOW + SHOP_EXPIRY_RETRY_MS + 1;
+        refreshShopExpiryView();
+        await flush();
+        expect(rpc, 'បរាជ័យ ➜ ព្យាយាមវិញក្រោយ ២ នាទី').toHaveBeenCalledTimes(2);
+        rpc.mockImplementation(async () => [{ ...row }]);
+        clock += SHOP_EXPIRY_RETRY_MS + 1;
+        refreshShopExpiryView();
+        await flush();
+        expect(rpc).toHaveBeenCalledTimes(3);
         expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 1 });
-        expect(shopToasts(), 'មិនទាន់បានបញ្ជាក់ពី Server ➜ គ្មាន toast').toHaveLength(0);
+        expect(shopToasts()).toHaveLength(1);
+        const confirmedAt = clock;
+        rpc.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+        for (let t = SHOP_EXPIRY_RECHECK_MS + 1; t < SHOP_EXPIRY_CONFIRM_MS; t += 5 * 60e3) {
+            clock = confirmedAt + t;
+            refreshShopExpiryView();
+            await flush();
+            expect(uiState.shopExpiryNotice, 'ចម្លើយក្នុង ៦០ នាទី ➜ នៅបង្ហាញ (មិនលោតបាត់ៗ)').not.toBeNull();
+        }
+        vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+        const calls = rpc.mock.calls.length;
+        clock = confirmedAt + SHOP_EXPIRY_CONFIRM_MS + 1;
+        refreshShopExpiryView();
+        await flush();
+        expect(rpc, 'ក្រៅបណ្ដាញ ➜ មិនអាន').toHaveBeenCalledTimes(calls);
+        expect(uiState.shopExpiryNotice, 'ចម្លើយចាស់ជាង ៦០ នាទី ➜ មិនបង្ហាញ').toBeNull();
+        expect(shopToasts()).toHaveLength(1);
     });
 
-    it('⛔ ថ្ងៃផុតក្នុង cache ចាស់ (Extend រួច ខណៈ App បើកពេញយប់) ➜ មិន toast មុនចម្លើយ my_account ផ្ទាល់ · ផ្ទាល់ថាដដែល ➜ toast ម្តង', async () => {
+    it('⛔ ថ្ងៃផុតក្នុង cache ចាស់ (Extend រួច ខណៈ App បើកពេញយប់) ➜ គ្មានជួរ គ្មានផ្លាក គ្មាន toast មុនចម្លើយផ្ទាល់ · ផ្ទាល់ថាដដែល ➜ រំលឹក', async () => {
         const row = { tenant_id: TENANT, status: 'active', expires_at: new Date(NOW + 2 * DAY).toISOString() };
         let answer: (rows: any[]) => void = () => {};
         const rpc = vi.fn(() => new Promise<any[]>((resolve) => { answer = resolve; }));
         supabaseShop(row, rpc);
-        refreshShopExpiryView();
-        expect(uiState.shopExpiryNotice, 'ជួរ 🔔 ពី cache').toMatchObject({ daysLeft: 2 });
+        mount(<AppNavbar />);
+        step(() => { refreshShopExpiryView(); });
         expect(rpc).toHaveBeenCalledTimes(1);
-        expect(shopToasts(), 'រង់ចាំចម្លើយផ្ទាល់ ➜ មិនទាន់ toast').toHaveLength(0);
+        expect(uiState.shopExpiryNotice, 'cache តែម្នាក់ឯង ➜ មិនបង្ហាញ').toBeNull();
+        expect(document.getElementById('navNotifyBadge')).toBeNull();
+        expect(shopToasts()).toHaveLength(0);
         answer([{ ...row, expires_at: new Date(NOW + 32 * DAY).toISOString() }]);
         await flush();
-        expect(uiState.shopExpiryNotice, 'Extend រួច ➜ បាត់').toBeNull();
+        step(() => {});
+        expect(uiState.shopExpiryNotice, 'Extend រួច ➜ គ្មាន').toBeNull();
+        expect(document.getElementById('navNotifyBadge')).toBeNull();
         expect(shopToasts(), '⛔ គ្មាន toast ខុស').toHaveLength(0);
         clock = NOW + DAY;
         row.expires_at = new Date(NOW + 3 * DAY).toISOString();
@@ -304,10 +344,35 @@ describe('ហាង Supabase ៖ ថ្ងៃផុតពី my_account', () => 
         expect(shopToasts()).toHaveLength(0);
         answer([{ ...row }]);
         await flush();
-        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2 });
+        step(() => {});
+        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2, isNew: true });
+        expect(document.getElementById('navNotifyBadge')!.textContent).toBe('1');
         expect(shopToasts(), 'ផ្ទាល់បញ្ជាក់ ➜ toast ម្តង').toHaveLength(1);
         refreshShopExpiryView();
         expect(shopToasts()).toHaveLength(1);
+    });
+
+    it('ថ្ងៃថ្មី ខណៈ App បើក ➜ toast ក្រោយចម្លើយផ្ទាល់ថ្មី (≤ ២ នាទី) មិនប្រើចម្លើយពីយប់មិញ', async () => {
+        const row = { tenant_id: TENANT, status: 'active', expires_at: new Date(NOW + 3 * DAY).toISOString() };
+        const live = { ...row };
+        const rpc = vi.fn(async () => [{ ...live }]);
+        supabaseShop(row, rpc);
+        refreshShopExpiryView();
+        await flush();
+        expect(shopToasts()).toHaveLength(1);
+        const midnight = NOW + 14 * 3600e3;
+        clock = midnight - 20 * 60e3;
+        refreshShopExpiryView();
+        await flush();
+        expect(rpc, 'ម៉ោង ២៣:៤០ ➜ អានតាមកាលកំណត់ ៣០ នាទី').toHaveBeenCalledTimes(2);
+        live.expires_at = new Date(NOW + 40 * DAY).toISOString();
+        clock = midnight + 60e3;
+        refreshShopExpiryView();
+        expect(rpc, 'ម៉ោង ០០:០១ toast ថ្ងៃថ្មីរង់ចាំ ➜ អានផ្ទាល់ភ្លាម ទោះមិនទាន់ ៣០ នាទី').toHaveBeenCalledTimes(3);
+        expect(shopToasts(), 'មុនចម្លើយ ➜ គ្មាន toast').toHaveLength(1);
+        await flush();
+        expect(uiState.shopExpiryNotice).toBeNull();
+        expect(shopToasts(), 'Extend ពេលយប់ ➜ គ្មាន toast ថ្ងៃថ្មី').toHaveLength(1);
     });
 });
 

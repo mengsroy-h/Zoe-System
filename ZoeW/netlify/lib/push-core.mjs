@@ -830,11 +830,11 @@ export function createPushService(deps) {
             const ledgerKey = plan.ledgerPrefix + keyId;
             const ledger = await readJson(ledgerKey);
             if (ledger && ledger.data && ledger.data.day === zone.day) return;
-            const message = await plan.message(keyId, sourceKey, startedAt);
-            if (!message) return;
             const index = await readJson('bykey/' + keyId);
             const keys = index && index.data && Array.isArray(index.data.subs) ? index.data.subs.filter((k) => typeof k === 'string').slice(-PUSH_SUBS_PER_KEY_MAX) : [];
             if (!keys.length) return;
+            const message = await plan.message(keyId, sourceKey, startedAt);
+            if (!message) return;
             if (!claimOpen()) { total.cut++; return 'cut'; }
             const claim = await store.setJSON(ledgerKey, { day: zone.day, at: startedAt }, ledger ? { onlyIfMatch: ledger.etag } : { onlyIfNew: true });
             if (!writeConfirmed(claim)) return;

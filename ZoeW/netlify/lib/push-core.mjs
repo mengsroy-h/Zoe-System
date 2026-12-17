@@ -14,6 +14,12 @@ export const PUSH_NOTICE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const PUSH_NOTICE_PER_RUN_MAX = 3;
 export const PUSH_EXPIRY_HOUR = 8;
 export const PUSH_EXPIRY_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const PUSH_SHOP_EXPIRY_HOUR = 9;
+export const PUSH_SHOP_EXPIRY_DAYS = 3;
+export const PUSH_SHOP_RECORD_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+export const PUSH_SHOP_NOTE_GAP_MS = 60 * 60 * 1000;
+export const PUSH_SHOP_PAY_TEXT = 'សូមទាក់ទងអ្នកលក់ ដើម្បីបង់ប្រាក់បន្តសុពលភាព';
+export const PUSH_DAY_MS = 24 * 60 * 60 * 1000;
 export const PUSH_SCHEDULE_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 export const PUSH_SCHEDULE_MAX_TIMES = 2000;
 export const PUSH_SCHEDULE_HORIZON_MS = 9 * 24 * 60 * 60 * 1000;
@@ -154,6 +160,19 @@ export function jwtPayload(token) {
     }
 }
 
+export function zoneDayIndex(ms) {
+    return Math.floor((ms + APP_ZONE_OFFSET_MS) / PUSH_DAY_MS);
+}
+
+export function shopExpiryDaysLeft(expiresAt, at) {
+    if (typeof expiresAt !== 'number' || !isFinite(expiresAt) || typeof at !== 'number' || !isFinite(at) || expiresAt <= at) return -1;
+    return zoneDayIndex(expiresAt) - zoneDayIndex(at);
+}
+
+export function shopExpiryTitle(daysLeft) {
+    return daysLeft > 0 ? '⏳ គណនីហាងនឹងផុតកំណត់ក្នុង ' + daysLeft + ' ថ្ងៃ' : '⏳ គណនីហាងផុតកំណត់ថ្ងៃនេះ';
+}
+
 export function supabaseTenantKeyId(tenantId) {
     return 'SB' + crypto.createHash('sha256').update('zoew-push-tenant|' + String(tenantId)).digest('hex').slice(0, 32).toUpperCase();
 }
@@ -291,12 +310,7 @@ export function createPushService(deps) {
         return out.ok ? out.value : { status: 0, ok: false, body: undefined, reason: out.reason };
     }
 
-    async function verifyLicense(keyString) {
-        const parsed = parseLicenseKey(keyString);
-        if (!parsed) return { ok: false, status: 403, reason: 'license:format' };
-        if (!licenseSignatureValid(parsed, publicKeys)) return { ok: false, status: 403, reason: 'license:signature' };
-        if (parsed.payload.a !== LICENSE_APP_CODE && parsed.payload.a !== 'ALL') return { ok: false, status: 403, reason: 'license:app' };
-        const keyId = parsed.payload.id;
+    async function readLicenseLifecycle(keyId, fallbackExpiresAt) {
         const res = await fetchJson(cfg.licenseDbUrl + '/license_keys/' + LICENSE_APP_CODE + '/' + keyId + '.json', { method: 'GET' });
         if (!res.ok || res.body === undefined) return { ok: false, status: 503, reason: 'license:unverified' };
         const rec = res.body;
@@ -317,14 +331,24 @@ export function createPushService(deps) {
                 return { ok: false, status: 503, reason: 'license:unverified' };
             }
             if (state.revoked) return { ok: false, status: 403, reason: 'license:revoked' };
-            return state.licenseExpiresAt > now() ? { ok: true, keyId: keyId } : { ok: false, status: 403, reason: 'license:expired' };
+            return state.licenseExpiresAt > now() ? { ok: true, expiresAt: state.licenseExpiresAt } : { ok: false, status: 403, reason: 'license:expired' };
         }
         else if (rec.revoked === true) verdict = { ok: false, status: 403, reason: 'license:revoked' };
         else {
-            const expiresAt = typeof rec.expiresAt === 'number' && rec.expiresAt > 0 ? rec.expiresAt : parsed.payload.exp * 1000;
-            verdict = expiresAt > now() ? { ok: true, keyId: keyId } : { ok: false, status: 403, reason: 'license:expired' };
+            const expiresAt = typeof rec.expiresAt === 'number' && rec.expiresAt > 0 ? rec.expiresAt : fallbackExpiresAt;
+            verdict = expiresAt > now() ? { ok: true, expiresAt: expiresAt } : { ok: false, status: 403, reason: 'license:expired' };
         }
         return verdict;
+    }
+
+    async function verifyLicense(keyString) {
+        const parsed = parseLicenseKey(keyString);
+        if (!parsed) return { ok: false, status: 403, reason: 'license:format' };
+        if (!licenseSignatureValid(parsed, publicKeys)) return { ok: false, status: 403, reason: 'license:signature' };
+        if (parsed.payload.a !== LICENSE_APP_CODE && parsed.payload.a !== 'ALL') return { ok: false, status: 403, reason: 'license:app' };
+        const keyId = parsed.payload.id;
+        const life = await readLicenseLifecycle(keyId, parsed.payload.exp * 1000);
+        return life.ok ? { ok: true, keyId: keyId, expiresAt: life.expiresAt, source: 'license' } : life;
     }
 
     async function verifySupabase(token) {
@@ -348,7 +372,7 @@ export function createPushService(deps) {
         let verdict;
         if (!row || typeof row.tenant_id !== 'string' || !row.tenant_id) verdict = { ok: false, status: 403, reason: 'supabase:account' };
         else if (row.status !== 'active') verdict = { ok: false, status: 403, reason: 'supabase:inactive' };
-        else verdict = { ok: true, keyId: supabaseTenantKeyId(row.tenant_id) };
+        else verdict = { ok: true, keyId: supabaseTenantKeyId(row.tenant_id), expiresAt: Date.parse(String(row.expires_at || '')), source: 'supabase' };
         return verdict;
     }
 
@@ -361,6 +385,19 @@ export function createPushService(deps) {
     async function readJson(key) {
         const out = await store.getWithMetadata(key, { type: 'json' });
         return out ? { data: out.data, etag: out.etag } : null;
+    }
+
+    async function noteShopExpiry(lic) {
+        if (!lic || !lic.ok || !KEY_ID_RE.test(String(lic.keyId || '')) || (lic.source !== 'license' && lic.source !== 'supabase')) return;
+        if (typeof lic.expiresAt !== 'number' || !isFinite(lic.expiresAt) || lic.expiresAt <= 0) return;
+        const key = 'shop/' + lic.keyId;
+        const at = now();
+        await settleWithin(async () => {
+            const cur = await readJson(key);
+            const seen = cur && cur.data;
+            if (seen && seen.expiresAt === lic.expiresAt && seen.source === lic.source && ageWithin(seen.at, at, PUSH_SHOP_NOTE_GAP_MS)) return;
+            await store.setJSON(key, { expiresAt: lic.expiresAt, source: lic.source, at: at });
+        }, PUSH_READ_TIMEOUT_MS);
     }
 
     function writeConfirmed(res) {
@@ -445,6 +482,7 @@ export function createPushService(deps) {
     async function subscribe(credential, rawSub, platform) {
         const lic = await verifyIdentity(credential);
         if (!lic.ok) return lic;
+        await noteShopExpiry(lic);
         const norm = normalizeSubscription(rawSub);
         if (!norm.ok) return { ok: false, status: 400, reason: norm.reason };
         if (norm.sub.kind === 'web' && !cfg.vapid) return { ok: false, status: 503, reason: 'vapid:unset' };
@@ -518,6 +556,7 @@ export function createPushService(deps) {
     async function saveSchedule(credential, times) {
         const lic = await verifyIdentity(credential);
         if (!lic.ok) return lic;
+        await noteShopExpiry(lic);
         if (!Array.isArray(times) || times.length > PUSH_SCHEDULE_MAX_TIMES) return { ok: false, status: 400, reason: 'schedule:shape' };
         const at = now();
         const clean = [];
@@ -742,7 +781,8 @@ export function createPushService(deps) {
             day: d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()),
             hour: d.getUTCHours(),
             clock: pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()),
-            short: pad(d.getUTCDate()) + '/' + pad(d.getUTCMonth() + 1)
+            short: pad(d.getUTCDate()) + '/' + pad(d.getUTCMonth() + 1),
+            date: pad(d.getUTCDate()) + '/' + pad(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear()
         };
     }
 
@@ -758,31 +798,40 @@ export function createPushService(deps) {
         };
     }
 
-    async function dispatchExpiry(runStartedAt) {
+    function shopExpiryMessage(daysLeft, expiresAt) {
+        const when = zoneParts(expiresAt);
+        return {
+            kind: 'shop-expiry',
+            title: shopExpiryTitle(daysLeft),
+            body: 'ផុតថ្ងៃទី ' + when.date + ' ម៉ោង ' + when.clock + ' · ' + PUSH_SHOP_PAY_TEXT,
+            tag: 'shop-expiry',
+            url: PUSH_OPEN_URL,
+            urgency: 'high'
+        };
+    }
+
+    async function dispatchDaily(runStartedAt, plan) {
         const startedAt = runStart(runStartedAt);
         const zone = zoneParts(startedAt);
-        if (zone.hour !== PUSH_EXPIRY_HOUR) return { ok: true, reason: 'not-hour', sent: 0 };
-        const listed = await store.list({ prefix: 'sched/' });
+        if (zone.hour !== plan.hour) return { ok: true, reason: 'not-hour', sent: 0 };
+        const listed = await store.list({ prefix: plan.prefix });
         const ordered = listed && Array.isArray(listed.blobs) ? listed.blobs.map((b) => b.key).sort() : [];
-        const cursorKey = 'state/expiry-cursor';
+        const cursorKey = plan.cursorKey;
         const savedCursor = await readJson(cursorKey);
         const after = savedCursor?.data?.day === zone.day && typeof savedCursor.data.after === 'string' ? savedCursor.data.after : '';
         const start = after ? ordered.findIndex((key) => key > after) : 0;
         const split = start < 0 ? 0 : start;
-        const scheds = ordered.slice(split).concat(ordered.slice(0, split));
+        const sources = ordered.slice(split).concat(ordered.slice(0, split));
         const total = { ok: true, reason: 'done', sent: 0, gone: 0, fail: 0, skip: 0, cut: 0, keys: 0 };
         const claimOpen = () => elapsedSince(startedAt, now()) <= PUSH_RUN_BUDGET_MS - PUSH_CLAIM_RESERVE_MS;
-        async function remind(schedKey) {
-            const keyId = schedKey.slice('sched/'.length);
+        async function remind(sourceKey) {
+            const keyId = sourceKey.slice(plan.prefix.length);
             if (!KEY_ID_RE.test(keyId)) return;
-            const ledgerKey = 'state/expiry/' + keyId;
+            const ledgerKey = plan.ledgerPrefix + keyId;
             const ledger = await readJson(ledgerKey);
             if (ledger && ledger.data && ledger.data.day === zone.day) return;
-            const sched = await readJson(schedKey);
-            if (!sched || !sched.data || !Array.isArray(sched.data.times)) return;
-            if (!ageWithin(sched.data.at, startedAt, PUSH_SCHEDULE_MAX_AGE_MS)) return;
-            const count = sched.data.times.filter((t) => typeof t === 'number' && t > startedAt && t <= startedAt + PUSH_EXPIRY_WINDOW_MS).length;
-            if (!count) return;
+            const message = await plan.message(keyId, sourceKey, startedAt);
+            if (!message) return;
             const index = await readJson('bykey/' + keyId);
             const keys = index && index.data && Array.isArray(index.data.subs) ? index.data.subs.filter((k) => typeof k === 'string').slice(-PUSH_SUBS_PER_KEY_MAX) : [];
             if (!keys.length) return;
@@ -790,31 +839,73 @@ export function createPushService(deps) {
             const claim = await store.setJSON(ledgerKey, { day: zone.day, at: startedAt }, ledger ? { onlyIfMatch: ledger.etag } : { onlyIfNew: true });
             if (!writeConfirmed(claim)) return;
             total.keys++;
-            const tally = await sendToKeys(keys, expiryMessage(count, sched.data.at), startedAt, keyId, true);
+            const tally = await sendToKeys(keys, message, startedAt, keyId, true);
             Object.keys(tally).forEach((k) => { total[k] = (total[k] || 0) + tally[k]; });
         }
         let next = 0;
-        const settled = new Array(scheds.length).fill(false);
+        const settled = new Array(sources.length).fill(false);
         async function worker() {
-            while (next < scheds.length) {
-                if (!claimOpen()) { total.cut += scheds.length - next; next = scheds.length; return; }
+            while (next < sources.length) {
+                if (!claimOpen()) { total.cut += sources.length - next; next = sources.length; return; }
                 const idx = next++;
-                const schedKey = scheds[idx];
+                const sourceKey = sources[idx];
                 try {
-                    if (await remind(schedKey) !== 'cut') settled[idx] = true;
+                    if (await remind(sourceKey) !== 'cut') settled[idx] = true;
                 } catch (_) { total.fail++; settled[idx] = true; }
             }
         }
         const workers = [];
-        for (let w = 0; w < Math.min(PUSH_EXPIRY_CONCURRENCY, scheds.length); w++) workers.push(worker());
+        for (let w = 0; w < Math.min(PUSH_EXPIRY_CONCURRENCY, sources.length); w++) workers.push(worker());
         await Promise.all(workers);
         let lastDone = '';
-        for (let i = 0; i < scheds.length; i++) {
+        for (let i = 0; i < sources.length; i++) {
             if (!settled[i]) break;
-            lastDone = scheds[i];
+            lastDone = sources[i];
         }
         if (lastDone) await store.setJSON(cursorKey, { day: zone.day, after: lastDone }, savedCursor ? { onlyIfMatch: savedCursor.etag } : { onlyIfNew: true });
         return total;
+    }
+
+    function dispatchExpiry(runStartedAt) {
+        return dispatchDaily(runStartedAt, {
+            hour: PUSH_EXPIRY_HOUR,
+            prefix: 'sched/',
+            cursorKey: 'state/expiry-cursor',
+            ledgerPrefix: 'state/expiry/',
+            message: async (keyId, schedKey, startedAt) => {
+                const sched = await readJson(schedKey);
+                if (!sched || !sched.data || !Array.isArray(sched.data.times)) return null;
+                if (!ageWithin(sched.data.at, startedAt, PUSH_SCHEDULE_MAX_AGE_MS)) return null;
+                const count = sched.data.times.filter((t) => typeof t === 'number' && t > startedAt && t <= startedAt + PUSH_EXPIRY_WINDOW_MS).length;
+                return count ? expiryMessage(count, sched.data.at) : null;
+            }
+        });
+    }
+
+    async function shopExpiresAt(keyId, startedAt) {
+        const rec = await readJson('shop/' + keyId);
+        const seen = rec && rec.data;
+        if (!seen || typeof seen.expiresAt !== 'number' || !isFinite(seen.expiresAt) || seen.expiresAt <= 0) return 0;
+        if (seen.source === 'license') {
+            const life = await readLicenseLifecycle(keyId, seen.expiresAt);
+            return life.ok ? life.expiresAt : 0;
+        }
+        if (seen.source === 'supabase') return ageWithin(seen.at, startedAt, PUSH_SHOP_RECORD_MAX_AGE_MS) ? seen.expiresAt : 0;
+        return 0;
+    }
+
+    function dispatchShopExpiry(runStartedAt) {
+        return dispatchDaily(runStartedAt, {
+            hour: PUSH_SHOP_EXPIRY_HOUR,
+            prefix: 'shop/',
+            cursorKey: 'state/shop-expiry-cursor',
+            ledgerPrefix: 'state/shop-expiry/',
+            message: async (keyId, _shopKey, startedAt) => {
+                const expiresAt = await shopExpiresAt(keyId, startedAt);
+                const daysLeft = shopExpiryDaysLeft(expiresAt, startedAt);
+                return daysLeft >= 0 && daysLeft <= PUSH_SHOP_EXPIRY_DAYS ? shopExpiryMessage(daysLeft, expiresAt) : null;
+            }
+        });
     }
 
     return {
@@ -826,8 +917,10 @@ export function createPushService(deps) {
         saveSchedule: saveSchedule,
         dispatchNotices: dispatchNotices,
         dispatchExpiry: dispatchExpiry,
+        dispatchShopExpiry: dispatchShopExpiry,
         noticeMessage: noticeMessage,
         expiryMessage: expiryMessage,
+        shopExpiryMessage: shopExpiryMessage,
         sendToKeys: sendToKeys,
         subsTotalMax: subsTotalMax
     };
@@ -851,8 +944,9 @@ export async function runPushCron(service, nowFn) {
     const now = nowFn || (() => Date.now());
     const startedAt = now();
     const expiry = await service.dispatchExpiry(startedAt).catch(() => ({ ok: false, reason: 'error' }));
+    const shopExpiry = await service.dispatchShopExpiry(startedAt).catch(() => ({ ok: false, reason: 'error' }));
     const notices = await service.dispatchNotices(startedAt).catch(() => ({ ok: false, reason: 'error' }));
-    return { notices: notices, expiry: expiry };
+    return { notices: notices, expiry: expiry, shopExpiry: shopExpiry };
 }
 
 const kickState = { at: 0, inFlight: null };

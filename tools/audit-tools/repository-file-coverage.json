@@ -2173,6 +2173,9 @@
     "ZoeW/src/features/shop-device.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/features/shop-expiry.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/stats-modals.ts": {
       "policy": "zoew-app"
     },
@@ -3461,6 +3464,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/shop-device-note.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/shop-expiry.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/shop-pending-cleanup.test.tsx": {

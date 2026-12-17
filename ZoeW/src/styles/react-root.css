@@ -181,6 +181,7 @@
 .notify-expiry-left { flex-shrink: 0; font-weight: 700; color: #b45309; }
 .notify-expiry-left.is-due { color: var(--danger); }
 .notify-expiry-left .notify-new-tag { margin-left: 4px; }
+.notify-shop-expiry .notify-new-tag { margin-left: 6px; vertical-align: 1px; }
 .notify-group > .drawer-group-head { gap: 6px; }
 .notify-group > .drawer-group-body { padding-left: 0; }
 .notify-group-count { flex-shrink: 0; min-width: 24px; padding: 1px 8px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--body-bg); color: var(--text-muted); font-size: calc(11 * var(--fs-unit)); font-weight: 700; text-align: center; }

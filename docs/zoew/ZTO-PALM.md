@@ -304,7 +304,8 @@ Netlify មិនឆ្លើយ ឬមិនភ្ជាប់ឃ្លាំ�
 ⛔ កុំ rollback Netlify ទៅ deploy ក្រោយ PR នេះ តែមុនជំហាន ៤ ពេល App ប្រើ Netlify ឬកំពុងត្រឡប់ ៖ deploy នោះមិនស្គាល់ឃ្លាំង ➜ Sign ពីឃ្លាំងចាស់។
 ⛔ កុំដក `ZTO_PALM_STORE_SECRET` ពី Netlify ដើម្បីត្រឡប់ ៖ Netlify នឹងត្រឡប់ទៅ Netlify Blobs ចាស់ (session · កំណត់ត្រា Sign ចាស់)។
 ក្រោយត្រឡប់ ➜ Singapore ប្រើឃ្លាំងបានតែ ៥ នាទី (App ដែលនៅ Singapore បញ្ចប់ការងារ) ➜ ក្រោយនោះ `config-differs`។
-ប្តូរ env Palm ណាមួយ ឬ secret ឃ្លាំង ➜ ពេលផ្លូវ = Singapore ➜ ត្រឡប់ទៅ Netlify **មុន** ហើយរង់ចាំ ៥ នាទី ➜ ប្តូរទាំងពីរកន្លែង · redeploy Netlify ➜ ⚡ ប្តូរមក Singapore វិញ (ចាក់ pin ថ្មី)។
+ប្តូរ env Palm ណាមួយ (រួមទាំង `FIREBASE_PROJECT_IDS` ពេលបន្ថែមហាង Firebase ថ្មី · `ZTO_LIST_*` · `ZTO_FIELD_*` ៖ បញ្ជីពេញក្នុង `PROBE_NAMES`) ឬ secret ឃ្លាំង ➜ ពេលផ្លូវ = Singapore ➜ ត្រឡប់ទៅ Netlify **មុន** ហើយរង់ចាំ ៥ នាទី ➜ ប្តូរទាំងពីរកន្លែង · redeploy Netlify ➜ ⚡ ប្តូរមក Singapore វិញ (ចាក់ pin ថ្មី)។
+⛔ ប្តូររួចពេលនៅ Singapore (Netlify «Secret ZTO … មិនដូចគ្នា» · ↩️ បដិសេធ · ឬ Palm 503 គ្រប់ហាងក្រោយប្តូរ Supabase ផង) ➜ ZoeKeyGen ជួសជុលមិនបាន ៖ ដាក់តម្លៃ**ចាស់**វិញទាំង Netlify (redeploy) និង Supabase (`secrets set`) ➜ ទាំងពីរស្មើ pin វិញ ➜ ↩️ ត្រឡប់ទៅ Netlify ➜ ធ្វើតាមលំដាប់ខាងលើ។
 
 ## ព្រំដែននៃការភ្ជាប់
 

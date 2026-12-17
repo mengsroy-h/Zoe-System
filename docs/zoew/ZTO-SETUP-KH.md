@@ -507,6 +507,8 @@ Site `zoew` ➜ **Site configuration ➜ Environment variables** ៖
 | `ZTO_LIST_MISPLACED_REASONS` | `ទីតាំងមិនត្រឹមត្រូវ\|地址不详\|Incorrect location` | ស្រេចចិត្ត (លំនាំដើម ៣ ភាសា) — មូលហេតុស្កេនបញ្ហាដែលរាប់ជា «ខុសទីតាំង» · បំបែកដោយ `\|` · ដាក់ `off` ដើម្បីបិទ (បញ្ជូនចេញទាំងអស់ ➜ «ត្រឡប់») |
 | `ZTO_SITE_EMAIL_PREFIX` | `zoew` | ស្រេចចិត្ត — ប្តូរតែពេលប្តូរទម្រង់ email |
 
+⛔ **ZTO Palm តាម Singapore** ៖ env Palm ក្នុងតារាងនេះ (រួមទាំង `FIREBASE_PROJECT_IDS` ពេលបន្ថែមហាង Firebase ថ្មី) ត្រូវដូចគ្នាក្នុង Supabase Function secrets ហើយពេល ZoeKeyGen បង្ហាញផ្លូវ = Singapore ➜ ↩️ ត្រឡប់ទៅ Netlify មុន · រង់ចាំ ៥ នាទី ➜ ប្តូរទាំងពីរកន្លែង ➜ Trigger deploy ➜ ⚡ វិញ ([`ZTO-PALM.md`](ZTO-PALM.md) «ត្រឡប់ក្រោយ»)។
+
 **Project ID រកនៅឯណា** ៖ Firebase Console ➜ ⚙️ **Project settings** ➜ ជួរ
 **Project ID**។ ⛔ យក **Project ID** មិនមែន Project number និងមិនមែន API key។
 វា **មិនមែន secret** ទេ។

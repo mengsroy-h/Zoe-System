@@ -97,6 +97,7 @@ new-customer.cmd --branch 881859 --user sok,chan --app-url https://<ZoeW-site-�
 2. ផ្ញើ **Setup Link** (ឬ QR ពី ZoeKeyGen ដោយបិទភ្ជាប់ Firebase config ដែលបង្ហាញ) ទៅអតិថិជន។
 3. **ពេលប្រើ ZTO ដែលផ្ទៀងអត្តសញ្ញាណ Firebase** ៖ បន្ថែម Project ID និងសាខាដែលអនុញ្ញាតក្នុង Netlify env
    `FIREBASE_PROJECT_IDS` (ឧ. `zoew-881859:881859`, site `zoew`) រួច **Trigger deploy** — ផ្នែក «Still manual» ចុងបញ្ចប់បង្ហាញធាតុ `Project ID:សាខា` នេះរួចស្រេច។ ការចងសាខាចាំបាច់សម្រាប់ `/detail` ដែលកំណត់ branch restriction; កុំជឿលេខសាខាក្នុងអ៊ីមែលតែឯង។ របៀបកំណត់តាម [`docs/zoew/ZTO-SETUP-KH.md`](../../docs/zoew/ZTO-SETUP-KH.md)។
+   ⛔ **ZTO Palm តាម Singapore** ៖ `FIREBASE_PROJECT_IDS` ត្រូវដូចគ្នាក្នុង Supabase Function secrets ផង ហើយបើ ZoeKeyGen បង្ហាញផ្លូវ ZTO Palm = Singapore ➜ **↩️ ត្រឡប់ទៅ Netlify មុន** រង់ចាំ ៥ នាទី ➜ ប្តូរទាំង Netlify និង Supabase ➜ Trigger deploy ➜ ⚡ ប្តូរមក Singapore វិញ។ ប្តូរពេលនៅ Singapore ➜ ZTO Palm ឈប់សម្រាប់ហាងទាំងអស់ (ជំហានជួសជុល ៖ [`docs/zoew/ZTO-PALM.md`](../../docs/zoew/ZTO-PALM.md) «ត្រឡប់ក្រោយ»)។
    ⛔ Function អានបានច្រើនបំផុត **១០២៤** Project ID។ Project លើសពិដានមិនទទួលសិទ្ធិ; ធាតុខុសទម្រង់ (ឧ. សាខាមិនមែនលេខ) បិទតែ Project របស់វា ហើយមិនធ្លាក់ទៅការជឿសាខាក្នុងអ៊ីមែល។
 
 ### ដំឡើង Rules ថ្មីទៅអតិថិជនទាំងអស់

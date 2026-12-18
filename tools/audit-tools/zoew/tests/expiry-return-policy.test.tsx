@@ -76,6 +76,7 @@ describe('គោលការណ៍ពេលទុកកញ្ចប់ ៖ ជ�
         expect(policyText()).toContain('ចិន ' + kh(CHINA_HOLD_MS / DAY_MS) + ' ថ្ងៃ');
         expect(policyText()).toContain('វៀតណាម ' + kh(ABANDON_AGE_MS / DAY_MS) + ' ថ្ងៃ');
         expect(policyText()).toContain('ក្នុងស្រុកមិនកំណត់');
+        expect(policyText()).toContain('មិនស្គាល់ប្រភព ' + kh(ABANDON_AGE_MS / DAY_MS) + ' ថ្ងៃ');
         expect(policyText()).toContain('សាខាកណ្តាល');
         expect(stepText()).toContain('ស្កេន «ត្រឡប់»');
         expect(stepText()).toContain('ZTO');

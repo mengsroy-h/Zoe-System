@@ -33,6 +33,8 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
 import { showToast } from '../ui/toast';
 import { saveBarcodeOrigins } from './barcode-origin';
+import { noteKnownOrigins } from './origin-probe';
+import { originHoldMs } from '../domain/origin-hold';
 import { ZTO_BRANCH_UNSET_REASONS, ZTO_BRANCH_UNSET_TEXT, notePalmSiteName, noteZtoPalmSessionRejected, palmRefreshAvailable, palmRefreshHeld, palmSessionLostText, refreshZtoPalmSession } from './zto-palm-login';
 
 export const ZTO_FAST_MODE_HINT = 'ℹ️ សូមគូស «Fast Mode សម្រាប់ ZTO Lookup» ក្នុង API ស្វែងរកជាមុនសិន';
@@ -153,9 +155,10 @@ export function noteZtoListSignedCodes(codes) {
     return added;
 }
 
-export function ztoListRowAgeState(stampMs, now) {
-    if (!stampMs || !barcodeAbandonIsRipe({ isClosed: false }, stampMs, now)) return 'fresh';
-    return now - stampMs > trashRetentionMs({ trashReason: 'pickup' }) ? 'purged' : 'old';
+export function ztoListRowAgeState(stampMs, now, holdMs = undefined) {
+    if (!stampMs) return 'fresh';
+    if (now - stampMs > trashRetentionMs({ trashReason: 'pickup' })) return 'purged';
+    return barcodeAbandonIsRipe({ isClosed: false }, stampMs, now, holdMs) ? 'old' : 'fresh';
 }
 
 export function ztoListRowNeedsSignedProbe(raw, now) {
@@ -163,7 +166,7 @@ export function ztoListRowNeedsSignedProbe(raw, now) {
     const key = pickupBarcodeKey(raw.barcode);
     if (!key || ztoListSignedVerdict(raw, key) !== null) return false;
     if (!normalizeStoredPhone(raw.phone)) return false;
-    return ztoListRowAgeState(ztoScanStampMillis(raw.at), now) === 'old';
+    return ztoListRowAgeState(ztoScanStampMillis(raw.at), now, originHoldMs(raw.from)) === 'old';
 }
 
 export async function resolveZtoListSignedVerdicts(cfg, rows) {
@@ -305,7 +308,7 @@ export function classifyZtoListRows(rows, historyList, trashList, signedRows?, r
             out.skipped.push(row);
             continue;
         }
-        const ageState = ztoListRowAgeState(row.stampMs, bounds.lowerMs);
+        const ageState = ztoListRowAgeState(row.stampMs, bounds.lowerMs, originHoldMs(row.from));
         if (ageState === 'purged' || (ageState === 'old' && row.ztoClosed !== true && !known.has(key) && pickedUpBefore.has(key))) {
             row.skip = 'too-old-purged';
             out.skipped.push(row);
@@ -1347,6 +1350,7 @@ export async function importZtoListRows() {
     if (!confirm(question) || !importClock.current()) {
         return;
     }
+    for (let i = 0; i < queue.length; i++) noteKnownOrigins([originOf(queue[i])]);
     ztoState.ztoListSyncInFlight = true;
     let saved = 0;
     let taken = 0;

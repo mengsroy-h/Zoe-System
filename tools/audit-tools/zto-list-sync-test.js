@@ -1059,7 +1059,7 @@ function firstBody(requests) {
         try {
             vm.createContext(sandbox);
             installListClockFixture(sandbox);
-            vm.runInContext(require('./react-view').moduleRuntime(ROOT, APP_SRC, ['src/domain/barcode-key.ts']).code, sandbox);
+            vm.runInContext(require('./react-view').moduleRuntime(ROOT, APP_SRC, ['src/domain/barcode-key.ts', { path: 'src/domain/origin-hold.ts', expose: ['originText', 'originCountry', 'originHoldMs'] }]).code, sandbox);
             vm.runInContext(NEEDED_CONSTS.join('\n') + '\n' + parts.join('\n')
                 + '\nglobalThis.__classify = classifyZtoListRows;'
                 + '\nglobalThis.__stamp0 = ztoScanStampMillis;', sandbox);
@@ -1554,6 +1554,7 @@ function firstBody(requests) {
             },
             releaseBarcodesInRegistry: (codes) => { calls.release.push(codes); },
             saveBarcodeOrigins: (entries) => { calls.origin.push(entries); return Promise.resolve(0); },
+            noteKnownOrigins: (entries) => { (calls.noted || (calls.noted = [])).push(entries); },
             checkZtoStatusForBarcode: (cfg, code) => {
                 calls.probe.push(code);
                 if (box.__probeThrows) return Promise.reject(new Error('probe failed'));
@@ -1595,6 +1596,7 @@ function firstBody(requests) {
             installListClockFixture(box);
             vm.runInContext(require('./react-view').moduleRuntime(ROOT, APP_SRC, [
                 'src/domain/barcode-key.ts', 'src/core/storage.ts', 'src/core/shop-scope.ts',
+                { path: 'src/domain/origin-hold.ts', expose: ['originText', 'originCountry', 'originHoldMs'] },
                 { path: 'src/services/scan-import-proof.ts', expose: ['scanImportProofValid', 'SCAN_IMPORT_CACHE_TTL_MS'] },
                 { path: 'src/domain/scan-protocol.ts', expose: ['scanOperationValid', 'scanOperationSame', 'scanRegistryOwned', 'SCAN_OPERATIONS_ROOT', 'SCAN_PENDING_ROOT'] },
                 { path: 'src/services/scan-operation.ts', expose: ['cancelScanOperation', 'finishScanImportCollected', 'importPickupEpoch'] }

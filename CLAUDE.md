@@ -588,17 +588,23 @@ ledger = (picked up) + (waiting, < 7 days) + (deleted by hand)
 Uncollected parcels ➜ `claimAndCleanupItem('abandon')` ➜ `isDeducted: true` ➜ deducted ➜ purged in 2 days
 (`RETURNED_TRASH_RETENTION_MS`); they return to the central branch and don't stay in our system.
 
-Hold time by origin (A746 · owner request 2026-12-18, counted from arrival at the branch): 🇨🇳 China (Taobao, ZTO site
+Hold time by origin (A746 · owner request, counted from arrival at the branch): 🇨🇳 China (Taobao, ZTO site
 `ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ`) 10 days (`CHINA_HOLD_MS`) · 🇻🇳 Vietnam (Shopee, `Shopee SHPE`) 7 days · 📍 any other known origin
 (domestic or another warehouse) **never auto-removed** · unknown origin ➜ `ABANDON_AGE_MS`. One table, `ORIGIN_COUNTRIES`
 (`domain/origin-hold.ts`), feeds `barcodeHoldMs(item, barcode)` (`features/origin-probe.ts`) ➜ the abandon pre-check, the claim
 re-check, `abandonZtoSignedHolds`, 🔔 hours/flag and the push schedule ⛔ never a second day table. Unknown origin with a ZTO
 Lookup ➜ `originProbeHolds()` asks ZTO once the barcode is within `ORIGIN_PROBE_LEAD_MS` of the 7-day bound and holds a ripe
-barcode only while the answer is pending (`ORIGIN_PROBE_TRIES_MAX` unanswered tries `ORIGIN_PROBE_RETRY_MS` apart, then 7 days);
-an answer saves the origin through `saveBarcodeOrigins` (the locked single-scan path drops it, so the probe fills it).
+barcode only while the answer is pending (`ORIGIN_PROBE_TRIES_MAX` tries that reached the server, `ORIGIN_PROBE_RETRY_MS` apart,
+one kept for after the bound; offline or a locked secret counts none; one request per barcode in flight, then 7 days);
+an answer saves the origin through `saveBarcodeOrigins` (the locked single-scan path drops it, so the probe fills it). A phone
+without a ZTO Lookup, while a ZTO phone is sweeping (`ztoShopSweepHolds`), holds a ripe unknown barcode `ORIGIN_SETTLE_MS` from
+the first time it sees it, so a 📥 import whose origins land after its items is not removed early; the locked hold
+`ztoAbandonCleanupIsHeld` is still asked whenever a barcode is ripe, held or not, so its episode clock keeps running.
 Push horizons cover the longest hold: `NOTIFY_SCHEDULE_HORIZON_MS` (11 d) < `PUSH_SCHEDULE_HORIZON_MS` (12 d).
-Locked-file gaps left as they are: `ztoListRowAgeState` (📥 list import skips open rows older than 7 days) and
-`ztoSignedEntryAbandonRipe` (signed-list close) still use 7 days (`tools/audit-tools/zoew/tests/origin-hold-rule.test.ts`).
+Locked files changed for A746 with the owner's leave: `ztoListRowAgeState` (📥 open rows count each origin's hold, so China days
+8–10 import; past `trashRetentionMs` stays skipped for every origin; `tools/audit-tools/zoew/tests/zto-list-origin.test.tsx`), and the
+import notes the queued origins (`noteKnownOrigins`) before it writes. `ztoSignedEntryAbandonRipe` (signed-list close) keeps 7 days on
+purpose: it only closes a parcel ZTO already signed for (`tools/audit-tools/zoew/tests/origin-hold-rule.test.ts`).
 
 Uncollected-parcel lifecycle (company policy: past the hold time above ➜ back to the central branch PP-05 · one clock per origin), in order:
 1. waits in a Locker · 2. the last `NOTIFY_EXPIRY_HOURS_MAX` hours ➜ 🔔 📦 and the 8 a.m. push tell staff to return-scan ·
@@ -751,7 +757,7 @@ pickedUpPhones   = count per value        ← derived mirror
   in a history row or a trash copy (`delete` · `remove` · `returned` · `pickup`) without `clearClaim`, restore marker or live operation, settles
   from what the server holds (owner decisions A625 · A742; `pickupReopenTargetsSettled()`): it writes back the key of a target still closed in
   history or a `delete` · `pickup` copy that was present before the reopen (proven prior membership), deletes the present key of a target now open,
-  writes nothing after a Reset, then retires once the collected mirror of each changing target now open answers `true` (A745); a malformed day record keeps it holding. Third, at the same recovery point: a close plan (same
+  writes nothing after a Reset, then retires once every open changing target reads `true` in its collected mirror (A745); a malformed day record keeps it holding. Third, at the same recovery point: a close plan (same
   gates as the first; the present key of a target it does not change never gates it) whose every changing target sits once, open, in its planned
   lifecycle (same birth · same `scanDate`), unclaimed, in a history row or an open trash copy (`delete` · `remove` · `returned`) without
   `clearClaim`, restore marker or live operation, and without this intent's receipt anywhere, owes no pickup key whether or not its CAS landed

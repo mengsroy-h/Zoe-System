@@ -150,11 +150,12 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         const inFlight = cleanupInFlight.size;
         let itemTimestamp = item.createdAt || parseTimestampFromId(item.id) || currentTime;
 
-        const holdOf = (b) => barcodeHoldMs(item, b);
-        const signedHold = abandonZtoSignedHolds(item, itemTimestamp, currentTime);
         const originHold = originProbeHolds(item, itemTimestamp, currentTime, probeReady);
-        const held = originHold.size ? new Set([...signedHold, ...originHold]) : signedHold;
-        if (!item.isClosed && (currentTime - itemTimestamp > ABANDON_AGE_MS) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !held.has(b.code)) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime, holdOf))) {
+        const aged = !item.isClosed && currentTime - itemTimestamp > ABANDON_AGE_MS;
+        const holdOf = aged ? memoBarcodeHold(item) : null;
+        const signedHold = aged ? abandonZtoSignedHolds(item, itemTimestamp, currentTime, holdOf) : null;
+        const held = signedHold && originHold.size ? new Set([...signedHold, ...originHold]) : signedHold || originHold;
+        if (aged && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b))) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime, holdOf)) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !held.has(b.code))) {
             claimAndCleanupItem(item.id, 'abandon', held.size ? { hold: Array.from(held) } : undefined);
         } else if (item.barcodes.some(b => b && b.isClosed && barcodeCloseIsRipe(b, currentTime, mode))) {
             if (!batchPickups) claimAndCleanupItem(item.id, 'close');
@@ -167,12 +168,26 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
     return dispatchPickups();
 }
 
-export function abandonZtoSignedHolds(item, itemTimestamp, currentTime) {
+function memoBarcodeHold(item) {
+    const seen = new Map();
+    return (b) => {
+        if (!b || b.isClosed) return ABANDON_AGE_MS;
+        let holdMs = seen.get(b);
+        if (holdMs === undefined) {
+            holdMs = barcodeHoldMs(item, b);
+            seen.set(b, holdMs);
+        }
+        return holdMs;
+    };
+}
+
+export function abandonZtoSignedHolds(item, itemTimestamp, currentTime, holdOf?) {
     const held = new Set();
     if (!item || item.isClosed || !Array.isArray(item.barcodes)) return held;
+    const holdFor = holdOf || memoBarcodeHold(item);
     loadZtoPickupStatusOnce();
     item.barcodes.forEach((b) => {
-        if (!b || !barcodeAbandonIsRipe(b, itemTimestamp, currentTime, barcodeHoldMs(item, b))) return;
+        if (!b || !barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdFor(b))) return;
         const verdict = getZtoPickupVerdict(b.code, ztoVerdictCandidate(item, b));
         if (verdict && verdict.closed === true && elapsedSince(verdict.at) <= ZTO_STATUS_TTL_MS
             && (Number(verdict.signedAt) || 0) >= barcodeSignBasis(b, item)) held.add(b.code);

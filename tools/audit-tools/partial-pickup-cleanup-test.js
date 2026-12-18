@@ -156,7 +156,7 @@ const REAL_FNS = ['barcodeRegistryKey', 'getZtoPickupVerdict', 'resolveZtoPickup
     'restoreClaimedItemToScanHistory',
     'ledgerNumber', 'ledgerDeltaWithClamp', 'ledgerAppliedDelta', 'applyLedgerBucketDelta', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'runLedgerTransaction',
     'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult', 'resolveCleanupSlot', 'claimCleanupTrashSlot', 'ensureBarcodeArrayForItem', 'collectedSettleHolds', 'collectedSettleHeld', 'claimAndCleanupItem',
-    'runAutomaticCleanupRules'
+    'runAutomaticCleanupRules', 'memoBarcodeHold'
 ];
 
 function buildWorld(historySeed, startNow) {
@@ -312,7 +312,7 @@ function buildWorld(historySeed, startNow) {
         // ⛔ ZTO-E1 ៖ `runAutomaticCleanupRules()` សួរ `ztoAbandonCleanupIsHeld()` មុន `abandon` ➜ sandbox នេះគ្មាន ZTO
         //    (Lookup មិនកំណត់) ➜ ច្រកទ្វារពិតឆ្លើយ `false` ➜ stub ដូចគ្នា។ ច្រកទ្វារខ្លួនវាវាស់ដោយ module ពិតក្នុង
         //    `tools/audit-tools/zoew/tests/zto-abandon-signed-gate.test.tsx` (មិនមែននៅទីនេះ)។
-        'function ztoAbandonCleanupIsHeld() { return false; }',
+        'function ztoAbandonCleanupIsHeld() { return false; }', 'function ztoShopSweepHolds() { return false; }',
         'const cleanupInFlight = new Set(); const liveTrashClaims = new Set(); const trashClaimPage = Math.random().toString(36).slice(2); const cleanupOperationOwners = new Map(); const cleanupJournalLive = new Map();',
         optionalPart(() => extractConst(src, 'CLEANUP_LIVE_LOCK_PREFIX'), "const CLEANUP_LIVE_LOCK_PREFIX = 'zoew-cleanup-live-';"),
         // ⛔ id ធុងសំរាមកំណត់សម្រាប់ការ claim ពាក់កណ្តាល ៖ tree មុនកែប្រើ `generateUniqueId()` ➜ គ្មាន helper នេះ (stub មិនត្រូវបានហៅ)

@@ -179,7 +179,7 @@ const drain = async (rounds = 40) => {
 };
 const sweep = async () => { runScheduledCleanup(); await drain(); };
 
-type ProbeAnswer = { from?: string; fail?: boolean };
+type ProbeAnswer = { from?: string; fail?: boolean; gate?: Promise<void> };
 const probe = { answers: {} as Record<string, ProbeAnswer>, asked: [] as string[] };
 function stubFetch() {
     const server = cleanupServerRead(getAt);
@@ -190,6 +190,7 @@ function stubFetch() {
             const hit = Object.keys(probe.answers).find((c) => String(input).includes(c));
             probe.asked.push(hit || code);
             const answer = hit ? probe.answers[hit] : {};
+            if (answer.gate) await answer.gate;
             if (answer.fail) return new Response(JSON.stringify({ error: 'upstream' }), { status: 502, headers: { 'Content-Type': 'application/json' } });
             return new Response(JSON.stringify({ success: true, found: true, ...(answer.from ? { from: answer.from } : {}) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
         }
@@ -227,6 +228,9 @@ afterEach(() => {
     firebaseState.isDatabaseConnected = false;
     firebaseState.db = null;
     (ztoState as any).ztoSignedOff = false;
+    (ztoState as any).ztoShopSweep = { state: 'off', activeAt: 0, completeAt: 0, advancedAt: 0, failedAt: 0 };
+    (ztoState as any).ztoAbandonHoldSince = 0;
+    (ztoState as any).ztoAbandonCheckedAt = 0;
     clearTimeout(dataState.cleanupSweepTimer); dataState.cleanupSweepTimer = null;
     dataState.cleanupSweepVisited.clear();
     for (const id of cleanupJournalLive.keys()) cleanup.releaseCleanupJournalLive(id);
@@ -343,6 +347,156 @@ describe('A746 ៖ ការសួរ ZTO មានពិដាន (មិនរ
         await sweep();
         await sweep();
         expect(probe.asked.filter((c) => c === 'UN0000000007')).toHaveLength(1);
+        expect(serverIds(TRASH)).toEqual([]);
+    }, 30000);
+});
+
+describe('A746 ៖ ទូរស័ព្ទគ្មាន ZTO Lookup ក្នុងហាងដែលមានទូរស័ព្ទ ZTO សកម្ម', () => {
+    afterEach(() => { vi.useRealTimers(); });
+    const shopZtoActive = () => {
+        (ztoState as any).ztoShopSweep = { state: 'ok', activeAt: getServerNow(), completeAt: getServerNow(), advancedAt: 0, failedAt: 0 };
+    };
+    it('មិនស្គាល់ប្រភព ៧ ថ្ងៃ+៤៥ នាទី ➜ រង់ចាំសិន (ទូរស័ព្ទ ZTO សួរ និងរក្សាប្រភពទុក) · ~៣០ នាទីក្រោយ នៅតែគ្មានប្រភព ➜ ដក · លុយដកម្តង', async () => {
+        install([{ id: 'id_un', code: 'UN0000000101', ageMs: ABANDON_AGE_MS + 45 * 60000 }]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        shopZtoActive();
+        await sweep();
+        expect(probe.asked).toEqual([]);
+        expect(serverIds(TRASH)).toEqual([]);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD);
+        for (let m = 4; m <= 36; m += 4) {
+            vi.setSystemTime(new Date(t0 + m * 60000));
+            shopZtoActive();
+            await sweep();
+        }
+        expect(serverIds(TRASH)).toEqual(['id_un']);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD - 1);
+    }, 30000);
+
+    it('មិនស្គាល់ប្រភព · ទូរស័ព្ទ ZTO រក្សាប្រភព «ចិន» ក្នុងពេលរង់ចាំ ➜ ទូរស័ព្ទនេះឈប់ដក (ទុក ១០ ថ្ងៃ)', async () => {
+        install([{ id: 'id_un', code: 'UN0000000102', ageMs: ABANDON_AGE_MS + 45 * 60000 }]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        shopZtoActive();
+        await sweep();
+        setAt(HISTORY + '/id_un/origins', { UN0000000102: CHINA });
+        syncViews();
+        for (let m = 4; m <= 36; m += 4) {
+            vi.setSystemTime(new Date(t0 + m * 60000));
+            shopZtoActive();
+            await sweep();
+        }
+        expect(serverIds(HISTORY)).toEqual(['id_un']);
+        expect(serverIds(TRASH)).toEqual([]);
+    }, 30000);
+
+    const busyShop = () => {
+        (ztoState as any).ztoAbandonHoldSince = Date.now() - 31 * 60000;
+        (ztoState as any).ztoAbandonCheckedAt = Date.now() - 60000;
+    };
+    it('ហាងមមាញឹក (ការរង់ចាំបញ្ជី «ចុះហត្ថលេខា» ហួសរួច) · កញ្ចប់ចិនទើបបញ្ចូលពី 📥 (ថ្ងៃទី ៩) ប្រភពមកដល់បន្តិចក្រោយ ➜ មិនដក', async () => {
+        install([{ id: 'id_cn', code: 'CN0000000104', ageMs: 9 * DAY_MS }]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        shopZtoActive();
+        busyShop();
+        await sweep();
+        expect(serverIds(TRASH), 'ប្រភពមិនទាន់មកដល់ ➜ រង់ចាំ').toEqual([]);
+        setAt(HISTORY + '/id_cn/origins', { CN0000000104: CHINA });
+        syncViews();
+        for (let m = 4; m <= 40; m += 4) {
+            vi.setSystemTime(new Date(t0 + m * 60000));
+            shopZtoActive();
+            busyShop();
+            await sweep();
+        }
+        expect(serverIds(HISTORY)).toEqual(['id_cn']);
+        expect(serverIds(TRASH)).toEqual([]);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD);
+    }, 30000);
+
+    it('ហាងមមាញឹក · មិនស្គាល់ប្រភព ហើយប្រភពមិនដែលមកដល់ ➜ រង់ចាំ ១៥ នាទី រួចដក · លុយដកម្តង', async () => {
+        install([{ id: 'id_un', code: 'UN0000000104', ageMs: ABANDON_AGE_MS + 2 * HOUR }]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        shopZtoActive();
+        busyShop();
+        await sweep();
+        expect(serverIds(TRASH)).toEqual([]);
+        vi.setSystemTime(new Date(t0 + 16 * 60000));
+        shopZtoActive();
+        busyShop();
+        await sweep();
+        expect(serverIds(TRASH)).toEqual(['id_un']);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD - 1);
+    }, 30000);
+
+    it('ហាងគ្មានទូរស័ព្ទ ZTO សកម្ម ➜ មិនស្គាល់ប្រភព ៧ ថ្ងៃ+៤៥ នាទី ដកដូចមុន', async () => {
+        install([{ id: 'id_un', code: 'UN0000000103', ageMs: ABANDON_AGE_MS + 45 * 60000 }]);
+        await sweep();
+        expect(serverIds(TRASH)).toEqual(['id_un']);
+    }, 30000);
+});
+
+describe('A746 ៖ ការសួរ ZTO មិនខ្ជះខ្ជាយ', () => {
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+    it('គ្មានអ៊ីនធឺណិត ➜ មិនរាប់ជាការសួរ · ពេលមានវិញ សួរ ហើយ ZTO ឆ្លើយ «ក្នុងស្រុក» ➜ មិនដក', async () => {
+        install([{ id: 'id_un', code: 'UN0000000201', ageMs: ABANDON_AGE_MS + HOUR }]);
+        setZto();
+        probe.answers = { UN0000000201: { from: DOMESTIC } };
+        const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        for (let round = 0; round < 4; round++) {
+            vi.setSystemTime(new Date(t0 + round * 11 * 60000));
+            await sweep();
+            expect(serverIds(TRASH), 'គ្មានអ៊ីនធឺណិត ជុំទី ' + (round + 1)).toEqual([]);
+        }
+        expect(probe.asked).toEqual([]);
+        online.mockReturnValue(true);
+        vi.setSystemTime(new Date(t0 + 4 * 11 * 60000));
+        await sweep();
+        await sweep();
+        expect(probe.asked).toContain('UN0000000201');
+        expect(serverIds(HISTORY)).toEqual(['id_un']);
+        expect(getAt(HISTORY + '/id_un/origins/UN0000000201')).toBe(DOMESTIC);
+    }, 30000);
+
+    it('សួរមុនដល់ពេល បរាជ័យ ➜ ទុកការសួរចុងក្រោយម្តងសម្រាប់ក្រោយដល់ពេល (មិនដកភ្លាមពេលដល់ ៧ ថ្ងៃ)', async () => {
+        install([{ id: 'id_un', code: 'UN0000000202', ageMs: ABANDON_AGE_MS - 2 * HOUR }]);
+        setZto();
+        probe.answers = { UN0000000202: { fail: true } };
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        for (let round = 0; round < 3; round++) {
+            vi.setSystemTime(new Date(t0 + round * 11 * 60000));
+            await sweep();
+        }
+        expect(probe.asked.filter((c) => c === 'UN0000000202')).toHaveLength(2);
+        vi.setSystemTime(new Date(t0 + 3 * HOUR));
+        await sweep();
+        expect(probe.asked.filter((c) => c === 'UN0000000202')).toHaveLength(3);
+        expect(serverIds(TRASH), 'ការសួរក្រោយដល់ពេល បរាជ័យ ➜ ដកនៅជុំក្រោយ').toEqual([]);
+        vi.setSystemTime(new Date(t0 + 3 * HOUR + 11 * 60000));
+        await sweep();
+        expect(probe.asked.filter((c) => c === 'UN0000000202')).toHaveLength(3);
+        expect(serverIds(TRASH)).toEqual(['id_un']);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD - 1);
+    }, 30000);
+
+    it('ការសួរកំពុងរង់ចាំ ZTO ➜ ការសម្អាតជុំបន្ទាប់មិនសួរដដែលម្តងទៀត (បរាជ័យក៏សួរតែ ១ ដង)', async () => {
+        install([{ id: 'id_un', code: 'UN0000000203', ageMs: ABANDON_AGE_MS + HOUR }]);
+        setZto();
+        let release = () => {};
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        probe.answers = { UN0000000203: { fail: true, gate } };
+        await sweep();
+        await sweep();
+        await sweep();
+        release();
+        await drain();
+        expect(probe.asked.filter((c) => c === 'UN0000000203')).toHaveLength(1);
         expect(serverIds(TRASH)).toEqual([]);
     }, 30000);
 });

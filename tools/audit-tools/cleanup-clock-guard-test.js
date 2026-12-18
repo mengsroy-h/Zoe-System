@@ -206,6 +206,7 @@ function buildWorld(opts) {
         extractFn(src, 'detachInfoListeners'),
         extractFn(src, 'attachInfoListeners'),
         extractFn(src, 'runAutomaticCleanupRules'),
+        extractFn(src, 'memoBarcodeHold'),
         // ⛔ ZTO-E1 ៖ ច្រកទ្វាររង់ចាំបញ្ជី «ចុះហត្ថលេខា» ➜ sandbox គ្មាន ZTO ➜ ច្រកទ្វារពិតឆ្លើយ `false` (វាស់ក្នុង
         //    `tools/audit-tools/zoew/tests/zto-abandon-signed-gate.test.tsx`)។ checker នេះវាស់តែច្រកទ្វារនាឡិកា។
         'function ztoAbandonCleanupIsHeld() { return false; }',

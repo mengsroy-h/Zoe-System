@@ -10,6 +10,7 @@ import { classifyZtoListRows, ztoListSkipText } from '../../../../ZoeW/src/featu
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 
 const today = () => getZoneDateKey(Date.now(), 0) + ' 08:00:00';
+const daysAgo = (n: number) => getZoneDateKey(Date.now(), -n) + ' 08:00:00';
 
 function rowOf(barcode: string, from: unknown) {
     return { barcode, phone: '081000001', cod: 1, dod: 0, at: today(), ztoClosed: null, skip: '', from };
@@ -45,6 +46,28 @@ describe('ប្រភពកញ្ចប់ ៖ Function `from` ➜ ជួរដ
         expect(skipped.origin).toBe('🇻🇳 វៀតណាម · Shopee SHPE');
         expect(skipped.notes.filter((n) => n.indexOf('📥 មកដល់ ៖ ') !== 0), 'មូលហេតុរំលងនៅបន្ទាត់ចំណាំដាច់ (ក្រៅពីបន្ទាត់ថ្ងៃមកដល់)')
             .toEqual([ztoListSkipText('scan-type')]);
+    });
+});
+
+describe('A746 ៖ 📥 បញ្ចូលបញ្ជីរាប់ពេលទុកតាមប្រភព (ចិន ១០ ថ្ងៃ · វៀតណាម/មិនស្គាល់ ៧ ថ្ងៃ · ក្នុងស្រុកមិនកំណត់)', () => {
+    const openRow = (barcode: string, from: unknown, n: number) => ({ ...rowOf(barcode, from), at: daysAgo(n), ztoClosed: false });
+    it('ZTO មិនទាន់បិទ ៖ ចិនថ្ងៃទី ៩ ➜ បញ្ចូល · វៀតណាម/មិនស្គាល់ថ្ងៃទី ៩ ➜ រំលង · ចិនថ្ងៃទី ១១ ➜ រំលង · ក្នុងស្រុក ២០ ថ្ងៃ ➜ បញ្ចូល', () => {
+        const out = classifyZtoListRows([
+            openRow('ZTF0000101', 'ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ', 9),
+            openRow('ZTF0000102', 'Shopee SHPE', 9),
+            openRow('ZTF0000103', '', 9),
+            openRow('ZTF0000104', 'ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ', 11),
+            openRow('ZTF0000105', 'ZTO ភ្នំពេញ PP-01', 20)
+        ], [], []);
+        expect(out.fresh.map((r: any) => r.barcode).sort()).toEqual(['ZTF0000101', 'ZTF0000105']);
+        expect(Object.fromEntries(out.skipped.map((r: any) => [r.barcode, r.skip]))).toEqual({
+            ZTF0000102: 'too-old-open', ZTF0000103: 'too-old-open', ZTF0000104: 'too-old-open'
+        });
+    });
+    it('ទិសផ្ទុយ ៖ ក្នុងស្រុកលើស ៣០ ថ្ងៃ ➜ នៅរំលង (ធុងសំរាមលុបរួច)', () => {
+        const out = classifyZtoListRows([openRow('ZTF0000106', 'ZTO ភ្នំពេញ PP-01', 32)], [], []);
+        expect(out.fresh).toEqual([]);
+        expect(out.skipped.map((r: any) => r.skip)).toEqual(['too-old-purged']);
     });
 });
 

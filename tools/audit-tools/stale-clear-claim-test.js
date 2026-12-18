@@ -122,6 +122,8 @@ function getServerNow() { return ${NOW}; }
 function elapsedSince(m) { if (!m) return Infinity; const d = getServerNow() - m; return d < 0 ? Infinity : d; }
 function claimAndCleanupItem(id, reason) { __log.cleanups.push(id + ':' + reason); }
 function ztoAbandonCleanupIsHeld() { return false; }
+function ztoShopSweepHolds() { return false; }
+function barcodeAbandonBasis(b, p) { const r = b && typeof b.restoredAt === 'number' && isFinite(b.restoredAt) && b.restoredAt >= 0 ? b.restoredAt : 0; return Math.max(p, r); }
 function clearStaleRestoreMarkers() {}
 function dbListenerViewIsStale() { return false; }
 function showToast() {}
@@ -132,7 +134,7 @@ function itemAbandonRipeAt(item, p) { return p + ABANDON_AGE_MS; }
     const FNS = ['withTimeout', 'dbOp', 'dbOpStalled', 'isActiveClearHistoryClaim', 'clearHistoryClaimValid',
         'cleanupClockIsTrustworthy', 'itemHasRestoreMarkers',
         'getZtoTrashMode', 'ztoTrashModeOf', 'getShopZtoTrashMode', 'getManualZtoTrashMode', 'lastSeenShopZtoTrashMode', 'effectiveZtoTrashMode', 'shopZtoTrashMode', 'getLookupApiConfig', 'shopOwnsSetting', 'lookupApiIsZto', 'lookupApiIsPalm', 'barcodeCloseIsRipe', 'barcodeZtoSigned',
-        'releaseStaleClearHistoryClaim', 'runAutomaticCleanupRules'];
+        'releaseStaleClearHistoryClaim', 'runAutomaticCleanupRules', 'memoBarcodeHold'];
     // ⛔ `dbOp` ពិតហៅ `probeDatabaseLiveness()` ពេលព្យួរ (ការវាស់ភាពរស់ ៖ `emu/app-network-e2e-test`) ➜ stub «មិនវាស់»
     vm.runInContext('var probeDatabaseLiveness = function () { return Promise.resolve(null); };', ctx);
     // ⛔ ច្រកទ្វារ «ហាងស្គាល់» (`shopScopePending()`) ៖ function ពិត ➜ sandbox គ្មាន Config ➜ `false`

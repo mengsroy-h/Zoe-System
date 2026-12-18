@@ -411,7 +411,7 @@ describe('Lookup បើក ៖ ការស្កេនចូលជួរ «📥
             lookupOn();
             const a = 'ZTQE' + seq + '0101';
             const b = '7811' + seq + '22334455';
-            step(() => triggerScanAction(a, () => {}, { phone: '012345678', cod: 5, dod: 1 }));
+            step(() => triggerScanAction(a, () => {}, { phone: '012345678', cod: 5, dod: 1, src: 'zto' }));
             await settle(200);
             expect(fetchGates.length).toBe(0);
             focus(field);
@@ -580,6 +580,23 @@ describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយ
         await settle(50);
         expect(h.saves.map((x) => [x.phone, x.cod, x.dod])).toEqual([['012555666', 4, 1]]);
         expect(Object.values(h.saves[0].barcodes as any).map((b: any) => b.src)).toEqual(['sheet']);
+    });
+
+    it('🔒 ជួរ «📥» រកពី Sheet ហើយប្តូរទៅ ZTO ➜ COD · DOD មិនយកតម្លៃ Sheet · រកពី ZTO ម្តងទៀត · កញ្ចប់កត់ src zto', async () => {
+        const a = 'ZTQM' + seq + '0001';
+        lookupOn(true, ZTO_URL);
+        step(() => triggerScanAction(a, () => {}, { phone: '012444555', cod: 9, dod: 3, src: 'sheet' }));
+        await settle();
+        expect(fieldValue('modalPhoneInput')).toBe('012444555');
+        expect(fieldValue('modalCodInput')).toBe('');
+        expect((byId('modalCodInput') as HTMLInputElement).readOnly).toBe(true);
+        answer({ found: true, phone: '012444555', cod: 7, dod: 2 });
+        await settle(50);
+        await settle(50);
+        await confirmPhone(false);
+        await settle(50);
+        expect(h.saves.map((x) => [x.phone, x.cod, x.dod])).toEqual([['012444555', 7, 2]]);
+        expect(Object.values(h.saves[0].barcodes as any).map((b: any) => b.src)).toEqual(['zto']);
     });
 
     it('⛔ ចុចប្រអប់ Locker (មិនទាន់វាយ) ពេល lookup កំពុងរក ➜ lookup រកមិនឃើញ ➜ cursor នៅ Locker', async () => {

@@ -304,6 +304,7 @@ export function unlockScanQueueLookups() {
 
 function runScanQueueLookup(queuedRow: QueueEntry) {
     const runOwner = owner;
+    const source = currentScanSource();
     queuedRow.state = 'looking';
     queuedRow.note = '🔎';
     lookupsRunning++;
@@ -323,7 +324,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
             queuedRow.cod = Number.isNaN(cod) ? 0 : cod;
             queuedRow.dod = Number.isNaN(dod) ? 0 : dod;
             queuedRow.from = originText(from);
-            queuedRow.src = currentScanSource();
+            queuedRow.src = source;
         },
         busy() { if (live()) outcome = 'busy'; },
         locked() { if (live()) outcome = 'locked'; }
@@ -447,7 +448,7 @@ export function fillScanQueueRow(code) {
             entries = entries.filter((e) => e !== queuedRow);
             publishScanQueue();
         }
-    }, { phone: queuedRow.phone, cod: queuedRow.cod, dod: queuedRow.dod });
+    }, { phone: queuedRow.phone, cod: queuedRow.cod, dod: queuedRow.dod, src: queuedRow.src });
 }
 
 function rowsToImport() {

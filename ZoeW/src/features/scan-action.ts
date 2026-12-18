@@ -68,6 +68,7 @@ export interface ManualScanFill {
     phone?: string;
     cod?: number;
     dod?: number;
+    src?: 'zto' | 'sheet';
 }
 
 export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOutcome) => void, manual?: ManualScanFill) {
@@ -116,17 +117,18 @@ export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOu
     scanState.pendingScanSource = currentScanSource();
     viewState.scanMoneyLocked = scanState.pendingScanSource === 'zto';
     viewState.modalBarcodeText = cleanBarcode;
+    const filled = manual && (manual.src ? manual.src === scanState.pendingScanSource : !(manual.cod > 0) && !(manual.dod > 0)) ? manual : null;
 
     setFieldValue('modalPhoneInput', manual && manual.phone ? manual.phone : "");
 
     setFieldValue('modalLockerInput', uiState.lastEnteredLocker);
 
-    setFieldValue('modalCodInput', manual && manual.cod > 0 ? String(manual.cod) : "");
-    setFieldValue('modalDodInput', manual && manual.dod > 0 ? String(manual.dod) : "");
+    setFieldValue('modalCodInput', filled && filled.cod > 0 ? String(filled.cod) : "");
+    setFieldValue('modalDodInput', filled && filled.dod > 0 ? String(filled.dod) : "");
 
     clearLookupStatus();
     openModalHelper('phoneModal');
-    if (manual) {
+    if (filled) {
         setTimeout(() => {
             focusField('modalPhoneInput');
         }, 150);

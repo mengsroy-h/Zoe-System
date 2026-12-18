@@ -483,6 +483,31 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
         expect(scanQueueState.rows.map((r) => r.code)).toEqual([A1]);
     });
 
+    it('A749 ៖ session ថ្មីពេល Lookup ២ កំពុងរត់ ➜ ជួរមិនគាំង 🔎 រហូត · Lookup ចាស់ចប់យឺតមិនស៊ីកន្លែង', async () => {
+        upstream = {
+            [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 1 },
+            [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 2 }
+        };
+        let open!: () => void;
+        let gate: Promise<void> | null = new Promise<void>((resolve) => { open = resolve; });
+        const base = vi.mocked(globalThis.fetch).getMockImplementation()!;
+        vi.stubGlobal('fetch', vi.fn(async (href: any, init: any) => {
+            if (gate && String(href).startsWith('https://example.invalid/')) await gate;
+            return base(href, init);
+        }));
+        enqueueScannedBarcode(A1);
+        enqueueScannedBarcode(A2);
+        await settle();
+        expect(row(A1)!.state, 'លក្ខខណ្ឌចាំបាច់ ៖ Lookup ទាំងពីរកំពុងរត់').toBe('looking');
+        expect(row(A2)!.state).toBe('looking');
+        signInAs('queue-owner');
+        restoreScanQueue();
+        open(); gate = null;
+        await settle(120);
+        expect(row(A1), 'session ថ្មី ➜ Lookup ថ្មីត្រូវរត់ ហើយរកឃើញ').toMatchObject({ state: 'found', phone: '081000101' });
+        expect(row(A2)).toMatchObject({ state: 'found', phone: '081000102' });
+    });
+
     it('ប្តូរហាង/គណនីពេលកំពុងបញ្ចូល ➜ ឈប់ · គ្មានការសរសេរក្នុងហាងថ្មី', async () => {
         upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 1 }, [A2]: { billCode: A2, consigneeMobile: '081000101', agentAmount: 1 } };
         enqueueScannedBarcodes([A1, A2]);

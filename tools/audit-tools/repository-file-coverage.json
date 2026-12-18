@@ -5691,6 +5691,9 @@
     "tools/audit-tools/reviewed-restore-attestation-schema.cjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/reviewed-write-start-seq.cjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-restore-authoritative-read.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -5941,6 +5944,15 @@
     },
     "supabase/migrations/20261217090000_zoe_zto_palm_journal_retention.sql": {
       "policy": "supabase-db"
+    },
+    "supabase/migrations/20261218100000_zoe_write_start_seq.sql": {
+      "policy": "supabase-db"
+    },
+    "tools/audit-tools/zoew/tests/supabase-noop-write-seq.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-noop-write-cursor.test.ts": {
+      "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts": {
       "policy": "zoew-self-verification"

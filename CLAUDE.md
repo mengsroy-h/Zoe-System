@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.278` (`zoew-v542`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.280` (`zoew-v544`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · tab "🏪 ហាង" (Supabase shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.25.3` (`zoekeygen-v175`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -824,6 +824,9 @@ pickedUpPhones   = count per value        ← derived mirror
 - Supabase member removal requires a platform admin with an active session. Lock tenant then member, retain a last owner, revoke the removed user's sessions, delete reset codes and advance tenant seq atomically. KeyGen rechecks ownership after every await before refreshing the list.
 - `zoe_admin_write(p_replace := true)` is rejected before mutation. The false form retains the existing operation ceiling.
 - `zoe_pull_delta` keeps the canonical daily pickup/collected document format and ordinary `zoe_pull` API. Existing objects receive a delta baseline at migration; clients without a baseline, with a full-reset barrier or at seq zero receive full documents. Apply validated patches in seq/path order only on the original tenant/session view; missing RPC falls back only on PGRST202. RLS and write validation remain the same as canonical RTDB rules. Guards: `supabase-datastore-test` and `tools/audit-tools/zoew/tests/supabase-daily-delta.test.ts`.
+- A write answer moves the delta cursor to its `seq` only when the engine's `startSeq` (head before the batch, A747) equals the cursor and `seq` is above it ⛔ never infer "my commit" from `seq === cursor + 1`: a no-op batch answers `seq` = head, which can be another device's commit, and skipping it hides that commit until a reset. A reply without `startSeq` (old server · replayed `zoe_ops`) pulls the delta. Guards: `tools/audit-tools/zoew/tests/supabase-noop-write-seq.pg.test.ts` · `tools/audit-tools/zoew/tests/supabase-noop-write-cursor.test.ts`.
+- Scan evidence recovery (`resumePendingScanOperations()` · `resolveRetainedScanEvidence()`) runs a record only inside `withIdleScanEvidence()`: the Web Lock `zoew-scan-live:<id>` taken with `ifAvailable` and held while recovering ⛔ never recover a record whose lock another tab holds (A748: it cancels a scan that tab is saving). No Web Locks ➜ the old per-tab checks. Guard: `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` (A748).
+- The 📥 queue's running-lookup count restarts at 0 whenever `adoptOwner()` takes a new owner (lookups of the old owner never decrement it, A749) · `ensureNativePushListeners()` removes the handles it added when a later `addListener` fails, so a retry never attaches a second set (A750). Guards: `tools/audit-tools/zoew/tests/scan-queue.test.tsx` · `tools/audit-tools/zoew/tests/push-client.test.tsx`.
 - Native receipt retention queries the signed-in UID using the root `.indexOn` entries `uid` and `at`. Existing age/ownership filters and bounded batch continuation remain mandatory.
 
 ## ⛔ Ledger: "apply ➜ revert" is a true inverse

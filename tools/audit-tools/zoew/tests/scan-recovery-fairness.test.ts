@@ -16,8 +16,8 @@ import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-status';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-evidence';
-import { pendingScanScope, preparePendingScan } from '../../../../ZoeW/src/services/scan-pending';
-import { cancelScanOperation, claimScanOperation, resumePendingScanOperations, saveScanOperation } from '../../../../ZoeW/src/services/scan-operation';
+import { pendingScanScope, preparePendingScan, SCAN_EVIDENCE_LOCK_PREFIX } from '../../../../ZoeW/src/services/scan-pending';
+import { cancelScanOperation, claimScanOperation, resolveRetainedScanEvidence, resumePendingScanOperations, saveScanOperation } from '../../../../ZoeW/src/services/scan-operation';
 import { txResolvingPaths, withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
@@ -483,4 +483,33 @@ it('late old-context completion cannot remove a replacement live attempt for the
     expect(attempts?.size).toBe(0);
     expect(evidence()).toHaveLength(0);
     expect(money()).toEqual([[10,0,1],[10,0,1]]);
+});
+
+function otherTabHolds(names: Set<string>) {
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: (name: string, options: any, callback?: any) => {
+        const run = typeof options === 'function' ? options : callback;
+        const ifAvailable = typeof options === 'object' && options?.ifAvailable === true;
+        if (names.has(name)) return ifAvailable ? Promise.resolve(run(null)) : new Promise(() => {});
+        return Promise.resolve(run({ name }));
+    } } });
+}
+
+for (const exit of ['resume', 'owner-exit']) it('A748 ' + exit + '៖ ផ្ទាំងផ្សេងកំពុងរក្សាទុកស្កេន (Web Lock នៅកាន់) ➜ មិនលុបចោលការស្កេនរបស់គេ', async () => {
+    makeNative();
+    const live = await admitted('OTHER_TAB_LIVE');
+    const idle = await admitted('OTHER_TAB_GONE');
+    firebaseState.authGeneration++; makeNative();
+    otherTabHolds(new Set([SCAN_EVIDENCE_LOCK_PREFIX + live.record.id]));
+    try {
+        if (exit === 'resume') await resumePendingScanOperations();
+        else await resolveRetainedScanEvidence();
+        expect(get('zoew_scan_operations/' + live.record.id).phase, 'ផ្ទាំងផ្សេងនៅកាន់ lock ➜ ការស្កេនរបស់គេមិនត្រូវ cancel').toBe('admitted');
+        expect(evidence().some(row => row.id === live.record.id), 'ភស្តុតាងរបស់ផ្ទាំងផ្សេងនៅ').toBe(true);
+        expect(writesStarted, 'គ្មាន cancel សម្រាប់ស្កេនដែលផ្ទាំងផ្សេងកាន់').not.toContain(live.record.id);
+        if (exit === 'resume') {
+            expect(get('zoew_scan_operations/' + idle.record.id).phase, 'គ្មានអ្នកកាន់ lock ➜ ស្ដារដូចមុន').toBe('cancelled');
+            expect(evidence().some(row => row.id === idle.record.id)).toBe(false);
+        }
+        expect(money()).toEqual([[10,0,1],[10,0,1]]);
+    } finally { delete (navigator as any).locks; }
 });

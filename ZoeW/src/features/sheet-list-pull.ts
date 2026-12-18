@@ -1,4 +1,5 @@
-import { lookupState } from '../core/state';
+import { firebaseState, lookupState } from '../core/state';
+import { liveShopScope, shopScopePending } from '../core/shop-scope';
 import { sessionUserActionAllowed } from '../core/session-verification';
 import { latinDigits } from '../core/text';
 import { isBarcodeAlreadyUsed } from '../domain/registry';
@@ -42,12 +43,17 @@ export async function pullSheetListToScanQueue() {
     if (lookupSecretLocked(cfg)) { showToast('🔒 សូមវាយ PIN ម្តង ដើម្បីដោះសោការទាញតារាងអតិថិជន'); return; }
     if ((navigator.onLine as boolean) === false) { showToast('⚠️ ក្រៅបណ្ដាញ — មិនអាចទាញបញ្ជីពី Sheet បានទេ'); return; }
     sheetListPullRunning = true;
+    const ownerScope = liveShopScope();
+    const ownerGeneration = firebaseState.authGeneration;
+    const sameSession = () => ownerScope === liveShopScope() && !shopScopePending() && ownerGeneration === firebaseState.authGeneration;
     try {
-        const startedAt = Date.now();
+        const fetchGeneration = lookupState.customerDataTableFetchGeneration;
         await fetchCustomerDataTableRows(true, true);
+        if (!sameSession()) return;
         if (!sheetLookupConnected(getLookupApiConfig())) { showToast(SHEET_LIST_NEED_SHEET_TEXT); return; }
         const rows = lookupState.customerDataTableRows;
-        if (!Array.isArray(rows) || lookupState.customerDataTableLastFailedAt >= startedAt || !customerTableIsTrusted()) {
+        if (!Array.isArray(rows) || lookupState.customerDataTableFetchGeneration === fetchGeneration
+            || lookupState.customerDataTableLastFailedAt !== 0 || !customerTableIsTrusted()) {
             showToast('❌ ទាញបញ្ជីពី Sheet មិនបាន — សូមព្យាយាមម្ដងទៀត');
             return;
         }
@@ -62,7 +68,7 @@ export async function pullSheetListToScanQueue() {
         const question = `ដាក់ ${picked.length} Barcode ពី Sheet ចូលជួរ «📥»?` + capped
             + '\n\nលេខទូរស័ព្ទ · COD · DOD យកពី Sheet ដោយផ្ទាល់។ មិនទាន់ចូលប្រវត្តិទេ ➜ ពិនិត្យក្នុង «👁️ មើល» ដកជួរដែលមិនមែនកញ្ចប់នៅហាង រួចចុច «📥 បញ្ចូល»។'
             + '\nកញ្ចប់ចាស់ដែលបានសម្អាតចេញពី ZoeW អាចលេចមកវិញ ព្រោះ Sheet គ្មានថ្ងៃខែ។';
-        if (!confirm(question)) return;
+        if (!confirm(question) || !sameSession()) return;
         const out = enqueueScannedBarcodes(picked);
         const parts = ['📥 ចូលជួរ ' + out.added + ' Barcode ពី Sheet'];
         if (out.used) parts.push('មានក្នុងប្រព័ន្ធរួច ' + out.used);

@@ -88,12 +88,17 @@ describe('Supabase ៖ migration ចាក់សោ', () => {
     const files = readdirSync(migrations).filter((f) => /^\d{14}_[a-z0-9_]+\.sql$/.test(f)).sort();
     const lockFile = files.find((f) => f.endsWith('_zoe_barcode_source_lock.sql'))!;
     const sql = readFileSync(path.join(migrations, lockFile), 'utf8');
-    it('trigger ការពារ COD · DOD · src តាមកូដ (មិនមែនតាមរន្ធ) លើ history និងធុងសំរាម សម្រាប់គ្រប់ role', () => {
+    it('trigger ការពារ COD · DOD · src តាមកូដ (មិនមែនតាមរន្ធ) លើ history និងធុងសំរាម សម្រាប់គ្រប់ role លើកលែង Admin (service_role)', () => {
         expect(sql).toMatch(/create trigger zoe_docs_barcode_source_guard\s+before update on public\.zoe_docs/i);
         expect(sql).toContain("new.root in ('zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod')");
         expect(sql).toContain("old.value -> 'barcodes' is distinct from new.value -> 'barcodes'");
         expect(sql).toContain('row_number() over (partition by x.b -> \'code\' order by x.n)');
         expect(sql).toContain("errcode = '42501'");
+        // ការរំលងតែមួយ ៖ zoe_admin_write (GUC tenant + role service_role ទាំងពីរ) ដូច Admin SDK របស់ Firebase ៖ GUC តែឯងមិនគ្រប់
+        const bypass = sql.match(/if current_setting\('zoe\.restore_admin_tenant', true\)[^;]*then return new; end if;/g) || [];
+        expect(bypass).toHaveLength(1);
+        expect(bypass[0]).toContain("= new.tenant_id::text");
+        expect(bypass[0]).toContain("and current_setting('role', true) in ('service_role', 'postgres', 'none')");
     });
     it('RPC v3 ទទួល src តែ zto/sheet · គ្មាន role ណាហៅ private បានផ្ទាល់', () => {
         expect(sql).toMatch(/create or replace function public\.zoe_scan_commit_v3\(p_expected_tenant uuid, p_items jsonb\)/i);

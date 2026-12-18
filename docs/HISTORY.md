@@ -114,9 +114,10 @@
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - ពីមុន ៖ ភ្ជាប់ ZTO ក៏នៅវាយ/កែ COD · DOD បាន ហើយប្តូរទៅ Sheet Lookup អាចកែលុយកញ្ចប់ដែលចូលពី ZTO។ ឥឡូវ ៖ App និង Server បដិសេធ · លេខទូរស័ព្ទ · Locker · បិទ/បើក · លុប នៅដូចមុន។
-- ⚠️ កញ្ចប់ដែលមានស្រាប់មុនកំណែនេះ (គ្មាន `src`) ជាប់សោ COD · DOD (ការពារទិន្នន័យ ZTO ចាស់) ទោះហាងប្រើ Sheet Lookup ក៏ដោយ។
+- ⚠️ កញ្ចប់ដែលមានស្រាប់មុនកំណែនេះ (គ្មាន `src`) ជាប់សោ COD · DOD (ការពារទិន្នន័យ ZTO ចាស់) ទោះហាងប្រើ Sheet Lookup ក៏ដោយ។ Admin (Firebase Admin SDK · Supabase `zoe_admin_write` តាម service_role) រំលងសោនេះ ដើម្បីកត់ `src` ឲ្យកញ្ចប់ចាស់ម្តង ឬជួសជុល ៖ អ្នកប្រើធម្មតាក្លែង GUC ក៏នៅបដិសេធ។
 - ល្បឿន ៖ ស្កេនមិនបន្ថែម round trip (`src` ទៅជាមួយ commit ដដែល) · trigger រត់តែ UPDATE ប្រវត្តិ/ធុងសំរាមដែល `barcodes` ប្រែ (hash join ក្នុង memory · គ្មាន query បន្ថែម) · rules flat map ថ្មីរក្សាផ្លូវលឿន។
-- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/zto-source-lock.test.ts` (ថ្មី ១៧) · `edit-pin-gates.test.tsx` (+៤) · `scanner-modal-queue.test.tsx` (+៣) · `supabase-zto-import-perf.test.ts` (v3) · `rules-boolean-grouping.test.ts` (396) · `supabase-rls-test.js` (v3 · guard)។ ផ្ទៀងដោយដៃលើ Postgres ពិត (migration ទាំង ៩៤) ៖ ZTO បដិសេធ · Sheet កែបាន · លេខទូរស័ព្ទកែបាន · src មិនត្រឹមត្រូវ ➜ `bad_request`។
+- ទាញបញ្ជីពី Sheet ៖ ចាប់ហាង និងការ Login ពេលចុច ➜ ប្តូរហាង ឬ Login ថ្មីពេលកំពុងទាញ ឬពេលសួរបញ្ជាក់ ឈប់ស្ងាត់ (មិនដាក់កូដហាងចាស់ចូលជួរហាងថ្មី) · ស្គាល់ការទាញជោគជ័យតាមលំដាប់ទាញ (មិនប្រើនាឡិកាឧបករណ៍ ហើយមិនយកតារាងចាស់ក្នុង cache ពេលទាញបរាជ័យ)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/zto-source-lock.test.ts` (ថ្មី ១៧) · `sheet-list-pull-flow.test.ts` (ថ្មី ៥) · `edit-pin-gates.test.tsx` (+៤) · `scanner-modal-queue.test.tsx` (+៣) · `supabase-zto-import-perf.test.ts` (v3) · `rules-boolean-grouping.test.ts` (396) · `supabase-rls-test.js` (v3 · guard)។ ផ្ទៀងដោយដៃលើ Postgres ពិត (migration ទាំង ៩៤) ៖ ZTO បដិសេធ · Sheet កែបាន · លេខទូរស័ព្ទកែបាន · src មិនត្រឹមត្រូវ ➜ `bad_request`។
 - សកម្មភាពដោយដៃ (១) ៖ merge ➜ Supabase GitHub integration អនុវត្ត migration ៣ · Netlify deploy App · APK Release។
 - សកម្មភាពដោយដៃ (២) ៖ ហាង Firebase ៖ Publish `firebase-database.rules.min.json` ទៅ project អាជីវកម្ម។
 - សកម្មភាពដោយដៃ (៣) ៖ update App គ្រប់ទូរស័ព្ទ ៖ ទូរស័ព្ទកំណែចាស់ស្កេនកញ្ចប់គ្មាន `src` (ជាប់សោ មិនអាចកែលុយ)។
@@ -1927,7 +1928,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/device-info.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/discard-pending-writes.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/durable-connection-write.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/edit-pin-gates.test.tsx` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/edit-pin-gates.test.tsx` | ផ្នែក ១ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/evidence-retention.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/exchange-rate-backend-switch.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/exchange-rate-completion-race.test.ts` | — | ផ្នែក ៨ |
@@ -2137,6 +2138,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/revenue-rules-parity.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/row-closed-at-stamp.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/rtdb-websocket-only.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/rules-boolean-grouping.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/scan-camera-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-engine-recovery.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-evidence-live-lock.test.ts` | — | ផ្នែក ៨ |
@@ -2173,6 +2175,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/setup-lookup.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sheet-import-input-validation.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/sheet-import-protocol.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/sheet-list-pull-flow.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/sheet-lookup-freshness.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/shop-bound-settings.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/shop-bound-ui-refresh.test.ts` | — | ផ្នែក ៨ |
@@ -2345,6 +2348,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/zto-signed-skipped-markers.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-signed-sync.test.tsx` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-signed-truncation.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-source-lock.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/zto-stale-bar.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-status-lifecycle-answer.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-sweep-lane.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

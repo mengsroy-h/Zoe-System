@@ -459,9 +459,17 @@ export async function importScanQueue() {
     if (importRun) { showToast('⏳ កំពុងបញ្ចូលរួចហើយ...'); return; }
     adoptOwner();
     dropUsedEntries();
+    const source = currentScanSource();
+    const stale = entries.filter((e) => e.state === 'found' && e.src !== source);
+    if (stale.length) {
+        stale.forEach((e) => { e.state = 'wait'; e.note = ''; e.tries = 0; });
+        publishScanQueue();
+        pumpScanQueueLookups();
+        showToast(`🔄 ការភ្ជាប់ Lookup បានប្តូរ — កំពុងរក ${stale.length} កញ្ចប់ម្តងទៀតពី ${source === 'zto' ? 'ZTO' : 'Sheet'} មុនបញ្ចូល`);
+    }
     const queue = rowsToImport();
     if (!queue.length) {
-        showToast('ℹ️ គ្មានកញ្ចប់ដែលរកឃើញត្រូវបញ្ចូលទេ');
+        if (!stale.length) showToast('ℹ️ គ្មានកញ្ចប់ដែលរកឃើញត្រូវបញ្ចូលទេ');
         return;
     }
     if ((navigator.onLine as boolean) === false) {

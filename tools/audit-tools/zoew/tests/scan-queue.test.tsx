@@ -199,6 +199,20 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         expect(toasts.some((t) => t.startsWith('✅ បញ្ចូល 2 កញ្ចប់'))).toBe(true);
     });
 
+    it('🔒 រកពី ZTO ហើយប្តូរ Lookup ទៅ Sheet មុន «📥 បញ្ចូល» ➜ មិនបញ្ចូលតម្លៃ ZTO ក្រោមប្រភព Sheet ឬផ្ទុយមកវិញ · រកម្តងទៀតពីប្រភពថ្មី', async () => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, fcAmount: 1, recSite: 'Shenzhen' } };
+        triggerScanAction(A1);
+        await settle();
+        expect(row(A1)).toMatchObject({ state: 'found', cod: 2.5 });
+        lookupConfig({ url: 'https://script.google.com/macros/s/QUEUE_TEST/exec?barcode={barcode}' });
+        fetchMode = 'fail';
+        await importScanQueue();
+        expect(historyOwning(A1)).toBeFalsy();
+        expect(row(A1)!.state).not.toBe('found');
+        expect(toasts.some((t) => t.startsWith('🔄') && t.includes('Sheet'))).toBe(true);
+        expect(toasts.some((t) => t.startsWith('✅'))).toBe(false);
+    });
+
     it('Supabase ៖ server បដិសេធមុនសរសេរ (busy · failed) ➜ ជួរនៅ «បញ្ចូលម្ដងទៀត» · ភស្តុតាងស្កេនបិទ គ្មាន HOLD', async () => {
         upstream = {
             [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, fcAmount: 1, recSite: 'Shenzhen' },

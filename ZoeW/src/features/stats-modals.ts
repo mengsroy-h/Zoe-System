@@ -36,6 +36,8 @@ export function openManualAdjustModal() {
 
 export function submitManualAdjustment() {
     if (viewState.manualAdjustBusy) return;
+    const blocked = moneyEditBlockText();
+    if (blocked) { showToast(blocked); return; }
 
     let dateVal = sanitizeInput(fieldValue('manualDateInput').trim());
     let codChange = Number(fieldValue('manualCodChangeInput').trim());

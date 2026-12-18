@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { chromium, type Browser } from 'playwright-core';
+import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'esbuild';
 import path from 'node:path';
 
@@ -32,12 +32,19 @@ beforeAll(async () => {
 
 afterAll(async () => { await browser?.close(); });
 
+const SHEET_LOOKUP = JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/TEST/exec?code={barcode}' });
+async function openLab(page: Page) {
+    await page.route('http://127.0.0.1:38137/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><div id="root"></div>' }));
+    await page.goto('http://127.0.0.1:38137/');
+    await page.evaluate((cfg) => localStorage.setItem('zoew_lookup_api_config', cfg), SHEET_LOOKUP);
+}
+
 for (const field of ['manualCodChangeInput', 'manualDodChangeInput', 'manualCountChangeInput']) {
     for (const typed of ['1e309', '-1e309', '1e']) {
         it(`វាយ ${typed} ក្នុង ${field}៖ browser បង្ហាញ value ទទេ តែការកែមិនត្រូវអនុវត្តពាក់កណ្តាល`, async () => {
             const page = await browser.newPage();
             try {
-                await page.setContent('<!doctype html><div id="root"></div>');
+                await openLab(page);
                 await page.addScriptTag({ content: bundle });
                 await page.evaluate(() => {
                     const w = window as any;
@@ -75,7 +82,7 @@ for (const field of ['manualCodChangeInput', 'manualDodChangeInput', 'manualCoun
 it('វាលទទេពិត និង 1e2 ត្រឹមត្រូវ៖ អាចរក្សាទុកចំនួន ១០០ បាន', async () => {
     const page = await browser.newPage();
     try {
-        await page.setContent('<!doctype html><div id="root"></div>');
+        await openLab(page);
         await page.addScriptTag({ content: bundle });
         await page.evaluate(() => {
             const w = window as any;

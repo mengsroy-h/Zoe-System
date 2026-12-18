@@ -323,8 +323,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
             moneyIssue = Number.isNaN(cod) ? moneyIssueText('COD', codVal) : Number.isNaN(dod) ? moneyIssueText('DOD', dodVal) : '';
             queuedRow.cod = Number.isNaN(cod) ? 0 : cod;
             queuedRow.dod = Number.isNaN(dod) ? 0 : dod;
-            queuedRow.from = originText(from);
-            queuedRow.src = source;
+            Object.assign(queuedRow, { from: originText(from), src: source });
         },
         busy() { if (live()) outcome = 'busy'; },
         locked() { if (live()) outcome = 'locked'; }

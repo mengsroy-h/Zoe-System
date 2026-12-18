@@ -406,7 +406,6 @@ create or replace function private.zoe_barcode_source_guard_v1() returns trigger
 language plpgsql volatile set search_path = ''
 as $$
 begin
-    -- ការសរសេររបស់ Admin (`zoe_admin_write` តាម service_role) រំលងដូច Admin SDK របស់ Firebase រំលង rules ៖ ជួសជុល/កត់ប្រភពទិន្នន័យចាស់បាន
     if current_setting('zoe.restore_admin_tenant', true) = new.tenant_id::text
         and current_setting('role', true) in ('service_role', 'postgres', 'none') then return new; end if;
     if exists (

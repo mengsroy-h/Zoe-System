@@ -128,9 +128,11 @@ it('M-07៖ zto-order-detail-core.cjs៖ 1) -710 Return ឈ្នះ 02 Dispatch
     const coreSrc = fs.readFileSync(corePath, 'utf8');
     expect(coreSrc).toContain('headers = retried.headers;');
 
-    const sentAt = Date.UTC(2026, 10, 18, 4, 0, 0);
-    const returnedAt = Date.UTC(2026, 10, 18, 3, 0, 0);
-    const arrivalAt = Date.UTC(2026, 10, 18, 1, 0, 0);
+    // ថ្ងៃម្សិលមិញ (UTC) តាមនាឡិកាពិត ៖ ការស្វែងរករបស់ cookieRestoreTransitions ចាប់ពី basis ដល់ថ្ងៃនេះ ➜ ថ្ងៃថេរចាស់ជាង ៣១ ថ្ងៃ បែកជាចន្លោះទី ២ ហើយតេស្តខូចតាមពេលវេលា
+    const day = Math.floor((Date.now() - 86400000) / 86400000) * 86400000;
+    const sentAt = day + 4 * 3600000;
+    const returnedAt = day + 3 * 3600000;
+    const arrivalAt = day + 1 * 3600000;
     const fmt = (ms: number) => new Date(ms + 7 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
     const fakeFetch = async (_raw: string, init: any) => {
         const body = JSON.parse(String(init?.body || '{}'));

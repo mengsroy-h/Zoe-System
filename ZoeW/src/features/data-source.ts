@@ -11,10 +11,6 @@ export const UNKNOWN_SOURCE_LOCK_TEXT = '🔒 កញ្ចប់នេះបញ�
 
 export const SHEET_ONLY_EDIT_TEXT = '🔒 កែ COD · DOD · ចំនួនកញ្ចប់ បានតែពេលភ្ជាប់ Sheet Lookup ប៉ុណ្ណោះ';
 
-export function dataSourceValid(value): value is DataSource {
-    return value === 'zto' || value === 'sheet';
-}
-
 export function ztoLookupConnected(cfg = getLookupApiConfig()) {
     return ztoTrashModeOf(cfg) !== 'local';
 }

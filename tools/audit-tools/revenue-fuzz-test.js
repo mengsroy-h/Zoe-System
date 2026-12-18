@@ -237,7 +237,7 @@ const BOOT = function (seed) {
         if (!store.zoew_scan_history_cod_dod) store.zoew_scan_history_cod_dod = {};
         store.zoew_scan_history_cod_dod[id] = {
             id, phone: '0715' + String(100000 + n), scanDate: day, createdAt: now, cod, dod: 0, price: cod, count: 1, barcode: code, time: '10:00', isClosed: false,
-            barcodes: [{ code, time: '10:00', cod, dod: 0, locker: 'A1', isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: now }]
+            barcodes: [{ code, time: '10:00', cod, dod: 0, locker: 'A1', isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: now, src: 'sheet' }]
         };
         if (!store.zoew_barcode_registry) store.zoew_barcode_registry = {};
         store.zoew_barcode_registry[String(code || '').trim().toUpperCase().replace(/[%.#$\[\]\/\x00-\x1F\x7F]/g, char => '%' + char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'))] = true;
@@ -283,7 +283,7 @@ const BOOT = function (seed) {
         const cod = r2(1 + amt), dod = pick > 0.5 ? 1.25 : 0, sibCod = r2(2.5 + n);
         const createdAt = now - 100000, deletedAt = now - 60000, restoredAt = now - 30000;
         const phone = '0716' + String(100000 + n).slice(-6);
-        const bc = (c, cd, dd, extra) => Object.assign({ code: c, time: '10:00', cod: cd, dod: dd, locker: 'A1', isClosed: false, isDeducted: false, isFromDeletion: false, createdAt }, extra || {});
+        const bc = (c, cd, dd, extra) => Object.assign({ code: c, time: '10:00', cod: cd, dod: dd, locker: 'A1', isClosed: false, isDeducted: false, isFromDeletion: false, createdAt, src: 'sheet' }, extra || {});
         if (!store.zoew_recently_deleted_cod_dod) store.zoew_recently_deleted_cod_dod = {};
         if (!store.zoew_scan_history_cod_dod) store.zoew_scan_history_cod_dod = {};
         if (!store.zoew_barcode_registry) store.zoew_barcode_registry = {};
@@ -555,7 +555,7 @@ function seedData() {
         dod: Math.round(bcs.reduce((s, b) => s + b.dod, 0) * 100) / 100,
         price: Math.round(bcs.reduce((s, b) => s + b.cod + b.dod, 0) * 100) / 100,
         count: bcs.length, barcode: bcs[bcs.length - 1].code, time: '10:00', isClosed: false,
-        barcodes: bcs.map((b) => ({ code: b.code, time: '10:00', cod: b.cod, dod: b.dod, locker: 'A1', isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: now - 100000 }))
+        barcodes: bcs.map((b) => ({ code: b.code, time: '10:00', cod: b.cod, dod: b.dod, locker: 'A1', isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: now - 100000, src: 'sheet' }))
     });
     const items = {
         it_a: mk('it_a', '0960000421', [{ code: 'AA1', cod: 10, dod: 0 }, { code: 'AA2', cod: 20.5, dod: 1.25 }]),

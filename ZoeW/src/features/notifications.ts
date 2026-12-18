@@ -458,8 +458,8 @@ export function unseenFeedCount(items, seen) {
 export function notifyBadgeCount(view, items, seen, removed?, shopNotice?) {
     const expiring = view && view.measurable ? Number(view.packages) || 0 : 0;
     const removedNew = removed && removed.measurable ? Number(removed.unseen) || 0 : 0;
-    const shopNew = shopNotice && shopNotice.isNew ? 1 : 0;
-    return expiring + removedNew + shopNew + unseenFeedCount(items, seen);
+    const shopDue = shopNotice ? 1 : 0;
+    return expiring + removedNew + shopDue + unseenFeedCount(items, seen);
 }
 
 export function markNotifyFeedSeen() {

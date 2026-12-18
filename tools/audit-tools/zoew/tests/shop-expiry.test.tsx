@@ -1,6 +1,7 @@
 /**
  * ⛔ សំណើម្ចាស់គម្រោង ៖ រំលឹកអ្នកប្រើពេលគណនីហាងជិតផុតកំណត់ ៣ ថ្ងៃមុន រៀងរាល់ថ្ងៃ ឲ្យទាក់ទងអ្នកលក់ដើម្បីបង់ប្រាក់បន្ត។
- * ⛔ ក្នុង App ៖ ជួរខាងលើផ្ទាំង 🔔 + ផ្លាក «ថ្មី» ម្តងក្នុងមួយថ្ងៃ + toast ម្តងក្នុងមួយថ្ងៃ (ក្នុងមួយហាង)។
+ * ⛔ ក្នុង App ៖ ជួរខាងលើផ្ទាំង 🔔 (Telegram អ្នកលក់) + ស្លាក «ថ្មី» ម្តងក្នុងមួយថ្ងៃ + toast ម្តងក្នុងមួយថ្ងៃ (ក្នុងមួយហាង)។
+ * ⛔ សំណើម្ចាស់ ៖ លេខ 1 លើ 🔔 នៅជាប់រហូតបន្តសុពលភាព (បើក 🔔 មិនលុប) ហើយបាត់ខ្លួនឯងពេល Extend។
  * ⛔ ថ្ងៃផុតពី Server ៖ Firebase = License ដែល `ensureAppActivated()` ផ្ទៀងរួច (`exp` = `expiresAt` ក្នុង License Project ឈ្នះ exp ក្នុង Key)
  *    · Supabase = `my_account()` (ក្នុងបង្អួច ៣ ថ្ងៃ អានផ្ទាល់ឡើងវិញ ≤ ១ ដងក្នុង `SHOP_EXPIRY_RECHECK_MS` ➜ Extend រួចឈប់រំលឹក)។
  * ⛔ ម៉ោង Server មិនទាន់ទុកចិត្ត · វគ្គផ្សេង · ចាកចេញ ➜ គ្មានការរំលឹក (មិនរំលឹកខុស)។
@@ -22,6 +23,7 @@ import {
 import { closeSideDrawer } from '../../../../ZoeW/src/ui/page-nav';
 import { AppNavbar } from '../../../../ZoeW/src/app/components/AppNavbar';
 import { NotifyDrawer } from '../../../../ZoeW/src/app/components/NotifyDrawer';
+import { SELLER_TELEGRAM_HANDLE } from '../../../../ZoeW/src/app/components/shell/SellerTelegramLink';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { mount, step, unmount } from './native/react-harness';
@@ -102,8 +104,8 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         expect(row.textContent).toContain(shopExpiryTitle(3));
         expect(row.textContent).toContain(SHOP_EXPIRY_PAY_TEXT);
         expect(uiState.shopExpiryNotice!.isNew).toBe(false);
-        expect(notifyBadgeCount(null, [], [], null, uiState.shopExpiryNotice)).toBe(0);
-        expect(document.getElementById('navNotifyBadge')).toBeNull();
+        expect(notifyBadgeCount(null, [], [], null, uiState.shopExpiryNotice), 'បើក 🔔 ➜ លេខ 1 នៅជាប់ រហូតបន្តសុពលភាព').toBe(1);
+        expect(document.getElementById('navNotifyBadge')!.textContent).toBe('1');
         step(() => { refreshNotifyView(); });
         clock = NOW + 50 * 60e3;
         step(() => { refreshNotifyView(); });
@@ -142,7 +144,7 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         expect(shopExpiryScheduleTag()).toBe('|shop:' + exp);
     });
 
-    it('⛔ ចុច Push ➜ App បើក 🔔 មុនវគ្គរួច ➜ ជួររំលឹកលេចក្នុង 🔔 ដែលកំពុងបើក ➜ ឃើញហើយ · បិទ 🔔 ➜ ផ្លាក ០ (មិននៅ ១)', async () => {
+    it('⛔ ចុច Push ➜ App បើក 🔔 មុនវគ្គរួច ➜ ជួររំលឹកលេចក្នុង 🔔 ដែលកំពុងបើក ➜ ឃើញហើយ · បិទ 🔔 ➜ លេខ 1 នៅជាប់ (សំណើម្ចាស់)', async () => {
         const exp = NOW + 2 * DAY;
         firebaseState.isDatabaseInitialized = false;
         mount(<><AppNavbar /><NotifyDrawer /></>);
@@ -155,10 +157,10 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2, isNew: false });
         expect(shopToasts()).toHaveLength(1);
         step(() => { closeSideDrawer(); });
-        expect(notifyBadgeCount(null, [], [], null, uiState.shopExpiryNotice)).toBe(0);
-        expect(document.getElementById('navNotifyBadge')).toBeNull();
+        expect(notifyBadgeCount(null, [], [], null, uiState.shopExpiryNotice)).toBe(1);
+        expect(document.getElementById('navNotifyBadge')!.textContent).toBe('1');
         step(() => { refreshNotifyView(); });
-        expect(uiState.shopExpiryNotice!.isNew, 'ថ្ងៃដដែល ➜ ផ្លាកមិនត្រឡប់មកវិញ').toBe(false);
+        expect(uiState.shopExpiryNotice!.isNew, 'ថ្ងៃដដែល ➜ ស្លាក «ថ្មី» មិនត្រឡប់មកវិញ').toBe(false);
         clock = NOW + DAY;
         step(() => { refreshNotifyView(); });
         await runShopExpiryLicenseCheck();
@@ -250,8 +252,8 @@ describe('ហាង Firebase ៖ ថ្ងៃផុតពី License ដែល�
         openNotifyDrawer();
         expect(uiState.shopExpiryNotice!.isNew).toBe(false);
         for (let i = 0; i < 3; i++) { clock += 60e3; refreshNotifyView(); }
-        expect(uiState.shopExpiryNotice!.isNew, 'បើក 🔔 រួច ➜ ផ្លាកមិនត្រឡប់មកវិញ').toBe(false);
-        expect(notifyBadgeCount(null, [], [], null, uiState.shopExpiryNotice)).toBe(0);
+        expect(uiState.shopExpiryNotice!.isNew, 'បើក 🔔 រួច ➜ ស្លាក «ថ្មី» មិនត្រឡប់មកវិញ').toBe(false);
+        expect(notifyBadgeCount(null, [], [], null, uiState.shopExpiryNotice), 'លេខ 1 នៅជាប់រហូតបន្តសុពលភាព').toBe(1);
     });
 
     it('⛔ License ពិនិត្យក្រៅបណ្ដាញ (`checkedOnline` false · ថ្ងៃផុតពី record ចាស់) ➜ គ្មានជួរ ផ្លាក toast (code review ជុំទី ៤)', async () => {
@@ -576,6 +578,78 @@ describe('ហាង Supabase ៖ ថ្ងៃផុតពី my_account ផ្�
         await flush();
         expect(uiState.shopExpiryNotice).toBeNull();
         expect(shopToasts(), 'Extend ពេលយប់ ➜ គ្មាន toast ថ្ងៃថ្មី').toHaveLength(1);
+    });
+});
+
+describe('សំណើម្ចាស់ ៖ Telegram អ្នកលក់ក្នុងជួររំលឹក · លេខ 1 នៅជាប់រហូតបង់ប្រាក់បន្តសុពលភាព', () => {
+    const badge = () => document.getElementById('navNotifyBadge')?.textContent ?? null;
+
+    it('ជួរ «⏳» ក្នុង 🔔 មាន Telegram អ្នកលក់ (បើកក្រៅ App) នៅក្រោមសារបង់ប្រាក់', async () => {
+        await activateWith(NOW + 2 * DAY);
+        mount(<><AppNavbar /><NotifyDrawer /></>);
+        step(() => { openNotifyDrawer(); });
+        const row = document.getElementById('notifyShopExpiry')!;
+        const link = row.querySelector<HTMLAnchorElement>('a[href="https://t.me/' + SELLER_TELEGRAM_HANDLE + '"]');
+        expect(link, 'Telegram ក្នុងជួររំលឹក').not.toBeNull();
+        expect(link!.textContent).toBe('@' + SELLER_TELEGRAM_HANDLE);
+        expect(link!.target).toBe('_blank');
+        expect(link!.rel).toContain('noopener');
+        expect(row.textContent!.indexOf(SHOP_EXPIRY_PAY_TEXT)).toBeLessThan(row.textContent!.indexOf('@' + SELLER_TELEGRAM_HANDLE));
+        step(() => { closeSideDrawer(); });
+        await activateWith(NOW + 32 * DAY);
+        step(() => { openNotifyDrawer(); });
+        expect(document.querySelector('a[href="https://t.me/' + SELLER_TELEGRAM_HANDLE + '"]'), 'Extend ➜ ជួរ និង Telegram បាត់').toBeNull();
+    });
+
+    it('Firebase ៖ បើក 🔔 · បិទ · ម៉ោងក្រោយ · ថ្ងៃក្រោយ ➜ លេខ 1 នៅ · Extend ➜ លេខបាត់ខ្លួនឯង', async () => {
+        await activateWith(NOW + 3 * DAY);
+        mount(<><AppNavbar /><NotifyDrawer /></>);
+        expect(badge()).toBe('1');
+        step(() => { openNotifyDrawer(); });
+        expect(uiState.shopExpiryNotice!.isNew, 'ស្លាក «ថ្មី» ក្នុងជួរ ៖ ឃើញហើយ').toBe(false);
+        expect(badge(), 'បើក 🔔 ➜ លេខមិនបាត់').toBe('1');
+        step(() => { closeSideDrawer(); });
+        clock = NOW + 50 * 60e3;
+        step(() => { refreshNotifyView(); });
+        expect(badge()).toBe('1');
+        clock = NOW + DAY;
+        await runShopExpiryLicenseCheck();
+        step(() => { refreshNotifyView(); });
+        expect(uiState.shopExpiryNotice).toMatchObject({ daysLeft: 2 });
+        expect(badge(), 'ថ្ងៃក្រោយ ➜ នៅ 1 (មិនមែន 2)').toBe('1');
+        step(() => { openNotifyDrawer(); closeSideDrawer(); });
+        expect(badge()).toBe('1');
+        await activateWith(NOW + 33 * DAY);
+        step(() => { refreshNotifyView(); });
+        expect(uiState.shopExpiryNotice, 'បង់ប្រាក់ (Extend) ➜ ឈប់រំលឹក').toBeNull();
+        expect(badge(), 'Extend ➜ លេខបាត់ខ្លួនឯង').toBeNull();
+    });
+
+    it('Supabase ៖ បើក 🔔 ➜ លេខ 1 នៅ · Extend (my_account ផ្ទាល់) ➜ លេខបាត់ខ្លួនឯង', async () => {
+        const SB = 'https://abcdefghijklmnopqrst.supabase.co';
+        const TENANT = '11111111-2222-3333-4444-555555555555';
+        const row = { tenant_id: TENANT, status: 'active', expires_at: new Date(NOW + 2 * DAY).toISOString() };
+        const live = { ...row };
+        const rpc = vi.fn(async () => [{ ...live }]);
+        localStorage.setItem('zoew_firebase_config', JSON.stringify({ supabaseUrl: SB, supabaseKey: 'sb_publishable_' + 'k'.repeat(30) }));
+        viewState.backendKind = 'supabase';
+        firebaseState.auth = { currentUser: user, app: { options: { supabaseUrl: SB } }, _transport: { rpc } } as any;
+        setPartialBackendFixtureValue(firebaseState, 'fb', { accountOf: () => ({ ...row }), tenantScope: () => TENANT });
+        acceptFixtureSession();
+        mount(<><AppNavbar /><NotifyDrawer /></>);
+        step(() => { refreshShopExpiryView(); });
+        await flush();
+        step(() => {});
+        expect(badge()).toBe('1');
+        step(() => { openNotifyDrawer(); closeSideDrawer(); });
+        expect(badge(), 'បើក 🔔 ➜ លេខមិនបាត់').toBe('1');
+        live.expires_at = new Date(NOW + 32 * DAY).toISOString();
+        clock = NOW + SHOP_EXPIRY_RECHECK_MS + 1;
+        step(() => { refreshShopExpiryView(); });
+        await flush();
+        step(() => {});
+        expect(uiState.shopExpiryNotice).toBeNull();
+        expect(badge(), 'Extend ➜ លេខបាត់ខ្លួនឯង').toBeNull();
     });
 });
 

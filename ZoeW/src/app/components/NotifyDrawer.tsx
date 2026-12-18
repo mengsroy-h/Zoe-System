@@ -9,6 +9,7 @@ import { isNativeApp } from '../../platform/native';
 import { onAct } from '../actions';
 import { useStoreFields } from '../hooks/useStore';
 import { DrawerGroup } from './DrawerGroup';
+import { SellerTelegramLink } from './shell/SellerTelegramLink';
 
 const KIND_ICON: Record<string, string> = { update: '🆕', maintenance: '🛠️', notice: '📢' };
 
@@ -52,6 +53,7 @@ function ShopExpirySection({ notice }: { notice: ShopExpiryNotice | null }) {
                 <strong>{notice.title}</strong>
                 {notice.isNew ? <span className="notify-new-tag">ថ្មី</span> : null}
                 <div>{notice.detail}</div>
+                <div>💬 Telegram ៖ <SellerTelegramLink /></div>
             </div>
         </section>
     );

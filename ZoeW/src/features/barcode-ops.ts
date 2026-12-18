@@ -29,7 +29,7 @@ import { readRestoreServerNode } from './restore';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { SCAN_MONEY_MAX } from './scan-action';
 import type { ParcelRow } from '../domain/parcel';
-import { moneyEditBlockText } from './data-source';
+import { moneyEditBlockText, ztoLookupConnected, ZTO_MONEY_LOCK_TEXT } from './data-source';
 
 export function openViewListModal(id?) {
     uiState.activeParentItemId = id;
@@ -687,6 +687,7 @@ export async function saveEditedBarcodePrice() {
     }
     const item = dataState.scanHistory.find((entry) => entry.id === uiState.activeParentItemId);
     if (!item) { closeModal('editBarcodePriceModal'); return; }
+    if (ztoLookupConnected()) { showToast(ZTO_MONEY_LOCK_TEXT); closeModal('editBarcodePriceModal'); return; }
     const handle = capturePriceOperation(item, uiState.activeEditingBarcode, newCod, newDod);
     if (!handle) {
         const matches = barcodeEntriesOf(item.barcodes).filter(({ barcode }) => barcode?.code === uiState.activeEditingBarcode);

@@ -192,6 +192,13 @@ export async function confirmPhone(isSkip = false) {
         rejectScanAndRefocus(`⚠️ ហាង ឬគណនីបានប្តូរ — កញ្ចប់ (${code}) មិនត្រូវបានរក្សាទុកទេ។ សូមស្កេនម្ដងទៀត។`);
         return;
     }
+    if (scanState.pendingScanSource && scanState.pendingScanSource !== currentScanSource()) {
+        const code = scanState.pendingBarcode;
+        scanState.pendingBarcode = '';
+        scanState.pendingScanSession = null;
+        rejectScanAndRefocus(`⚠️ ការភ្ជាប់ Lookup បានប្តូរ (ZTO ↔ Sheet) — កញ្ចប់ (${code}) មិនត្រូវបានរក្សាទុកទេ។ សូមស្កេនម្ដងទៀត។`);
+        return;
+    }
     const operationDb = firebaseState.db;
     const operationAuth = firebaseState.authGeneration;
     const current = () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration;

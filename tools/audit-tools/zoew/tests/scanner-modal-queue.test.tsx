@@ -599,6 +599,21 @@ describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយ
         expect(Object.values(h.saves[0].barcodes as any).map((b: any) => b.src)).toEqual(['zto']);
     });
 
+    it('🔒 បើកផ្ទាំងពេលភ្ជាប់ Sheet ហើយប្តូរទៅ ZTO មុនចុចយល់ព្រម ➜ មិនរក្សាទុកទេ · សុំស្កេនម្តងទៀត', async () => {
+        const a = 'ZTQX' + seq + '0001';
+        openLookupModal(a, SHEET_URL);
+        await settle();
+        answer({ found: false });
+        await settle(400);
+        step(() => { setFieldValue('modalPhoneInput', '012666777'); setFieldValue('modalCodInput', '8'); });
+        lookupOn(true, ZTO_URL);
+        await confirmPhone(false);
+        await settle(50);
+        expect(h.saves).toEqual([]);
+        expect(phoneModalOpen()).toBe(false);
+        expect(h.toasts.some((t) => t.startsWith('⚠️') && t.includes('ការភ្ជាប់ Lookup បានប្តូរ') && t.includes(a))).toBe(true);
+    });
+
     it('⛔ ចុចប្រអប់ Locker (មិនទាន់វាយ) ពេល lookup កំពុងរក ➜ lookup រកមិនឃើញ ➜ cursor នៅ Locker', async () => {
         openLookupModal('ZTQJ' + seq + '0001');
         await settle();

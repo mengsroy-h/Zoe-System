@@ -17,6 +17,7 @@ import { dataState, firebaseState, securityState, uiState } from '../../../../Zo
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { cancelPinEntryFlow } from '../../../../ZoeW/src/features/config';
 import { saveNewSecurityPin, verifySecurityPin } from '../../../../ZoeW/src/features/pin';
+import { saveEditedBarcodePrice } from '../../../../ZoeW/src/features/barcode-ops';
 import { moreMenuEditPhone, moreMenuExchangeRate } from '../../../../ZoeW/src/ui/more-menu';
 import { BarcodeListContainer } from '../../../../ZoeW/src/app/components/barcode/BarcodeListContainer';
 import { HistoryRow } from '../../../../ZoeW/src/app/components/history/HistoryRow';
@@ -117,4 +118,18 @@ it.each([
     expect(modalIsOpen('editBarcodePriceModal')).toBe(false);
     expect(JSON.stringify(uiState.toasts)).toContain(text);
     expect(firebaseState.fb.set).not.toHaveBeenCalled();
+});
+
+it('តម្លៃ Barcode ៖ បើក editor ពេលភ្ជាប់ Sheet ហើយប្តូរទៅ ZTO មុនចុចរក្សាទុក ➜ មិនរក្សាទុក · បិទ editor · ប្រាប់មូលហេតុ', async () => {
+    routes[0].open();
+    setFieldValue('securityPinInput', '482915'); await verifySecurityPin();
+    expect(modalIsOpen('editBarcodePriceModal')).toBe(true);
+    localStorage.setItem('zoew_lookup_api_config', JSON.stringify(ZTO_LOOKUP));
+    uiState.toasts = [];
+    setFieldValue('editBcCodInput', '9');
+    await saveEditedBarcodePrice();
+    expect(modalIsOpen('editBarcodePriceModal')).toBe(false);
+    expect(JSON.stringify(uiState.toasts)).toContain(ZTO_MONEY_LOCK_TEXT);
+    expect(firebaseState.fb.set).not.toHaveBeenCalled();
+    expect(firebaseState.fb.runTransaction).not.toHaveBeenCalled();
 });

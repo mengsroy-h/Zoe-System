@@ -4,7 +4,7 @@ import { canonicalBarcodeRegistryKey } from './barcode-key';
 export const ORIGIN_TEXT_MAX = 64;
 
 const ORIGIN_CONTROL_RE = /[\u0000-\u001F\u007F]/g;
-const ORIGIN_INVISIBLE_RE = /[\u200B-\u200D\u2060\uFEFF]/g;
+const ORIGIN_INVISIBLE_RE = /[\u00AD\u200B-\u200F\u2060\uFEFF]/g;
 
 export function originText(raw) {
     if (typeof raw !== 'string') return '';

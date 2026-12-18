@@ -213,6 +213,19 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         expect(toasts.some((t) => t.startsWith('✅'))).toBe(false);
     });
 
+    it('🔒 រកពី ZTO ហើយបិទ Lookup មុន «📥 បញ្ចូល» ➜ មិនបញ្ចូល · ប្រាប់ឲ្យបើក Lookup', async () => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, fcAmount: 1, recSite: 'Shenzhen' } };
+        triggerScanAction(A1);
+        await settle();
+        expect(row(A1)).toMatchObject({ state: 'found' });
+        lookupConfig({ enabled: false });
+        await importScanQueue();
+        await settle();
+        expect(historyOwning(A1)).toBeFalsy();
+        expect(row(A1)!.state).toBe('wait');
+        expect(toasts.some((t) => t.startsWith('⚠️') && t.includes('API ស្វែងរកអតិថិជន'))).toBe(true);
+    });
+
     it('Supabase ៖ server បដិសេធមុនសរសេរ (busy · failed) ➜ ជួរនៅ «បញ្ចូលម្ដងទៀត» · ភស្តុតាងស្កេនបិទ គ្មាន HOLD', async () => {
         upstream = {
             [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, fcAmount: 1, recSite: 'Shenzhen' },

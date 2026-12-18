@@ -12,7 +12,7 @@ import { generateUniqueId } from '../domain/barcode';
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseLateBarcodeClaim } from '../domain/registry';
 import { attemptAutoLookup } from './auto-lookup';
 import { originText, saveBarcodeOrigins } from './barcode-origin';
-import { currentScanSource, type DataSource } from './data-source';
+import { currentScanSource, sheetLookupConnected, type DataSource } from './data-source';
 import { isPinFlowPending } from './config';
 import { getLookupApiConfig } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
@@ -465,7 +465,9 @@ export async function importScanQueue() {
         stale.forEach((e) => { e.state = 'wait'; e.note = ''; e.tries = 0; });
         publishScanQueue();
         pumpScanQueueLookups();
-        showToast(`🔄 ការភ្ជាប់ Lookup បានប្តូរ — កំពុងរក ${stale.length} កញ្ចប់ម្តងទៀតពី ${source === 'zto' ? 'ZTO' : 'Sheet'} មុនបញ្ចូល`);
+        showToast(scanQueueActive()
+            ? `🔄 ការភ្ជាប់ Lookup បានប្តូរ — កំពុងរក ${stale.length} កញ្ចប់ម្តងទៀតពី ${source === 'zto' ? 'ZTO' : sheetLookupConnected() ? 'Sheet' : 'Lookup ថ្មី'} មុនបញ្ចូល`
+            : `⚠️ ការភ្ជាប់ Lookup បានប្តូរ — ${stale.length} កញ្ចប់មិនទាន់បញ្ចូលទេ ៖ សូមបើក «API ស្វែងរកអតិថិជន» ដើម្បីរកម្តងទៀត`);
     }
     const queue = rowsToImport();
     if (!queue.length) {

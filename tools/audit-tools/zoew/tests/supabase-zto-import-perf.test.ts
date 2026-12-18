@@ -71,7 +71,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         }
                         seq++;
                         const docs = args.p_ops.map((op: any) => ({ r: op.p[0], k: op.p[1], v: op.v, s: seq }));
-                        return { ok: true, seq, docs, now: Date.now() };
+                        return { ok: true, seq, startSeq: seq - 1, docs, now: Date.now() };
                     } finally {
                         inFlightWrites--;
                     }
@@ -123,6 +123,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                     return { seq, more: false, reset: args.p_since === 0, head: seq, tenant: 'tenant-perf', now: Date.now(), rows };
                 }
                 if (fn === 'zoe_write_v2') {
+                    const startSeq = seq;
                     seq++;
                     const out = args.p_ops.map((op: any) => {
                         const row = { r: op.p[0], k: op.p[1], v: op.v, s: seq };
@@ -133,7 +134,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         broadcast({ seq });
                         await sleep(15);
                     }
-                    const reply = { ok: true, seq, docs: out, now: Date.now() };
+                    const reply = { ok: true, seq, startSeq, docs: out, now: Date.now() };
                     if (!raceBeforeReply && broadcast) Promise.resolve().then(() => broadcast && broadcast({ seq }));
                     return reply;
                 }
@@ -398,7 +399,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                             seq++;
                             for (const tk of touched) docSeq.set(tk, seq);
                             if (broadcast) broadcast({ seq });
-                            return { ok: true, seq, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
+                            return { ok: true, seq, startSeq: seq - 1, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
                         } finally {
                             inFlightWrites--;
                         }
@@ -657,7 +658,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         if (tag === 'blocker') await blockerGate;
                         else await sleep(5);
                         seq++;
-                        return { ok: true, seq, now: Date.now(), docs: args.p_ops.map((op: any) => ({ r: op.p[0], k: op.p[1], v: op.v, s: seq })) };
+                        return { ok: true, seq, startSeq: seq - 1, now: Date.now(), docs: args.p_ops.map((op: any) => ({ r: op.p[0], k: op.p[1], v: op.v, s: seq })) };
                     } finally {
                         inFlight--;
                     }
@@ -1001,7 +1002,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         Object.assign(tree, draft);
                         seq++;
                         for (const tk of touched) docSeq.set(tk, seq);
-                        return { ok: true, seq, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
+                        return { ok: true, seq, startSeq: seq - 1, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
                     }
                     if (/^zoe_(scan_commit_v[12]|pickup_cleanup_v1)$/.test(fn)) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
                     throw new Error('Unexpected RPC ' + fn);
@@ -1166,7 +1167,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         Object.assign(tree, draft);
                         seq++;
                         for (const tk of touched) docSeq.set(tk, seq);
-                        return { ok: true, seq, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
+                        return { ok: true, seq, startSeq: seq - 1, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
                     }
                     if (/^zoe_(scan_commit_v[12]|pickup_cleanup_v1)$/.test(fn)) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
                     throw new Error('Unexpected RPC ' + fn);

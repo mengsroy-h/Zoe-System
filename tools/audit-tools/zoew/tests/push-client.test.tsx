@@ -313,6 +313,24 @@ describe('⛔ ការចុះឈ្មោះ push ធ្លាក់ ឬប�
         return JSON.parse(localStorage.getItem(PUSH_STATE_KEY) || '{}');
     }
 
+    it('A750 APK ៖ ភ្ជាប់ listener បរាជ័យពាក់កណ្ដាល ➜ សាកម្ដងទៀតមិនភ្ជាប់ស្ទួន (token មួយ = ចុះឈ្មោះម្ដង · ចុច 🔔 មួយ = បើកម្ដង)', async () => {
+        asApk();
+        const live: Record<string, number> = {};
+        let failOnce = true;
+        const plugin = {
+            addListener: async (name: string) => {
+                if (name === 'pushNotificationReceived' && failOnce) { failOnce = false; throw new Error('bridge busy'); }
+                live[name] = (live[name] || 0) + 1;
+                return { remove: async () => { live[name]--; } };
+            }
+        };
+        await ensureNativePushListeners(plugin);
+        expect(pushRuntime.nativeListeners, 'លក្ខខណ្ឌចាំបាច់ ៖ លើកទីមួយបរាជ័យ').toBe(false);
+        await ensureNativePushListeners(plugin);
+        expect(pushRuntime.nativeListeners).toBe(true);
+        expect(live).toEqual({ registration: 1, registrationError: 1, pushNotificationActionPerformed: 1, pushNotificationReceived: 1 });
+    });
+
     it('ពិដាន resync ខ្លីជាង ១ ថ្ងៃ ៖ server អាចបាត់ការចុះឈ្មោះ (ពិដាន ១០/Key · token ប្តូរ) ➜ ការបើក App បន្ទាប់ចុះឈ្មោះឡើងវិញក្នុងពីរបីម៉ោង', () => {
         expect(PUSH_RESYNC_MS).toBeLessThanOrEqual(6 * 60 * 60 * 1000);
         expect(PUSH_RESYNC_RETRY_MS).toBeGreaterThanOrEqual(5 * 60 * 1000);

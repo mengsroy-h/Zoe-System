@@ -8,6 +8,7 @@ const { isDeepStrictEqual } = require('util');
 const ROOT = process.env.SUPABASE_RESET_APP_DIR ? path.resolve(process.env.SUPABASE_RESET_APP_DIR) : path.join(__dirname, '../..');
 const { projectReviewedBusinessAudit, definesRulesFunction } = require(path.join(ROOT, 'tools/audit-tools/reviewed-business-audit-schema.cjs'));
 const { projectReviewedAttestation } = require(path.join(ROOT, 'tools/audit-tools/reviewed-restore-attestation-schema.cjs'));
+const { projectReviewedStartSeq } = require(path.join(ROOT, 'tools/audit-tools/reviewed-write-start-seq.cjs'));
 const { restoreAttestationRulesProjection } = require(path.join(ROOT, 'tools/audit-tools/restore-attestation-rules-scope.cjs'));
 const MIGRATION = '20261101151500_zoe_pickup_reset_applied.sql';
 const BASELINE = process.env.SUPABASE_RESET_BASELINE === '1';
@@ -478,7 +479,7 @@ async function main() {
         const palmRelations = new Set(['zto_palm_blobs', 'zto_palm_blobs_pkey', 'zto_palm_blobs_journal_age_idx', 'zto_palm_probe', 'zto_palm_probe_pkey', 'zto_palm_route', 'zto_palm_route_pkey',
             'zto_palm_store_secret', 'zto_palm_store_secret_pkey']);
         const isPalmStore = row => row.schema === 'private' && palmRelations.has(row.name);
-        const reviewedAuditCatalog = projectReviewedBusinessAudit(projectReviewedAttestation(afterCatalog, 'forced_rls', true), 'forced_rls', true);
+        const reviewedAuditCatalog = projectReviewedBusinessAudit(projectReviewedAttestation(projectReviewedStartSeq(afterCatalog), 'forced_rls', true), 'forced_rls', true);
         const withoutReviewedAdditions = { ...reviewedAuditCatalog, relations: reviewedAuditCatalog.relations.filter(row => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row) && !isPalmStore(row)) };
         check('no new reset persistence tables or lifetime quota namespace', beforeCatalog !== null
             && isDeepStrictEqual(withoutReviewedAdditions, beforeCatalog)

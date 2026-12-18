@@ -73,6 +73,7 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
+- **🔄 race ពីរឧបករណ៍/ពីរផ្ទាំង (2.50.279 · A747–A750)**៖ ក្រោយ merge (migration `20261218100000_zoe_write_start_seq.sql` អនុវត្តលើ Supabase ពិត) ៖ ហាង Supabase ទូរស័ព្ទពីរ ➜ B បិទ/លុបកញ្ចប់ ពេល A កែការកំណត់ដដែល ➜ A ឃើញការកែរបស់ B ក្នុងពីរបីវិនាទី · បើក App ពីរផ្ទាំងលើកុំព្យូទ័រ ➜ ស្កេនក្នុងផ្ទាំងមួយ ➜ កញ្ចប់ចូលប្រវត្តិ (មិនបាត់)។
 - **⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (2.50.277)**៖ ក្រោយ deploy ដាក់ Key/ហាងសាកល្បងឲ្យផុតក្នុង ២ ថ្ងៃ ➜ ផ្ទៀងលើ iPhone PWA និង Android APK ពិត ៖ សារពេលបើក App · ជួរ «⏳» ក្នុង 🔔 · Push ម៉ោង ៩ ព្រឹកថ្ងៃបន្ទាប់ · Extend ក្នុង ZoeKeyGen ➜ ការរំលឹកបាត់ · ហាង Firebase បិទបណ្ដាញ (Airplane) ហើយបើក App ➜ គ្មានការរំលឹក · ភ្ជាប់វិញ ➜ រំលឹកវិញក្នុងប្រហែល ១ នាទី។
 - **ZoeKeyGen ផ្ទាំងថ្មី (2.25.0) · 🟢 ហាងកំពុងប្រើ (ZoeW 2.50.274)**៖ ក្រោយ merge ➜ Netlify deploy ៖ បើកលើទូរស័ព្ទ និង desktop ពិត (ចុច ⟳ ពេលឃើញកំណែថ្មី) ៖ ទំព័រដើម · ជំហានបន្ទាប់ · បង្កើតហាងថ្មី ➜ ប្រអប់កូដអញ្ជើញ · ••• ➜ ពន្យារ (+30 …) · ការស្តារ (ជ្រើសរបៀប) · ពាក្យសម្ងាត់ក្បែរគណនី · ⚙️ ការកំណត់ (Base URL) · Key ➜ ⏳ បន្ថែម។ 🟢 ៖ ពិនិត្យ Supabase ➜ Integrations ➜ GitHub ថា migration `20261215100000_zoe_device_heartbeat.sql` អនុវត្តរួច ➜ បើក ZoeW 2.50.274 លើទូរស័ព្ទហាង Supabase មួយ ➜ ក្នុង ១ នាទី ZoeKeyGen បង្ហាញ 🟢 «កំពុងប្រើ» លើហាងនោះ (ទំព័រដើម និងផ្ទាំងហាង) ➜ ដាក់ ZoeW ទៅផ្ទៃក្រោយ ➜ ក្រោយ ≤ ១០ នាទី ប្រែជាចំណុចលឿង «ប្រើចុងក្រោយ … នាទីមុន»។
 - **iPhone ៖ របា Tab រំកិលតាមការរមូររលូន (2.50.274 · A689)**៖ ផ្ទៀងលើ iPhone ពិត (App លើ Home Screen) ៖ (១) បិទ App ពី App Switcher ហើយបើកវិញ ➜ ☰ បង្ហាញ 2.50.274 (២) tab ទិន្នន័យ និង tab ស្កេន ៖ រមូរបញ្ជីចុះយឺតៗ ➜ របា Tab រំកិលចុះតាមម្រាមដៃស្មើៗ មិនញ័រ មិនលោត (៣) រមូរឡើងយឺតៗ ➜ របារំកិលឡើងស្មើៗ (៤) ឈប់រមូរពាក់កណ្តាល ➜ របាចូលលាក់ ឬត្រឡប់មកវិញតាមទិសចុងក្រោយដូចមុន (៥) រមូរលឿនៗ (momentum) និងត្រឡប់ដល់កំពូល ➜ លាក់/បង្ហាញដូចមុន (៦) ក្នុងប្រអប់ប្រវត្តិ ៖ អូសម្រាមដៃឡើងចុះញាប់ៗច្រើនដង ឈប់បញ្ជីដោយប៉ះក្បែរកំពូល រួចអូសឡើងលឿនៗ ➜ របាលាក់រាល់ដង មិនដែលនៅបង្ហាញស្ងៀមពេលបញ្ជីរមូរចុះ (A690) (៧) ក្នុងប្រអប់ប្រវត្តិ ៖ flick ឡើងចុះលឿនៗជាប់គ្នាលើសពី ២ វិនាទី ដោយប៉ះម្រាមដៃពេលបញ្ជីកំពុងរមូរ ➜ របាលាក់ពេលបញ្ជីរមូរចុះ · បង្ហាញពេលបញ្ជីរមូរឡើង រាល់ដង មិនកកនៅស្ថានភាពមួយ (A691)។ Android (PWA · APK) មិនរំកិលតាម px ទេ ➜ គ្រាន់តែពិនិត្យថាការលាក់តាមទិសរមូរនៅដដែល។
@@ -111,6 +112,21 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.279] — 2026-12-18 · 🔄 ត្រួត race ទូទាំង project ៖ ទូរស័ព្ទ Supabase ពីរកែព្រមគ្នាលែងបាត់ទិន្នន័យ (A747) · ផ្ទាំងពីរលែងបោះបង់ស្កេនគ្នា (A748) · ជួរ 📥 លែងគាំង 🔎 (A749) · listener Push APK មិនស្ទួន (A750)
+
+**ZoeW** (`zoew-v541` ➜ `zoew-v543`) · Supabase ៖ migration ថ្មី ១ (`20261218100000_zoe_write_start_seq.sql` ៖ `private.zoe_apply_engine_v1` ឆ្លើយបន្ថែម `startSeq` · ការសរសេរ និង `zoe_ops` ដដែល) · គ្មាន rules Firebase · Function · env · LOCK ZTO និង forbidden-zone មិនប៉ះ។ សំណើម្ចាស់ ៖ «សូមធ្វើការត្រួតពិនិត្យ race ទូទាំង project Zoe-System» · «ឬ duplicate listener» (តេស្តបរាជ័យមុន ➜ កែ ➜ PR តែមួយ)។ ការត្រួតគ្របលើ ៖ Supabase adapter និង SQL · ស្កេន · ប្រាក់ · Sign/outbox · listener/timer/subscription (remount · visibility · Login ម្តងទៀត · ប្តូរ backend/ហាង)។
+- **`services/supabase-rtdb.ts` · migration ថ្មី**៖ cursor delta រំលងទៅ `seq` ដែលការសរសេររបស់ខ្លួនឆ្លើយ តែពេល Server បញ្ជាក់ថា `startSeq` = cursor (គ្មាន commit ផ្សេងនៅចន្លោះ) ⛔ លែងទាយពី `seq === cursor + 1` (A747)។ Server ចាស់ (មិនទាន់ migration) ➜ គ្មាន `startSeq` ➜ ទាញ delta ធម្មតា (ត្រឹមត្រូវ តែមួយសំណើបន្ថែម)។
+- **`services/scan-pending.ts` · `services/scan-operation.ts`**៖ `withIdleScanEvidence()` ៖ ការស្ដារស្កេនរង់ចាំ (`resumePendingScanOperations` · «បញ្ចប់ភស្តុតាងស្កេនរង់ចាំ») រត់តែពេល Web Lock `zoew-scan-live:<id>` ទំនេរ ហើយកាន់វាពេលស្ដារ ➜ ផ្ទាំងផ្សេងដែលកំពុងរក្សាទុកមិនត្រូវ cancel (A748)។ គ្មាន Web Locks ➜ ឥរិយាបថដើម។
+- **`features/scan-queue.ts`**៖ ម្ចាស់ជួរប្តូរ (`adoptOwner()`) ➜ ចំនួន Lookup កំពុងរត់ចាប់ពី ០ (A749)។
+- **`features/push.ts`**៖ `ensureNativePushListeners()` ភ្ជាប់បរាជ័យពាក់កណ្ដាល ➜ ដក listener ដែលភ្ជាប់រួច មុនសាកម្ដងទៀត (A750)។
+- **`announcements.json`**៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ ហាង Supabase ៖ ទូរស័ព្ទ A ចុចប្តូរការកំណត់/ជួរដែលគ្មានអ្វីប្រែ (no-op) ពេលទូរស័ព្ទ B ទើបសរសេរ ➜ A រំលង commit របស់ B ជារៀងរហូត (មើលទិន្នន័យចាស់ ៖ កញ្ចប់នៅប្រវត្តិ និងធុងសំរាមព្រមគ្នា រហូតចាកចេញ) · បើក App ពីរផ្ទាំង ➜ ផ្ទាំងទីពីរ cancel ស្កេនដែលផ្ទាំងទីមួយកំពុងរក្សាទុក (បុគ្គលិកឃើញ «ទទួល» តែកញ្ចប់មិនចូលប្រវត្តិ) · ជួរ 📥 គាំង «🔎» បើវគ្គប្តូរពេល Lookup ២ កំពុងរត់ · APK ៖ ភ្ជាប់ listener បរាជ័យម្ដង ➜ token មួយចុះឈ្មោះពីរដង ហើយចុច Push មួយបើក 🔔 ពីរដង។ ឥឡូវ ៖ ទាំង ៤ មិនកើត។
+- អ្នកយាម (ទាំងអស់បរាជ័យលើកូដមុនកែ) ៖ `tools/audit-tools/zoew/tests/supabase-noop-write-seq.pg.test.ts` (ថ្មី ៣ · Postgres ពិត ៖ no-op ក្រោយ commit ឧបករណ៍ផ្សេង ➜ `seq` = head · `startSeq` = `seq` · replay ដដែល) · `supabase-noop-write-cursor.test.ts` (ថ្មី ២ ៖ commit ឧបករណ៍ផ្សេងពេល no-op ត្រូវមកដល់ · គ្មាន `startSeq` ➜ ទាញ delta) · `supabase-zto-import-perf.test.ts` (fake Server ឆ្លើយ `startSeq` ➜ ការសរសេររបស់ខ្លួនមិនទាញ delta ដដែល) · `scan-recovery-fairness.test.ts` (+២ ៖ resume និងផ្លូវចេញម្ចាស់ ៖ lock នៅកាន់ ➜ ស្កេននៅ `admitted` · ភស្តុតាងនៅ · ស្កេនគ្មានម្ចាស់ស្ដារដូចមុន) · `scan-queue.test.tsx` (+១) · `push-client.test.tsx` (+១)។
+- សកម្មភាពដោយដៃ ៖ merge ➜ Supabase GitHub integration អនុវត្ត migration ថ្មី (មុខងារ `private.zoe_apply_engine_v1` ថ្មី · គ្មានតារាង/ទិន្នន័យប្តូរ) · Netlify deploy App។ ក្រោយ deploy ៖ ហាង Supabase ទូរស័ព្ទពីរ ៖ ទូរស័ព្ទ B បិទ/លុបកញ្ចប់ ពេលទូរស័ព្ទ A កែការកំណត់ដដែល ➜ A ឃើញការកែរបស់ B ភ្លាម។
 
 ### ZoeW [2.50.277] · ZoeKeyGen [2.25.3] — 2026-12-17 · ⏳ រំលឹកគណនីហាងជិតផុតកំណត់ ៣ ថ្ងៃមុន រៀងរាល់ថ្ងៃ (🔔 · សារ · Push ម៉ោង ៩ ព្រឹក)
 
@@ -829,6 +845,14 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 - **សកម្មភាពដែលត្រូវធ្វើដោយដៃ**៖ ម្ចាស់ push commit បន្ថែមទៅ PR #413 ហើយផ្ទៀង CI ថ្មីលើ SHA នោះមុន merge។ គ្មាន rules/migration ឬការកំណត់ផលិតកម្មថ្មីក្នុងការកែនេះ។ ការអញ្ជើញនៅបិទជាលំនាំដើម; មិនបាន push, rerun, preview ឬ deploy ដោយស្វ័យប្រវត្តិ។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-18 · សំណើម្ចាស់គម្រោង ៖ «សូមធ្វើការត្រួតពិនិត្យ race ទូទាំង project Zoe-System» · «ឬ duplicate listener»
+
+- **A747 · Supabase ៖ ការសរសេរ no-op រំលង cursor delta ហួស commit របស់ឧបករណ៍ផ្សេង ➜ ទូរស័ព្ទមើលទិន្នន័យចាស់ជារៀងរហូត (High · race ពីរឧបករណ៍)**៖ `private.zoe_apply_engine_v1` ឆ្លើយ `seq` = head ពេល batch មិនប្រែអ្វី (no-op) · Client (`applyWriteResult`) ចាត់ទុក `res.seq === cursor + 1` ថាជា commit របស់ខ្លួន ➜ ទូរស័ព្ទ A cursor 5 · B commit seq 6 · A សរសេរ no-op ➜ ឆ្លើយ 6 គ្មាន docs ➜ A ផ្លាស់ cursor ទៅ 6 ➜ delta ក្រោយមិនដែលទាញ doc របស់ B (broadcast 6 ≤ cursor)។ វាស់ ៖ Postgres ពិត (`supabase-noop-write-seq.pg.test.ts` ៖ no-op ក្រោយ B ➜ `seq` = cursorA+1 គ្មាន docs) · តេស្ត Client ពីរករណីធ្លាក់លើកូដមុន។ កែ ៖ migration ថ្មីបន្ថែម `startSeq` (head មុន batch) ក្នុងចម្លើយ (ឯកសារ `zoe_ops` ដដែល ➜ replay ឆ្លើយគ្មាន `startSeq` ➜ ទាញ delta) · Client រំលងតែពេល `startSeq === cursor` និង `seq > cursor`។ តេស្តកិច្ចសន្យាដែលចង engine (`supabase-original-tenant.pg.test.ts` C04 · `zto-restore-protocol.pg.test.ts` · `supabase-pickup-reset-applied-test.cjs`) ដក fragment `'startSeq', head` តែមួយតាម `tools/audit-tools/reviewed-write-start-seq.cjs` ➜ engine ប្រែផ្សេងពីនេះ ឬ fragment បាត់/ស្ទួន ➜ ធ្លាក់។
+- **A748 · ផ្ទាំង App ពីរ ៖ ការស្ដារស្កេនរង់ចាំក្នុងផ្ទាំងមួយ cancel ស្កេនដែលផ្ទាំងផ្សេងកំពុងរក្សាទុក (High · race ពីរផ្ទាំង)**៖ `resumePendingScanOperations()` និង `resolveRetainedScanEvidence()` ពិនិត្យតែអង្គចងចាំផ្ទាំងខ្លួន (`activeScans` · `pendingScanIsLive`) មិនពិនិត្យ Web Lock `zoew-scan-live:<id>` ដែលផ្ទាំងរក្សាទុកកាន់ (មានតែការទម្លាក់ភស្តុតាងចុងក្រោយទេដែលពិនិត្យ) ➜ ផ្ទាំង B ឃើញ journal `claimed` ក្នុង localStorage រួម ➜ operation `admitted` ➜ `cancelScanOperation` ➜ ផ្ទាំង A រក្សាទុកមិនបាន (Firebase ៖ បុគ្គលិកឃើញ «ទទួល» តែកញ្ចប់មិនចូលប្រវត្តិ · Supabase ៖ ភស្តុតាងជាប់)។ កែ ៖ `withIdleScanEvidence()` ៖ ការស្ដាររត់ក្នុង `navigator.locks.request(…, { ifAvailable: true })` ➜ lock ជាប់ ➜ រំលង (រង់ចាំ resume ក្រោយ) · កាន់ lock ពេលស្ដារ ➜ ផ្ទាំងពីរមិនស្ដារស្កេនដដែលព្រមគ្នា។ អ្នកយាម ៖ `scan-recovery-fairness.test.ts` (A748 resume · owner-exit) ធ្លាក់លើកូដមុន (`cancelled` ≠ `admitted`)។
+- **A749 · ជួរ 📥 ៖ វគ្គប្តូរពេល Lookup កំពុងរត់ ➜ `lookupsRunning` មិនថយ ➜ ជួរគាំង «🔎» រហូតចាកចេញ (Low · listener/timer)**៖ `adoptOwner()` ប្តូរវត្ថុ `owner` ➜ Lookup ចាស់ចប់ (`owner !== runOwner`) មិនដក counter ➜ ២ = `SCAN_QUEUE_LOOKUP_CONCURRENCY` ➜ `pumpScanQueueLookups()` មិនចាប់ផ្តើមទៀត។ កែ ៖ ម្ចាស់ប្តូរ ➜ `lookupsRunning = 0` (Lookup ចាស់មិនសរសេរ ព្រោះ `live()` មិនពិត)។ អ្នកយាម ៖ `scan-queue.test.tsx` A749 ធ្លាក់លើកូដមុន។
+- **A750 · APK ៖ `ensureNativePushListeners()` បរាជ័យពាក់កណ្ដាល ➜ សាកម្ដងទៀតភ្ជាប់ listener ស្ទួន (Low · duplicate listener)**៖ `addListener` ទី ៤ បរាជ័យ ➜ ទង់ត្រឡប់ false តែ ៣ ដំបូងនៅ ➜ ការហៅបន្ទាប់ភ្ជាប់ម្ដងទៀត ➜ token មួយ ➜ `onNativeToken` ពីរដង (ចុះឈ្មោះពីរ) · ចុច Push មួយ ➜ បើក 🔔 ពីរដង។ កែ ៖ ដក handle ដែលភ្ជាប់រួចពេលបរាជ័យ (មិនរង់ចាំ ➜ bridge ព្យួរមិនបិទការសាកម្ដងទៀត)។ អ្នកយាម ៖ `push-client.test.tsx` A750 ធ្លាក់លើកូដមុន (២ ≠ ១)។
+- **រកឃើញ ប៉ុន្តែមិនកែក្នុងជុំនេះ**៖ (១) `features/zto-list-sync.ts` (LOCK ZTO) ៖ ការនាំចូលបញ្ជី ZTO លើ Supabase ទុកជួរ busy/held/failed ក្នុង HOLD ជារៀងរហូត (ការកែ A593 មិនទាន់អនុវត្តផ្លូវនោះ) ➜ ត្រូវការសំណើម្ចាស់ + LOCK។ (២) `domain/cleanup.ts` `resumeCleanupJournalEntry()` ៖ journal មិនចូលនិវត្តន៍ពេលកន្លែងធុងសំរាមត្រូវប្រើដោយ generation ថ្មី ➜ រាប់ក្នុង `CLEANUP_JOURNAL_MAX` (ឯកសារនេះ PR 481 កំពុងកែ)។ (៣) Firebase ៖ ជួរពីរ លេខដដែល ថ្ងៃដដែល ពេលឧបករណ៍ពីរស្កេនព្រមគ្នា (`scan-operation.ts` ការបង្កើតជួរថ្មី · ទាប)។ (៤) listener ផ្សេង (ទាប ៖ គ្មានការសរសេរស្ទួន · គ្មានប្រាក់) ៖ ការស្ដារ listener ក្រោយ `forceExpireSession` (`db-listeners.ts`) · callback realtime Supabase គ្មាន generation gate (`supabase-rtdb.ts`)។ (៥) SQL ៖ admin audit-export paging (`archive_seq`) ទាប។ ដែលគ្មាន race ៖ Sign outbox · Function · Push · License · ledger ប្រាក់ (A606 · A647 ស្គាល់រួច)។
 
 ### 2026-12-17 · សំណើម្ចាស់គម្រោង ៖ «សូមផ្ទៀងផ្ទាត់ការងាររបស់ duet ធ្វើរួចក្នុង PR478» · «ចង់អោយកែអោយស្អាតទាំងអស់ដែលអ្នករកឃើញ» · «merge pr សិន ហើយការកែថ្មី ចាំបង្កើត pr ថ្មី» · «កន្លែងបង្ហាញ status function … Singapore វាគួរតែ ចេញគ្រីស ទាំងដែលខ្ញុំរត់ check zoe-probe=1 true ទាំងអស់» · «ល្អណាស់ សូមផ្ទៀងផ្ទាត់ការងាររបស់អ្នកឡើងវិញម្តងហើយម្តងទៀតរហូតលែងមានចន្លោះឬកំហុស» · «ផ្ទៀងផ្ទាត់ទាំងមូលម្តងទៀតមើល» (A730 · A731 · A732 · A733 · A734 · A735 · A736)
 
@@ -2016,7 +2040,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/print-relayout.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-deduction-pending.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/push-client.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/push-client.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/push-online-resync.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/push-schedule-session.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/push-server.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2062,7 +2086,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/scan-qr.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` | ផ្នែក ១ | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-round-trips.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-save-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
@@ -2111,6 +2135,8 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/supabase-journal-recovery.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-ledger-replay-companion.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-live-op-retention.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-noop-write-cursor.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/supabase-noop-write-seq.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-offline-restore.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-op-retention.test.ts` | — | ផ្នែក ៨ |
@@ -2231,6 +2257,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/zto-remind-days.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-restore-proof-entry.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-restore-proof.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/zto-restore-protocol.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-restore-verification.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-return-basis-boundary.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-returned-cleanup.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

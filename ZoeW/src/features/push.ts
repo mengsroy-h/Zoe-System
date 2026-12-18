@@ -405,16 +405,18 @@ async function onNativeToken(token: string) {
 export async function ensureNativePushListeners(PN?: any) {
     if (pushRuntime.nativeListeners || !isNativeAndroid() || !pushNativeBuild.fcm) return;
     pushRuntime.nativeListeners = true;
+    const added: any[] = [];
     try {
         const plugin = PN || (await loadNativePush()).PN;
-        await plugin.addListener('registration', (t: any) => { if (t && typeof t.value === 'string') onNativeToken(t.value); });
-        await plugin.addListener('registrationError', () => {
+        added.push(await plugin.addListener('registration', (t: any) => { if (t && typeof t.value === 'string') onNativeToken(t.value); }));
+        added.push(await plugin.addListener('registrationError', () => {
             if (pushRuntime.nativeEnabling) { pushRuntime.nativeEnabling = false; setStatus('error'); }
-        });
-        await plugin.addListener('pushNotificationActionPerformed', () => { openNotifyDrawer(); });
-        await plugin.addListener('pushNotificationReceived', () => { fetchNotifyFeed(true); });
+        }));
+        added.push(await plugin.addListener('pushNotificationActionPerformed', () => { openNotifyDrawer(); }));
+        added.push(await plugin.addListener('pushNotificationReceived', () => { fetchNotifyFeed(true); }));
     } catch (e) {
         pushRuntime.nativeListeners = false;
+        for (const handle of added) Promise.resolve().then(() => handle?.remove?.()).catch(() => {});
     }
 }
 

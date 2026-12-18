@@ -155,6 +155,7 @@ function stopPumpTimer() {
 function adoptOwner() {
     if (ownerIsLive(owner)) return;
     const next = liveOwner();
+    lookupsRunning = 0;
     const sameStore = !!owner && owner.shop === next.shop && owner.uid === next.uid && !!next.shop && !!next.uid;
     if (!sameStore) {
         stopPumpTimer();

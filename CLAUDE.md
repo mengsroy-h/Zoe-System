@@ -595,12 +595,13 @@ Hold time by origin (A746 · owner request, counted from arrival at the branch):
 re-check, `abandonZtoSignedHolds`, 🔔 hours/flag and the push schedule ⛔ never a second day table. Unknown origin with a ZTO
 Lookup ➜ `originProbeHolds()` asks ZTO once the barcode is within `ORIGIN_PROBE_LEAD_MS` of the 7-day bound and holds a ripe
 barcode only while the answer is pending (`ORIGIN_PROBE_TRIES_MAX` tries that reached the server, `ORIGIN_PROBE_RETRY_MS` apart,
-one kept for after the bound; offline or a locked secret counts none; one request per barcode in flight, then 7 days);
+one kept for after the bound; offline or a locked secret counts none; a refusal (`success:false` other than `ZTO_NOT_FOUND`)
+counts as a failed try, and a Palm 401 asks `noteZtoPalmSessionRejected` for a new session; one request per barcode in flight, then 7 days);
 an answer saves the origin through `saveBarcodeOrigins` (the locked single-scan path drops it, so the probe fills it). A phone
 without a ZTO Lookup waits `ORIGIN_SETTLE_MS` before removing a ripe unknown barcode: from its first ripe sight while a ZTO phone
 is sweeping (`ztoShopSweepHolds`), and unconditionally from first sight when it first appears ripe more than
 `ORIGIN_ARRIVAL_GRACE_MS` after the probe state started (a synced 📥 import whose origins land after its items; a clock that
-ran backward is never late). An origin the import or a probe learned but could not write (its row was not yet in local history)
+ran backward is never late, and keeps a running wait going). An origin the import or a probe learned but could not write (its row was not yet in local history)
 is written again by the sweep from memory, at most once per `ORIGIN_RESAVE_MS` per barcode. Restore merging into an existing
 row carries each inserted barcode's origin (`restoreMergeInto`). The locked hold `ztoAbandonCleanupIsHeld` is asked whenever a
 barcode is ripe and not held by the signed list, so its episode clock runs through probe and settle waits; the probe maps keep

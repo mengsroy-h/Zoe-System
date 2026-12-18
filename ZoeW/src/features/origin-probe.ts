@@ -10,6 +10,7 @@ import { lookupApiIsPalm, lookupApiIsZto, ztoBarcodeShapeIsValid } from './custo
 import { addZtoIdentityHeader, buildLookupRequestHeaders } from './lookup-api';
 import { getLookupApiConfig, lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
 import { ztoShopSweepHolds } from '../services/zto-shop-sweep';
+import { noteZtoPalmSessionRejected } from './zto-palm-login';
 
 export const ORIGIN_PROBE_LEAD_MS = 24 * 60 * 60 * 1000;
 export const ORIGIN_PROBE_TIMEOUT_MS = 13000;
@@ -129,8 +130,13 @@ function originSettling(state, key, ripe, ripeAt) {
     }
     if (!ripe) return false;
     if (!seen.ripeSince) seen.ripeSince = stamp;
-    if (seen.late) return elapsedSince(seen.at) < ORIGIN_SETTLE_MS;
-    return ztoShopSweepHolds(ripeAt) && elapsedSince(seen.ripeSince) < ORIGIN_SETTLE_MS;
+    if (seen.late) return originSettleRunning(seen.at);
+    return ztoShopSweepHolds(ripeAt) && originSettleRunning(seen.ripeSince);
+}
+
+function originSettleRunning(mark) {
+    const elapsed = elapsedSince(mark);
+    return !Number.isFinite(elapsed) || elapsed < ORIGIN_SETTLE_MS;
 }
 
 function resaveOrigin(state, key, code, from) {
@@ -170,7 +176,9 @@ async function probeOrigin(code) {
         await addZtoIdentityHeader(cfg, headers);
         const out = await fetchWithTimeout(target, { headers }, ORIGIN_PROBE_TIMEOUT_MS, 'Origin probe timed out', (r) => r.json().catch(() => null));
         const data = out && out.body;
+        if (out && out.res && out.res.status === 401 && lookupApiIsPalm(cfg)) noteZtoPalmSessionRejected(cfg);
         if (!out || !out.res || !out.res.ok || !data || typeof data !== 'object' || data.error) return { answered: false, sent: true, from: '' };
+        if (data.success === false && data.code !== 'ZTO_NOT_FOUND') return { answered: false, sent: true, from: '' };
         return { answered: true, sent: true, from: originText(data.from) };
     } catch (e) {
         return { answered: false, sent: true, from: '' };

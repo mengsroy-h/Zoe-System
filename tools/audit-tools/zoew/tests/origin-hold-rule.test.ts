@@ -182,7 +182,7 @@ const drain = async (rounds = 40) => {
 };
 const sweep = async () => { runScheduledCleanup(); await drain(); };
 
-type ProbeAnswer = { from?: string; fail?: boolean; gate?: Promise<void> };
+type ProbeAnswer = { from?: string; fail?: boolean; refuse?: string; gate?: Promise<void> };
 const probe = { answers: {} as Record<string, ProbeAnswer>, asked: [] as string[] };
 function stubFetch() {
     const server = cleanupServerRead(getAt);
@@ -195,6 +195,7 @@ function stubFetch() {
             const answer = hit ? probe.answers[hit] : {};
             if (answer.gate) await answer.gate;
             if (answer.fail) return new Response(JSON.stringify({ error: 'upstream' }), { status: 502, headers: { 'Content-Type': 'application/json' } });
+            if (answer.refuse) return new Response(JSON.stringify({ success: false, found: false, barcode: code, code: answer.refuse }), { status: 200, headers: { 'Content-Type': 'application/json' } });
             return new Response(JSON.stringify({ success: true, found: true, ...(answer.from ? { from: answer.from } : {}) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
         }
         return server(input, init);
@@ -608,4 +609,57 @@ describe('A746 ៖ 🔔 ការរំលឹក និង push រាប់ព�
         expect(NOTIFY_SCHEDULE_HORIZON_MS).toBeGreaterThan(10 * DAY_MS);
         expect(PUSH_SCHEDULE_HORIZON_MS).toBeGreaterThan(NOTIFY_SCHEDULE_HORIZON_MS);
     });
+});
+
+describe('A746 ៖ ការត្រួតជុំ ៣', () => {
+    afterEach(() => { vi.useRealTimers(); });
+    const arrive = (s: Seed, i: number) => { setAt(HISTORY + '/' + s.id, seedItem(s, i)); syncViews(); };
+
+    it('ZTO បដិសេធ (សាខាមិនត្រូវ · HTTP 200 success:false) ➜ មិនរាប់ថាឆ្លើយ ៖ មិនដក សួរម្តងទៀត ១០ នាទីក្រោយ · ZTO ឆ្លើយ «ក្នុងស្រុក» ➜ មិនដក', async () => {
+        install([{ id: 'id_un', code: 'UN0000000400', ageMs: ABANDON_AGE_MS + HOUR }]);
+        setZto();
+        probe.answers = { UN0000000400: { refuse: 'ZTO_OTHER_BRANCH' } };
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        await sweep();
+        expect(probe.asked).toContain('UN0000000400');
+        expect(serverIds(TRASH), 'ZTO បដិសេធ ➜ មិនទាន់ដឹងប្រភព ➜ មិនដក').toEqual([]);
+        probe.answers = { UN0000000400: { from: DOMESTIC } };
+        vi.setSystemTime(new Date(t0 + 11 * 60000));
+        await sweep();
+        await sweep();
+        expect(probe.asked.filter((c) => c === 'UN0000000400')).toHaveLength(2);
+        expect(serverIds(TRASH)).toEqual([]);
+        expect(getAt(HISTORY + '/id_un/origins')).toEqual({ UN0000000400: DOMESTIC });
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD);
+    }, 30000);
+
+    it('ZTO រកមិនឃើញ barcode (ZTO_NOT_FOUND) ➜ ចម្លើយពិត គ្មានប្រភព ➜ ដកនៅ ៧ ថ្ងៃ · លុយដកម្តង', async () => {
+        install([{ id: 'id_un', code: 'UN0000000401', ageMs: ABANDON_AGE_MS + HOUR }]);
+        setZto();
+        probe.answers = { UN0000000401: { refuse: 'ZTO_NOT_FOUND' } };
+        await sweep();
+        await sweep();
+        expect(probe.asked.filter((c) => c === 'UN0000000401')).toHaveLength(1);
+        expect(serverIds(TRASH)).toEqual(['id_un']);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD - 1);
+    }, 30000);
+
+    it('ទូរស័ព្ទគ្មាន ZTO Lookup · ម៉ោងទូរស័ព្ទថយក្រោយពេលរង់ចាំប្រភព ➜ នៅរង់ចាំ (មិនដកភ្លាម) · ម៉ោងទៅមុខវិញហួស ១៥ នាទី ➜ ដក', async () => {
+        install([{ id: 'id_new', code: 'VN0000000402', ageMs: HOUR, from: VIETNAM }]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        await sweep();
+        vi.setSystemTime(new Date(t0 + 5 * 60000));
+        arrive({ id: 'id_un', code: 'UN0000000402', ageMs: 9 * DAY_MS }, 1);
+        await sweep();
+        expect(serverIds(TRASH)).toEqual([]);
+        vi.setSystemTime(new Date(t0 + 3 * 60000));
+        await sweep();
+        expect(serverIds(TRASH), 'ម៉ោងថយក្រោយ ➜ នៅរង់ចាំ').toEqual([]);
+        vi.setSystemTime(new Date(t0 + 22 * 60000));
+        await sweep();
+        expect(serverIds(TRASH)).toEqual(['id_un']);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD - 1);
+    }, 30000);
 });

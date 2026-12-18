@@ -6088,6 +6088,12 @@
     },
     "tools/audit-tools/zoew/tests/origin-hold-rule.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/origin-probe-palm-session.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/restore-merge-origin.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

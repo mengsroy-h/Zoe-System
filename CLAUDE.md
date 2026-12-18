@@ -740,7 +740,9 @@ pickedUpPhones   = count per value        ← derived mirror
   after re-adding the keys of targets a `delete` · `pickup` copy still holds closed (none after a Reset; `remove` · `returned` copies add none) (`pickupReopenRowDeleted()`). Third, at the same recovery point: a close plan (same
   gates as the first) whose every changing target left the history rows for one open trash copy (`delete` · `remove` · `returned`) at its
   plan basis, unclaimed and without this intent's receipt anywhere, never closed on the server ➜ it retires writing nothing (`pickupCloseTargetsLeftRow()`:
-  an offline close lost to a reload while another device Deleted or Removed the parcel); the Delete gap (found nowhere) keeps holding. Any other shape stays HOLD.
+  an offline close lost to a reload while another device Deleted or Removed the parcel; a restore of that copy in flight does not hold it); a target still
+  at its exact basis in history is replayed (a network failure never retires it), and the Delete gap (found nowhere) · a closed target · a target whose
+  basis moved on (restored · closed and reopened elsewhere) keep holding: only proof that the CAS never landed retires (owner decision A565). Any other shape stays HOLD.
   The live rollback of a refused close/reopen takes its revision fence only after its own optimistic pickup write settles (≤ `DB_OP_TIMEOUT_MS`) ⛔ never
   before it (its own write would refuse the rollback). A `not-applied` intent whose recovery finds a key it may re-add (in `allowedAddKeys`, absent from the
   day) in neither history nor trash holds `recovery-pending` (`pickupKeyInFlight()`: a Delete or cleanup move may sit between its history write and its

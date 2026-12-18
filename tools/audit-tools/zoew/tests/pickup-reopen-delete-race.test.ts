@@ -691,3 +691,87 @@ it('A737 control ៖ the close landed (pickup write hung) · another device Dele
     expect(pickup.readPickupJournal()).toEqual([]);
 });
 
+
+
+/*
+ * A737 review ៖ only proof that the close CAS never landed retires the entry (owner decision A565): a changing target found once, at its
+ * exact plan basis, in an open trash copy. A replay that fails on the network while the target sits at its exact basis in history is kept
+ * and lands later; a restore of that trash copy in flight does not hold the proof; the planned lifecycle found nowhere, a closed target and
+ * a target whose basis moved on (restored and deleted again) keep holding.
+ */
+function restoreRowFromTrash(trashId: string) {
+    const source = getAt(TRASH + '/' + trashId);
+    const row: any = { ...source };
+    delete row.trashReason; delete row.isFromDeletion; delete row.deletedAt;
+    row.barcodes = source.barcodes.map((b: any) => {
+        const copy = { ...b, isFromDeletion: false, isDeducted: false };
+        delete copy.pickupTransition;
+        if (copy.isClosed) copy.closedAt = NOW + 5000;
+        else { delete copy.closedAt; copy.restoredAt = NOW + 5000; }
+        return copy;
+    });
+    setAt(TRASH + '/' + trashId, null);
+    setAt(HISTORY + '/' + trashId, row);
+}
+const rowState = () => ((getAt(HISTORY + '/' + ID) || {}).barcodes || []).map((b: any) => [b.code, !!b.isClosed]);
+
+it('A737 control ៖ the replay fails on the network while the target sits at its exact basis in history ➜ kept, the next pass replays and closes', async () => {
+    await closeThenPageDies(CODES[0]);
+    lab.txGate = (path: string) => (path === HISTORY + '/' + ID ? Promise.reject(new Error('network')) : null);
+    await resumeNow();
+    expect(pickup.readPickupJournal().length, 'បណ្តាញដាច់ ➜ មិនចូលនិវត្តន៍ (ការបិទរបស់អ្នកប្រើមិនបាត់)').toBe(1);
+    expect(rowState()[0]).toEqual([CODES[0], false]);
+    lab.txGate = null;
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(rowState()[0]).toEqual([CODES[0], true]);
+    expect(pickupKeys()).toEqual([key(CODES[0])]);
+});
+
+it('A737 control ៖ another device restoring that trash copy (`restoreClaim` in flight) does not hold the proof ➜ the journal retires without a key', async () => {
+    await closeThenPageDies(CODES[0]);
+    deleteRowLeavingGap(ID, 'delete')();
+    setAt(TRASH + '/' + ID + '/restoreClaim', { token: 'rc_other_device', claimedAt: NOW, targetId: ID });
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+});
+
+it('A737 control ៖ the planned lifecycle was purged and the code scanned again (new birth) ➜ the journal keeps holding (no proof)', async () => {
+    await closeThenPageDies(CODES[0]);
+    deleteRowLeavingGap(ID, 'delete')();
+    setAt(TRASH + '/' + ID, null);
+    const again = { code: CODES[0], isClosed: false, cod: 4, dod: 1, isDeducted: false, isFromDeletion: false, createdAt: NOW - H, time: '15:30:00', locker: 'N/A' };
+    setAt(HISTORY + '/r2', { id: 'r2', phone: PHONE, scanDate: DAY, isClosed: false, createdAt: NOW - H, cod: 4, dod: 1, price: 5, count: 1,
+        barcode: CODES[0], time: '15:30:00 (' + DAY + ')', barcodes: [again] });
+    await resumeNow();
+    expect(journalHoldList()).toEqual(['recovery-pending']);
+    expect(pickupKeys()).toEqual([]);
+});
+
+it('A737 control ៖ Delete ➜ restore ➜ Delete again (the trash copy is open but its basis moved on) ➜ the journal keeps holding (no proof)', async () => {
+    await closeThenPageDies(CODES[0]);
+    deleteRowLeavingGap(ID, 'delete')();
+    restoreRowFromTrash(ID);
+    deleteRowLeavingGap(ID, 'delete')();
+    await resumeNow();
+    expect(journalHoldList()).toEqual(['recovery-pending']);
+    expect(pickupKeys()).toEqual([]);
+});
+
+it('A737 control ៖ the target came back restored and another device closed it ➜ the journal keeps holding and the other device\'s key stays', async () => {
+    await closeThenPageDies(CODES[0]);
+    deleteRowLeavingGap(ID, 'delete')();
+    restoreRowFromTrash(ID);
+    const row = getAt(HISTORY + '/' + ID);
+    setAt(HISTORY + '/' + ID, { ...row, barcodes: row.barcodes.map((b: any) => {
+        if (b.code !== CODES[0]) return b;
+        const closed = { ...b, isClosed: true, closedAt: NOW + 6000 };
+        delete closed.restoredAt;
+        return closed;
+    }) });
+    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 1, pickedUpPhones: { [PHONE]: 1 }, pickedUpBarcodes: { [key(CODES[0])]: PHONE } });
+    await resumeNow();
+    expect(journalHoldList()).toEqual(['recovery-pending']);
+    expect(pickupKeys()).toEqual([key(CODES[0])]);
+});

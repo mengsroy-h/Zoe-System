@@ -775,11 +775,16 @@ function pickupClosePlanNeverLanded(entry, historyItems, trashItems) {
 function pickupCloseTargetsLeftRow(entry, historyItems, trashItems) {
     if (!pickupClosePlanValid(entry) || entry.protocol === 3 || entry.closePlan.desiredClosed !== true || entry.transitionKnown === true
         || entry.pickupDone === true || !Array.isArray(entry.allowedAddKeys) || entry.allowedAddKeys.length) return false;
-    const records = [...historyItems, ...trashItems].flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => ({ item, barcode })));
-    if (records.some(({ barcode }) => barcode?.pickupTransition?.intent === entry.id)) return false;
     const changed = entry.closePlan.targets.filter((target) => target.closed !== true);
+    const found = new Map<string, Array<{ item: any; barcode: any }>>(changed.map((target) => [target.key, []]));
+    for (const item of [...historyItems, ...trashItems]) {
+        for (const { barcode } of barcodeEntriesOf(item?.barcodes)) {
+            if (barcode?.pickupTransition?.intent === entry.id) return false;
+            found.get(pickupBarcodeKey(barcode?.code))?.push({ item, barcode });
+        }
+    }
     return changed.length > 0 && changed.every((target) => {
-        const matches = records.filter(({ barcode }) => pickupBarcodeKey(barcode?.code) === target.key);
+        const matches = found.get(target.key);
         if (matches.length !== 1 || !trashItems.includes(matches[0].item)) return false;
         const { item, barcode } = matches[0];
         return ['delete', 'remove', 'returned'].includes(item.trashReason) && item.scanDate === entry.date && !item.clearClaim

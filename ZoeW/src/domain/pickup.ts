@@ -755,9 +755,14 @@ function pickupClosePlanState(entry, item) {
     return { kind: 'conflict' };
 }
 
+function pickupCloseAddsNothingAdmitted(entry) {
+    return pickupClosePlanValid(entry) && entry.protocol !== 3 && entry.closePlan.desiredClosed === true && entry.transitionKnown !== true
+        && entry.pickupDone !== true && Array.isArray(entry.allowedAddKeys)
+        && !entry.closePlan.targets.some((target) => target.closed !== true && entry.allowedAddKeys.includes(target.key));
+}
+
 function pickupClosePlanNeverLanded(entry, historyItems, trashItems) {
-    if (!pickupClosePlanValid(entry) || entry.protocol === 3 || entry.closePlan.desiredClosed !== true || entry.transitionKnown === true
-        || entry.pickupDone === true || !Array.isArray(entry.allowedAddKeys) || entry.allowedAddKeys.length) return false;
+    if (!pickupCloseAddsNothingAdmitted(entry)) return false;
     const records = [...historyItems, ...trashItems].flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => ({ item, barcode })));
     if (records.some(({ barcode }) => barcode?.pickupTransition?.intent === entry.id)) return false;
     const item = historyItems.find((candidate) => candidate?.id === entry.item);
@@ -772,9 +777,8 @@ function pickupClosePlanNeverLanded(entry, historyItems, trashItems) {
     });
 }
 
-function pickupCloseTargetsLeftRow(entry, historyItems, trashItems) {
-    if (!pickupClosePlanValid(entry) || entry.protocol === 3 || entry.closePlan.desiredClosed !== true || entry.transitionKnown === true
-        || entry.pickupDone === true || !Array.isArray(entry.allowedAddKeys) || entry.allowedAddKeys.length) return false;
+function pickupCloseTargetsStayOpen(entry, historyItems, trashItems) {
+    if (!pickupCloseAddsNothingAdmitted(entry)) return false;
     const changed = entry.closePlan.targets.filter((target) => target.closed !== true);
     const found = new Map<string, Array<{ item: any; barcode: any }>>(changed.map((target) => [target.key, []]));
     for (const item of [...historyItems, ...trashItems]) {
@@ -785,30 +789,41 @@ function pickupCloseTargetsLeftRow(entry, historyItems, trashItems) {
     }
     return changed.length > 0 && changed.every((target) => {
         const matches = found.get(target.key);
-        if (matches.length !== 1 || !trashItems.includes(matches[0].item)) return false;
+        if (matches.length !== 1) return false;
         const { item, barcode } = matches[0];
-        return ['delete', 'remove', 'returned'].includes(item.trashReason) && item.scanDate === entry.date && !item.clearClaim
-            && !itemHasRestoreMarkers(item) && !rowOperationActive(item) && barcode.trashClaim === undefined && barcode.trashClaimAt === undefined
-            && pickupCloseBasisSame(pickupCloseBasis(item, barcode), target);
+        const basis = pickupCloseBasis(item, barcode);
+        if (!basis || basis.closed || basis.birth !== target.birth || item.scanDate !== entry.date || item.clearClaim || itemHasRestoreMarkers(item)
+            || rowOperationActive(item) || barcode.trashClaim !== undefined || barcode.trashClaimAt !== undefined) return false;
+        if (trashItems.includes(item)) return ['delete', 'remove', 'returned'].includes(item.trashReason);
+        return item.id !== entry.item || !pickupCloseBasisSame(basis, target);
     });
 }
 
-function pickupReopenRowDeleted(entry, historyItems, trashItems) {
-    if (!pickupClosePlanValid(entry) || entry.protocol === 3 || entry.closePlan.desiredClosed !== false || entry.transitionKnown === true
-        || !entry.closePlan.targets.some((target) => target.closed) || historyItems.some((item) => item?.id === entry.item)) return false;
-    const records = [...historyItems, ...trashItems].flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => ({ item, barcode })));
-    if (records.some(({ barcode }) => barcode?.pickupTransition?.intent === entry.id)) return false;
-    const holders = new Set();
-    if (!entry.closePlan.targets.every((target) => {
-        const matches = records.filter(({ barcode }) => pickupBarcodeKey(barcode?.code) === target.key);
-        if (matches.length !== 1 || !trashItems.includes(matches[0].item)) return false;
+function pickupReopenTargetsSettled(entry, historyItems, trashItems) {
+    if (!pickupClosePlanValid(entry) || entry.protocol === 3 || entry.closePlan.desiredClosed !== false || entry.transitionKnown === true) return null;
+    const changed = entry.closePlan.targets.filter((target) => target.closed);
+    const own = historyItems.find((item) => item?.id === entry.item);
+    if (!changed.length || own && pickupClosePlanState(entry, own).kind === 'before') return null;
+    const found = new Map<string, Array<{ item: any; barcode: any }>>(changed.map((target) => [target.key, []]));
+    for (const item of [...historyItems, ...trashItems]) {
+        for (const { barcode } of barcodeEntriesOf(item?.barcodes)) {
+            if (barcode?.pickupTransition?.intent === entry.id) return null;
+            found.get(pickupBarcodeKey(barcode?.code))?.push({ item, barcode });
+        }
+    }
+    const open = [];
+    return changed.every((target) => {
+        const matches = found.get(target.key);
+        if (matches.length !== 1) return false;
         const { item, barcode } = matches[0];
-        holders.add(item);
-        return ['delete', 'remove', 'returned', 'pickup'].includes(item.trashReason) && item.scanDate === entry.date && !item.clearClaim && !itemHasRestoreMarkers(item) && !rowOperationActive(item)
-            && barcode.trashClaim === undefined && barcode.trashClaimAt === undefined && pickupCloseBasisSame(pickupCloseBasis(item, barcode), target);
-    }) || holders.size !== 1) return false;
-    const [holder] = [...holders] as any[];
-    return !entry.closePlan.whole || barcodeEntriesOf(holder.barcodes).length === entry.closePlan.targets.length;
+        const basis = pickupCloseBasis(item, barcode);
+        const inTrash = trashItems.includes(item);
+        if (!basis || basis.birth !== target.birth || item.scanDate !== entry.date || item.clearClaim || itemHasRestoreMarkers(item)
+            || rowOperationActive(item) || barcode.trashClaim !== undefined || barcode.trashClaimAt !== undefined
+            || inTrash && !['delete', 'remove', 'returned', 'pickup'].includes(item.trashReason)) return false;
+        if (!basis.closed) open.push(target.key);
+        return true;
+    }) ? open : null;
 }
 
 function pickupForeignCloseTargets(entry, historyItems, trashItems) {
@@ -862,6 +877,10 @@ function pickupForeignCloseTargets(entry, historyItems, trashItems) {
     return targets;
 }
 
+function pickupDayMapsMalformed(day) {
+    return [day?.pickedUpBarcodes, day?.pickedUpPhones].some((map) => map != null && (typeof map !== 'object' || Array.isArray(map)));
+}
+
 async function pickupForeignCloseSatisfied(entry, context) {
     if (!pickupContextIsCurrent(context) || !pickupClosePlanValid(entry)) return false;
     const before = await readPickupDay(context), metadata = pickupMetadata(before);
@@ -872,8 +891,7 @@ async function pickupForeignCloseSatisfied(entry, context) {
     const targets = pickupForeignCloseTargets(entry, truth.history, truth.trash);
     if (!targets) return false;
     const set = pickupSetFromRecord(after), phones = tallyPickupPhones(set);
-    if ([after?.pickedUpBarcodes, after?.pickedUpPhones].some((map) => map != null && (typeof map !== 'object' || Array.isArray(map)))
-        || Object.values(set).some((phone) => typeof phone !== 'string' || !phone)
+    if (pickupDayMapsMalformed(after) || Object.values(set).some((phone) => typeof phone !== 'string' || !phone)
         || after?.packagesPickedUp !== pickupSetSize(set) || !txSameValue(after?.pickedUpPhones || {}, phones)) return false;
     if (!targets.every((target) => target.closed
         ? (!target.required && !Object.prototype.hasOwnProperty.call(set, target.key) || set[target.key] === target.phoneKey)
@@ -1321,14 +1339,19 @@ export async function resumePickupIntents() {
                         truth = await readPickupTruthViews();
                         if (!resumeIsCurrent()) return;
                         if (pickupRecoveryRowBusy(stored, truth)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
-                        if (!proven && (pickupClosePlanNeverLanded(stored, truth.history, truth.trash) || pickupCloseTargetsLeftRow(stored, truth.history, truth.trash))) {
+                        if (!proven && (pickupClosePlanNeverLanded(stored, truth.history, truth.trash) || pickupCloseTargetsStayOpen(stored, truth.history, truth.trash))) {
                             removePickupJournalEntry(stored.id);
                             return;
                         }
-                        if (!proven && pickupReopenRowDeleted(stored, truth.history, truth.trash)) {
-                            const kept = resetChanged ? [] : pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
-                                .filter((mark) => mark.closed && stored.allowedAddKeys.includes(mark.key) && !day.presentKeys.includes(mark.key));
-                            if (kept.length && await commitPickupMarks(stored.date, kept, false, true, undefined, context, true) !== true) return;
+                        const openKeys = proven ? null : pickupReopenTargetsSettled(stored, truth.history, truth.trash);
+                        if (openKeys) {
+                            const raw = await readPickupDay(context);
+                            if (!resumeIsCurrent()) return;
+                            if (pickupDayMapsMalformed(raw)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
+                            const present = Object.keys(pickupSetFromRecord(raw));
+                            const repair = resetChanged ? [] : pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
+                                .filter((mark) => mark.closed ? stored.allowedAddKeys.includes(mark.key) && !present.includes(mark.key) : openKeys.includes(mark.key) && present.includes(mark.key));
+                            if (repair.length && await commitPickupMarks(stored.date, repair, false, true, undefined, context, true) !== true) return;
                             if (resumeIsCurrent()) removePickupJournalEntry(stored.id);
                             return;
                         }

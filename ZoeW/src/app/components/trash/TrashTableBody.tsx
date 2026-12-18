@@ -73,7 +73,7 @@ export function TrashTableBody() {
             {view.overflow > 0 && (
                 <tr>
                     <td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '8px' }}>
-                        ... និងមាន {view.overflow} ជួរទៀត (ត្រឡប់ (ថ្ងៃទី ៨ ឬ ZTO ស្កេនត្រឡប់)៖ ២ ថ្ងៃ · ប្រភេទផ្សេង៖ ៣០ ថ្ងៃ)
+                        ... និងមាន {view.overflow} ជួរទៀត (ត្រឡប់ (ថ្ងៃទី ៨ · ចិនថ្ងៃទី ១១ ឬ ZTO ស្កេនត្រឡប់)៖ ២ ថ្ងៃ · ប្រភេទផ្សេង៖ ៣០ ថ្ងៃ)
                     </td>
                 </tr>
             )}

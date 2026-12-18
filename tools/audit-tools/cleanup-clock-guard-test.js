@@ -209,6 +209,9 @@ function buildWorld(opts) {
         // ⛔ ZTO-E1 ៖ ច្រកទ្វាររង់ចាំបញ្ជី «ចុះហត្ថលេខា» ➜ sandbox គ្មាន ZTO ➜ ច្រកទ្វារពិតឆ្លើយ `false` (វាស់ក្នុង
         //    `tools/audit-tools/zoew/tests/zto-abandon-signed-gate.test.tsx`)។ checker នេះវាស់តែច្រកទ្វារនាឡិកា។
         'function ztoAbandonCleanupIsHeld() { return false; }',
+        // ⛔ A746 ៖ ពេលទុកតាមប្រភព ➜ sandbox គ្មានប្រភព គ្មាន ZTO ➜ ច្រកទ្វារពិតឆ្លើយ ៧ ថ្ងៃ (ប្រភពមិនស្គាល់) និងមិនសួរ ZTO
+        //    (វាស់ក្នុង `tools/audit-tools/zoew/tests/origin-hold-rule.test.ts`)។ checker នេះវាស់តែច្រកទ្វារនាឡិកា។
+        'function barcodeHoldMs() { return ABANDON_AGE_MS; }', 'function originProbeAvailable() { return false; }', 'function originProbeHolds() { return new Set(); }',
         extractFn(src, 'barcodeAbandonIsRipe'),
         extractFn(src, 'barcodeAbandonBasis'),
         extractFn(src, 'itemAbandonRipeAt'),

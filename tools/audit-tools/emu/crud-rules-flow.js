@@ -80,6 +80,7 @@ const FNS = ['resolveZtoPickupSignTime', 'trashClaimMayBeLive', 'getZtoPickupVer
     'runAutomaticCollectedCleanup', 'staleCollectedDays', 'reapplyPickupMarks', 'revertPickupMarks', 'healPickupKeysLeftRow',
     'getZtoTrashMode', 'ztoTrashModeOf', 'getShopZtoTrashMode', 'getManualZtoTrashMode', 'lastSeenShopZtoTrashMode', 'effectiveZtoTrashMode', 'shopZtoTrashMode', 'getLookupApiConfig', 'shopOwnsSetting', 'sameShop', 'lookupApiIsZto', 'lookupApiIsPalm', 'stampTrashPolicy',
     'applyBarcodeCloseState', 'latestBarcodeCloseStamp', 'settleRowCloseState', 'barcodeZtoSigned', 'barcodeCloseIsRipe', 'barcodeAbandonIsRipe', 'barcodeAbandonBasis', 'barcodeReturnBasis', 'barcodeReturnCounts', 'itemAbandonRipeAt', 'parseTimestampFromId',
+    'canonicalBarcodeRegistryKey', 'originText', 'originCountry', 'originHoldMs', 'itemStoredOrigin', 'originProbeScoped', 'resetOriginProbe', 'barcodeOrigin', 'barcodeHoldMs',
     'generateUniqueId', 'retryAsync', 'cloneRestoreItem', 'prepareCleanupClaim', 'isActiveRestoreClaim', 'collectItemBarcodes',
     'getPickupPhoneKey', 'barcodeRegistryKey', 'pickupBarcodeKey', 'collectPickupMarks', 'pickupTruthMarks',
     'collectedDayOfStamp', 'collectedDayHoldingKey', 'collectedMarkValueOf', 'collectedMarksFor',
@@ -263,7 +264,7 @@ function makeSandbox(store, now) {
         extractConst(src, 'RESTORE_INTENTS_KEY'), extractConst(src, 'restoreCancellationInFlight'), extractConst(src, 'restoreRecoveryHolds'), extractConst(src, 'RESTORE_RECOVERY_REQUIRED_TEXT'),
         extractConst(src, 'ZTO_STATUS_STORE_KEY'), extractConst(src, 'ZTO_STATUS_TTL_MS'),
         "let restoreRecoveryHoldScope = '', ztoStatusLoaded = true; const firebaseState = {}; const connectionLeases = new Set(); let stopConnectionLeaseObserver = null; const ztoPickupStatus = new Map(), ztoReturnedEvidence = new Map();",
-        extractConst(src, 'ZTO_SIGNED_REOPEN_TEXT'), extractConst(src, 'TRASH_FINAL_CONFIRM_NOTE'), extractConst(src, 'RESTORE_IN_PROGRESS_CLOSE_TEXT'), extractConst(src, 'COLLECTED_SETTLE_HOLD_MS'), extractConst(src, 'TWO_HOURS_MS'), extractConst(src, 'ABANDON_AGE_MS'), extractConst(src, 'RESTORE_CLAIM_LEASE_MS'), extractConst(src, 'RESTORE_CLAIM_FUTURE_MS'),
+        extractConst(src, 'ZTO_SIGNED_REOPEN_TEXT'), extractConst(src, 'TRASH_FINAL_CONFIRM_NOTE'), extractConst(src, 'RESTORE_IN_PROGRESS_CLOSE_TEXT'), extractConst(src, 'COLLECTED_SETTLE_HOLD_MS'), extractConst(src, 'TWO_HOURS_MS'), extractConst(src, 'ABANDON_AGE_MS'), extractConst(src, 'ORIGIN_TEXT_MAX'), extractConst(src, 'ORIGIN_CONTROL_RE'), extractConst(src, 'CHINA_HOLD_MS'), extractConst(src, 'VIETNAM_HOLD_MS'), extractConst(src, 'ORIGIN_COUNTRIES'), extractConst(src, 'originProbeState'), extractConst(src, 'ORIGIN_KNOWN_MAX'), extractConst(src, 'RESTORE_CLAIM_LEASE_MS'), extractConst(src, 'RESTORE_CLAIM_FUTURE_MS'),
         extractConst(src, 'APP_TIME_ZONE'), extractConst(src, 'APP_TIME_ZONE_OFFSET_MINUTES'),
         extractConst(src, 'PICKUP_DATE_KEY_PATTERN'), extractConst(src, 'DAILY_COLLECTED_KEEP_DAYS'),
         shippedDecl(extractConst(src, 'PICKUP_PHONE_KEY_MAX'), 'PICKUP_PHONE_KEY_MAX', 'const PICKUP_PHONE_KEY_MAX = 64;'),
@@ -328,6 +329,9 @@ function makeSandbox(store, now) {
         // ⛔ ZTO-E1 ៖ `runAutomaticCleanupRules()` សួរ `ztoAbandonCleanupIsHeld()` មុន `abandon` ➜ sandbox គ្មាន ZTO ➜ ច្រកទ្វារពិតឆ្លើយ
         //    `false` (វាស់ដោយ module ពិតក្នុង `tools/audit-tools/zoew/tests/zto-abandon-signed-gate.test.tsx`)។
         'function ztoAbandonCleanupIsHeld() { return false; }',
+        // ⛔ A746 ៖ `runAutomaticCleanupRules()` សួរ ZTO រកប្រភពកញ្ចប់មិនស្គាល់ មុន `abandon` ➜ sandbox គ្មាន ZTO ➜ ច្រកទ្វារពិតឆ្លើយ «មិនមាន ZTO» ·
+        //    ពេលទុកតាមប្រភព (`barcodeHoldMs`) ជា function ពិត (វាស់ការសួរ ZTO ដោយ module ពិតក្នុង `tools/audit-tools/zoew/tests/origin-hold-rule.test.ts`)។
+        'function originProbeAvailable() { return false; }', 'function originProbeHolds() { return new Set(); }',
         // ⛔ ការសម្អាត «យករួច» ជាក្រុមតាម RPC (`zoe_pickup_cleanup_v1`) មានតែលើ adapter Supabase (`fb.__supabase`) ➜ sandbox នេះជា Firebase
         //    ➜ ច្រកទ្វារពិតក្នុង `runAutomaticCleanupRules()` មិនហៅវាទេ ➜ ហៅ = បោះ ➜ ធ្លាក់ មិនមែនបៃតងស្ងាត់ (វាស់ផ្ទាល់ក្នុង
         //    `tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts` · `supabase-money-multishop-test`)។

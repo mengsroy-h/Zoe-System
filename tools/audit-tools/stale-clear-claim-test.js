@@ -140,7 +140,7 @@ function itemAbandonRipeAt(item, p) { return p + ABANDON_AGE_MS; }
         + (extractFn(src, 'liveShopScope') || "function liveShopScope() { return shopScope(); }") + '\n'
         + 'function abandonZtoSignedHolds() { return new Set(); }\n'
         + (extractFn(src, 'shopScopePending') || 'function shopScopePending() { return false; }');
-    const rowRuntime = moduleRuntime(ROOT, src, [{ path: 'src/core/clock.ts', expose: ['getServerClockBounds', 'captureClockOperation', 'serverClockIsTrustworthy'] }, { path: 'src/core/storage.ts', expose: ['safeStoreGet'] }, 'src/services/row-operation-lock.ts', { path: 'src/services/trash-generation.ts', expose: ['captureTrashGenerationOwner', 'trashGenerationOwnerCurrent'] }]);
+    const rowRuntime = moduleRuntime(ROOT, src, [{ path: 'src/core/clock.ts', expose: ['getServerClockBounds', 'captureClockOperation', 'serverClockIsTrustworthy'] }, { path: 'src/core/storage.ts', expose: ['safeStoreGet'] }, 'src/services/row-operation-lock.ts', { path: 'src/domain/barcode-key.ts', expose: ['canonicalBarcodeRegistryKey'] }, { path: 'src/domain/origin-hold.ts', expose: ['originText', 'originCountry', 'originHoldMs', 'itemStoredOrigin'] }, { path: 'src/features/origin-probe.ts', expose: ['barcodeOrigin', 'barcodeHoldMs', 'originProbeAvailable', 'originProbeHolds'] }, { path: 'src/services/trash-generation.ts', expose: ['captureTrashGenerationOwner', 'trashGenerationOwnerCurrent'] }]);
     vm.runInContext(rowRuntime.code + '\n' + preamble + NEEDED_CONSTS.map(constSource).join('\n') + '\n' + SHOP_GATE + '\n'
         + FNS.map(fnSource).join('\n') + `
 globalThis.__setFb = (i) => { fb = i; };

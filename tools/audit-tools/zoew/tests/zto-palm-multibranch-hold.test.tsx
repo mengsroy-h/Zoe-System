@@ -42,7 +42,7 @@ let tx: string[] = [];
 
 function openItem(id: string, code: string, ageMs: number) {
     return { id, phone: '0960007345', scanDate: getZoneDateKey(NOW - ageMs, 0), isClosed: false, createdAt: NOW - ageMs,
-        cod: 3, dod: 0, count: 1, barcode: code, barcodes: [{ code, isClosed: false, cod: 3, dod: 0, createdAt: NOW - ageMs }] };
+        cod: 3, dod: 0, count: 1, barcode: code, barcodes: [{ code, isClosed: false, cod: 3, dod: 0, createdAt: NOW - ageMs }], origins: { [code]: 'Shopee SHPE' } };
 }
 
 const abandoned = (id: string) => tx.includes('zoew_scan_history_cod_dod/' + id);

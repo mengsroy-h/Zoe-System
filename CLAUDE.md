@@ -588,7 +588,19 @@ ledger = (picked up) + (waiting, < 7 days) + (deleted by hand)
 Uncollected parcels ➜ `claimAndCleanupItem('abandon')` ➜ `isDeducted: true` ➜ deducted ➜ purged in 2 days
 (`RETURNED_TRASH_RETENTION_MS`); they return to the central branch and don't stay in our system.
 
-Uncollected-parcel lifecycle (company policy: over 7 days ➜ back to the central branch · one clock, `ABANDON_AGE_MS`), in order:
+Hold time by origin (A746 · owner request 2026-12-18, counted from arrival at the branch): 🇨🇳 China (Taobao, ZTO site
+`ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ`) 10 days (`CHINA_HOLD_MS`) · 🇻🇳 Vietnam (Shopee, `Shopee SHPE`) 7 days · 📍 any other known origin
+(domestic or another warehouse) **never auto-removed** · unknown origin ➜ `ABANDON_AGE_MS`. One table, `ORIGIN_COUNTRIES`
+(`domain/origin-hold.ts`), feeds `barcodeHoldMs(item, barcode)` (`features/origin-probe.ts`) ➜ the abandon pre-check, the claim
+re-check, `abandonZtoSignedHolds`, 🔔 hours/flag and the push schedule ⛔ never a second day table. Unknown origin with a ZTO
+Lookup ➜ `originProbeHolds()` asks ZTO once the barcode is within `ORIGIN_PROBE_LEAD_MS` of the 7-day bound and holds a ripe
+barcode only while the answer is pending (`ORIGIN_PROBE_TRIES_MAX` unanswered tries `ORIGIN_PROBE_RETRY_MS` apart, then 7 days);
+an answer saves the origin through `saveBarcodeOrigins` (the locked single-scan path drops it, so the probe fills it).
+Push horizons cover the longest hold: `NOTIFY_SCHEDULE_HORIZON_MS` (11 d) < `PUSH_SCHEDULE_HORIZON_MS` (12 d).
+Locked-file gaps left as they are: `ztoListRowAgeState` (📥 list import skips open rows older than 7 days) and
+`ztoSignedEntryAbandonRipe` (signed-list close) still use 7 days (`tools/audit-tools/zoew/tests/origin-hold-rule.test.ts`).
+
+Uncollected-parcel lifecycle (company policy: past the hold time above ➜ back to the central branch PP-05 · one clock per origin), in order:
 1. waits in a Locker · 2. the last `NOTIFY_EXPIRY_HOURS_MAX` hours ➜ 🔔 📦 and the 8 a.m. push tell staff to return-scan ·
 3. past the bound ➜ staff take it out and scan «ត្រឡប់» in ZTO · 4. ZoeW removes it to trash «ត្រឡប់» (money and count deducted) on whichever
 comes first: the ZTO return (scenario 8b) or the age rule (scenario 8) · 5. 📤 lists it until the purge. `guide.html` shows these
@@ -614,7 +626,7 @@ day count (`tools/audit-tools/zoew/tests/expiry-return-policy.test.tsx`).
 | 5 | **Delete** parcel | `deleteSingleItem` | `delete` | `true` | untouched | untouched | kept |
 | 6 | Delete all | `buildClearHistoryTrashItem` | `delete` | `true` | untouched | untouched | kept |
 | 7 | Mode-aware pickup cleanup (rules below) | `claimAndCleanupItem('close')` | `pickup` | `true` | untouched | untouched | decider |
-| 8 | 7-day cleanup (not picked up) | `claimAndCleanupItem('abandon')` | `returned` | `false` | **`true`** | **deducted** | — |
+| 8 | hold-time cleanup (not picked up · 7 d / China 10 d / domestic never · A746) | `claimAndCleanupItem('abandon')` | `returned` | `false` | **`true`** | **deducted** | — |
 | 8b | ZTO returned (core-table row «ZTO returned ➜ trash «ត្រឡប់»») | `claimAndCleanupItem('abandon', { codes })` | `returned` | `false` | **`true`** | **deducted** | — |
 | 9 | **Restore** | `executeRestoreItem` | removed | removed | **reset** | **added back** if deducted | closed: now; open: removed |
 | 10 | Permanent delete | `executePermanentDelete` | — | — | — | untouched | — |
@@ -628,11 +640,11 @@ day count (`tools/audit-tools/zoew/tests/expiry-return-policy.test.tsx`).
 | ZTO Login: 2 hours (`TWO_HOURS_MS`) | locally closed barcode with real ZTO Sign evidence; `now - ztoSignedAt >= TWO_HOURS_MS` | trash `pickup` | untouched |
 | Cookie: 2 hours (`TWO_HOURS_MS`) | locally closed barcode; `now - closedAt >= TWO_HOURS_MS`, whether signed or unsigned | trash `pickup` | untouched |
 | Non-ZTO/disabled Lookup: over 2 hours | each barcode's `closedAt`, existing local workflow | trash `pickup` | untouched |
-| over 7×24h (`ABANDON_AGE_MS`) | `item.createdAt`; restored-open barcodes use the later of parent and `barcode.restoredAt`, split by `barcode.isClosed` | trash `returned` | deducted |
+| over the origin hold (`barcodeHoldMs`: 7×24h `ABANDON_AGE_MS` · China 10×24h · domestic never) | `item.createdAt`; restored-open barcodes use the later of parent and `barcode.restoredAt`, split by `barcode.isClosed` | trash `returned` | deducted |
 | 2 days | `returned` trash items | purge | — |
 | 30 days (`TRASH_RETENTION_MS`) | other trash items | purge | — |
 
-- The comparison is `now - createdAt > ABANDON_AGE_MS` (**`>`**) ➜ the trash label "ត្រឡប់ (ថ្ងៃទី ៨ …)" (day 8) is correct ⛔ never
+- The comparison is `now - createdAt > ABANDON_AGE_MS` (**`>`**) ➜ the trash label "ត្រឡប់ (ថ្ងៃទី ៨ · ចិនថ្ងៃទី ១១ …)" (day 8, China day 11) is correct ⛔ never
   "fix" it to 7. `trash-modal-test.js` derives `ABANDON_LABEL_DAY = ABANDON_DAYS + 1` from `app.js` and asserts `>`;
   stale-day scans cover "៨ ថ្ងៃ" and "៨ថ្ងៃ".
 - ZTO auto-close on ➜ the 7-day rule waits for the ZTO signed list (core table row «7-day cleanup ↔ ZTO signed list»).

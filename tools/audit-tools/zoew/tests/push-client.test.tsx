@@ -1166,7 +1166,7 @@ describe('🧹 សម្អាតការជូនដំណឹង', () => {
         vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ items: [] })));
         uiState.notifyFeed = [FILE_ITEM];
         uiState.notifySellerFeed = seller('ដំណឹងចាស់', 1790000000000);
-        uiState.notifyView = { measurable: true, emptyText: '', packages: 2, customers: 1, rows: [{ key: 'r', phone: '012', locker: '', count: 2, hoursLeft: 3 }] };
+        uiState.notifyView = { measurable: true, emptyText: '', packages: 2, customers: 1, rows: [{ key: 'r', phone: '012', locker: '', count: 2, hoursLeft: 3, flag: '' }] };
         mount(<><AppNavbar /><DrawerBackdrop /><NotifyDrawer /></>);
         expect(document.getElementById('navNotifyBadge')!.textContent).toBe('4');
         expect(document.getElementById('notifyFeedList')!.children).toHaveLength(2);

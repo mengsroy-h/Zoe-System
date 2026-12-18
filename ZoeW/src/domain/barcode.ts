@@ -130,9 +130,9 @@ export function barcodeAbandonBasis(barcode, parentCreatedAt) {
     return Math.max(parentCreatedAt, restoredAt);
 }
 
-export function barcodeAbandonIsRipe(barcode, parentCreatedAt, now) {
+export function barcodeAbandonIsRipe(barcode, parentCreatedAt, now, holdMs = ABANDON_AGE_MS) {
     if (!barcode || barcode.isClosed) return false;
-    return now - barcodeAbandonBasis(barcode, parentCreatedAt) > ABANDON_AGE_MS;
+    return now - barcodeAbandonBasis(barcode, parentCreatedAt) > holdMs;
 }
 
 export function barcodeReturnBasis(barcode, parentCreatedAt) {
@@ -184,11 +184,12 @@ export function stampTrashPolicy(item, mode = 'local') {
     return item;
 }
 
-export function itemAbandonRipeAt(item, parentCreatedAt, now) {
+export function itemAbandonRipeAt(item, parentCreatedAt, now, holdOf = (_barcode) => ABANDON_AGE_MS) {
     const barcodes = item && Array.isArray(item.barcodes) ? item.barcodes : [];
     let latest = 0;
     for (let i = 0; i < barcodes.length; i++) {
-        if (barcodeAbandonIsRipe(barcodes[i], parentCreatedAt, now)) latest = Math.max(latest, barcodeAbandonBasis(barcodes[i], parentCreatedAt) + ABANDON_AGE_MS);
+        const holdMs = holdOf(barcodes[i]);
+        if (barcodeAbandonIsRipe(barcodes[i], parentCreatedAt, now, holdMs)) latest = Math.max(latest, barcodeAbandonBasis(barcodes[i], parentCreatedAt) + holdMs);
     }
     return latest || parentCreatedAt + ABANDON_AGE_MS;
 }

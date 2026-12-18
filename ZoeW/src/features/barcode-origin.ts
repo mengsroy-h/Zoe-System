@@ -2,36 +2,23 @@ import { rowOperationActive } from '../services/row-operation-lock';
 import { dataState, firebaseState, ztoState } from '../core/state';
 import { itemHasRestoreMarkers } from '../domain/barcode';
 import { barcodeRegistryKey } from '../domain/registry';
+import { ORIGIN_COUNTRIES, ORIGIN_TEXT_MAX, itemStoredOrigin, originCountry, originText } from '../domain/origin-hold';
 import { dbOp, dbOpStalled } from '../services/network';
+import { noteKnownOrigins } from './origin-probe';
 
-export const ORIGIN_TEXT_MAX = 64;
-
-const ORIGIN_CONTROL_RE = /[\u0000-\u001F\u007F]/g;
-
-export function originText(raw) {
-    if (typeof raw !== 'string') return '';
-    return raw.replace(ORIGIN_CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, ORIGIN_TEXT_MAX).trim();
-}
-
-export const ORIGIN_COUNTRIES = [
-    { site: 'ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ', flag: '🇨🇳', name: 'ចិន' },
-    { site: 'Shopee SHPE', flag: '🇻🇳', name: 'វៀតណាម' }
-];
+export { ORIGIN_COUNTRIES, ORIGIN_TEXT_MAX, originText };
 
 export function originLabel(raw) {
     const text = originText(raw);
     if (!text) return { icon: '', name: '', short: '', full: '' };
-    const key = text.toLowerCase();
-    const country = ORIGIN_COUNTRIES.find((c) => c.site.toLowerCase() === key);
+    const country = originCountry(text);
     if (!country) return { icon: '📍', name: text, short: '📍 ' + text, full: '📍 ' + text };
     const short = country.flag + ' ' + country.name;
     return { icon: country.flag, name: country.name, short: short, full: short + ' · ' + text };
 }
 
 export function itemOriginOf(item, code) {
-    if (!item || !item.origins || typeof item.origins !== 'object' || Array.isArray(item.origins)) return '';
-    const key = barcodeRegistryKey(code);
-    return key ? originText(item.origins[key]) : '';
+    return itemStoredOrigin(item, code);
 }
 
 export function itemOriginSummary(item) {
@@ -102,6 +89,7 @@ export function applyBarcodeOrigins(current, wanted) {
 }
 
 export async function saveBarcodeOrigins(entries) {
+    noteKnownOrigins(entries);
     const api = firebaseState.fb;
     const targetDb = firebaseState.db;
     if (!api || !targetDb || typeof api.runTransaction !== 'function' || typeof api.ref !== 'function') return 0;

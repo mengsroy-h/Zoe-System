@@ -125,14 +125,14 @@ ok(cleanupFn.indexOf('> ABANDON_AGE_MS') !== -1 && cleanupFn.indexOf('>= ABANDON
     ok(abandonRipeFn.length > 0 && closeRipeFn.length > 0 && signedFn.length > 0 && claimFn.length > 0,
         'លក្ខខណ្ឌចាំបាច់ ៖ រកឃើញអ្នកសម្រេចព្រំដែន និងភស្តុតាង Sign ពិត');
 
-    ok(abandonRipeFn.indexOf('> ABANDON_AGE_MS') !== -1 && abandonRipeFn.indexOf('>= ABANDON_AGE_MS') === -1,
-        '⛔ `barcodeAbandonIsRipe()` ប្រើ `>` ដូច `runAutomaticCleanupRules()`',
+    ok(abandonRipeFn.indexOf('holdMs = ABANDON_AGE_MS)') !== -1 && abandonRipeFn.indexOf('> holdMs') !== -1 && abandonRipeFn.indexOf('>= holdMs') === -1,
+        '⛔ `barcodeAbandonIsRipe()` ប្រើ `>` ដូច `runAutomaticCleanupRules()` · ពេលទុកលំនាំដើម = ABANDON_AGE_MS',
         abandonRipeFn.slice(-120));
     ok(claimFn.indexOf('<= ABANDON_AGE_MS') !== -1 && !/[^<]< ABANDON_AGE_MS/.test(claimFn),
         '⛔ `claimAndCleanupItem()` ប្រើ `<=` ជាបញ្ច្រាសពិតនៃ `>` (៧ ថ្ងៃ)',
         (/.{0,80}ABANDON_AGE_MS/.exec(claimFn) || [''])[0]);
-    const abandonSites = (src.match(/[<>]=? ABANDON_AGE_MS/g) || []).length;
-    ok(abandonSites === 3, '⛔ ព្រំដែន ៧ ថ្ងៃ រស់នៅត្រឹម ៣ កន្លែងដែលចាក់សោទាំងអស់', abandonSites);
+    const abandonSites = (src.match(/[^=][<>]=? ABANDON_AGE_MS/g) || []).length;
+    ok(abandonSites === 2, '⛔ ព្រំដែន ៧ ថ្ងៃ រស់នៅត្រឹម ២ កន្លែងដែលចាក់សោទាំងអស់ (ពេលទុកតាមប្រភពឆ្លងកាត់ `barcodeAbandonIsRipe()`)', abandonSites);
 
     // ⛔ ច្បាប់យករួចរាប់តាម barcode ជាមួយ mode ហាង (Palm គ្មានភស្តុតាង Sign ត្រូវរង់ចាំ) · ជួរគ្មាន `barcodes` មិនចូល App ទេ
     ok(cleanupFn.includes('barcodeCloseIsRipe(b, currentTime, mode)') && !cleanupFn.includes('barcodeCloseIsRipe(item, currentTime, mode)'),
@@ -158,6 +158,12 @@ ok(cleanupFn.indexOf('> ABANDON_AGE_MS') !== -1 && cleanupFn.indexOf('>= ABANDON
         '⛔ ឥរិយាបថ ៖ នៅ ៧×២៤ ម៉ោង **គត់** barcode មិនទាន់ទុំ (លុយមិនត្រូវដក)');
     ok(ctx.barcodeAbandonIsRipe({ isClosed: false }, NOW - ctx.ABANDON_AGE_MS - 1, NOW) === true,
         '⛔ ឥរិយាបថ ៖ ១ ms ក្រោយ ៧×២៤ ម៉ោង barcode ទុំ');
+    const chinaHold = constNum('CHINA_HOLD_MS');
+    ok(chinaHold === 10 * 24 * 60 * 60 * 1000
+        && ctx.barcodeAbandonIsRipe({ isClosed: false }, NOW - chinaHold, NOW, chinaHold) === false
+        && ctx.barcodeAbandonIsRipe({ isClosed: false }, NOW - chinaHold - 1, NOW, chinaHold) === true
+        && ctx.barcodeAbandonIsRipe({ isClosed: false }, NOW - chinaHold - 1, NOW, Infinity) === false,
+        '⛔ ឥរិយាបថ ៖ ចិន ១០×២៤ ម៉ោងគត់មិនទាន់ទុំ · ១ ms ក្រោយទុំ · ក្នុងស្រុក (Infinity) មិនទុំ', chinaHold);
     ok(ctx.barcodeCloseIsRipe({ isClosed: true, closedAt: NOW - 90 * 60 * 1000 }, NOW) === false
         && ctx.barcodeCloseIsRipe({ isClosed: true, closedAt: NOW - 90 * 60 * 1000 }, NOW, 'cookie') === false,
         '⛔ ឥរិយាបថ ៖ បិទបាន ១ ម៉ោងកន្លះ ➜ មិនទាន់ទុំ (ម៉ោងពិត មិនមែនទាក់ទងនឹងថេរ)');
@@ -203,8 +209,12 @@ ok(cleanupFn.indexOf('> ABANDON_AGE_MS') !== -1 && cleanupFn.indexOf('>= ABANDON
 }
 
 const ABANDON_LABEL_DAY = ABANDON_DAYS + 1;
+// ⛔ A746 (ម្ចាស់ហាង) ៖ កញ្ចប់ចិនទុក ១០ ថ្ងៃ ➜ ដកចូលថ្ងៃទី ១១ ➜ ស្លាកប្រាប់ទាំងពីរ (ថ្ងៃដេរីវេពី CHINA_HOLD_MS)
+const chinaConst = /const CHINA_HOLD_MS = (\d+) \* 24 \* 60 \* 60 \* 1000;/.exec(src);
+ok(!!chinaConst, 'រកឃើញថេរ CHINA_HOLD_MS');
+const CHINA_LABEL_DAY = (chinaConst ? Number(chinaConst[1]) : 0) + 1;
 // ⛔ ម្ចាស់គម្រោង ៖ «ដកមុខងារ ផុតកំណត់ចេញ ព្រោះវាជា ត្រឡប់» ➜ ស្លាកថ្នាក់ ៨ ថ្ងៃ = «ត្រឡប់ (ថ្ងៃទី ៨ ឬ ZTO ស្កេនត្រឡប់)៖ » (ថ្ងៃដេរីវេពីថេរ)
-const abandonLabel = '\u178f\u17d2\u179a\u17a1\u1794\u17cb (\u1790\u17d2\u1784\u17c3\u1791\u17b8 ' + khmerNum(ABANDON_LABEL_DAY) + ' \u17ac ZTO \u179f\u17d2\u1780\u17c1\u1793\u178f\u17d2\u179a\u17a1\u1794\u17cb)\u17d6 ';
+const abandonLabel = '\u178f\u17d2\u179a\u17a1\u1794\u17cb (\u1790\u17d2\u1784\u17c3\u1791\u17b8 ' + khmerNum(ABANDON_LABEL_DAY) + ' \u00b7 \u1785\u17b7\u1793\u1790\u17d2\u1784\u17c3\u1791\u17b8 ' + khmerNum(CHINA_LABEL_DAY) + ' \u17ac ZTO \u179f\u17d2\u1780\u17c1\u1793\u178f\u17d2\u179a\u17a1\u1794\u17cb)\u17d6 ';
 const indexHtml = fs.readFileSync(path.join(ROOT, 'ZoeW', 'index.html'), 'utf8');
 const trashModalHtml = indexHtml.slice(indexHtml.indexOf('id="recentlyDeletedModal"'));
 ok(trashModalHtml.indexOf(abandonLabel + returnedRetentionLabel) !== -1 &&
@@ -224,7 +234,7 @@ ok(trashRowsFn.indexOf(abandonLabel) !== -1,
 [['index.html', trashModalHtml], ['renderRecentlyDeleted', trashRowsFn]].forEach(([where, text]) => {
     const days = Array.from(text.matchAll(new RegExp('([' + KHMER_DIGITS + ']+)\\s*\\u1790\\u17d2\\u1784\\u17c3', 'g')))
         .map((m) => m[1]);
-    const allowed = [khmerNum(ABANDON_LABEL_DAY), khmerNum(RETURNED_RETENTION_DAYS), khmerNum(RETENTION_DAYS)];
+    const allowed = [khmerNum(ABANDON_LABEL_DAY), khmerNum(CHINA_LABEL_DAY), khmerNum(RETURNED_RETENTION_DAYS), khmerNum(RETENTION_DAYS)];
     ok(days.length > 0 && days.every((d) => allowed.indexOf(d) !== -1),
         '⛔ គ្មានចំនួនថ្ងៃចាស់សល់ក្នុង ' + where, days);
 });

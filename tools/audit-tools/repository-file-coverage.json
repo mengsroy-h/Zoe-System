@@ -6079,6 +6079,15 @@
     },
     "supabase/functions/zto-palm-store/zto-palm-store-fn.js": {
       "policy": "supabase-functions"
+    },
+    "ZoeW/src/domain/origin-hold.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/origin-probe.ts": {
+      "policy": "zoew-app"
+    },
+    "tools/audit-tools/zoew/tests/origin-hold-rule.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

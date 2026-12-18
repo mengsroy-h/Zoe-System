@@ -84,7 +84,7 @@ export function PhoneModal() {
                     min={0}
                     style={{ marginTop: "4px" }}
                 />
-                {v.scanMoneyLocked ? <p id="scanMoneyLockNote" className="lookup-status warn" role="note">{ZTO_MONEY_LOCK_TEXT}</p> : null}
+                {v.scanMoneyLocked ? <p id="scanMoneyLockNote" className="lookup-status lookup-status-warn" role="note">{ZTO_MONEY_LOCK_TEXT}</p> : null}
                 <div className="modal-btns" style={{ marginTop: "6px" }}>
                     <div className="modal-btns-row">
                         <button

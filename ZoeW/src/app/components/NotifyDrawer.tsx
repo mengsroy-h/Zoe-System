@@ -9,6 +9,7 @@ import { isNativeApp } from '../../platform/native';
 import { onAct } from '../actions';
 import { useStoreFields } from '../hooks/useStore';
 import { DrawerGroup } from './DrawerGroup';
+import { SellerTelegramLink } from './shell/SellerTelegramLink';
 
 const KIND_ICON: Record<string, string> = { update: '🆕', maintenance: '🛠️', notice: '📢' };
 
@@ -52,6 +53,7 @@ function ShopExpirySection({ notice }: { notice: ShopExpiryNotice | null }) {
                 <strong>{notice.title}</strong>
                 {notice.isNew ? <span className="notify-new-tag">ថ្មី</span> : null}
                 <div>{notice.detail}</div>
+                <div>💬 Telegram ៖ <SellerTelegramLink /></div>
             </div>
         </section>
     );
@@ -106,7 +108,7 @@ function expiryRow(row: NotifyExpiryRow) {
         <>
             <span className="notify-expiry-phone">{row.phone || '—'}</span>
             <span className="notify-expiry-meta">
-                {row.count} កញ្ចប់{row.locker ? ' · ' + row.locker : ''}
+                {row.count} កញ្ចប់{row.locker ? ' · ' + row.locker : ''}{row.flag ? ' · ' + row.flag : ''}
             </span>
             <span className={row.hoursLeft <= 0 ? 'notify-expiry-left is-due' : 'notify-expiry-left'}>{hoursText(row.hoursLeft)}</span>
         </>
@@ -181,7 +183,7 @@ function RemovedSection({ view }: { view: NotifyRemovedView | null }) {
                 <>
                     <div className="notify-summary is-warn" id="notifyRemovedSummary">
                         <strong>{view.packages}</strong> កញ្ចប់ · <strong>{view.customers}</strong> អតិថិជន
-                        {' '}ត្រឡប់ (លើស ៧ ថ្ងៃ ឬ ZTO ស្កេនត្រឡប់) ➜ ប្រព័ន្ធដកចេញ (ដកលុយ) ➜ បើមិនទាន់ ៖ {NOTIFY_RETURN_STEP_TEXT} ផ្ញើទៅសាខាកណ្តាល · មើលគោលការណ៍ស្តារក្នុង 🗑️ ធុងសំរាម
+                        {' '}ត្រឡប់ (ចិនលើស ១០ ថ្ងៃ · វៀតណាម ឬមិនស្គាល់ប្រភពលើស ៧ ថ្ងៃ ឬ ZTO ស្កេនត្រឡប់) ➜ ប្រព័ន្ធដកចេញ (ដកលុយ) ➜ បើមិនទាន់ ៖ {NOTIFY_RETURN_STEP_TEXT} ផ្ញើទៅសាខាកណ្តាល · មើលគោលការណ៍ស្តារក្នុង 🗑️ ធុងសំរាម
                     </div>
                     <NotifyPagedList id="notifyRemovedList" rows={view.rows} renderRow={removedRow} />
                 </>

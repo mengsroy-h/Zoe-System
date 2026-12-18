@@ -13,6 +13,7 @@ const require = createRequire(import.meta.url);
 const { createPgHarness } = require(ROOT + '/tools/audit-tools/supabase-pg.js');
 const { reviewedAuditRelations, projectAuditEngine, projectReviewedBusinessAudit, definesRulesFunction } = require(ROOT + '/tools/audit-tools/reviewed-business-audit-schema.cjs');
 const { reviewedAttestationRelations, projectAttestationEngine, projectReviewedAttestation } = require(ROOT + '/tools/audit-tools/reviewed-restore-attestation-schema.cjs');
+const { projectStartSeqEngine } = require(ROOT + '/tools/audit-tools/reviewed-write-start-seq.cjs');
 const PG = createPgHarness({ depsDirs: [ROOT + '/supabase/node_modules'], shimDir: ROOT + '/tools/audit-tools/supabase-shim', wantMajor: 17 });
 const URL = 'https://abcdefghijklmnopqrst.supabase.co';
 const evidence: any[] = [];
@@ -771,7 +772,11 @@ it('C04 reviewed audit schema allowance rejects ACL, RLS, column, index, sequenc
     ]) expect(() => projectReviewedBusinessAudit(changed, 'force_rls')).toThrow('Reviewed audit table/index/sequence shape or ACL changed');
     const engine = (await admin.query("select pg_get_functiondef('private.zoe_apply_engine_v1(uuid,text,jsonb,boolean,boolean,jsonb)'::regprocedure) as definition")).rows[0].definition;
     expect(auditEngineBefore).not.toBeNull();
-    expect(projectAuditEngine(projectAttestationEngine(engine))).toBe(auditEngineBefore);
+    expect(projectAuditEngine(projectAttestationEngine(projectStartSeqEngine(engine)))).toBe(auditEngineBefore);
+    const reply = "'seq', next_seq, 'startSeq', head, 'now', now_ms, ";
+    for (const changed of [engine.replace(reply, "'seq', next_seq, 'now', now_ms, "), engine.replace(reply, reply + "'startSeq', head, "), engine.replace(reply, "'seq', next_seq, 'startSeq', next_seq - 1, 'now', now_ms, ")])
+        expect(() => projectStartSeqEngine(changed)).toThrow('Reviewed start-seq engine reply changed');
+    expect(projectAuditEngine(projectAttestationEngine(projectStartSeqEngine(engine.replace("next_seq := head + 1;", "next_seq := head + 2;"))))).not.toBe(auditEngineBefore);
     expect(() => projectAuditEngine(engine.replace("    perform set_config('zoe.audit_context', coalesce(prior_audit_context, ''), true);\n", ''))).toThrow('Reviewed audit engine context changed');
     expect(projectAuditEngine(engine.replace("'quota_exceeded'", "'mutated_quota_check'"))).not.toBe(auditEngineBefore);
     expect(definesRulesFunction('select private.zoe_rules();')).toBe(false);
@@ -805,7 +810,7 @@ it('C04 reviewed restore authority rejects ACL, RLS, column, index, namespace an
     const fragment = "        ctx := private.zoe_restore_rules_cache_v1(ctx) || jsonb_build_object('now',private.zoe_now_ms());\n";
     for (const changed of [engine.replace(fragment, ''), engine.replace(fragment, fragment + fragment), engine.replace('private.zoe_now_ms());\n        foreach loc', '0);\n        foreach loc')])
         expect(() => projectAttestationEngine(changed)).toThrow('Reviewed attestation engine cache changed');
-    expect(projectAuditEngine(projectAttestationEngine(engine.replace("'quota_exceeded'", "'mutated_quota_check'")))).not.toBe(auditEngineBefore);
+    expect(projectAuditEngine(projectAttestationEngine(projectStartSeqEngine(engine.replace("'quota_exceeded'", "'mutated_quota_check'"))))).not.toBe(auditEngineBefore);
 });
 
 it('C04 minimum៖ CAS conflicts គ្មាន metadata ថ្មី ហើយ no-op ប្រើ receipt/quota ដើមតែប៉ុណ្ណោះ', async () => {

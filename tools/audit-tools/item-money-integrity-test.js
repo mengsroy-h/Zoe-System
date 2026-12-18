@@ -83,7 +83,7 @@ const WRITE_ALLOW = {
     addOrUpdateEntry: 'តែ `count` (ចំនួន barcode) — លុយឆ្លងកាត់ helper',
     claimAndCleanupItem: 'តែ `count` — លុយឆ្លងកាត់ helper',
     dropOptimisticBarcode: 'តែ `count` — លុយឆ្លងកាត់ helper',
-    executeRestoreItem: 'តែ `count` — លុយឆ្លងកាត់ helper',
+    restoreMergeInto: 'តែ `count` (ស្តារបញ្ចូលក្នុងជួរមានស្រាប់) — លុយឆ្លងកាត់ helper',
     restoreClaimedItemToScanHistory: 'តែ `count` — លុយឆ្លងកាត់ helper',
     runScanQueueLookup: 'ជួរ «📥» ៖ កំណត់ត្រាក្នុងឧបករណ៍ (zoew_scan_queue_v1) កត់ COD/DOD ពីចម្លើយ Lookup មុនការរក្សាទុក v2 ផ្ទៀង — មិនមែន item'
 };

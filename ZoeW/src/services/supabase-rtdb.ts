@@ -1598,7 +1598,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         if (advanceCursor && complete && !res.replayed && ready && !syncing && !pullStage
             && cursor > 0 && serverTenant !== null && tenantTopic === 'zoe:' + serverTenant
             && typeof res.seq === 'number' && Number.isSafeInteger(res.seq)
-            && (res.seq === cursor + 1 || Number.isSafeInteger(res.startSeq) && res.startSeq === cursor && res.seq > cursor)) {
+            && Number.isSafeInteger(res.startSeq) && res.startSeq === cursor && res.seq > cursor) {
             cursor = res.seq;
             scheduleCacheSave();
         }

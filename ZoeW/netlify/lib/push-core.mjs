@@ -22,7 +22,7 @@ export const PUSH_SHOP_PAY_TEXT = 'សូមទាក់ទងអ្នកលក
 export const PUSH_DAY_MS = 24 * 60 * 60 * 1000;
 export const PUSH_SCHEDULE_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 export const PUSH_SCHEDULE_MAX_TIMES = 2000;
-export const PUSH_SCHEDULE_HORIZON_MS = 9 * 24 * 60 * 60 * 1000;
+export const PUSH_SCHEDULE_HORIZON_MS = 12 * 24 * 60 * 60 * 1000;
 export const PUSH_SUBS_PER_KEY_MAX = 10;
 export const PUSH_SUBS_TOTAL_MAX = 5000;
 export const PUSH_SUBS_TOTAL_CEILING = 100000;
@@ -806,7 +806,7 @@ export function createPushService(deps) {
         return {
             kind: 'expiry',
             title: '📦 ' + count + ' កញ្ចប់ជិតដល់ពេលត្រឡប់ទៅសាខាកណ្តាលវិញ',
-            body: 'សូមធ្វើការស្កេនត្រឡប់ក្នុង ២៤ ម៉ោង ៖ យកចេញពីទូ ហើយស្កេន «ត្រឡប់» ក្នុង ZTO · គោលការណ៍ក្រុមហ៊ុន ៖ កញ្ចប់លើស ៧ ថ្ងៃ ត្រឡប់ទៅសាខាកណ្តាល · តាមទិន្នន័យម៉ោង ' + when.clock + ' ' + when.short,
+            body: 'សូមធ្វើការស្កេនត្រឡប់ក្នុង ២៤ ម៉ោង ៖ យកចេញពីទូ ហើយស្កេន «ត្រឡប់» ក្នុង ZTO · គោលការណ៍ក្រុមហ៊ុន ៖ ចិន ១០ ថ្ងៃ · វៀតណាម ៧ ថ្ងៃ · ក្នុងស្រុកមិនកំណត់ · មិនស្គាល់ប្រភព ៧ ថ្ងៃ ហួសពេលត្រឡប់ទៅសាខាកណ្តាល · តាមទិន្នន័យម៉ោង ' + when.clock + ' ' + when.short,
             tag: 'expiry',
             url: PUSH_OPEN_URL,
             urgency: 'normal'

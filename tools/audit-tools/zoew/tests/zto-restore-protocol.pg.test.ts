@@ -7,6 +7,7 @@ import Module, { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(__dirname, '../../../..');
 const { createPgHarness } = require(ROOT + '/tools/audit-tools/supabase-pg.js');
+const { projectStartSeqEngine } = require(ROOT + '/tools/audit-tools/reviewed-write-start-seq.cjs');
 const PG = createPgHarness({ depsDirs: [ROOT + '/supabase/node_modules'], shimDir: ROOT + '/tools/audit-tools/supabase-shim', wantMajor: 17 });
 const secret = randomBytes(32);
 let c: any, tenant: string, actor: any, other: any, serial = 0, exportDdlBefore: string;
@@ -232,8 +233,9 @@ it('preserves the existing engine/evaluator/snapshot bodies and metadata outside
     };
     for (const row of (await definitions()).rows) {
         const old = baseline.get(row.proname); expect(old).toBeDefined();
-        expect(row.prosrc.split(additions[row.proname])).toHaveLength(2);
-        expect(hash(row.prosrc.replace(additions[row.proname], ''))).toBe(hash(old.prosrc));
+        const source = row.proname === 'zoe_apply_engine_v1' ? projectStartSeqEngine(row.prosrc) : row.prosrc;
+        expect(source.split(additions[row.proname])).toHaveLength(2);
+        expect(hash(source.replace(additions[row.proname], ''))).toBe(hash(old.prosrc));
         const metadata = ({ prosrc: _source, ...rest }: any) => rest;
         expect(metadata(row)).toEqual(metadata(old));
     }

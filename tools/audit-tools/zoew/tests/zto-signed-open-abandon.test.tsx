@@ -46,7 +46,7 @@ let tx: string[] = [];
 
 function openItem(id: string, code: string, ageMs: number, extra: Record<string, unknown> = {}) {
     return { id, phone: '0960007345', scanDate: getZoneDateKey(NOW - ageMs, 0), isClosed: false, createdAt: NOW - ageMs,
-        cod: 5, dod: 0, count: 1, barcode: code, barcodes: [{ code, isClosed: false, cod: 5, dod: 0, ...extra }] };
+        cod: 5, dod: 0, count: 1, barcode: code, barcodes: [{ code, isClosed: false, cod: 5, dod: 0, ...extra }], origins: { [code]: 'Shopee SHPE' } };
 }
 
 function signedPage(codes: string[]) {
@@ -196,7 +196,8 @@ describe('8-day rule vs a ZTO-signed barcode that is still open', () => {
         return out;
     };
     const signedAndPlain = (id: string) => ({ ...openItem(id, 'ZTG7000001', 8 * DAY), count: 2, cod: 10,
-        barcodes: [{ code: 'ZTG7000001', isClosed: false, cod: 5, dod: 0 }, { code: 'ZTG7000002', isClosed: false, cod: 5, dod: 0 }] });
+        barcodes: [{ code: 'ZTG7000001', isClosed: false, cod: 5, dod: 0 }, { code: 'ZTG7000002', isClosed: false, cod: 5, dod: 0 }],
+        origins: { ZTG7000001: 'Shopee SHPE', ZTG7000002: 'Shopee SHPE' } });
 
     it('a signed-open barcode holds only itself: its unsigned ripe sibling leaves at once (partial claim)', async () => {
         dataState.scanHistory = [signedAndPlain('pair1')];

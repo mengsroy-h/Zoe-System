@@ -9,6 +9,8 @@ import { APP_VERSION } from '../core/version';
 import { elapsedSince } from '../core/elapsed';
 import { barcodeAbandonIsRipe, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, parseTimestampFromId } from '../domain/barcode';
 import { checkApkRelease } from './apk-update';
+import { barcodeHoldMs, barcodeOrigin } from './origin-probe';
+import { originCountry } from '../domain/origin-hold';
 import { LICENSE_APP_CODE } from './license';
 import { markShopExpirySeen, refreshShopExpiryView } from './shop-expiry';
 import { trashDisplayReasonOf, trashReasonOf } from './trash';
@@ -22,6 +24,7 @@ export interface NotifyExpiryRow {
     locker: string;
     count: number;
     hoursLeft: number;
+    flag: string;
 }
 
 export interface NotifyView {
@@ -81,7 +84,7 @@ export const NOTIFY_SELLER_KINDS = ['notice', 'maintenance'];
 export const NOTIFY_SELLER_CACHE_KEY = 'zoew_notify_seller_v1';
 export const NOTIFY_SELLER_ID_PREFIX = 'kg:';
 export const NOTIFY_SELLER_TITLE_MAX = 120;
-export const NOTIFY_RETURN_POLICY_TEXT = 'គោលការណ៍ក្រុមហ៊ុន ៖ កញ្ចប់លើស ៧ ថ្ងៃ ត្រឡប់ទៅសាខាកណ្តាល';
+export const NOTIFY_RETURN_POLICY_TEXT = 'គោលការណ៍ក្រុមហ៊ុន ៖ ចិន ១០ ថ្ងៃ · វៀតណាម ៧ ថ្ងៃ · ក្នុងស្រុកមិនកំណត់ · មិនស្គាល់ប្រភព ៧ ថ្ងៃ ហួសពេលត្រឡប់ទៅសាខាកណ្តាល';
 export const NOTIFY_RETURN_STEP_TEXT = 'យកចេញពីទូ ហើយស្កេន «ត្រឡប់» ក្នុង ZTO';
 export const NOTIFY_RETURN_DUE_TEXT = '↩️ ស្កេនត្រឡប់';
 export const NOTIFY_RETURN_SOON_TEXT = 'ជិតដល់ពេលត្រឡប់ទៅសាខាកណ្តាលវិញ សូមធ្វើការស្កេនត្រឡប់';
@@ -93,31 +96,31 @@ export const NOTIFY_EMPTY_REMOVED_TEXT = 'គ្មានកញ្ចប់ត�
 export const NOTIFY_GROUP_EXPIRY = 'notifyGroupExpiry';
 export const NOTIFY_GROUP_REMOVED = 'notifyGroupRemoved';
 
-export function hoursUntilAbandon(barcode, parentAt, now) {
+export function hoursUntilAbandon(barcode, parentAt, now, holdMs?) {
     if (!barcode || barcode.isClosed || barcodeZtoSigned(barcode)) return -1;
-    if (barcodeAbandonIsRipe(barcode, parentAt, now)) return 0;
+    if (barcodeAbandonIsRipe(barcode, parentAt, now, holdMs)) return 0;
     for (let h = 1; h <= NOTIFY_EXPIRY_HOURS_MAX; h++) {
-        if (barcodeAbandonIsRipe(barcode, parentAt, now + h * NOTIFY_HOUR_MS)) return h;
+        if (barcodeAbandonIsRipe(barcode, parentAt, now + h * NOTIFY_HOUR_MS, holdMs)) return h;
     }
     return -1;
 }
 
-export const NOTIFY_SCHEDULE_HORIZON_MS = 8 * 24 * NOTIFY_HOUR_MS;
+export const NOTIFY_SCHEDULE_HORIZON_MS = 11 * 24 * NOTIFY_HOUR_MS;
 export const NOTIFY_SCHEDULE_STEP_MS = 1;
 export const NOTIFY_SCHEDULE_MAX = 2000;
 
 export const NOTIFY_SCHEDULE_SEARCH_MAX = 64;
 
-export function abandonAtOf(barcode, parentAt, now, horizonMs) {
+export function abandonAtOf(barcode, parentAt, now, horizonMs, holdMs?) {
     if (!barcode || barcode.isClosed || barcodeZtoSigned(barcode)) return -1;
     if (!isFinite(now) || !isFinite(horizonMs) || horizonMs <= 0) return -1;
-    if (barcodeAbandonIsRipe(barcode, parentAt, now)) return -1;
+    if (barcodeAbandonIsRipe(barcode, parentAt, now, holdMs)) return -1;
     let hi = now + horizonMs;
-    if (!barcodeAbandonIsRipe(barcode, parentAt, hi)) return -1;
+    if (!barcodeAbandonIsRipe(barcode, parentAt, hi, holdMs)) return -1;
     let lo = now;
     for (let step = 0; step < NOTIFY_SCHEDULE_SEARCH_MAX && hi - lo > NOTIFY_SCHEDULE_STEP_MS; step++) {
         const mid = Math.floor((lo + hi) / 2);
-        if (barcodeAbandonIsRipe(barcode, parentAt, mid)) hi = mid;
+        if (barcodeAbandonIsRipe(barcode, parentAt, mid, holdMs)) hi = mid;
         else lo = mid;
     }
     return hi;
@@ -165,7 +168,7 @@ export function expiryScheduleTimes(history, now): number[] {
         for (let j = 0; j < barcodes.length; j++) {
             const b = barcodes[j];
             if (!b || typeof b !== 'object') continue;
-            const at = abandonAtOf(b, parentAt, now, NOTIFY_SCHEDULE_HORIZON_MS);
+            const at = abandonAtOf(b, parentAt, now, NOTIFY_SCHEDULE_HORIZON_MS, barcodeHoldMs(item, b));
             if (at > 0) keepEarliestExpiry(times, at);
         }
     });
@@ -180,13 +183,18 @@ export function nearExpiryView(history, now, stale): NotifyView {
         let count = 0;
         let soonest = Infinity;
         let locker = '';
+        let flag = '';
         for (let j = 0; j < barcodes.length; j++) {
             const b = barcodes[j];
             if (!b || typeof b !== 'object') continue;
-            const h = hoursUntilAbandon(b, parentAt, now);
+            const h = hoursUntilAbandon(b, parentAt, now, barcodeHoldMs(item, b));
             if (h < 0) continue;
             count++;
-            if (h < soonest) soonest = h;
+            if (h < soonest) {
+                soonest = h;
+                const country = originCountry(barcodeOrigin(item, b.code));
+                flag = country ? country.flag : '';
+            }
             if (!locker && b.locker && b.locker !== 'N/A') locker = String(b.locker);
         }
         if (!count) return;
@@ -198,7 +206,8 @@ export function nearExpiryView(history, now, stale): NotifyView {
             phone: phone,
             locker: locker || (item.locker && item.locker !== 'N/A' ? String(item.locker) : ''),
             count: count,
-            hoursLeft: soonest
+            hoursLeft: soonest,
+            flag: flag
         });
     });
     rows.sort((a, b) => a.hoursLeft - b.hoursLeft || b.count - a.count);
@@ -458,8 +467,8 @@ export function unseenFeedCount(items, seen) {
 export function notifyBadgeCount(view, items, seen, removed?, shopNotice?) {
     const expiring = view && view.measurable ? Number(view.packages) || 0 : 0;
     const removedNew = removed && removed.measurable ? Number(removed.unseen) || 0 : 0;
-    const shopNew = shopNotice && shopNotice.isNew ? 1 : 0;
-    return expiring + removedNew + shopNew + unseenFeedCount(items, seen);
+    const shopDue = shopNotice ? 1 : 0;
+    return expiring + removedNew + shopDue + unseenFeedCount(items, seen);
 }
 
 export function markNotifyFeedSeen() {

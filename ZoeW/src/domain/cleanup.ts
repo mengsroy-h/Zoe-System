@@ -20,6 +20,7 @@ import { flushPendingRegistryReleases } from './registry';
 import { releaseStaleClearHistoryClaim } from '../features/clear-history';
 import { activeRestoreClaims, cloneRestoreItem, isActiveRestoreClaim, readRestoreServerNode, releaseStaleRestoreClaimForPurge, restoreAwaitsCancellation, restorePendingCode, resumeBlockedRestoreCancellations } from '../features/restore';
 import { ABANDON_AGE_MS, RETURNED_TRASH_RETENTION_MS, TRASH_RETENTION_MS, TRASH_WRITE_SLOW_NOTICE_MS, TWO_HOURS_MS } from '../features/session';
+import { barcodeHoldMs, originProbeAvailable, originProbeHolds } from '../features/origin-probe';
 import { ZTO_STATUS_TTL_MS, loadZtoPickupStatusOnce, ztoAbandonCleanupIsHeld, ztoAutoCloseEnabled, getZtoPickupVerdict, ztoVerdictCandidate } from '../features/zto-status';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { runEvidenceRetentionSweep } from '../services/evidence-retention';
@@ -124,6 +125,7 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
     const batchReady = batchPickups && !pickupCleanupBatch.inFlight && serverPickupCleanupReady();
     const dispatchPickups = () => (pickupBatch.length ? runServerPickupCleanup(pickupBatch)
         : batchPickups && pickupCleanupBatch.inFlight ? pickupCleanupBatch.running : undefined);
+    const probeReady = originProbeAvailable();
 
     for (const item of dataState.scanHistory) {
         if (rowOperationActive(item)) continue;
@@ -148,9 +150,13 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         const inFlight = cleanupInFlight.size;
         let itemTimestamp = item.createdAt || parseTimestampFromId(item.id) || currentTime;
 
-        const signedHold = abandonZtoSignedHolds(item, itemTimestamp, currentTime);
-        if (!item.isClosed && (currentTime - itemTimestamp > ABANDON_AGE_MS) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime) && !signedHold.has(b.code)) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime))) {
-            claimAndCleanupItem(item.id, 'abandon', signedHold.size ? { hold: Array.from(signedHold) } : undefined);
+        const originHold = originProbeHolds(item, itemTimestamp, currentTime, probeReady);
+        const aged = !item.isClosed && currentTime - itemTimestamp > ABANDON_AGE_MS;
+        const holdOf = aged ? memoBarcodeHold(item) : null;
+        const signedHold = aged ? abandonZtoSignedHolds(item, itemTimestamp, currentTime, holdOf) : null;
+        const held = signedHold && originHold.size ? new Set([...signedHold, ...originHold]) : signedHold || originHold;
+        if (aged && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !signedHold.has(b.code)) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime, holdOf)) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !held.has(b.code))) {
+            claimAndCleanupItem(item.id, 'abandon', held.size ? { hold: Array.from(held) } : undefined);
         } else if (item.barcodes.some(b => b && b.isClosed && barcodeCloseIsRipe(b, currentTime, mode))) {
             if (!batchPickups) claimAndCleanupItem(item.id, 'close');
             else if (batchReady) pickupBatch.push(item);
@@ -162,12 +168,26 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
     return dispatchPickups();
 }
 
-export function abandonZtoSignedHolds(item, itemTimestamp, currentTime) {
+function memoBarcodeHold(item) {
+    const seen = new Map();
+    return (b) => {
+        if (!b || b.isClosed) return ABANDON_AGE_MS;
+        let holdMs = seen.get(b);
+        if (holdMs === undefined) {
+            holdMs = barcodeHoldMs(item, b);
+            seen.set(b, holdMs);
+        }
+        return holdMs;
+    };
+}
+
+export function abandonZtoSignedHolds(item, itemTimestamp, currentTime, holdOf?) {
     const held = new Set();
     if (!item || item.isClosed || !Array.isArray(item.barcodes)) return held;
+    const holdFor = holdOf || memoBarcodeHold(item);
     loadZtoPickupStatusOnce();
     item.barcodes.forEach((b) => {
-        if (!b || !barcodeAbandonIsRipe(b, itemTimestamp, currentTime)) return;
+        if (!b || !barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdFor(b))) return;
         const verdict = getZtoPickupVerdict(b.code, ztoVerdictCandidate(item, b));
         if (verdict && verdict.closed === true && elapsedSince(verdict.at) <= ZTO_STATUS_TTL_MS
             && (Number(verdict.signedAt) || 0) >= barcodeSignBasis(b, item)) held.add(b.code);
@@ -1455,7 +1475,7 @@ export async function claimAndCleanupItem(id, reason, opts?) {
             if (currentItem.barcodes && Array.isArray(currentItem.barcodes) && currentItem.barcodes.length) {
                 const staleOpen = currentItem.barcodes.filter(b => (forced
                     ? !!b && !b.isClosed && forced.has(b.code) && (!forcedAt || barcodeReturnCounts(b, currentItem.createdAt, forcedAt.get(b.code)))
-                    : barcodeAbandonIsRipe(b, ts, ageNow) && !(held && held.has(b.code))) && claimable(b));
+                    : barcodeAbandonIsRipe(b, ts, ageNow, barcodeHoldMs(currentItem, b)) && !(held && held.has(b.code))) && claimable(b));
                 const staleSet = new Set(staleOpen);
                 const stillActive = currentItem.barcodes.filter(b => !staleSet.has(b));
                 if (staleOpen.length === 0) return currentItem;

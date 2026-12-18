@@ -1,5 +1,5 @@
 /**
- * ⛔ គោលការណ៍ក្រុមហ៊ុន (សំណើម្ចាស់គម្រោង) ៖ កញ្ចប់មិនទាន់យកលើស ៧ ថ្ងៃ ត្រូវត្រឡប់ទៅសាខាកណ្តាល ➜ «ការជូនដំណឹងត្រូវរាយការណ៍ថា
+ * ⛔ គោលការណ៍ក្រុមហ៊ុន (សំណើម្ចាស់គម្រោង · A746) ៖ កញ្ចប់មិនទាន់យកហួសពេលទុក (ចិន ១០ ថ្ងៃ · វៀតណាម ៧ ថ្ងៃ · ក្នុងស្រុកមិនកំណត់) ត្រូវត្រឡប់ទៅសាខាកណ្តាល ➜ «ការជូនដំណឹងត្រូវរាយការណ៍ថា
  *    កញ្ចប់ជិតដល់ពេលត្រឡប់ទៅសាខាកណ្តាលវិញ សូមធ្វើការស្កេនត្រឡប់» ៖ 🔔 «📦» (សេចក្តីសង្ខេប · ជួរដល់ពេល) · 🔔 «📤» · ការរំលឹក 📲 ម៉ោង ៨ ព្រឹក · សៀវភៅណែនាំ។
  * ⛔ «៧ ថ្ងៃ» នៃគោលការណ៍ = ព្រំដែនសម្អាតដដែល (`ABANDON_AGE_MS`) ➜ ពេល App ដកកញ្ចប់ចេញ = ពេលក្រុមហ៊ុនទាមទារឲ្យត្រឡប់ (មិនមែនលេខទីពីរ)។
  * ⛔ អត្ថបទតែមួយកន្លែង (`NOTIFY_RETURN_*` ក្នុង `notifications.ts`) ៖ Function push (server) មិន import ពី App បាន ➜ តេស្តនេះបង្ខំឲ្យដូចគ្នា។
@@ -11,6 +11,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { ABANDON_AGE_MS, RETURNED_TRASH_RETENTION_MS } from '../../../../ZoeW/src/features/session';
+import { CHINA_HOLD_MS } from '../../../../ZoeW/src/domain/origin-hold';
 import * as notifications from '../../../../ZoeW/src/features/notifications';
 import { openNotifyDrawer } from '../../../../ZoeW/src/features/notifications';
 import { closeSideDrawer } from '../../../../ZoeW/src/ui/page-nav';
@@ -68,11 +69,14 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe('គោលការណ៍ ៧ ថ្ងៃ ៖ ជិតដល់ពេលត្រឡប់ ➜ ស្កេនត្រឡប់ទៅសាខាកណ្តាល', () => {
+describe('គោលការណ៍ពេលទុកកញ្ចប់ ៖ ជិតដល់ពេលត្រឡប់ ➜ ស្កេនត្រឡប់ទៅសាខាកណ្តាល', () => {
     it('អត្ថបទគោលការណ៍ ៖ ៧ ថ្ងៃ = ABANDON_AGE_MS · សាខាកណ្តាល · ស្កេន «ត្រឡប់» ក្នុង ZTO', () => {
         expect(ABANDON_AGE_MS % DAY_MS).toBe(0);
         expect(typeof policyText()).toBe('string');
-        expect(policyText()).toContain('លើស ' + kh(ABANDON_AGE_MS / DAY_MS) + ' ថ្ងៃ');
+        expect(policyText()).toContain('ចិន ' + kh(CHINA_HOLD_MS / DAY_MS) + ' ថ្ងៃ');
+        expect(policyText()).toContain('វៀតណាម ' + kh(ABANDON_AGE_MS / DAY_MS) + ' ថ្ងៃ');
+        expect(policyText()).toContain('ក្នុងស្រុកមិនកំណត់');
+        expect(policyText()).toContain('មិនស្គាល់ប្រភព ' + kh(ABANDON_AGE_MS / DAY_MS) + ' ថ្ងៃ');
         expect(policyText()).toContain('សាខាកណ្តាល');
         expect(stepText()).toContain('ស្កេន «ត្រឡប់»');
         expect(stepText()).toContain('ZTO');
@@ -105,7 +109,7 @@ describe('គោលការណ៍ ៧ ថ្ងៃ ៖ ជិតដល់ពេ
         expect(summary).toContain(stepText());
         expect(summary).toContain('សាខាកណ្តាល');
         expect(summary).toContain('ដកលុយ');
-        expect(summary).toContain('ត្រឡប់ (លើស ៧ ថ្ងៃ ឬ ZTO ស្កេនត្រឡប់)');
+        expect(summary).toContain('ត្រឡប់ (ចិនលើស ' + kh(CHINA_HOLD_MS / DAY_MS) + ' ថ្ងៃ · វៀតណាម ឬមិនស្គាល់ប្រភពលើស ' + kh(ABANDON_AGE_MS / DAY_MS) + ' ថ្ងៃ ឬ ZTO ស្កេនត្រឡប់)');
         expect(document.getElementById('notifyRemovedSection')!.textContent).not.toContain('ផុតកំណត់');
         expect(document.querySelectorAll('#notifyRemovedList .notify-expiry-row')).toHaveLength(2);
     });
@@ -128,7 +132,13 @@ describe('គោលការណ៍ ៧ ថ្ងៃ ៖ ជិតដល់ពេ
 
     it('📖 សៀវភៅណែនាំ ៖ ជំហានតាមលំដាប់ (រង់ចាំ ➜ 🔔 ➜ ស្កេនត្រឡប់ ➜ ZoeW ដក ➜ 📤 · ធុងសំរាម) · លេខដេរីវេពីកូដ', () => {
         const html = readFileSync(path.join(__dirname, '../../../../ZoeW', 'public', 'guide.html'), 'utf8');
-        const head = html.indexOf('<h3>កញ្ចប់មិនទាន់យក ៖ គោលការណ៍ ' + kh(ABANDON_AGE_MS / DAY_MS) + ' ថ្ងៃ</h3>');
+        const head = html.indexOf('<h3>កញ្ចប់មិនទាន់យក ៖ គោលការណ៍ពេលទុកកញ្ចប់</h3>');
+        const intro = html.slice(head, html.indexOf('<ol>', head)).replace(/<[^>]+>/g, '');
+        expect(intro).toContain('ចិន (Taobao) ៖ ទុក ' + kh(CHINA_HOLD_MS / DAY_MS) + ' ថ្ងៃ');
+        expect(intro).toContain('វៀតណាម (Shopee) ៖ ទុក ' + kh(ABANDON_AGE_MS / DAY_MS) + ' ថ្ងៃ');
+        expect(intro).toContain('ក្នុងស្រុក');
+        expect(intro).toContain('មិនស្គាល់ប្រភព');
+        expect(intro).toContain('PP-05');
         expect(head).toBeGreaterThan(0);
         const olStart = html.indexOf('<ol>', head);
         const olEnd = html.indexOf('</ol>', olStart);
@@ -145,6 +155,7 @@ describe('គោលការណ៍ ៧ ថ្ងៃ ៖ ជិតដល់ពេ
         expect(items[2]).toContain('ស្កេន «ត្រឡប់»');
         expect(items[3]).toContain('«ត្រឡប់»');
         expect(items[3]).toContain('ថ្ងៃទី ' + kh(ABANDON_AGE_MS / DAY_MS + 1));
+        expect(items[3]).toContain('ថ្ងៃទី ' + kh(CHINA_HOLD_MS / DAY_MS + 1));
         expect(items.join(' '), 'ម្ចាស់គម្រោង ៖ «ដកមុខងារ ផុតកំណត់ចេញ»').not.toContain('ផុតកំណត់');
         expect(items[3]).toContain('ដកលុយ');
         expect(items[3]).toContain('បិទតាម ZTO ស្វ័យប្រវត្តិ');

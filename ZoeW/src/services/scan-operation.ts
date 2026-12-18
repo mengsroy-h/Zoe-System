@@ -17,7 +17,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { showToast } from '../ui/toast';
 import { createScanEvidenceJournal } from './scan-evidence';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, pendingScanIsLive, pendingScanScope, releasePendingScan, retainedPendingScans,
-    SCAN_EVIDENCE_LOCK_PREFIX, warnPendingScans, type PendingScanHandle } from './scan-pending';
+    SCAN_EVIDENCE_LOCK_PREFIX, warnPendingScans, withIdleScanEvidence, type PendingScanHandle } from './scan-pending';
 import { persistZtoImportVerdict } from '../features/zto-status';
 import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-proof';
 import { rowOperationActive } from './row-operation-lock';
@@ -585,7 +585,7 @@ export async function resumePendingScanOperations() {
             const attempt = { handle, promise: null as Promise<void> };
             recoveryAttempts.set(record.id, attempt);
             attempt.promise = (async () => {
-                try { await recoverScanRecord(handle, base); }
+                try { await withIdleScanEvidence(record.id, () => recoverScanRecord(handle, base)); }
                 finally {
                     if (recoveryAttempts.get(record.id) === attempt) recoveryAttempts.delete(record.id);
                 }
@@ -632,7 +632,7 @@ export async function resolveRetainedScanEvidence() {
                 completed = false;
                 const attempt = { handle, promise: null as Promise<void> };
                 recoveryAttempts.set(entry.id, attempt);
-                attempt.promise = recoverScanRecord(handle, base).finally(() => {
+                attempt.promise = withIdleScanEvidence(entry.id, () => recoverScanRecord(handle, base)).then(() => {}).finally(() => {
                     if (recoveryAttempts.get(entry.id) === attempt) recoveryAttempts.delete(entry.id);
                 });
                 try { await dbOp(attempt.promise); completed = true; }

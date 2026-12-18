@@ -54,7 +54,7 @@ let tx: string[] = [];
 
 function openItem(id: string, code: string, ageMs: number) {
     return { id, phone: '0960007345', scanDate: getZoneDateKey(NOW - ageMs, 0), isClosed: false, createdAt: NOW - ageMs,
-        cod: 1, dod: 0, count: 1, barcode: code, barcodes: [{ code, isClosed: false, cod: 1, dod: 0 }] };
+        cod: 1, dod: 0, count: 1, barcode: code, barcodes: [{ code, isClosed: false, cod: 1, dod: 0 }], origins: { [code]: 'Shopee SHPE' } };
 }
 
 function closedItem(id: string, code: string, closedAgoMs: number) {

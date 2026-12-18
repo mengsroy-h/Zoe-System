@@ -64,7 +64,7 @@ function cookieFixture(root, { project, firebasePort, supabaseUrl, supabaseKey }
                 const p = world.parcels.get(code);
                 assert.ok(!p || p.site === site, 'Palm lookup មិនត្រូវឃើញ barcode សាខាផ្សេង');
                 return Response.json({ status: true, statusCode: 'SYS000', result: p ? {
-                    billCode: code, consigneeMobile: p.phone || '0960007345', cod: '10', dod: '2', siteCode: p.site
+                    billCode: code, consigneeMobile: p.phone || '0960007345', cod: '10', dod: '2', siteCode: p.site, recSite: 'Shopee SHPE'
                 } : null });
             }
             if (pathname === '/zto/dispatch/v1/queryDispatchList') {

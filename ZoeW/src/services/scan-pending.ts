@@ -34,6 +34,14 @@ function holdScanEvidenceLock(handle: PendingScanHandle) {
     } catch (e) {}
 }
 
+export function withIdleScanEvidence<T>(id: string, run: () => Promise<T>): Promise<T | undefined> {
+    const locks = typeof navigator !== 'undefined' && navigator.locks;
+    if (!locks || typeof locks.request !== 'function') return run();
+    try {
+        return Promise.resolve(locks.request(SCAN_EVIDENCE_LOCK_PREFIX + id, { ifAvailable: true }, (lock) => (lock ? run() : undefined)));
+    } catch (e) { return Promise.resolve(undefined); }
+}
+
 export function preparePendingScan(barcode, cod, dod, stampMs = 0, mode = 'direct', version: 1 | 2 = 1, importProof?: ScanImportProof, pickupEpoch?: number, clock = captureClockOperation()): PendingScanHandle {
     const scope = pendingScanScope();
     if (!scope || !firebaseState.db || !firebaseState.fb) throw Object.assign(new Error('Scan evidence scope unavailable'), { code: 'scan_evidence_unavailable' });

@@ -12,7 +12,7 @@ import { generateUniqueId } from '../domain/barcode';
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseLateBarcodeClaim } from '../domain/registry';
 import { attemptAutoLookup } from './auto-lookup';
 import { originText, saveBarcodeOrigins } from './barcode-origin';
-import { currentScanSource, sheetLookupConnected, type DataSource } from './data-source';
+import { currentScanSource, sheetLookupConnected, ZTO_NOT_ANSWERED_TEXT, type DataSource } from './data-source';
 import { isPinFlowPending } from './config';
 import { getLookupApiConfig } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
@@ -40,6 +40,7 @@ export const SCAN_QUEUE_ROW_TIMEOUT_MS = 15000;
 export const SCAN_QUEUE_RETRY_STEPS_MS = [7000, 20000, 45000];
 
 export const SCAN_QUEUE_OFFLINE_RECHECK_MS = 3000;
+export const SCAN_QUEUE_BUSY_RETRY_MS = 1000;
 
 export const SCAN_QUEUE_MODE = 'queue-import';
 
@@ -307,13 +308,19 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
     const source = currentScanSource();
     queuedRow.state = 'looking';
     queuedRow.note = '🔎';
+    queuedRow.src = undefined;
     lookupsRunning++;
     let outcome: 'fill' | 'miss' | 'busy' | 'locked' | '' = '';
     let moneyIssue = '';
     const live = () => owner === runOwner && ownerIsLive(runOwner) && entries.indexOf(queuedRow) !== -1 && queuedRow.state === 'looking';
     const sink = {
         status(kind: string, text: string) { if (live()) queuedRow.note = text; },
-        miss(text: string) { if (!live()) return; outcome = 'miss'; queuedRow.note = text; },
+        miss(text: string) {
+            if (!live()) return;
+            outcome = 'miss';
+            queuedRow.note = text;
+            if (!/^(⚙️|🏢)/u.test(String(text || ''))) queuedRow.src = source;
+        },
         fill(phoneVal, codVal, dodVal, from: string) {
             if (!live()) return;
             outcome = 'fill';
@@ -348,7 +355,9 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
         } else if (outcome === 'miss') {
             queuedRow.state = 'missing';
         } else if (outcome === 'busy') {
-            queuedRow.state = 'wait';
+            queuedRow.state = 'retry';
+            queuedRow.retryMark = Date.now();
+            queuedRow.retryGap = SCAN_QUEUE_BUSY_RETRY_MS;
         } else if (outcome === 'locked') {
             queuedRow.state = 'locked';
             queuedRow.note = '🔒 សូមវាយ PIN ដើម្បីដោះសោ Lookup';
@@ -433,6 +442,10 @@ export function fillScanQueueRow(code) {
         entries = entries.filter((e) => e !== queuedRow);
         publishScanQueue();
         showToast(`⚠️ លេខ Barcode នេះ (${queuedRow.code}) មានក្នុងប្រព័ន្ធរួចហើយ!`);
+        return;
+    }
+    if (currentScanSource() === 'zto' && queuedRow.src !== 'zto') {
+        showToast(ZTO_NOT_ANSWERED_TEXT);
         return;
     }
     closeModal('scanQueueModal');

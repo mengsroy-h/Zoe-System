@@ -9,6 +9,8 @@ export const ZTO_BARCODE_LOCK_TEXT = '🔒 កញ្ចប់នេះបញ្�
 
 export const UNKNOWN_SOURCE_LOCK_TEXT = '🔒 កញ្ចប់នេះបញ្ចូលមុនពេល App កត់ប្រភពទិន្នន័យ — ដើម្បីការពារទិន្នន័យ ZTO មិនអាចកែ COD · DOD បានទេ (កែបានតែលេខទូរស័ព្ទ)';
 
+export const ZTO_NOT_ANSWERED_TEXT = '🔒 ZTO មិនទាន់ឆ្លើយ COD · DOD នៃកញ្ចប់នេះ — ពេលភ្ជាប់ ZTO មិនអាចវាយ COD · DOD ដោយដៃបានទេ ៖ សូមចុច 🔄 ដើម្បីរកពី ZTO ម្តងទៀត (ឬកែការកំណត់ដែលជួរបង្ហាញ)';
+
 export const SHEET_ONLY_EDIT_TEXT = '🔒 កែ COD · DOD · ចំនួនកញ្ចប់ បានតែពេលភ្ជាប់ Sheet Lookup ប៉ុណ្ណោះ';
 
 export function ztoLookupConnected(cfg = getLookupApiConfig()) {

@@ -64,6 +64,7 @@ import { autoLookupFailureAt, autoLookupInFlight, lookupAnswersHeldWhileSaving, 
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
+import { resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
 function deferred<T>() {
@@ -84,15 +85,18 @@ async function flush(n = 40) {
 const REJECT_TEXT = 'ត្រូវបានបញ្ចូលរួចហើយ';
 const FILL_TOAST = '✅ បានទាញយកទិន្នន័យអតិថិជនស្វ័យប្រវត្តិ!';
 const AUTO_SAVE_TOAST = '⏳ បានរកឃើញអតិថិជន — កំពុងរក្សាទុកស្វ័យប្រវត្តិ...';
-const isMoneyWarning = (t: string) => t.includes('ZTO') && t.includes('«កែតម្លៃកញ្ចប់»');
+const isMoneyWarning = (t: string) => t.includes('Lookup បង្ហាញ COD') && t.includes('«កែតម្លៃកញ្ចប់»');
 
 let fetchGate: any;
 let seq = 0;
 
-function useConfig(autoSubmit: boolean) {
+const ZTO_LOOKUP_URL = 'https://shop.example/.netlify/functions/zto-order-detail?barcode={barcode}';
+const API_LOOKUP_URL = 'https://shop.example/api/lookup?barcode={barcode}';
+
+function useConfig(autoSubmit: boolean, url = API_LOOKUP_URL) {
     appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({
         enabled: true, autoSubmit, fastMode: false,
-        url: 'https://shop.example/.netlify/functions/zto-order-detail?barcode={barcode}',
+        url,
         phoneField: 'phone', codField: 'cod', dodField: 'dod'
     }));
 }
@@ -139,7 +143,27 @@ afterEach(() => {
     viewState.phoneModalBusy = false;
 });
 
-describe('legacy v1 handle៖ ចម្លើយ ZTO មកដល់ពេល dialog លេខទូរស័ព្ទកំពុងរក្សាទុក', () => {
+describe('legacy v1 handle៖ ចម្លើយ Lookup មកដល់ពេល dialog លេខទូរស័ព្ទកំពុងរក្សាទុក', () => {
+    it('🔒 ភ្ជាប់ ZTO ៖ ចុច រំលង ឬ យល់ព្រម មុន ZTO ឆ្លើយ ➜ មិន claim · មិនរក្សាទុក COD $0 ជាប់សោ · Barcode ចូលជួរ «📥»', async () => {
+        useConfig(true, ZTO_LOOKUP_URL);
+        for (const skip of [true, false]) {
+            const bc = 'ZTRF' + String(100000 + (++seq));
+            triggerScanAction(bc, batchRun);
+            expect(scanState.pendingBarcode).toBe(bc);
+            if (!skip) setFieldValue('modalPhoneInput', '098765432');
+            await confirmPhone(skip);
+            await flush();
+            expect(h.claims, 'មិន claim registry មុន ZTO ឆ្លើយ').toEqual([]);
+            expect(h.saves).toEqual([]);
+            expect(uiState.isModalOpen).toBe(false);
+            expect(scanQueueState.rows.map((r) => r.code), 'Barcode ចូលជួររកពី ZTO ម្តងទៀត').toContain(bc);
+            expect(h.toasts.some((t) => t.includes('ZTO មិនទាន់ឆ្លើយ'))).toBe(true);
+            resetScanQueue();
+            autoLookupInFlight.clear();
+            h.toasts.length = 0;
+        }
+    });
+
     it('autoSubmit ៖ ចុច រំលង ហើយចម្លើយមកយឺត ➜ claim តែម្ដង · គ្មានសារបដិសេធ · គ្មាន ✅ · ព្រមានលុយ ZTO ម្ដង', async () => {
         useConfig(true);
         const bc = 'ZTK6' + String(100000 + (++seq));
@@ -531,7 +555,7 @@ function useAtomicV2Backend() {
     return store;
 }
 
-describe('v2 public confirm៖ ចម្លើយ ZTO យឺត និង atomic save ពិត', () => {
+describe('v2 public confirm៖ ចម្លើយ Lookup យឺត និង atomic save ពិត', () => {
     for (const committed of [true, false]) it('late answer៖ atomic committed=' + committed + ' ➜ ព្រមានតែពេលរក្សាទុកបានភស្តុតាង', async () => {
         const store = useAtomicV2Backend();
         h.ledgerOk = committed;

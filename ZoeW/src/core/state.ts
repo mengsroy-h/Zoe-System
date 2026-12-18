@@ -216,6 +216,7 @@ export interface ScanState {
     pendingBarcode: string;
     pendingScanSession: { db: BackendDatabase; auth: number } | null;
     pendingScanSource: 'zto' | 'sheet' | '';
+    pendingZtoAnswered: boolean;
     phoneModalTyped: boolean;
     lastScannedCode: string;
     lastScanTime: number;
@@ -255,6 +256,7 @@ export const scanState = createStore<ScanState>('scanState', {
     pendingBarcode: "",
     pendingScanSession: null,
     pendingScanSource: '',
+    pendingZtoAnswered: false,
     phoneModalTyped: false,
     lastScannedCode: "",
     lastScanTime: 0,

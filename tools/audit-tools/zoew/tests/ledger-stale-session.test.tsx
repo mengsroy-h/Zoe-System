@@ -43,6 +43,7 @@ function switchSession() {
 }
 
 beforeEach(() => {
+    localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/TEST/exec?code={barcode}' }));
     vi.useFakeTimers();
     pending = [];
     uiState.toasts = [];

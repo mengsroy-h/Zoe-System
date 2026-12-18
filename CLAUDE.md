@@ -596,7 +596,8 @@ re-check, `abandonZtoSignedHolds`, 🔔 hours/flag and the push schedule ⛔ nev
 Lookup ➜ `originProbeHolds()` asks ZTO once the barcode is within `ORIGIN_PROBE_LEAD_MS` of the 7-day bound and holds a ripe
 barcode only while the answer is pending (`ORIGIN_PROBE_TRIES_MAX` tries that reached the server, `ORIGIN_PROBE_RETRY_MS` apart,
 one kept for after the bound; offline or a locked secret counts none; a refusal (`success:false` other than `ZTO_NOT_FOUND`)
-counts as a failed try, and a Palm 401 asks `noteZtoPalmSessionRejected` for a new session; one request per barcode in flight, then 7 days);
+counts as a failed try, so does a Palm answer with no origin (its track read can fail apart from the bill read), and a
+Palm 401 asks `noteZtoPalmSessionRejected` for a new session; one request per barcode in flight, then 7 days);
 an answer saves the origin through `saveBarcodeOrigins` (the locked single-scan path drops it, so the probe fills it). A phone
 without a ZTO Lookup waits `ORIGIN_SETTLE_MS` before removing a ripe unknown barcode: from its first ripe sight while a ZTO phone
 is sweeping (`ztoShopSweepHolds`), and unconditionally from first sight when it first appears ripe more than

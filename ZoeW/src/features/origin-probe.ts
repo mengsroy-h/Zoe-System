@@ -179,7 +179,9 @@ async function probeOrigin(code) {
         if (out && out.res && out.res.status === 401 && lookupApiIsPalm(cfg)) noteZtoPalmSessionRejected(cfg);
         if (!out || !out.res || !out.res.ok || !data || typeof data !== 'object' || data.error) return { answered: false, sent: true, from: '' };
         if (data.success === false && data.code !== 'ZTO_NOT_FOUND') return { answered: false, sent: true, from: '' };
-        return { answered: true, sent: true, from: originText(data.from) };
+        const from = originText(data.from);
+        if (!from && data.found === true && lookupApiIsPalm(cfg)) return { answered: false, sent: true, from: '' };
+        return { answered: true, sent: true, from };
     } catch (e) {
         return { answered: false, sent: true, from: '' };
     }

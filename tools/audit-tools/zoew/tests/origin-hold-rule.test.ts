@@ -17,6 +17,9 @@ import { ztoState } from '../../../../ZoeW/src/core/state';
 import { expiryScheduleTimes, nearExpiryView, NOTIFY_SCHEDULE_HORIZON_MS } from '../../../../ZoeW/src/features/notifications';
 import { PUSH_SCHEDULE_HORIZON_MS } from '../../../../ZoeW/netlify/lib/push-core.mjs';
 import { CHINA_HOLD_MS, ORIGIN_COUNTRIES, originHoldMs } from '../../../../ZoeW/src/domain/origin-hold';
+import { saveBarcodeOrigins } from '../../../../ZoeW/src/features/barcode-origin';
+import { ORIGIN_KNOWN_MAX, originProbeHolds } from '../../../../ZoeW/src/features/origin-probe';
+import { clearZtoPickupStatusStore, setZtoPickupVerdict } from '../../../../ZoeW/src/features/zto-status';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';
@@ -114,18 +117,18 @@ const CHINA = 'ZTO ឃ្លាំងក្វាងចូវអន្តរជ�
 const VIETNAM = 'Shopee SHPE';
 const DOMESTIC = 'ZTO ភ្នំពេញ PP-01';
 type Seed = { id: string; code: string; ageMs: number; from?: string };
+function seedItem(s: Seed, i: number) {
+    const createdAt = getServerNow() - s.ageMs;
+    const time = '08:00:00 (' + DAY + ')';
+    const barcode: any = { code: s.code, time, cod: 1, dod: 0, locker: 'A' + i, isClosed: false, isDeducted: false, isFromDeletion: false, createdAt };
+    const item: any = { id: s.id, phone: '01' + String(i).padStart(7, '0'), scanDate: DAY, time, createdAt, count: 1, cod: 1, dod: 0, price: 1, isClosed: false, isCalled: false, barcode: s.code, barcodes: [barcode] };
+    if (s.from) item.origins = { [s.code.toUpperCase()]: s.from };
+    return item;
+}
 function install(seeds: Seed[]) {
     lab.refScheme = 'firebase';
-    const now = getServerNow();
     const history: Record<string, any> = {};
-    seeds.forEach((s, i) => {
-        const createdAt = now - s.ageMs;
-        const time = '08:00:00 (' + DAY + ')';
-        const barcode: any = { code: s.code, time, cod: 1, dod: 0, locker: 'A' + i, isClosed: false, isDeducted: false, isFromDeletion: false, createdAt };
-        const item: any = { id: s.id, phone: '01' + String(i).padStart(7, '0'), scanDate: DAY, time, createdAt, count: 1, cod: 1, dod: 0, price: 1, isClosed: false, isCalled: false, barcode: s.code, barcodes: [barcode] };
-        if (s.from) item.origins = { [s.code.toUpperCase()]: s.from };
-        history[s.id] = item;
-    });
+    seeds.forEach((s, i) => { history[s.id] = seedItem(s, i); });
     lab.store = {
         [HISTORY]: clone(history),
         [TRASH]: {},
@@ -498,6 +501,78 @@ describe('A746 ៖ ការសួរ ZTO មិនខ្ជះខ្ជាយ',
         await drain();
         expect(probe.asked.filter((c) => c === 'UN0000000203')).toHaveLength(1);
         expect(serverIds(TRASH)).toEqual([]);
+    }, 30000);
+});
+
+describe('A746 ៖ ការត្រួតជុំ ២', () => {
+    afterEach(() => { vi.useRealTimers(); clearZtoPickupStatusStore(); });
+    const arrive = (s: Seed, i: number) => { setAt(HISTORY + '/' + s.id, seedItem(s, i)); syncViews(); };
+
+    it('ទូរស័ព្ទគ្មាន ZTO Lookup · ហាងមិនមមាញឹក · កញ្ចប់ចាស់ទើបមកដល់ពី 📥 ទូរស័ព្ទផ្សេង ប្រភពមកក្រោយ ➜ រង់ចាំ · ប្រភព «ក្នុងស្រុក» មកដល់ ➜ មិនដក', async () => {
+        install([{ id: 'id_new', code: 'VN0000000300', ageMs: HOUR, from: VIETNAM }]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        await sweep();
+        vi.setSystemTime(new Date(t0 + 5 * 60000));
+        arrive({ id: 'id_pp', code: 'PP0000000300', ageMs: 12 * DAY_MS }, 1);
+        await sweep();
+        expect(serverIds(TRASH), 'ប្រភពមិនទាន់មកដល់ ➜ រង់ចាំ').toEqual([]);
+        vi.setSystemTime(new Date(t0 + 8 * 60000));
+        setAt(HISTORY + '/id_pp/origins', { PP0000000300: DOMESTIC });
+        syncViews();
+        vi.setSystemTime(new Date(t0 + 40 * 60000));
+        await sweep();
+        expect(serverIds(HISTORY)).toEqual(['id_new', 'id_pp']);
+        expect(serverIds(TRASH)).toEqual([]);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD);
+    }, 30000);
+
+    it('ទូរស័ព្ទគ្មាន ZTO Lookup · កញ្ចប់ចាស់ទើបមកដល់ ប្រភពមិនដែលមក ➜ រង់ចាំ ១៥ នាទី រួចដក · លុយដកម្តង', async () => {
+        install([{ id: 'id_new', code: 'VN0000000301', ageMs: HOUR, from: VIETNAM }]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const t0 = Date.now();
+        await sweep();
+        vi.setSystemTime(new Date(t0 + 5 * 60000));
+        arrive({ id: 'id_un', code: 'UN0000000301', ageMs: 9 * DAY_MS }, 1);
+        await sweep();
+        expect(serverIds(TRASH)).toEqual([]);
+        vi.setSystemTime(new Date(t0 + 21 * 60000));
+        await sweep();
+        expect(serverIds(TRASH)).toEqual(['id_un']);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD - 1);
+    }, 30000);
+
+    it('ប្រភពស្គាល់ក្នុង memory តែការរក្សាទុកមិនបានសរសេរ (កញ្ចប់មិនទាន់មកដល់បញ្ជីក្នុងទូរស័ព្ទ) ➜ ការសម្អាតជុំក្រោយរក្សាប្រភពទុកក្នុងកញ្ចប់', async () => {
+        install([{ id: 'id_new', code: 'VN0000000302', ageMs: HOUR, from: VIETNAM }]);
+        setAt(HISTORY + '/id_cn', seedItem({ id: 'id_cn', code: 'CN0000000302', ageMs: 6 * DAY_MS + 12 * HOUR }, 1));
+        await saveBarcodeOrigins([{ code: 'CN0000000302', from: CHINA }]);
+        expect(getAt(HISTORY + '/id_cn/origins')).toBeNull();
+        syncViews();
+        await sweep();
+        expect(getAt(HISTORY + '/id_cn/origins/CN0000000302')).toBe(CHINA);
+    }, 30000);
+
+    it('កញ្ចប់ដែល ZTO ចុះហត្ថលេខា (ការរង់ចាំបិទ) មិនធ្វើអោយម៉ោងរង់ចាំបញ្ជី «ចុះហត្ថលេខា» ដើររហូត', async () => {
+        install([{ id: 'id_vn', code: 'VN0000000303', ageMs: ABANDON_AGE_MS + HOUR, from: VIETNAM }]);
+        localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, shop: FIREBASE_HOST, fastMode: true,
+            url: 'https://zoew.example/.netlify/functions/zto-order-detail?barcode={barcode}' }));
+        setZtoPickupVerdict('VN0000000303', true, getServerNow() - 60000);
+        await sweep();
+        expect(serverIds(TRASH)).toEqual([]);
+        expect((ztoState as any).ztoAbandonCheckedAt).toBe(0);
+    }, 30000);
+
+    it('ការចងចាំ «សួររួច» មានពិដាន ORIGIN_KNOWN_MAX (មិនធំឡើងរហូត)', async () => {
+        install([{ id: 'id_new', code: 'VN0000000304', ageMs: HOUR, from: VIETNAM }]);
+        setZto();
+        const now = getServerNow();
+        const createdAt = now - ABANDON_AGE_MS - HOUR;
+        const row = (codes: string[]) => ({ id: 'id_cap', isClosed: false, createdAt, barcodes: codes.map((code) => ({ code, isClosed: false, createdAt })) });
+        const codes = Array.from({ length: ORIGIN_KNOWN_MAX + 1 }, (_, i) => 'Q' + i);
+        originProbeHolds(row(codes), createdAt, now, true);
+        for (let i = 0; i < 100 && originProbeHolds(row([codes[ORIGIN_KNOWN_MAX]]), createdAt, now, true).size; i++) await flush(20);
+        expect(originProbeHolds(row([codes[ORIGIN_KNOWN_MAX]]), createdAt, now, true).size, 'ចុងក្រោយ ➜ សួររួច').toBe(0);
+        expect(originProbeHolds(row([codes[0]]), createdAt, now, true).size, 'ចាស់បំផុត ➜ ចេញពីការចងចាំ').toBe(1);
     }, 30000);
 });
 

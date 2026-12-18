@@ -10,6 +10,7 @@ import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerNow, getServerClockBounds } from '../core/clock';
 import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, ZTO_RESTORE_FINAL_TEXT } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
+import { canonicalBarcodeRegistryKey } from '../domain/barcode-key';
 import { barcodeEntriesOf, barcodeZtoSigned, generateUniqueId, itemHasRestoreMarkers, normalizeBarcodesOf } from '../domain/barcode';
 import { reconcileCollectedHistory } from '../domain/collected';
 import { getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker } from '../domain/pickup';
@@ -46,6 +47,38 @@ export function saveRestoreClaim(id, claim) {
     if (claim) claims[id] = { ...claim, scope: liveShopScope() };
     else delete claims[id];
     if (!safeStoreSet(appLocalStore, RESTORE_INTENTS_KEY, JSON.stringify(claims))) throw new Error('write_journal_unavailable');
+}
+
+export function restoreMergeInto(target, itemToRestore, restoredId, addedCodes, insertMissing = true) {
+    if (!target.barcodes || !Array.isArray(target.barcodes)) target.barcodes = [];
+    if (itemToRestore.barcodes && Array.isArray(itemToRestore.barcodes)) {
+        itemToRestore.barcodes.forEach(restoredBc => {
+            const existing = target.barcodes.find(b => b && b.code === restoredBc.code);
+            if (!existing) {
+                if (insertMissing) {
+                    target.barcodes.push({ ...restoredBc });
+                    copyRestoredOrigin(target, itemToRestore, restoredBc && restoredBc.code);
+                }
+            }
+            else if (target.restoreClaimId === restoredId && addedCodes?.includes(restoredBc.code) && !restoredBc.isClosed) existing.restoredAt = restoredBc.restoredAt;
+        });
+    }
+    target.count = target.barcodes.length;
+    recalcItemMoneyFromBarcodes(target);
+    return target;
+}
+
+function originsOf(item) {
+    return item && item.origins && typeof item.origins === 'object' && !Array.isArray(item.origins) ? item.origins : null;
+}
+
+function copyRestoredOrigin(target, source, code) {
+    const key = canonicalBarcodeRegistryKey(code);
+    const from = key && originsOf(source) ? originsOf(source)[key] : undefined;
+    if (typeof from !== 'string' || !from) return;
+    const origins = originsOf(target) || {};
+    if (origins[key]) return;
+    target.origins = { ...origins, [key]: from };
 }
 
 export function cloneRestoreItem(item) {
@@ -736,19 +769,7 @@ export async function executeRestoreItem() {
 
         const restoredLedgerKey = await restoreLedgerKeyFor(restoredTrash, restoredId, appliedRevenueDeltas);
         stopIfSwitched();
-        const applyRestoreMergeInto = (target, addedCodes, insertMissing = true) => {
-            if (!target.barcodes || !Array.isArray(target.barcodes)) target.barcodes = [];
-            if (itemToRestore.barcodes && Array.isArray(itemToRestore.barcodes)) {
-                itemToRestore.barcodes.forEach(restoredBc => {
-                    const existing = target.barcodes.find(b => b && b.code === restoredBc.code);
-                    if (!existing) { if (insertMissing) target.barcodes.push({ ...restoredBc }); }
-                    else if (target.restoreClaimId === restoredId && addedCodes?.includes(restoredBc.code) && !restoredBc.isClosed) existing.restoredAt = restoredBc.restoredAt;
-                });
-            }
-            target.count = target.barcodes.length;
-            recalcItemMoneyFromBarcodes(target);
-            return target;
-        };
+        const applyRestoreMergeInto = (target, addedCodes, insertMissing = true) => restoreMergeInto(target, itemToRestore, restoredId, addedCodes, insertMissing);
 
         let prepared = await applyClaimedRestoreToHistory(targetId, restoredId, token, itemToRestore, applyRestoreMergeInto, restoreIsCurrent, restoreClock);
         stopIfSwitched();

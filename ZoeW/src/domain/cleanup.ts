@@ -155,7 +155,7 @@ export function runAutomaticCleanupRules(sweepLimit?: number) {
         const holdOf = aged ? memoBarcodeHold(item) : null;
         const signedHold = aged ? abandonZtoSignedHolds(item, itemTimestamp, currentTime, holdOf) : null;
         const held = signedHold && originHold.size ? new Set([...signedHold, ...originHold]) : signedHold || originHold;
-        if (aged && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b))) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime, holdOf)) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !held.has(b.code))) {
+        if (aged && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !signedHold.has(b.code)) && !ztoAbandonCleanupIsHeld(itemAbandonRipeAt(item, itemTimestamp, currentTime, holdOf)) && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !held.has(b.code))) {
             claimAndCleanupItem(item.id, 'abandon', held.size ? { hold: Array.from(held) } : undefined);
         } else if (item.barcodes.some(b => b && b.isClosed && barcodeCloseIsRipe(b, currentTime, mode))) {
             if (!batchPickups) claimAndCleanupItem(item.id, 'close');

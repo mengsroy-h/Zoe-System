@@ -17,15 +17,21 @@ export const ORIGIN_PROBE_RETRY_MS = 10 * 60 * 1000;
 export const ORIGIN_PROBE_TRIES_MAX = 3;
 export const ORIGIN_KNOWN_MAX = 5000;
 export const ORIGIN_SETTLE_MS = 15 * 60 * 1000;
+export const ORIGIN_ARRIVAL_GRACE_MS = 2 * 60 * 1000;
+export const ORIGIN_RESAVE_MS = 60 * 1000;
 
 type ProbeTry = { n: number; at: number };
+type OriginSeen = { at: number; late: boolean; ripeSince: number };
 
 const originProbeState = {
     db: null as any,
     known: new Map<string, string>(),
     settled: new Set<string>(),
     tries: new Map<string, ProbeTry>(),
-    seen: new Map<string, number>(),
+    seen: new Map<string, OriginSeen>(),
+    resaved: new Map<string, number>(),
+    resave: [] as { code: string; from: string }[],
+    baseline: 0,
     queue: [] as { key: string; code: string }[],
     queued: new Set<string>(),
     running: false
@@ -37,8 +43,15 @@ export function resetOriginProbe() {
     originProbeState.settled.clear();
     originProbeState.tries.clear();
     originProbeState.seen.clear();
+    originProbeState.resaved.clear();
+    originProbeState.resave = [];
+    originProbeState.baseline = Date.now();
     originProbeState.queue = [];
     originProbeState.queued.clear();
+}
+
+function trimOldest(collection) {
+    while (collection.size > ORIGIN_KNOWN_MAX) collection.delete(collection.keys().next().value);
 }
 
 function originProbeScoped() {
@@ -56,7 +69,7 @@ export function noteKnownOrigins(entries) {
         state.known.delete(key);
         state.known.set(key, text);
     }
-    while (state.known.size > ORIGIN_KNOWN_MAX) state.known.delete(state.known.keys().next().value);
+    trimOldest(state.known);
 }
 
 export function barcodeOrigin(item, code) {
@@ -83,12 +96,18 @@ export function originProbeHolds(item, parentCreatedAt, now, available) {
         const b = item.barcodes[i];
         if (!b || b.isClosed) continue;
         const ripeAt = barcodeAbandonBasis(b, parentCreatedAt) + ABANDON_AGE_MS;
-        if (ripeAt >= now + ORIGIN_PROBE_LEAD_MS || barcodeOrigin(item, b.code)) continue;
+        if (ripeAt >= now + ORIGIN_PROBE_LEAD_MS || itemStoredOrigin(item, b.code)) continue;
         const key = canonicalBarcodeRegistryKey(b.code);
-        if (!key || state.settled.has(key)) continue;
+        if (!key) continue;
+        const learned = state.known.get(key);
+        if (learned) {
+            resaveOrigin(state, key, String(b.code), learned);
+            continue;
+        }
+        if (state.settled.has(key)) continue;
         const ripe = now > ripeAt;
         if (!available) {
-            if (ripe && originSettling(state, key, ripeAt)) held.add(b.code);
+            if (originSettling(state, key, ripe, ripeAt)) held.add(b.code);
             continue;
         }
         const tried = state.tries.get(key);
@@ -99,15 +118,36 @@ export function originProbeHolds(item, parentCreatedAt, now, available) {
     return held;
 }
 
-function originSettling(state, key, ripeAt) {
-    if (!ztoShopSweepHolds(ripeAt)) return false;
-    const seenAt = state.seen.get(key);
-    if (seenAt === undefined) {
-        state.seen.set(key, Date.now());
-        while (state.seen.size > ORIGIN_KNOWN_MAX) state.seen.delete(state.seen.keys().next().value);
-        return true;
+function originSettling(state, key, ripe, ripeAt) {
+    const stamp = Date.now();
+    let seen = state.seen.get(key);
+    if (!seen) {
+        const since = elapsedSince(state.baseline);
+        seen = { at: stamp, late: ripe && Number.isFinite(since) && since > ORIGIN_ARRIVAL_GRACE_MS, ripeSince: 0 };
+        state.seen.set(key, seen);
+        trimOldest(state.seen);
     }
-    return elapsedSince(seenAt) < ORIGIN_SETTLE_MS;
+    if (!ripe) return false;
+    if (!seen.ripeSince) seen.ripeSince = stamp;
+    if (seen.late) return elapsedSince(seen.at) < ORIGIN_SETTLE_MS;
+    return ztoShopSweepHolds(ripeAt) && elapsedSince(seen.ripeSince) < ORIGIN_SETTLE_MS;
+}
+
+function resaveOrigin(state, key, code, from) {
+    const last = state.resaved.get(key);
+    if (last !== undefined && elapsedSince(last) < ORIGIN_RESAVE_MS) return;
+    state.resaved.delete(key);
+    state.resaved.set(key, Date.now());
+    trimOldest(state.resaved);
+    state.resave.push({ code, from });
+    if (state.resave.length === 1) Promise.resolve().then(flushOriginResave);
+}
+
+function flushOriginResave() {
+    const state = originProbeScoped();
+    const entries = state.resave;
+    state.resave = [];
+    if (entries.length) saveBarcodeOrigins(entries).catch(() => 0);
 }
 
 function enqueueProbe(key, code) {
@@ -155,10 +195,12 @@ export async function pumpOriginProbes() {
                     if (outcome.sent) {
                         const prior = state.tries.get(next.key);
                         state.tries.set(next.key, { n: (prior ? prior.n : 0) + 1, at: Date.now() });
+                        trimOldest(state.tries);
                     }
                     continue;
                 }
                 state.settled.add(next.key);
+                trimOldest(state.settled);
                 if (!outcome.from) continue;
                 noteKnownOrigins([{ code: next.code, from: outcome.from }]);
                 try { await saveBarcodeOrigins([{ code: next.code, from: outcome.from }]); } catch (e) {}

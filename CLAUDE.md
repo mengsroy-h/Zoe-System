@@ -597,9 +597,14 @@ Lookup ➜ `originProbeHolds()` asks ZTO once the barcode is within `ORIGIN_PROB
 barcode only while the answer is pending (`ORIGIN_PROBE_TRIES_MAX` tries that reached the server, `ORIGIN_PROBE_RETRY_MS` apart,
 one kept for after the bound; offline or a locked secret counts none; one request per barcode in flight, then 7 days);
 an answer saves the origin through `saveBarcodeOrigins` (the locked single-scan path drops it, so the probe fills it). A phone
-without a ZTO Lookup, while a ZTO phone is sweeping (`ztoShopSweepHolds`), holds a ripe unknown barcode `ORIGIN_SETTLE_MS` from
-the first time it sees it, so a 📥 import whose origins land after its items is not removed early; the locked hold
-`ztoAbandonCleanupIsHeld` is still asked whenever a barcode is ripe, held or not, so its episode clock keeps running.
+without a ZTO Lookup waits `ORIGIN_SETTLE_MS` before removing a ripe unknown barcode: from its first ripe sight while a ZTO phone
+is sweeping (`ztoShopSweepHolds`), and unconditionally from first sight when it first appears ripe more than
+`ORIGIN_ARRIVAL_GRACE_MS` after the probe state started (a synced 📥 import whose origins land after its items; a clock that
+ran backward is never late). An origin the import or a probe learned but could not write (its row was not yet in local history)
+is written again by the sweep from memory, at most once per `ORIGIN_RESAVE_MS` per barcode. Restore merging into an existing
+row carries each inserted barcode's origin (`restoreMergeInto`). The locked hold `ztoAbandonCleanupIsHeld` is asked whenever a
+barcode is ripe and not held by the signed list, so its episode clock runs through probe and settle waits; the probe maps keep
+at most `ORIGIN_KNOWN_MAX` entries each.
 Push horizons cover the longest hold: `NOTIFY_SCHEDULE_HORIZON_MS` (11 d) < `PUSH_SCHEDULE_HORIZON_MS` (12 d).
 Locked files changed for A746 with the owner's leave: `ztoListRowAgeState` (📥 open rows count each origin's hold, so China days
 8–10 import; past `trashRetentionMs` stays skipped for every origin; `tools/audit-tools/zoew/tests/zto-list-origin.test.tsx`), and the

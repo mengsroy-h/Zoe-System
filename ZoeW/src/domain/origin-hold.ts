@@ -4,10 +4,11 @@ import { canonicalBarcodeRegistryKey } from './barcode-key';
 export const ORIGIN_TEXT_MAX = 64;
 
 const ORIGIN_CONTROL_RE = /[\u0000-\u001F\u007F]/g;
+const ORIGIN_INVISIBLE_RE = /[\u200B-\u200D\u2060\uFEFF]/g;
 
 export function originText(raw) {
     if (typeof raw !== 'string') return '';
-    return raw.replace(ORIGIN_CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, ORIGIN_TEXT_MAX).trim();
+    return raw.normalize('NFC').replace(ORIGIN_INVISIBLE_RE, '').replace(ORIGIN_CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, ORIGIN_TEXT_MAX).trim();
 }
 
 export const CHINA_HOLD_MS = 10 * 24 * 60 * 60 * 1000;

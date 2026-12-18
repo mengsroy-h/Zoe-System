@@ -12,7 +12,7 @@ import { getLookupApiConfig, lookupKeyedUrl, lookupSecretLocked } from './lookup
 import { ztoShopSweepHolds } from '../services/zto-shop-sweep';
 import { noteZtoPalmSessionRejected } from './zto-palm-login';
 
-export const ORIGIN_PROBE_LEAD_MS = 24 * 60 * 60 * 1000;
+export const ORIGIN_PROBE_LEAD_MS = 3 * 24 * 60 * 60 * 1000;
 export const ORIGIN_PROBE_TIMEOUT_MS = 13000;
 export const ORIGIN_PROBE_RETRY_MS = 10 * 60 * 1000;
 export const ORIGIN_PROBE_TRIES_MAX = 3;
@@ -207,6 +207,8 @@ export async function pumpOriginProbes() {
                         state.tries.set(next.key, { n: (prior ? prior.n : 0) + 1, at: Date.now() });
                         trimOldest(state.tries);
                     }
+                    for (let i = 0; i < state.queue.length; i++) state.queued.delete(state.queue[i].key);
+                    state.queue = [];
                     continue;
                 }
                 state.settled.add(next.key);

@@ -593,11 +593,13 @@ Hold time by origin (A746 · owner request, counted from arrival at the branch):
 (domestic or another warehouse) **never auto-removed** · unknown origin ➜ `ABANDON_AGE_MS`. One table, `ORIGIN_COUNTRIES`
 (`domain/origin-hold.ts`), feeds `barcodeHoldMs(item, barcode)` (`features/origin-probe.ts`) ➜ the abandon pre-check, the claim
 re-check, `abandonZtoSignedHolds`, 🔔 hours/flag and the push schedule ⛔ never a second day table. Unknown origin with a ZTO
-Lookup ➜ `originProbeHolds()` asks ZTO once the barcode is within `ORIGIN_PROBE_LEAD_MS` of the 7-day bound and holds a ripe
+Lookup ➜ `originProbeHolds()` asks ZTO once the barcode is within `ORIGIN_PROBE_LEAD_MS` (3 days) of the 7-day bound and holds a ripe
 barcode only while the answer is pending (`ORIGIN_PROBE_TRIES_MAX` tries that reached the server, `ORIGIN_PROBE_RETRY_MS` apart,
 one kept for after the bound; offline or a locked secret counts none; a refusal (`success:false` other than `ZTO_NOT_FOUND`)
 counts as a failed try, so does a Palm answer with no origin (its track read can fail apart from the bill read), and a
-Palm 401 asks `noteZtoPalmSessionRejected` for a new session; one request per barcode in flight, then 7 days);
+Palm 401 asks `noteZtoPalmSessionRejected` for a new session; one request per barcode in flight, and a failed try empties
+that run's queue so one ZTO outage charges one barcode per run, then 7 days); `originText` applies NFC and drops zero-width
+characters before the table match;
 an answer saves the origin through `saveBarcodeOrigins` (the locked single-scan path drops it, so the probe fills it). A phone
 without a ZTO Lookup waits `ORIGIN_SETTLE_MS` before removing a ripe unknown barcode: from its first ripe sight while a ZTO phone
 is sweeping (`ztoShopSweepHolds`), and unconditionally from first sight when it first appears ripe more than

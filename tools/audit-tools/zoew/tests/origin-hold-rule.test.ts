@@ -663,3 +663,50 @@ describe('A746 ៖ ការត្រួតជុំ ៣', () => {
         expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD - 1);
     }, 30000);
 });
+
+describe('A746 ៖ ការត្រួតជុំ ៥', () => {
+    afterEach(() => { vi.useRealTimers(); });
+    const CHINA_ZW = 'ZTO ឃ្លាំង\u200Bក្វាងចូវ\u200Dអន្តរជាតិ\uFEFF';
+
+    it('ប្រភពចិនមានតួអក្សរមើលមិនឃើញ (zero-width) ➜ នៅតែចិន ១០ ថ្ងៃ · ១០ ថ្ងៃ+១ម៉ោង ➜ ដក មិនរាប់ជា «ឃ្លាំងផ្សេង» រហូត', async () => {
+        expect(originHoldMs(CHINA_ZW)).toBe(CHINA_HOLD_MS);
+        install([{ id: 'id_cn', code: 'CN0000000501', ageMs: 10 * DAY_MS + HOUR, from: CHINA_ZW }]);
+        await sweep();
+        expect(serverIds(TRASH)).toEqual(['id_cn']);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD - 1);
+    }, 30000);
+
+    it('ZTO ដាច់ (502) ពេលមានកញ្ចប់មិនស្គាល់ប្រភពច្រើនរង់ចាំ ➜ ការសម្អាតមួយជុំរាប់ការសួរបរាជ័យតែ ១ កញ្ចប់ មិនស៊ីការសួររបស់កញ្ចប់ទាំងអស់', async () => {
+        install([
+            { id: 'id_a', code: 'UN0000000501', ageMs: ABANDON_AGE_MS + HOUR },
+            { id: 'id_b', code: 'UN0000000502', ageMs: ABANDON_AGE_MS + HOUR },
+            { id: 'id_c', code: 'UN0000000503', ageMs: ABANDON_AGE_MS + HOUR }
+        ]);
+        setZto();
+        probe.answers = { UN0000000501: { fail: true }, UN0000000502: { fail: true }, UN0000000503: { fail: true } };
+        await sweep();
+        expect(probe.asked, 'ZTO ដាច់ ➜ ឈប់សួរជុំនេះ').toHaveLength(1);
+        expect(serverIds(TRASH)).toEqual([]);
+        probe.answers = { UN0000000501: { fail: true }, UN0000000502: { from: CHINA }, UN0000000503: { from: DOMESTIC } };
+        await sweep();
+        await sweep();
+        expect(serverIds(TRASH)).toEqual([]);
+        expect(getAt(HISTORY + '/id_b/origins/UN0000000502')).toBe(CHINA);
+        expect(getAt(HISTORY + '/id_c/origins/UN0000000503')).toBe(DOMESTIC);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD);
+    }, 30000);
+
+    it('សួរ ZTO បានតាំងពីកញ្ចប់នៅសល់ ៣ ថ្ងៃ ➜ ប្រភពរក្សាទុកមុន (ទូរស័ព្ទ ZTO មិនចាំបាច់បើកក្នុង ២៤ ម៉ោងចុងក្រោយ) · កញ្ចប់ថ្មីជាងនេះមិនទាន់សួរ', async () => {
+        install([
+            { id: 'id_old', code: 'UN0000000504', ageMs: ABANDON_AGE_MS - 2 * DAY_MS - HOUR },
+            { id: 'id_new', code: 'UN0000000505', ageMs: ABANDON_AGE_MS - 3 * DAY_MS - HOUR }
+        ]);
+        setZto();
+        probe.answers = { UN0000000504: { from: CHINA }, UN0000000505: { from: CHINA } };
+        await sweep();
+        await sweep();
+        expect(probe.asked).toEqual(['UN0000000504']);
+        expect(getAt(HISTORY + '/id_old/origins/UN0000000504')).toBe(CHINA);
+        expect(getAt(HISTORY + '/id_new/origins')).toBe(null);
+    }, 30000);
+});

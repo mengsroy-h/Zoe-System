@@ -45,7 +45,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const key = (code: string) => barcodeRegistryKey(code);
 
 const lab = { store: {} as Record<string, any>, hang: [] as string[], ackLost: [] as string[], txGate: null as null | ((path: string) => Promise<void> | null),
-    getGate: null as null | ((path: string) => Promise<void> | null), getFail: false, getHang: false };
+    getGate: null as null | ((path: string) => Promise<void> | null), getFail: false, getHang: false, refuseMirror: false };
 
 const clone = <T>(value: T): T => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 const split = (path: string) => String(path || '').split('/').filter(Boolean);
@@ -59,13 +59,23 @@ function getAt(path: string) {
 }
 function setAt(path: string, value: any) {
     const parts = split(path);
+    if (value === null || value === undefined) {
+        const trail: any[] = [lab.store];
+        for (let i = 0; i < parts.length - 1; i++) {
+            const next = trail[i][parts[i]];
+            if (next === null || next === undefined || typeof next !== 'object') return;
+            trail.push(next);
+        }
+        delete trail[parts.length - 1][parts[parts.length - 1]];
+        for (let i = parts.length - 1; i > 0 && !Object.keys(trail[i]).length; i--) delete trail[i - 1][parts[i - 1]];
+        return;
+    }
     let cur: any = lab.store;
     for (let i = 0; i < parts.length - 1; i++) {
         if (cur[parts[i]] === null || cur[parts[i]] === undefined || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
         cur = cur[parts[i]];
     }
-    if (value === null || value === undefined) delete cur[parts[parts.length - 1]];
-    else cur[parts[parts.length - 1]] = clone(value);
+    cur[parts[parts.length - 1]] = clone(value);
 }
 const hangs = (path: string) => lab.hang.some((prefix) => path.indexOf(prefix) === 0);
 const makeRef = (db: any, path = '') => ({ db, path: split(path).join('/'), key: split(path).pop() || null });
@@ -86,6 +96,7 @@ function makeFb() {
         update: async (ref: any, updates: any) => {
             const paths = Object.keys(updates).map((k) => [ref.path, k].filter(Boolean).join('/'));
             if (paths.some(hangs)) return new Promise(() => {});
+            if (lab.refuseMirror && paths.some((path) => path.indexOf(MIRROR + '/') === 0)) throw new Error('PERMISSION_DENIED');
             await sleep(1);
             paths.forEach((path, i) => {
                 let value = updates[Object.keys(updates)[i]];
@@ -156,6 +167,7 @@ beforeEach(() => {
     lab.getGate = null;
     lab.getFail = false;
     lab.getHang = false;
+    lab.refuseMirror = false;
     appLocalStore.clear();
     appLocalStore.setItem('zoew_firebase_config', SHOP_CONFIG);
     dbListenerPendingPaths.clear();
@@ -1208,4 +1220,125 @@ it('A742 control ៖ the key write is refused (another writer moved the day) ➜
     await resumeNow();
     expect(pickup.readPickupJournal()).toEqual([]);
     expect(pickupKeys()).toEqual(KEYS);
+});
+
+/*
+ * A745 (code review of A740 · A742) ៖ the recovery that retires a reopen settled from the server (A742) or a close whose targets all stay
+ * open (A740) removed the journal entry without reconciling the daily-collected mirror. A reopen that landed with its reply and its
+ * mirror step lost leaves the mirror leaf of a barcode that is open now; when the other device's own mirror step never ran either, the
+ * leaf stayed for good and «ប្រមូលបាន» of that day stayed high. The entry now stays until the mirror reconcile answers true, like every
+ * other recovery path; a refused mirror write keeps it and counts toward the retry ceiling.
+ */
+const mirrorHolds = (code: string) => Object.values(getAt(MIRROR) || {}).some((day: any) => !!(day && day[key(code)]));
+
+async function reopenLandsRepliesLost() {
+    seedItem(ID, CODES, [CODES[0]]);
+    await pickup.capturePickupContext(DAY);
+    loadViewsFromServer();
+    lab.hang = [PICKUP + '/'];
+    lab.ackLost = [HISTORY + '/' + ID];
+    void applyBarcodeCloseChange(ID, CODES[0], false, {});
+    await sleep(60);
+    expect(rowState()[0], 'លក្ខខណ្ឌមុន ៖ ការបើកវិញចុះ server').toEqual([CODES[0], false]);
+    expect(mirrorHolds(CODES[0]), 'លក្ខខណ្ឌមុន ៖ mirror នៅ (ជំហាន mirror មិនដែលរត់)').toBe(true);
+    lab.hang = [];
+    lab.ackLost = [];
+    firebaseState.authGeneration++;
+}
+
+it('A745 ៖ the reopen landed, its reply and its mirror step were lost · another device Deletes and restores the row ➜ the mirror leaf goes, then the journal retires', async () => {
+    await reopenLandsRepliesLost();
+    deleteRowLeavingGap(ID, 'delete')();
+    restoreRowFromTrash(ID);
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(mirrorHolds(CODES[0]), 'កញ្ចប់បើក ➜ គ្មាន mirror').toBe(false);
+});
+
+it('A745 ៖ the reopen landed, its reply and its mirror step were lost · another device Removes the open barcode ➜ the mirror leaf goes, then the journal retires', async () => {
+    await reopenLandsRepliesLost();
+    const row = getAt(HISTORY + '/' + ID);
+    row.barcodes[0].pickupTransition = foreignReopenReceipt(row.barcodes[0], 'pk_foreign_close_then_reopen');
+    setAt(HISTORY + '/' + ID, row);
+    removeBarcodeElsewhere(CODES[0]);
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(mirrorHolds(CODES[0]), 'copy «ដក» បើក ➜ គ្មាន mirror').toBe(false);
+});
+
+it('A745 ៖ the mirror write is refused ➜ the journal stays and counts the refusal; the next pass reconciles and retires', async () => {
+    await reopenLandsRepliesLost();
+    deleteRowLeavingGap(ID, 'delete')();
+    restoreRowFromTrash(ID);
+    lab.refuseMirror = true;
+    await resumeNow();
+    expect(pickup.readPickupJournal().map((e: any) => e.collectedTries), 'mirror ត្រូវបដិសេធ ➜ journal នៅ').toEqual([1]);
+    expect(pickupKeys(), 'key ចាស់ត្រូវលុបរួច').toEqual([]);
+    expect(mirrorHolds(CODES[0])).toBe(true);
+    lab.refuseMirror = false;
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(mirrorHolds(CODES[0])).toBe(false);
+});
+
+it('A745 control ៖ the closed barcodes keep their mirror leaf when the keys come back (reopen never landed · Delete ➜ restore)', async () => {
+    await reopenOfflinePageDies(null);
+    deleteRowLeavingGap(ID, 'delete')();
+    restoreRowFromTrash(ID);
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual(KEYS);
+    expect(CODES.map(mirrorHolds), 'កញ្ចប់នៅបិទ ➜ mirror នៅ').toEqual([true, true, true]);
+});
+
+it('A745 control ៖ a closed barcode in a Remove copy gets no mirror leaf back (money already deducted)', async () => {
+    await reopenOfflinePageDies(CODES[0]);
+    removeBarcodeElsewhere(CODES[0]);
+    setAt(MIRROR + '/' + getZoneDateKey(NOW - 2 * H, 0) + '/' + key(CODES[0]), null);
+    const before = clone(lab.store);
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(lab.store).toEqual(before);
+});
+
+it('A745 ៖ close of one barcode · page dies · another device closes and reopens it while a late mirror write of this close left a leaf ➜ the leaf goes, then the journal retires', async () => {
+    await closeThenPageDies(CODES[0]);
+    const row = getAt(HISTORY + '/' + ID);
+    row.barcodes[0].pickupTransition = foreignReopenReceipt(row.barcodes[0]);
+    setAt(HISTORY + '/' + ID, row);
+    setAt(MIRROR + '/' + getZoneDateKey(NOW, 0) + '/' + key(CODES[0]), { c: 4, d: 1 });
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(mirrorHolds(CODES[0]), 'កញ្ចប់បើក ➜ គ្មាន mirror').toBe(false);
+});
+
+it('A745 ៖ close · page dies · Delete ➜ restore · the mirror write is refused ➜ the journal stays; the next pass retires', async () => {
+    await closeThenPageDies(CODES[0]);
+    deleteRowLeavingGap(ID, 'delete')();
+    restoreRowFromTrash(ID);
+    setAt(MIRROR + '/' + getZoneDateKey(NOW, 0) + '/' + key(CODES[0]), { c: 4, d: 1 });
+    lab.refuseMirror = true;
+    await resumeNow();
+    expect(pickup.readPickupJournal().map((e: any) => e.collectedTries)).toEqual([1]);
+    lab.refuseMirror = false;
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(mirrorHolds(CODES[0])).toBe(false);
+    expect(openRow()).toBe(true);
+});
+
+it('A745 ៖ whole-row close never landed · another device closes one barcode · a stale leaf on an open one ➜ only the open leaf goes, then the journal retires', async () => {
+    await closeThenPageDies(null);
+    const row = getAt(HISTORY + '/' + ID);
+    row.barcodes[1] = { ...row.barcodes[1], isClosed: true, closedAt: NOW - H };
+    setAt(HISTORY + '/' + ID, row);
+    setAt(MIRROR + '/' + getZoneDateKey(NOW - H, 0) + '/' + key(CODES[1]), { c: 5, d: 1 });
+    setAt(MIRROR + '/' + getZoneDateKey(NOW, 0) + '/' + key(CODES[0]), { c: 4, d: 1 });
+    await resumeNow();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
+    expect(CODES.map(mirrorHolds), 'កញ្ចប់ដែលឧបករណ៍ផ្សេងបិទរក្សា mirror · កញ្ចប់បើកគ្មាន').toEqual([false, true, false]);
 });

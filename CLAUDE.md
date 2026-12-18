@@ -732,18 +732,18 @@ pickedUpPhones   = count per value        ← derived mirror
   reopen, malformed/legacy plan or previously admitted changing target supplies no such cancellation proof. Three exceptions (owner
   decisions). First: a fresh recovery replay of a valid close plan that meets a basis conflict, while a changing target is still at its
   exact plan basis (prior receipt included), no barcode carries this intent's receipt and no changing target holds an admitted key, proves the
-  atomic history CAS never landed ➜ the entry retires with no history, pickup or collected write (`pickupClosePlanNeverLanded()`);
+  atomic history CAS never landed ➜ the entry retires with no history or pickup write once the collected mirror of each changing target now open answers `true` (A745) (`pickupClosePlanNeverLanded()`);
   a plan whose targets all keep their basis stays replayable. Second, in recovery after its replay failed: a valid reopen plan (not the restore
   protocol 3, `transitionKnown` not true, a closed target) that its own row can no longer take (row gone, or not in its plan's `before` state),
   whose intent left no receipt, and whose every changing target sits once in its planned lifecycle (same birth · same `scanDate`), unclaimed,
   in a history row or a trash copy (`delete` · `remove` · `returned` · `pickup`) without `clearClaim`, restore marker or live operation, settles
   from what the server holds (owner decisions A625 · A742; `pickupReopenTargetsSettled()`): it writes back the key of a target still closed in
   history or a `delete` · `pickup` copy that was present before the reopen (proven prior membership), deletes the present key of a target now open,
-  writes nothing after a Reset, then retires; a malformed day record keeps it holding. Third, at the same recovery point: a close plan (same
+  writes nothing after a Reset, then retires once the collected mirror of each changing target now open answers `true` (A745); a malformed day record keeps it holding. Third, at the same recovery point: a close plan (same
   gates as the first; the present key of a target it does not change never gates it) whose every changing target sits once, open, in its planned
   lifecycle (same birth · same `scanDate`), unclaimed, in a history row or an open trash copy (`delete` · `remove` · `returned`) without
   `clearClaim`, restore marker or live operation, and without this intent's receipt anywhere, owes no pickup key whether or not its CAS landed
-  ➜ it retires writing nothing (`pickupCloseTargetsStayOpen()`, owner decision A740: an offline close lost to a reload while another device Deleted,
+  ➜ it retires with no history or pickup write once their collected mirror answers `true` (A745: a refused mirror write keeps the entry and counts `collectedTries`) (`pickupCloseTargetsStayOpen()`, owner decision A740: an offline close lost to a reload while another device Deleted,
   Removed, restored, or closed and reopened the parcel); a changing target still at its exact basis in its own row is replayed (a network failure
   never retires it), and the lifecycle found nowhere (Delete gap · purge · rescan) · a duplicate copy · a closed target keep holding. Any other shape stays HOLD.
   The live rollback of a refused close/reopen takes its revision fence only after its own optimistic pickup write settles (≤ `DB_OP_TIMEOUT_MS`) ⛔ never

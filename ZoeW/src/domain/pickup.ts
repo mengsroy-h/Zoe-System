@@ -826,6 +826,33 @@ function pickupReopenTargetsSettled(entry, historyItems, trashItems) {
     }) ? open : null;
 }
 
+function pickupRetireOpenGroups(entry, historyItems, trashItems) {
+    const keys = entry.closePlan.targets.filter((target) => target.closed !== entry.closePlan.desiredClosed).map((target) => target.key);
+    const groups = new Map<string, string[]>();
+    for (const item of [...historyItems, ...trashItems]) {
+        const itemId = pickupJournalItemId(item?.id);
+        for (const { barcode } of barcodeEntriesOf(item?.barcodes)) {
+            const key = pickupBarcodeKey(barcode?.code);
+            if (!itemId || barcode?.isClosed || !keys.includes(key)) continue;
+            groups.set(itemId, [...(groups.get(itemId) || []), key]);
+        }
+    }
+    return [...groups];
+}
+
+async function settlePickupCollected(entry, groups, isCurrent) {
+    for (const [itemId, keys] of groups) {
+        const report: any = {};
+        const synced = await reconcileCollectedHistory(itemId, keys, undefined, undefined, true, report);
+        if (!isCurrent()) return false;
+        if (synced !== true) {
+            if (report.refused === true) notePickupCollectedRefused(readPickupJournal().find((e) => e.id === entry.id) || entry);
+            return false;
+        }
+    }
+    return true;
+}
+
 function pickupForeignCloseTargets(entry, historyItems, trashItems) {
     if (!pickupClosePlanValid(entry) || !entry.closePlan.targets.some((target) => target.closed !== entry.closePlan.desiredClosed)) return null;
     const item = historyItems.find((item) => item?.id === entry.item);
@@ -1340,7 +1367,7 @@ export async function resumePickupIntents() {
                         if (!resumeIsCurrent()) return;
                         if (pickupRecoveryRowBusy(stored, truth)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
                         if (!proven && (pickupClosePlanNeverLanded(stored, truth.history, truth.trash) || pickupCloseTargetsStayOpen(stored, truth.history, truth.trash))) {
-                            removePickupJournalEntry(stored.id);
+                            if (await settlePickupCollected(stored, pickupRetireOpenGroups(stored, truth.history, truth.trash), resumeIsCurrent)) removePickupJournalEntry(stored.id);
                             return;
                         }
                         const openKeys = proven ? null : pickupReopenTargetsSettled(stored, truth.history, truth.trash);
@@ -1352,7 +1379,7 @@ export async function resumePickupIntents() {
                             const repair = resetChanged ? [] : pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
                                 .filter((mark) => mark.closed ? stored.allowedAddKeys.includes(mark.key) && !present.includes(mark.key) : openKeys.includes(mark.key) && present.includes(mark.key));
                             if (repair.length && await commitPickupMarks(stored.date, repair, false, true, undefined, context, true) !== true) return;
-                            if (resumeIsCurrent()) removePickupJournalEntry(stored.id);
+                            if (resumeIsCurrent() && await settlePickupCollected(stored, pickupRetireOpenGroups(stored, truth.history, truth.trash), resumeIsCurrent)) removePickupJournalEntry(stored.id);
                             return;
                         }
                     }
@@ -1382,15 +1409,7 @@ export async function resumePickupIntents() {
                 }
                 const itemId = pickupJournalItemId(stored.item);
                 const collectedKeys = itemId ? pickupCollectedKeys(itemId, stored.keys, truth.history, truth.trash) : [];
-                if (collectedKeys.length) {
-                    const report: any = {};
-                    const synced = await reconcileCollectedHistory(itemId, collectedKeys, undefined, undefined, true, report);
-                    if (!resumeIsCurrent()) return;
-                    if (synced !== true) {
-                        if (report.refused === true) notePickupCollectedRefused(readPickupJournal().find((e) => e.id === stored.id) || stored);
-                        return;
-                    }
-                }
+                if (collectedKeys.length && !await settlePickupCollected(stored, [[itemId, collectedKeys]], resumeIsCurrent)) return;
                 if (!resumeIsCurrent()) return;
                 if (transitionUnknown) {
                     if (foreignSatisfied) {

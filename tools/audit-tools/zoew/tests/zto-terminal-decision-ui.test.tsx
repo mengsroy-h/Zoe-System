@@ -19,7 +19,7 @@ import { mount, step, unmount } from './native/react-harness';
 class FakeIo { observe() {} disconnect() {} }
 const NOW = Date.UTC(2026, 10, 14, 8);
 const labels = { signed: 'ZTO ហាមស្តារ', returned: 'ZTO ហាមស្តារ៖ ត្រឡប់' };
-const observedLabels = { signed: 'ZTO Sign រួច', returned: 'ZTO ត្រឡប់' };
+const observedLabels = { signed: 'ZTO Sign រួច', returned: 'ZTO ស្កេនត្រឡប់រួច' };
 const originLabels = { remove: 'ដក', delete: 'លុប', pickup: 'យករួច' };
 const clone = <T,>(value: T): T => structuredClone(value);
 
@@ -235,7 +235,7 @@ it.each(['decision-signed', 'restore-blocked'] as const)('%s grouped source keep
     show([observed, decisionOnly]);
     const before = financialView();
     expect(rows()).toHaveLength(1);
-    expect(badges(rows()[0])).toEqual([labels.signed, observedLabels.returned]);
+    expect(badges(rows()[0]), 'the grouped Return note counts the scanned barcodes of the group').toEqual([labels.signed, observedLabels.returned + ' 1/2']);
     const key = buildTrashGroups(dataState.deletedItems)[0].key;
     step(() => { toggleTrashGroup(key); });
     const subRows = Array.from(document.querySelectorAll<HTMLTableRowElement>('.trash-sub-row'));

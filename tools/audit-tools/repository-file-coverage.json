@@ -3670,6 +3670,9 @@
     "tools/audit-tools/zoew/tests/trash-retry-session.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/trash-zto-return-scanned.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/tx-outcome-session-read.test.ts": {
       "policy": "zoew-self-verification"
     },

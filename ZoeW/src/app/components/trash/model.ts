@@ -55,16 +55,26 @@ function trashStoredSigned(item) {
     return barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcodeZtoSigned(barcode));
 }
 
-function trashStoredReturned(item) {
-    return barcodeEntriesOf(item.barcodes).some(({ barcode }) => Number(barcode?.ztoReturnedAt) > 0
+function barcodeStoredReturned(barcode, item) {
+    return Number(barcode?.ztoReturnedAt) > 0
         && barcode.ztoReturnedAt >= barcodeReturnBasis(barcode, item.createdAt)
-        && barcode.ztoReturnedAt > Math.max(Number(barcode.ztoSentOutAt) || 0, Number(barcode.ztoMisplacedAt) || 0));
+        && barcode.ztoReturnedAt > Math.max(Number(barcode.ztoSentOutAt) || 0, Number(barcode.ztoMisplacedAt) || 0);
+}
+
+function trashStoredReturned(item) {
+    return barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcodeStoredReturned(barcode, item));
+}
+
+function returnScannedLabel(items) {
+    const barcodes = items.flatMap(item => barcodeEntriesOf(item.barcodes).map(({ barcode }) => ({ barcode, item })));
+    const scanned = barcodes.filter(({ barcode, item }) => barcodeStoredReturned(barcode, item)).length;
+    return 'ZTO ស្កេនត្រឡប់រួច' + (scanned < barcodes.length ? ' ' + scanned + '/' + barcodes.length : '');
 }
 
 function trashTerminalBadgeKind(item) {
     const decision = trashZtoTerminalDecision(item);
     if (decision) return decision;
-    if (!['palm', 'cookie'].includes(item.trashMode)) return '';
+    if (!['palm', 'cookie'].includes(item.trashMode)) return item.trashReason === 'returned' && !trashStoredSigned(item) && trashStoredReturned(item) ? 'returned' : '';
     if (trashStoredSigned(item)) return 'signed';
     if (!trashStoredReturned(item)) return '';
     return item.restoreBlocked === true || item.trashMode === 'palm' && item.trashReason === 'pickup' ? 'signed' : 'returned';
@@ -78,7 +88,7 @@ function terminalBadges(items): TrashTerminalBadge[] {
         if (!matching.length) return [];
         const actual = matching.every(kind === 'signed' ? trashStoredSigned : trashStoredReturned);
         return [{ kind, label: kind === 'signed' ? actual ? 'ZTO Sign រួច' : 'ZTO ហាមស្តារ'
-            : actual ? 'ZTO ត្រឡប់' : 'ZTO ហាមស្តារ៖ ត្រឡប់', cls: kind === 'signed' ? 'trash-tag-pickup' : 'trash-tag-remove' }];
+            : actual ? returnScannedLabel(rows) : 'ZTO ហាមស្តារ៖ ត្រឡប់', cls: kind === 'signed' ? 'trash-tag-pickup' : 'trash-tag-remove' }];
     });
 }
 

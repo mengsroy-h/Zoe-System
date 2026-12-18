@@ -12,6 +12,7 @@ import { generateUniqueId } from '../domain/barcode';
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseLateBarcodeClaim } from '../domain/registry';
 import { attemptAutoLookup } from './auto-lookup';
 import { originText, saveBarcodeOrigins } from './barcode-origin';
+import { currentScanSource, type DataSource } from './data-source';
 import { isPinFlowPending } from './config';
 import { getLookupApiConfig } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
@@ -58,6 +59,7 @@ export interface ScanQueueRow {
 
 interface QueueEntry extends ScanQueueRow {
     key: string;
+    src?: DataSource;
     tries: number;
     retryMark: number;
     retryGap: number;
@@ -321,6 +323,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
             queuedRow.cod = Number.isNaN(cod) ? 0 : cod;
             queuedRow.dod = Number.isNaN(dod) ? 0 : dod;
             queuedRow.from = originText(from);
+            queuedRow.src = currentScanSource();
         },
         busy() { if (live()) outcome = 'busy'; },
         locked() { if (live()) outcome = 'locked'; }
@@ -520,7 +523,7 @@ export async function importScanQueue() {
                     if (isBarcodeAlreadyUsed(queuedRow.code)) { settle(queuedRow, 'existing'); finished++; continue; }
                     let handle;
                     try {
-                        handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation());
+                        handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation(), queuedRow.src);
                         notePendingScan(handle, 'claim-pending');
                         items.push({ queuedRow, handle, item: await scanCommitItem(handle, queuedRow.phone, 'N/A', 0, generateUniqueId()) });
                     } catch (e) {
@@ -600,7 +603,7 @@ export async function importScanQueue() {
                 let handle;
                 let lateWork = null;
                 try {
-                    handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation());
+                    handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation(), queuedRow.src);
                     notePendingScan(handle, 'claim-pending');
                 } catch (e) {
                     if (handle) finishPendingScan(handle, 'not-started');

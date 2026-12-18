@@ -28,6 +28,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { recalcItemMoneyFromBarcodes, rejectScanAndRefocus } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
+import { currentScanSource } from './data-source';
 
 export const SCAN_MONEY_MAX = 100000;
 export const SCAN_COMMIT_NOT_STARTED = new Set(['busy', 'held', 'failed', 'duplicate_in_batch']);
@@ -112,6 +113,8 @@ export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOu
     scanState.pendingScanSession = { db: firebaseState.db, auth: firebaseState.authGeneration };
     if (report) scanConfirmationReports.set(scanState.pendingScanSession, report);
     scanState.phoneModalTyped = false;
+    scanState.pendingScanSource = currentScanSource();
+    viewState.scanMoneyLocked = scanState.pendingScanSource === 'zto';
     viewState.modalBarcodeText = cleanBarcode;
 
     setFieldValue('modalPhoneInput', manual && manual.phone ? manual.phone : "");
@@ -263,7 +266,7 @@ export async function confirmPhone(isSkip = false) {
         if (heldAnswer) fillEmptyLookupFields(heldAnswer.phone, heldAnswer.cod, heldAnswer.dod);
     };
     try {
-        scanEvidence = preparePendingScan(barcodeToSave, cod, dod, 0, 'interactive', 2);
+        scanEvidence = preparePendingScan(barcodeToSave, cod, dod, 0, 'interactive', 2, undefined, undefined, undefined, scanState.pendingScanSource || undefined);
         notePendingScan(scanEvidence, 'claim-pending');
         claimStarted = true;
         const sdk = scanEvidence.sdk;
@@ -609,7 +612,8 @@ export function addOrUpdateEntry(barcode, phone, cod, dod, locker = "N/A", stamp
                     isClosed: false,
                     isDeducted: false,
                     isFromDeletion: false,
-                    createdAt: currentTimeMillis
+                    createdAt: currentTimeMillis,
+                    ...(scanEvidence?.record?.src === 'zto' || scanEvidence?.record?.src === 'sheet' ? { src: scanEvidence.record.src } : {})
                 }, bornClosed, closeStamp));
             }
 
@@ -658,7 +662,7 @@ export function addOrUpdateEntry(barcode, phone, cod, dod, locker = "N/A", stamp
             price: Math.round((cod + dod) * 100) / 100,
             count: 1,
             barcode: barcode,
-            barcodes: [applyBarcodeCloseState({ code: barcode, time: timeString, cod: cod, dod: dod, locker: locker, isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: currentTimeMillis }, bornClosed, closeStamp)],
+            barcodes: [applyBarcodeCloseState({ code: barcode, time: timeString, cod: cod, dod: dod, locker: locker, isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: currentTimeMillis, ...(scanEvidence?.record?.src === 'zto' || scanEvidence?.record?.src === 'sheet' ? { src: scanEvidence.record.src } : {}) }, bornClosed, closeStamp)],
             time: timeString,
             scanDate: dateString,
             isClosed: bornClosed,

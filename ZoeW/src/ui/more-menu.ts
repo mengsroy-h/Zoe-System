@@ -13,6 +13,8 @@ import { applyCurrentFilter, openMonthlyReportModal } from '../features/monthly-
 import { requestPinBeforeConfig } from '../features/pin';
 import { openManualAdjustModal } from '../features/stats-modals';
 import { openRecentlyDeletedModal } from '../features/trash';
+import { moneyEditBlockText } from '../features/data-source';
+import { showToast } from './toast';
 
 const moreMenuOpening: { anchor: unknown; at: number; width: number; viewport: string } = { anchor: null, at: 0, width: 0, viewport: '' };
 
@@ -46,7 +48,12 @@ export function moreMenuExport() { openExportDataModal(); closeGlobalMoreMenu();
 
 export function moreMenuMonthlyReport() { openMonthlyReportModal(); closeGlobalMoreMenu(); }
 
-export function moreMenuManualAdjust() { requestPinBeforeConfig(openManualAdjustModal, 'manualAdjust'); closeGlobalMoreMenu(); }
+export function moreMenuManualAdjust() {
+    const blocked = moneyEditBlockText();
+    if (blocked) showToast(blocked);
+    else requestPinBeforeConfig(openManualAdjustModal, 'manualAdjust');
+    closeGlobalMoreMenu();
+}
 
 export function moreMenuExchangeRate() { requestEditExchangeRate(); closeGlobalMoreMenu(); }
 

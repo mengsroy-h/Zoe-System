@@ -886,7 +886,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
 
     const rpc = async (fn, args, intent?, unjournaled?, writeTopic?, ownerCurrent?) => {
         const mutation = fn === 'zoe_write' || fn === 'zoe_purge_execute_v1' || fn === 'zoe_pickup_reset_execute_v1' || fn === 'zoe_scan_commit_v1'
-            || fn === 'zoe_scan_commit_v2' || fn === 'zoe_pickup_cleanup_v1';
+            || fn === 'zoe_scan_commit_v2' || fn === 'zoe_scan_commit_v3' || fn === 'zoe_pickup_cleanup_v1';
         const sessionCurrent = mutation ? writeSessionWitness() : () => true;
         const admitted = () => sessionCurrent() && (typeof ownerCurrent !== 'function' || ownerCurrent());
         if (!admitted()) throw new SbNetworkError('local session closed', true);
@@ -1990,11 +1990,13 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         return null;
     };
 
-    db.commitScanOperations = (items, ownerCurrent?) => batchCommit(['zoe_scan_commit_v2', 'zoe_scan_commit_v1'], items, ownerCurrent,
-        (name, list) => (name === 'zoe_scan_commit_v1' ? list.map((item) => {
-            const { signedAt, signedExact, ...rest } = item || {};
+    db.commitScanOperations = (items, ownerCurrent?) => batchCommit(['zoe_scan_commit_v3', 'zoe_scan_commit_v2', 'zoe_scan_commit_v1'], items, ownerCurrent,
+        (name, list) => (name === 'zoe_scan_commit_v3' ? list : list.map((item) => {
+            const { src, ...kept } = item || {};
+            if (name !== 'zoe_scan_commit_v1') return kept;
+            const { signedAt, signedExact, ...rest } = kept;
             return rest;
-        }) : list));
+        })));
 
     db.cleanupPickupBatch = (items, ownerCurrent?) => batchCommit(['zoe_pickup_cleanup_v1'], items, ownerCurrent);
 

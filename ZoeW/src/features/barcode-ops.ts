@@ -29,6 +29,7 @@ import { readRestoreServerNode } from './restore';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { SCAN_MONEY_MAX } from './scan-action';
 import type { ParcelRow } from '../domain/parcel';
+import { moneyEditBlockText } from './data-source';
 
 export function openViewListModal(id?) {
     uiState.activeParentItemId = id;
@@ -622,6 +623,11 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
     }
 }
 
+export function barcodeMoneyEditBlockText(item, code) {
+    const matches = barcodeEntriesOf(item?.barcodes).filter(({ barcode }) => barcode?.code === code);
+    return moneyEditBlockText(matches.length === 1 ? matches[0].barcode : null);
+}
+
 export function openEditBarcodePriceModal(itemId?, code?) {
     uiState.activeParentItemId = itemId;
     uiState.activeEditingBarcode = code;
@@ -632,6 +638,8 @@ export function openEditBarcodePriceModal(itemId?, code?) {
 
     let barcodeList = item.barcodes || [{ code: item.barcode, cod: item.cod || 0, dod: item.dod || 0, isDeducted: false }];
     let targetB = barcodeList.find(b => b.code === code);
+    const blocked = barcodeMoneyEditBlockText(item, code);
+    if (blocked) { showToast(blocked); return; }
     let currentCod = targetB ? (parseParcelNumber(targetB.cod) || 0) : 0;
     let currentDod = targetB ? (parseParcelNumber(targetB.dod) || 0) : 0;
 

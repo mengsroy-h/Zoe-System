@@ -215,6 +215,7 @@ export interface ScanState {
     torchOn: boolean;
     pendingBarcode: string;
     pendingScanSession: { db: BackendDatabase; auth: number } | null;
+    pendingScanSource: 'zto' | 'sheet' | '';
     phoneModalTyped: boolean;
     lastScannedCode: string;
     lastScanTime: number;
@@ -253,6 +254,7 @@ export const scanState = createStore<ScanState>('scanState', {
     torchOn: false,
     pendingBarcode: "",
     pendingScanSession: null,
+    pendingScanSource: '',
     phoneModalTyped: false,
     lastScannedCode: "",
     lastScanTime: 0,

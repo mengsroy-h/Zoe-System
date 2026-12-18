@@ -289,7 +289,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                     if (counting) rpcCalls.push(fn);
                     if (fn === 'zoe_now') return NOW;
                     if (fn === 'zoe_pickup_cleanup_v1') throw new SbRpcError('Could not find the function public.zoe_pickup_cleanup_v1', 'PGRST202', 404, '');
-                    if (fn === 'zoe_scan_commit_v1' || fn === 'zoe_scan_commit_v2') {
+                    if (fn === 'zoe_scan_commit_v1' || fn === 'zoe_scan_commit_v2' || fn === 'zoe_scan_commit_v3') {
                         scanCommitCalls++;
                         if (!options.scanCommit) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
                         inFlightWrites++;
@@ -315,7 +315,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                                     phone: item.phone, locker: item.locker, closedAt: item.closedAt };
                                 const row = stagedScanRow(null, op as any, item.phone, item.locker, item.closedAt);
                                 delete row.scanPending;
-                                if (fn === 'zoe_scan_commit_v2' && item.signedAt) Object.assign(row.barcodes[0], { ztoSignedAt: item.signedAt, ...(item.signedExact ? { ztoSignedExact: true } : {}) });
+                                if (fn !== 'zoe_scan_commit_v1' && item.signedAt) Object.assign(row.barcodes[0], { ztoSignedAt: item.signedAt, ...(item.signedExact ? { ztoSignedExact: true } : {}) });
                                 put('zoew_scan_operations', item.opId, op);
                                 put('zoew_scan_pending', item.opId, null);
                                 put('zoew_barcode_registry', item.registryKey, { v: 2, intent: item.opId, actorUid: 'perf-user', birth: item.birth });
@@ -334,7 +334,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                                 }
                                 return { opId: item.opId, status: 'applied', replayed: false, code: item.code, registryKey: item.registryKey, targetId: item.newTargetId,
                                     itemId: item.newTargetId, scanDate: item.scanDate, merged: false, holderVerified: true, collectedSaved: true, pickupSaved: true,
-                                    pickupResetCancelled: false, barcode: row.barcodes[0], ...(fn === 'zoe_scan_commit_v2' && item.signedAt ? { signSaved: true } : {}) };
+                                    pickupResetCancelled: false, barcode: row.barcodes[0], ...(fn !== 'zoe_scan_commit_v1' && item.signedAt ? { signSaved: true } : {}) };
                             });
                             if (broadcast && seq > startSeq) broadcast({ seq });
                             return { ok: true, startSeq, seq, now: NOW, results,
@@ -496,7 +496,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
         it('commits 100 born-closed rows through zoe_scan_commit_v1 in chunks of 8 with at most 20 RPCs, at most 2 zoe_read and no delta pull', async () => {
             const res = await runBornClosedSupabase({ scanCommit: true, rows: 100 });
             expect(res.scanCommitCalls).toBe(13);
-            expect(res.rpcCalls.filter((fn) => fn === 'zoe_scan_commit_v2')).toHaveLength(13);
+            expect(res.rpcCalls.filter((fn) => fn === 'zoe_scan_commit_v3')).toHaveLength(13);
             expect(res.rpcCalls).not.toContain('zoe_scan_commit_v1');
             expect(res.rpcCalls.length, res.rpcCalls.join(',')).toBeLessThanOrEqual(20);
             expect(res.rpcCalls.filter((fn) => fn === 'zoe_read').length).toBeLessThanOrEqual(2);
@@ -520,7 +520,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
 
         it('PGRST202 from a database without zoe_scan_commit_v1 transparently falls back once and still commits all 100 rows', async () => {
             const res = await runBornClosedSupabase({ rows: 100 });
-            expect(res.scanCommitCalls, 'each missing RPC (v2, then v1) is cached after its first miss').toBe(2);
+            expect(res.scanCommitCalls, 'each missing RPC (v3, v2, then v1) is cached after its first miss').toBe(3);
             expect(res.tree[D]?.[DAY]).toEqual({ codDollar: 500, dodDollar: 0, totalCount: 100 });
             expect(Object.keys(res.tree[C]?.[DAY] || {})).toHaveLength(100);
             expect(createScanEvidenceJournal(localStorage, 2).list(pendingScanScope())).toEqual([]);
@@ -1004,7 +1004,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         for (const tk of touched) docSeq.set(tk, seq);
                         return { ok: true, seq, startSeq: seq - 1, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
                     }
-                    if (/^zoe_(scan_commit_v[12]|pickup_cleanup_v1)$/.test(fn)) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
+                    if (/^zoe_(scan_commit_v[123]|pickup_cleanup_v1)$/.test(fn)) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
                     throw new Error('Unexpected RPC ' + fn);
                 }
             };
@@ -1169,7 +1169,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         for (const tk of touched) docSeq.set(tk, seq);
                         return { ok: true, seq, startSeq: seq - 1, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
                     }
-                    if (/^zoe_(scan_commit_v[12]|pickup_cleanup_v1)$/.test(fn)) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
+                    if (/^zoe_(scan_commit_v[123]|pickup_cleanup_v1)$/.test(fn)) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
                     throw new Error('Unexpected RPC ' + fn);
                 }
             };

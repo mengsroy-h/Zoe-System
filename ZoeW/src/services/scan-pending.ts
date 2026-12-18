@@ -42,14 +42,15 @@ export function withIdleScanEvidence<T>(id: string, run: () => Promise<T>): Prom
     } catch (e) { return Promise.resolve(undefined); }
 }
 
-export function preparePendingScan(barcode, cod, dod, stampMs = 0, mode = 'direct', version: 1 | 2 = 1, importProof?: ScanImportProof, pickupEpoch?: number, clock = captureClockOperation()): PendingScanHandle {
+export function preparePendingScan(barcode, cod, dod, stampMs = 0, mode = 'direct', version: 1 | 2 = 1, importProof?: ScanImportProof, pickupEpoch?: number, clock = captureClockOperation(), source?: 'zto' | 'sheet'): PendingScanHandle {
     const scope = pendingScanScope();
     if (!scope || !firebaseState.db || !firebaseState.fb) throw Object.assign(new Error('Scan evidence scope unavailable'), { code: 'scan_evidence_unavailable' });
     if (!clock.current()) throw Object.assign(new Error('Scan clock uncertain'), { code: 'clock_uncertain', noRetry: true });
     const createdAt = Number(stampMs) > 0 ? Number(stampMs) : getServerNow();
     const record = createScanEvidenceJournal(appLocalStore, version).prepare(scope, {
         barcode, createdAt, cod, dod, scanDate: getFormattedDate(createdAt as any), mode, ...(importProof === undefined ? {} : { importProof }),
-        ...(pickupEpoch === undefined ? {} : { pickupEpoch })
+        ...(pickupEpoch === undefined ? {} : { pickupEpoch }),
+        ...(mode === 'zto-import' ? { src: 'zto' as const } : source === 'zto' || source === 'sheet' ? { src: source } : {})
     });
     const handle = { record, clock, db: firebaseState.db, auth: firebaseState.authGeneration, sdk: firebaseState.fb };
     scanEvidenceLive.set(record.id, handle);

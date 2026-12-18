@@ -4,6 +4,7 @@ import { onAct } from '../../actions';
 import { useStoreFields } from '../../hooks/useStore';
 import { blurActiveElement, focusField, refTo, type RefName } from '../../refs';
 import { notePhoneModalInput } from '../../../features/scan-action';
+import { ZTO_MONEY_LOCK_TEXT } from '../../../features/data-source';
 
 const PHONE_MODAL_FIELDS: RefName[] = ['modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput'];
 
@@ -16,7 +17,7 @@ function phoneModalEnter(e: React.KeyboardEvent<HTMLInputElement>) {
 }
 
 export function PhoneModal() {
-    const v = useStoreFields(viewState, ['modalBarcodeText', 'phoneModalBusy', 'lookupStatus']);
+    const v = useStoreFields(viewState, ['modalBarcodeText', 'phoneModalBusy', 'lookupStatus', 'scanMoneyLocked']);
     const status = v.lookupStatus;
     return (
         <Modal id="phoneModal" noDismiss>
@@ -59,6 +60,8 @@ export function PhoneModal() {
                     type="number"
                     id="modalCodInput"
                     ref={refTo('modalCodInput')}
+                    readOnly={v.scanMoneyLocked}
+                    aria-readonly={v.scanMoneyLocked}
                     enterKeyHint="next"
                     onKeyDown={phoneModalEnter}
                     onInput={notePhoneModalInput}
@@ -71,6 +74,8 @@ export function PhoneModal() {
                     type="number"
                     id="modalDodInput"
                     ref={refTo('modalDodInput')}
+                    readOnly={v.scanMoneyLocked}
+                    aria-readonly={v.scanMoneyLocked}
                     enterKeyHint="done"
                     onKeyDown={phoneModalEnter}
                     onInput={notePhoneModalInput}
@@ -79,6 +84,7 @@ export function PhoneModal() {
                     min={0}
                     style={{ marginTop: "4px" }}
                 />
+                {v.scanMoneyLocked ? <p id="scanMoneyLockNote" className="lookup-status warn" role="note">{ZTO_MONEY_LOCK_TEXT}</p> : null}
                 <div className="modal-btns" style={{ marginTop: "6px" }}>
                     <div className="modal-btns-row">
                         <button

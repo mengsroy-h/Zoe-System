@@ -102,6 +102,25 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.281] — 2026-12-18 · 🔒 ទិន្នន័យ ZTO ចាក់សោ (កែបានតែលេខទូរស័ព្ទ) · កែលុយបានតែជាមួយ Sheet Lookup · 📥 ទាញបញ្ជីពី Sheet ចូលជួរ
+
+**ZoeW** (`zoew-v544` ➜ `zoew-v545`) · Firebase rules ប្រែ (`firebase-database.rules.json` ➜ `firebase-database.rules.min.json`) · Supabase ៖ migration ថ្មី ៣ (`20261218160000_zoe_barcode_source_lock.sql` · `20261218160001_zoe_rules.sql` · `20261218160002_zoe_rules_fast_sync.sql`) · ⛔ **ZoeKeyGen មិនប្រែ** · LOCK ZTO (list/sign sync · lookup · Palm) មិនប៉ះ។
+- **`src/features/data-source.ts`** (ថ្មី)៖ ប្រភពកញ្ចប់ `src` = `zto` (ភ្ជាប់ ZTO Login/Palm ឬ Cookie) ឬ `sheet` (ក្រៅពីនោះ) · `moneyEditBlockText()` ៖ ភ្ជាប់ ZTO ➜ បដិសេធ · គ្មាន Sheet Lookup ➜ បដិសេធ · Sheet ➜ កែបានតែ barcode `src: 'sheet'` (barcode ចាស់គ្មាន `src` ជាប់សោ)។
+- **ស្កេន** (`scan-action.ts` · `scan-queue.ts` · `scan-pending.ts` · `scan-evidence.ts` · `scan-operation.ts`)៖ barcode ថ្មីកត់ `src` (នាំចូលបញ្ជី ZTO = `zto`) · ផ្ទាំងលេខទូរស័ព្ទ ៖ ភ្ជាប់ ZTO ➜ COD · DOD `readOnly` + សារ `scanMoneyLockNote`។
+- **កែតម្លៃ Barcode** (`protected-edits.ts` · `barcode-ops.ts`) និង **⚙️ កែប្រែ COD, DOD & កញ្ចប់ដោយដៃ** (`more-menu.ts` · `stats-modals.ts`)៖ ពិនិត្យមុនសុំ PIN ➜ បដិសេធជាមួយសារខ្មែរ។
+- **Server**៖ Firebase rules ៖ `barcodes/$idx` នៃប្រវត្តិ ៖ កូដដដែល ➜ `src` មិនប្រែ ហើយ COD · DOD មិនប្រែ លើកលែង `src: 'sheet'` · `src` ទទួលតែ `zto`/`sheet` (ប្រវត្តិ និងធុងសំរាម)។ Supabase ៖ rules ដដែល (compile) + trigger `zoe_docs_barcode_source_guard` (ផ្គូផ្គងតាមកូដ មិនមែនរន្ធ · ប្រវត្តិ និងធុងសំរាម · គ្រប់ role) + RPC `zoe_scan_commit_v3` (ទទួល `src`; Client ធ្លាក់ទៅ v2/v1 ដោយដក `src` ពេល DB ចាស់) + flat map/hash ថ្មី (ផ្លូវលឿន `zoe_write` នៅបើក)។
+- **`src/features/sheet-list-pull.ts`** (ថ្មី) · **`CustomerDataTableModal.tsx`**៖ ប៊ូតុង «📥 ទាញបញ្ជីចូលជួរ» ៖ ទាញតារាង Sheet ១ ដង ➜ យកកូដដែលមិនទាន់មានក្នុង App (ថ្មីបំផុតតាមកន្លែងទំនេរក្នុងជួរ) ➜ ជួរ 📥 បំពេញពី cache តារាង (គ្មាន request បន្ថែម) ➜ អ្នកប្រើពិនិត្យ «👁️ មើល» មុនរក្សាទុក។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ ភ្ជាប់ ZTO ក៏នៅវាយ/កែ COD · DOD បាន ហើយប្តូរទៅ Sheet Lookup អាចកែលុយកញ្ចប់ដែលចូលពី ZTO។ ឥឡូវ ៖ App និង Server បដិសេធ · លេខទូរស័ព្ទ · Locker · បិទ/បើក · លុប នៅដូចមុន។
+- ⚠️ កញ្ចប់ដែលមានស្រាប់មុនកំណែនេះ (គ្មាន `src`) ជាប់សោ COD · DOD (ការពារទិន្នន័យ ZTO ចាស់) ទោះហាងប្រើ Sheet Lookup ក៏ដោយ។
+- ល្បឿន ៖ ស្កេនមិនបន្ថែម round trip (`src` ទៅជាមួយ commit ដដែល) · trigger រត់តែ UPDATE ប្រវត្តិ/ធុងសំរាមដែល `barcodes` ប្រែ (hash join ក្នុង memory · គ្មាន query បន្ថែម) · rules flat map ថ្មីរក្សាផ្លូវលឿន។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/zto-source-lock.test.ts` (ថ្មី ១៧) · `edit-pin-gates.test.tsx` (+៤) · `scanner-modal-queue.test.tsx` (+២) · `supabase-zto-import-perf.test.ts` (v3) · `rules-boolean-grouping.test.ts` (396) · `supabase-rls-test.js` (v3 · guard)។ ផ្ទៀងដោយដៃលើ Postgres ពិត (migration ទាំង ៩៤) ៖ ZTO បដិសេធ · Sheet កែបាន · លេខទូរស័ព្ទកែបាន · src មិនត្រឹមត្រូវ ➜ `bad_request`។
+- សកម្មភាពដោយដៃ (១) ៖ merge ➜ Supabase GitHub integration អនុវត្ត migration ៣ · Netlify deploy App · APK Release។
+- សកម្មភាពដោយដៃ (២) ៖ ហាង Firebase ៖ Publish `firebase-database.rules.min.json` ទៅ project អាជីវកម្ម។
+- សកម្មភាពដោយដៃ (៣) ៖ update App គ្រប់ទូរស័ព្ទ ៖ ទូរស័ព្ទកំណែចាស់ស្កេនកញ្ចប់គ្មាន `src` (ជាប់សោ មិនអាចកែលុយ)។
+
 ### ZoeW [2.50.280] — 2026-12-18 · ⏳ ការបិទ ឬបើកកញ្ចប់វិញពេលគ្មានបណ្តាញ ដែលឧបករណ៍ផ្សេងលុប ដក ស្តារ ឬស្កេនបន្ថែម មុនពេលចុះ Server បញ្ចប់ការផ្ទៀងដោយខ្លួនឯង · ស្លាក «ZTO ស្កេនត្រឡប់រួច» ក្នុងធុងសំរាម · Telegram និងលេខ 1 ជាប់ក្នុងការរំលឹកគណនី · កញ្ចប់ចិនទុក ១០ ថ្ងៃ · ក្នុងស្រុកមិនដក · 🔄 ត្រួត race ទូទាំង project ៖ ទូរស័ព្ទ Supabase ពីរកែព្រមគ្នាលែងបាត់ទិន្នន័យ · ផ្ទាំងពីរលែងបោះបង់ស្កេនគ្នា · ជួរ 📥 លែងគាំង 🔎 · listener Push APK មិនស្ទួន (A737 · A740–A750)
 
 **ZoeW** (`zoew-v541` ➜ `zoew-v544`) · Supabase ៖ migration ថ្មី ១ (`20261218100000_zoe_write_start_seq.sql` ៖ `private.zoe_apply_engine_v1` ឆ្លើយបន្ថែម `startSeq` · ការសរសេរ និង `zoe_ops` ដដែល) · គ្មាន rules Firebase · Function · env · ⛔ **ZoeKeyGen មិនប្រែ** · LOCK ZTO ៖ តែ `zto-list-sync.ts` (A746 · ម្ចាស់អនុញ្ញាត) · forbidden-zone មិនប៉ះ។ ម្ចាស់ស្នើបញ្ចូលការងារពីរ (A737–A746 · A747–A750) ក្នុង merge តែមួយ។ សំណើម្ចាស់ ៖ «សូមធ្វើការត្រួតពិនិត្យ race ទូទាំង project Zoe-System» · «ឬ duplicate listener» (តេស្តបរាជ័យមុន ➜ កែ ➜ PR តែមួយ)។ ការត្រួតគ្របលើ ៖ Supabase adapter និង SQL · ស្កេន · ប្រាក់ · Sign/outbox · listener/timer/subscription (remount · visibility · Login ម្តងទៀត · ប្តូរ backend/ហាង)។

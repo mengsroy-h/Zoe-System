@@ -61,6 +61,7 @@ import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import '../../../../ZoeW/src/app/flush';
 import { byId, mount, step, unmount } from './native/react-harness';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { ZTO_MONEY_LOCK_TEXT } from '../../../../ZoeW/src/features/data-source';
 
 function deferred<T>() {
     let resolve!: (v: T) => void;
@@ -125,10 +126,13 @@ function focus(id: string) {
 
 const answer = (body: any) => fetchGates.shift()!.resolve({ ok: true, status: 200, json: async () => body });
 
-function lookupOn(autoSubmit = true) {
+const ZTO_URL = 'https://shop.example/.netlify/functions/zto-order-detail?barcode={barcode}';
+const SHEET_URL = 'https://script.google.com/macros/s/SHEET_TEST/exec?barcode={barcode}';
+
+function lookupOn(autoSubmit = true, url = ZTO_URL) {
     appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({
         enabled: true, autoSubmit, fastMode: false,
-        url: 'https://shop.example/.netlify/functions/zto-order-detail?barcode={barcode}',
+        url,
         phoneField: 'phone', codField: 'cod', dodField: 'dod'
     }));
 }
@@ -139,8 +143,8 @@ function openScan(code: string) {
 }
 
 // ផ្ទាំង + Lookup នៅសល់តែផ្លូវមួយ ៖ «📋 បញ្ចូលច្រើន» ដែលរត់មុនបើក Lookup (`triggerScanAction(code, report)`)។
-function openLookupModal(code: string) {
-    lookupOn(true);
+function openLookupModal(code: string, url = ZTO_URL) {
+    lookupOn(true, url);
     step(() => triggerScanAction(code, () => {}));
 }
 
@@ -499,7 +503,7 @@ describe('Fast Mode ៖ ម៉ាស៊ីនស្កេនគ្មាន Ente
 describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយក្នុងផ្ទាំង (auto-lookup.ts · ផ្លូវ «📋 បញ្ចូលច្រើន» ដែលរត់មុនបើក Lookup)', () => {
     it('⛔ លុយ ៖ វាយ COD «1» (ចង់វាយ 15) ពេល lookup កំពុងរក ➜ lookup ស្គាល់ ➜ មិនរក្សាទុកស្វ័យប្រវត្តិ · លេខទូរស័ព្ទបំពេញ · ប្រាប់ចំនួន lookup ➜ វាយបន្ត «5» ➜ យល់ព្រម ➜ COD 15', async () => {
         const a = 'ZTQL' + seq + '0001';
-        openLookupModal(a);
+        openLookupModal(a, SHEET_URL);
         await settle();
         focus('modalCodInput');
         humanType('1');
@@ -524,7 +528,7 @@ describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយ
 
     it('⛔ lookup រកមិនឃើញ ពេលកំពុងវាយ COD ➜ cursor មិនលោតទៅលេខទូរស័ព្ទ (លេខបន្ទាប់មិនចូលប្រអប់ខុស)', async () => {
         const a = 'ZTQO' + seq + '0001';
-        openLookupModal(a);
+        openLookupModal(a, SHEET_URL);
         await settle();
         focus('modalCodInput');
         humanType('1');
@@ -536,6 +540,46 @@ describe('Auto save ពី lookup ↔ មនុស្សកំពុងវាយ
         await settle(200);
         expect(fieldValue('modalCodInput')).toBe('15');
         expect(fieldValue('modalPhoneInput')).toBe('');
+    });
+
+    it('🔒 ភ្ជាប់ ZTO ៖ COD · DOD ជាអានតែប៉ុណ្ណោះ (មនុស្សវាយមិនចូល) · តម្លៃមកពី ZTO · លេខទូរស័ព្ទវាយបាន · កញ្ចប់កត់ src zto', async () => {
+        const a = 'ZTQZ' + seq + '0001';
+        openLookupModal(a, ZTO_URL);
+        await settle();
+        expect((byId('modalCodInput') as HTMLInputElement).readOnly).toBe(true);
+        expect((byId('modalDodInput') as HTMLInputElement).readOnly).toBe(true);
+        expect(byId('scanMoneyLockNote').textContent).toBe(ZTO_MONEY_LOCK_TEXT);
+        focus('modalCodInput');
+        humanType('9');
+        await settle();
+        expect(fieldValue('modalCodInput')).toBe('');
+        answer({ found: true, phone: '', cod: 7, dod: 2 });
+        await settle(50);
+        await settle(50);
+        expect(fieldValue('modalCodInput')).toBe('7');
+        focus('modalPhoneInput');
+        humanType('012777888');
+        await settle(200);
+        expect(fieldValue('modalPhoneInput')).toBe('012777888');
+        await confirmPhone(false);
+        await settle(50);
+        expect(h.saves.map((x) => [x.phone, x.cod, x.dod])).toEqual([['012777888', 7, 2]]);
+        expect(Object.values(h.saves[0].barcodes as any).map((b: any) => b.src)).toEqual(['zto']);
+    });
+
+    it('Sheet Lookup ៖ COD · DOD វាយបាន · កញ្ចប់កត់ src sheet', async () => {
+        const a = 'ZTQS' + seq + '0001';
+        openLookupModal(a, SHEET_URL);
+        await settle();
+        expect((byId('modalCodInput') as HTMLInputElement).readOnly).toBe(false);
+        expect(document.getElementById('scanMoneyLockNote')).toBeNull();
+        answer({ found: false });
+        await settle(400);
+        step(() => { setFieldValue('modalPhoneInput', '012555666'); setFieldValue('modalCodInput', '4'); setFieldValue('modalDodInput', '1'); });
+        await confirmPhone(false);
+        await settle(50);
+        expect(h.saves.map((x) => [x.phone, x.cod, x.dod])).toEqual([['012555666', 4, 1]]);
+        expect(Object.values(h.saves[0].barcodes as any).map((b: any) => b.src)).toEqual(['sheet']);
     });
 
     it('⛔ ចុចប្រអប់ Locker (មិនទាន់វាយ) ពេល lookup កំពុងរក ➜ lookup រកមិនឃើញ ➜ cursor នៅ Locker', async () => {

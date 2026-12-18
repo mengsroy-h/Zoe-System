@@ -67,7 +67,7 @@
         "barcodes": {
           ".validate": "newData.hasChildren()",
           "$idx": {
-            ".validate": "newData.hasChildren()&&(!newData.parent().parent().hasChild('scanPending')&&newData.parent().parent().child('pricePending/phase').val()!=='admitted'||!data.hasChild('trashClaim')&&!data.hasChild('trashClaimAt')&&!newData.hasChild('trashClaim')&&!newData.hasChild('trashClaimAt'))",
+            ".validate": "newData.hasChildren()&&(!newData.parent().parent().hasChild('scanPending')&&newData.parent().parent().child('pricePending/phase').val()!=='admitted'||!data.hasChild('trashClaim')&&!data.hasChild('trashClaimAt')&&!newData.hasChild('trashClaim')&&!newData.hasChild('trashClaimAt'))&&(data.child('code').val()!==newData.child('code').val()||newData.child('src').val()===data.child('src').val()&&(data.child('src').val()==='sheet'||newData.child('cod').val()===data.child('cod').val()&&newData.child('dod').val()===data.child('dod').val()))",
             "cod": {
               ".validate": "newData.isNumber()&&newData.val()>=0"
             },
@@ -175,6 +175,9 @@
             },
             "ztoSignedExact": {
               ".validate": "newData.isBoolean()"
+            },
+            "src": {
+              ".validate": "newData.val()==='zto'||newData.val()==='sheet'"
             },
             "scanIntent": {
               ".validate": "newData.isString()&&newData.val().length>=37&&newData.val().length<=37"
@@ -504,6 +507,9 @@
             },
             "ztoSignedExact": {
               ".validate": "newData.isBoolean()"
+            },
+            "src": {
+              ".validate": "newData.val()==='zto'||newData.val()==='sheet'"
             },
             "scanIntent": {
               ".validate": "newData.isString()&&newData.val().length>=37&&newData.val().length<=37"

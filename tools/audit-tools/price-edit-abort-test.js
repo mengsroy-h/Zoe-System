@@ -86,7 +86,7 @@ const NEEDED = [
     'ledgerTokenSeen', 'ledgerRecordTokens', 'ledgerTotalsOf', 'ledgerOpRingOf', 'ledgerOpRing', 'ledgerOpWitness', 'ledgerTagged', 'ledgerDeltaIntent', 'ledgerDeltaCompanion', 'ledgerCompanionState',
     'normalizeBarcodesOf', 'ensureBarcodeArrayForItem', 'barcodeEntriesOf', 'sanitizeInput', 'formatScanStamp',
     'openViewListModal', 'closeModal', 'openModalHelper', 'viewListModalShowing',
-    'saveEditedBarcodePrice', 'itemHasRestoreMarkers', 'readRestoreServerNode', 'monthlyRootMutation',
+    'saveEditedBarcodePrice', 'ztoLookupConnected', 'ztoTrashModeOf', 'lookupApiIsZto', 'lookupApiIsPalm', 'itemHasRestoreMarkers', 'readRestoreServerNode', 'monthlyRootMutation',
     'statsMoney', 'statsPositive', 'barcodeRegistryKey', 'pickupBarcodeKey', 'collectedSetFromRecord',
     'collectedMarkValueOf', 'collectedDayHoldingKey', 'syncCollectedValueForBarcode',
     'reconcileCollectedHistory', 'reconcileCollectedPriceState', 'collectedMarksFor', 'collectedDayOfStamp',
@@ -144,6 +144,7 @@ function makeCtx(mode) {
         refreshCurrentHistoryView() {}, clearLookupStatus() {}, safeFocusScanner() {},
         originLabel() { return { icon: '', name: '', short: '', full: '' }; }, itemOriginOf() { return ''; },
         resumeScanVideo() {}, hidePhoneSuggestions() {}, showAppChrome() {},
+        __lookupCfg: null,
         __serverLedger: serverLedger, __serverHistory: serverHistory, __pending: pending
     };
 
@@ -236,11 +237,13 @@ function makeCtx(mode) {
     vm.runInContext(reactRuntime(SRC, { exclude: NEEDED }), ctx);
     // ⛔ `dbOp` ពិតហៅ `probeDatabaseLiveness()` ពេលព្យួរ (ការវាស់ភាពរស់ ៖ `emu/app-network-e2e-test`) ➜ stub «មិនវាស់»
     vm.runInContext('var probeDatabaseLiveness = function () { return Promise.resolve(null); };', ctx);
+    // ⛔ ការកំណត់ Lookup របស់ឧបករណ៍ ៖ សេណារីយ៉ូកំណត់ `__lookupCfg` (null = គ្មាន ZTO ➜ ផ្លូវកែតម្លៃធម្មតា)
+    vm.runInContext('var getLookupApiConfig = function () { return __lookupCfg; };', ctx);
     // ⛔ ការអាន server ក្នុង sandbox ឆ្លង `fb.get` (គ្មាន REST) · ជួររង់ចាំ monthly mutation ពិត (`monthlyRootMutation`)
     vm.runInContext('var txRestUrl = function () { return null; }; var txReadServerValue = function () { return Promise.reject(new Error("rest unused")); }; var monthlyQueues = new WeakMap();', ctx);
     ok('ថេរ DB_OP_TIMEOUT_MS · DAILY_COLLECTED_KEEP_DAYS ស្រង់ពីកូដដែលដឹកជាមួយ App (⛔ មិនចម្លងដោយដៃ)', !!(DB_OP_TIMEOUT && COLLECTED_DAYS),
         { DB_OP_TIMEOUT_MS: !!DB_OP_TIMEOUT, DAILY_COLLECTED_KEEP_DAYS: !!COLLECTED_DAYS });
-    const SHARED_CONSTS = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'LEDGER_OP_RING_MAX', 'TRASH_WRITE_SLOW_NOTICE_MS', 'SCAN_MONEY_MAX']
+    const SHARED_CONSTS = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'LEDGER_OP_RING_MAX', 'TRASH_WRITE_SLOW_NOTICE_MS', 'SCAN_MONEY_MAX', 'ZTO_MONEY_LOCK_TEXT']
         .map(name => ({ name, declaration: new RegExp('const ' + name + ' = [^;]+;').exec(SRC) }));
     const sharedMissing = SHARED_CONSTS.filter(entry => !entry.declaration).map(entry => entry.name);
     ok('ថេរ sandbox ' + SHARED_CONSTS.length + ' ស្រង់ពីកូដដែលដឹកជាមួយ App', sharedMissing.length === 0, { missing: sharedMissing });
@@ -309,6 +312,19 @@ function toastText(ctx) { return ctx.toasts.join(' | '); }
         ok('អ្នកប្រើទទួលសារប្រាប់ថាមិនជោគជ័យ',
             /មិនបានជោគជ័យ|មិនបានរក្សាទុក|មិនត្រូវបានកែ|លែងមាន/.test(toastText(ctx)), toastText(ctx));
         ok('⛔ មិនអះអាងថាជោគជ័យ', toastText(ctx).indexOf('បានកែប្រែទឹកប្រាក់តាមកញ្ចប់ជោគជ័យ') === -1, toastText(ctx));
+    }
+
+    // ═══ ១ក. 🔒 ភ្ជាប់ ZTO ក្រោយបើក editor ➜ ចុចរក្សាទុក មិនសរសេរ មិនប្រែលុយ ═══
+    console.log('\n=== ១ក. ភ្ជាប់ ZTO ក្រោយបើក editor ➜ បដិសេធពេលរក្សាទុក ===');
+    {
+        const ctx = setup('commit');
+        ctx.__lookupCfg = { enabled: true, url: 'https://zoew.netlify.app/.netlify/functions/zto-order-detail?barcode={barcode}' };
+        ctx.saveEditedBarcodePrice();
+        await settle(); await settle();
+        ok('គ្មានការសរសេរទៅ server', ctx.__writes.length === 0, ctx.__writes);
+        ok('សតិ និង server ៖ ចំណូលមិនប្រែ', memoryCod(ctx) === 0 && serverCod(ctx) === 0, { memory: memoryCod(ctx), server: serverCod(ctx) });
+        ok('តម្លៃ barcode នៅ server មិនប្រែ ($' + serverBarcodeCod(ctx) + ')', serverBarcodeCod(ctx) === 10);
+        ok('អ្នកប្រើទទួលសារចាក់សោ ZTO', toastText(ctx).indexOf('🔒') !== -1, toastText(ctx));
     }
 
     // ═══ ២. ⛔ ទិសផ្ទុយ ៖ commit ធម្មតា ═══════════════════════════════

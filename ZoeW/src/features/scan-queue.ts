@@ -271,16 +271,16 @@ function moneyIssueText(label: string, value) {
     return `⚠️ ${label} «${String(value).trim().slice(0, 24)}» មិនត្រឹមត្រូវ (អវិជ្ជមាន ឬមិនមែនជាលេខ) — សូមពិនិត្យ ហើយបំពេញដោយដៃ`;
 }
 
-function scheduleScanQueueRetry(queuedRow: QueueEntry, note: string) {
-    queuedRow.tries++;
+function scheduleScanQueueRetry(queuedRow: QueueEntry, note: string, busy = false) {
+    if (!busy) queuedRow.tries++;
     queuedRow.note = note;
-    if (queuedRow.tries > SCAN_QUEUE_RETRY_STEPS_MS.length) {
+    if (!busy && queuedRow.tries > SCAN_QUEUE_RETRY_STEPS_MS.length) {
         queuedRow.state = 'failed';
         return;
     }
     queuedRow.state = 'retry';
     queuedRow.retryMark = Date.now();
-    queuedRow.retryGap = SCAN_QUEUE_RETRY_STEPS_MS[queuedRow.tries - 1];
+    queuedRow.retryGap = busy ? SCAN_QUEUE_BUSY_RETRY_MS : SCAN_QUEUE_RETRY_STEPS_MS[queuedRow.tries - 1];
 }
 
 function askPinOnce() {
@@ -308,7 +308,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
     const source = currentScanSource();
     queuedRow.state = 'looking';
     queuedRow.note = '🔎';
-    queuedRow.src = undefined;
+    Object.assign(queuedRow, { src: undefined });
     lookupsRunning++;
     let outcome: 'fill' | 'miss' | 'busy' | 'locked' | '' = '';
     let moneyIssue = '';
@@ -319,7 +319,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
             if (!live()) return;
             outcome = 'miss';
             queuedRow.note = text;
-            if (!/^(⚙️|🏢)/u.test(String(text || ''))) queuedRow.src = source;
+            if (!/^(⚙️|🏢)/u.test(String(text || ''))) Object.assign(queuedRow, { src: source });
         },
         fill(phoneVal, codVal, dodVal, from: string) {
             if (!live()) return;
@@ -355,9 +355,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
         } else if (outcome === 'miss') {
             queuedRow.state = 'missing';
         } else if (outcome === 'busy') {
-            queuedRow.state = 'retry';
-            queuedRow.retryMark = Date.now();
-            queuedRow.retryGap = SCAN_QUEUE_BUSY_RETRY_MS;
+            scheduleScanQueueRetry(queuedRow, queuedRow.note, true);
         } else if (outcome === 'locked') {
             queuedRow.state = 'locked';
             queuedRow.note = '🔒 សូមវាយ PIN ដើម្បីដោះសោ Lookup';

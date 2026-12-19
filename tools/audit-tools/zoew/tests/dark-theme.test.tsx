@@ -370,3 +370,78 @@ it('⛔ style inline ក្នុង JSX មិនប្រើពណ៌ប៊ូ
     expect(inlineTokens).toBeGreaterThan(3);
     expect(bad).toEqual([]);
 });
+
+/* ---------- សៀវភៅណែនាំ (guide.html) ---------- */
+
+const GUIDE = fs.readFileSync(path.join(PUBLIC, 'guide.html'), 'utf8');
+const GUIDE_DARK_MEDIA = /^@media screen and \(prefers-color-scheme: dark\)$/;
+const guideCss = () => parseCss((GUIDE.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '');
+const guideDark = (rules: CssRule[]) => rules.filter((r) => r.media.some((m) => GUIDE_DARK_MEDIA.test(m)));
+const GUIDE_KEEP: [RegExp, string][] = [
+    [/^:focus-visible$/, 'ខ្សែ focus លឿង #F59E0B មើលឃើញលើផ្ទៃទាំង ២'],
+    [/^\.topbar$|^\.brand-mark$|^\.back-link$/, 'របាក្រហមម៉ាក ៖ អក្សរស និងស៊ុមស លើក្រហមដដែល'],
+    [/^footer a$/, 'តំណសលើ footer ងងឹតក្នុងពណ៌ទាំង ២'],
+    [/^\.steps > li::before$|^\.swatch$|^\.hex-chip$|^\.neutral$/, 'អក្សរសលើផ្ទៃពណ៌ (fill មិនប្តូរ ➜ វាស់ក្នុងតេស្តកម្រិតពន្លឺ)']
+];
+
+it('សៀវភៅណែនាំ ៖ គ្មាន JavaScript · ពណ៌ងងឹតតាម Dark mode របស់ទូរស័ព្ទ (`prefers-color-scheme`) តែលើអេក្រង់ (បោះពុម្ពនៅភ្លឺ)', () => {
+    expect(GUIDE).not.toMatch(/<script\b/i);
+    expect(GUIDE.slice(GUIDE.indexOf('<body'))).not.toMatch(/style="[^"]*(color|background)/i);
+    const rules = guideCss();
+    const dark = guideDark(rules);
+    expect(dark.flatMap((r) => r.selectors).length).toBeGreaterThan(10);
+    expect(rules.filter((r) => r.media.some((m) => /prefers-color-scheme/.test(m)) && !dark.includes(r))).toEqual([]);
+    const print = rules.filter((r) => r.media.some((m) => /\bprint\b/.test(m)));
+    expect(print.length).toBeGreaterThan(3);
+    const style = (GUIDE.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
+    expect(style.indexOf('prefers-color-scheme: dark')).toBeLessThan(style.indexOf('@media print'));
+});
+
+it('សៀវភៅណែនាំ ៖ រាល់ច្បាប់ពណ៌មានការសម្រេចងងឹត (ជាន់ ឬ KEEP មានហេតុផល) · KEEP គ្មានធាតុងាប់', () => {
+    const rules = guideCss();
+    const darkRules = guideDark(rules);
+    const dark = new Set(darkRules.flatMap((r) => r.selectors));
+    const missing: string[] = [];
+    const keepUsed = new Set<number>();
+    let seen = 0;
+    for (const rule of rules) {
+        if (darkRules.includes(rule) || !needsDarkDecision(rule)) continue;
+        for (const sel of rule.selectors) {
+            seen++;
+            if (dark.has(sel)) continue;
+            const k = GUIDE_KEEP.findIndex(([re]) => re.test(sel));
+            if (k !== -1) { keepUsed.add(k); continue; }
+            missing.push(sel);
+        }
+    }
+    expect(seen).toBeGreaterThan(15);
+    expect(missing).toEqual([]);
+    expect(GUIDE_KEEP.filter((_, i) => !keepUsed.has(i)).map(([, why]) => why)).toEqual([]);
+});
+
+it('សៀវភៅណែនាំ ៖ កម្រិតពន្លឺក្នុងងងឹត ≥ 4.5 (អក្សរ · តំណ · callout tint · អក្សរសលើផ្ទៃពណ៌)', () => {
+    const rules = guideCss();
+    const darkRules = guideDark(rules);
+    const base = Object.fromEntries(rules.find((r) => r.selectors.includes(':root') && !r.media.length)!.decls);
+    const darkRoot = darkRules.find((r) => r.selectors.includes(':root'))!;
+    const t: Record<string, string> = { ...base, ...Object.fromEntries(darkRoot.decls) };
+    const c = (name: string) => parseColor(t[name].toLowerCase());
+    const darkColor = (sel: string, prop: string) => {
+        const v = darkRules.find((x) => x.selectors.includes(sel))?.decls.find(([p]) => p === prop)?.[1] || '';
+        return parseColor((v.startsWith('var(') ? t[v.slice(4, -1)] : v).toLowerCase());
+    };
+    const white: Rgba = [255, 255, 255, 1];
+    const low: string[] = [];
+    const need = (label: string, a: Rgba, b: Rgba) => { if (ratio(a, b) < 4.5) low.push(label + ' = ' + ratio(a, b).toFixed(2)); };
+    for (const s of ['--paper', '--canvas']) for (const x of ['--ink', '--muted']) need(x + ' / ' + s, c(x), c(s));
+    for (const tint of ['--soft-blue', '--soft-green', '--soft-amber', '--soft-red', '--soft-purple']) need('--ink / ' + tint, c('--ink'), over(c(tint), c('--paper')));
+    need('a / --paper', darkColor('a', 'color'), c('--paper'));
+    need('.eyebrow / --canvas', darkColor('.eyebrow', 'color'), c('--canvas'));
+    need('.checklist ✓ / --paper', darkColor('.checklist li::before', 'color'), c('--paper'));
+    need('.equation / soft-purple', darkColor('.equation', 'color'), over(c('--soft-purple'), c('--paper')));
+    need('th', c('--ink'), darkColor('th', 'background'));
+    need('code', c('--ink'), darkColor('code', 'background'));
+    need('.skip-link', darkColor('.skip-link', 'color'), c('--ink'));
+    for (const fill of ['--brand', '--primary', '--danger', '--collected', '--pending', '--total']) need('#fff / ' + fill, white, c(fill));
+    expect(low).toEqual([]);
+});

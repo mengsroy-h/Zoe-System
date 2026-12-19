@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
     appName: 'ZoeW',
     webDir: 'dist',
     android: {
+        backgroundColor: '#00000000',
         allowMixedContent: false,
         webContentsDebuggingEnabled: false
     },

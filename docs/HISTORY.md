@@ -108,13 +108,13 @@
 **ZoeW** (`zoew-v545` ➜ `zoew-v546`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · LOCK ZTO និង forbidden-zone មិនប៉ះ។ សំណើម្ចាស់ ៖ «ជួយបង្កើត terms សម្រាប់ ZoeW ផង អោយ អ្នកប្រើ អាន agree or disagree» (ម្ចាស់ពិនិត្យសេចក្តីព្រាង និងគំរូមុន ហើយសម្រេច ៖ ខ្លី · គ្មានផ្នែកសំណង · ទំនាក់ទំនង Telegram ដែល App បង្ហាញស្រាប់ · ចូលជាធរមានថ្ងៃនេះ · កញ្ចប់ ZTO ដាក់ Locker បិទ/បើក លុបបានដូចមុន)។
 - **`src/core/terms.ts`** (ថ្មី)៖ `TERMS_VERSION` (១) · `TERMS_EFFECTIVE_DATE` · `TERMS_SECTIONS` (៧ ផ្នែក + ទំនាក់ទំនង) · `termsAccepted()` អាន `appLocalStore` ១ ដង (`TERMS_ACCEPT_KEY` ត្រូវតែស្មើ `TERMS_VERSION`) · `recordTermsAccepted()`។
 - **`src/app/components/TermsGate.tsx`** (ថ្មី) · **`src/main.tsx`**៖ `Root` គូរ `TermsGate` ជំនួស `<App />` រហូតដល់ «យល់ព្រម» ➜ App មិន boot (គ្មាន Login · listener · ការសរសេរ · Service Worker register) ពេលមិនទាន់យល់ព្រម។ «យល់ព្រម» បិទរហូតរមូរដល់ចប់ (អត្ថបទពេញ ១ អេក្រង់ ឬអេក្រង់ធំឡើងក្រោយបើក ➜ ចុចបានភ្លាម) · «មិនយល់ព្រម» ➜ ផ្ទាំងបញ្ជាក់ ➜ «ចាកចេញ» (APK ៖ `App.minimizeApp()`) ឬ «អានម្តងទៀត»។ build វាស់ (`VITE_EXPOSE_GLOBALS=1`) រំលងផ្ទាំងនេះ ដូច្នេះ checker browser របស់ measure-root មិនប្រែ។
-- **`src/styles/react-root.css`**៖ class `.terms-gate*` ប្រើ token ពណ៌ដដែល (light/dark) · `app.css` (LOCK) មិនប៉ះ។
+- **`src/styles/react-root.css`**៖ class `.terms-gate*` ប្រើ token ពណ៌ដដែល (light/dark) · ទំហំអក្សរតាម `--fs-unit` · `app.css` (LOCK) មិនប៉ះ។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - ពីមុន ៖ App boot ភ្លាម។ ឥឡូវ ៖ ឧបករណ៍ដែលមិនទាន់យល់ព្រមកំណែ ១ (រួមទាំងឧបករណ៍ដែលកំពុងប្រើ) ឃើញលក្ខខណ្ឌម្តង មុនផ្ទាំងចូលប្រព័ន្ធ។ ការងាររង់ចាំ (journal · ជួរស្កេន · Sign outbox) មិនត្រូវលុប ៖ វាបន្តពេល App boot ក្រោយ «យល់ព្រម»។
 - ល្បឿន ៖ ឧបករណ៍ដែលយល់ព្រមរួច អាន localStorage ១ ដងពេលបើក App ហើយ boot ដូចមុន ➜ មិនប៉ះការអាន · សរសេរ · sync ជាមួយ backend ឬ ZTO ទេ។
-- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/terms-gate.test.tsx` (ថ្មី ៦) · `npm run smoke` ៖ build ផលិតកម្ម ឧបករណ៍ថ្មី ➜ `#termsGate` គ្មាន navbar ហើយ «យល់ព្រម» បិទ · checker ដែលវាស់ build ផលិតកម្ម (`smoke` · `sw:check` · `native:check` · `rules:check`) ដាក់ key យល់ព្រមដេរីវេពីប្រភពតាម `tools/audit-tools/zoew/scripts/terms-seed.mjs` (ថ្មី) ហើយឈប់មុនបើក browser ពេលដេរីវេ key មិនបាន · `theme:check` · history-window · checker build វាស់ រំលងផ្ទាំងតាម `VITE_EXPOSE_GLOBALS` · `build-checker-freshness.test.ts` (+២ · fixture ប្រភព terms) · `operator-tool-fixes.test.ts` (`termsOk` ក្នុង gate smoke) · `dark-theme.test.tsx` (KEEP ៖ អក្សរសលើប៊ូតុង «យល់ព្រម»/«ចាកចេញ» · ផ្ទៃពីក្រោយប្រអប់បញ្ជាក់)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/terms-gate.test.tsx` (ថ្មី ៦) · `npm run smoke` ៖ build ផលិតកម្ម ឧបករណ៍ថ្មី ➜ `#termsGate` គ្មាន navbar ហើយ «យល់ព្រម» បិទ · checker ដែលវាស់ build ផលិតកម្ម (`smoke` · `sw:check` · `native:check` · `rules:check`) ដាក់ key យល់ព្រមដេរីវេពីប្រភពតាម `tools/audit-tools/zoew/scripts/terms-seed.mjs` (ថ្មី) ហើយឈប់មុនបើក browser ពេលដេរីវេ key មិនបាន · `theme:check` · history-window · checker build វាស់ រំលងផ្ទាំងតាម `VITE_EXPOSE_GLOBALS` · `build-checker-freshness.test.ts` (+២ · fixture ប្រភព terms) · `operator-tool-fixes.test.ts` (`termsOk` ក្នុង gate smoke) · `dark-theme.test.tsx` (KEEP ៖ អក្សរសលើប៊ូតុង «យល់ព្រម»/«ចាកចេញ» · ផ្ទៃពីក្រោយប្រអប់បញ្ជាក់) · `connection-browser-boundaries.test.ts` (build ផលិតកម្មដាក់ key យល់ព្រម) · `repository-file-coverage.json` (ឯកសារថ្មី ៤)។
 - កំណត់ត្រាលើ backend តាមសមាជិក (ក្រោយ Login) មិនទាន់ធ្វើ ៖ rules Firebase សល់កន្លែង ៣២ byte (`RULES_PUBLISH_MAX_BYTES`) ➜ ផ្លូវថ្មីមិនទាន់ដាក់បាន។
 - សកម្មភាពដោយដៃ ៖ merge ➜ Netlify deploy App · APK Release ➜ update App គ្រប់ទូរស័ព្ទ ហើយចុច «យល់ព្រម» ម្តងលើឧបករណ៍នីមួយៗ។ គ្មាន Publish rules · គ្មាន SQL។
 
@@ -1932,6 +1932,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/compat-paths-gone.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/config-modal.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/config-qr-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/connection-browser-boundaries.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/connection-flow-contract.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/connection-request-owner.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/connection-scope-discovery.test.ts` | — | ផ្នែក ៨ |

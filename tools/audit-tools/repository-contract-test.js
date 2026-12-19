@@ -1287,8 +1287,8 @@ scenario('audit cache ៖ ទាញម្ដង · ផ្ទៀង checksum · �
     const mutations = [
         ['cache mount ខ្វះត្រូវបដិសេធ', audit, compose.replace('audit-binaries:/opt/zoe-cache', 'missing:/opt/zoe-cache'), preparation, runner, owner],
         ['comment មិនជំនួស init command', audit.replace('run: bash tools/actions-runners/prepare-audit-cache.sh init', '# run: bash tools/actions-runners/prepare-audit-cache.sh init'), compose, preparation, runner, owner],
-        ['database preparation ខ្វះត្រូវបដិសេធ', audit.replace('run: bash tools/actions-runners/prepare-audit-cache.sh database', 'run: echo database'), compose, preparation, runner, owner],
-        ['database preparation ក្រោយ run-all មិនត្រឹមត្រូវ', audit.replace('run: bash tools/actions-runners/prepare-audit-cache.sh database', 'run: echo database') + '\nrun: bash tools/actions-runners/prepare-audit-cache.sh database\n', compose, preparation, runner, owner],
+        ['database preparation ខ្វះត្រូវបដិសេធ', audit.replaceAll('run: bash tools/actions-runners/prepare-audit-cache.sh database', 'run: echo database'), compose, preparation, runner, owner],
+        ['database preparation ក្រោយ run-all មិនត្រឹមត្រូវ', audit.replaceAll('run: bash tools/actions-runners/prepare-audit-cache.sh database', 'run: echo database') + '\nrun: bash tools/actions-runners/prepare-audit-cache.sh database\n', compose, preparation, runner, owner],
         ['JAR export ខ្វះត្រូវបដិសេធ', audit, compose, preparation.replace('ZOE_RTDB_JAR=', 'OTHER_JAR='), runner, owner],
         ['owned wrapper ខ្វះត្រូវបដិសេធ', audit, compose, preparation, runner.replace('node tools/audit-tools/owned-rtdb-command.js --state', 'node tools/audit-tools/other.js --state'), owner],
         ['owner មិនប្រើ prepared JAR ត្រូវបដិសេធ', audit, compose, preparation, runner, owner.replace('env.ZOE_RTDB_JAR', 'env.OTHER_JAR')],

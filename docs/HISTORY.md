@@ -891,6 +891,10 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «សូមធ្វើការ deep audit ស្វែងរកចន្លោះ … Backend ទាំង២ supabase និង firebase» · «ពីពេលនេះ PR ១ = commit ១»
+
+- **A751 · CI ៖ ការនាំចូល ZTO ៨ ករណីមិនដែលរត់លើ Supabase (ចន្លោះតេស្ត · មិនមែនកំហុស App)**៖ `run-all.sh` រត់ `emu/import-native-I100-*` ទាំង ៨ ជាមួយ `--provider=native` ➜ របាយការណ៍ CI សរសេរ `sql: UNRUN` · `crossProviderParity: UNRUN_SINGLE_PROVIDER` ដោយស្មោះ ប៉ុន្តែគ្មាន job ណារត់ផ្នែក SQL ឡើយ ➜ ការប្រែប្រួលលុយ · ចំនួនលើ Supabase ក្នុងការនាំចូល ZTO មិនមានអ្នកយាមក្នុង CI។ វាស់ក្នុង session (commit `3f0c97b`) ៖ `emu/import-paired-ci-runner.js` គ្មាន argument (ករណីទាំង ៨ · Firebase emulator + PostgreSQL ពិត) ➜ ៨/៨ PASS ទាំង provider ពីរ (លុយ · ចំនួន · លេខកូដស្មើគ្នា)។ ជា root ៖ PostgreSQL មិនចាប់ផ្តើម ➜ ផ្នែក SQL `UNRUN` ហើយ runner ធ្លាក់ (មិនមែនបៃតងក្លែង)។ កែ ៖ job `zto-native-evidence` ក្នុង `audit.yml` ដំឡើង firebase-tools · ទាញ RTDB emulator · រត់ runner គ្មាន argument (ទង់ STRICT) · `repository-contract-test` ៖ mutation «database preparation» ដក command ទាំងអស់ (`replaceAll`) ព្រោះ workflow មាន command នោះពីរកន្លែង។ សំណើ «PR ១ = commit ១» កត់ក្នុង `CLAUDE.md` ច្បាប់ ១ (squash merge · ប្រវត្តិ `main` ចាស់នៅដដែល)។
+
 ### 2026-12-18 · សំណើម្ចាស់គម្រោង ៖ «សូមធ្វើការត្រួតពិនិត្យ race ទូទាំង project Zoe-System» · «ឬ duplicate listener»
 
 - **A747 · Supabase ៖ ការសរសេរ no-op រំលង cursor delta ហួស commit របស់ឧបករណ៍ផ្សេង ➜ ទូរស័ព្ទមើលទិន្នន័យចាស់ជារៀងរហូត (High · race ពីរឧបករណ៍)**៖ `private.zoe_apply_engine_v1` ឆ្លើយ `seq` = head ពេល batch មិនប្រែអ្វី (no-op) · Client (`applyWriteResult`) ចាត់ទុក `res.seq === cursor + 1` ថាជា commit របស់ខ្លួន ➜ ទូរស័ព្ទ A cursor 5 · B commit seq 6 · A សរសេរ no-op ➜ ឆ្លើយ 6 គ្មាន docs ➜ A ផ្លាស់ cursor ទៅ 6 ➜ delta ក្រោយមិនដែលទាញ doc របស់ B (broadcast 6 ≤ cursor)។ វាស់ ៖ Postgres ពិត (`supabase-noop-write-seq.pg.test.ts` ៖ no-op ក្រោយ B ➜ `seq` = cursorA+1 គ្មាន docs) · តេស្ត Client ពីរករណីធ្លាក់លើកូដមុន។ កែ ៖ migration ថ្មីបន្ថែម `startSeq` (head មុន batch) ក្នុងចម្លើយ (ឯកសារ `zoe_ops` ដដែល ➜ replay ឆ្លើយគ្មាន `startSeq` ➜ ទាញ delta) · Client រំលងតែពេល `startSeq === cursor` និង `seq > cursor`។ តេស្តកិច្ចសន្យាដែលចង engine (`supabase-original-tenant.pg.test.ts` C04 · `zto-restore-protocol.pg.test.ts` · `supabase-pickup-reset-applied-test.cjs`) ដក fragment `'startSeq', head` តែមួយតាម `tools/audit-tools/reviewed-write-start-seq.cjs` ➜ engine ប្រែផ្សេងពីនេះ ឬ fragment បាត់/ស្ទួន ➜ ធ្លាក់។
@@ -1682,7 +1686,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `emu/app-network-e2e-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/app-writes-rules-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/crud-rules-flow` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `emu/import-paired-ci-runner` | — | ផ្នែក ៩ |
+| `emu/import-paired-ci-runner` | ផ្នែក ២ | ផ្នែក ៩ |
 | `emu/import-paired-sdk-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `emu/ledger-revert-emu-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `emu/license-seat-rules-test` | — | ផ្នែក ១ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1790,7 +1794,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `registry-orphan-list` | — | ផ្នែក ១ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `registry-orphan-list-test` | — | ផ្នែក ១ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `registry-release-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `repository-contract-test` | — | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `repository-contract-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `repository-file-coverage` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `restore-finalization-fence-test` | — | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `restore-marker-hygiene-test` | — | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |

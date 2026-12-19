@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 const root = path.resolve(__dirname, '../../../..');
 const require = createRequire(import.meta.url);
-const { restoreAttestationRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection, restoreSourceLockRulesProjection } = require(root + '/tools/audit-tools/restore-attestation-rules-scope.cjs');
+const { restoreAttestationRulesProjection, restoreRowClaimRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection, restoreSourceLockRulesProjection } = require(root + '/tools/audit-tools/restore-attestation-rules-scope.cjs');
 const load = (version: string) => JSON.parse(fs.readFileSync(root + '/supabase/migrations/' + version + '_zoe_rules.sql', 'utf8').split('$zoe_rules_json$')[1]);
 const before = load('20261114010845'), after = load('20261114161533');
 const publication = load('20261114181432');
@@ -89,5 +89,24 @@ for (const [name, mutate] of [
 ] as const) it('rejects a controlled source lock mutation: ' + name, () => {
     const changed = structuredClone(sourceLock); mutate(changed);
     expect(() => restoreSourceLockRulesProjection(changed)).toThrow();
+    expect(() => restoreAttestationRulesProjection(changed, before)).toThrow();
+});
+const rowClaim = load('20261219135724');
+it('A756 ៖ projects only the new scan row claim root onto the source lock tree', () => {
+    const saved = JSON.stringify(rowClaim);
+    expect(restoreRowClaimRulesProjection(rowClaim)).toEqual(sourceLock);
+    expect(restoreAttestationRulesProjection(rowClaim, before)).toEqual(before);
+    expect(JSON.stringify(rowClaim)).toBe(saved);
+});
+for (const [name, mutate] of [
+    ['row claim validate removed', (r: any) => { r.c.zoew_scan_row_claims.x.r.v = { t: 'l', v: true }; }],
+    ['row claim object values accepted', (r: any) => { r.c.zoew_scan_row_claims.x.r.v = r.c.zoew_scan_row_claims.x.r.v.l.l; }],
+    ['row claim root made writable', (r: any) => { r.c.zoew_scan_row_claims.w = { t: 'l', v: true }; }],
+    ['row claim key unbounded', (r: any) => { r.c.zoew_scan_row_claims.x.r.v = r.c.zoew_scan_row_claims.x.r.v.l.r; }],
+    ['unrelated revenue rule', (r: any) => { r.c.zoew_daily_revenue_cod_dod.x.r.v = { t: 'l', v: true }; }],
+    ['optimization hint poisoned', (r: any) => { r.c.zoew_scan_history_cod_dod.x.r.w.f = { b: 'r', l: ['foreign'] }; }]
+] as const) it('A756 ៖ rejects a controlled row claim mutation: ' + name, () => {
+    const changed = structuredClone(rowClaim); mutate(changed);
+    expect(() => restoreRowClaimRulesProjection(changed)).toThrow();
     expect(() => restoreAttestationRulesProjection(changed, before)).toThrow();
 });

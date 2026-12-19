@@ -43,7 +43,7 @@ let failRead: (path: string) => boolean = () => false;
 async function traced<T>(kind: string, path: string, run: () => Promise<T>): Promise<T> {
     const depth = doneDepth + 1;
     trace.push({ kind, path, depth });
-    try { return await run(); } finally { doneDepth = Math.max(doneDepth, depth); }
+    try { const value = await run(); await new Promise(resolve => setTimeout(resolve, 0)); return value; } finally { doneDepth = Math.max(doneDepth, depth); }
 }
 const resetTrace = () => { trace = []; doneDepth = 0; };
 const serialDepth = () => Math.max(0, ...trace.map(step => step.depth));

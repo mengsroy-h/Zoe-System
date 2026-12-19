@@ -21,10 +21,12 @@ import { finishPendingScan, notePendingScan, pendingScanIsCurrent, pendingScanIs
 import { persistZtoImportVerdict } from '../features/zto-status';
 import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-proof';
 import { rowOperationActive } from './row-operation-lock';
+import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';
 import { dbOp, DB_OP_TIMEOUT_MS } from './network';
 import type { BackendScanCommitItem, BackendScanCommitResult } from './backend-types';
 
 const activeScans = new Map<string, PendingScanHandle>();
+const freshScanAdmissions = new WeakSet<PendingScanHandle>();
 const liveImportCollected = new WeakMap<PendingScanHandle, ScanOperation>();
 const originalScanHandles = new WeakSet<PendingScanHandle>();
 let recoveryOwner: any = null;
@@ -293,6 +295,7 @@ async function admittedOperation(handle: PendingScanHandle, operation: ScanOpera
 
 export async function claimScanOperation(handle: PendingScanHandle, code: string) {
     const original = operationOf(handle);
+    freshScanAdmissions.delete(handle);
     if (!original || original.code !== code) return 'unknown';
     activeScans.set(original.id, handle);
     try {
@@ -309,7 +312,10 @@ export async function claimScanOperation(handle: PendingScanHandle, code: string
         const result = await handle.sdk.runTransaction(ref, updater, { applyLocally: false });
         if (!operationCurrent(handle, operation)) return 'unknown';
         const stored = await readOperationNode(handle, operation, 'zoew_barcode_registry/' + operation.registryKey);
-        if (scanRegistryOwned(stored, operation)) return 'claimed';
+        if (scanRegistryOwned(stored, operation)) {
+            if (operation.phase === 'admitted') freshScanAdmissions.add(handle);
+            return 'claimed';
+        }
         if (result?.committed === false && stored !== null) {
             await cancelScanOperation(handle);
             return 'taken';
@@ -370,6 +376,12 @@ async function prepareScanMonth(handle: PendingScanHandle, operation: ScanOperat
     });
     const bucket = await readOperationNode(handle, operation, 'zoew_monthly_revenue_cod_dod/' + operation.month);
     return validLedgerBucket(bucket) && ledgerTokenSeen(bucket, operation.monthToken);
+}
+
+function scanRowJoinable(row, scanDate, phone, closedAt) {
+    return !!row && typeof row === 'object' && !row.clearClaim && !itemHasRestoreMarkers(row) && row.scanDate === scanDate && row.phone === phone
+        && (row.isClosed === true) === (closedAt > 0)
+        && !barcodeEntriesOf(row.barcodes).some(({ barcode }) => barcode?.trashClaim || barcode?.trashClaimAt);
 }
 
 export function stagedScanRow(current, operation: ScanOperation, phone, locker, closedAt, src?) {
@@ -472,21 +484,40 @@ export async function commitScanBatchOnServer(db, items: BackendScanCommitItem[]
 export async function saveScanOperation(handle: PendingScanHandle, phone, locker, closedAt = 0) {
     const original = operationOf(handle);
     if (!original) return 'unknown';
+    const admittedHere = freshScanAdmissions.delete(handle);
     if (pendingScanIsLive(original.id, handle)) originalScanHandles.add(handle);
     activeScans.set(original.id, handle);
+    let rowClaim: ScanRowClaim | null = null;
+    const claimCurrent = () => scanMayStartEffect(handle, original);
+    const releaseCurrent = () => operationCurrent(handle, original);
     try {
         const payloadHash = await scanPayloadHash(phone, locker, closedAt);
-        let operation = await readOperationNode(handle, original, SCAN_OPERATIONS_ROOT + '/' + original.id);
+        const localRow = () => phone === 'គ្មានលេខ' ? null : dataState.scanHistory.find(item => item.phone === phone
+            && item.scanDate === original.scanDate && (item.isClosed === true) === (closedAt > 0));
+        const freshTarget = generateUniqueId();
+        const reading = readOperationNode(handle, original, SCAN_OPERATIONS_ROOT + '/' + original.id);
+        const claiming = admittedHere && !localRow() ? takeScanRowClaim(handle.sdk, handle.db, scanRowClaimKey(original.scanDate, phone, closedAt > 0), freshTarget, claimCurrent) : null;
+        let operation;
+        try { operation = await reading; }
+        finally { rowClaim = claiming ? await claiming : null; }
         if (!scanOperationSame(operation, original, false)) { scanHeld(handle); return 'unknown'; }
         if (operation.phase === 'committed') return await finishCommittedScan(handle, operation) || 'unknown';
         if (operation.phase === 'cancelled') return 'unknown';
         if (!scanMayStartEffect(handle, operation)) { scanHeld(handle); return 'unknown'; }
         let preparedHere = false;
         if (operation.phase === 'admitted') {
-            const existing = phone === 'គ្មានលេខ' ? null : dataState.scanHistory.find(item => item.phone === phone
-                && item.scanDate === original.scanDate && (item.isClosed === true) === (closedAt > 0));
+            const existing = localRow();
             if (rowOperationActive(existing)) { await cancelScanOperation(handle); return 'unknown'; }
-            const prepared = { ...operation, phase: 'prepared', targetId: existing?.id || generateUniqueId(), payloadHash, phone, locker, closedAt };
+            let targetId = existing?.id;
+            if (!targetId) {
+                const resolved = await resolveScanRowTarget(handle.sdk, handle.db, rowClaim, freshTarget,
+                    row => scanRowJoinable(row, original.scanDate, phone, closedAt), claimCurrent);
+                targetId = resolved.id;
+                if (resolved.claim !== rowClaim && rowClaim?.mine) await releaseScanRowClaim(handle.sdk, handle.db, rowClaim, releaseCurrent);
+                rowClaim = resolved.claim;
+                if (!scanMayStartEffect(handle, operation)) throw new Error('Scan operation owner changed');
+            }
+            const prepared = { ...operation, phase: 'prepared', targetId, payloadHash, phone, locker, closedAt };
             const update: any = value => scanMayStartEffect(handle, original) && (value === null
                 || scanOperationSame(value, original, false) && value.phase === 'admitted') ? prepared : undefined;
             update.txOutcomeWitness = value => scanOperationSame(value, prepared) && value.phase === 'prepared' ? 'applied' : null;
@@ -495,6 +526,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
             operation = await readOperationNode(handle, original, SCAN_OPERATIONS_ROOT + '/' + original.id);
         }
         if (!scanOperationValid(operation) || operation.phase !== 'prepared' || operation.payloadHash !== payloadHash) { scanHeld(handle); return 'unknown'; }
+        if (rowClaim?.mine && rowClaim.id === operation.targetId) rowClaim = null;
         notePendingScan(handle, 'save-pending', operation.targetId);
         const monthReady = preparedHere ? await prepareScanMonth(handle, operation)
             : ledgerTokenSeen(await readOperationNode(handle, operation, 'zoew_monthly_revenue_cod_dod/' + operation.month), operation.monthToken);
@@ -529,6 +561,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
         scanHeld(handle);
         return 'unknown';
     } finally {
+        if (rowClaim?.mine) void releaseScanRowClaim(handle.sdk, handle.db, rowClaim, releaseCurrent);
         if (activeScans.get(original.id) === handle) activeScans.delete(original.id);
         if (!liveImportCollected.has(handle)) {
             releasePendingScan(handle);

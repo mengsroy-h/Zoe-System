@@ -342,6 +342,7 @@ function buildContext(backend = 'supabase') {
         runAutomaticCollectedCleanup: () => {},
         resumePickupIntents: () => {},
         runEvidenceRetentionSweep: () => {},
+        sweepScanRowClaims: async () => 0,
         runAutomaticCleanupRules: () => { log.cleanupRuns++; },
         CLEANUP_SWEEP_BATCH: 8,
         ZoeErrors: { capture: (e) => log.captures.push(e) }

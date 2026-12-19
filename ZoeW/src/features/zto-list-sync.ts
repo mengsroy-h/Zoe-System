@@ -20,7 +20,7 @@ import { lookupApiIsPalm, safeLookupReason } from './customer-table-prefetch';
 import { buildLookupRequestHeaders, ztoIdToken } from './lookup-api';
 import { ztoIdentityTargetTrusted } from '../platform/native';
 import { requestPinBeforeConfig } from './pin';
-import { addOrUpdateEntry, dropOptimisticBarcode } from './scan-action';
+import { SCAN_COMMIT_NOT_STARTED, addOrUpdateEntry, dropOptimisticBarcode } from './scan-action';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, warnPendingScans } from '../services/scan-pending';
 import { cancelScanOperation, commitScanBatchOnServer, finishScanImportCollected, importPickupEpoch, scanCommitItem } from '../services/scan-operation';
 import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, persistZtoImportVerdict, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked, ztoOldestOpenStamp, ztoOpenSinceDay } from './zto-status';
@@ -1467,6 +1467,8 @@ export async function importZtoListRows() {
                     } else if (verdict.status === 'bad_request') {
                         failed++;
                         finishPendingScan(scanEvidence, 'not-started');
+                    } else if (SCAN_COMMIT_NOT_STARTED.has(verdict.status) && finishPendingScan(scanEvidence, 'not-started')) {
+                        failed++;
                     } else {
                         try { notePendingScan(scanEvidence, 'hold'); } catch (e) {}
                         pending++;

@@ -64,6 +64,7 @@
 
 ### 🔍 Recovery និងចន្លោះការផ្ទៀង
 
+- **កំហុសកូដទាបដែលនៅបើក (ផ្នែក ២ A752)**៖ ភ្ជាប់ listener វិញក្រោយ `forceExpireSession` (`db-listeners.ts`) · callback realtime Supabase គ្មាន generation gate (`supabase-rtdb.ts` ៖ ទាញ delta បន្ថែមតែប៉ុណ្ណោះ) · admin audit-export paging (`archive_seq`)។ គ្មានប្រាក់ · គ្មានការសរសេរស្ទួន។
 - **Reset និងភស្តុតាងចាស់**៖ Client អាចប្រើ active migrations ៧២ ដដែល; SQL candidate នៅ `supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql` នៅក្រៅ auto-deploy path; promote ទៅ migrations និងអនុវត្តក្រោយ backup/drain។ Production នៅ GC ២ ថ្ងៃ; ការរក្សា typed operation receipts មិនទាន់ live។ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
@@ -102,6 +103,18 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.283] — 2026-12-19 · 📥 ទាញបញ្ជី ZTO លើហាង Supabase ៖ ជួរដែល Server បដិសេធមុនសរសេរ មិនជាប់ «ការស្កេនមិនទាន់ចប់»
+
+**ZoeW** (`zoew-v546` ➜ `zoew-v547`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env។ LOCK ZTO ៖ `src/features/zto-list-sync.ts` កែតាមសំណើម្ចាស់ «កែវា» (2026-12-19 · ផ្នែក ២ A752) ហើយ sha256 ថ្មីក្នុង `zto-lock.test.ts`។
+- **`src/features/zto-list-sync.ts`** `importZtoListRows()` (ផ្លូវ batch Supabase)៖ ចម្លើយ `busy` · `held` · `failed` · `duplicate_in_batch` របស់ `zoe_scan_commit_v2` ➜ បិទភស្តុតាងស្កេនជា not-started ហើយរាប់ «បរាជ័យ» (`SCAN_COMMIT_NOT_STARTED` ដូចជួរ 📥 · A593) · `in_progress` · `conflict` · `cancelled` និងចម្លើយមិនស្គាល់ នៅ HOLD សម្រាប់ recovery ដដែល។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ ជួរដែល Server បដិសេធ (ឧ. ឧបករណ៍ផ្សេងកំពុងកែជួរអតិថិជនដដែល) ជាប់ «ការស្កេនមិនទាន់ចប់» រហូតដល់ PIN owner exit ហើយរាប់ក្នុង `SCAN_EVIDENCE_MAX_PENDING` ➜ ពេញ ➜ ការស្កេនថ្មីត្រូវបដិសេធ។ ឥឡូវ ៖ ជួររាប់ «បរាជ័យ» ហើយទាញបញ្ជីម្តងទៀតបញ្ចូលបាន។ លុយ · ចំនួនកញ្ចប់ · អតិថិជន មិនប្រែ (Server មិនបានសរសេរអ្វីសោះ)។ Firebase មិនប្រែ។
+- ល្បឿន ៖ ការពិនិត្យ `Set` មួយក្នុងមួយចម្លើយ ➜ មិនបន្ថែមការហៅ Server ឬ ZTO។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/zto-list-refusal-evidence.test.tsx` (ថ្មី ៧ ៖ ៤ ធ្លាក់លើកូដមុន · control ៣) · តេស្តដែលប៉ះការនាំចូល ZTO ទាំង ៥៦ ឯកសារ ៩២៦ ជាប់ · `emu/import-paired-ci-runner` ៨/៨ ទាំង Firebase និង Supabase។
+- សកម្មភាពដោយដៃ ៖ merge ➜ Netlify deploy App · APK Release ➜ update App គ្រប់ទូរស័ព្ទ។ គ្មាន Publish rules · គ្មាន SQL។
 
 ### ZoeW [2.50.282] — 2026-12-19 · 📜 លក្ខខណ្ឌប្រើប្រាស់ ZoeW ៖ អាន ➜ «យល់ព្រម» ឬ «មិនយល់ព្រម» មុន App boot
 
@@ -891,6 +904,9 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ deep audit ទូទាំង project · «កែវា» (ការនាំចូលបញ្ជី ZTO លើ Supabase)
+
+- **A752 · Supabase ៖ ការនាំចូលបញ្ជី ZTO ទុកជួរដែល Server បដិសេធមុនសរសេរ ក្នុង HOLD រហូត (Medium · ឧបករណ៍ច្រើន)**៖ ធាតុ (១) នៃ «រកឃើញ ប៉ុន្តែមិនកែ» ថ្ងៃ 2026-12-18។ `importZtoListRows()` ដោះស្រាយ `taken` · `bad_request` តែមិនមាន `SCAN_COMMIT_NOT_STARTED` (A593 កែតែជួរ 📥 · ការស្កេនដោយដៃ) ➜ `busy` · `held` · `failed` · `duplicate_in_batch` ➜ `notePendingScan(…, 'hold')` ➜ recovery អាន `zoew_scan_operations/<id>` ដែលមិនធ្លាប់សរសេរ ➜ HOLD ម្តងទៀត ➜ «ការស្កេនមិនទាន់ចប់» រាប់ក្នុង `SCAN_EVIDENCE_MAX_PENDING`។ វាស់ ៖ `zto-list-refusal-evidence.test.tsx` លើ `3f0c97b` ៖ ៤/៤ ធ្លាក់ (`finishPendingScan` មិនដែលហៅ) · control `in_progress` · `conflict` · `cancelled` ៣/៣ ជាប់។ ក្រោយកែ ៧/៧។ ធាតុដែលនៅបើកពីថ្ងៃ 2026-12-18 ៖ (៣) ជួរពីរលេខដដែលលើ Firebase ពេលស្កេនព្រមគ្នា ៖ អតិថិជនរាប់តាម key លេខទូរស័ព្ទ (`pickedUpPhones`) និងកញ្ចប់តាមសំណុំ barcode ➜ មិនរាប់ស្ទួន · មិនប៉ះលុយ (រូបរាងតែប៉ុណ្ណោះ) · (៤) · (៥) នៅទាប។
 ### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «សូមធ្វើការ deep audit ស្វែងរកចន្លោះ … Backend ទាំង២ supabase និង firebase» · «ពីពេលនេះ PR ១ = commit ១»
 
 - **A751 · CI ៖ ការនាំចូល ZTO ៨ ករណីមិនដែលរត់លើ Supabase (ចន្លោះតេស្ត · មិនមែនកំហុស App)**៖ `run-all.sh` រត់ `emu/import-native-I100-*` ទាំង ៨ ជាមួយ `--provider=native` ➜ របាយការណ៍ CI សរសេរ `sql: UNRUN` · `crossProviderParity: UNRUN_SINGLE_PROVIDER` ដោយស្មោះ ប៉ុន្តែគ្មាន job ណារត់ផ្នែក SQL ឡើយ ➜ ការប្រែប្រួលលុយ · ចំនួនលើ Supabase ក្នុងការនាំចូល ZTO មិនមានអ្នកយាមក្នុង CI។ វាស់ក្នុង session (commit `3f0c97b`) ៖ `emu/import-paired-ci-runner.js` គ្មាន argument (ករណីទាំង ៨ · Firebase emulator + PostgreSQL ពិត) ➜ ៨/៨ PASS ទាំង provider ពីរ (លុយ · ចំនួន · លេខកូដស្មើគ្នា)។ ជា root ៖ PostgreSQL មិនចាប់ផ្តើម ➜ ផ្នែក SQL `UNRUN` ហើយ runner ធ្លាក់ (មិនមែនបៃតងក្លែង)។ កែ ៖ job `zto-native-evidence` ក្នុង `audit.yml` ដំឡើង firebase-tools · ទាញ RTDB emulator · រត់ runner គ្មាន argument (ទង់ STRICT) · `repository-contract-test` ៖ mutation «database preparation» ដក command ទាំងអស់ (`replaceAll`) ព្រោះ workflow មាន command នោះពីរកន្លែង។ សំណើ «PR ១ = commit ១» កត់ក្នុង `CLAUDE.md` ច្បាប់ ១ (squash merge · ប្រវត្តិ `main` ចាស់នៅដដែល)។
@@ -1686,7 +1702,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `emu/app-network-e2e-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/app-writes-rules-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/crud-rules-flow` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `emu/import-paired-ci-runner` | ផ្នែក ២ | ផ្នែក ៩ |
+| `emu/import-paired-ci-runner` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `emu/import-paired-sdk-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `emu/ledger-revert-emu-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `emu/license-seat-rules-test` | — | ផ្នែក ១ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2317,6 +2333,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/zto-list-origin.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-list-problem-window.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-list-purged-pickup-reimport.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/zto-list-refusal-evidence.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-list-reopen-evidence.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-list-signed-page-skip-function.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-list-signed-page-skip.test.tsx` | ផ្នែក ២ | — |

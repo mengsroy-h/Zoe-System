@@ -412,6 +412,7 @@ it('authorization: anon, service_role, cross-tenant, revoked sessions and tamper
     expect(grants.filter((row: any) => row.exec.length)).toEqual([
         { name: 'private.zoe_scan_commit_v1', definer: true, exec: ['authenticated'] },
         { name: 'public.zoe_scan_commit_v1', definer: false, exec: ['authenticated'] },
-        { name: 'public.zoe_scan_commit_v2', definer: false, exec: ['authenticated'] }
+        { name: 'public.zoe_scan_commit_v2', definer: false, exec: ['authenticated'] },
+        { name: 'public.zoe_scan_commit_v3', definer: false, exec: ['authenticated'] }
     ]);
 });

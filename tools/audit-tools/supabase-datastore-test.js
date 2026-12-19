@@ -111,7 +111,7 @@ async function body(c, rec, extra) {
     const REG = 'zoew_barcode_registry';
     const DAILY = 'zoew_daily_revenue_cod_dod';
     const item = (id, over) => Object.assign({ id, phone: '012345678', cod: 10, dod: 2, price: 12, count: 1, isClosed: false, createdAt: 1790000000000,
-        scanDate: '2026-10-01', time: '09:00:00 (2026-10-01)', barcodes: [{ code: 'ZT' + id, cod: 10, dod: 2, isClosed: false, createdAt: 1790000000000 }] }, over || {});
+        scanDate: '2026-10-01', time: '09:00:00 (2026-10-01)', barcodes: [{ code: 'ZT' + id, cod: 10, dod: 2, isClosed: false, createdAt: 1790000000000, src: 'sheet' }] }, over || {});
 
     const w1 = await write(A.who, [{ k: 'set', p: [HIST, 'item1'], v: item('item1') }]);
     rec('A ៖ zoe_write ទទួល record ប្រវត្តិត្រឹមត្រូវ ➜ ok · seq 1', !!w1 && w1.ok === true && w1.seq === 1, w1);
@@ -194,11 +194,27 @@ async function body(c, rec, extra) {
     const casOld = await write(A.who, [{ k: 'cas', p: [HIST, 'item1'], x: staleValue, v: item('item1', { cod: 99 }) }]);
     rec('cas ៖ តម្លៃរំពឹងចាស់ ➜ conflict + តម្លៃបច្ចុប្បន្ន (មិនសរសេរ)', !!casOld && casOld.ok === false && casOld.conflict === true
         && casOld.value.isCalled === true && ((await read(A.who, HIST, 'item1')).docs[0].v.cod === 10), casOld);
-    const casGood = await write(A.who, [{ k: 'cas', p: [HIST, 'item1'], x: d1.v, v: item('item1', { cod: 11, barcodes: [{ code: 'ZTitem1', cod: 11, dod: 2, isClosed: false }] }) }]);
+    const casGood = await write(A.who, [{ k: 'cas', p: [HIST, 'item1'], x: d1.v, v: item('item1', { cod: 11, barcodes: [{ code: 'ZTitem1', cod: 11, dod: 2, isClosed: false, src: 'sheet' }] }) }]);
     rec('cas ៖ តម្លៃរំពឹងត្រូវ (array ជា object · លេខ double) ➜ ok · seq ថ្មីធំជាង', !!casGood && casGood.ok === true && docOf(casGood, HIST, 'item1').s > seqItem1, casGood);
-    const casArrayForm = await write(A.who, [{ k: 'cas', p: [HIST, 'item1', 'barcodes'], x: [{ code: 'ZTitem1', cod: 11, dod: 2, isClosed: false }],
-        v: [{ code: 'ZTitem1', cod: 11, dod: 2, isClosed: true }] }]);
+    const casArrayForm = await write(A.who, [{ k: 'cas', p: [HIST, 'item1', 'barcodes'], x: [{ code: 'ZTitem1', cod: 11, dod: 2, isClosed: false, src: 'sheet' }],
+        v: [{ code: 'ZTitem1', cod: 11, dod: 2, isClosed: true, src: 'sheet' }] }]);
     rec('cas ជ្រៅ ៖ តម្លៃរំពឹងជា array (JS) ស្មើ object ដែលផ្ទុក ➜ ok', !!casArrayForm && casArrayForm.ok === true, casArrayForm);
+    const ztoBarcode = (over) => [Object.assign({ code: 'ZTzto1', cod: 10, dod: 2, isClosed: false, createdAt: 1790000000000, src: 'zto' }, over || {})];
+    const ztoBorn = await write(A.who, [{ k: 'set', p: [HIST, 'zto1'], v: item('zto1', { barcodes: ztoBarcode() }) }]);
+    const ztoCod = await write(A.who, [{ k: 'set', p: [HIST, 'zto1', 'barcodes', '0', 'cod'], v: 11 }]);
+    const ztoSrc = await write(A.who, [{ k: 'set', p: [HIST, 'zto1', 'barcodes', '0', 'src'], v: 'sheet' }]);
+    const ztoClose = await write(A.who, [{ k: 'set', p: [HIST, 'zto1', 'barcodes', '0', 'isClosed'], v: true }, { k: 'set', p: [HIST, 'zto1', 'phone'], v: '098765432' }]);
+    const legacyBorn = await write(A.who, [{ k: 'set', p: [HIST, 'legacy1'], v: item('legacy1', { barcodes: [{ code: 'ZTlegacy1', cod: 10, dod: 2, isClosed: false, createdAt: 1790000000000 }] }) }]);
+    const legacyDod = await write(A.who, [{ k: 'set', p: [HIST, 'legacy1', 'barcodes', '0', 'dod'], v: 3 }]);
+    const ztoAfter = (await read(A.who, HIST, 'zto1')).docs[0].v.barcodes['0'];
+    rec('កញ្ចប់ ZTO ៖ ប្តូរ COD ឬ src ➜ permission_denied · បិទ/លេខទូរស័ព្ទ ➜ ok · COD នៅ 10', !!ztoBorn && ztoBorn.ok === true
+        && ztoCod?.error?.message === 'permission_denied' && ztoSrc?.error?.message === 'permission_denied' && !!ztoClose && ztoClose.ok === true
+        && ztoAfter.cod === 10 && ztoAfter.src === 'zto' && ztoAfter.isClosed === true, { ztoBorn, ztoCod, ztoSrc, ztoClose, ztoAfter });
+    rec('កញ្ចប់ចាស់គ្មាន src ៖ ប្តូរ DOD ➜ permission_denied', !!legacyBorn && legacyBorn.ok === true && legacyDod?.error?.message === 'permission_denied', { legacyBorn, legacyDod });
+    const legacyTag = await admin(A.id, [{ k: 'set', p: [HIST, 'legacy1', 'barcodes', '0', 'src'], v: 'zto' }]);
+    const legacyAfter = (await read(A.who, HIST, 'legacy1')).docs[0].v.barcodes['0'];
+    rec('Admin (zoe_admin_write) ៖ កត់ src លើកញ្ចប់ចាស់បាន ដូច Admin SDK របស់ Firebase', !!legacyTag && legacyTag.ok === true
+        && legacyAfter.src === 'zto' && legacyAfter.dod === 2, { legacyTag, legacyAfter });
     const casNew = await write(A.who, [{ k: 'cas', p: [HIST, 'fresh1'], x: null, v: item('fresh1') }]);
     rec('cas ៖ doc មិនទាន់មាន + x=null ➜ ok', !!casNew && casNew.ok === true, casNew);
     const casTaken = await write(A.who, [{ k: 'cas', p: [HIST, 'fresh1'], x: null, v: item('fresh1', { cod: 5 }) }]);

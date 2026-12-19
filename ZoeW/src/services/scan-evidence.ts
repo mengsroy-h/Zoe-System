@@ -17,6 +17,7 @@ export type ScanEvidencePayload = {
     mode?: string;
     importProof?: ScanImportProof;
     pickupEpoch?: number;
+    src?: 'zto' | 'sheet';
 };
 export type ScanEvidenceHandle = { id: string; scope: string };
 export type ScanEvidenceRecord = ScanEvidenceHandle & Partial<ScanEvidencePayload> & { phase: ScanEvidencePhase; corrupt?: boolean; v?: 1 | 2 };
@@ -82,7 +83,8 @@ export function createScanEvidenceJournal(storage: Storage | null | undefined, v
         && (row.mode === undefined || textOf(row.mode, 64))
         && (row.importProof === undefined || version === 2 && row.mode === 'zto-import' && scanImportProofValid(row.importProof)
             && JSON.parse(row.importProof.identity)[0] === row.scanDate && JSON.parse(row.importProof.identity)[1] === row.createdAt)
-        && (row.pickupEpoch === undefined || row.importProof !== undefined && epochOf(row.pickupEpoch));
+        && (row.pickupEpoch === undefined || row.importProof !== undefined && epochOf(row.pickupEpoch))
+        && (row.src === undefined || row.src === 'zto' || row.src === 'sheet');
     const recordOf = (handle: ScanEvidenceHandle): ScanEvidenceRecord => {
         const base = baseOf(handle);
         const row = parse(base + 'prepared');
@@ -93,7 +95,8 @@ export function createScanEvidenceJournal(storage: Storage | null | undefined, v
             ...(row.scanDate !== undefined ? { scanDate: row.scanDate } : {}), ...(row.itemId !== undefined ? { itemId: row.itemId } : {}),
             ...(row.mode !== undefined ? { mode: row.mode } : {}),
             ...(row.importProof !== undefined ? { importProof: row.importProof } : {}),
-            ...(row.pickupEpoch !== undefined ? { pickupEpoch: row.pickupEpoch } : {})
+            ...(row.pickupEpoch !== undefined ? { pickupEpoch: row.pickupEpoch } : {}),
+            ...(row.src !== undefined ? { src: row.src } : {})
         };
         for (const key of keys().filter((key) => key.startsWith(base) && key !== base + 'prepared' && key !== base + 'terminal')) {
             const event = parse(key);
@@ -145,7 +148,8 @@ export function createScanEvidenceJournal(storage: Storage | null | undefined, v
                 ...(payload.scanDate !== undefined ? { scanDate: payload.scanDate } : {}), ...(payload.itemId !== undefined ? { itemId: payload.itemId } : {}),
                 ...(payload.mode !== undefined ? { mode: payload.mode } : {}),
                 ...(payload.importProof !== undefined ? { importProof: payload.importProof } : {}),
-                ...(payload.pickupEpoch !== undefined ? { pickupEpoch: payload.pickupEpoch } : {}) };
+                ...(payload.pickupEpoch !== undefined ? { pickupEpoch: payload.pickupEpoch } : {}),
+                ...(payload.src !== undefined ? { src: payload.src } : {}) };
             write(baseOf(handle) + 'prepared', row, scope);
             return { ...row, phase: 'prepared' };
         },

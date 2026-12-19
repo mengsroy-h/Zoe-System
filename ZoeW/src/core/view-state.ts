@@ -89,6 +89,7 @@ export interface ViewState {
     activeLockerLabel: string;
 
     modalBarcodeText: string;
+    scanMoneyLocked: boolean;
     phoneModalBusy: boolean;
     lookupStatus: { kind: string; text: string };
 
@@ -231,6 +232,7 @@ export const viewState = createStore<ViewState>('viewState', {
     activeLockerLabel: '-',
 
     modalBarcodeText: '',
+    scanMoneyLocked: false,
     phoneModalBusy: false,
     lookupStatus: { kind: '', text: '' },
 

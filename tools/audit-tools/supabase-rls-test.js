@@ -89,6 +89,7 @@ const EXPECT_PUBLIC_EXEC = {
     zoe_pickup_reset_status_v1: ['authenticated'],
     zoe_scan_commit_v1: ['authenticated'],
     zoe_scan_commit_v2: ['authenticated'],
+    zoe_scan_commit_v3: ['authenticated'],
     zoe_pickup_cleanup_v1: ['authenticated'],
     zoe_read: ['authenticated'],
     zoe_find_barcode_holders: ['authenticated'],
@@ -195,6 +196,7 @@ const EXPECT_PRIVATE_EXEC = {
     zoe_scan_barcodes_v1: [],
     zoe_scan_inspect_v1: [],
     zoe_scan_commit_item_v1: [],
+    zoe_barcode_source_guard_v1: [],
     zoe_scan_sign_v1: [],
     zoe_scan_commit_signed_v1: [],
     zoe_pickup_cleanup_item_v1: [],
@@ -806,8 +808,8 @@ async function body(c, rec, extra, mode) {
     const sessionlessScan = await scanCommit({ ...WA, extra: {} }, A, [scanItem('RLS_NO_SESSION')]);
     rec('zoe_scan_commit_v1 ៖ គ្មាន session_id ➜ PT401 មិនសរសេរ', raised(sessionlessScan, 'session-revoked') && sessionlessScan.error.code === 'PT401', sessionlessScan);
     const pickupItem = { opId: 'pc_' + '0'.repeat(32), itemId: 'rls_pickup', mode: 'cookie', codes: ['RLS_PICKUP'], trashId: 'rls_pickup' };
-    for (const fn of ['zoe_scan_commit_v2', 'zoe_pickup_cleanup_v1']) {
-        const batch = (who, tenant) => as(c, who, 'select public.' + fn + '($1, $2::jsonb) as r', [tenant, JSON.stringify([fn === 'zoe_scan_commit_v2' ? scanItem('RLS_V2') : pickupItem])]);
+    for (const fn of ['zoe_scan_commit_v2', 'zoe_scan_commit_v3', 'zoe_pickup_cleanup_v1']) {
+        const batch = (who, tenant) => as(c, who, 'select public.' + fn + '($1, $2::jsonb) as r', [tenant, JSON.stringify([fn === 'zoe_pickup_cleanup_v1' ? pickupItem : scanItem(fn === 'zoe_scan_commit_v3' ? 'RLS_V3' : 'RLS_V2')])]);
         rec(fn + ' ៖ anon ➜ permission denied', denied(await batch(ANON, A)));
         rec(fn + ' ៖ service_role ➜ permission denied', denied(await batch(SERVICE, A)));
         const cross = await batch(WA, B);
@@ -1306,6 +1308,7 @@ const DATA_SESSION_LOOKUP = `    if not exists (
         select m.tenant_id`;
 
 const SCAN_COMMIT_GRANT = 'grant execute on function private.zoe_scan_commit_v1(uuid, jsonb), public.zoe_scan_commit_v1(uuid, jsonb)\n    to authenticated;';
+const SCAN_ITEM_REVOKE = 'revoke all on function private.zoe_scan_commit_item_v1(uuid, uuid, jsonb), private.zoe_barcode_source_guard_v1()\n    from public, anon, authenticated, service_role;';
 const SCAN_COMMIT_TENANT = "    tenant := private.current_tenant_id();\n    if tenant is null then\n        raise exception 'forbidden' using errcode = '42501';\n"
     + "    elsif p_expected_tenant is null or tenant <> p_expected_tenant or member_tenant is distinct from tenant then\n        raise exception 'tenant-mismatch' using errcode = 'PT409';\n    end if;\n"
     + "    if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 100";
@@ -1327,8 +1330,8 @@ const MUTATIONS = [
     ['batch commit យក tenant ពីសមាជិកភាព (រំលង session សកម្ម)', BATCH_COMMIT_TENANT, BATCH_COMMIT_TENANT.replace('tenant := private.current_tenant_id();', 'tenant := member_tenant;')],
     ['scan commit RPC អាចហៅដោយ anon', SCAN_COMMIT_GRANT, SCAN_COMMIT_GRANT.replace('to authenticated;', 'to authenticated, anon;')],
     ['scan commit RPC អាចហៅដោយ service_role', SCAN_COMMIT_GRANT, SCAN_COMMIT_GRANT.replace('to authenticated;', 'to authenticated, service_role;')],
-    ['scan commit item helper អាចហៅដោយ authenticated', SCAN_COMMIT_GRANT,
-        SCAN_COMMIT_GRANT + '\ngrant execute on function private.zoe_scan_commit_item_v1(uuid, uuid, jsonb) to authenticated;'],
+    ['scan commit item helper អាចហៅដោយ authenticated', SCAN_ITEM_REVOKE,
+        SCAN_ITEM_REVOKE + '\ngrant execute on function private.zoe_scan_commit_item_v1(uuid, uuid, jsonb) to authenticated;'],
     ['broadcast trigger អាចហៅដោយ authenticated', SCAN_COMMIT_GRANT,
         SCAN_COMMIT_GRANT + '\ngrant execute on function private.zoe_broadcast_seq() to authenticated;'],
     ['public.zoe_scan_commit_v1 ជា SECURITY DEFINER', "language sql volatile security invoker set search_path = ''\nas $$\n    select private.zoe_scan_commit_v1(",

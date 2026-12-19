@@ -372,7 +372,7 @@ async function prepareScanMonth(handle: PendingScanHandle, operation: ScanOperat
     return validLedgerBucket(bucket) && ledgerTokenSeen(bucket, operation.monthToken);
 }
 
-export function stagedScanRow(current, operation: ScanOperation, phone, locker, closedAt) {
+export function stagedScanRow(current, operation: ScanOperation, phone, locker, closedAt, src?) {
     if (current && (rowOperationActive(current) || current.clearClaim || itemHasRestoreMarkers(current)
         || barcodeEntriesOf(current.barcodes).some(({ barcode }) => barcode?.trashClaim || barcode?.trashClaimAt))) return null;
     if (current && (current.scanDate !== operation.scanDate || current.phone !== phone || (current.isClosed === true) !== (closedAt > 0))) return null;
@@ -382,7 +382,7 @@ export function stagedScanRow(current, operation: ScanOperation, phone, locker, 
     if (!Array.isArray(row.barcodes) || row.barcodes.some(barcode => barcode?.code === operation.code)) return null;
     const slot = String(row.barcodes.length);
     row.barcodes.push(applyBarcodeCloseState({ code: operation.code, scanIntent: operation.id, time, cod: operation.cod, dod: operation.dod, locker,
-        isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: operation.birth }, closedAt > 0, closedAt));
+        isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: operation.birth, ...(src === 'zto' || src === 'sheet' ? { src } : {}) }, closedAt > 0, closedAt));
     row.id = operation.targetId; row.count = row.barcodes.length; row.barcode = operation.code; row.time = time;
     row.scanDate = operation.scanDate; row.isCalled = false;
     row.isClosed = row.barcodes.every(barcode => barcode?.isClosed === true);
@@ -456,6 +456,7 @@ export async function scanCommitItem(handle: PendingScanHandle, phone, locker, c
         cod: record.cod, dod: record.dod, closed: closedStamp > 0, closedAt: closedStamp, scanDate: record.scanDate, phone, locker,
         newTargetId, payloadHash: await scanPayloadHash(phone, locker, closedStamp),
         ...(record.pickupEpoch === undefined ? {} : { pickupEpoch: record.pickupEpoch }),
+        ...(record.src === 'zto' || record.src === 'sheet' ? { src: record.src } : {}),
         ...(closedStamp > 0 && scanImportProofValid(record.importProof)
             ? { signedAt: record.importProof.signedAt, signedExact: record.importProof.signedAtExact } : {})
     };
@@ -501,7 +502,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
         const stage: any = value => {
             if (!scanMayStartEffect(handle, operation)) return;
             if (scanPendingMatches(value, operation)) return value;
-            return stagedScanRow(value, operation, phone, locker, closedAt) || undefined;
+            return stagedScanRow(value, operation, phone, locker, closedAt, handle.record.src) || undefined;
         };
         stage.txOutcomeWitness = value => scanPendingMatches(value, operation) ? 'applied' : null;
         let result;

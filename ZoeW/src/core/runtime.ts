@@ -70,6 +70,7 @@ export const ACTION_ALLOWLIST = [
     "handleCallAction",
     "handleSheetImportFileInput",
     "importZtoListRows",
+    "pullSheetListToScanQueue",
     "loadSheetImportSelectedSheet",
     "logoutApp",
     "moreMenuClearHistory",

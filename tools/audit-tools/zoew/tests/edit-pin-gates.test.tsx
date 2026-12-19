@@ -17,11 +17,15 @@ import { dataState, firebaseState, securityState, uiState } from '../../../../Zo
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { cancelPinEntryFlow } from '../../../../ZoeW/src/features/config';
 import { saveNewSecurityPin, verifySecurityPin } from '../../../../ZoeW/src/features/pin';
+import { saveEditedBarcodePrice } from '../../../../ZoeW/src/features/barcode-ops';
 import { moreMenuEditPhone, moreMenuExchangeRate } from '../../../../ZoeW/src/ui/more-menu';
 import { BarcodeListContainer } from '../../../../ZoeW/src/app/components/barcode/BarcodeListContainer';
 import { HistoryRow } from '../../../../ZoeW/src/app/components/history/HistoryRow';
 import { mount, step, unmount } from './native/react-harness';
+import { SHEET_ONLY_EDIT_TEXT, UNKNOWN_SOURCE_LOCK_TEXT, ZTO_BARCODE_LOCK_TEXT, ZTO_MONEY_LOCK_TEXT } from '../../../../ZoeW/src/features/data-source';
 
+const SHEET_LOOKUP = { enabled: true, url: 'https://script.google.com/macros/s/TEST/exec?code={barcode}' };
+const ZTO_LOOKUP = { enabled: true, fastMode: true, url: 'https://zoew.netlify.app/.netlify/functions/zto-order-detail?barcode={barcode}' };
 const ids = ['pinModal', 'pinSetupModal', 'editPhoneModal', 'editBarcodePriceModal', 'exchangeRateModal', 'viewListModal'];
 const fields = ['securityPinInput', 'newSecurityPinInput', 'confirmSecurityPinInput', 'editPhoneInput', 'editBcCodInput', 'editBcDodInput', 'exchangeRateInput'] as const;
 const routes = [
@@ -41,13 +45,14 @@ beforeEach(() => {
     firebaseState.serverClockTrusted = true; firebaseState.sessionExpiryCheck = 'live';
     vi.useFakeTimers(); localStorage.clear(); sessionStorage.clear();
     localStorage.setItem('zoew_security_pin_hash', 'test-pin-hash');
+    localStorage.setItem('zoew_lookup_api_config', JSON.stringify(SHEET_LOOKUP));
     Object.assign(securityState, { isVerifyingPin: false, pinTargetAction: null, lookupSecretKey: null, appIsLocked: false });
     Object.assign(firebaseState, { db: {}, auth: { currentUser: { uid: 'owner' } }, fb: { set: vi.fn(), runTransaction: vi.fn() } });
     configureFixtureBackend('edit-pin-gates'); acceptFixtureSession();
     firebaseState.authGeneration++;
     uiState.editingItemId = null; uiState.activeParentItemId = null; uiState.modalDisplay = {}; uiState.modalStack = [];
     dataState.exchangeRateRiel = 4100;
-    dataState.scanHistory = [{ id: 'row', barcode: 'CODE', phone: '0970000001', barcodes: [{ code: 'CODE', cod: 3, dod: 1 }] }] as any;
+    dataState.scanHistory = [{ id: 'row', barcode: 'CODE', phone: '0970000001', barcodes: [{ code: 'CODE', cod: 3, dod: 1, src: 'sheet' }] }] as any;
     for (const id of ids) { registerModalMeta(id, {}); setModalDisplay(id, 'none'); }
     for (const field of fields) refTo(field)(document.createElement('input'));
     vi.stubGlobal('alert', vi.fn());
@@ -97,4 +102,34 @@ it.each(routes)('$name ៖ ប្តូរគណនី/ហាងពេលសុ�
 
 it('គោលដៅក្រោយ PIN មិនអាចហៅជាប៊ូតុងផ្ទាល់បាន', () => {
     for (const name of ['openEditModal', 'openEditBarcodePriceModal', 'openExchangeRateModal']) expect(lookupAction(name)).toBeNull();
+});
+
+it.each([
+    { name: 'ភ្ជាប់ ZTO', cfg: ZTO_LOOKUP, src: 'sheet', text: ZTO_MONEY_LOCK_TEXT },
+    { name: 'គ្មាន Lookup', cfg: null, src: 'sheet', text: SHEET_ONLY_EDIT_TEXT },
+    { name: 'Sheet តែកញ្ចប់មកពី ZTO', cfg: SHEET_LOOKUP, src: 'zto', text: ZTO_BARCODE_LOCK_TEXT },
+    { name: 'Sheet តែកញ្ចប់ចាស់គ្មានប្រភព', cfg: SHEET_LOOKUP, src: undefined, text: UNKNOWN_SOURCE_LOCK_TEXT }
+])('តម្លៃ Barcode ៖ $name ➜ មិនសុំ PIN មិនបើក editor ហើយប្រាប់មូលហេតុ', ({ cfg, src, text }) => {
+    if (cfg) localStorage.setItem('zoew_lookup_api_config', JSON.stringify(cfg)); else localStorage.removeItem('zoew_lookup_api_config');
+    dataState.scanHistory = [{ id: 'row', barcode: 'CODE', phone: '0970000001', barcodes: [{ code: 'CODE', cod: 3, dod: 1, ...(src ? { src } : {}) }] }] as any;
+    uiState.toasts = [];
+    routes[0].open();
+    expect(modalIsOpen('pinModal')).toBe(false);
+    expect(modalIsOpen('editBarcodePriceModal')).toBe(false);
+    expect(JSON.stringify(uiState.toasts)).toContain(text);
+    expect(firebaseState.fb.set).not.toHaveBeenCalled();
+});
+
+it('តម្លៃ Barcode ៖ បើក editor ពេលភ្ជាប់ Sheet ហើយប្តូរទៅ ZTO មុនចុចរក្សាទុក ➜ មិនរក្សាទុក · បិទ editor · ប្រាប់មូលហេតុ', async () => {
+    routes[0].open();
+    setFieldValue('securityPinInput', '482915'); await verifySecurityPin();
+    expect(modalIsOpen('editBarcodePriceModal')).toBe(true);
+    localStorage.setItem('zoew_lookup_api_config', JSON.stringify(ZTO_LOOKUP));
+    uiState.toasts = [];
+    setFieldValue('editBcCodInput', '9');
+    await saveEditedBarcodePrice();
+    expect(modalIsOpen('editBarcodePriceModal')).toBe(false);
+    expect(JSON.stringify(uiState.toasts)).toContain(ZTO_MONEY_LOCK_TEXT);
+    expect(firebaseState.fb.set).not.toHaveBeenCalled();
+    expect(firebaseState.fb.runTransaction).not.toHaveBeenCalled();
 });

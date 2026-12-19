@@ -52,6 +52,7 @@ export function CustomerDataTableModal() {
                     </table>
                 </div>
                 <div className="modal-btns" style={{ marginTop: "8px" }}>
+                    <button className="btn-confirm" onClick={onAct("pullSheetListToScanQueue")}>📥 ទាញបញ្ជីចូលជួរ</button>
                     <button className="btn-cancel" onClick={onAct("closeModal", { args: ["customerDataTableModal"] })}>បិទ</button>
                 </div>
             </div>

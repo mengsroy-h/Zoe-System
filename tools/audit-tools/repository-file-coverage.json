@@ -6106,6 +6106,27 @@
     },
     "tools/audit-tools/zoew/tests/restore-merge-origin.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/features/data-source.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/features/sheet-list-pull.ts": {
+      "policy": "zoew-app"
+    },
+    "supabase/migrations/20261218160000_zoe_barcode_source_lock.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261218160001_zoe_rules.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261218160002_zoe_rules_fast_sync.sql": {
+      "policy": "supabase-db"
+    },
+    "tools/audit-tools/zoew/tests/zto-source-lock.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/sheet-list-pull-flow.test.ts": {
+      "policy": "zoew-self-verification"
     }
   }
 }

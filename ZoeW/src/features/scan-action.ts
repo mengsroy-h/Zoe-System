@@ -28,6 +28,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { recalcItemMoneyFromBarcodes, rejectScanAndRefocus } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
+import { currentScanSource, sheetLookupConnected, ztoLookupConnected } from './data-source';
 
 export const SCAN_MONEY_MAX = 100000;
 export const SCAN_COMMIT_NOT_STARTED = new Set(['busy', 'held', 'failed', 'duplicate_in_batch']);
@@ -67,6 +68,7 @@ export interface ManualScanFill {
     phone?: string;
     cod?: number;
     dod?: number;
+    src?: 'zto' | 'sheet';
 }
 
 export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOutcome) => void, manual?: ManualScanFill) {
@@ -112,18 +114,22 @@ export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOu
     scanState.pendingScanSession = { db: firebaseState.db, auth: firebaseState.authGeneration };
     if (report) scanConfirmationReports.set(scanState.pendingScanSession, report);
     scanState.phoneModalTyped = false;
+    scanState.pendingScanSource = currentScanSource();
+    viewState.scanMoneyLocked = scanState.pendingScanSource === 'zto';
     viewState.modalBarcodeText = cleanBarcode;
+    const filled = manual && (manual.src ? manual.src === scanState.pendingScanSource : !(manual.cod > 0) && !(manual.dod > 0)) ? manual : null;
+    scanState.pendingZtoAnswered = !!filled && filled.src === 'zto';
 
     setFieldValue('modalPhoneInput', manual && manual.phone ? manual.phone : "");
 
     setFieldValue('modalLockerInput', uiState.lastEnteredLocker);
 
-    setFieldValue('modalCodInput', manual && manual.cod > 0 ? String(manual.cod) : "");
-    setFieldValue('modalDodInput', manual && manual.dod > 0 ? String(manual.dod) : "");
+    setFieldValue('modalCodInput', filled && filled.cod > 0 ? String(filled.cod) : "");
+    setFieldValue('modalDodInput', filled && filled.dod > 0 ? String(filled.dod) : "");
 
     clearLookupStatus();
     openModalHelper('phoneModal');
-    if (manual) {
+    if (filled) {
         setTimeout(() => {
             focusField('modalPhoneInput');
         }, 150);
@@ -173,7 +179,9 @@ export function warnHeldLookupMoney(held, barcode, cod, dod) {
     if (!(heldCod > 0) && !(heldDod > 0)) return false;
     if ((heldCod === null || heldCod === cod) && (heldDod === null || heldDod === dod)) return false;
     const shown = (v) => (v === null ? '—' : String(v));
-    showToast(`⚠️ ZTO បង្ហាញ COD ${shown(heldCod)} · DOD ${shown(heldDod)} — កញ្ចប់ (${barcode}) បានរក្សាទុកតាមតម្លៃដែលបានបញ្ចូល (COD ${cod} · DOD ${dod})។ កែទឹកប្រាក់បានតាម «កែតម្លៃកញ្ចប់»។`);
+    const source = ztoLookupConnected() ? 'ZTO' : sheetLookupConnected() ? 'Sheet' : 'Lookup';
+    const fix = source === 'ZTO' ? 'សូមពិនិត្យកញ្ចប់នេះ។' : source === 'Sheet' ? 'កែទឹកប្រាក់បានតាម «កែតម្លៃកញ្ចប់»។' : 'កែទឹកប្រាក់បានតាម «កែតម្លៃកញ្ចប់» ពេលភ្ជាប់ Sheet Lookup។';
+    showToast(`⚠️ ${source} បង្ហាញ COD ${shown(heldCod)} · DOD ${shown(heldDod)} — កញ្ចប់ (${barcode}) បានរក្សាទុកតាមតម្លៃដែលបានបញ្ចូល (COD ${cod} · DOD ${dod})។ ${fix}`);
     return true;
 }
 
@@ -185,6 +193,26 @@ export async function confirmPhone(isSkip = false) {
         scanState.pendingBarcode = '';
         scanState.pendingScanSession = null;
         rejectScanAndRefocus(`⚠️ ហាង ឬគណនីបានប្តូរ — កញ្ចប់ (${code}) មិនត្រូវបានរក្សាទុកទេ។ សូមស្កេនម្ដងទៀត។`);
+        return;
+    }
+    if (scanState.pendingScanSource && scanState.pendingScanSource !== currentScanSource()) {
+        const code = scanState.pendingBarcode;
+        scanState.pendingBarcode = '';
+        scanState.pendingScanSession = null;
+        rejectScanAndRefocus(`⚠️ ការភ្ជាប់ Lookup បានប្តូរ (ZTO ↔ Sheet) — កញ្ចប់ (${code}) មិនត្រូវបានរក្សាទុកទេ។ សូមស្កេនម្ដងទៀត។`);
+        return;
+    }
+    if (scanState.pendingScanSource === 'zto' && !scanState.pendingZtoAnswered
+        && !fieldValue('modalCodInput').trim() && !fieldValue('modalDodInput').trim()) {
+        const code = scanState.pendingBarcode;
+        scanState.pendingBarcode = '';
+        scanState.pendingScanSession = null;
+        closeModal('phoneModal');
+        const queued = !!code && scanQueueActive() && enqueueScannedBarcode(code);
+        showToast(queued
+            ? `⏳ ZTO មិនទាន់ឆ្លើយ COD · DOD នៃកញ្ចប់ (${code}) — បានដាក់ចូលជួរ «📥» ដើម្បីរកពី ZTO ម្តងទៀត`
+            : `⚠️ ZTO មិនទាន់ឆ្លើយ COD · DOD នៃកញ្ចប់ (${code}) — មិនបានរក្សាទុកទេ ៖ សូមស្កេនម្ដងទៀត`);
+        safeFocusScanner();
         return;
     }
     const operationDb = firebaseState.db;
@@ -263,7 +291,7 @@ export async function confirmPhone(isSkip = false) {
         if (heldAnswer) fillEmptyLookupFields(heldAnswer.phone, heldAnswer.cod, heldAnswer.dod);
     };
     try {
-        scanEvidence = preparePendingScan(barcodeToSave, cod, dod, 0, 'interactive', 2);
+        scanEvidence = preparePendingScan(barcodeToSave, cod, dod, 0, 'interactive', 2, undefined, undefined, undefined, scanState.pendingScanSource || undefined);
         notePendingScan(scanEvidence, 'claim-pending');
         claimStarted = true;
         const sdk = scanEvidence.sdk;
@@ -609,7 +637,8 @@ export function addOrUpdateEntry(barcode, phone, cod, dod, locker = "N/A", stamp
                     isClosed: false,
                     isDeducted: false,
                     isFromDeletion: false,
-                    createdAt: currentTimeMillis
+                    createdAt: currentTimeMillis,
+                    ...(scanEvidence?.record?.src === 'zto' || scanEvidence?.record?.src === 'sheet' ? { src: scanEvidence.record.src } : {})
                 }, bornClosed, closeStamp));
             }
 
@@ -658,7 +687,7 @@ export function addOrUpdateEntry(barcode, phone, cod, dod, locker = "N/A", stamp
             price: Math.round((cod + dod) * 100) / 100,
             count: 1,
             barcode: barcode,
-            barcodes: [applyBarcodeCloseState({ code: barcode, time: timeString, cod: cod, dod: dod, locker: locker, isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: currentTimeMillis }, bornClosed, closeStamp)],
+            barcodes: [applyBarcodeCloseState({ code: barcode, time: timeString, cod: cod, dod: dod, locker: locker, isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: currentTimeMillis, ...(scanEvidence?.record?.src === 'zto' || scanEvidence?.record?.src === 'sheet' ? { src: scanEvidence.record.src } : {}) }, bornClosed, closeStamp)],
             time: timeString,
             scanDate: dateString,
             isClosed: bornClosed,

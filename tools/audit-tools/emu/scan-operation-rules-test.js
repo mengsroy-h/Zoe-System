@@ -21,7 +21,7 @@ const marker = { intent: id, actorUid: uid, code: base.code, birth: base.birth, 
 const row = { id: target, phone: prepared.phone, scanDate: day, createdAt: base.birth, time: 't', barcode: base.code, count: 1,
     cod: base.cod, dod: base.dod, price: base.cod, isCalled: false, isClosed: false,
     barcodes: { 0: { code: base.code, scanIntent: id, createdAt: base.birth, time: 't', cod: base.cod, dod: base.dod, locker: prepared.locker,
-        isClosed: false, isDeducted: false, isFromDeletion: false } }, scanPending: marker };
+        isClosed: false, isDeducted: false, isFromDeletion: false, src: 'sheet' } }, scanPending: marker };
 const copy = value => JSON.parse(JSON.stringify(value));
 const inc = n => ({ '.sv': { increment: n } });
 let pass = 0, fail = 0;

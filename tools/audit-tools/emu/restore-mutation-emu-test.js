@@ -197,7 +197,7 @@ function seedItem() {
     return {
         id: 'id_restore', phone: '012345678', scanDate: DATE, createdAt: NOW - 1000, deletedAt: NOW - 500,
         cod: 10, dod: 2, price: 12, count: 1, barcode: 'RESTORE_BC', isClosed: false, isFromDeletion: false, trashReason: 'remove',
-        barcodes: [{ code: 'RESTORE_BC', cod: 10, dod: 2, locker: 'A', isClosed: false, isDeducted: true, isFromDeletion: false, createdAt: NOW - 1000 }]
+        barcodes: [{ code: 'RESTORE_BC', cod: 10, dod: 2, locker: 'A', isClosed: false, isDeducted: true, isFromDeletion: false, createdAt: NOW - 1000, src: 'sheet' }]
     };
 }
 // ភស្តុតាងដកពេញចំនួន៖ ភ្ជាប់តាម trash id និង deletedAt ដូច ledger ពិត។

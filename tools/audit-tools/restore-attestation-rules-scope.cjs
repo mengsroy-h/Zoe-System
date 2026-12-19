@@ -143,7 +143,22 @@ function restorePickupGuardKeepKeysRulesProjection(current) {
     assert.equal(rawDigest(projected), 'f5ddf02b8a6d54a94869ec8dcee0439d7c3d65ebf868aa45263135f1299ec4a3', 'pickup guard keep-keys projection changed an existing rule or optimization hint');
     return projected;
 }
+function restoreSourceLockRulesProjection(current) {
+    assert.equal(rawDigest(current), '0e00d5d76a04a1dbde8d49468f941bbbe3f085dad18ef3ac38f2dbd05840c713', 'reviewed barcode source lock Rules AST or optimization hint changed');
+    const projected = clone(current);
+    const history = projected.c.zoew_scan_history_cod_dod.x.r.c.barcodes.x.r, trash = projected.c.zoew_recently_deleted_cod_dod.x.r.c.barcodes.x.r;
+    const lock = parseExpression("data.child('code').val()!==newData.child('code').val()||newData.child('src').val()===data.child('src').val()&&(data.child('src').val()==='sheet'||newData.child('cod').val()===data.child('cod').val()&&newData.child('dod').val()===data.child('dod').val())", []);
+    const field = { v: parseExpression("newData.val()==='zto'||newData.val()==='sheet'", []) };
+    assert.equal(history.v.t, '&&', 'source lock must extend the original barcode validator');
+    assert.equal(digest(history.v.r), digest(lock), 'reviewed barcode source lock predicate changed');
+    assert.equal(digest(history.c.src), digest(field), 'reviewed history src field guard changed');
+    assert.equal(digest(trash.c.src), digest(field), 'reviewed trash src field guard changed');
+    history.v = history.v.l; delete history.c.src; delete trash.c.src;
+    assert.equal(rawDigest(projected), 'e03b61895058cf22ed0427e4f321a392a67b16ede7d4a6451ac9757a2ae77025', 'barcode source lock projection changed an existing rule or optimization hint');
+    return projected;
+}
 function restoreAttestationRulesProjection(current, legacy) {
+    if (rawDigest(current) === '0e00d5d76a04a1dbde8d49468f941bbbe3f085dad18ef3ac38f2dbd05840c713') current = restoreSourceLockRulesProjection(current);
     if (rawDigest(current) === 'e03b61895058cf22ed0427e4f321a392a67b16ede7d4a6451ac9757a2ae77025') current = restorePickupGuardKeepKeysRulesProjection(current);
     if (rawDigest(current) === 'f5ddf02b8a6d54a94869ec8dcee0439d7c3d65ebf868aa45263135f1299ec4a3') current = restorePurgeAllowRulesProjection(current);
     if (rawDigest(current) === 'cc8e93bad4ba527e7ae740cdc4f1cdfeba7ae2f2dd4d73216d29dec30435f994') current = restoreTerminalDecisionRulesProjection(current);
@@ -164,4 +179,4 @@ function restoreAttestationRulesProjection(current, legacy) {
     assert.equal(seen.size, Object.keys(REVIEWED).length, 'reviewed restore attestation delta missing');
     return clone(legacy);
 }
-module.exports = { restoreAttestationRulesProjection, restorePickupGuardKeepKeysRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection };
+module.exports = { restoreAttestationRulesProjection, restoreSourceLockRulesProjection, restorePickupGuardKeepKeysRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection };

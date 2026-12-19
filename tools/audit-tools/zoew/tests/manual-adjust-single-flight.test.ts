@@ -38,6 +38,7 @@ function commit(batch = pending.splice(0)) {
 }
 
 beforeEach(() => {
+    localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/TEST/exec?code={barcode}' }));
     vi.useFakeTimers();
     vi.stubGlobal('alert', vi.fn());
     vi.stubGlobal('confirm', () => true);
@@ -67,6 +68,22 @@ afterEach(() => {
 });
 
 describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិបត្តិការកំពុងរង់ចាំ', () => {
+    it('ប្តូរទៅ ZTO ឬដក Lookup ក្រោយបើក modal ៖ ចុចរក្សាទុកមិនសរសេរ និងប្រាប់សោ', async () => {
+        for (const cfg of [{ enabled: true, fastMode: true, url: 'https://zoew.netlify.app/.netlify/functions/zto-order-detail?barcode={barcode}' }, null]) {
+            openManualAdjustModal();
+            fill();
+            if (cfg) localStorage.setItem('zoew_lookup_api_config', JSON.stringify(cfg)); else localStorage.removeItem('zoew_lookup_api_config');
+            uiState.toasts = [];
+            submitManualAdjustment();
+            await flush();
+            expect(pending).toHaveLength(0);
+            expect(viewState.manualAdjustBusy).toBe(false);
+            expect(JSON.stringify(uiState.toasts)).toContain('🔒');
+            localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/TEST/exec?code={barcode}' }));
+        }
+        expect(server[DAILY]).toMatchObject({ codDollar: 10, dodDollar: 2, totalCount: 2 });
+    });
+
     it('ចុចស្ទួន និងបើក modal ឡើងវិញ ខណៈបណ្តាញយឺត៖ ប្រាក់/ចំនួនបូកតែម្តង', async () => {
         submitManualAdjustment();
         submitManualAdjustment();

@@ -15,6 +15,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { buildCollectedCardItem, buildStatCardItem } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
+import { moneyEditBlockText } from './data-source';
 
 export function isMonthKeyRetained(ymKey) {
     const keys = new Set(Object.keys(dataState.monthlyRevenueData));
@@ -24,6 +25,8 @@ export function isMonthKeyRetained(ymKey) {
 }
 
 export function openManualAdjustModal() {
+    const blocked = moneyEditBlockText();
+    if (blocked) { showToast(blocked); return; }
     setFieldValue('manualDateInput', getFormattedDate());
     setFieldValue('manualCodChangeInput', '');
     setFieldValue('manualDodChangeInput', '');
@@ -33,6 +36,8 @@ export function openManualAdjustModal() {
 
 export function submitManualAdjustment() {
     if (viewState.manualAdjustBusy) return;
+    const blocked = moneyEditBlockText();
+    if (blocked) { showToast(blocked); return; }
 
     let dateVal = sanitizeInput(fieldValue('manualDateInput').trim());
     let codChange = Number(fieldValue('manualCodChangeInput').trim());

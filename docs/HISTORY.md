@@ -102,6 +102,31 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.281] — 2026-12-18 · 🔒 ទិន្នន័យ ZTO ចាក់សោ (កែបានតែលេខទូរស័ព្ទ) · កែលុយបានតែជាមួយ Sheet Lookup · 📥 ទាញបញ្ជីពី Sheet ចូលជួរ
+
+**ZoeW** (`zoew-v544` ➜ `zoew-v545`) · Firebase rules ប្រែ (`firebase-database.rules.json` ➜ `firebase-database.rules.min.json`) · Supabase ៖ migration ថ្មី ៣ (`20261218160000_zoe_barcode_source_lock.sql` · `20261218160001_zoe_rules.sql` · `20261218160002_zoe_rules_fast_sync.sql`) · ⛔ **ZoeKeyGen មិនប្រែ** · LOCK ZTO (list/sign sync · lookup · Palm) មិនប៉ះ។
+- **`src/features/data-source.ts`** (ថ្មី)៖ ប្រភពកញ្ចប់ `src` = `zto` (ភ្ជាប់ ZTO Login/Palm ឬ Cookie) ឬ `sheet` (ក្រៅពីនោះ) · `moneyEditBlockText()` ៖ ភ្ជាប់ ZTO ➜ បដិសេធ · គ្មាន Sheet Lookup ➜ បដិសេធ · Sheet ➜ កែបានតែ barcode `src: 'sheet'` (barcode ចាស់គ្មាន `src` ជាប់សោ)។
+- **ស្កេន** (`scan-action.ts` · `scan-queue.ts` · `scan-pending.ts` · `scan-evidence.ts` · `scan-operation.ts`)៖ barcode ថ្មីកត់ `src` (នាំចូលបញ្ជី ZTO = `zto`) · ផ្ទាំងលេខទូរស័ព្ទ ៖ ភ្ជាប់ ZTO ➜ COD · DOD `readOnly` + សារ `scanMoneyLockNote` · ជួរ 📥 កត់ `src` តាមពេលចាប់ផ្តើមរក ➜ ចុចបំពេញជួរដែលរកក្រោម Lookup ផ្សេង ➜ COD · DOD មិនបំពេញ ហើយរកម្តងទៀត (លុយ Sheet មិនចូលជាកញ្ចប់ ZTO)។
+- **កែតម្លៃ Barcode** (`protected-edits.ts` · `barcode-ops.ts`) និង **⚙️ កែប្រែ COD, DOD & កញ្ចប់ដោយដៃ** (`more-menu.ts` · `stats-modals.ts`)៖ ពិនិត្យមុនសុំ PIN ➜ បដិសេធជាមួយសារខ្មែរ។
+- **Server**៖ Firebase rules ៖ `barcodes/$idx` នៃប្រវត្តិ ៖ កូដដដែល ➜ `src` មិនប្រែ ហើយ COD · DOD មិនប្រែ លើកលែង `src: 'sheet'` · `src` ទទួលតែ `zto`/`sheet` (ប្រវត្តិ និងធុងសំរាម)។ Supabase ៖ rules ដដែល (compile) + trigger `zoe_docs_barcode_source_guard` (ផ្គូផ្គងតាមកូដ មិនមែនរន្ធ · ប្រវត្តិ និងធុងសំរាម · គ្រប់ role) + RPC `zoe_scan_commit_v3` (ទទួល `src`; Client ធ្លាក់ទៅ v2/v1 ដោយដក `src` ពេល DB ចាស់) + flat map/hash ថ្មី (ផ្លូវលឿន `zoe_write` នៅបើក)។
+- **`src/features/sheet-list-pull.ts`** (ថ្មី) · **`CustomerDataTableModal.tsx`**៖ ប៊ូតុង «📥 ទាញបញ្ជីចូលជួរ» ៖ ទាញតារាង Sheet ១ ដង ➜ យកកូដដែលមិនទាន់មានក្នុង App (ថ្មីបំផុតតាមកន្លែងទំនេរក្នុងជួរ) ➜ ជួរ 📥 បំពេញពី cache តារាង (គ្មាន request បន្ថែម) ➜ អ្នកប្រើពិនិត្យ «👁️ មើល» មុនរក្សាទុក។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ ភ្ជាប់ ZTO ក៏នៅវាយ/កែ COD · DOD បាន ហើយប្តូរទៅ Sheet Lookup អាចកែលុយកញ្ចប់ដែលចូលពី ZTO។ ឥឡូវ ៖ App និង Server បដិសេធ · លេខទូរស័ព្ទ · Locker · បិទ/បើក · លុប នៅដូចមុន។
+- ⚠️ កញ្ចប់ដែលមានស្រាប់មុនកំណែនេះ (គ្មាន `src`) ជាប់សោ COD · DOD (ការពារទិន្នន័យ ZTO ចាស់) ទោះហាងប្រើ Sheet Lookup ក៏ដោយ។ Admin (Firebase Admin SDK · Supabase `zoe_admin_write` តាម service_role) រំលងសោនេះ ដើម្បីកត់ `src` ឲ្យកញ្ចប់ចាស់ម្តង ឬជួសជុល ៖ អ្នកប្រើធម្មតាក្លែង GUC ក៏នៅបដិសេធ។
+- ល្បឿន ៖ ស្កេនមិនបន្ថែម round trip (`src` ទៅជាមួយ commit ដដែល) · trigger រត់តែ UPDATE ប្រវត្តិ/ធុងសំរាមដែល `barcodes` ប្រែ (hash join ក្នុង memory · គ្មាន query បន្ថែម) · rules flat map ថ្មីរក្សាផ្លូវលឿន។
+- ទាញបញ្ជីពី Sheet ៖ ចាប់ហាង និងការ Login ពេលចុច ➜ ប្តូរហាង ឬ Login ថ្មីពេលកំពុងទាញ ឬពេលសួរបញ្ជាក់ ឈប់ស្ងាត់ (មិនដាក់កូដហាងចាស់ចូលជួរហាងថ្មី) · ស្គាល់ការទាញជោគជ័យតាមលំដាប់ទាញ (មិនប្រើនាឡិកាឧបករណ៍ ហើយមិនយកតារាងចាស់ក្នុង cache ពេលទាញបរាជ័យ)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/zto-source-lock.test.ts` (ថ្មី ១៧) · `sheet-list-pull-flow.test.ts` (ថ្មី ៥) · `edit-pin-gates.test.tsx` (+៤) · `scanner-modal-queue.test.tsx` (+៣) · `supabase-zto-import-perf.test.ts` (v3) · `rules-boolean-grouping.test.ts` (396) · `supabase-rls-test.js` (v3 · guard)។ ផ្ទៀងដោយដៃលើ Postgres ពិត (migration ទាំង ៩៤) ៖ ZTO បដិសេធ · Sheet កែបាន · លេខទូរស័ព្ទកែបាន · src មិនត្រឹមត្រូវ ➜ `bad_request`។
+- ផ្ទៀងលើក ៧ ៖ «⚙️ កែប្រែ COD, DOD & កញ្ចប់ដោយដៃ» ពិនិត្យ Lookup ម្តងទៀតពេលចុចរក្សាទុក (ប្តូរទៅ ZTO ឬដក Lookup ក្រោយបើក modal ➜ បដិសេធ មិនសរសេរ) · រចនាប័ទ្ម COD/DOD `readOnly` ដាក់ក្នុង `react-root.css` (`app.css` ជាតំបន់ LOCK មិនប៉ះ) · តេស្ត emulator/fuzz/RLS ប្រើកញ្ចប់ `src: 'sheet'` ពេលកែតម្លៃ · projection AST rules ថ្មីក្នុង `restore-attestation-rules-scope.cjs` · តេស្ត M-07 (`deep-audit-wave4-zto-push-sign`) ប្រើថ្ងៃទាក់ទងនឹងថ្ងៃនេះ (មុននេះជាប់ថ្ងៃថេរ ហើយផុតបង្អួច ៣១ ថ្ងៃ)។
+- ផ្ទៀងលើក ៩ ៖ ប្តូរ Lookup ពី Sheet ទៅ ZTO ពេលផ្ទាំងនៅបើក ➜ «💾 កែតម្លៃកញ្ចប់» ពិនិត្យម្តងទៀតពេលចុចរក្សាទុក (បដិសេធ · បិទ editor · មិនសរសេរ) · ផ្ទាំងស្កេនចុច «យល់ព្រម» ពេលប្រភព (ZTO ↔ Sheet) ខុសពីពេលបើក ➜ មិនរក្សាទុក សុំស្កេនម្តងទៀត។ Firebase rules ចាក់សោតាមរន្ធ (`barcodes/$idx`) ៖ App ដែលត្រូវ hack អាចប្តូរលំដាប់ Barcode ដើម្បីគេចសោ (Supabase trigger ផ្គូផ្គងតាមកូដ ទប់បាន) ➜ ដែនកំណត់ដូច «Users can write revenue numbers directly»។
+- ផ្ទៀងលើក ១០ ៖ ជួរ «📥» រកពីប្រភពមួយ ហើយប្តូរ Lookup (ZTO ↔ Sheet) មុន «📥 បញ្ចូល» ➜ មិនបញ្ចូលតម្លៃពីប្រភពចាស់ · រកម្តងទៀតពីប្រភពថ្មី · rules Firebase ត្រូវ Publish មុន merge (មើលសកម្មភាព ២)។
+- ផ្ទៀងលើក ១៤ ៖ ភ្ជាប់ ZTO ហើយ ZTO មិនទាន់ឆ្លើយ (Lookup បរាជ័យ · ចុចមុនចម្លើយ) ➜ ✏️ ក្នុងជួរ «📥» និង «យល់ព្រម»/«រំលង» ពេលប្រអប់ COD · DOD ទទេ អាចរក្សាទុក $0 ជាប់សោដែលកែមិនបាន ➜ ឥឡូវបដិសេធ ហើយដាក់ Barcode ចូលជួរ «📥» រកពី ZTO ម្តងទៀត (ZTO ឆ្លើយ «រកមិនឃើញ» នៅតែ ✏️ បាន · ចម្លើយ ⚙️/🏢 កំណត់សាខា មិនរាប់ជាចម្លើយ) · តេស្តរកឃើញកំហុសចាស់ក្នុង main ៖ Lookup របស់ជួរឆ្លើយ busy (Barcode ដដែលកំពុងរកពីកន្លែងផ្សេង ឬ Lookup ពេញ ២) ➜ ជួររកម្តងទៀតភ្លាមក្នុង microtask គ្មានទីបញ្ចប់ ➜ ទំព័រគាំង ➜ ឥឡូវរង់ចាំ `SCAN_QUEUE_BUSY_RETRY_MS` · សារព្រមាន «លុយ Lookup ខុសពីលុយដែលរក្សាទុក» ដាក់ឈ្មោះប្រភពពិត (Sheet · Lookup) មិនសរសេរ «ZTO» ទៀត។
+- ផ្ទៀងលើក ១៥ ៖ CI រកឃើញ ២ ចំណុចក្នុងការកែលើក ១៤ ៖ នាឡិកាឧបករណ៍ឆៅក្រៅ function ដែលមានហេតុផល (`clock-hygiene`) ➜ ការរង់ចាំ busy ប្រើ `scheduleScanQueueRetry(…, busy)` ដដែល (មិនរាប់ចំនួនសាក) · ការសរសេរ `.src` ដែល `purity:check` ចាត់ជាការប៉ះ DOM ➜ `Object.assign` ដូចកន្លែងផ្សេង។
+- សកម្មភាពដោយដៃ (១) ៖ merge ➜ Supabase GitHub integration អនុវត្ត migration ៣ · Netlify deploy App · APK Release។
+- សកម្មភាពដោយដៃ (២) ៖ ហាង Firebase ៖ Publish `firebase-database.rules.min.json` ទៅ project អាជីវកម្ម **មុន merge** (rules ចាស់មាន `$other: false` លើ `barcodes/$idx` ➜ App ថ្មីដែលផ្ញើ `src` ស្កេនមិនចូល រហូតដល់ Publish) ៖ App ចាស់នៅស្កេនបានជាមួយ rules ថ្មី (គ្មាន `src` ➜ ជាប់សោ COD · DOD)។
+- សកម្មភាពដោយដៃ (៣) ៖ update App គ្រប់ទូរស័ព្ទ ៖ ទូរស័ព្ទកំណែចាស់ស្កេនកញ្ចប់គ្មាន `src` (ជាប់សោ មិនអាចកែលុយ)។
+
 ### ZoeW [2.50.280] — 2026-12-18 · ⏳ ការបិទ ឬបើកកញ្ចប់វិញពេលគ្មានបណ្តាញ ដែលឧបករណ៍ផ្សេងលុប ដក ស្តារ ឬស្កេនបន្ថែម មុនពេលចុះ Server បញ្ចប់ការផ្ទៀងដោយខ្លួនឯង · ស្លាក «ZTO ស្កេនត្រឡប់រួច» ក្នុងធុងសំរាម · Telegram និងលេខ 1 ជាប់ក្នុងការរំលឹកគណនី · កញ្ចប់ចិនទុក ១០ ថ្ងៃ · ក្នុងស្រុកមិនដក · 🔄 ត្រួត race ទូទាំង project ៖ ទូរស័ព្ទ Supabase ពីរកែព្រមគ្នាលែងបាត់ទិន្នន័យ · ផ្ទាំងពីរលែងបោះបង់ស្កេនគ្នា · ជួរ 📥 លែងគាំង 🔎 · listener Push APK មិនស្ទួន (A737 · A740–A750)
 
 **ZoeW** (`zoew-v541` ➜ `zoew-v544`) · Supabase ៖ migration ថ្មី ១ (`20261218100000_zoe_write_start_seq.sql` ៖ `private.zoe_apply_engine_v1` ឆ្លើយបន្ថែម `startSeq` · ការសរសេរ និង `zoe_ops` ដដែល) · គ្មាន rules Firebase · Function · env · ⛔ **ZoeKeyGen មិនប្រែ** · LOCK ZTO ៖ តែ `zto-list-sync.ts` (A746 · ម្ចាស់អនុញ្ញាត) · forbidden-zone មិនប៉ះ។ ម្ចាស់ស្នើបញ្ចូលការងារពីរ (A737–A746 · A747–A750) ក្នុង merge តែមួយ។ សំណើម្ចាស់ ៖ «សូមធ្វើការត្រួតពិនិត្យ race ទូទាំង project Zoe-System» · «ឬ duplicate listener» (តេស្តបរាជ័យមុន ➜ កែ ➜ PR តែមួយ)។ ការត្រួតគ្របលើ ៖ Supabase adapter និង SQL · ស្កេន · ប្រាក់ · Sign/outbox · listener/timer/subscription (remount · visibility · Login ម្តងទៀត · ប្តូរ backend/ហាង)។
@@ -1908,7 +1933,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/device-info.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/discard-pending-writes.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/durable-connection-write.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/edit-pin-gates.test.tsx` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/edit-pin-gates.test.tsx` | ផ្នែក ១ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/evidence-retention.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/exchange-rate-backend-switch.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/exchange-rate-completion-race.test.ts` | — | ផ្នែក ៨ |
@@ -2118,6 +2143,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/revenue-rules-parity.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/row-closed-at-stamp.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/rtdb-websocket-only.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/rules-boolean-grouping.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/scan-camera-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-engine-recovery.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-evidence-live-lock.test.ts` | — | ផ្នែក ៨ |
@@ -2154,6 +2180,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/setup-lookup.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sheet-import-input-validation.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/sheet-import-protocol.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/sheet-list-pull-flow.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/sheet-lookup-freshness.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/shop-bound-settings.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/shop-bound-ui-refresh.test.ts` | — | ផ្នែក ៨ |
@@ -2326,6 +2353,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/zto-signed-skipped-markers.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-signed-sync.test.tsx` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-signed-truncation.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zto-source-lock.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/zto-stale-bar.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-status-lifecycle-answer.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-sweep-lane.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

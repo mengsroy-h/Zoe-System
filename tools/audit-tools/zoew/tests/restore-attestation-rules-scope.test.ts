@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 const root = path.resolve(__dirname, '../../../..');
 const require = createRequire(import.meta.url);
-const { restoreAttestationRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection } = require(root + '/tools/audit-tools/restore-attestation-rules-scope.cjs');
+const { restoreAttestationRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection, restoreSourceLockRulesProjection } = require(root + '/tools/audit-tools/restore-attestation-rules-scope.cjs');
 const load = (version: string) => JSON.parse(fs.readFileSync(root + '/supabase/migrations/' + version + '_zoe_rules.sql', 'utf8').split('$zoe_rules_json$')[1]);
 const before = load('20261114010845'), after = load('20261114161533');
 const publication = load('20261114181432');
@@ -71,5 +71,23 @@ for (const [name, mutate] of [
 ] as const) it('rejects a controlled purge-allow mutation: ' + name, () => {
     const changed = structuredClone(purgeAllow); mutate(changed);
     expect(() => restorePurgeAllowRulesProjection(changed)).toThrow();
+    expect(() => restoreAttestationRulesProjection(changed, before)).toThrow();
+});
+const keepKeys = load('20261213130346');
+const sourceLock = load('20261218160001');
+it('projects only the exact barcode source lock (COD · DOD · src by code) and the two src field guards', () => {
+    const saved = JSON.stringify(sourceLock);
+    expect(restoreSourceLockRulesProjection(sourceLock)).toEqual(keepKeys);
+    expect(restoreAttestationRulesProjection(sourceLock, before)).toEqual(before);
+    expect(JSON.stringify(sourceLock)).toBe(saved);
+});
+for (const [name, mutate] of [
+    ['money lock dropped for zto rows', (r: any) => { r.c.zoew_scan_history_cod_dod.x.r.c.barcodes.x.r.v.r = { t: 'l', v: true }; }],
+    ['src accepts any value', (r: any) => { r.c.zoew_scan_history_cod_dod.x.r.c.barcodes.x.r.c.src.v = { t: 'l', v: true }; }],
+    ['trash src accepts any value', (r: any) => { r.c.zoew_recently_deleted_cod_dod.x.r.c.barcodes.x.r.c.src.v = { t: 'l', v: true }; }],
+    ['unrelated revenue rule', (r: any) => { r.c.zoew_daily_revenue_cod_dod.x.r.v = { t: 'l', v: true }; }]
+] as const) it('rejects a controlled source lock mutation: ' + name, () => {
+    const changed = structuredClone(sourceLock); mutate(changed);
+    expect(() => restoreSourceLockRulesProjection(changed)).toThrow();
     expect(() => restoreAttestationRulesProjection(changed, before)).toThrow();
 });

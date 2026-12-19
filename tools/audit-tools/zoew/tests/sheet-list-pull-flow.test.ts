@@ -1,0 +1,79 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const pull = vi.hoisted(() => ({ sheet: true, fetch: async () => {}, scope: 'shop-A', enqueued: [] as string[][], toasts: [] as string[], fetches: 0 }));
+vi.mock('../../../../ZoeW/src/features/lookup-config', () => ({ getLookupApiConfig: () => ({ enabled: true }), lookupSecretLocked: () => false }));
+vi.mock('../../../../ZoeW/src/features/data-source', () => ({ sheetLookupConnected: () => pull.sheet }));
+vi.mock('../../../../ZoeW/src/features/customer-table', () => ({
+    fetchCustomerDataTableRows: () => { pull.fetches++; return pull.fetch(); }, customerTableIsTrusted: () => true }));
+vi.mock('../../../../ZoeW/src/features/scan-queue', () => ({
+    SCAN_QUEUE_MAX: 3, scanQueueActive: () => true, scanQueueState: { rows: [] }, openScanQueueModal: () => {},
+    enqueueScannedBarcodes: (codes: string[]) => { pull.enqueued.push(codes); return { added: codes.length, used: 0, queued: 0, full: 0 }; } }));
+vi.mock('../../../../ZoeW/src/core/session-verification', () => ({ sessionUserActionAllowed: () => true }));
+vi.mock('../../../../ZoeW/src/core/shop-scope', () => ({ liveShopScope: () => pull.scope, shopScopePending: () => false }));
+vi.mock('../../../../ZoeW/src/domain/registry', () => ({ isBarcodeAlreadyUsed: (code: string) => code === 'OLD1' }));
+vi.mock('../../../../ZoeW/src/ui/toast', () => ({ showToast: (text: string) => { pull.toasts.push(text); } }));
+vi.mock('../../../../ZoeW/src/ui/modal', () => ({ closeModal: () => {} }));
+
+import { firebaseState, lookupState } from '../../../../ZoeW/src/core/state';
+import { pullSheetListToScanQueue } from '../../../../ZoeW/src/features/sheet-list-pull';
+
+const freshRows = (rows: any[]) => async () => {
+    lookupState.customerDataTableFetchGeneration++;
+    lookupState.customerDataTableRows = rows;
+    lookupState.customerDataTableLastFailedAt = 0;
+};
+
+describe('ទាញបញ្ជីពី Sheet ៖ លំហូរពេញ', () => {
+    beforeEach(() => {
+        Object.assign(pull, { sheet: true, scope: 'shop-A', enqueued: [], toasts: [], fetches: 0 });
+        lookupState.customerDataTableRows = [{ barcode: 'STALE' }];
+        lookupState.customerDataTableLastFailedAt = 0;
+        globalThis.confirm = () => true;
+    });
+    it('ទាញបាន ➜ ដាក់តែកូដថ្មីចូលជួរ (ជួរចុងក្រោយ តាមកន្លែងទំនេរ)', async () => {
+        pull.fetch = freshRows([{ barcode: 'OLD1' }, { barcode: 'N1' }, { barcode: 'N2' }, { barcode: 'N3' }, { barcode: 'N4' }]);
+        await pullSheetListToScanQueue();
+        expect(pull.enqueued).toEqual([['N2', 'N3', 'N4']]);
+    });
+    it('ទាញបរាជ័យ ឬមិនបានទាញថ្មី ➜ មិនប្រើតារាងចាស់ក្នុង cache ទេ', async () => {
+        pull.fetch = async () => { lookupState.customerDataTableLastFailedAt = 1; };
+        await pullSheetListToScanQueue();
+        lookupState.customerDataTableLastFailedAt = 0;
+        pull.fetch = async () => {};
+        await pullSheetListToScanQueue();
+        pull.fetch = async () => { lookupState.customerDataTableFetchGeneration++; lookupState.customerDataTableLastFailedAt = 1; };
+        await pullSheetListToScanQueue();
+        expect(pull.fetches).toBe(3);
+        expect(pull.enqueued).toEqual([]);
+        expect(pull.toasts.filter((text) => text.startsWith('❌'))).toHaveLength(3);
+    });
+    it('ប្តូរហាង ឬ Login ថ្មីពេលកំពុងទាញ ឬពេលសួរបញ្ជាក់ ➜ មិនដាក់កូដចូលជួរហាងថ្មី', async () => {
+        pull.fetch = async () => { await freshRows([{ barcode: 'N1' }])(); pull.scope = 'shop-B'; };
+        await pullSheetListToScanQueue();
+        pull.scope = 'shop-A';
+        pull.fetch = async () => { await freshRows([{ barcode: 'N1' }])(); firebaseState.authGeneration++; };
+        await pullSheetListToScanQueue();
+        pull.fetch = freshRows([{ barcode: 'N1' }]);
+        globalThis.confirm = () => { firebaseState.authGeneration++; return true; };
+        await pullSheetListToScanQueue();
+        expect(pull.fetches).toBe(3);
+        expect(pull.enqueued).toEqual([]);
+    });
+    it('មិនមែន Sheet Lookup (ឧ. ភ្ជាប់ ZTO) ➜ មិនទាញទេ', async () => {
+        pull.sheet = false;
+        pull.fetch = freshRows([{ barcode: 'N1' }]);
+        await pullSheetListToScanQueue();
+        expect(pull.fetches).toBe(0);
+        expect(pull.enqueued).toEqual([]);
+    });
+    it('ចុចពីរដងជាប់ ➜ ទាញតែម្តង', async () => {
+        let release = () => {};
+        pull.fetch = () => new Promise<void>((resolve) => { release = () => { void freshRows([{ barcode: 'N1' }])().then(resolve); }; });
+        const first = pullSheetListToScanQueue();
+        await pullSheetListToScanQueue();
+        release();
+        await first;
+        expect(pull.fetches).toBe(1);
+        expect(pull.enqueued).toEqual([['N1']]);
+    });
+});

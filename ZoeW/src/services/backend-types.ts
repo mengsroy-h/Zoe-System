@@ -143,6 +143,7 @@ export interface BackendScanCommitItem {
     payloadHash?: string;
     signedAt?: number;
     signedExact?: boolean;
+    src?: 'zto' | 'sheet';
 }
 
 export type BackendScanCommitStatus = 'applied' | 'replayed' | 'taken' | 'busy' | 'held' | 'in_progress' | 'cancelled' | 'conflict'

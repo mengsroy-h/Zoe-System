@@ -28,7 +28,7 @@ import { resetBatchScan, startBatchScan } from '../../../../ZoeW/src/features/ba
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { SCAN_MONEY_MAX, confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import {
-    SCAN_QUEUE_MAX, SCAN_QUEUE_RETRY_STEPS_MS, enqueueScannedBarcode, enqueueScannedBarcodes, fillScanQueueRow, importScanQueue,
+    SCAN_QUEUE_BUSY_RETRY_MS, SCAN_QUEUE_MAX, SCAN_QUEUE_RETRY_STEPS_MS, enqueueScannedBarcode, enqueueScannedBarcodes, fillScanQueueRow, importScanQueue,
     removeScanQueueRow, resetScanQueue, restoreScanQueue, retryScanQueueLookups, scanQueueActive, scanQueueRowCounts, scanQueueState
 } from '../../../../ZoeW/src/features/scan-queue';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
@@ -199,6 +199,33 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         expect(toasts.some((t) => t.startsWith('✅ បញ្ចូល 2 កញ្ចប់'))).toBe(true);
     });
 
+    it('🔒 រកពី ZTO ហើយប្តូរ Lookup ទៅ Sheet មុន «📥 បញ្ចូល» ➜ មិនបញ្ចូលតម្លៃ ZTO ក្រោមប្រភព Sheet ឬផ្ទុយមកវិញ · រកម្តងទៀតពីប្រភពថ្មី', async () => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, fcAmount: 1, recSite: 'Shenzhen' } };
+        triggerScanAction(A1);
+        await settle();
+        expect(row(A1)).toMatchObject({ state: 'found', cod: 2.5 });
+        lookupConfig({ url: 'https://script.google.com/macros/s/QUEUE_TEST/exec?barcode={barcode}' });
+        fetchMode = 'fail';
+        await importScanQueue();
+        expect(historyOwning(A1)).toBeFalsy();
+        expect(row(A1)!.state).not.toBe('found');
+        expect(toasts.some((t) => t.startsWith('🔄') && t.includes('Sheet'))).toBe(true);
+        expect(toasts.some((t) => t.startsWith('✅'))).toBe(false);
+    });
+
+    it('🔒 រកពី ZTO ហើយបិទ Lookup មុន «📥 បញ្ចូល» ➜ មិនបញ្ចូល · ប្រាប់ឲ្យបើក Lookup', async () => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, fcAmount: 1, recSite: 'Shenzhen' } };
+        triggerScanAction(A1);
+        await settle();
+        expect(row(A1)).toMatchObject({ state: 'found' });
+        lookupConfig({ enabled: false });
+        await importScanQueue();
+        await settle();
+        expect(historyOwning(A1)).toBeFalsy();
+        expect(row(A1)!.state).toBe('wait');
+        expect(toasts.some((t) => t.startsWith('⚠️') && t.includes('API ស្វែងរកអតិថិជន'))).toBe(true);
+    });
+
     it('Supabase ៖ server បដិសេធមុនសរសេរ (busy · failed) ➜ ជួរនៅ «បញ្ចូលម្ដងទៀត» · ភស្តុតាងស្កេនបិទ គ្មាន HOLD', async () => {
         upstream = {
             [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, fcAmount: 1, recSite: 'Shenzhen' },
@@ -354,6 +381,61 @@ describe('ជួរ «📥» ៖ រកមិនឃើញ ➜ ផ្នែក «
         expect(origins && origins[barcodeRegistryKey(A3)], 'ប្រភព ZTO ដែល Lookup របស់ជួររកឃើញ ចូលប្រវត្តិដូច «📥 បញ្ចូល»').toBe('Guangzhou');
     });
 
+    it('🔒 ភ្ជាប់ ZTO ៖ Lookup មិនឆ្លើយ ➜ ✏️ មិនបើកផ្ទាំង (គ្មាន COD $0 ជាប់សោ) · ZTO ឆ្លើយ «រកមិនឃើញ» ➜ ✏️ បើកបាន', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        fetchMode = 'fail';
+        enqueueScannedBarcode(A1);
+        for (let i = 0; i < 60 && row(A1)!.state === 'looking' || i === 0; i++) await vi.advanceTimersByTimeAsync(500);
+        for (const gap of SCAN_QUEUE_RETRY_STEPS_MS) await vi.advanceTimersByTimeAsync(gap + 500);
+        expect(row(A1)!.state).toBe('failed');
+        fillScanQueueRow(A1);
+        expect(uiState.isModalOpen, 'ZTO មិនឆ្លើយ ➜ មិនបើកផ្ទាំងវាយដោយដៃ').toBe(false);
+        expect(scanState.pendingBarcode).toBe('');
+        expect(toasts.some((t) => t.includes('ZTO មិនទាន់ឆ្លើយ'))).toBe(true);
+        expect(row(A1)).toBeTruthy();
+        vi.useRealTimers();
+        fetchMode = 'function';
+        autoLookupFailureAt.clear();
+        enqueueScannedBarcode(A2);
+        await settle(80);
+        expect(row(A2)!.state).toBe('missing');
+        fillScanQueueRow(A2);
+        expect(uiState.isModalOpen, 'ZTO ឆ្លើយថាគ្មានទិន្នន័យ ➜ ✏️ បើកបានដូចមុន').toBe(true);
+        expect(scanState.pendingBarcode).toBe(A2);
+    });
+
+    it('🔒 ភ្ជាប់ ZTO ៖ ផ្ទាំងបើក (ការបញ្ចូលច្រើន) តែ ZTO មិនទាន់ឆ្លើយ ➜ «យល់ព្រម» មិនរក្សាទុក $0 · ដាក់ចូលជួរ «📥» រកម្តងទៀត', async () => {
+        fetchMode = 'fail';
+        triggerScanAction(A1, () => {});
+        expect(uiState.isModalOpen).toBe(true);
+        expect(scanState.pendingBarcode).toBe(A1);
+        setFieldValue('modalPhoneInput', '081000101');
+        await confirmPhone(false);
+        await settle();
+        expect(historyOwning(A1), 'គ្មាន COD $0 ជាប់សោក្នុងប្រវត្តិ').toBeUndefined();
+        expect((memory.get(R) || {})[barcodeRegistryKey(A1)]).toBeUndefined();
+        expect(uiState.isModalOpen).toBe(false);
+        expect(row(A1), 'Barcode ចូលជួរ «📥» រកពី ZTO ម្តងទៀត').toBeTruthy();
+        expect(toasts.some((t) => t.includes('បានដាក់ចូលជួរ «📥»'))).toBe(true);
+    });
+
+    it('Lookup Barcode ដដែលកំពុងរត់ពីកន្លែងផ្សេង (busy) ➜ ជួររង់ចាំ SCAN_QUEUE_BUSY_RETRY_MS · មិនវិលរក Lookup ភ្លាមៗរហូត (App មិនគាំង)', async () => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 1 } };
+        autoLookupInFlight.set(A1.toUpperCase(), {});
+        enqueueScannedBarcode(A1);
+        for (let i = 0; i < 200; i++) await Promise.resolve();
+        const state = row(A1)!.state;
+        const calls = functionCalls.length;
+        autoLookupInFlight.clear();
+        if (state !== 'retry') resetScanQueue();
+        expect(state, 'busy ➜ ជួររង់ចាំមួយរយៈ មិនមែនវិលរត់ microtask គ្មានទីបញ្ចប់').toBe('retry');
+        expect(calls).toBe(0);
+        expect(SCAN_QUEUE_BUSY_RETRY_MS).toBeGreaterThanOrEqual(500);
+        await new Promise((resolve) => setTimeout(resolve, SCAN_QUEUE_BUSY_RETRY_MS + 400));
+        await settle();
+        expect(row(A1), 'Lookup ផ្សេងចប់ ➜ ជួររកបានធម្មតា').toMatchObject({ state: 'found', phone: '081000101', cod: 1 });
+    });
+
     it('🔄 រកម្ដងទៀត ➜ Lookup ថ្មី ➜ ZTO មានទិន្នន័យហើយ ➜ «✅»', async () => {
         triggerScanAction(A2);
         await settle();
@@ -503,6 +585,8 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
         signInAs('queue-owner');
         restoreScanQueue();
         open(); gate = null;
+        await settle(120);
+        await new Promise((resolve) => setTimeout(resolve, SCAN_QUEUE_BUSY_RETRY_MS + 300));
         await settle(120);
         expect(row(A1), 'session ថ្មី ➜ Lookup ថ្មីត្រូវរត់ ហើយរកឃើញ').toMatchObject({ state: 'found', phone: '081000101' });
         expect(row(A2)).toMatchObject({ state: 'found', phone: '081000102' });

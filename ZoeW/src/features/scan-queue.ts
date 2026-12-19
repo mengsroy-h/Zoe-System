@@ -12,6 +12,7 @@ import { generateUniqueId } from '../domain/barcode';
 import { claimBarcodeInRegistry, isBarcodeAlreadyUsed, releaseLateBarcodeClaim } from '../domain/registry';
 import { attemptAutoLookup } from './auto-lookup';
 import { originText, saveBarcodeOrigins } from './barcode-origin';
+import { currentScanSource, sheetLookupConnected, ZTO_NOT_ANSWERED_TEXT, type DataSource } from './data-source';
 import { isPinFlowPending } from './config';
 import { getLookupApiConfig } from './lookup-config';
 import { requestPinBeforeConfig } from './pin';
@@ -39,6 +40,7 @@ export const SCAN_QUEUE_ROW_TIMEOUT_MS = 15000;
 export const SCAN_QUEUE_RETRY_STEPS_MS = [7000, 20000, 45000];
 
 export const SCAN_QUEUE_OFFLINE_RECHECK_MS = 3000;
+export const SCAN_QUEUE_BUSY_RETRY_MS = 1000;
 
 export const SCAN_QUEUE_MODE = 'queue-import';
 
@@ -58,6 +60,7 @@ export interface ScanQueueRow {
 
 interface QueueEntry extends ScanQueueRow {
     key: string;
+    src?: DataSource;
     tries: number;
     retryMark: number;
     retryGap: number;
@@ -268,16 +271,16 @@ function moneyIssueText(label: string, value) {
     return `⚠️ ${label} «${String(value).trim().slice(0, 24)}» មិនត្រឹមត្រូវ (អវិជ្ជមាន ឬមិនមែនជាលេខ) — សូមពិនិត្យ ហើយបំពេញដោយដៃ`;
 }
 
-function scheduleScanQueueRetry(queuedRow: QueueEntry, note: string) {
-    queuedRow.tries++;
+function scheduleScanQueueRetry(queuedRow: QueueEntry, note: string, busy = false) {
+    if (!busy) queuedRow.tries++;
     queuedRow.note = note;
-    if (queuedRow.tries > SCAN_QUEUE_RETRY_STEPS_MS.length) {
+    if (!busy && queuedRow.tries > SCAN_QUEUE_RETRY_STEPS_MS.length) {
         queuedRow.state = 'failed';
         return;
     }
     queuedRow.state = 'retry';
     queuedRow.retryMark = Date.now();
-    queuedRow.retryGap = SCAN_QUEUE_RETRY_STEPS_MS[queuedRow.tries - 1];
+    queuedRow.retryGap = busy ? SCAN_QUEUE_BUSY_RETRY_MS : SCAN_QUEUE_RETRY_STEPS_MS[queuedRow.tries - 1];
 }
 
 function askPinOnce() {
@@ -302,15 +305,22 @@ export function unlockScanQueueLookups() {
 
 function runScanQueueLookup(queuedRow: QueueEntry) {
     const runOwner = owner;
+    const source = currentScanSource();
     queuedRow.state = 'looking';
     queuedRow.note = '🔎';
+    Object.assign(queuedRow, { src: undefined });
     lookupsRunning++;
     let outcome: 'fill' | 'miss' | 'busy' | 'locked' | '' = '';
     let moneyIssue = '';
     const live = () => owner === runOwner && ownerIsLive(runOwner) && entries.indexOf(queuedRow) !== -1 && queuedRow.state === 'looking';
     const sink = {
         status(kind: string, text: string) { if (live()) queuedRow.note = text; },
-        miss(text: string) { if (!live()) return; outcome = 'miss'; queuedRow.note = text; },
+        miss(text: string) {
+            if (!live()) return;
+            outcome = 'miss';
+            queuedRow.note = text;
+            if (!/^(⚙️|🏢)/u.test(String(text || ''))) Object.assign(queuedRow, { src: source });
+        },
         fill(phoneVal, codVal, dodVal, from: string) {
             if (!live()) return;
             outcome = 'fill';
@@ -320,7 +330,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
             moneyIssue = Number.isNaN(cod) ? moneyIssueText('COD', codVal) : Number.isNaN(dod) ? moneyIssueText('DOD', dodVal) : '';
             queuedRow.cod = Number.isNaN(cod) ? 0 : cod;
             queuedRow.dod = Number.isNaN(dod) ? 0 : dod;
-            queuedRow.from = originText(from);
+            Object.assign(queuedRow, { from: originText(from), src: source });
         },
         busy() { if (live()) outcome = 'busy'; },
         locked() { if (live()) outcome = 'locked'; }
@@ -345,7 +355,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
         } else if (outcome === 'miss') {
             queuedRow.state = 'missing';
         } else if (outcome === 'busy') {
-            queuedRow.state = 'wait';
+            scheduleScanQueueRetry(queuedRow, queuedRow.note, true);
         } else if (outcome === 'locked') {
             queuedRow.state = 'locked';
             queuedRow.note = '🔒 សូមវាយ PIN ដើម្បីដោះសោ Lookup';
@@ -432,6 +442,10 @@ export function fillScanQueueRow(code) {
         showToast(`⚠️ លេខ Barcode នេះ (${queuedRow.code}) មានក្នុងប្រព័ន្ធរួចហើយ!`);
         return;
     }
+    if (currentScanSource() === 'zto' && queuedRow.src !== 'zto') {
+        showToast(ZTO_NOT_ANSWERED_TEXT);
+        return;
+    }
     closeModal('scanQueueModal');
     const runOwner = owner;
     const origin = queuedRow.from;
@@ -444,7 +458,7 @@ export function fillScanQueueRow(code) {
             entries = entries.filter((e) => e !== queuedRow);
             publishScanQueue();
         }
-    }, { phone: queuedRow.phone, cod: queuedRow.cod, dod: queuedRow.dod });
+    }, { phone: queuedRow.phone, cod: queuedRow.cod, dod: queuedRow.dod, src: queuedRow.src });
 }
 
 function rowsToImport() {
@@ -456,9 +470,19 @@ export async function importScanQueue() {
     if (importRun) { showToast('⏳ កំពុងបញ្ចូលរួចហើយ...'); return; }
     adoptOwner();
     dropUsedEntries();
+    const source = currentScanSource();
+    const stale = entries.filter((e) => e.state === 'found' && e.src !== source);
+    if (stale.length) {
+        stale.forEach((e) => { e.state = 'wait'; e.note = ''; e.tries = 0; });
+        publishScanQueue();
+        pumpScanQueueLookups();
+        showToast(scanQueueActive()
+            ? `🔄 ការភ្ជាប់ Lookup បានប្តូរ — កំពុងរក ${stale.length} កញ្ចប់ម្តងទៀតពី ${source === 'zto' ? 'ZTO' : sheetLookupConnected() ? 'Sheet' : 'Lookup ថ្មី'} មុនបញ្ចូល`
+            : `⚠️ ការភ្ជាប់ Lookup បានប្តូរ — ${stale.length} កញ្ចប់មិនទាន់បញ្ចូលទេ ៖ សូមបើក «API ស្វែងរកអតិថិជន» ដើម្បីរកម្តងទៀត`);
+    }
     const queue = rowsToImport();
     if (!queue.length) {
-        showToast('ℹ️ គ្មានកញ្ចប់ដែលរកឃើញត្រូវបញ្ចូលទេ');
+        if (!stale.length) showToast('ℹ️ គ្មានកញ្ចប់ដែលរកឃើញត្រូវបញ្ចូលទេ');
         return;
     }
     if ((navigator.onLine as boolean) === false) {
@@ -520,7 +544,7 @@ export async function importScanQueue() {
                     if (isBarcodeAlreadyUsed(queuedRow.code)) { settle(queuedRow, 'existing'); finished++; continue; }
                     let handle;
                     try {
-                        handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation());
+                        handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation(), queuedRow.src);
                         notePendingScan(handle, 'claim-pending');
                         items.push({ queuedRow, handle, item: await scanCommitItem(handle, queuedRow.phone, 'N/A', 0, generateUniqueId()) });
                     } catch (e) {
@@ -600,7 +624,7 @@ export async function importScanQueue() {
                 let handle;
                 let lateWork = null;
                 try {
-                    handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation());
+                    handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation(), queuedRow.src);
                     notePendingScan(handle, 'claim-pending');
                 } catch (e) {
                     if (handle) finishPendingScan(handle, 'not-started');

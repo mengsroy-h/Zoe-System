@@ -1248,3 +1248,5 @@ html.ios-scroll-edge .side-drawer {
 #activationModal .modal-btns button:disabled { background: var(--body-bg); color: var(--text-muted); border: 1px solid var(--border-color); box-shadow: none; opacity: 1; }
 #activationModal button:focus-visible,
 #activationModal summary:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 3px; }
+
+#phoneModal .modal-content input[readonly] { background: #eef2f7; color: var(--text-muted); border-style: dashed; cursor: not-allowed; }

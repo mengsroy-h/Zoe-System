@@ -2,7 +2,7 @@
 
 const { NATIVE_F03_CANONICAL_GUARD: GUARD } = require('./rtdb-canonical-key.cjs');
 
-const RULES_PUBLISH_MAX_BYTES = 251904;
+const RULES_PUBLISH_MAX_BYTES = 252160;
 const RULE_KEYS = new Set(['.read', '.write', '.validate']);
 const OPERATORS = ['===', '!==', '==', '!=', '<=', '>=', '&&', '||', '++', '--', '<', '>', '!', '+', '-', '*', '/', '%', '(', ')', '.', ',', '[', ']'];
 const WORD = /[A-Za-z0-9_$]/;

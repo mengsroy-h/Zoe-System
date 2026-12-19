@@ -2302,6 +2302,9 @@
     "ZoeW/src/services/row-operation-lock.ts": {
       "policy": "zoew-self-verification"
     },
+    "ZoeW/src/services/scan-row-claim.ts": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/src/services/scan-engine.ts": {
       "policy": "zoew-app"
     },
@@ -6074,6 +6077,9 @@
     "tools/audit-tools/zoew/tests/zto-list-refusal-evidence.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-row-claim.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-realtime-stale-payload.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -6132,6 +6138,12 @@
       "policy": "supabase-db"
     },
     "supabase/migrations/20261218160002_zoe_rules_fast_sync.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261219135724_zoe_rules.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261219135725_zoe_rules_fast_sync.sql": {
       "policy": "supabase-db"
     },
     "tools/audit-tools/zoew/tests/zto-source-lock.test.ts": {

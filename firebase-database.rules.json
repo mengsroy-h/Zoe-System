@@ -1063,6 +1063,13 @@
         ".validate": "newData.isString()"
       }
     },
+    "zoew_scan_row_claims": {
+      ".read": "auth!=null",
+      "$k": {
+        ".write": "auth!=null",
+        ".validate": "$k.length<=80&&newData.isString()&&newData.val().length<=64"
+      }
+    },
     "zoew_registry_releases": {
       ".read": "auth!=null",
       ".indexOn": [

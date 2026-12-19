@@ -145,7 +145,7 @@ it('M-02៖ firebase-database.rules.json ត្រូវអនុញ្ញាត
     expect(trashItem['.validate']).toContain("newData.child('ztoTerminalDecision').val()===data.child('ztoTerminalDecision').val()");
 
     const minText = fs.readFileSync(path.join(ROOT, 'firebase-database.rules.min.json'), 'utf8');
-    expect(Buffer.byteLength(minText, 'utf8')).toBeLessThanOrEqual(251904);
+    expect(Buffer.byteLength(minText, 'utf8')).toBeLessThanOrEqual(252160);
     const latestRulesMigration = fs.readdirSync(path.join(ROOT, 'supabase/migrations')).filter(f => f.endsWith('_zoe_rules.sql')).sort().pop()!;
     const compiled = JSON.parse(fs.readFileSync(path.join(ROOT, 'supabase/migrations', latestRulesMigration), 'utf8').split('$zoe_rules_json$')[1]);
     expect(compiled.c.zoew_recently_deleted_cod_dod.x.r.c.restorePublication.w).not.toEqual({ t: 'l', v: false });

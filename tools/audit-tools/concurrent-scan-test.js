@@ -205,6 +205,7 @@ function makeCtx(server, fbSet) {
         { path: 'src/services/scan-import-proof.ts', expose: ['scanImportProofValid', 'SCAN_IMPORT_CACHE_TTL_MS'] },
         { path: 'src/domain/ledger.ts', expose: ['ledgerOpRing', 'ledgerTokenSeen', 'ledgerLatestMonths'] },
         { path: 'src/services/network.ts', expose: ['dbOp', 'withTimeout', 'DB_OP_TIMEOUT_MS'] },
+        { path: 'src/services/scan-row-claim.ts', expose: ['takeScanRowClaim', 'releaseScanRowClaim', 'resolveScanRowTarget', 'scanRowClaimKey'] },
         { path: 'src/services/scan-operation.ts', expose: ['claimScanOperation', 'saveScanOperation', 'cancelScanOperation', 'finalizeScanOperation', 'scanImportCollectedOwned'] }
     ]).code, ctx);
     ctx.fixture = fbSet;

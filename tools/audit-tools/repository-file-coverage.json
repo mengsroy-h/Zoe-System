@@ -1273,6 +1273,9 @@
     "ZoeW/android/app/src/main/res/values/colors.xml": {
       "policy": "zoew-android"
     },
+    "ZoeW/android/app/src/main/res/values-night/colors.xml": {
+      "policy": "zoew-android"
+    },
     "ZoeW/android/app/src/main/res/values/ic_launcher_background.xml": {
       "policy": "zoew-android"
     },

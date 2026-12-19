@@ -114,6 +114,7 @@ const CALLERS: Record<string, string> = {
     'services/registry-purge.ts#purgeTrashWithRegistry': 'BOUNDED ៖ source null និង consumption ២ + registry null និង receipt មួយគូក្នុង barcode នីមួយៗ · rowCount = N និង ១ ≤ N ≤ ២៤៩ ➜ ២ + ២N ≤ ៥០០ ផ្លូវ · parser បដិសេធ batch មិនពេញលេញ ឬលើសពិដាន មិនបំបែក',
     'features/clear-history.ts#finalizeClaimedHistoryClear': 'BOUNDED ៖ ផ្លូវ ៣ (finalization · ធុងសំរាម · history) ➜ របងត្រូវ atomic',
     'services/zto-shop-sweep.ts#markZtoShopSweep': 'IDEMPOTENT ៖ { activeAt · completeAt } តម្លៃដាច់ខាត ផ្លូវ ≤ ២',
+    'services/scan-row-claim.ts#sweepScanRowClaims': 'IDEMPOTENT ៖ Firebase ប៉ុណ្ណោះ ៖ { claim ចាស់: null } ≤ SCAN_ROW_CLAIM_SWEEP_BATCH ➜ បំបែកបានដោយគ្មានការផ្លាស់ប្តូរន័យ',
     'services/native-write-recovery.ts#createNativeWriteRecovery': 'BOUNDED ៖ Firebase ប៉ុណ្ណោះ ៖ ការសរសេររបស់អ្នកហៅ + receipt ១ (អ្នកហៅចាត់ថ្នាក់រួច) · purgeReceipts { receipt: null } ≤ NATIVE_RECEIPT_PURGE_MAX',
     'features/restore.ts#finalizeClaimedRestore': 'BOUNDED ៖ របង + ធុងសំរាម + consumption ១ + marker ២ + increment ledger ៣ ក្នុងមួយថ្ងៃ/ខែនៃធាតុមួយ + សោដក ១ ➜ ត្រូវ atomic',
     'domain/collected.ts#commitCollectedMarks': 'IDEMPOTENT ៖ { day/key: {c,d} | null } តម្លៃដាច់ខាត · reconcileCollectedHistory() ព្យាបាល',

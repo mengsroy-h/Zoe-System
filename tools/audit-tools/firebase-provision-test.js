@@ -224,7 +224,7 @@ function staticContract() {
         try { copyTool.readRulesFile(copyTool.DEFAULT_RULES_FILE); } catch (e) { missingError = e; }
         ok('គ្មាន artifact ➜ ឧបករណ៍បដិសេធ (មិនផ្ញើប្រភពធំ)', !!missingError && /publish file/.test(missingError.message), missingError && missingError.message);
         const big = path.join(staleDir, 'big.rules.json');
-        fs.writeFileSync(big, JSON.stringify({ rules: { '.read': false, '.write': false, x: { '.validate': "'" + 'a'.repeat(252000) + "' !== ''" } } }));
+        fs.writeFileSync(big, JSON.stringify({ rules: { '.read': false, '.write': false, x: { '.validate': "'" + 'a'.repeat(require(path.join(ROOT, 'supabase', 'scripts', 'rtdb-rules-artifact.cjs')).RULES_PUBLISH_MAX_BYTES) + "' !== ''" } } }));
         let bigError = null;
         try { copyTool.readRulesFile(big); } catch (e) { bigError = e; }
         ok('--rules ផ្ទាល់ខ្លួនធំលើសដែន Publish ➜ បដិសេធ', !!bigError && /larger than/.test(bigError.message), bigError && bigError.message);

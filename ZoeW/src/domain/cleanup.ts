@@ -34,6 +34,7 @@ import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
 import { getManualZtoTrashMode, getShopZtoTrashMode } from '../features/lookup-config';
 import { trashReasonOf } from '../features/trash';
 import { pickupCleanupBatch, runServerPickupCleanup, serverPickupCleanupReady } from './pickup-cleanup-batch';
+import { sweepScanRowClaims } from '../services/scan-row-claim';
 
 export const cleanupInFlight = new Set();
 
@@ -1940,4 +1941,6 @@ export function runScheduledCleanup() {
     runAutomaticCollectedCleanup();
     resumePickupIntents();
     void runEvidenceRetentionSweep();
+    const claimsDb = firebaseState.db;
+    void sweepScanRowClaims(firebaseState.fb, claimsDb, () => cleanupClockIsTrustworthy() && !shopScopePending() && firebaseState.db === claimsDb).catch(() => {});
 }

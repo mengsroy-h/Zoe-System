@@ -64,7 +64,7 @@
 
 ### 🔍 Recovery និងចន្លោះការផ្ទៀង
 
-- **ជួរពីរលេខដដែលលើ Firebase (ផ្នែក ២ A755)**៖ ឧបករណ៍ពីរស្កេនលេខថ្មីដដែលព្រមគ្នា ➜ ជួរពីរ (រូបរាងតែប៉ុណ្ណោះ · មិនប៉ះលុយ · មិនរាប់ស្ទួន)។ ការកែត្រូវ root claim ក្នុង rules Firebase (សល់ ៣២ byte) ➜ រង់ចាំការសម្រេចម្ចាស់។
+- **📤 Publish rules Firebase 2.50.285 (ផ្នែក ២ A756)**៖ ម្ចាស់ Publish `firebase-database.rules.min.json` (២៥២ ០២១ byte) ក្នុង Console រាល់ project Firebase ➜ ផ្ទៀងថា Console ទទួល (ដែនថ្មី ២៥២ ១៦០) ➜ សាកទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ។
 - **Reset និងភស្តុតាងចាស់**៖ Client អាចប្រើ active migrations ៧២ ដដែល; SQL candidate នៅ `supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql` នៅក្រៅ auto-deploy path; promote ទៅ migrations និងអនុវត្តក្រោយ backup/drain។ Production នៅ GC ២ ថ្ងៃ; ការរក្សា typed operation receipts មិនទាន់ live។ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
@@ -103,6 +103,20 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.285] — 2026-12-19 · 🧾 ហាង Firebase ៖ ទូរស័ព្ទពីរស្កេនលេខថ្មីដដែលក្នុងពេលតែមួយ ➜ ជួរតែមួយ (A756)
+
+**ZoeW** (`zoew-v548` ➜ `zoew-v549`) · ⛔ **ZoeKeyGen មិនប្រែ** · **Firebase rules ប្រែ** (`firebase-database.rules.json` ➜ `firebase-database.rules.min.json` ២៥២ ០២១ byte) · Supabase ៖ migration ថ្មី ២ (`20261219135724_zoe_rules.sql` · `20261219135725_zoe_rules_fast_sync.sql`) · `RULES_PUBLISH_MAX_BYTES` ២៥១ ៩០៤ ➜ ២៥២ ១៦០ (សំណើម្ចាស់ «ពង្រីកដែនទំហំ») · គ្មាន Function · env · ឯកសារ LOCK។
+- **`src/services/scan-row-claim.ts`** (ថ្មី) · **`src/services/scan-operation.ts`** `saveScanOperation()`៖ មុន `prepared` ការស្កេនលេខដែលឧបករណ៍មិនទាន់ឃើញជួរ យក claim `zoew_scan_row_claims/<scanDate>_<o|c>_<លេខ encode>` តាម transaction (ចេញភ្លាមក្រោយការអាន operation ➜ មិនបន្ថែមជុំ) ➜ claim របស់ឧបករណ៍ផ្សេង ៖ ជួរមាន · ត្រូវ (លេខ · ថ្ងៃ · បិទ/បើក) · គ្មាន op សកម្ម ➜ ចូលជួរនោះ · ជួរមិនទាន់មាន ➜ រង់ចាំ ≤ ៣ វិ. (រាប់ជុំ មិនប្រើម៉ោងឧបករណ៍ ព្រោះត្រា id ជាម៉ោងទូរស័ព្ទផ្សេង) · នៅតែគ្មាន · ចូលធុងសំរាម · បិទ/មិនត្រូវ ➜ ប្តូរ claim ហើយបង្កើតជួរថ្មី។ `គ្មានលេខ` និង Supabase (Server រកជួរខ្លួនឯង) មិនប្រើ claim។
+- **`src/domain/cleanup.ts`** `runScheduledCleanup()` ➜ `sweepScanRowClaims()` ៖ លុប claim មុន ២ ថ្ងៃ ម្តងក្នុងមួយថ្ងៃក្នុងមួយ database។
+- **rules** ៖ root `zoew_scan_row_claims` (`.read` auth · `$k` ៖ `.write` auth · `$k.length<=80` · string ≤ ៦៤)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ ទូរស័ព្ទពីរមិនទាន់ឃើញជួរគ្នា ➜ ជួរពីរលេខដដែលថ្ងៃដដែល (រូបរាងតែប៉ុណ្ណោះ)។ ឥឡូវ ៖ ជួរតែមួយ។ លុយ · ចំនួនកញ្ចប់ · អតិថិជន មិនប្រែ (ការពិនិត្យលុយ និង barcode នៅក្នុង transaction ជួរដដែល)។
+- ល្បឿន ៖ ការស្កេនលេខថ្មីលើកដំបូងក្នុងថ្ងៃ ៖ ១៥ ជុំបន្តគ្នា ដូចគ្មាន claim (claim រត់ស្របនឹងការអាន operation) · ករណីព្រមគ្នាពិតប្រាកដ ៖ រង់ចាំជួររបស់ឧបករណ៍ផ្សេង ≤ ៣ វិ.។ Supabase មិនប្រែ (ផ្លូវ hint `f` ដដែល)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/scan-row-claim.test.ts` (ថ្មី ១១ ៖ ៧ ធ្លាក់លើកូដមុន · rules មិនទាន់ Publish ➜ ផ្លូវចាស់) · `emu/scan-operation-rules-test` (+៧ ករណី claim ៖ RTDB ៥៥០ · Postgres ៥៥៦) · `tools/audit-tools/zoew/tests/restore-attestation-rules-scope.test.ts` (projection `restoreRowClaimRulesProjection` + mutation ៧) · `tools/audit-tools/zoew/tests/scan-round-trips.test.ts` (fake ៖ ការហៅនីមួយៗចប់ក្រោយ macrotask មួយ ដូចបណ្តាញពិត)។
+- ⚠️ **ម្ចាស់ត្រូវ Publish** `firebase-database.rules.min.json` ក្នុង Firebase Console (រាល់ project អតិថិជន Firebase) ក្រោយ merge។ បើ Console បដិសេធទំហំ ➜ rules ចាស់នៅដដែល ហើយ App ធ្លាក់ទៅផ្លូវចាស់ (claim បដិសេធ ➜ ជួរថ្មីដូចមុន)។
 
 ### ZoeW [2.50.284] — 2026-12-19 · 🔌 ការភ្ជាប់ Server ស្ងប់ជាងមុន ៖ Supabase មិនទាញ delta ពីការភ្ជាប់ realtime ចាស់ · Firebase មិនភ្ជាប់ listener វិញក្រោយការចូលគណនីផុតកំណត់ (A753 · A754 · A755)
 
@@ -917,6 +931,11 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «រៀបចំ rules ថ្មី» · «ពង្រីកដែនទំហំ» (ជួរពីរលេខដដែលលើ Firebase)
+
+- **A756 · Firebase ៖ ទូរស័ព្ទពីរស្កេនលេខថ្មីដដែលក្នុងពេលតែមួយ ➜ ជួរពីរ (Low · រូបរាង)**៖ `saveScanOperation()` រកជួរតែក្នុង `dataState.scanHistory` ➜ `generateUniqueId()` ពីរ។ ការកែ ៖ claim លើ Server (`zoew_scan_row_claims`)។ វាស់ fail-first ៖ `scan-row-claim.test.ts` លើកូដមុន ៧/១០ ធ្លាក់ (ជួរពីរ · claim មិនសរសេរ) · ក្រោយកែ ១១/១១ (រួមករណី rules មិនទាន់ Publish)។ ទំហំ rules ៖ សល់ ៣២ byte តែ root ត្រូវការ ១៤៩ ➜ ផ្លូវមិនប្តូរ AST រកមិនឃើញ (វង់ក្រចកលើស ០ · `hasChild(path)` លើ Postgres ពិនិត្យតែ key មួយ) · បញ្ចូល `.child('lit').child($var)` ជា `.child('lit/'+$var)` ធ្វើឲ្យបាត់ hint `f` ៖ វាស់លើ Postgres 17 ១៩ ➜ ៣៥ µs ក្នុងមួយការពិនិត្យ (យឺត) · បត់ concat ទៅ hint បំពានសមភាពករណី var ទទេ (`zoe_eval` ជាប់ SHA-256) ➜ ម្ចាស់ជ្រើស «ពង្រីកដែនទំហំ» ➜ `RULES_PUBLISH_MAX_BYTES` ២៥២ ១៦០ (artifact ២៥២ ០២១)។ ឯកសារ Firebase ថាដែន 256 KB តែ session នេះបើកទំព័រមិនបាន ➜ ផ្ទៀងពេល Publish ពិត។ ការផ្ទៀងជុំពេញរកឃើញ ៣ ចំណុច ហើយកែក្នុង PR ដដែល ៖ claim សរសេរក្រោយប្តូរហាង (`session-switch-fuzz` ធ្លាក់) ➜ take/swap/release ពិនិត្យ owner និងម៉ោងមុន និងក្នុង transaction · ការ prepare ពិនិត្យ owner ម្តងទៀតក្រោយរង់ចាំ claim · operation ដែលស្តារ ឬខូច (មិនមែន admission ថ្មីក្នុង session នេះ) មិនសរសេរ claim (`scan-reboot-closure` ធ្លាក់ ➜ Server មិនប្តូរ) · ការសម្អាត claim ពិនិត្យម៉ោង ហាង និង db។ CI ជុំ ២ ៖ `monotonic-gate` · `clock-hygiene` ចាប់ការដកម៉ោងឧបករណ៍ក្នុងអាយុ claim ➜ ដកចេញ (claim គ្មានជួរ ➜ រង់ចាំតាមចំនួនជុំ) · `function-surface` ចាប់ `resetScanRowClaimSweep` ដែល App មិនហៅ ➜ ដកចេញ · sandbox `zto-list-sync-test` · `concurrent-scan-test` · `scan-month-orchestration-test` · `react-view` ផ្ទុក `scan-row-claim.ts` · `firebase-provision-test` ធ្វើ rules «ធំលើស» តាម `RULES_PUBLISH_MAX_BYTES`។
+- **ការវាស់ round trip**៖ fake ក្នុង `scan-round-trips.test.ts` បញ្ចប់ការហៅភ្លាមៗក្នុង microtask ➜ ការហៅពីរដែលចេញស្របគ្នាពិត (claim · REST) មើលទៅបន្តគ្នា (១៧)។ fake ថ្មី ៖ ការហៅនីមួយៗចប់ក្រោយ macrotask មួយ ➜ ១៥ ជុំ ទាំងមាន និងគ្មាន claim (វាស់ដោយបិទ claim) · ៨/៨ ដង stable · ដែន ១៦ មិនប្តូរ។
+
 ### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «ខ្ញុំចង់កែទាំងអស់អោយស្អាត» (កំហុសទាបដែលនៅបើកពី A752)
 
 - **A753 · Supabase realtime ៖ payload ពី subscription ចាស់ទាញ delta បន្ថែម (Low)**៖ `startRealtime()` មាន gate `generation` តែលើ callback status ➜ ក្រោយ `CHANNEL_ERROR` subscription ថ្មីត្រូវបង្កើត តែ payload យឺតពីចាស់នៅហៅ `pull()`។ Transport ពិតមិនហៅ callback ក្រោយ unsubscribe រួចហើយ (`supabase-realtime-race.test.ts`) ➜ នេះជាការពារស្រទាប់ទីពីរ។ វាស់ ៖ `supabase-realtime-stale-payload.test.ts` លើកូដមុន ៖ delta pull ១ (ត្រូវ ០) · control subscription រស់ ៖ ១។ ក្រោយកែ ជាប់។
@@ -1703,7 +1722,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `collected-value-fuzz-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `comments` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `compensation-order` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ |
-| `concurrent-scan-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `concurrent-scan-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `connection-recovery-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `connection-state-fuzz-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `csp-enforced-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2193,6 +2212,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/remove-stale-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/report-import-dialog.test.tsx` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/restore-attestation-rules-scope.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-cycle-money.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/restore-merge-origin.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-prepared-retry.test.ts` | — | ផ្នែក ៩ |
@@ -2221,6 +2241,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-round-trips.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-row-claim.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-save-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |

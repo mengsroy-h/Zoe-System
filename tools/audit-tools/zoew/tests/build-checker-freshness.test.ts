@@ -16,7 +16,7 @@ vi.mock('../scripts/serve.mjs', () => ({ serveDir: (dir: string) => {
     throw new Error('BrowserStart');
 } }));
 vi.mock('playwright-core', () => ({ chromium: { launch: async () => ({ close: async () => {}, newPage: async () => ({
-    route: async () => {}, goto: async () => {}, waitForTimeout: async () => {}, waitForFunction: async () => {},
+    addInitScript: async () => {}, route: async () => {}, goto: async () => {}, waitForTimeout: async () => {}, waitForFunction: async () => {},
     evaluate: async () => lab.info
 }) }) } }));
 
@@ -29,7 +29,9 @@ beforeEach(() => {
         ['/src/core/version.ts', "export const APP_VERSION = '2.50.162';"],
         ['/src/sw/cache-version.ts', "export const CACHE_VERSION = 'zoew-v426';"],
         ['/dist/manifest.json', '{"version":"2.50.162"}'],
-        ['/dist/sw.js', 'const cache="zoew-v426";']
+        ['/dist/sw.js', 'const cache="zoew-v426";'],
+        ['/src/core/storage-keys.ts', "export const TERMS_ACCEPT_KEY = 'zoew_terms_accepted';"],
+        ['/src/core/terms.ts', 'export const TERMS_VERSION = 1;']
     ]);
     vi.stubEnv('DIST_DIR', '');
 });
@@ -68,4 +70,11 @@ it.each([['zoew-v415', 1], ['zoew-v426', 0]])('sw-check live cache %s with eight
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(process, 'exit').mockImplementation(((code: number) => { throw new Error('Exit:' + code); }) as any);
     await expect(run('sw-check')).rejects.toThrow('Exit:' + exitCode);
+});
+
+it.each(['smoke', 'sw-check'])('%s refuses to start the browser when the terms consent key cannot be derived from source', async (script) => {
+    lab.runBrowser = true;
+    lab.files.set('/src/core/storage-keys.ts', 'export const OTHER_KEY = 1;');
+    await expect(run(script)).rejects.toThrow(/TERMS_ACCEPT_KEY/);
+    expect(lab.served).toEqual([]);
 });

@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core';
 import { serveDir } from './serve.mjs';
 import { assertCurrentBuild } from './assert-current-build.mjs';
+import { seedTermsScript, termsSeed } from './terms-seed.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(ROOT, '../../../../ZoeW', 'dist');
 assertCurrentBuild(path.join(ROOT, '../../../../ZoeW'), DIST);
+/* ⛔ ការវាស់ boot ជាឧបករណ៍ដែលយល់ព្រមរួច (`terms-seed.mjs`) · ទិសផ្ទុយវាស់លើទំព័រថ្មីខាងក្រោម (គ្មាន key ➜ ផ្ទាំងលក្ខខណ្ឌ · គ្មាន navbar)។ */
+const terms = termsSeed(path.join(ROOT, '../../../../ZoeW'));
 const { server, port } = await serveDir(DIST);
 
 const browser = await chromium.launch({ executablePath: process.env.ZOEW_TEST_BROWSER || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
@@ -21,6 +24,7 @@ function isExpectedConsoleNetworkError(message, resourceUrl) {
 }
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !isExpectedConsoleNetworkError(m.text(), m.location().url)) errors.push('console.error: ' + m.text()); });
+await page.addInitScript(seedTermsScript(terms));
 await page.addInitScript(() => {
     window.addEventListener('unhandledrejection', (e) => {
         (window.__rejections ||= []).push(String((e.reason && e.reason.message) || e.reason));
@@ -146,6 +150,7 @@ async function firebaseSdkRequestsFor(config) {
         if (FIREBASE_SDK_RE.test(route.request().url())) hits.push(route.request().url());
         return route.abort('internetdisconnected');
     });
+    await probe.addInitScript(seedTermsScript(terms));
     await probe.addInitScript((cfg) => { try { localStorage.setItem('zoew_firebase_config', JSON.stringify(cfg)); } catch (e) {} }, config);
     await probe.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load' });
     await probe.waitForTimeout(1500);
@@ -158,6 +163,21 @@ const sdkGateOk = sdkOnSupabase === 0 && sdkOnFirebase >= 3;
 if (sdkGateOk) console.log(`✅ Config Supabase ➜ គ្មានសំណើ SDK Firebase · Config Firebase ➜ ${sdkOnFirebase} សំណើ`);
 else console.log('⛔ SDK Firebase ៖ ' + JSON.stringify({ sdkOnSupabase, sdkOnFirebase }) + ' (ត្រូវ ០ សម្រាប់ Supabase · ≥ ៣ សម្រាប់ Firebase)');
 
+const freshCtx = await browser.newContext();
+const fresh = await freshCtx.newPage();
+await fresh.route((u) => !/^http:\/\/127\.0\.0\.1:/.test(u.href), (route) => route.abort('internetdisconnected'));
+await fresh.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load' });
+await fresh.waitForTimeout(1500);
+const freshInfo = await fresh.evaluate(() => ({
+    gate: !!document.getElementById('termsGate'),
+    navbar: !!document.querySelector('.app-navbar'),
+    agreeDisabled: !!(document.getElementById('termsAgreeBtn') || {}).disabled
+}));
+await freshCtx.close();
+const termsOk = freshInfo.gate && !freshInfo.navbar && freshInfo.agreeDisabled;
+if (termsOk) console.log('✅ ឧបករណ៍ថ្មី ➜ ផ្ទាំងលក្ខខណ្ឌគ្របមុន App boot (គ្មាន navbar · «យល់ព្រម» បិទរហូតអានដល់ចប់)');
+else console.log('⛔ ផ្ទាំងលក្ខខណ្ឌ ៖ ' + JSON.stringify(freshInfo));
+
 await browser.close();
 server.close();
-process.exit(noisy.length || !bootOk || !bridgeOk || !syntaxOk || !swSplitOk || !tokenOk || !sdkGateOk ? 1 : 0);
+process.exit(noisy.length || !bootOk || !bridgeOk || !syntaxOk || !swSplitOk || !tokenOk || !sdkGateOk || !termsOk ? 1 : 0);

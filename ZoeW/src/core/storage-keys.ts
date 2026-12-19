@@ -55,3 +55,5 @@ export const ZTO_PALM_PAGES_KEY = 'zoew_zto_palm_pages_v1';
 export const ZTO_TRASH_MODE_DEVICE_KEY = 'zoew_trash_mode_device_v1';
 
 export const ZTO_TRASH_MODE_WITHDRAW_KEY = 'zoew_trash_mode_withdraw_v1';
+
+export const TERMS_ACCEPT_KEY = 'zoew_terms_accepted';

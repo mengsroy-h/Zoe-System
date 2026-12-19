@@ -1250,3 +1250,31 @@ html.ios-scroll-edge .side-drawer {
 #activationModal summary:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 3px; }
 
 #phoneModal .modal-content input[readonly] { background: #eef2f7; color: var(--text-muted); border-style: dashed; cursor: not-allowed; }
+
+.terms-gate { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; background: var(--body-bg); color: var(--text-main); font-family: 'Kantumruy Pro', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); box-sizing: border-box; }
+.terms-gate-head { display: flex; gap: 12px; align-items: center; max-width: 640px; width: 100%; margin: 0 auto 12px; }
+.terms-gate-mark { width: 48px; height: 48px; flex: none; }
+.terms-gate-mark .app-icon-mark { display: block; width: 100%; height: 100%; }
+.terms-gate-title { margin: 0; font-size: 19px; font-weight: 800; line-height: 1.4; }
+.terms-gate-meta { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+.terms-gate-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; max-width: 640px; width: 100%; margin: 0 auto; box-sizing: border-box; padding: 14px 16px 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius-xl); }
+.terms-gate-body:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 2px; }
+.terms-gate-lead { margin: 0 0 12px; font-size: 15px; line-height: 1.75; }
+.terms-gate-section { padding: 10px 0; border-top: 1px solid var(--border-color); }
+.terms-gate-section h2 { margin: 0 0 4px; font-size: 15.5px; font-weight: 700; line-height: 1.6; }
+.terms-gate-section p { margin: 0; font-size: 14.5px; line-height: 1.75; color: var(--text-main); }
+.terms-gate-foot { display: flex; flex-direction: column; gap: 8px; max-width: 640px; width: 100%; margin: 12px auto 0; }
+.terms-gate-hint { font-size: 13px; color: var(--text-muted); text-align: center; line-height: 1.5; }
+.terms-gate button { min-height: 48px; border-radius: var(--radius-lg); font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.terms-gate button:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 2px; }
+.terms-gate-agree { border: 0; color: #fff; background: var(--action-primary); }
+.terms-gate-agree:disabled { background: var(--border-color); color: var(--text-muted); cursor: not-allowed; }
+.terms-gate-decline { color: var(--text-main); background: var(--card-bg); border: 1px solid var(--border-color); }
+.terms-gate-leave { border: 0; color: #fff; background: var(--action-danger); }
+.terms-gate-confirm { position: fixed; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.6); }
+.terms-gate-dialog { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 420px; padding: 20px 18px 18px; text-align: center; background: var(--card-bg); color: var(--text-main); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); }
+.terms-gate-dialog h3 { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.5; }
+.terms-gate-dialog p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.75; color: var(--text-muted); }
+.terms-gate-left { align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.terms-gate-left .terms-gate-note { max-width: 420px; margin: 0; font-size: 14.5px; line-height: 1.75; color: var(--text-muted); }
+.terms-gate-left button { padding: 0 22px; }

@@ -216,14 +216,15 @@ const KEEP_PATTERNS: [RegExp, string][] = [
     [/^\.(mode-remove-btn\.active|locker-cell\.current|locker-custom-row button|trash-restore-btn|trash-purge-btn|si-step|si-btn-danger|date-filter-btn\.active|btn-submit-barcode|search-box button|file-upload-btn|call-btn|fix-phone-btn|btn-toggle-bc-close|batch-scan-stop|scan-queue-go|scan-queue-open|drawer-toggle\.is-on \.drawer-toggle-state)$|^#permission-box button$/,
         'អក្សរសលើប៊ូតុងពណ៌ ៖ fill ងងឹតនៅ ≥ 4.5 (វាស់ក្នុងតេស្តកម្រិតពន្លឺ)'],
     [/^\.(close-btn|btn-toggle-bc-close)\.(is-close-action|is-reopen-action|is-signed-lock)$|^\.trash-restore-btn\.is-zto-final$/, 'អក្សរសលើប៊ូតុង បិទ/បើក/សោ'],
-    [/^\.(app-update-refresh|app-update-dismiss|app-lock-submit|toast-success|toast-warn|toast-error|notify-refresh-btn|notify-new-tag|nav-bell-badge|app-crash-reload)$/, 'អក្សរសលើប៊ូតុង/ស្លាកពណ៌'],
+    [/^\.(app-update-refresh|app-update-dismiss|app-lock-submit|toast-success|toast-warn|toast-error|notify-refresh-btn|notify-new-tag|nav-bell-badge|app-crash-reload|terms-gate-agree|terms-gate-leave)$/, 'អក្សរសលើប៊ូតុង/ស្លាកពណ៌'],
     [/^#activationModal \.modal-btns \.activation-(primary|confirm)$|^#configModal \.cfg-scan-btn$/, 'អក្សរសលើប៊ូតុងពណ៌'],
     [/^\.btn-(confirm|info|skip|danger|success|warning)$|^\.btn-primary-action$/, 'អក្សរសលើប៊ូតុងពណ៌ និងស្រមោល glow ពណ៌ដដែល'],
     [/^(\.health-advice)?\.health-(ok|warn|bad)$|^\.mrep-note$/, 'ស៊ុមថ្លា rgba ៖ មើលឃើញលើផ្ទៃទាំង ២'],
     [/^#configModal \.cfg-link-card\.cfg-(fb|sb)( \.cfg-link-card-btn)?$|^#configModal #firebaseConfigInput$|^#configModal \.cfg-supabase$|^#configModal:has\(\.cfg-(fb|sb)\.is-on\) #configSaveBtn$/,
         'ពណ៌ម៉ាក Firebase/Supabase ៖ fill ថ្លា · ស៊ុម · ប៊ូតុងអក្សរងងឹតលើលឿង/បៃតង'],
     [/^\.status-dot\.offline$/, 'ចំណុចប្រផេះ #94a3b8 មើលឃើញលើផ្ទៃទាំង ២'],
-    [/^\.scroll-thumb$/, 'របាររមូរប្រផេះថ្លា មើលឃើញលើផ្ទៃទាំង ២']
+    [/^\.scroll-thumb$/, 'របាររមូរប្រផេះថ្លា មើលឃើញលើផ្ទៃទាំង ២'],
+    [/^\.terms-gate-confirm$/, 'ផ្ទៃងងឹតថ្លាពីក្រោយប្រអប់ «មិនយល់ព្រម» ៖ ដូចផ្ទៃពីក្រោយ .modal ក្នុងពណ៌ទាំង ២']
 ];
 
 function darkOverrides(darkRules: CssRule[]): Set<string> {

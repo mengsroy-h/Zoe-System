@@ -1,0 +1,137 @@
+/**
+ * ⛔ ផ្ទាំងលក្ខខណ្ឌប្រើប្រាស់ (សំណើម្ចាស់គម្រោង) ៖ អ្នកប្រើអាន ហើយចុច «យល់ព្រម» ឬ «មិនយល់ព្រម» មុន App boot។
+ *    · «យល់ព្រម» បិទរហូតដល់អានដល់ចប់ ➜ ចុចបាន ➜ កត់ key `TERMS_ACCEPT_KEY` = `TERMS_VERSION` ហើយហៅ `onAccept` តែម្តង
+ *    · អត្ថបទខ្លីពេញ ១ អេក្រង់ ➜ «យល់ព្រម» ចុចបានភ្លាម (មិនជាប់គាំងដោយគ្មានការរមូរ)
+ *    · អេក្រង់ធំឡើងក្រោយបើក (បង្វិល · ប្តូរទំហំ) រហូតអត្ថបទពេញ ១ អេក្រង់ ➜ «យល់ព្រម» ចុចបាន (មិនជាប់គាំង)
+ *    · «មិនយល់ព្រម» ➜ ផ្ទាំងបញ្ជាក់ ➜ «អានម្តងទៀត» ឬ «ចាកចេញ» ➜ មិនកត់ key · មិនហៅ `onAccept`
+ *    · កំណែផ្សេង (ឬ key ខូច) ➜ មិនរាប់ថាយល់ព្រម ➜ ផ្ទាំងបង្ហាញម្តងទៀត
+ *    · ទំនាក់ទំនង = Telegram អ្នកលក់ដដែលនឹងប្រអប់ Config/Activation (`SELLER_TELEGRAM_HANDLE`)
+ *    ការវាស់ build ផលិតកម្មពិត (ឧបករណ៍ថ្មី ➜ គ្មាន navbar) នៅក្នុង `npm run smoke`។
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TermsGate } from '../../../../ZoeW/src/app/components/TermsGate';
+import { SELLER_TELEGRAM_HANDLE } from '../../../../ZoeW/src/app/components/shell/SellerTelegramLink';
+import { TERMS_SECTIONS, TERMS_VERSION, TERMS_VERSION_LABEL, termsAccepted } from '../../../../ZoeW/src/core/terms';
+import { TERMS_ACCEPT_KEY } from '../../../../ZoeW/src/core/storage-keys';
+import { byId, mount, step, unmount } from './native/react-harness';
+
+let layout = { scrollHeight: 1200, clientHeight: 400 };
+const saved: Record<string, PropertyDescriptor | undefined> = {};
+
+function stubLayout(): void {
+    for (const key of ['scrollHeight', 'clientHeight'] as const) {
+        saved[key] = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
+        Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get() { return layout[key]; } });
+    }
+}
+
+function restoreLayout(): void {
+    for (const key of Object.keys(saved)) {
+        const d = saved[key];
+        if (d) Object.defineProperty(HTMLElement.prototype, key, d);
+        else delete (HTMLElement.prototype as any)[key];
+    }
+}
+
+function scrollBodyTo(top: number): void {
+    const body = byId('termsGateBody');
+    step(() => {
+        body.scrollTop = top;
+        body.dispatchEvent(new Event('scroll', { bubbles: true }));
+    });
+}
+
+function click(id: string): void {
+    step(() => { byId(id).click(); });
+}
+
+beforeEach(() => {
+    localStorage.clear();
+    layout = { scrollHeight: 1200, clientHeight: 400 };
+    stubLayout();
+});
+
+afterEach(() => {
+    unmount();
+    restoreLayout();
+    localStorage.clear();
+});
+
+describe('ផ្ទាំងលក្ខខណ្ឌប្រើប្រាស់ ZoeW', () => {
+    it('បង្ហាញគ្រប់ផ្នែក និង Telegram អ្នកលក់', () => {
+        mount(<TermsGate onAccept={() => {}} />);
+        const text = byId('termsGate').textContent || '';
+        for (const section of TERMS_SECTIONS) {
+            expect(text).toContain(section.title);
+            expect(text).toContain(section.body);
+        }
+        const link = byId('termsGate').querySelector('a[href="https://t.me/' + SELLER_TELEGRAM_HANDLE + '"]');
+        expect(link).toBeTruthy();
+        expect(/[\u0E00-\u0E7F]/.test(text)).toBe(false);
+        expect(TERMS_VERSION_LABEL).toMatch(/^[០-៩]+$/);
+        expect(text).toContain('កំណែ ' + TERMS_VERSION_LABEL + ' ');
+    });
+
+    it('«យល់ព្រម» បិទរហូតអានដល់ចប់ ហើយកត់កំណែពេលចុច', () => {
+        const onAccept = vi.fn();
+        mount(<TermsGate onAccept={onAccept} />);
+        const agree = byId('termsAgreeBtn') as HTMLButtonElement;
+        expect(agree.disabled).toBe(true);
+        click('termsAgreeBtn');
+        expect(onAccept).not.toHaveBeenCalled();
+        expect(localStorage.getItem(TERMS_ACCEPT_KEY)).toBe(null);
+        scrollBodyTo(300);
+        expect((byId('termsAgreeBtn') as HTMLButtonElement).disabled).toBe(true);
+        scrollBodyTo(800);
+        expect((byId('termsAgreeBtn') as HTMLButtonElement).disabled).toBe(false);
+        click('termsAgreeBtn');
+        expect(onAccept).toHaveBeenCalledTimes(1);
+        expect(localStorage.getItem(TERMS_ACCEPT_KEY)).toBe(String(TERMS_VERSION));
+        expect(termsAccepted()).toBe(true);
+    });
+
+    it('អត្ថបទពេញ ១ អេក្រង់ ➜ ចុច «យល់ព្រម» បានភ្លាម', () => {
+        layout = { scrollHeight: 400, clientHeight: 400 };
+        const onAccept = vi.fn();
+        mount(<TermsGate onAccept={onAccept} />);
+        expect((byId('termsAgreeBtn') as HTMLButtonElement).disabled).toBe(false);
+        click('termsAgreeBtn');
+        expect(onAccept).toHaveBeenCalledTimes(1);
+    });
+
+    it('អេក្រង់ធំឡើង (បង្វិល · ប្តូរទំហំ) រហូតអត្ថបទពេញ ១ អេក្រង់ ➜ «យល់ព្រម» ចុចបាន ដោយមិនបាច់រមូរ', () => {
+        mount(<TermsGate onAccept={() => {}} />);
+        expect((byId('termsAgreeBtn') as HTMLButtonElement).disabled).toBe(true);
+        layout = { scrollHeight: 900, clientHeight: 900 };
+        step(() => { window.dispatchEvent(new Event('resize')); });
+        expect((byId('termsAgreeBtn') as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('«មិនយល់ព្រម» ➜ បញ្ជាក់ ➜ «អានម្តងទៀត» ឬ «ចាកចេញ» មិនកត់ key', () => {
+        const onAccept = vi.fn();
+        mount(<TermsGate onAccept={onAccept} />);
+        click('termsDeclineBtn');
+        expect(byId('termsGate').getAttribute('data-terms-stage')).toBe('confirm');
+        click('termsBackBtn');
+        expect(byId('termsGate').getAttribute('data-terms-stage')).toBe('read');
+        click('termsDeclineBtn');
+        click('termsLeaveBtn');
+        expect(byId('termsGate').getAttribute('data-terms-stage')).toBe('left');
+        expect(document.getElementById('termsAgreeBtn')).toBe(null);
+        click('termsReopenBtn');
+        expect(byId('termsGate').getAttribute('data-terms-stage')).toBe('read');
+        expect((byId('termsAgreeBtn') as HTMLButtonElement).disabled).toBe(true);
+        expect(onAccept).not.toHaveBeenCalled();
+        expect(localStorage.getItem(TERMS_ACCEPT_KEY)).toBe(null);
+    });
+
+    it('កំណែផ្សេង ឬ key ខូច ➜ មិនរាប់ថាយល់ព្រម', () => {
+        expect(termsAccepted()).toBe(false);
+        localStorage.setItem(TERMS_ACCEPT_KEY, String(TERMS_VERSION - 1));
+        expect(termsAccepted()).toBe(false);
+        localStorage.setItem(TERMS_ACCEPT_KEY, 'true');
+        expect(termsAccepted()).toBe(false);
+        localStorage.setItem(TERMS_ACCEPT_KEY, String(TERMS_VERSION));
+        expect(termsAccepted()).toBe(true);
+    });
+});

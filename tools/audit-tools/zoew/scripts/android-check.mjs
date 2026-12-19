@@ -347,6 +347,16 @@ const windowBgName = (windowBgRef.match(/^@color\/(\w+)$/) || [])[1];
 const windowBgValue = windowBgName ? (((colorsXml.match(new RegExp(`<color\\s+name="${windowBgName}"\\s*>\\s*([^<\\s]+)\\s*</color>`)) || [])[1]) || '').toLowerCase() : '';
 ok(`${bridgeTheme} ៖ android:windowBackground ស្មើ --body-bg របស់ App (${bodyBg || '?'}) ➜ ផ្ទៃក្រោម WebView ពេល keyboard កំពុងឡើង មិនមែនស/ខ្មៅ`,
     !!bodyBg && windowBgValue === bodyBg, windowBgRef + ' = ' + (windowBgValue || 'អវត្តមាន'));
+const darkBodyBg = ((read('src/styles/theme-dark.css').match(/:root\[data-theme="dark"\]\s*\{[^}]*?--body-bg:\s*(#[0-9a-fA-F]{3,8})/) || [])[1] || '').toLowerCase();
+const nightColorsXml = exists('android/app/src/main/res/values-night/colors.xml') ? read('android/app/src/main/res/values-night/colors.xml') : '';
+const nightBg = (name) => name ? (((nightColorsXml.match(new RegExp(`<color\\s+name="${name}"\\s*>\\s*([^<\\s]+)\\s*</color>`)) || [])[1]) || '').toLowerCase() : '';
+ok(`values-night ៖ ${bgName || '?'} ស្មើ --body-bg ងងឹតរបស់ App (${darkBodyBg || '?'}) ➜ ទូរស័ព្ទ Dark mode បើក App មិនឃើញអេក្រង់ស`,
+    !!darkBodyBg && !!bgName && nightBg(bgName) === darkBodyBg, nightBg(bgName) || 'អវត្តមាន');
+ok(`values-night ៖ ${windowBgName || '?'} (ផ្ទៃក្រោម WebView) ស្មើ --body-bg ងងឹតដែរ`,
+    !!darkBodyBg && !!windowBgName && nightBg(windowBgName) === darkBodyBg, nightBg(windowBgName) || 'អវត្តមាន');
+const webViewBg = ((capConfig.match(/android:\s*\{[\s\S]*?backgroundColor:\s*'([^']+)'/) || [])[1] || '').toLowerCase();
+ok('capacitor.config.ts android.backgroundColor = #00000000 ➜ WebView ថ្លា រហូតដល់ទំព័រគូរ (ផ្ទៃក្រោមតាម light/dark របស់ទូរស័ព្ទ មិនមែនស)',
+    webViewBg === '#00000000', webViewBg || 'អវត្តមាន');
 const iconRef = launch.get('windowSplashScreenAnimatedIcon') || '';
 ok(`${launchTheme} ៖ windowSplashScreenAnimatedIcon = @drawable/splash_icon (vector · មិនមែន PNG/mipmap ដែលព្រិលពេលពង្រីក ឬ sym_def_app_icon លំនាំដើម)`,
     iconRef === '@drawable/splash_icon', iconRef || 'អវត្តមាន');

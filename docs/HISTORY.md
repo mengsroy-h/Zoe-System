@@ -64,6 +64,7 @@
 
 ### 🔍 Recovery និងចន្លោះការផ្ទៀង
 
+- **📱 ពណ៌ងងឹតពេលបើក App 2.50.286 (ផ្នែក ២ A757)**៖ ដំឡើង APK ថ្មី ➜ បើក Dark mode ទូរស័ព្ទ ➜ បិទ App ពេញ ហើយបើកវិញ ➜ splash និងផ្ទៃមុនទំព័រ App ងងឹត មិនភ្លឹបស ➜ ☰ ➜ សៀវភៅណែនាំ ងងឹតដែរ។
 - **ជួរពីរលេខដដែលលើ Firebase (ផ្នែក ២ A755)**៖ ឧបករណ៍ពីរស្កេនលេខថ្មីដដែលព្រមគ្នា ➜ ជួរពីរ (រូបរាងតែប៉ុណ្ណោះ · មិនប៉ះលុយ · មិនរាប់ស្ទួន)។ ការកែត្រូវ root claim ក្នុង rules Firebase (សល់ ៣២ byte) ➜ រង់ចាំការសម្រេចម្ចាស់។
 - **Reset និងភស្តុតាងចាស់**៖ Client អាចប្រើ active migrations ៧២ ដដែល; SQL candidate នៅ `supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql` នៅក្រៅ auto-deploy path; promote ទៅ migrations និងអនុវត្តក្រោយ backup/drain។ Production នៅ GC ២ ថ្ងៃ; ការរក្សា typed operation receipts មិនទាន់ live។ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
@@ -103,6 +104,20 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.286] — 2026-12-19 · 🌙 ពណ៌ងងឹតពេលបើក App Android និងក្នុងសៀវភៅណែនាំ (A757)
+
+**ZoeW** (`zoew-v548` ➜ `zoew-v550`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK · APK ប្រែ (resource + config Capacitor · គ្មានកូដ Java)។
+- **`android/app/src/main/res/values-night/colors.xml`** (ថ្មី)៖ `splash_background` = `#0b1220` (`--body-bg` ងងឹតក្នុង `theme-dark.css`) ➜ splash ពេលបើក App និងផ្ទៃ window ក្រោម WebView ងងឹតពេលទូរស័ព្ទបើក Dark mode។
+- **`capacitor.config.ts`** `android.backgroundColor: '#00000000'`៖ WebView ថ្លា ➜ ចន្លោះក្រោយ splash បាត់ មុនទំព័រគូរ បង្ហាញផ្ទៃ window (តាម light/dark របស់ទូរស័ព្ទ) មិនមែនពណ៌សរបស់ WebView ។
+- **`public/guide.html`**៖ ពណ៌ងងឹតក្នុង `@media screen and (prefers-color-scheme: dark)` ➜ តាម Dark mode របស់ទូរស័ព្ទ (សៀវភៅណែនាំហាម JavaScript ➜ អានជម្រើស «🎨 រូបរាង» ក្នុង App មិនបាន) · បោះពុម្ពនៅភ្លឺ · ពណ៌ inline ២ ក្នុងតារាង «បិទ/បើក» ➜ `.hex-chip` (អក្សរសលើពណ៌ ៖ អានបានទាំង ២)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ App Android បើកលើផ្ទៃស `#f8fafc` ជានិច្ច ហើយ WebView ស មុនទំព័រគូរ · សៀវភៅណែនាំសជានិច្ច។ ឥឡូវ ៖ ទូរស័ព្ទ Dark mode ➜ splash ផ្ទៃ និងសៀវភៅណែនាំងងឹត។
+- ដែនកំណត់ ៖ splash ដើម Android គូរមុន App រត់ ហើយសៀវភៅណែនាំគ្មាន JavaScript ➜ ទាំង ២ ដើរតាម Dark mode **របស់ទូរស័ព្ទ** ។ អ្នកដែលជ្រើស «ងងឹត» ក្នុង App តែទូរស័ព្ទភ្លឺ ឃើញ splash ភ្លឺមួយភ្លែត មុនទំព័រ App ងងឹត ហើយសៀវភៅណែនាំភ្លឺ (ផ្ទុយមកវិញដូចគ្នា)។ PWA ដំឡើងពី browser ៖ splash មកពី `manifest.json` `background_color` ដែលមានពណ៌តែមួយ ➜ មិនប្រែ។
+- ល្បឿន ៖ គ្មាន script · request · ការរង់ចាំថ្មី (CSS និង resource តែប៉ុណ្ណោះ)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/dark-theme.test.tsx` (+៣ សៀវភៅណែនាំ ៖ គ្មាន script · រាល់ច្បាប់ពណ៌មានការសម្រេចងងឹត · WCAG ៖ ធ្លាក់លើ `guide.html` មុនកែ) · CI ជុំ ១ ៖ `user-guide` ចាប់ `<script>` ក្នុងសៀវភៅណែនាំ ➜ ប្តូរទៅ `prefers-color-scheme` · `android-check.mjs` (+៣ ៖ values-night ២ ធ្លាក់ពេលដក `values-night`)។ ⚠️ មិនបានវាស់ ៖ APK ពិតលើទូរស័ព្ទ (session គ្មាន Android SDK ➜ build ក្នុង workflow «Android APK» ពេល merge) · browser ពិត (គ្មាន Chromium ➜ CI)។
 
 ### ZoeW [2.50.284] — 2026-12-19 · 🔌 ការភ្ជាប់ Server ស្ងប់ជាងមុន ៖ Supabase មិនទាញ delta ពីការភ្ជាប់ realtime ចាស់ · Firebase មិនភ្ជាប់ listener វិញក្រោយការចូលគណនីផុតកំណត់ (A753 · A754 · A755)
 
@@ -916,6 +931,10 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 - **សកម្មភាពដែលត្រូវធ្វើដោយដៃ**៖ ម្ចាស់ push commit បន្ថែមទៅ PR #413 ហើយផ្ទៀង CI ថ្មីលើ SHA នោះមុន merge។ គ្មាន rules/migration ឬការកំណត់ផលិតកម្មថ្មីក្នុងការកែនេះ។ ការអញ្ជើញនៅបិទជាលំនាំដើម; មិនបាន push, rerun, preview ឬ deploy ដោយស្វ័យប្រវត្តិ។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «បន្ថែមពណ៌ darkmode ពេលបើក app ផង» · «ក្នុងសៀវភៅណែនាំ ផង»
+
+- **A757 · ពណ៌ពេលបើក App និងសៀវភៅណែនាំមិនដើរតាម Dark mode (Low · រូបរាង)**៖ `values/colors.xml` `splash_background` `#f8fafc` គ្មាន `values-night` ➜ splash និង `android:windowBackground` សជានិច្ច · Capacitor មិនកំណត់ `backgroundColor` ➜ WebView គូរសរហូតដល់ទំព័រគូរ (ក្រោយ splash បិទ ៤០០ ms) · `guide.html` គ្មាន `data-theme` ឬពណ៌ងងឹត។ ការកែ ៖ resource night + WebView ថ្លា + សៀវភៅណែនាំ `prefers-color-scheme` (`user-guide` ហាម JavaScript ក្នុងឯកសារអាន)។ ផ្លូវដែលមិនជ្រើស ៖ plugin Java ដើម្បីឲ្យ splash ដើរតាមជម្រើសក្នុង App (`UiModeManager.setApplicationNightMode`) ៖ session មិនអាច compile/សាក APK ➜ ទុកជាជំហានបន្ទាប់ បើម្ចាស់ចង់។
 
 ### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «ខ្ញុំចង់កែទាំងអស់អោយស្អាត» (កំហុសទាបដែលនៅបើកពី A752)
 

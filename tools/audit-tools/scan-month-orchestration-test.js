@@ -54,6 +54,8 @@ async function scenario(poison) {
     }}},
     TextEncoder, Uint8Array,
     activeScans: new Map(), originalScanHandles: new WeakSet(), liveImportCollected: new WeakMap(),
+    freshScanAdmissions: new WeakSet(), takeScanRowClaim: async () => null, releaseScanRowClaim: async () => {}, scanRowClaimKey: () => null,
+    resolveScanRowTarget: async (_sdk, _db, _claim, fresh) => ({ id: fresh, claim: null }), scanRowJoinable: () => false,
     operationOf: handle => ({...handle.record}), pendingScanIsLive: () => false,
     readOperationNode: async (_h,_o,path) => {
       const record=operations.get(path);

@@ -110,7 +110,7 @@ deploy-rules.cmd
 
 វារាយ Project ទាំងអស់ដែលឧបករណ៍នេះស្គាល់ ➜ សួរ **YES** ➜ ដំឡើង ➜ អានត្រឡប់មកវិញ ➜ រត់ `verify`
 លើទាំងអស់។ សាកមុន ដោយមិនកែអ្វី ៖ `node provision.js rules --all --dry-run` (Firebase ពិនិត្យទំហំ និងអាន rules ពិត)។
-ឧបករណ៍បដិសេធ `firebase-database.rules.min.json` ដែលចាស់ជាងប្រភព ឬធំលើស ២៥១ ៩០៤ បៃ ➜ រត់ generator ម្តងទៀត។
+ឧបករណ៍បដិសេធ `firebase-database.rules.min.json` ដែលចាស់ជាងប្រភព ឬធំលើស ២៥២ ១៦០ បៃ ➜ រត់ generator ម្តងទៀត។
 តាម Console ៖ paste ខ្លឹមសារ `firebase-database.rules.min.json` ទាំងមូល ➜ Publish (⛔ កុំ paste `firebase-database.rules.json` ៖ ធំលើសដែន Console)។ Project មួយជាក់លាក់ ៖
 `node provision.js rules --project zoew-881859`។
 

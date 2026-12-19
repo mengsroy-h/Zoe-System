@@ -25,6 +25,7 @@ const ACCEPTED = {
         changeInFlight: 'PIN change mutex released in its finally; it holds no secret (the change session, which holds only PIN-derived keys, is reset on logout by resetChangePin). Keeping it through logout stops a second change from overlapping one that is still reverting (tools/audit-tools/zoew/tests/pin-change.test.tsx).',
         rerun: 'Sign outbox wake boolean; consumed and reset in drain finally, no user data. The next drain derives a fresh authenticated context.',
         lifecycle: 'Sign outbox page scope; listeners and timer live until boot disposal across sign-ins. Its disposed flag and captured scope identity fence old callbacks; it contains no parcel data.',
+        sweptBefore: 'Scan row claim sweep memo: the string "<cutoff day>|<claims REST url>" only, no user data; keyed by the database URL, so another shop or login sweeps its own claims (scan-row-claim.test.ts).',
         firebaseConfig: 'device provisioning, survives logout by design',
         fb: 'SDK handle, not user data',
         auth: 'SDK handle, reused by the next login',

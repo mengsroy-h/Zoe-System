@@ -221,6 +221,14 @@ async function run() {
     assert.equal(uploaded.status, 200, 'rules មិនបាន load: ' + uploaded.text);
     await check('control៖ actor ផ្សេងមិនអាចបង្កើត receipt ជំនួសម្ចាស់', {}, '/.json', { [O + '/' + id]: base, [I + '/' + id]: uid }, false, 'PATCH', 'foreign');
     await check('admitted និង pending index បង្កើតព្រមគ្នា', {}, '/.json', { [O + '/' + id]: base, [I + '/' + id]: uid }, true);
+    const C = 'zoew_scan_row_claims', claim = '2026-10-30_o_012';
+    await check('A756 claim ជួរ ៖ សរសេរ id ជួរ (string)', {}, at(C + '/' + claim), 'id_1792807200000_abc', true, 'PUT');
+    await check('A756 claim ជួរ ៖ ប្តូរ claim ចាស់', { [C]: { [claim]: 'id_old' } }, at(C + '/' + claim), 'id_new', true, 'PUT');
+    await check('A756 claim ជួរ ៖ លុប claim', { [C]: { [claim]: 'id_old' } }, at(C + '/' + claim), null, true, 'PUT');
+    await check('A756 claim ជួរ ៖ object ត្រូវបដិសេធ', {}, at(C + '/' + claim), { t: 'id_x' }, false, 'PUT');
+    await check('A756 claim ជួរ ៖ id វែងជាង ៦៤ ត្រូវបដិសេធ', {}, at(C + '/' + claim), 'x'.repeat(65), false, 'PUT');
+    await check('A756 claim ជួរ ៖ key វែងជាង ៨០ ត្រូវបដិសេធ', {}, at(C + '/' + 'k'.repeat(81)), 'id_x', false, 'PUT');
+    await check('A756 claim ជួរ ៖ PATCH ពី root ចូល $k (string) ទទួល', {}, at(C), { [claim]: 'id_x' }, true, 'PATCH');
     await check('admitted ខ្វះ pending index ត្រូវបដិសេធ', {}, at(O + '/' + id), base, false, 'PUT');
     await check('ព្រំដែន trusted owner៖ opaque key នៅ server ទទួលតែ client ទើប canonical', {}, '/.json', { [O + '/' + id]: { ...base, registryKey: 'OTHER' }, [I + '/' + id]: uid }, true);
     await check('scan id មិនត្រឹមត្រូវត្រូវបដិសេធ', {}, '/.json', { [O + '/' + id]: { ...base, id: 'scan_bad' }, [I + '/' + id]: uid }, false);

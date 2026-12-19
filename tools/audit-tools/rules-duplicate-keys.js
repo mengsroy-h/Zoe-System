@@ -166,8 +166,8 @@ async function artifactCheck() {
         const artifact = fs.readFileSync(path.join(root, 'firebase-database.rules.min.json'), 'utf8');
         const problems = rulesArtifactProblems(sourceText, artifact), bytes = Buffer.byteLength(artifact, 'utf8');
         if (problems.length) throw new Error('firebase-database.rules.min.json ៖ ' + problems.slice(0, 3).join(' · ') + ' (node supabase/scripts/generate-rules-sql.mjs)');
-        if (RULES_PUBLISH_MAX_BYTES !== 251904 || bytes > RULES_PUBLISH_MAX_BYTES || Buffer.byteLength(sourceText, 'utf8') <= bytes) {
-            throw new Error('artifact ' + bytes + ' bytes · ដែន ' + RULES_PUBLISH_MAX_BYTES + ' (ត្រូវ ≤ 251904 និងតូចជាងប្រភព)');
+        if (RULES_PUBLISH_MAX_BYTES !== 252160 || bytes > RULES_PUBLISH_MAX_BYTES || Buffer.byteLength(sourceText, 'utf8') <= bytes) {
+            throw new Error('artifact ' + bytes + ' bytes · ដែន ' + RULES_PUBLISH_MAX_BYTES + ' (ត្រូវ ≤ 252160 និងតូចជាងប្រភព)');
         }
         const { NATIVE_F03_CANONICAL_GUARD: guard } = require(path.join(root, 'supabase/scripts/rtdb-canonical-key.cjs'));
         const firstRule = artifact.indexOf('newData.');

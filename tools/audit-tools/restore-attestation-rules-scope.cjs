@@ -157,7 +157,18 @@ function restoreSourceLockRulesProjection(current) {
     assert.equal(rawDigest(projected), 'e03b61895058cf22ed0427e4f321a392a67b16ede7d4a6451ac9757a2ae77025', 'barcode source lock projection changed an existing rule or optimization hint');
     return projected;
 }
+function restoreRowClaimRulesProjection(current) {
+    assert.equal(rawDigest(current), 'b34571c768754e64a3870082eb3cad61aebf24d3666a4dc961833f5a0ab4f3a3', 'reviewed scan row claim Rules AST or optimization hint changed');
+    const projected = clone(current), claims = projected.c.zoew_scan_row_claims;
+    assert.deepEqual(Object.keys(claims), ['x'], 'row claim root must hold only its $k child');
+    assert.equal(claims.x.n, '$k', 'row claim key variable changed');
+    assert.equal(digest(claims.x.r), digest({ w: parseExpression('auth!=null', ['$k']), v: parseExpression('$k.length<=80&&newData.isString()&&newData.val().length<=64', ['$k']) }), 'reviewed row claim write/validate rule changed');
+    delete projected.c.zoew_scan_row_claims;
+    assert.equal(rawDigest(projected), '0e00d5d76a04a1dbde8d49468f941bbbe3f085dad18ef3ac38f2dbd05840c713', 'row claim projection changed an existing rule or optimization hint');
+    return projected;
+}
 function restoreAttestationRulesProjection(current, legacy) {
+    if (rawDigest(current) === 'b34571c768754e64a3870082eb3cad61aebf24d3666a4dc961833f5a0ab4f3a3') current = restoreRowClaimRulesProjection(current);
     if (rawDigest(current) === '0e00d5d76a04a1dbde8d49468f941bbbe3f085dad18ef3ac38f2dbd05840c713') current = restoreSourceLockRulesProjection(current);
     if (rawDigest(current) === 'e03b61895058cf22ed0427e4f321a392a67b16ede7d4a6451ac9757a2ae77025') current = restorePickupGuardKeepKeysRulesProjection(current);
     if (rawDigest(current) === 'f5ddf02b8a6d54a94869ec8dcee0439d7c3d65ebf868aa45263135f1299ec4a3') current = restorePurgeAllowRulesProjection(current);
@@ -179,4 +190,4 @@ function restoreAttestationRulesProjection(current, legacy) {
     assert.equal(seen.size, Object.keys(REVIEWED).length, 'reviewed restore attestation delta missing');
     return clone(legacy);
 }
-module.exports = { restoreAttestationRulesProjection, restoreSourceLockRulesProjection, restorePickupGuardKeepKeysRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection };
+module.exports = { restoreAttestationRulesProjection, restoreRowClaimRulesProjection, restoreSourceLockRulesProjection, restorePickupGuardKeepKeysRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection };

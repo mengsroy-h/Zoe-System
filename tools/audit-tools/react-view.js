@@ -130,6 +130,7 @@ function scanRecoveryRuntime(root, src) {
         { path: 'src/domain/ledger.ts', expose: ['ledgerLatestMonths', 'ledgerOpRing', 'ledgerTokenSeen'] },
         'src/services/scan-evidence.ts', 'src/services/scan-pending.ts',
         { path: 'src/services/network.ts', expose: ['dbOp', 'withTimeout', 'DB_OP_TIMEOUT_MS'] },
+        { path: 'src/services/scan-row-claim.ts', expose: ['takeScanRowClaim', 'releaseScanRowClaim', 'resolveScanRowTarget', 'scanRowClaimKey'] },
         { path: 'src/services/scan-operation.ts', expose: ['resumePendingScanOperations'] }
     ]);
 }

@@ -6127,6 +6127,18 @@
     },
     "tools/audit-tools/zoew/tests/sheet-list-pull-flow.test.ts": {
       "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/core/terms.ts": {
+      "policy": "zoew-app"
+    },
+    "ZoeW/src/app/components/TermsGate.tsx": {
+      "policy": "zoew-react-ui"
+    },
+    "tools/audit-tools/zoew/scripts/terms-seed.mjs": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/terms-gate.test.tsx": {
+      "policy": "zoew-self-verification"
     }
   }
 }

@@ -20,12 +20,14 @@ import { fileURLToPath } from 'node:url';
 import { serveDir } from './serve.mjs';
 import { FAKE_SDK, HARNESS_CLOCK_START, LICENSE_STUB, seedData } from './fake-firebase.mjs';
 import { FAKE_BRIDGE, RESPOND_DEFAULT } from './fake-capacitor.mjs';
+import { termsSeed } from './terms-seed.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../ZoeW');
 const OUT = path.join(ROOT, '.native-check-dist');
 const CONFIG = JSON.stringify({ apiKey: 'k', databaseURL: 'https://fake-default-rtdb.firebaseio.com', projectId: 'p' });
 const PIN = '2468';
 const PIN_HASH = 'pbkdf2:' + pbkdf2Sync(PIN, 'zoeadmin_pin_verify_v2', 150000, 32, 'sha256').toString('hex');
+const TERMS = termsSeed(ROOT);
 const NATIVE_RECORD = JSON.stringify({ mode: 'native', credentialId: 'zoew.biometric.pin.v1', wrapped: { iv: '', data: '' } });
 
 execFileSync(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'build', '--mode', 'android', '--outDir', OUT, '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' });
@@ -58,7 +60,7 @@ async function session({ native = true, storage = {}, session: sess = {}, respon
         await page.addInitScript('(' + FAKE_BRIDGE.toString() + ')();');
         await page.addInitScript('(' + respond.toString() + ')();');
     }
-    const store = Object.assign({ zoew_firebase_config: CONFIG, zoe_active_locker: 'A5' }, storage);
+    const store = Object.assign({ zoew_firebase_config: CONFIG, zoe_active_locker: 'A5', [TERMS.key]: TERMS.version }, storage);
     await page.addInitScript(`(() => { const s = ${JSON.stringify(store)}; for (const k in s) window.localStorage.setItem(k, s[k]);
         const t = ${JSON.stringify(sess)}; for (const k in t) window.sessionStorage.setItem(k, t[k]); })();`);
     await page.addInitScript('(' + FAKE_SDK.toString() + ')(' + JSON.stringify(data) + ');');

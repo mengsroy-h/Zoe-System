@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveDir } from './serve.mjs';
+import { seedTermsScript, termsSeed } from './terms-seed.mjs';
 import { FAKE_SDK, HARNESS_CLOCK_START, LICENSE_STUB } from './fake-firebase.mjs';
 import { FAKE_BRIDGE, RESPOND_DEFAULT } from './fake-capacitor.mjs';
 import { SCROLL_PROBE, openMenuItem } from './menu-scroll.mjs';
@@ -117,6 +118,7 @@ function seed() {
 }
 
 /* ── build React (web · Android) ─────────────────────────────────────── */
+const TERMS = termsSeed(ROOT);
 const vite = path.join(ROOT, 'node_modules/vite/bin/vite.js');
 fs.rmSync(OUT, { recursive: true, force: true });
 execFileSync(process.execPath, [vite, 'build', '--outDir', path.join(OUT, 'web'), '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' });
@@ -155,6 +157,7 @@ async function run(label, dir, native) {
     }
     await page.addInitScript(`window.localStorage.setItem('zoew_firebase_config', ${JSON.stringify(CONFIG)});`);
     await page.addInitScript("window.localStorage.setItem('zoe_active_locker', 'A5');");
+    await page.addInitScript(seedTermsScript(TERMS));
     await page.addInitScript('(' + FAKE_SDK.toString() + ')(' + JSON.stringify(seed()) + ');');
     await page.clock.install({ time: NOW });
     await page.clock.pauseAt(NOW + 20000);

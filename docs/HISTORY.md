@@ -97,10 +97,26 @@
 - **Palm protocol ក្នុងប្រវត្តិ git — មិនកំពុងអនុវត្ត**៖ replacement bundle មិនទាន់ផ្ទៀងថាប្រើបាន ហើយមិនមាន rewrite/force-push ក្នុងការងារនេះ។ មុនបន្ត ត្រូវសំណើថ្មីពីម្ចាស់ និង candidate ដែលគ្រប head ចុងក្រោយ ព្រមទាំងផ្ទៀង refs/tree/diff និង exact leases ដើម្បីរក្សា production និង release ចាស់។ GitHub hidden PR refs/cache នៅត្រូវ provider ដោះស្រាយដាច់ដោយឡែក។
 - **សមត្ថភាព — ការសម្រេចម្ចាស់**៖ ពេលអ្នកប្រើកើន ហើយ Firebase · Supabase ឬ Netlify ពេញ ឬមានបន្ទុកច្រើន ម្ចាស់ប្ដូរទៅគម្រោងបង់ប្រាក់ (Blaze · Pro · credit); បច្ចុប្បន្នធ្វើតែភាពត្រឹមត្រូវ គ្មានការប្ដូរកូដដើម្បីសន្សំ egress ឬ invocation។ នៅបើក ៖ ឧបករណ៍ចុះឈ្មោះ Push ជិត ៥០០០ ➜ ម្ចាស់ដាក់ env `PUSH_SUBS_TOTAL_MAX` (≤ ១០០០០០) ហើយ Deploy (`?op=config` ➜ `subsMax`) · ការអានកញ្ចប់បើកម៉ោងម្តង (ត្រូវការសម្រាប់ការរកឃើញស្កេនត្រឡប់ Palm) និងជម្រើស leader សាខា នៅដដែលតាមការសម្រេចនេះ (តំបន់ LOCK)។
 - **2.50.275 លើសេវាពិត**៖ Firebase hosted ៖ បើក App ➜ DevTools Network ឃើញ listener ចំណូល/«យករួច» ប្រចាំថ្ងៃទាញតែ ៣ ខែ · បើកស្ថិតិប្រចាំថ្ងៃ ឬរបាយការណ៍ខែចាស់ ➜ «⏳» រួចលេខពេញ · Supabase ៖ អេក្រង់ដដែល («⏳» រួចលេខពេញ · adapter នៅទាញឯកសារហាងទាំងអស់ដូចមុន ➜ មិនមែនការសន្សំការទាញ) · Netlify ពិត ៖ គណនី ZoeW គ្មានលេខសាខា + ZTO Login (Palm) ➜ សារ «សូមប្រាប់អ្នកលក់ឲ្យកំណត់លេខសាខា» ហើយ Login នៅរក្សាទុក។
+- **📜 លក្ខខណ្ឌប្រើប្រាស់ (2.50.282)**៖ iPhone និង Android ពិត ៖ ឧបករណ៍ថ្មី ឬ update ➜ ផ្ទាំងលក្ខខណ្ឌមុន Login · រមូរដល់ចប់ ➜ «យល់ព្រម» ➜ App boot · «មិនយល់ព្រម» ➜ «ចាកចេញ» (APK បង្រួម) · បើកម្តងទៀត ➜ ផ្ទាំងបង្ហាញម្តងទៀត · ក្រោយយល់ព្រម បើក App លែងឃើញ · Dark mode អានបាន។
 - **ការផ្ទេរ backend តាមជម្រើស**៖ `tools/supabase-migrate/` ប្រើតែពេលអតិថិជន Firebase ចង់ប្ដូរ ហើយត្រូវ dry-run មុន។
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.282] — 2026-12-19 · 📜 លក្ខខណ្ឌប្រើប្រាស់ ZoeW ៖ អាន ➜ «យល់ព្រម» ឬ «មិនយល់ព្រម» មុន App boot
+
+**ZoeW** (`zoew-v545` ➜ `zoew-v546`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · LOCK ZTO និង forbidden-zone មិនប៉ះ។ សំណើម្ចាស់ ៖ «ជួយបង្កើត terms សម្រាប់ ZoeW ផង អោយ អ្នកប្រើ អាន agree or disagree» (ម្ចាស់ពិនិត្យសេចក្តីព្រាង និងគំរូមុន ហើយសម្រេច ៖ ខ្លី · គ្មានផ្នែកសំណង · ទំនាក់ទំនង Telegram ដែល App បង្ហាញស្រាប់ · ចូលជាធរមានថ្ងៃនេះ · កញ្ចប់ ZTO ដាក់ Locker បិទ/បើក លុបបានដូចមុន)។
+- **`src/core/terms.ts`** (ថ្មី)៖ `TERMS_VERSION` (១) · `TERMS_EFFECTIVE_DATE` · `TERMS_SECTIONS` (៧ ផ្នែក + ទំនាក់ទំនង) · `termsAccepted()` អាន `appLocalStore` ១ ដង (`TERMS_ACCEPT_KEY` ត្រូវតែស្មើ `TERMS_VERSION`) · `recordTermsAccepted()`។
+- **`src/app/components/TermsGate.tsx`** (ថ្មី) · **`src/main.tsx`**៖ `Root` គូរ `TermsGate` ជំនួស `<App />` រហូតដល់ «យល់ព្រម» ➜ App មិន boot (គ្មាន Login · listener · ការសរសេរ · Service Worker register) ពេលមិនទាន់យល់ព្រម។ «យល់ព្រម» បិទរហូតរមូរដល់ចប់ (អត្ថបទពេញ ១ អេក្រង់ ឬអេក្រង់ធំឡើងក្រោយបើក ➜ ចុចបានភ្លាម) · «មិនយល់ព្រម» ➜ ផ្ទាំងបញ្ជាក់ ➜ «ចាកចេញ» (APK ៖ `App.minimizeApp()`) ឬ «អានម្តងទៀត»។ build វាស់ (`VITE_EXPOSE_GLOBALS=1`) រំលងផ្ទាំងនេះ ដូច្នេះ checker browser របស់ measure-root មិនប្រែ។
+- **`src/styles/react-root.css`**៖ class `.terms-gate*` ប្រើ token ពណ៌ដដែល (light/dark) · ទំហំអក្សរតាម `--fs-unit` · `app.css` (LOCK) មិនប៉ះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ App boot ភ្លាម។ ឥឡូវ ៖ ឧបករណ៍ដែលមិនទាន់យល់ព្រមកំណែ ១ (រួមទាំងឧបករណ៍ដែលកំពុងប្រើ) ឃើញលក្ខខណ្ឌម្តង មុនផ្ទាំងចូលប្រព័ន្ធ។ ការងាររង់ចាំ (journal · ជួរស្កេន · Sign outbox) មិនត្រូវលុប ៖ វាបន្តពេល App boot ក្រោយ «យល់ព្រម»។
+- ល្បឿន ៖ ឧបករណ៍ដែលយល់ព្រមរួច អាន localStorage ១ ដងពេលបើក App ហើយ boot ដូចមុន ➜ មិនប៉ះការអាន · សរសេរ · sync ជាមួយ backend ឬ ZTO ទេ។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/terms-gate.test.tsx` (ថ្មី ៦) · `npm run smoke` ៖ build ផលិតកម្ម ឧបករណ៍ថ្មី ➜ `#termsGate` គ្មាន navbar ហើយ «យល់ព្រម» បិទ · checker ដែលវាស់ build ផលិតកម្ម (`smoke` · `sw:check` · `native:check` · `rules:check`) ដាក់ key យល់ព្រមដេរីវេពីប្រភពតាម `tools/audit-tools/zoew/scripts/terms-seed.mjs` (ថ្មី) ហើយឈប់មុនបើក browser ពេលដេរីវេ key មិនបាន · `theme:check` · history-window · checker build វាស់ រំលងផ្ទាំងតាម `VITE_EXPOSE_GLOBALS` · `build-checker-freshness.test.ts` (+២ · fixture ប្រភព terms) · `operator-tool-fixes.test.ts` (`termsOk` ក្នុង gate smoke) · `dark-theme.test.tsx` (KEEP ៖ អក្សរសលើប៊ូតុង «យល់ព្រម»/«ចាកចេញ» · ផ្ទៃពីក្រោយប្រអប់បញ្ជាក់) · `connection-browser-boundaries.test.ts` (build ផលិតកម្មដាក់ key យល់ព្រម) · `repository-file-coverage.json` (ឯកសារថ្មី ៤)។
+- កំណត់ត្រាលើ backend តាមសមាជិក (ក្រោយ Login) មិនទាន់ធ្វើ ៖ rules Firebase សល់កន្លែង ៣២ byte (`RULES_PUBLISH_MAX_BYTES`) ➜ ផ្លូវថ្មីមិនទាន់ដាក់បាន។
+- សកម្មភាពដោយដៃ ៖ merge ➜ Netlify deploy App · APK Release ➜ update App គ្រប់ទូរស័ព្ទ ហើយចុច «យល់ព្រម» ម្តងលើឧបករណ៍នីមួយៗ។ គ្មាន Publish rules · គ្មាន SQL។
 
 ### ZoeW [2.50.281] — 2026-12-18 · 🔒 ទិន្នន័យ ZTO ចាក់សោ (កែបានតែលេខទូរស័ព្ទ) · កែលុយបានតែជាមួយ Sheet Lookup · 📥 ទាញបញ្ជីពី Sheet ចូលជួរ
 
@@ -1887,7 +1903,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/born-closed-public-baseline.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/breadcrumb-redaction-copy.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/browser-clock-fixture-contract.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/build-checker-freshness.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/build-checker-freshness.test.ts` | ផ្នែក ១ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/camera-acquisition-owner.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/claim-clock-boundaries.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -1916,6 +1932,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/compat-paths-gone.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/config-modal.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/config-qr-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/connection-browser-boundaries.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/connection-flow-contract.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/connection-request-owner.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/connection-scope-discovery.test.ts` | — | ផ្នែក ៨ |
@@ -2064,6 +2081,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/notify-groups.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/notify-removed-seen-live.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/notify-update-check.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/operator-tool-fixes.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/orientation-lock.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/origin-hold-rule.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/origin-probe-palm-session.test.ts` | ផ្នែក ១ | — |
@@ -2250,6 +2268,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/sw-miss-deploy-gate.test.ts` | ផ្នែក ១ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sw-revalidation-timeout.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/tenant-app-session.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/terms-gate.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/three-device-recovery.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/toast-backend.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/toast-live-expiry.test.tsx` | — | ផ្នែក ៧ |

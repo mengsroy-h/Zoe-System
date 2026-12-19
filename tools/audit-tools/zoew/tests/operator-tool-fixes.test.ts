@@ -154,7 +154,7 @@ describe('smoke ៖ runtime pageerror និង boot ដែលមិនទាន
     });
     function verdict(event: string, text: string, info: any = healthy, resourceUrl = 'https://external.invalid/font.woff2') {
         const handlers: Record<string, any> = {};
-        const context = vm.createContext({ errors: [], info, bridgeOk: true, syntaxOk: true, swSplitOk: true, tokenOk: true, sdkGateOk: true, page: { on: (name: string, fn: any) => { handlers[name] = fn; } } });
+        const context = vm.createContext({ errors: [], info, bridgeOk: true, syntaxOk: true, swSplitOk: true, tokenOk: true, sdkGateOk: true, termsOk: true, page: { on: (name: string, fn: any) => { handlers[name] = fn; } } });
         vm.runInContext(helpers + '\n' + callbacks.map((node: any) => code.slice(node.start, node.end)).join('\n'), context);
         if (event === 'pageerror') handlers.pageerror(new Error(text));
         if (event === 'console') handlers.console({ type: () => 'error', text: () => text, location: () => ({ url: resourceUrl }) });

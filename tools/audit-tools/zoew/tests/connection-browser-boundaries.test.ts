@@ -9,6 +9,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { serveDir } from '../scripts/serve.mjs';
+import { seedTermsScript, termsSeed } from '../scripts/terms-seed.mjs';
 
 let browser: Browser;
 let wireBundle: string;
@@ -59,6 +60,7 @@ it('Firebase ➜ Supabase៖ HTTP404 ពិតលើ chunk បង្ហាញ ba
         return route.fulfill({ status: 404, contentType: 'text/plain', body: 'missing deployment chunk' });
     });
     await page.route(/^https:\/\//, route => route.abort('internetdisconnected'));
+    await page.addInitScript(seedTermsScript(termsSeed(path.resolve('.'))));
     await page.addInitScript(() => {
         const app = { options: {} };
         const db = { app };

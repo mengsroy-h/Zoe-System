@@ -6074,6 +6074,15 @@
     "tools/audit-tools/zoew/tests/zto-list-refusal-evidence.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-realtime-stale-payload.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/listener-recovery-after-expiry.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-audit-archive-order.pg.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts": {
       "policy": "zoew-self-verification"
     },

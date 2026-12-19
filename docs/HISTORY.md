@@ -64,7 +64,7 @@
 
 ### 🔍 Recovery និងចន្លោះការផ្ទៀង
 
-- **កំហុសកូដទាបដែលនៅបើក (ផ្នែក ២ A752)**៖ ភ្ជាប់ listener វិញក្រោយ `forceExpireSession` (`db-listeners.ts`) · callback realtime Supabase គ្មាន generation gate (`supabase-rtdb.ts` ៖ ទាញ delta បន្ថែមតែប៉ុណ្ណោះ) · admin audit-export paging (`archive_seq`)។ គ្មានប្រាក់ · គ្មានការសរសេរស្ទួន។
+- **ជួរពីរលេខដដែលលើ Firebase (ផ្នែក ២ A755)**៖ ឧបករណ៍ពីរស្កេនលេខថ្មីដដែលព្រមគ្នា ➜ ជួរពីរ (រូបរាងតែប៉ុណ្ណោះ · មិនប៉ះលុយ · មិនរាប់ស្ទួន)។ ការកែត្រូវ root claim ក្នុង rules Firebase (សល់ ៣២ byte) ➜ រង់ចាំការសម្រេចម្ចាស់។
 - **Reset និងភស្តុតាងចាស់**៖ Client អាចប្រើ active migrations ៧២ ដដែល; SQL candidate នៅ `supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql` នៅក្រៅ auto-deploy path; promote ទៅ migrations និងអនុវត្តក្រោយ backup/drain។ Production នៅ GC ២ ថ្ងៃ; ការរក្សា typed operation receipts មិនទាន់ live។ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
@@ -103,6 +103,19 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.284] — 2026-12-19 · 🔌 ការភ្ជាប់ Server ស្ងប់ជាងមុន ៖ Supabase មិនទាញ delta ពីការភ្ជាប់ realtime ចាស់ · Firebase មិនភ្ជាប់ listener វិញក្រោយការចូលគណនីផុតកំណត់ (A753 · A754 · A755)
+
+**ZoeW** (`zoew-v547` ➜ `zoew-v548`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK។
+- **`src/services/supabase-rtdb.ts`** `startRealtime()`៖ callback payload ពិនិត្យ `generation !== realtimeGeneration` ដូច callback status ➜ payload យឺតពី subscription ចាស់ (ក្រោយ `CHANNEL_ERROR` ➜ subscribe ថ្មី) លែងហៅ `zoe_pull_delta` បន្ថែម (A753)។
+- **`src/services/db-listeners.ts`** `attemptDbListenerRecovery()`៖ `sessionExpiryCheck` `expired` ឬ `signed-out` ➜ ឈប់ ➜ timer ស្ដារ listener លែងភ្ជាប់ listener វិញក្រោយ `forceExpireSession()` (A754)។ Login ថ្មីភ្ជាប់តាម `setupDbListeners()` ដូចមុន។
+- **Supabase audit export**៖ ផ្ទៀងហើយមិនមែនកំហុស ៖ គ្រប់ផ្លូវសរសេរ `zoe_docs` ចាក់សោជួរហាងមុនជួរ audit យក `archive_seq` ➜ លំដាប់ `archive_seq` ក្នុងហាងមួយ = លំដាប់ commit ➜ export មិនរំលងជួរ។ តេស្តយាមថ្មី (A755)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ ហាង Supabase ពេលបណ្តាញរំខាន ➜ payload ចាស់ទាញ delta បន្ថែមមួយដង (មិនសរសេរ · មិនប៉ះលុយ) · Firebase ក្រោយការចូលគណនីផុតកំណត់ ➜ timer ស្ដារ listener ព្យាយាមភ្ជាប់វិញ (អាចចាប់ permission_denied បន្ថែមក្នុង Sentry)។ ឥឡូវ ៖ ទាំងពីរឈប់។ លុយ · ចំនួនកញ្ចប់ · អតិថិជន មិនប្រែ។
+- ល្បឿន ៖ ការប្រៀបធៀបលេខមួយក្នុង callback ➜ ការហៅ Server តិចជាងមុន មិនច្រើនជាង។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-realtime-stale-payload.test.ts` (ធ្លាក់លើកូដមុន) · `tools/audit-tools/zoew/tests/listener-recovery-after-expiry.test.ts` (ធ្លាក់លើកូដមុន ៖ rebuild ១៦ ដង) · `tools/audit-tools/zoew/tests/supabase-audit-archive-order.pg.test.ts` (Postgres ពិត ៖ ជាប់លើកូដមុន · mutation `SB_ARCHIVE_ORDER_MUTATION=unlocked_writer` ធ្លាក់)។
 
 ### ZoeW [2.50.283] — 2026-12-19 · 📥 ទាញបញ្ជី ZTO លើហាង Supabase ៖ ជួរដែល Server បដិសេធមុនសរសេរ មិនជាប់ «ការស្កេនមិនទាន់ចប់»
 
@@ -903,6 +916,13 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 - **សកម្មភាពដែលត្រូវធ្វើដោយដៃ**៖ ម្ចាស់ push commit បន្ថែមទៅ PR #413 ហើយផ្ទៀង CI ថ្មីលើ SHA នោះមុន merge។ គ្មាន rules/migration ឬការកំណត់ផលិតកម្មថ្មីក្នុងការកែនេះ។ ការអញ្ជើញនៅបិទជាលំនាំដើម; មិនបាន push, rerun, preview ឬ deploy ដោយស្វ័យប្រវត្តិ។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «ខ្ញុំចង់កែទាំងអស់អោយស្អាត» (កំហុសទាបដែលនៅបើកពី A752)
+
+- **A753 · Supabase realtime ៖ payload ពី subscription ចាស់ទាញ delta បន្ថែម (Low)**៖ `startRealtime()` មាន gate `generation` តែលើ callback status ➜ ក្រោយ `CHANNEL_ERROR` subscription ថ្មីត្រូវបង្កើត តែ payload យឺតពីចាស់នៅហៅ `pull()`។ Transport ពិតមិនហៅ callback ក្រោយ unsubscribe រួចហើយ (`supabase-realtime-race.test.ts`) ➜ នេះជាការពារស្រទាប់ទីពីរ។ វាស់ ៖ `supabase-realtime-stale-payload.test.ts` លើកូដមុន ៖ delta pull ១ (ត្រូវ ០) · control subscription រស់ ៖ ១។ ក្រោយកែ ជាប់។
+- **A754 · Firebase ៖ timer ស្ដារ listener ភ្ជាប់វិញក្រោយ `forceExpireSession()` (Low)**៖ `attemptDbListenerRecovery()` មិនពិនិត្យ `sessionExpiryCheck` ➜ session `expired` ឬ `signed-out` នៅ rebuild listener។ វាស់ ៖ `listener-recovery-after-expiry.test.ts` លើកូដមុន ៖ rebuild ១៦ ដងក្នុង ១២០ វិ. (ត្រូវ ០) · control session រស់ rebuild។ ក្រោយកែ ជាប់។ តេស្ត listener · session ១៧០ ឯកសារ ៤ ២៥៥ ជាប់។
+- **A755 · Supabase admin audit export paging (`archive_seq`) ៖ មិនមែនកំហុស**៖ `archive_seq` ជា identity ទទួលលេខពេល insert ➜ ការព្រួយ ៖ transaction បើកយូរយកលេខតូច ហើយ commit ក្រោយលេខធំ ➜ export រំលង។ ផ្ទៀង ៖ `private.zoe_apply_engine_v1` ចាក់សោ `zoe_tenant_state` (`for update`) មុនសរសេរ · ការសរសេរ SQL ផ្ទាល់ឆ្លងកាត់ `zoe_docs_restamp()` (update `zoe_tenant_state`) និងសោជួរហាងផ្សេង មុន trigger audit ➜ ក្នុងហាងមួយ លំដាប់ `archive_seq` = លំដាប់ commit។ `tools/firebase-backup/supabase.js` export ពី `0` រាល់ដង ហើយភ្ជាប់ `through` ➜ គ្មានការរំលងរវាង backup។ គ្មាន migration (trigger ចាក់សោបន្ថែមនឹងនាំ deadlock ពេល SQL ផ្ទាល់)។ តេស្តយាម `supabase-audit-archive-order.pg.test.ts` ៖ ឧបករណ៍ទី ២ រង់ចាំរហូតដល់ឧបករណ៍ទី ១ commit · export កំឡុងពេលនោះមិនឃើញជួរទាំងពីរ · ក្រោយមកឃើញម្តងៗ តាមលំដាប់ commit · mutation អ្នកសរសេរ audit គ្មានសោ ➜ ធ្លាក់។
+- **ជួរពីរលេខដដែលថ្ងៃដដែលលើ Firebase ពេលឧបករណ៍ពីរស្កេនព្រមគ្នា ៖ មិនកែក្នុងជុំនេះ**៖ `saveScanOperation()` រកជួរតាម `dataState.scanHistory` ក្នុងឧបករណ៍ ➜ ឧបករណ៍ពីរមិនទាន់ឃើញជួរគ្នា ➜ `generateUniqueId()` ពីរ។ ការកែពិតត្រូវ claim លើ Server (`runTransaction` លើ key លេខទូរស័ព្ទ + ថ្ងៃ) ➜ root ថ្មីក្នុង rules Firebase ខណៈ `firebase-database.rules.min.json` ៖ ២៥១ ៨៧២ / ២៥១ ៩០៤ byte (សល់ ៣២) ហើយម្ចាស់ត្រូវ Publish ដោយដៃ។ id តាមលេខទូរស័ព្ទ + ថ្ងៃ ប៉ះ id ធុងសំរាម/ស្ដារ ➜ ហានិភ័យលុយ។ ផលប៉ះពាល់ ៖ រូបរាងតែប៉ុណ្ណោះ (អតិថិជនរាប់តាម key លេខ · កញ្ចប់តាម barcode · លុយតាម barcode)។ Supabase រកជួរលើ Server ➜ មិនកើត។ រង់ចាំការសម្រេចម្ចាស់។
 
 ### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ deep audit ទូទាំង project · «កែវា» (ការនាំចូលបញ្ជី ZTO លើ Supabase)
 
@@ -2041,6 +2061,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/list-paging.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/list-render-scope.test.tsx` | — | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/listener-leak-coverage.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/listener-recovery-after-expiry.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/listener-store-vm.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/locker-assign-session.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/locker-occupant.test.ts` | — | ផ្នែក ៩ |
@@ -2229,6 +2250,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/supabase-account-transport.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-account.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/supabase-audit-archive-order.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-auth-unavailable.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-auth-write-ownership.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-batch-concurrency.pg.test.ts` | ផ្នែក ២ | — |
@@ -2264,7 +2286,8 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/supabase-pull-paging.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-purge-relogin.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-purge-source-conflict.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/supabase-realtime-race.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/supabase-realtime-race.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/supabase-realtime-stale-payload.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-realtime-ws.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-rules-hash-once.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

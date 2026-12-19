@@ -1537,6 +1537,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         const generation = ++realtimeGeneration;
         try {
             unsubscribeRealtime = transport.subscribe(tenantTopic, (payload) => {
+                if (generation !== realtimeGeneration) return;
                 const seq = payload && typeof payload.seq === 'number' ? payload.seq : Infinity;
                 if (seq > cursor) {
                     if (writeRpcInFlight > 0 && Number.isFinite(seq)) {

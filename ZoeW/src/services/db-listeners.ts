@@ -224,6 +224,7 @@ export function dbListenerResyncIsProgressing() {
 export function attemptDbListenerRecovery() {
     firebaseState.dbListenerRecoveryTimer = null;
     if (!firebaseState.dbListenersFailed) return;
+    if (firebaseState.sessionExpiryCheck === 'expired' || firebaseState.sessionExpiryCheck === 'signed-out') return;
     if (!firebaseState.db || !firebaseState.fb || !firebaseState.auth || !firebaseState.auth.currentUser) { scheduleDbListenerRecovery(); return; }
     if ((navigator.onLine as boolean) === false) { scheduleDbListenerRecovery(); return; }
     if (dbListenerResyncIsProgressing()) { scheduleDbListenerRecovery(); return; }

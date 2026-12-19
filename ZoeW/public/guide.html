@@ -170,6 +170,35 @@
         footer { padding: 26px 20px calc(26px + env(safe-area-inset-bottom)); background: #162033; color: #D7DFEA; }
         footer a { color: #FFFFFF; }
         .footer-inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+        .hex-chip { padding: 1px 8px; border-radius: 6px; color: #FFFFFF; }
+        @media screen and (prefers-color-scheme: dark) {
+            :root {
+                color-scheme: dark;
+                --ink: #E6EAF1;
+                --muted: #A3B0C2;
+                --line: #2A3852;
+                --paper: #131C2E;
+                --canvas: #0B1220;
+                --soft-blue: rgba(56, 132, 255, .16);
+                --soft-green: rgba(34, 197, 94, .14);
+                --soft-amber: rgba(245, 158, 11, .15);
+                --soft-red: rgba(244, 63, 94, .15);
+                --soft-purple: rgba(167, 139, 250, .16);
+            }
+            a { color: #8AB8FF; }
+            a:hover, .toc a:hover { color: #B5D2FF; }
+            .skip-link { background: var(--ink); color: #0B1220; }
+            .eyebrow { color: #FB7185; }
+            section { box-shadow: 0 4px 18px rgba(0, 0, 0, .35); }
+            table { background: var(--paper); }
+            th { background: #1A2539; }
+            code { background: #223049; }
+            kbd { border-color: #3B4B68; background: #1A2539; }
+            .equation { border-color: rgba(167, 139, 250, .4); color: #DDD6FE; }
+            .checklist li::before { color: #4ADE80; }
+            details { background: #101A2B; }
+            footer { background: #060B16; }
+        }
         @media (max-width: 820px) {
             .layout { grid-template-columns: 1fr; }
             .toc { position: static; max-height: none; }
@@ -491,8 +520,8 @@
                     <table>
                         <thead><tr><th>ប៊ូតុង</th><th>ពណ៌</th><th>ផលប៉ះពាល់</th></tr></thead>
                         <tbody>
-                            <tr><td>✅ បិទ</td><td><strong style="color:#0066FF">ខៀវ #0066FF</strong></td><td>សម្គាល់ថាអតិថិជនយករួច និងបន្ថែមទៅចំណូល/ស្ថិតិយក</td></tr>
-                            <tr><td>❌ បើក</td><td><strong style="color:#E61F26">ក្រហម #E61F26</strong></td><td>ត្រឡប់ពីយករួចទៅមិនទាន់យក និងដកចេញពីចំណូល/ស្ថិតិយក</td></tr>
+                            <tr><td>✅ បិទ</td><td><strong class="hex-chip action">ខៀវ #0066FF</strong></td><td>សម្គាល់ថាអតិថិជនយករួច និងបន្ថែមទៅចំណូល/ស្ថិតិយក</td></tr>
+                            <tr><td>❌ បើក</td><td><strong class="hex-chip destructive">ក្រហម #E61F26</strong></td><td>ត្រឡប់ពីយករួចទៅមិនទាន់យក និងដកចេញពីចំណូល/ស្ថិតិយក</td></tr>
                         </tbody>
                     </table>
                 </div>

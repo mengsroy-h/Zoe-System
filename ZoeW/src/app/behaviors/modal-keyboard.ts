@@ -8,11 +8,11 @@ import { modalElement } from '../components/modals/Modal';
 import { commitNow } from '../flush';
 import { topmostModal } from '../lifecycle/layers';
 import type { LifecycleScope } from '../lifecycle/scope';
-import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll, pressElement, resetVisualViewportPan, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
+import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll, pressElement, refreshFieldCaret, resetVisualViewportPan, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
 import { KEYBOARD_MIN_INSET_PX, noteKeyboardViewport } from './chrome-autohide';
 import { ENTRY_SEARCH_FIELDS, entrySearchMovesField } from './entry-search';
 import { catchIOSSearchSyntheticTap, tapEndedInPlace } from './ios-viewport';
-import { PANEL_SEARCH_GLIDE, beginPanelGlideSnapPause, panelGlideFrom } from './panel-motion';
+import { PANEL_GLIDE_HOLD_MAX_MS, PANEL_SEARCH_GLIDE, PANEL_SEARCH_GLIDE_MS, beginPanelGlideSnapPause, panelGlideFrom, type PanelGlide } from './panel-motion';
 import { activePanelSections, panelIsCollapsed, usesIOSPanelHandoff } from './panels';
 
 export const MODAL_FIELD_MARGIN_PX = 12;
@@ -40,6 +40,7 @@ export const PAGE_KEYBOARD_GAP_PX = 24;
 export const PAGE_RAISE_SNAP_CLEAR_RATIO = 0.35;
 export const PAGE_RAISE_HOLD_MAX_MS = 300000;
 export const PAGE_PAN_GUARD_MS = 1500;
+export const PAGE_CARET_HIDE_MAX_MS = PANEL_SEARCH_GLIDE_MS + PANEL_GLIDE_HOLD_MAX_MS + 200;
 const SEARCH_PULL_UP_MAX_WIDTH = 992;
 
 const PAGE_TAP_FIELDS: readonly RefName[] = ['hwScannerInput'];
@@ -103,6 +104,8 @@ let iosKeyboardTimer: ReturnType<typeof setTimeout> | null = null;
 let pageRaise: { field: HTMLElement; by: number; page: string; release: () => void } | null = null;
 let pageRaiseTimer: ReturnType<typeof setTimeout> | null = null;
 let pageFocusAt = -Infinity;
+let pageGlides: PanelGlide[] = [];
+let caretHide: { field: HTMLElement; anim: Animation } | null = null;
 
 export function keyboardVisibleViewport(): { top: number; height: number } | null {
     const vv = window.visualViewport;
@@ -885,8 +888,33 @@ function glidePageScroll(to: number): number {
     const parts = [side, main].filter((el): el is HTMLElement => !!el).map((el) => ({ el, top: el.getBoundingClientRect().top }));
     setElementScrollTop(pages, to);
     const moved = pages.scrollTop - from;
-    if (moved) parts.forEach((p) => panelGlideFrom(p.el, p.top, PANEL_SEARCH_GLIDE));
+    if (moved) pageGlides = parts.map((p) => panelGlideFrom(p.el, p.top, PANEL_SEARCH_GLIDE)).filter((g): g is PanelGlide => !!g);
     return moved;
+}
+
+function showCaret(refresh: boolean): void {
+    const hide = caretHide;
+    caretHide = null;
+    if (!hide) return;
+    try { hide.anim.cancel(); } catch {}
+    if (refresh && document.activeElement === hide.field) refreshFieldCaret(hide.field);
+}
+
+function hideCaretWhileGliding(field: HTMLElement): void {
+    if (!usesIOSPanelHandoff() || document.activeElement !== field || !textEntryField(field)) return;
+    const { side, main } = activePanelSections();
+    const running = pageGlides.filter((g) => g.running());
+    if (!running.length || !((side && side.contains(field)) || (main && main.contains(field)))) return;
+    showCaret(false);
+    const anim = animateElement(field, [{ caretColor: 'transparent' }, { caretColor: 'transparent' }], { duration: PAGE_CARET_HIDE_MAX_MS });
+    if (!anim) return;
+    if (anim.finished && typeof anim.finished.then === 'function') anim.finished.then(() => {}, () => {});
+    const hide = { field, anim };
+    caretHide = hide;
+    const settle = () => {
+        if (caretHide === hide) showCaret(true);
+    };
+    Promise.all(running.map((g) => g.settled())).then(settle, settle);
 }
 
 function holdPageSnap(): () => void {
@@ -909,6 +937,7 @@ function raisePageField(field: HTMLElement, by: number): void {
         return;
     }
     pageRaise = { field, by: (current ? current.by : 0) + Math.max(0, moved), page: uiState.currentAppPage, release };
+    hideCaretWhileGliding(field);
 }
 
 function clearPageRaiseTimer(): void {
@@ -936,8 +965,25 @@ function lowerPageField(): void {
     raise.release();
 }
 
+function sameNode(a: EventTarget | null, b: Node): boolean {
+    return a === b || (!!a && typeof (a as Node).isSameNode === 'function' && (a as Node).isSameNode(b));
+}
+
+function pickerTakingFocus(e: FocusEvent): HTMLElement | null {
+    const recentTap = performance.now() - lastTouchEndAt < NATIVE_TAP_FOCUS_MS ? lastTouchTarget : null;
+    const next = (e.relatedTarget || recentTap) as Element | null;
+    const picker = next && typeof next.closest === 'function' ? inputViewField(next.closest('select, input')) : null;
+    if (!picker || textEntryField(picker) || !usesIOSPanelHandoff() || uiState.isModalOpen) return null;
+    const { side, main } = activePanelSections();
+    return (side && side.contains(picker)) || (main && main.contains(picker)) ? picker : null;
+}
+
 function notePageFieldBlur(e: FocusEvent): void {
-    if (pageRaise && e.target === pageRaise.field) lowerPageField();
+    if (caretHide && e.target === caretHide.field) showCaret(false);
+    if (!pageRaise || !sameNode(e.target, pageRaise.field)) return;
+    const picker = pickerTakingFocus(e);
+    if (picker) pageRaise.field = picker;
+    else lowerPageField();
 }
 
 function pageKeyboardLine(): number | null {
@@ -985,6 +1031,7 @@ function notePageFieldInput(e: Event): void {
 
 function notePageFieldFocus(e: FocusEvent): void {
     if (pageTapField(e.target as Element | null)) pageFocusAt = performance.now();
+    hideCaretWhileGliding(e.target as HTMLElement);
 }
 
 export function notePageViewportPan(): void {
@@ -998,7 +1045,7 @@ export function notePageViewportPan(): void {
 function restorePageFieldDocumentScroll(): void {
     const raise = pageRaise;
     const y = window.scrollY || 0;
-    if (!raise || !(y > 0) || touchesDown > 0 || uiState.isModalOpen || !usesIOSPanelHandoff() || document.activeElement !== raise.field) return;
+    if (!raise || !(y > 0) || touchesDown > 0 || uiState.isModalOpen || !usesIOSPanelHandoff() || !sameNode(document.activeElement, raise.field)) return;
     const vv = window.visualViewport;
     const height = vv ? Math.round(vv.height) : 0;
     const box = pageFieldBox(raise.field);
@@ -1273,6 +1320,8 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     touchesDown = 0;
     caughtClick = null;
     dropPageRaise();
+    showCaret(false);
+    pageGlides = [];
     lastTouchEndAt = -Infinity;
     pageFocusAt = -Infinity;
     tapFocusTouch = null;
@@ -1318,6 +1367,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
         modalWatched = null;
         caughtClick = null;
         dropPageRaise();
+        showCaret(false);
         naturalBox = null;
         modalTap = null;
         modalTapFocused = null;

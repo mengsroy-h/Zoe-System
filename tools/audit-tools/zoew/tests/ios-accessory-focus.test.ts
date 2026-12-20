@@ -316,6 +316,138 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
         main.style.transform = '';
     });
 
+    describe('⛔ preview iPhone ៖ កាមេរ៉ាបើក ➜ Barcode ➜ ស្វែងរក (លើក) ➜ ចុចជ្រើសទីតាំង Locker (select) ➜ ទំព័រចុះ ➜ ម៉ឺនុយ iOS នៅកន្លែងចាស់ ➜ ទំព័រនៅលើរហូត select ចេញ', () => {
+        let select: HTMLSelectElement;
+        beforeEach(() => {
+            select = document.createElement('select');
+            select.id = 'lockerFilterPick';
+            select.innerHTML = '<option>ទីតាំងទាំងអស់</option><option>ទូ1</option>';
+            el<HTMLElement>('entryMainSection').append(select);
+            select.getBoundingClientRect = () => rect(700 - st, 36);
+        });
+        function raiseSearch() {
+            el('hwScannerInput').focus({ preventScroll: true });
+            keyboard(403);
+            accessoryTo(el('entryListSearchInput'));
+            const raised = 700 + 36 + modalKeyboard.PAGE_KEYBOARD_GAP_PX - (844 - 403);
+            expect(st).toBe(raised);
+            return raised;
+        }
+
+        it('⛔ ស្វែងរក (លើក) ➜ select ក្នុងផ្ទាំងដដែល ➜ #appPages មិនចុះ (ម៉ឺនុយនៅជាប់ select) · select ចេញ ➜ ចុះ ០', () => {
+            const raised = raiseSearch();
+            select.focus();
+            expect(document.activeElement).toBe(select);
+            expect(st).toBe(raised);
+            keyboard(0);
+            expect(st).toBe(raised);
+            select.blur();
+            expect(st).toBe(0);
+        });
+
+        it('⛔ ការចុច (relatedTarget ទទេ) ➜ ប្រើធាតុដែលម្រាមដៃទើបលែង ➜ មិនចុះ', () => {
+            const raised = raiseSearch();
+            touch('touchstart', select, 1);
+            touch('touchend', select, 0);
+            el('entryListSearchInput').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+            expect(st).toBe(raised);
+        });
+
+        it('ទិសផ្ទុយ ៖ ស្វែងរក ➜ ប្រអប់វាយ (Barcode) · select ក្នុងផ្ទាំង (modal) · Android ➜ ចុះដូចមុន', () => {
+            raiseSearch();
+            el('hwScannerInput').focus();
+            expect(st).toBe(0);
+            raiseSearch();
+            el('entryListSearchInput').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: el('pickSelect') }));
+            expect(st).toBe(0);
+            raiseSearch();
+            setIOSStandalone(false);
+            el('entryListSearchInput').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: select }));
+            setIOSStandalone(true);
+            expect(st).toBe(0);
+        });
+    });
+
+    describe('⛔ preview iPhone ៖ «typing cursor ឆ្លាស់ប្រអប់អត់សូវ smooth ពេលចុច ∧/∨» ➜ caret iOS មិនតាម transform នៃការរអិល ➜ លាក់ caret ពេល #appPages រអិល ➜ រអិលចប់ ➜ caret វិញនៅកន្លែងដដែល', () => {
+        let ended: Array<() => void>;
+        let caretAnims: Array<{ field: string; frames: Keyframe[]; cancelled: boolean }>;
+        let selections: Array<[string, number | null, number | null]>;
+        beforeEach(() => {
+            ended = [];
+            caretAnims = [];
+            selections = [];
+            for (const s of [el<HTMLElement>('entrySideSection'), el<HTMLElement>('entryMainSection')]) {
+                (s as any).animate = () => {
+                    let state = 'running';
+                    let done!: () => void;
+                    const finished = new Promise<void>((r) => { done = r; });
+                    ended.push(() => { state = 'finished'; done(); });
+                    return { finished, get playState() { return state; }, pause() {}, play() {}, cancel() { state = 'idle'; } };
+                };
+            }
+            for (const id of ['hwScannerInput', 'entryListSearchInput']) {
+                const f = el(id);
+                (f as any).animate = (frames: Keyframe[]) => {
+                    const rec = { field: id, frames, cancelled: false };
+                    caretAnims.push(rec);
+                    return { finished: new Promise(() => {}), playState: 'running', cancel() { rec.cancelled = true; } };
+                };
+                const real = f.setSelectionRange.bind(f);
+                f.setSelectionRange = (a: number | null, b: number | null, d?: any) => { selections.push([id, a, b]); real(a, b, d); };
+            }
+        });
+        const settle = async () => {
+            ended.splice(0).forEach((fn) => fn());
+            await new Promise((r) => setTimeout(r, 0));
+        };
+
+        it('⛔ Barcode ➜ ∨ ស្វែងរក (លើក) ➜ caret លាក់ពេលរអិល ➜ រអិលចប់ ➜ caret វិញ + selection ដដែល (iOS គូរ caret នៅប្រអប់)', async () => {
+            el('entryListSearchInput').value = 'abc';
+            el('entryListSearchInput').setSelectionRange(2, 2);
+            selections = [];
+            el('hwScannerInput').focus({ preventScroll: true });
+            keyboard(403);
+            accessoryTo(el('entryListSearchInput'));
+            expect(st).toBeGreaterThan(0);
+            const hide = caretAnims.filter((a) => a.field === 'entryListSearchInput');
+            expect(hide.length).toBeGreaterThan(0);
+            expect(hide[hide.length - 1].frames.every((f) => f.caretColor === 'transparent')).toBe(true);
+            expect(hide[hide.length - 1].cancelled).toBe(false);
+            await settle();
+            expect(hide.every((a) => a.cancelled)).toBe(true);
+            expect(selections).toContainEqual(['entryListSearchInput', 2, 2]);
+            expect(document.activeElement).toBe(el('entryListSearchInput'));
+        });
+
+        it('⛔ ចេញពីប្រអប់មុនរអិលចប់ ➜ caret វិញភ្លាម (មិនទុក caret លាក់) · មិនដាក់ selection លើប្រអប់ដែលលែង focus', async () => {
+            el('hwScannerInput').focus({ preventScroll: true });
+            keyboard(403);
+            accessoryTo(el('entryListSearchInput'));
+            const hide = caretAnims.filter((a) => a.field === 'entryListSearchInput');
+            selections = [];
+            el('entryListSearchInput').blur();
+            expect(hide.every((a) => a.cancelled)).toBe(true);
+            await settle();
+            expect(selections.filter((x) => x[0] === 'entryListSearchInput')).toEqual([]);
+        });
+
+        it('ទិសផ្ទុយ ៖ គ្មានការរអិល (ប្រអប់នៅពីលើ keyboard) · Android ➜ caret មិនប៉ះ', () => {
+            el('hwScannerInput').focus({ preventScroll: true });
+            keyboard(403);
+            accessoryTo(el('entryListSearchInput'));
+            caretAnims = [];
+            ended.splice(0).forEach((fn) => fn());
+            st = 0;
+            el('hwScannerInput').blur();
+            el('entryListSearchInput').focus({ preventScroll: true });
+            el('entryListSearchInput').blur();
+            setIOSStandalone(false);
+            accessoryTo(el('hwScannerInput'));
+            setIOSStandalone(true);
+            expect(caretAnims).toEqual([]);
+        });
+    });
+
     describe('⛔ 🔬 trace iPhone ៖ វាយអក្សរ ➜ iOS រំកិល document (sy 0 ➜ 232 · navbar ចេញ) ពេល App លើកប្រអប់ទំព័ររួច ➜ ទាញ document ត្រឡប់ ០ (មិនរុញពីរដង)', () => {
         let sy = 0;
         let scrolledTo: Array<[number, number]> = [];

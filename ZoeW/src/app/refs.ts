@@ -224,6 +224,12 @@ export function focusElementWithoutScroll(el: HTMLElement): boolean {
     return document.activeElement === el;
 }
 
+export function refreshFieldCaret(el: HTMLElement): void {
+    const field = el as HTMLInputElement;
+    if (typeof field.setSelectionRange !== 'function' || field.selectionStart === null || field.selectionEnd === null) return;
+    try { field.setSelectionRange(field.selectionStart, field.selectionEnd, field.selectionDirection || undefined); } catch {}
+}
+
 export function visualViewportKeyboardInset(): number {
     const vv = window.visualViewport;
     if (!vv) return 0;

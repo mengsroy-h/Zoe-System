@@ -80,7 +80,7 @@ const DOC_FX = 'app/components/shell/DocumentEffects.tsx';
 const APP_ALLOWED = {
     [REFS + ':.srcObject =']: [1, REFS_WHY + 'ភ្ជាប់ និងដោះ MediaStream របស់វីដេអូ Sign តាម ref (`attachPalmSignStream`)'],
     [REFS + ':.focus()']: [4, REFS_WHY + 'focus (`focusField` · ការសាកម្តងទៀតក្រោយការគូរ · `focusFieldAsIs` · `focusElementWithoutScroll` ៖ ប្រអប់វាយក្នុងប្រអប់លើ iPhone)'],
-    [REFS + ':.setSelectionRange()']: [1, REFS_WHY + 'caret នៅចុងអត្ថបទ មុន focus ដោយកូដ (`focusElementWithoutScroll` ៖ WebKit ជ្រើសអត្ថបទទាំងអស់ពេល focus ដោយកូដ បើគ្មាន selection ចាំទុក)'],
+    [REFS + ':.setSelectionRange()']: [2, REFS_WHY + 'caret នៅចុងអត្ថបទ មុន focus ដោយកូដ (`focusElementWithoutScroll` ៖ WebKit ជ្រើសអត្ថបទទាំងអស់ពេល focus ដោយកូដ បើគ្មាន selection ចាំទុក) · ដាក់ selection ដដែលឡើងវិញ ឲ្យ iPhone គូរ caret នៅទីតាំងប្រអប់ក្រោយ `#appPages` រអិលចប់ (`refreshFieldCaret`)'],
     [REFS + ':.blur()']: [1, REFS_WHY + 'blur (`blurActiveElement`)'],
     [REFS + ':.click()']: [1, REFS_WHY + 'ការចុចដោយកូដ (`pressElement` ៖ បើកផ្ទាំងជ្រើសឯកសាររបស់ `<input type=file>` (`openFilePicker`) · ប៊ូតុងក្នុងផ្ទាំងដែលចុចពេល keyboard iOS បើក (`tapModalButtonKeepingKeyboard`))'],
     [REFS + ':.value =']: [3, 'input **uncontrolled** (`defaultValue`) — React ណែនាំ ref សម្រាប់វា (`setFieldValue` · `typeIntoElement` ៖ ប្រអប់ `type=number` ដែលមិនទទួល `setRangeText` ពេលវាលែង focus · `untypeFromElement` ៖ ដកអក្សរក្បាលការស្កេនដែលម៉ាស៊ីនស្កេនផ្អាកកណ្តាល បានវាយចូលប្រអប់)'],

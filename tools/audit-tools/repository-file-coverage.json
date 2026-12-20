@@ -3127,6 +3127,9 @@
     "tools/audit-tools/zoew/tests/pickup-context-creation-race.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/pickup-day-lane.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/pickup-interrupted-close.test.ts": {
       "policy": "zoew-self-verification"
     },

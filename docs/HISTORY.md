@@ -105,6 +105,17 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.287] — 2026-12-20 · 📊 ហាង Firebase ៖ ចំនួនយកសាកឡើងវិញភ្លាម ពេល rules បដិសេធការសរសេររួម ក្នុងពេលទូរស័ព្ទច្រើនបិទព្រមគ្នា (A758)
+
+**ZoeW** (`zoew-v550` ➜ `zoew-v551`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK។
+- **`src/domain/pickup.ts`** `runPickupDayTransaction()` (ថ្មី) ៖ transaction លើ `zoew_daily_pickup_cod_dod/<ថ្ងៃ>` (fence `capturePickupContext()` និង `commitPickupMarks()`) ផ្ញើភ្លាមដូចមុន ៖ បើ rules បដិសេធ (`permission_denied`) **ហើយ** transaction នោះបានត្រួតជាមួយ transaction ផ្សេងលើ database និងថ្ងៃដដែលរបស់ឧបករណ៍នេះ (លក្ខខណ្ឌតែមួយដែល SDK អាចរួមការសរសេរ) ➜ រង់ចាំពួកវារួច ហើយសាកឡើងវិញ **១ ដង** តាមជួរតែមួយ · transaction តែឯងដែលត្រូវបដិសេធ ➜ មិនសាក (ការបដិសេធពិតធ្លាក់ទៅ journal និងពិដាន A657 ដូចមុន) (`WeakMap` លើ `db`) ដើម្បីកុំឲ្យ SDK រួមការសរសេរម្តងទៀត · Restore (`commitPickupMarks(…, restore)`) មិនសាកឡើងវិញ (ការបដិសេធ Restore guard ជាចុងក្រោយ) · transaction ដែលបរាជ័យមិនរារាំងការបន្ទាប់ · ថ្ងៃផ្សេងរត់ស្របគ្នាដូចមុន · Supabase (`sdk.__supabase`) មិនប្រែ (RPC មិនរួមការសរសេរ)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ ពេលទូរស័ព្ទច្រើនបិទ ឬ Sign កញ្ចប់ថ្ងៃដដែលព្រមគ្នា Server ឆ្លើយ datastale ➜ Firebase SDK រត់ transaction ចំនួនយកដែលរង់ចាំលើផ្លូវដដែលឡើងវិញ ហើយផ្ញើរួមជាការសរសេរតែមួយ (`pickupRevision` +២) ➜ rules (+១) បដិសេធទាំងអស់ (`permission_denied`) ➜ journal ជួសជុលក្រោយ (ទិន្នន័យចុងក្រោយត្រឹមត្រូវ តែ Sync យឺត និងអាចបង្ហាញ «⚠️ ស្ថិតិយកកំពុងរង់ចាំផ្ទៀងផ្ទាត់»)។ ឥឡូវ ៖ ការបដិសេធលើកដំបូងនៅតែកើតពី SDK តែកូដសាកឡើងវិញភ្លាមហើយចូល មិនរង់ចាំ journal។ ការរចនាជួរពេញ (ម្តងមួយជានិច្ច) ត្រូវបានបោះបង់ ៖ វាជាប់គាំងជាមួយផ្លូវ commit ថ្ងៃដដែលដែលរត់ក្នុង transaction កំពុងកាន់ (តេស្ត ៦ ឯកសារ)។
+- ល្បឿន ៖ ផ្លូវធម្មតា (គ្មានការបដិសេធ) មិនប្រែ ៖ គ្មានការរង់ចាំថ្មី។ វាស់លើ emulator ពិត (ឧបករណ៍ ៤ + ៣ ក្នុងហាង ២ · ១០ ជុំ · seed ដដែល មុន/ក្រោយ) ៖ ពេលទិន្នន័យស្ងប់ (journal ទទេ · ចំនួនយកត្រូវ) មធ្យម ~១០០០ ➜ ~៧២០ ms (លឿនជាង ~២៨% · ៣០ ជុំមុន · ២០ ជុំក្រោយ) · ជុំដែលនៅសល់ការសរសេររង់ចាំក្នុងឧបករណ៍ក្រោយ ០.៨ វិនាទី ១២/៣០ ➜ ០/២០ · ពេល `recordPalmSignResult()` ទាំងអស់ត្រឡប់ ~៥៩០ ➜ ~៦៣០ ms (ការបិទដែលត្រូវបដិសេធលែងត្រឡប់មុនដោយមិនចូល · កើតក្រោយ ZTO ឆ្លើយ Sign រួច ➜ មិនពន្យារការ Sign)។ Supabase ១២ ជុំ ៖ គ្មានការបដិសេធ មុន និងក្រោយ។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/pickup-day-lane.test.ts` (ថ្មី ៥ ៖ ម៉ូដែល SDK រួមការសរសេរ + rules +១ ៖ ការបិទ ៦ ព្រមគ្នាចូលទាំង ៦ · ការបដិសេធពិត ៖ តែឯងមិនសាក · ត្រួតគ្នាសាកតែ ១ ដង · ថ្ងៃផ្សេងស្របគ្នា · transaction បរាជ័យមិនរារាំង · Supabase មិនប្រែ ៖ ២ ដំបូងធ្លាក់លើកូដមុន) · តេស្តដែលមានស្រាប់ ៖ `remove-pickup-key` (Restore guard មិនសាកឡើងវិញ) · `pickup-pending-replay` (ពិដាន A657 ១០ ដង) · `close-pickup-key-race` · `collected-mirror-durable` · `pickup-interrupted-close` · `pickup-reopen-delete-race` · `session-switch-fuzz` ឆ្លង។ ⚠️ មិនបានវាស់ ៖ browser ពិត (គ្មាន Chromium ➜ `emu/money-multidevice-emu-test` ក្នុង CI)។
+
 ### ZoeW [2.50.286] — 2026-12-19 · 🌙 ពណ៌ងងឹតពេលបើក App Android និងក្នុងសៀវភៅណែនាំ (A757)
 
 **ZoeW** (`zoew-v549` ➜ `zoew-v550`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK · APK ប្រែ (resource + config Capacitor · គ្មានកូដ Java)។
@@ -944,6 +955,10 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 - **សកម្មភាពដែលត្រូវធ្វើដោយដៃ**៖ ម្ចាស់ push commit បន្ថែមទៅ PR #413 ហើយផ្ទៀង CI ថ្មីលើ SHA នោះមុន merge។ គ្មាន rules/migration ឬការកំណត់ផលិតកម្មថ្មីក្នុងការកែនេះ។ ការអញ្ជើញនៅបិទជាលំនាំដើម; មិនបាន push, rerun, preview ឬ deploy ដោយស្វ័យប្រវត្តិ។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-20 · សំណើម្ចាស់គម្រោង ៖ «តេស្ត flow sign កញ្ចប់ គ្រប់ករណី … 3 4 device ហាងតែមួយ ឬផ្សេង» · «កែទាំងបី»
+
+- **A758 · Firebase ៖ transaction ចំនួនយករួមគ្នាក្រោម datastale ➜ rules បដិសេធ (Medium · Sync)**៖ RTDB JS SDK ផ្ញើ transaction ដែលរង់ចាំលើផ្លូវដដែលជាការសរសេរតែមួយបន្ទាប់ពី datastale ➜ `pickupRevision` លោត +២ ➜ rules `newData.pickupRevision === data.pickupRevision + 1` បដិសេធ។ វាស់ ៖ probe SDK ពិតលើ emulator (rules +១ · ឧបករណ៍ ២ · Promise.all) ➜ `ERR permission_denied` ៥/៦ · តេស្តពហុឧបករណ៍ (`recordPalmSignResult()` លើ emulator · ឧបករណ៍ ៤ + ៣) ៖ ការបដិសេធ ៥–១២/ជុំ ហើយគ្រប់ការបដិសេធមាន transaction pickup ផ្សេងរបស់ឧបករណ៍ដដែលត្រួតគ្នា។ ការកែ ៖ `runPickupDayTransaction()` សាកឡើងវិញ ១ ដងបន្ទាប់ពីការបដិសេធ តែពេល transaction បានត្រួតគ្នាលើ db + ថ្ងៃដដែល ក្រោយពួកវារួច (native · មិនមែន Restore)។ ការរចនាដំបូង (សាករាល់ការបដិសេធ) ធ្លាក់ `pickup-pending-replay` (ការបដិសេធពិត ២០ ដងជំនួស ១០) ➜ កែ។ fail-first ៖ `pickup-day-lane.test.ts` ការបិទ ៦ ព្រមគ្នា និងការសាក ១ ដង ធ្លាក់លើកូដមុន។ ការតេស្តដដែលបង្ហាញ ៖ Server Sign (`zto-palm-sign.js`) ឧបករណ៍ ៧ ហាង ២ កញ្ចប់ ២៤ × ៤០ ជុំ ➜ 05 និងរូប ១ ក្នុងមួយកញ្ចប់ · ហាងផ្សេងបដិសេធនៅ dispatch · លុយ ចំនួនយក លេខទូរស័ព្ទ ហាងដាច់គ្នា ត្រឹមត្រូវលើ Firebase និង Supabase។
 
 ### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «បន្ថែមពណ៌ darkmode ពេលបើក app ផង» · «ក្នុងសៀវភៅណែនាំ ផង»
 
@@ -2183,6 +2198,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-context-creation-race.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/pickup-day-lane.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-interrupted-close.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-old-day-revert.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-pending-replay.test.ts` | ផ្នែក ២ | — |

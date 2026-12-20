@@ -71,7 +71,8 @@ let keyboardOpenSeen = false;
 let measureQueued = false;
 let naturalBox: (ModalNaturalBox & { id: string; layout: number; width: number }) | null = null;
 let modalTap: { id: number; x: number; y: number; at: number; field: HTMLElement } | null = null;
-let pagePartTap: { id: number; x: number; y: number; at: number; field: HTMLElement } | null = null;
+let pagePartTap: { id: number; x: number; y: number; at: number; field: HTMLElement; hold: boolean } | null = null;
+let heldPartClick: { field: HTMLElement; until: number } | null = null;
 let modalButtonTap: { id: number; x: number; y: number; at: number; button: HTMLButtonElement } | null = null;
 let pressedModalButton: { button: HTMLButtonElement; until: number } | null = null;
 let composingField: EventTarget | null = null;
@@ -789,7 +790,7 @@ function androidPageKeyboard(): boolean {
 
 export function pageFieldPartOf(target: EventTarget | null): HTMLElement | null {
     const node = target as Element | null;
-    if (!node || typeof node.closest !== 'function' || !androidPageKeyboard() || uiState.isModalOpen) return null;
+    if (!node || typeof node.closest !== 'function' || (!androidPageKeyboard() && !usesIOSPanelHandoff()) || uiState.isModalOpen) return null;
     for (const name of PAGE_TAP_FIELDS) {
         const field = elementOf<HTMLInputElement>(name);
         const label = field && field.labels && field.labels.length ? field.labels[0] : null;
@@ -1017,12 +1018,14 @@ export function noteModalTouchStart(e: TouchEvent): void {
     noteTouchesDown(e);
     modalTap = null;
     pagePartTap = null;
+    heldPartClick = null;
     caughtClick = null;
     if (modalFocusRefused) return;
     const part = pageFieldPartOf(e.target);
-    if (part && e.touches && e.touches.length === 1 && (document.activeElement === part || modalTapField(part) === part)) {
+    const hold = !!part && document.activeElement === part && (androidPageKeyboard() || softKeyboardShown());
+    if (part && e.touches && e.touches.length === 1 && (hold || (androidPageKeyboard() && modalTapField(part) === part))) {
         const t = e.touches[0];
-        pagePartTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field: part };
+        pagePartTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field: part, hold };
         return;
     }
     const ios = usesIOSPanelHandoff();
@@ -1100,8 +1103,12 @@ export function focusModalFieldWithoutScroll(e: TouchEvent): void {
     const part = pagePartTap;
     pagePartTap = null;
     if (part && pageFieldPartOf(e.target) === part.field && tapEndedInPlace(e, part, MODAL_TAP_SLOP_PX, MODAL_TAP_MAX_MS)) {
+        if (part.hold && document.activeElement === part.field) {
+            heldPartClick = { field: part.field, until: performance.now() + CAUGHT_CLICK_MS };
+            return;
+        }
         e.preventDefault();
-        if (document.activeElement !== part.field) focusCaughtField(part.field);
+        focusCaughtField(part.field);
         return;
     }
     const tap = modalTap;
@@ -1143,6 +1150,20 @@ export function appLockPinFocusOptions(): FocusOptions | undefined {
     return pin && usesIOSPanelHandoff() && pageFieldStaysAboveKeyboard(pin) ? { preventScroll: true } : undefined;
 }
 
+function swallowHeldPartClick(e: Event): void {
+    const held = heldPartClick;
+    if (!held) return;
+    if (performance.now() > held.until || document.activeElement !== held.field) {
+        heldPartClick = null;
+        return;
+    }
+    const target = e.target as Node | null;
+    if (!target || target === held.field || held.field.contains(target)) return;
+    if (pageFieldPartOf(target) !== held.field && iosTapFieldOf(target) !== held.field) return;
+    e.preventDefault();
+    if (e.type === 'click') heldPartClick = null;
+}
+
 function swallowCaughtClick(e: Event): void {
     const caught = caughtClick;
     if (!caught) return;
@@ -1165,6 +1186,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     naturalBox = null;
     modalTap = null;
     pagePartTap = null;
+    heldPartClick = null;
     modalButtonTap = null;
     pressedModalButton = null;
     composingField = null;
@@ -1208,6 +1230,8 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(document, 'focusout', noteIOSFieldBlur, { capture: true });
     scope.listen(document, 'focusout', notePageFieldBlur, { capture: true });
     scope.listen(document, 'focusin', notePageFieldFocus, { capture: true });
+    scope.listen(document, 'mousedown', swallowHeldPartClick, { capture: true });
+    scope.listen(document, 'click', swallowHeldPartClick, { capture: true });
     scope.listen(document, 'mousedown', swallowCaughtClick, { capture: true });
     scope.listen(document, 'click', swallowCaughtClick, { capture: true });
     scope.listen(document, 'mousedown', swallowPressedButtonClick, { capture: true });

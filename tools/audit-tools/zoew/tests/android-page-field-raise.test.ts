@@ -294,6 +294,15 @@ describe('⛔ វីដេអូ ៖ ប្រអប់វាយ Barcode ដែ�
     });
 });
 
+function click(target: HTMLElement) {
+    clock += 30;
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    target.dispatchEvent(down);
+    const up = new MouseEvent('click', { bubbles: true, cancelable: true });
+    target.dispatchEvent(up);
+    return { down: down.defaultPrevented, click: up.defaultPrevented };
+}
+
 function scannerCard() {
     const card = document.createElement('div');
     card.id = 'hardwareScannerBox';
@@ -318,7 +327,8 @@ describe('⛔ វីដេអូ IMG_957 ៖ កាមេរ៉ាបើក · �
     /*
      * រូបដកពីវីដេអូ (មិនបានមើលវីដេអូផ្ទាល់) ៖ ប៉ះស្លាក · ⚡ · ចន្លោះកាត ➜ focusout (#appPages ចុះ) ➜ ស្លាក focus ប្រអប់ម្ដងទៀត
      * ➜ Chromium រំកិលទៅប្រអប់ (header ឡើង) ➜ លើកម្ដងទៀត ➜ ទំព័រ snap ទៅបញ្ជី ប្រអប់លាក់ក្រោម header ខណៈ keyboard នៅបើក។
-     * ⛔ ច្បាប់ ៖ ប៉ះផ្នែកកាតដែលមិនមែនជាប៊ូតុង (ស្លាក · ⚡ · ចន្លោះ) ➜ App ចាប់ (preventDefault) ➜ ប្រអប់នៅ focus · keyboard នៅ · #appPages មិនរំកិល ·
+     * ⛔ ច្បាប់ ៖ ប្រអប់ focus ➜ ប៉ះផ្នែកកាតដែលមិនមែនជាប៊ូតុង (ស្លាក · ⚡ · ចន្លោះ) ➜ mousedown · click សំយោគលើផ្នែកនោះត្រូវលេប (មិន blur · ស្លាកមិន focus ម្ដងទៀត)
+     *    ➜ ប្រអប់នៅ focus · keyboard នៅ · #appPages មិនរំកិល · ចុចសំយោគដែល browser តម្រង់ទៅប្រអប់ផ្ទាល់ (ប្តូរទីតាំង caret) ➜ មិនប៉ះ ·
      *    ប្រអប់មិនទាន់ focus ➜ focus + លើក ដូចប៉ះប្រអប់ផ្ទាល់ · ប៊ូតុង «បញ្ជូន» · «📁 យក Barcode ពីរូបភាព» ➜ មិនចាប់ (ធ្វើការដូចដើម) · iPhone មិនប៉ះ។
      */
     it('⛔ Chrome Android ៖ ប្រអប់ focus ហើយលើករួច ➜ ប៉ះស្លាក · ⚡ · ចន្លោះកាត ➜ មិន blur · scrollTop ដដែល · គ្មាន focus ម្ដងទៀត', () => {
@@ -337,9 +347,14 @@ describe('⛔ វីដេអូ IMG_957 ៖ កាមេរ៉ាបើក · �
         const before = writes;
         for (const part of [parts.label, parts.icon, parts.wrapper, parts.card]) {
             expect(modalKeyboard.pageFieldPartOf(part)).toBe(scanner);
-            expect(tap(part).defaultPrevented).toBe(true);
+            expect(tap(part).defaultPrevented).toBe(false);
+            expect(click(part)).toEqual({ down: true, click: true });
             expect(document.activeElement).toBe(scanner);
         }
+        tap(parts.wrapper);
+        expect(click(scanner)).toEqual({ down: false, click: false });
+        clock += 2000;
+        expect(click(parts.label)).toEqual({ down: false, click: false });
         expect(blurs).not.toHaveBeenCalled();
         expect(focus).not.toHaveBeenCalled();
         expect(pages.scrollTop).toBe(raised);
@@ -360,8 +375,10 @@ describe('⛔ វីដេអូ IMG_957 ៖ កាមេរ៉ាបើក · �
         keyboard(0);
         vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);
         const raised = pages.scrollTop;
-        expect(tap(parts.label).defaultPrevented).toBe(true);
-        expect(tap(parts.icon).defaultPrevented).toBe(true);
+        tap(parts.label);
+        expect(click(parts.label)).toEqual({ down: true, click: true });
+        tap(parts.icon);
+        expect(click(parts.icon)).toEqual({ down: true, click: true });
         expect(document.activeElement).toBe(scanner);
         expect(pages.scrollTop).toBe(raised);
     });
@@ -387,15 +404,26 @@ describe('⛔ វីដេអូ IMG_957 ៖ កាមេរ៉ាបើក · �
         tap(scanner);
         for (const other of [parts.send, parts.file, search]) expect(modalKeyboard.pageFieldPartOf(other)).toBe(null);
         expect(tap(parts.send).defaultPrevented).toBe(false);
+        expect(click(parts.send)).toEqual({ down: false, click: false });
         expect(tap(parts.file).defaultPrevented).toBe(false);
+        expect(click(parts.file)).toEqual({ down: false, click: false });
         expect(modalKeyboard.pageFieldPartOf(scanner)).toBe(null);
     });
 
-    it('ទិសផ្ទុយ ៖ iPhone · ផ្ទាំងបើក · កុំព្យូទ័រ ➜ pageFieldPartOf មិនចាប់', () => {
+    it('iPhone standalone ៖ ប្រអប់ focus · keyboard បង្ហាញ ➜ ចុចស្លាក ➜ touchend មិនចាប់ · mousedown · click លើស្លាកលេប · ប្រអប់ផ្ទាល់ (caret) មិនប៉ះ · ផ្ទាំងបើក · កុំព្យូទ័រ ➜ មិនចាប់', () => {
         const parts = scannerCard();
         expect(modalKeyboard.pageFieldPartOf(parts.label)).toBe(null);
         setIOSStandalone(true);
-        expect(modalKeyboard.pageFieldPartOf(parts.label)).toBe(null);
+        expect(modalKeyboard.pageFieldPartOf(parts.label)).toBe(scanner);
+        scanner.focus();
+        keyboard(KB);
+        expect(tap(parts.label).defaultPrevented).toBe(false);
+        expect(click(parts.label)).toEqual({ down: true, click: true });
+        expect(document.activeElement).toBe(scanner);
+        tap(parts.label);
+        expect(click(scanner)).toEqual({ down: false, click: false });
+        keyboard(0);
+        scanner.blur();
         setIOSStandalone(false);
         setChromeAndroid(true);
         expect(modalKeyboard.pageFieldPartOf(parts.label)).toBe(scanner);

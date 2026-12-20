@@ -312,16 +312,25 @@ describe('ទិសផ្ទុយ ៖ ចុចសំយោគដែល iOS ត
         expect(r.clickPrevented).toBe(false);
     });
 
-    it('ប្រអប់ focus រួច ហើយ keyboard បង្ហាញ (ប្តូរទីតាំង caret) ➜ មិនចាប់', () => {
+    it('ប្រអប់ focus រួច ហើយ keyboard បង្ហាញ ៖ ចុចសំយោគទៅប្រអប់ផ្ទាល់ (ប្តូរទីតាំង caret) ➜ មិនចាប់ · ទៅស្លាក ➜ លេប (មិន focus ម្ដងទៀត ៖ elementDidRefocus មិនរំកិលទំព័រ · វីដេអូ IMG_957)', () => {
         tap(scanner, 350);
         syntheticClick(scanner);
         clock += 2000;
         wk.keyboardShown = true;
         vv.height = 844 - 336;
         vv.dispatchEvent(new Event('resize'));
+        const caret = adjustedTap(scannerBox, scanner, 330);
+        expect(caret.endPrevented).toBe(false);
+        expect(caret.downPrevented).toBe(false);
+        expect(caret.clickPrevented).toBe(false);
+        clock += 2000;
+        wk.calls = [];
         const r = adjustedTap(scannerBox, label, 330);
-        expect(r.downPrevented).toBe(false);
-        expect(r.clickPrevented).toBe(false);
+        expect(r.endPrevented).toBe(false);
+        expect(r.downPrevented).toBe(true);
+        expect(r.clickPrevented).toBe(true);
+        expect(document.activeElement).toBe(scanner);
+        expect(wk.calls).toEqual([]);
     });
 
     it('អេក្រង់ធំ (≥ 992px) ៖ ប្រអប់ស្វែងរក ➜ មិនចាប់', () => {

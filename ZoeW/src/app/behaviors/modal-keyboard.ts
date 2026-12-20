@@ -1150,31 +1150,28 @@ export function appLockPinFocusOptions(): FocusOptions | undefined {
     return pin && usesIOSPanelHandoff() && pageFieldStaysAboveKeyboard(pin) ? { preventScroll: true } : undefined;
 }
 
-function swallowHeldPartClick(e: Event): void {
-    const held = heldPartClick;
-    if (!held) return;
-    if (performance.now() > held.until || document.activeElement !== held.field) {
-        heldPartClick = null;
-        return;
-    }
+function keepsSyntheticClickHold(e: Event, hold: { field: HTMLElement; until: number }, swallows: (target: Node, field: HTMLElement) => boolean): boolean {
+    if (performance.now() > hold.until || document.activeElement !== hold.field) return false;
     const target = e.target as Node | null;
-    if (!target || target === held.field || held.field.contains(target)) return;
-    if (pageFieldPartOf(target) !== held.field && iosTapFieldOf(target) !== held.field) return;
+    if (!target || !swallows(target, hold.field)) return true;
     e.preventDefault();
-    if (e.type === 'click') heldPartClick = null;
+    return e.type !== 'click';
+}
+
+function heldPartTarget(target: Node, field: HTMLElement): boolean {
+    return target !== field && !field.contains(target) && (pageFieldPartOf(target) === field || iosTapFieldOf(target) === field);
+}
+
+function caughtFieldTarget(target: Node, field: HTMLElement): boolean {
+    return target === field || field.contains(target) || iosTapFieldOf(target) === field;
+}
+
+function swallowHeldPartClick(e: Event): void {
+    if (heldPartClick && !keepsSyntheticClickHold(e, heldPartClick, heldPartTarget)) heldPartClick = null;
 }
 
 function swallowCaughtClick(e: Event): void {
-    const caught = caughtClick;
-    if (!caught) return;
-    if (performance.now() > caught.until || document.activeElement !== caught.field) {
-        caughtClick = null;
-        return;
-    }
-    const target = e.target as Node | null;
-    if (!target || (target !== caught.field && !caught.field.contains(target) && iosTapFieldOf(target) !== caught.field)) return;
-    e.preventDefault();
-    if (e.type === 'click') caughtClick = null;
+    if (caughtClick && !keepsSyntheticClickHold(e, caughtClick, caughtFieldTarget)) caughtClick = null;
 }
 
 export function listenModalKeyboard(scope: LifecycleScope): void {

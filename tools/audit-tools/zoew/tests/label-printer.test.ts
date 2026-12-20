@@ -10,6 +10,7 @@ const canvases: Array<{ width: number; height: number }> = [];
 const tasks: Array<{ name: string; options: any; calls: string[] }> = [];
 const encoded: Array<{ direction: string; size: { width: number; height: number } }> = [];
 let failNextPrint = false;
+let failCanvas = false;
 
 vi.mock('../../../../ZoeW/src/services/history-write', async (orig) => ({
     ...(await orig<typeof import('../../../../ZoeW/src/services/history-write')>()),
@@ -35,7 +36,7 @@ vi.mock('../../../../ZoeW/src/platform/document-io', async (orig) => ({
                 drawn.push({ text, x: ctx.t.x + x * ctx.t.sx, y: ctx.t.y + y, px, sx: ctx.t.sx, width: ctx.measureText(text).width * ctx.t.sx });
             }
         };
-        canvas.getContext = () => ctx;
+        canvas.getContext = () => (failCanvas ? null : ctx);
         canvases.push(canvas);
         return canvas;
     }
@@ -144,6 +145,7 @@ beforeEach(async () => {
     clients.length = 0;
     support = 'native';
     nextFast = null;
+    failCanvas = false;
     labelPrinterState.autoPrint = true;
     labelPrinterState.fastSend = true;
     resetPhoneView();
@@ -594,5 +596,22 @@ describe('⚡ ផ្ញើលឿន (ច្រើនជួរក្នុងម�
         nextFast = { limit: 240 };
         await connectLabelPrinter();
         expect(labelPrinterState.fastAvailable).toBe(true);
+    });
+
+    it('គូរស្លាកមិនបាន (មុនផ្ញើទៅម៉ាស៊ីន) ➜ ⚡ នៅបើក · ស្កេនម្តងទៀតព្រីនបាន', async () => {
+        nextFast = { limit: 240 };
+        await connectLabelPrinter();
+        failCanvas = true;
+        dataState.scanHistory = [historyItem('ZF3', '014000003', 1)] as any;
+        showScannedPhone('ZF3');
+        await settle();
+        expect(tasks).toHaveLength(0);
+        expect(labelPrinterState.note).toContain('ព្រីនមិនចេញ');
+        expect(labelPrinterState.note).not.toContain('⚡');
+        expect(labelPrinterState.fastAvailable).toBe(true);
+        failCanvas = false;
+        showScannedPhone('ZF3');
+        await settle();
+        expect(tasks).toHaveLength(1);
     });
 });

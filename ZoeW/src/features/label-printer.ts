@@ -348,7 +348,7 @@ function prepareAhead(job: LabelJob) {
     }, 0);
 }
 
-async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[]): Promise<boolean> {
+async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[], progress: { sent: boolean }): Promise<boolean> {
     const lib = await niimbotLib();
     if (jobs[0].session !== printerRuntime.session) return false;
     if (printerRuntime.client !== client || !client.isConnected()) throw new Error('ម៉ាស៊ីនព្រីនបានផ្តាច់');
@@ -361,6 +361,7 @@ async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[]): Prom
         labelType: lib.LabelType.WithGaps,
         statusPollIntervalMs: LABEL_STATUS_POLL_MS
     });
+    progress.sent = true;
     try {
         await task.printInit();
         for (let i = 0; i < images.length; i++) {
@@ -408,19 +409,20 @@ async function runQueue(): Promise<void> {
             const packed = !!link && link.rowPacking();
             const started = nowMs();
             let heartbeat = false;
+            const progress = { sent: false };
             try {
                 if (printerRuntime.client !== client || !client.isConnected()) throw new Error('ម៉ាស៊ីនព្រីនបានផ្តាច់');
                 if (link) link.linkBusy();
                 heartbeat = client.isHeartbeatStarted();
                 if (heartbeat) client.stopHeartbeat();
-                const printed = await printBatch(client, batch);
+                const printed = await printBatch(client, batch, progress);
                 if (printed && printerRuntime.session === session) {
                     const took = secondsText(nowMs() - started);
                     setPrinter({ note: batch.length > 1 ? '✅ ព្រីនរួច ' + batch.length + ' ស្លាក (ចុងក្រោយ ' + last + ') · ' + took : '✅ ព្រីនរួច ' + last + ' · ' + took });
                 }
             } catch (e) {
                 if (printerRuntime.session === session) for (const job of batch) if (job.autoKey) printerRuntime.printed.delete(job.autoKey);
-                const slow = packed && printerRuntime.client === client && client.isConnected();
+                const slow = packed && progress.sent && printerRuntime.client === client && client.isConnected();
                 if (slow && link) {
                     printerRuntime.packFailed = client;
                     applyFastSend(client);

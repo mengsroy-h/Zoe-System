@@ -1682,10 +1682,10 @@ const SAFE_TOP = function (px) {
             }
         }
         if (inPart('ដ')) {
-            console.log('\n=== (ដ) iPhone ៖ របៀបដក ៖ ប្រអប់វាយ Barcode ដែល keyboard នឹងបាំង ➜ #appPages ឡើង (navbar នៅនឹង · document ០) ➜ ចុចស្វែងរក ➜ ប្រអប់ស្វែងរកនៅក្រោម navbar · ✓ ➜ ចុះវិញ ===');
+            console.log('\n=== (ដ) iPhone · Chrome Android ៖ របៀបដក ៖ ប្រអប់វាយ Barcode ដែល keyboard នឹងបាំង ➜ #appPages ឡើង (navbar នៅនឹង · document ០) ➜ ចុចស្វែងរក ➜ ប្រអប់ស្វែងរកនៅក្រោម navbar · ✓ ➜ ចុះវិញ ===');
             // ⛔ វីដេអូម្ចាស់គម្រោង ៖ «ពេលកំពុង focus នៅកន្លែងវាយបញ្ចូល តែខ្ញុំសាកចុចក្នុងប្រអប់ស្វែងរក វាកាន់តែរុញទំព័រទៅលើ បាត់ navbar» ➜
             //    iOS រំកិល document ១៤៦pt (navbar ចេញ) ➜ ផ្ទាំងបង្រួមលើ document ដែលនៅរំកិល ➜ ប្រអប់ស្វែងរកក្រោមរបាស្ថានភាព។
-            //    ទិសផ្ទុយ ៖ Chrome Android ➜ App មិនរំកិល #appPages (Chromium ធ្វើខ្លួនឯង)
+            //    Chrome Android ដូចគ្នា (វីដេអូ APK · PWA ៖ Chromium រំកិល visual viewport ➜ navbar ចេញ ➜ WebView ≥ 139 ផងដែរ) ➜ App លើក #appPages
             const SPY_SCROLL = function () {
                 window.__scrollCalls = [];
                 const orig = window.scrollTo.bind(window);
@@ -1694,7 +1694,7 @@ const SAFE_TOP = function (px) {
             for (const dev of [
                 { label: 'iPhone 393×852 · status bar 59 · របៀបដក · keyboard 420 (ធ្លាប់វាស់)', w: 393, h: 852, kb: 420, safeTop: 59, ios: true },
                 { label: 'iPhone SE 375×667 · status bar 20 · របៀបដក · keyboard 305 (មិនទាន់វាស់ ➜ ប៉ាន់ ➜ ស្ងប់ ➜ លើកបន្ថែម)', w: 375, h: 667, kb: 305, safeTop: 20, ios: true, fresh: true },
-                { label: 'ទិសផ្ទុយ ៖ Chrome Android 411×830 · របៀបដក · keyboard 460 (keyboard ពិតបាំង ៖ ច្បាប់ចាប់ Android ដដែល)', w: 411, h: 830, kb: 460, ios: false }
+                { label: 'Chrome Android 411×830 · របៀបដក · keyboard 460 (keyboard ពិតបាំង ៖ ប៉ាន់ ➜ ស្ងប់ ➜ លើកបន្ថែម)', w: 411, h: 830, kb: 460, ios: false }
             ]) {
                 const inits = dev.ios ? [IOS_FLAGS, FAKE_VIEWPORT, TAP_LOG, SPY_SCROLL] : [FAKE_VIEWPORT, TAP_LOG, SPY_SCROLL];
                 if (dev.safeTop) inits.push('(' + SAFE_TOP.toString() + ')(' + dev.safeTop + ');');
@@ -1730,13 +1730,11 @@ const SAFE_TOP = function (px) {
                 const prevented = await page.evaluate(() => window.__touchEnds.slice());
                 const issues = [];
                 if (!cover) issues.push('ករណីនេះ keyboard មិនបាំងប្រអប់ (មិនមែនករណីវីដេអូ)');
-                if (dev.ios) {
-                    if (prevented[0] !== true || up.focused !== 'hwScannerInput') issues.push('ចុចមិនត្រូវចាប់ ' + JSON.stringify(prevented));
-                    if (!(up.pages > 0) || up.field[1] + 8 > dev.h - dev.kb) issues.push('#appPages មិនលើកប្រអប់ឲ្យផុត keyboard');
-                    if (up.scrollY !== 0 || up.nav[0] !== rest.nav[0] || up.scrollCalls !== 0) issues.push('navbar/document រំកិល');
-                    if (up.field[0] < up.nav[1]) issues.push('ប្រអប់ឡើងក្រោម navbar');
-                } else if (up.pages !== 0 || up.scrollCalls === 0 && up.scrollY !== 0) issues.push('Android ៖ App រំកិល #appPages ' + up.pages);
-                check(issues.length === 0, (dev.ios ? '⛔ ' : '') + dev.label + ' ៖ ចុចប្រអប់វាយ Barcode ➜ ' + (dev.ios ? '#appPages ឡើង ' + up.pages + ' · navbar នៅនឹង · document ០ · ប្រអប់នៅពីលើ keyboard' : 'App មិនប៉ះ (Chromium)'),
+                if (prevented[0] !== true || up.focused !== 'hwScannerInput') issues.push('ចុចមិនត្រូវចាប់ ' + JSON.stringify(prevented));
+                if (!(up.pages > 0) || up.field[1] + 8 > dev.h - dev.kb) issues.push('#appPages មិនលើកប្រអប់ឲ្យផុត keyboard');
+                if (up.scrollY !== 0 || up.nav[0] !== rest.nav[0] || dev.ios && up.scrollCalls !== 0) issues.push('navbar/document រំកិល');
+                if (up.field[0] < up.nav[1]) issues.push('ប្រអប់ឡើងក្រោម navbar');
+                check(issues.length === 0, '⛔ ' + dev.label + ' ៖ ចុចប្រអប់វាយ Barcode ➜ #appPages ឡើង ' + up.pages + ' · navbar នៅនឹង · document ០ · ប្រអប់នៅពីលើ keyboard',
                     JSON.stringify({ rest, up, prevented, issues }));
                 if (dev.ios) {
                     await page.touchscreen.tap(up.search[2], Math.round((up.search[0] + up.search[1]) / 2));

@@ -209,6 +209,72 @@ describe('iPhone ៖ ∨/∧ លើ keyboard (ប្រអប់បន្ទា�
     });
 });
 
+describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្កេន) ៖ «លើ ios ពេលចុច page up page down» ➜ ∨/∧ ទៅប្រអប់ដែល keyboard បាំង ➜ លើក #appPages មិនឲ្យ iOS រុញទំព័រ', () => {
+    /*
+     * រូបដកពីវីដេអូ (មិនបានមើលវីដេអូផ្ទាល់) ៖ keyboard បើក · ∨/∧ រវាងកន្លែងវាយ Barcode និងស្វែងរកក្នុងបញ្ជី ➜ navbar ចេញ (iOS រំកិល document)
+     * ហើយទំព័រលោតឡើងចុះរាល់ការចុច។ ⛔ ច្បាប់ ៖ ប្រអប់ទំព័រ (pageTapField) ដែល keyboard បាំង ហើយ #appPages លើកបាន ➜ focus preventScroll
+     * ក្នុងព្រឹត្តិការណ៍ focus + លើក #appPages ត្រឹមតែត្រូវការ (navbar នៅនឹង) · ∧ ត្រឡប់ ➜ ចុះវិញ · preventScroll។
+     */
+    let st = 0;
+    beforeEach(() => {
+        st = 0;
+        scanState.isCameraScanning = true;
+        const pages = el<HTMLElement>('appPages');
+        const side = el<HTMLElement>('entrySideSection');
+        const main = el<HTMLElement>('entryMainSection');
+        Object.defineProperty(pages, 'scrollTop', { configurable: true, get: () => st, set: (v: number) => { st = Math.min(Math.max(0, Number(v) || 0), 520); } });
+        Object.defineProperty(pages, 'clientHeight', { configurable: true, get: () => 734 });
+        Object.defineProperty(pages, 'scrollHeight', { configurable: true, get: () => 734 + 520 });
+        pages.getBoundingClientRect = () => rect(110, 734);
+        side.getBoundingClientRect = () => rect(110 - st, 520);
+        main.getBoundingClientRect = () => rect(630 - st, 734);
+        el('hwScannerInput').getBoundingClientRect = () => rect(290 - st, 30);
+        el('entryListSearchInput').getBoundingClientRect = () => rect(700 - st, 36);
+        for (const s of [side, main]) (s as any).animate = () => ({ finished: Promise.resolve(), playState: 'running', pause() {}, play() {}, cancel() {} });
+        refTo('entrySideSection')(side);
+        refTo('entryMainSection')(main);
+    });
+    afterEach(() => {
+        refTo('entrySideSection')(null);
+        refTo('entryMainSection')(null);
+        scanState.isCameraScanning = false;
+    });
+
+    it('⛔ Barcode ➜ ∨ ស្វែងរក (keyboard បាំង) ➜ preventScroll · #appPages ឡើងត្រឹមបន្ទាត់ keyboard · ∧ ត្រឡប់ ➜ ចុះ ០ · preventScroll', () => {
+        el('hwScannerInput').focus({ preventScroll: true });
+        keyboard(403);
+        const line = 844 - 403;
+        expect(accessoryTo(el('entryListSearchInput'))).toEqual({ id: 'entryListSearchInput', preventScroll: true });
+        expect(el('entryListSearchInput').getBoundingClientRect().bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX).toBe(line);
+        expect(el('entryListSearchInput').getBoundingClientRect().top).toBeGreaterThanOrEqual(110);
+        expect(st).toBe(700 + 36 + modalKeyboard.MODAL_KEYBOARD_GAP_PX - line);
+        expect(accessoryTo(el('hwScannerInput'))).toEqual({ id: 'hwScannerInput', preventScroll: true });
+        expect(st).toBe(0);
+        expect(el('hwScannerInput').getBoundingClientRect().bottom).toBeLessThanOrEqual(line);
+    });
+
+    it('⛔ ការរអិល #appPages កំពុងរត់ (transform) ➜ វាស់ទីតាំងពិតដោយគ្មាន transform (មិនលើកខ្វះ ➜ មិនបាំង)', () => {
+        el('hwScannerInput').focus({ preventScroll: true });
+        keyboard(403);
+        const line = 844 - 403;
+        const main = el<HTMLElement>('entryMainSection');
+        main.style.transform = 'matrix(1, 0, 0, 1, 0, -150)';
+        el('entryListSearchInput').getBoundingClientRect = () => rect(700 - st - 150, 36);
+        main.getBoundingClientRect = () => rect(630 - st - 150, 734);
+        accessoryTo(el('entryListSearchInput'));
+        expect(st).toBe(700 + 36 + modalKeyboard.MODAL_KEYBOARD_GAP_PX - line);
+        main.style.transform = '';
+    });
+
+    it('ទិសផ្ទុយ ៖ ផ្ទាំងបើក · ប្រអប់មិនមែនទំព័រ ➜ មិនលើក #appPages', () => {
+        el('hwScannerInput').focus({ preventScroll: true });
+        keyboard(403);
+        openPhoneModal();
+        accessoryTo(el('entryListSearchInput'));
+        expect(st).toBe(0);
+    });
+});
+
 describe('ទិសផ្ទុយ ៖ ករណីដែល iOS ត្រូវបង្ហាញប្រអប់ខ្លួនឯង ឬគ្មាន ∨/∧ ➜ App មិនប៉ះ', () => {
     it('គ្មាន keyboard លើអេក្រង់ (keyboard រឹង ៖ Tab) ➜ មិនប៉ះ', () => {
         openPhoneModal();
@@ -234,7 +300,7 @@ describe('ទិសផ្ទុយ ៖ ករណីដែល iOS ត្រូវ
         touch('touchend', el('lockerInput'), 0);
     });
 
-    it('ស្វែងរកក្នុងបញ្ជីក្រោយ keyboard ពេលកាមេរ៉ាស្កេន (មិនឡើងលើ) ➜ iOS រំកិលបង្ហាញ · កន្លែងវាយ Barcode ក្រោយ keyboard ➜ iOS', () => {
+    it('ស្វែងរកក្នុងបញ្ជីក្រោយ keyboard ពេលកាមេរ៉ាស្កេន (មិនឡើងលើ) · #appPages លើកមិនបាន ➜ iOS រំកិលបង្ហាញ · កន្លែងវាយ Barcode ក្រោយ keyboard ➜ iOS', () => {
         el('hwScannerInput').focus({ preventScroll: true });
         keyboard(403);
         scanState.isCameraScanning = true;

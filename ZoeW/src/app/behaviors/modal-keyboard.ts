@@ -810,10 +810,27 @@ function expectedKeyboardLine(el: HTMLElement, height: number): number {
     return height - (seen > 0 ? seen : Math.round(height * (phone ? PAGE_TAP_PHONE_KEYBOARD_RATIO : PAGE_TAP_KEYBOARD_RATIO)));
 }
 
+function glideShiftOf(el: Element): number {
+    const { side, main } = activePanelSections();
+    const section = [side, main].find((s) => !!s && s.contains(el));
+    if (!section) return 0;
+    const m = /^matrix(3d)?\(([^)]*)\)$/.exec(String(getComputedStyle(section).transform || ''));
+    if (!m) return 0;
+    const parts = m[2].split(',').map((v) => parseFloat(v));
+    const shift = m[1] ? parts[13] : parts[5];
+    return Number.isFinite(shift) ? shift : 0;
+}
+
+function pageFieldBox(el: Element): { top: number; bottom: number; height: number } {
+    const box = el.getBoundingClientRect();
+    const shift = glideShiftOf(el);
+    return { top: box.top - shift, bottom: box.bottom - shift, height: box.height };
+}
+
 export function pageFieldStaysAboveKeyboard(el: HTMLElement): boolean {
     const height = window.innerHeight;
     if (!Number.isFinite(height) || height <= 0) return false;
-    const box = el.getBoundingClientRect();
+    const box = pageFieldBox(el);
     return Number.isFinite(box.bottom) && box.height > 0 && box.top >= 0 && box.bottom + MODAL_KEYBOARD_GAP_PX <= expectedKeyboardLine(el, height);
 }
 
@@ -824,13 +841,13 @@ function pageRaiseNeeded(el: HTMLElement, line: number): number {
     if (!pages || !side || !main) return 0;
     const inSide = side.contains(el);
     if (!inSide && !main.contains(el)) return 0;
-    const box = el.getBoundingClientRect();
+    const box = pageFieldBox(el);
     const need = Math.ceil(box.bottom + MODAL_KEYBOARD_GAP_PX - line);
     if (!Number.isFinite(need) || need <= 0 || !(box.height > 0)) return 0;
     const top = pages.getBoundingClientRect().top;
     const pad = parseFloat(getComputedStyle(pages).paddingTop);
     const scrolled = pages.scrollTop;
-    const snapAt = main.getBoundingClientRect().top - top + scrolled;
+    const snapAt = pageFieldBox(main).top - top + scrolled;
     if (box.top - need < top + (pad > 0 ? pad : 0) + PAGE_RAISE_TOP_MARGIN_PX || need > pages.scrollHeight - pages.clientHeight - scrolled) return 0;
     if (!inSide) return scrolled + need <= snapAt ? need : 0;
     return snapAt - (scrolled + need) > pages.clientHeight * PAGE_RAISE_SNAP_CLEAR_RATIO ? need : 0;
@@ -916,7 +933,7 @@ function pageKeyboardLine(): number | null {
 function settleAndroidPageRaise(field: HTMLElement): void {
     const line = pageKeyboardLine();
     if (line === null) return;
-    const box = field.getBoundingClientRect();
+    const box = pageFieldBox(field);
     const need = pageRaiseNeeded(field, line);
     if (need <= 0 && !(box.height > 0 && box.bottom + MODAL_KEYBOARD_GAP_PX <= line)) return;
     resetVisualViewportPan();
@@ -1010,8 +1027,17 @@ function keepKeyboardFocusInPlace(e: FocusEvent): void {
     if (tapFocus || touchesDown > 0 || !usesIOSPanelHandoff()) return;
     const field = inputViewField(e.target);
     const view = field ? keyboardVisibleViewport() : null;
-    if (!field || !view || document.activeElement !== field || !keyboardFocusStaysInView(field, view)) return;
+    if (!field || !view || document.activeElement !== field) return;
+    const raise = keyboardFocusStaysInView(field, view) ? 0 : pageAccessoryRaise(field, view);
+    if (raise < 0) return;
     focusElementWithoutScroll(field);
+    if (raise > 0) raisePageField(field, raise);
+}
+
+function pageAccessoryRaise(field: HTMLElement, view: { top: number; height: number }): number {
+    if (uiState.isModalOpen || !pageTapField(field)) return -1;
+    const need = pageRaiseNeeded(field, view.top + view.height);
+    return need > 0 ? need : -1;
 }
 
 export function noteModalTouchStart(e: TouchEvent): void {

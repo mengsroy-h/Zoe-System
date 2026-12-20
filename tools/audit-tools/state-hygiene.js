@@ -94,6 +94,7 @@ const ACCEPTED = {
         searchTimer: 'debounce timer, no user data',
         isVerifyingPin: 'reset by the PIN flow itself',
         configQrReader: 'torn down by closeConfigQrScanner',
+        libLoad: 'Promise ផ្ទុកបណ្ណាល័យ NiimBlue (`import()` ម្តង) សម្រាប់ព្រីនស្លាក — កូដ មិនមែនទិន្នន័យអ្នកប្រើ ៖ ការរស់រានក្រោយចាកចេញគ្រាន់តែជៀសការផ្ទុកម្តងទៀត · ស្លាករង់ចាំព្រីនទម្លាក់ដោយ `resetLabelPrinterSession()` (វគ្គ)',
         phoneViewSeq: 'លេខសម្គាល់ការស្កេន «🔎 មើលលេខ» — លេខរាប់ឡើងសុទ្ធ (គ្មានទិន្នន័យ) ៖ ការរស់រានក្រោយចាកចេញធ្វើឲ្យចម្លើយ Lookup យឺតរបស់ Session ចាស់ (ដែលទម្លាក់ធាតុតាម seq) **មិនអាច** ទម្លាក់ធាតុថ្មីដែលមាន seq ដូចគ្នា (ការ reset វិញនឹងបើកការប៉ះគ្នា) · បញ្ជីលេខសម្អាតដោយ `resetPhoneView()`',
         configQrImageSeq: 'ជំនាន់នៃការឌិកូដ QR ពីរូបភាព — លេខរាប់ឡើងសុទ្ធ (គ្មានទិន្នន័យ) ៖ ការរស់រានក្រោយចាកចេញធ្វើឲ្យការឌិកូដចាស់ដែលកំពុងហោះ **មិនត្រូវ** បំពេញប្រអប់ (ការ reset វិញនឹងបើកវាឡើងវិញ)',
         configQrScanActive: 'reset by closeConfigQrScanner',

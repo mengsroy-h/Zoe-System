@@ -16,6 +16,8 @@ export const LABEL_PAPER_MAX_WIDTH_MM = 120;
 export const LABEL_PAPER_MAX_LENGTH_MM = 200;
 export const LABEL_STATUS_POLL_MS = 150;
 export const LABEL_BATCH_MAX = 10;
+export const LABEL_FEED_WAIT_MAX_MS = 3000;
+export const LABEL_FEED_STATUS_TASKS: readonly string[] = ['B1', 'D110', 'D110M_V4', 'H1S'];
 
 export type LabelPrinterStatus = 'off' | 'connecting' | 'ready' | 'printing' | 'error';
 
@@ -348,6 +350,23 @@ function prepareAhead(job: LabelJob) {
     }, 0);
 }
 
+async function waitPageFed(lib: typeof import('@mmote/niimbluelib'), client: NiimbotAbstractClient, taskType: string, page: number): Promise<void> {
+    if (!LABEL_FEED_STATUS_TASKS.includes(taskType)) return;
+    const deadline = nowMs() + LABEL_FEED_WAIT_MAX_MS;
+    for (;;) {
+        let status: { page: number; pagePrintProgress: number; pageFeedProgress: number };
+        try {
+            status = await client.protocol.getPrintStatus();
+        } catch (e) {
+            if (e instanceof lib.PrintError) throw e;
+            return;
+        }
+        if (status.page >= page && status.pagePrintProgress >= 100 && status.pageFeedProgress >= 100) return;
+        if (nowMs() >= deadline) return;
+        await lib.Utils.sleep(LABEL_STATUS_POLL_MS);
+    }
+}
+
 async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[], progress: { sent: boolean }): Promise<boolean> {
     const lib = await niimbotLib();
     if (jobs[0].session !== printerRuntime.session) return false;
@@ -366,9 +385,13 @@ async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[], progr
         await task.printInit();
         for (let i = 0; i < images.length; i++) {
             await task.printPage(images[i], 1);
-            if (i < images.length - 1) await task.waitForPageFinished();
+            if (i < images.length - 1) {
+                await task.waitForPageFinished();
+                await waitPageFed(lib, client, taskType, i + 1);
+            }
         }
         await task.waitForFinished();
+        await waitPageFed(lib, client, taskType, images.length);
     } finally {
         await task.printEnd().catch(() => false);
     }
@@ -380,7 +403,7 @@ function secondsText(ms: number): string {
 }
 
 function nowMs(): number {
-    return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+    return performance.now();
 }
 
 function takeBatch(): LabelJob[] {

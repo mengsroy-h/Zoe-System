@@ -4,6 +4,7 @@
  * ព្រីនភ្លាមតែពេលភ្ជាប់រួច ហើយបើក «ព្រីនភ្លាម» · ផ្តាច់ ➜ ស្ថានភាព off · UUID សេវា Niimbot មុនសេវា SIG។
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as niimbotMock from '@mmote/niimbluelib';
 
 const drawn: Array<{ text: string; x: number; y: number; px: number; sx: number; width: number }> = [];
 const canvases: Array<{ width: number; height: number }> = [];
@@ -43,6 +44,8 @@ vi.mock('../../../../ZoeW/src/platform/document-io', async (orig) => ({
 }));
 
 vi.mock('@mmote/niimbluelib', () => ({
+    PrintError: class PrintError extends Error {},
+    Utils: { sleep: async () => {} },
     PageColorType: { SingleColor: 0 },
     LabelType: { WithGaps: 1 },
     ImageEncoder: {
@@ -59,7 +62,16 @@ class FakeClient {
     handlers: Record<string, Handler[]> = {};
     meta: any = { model: 'B21', dpi: 203, printDirection: 'top', densityDefault: 3 };
     info: any = { printheadWidth: 384 };
+    taskType = 'B21_V1';
+    statuses: Array<any> = [];
     protocol = {
+        getPrintStatus: async () => {
+            const t = tasks[tasks.length - 1];
+            if (t) t.calls.push('status');
+            const next = this.statuses.length > 1 ? this.statuses.shift() : this.statuses[0];
+            if (next instanceof Error) throw next;
+            return next || { page: 99, pagePrintProgress: 100, pageFeedProgress: 100, error: 0 };
+        },
         newPrintTask: (name: string, options: any) => {
             const task = { name, options, calls: [] as string[] };
             tasks.push(task);
@@ -79,7 +91,7 @@ class FakeClient {
     async disconnect() { this.connected = false; }
     isConnected() { return this.connected; }
     getModelMetadata() { return this.meta; }
-    getPrintTaskType() { return 'B21_V1'; }
+    getPrintTaskType() { return this.taskType; }
     getPrinterInfo() { return this.info; }
     rfid: any = {};
     rfidOnEnd = true;
@@ -124,7 +136,7 @@ vi.mock('../../../../ZoeW/src/platform/niimbot-transport', async (orig) => ({
 import { resetPhoneView, showScannedPhone } from '../../../../ZoeW/src/features/phone-view';
 import {
     connectLabelPrinter, disconnectLabelPrinter, labelDots, labelPrinterState, phoneLabelBoxes, phoneLabelDate, phoneLabelSize, phoneLabelText,
-    printLatestPhoneLabel, toggleLabelAutoPrint, toggleLabelFastSend, labelPaperOf, labelPaperText, LABEL_DEFAULT_PAPER, LABEL_BATCH_MAX
+    printLatestPhoneLabel, toggleLabelAutoPrint, toggleLabelFastSend, labelPaperOf, labelPaperText, LABEL_DEFAULT_PAPER, LABEL_BATCH_MAX, LABEL_FEED_WAIT_MAX_MS
 } from '../../../../ZoeW/src/features/label-printer';
 import { niimbotServiceRank, NIIMBOT_BLE_SERVICES } from '../../../../ZoeW/src/platform/niimbot-transport';
 import { LABEL_AUTO_PRINT_KEY, LABEL_FAST_SEND_KEY } from '../../../../ZoeW/src/core/storage-keys';
@@ -615,3 +627,77 @@ describe('⚡ ផ្ញើលឿន (ច្រើនជួរក្នុងម�
         expect(tasks).toHaveLength(1);
     });
 });
+
+describe('ក្រដាសរុញដល់ចន្លោះមុនការងារ ឬទំព័របន្ទាប់ (ក្រដាសទទេ · ស្លាកផុតខាងលើ)', () => {
+    const st = (page: number, print: number, feed: number) => ({ page, pagePrintProgress: print, pageFeedProgress: feed, error: 0 });
+
+    it('B1 ៖ ការងារបញ្ចប់តែក្រោយម៉ាស៊ីនរុញក្រដាសរួច (feed 100) · មុន printEnd', async () => {
+        await connectLabelPrinter();
+        clients[0].taskType = 'B1';
+        clients[0].statuses = [st(1, 100, 30), st(1, 100, 70), st(1, 100, 100)];
+        dataState.scanHistory = [historyItem('ZG1', '015000001', 1)] as any;
+        showScannedPhone('ZG1');
+        for (let i = 0; i < 3; i++) await settle();
+        expect(tasks[0].calls).toEqual(['init', 'page:1', 'wait', 'status', 'status', 'status', 'end']);
+        expect(labelPrinterState.note).toContain('ព្រីនរួច 015000001');
+    });
+
+    it('B1 ៖ ស្លាករង់ចាំក្នុងការងារមួយ ➜ ទំព័របន្ទាប់ផ្ញើតែក្រោយទំព័រមុនរុញរួច', async () => {
+        await connectLabelPrinter();
+        clients[0].taskType = 'B1';
+        let release: () => void = () => {};
+        clients[0].holdPage = new Promise<void>((r) => { release = r; });
+        dataState.scanHistory = [historyItem('ZG2', '015000002', 1), historyItem('ZG3', '015000003', 1), historyItem('ZG4', '015000004', 1)] as any;
+        showScannedPhone('ZG2');
+        await settle();
+        showScannedPhone('ZG3');
+        showScannedPhone('ZG4');
+        clients[0].statuses = [st(1, 100, 100), st(0, 40, 0), st(1, 100, 50), st(1, 100, 100), st(2, 100, 100)];
+        clients[0].holdPage = null;
+        release();
+        for (let i = 0; i < 6; i++) await settle();
+        expect(tasks).toHaveLength(2);
+        expect(tasks[1].calls).toEqual(['init', 'page:1', 'pagewait', 'status', 'status', 'status', 'page:1', 'wait', 'status', 'end']);
+    });
+
+    it('ម៉ាស៊ីនដែលមានការរង់ចាំរបស់ខ្លួន (B21_V1 · D11) ➜ មិនសួរស្ថានភាពបន្ថែម', async () => {
+        await connectLabelPrinter();
+        dataState.scanHistory = [historyItem('ZG5', '015000005', 1)] as any;
+        showScannedPhone('ZG5');
+        await settle();
+        expect(tasks[0].calls).toEqual(['init', 'page:1', 'wait', 'end']);
+    });
+
+    it('ក្រដាសមិនរុញដល់ 100 ➜ ឈប់រង់ចាំក្រោយពិដាន មិនជាប់ · ព្រីនរួច', async () => {
+        await connectLabelPrinter();
+        clients[0].taskType = 'B1';
+        clients[0].statuses = [st(1, 100, 10)];
+        let t = 0;
+        vi.spyOn(performance, 'now').mockImplementation(() => (t += 500));
+        dataState.scanHistory = [historyItem('ZG6', '015000006', 1)] as any;
+        showScannedPhone('ZG6');
+        for (let i = 0; i < 4; i++) await settle();
+        const polls = tasks[0].calls.filter((c) => c === 'status').length;
+        expect(polls).toBeGreaterThan(1);
+        expect(polls).toBeLessThanOrEqual(LABEL_FEED_WAIT_MAX_MS / 500 + 1);
+        expect(tasks[0].calls[tasks[0].calls.length - 1]).toBe('end');
+        expect(labelPrinterState.note).toContain('ព្រីនរួច 015000006');
+    });
+
+    it('ម៉ាស៊ីនប្រាប់កំហុស (PrintError ឧ. អស់ក្រដាស) ➜ ព្រីនមិនចេញ · ស្ថានភាពផ្សេងមិនគាំទ្រ ➜ មិនរង់ចាំ ព្រីនរួច', async () => {
+        await connectLabelPrinter();
+        clients[0].taskType = 'B1';
+        clients[0].statuses = [new (niimbotMock as any).PrintError('Print error 1')];
+        dataState.scanHistory = [historyItem('ZG7', '015000007', 1), historyItem('ZG8', '015000008', 1)] as any;
+        showScannedPhone('ZG7');
+        for (let i = 0; i < 3; i++) await settle();
+        expect(labelPrinterState.note).toContain('ព្រីនមិនចេញ 015000007');
+        expect(tasks[0].calls[tasks[0].calls.length - 1]).toBe('end');
+        clients[0].statuses = [new Error('timeout')];
+        showScannedPhone('ZG8');
+        for (let i = 0; i < 3; i++) await settle();
+        expect(tasks[1].calls).toEqual(['init', 'page:1', 'wait', 'status', 'end']);
+        expect(labelPrinterState.note).toContain('ព្រីនរួច 015000008');
+    });
+});
+

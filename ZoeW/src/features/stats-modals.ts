@@ -5,7 +5,9 @@ import { modalIsOpen } from '../core/modals';
 import { DB_LISTENER_KEY_MONTHLY_REVENUE, STATS_COLLECTED_VIEW_KEYS, STATS_DAILY_VIEW_KEYS } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { sanitizeInput } from '../domain/barcode';
-import { DAILY_COLLECTED_DAY_PATTERN, DAILY_COLLECTED_KEEP_DAYS, collectedTotalsOfDay } from '../domain/collected';
+import { COLLECTED_CLOSER_UNKNOWN, COLLECTED_CLOSER_ZTO, DAILY_COLLECTED_DAY_PATTERN, DAILY_COLLECTED_KEEP_DAYS, collectedClosersOfDay, collectedTotalsOfDay } from '../domain/collected';
+import { deviceCloserKey } from './device-info';
+import { refreshShopDeviceDirectory, shopDeviceNameOf } from './shop-device';
 import { addRevenueToDailyAndMonthlyRecord, correctDailyLedgerToActual, correctRevenueLedgerToActual } from '../domain/ledger';
 import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } from './export';
 import { statsCount, statsMoney } from './monthly-report';
@@ -144,8 +146,20 @@ watchDailyArchive(() => {
     if (modalIsOpen('dailyStatsModal')) renderDailyStatsView();
 });
 
-export function openCollectedStatsModal() {
+function collectedCloserLabel(closer) {
+    if (closer === COLLECTED_CLOSER_ZTO) return { name: 'បិទតាម ZTO ស្វ័យប្រវត្តិ', detail: 'ZTO បិទបញ្ជីរួច', known: false };
+    if (closer === COLLECTED_CLOSER_UNKNOWN) return { name: 'មិនដឹងទូរស័ព្ទ', detail: 'គ្មានព័ត៌មានទូរស័ព្ទ', known: false };
+    const tail = '••' + closer.slice(-4);
+    if (closer === deviceCloserKey()) {
+        const model = uiState.deviceInfo && uiState.deviceInfo.model;
+        return { name: model || 'ទូរស័ព្ទនេះ', detail: 'ទូរស័ព្ទនេះ · ' + tail, known: true };
+    }
+    const named = shopDeviceNameOf(closer);
+    if (named && named.model) return { name: named.model, detail: (named.platform ? named.platform + ' · ' : '') + tail, known: true };
+    return { name: 'ទូរស័ព្ទ ' + tail, detail: named && named.platform ? named.platform : 'ទូរស័ព្ទផ្សេង', known: true };
+}
 
+function renderCollectedStatsView() {
     const days = Object.keys(dataState.dailyCollectedData || {})
         .filter((day) => DAILY_COLLECTED_DAY_PATTERN.test(day))
         .sort().reverse()
@@ -154,12 +168,23 @@ export function openCollectedStatsModal() {
     if (!days.length) {
         uiState.collectedStatsView = { empty: emptyViewMessage(STATS_COLLECTED_VIEW_KEYS, 'មិនទាន់មានកញ្ចប់ណាបិទ «យក» ក្នុង ៧ ថ្ងៃចុងក្រោយទេ'), cards: [] };
     } else {
+        const rows = [...(dataState.scanHistory || []), ...(dataState.deletedItems || [])];
         uiState.collectedStatsView = {
             empty: null,
-            cards: days.map((day) => buildCollectedCardItem(day, collectedTotalsOfDay(dataState.dailyCollectedData[day])))
+            cards: days.map((day) => {
+                const record = dataState.dailyCollectedData[day];
+                const closers = collectedClosersOfDay(day, record, rows).map((tally) => ({ ...tally, ...collectedCloserLabel(tally.closer) }));
+                return buildCollectedCardItem(day, collectedTotalsOfDay(record), closers);
+            })
         };
     }
     uiState.touch();
+}
 
+export function openCollectedStatsModal() {
+    renderCollectedStatsView();
     openModalHelper('collectedStatsModal');
+    void refreshShopDeviceDirectory().then((fresh) => {
+        if (fresh && modalIsOpen('collectedStatsModal')) renderCollectedStatsView();
+    });
 }

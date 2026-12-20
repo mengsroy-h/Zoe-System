@@ -8,7 +8,8 @@ import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { RESTORE_IN_PROGRESS_CLOSE_TEXT, TRASH_FINAL_CONFIRM_NOTE, ZTO_SIGNED_REOPEN_TEXT, normalizeStoredPhone } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
-import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
+import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
+import { deviceCloserKey } from './device-info';
 import { getManualZtoTrashMode } from './lookup-config';
 import { CLEANUP_STAGE_SLOT, cleanupAdmissionMatches, prepareCleanupTrashGeneration, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, markCleanupJournalLive, noteCleanupJournalEntry, patchCleanupJournalEntry, readCleanupJournal, restoreClaimedItemToScanHistory } from '../domain/cleanup';
 import { healPickupKeysLeftRow, holdCollectedSettle, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
@@ -217,6 +218,7 @@ export async function toggleCloseStatus(id?) {
     const actionText = item.isClosed ? "បើក" : "បិទ";
     const desiredClosed = !item.isClosed;
     if (!confirm(`តើអ្នកប្រាកដជាចង់${actionText}បញ្ជីនេះមែនទេ?`)) return;
+    const closer = deviceCloserKey();
     if (!firebaseState.db || !firebaseState.fb || !/^[a-zA-Z0-9_-]+$/.test(id)) {
         showToast('⚠️ មិនទាន់ភ្ជាប់ Firebase ឬ ID មិនត្រឹមត្រូវ — ស្ថានភាពបញ្ជីមិនត្រូវបានផ្លាស់ប្តូរ។');
         return false;
@@ -225,7 +227,7 @@ export async function toggleCloseStatus(id?) {
     const freshItem = dataState.scanHistory.find(i => i.id === id);
     const closeKeys = freshItem ? collectPickupMarks(freshItem).map((mark) => mark.key) : [];
     const previousState = freshItem
-        ? { isClosed: freshItem.isClosed, closedAt: freshItem.closedAt, callMark: freshItem.callMark, callMarkTime: freshItem.callMarkTime, barcodeStates: freshItem.barcodes ? freshItem.barcodes.map(b => b.isClosed) : null, barcodeCloseStamps: freshItem.barcodes ? freshItem.barcodes.map(b => b.closedAt) : null }
+        ? { isClosed: freshItem.isClosed, closedAt: freshItem.closedAt, callMark: freshItem.callMark, callMarkTime: freshItem.callMarkTime, barcodeStates: freshItem.barcodes ? freshItem.barcodes.map(b => b.isClosed) : null, barcodeCloseStamps: freshItem.barcodes ? freshItem.barcodes.map(b => b.closedAt) : null, barcodeClosers: freshItem.barcodes ? freshItem.barcodes.map(b => b.closedBy) : null }
         : null;
     let pickupPhoneKey = null;
     let pickupScanDate = null;
@@ -257,7 +259,7 @@ export async function toggleCloseStatus(id?) {
             if (!change.itemUnchanged) target.closedAt = pickupJournal.closeTime();
             delete target.callMark;
             delete target.callMarkTime;
-            if (change.changing) change.changing.forEach(b => applyBarcodeCloseState(b, true, pickupJournal.closeTime()));
+            if (change.changing) change.changing.forEach(b => { const wasClosed = b.isClosed === true; applyBarcodeCloseState(b, true, pickupJournal.closeTime()); stampBarcodeCloser(b, wasClosed, closer); });
         } else {
             delete target.closedAt;
             if (change.changing) change.changing.forEach(b => applyBarcodeCloseState(b, false));
@@ -304,6 +306,9 @@ export async function toggleCloseStatus(id?) {
                         const stamp = previousState.barcodeCloseStamps ? previousState.barcodeCloseStamps[i] : undefined;
                         if (stamp !== undefined) b.closedAt = stamp;
                         else delete b.closedAt;
+                        const by = previousState.barcodeClosers ? previousState.barcodeClosers[i] : undefined;
+                        if (by !== undefined) b.closedBy = by;
+                        else delete b.closedBy;
                     });
                 }
                 refreshCurrentHistoryView();
@@ -354,6 +359,16 @@ export async function toggleCloseStatus(id?) {
             signedRefused = false;
             basisHeld = false;
             if (rowOperationActive(currentItem)) { basisHeld = true; return; }
+            const closedSlots = (value) => {
+                const seen = new Map<string, number>();
+                return barcodeEntriesOf(value).map(({ barcode }) => {
+                    const code = String(barcode && barcode.code);
+                    const nth = (seen.get(code) || 0) + 1;
+                    seen.set(code, nth);
+                    return { barcode, slot: code + '#' + nth };
+                });
+            };
+            const serverClosedBarcodes = new Set(closedSlots(currentItem?.barcodes).filter(({ barcode }) => barcode?.isClosed === true).map(({ slot }) => slot));
             const planned = pickupJournal.applyClose(currentItem);
             if (planned) {
                 restoreHeld = !!planned.restoreHeld;
@@ -362,6 +377,7 @@ export async function toggleCloseStatus(id?) {
                 serverPickupMarks = planned.marks;
                 pickupScanDate = currentItem.scanDate;
                 serverApplied = true;
+                closedSlots(planned.item?.barcodes).forEach(({ barcode, slot }) => stampBarcodeCloser(barcode, serverClosedBarcodes.has(slot), closer));
                 return planned.item;
             }
             ({ item: currentItem, restoreHeld } = preparePickupClose(currentItem, pickupContext.date));

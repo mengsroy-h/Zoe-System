@@ -6,6 +6,7 @@ import { getZoneDateKey } from '../core/timezone';
 import { elapsedSince } from '../core/elapsed';
 import { liveShopScope } from '../core/shop-scope';
 import { scanConfirmedBarcodes, scanPendingSlot } from './scan-protocol';
+import { barcodeEntriesOf } from './barcode';
 import { applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, countPickedUpCustomers, markPickupBarcodes, pickupAddClockNow, pickupBarcodeKey, pickupCopyMarks, pickupKeyAddedSince, pickupTruthMarks, readPickupTruthViews } from './pickup';
 import { getCurrentFilterLabel, getPickupResetTargetDates, pickupStatsAreMeasurable, pickupStatsScope } from '../features/export';
 import { statsMoney } from '../features/monthly-report';
@@ -281,6 +282,49 @@ export function collectedTotalsOfDay(record) {
     cod = Math.round(cod * 100) / 100;
     dod = Math.round(dod * 100) / 100;
     return { cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100, count: keys.length };
+}
+
+export const COLLECTED_CLOSER_ZTO = 'zto';
+export const COLLECTED_CLOSER_UNKNOWN = '';
+
+export type CollectedCloserTally = { closer: string; count: number; cod: number; dod: number; total: number };
+
+function collectedCloserOf(barcodes) {
+    const tagged = barcodes.find((barcode) => typeof barcode.closedBy === 'string' && /^[0-9a-f]{8}$/.test(barcode.closedBy));
+    if (tagged) return tagged.closedBy;
+    return barcodes.some((barcode) => Number(barcode.ztoSignedAt) > 0) ? COLLECTED_CLOSER_ZTO : COLLECTED_CLOSER_UNKNOWN;
+}
+
+export function collectedClosersOfDay(day, record, rows): CollectedCloserTally[] {
+    const set = collectedSetFromRecord(record);
+    const keys = Object.keys(set);
+    if (!keys.length) return [];
+    const wanted = new Set(keys);
+    const found = new Map<string, any[]>();
+    (Array.isArray(rows) ? rows : []).forEach((row) => {
+        barcodeEntriesOf(row && row.barcodes).forEach(({ barcode }) => {
+            if (!barcode || barcode.isClosed !== true || collectedDayOfStamp(barcode.closedAt) !== day) return;
+            const key = pickupBarcodeKey(barcode.code);
+            if (!key || !wanted.has(key)) return;
+            if (!found.has(key)) found.set(key, []);
+            found.get(key).push(barcode);
+        });
+    });
+    const tallies = new Map<string, CollectedCloserTally>();
+    keys.forEach((key) => {
+        const closer = collectedCloserOf(found.get(key) || []);
+        let tally = tallies.get(closer);
+        if (!tally) tallies.set(closer, tally = { closer: closer, count: 0, cod: 0, dod: 0, total: 0 });
+        tally.count += 1;
+        tally.cod += set[key].c;
+        tally.dod += set[key].d;
+    });
+    const rank = (closer) => closer === COLLECTED_CLOSER_UNKNOWN ? 2 : closer === COLLECTED_CLOSER_ZTO ? 1 : 0;
+    return [...tallies.values()].map((tally) => {
+        const cod = Math.round(tally.cod * 100) / 100;
+        const dod = Math.round(tally.dod * 100) / 100;
+        return { closer: tally.closer, count: tally.count, cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100 };
+    }).sort((a, b) => rank(a.closer) - rank(b.closer) || b.count - a.count || (a.closer < b.closer ? -1 : a.closer > b.closer ? 1 : 0));
 }
 
 export function collectedRetentionCutoffKey(now) {

@@ -101,7 +101,8 @@ const WANT = ['collectedSetFromRecord', 'collectedMarkValueOf', 'collectedDayOfS
     'runAutomaticCollectedCleanup', 'openCollectedStatsModal', 'buildCollectedCardItem',
     'statsMoney', 'statsPositive', 'ledgerNumber', 'pickupBarcodeKey', 'barcodeRegistryKey', 'getZoneDateKey',
     'appZoneParts', 'appZoneWallClockToMillis', 'sanitizeInput', 'emptyViewMessage',
-    'dbListenerViewIsStale', 'anyDbListenerViewIsStale'];
+    'dbListenerViewIsStale', 'anyDbListenerViewIsStale',
+    'renderCollectedStatsView', 'collectedCloserLabel', 'collectedClosersOfDay', 'collectedCloserOf', 'deviceCloserKey', 'barcodeEntriesOf'];
 const missing = WANT.filter((n) => !sliceFn(SRC, n));
 const bodies = WANT.map((n) => sliceFn(SRC, n) || ('function ' + n + '() { return undefined; }')).concat(
     ['reconcileCollectedPriceState'].map(n => sliceFn(SRC, n) || '')).join('\n');
@@ -163,7 +164,10 @@ function makeSandbox(state) {
         },
         document: { getElementById: () => null },
         queueMicrotask,
-        openModalHelper: () => { calls.toast.push('__modal'); }
+        openModalHelper: () => { calls.toast.push('__modal'); },
+        deletedItems: opts.deletedItems || [], deviceInfo: { model: '' }, closerKey: '',
+        COLLECTED_CLOSER_ZTO: readConst('COLLECTED_CLOSER_ZTO', 'zto'), COLLECTED_CLOSER_UNKNOWN: readConst('COLLECTED_CLOSER_UNKNOWN', ''),
+        modalIsOpen: () => false, shopDeviceNameOf: () => null, refreshShopDeviceDirectory: () => Promise.resolve(false)
     };
     box.globalThis = box;
     box.window = box;
@@ -448,7 +452,7 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
         scanHistory: Object.values(clone(server[HISTORY] || {})), deletedItems: Object.values(clone(server[TRASH] || {})),
         ztoStatusLoaded: true, ztoPickupStatus: new Map(), ztoReturnedEvidence: new Map(),
         ztoState: { ztoTrashMode: { state: 'off', palmAt: 0, cookieAt: 0, failedAt: 0 }, ztoTrashModeWrote: { palmAt: 0, cookieAt: 0 } },
-        pendingRestoreId: null, activeRestoreClaims: new Map(), scanRemoveInFlight: null,
+        pendingRestoreId: null, activeRestoreClaims: new Map(), scanRemoveInFlight: null, closerKey: '',
         dbListenerPendingPaths: new Set(), dbListenerFailedPaths: new Set(), dbListenerReportedFailures: new Set(),
         DB_LISTENER_KEY_DELETED: 'deleted', DB_LISTENER_KEY_DAILY_COLLECTED: 'dailyCollected',
         cleanupInFlight: new Set(), liveTrashClaims: new Set(), trashClaimPage: Math.random().toString(36).slice(2), cleanupOperationOwners: new Map(), cleanupJournalLive: new Map(), restoreInFlight: new Set(),

@@ -116,7 +116,7 @@
 - ពីមុន ៖ ប្រអប់ទាបជាងបន្ទាត់ keyboard ➜ Chromium រុញទំព័រ និង navbar ឡើង ➜ App ទាញចុះវិញ (APK) ឬទំព័រនៅរុញរហូត keyboard បិទ (PWA)។ ឥឡូវ ៖ ផ្ទៃទំព័ររំកិលឡើងរលូនជាមួយ keyboard ត្រឹមតែឲ្យប្រអប់នៅលើ keyboard · navbar នៅនឹង · ចេញពីប្រអប់ ឬបិទ keyboard ➜ ចុះវិញ។
 - ដែនកំណត់ ៖ ការលើកដែលនឹងដាក់ប្រអប់ក្រោម navbar ឬជិតទីតាំង snap របស់ `.page-main` ➜ ទុកឲ្យ Chromium ដូចមុន (ច្បាប់ដដែលនឹង iOS) · Android ក្រៅទំព័រស្កេន មិនប្រែ។
 - ល្បឿន ៖ គ្មាន request · គ្មានការអាន/សរសេរ Server ថ្មី · ការលើកមួយ = `scrollTop` មួយ + glide transform (compositor)។
-- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/android-page-field-raise.test.ts` (ថ្មី ១០ ៖ ៦ ធ្លាក់លើកូដមុន) · `ios-page-field-raise.test.ts` ៖ ករណី «Android មិនប៉ះ» ផ្លាស់ទៅឯកសារថ្មី (វីដេអូម្ចាស់បដិសេធសម្មតិកម្ម)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/android-page-field-raise.test.ts` (ថ្មី ១០ ៖ ៦ ធ្លាក់លើកូដមុន) · `ios-page-field-raise.test.ts` ៖ ករណី «Android មិនប៉ះ» ផ្លាស់ទៅឯកសារថ្មី (វីដេអូម្ចាស់បដិសេធសម្មតិកម្ម) · `modal-keyboard-device-test` (ដ) ៖ Chrome Android 411×830 ពីទិសផ្ទុយ «App មិនប៉ះ» ➜ ⛔ ចាប់ · #appPages ឡើង · blur ➜ ចុះវិញ (CI ជុំ ១ ៖ Chromium ពិតលើកូដថ្មី ចាប់ · ឡើង ២១ · navbar ០ ➜ ករណីចាស់ធ្លាក់)។
 - **សកម្មភាពដោយដៃ** ៖ ដំឡើង APK 2.50.290 · ផ្ទៀងលើ APK និង PWA Android ពិត (📌) · គ្មាន rules · គ្មាន SQL។
 
 ### ZoeW [2.50.289] — 2026-12-20 · 🖨️ ព្រីនស្លាក Niimbot ៖ ស្គាល់ទំហំក្រដាស · ⚡ ផ្ញើច្រើនជួរក្នុងមួយការសរសេរ · ស្លាករង់ចាំព្រីនក្នុងការងារតែមួយ · Bluetooth លឿនពេលព្រីន · រង់ចាំក្រដាសរុញរួច (A762 · A763 · A764 · A765 · A766)
@@ -1019,7 +1019,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 
 ### 2026-12-20 · របាយការណ៍ម្ចាស់គម្រោង ៖ «ពេល បើក keyboard រុញ ទាញ ទំព័រកើតឡើងទៀតហើយ apk និង PWA» (វីដេអូ ៣)
 
-- **A767 · Android ៖ ប្រអប់ទំព័រដែល keyboard នឹងបាំង ➜ ទំព័រ និង navbar រុញឡើង ហើយទាញចុះ (Medium · ការប្រើប្រាស់)**៖ រូបដកពីវីដេអូ (៤–១៥ រូប/វិនាទី · មើលបានតែរូបដក) ៖ (១) «🔎 មើលលេខ» ៖ ប្រអប់វាយ Barcode ចប់ ~៦២% នៃអេក្រង់ (ក្រោមរបារម៉ាស៊ីនព្រីន ⚡ ដែល 2.50.289 បន្ថែមជួរ) · keyboard ខ្មែរ ~៤០% ➜ `pageFieldStaysAboveKeyboard()` false ➜ App ទុកឲ្យ Chromium ➜ ទំព័រ និង navbar ឡើង ~៤០០ px ~០.៤ វិនាទី ➜ ទាញចុះវិញ ហើយប្រអប់នៅក្រោម keyboard (inferred ៖ `settleDocumentScroll()` លើ visualViewport `resize` ហៅ `scrollTo(0, 0)` លើ Android ជានិច្ច) (២) កាមេរ៉ាបើក ៖ ប្រអប់ស្វែងរកតារាង (កញ្ចប់ · Locker) ➜ `entrySearchMovesField()` false (មិនបង្រួមផ្ទាំងដើម្បីរក្សាកាមេរ៉ា) ➜ ទុកឲ្យ Chromium ➜ APK ៖ រុញ ហើយទាញ · PWA ៖ ទំព័រនៅរុញ ហើយរបា Tab អណ្តែតលើ keyboard រហូតបិទ។ សម្មតិកម្មចាស់ក្នុង `ios-page-field-raise.test.ts` («Android ៖ WebView បង្រួម ➜ Chromium រំកិល `#appPages` ➜ navbar នៅ») មិនត្រូវនឹងវីដេអូ។ ការកែ ៖ ផ្លូវលើក `#appPages` របស់ iOS (A146) ដើរលើ Android ផង ជាមួយបន្ទាត់ keyboard ពិតក្រោយ WebView APK បង្រួម និងការចុះវិញពេល keyboard បាត់ដោយគ្មាន blur។ វាស់ fail-first ៖ `android-page-field-raise.test.ts` ៦/១០ ធ្លាក់លើកូដមុន (ករណីទិសផ្ទុយ ៤ ឆ្លង) · vitest ពេញ ៖ ករណីបរាជ័យតែ pg · Chromium · បណ្តាញ (ម៉ាស៊ីន session គ្មាន)។ មិនទាន់វាស់ ៖ Chromium ពិតជាមួយ keyboard ពិត · WebView `scroll_focused_node_into_view` ពេល WebView បង្រួមកណ្តាល glide (រយៈ glide ២៨០ ms ≈ IME ២៨៥ ms)។
+- **A767 · Android ៖ ប្រអប់ទំព័រដែល keyboard នឹងបាំង ➜ ទំព័រ និង navbar រុញឡើង ហើយទាញចុះ (Medium · ការប្រើប្រាស់)**៖ រូបដកពីវីដេអូ (៤–១៥ រូប/វិនាទី · មើលបានតែរូបដក) ៖ (១) «🔎 មើលលេខ» ៖ ប្រអប់វាយ Barcode ចប់ ~៦២% នៃអេក្រង់ (ក្រោមរបារម៉ាស៊ីនព្រីន ⚡ ដែល 2.50.289 បន្ថែមជួរ) · keyboard ខ្មែរ ~៤០% ➜ `pageFieldStaysAboveKeyboard()` false ➜ App ទុកឲ្យ Chromium ➜ ទំព័រ និង navbar ឡើង ~៤០០ px ~០.៤ វិនាទី ➜ ទាញចុះវិញ ហើយប្រអប់នៅក្រោម keyboard (inferred ៖ `settleDocumentScroll()` លើ visualViewport `resize` ហៅ `scrollTo(0, 0)` លើ Android ជានិច្ច) (២) កាមេរ៉ាបើក ៖ ប្រអប់ស្វែងរកតារាង (កញ្ចប់ · Locker) ➜ `entrySearchMovesField()` false (មិនបង្រួមផ្ទាំងដើម្បីរក្សាកាមេរ៉ា) ➜ ទុកឲ្យ Chromium ➜ APK ៖ រុញ ហើយទាញ · PWA ៖ ទំព័រនៅរុញ ហើយរបា Tab អណ្តែតលើ keyboard រហូតបិទ។ សម្មតិកម្មចាស់ក្នុង `ios-page-field-raise.test.ts` («Android ៖ WebView បង្រួម ➜ Chromium រំកិល `#appPages` ➜ navbar នៅ») មិនត្រូវនឹងវីដេអូ។ ការកែ ៖ ផ្លូវលើក `#appPages` របស់ iOS (A146) ដើរលើ Android ផង ជាមួយបន្ទាត់ keyboard ពិតក្រោយ WebView APK បង្រួម និងការចុះវិញពេល keyboard បាត់ដោយគ្មាន blur។ វាស់ fail-first ៖ `android-page-field-raise.test.ts` ៦/១០ ធ្លាក់លើកូដមុន (ករណីទិសផ្ទុយ ៤ ឆ្លង) · vitest ពេញ ៖ ករណីបរាជ័យតែ pg · Chromium · បណ្តាញ (ម៉ាស៊ីន session គ្មាន)។ CI ជុំ ១ ៖ `modal-keyboard-device-test` (ដ) ក្នុង Chromium ពិត ៖ Chrome Android 411×830 · keyboard 460 ➜ ចាប់ · `#appPages` ឡើង ២១ · navbar នៅ ០ · document ០ (ករណីទិសផ្ទុយចាស់ធ្លាក់ ➜ ប្តូរជា ⛔)។ មិនទាន់វាស់ ៖ keyboard ពិតលើទូរស័ព្ទ · WebView `scroll_focused_node_into_view` ពេល WebView បង្រួមកណ្តាល glide (រយៈ glide ២៨០ ms ≈ IME ២៨៥ ms)។
 
 ### 2026-12-20 · សំណើម្ចាស់គម្រោង ៖ «តេស្ត flow sign កញ្ចប់ គ្រប់ករណី … 3 4 device ហាងតែមួយ ឬផ្សេង» · «កែទាំងបី»
 
@@ -1907,7 +1907,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `lookup-freshness-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `lookup-prefetch-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `loop-termination-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
-| `modal-keyboard-device-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `modal-keyboard-device-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `modal-keyboard-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `module-runtime-scope-test` | — | ផ្នែក ៩ |
 | `money-checker-truthfulness-test` | ផ្នែក ២ | ផ្នែក ៩ |

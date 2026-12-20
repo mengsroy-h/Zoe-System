@@ -958,6 +958,12 @@ function notePageKeyboardResize(): void {
     pageRaiseTimer = setTimeout(settlePageRaise, IOS_KEYBOARD_SETTLE_MS);
 }
 
+function notePageFieldInput(e: Event): void {
+    if (e.target !== document.activeElement || !pageTapField(e.target as Element | null) || (!usesIOSPanelHandoff() && !isAndroidDevice())) return;
+    clearPageRaiseTimer();
+    settlePageRaise();
+}
+
 function notePageFieldFocus(e: FocusEvent): void {
     if (pageTapField(e.target as Element | null)) pageFocusAt = performance.now();
 }
@@ -1253,6 +1259,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(document, 'focusout', noteIOSFieldBlur, { capture: true });
     scope.listen(document, 'focusout', notePageFieldBlur, { capture: true });
     scope.listen(document, 'focusin', notePageFieldFocus, { capture: true });
+    scope.listen(document, 'input', notePageFieldInput, { capture: true });
     scope.listen(document, 'mousedown', swallowHeldPartClick, { capture: true });
     scope.listen(document, 'click', swallowHeldPartClick, { capture: true });
     scope.listen(document, 'mousedown', swallowCaughtClick, { capture: true });

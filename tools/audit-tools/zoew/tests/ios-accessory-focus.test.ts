@@ -266,6 +266,30 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
         main.style.transform = '';
     });
 
+    it('⛔ វីដេអូ IMG_959 ៖ «ពេល keyboard បាំង typing អក្សរទៅលោតទំព័រ» ➜ ∧ ត្រឡប់ទៅ Barcode ដែល keyboard បាំង (របៀប «🔎 មើលលេខ» កាតព្រីនស្លាក) ➜ លើក · វាយអក្សរពេលនៅបាំង ➜ លើកបន្ថែម (iOS មិនបាច់រំកិល document)', () => {
+        el('hwScannerInput').getBoundingClientRect = () => rect(430 - st, 30);
+        el('hwScannerInput').focus({ preventScroll: true });
+        keyboard(403);
+        const line = 844 - 403;
+        expect(accessoryTo(el('entryListSearchInput'))).toEqual({ id: 'entryListSearchInput', preventScroll: true });
+        expect(accessoryTo(el('hwScannerInput'))).toEqual({ id: 'hwScannerInput', preventScroll: true });
+        expect(el('hwScannerInput').getBoundingClientRect().bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX).toBe(line);
+        expect(st).toBe(430 + 30 + modalKeyboard.MODAL_KEYBOARD_GAP_PX - line);
+        vv.height = 844 - 440;
+        el('hwScannerInput').dispatchEvent(new Event('input', { bubbles: true }));
+        expect(el('hwScannerInput').getBoundingClientRect().bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX).toBe(844 - 440);
+        const before = st;
+        el('hwScannerInput').dispatchEvent(new Event('input', { bubbles: true }));
+        expect(st).toBe(before);
+    });
+
+    it('ទិសផ្ទុយ ៖ វាយ (ឬម៉ាស៊ីនស្កេនវាយ) គ្មាន keyboard លើអេក្រង់ ➜ #appPages មិនរំកិល', () => {
+        el('hwScannerInput').getBoundingClientRect = () => rect(700 - st, 30);
+        el('hwScannerInput').focus({ preventScroll: true });
+        el('hwScannerInput').dispatchEvent(new Event('input', { bubbles: true }));
+        expect(st).toBe(0);
+    });
+
     it('ទិសផ្ទុយ ៖ ផ្ទាំងបើក · ប្រអប់មិនមែនទំព័រ ➜ មិនលើក #appPages', () => {
         el('hwScannerInput').focus({ preventScroll: true });
         keyboard(403);

@@ -345,12 +345,86 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             expect(st).toBe(0);
         });
 
-        it('⛔ ការចុច (relatedTarget ទទេ) ➜ ប្រើធាតុដែលម្រាមដៃទើបលែង ➜ មិនចុះ', () => {
+        it('⛔ ការចុច (relatedTarget ទទេ) ➜ ប្រើធាតុដែលម្រាមដៃទើបលែង ➜ មិនចុះ', async () => {
             const raised = raiseSearch();
             touch('touchstart', select, 1);
             touch('touchend', select, 0);
             el('entryListSearchInput').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+            select.focus();
+            await new Promise((r) => setTimeout(r, 5));
+            expect(document.activeElement).toBe(select);
             expect(st).toBe(raised);
+        });
+
+        it('⛔ select ទទួល focus យឺត (ក្រោយ keyboard បិទ) ➜ មិនចុះ · select មិនបានទទួល focus សោះ ➜ ចុះក្រោយ NATIVE_TAP_FOCUS_MS (មិនទុកទំព័រលើកចោល)', () => {
+            vi.useFakeTimers();
+            try {
+                const raised = raiseSearch();
+                el('entryListSearchInput').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: select }));
+                vi.advanceTimersByTime(modalKeyboard.NATIVE_TAP_FOCUS_MS - 100);
+                select.focus();
+                vi.advanceTimersByTime(200);
+                expect(st).toBe(raised);
+                select.blur();
+                expect(st).toBe(0);
+                const again = raiseSearch();
+                el('entryListSearchInput').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: select }));
+                vi.advanceTimersByTime(modalKeyboard.NATIVE_TAP_FOCUS_MS - 100);
+                expect(st).toBe(again);
+                vi.advanceTimersByTime(200);
+                expect(st).toBe(0);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('⛔ គ្រប់ផ្លូវបើក ៖ Barcode (លើក) ➜ select ផ្ទាល់ · ស្វែងរក ➜ ∨ (accessory) ទៅ select ➜ ទំព័រមិនចុះ', () => {
+            el('hwScannerInput').getBoundingClientRect = () => rect(430 - st, 30);
+            el('hwScannerInput').focus({ preventScroll: true });
+            keyboard(403);
+            accessoryTo(el('entryListSearchInput'));
+            accessoryTo(el('hwScannerInput'));
+            const raised = 430 + 30 + modalKeyboard.PAGE_KEYBOARD_GAP_PX - (844 - 403);
+            expect(st).toBe(raised);
+            select.focus();
+            expect(st).toBe(raised);
+            select.blur();
+            expect(st).toBe(0);
+            const fromSearch = raiseSearch();
+            expect(accessoryTo(select)).toEqual({ id: 'lockerFilterPick', preventScroll: true });
+            expect(st).toBe(fromSearch);
+        });
+
+        it('⛔ select focus ➜ iOS រំកិល document (បង្ហាញ select · keyboard បិទ) ➜ App មិនទាញ document ត្រឡប់ (ម៉ឺនុយ iOS ចងទីតាំងរួច)', () => {
+            let sy = 0;
+            const calls: number[] = [];
+            Object.defineProperty(window, 'scrollY', { configurable: true, get: () => sy });
+            vi.spyOn(window, 'scrollTo').mockImplementation(((x: number, y: number) => { calls.push(y); sy = y; }) as any);
+            try {
+                raiseSearch();
+                select.focus();
+                keyboard(0);
+                sy = 120;
+                window.dispatchEvent(new Event('scroll'));
+                expect(calls).toEqual([]);
+            } finally {
+                Object.defineProperty(window, 'scrollY', { configurable: true, value: 0, writable: true });
+            }
+        });
+
+        it('⛔ ចុច select ពេល #appPages កំពុងរអិល (ឧ. ទើបចុចស្វែងរក) ➜ បញ្ចប់ការរអិលភ្លាម មុន iOS ចងទីតាំងម៉ឺនុយ · ចុចកន្លែងផ្សេង ➜ មិនប៉ះការរអិល', () => {
+            const side = el<HTMLElement>('entrySideSection');
+            const main = el<HTMLElement>('entryMainSection');
+            const cancelled: string[] = [];
+            for (const s of [side, main]) {
+                (s as any).animate = () => ({ finished: new Promise(() => {}), playState: 'running', pause() {}, play() {}, cancel() { cancelled.push(s.id); } });
+            }
+            raiseSearch();
+            touch('touchstart', el('entryListSearchInput'), 1);
+            touch('touchend', el('entryListSearchInput'), 0);
+            expect(cancelled).toEqual([]);
+            touch('touchstart', select, 1);
+            expect(cancelled.sort()).toEqual(['entryMainSection', 'entrySideSection']);
         });
 
         it('ទិសផ្ទុយ ៖ ស្វែងរក ➜ ប្រអប់វាយ (Barcode) · select ក្នុងផ្ទាំង (modal) · Android ➜ ចុះដូចមុន', () => {

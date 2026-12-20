@@ -46,7 +46,6 @@ import { LocationWarningModal } from './modals/LocationWarningModal';
 import { BatchScanModal } from './modals/BatchScanModal';
 import { ScanQueueModal } from './modals/ScanQueueModal';
 import { NextStepModal } from './modals/NextStepModal';
-import { KeyboardTraceBar } from './KeyboardTraceBar';
 import { ToastContainer } from './ToastContainer';
 import { PdfExportPrintArea } from './PdfExportPrintArea';
 
@@ -102,7 +101,6 @@ export function AppShell() {
             <ScanQueueModal />
             <NextStepModal />
             <ToastContainer />
-            <KeyboardTraceBar />
             <PdfExportPrintArea />
         </>
     );

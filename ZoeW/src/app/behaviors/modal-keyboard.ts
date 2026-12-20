@@ -12,7 +12,7 @@ import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll
 import { KEYBOARD_MIN_INSET_PX, noteKeyboardViewport } from './chrome-autohide';
 import { ENTRY_SEARCH_FIELDS, entrySearchMovesField } from './entry-search';
 import { catchIOSSearchSyntheticTap, tapEndedInPlace } from './ios-viewport';
-import { PANEL_GLIDE_HOLD_MAX_MS, PANEL_SEARCH_GLIDE, PANEL_SEARCH_GLIDE_MS, beginPanelGlideSnapPause, panelGlideFrom, type PanelGlide } from './panel-motion';
+import { PANEL_GLIDE_HOLD_MAX_MS, PANEL_SEARCH_GLIDE, PANEL_SEARCH_GLIDE_MS, beginPanelGlideSnapPause, panelGlideFrom, stopPanelGlide, type PanelGlide } from './panel-motion';
 import { activePanelSections, panelIsCollapsed, usesIOSPanelHandoff } from './panels';
 
 export const MODAL_FIELD_MARGIN_PX = 12;
@@ -969,21 +969,42 @@ function sameNode(a: EventTarget | null, b: Node): boolean {
     return a === b || (!!a && typeof (a as Node).isSameNode === 'function' && (a as Node).isSameNode(b));
 }
 
-function pickerTakingFocus(e: FocusEvent): HTMLElement | null {
-    const recentTap = performance.now() - lastTouchEndAt < NATIVE_TAP_FOCUS_MS ? lastTouchTarget : null;
-    const next = (e.relatedTarget || recentTap) as Element | null;
-    const picker = next && typeof next.closest === 'function' ? inputViewField(next.closest('select, input')) : null;
+function pagePickerOf(target: EventTarget | null): HTMLElement | null {
+    const node = target as Element | null;
+    const picker = node && typeof node.closest === 'function' ? inputViewField(node.closest('select, input')) : null;
     if (!picker || textEntryField(picker) || !usesIOSPanelHandoff() || uiState.isModalOpen) return null;
     const { side, main } = activePanelSections();
     return (side && side.contains(picker)) || (main && main.contains(picker)) ? picker : null;
+}
+
+function pickerTakingFocus(e: FocusEvent): HTMLElement | null {
+    const recentTap = performance.now() - lastTouchEndAt < NATIVE_TAP_FOCUS_MS ? lastTouchTarget : null;
+    return pagePickerOf(e.relatedTarget) || pagePickerOf(recentTap);
+}
+
+function settlePageGlidesForPicker(e: TouchEvent): void {
+    if (!pagePickerOf(e.target)) return;
+    const { side, main } = activePanelSections();
+    if (side) stopPanelGlide(side);
+    if (main) stopPanelGlide(main);
 }
 
 function notePageFieldBlur(e: FocusEvent): void {
     if (caretHide && e.target === caretHide.field) showCaret(false);
     if (!pageRaise || !sameNode(e.target, pageRaise.field)) return;
     const picker = pickerTakingFocus(e);
-    if (picker) pageRaise.field = picker;
-    else lowerPageField();
+    if (!picker) {
+        lowerPageField();
+        return;
+    }
+    pageRaise.field = picker;
+    clearPageRaiseTimer();
+    pageRaiseTimer = setTimeout(lowerUnlessPickerFocused, NATIVE_TAP_FOCUS_MS);
+}
+
+function lowerUnlessPickerFocused(): void {
+    pageRaiseTimer = null;
+    if (pageRaise && !sameNode(document.activeElement, pageRaise.field)) lowerPageField();
 }
 
 function pageKeyboardLine(): number | null {
@@ -1045,7 +1066,7 @@ export function notePageViewportPan(): void {
 function restorePageFieldDocumentScroll(): void {
     const raise = pageRaise;
     const y = window.scrollY || 0;
-    if (!raise || !(y > 0) || touchesDown > 0 || uiState.isModalOpen || !usesIOSPanelHandoff() || !sameNode(document.activeElement, raise.field)) return;
+    if (!raise || !(y > 0) || touchesDown > 0 || uiState.isModalOpen || !usesIOSPanelHandoff() || !sameNode(document.activeElement, raise.field) || !textEntryField(raise.field)) return;
     const vv = window.visualViewport;
     const height = vv ? Math.round(vv.height) : 0;
     const box = pageFieldBox(raise.field);
@@ -1148,6 +1169,7 @@ function finishPagePartTap(e: TouchEvent): boolean {
 
 export function noteModalTouchStart(e: TouchEvent): void {
     noteTouchesDown(e);
+    settlePageGlidesForPicker(e);
     modalTap = null;
     pagePartTap = null;
     heldPartClick = null;

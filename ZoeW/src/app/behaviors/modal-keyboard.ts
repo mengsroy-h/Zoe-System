@@ -36,6 +36,7 @@ export const TAP_FOCUS_MOVE_MAX_PX = 45;
 export const IOS_KEYBOARD_SETTLE_MS = 400;
 export const IOS_KEYBOARD_FORECAST_MS = 1200;
 export const PAGE_RAISE_TOP_MARGIN_PX = 12;
+export const PAGE_KEYBOARD_GAP_PX = 24;
 export const PAGE_RAISE_SNAP_CLEAR_RATIO = 0.35;
 export const PAGE_RAISE_HOLD_MAX_MS = 300000;
 export const PAGE_PAN_GUARD_MS = 1500;
@@ -849,6 +850,10 @@ export function pageFieldStaysAboveKeyboard(el: HTMLElement): boolean {
 }
 
 function pageRaiseNeeded(el: HTMLElement, line: number): number {
+    return pageRaiseWithGap(el, line, PAGE_KEYBOARD_GAP_PX) || pageRaiseWithGap(el, line, MODAL_KEYBOARD_GAP_PX);
+}
+
+function pageRaiseWithGap(el: HTMLElement, line: number, gap: number): number {
     if (!pageKeyboardManaged() || window.innerWidth >= SEARCH_PULL_UP_MAX_WIDTH || uiState.isModalOpen) return 0;
     const pages = elementOf('appPages');
     const { side, main } = activePanelSections();
@@ -856,7 +861,7 @@ function pageRaiseNeeded(el: HTMLElement, line: number): number {
     const inSide = side.contains(el);
     if (!inSide && !main.contains(el)) return 0;
     const box = pageFieldBox(el);
-    const need = Math.ceil(box.bottom + MODAL_KEYBOARD_GAP_PX - line);
+    const need = Math.ceil(box.bottom + gap - line);
     if (!Number.isFinite(need) || need <= 0 || !(box.height > 0)) return 0;
     const top = pages.getBoundingClientRect().top;
     const pad = parseFloat(getComputedStyle(pages).paddingTop);

@@ -117,7 +117,7 @@ function remember(inset: number) {
     localStorage.setItem('zoew_keyboard_inset_v1', JSON.stringify({ [W + 'x' + screenH + '|text']: inset }));
 }
 
-const bottom = (el: HTMLElement) => el.getBoundingClientRect().bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX;
+const bottom = (el: HTMLElement) => el.getBoundingClientRect().bottom + modalKeyboard.PAGE_KEYBOARD_GAP_PX;
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -616,11 +616,22 @@ describe('ទិសផ្ទុយ', () => {
         expect(writes).toBe(0);
     });
 
-    it('ប្រអប់នៅពីលើ keyboard រួច ➜ ចាប់ (preventScroll) តែ #appPages មិនរំកិល', () => {
+    it('ប្រអប់នៅពីលើ keyboard រួច ទុកចន្លោះ PAGE_KEYBOARD_GAP_PX ➜ ចាប់ (preventScroll) តែ #appPages មិនរំកិល', () => {
         setChromeAndroid(true);
-        remember(190);
-        expect(bottom(search)).toBeLessThanOrEqual(H - 190);
+        remember(170);
+        expect(bottom(search)).toBeLessThanOrEqual(H - 170);
         expect(tap(search).defaultPrevented).toBe(true);
         expect(writes).toBe(0);
+    });
+
+    it('ប្រអប់នៅពីលើ keyboard តែជិតពេក (ចន្លោះ < PAGE_KEYBOARD_GAP_PX) ➜ លើកឲ្យមានចន្លោះស្រួលភ្នែក', () => {
+        setChromeAndroid(true);
+        const tight = H - Math.ceil(search.getBoundingClientRect().bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX + 4);
+        remember(tight);
+        const line = H - tight;
+        expect(search.getBoundingClientRect().bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX).toBeLessThanOrEqual(line);
+        expect(bottom(search)).toBeGreaterThan(line);
+        expect(tap(search).defaultPrevented).toBe(true);
+        expect(bottom(search)).toBe(line);
     });
 });

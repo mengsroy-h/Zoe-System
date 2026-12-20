@@ -170,7 +170,7 @@ afterEach(() => {
 });
 
 describe('⛔ iPhone standalone ៖ ប្រអប់វាយ Barcode ដែល keyboard នឹងបាំង ➜ លើក #appPages (navbar នៅនឹង · document ០)', () => {
-    it('⛔ keyboard ធ្លាប់វាស់ ៤២០ ➜ ប្រអប់ចប់ ៤៤៣ > បន្ទាត់ ៤៣២ ➜ ចាប់ · focus({ preventScroll }) · #appPages ឡើង ១៩ · document មិនប៉ះ', () => {
+    it('⛔ keyboard ធ្លាប់វាស់ ៤២០ ➜ ប្រអប់ចប់ ៤៤៣ > បន្ទាត់ ៤៣២ ➜ ចាប់ · focus({ preventScroll }) · #appPages ឡើង ៣៥ (ចន្លោះ PAGE_KEYBOARD_GAP_PX) · document មិនប៉ះ', () => {
         remember(420);
         const line = H - 420;
         expect(fieldBottom() + modalKeyboard.MODAL_KEYBOARD_GAP_PX).toBeGreaterThan(line);
@@ -179,7 +179,7 @@ describe('⛔ iPhone standalone ៖ ប្រអប់វាយ Barcode ដែ�
         expect(end.defaultPrevented).toBe(true);
         expect(document.activeElement).toBe(scanner);
         expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-        expect(pages.scrollTop).toBe(NAV_BOTTOM + FIELD_AT + FIELD_H + modalKeyboard.MODAL_KEYBOARD_GAP_PX - line);
+        expect(pages.scrollTop).toBe(NAV_BOTTOM + FIELD_AT + FIELD_H + modalKeyboard.PAGE_KEYBOARD_GAP_PX - line);
         expect(scanner.getBoundingClientRect().top).toBeGreaterThanOrEqual(NAV_BOTTOM);
         keyboard(420);
         vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);

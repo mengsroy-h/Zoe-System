@@ -173,4 +173,5 @@ export const ACTION_ALLOWLIST = [
     "disconnectLabelPrinter",
     "printLatestPhoneLabel",
     "toggleLabelAutoPrint",
+    "toggleLabelFastSend",
 ];

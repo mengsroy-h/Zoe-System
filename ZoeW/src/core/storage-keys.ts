@@ -6,6 +6,8 @@ export const THEME_PREF_KEY = 'zoew_theme_v1';
 
 export const LABEL_AUTO_PRINT_KEY = 'zoew_label_auto_print_v1';
 
+export const LABEL_FAST_SEND_KEY = 'zoew_label_fast_send_v1';
+
 export const KEYBOARD_INSET_KEY = 'zoew_keyboard_inset_v1';
 
 export const FIREBASE_SDK_RELOAD_KEY = 'zoe_firebase_sdk_reload_count';

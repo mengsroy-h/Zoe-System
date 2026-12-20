@@ -786,8 +786,8 @@ const bleRespond = new Function(`(${RESPOND_DEFAULT.toString()})();
 await scenario('៤ជ. ម៉ាស៊ីនព្រីនស្លាក Niimbot (APK ៖ BluetoothLe)', async () => {
     const s = await session({ respond: bleRespond });
     const { page } = s;
-    ok('(លក្ខខណ្ឌចាំបាច់) Kotlin មាន @PluginMethod initialize · requestDevice · connect · getServices · startNotifications · writeWithoutResponse · disconnect',
-        ['initialize', 'requestDevice', 'connect', 'getServices', 'startNotifications', 'writeWithoutResponse', 'disconnect'].every((m) => BLE_METHODS.includes(m)), BLE_METHODS);
+    ok('(លក្ខខណ្ឌចាំបាច់) Kotlin មាន @PluginMethod initialize · requestDevice · connect · getServices · getMtu · requestConnectionPriority · startNotifications · writeWithoutResponse · disconnect',
+        ['initialize', 'requestDevice', 'connect', 'getServices', 'getMtu', 'requestConnectionPriority', 'startNotifications', 'writeWithoutResponse', 'disconnect'].every((m) => BLE_METHODS.includes(m)), BLE_METHODS);
     await page.click('#pageTabEntry'); await page.waitForTimeout(150);
     await page.click('#modePhoneBtn'); await page.waitForTimeout(200);
     ok('របៀប «🔎 មើលលេខ» មានប៊ូតុង «ភ្ជាប់ម៉ាស៊ីន»', await page.isVisible('#labelPrinterConnectBtn'));

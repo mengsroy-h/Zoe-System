@@ -1,15 +1,21 @@
-import type { NiimbotAbstractClient } from '@mmote/niimbluelib';
+import type { CombinedRfidInfo, EncodedImage, NiimbotAbstractClient } from '@mmote/niimbluelib';
 import { createStore } from '../core/store';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
-import { LABEL_AUTO_PRINT_KEY } from '../core/storage-keys';
+import { LABEL_AUTO_PRINT_KEY, LABEL_FAST_SEND_KEY } from '../core/storage-keys';
 import { viewState } from '../core/view-state';
 import { createScratchCanvas } from '../platform/document-io';
-import { createNiimbotClient, labelPrinterSupport, type LabelPrinterSupport } from '../platform/niimbot-transport';
+import { createNiimbotClient, labelPrinterSupport, niimbotFastLink, type LabelPrinterSupport } from '../platform/niimbot-transport';
 import { phoneViewMoneyText, type PhoneViewEntry } from './phone-view';
 
 export const LABEL_WIDTH_MM = 48;
 export const LABEL_HEIGHT_MM = 30;
 export const LABEL_DEFAULT_DPI = 203;
+export const LABEL_PAPER_MARGIN_MM = 2;
+export const LABEL_PAPER_MIN_MM = 10;
+export const LABEL_PAPER_MAX_WIDTH_MM = 120;
+export const LABEL_PAPER_MAX_LENGTH_MM = 200;
+export const LABEL_STATUS_POLL_MS = 150;
+export const LABEL_BATCH_MAX = 10;
 
 export type LabelPrinterStatus = 'off' | 'connecting' | 'ready' | 'printing' | 'error';
 
@@ -18,15 +24,27 @@ export const labelPrinterState = createStore('labelPrinter', {
     model: '',
     deviceName: '',
     note: '',
-    autoPrint: safeStoreGet(appLocalStore, LABEL_AUTO_PRINT_KEY) !== '0'
+    paper: '',
+    fastAvailable: false,
+    autoPrint: safeStoreGet(appLocalStore, LABEL_AUTO_PRINT_KEY) !== '0',
+    fastSend: safeStoreGet(appLocalStore, LABEL_FAST_SEND_KEY) !== '0'
 });
+
+interface LabelJob {
+    text: PhoneLabelText;
+    autoKey: string;
+    session: number;
+    client: NiimbotAbstractClient;
+    prepared: { key: string; image: EncodedImage } | null;
+}
 
 const printerRuntime = {
     client: null as NiimbotAbstractClient | null,
-    queue: Promise.resolve() as Promise<void>,
-    pending: 0,
+    jobs: [] as LabelJob[],
+    running: false,
     session: 0,
-    printed: new Set<string>()
+    printed: new Set<string>(),
+    packFailed: null as NiimbotAbstractClient | null
 };
 
 const AUTO_PRINTED_MAX = 1000;
@@ -38,6 +56,14 @@ export interface PhoneLabelText {
     code: string;
     locker: string;
 }
+
+export interface LabelPaper {
+    widthMm: number;
+    heightMm: number;
+    detected: boolean;
+}
+
+export const LABEL_DEFAULT_PAPER: LabelPaper = Object.freeze({ widthMm: LABEL_WIDTH_MM + LABEL_PAPER_MARGIN_MM, heightMm: LABEL_HEIGHT_MM, detected: false });
 
 const LABEL_MIN_STRETCH = 0.72;
 
@@ -54,10 +80,35 @@ export function labelDots(mm: number, dpi: number): number {
     return Math.round((mm * dpi) / 25.4 / 8) * 8;
 }
 
-export function phoneLabelSize(dpi: number, printheadDots: number, printDirection: 'left' | 'top'): { width: number; height: number } {
+export function labelPaperOf(info: CombinedRfidInfo | null | undefined): LabelPaper {
+    const p = info && info.paperInfo;
+    if (!p || p.valid !== true) return LABEL_DEFAULT_PAPER;
+    const w = Number(p.paperWidth);
+    const h = Number(p.paperHeight);
+    const fits = (v: number, max: number) => Number.isFinite(v) && v >= LABEL_PAPER_MIN_MM && v <= max;
+    if (!fits(w, LABEL_PAPER_MAX_WIDTH_MM) || !fits(h, LABEL_PAPER_MAX_LENGTH_MM)) return LABEL_DEFAULT_PAPER;
+    return { widthMm: w, heightMm: h, detected: true };
+}
+
+function mmText(v: number): string {
+    return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
+export function labelPaperText(paper: LabelPaper): string {
+    const size = mmText(paper.widthMm) + '×' + mmText(paper.heightMm) + ' mm';
+    return paper.detected ? '📏 ក្រដាស ' + size + ' (ម៉ាស៊ីនអានពីក្រដាស)' : '📏 ក្រដាស ' + size + ' (រកទំហំក្រដាសមិនឃើញ ➜ ប្រើទំហំលំនាំដើម)';
+}
+
+export function phoneLabelSize(dpi: number, printheadDots: number, printDirection: 'left' | 'top', paper: LabelPaper = LABEL_DEFAULT_PAPER): { width: number; height: number } {
     const safeDpi = dpi > 0 ? dpi : LABEL_DEFAULT_DPI;
-    let width = labelDots(LABEL_WIDTH_MM, safeDpi);
-    let height = labelDots(LABEL_HEIGHT_MM, safeDpi);
+    const across = labelDots(Math.max(paper.widthMm - LABEL_PAPER_MARGIN_MM, LABEL_PAPER_MIN_MM - LABEL_PAPER_MARGIN_MM), safeDpi);
+    const along = labelDots(paper.heightMm, safeDpi);
+    let width = across;
+    let height = along;
+    if (paper.detected && printDirection === 'left') {
+        width = along;
+        height = across;
+    }
     const head = printheadDots > 0 ? printheadDots : 0;
     if (head) {
         if (printDirection === 'top') width = Math.min(width, head);
@@ -145,6 +196,16 @@ function drawPhoneLabel(text: PhoneLabelText, width: number, height: number): HT
     return canvas;
 }
 
+let libLoad: Promise<typeof import('@mmote/niimbluelib')> | null = null;
+
+function niimbotLib() {
+    if (!libLoad) {
+        libLoad = import('@mmote/niimbluelib');
+        libLoad.catch(() => { libLoad = null; });
+    }
+    return libLoad;
+}
+
 function setPrinter(patch: Partial<typeof labelPrinterState>) {
     Object.assign(labelPrinterState, patch);
 }
@@ -157,6 +218,21 @@ function errorText(e: unknown): string {
     return '⚠️ ' + (msg || 'ភ្ជាប់មិនបាន');
 }
 
+function clientPaper(client: NiimbotAbstractClient): LabelPaper {
+    try {
+        return labelPaperOf(client.getRfidInfo());
+    } catch {
+        return LABEL_DEFAULT_PAPER;
+    }
+}
+
+function applyFastSend(client: NiimbotAbstractClient) {
+    const link = niimbotFastLink(client);
+    const available = !!link && link.rowPackLimit() > 0 && printerRuntime.packFailed !== client;
+    if (link) link.setRowPacking(available && labelPrinterState.fastSend);
+    setPrinter({ fastAvailable: available });
+}
+
 export function labelPrinterAvailability(): LabelPrinterSupport {
     return labelPrinterSupport();
 }
@@ -164,7 +240,7 @@ export function labelPrinterAvailability(): LabelPrinterSupport {
 export async function connectLabelPrinter(): Promise<void> {
     if (labelPrinterState.status === 'connecting' || labelPrinterState.status === 'printing') return;
     if (printerRuntime.client && printerRuntime.client.isConnected()) return;
-    setPrinter({ status: 'connecting', note: '🔎 កំពុងរកម៉ាស៊ីន Niimbot...' });
+    setPrinter({ status: 'connecting', note: '🔎 កំពុងរកម៉ាស៊ីន Niimbot...', paper: '', fastAvailable: false });
     let client: NiimbotAbstractClient | null = null;
     try {
         client = await createNiimbotClient();
@@ -173,12 +249,18 @@ export async function connectLabelPrinter(): Promise<void> {
             return;
         }
         const own = client;
+        own.setFetchRfidOnPrintEnd(false);
         own.on('disconnect', () => {
             if (printerRuntime.client !== own) return;
             printerRuntime.client = null;
-            setPrinter({ status: 'off', note: '🔌 ម៉ាស៊ីនព្រីនបានផ្តាច់' });
+            setPrinter({ status: 'off', note: '🔌 ម៉ាស៊ីនព្រីនបានផ្តាច់', paper: '', fastAvailable: false });
+        });
+        own.on('rfidinfofetched', () => {
+            if (printerRuntime.client !== own || labelPrinterState.status === 'connecting') return;
+            setPrinter({ paper: labelPaperText(clientPaper(own)) });
         });
         printerRuntime.client = own;
+        printerRuntime.packFailed = null;
         const info = await own.connect();
         if (printerRuntime.client !== own || !own.isConnected()) {
             const stillOwn = printerRuntime.client === own;
@@ -188,12 +270,15 @@ export async function connectLabelPrinter(): Promise<void> {
             return;
         }
         const meta = own.getModelMetadata();
+        applyFastSend(own);
         setPrinter({
             status: 'ready',
             model: meta ? String(meta.model) : '',
             deviceName: String(info.deviceName || ''),
+            paper: labelPaperText(clientPaper(own)),
             note: ''
         });
+        void niimbotLib().catch(() => {});
     } catch (e) {
         const abandoned = !!client && printerRuntime.client !== client;
         if (client && printerRuntime.client === client) printerRuntime.client = null;
@@ -209,7 +294,7 @@ export async function connectLabelPrinter(): Promise<void> {
 export async function disconnectLabelPrinter(): Promise<void> {
     const client = printerRuntime.client;
     printerRuntime.client = null;
-    setPrinter({ status: 'off', model: '', deviceName: '', note: '' });
+    setPrinter({ status: 'off', model: '', deviceName: '', note: '', paper: '', fastAvailable: false });
     if (client) await client.disconnect().catch(() => {});
 }
 
@@ -225,26 +310,133 @@ export function toggleLabelAutoPrint(): void {
     safeStoreSet(appLocalStore, LABEL_AUTO_PRINT_KEY, next ? '1' : '0');
 }
 
-async function printOnce(client: NiimbotAbstractClient, text: PhoneLabelText): Promise<void> {
-    const lib = await import('@mmote/niimbluelib');
+export function toggleLabelFastSend(): void {
+    const next = !labelPrinterState.fastSend;
+    setPrinter({ fastSend: next });
+    safeStoreSet(appLocalStore, LABEL_FAST_SEND_KEY, next ? '1' : '0');
+    if (printerRuntime.client) applyFastSend(printerRuntime.client);
+}
+
+function layoutKey(client: NiimbotAbstractClient): string {
     const meta = client.getModelMetadata();
-    const taskType = client.getPrintTaskType() ?? 'B1';
     const direction = meta ? meta.printDirection : 'top';
     const head = Number(client.getPrinterInfo().printheadWidth) || 0;
-    const size = phoneLabelSize(meta ? meta.dpi : LABEL_DEFAULT_DPI, head, direction);
-    const canvas = drawPhoneLabel(text, size.width, size.height);
-    const encoded = lib.ImageEncoder.encodeCanvas(canvas, lib.PageColorType.SingleColor, direction);
+    const size = phoneLabelSize(meta ? meta.dpi : LABEL_DEFAULT_DPI, head, direction, clientPaper(client));
+    return [direction, size.width, size.height].join(':');
+}
+
+function renderLabel(lib: typeof import('@mmote/niimbluelib'), client: NiimbotAbstractClient, text: PhoneLabelText): { key: string; image: EncodedImage } {
+    const key = layoutKey(client);
+    const [direction, width, height] = key.split(':');
+    const canvas = drawPhoneLabel(text, Number(width), Number(height));
+    return { key, image: lib.ImageEncoder.encodeCanvas(canvas, lib.PageColorType.SingleColor, direction as 'left' | 'top') };
+}
+
+function preparedImage(lib: typeof import('@mmote/niimbluelib'), job: LabelJob): EncodedImage {
+    if (job.prepared && job.prepared.key === layoutKey(job.client)) return job.prepared.image;
+    job.prepared = renderLabel(lib, job.client, job.text);
+    return job.prepared.image;
+}
+
+function prepareAhead(job: LabelJob) {
+    setTimeout(() => {
+        if (job.prepared || printerRuntime.jobs.indexOf(job) < 0 || !libLoad) return;
+        libLoad.then((lib) => {
+            if (job.prepared || printerRuntime.jobs.indexOf(job) < 0) return;
+            try { job.prepared = renderLabel(lib, job.client, job.text); } catch { }
+        }, () => {});
+    }, 0);
+}
+
+async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[]): Promise<boolean> {
+    const lib = await niimbotLib();
+    if (jobs[0].session !== printerRuntime.session) return false;
+    if (printerRuntime.client !== client || !client.isConnected()) throw new Error('ម៉ាស៊ីនព្រីនបានផ្តាច់');
+    const images = jobs.map((job) => preparedImage(lib, job));
+    const meta = client.getModelMetadata();
+    const taskType = client.getPrintTaskType() ?? 'B1';
     const task = client.protocol.newPrintTask(taskType, {
-        totalPages: 1,
+        totalPages: images.length,
         density: meta ? meta.densityDefault : 3,
-        labelType: lib.LabelType.WithGaps
+        labelType: lib.LabelType.WithGaps,
+        statusPollIntervalMs: LABEL_STATUS_POLL_MS
     });
     try {
         await task.printInit();
-        await task.printPage(encoded, 1);
+        for (let i = 0; i < images.length; i++) {
+            await task.printPage(images[i], 1);
+            if (i < images.length - 1) await task.waitForPageFinished();
+        }
         await task.waitForFinished();
     } finally {
         await task.printEnd().catch(() => false);
+    }
+    return true;
+}
+
+function secondsText(ms: number): string {
+    return (Math.max(0, ms) / 1000).toFixed(1) + ' វិនាទី';
+}
+
+function nowMs(): number {
+    return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+}
+
+function takeBatch(): LabelJob[] {
+    const batch: LabelJob[] = [];
+    while (printerRuntime.jobs.length && batch.length < LABEL_BATCH_MAX) {
+        const job = printerRuntime.jobs[0];
+        if (batch.length && (job.client !== batch[0].client || job.session !== batch[0].session)) break;
+        printerRuntime.jobs.shift();
+        if (job.session !== printerRuntime.session) continue;
+        batch.push(job);
+    }
+    return batch;
+}
+
+async function runQueue(): Promise<void> {
+    if (printerRuntime.running) return;
+    printerRuntime.running = true;
+    try {
+        while (printerRuntime.jobs.length) {
+            const batch = takeBatch();
+            if (!batch.length) continue;
+            const client = batch[0].client;
+            const session = batch[0].session;
+            const last = batch[batch.length - 1].text.phone;
+            const link = niimbotFastLink(client);
+            const packed = !!link && link.rowPacking();
+            const started = nowMs();
+            let heartbeat = false;
+            try {
+                if (printerRuntime.client !== client || !client.isConnected()) throw new Error('ម៉ាស៊ីនព្រីនបានផ្តាច់');
+                if (link) link.linkBusy();
+                heartbeat = client.isHeartbeatStarted();
+                if (heartbeat) client.stopHeartbeat();
+                const printed = await printBatch(client, batch);
+                if (printed && printerRuntime.session === session) {
+                    const took = secondsText(nowMs() - started);
+                    setPrinter({ note: batch.length > 1 ? '✅ ព្រីនរួច ' + batch.length + ' ស្លាក (ចុងក្រោយ ' + last + ') · ' + took : '✅ ព្រីនរួច ' + last + ' · ' + took });
+                }
+            } catch (e) {
+                if (printerRuntime.session === session) for (const job of batch) if (job.autoKey) printerRuntime.printed.delete(job.autoKey);
+                const slow = packed && printerRuntime.client === client && client.isConnected();
+                if (slow && link) {
+                    printerRuntime.packFailed = client;
+                    applyFastSend(client);
+                }
+                if (printerRuntime.session === session) {
+                    const what = batch.length > 1 ? batch.length + ' ស្លាក (ចុងក្រោយ ' + last + ')' : last;
+                    setPrinter({ note: '⚠️ ព្រីនមិនចេញ ' + what + ' — ' + String((e as any)?.message || e) + (slow ? ' · ⚡ បិទសម្រាប់ការភ្ជាប់នេះ ➜ ផ្ញើម្តងមួយជួរ' : '') });
+                }
+            } finally {
+                if (link) link.linkBusy();
+                if (heartbeat && printerRuntime.client === client && client.isConnected()) client.startHeartbeat();
+            }
+        }
+    } finally {
+        printerRuntime.running = false;
+        setPrinter({ status: printerRuntime.client && printerRuntime.client.isConnected() ? 'ready' : 'off' });
     }
 }
 
@@ -260,27 +452,11 @@ function queuePhoneLabel(entry: PhoneViewEntry | null | undefined, autoKey: stri
         return false;
     }
     const text = phoneLabelText(entry);
-    const session = printerRuntime.session;
-    printerRuntime.pending++;
+    const job: LabelJob = { text, autoKey, session: printerRuntime.session, client, prepared: null };
+    printerRuntime.jobs.push(job);
     setPrinter({ status: 'printing', note: '🖨️ កំពុងព្រីន ' + text.phone });
-    printerRuntime.queue = printerRuntime.queue.then(async () => {
-        try {
-            if (printerRuntime.session !== session) return;
-            if (printerRuntime.client !== client || !client.isConnected()) throw new Error('ម៉ាស៊ីនព្រីនបានផ្តាច់');
-            await printOnce(client, text);
-            if (printerRuntime.session === session) setPrinter({ note: '✅ ព្រីនរួច ' + text.phone });
-        } catch (e) {
-            if (printerRuntime.session !== session) return;
-            if (autoKey) printerRuntime.printed.delete(autoKey);
-            setPrinter({ note: '⚠️ ព្រីនមិនចេញ ' + text.phone + ' — ' + String((e as any)?.message || e) });
-        } finally {
-            printerRuntime.pending--;
-            if (printerRuntime.pending <= 0) {
-                printerRuntime.pending = 0;
-                setPrinter({ status: printerRuntime.client && printerRuntime.client.isConnected() ? 'ready' : 'off' });
-            }
-        }
-    });
+    if (printerRuntime.running) prepareAhead(job);
+    else void runQueue();
     return true;
 }
 

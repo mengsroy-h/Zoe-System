@@ -70,9 +70,11 @@ let modalDisplaySeen: Record<string, string> = {};
 let keyboardOpenSeen = false;
 let measureQueued = false;
 let naturalBox: (ModalNaturalBox & { id: string; layout: number; width: number }) | null = null;
+type SyntheticClickHold = { field: HTMLElement; until: number };
+
 let modalTap: { id: number; x: number; y: number; at: number; field: HTMLElement } | null = null;
 let pagePartTap: { id: number; x: number; y: number; at: number; field: HTMLElement; hold: boolean } | null = null;
-let heldPartClick: { field: HTMLElement; until: number } | null = null;
+let heldPartClick: SyntheticClickHold | null = null;
 let modalButtonTap: { id: number; x: number; y: number; at: number; button: HTMLButtonElement } | null = null;
 let pressedModalButton: { button: HTMLButtonElement; until: number } | null = null;
 let composingField: EventTarget | null = null;
@@ -88,7 +90,7 @@ let layerGlide: ModalGlide | null = null;
 let modalWatched: HTMLElement | null = null;
 let modalResizeObserver: ResizeObserver | null = null;
 let touchesDown = 0;
-let caughtClick: { field: HTMLElement; until: number } | null = null;
+let caughtClick: SyntheticClickHold | null = null;
 let lastTouchEndAt = -Infinity;
 let tapFocusTouch: { id: number; x: number; y: number } | null = null;
 let lastTouchTarget: EventTarget | null = null;
@@ -788,18 +790,27 @@ function androidPageKeyboard(): boolean {
     return !usesIOSPanelHandoff() && isAndroidDevice();
 }
 
+function pageKeyboardManaged(): boolean {
+    return usesIOSPanelHandoff() || isAndroidDevice();
+}
+
+function fieldCardOf(field: HTMLInputElement): Element | null {
+    const label = field.labels && field.labels.length ? field.labels[0] : null;
+    let card: Element | null = label ? field.parentElement : null;
+    while (card && label && !card.contains(label)) card = card.parentElement;
+    return card;
+}
+
 export function pageFieldPartOf(target: EventTarget | null): HTMLElement | null {
     const node = target as Element | null;
-    if (!node || typeof node.closest !== 'function' || (!androidPageKeyboard() && !usesIOSPanelHandoff()) || uiState.isModalOpen) return null;
+    if (!node || typeof node.closest !== 'function' || !pageKeyboardManaged() || uiState.isModalOpen) return null;
     for (const name of PAGE_TAP_FIELDS) {
         const field = elementOf<HTMLInputElement>(name);
-        const label = field && field.labels && field.labels.length ? field.labels[0] : null;
-        if (!field || !label || node === field) continue;
-        let box: Element | null = field.parentElement;
-        while (box && !box.contains(label)) box = box.parentElement;
-        if (!box || !box.contains(node)) continue;
+        const card = field && node !== field ? fieldCardOf(field) : null;
+        if (!field || !card || !card.contains(node)) continue;
         const control = node.closest(PAGE_PART_CONTROLS);
-        return control && control !== label && box.contains(control) ? null : field;
+        const ownLabel = !!control && !!field.labels && Array.prototype.includes.call(field.labels, control);
+        return control && !ownLabel && card.contains(control) ? null : field;
     }
     return null;
 }
@@ -810,15 +821,18 @@ function expectedKeyboardLine(el: HTMLElement, height: number): number {
     return height - (seen > 0 ? seen : Math.round(height * (phone ? PAGE_TAP_PHONE_KEYBOARD_RATIO : PAGE_TAP_KEYBOARD_RATIO)));
 }
 
-function glideShiftOf(el: Element): number {
-    const { side, main } = activePanelSections();
-    const section = [side, main].find((s) => !!s && s.contains(el));
-    if (!section) return 0;
-    const m = /^matrix(3d)?\(([^)]*)\)$/.exec(String(getComputedStyle(section).transform || ''));
+function translateYOf(transform: string): number {
+    const m = /^matrix(3d)?\(([^)]*)\)$/.exec(transform);
     if (!m) return 0;
     const parts = m[2].split(',').map((v) => parseFloat(v));
     const shift = m[1] ? parts[13] : parts[5];
     return Number.isFinite(shift) ? shift : 0;
+}
+
+function glideShiftOf(el: Element): number {
+    const { side, main } = activePanelSections();
+    const section = [side, main].find((s) => !!s && s.contains(el));
+    return section ? translateYOf(String(getComputedStyle(section).transform || '')) : 0;
 }
 
 function pageFieldBox(el: Element): { top: number; bottom: number; height: number } {
@@ -835,7 +849,7 @@ export function pageFieldStaysAboveKeyboard(el: HTMLElement): boolean {
 }
 
 function pageRaiseNeeded(el: HTMLElement, line: number): number {
-    if ((!usesIOSPanelHandoff() && !isAndroidDevice()) || window.innerWidth >= SEARCH_PULL_UP_MAX_WIDTH || uiState.isModalOpen) return 0;
+    if (!pageKeyboardManaged() || window.innerWidth >= SEARCH_PULL_UP_MAX_WIDTH || uiState.isModalOpen) return 0;
     const pages = elementOf('appPages');
     const { side, main } = activePanelSections();
     if (!pages || !side || !main) return 0;
@@ -953,13 +967,13 @@ function settlePageRaise(): void {
 }
 
 function notePageKeyboardResize(): void {
-    if ((!usesIOSPanelHandoff() && !isAndroidDevice()) || !pageTapField(document.activeElement)) return;
+    if (!pageKeyboardManaged() || !pageTapField(document.activeElement)) return;
     clearPageRaiseTimer();
     pageRaiseTimer = setTimeout(settlePageRaise, IOS_KEYBOARD_SETTLE_MS);
 }
 
 function notePageFieldInput(e: Event): void {
-    if (e.target !== document.activeElement || !pageTapField(e.target as Element | null) || (!usesIOSPanelHandoff() && !isAndroidDevice())) return;
+    if (!pageKeyboardManaged() || e.target !== document.activeElement || !pageTapField(e.target as Element | null)) return;
     clearPageRaiseTimer();
     settlePageRaise();
 }
@@ -1035,15 +1049,38 @@ function keepKeyboardFocusInPlace(e: FocusEvent): void {
     const view = field ? keyboardVisibleViewport() : null;
     if (!field || !view || document.activeElement !== field) return;
     const raise = keyboardFocusStaysInView(field, view) ? 0 : pageAccessoryRaise(field, view);
-    if (raise < 0) return;
+    if (raise === null) return;
     focusElementWithoutScroll(field);
     if (raise > 0) raisePageField(field, raise);
 }
 
-function pageAccessoryRaise(field: HTMLElement, view: { top: number; height: number }): number {
-    if (uiState.isModalOpen || !pageTapField(field)) return -1;
+function pageAccessoryRaise(field: HTMLElement, view: { top: number; height: number }): number | null {
+    if (uiState.isModalOpen || !pageTapField(field)) return null;
     const need = pageRaiseNeeded(field, view.top + view.height);
-    return need > 0 ? need : -1;
+    return need > 0 ? need : null;
+}
+
+function notePagePartTouchStart(e: TouchEvent): boolean {
+    const field = pageFieldPartOf(e.target);
+    if (!field || !e.touches || e.touches.length !== 1) return false;
+    const hold = document.activeElement === field && (androidPageKeyboard() || softKeyboardShown());
+    if (!hold && !(androidPageKeyboard() && modalTapField(field) === field)) return false;
+    const t = e.touches[0];
+    pagePartTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field, hold };
+    return true;
+}
+
+function finishPagePartTap(e: TouchEvent): boolean {
+    const part = pagePartTap;
+    pagePartTap = null;
+    if (!part || pageFieldPartOf(e.target) !== part.field || !tapEndedInPlace(e, part, MODAL_TAP_SLOP_PX, MODAL_TAP_MAX_MS)) return false;
+    if (part.hold && document.activeElement === part.field) {
+        heldPartClick = { field: part.field, until: performance.now() + CAUGHT_CLICK_MS };
+        return true;
+    }
+    e.preventDefault();
+    focusCaughtField(part.field);
+    return true;
 }
 
 export function noteModalTouchStart(e: TouchEvent): void {
@@ -1052,14 +1089,7 @@ export function noteModalTouchStart(e: TouchEvent): void {
     pagePartTap = null;
     heldPartClick = null;
     caughtClick = null;
-    if (modalFocusRefused) return;
-    const part = pageFieldPartOf(e.target);
-    const hold = !!part && document.activeElement === part && (androidPageKeyboard() || softKeyboardShown());
-    if (part && e.touches && e.touches.length === 1 && (hold || (androidPageKeyboard() && modalTapField(part) === part))) {
-        const t = e.touches[0];
-        pagePartTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field: part, hold };
-        return;
-    }
+    if (modalFocusRefused || notePagePartTouchStart(e)) return;
     const ios = usesIOSPanelHandoff();
     if (!ios && !isAndroidDevice()) return;
     const field = modalTapField(e.target);
@@ -1132,17 +1162,7 @@ function forgetIOSTapFocus(): void {
 
 export function focusModalFieldWithoutScroll(e: TouchEvent): void {
     noteTouchesDown(e);
-    const part = pagePartTap;
-    pagePartTap = null;
-    if (part && pageFieldPartOf(e.target) === part.field && tapEndedInPlace(e, part, MODAL_TAP_SLOP_PX, MODAL_TAP_MAX_MS)) {
-        if (part.hold && document.activeElement === part.field) {
-            heldPartClick = { field: part.field, until: performance.now() + CAUGHT_CLICK_MS };
-            return;
-        }
-        e.preventDefault();
-        focusCaughtField(part.field);
-        return;
-    }
+    if (finishPagePartTap(e)) return;
     const tap = modalTap;
     modalTap = null;
     if (!tap || modalTapField(e.target) !== tap.field || !tapEndedInPlace(e, tap, MODAL_TAP_SLOP_PX, MODAL_TAP_MAX_MS)) return;
@@ -1182,7 +1202,7 @@ export function appLockPinFocusOptions(): FocusOptions | undefined {
     return pin && usesIOSPanelHandoff() && pageFieldStaysAboveKeyboard(pin) ? { preventScroll: true } : undefined;
 }
 
-function keepsSyntheticClickHold(e: Event, hold: { field: HTMLElement; until: number }, swallows: (target: Node, field: HTMLElement) => boolean): boolean {
+function keepsSyntheticClickHold(e: Event, hold: SyntheticClickHold, swallows: (target: Node, field: HTMLElement) => boolean): boolean {
     if (performance.now() > hold.until || document.activeElement !== hold.field) return false;
     const target = e.target as Node | null;
     if (!target || !swallows(target, hold.field)) return true;

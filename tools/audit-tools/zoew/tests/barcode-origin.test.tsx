@@ -90,6 +90,10 @@ describe('អត្ថបទប្រភព ៖ ស្អាត · ពិដា�
         expect(originLabel('  shopee   shpe ')).toEqual({ icon: '🇻🇳', name: 'វៀតណាម', short: '🇻🇳 វៀតណាម', full: '🇻🇳 វៀតណាម · shopee shpe' });
         expect(originLabel('ច្រមុះជ្រូកស្ទឹងមានជ័យ')).toEqual({ icon: '📍', name: 'ច្រមុះជ្រូកស្ទឹងមានជ័យ', short: '📍 ច្រមុះជ្រូកស្ទឹងមានជ័យ', full: '📍 ច្រមុះជ្រូកស្ទឹងមានជ័យ' });
         expect(originLabel('Shopee SHPE Thailand')).toEqual({ icon: '📍', name: 'Shopee SHPE Thailand', short: '📍 Shopee SHPE Thailand', full: '📍 Shopee SHPE Thailand' });
+        expect(originLabel('Taobao ZTO PP transit warehouse')).toEqual({ icon: '🇨🇳', name: 'ចិន', short: '🇨🇳 ចិន', full: '🇨🇳 ចិន · Taobao ZTO PP transit warehouse' });
+        expect(originLabel('ZTO International Guangzhou Warehouse').short).toBe('🇨🇳 ចិន');
+        expect(originLabel('ក្រុមហ៊ុន DAYU ក្វាងចូវ').short).toBe('🇨🇳 ចិន');
+        expect(originLabel('សន្ធរមុខ PPG-134').icon).toBe('📍');
         expect(originLabel(undefined)).toEqual({ icon: '', name: '', short: '', full: '' });
         expect(ORIGIN_COUNTRIES.map((c) => c.site)).toEqual(['ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ', 'Shopee SHPE']);
     });

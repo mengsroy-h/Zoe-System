@@ -710,3 +710,35 @@ describe('A746 ៖ ការត្រួតជុំ ៥', () => {
         expect(getAt(HISTORY + '/id_new/origins')).toBe(null);
     }, 30000);
 });
+
+describe('A767 ៖ ឈ្មោះប្រភពចិនស្គាល់តាមពាក្យគន្លឹះ (Taobao · Guangzhou · ក្វាងចូវ · 广州)', () => {
+    const TAOBAO_PP = 'Taobao ZTO PP transit warehouse';
+    const GUANGZHOU_EN = 'ZTO International Guangzhou Warehouse';
+    const DAYU = 'ក្រុមហ៊ុន DAYU ក្វាងចូវ';
+    const DOMESTIC_BRANCH = 'សន្ធរមុខ PPG-134';
+
+    it('ឈ្មោះចិនពីទិន្នន័យហាងពិត ➜ ១០ ថ្ងៃ · វៀតណាម ៧ ថ្ងៃដដែល · ក្នុងស្រុក និង Shopee ផ្សេង គ្មានកំណត់', () => {
+        for (const name of [TAOBAO_PP, 'Taobao', GUANGZHOU_EN, DAYU, '广州国际仓', 'TAOBAO', 'Guang zhou hub', 'ZTO ឃ្លាំង\u200Bក្វាងចូវ']) {
+            expect(originHoldMs(name), name).toBe(CHINA_HOLD_MS);
+        }
+        expect(originHoldMs(VIETNAM)).toBe(ABANDON_AGE_MS);
+        expect(originHoldMs('  shopee   shpe ')).toBe(ABANDON_AGE_MS);
+        expect(originHoldMs(DOMESTIC_BRANCH)).toBe(Infinity);
+        expect(originHoldMs(DOMESTIC)).toBe(Infinity);
+        expect(originHoldMs('Shopee SHPE Thailand')).toBe(Infinity);
+        expect(originHoldMs('')).toBe(ABANDON_AGE_MS);
+    });
+
+    it('Taobao ៨ ថ្ងៃ ➜ មិនដក · Taobao ១០ ថ្ងៃ+១ម៉ោង ➜ ដក «ត្រឡប់» ដកលុយម្តង · សាខាក្នុងស្រុក ៣០ ថ្ងៃ ➜ មិនដក', async () => {
+        install([
+            { id: 'id_tb_young', code: 'CN0000000701', ageMs: 8 * DAY_MS, from: TAOBAO_PP },
+            { id: 'id_tb_old', code: 'CN0000000702', ageMs: 10 * DAY_MS + HOUR, from: TAOBAO_PP },
+            { id: 'id_gz_old', code: 'CN0000000703', ageMs: 10 * DAY_MS + HOUR, from: GUANGZHOU_EN },
+            { id: 'id_pp', code: 'PP0000000701', ageMs: 30 * DAY_MS, from: DOMESTIC_BRANCH }
+        ]);
+        await sweep();
+        expect(serverIds(HISTORY)).toEqual(['id_pp', 'id_tb_young']);
+        expect(serverIds(TRASH)).toEqual(['id_gz_old', 'id_tb_old']);
+        expect(getAt(DAILY + '/' + DAY + '/codDollar')).toBe(OPENING_COD - 2);
+    }, 30000);
+});

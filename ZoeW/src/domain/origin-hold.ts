@@ -15,13 +15,17 @@ export const CHINA_HOLD_MS = 10 * 24 * 60 * 60 * 1000;
 export const VIETNAM_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const ORIGIN_COUNTRIES = [
-    { site: 'ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ', flag: '🇨🇳', name: 'ចិន', holdMs: CHINA_HOLD_MS },
-    { site: 'Shopee SHPE', flag: '🇻🇳', name: 'វៀតណាម', holdMs: VIETNAM_HOLD_MS }
+    { site: 'ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ', flag: '🇨🇳', name: 'ចិន', holdMs: CHINA_HOLD_MS, keywords: ['taobao', 'guangzhou', 'ក្វាងចូវ', '广州'] as string[] },
+    { site: 'Shopee SHPE', flag: '🇻🇳', name: 'វៀតណាម', holdMs: VIETNAM_HOLD_MS, keywords: [] as string[] }
 ];
 
 export function originCountry(raw) {
     const key = originText(raw).toLowerCase();
-    return key ? ORIGIN_COUNTRIES.find((c) => c.site.toLowerCase() === key) || null : null;
+    if (!key) return null;
+    const exact = ORIGIN_COUNTRIES.find((c) => c.site.toLowerCase() === key);
+    if (exact) return exact;
+    const compact = key.replace(/\s+/g, '');
+    return ORIGIN_COUNTRIES.find((c) => c.keywords.some((word) => compact.includes(word))) || null;
 }
 
 export function originHoldMs(raw) {

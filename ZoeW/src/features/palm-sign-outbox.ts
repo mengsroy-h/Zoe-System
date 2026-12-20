@@ -20,6 +20,7 @@ import { documentIsHidden } from '../platform/document-io';
 import { elapsedSince } from '../core/elapsed';
 import { isNativeAndroid } from '../platform/native';
 import { holdSignKeepAlive } from '../platform/sign-keep-alive';
+import { reportPalmSignRefusal } from '../services/palm-sign-report';
 
 export type SignQueueView = { restartAllowed?: boolean; restartPending?: boolean; restartReady?: boolean; id: string; code: string; signMan?: string; message: string; phase: SignJob['phase']; warning?: string; continuationAllowed?: boolean; verificationRequired?: boolean; manualReviewReason?: string; recovery?: boolean; recoveryContinuation?: boolean; dismissed?: boolean; signed?: boolean; statusUnavailable?: boolean; photoVerified?: boolean; cleanupAt?: number; busy: boolean };
 export const palmSignOutboxState = createStore('palmSignOutbox', { owner: '', rows: [] as SignQueueView[], recoveryRows: [] as SignQueueView[], message: '', unreadable: 0 });
@@ -666,7 +667,10 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
                 : await request(op, body, current);
         }
         if (!op.current()) return;
+        const refused = (code: unknown, reason?: unknown) => reportPalmSignRefusal({ stage: 'receipt', code, reason, status: out.res?.status, attempts: value.job.attempts,
+            queuedMs: value.job.signQueuedAt ? getServerNow() - value.job.signQueuedAt : undefined });
         if (manualReview(out, value.job)) {
+            refused(out.body.code, out.body.reason);
             await updateJob(op, value, { phase: 'action', continueRequested: false, continuationAllowed: out.body.reason === 'blocked' && out.body.continuationAllowed === true && out.body.reservationOwner === value.job.reservationOwner,
                 manualReviewReason: out.body.reason, message: manualReviewMessage(out.body.reason) });
         } else if (scanConfirmed(out, job.code, job.requestId)) {
@@ -687,6 +691,7 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
             await updateJob(op, value, { ...grace, phase: 'confirmed', scanCompleted: true, photoVerified: palmPhotoConfirmed(out, value.job), message: '✅ Sign រួច · ⏳ កំពុងផ្ទៀងរូបដើម និងរក្សាទុកក្នុង ZoeW', confirmationToken: '', warningToken: '' }, 0, value.row.leaseUntil);
             await finishLocal(op, value);
         } else if (out.body?.code === 'ZTO_PALM_SIGN_REPORTED_REJECTED' && out.body.barcode === job.code && out.body.verificationRequired === true) {
+            refused(out.body.code);
             await updateJob(op, value, { phase: 'action', verificationRequired: true, message: failureMessage(out.body.code, out.body.reason, op.cfg), confirmationToken: '', warningToken: '' });
         } else if (warningOf(out, job.code)) {
             await updateJob(op, value, { phase: 'action', message: out.body.message, confirmationToken: '', warningToken: out.body.confirmationToken });
@@ -699,6 +704,7 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
             await waitForPhoto(op, value, value.job.scanCompleted ? '✅ Sign រួច · ⏳ មិនទាន់ផ្ទៀងរូបដើម; រូបនៅរក្សាទុក' : '⏳ រង់ចាំផ្ទៀង ZTO · មិនទាន់បញ្ជាក់ Sign');
         } else {
             const code = out.body.code;
+            refused(code, out.body.reason);
             const message = code === 'ZTO_PALM_SIGN_CHECK_REJECTED' && typeof out.body.message === 'string' && out.body.message.length <= 4000
                 ? out.body.message : failureMessage(code, out.body.reason, op.cfg);
             await updateJob(op, value, { phase: 'action', message, warningToken: '', confirmationToken: '' });

@@ -2290,6 +2290,9 @@
     "ZoeW/src/services/palm-sign-outbox-store.ts": {
       "policy": "zoew-self-verification"
     },
+    "ZoeW/src/services/palm-sign-report.ts": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/src/services/palm-sign-transport.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3097,6 +3100,9 @@
     "tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/palm-sign-report.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/palm-sign-reservation.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3125,6 +3131,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/pickup-context-creation-race.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/pickup-day-lane.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/pickup-interrupted-close.test.ts": {
@@ -4155,7 +4164,7 @@
     },
     "tools/audit-tools/emu/import-paired-sdk-test.js": {
       "policy": "import-paired-harness-integrity",
-      "sha256": "d6360e626a4ee8d277179697ed17b691be7faffd23b913c33b0049171bf283d3"
+      "sha256": "b7986bcc0a28255d2735daba3dd28014790fc5c331319fda674bbe21586794fc"
     },
     "tools/audit-tools/emu/ledger-revert-emu-test.js": {
       "policy": "guard-1"

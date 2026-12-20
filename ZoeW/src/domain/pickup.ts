@@ -192,6 +192,47 @@ async function readPickupDay(context) {
     return raw;
 }
 
+type PickupDayRun = { overlapped: boolean; done: Promise<unknown> };
+const pickupDayLive = new WeakMap<object, Map<string, Set<PickupDayRun>>>();
+const pickupDayRetries = new WeakMap<object, Map<string, Promise<void>>>();
+
+function pickupTransactionDenied(error) {
+    return /permission[_-]?denied/i.test(String(error?.code || '') + ' ' + String(error?.message || ''));
+}
+
+async function runPickupDayTransaction(context, ref, date: string, updater, retryDenied = true) {
+    if (context.sdk.__supabase || !context.db || typeof context.db !== 'object') return context.sdk.runTransaction(ref, updater);
+    let live = pickupDayLive.get(context.db);
+    if (!live) { live = new Map(); pickupDayLive.set(context.db, live); }
+    const running = live.get(date) || new Set<PickupDayRun>();
+    live.set(date, running);
+    const join = (start: () => Promise<unknown>) => {
+        const run: PickupDayRun = { overlapped: running.size > 0, done: Promise.resolve() };
+        for (const other of running) other.overlapped = true;
+        running.add(run);
+        run.done = start().finally(() => {
+            running.delete(run);
+            if (!running.size && live.get(date) === running) live.delete(date);
+        });
+        return run;
+    };
+    const first = join(() => context.sdk.runTransaction(ref, updater));
+    try {
+        return await first.done;
+    } catch (error) {
+        if (!retryDenied || !first.overlapped || !pickupTransactionDenied(error)) throw error;
+        let lane = pickupDayRetries.get(context.db);
+        if (!lane) { lane = new Map(); pickupDayRetries.set(context.db, lane); }
+        const prior = lane.get(date) || Promise.resolve();
+        const others = [...running].map((other) => other.done);
+        const retry = join(() => Promise.allSettled([prior, ...others]).then(() => context.sdk.runTransaction(ref, updater)));
+        const tail = retry.done.then(() => {}, () => {});
+        lane.set(date, tail);
+        void tail.then(() => { if (lane.get(date) === tail) lane.delete(date); });
+        return await retry.done;
+    }
+}
+
 export async function capturePickupContext(date, original?) {
     const context = original || { db: firebaseState.db, sdk: firebaseState.fb, generation: firebaseState.authGeneration,
         scope: liveShopScope(), uid: firebaseState.auth?.currentUser?.uid, date };
@@ -205,7 +246,7 @@ export async function capturePickupContext(date, original?) {
             await txDelay(Math.min(PICKUP_FENCE_CONFIRM_GAP_MAX_MS, PICKUP_FENCE_CONFIRM_GAP_MS * 2 ** (attempt - 1)));
             if (!pickupContextIsCurrent(context)) throw new Error('PICKUP_CONTEXT_CHANGED');
         }
-        const created = await dbOp(context.sdk.runTransaction(ref, (current) => {
+        const created = await dbOp(runPickupDayTransaction(context, ref, date, (current) => {
             if (!pickupContextIsCurrent(context)) return;
             const found = pickupMetadata(current);
             if (found.revision) return;
@@ -268,7 +309,7 @@ export async function commitPickupMarks(scanDateStr, marks, existingOnly = false
             const ref = currentOwner.sdk.ref(currentOwner.db, `zoew_daily_pickup_cod_dod/${scanDateStr}`);
             await dbOp(currentOwner.sdk.get(ref));
             if (!pickupContextIsCurrent(currentOwner)) return null;
-            const result = await currentOwner.sdk.runTransaction(ref, (current) => {
+            const result = await runPickupDayTransaction(currentOwner, ref, scanDateStr, (current) => {
                 if (!pickupContextIsCurrent(currentOwner)) return;
                 const metadata = pickupMetadata(current);
                 if (metadata.epoch !== currentOwner.epoch) { refusal = 'reset-conflict'; return; }
@@ -292,7 +333,7 @@ export async function commitPickupMarks(scanDateStr, marks, existingOnly = false
                 if (restore) next.restoreGuard = job.guard;
                 expected = next;
                 return next;
-            });
+            }, !restore);
             if (!pickupContextIsCurrent(currentOwner)) return null;
             if (!result?.committed) { if (currentOwner.intent) patchPickupJournalEntry(currentOwner.intent, { hold: refusal }); return null; }
             const saved = result.snapshot.val();

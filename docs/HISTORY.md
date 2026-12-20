@@ -66,6 +66,7 @@
 
 - **📤 Publish rules Firebase 2.50.285 (ផ្នែក ២ A756)**៖ ម្ចាស់ Publish `firebase-database.rules.min.json` (២៥២ ០២១ byte) ក្នុង Console រាល់ project Firebase ➜ ផ្ទៀងថា Console ទទួល (ដែនថ្មី ២៥២ ១៦០) ➜ សាកទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ។
 - **📱 ពណ៌ងងឹតពេលបើក App 2.50.286 (ផ្នែក ២ A757)**៖ ដំឡើង APK ថ្មី ➜ បើក Dark mode ទូរស័ព្ទ ➜ បិទ App ពេញ ហើយបើកវិញ ➜ splash និងផ្ទៃមុនទំព័រ App ងងឹត មិនភ្លឹបស ➜ ☰ ➜ សៀវភៅណែនាំ ងងឹតដែរ។
+- **📧 Sentry ពេល ZTO បដិសេធ Sign 2.50.287 (ផ្នែក ២ A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail សម្រាប់ tag នេះ រង់ចាំពាក្យម្ចាស់គម្រោង។
 - **Reset និងភស្តុតាងចាស់**៖ Client អាចប្រើ active migrations ៧២ ដដែល; SQL candidate នៅ `supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql` នៅក្រៅ auto-deploy path; promote ទៅ migrations និងអនុវត្តក្រោយ backup/drain។ Production នៅ GC ២ ថ្ងៃ; ការរក្សា typed operation receipts មិនទាន់ live។ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
@@ -104,6 +105,28 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.287] — 2026-12-20 · ✍️ Sign ៖ ចំនួនយកពេលទូរស័ព្ទច្រើនបិទព្រមគ្នា · ចុច Sign ពេលកញ្ចប់កំពុងចែកចាយ · ZTO បដិសេធ ➜ Sentry (A758 · A759 · A760)
+
+**ZoeW** (`zoew-v550` ➜ `zoew-v551`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK · គ្មាន alert rule Sentry ថ្មី · PR តែមួយ (រួម PR ៣ តាមសំណើម្ចាស់គម្រោង)។
+- **A758 · ចំនួនយក** ៖ **`src/domain/pickup.ts`** `runPickupDayTransaction()` (ថ្មី) ៖ transaction លើ `zoew_daily_pickup_cod_dod/<ថ្ងៃ>` (fence `capturePickupContext()` និង `commitPickupMarks()`) ផ្ញើភ្លាមដូចមុន ៖ បើ rules បដិសេធ (`permission_denied`) **ហើយ** transaction នោះបានត្រួតជាមួយ transaction ផ្សេងលើ database និងថ្ងៃដដែលរបស់ឧបករណ៍នេះ (លក្ខខណ្ឌតែមួយដែល SDK អាចរួមការសរសេរ) ➜ រង់ចាំពួកវារួច ហើយសាកឡើងវិញ **១ ដង** តាមជួរតែមួយ · transaction តែឯងដែលត្រូវបដិសេធ ➜ មិនសាក (ការបដិសេធពិតធ្លាក់ទៅ journal និងពិដាន A657 ដូចមុន) (`WeakMap` លើ `db`) ដើម្បីកុំឲ្យ SDK រួមការសរសេរម្តងទៀត · Restore (`commitPickupMarks(…, restore)`) មិនសាកឡើងវិញ (ការបដិសេធ Restore guard ជាចុងក្រោយ) · transaction ដែលបរាជ័យមិនរារាំងការបន្ទាប់ · ថ្ងៃផ្សេងរត់ស្របគ្នាដូចមុន · Supabase (`sdk.__supabase`) មិនប្រែ (RPC មិនរួមការសរសេរ)។
+- **A759 · Sign រង់ចាំការចែកចាយ** ៖ **`src/features/zto-palm-sign.ts`** `sendPalmSign()` ៖ កញ្ចប់ដែលបានជ្រើស មានរូប ហើយស្ថានភាព ZTO នៅកំពុងពិនិត្យ ឬ `04` នៅកំពុងរត់ ឬរង់ចាំការបញ្ជាក់ «កញ្ចប់មានបញ្ហា» ➜ ចូល `palmSignState.signWaiting` (ថ្មីក្នុង `src/core/palm-sign-state.ts`) ជំនួសការទុកចោលស្ងាត់ៗ · `storeDispatchResult()` ➜ `settleSignWaiting()` ➜ `flushSignWaiting()` រក្សាទុកកញ្ចប់ដែលរួចតាមផ្លូវ Sign ដដែល · ZTO បដិសេធការចែកចាយ ឬអ្នកប្រើបោះបង់ការបញ្ជាក់ ➜ សារ «⚠️ <barcode> មិនទាន់ Sign ៖ …» ហើយមិនរក្សាទុក · ZTO Sign រួចហើយ ពិនិត្យស្ថានភាពមិនបាន ឬ ✕ លុបការស្កេន ➜ លុបការរង់ចាំ (មិនជាប់) · បិទផ្ទាំង ➜ លុបការរង់ចាំ · ឈ្មោះអ្នកទទួលចាក់សោពេលមានការរង់ចាំ (Sign ទាំងអស់ក្នុងសំណើមួយប្រើឈ្មោះដដែល)។
+- **A759 · Sign រង់ចាំការចែកចាយ** ៖ **`tools/audit-tools/emu/import-paired-sdk-test.js`** `instrumentRecovery()` ៖ រកឈ្មោះ `running` ពី bundle (esbuild ប្តូរជា `running2` ពេល `palm-sign-outbox.ts` ចូល bundle ដោយសារផ្លូវថ្មី) ជំនួសអត្ថបទថេរ · នៅទាមទារកន្លែងតែមួយដដែល (`import-instrumentation-identifiers.test.ts` ធ្លាក់មុនកែ)។
+- **A760 · Sentry** ៖ **`src/services/palm-sign-report.ts`** (ថ្មី) `reportPalmSignRefusal()` ៖ `ZoeErrors.capture()` ១ ក្នុងមួយការបដិសេធ ៖ message `ZTO Palm Sign refused: <code>[ · <reason>]` · extra តែ `zone` · `context` · `stage` (`dispatch` / `receipt`) · `code` (`[A-Z0-9_]` ផ្សេង ➜ `UNKNOWN`) · `reason` (`[a-z0-9_-]`) · `httpStatus` · `attempts` (≤ ៥០) · `queuedMinutes` (ជាជាន់ ០ · ១–៩ · ១០–៥០ · ៦០) · `version` ⛔ មិនផ្ញើ barcode · ឈ្មោះអ្នកទទួល · រូប · សារ ZTO។ `ZoeErrors` មិនមាន ឬបោះកំហុស ➜ Sign មិនរងផលប៉ះពាល់។
+- **A760 · Sentry** ៖ **`src/features/zto-palm-sign.ts`** `dispatchPalmSignCode()` ៖ ZTO បដិសេធ `04` ➜ `stage: 'dispatch'` · **`src/features/palm-sign-outbox.ts`** `processJob()` ៖ ការពិនិត្យដោយដៃ · `REPORTED_REJECTED` · ការបដិសេធចុងក្រោយ ➜ `stage: 'receipt'` · ចម្លើយ retry · uncertain · សុំបញ្ជាក់ ➜ មិនផ្ញើ។ ការតម្រៀបដដែល (`admitRepeat()` ១០ នាទី ក្នុងមួយ code)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- **A758 · ចំនួនយក** ៖ ពីមុន ៖ ពេលទូរស័ព្ទច្រើនបិទ ឬ Sign កញ្ចប់ថ្ងៃដដែលព្រមគ្នា Server ឆ្លើយ datastale ➜ Firebase SDK រត់ transaction ចំនួនយកដែលរង់ចាំលើផ្លូវដដែលឡើងវិញ ហើយផ្ញើរួមជាការសរសេរតែមួយ (`pickupRevision` +២) ➜ rules (+១) បដិសេធទាំងអស់ (`permission_denied`) ➜ journal ជួសជុលក្រោយ (ទិន្នន័យចុងក្រោយត្រឹមត្រូវ តែ Sync យឺត និងអាចបង្ហាញ «⚠️ ស្ថិតិយកកំពុងរង់ចាំផ្ទៀងផ្ទាត់»)។ ឥឡូវ ៖ ការបដិសេធលើកដំបូងនៅតែកើតពី SDK តែកូដសាកឡើងវិញភ្លាមហើយចូល មិនរង់ចាំ journal។ ការរចនាជួរពេញ (ម្តងមួយជានិច្ច) ត្រូវបានបោះបង់ ៖ វាជាប់គាំងជាមួយផ្លូវ commit ថ្ងៃដដែលដែលរត់ក្នុង transaction កំពុងកាន់ (តេស្ត ៦ ឯកសារ)។
+- **A758 · ចំនួនយក** ៖ ល្បឿន ៖ ផ្លូវធម្មតា (គ្មានការបដិសេធ) មិនប្រែ ៖ គ្មានការរង់ចាំថ្មី។ វាស់លើ emulator ពិត (ឧបករណ៍ ៤ + ៣ ក្នុងហាង ២ · ១០ ជុំ · seed ដដែល មុន/ក្រោយ) ៖ ពេលទិន្នន័យស្ងប់ (journal ទទេ · ចំនួនយកត្រូវ) មធ្យម ~១០០០ ➜ ~៧២០ ms (លឿនជាង ~២៨% · ៣០ ជុំមុន · ២០ ជុំក្រោយ) · ជុំដែលនៅសល់ការសរសេររង់ចាំក្នុងឧបករណ៍ក្រោយ ០.៨ វិនាទី ១២/៣០ ➜ ០/២០ · ពេល `recordPalmSignResult()` ទាំងអស់ត្រឡប់ ~៥៩០ ➜ ~៦៣០ ms (ការបិទដែលត្រូវបដិសេធលែងត្រឡប់មុនដោយមិនចូល · កើតក្រោយ ZTO ឆ្លើយ Sign រួច ➜ មិនពន្យារការ Sign)។ Supabase ១២ ជុំ ៖ គ្មានការបដិសេធ មុន និងក្រោយ។
+- **A758 · ចំនួនយក** ៖ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/pickup-day-lane.test.ts` (ថ្មី ៥ ៖ ម៉ូដែល SDK រួមការសរសេរ + rules +១ ៖ ការបិទ ៦ ព្រមគ្នាចូលទាំង ៦ · ការបដិសេធពិត ៖ តែឯងមិនសាក · ត្រួតគ្នាសាកតែ ១ ដង · ថ្ងៃផ្សេងស្របគ្នា · transaction បរាជ័យមិនរារាំង · Supabase មិនប្រែ ៖ ២ ដំបូងធ្លាក់លើកូដមុន) · តេស្តដែលមានស្រាប់ ៖ `remove-pickup-key` (Restore guard មិនសាកឡើងវិញ) · `pickup-pending-replay` (ពិដាន A657 ១០ ដង) · `close-pickup-key-race` · `collected-mirror-durable` · `pickup-interrupted-close` · `pickup-reopen-delete-race` · `session-switch-fuzz` ឆ្លង។ ⚠️ មិនបានវាស់ ៖ browser ពិត (គ្មាន Chromium ➜ `emu/money-multidevice-emu-test` ក្នុង CI)។
+- **A759 · Sign រង់ចាំការចែកចាយ** ៖ ពីមុន ៖ ចុច «✍️ Sign» ពេលកញ្ចប់មួយនៅកំពុងចែកចាយ ➜ App រក្សាទុកតែកញ្ចប់ដែលរួច កញ្ចប់នោះមិនចូលជួរ គ្មានសារ ផ្ទាំងនៅបើក ➜ ត្រូវបញ្ចប់សំណើ ហើយ Sign ម្តងទៀត (ករណីម្ចាស់គម្រោងជួបថ្ងៃ 2026-12-19)។ ឥឡូវ ៖ កញ្ចប់នោះចូលជួរដោយស្វ័យប្រវត្តិ ហើយផ្ទាំងបិទពេលគ្រប់។
+- **A759 · Sign រង់ចាំការចែកចាយ** ៖ ល្បឿន (វាស់ក្នុង vitest · ៣៥ សាក × ២ ជុំ មុន និងក្រោយ) ៖ Sign ធម្មតា (កញ្ចប់ ៣ ចែកចាយរួចទាំងអស់ ➜ ចុច Sign ➜ ៣ ការងារក្នុងជួរ + ផ្ទាំងបិទ) មធ្យម ១.១៧ ➜ ១.២១ ms · median ១.១២–១.១៥ ➜ ១.០៤–១.១៤ ms (ដូចគ្នា ក្នុងកម្រិតរំខាន) · កញ្ចប់ដែលកំពុងចែកចាយ ៖ ចូលជួរ ~១.៨ ms ក្រោយ ZTO ឆ្លើយ `04` (median · p90 ២.២ ms) ជំនួសការ Sign ម្តងទៀតដោយដៃ។ គ្មានការហៅ ZTO ឬ backend បន្ថែម។
+- **A759 · Sign រង់ចាំការចែកចាយ** ៖ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` ថ្មី ៨ ៖ ចែកចាយរួចក្រោយចុច ➜ ៣ ការងារ (រូប · ភស្តុតាង `04` · ឈ្មោះ ផ្ទាល់ខ្លួន) · ZTO បដិសេធ ➜ មិនរក្សាទុក · ប្រាប់ barcode · ការបញ្ជាក់ ៖ បញ្ជាក់ ➜ រក្សាទុក · បោះបង់ ➜ ប្រាប់ · បិទផ្ទាំង ➜ ចម្លើយក្រោយមិនរក្សាទុក · ✕ ពេលចែកចាយ · ស្ថានភាពកំពុងពិនិត្យ ➜ ចែកចាយ ➜ រក្សាទុក · ស្ថានភាព Sign រួច / ពិនិត្យមិនបាន ➜ មិនរង់ចាំជាប់ · រក្សាទុកដោយស្វ័យប្រវត្តិមិនបាន ➜ សារប្រាប់ ហើយចុច Sign ម្តងទៀតបាន ៖ ធ្លាក់លើកូដមុនទាំង ៨ (ការផ្ទៀងជុំ ១ រកឃើញថាការពិនិត្យស្ថានភាពដែលបរាជ័យទុកការរង់ចាំជាប់ ➜ កែ)។ ⚠️ មិនបានវាស់ ៖ ZTO ពិត (គ្មានគណនី) · browser ពិត (គ្មាន Chromium)។
+- **A760 · Sentry** ៖ ពីមុន ៖ ផ្លូវ Sign មិនហៅ `ZoeErrors.capture()` ទាល់តែសោះ ➜ ZTO បដិសេធ Sign ថ្ងៃ 2026-12-19 គ្មាននៅ Sentry គ្មាន mail (សំណើម្ចាស់គម្រោង «ដូចជាមិនផ្ញើរទៅ sentry ទេ មិនឃើញ mail ផង»)។ ឥឡូវ ៖ ព្រឹត្តិការណ៍ ១ ក្នុងមួយការបដិសេធ។
+- **A760 · Sentry** ៖ ល្បឿន ៖ ការហៅ capture មិនរង់ចាំបណ្តាញ (SDK ផ្ញើក្នុងផ្ទៃក្រោយ) ➜ Sign មិនយឺត។
+- **A760 · Sentry** ៖ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/palm-sign-report.test.ts` (ថ្មី ៤ ៖ ទម្រង់ · code/reason ក្រៅទម្រង់ ➜ UNKNOWN · ជាន់នាទី · គ្មាន ZoeErrors) · `palm-sign-outbox.test.tsx` ថ្មី ៤ (receipt terminal · CHECK_REJECTED គ្មានសារ ZTO · ការពិនិត្យដោយដៃ · ចែកចាយ `04` បដិសេធ ៖ គ្មាន barcode ឈ្មោះ រូប ឬសារ ៖ ៤ ធ្លាក់លើកូដមុន)។
+- **A760 · Sentry** ៖ សកម្មភាពដោយដៃ ៖ alert rule «Send a notification for high priority issues» អាចមិនផ្ញើ mail សម្រាប់ព្រឹត្តិការណ៍ថ្មីទាំងនេះ ➜ rule ថ្មីសម្រាប់ `zone: palm-sign` រង់ចាំពាក្យម្ចាស់គម្រោង (📌)។
 
 ### ZoeW [2.50.286] — 2026-12-19 · 🌙 ពណ៌ងងឹតពេលបើក App Android និងក្នុងសៀវភៅណែនាំ (A757)
 
@@ -944,6 +967,12 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 - **សកម្មភាពដែលត្រូវធ្វើដោយដៃ**៖ ម្ចាស់ push commit បន្ថែមទៅ PR #413 ហើយផ្ទៀង CI ថ្មីលើ SHA នោះមុន merge។ គ្មាន rules/migration ឬការកំណត់ផលិតកម្មថ្មីក្នុងការកែនេះ។ ការអញ្ជើញនៅបិទជាលំនាំដើម; មិនបាន push, rerun, preview ឬ deploy ដោយស្វ័យប្រវត្តិ។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-20 · សំណើម្ចាស់គម្រោង ៖ «តេស្ត flow sign កញ្ចប់ គ្រប់ករណី … 3 4 device ហាងតែមួយ ឬផ្សេង» · «កែទាំងបី»
+
+- **A758 · Firebase ៖ transaction ចំនួនយករួមគ្នាក្រោម datastale ➜ rules បដិសេធ (Medium · Sync)**៖ RTDB JS SDK ផ្ញើ transaction ដែលរង់ចាំលើផ្លូវដដែលជាការសរសេរតែមួយបន្ទាប់ពី datastale ➜ `pickupRevision` លោត +២ ➜ rules `newData.pickupRevision === data.pickupRevision + 1` បដិសេធ។ វាស់ ៖ probe SDK ពិតលើ emulator (rules +១ · ឧបករណ៍ ២ · Promise.all) ➜ `ERR permission_denied` ៥/៦ · តេស្តពហុឧបករណ៍ (`recordPalmSignResult()` លើ emulator · ឧបករណ៍ ៤ + ៣) ៖ ការបដិសេធ ៥–១២/ជុំ ហើយគ្រប់ការបដិសេធមាន transaction pickup ផ្សេងរបស់ឧបករណ៍ដដែលត្រួតគ្នា។ ការកែ ៖ `runPickupDayTransaction()` សាកឡើងវិញ ១ ដងបន្ទាប់ពីការបដិសេធ តែពេល transaction បានត្រួតគ្នាលើ db + ថ្ងៃដដែល ក្រោយពួកវារួច (native · មិនមែន Restore)។ ការរចនាដំបូង (សាករាល់ការបដិសេធ) ធ្លាក់ `pickup-pending-replay` (ការបដិសេធពិត ២០ ដងជំនួស ១០) ➜ កែ។ fail-first ៖ `pickup-day-lane.test.ts` ការបិទ ៦ ព្រមគ្នា និងការសាក ១ ដង ធ្លាក់លើកូដមុន។ ការតេស្តដដែលបង្ហាញ ៖ Server Sign (`zto-palm-sign.js`) ឧបករណ៍ ៧ ហាង ២ កញ្ចប់ ២៤ × ៤០ ជុំ ➜ 05 និងរូប ១ ក្នុងមួយកញ្ចប់ · ហាងផ្សេងបដិសេធនៅ dispatch · លុយ ចំនួនយក លេខទូរស័ព្ទ ហាងដាច់គ្នា ត្រឹមត្រូវលើ Firebase និង Supabase។
+- **A759 · ចុច Sign ពេលកញ្ចប់កំពុងចែកចាយ ➜ កញ្ចប់នោះបាត់ស្ងាត់ៗ (Medium · Sign)**៖ ម្ចាស់គម្រោងសង្ស័យថា Sign មួយមិនចូលថ្ងៃ 2026-12-19 ព្រោះចុច Sign លឿនពេកមុន App ចែកចាយ ឬដោះស្រាយកញ្ចប់មានបញ្ហារួច។ បង្ហាញក្នុងតេស្ត ៖ `palmSignReady()` ត្រូវការភស្តុតាង `04` ➜ `sendPalmSign()` រក្សាទុកតែកញ្ចប់ដែលរួច ហើយកញ្ចប់ដែល `dispatching` មិនចូលជួរ គ្មានសារ ហើយគ្មានអ្វីរក្សាទុកវាក្រោយ។ Server Sign មិនដែលឃើញកញ្ចប់នោះ ➜ គ្មាន 409 គ្មាន Sentry។ មិនអាចបញ្ជាក់កញ្ចប់ពិតថ្ងៃ 19 ៖ log Edge `zto-order-detail` មានតែ status (409 ចន្លោះ ៤–៩ UTC) គ្មាន body។ ការកែ ៖ `signWaiting` + `flushSignWaiting()`។ fail-first ៖ ៨ តេស្តថ្មីធ្លាក់លើកូដមុន។
+- **A760 · ZTO បដិសេធ Sign មិនទៅដល់ Sentry (Low · ការតាមដាន)**៖ Sentry គ្មានព្រឹត្តិការណ៍ Sign ថ្ងៃ 2026-12-19 ៖ ផ្លូវ Sign (`zto-palm-sign.ts` · `palm-sign-outbox.ts`) មិនហៅ `ZoeErrors.capture()` ទេ · alert rule តែមួយគឺ «Send a notification for high priority issues»។ log Edge `zto-order-detail?palm=sign` មាន 409 (ចន្លោះ ៤–៩ UTC) តែគ្មាន body ➜ មិនអាចរកកញ្ចប់ដែលបរាជ័យ។ ការកែ ៖ `reportPalmSignRefusal()` (code · reason · stage តែប៉ុណ្ណោះ)។ fail-first ៖ ៤ តេស្ត outbox ថ្មីធ្លាក់លើកូដមុន។
 
 ### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «បន្ថែមពណ៌ darkmode ពេលបើក app ផង» · «ក្នុងសៀវភៅណែនាំ ផង»
 
@@ -2050,6 +2079,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/history-observer-session-recovery.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/history-paging.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/history-patch-late-commit.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/import-instrumentation-identifiers.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/import-prepare-generation.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ios-accessory-focus.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-adjusted-tap-focus.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2172,6 +2202,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-idb.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-store-unit.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/palm-sign-report.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-reservation.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-restart.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/password-save-race.test.ts` | — | ផ្នែក ៨ |
@@ -2183,6 +2214,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-context-creation-race.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/pickup-day-lane.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-interrupted-close.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-old-day-revert.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-pending-replay.test.ts` | ផ្នែក ២ | — |

@@ -1870,7 +1870,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `lookup-failure-identity-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `lookup-freshness-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `lookup-prefetch-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `loop-termination-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
+| `loop-termination-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `modal-keyboard-device-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `modal-keyboard-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `module-runtime-scope-test` | — | ផ្នែក ៩ |

@@ -105,6 +105,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.288] — 2026-12-20 · ✍️ ចុច Sign ពេលកញ្ចប់កំពុងចែកចាយ ៖ កញ្ចប់នោះរក្សាទុក Sign ដោយស្វ័យប្រវត្តិពេលចែកចាយរួច (A759)
+
+**ZoeW** (`zoew-v550` ➜ `zoew-v552`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK។
+- **`src/features/zto-palm-sign.ts`** `sendPalmSign()` ៖ កញ្ចប់ដែលបានជ្រើស មានរូប ហើយស្ថានភាព ZTO នៅកំពុងពិនិត្យ ឬ `04` នៅកំពុងរត់ ឬរង់ចាំការបញ្ជាក់ «កញ្ចប់មានបញ្ហា» ➜ ចូល `palmSignState.signWaiting` (ថ្មីក្នុង `src/core/palm-sign-state.ts`) ជំនួសការទុកចោលស្ងាត់ៗ · `storeDispatchResult()` ➜ `settleSignWaiting()` ➜ `flushSignWaiting()` រក្សាទុកកញ្ចប់ដែលរួចតាមផ្លូវ Sign ដដែល · ZTO បដិសេធការចែកចាយ ឬអ្នកប្រើបោះបង់ការបញ្ជាក់ ➜ សារ «⚠️ <barcode> មិនទាន់ Sign ៖ …» ហើយមិនរក្សាទុក · ZTO Sign រួចហើយ ពិនិត្យស្ថានភាពមិនបាន ឬ ✕ លុបការស្កេន ➜ លុបការរង់ចាំ (មិនជាប់) · បិទផ្ទាំង ➜ លុបការរង់ចាំ · ឈ្មោះអ្នកទទួលចាក់សោពេលមានការរង់ចាំ (Sign ទាំងអស់ក្នុងសំណើមួយប្រើឈ្មោះដដែល)។
+- **`tools/audit-tools/emu/import-paired-sdk-test.js`** `instrumentRecovery()` ៖ រកឈ្មោះ `running` ពី bundle (esbuild ប្តូរជា `running2` ពេល `palm-sign-outbox.ts` ចូល bundle ដោយសារផ្លូវថ្មី) ជំនួសអត្ថបទថេរ · នៅទាមទារកន្លែងតែមួយដដែល (`import-instrumentation-identifiers.test.ts` ធ្លាក់មុនកែ)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ ចុច «✍️ Sign» ពេលកញ្ចប់មួយនៅកំពុងចែកចាយ ➜ App រក្សាទុកតែកញ្ចប់ដែលរួច កញ្ចប់នោះមិនចូលជួរ គ្មានសារ ផ្ទាំងនៅបើក ➜ ត្រូវបញ្ចប់សំណើ ហើយ Sign ម្តងទៀត (ករណីម្ចាស់គម្រោងជួបថ្ងៃ 2026-12-19)។ ឥឡូវ ៖ កញ្ចប់នោះចូលជួរដោយស្វ័យប្រវត្តិ ហើយផ្ទាំងបិទពេលគ្រប់។
+- ល្បឿន (វាស់ក្នុង vitest · ៣៥ សាក × ២ ជុំ មុន និងក្រោយ) ៖ Sign ធម្មតា (កញ្ចប់ ៣ ចែកចាយរួចទាំងអស់ ➜ ចុច Sign ➜ ៣ ការងារក្នុងជួរ + ផ្ទាំងបិទ) មធ្យម ១.១៧ ➜ ១.២១ ms · median ១.១២–១.១៥ ➜ ១.០៤–១.១៤ ms (ដូចគ្នា ក្នុងកម្រិតរំខាន) · កញ្ចប់ដែលកំពុងចែកចាយ ៖ ចូលជួរ ~១.៨ ms ក្រោយ ZTO ឆ្លើយ `04` (median · p90 ២.២ ms) ជំនួសការ Sign ម្តងទៀតដោយដៃ។ គ្មានការហៅ ZTO ឬ backend បន្ថែម។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` ថ្មី ៧ ៖ ចែកចាយរួចក្រោយចុច ➜ ៣ ការងារ (រូប · ភស្តុតាង `04` · ឈ្មោះ ផ្ទាល់ខ្លួន) · ZTO បដិសេធ ➜ មិនរក្សាទុក · ប្រាប់ barcode · ការបញ្ជាក់ ៖ បញ្ជាក់ ➜ រក្សាទុក · បោះបង់ ➜ ប្រាប់ · បិទផ្ទាំង ➜ ចម្លើយក្រោយមិនរក្សាទុក · ✕ ពេលចែកចាយ · ស្ថានភាពកំពុងពិនិត្យ ➜ ចែកចាយ ➜ រក្សាទុក · ស្ថានភាព Sign រួច / ពិនិត្យមិនបាន ➜ មិនរង់ចាំជាប់ ៖ ធ្លាក់លើកូដមុនទាំង ៧ (ការផ្ទៀងជុំ ១ រកឃើញថាការពិនិត្យស្ថានភាពដែលបរាជ័យទុកការរង់ចាំជាប់ ➜ កែ)។ ⚠️ មិនបានវាស់ ៖ ZTO ពិត (គ្មានគណនី) · browser ពិត (គ្មាន Chromium)។
+
 ### ZoeW [2.50.286] — 2026-12-19 · 🌙 ពណ៌ងងឹតពេលបើក App Android និងក្នុងសៀវភៅណែនាំ (A757)
 
 **ZoeW** (`zoew-v549` ➜ `zoew-v550`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK · APK ប្រែ (resource + config Capacitor · គ្មានកូដ Java)។
@@ -944,6 +956,10 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 - **សកម្មភាពដែលត្រូវធ្វើដោយដៃ**៖ ម្ចាស់ push commit បន្ថែមទៅ PR #413 ហើយផ្ទៀង CI ថ្មីលើ SHA នោះមុន merge។ គ្មាន rules/migration ឬការកំណត់ផលិតកម្មថ្មីក្នុងការកែនេះ។ ការអញ្ជើញនៅបិទជាលំនាំដើម; មិនបាន push, rerun, preview ឬ deploy ដោយស្វ័យប្រវត្តិ។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-20 · សំណើម្ចាស់គម្រោង ៖ «តេស្ត flow sign កញ្ចប់ គ្រប់ករណី … 3 4 device ហាងតែមួយ ឬផ្សេង» · «កែទាំងបី»
+
+- **A759 · ចុច Sign ពេលកញ្ចប់កំពុងចែកចាយ ➜ កញ្ចប់នោះបាត់ស្ងាត់ៗ (Medium · Sign)**៖ ម្ចាស់គម្រោងសង្ស័យថា Sign មួយមិនចូលថ្ងៃ 2026-12-19 ព្រោះចុច Sign លឿនពេកមុន App ចែកចាយ ឬដោះស្រាយកញ្ចប់មានបញ្ហារួច។ បង្ហាញក្នុងតេស្ត ៖ `palmSignReady()` ត្រូវការភស្តុតាង `04` ➜ `sendPalmSign()` រក្សាទុកតែកញ្ចប់ដែលរួច ហើយកញ្ចប់ដែល `dispatching` មិនចូលជួរ គ្មានសារ ហើយគ្មានអ្វីរក្សាទុកវាក្រោយ។ Server Sign មិនដែលឃើញកញ្ចប់នោះ ➜ គ្មាន 409 គ្មាន Sentry។ មិនអាចបញ្ជាក់កញ្ចប់ពិតថ្ងៃ 19 ៖ log Edge `zto-order-detail` មានតែ status (409 ចន្លោះ ៤–៩ UTC) គ្មាន body។ ការកែ ៖ `signWaiting` + `flushSignWaiting()`។ fail-first ៖ ៧ តេស្តថ្មីធ្លាក់លើកូដមុន។
 
 ### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «បន្ថែមពណ៌ darkmode ពេលបើក app ផង» · «ក្នុងសៀវភៅណែនាំ ផង»
 
@@ -2050,6 +2066,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/history-observer-session-recovery.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/history-paging.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/history-patch-late-commit.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/import-instrumentation-identifiers.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/import-prepare-generation.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ios-accessory-focus.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-adjusted-tap-focus.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

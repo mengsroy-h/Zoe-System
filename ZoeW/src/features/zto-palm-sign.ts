@@ -129,6 +129,7 @@ export function openZtoPalmSign(itemId: string, barcode?: string) {
     palmSignState.photos = {};
     palmSignState.checked = {};
     palmSignState.dispatching = {};
+    palmSignState.signWaiting = [];
     palmSignState.confirmation = null;
     palmSignState.warnings = {};
     palmSignState.problemScans = {};
@@ -149,6 +150,7 @@ export function cancelZtoPalmSign() {
     palmSignState.itemId = '';
     palmSignState.itemOf = {};
     palmSignState.dayOf = {};
+    palmSignState.signWaiting = [];
     palmSignState.checked = {};
     palmSignState.dispatching = {};
     palmSignState.confirmation = null;
@@ -193,6 +195,8 @@ export function removePalmSignScan(code: string) {
     palmSignState.photos = photos;
     palmSignState.selectedCodes = palmSignState.selectedCodes.filter((value) => value !== code);
     palmSignState.results = palmSignState.results.filter((row) => row.code !== code || row.state === 'unknown');
+    dropSignWaiting(code);
+    if (!palmSignState.signWaiting.length && palmSignState.message.startsWith('⏳ កំពុងចែកចាយ')) palmSignState.message = '';
 }
 
 export function palmSignWantsFrame(code: string) {
@@ -236,7 +240,6 @@ export function acceptPalmSignBarcode(raw: string, capturedPhoto?: string, repla
     return true;
 }
 
-
 function operation() {
     const cfg = getLookupApiConfig();
     const shop = shopScope();
@@ -254,7 +257,6 @@ function operation() {
     const op = { cfg, itemFor, current, ready, generation };
     return op;
 }
-
 
 function finishPalmSign(current: () => boolean) {
     const scanned = palmSignState.selectedCodes.filter((code) => palmSignState.codes.includes(code));
@@ -277,9 +279,11 @@ export async function submitZtoPalmSign(codes: string[] = palmSignReadyCodes()) 
 export function cancelPalmSignConfirmation() {
     if (palmSignState.busy || !palmSignState.confirmation) return;
     const dispatching = palmSignState.confirmation.stage === 'dispatch';
+    if (dispatching) dropSignWaiting(palmSignState.confirmation.code);
     palmSignState.confirmation = null;
     palmSignState.message = dispatching ? 'បានបោះបង់ការបញ្ជាក់។ កញ្ចប់នេះមិនទាន់បានចែកចាយទេ (ស្កេនម្តងទៀតដើម្បីសាក)។'
         : 'បានបោះបង់ការបញ្ជាក់។ កញ្ចប់នេះមិនទាន់បាន Sign ទេ។';
+    if (palmSignState.signWaiting.length) queueMicrotask(() => { void flushSignWaiting(); });
 }
 
 export async function confirmPalmSignWarning() {
@@ -296,6 +300,38 @@ export async function confirmPalmSignWarning() {
 
 function storeDispatchResult(result: PalmSignResult) {
     palmSignState.dispatchResults = palmSignState.dispatchResults.filter((row) => row.code !== result.code).concat(result);
+    settleSignWaiting(result.code);
+}
+
+function palmSignInFlight(code: string) {
+    if (!palmSignState.selectedCodes.includes(code) || !palmSignState.photos[code] || palmSignSigned(code) || palmSignReady(code)
+        || palmSignState.results.some((row) => row.code === code && ['unknown', 'queued'].includes(row.state))) return false;
+    if (palmSignState.dispatching[code] || palmSignState.confirmation?.code === code && palmSignState.confirmation.stage === 'dispatch') return true;
+    return !palmSignState.dispatchResults.some((row) => row.code === code) && !palmSignState.checked[code] && palmSignState.checking;
+}
+
+function dropSignWaiting(code: string, reason = '') {
+    if (!palmSignState.signWaiting.includes(code)) return;
+    palmSignState.signWaiting = palmSignState.signWaiting.filter((value) => value !== code);
+    if (reason) palmSignState.message = '⚠️ ' + code + ' មិនទាន់ Sign ៖ ' + reason;
+}
+
+function settleSignWaiting(code: string) {
+    if (!palmSignState.signWaiting.includes(code)) return;
+    if (palmSignReady(code)) { queueMicrotask(() => { void flushSignWaiting(); }); return; }
+    if (palmSignInFlight(code)) return;
+    const handled = palmSignSigned(code) || palmSignState.results.some((row) => row.code === code && row.state !== 'failed');
+    const dispatch = palmSignState.dispatchResults.find((row) => row.code === code);
+    dropSignWaiting(code, handled ? '' : dispatch?.message || 'ការចែកចាយមិនទាន់រួច។ សូមស្កេនម្តងទៀត។');
+    if (!palmSignState.signWaiting.length && palmSignState.message.startsWith('⏳ កំពុងចែកចាយ')) palmSignState.message = '';
+}
+
+async function flushSignWaiting() {
+    if (palmSignState.busy || palmSignState.confirmation || !palmSignState.signWaiting.length) return;
+    const due = palmSignState.signWaiting.filter((code) => palmSignReady(code));
+    if (!due.length) return;
+    palmSignState.signWaiting = palmSignState.signWaiting.filter((code) => !due.includes(code));
+    await sendPalmSign(due, undefined, true);
 }
 
 function storeResult(result: PalmSignResult) {
@@ -373,12 +409,12 @@ export async function dispatchPalmSignCode(code: string, approval?: PalmSignConf
             palmSignState.dispatching = rest;
         }
     }
-    if (!result || !op.current()) return;
+    if (!result || !op.current()) { settleSignWaiting(code); return; }
     storeDispatchResult(result);
     if (result.state === 'unknown') palmSignState.checked = { ...palmSignState.checked, [code]: false };
 }
 
-async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation) {
+async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation, waited = false) {
     if (palmSignState.busy || palmSignState.confirmation || !palmSignMode()) return;
     const op = operation();
     if (!op.ready()) return;
@@ -386,7 +422,12 @@ async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation) {
     const signMan = palmSignState.signMan.trim();
     if (!signMan) { palmSignState.message = 'សូមវាយឈ្មោះអ្នកទទួលជាមុនសិន។'; return; }
     const chosen = [...new Set(codes)].filter((code) => palmSignReady(code) && !palmSignState.results.some((row) => row.code === code && row.state !== 'failed'));
-    if (!chosen.length) { palmSignState.message = 'សូមស្កេន Barcode ដើម្បីចាប់រូបសិន។'; return; }
+    const waiting = waited ? [] : palmSignState.selectedCodes.filter((code) => !chosen.includes(code) && palmSignInFlight(code));
+    if (waiting.length) palmSignState.signWaiting = [...new Set(palmSignState.signWaiting.concat(waiting))];
+    if (!chosen.length) {
+        palmSignState.message = palmSignState.signWaiting.length ? signWaitingMessage() : 'សូមស្កេន Barcode ដើម្បីចាប់រូបសិន។';
+        return;
+    }
     palmSignState.busy = true;
     palmSignState.message = 'កំពុងរក្សារូប និងការងារ Sign…';
     try {
@@ -409,17 +450,21 @@ async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation) {
             storeResult(result);
         });
         if (op.current()) palmSignState.message = chosen.some((code) => palmSignState.results.some((row) => row.code === code && row.state === 'failed'))
-            ? 'មានការងារ Sign រក្សាទុកមិនបាន — សូមមើលលទ្ធផលខាងក្រោម។' : '';
+            ? 'មានការងារ Sign រក្សាទុកមិនបាន — សូមមើលលទ្ធផលខាងក្រោម។' : palmSignState.signWaiting.length ? signWaitingMessage() : '';
     } catch (_) {
         if (op.current()) palmSignState.message = 'ភ្ជាប់ ZTO មិនបាន។ សូមពិនិត្យ Config និងបណ្ដាញ។';
     } finally {
         palmSignState.busy = false;
-        finishPalmSign(op.current);
+        if (!finishPalmSign(op.current) && op.current()) void flushSignWaiting();
     }
 }
 
+function signWaitingMessage() {
+    return '⏳ កំពុងចែកចាយ ' + palmSignState.signWaiting.length + ' កញ្ចប់ · នឹងរក្សាទុក Sign ដោយស្វ័យប្រវត្តិពេលចែកចាយរួច';
+}
+
 export function setPalmSignName(value: string) {
-    if (palmSignState.busy || palmSignState.confirmation || palmSignState.results.some((row) => row.state === 'unknown')) return;
+    if (palmSignState.busy || palmSignState.confirmation || palmSignState.signWaiting.length || palmSignState.results.some((row) => row.state === 'unknown')) return;
     palmSignState.signMan = value;
 }
 
@@ -486,6 +531,7 @@ export async function checkZtoPalmSignStages() {
         if (op.generation === palmSignState.generation) {
             palmSignState.checking = false;
             if (op.current() && !palmSignState.busy && !palmSignState.confirmation && !finishPalmSign(op.current)) palmSignState.selectedCodes.forEach((code) => { void dispatchPalmSignCode(code); });
+            palmSignState.signWaiting.forEach(settleSignWaiting);
         }
     }
 }

@@ -378,6 +378,22 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             }
         });
 
+        it('⛔ select មិនបានទទួល focus ហើយប្រអប់ Barcode ទទួល focus មុន NATIVE_TAP_FOCUS_MS ➜ ការលើកចាស់រួមចូលការលើកថ្មី ➜ ចេញពី Barcode ➜ ចុះ ០ (មិនទុកទំព័រលើកចោល)', () => {
+            vi.useFakeTimers();
+            try {
+                el('hwScannerInput').getBoundingClientRect = () => rect(430 - st, 30);
+                raiseSearch();
+                el('entryListSearchInput').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: select }));
+                accessoryTo(el('hwScannerInput'));
+                vi.advanceTimersByTime(modalKeyboard.NATIVE_TAP_FOCUS_MS + 100);
+                expect(document.activeElement).toBe(el('hwScannerInput'));
+                el('hwScannerInput').blur();
+                expect(st).toBe(0);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
         it('⛔ គ្រប់ផ្លូវបើក ៖ Barcode (លើក) ➜ select ផ្ទាល់ · ស្វែងរក ➜ ∨ (accessory) ទៅ select ➜ ទំព័រមិនចុះ', () => {
             el('hwScannerInput').getBoundingClientRect = () => rect(430 - st, 30);
             el('hwScannerInput').focus({ preventScroll: true });

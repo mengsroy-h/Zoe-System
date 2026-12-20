@@ -928,7 +928,7 @@ function extendPageSnapHold(): void {
 function raisePageField(field: HTMLElement, by: number): void {
     const pages = elementOf('appPages');
     if (!pages || !(by > 0)) return;
-    const current = pageRaise && pageRaise.field === field ? pageRaise : null;
+    const current = pageRaise && (pageRaise.field === field || !sameNode(document.activeElement, pageRaise.field)) ? pageRaise : null;
     const release = current ? current.release : holdPageSnap();
     const moved = glidePageScroll(pages.scrollTop + by);
     if (moved > 0) extendPageSnapHold();

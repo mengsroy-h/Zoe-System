@@ -7,7 +7,7 @@ import { retrySessionVerification } from '../features/session';
 import { backToLoginForm, openRegisterForm, openResetPasswordForm, submitRegisterForm, submitResetPasswordForm } from '../features/account';
 import { closeEditBarcodeModal, openViewListModal, saveEditedBarcodePrice, toggleIndividualBarcodeClose } from '../features/barcode-ops';
 import { runBiometricUnlock } from '../features/biometric';
-import { connectLabelPrinter, disconnectLabelPrinter, printLatestPhoneLabel, toggleLabelAutoPrint } from '../features/label-printer';
+import { connectLabelPrinter, disconnectLabelPrinter, printLatestPhoneLabel, toggleLabelAutoPrint, toggleLabelFastSend } from '../features/label-printer';
 import { applySetupLinkFromInput, cancelPinEntryFlow, cancelPinSetupFlow, connectPendingSetupLink, saveFirebaseConfig, selectConfigBackend, toggleConfigManual } from '../features/config';
 import { closeConfigQrScanner, decodeConfigQrImage, openConfigQrScanner } from '../features/config-qr';
 import { fetchCustomerDataTableRows, filterCustomerDataTable } from '../features/customer-table';
@@ -227,6 +227,7 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     disconnectLabelPrinter,
     printLatestPhoneLabel,
     toggleLabelAutoPrint,
+    toggleLabelFastSend,
 });
 
 export const ACTION_NAMES: readonly string[] = Object.freeze(Object.keys(ACTION_REGISTRY));

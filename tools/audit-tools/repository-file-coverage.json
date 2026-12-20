@@ -6050,6 +6050,9 @@
     "tools/audit-tools/zoew/tests/label-printer.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/niimbot-transport-fast.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-companion-reject-renewal.test.ts": {
       "policy": "zoew-self-verification"
     },

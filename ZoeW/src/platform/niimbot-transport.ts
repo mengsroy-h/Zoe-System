@@ -25,13 +25,88 @@ export function niimbotServiceRank(uuid: string, preferred: readonly string[]): 
     return -1;
 }
 
-async function nativeClient(): Promise<NiimbotAbstractClient> {
-    const [lib, { BleClient }] = await Promise.all([import('@mmote/niimbluelib'), import('@capacitor-community/bluetooth-le')]);
+export const NIIMBOT_ROW_COMMANDS: readonly number[] = [0x83, 0x84, 0x85, 0x8a, 0x8d];
+export const NIIMBOT_PACK_MAX_BYTES = 240;
+export const NIIMBOT_PACK_MIN_BYTES = 64;
+export const NIIMBOT_LINK_IDLE_MS = 20_000;
 
-    class NiimbotCapacitorClient extends lib.NiimbotAbstractClient {
+export function niimbotRowFrame(data: Uint8Array): boolean {
+    const n = data ? data.length : 0;
+    return n >= 7 && data[0] === 0x55 && data[1] === 0x55 && data[n - 2] === 0xaa && data[n - 1] === 0xaa && NIIMBOT_ROW_COMMANDS.includes(data[2]);
+}
+
+export function niimbotPackLimit(mtu: number): number {
+    const payload = Math.floor(Number(mtu)) - 3;
+    if (!Number.isFinite(payload) || payload < NIIMBOT_PACK_MIN_BYTES) return 0;
+    return Math.min(payload, NIIMBOT_PACK_MAX_BYTES);
+}
+
+export class NiimbotRowPacker {
+    private frames: Uint8Array[] = [];
+    private size = 0;
+    limit: number;
+
+    constructor(limit: number) {
+        this.limit = limit;
+    }
+
+    add(frame: Uint8Array): Uint8Array | null {
+        let full: Uint8Array | null = null;
+        if (this.size > 0 && this.size + frame.length > this.limit) full = this.flush();
+        this.frames.push(frame);
+        this.size += frame.length;
+        return full;
+    }
+
+    flush(): Uint8Array | null {
+        if (!this.size) return null;
+        const out = new Uint8Array(this.size);
+        let at = 0;
+        for (const f of this.frames) {
+            out.set(f, at);
+            at += f.length;
+        }
+        this.clear();
+        return out;
+    }
+
+    clear(): void {
+        this.frames = [];
+        this.size = 0;
+    }
+
+    pending(): number {
+        return this.size;
+    }
+}
+
+export interface NiimbotFastLink {
+    rowPackLimit(): number;
+    setRowPacking(on: boolean): void;
+    rowPacking(): boolean;
+    linkBusy(): void;
+}
+
+export function niimbotFastLink(client: unknown): NiimbotFastLink | null {
+    const c = client as Partial<NiimbotFastLink> | null;
+    return c && typeof c.rowPackLimit === 'function' && typeof c.setRowPacking === 'function' && typeof c.rowPacking === 'function' && typeof c.linkBusy === 'function'
+        ? (c as NiimbotFastLink)
+        : null;
+}
+
+async function nativeClient(): Promise<NiimbotAbstractClient> {
+    const [lib, ble] = await Promise.all([import('@mmote/niimbluelib'), import('@capacitor-community/bluetooth-le')]);
+    const { BleClient, ConnectionPriority } = ble;
+
+    class NiimbotCapacitorClient extends lib.NiimbotAbstractClient implements NiimbotFastLink {
         private deviceId: string | undefined = undefined;
         private serviceUuid: string | undefined = undefined;
         private charUuid: string | undefined = undefined;
+        private packLimit = 0;
+        private packOn = false;
+        private packer = new NiimbotRowPacker(0);
+        private linkHigh = false;
+        private idleTimer: ReturnType<typeof setTimeout> | undefined = undefined;
 
         async connect(): Promise<ConnectionInfo> {
             await this.disconnect();
@@ -42,9 +117,7 @@ async function nativeClient(): Promise<NiimbotAbstractClient> {
             const deviceId = device.deviceId;
             await BleClient.connect(deviceId, () => {
                 if (this.deviceId !== deviceId) return;
-                this.deviceId = undefined;
-                this.serviceUuid = undefined;
-                this.charUuid = undefined;
+                this.resetLink();
                 this.emit('disconnect', new lib.DisconnectEvent());
             });
             this.deviceId = deviceId;
@@ -64,6 +137,11 @@ async function nativeClient(): Promise<NiimbotAbstractClient> {
                 await this.disconnect();
                 throw new Error('Suitable device characteristic not found');
             }
+            const mtu = await BleClient.getMtu(deviceId).catch(() => 0);
+            if (this.deviceId !== deviceId) throw new Error('Channel is closed');
+            this.packLimit = niimbotPackLimit(mtu);
+            this.packer = new NiimbotRowPacker(this.packLimit);
+            this.linkBusy();
             await BleClient.startNotifications(deviceId, found.service, found.characteristic, (value: DataView) => {
                 this.processRawPacket(value);
             });
@@ -86,17 +164,72 @@ async function nativeClient(): Promise<NiimbotAbstractClient> {
             this.stopHeartbeat();
             await this.waitPacketExchangesFinish();
             const deviceId = this.deviceId;
+            this.resetLink();
+            if (deviceId) await BleClient.disconnect(deviceId).catch(() => {});
+        }
+
+        private resetLink() {
             this.deviceId = undefined;
             this.serviceUuid = undefined;
             this.charUuid = undefined;
-            if (deviceId) await BleClient.disconnect(deviceId).catch(() => {});
+            this.packer.clear();
+            this.linkHigh = false;
+            if (this.idleTimer !== undefined) clearTimeout(this.idleTimer);
+            this.idleTimer = undefined;
+        }
+
+        rowPackLimit(): number {
+            return this.packLimit;
+        }
+
+        setRowPacking(on: boolean): void {
+            this.packOn = !!on;
+        }
+
+        rowPacking(): boolean {
+            return this.packOn && this.packLimit > 0;
+        }
+
+        linkBusy(): void {
+            const deviceId = this.deviceId;
+            if (!deviceId) return;
+            if (this.idleTimer !== undefined) clearTimeout(this.idleTimer);
+            this.idleTimer = setTimeout(() => {
+                this.idleTimer = undefined;
+                if (this.deviceId !== deviceId || !this.linkHigh) return;
+                this.linkHigh = false;
+                BleClient.requestConnectionPriority(deviceId, ConnectionPriority.CONNECTION_PRIORITY_BALANCED).catch(() => {});
+            }, NIIMBOT_LINK_IDLE_MS);
+            if (this.linkHigh) return;
+            this.linkHigh = true;
+            BleClient.requestConnectionPriority(deviceId, ConnectionPriority.CONNECTION_PRIORITY_HIGH).catch(() => {
+                if (this.deviceId === deviceId) this.linkHigh = false;
+            });
+        }
+
+        private async write(bytes: Uint8Array): Promise<void> {
+            if (!this.deviceId || !this.serviceUuid || !this.charUuid) throw new Error('Channel is closed');
+            await lib.Utils.sleep(this.packetIntervalMs);
+            if (!this.deviceId || !this.serviceUuid || !this.charUuid) throw new Error('Channel is closed');
+            await BleClient.writeWithoutResponse(this.deviceId, this.serviceUuid, this.charUuid, new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength));
         }
 
         async sendRaw(data: Uint8Array, force?: boolean): Promise<void> {
             const send = async () => {
                 if (!this.deviceId || !this.serviceUuid || !this.charUuid) throw new Error('Channel is closed');
-                await lib.Utils.sleep(this.packetIntervalMs);
-                await BleClient.writeWithoutResponse(this.deviceId, this.serviceUuid, this.charUuid, new DataView(data.buffer, data.byteOffset, data.byteLength));
+                try {
+                    if (this.rowPacking() && niimbotRowFrame(data)) {
+                        const full = this.packer.add(data);
+                        if (full) await this.write(full);
+                    } else {
+                        const pending = this.packer.flush();
+                        if (pending) await this.write(pending);
+                        await this.write(data);
+                    }
+                } catch (e) {
+                    this.packer.clear();
+                    throw e;
+                }
                 this.emit('rawpacketsent', new lib.RawPacketSentEvent(data));
             };
             if (force) await send();

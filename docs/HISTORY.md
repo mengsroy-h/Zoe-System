@@ -2052,7 +2052,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/backend-url-canonical.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/backup-config-private-files.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/barcode-key-encoding.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/barcode-origin.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/barcode-origin.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/batch-scan-save-outcome.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/batch-scan.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/biometric-android-prf.test.ts` | — | ផ្នែក ៨ |

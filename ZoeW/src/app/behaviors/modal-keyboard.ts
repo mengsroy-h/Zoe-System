@@ -93,7 +93,7 @@ let iosForecast = 0;
 let iosForecastMissed = false;
 let iosClosing = false;
 let iosKeyboardTimer: ReturnType<typeof setTimeout> | null = null;
-let pageRaise: { field: HTMLElement; by: number; page: string; release: () => void } | null = null;
+let pageRaise: { field: HTMLElement; by: number; page: string; release: () => void; seen: boolean } | null = null;
 let pageRaiseTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function keyboardVisibleViewport(): { top: number; height: number } | null {
@@ -772,11 +772,27 @@ function modalTapField(target: EventTarget | null): HTMLElement | null {
     return !uiState.isModalOpen && pageTapField(el) && (pageFieldStaysAboveKeyboard(el) || pageFieldRaiseFor(el) > 0) ? el : null;
 }
 
+function androidPageRaise(): boolean {
+    return !usesIOSPanelHandoff() && isAndroidDevice();
+}
+
 function pageTapField(el: Element | null): boolean {
-    return !!el && PAGE_TAP_FIELDS.some((name) => elementOf(name) === el);
+    if (!el) return false;
+    if (PAGE_TAP_FIELDS.some((name) => elementOf(name) === el)) return true;
+    return androidPageRaise() && ENTRY_SEARCH_FIELDS.some((name) => elementOf(name) === el) && !entrySearchMovesField();
+}
+
+function pageKeyboardLine(): number | null {
+    const view = keyboardVisibleViewport();
+    if (view) return view.top + view.height;
+    if (!isNativeAndroid() || !uiState.keyboardOpen) return null;
+    const height = Math.round(window.innerHeight);
+    return Number.isFinite(height) && height > 0 ? height : null;
 }
 
 function expectedKeyboardLine(el: HTMLElement, height: number): number {
+    const known = androidPageRaise() ? pageKeyboardLine() : null;
+    if (known !== null) return known;
     const seen = rememberedKeyboardInset(el);
     const phone = window.innerWidth < PAGE_TAP_PHONE_MAX_WIDTH && height > window.innerWidth;
     return height - (seen > 0 ? seen : Math.round(height * (phone ? PAGE_TAP_PHONE_KEYBOARD_RATIO : PAGE_TAP_KEYBOARD_RATIO)));
@@ -790,10 +806,11 @@ export function pageFieldStaysAboveKeyboard(el: HTMLElement): boolean {
 }
 
 function pageRaiseNeeded(el: HTMLElement, line: number): number {
-    if (!usesIOSPanelHandoff() || window.innerWidth >= SEARCH_PULL_UP_MAX_WIDTH || uiState.isModalOpen) return 0;
+    const android = androidPageRaise();
+    if ((!usesIOSPanelHandoff() && !android) || window.innerWidth >= SEARCH_PULL_UP_MAX_WIDTH || uiState.isModalOpen) return 0;
     const pages = elementOf('appPages');
     const { side, main } = activePanelSections();
-    if (!pages || !side || !main || !side.contains(el)) return 0;
+    if (!pages || !side || !main || !(side.contains(el) || (android && main.contains(el)))) return 0;
     const box = el.getBoundingClientRect();
     const need = Math.ceil(box.bottom + MODAL_KEYBOARD_GAP_PX - line);
     if (!Number.isFinite(need) || need <= 0 || !(box.height > 0)) return 0;
@@ -840,7 +857,7 @@ function raisePageField(field: HTMLElement, by: number): void {
         release();
         return;
     }
-    pageRaise = { field, by: (current ? current.by : 0) + Math.max(0, moved), page: uiState.currentAppPage, release };
+    pageRaise = { field, by: (current ? current.by : 0) + Math.max(0, moved), page: uiState.currentAppPage, release, seen: current ? current.seen : false };
 }
 
 function clearPageRaiseTimer(): void {
@@ -875,13 +892,22 @@ function notePageFieldBlur(e: FocusEvent): void {
 function settlePageRaise(): void {
     pageRaiseTimer = null;
     const field = document.activeElement as HTMLElement | null;
-    const view = pageTapField(field) ? keyboardVisibleViewport() : null;
-    if (!field || !view) return;
-    raisePageField(field, pageRaiseNeeded(field, view.top + view.height));
+    if (!field || !pageTapField(field)) return;
+    const line = pageKeyboardLine();
+    const raise = pageRaise && pageRaise.field === field ? pageRaise : null;
+    if (line === null) {
+        if (raise && raise.seen && androidPageRaise()) {
+            modalTapFocused = null;
+            lowerPageField();
+        }
+        return;
+    }
+    if (raise) raise.seen = true;
+    raisePageField(field, pageRaiseNeeded(field, line));
 }
 
 function notePageKeyboardResize(): void {
-    if (!usesIOSPanelHandoff() || !pageTapField(document.activeElement)) return;
+    if ((!usesIOSPanelHandoff() && !androidPageRaise()) || !pageTapField(document.activeElement)) return;
     clearPageRaiseTimer();
     pageRaiseTimer = setTimeout(settlePageRaise, IOS_KEYBOARD_SETTLE_MS);
 }

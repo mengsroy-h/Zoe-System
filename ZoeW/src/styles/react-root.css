@@ -1278,3 +1278,13 @@ html.ios-scroll-edge .side-drawer {
 .terms-gate-left { align-items: center; justify-content: center; gap: 12px; text-align: center; }
 .terms-gate-left .terms-gate-note { max-width: 420px; margin: 0; font-size: calc(14.5 * var(--fs-unit)); line-height: 1.75; color: var(--text-muted); }
 .terms-gate-left button { padding: 0 22px; }
+.collected-closers { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border-color); }
+.collected-closers-title { font-size: calc(10.5 * var(--fs-unit)); font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
+.collected-closer { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 5px 8px; margin-bottom: 4px; }
+.collected-closer-row { display: flex; justify-content: space-between; gap: 8px; font-size: calc(11 * var(--fs-unit)); color: var(--text-main); }
+.collected-closer-row + .collected-closer-row { margin-top: 1px; font-size: calc(10 * var(--fs-unit)); color: var(--text-muted); }
+.collected-closer-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.collected-closer-sum { white-space: nowrap; }
+.collected-closer-bar { height: 3px; margin-top: 4px; border-radius: 2px; background: var(--border-color); overflow: hidden; }
+.collected-closer-bar > span { display: block; height: 3px; background: var(--money-collected); }
+.collected-closer.is-unknown .collected-closer-bar > span { background: var(--text-muted); }

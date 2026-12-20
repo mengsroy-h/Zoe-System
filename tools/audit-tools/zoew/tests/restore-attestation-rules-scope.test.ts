@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 const root = path.resolve(__dirname, '../../../..');
 const require = createRequire(import.meta.url);
-const { restoreAttestationRulesProjection, restoreRowClaimRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection, restoreSourceLockRulesProjection } = require(root + '/tools/audit-tools/restore-attestation-rules-scope.cjs');
+const { restoreAttestationRulesProjection, restoreCloserRulesProjection, restoreRowClaimRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection, restoreSourceLockRulesProjection } = require(root + '/tools/audit-tools/restore-attestation-rules-scope.cjs');
 const load = (version: string) => JSON.parse(fs.readFileSync(root + '/supabase/migrations/' + version + '_zoe_rules.sql', 'utf8').split('$zoe_rules_json$')[1]);
 const before = load('20261114010845'), after = load('20261114161533');
 const publication = load('20261114181432');
@@ -108,5 +108,23 @@ for (const [name, mutate] of [
 ] as const) it('A756 ៖ rejects a controlled row claim mutation: ' + name, () => {
     const changed = structuredClone(rowClaim); mutate(changed);
     expect(() => restoreRowClaimRulesProjection(changed)).toThrow();
+    expect(() => restoreAttestationRulesProjection(changed, before)).toThrow();
+});
+const closer = load('20261220031953');
+it('A761 ៖ projects only the barcode closedBy field onto the row claim tree', () => {
+    const saved = JSON.stringify(closer);
+    expect(restoreCloserRulesProjection(closer)).toEqual(rowClaim);
+    expect(restoreAttestationRulesProjection(closer, before)).toEqual(before);
+    expect(JSON.stringify(closer)).toBe(saved);
+});
+for (const [name, mutate] of [
+    ['history closedBy accepts any value', (r: any) => { r.c.zoew_scan_history_cod_dod.x.r.c.barcodes.x.r.c.closedBy.v = { t: 'l', v: true }; }],
+    ['trash closedBy accepts any value', (r: any) => { r.c.zoew_recently_deleted_cod_dod.x.r.c.barcodes.x.r.c.closedBy.v = { t: 'l', v: true }; }],
+    ['history closedBy made writable', (r: any) => { r.c.zoew_scan_history_cod_dod.x.r.c.barcodes.x.r.c.closedBy.w = { t: 'l', v: true }; }],
+    ['unrelated revenue rule', (r: any) => { r.c.zoew_daily_revenue_cod_dod.x.r.v = { t: 'l', v: true }; }],
+    ['optimization hint poisoned', (r: any) => { r.c.zoew_scan_history_cod_dod.x.r.w.f = { b: 'r', l: ['foreign'] }; }]
+] as const) it('A761 ៖ rejects a controlled closedBy mutation: ' + name, () => {
+    const changed = structuredClone(closer); mutate(changed);
+    expect(() => restoreCloserRulesProjection(changed)).toThrow();
     expect(() => restoreAttestationRulesProjection(changed, before)).toThrow();
 });

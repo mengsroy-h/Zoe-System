@@ -22,7 +22,11 @@ const IOS_FROZEN_MINOR = 6;
 const IOS_UNFROZEN_MAJOR = 26;
 const SAFARI_26_FEATURES = ['anchor-name: --zoe', 'animation-timeline: scroll()'];
 
+const CLOSER_SALT = 'zoew-closer:';
+const CLOSER_BYTES = 4;
+
 let devicePending: Promise<DeviceInfo> | null = null;
+let closerKey = '';
 
 function cleanDeviceText(value: unknown, max: number): string {
     if (typeof value !== 'string') return '';
@@ -131,6 +135,20 @@ export async function appSerialOf(appId: string): Promise<string> {
     }
 }
 
+export async function closerKeyOf(serial: string): Promise<string> {
+    if (!serial) return '';
+    try {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(CLOSER_SALT + serial));
+        return Array.from(new Uint8Array(digest).slice(0, CLOSER_BYTES)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) {
+        return '';
+    }
+}
+
+export function deviceCloserKey(): string {
+    return closerKey;
+}
+
 function shareWithLicense(info: DeviceInfo): boolean {
     try {
         const lic: any = window.ZoeLicense;
@@ -168,6 +186,8 @@ export function loadDeviceInfo(): Promise<DeviceInfo> {
             serial = await withTimeout(appSerialOf(appId), DEVICE_INFO_TIMEOUT_MS, 'Device serial timed out').catch(() => '');
             if (serial) serialKind = 'app-id';
         }
+        const closer = serial ? await withTimeout(closerKeyOf(serial), DEVICE_INFO_TIMEOUT_MS, 'Device closer timed out').catch(() => '') : '';
+        if (closer) closerKey = closer;
         const info: DeviceInfo = { state: 'ready', model: model, platform: platform, serial: serial, serialKind: serialKind };
         uiState.deviceInfo = info;
         const licenseLoaded = shareWithLicense(info) || !!window.ZoeLicense;

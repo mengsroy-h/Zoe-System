@@ -376,6 +376,11 @@ export function createSupabaseSdk(makeTransport, env): SupabaseSdk {
             await auth._transport.rpc('note_my_device', { p_serial: String(meta.serial), p_model: String(meta.model || ''), p_platform: String(meta.platform || '') }, 20000);
             return admitted();
         },
+        async listShopDevices(auth) {
+            if (!auth || !auth.currentUser || !auth._account) return null;
+            const out = await auth._transport.rpc('list_my_shop_devices', {}, 20000);
+            return Array.isArray(out) ? out : null;
+        },
         async getIdTokenResult(user) {
             const app = user && apps.find((candidate) => candidate._auth?.currentUser === user);
             const auth = app?._auth;

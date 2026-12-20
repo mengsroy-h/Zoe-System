@@ -106,6 +106,26 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.288] — 2026-12-20 · 📱 ចំណូលតាមទូរស័ព្ទនីមួយៗ ក្នុង «💵 ចំណូលប្រចាំថ្ងៃ» (A761)
+
+**ZoeW** (`zoew-v551` ➜ `zoew-v552`) · ⛔ **ZoeKeyGen មិនប្រែ** · **Firebase rules ប្រែ** (`firebase-database.rules.json` ➜ `firebase-database.rules.min.json` ២៥២ ១១៣ byte · នៅសល់ ៤៧ byte ក្រោម `RULES_PUBLISH_MAX_BYTES`) · Supabase ៖ migration ថ្មី ៣ (`20261220031953_zoe_rules.sql` · `20261220031954_zoe_rules_fast_sync.sql` · `20261220040000_zoe_shop_devices.sql`) · គ្មាន Function · env · ឯកសារ LOCK (ZTO · forbidden zone · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «បង្ហាញចំនួនសរុបកញ្ចប់នឹងតម្លៃ បិទបញ្ជីដោយទូរស័ព្ទនីមួយៗ តាម model ឬ serial» · ជ្រើស «ក · ក្នុង 💵 ចំណូលប្រចាំថ្ងៃ» · «បិទបញ្ជី គឺចុច យក ឬ Sign» · «ដាក់បង្ហាញ ៛ ផង»។
+- **`src/features/device-info.ts`** `closerKeyOf()` · `deviceCloserKey()` ៖ លេខកូដទូរស័ព្ទ ៨ hex = SHA-256(`zoew-closer:` + serial) ៤ byte (serial ពេញមិនចេញពីទូរស័ព្ទ) · គណនាម្តងក្នុង `loadDeviceInfo()`។
+- **`src/domain/barcode.ts`** `stampBarcodeCloser()` ៖ Barcode ប្តូរពីបើកទៅបិទ ➜ `closedBy` = លេខកូដ (ទម្រង់ `[0-9a-f]{8}` តែប៉ុណ្ណោះ) · Barcode ដែល server បិទរួច ➜ អ្នកបិទដើមដដែល · `applyBarcodeCloseState(…, false)` លុប `closedBy` ជាមួយ `closedAt`។
+- **`src/features/barcode-ops.ts`** (`toggleIndividualBarcodeClose()` ➜ `applyBarcodeCloseChange(…, { closedBy })`) · **`src/features/entry-ops.ts`** (`toggleCloseStatus()`) · **`src/services/palm-sign-transport.ts`** (`recordSigned()` ៖ Sign តាម ZTO Palm) ៖ កត់ `closedBy` ក្នុងទិដ្ឋភាព និងក្នុង transaction ដដែល (ទាំងផ្លូវ journal `applyClose()` និងផ្លូវផ្ទាល់) · ការត្រឡប់ក្រោយបរាជ័យ ស្តារ `closedBy` ចាស់។ ZTO បិទស្វ័យប្រវត្តិ (sweep · list sync) ➜ គ្មាន `closedBy`។
+- **`src/domain/collected.ts`** `collectedClosersOfDay()` ៖ រាប់តាមថត `zoew_daily_collected_cod_dod/<ថ្ងៃ>` (ផលបូក = សរុបថ្ងៃ) ផ្គូផ្គង Barcode បិទថ្ងៃនោះក្នុងប្រវត្តិ និងធុងសំរាម (ទិន្នន័យក្នុង memory ស្រាប់ ➜ គ្មានការអានបន្ថែម) ៖ មាន `closedBy` ➜ ទូរស័ព្ទនោះ · គ្មាន តែមាន `ztoSignedAt` ➜ «បិទតាម ZTO ស្វ័យប្រវត្តិ» · ផ្សេង ➜ «មិនដឹងទូរស័ព្ទ»។ ⛔ ថត collected នៅ `{ c, d }` ២ key ដដែល (Palm cleanup ទាំង client និង SQL ទាមទារ ២ key)។
+- **`src/features/stats-modals.ts`** · **`src/ui/modal-stack.ts`** · **`src/app/components/stats/StatsCards.tsx`** · **`src/styles/react-root.css`** ៖ កាតថ្ងៃនីមួយៗបង្ហាញជួរ «📱 តាមទូរស័ព្ទដែលចុច «យក» ឬ Sign» ៖ ម៉ូដែល · លេខកូដ ៤ តួចុងក្រោយ · ចំនួន · $ · ៛ (អត្រាប្រាក់ក្នុង App) · ភាគរយ។
+- **`src/features/shop-device.ts`** `refreshShopDeviceDirectory()` · **`src/services/supabase-sdk.ts`** `listShopDevices()` · **`supabase/migrations/20261220040000_zoe_shop_devices.sql`** RPC `list_my_shop_devices()` (authenticated · ហាងពី `current_tenant_id()` · ផ្តល់តែលេខកូដ · ម៉ូដែល · ប្រព័ន្ធ · ≤ ៣០) ៖ ហាង Supabase បង្ហាញម៉ូដែលទូរស័ព្ទផ្សេង · ហៅតែពេលបើកផ្ទាំង (ម្តងក្នុង ៥ នាទី)។ ហាង Firebase ៖ ទូរស័ព្ទនេះបង្ហាញម៉ូដែល · ទូរស័ព្ទផ្សេងបង្ហាញ «ទូរស័ព្ទ ••xxxx»។
+- **rules** ៖ `barcodes/$idx/closedBy` (`newData.isString()`) ក្នុងប្រវត្តិ និងធុងសំរាម · flat map/hash ផ្លូវលឿនថ្មី (`20261220031954_zoe_rules_fast_sync.sql` ៖ map បង្កើតដោយ algorithm ដូច `supabase-zto-import-perf.test.ts` · ផ្ទៀងថា map មុនបង្កើតឡើងវិញស្មើ byte)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- **A761** ៖ ពីមុន ៖ App ស្គាល់ model/serial ទូរស័ព្ទ (Supabase `member_devices`) តែការបិទ «យក» ឬ Sign មិនកត់ទូរស័ព្ទ ➜ ហាងដែលទូរស័ព្ទ ៥ គ្រឿងប្រើគណនីតែមួយ មិនអាចបែងចែកចំណូលតាមទូរស័ព្ទបាន។ ឥឡូវ ៖ ចាប់ពីកំណែនេះ ការបិទថ្មីកត់ទូរស័ព្ទ · ការបិទមុនបង្ហាញ «មិនដឹងទូរស័ព្ទ»។
+- **A761** ៖ ល្បឿន ៖ `closedBy` ទៅជាមួយ transaction បិទដដែល (គ្មាន round trip ថ្មី · +~២០ byte ក្នុងមួយ Barcode បិទ) · ការរាប់រត់តែពេលបើកផ្ទាំង 💵 លើទិន្នន័យក្នុង memory · RPC បញ្ជីទូរស័ព្ទ ១ ដង / ៥ នាទី តែពេលបើកផ្ទាំង · ផ្លូវលឿន `zoe_write` Supabase នៅបើក (flat map/hash ថ្មី)។
+- **A761** ៖ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/closer-per-device.test.ts` (ថ្មី ១០ ៖ ចុច «យក» · បើកវិញ · ZTO ស្វ័យប្រវត្តិ · server បិទរួចដោយទូរស័ព្ទផ្សេង · បិទទាំងជួរ · គ្មាន serial · Sign Palm · ទម្រង់លេខកូដ · រូបមន្ត SHA-256 ស្មើ SQL · ផលបូកតាមទូរស័ព្ទ = សរុបថ្ងៃ ៖ ៦ ធ្លាក់លើកូដមុន) · `supabase-rls-test.js` ថ្មី ៣ (`list_my_shop_devices` ៖ ឃើញតែហាងខ្លួន · anon denied · គ្មានហាង) · `rules-boolean-grouping.test.ts` ៣៩៩ ➜ ៤០១។
+- **A761** ៖ **`tools/audit-tools/restore-attestation-rules-scope.cjs`** `restoreCloserRulesProjection()` ៖ ដក `closedBy` ពីប្រវត្តិ និងធុងសំរាម ហើយទាមទារ digest rules ពីមុន (`supabase-pickup-reset-applied` · `emu/scan-operation-rules-test` ទទួល rules ថ្មី · field guard ផ្សេង ➜ ធ្លាក់) · `restore-attestation-rules-scope.test.ts` +៦។
+- **A761** ៖ **`tools/audit-tools/supabase-rls-test.js`** `liveMutation()` ៖ SQL របស់ mutation នីមួយៗបង្កើតពេលរត់ mutation នោះ (មិនមែនទាំង ១២៥ ព្រមគ្នា) ➜ migration ថ្មី ១.៦ MB ធ្វើឲ្យ heap ៤ GB ពេញក្នុង CI · វាស់ ៖ ពីមុនអស់ memory (heap ៤ GB) · ឥឡូវ heap ខ្ពស់បំផុត ៣២៧ MB · ៧០៧ ជាប់ · mutation ១២៥ ដដែល · **`empty-state-truth-test.js`** ៖ `renderCollectedStatsView` ពិត · `refreshShopDeviceDirectory` stub (បណ្តាញ)។
+- **A761** ៖ សកម្មភាពដោយដៃ ៖ ហាង Firebase ៖ Publish `firebase-database.rules.min.json` ក្នុង Firebase Console **មុន** merge (មិនដូច្នោះ ការបិទពីកំណែថ្មីត្រូវ rules ចាស់បដិសេធ ព្រោះ `closedBy` ជា `$other`) · ហាង Supabase ៖ migration ទាំង ៣ អនុវត្តពេល merge។
+
 ### ZoeW [2.50.287] — 2026-12-20 · ✍️ Sign ៖ ចំនួនយកពេលទូរស័ព្ទច្រើនបិទព្រមគ្នា · ចុច Sign ពេលកញ្ចប់កំពុងចែកចាយ · ZTO បដិសេធ ➜ Sentry (A758 · A759 · A760)
 
 **ZoeW** (`zoew-v550` ➜ `zoew-v551`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK · គ្មាន alert rule Sentry ថ្មី · PR តែមួយ (រួម PR ៣ តាមសំណើម្ចាស់គម្រោង)។
@@ -1783,7 +1803,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `dom-hygiene` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `duplicate-money-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
 | `duplicate-scan-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
-| `empty-state-truth-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `empty-state-truth-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/app-network-e2e-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/app-writes-rules-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/crud-rules-flow` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2028,6 +2048,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/closer-per-device.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/code128-parity.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/collected-deduction-landed.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/collected-measurable-shape.test.ts` | — | ផ្នែក ៩ |

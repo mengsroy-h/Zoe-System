@@ -13,6 +13,17 @@ export interface DailyStatCard {
     pendingText: string;
 }
 
+export interface CollectedCloserRow {
+    key: string;
+    name: string;
+    detail: string;
+    count: number;
+    total: string;
+    riel: string;
+    share: string;
+    known: boolean;
+}
+
 export interface CollectedStatCard {
     day: string;
     count: number;
@@ -20,6 +31,7 @@ export interface CollectedStatCard {
     dod: string;
     total: string;
     riel: string;
+    devices?: CollectedCloserRow[];
 }
 
 export interface CardsView<T> { empty: string | null; cards: T[]; note?: string | null }
@@ -73,6 +85,24 @@ export function CollectedStatsCards() {
                     <div className="stat-money-row money-collected">
                         ចំណូលថ្ងៃនេះ៖ <strong>${c.total}</strong> ({c.riel} ៛)
                     </div>
+                    {c.devices && c.devices.length ? (
+                        <div className="collected-closers">
+                            <div className="collected-closers-title">📱 តាមទូរស័ព្ទដែលចុច «យក» ឬ Sign</div>
+                            {c.devices.map((d) => (
+                                <div className={d.known ? 'collected-closer' : 'collected-closer is-unknown'} key={d.key}>
+                                    <div className="collected-closer-row">
+                                        <span className="collected-closer-name">{d.name}</span>
+                                        <span className="collected-closer-sum"><strong>{d.count}</strong> កញ្ចប់ · <strong className="money-collected">${d.total}</strong></span>
+                                    </div>
+                                    <div className="collected-closer-row">
+                                        <span>{d.detail}</span>
+                                        <span className="collected-closer-sum">{d.riel} ៛ · {d.share}</span>
+                                    </div>
+                                    <div className="collected-closer-bar"><span style={{ width: d.share }} /></div>
+                                </div>
+                            ))}
+                        </div>
+                    ) : null}
                 </div>
             ))}
         </>

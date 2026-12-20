@@ -99,7 +99,8 @@ const REAL_FNS = [
     'barcodeEntriesOf', 'normalizeBarcodesOf', 'applyBarcodeCloseState', 'barcodeZtoSigned',     'itemHasRestoreMarkers', 'dropStaleRestoreMarkers', 'barcodeRegistryKey',
     'ledgerNumber', 'getPickupPhoneKey', 'countPickedUpCustomers',
     'getFormattedDate', 'armLateCommit', 'modalIsOpen', 'viewListModalShowing', 'notifyIfSlow',
-    'collectedSettleHolds', 'holdCollectedSettle', 'toggleIndividualBarcodeClose', 'applyBarcodeCloseChange', 'toggleCloseStatus'
+    'collectedSettleHolds', 'holdCollectedSettle', 'toggleIndividualBarcodeClose', 'applyBarcodeCloseChange', 'toggleCloseStatus',
+    'stampBarcodeCloser', 'deviceCloserKey'
 ];
 // ឈ្មោះខាងក្រោមប្រែតាមម៉ូដែល ៖ tree មុនកែប្រើ **delta** ចំណែក tree ក្រោយ
 // កែប្រើ **សំណុំ barcode**។ យកអ្វីដែលមាន — កុំបញ្ឈប់ checker (មេរៀន 2.19.3)។
@@ -341,7 +342,7 @@ function makeDevice(shared, name) {
         },
         clearTimeout: (t) => { dev.timers.delete(t); return clearTimeout(t); },
         document: { getElementById: () => null },
-        confirm: () => true,
+        confirm: () => true, closerKey: '',
         appLocalStore: storage, appSessionStore: storage,
         auth: { currentUser: { uid: 'fixture-user' } }, isInitializingFirebase: false,
         pickupPendingVersion: 0, dataState: { pickupPendingVersion: 0 },

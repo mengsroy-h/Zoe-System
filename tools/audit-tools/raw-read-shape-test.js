@@ -71,11 +71,11 @@ async function makeCtx(src, options, closePlan) {
     };
     vm.createContext(ctx);
     vm.runInContext("var SCANNER_LOOKUP_BARCODE_INDEX_FIELD = '__zoeScannerLookupIndex';", ctx);
-    vm.runInContext('var deletedItems = []; var activeRestoreClaims = new Map(); var dbListenerPendingPaths = new Set(); const DB_LISTENER_KEY_DELETED = "deleted";', ctx);
+    vm.runInContext('var deletedItems = []; var activeRestoreClaims = new Map(); var dbListenerPendingPaths = new Set(); var closerKey = \'\'; const DB_LISTENER_KEY_DELETED = "deleted";', ctx);
     for (const fn of ['barcodeEntriesOf', 'normalizeBarcodesOf', 'applyBarcodeCloseState', 'barcodeSignIdentity',
                       'itemHasRestoreMarkers', 'isActiveRestoreClaim', 'dropStaleRestoreMarkers',
                       'getPickupPhoneKey', 'barcodeRegistryKey', 'pickupBarcodeKey', 'collectPickupMarks',
-                      'safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'generateUniqueId']) {
+                      'safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'generateUniqueId', 'stampBarcodeCloser', 'deviceCloserKey']) {
         const code = extractFn(src, fn);
         if (code) vm.runInContext(protocol.withoutBindings(code), ctx);
     }
@@ -129,7 +129,7 @@ async function makeCtx(src, options, closePlan) {
         const matches = declarationsByModule.filter(node => node.type === 'FunctionDeclaration' && node.id.name === sourceName);
         if (matches.length !== 1) throw new Error('raw-read-shape: ambiguous or missing actual function ' + sourceName);
         const fn = matches[0];
-        const captures = ['closeAuthGeneration', 'closeDatabase', 'closeIsCurrent', ...(sourceName === 'applyBarcodeCloseChange' ? ['opts'] : ['closeChangeOf', 'applyWholeClose', 'localMarkedKeys', 'wholeCloseMarks'])];
+        const captures = ['closeAuthGeneration', 'closeDatabase', 'closeIsCurrent', ...(sourceName === 'applyBarcodeCloseChange' ? ['opts'] : ['closer', 'closeChangeOf', 'applyWholeClose', 'localMarkedKeys', 'wholeCloseMarks'])];
         const declarations = captures.map(name => fn && fn.body.body.find(node => node.type === 'VariableDeclaration'
             && node.declarations.some(declaration => declaration.id.name === name)));
         if (declarations.some(node => !node)) throw new Error('raw-read-shape: missing actual close session capture in ' + sourceName);

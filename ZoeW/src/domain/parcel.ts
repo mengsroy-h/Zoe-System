@@ -52,6 +52,7 @@ export interface ParcelBarcode {
     time?: string;
     createdAt?: number;
     closedAt?: number;
+    closedBy?: string;
     lockerUpdatedAt?: number;
     lockerUpdatedBy?: string;
     lockerRevision?: number;

@@ -3,6 +3,7 @@ import { dataState, firebaseState, securityState } from '../core/state';
 import { barcodeSignIdentity } from '../domain/barcode';
 import { addZtoIdentityHeader, buildLookupRequestHeaders } from '../features/lookup-api';
 import { applyBarcodeCloseChange } from '../features/barcode-ops';
+import { deviceCloserKey } from '../features/device-info';
 import { scheduleZtoFinalMarks } from '../features/zto-final-marks';
 import { setZtoPickupVerdict, ztoSignedTimeMillis } from '../features/zto-status';
 import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from '../features/zto-palm-login';
@@ -133,7 +134,8 @@ export async function recordSigned(itemId: string, code: string, current: () => 
     if (barcode?.isClosed && expectedSignIdentity === undefined) return true;
     if (!barcode) return false;
     const closedAt = signedAt === undefined ? 0 : ztoSignedTimeMillis(signedAt);
-    return await applyBarcodeCloseChange(itemId, code, true, { silent: true, showModal: false, ...(expectedSignIdentity !== undefined ? { expectedSignIdentity } : {}),
+    const closedBy = deviceCloserKey();
+    return await applyBarcodeCloseChange(itemId, code, true, { silent: true, showModal: false, ...(closedBy ? { closedBy } : {}), ...(expectedSignIdentity !== undefined ? { expectedSignIdentity } : {}),
         ...(closedAt ? { closedAt } : {}) }) === true;
 }
 

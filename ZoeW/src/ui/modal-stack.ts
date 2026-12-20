@@ -36,16 +36,27 @@ export function buildStatCardItem(label, key, cod, dod, count, collectedValue, m
     };
 }
 
-export function buildCollectedCardItem(day, totals) {
+export function buildCollectedCardItem(day, totals, closers?) {
     const sums = (totals && typeof totals === 'object')
         ? totals : { cod: 0, dod: 0, total: 0, count: 0 };
+    const devices = (Array.isArray(closers) ? closers : []).filter((row) => row && row.count > 0).map((row) => ({
+        key: row.closer || 'unknown',
+        name: row.name,
+        detail: row.detail,
+        count: row.count,
+        total: row.total.toFixed(2),
+        riel: Math.round(row.total * dataState.exchangeRateRiel).toLocaleString(),
+        share: sums.count > 0 ? Math.round(row.count * 100 / sums.count) + '%' : '0%',
+        known: row.known === true
+    }));
     return {
         day: day,
         count: sums.count,
         cod: sums.cod.toFixed(2),
         dod: sums.dod.toFixed(2),
         total: sums.total.toFixed(2),
-        riel: Math.round(sums.total * dataState.exchangeRateRiel).toLocaleString()
+        riel: Math.round(sums.total * dataState.exchangeRateRiel).toLocaleString(),
+        devices: devices
     };
 }
 

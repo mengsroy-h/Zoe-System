@@ -253,10 +253,9 @@ const MUTATION_JOBS = Math.max(1, Math.min(8, parseInt(process.env.SUPABASE_RLS_
 function liveMutation(from, to) {
     let at = -1;
     for (let i = migrationTexts.length - 1; i >= 0; i--) if (migrationTexts[i].includes(from)) { at = i; break; }
-    if (at < 0) return { hits: 0, file: '', at, suffix: '' };
+    if (at < 0) return { hits: 0, file: '', at, suffix: () => '' };
     const hits = migrationTexts[at].split(from).length - 1;
-    const mutated = migrationTexts[at].replace(from, () => to);
-    return { hits, file: migrationFiles[at], at, suffix: [mutated].concat(migrationTexts.slice(at + 1)).join('\n;\n') };
+    return { hits, file: migrationFiles[at], at, suffix: () => [migrationTexts[at].replace(from, () => to)].concat(migrationTexts.slice(at + 1)).join('\n;\n') };
 }
 
 const configPath = path.join(ROOT, 'supabase', 'config.toml');
@@ -1572,7 +1571,7 @@ async function main() {
         if (live.hits !== 1) {
             return ['mutation «' + label + '» ៖ anchor ត្រូវលេចម្តងគត់ក្នុង migration ចុងក្រោយដែលកំណត់វា' + (live.file ? ' (' + live.file + ')' : '') + ' (ឃើញ ' + live.hits + ')', false];
         }
-        const { results, applied } = await suite('default-grants', live.suffix, true, templates.get(live.at));
+        const { results, applied } = await suite('default-grants', live.suffix(), true, templates.get(live.at));
         const caught = results.filter((r) => !r.pass);
         return ['mutation «' + label + '» ➜ ' + (applied ? 'ចាប់ដោយ «' + (caught[0] ? caught[0].label : '—') + '»' : 'SQL អនុវត្តមិនបាន (មិនរាប់)'),
             applied && caught.length > 0];

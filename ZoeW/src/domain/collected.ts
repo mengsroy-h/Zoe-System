@@ -310,20 +310,20 @@ export function collectedClosersOfDay(day, record, rows): CollectedCloserTally[]
             found.get(key).push(barcode);
         });
     });
-    const tallies = new Map<string, CollectedCloserTally>();
+    const sums = new Map<string, { count: number; c: number; d: number }>();
     keys.forEach((key) => {
         const closer = collectedCloserOf(found.get(key) || []);
-        let tally = tallies.get(closer);
-        if (!tally) tallies.set(closer, tally = { closer: closer, count: 0, cod: 0, dod: 0, total: 0 });
-        tally.count += 1;
-        tally.cod += set[key].c;
-        tally.dod += set[key].d;
+        let sum = sums.get(closer);
+        if (!sum) sums.set(closer, sum = { count: 0, c: 0, d: 0 });
+        sum.count += 1;
+        sum.c += set[key].c;
+        sum.d += set[key].d;
     });
     const rank = (closer) => closer === COLLECTED_CLOSER_UNKNOWN ? 2 : closer === COLLECTED_CLOSER_ZTO ? 1 : 0;
-    return [...tallies.values()].map((tally) => {
-        const cod = Math.round(tally.cod * 100) / 100;
-        const dod = Math.round(tally.dod * 100) / 100;
-        return { closer: tally.closer, count: tally.count, cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100 };
+    return [...sums.entries()].map(([closer, sum]): CollectedCloserTally => {
+        const cod = Math.round(sum.c * 100) / 100;
+        const dod = Math.round(sum.d * 100) / 100;
+        return { closer: closer, count: sum.count, cod: cod, dod: dod, total: Math.round((cod + dod) * 100) / 100 };
     }).sort((a, b) => rank(a.closer) - rank(b.closer) || b.count - a.count || (a.closer < b.closer ? -1 : a.closer > b.closer ? 1 : 0));
 }
 

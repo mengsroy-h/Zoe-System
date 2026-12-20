@@ -78,6 +78,7 @@
 
 > ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែចុងក្រោយ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។ កំណែក្នុងវង់ក្រចកប្រាប់តែពេលមុខងារចូល; ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល ត្រូវបានបញ្ចូលគ្នាជាជំហានបច្ចុប្បន្នតែមួយ។
 
+- **⌨️ keyboard ស្កេន 2.50.291 (A768)**៖ ផ្ទៀង APK · PWA · iPhone តាមផ្នែក ១។
 - **🔄 race ពីរឧបករណ៍/ពីរផ្ទាំង (2.50.280 · A747–A750)**៖ ក្រោយ merge (migration `20261218100000_zoe_write_start_seq.sql` អនុវត្តលើ Supabase ពិត) ៖ ហាង Supabase ទូរស័ព្ទពីរ ➜ B បិទ/លុបកញ្ចប់ ពេល A កែការកំណត់ដដែល ➜ A ឃើញការកែរបស់ B ក្នុងពីរបីវិនាទី · បើក App ពីរផ្ទាំងលើកុំព្យូទ័រ ➜ ស្កេនក្នុងផ្ទាំងមួយ ➜ កញ្ចប់ចូលប្រវត្តិ (មិនបាត់)។
 - **⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (2.50.277 · 2.50.280 · A744)**៖ ដាក់ Key/ហាងសាកល្បងឲ្យផុតក្នុង ២ ថ្ងៃ ➜ iPhone PWA និង Android APK ពិត ៖ សារពេលបើក App · ជួរ «⏳» ក្នុង 🔔 · ចុច @mengsroyhun ក្នុងជួរ ➜ Telegram បើក (App មិនចាក់សោពេលត្រឡប់) · បើក ហើយបិទ 🔔 ➜ លេខ 1 នៅ · Push ម៉ោង ៩ ព្រឹកថ្ងៃបន្ទាប់ · Extend ក្នុង ZoeKeyGen ➜ ការរំលឹក និងលេខ 1 បាត់ · ហាង Firebase បិទបណ្ដាញ (Airplane) ហើយបើក App ➜ គ្មានការរំលឹក · ភ្ជាប់វិញ ➜ រំលឹកវិញក្នុងប្រហែល ១ នាទី។
 - **ZoeKeyGen ផ្ទាំងថ្មី (2.25.0) · 🟢 ហាងកំពុងប្រើ (ZoeW 2.50.274)**៖ ទូរស័ព្ទ និង desktop ពិត (⟳ ពេលឃើញកំណែថ្មី) ៖ ទំព័រដើម · ជំហានបន្ទាប់ · បង្កើតហាងថ្មី ➜ ប្រអប់កូដអញ្ជើញ · ••• ➜ ពន្យារ · ការស្តារ · ពាក្យសម្ងាត់ក្បែរគណនី · ⚙️ Base URL · Key ➜ ⏳ បន្ថែម។ 🟢 ៖ ពិនិត្យថា migration `20261215100000_zoe_device_heartbeat.sql` អនុវត្តរួច (Supabase ➜ Integrations ➜ GitHub) ➜ បើក ZoeW លើទូរស័ព្ទហាង Supabase ➜ ក្នុង ១ នាទី 🟢 «កំពុងប្រើ» · ដាក់ ZoeW ទៅផ្ទៃក្រោយ ➜ ≤ ១០ នាទី ចំណុចលឿង «ប្រើចុងក្រោយ … នាទីមុន»។
@@ -106,6 +107,14 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.291] — 2026-12-20 · ⌨️ ទំព័រស្កេននៅនឹងកន្លែងពេល keyboard បើក ៖ ប្រអប់វាយដែល keyboard នឹងបាំង ឡើងក្នុង `#appPages` លើ Android (APK · PWA) និង iPhone (A768)
+
+**ZoeW** (`zoew-v554` ➜ `zoew-v555`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · គ្មាន package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · app.css) មិនប៉ះ។ របាយការណ៍ម្ចាស់គម្រោង (វីដេអូ ៣ ៖ APK ២ · PWA Android ១) ៖ «ពេល បើក keyboard រុញ ទាញ ទំព័រកើតឡើងទៀតហើយ apk និង PWA android iOS ក៏ដូចគ្នា»។
+- **`src/app/behaviors/modal-keyboard.ts`** ៖ `pageTapField()` រាប់ប្រអប់ស្វែងរក tab ស្កេនដែលមិនរើ (កាមេរ៉ាកំពុងស្កេន · ផ្ទាំងបើក · ក្រោម 992px) ជាប្រអប់វាយទំព័រ ដូចប្រអប់វាយ Barcode · `pageRaiseNeeded()` ធ្វើការលើ Android (APK · Chrome) ដូច iOS standalone · ប្រអប់ក្នុង `.page-main` លើកមិនហួសចំណុច snap របស់ `.page-main` · កំពូលប្រអប់ក្រោយលើកនៅក្រោម padding-top របស់ `#appPages` (navbar) · `pageKeyboardLine()` ៖ បន្ទាត់ keyboard = visual viewport ឬ `innerHeight` ពេល WebView APK បង្រួម (`keyboardOpen`) · `notePageViewportPan()` ៖ Android visual viewport រំកិលក្នុង `PAGE_PAN_GUARD_MS` ក្រោយ focus (គ្មានម្រាមដៃ) ➜ `resetVisualViewportPan()` + លើក `#appPages` · `focusCaughtField()` ៖ Android ត្រឡប់ visual viewport ទៅកំពូលមុន focus។
+- **`announcements.json`** ៖ ចំណុចថ្មីតែជុំនេះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+APK · PWA Android · iPhone ៖ ទំព័រស្កេន ចុចប្រអប់ស្វែងរកបញ្ជីកញ្ចប់ ឬបញ្ជី Locker ពេលកាមេរ៉ាកំពុងស្កេន ឬប្រអប់វាយ Barcode ដែលនៅទាប ➜ ទំព័ររំកិលឡើងតែល្មមឲ្យប្រអប់នៅពីលើ keyboard មុន keyboard មកដល់ (កាមេរ៉ានៅមើលឃើញ · navbar នៅនឹង) · keyboard ពិតខ្ពស់ជាងការប៉ាន់ ➜ ឡើងបន្ថែមបន្តិច · ចេញពីប្រអប់ ➜ ចុះវិញ។ កាមេរ៉ាមិនស្កេន ➜ ផ្ទាំងបង្រួមដូចមុន។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/android-page-field-raise.test.ts` (ថ្មី ១៣ ករណី ៖ មុនកែ FAIL ៩ · ក្រោយកែ 13/13) · `ios-page-field-raise.test.ts` (ករណី Android ប្តូរតាមច្បាប់ថ្មី) · `ios-entry-search-tap.test.ts` (ឈ្មោះករណី)។ សកម្មភាពដោយដៃ ៖ APK ត្រូវដំឡើងកំណែថ្មី (workflow `android-release` សង់ក្រោយ merge) · PWA · iPhone ៖ បិទ App ពី App Switcher ហើយបើកវិញ · ផ្ទៀងលើទូរស័ព្ទពិត (📌) ៖ (១) បើកកាមេរ៉ា ➜ ចុចប្រអប់ស្វែងរកបញ្ជីកញ្ចប់ និងបញ្ជី Locker ➜ ប្រអប់នៅពីលើ keyboard · navbar មិនចេញ · មិនធ្លាក់ត្រឡប់ · កាមេរ៉ានៅមើលឃើញ (២) «🔎 មើលលេខ» (កាតព្រីនស្លាក) ➜ ចុចប្រអប់វាយ Barcode ➜ ដូចគ្នា (៣) keyboard ខ្មែរ និងអង់គ្លេស (៤) ចេញពីប្រអប់ ➜ ទំព័រចុះវិញ · ទាញចុះដើម្បី refresh នៅដំណើរការ (៥) ផ្ទាំង Sign · បញ្ចូលច្រើន ដូចមុន។
 ### ZoeW [2.50.290] — 2026-12-20 · 🇨🇳 ឈ្មោះប្រភពចិនស្គាល់តាមពាក្យគន្លឹះ (Taobao · Guangzhou · ក្វាងចូវ · 广州) (A767)
 
 **ZoeW** (`zoew-v553` ➜ `zoew-v554`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK · គ្មាន package ថ្មី។ សំណើម្ចាស់គម្រោង ៖ «អោយវាស្គាល់ខ្លួនឯងឆ្លាតវៃពី ZTO ផ្ទាល់មក» ➜ ជ្រើស «ពាក្យគន្លឹះ»។
@@ -1016,6 +1025,9 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-20 · វីដេអូម្ចាស់គម្រោង ៖ «ពេល បើក keyboard រុញ ទាញ ទំព័រកើតឡើងទៀតហើយ»
+
+- **A768 · ទំព័រស្កេន ៖ ប្រអប់វាយដែល keyboard បាំង ➜ WebView/Chrome រំកិលទំព័រទាំងមូល ហើយធ្លាក់ត្រឡប់ (High · UI)**៖ រូបដកពីវីដេអូ (ffmpeg ៤–១០ រូប/វិនាទី · មិនបានមើលវីដេអូផ្ទាល់ · ទូរស័ព្ទ 1440×3200 ≈ 411×914 CSS px) ៖ APK (របាម៉ោងស) កាមេរ៉ាកំពុងស្កេន ចុចប្រអប់ស្វែងរក (បាត y ≈ ៦៤៥–៧១០) ➜ keyboard ឡើង ➜ ទំព័រទាំងមូលរអិលឡើង (ខ្លឹមសារនៅក្រោមរបាម៉ោង · navbar ចេញ) ~០,៦ វិ. ➜ keyboard ដល់ ➜ ទំព័រធ្លាក់ត្រឡប់ ➜ ប្រអប់នៅក្រោមបាតផ្ទៃមើលឃើញ (keyboard អង់គ្លេស ≈ ៣៣០ px · ខ្មែរធំជាង) · PWA (របាម៉ោងក្រហម) navbar ចេញ (visual viewport រំកិល) · «🔎 មើលលេខ» កាមេរ៉ាបិទ ចុចប្រអប់វាយ Barcode ក្រោមកាតព្រីនស្លាក ➜ ដូចគ្នា។ មូលហេតុ ៖ (១) WebView ≥ 139 បង្រួម visual viewport តាម IME insets ដូច Chrome (Android Developers «Understand window insets in WebView») ហើយ Capacitor `SystemBars` (insetsHandling native · មិនមែន adjustNothing) បញ្ជូន IME insets ទៅ WebView ផង ➜ ក្នុង `KeyboardOpenHold` Chromium រំកិល visual viewport ដើម្បីបង្ហាញប្រអប់ ➜ hold ចប់ WebView បង្រួម ➜ ការរំកិលនោះបាត់ · `#appPages` មិនដែលរំកិល ➜ សម្មតិកម្មចាស់ «Android ៖ Chromium រំកិល `#appPages` ➜ navbar នៅនឹង» (`ios-page-field-raise`) លែងពិត (២) ប្រអប់ស្វែងរកពេលកាមេរ៉ាស្កេនទុកឲ្យ browser (មិនបង្រួមដើម្បីកុំលាក់កាមេរ៉ា) · ប្រអប់ Barcode លើ Android ចាប់តែពេលនៅពីលើបន្ទាត់ keyboard ➜ គ្មានអ្នកលើក `#appPages`។ ការកែ ៖ ផ្នែក ១ [2.50.291] · អ្នកយាម `android-page-field-raise.test.ts` (មុនកែ FAIL ៩/១៣)។ ⛔ មិនកែ native ៖ ការដក IME insets ពី WebView នឹងបំបែកការតម្រូវប្រអប់ (modal) ពេល hold ដែលពឹង visual viewport បង្រួមភ្លាម (`modalKeyboardHoldFitFor` · `modal-keyboard-device-test` (ក))។ នៅបើក ៖ មិនទាន់ផ្ទៀងលើទូរស័ព្ទពិត (📌)។
 ### 2026-12-20 · សំណើម្ចាស់គម្រោង ៖ «អោយវាស្គាល់ខ្លួនឯងឆ្លាតវៃពី ZTO ផ្ទាល់មក» · «ពាក្យគន្លឹះ»
 
 - **A767 · ឈ្មោះប្រភពចិនដែលមិនដូចតារាង មិនដែលដក (Medium · លុយ)**៖ ទិន្នន័យហាង Supabase (អានតែប៉ុណ្ណោះ · `origins` ក្នុង `zoe_docs`) ៖ `Shopee SHPE` ៥៤៣ · `ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ` ៤៥ · `Taobao ZTO PP transit warehouse` ១៦ · `Taobao` ២ · `ZTO International Guangzhou Warehouse` ១ · `ក្រុមហ៊ុន DAYU ក្វាងចូវ` ១ · សាខាក្នុងស្រុក (`PPG-172` · `BTB-01` …)។ ZTO គ្មានវាលប្រទេស ហើយលេខកញ្ចប់មិនប្រាប់ប្រទេស (`7713…` ទាំង Shopee និង ZTO Guangzhou · `1160…` ទាំងក្នុងស្រុក និង Taobao) ➜ ម្ចាស់ជ្រើសពាក្យគន្លឹះក្នុងឈ្មោះ។ កញ្ចប់ Taobao លេខ `1160…` (ផ្លូវក្នុងស្រុកពីឃ្លាំង PP) រាប់ជាចិន ១០ ថ្ងៃ (inferred ពី «ចិន (Taobao)» · ម្ចាស់អាចបដិសេធ)។ មិនកែ ៖ ឈ្មោះមិនស្គាល់ ➜ ៧ ថ្ងៃ (ការសម្រេចម្ចាស់ A746) · `zto-list-sync.ts` (ឯកសារចាក់សោ) មិនប្រែ ព្រោះប្រើ `originHoldMs()`។
@@ -2031,6 +2043,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/account-session-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/activation-retry.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/adaptive-refresh.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/android-page-field-raise.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/android-signing-preflight.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/app-icon-logo.test.tsx` | — | ផ្នែក ៧ |
@@ -2136,11 +2149,11 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/import-prepare-generation.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ios-accessory-focus.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-adjusted-tap-focus.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/ios-entry-search-tap.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/ios-entry-search-tap.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-history-bottom.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-home-card-foot.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ios-keyboard-pan.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/ios-page-field-raise.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/ios-page-field-raise.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ios-panel-glide-checker.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ios-search-pulldown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ios-search-resnap.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |

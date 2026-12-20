@@ -8,7 +8,7 @@ import { modalElement } from '../components/modals/Modal';
 import { commitNow } from '../flush';
 import { topmostModal } from '../lifecycle/layers';
 import type { LifecycleScope } from '../lifecycle/scope';
-import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll, pressElement, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
+import { animateElement, blurActiveElement, elementOf, focusElementWithoutScroll, pressElement, resetVisualViewportPan, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
 import { KEYBOARD_MIN_INSET_PX, noteKeyboardViewport } from './chrome-autohide';
 import { ENTRY_SEARCH_FIELDS, entrySearchMovesField } from './entry-search';
 import { catchIOSSearchSyntheticTap, tapEndedInPlace } from './ios-viewport';
@@ -38,6 +38,7 @@ export const IOS_KEYBOARD_FORECAST_MS = 1200;
 export const PAGE_RAISE_TOP_MARGIN_PX = 12;
 export const PAGE_RAISE_SNAP_CLEAR_RATIO = 0.35;
 export const PAGE_RAISE_HOLD_MAX_MS = 300000;
+export const PAGE_PAN_GUARD_MS = 1500;
 const SEARCH_PULL_UP_MAX_WIDTH = 992;
 
 const PAGE_TAP_FIELDS: readonly RefName[] = ['hwScannerInput'];
@@ -95,6 +96,7 @@ let iosClosing = false;
 let iosKeyboardTimer: ReturnType<typeof setTimeout> | null = null;
 let pageRaise: { field: HTMLElement; by: number; page: string; release: () => void } | null = null;
 let pageRaiseTimer: ReturnType<typeof setTimeout> | null = null;
+let pageFocusAt = -Infinity;
 
 export function keyboardVisibleViewport(): { top: number; height: number } | null {
     const vv = window.visualViewport;
@@ -773,7 +775,14 @@ function modalTapField(target: EventTarget | null): HTMLElement | null {
 }
 
 function pageTapField(el: Element | null): boolean {
-    return !!el && PAGE_TAP_FIELDS.some((name) => elementOf(name) === el);
+    if (!el) return false;
+    if (PAGE_TAP_FIELDS.some((name) => elementOf(name) === el)) return true;
+    if (window.innerWidth >= SEARCH_PULL_UP_MAX_WIDTH || uiState.currentAppPage !== 'entry') return false;
+    return ENTRY_SEARCH_FIELDS.some((name) => elementOf(name) === el) && !entrySearchMovesField();
+}
+
+function androidPageKeyboard(): boolean {
+    return !usesIOSPanelHandoff() && isAndroidDevice();
 }
 
 function expectedKeyboardLine(el: HTMLElement, height: number): number {
@@ -790,17 +799,21 @@ export function pageFieldStaysAboveKeyboard(el: HTMLElement): boolean {
 }
 
 function pageRaiseNeeded(el: HTMLElement, line: number): number {
-    if (!usesIOSPanelHandoff() || window.innerWidth >= SEARCH_PULL_UP_MAX_WIDTH || uiState.isModalOpen) return 0;
+    if ((!usesIOSPanelHandoff() && !isAndroidDevice()) || window.innerWidth >= SEARCH_PULL_UP_MAX_WIDTH || uiState.isModalOpen) return 0;
     const pages = elementOf('appPages');
     const { side, main } = activePanelSections();
-    if (!pages || !side || !main || !side.contains(el)) return 0;
+    if (!pages || !side || !main) return 0;
+    const inSide = side.contains(el);
+    if (!inSide && !main.contains(el)) return 0;
     const box = el.getBoundingClientRect();
     const need = Math.ceil(box.bottom + MODAL_KEYBOARD_GAP_PX - line);
     if (!Number.isFinite(need) || need <= 0 || !(box.height > 0)) return 0;
     const top = pages.getBoundingClientRect().top;
+    const pad = parseFloat(getComputedStyle(pages).paddingTop);
     const scrolled = pages.scrollTop;
     const snapAt = main.getBoundingClientRect().top - top + scrolled;
-    if (box.top - need < top + PAGE_RAISE_TOP_MARGIN_PX || need > pages.scrollHeight - pages.clientHeight - scrolled) return 0;
+    if (box.top - need < top + (pad > 0 ? pad : 0) + PAGE_RAISE_TOP_MARGIN_PX || need > pages.scrollHeight - pages.clientHeight - scrolled) return 0;
+    if (!inSide) return scrolled + need <= snapAt ? need : 0;
     return snapAt - (scrolled + need) > pages.clientHeight * PAGE_RAISE_SNAP_CLEAR_RATIO ? need : 0;
 }
 
@@ -872,18 +885,53 @@ function notePageFieldBlur(e: FocusEvent): void {
     if (pageRaise && e.target === pageRaise.field) lowerPageField();
 }
 
+function pageKeyboardLine(): number | null {
+    if (uiState.keyboardOpen) {
+        const height = Math.round(window.innerHeight);
+        return Number.isFinite(height) && height > 0 ? height : null;
+    }
+    const view = keyboardVisibleViewport();
+    return view ? view.height : null;
+}
+
+function settleAndroidPageRaise(field: HTMLElement): void {
+    const line = pageKeyboardLine();
+    if (line === null) return;
+    const box = field.getBoundingClientRect();
+    const need = pageRaiseNeeded(field, line);
+    if (need <= 0 && !(box.height > 0 && box.bottom + MODAL_KEYBOARD_GAP_PX <= line)) return;
+    resetVisualViewportPan();
+    raisePageField(field, need);
+}
+
 function settlePageRaise(): void {
     pageRaiseTimer = null;
     const field = document.activeElement as HTMLElement | null;
-    const view = pageTapField(field) ? keyboardVisibleViewport() : null;
-    if (!field || !view) return;
-    raisePageField(field, pageRaiseNeeded(field, view.top + view.height));
+    if (!field || !pageTapField(field) || uiState.isModalOpen) return;
+    if (androidPageKeyboard()) {
+        settleAndroidPageRaise(field);
+        return;
+    }
+    const view = keyboardVisibleViewport();
+    if (view) raisePageField(field, pageRaiseNeeded(field, view.top + view.height));
 }
 
 function notePageKeyboardResize(): void {
-    if (!usesIOSPanelHandoff() || !pageTapField(document.activeElement)) return;
+    if ((!usesIOSPanelHandoff() && !isAndroidDevice()) || !pageTapField(document.activeElement)) return;
     clearPageRaiseTimer();
     pageRaiseTimer = setTimeout(settlePageRaise, IOS_KEYBOARD_SETTLE_MS);
+}
+
+function notePageFieldFocus(e: FocusEvent): void {
+    if (pageTapField(e.target as Element | null)) pageFocusAt = performance.now();
+}
+
+export function notePageViewportPan(): void {
+    const vv = window.visualViewport;
+    if (!vv || !(vv.offsetTop > 0) || !androidPageKeyboard() || uiState.isModalOpen || touchesDown > 0) return;
+    if (performance.now() - pageFocusAt > PAGE_PAN_GUARD_MS || !pageTapField(document.activeElement)) return;
+    clearPageRaiseTimer();
+    settlePageRaise();
 }
 
 export function settleDocumentScroll(): void {
@@ -1031,6 +1079,8 @@ export function focusModalFieldWithoutScroll(e: TouchEvent): void {
 }
 
 function focusCaughtField(field: HTMLElement): void {
+    const page = pageTapField(field);
+    if (page && androidPageKeyboard()) resetVisualViewportPan();
     if (document.activeElement === field) blurActiveElement();
     if (!focusElementWithoutScroll(field)) {
         modalFocusRefused = true;
@@ -1039,7 +1089,7 @@ function focusCaughtField(field: HTMLElement): void {
     modalTapFocused = field;
     if (usesIOSPanelHandoff()) caughtClick = { field, until: performance.now() + CAUGHT_CLICK_MS };
     else if (field.closest('.modal')) revealFocusedModalField();
-    if (pageTapField(field)) raisePageField(field, pageFieldRaiseFor(field));
+    if (page) raisePageField(field, pageFieldRaiseFor(field));
 }
 
 function syntheticTapClick(e: MouseEvent): boolean {
@@ -1097,6 +1147,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     caughtClick = null;
     dropPageRaise();
     lastTouchEndAt = -Infinity;
+    pageFocusAt = -Infinity;
     tapFocusTouch = null;
     lastTouchTarget = null;
     iosForecastMissed = false;
@@ -1122,6 +1173,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(document, 'focusin', noteIOSFieldFocus, { capture: true });
     scope.listen(document, 'focusout', noteIOSFieldBlur, { capture: true });
     scope.listen(document, 'focusout', notePageFieldBlur, { capture: true });
+    scope.listen(document, 'focusin', notePageFieldFocus, { capture: true });
     scope.listen(document, 'mousedown', swallowCaughtClick, { capture: true });
     scope.listen(document, 'click', swallowCaughtClick, { capture: true });
     scope.listen(document, 'mousedown', swallowPressedButtonClick, { capture: true });
@@ -1155,6 +1207,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(vv, 'resize', measureKeyboardCover);
     scope.listen(vv, 'scroll', measureKeyboardCover);
     scope.listen(vv, 'resize', notePageKeyboardResize);
+    scope.listen(vv, 'scroll', notePageViewportPan);
     measureKeyboardCover();
     scope.listen(document, 'focusin', noteModalFocus);
     scope.onDispose(uiState.subscribe(() => {

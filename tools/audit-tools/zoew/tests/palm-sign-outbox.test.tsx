@@ -2805,3 +2805,16 @@ it('ចុច Sign ពេលស្ថានភាពកញ្ចប់ទី ៣
         closeModal('ztoPalmSignModal');
     }
 });
+
+it('ចែកចាយរួច តែការរក្សាទុកដោយស្វ័យប្រវត្តិមិនអាចធ្វើបាន ៖ មិនបាត់ស្ងាត់ៗ ➜ សារប្រាប់ · ចុច Sign ម្តងទៀតបាន', async () => {
+    const run = await signWhileDispatching(async (body) => reply({ success: true, stage: 'dispatch', barcode: body.barcode, ztoClosed: false, dispatchProof: 'dispatch-' + body.barcode }));
+    palmSignState.signMan = '';
+    run.held.resolve();
+    await vi.waitFor(() => expect(palmSignState.signWaiting).toEqual([]));
+    expect(disk.rows.size).toBe(2);
+    expect(palmSignState.message).toContain('ឈ្មោះ');
+    expect(modalIsOpen('ztoPalmSignModal')).toBe(true);
+    palmSignState.signMan = 'សុខា';
+    await submitZtoPalmSign();
+    await vi.waitFor(() => expect(disk.rows.size).toBe(3));
+});

@@ -331,7 +331,10 @@ async function flushSignWaiting() {
     const due = palmSignState.signWaiting.filter((code) => palmSignReady(code));
     if (!due.length) return;
     palmSignState.signWaiting = palmSignState.signWaiting.filter((code) => !due.includes(code));
+    const before = palmSignState.message;
     await sendPalmSign(due, undefined, true);
+    const left = due.filter((code) => !palmSignState.results.some((row) => row.code === code));
+    if (left.length && modalIsOpen('ztoPalmSignModal') && palmSignState.message === before) palmSignState.message = '⚠️ ' + left.join(', ') + ' មិនទាន់ Sign ៖ សូមចុច «✍️ Sign» ម្តងទៀត។';
 }
 
 function storeResult(result: PalmSignResult) {

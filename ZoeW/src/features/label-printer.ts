@@ -17,6 +17,7 @@ export const LABEL_PAPER_MAX_LENGTH_MM = 200;
 export const LABEL_STATUS_POLL_MS = 150;
 export const LABEL_BATCH_MAX = 10;
 export const LABEL_FEED_WAIT_MAX_MS = 3000;
+export const LABEL_FEED_POLLS_MAX = Math.ceil(LABEL_FEED_WAIT_MAX_MS / LABEL_STATUS_POLL_MS) + 1;
 export const LABEL_FEED_STATUS_TASKS: readonly string[] = ['B1', 'D110', 'D110M_V4', 'H1S'];
 
 export type LabelPrinterStatus = 'off' | 'connecting' | 'ready' | 'printing' | 'error';
@@ -353,7 +354,7 @@ function prepareAhead(job: LabelJob) {
 async function waitPageFed(lib: typeof import('@mmote/niimbluelib'), client: NiimbotAbstractClient, taskType: string, page: number): Promise<void> {
     if (!LABEL_FEED_STATUS_TASKS.includes(taskType)) return;
     const deadline = nowMs() + LABEL_FEED_WAIT_MAX_MS;
-    for (;;) {
+    for (let i = 0; i < LABEL_FEED_POLLS_MAX; i++) {
         let status: { page: number; pagePrintProgress: number; pageFeedProgress: number };
         try {
             status = await client.protocol.getPrintStatus();

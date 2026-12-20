@@ -245,9 +245,9 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
         keyboard(403);
         const line = 844 - 403;
         expect(accessoryTo(el('entryListSearchInput'))).toEqual({ id: 'entryListSearchInput', preventScroll: true });
-        expect(el('entryListSearchInput').getBoundingClientRect().bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX).toBe(line);
+        expect(el('entryListSearchInput').getBoundingClientRect().bottom + modalKeyboard.PAGE_KEYBOARD_GAP_PX).toBe(line);
         expect(el('entryListSearchInput').getBoundingClientRect().top).toBeGreaterThanOrEqual(110);
-        expect(st).toBe(700 + 36 + modalKeyboard.MODAL_KEYBOARD_GAP_PX - line);
+        expect(st).toBe(700 + 36 + modalKeyboard.PAGE_KEYBOARD_GAP_PX - line);
         expect(accessoryTo(el('hwScannerInput'))).toEqual({ id: 'hwScannerInput', preventScroll: true });
         expect(st).toBe(0);
         expect(el('hwScannerInput').getBoundingClientRect().bottom).toBeLessThanOrEqual(line);
@@ -262,7 +262,7 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
         el('entryListSearchInput').getBoundingClientRect = () => rect(700 - st - 150, 36);
         main.getBoundingClientRect = () => rect(630 - st - 150, 734);
         accessoryTo(el('entryListSearchInput'));
-        expect(st).toBe(700 + 36 + modalKeyboard.MODAL_KEYBOARD_GAP_PX - line);
+        expect(st).toBe(700 + 36 + modalKeyboard.PAGE_KEYBOARD_GAP_PX - line);
         main.style.transform = '';
     });
 
@@ -273,14 +273,116 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
         const line = 844 - 403;
         expect(accessoryTo(el('entryListSearchInput'))).toEqual({ id: 'entryListSearchInput', preventScroll: true });
         expect(accessoryTo(el('hwScannerInput'))).toEqual({ id: 'hwScannerInput', preventScroll: true });
-        expect(el('hwScannerInput').getBoundingClientRect().bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX).toBe(line);
-        expect(st).toBe(430 + 30 + modalKeyboard.MODAL_KEYBOARD_GAP_PX - line);
+        expect(el('hwScannerInput').getBoundingClientRect().bottom + modalKeyboard.PAGE_KEYBOARD_GAP_PX).toBe(line);
+        expect(st).toBe(430 + 30 + modalKeyboard.PAGE_KEYBOARD_GAP_PX - line);
         vv.height = 844 - 440;
         el('hwScannerInput').dispatchEvent(new Event('input', { bubbles: true }));
-        expect(el('hwScannerInput').getBoundingClientRect().bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX).toBe(844 - 440);
+        expect(el('hwScannerInput').getBoundingClientRect().bottom + modalKeyboard.PAGE_KEYBOARD_GAP_PX).toBe(844 - 440);
         const before = st;
         el('hwScannerInput').dispatchEvent(new Event('input', { bubbles: true }));
         expect(st).toBe(before);
+    });
+
+    it('⛔ 🔬 trace iPhone (2.50.291 · PWA) ៖ ∧ ពីស្វែងរក (លើករួច) ទៅ Barcode ដែល keyboard បាំង ➜ #appPages ចុះ (រអិល · transform) ➜ ប្រអប់មើលទៅដូចនៅពីលើ keyboard ➜ វាស់ទីតាំងពិតដោយគ្មាន transform ➜ លើក (មិនបាំង)', () => {
+        const side = el<HTMLElement>('entrySideSection');
+        const main = el<HTMLElement>('entryMainSection');
+        const shift = (s: HTMLElement) => {
+            const m = /^matrix\(1, 0, 0, 1, 0, (-?[\d.]+)\)$/.exec(s.style.transform);
+            return m ? parseFloat(m[1]) : 0;
+        };
+        for (const s of [side, main]) {
+            (s as any).animate = (frames: Keyframe[]) => {
+                const m = /translate3d\(0,(-?[\d.]+)px,0\)/.exec(String(frames[0].transform));
+                s.style.transform = 'matrix(1, 0, 0, 1, 0, ' + (m ? m[1] : '0') + ')';
+                return { finished: new Promise(() => {}), playState: 'running', pause() {}, play() {}, cancel() { s.style.transform = ''; } };
+            };
+        }
+        const glidesDone = () => { side.style.transform = ''; main.style.transform = ''; };
+        side.getBoundingClientRect = () => rect(110 - st + shift(side), 520);
+        main.getBoundingClientRect = () => rect(630 - st + shift(main), 734);
+        el('hwScannerInput').getBoundingClientRect = () => rect(430 - st + shift(side), 30);
+        el('entryListSearchInput').getBoundingClientRect = () => rect(700 - st + shift(main), 36);
+        el('hwScannerInput').focus({ preventScroll: true });
+        keyboard(403);
+        const line = 844 - 403;
+        expect(accessoryTo(el('entryListSearchInput'))).toEqual({ id: 'entryListSearchInput', preventScroll: true });
+        expect(st).toBe(700 + 36 + modalKeyboard.PAGE_KEYBOARD_GAP_PX - line);
+        glidesDone();
+        expect(accessoryTo(el('hwScannerInput'))).toEqual({ id: 'hwScannerInput', preventScroll: true });
+        expect(st).toBe(430 + 30 + modalKeyboard.PAGE_KEYBOARD_GAP_PX - line);
+        glidesDone();
+        expect(el('hwScannerInput').getBoundingClientRect().bottom + modalKeyboard.PAGE_KEYBOARD_GAP_PX).toBe(line);
+        side.style.transform = '';
+        main.style.transform = '';
+    });
+
+    describe('⛔ 🔬 trace iPhone ៖ វាយអក្សរ ➜ iOS រំកិល document (sy 0 ➜ 232 · navbar ចេញ) ពេល App លើកប្រអប់ទំព័ររួច ➜ ទាញ document ត្រឡប់ ០ (មិនរុញពីរដង)', () => {
+        let sy = 0;
+        let scrolledTo: Array<[number, number]> = [];
+        beforeEach(() => {
+            sy = 0;
+            scrolledTo = [];
+            Object.defineProperty(window, 'scrollY', { configurable: true, get: () => sy });
+            vi.spyOn(window, 'scrollTo').mockImplementation(((x: number, y: number) => { scrolledTo.push([x, y]); sy = y; }) as any);
+            el('hwScannerInput').getBoundingClientRect = () => rect(430 - st - sy, 30);
+        });
+        afterEach(() => {
+            Object.defineProperty(window, 'scrollY', { configurable: true, value: 0, writable: true });
+        });
+        function raiseBarcode() {
+            el('hwScannerInput').focus({ preventScroll: true });
+            keyboard(403);
+            accessoryTo(el('entryListSearchInput'));
+            accessoryTo(el('hwScannerInput'));
+            expect(st).toBe(430 + 30 + modalKeyboard.PAGE_KEYBOARD_GAP_PX - (844 - 403));
+        }
+        function iosScrollsDocument(y: number) {
+            sy = y;
+            window.dispatchEvent(new Event('scroll'));
+        }
+
+        it('⛔ ប្រអប់ដែល App លើកនៅ focus · ពេល ០ មើលឃើញពីលើ keyboard ➜ scrollTo(0, 0)', () => {
+            raiseBarcode();
+            iosScrollsDocument(34);
+            expect(scrolledTo).toEqual([[0, 0]]);
+            iosScrollsDocument(232);
+            expect(scrolledTo).toEqual([[0, 0], [0, 0]]);
+            expect(sy).toBe(0);
+        });
+
+        it('ទិសផ្ទុយ ៖ ម្រាមដៃនៅលើអេក្រង់ (អ្នកប្រើអូសខ្លួនឯង) · ផ្ទាំងបើក · ប្រអប់ពេល ០ នៅបាំង · App មិនបានលើក · Android ➜ មិនប៉ះ', () => {
+            raiseBarcode();
+            touch('touchstart', el('entrySideSection'), 1);
+            iosScrollsDocument(120);
+            expect(scrolledTo).toEqual([]);
+            touch('touchend', el('entrySideSection'), 0);
+            sy = 0;
+            uiState.isModalOpen = true;
+            iosScrollsDocument(120);
+            expect(scrolledTo).toEqual([]);
+            uiState.isModalOpen = false;
+            sy = 0;
+            vv.height = 844 - 440;
+            iosScrollsDocument(120);
+            expect(scrolledTo).toEqual([]);
+            vv.height = 844 - 403;
+            sy = 0;
+            setIOSStandalone(false);
+            iosScrollsDocument(120);
+            expect(scrolledTo).toEqual([]);
+            setIOSStandalone(true);
+        });
+
+        it('ទិសផ្ទុយ ៖ ប្រអប់នៅពីលើ keyboard ស្រាប់ (App មិនលើក) ➜ document រំកិល ➜ មិនប៉ះ (ទុកឲ្យ iOS)', () => {
+            el('hwScannerInput').getBoundingClientRect = () => rect(290 - st - sy, 30);
+            el('hwScannerInput').focus({ preventScroll: true });
+            keyboard(403);
+            accessoryTo(el('entryListSearchInput'));
+            accessoryTo(el('hwScannerInput'));
+            expect(st).toBe(0);
+            iosScrollsDocument(80);
+            expect(scrolledTo).toEqual([]);
+        });
     });
 
     it('ទិសផ្ទុយ ៖ វាយ (ឬម៉ាស៊ីនស្កេនវាយ) គ្មាន keyboard លើអេក្រង់ ➜ #appPages មិនរំកិល', () => {

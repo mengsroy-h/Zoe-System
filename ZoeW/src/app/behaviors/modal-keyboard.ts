@@ -995,6 +995,17 @@ export function notePageViewportPan(): void {
     settlePageRaise();
 }
 
+function restorePageFieldDocumentScroll(): void {
+    const raise = pageRaise;
+    const y = window.scrollY || 0;
+    if (!raise || !(y > 0) || touchesDown > 0 || uiState.isModalOpen || !usesIOSPanelHandoff() || document.activeElement !== raise.field) return;
+    const vv = window.visualViewport;
+    const height = vv ? Math.round(vv.height) : 0;
+    const box = pageFieldBox(raise.field);
+    if (!(height > 0) || !(box.height > 0) || box.top + y < 0 || box.bottom + y + MODAL_KEYBOARD_GAP_PX > height) return;
+    scrollWindowToTop();
+}
+
 export function settleDocumentScroll(): void {
     if (usesIOSPanelHandoff() && (softKeyboardShown() || textEntryField(document.activeElement))) return;
     scrollWindowToTop();
@@ -1042,7 +1053,7 @@ function keyboardFocusStaysInView(field: HTMLElement, view: { top: number; heigh
     if (uiState.isModalOpen) return false;
     if (ENTRY_SEARCH_FIELDS.some((name) => elementOf(name) === field) && entrySearchMovesField()) return true;
     if (elementOf('searchPhoneInput') === field && window.innerWidth < SEARCH_PULL_UP_MAX_WIDTH) return true;
-    const box = field.getBoundingClientRect();
+    const box = pageFieldBox(field);
     return box.height > 0 && box.top >= view.top && box.bottom + MODAL_KEYBOARD_GAP_PX <= view.top + view.height;
 }
 
@@ -1231,6 +1242,12 @@ function swallowCaughtClick(e: Event): void {
     if (caughtClick && !keepsSyntheticClickHold(e, caughtClick, caughtFieldTarget)) caughtClick = null;
 }
 
+function swallowSyntheticClick(e: Event): void {
+    swallowHeldPartClick(e);
+    swallowCaughtClick(e);
+    swallowPressedButtonClick(e);
+}
+
 export function listenModalKeyboard(scope: LifecycleScope): void {
     modalWasOpen = false;
     modalStackSeen = uiState.modalStack;
@@ -1285,12 +1302,9 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(document, 'focusout', notePageFieldBlur, { capture: true });
     scope.listen(document, 'focusin', notePageFieldFocus, { capture: true });
     scope.listen(document, 'input', notePageFieldInput, { capture: true });
-    scope.listen(document, 'mousedown', swallowHeldPartClick, { capture: true });
-    scope.listen(document, 'click', swallowHeldPartClick, { capture: true });
-    scope.listen(document, 'mousedown', swallowCaughtClick, { capture: true });
-    scope.listen(document, 'click', swallowCaughtClick, { capture: true });
-    scope.listen(document, 'mousedown', swallowPressedButtonClick, { capture: true });
-    scope.listen(document, 'click', swallowPressedButtonClick, { capture: true });
+    scope.listen(window, 'scroll', restorePageFieldDocumentScroll, { passive: true });
+    scope.listen(document, 'mousedown', swallowSyntheticClick, { capture: true });
+    scope.listen(document, 'click', swallowSyntheticClick, { capture: true });
     scope.listen(document, 'mousedown', focusSyntheticTapField, { capture: true });
     scope.onDispose(() => {
         endKeyboardSession();

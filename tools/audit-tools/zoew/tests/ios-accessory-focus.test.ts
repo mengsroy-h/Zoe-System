@@ -428,6 +428,35 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             }
         });
 
+        it('⛔ វីដេអូ IMG_964 វិនាទី ៩–១០ ៖ ម៉ឺនុយលេចខាងលើ select (iOS ដាក់ម៉ឺនុយពេល keyboard នៅបើក) ➜ ម្រាមដៃប៉ះ select ➜ បិទ keyboard ភ្លាម · ទំព័រនៅលើ ➜ select focus ➜ នៅលើ ➜ select ចេញ ➜ ចុះ', () => {
+            const raised = raiseSearch();
+            touch('touchstart', select, 1);
+            expect(document.activeElement).not.toBe(el('entryListSearchInput'));
+            expect(st).toBe(raised);
+            touch('touchend', select, 0);
+            select.focus();
+            expect(st).toBe(raised);
+            select.blur();
+            expect(st).toBe(0);
+        });
+
+        it('ទិសផ្ទុយ ៖ គ្មាន keyboard លើអេក្រង់ (ម៉ាស៊ីនស្កេន) · ប្រអប់ដែល focus មិនមែនប្រអប់ដែល App លើក · ម្រាមដៃពីរ ➜ មិនបិទ focus នៅពេលប៉ះ', () => {
+            el('hwScannerInput').focus({ preventScroll: true });
+            touch('touchstart', select, 1);
+            touch('touchcancel', select, 0);
+            expect(document.activeElement).toBe(el('hwScannerInput'));
+            raiseSearch();
+            touch('touchstart', select, 2);
+            touch('touchcancel', select, 0);
+            expect(document.activeElement).toBe(el('entryListSearchInput'));
+            el('entryListSearchInput').blur();
+            el('hwScannerInput').getBoundingClientRect = () => rect(100, 30);
+            el('hwScannerInput').focus({ preventScroll: true });
+            touch('touchstart', select, 1);
+            touch('touchcancel', select, 0);
+            expect(document.activeElement).toBe(el('hwScannerInput'));
+        });
+
         it('⛔ ចុច select ពេល #appPages កំពុងរអិល (ឧ. ទើបចុចស្វែងរក) ➜ បញ្ចប់ការរអិលភ្លាម មុន iOS ចងទីតាំងម៉ឺនុយ · ចុចកន្លែងផ្សេង ➜ មិនប៉ះការរអិល', () => {
             const side = el<HTMLElement>('entrySideSection');
             const main = el<HTMLElement>('entryMainSection');

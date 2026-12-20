@@ -979,14 +979,27 @@ function pagePickerOf(target: EventTarget | null): HTMLElement | null {
 
 function pickerTakingFocus(e: FocusEvent): HTMLElement | null {
     const recentTap = performance.now() - lastTouchEndAt < NATIVE_TAP_FOCUS_MS ? lastTouchTarget : null;
-    return pagePickerOf(e.relatedTarget) || pagePickerOf(recentTap);
+    const picker = pagePickerOf(e.relatedTarget) || pagePickerOf(recentTap);
+    return picker && !sameNode(e.target, picker) ? picker : null;
 }
 
-function settlePageGlidesForPicker(e: TouchEvent): void {
-    if (!pagePickerOf(e.target)) return;
+function handOverRaiseToPicker(picker: HTMLElement): void {
+    if (!pageRaise) return;
+    pageRaise.field = picker;
+    clearPageRaiseTimer();
+    pageRaiseTimer = setTimeout(lowerUnlessPickerFocused, NATIVE_TAP_FOCUS_MS);
+}
+
+function startPagePickerTap(e: TouchEvent): void {
+    const picker = pagePickerOf(e.target);
+    if (!picker) return;
     const { side, main } = activePanelSections();
     if (side) stopPanelGlide(side);
     if (main) stopPanelGlide(main);
+    const active = document.activeElement;
+    if (!e.touches || e.touches.length !== 1 || !pageRaise || !sameNode(active, pageRaise.field) || !textEntryField(active) || !softKeyboardShown()) return;
+    handOverRaiseToPicker(picker);
+    blurActiveElement();
 }
 
 function notePageFieldBlur(e: FocusEvent): void {
@@ -997,9 +1010,7 @@ function notePageFieldBlur(e: FocusEvent): void {
         lowerPageField();
         return;
     }
-    pageRaise.field = picker;
-    clearPageRaiseTimer();
-    pageRaiseTimer = setTimeout(lowerUnlessPickerFocused, NATIVE_TAP_FOCUS_MS);
+    handOverRaiseToPicker(picker);
 }
 
 function lowerUnlessPickerFocused(): void {
@@ -1169,7 +1180,7 @@ function finishPagePartTap(e: TouchEvent): boolean {
 
 export function noteModalTouchStart(e: TouchEvent): void {
     noteTouchesDown(e);
-    settlePageGlidesForPicker(e);
+    startPagePickerTap(e);
     modalTap = null;
     pagePartTap = null;
     heldPartClick = null;

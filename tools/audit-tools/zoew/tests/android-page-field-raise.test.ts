@@ -12,6 +12,8 @@
  *    កាមេរ៉ានៅមើលឃើញ ⛔ មិនបង្រួមផ្ទាំង) ➜ browser គ្មានអ្វីត្រូវរំកិល · keyboard ស្ងប់ (visual viewport ឬ WebView បង្រួម) ➜ លើកបន្ថែមបើនៅបាំង ·
  *    Chromium រំកិល visual viewport ក្នុង `PAGE_PAN_GUARD_MS` ក្រោយ focus (គ្មានម្រាមដៃ) ➜ ទាញត្រឡប់កំពូល + លើក `#appPages` ជំនួស · blur ➜ ចុះវិញ ·
  *    ការលើកនឹងហួស `.page-main` ឬគ្មានចន្លោះ ➜ ទុកឲ្យ browser ដូចមុន។
+ *    ⛔ សំណើម្ចាស់ ៖ «មិនចង់អោយ ទំព័រ រុញឡើងទាំងមូលទេ … ត្រូវរុញលឹបចូលក្រោម header» ➜ តែ `#appPages` រមូរ (ខ្លឹមសាររអិលចូលក្រោម navbar) ·
+ *    navbar · document · visual viewport នៅនឹង · ប្រអប់មិនឡើងក្រោម navbar។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
@@ -214,6 +216,9 @@ describe('⛔ វីដេអូ APK ៖ កាមេរ៉ាកំពុងស
         expect(uiState.entryPanelCollapsed).toBe(false);
         expect(uiState.panelGliding).toBe(true);
         expect(bottom(search)).toBe(line);
+        expect(side.getBoundingClientRect().top).toBeLessThan(NAV_BOTTOM);
+        expect(search.getBoundingClientRect().top).toBeGreaterThanOrEqual(NAV_BOTTOM);
+        expect(vv.offsetTop).toBe(0);
         expect(side.getBoundingClientRect().bottom).toBeGreaterThan(NAV_BOTTOM + 200);
         keyboard(KB);
         vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);

@@ -1831,7 +1831,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `clear-history-finalization-fence-test` | — | ផ្នែក ៣ · ផ្នែក ៤ |
 | `clock-basis-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `clock-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `code-duplication-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `code-duplication-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `collected-mirror-fuzz-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៩ |
 | `collected-mirror-lifecycle-test` | — | ផ្នែក ១ · ផ្នែក ៩ |
 | `collected-value-fuzz-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
@@ -2152,7 +2152,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/history-patch-late-commit.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/import-instrumentation-identifiers.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/import-prepare-generation.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/ios-accessory-focus.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/ios-accessory-focus.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-adjusted-tap-focus.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ios-entry-search-tap.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-history-bottom.test.ts` | — | ផ្នែក ៨ |

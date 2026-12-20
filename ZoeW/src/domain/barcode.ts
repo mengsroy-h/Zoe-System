@@ -92,7 +92,19 @@ export function applyBarcodeCloseState(barcode, closed, at?) {
     if (!barcode || typeof barcode !== 'object') return barcode;
     barcode.isClosed = !!closed;
     if (closed) barcode.closedAt = at;
-    else delete barcode.closedAt;
+    else {
+        delete barcode.closedAt;
+        delete barcode.closedBy;
+    }
+    return barcode;
+}
+
+export function stampBarcodeCloser(barcode, wasClosed, by) {
+    if (!barcode || typeof barcode !== 'object') return barcode;
+    if (barcode.isClosed !== true) { delete barcode.closedBy; return barcode; }
+    if (wasClosed === true) return barcode;
+    if (typeof by === 'string' && /^[0-9a-f]{8}$/.test(by)) barcode.closedBy = by;
+    else delete barcode.closedBy;
     return barcode;
 }
 

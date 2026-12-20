@@ -105,6 +105,7 @@ const EXPECT_PUBLIC_EXEC = {
     zoe_admin_audit_export: ['service_role'],
     zoe_admin_audit_restore: ['service_role'],
     note_my_device: ['authenticated'],
+    list_my_shop_devices: ['authenticated'],
     zto_palm_blob_get_v1: ['service_role'],
     zto_palm_blob_keys_v1: ['service_role'],
     zto_palm_blob_set_v1: ['service_role'],
@@ -228,7 +229,8 @@ const EXPECT_PRIVATE_EXEC = {
     zoe_pickup_reset_status_v1: ['authenticated'],
     zoe_scan_commit_v1: ['authenticated'],
     zoe_batch_commit_v1: ['authenticated'],
-    note_my_device: ['authenticated']
+    note_my_device: ['authenticated'],
+    list_my_shop_devices: ['authenticated']
 };
 const SPLINTER_EXCLUDED_SCHEMAS = ['_timescaledb_cache', '_timescaledb_catalog', '_timescaledb_config', '_timescaledb_internal', 'auth', 'cron', 'extensions',
     'graphql', 'graphql_public', 'information_schema', 'net', 'pgmq', 'pgroonga', 'pgsodium', 'pgsodium_masks', 'pgtle', 'pgbouncer', 'pg_catalog', 'realtime',
@@ -251,10 +253,9 @@ const MUTATION_JOBS = Math.max(1, Math.min(8, parseInt(process.env.SUPABASE_RLS_
 function liveMutation(from, to) {
     let at = -1;
     for (let i = migrationTexts.length - 1; i >= 0; i--) if (migrationTexts[i].includes(from)) { at = i; break; }
-    if (at < 0) return { hits: 0, file: '', at, suffix: '' };
+    if (at < 0) return { hits: 0, file: '', at, suffix: () => '' };
     const hits = migrationTexts[at].split(from).length - 1;
-    const mutated = migrationTexts[at].replace(from, () => to);
-    return { hits, file: migrationFiles[at], at, suffix: [mutated].concat(migrationTexts.slice(at + 1)).join('\n;\n') };
+    return { hits, file: migrationFiles[at], at, suffix: () => [migrationTexts[at].replace(from, () => to)].concat(migrationTexts.slice(at + 1)).join('\n;\n') };
 }
 
 const configPath = path.join(ROOT, 'supabase', 'config.toml');
@@ -890,6 +891,16 @@ async function body(c, rec, extra, mode) {
     const memberSees = ((await as(c, WA, 'select serial from public.member_devices')).rows || [1]).length;
     const adminDevs = ((await as(c, ADMIN, 'select serial from public.member_devices')).rows || []).length;
     rec('member_devices ៖ សមាជិកមិនឃើញ (សូម្បីហាងខ្លួន) · admin ឃើញគ្រប់ហាង', memberSees === 0 && adminDevs === 2, { memberSees, adminDevs });
+    const closerOf = (serial) => require('crypto').createHash('sha256').update('zoew-closer:' + serial, 'utf8').digest('hex').slice(0, 8);
+    const listDevs = (who) => as(c, who, 'select closer, model, platform from public.list_my_shop_devices()');
+    const listA = await listDevs(WA);
+    const listB = await listDevs(WB);
+    rec('list_my_shop_devices ៖ សមាជិក A ឃើញតែទូរស័ព្ទហាង A (លេខកូដ ៨ hex ពី serial · គ្មាន serial ពេញ)',
+        Array.isArray(listA.rows) && listA.rows.length === 1 && listA.rows[0].closer === closerOf(SER_A) && listA.rows[0].model === 'Samsung SM-A546E'
+        && !Object.keys(listA.rows[0]).includes('serial')
+        && Array.isArray(listB.rows) && listB.rows.length === 1 && listB.rows[0].closer === closerOf('ffee000011112222'), { listA: listA.rows || listA.error, listB: listB.rows || listB.error });
+    rec('list_my_shop_devices ៖ anon ➜ permission denied', denied(await listDevs(ANON)));
+    rec('list_my_shop_devices ៖ គណនីគ្មានហាង ➜ shop-inactive', raised(await listDevs(PLAIN), 'shop-inactive'));
     rec('សមាជិក A ៖ insert/update/delete member_devices ដោយផ្ទាល់ ➜ permission denied',
         denied(await as(c, WA, "insert into public.member_devices (tenant_id, serial) values ($1, 'abcdef0123456789')", [B]))
         && denied(await as(c, WA, "update public.member_devices set model = 'x'"))
@@ -1560,7 +1571,7 @@ async function main() {
         if (live.hits !== 1) {
             return ['mutation «' + label + '» ៖ anchor ត្រូវលេចម្តងគត់ក្នុង migration ចុងក្រោយដែលកំណត់វា' + (live.file ? ' (' + live.file + ')' : '') + ' (ឃើញ ' + live.hits + ')', false];
         }
-        const { results, applied } = await suite('default-grants', live.suffix, true, templates.get(live.at));
+        const { results, applied } = await suite('default-grants', live.suffix(), true, templates.get(live.at));
         const caught = results.filter((r) => !r.pass);
         return ['mutation «' + label + '» ➜ ' + (applied ? 'ចាប់ដោយ «' + (caught[0] ? caught[0].label : '—') + '»' : 'SQL អនុវត្តមិនបាន (មិនរាប់)'),
             applied && caught.length > 0];

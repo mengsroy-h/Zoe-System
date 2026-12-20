@@ -98,6 +98,9 @@
             "closedAt": {
               ".validate": "newData.isNumber()"
             },
+            "closedBy": {
+              ".validate": "newData.isString()"
+            },
             "lockerUpdatedAt": {
               ".validate": "newData.isNumber()"
             },
@@ -435,6 +438,9 @@
             },
             "closedAt": {
               ".validate": "newData.isNumber()"
+            },
+            "closedBy": {
+              ".validate": "newData.isString()"
             },
             "lockerUpdatedAt": {
               ".validate": "newData.isNumber()"

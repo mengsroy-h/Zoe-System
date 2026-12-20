@@ -2596,6 +2596,9 @@
     "tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/closer-per-device.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/code128-parity.test.tsx": {
       "policy": "zoew-self-verification"
     },
@@ -6159,6 +6162,15 @@
       "policy": "supabase-db"
     },
     "supabase/migrations/20261219135725_zoe_rules_fast_sync.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261220031953_zoe_rules.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261220031954_zoe_rules_fast_sync.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261220040000_zoe_shop_devices.sql": {
       "policy": "supabase-db"
     },
     "tools/audit-tools/zoew/tests/zto-source-lock.test.ts": {

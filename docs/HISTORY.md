@@ -66,6 +66,7 @@
 
 - **📤 Publish rules Firebase 2.50.285 (ផ្នែក ២ A756)**៖ ម្ចាស់ Publish `firebase-database.rules.min.json` (២៥២ ០២១ byte) ក្នុង Console រាល់ project Firebase ➜ ផ្ទៀងថា Console ទទួល (ដែនថ្មី ២៥២ ១៦០) ➜ សាកទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ។
 - **📱 ពណ៌ងងឹតពេលបើក App 2.50.286 (ផ្នែក ២ A757)**៖ ដំឡើង APK ថ្មី ➜ បើក Dark mode ទូរស័ព្ទ ➜ បិទ App ពេញ ហើយបើកវិញ ➜ splash និងផ្ទៃមុនទំព័រ App ងងឹត មិនភ្លឹបស ➜ ☰ ➜ សៀវភៅណែនាំ ងងឹតដែរ។
+- **📧 Sentry ពេល ZTO បដិសេធ Sign 2.50.289 (ផ្នែក ២ A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail សម្រាប់ tag នេះ រង់ចាំពាក្យម្ចាស់គម្រោង។
 - **Reset និងភស្តុតាងចាស់**៖ Client អាចប្រើ active migrations ៧២ ដដែល; SQL candidate នៅ `supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql` នៅក្រៅ auto-deploy path; promote ទៅ migrations និងអនុវត្តក្រោយ backup/drain។ Production នៅ GC ២ ថ្ងៃ; ការរក្សា typed operation receipts មិនទាន់ live។ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
@@ -104,6 +105,19 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.289] — 2026-12-20 · 🛰️ ZTO បដិសេធ Sign ➜ ព្រឹត្តិការណ៍ Sentry `zone: 'palm-sign'` (A760)
+
+**ZoeW** (`zoew-v550` ➜ `zoew-v553`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK · គ្មាន alert rule Sentry ថ្មី។
+- **`src/services/palm-sign-report.ts`** (ថ្មី) `reportPalmSignRefusal()` ៖ `ZoeErrors.capture()` ១ ក្នុងមួយការបដិសេធ ៖ message `ZTO Palm Sign refused: <code>[ · <reason>]` · extra តែ `zone` · `context` · `stage` (`dispatch` / `receipt`) · `code` (`[A-Z0-9_]` ផ្សេង ➜ `UNKNOWN`) · `reason` (`[a-z0-9_-]`) · `httpStatus` · `attempts` (≤ ៥០) · `queuedMinutes` (ជាជាន់ ០ · ១–៩ · ១០–៥០ · ៦០) · `version` ⛔ មិនផ្ញើ barcode · ឈ្មោះអ្នកទទួល · រូប · សារ ZTO។ `ZoeErrors` មិនមាន ឬបោះកំហុស ➜ Sign មិនរងផលប៉ះពាល់។
+- **`src/features/zto-palm-sign.ts`** `dispatchPalmSignCode()` ៖ ZTO បដិសេធ `04` ➜ `stage: 'dispatch'` · **`src/features/palm-sign-outbox.ts`** `processJob()` ៖ ការពិនិត្យដោយដៃ · `REPORTED_REJECTED` · ការបដិសេធចុងក្រោយ ➜ `stage: 'receipt'` · ចម្លើយ retry · uncertain · សុំបញ្ជាក់ ➜ មិនផ្ញើ។ ការតម្រៀបដដែល (`admitRepeat()` ១០ នាទី ក្នុងមួយ code)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ពីមុន ៖ ផ្លូវ Sign មិនហៅ `ZoeErrors.capture()` ទាល់តែសោះ ➜ ZTO បដិសេធ Sign ថ្ងៃ 2026-12-19 គ្មាននៅ Sentry គ្មាន mail (សំណើម្ចាស់គម្រោង «ដូចជាមិនផ្ញើរទៅ sentry ទេ មិនឃើញ mail ផង»)។ ឥឡូវ ៖ ព្រឹត្តិការណ៍ ១ ក្នុងមួយការបដិសេធ។
+- ល្បឿន ៖ ការហៅ capture មិនរង់ចាំបណ្តាញ (SDK ផ្ញើក្នុងផ្ទៃក្រោយ) ➜ Sign មិនយឺត។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/palm-sign-report.test.ts` (ថ្មី ៤ ៖ ទម្រង់ · code/reason ក្រៅទម្រង់ ➜ UNKNOWN · ជាន់នាទី · គ្មាន ZoeErrors) · `palm-sign-outbox.test.tsx` ថ្មី ៤ (receipt terminal · CHECK_REJECTED គ្មានសារ ZTO · ការពិនិត្យដោយដៃ · ចែកចាយ `04` បដិសេធ ៖ គ្មាន barcode ឈ្មោះ រូប ឬសារ ៖ ៤ ធ្លាក់លើកូដមុន)។
+- សកម្មភាពដោយដៃ ៖ alert rule «Send a notification for high priority issues» អាចមិនផ្ញើ mail សម្រាប់ព្រឹត្តិការណ៍ថ្មីទាំងនេះ ➜ rule ថ្មីសម្រាប់ `zone: palm-sign` រង់ចាំពាក្យម្ចាស់គម្រោង (📌)។
 
 ### ZoeW [2.50.286] — 2026-12-19 · 🌙 ពណ៌ងងឹតពេលបើក App Android និងក្នុងសៀវភៅណែនាំ (A757)
 
@@ -944,6 +958,10 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 - **សកម្មភាពដែលត្រូវធ្វើដោយដៃ**៖ ម្ចាស់ push commit បន្ថែមទៅ PR #413 ហើយផ្ទៀង CI ថ្មីលើ SHA នោះមុន merge។ គ្មាន rules/migration ឬការកំណត់ផលិតកម្មថ្មីក្នុងការកែនេះ។ ការអញ្ជើញនៅបិទជាលំនាំដើម; មិនបាន push, rerun, preview ឬ deploy ដោយស្វ័យប្រវត្តិ។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-20 · សំណើម្ចាស់គម្រោង ៖ «តេស្ត flow sign កញ្ចប់ គ្រប់ករណី … 3 4 device ហាងតែមួយ ឬផ្សេង» · «កែទាំងបី»
+
+- **A760 · ZTO បដិសេធ Sign មិនទៅដល់ Sentry (Low · ការតាមដាន)**៖ Sentry គ្មានព្រឹត្តិការណ៍ Sign ថ្ងៃ 2026-12-19 ៖ ផ្លូវ Sign (`zto-palm-sign.ts` · `palm-sign-outbox.ts`) មិនហៅ `ZoeErrors.capture()` ទេ · alert rule តែមួយគឺ «Send a notification for high priority issues»។ log Edge `zto-order-detail?palm=sign` មាន 409 (ចន្លោះ ៤–៩ UTC) តែគ្មាន body ➜ មិនអាចរកកញ្ចប់ដែលបរាជ័យ។ ការកែ ៖ `reportPalmSignRefusal()` (code · reason · stage តែប៉ុណ្ណោះ)។ fail-first ៖ ៤ តេស្ត outbox ថ្មីធ្លាក់លើកូដមុន។
 
 ### 2026-12-19 · សំណើម្ចាស់គម្រោង ៖ «បន្ថែមពណ៌ darkmode ពេលបើក app ផង» · «ក្នុងសៀវភៅណែនាំ ផង»
 
@@ -2172,6 +2190,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-idb.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-store-unit.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/palm-sign-report.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-reservation.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-restart.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/password-save-race.test.ts` | — | ផ្នែក ៨ |

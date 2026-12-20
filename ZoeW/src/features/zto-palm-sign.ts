@@ -17,6 +17,7 @@ import { playBeep, primeBeep } from '../services/history-write';
 import { hapticScan } from '../platform/haptics';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
+import { reportPalmSignRefusal } from '../services/palm-sign-report';
 
 const pendingPalmSignPhotos = new Map<string, { current: () => boolean }>();
 
@@ -362,6 +363,7 @@ export async function dispatchPalmSignCode(code: string, approval?: PalmSignConf
             const warning = body.code === 'ZTO_PALM_SIGN_CHECK_REJECTED' && typeof body.message === 'string' && body.message.length <= 4000 ? body.message : '';
             if (warning) palmSignState.warnings = { ...palmSignState.warnings, [code]: warning };
             result = { code, state: 'failed', message: warning ? '⛔ ZTO មិនអនុញ្ញាតឲ្យចែកចាយ' : failureMessage(body.code, body.reason, op.cfg) };
+            reportPalmSignRefusal({ stage: 'dispatch', code: body.code, reason: body.reason, status: out.res.status });
             if (body.code === 'ZTO_AUTH_EXPIRED' || body.code === 'ZTO_PALM_RELOGIN_REQUIRED') noteZtoPalmSessionRejected(op.cfg);
         }
     } catch (_) {

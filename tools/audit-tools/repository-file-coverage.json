@@ -2290,6 +2290,9 @@
     "ZoeW/src/services/palm-sign-outbox-store.ts": {
       "policy": "zoew-self-verification"
     },
+    "ZoeW/src/services/palm-sign-report.ts": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/src/services/palm-sign-transport.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3095,6 +3098,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/palm-sign-report.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/palm-sign-reservation.test.ts": {

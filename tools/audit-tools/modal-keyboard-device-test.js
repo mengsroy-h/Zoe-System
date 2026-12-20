@@ -64,7 +64,7 @@ const check = (c, n, d) => (c ? ok(n) : bad(n, d));
 // ⛔ `--part=k/2` (ដូច `zoew-suite-test` · `money-guardian-test`) ៖ ផ្នែកទាំងអស់រត់តាមលំដាប់ ➜ run-all ពេញ (lane ស្របគ្នា) ចំណាយ > ៣០០ វិ.
 //    («ព្យួរ — លើសពិដាន 300s» ក្រោយ (ក២)) ⛔ មិនមែនបង្កើន CHECKER_TIMEOUT ទេ ➜ run-all រត់ផ្នែកទាំង ២ (lane ផ្សេងគ្នា) · គ្មាន `--part` ➜
 //    ផ្នែកទាំងអស់ (baseline · checker-coverage) · ផ្នែកនីមួយៗត្រូវស្ថិតក្នុងក្រុមតែមួយគត់ (ពិនិត្យនៅចុងក្រោយ)។
-const PART_GROUPS = [['ក', 'ខ'], ['ក២', 'គ', 'ឃ', 'ង', 'ច', 'ទិសផ្ទុយ'], ['ឆ'], ['ឈ', 'ជ', 'ញ', 'ដ', 'ឋ']];
+const PART_GROUPS = [['ក', 'ខ'], ['ក២', 'គ', 'ឃ', 'ង', 'ច', 'ទិសផ្ទុយ'], ['ឆ', 'ក៣'], ['ឈ', 'ជ', 'ញ', 'ដ', 'ឋ']];
 const PART = (() => {
     const arg = process.argv.slice(2).find((a) => a.startsWith('--part'));
     if (!arg) return { k: 1, n: 1 };
@@ -413,6 +413,58 @@ const SAFE_TOP = function (px) {
                 await ctx.close();
             }
             check(androidMeasured >= ANDROID_DEVICES.length * 15, 'ជាន់អប្បបរមា ៖ Android វាស់ ' + androidMeasured + ' ករណី (ឧបករណ៍ ' + ANDROID_DEVICES.length + ')');
+        }
+
+        if (inPart('ក៣')) {
+            console.log('\n=== (ក៣) សំណើម្ចាស់ ៖ «Modal ផ្សេងៗ … សូមផ្ទៀងផ្ទាត់ម្តងទៀតក្រែងមានចន្លោះ» ➜ Android APK · PWA ៖ គ្រប់ប្រអប់វាយដែលមើលឃើញ (មិនមែនតែទីមួយ) ក្នុងគ្រប់ប្រអប់ ➜ keyboard មិនបាំង ===');
+            let everyMeasured = 0;
+            for (const dev of ANDROID_DEVICES.filter((d) => d.w === 360)) {
+                const { ctx, page, ready } = await openApp(browser, port, dev, dev.apk ? [APK_BRIDGE, FAKE_VIEWPORT] : [FAKE_VIEWPORT], dev.apk ? null : { userAgent: ANDROID_UA });
+                if (!ready) { bad('(ក៣) ' + dev.label + ' ៖ audit bridge'); await ctx.close(); continue; }
+                const ids = await modalIdsWithFields(page);
+                const problems = [];
+                let measured = 0;
+                for (const id of ids) {
+                    await page.setViewportSize({ width: dev.w, height: dev.h });
+                    await page.evaluate(() => { window.__kb.set(0); window.__kb.fire(); });
+                    await closeAll(page);
+                    await page.evaluate((m) => openModalHelper(m), id);
+                    await settle(page, 320);
+                    const indexes = await page.evaluate(({ id, sel }) => Array.from(document.getElementById(id).querySelectorAll(sel)).map((f, i) => {
+                        const r = f.getBoundingClientRect();
+                        const cs = getComputedStyle(f);
+                        return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !f.disabled && !f.readOnly ? i : -1;
+                    }).filter((i) => i >= 0), { id, sel: FIELD_SELECTOR });
+                    for (const index of indexes) {
+                        await page.setViewportSize({ width: dev.w, height: dev.h });
+                        await page.evaluate(() => { window.__kb.set(0); window.__kb.fire(); });
+                        await settle(page, 120);
+                        await page.evaluate(({ id, index, sel }) => Array.from(document.getElementById(id).querySelectorAll(sel))[index].focus({ preventScroll: true }), { id, index, sel: FIELD_SELECTOR });
+                        await page.evaluate((kb) => window.__kb.open(kb), dev.kb);
+                        await settle(page, 200);
+                        const hold = await page.evaluate(RECT, { id, index, sel: FIELD_SELECTOR });
+                        await page.evaluate(() => window.__kb.set(0));
+                        await page.setViewportSize({ width: dev.w, height: dev.h - dev.kb });
+                        await page.evaluate(() => window.__kb.fire());
+                        await settle(page, 250);
+                        const after = await page.evaluate(RECT, { id, index, sel: FIELD_SELECTOR });
+                        measured++;
+                        const line = dev.h - dev.kb;
+                        const issues = [];
+                        if (!hold.focused || !after.focused) issues.push('បាត់ focus');
+                        if (hold.field[0] < 0 || hold.field[1] > line + 1) issues.push('ពេល keyboard លោត ប្រអប់វាយ [' + hold.field[0] + ',' + hold.field[1] + '] ក្រៅផ្ទៃ ០–' + line);
+                        if (after.field[0] < 0 || after.field[1] > line + 1) issues.push('ក្រោយ viewport បង្រួម ប្រអប់វាយ [' + after.field[0] + ',' + after.field[1] + '] ក្រៅផ្ទៃ ០–' + line);
+                        if (issues.length) problems.push(id + '#' + index + ' ៖ ' + issues.join(' · '));
+                        await page.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+                    }
+                }
+                everyMeasured += measured;
+                check(measured >= 30 && problems.length === 0,
+                    '⛔ ' + dev.label + ' ៖ គ្រប់ប្រអប់វាយ ' + measured + ' ក្នុង ' + ids.length + ' ប្រអប់ ➜ keyboard លោត · viewport បង្រួម ➜ ប្រអប់វាយនៅក្នុងផ្ទៃមើលឃើញ (មិនបាំង)',
+                    JSON.stringify({ measured, problems: problems.slice(0, 8), more: Math.max(0, problems.length - 8) }));
+                await ctx.close();
+            }
+            check(everyMeasured >= 60, 'ជាន់អប្បបរមា ៖ (ក៣) វាស់ ' + everyMeasured + ' ប្រអប់វាយ');
         }
 
         if (inPart('ក២')) {

@@ -67,7 +67,10 @@ function rect(top: number, height: number) {
     return { top, bottom: top + height, left: 0, right: W, width: W, height, x: 0, y: top, toJSON() {} } as DOMRect;
 }
 
-const sideH = () => (uiState.entryPanelCollapsed ? 0 : SIDE_H);
+let sideHeight = SIDE_H;
+let viewH = VIEW_H;
+let screenH = H;
+const sideH = () => (uiState.entryPanelCollapsed ? 0 : sideHeight);
 
 function setIOSStandalone(on: boolean) {
     Object.defineProperty(window.navigator, 'standalone', { configurable: true, value: on ? true : undefined });
@@ -111,7 +114,7 @@ function pan(offsetTop: number) {
 }
 
 function remember(inset: number) {
-    localStorage.setItem('zoew_keyboard_inset_v1', JSON.stringify({ [W + 'x' + H + '|text']: inset }));
+    localStorage.setItem('zoew_keyboard_inset_v1', JSON.stringify({ [W + 'x' + screenH + '|text']: inset }));
 }
 
 const bottom = (el: HTMLElement) => el.getBoundingClientRect().bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX;
@@ -123,6 +126,9 @@ beforeEach(() => {
     writes = 0;
     reveals = 0;
     scannerAt = SCANNER_AT;
+    sideHeight = SIDE_H;
+    viewH = VIEW_H;
+    screenH = H;
     capacitor = (window as any).Capacitor;
     vi.spyOn(performance, 'now').mockImplementation(() => clock);
     try { localStorage.removeItem('zoew_keyboard_inset_v1'); } catch {}
@@ -158,11 +164,11 @@ beforeEach(() => {
         get() { st = snap(Math.min(Math.max(0, st), sideH())); return st; },
         set(v: number) { writes++; st = snap(Math.min(Math.max(0, Number(v) || 0), sideH())); }
     });
-    Object.defineProperty(pages, 'clientHeight', { configurable: true, get: () => VIEW_H });
-    Object.defineProperty(pages, 'scrollHeight', { configurable: true, get: () => sideH() + VIEW_H });
-    pages.getBoundingClientRect = () => rect(NAV_BOTTOM, VIEW_H);
+    Object.defineProperty(pages, 'clientHeight', { configurable: true, get: () => viewH });
+    Object.defineProperty(pages, 'scrollHeight', { configurable: true, get: () => sideH() + viewH });
+    pages.getBoundingClientRect = () => rect(NAV_BOTTOM, viewH);
     side.getBoundingClientRect = () => rect(NAV_BOTTOM - pages.scrollTop, sideH());
-    main.getBoundingClientRect = () => rect(NAV_BOTTOM + sideH() - pages.scrollTop, VIEW_H);
+    main.getBoundingClientRect = () => rect(NAV_BOTTOM + sideH() - pages.scrollTop, viewH);
     scanner.getBoundingClientRect = () => (uiState.entryPanelCollapsed ? rect(0, 0) : rect(NAV_BOTTOM + scannerAt - pages.scrollTop, FIELD_H));
     search.getBoundingClientRect = () => rect(main.getBoundingClientRect().top + SEARCH_AT, SEARCH_H);
     locker.getBoundingClientRect = () => rect(main.getBoundingClientRect().top + SEARCH_AT + 60, SEARCH_H);
@@ -429,6 +435,89 @@ describe('⛔ វីដេអូ IMG_957 ៖ កាមេរ៉ាបើក · �
         expect(modalKeyboard.pageFieldPartOf(parts.label)).toBe(scanner);
         uiState.isModalOpen = true;
         expect(modalKeyboard.pageFieldPartOf(parts.label)).toBe(null);
+    });
+});
+
+describe('⛔ សំណើម្ចាស់ ៖ «កុំអោយកន្លែងវាយ ប្រអប់វាយ បាំងពីក្រោម keyboard» · «វាស់គ្រប់ករណី» ➜ វាស់គ្រប់ទីតាំងប្រអប់ × keyboard × APK · Chrome · iPhone', () => {
+    /*
+     * ប្រអប់វាយ Barcode (`.page-side` ៣៨០–៦៤០ · កាមេរ៉ាបើក/បិទ) និងប្រអប់ស្វែងរកបញ្ជី (`.page-main` · កាមេរ៉ាបើក) នៅគ្រប់ទីតាំង × keyboard ២៨–៥២% ×
+     * ធ្លាប់វាស់/មិនទាន់វាស់ × អេក្រង់ ៧៤០–៩១៤ × APK (WebView បង្រួម) · Chrome · iPhone standalone ➜ បើប្រអប់អាចនៅចន្លោះ navbar និង keyboard បាន ៖
+     * App ចាប់ការចុចជានិច្ច (មិនទុកឲ្យ browser រុញទំព័រទាំងមូល) ➜ keyboard ស្ងប់ ➜ ប្រអប់នៅពីលើ keyboard ពិត · កំពូលនៅក្រោម navbar ·
+     * visual viewport ០ · blur ➜ ចុះវិញ ០។ mutation ៖ បិទការលើក `.page-main` ឬការលើកបន្ថែមពេល keyboard ស្ងប់ ➜ FAIL។
+     */
+    it('⛔ គ្រប់ករណីដែលអាចធ្វើបាន ➜ ប្រអប់មិនដែលបាំងក្រោម keyboard · navbar · visual viewport នៅនឹង', () => {
+        const misses: string[] = [];
+        const native: string[] = [];
+        let cases = 0;
+        const reset = () => {
+            (document.activeElement as HTMLElement | null)?.blur?.();
+            vi.advanceTimersByTime(2000);
+            uiState.keyboardOpen = false;
+            Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: screenH });
+            keyboard(0);
+            vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);
+            st = 0;
+            uiState.entryPanelCollapsed = false;
+            clock += 5000;
+        };
+        for (const screen of [740, 800, 873, 914]) for (const side of [380, 440, 520, 640]) for (const os of ['APK', 'Chrome', 'iPhone'] as const) {
+            const apk = os === 'APK';
+            screenH = screen;
+            viewH = screen - NAV_BOTTOM - 56;
+            reset();
+            for (const kbRatio of [0.28, 0.33, 0.38, 0.43, 0.47, 0.52]) {
+                const kb = Math.round(screenH * kbRatio);
+                for (const learned of [true, false]) {
+                    for (const kind of ['scanner-live', 'scanner-off', 'search'] as const) {
+                        const spots = kind === 'search' ? [SEARCH_AT] : [120, 200, 280, 330, 380, 430, 470, 490, 560, 600].filter((y) => y + FIELD_H + 12 <= side);
+                        sideHeight = side;
+                        for (const at of spots) {
+                            setApk(apk);
+                            setChromeAndroid(os === 'Chrome');
+                            setIOSStandalone(os === 'iPhone');
+                            scanState.isCameraScanning = kind !== 'scanner-off';
+                            if (learned) remember(kb); else try { localStorage.removeItem('zoew_keyboard_inset_v1'); } catch {}
+                            scannerAt = kind === 'search' ? SCANNER_AT : at;
+                            const field = kind === 'search' ? search : scanner;
+                            const line = screenH - kb;
+                            const possible = line - modalKeyboard.MODAL_KEYBOARD_GAP_PX - FIELD_H - 10 >= NAV_BOTTOM + modalKeyboard.PAGE_RAISE_TOP_MARGIN_PX;
+                            if (!possible) { reset(); continue; }
+                            cases++;
+                            const caught = tap(field).defaultPrevented;
+                            if (!caught && os === 'iPhone') {
+                                field.focus();
+                                native.push(screen + '/' + side + '/' + kb + '/' + kind + '@' + at);
+                                reset();
+                                continue;
+                            }
+                            if (apk) {
+                                keyboard(kb);
+                                vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);
+                                Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: line });
+                                uiState.keyboardOpen = true;
+                                keyboard(0);
+                            } else {
+                                keyboard(kb);
+                            }
+                            vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);
+                            const r = field.getBoundingClientRect();
+                            const tag = 'screen ' + screen + ' · side ' + side + ' · ' + os + ' kb ' + kb + (learned ? ' ធ្លាប់វាស់' : ' ប៉ាន់') + ' ' + kind + ' @' + at;
+                            if (document.activeElement !== field) misses.push(tag + ' ៖ បាត់ focus');
+                            else if (r.bottom + modalKeyboard.MODAL_KEYBOARD_GAP_PX > line) misses.push(tag + ' ៖ បាំងក្រោម keyboard (បាត ' + r.bottom + ' > ' + line + ')');
+                            else if (r.top < NAV_BOTTOM) misses.push(tag + ' ៖ ឡើងក្រោម navbar ' + r.top);
+                            else if (vv.offsetTop !== 0) misses.push(tag + ' ៖ visual viewport រំកិល ' + vv.offsetTop);
+                            field.blur();
+                            if (pages.scrollTop !== 0) misses.push(tag + ' ៖ blur មិនចុះវិញ ' + pages.scrollTop);
+                            reset();
+                        }
+                    }
+                }
+            }
+        }
+        setIOSStandalone(false);
+        expect(cases).toBeGreaterThan(3000);
+        expect(misses).toEqual([]);
+        expect(native).toEqual([]);
     });
 });
 

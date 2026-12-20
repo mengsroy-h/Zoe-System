@@ -42,6 +42,7 @@ export const PAGE_PAN_GUARD_MS = 1500;
 const SEARCH_PULL_UP_MAX_WIDTH = 992;
 
 const PAGE_TAP_FIELDS: readonly RefName[] = ['hwScannerInput'];
+const PAGE_PART_CONTROLS = 'a, button, input, select, textarea, label, [role="button"], [tabindex]';
 
 const MODAL_TAP_TYPES = new Set(['text', 'tel', 'number', 'password', 'email', 'search', 'url', 'textarea']);
 const PICKER_INPUT_TYPES = new Set(['date', 'time', 'datetime-local', 'month', 'week']);
@@ -70,6 +71,7 @@ let keyboardOpenSeen = false;
 let measureQueued = false;
 let naturalBox: (ModalNaturalBox & { id: string; layout: number; width: number }) | null = null;
 let modalTap: { id: number; x: number; y: number; at: number; field: HTMLElement } | null = null;
+let pagePartTap: { id: number; x: number; y: number; at: number; field: HTMLElement } | null = null;
 let modalButtonTap: { id: number; x: number; y: number; at: number; button: HTMLButtonElement } | null = null;
 let pressedModalButton: { button: HTMLButtonElement; until: number } | null = null;
 let composingField: EventTarget | null = null;
@@ -785,6 +787,22 @@ function androidPageKeyboard(): boolean {
     return !usesIOSPanelHandoff() && isAndroidDevice();
 }
 
+export function pageFieldPartOf(target: EventTarget | null): HTMLElement | null {
+    const node = target as Element | null;
+    if (!node || typeof node.closest !== 'function' || !androidPageKeyboard() || uiState.isModalOpen) return null;
+    for (const name of PAGE_TAP_FIELDS) {
+        const field = elementOf<HTMLInputElement>(name);
+        const label = field && field.labels && field.labels.length ? field.labels[0] : null;
+        if (!field || !label || node === field) continue;
+        let box: Element | null = field.parentElement;
+        while (box && !box.contains(label)) box = box.parentElement;
+        if (!box || !box.contains(node)) continue;
+        const control = node.closest(PAGE_PART_CONTROLS);
+        return control && control !== label && box.contains(control) ? null : field;
+    }
+    return null;
+}
+
 function expectedKeyboardLine(el: HTMLElement, height: number): number {
     const seen = rememberedKeyboardInset(el);
     const phone = window.innerWidth < PAGE_TAP_PHONE_MAX_WIDTH && height > window.innerWidth;
@@ -998,8 +1016,15 @@ function keepKeyboardFocusInPlace(e: FocusEvent): void {
 export function noteModalTouchStart(e: TouchEvent): void {
     noteTouchesDown(e);
     modalTap = null;
+    pagePartTap = null;
     caughtClick = null;
     if (modalFocusRefused) return;
+    const part = pageFieldPartOf(e.target);
+    if (part && e.touches && e.touches.length === 1 && (document.activeElement === part || modalTapField(part) === part)) {
+        const t = e.touches[0];
+        pagePartTap = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, field: part };
+        return;
+    }
     const ios = usesIOSPanelHandoff();
     if (!ios && !isAndroidDevice()) return;
     const field = modalTapField(e.target);
@@ -1057,6 +1082,7 @@ export function noteComposition(e: Event): void {
 
 export function forgetModalTap(e?: TouchEvent): void {
     modalTap = null;
+    pagePartTap = null;
     modalButtonTap = null;
     if (e) noteTouchesDown(e);
 }
@@ -1071,6 +1097,13 @@ function forgetIOSTapFocus(): void {
 
 export function focusModalFieldWithoutScroll(e: TouchEvent): void {
     noteTouchesDown(e);
+    const part = pagePartTap;
+    pagePartTap = null;
+    if (part && pageFieldPartOf(e.target) === part.field && tapEndedInPlace(e, part, MODAL_TAP_SLOP_PX, MODAL_TAP_MAX_MS)) {
+        e.preventDefault();
+        if (document.activeElement !== part.field) focusCaughtField(part.field);
+        return;
+    }
     const tap = modalTap;
     modalTap = null;
     if (!tap || modalTapField(e.target) !== tap.field || !tapEndedInPlace(e, tap, MODAL_TAP_SLOP_PX, MODAL_TAP_MAX_MS)) return;
@@ -1131,6 +1164,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     measureQueued = false;
     naturalBox = null;
     modalTap = null;
+    pagePartTap = null;
     modalButtonTap = null;
     pressedModalButton = null;
     composingField = null;

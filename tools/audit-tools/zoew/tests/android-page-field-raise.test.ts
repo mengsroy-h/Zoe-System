@@ -294,6 +294,116 @@ describe('⛔ វីដេអូ ៖ ប្រអប់វាយ Barcode ដែ�
     });
 });
 
+function scannerCard() {
+    const card = document.createElement('div');
+    card.id = 'hardwareScannerBox';
+    card.innerHTML = '<label for="hwScannerInput" id="hardwareScannerLabel">ស្កេន Barcode</label>' +
+        '<div class="scanner-input-wrapper"><span class="icon">⚡</span></div>' +
+        '<button type="button" class="btn-submit-barcode">បញ្ជូន</button>' +
+        '<div class="upload-fallback-row"><label class="file-upload-btn" for="fileInput">📁</label><input type="file" id="fileInput"></div>';
+    side.append(card);
+    const wrapper = card.querySelector('.scanner-input-wrapper') as HTMLElement;
+    wrapper.prepend(scanner);
+    return {
+        card,
+        label: card.querySelector('#hardwareScannerLabel') as HTMLElement,
+        wrapper,
+        icon: card.querySelector('.icon') as HTMLElement,
+        send: card.querySelector('.btn-submit-barcode') as HTMLElement,
+        file: card.querySelector('.file-upload-btn') as HTMLElement
+    };
+}
+
+describe('⛔ វីដេអូ IMG_957 ៖ កាមេរ៉ាបើក · ប្រអប់វាយ Barcode មាន keyboard ➜ ប៉ះក្នុងកាតប្រអប់វាយ តែក្រៅប្រអប់ ➜ ទំព័រលោតចុះឡើង', () => {
+    /*
+     * រូបដកពីវីដេអូ (មិនបានមើលវីដេអូផ្ទាល់) ៖ ប៉ះស្លាក · ⚡ · ចន្លោះកាត ➜ focusout (#appPages ចុះ) ➜ ស្លាក focus ប្រអប់ម្ដងទៀត
+     * ➜ Chromium រំកិលទៅប្រអប់ (header ឡើង) ➜ លើកម្ដងទៀត ➜ ទំព័រ snap ទៅបញ្ជី ប្រអប់លាក់ក្រោម header ខណៈ keyboard នៅបើក។
+     * ⛔ ច្បាប់ ៖ ប៉ះផ្នែកកាតដែលមិនមែនជាប៊ូតុង (ស្លាក · ⚡ · ចន្លោះ) ➜ App ចាប់ (preventDefault) ➜ ប្រអប់នៅ focus · keyboard នៅ · #appPages មិនរំកិល ·
+     *    ប្រអប់មិនទាន់ focus ➜ focus + លើក ដូចប៉ះប្រអប់ផ្ទាល់ · ប៊ូតុង «បញ្ជូន» · «📁 យក Barcode ពីរូបភាព» ➜ មិនចាប់ (ធ្វើការដូចដើម) · iPhone មិនប៉ះ។
+     */
+    it('⛔ Chrome Android ៖ ប្រអប់ focus ហើយលើករួច ➜ ប៉ះស្លាក · ⚡ · ចន្លោះកាត ➜ មិន blur · scrollTop ដដែល · គ្មាន focus ម្ដងទៀត', () => {
+        setChromeAndroid(true);
+        scannerAt = 470;
+        remember(KB);
+        const parts = scannerCard();
+        expect(tap(scanner).defaultPrevented).toBe(true);
+        keyboard(KB);
+        vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);
+        const raised = pages.scrollTop;
+        expect(raised).toBeGreaterThan(0);
+        const blurs = vi.fn();
+        scanner.addEventListener('blur', blurs);
+        const focus = vi.spyOn(scanner, 'focus');
+        const before = writes;
+        for (const part of [parts.label, parts.icon, parts.wrapper, parts.card]) {
+            expect(modalKeyboard.pageFieldPartOf(part)).toBe(scanner);
+            expect(tap(part).defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(scanner);
+        }
+        expect(blurs).not.toHaveBeenCalled();
+        expect(focus).not.toHaveBeenCalled();
+        expect(pages.scrollTop).toBe(raised);
+        expect(writes).toBe(before);
+        expect(bottom(scanner)).toBeLessThanOrEqual(H - KB);
+        expect(scanner.getBoundingClientRect().top).toBeGreaterThanOrEqual(NAV_BOTTOM);
+        expect(vv.offsetTop).toBe(0);
+    });
+
+    it('⛔ APK ៖ ដូចគ្នា (WebView បង្រួមរួច)', () => {
+        setApk(true);
+        scannerAt = 470;
+        remember(KB);
+        const parts = scannerCard();
+        tap(scanner);
+        Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: H - KB });
+        uiState.keyboardOpen = true;
+        keyboard(0);
+        vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);
+        const raised = pages.scrollTop;
+        expect(tap(parts.label).defaultPrevented).toBe(true);
+        expect(tap(parts.icon).defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(scanner);
+        expect(pages.scrollTop).toBe(raised);
+    });
+
+    it('⛔ ប្រអប់មិនទាន់ focus ➜ ប៉ះស្លាក ➜ ចាប់ · focus({ preventScroll }) · លើកមុន keyboard ដូចប៉ះប្រអប់ផ្ទាល់', () => {
+        setChromeAndroid(true);
+        scannerAt = 470;
+        remember(KB);
+        const parts = scannerCard();
+        const focus = vi.spyOn(scanner, 'focus');
+        expect(tap(parts.label).defaultPrevented).toBe(true);
+        expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+        expect(document.activeElement).toBe(scanner);
+        expect(bottom(scanner)).toBe(H - KB);
+        expect(reveals).toBe(0);
+    });
+
+    it('ទិសផ្ទុយ ៖ ប៊ូតុង «បញ្ជូន» · ស្លាក «📁» · ប្រអប់ផ្សេង ➜ មិនចាប់', () => {
+        setChromeAndroid(true);
+        scannerAt = 470;
+        remember(KB);
+        const parts = scannerCard();
+        tap(scanner);
+        for (const other of [parts.send, parts.file, search]) expect(modalKeyboard.pageFieldPartOf(other)).toBe(null);
+        expect(tap(parts.send).defaultPrevented).toBe(false);
+        expect(tap(parts.file).defaultPrevented).toBe(false);
+        expect(modalKeyboard.pageFieldPartOf(scanner)).toBe(null);
+    });
+
+    it('ទិសផ្ទុយ ៖ iPhone · ផ្ទាំងបើក · កុំព្យូទ័រ ➜ pageFieldPartOf មិនចាប់', () => {
+        const parts = scannerCard();
+        expect(modalKeyboard.pageFieldPartOf(parts.label)).toBe(null);
+        setIOSStandalone(true);
+        expect(modalKeyboard.pageFieldPartOf(parts.label)).toBe(null);
+        setIOSStandalone(false);
+        setChromeAndroid(true);
+        expect(modalKeyboard.pageFieldPartOf(parts.label)).toBe(scanner);
+        uiState.isModalOpen = true;
+        expect(modalKeyboard.pageFieldPartOf(parts.label)).toBe(null);
+    });
+});
+
 describe('⛔ Chromium រំកិល visual viewport ក្រោយ focus (navbar ចេញ) ➜ ទាញត្រឡប់កំពូល ហើយលើក #appPages ជំនួស', () => {
     it('⛔ keyboard ពិតធំជាងការប៉ាន់ ➜ visual viewport រំកិល ➜ offsetTop ០ · ប្រអប់នៅពីលើ keyboard ពិត', () => {
         setChromeAndroid(true);

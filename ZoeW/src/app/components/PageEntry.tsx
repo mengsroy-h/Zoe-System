@@ -149,6 +149,7 @@ export function PageEntry() {
                                 ? 'ស្កេន Barcode ដើម្បីកំណត់ទីតាំង...'
                                 : (mode === 'remove' ? 'ស្កេន Barcode ដែលត្រូវដក...' : (mode === 'phone' ? 'ស្កេន Barcode ដើម្បីមើលលេខ...' : 'ស្កេន Barcode...'))}
                             autoComplete="off"
+                            enterKeyHint="go"
                             onKeyPress={hardwareScannerKeyPress}
                         />
                         <button type="button" className="btn-submit-barcode" onClick={onAct("submitManualBarcode")}>បញ្ជូន</button>

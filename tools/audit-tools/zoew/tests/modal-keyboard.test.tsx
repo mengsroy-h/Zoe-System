@@ -1155,7 +1155,7 @@ describe('iPhone standalone ៖ ចុចប្រអប់វាយក្នុ
         }
     });
 
-    it('⛔ រាយការណ៍ម្ចាស់គម្រោង (iOS ៖ ចុចកន្លែងវាយ Barcode ទំព័រធ្លាក់ម្តងម្កាល គ្រប់របៀប) ៖ ចុចស្លាក «ស្កេន Barcode…» (label for) ឬរូប ⚡ ➜ ចាប់ដូចចុចប្រអប់ (label មិនដល់ iOS) · keyboard បើក ➜ iOS · ប៊ូតុង · ស្លាកផ្សេង ➜ មិនប៉ះ · ទិសផ្ទុយ Android ➜ មិនប៉ះ', () => {
+    it('⛔ រាយការណ៍ម្ចាស់គម្រោង (iOS ៖ ចុចកន្លែងវាយ Barcode ទំព័រធ្លាក់ម្តងម្កាល គ្រប់របៀប) ៖ ចុចស្លាក «ស្កេន Barcode…» (label for) ឬរូប ⚡ ➜ ចាប់ដូចចុចប្រអប់ (label មិនដល់ iOS) · keyboard បើក ➜ iOS · ប៊ូតុង · ស្លាកផ្សេង ➜ មិនប៉ះ · Android (វីដេអូ IMG_957 ៖ ប៉ះស្លាក · ⚡ ➜ blur រួច focus វិញ ទំព័រលោត) ➜ ចាប់ដូចគ្នា · ប្រអប់ focus រួច ➜ ទប់ focus មិនប៉ះ', () => {
         setup();
         closeModal('manualAdjustModal');
         commitNow();
@@ -1194,9 +1194,15 @@ describe('iPhone standalone ៖ ចុចប្រអប់វាយក្នុ
             expect(calls.length).toBe(2);
             setIOSStandalone(false);
             Object.defineProperty(window.navigator, 'userAgentData', { configurable: true, value: { platform: 'Android' } });
-            expect(tap(label, { x: 60, y: 280, t: 700 }, { x: 60, y: 280, t: 760 }).defaultPrevented).toBe(false);
-            expect(tap(icon, { x: 12, y: 305, t: 800 }, { x: 12, y: 305, t: 860 }).defaultPrevented).toBe(false);
-            expect(calls.length).toBe(2);
+            expect(tap(label, { x: 60, y: 280, t: 700 }, { x: 60, y: 280, t: 760 }).defaultPrevented).toBe(true);
+            expect(calls).toEqual([{ preventScroll: true }, { preventScroll: true }, { preventScroll: true }]);
+            expect(document.activeElement).toBe(scanner);
+            expect(tap(icon, { x: 12, y: 305, t: 800 }, { x: 12, y: 305, t: 860 }).defaultPrevented).toBe(true);
+            expect(calls.length).toBe(3);
+            expect(document.activeElement).toBe(scanner);
+            expect(tap(button, { x: 360, y: 305, t: 850 }, { x: 360, y: 305, t: 870 }).defaultPrevented).toBe(false);
+            expect(tap(fileLabel, { x: 60, y: 340, t: 880 }, { x: 60, y: 340, t: 890 }).defaultPrevented).toBe(false);
+            scanner.blur();
             expect(tap(scanner, { x: 50, y: 305, t: 900 }, { x: 50, y: 305, t: 960 }).defaultPrevented).toBe(true);
         } finally {
             Object.defineProperty(window.navigator, 'userAgentData', { configurable: true, value: undefined });

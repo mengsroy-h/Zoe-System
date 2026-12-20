@@ -157,6 +157,10 @@ describe('ឧបករណ៍ស្កេន ៖ ការស្កេនមិ�
         expect((byId('hwScannerInput') as HTMLInputElement).value).toBe('');
     });
 
+    it('⛔ វីដេអូ IMG_957 ៖ keyboard លើអេក្រង់បង្ហាញ «→|» (បន្ទាប់) ➜ focus លោតទៅប្រអប់ស្វែងរក ទំព័ររមូរ ➜ ប្រអប់ Barcode enterkeyhint «go» ➜ Enter = បញ្ជូន', () => {
+        expect(byId('hwScannerInput')!.getAttribute('enterkeyhint')).toBe('go');
+    });
+
     it('⛔ focus នៅលើប៊ូតុង/select (មិនមែនកន្លែងវាយ) ➜ ស្កេនទៅប្រអប់ Barcode · Enter មិនចុចប៊ូតុង', () => {
         const button = document.createElement('button');
         let clicks = 0;

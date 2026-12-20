@@ -17,6 +17,7 @@
 //   (គ) Chrome Android (វីដេអូលើ 2.50.81) ៖ «ចុចកន្លែងវាយ Barcode (របៀបដក) ទំព័ររំកិលឡើង navbar បាត់» — keyboard Chrome មិនបង្រួមទំព័រ (resizes-visual) ➜
 //       Chromium រំកិល visual viewport ដើម្បីបង្ហាញប្រអប់ (ScrollFocusedEditableElementIntoView)។ ច្បាប់ ៖ ដូច iPhone ➜ preventDefault + focus({ preventScroll }) ·
 //       tablet ផ្តេក (keyboard បាំង) ➜ Android · ទូរស័ព្ទផ្តេក (A124 ៖ ផ្ទាំងស្កេន ២ ជួរឈរ ➜ កន្លែងវាយខាងលើស្តាំ ពីលើ keyboard ពិត) ➜ ចាប់
+//       វីដេអូ IMG_957 (2.50.291) ៖ ចុចស្លាក · ⚡ ➜ ចាប់ដូច iPhone · keyboard បើក · ប្រអប់ focus ➜ ចុចស្លាក · ⚡ ➜ ទប់ focus · #appPages មិនរំកិល
 //   (ឃ) Chrome Android ៖ «ចុចស្វែងរកបញ្ជីកញ្ចប់ ➜ ឃើញតែសារទទេ ៣ វិ.» — visual viewport រំកិលរួច ➜ ការបង្រួម + focus({ preventScroll }) ទុកប្រអប់ពីលើផ្ទៃមើលឃើញ។
 //       ច្បាប់ ៖ ចុចស្វែងរក ➜ offsetTop ០ (documentElement.scrollIntoView · window.scrollTo មិនប៉ះ visual viewport) — visual viewport ពិត (pinch លើ meta ពង្រីកបាន)
 //   (ង) ឧបករណ៍ស្កេន Bluetooth/USB (សំណើម្ចាស់គម្រោង) ៖ គ្មានអ្វី focus (ទូរស័ព្ទ) ➜ ការស្កេនទៅប្រអប់ Barcode · keyboard ខ្មែរ ➜ លេខឡាតាំង · suffix Tab ➜ បញ្ជូន ·
@@ -615,11 +616,38 @@ const SAFE_TOP = function (px) {
                         near.push(Object.assign({ sel }, await page.evaluate(() => ({ prevented: window.__touchEnds.slice(), focus: window.__focusLog.slice(),
                             focused: document.activeElement && document.activeElement.id, scrollY: window.scrollY }))));
                     }
-                    const nearOk = near.length === 2 && near.every((n) => !n.miss && (dev.android
-                        ? n.prevented[0] === false && !n.focus.some((f) => f.preventScroll)
-                        : n.prevented[0] === true && n.focus.length === 1 && n.focus[0].preventScroll && n.focus[0].id === 'hwScannerInput' && n.focused === 'hwScannerInput' && n.scrollY === 0));
-                    check(nearOk, (dev.android ? 'ទិសផ្ទុយ ៖ ' : '⛔ ') + dev.label + ' ៖ ចុចស្លាក «ស្កេន Barcode…» · រូប ⚡ ➜ ' +
-                        (dev.android ? 'Android ដូចដើម (មិនប៉ះ)' : 'ចាប់ដូចចុចប្រអប់ (label មិនឲ្យ iOS focus រំកិលទំព័រ) · focus({ preventScroll }) · document ០'), JSON.stringify(near));
+                    const nearOk = near.length === 2 && near.every((n) => !n.miss &&
+                        n.prevented[0] === true && n.focus.length === 1 && n.focus[0].preventScroll && n.focus[0].id === 'hwScannerInput' && n.focused === 'hwScannerInput' && n.scrollY === 0);
+                    check(nearOk, '⛔ ' + dev.label + ' ៖ ចុចស្លាក «ស្កេន Barcode…» · រូប ⚡ ➜ ចាប់ដូចចុចប្រអប់ (' +
+                        (dev.android ? 'វីដេអូ IMG_957 ៖ Android blur រួច focus វិញ ទំព័រលោត' : 'label មិនឲ្យ iOS focus រំកិលទំព័រ') + ') · focus({ preventScroll }) · document ០', JSON.stringify(near));
+                    if (dev.android) {
+                        await page.evaluate((kb) => window.__kb.open(kb), dev.kb);
+                        await settle(page, 700);
+                        const held = [];
+                        const start = await page.evaluate(() => ({ focused: document.activeElement && document.activeElement.id, raised: document.getElementById('appPages').scrollTop }));
+                        for (const sel of ['#hardwareScannerLabel', '#hardwareScannerBox .scanner-input-wrapper .icon']) {
+                            const spot = await page.evaluate((sel) => {
+                                const el = document.querySelector(sel);
+                                if (!el) return null;
+                                const r = el.getBoundingClientRect();
+                                const x = Math.round(r.left + Math.min(20, r.width / 2));
+                                const y = Math.round(r.top + r.height / 2);
+                                const hit = document.elementFromPoint(x, y);
+                                window.__touchEnds = [];
+                                window.__focusLog = [];
+                                return { x, y, hit: !!hit && el.contains(hit) };
+                            }, sel);
+                            if (!spot || !spot.hit) { held.push({ sel, spot, miss: true }); continue; }
+                            await page.touchscreen.tap(spot.x, spot.y);
+                            await settle(page, 300);
+                            held.push(Object.assign({ sel }, await page.evaluate(() => ({ prevented: window.__touchEnds.slice(), focus: window.__focusLog.length,
+                                focused: document.activeElement && document.activeElement.id, raised: document.getElementById('appPages').scrollTop, scrollY: window.scrollY }))));
+                        }
+                        const heldOk = start.focused === 'hwScannerInput' && held.length === 2 && held.every((n) => !n.miss && n.prevented[0] === true && n.focus === 0 &&
+                            n.focused === 'hwScannerInput' && n.raised === start.raised && n.scrollY === 0);
+                        check(heldOk, '⛔ ' + dev.label + ' ៖ keyboard បើក · ប្រអប់ Barcode focus ➜ ចុចស្លាក · ⚡ ➜ ទប់ focus (មិន blur · គ្មាន focus ម្ដងទៀត) · #appPages មិនរំកិល · document ០ (វីដេអូ IMG_957)',
+                            JSON.stringify({ start, held }));
+                    }
                 }
                 await ctx.close();
             }

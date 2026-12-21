@@ -316,7 +316,7 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
         main.style.transform = '';
     });
 
-    describe('⛔ 🔬 trace iPhone (ពេញ) ៖ ក្រោយ «📁 យក Barcode ពីរូបភាព» ចុច Barcode ➜ focus ដោយកូដ (preventScroll) ➜ iOS មិនបង្ហាញ keyboard (៦/៦) · ចុចម្ដងទៀត ➜ keyboard + iOS រុញ document ១៦១ px', () => {
+    describe('⛔ 🔬 trace iPhone ៖ ក្រោយ «📁 យក Barcode ពីរូបភាព» ចុចលើកទី ១ គឺបិទម៉ឺនុយ 📁 (iOS មិន focus · ៤/៤ របៀប) · iOS focus ដោយខ្លួនឯង ➜ រុញ document ១៦១–៣៥៧ px', () => {
         function tapEnd(target: EventTarget) {
             const ev = new Event('touchend', { bubbles: true, cancelable: true });
             const t = { identifier: 1, clientX: 50, clientY: 50, target };
@@ -343,7 +343,21 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             el('hwScannerInput').getBoundingClientRect = () => rect(430 - st, 30);
         });
 
-        it('⛔ ក្រោយ 📁 ៖ ចុច Barcode លើកទី ១ ➜ ទុកឲ្យ iOS focus (keyboard លេច) ➜ focus ម្ដងទៀតដោយ preventScroll (មិនរុញ document) + លើក #appPages', () => {
+        it('⛔ 🔬 ថ្មី ៖ ក្រោយ 📁 ចុចលើកទី ១ គ្រាន់តែបិទម៉ឺនុយ 📁 (iOS គ្មាន mousedown/focus) ➜ App មិន focus មិនលើក · ចុចលើកទី ២ ➜ focus ដោយកូដ (preventScroll) ដូចធម្មតា ➜ មិនរុញ document', () => {
+            openFilePicker();
+            clock += 1300;
+            touch('touchstart', el('hwScannerInput'), 1);
+            expect(tapEnd(el('hwScannerInput'))).toBe(false);
+            expect(document.activeElement).not.toBe(el('hwScannerInput'));
+            expect(st).toBe(0);
+            clock += 800;
+            touch('touchstart', el('hwScannerInput'), 1);
+            expect(tapEnd(el('hwScannerInput'))).toBe(true);
+            expect(document.activeElement).toBe(el('hwScannerInput'));
+            expect(st).toBeGreaterThan(0);
+        });
+
+        it('ក្រោយ 📁 ៖ បើ iOS focus ប្រអប់ពីលើកទី ១ (ម៉ឺនុយបិទហើយ) ➜ focus ម្ដងទៀតដោយ preventScroll + លើក #appPages', () => {
             openFilePicker();
             clock += 2000;
             touch('touchstart', el('hwScannerInput'), 1);
@@ -352,9 +366,26 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             expect(st).toBeGreaterThan(0);
             el('hwScannerInput').blur();
             expect(st).toBe(0);
-            clock += 2000;
-            touch('touchstart', el('hwScannerInput'), 1);
-            expect(tapEnd(el('hwScannerInput'))).toBe(true);
+        });
+
+        it('ក្រោយ 📁 ជ្រើសឯកសារ (change) ឬបោះបង់ (cancel) ➜ ការចុចបន្ទាប់ធម្មតា (focus ដោយកូដ) · ចុចកន្លែងផ្សេងបិទម៉ឺនុយ ➜ ដូចគ្នា', () => {
+            for (const close of ['change', 'cancel', 'tap']) {
+                const file = document.createElement('input');
+                file.type = 'file';
+                el<HTMLElement>('entrySideSection').append(file);
+                file.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+                if (close === 'tap') {
+                    touch('touchstart', document.body, 1);
+                    tapEnd(document.body);
+                } else file.dispatchEvent(new Event(close));
+                file.remove();
+                clock += 2000;
+                touch('touchstart', el('hwScannerInput'), 1);
+                expect(tapEnd(el('hwScannerInput'))).toBe(true);
+                expect(document.activeElement).toBe(el('hwScannerInput'));
+                el('hwScannerInput').blur();
+                clock += 2000;
+            }
         });
 
         it('⛔ Barcode focus តែគ្មាន keyboard ➜ ចុចម្ដងទៀត ➜ blur ពេលម្រាមដៃប៉ះ (ទំព័រនៅលើ) ➜ iOS focus ➜ focus ម្ដងទៀតដោយ preventScroll · ការលើកដដែល', () => {

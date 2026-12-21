@@ -107,7 +107,7 @@ let pageFocusAt = -Infinity;
 let pageGlides: PanelGlide[] = [];
 let caretHide: { field: HTMLElement; anim: Animation } | null = null;
 let pageRefocus: { field: HTMLElement; until: number } | null = null;
-let nativePageTap = false;
+let filePickerMenu = false;
 
 export function keyboardVisibleViewport(): { top: number; height: number } | null {
     const vv = window.visualViewport;
@@ -1003,7 +1003,7 @@ function startNativePageTap(e: TouchEvent): boolean {
     if (!field) return false;
     const focused = sameNode(document.activeElement, field);
     const phone = window.innerWidth < PAGE_TAP_PHONE_MAX_WIDTH;
-    if (focused ? softKeyboardShown() || !phone || modalTapField(e.target) !== null : !nativePageTap) return false;
+    if (focused ? softKeyboardShown() || !phone || modalTapField(e.target) !== null : !filePickerMenu) return false;
     pageRefocus = { field, until: performance.now() + NATIVE_TAP_FOCUS_MS };
     if (!focused) return true;
     if (pageRaise && sameNode(field, pageRaise.field)) handOverRaiseToPicker(field);
@@ -1015,7 +1015,6 @@ function finishNativePageTap(e: FocusEvent): boolean {
     const refocus = pageRefocus;
     if (!refocus || !sameNode(e.target, refocus.field)) return false;
     pageRefocus = null;
-    nativePageTap = false;
     tapFocusTouch = null;
     if (performance.now() > refocus.until || document.activeElement !== refocus.field) return true;
     focusElementWithoutScroll(refocus.field);
@@ -1023,9 +1022,10 @@ function finishNativePageTap(e: FocusEvent): boolean {
     return true;
 }
 
-function noteFilePickerOpen(e: Event): void {
+function noteFilePicker(e: Event): void {
     const el = e.target as HTMLInputElement | null;
-    if (el && el.tagName === 'INPUT' && String(el.type).toLowerCase() === 'file' && usesIOSPanelHandoff()) nativePageTap = true;
+    if (!el || el.tagName !== 'INPUT' || String(el.type).toLowerCase() !== 'file') return;
+    filePickerMenu = e.type === 'click' && usesIOSPanelHandoff();
 }
 
 function startPagePickerTap(e: TouchEvent): void {
@@ -1134,6 +1134,7 @@ function noteTouchesDown(e: TouchEvent): void {
     const first = e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : null;
     if (e.type === 'touchstart') tapFocusTouch = first ? { id: first.identifier, x: first.clientX, y: first.clientY } : null;
     if (e.type !== 'touchend' && e.type !== 'touchcancel') return;
+    if (touchesDown === 0) filePickerMenu = false;
     if (e.type === 'touchcancel' || touchLeftTap(e)) tapFocusTouch = null;
     lastTouchEndAt = performance.now();
     lastTouchTarget = e.type === 'touchend' && e.changedTouches && e.changedTouches.length ? e.changedTouches[0].target : null;
@@ -1396,7 +1397,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     showCaret(false);
     pageGlides = [];
     pageRefocus = null;
-    nativePageTap = false;
+    filePickerMenu = false;
     lastTouchEndAt = -Infinity;
     pageFocusAt = -Infinity;
     tapFocusTouch = null;
@@ -1429,7 +1430,9 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(window, 'scroll', restorePageFieldDocumentScroll, { passive: true });
     scope.listen(document, 'mousedown', swallowSyntheticClick, { capture: true });
     scope.listen(document, 'click', swallowSyntheticClick, { capture: true });
-    scope.listen(document, 'click', noteFilePickerOpen, { capture: true, passive: true });
+    scope.listen(document, 'click', noteFilePicker, { capture: true, passive: true });
+    scope.listen(document, 'change', noteFilePicker, { capture: true, passive: true });
+    scope.listen(document, 'cancel', noteFilePicker, { capture: true, passive: true });
     scope.listen(document, 'mousedown', focusSyntheticTapField, { capture: true });
     scope.onDispose(() => {
         endKeyboardSession();

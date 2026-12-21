@@ -6029,6 +6029,12 @@
     "ZoeW/src/app/components/KeyboardTraceBar.tsx": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/behaviors/glide-experiment.ts": {
+      "policy": "zoew-react-ui"
+    },
+    "ZoeW/src/app/components/GlideTick.tsx": {
+      "policy": "zoew-react-ui"
+    },
     "tools/audit-tools/zoew/tests/keyboard-trace.test.tsx": {
       "policy": "zoew-self-verification"
     },

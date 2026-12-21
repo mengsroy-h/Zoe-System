@@ -47,6 +47,7 @@ import { BatchScanModal } from './modals/BatchScanModal';
 import { ScanQueueModal } from './modals/ScanQueueModal';
 import { NextStepModal } from './modals/NextStepModal';
 import { KeyboardTraceBar } from './KeyboardTraceBar';
+import { GlideTick } from './GlideTick';
 import { ToastContainer } from './ToastContainer';
 import { PdfExportPrintArea } from './PdfExportPrintArea';
 
@@ -103,6 +104,7 @@ export function AppShell() {
             <NextStepModal />
             <ToastContainer />
             <KeyboardTraceBar />
+            <GlideTick />
             <PdfExportPrintArea />
         </>
     );

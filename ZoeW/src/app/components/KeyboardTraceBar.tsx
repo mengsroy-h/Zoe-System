@@ -3,8 +3,8 @@ import { onAct } from '../actions';
 import { useStoreFields } from '../hooks/useStore';
 
 export function KeyboardTraceBar() {
-    const v = useStoreFields(keyboardTraceState, ['on', 'live', 'lines', 'text', 'mode']);
-    if (!v.on || v.mode === 1) return null;
+    const v = useStoreFields(keyboardTraceState, ['on', 'live', 'lines', 'text']);
+    if (!v.on) return null;
     return (
         <div className="kb-trace" id="keyboardTraceBar">
             <div className="kb-trace-row">

@@ -177,9 +177,9 @@ export function SideDrawer() {
                         <span>វាស់ keyboard (បណ្ដោះអាសន្ន)</span>
                         <span>{traceOn ? '(បើក)' : '(បិទ)'}</span>
                     </button>
-                    <button type="button" className="drawer-item" id="keyboardTraceModeBtn" onClick={onAct("cycleKeyboardTraceMode")}>
+                    <button type="button" className="drawer-item" id="keyboardTraceModeBtn" onClick={onAct("cycleGlideExperiment")}>
                         <span className="ico">🔬</span>
-                        <span>{'ផ្នែកវាស់ m' + traceMode}</span>
+                        <span>{'សាករអិល e' + traceMode}</span>
                     </button>
                     <button
                         type="button"

@@ -1,20 +1,19 @@
 import { createStore, registerStore } from '../../core/store';
 import { uiState } from '../../core/state';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../../core/storage';
-import { KEYBOARD_TRACE_KEY, KEYBOARD_TRACE_MODE_KEY } from '../../core/storage-keys';
+import { GLIDE_EXPERIMENT_KEY, KEYBOARD_TRACE_KEY } from '../../core/storage-keys';
 import { viewState } from '../../core/view-state';
 import { APP_VERSION } from '../../core/version';
 import { isAndroidDevice, isNativeAndroid } from '../../platform/native';
 import { showToast } from '../../ui/toast';
 import { elementOf } from '../refs';
 import type { LifecycleScope } from '../lifecycle/scope';
+import { GLIDE_EXPERIMENTS, GLIDE_EXPERIMENT_NAMES, glideExperiment, setGlideExperiment } from './glide-experiment';
 import { activePanelSections, usesIOSPanelHandoff } from './panels';
 
 export const KEYBOARD_TRACE_MAX_LINES = 900;
 export const KEYBOARD_TRACE_BURST_MS = 1500;
 export const KEYBOARD_TRACE_LIVE_GAP_MS = 200;
-export const KEYBOARD_TRACE_MODES = 4;
-export const KEYBOARD_TRACE_MODE_NAMES = ['ពេញ', 'លាក់របា', 'របាតែឯង មិនវាស់', 'វាស់ពេលព្រឹត្តិការណ៍ គ្មានរាល់ frame'];
 
 const TRACE_BODY_CLASSES = ['keyboard-open', 'android-keyboard', 'chrome-hidden', 'modal-keyboard', 'ios-keyboard', 'ios-keyboard-list-fixed'];
 const BURST_EVENTS = new Set(['focusin', 'focusout', 'touchend', 'vv-resize', 'vv-scroll', 'resize', 'keydown']);
@@ -52,19 +51,16 @@ let burstUntil = 0;
 let burstFrame = 0;
 let lastSampleKey = '';
 let lastLiveAt = -Infinity;
-let traceMode = 0;
-
-function loadTraceMode(): void {
-    const n = parseInt(String(safeStoreGet(appLocalStore, KEYBOARD_TRACE_MODE_KEY) || '0'), 10);
-    traceMode = Number.isFinite(n) && n >= 0 && n < KEYBOARD_TRACE_MODES ? n : 0;
-    keyboardTraceState.mode = traceMode;
+function loadGlideExperiment(): void {
+    setGlideExperiment(parseInt(String(safeStoreGet(appLocalStore, GLIDE_EXPERIMENT_KEY) || '0'), 10));
+    keyboardTraceState.mode = glideExperiment();
 }
 
-export function cycleKeyboardTraceMode(): void {
-    traceMode = (traceMode + 1) % KEYBOARD_TRACE_MODES;
-    safeStoreSet(appLocalStore, KEYBOARD_TRACE_MODE_KEY, String(traceMode));
-    keyboardTraceState.mode = traceMode;
-    showToast('ℹ️ 🔬 m' + traceMode + ' ៖ ' + KEYBOARD_TRACE_MODE_NAMES[traceMode]);
+export function cycleGlideExperiment(): void {
+    setGlideExperiment((glideExperiment() + 1) % GLIDE_EXPERIMENTS);
+    safeStoreSet(appLocalStore, GLIDE_EXPERIMENT_KEY, String(glideExperiment()));
+    keyboardTraceState.mode = glideExperiment();
+    showToast('ℹ️ សាក e' + glideExperiment() + ' ៖ ' + GLIDE_EXPERIMENT_NAMES[glideExperiment()]);
 }
 
 function round1(n: number): number {
@@ -134,7 +130,7 @@ function updateLive(s: TraceSample, force: boolean): void {
 }
 
 export function recordKeyboardTrace(ev: string, target: EventTarget | null): void {
-    if (!traceOn || (traceMode === 2 && ev !== 'start' && ev !== 'clear')) return;
+    if (!traceOn) return;
     const s = sampleNow();
     const key = sampleText(s);
     const at = Math.round(performance.now() - traceStart);
@@ -146,7 +142,7 @@ export function recordKeyboardTrace(ev: string, target: EventTarget | null): voi
     }
     lastSampleKey = key;
     updateLive(s, ev !== 'frame');
-    if (BURST_EVENTS.has(ev) && traceMode !== 3) startBurst();
+    if (BURST_EVENTS.has(ev)) startBurst();
 }
 
 function startBurst(): void {
@@ -172,7 +168,7 @@ function headerLines(): string[] {
     const root = getComputedStyle(document.documentElement);
     const body = document.body ? getComputedStyle(document.body) : null;
     return [
-        'ZoeW keyboard trace · ' + APP_VERSION + ' · ' + platformText() + ' · m' + traceMode,
+        'ZoeW keyboard trace · ' + APP_VERSION + ' · ' + platformText() + ' · e' + glideExperiment(),
         'ua=' + navigator.userAgent,
         'screen=' + screen.width + 'x' + screen.height + ' dpr=' + window.devicePixelRatio + ' iw=' + window.innerWidth + ' ih=' + window.innerHeight,
         'dark=' + (uiState.themeDark ? 1 : 0) + ' htmlBg=' + root.backgroundColor + ' bodyBg=' + (body ? body.backgroundColor : '-')
@@ -194,7 +190,7 @@ export function listenKeyboardTrace(scope: LifecycleScope): void {
     const vv = window.visualViewport;
     scope.listen(vv, 'resize', () => recordKeyboardTrace('vv-resize', vv), { passive: true });
     scope.listen(vv, 'scroll', () => recordKeyboardTrace('vv-scroll', vv), { passive: true });
-    loadTraceMode();
+    loadGlideExperiment();
     if (safeStoreGet(appLocalStore, KEYBOARD_TRACE_KEY) === '1') startTrace();
 }
 

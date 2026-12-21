@@ -167,7 +167,7 @@ function makeSandbox(state) {
         openModalHelper: () => { calls.toast.push('__modal'); },
         deletedItems: opts.deletedItems || [], deviceInfo: { model: '' }, closerKey: '',
         COLLECTED_CLOSER_ZTO: readConst('COLLECTED_CLOSER_ZTO', 'zto'), COLLECTED_CLOSER_UNKNOWN: readConst('COLLECTED_CLOSER_UNKNOWN', ''),
-        modalIsOpen: () => false, shopDeviceNameOf: () => null, refreshShopDeviceDirectory: () => Promise.resolve(false)
+        modalIsOpen: () => false, shopDeviceNameOf: () => null, shopDeviceCanLabel: () => false, refreshShopDeviceDirectory: () => Promise.resolve(false)
     };
     box.globalThis = box;
     box.window = box;

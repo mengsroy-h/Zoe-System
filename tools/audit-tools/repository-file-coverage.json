@@ -3484,6 +3484,9 @@
     "tools/audit-tools/zoew/tests/shop-bound-ui-refresh.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/shop-device-label.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/shop-device-note.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -6177,6 +6180,9 @@
       "policy": "supabase-db"
     },
     "supabase/migrations/20261220040000_zoe_shop_devices.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261221210000_zoe_shop_device_labels.sql": {
       "policy": "supabase-db"
     },
     "tools/audit-tools/zoew/tests/zto-source-lock.test.ts": {

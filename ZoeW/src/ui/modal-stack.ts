@@ -47,7 +47,8 @@ export function buildCollectedCardItem(day, totals, closers?) {
         total: row.total.toFixed(2),
         riel: Math.round(row.total * dataState.exchangeRateRiel).toLocaleString(),
         share: sums.count > 0 ? Math.round(row.count * 100 / sums.count) + '%' : '0%',
-        known: row.known === true
+        known: row.known === true,
+        closer: row.editable === true ? row.closer : ''
     }));
     return {
         day: day,

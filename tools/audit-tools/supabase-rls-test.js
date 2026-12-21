@@ -106,6 +106,7 @@ const EXPECT_PUBLIC_EXEC = {
     zoe_admin_audit_restore: ['service_role'],
     note_my_device: ['authenticated'],
     list_my_shop_devices: ['authenticated'],
+    set_my_shop_device_label: ['authenticated'],
     zto_palm_blob_get_v1: ['service_role'],
     zto_palm_blob_keys_v1: ['service_role'],
     zto_palm_blob_set_v1: ['service_role'],
@@ -230,7 +231,8 @@ const EXPECT_PRIVATE_EXEC = {
     zoe_scan_commit_v1: ['authenticated'],
     zoe_batch_commit_v1: ['authenticated'],
     note_my_device: ['authenticated'],
-    list_my_shop_devices: ['authenticated']
+    list_my_shop_devices: ['authenticated'],
+    set_my_shop_device_label: ['authenticated']
 };
 const SPLINTER_EXCLUDED_SCHEMAS = ['_timescaledb_cache', '_timescaledb_catalog', '_timescaledb_config', '_timescaledb_internal', 'auth', 'cron', 'extensions',
     'graphql', 'graphql_public', 'information_schema', 'net', 'pgmq', 'pgroonga', 'pgsodium', 'pgsodium_masks', 'pgtle', 'pgbouncer', 'pg_catalog', 'realtime',
@@ -901,6 +903,37 @@ async function body(c, rec, extra, mode) {
         && Array.isArray(listB.rows) && listB.rows.length === 1 && listB.rows[0].closer === closerOf('ffee000011112222'), { listA: listA.rows || listA.error, listB: listB.rows || listB.error });
     rec('list_my_shop_devices ៖ anon ➜ permission denied', denied(await listDevs(ANON)));
     rec('list_my_shop_devices ៖ គណនីគ្មានហាង ➜ shop-inactive', raised(await listDevs(PLAIN), 'shop-inactive'));
+    const setLabel = (who, closer, label) => as(c, who, 'select public.set_my_shop_device_label($1, $2) as ok', [closer, label]);
+    const labelOf = async (who) => {
+        const r = await as(c, who, 'select closer, label from public.list_my_shop_devices()');
+        return Array.isArray(r.rows) ? r.rows.map((x) => x.closer + '=' + x.label).join(',') : 'error:' + (r.error && r.error.message);
+    };
+    const setA = await setLabel(WA, closerOf(SER_A).toUpperCase(), '  តុលក់ ១  ');
+    rec('set_my_shop_device_label ៖ សមាជិក A ដាក់ឈ្មោះទូរស័ព្ទហាងខ្លួនតាមលេខកូដ ៨ hex ➜ true · បញ្ជីបង្ហាញឈ្មោះ (កាត់ចន្លោះ)',
+        !!setA.rows && setA.rows[0].ok === true && (await labelOf(WA)) === closerOf(SER_A) + '=តុលក់ ១', { setA: setA.rows || setA.error, list: await labelOf(WA) });
+    const setCross = await setLabel(WB, closerOf(SER_A), 'ចូលហាងគេ');
+    rec('set_my_shop_device_label ៖ សមាជិក B ដាក់ឈ្មោះលេខកូដទូរស័ព្ទហាង A ➜ false · ឈ្មោះហាង A ដដែល · B មិនប្រែ',
+        !!setCross.rows && setCross.rows[0].ok === false && (await labelOf(WA)) === closerOf(SER_A) + '=តុលក់ ១'
+        && (await labelOf(WB)) === closerOf('ffee000011112222') + '=', { setCross: setCross.rows || setCross.error });
+    const setGone = await setLabel(WA, '00000000', 'គ្មាន');
+    rec('set_my_shop_device_label ៖ លេខកូដមិនមានក្នុងហាង ➜ false', !!setGone.rows && setGone.rows[0].ok === false, setGone.rows || setGone.error);
+    await c.query("update public.member_devices set last_seen = now() - interval '5 minutes' where serial = $1", [SER_A]);
+    await note(WA, SER_A, 'Samsung SM-A546E', 'Android 16');
+    const keptRow = (await rowsOr('select platform, label from public.member_devices where serial = $1', [SER_A])) || [];
+    rec('note_my_device ក្រោយដាក់ឈ្មោះ ➜ ឈ្មោះនៅដដែល (upsert មិនប៉ះ label)',
+        keptRow.length === 1 && keptRow[0].platform === 'Android 16' && keptRow[0].label === 'តុលក់ ១', keptRow);
+    rec('set_my_shop_device_label ៖ ឈ្មោះ > ៤០ តួ · តួបញ្ជា · លេខកូដខុសទម្រង់ ➜ label-invalid',
+        raised(await setLabel(WA, closerOf(SER_A), 'ក'.repeat(41)), 'label-invalid') && raised(await setLabel(WA, closerOf(SER_A), 'a\nb'), 'label-invalid')
+        && raised(await setLabel(WA, 'xyz', 'a'), 'label-invalid') && raised(await setLabel(WA, closerOf(SER_A) + '0', 'a'), 'label-invalid')
+        && (await labelOf(WA)) === closerOf(SER_A) + '=តុលក់ ១');
+    const setMax = await setLabel(WA, closerOf(SER_A), 'ក'.repeat(40));
+    const setClear = await setLabel(WA, closerOf(SER_A), '   ');
+    rec('set_my_shop_device_label ៖ ៤០ តួ ➜ ទទួល · ចន្លោះទទេ ➜ លុបឈ្មោះ (បង្ហាញម៉ូដែលវិញ)',
+        !!setMax.rows && setMax.rows[0].ok === true && !!setClear.rows && setClear.rows[0].ok === true && (await labelOf(WA)) === closerOf(SER_A) + '=',
+        { setMax: setMax.rows || setMax.error, setClear: setClear.rows || setClear.error });
+    rec('set_my_shop_device_label ៖ anon ➜ permission denied', denied(await setLabel(ANON, closerOf(SER_A), 'x')));
+    rec('set_my_shop_device_label ៖ គណនីគ្មានហាង ➜ shop-inactive', raised(await setLabel(PLAIN, closerOf(SER_A), 'x'), 'shop-inactive'));
+    rec('សមាជិក A ៖ update member_devices.label ដោយផ្ទាល់ ➜ permission denied', denied(await as(c, WA, "update public.member_devices set label = 'x'")));
     rec('សមាជិក A ៖ insert/update/delete member_devices ដោយផ្ទាល់ ➜ permission denied',
         denied(await as(c, WA, "insert into public.member_devices (tenant_id, serial) values ($1, 'abcdef0123456789')", [B]))
         && denied(await as(c, WA, "update public.member_devices set model = 'x'"))
@@ -1532,6 +1565,10 @@ const MUTATIONS = [
     ['note_my_device សញ្ញា «នៅប្រើ» ធ្វើបច្ចុប្បន្នភាពតែ ១ ម៉ោងម្តង', "            or d.last_seen < now() - interval '4 minutes';", "            or d.last_seen < now() - interval '1 hour';"],
     ['note_my_device ឲ្យ anon ហៅបាន', 'private.note_my_device(text, text, text), public.note_my_device(text, text, text)\n    to authenticated;',
         'private.note_my_device(text, text, text), public.note_my_device(text, text, text)\n    to authenticated, anon;'],
+    ['set_my_shop_device_label មិនកំណត់ហាង (ដាក់ឈ្មោះទូរស័ព្ទហាងគេបាន)', '    where d.tenant_id = v_tenant\n        and substr(', '    where substr('],
+    ['set_my_shop_device_label ឲ្យ anon ហៅបាន', 'private.set_my_shop_device_label(text, text), public.set_my_shop_device_label(text, text)\n    to authenticated;',
+        'private.set_my_shop_device_label(text, text), public.set_my_shop_device_label(text, text)\n    to authenticated, anon;'],
+    ['set_my_shop_device_label ទទួលឈ្មោះគ្មានដែនកំណត់', "or char_length(v_label) > 40 or", 'or'],
     ['zoe_admin_export · zoe_admin_tenants គ្មាន revoke (grant លំនាំដើម ➜ PUBLIC)',
         'revoke all on function public.zoe_admin_tenants(uuid, integer), public.zoe_admin_export(uuid, bigint, text, text, bigint, integer, integer)\n    from public, anon, authenticated, service_role;\n',
         '']

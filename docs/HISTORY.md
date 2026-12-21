@@ -76,9 +76,9 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
-> ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែចុងក្រោយ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។ កំណែក្នុងវង់ក្រចកប្រាប់តែពេលមុខងារចូល; ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល ត្រូវបានបញ្ចូលគ្នាជាជំហានបច្ចុប្បន្នតែមួយ។
+> ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។ កំណែក្នុងវង់ក្រចកប្រាប់តែពេលមុខងារចូល; ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល បញ្ចូលគ្នាជាជំហានតែមួយ។
 
-- **⌨️ keyboard 2.50.291–2 (A768–9)**៖ ផ្ទៀង APK · PWA · iPhone តាមផ្នែក ១។
+- **⌨️ keyboard 2.50.291–2 (A768–9) · ✏️ ឈ្មោះទូរស័ព្ទ 2.50.293 (A770)**៖ ផ្ទៀងតាមផ្នែក ១។
 - **🔄 race ពីរឧបករណ៍/ពីរផ្ទាំង (2.50.280 · A747–A750)**៖ ក្រោយ merge (migration `20261218100000_zoe_write_start_seq.sql` អនុវត្តលើ Supabase ពិត) ៖ ហាង Supabase ទូរស័ព្ទពីរ ➜ B បិទ/លុបកញ្ចប់ ពេល A កែការកំណត់ដដែល ➜ A ឃើញការកែរបស់ B ក្នុងពីរបីវិនាទី · បើក App ពីរផ្ទាំងលើកុំព្យូទ័រ ➜ ស្កេនក្នុងផ្ទាំងមួយ ➜ កញ្ចប់ចូលប្រវត្តិ (មិនបាត់)។
 - **⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (2.50.277 · 2.50.280 · A744)**៖ ដាក់ Key/ហាងសាកល្បងឲ្យផុតក្នុង ២ ថ្ងៃ ➜ iPhone PWA និង Android APK ពិត ៖ សារពេលបើក App · ជួរ «⏳» ក្នុង 🔔 · ចុច @mengsroyhun ក្នុងជួរ ➜ Telegram បើក (App មិនចាក់សោពេលត្រឡប់) · បើក ហើយបិទ 🔔 ➜ លេខ 1 នៅ · Push ម៉ោង ៩ ព្រឹកថ្ងៃបន្ទាប់ · Extend ក្នុង ZoeKeyGen ➜ ការរំលឹក និងលេខ 1 បាត់ · ហាង Firebase បិទបណ្ដាញ (Airplane) ហើយបើក App ➜ គ្មានការរំលឹក · ភ្ជាប់វិញ ➜ រំលឹកវិញក្នុងប្រហែល ១ នាទី។
 - **ZoeKeyGen ផ្ទាំងថ្មី (2.25.0) · 🟢 ហាងកំពុងប្រើ (ZoeW 2.50.274)**៖ ទូរស័ព្ទ និង desktop ពិត (⟳ ពេលឃើញកំណែថ្មី) ៖ ទំព័រដើម · ជំហានបន្ទាប់ · បង្កើតហាងថ្មី ➜ ប្រអប់កូដអញ្ជើញ · ••• ➜ ពន្យារ · ការស្តារ · ពាក្យសម្ងាត់ក្បែរគណនី · ⚙️ Base URL · Key ➜ ⏳ បន្ថែម។ 🟢 ៖ ពិនិត្យថា migration `20261215100000_zoe_device_heartbeat.sql` អនុវត្តរួច (Supabase ➜ Integrations ➜ GitHub) ➜ បើក ZoeW លើទូរស័ព្ទហាង Supabase ➜ ក្នុង ១ នាទី 🟢 «កំពុងប្រើ» · ដាក់ ZoeW ទៅផ្ទៃក្រោយ ➜ ≤ ១០ នាទី ចំណុចលឿង «ប្រើចុងក្រោយ … នាទីមុន»។
@@ -106,6 +106,19 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.293] — 2026-12-22 · ✏️ ដាក់ឈ្មោះទូរស័ព្ទក្នុង «💵 ចំណូលប្រចាំថ្ងៃ» (A770)
+
+**ZoeW** (`zoew-v556` ➜ `zoew-v557`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Supabase ៖ migration ថ្មី ១ (`20261221210000_zoe_shop_device_labels.sql`) · គ្មាន rules Firebase · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «ក្នុងចំណូលប្រចាំថ្ងៃ វាបង្ហាញតែ model ចង់អោយដាក់ឈ្មោះទូរស័ព្ទបាន»។
+- **A770 · `supabase/migrations/20261221210000_zoe_shop_device_labels.sql`** ៖ `member_devices.label` (≤ ៤០ តួ · គ្មានតួបញ្ជា · លំនាំដើម `''`) · `list_my_shop_devices()` ផ្តល់ `label` ផង (drop ហើយបង្កើតឡើងវិញ ព្រោះប្តូរជួរឈរ · client ចាស់មិនអាន `label` ➜ ដំណើរការដូចមុន) · RPC ថ្មី `set_my_shop_device_label(p_closer, p_label)` (authenticated · ហាងពី `current_tenant_id()` · ស្វែងរកតាមលេខកូដ ៨ hex = SHA-256(`zoew-closer:` + serial) ដូចបញ្ជី · ឈ្មោះ `btrim` · ទទេ ➜ លុបឈ្មោះ · លេខកូដមិនមានក្នុងហាង ➜ `false` · ទម្រង់ខុស ➜ `label-invalid`) · `note_my_device` upsert មិនប៉ះ `label` ➜ ឈ្មោះនៅពេលទូរស័ព្ទផ្ញើព័ត៌មានម្តងទៀត · ទូរស័ព្ទដែលចេញពីបញ្ជី ៣០ (ចាស់ជាងគេ) បាត់ឈ្មោះជាមួយជួរ។
+- **A770 · `src/services/supabase-sdk.ts`** `setShopDeviceLabel()` · **`src/services/backend-types.ts`** · **`src/features/shop-device.ts`** ៖ `shopDeviceCanLabel()` (ហាង Supabase · មានគណនី និងហាង · លេខកូដ ៨ hex) · `setShopDeviceLabel()` (ដកតួបញ្ជា · រួមចន្លោះ · ≤ `SHOP_DEVICE_LABEL_MAX` code point ➜ `saved` · `missing` · `invalid` · `offline` · `failed` · វគ្គ/ហាងប្តូរ ➜ `stale` ស្ងាត់) · ជោគជ័យ ➜ ឈ្មោះចូលបញ្ជីក្នុង memory ភ្លាម ហើយ `epoch` បដិសេធការអានបញ្ជីដែលចាប់ផ្តើមមុនការរក្សាទុក (មិនសរសេរឈ្មោះចាស់ពីលើ)។
+- **A770 · `src/features/stats-modals.ts`** `collectedCloserLabel()` · `renameShopDevice()` · **`src/ui/modal-stack.ts`** · **`src/app/components/stats/StatsCards.tsx`** · **`src/styles/react-root.css`** · **`src/core/action-registry.ts`** · **`src/core/runtime.ts`** ៖ ជួរ «📱 តាមទូរស័ព្ទ» ៖ ✏️ ក្បែរឈ្មោះ (តែហាង Supabase និងទូរស័ព្ទមានលេខកូដ · ZTO ស្វ័យប្រវត្តិ · មិនដឹងទូរស័ព្ទ · ហាង Firebase គ្មាន) ➜ ប្រអប់ `prompt()` របស់ប្រព័ន្ធ (មិនប៉ះ keyboard ក្នុង modal) ➜ RPC ➜ toast ➜ គូរកាតឡើងវិញ · មានឈ្មោះ ➜ ជួរធំ = ឈ្មោះ · ជួរតូច = (ទូរស័ព្ទនេះ ·) ម៉ូដែល · ប្រព័ន្ធ · លេខកូដ ៤ តួចុង · គ្មានឈ្មោះ ➜ ដូចមុន។ **`public/guide.html`** · **`announcements.json`** ៖ ផ្នែក 💵។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- **A770** ៖ ពីមុន ៖ កាតបង្ហាញតែម៉ូដែល (ទូរស័ព្ទម៉ូដែលដូចគ្នា ៥ គ្រឿង ➜ បែងចែកតែតាមលេខកូដ ៤ តួ)។ ឥឡូវ ៖ ហាង Supabase ដាក់ឈ្មោះបាន ហើយទូរស័ព្ទគ្រប់គ្រឿងក្នុងហាងឃើញឈ្មោះដដែល (អានជាមួយបញ្ជីពេលបើកផ្ទាំង · ម្តងក្នុង ៥ នាទី)។ ហាង Firebase មិនប្រែ (គ្មានបញ្ជីទូរស័ព្ទ)។
+- **A770** ៖ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/shop-device-label.test.ts` (ថ្មី ១០ ៖ ទម្រង់ឈ្មោះ · ៤០/៤១ code point · ឈ្មោះពី server · missing/failed/offline · វគ្គប្តូរ ➜ stale · ការអានចាស់មិនសរសេរពីលើ · ហាង Firebase · កាតឈ្មោះ + ម៉ូដែល · ហាង Firebase គ្មាន ✏️ · `renameShopDevice` + registry) · `supabase-rls-test.js` ថ្មី ១០ (ដាក់ឈ្មោះ · ហាងផ្សេង ➜ false · លេខកូដមិនមាន · `note_my_device` រក្សាឈ្មោះ · label-invalid · ៤០ តួ/លុប · anon · គ្មានហាង · update ផ្ទាល់ denied) + mutation ៣ (គ្មានលក្ខខណ្ឌហាង · anon · គ្មានដែនកំណត់) · `daily-collected-test.js` stub `shopDeviceCanLabel`។
+- **A770** ៖ សកម្មភាពដោយដៃ ៖ ⛔ អនុវត្ត migration លើ Supabase ពិត **មុន** merge (merge deploy App ភ្លាម ៖ បើមុន migration ✏️ បង្ហាញ «មិនអាចរក្សាទុក» តែការបង្ហាញម៉ូដែលនៅដូចមុន) · ផ្ទៀង ៖ ហាង Supabase ទូរស័ព្ទ ២ ➜ 💵 ➜ ✏️ ដាក់ឈ្មោះទូរស័ព្ទមួយ ➜ ទូរស័ព្ទមួយទៀតបើក 💵 (ក្រោយ ៥ នាទី ឬបិទ App បើកវិញ) ឃើញឈ្មោះដដែល · ទុកឈ្មោះទទេ ➜ ម៉ូដែលវិញ។
 
 ### ZoeW [2.50.292] — 2026-12-21 · ⌨️ iPhone ៖ ∧/∨ ទៅប្រអប់ស្វែងរកក្នុង tab ស្កេន លែងញ័រទំព័រ (A769)
 
@@ -2406,6 +2419,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/sheet-lookup-freshness.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/shop-bound-settings.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/shop-bound-ui-refresh.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/shop-device-label.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/shop-device-note.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/shop-expiry.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/shop-pending-cleanup.test.tsx` | — | ផ្នែក ៨ |

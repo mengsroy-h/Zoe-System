@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.291` (`zoew-v555`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.292` (`zoew-v556`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · tab "🏪 ហាង" (Supabase shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.25.3` (`zoekeygen-v175`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -976,6 +976,7 @@ hangs ➜ `withTimeout` throws ➜ the save is refused.
   on Android first returns a panned visual viewport to the top (`resetVisualViewportPan()`: `documentElement.scrollIntoView` ⛔ never `window.scrollTo` — it moves only the layout
   viewport; a pan left by an earlier field kept the collapsed search above the visible area, owner video), pulls the search up (scan tab: collapses the scan panel) **before** `focus({ preventScroll: true })` (`listenIOSSearchFocus()` in boot, capture, `touchend` non-passive); drags · long
   presses · a focused input · other elements stay native; a refused focus pulls back down and leaves later taps to iOS (`tools/audit-tools/zoew/tests/ios-search-tap-focus.test.ts`).
+  Every scan-tab search collapse on iOS standalone (keyboard ∧/∨ · tap · code) snaps with no glide and stops any glide still running on `entryMainSection`/`entrySideSection` (`stopPanelGlide`) ⛔ never a glide there: iOS reveals the focused field ~120 ms after ∨ from where the compositor glide still shows it and pans the page (`restoreIOSDocumentScroll()` pulls it back every frame = jitter; left alone the header goes 64 px up); 280 ms, 90 ms, margin-driven and per-frame-repaint glides all jittered on device, no glide did not; a leftover page-lower glide (phone tab 72 px · remove 10 px) otherwise drops the field under the header (A769) · the re-expand and Android keep `PANEL_SEARCH_GLIDE` (`tools/audit-tools/zoew/tests/ios-accessory-search-glide.test.ts`).
 - iOS handoff: `usesIOSPanelHandoff()` (`navigator.standalone === true` + `CSS.supports('-webkit-touch-callout','none')`);
   Android stays passive. On iOS, non-passive `touchmove` calls `preventDefault()` only when `.collapsed` · clearly down ·
   past 8px · `scrollTop <= 1`; the intent latches until the last `touchend`.

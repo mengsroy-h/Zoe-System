@@ -2788,6 +2788,9 @@
     "tools/audit-tools/zoew/tests/ios-accessory-focus.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/ios-accessory-search-glide.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/ios-adjusted-tap-focus.test.ts": {
       "policy": "zoew-self-verification"
     },

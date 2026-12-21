@@ -78,7 +78,7 @@
 
 > ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែចុងក្រោយ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។ កំណែក្នុងវង់ក្រចកប្រាប់តែពេលមុខងារចូល; ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល ត្រូវបានបញ្ចូលគ្នាជាជំហានបច្ចុប្បន្នតែមួយ។
 
-- **⌨️ keyboard ស្កេន 2.50.291 (A768)**៖ ផ្ទៀង APK · PWA · iPhone តាមផ្នែក ១។
+- **⌨️ keyboard 2.50.291–2 (A768–9)**៖ ផ្ទៀង APK · PWA · iPhone តាមផ្នែក ១។
 - **🔄 race ពីរឧបករណ៍/ពីរផ្ទាំង (2.50.280 · A747–A750)**៖ ក្រោយ merge (migration `20261218100000_zoe_write_start_seq.sql` អនុវត្តលើ Supabase ពិត) ៖ ហាង Supabase ទូរស័ព្ទពីរ ➜ B បិទ/លុបកញ្ចប់ ពេល A កែការកំណត់ដដែល ➜ A ឃើញការកែរបស់ B ក្នុងពីរបីវិនាទី · បើក App ពីរផ្ទាំងលើកុំព្យូទ័រ ➜ ស្កេនក្នុងផ្ទាំងមួយ ➜ កញ្ចប់ចូលប្រវត្តិ (មិនបាត់)។
 - **⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (2.50.277 · 2.50.280 · A744)**៖ ដាក់ Key/ហាងសាកល្បងឲ្យផុតក្នុង ២ ថ្ងៃ ➜ iPhone PWA និង Android APK ពិត ៖ សារពេលបើក App · ជួរ «⏳» ក្នុង 🔔 · ចុច @mengsroyhun ក្នុងជួរ ➜ Telegram បើក (App មិនចាក់សោពេលត្រឡប់) · បើក ហើយបិទ 🔔 ➜ លេខ 1 នៅ · Push ម៉ោង ៩ ព្រឹកថ្ងៃបន្ទាប់ · Extend ក្នុង ZoeKeyGen ➜ ការរំលឹក និងលេខ 1 បាត់ · ហាង Firebase បិទបណ្ដាញ (Airplane) ហើយបើក App ➜ គ្មានការរំលឹក · ភ្ជាប់វិញ ➜ រំលឹកវិញក្នុងប្រហែល ១ នាទី។
 - **ZoeKeyGen ផ្ទាំងថ្មី (2.25.0) · 🟢 ហាងកំពុងប្រើ (ZoeW 2.50.274)**៖ ទូរស័ព្ទ និង desktop ពិត (⟳ ពេលឃើញកំណែថ្មី) ៖ ទំព័រដើម · ជំហានបន្ទាប់ · បង្កើតហាងថ្មី ➜ ប្រអប់កូដអញ្ជើញ · ••• ➜ ពន្យារ · ការស្តារ · ពាក្យសម្ងាត់ក្បែរគណនី · ⚙️ Base URL · Key ➜ ⏳ បន្ថែម។ 🟢 ៖ ពិនិត្យថា migration `20261215100000_zoe_device_heartbeat.sql` អនុវត្តរួច (Supabase ➜ Integrations ➜ GitHub) ➜ បើក ZoeW លើទូរស័ព្ទហាង Supabase ➜ ក្នុង ១ នាទី 🟢 «កំពុងប្រើ» · ដាក់ ZoeW ទៅផ្ទៃក្រោយ ➜ ≤ ១០ នាទី ចំណុចលឿង «ប្រើចុងក្រោយ … នាទីមុន»។
@@ -106,6 +106,14 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.292] — 2026-12-21 · ⌨️ iPhone ៖ ∧/∨ ទៅប្រអប់ស្វែងរកក្នុង tab ស្កេន លែងញ័រទំព័រ (A769)
+
+**ZoeW** (`zoew-v555` ➜ `zoew-v556`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន Function · គ្មាន rules · គ្មាន SQL · គ្មាន package ថ្មី · Android មិនប្រែ · ឯកសារជាប់សោ (`app.css` · `panel-motion.ts` · `panels.ts` · `chrome-autohide.ts` …) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «ដោះស្រាយបញ្ហា ញ័រ ពេលចុច ∧/∨ tab បញ្ចូលកញ្ចប់ … ប្រហែលតាំងពី ពេលប្តូរ រូបរាង tab bar លើ iOS PWA អោយដូច liquid glass … សូមវាស់ជាក់ស្តែង»។
+- **`src/app/behaviors/entry-search.ts`** ៖ ប្រអប់ស្វែងរកបញ្ជីកញ្ចប់ · បញ្ជី Locker ទទួល focus លើ App iPhone Home Screen (∧/∨ របស់ keyboard · ការចុចដោយម្រាមដៃ · focus ដោយកូដ) ➜ ផ្ទាំងស្កេនបង្រួម **ភ្លាម គ្មានការរអិល** ហើយ `stopPanelGlide()` បញ្ឈប់ការរអិលដែលនៅដំណើរការលើ `entryMainSection` · `entrySideSection` (ការរអិលបន្ទាបទំព័រពេលប្រអប់ Barcode ចុះពីលើ keyboard ៖ tab មើលលេខ ៧២ px · ដកកញ្ចប់ ១០ px) ➜ ប្រអប់នៅទីតាំងចុងក្រោយមុនពេល iOS ពិនិត្យ (~១២០ ms) ➜ iOS មិនរំកិលទំព័រ ហើយប្រអប់មិនជ្រុលក្រោម header · ការបើកផ្ទាំងវិញ · Android · Safari tab នៅ `PANEL_SEARCH_GLIDE` ដូចមុន។
+- **ការវាស់ 🔬 (preview PR #499 · ឧបករណ៍វាស់ និងកុងតាក់សាកបណ្ដោះអាសន្ន ដកចេញក្នុងកំណែនេះ)** ៖ មូលហេតុ និងលេខ ➜ ផ្នែក ២ A769 · liquid glass/📭 (3cac379) មិនមែនមូលហេតុ ៖ ប្លង់កាតមុន 3cac379 ញ័រដដែល។
+
+iPhone (App លើ Home Screen) ៖ ទំព័រស្កេន កាមេរ៉ាបិទ ចុចប្រអប់ Barcode ហើយចុច ∨ លើ keyboard ទៅប្រអប់ស្វែងរក (tab បញ្ចូលកញ្ចប់ · Locker · មើលលេខ · ដកកញ្ចប់) ➜ ផ្ទាំងបង្រួមភ្លាម ទំព័រ និង navbar នៅនឹង មិនញ័រ មិនជ្រុលក្រោម header (ម្ចាស់គម្រោងផ្ទៀងលើ iPhone ពិត ពេល 🔬 បិទ ៖ «ល្អទាំងអស់»)។ App Android · PWA Android · Safari tab មិនប្រែ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/ios-accessory-search-glide.test.ts` (ថ្មី ៨ ករណី ៖ កូដរអិល ៩០ ms ដំបូង FAIL ៤ · មិនបញ្ឈប់ការរអិល side ➜ FAIL ១)។ សកម្មភាពដោយដៃ ៖ iPhone ៖ បិទ App ពី App Switcher ហើយបើកវិញ។
 
 ### ZoeW [2.50.291] — 2026-12-20 · ⌨️ ទំព័រស្កេននៅនឹងកន្លែងពេល keyboard បើក ៖ ប្រអប់វាយដែល keyboard នឹងបាំង ឡើងក្នុង `#appPages` លើ Android (APK · PWA) និង iPhone (A768)
 
@@ -1037,6 +1045,10 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 - **សកម្មភាពដែលត្រូវធ្វើដោយដៃ**៖ ម្ចាស់ push commit បន្ថែមទៅ PR #413 ហើយផ្ទៀង CI ថ្មីលើ SHA នោះមុន merge។ គ្មាន rules/migration ឬការកំណត់ផលិតកម្មថ្មីក្នុងការកែនេះ។ ការអញ្ជើញនៅបិទជាលំនាំដើម; មិនបាន push, rerun, preview ឬ deploy ដោយស្វ័យប្រវត្តិ។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-21 · សំណើម្ចាស់គម្រោង ៖ «ញ័រ ពេលចុច ∧/∨ tab បញ្ចូលកញ្ចប់ … សូមវាស់ជាក់ស្តែង»
+
+- **A769 · iPhone standalone ៖ ∨ ពីប្រអប់ Barcode ទៅប្រអប់ស្វែងរកបញ្ជីកញ្ចប់ ➜ iOS រំកិលទំព័រខណៈប្រអប់រអិល ➜ App ទាញត្រឡប់រាល់ frame ➜ ញ័រ (Medium · UI)**៖ ការវាស់ 🔬 លើ iPhone ពិត (iOS 27.2 · ih 797 · keyboard 396 · បន្ទាត់ keyboard 401) ៖ focus (គ្មាន touch) ➜ ប្រអប់ 434..471 · ផ្ទាំងបង្រួម ➜ `PANEL_SEARCH_GLIDE` (រង់ចាំស៊ុម ~៨០ ms + ២៨០ ms) ➜ ~១២០ ms ក្រោយ focus (ប្រអប់នៅកំពុងរអិល) iOS ចាប់ផ្តើមរំកិល ៖ `scroll document` sy ១–៦ ឆ្លាស់ vvt ០,៣–១១ ➜ `restoreIOSDocumentScroll()` ទាញ sy ០ រាល់ដង ➜ ញ័ររហូតការរអិលចប់ (~៤៤០ ms)។ ការសាកដំបូង (🔬 បើក) ៖ ចាប់ផ្តើមការរអិលក្នុង rAF បន្ទាប់ ➜ ញ័រ · ប្លង់កាតមុន 3cac379 (📭 margin · កម្ពស់កាត · liquid glass) ➜ ញ័រដដែល ➜ **មិនមែនមូលហេតុ** · មិនទាញត្រឡប់ ➜ iOS រំកិលដល់ ៦៤ px (header ចេញ) · គ្មានការរអិល និងរអិល ៩០ ms ➜ ០ ការរំកិល ➜ កំណែ ៩០ ms។ ប៉ុន្តែលើកំណែ ៩០ ms ម្ចាស់គម្រោង ៖ 🔬 បិទ ➜ ញ័រ · 🔬 បើក ➜ មិនញ័រ។ ការញែក (🔬 បើក) ៖ លាក់របា ➜ ញ័រ · របាតែឯង មិនវាស់ ➜ ញ័រ · វាស់តែពេលព្រឹត្តិការណ៍ ➜ ញ័រ · មានតែរបា + វាស់រាល់ frame (អក្សររបាប្តូររាល់ frame) ➜ មិនញ័រ។ ការសាក (🔬 បិទ) ៖ ការអាន transform + ទីតាំងរាល់ frame ៣០០ ms ➜ ញ័រ · រអិល ២៨០ ms · រអិល ៩០ ms · រអិលដោយ `margin-top` · រអិល ៩០ ms + អក្សរមើលមិនឃើញប្តូររាល់ frame ➜ ញ័រទាំងអស់ · **គ្មានការរអិល ➜ មិនញ័រ** តែ tab មើលលេខ · ដកកញ្ចប់ ៖ ការរអិលបន្ទាបទំព័រ (ប្រអប់ Barcode ចុះ ៧២ / ១០ px) នៅដំណើរការ ➜ ប្រអប់ 35 ➜ 107 (ជ្រុលក្រោម header) ➜ `stopPanelGlide()` លើ main · side ➜ ម្ចាស់គម្រោង ៖ «ល្អទាំងអស់»។ ការសាកមុន (PR #497 ៖ ទុកការរំកិល ≤ ២៤ / ≤ ៤៨ px · `overflow-anchor: none`) មិនជួយ។ ការកែ ៖ ផ្នែក ១ [2.50.292] · អ្នកយាម `ios-accessory-search-glide.test.ts`។
 
 ### 2026-12-20 · វីដេអូម្ចាស់គម្រោង ៖ «ពេល បើក keyboard រុញ ទាញ ទំព័រកើតឡើងទៀតហើយ»
 
@@ -2161,6 +2173,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/import-instrumentation-identifiers.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/import-prepare-generation.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ios-accessory-focus.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/ios-accessory-search-glide.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ios-adjusted-tap-focus.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ios-entry-search-tap.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ios-history-bottom.test.ts` | — | ផ្នែក ៨ |

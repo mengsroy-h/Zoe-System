@@ -206,7 +206,7 @@ describe('កាត «💵 ចំណូលប្រចាំថ្ងៃ» ៖ �
         expect(by[OTHER]).toMatchObject({ name: 'ទូរស័ព្ទ ••ee12', detail: 'ទូរស័ព្ទផ្សេង', closer: '' });
     });
 
-    it('10. renameShopDevice ៖ prompt ➜ រក្សាទុក · បោះបង់ ➜ គ្មានការហៅ · ប៊ូតុងស្ថិតក្នុង ACTION_REGISTRY និង mirror', async () => {
+    it('10. renameShopDevice ៖ prompt ➜ រក្សាទុក · បោះបង់ ➜ គ្មានការហៅ · ទទេលើឈ្មោះមានស្រាប់ ➜ សួរ confirm (APK មិនបំពេញតម្លៃចាស់) · ប៊ូតុងស្ថិតក្នុង ACTION_REGISTRY និង mirror', async () => {
         const shop = install([{ closer: OTHER, model: 'SM-A546E', platform: 'Android 14', label: 'ចាស់' }]);
         await refreshShopDeviceDirectory();
         const prompt = vi.fn(() => '  ថ្មី ');
@@ -220,6 +220,20 @@ describe('កាត «💵 ចំណូលប្រចាំថ្ងៃ» ៖ �
         expect(shop.state.sets.length).toBe(1);
         await renameShopDevice('zto');
         expect(prompt).toHaveBeenCalledTimes(2);
+        const confirm = vi.fn(() => false);
+        vi.stubGlobal('confirm', confirm);
+        prompt.mockReturnValueOnce('   ');
+        await renameShopDevice(OTHER);
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(shop.state.sets.length).toBe(1);
+        confirm.mockReturnValueOnce(true);
+        prompt.mockReturnValueOnce('');
+        await renameShopDevice(OTHER);
+        expect(shop.state.sets).toEqual([{ closer: OTHER, label: 'ថ្មី' }, { closer: OTHER, label: '' }]);
+        prompt.mockReturnValueOnce('');
+        await renameShopDevice(OTHER);
+        expect(confirm).toHaveBeenCalledTimes(2);
+        expect(shop.state.sets.length).toBe(3);
         expect(lookupAction('renameShopDevice')).toBe(renameShopDevice);
         expect(ACTION_ALLOWLIST).toContain('renameShopDevice');
     });

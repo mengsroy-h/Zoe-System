@@ -178,6 +178,7 @@ export async function renameShopDevice(closer) {
     const named = shopDeviceNameOf(key);
     const typed = prompt('ឈ្មោះទូរស័ព្ទ «' + current.name + '» (យ៉ាងច្រើន ' + SHOP_DEVICE_LABEL_MAX + ' តួ · ទុកទទេ ➜ បង្ហាញម៉ូដែល)៖', named ? named.label : '');
     if (typed === null) return;
+    if (!shopDeviceLabelText(typed) && named && named.label && !confirm('លុបឈ្មោះ «' + named.label + '» ហើយបង្ហាញម៉ូដែលវិញ?')) return;
     shopDeviceLabelSaving.closer = key;
     let result;
     try {

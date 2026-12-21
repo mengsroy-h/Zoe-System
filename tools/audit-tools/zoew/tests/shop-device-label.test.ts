@@ -13,6 +13,9 @@ import { SHOP_DEVICE_LABEL_MAX, refreshShopDeviceDirectory, setShopDeviceLabel, 
 import { openCollectedStatsModal, renameShopDevice } from '../../../../ZoeW/src/features/stats-modals';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';
 import { lookupAction } from '../../../../ZoeW/src/core/action-registry';
+import { createRequire } from 'node:module';
+
+const { projectReviewedDeviceLabel } = createRequire(import.meta.url)('../../reviewed-shop-device-label.cjs');
 
 const device = vi.hoisted(() => ({ key: 'a1b2c3d4' }));
 vi.mock('../../../../ZoeW/src/features/device-info', async () => {
@@ -171,7 +174,7 @@ function seedCollected(day: string, at: number) {
 describe('កាត «💵 ចំណូលប្រចាំថ្ងៃ» ៖ ឈ្មោះ · ម៉ូដែលជាជួរតូច · ✏️', () => {
     it('8. គ្មានឈ្មោះ ➜ ម៉ូដែលដូចមុន · មានឈ្មោះ ➜ ឈ្មោះ + ម៉ូដែល · លេខកូដ · ✏️ តែទូរស័ព្ទមានលេខកូដ', async () => {
         const at = Date.now();
-        const day = getZoneDateKey(at);
+        const day = getZoneDateKey(at, 0);
         seedCollected(day, at);
         install([{ closer: OTHER, model: 'SM-A546E', platform: 'Android 14' }, { closer: device.key, model: 'Pixel 8', platform: 'Android 15', label: 'បញ្ជរ ១' }]);
         await refreshShopDeviceDirectory();
@@ -192,7 +195,7 @@ describe('កាត «💵 ចំណូលប្រចាំថ្ងៃ» ៖ �
 
     it('9. ហាង Firebase ➜ ម៉ូដែលទូរស័ព្ទនេះ · «ទូរស័ព្ទ ••xxxx» · គ្មាន ✏️', async () => {
         const at = Date.now();
-        const day = getZoneDateKey(at);
+        const day = getZoneDateKey(at, 0);
         seedCollected(day, at);
         firebaseState.fb = { __supabase: false } as any;
         firebaseState.auth = { currentUser: { uid: 'u' } } as any;
@@ -219,5 +222,19 @@ describe('កាត «💵 ចំណូលប្រចាំថ្ងៃ» ៖ �
         expect(prompt).toHaveBeenCalledTimes(2);
         expect(lookupAction('renameShopDevice')).toBe(renameShopDevice);
         expect(ACTION_ALLOWLIST).toContain('renameShopDevice');
+    });
+});
+
+describe('reviewed-shop-device-label ៖ ដកតែជួរឈរ label ដែលបានត្រួត', () => {
+    const table = (columns: any[]) => ({ relations: [{ schema: 'public', name: 'member_devices', kind: 'r', columns }, { schema: 'public', name: 'tenants', kind: 'r', columns: [['id', 'uuid', true]] }] });
+    const base = [['tenant_id', 'uuid', true], ['last_seen', 'timestamp with time zone', true]];
+    it('11. label text not null ជួរចុង ➜ ដកចេញ · ទម្រង់ផ្សេង (nullable · ប្រភេទផ្សេង · មិននៅចុង · គ្មាន) ➜ បោះកំហុស', () => {
+        expect(projectReviewedDeviceLabel(table([...base, ['label', 'text', true]])).relations[0].columns).toEqual(base);
+        expect(projectReviewedDeviceLabel(table([...base, ['label', 'text', true]])).relations[1].columns).toEqual([['id', 'uuid', true]]);
+        expect(() => projectReviewedDeviceLabel(table([...base, ['label', 'text', false]]))).toThrow();
+        expect(() => projectReviewedDeviceLabel(table([...base, ['label', 'character varying(40)', true]]))).toThrow();
+        expect(() => projectReviewedDeviceLabel(table([['label', 'text', true], ...base]))).toThrow();
+        expect(() => projectReviewedDeviceLabel(table(base))).toThrow();
+        expect(() => projectReviewedDeviceLabel({ relations: [] })).toThrow();
     });
 });

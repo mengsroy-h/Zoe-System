@@ -5715,6 +5715,9 @@
     "tools/audit-tools/reviewed-restore-attestation-schema.cjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/reviewed-shop-device-label.cjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/reviewed-write-start-seq.cjs": {
       "policy": "zoew-self-verification"
     },

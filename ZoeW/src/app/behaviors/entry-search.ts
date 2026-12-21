@@ -18,21 +18,6 @@ export const ENTRY_SEARCH_IOS_GLIDE: PanelGlideMotion = {
     holdUntilFramesFlow: false
 };
 
-export const ENTRY_SEARCH_IOS_SETTLE_MS = 300;
-
-function resolveGlideFrame(main: HTMLElement): string {
-    return getComputedStyle(main).transform + ':' + main.getBoundingClientRect().top;
-}
-
-function keepIOSGlideResolved(main: HTMLElement): void {
-    const until = performance.now() + ENTRY_SEARCH_IOS_SETTLE_MS;
-    const tick = () => {
-        if (!main.isConnected || !resolveGlideFrame(main)) return;
-        if (performance.now() < until) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-}
-
 let entrySearchCollapsed = false;
 
 export function entrySearchFieldFocused(): boolean {
@@ -55,9 +40,7 @@ export function glideEntryPanelCollapsed(collapsed: boolean): boolean {
     syncHistoryExpandedLock();
     commitNow();
     if (!collapsed) setElementScrollTop(elementOf('appPages'), 0);
-    const ios = collapsed && usesIOSPanelHandoff();
-    const glide = panelGlideFrom(main, before, ios ? ENTRY_SEARCH_IOS_GLIDE : PANEL_SEARCH_GLIDE);
-    if (ios && glide) keepIOSGlideResolved(main);
+    panelGlideFrom(main, before, collapsed && usesIOSPanelHandoff() ? ENTRY_SEARCH_IOS_GLIDE : PANEL_SEARCH_GLIDE);
     return true;
 }
 

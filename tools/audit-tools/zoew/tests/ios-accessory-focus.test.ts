@@ -393,6 +393,29 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             expect(st).toBe(0);
         });
 
+        it('⛔ 🔬 9d0c441 ៖ keyboard លេចហើយបិទវិញភ្លាម (ប្រអប់នៅ focus) ➜ ចុះ #appPages (មិនលើកគ្មាន keyboard) · ចុចម្ដងទៀត ➜ focus ពេល mousedown (preventScroll) + លើកវិញ', () => {
+            vi.useFakeTimers();
+            try {
+                touch('touchstart', el('hwScannerInput'), 1);
+                expect(tapEnd(el('hwScannerInput'))).toBe(true);
+                keyboard(403);
+                vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);
+                const raised = st;
+                expect(raised).toBeGreaterThan(0);
+                keyboard(0);
+                vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 1000);
+                expect(document.activeElement).toBe(el('hwScannerInput'));
+                expect(st).toBe(0);
+                clock += 2000;
+                touch('touchstart', el('hwScannerInput'), 1);
+                expect(tapEnd(el('hwScannerInput'))).toBe(false);
+                expect(nativeFocus(el('hwScannerInput'))).toEqual({ prevented: true, pending: { id: 'hwScannerInput', preventScroll: true } });
+                expect(st).toBeGreaterThan(0);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
         it('ទិសផ្ទុយ ៖ keyboard បង្ហាញ ➜ ចុចប្រអប់ដែល focus (ដាក់ caret) ➜ មិន blur · ចុចហើយ iOS មិន focus ➜ ចុះក្រោយ NATIVE_TAP_FOCUS_MS', () => {
             vi.useFakeTimers();
             try {

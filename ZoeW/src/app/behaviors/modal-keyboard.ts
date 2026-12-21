@@ -1088,6 +1088,7 @@ function settlePageRaise(): void {
     }
     const view = keyboardVisibleViewport();
     if (view) raisePageField(field, pageRaiseNeeded(field, view.top + view.height));
+    else if (usesIOSPanelHandoff() && pageRaise && sameNode(field, pageRaise.field)) lowerPageField();
 }
 
 function notePageKeyboardResize(): void {

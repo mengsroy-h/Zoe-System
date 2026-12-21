@@ -1024,8 +1024,10 @@ function finishNativePageTap(e: FocusEvent): boolean {
 
 function noteFilePicker(e: Event): void {
     const el = e.target as HTMLInputElement | null;
-    if (!el || el.tagName !== 'INPUT' || String(el.type).toLowerCase() !== 'file') return;
-    filePickerMenu = e.type === 'click' && usesIOSPanelHandoff();
+    const file = !!el && el.tagName === 'INPUT' && String(el.type).toLowerCase() === 'file';
+    if (e.type === 'click') {
+        if (file && usesIOSPanelHandoff()) filePickerMenu = true;
+    } else if (!file) filePickerMenu = false;
 }
 
 function startPagePickerTap(e: TouchEvent): void {
@@ -1134,7 +1136,6 @@ function noteTouchesDown(e: TouchEvent): void {
     const first = e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : null;
     if (e.type === 'touchstart') tapFocusTouch = first ? { id: first.identifier, x: first.clientX, y: first.clientY } : null;
     if (e.type !== 'touchend' && e.type !== 'touchcancel') return;
-    if (touchesDown === 0) filePickerMenu = false;
     if (e.type === 'touchcancel' || touchLeftTap(e)) tapFocusTouch = null;
     lastTouchEndAt = performance.now();
     lastTouchTarget = e.type === 'touchend' && e.changedTouches && e.changedTouches.length ? e.changedTouches[0].target : null;
@@ -1328,7 +1329,7 @@ function syntheticTapClick(e: MouseEvent): boolean {
 function focusSyntheticTapField(e: MouseEvent): void {
     if (!syntheticTapClick(e) || catchIOSSearchSyntheticTap(e) || modalFocusRefused) return;
     const field = modalTapField(e.target);
-    if (!field || (pageRefocus && sameNode(field, pageRefocus.field))) return;
+    if (!field) return;
     e.preventDefault();
     focusCaughtField(field);
 }
@@ -1431,8 +1432,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(document, 'mousedown', swallowSyntheticClick, { capture: true });
     scope.listen(document, 'click', swallowSyntheticClick, { capture: true });
     scope.listen(document, 'click', noteFilePicker, { capture: true, passive: true });
-    scope.listen(document, 'change', noteFilePicker, { capture: true, passive: true });
-    scope.listen(document, 'cancel', noteFilePicker, { capture: true, passive: true });
+    scope.listen(document, 'focusin', noteFilePicker, { capture: true, passive: true });
     scope.listen(document, 'mousedown', focusSyntheticTapField, { capture: true });
     scope.onDispose(() => {
         endKeyboardSession();

@@ -111,3 +111,51 @@ describe('iOS PWA ៖ keyboard រំកិល document ខណៈស្វែង
         inner.remove();
     });
 });
+
+describe('⛔ 🔬 iPhone PWA ៖ កាមេរ៉ាបិទ · Parcel · ∧/∨ ពី Barcode ទៅប្រអប់ស្វែងរកបញ្ជី ➜ ប្រអប់រអិលឡើង ➜ iOS រំកិល document ១–១០ px តាមប្រអប់ ➜ App ទាញត្រឡប់ ០ រាល់ scroll ➜ ញ័រ («ពេលអត់បើក កាម៉េរា ដូចញ័រ ពេលចុច∧/∨» · main ក៏ញ័រ)', () => {
+    afterEach(() => {
+        uiState.panelGliding = false;
+        uiState.isModalOpen = false;
+    });
+
+    it('⛔ ផ្ទាំងកំពុងរអិល ➜ ការរំកិលតូច (≤ IOS_GLIDE_PAN_MAX_PX) ទុកឲ្យ iOS (មិនទាញរាល់ scroll) ➜ ការរអិលចប់ ➜ ត្រឡប់ ០ ម្ដង', () => {
+        uiState.panelGliding = true;
+        pan(window, 1);
+        pan(vv, 3);
+        pan(window, 5);
+        pan(vv, 10);
+        expect(scrollCalls).toEqual([]);
+        uiState.panelGliding = false;
+        expect(scrollCalls).toEqual([[0, 0]]);
+        expect(scrollY).toBe(0);
+    });
+
+    it('ការរអិលចប់ ហើយ iOS ត្រឡប់ ០ ដោយខ្លួនឯង ➜ មិនហៅ scrollTo', () => {
+        uiState.panelGliding = true;
+        pan(window, 4);
+        pan(window, 0);
+        uiState.panelGliding = false;
+        expect(scrollCalls).toEqual([]);
+    });
+
+    it('ទិសផ្ទុយ ៖ ផ្ទាំងកំពុងរអិល តែ document រំកិលធំ (keyboard ១៦១ px) ➜ ត្រឡប់ ០ ភ្លាម', () => {
+        uiState.panelGliding = true;
+        pan(window, iosViewport.IOS_GLIDE_PAN_MAX_PX + 1);
+        expect(scrollCalls).toEqual([[0, 0]]);
+        scrollCalls = [];
+        pan(window, 161);
+        expect(scrollCalls).toEqual([[0, 0]]);
+    });
+
+    it('ទិសផ្ទុយ ៖ ប្រអប់ (modal) បើក ខណៈផ្ទាំងរអិល ➜ ត្រឡប់ ០ ភ្លាម · មិនរអិល ➜ ត្រឡប់ ០ ភ្លាម', () => {
+        uiState.isModalOpen = true;
+        uiState.panelGliding = true;
+        pan(window, 5);
+        expect(scrollCalls).toEqual([[0, 0]]);
+        uiState.isModalOpen = false;
+        uiState.panelGliding = false;
+        scrollCalls = [];
+        pan(window, 5);
+        expect(scrollCalls).toEqual([[0, 0]]);
+    });
+});

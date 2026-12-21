@@ -106,6 +106,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.290] — 2026-12-20 · 🇨🇳 ឈ្មោះប្រភពចិនស្គាល់តាមពាក្យគន្លឹះ (Taobao · Guangzhou · ក្វាងចូវ · 广州) (A767)
+
+**ZoeW** (`zoew-v553` ➜ `zoew-v554`) · ⛔ **ZoeKeyGen មិនប្រែ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK · គ្មាន package ថ្មី។ សំណើម្ចាស់គម្រោង ៖ «អោយវាស្គាល់ខ្លួនឯងឆ្លាតវៃពី ZTO ផ្ទាល់មក» ➜ ជ្រើស «ពាក្យគន្លឹះ»។
+- **`src/domain/origin-hold.ts`** `originCountry()` ៖ ឈ្មោះដូចតារាងគ្រប់តួ (`ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ` · `Shopee SHPE`) នៅមុនគេ · មិនដូច ➜ ឈ្មោះ (អក្សរតូច · គ្មានដកឃ្លា) មានពាក្យក្នុង `keywords` ➜ ប្រទេសនោះ ៖ 🇨🇳 ចិន `taobao` · `guangzhou` · `ក្វាងចូវ` · `广州` · 🇻🇳 វៀតណាម គ្មានពាក្យគន្លឹះ (`Shopee SHPE` ត្រូវដូចគ្រប់តួ ➜ `Shopee SHPE Thailand` នៅ 📍)។ ការដកស្វ័យប្រវត្តិ · 🔔 · push · 📥 នាំចូល · ស្លាក 🇨🇳 ក្នុងប្រវត្តិ ប្រើ `originCountry()` / `originHoldMs()` ដដែល។
+- **`public/guide.html`** · **`docs/zoew/ZTO-SETUP-KH.md`** · **`announcements.json`** ៖ អត្ថបទប្រភពចិន។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- **A767** ៖ ពីមុន ៖ កញ្ចប់ដែល ZTO សរសេរប្រភព «Taobao ZTO PP transit warehouse» · «Taobao» · «ZTO International Guangzhou Warehouse» · «ក្រុមហ៊ុន DAYU ក្វាងចូវ» រាប់ជា «ឃ្លាំងផ្សេង» ➜ មិនដកស្វ័យប្រវត្តិរហូត។ ឥឡូវ ៖ ទាំងនោះជា 🇨🇳 ចិន ១០ ថ្ងៃ ➜ មិនទាន់យកលើស ១០ ថ្ងៃ ➜ ធុងសំរាម «ត្រឡប់» (ថ្ងៃទី ១១) ដកលុយ COD/DOD ម្តង។
+- **A767** ៖ អ្នកយាម ៖ `origin-hold-rule.test.ts` (+២ ៖ ឈ្មោះពីទិន្នន័យហាង · Taobao/Guangzhou ៨ ថ្ងៃមិនដក ១០ ថ្ងៃ+១ម៉ោងដក លុយដកម្តង · សាខាក្នុងស្រុក ៣០ ថ្ងៃមិនដក) · `barcode-origin.test.tsx` (+៤ ការផ្ទៀង ស្លាក 🇨🇳) ៖ ៣ តេស្តធ្លាក់លើកូដមុនកែ។
+- **សកម្មភាពដោយដៃ** ៖ update ZoeW គ្រប់ទូរស័ព្ទ (ទូរស័ព្ទកំណែចាស់មិនស្គាល់ឈ្មោះថ្មី ➜ មិនដកកញ្ចប់ទាំងនោះ) · គ្មាន rules · គ្មាន SQL។
+
 ### ZoeW [2.50.289] — 2026-12-20 · 🖨️ ព្រីនស្លាក Niimbot ៖ ស្គាល់ទំហំក្រដាស · ⚡ ផ្ញើច្រើនជួរក្នុងមួយការសរសេរ · ស្លាករង់ចាំព្រីនក្នុងការងារតែមួយ · Bluetooth លឿនពេលព្រីន · រង់ចាំក្រដាសរុញរួច (A762 · A763 · A764 · A765 · A766)
 
 **ZoeW** (`zoew-v552` ➜ `zoew-v553`) · ⛔ **ZoeKeyGen មិនប្តូរ** · គ្មាន rules Firebase · migration Supabase · Function · env · គ្មានឯកសារ LOCK · គ្មាន package ថ្មី (method `getMtu` · `requestConnectionPriority` មានក្នុង `@capacitor-community/bluetooth-le` 8.4.0 ស្រាប់)។ សំណើម្ចាស់គម្រោង ៖ «មើលផ្លូវ print label ផងអាចអោយវាលឿនបំផុតបានអត់ សូមសិក្សាស្វែងយល់ពីល្បឿនរបស់ niimbot» ➜ ជ្រើស «A + B + C» · «និងអោយវាឆ្លាតវៃ ស្គាល់ model printer នឹងទំហំក្រដាស់ ដូច App Niimbot official ដែរ auto size តាមក្រដាស់ផង»។
@@ -1003,6 +1015,10 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 - **សកម្មភាពដែលត្រូវធ្វើដោយដៃ**៖ ម្ចាស់ push commit បន្ថែមទៅ PR #413 ហើយផ្ទៀង CI ថ្មីលើ SHA នោះមុន merge។ គ្មាន rules/migration ឬការកំណត់ផលិតកម្មថ្មីក្នុងការកែនេះ។ ការអញ្ជើញនៅបិទជាលំនាំដើម; មិនបាន push, rerun, preview ឬ deploy ដោយស្វ័យប្រវត្តិ។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-20 · សំណើម្ចាស់គម្រោង ៖ «អោយវាស្គាល់ខ្លួនឯងឆ្លាតវៃពី ZTO ផ្ទាល់មក» · «ពាក្យគន្លឹះ»
+
+- **A767 · ឈ្មោះប្រភពចិនដែលមិនដូចតារាង មិនដែលដក (Medium · លុយ)**៖ ទិន្នន័យហាង Supabase (អានតែប៉ុណ្ណោះ · `origins` ក្នុង `zoe_docs`) ៖ `Shopee SHPE` ៥៤៣ · `ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ` ៤៥ · `Taobao ZTO PP transit warehouse` ១៦ · `Taobao` ២ · `ZTO International Guangzhou Warehouse` ១ · `ក្រុមហ៊ុន DAYU ក្វាងចូវ` ១ · សាខាក្នុងស្រុក (`PPG-172` · `BTB-01` …)។ ZTO គ្មានវាលប្រទេស ហើយលេខកញ្ចប់មិនប្រាប់ប្រទេស (`7713…` ទាំង Shopee និង ZTO Guangzhou · `1160…` ទាំងក្នុងស្រុក និង Taobao) ➜ ម្ចាស់ជ្រើសពាក្យគន្លឹះក្នុងឈ្មោះ។ កញ្ចប់ Taobao លេខ `1160…` (ផ្លូវក្នុងស្រុកពីឃ្លាំង PP) រាប់ជាចិន ១០ ថ្ងៃ (inferred ពី «ចិន (Taobao)» · ម្ចាស់អាចបដិសេធ)។ មិនកែ ៖ ឈ្មោះមិនស្គាល់ ➜ ៧ ថ្ងៃ (ការសម្រេចម្ចាស់ A746) · `zto-list-sync.ts` (ឯកសារចាក់សោ) មិនប្រែ ព្រោះប្រើ `originHoldMs()`។
 
 ### 2026-12-20 · សំណើម្ចាស់គម្រោង ៖ «តេស្ត flow sign កញ្ចប់ គ្រប់ករណី … 3 4 device ហាងតែមួយ ឬផ្សេង» · «កែទាំងបី»
 
@@ -2036,7 +2052,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/backend-url-canonical.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/backup-config-private-files.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/barcode-key-encoding.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/barcode-origin.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/barcode-origin.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/batch-scan-save-outcome.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/batch-scan.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/biometric-android-prf.test.ts` | — | ផ្នែក ៨ |

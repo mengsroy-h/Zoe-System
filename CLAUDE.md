@@ -79,7 +79,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.289` (`zoew-v553`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.290` (`zoew-v554`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · tab "🏪 ហាង" (Supabase shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.25.3` (`zoekeygen-v175`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -593,7 +593,7 @@ Uncollected parcels ➜ `claimAndCleanupItem('abandon')` ➜ `isDeducted: true` 
 (`RETURNED_TRASH_RETENTION_MS`); they return to the central branch and don't stay in our system.
 
 Hold time by origin (A746 · owner request, counted from arrival at the branch): 🇨🇳 China (Taobao, ZTO site
-`ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ`) 10 days (`CHINA_HOLD_MS`) · 🇻🇳 Vietnam (Shopee, `Shopee SHPE`) 7 days · 📍 any other known origin
+`ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ`, or an origin whose lower-cased, space-free text contains a China `keywords` entry: `taobao` · `guangzhou` · `ក្វាងចូវ` · `广州`; the exact site match is checked first) 10 days (`CHINA_HOLD_MS`) · 🇻🇳 Vietnam (Shopee, `Shopee SHPE`) 7 days · 📍 any other known origin
 (domestic or another warehouse) **never auto-removed** · unknown origin ➜ `ABANDON_AGE_MS`. One table, `ORIGIN_COUNTRIES`
 (`domain/origin-hold.ts`), feeds `barcodeHoldMs(item, barcode)` (`features/origin-probe.ts`) ➜ the abandon pre-check, the claim
 re-check, `abandonZtoSignedHolds`, 🔔 hours/flag and the push schedule ⛔ never a second day table. Unknown origin with a ZTO

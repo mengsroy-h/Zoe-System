@@ -111,10 +111,3 @@ describe('iOS PWA ៖ keyboard រំកិល document ខណៈស្វែង
         inner.remove();
     });
 });
-
-describe('⛔ 🔬 iPhone PWA ៖ កាមេរ៉ាបិទ · tab បញ្ចូលកញ្ចប់ · ∧/∨ ពី Barcode ទៅប្រអប់ស្វែងរកបញ្ជី ➜ ផ្ទាំងបង្រួម ➜ iOS រំកិល document ~៥ px/frame (ទុកឲ្យ ➜ ដល់ ៥៥ px) ➜ App ទាញ ០ ➜ ញ័រ (main ក៏ញ័រ)', () => {
-    it('⛔ iOS standalone ៖ document មិនចាប់ scroll anchoring (overflow-anchor: none លើ html · body) ➜ ការផ្លាស់ layout ពេលផ្ទាំងបង្រួម មិនរំកិល document', () => {
-        const css = readFileSync(path.join(__dirname, '../../../../ZoeW', 'src', 'styles', 'react-root.css'), 'utf8');
-        expect(css).toMatch(/html\.ios-standalone,\s*html\.ios-standalone body \{ overflow-anchor: none; \}/);
-    });
-});

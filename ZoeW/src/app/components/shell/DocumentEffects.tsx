@@ -4,7 +4,6 @@ import { sessionVerificationRequired } from '../../../core/session-verification'
 import { viewState } from '../../../core/view-state';
 import { useStoreValue } from '../../hooks/useStore';
 import { androidWebKeyboardCover } from '../../behaviors/android-web-keyboard';
-import { keyboardTraceState } from '../../behaviors/keyboard-trace';
 
 let capturedBaseTitle: string | null = null;
 
@@ -30,7 +29,6 @@ export function DocumentEffects() {
     const chromeHidden = useStoreValue(uiState, (s) => s.chromeHidden);
     const keyboardOpen = useStoreValue(uiState, (s) => s.keyboardOpen);
     const iosKeyboardInset = useStoreValue(uiState, (s) => s.iosKeyboardInset);
-    const traceVariant = useStoreValue(keyboardTraceState, (s) => s.variant);
     const iosKeyboardListFixed = useStoreValue(uiState, (s) => s.iosKeyboardListFixed);
     const iosKeyboardSuggestFixed = useStoreValue(uiState, (s) => s.iosKeyboardSuggestFixed);
     const modalViewportTop = useStoreValue(uiState, (s) => s.modalViewportTop);
@@ -59,7 +57,6 @@ export function DocumentEffects() {
     useBodyClass('chrome-hidden', chromeHidden || keyboardOpen || androidKeyboard);
     useBodyClass('chrome-tracking', chromeTracking);
     useBodyClass('keyboard-open', keyboardOpen);
-    useBodyClass('kb-trace-v2', traceVariant === 2);
     useBodyClass('ios-keyboard', iosKeyboardInset > 0);
     useBodyClass('ios-keyboard-list-fixed', iosKeyboardInset > 0 && iosKeyboardListFixed);
     useBodyClass('ios-keyboard-suggest-fixed', iosKeyboardInset > 0 && iosKeyboardSuggestFixed);

@@ -7,7 +7,7 @@ import { KEYBOARD_MIN_INSET_PX, appChromeElements, measureAppChromeSize } from '
 import { ENTRY_SEARCH_FIELDS, entrySearchBlurred, entrySearchFieldFocused, entrySearchFocused, entrySearchMovesField } from './entry-search';
 import { PANEL_GLIDE_HOLD_MAX_MS, PANEL_GLIDE_SNAP_GRACE_MS, PANEL_SEARCH_GLIDE, PANEL_SEARCH_GLIDE_MS, beginPanelGlideSnapPause, endPanelGlideSnapPause, panelGlideFrom } from './panel-motion';
 import { activePanelSections, panelIsCollapsed, usesIOSPanelHandoff } from './panels';
-import { keyboardTraceVariant } from './keyboard-trace';
+import { keyboardTraceVariant } from './keyboard-trace-variant';
 import { glidePhoneSearchPulledUp } from './phone-search';
 
 export const IOS_SEARCH_TAP_SLOP_PX = 10;

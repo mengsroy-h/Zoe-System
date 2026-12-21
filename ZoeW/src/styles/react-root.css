@@ -1294,13 +1294,3 @@ html.ios-scroll-edge .side-drawer {
 .kb-trace-live { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .kb-trace-btn { pointer-events: auto; min-height: 28px; min-width: 32px; padding: 0 6px; background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 6px; font-size: calc(12 * var(--fs-unit)); }
 .kb-trace-text { pointer-events: auto; display: block; width: 100%; height: 40vh; font-size: calc(9 * var(--fs-unit)); font-family: monospace; background: var(--card-bg); color: var(--text-main); border: 0; border-top: 1px solid var(--border-color); }
-@media (max-width: 991px) {
-    .ios-standalone body.kb-trace-v2 .app-pages,
-    .ios-standalone body.kb-trace-v2 .app-pages.history-expanded,
-    .ios-standalone body.kb-trace-v2.chrome-hidden .app-pages { padding-bottom: calc(var(--page-extension, 0px) + 8px); }
-    .ios-standalone body.kb-trace-v2 .app-page.active > .page-side:not(.search-focus) + .page-main,
-    .ios-standalone body.kb-trace-v2.chrome-hidden .app-page.active > .page-main { height: calc(100dvh + env(safe-area-inset-bottom, 0px) - var(--chrome-top, 63px) - var(--page-extension, 0px) - 16px); }
-    .ios-standalone body.kb-trace-v2 .app-page.active > .page-main .table-responsive { padding-bottom: var(--tabbar-height, 62px); }
-    .ios-standalone body.kb-trace-v2.chrome-hidden .app-page.active > .page-main .table-responsive { padding-bottom: 0; }
-    .ios-standalone body.kb-trace-v2 .app-page.active > .page-main .app-card > .empty-state { margin-bottom: 0; }
-}

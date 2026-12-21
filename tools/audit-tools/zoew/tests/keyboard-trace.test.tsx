@@ -9,8 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
 import {
     KEYBOARD_TRACE_MAX_LINES, clearKeyboardTrace, copyKeyboardTrace, keyboardTraceState, keyboardTraceText, listenKeyboardTrace,
-    KEYBOARD_TRACE_VARIANTS, cycleKeyboardTraceVariant, keyboardTraceVariant, recordKeyboardTrace, toggleKeyboardTrace
+    KEYBOARD_TRACE_VARIANTS, cycleKeyboardTraceVariant, recordKeyboardTrace, toggleKeyboardTrace
 } from '../../../../ZoeW/src/app/behaviors/keyboard-trace';
+import { keyboardTraceVariant } from '../../../../ZoeW/src/app/behaviors/keyboard-trace-variant';
 import { KEYBOARD_TRACE_KEY, KEYBOARD_TRACE_VARIANT_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { KeyboardTraceBar } from '../../../../ZoeW/src/app/components/KeyboardTraceBar';
 import { mount, step, unmount } from './native/react-harness';

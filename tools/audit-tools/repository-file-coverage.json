@@ -6023,6 +6023,9 @@
     "ZoeW/src/app/behaviors/keyboard-trace.ts": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/behaviors/keyboard-trace-variant.ts": {
+      "policy": "zoew-react-ui"
+    },
     "ZoeW/src/app/components/KeyboardTraceBar.tsx": {
       "policy": "zoew-react-ui"
     },

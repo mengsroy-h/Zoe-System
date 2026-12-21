@@ -8,13 +8,14 @@ import { isAndroidDevice, isNativeAndroid } from '../../platform/native';
 import { showToast } from '../../ui/toast';
 import { elementOf } from '../refs';
 import type { LifecycleScope } from '../lifecycle/scope';
+import { setKeyboardTraceVariant } from './keyboard-trace-variant';
 import { activePanelSections, usesIOSPanelHandoff } from './panels';
 
 export const KEYBOARD_TRACE_MAX_LINES = 900;
 export const KEYBOARD_TRACE_BURST_MS = 1500;
 export const KEYBOARD_TRACE_LIVE_GAP_MS = 200;
 export const KEYBOARD_TRACE_VARIANTS = 4;
-export const KEYBOARD_TRACE_VARIANT_NAMES = ['ដូចបច្ចុប្បន្ន', 'រអិលយឺត ១ frame', 'ប្លង់មុន liquid glass', 'មិនទាញទំព័រត្រឡប់'];
+export const KEYBOARD_TRACE_VARIANT_NAMES = ['ដូចបច្ចុប្បន្ន', 'គ្មានការរអិល', 'រអិលលឿន ៩០ ms', 'មិនទាញទំព័រត្រឡប់'];
 
 const TRACE_BODY_CLASSES = ['keyboard-open', 'android-keyboard', 'chrome-hidden', 'modal-keyboard', 'ios-keyboard', 'ios-keyboard-list-fixed'];
 const BURST_EVENTS = new Set(['focusin', 'focusout', 'touchend', 'vv-resize', 'vv-scroll', 'resize', 'keydown']);
@@ -54,12 +55,9 @@ let lastSampleKey = '';
 let lastLiveAt = -Infinity;
 let traceVariant = 0;
 
-export function keyboardTraceVariant(): number {
-    return traceOn ? traceVariant : 0;
-}
-
 function applyTraceVariant(): void {
     keyboardTraceState.variant = traceOn ? traceVariant : 0;
+    setKeyboardTraceVariant(traceOn ? traceVariant : 0);
 }
 
 function loadTraceVariant(): void {

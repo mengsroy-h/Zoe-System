@@ -792,21 +792,31 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             setIOSStandalone(true);
         });
 
-        it('⛔ 🔬 c0c300a «ពេលកាម៉េរាបើក» ៖ ក្រោយ 📁 iOS ដកម៉ឺនុយ 📁 ចេញ (១.៥–១.៩ វិនាទី) ➜ រំកិល document ១–៤ px រាល់ frame ➜ App មិនទាញ document ត្រឡប់ (មិនញ័រ) រហូត FILE_PICKER_SETTLE_MS · ក្រោយនោះ ➜ ទាញត្រឡប់ដូចមុន', () => {
+        it('⛔ 🔬 c0c300a «ពេលកាម៉េរាបើក» ៖ ក្រោយ 📁 iOS ដកម៉ឺនុយ 📁 ចេញ (១.៥–១.៩ វិនាទី) ➜ រំកិល document ១–៤ px រាល់ frame ➜ App មិនទាញ document ត្រឡប់រាល់ frame (មិនញ័រ) · iOS ឈប់រំកិល (08da3ab ៖ ជាប់ ២៦ px) ➜ ទាញត្រឡប់ ០ ម្ដង · ក្រោយ FILE_PICKER_SETTLE_MS ➜ ទាញត្រឡប់ភ្លាមដូចមុន', () => {
             raiseBarcode();
             const file = document.createElement('input');
             file.type = 'file';
             el<HTMLElement>('entrySideSection').append(file);
             file.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
             el('hwScannerInput').focus({ preventScroll: true });
-            clock += 1600;
-            iosScrollsDocument(1);
-            iosScrollsDocument(3);
-            expect(scrolledTo).toEqual([]);
-            clock += modalKeyboard.FILE_PICKER_SETTLE_MS;
-            iosScrollsDocument(34);
-            expect(scrolledTo).toEqual([[0, 0]]);
-            file.remove();
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            try {
+                clock += 1600;
+                for (const y of [1, 3, 9, 17, 26]) {
+                    iosScrollsDocument(y);
+                    vi.advanceTimersByTime(16);
+                }
+                expect(scrolledTo).toEqual([]);
+                vi.advanceTimersByTime(modalKeyboard.FILE_PICKER_SCROLL_QUIET_MS);
+                expect(scrolledTo).toEqual([[0, 0]]);
+                expect(sy).toBe(0);
+                clock += modalKeyboard.FILE_PICKER_SETTLE_MS;
+                iosScrollsDocument(34);
+                expect(scrolledTo).toEqual([[0, 0], [0, 0]]);
+            } finally {
+                vi.useRealTimers();
+                file.remove();
+            }
         });
 
         it('ទិសផ្ទុយ ៖ ប្រអប់នៅពីលើ keyboard ស្រាប់ (App មិនលើក) ➜ document រំកិល ➜ មិនប៉ះ (ទុកឲ្យ iOS)', () => {

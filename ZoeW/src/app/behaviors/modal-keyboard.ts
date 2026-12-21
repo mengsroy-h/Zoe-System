@@ -33,6 +33,7 @@ export const MODAL_GLIDE_ANDROID_MS = 285;
 export const MODAL_GLIDE_ANDROID_CURVE: GlideCurve = [0.2, 0, 0, 1];
 export const NATIVE_TAP_FOCUS_MS = 1000;
 export const FILE_PICKER_SETTLE_MS = 2500;
+export const FILE_PICKER_SCROLL_QUIET_MS = 200;
 export const TAP_FOCUS_MOVE_MAX_PX = 45;
 export const IOS_KEYBOARD_SETTLE_MS = 400;
 export const IOS_KEYBOARD_FORECAST_MS = 1200;
@@ -110,6 +111,7 @@ let caretHide: { field: HTMLElement; anim: Animation } | null = null;
 let pageRefocus: { field: HTMLElement; until: number } | null = null;
 let filePickerMenu = false;
 let filePickerAt = -Infinity;
+let filePickerScrollTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function keyboardVisibleViewport(): { top: number; height: number } | null {
     const vv = window.visualViewport;
@@ -1123,10 +1125,27 @@ export function notePageViewportPan(): void {
     settlePageRaise();
 }
 
+function clearFilePickerScrollTimer(): void {
+    if (filePickerScrollTimer !== null) clearTimeout(filePickerScrollTimer);
+    filePickerScrollTimer = null;
+}
+
 function restorePageFieldDocumentScroll(): void {
+    clearFilePickerScrollTimer();
+    if (performance.now() - filePickerAt >= FILE_PICKER_SETTLE_MS) {
+        restorePageFieldDocumentScrollNow();
+        return;
+    }
+    filePickerScrollTimer = setTimeout(() => {
+        filePickerScrollTimer = null;
+        restorePageFieldDocumentScrollNow();
+    }, FILE_PICKER_SCROLL_QUIET_MS);
+}
+
+function restorePageFieldDocumentScrollNow(): void {
     const raise = pageRaise;
     const y = window.scrollY || 0;
-    if (!raise || !(y > 0) || touchesDown > 0 || performance.now() - filePickerAt < FILE_PICKER_SETTLE_MS || uiState.isModalOpen || !usesIOSPanelHandoff() || !sameNode(document.activeElement, raise.field) || !textEntryField(raise.field)) return;
+    if (!raise || !(y > 0) || touchesDown > 0 || uiState.isModalOpen || !usesIOSPanelHandoff() || !sameNode(document.activeElement, raise.field) || !textEntryField(raise.field)) return;
     const vv = window.visualViewport;
     const height = vv ? Math.round(vv.height) : 0;
     const box = pageFieldBox(raise.field);
@@ -1417,6 +1436,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     pageRefocus = null;
     filePickerMenu = false;
     filePickerAt = -Infinity;
+    clearFilePickerScrollTimer();
     lastTouchEndAt = -Infinity;
     pageFocusAt = -Infinity;
     tapFocusTouch = null;
@@ -1455,6 +1475,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(document, 'mousedown', focusSyntheticTapField, { capture: true });
     scope.onDispose(() => {
         endKeyboardSession();
+        clearFilePickerScrollTimer();
         resetIOSKeyboard();
         stopModalGlide();
         stopLayerGlide();

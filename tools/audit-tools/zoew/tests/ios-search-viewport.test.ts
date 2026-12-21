@@ -112,7 +112,7 @@ describe('iOS PWA ៖ keyboard រំកិល document ខណៈស្វែង
     });
 });
 
-describe('⛔ 🔬 iPhone PWA ៖ កាមេរ៉ាបិទ · Parcel · ∧/∨ ពី Barcode ទៅប្រអប់ស្វែងរកបញ្ជី ➜ ប្រអប់រអិលឡើង ➜ iOS រំកិល document ១–១០ px តាមប្រអប់ ➜ App ទាញត្រឡប់ ០ រាល់ scroll ➜ ញ័រ («ពេលអត់បើក កាម៉េរា ដូចញ័រ ពេលចុច∧/∨» · main ក៏ញ័រ)', () => {
+describe('⛔ 🔬 iPhone PWA ៖ កាមេរ៉ាបិទ · Parcel · ∧/∨ ពី Barcode ទៅប្រអប់ស្វែងរកបញ្ជី ➜ ប្រអប់រអិលឡើង ➜ iOS រំកិល document ១–៣៤ px (ការវាស់ទី ៦ ៖ ទាញ ០ នៅ ២៤ px ➜ iOS រំកិលម្ដងទៀត) ➜ App ទាញត្រឡប់ ០ រាល់ scroll ➜ ញ័រ («ពេលអត់បើក កាម៉េរា ដូចញ័រ ពេលចុច∧/∨» · main ក៏ញ័រ)', () => {
     afterEach(() => {
         uiState.panelGliding = false;
         uiState.isModalOpen = false;
@@ -122,8 +122,10 @@ describe('⛔ 🔬 iPhone PWA ៖ កាមេរ៉ាបិទ · Parcel · �
         uiState.panelGliding = true;
         pan(window, 1);
         pan(vv, 3);
-        pan(window, 5);
-        pan(vv, 10);
+        pan(window, 13);
+        pan(vv, 23);
+        pan(window, 29);
+        pan(vv, 34);
         expect(scrollCalls).toEqual([]);
         uiState.panelGliding = false;
         expect(scrollCalls).toEqual([[0, 0]]);

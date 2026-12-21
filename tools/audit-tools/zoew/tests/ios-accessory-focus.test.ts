@@ -316,6 +316,87 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
         main.style.transform = '';
     });
 
+    describe('⛔ 🔬 trace iPhone (ពេញ) ៖ ក្រោយ «📁 យក Barcode ពីរូបភាព» ចុច Barcode ➜ focus ដោយកូដ (preventScroll) ➜ iOS មិនបង្ហាញ keyboard (៦/៦) · ចុចម្ដងទៀត ➜ keyboard + iOS រុញ document ១៦១ px', () => {
+        function tapEnd(target: EventTarget) {
+            const ev = new Event('touchend', { bubbles: true, cancelable: true });
+            const t = { identifier: 1, clientX: 50, clientY: 50, target };
+            Object.defineProperty(ev, 'touches', { value: [] });
+            Object.defineProperty(ev, 'changedTouches', { value: [t] });
+            Object.defineProperty(ev, 'timeStamp', { value: clock });
+            target.dispatchEvent(ev);
+            return ev.defaultPrevented;
+        }
+        function openFilePicker() {
+            const file = document.createElement('input');
+            file.type = 'file';
+            el<HTMLElement>('entrySideSection').append(file);
+            file.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+            file.remove();
+        }
+        function nativeFocus(field: HTMLElement) {
+            wk.pending = null;
+            field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+            field.focus();
+            return wk.pending as { id: string; preventScroll: boolean } | null;
+        }
+        beforeEach(() => {
+            el('hwScannerInput').getBoundingClientRect = () => rect(430 - st, 30);
+        });
+
+        it('⛔ ក្រោយ 📁 ៖ ចុច Barcode លើកទី ១ ➜ ទុកឲ្យ iOS focus (keyboard លេច) ➜ focus ម្ដងទៀតដោយ preventScroll (មិនរុញ document) + លើក #appPages', () => {
+            openFilePicker();
+            clock += 2000;
+            touch('touchstart', el('hwScannerInput'), 1);
+            expect(tapEnd(el('hwScannerInput'))).toBe(false);
+            expect(nativeFocus(el('hwScannerInput'))).toEqual({ id: 'hwScannerInput', preventScroll: true });
+            expect(st).toBeGreaterThan(0);
+            el('hwScannerInput').blur();
+            expect(st).toBe(0);
+            clock += 2000;
+            touch('touchstart', el('hwScannerInput'), 1);
+            expect(tapEnd(el('hwScannerInput'))).toBe(true);
+        });
+
+        it('⛔ Barcode focus តែគ្មាន keyboard ➜ ចុចម្ដងទៀត ➜ blur ពេលម្រាមដៃប៉ះ (ទំព័រនៅលើ) ➜ iOS focus ➜ focus ម្ដងទៀតដោយ preventScroll · ការលើកដដែល', () => {
+            touch('touchstart', el('hwScannerInput'), 1);
+            expect(tapEnd(el('hwScannerInput'))).toBe(true);
+            expect(document.activeElement).toBe(el('hwScannerInput'));
+            const raised = st;
+            expect(raised).toBeGreaterThan(0);
+            clock += 2000;
+            touch('touchstart', el('hwScannerInput'), 1);
+            expect(document.activeElement).not.toBe(el('hwScannerInput'));
+            expect(st).toBe(raised);
+            expect(tapEnd(el('hwScannerInput'))).toBe(false);
+            expect(nativeFocus(el('hwScannerInput'))).toEqual({ id: 'hwScannerInput', preventScroll: true });
+            expect(st).toBe(raised);
+            el('hwScannerInput').blur();
+            expect(st).toBe(0);
+        });
+
+        it('ទិសផ្ទុយ ៖ keyboard បង្ហាញ ➜ ចុចប្រអប់ដែល focus (ដាក់ caret) ➜ មិន blur · ចុចហើយ iOS មិន focus ➜ ចុះក្រោយ NATIVE_TAP_FOCUS_MS', () => {
+            vi.useFakeTimers();
+            try {
+                touch('touchstart', el('hwScannerInput'), 1);
+                tapEnd(el('hwScannerInput'));
+                keyboard(403);
+                clock += 2000;
+                touch('touchstart', el('hwScannerInput'), 1);
+                expect(document.activeElement).toBe(el('hwScannerInput'));
+                tapEnd(el('hwScannerInput'));
+                keyboard(0);
+                clock += 2000;
+                touch('touchstart', el('hwScannerInput'), 1);
+                expect(document.activeElement).not.toBe(el('hwScannerInput'));
+                expect(st).toBeGreaterThan(0);
+                vi.advanceTimersByTime(modalKeyboard.NATIVE_TAP_FOCUS_MS + 50);
+                expect(st).toBe(0);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    });
+
     describe('⛔ preview iPhone ៖ កាមេរ៉ាបើក ➜ Barcode ➜ ស្វែងរក (លើក) ➜ ចុចជ្រើសទីតាំង Locker (select) ➜ ទំព័រចុះ ➜ ម៉ឺនុយ iOS នៅកន្លែងចាស់ ➜ ទំព័រនៅលើរហូត select ចេញ', () => {
         let select: HTMLSelectElement;
         beforeEach(() => {

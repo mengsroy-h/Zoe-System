@@ -61,4 +61,3 @@ export const ZTO_TRASH_MODE_WITHDRAW_KEY = 'zoew_trash_mode_withdraw_v1';
 export const TERMS_ACCEPT_KEY = 'zoew_terms_accepted';
 
 export const KEYBOARD_TRACE_KEY = 'zoew_keyboard_trace_v1';
-export const GLIDE_EXPERIMENT_KEY = 'zoew_glide_experiment_v1';

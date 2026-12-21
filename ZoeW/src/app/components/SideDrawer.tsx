@@ -73,7 +73,6 @@ export function SideDrawer() {
     const loggedIn = useStoreValue(firebaseState, (s) => s.authButtonIsLoggedIn);
     const versionLabel = useStoreValue(viewState, (s) => s.appVersionLabel);
     const traceOn = useStoreValue(keyboardTraceState, (s) => s.on);
-    const traceMode = useStoreValue(keyboardTraceState, (s) => s.mode);
     const v = useStoreFields(viewState, ['backendKind', 'changePinVisible', 'ztoAutoCloseOn', 'ztoAutoCloseVisible', 'ztoAutoCloseText', 'ztoListSyncOn',
         'ztoListSyncDrawerVisible', 'ztoListSyncText', 'appLockToggleOn', 'appLockToggleText', 'biometricToggleOn',
         'biometricUnsupported', 'biometricToggleText', 'connectionPhase', 'scanEvidenceRetained', 'priceOperationsStuck']);
@@ -176,10 +175,6 @@ export function SideDrawer() {
                         <span className="ico">🔬</span>
                         <span>វាស់ keyboard (បណ្ដោះអាសន្ន)</span>
                         <span>{traceOn ? '(បើក)' : '(បិទ)'}</span>
-                    </button>
-                    <button type="button" className="drawer-item" id="keyboardTraceModeBtn" onClick={onAct("cycleGlideExperiment")}>
-                        <span className="ico">🔬</span>
-                        <span>{'សាករអិល e' + traceMode}</span>
                     </button>
                     <button
                         type="button"

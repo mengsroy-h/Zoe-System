@@ -94,7 +94,6 @@ export const ACTION_ALLOWLIST = [
     "toggleKeyboardTrace",
     "copyKeyboardTrace",
     "clearKeyboardTrace",
-    "cycleGlideExperiment",
     "openLockerPicker",
     "openNotifyDrawer",
     "openRegisterForm",

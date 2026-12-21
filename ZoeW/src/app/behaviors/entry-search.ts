@@ -2,22 +2,13 @@ import { scanState, uiState } from '../../core/state';
 import { viewState } from '../../core/view-state';
 import { commitNow } from '../flush';
 import type { LifecycleScope } from '../lifecycle/scope';
-import { animateElement, elementOf, fieldValue, isFieldFocused, setElementScrollTop, type RefName } from '../refs';
-import { PANEL_SEARCH_GLIDE, PANEL_SEARCH_GLIDE_EASING, panelGlideFrom, type PanelGlideMotion } from './panel-motion';
-import { glideExperiment, runGlideTicks } from './glide-experiment';
+import { elementOf, fieldValue, isFieldFocused, setElementScrollTop, type RefName } from '../refs';
+import { PANEL_SEARCH_GLIDE, panelGlideFrom, stopPanelGlide } from './panel-motion';
 import { panelIsCollapsed, setPanelCollapsed, syncHistoryExpandedLock, usesIOSPanelHandoff } from './panels';
 
 export const ENTRY_SEARCH_FIELDS: readonly RefName[] = ['entryListSearchInput', 'lockerListSearchInput'];
 
 const ENTRY_SEARCH_WIDE_MIN_PX = 992;
-
-export const ENTRY_SEARCH_IOS_GLIDE_MS = 90;
-
-export const ENTRY_SEARCH_IOS_GLIDE: PanelGlideMotion = {
-    duration: ENTRY_SEARCH_IOS_GLIDE_MS,
-    easing: PANEL_SEARCH_GLIDE_EASING,
-    holdUntilFramesFlow: false
-};
 
 let entrySearchCollapsed = false;
 
@@ -41,19 +32,10 @@ export function glideEntryPanelCollapsed(collapsed: boolean): boolean {
     syncHistoryExpandedLock();
     commitNow();
     if (!collapsed) setElementScrollTop(elementOf('appPages'), 0);
-    const ios = collapsed && usesIOSPanelHandoff();
-    const exp = ios ? glideExperiment() : 0;
-    if (exp === 1) return true;
-    if (exp === 2) {
-        const delta = before - main.getBoundingClientRect().top;
-        const base = parseFloat(getComputedStyle(main).marginTop) || 0;
-        if (isFinite(delta) && Math.abs(delta) >= 2) {
-            animateElement(main, [{ marginTop: (base + delta) + 'px' }, { marginTop: base + 'px' }], { duration: ENTRY_SEARCH_IOS_GLIDE_MS, easing: PANEL_SEARCH_GLIDE_EASING });
-        }
-        return true;
-    }
-    panelGlideFrom(main, before, ios ? ENTRY_SEARCH_IOS_GLIDE : PANEL_SEARCH_GLIDE);
-    if (exp === 3) runGlideTicks();
+    if (collapsed && usesIOSPanelHandoff()) {
+        stopPanelGlide(main);
+        stopPanelGlide(elementOf('entrySideSection'));
+    } else panelGlideFrom(main, before, PANEL_SEARCH_GLIDE);
     return true;
 }
 

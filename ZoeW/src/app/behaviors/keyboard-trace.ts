@@ -1,14 +1,13 @@
 import { createStore, registerStore } from '../../core/store';
 import { uiState } from '../../core/state';
 import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../../core/storage';
-import { GLIDE_EXPERIMENT_KEY, KEYBOARD_TRACE_KEY } from '../../core/storage-keys';
+import { KEYBOARD_TRACE_KEY } from '../../core/storage-keys';
 import { viewState } from '../../core/view-state';
 import { APP_VERSION } from '../../core/version';
 import { isAndroidDevice, isNativeAndroid } from '../../platform/native';
 import { showToast } from '../../ui/toast';
 import { elementOf } from '../refs';
 import type { LifecycleScope } from '../lifecycle/scope';
-import { GLIDE_EXPERIMENTS, GLIDE_EXPERIMENT_NAMES, glideExperiment, setGlideExperiment } from './glide-experiment';
 import { activePanelSections, usesIOSPanelHandoff } from './panels';
 
 export const KEYBOARD_TRACE_MAX_LINES = 900;
@@ -23,10 +22,9 @@ export interface KeyboardTraceView {
     live: string;
     lines: number;
     text: string;
-    mode: number;
 }
 
-export const keyboardTraceState = createStore<KeyboardTraceView>('keyboardTraceState', { on: false, live: '', lines: 0, text: '', mode: 0 });
+export const keyboardTraceState = createStore<KeyboardTraceView>('keyboardTraceState', { on: false, live: '', lines: 0, text: '' });
 registerStore(keyboardTraceState);
 
 interface TraceSample {
@@ -51,17 +49,6 @@ let burstUntil = 0;
 let burstFrame = 0;
 let lastSampleKey = '';
 let lastLiveAt = -Infinity;
-function loadGlideExperiment(): void {
-    setGlideExperiment(parseInt(String(safeStoreGet(appLocalStore, GLIDE_EXPERIMENT_KEY) || '0'), 10));
-    keyboardTraceState.mode = glideExperiment();
-}
-
-export function cycleGlideExperiment(): void {
-    setGlideExperiment((glideExperiment() + 1) % GLIDE_EXPERIMENTS);
-    safeStoreSet(appLocalStore, GLIDE_EXPERIMENT_KEY, String(glideExperiment()));
-    keyboardTraceState.mode = glideExperiment();
-    showToast('ℹ️ សាក e' + glideExperiment() + ' ៖ ' + GLIDE_EXPERIMENT_NAMES[glideExperiment()]);
-}
 
 function round1(n: number): number {
     return Number.isFinite(n) ? Math.round(n * 10) / 10 : -1;
@@ -168,7 +155,7 @@ function headerLines(): string[] {
     const root = getComputedStyle(document.documentElement);
     const body = document.body ? getComputedStyle(document.body) : null;
     return [
-        'ZoeW keyboard trace · ' + APP_VERSION + ' · ' + platformText() + ' · e' + glideExperiment(),
+        'ZoeW keyboard trace · ' + APP_VERSION + ' · ' + platformText(),
         'ua=' + navigator.userAgent,
         'screen=' + screen.width + 'x' + screen.height + ' dpr=' + window.devicePixelRatio + ' iw=' + window.innerWidth + ' ih=' + window.innerHeight,
         'dark=' + (uiState.themeDark ? 1 : 0) + ' htmlBg=' + root.backgroundColor + ' bodyBg=' + (body ? body.backgroundColor : '-')
@@ -190,7 +177,6 @@ export function listenKeyboardTrace(scope: LifecycleScope): void {
     const vv = window.visualViewport;
     scope.listen(vv, 'resize', () => recordKeyboardTrace('vv-resize', vv), { passive: true });
     scope.listen(vv, 'scroll', () => recordKeyboardTrace('vv-scroll', vv), { passive: true });
-    loadGlideExperiment();
     if (safeStoreGet(appLocalStore, KEYBOARD_TRACE_KEY) === '1') startTrace();
 }
 

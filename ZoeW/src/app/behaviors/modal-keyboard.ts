@@ -32,6 +32,7 @@ export const MODAL_GLIDE_CURVE: GlideCurve = [0.33, 1, 0.68, 1];
 export const MODAL_GLIDE_ANDROID_MS = 285;
 export const MODAL_GLIDE_ANDROID_CURVE: GlideCurve = [0.2, 0, 0, 1];
 export const NATIVE_TAP_FOCUS_MS = 1000;
+export const FILE_PICKER_SETTLE_MS = 2500;
 export const TAP_FOCUS_MOVE_MAX_PX = 45;
 export const IOS_KEYBOARD_SETTLE_MS = 400;
 export const IOS_KEYBOARD_FORECAST_MS = 1200;
@@ -108,6 +109,7 @@ let pageGlides: PanelGlide[] = [];
 let caretHide: { field: HTMLElement; anim: Animation } | null = null;
 let pageRefocus: { field: HTMLElement; until: number } | null = null;
 let filePickerMenu = false;
+let filePickerAt = -Infinity;
 
 export function keyboardVisibleViewport(): { top: number; height: number } | null {
     const vv = window.visualViewport;
@@ -1029,7 +1031,9 @@ function noteFilePicker(e: Event): void {
     const el = e.target as HTMLInputElement | null;
     const file = !!el && el.tagName === 'INPUT' && String(el.type).toLowerCase() === 'file';
     if (e.type === 'click') {
-        if (file && usesIOSPanelHandoff()) filePickerMenu = true;
+        if (!file || !usesIOSPanelHandoff()) return;
+        filePickerMenu = true;
+        filePickerAt = performance.now();
     } else if (!file) filePickerMenu = false;
 }
 
@@ -1122,7 +1126,7 @@ export function notePageViewportPan(): void {
 function restorePageFieldDocumentScroll(): void {
     const raise = pageRaise;
     const y = window.scrollY || 0;
-    if (!raise || !(y > 0) || touchesDown > 0 || uiState.isModalOpen || !usesIOSPanelHandoff() || !sameNode(document.activeElement, raise.field) || !textEntryField(raise.field)) return;
+    if (!raise || !(y > 0) || touchesDown > 0 || performance.now() - filePickerAt < FILE_PICKER_SETTLE_MS || uiState.isModalOpen || !usesIOSPanelHandoff() || !sameNode(document.activeElement, raise.field) || !textEntryField(raise.field)) return;
     const vv = window.visualViewport;
     const height = vv ? Math.round(vv.height) : 0;
     const box = pageFieldBox(raise.field);
@@ -1143,6 +1147,15 @@ function noteTouchesDown(e: TouchEvent): void {
     if (e.type === 'touchcancel' || touchLeftTap(e)) tapFocusTouch = null;
     lastTouchEndAt = performance.now();
     lastTouchTarget = e.type === 'touchend' && e.changedTouches && e.changedTouches.length ? e.changedTouches[0].target : null;
+}
+
+function endTapFocus(e: Event): void {
+    if (!tapFocusTouch || touchesDown > 0) return;
+    const node = e.target as Element | null;
+    const label = node && typeof node.closest === 'function' ? (node.closest('label') as HTMLLabelElement | null) : null;
+    const control = (label ? label.control : null) || inputViewField(node);
+    if (control && !sameNode(document.activeElement, control)) return;
+    tapFocusTouch = null;
 }
 
 function touchLeftTap(e: TouchEvent): boolean {
@@ -1403,6 +1416,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     pageGlides = [];
     pageRefocus = null;
     filePickerMenu = false;
+    filePickerAt = -Infinity;
     lastTouchEndAt = -Infinity;
     pageFocusAt = -Infinity;
     tapFocusTouch = null;
@@ -1436,6 +1450,7 @@ export function listenModalKeyboard(scope: LifecycleScope): void {
     scope.listen(document, 'mousedown', swallowSyntheticClick, { capture: true });
     scope.listen(document, 'click', swallowSyntheticClick, { capture: true });
     scope.listen(document, 'click', noteFilePicker, { capture: true, passive: true });
+    scope.listen(window, 'click', endTapFocus, { passive: true });
     scope.listen(document, 'focusin', noteFilePicker, { capture: true, passive: true });
     scope.listen(document, 'mousedown', focusSyntheticTapField, { capture: true });
     scope.onDispose(() => {

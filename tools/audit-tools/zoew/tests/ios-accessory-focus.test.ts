@@ -439,6 +439,49 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
                 vi.useRealTimers();
             }
         });
+        it('⛔ 🔬 c0c300a «ពេលកាម៉េរាបើក ហើយរុញទំព័រ» ៖ keyboard បង្ហាញ ➜ ចុចប្រអប់ដែល focus រួច (ដាក់ caret · គ្មាន focus ថ្មី) ➜ ∨ ក្នុង ១ វិនាទី ➜ នៅតែ preventScroll + លើក #appPages (iOS មិនរុញ document ៣១៥ px)', () => {
+            el('hwScannerInput').focus({ preventScroll: true });
+            keyboard(403);
+            clock += 2000;
+            touch('touchstart', el('hwScannerInput'), 1);
+            tapEnd(el('hwScannerInput'));
+            clock += 20;
+            expect(nativeFocus(el('hwScannerInput')).prevented).toBe(false);
+            el('hwScannerInput').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+            expect(document.activeElement).toBe(el('hwScannerInput'));
+            clock += 430;
+            wk.pending = null;
+            el('entryListSearchInput').focus();
+            expect(wk.pending).toEqual({ id: 'entryListSearchInput', preventScroll: true });
+            expect(st).toBeGreaterThan(0);
+        });
+
+        it('ទិសផ្ទុយ ៖ ចុចប៊ូតុងដែល focus ប្រអប់ក្នុង click · ចុច label ➜ focus ពីការចុច (App មិន focus ម្ដងទៀត)', () => {
+            el('hwScannerInput').focus({ preventScroll: true });
+            keyboard(403);
+            const send = el<HTMLButtonElement>('sendBtn');
+            const focusSearch = () => el('entryListSearchInput').focus();
+            send.addEventListener('click', focusSearch);
+            clock += 2000;
+            touch('touchstart', send, 1);
+            tapEnd(send);
+            wk.pending = null;
+            send.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+            send.removeEventListener('click', focusSearch);
+            expect(wk.pending).toEqual({ id: 'entryListSearchInput', preventScroll: false });
+            el('hwScannerInput').focus({ preventScroll: true });
+            const label = document.createElement('label');
+            label.htmlFor = 'entryListSearchInput';
+            el<HTMLElement>('entryMainSection').append(label);
+            clock += 2000;
+            touch('touchstart', label, 1);
+            tapEnd(label);
+            wk.pending = null;
+            label.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+            if (document.activeElement !== el('entryListSearchInput')) el('entryListSearchInput').focus();
+            expect(wk.pending).toEqual({ id: 'entryListSearchInput', preventScroll: false });
+            label.remove();
+        });
     });
 
     describe('⛔ preview iPhone ៖ កាមេរ៉ាបើក ➜ Barcode ➜ ស្វែងរក (លើក) ➜ ចុចជ្រើសទីតាំង Locker (select) ➜ ទំព័រចុះ ➜ ម៉ឺនុយ iOS នៅកន្លែងចាស់ ➜ ទំព័រនៅលើរហូត select ចេញ', () => {
@@ -747,6 +790,23 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             iosScrollsDocument(120);
             expect(scrolledTo).toEqual([]);
             setIOSStandalone(true);
+        });
+
+        it('⛔ 🔬 c0c300a «ពេលកាម៉េរាបើក» ៖ ក្រោយ 📁 iOS ដកម៉ឺនុយ 📁 ចេញ (១.៥–១.៩ វិនាទី) ➜ រំកិល document ១–៤ px រាល់ frame ➜ App មិនទាញ document ត្រឡប់ (មិនញ័រ) រហូត FILE_PICKER_SETTLE_MS · ក្រោយនោះ ➜ ទាញត្រឡប់ដូចមុន', () => {
+            raiseBarcode();
+            const file = document.createElement('input');
+            file.type = 'file';
+            el<HTMLElement>('entrySideSection').append(file);
+            file.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+            el('hwScannerInput').focus({ preventScroll: true });
+            clock += 1600;
+            iosScrollsDocument(1);
+            iosScrollsDocument(3);
+            expect(scrolledTo).toEqual([]);
+            clock += modalKeyboard.FILE_PICKER_SETTLE_MS;
+            iosScrollsDocument(34);
+            expect(scrolledTo).toEqual([[0, 0]]);
+            file.remove();
         });
 
         it('ទិសផ្ទុយ ៖ ប្រអប់នៅពីលើ keyboard ស្រាប់ (App មិនលើក) ➜ document រំកិល ➜ មិនប៉ះ (ទុកឲ្យ iOS)', () => {

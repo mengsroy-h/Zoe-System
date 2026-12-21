@@ -376,7 +376,7 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             expect(st).toBe(0);
         });
 
-        it('⛔ 🔬 ៖ Barcode focus តែគ្មាន keyboard ➜ ចុចម្ដងទៀត ➜ blur ពេលម្រាមដៃប៉ះ (ទំព័រនៅលើ) ➜ focus ពេល mousedown (preventScroll) ➜ មិនរុញ document ១៦១ px · ការលើកដដែល', () => {
+        it('⛔ 🔬 ៖ Barcode focus តែគ្មាន keyboard ➜ ចុចម្ដងទៀត ➜ មិន blur ពេលម្រាមដៃប៉ះ (ទំព័រនៅលើ) ➜ focus ម្ដងទៀតពេល mousedown (preventScroll) ➜ មិនរុញ document ១៦១ px · ការលើកដដែល', () => {
             touch('touchstart', el('hwScannerInput'), 1);
             expect(tapEnd(el('hwScannerInput'))).toBe(true);
             expect(document.activeElement).toBe(el('hwScannerInput'));
@@ -384,7 +384,7 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             expect(raised).toBeGreaterThan(0);
             clock += 2000;
             touch('touchstart', el('hwScannerInput'), 1);
-            expect(document.activeElement).not.toBe(el('hwScannerInput'));
+            expect(document.activeElement).toBe(el('hwScannerInput'));
             expect(st).toBe(raised);
             expect(tapEnd(el('hwScannerInput'))).toBe(false);
             expect(nativeFocus(el('hwScannerInput'))).toEqual({ prevented: true, pending: { id: 'hwScannerInput', preventScroll: true } });
@@ -416,7 +416,7 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             }
         });
 
-        it('ទិសផ្ទុយ ៖ keyboard បង្ហាញ ➜ ចុចប្រអប់ដែល focus (ដាក់ caret) ➜ មិន blur · ចុចហើយ iOS មិន focus ➜ ចុះក្រោយ NATIVE_TAP_FOCUS_MS', () => {
+        it('ទិសផ្ទុយ ៖ keyboard បង្ហាញ ➜ ចុចប្រអប់ដែល focus (ដាក់ caret) ➜ មិនប៉ះ · ប្រអប់ focus គ្មាន keyboard ➜ អូស (គ្មាន mousedown) ➜ នៅ focus (ម៉ាស៊ីនស្កេននៅវាយចូល)', () => {
             vi.useFakeTimers();
             try {
                 touch('touchstart', el('hwScannerInput'), 1);
@@ -425,14 +425,16 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
                 clock += 2000;
                 touch('touchstart', el('hwScannerInput'), 1);
                 expect(document.activeElement).toBe(el('hwScannerInput'));
-                tapEnd(el('hwScannerInput'));
+                expect(tapEnd(el('hwScannerInput'))).toBe(false);
                 keyboard(0);
+                vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 1000);
                 clock += 2000;
                 touch('touchstart', el('hwScannerInput'), 1);
-                expect(document.activeElement).not.toBe(el('hwScannerInput'));
-                expect(st).toBeGreaterThan(0);
+                touch('touchcancel', el('hwScannerInput'), 0);
                 vi.advanceTimersByTime(modalKeyboard.NATIVE_TAP_FOCUS_MS + 50);
-                expect(st).toBe(0);
+                clock += modalKeyboard.NATIVE_TAP_FOCUS_MS + 50;
+                expect(document.activeElement).toBe(el('hwScannerInput'));
+                expect(nativeFocus(el('hwScannerInput')).prevented).toBe(false);
             } finally {
                 vi.useRealTimers();
             }

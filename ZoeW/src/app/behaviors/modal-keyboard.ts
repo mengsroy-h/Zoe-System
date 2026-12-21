@@ -1005,10 +1005,13 @@ function startNativePageTap(e: TouchEvent): boolean {
     const phone = window.innerWidth < PAGE_TAP_PHONE_MAX_WIDTH;
     if (focused ? softKeyboardShown() || !phone || modalTapField(e.target) !== null : !filePickerMenu) return false;
     pageRefocus = { field, until: performance.now() + NATIVE_TAP_FOCUS_MS };
-    if (!focused) return true;
-    if (pageRaise && sameNode(field, pageRaise.field)) handOverRaiseToPicker(field);
-    blurActiveElement();
     return true;
+}
+
+function pageRefocusTarget(target: EventTarget | null): HTMLElement | null {
+    const refocus = pageRefocus;
+    const field = refocus && performance.now() <= refocus.until ? pageTapTarget(target) : null;
+    return field && refocus && sameNode(field, refocus.field) ? refocus.field : null;
 }
 
 function finishNativePageTap(e: FocusEvent): boolean {
@@ -1329,7 +1332,7 @@ function syntheticTapClick(e: MouseEvent): boolean {
 
 function focusSyntheticTapField(e: MouseEvent): void {
     if (!syntheticTapClick(e) || catchIOSSearchSyntheticTap(e) || modalFocusRefused) return;
-    const field = modalTapField(e.target);
+    const field = modalTapField(e.target) || pageRefocusTarget(e.target);
     if (!field) return;
     e.preventDefault();
     focusCaughtField(field);

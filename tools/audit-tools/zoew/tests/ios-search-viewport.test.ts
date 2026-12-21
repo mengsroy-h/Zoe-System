@@ -112,52 +112,9 @@ describe('iOS PWA ៖ keyboard រំកិល document ខណៈស្វែង
     });
 });
 
-describe('⛔ 🔬 iPhone PWA ៖ កាមេរ៉ាបិទ · Parcel · ∧/∨ ពី Barcode ទៅប្រអប់ស្វែងរកបញ្ជី ➜ ប្រអប់រអិលឡើង ➜ iOS រំកិល document ១–៣៤ px (ការវាស់ទី ៦ ៖ ទាញ ០ នៅ ២៤ px ➜ iOS រំកិលម្ដងទៀត) ➜ App ទាញត្រឡប់ ០ រាល់ scroll ➜ ញ័រ («ពេលអត់បើក កាម៉េរា ដូចញ័រ ពេលចុច∧/∨» · main ក៏ញ័រ)', () => {
-    afterEach(() => {
-        uiState.panelGliding = false;
-        uiState.isModalOpen = false;
-    });
-
-    it('⛔ ផ្ទាំងកំពុងរអិល ➜ ការរំកិលតូច (≤ IOS_GLIDE_PAN_MAX_PX) ទុកឲ្យ iOS (មិនទាញរាល់ scroll) ➜ ការរអិលចប់ ➜ ត្រឡប់ ០ ម្ដង', () => {
-        uiState.panelGliding = true;
-        pan(window, 1);
-        pan(vv, 3);
-        pan(window, 13);
-        pan(vv, 23);
-        pan(window, 29);
-        pan(vv, 34);
-        expect(scrollCalls).toEqual([]);
-        uiState.panelGliding = false;
-        expect(scrollCalls).toEqual([[0, 0]]);
-        expect(scrollY).toBe(0);
-    });
-
-    it('ការរអិលចប់ ហើយ iOS ត្រឡប់ ០ ដោយខ្លួនឯង ➜ មិនហៅ scrollTo', () => {
-        uiState.panelGliding = true;
-        pan(window, 4);
-        pan(window, 0);
-        uiState.panelGliding = false;
-        expect(scrollCalls).toEqual([]);
-    });
-
-    it('ទិសផ្ទុយ ៖ ផ្ទាំងកំពុងរអិល តែ document រំកិលធំ (keyboard ១៦១ px) ➜ ត្រឡប់ ០ ភ្លាម', () => {
-        uiState.panelGliding = true;
-        pan(window, iosViewport.IOS_GLIDE_PAN_MAX_PX + 1);
-        expect(scrollCalls).toEqual([[0, 0]]);
-        scrollCalls = [];
-        pan(window, 161);
-        expect(scrollCalls).toEqual([[0, 0]]);
-    });
-
-    it('ទិសផ្ទុយ ៖ ប្រអប់ (modal) បើក ខណៈផ្ទាំងរអិល ➜ ត្រឡប់ ០ ភ្លាម · មិនរអិល ➜ ត្រឡប់ ០ ភ្លាម', () => {
-        uiState.isModalOpen = true;
-        uiState.panelGliding = true;
-        pan(window, 5);
-        expect(scrollCalls).toEqual([[0, 0]]);
-        uiState.isModalOpen = false;
-        uiState.panelGliding = false;
-        scrollCalls = [];
-        pan(window, 5);
-        expect(scrollCalls).toEqual([[0, 0]]);
+describe('⛔ 🔬 iPhone PWA ៖ កាមេរ៉ាបិទ · tab បញ្ចូលកញ្ចប់ · ∧/∨ ពី Barcode ទៅប្រអប់ស្វែងរកបញ្ជី ➜ ផ្ទាំងបង្រួម ➜ iOS រំកិល document ~៥ px/frame (ទុកឲ្យ ➜ ដល់ ៥៥ px) ➜ App ទាញ ០ ➜ ញ័រ (main ក៏ញ័រ)', () => {
+    it('⛔ iOS standalone ៖ document មិនចាប់ scroll anchoring (overflow-anchor: none លើ html · body) ➜ ការផ្លាស់ layout ពេលផ្ទាំងបង្រួម មិនរំកិល document', () => {
+        const css = readFileSync(path.join(__dirname, '../../../../ZoeW', 'src', 'styles', 'react-root.css'), 'utf8');
+        expect(css).toMatch(/html\.ios-standalone,\s*html\.ios-standalone body \{ overflow-anchor: none; \}/);
     });
 });

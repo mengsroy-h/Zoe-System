@@ -12,7 +12,6 @@ import { glidePhoneSearchPulledUp } from './phone-search';
 export const IOS_SEARCH_TAP_SLOP_PX = 10;
 export const IOS_SEARCH_TAP_MAX_MS = 500;
 const IOS_SEARCH_WIDE_MIN_PX = 992;
-export const IOS_GLIDE_PAN_MAX_PX = 48;
 export const IOS_SEARCH_PULLDOWN_SETTLE_MS = PANEL_SEARCH_GLIDE_MS + PANEL_GLIDE_HOLD_MAX_MS + PANEL_GLIDE_SNAP_GRACE_MS + 200;
 export const IOS_SEARCH_PULLDOWN_SNAP_PAUSE_MS = PANEL_SEARCH_GLIDE_MS + PANEL_GLIDE_HOLD_MAX_MS;
 
@@ -27,7 +26,6 @@ let searchPulledUp = false;
 let pullDownSettleTimer: ReturnType<typeof setTimeout> | null = null;
 let pullDownTouchSeen = false;
 let listRoomObserver: ResizeObserver | null = null;
-let glidePanHeld = false;
 
 export function iosSearchDocumentLocked(): boolean {
     return (uiState.dataPanelSearchFocus || (panelIsCollapsed('entry') && entrySearchFieldFocused())) && usesIOSPanelHandoff();
@@ -46,25 +44,12 @@ function iosKeyboardPanLocked(): boolean {
 }
 
 export function restoreIOSDocumentScroll(): void {
-    const search = iosSearchDocumentLocked();
-    const modal = iosModalDocumentLocked();
-    const y = window.scrollY || 0;
-    glidePanHeld = false;
-    if ((!search && !modal) || y === 0) return;
-    if (search && !modal && uiState.panelGliding && y > 0 && y <= IOS_GLIDE_PAN_MAX_PX) {
-        glidePanHeld = true;
-        return;
-    }
+    if (!iosSearchDocumentLocked() && !iosModalDocumentLocked()) return;
+    if ((window.scrollY || 0) === 0) return;
     scrollWindowToTop();
 }
 
-function restoreHeldGlidePan(): void {
-    if (glidePanHeld && !uiState.panelGliding) restoreIOSDocumentScroll();
-}
-
 export function listenIOSDocumentScroll(scope: LifecycleScope): void {
-    glidePanHeld = false;
-    scope.onDispose(uiState.subscribe(restoreHeldGlidePan));
     scope.listen(window, 'scroll', restoreIOSDocumentScroll, { passive: true });
     if (window.visualViewport) scope.listen(window.visualViewport, 'scroll', restoreIOSDocumentScroll);
 }

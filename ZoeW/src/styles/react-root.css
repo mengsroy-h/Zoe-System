@@ -319,6 +319,8 @@
     html.ios-standalone body.ios-keyboard .app-pages.history-expanded { padding-bottom: calc(var(--ios-keyboard-inset, 0px) + 8px); }
     html.ios-standalone body.ios-keyboard .app-page.active > .page-main .table-responsive,
     html.ios-standalone body.ios-keyboard .phone-suggest { overscroll-behavior-y: contain; }
+    html.ios-standalone,
+    html.ios-standalone body { overflow-anchor: none; }
     html.ios-standalone body.ios-keyboard,
     html.ios-standalone body.ios-keyboard .app-pages,
     html.ios-standalone body.ios-keyboard-list-fixed .app-page.active > .page-main .table-responsive,

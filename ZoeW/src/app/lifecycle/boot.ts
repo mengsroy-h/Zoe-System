@@ -52,6 +52,7 @@ import { checkPackageCountGuard } from '../../features/package-count-guard';
 import { listenIOSDocumentScroll, listenIOSKeyboard, listenIOSPageSize, listenIOSSearchFocus } from '../behaviors/ios-viewport';
 import { listenEntrySearchPanel } from '../behaviors/entry-search';
 import { appLockPinFocusOptions, listenModalKeyboard, settleDocumentScroll } from '../behaviors/modal-keyboard';
+import { listenKeyboardTrace } from '../behaviors/keyboard-trace';
 import { listenModalFocusTrap } from '../behaviors/modal-focus-trap';
 import { applyOrientationLock } from '../../platform/orientation';
 import { oncePerPage, type LifecycleScope } from './scope';
@@ -103,6 +104,7 @@ function bootShell(scope: LifecycleScope): void {
     listenIOSPageSize(scope);
     listenEntrySearchPanel(scope);
     listenModalKeyboard(scope);
+    listenKeyboardTrace(scope);
     setAppLockPinFocusOptions(appLockPinFocusOptions);
     listenModalFocusTrap(scope);
     applyOrientationLock();

@@ -4,6 +4,7 @@ import { onAct } from '../actions';
 import { useStoreFields, useStoreValue } from '../hooks/useStore';
 import { DeviceInfoLine } from './device/DeviceInfoLine';
 import { DrawerGroup } from './DrawerGroup';
+import { keyboardTraceState } from '../behaviors/keyboard-trace';
 import { SCAN_EVIDENCE_EXIT_LABEL } from '../../services/scan-pending';
 import { PRICE_EXIT_LABEL } from '../../core/text';
 
@@ -71,6 +72,7 @@ export function SideDrawer() {
     const open = useStoreValue(uiState, (s) => s.drawerOpen);
     const loggedIn = useStoreValue(firebaseState, (s) => s.authButtonIsLoggedIn);
     const versionLabel = useStoreValue(viewState, (s) => s.appVersionLabel);
+    const traceOn = useStoreValue(keyboardTraceState, (s) => s.on);
     const v = useStoreFields(viewState, ['backendKind', 'changePinVisible', 'ztoAutoCloseOn', 'ztoAutoCloseVisible', 'ztoAutoCloseText', 'ztoListSyncOn',
         'ztoListSyncDrawerVisible', 'ztoListSyncText', 'appLockToggleOn', 'appLockToggleText', 'biometricToggleOn',
         'biometricUnsupported', 'biometricToggleText', 'connectionPhase', 'scanEvidenceRetained', 'priceOperationsStuck']);
@@ -168,6 +170,11 @@ export function SideDrawer() {
                     <button type="button" className="drawer-item" onClick={onAct("openHealthCheck")}>
                         <span className="ico">🩺</span>
                         <span>ពិនិត្យសុខភាពប្រព័ន្ធ</span>
+                    </button>
+                    <button type="button" className="drawer-item" id="keyboardTraceToggleBtn" onClick={onAct("toggleKeyboardTrace")}>
+                        <span className="ico">🔬</span>
+                        <span>វាស់ keyboard (បណ្ដោះអាសន្ន)</span>
+                        <span>{traceOn ? '(បើក)' : '(បិទ)'}</span>
                     </button>
                     <button
                         type="button"

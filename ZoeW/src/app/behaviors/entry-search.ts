@@ -4,7 +4,8 @@ import { commitNow } from '../flush';
 import type { LifecycleScope } from '../lifecycle/scope';
 import { elementOf, fieldValue, isFieldFocused, setElementScrollTop, type RefName } from '../refs';
 import { PANEL_SEARCH_GLIDE, panelGlideFrom } from './panel-motion';
-import { panelIsCollapsed, setPanelCollapsed, syncHistoryExpandedLock } from './panels';
+import { keyboardTraceVariant } from './keyboard-trace';
+import { panelIsCollapsed, setPanelCollapsed, syncHistoryExpandedLock, usesIOSPanelHandoff } from './panels';
 
 export const ENTRY_SEARCH_FIELDS: readonly RefName[] = ['entryListSearchInput', 'lockerListSearchInput'];
 
@@ -32,7 +33,8 @@ export function glideEntryPanelCollapsed(collapsed: boolean): boolean {
     syncHistoryExpandedLock();
     commitNow();
     if (!collapsed) setElementScrollTop(elementOf('appPages'), 0);
-    panelGlideFrom(main, before, PANEL_SEARCH_GLIDE);
+    if (collapsed && keyboardTraceVariant() === 1 && usesIOSPanelHandoff()) requestAnimationFrame(() => panelGlideFrom(main, before, PANEL_SEARCH_GLIDE));
+    else panelGlideFrom(main, before, PANEL_SEARCH_GLIDE);
     return true;
 }
 

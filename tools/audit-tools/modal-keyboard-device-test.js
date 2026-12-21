@@ -17,6 +17,7 @@
 //   (គ) Chrome Android (វីដេអូលើ 2.50.81) ៖ «ចុចកន្លែងវាយ Barcode (របៀបដក) ទំព័ររំកិលឡើង navbar បាត់» — keyboard Chrome មិនបង្រួមទំព័រ (resizes-visual) ➜
 //       Chromium រំកិល visual viewport ដើម្បីបង្ហាញប្រអប់ (ScrollFocusedEditableElementIntoView)។ ច្បាប់ ៖ ដូច iPhone ➜ preventDefault + focus({ preventScroll }) ·
 //       tablet ផ្តេក (keyboard បាំង) ➜ Android · ទូរស័ព្ទផ្តេក (A124 ៖ ផ្ទាំងស្កេន ២ ជួរឈរ ➜ កន្លែងវាយខាងលើស្តាំ ពីលើ keyboard ពិត) ➜ ចាប់
+//       វីដេអូ IMG_957 (2.50.291) ៖ ចុចស្លាក · ⚡ ➜ ចាប់ដូច iPhone · keyboard បើក · ប្រអប់ focus (Android · iPhone) ➜ ចុចស្លាក · ⚡ ➜ mousedown · click លេប · #appPages មិនរំកិល
 //   (ឃ) Chrome Android ៖ «ចុចស្វែងរកបញ្ជីកញ្ចប់ ➜ ឃើញតែសារទទេ ៣ វិ.» — visual viewport រំកិលរួច ➜ ការបង្រួម + focus({ preventScroll }) ទុកប្រអប់ពីលើផ្ទៃមើលឃើញ។
 //       ច្បាប់ ៖ ចុចស្វែងរក ➜ offsetTop ០ (documentElement.scrollIntoView · window.scrollTo មិនប៉ះ visual viewport) — visual viewport ពិត (pinch លើ meta ពង្រីកបាន)
 //   (ង) ឧបករណ៍ស្កេន Bluetooth/USB (សំណើម្ចាស់គម្រោង) ៖ គ្មានអ្វី focus (ទូរស័ព្ទ) ➜ ការស្កេនទៅប្រអប់ Barcode · keyboard ខ្មែរ ➜ លេខឡាតាំង · suffix Tab ➜ បញ្ជូន ·
@@ -63,7 +64,7 @@ const check = (c, n, d) => (c ? ok(n) : bad(n, d));
 // ⛔ `--part=k/2` (ដូច `zoew-suite-test` · `money-guardian-test`) ៖ ផ្នែកទាំងអស់រត់តាមលំដាប់ ➜ run-all ពេញ (lane ស្របគ្នា) ចំណាយ > ៣០០ វិ.
 //    («ព្យួរ — លើសពិដាន 300s» ក្រោយ (ក២)) ⛔ មិនមែនបង្កើន CHECKER_TIMEOUT ទេ ➜ run-all រត់ផ្នែកទាំង ២ (lane ផ្សេងគ្នា) · គ្មាន `--part` ➜
 //    ផ្នែកទាំងអស់ (baseline · checker-coverage) · ផ្នែកនីមួយៗត្រូវស្ថិតក្នុងក្រុមតែមួយគត់ (ពិនិត្យនៅចុងក្រោយ)។
-const PART_GROUPS = [['ក', 'ខ'], ['ក២', 'គ', 'ឃ', 'ង', 'ច', 'ទិសផ្ទុយ'], ['ឆ'], ['ឈ', 'ជ', 'ញ', 'ដ', 'ឋ']];
+const PART_GROUPS = [['ក', 'ខ'], ['ក២', 'គ', 'ឃ', 'ង', 'ច', 'ទិសផ្ទុយ'], ['ឆ', 'ក៣'], ['ឈ', 'ជ', 'ញ', 'ដ', 'ឋ']];
 const PART = (() => {
     const arg = process.argv.slice(2).find((a) => a.startsWith('--part'));
     if (!arg) return { k: 1, n: 1 };
@@ -414,6 +415,58 @@ const SAFE_TOP = function (px) {
             check(androidMeasured >= ANDROID_DEVICES.length * 15, 'ជាន់អប្បបរមា ៖ Android វាស់ ' + androidMeasured + ' ករណី (ឧបករណ៍ ' + ANDROID_DEVICES.length + ')');
         }
 
+        if (inPart('ក៣')) {
+            console.log('\n=== (ក៣) សំណើម្ចាស់ ៖ «Modal ផ្សេងៗ … សូមផ្ទៀងផ្ទាត់ម្តងទៀតក្រែងមានចន្លោះ» ➜ Android APK · PWA ៖ គ្រប់ប្រអប់វាយដែលមើលឃើញ (មិនមែនតែទីមួយ) ក្នុងគ្រប់ប្រអប់ ➜ keyboard មិនបាំង ===');
+            let everyMeasured = 0;
+            for (const dev of ANDROID_DEVICES.filter((d) => d.w === 360)) {
+                const { ctx, page, ready } = await openApp(browser, port, dev, dev.apk ? [APK_BRIDGE, FAKE_VIEWPORT] : [FAKE_VIEWPORT], dev.apk ? null : { userAgent: ANDROID_UA });
+                if (!ready) { bad('(ក៣) ' + dev.label + ' ៖ audit bridge'); await ctx.close(); continue; }
+                const ids = await modalIdsWithFields(page);
+                const problems = [];
+                let measured = 0;
+                for (const id of ids) {
+                    await page.setViewportSize({ width: dev.w, height: dev.h });
+                    await page.evaluate(() => { window.__kb.set(0); window.__kb.fire(); });
+                    await closeAll(page);
+                    await page.evaluate((m) => openModalHelper(m), id);
+                    await settle(page, 320);
+                    const indexes = await page.evaluate(({ id, sel }) => Array.from(document.getElementById(id).querySelectorAll(sel)).map((f, i) => {
+                        const r = f.getBoundingClientRect();
+                        const cs = getComputedStyle(f);
+                        return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !f.disabled && !f.readOnly ? i : -1;
+                    }).filter((i) => i >= 0), { id, sel: FIELD_SELECTOR });
+                    for (const index of indexes) {
+                        await page.setViewportSize({ width: dev.w, height: dev.h });
+                        await page.evaluate(() => { window.__kb.set(0); window.__kb.fire(); });
+                        await settle(page, 120);
+                        await page.evaluate(({ id, index, sel }) => Array.from(document.getElementById(id).querySelectorAll(sel))[index].focus({ preventScroll: true }), { id, index, sel: FIELD_SELECTOR });
+                        await page.evaluate((kb) => window.__kb.open(kb), dev.kb);
+                        await settle(page, 200);
+                        const hold = await page.evaluate(RECT, { id, index, sel: FIELD_SELECTOR });
+                        await page.evaluate(() => window.__kb.set(0));
+                        await page.setViewportSize({ width: dev.w, height: dev.h - dev.kb });
+                        await page.evaluate(() => window.__kb.fire());
+                        await settle(page, 250);
+                        const after = await page.evaluate(RECT, { id, index, sel: FIELD_SELECTOR });
+                        measured++;
+                        const line = dev.h - dev.kb;
+                        const issues = [];
+                        if (!hold.focused || !after.focused) issues.push('បាត់ focus');
+                        if (hold.field[0] < 0 || hold.field[1] > line + 1) issues.push('ពេល keyboard លោត ប្រអប់វាយ [' + hold.field[0] + ',' + hold.field[1] + '] ក្រៅផ្ទៃ ០–' + line);
+                        if (after.field[0] < 0 || after.field[1] > line + 1) issues.push('ក្រោយ viewport បង្រួម ប្រអប់វាយ [' + after.field[0] + ',' + after.field[1] + '] ក្រៅផ្ទៃ ០–' + line);
+                        if (issues.length) problems.push(id + '#' + index + ' ៖ ' + issues.join(' · '));
+                        await page.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+                    }
+                }
+                everyMeasured += measured;
+                check(measured >= 30 && problems.length === 0,
+                    '⛔ ' + dev.label + ' ៖ គ្រប់ប្រអប់វាយ ' + measured + ' ក្នុង ' + ids.length + ' ប្រអប់ ➜ keyboard លោត · viewport បង្រួម ➜ ប្រអប់វាយនៅក្នុងផ្ទៃមើលឃើញ (មិនបាំង)',
+                    JSON.stringify({ measured, problems: problems.slice(0, 8), more: Math.max(0, problems.length - 8) }));
+                await ctx.close();
+            }
+            check(everyMeasured >= 60, 'ជាន់អប្បបរមា ៖ (ក៣) វាស់ ' + everyMeasured + ' ប្រអប់វាយ');
+        }
+
         if (inPart('ក២')) {
             console.log('\n=== (ក២) វីដេអូ Android (keyboard លេខ) ៖ keyboard ប្រាប់កម្ពស់ចាស់ (QWERTY +80) ពេលចាប់ផ្តើម ហើយស្ងប់ keyboard លេខ ➜ លើកដំបូង ៖ កាតមិនចុះ · ចាំកម្ពស់ពិត ➜ លើកក្រោយ ៖ កាតទៅទីតាំងពិតតែម្តង ===');
             for (const dev of ANDROID_DEVICES.filter((d) => d.h > d.w)) {
@@ -615,11 +668,38 @@ const SAFE_TOP = function (px) {
                         near.push(Object.assign({ sel }, await page.evaluate(() => ({ prevented: window.__touchEnds.slice(), focus: window.__focusLog.slice(),
                             focused: document.activeElement && document.activeElement.id, scrollY: window.scrollY }))));
                     }
-                    const nearOk = near.length === 2 && near.every((n) => !n.miss && (dev.android
-                        ? n.prevented[0] === false && !n.focus.some((f) => f.preventScroll)
-                        : n.prevented[0] === true && n.focus.length === 1 && n.focus[0].preventScroll && n.focus[0].id === 'hwScannerInput' && n.focused === 'hwScannerInput' && n.scrollY === 0));
-                    check(nearOk, (dev.android ? 'ទិសផ្ទុយ ៖ ' : '⛔ ') + dev.label + ' ៖ ចុចស្លាក «ស្កេន Barcode…» · រូប ⚡ ➜ ' +
-                        (dev.android ? 'Android ដូចដើម (មិនប៉ះ)' : 'ចាប់ដូចចុចប្រអប់ (label មិនឲ្យ iOS focus រំកិលទំព័រ) · focus({ preventScroll }) · document ០'), JSON.stringify(near));
+                    const nearOk = near.length === 2 && near.every((n) => !n.miss &&
+                        n.prevented[0] === true && n.focus.length === 1 && n.focus[0].preventScroll && n.focus[0].id === 'hwScannerInput' && n.focused === 'hwScannerInput' && n.scrollY === 0);
+                    check(nearOk, '⛔ ' + dev.label + ' ៖ ចុចស្លាក «ស្កេន Barcode…» · រូប ⚡ ➜ ចាប់ដូចចុចប្រអប់ (' +
+                        (dev.android ? 'វីដេអូ IMG_957 ៖ Android blur រួច focus វិញ ទំព័រលោត' : 'label មិនឲ្យ iOS focus រំកិលទំព័រ') + ') · focus({ preventScroll }) · document ០', JSON.stringify(near));
+                    {
+                        await page.evaluate((kb) => window.__kb.open(kb), dev.kb);
+                        await settle(page, 700);
+                        const held = [];
+                        const start = await page.evaluate(() => ({ focused: document.activeElement && document.activeElement.id, raised: document.getElementById('appPages').scrollTop }));
+                        for (const sel of ['#hardwareScannerLabel', '#hardwareScannerBox .scanner-input-wrapper .icon']) {
+                            const spot = await page.evaluate((sel) => {
+                                const el = document.querySelector(sel);
+                                if (!el) return null;
+                                const r = el.getBoundingClientRect();
+                                const x = Math.round(r.left + Math.min(20, r.width / 2));
+                                const y = Math.round(r.top + r.height / 2);
+                                const hit = document.elementFromPoint(x, y);
+                                window.__touchEnds = [];
+                                window.__focusLog = [];
+                                return { x, y, hit: !!hit && el.contains(hit) };
+                            }, sel);
+                            if (!spot || !spot.hit) { held.push({ sel, spot, miss: true }); continue; }
+                            await page.touchscreen.tap(spot.x, spot.y);
+                            await settle(page, 300);
+                            held.push(Object.assign({ sel }, await page.evaluate(() => ({ prevented: window.__touchEnds.slice(), focus: window.__focusLog.length,
+                                focused: document.activeElement && document.activeElement.id, raised: document.getElementById('appPages').scrollTop, scrollY: window.scrollY }))));
+                        }
+                        const heldOk = start.focused === 'hwScannerInput' && held.length === 2 && held.every((n) => !n.miss && n.focus === 0 &&
+                            n.focused === 'hwScannerInput' && n.raised === start.raised && n.scrollY === 0);
+                        check(heldOk, '⛔ ' + dev.label + ' ៖ keyboard បើក · ប្រអប់ Barcode focus ➜ ចុចស្លាក · ⚡ ➜ mousedown · click លើផ្នែកកាតលេប (មិន blur · គ្មាន focus ម្ដងទៀត) · #appPages មិនរំកិល · document ០ (វីដេអូ IMG_957)',
+                            JSON.stringify({ start, held }));
+                    }
                 }
                 await ctx.close();
             }
@@ -1682,10 +1762,10 @@ const SAFE_TOP = function (px) {
             }
         }
         if (inPart('ដ')) {
-            console.log('\n=== (ដ) iPhone ៖ របៀបដក ៖ ប្រអប់វាយ Barcode ដែល keyboard នឹងបាំង ➜ #appPages ឡើង (navbar នៅនឹង · document ០) ➜ ចុចស្វែងរក ➜ ប្រអប់ស្វែងរកនៅក្រោម navbar · ✓ ➜ ចុះវិញ ===');
+            console.log('\n=== (ដ) iPhone · Chrome Android ៖ របៀបដក ៖ ប្រអប់វាយ Barcode ដែល keyboard នឹងបាំង ➜ #appPages ឡើង (navbar នៅនឹង · document ០) ➜ ចុចស្វែងរក ➜ ប្រអប់ស្វែងរកនៅក្រោម navbar · ✓ ➜ ចុះវិញ ===');
             // ⛔ វីដេអូម្ចាស់គម្រោង ៖ «ពេលកំពុង focus នៅកន្លែងវាយបញ្ចូល តែខ្ញុំសាកចុចក្នុងប្រអប់ស្វែងរក វាកាន់តែរុញទំព័រទៅលើ បាត់ navbar» ➜
             //    iOS រំកិល document ១៤៦pt (navbar ចេញ) ➜ ផ្ទាំងបង្រួមលើ document ដែលនៅរំកិល ➜ ប្រអប់ស្វែងរកក្រោមរបាស្ថានភាព។
-            //    ទិសផ្ទុយ ៖ Chrome Android ➜ App មិនរំកិល #appPages (Chromium ធ្វើខ្លួនឯង)
+            //    Chrome Android ដូចគ្នា (វីដេអូ APK · PWA ៖ Chromium រំកិល visual viewport ➜ navbar ចេញ ➜ WebView ≥ 139 ផងដែរ) ➜ App លើក #appPages
             const SPY_SCROLL = function () {
                 window.__scrollCalls = [];
                 const orig = window.scrollTo.bind(window);
@@ -1694,7 +1774,7 @@ const SAFE_TOP = function (px) {
             for (const dev of [
                 { label: 'iPhone 393×852 · status bar 59 · របៀបដក · keyboard 420 (ធ្លាប់វាស់)', w: 393, h: 852, kb: 420, safeTop: 59, ios: true },
                 { label: 'iPhone SE 375×667 · status bar 20 · របៀបដក · keyboard 305 (មិនទាន់វាស់ ➜ ប៉ាន់ ➜ ស្ងប់ ➜ លើកបន្ថែម)', w: 375, h: 667, kb: 305, safeTop: 20, ios: true, fresh: true },
-                { label: 'ទិសផ្ទុយ ៖ Chrome Android 411×830 · របៀបដក · keyboard 460 (keyboard ពិតបាំង ៖ ច្បាប់ចាប់ Android ដដែល)', w: 411, h: 830, kb: 460, ios: false }
+                { label: 'Chrome Android 411×830 · របៀបដក · keyboard 460 (keyboard ពិតបាំង ៖ ប៉ាន់ ➜ ស្ងប់ ➜ លើកបន្ថែម)', w: 411, h: 830, kb: 460, ios: false }
             ]) {
                 const inits = dev.ios ? [IOS_FLAGS, FAKE_VIEWPORT, TAP_LOG, SPY_SCROLL] : [FAKE_VIEWPORT, TAP_LOG, SPY_SCROLL];
                 if (dev.safeTop) inits.push('(' + SAFE_TOP.toString() + ')(' + dev.safeTop + ');');
@@ -1730,13 +1810,11 @@ const SAFE_TOP = function (px) {
                 const prevented = await page.evaluate(() => window.__touchEnds.slice());
                 const issues = [];
                 if (!cover) issues.push('ករណីនេះ keyboard មិនបាំងប្រអប់ (មិនមែនករណីវីដេអូ)');
-                if (dev.ios) {
-                    if (prevented[0] !== true || up.focused !== 'hwScannerInput') issues.push('ចុចមិនត្រូវចាប់ ' + JSON.stringify(prevented));
-                    if (!(up.pages > 0) || up.field[1] + 8 > dev.h - dev.kb) issues.push('#appPages មិនលើកប្រអប់ឲ្យផុត keyboard');
-                    if (up.scrollY !== 0 || up.nav[0] !== rest.nav[0] || up.scrollCalls !== 0) issues.push('navbar/document រំកិល');
-                    if (up.field[0] < up.nav[1]) issues.push('ប្រអប់ឡើងក្រោម navbar');
-                } else if (up.pages !== 0 || up.scrollCalls === 0 && up.scrollY !== 0) issues.push('Android ៖ App រំកិល #appPages ' + up.pages);
-                check(issues.length === 0, (dev.ios ? '⛔ ' : '') + dev.label + ' ៖ ចុចប្រអប់វាយ Barcode ➜ ' + (dev.ios ? '#appPages ឡើង ' + up.pages + ' · navbar នៅនឹង · document ០ · ប្រអប់នៅពីលើ keyboard' : 'App មិនប៉ះ (Chromium)'),
+                if (prevented[0] !== true || up.focused !== 'hwScannerInput') issues.push('ចុចមិនត្រូវចាប់ ' + JSON.stringify(prevented));
+                if (!(up.pages > 0) || up.field[1] + 8 > dev.h - dev.kb) issues.push('#appPages មិនលើកប្រអប់ឲ្យផុត keyboard');
+                if (up.scrollY !== 0 || up.nav[0] !== rest.nav[0] || dev.ios && up.scrollCalls !== 0) issues.push('navbar/document រំកិល');
+                if (up.field[0] < up.nav[1]) issues.push('ប្រអប់ឡើងក្រោម navbar');
+                check(issues.length === 0, '⛔ ' + dev.label + ' ៖ ចុចប្រអប់វាយ Barcode ➜ #appPages ឡើង ' + up.pages + ' · navbar នៅនឹង · document ០ · ប្រអប់នៅពីលើ keyboard',
                     JSON.stringify({ rest, up, prevented, issues }));
                 if (dev.ios) {
                     await page.touchscreen.tap(up.search[2], Math.round((up.search[0] + up.search[1]) / 2));

@@ -3,13 +3,13 @@
  *    វាកាន់តែរុញទំព័រទៅលើ បាត់ navbar · ios មិនជាប់ល្អដូច android សោះ»។
  *    វាស់ពីវីដេអូ ៖ របៀបដក ប្រអប់វាយ Barcode ចប់ ៥២% នៃអេក្រង់ (ក្រោម banner ដក) ➜ keyboard ពិតបាំង ➜ App ទុកឲ្យ iOS ➜ iOS រំកិល **document**
  *    ១៤៦pt (ប្រអប់នៅកណ្តាល · navbar ចេញពីអេក្រង់) ➜ ចុចស្វែងរក ➜ ផ្ទាំងបង្រួមលើ document ដែលនៅរំកិល ➜ ប្រអប់ស្វែងរកនៅក្រោមរបាស្ថានភាព (១៥០pt)។
- *    Android ៖ ផ្ទៃ WebView បង្រួម ➜ Chromium រំកិល `#appPages` (ធុងរមូរខាងក្នុង) ➜ navbar នៅនឹងកន្លែង។
+ *    Android ៖ WebView ≥ 139 · Chrome បង្រួមតែ visual viewport ➜ Chromium រំកិល visual viewport (navbar ចេញ) ➜ ច្បាប់ដូចគ្នា (`android-page-field-raise.test.ts`)។
  *    snap ៖ `#appPages` មាន `scroll-snap-type: y proximity` ➜ browser ពិត (Chromium វាស់ក្នុង device-test) ទាញ scrollTop ១៨ ត្រឡប់ ០ ភ្លាម ·
  *    ពេល snap ផ្អាក (`panel-gliding`) ➜ នៅ ១៨ · snap បើកវិញ ➜ ០ ➜ គំរូខាងក្រោម ៖ snap បើក ➜ ទីតាំងជិតបំផុត ០ ឬ `.page-main`។
  * ⛔ ច្បាប់ (iOS standalone · ទូរស័ព្ទ < 992 · គ្មានប្រអប់) ៖ ចុចប្រអប់វាយ Barcode ដែល keyboard នឹងបាំង ➜ App ចាប់ (preventDefault + focus({ preventScroll }))
  *    ហើយលើក **`#appPages`** ឡើងត្រឹមតែត្រូវការ (បាតប្រអប់ + គម្លាត ≤ បន្ទាត់ keyboard ដែលធ្លាប់វាស់) ➜ document នៅ ០ · navbar នៅនឹង ·
  *    keyboard ស្ងប់ខ្ពស់ជាងការប៉ាន់ ➜ លើកបន្ថែម (មិនចុះ) · ចុច ✓/blur ➜ `#appPages` ចុះវិញត្រឹមចំនួនដែលលើក · ចុចស្វែងរក ➜ ផ្ទាំងបង្រួម (scrollTop ០) ➜ App
- *    មិនសរសេរ scroll ទៀត · គ្មានចន្លោះលើក (ប្រអប់នឹងឡើងក្រោម navbar · ធុងរមូរមិនគ្រប់) ➜ ទុកឲ្យ iOS ដូចមុន · Android មិនប៉ះ។
+ *    មិនសរសេរ scroll ទៀត · គ្មានចន្លោះលើក (ប្រអប់នឹងឡើងក្រោម navbar · ធុងរមូរមិនគ្រប់) ➜ ទុកឲ្យ iOS ដូចមុន។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
@@ -170,7 +170,7 @@ afterEach(() => {
 });
 
 describe('⛔ iPhone standalone ៖ ប្រអប់វាយ Barcode ដែល keyboard នឹងបាំង ➜ លើក #appPages (navbar នៅនឹង · document ០)', () => {
-    it('⛔ keyboard ធ្លាប់វាស់ ៤២០ ➜ ប្រអប់ចប់ ៤៤៣ > បន្ទាត់ ៤៣២ ➜ ចាប់ · focus({ preventScroll }) · #appPages ឡើង ១៩ · document មិនប៉ះ', () => {
+    it('⛔ keyboard ធ្លាប់វាស់ ៤២០ ➜ ប្រអប់ចប់ ៤៤៣ > បន្ទាត់ ៤៣២ ➜ ចាប់ · focus({ preventScroll }) · #appPages ឡើង ៣៥ (ចន្លោះ PAGE_KEYBOARD_GAP_PX) · document មិនប៉ះ', () => {
         remember(420);
         const line = H - 420;
         expect(fieldBottom() + modalKeyboard.MODAL_KEYBOARD_GAP_PX).toBeGreaterThan(line);
@@ -179,7 +179,7 @@ describe('⛔ iPhone standalone ៖ ប្រអប់វាយ Barcode ដែ�
         expect(end.defaultPrevented).toBe(true);
         expect(document.activeElement).toBe(scanner);
         expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-        expect(pages.scrollTop).toBe(NAV_BOTTOM + FIELD_AT + FIELD_H + modalKeyboard.MODAL_KEYBOARD_GAP_PX - line);
+        expect(pages.scrollTop).toBe(NAV_BOTTOM + FIELD_AT + FIELD_H + modalKeyboard.PAGE_KEYBOARD_GAP_PX - line);
         expect(scanner.getBoundingClientRect().top).toBeGreaterThanOrEqual(NAV_BOTTOM);
         keyboard(420);
         vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);
@@ -325,15 +325,14 @@ describe('⛔ iPhone standalone ៖ ប្រអប់វាយ Barcode ដែ�
         expect(writes).toBe(0);
     });
 
-    it('ទិសផ្ទុយ ៖ Android (Chrome) ➜ មិនប៉ះ ៖ keyboard នឹងបាំង ➜ ទុកឲ្យ Chromium · #appPages មិនរំកិលដោយ App', () => {
+    it('Android (Chrome) ➜ ដូច iPhone ៖ keyboard នឹងបាំង ➜ ចាប់ · លើក #appPages (WebView ≥ 139 · Chrome បង្រួមតែ visual viewport ➜ Chromium រំកិល visual viewport មិនមែន #appPages ៖ android-page-field-raise.test.ts)', () => {
         setIOSStandalone(false);
         setAndroid(true);
         remember(420);
         const end = tap(scanner);
-        expect(end.defaultPrevented).toBe(false);
-        keyboard(420);
-        vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);
-        expect(writes).toBe(0);
+        expect(end.defaultPrevented).toBe(true);
+        expect(fieldBottom() + modalKeyboard.MODAL_KEYBOARD_GAP_PX).toBeLessThanOrEqual(H - 420);
+        expect(scrollTo).not.toHaveBeenCalled();
     });
 
     it('ទិសផ្ទុយ ៖ ប្រអប់បើក (ផ្ទាំង) ➜ ប្រអប់វាយ Barcode ទំព័រមិនចាប់ · #appPages មិនរំកិល', () => {

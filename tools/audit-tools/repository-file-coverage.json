@@ -5758,6 +5758,9 @@
     "tools/audit-tools/android-signing-preflight.cjs": {
       "policy": "android-release"
     },
+    "tools/audit-tools/zoew/tests/android-page-field-raise.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/android-signing-preflight.test.ts": {
       "policy": "zoew-self-verification"
     },

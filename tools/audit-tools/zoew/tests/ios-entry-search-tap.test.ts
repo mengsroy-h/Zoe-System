@@ -5,7 +5,7 @@
  * ⛔ ច្បាប់ ៖ ទូរស័ព្ទ (< 992px) · focus ប្រអប់ស្វែងរកក្នុង tab ស្កេន ➜ ផ្ទាំងស្កេនបង្រួមដោយរអិល (ដូចអូសឡើង) · ចាកចេញពីប្រអប់ទទេ ➜ បើកវិញ
  *    (តែពេលការ focus ជាអ្នកបង្រួម) · iOS standalone ៖ ការចុច ➜ touchend preventDefault ➜ បង្រួមមុន ➜ `focus({ preventScroll: true })` ·
  *    document រំកិលខណៈប្រអប់ទាំងនេះ focus ➜ ត្រឡប់ ០។ ទិសផ្ទុយ ៖ អេក្រង់ធំ · tab ផ្សេង · ផ្ទាំងបង្រួមដោយដៃមុន ➜ មិនបើកវិញដោយខ្លួនឯង ·
- *    កាមេរ៉ាកំពុងស្កេន ➜ មិនបង្រួម (កាមេរ៉ាលាក់តែនៅស្កេន ➜ បញ្ចូលកញ្ចប់ដោយមិនដឹង)។
+ *    កាមេរ៉ាកំពុងស្កេន ➜ មិនបង្រួម (កាមេរ៉ាលាក់តែនៅស្កេន ➜ បញ្ចូលកញ្ចប់ដោយមិនដឹង) ➜ ប្រអប់វាយទំព័រ (`android-page-field-raise.test.ts`)។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
@@ -210,7 +210,7 @@ describe('tab ស្កេន ៖ ស្វែងរកបញ្ជីកញ្�
         }
     });
 
-    it('⛔ iPhone PWA ៖ កាមេរ៉ាកំពុងស្កេន ➜ ការចុចទុកឲ្យ iOS (ប្រអប់មិនរើ ➜ iOS ត្រូវរំកិលបង្ហាញវាលើ keyboard)', () => {
+    it('⛔ iPhone PWA ៖ កាមេរ៉ាកំពុងស្កេន ➜ ផ្លូវបង្រួមមិនចាប់ (ប្រអប់មិនរើ ➜ ប្រអប់វាយទំព័រ ៖ App លើក #appPages ពេល keyboard នឹងបាំង ៖ android-page-field-raise.test.ts)', () => {
         scanState.isCameraScanning = true;
         try {
             expect(tap(entryInput, 1000).defaultPrevented).toBe(false);

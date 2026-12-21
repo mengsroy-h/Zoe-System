@@ -42,7 +42,6 @@ import { closeZtoListSyncModal, drawerZtoListSyncFlow, importZtoListRows, openZt
 import { closeZtoSyncModal, drawerZtoAutoCloseFlow, openZtoSyncModal, recheckZtoPickupStatus } from '../features/zto-status';
 import { requestCameraPermission, toggleTorch } from '../services/camera';
 import { setThemePreference } from '../ui/theme';
-import { clearKeyboardTrace, copyKeyboardTrace, cycleKeyboardTraceVariant, toggleKeyboardTrace } from '../app/behaviors/keyboard-trace';
 import { debouncedSearchByPhone } from '../services/scan-engine';
 import { renderEntryList, renderLockerList } from '../ui/entry-list';
 import { closeModal, dismissPhoneModal } from '../ui/modal';
@@ -147,10 +146,6 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     requestEditBarcodePrice,
     requestEditPhone,
     openHealthCheck,
-    toggleKeyboardTrace,
-    copyKeyboardTrace,
-    clearKeyboardTrace,
-    cycleKeyboardTraceVariant,
     openLockerPicker,
     openNotifyDrawer,
     openRegisterForm,

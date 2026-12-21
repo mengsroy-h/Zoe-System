@@ -6023,15 +6023,6 @@
     "ZoeW/src/app/behaviors/android-web-keyboard.ts": {
       "policy": "zoew-react-ui"
     },
-    "ZoeW/src/app/behaviors/keyboard-trace.ts": {
-      "policy": "zoew-react-ui"
-    },
-    "ZoeW/src/app/components/KeyboardTraceBar.tsx": {
-      "policy": "zoew-react-ui"
-    },
-    "tools/audit-tools/zoew/tests/keyboard-trace.test.tsx": {
-      "policy": "zoew-self-verification"
-    },
     "tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx": {
       "policy": "zoew-self-verification"
     },

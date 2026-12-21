@@ -1288,3 +1288,10 @@ html.ios-scroll-edge .side-drawer {
 .collected-closer-bar { height: 3px; margin-top: 4px; border-radius: 2px; background: var(--border-color); overflow: hidden; }
 .collected-closer-bar > span { display: block; height: 3px; background: var(--money-collected); }
 .collected-closer.is-unknown .collected-closer-bar > span { background: var(--text-muted); }
+
+
+.kb-trace { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 2px); left: 50%; transform: translateX(-50%); width: min(92vw, 420px); z-index: 30000; pointer-events: none; background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; opacity: 0.92; font-size: calc(10 * var(--fs-unit)); }
+.kb-trace-row { display: flex; align-items: center; gap: 4px; padding: 2px 4px; }
+.kb-trace-live { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.kb-trace-btn { pointer-events: auto; min-height: 28px; min-width: 32px; padding: 0 6px; background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 6px; font-size: calc(12 * var(--fs-unit)); }
+.kb-trace-text { pointer-events: auto; display: block; width: 100%; height: 40vh; font-size: calc(9 * var(--fs-unit)); font-family: monospace; background: var(--card-bg); color: var(--text-main); border: 0; border-top: 1px solid var(--border-color); }

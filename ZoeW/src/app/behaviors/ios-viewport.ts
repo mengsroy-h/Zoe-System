@@ -4,7 +4,7 @@ import { isAndroidDevice } from '../../platform/native';
 import { createLifecycleScope, type LifecycleScope } from '../lifecycle/scope';
 import { elementOf, focusField, isFieldFocused, resetVisualViewportPan, setElementScrollTop, visualViewportKeyboardInset, type RefName } from '../refs';
 import { KEYBOARD_MIN_INSET_PX, appChromeElements, measureAppChromeSize } from './chrome-autohide';
-import { ENTRY_SEARCH_FIELDS, entrySearchBlurred, entrySearchFieldFocused, entrySearchMovesField, entrySearchTapped } from './entry-search';
+import { ENTRY_SEARCH_FIELDS, entrySearchBlurred, entrySearchFieldFocused, entrySearchFocused, entrySearchMovesField } from './entry-search';
 import { PANEL_GLIDE_HOLD_MAX_MS, PANEL_GLIDE_SNAP_GRACE_MS, PANEL_SEARCH_GLIDE, PANEL_SEARCH_GLIDE_MS, beginPanelGlideSnapPause, endPanelGlideSnapPause, panelGlideFrom } from './panel-motion';
 import { activePanelSections, panelIsCollapsed, usesIOSPanelHandoff } from './panels';
 import { glidePhoneSearchPulledUp } from './phone-search';
@@ -291,7 +291,7 @@ function focusSearchWithoutScroll(field: RefName): void {
     if (!usesIOSPanelHandoff() && isAndroidDevice()) resetVisualViewportPan();
     const phone = field === 'searchPhoneInput';
     if (phone) glidePhoneSearchPulledUp(true);
-    else entrySearchTapped();
+    else entrySearchFocused();
     focusField(field, { preventScroll: true });
     if (isFieldFocused(field)) return;
     searchFocusRefused = true;

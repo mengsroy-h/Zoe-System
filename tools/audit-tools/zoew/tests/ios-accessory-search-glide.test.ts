@@ -5,16 +5,16 @@
  *    (visual viewport ដល់ ១១ px · document ១–៦ px) ខណៈប្រអប់នៅរអិល ➜ `restoreIOSDocumentScroll()` ទាញត្រឡប់រាល់ frame ➜ ញ័រ
  *    (មិនទាញត្រឡប់ ➜ iOS រុញទំព័រទាំង header ៦៤ px)។ ប្លង់កាតមុន liquid glass (3cac379) ញ័រដដែល ➜ មិនមែនមូលហេតុ។
  *    ការសាក ៖ គ្មានការរអិល ➜ ០ ការរំកិល · រអិល 90ms គ្មានការរង់ចាំស៊ុម ➜ ០ ការរំកិល (ម្ចាស់គម្រោងជ្រើស ៖ «v2 ល្អ»)។
- * ⛔ ច្បាប់ ៖ iPhone standalone · focus ប្រអប់ស្វែងរកក្នុង tab ស្កេនដែលមិនមែនមកពីការចុច (∧/∨ · focus ដោយកូដ) ➜ `ENTRY_SEARCH_KEY_GLIDE`
- *    (≤ 100ms · មិនរង់ចាំស៊ុម ➜ ចប់មុន iOS ពិនិត្យ) · ការចុចដោយម្រាមដៃ (`focusIOSSearchWithoutScroll`) ➜ `PANEL_SEARCH_GLIDE` ដដែល ·
- *    Android · Safari tab ➜ `PANEL_SEARCH_GLIDE` ដដែល។
+ * ⛔ ច្បាប់ ៖ iPhone standalone · ផ្ទាំងស្កេនបង្រួមសម្រាប់ប្រអប់ស្វែងរក (∧/∨ · ការចុច · focus ដោយកូដ) ➜ `ENTRY_SEARCH_IOS_GLIDE`
+ *    (< 110ms · មិនរង់ចាំស៊ុម ➜ ចប់មុន iOS ពិនិត្យ) ដូច v2 ដែលម្ចាស់សាក (2.50.292 ដំបូងប្រើតែ ∧/∨ ➜ ម្ចាស់ ៖ នៅញ័រ) ·
+ *    ការបើកផ្ទាំងវិញ · Android · Safari tab ➜ `PANEL_SEARCH_GLIDE` ដដែល។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { PANEL_SEARCH_GLIDE, endPanelGlideSnapPause, stopPanelGlide } from '../../../../ZoeW/src/app/behaviors/panel-motion';
-import { ENTRY_SEARCH_KEY_GLIDE, ENTRY_SEARCH_KEY_GLIDE_MS, entrySearchFocused, entrySearchTapped, listenEntrySearchPanel } from '../../../../ZoeW/src/app/behaviors/entry-search';
+import { ENTRY_SEARCH_IOS_GLIDE, ENTRY_SEARCH_IOS_GLIDE_MS, entrySearchBlurred, entrySearchFocused, listenEntrySearchPanel } from '../../../../ZoeW/src/app/behaviors/entry-search';
 import { listenIOSSearchFocus } from '../../../../ZoeW/src/app/behaviors/ios-viewport';
 
 const IOS_PAN_START_MS = 110;
@@ -112,17 +112,17 @@ afterEach(() => {
 
 describe('iPhone ៖ ∧/∨ ទៅប្រអប់ស្វែងរក tab ស្កេន ➜ ការរអិលចប់មុន iOS រំកិលទំព័រ', () => {
     it('⛔ ការរអិល ∧/∨ ខ្លីជាងពេល iOS ចាប់ផ្តើមរំកិល (~120ms វាស់ · ទុក 110ms) · មិនរង់ចាំស៊ុម · ខ្សែកោងដូចការរអិលស្វែងរក', () => {
-        expect(ENTRY_SEARCH_KEY_GLIDE.duration).toBe(ENTRY_SEARCH_KEY_GLIDE_MS);
-        expect(ENTRY_SEARCH_KEY_GLIDE_MS).toBeLessThan(IOS_PAN_START_MS);
-        expect(ENTRY_SEARCH_KEY_GLIDE.holdUntilFramesFlow).toBe(false);
-        expect(ENTRY_SEARCH_KEY_GLIDE.easing).toBe(PANEL_SEARCH_GLIDE.easing);
+        expect(ENTRY_SEARCH_IOS_GLIDE.duration).toBe(ENTRY_SEARCH_IOS_GLIDE_MS);
+        expect(ENTRY_SEARCH_IOS_GLIDE_MS).toBeLessThan(IOS_PAN_START_MS);
+        expect(ENTRY_SEARCH_IOS_GLIDE.holdUntilFramesFlow).toBe(false);
+        expect(ENTRY_SEARCH_IOS_GLIDE.easing).toBe(PANEL_SEARCH_GLIDE.easing);
     });
 
-    it('⛔ iPhone standalone ៖ focus មិនមែនពីការចុច (∨ ពី Barcode) ➜ បង្រួម ហើយរអិល ENTRY_SEARCH_KEY_GLIDE ភ្លាម (មិន pause)', () => {
+    it('⛔ iPhone standalone ៖ focus មិនមែនពីការចុច (∨ ពី Barcode) ➜ បង្រួម ហើយរអិល ENTRY_SEARCH_IOS_GLIDE ភ្លាម (មិន pause)', () => {
         entryInput.focus();
         entrySearchFocused();
         expect(uiState.entryPanelCollapsed).toBe(true);
-        expect(timings).toEqual([{ duration: ENTRY_SEARCH_KEY_GLIDE_MS, easing: PANEL_SEARCH_GLIDE.easing }]);
+        expect(timings).toEqual([{ duration: ENTRY_SEARCH_IOS_GLIDE_MS, easing: PANEL_SEARCH_GLIDE.easing }]);
         expect(paused).toBe(0);
     });
 
@@ -131,23 +131,31 @@ describe('iPhone ៖ ∧/∨ ទៅប្រអប់ស្វែងរក tab �
         lockerInput.focus();
         entrySearchFocused();
         expect(uiState.entryPanelCollapsed).toBe(true);
-        expect(timings).toEqual([{ duration: ENTRY_SEARCH_KEY_GLIDE_MS, easing: PANEL_SEARCH_GLIDE.easing }]);
+        expect(timings).toEqual([{ duration: ENTRY_SEARCH_IOS_GLIDE_MS, easing: PANEL_SEARCH_GLIDE.easing }]);
     });
 
-    it('ទិសផ្ទុយ ៖ ចុចប្រអប់ដោយម្រាមដៃលើ iPhone ➜ preventScroll + ការរអិលស្វែងរកដើម (រង់ចាំស៊ុម · 280ms)', () => {
+    it('⛔ iPhone ៖ ចុចប្រអប់ដោយម្រាមដៃ ➜ preventScroll + ការរអិលលឿនដូចគ្នា (v2 ដែលម្ចាស់សាក)', () => {
         listenIOSSearchFocus(scope());
         touch('touchstart', entryInput, 1000, 1);
         const end = touch('touchend', entryInput, 1100, 0);
         expect(end.defaultPrevented).toBe(true);
         expect(uiState.entryPanelCollapsed).toBe(true);
-        expect(timings).toEqual([{ duration: PANEL_SEARCH_GLIDE.duration, easing: PANEL_SEARCH_GLIDE.easing }]);
-        expect(paused).toBe(1);
+        expect(timings).toEqual([{ duration: ENTRY_SEARCH_IOS_GLIDE_MS, easing: PANEL_SEARCH_GLIDE.easing }]);
+        expect(paused).toBe(0);
     });
 
-    it('ទិសផ្ទុយ ៖ entrySearchTapped() ➜ ការរអិលស្វែងរកដើម', () => {
-        entrySearchTapped();
-        expect(timings).toEqual([{ duration: PANEL_SEARCH_GLIDE.duration, easing: PANEL_SEARCH_GLIDE.easing }]);
-        expect(paused).toBe(1);
+    it('ទិសផ្ទុយ ៖ ចាកចេញពីប្រអប់ទទេ ➜ ផ្ទាំងបើកវិញដោយការរអិលស្វែងរកដើម', () => {
+        vi.useFakeTimers();
+        try {
+            entrySearchFocused();
+            timings.length = 0;
+            entrySearchBlurred();
+            vi.advanceTimersByTime(200);
+            expect(uiState.entryPanelCollapsed).toBe(false);
+            expect(timings).toEqual([{ duration: PANEL_SEARCH_GLIDE.duration, easing: PANEL_SEARCH_GLIDE.easing }]);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('ទិសផ្ទុយ ៖ Android · Safari tab (មិនមែន standalone) ➜ ការរអិលស្វែងរកដើម', () => {

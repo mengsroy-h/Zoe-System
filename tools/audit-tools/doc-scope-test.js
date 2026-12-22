@@ -1045,6 +1045,61 @@ check(SHIPPED_APP_TEXT.length > 200000, 'ជាន់អប្បបរមា �
     check(linkCount >= 100, 'ជាន់អប្បបរមា ៖ តំណក្នុងស្រុកយ៉ាងតិច ១០០', linkCount);
     check(broken.length === 0, '⛔ ឯកសាររស់ ៖ តំណក្នុងស្រុកទាំងអស់ត្រូវចង្អុលទៅឯកសារដែលមានពិត',
         broken.slice(0, 8).join(' · '));
+
+    // ⛔ ផ្លូវឯកសារក្នុង inline code (`src/….json` · `tools/….mjs`) ចាស់ស្ងាត់ដូចតំណបាក់ដែរ ៖ ការផ្លាស់ឯកសារទុកតារាង
+    //    «ប្រភពការពិត» ចង្អុលទៅឯកសារដែលលែងមាន ហើយអ្នកយាមតំណ `[x](y)` មើលមិនឃើញ (A780)។ ប្រវត្តិលើកលែង ៖ វារៀបរាប់
+    //    ឯកសារដែលបានដក។ ឯកសារផលិត (gitignore · build វាស់) លើកលែងតាមឈ្មោះច្បាស់។
+    const PATH_ROOTS = /^(?:tools|ZoeW|ZoeKeyGen|supabase|docs|src|\.github|\.claude)\//;
+    const GENERATED_PATHS = /^(?:ZoeW\/dist-audit\/|tools\/audit-tools\/emu\/real\.rules\.json$)/;
+    const pathExists = (rel, docDir) => existsInSource(path.join(zoewDir, rel))
+        || [ROOT, testsRoot].filter(Boolean).some((base) => [rel, path.join('ZoeW', rel), path.join('supabase', rel), path.join(docDir, rel)]
+            .some((candidate) => fs.existsSync(path.join(base, candidate))));
+    const ghostPaths = (text, docDir) => {
+        const out = { seen: 0, ghosts: [] };
+        for (const match of text.matchAll(/`([A-Za-z0-9_.@/-]+\.(?:tsx?|m?js|cjs|json|sql|md|ya?ml|sh|css|html|toml|gs|cmd|ps1|java|xml|gradle))`/g)) {
+            const rel = match[1];
+            if (!PATH_ROOTS.test(rel) || GENERATED_PATHS.test(rel)) continue;
+            out.seen++;
+            if (!pathExists(rel, docDir)) out.ghosts.push(rel);
+        }
+        return out;
+    };
+    let pathCount = 0;
+    const goneFiles = [];
+    living.forEach((f) => {
+        const rel = path.relative(ROOT, f).split(path.sep).join('/');
+        if (/^docs\/HISTORY/.test(rel)) return;
+        const found = ghostPaths(fs.readFileSync(f, 'utf8'), path.dirname(rel));
+        pathCount += found.seen;
+        found.ghosts.forEach((ghost) => goneFiles.push(rel + ' ➜ ' + ghost));
+    });
+    if (testsRoot) {
+        check(pathCount >= 150, 'ជាន់អប្បបរមា ៖ ផ្លូវឯកសារក្នុង inline code យ៉ាងតិច ១៥០', 'រកបាន ' + pathCount);
+        check(goneFiles.length === 0, '⛔ ឯកសាររស់ ៖ ផ្លូវឯកសារក្នុង inline code ត្រូវចង្អុលទៅឯកសារដែលមានពិត (មិនរាប់ប្រវត្តិ)',
+            [...new Set(goneFiles)].slice(0, 8).join(' · '));
+        const probe = ghostPaths('`src/_zz-gone.json` · `src/main.tsx` · `tools/audit-tools/run-all.sh` · `.github/workflows/audit.yml` · `ZoeW/dist-audit/ZoeW/app.js`', 'docs/zoew');
+        check(probe.seen === 4 && probe.ghosts.join() === 'src/_zz-gone.json', 'probe ទិសទាំង ២ ៖ ផ្លូវខ្មោចធ្លាក់ · ផ្លូវពិត ៣ ឆ្លង · ឯកសារផលិតមិនរាប់', JSON.stringify(probe));
+        // ⛔ កូដ (comment · សារកំហុស) ដែលបញ្ជូនអ្នកអានទៅ `docs/….md` ដែលបានផ្លាស់ទី ក៏ជាផ្លូវខ្មោចដែរ (A780)។
+        //    ថត `tests/` លើកលែង ៖ តេស្តបង្កើតឈ្មោះក្លែងដោយចេតនា។
+        const DOC_IN_CODE = /(?<![A-Za-z0-9_./-])(?:\.\.\/)*(docs\/[A-Za-z0-9_/-]+\.md)/g;
+        const ghostDocs = (text) => [...text.matchAll(DOC_IN_CODE)].map((match) => match[1]).filter((rel) => !fs.existsSync(path.join(testsRoot, rel)));
+        const codeGhosts = [];
+        let codeDocs = 0;
+        const walkCode = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
+            if (['node_modules', 'vendor', 'tests', 'dist-audit', 'test-results'].includes(entry.name)) return;
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) return walkCode(full);
+            if (!/\.(?:tsx?|m?js|cjs|sh|css|gs|cmd|ps1)$/.test(entry.name)) return;
+            const text = fs.readFileSync(full, 'utf8');
+            codeDocs += (text.match(DOC_IN_CODE) || []).length;
+            ghostDocs(text).forEach((rel) => codeGhosts.push(path.relative(testsRoot, full) + ' ➜ ' + rel));
+        });
+        ['ZoeW/src', 'ZoeW/netlify', 'ZoeKeyGen', 'supabase', 'tools'].forEach((dir) => walkCode(path.join(testsRoot, dir)));
+        check(codeDocs >= 40, 'ជាន់អប្បបរមា ៖ កូដយោង `docs/….md` យ៉ាងតិច ៤០', 'រកបាន ' + codeDocs);
+        check(codeGhosts.length === 0, '⛔ កូដ ៖ រាល់ `docs/….md` ដែលយោង ត្រូវជាឯកសារដែលមានពិត', [...new Set(codeGhosts)].slice(0, 8).join(' · '));
+        const gone = 'docs/' + 'zz-gone.md';
+        check(ghostDocs('មើល `' + gone + '` · `docs/HISTORY.md` · ../docs/zoew/DEVELOPMENT.md').join() === gone, 'probe ទិសទាំង ២ ៖ `docs/….md` ខ្មោចក្នុងកូដធ្លាក់ · ឯកសារពិត ២ ឆ្លង');
+    }
 }
 
 // ⛔ កូនសោ storage ជា **ស្នាមភ្ជាប់ដែលដេរីវេបាន** ៖ ឈ្មោះមានទម្រង់ច្បាស់

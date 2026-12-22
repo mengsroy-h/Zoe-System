@@ -176,7 +176,7 @@ interval ដែលដំណាក់ boot ចាក់ផ្ទាល់ ឆ្�
 |---|---|---|
 | `dist-audit/**` | `tools/audit-tools/zoew/scripts/build-audit.mjs` | build វាស់សម្រាប់ `tools/audit-tools/` (មិន commit) |
 | `tools/audit-tools/money-core.js` | `npm run money:core` | កូដលុយពិតសម្រាប់ `check-money.cmd` (អ្នកយាមភាពស្រស់) |
-| `src/_generated-state.json` | ⛔ **ស្ថិរ** (បញ្ជីវាល state ៖ ឈ្មោះ · តម្លៃដំបូង) | build វាស់ (`build-audit` · `checker-view` · `expose-globals`) ប្រើវាដើម្បីបង្ហាញវាលទាំងនោះជាឈ្មោះ global ដែល checker អាន |
+| `tools/audit-tools/zoew/runtime/generated-state.json` | ⛔ **ស្ថិរ** (បញ្ជីវាល state ៖ ឈ្មោះ · តម្លៃដំបូង) | build វាស់ (`build-audit` · `checker-view` · `expose-globals`) ប្រើវាដើម្បីបង្ហាញវាលទាំងនោះជាឈ្មោះ global ដែល checker អាន |
 
 បញ្ជី slot (ផ្នែក ១០) រស់នៅ `tools/audit-tools/zoew/scripts/slot-registry.cjs` ហើយ `slot:check` ផ្ទៀងផ្ទាត់វាទល់នឹង `REACT_OWNED_IDS`
 (`src/app/slot-resets.ts`) និង component ដែល export ពិត ➜ វាមិនមែនបញ្ជីរឹងឯករាជ្យទេ។

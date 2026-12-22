@@ -1,7 +1,7 @@
 /**
  * ទម្រង់សកលដែល App ពឹងលើ តែមិនបានបង្កើតដោយខ្លួនឯង។
  * ពួកវាផ្ទុកដោយ `<script>` ដាច់ដោយឡែក (CSP-safe · cache បាន · ក្រៅបណ្តាញបាន)
- * ដូច្នេះវាមិនមែនជា npm dependency ទេ — មើល `docs/ARCHITECTURE.md` ផ្នែក ៤។
+ * ដូច្នេះវាមិនមែនជា npm dependency ទេ — មើល `docs/zoew/ARCHITECTURE.md` ផ្នែក ៤។
  */
 
 interface ZoeErrorsApi {

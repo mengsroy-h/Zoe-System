@@ -3,7 +3,7 @@
  * បញ្ជី slot របស់ React — ធាតុដែល React ជាម្ចាស់ *មាតិកា* (slot) ឬ *ធាតុទាំងមូល* (element slot)។
  *
  * ⛔ ជាប្រភពនៃការវាស់ ២ ៖ `slot-ownership-check.mjs` (កូដ imperative មិនត្រូវប៉ះកូនរបស់វា) និង
- *    `doc-check.mjs` (តារាងក្នុង `docs/ARCHITECTURE.md`)។ ⛔ វាមិនមែនបញ្ជីរឹងឯករាជ្យទេ ៖
+ *    `doc-check.mjs` (តារាងក្នុង `docs/zoew/ARCHITECTURE.md`)។ ⛔ វាមិនមែនបញ្ជីរឹងឯករាជ្យទេ ៖
  *    `slot-ownership-check.mjs` ផ្ទៀងផ្ទាត់ថា (១) id ទាំងអស់ស្មើ `REACT_OWNED_IDS` ក្នុង
  *    `src/app/slot-resets.ts` (ការសម្អាតតាម store) ទាំង ២ ទិស និង (២) `component` នីមួយៗ export ពិតពី
  *    `src/app/components/<from>.tsx` ➜ slot ថ្មីដែលភ្លេចចុះឈ្មោះ ឬឈ្មោះដែលលែងមាន ➜ ធ្លាក់។

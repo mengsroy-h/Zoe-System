@@ -5,7 +5,9 @@ import { latinDigits } from '../core/text';
 import { isBarcodeAlreadyUsed } from '../domain/registry';
 import { customerTableIsTrusted, fetchCustomerDataTableRows } from './customer-table';
 import { sheetLookupConnected } from './data-source';
+import { isPinFlowPending } from './config';
 import { getLookupApiConfig, lookupSecretLocked } from './lookup-config';
+import { requestPinBeforeConfig, resumeInSameSession } from './pin';
 import { SCAN_QUEUE_MAX, enqueueScannedBarcodes, openScanQueueModal, scanQueueActive, scanQueueState } from './scan-queue';
 import { closeModal } from '../ui/modal';
 import { showToast } from '../ui/toast';
@@ -40,7 +42,10 @@ export async function pullSheetListToScanQueue() {
     if (!sessionUserActionAllowed('scan')) return;
     const cfg = getLookupApiConfig();
     if (!sheetLookupConnected(cfg) || !scanQueueActive()) { showToast(SHEET_LIST_NEED_SHEET_TEXT); return; }
-    if (lookupSecretLocked(cfg)) { showToast('🔒 សូមវាយ PIN ម្តង ដើម្បីដោះសោការទាញតារាងអតិថិជន'); return; }
+    if (lookupSecretLocked(cfg)) {
+        if (!isPinFlowPending()) requestPinBeforeConfig(resumeInSameSession(pullSheetListToScanQueue), 'sheetListUnlock');
+        return;
+    }
     if ((navigator.onLine as boolean) === false) { showToast('⚠️ ក្រៅបណ្ដាញ — មិនអាចទាញបញ្ជីពី Sheet បានទេ'); return; }
     sheetListPullRunning = true;
     const ownerScope = liveShopScope();

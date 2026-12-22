@@ -7,7 +7,9 @@ import { getFormattedClockTime } from '../core/timezone';
 import { autoLookupFailureAt, autoLookupInFlight, clearAutoLookupQueueRetries, lookupFastCache } from './auto-lookup';
 import { CUSTOMER_TABLE_CACHE_MS, CUSTOMER_TABLE_FAIL_COOLDOWN_MS, CUSTOMER_TABLE_TICK_SLACK_MS, CUSTOMER_TABLE_TRUST_MS, clearCustomerTableRetry, clearCustomerTableSoonRefresh, customerTablePrefetchAllowed, scheduleCustomerTableRetry, scheduleCustomerTableSoonRefresh, warmZtoLookupProxyIfConfigured } from './customer-table-prefetch';
 import { buildCustomerListApiUrl, clearZtoWarmSoon, lookupApiSendsHeader, lookupApiSupportsList, scheduleZtoWarmSoon } from './lookup-api';
+import { isPinFlowPending } from './config';
 import { getLookupApiConfig, lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
+import { requestPinBeforeConfig, resumeInSameSession } from './pin';
 import { sheetImportCellToText, sheetImportToMoney } from './sheet-import';
 import { captureLookupOperation } from '../services/lookup-operation';
 import { decryptLookupSecret } from '../services/crypto';
@@ -303,6 +305,17 @@ export function rememberCustomerTableRow(barcode, phone, cod, dod) {
     }
     lookupState.customerDataTableFetchGeneration++;
     lookupState.customerDataTableRows.push(row);
+}
+
+export function askPinForCustomerTable() {
+    if (!lookupSecretLocked(getLookupApiConfig()) || isPinFlowPending()) return;
+    requestPinBeforeConfig(resumeInSameSession(reloadCustomerDataTable), 'customerTableUnlock');
+}
+
+export function reloadCustomerDataTable() {
+    const work = fetchCustomerDataTableRows(true, true);
+    askPinForCustomerTable();
+    return work;
 }
 
 export function prefetchCustomerDataTableRowsIfConfigured() {

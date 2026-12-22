@@ -6047,6 +6047,9 @@
     "tools/audit-tools/zoew/tests/pin-change-outbox-idb.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/pin-unlock-continues.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/android/app/src/main/java/com/zoesystem/zoew/BootClockPlugin.java": {
       "policy": "zoew-self-verification"
     },

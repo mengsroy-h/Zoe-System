@@ -27,7 +27,7 @@ export function CustomerDataTableModal() {
                     <button
                         className="btn-cancel"
                         style={{ width: "auto", whiteSpace: "nowrap", padding: "8px 10px" }}
-                        onClick={onAct("fetchCustomerDataTableRows", { args: [true,true] })}
+                        onClick={onAct("reloadCustomerDataTable")}
                     >
                         🔄
                     </button>

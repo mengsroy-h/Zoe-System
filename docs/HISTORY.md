@@ -54,7 +54,7 @@
 - 🧾 **Supabase RPC ក្រុម (`zoe_scan_commit_v2` · `zoe_pickup_cleanup_v1` · A556) — វាស់លើហាងពិត**៖ migration `20261123120000_zoe_pickup_cleanup.sql` និង `20261123170000_zoe_batch_reply_linear.sql` អនុវត្តលើ project `hxcvrugautxohvubwufk` រួចតាម GitHub integration ពេល merge (`list_migrations` 2026-11-23)។ នៅត្រូវវាស់ពេល ZoeW `2.50.228` ដល់ឧបករណ៍ ៖ បញ្ចូល ZTO born-closed ➜ barcode មាន `ztoSignedAt` ភ្លាម · COD/DOD ក្រោមសេនពីបញ្ជី ZTO ចូលជាសេន (A557) · កញ្ចប់ «យករួច» ដល់ពេលចូលធុងសំរាមជាក្រុម ១០ (`zoe_pickup_cleanup_v1`) · ពេល `zoe_scan_commit_v2` លើថ្ងៃធំនៅក្រោម `statement_timeout` 8s (PostgreSQL 17 local មើលផ្នែក ២) · សារ «បណ្តាញឆ្លើយមិនចេញ» មិនជាន់គ្នា។
 - 🇸🇬 **ZTO Palm តាម Singapore (2.50.276 · A701–A736)**៖ ម្ចាស់ធ្វើជំហាន ២–៥ រួច (ផ្លូវ = Singapore តាំងពី ១៣:២៤ ថ្ងៃ 2026-12-17 · App ដំណើរការ) ➜ នៅបើក ៖ ក្រោយ deploy ZoeKeyGen 2.25.2 (merge រួច) កាតផ្លូវត្រូវបង្ហាញ Netlify ✅ · Singapore ✅ ក្រោយ 🔄 Refresh (A733) · `private.zto_palm_blobs` មិនធំលើស ≈ កញ្ចប់ Sign ៩០ ថ្ងៃ × ~១.២ KB (A730) · GitHub Variable `SUPABASE_URL` (APK) · វាស់ពេល Sign មុន (~4.7 វិ.) និងក្រោយលើហាងពិត · សាកត្រឡប់ទៅ Netlify ហើយស្កេនដោយមិន Login។ ច្បាប់ដែលនៅមានប្រសិទ្ធភាព ៖ ⛔ កុំ rollback Netlify ទៅ deploy មុន PR 478 ឬ Revert PR 478 (A725 · A726) · បន្ថែមហាង Firebase ថ្មីពេលផ្លូវ Singapore ➜ ↩️ មុន ហើយដាក់ `FIREBASE_PROJECT_IDS` ក្នុង Supabase ផង (A727) · ប្តូរ/ដក `ZTO_PROXY_KEYS` ឬ merge PR ដែលប្តូរ `PROBE_NAMES` ➜ ↩️ មុន (A728) · Palm 503 ក្រោយប្តូរ env ពេល Singapore ➜ SQL ក្នុង ZTO-PALM.md (A729)។
 - 🧾 **Supabase Auth — Leaked password protection**៖ advisor security (WARN) លើ `hxcvrugautxohvubwufk` ៖ បើក HaveIBeenPwned ក្នុង Authentication ➜ Password security (ម្ចាស់ធ្វើ · គ្មាន SQL)។
-- 🔐 **ZTO Restore — ហាង Supabase**៖ hosted Palm ផ្ទៀងលើ production 2026-11-26 (លុប ➜ 🔄 ស្តារ · ដក ➜ 🔄 ស្តារ ៖ Function `allow` · ledger ថ្ងៃ/ខែ = ផលបូក barcode · បង្កាន់ដៃ `ded` `back: true` · archive ផ្នែក ៩ A573)។ នៅសល់ ៖ (១) ក្រោយ merge ZoeW 2.50.232 · ZoeKeyGen 2.24.57 ពិនិត្យ Supabase ➜ Integrations ➜ GitHub ថា migration `20261126090000_zoe_admin_restore_policy.sql` អនុវត្តរួច មុនបង្កើតហាងថ្មីក្នុង ZoeKeyGen (មុនពេលនោះ ZoeKeyGen បង្ហាញ «Supabase មិនទាន់មានមុខងារនេះ…») (២) mode Cookie hosted មិនទាន់សាក ៖ ហាង Supabase សាកល្បងមួយ ➜ ZoeKeyGen «🔄 ការស្តារ» = ZTO Cookie ➜ ឧបករណ៍ដែល Lookup ជា ZTO Cookie (Blob ស្រស់) ➜ លុបកញ្ចប់សាកល្បងដែល ZTO មិនទាន់ Sign ➜ 🔄 ស្តារ ➜ ត្រលប់ក្នុង history · កញ្ចប់ដែល ZTO Sign រួច ➜ 🔒 · ប្រាក់ថ្ងៃ/ខែ = ផលបូក barcode (៣) ហាង Firebase ៖ `node provision.js restore-policy …` + target Netlify តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន) មិនទាន់សាកលើ project ពិត។
+- 🔐 **ZTO Restore — ហាង Supabase**៖ Palm ផ្ទៀងលើ production រួច (archive ផ្នែក ៩ A573)។ នៅសល់ ៖ (១) ក្រោយ merge ZoeW 2.50.232 · ZoeKeyGen 2.24.57 ពិនិត្យ Supabase ➜ Integrations ➜ GitHub ថា migration `20261126090000_zoe_admin_restore_policy.sql` អនុវត្តរួច មុនបង្កើតហាងថ្មីក្នុង ZoeKeyGen (មុនពេលនោះ ZoeKeyGen បង្ហាញ «Supabase មិនទាន់មានមុខងារនេះ…») (២) mode Cookie hosted មិនទាន់សាក ៖ ហាង Supabase សាកល្បងមួយ ➜ ZoeKeyGen «🔄 ការស្តារ» = ZTO Cookie ➜ ឧបករណ៍ដែល Lookup ជា ZTO Cookie (Blob ស្រស់) ➜ លុបកញ្ចប់សាកល្បងដែល ZTO មិនទាន់ Sign ➜ 🔄 ស្តារ ➜ ត្រលប់ក្នុង history · កញ្ចប់ដែល ZTO Sign រួច ➜ 🔒 · ប្រាក់ថ្ងៃ/ខែ = ផលបូក barcode (៣) ហាង Firebase ៖ `node provision.js restore-policy …` + target Netlify តាម [ZTO setup](zoew/ZTO-SETUP-KH.md#សិទ្ធិស្តារ-palm-និង-cookie-ដែល-db-ផ្ទៀងបាន) មិនទាន់សាកលើ project ពិត។
 - 🧾 **Firebase Business rules និងឧបករណ៍**៖ ផ្ទៀង dry-run/Publish artifact `firebase-database.rules.min.json` លើ project អាជីវកម្មពិត; service account ដែលមានផ្ទៀងបានតែ License Project ហើយ Business projects ឆ្លើយ PERMISSION_DENIED។ Update គ្រប់ tab/PWA/APK ជាក្រុមក្រោយ drain confirmed writes និង backup ដែលម្ចាស់រៀបចំ។ Supabase project ផ្សេងពី «ZoeW» ត្រូវផ្ទៀង migrations ដាច់ដោយឡែក។
 - 🔍 **License cutover**៖ ផ្ទេរគ្រប់ Key/ឧបករណ៍ និងផ្ទៀង signed receipt ជាមួយ Server រួចបិទ legacy ដោយ `legacyProtocolEnabled:false`។ APK gate រក្សាតាមការសម្រេចម្ចាស់គម្រោង; មិនទាន់មានភស្តុតាងបញ្ចប់ការផ្ទេរទាំងអស់។
 - 🧾 **Registration rollout**៖ នៅត្រូវ full hosted backup/restore និងរង់ចាំ handler ចាស់ឱ្យចប់ មុន coordinated cutover; migration/protocol readiness មិនបញ្ជាក់ជំហានទាំងនេះ។
@@ -67,6 +67,7 @@
 - **📤 Publish rules Firebase 2.50.285 (ផ្នែក ២ A756)**៖ ម្ចាស់ Publish `firebase-database.rules.min.json` (២៥២ ០២១ byte) ក្នុង Console រាល់ project Firebase ➜ ផ្ទៀងថា Console ទទួល (ដែនថ្មី ២៥២ ១៦០) ➜ សាកទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ។
 - **📱 ពណ៌ងងឹតពេលបើក App 2.50.286 (ផ្នែក ២ A757)**៖ ដំឡើង APK ថ្មី ➜ បើក Dark mode ទូរស័ព្ទ ➜ បិទ App ពេញ ហើយបើកវិញ ➜ splash និងផ្ទៃមុនទំព័រ App ងងឹត មិនភ្លឹបស ➜ ☰ ➜ សៀវភៅណែនាំ ងងឹតដែរ។
 - **📧 Sentry ពេល ZTO បដិសេធ Sign 2.50.287 (ផ្នែក ២ A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail សម្រាប់ tag នេះ រង់ចាំពាក្យម្ចាស់គម្រោង។
+- **🔓 PIN បន្តឯង 2.50.295 (A787)**៖ iPhone · Android ពិត ៖ ក្រោយ ៤ ម៉ោង ចុច Sign ➜ PIN ➜ ផ្ទាំង Sign និងកាមេរ៉ាបើក។
 - **⚡ Supabase 2.50.295 (A772–A776)**៖ ក្រោយ merge វាស់ `zoe_write_v2` · `zoe_scan_commit_v3` ធៀបនឹង p50 ៤០២ · ១ ៦៨៧ ms។ ម្ចាស់សម្រេច ៖ `zoe_business_audit` (~៤០ MB/ខែ/ហាង) រក្សារហូត ឬកំណត់រយៈពេល។
 - **Reset និងភស្តុតាងចាស់**៖ SQL ក្នុង `supabase/pending-production-sql/` ចូល migrations តែក្រោយ backup/drain; Production GC receipt ២ ថ្ងៃ។ Receipt ដែលបាត់ ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
@@ -108,18 +109,20 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.295] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A772–A784)
+### ZoeW [2.50.295] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត · វាយ PIN ហើយ Sign បន្តឯង (A772–A787)
 
 **ZoeW** (`zoew-v558` ➜ `zoew-v559`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules Firebase · គ្មាន Function · គ្មាន package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ · Supabase ៖ migration ថ្មី ៤។ សំណើម្ចាស់គម្រោង ៖ «deep audit … read/write/sync ល្បឿនលឿន រឹងមាំ និង ស្ថេរភាព»។
 - **Supabase** ៖ `20261222010000_zoe_rule_nodes.sql` · `20261222010001_zoe_rules.sql` ៖ ការសរសេរផ្ទុក rules តែ root ដែលប៉ះ · `20261222010002_zoe_audit_token_rows.sql` ៖ ជួរចំណូលដែលប្រែតែសញ្ញាប្រតិបត្តិការ មិនបង្កើតកំណត់ហេតុ · `20261222010003_zoe_drop_unused.sql` ៖ ដក RPC និង function ដែលគ្មានអ្នកហៅ។
 - **`src/services/supabase-transport.ts`** ៖ គ្មានវគ្គ ➜ មិនផ្ញើ RPC។ **`src/services/supabase-rtdb.ts`** · **`src/services/db-listeners.ts`** ៖ ហាងត្រូវបានបដិសេធ ➜ រាយការណ៍ម្តង។ `src/domain/pickup.ts` · `src/types/globals.d.ts` ៖ ដកកូដដែលគ្មានអ្នកប្រើ។
 - **`src/features/barcode-ops.ts`** `saveEditedBarcodePrice()` ៖ Server បដិសេធការកែតម្លៃមុនចាប់ផ្តើម ➜ អានជួរពី Server ហើយប្រាប់ថាមិនបានរក្សាទុក (A784)។
+- **`src/features/zto-palm-sign.ts`** · **`customer-table.ts`** · **`sheet-list-pull.ts`** · `pin.ts` `resumeInSameSession()` ៖ ចុចពេល PIN ជាប់សោ ➜ ផ្ទាំង PIN ➜ សកម្មភាពដដែលបន្តឯង (A787 · សំណើម្ចាស់គម្រោង)។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - ហាង Supabase ៖ ការស្កេន · បិទ · ដក · ស្តារ ឆ្លើយលឿនជាងមុន ជាពិសេសពេល Server បើកការភ្ជាប់ថ្មី។ ចាកចេញពីគណនី ➜ គ្មានសារ «គ្មានសិទ្ធិ» ក្លែងក្លាយ។
-- ហាងទាំងពីរប្រភេទ ៖ កែតម្លៃលើកញ្ចប់ដែលឧបករណ៍ផ្សេងទើបដក ឬប្តូរ ➜ App ប្រាប់ថាមិនបានកែ ហើយបង្ហាញតម្លៃថ្មីពី Server។ ចំណុចផ្សេងនៃហាង Firebase មិនប្រែ។
-- អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` · `supabase-business-audit.pg.test.ts` · `supabase-function-graph.pg.test.ts` · `supabase-auth-unavailable.test.ts` · `shop-refusal-report.test.ts` · `supabase-rpc-callers.test.ts` · `price-operation-lock.test.ts` · `doc-scope-test` ផ្នែក ៩ (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
+- ហាងទាំងពីរប្រភេទ ៖ កែតម្លៃលើកញ្ចប់ដែលឧបករណ៍ផ្សេងទើបដក ឬប្តូរ ➜ App ប្រាប់ថាមិនបានកែ ហើយបង្ហាញតម្លៃថ្មីពី Server។
+- ហាងទាំងពីរប្រភេទ ៖ ក្រោយវគ្គ ៤ ម៉ោងផុត ចុច «✍️ Sign» · តារាងអតិថិជន · 🔄 · «📥 ទាញបញ្ជី» ពី Sheet ➜ ផ្ទាំង PIN លោតភ្លាម ហើយការងារដដែលបន្តក្រោយ PIN ត្រូវ។ Login ZTO ផុត ៨ ម៉ោង ➜ ផ្ទាំង Sign រង់ចាំ session ថ្មីមុនពិនិត្យ ZTO។ ចំណុចផ្សេងនៃហាង Firebase មិនប្រែ។
+- អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` · `supabase-business-audit.pg.test.ts` · `supabase-function-graph.pg.test.ts` · `supabase-auth-unavailable.test.ts` · `shop-refusal-report.test.ts` · `supabase-rpc-callers.test.ts` · `price-operation-lock.test.ts` · `pin-unlock-continues.test.tsx` · `pin-prompt-test` · `doc-scope-test` ផ្នែក ៩ (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
 - **សកម្មភាពដោយដៃ** ៖ update ZoeW គ្រប់ទូរស័ព្ទ ៖ App 2.50.280 ឬចាស់ជាង ដែលហៅតែ `zoe_scan_commit_v1` · `v2` ទទួល `PGRST202` ➜ រក្សាទុកស្កេនម្តងមួយតាមផ្លូវធម្មតា (យឺតជាង · លុយដដែល) · គ្មាន Publish rules Firebase · migration ចូល live តាម GitHub integration ពេល merge។
 
 ### ZoeW [2.50.294] — 2026-12-22 · ✍️ «💵 ចំណូលប្រចាំថ្ងៃ» កត់ទូរស័ព្ទដែល Sign ពិត ពេលទូរស័ព្ទពីរបើក Sign កញ្ចប់ដដែល (A771)
@@ -565,6 +568,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A784 · កែតម្លៃត្រូវបដិសេធ តែ App សន្យាថានឹងបញ្ចប់ (Low · សារ)**៖ ឧបករណ៍ B ដក · បិទ ឬកែ barcode មុន ➜ ឧបករណ៍ A រក្សាទុកតម្លៃ ➜ `admitPriceOperation()` មិនសរសេរអ្វី តែសារប្រាប់ «App នឹងបញ្ចប់ដោយស្វ័យប្រវត្តិ · សូមកុំកែម្ដងទៀត» ហើយ Sentry ទទួលព្រឹត្តិការណ៍លុយក្លែងក្លាយ។ លុយក្នុង DB ត្រឹមត្រូវ តែបុគ្គលិកជឿថាតម្លៃថ្មីនឹងចូល។ **ការកែ** ៖ អានជួរពី Server ៖ token របស់យើងនៅ ឬអានមិនបាន ➜ រក្សា «កំពុងរង់ចាំ» · ក្រៅពីនោះ ➜ ប្រាប់ថាមិនបានកែ ហើយបង្ហាញជួរថ្មី។ អ្នកយាម ៖ `price-operation-lock.test.ts` (៤ ករណីក្រហមលើកូដមុនកែ) · `daily-collected-test` (ពីមុនទាមទារសារ «⏳» ខុស ➜ ឥឡូវទាមទារ «មិនបានកែតម្លៃទេ»)។
 - **A785 · តេស្តក្រហមម្តងម្កាលលើ CI (App ត្រឹមត្រូវ)**៖ (១) `modal-keyboard-device-test.js` វាស់ទីតាំងស្លាក «ស្កេន Barcode…» ខណៈទំព័រកំពុងរអិលចុះវិញ ~២៨០ ms ក្រោយបិទ keyboard ➜ ចុចកន្លែងដែលស្លាកចាកចេញហើយ (ធ្លាក់ ៩ ក្នុង ៣០ ដង)។ ឥឡូវរង់ចាំការរអិលចប់មុនវាស់ ➜ ២៧/២៧។ (២) `supabase-business-audit.pg.test.ts` ៖ កញ្ចប់ ២០ ០០០ barcode ប្រើ ២–៣,៦ វិនាទី ដូចគ្នាមុននិងក្រោយ PR តែកម្រិតពេលលំនាំដើមមានតែ ៥ វិនាទី ➜ ៦០ វិនាទីដូច pg test ផ្សេង; ការអះអាងមិនប្រែ។
 - **A786 · កំណត់ចំណាំកំណែ 2.50.295 ប្រៀបនឹងកំណែមុន (Low · អត្ថបទ)**៖ «រក្សាទុកលឿនជាង» ក្នុង 🔔 ផ្ទុយច្បាប់ ៧ · ចំណុច «ហាងផុតកំណត់ ៖ App បង្ហាញសារម្តង» ពិពណ៌នារបាយការណ៍ Sentry (A775) ដែលអ្នកប្រើមិនឃើញ · សារកែតម្លៃ (A784) ដែលប៉ះហាងទាំង ២ ប្រភេទ មិនត្រូវបានប្រាប់។ **ការកែ** ៖ អត្ថបទពិពណ៌នាឥរិយាបថបច្ចុប្បន្ន · `doc-scope-test` ចាប់ «លឿនជាង · រលូនជាង…» ដែលមិនប្រាប់ថាជាងអ្វី (ក្រហម ២ កន្លែងមុនកែ)។
+- **A787 · ចុច «✍️ Sign» ពេល PIN ជាប់សោ មានតែសារ (Medium · របាយការណ៍ម្ចាស់គម្រោង)**៖ ក្រោយវគ្គ ៤ ម៉ោងផុត សោដែលស្រាយ Login ZTO ត្រូវលុប ➜ Sign បង្ហាញតែ «សូមបើក API … ដោយ PIN ហើយ Login ZTO» (សារតែមួយសម្រាប់មូលហេតុ ២) ខណៈ «ទាញបញ្ជី ZTO» លោតផ្ទាំង PIN។ តារាងអតិថិជន · 🔄 · «📥 ទាញបញ្ជី» ពី Sheet ក៏ដូចគ្នា។ **ចន្លោះទី ២ ដែលរកឃើញពេលកែ** ៖ session Login ZTO មានអាយុ ៨ ម៉ោង ➜ ផ្ទាំង Sign ដែលបើកភ្លាមក្រោយ PIN សួរ ZTO ដោយ session ចាស់ មុនការបន្តស្វ័យប្រវត្តិចប់ ➜ «Session ZTO ផុតកំណត់ សូម Login ម្ដងទៀត» ទាំងមិនចាំបាច់។ **ការកែ** ៖ `requestPinBeforeConfig(resumeInSameSession(…))` ពីការចុចផ្ទាល់ · ក្រោយ PIN ពិនិត្យហាង · គណនី · ជួរ · barcode បើក ឡើងវិញ · សារ «មិនទាន់ Login ZTO» ដាច់ដោយឡែក គ្មាន PIN · session ផុត ➜ រង់ចាំ `refreshZtoPalmSession()` · ZTO បដិសេធ session ➜ បន្ត session ហើយសួរម្តងទៀតតែមួយដង · ការងារផ្ទៃក្រោយមិនលោត PIN។ អ្នកយាម ៖ `pin-unlock-continues.test.tsx` (២៣ · កូដមុនកែធ្លាក់ ២០ · mutation ២៤/២៤) · `pin-prompt-test` ស្រាយគោលដៅដែលរុំ · `lookup-freshness-test` រត់ប៊ូតុង 🔄 ពិត។
 - **A783 · Fuzz លុយមិនដែលស្កេនក្រោយ ដក · លុប · ស្តារ (checker)**៖ op «ស្តារ» និង «លុប» ទុកផ្ទាំងបញ្ជីបើក ➜ App មិនទទួលការស្កេនពេលផ្ទាំងបើក (ត្រឹមត្រូវ) ➜ op `scan` ទទេស្ងាត់ ៖ `revenue-fuzz-test` seed 5000 បើកបាន ០/១០ ហើយតេស្តច្រើនឧបករណ៍ (`money-multidevice-core.js`) រំលងដោយគ្មានអ្នករាប់។ **ការកែ** ៖ បិទផ្ទាំងដូចបុគ្គលិកចុច ✕ មុនស្កេន · ទាមទារ «បើក = សុំ» · ជុំថ្មី «ឧបករណ៍ទាំងអស់ស្កេន barcode ដដែលព្រមគ្នា» (online · offline · reload) លើ Firebase និង Supabase។ កូដ App មិនប្រែ។
 - **A777 · ឯកសារច្បាប់**៖ `CLAUDE.md` ធំ ~៤៥០ ០០០ តួអក្សរ ផ្ទុកពេញក្នុងគ្រប់ session ➜ ឥឡូវស្នូល ~៣៨ ០០០ តួអក្សរ + ១៤ ឯកសារតាមផ្នែកក្នុង `.claude/rules/` ដែលផ្ទុកពេលបើកឯកសារពាក់ព័ន្ធ (`paths`)។ គ្មានបន្ទាត់ច្បាប់បាត់។ អ្នកយាម ៖ `doc-scope-test` ផ្នែក ៩ (ទំហំស្នូល · ផែនទីគ្រប់ឯកសារ · glob ស្លាប់ · ឯកសារប្រភពគ្មានច្បាប់គ្រប) · `runall-runner-test` អានបញ្ជា STRICT ពី `checkers.md`។
 
@@ -944,7 +948,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `lookup-burst-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `lookup-config-secret-test` | — | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `lookup-failure-identity-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
-| `lookup-freshness-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `lookup-freshness-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `lookup-prefetch-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `loop-termination-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `modal-keyboard-device-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -978,7 +982,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `pickup-barcode-identity-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `pickup-ledger-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `pickup-reset-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
-| `pin-prompt-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `pin-prompt-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `policy-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `price-edit-abort-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `raw-read-shape-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
@@ -1331,6 +1335,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pin-flow-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pin-salted-hash-only.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pin-setup-confirm.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/pin-unlock-continues.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/price-edit-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/price-operation-lock.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |

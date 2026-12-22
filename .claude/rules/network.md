@@ -157,6 +157,11 @@ raw `Date.now()` on purpose.
   `requestPinBeforeConfig(itself, …)` · `pinSetupModal` opens only while no PIN is stored (`pin-prompt-test.js`). The PIN dialog
   submits on Enter (`<form onSubmit>` ➜ `submitSecurityPinForm`) and focuses its field on desktop only (`isMobileDevice()`: a phone keeps the
   keyboard closed) (`layout-check`).
+- **PIN then continue** (owner request): a button that needs the locked PIN key opens the PIN dialog from the tap itself and resumes that same action after a correct
+  PIN: Sign · customer table (open and 🔄, `askPinForCustomerTable()`) · «📥 ទាញបញ្ជី» from Sheet. Pass the target through `resumeInSameSession()`: another
+  shop or `authGeneration` ➜ a «tap again» message, nothing runs · the target re-checks its own conditions from fresh state · a cancelled PIN leaves nothing
+  pending ⛔ never open the dialog from background work (`fetchCustomerDataTableRows()` · prefetch · retries only set the status text)
+  (`tools/audit-tools/zoew/tests/pin-unlock-continues.test.tsx` · `pin-prompt-test`).
 - Biometrics wrap the PIN, never replace it: `deriveLookupSecretKey(pin)` · enabling needs the real PIN · decrypted PINs
   are verified against `zoew_security_pin_hash` · PIN change unbinds · `completePinUnlock()` is the single success path ·
   web biometrics in both apps accept WebAuthn PRF only ⛔ never a `device` mode (a raw key stored beside the wrapped PIN = the PIN

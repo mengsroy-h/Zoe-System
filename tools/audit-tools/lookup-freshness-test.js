@@ -436,15 +436,18 @@ scenario('ការទាញបង្ខំបញ្ជូន fresh=1 ដល់�
     ok('⛔ ការទាញធម្មតា **មិន**បញ្ជូន fresh=1', ctx2.__net.urls.length === 1 && ctx2.__net.urls[0].indexOf('fresh=') === -1, ctx2.__net.urls);
 });
 
-scenario('ប៊ូតុង 🔄 ក្នុងតារាងអតិថិជនស្នើទិន្នន័យស្រស់', () => {
-    // ⛔ React ៖ `data-args` ក្នុង markup វាស់ (build-audit) ដេរីវេពី `onAct(..., { args })` ពិតរបស់ JSX ➜ quote ទាំង ២ ទម្រង់
-    const m = HTML.match(/data-act="fetchCustomerDataTableRows"[^>]*data-args=(?:'(\[[^']*\])'|"(\[[^"]*\])")/);
-    const rawArgs = m ? (m[1] || m[2] || '').replace(/&quot;/g, '"') : null;
-    ok('រកឃើញប៊ូតុង 🔄', !!m, rawArgs);
-    let args = null;
-    try { args = rawArgs ? JSON.parse(rawArgs) : null; } catch (e) { args = null; }
-    ok('ប៊ូតុង 🔄 បញ្ជូន [true, true] (បង្ខំ + ស្រស់)',
-        Array.isArray(args) && args[0] === true && args[1] === true, args);
+scenario('ប៊ូតុង 🔄 ក្នុងតារាងអតិថិជនស្នើទិន្នន័យស្រស់', async () => {
+    // ប៊ូតុងពិតក្នុង markup ➜ រត់ action ដែលវាហៅ លើតារាងដែលទើបទាញ (cache នៅស្រស់) ➜ ត្រូវមានសំណើថ្មីដែលមាន fresh=1
+    const modalAt = HTML.indexOf('id="customerDataTableModal"');
+    const m = HTML.slice(modalAt, HTML.indexOf('id="customerDataTableBody"', modalAt)).match(/<button[^>]*data-act="([A-Za-z_$][\w$]*)"[^>]*>\s*🔄\s*<\/button>/);
+    ok('រកឃើញប៊ូតុង 🔄 ក្នុងតារាងអតិថិជន', !!m && m[1] === 'reloadCustomerDataTable', m && m[1]);
+    const ctx = build({ serverRows: [{ barcode: 'BC-R', dod: 1, cod: 2, phone: '012' }] });
+    ['askPinForCustomerTable', 'reloadCustomerDataTable'].forEach((n) => vm.runInContext(sliceFn(n), ctx));
+    await vm.runInContext('fetchCustomerDataTableRows(false)', ctx);
+    await vm.runInContext('fetchCustomerDataTableRows(false)', ctx);
+    ok('លក្ខខណ្ឌចាំបាច់ ៖ តារាងស្រស់ ➜ ការទាញធម្មតាប្រើ cache', ctx.__net.urls.length === 1, ctx.__net.urls);
+    await vm.runInContext((m ? m[1] : 'reloadCustomerDataTable') + '()', ctx);
+    ok('ប៊ូតុង 🔄 ទាញពី server ជានិច្ច ហើយសុំ fresh=1 (បង្ខំ + ស្រស់)', ctx.__net.urls.length === 2 && ctx.__net.urls[1].indexOf('fresh=1') !== -1, ctx.__net.urls);
 });
 
 // === ឃ. ការទាញឡើងវិញពេលខកខាន — អះអាង ២ ខាង ===

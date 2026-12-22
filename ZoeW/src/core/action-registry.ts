@@ -10,7 +10,7 @@ import { runBiometricUnlock } from '../features/biometric';
 import { connectLabelPrinter, disconnectLabelPrinter, printLatestPhoneLabel, toggleLabelAutoPrint, toggleLabelFastSend } from '../features/label-printer';
 import { applySetupLinkFromInput, cancelPinEntryFlow, cancelPinSetupFlow, connectPendingSetupLink, saveFirebaseConfig, selectConfigBackend, toggleConfigManual } from '../features/config';
 import { closeConfigQrScanner, decodeConfigQrImage, openConfigQrScanner } from '../features/config-qr';
-import { fetchCustomerDataTableRows, filterCustomerDataTable } from '../features/customer-table';
+import { filterCustomerDataTable, reloadCustomerDataTable } from '../features/customer-table';
 import { pullSheetListToScanQueue } from '../features/sheet-list-pull';
 import { closeCameraManually, submitManualBarcode } from '../features/daily-stats';
 import { handleCallAction, openCallMarkModal, saveEditedPhone, setCallMark, toggleCloseStatus } from '../features/entry-ops';
@@ -116,7 +116,6 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     exportDataAsPDF,
     exportMonthlyReportAsExcel,
     exportMonthlyReportAsPDF,
-    fetchCustomerDataTableRows,
     filterCustomerDataTable,
     filterDataByCustomDate,
     filterDataByDate,
@@ -140,6 +139,7 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     openBatchScanModal,
     openCallMarkModal,
     pullSheetListToScanQueue,
+    reloadCustomerDataTable,
     openCollectedStatsModal,
     renameShopDevice,
     openConfigQrScanner,

@@ -278,8 +278,12 @@ console.log('\n=== ⛔ សកម្មភាពដែលរត់ក្រោយ
     const reachable = new Set(regNames.concat(allowNames));
     ok('ជាន់អប្បបរមា ៖ ឈ្មោះសកម្មភាពដែលប៊ូតុងហៅបាន (ACTION_REGISTRY ∪ ACTION_ALLOWLIST) ≥ ១០០', reachable.size >= 100, reachable.size);
     const targets = new Set(['openConfigModal']);
+    // គោលដៅដែលរុំដោយ `resumeInSameSession(f)` ឬ `resumeInSameSession(() => f(…))` ➜ វាស់ `f` ពិត មិនមែនសំបក
+    const unwrapTarget = (raw) => (/^resumeInSameSession\(\s*(?:\(\)\s*=>\s*)?([A-Za-z_$][\w$]*)/.exec(raw) || [, raw])[1];
+    const wrapped = callSites.map((c) => String(c.args[0] || '').trim()).filter((raw) => raw.startsWith('resumeInSameSession('));
+    ok('ជាន់អប្បបរមា ៖ គោលដៅរុំ `resumeInSameSession` ≥ ៣ ហើយស្រាយឈ្មោះបានគ្រប់', wrapped.length >= 3 && wrapped.every((raw) => /^[A-Za-z_$][\w$]*$/.test(unwrapTarget(raw))), wrapped);
     callSites.forEach((c) => {
-        const t = String(c.args[0] || '').trim();
+        const t = unwrapTarget(String(c.args[0] || '').trim());
         if (/^[A-Za-z_$][\w$]*$/.test(t) && t !== 'null' && t !== 'undefined' && t !== 'targetAction') targets.add(t);
     });
     ok('ជាន់អប្បបរមា ៖ គោលដៅក្រោយ PIN ដែលមានឈ្មោះ ≥ ១០', targets.size >= 10, Array.from(targets));
@@ -289,7 +293,8 @@ console.log('\n=== ⛔ សកម្មភាពដែលរត់ក្រោយ
         if (!reachable.has(t)) return;
         let body = '';
         try { body = sliceFn(appJs, t); } catch (e) { body = ''; }
-        if (new RegExp('requestPinBeforeConfig\\(\\s*' + t.replace(/\$/g, '\\$') + '\\s*,').test(body)) selfGated.push(t);
+        for (const m of body.matchAll(/\b(askPin[\w$]*)\(/g)) { try { body += sliceFn(appJs, m[1]); } catch (e) { body += ''; } }
+        if (callArgs(body, 'requestPinBeforeConfig').some((c) => unwrapTarget(String(c.args[0] || '').trim()) === t)) selfGated.push(t);
         else exposed.push(t);
     });
     ok('⛔ គ្មានគោលដៅក្រោយ PIN ណាដែលប៊ូតុងហៅដោយផ្ទាល់បាន ដោយមិនពិនិត្យ PIN ខ្លួនឯង', exposed.length === 0, { exposed, selfGated });

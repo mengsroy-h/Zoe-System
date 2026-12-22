@@ -23,7 +23,7 @@ const FAIL_LINE = /^\s*(?:FAIL\b|\[FAIL\]|\*\*\* FAIL|❌|✗)/;
 // សេចក្តីសង្ខេបចុងក្រោយ («❌ ធ្លាក់ 3/71» · «FAIL 2 / ok 40») មិនមានព័ត៌មានកន្លែង ➜ មិនពន្យល់ម្តងទៀត
 const SUMMARY_LINE = /^\s*(?:❌\s*(?:ធ្លាក់)?|FAIL)\s*\d|^\s*❌\s*ធ្លាក់\s*(?:$|\()/;
 const EXACT_PLACE = /(?:^|[^\w./-])(?:ZoeW|ZoeKeyGen|supabase|tools|docs)\/[\w./@-]+\.\w+:\d+/;
-const CONTINUES = /^\s+(?!(?:ok|FAIL|SKIP|PASS)\b|❌|✅|✗|\*\*\*|===|---)\S/;
+const CONTINUES = /^(?!\s*\n\S)\s+(?!(?:ok|FAIL|SKIP|PASS)\b|❌|✅|✗|\*\*\*|===|---)\S/;
 const VIEW_REF = /\bZoeW\/(app\.js|sw\.js|components\.js|style\.css|index\.html):(\d+)(?::\d+)?/g;
 const BUNDLE_REF = /(?:https?:\/\/[^\s/()]+\/)?(assets\/[\w.-]+\.js):(\d+):(\d+)/g;
 // ឈ្មោះទិដ្ឋភាពគ្មាន App (`style.css:1653`) ៖ App មកពីសារ FAIL ខាងលើ ឬពី checker
@@ -463,6 +463,38 @@ function measuredFiles(loc, info, text) {
     return [...new Set([...(opened.size <= 3 ? opened : []), ...[...count].sort((a, b) => b[1] - a[1]).map(([name]) => name)])].slice(0, 3);
 }
 
+/** rules RTDB ពិតដែល checker ផ្ទុកទៅ emulator (`emu/real.rules.json` ជាច្បាប់ចម្លងរបស់ Business rules) */
+const RULES = 'firebase-database.rules.json';
+function rulesFiles(loc, info) {
+    if (!info || META.test(path.basename(info.file))) return [];
+    const files = info.paths.filter((text) => /(?:^|\/)(?:real\.rules|firebase-database\.rules(?:\.min)?)\.json$/.test(text)).map((text) => (/(?:^|\/)ZoeKeyGen\//.test(text) ? 'ZoeKeyGen/' : '') + RULES);
+    return [...new Set(files)].filter((file) => fs.existsSync(path.join(loc.project, file)));
+}
+/** server បដិសេធការសរសេរ ➜ បន្ទាត់ node ដែលសារប្រាប់ក្នុង rules ពិត (មិនប្រាប់ node ➜ ឯកសារ rules) */
+const ruleNodes = new Map();
+function deniedBy(loc, info, text) {
+    const files = rulesFiles(loc, info);
+    if (!files.length || !/\b401\b|permission.?denied|បដិសេធ/i.test(text)) return [];
+    const places = [];
+    for (const file of files) {
+        const full = path.join(loc.project, file);
+        if (!ruleNodes.has(full)) ruleNodes.set(full, fs.readFileSync(full, 'utf8').split('\n').flatMap((row, i) => { const m = /^ {4}"(\w+)": \{/.exec(row); return m ? [[m[1], i + 1]] : []; }));
+        for (const [node, line] of ruleNodes.get(full)) if (new RegExp('\\b' + node + '\\b').test(text)) places.push(file + ':' + line);
+    }
+    if (places.length) return places.slice(0, 2);
+    return /\b401\b|permission.?denied|\brules?\b/i.test(text) ? files : [];
+}
+/** កូដ App ដែលប្រាកដនៅមុន rules · កូដដែលគ្រាន់តែវាស់នៅក្រោយ rules ដែលបដិសេធពិត */
+function withRules(code, rules) {
+    const [, label, list] = /^(📍 [^៖]*៖ )(.*)$/.exec(code || '📍 កូដដែល checker វាស់ ៖ ') || [];
+    const certain = /^📍 កូដ\s+៖/.test(label || '');
+    if (!rules.length || !(certain || /វាស់/.test(label || ''))) return code;
+    const places = list.split(' · ').filter(Boolean);
+    if (places.some((place) => place.includes(RULES + ':'))) return code;
+    const app = places.filter((place) => !place.endsWith(RULES));
+    return label + (certain ? app.slice(0, 3 - rules.length).concat(rules) : rules.concat(app).slice(0, 3)).join(' · ');
+}
+
 /** frame របស់កូដ App ក្នុង stack ➜ `ឈ្មោះ function ➜ [{ file, line }]` ក្នុងប្រភពពិត */
 const APP_FRAME = /\bat (?:async )?(?:new )?(?:[\w$]+\.)*([\w$]+)(?: \[as [^\]]+\])? \((evalmachine\.<anonymous>|[^()\s]*\bapp\.js):(\d+)(?::(\d+))?\)/g;
 function appFrames(loc, stack) {
@@ -514,12 +546,17 @@ function explain(text, stack, root) {
         const named = spoken ? [] : namedFiles(loc, text);
         sure = spoken || named.length > 0;
         const meta = info && META.test(path.basename(info.file));
-        const measured = named.length || meta ? [] : places.length ? places : measuredFiles(loc, info, text);
+        const measured = named.length || meta ? [] : places.length ? places.slice() : measuredFiles(loc, info, text);
+        // checker របស់ rules ➜ rules មុន · checker ផ្សេងលើ emulator ➜ rules ក្រោយកូដ App
+        const tool = certain || named.length || !info ? '' : posix(path.relative(toolsReal, info.file));
+        if (/rules/.test(tool)) measured.unshift(...rulesFiles(loc, info));
+        else if (/^emu\//.test(tool)) measured.push(...rulesFiles(loc, info));
         if (named.length) code = '📍 ឯកសារ ៖ ' + named.join(' · ');
         else if (certain) code = '📍 កូដ   ៖ ' + places.join(' · ');
-        else if (measured.length) code = '📍 កូដដែល checker វាស់ ៖ ' + measured.join(' · ');
+        else if (measured.length) code = '📍 កូដដែល checker វាស់ ៖ ' + measured.slice(0, 3).join(' · ');
+        code = withRules(code, deniedBy(loc, info, text));
     }
-    return { code, sure, test: info && site ? '📍 តេស្ត ៖ tools/audit-tools/' + posix(path.relative(toolsReal, info.file)) + ':' + site.line : null };
+    return { code, sure, info, test: info && site ? '📍 តេស្ត ៖ tools/audit-tools/' + posix(path.relative(toolsReal, info.file)) + ':' + site.line : null };
 }
 
 // ── កូដ App ដែលរត់ក្នុង `vm` ៖ `evalmachine.<anonymous>:12:5` ➜ បន្ទាត់ពិត ─────────────────────────────
@@ -719,6 +756,7 @@ function install() {
                             const named = inPage || pending.sure ? [] : namedFiles(locator(), text);
                             if (inPage) pending.code = inPage;
                             else if (named.length) { pending.code = '📍 ឯកសារ ៖ ' + named.join(' · '); pending.sure = true; }
+                            else if (!inPage) pending.code = withRules(pending.code, deniedBy(locator(), pending.info, text));
                         }
                     }
                     const failed = text.split('\n').find((row) => FAIL_LINE.test(row) && !SUMMARY_LINE.test(row));

@@ -102,6 +102,7 @@ fs.mkdirSync(FAKE_TOOLS, { recursive: true });
 fs.symlinkSync(VIEWS, path.join(FAKE, 'ZoeW'));
 fs.symlinkSync(path.join(REPO, 'ZoeW/src'), path.join(TMP, 'ZoeW/src'));
 fs.symlinkSync(path.join(REPO, 'docs'), path.join(TMP, 'docs'));
+for (const name of ['firebase-database.rules.json', 'ZoeKeyGen']) fs.symlinkSync(path.join(REPO, name), path.join(TMP, name));
 fs.mkdirSync(path.join(TMP, 'tools'), { recursive: true });
 fs.symlinkSync(FAKE_TOOLS, path.join(TMP, 'tools/audit-tools'));
 fs.symlinkSync(path.join(REPO, 'ZoeKeyGen'), path.join(FAKE, 'ZoeKeyGen'));
@@ -254,6 +255,21 @@ for (const name of SAMPLES.slice(0, 4)) {
     const below = runFixture('fx-spoken-test.js', open('ZoeW') + "const say = (label, run) => { console.log('  FAIL  ' + label); console.log('         ' + process.env.FX_DETAIL); };\nsay('ការចាត់ថ្នាក់កំហុស', () => historyPatchErrorIsDisconnect());\nprocess.exitCode = 1;\n", { FX_DETAIL: 'missing module src/domain/scan-protocol.ts' }).out;
     check(below.includes('📍 ឯកសារ ៖ ZoeW/src/domain/scan-protocol.ts\n') && !/📍 កូដ/.test(below), 'បន្ទាត់លម្អិតប្រាប់ឈ្មោះឯកសារ ➜ ឯកសារនោះឈ្នះការទាយពីតួការអះអាងដែរ', below.trim().slice(0, 300));
     check(spoken.includes('📍 ឯកសារ ៖ ZoeW/src/domain/scan-protocol.ts\n') && !/📍 កូដ/.test(spoken), 'សារប្រាប់ឈ្មោះឯកសារ ➜ ឯកសារនោះឈ្នះការទាយពីតួការអះអាង', spoken.trim().slice(0, 300));
+    // server បដិសេធការសរសេរ ➜ បន្ទាត់ node ក្នុង rules ពិត · checker ដែលមិនបើក rules មិនចោទ rules
+    const RULES = 'firebase-database.rules.json', KEY_RULES = 'ZoeKeyGen/' + RULES;
+    const nodeLine = (file, node) => file + ':' + (read(path.join(REPO, file)).split('\n').findIndex((line) => line.startsWith('    "' + node + '": {')) + 1);
+    const denied = (rules, message, detail) => (/📍 (?!តេស្ត)[^\n]*/.exec(runFixture('fx-rules-test.js', open('ZoeW') + (rules ? "const RULES = require('path').join(process.cwd(), '" + rules + "');\n" : '')
+        + "const used = ['removeSingleBarcode', 'claimAndCleanupItem'];\nconst bad = (label, detail) => { console.log('  FAIL  ' + label); if (detail) console.log('        ' + detail); };\nbad(process.env.FX_A, process.env.FX_B);\nprocess.exitCode = 1;\n", { FX_A: message, FX_B: detail || '' }).out) || ['គ្មាន'])[0];
+    const revenue = nodeLine(RULES, 'zoew_daily_revenue_cod_dod'), seats = nodeLine(KEY_RULES, 'license_seats');
+    const [byDetail, byMessage, byCode, unnamed, plainRules, noRules, allowed, keyRules, crowded] = [denied(RULES, 'ដក ➜ rules ទទួល', 'បដិសេធនៅ zoew_daily_revenue_cod_dod/2026-08-26'),
+        denied(RULES, 'សរសេរ zoew_daily_revenue_cod_dod/2026-08-26 ➜ status=401'), denied(RULES, 'removeSingleBarcode() ➜ rules ទទួល', 'បដិសេធនៅ zoew_daily_revenue_cod_dod/2026-08-26'),
+        denied(RULES, 'ការសរសេរធម្មតា — status=401 {'), denied(RULES, 'ចំនួនខុស'), denied('', 'សរសេរ zoew_daily_revenue_cod_dod/x ➜ status=401'), denied(RULES, 'តម្លៃនៅ zoew_daily_revenue_cod_dod ខុស'), denied(KEY_RULES, 'សរសេរ license_seats/k ➜ PERMISSION_DENIED'),
+        denied(RULES, 'removeSingleBarcode() · claimAndCleanupItem() · toggleCloseStatus() ➜ rules ទទួល', 'បដិសេធនៅ zoew_daily_revenue_cod_dod/2026-08-26')];
+    check(!/:0$/.test(revenue + seats) && byDetail.includes(' ៖ ' + revenue) && byMessage.includes(' ៖ ' + revenue) && byCode.startsWith('📍 កូដ   ៖ ' + declared('removeSingleBarcode')[0]) && byCode.endsWith(' · ' + revenue)
+        && unnamed.startsWith('📍 កូដដែល checker វាស់ ៖ ' + RULES) && plainRules.startsWith('📍 កូដដែល checker វាស់ ៖ ' + RULES + ' · ') && !noRules.includes('rules.json') && !allowed.includes(revenue) && keyRules.includes(' ៖ ' + seats) && crowded.split(' · ').length === 3 && crowded.endsWith(' · ' + revenue),
+        'server បដិសេធការសរសេរ ➜ បន្ទាត់ node ក្នុង firebase-database.rules.json ពិត', JSON.stringify([byDetail, byMessage, byCode, unnamed, plainRules, noRules, allowed, keyRules, crowded], null, 1));
+    const headed = runFixture('fx-headed-test.js', open('ZoeW') + "console.log('  FAIL  toggleCloseStatus() ខុស');\nconsole.log('        លម្អិត');\nconsole.log('\\n── ២. ផ្នែកថ្មី ──');\nprocess.exitCode = 1;\n").out;
+    check(headed.indexOf('📍 កូដ') > headed.indexOf('លម្អិត') && headed.indexOf('📍 កូដ') < headed.indexOf('── ២'), 'ចំណងជើងផ្នែកថ្មី ➜ 📍 នៅក្រោមសារ FAIL របស់វា មិនមែនក្រោមចំណងជើង', headed.trim());
     // ឈ្មោះដូចគ្នាក្នុងឯកសារ ZoeW ច្រើន ➜ frame ដែលបោះ · ឈ្មោះតែមួយគត់ក្នុងសារ · ឯកសារដែល checker បើក សម្រេច មិនមែនឯកសារដំបូងតាមអក្ខរក្រម
     const [queueRow, listRow] = ['scan-queue.ts', 'zto-list-sync.ts'].map((name) => 'ZoeW/src/features/' + name)
         .map((file) => file + ':' + (sourceLines(file).findIndex((line) => /^\s*const runRow = async \(/.test(line)) + 1) + ' runRow()');
@@ -455,6 +471,15 @@ if (engine && fs.existsSync(reporter)) {
         'បញ្ជីចុង ៖ បន្ទាត់លម្អិតដំបូងភ្ជាប់នឹងសារ ហើយឯកសារដែលវាប្រាប់ត្រូវរាយ', JSON.stringify([byName, byValue, byDoc, noDetail, framed]));
     const mixed = require(reporter).failuresOf(REPO, 'Error: permission_denied\n  ok    ក\nError: គាំង\n' + frameOf('react-view.js', 20) + '  FAIL  លុយខុស ZoeW/src/domain/ledger.ts:5\n');
     check(mixed.map((entry) => entry.message.split(' ')[0]).join() === 'លុយខុស,Error:' && mixed[1].test.length === 1, 'បញ្ជីចុង ៖ សារ FAIL នៅមុន error · error ដែល App គ្រាន់តែកត់ត្រា (គ្មានកន្លែង) មិនត្រូវរាយ', JSON.stringify(mixed));
+    const three = ['ZoeW/src/sw/sw.ts', 'ZoeW/src/core/clock.ts', 'ZoeW/src/domain/ledger.ts'];
+    fs.writeFileSync(path.join(TMP, '1.out'), '  FAIL  ក្រៅបណ្តាញ\n         📍 កូដដែល checker វាស់ ៖ ' + three.join(' · ') + '\n');
+    const item = require(reporter).report(REPO, TMP, ['1', 'checker-location-test', 'x', 'FAIL']);
+    const listed = [require(reporter).terminal([item]), require(reporter).annotations([item]), [require(reporter).markdown([item], {})]].map((rows) => rows.join('\n'));
+    check(listed.every((text) => three.every((file) => text.includes(file))), 'បញ្ជីចុង · annotation · job summary ៖ ឯកសារទាំង ៣ ដែល checker វាស់ត្រូវរាយ', listed);
+    // `FAIL: …` · `FAIL — …` គ្មានសញ្ញាដើមសារ · សេចក្តីប្រាប់របស់អ្នករុំ emulator មិនមែនកំហុសទី ២
+    const wrapped = require(reporter).failuresOf(REPO, 'FAIL: Error: initdb\n  FAIL — អានមិនបាន\n  FAIL  -4 ខុស\nFAIL owned RTDB command; original/cleanup evidence retained\n').map((entry) => entry.message);
+    const alone = require(reporter).failuresOf(REPO, 'FAIL owned RTDB command; original/cleanup evidence retained\n').map((entry) => entry.message);
+    check(wrapped.join('|') === 'Error: initdb|អានមិនបាន|-4 ខុស' && alone.length === 1, 'បញ្ជីចុង ៖ សារគ្មានសញ្ញាដើម ហើយអ្នករុំ emulator មិនបង្កើតកំហុសក្លែង', JSON.stringify([wrapped, alone]));
     // ប្រភេទឯកសារដែលកែដោយដៃ ក្រៅ js/ts ៖ `ឯកសារ:បន្ទាត់` ក្នុងសារ ត្រូវចូលរបាយការណ៍ (annotation · តារាង)
     const kinds = ['ZoeW/netlify.toml', 'ZoeW/android/gradle.properties', 'ZoeW/android/app/proguard-rules.pro', 'tools/zto-import/Code.gs', 'tools/firebase-provision/deploy-rules.cmd'];
     const lost = kinds.filter((file) => {

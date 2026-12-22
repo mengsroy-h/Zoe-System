@@ -14,6 +14,8 @@ const path = require('path');
 const PRIVATE_OUTPUT = new Set(['emu/import-paired-ci-runner']);
 const FAIL_LINE = /^\s*(?:FAIL\b|\[FAIL\]|\*\*\* FAIL|❌|✗|×)\s*/;
 const { SUMMARY_LINE } = require('./source-locator.js');
+// អ្នករុំ emulator ប្រាប់ម្តងទៀតថា checker ធ្លាក់ ➜ រាយតែពេលគ្មានសារផ្សេង
+const WRAPPER = /^\s*FAIL owned RTDB command;/;
 const OTHER_LINE = /^\s*(?:ok\b|PASS\b|SKIP\b|✅|✓|===|---|📍)/;
 const NOTE_LINE = /^\s*📍 (កូដ|តេស្ត|ឯកសារ|កន្លែងបោះកំហុស|កូដដែល checker វាស់)\s*៖\s*(.+)$/;
 const THROWN_LINE = /^\s*(?:(?:\S+ )?\[?(?:Uncaught )?[A-Z]\w*(?:Error|Exception)\b(?!\.)|(?:Uncaught )?Error: )/;
@@ -74,7 +76,7 @@ function failuresOf(root, output) {
             }
             continue;
         }
-        if (FAIL_LINE.test(line) && !SUMMARY_LINE.test(line)) open(line.replace(FAIL_LINE, ''));
+        if (FAIL_LINE.test(line) && !SUMMARY_LINE.test(line)) open(line.replace(FAIL_LINE, '').replace(/^(?:[:៖]|[—–-](?=\s))\s*/, ''), WRAPPER.test(line));
         else if (THROWN_LINE.test(line)) {
             if (!entry) open(line, true);
             else if (!entry.message) entry.message = cut(line.trim(), 300);
@@ -145,7 +147,7 @@ function terminal(items) {
         for (const f of item.failures.slice(0, MAX_ENTRIES)) {
             out.push('          • ' + (f.message || item.label));
             if (f.code.length) out.push('              កូដ   ៖ ' + f.code.slice(0, 3).map(placeText).join(' · '));
-            else if (f.measured.length) out.push('              កូដដែល checker វាស់ ៖ ' + f.measured.slice(0, 2).map(placeText).join(' · '));
+            else if (f.measured.length) out.push('              កូដដែល checker វាស់ ៖ ' + f.measured.slice(0, 3).map(placeText).join(' · '));
             if (f.test.length) out.push('              តេស្ត ៖ ' + f.test.slice(0, 2).map(placeText).join(' · '));
         }
         if (item.failures.length > MAX_ENTRIES) out.push('          … ទៀត ' + (item.failures.length - MAX_ENTRIES) + ' (មើល output ពេញខាងលើ)');
@@ -161,6 +163,7 @@ function annotations(items) {
         const first = item.failures.find((f) => f.code.length) || item.failures.find((f) => f.test.length) || item.failures[0];
         const place = first && (first.code[0] || first.test[0]) || (item.script ? { file: item.script, line: 1 } : null);
         const body = item.failures.slice(0, 3).map((f) => [f.message, ...f.code.slice(0, 2).map((p) => 'កូដ ៖ ' + placeText(p)),
+            ...(f.code.length ? [] : f.measured.slice(0, 3)).map((p) => 'កូដដែល checker វាស់ ៖ ' + placeText(p)),
             ...f.test.slice(0, 1).map((p) => 'តេស្ត ៖ ' + placeText(p))].filter(Boolean).join('\n')).join('\n') || item.verdict || item.label;
         return '::error ' + (place ? 'file=' + escapeProperty(place.file) + ',line=' + place.line + ',' : '')
             + 'title=' + escapeProperty(item.label) + '::' + escapeData(body);
@@ -180,7 +183,7 @@ function markdown(items, env) {
         const rows = item.failures.length ? item.failures.slice(0, MAX_ENTRIES) : [{ message: item.verdict, code: [], test: [], measured: [] }];
         rows.forEach((f, i) => {
             const test = f.test.length ? f.test.slice(0, 2).map(link).join('<br>') : item.script ? '`' + item.script + '`' : '';
-            out.push('| ' + (i ? '' : '**' + cell(item.label) + '**') + ' | ' + cell(f.message || item.verdict, 420) + ' | ' + (f.code.length ? f.code.slice(0, 3).map(link).join('<br>') : f.measured.slice(0, 2).map((p) => link(p) + ' (កូដដែល checker វាស់)').join('<br>')) + ' | ' + test + ' |');
+            out.push('| ' + (i ? '' : '**' + cell(item.label) + '**') + ' | ' + cell(f.message || item.verdict, 420) + ' | ' + (f.code.length ? f.code.slice(0, 3).map(link).join('<br>') : f.measured.slice(0, 3).map((p) => link(p) + ' (កូដដែល checker វាស់)').join('<br>')) + ' | ' + test + ' |');
         });
     }
     return out.join('\n') + '\n\n';

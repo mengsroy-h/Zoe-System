@@ -7,6 +7,7 @@ const CHROME = process.env.FIELDSHAPE_CHROME || '/opt/pw-browsers/chromium-1194/
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { shopDayKey } = require('./browser-clock-fixture.cjs');
 if (!fs.existsSync(CHROME)) { console.log('SKIP — រកមិនឃើញ Chromium'); process.exit(0); }
 
 const ROOT = process.env.FIELDSHAPE_APP_DIR || path.join(__dirname, '../..');
@@ -98,7 +99,7 @@ const FAKE_SDK = function (seed) {
     window.dispatchEvent(new Event('firebasesdkready'));
 };
 
-const D = (() => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); })();
+const D = shopDayKey();
 
 // រូបរាងវាលដែល RTDB / ទិន្នន័យចាស់ អាចត្រឡប់មកបាន — មិនមែន barcodes
 const HOSTILE_ITEMS = {

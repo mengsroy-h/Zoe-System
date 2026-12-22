@@ -44,6 +44,7 @@
 'use strict';
 
 const path = require('path');
+const { shopDayKey } = require('./browser-clock-fixture.cjs');
 const vm = require('vm');
 const { reactRuntime, moduleRuntime, memoryStorage } = require('./react-view.js');
 
@@ -100,7 +101,7 @@ if (missing.indexOf('saveEditedBarcodePrice') !== -1) {
     process.exit(1);
 }
 
-const DATE_KEY = new Date().toISOString().slice(0, 10);
+const DATE_KEY = shopDayKey();
 const HISTORY_ROOT = 'zoew_scan_history_cod_dod';
 
 function makeCtx(mode) {

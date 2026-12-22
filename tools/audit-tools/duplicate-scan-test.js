@@ -18,6 +18,7 @@ let chromium;
 try { chromium = require('playwright-core').chromium; } catch (e) { console.log('SKIP — ត្រូវការ playwright-core'); process.exit(0); }
 const CHROME = process.env.DUP_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const fs = require('fs'), http = require('http'), path = require('path');
+const { shopDayKey } = require('./browser-clock-fixture.cjs');
 if (!fs.existsSync(CHROME)) { console.log('SKIP — រកមិនឃើញ Chromium'); process.exit(0); }
 const ROOT = process.env.DUP_APP_DIR || path.join(__dirname, '../..');
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm' };
@@ -121,8 +122,7 @@ const BOOT = function (seed) {
 };
 
 function seedEmpty() {
-    const t = new Date();
-    const d = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+    const d = shopDayKey();
     return {
         zoew_scan_history_cod_dod: {}, zoew_recently_deleted_cod_dod: {},
         zoew_daily_revenue_cod_dod: {}, zoew_monthly_revenue_cod_dod: {}, zoew_daily_pickup_cod_dod: {},

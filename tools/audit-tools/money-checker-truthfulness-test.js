@@ -303,6 +303,95 @@ for (const file of [path.join('emu', 'money-multidevice-emu-test.js'), 'supabase
         }
     });
 }
+// ⛔ ថ្ងៃរបស់ទិន្នន័យតេស្ត = ថ្ងៃរបស់ហាង (ម៉ោងខ្មែរ) មិនមែនថ្ងៃរបស់ម៉ាស៊ីនដែលរត់ (A796)។ ម៉ោង ១៧:០០–២៤:០០ UTC ម៉ាស៊ីន CI នៅថ្ងៃម្សិលមិញ ➜
+//    កញ្ចប់ដែល App ស្កេនថ្មីធ្លាក់ថ្ងៃផ្សេងពីថ្ងៃដែលអថេរលុយវាស់ (មិនត្រូវបានវាស់ ហើយបៃតង) និងលំដាប់ fuzz ប្រែតាមម៉ោងរត់។
+async function shopDayGuards() {
+    const TOOLS = path.join(ROOT, 'tools/audit-tools');
+    const read = (rel) => fs.readFileSync(path.join(TOOLS, rel), 'utf8');
+    const HOST_DAY = /\.getFullYear\(\)\s*\+\s*'-'\s*\+|new Date\(\)\.toISOString\(\)\.(?:slice|substring)\(0,\s*10\)/;
+    const files = [];
+    (function walk(dir, rel) {
+        fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
+            if (entry.name === 'node_modules') return;
+            const next = rel ? rel + '/' + entry.name : entry.name;
+            if (entry.isDirectory()) walk(path.join(dir, entry.name), next);
+            else if (/\.(?:js|cjs|mjs|ts|tsx)$/.test(entry.name)) files.push(next);
+        });
+    })(TOOLS, '');
+    const hostDay = files.filter((rel) => HOST_DAY.test(read(rel)));
+    check('⛔ គ្មាន checker ណាគណនា «ថ្ងៃនេះ» តាមប្រតិទិនរបស់ម៉ាស៊ីន (' + files.length + ' ឯកសារ)', files.length >= 150 && !hostDay.length,
+        hostDay.map((rel) => 'tools/audit-tools/' + rel).join(' · '));
+
+    const NIGHT = Date.parse('2026-12-22T19:05:00Z');
+    class NightDate extends Date { constructor(...args) { if (args.length) super(...args); else super(NIGHT); } static now() { return NIGHT; } }
+    const hostZone = process.env.TZ;
+    process.env.TZ = 'UTC';
+    try {
+        const fixture = { module: { exports: {} }, Date: NightDate };
+        vm.runInNewContext(read('browser-clock-fixture.cjs'), fixture);
+        const SEEDS = [['revenue-fuzz-test.js', 'seedData'], ['duplicate-money-test.js', 'seedEmpty'], ['duplicate-scan-test.js', 'seedEmpty'],
+            ['ledger-clamp-symmetry-test.js', 'TODAY_KEY'], ['inline-handler-xss-test.js', 'D'], ['network-pressure-test.js', 'D'],
+            ['csp-enforced-test.js', 'D'], ['field-shape-test.js', 'D'], ['price-edit-abort-test.js', 'DATE_KEY']];
+        SEEDS.forEach(([rel, name]) => scenario(rel + ' ថ្ងៃ seed', () => {
+            const source = read(rel);
+            const all = nodes(source);
+            const made = all.find((n) => n.type === 'FunctionDeclaration' && n.id.name === name)
+                || all.find((n) => n.type === 'VariableDeclarator' && n.id.name === name);
+            const text = made.type === 'FunctionDeclaration' ? '(' + source.slice(made.start, made.end) + ')()' : source.slice(made.init.start, made.init.end);
+            const value = vm.runInNewContext(text, { Date: NightDate, Math, Object, String, shopDayKey: fixture.module.exports.shopDayKey });
+            const day = typeof value === 'string' ? value : value._dateKey;
+            check(rel + ' ' + name + ' ៖ ម៉ោង ១៩:០៥ UTC ➜ ថ្ងៃខ្មែរ 2026-12-23', day === '2026-12-23', 'បាន ' + day);
+        }));
+    } finally {
+        if (hostZone === undefined) delete process.env.TZ; else process.env.TZ = hostZone;
+    }
+
+    const fuzz = read('revenue-fuzz-test.js');
+    const fuzzNodes = nodes(fuzz);
+    scenario('revenue-fuzz អថេរលុយគ្រប់ថ្ងៃ', () => {
+        const measure = (store, call) => {
+            const window = { __fakeStore: store, __ruleRejects: 0 };
+            ['__invariant', '__invariantEveryDay'].forEach((name) => {
+                const set = fuzzNodes.find((n) => n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && n.left.property.name === name);
+                if (set) vm.runInNewContext(fuzz.slice(set.start, set.end), { window });
+            });
+            return window[call]('2026-12-22');
+        };
+        const row = (id, day, cod) => ({ id, phone: '0960000421', scanDate: day, cod, dod: 0, count: 1, barcode: id, isClosed: false,
+            barcodes: [{ code: id, cod, dod: 0, isClosed: false }] });
+        const store = (nextDayCod) => ({ zoew_scan_history_cod_dod: { a: row('a', '2026-12-22', 4), b: row('b', '2026-12-23', 5) },
+            zoew_daily_revenue_cod_dod: { '2026-12-22': { codDollar: 4, dodDollar: 0, totalCount: 1 }, '2026-12-23': { codDollar: nextDayCod, dodDollar: 0, totalCount: 1 } } });
+        check('⛔ revenue-fuzz ៖ ledger ខុសនៅថ្ងៃផ្សេងពីថ្ងៃ seed ➜ អថេរឃើញ', measure(store(9), '__invariantEveryDay').strayDays.length === 1);
+        check('revenue-fuzz ៖ ledger ត្រូវគ្រប់ថ្ងៃ ➜ គ្មានការចោទ', measure(store(5), '__invariantEveryDay').strayDays.length === 0);
+        const orphan = store(5);
+        delete orphan.zoew_scan_history_cod_dod.b;
+        check('⛔ revenue-fuzz ៖ ledger ថ្ងៃផ្សេងនៅមានប្រាក់ តែគ្មានកញ្ចប់ ➜ អថេរឃើញ', measure(orphan, '__invariantEveryDay').strayDays.length === 1);
+    });
+    check('revenue-fuzz ៖ ការពិនិត្យក្រោយ op នីមួយៗហៅអថេរគ្រប់ថ្ងៃ ហើយឈប់ពេល `strayDays` មាន',
+        /window\.__invariantEveryDay\(k\), seed\._dateKey\)/.test(fuzz) && /if \(inv\.strayDays\.length\) \{ broke = /.test(fuzz));
+
+    // ⛔ op `ztoFinal` ដែល «ឧបករណ៍ផ្សេង» យក Barcode ទៅមុន ➜ គ្មានការសរសេរ ➜ ប្រភេទនោះមិនទាន់បានសាក ត្រូវសាកម្តងទៀត
+    try {
+        const op = fuzzNodes.find((n) => n.type === 'IfStatement' && fuzz.slice(n.test.start, n.test.end) === "wanted === 'ztoFinal'");
+        const next = fuzzNodes.find((n) => n.type === 'FunctionDeclaration' && n.id.name === 'nextZtoFinalSeq');
+        const step = vm.runInNewContext('(' + fuzz.slice(next.start, next.end) + ')');
+        const FIELD = { returned: 'ztoReturnedAt', misplaced: 'ztoMisplacedAt', sent: 'ztoSentOutAt' };
+        const run = (ztoKind, taken) => {
+            const b = { code: 'AA1', isClosed: false }, it = { id: 'it_a', barcodes: [b] }, trash = {};
+            const window = { __fakeStore: { zoew_recently_deleted_cod_dod: trash }, setZtoPickupVerdict: () => {}, noteZtoReturnedEvidence: () => {},
+                claimAndCleanupItem: async () => { trash.t = { barcodes: [{ code: 'AA1' }] }; },
+                syncZtoFinalMarks: async () => { if (taken) return 0; if (FIELD[ztoKind]) trash.t.barcodes[0][FIELD[ztoKind]] = NIGHT; return 1; } };
+            return vm.runInNewContext('(async () => { ' + fuzz.slice(op.start, op.end) + ' })()',
+                { wanted: 'ztoFinal', ztoKind, live: [it], at: (list) => list[0], bcOf: () => b, window, Date: NightDate, Object });
+        };
+        for (const kind of ['returned', 'misplaced', 'sent']) {
+            const landed = await run(kind, false), missed = await run(kind, true);
+            check('revenue-fuzz ztoFinal:' + kind + ' ៖ សរសេរបាន ➜ ប្រភេទបន្ទាប់ · Barcode ត្រូវយកទៅមុន ➜ ប្រភេទដដែល',
+                step(6, landed) === 7 && step(6, missed) === 6, JSON.stringify({ landed, missed }));
+        }
+    } catch (e) { check('revenue-fuzz ការវិលប្រភេទ ztoFinal', false, e.message); }
+}
+
 (async () => {
     // រត់ historical gateway ពិត ជាមួយ helper រួមពិត និងនាឡិកាកំណត់បាន; គ្មាន browser/DB claim។
     const historicalSource = fs.readFileSync(path.join(ROOT, 'tools/audit-tools/emu/money-multidevice-emu-test.js'), 'utf8');
@@ -384,6 +473,7 @@ for (const file of [path.join('emu', 'money-multidevice-emu-test.js'), 'supabase
             }
         } catch (e) { check(file + ' ការចាក់បណ្តាញ', false, e.message); }
     }
+    await shopDayGuards();
     console.log('\n' + (fail ? 'FAIL ' + fail + ' / ok ' + pass : 'PASS ' + pass + '/' + pass));
     process.exitCode = fail ? 1 : 0;
 })().catch((e) => { console.error(e); process.exitCode = 1; });

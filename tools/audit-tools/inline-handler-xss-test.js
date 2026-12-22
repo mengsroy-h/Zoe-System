@@ -26,6 +26,7 @@ try { chromium = require('playwright-core').chromium; } catch (e) {
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { shopDayKey } = require('./browser-clock-fixture.cjs');
 const CHROME = process.env.INLINEXSS_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 if (!fs.existsSync(CHROME)) { console.log('SKIP — រកមិនឃើញ Chromium'); process.exit(0); }
 
@@ -149,7 +150,7 @@ const HANDLER_ATTRS = `(root) => {
     return found;
 }`;
 
-const D = (() => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); })();
+const D = shopDayKey();
 
 function buildSeed() {
     const history = {};

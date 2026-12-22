@@ -12,6 +12,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { shopDayKey } = require('./browser-clock-fixture.cjs');
 const { actionUsages, sliceFunction } = require('./react-view');
 const { dispatcherContract } = require('./static-checker-contracts.cjs');
 
@@ -178,7 +179,7 @@ function serve(dir, csp) {
     });
 }
 
-const D = (() => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); })();
+const D = shopDayKey();
 
 (async () => {
     const csp = readCsp('ZoeW');

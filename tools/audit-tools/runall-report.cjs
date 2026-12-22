@@ -13,7 +13,7 @@ const path = require('path');
 
 const PRIVATE_OUTPUT = new Set(['emu/import-paired-ci-runner']);
 const FAIL_LINE = /^\s*(?:FAIL\b|\[FAIL\]|\*\*\* FAIL|❌|✗|×)\s*/;
-const SUMMARY_LINE = /^\s*(?:❌\s*(?:ធ្លាក់)?|FAIL)\s*\d|^\s*❌\s*ធ្លាក់\s*(?:$|\()/;
+const { SUMMARY_LINE } = require('./source-locator.js');
 const OTHER_LINE = /^\s*(?:ok\b|PASS\b|SKIP\b|✅|✓|===|---|📍)/;
 const NOTE_LINE = /^\s*📍 (កូដ|តេស្ត|ឯកសារ|កន្លែងបោះកំហុស|កូដដែល checker វាស់)\s*៖\s*(.+)$/;
 const THROWN_LINE = /^\s*(?:\S+ )?\[?(?:Uncaught )?[A-Z]\w*(?:Error|Exception)\b(?!\.)/;

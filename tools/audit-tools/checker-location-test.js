@@ -90,6 +90,8 @@ fs.mkdirSync(FAKE_TOOLS, { recursive: true });
 fs.symlinkSync(VIEWS, path.join(FAKE, 'ZoeW'));
 fs.symlinkSync(path.join(REPO, 'ZoeW/src'), path.join(TMP, 'ZoeW/src'));
 fs.symlinkSync(path.join(REPO, 'docs'), path.join(TMP, 'docs'));
+fs.symlinkSync(path.join(REPO, 'ZoeKeyGen'), path.join(FAKE, 'ZoeKeyGen'));
+fs.symlinkSync(path.join(REPO, 'ZoeW/netlify'), path.join(TMP, 'ZoeW/netlify'));
 fs.symlinkSync(path.dirname(path.dirname(require.resolve('acorn', { paths: [path.join(REPO, 'ZoeW'), path.join(__dirname, '../../ZoeW'), __dirname] }))).replace(/\/acorn$/, ''), path.join(TMP, 'ZoeW/node_modules'));
 for (const name of ['source-locator.js', 'react-view.js', 'runall-exit-guard.cjs', 'runall-report.cjs']) if (fs.existsSync(path.join(TOOLS, name))) fs.copyFileSync(path.join(TOOLS, name), path.join(FAKE_TOOLS, name));
 function runFixture(name, source, env, preload = ['--require', path.join(FAKE_TOOLS, 'runall-exit-guard.cjs')]) {
@@ -158,9 +160,9 @@ for (const name of SAMPLES.slice(0, 4)) {
     check(document.out.includes('📍 ឯកសារ ៖ docs/HISTORY.md') && !/📍 កូដ/.test(document.out), 'សារដែលនិយាយពីឯកសារ project ➜ ចង្អុលឯកសារនោះ មិនទាយ function', document.out.trim());
     const guessed = runFixture('fx-guess-test.js', "const wanted = ['removeSingleBarcode'];\nconst found = wanted.length > 1;\nconsole.log((found ? '  ok    ' : '  FAIL  ') + 'លទ្ធផលមិនត្រូវ');\nprocess.exitCode = 1;\n");
     check(!/📍 កូដ +៖/.test(guessed.out) && /📍 តេស្ត/.test(guessed.out), 'សារដែលមិនប្រាប់ឈ្មោះ ➜ មិនប្រកាសការទាយជា «កូដ» ប្រាកដ', guessed.out.trim());
-    const green = "console.log('  ok    ១ 📍 ទីតាំង');\nconsole.log({ a: 1 });\nconsole.log('សរុប 1 ok, 0 FAIL');\nprocess.exitCode = 0;\n";
+    const green = "console.log('  ok    ១ 📍 ទីតាំង');\nconsole.log({ a: 1 });\nconsole.log('❌ ធ្លាក់ (2)');\nconsole.log('សរុប 1 ok, 0 FAIL');\nprocess.exitCode = 0;\n";
     const on = runFixture('fx-green-test.js', green), off = runFixture('fx-green-test.js', green, { ZOE_SOURCE_LOCATOR: '0' });
-    check(on.status === 0 && on.out === off.out, 'output បៃតងនៅដដែលបេះបិទ', on.out);
+    check(on.status === 0 && on.out === off.out, 'output បៃតង និងបន្ទាត់សង្ខេប នៅដដែលបេះបិទ', on.out);
 }
 {
     // ផ្លូវដែលរត់ដោយដៃ ៖ គ្មាន exit guard មានតែ `react-view.js` (ផ្លូវ run-all ត្រូវវាស់ដោយ fixture ខាងលើទាំងអស់)
@@ -169,6 +171,32 @@ for (const name of SAMPLES.slice(0, 4)) {
     const byHand = runFixture('fx-hand-test.js', "require('./react-view.js');\n" + source, {}, []);
     const without = runFixture('fx-hand-test.js', source, {}, []);
     check(byHand.out.includes('📍 កូដ   ៖ ' + place + ' removeSingleBarcode()') && !without.out.includes('📍'), 'checker ដែលរត់ដោយដៃ (តាម react-view.js គ្មាន run-all) ក៏ប្រាប់កន្លែងពិត', byHand.out.trim().slice(0, 600));
+}
+{
+    // App ត្រូវ ៖ function ឈ្មោះដូចគ្នាក្នុង ZoeW និង ZoeKeyGen ➜ កន្លែងមកពី App ដែល checker បើកវាស់ មិនមែន ZoeW ជានិច្ច
+    const keygen = sourceLines('ZoeKeyGen/app.js');
+    const inKeygen = (name) => 'ZoeKeyGen/app.js:' + (keygen.findIndex((line) => new RegExp('^\\s*(?:async\\s+)?function\\s+' + name + '\\(').test(line)) + 1) + ' ' + name + '()';
+    const inZoeW = declared('withTimeout')[0] + ' withTimeout()';
+    const open = (app) => "require('fs').readFileSync(require('path').join(__dirname, '../../" + app + "/app.js'), 'utf8');\n";
+    const failing = (label) => "console.log('  FAIL  " + label + "');\nprocess.exitCode = 1;\n";
+    const code = (r) => (/📍 កូដ.*/.exec(r.out) || ['គ្មានបន្ទាត់កូដ'])[0];
+    const only = code(runFixture('fx-keygen-test.js', open('ZoeKeyGen') + "const peer = 'ZoeW/netlify/functions/push.mjs';\n" + failing('withTimeout() ខុស')));
+    check(only.includes(inKeygen('withTimeout')) && !only.includes('ZoeW/src'), 'checker របស់ ZoeKeyGen ➜ កន្លែងក្នុង ZoeKeyGen មិនមែន function ឈ្មោះដូចគ្នាក្នុង ZoeW', only);
+    const peer = code(runFixture('fx-keygen-test.js', open('ZoeKeyGen') + failing('refreshNoticeList() មិនស៊ីនឹង ZoeW')));
+    check(peer.startsWith('📍 កូដ   ៖ ' + inKeygen('refreshNoticeList')), 'checker របស់ ZoeKeyGen ដែលសារនិយាយដល់ ZoeW ជាគូប្រៀប ➜ នៅចង្អុល ZoeKeyGen', peer);
+    const both = code(runFixture('fx-dual-test.js', open('ZoeW') + open('ZoeKeyGen') + failing('withTimeout() ខុស')));
+    check(both.includes(inKeygen('withTimeout')) && both.includes(inZoeW), 'checker វាស់ App ទាំង ២ ហើយសារមិនប្រាប់ App ➜ បង្ហាញទាំង ២ កន្លែង', both);
+    const chosen = code(runFixture('fx-dual-test.js', open('ZoeW') + open('ZoeKeyGen') + failing('ZoeW ៖ withTimeout() ខុស')));
+    check(chosen.includes(inZoeW) && !chosen.includes('ZoeKeyGen/'), 'checker វាស់ App ទាំង ២ ហើយសារប្រាប់ App ➜ តែ App នោះ', chosen);
+    const word = code(runFixture('fx-word-test.js', open('ZoeW') + failing('ចម្លើយខ្វះវាល `rows`')));
+    check(!word.startsWith('📍 កូដ   ៖'), 'ពាក្យធម្មតាក្នុងសារ (`rows`) ដែលត្រូវនឹងឈ្មោះអថេរ ➜ មិនប្រកាសជា «កូដ» ប្រាកដ', word);
+    const constant = code(runFixture('fx-keygen-test.js', open('ZoeKeyGen') + failing('SB_ADMIN_CONFIG_KEY ខុស')));
+    check(/📍 កូដ   ៖ ZoeKeyGen\/app\.js:\d+ SB_ADMIN_CONFIG_KEY$/.test(constant), 'ថេរមិនត្រូវបង្ហាញជា function', constant);
+    const near = code(runFixture('fx-near-test.js', open('ZoeKeyGen') + "const peer = 'ZoeW/netlify/functions/push.mjs';\nconst app = { refreshNoticeList() { return 0; } };\nconst seen = app.refreshNoticeList();\n" + "console.log((seen ? '  ok    ' : '  FAIL  ') + 'បញ្ជីមិនត្រូវ');\nprocess.exitCode = 1;\n"));
+    check(near.startsWith('📍 កូដដែល checker វាស់') && near.includes(inKeygen('refreshNoticeList')), 'សារមិនប្រាប់ឈ្មោះ ➜ function ដែលការអះអាងទើបហៅ ក្នុង App ត្រឹមត្រូវ', near);
+    const far = code(runFixture('fx-far-test.js', "const target = '../../ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs';\nconst extracted = ['ztoScanStampMillis', 'getServerNow'].map((name) => name.length);\nfunction ask() { return target.length > 0 ? 500 : 200; }\n(function main() {\n    const reply = ask();\n    console.log((reply === 200 ? '  ok    ' : '  FAIL  ') + 'ចម្លើយមិនត្រូវ');\n})();\nprocess.exitCode = 1;\n"));
+    check(far.startsWith('📍 កូដដែល checker វាស់') && far.includes('ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs') && !/ztoScanStampMillis|getServerNow/.test(far),
+        'statement ក្រៅតួដែលអះអាង មិនមែនកន្លែងដែលសង្ស័យ ➜ ចង្អុលឯកសារដែល checker បើកវាស់', far);
 }
 
 // ── ៣. ឈ្មោះឯកសារក្នុង tool ត្រូវមានពិត ──────────────────────────────────────────
@@ -288,7 +316,7 @@ if (engine && fs.existsSync(reporter)) {
     const row = on.tail.split('\n').find((text) => text.startsWith('::error ')) || '';
     check(row.startsWith('::error file=' + file + ',line=' + line + ',title=') && row.includes('100%25') && !on.tail.split('\n').some((text) => /^::(?!error )/.test(text)),
         'GitHub annotation ចង្អុលបន្ទាត់កូដពិត និង escape `%`', row || on.tail.slice(0, 600));
-    check(on.summary.includes('https://github.com/o/r/blob/abc/' + file + '#L' + line) && on.summary.includes('| ក្រហម') || on.summary.includes('**ក្រហម**') && on.summary.includes('#L' + line),
+    check(on.summary.includes('| **ក្រហម** |') && on.summary.includes('](https://github.com/o/r/blob/abc/' + file + '#L' + line + ')'),
         'job summary មានតារាងតំណទៅបន្ទាត់កូដ', on.summary.slice(0, 600));
     check(!(on.out + on.summary).includes('ZZPRIVATE') && on.tail.includes('ឯកជន'), 'output ឯកជននៃ paired runner មិនលេចក្នុងរបាយការណ៍', on.tail.slice(0, 600));
     check(!on.tail.split('\n').some((text) => /^\s*(?:FAIL\s|\*\*\* FAIL|SKIP|ok    )/.test(text)), 'បន្ទាត់របាយការណ៍មិនមើលទៅដូចលទ្ធផល checker', on.tail.slice(0, 600));

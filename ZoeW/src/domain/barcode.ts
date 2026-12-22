@@ -108,6 +108,13 @@ export function stampBarcodeCloser(barcode, wasClosed, by) {
     return barcode;
 }
 
+export function claimBarcodeCloser(barcode, by) {
+    if (!barcode || typeof barcode !== 'object' || barcode.isClosed !== true) return barcode;
+    if (typeof barcode.closedBy === 'string' && /^[0-9a-f]{8}$/.test(barcode.closedBy)) return barcode;
+    if (typeof by === 'string' && /^[0-9a-f]{8}$/.test(by)) barcode.closedBy = by;
+    return barcode;
+}
+
 export function latestBarcodeCloseStamp(item, at) {
     return barcodeEntriesOf(item?.barcodes).reduce((latest, { barcode }) =>
         barcode?.isClosed === true && Number.isSafeInteger(barcode.closedAt) && barcode.closedAt > latest ? barcode.closedAt : latest, at);

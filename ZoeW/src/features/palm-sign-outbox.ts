@@ -427,7 +427,7 @@ async function finishLocal(op: NonNullable<ReturnType<typeof context>>, value: S
         } catch {}
         if (!current()) return;
     }
-    if (await recordPalmSignResult(value.job.itemId, value.job.code, current, value.job.parcelIdentity, ...(signedAt ? [signedAt] : [])) && current()) {
+    if (await recordPalmSignResult(value.job.itemId, value.job.code, current, value.job.parcelIdentity, signedAt ? signedAt : undefined, true) && current()) {
         receiptConfirmedAt.delete(value.row.id);
         if (!value.job.photoVerified) {
             await waitForPhoto(op, value, '✅ Sign រួច · ⏳ រង់ចាំផ្ទៀងរូបដើមពី ZTO; រូបនៅរក្សាទុក');

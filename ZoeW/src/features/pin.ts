@@ -1,6 +1,7 @@
 import { fieldValue, focusField, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
-import { securityState } from '../core/state';
+import { firebaseState, securityState } from '../core/state';
+import { shopScope } from '../core/shop-scope';
 import { modalIsOpen } from '../core/modals';
 import { isMobileDevice } from '../core/timezone';
 import { appLocalStore, safeStoreGet, safeStoreRemove } from '../core/storage';
@@ -37,6 +38,18 @@ export const PIN_PROMPT_MESSAGES = {
     ztoStatus: {
         verify: 'សូមវាយលេខកូដសុវត្ថិភាពដើម្បីពិនិត្យស្ថានភាពកញ្ចប់នៅ ZTO',
         setup: 'សូមកំណត់លេខកូដ PIN សម្រាប់ការពិនិត្យស្ថានភាពកញ្ចប់នៅ ZTO លើកក្រោយ'
+    },
+    palmSignUnlock: {
+        verify: 'សូមវាយលេខកូដសុវត្ថិភាពដើម្បី Sign កញ្ចប់នេះតាម ZTO',
+        setup: 'សូមកំណត់លេខកូដ PIN សម្រាប់ការ Sign កញ្ចប់តាម ZTO លើកក្រោយ'
+    },
+    customerTableUnlock: {
+        verify: 'សូមវាយលេខកូដសុវត្ថិភាពដើម្បីទាញតារាងអតិថិជន',
+        setup: 'សូមកំណត់លេខកូដ PIN សម្រាប់ការទាញតារាងអតិថិជន លើកក្រោយ'
+    },
+    sheetListUnlock: {
+        verify: 'សូមវាយលេខកូដសុវត្ថិភាពដើម្បីទាញបញ្ជីពី Google Sheet ចូលជួរ',
+        setup: 'សូមកំណត់លេខកូដ PIN សម្រាប់ការទាញបញ្ជីពី Google Sheet ចូលជួរ លើកក្រោយ'
     },
     ztoListSync: {
         verify: 'សូមវាយលេខកូដសុវត្ថិភាពដើម្បីទាញបញ្ជីកញ្ចប់ពី ZTO',
@@ -137,6 +150,15 @@ export function requestPinBeforeConfig(targetAction, promptKey) {
         refreshBiometricUi();
         if (isBiometricEnabled()) runBiometricUnlock();
     }
+}
+
+export function resumeInSameSession(run: () => unknown) {
+    const shop = shopScope();
+    const auth = firebaseState.authGeneration;
+    return () => {
+        if (shopScope() === shop && firebaseState.authGeneration === auth) { run(); return; }
+        showToast('⚠️ គណនី ឬហាងបានប្តូរ — សូមចុចម្តងទៀត។');
+    };
 }
 
 export function capturePinFlow(modalId = 'pinModal') {

@@ -234,7 +234,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             return dev;
         };
 
-        const injections = { crossShopConcurrent: 0, returnRace: 0, restoreRace: 0, sweepRace: 0, offlineOnline: 0, offlineReload: 0 };
+        const injections = { crossShopConcurrent: 0, returnRace: 0, restoreRace: 0, scanRace: 0, scanAsked: 0, scanStarted: 0, sweepRace: 0, offlineOnline: 0, offlineReload: 0 };
         let broke = null;
         for (const shop of shops) {
             shop.coverage = { returnRace: 0, restoreRace: 0, offlineOnline: 0, offlineReload: 0 };
@@ -303,7 +303,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
                     plan.forEach((p, k) => { p.wanted = 'restore'; p.target = { code: shop.returnTarget.code }; if (k === 0) p.mode = 'online'; });
                     shop.trail.push('restoreRace:' + shop.returnTarget.code);
                 }
-                if (plan.some((p) => p.wanted === 'zreturn')) {
+                if (i === 3) {
+                    // ⛔ A · B · C ស្កេន barcode ដដែលព្រមគ្នា (A online · អ្នកផ្សេងតាមរបៀបចៃដន្យ) ➜ ចូលម្តង · ប្រាក់ម្តង (`invariant`)
+                    plan.forEach((p, k) => { p.wanted = 'scan'; p.code = plan[0].code; if (k === 0) p.mode = 'online'; });
+                    shop.scanRaceCode = plan[0].code;
+                    shop.trail.push('scanRace:' + plan[0].code);
+                } else if (plan.some((p) => p.wanted === 'zreturn')) {
                     const open = openBarcodeTargets(t);
                     const target = open.length ? Object.assign({ at: Date.now() }, open[Math.floor(r() * open.length) % open.length]) : null;
                     plan.forEach((p) => { if (target) { p.wanted = 'zreturn'; p.target = target; } else if (p.wanted === 'zreturn') p.wanted = 'sweep'; });
@@ -338,6 +343,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             for (const p of plans) if (p.mode !== 'online') await p.dev.page.evaluate(() => { fb.goOffline(db); });
             const started = await Promise.all(plans.map((p) => p.dev.page.evaluate((args) => window.__startOp(args), { wanted: p.wanted, pick: p.pick, amt: p.amt, code: p.code, phone: p.phone, target: p.target })
                 .catch((e) => 'threw:evaluate:' + (e && e.message))));
+            plans.forEach((p, k) => { if (p.wanted === 'scan') { injections.scanAsked++; if (started[k] === 'scan') injections.scanStarted++; } });
             for (const shop of shops) {
                 if (plans.filter((p) => p.shop === shop).length >= 2 && plans.every((p, k) => p.shop !== shop || (p.wanted === 'sweep' && started[k] === 'sweep'))) injections.sweepRace++;
                 if (plans.filter((p) => p.shop === shop).length >= 2 && plans.every((p, k) => p.shop !== shop || (p.wanted === 'zreturn' && started[k] === 'zreturn'))) {
@@ -395,6 +401,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
                     const back = Object.values(trees[shop.index].zoew_scan_history_cod_dod || {}).some((it) => Object.values((it && it.barcodes) || {}).some((b) => b && b.code === shop.returnTarget.code));
                     if (back) { injections.restoreRace++; shop.coverage.restoreRace++; } else shop.trail.push('restoreRace:refused');
                 }
+                if (i === 3 && inv.seenCodes[shop.scanRaceCode]) injections.scanRace++;
                 Object.keys(inv.seenCodes).forEach((code) => { if (shop.knownCodes.indexOf(code) === -1) shop.knownCodes.push(code); });
                 const why = invariantBroken(inv);
                 if (DEBUG) console.log('    #' + i + ' shop ' + shop.index + ' ' + shop.trail.slice(-DEVICES).join(' | ') + ' -> ' + JSON.stringify(Object.assign({}, inv, { seenCodes: undefined })));
@@ -408,6 +415,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         check(!broke, 'អថេរលុយ · ស្ថិតិ · registry · barcode រក្សាបានក្នុងហាងនីមួយៗ · ហាងមិនលេចចូលគ្នា ក្នុង ' + OPS + ' ជុំ (ហាង ' + SHOPS + ' × ឧបករណ៍ ' + DEVICES + ' ស្របគ្នា)', broke);
         check(injections.crossShopConcurrent > 0, 'ជាន់អប្បបរមា ៖ ប្រតិបត្តិការលុយស្របគ្នាឆ្លងហាងបានបាញ់ពិត (' + injections.crossShopConcurrent + ')', injections);
         check(shops.every((shop) => shop.coverage.returnRace > 0), 'ជាន់អប្បបរមា ៖ «ZTO ត្រឡប់» ប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើ barcode ដដែលក្នុងហាងនីមួយៗ (' + injections.returnRace + ')', injections);
+        // ⛔ ជាន់អប្បបរមា ៖ ផ្ទាំងបញ្ជីដែលនៅបើកធ្វើឱ្យការស្កេនមិនចាប់ផ្តើម ➜ op `scan` ទទេស្ងាត់ (A783)
+        check(injections.scanStarted === injections.scanAsked, 'ជាន់អប្បបរមា ៖ រាល់ op ស្កេនចាប់ផ្តើមពិត (' + injections.scanStarted + '/' + injections.scanAsked + ')', injections);
+        check(OPS < 4 || injections.scanRace === shops.length, 'ជាន់អប្បបរមា ៖ ' + DEVICES + ' ឧបករណ៍ស្កេន barcode ដដែលព្រមគ្នា ➜ ចូលប្រព័ន្ធរាល់ហាង (' + injections.scanRace + '/' + shops.length + ')', injections);
         check(OPS < 3 || shops.every((shop) => shop.coverage.restoreRace > 0), 'ជាន់អប្បបរមា ៖ ការស្តារប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើកញ្ចប់ «ZTO ត្រឡប់» ស្តារបានពិតក្នុងហាងនីមួយៗ (' + injections.restoreRace + ') — គ្មានត្រារបៀបធុងសំរាមចាស់ពី flow មុនបិទការស្តារ', injections);
         check(shops.every((shop) => shop.coverage.offlineOnline > 0 && shop.coverage.offlineReload > 0), 'ជាន់អប្បបរមា ៖ ការចាក់ offline+online (' + injections.offlineOnline + ') និង offline+reload (' + injections.offlineReload + ') បានបាញ់ពិត', injections);
         const writeRequests = fake.requests.filter((req) => req.path === '/rest/v1/rpc/zoe_write' || req.path === '/rest/v1/rpc/zoe_write_v2');

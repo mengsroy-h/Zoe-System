@@ -31,13 +31,12 @@ const APPS = ['ZoeW', 'ZoeKeyGen'];
 const GIT_DIR = process.env.VERSIONSCOPE_GIT_DIR ? path.resolve(process.env.VERSIONSCOPE_GIT_DIR) : ROOT;
 // ⛔ ប្រភព React ៖ កំណែរស់នៅ `src/core/version.ts` · `src/sw/cache-version.ts` ហើយកូដ ship គឺ **អ្វីដែល Vite build**
 //    (src · public · index.html · vite.config) បូក dependency (`package.json`/lock ៖ React · Firebase ចូល bundle —
-//    ផ្ទុយពី App vanilla ដែល package.json ជា manifest របស់ server តែប៉ុណ្ណោះ)។ ស្ពាន build វាស់មិន ship ទេ។
+//    ផ្ទុយពី App vanilla ដែល package.json ជា manifest របស់ server តែប៉ុណ្ណោះ)។ ស្ពាន build វាស់រស់នៅ `tools/audit-tools/zoew/runtime/` ➜ គ្មានអ្វីក្នុង `src/` ត្រូវលើកលែង។
 const REACT_VERSION_FILES = { app: 'src/core/version.ts', cache: 'src/sw/cache-version.ts' };
 // ⛔ កូដ native Android (`android/app/src/main/**` ៖ Java · AndroidManifest · res) និង `capacitor.config.ts` ចូល **APK** (`APP_VERSION` =
 //    versionName · Release `zoew-android-v<APP_VERSION>` មួយក្នុងមួយកំណែ ➜ គ្មានការឡើងកំណែ = plugin ថ្មីមិនដែលដល់ទូរស័ព្ទ) ➜ ជាកូដ ship ដែរ ·
 //    ផ្លូវ build (`android/build.gradle` · `gradle/` · `android/app/build/`) មិនមែន។
 const REACT_SHIPPED = /^(src\/|public\/|index\.html$|vite\.config\.mts$|capacitor\.config\.ts$|package(-lock)?\.json$|android\/app\/src\/main\/)/;
-const REACT_AUDIT_ONLY = /^src\/(expose-globals\.ts|audit-compat\.ts|audit-annotate\.ts|_generated-state\.json)$/;
 function isReactSource(app) { return fs.existsSync(path.join(GIT_DIR, app, 'src', 'main.tsx')); }
 
 // ឯកសារដែលបម្រើដល់អ្នកប្រើពិត — README/manifest មិនប៉ះឥរិយាបថ runtime
@@ -222,7 +221,7 @@ function manifestChangedForShip(app) {
     ok('ទិសទាំង ២ ៖ កូដ native Android (`android/app/src/main/**` · `capacitor.config.ts`) ជាកូដ ship (APK) · ផ្លូវ build Gradle · output · README មិនមែន',
         ['android/app/src/main/java/com/zoesystem/zoew/ApkUpdatePlugin.java', 'android/app/src/main/AndroidManifest.xml', 'android/app/src/main/res/xml/file_paths.xml', 'capacitor.config.ts']
             .every((f) => REACT_SHIPPED.test(f))
-        && ['android/app/build.gradle', 'android/build.gradle', 'android/gradle.properties', 'android/app/build/outputs/apk/release/app-release.apk', 'android/release-cert.sha256', 'docs/ANDROID.md', 'README.md']
+        && ['android/app/build.gradle', 'android/build.gradle', 'android/gradle.properties', 'android/app/build/outputs/apk/release/app-release.apk', 'android/release-cert.sha256', 'docs/zoew/ANDROID.md', 'README.md']
             .every((f) => !REACT_SHIPPED.test(f)));
     for (const app of present.filter((a) => fs.existsSync(path.join(GIT_DIR, a, 'package.json')) && fs.existsSync(path.join(GIT_DIR, a, 'src', 'main.tsx')))) {
         const real = releaseEntryScripts(app);
@@ -269,7 +268,7 @@ for (const app of present) {
     if (isReactSource(app)) {
         const prefix = app + '/';
         const reactFiles = changed.filter((f) => f.startsWith(prefix)).map((f) => f.slice(prefix.length))
-            .filter((f) => REACT_SHIPPED.test(f) && !REACT_AUDIT_ONLY.test(f) && !FEED_DATA.test(f));
+            .filter((f) => REACT_SHIPPED.test(f) && !FEED_DATA.test(f));
         const versionOnly = new Map([
             [REACT_VERSION_FILES.app, /APP_VERSION\s*=/],
             [REACT_VERSION_FILES.cache, /CACHE_VERSION\s*=/],

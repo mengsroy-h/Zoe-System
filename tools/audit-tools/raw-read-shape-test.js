@@ -29,13 +29,6 @@ function extractFn(src, name) {
         sliceBalanced(src, braceAt, '{', '}');
 }
 
-function extractArrow(src, anchor, argName) {
-    const at = src.indexOf(anchor);
-    if (at === -1) throw new Error('anchor not found: ' + anchor);
-    const braceAt = src.indexOf('{', at + anchor.length - 1);
-    return 'function (' + argName + ') ' + sliceBalanced(src, braceAt, '{', '}');
-}
-
 // ⛔ ជ្រើសប្លុកតាម **ខ្លឹមសារ** (ប្លុកដែល normalize barcode) មិនមែនតាមលំដាប់ ៖ `deletedItems.forEach` មានច្រើនកន្លែង
 //    (ការ purge ធុងសំរាមក៏ដើរតាមវា) ហើយលំដាប់ module ប្រែ ➜ «ទី ១» មិនមែនអត្តសញ្ញាណ។
 function extractTrashNormalizer(src) {

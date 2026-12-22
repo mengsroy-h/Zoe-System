@@ -293,10 +293,11 @@ export function createSupabaseTransport(config, deps?) {
             throw sessionEndedElsewhere();
         }
         checkCurrent();
-        let token = current ? current.access_token : null;
+        if (!current) throw new SbNetworkError('auth-unavailable', true);
+        let token = current.access_token;
         let res = await post('/rest/v1/rpc/' + fn, args, token, remaining(), observation?.signal);
         if (observation) checkCurrent();
-        if (res.status === 401 && token && !observation) {
+        if (res.status === 401 && !observation) {
             checkCurrent();
             const refreshed = await unsentWithin(client.auth.refreshSession().catch(() => null), timeoutMs);
             checkCurrent();

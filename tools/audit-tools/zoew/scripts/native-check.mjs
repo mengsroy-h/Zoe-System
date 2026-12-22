@@ -7,7 +7,7 @@
  *
  * ⛔ អ្វីដែលវាវាស់ ៖ ផ្លូវ JS ទាំងអស់ដល់ព្រំដែន bridge (ការហៅ · អាគុយម៉ង់ ·
  *    ការឆ្លើយតបនៃ App)។ ⛔ អ្វីដែលវា **មិនវាស់** ៖ កូដ Java របស់ plugin ·
- *    WebView ពិតរបស់ Android · Keystore ➜ ត្រូវសាកលើទូរស័ព្ទពិត (`docs/ANDROID.md`)។
+ *    WebView ពិតរបស់ Android · Keystore ➜ ត្រូវសាកលើទូរស័ព្ទពិត (`docs/zoew/ANDROID.md`)។
  *
  *   node scripts/native-check.mjs
  */

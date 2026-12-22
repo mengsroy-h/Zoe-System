@@ -9,9 +9,11 @@ import { shopScope } from '../core/shop-scope';
 import { barcodeSignIdentity, itemHasRestoreMarkers } from '../domain/barcode';
 import { itemHasLiveTrashClaim } from '../domain/trash-claim';
 import { getServerNow } from '../core/clock';
+import { isPinFlowPending } from './config';
 import { getLookupApiConfig } from './lookup-config';
+import { requestPinBeforeConfig, resumeInSameSession } from './pin';
 import { lookupApiIsPalm } from './customer-table-prefetch';
-import { noteZtoPalmSessionRejected } from './zto-palm-login';
+import { noteZtoPalmSessionRejected, refreshZtoPalmSession } from './zto-palm-login';
 import { fetchWithTimeout } from '../services/network';
 import { playBeep, primeBeep } from '../services/history-write';
 import { hapticScan } from '../platform/haptics';
@@ -95,14 +97,18 @@ export function openZtoPalmSign(itemId: string, barcode?: string) {
         return;
     }
     const cfg = getLookupApiConfig();
-    if ((!cfg?.palmTokenEnc && !cfg?.palmShared) || !securityState.lookupSecretKey) {
-        showToast('⚠️ សូមបើក API ស្វែងរកអតិថិជនដោយ PIN ហើយ Login ZTO ជាមុនសិន។');
+    if (!cfg?.palmTokenEnc && !cfg?.palmShared) {
+        showToast('⚠️ ទូរស័ព្ទនេះមិនទាន់ Login ZTO — បើក ☰ ➜ API ស្វែងរកអតិថិជន ➜ 🔐 ZTO។');
         return;
     }
     const item = dataState.scanHistory.find((row) => row.id === itemId);
     if (rowOperationActive(item)) { showToast('⏳ កញ្ចប់នេះកំពុងរង់ចាំផ្ទៀងប្រតិបត្តិការ។ សូមរង់ចាំសិន។'); return; }
     const codes = Array.isArray(item?.barcodes) ? item.barcodes.filter((b) => !b.isClosed && (!barcode || b.code === barcode)).map((b) => b.code) : [];
     if (!codes.length) { showToast('⚠️ រកមិនឃើញកញ្ចប់បើកដែលមាន Barcode សម្រាប់ Sign។'); return; }
+    if (!securityState.lookupSecretKey) {
+        if (!isPinFlowPending()) requestPinBeforeConfig(resumeInSameSession(() => openZtoPalmSign(itemId, barcode)), 'palmSignUnlock');
+        return;
+    }
     const order: string[] = [];
     const itemOf: Record<string, string> = {};
     const dayOf: Record<string, string> = {};
@@ -473,6 +479,20 @@ export function setPalmSignName(value: string) {
     palmSignState.signMan = value;
 }
 
+function palmSessionLapsed(cfg) {
+    return Number(cfg?.palmExpiresAt) > 0 && Number(cfg.palmExpiresAt) <= getServerNow();
+}
+
+async function renewPalmSignSession(op: ReturnType<typeof operation>) {
+    const before = JSON.stringify(op.cfg?.palmTokenEnc);
+    palmSignState.message = '⏳ កំពុងបន្ត Login ZTO…';
+    await refreshZtoPalmSession();
+    if (!op.current()) return false;
+    op.cfg = getLookupApiConfig();
+    palmSignState.message = '';
+    return JSON.stringify(op.cfg?.palmTokenEnc) !== before;
+}
+
 export async function checkZtoPalmSignStages() {
     if (palmSignState.busy || palmSignState.confirmation || palmSignState.checking || !palmSignMode()) return;
     const op = operation();
@@ -481,10 +501,11 @@ export async function checkZtoPalmSignStages() {
     palmSignState.checking = true;
     palmSignState.message = '';
     let statusFailure = '';
-    try {
+    let rejected: string[] = [];
+    const askStages = async (codes: string[]) => {
         const headers = { ...await headersFor(op.cfg), 'Content-Type': 'application/json' };
         const url = endpoint(op.cfg, 'sign');
-        await runPool(due, PALM_SIGN_STATUS_CONCURRENCY, async (code) => {
+        await runPool(codes, PALM_SIGN_STATUS_CONCURRENCY, async (code) => {
             if (!op.current()) return false;
             const statusItem = dataState.scanHistory.find((row) => row.id === op.itemFor(code));
             const statusBarcode = statusItem?.barcodes?.find((row) => row.code === code);
@@ -507,6 +528,7 @@ export async function checkZtoPalmSignStages() {
                 || typeof body.dispatched !== 'boolean' || typeof body.ztoClosed !== 'boolean'
                 || body.dispatched && !body.ztoClosed && !body.dispatchProof) {
                 statusFailure = failureMessage(body?.code, body?.reason, op.cfg);
+                if (body?.code === 'ZTO_AUTH_EXPIRED') rejected.push(code);
                 return;
             }
             const problem = body.problemScan;
@@ -528,6 +550,16 @@ export async function checkZtoPalmSignStages() {
             palmSignState.checked = { ...palmSignState.checked, [code]: true };
             if (palmSignState.selectedCodes.includes(code)) void dispatchPalmSignCode(code);
         });
+    };
+    try {
+        if (palmSessionLapsed(op.cfg)) await renewPalmSignSession(op);
+        await askStages(due);
+        if (rejected.length && op.current() && noteZtoPalmSessionRejected(op.cfg) && await renewPalmSignSession(op)) {
+            const again = rejected;
+            rejected = [];
+            statusFailure = '';
+            await askStages(again);
+        }
         if (op.current() && !palmSignState.busy && !palmSignState.confirmation) palmSignState.message = palmSignState.codes.every((code) => palmSignState.checked[code] || palmSignSigned(code)) ? '' : statusFailure
             || 'មិនទាន់បញ្ជាក់ស្ថានភាពគ្រប់កញ្ចប់។ សូមចុចពិនិត្យម្ដងទៀត។';
     } catch (_) {

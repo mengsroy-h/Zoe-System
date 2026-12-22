@@ -155,7 +155,7 @@ cd "$M" && node tools/audit-tools/policy-test.js
 
 ### ៥. Firebase RTDB runtime និង standalone rules diagnostics
 
-⛔ **Prepared JAR និង owned lifecycle របស់ ordinary run-all រស់នៅ [`../../CLAUDE.md`](../../CLAUDE.md) ➜ Runbook ជំហានទី ០ តែមួយកន្លែង។** ការណែនាំនេះមិនផ្តល់សិទ្ធិ install/start local runtime ដោយខ្លួនឯងទេ; ការរត់ត្រូវតាម scope ដែលបានអនុញ្ញាត។ STRICT runtime/ownership/cleanup ខ្វះត្រូវ FAIL; source/fake-process checks មិនជំនួស actual JVM CI។ Startup/cleanup ប្រើ outer budget ដើម; helper រក្សា deadline ហើយមិន replay UNKNOWN។ ក្នុង GitHub-hosted CI តែ canonical F03 command ប្រើ heap1024MiB; checker ផ្សេង និង self-hosted/បរិស្ថានដែលមិនផ្ទៀង នៅ heap512MiB។ Heap ដែលជ្រើសត្រូវចងនឹង argv និង owner record; គ្មានការប្ដូរ container/WSL limits ឬចំនួន workers។
+⛔ **Prepared JAR និង owned lifecycle របស់ ordinary run-all រស់នៅ [`.claude/rules/checkers.md`](../../.claude/rules/checkers.md) តែមួយកន្លែង។** ការណែនាំនេះមិនផ្តល់សិទ្ធិ install/start local runtime ដោយខ្លួនឯងទេ; ការរត់ត្រូវតាម scope ដែលបានអនុញ្ញាត។ STRICT runtime/ownership/cleanup ខ្វះត្រូវ FAIL; source/fake-process checks មិនជំនួស actual JVM CI។ Startup/cleanup ប្រើ outer budget ដើម; helper រក្សា deadline ហើយមិន replay UNKNOWN។ ក្នុង GitHub-hosted CI តែ canonical F03 command ប្រើ heap1024MiB; checker ផ្សេង និង self-hosted/បរិស្ថានដែលមិនផ្ទៀង នៅ heap512MiB។ Heap ដែលជ្រើសត្រូវចងនឹង argv និង owner record; គ្មានការប្ដូរ container/WSL limits ឬចំនួន workers។
 
 សម្រាប់ **standalone** `emu/rules.sh` ឬ direct individual checker ប៉ុណ្ណោះ៖ ត្រូវមាន external emulator ដែលម្ចាស់វាផ្ទៀង ownership/readiness រួច។ ផ្លូវនេះមិនមែន fallback របស់ normal CI ហើយមិនត្រូវរត់ជាមួយ normal run-all លើ port ដូចគ្នា។ បន្ទាប់មក៖
 
@@ -175,7 +175,7 @@ bash tools/audit-tools/emu/rules.sh
    **តេស្តទាំងអស់ជោគជ័យក្លែងក្លាយ**។
 3. ⛔ កុំប្រើ `pkill -f <លំនាំ>` សម្រាប់ **លំនាំណាក៏ដោយ** ដែលលេចក្នុង
    ពាក្យបញ្ជារបស់អ្នក — វាផ្គូផ្គងនឹង shell របស់ខ្លួនឯង ➜ សម្លាប់ session
-   (មើល `../../CLAUDE.md` Runbook ជំហានទី ០)។ Normal helper បិទតែ captured own child; standalone runtime ជាការទទួលខុសត្រូវរបស់ម្ចាស់ process ដែលផ្ទៀងបាន។
+   (មើល `.claude/rules/checkers.md`)។ Normal helper បិទតែ captured own child; standalone runtime ជាការទទួលខុសត្រូវរបស់ម្ចាស់ process ដែលផ្ទៀងបាន។
 4. request ដែលមាន `Bearer owner` **ដោយគ្មាន** `auth_variable_override`
    ត្រូវចាត់ទុកជា project owner ➜ **រំលង rules ទាំងស្រុង**។ សម្រាប់តេស្ត
    «unauthenticated ត្រូវ DENIED» **កុំផ្ញើ Authorization header សោះ**។
@@ -607,7 +607,7 @@ curl.exe --config "C:\private\firebase-auth.cfg" -i -X PATCH "https://<PROJECT>-
 
 ### សំណួរ ១៣ មុនជឿថា checker ថ្មីមួយដំណើរការ
 
-⛔ **បញ្ជីនោះរស់នៅ [`../../CLAUDE.md`](../../CLAUDE.md) ផ្នែក «Checker discipline» ➜
+⛔ **បញ្ជីនោះរស់នៅ [`.claude/rules/checkers.md`](../../.claude/rules/checkers.md) ផ្នែក «Checker discipline» ➜
 «13 questions before believing a checker» តែមួយកន្លែង — សូមអានវានៅទីនោះ។** ឯកសារនេះជា **កាតាឡុក** នៃ checker
 («ឧបករណ៍ណាវាស់អ្វី») មិនមែនឯកសារច្បាប់ទេ។
 

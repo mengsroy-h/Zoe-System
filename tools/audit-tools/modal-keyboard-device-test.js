@@ -178,6 +178,13 @@ const settle = (page, ms) => page.evaluate((t) => new Promise((r) => setTimeout(
     return Promise.race([Promise.all(cards.map((a) => a.finished.catch(() => null))), new Promise((r) => setTimeout(r, 1000))]);
 }), ms || 200);
 
+// បិទ keyboard ➜ ផ្នែកទំព័រស្កេនរអិលចុះវិញ ~280 ms ➜ វាស់ទីតាំងខណៈរអិល = ចុចកន្លែងដែលស្លាកចាកចេញហើយ ➜ រង់ចាំការរអិលចប់មុនវាស់
+const pageAtRest = (page) => page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#appPages'))
+        .filter((a) => Number.isFinite(a.effect.getComputedTiming().endTime)).map((a) => a.finished.catch(() => null))).then(() => true),
+    new Promise((r) => setTimeout(() => r(false), 2000))
+]));
+
 // ⛔ ផ្នែកបត់បាន (`<details>` ឧ. «🔐 Login ZTO Palm» ក្នុង lookupApiConfigModal) ៖ ប្រអប់វាយក្នុង `<details>` បិទ focus មិនបាន
 //    (content-visibility) តែ rect នៅតែមាន ➜ វាស់ដូចអ្នកប្រើដែល **បើក** ផ្នែកនោះរួច ៖ គ្រប់ `<details>` ក្នុង `.modal` បើកពេលវាចូល DOM
 //    ⛔ មិនដកប្រអប់វាយទាំងនោះចេញពីការវាស់ឡើយ (keyboard ត្រូវតែត្រឹមត្រូវពេលអ្នកប្រើបើកវា)
@@ -651,6 +658,7 @@ const SAFE_TOP = function (px) {
                     for (const sel of ['#hardwareScannerLabel', '#hardwareScannerBox .scanner-input-wrapper .icon']) {
                         await page.evaluate(() => { window.__kb.open(0); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
                         await settle(page, 120);
+                        await pageAtRest(page);
                         const spot = await page.evaluate((sel) => {
                             const el = document.querySelector(sel);
                             if (!el) return null;

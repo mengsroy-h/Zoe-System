@@ -101,7 +101,7 @@ it('A · B · C ស្កេន barcode ដដែលក្នុងពេលត�
         const s = await shop(3);
         const code = 'CONC' + serial + '_' + round;
         const order = round % 2 ? [...s.devices].reverse() : s.devices;
-        const outs = await Promise.all(order.map((device, i) => s.rpc(device, 'zoe_scan_commit_v2', [s.scanItem(code, { phone: '01200010' + i })])));
+        const outs = await Promise.all(order.map((device, i) => s.rpc(device, 'zoe_scan_commit_v3', [s.scanItem(code, { phone: '01200010' + i })])));
         const results = outs.map((out: any) => out.results[0]);
         for (const r of results) statuses[r.status] = (statuses[r.status] || 0) + 1;
         expect(results.filter((r: any) => r.status === 'applied')).toHaveLength(1);
@@ -131,7 +131,7 @@ it('សម្អាត «យករួច» ស្របគ្នានឹងក�
         const fresh = s.scanItem('NEW' + serial, { birth: createdAt + 1000, closedAt: s.now - 1000, phone });
         const cleanup = { opId: 'pc_' + randomBytes(16).toString('hex'), itemId: row.id, mode: 'cookie', codes: [old.code], trashId: row.id };
         const [a, b] = s.devices;
-        const calls = [() => s.rpc(a, 'zoe_pickup_cleanup_v1', [cleanup]), () => s.rpc(b, 'zoe_scan_commit_v2', [fresh])];
+        const calls = [() => s.rpc(a, 'zoe_pickup_cleanup_v1', [cleanup]), () => s.rpc(b, 'zoe_scan_commit_v3', [fresh])];
         const [cleaned, scanned] = round % 2
             ? (await Promise.all([calls[1](), calls[0]()])).reverse()
             : await Promise.all([calls[0](), calls[1]()]);

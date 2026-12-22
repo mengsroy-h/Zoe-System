@@ -13,6 +13,8 @@ vi.mock('../../../../ZoeW/src/core/shop-scope', () => ({ liveShopScope: () => pu
 vi.mock('../../../../ZoeW/src/domain/registry', () => ({ isBarcodeAlreadyUsed: (code: string) => code === 'OLD1' }));
 vi.mock('../../../../ZoeW/src/ui/toast', () => ({ showToast: (text: string) => { pull.toasts.push(text); } }));
 vi.mock('../../../../ZoeW/src/ui/modal', () => ({ closeModal: () => {} }));
+vi.mock('../../../../ZoeW/src/features/config', () => ({ isPinFlowPending: () => false }));
+vi.mock('../../../../ZoeW/src/features/pin', () => ({ requestPinBeforeConfig: () => {}, resumeInSameSession: (run: () => unknown) => run }));
 
 import { firebaseState, lookupState } from '../../../../ZoeW/src/core/state';
 import { pullSheetListToScanQueue } from '../../../../ZoeW/src/features/sheet-list-pull';

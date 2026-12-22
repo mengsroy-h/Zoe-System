@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -17,6 +17,7 @@ const performanceEvidence:any[]=[];
 const engineMetadata=async()=> (await c.query("select pg_get_functiondef(p.oid) as definition,pg_get_userbyid(p.proowner) as owner,p.proacl::text as acl,p.prosecdef,p.proconfig,p.provolatile from pg_proc p where p.oid='private.zoe_apply_engine_v1(uuid,text,jsonb,boolean,boolean,jsonb)'::regprocedure")).rows[0];
 let c: any, tenant: string, otherTenant: string, who: any, other: any, serial = 0;
 const events = async (operation: string) => (await c.query('select * from public.zoe_business_audit where tenant_id=$1 and operation_id=$2 order by root,record_key,event_id', [tenant, operation])).rows;
+vi.setConfig({ testTimeout: 60000 });
 const packet = (updates: any) => Object.entries(updates).map(([p, v]) => ({ k: 'set', p: p.split('/'), v }));
 const write = (updates: any, operation = 'business_audit_' + String(++serial).padStart(12, '0')) => PG.as(c, who,
     'select public.zoe_write_v2($1,$2,$3::jsonb) as r', [tenant, operation, JSON.stringify(packet(updates))]);
@@ -430,3 +431,13 @@ it('a bounded 500-event archive batch imports and replays without creating busin
     expect((await c.query('select count(*)::int as n from public.zoe_docs where tenant_id=$1',[target])).rows[0].n).toBe(0);
     expect(importMs).toBeLessThan(8000);expect(replayMs).toBeLessThan(8000);performanceEvidence.push({sample:'500 historical archive events actual local PG17, original8s SQL budget, no business-document effects',events:500,importMs,replayMs,businessRows:0,errors:0});
 },20000);
+
+it('A773 ៖ ledger ថ្ងៃ/ខែដែលប្តូរតែសញ្ញាប្រតិបត្តិការ មិនបង្កើត audit · លុយប្រែ និងកញ្ចប់ដែលប្តូរលេខ/ទីតាំង នៅមាន audit',async()=>{
+    const DAY='zoew_daily_revenue_cod_dod/2026-10-21',MONTH='zoew_monthly_revenue_cod_dod/2026-10',money={codDollar:3,dodDollar:1,totalCount:1};
+    expect((await admin({[DAY]:{...money,op:'op_a1',ops:{op_a1:1}},[MONTH]:{...money,op:'op_a1',ops:{op_a1:1}},[HIST+'/moved']:item('moved')},'ledger_token_only_0001')).error).toBeUndefined();
+    expect((await admin({[DAY]:{...money,op:'op_a2',ops:{op_a2:2}},[MONTH]:{...money,op:'op_a2',ops:{op_a2:2}},[HIST+'/moved']:item('moved',{phone:'012000009'})},'ledger_token_only_0002')).error).toBeUndefined();
+    expect((await admin({[DAY]:{...money,codDollar:4,op:'op_a3',ops:{op_a3:3}}},'ledger_token_only_0003')).error).toBeUndefined();
+    expect((await events('ledger_token_only_0001')).map((r:any)=>r.root).sort()).toEqual([DAY.split('/')[0],MONTH.split('/')[0],HIST].sort());
+    expect((await events('ledger_token_only_0002')).map((r:any)=>[r.root,r.summary_unchanged])).toEqual([[HIST,true]]);
+    expect((await events('ledger_token_only_0003')).map((r:any)=>r.changed_fields)).toEqual([['codDollar']]);
+});

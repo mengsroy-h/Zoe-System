@@ -60,13 +60,13 @@ else {
     else oks.push(`README.md រាយកំណែ ${version}`);
 }
 
-/* ── ៣. ឧបករណ៍ក្នុង package.json ត្រូវមានឈ្មោះក្នុង docs/DEVELOPMENT.md ──
+/* ── ៣. ឧបករណ៍ក្នុង package.json ត្រូវមានឈ្មោះក្នុង docs/zoew/DEVELOPMENT.md ──
  *    (README ជាឯកសារ «របៀបប្រើ» តាមច្បាប់ ៩ ➜ ពាក្យបញ្ជាអ្នកអភិវឌ្ឍរស់នៅ docs/) */
 const scripts = Object.keys(JSON.parse(read('package.json')).scripts);
 const devDoc = read('../docs/zoew/DEVELOPMENT.md');
 const missingScripts = scripts.filter((s) => !devDoc.includes('npm run ' + s) && s !== 'dev' && s !== 'test');
-if (missingScripts.length) fails.push('docs/DEVELOPMENT.md ខ្វះពាក្យបញ្ជា ៖ ' + missingScripts.join(' · '));
-else oks.push(`ពាក្យបញ្ជា ${scripts.length} មានឈ្មោះក្នុង docs/DEVELOPMENT.md`);
+if (missingScripts.length) fails.push('docs/zoew/DEVELOPMENT.md ខ្វះពាក្យបញ្ជា ៖ ' + missingScripts.join(' · '));
+else oks.push(`ពាក្យបញ្ជា ${scripts.length} មានឈ្មោះក្នុង docs/zoew/DEVELOPMENT.md`);
 
 /* Deployment guidance is a bounded documentation contract, not proof of backend compatibility. */
 const deployment = devDoc.match(/### Deploy preview[^\n]*\n([\s\S]*?)(?=\n### |$)/)?.[1] || '';
@@ -80,7 +80,7 @@ const deployContracts = [
     ['preview trusted time', /server-time/.test(deployment) && /preview[^\n]*HTTP localhost[^\n]*403/.test(deployment)]
 ];
 for (const [name, valid] of deployContracts) {
-    if (!valid) fails.push(`docs/DEVELOPMENT.md deployment contract: ${name}`);
+    if (!valid) fails.push(`docs/zoew/DEVELOPMENT.md deployment contract: ${name}`);
     else oks.push(`deployment contract: ${name}`);
 }
 

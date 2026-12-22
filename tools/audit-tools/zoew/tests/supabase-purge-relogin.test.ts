@@ -54,7 +54,8 @@ const open = async (options: any = {}) => {
         if (fn === 'zoe_read') return { docs: [], now: Date.now() };
         return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] };
     } };
-    const db = createSupabaseDatabase(transport, hooks, { writeJournal: journal, registryPurge: helpers, retryStepsMs: [1], pollFallbackMs: 600000 });
+    const db = createSupabaseDatabase(transport, hooks, { writeJournal: journal, registryPurge: options.helpers || helpers, retryStepsMs: [1], pollFallbackMs: 600000 });
+    if (options.onDb) options.onDb(db);
     db.setTenantTopic(topic); db.setAuthed(true, scope); await turn();
     return { db, calls, journal, hooks };
 };
@@ -134,6 +135,28 @@ describe('Sentry JAVASCRIPT-REACT-1N ៖ purge ដែលកំពុងផ្ញ
             expect({ rows: journal.list(scope, topic).length, blocked: db.recoveryState().blocked,
                 executes: calls.filter(c => c.fn === 'zoe_purge_execute_v1').length })
                 .toEqual({ rows: 0, blocked: 0, executes: 0 });
+        } finally { db.close('test'); }
+    });
+
+    it('បណ្តាញដាច់រវាង status និង execute ➜ ម៉ោង server ចាស់ ➜ មិនផ្ញើ execute · អាន status ម្ដងទៀតមុន replay op_id ដើម', async () => {
+        const journal = createLocalWriteJournal();
+        journal.put(await purgeRow('sent', Date.now() - 60000));
+        let live: any = null, statuses = 0, dropped = false;
+        const { db, calls } = await open({ journal, helpers: { ...helpers, hash: (ops: any) => {
+            if (statuses === 1 && !dropped) { dropped = true; live.onBrowserOffline(); }
+            return helpers.hash(ops);
+        } }, onDb: (value: any) => { live = value; }, rpc: async (fn: string, args: any) => {
+            if (fn !== 'zoe_purge_status_v1') return undefined;
+            const purge = await binding(args.p_ops, args.p_op_id, 'unknown', 'none');
+            statuses++;
+            return { ok: true, seq: 1, docs: [], now: Date.now(), purge };
+        } });
+        try {
+            await vi.waitFor(() => expect(journal.list(scope, topic)).toEqual([]), { timeout: 3000, interval: 5 });
+            const purgeFns = calls.filter(c => c.fn.startsWith('zoe_purge_'));
+            expect(dropped).toBe(true);
+            expect(purgeFns.map(c => c.fn)).toEqual(['zoe_purge_status_v1', 'zoe_purge_status_v1', 'zoe_purge_execute_v1']);
+            expect(new Set(purgeFns.map(c => c.opId)).size).toBe(1);
         } finally { db.close('test'); }
     });
 

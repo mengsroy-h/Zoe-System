@@ -296,7 +296,13 @@ const PAGE_OPS = function () {
         let started = null;
         try {
             if (wanted === 'scan') {
+                // ផ្ទាំងបញ្ជីដែល op មុន (លុប · ស្តារ · កែតម្លៃ) ទុកបើក ➜ App មិនទទួលការស្កេន ➜ បិទដូចបុគ្គលិកចុច ✕ (A783)
+                for (const open of document.querySelectorAll('.modal')) {
+                    if (open.id && open.id !== 'loginModal' && open.id !== 'activationModal' && getComputedStyle(open).display !== 'none') w.closeModal(open.id);
+                }
+                if (typeof w.commitNow === 'function') w.commitNow();
                 w.triggerScanAction(code);
+                if (typeof w.commitNow === 'function') w.commitNow();
                 const bcText = document.getElementById('modalBarcodeText');
                 const modal = document.getElementById('phoneModal');
                 const open = modal && getComputedStyle(modal).display !== 'none';

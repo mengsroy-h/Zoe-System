@@ -4,6 +4,7 @@ import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
+import { modalIsOpen, registerModalMeta, setModalDisplay, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { saveEditedBarcodePrice } from '../../../../ZoeW/src/features/barcode-ops';
 import * as collected from '../../../../ZoeW/src/domain/collected';
@@ -91,6 +92,8 @@ beforeEach(() => {
     input('editBcCodInput', '20'); input('editBcDodInput', '0');
 });
 afterEach(() => {
+    setModalDisplay('editBarcodePriceModal', 'none');
+    unregisterModalMeta('editBarcodePriceModal');
     firebaseState.authGeneration++;
     vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); delete (window as any).ZoeErrors;
 });
@@ -137,6 +140,64 @@ describe('pricePending ៖ ទ្វារកែតម្លៃពិត និ�
         await saveEditedBarcodePrice(); await settle();
         expect(money()).toEqual([[10, 1], [10, 1]]);
         expect(row().pricePending).toBeUndefined();
+    });
+
+    it.each([
+        ['កញ្ចប់ត្រូវឧបករណ៍ផ្សេងដក', () => null, 'លែងមានក្នុងប្រព័ន្ធ'],
+        ['ឧបករណ៍ផ្សេងបិទ barcode', (value: any) => { value.barcodes[0].isClosed = true; return value; }, 'មិនបានកែតម្លៃទេ'],
+        ['ឧបករណ៍ផ្សេងកែតម្លៃមុន', (value: any) => { value.barcodes[0].cod = value.cod = value.price = 12; return value; }, 'មិនបានកែតម្លៃទេ'],
+        ['ប្រតិបត្តិការផ្សេងកាន់សោ', (value: any) => ({ ...value, clearClaim: 'owned_elsewhere' }), 'មិនបានកែតម្លៃទេ']
+    ])('server បដិសេធ admission ដាច់ខាត (%s) ➜ ប្រាប់ថាមិនបានកែ មិនសន្យាថា App នឹងបញ្ចប់', async (_name, change: any, text) => {
+        setAt(H + '/itemI', change(row())); uiState.toasts = [];
+        registerModalMeta('editBarcodePriceModal', {} as any);
+        setModalDisplay('editBarcodePriceModal', 'flex');
+        const before = JSON.stringify(lab.store);
+        await saveEditedBarcodePrice(); await settle();
+        const said = uiState.toasts.map((toast) => toast.msg).join(' | ');
+        expect(said).toContain(text);
+        expect(said).not.toContain('App នឹងបញ្ចប់ដោយស្វ័យប្រវត្តិ');
+        expect(JSON.stringify(lab.store)).toBe(before);
+        expect(alarm()).toBe(false);
+        expect(modalIsOpen('editBarcodePriceModal'), 'ផ្ទាំងកែតម្លៃបិទ').toBe(false);
+        if (row()) expect(dataState.scanHistory[0].barcodes[0]).toEqual(row().barcodes[0]);
+    });
+
+    it.each(['HTTP', 'SDK'])('ចាកចេញខណៈអានជួរតាម %s ក្រោយ admission ត្រូវបដិសេធ ➜ គ្មានសារ គ្មានផ្ទាំងបិទបើក គ្មានជួរហាងចាស់ក្នុងវគ្គថ្មី', async (route) => {
+        const value = row(); value.barcodes[0].isClosed = true; setAt(H + '/itemI', value); uiState.toasts = [];
+        registerModalMeta('editBarcodePriceModal', {} as any);
+        setModalDisplay('editBarcodePriceModal', 'flex');
+        const gate = deferred(); const reading = deferred(); const read = globalThis.fetch;
+        vi.stubGlobal('fetch', vi.fn(async (...args: any[]) => { reading.resolve(); await gate.promise; return (read as any)(...args); }));
+        if (route === 'SDK') {
+            const get = firebaseState.fb.get, made = firebaseState.fb.ref;
+            firebaseState.fb.ref = (db: any, p = '') => ({ ...made(db, p), toString: () => p });
+            firebaseState.fb.get = async (r: any) => { reading.resolve(); await gate.promise; return get(r); };
+        }
+        const operation = saveEditedBarcodePrice();
+        await reading.promise;
+        firebaseState.authGeneration++;
+        const shown = dataState.scanHistory = clone(dataState.scanHistory);
+        gate.resolve(); await operation; await settle();
+        expect(uiState.toasts).toEqual([]);
+        expect(modalIsOpen('editBarcodePriceModal')).toBe(true);
+        expect(dataState.scanHistory).toBe(shown);
+        expect(money()).toEqual([[10, 1], [10, 1]]);
+    });
+
+    it.each(['អាន server មិនបាន', 'សោរបស់យើងនៅលើ server'])('admission មិនទាន់ដឹងលទ្ធផល (%s) ➜ រក្សាសារ «កំពុងរង់ចាំ Server»', async (kind) => {
+        uiState.toasts = [];
+        intercept(async (r, update, original) => {
+            const result = await original(r, update);
+            if (r.path !== H + '/itemI') return result;
+            if (kind === 'អាន server មិនបាន') { setAt(H + '/itemI', null); lab.readFails = true; }
+            return { committed: false, snapshot: snap(r, null) };
+        });
+        await saveEditedBarcodePrice(); await settle();
+        const said = uiState.toasts.map((toast) => toast.msg).join(' | ');
+        expect(said).toContain('App នឹងបញ្ចប់ដោយស្វ័យប្រវត្តិ');
+        expect(said).not.toContain('មិនបានកែតម្លៃទេ');
+        expect(money()).toEqual([[10, 1], [10, 1]]);
+        expect(alarm()).toBe(true);
     });
 
     it.each([null, false, 'pending'])('mirror ACK %s មិនបញ្ចេញសោ', async (saved) => {

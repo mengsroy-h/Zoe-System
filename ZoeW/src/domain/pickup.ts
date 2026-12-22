@@ -417,27 +417,6 @@ function removePickupJournalEntry(id) {
     return saved;
 }
 
-function completeResetCancelledPickup(entry, epoch) {
-    const prefix = 'zoew_pickup_completed_v2:';
-    const key = prefix + entry.id;
-    const receipt = JSON.stringify({ id: entry.id, scope: entry.scope, uid: entry.uid, date: entry.date,
-        originalResetEpoch: entry.pickupResetEpoch, observedResetEpoch: epoch, outcome: 'reset-cancelled', completedAt: Date.now() });
-    if (!safeStoreSet(appLocalStore, key, receipt) || safeStoreGet(appLocalStore, key) !== receipt) {
-        pickupStorageFailure = liveShopScope();
-        pickupJournalChanged();
-        return false;
-    }
-    try {
-        const receipts = [];
-        for (let i = 0; i < appLocalStore.length; i++) {
-            const storedKey = appLocalStore.key(i);
-            if (storedKey?.startsWith(prefix) && storedKey !== key) receipts.push({ key: storedKey, at: JSON.parse(appLocalStore.getItem(storedKey)).completedAt || 0 });
-        }
-        receipts.sort((a, b) => a.at - b.at).slice(0, Math.max(0, receipts.length - PICKUP_JOURNAL_MAX + 1)).forEach((old) => safeStoreRemove(appLocalStore, old.key));
-    } catch (e) {}
-    return removePickupJournalEntry(entry.id);
-}
-
 export function pickupPendingSummary() {
     const scope = liveShopScope();
     const uid = firebaseState.auth?.currentUser?.uid;
@@ -1459,7 +1438,7 @@ export async function resumePickupIntents() {
                     }
                     return;
                 }
-                const retired = resetChanged ? completeResetCancelledPickup(stored, day.epoch) : removePickupJournalEntry(stored.id);
+                const retired = removePickupJournalEntry(stored.id);
                 if (restore && retired) await clearRestoreFinalization(stored.restorePlan.consumption.sourceId, stored.restorePlan.consumption.token,
                     () => pickupContextIsCurrent(context)).catch(() => {});
             }).finally(() => {

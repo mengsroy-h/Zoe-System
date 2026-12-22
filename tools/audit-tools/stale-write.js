@@ -76,15 +76,6 @@ function collectMemoryVars(fnNode) {
     return memoryVars;
 }
 
-function enclosingFunctionName(stack) {
-    for (let i = stack.length - 1; i >= 0; i--) {
-        const f = stack[i];
-        if (f.id && f.id.name) return f.id.name;
-        if (f.__name) return f.__name;
-    }
-    return '(anonymous)';
-}
-
 APPS.forEach((app) => {
     const file = path.join(ROOT, app, 'app.js');
     if (!fs.existsSync(file)) return;

@@ -3,7 +3,7 @@ import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/
  * ⛔ COD/DOD ពីបញ្ជី ZTO ត្រូវបង្គត់ជាសេនពេលទទួល (A557 · សំណើម្ចាស់គម្រោង «A557កែអោយស្អាតចុះ»)។
  *
  * ZTO (Cookie `pickNumber()` · Palm `cod`/`dod`) អាចផ្ញើតម្លៃលើស ២ ខ្ទង់ (ឧ. `1.005`)។ មុនការកែ `ztoListRowOf()` រក្សាវាដដែល ៖
- *   · Supabase ៖ `zoe_scan_commit_v1/v2` បដិសេធ (`bad_request` · `money`) ➜ កញ្ចប់រាប់ «បរាជ័យ» ហើយមិនបញ្ចូល
+ *   · Supabase ៖ `zoe_scan_commit_v3` បដិសេធ (`bad_request` · `money`) ➜ កញ្ចប់រាប់ «បរាជ័យ» ហើយមិនបញ្ចូល
  *   · Firebase ៖ rules ទទួល ➜ backend ពីរខុសគ្នា · ប្រអប់បង្ហាញ `toFixed(2)` ខុសពីតម្លៃដែលរក្សាទុក
  *   · leaf collected (`collectedMarkValueOf()` បង្គត់ JS) ≠ `round(cod, 2)` របស់ SQL (`1.005` ➜ `1` ធៀប `1.01`)
  * ក្រោយការកែ ៖ តម្លៃជួរ = ការបង្គត់ជាសេនរបស់ App (`statsMoney()`: ដូចការស្កេនដោយដៃ) ➜ ឆ្លងកិច្ចសន្យាប្រូតូកូលស្កេន (`scanProtocolMoney()`) ·

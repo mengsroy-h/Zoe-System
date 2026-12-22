@@ -226,6 +226,43 @@ describe('Supabase ៖ ចាកចេញពេល Server មិនឆ្លើ�
         expect(local.getItem(SB_AUTH_STORAGE_KEY)).not.toBeNull();
     });
 
+    it('⛔ A774 ៖ sync មកដល់ពេល Server កំពុងលុបចោល session ➜ គ្មាន RPC អនាមិក ហើយ listener មិនទទួល permission_denied', async () => {
+        const net = fakeNetwork('ok');
+        let release = () => {};
+        const held = new Promise<void>((resolve) => { release = resolve; });
+        const rpcs: { fn: string; authz: string }[] = [];
+        const fetch = async (input: any, init: any) => {
+            const u = String(input && input.url ? input.url : input);
+            const headers = (init && init.headers) || {};
+            const authz = String((typeof headers.get === 'function' ? headers.get('Authorization') : headers.Authorization) || '');
+            const fn = (u.match(/\/rest\/v1\/rpc\/(\w+)/) || [])[1];
+            if (fn) rpcs.push({ fn, authz });
+            if (u.includes('/auth/v1/logout')) await held;
+            if (fn && fn.startsWith('zoe_pull')) return new Response(JSON.stringify(authz ? { seq: 1, head: 1, more: false, reset: true, tenant: 't1', now: Date.now(), rows: [] }
+                : { code: '42501', message: 'permission denied for function ' + fn }), { status: authz ? 200 : 401, headers: { 'content-type': 'application/json' } });
+            return net.fetch(input, init);
+        };
+        const local = storeWith('live');
+        const a = boot({ ...net, fetch }, local);
+        await vi.waitFor(() => expect(a.auth.currentUser).not.toBeNull());
+        const db = a.sdk.getDatabase(a.app), errors: string[] = [];
+        let fired = 0;
+        a.sdk.onValue(a.sdk.ref(db, 'zoew_scan_history_cod_dod'), () => { fired++; }, (e: any) => { errors.push(e.message); });
+        await vi.waitFor(() => expect(fired).toBeGreaterThan(0));
+        const before = rpcs.length;
+        const leaving = a.sdk.signOut(a.auth);
+        await vi.waitFor(() => expect(local.getItem(SB_AUTH_STORAGE_KEY)).toBeNull());
+        a.sdk.goOffline(db);
+        a.sdk.goOnline(db);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        release();
+        await leaving;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(rpcs.slice(before).filter((one) => !one.authz)).toEqual([]);
+        expect(errors).toEqual([]);
+        expect(a.auth.currentUser).toBeNull();
+    });
+
     it('ទិសផ្ទុយ ៖ បណ្តាញល្អ + token នៅមាន ➜ Server លុបចោល session ដដែល (Bearer token នោះ) ម្តង', async () => {
         const net = fakeNetwork('ok');
         const local = storeWith('live');

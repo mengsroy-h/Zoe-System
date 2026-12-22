@@ -279,7 +279,7 @@ for (const app of ['ZoeW']) {
             + " ztoListSyncResult = { rows: [{ barcode: '77130500000001', phone: '0960007345' }] };", ctx);
         // ⛔ id ធុងសំរាមដែលរង់ចាំ PIN ៖ ស្តារ (`pendingRestoreId`) · លុបជាអចិន្ត្រៃយ៍ (`pendingPermanentDeleteId`) ជារបស់គណនី/ហាងនេះ ➜
         //    ចាកចេញ ➜ មិនរស់រាន (PIN ក្រោយ Login ហាងផ្សេងមិនត្រូវប៉ះធុងសំរាមចាស់) · ដាក់តម្លៃមុនសិន (null ស្រាប់ = ការការពារដែលងាប់)
-        //    · វាលក្នុងទិដ្ឋភាពវាស់ ៖ `let` ដើម (`_generated-state.json`) ឬ `uiState.<វាល>`
+        //    · វាលក្នុងទិដ្ឋភាពវាស់ ៖ `let` ដើម (`generated-state.json`) ឬ `uiState.<វាល>`
         const pendingExpr = (n) => {
             const decl = (src.match(new RegExp('^ *let ' + n + ' = .*$', 'm')) || [])[0];
             if (decl) { try { vm.runInContext(decl, ctx); } catch (e) {} return n; }

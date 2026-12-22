@@ -737,8 +737,9 @@ it('C04 minimum៖ schema និង receipt/quota/retention contract ដដែ�
     const palmRelations = new Set(['zto_palm_blobs', 'zto_palm_blobs_pkey', 'zto_palm_blobs_journal_age_idx', 'zto_palm_probe', 'zto_palm_probe_pkey', 'zto_palm_route', 'zto_palm_route_pkey',
         'zto_palm_store_secret', 'zto_palm_store_secret_pkey']);
     const isPalmStore = (row: any) => row.schema === 'private' && palmRelations.has(row.name);
+    const isRuleNode = (row: any) => row.schema === 'private' && ['zoe_rule_nodes', 'zoe_rule_nodes_pkey'].includes(row.name);
     const reviewedRuntime = projectReviewedBusinessAudit(projectReviewedAttestation(projectReviewedDeviceLabel(contractRuntime), 'force_rls'), 'force_rls');
-    const runtimeC04Relations = reviewedRuntime.relations.filter((row: any) => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row) && !isPalmStore(row));
+    const runtimeC04Relations = reviewedRuntime.relations.filter((row: any) => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row) && !isPalmStore(row) && !isRuleNode(row));
     expect(runtimeC04Relations).toEqual(contractAfter.relations);
     expect(contractRuntime.relations.filter(isDailyDelta).map((row: any) => row.name)).toEqual([...deltaRelations]);
     expect(contractRuntime.relations.filter(isPerfIndex).map((row: any) => row.name)).toEqual([...perfIndexes]);
@@ -747,6 +748,9 @@ it('C04 minimum៖ schema និង receipt/quota/retention contract ដដែ�
     const palmRows = contractRuntime.relations.filter(isPalmStore);
     expect(palmRows.map((row: any) => row.name).sort()).toEqual([...palmRelations].sort());
     expect(palmRows.filter((row: any) => row.kind === 'r').every((row: any) => row.rls === true && row.acl === '{postgres=arwdDxtm/postgres}')).toBe(true);
+    const ruleNodes = contractRuntime.relations.filter(isRuleNode);
+    expect(ruleNodes.map((row: any) => row.name + ':' + row.kind).sort()).toEqual(['zoe_rule_nodes:r', 'zoe_rule_nodes_pkey:i']);
+    expect(ruleNodes.filter((row: any) => row.kind === 'r').every((row: any) => row.rls === true && row.acl === '{postgres=arwdDxtm/postgres}')).toBe(true);
     expect(contractRuntime.receiptConstraints).toEqual(contractAfter.receiptConstraints);
     const housekeepingSelfMark = ["    prior_raw text := current_setting('zoe.raw_docs', true);\n", "    perform set_config('zoe.raw_docs', 'on', true);\n",
         "    perform set_config('zoe.raw_docs', coalesce(prior_raw, ''), true);\n"];
@@ -809,7 +813,7 @@ it('C04 reviewed restore authority rejects ACL, RLS, column, index, namespace an
         'zoe_restore_policy_events_pkey', 'zoe_restore_policy_events_tenant_idx']);
     const engine = (await admin.query("select pg_get_functiondef('private.zoe_apply_engine_v1(uuid,text,jsonb,boolean,boolean,jsonb)'::regprocedure) as definition")).rows[0].definition;
     const fragment = "        ctx := private.zoe_restore_rules_cache_v1(ctx) || jsonb_build_object('now',private.zoe_now_ms());\n";
-    for (const changed of [engine.replace(fragment, ''), engine.replace(fragment, fragment + fragment), engine.replace('private.zoe_now_ms());\n        foreach loc', '0);\n        foreach loc')])
+    for (const changed of [engine.replace(fragment, ''), engine.replace(fragment, fragment + fragment), engine.replace('private.zoe_now_ms());\n        for loc in', '0);\n        for loc in')])
         expect(() => projectAttestationEngine(changed)).toThrow('Reviewed attestation engine cache changed');
     expect(projectAuditEngine(projectAttestationEngine(projectStartSeqEngine(engine.replace("'quota_exceeded'", "'mutated_quota_check'"))))).not.toBe(auditEngineBefore);
 });

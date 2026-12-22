@@ -82,6 +82,7 @@ function listAllDocs(dir, rel, out) {
         if (entry.name === 'node_modules' || entry.name === '.git') return;
         const next = rel ? rel + '/' + entry.name : entry.name;
         if (next === 'docs/HISTORY.md' || next === 'docs/HISTORY-ARCHIVE.md') return;
+        if (next === '.claude/rules') return;
         if (entry.isDirectory()) listAllDocs(path.join(dir, entry.name), next, out);
         else if (/\.md$/i.test(entry.name) && next !== 'CLAUDE.md' && next !== 'AGENTS.md') out.push(next);
     });
@@ -183,8 +184,14 @@ check(scanned === alreadyScanned.size,
 
 // ⛔ ទិសផ្ទុយ ៖ ច្បាប់ខ្លួនវាត្រូវនៅរស់ក្នុង CLAUDE.md — បើនរណាលុបច្បាប់ ៩
 // ចោល នោះ checker នេះក្លាយជាការចាក់សោដោយគ្មានមូលដ្ឋាន។
-const claude = fs.existsSync(path.join(ROOT, 'CLAUDE.md'))
-    ? fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8') : '';
+// ច្បាប់រស់នៅ `CLAUDE.md` (ការងារគ្រប់ប្រភេទ) + `.claude/rules/*.md` (តាមផ្នែក) ➜ ការពិនិត្យអានទាំងអស់ជាអត្ថបទតែមួយ
+// (ផ្នែក ៩ ចាក់សោរចនាសម្ព័ន្ធ · ទំហំ · ការគ្របដណ្តប់)។
+const claudeCore = fs.existsSync(path.join(ROOT, 'CLAUDE.md')) ? fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8') : '';
+const RULES_DIR = path.join(ROOT, '.claude/rules');
+const ruleFiles = (fs.existsSync(RULES_DIR) ? fs.readdirSync(RULES_DIR) : []).filter((name) => name.endsWith('.md')).sort()
+    .map((name) => ({ name, text: fs.readFileSync(path.join(RULES_DIR, name), 'utf8') }));
+const RULE_HEAD_RE = /^---\npaths:\n((?: {2}- "[^"\n]+"\n)+)---\n\n# [^\n]+\n\n> One area of \[CLAUDE\.md\]\(\.\.\/\.\.\/CLAUDE\.md\): [^\n]+\n/;
+const claude = [claudeCore, ...ruleFiles.map((file) => file.text.replace(RULE_HEAD_RE, ''))].join('\n');
 check(/README files describe\s+\*{0,2}usage only/.test(claude) && /Never\s+copy\s+assertion\s+counts\s+into\s+a\s+README/.test(claude),
     '⛔ ទិសផ្ទុយ ៖ ច្បាប់ ៩ នៅរស់ក្នុង CLAUDE.md (មូលដ្ឋាននៃ checker នេះ)');
 // ⛔ ទិសផ្ទុយ ៖ ច្បាប់ដែលពង្រីកវិសាលភាពទៅ **គ្រប់ `.md`** ក៏ត្រូវរស់ក្នុង
@@ -325,8 +332,7 @@ for (const app of Object.keys(APPS)) {
     const m = fs.readFileSync(f, 'utf8').match(/CACHE_VERSION\s*=\s*'([^']+)'/);
     if (m) cacheVersion[app] = m[1];
 }
-const claudeText = fs.existsSync(path.join(ROOT, 'CLAUDE.md'))
-    ? fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8') : '';
+const claudeText = claude;
 const headRows = [];
 for (const app of Object.keys(APPS)) {
     const re = new RegExp('^\\| \\*\\*' + app + '\\*\\* \\|.*?`([0-9]+\\.[0-9]+\\.[0-9]+)`\\s*\\(`([^`]+)`\\)', 'm');
@@ -575,7 +581,7 @@ check(appLineCount > 1000, 'ជាន់អប្បបរមា ៖ អាន `
 // session) ខណៈ `CLAUDE.md` រាយ `setsid nohup … &` — ហើយការព្រមាន `pkill`
 // របស់វាចង្អៀតជាងច្បាប់ដើម។ ⛔ `docs/` ជាផ្ទះរបស់ប្រវត្តិ ➜ លើកលែង។
 const fenceOwners = new Map();
-listAllDocs(ROOT, "", []).concat(["CLAUDE.md", "AGENTS.md"]).forEach((rel) => {
+listAllDocs(ROOT, "", []).concat(["CLAUDE.md", "AGENTS.md"], ruleFiles.map((file) => '.claude/rules/' + file.name)).forEach((rel) => {
     if (/^docs[\\/]/.test(rel)) return;
     let text = '';
     try { text = fs.readFileSync(path.join(ROOT, rel), 'utf8'); } catch (e) { return; }
@@ -655,7 +661,6 @@ const healthClaims = listMarkdownFiles(ROOT, '', [])
         return hit ? { rel: rel, claimed: khmerToInt(hit[1] || hit[2] || hit[3]) } : null;
     })
     .filter(Boolean);
-const HEALTH_CLAIM_DOCS = healthClaims.map((c) => c.rel);
 check(healthClaims.length >= 3,
     'ជាន់អប្បបរមា ៖ ដេរីវេឯកសារដែលអះអាងចំនួនជួរ 🩺 បានយ៉ាងតិច ៣',
     healthClaims.map((c) => c.rel + '=' + c.claimed).join(' · '));
@@ -1040,6 +1045,61 @@ check(SHIPPED_APP_TEXT.length > 200000, 'ជាន់អប្បបរមា �
     check(linkCount >= 100, 'ជាន់អប្បបរមា ៖ តំណក្នុងស្រុកយ៉ាងតិច ១០០', linkCount);
     check(broken.length === 0, '⛔ ឯកសាររស់ ៖ តំណក្នុងស្រុកទាំងអស់ត្រូវចង្អុលទៅឯកសារដែលមានពិត',
         broken.slice(0, 8).join(' · '));
+
+    // ⛔ ផ្លូវឯកសារក្នុង inline code (`src/….json` · `tools/….mjs`) ចាស់ស្ងាត់ដូចតំណបាក់ដែរ ៖ ការផ្លាស់ឯកសារទុកតារាង
+    //    «ប្រភពការពិត» ចង្អុលទៅឯកសារដែលលែងមាន ហើយអ្នកយាមតំណ `[x](y)` មើលមិនឃើញ (A781)។ ប្រវត្តិលើកលែង ៖ វារៀបរាប់
+    //    ឯកសារដែលបានដក។ ឯកសារផលិត (gitignore · build វាស់) លើកលែងតាមឈ្មោះច្បាស់។
+    const PATH_ROOTS = /^(?:tools|ZoeW|ZoeKeyGen|supabase|docs|src|\.github|\.claude)\//;
+    const GENERATED_PATHS = /^(?:ZoeW\/dist-audit\/|tools\/audit-tools\/emu\/real\.rules\.json$)/;
+    const pathExists = (rel, docDir) => existsInSource(path.join(zoewDir, rel))
+        || [ROOT, testsRoot].filter(Boolean).some((base) => [rel, path.join('ZoeW', rel), path.join('supabase', rel), path.join(docDir, rel)]
+            .some((candidate) => fs.existsSync(path.join(base, candidate))));
+    const ghostPaths = (text, docDir) => {
+        const out = { seen: 0, ghosts: [] };
+        for (const match of text.matchAll(/`([A-Za-z0-9_.@/-]+\.(?:tsx?|m?js|cjs|json|sql|md|ya?ml|sh|css|html|toml|gs|cmd|ps1|java|xml|gradle))`/g)) {
+            const rel = match[1];
+            if (!PATH_ROOTS.test(rel) || GENERATED_PATHS.test(rel)) continue;
+            out.seen++;
+            if (!pathExists(rel, docDir)) out.ghosts.push(rel);
+        }
+        return out;
+    };
+    let pathCount = 0;
+    const goneFiles = [];
+    living.forEach((f) => {
+        const rel = path.relative(ROOT, f).split(path.sep).join('/');
+        if (/^docs\/HISTORY/.test(rel)) return;
+        const found = ghostPaths(fs.readFileSync(f, 'utf8'), path.dirname(rel));
+        pathCount += found.seen;
+        found.ghosts.forEach((ghost) => goneFiles.push(rel + ' ➜ ' + ghost));
+    });
+    if (testsRoot) {
+        check(pathCount >= 150, 'ជាន់អប្បបរមា ៖ ផ្លូវឯកសារក្នុង inline code យ៉ាងតិច ១៥០', 'រកបាន ' + pathCount);
+        check(goneFiles.length === 0, '⛔ ឯកសាររស់ ៖ ផ្លូវឯកសារក្នុង inline code ត្រូវចង្អុលទៅឯកសារដែលមានពិត (មិនរាប់ប្រវត្តិ)',
+            [...new Set(goneFiles)].slice(0, 8).join(' · '));
+        const probe = ghostPaths('`src/_zz-gone.json` · `src/main.tsx` · `tools/audit-tools/run-all.sh` · `.github/workflows/audit.yml` · `ZoeW/dist-audit/ZoeW/app.js`', 'docs/zoew');
+        check(probe.seen === 4 && probe.ghosts.join() === 'src/_zz-gone.json', 'probe ទិសទាំង ២ ៖ ផ្លូវខ្មោចធ្លាក់ · ផ្លូវពិត ៣ ឆ្លង · ឯកសារផលិតមិនរាប់', JSON.stringify(probe));
+        // ⛔ កូដ (comment · សារកំហុស) ដែលបញ្ជូនអ្នកអានទៅ `docs/….md` ដែលបានផ្លាស់ទី ក៏ជាផ្លូវខ្មោចដែរ (A781)។
+        //    ថត `tests/` លើកលែង ៖ តេស្តបង្កើតឈ្មោះក្លែងដោយចេតនា។
+        const DOC_IN_CODE = /(?<![A-Za-z0-9_./-])(?:\.\.\/)*(docs\/[A-Za-z0-9_/-]+\.md)/g;
+        const ghostDocs = (text) => [...text.matchAll(DOC_IN_CODE)].map((match) => match[1]).filter((rel) => !fs.existsSync(path.join(testsRoot, rel)));
+        const codeGhosts = [];
+        let codeDocs = 0;
+        const walkCode = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
+            if (['node_modules', 'vendor', 'tests', 'dist-audit', 'test-results'].includes(entry.name)) return;
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) return walkCode(full);
+            if (!/\.(?:tsx?|m?js|cjs|sh|css|gs|cmd|ps1)$/.test(entry.name)) return;
+            const text = fs.readFileSync(full, 'utf8');
+            codeDocs += (text.match(DOC_IN_CODE) || []).length;
+            ghostDocs(text).forEach((rel) => codeGhosts.push(path.relative(testsRoot, full) + ' ➜ ' + rel));
+        });
+        ['ZoeW/src', 'ZoeW/netlify', 'ZoeKeyGen', 'supabase', 'tools'].forEach((dir) => walkCode(path.join(testsRoot, dir)));
+        check(codeDocs >= 40, 'ជាន់អប្បបរមា ៖ កូដយោង `docs/….md` យ៉ាងតិច ៤០', 'រកបាន ' + codeDocs);
+        check(codeGhosts.length === 0, '⛔ កូដ ៖ រាល់ `docs/….md` ដែលយោង ត្រូវជាឯកសារដែលមានពិត', [...new Set(codeGhosts)].slice(0, 8).join(' · '));
+        const gone = 'docs/' + 'zz-gone.md';
+        check(ghostDocs('មើល `' + gone + '` · `docs/HISTORY.md` · ../docs/zoew/DEVELOPMENT.md').join() === gone, 'probe ទិសទាំង ២ ៖ `docs/….md` ខ្មោចក្នុងកូដធ្លាក់ · ឯកសារពិត ២ ឆ្លង');
+    }
 }
 
 // ⛔ កូនសោ storage ជា **ស្នាមភ្ជាប់ដែលដេរីវេបាន** ៖ ឈ្មោះមានទម្រង់ច្បាស់
@@ -1065,7 +1125,7 @@ const siteInputExists = /ztoListSite/i.test(zoewHtml);
 // ផុតកំណត់ ➜ ឯកសារថ្មីដែលរៀបរាប់ផ្ទៃដដែល រអិលកាត់ស្ងាត់ៗ)។ `CLAUDE.md`
 // និងសៀវភៅណែនាំក្នុង App ចូលរួមដែរ ព្រោះទាំង ២ ណែនាំអ្នកអាន។
 const SITE_DOC_FILES = listAllDocs(ROOT, '', [])
-    .concat(['CLAUDE.md', 'AGENTS.md', 'ZoeW/guide.html', 'ZoeKeyGen/guide.html'])
+    .concat(['CLAUDE.md', 'AGENTS.md', 'ZoeW/guide.html', 'ZoeKeyGen/guide.html'], ruleFiles.map((file) => '.claude/rules/' + file.name))
     .filter((rel) => fs.existsSync(path.join(ROOT, rel)));
 // «បំពេញលេខសាខា…» · «លេខសាខា…បំពេញក្នុង App» · «លេខសាខា…រស់ក្នុងឧបករណ៍»
 const SITE_MANUAL_RE = /(បំពេញ[^។\n]{0,40}លេខសាខា|លេខសាខា[^។\n]{0,40}(?:បំពេញក្នុង App|បំពេញក្នុង|រស់ក្នុងឧបករណ៍|រស់ក្នុង ZoeW))/;
@@ -1286,6 +1346,8 @@ function emuRunnerTargets(runAll) {
     // ⛔ កំណត់ចំណាំកំណែ (🔔) ពិពណ៌នាឥរិយាបថ មិនមែនរបាយការណ៍ការកែ ៖ «កែការស៊ីង… និងពង្រឹង…» (A263 DOC-4) ជាការប្រៀបធៀបនឹងកំណែមុន
     //    ➜ ហាមតែពាក្យ «កែការ/កែបញ្ហា/កែកំហុស/កែលម្អ/ពង្រឹង/ជួសជុល» ក្នុង announcements · «កែតម្លៃ» · «កែលេខ» (សកម្មភាពអ្នកប្រើ) នៅបាន
     const NOTE_CHANGE_RE = /ពង្រឹង|កែលម្អ|កែ(?:ការ|បញ្ហា|កំហុស)|ជួសជុល/;
+    // ⛔ «លឿនជាង» ដោយមិនប្រាប់ថាជាងអ្វី = ជាងកំណែមុន (A786) · «លឿនជាង Cookie» ប្រៀបជម្រើស ២ ដែលមានស្រាប់ ➜ នៅបាន
+    const NOTE_COMPARE_RE = /(?:លឿន|រហ័ស|យឺត|រលូន|ស្រាល|ងាយ|ច្បាស់|ល្អ|ស្អាត|រឹងមាំ|ឆ្លាត|ត្រឹមត្រូវ)ជាង(?=\s*(?:$|[។,·;)»]|ហើយ|និង|ទោះ|ពេល))/;
     const first = (cands) => cands.map((c) => path.join(ROOT, c)).find((f) => fs.existsSync(f)) || '';
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return ''; } };
     const htmlText = (src) => src.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n');
@@ -1322,6 +1384,7 @@ function emuRunnerTargets(runAll) {
         noteItems = items.length;
         items.forEach((it) => [it.title, it.body].concat(it.points || []).forEach((t) => {
             if (typeof t === 'string' && STATIC_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + STATIC_RE.exec(t)[0] + '» ' + t.slice(0, 70));
+            if (typeof t === 'string' && NOTE_COMPARE_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + NOTE_COMPARE_RE.exec(t)[0] + '» ' + t.slice(0, 70));
             if (typeof t === 'string' && NOTE_CHANGE_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + NOTE_CHANGE_RE.exec(t)[0] + '» ' + t.slice(0, 70));
         }));
     }
@@ -1342,6 +1405,10 @@ function emuRunnerTargets(runAll) {
     const noteGood = ['កែតម្លៃកញ្ចប់បានពីម៉ឺនុយជួរ', 'ចុច ✏️ កែលេខ ដើម្បីប្តូរលេខទូរស័ព្ទ', 'ឧបករណ៍ទាំងអស់ក្នុងហាងអនុវត្តច្បាប់ធុងសំរាមដូចគ្នា'];
     check(noteBad.every((t) => NOTE_CHANGE_RE.test(t)) && noteGood.every((t) => !NOTE_CHANGE_RE.test(t)),
         'កំណត់ចំណាំកំណែ ៖ probe ទិសទាំង ២ (ពាក្យរាយការណ៍ការកែត្រូវចាប់ · «កែតម្លៃ» · «កែលេខ» · ឥរិយាបថបច្ចុប្បន្ន មិនចាប់)');
+    const compareBad = ['ហាង Supabase រក្សាទុកលឿនជាង', 'ការដក បានលឿនជាង ហើយការចាកចេញស្អាត', 'បញ្ជីរលូនជាង។'];
+    const compareGood = ['ការបញ្ជូនតាម Palm លឿនជាង Cookie', 'ថ្ងៃចាស់ជាងនោះ App ទាញពេលបើក', 'រក្សាទុកបានរហ័ស ទោះ App ទើបភ្ជាប់'];
+    check(compareBad.every((t) => NOTE_COMPARE_RE.test(t)) && compareGood.every((t) => !NOTE_COMPARE_RE.test(t)),
+        'កំណត់ចំណាំកំណែ ៖ probe ទិសទាំង ២ (ការប្រៀបដែលមិនប្រាប់ថាជាងអ្វីត្រូវចាប់ · ប្រៀបជម្រើសពីរ · ល្បឿនបច្ចុប្បន្ន មិនចាប់)');
     check(!!guide && !!kgHtml && !!notes && noteItems >= 1 && codeFiles.length >= 2,
         'អត្ថបទក្នុង App ៖ ជាន់អប្បបរមា — សៀវភៅ · ZoeKeyGen · កំណត់ចំណាំកំណែ (≥ ១ ៖ ម្ចាស់គម្រោងទុកតែធាតុ update ចុងក្រោយ) · កូដ App ទាំង ២',
         JSON.stringify({ guide: !!guide, kgHtml: !!kgHtml, notes: noteItems, code: codeFiles.length }));
@@ -1448,7 +1515,7 @@ function emuRunnerTargets(runAll) {
 
     const allVersions = versionHeads(hist).concat(versionHeads(histArchive));
     const allIds = findingIds(hist).concat(findingIds(histArchive));
-    check(versionHeads(hist).length >= 50 && allVersions.length >= 150 && dupsOf(allVersions).length === 0,
+    check(versionHeads(hist).length >= 10 && allVersions.length >= 400 && dupsOf(allVersions).length === 0,
         '⛔ ប្រវត្តិ ៖ ក្បាលកំណែ `### [X.Y.Z]` មួយក្នុងមួយកំណែ ក្នុង HISTORY.md + HISTORY-ARCHIVE.md (កុំសរសេរកំណែដដែល ២ ដង)',
         'ស្ទួន ៖ ' + dupsOf(allVersions).join(' · ') + ' · សរុប ' + allVersions.length);
     check(allIds.length >= 100 && dupsOf(allIds).length === 0,
@@ -1494,6 +1561,60 @@ function emuRunnerTargets(runAll) {
         && pendingChars('## 📌 x\n' + 'a\n'.repeat(85) + '## 📗 y\n') <= PENDING_MAX_CHARS && repeatedPhrases(probeClaude).length >= 1 && indexOrderProblems(probeDoc).length === 1
         && repeatedPhrases('alpha beta gamma delta epsilon zeta eta theta iota kappa lambda\nmu nu\n').length === 0,
         'ផ្នែក ៨ ៖ probe ទិសទាំង ២ (កំណែស្ទួន · លេខស្ទួន · លំដាប់ខុស · 📌 វែង (បន្ទាត់ · តួ) · ឃ្លាស្ទួន · លិបិក្រមមិនតម្រៀប ➜ ចាប់ · អត្ថបទធម្មតា ➜ មិនចាប់)');
+})();
+
+// ============================================================================
+// ផ្នែក ៩ — ច្បាប់តាមផ្នែក `.claude/rules/*.md` (A777 · សំណើម្ចាស់ ៖ «ងាយស្រួល session ក្រោយធ្វើការ»)
+// ============================================================================
+//
+// មុននេះ `CLAUDE.md` តែមួយមាន ~៤៥០ ០០០ តួ ➜ រាល់ session ផ្ទុកច្បាប់ទាំងអស់ ទោះកែតែបន្ទាត់ CSS មួយ។ Claude Code ផ្ទុក
+// `.claude/rules/<x>.md` តែពេលបើកឯកសារដែលត្រូវនឹង `paths` ➜ ចន្លោះថ្មីដែលត្រូវយាម ៖ (១) ស្នូលរីកធំវិញ · (២) ឯកសារ source ដែល
+// គ្មាន `paths` ណាគ្រប (ច្បាប់មិនដែលផ្ទុក) · (៣) glob ងាប់ · (៤) ឯកសារច្បាប់ដែលផែនទីមិនរាយ។
+(function areaRules() {
+    const CORE_MAX_CHARS = 48000;
+    check(claudeCore.length > 20000 && claudeCore.length <= CORE_MAX_CHARS,
+        '⛔ CLAUDE.md ៖ ស្នូល ≤ ' + CORE_MAX_CHARS + ' តួ (ច្បាប់តាមផ្នែក ➜ `.claude/rules/`)', 'តួ ' + claudeCore.length);
+    check(ruleFiles.length >= 10, 'ជាន់អប្បបរមា ៖ ឯកសារច្បាប់តាមផ្នែក ≥ ១០', 'រកបាន ' + ruleFiles.length);
+    const front = (text) => {
+        const m = RULE_HEAD_RE.exec(text);
+        return m ? m[1].trimEnd().split('\n').map((line) => line.slice(5, -1)) : null;
+    };
+    const shapes = ruleFiles.map((file) => ({ name: file.name, globs: front(file.text) }));
+    check(shapes.every((x) => x.globs), '⛔ ច្បាប់តាមផ្នែក ៖ frontmatter `paths` ត្រឹមត្រូវ · ចំណងជើង · តំណទៅ CLAUDE.md',
+        shapes.filter((x) => !x.globs).map((x) => x.name).join(' · '));
+    const unlisted = ruleFiles.filter((file) => !claudeCore.includes('](.claude/rules/' + file.name + ') |')).map((file) => file.name);
+    const phantom = [...claudeCore.matchAll(/\.claude\/rules\/([a-z0-9-]+\.md)/g)].map((m) => m[1]).filter((name) => !ruleFiles.some((file) => file.name === name));
+    check(unlisted.length === 0 && phantom.length === 0, '⛔ ផែនទី CLAUDE.md រាយឯកសារច្បាប់ទាំងអស់ ហើយគ្មានឈ្មោះខ្មោច',
+        'មិនរាយ ' + unlisted.join(' · ') + ' · ខ្មោច ' + phantom.join(' · '));
+    const expand = (glob) => {
+        const m = /\{([^{}]*)\}/.exec(glob);
+        return m ? m[1].split(',').flatMap((part) => expand(glob.slice(0, m.index) + part + glob.slice(m.index + m[0].length))) : [glob];
+    };
+    const matcher = (glob) => {
+        const body = glob.replace(/[.+^$()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*/g, (x) => (x === '**/' ? '(?:.*/)?' : x === '**' ? '.*' : '[^/]*'));
+        return new RegExp('^' + body + '$');
+    };
+    check(matcher('a/**').test('a/b/c.ts') && !matcher('a/*.ts').test('a/b/c.ts') && expand('x/{a,b}.ts').length === 2,
+        'ជាន់អប្បបរមា ៖ ឧបករណ៍ផ្គូផ្គង glob ស្គាល់ ** · * · {a,b}');
+    const source = process.env.ZOE_REPO_ROOT || ROOT;
+    const files = [];
+    (function walk(rel) {
+        for (const entry of fs.readdirSync(path.join(source, rel), { withFileTypes: true })) {
+            const next = rel ? rel + '/' + entry.name : entry.name;
+            if (['node_modules', '.git', 'dist', 'dist-audit', '.gradle', 'build'].includes(entry.name) || /^\.tmp-|\.tsbuildinfo$/.test(entry.name)) continue;
+            if (entry.isDirectory()) walk(next); else files.push(next);
+        }
+    })('');
+    const patterns = shapes.flatMap((x) => (x.globs || []).flatMap((glob) => expand(glob).map((one) => ({ name: x.name, glob, one, re: matcher(one) }))));
+    check(patterns.length > 100 && files.length > 700, 'ជាន់អប្បបរមា ៖ glob និងឯកសារ repo ត្រូវបានរាប់ពិត', patterns.length + ' glob · ' + files.length + ' ឯកសារ');
+    const dead = patterns.filter((x) => !files.some((file) => x.re.test(file)));
+    check(dead.length === 0, '⛔ ច្បាប់តាមផ្នែក ៖ គ្មាន glob ងាប់ (ឯកសារប្តូរឈ្មោះ ➜ កែ `paths`)', dead.slice(0, 12).map((x) => x.name + ' «' + x.one + '»').join('\n        '));
+    const SOURCE_RE = /^(?:ZoeW\/(?:src|netlify|public|android|scripts|resources)\/|ZoeW\/[^/]+$|ZoeKeyGen\/|supabase\/|tools\/|\.github\/|firebase-database\.rules)/;
+    const NO_RULE_RE = /(?:^|\/)(?:README[^/]*\.md|LICENSE|\.gitignore|\.gitattributes|\.npmrc)$/;
+    const wanted = files.filter((file) => SOURCE_RE.test(file) && !NO_RULE_RE.test(file));
+    const naked = wanted.filter((file) => !patterns.some((x) => x.re.test(file)));
+    check(wanted.length > 500 && naked.length === 0, '⛔ រាល់ឯកសារ source មានច្បាប់តាមផ្នែកយ៉ាងតិចមួយគ្រប (`paths`)',
+        naked.length + ' គ្មានច្បាប់ ៖ ' + naked.slice(0, 40).join(' · '));
 })();
 
 // BEGIN operational-doc-contracts

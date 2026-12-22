@@ -706,7 +706,7 @@ const c4 = newCase([['tools/audit-tools/fx-p1.js', { ms: 50 }], ['tools/audit-to
 const body4 = ['fx-p1', 'fx-p2', 'fx-f1', 'fx-p3'].map((t) => 'run "' + t + '" node tools/audit-tools/' + t + '.js').join('\n')
     + '\nrun "emu/fx-s1" node ' + EMU + 'fx-s1.js';
 const state = path.join(c4, 'state.tsv');
-const st1 = runHarness(c4, body4, { RUNALL_JOBS: '3', RUNALL_STATE: state, RUNALL_TREE_HASH: 'aaaa1111' });
+runHarness(c4, body4, { RUNALL_JOBS: '3', RUNALL_STATE: state, RUNALL_TREE_HASH: 'aaaa1111' });
 let rows = [];
 try { rows = fs.readFileSync(state, 'utf8').split('\n').filter((l) => l && l[0] !== '#').map((l) => l.split('\t')); } catch (e) {}
 ok('⛔ state ៖ ១ បន្ទាត់/checker (ស្លាក · សាលក្រម · វិនាទី · hash · អត្ថបទ)', rows.length === 5
@@ -977,7 +977,11 @@ async function sectionSix() {
     const matrix = publicMatrix ? publicMatrix.map((entry) => entry.shard) : [];
     ok('audit.yml ៖ លេខផ្នែក = 1..N ហើយ N ស្មើ matrix.n ក្នុង RUNALL_SHARD (ឃើញ [' + matrix.join(',') + '] · /' + N + ')',
         N >= 1 && JSON.stringify(matrix) === JSON.stringify(Array.from({ length: N }, (_, i) => i + 1)), { matrix, N });
-    const runbook = (() => { try { return fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8'); } catch (e) { return ''; } })();
+    const runbook = (() => {
+        const rules = path.join(ROOT, '.claude/rules');
+        try { return [path.join(ROOT, 'CLAUDE.md'), ...fs.readdirSync(rules).filter((f) => f.endsWith('.md')).sort().map((f) => path.join(rules, f))].map((f) => fs.readFileSync(f, 'utf8')).join('\n'); }
+        catch (e) { return ''; }
+    })();
     const rbLine = (runbook.match(/^[A-Z_=1 ]*_STRICT=1[A-Z_=1 ]* bash tools\/audit-tools\/run-all\.sh/m) || [''])[0];
     const rbFlags = [...rbLine.matchAll(/([A-Z0-9_]+_STRICT)=1/g)].map((m) => m[1]);
     const shardStep = (wf.match(/^      - name: run-all\.sh \(ផ្នែក[^\n]*(?:\n(?!      -)[^\n]*)*/m) || [''])[0];

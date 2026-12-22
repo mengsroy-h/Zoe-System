@@ -752,7 +752,18 @@ export async function saveEditedBarcodePrice() {
         await withPriceOperationLock(handle.marker.token, async () => {
             const admitted = await notifyIfSlow(admitPriceOperation(handle), TRASH_WRITE_SLOW_NOTICE_MS,
                 "⏳ កំពុងផ្ទៀងសោមុនកែទឹកប្រាក់ — សូមកុំកែម្ដងទៀត។");
-            if (!admitted || !current()) { hold(null, 'admission'); return; }
+            if (!current()) return;
+            if (!admitted) {
+                const row = await readRestoreServerNode(handle.sdk, handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId);
+                if (!current()) return;
+                if (row?.pricePending?.token === handle.marker.token) { hold(null, 'admission'); return; }
+                closeModal('editBarcodePriceModal');
+                if (row) { showRow(row); openViewListModal(handle.itemId); }
+                showToast(row
+                    ? "⚠️ មិនបានកែតម្លៃទេ ៖ កញ្ចប់នេះទើបប្រែនៅឧបករណ៍ផ្សេង ឬកំពុងមានប្រតិបត្តិការផ្សេង — សូមផ្ទៀងតម្លៃ ហើយកែម្ដងទៀត។"
+                    : "⚠️ កញ្ចប់នេះលែងមានក្នុងប្រព័ន្ធទៀតហើយ! តម្លៃថ្មីមិនបានរក្សាទុកទេ។");
+                return;
+            }
             showRow(admitted);
             closeModal('editBarcodePriceModal');
             openViewListModal(handle.itemId);

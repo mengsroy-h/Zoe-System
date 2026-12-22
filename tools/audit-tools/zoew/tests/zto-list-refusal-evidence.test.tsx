@@ -3,7 +3,7 @@ import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/
 import { createScanMemorySdk } from './helpers/scan-memory-sdk';
 /**
  * Guard (failed before the fix) — Supabase ZTO list import (`importZtoListRows()` ➜ `commitScanOperations`) treated the
- * refusals `zoe_scan_commit_v2` returns before writing anything (`busy` · `held` · `failed` · `duplicate_in_batch`) like an
+ * refusals `zoe_scan_commit_v3` returns before writing anything (`busy` · `held` · `failed` · `duplicate_in_batch`) like an
  * unknown outcome: the row's scan evidence was marked `hold`, recovery later read an operation the server never wrote and held
  * it again ➜ a permanent «unfinished scan» counted in `SCAN_EVIDENCE_MAX_PENDING`. The manual scan queue closes the same
  * answers as not-started (A593); the import must do the same, count them as failed (offered again on the next import) and keep

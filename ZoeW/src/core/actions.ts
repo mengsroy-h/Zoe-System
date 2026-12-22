@@ -1,10 +1,12 @@
 import { firebaseState } from './state';
+import { modalIsOpen } from './modals';
 import { viewState } from './view-state';
 import { appLocalStore, safeStoreGet, safeStoreSet } from './storage';
 import { DRAWER_GROUP_KEY } from './storage-keys';
 import { APP_VERSION } from './version';
 import { loginWithFirebase, logoutApp } from '../features/auth';
 import { toggleBiometricUnlock } from '../features/biometric';
+import { askPinForCustomerTable } from '../features/customer-table';
 import { openLockerSettingsModal } from '../features/locker';
 import { openCustomerDataTableModal } from '../features/lookup-api';
 import { openLookupApiConfigModal } from '../features/lookup-config';
@@ -31,7 +33,10 @@ export function drawerLookupApiFlow() {
 }
 
 export function drawerCustomerTableFlow() {
-    drawerAction(openCustomerDataTableModal);
+    drawerAction(function () {
+        openCustomerDataTableModal();
+        if (modalIsOpen('customerDataTableModal')) askPinForCustomerTable();
+    });
 }
 
 export function drawerBiometricFlow() {

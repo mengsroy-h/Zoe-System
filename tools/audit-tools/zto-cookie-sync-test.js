@@ -31,7 +31,6 @@ const TOKEN = 'test-only-token-for-mocked-netlify-api-0123456789';
 const SITE_ID = 'zoew-site-123';
 const SITE_URL = 'https://zoew.netlify.app';
 const PROXY_KEY = 'proxy-key-for-tests-0123456789ab';
-const ACCOUNT_ID = 'account-456';
 const SITE_STORE_PREFIX = 'site:';
 
 function constOf(src, name) {

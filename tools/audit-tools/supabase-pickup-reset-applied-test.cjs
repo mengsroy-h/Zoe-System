@@ -479,9 +479,11 @@ async function main() {
         const isPerfIndex = row => row.schema === 'public' && perfIndexes.has(row.name) && row.kind === 'i';
         const palmRelations = new Set(['zto_palm_blobs', 'zto_palm_blobs_pkey', 'zto_palm_blobs_journal_age_idx', 'zto_palm_probe', 'zto_palm_probe_pkey', 'zto_palm_route', 'zto_palm_route_pkey',
             'zto_palm_store_secret', 'zto_palm_store_secret_pkey']);
+        const ruleNodeRelations = new Set(['zoe_rule_nodes', 'zoe_rule_nodes_pkey']);
+        const isRuleNode = row => row.schema === 'private' && ruleNodeRelations.has(row.name);
         const isPalmStore = row => row.schema === 'private' && palmRelations.has(row.name);
         const reviewedAuditCatalog = projectReviewedBusinessAudit(projectReviewedAttestation(projectReviewedStartSeq(projectReviewedDeviceLabel(afterCatalog)), 'forced_rls', true), 'forced_rls', true);
-        const withoutReviewedAdditions = { ...reviewedAuditCatalog, relations: reviewedAuditCatalog.relations.filter(row => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row) && !isPalmStore(row)) };
+        const withoutReviewedAdditions = { ...reviewedAuditCatalog, relations: reviewedAuditCatalog.relations.filter(row => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row) && !isPalmStore(row) && !isRuleNode(row)) };
         check('no new reset persistence tables or lifetime quota namespace', beforeCatalog !== null
             && isDeepStrictEqual(withoutReviewedAdditions, beforeCatalog)
             && isDeepStrictEqual(afterCatalog.relations.filter(isDailyDelta).map(row => row.name), [...deltaRelations])
@@ -489,14 +491,17 @@ async function main() {
             && isDeepStrictEqual(afterCatalog.relations.filter(isRegistration).map(row => row.schema + '.' + row.name + ':' + row.kind).sort(), ['private.registration_protocol:r', 'private.registration_protocol_pkey:i'])
             && isDeepStrictEqual(afterCatalog.relations.filter(isPalmStore).map(row => row.name).sort(), [...palmRelations].sort())
             && afterCatalog.relations.filter(isPalmStore).every(row => row.kind !== 'r' || (row.rls === true && !/anon|authenticated|service_role/.test(row.acl || '')))
+            && isDeepStrictEqual(afterCatalog.relations.filter(isRuleNode).map(row => row.name + ':' + row.kind).sort(), ['zoe_rule_nodes:r', 'zoe_rule_nodes_pkey:i'])
+            && afterCatalog.relations.filter(isRuleNode).every(row => row.kind !== 'r' || (row.rls === true && !/anon|authenticated|service_role/.test(row.acl || '')))
             && catalogEvidence.existingResetTables.includes('public.member_reset_codes'), catalogEvidence);
         // F09 native-day composition regression begin.
         {
             const nativeRules = migrationManifest.latestRules;
-            const { compileRules, rulesSql } = await import(require('url').pathToFileURL(path.join(ROOT, 'supabase/scripts/rtdb-rules.mjs')).href);
-            const compiledRules = compileRules(JSON.parse(fs.readFileSync(path.join(ROOT, 'firebase-database.rules.json'), 'utf8')));
+            const { compileRules, compileRulesTree, rulesSql } = await import(require('url').pathToFileURL(path.join(ROOT, 'supabase/scripts/rtdb-rules.mjs')).href);
+            const canonicalRules = JSON.parse(fs.readFileSync(path.join(ROOT, 'firebase-database.rules.json'), 'utf8'));
+            const compiledRules = compileRules(canonicalRules), rulesTree = compileRulesTree(canonicalRules);
             const preAttestationRules = JSON.parse(fs.readFileSync(path.join(ROOT, 'supabase/migrations', '20261114010845_zoe_rules.sql'), 'utf8').split('$zoe_rules_json$')[1]);
-            const reviewedRules = restoreAttestationRulesProjection(compiledRules, preAttestationRules);
+            const reviewedRules = restoreAttestationRulesProjection(rulesTree, preAttestationRules);
             const legacyRules = JSON.parse(fs.readFileSync(path.join(ROOT, 'supabase/migrations', '20261105010507_zoe_rules.sql'), 'utf8').split('$zoe_rules_json$')[1]);
             const guardProjection = f09PolicyProjection(reviewedRules.c.zoew_daily_pickup_cod_dod, legacyRules.c.zoew_daily_pickup_cod_dod);
             const installedRules = (await c.query('select private.zoe_rules() as value')).rows[0].value;

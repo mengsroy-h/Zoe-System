@@ -801,10 +801,13 @@ describe('Supabase ZTO import performance & contention regressions', () => {
         expect(live('zoe_check_location'), 'the live rule walk reads per-root nodes').toBe(nodeFile);
         const nodeSql = fs.readFileSync(path.join(migDir, nodeFile!), 'utf8');
         for (const anchor of [ancestorValidateAnchor, childValidateAnchor]) expect(nodeSql.split(anchor).length).toBe(2);
-        for (const gone of ['zoe_rules_flat_ok_v1()', 'zoe_rules_flat_v1()', 'zoe_rules_orig_hash_v1()', 'zoe_flatten_expr_v1(jsonb, boolean)'])
-            expect(nodeSql, gone + ' has no caller left and is dropped').toContain('drop function private.' + gone + ';');
+        const dropFiles = files.filter((f) => f > nodeFile! && /^drop function/im.test(fs.readFileSync(path.join(migDir, f), 'utf8')));
+        for (const gone of ['zoe_rules_flat_ok_v1()', 'zoe_rules_flat_v1()', 'zoe_rules_orig_hash_v1()', 'zoe_flatten_expr_v1(jsonb, boolean)']) {
+            expect(nodeSql, gone + ' stays until in-flight writes on the old engine finish').not.toContain('drop function private.' + gone);
+            expect(dropFiles.filter((f) => fs.readFileSync(path.join(migDir, f), 'utf8').includes('drop function private.' + gone + ';')), gone + ' has no caller left and is dropped').toHaveLength(1);
+        }
         for (const f of files.filter((name) => name > nodeFile!)) {
-            const sql = fs.readFileSync(path.join(migDir, f), 'utf8');
+            const sql = fs.readFileSync(path.join(migDir, f), 'utf8').replace(/^drop function private\.zoe_\w+\([a-z, ]*\);$/gm, '');
             expect(sql, f + ' never brings back a second copy of the rules').not.toMatch(/zoe_rules_flat|zoe_rules_orig_hash/);
         }
     });

@@ -20,7 +20,7 @@
 // ដដែល មិនលើកលែងទេ។
 const fs = require('fs');
 const path = require('path');
-const { offsetAt } = require('./source-locator.js');
+const { at, offsetAt } = require('./source-locator.js');
 
 const ROOT = process.env.SDKSURFACE_APP_DIR || path.join(__dirname, '../..');
 const APPS = ['ZoeW', 'ZoeKeyGen'];
@@ -173,7 +173,7 @@ for (const app of APPS) {
         notOnSupabase.length === 0
             ? ok(app + ' ៖ រាល់ `fb.X` ដែល SDK Firebase មាន ក៏មានក្នុង adapter Supabase ដែរ')
             : bad(app + ' ៖ `fb.X` គ្មានក្នុង adapter Supabase ➜ `undefined` លើហាង Supabase',
-                notOnSupabase.map((n) => 'fb.' + n + ' (app.js:' + used.get(n) + ')').join(', '));
+                notOnSupabase.map((n) => 'fb.' + n + ' (' + at('app.js', used.get(n), app) + ')').join(', '));
         const enclosing = (index) => {
             const before = appSrc.slice(0, index);
             const fnAt = Math.max(before.lastIndexOf('\n    function '), before.lastIndexOf('\n    async function '));
@@ -254,7 +254,7 @@ for (const app of APPS) {
     missing.length === 0
         ? ok(app + ' ៖ **គ្រប់ `fb.X` មានក្នុង window.firebaseSDK**')
         : bad(app + ' ៖ `fb.X` ដែល loader មិន export ➜ `undefined` លើផលិតកម្ម',
-            missing.map((n) => 'fb.' + n + ' (app.js:' + used.get(n) + ')').join(', '));
+            missing.map((n) => 'fb.' + n + ' (' + at('app.js', used.get(n), app) + ')').join(', '));
 
     // ⛔ ការអះអាងខាងទីពីរ ៖ ឈ្មោះដែល export តែ **គ្មានអ្នកប្រើ** = ទម្ងន់លើស
     //    (សិទ្ធិតូចបំផុត — ច្បាប់ដដែលនឹង ACTION_ALLOWLIST)

@@ -522,4 +522,4 @@ writeFileSync(path.join(APP, 'audit-source-map.json'), JSON.stringify(sourceMap)
 console.log('ផែនទីប្រភព ៖ ' + Object.entries(sourceMap.views).map(([name, segs]) => name + ' ' + segs.reduce((n, s) => n + s[2].length, 0)).join(' · '));
 
 console.log('dist-audit រួចរាល់ ៖', APP);
-console.log('app.js:', (readFileSync(path.join(APP, 'app.js'), 'utf8').split('\n').length), 'បន្ទាត់');
+console.log('ទិដ្ឋភាពកូដ App ៖', readFileSync(path.join(APP, 'app.js'), 'utf8').split('\n').length, 'បន្ទាត់');

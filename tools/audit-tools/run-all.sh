@@ -514,7 +514,7 @@ RUNALL_HINTS="emu/money-multidevice-emu-test:534 supabase-money-multishop-test:4
     app-lock-test:105 checker-coverage:104 sw-install-integrity-test:99 ui-flow-test:98 firebase-provision-test:94
     emu/app-network-e2e-test:91 perf-check:75 runall-runner-test:74 gesture-test:66 emu/registry-purge-atomic-sdk-test:64
     panel-motion-test:62 tx-outcome-test:61 write-stall-guard-test:59 collected-mirror-fuzz-test:44 emu/supabase-adapter-parity-test:42
-    fluid-type-focus-test:41 ios-panel-glide-test:36 keygen-modal-scroll-test:36 emu/scan-month-coordination-sdk-test:35 supabase-functions-test:32
+    fluid-type-focus-test:41 ios-panel-glide-test:36 keygen-modal-scroll-test:36 checker-location-test:36 emu/scan-month-coordination-sdk-test:35 supabase-functions-test:32
     sheet-import-test:31 emu/import-paired-ci-runner:28 emu/restore-mutation-emu-test:28 late-commit-test:27 ledger-clamp-symmetry-test:27
     setup-link-browser-test:26 cleanup-interrupt-atomicity-test:25 collected-value-fuzz-test:23 emu/crud-rules-flow:22 hang-guard:22
     storage-blocked-boot-test:22 license-time-cors-browser-test:21 repository-contract-test:21 stale-clear-claim-test:19 connection-recovery-test:18

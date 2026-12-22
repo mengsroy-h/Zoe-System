@@ -27,6 +27,8 @@ const EXACT_PLACE = /(?:^|[^\w./-])(?:ZoeW|ZoeKeyGen|supabase|tools|docs)\/[\w./
 const CONTINUES = /^\s+(?!(?:ok|FAIL|SKIP|PASS)\b|❌|✅|✗|\*\*\*|===|---)\S/;
 const VIEW_REF = /\bZoeW\/(app\.js|sw\.js|components\.js|style\.css|index\.html):(\d+)(?::\d+)?/g;
 const BUNDLE_REF = /(?:https?:\/\/[^\s/()]+\/)?(assets\/[\w.-]+\.js):(\d+):(\d+)/g;
+// ឈ្មោះទិដ្ឋភាពគ្មាន App (`style.css:1653`) ៖ App មកពីសារ FAIL ខាងលើ ឬពី checker
+const BARE_REF = /(?<![\w./@-])(app\.js|sw\.js|components\.js|style\.css|index\.html):(\d+)\b/g;
 const REWRITE = /ZoeW\/[\w.-]+\.(?:js|css|html|json)\b|assets\/[\w.-]+\.js:\d|evalmachine\./;
 const MAX_NOTES = 25;
 
@@ -367,6 +369,8 @@ function codeSites(loc, info, text, call, thrown) {
         for (const m of source.matchAll(TOKEN)) {
             const symbol = m[0];
             if (found.has(symbol) || BUILTIN.has(symbol)) continue;
+            // `font-size` · `data-font` ៖ ផ្នែកនៃពាក្យមានសហសញ្ញា មិនមែនឈ្មោះកូដ
+            if (source[m.index + symbol.length] === '-' || source[m.index - 1] === '-') continue;
             const compound = /[A-Z_$]/.test(symbol.slice(1));
             const ahead = source[m.index - 1];
             const callish = source[m.index + symbol.length] === '(' || ahead === '`' || ahead === '#';
@@ -492,6 +496,15 @@ function rewriteAll(loc, text) {
     if (vmCodes.length && out.includes('evalmachine.')) out = out.replace(VM_REF, (whole, number) => vmSite(loc, Number(number)) || whole);
     return out;
 }
+function rewriteBare(loc, text, headline) {
+    if (text.search(BARE_REF) === -1) return text;
+    const info = checkerInfo(mainFile());
+    if (!info || META.test(path.basename(info.file))) return text;
+    return text.split('\n').map((row) => {
+        const apps = appsOf(info, headline + ' ' + row);
+        return apps.length === 1 ? row.replace(BARE_REF, (whole, view, number) => loc.at(view, Number(number), apps[0])) : row;
+    }).join('\n');
+}
 
 // ── ភ្ជាប់ទៅ console ────────────────────────────────────────────────────────────────
 let installed = false;
@@ -512,6 +525,7 @@ function install() {
     // ⛔ ការពន្យល់រង់ចាំ **បន្ទាត់លម្អិត** របស់សារដដែល (បន្ទាត់ចូលបន្ទាត់ក្រោម FAIL) ៖ បើ checker ប្រាប់ `ឯកសារ:បន្ទាត់` ដោយខ្លួនឯង
     //    នោះកន្លែងដែលទាយពីឈ្មោះមិនត្រូវបោះពុម្ពទៀត
     let pending = null;
+    let headline = '';
     const flush = () => {
         const note = pending;
         pending = null;
@@ -525,6 +539,8 @@ function install() {
             try {
                 if (typeof args[0] === 'string') {
                     for (let i = 0; i < args.length; i++) if (typeof args[i] === 'string' && REWRITE.test(args[i])) args[i] = rewriteAll(locator(), args[i]);
+                    if (!CONTINUES.test(args[0])) headline = args[0];
+                    for (let i = 0; i < args.length; i++) if (typeof args[i] === 'string') args[i] = rewriteBare(locator(), args[i], headline);
                     const text = args.map((a) => (typeof a === 'string' ? a : a && a.stack ? a.stack : '')).join(' ');
                     if (pending) {
                         if (!CONTINUES.test(text)) flush();

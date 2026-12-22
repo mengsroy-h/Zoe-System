@@ -6,6 +6,7 @@
 //   ២. ឥរិយាបថ ៖ checker ក្លែងដែលធ្លាក់ ឬបោះ error ក្នុង `vm` ➜ output ប្រាប់ឯកសារ:បន្ទាត់ត្រឹមត្រូវ · output បៃតងមិនប្រែ
 //   ៣. អត្ថបទ ៖ គ្មាន tool ណាហៅឈ្មោះឯកសារ project ដែលមិនមាន (string · comment)
 //   ៤. `run-all.sh` ៖ រាយកន្លែងកំហុសនៅចុង · annotation និង job summary របស់ GitHub · output ឯកជនមិនលេច
+//   ៥. checker ស្កេនកូដពិត ១៨ ៖ កំហុសចាក់ចូលបន្ទាត់ដែលស្គាល់ ➜ output ប្រាប់បន្ទាត់នោះ មិនមែនលេខរបស់ទិដ្ឋភាព build
 'use strict';
 process.exitCode = 1;
 const fs = require('fs');
@@ -21,7 +22,7 @@ const acorn = require(require.resolve('acorn', { paths: [path.join(REPO, 'ZoeW')
 
 let pass = 0, fail = 0;
 function check(condition, label, detail) {
-    if (condition) { pass++; console.log('  ok    ' + label); return; }
+    if (condition) { pass++; console.log('  ok    ' + label); return true; }
     fail++;
     console.log('  FAIL  ' + label + (detail === undefined ? '' : '\n        ' + (Array.isArray(detail) ? detail.slice(0, 20).join('\n        ') : String(detail))));
 }
@@ -190,6 +191,13 @@ for (const name of SAMPLES.slice(0, 4)) {
     check(chosen.includes(inZoeW) && !chosen.includes('ZoeKeyGen/'), 'checker វាស់ App ទាំង ២ ហើយសារប្រាប់ App ➜ តែ App នោះ', chosen);
     const word = code(runFixture('fx-word-test.js', open('ZoeW') + failing('ចម្លើយខ្វះវាល `rows`')));
     check(!word.startsWith('📍 កូដ   ៖'), 'ពាក្យធម្មតាក្នុងសារ (`rows`) ដែលត្រូវនឹងឈ្មោះអថេរ ➜ មិនប្រកាសជា «កូដ» ប្រាកដ', word);
+    const hyphen = code(runFixture('fx-word-test.js', open('ZoeW') + failing('គ្មាន `font-size` ថេរ')));
+    check(!hyphen.startsWith('📍 កូដ   ៖'), 'ផ្នែកនៃពាក្យមានសហសញ្ញា (`font-size`) មិនមែន function `font()`', hyphen);
+    // ឈ្មោះទិដ្ឋភាពទទេ + លេខបន្ទាត់ ក្នុងបន្ទាត់លម្អិត ➜ App មកពីសារ FAIL ខាងលើ
+    const [from, id, lines] = map ? map.views['style.css'].find((s) => s[2].length > 60) : [1, 0, []];
+    const detail = (label) => runFixture('fx-dual-test.js', open('ZoeW') + open('ZoeKeyGen') + "console.log('  FAIL  " + label + " ខុស');\nconsole.log('        style' + '.css:" + (from + 50) + ": x');\nprocess.exitCode = 1;\n").out;
+    const styled = map ? map.files[id] + ':' + lines[50] + ': x' : 'គ្មាន';
+    check(detail('ZoeW ៖').includes('        ' + styled) && detail('ZoeKeyGen ៖').includes('        ZoeKeyGen/style.css:' + (from + 50) + ': x'), 'លេខបន្ទាត់ទិដ្ឋភាពគ្មានឈ្មោះ App ➜ បន្ទាត់ពិតតាម App ក្នុងសារ', detail('ZoeW ៖'));
     const constant = code(runFixture('fx-keygen-test.js', open('ZoeKeyGen') + failing('SB_ADMIN_CONFIG_KEY ខុស')));
     check(/📍 កូដ   ៖ ZoeKeyGen\/app\.js:\d+ SB_ADMIN_CONFIG_KEY$/.test(constant), 'ថេរមិនត្រូវបង្ហាញជា function', constant);
     const near = code(runFixture('fx-near-test.js', open('ZoeKeyGen') + "const peer = 'ZoeW/netlify/functions/push.mjs';\nconst app = { refreshNoticeList() { return 0; } };\nconst seen = app.refreshNoticeList();\n" + "console.log((seen ? '  ok    ' : '  FAIL  ') + 'បញ្ជីមិនត្រូវ');\nprocess.exitCode = 1;\n"));
@@ -201,6 +209,8 @@ for (const name of SAMPLES.slice(0, 4)) {
 
 // ── ៣. ឈ្មោះឯកសារក្នុង tool ត្រូវមានពិត ──────────────────────────────────────────
 const PROJECT_REF = /(?<![\w./@$}*-])((?:ZoeW|ZoeKeyGen|supabase|tools|docs|\.github|\.claude)\/[\w./@-]+\.(?:tsx?|[cm]?js|css|html|json|sql|md|sh|ya?ml|gs|cmd|ps1|kt|java|xml))(?![\w*])/g;
+// ឈ្មោះទិដ្ឋភាពដែលរង់ចាំលេខបន្ទាត់ (`' (app' + '.js:' + line`) ៖ លេខនោះមិនមែនជាបន្ទាត់របស់ឯកសារណាក្នុង project
+const GLUED_VIEW = /(?<![\w./-])(?:app|sw|components)\.js:$|(?<![\w./-])style\.css:$/;
 const BARE_VIEW = /(?<![\w./-])(?:app|components)\.js(?![\w])|(?<![\w./-])style\.css(?![\w])/;
 // ⛔ ឈ្មោះដែលជាឧទាហរណ៍ ឬឯកសារដែល build ផលិតក្រៅ `ZoeW/dist-audit` ៖ មួយធាតុ = មួយហេតុផល
 const NAMED_EXAMPLES = new Set([
@@ -221,7 +231,7 @@ function prose(file, source) {
         if (Array.isArray(node)) { node.forEach(walk); return; }
         if (typeof node.type !== 'string') return;
         const text = node.type === 'Literal' && typeof node.value === 'string' ? node.value : node.type === 'TemplateElement' ? node.value.cooked : null;
-        if (text && (/[\u1780-\u17FF]/.test(text) || /\S \S/.test(text))) out.push({ line: node.loc.start.line, text, comment: false });
+        if (text && (/[\u1780-\u17FF]/.test(text) || /\S \S/.test(text) || GLUED_VIEW.test(text))) out.push({ line: node.loc.start.line, text, comment: false });
         for (const key in node) if (key !== 'loc') walk(node[key]);
     })(ast);
     return out;
@@ -233,7 +243,7 @@ function ghostNames(file, source) {
         const khmer = /[\u1780-\u17FF]/.test(text);
         if (!comment && !khmer && /[;={}]/.test(text)) continue;
         for (const m of text.matchAll(PROJECT_REF)) if (!exists(m[1])) out.push(file + ':' + line + ' ' + m[1]);
-        const bare = !comment && khmer && !dual && BARE_VIEW.exec(text);
+        const bare = !comment && (GLUED_VIEW.exec(text) || khmer && !dual && BARE_VIEW.exec(text));
         if (bare) out.push(file + ':' + line + ' ' + bare[0]);
     }
     return out;
@@ -241,7 +251,8 @@ function ghostNames(file, source) {
 {
     const legacy = 'ZoeW/' + 'app.js';
     const probes = [["x('FAIL ក្នុង " + legacy + "');", 1], ['// ស្រង់ពី `' + legacy + '`\n', 1], ["x('រកក្នុង app" + ".js');", 1], ["x('ZoeKeyGen/app.js ខុស');", 0],
-        ["x('ក្នុង ZoeW/dist-audit/ZoeW/app.js');", 0], ["x('/app.js?a ជា URL ខ្មែរ');", 0], ["read('" + legacy + "');", 0], ["x('ZoeW/src/features/" + "gone-module.ts ខុស');", 1]];
+        ["x('ក្នុង ZoeW/dist-audit/ZoeW/app.js');", 0], ["x('/app.js?a ជា URL ខ្មែរ');", 0], ["read('" + legacy + "');", 0], ["x('ZoeW/src/features/" + "gone-module.ts ខុស');", 1],
+        ["x('ZoeKeyGen'); x(' (app" + ".js:' + n);", 1], ["x(app + '/app" + ".js:' + n);", 0]];
     const wrong = probes.filter(([source, count]) => ghostNames('probe.js', source).length !== count).map(([source]) => source.trim());
     check(!wrong.length, 'ការស្កេនឈ្មោះអាចធ្លាក់ ៖ ឈ្មោះចាស់ត្រូវចាប់ · ផ្លូវពិត URL និងការអានឯកសារវាស់មិនត្រូវចោទ', wrong);
     const files = [];
@@ -323,5 +334,55 @@ if (engine && fs.existsSync(reporter)) {
     check(!off.out.includes('::error') && !off.summary, 'ម៉ាស៊ីនដែលរត់លើ fixture (គ្មាន RUNALL_REPORT) មិនសរសេរ annotation ឬ summary', off.out.slice(0, 600));
 } else check(false, 'run-all.sh មានរបាយការណ៍ទីតាំង `runall-report.cjs`', 'រកមិនឃើញក្នុង tree នេះ');
 
-console.log(fail ? '\n❌ ធ្លាក់ ' + fail + ' / ok ' + pass : '\n✅ checker-location ' + pass + '/' + pass);
-process.exitCode = fail ? 1 : 0;
+// ── ៥. checker ស្កេនកូដ **ពិត** លើកំហុសដែលចាក់ចូលបន្ទាត់តែមួយ ───────────────────────────────
+// ⛔ ឈ្មោះដែលផ្គុំពេលរត់ (`'(app' + '.js:' + line`) អានពីអត្ថបទ tool មិនឃើញ ➜ វាស់ output ពិត ៖ ត្រូវមាន `ZoeW/src/…:<បន្ទាត់>`
+//    ហើយមិនត្រូវមានលេខបន្ទាត់របស់ទិដ្ឋភាព build
+const ANCHOR = '    async function toggleCloseStatus(id) {';
+const BROKEN = "    function zzLoop(n) { while (n > 0) { n -= 1; } } async function toggleCloseStatus(id) { const zzItem = scanHistory[0]; const newItem = {}; const zzPend = new Set(); const zzS = { t: 0 }; "
+    + "fb.set(fb.ref(db, 'zoew_scan_history_cod_dod/' + id), scanHistory[0]); zzS.t = getServerNow(); if (elapsedSince(zzS.t) > 5 || Date.now() - zzS.at > 5) return; zzItem.cod = 5; newItem.zzField = 1; "
+    + "zzPend.add('a'); if (zzPend.has('b')) return; document.addEventListener('touchmove', () => { document.body.style.height = '1px'; const zzH = document.body.offsetHeight; }, { passive: false }); "
+    + "requestPinBeforeConfig(() => {}, zzKey); await fb.get(zzS); showToast('ZZ សាកល្បង'); document.getElementById('zzNope').textContent = zzItem.phone; document.body.innerHTML = '<b>' + zzItem.phone + '</b>'; "
+    + "localStorage.setItem('zzk', '1'); fb.noSuchExportZz(zzS); Promise.resolve().then(() => { JSON.parse('x'); saveZz(); }).catch(() => { revertPickupMarks(zzItem); }); await fetch('https://x');";
+const SCANNERS = ['clock-basis-test', 'clock-hygiene', 'compensation-order', 'db-stall-guard-test', 'dom-hygiene', 'html-sink-escaping', 'item-money-integrity-test', 'layout-thrash', 'listener-pending-key-test',
+    'loop-termination-test', 'monotonic-gate-test', 'network-timeout-test', 'payload-schema', 'pin-prompt-test', 'sdk-surface', 'stale-write', 'storage-guard', 'toast-action-truth-test'];
+// HTML ឆៅក្នុង JSX ៖ ចាក់ចូល `components.js` ➜ បន្ទាត់ `.tsx` ពិត
+const JSX = { file: 'ZoeW/src/app/components/entry/LabelPrinterBar.tsx', source: 'className="label-printer-note">{p.note}', view: 'jsx("span", { className: "label-printer-note", children: p.note })' };
+async function scanBroken() {
+    const view = read(path.join(VIEWS, 'app.js'));
+    const place = declared('toggleCloseStatus')[0];
+    if (!check(view.split(ANCHOR).length === 2 && !!place, 'រកឃើញបន្ទាត់សម្រាប់ចាក់កំហុស (' + place + ')')) return;
+    const number = view.slice(0, view.indexOf(ANCHOR)).split('\n').length;
+    const components = read(path.join(VIEWS, 'components.js'));
+    const jsxLine = sourceLines(JSX.file).findIndex((line) => line.includes(JSX.source)) + 1;
+    if (!check(components.split(JSX.view).length === 2 && jsxLine > 0, 'រកឃើញបន្ទាត់ JSX សម្រាប់ចាក់កំហុស (' + JSX.file + ':' + jsxLine + ')')) return;
+    const wanted = { 'html-sink-escaping': [place, JSX.file + ':' + jsxLine] };
+    const SCAN = path.join(TMP, 'ZoeW/dist-audit/scan-root');
+    fs.mkdirSync(path.join(SCAN, 'ZoeW'), { recursive: true });
+    for (const name of fs.readdirSync(REPO)) if (!/^(?:ZoeW|node_modules|\.git)$/.test(name)) fs.symlinkSync(path.join(REPO, name), path.join(SCAN, name));
+    for (const name of fs.readdirSync(VIEWS)) if (!/^(?:app\.js|components\.js|audit-module-views\.json|node_modules)$/.test(name)) fs.symlinkSync(path.join(VIEWS, name), path.join(SCAN, 'ZoeW', name));
+    const breakIt = (text) => text.replace(ANCHOR, () => BROKEN);
+    fs.writeFileSync(path.join(SCAN, 'ZoeW/app.js'), breakIt(view));
+    fs.writeFileSync(path.join(SCAN, 'ZoeW/components.js'), components.replace(JSX.view, () => JSX.view.replace('{ ', '{ dangerouslySetInnerHTML: { __html: p.note }, ')));
+    const modules = JSON.parse(read(path.join(VIEWS, 'audit-module-views.json')) || '{}');
+    for (const name in modules) modules[name] = breakIt(modules[name]);
+    fs.writeFileSync(path.join(SCAN, 'ZoeW/audit-module-views.json'), JSON.stringify(modules));
+    const queue = SCANNERS.slice();
+    await Promise.all([1, 2, 3].map(async () => {
+        for (let name = queue.shift(); name; name = queue.shift()) {
+            const file = path.join(TOOLS, name + '.js');
+            const env = Object.assign({}, process.env, { ZOE_RUNALL_EXIT_GUARD: '1', ZOE_REPO_ROOT: REPO, NODE_PATH: [path.join(REPO, 'ZoeW/node_modules'), process.env.NODE_PATH].filter(Boolean).join(path.delimiter) });
+            for (const m of read(file).matchAll(/process\.env\.([A-Z][A-Z0-9_]*_APP_DIR)\b/g)) env[m[1]] = SCAN;
+            const r = await new Promise((resolve) => cp.execFile(process.execPath, ['--require', path.join(TOOLS, 'runall-exit-guard.cjs'), file],
+                { cwd: SCAN, env, encoding: 'utf8', timeout: 90000, maxBuffer: 64 << 20 }, (error, stdout, stderr) => resolve({ failed: !!error, out: stdout + stderr })));
+            const rows = r.out.split('\n');
+            const raw = rows.filter((text) => new RegExp('\\b' + number + '\\b').test(text));
+            const places = wanted[name] || [place];
+            check(r.failed && places.every((text) => r.out.includes(text)) && !raw.length, name + ' ៖ កំហុសដែលចាក់ចូល ➜ បន្ទាត់ពិត ' + places.join(' · '),
+                raw.length ? raw.map((text) => text.trim().slice(0, 200)) : rows.filter((text) => /FAIL|❌|📍|⚠/.test(text)).map((text) => text.trim().slice(0, 200)).slice(0, 5).concat(r.failed ? [] : ['មិនធ្លាក់']));
+        }
+    }));
+}
+scanBroken().catch((error) => check(false, 'ស្កេនកំហុសដែលចាក់ចូលរត់ចប់', error && error.stack)).then(() => {
+    console.log(fail ? '\n❌ ធ្លាក់ ' + fail + ' / ok ' + pass : '\n✅ checker-location ' + pass + '/' + pass);
+    process.exitCode = fail ? 1 : 0;
+});

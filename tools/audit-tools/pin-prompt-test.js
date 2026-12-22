@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { reactRuntime } = require('./react-view');
+const { offsetAt } = require('./source-locator.js');
 
 const ROOT = process.env.PINPROMPT_APP_DIR || path.join(__dirname, '../..');
 const APP = path.join(ROOT, 'ZoeW');
@@ -127,8 +128,9 @@ ok('រកឃើញកន្លែងហៅ requestPinBeforeConfig យ៉ាង�
 const usedKeys = new Set();
 callSites.forEach((c) => {
     const raw = c.args[1];
+    const place = htmlCalls.includes(c) ? 'JSX' : offsetAt('app.js', appJs, c.offset);
     const lit = raw && /^'([^']+)'$/.exec(raw);
-    ok('កន្លែងហៅ @' + c.offset + ' បញ្ជូនឈ្មោះសកម្មភាព', !!lit, raw);
+    ok('កន្លែងហៅ ' + place + ' បញ្ជូនឈ្មោះសកម្មភាព', !!lit, raw);
     if (lit) {
         ok('ឈ្មោះ "' + lit[1] + '" មានក្នុង PIN_PROMPT_MESSAGES', keys.indexOf(lit[1]) !== -1);
         usedKeys.add(lit[1]);

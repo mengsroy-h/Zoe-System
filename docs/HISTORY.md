@@ -78,7 +78,7 @@
 
 > ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។ កំណែក្នុងវង់ក្រចកប្រាប់តែពេលមុខងារចូល; ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល បញ្ចូលគ្នាជាជំហានតែមួយ។
 
-- **⌨️ keyboard 2.50.291–2 (A768–9) · ✏️ ឈ្មោះទូរស័ព្ទ 2.50.293 (A770)**៖ ផ្ទៀងតាមផ្នែក ១។
+- **⌨️ 2.50.291–2 (A768–9) · ✏️ 2.50.293 (A770) · ✍️ 2.50.294 (A771)**៖ ផ្ទៀងតាមផ្នែក ១។
 - **🔄 race ពីរឧបករណ៍/ពីរផ្ទាំង (2.50.280 · A747–A750)**៖ ក្រោយ merge (migration `20261218100000_zoe_write_start_seq.sql` អនុវត្តលើ Supabase ពិត) ៖ ហាង Supabase ទូរស័ព្ទពីរ ➜ B បិទ/លុបកញ្ចប់ ពេល A កែការកំណត់ដដែល ➜ A ឃើញការកែរបស់ B ក្នុងពីរបីវិនាទី · បើក App ពីរផ្ទាំងលើកុំព្យូទ័រ ➜ ស្កេនក្នុងផ្ទាំងមួយ ➜ កញ្ចប់ចូលប្រវត្តិ (មិនបាត់)។
 - **⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (2.50.277 · 2.50.280 · A744)**៖ ដាក់ Key/ហាងសាកល្បងឲ្យផុតក្នុង ២ ថ្ងៃ ➜ iPhone PWA និង Android APK ពិត ៖ សារពេលបើក App · ជួរ «⏳» ក្នុង 🔔 · ចុច @mengsroyhun ក្នុងជួរ ➜ Telegram បើក (App មិនចាក់សោពេលត្រឡប់) · បើក ហើយបិទ 🔔 ➜ លេខ 1 នៅ · Push ម៉ោង ៩ ព្រឹកថ្ងៃបន្ទាប់ · Extend ក្នុង ZoeKeyGen ➜ ការរំលឹក និងលេខ 1 បាត់ · ហាង Firebase បិទបណ្ដាញ (Airplane) ហើយបើក App ➜ គ្មានការរំលឹក · ភ្ជាប់វិញ ➜ រំលឹកវិញក្នុងប្រហែល ១ នាទី។
 - **ZoeKeyGen ផ្ទាំងថ្មី (2.25.0) · 🟢 ហាងកំពុងប្រើ (ZoeW 2.50.274)**៖ ទូរស័ព្ទ និង desktop ពិត (⟳ ពេលឃើញកំណែថ្មី) ៖ ទំព័រដើម · ជំហានបន្ទាប់ · បង្កើតហាងថ្មី ➜ ប្រអប់កូដអញ្ជើញ · ••• ➜ ពន្យារ · ការស្តារ · ពាក្យសម្ងាត់ក្បែរគណនី · ⚙️ Base URL · Key ➜ ⏳ បន្ថែម។ 🟢 ៖ ពិនិត្យថា migration `20261215100000_zoe_device_heartbeat.sql` អនុវត្តរួច (Supabase ➜ Integrations ➜ GitHub) ➜ បើក ZoeW លើទូរស័ព្ទហាង Supabase ➜ ក្នុង ១ នាទី 🟢 «កំពុងប្រើ» · ដាក់ ZoeW ទៅផ្ទៃក្រោយ ➜ ≤ ១០ នាទី ចំណុចលឿង «ប្រើចុងក្រោយ … នាទីមុន»។
@@ -106,6 +106,19 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.294] — 2026-12-22 · ✍️ «💵 ចំណូលប្រចាំថ្ងៃ» កត់ទូរស័ព្ទដែល Sign ពិត ពេលទូរស័ព្ទពីរបើក Sign កញ្ចប់ដដែល (A771)
+
+**ZoeW** (`zoew-v557` ➜ `zoew-v558`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ របាយការណ៍ម្ចាស់គម្រោង ៖ «កញ្ចប់នោះកំពុងបិទលើទូរស័ព្ទផ្សេង តែវាមិនទាន់ជោគជ័យ ហើយទូរស័ព្ទមួយទៀតចុចប៉ូតុង Sign លើកញ្ចប់នោះដែរ … វាកត់អ្នក sign ពិតខុស»។
+- **A771 · មូលហេតុ (វាស់ដោយតេស្តលើកូដមុន)** ៖ ទូរស័ព្ទ A ៖ ការងារ Sign ក្នុងជួររក្សាទុកបិទកញ្ចប់ក្នុង ZoeW តែក្រោយ receipt និងការផ្ទៀងរូបដើម (`finishLocal()`) ➜ មានចន្លោះដែល ZTO Sign រួច តែ ZoeW នៅបើក។ ទូរស័ព្ទ B ៖ បើកផ្ទាំង Sign ➜ `checkZtoPalmSignStages()` អានស្ថានភាព ឃើញ `ztoClosed` ➜ `recordSigned()` បិទដោយកត់ `closedBy` = B ➜ ផ្ទាំង B បិទដោយខ្លួនឯង។ ពេល A បិទក្រោយ `stampBarcodeCloser()` មិនប្តូរអ្នកបិទ (Barcode បិទរួច) ➜ 💵 កត់ B។
+- **A771 · `src/services/palm-sign-transport.ts`** `recordSigned(…, ownSign)` · `recordPalmSignResult()` ៖ កត់ `closedBy` តែពេល `ownSign` ➜ ការអានស្ថានភាព (បើកផ្ទាំង · «🔄 ពិនិត្យ ZTO») បិទដោយគ្មាន `closedBy` ដូច ZTO បិទស្វ័យប្រវត្តិ។ **`src/features/palm-sign-outbox.ts`** `finishLocal()` (receipt របស់ការងារក្នុងទូរស័ព្ទនេះផ្ទាល់) ជាអ្នកតែមួយដែលផ្ញើ `ownSign`។
+- **A771 · `src/features/barcode-ops.ts`** `applyBarcodeCloseChange(…, { claimCloser })` · **`src/domain/barcode.ts`** `claimBarcodeCloser()` ៖ Barcode បិទរួច តែគ្មាន `closedBy` ត្រឹមត្រូវ ➜ ទទួលទូរស័ព្ទដែល Sign ពិត (ក្នុងទិដ្ឋភាព · ផ្លូវ journal `applyClose()` · ផ្លូវផ្ទាល់ ក្នុង transaction ដដែល) · ⛔ អ្នកបិទដែលមានរួចមិនត្រូវសរសេរជាន់ · ម៉ោងបិទ និងថត collected មិនប្តូរ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- **A771** ៖ ពីមុន ៖ ទូរស័ព្ទដែលបើកផ្ទាំង Sign ក្រោយ ZTO Sign រួច បានកត់ខ្លួនជាអ្នក Sign។ ឥឡូវ ៖ ទូរស័ព្ទដែល Sign ពិតត្រូវបានកត់ពេលវារក្សាទុករួច · កញ្ចប់ដែល Sign ក្នុង App ZTO ផ្ទាល់ ហើយ ZoeW គ្រាន់តែឃើញ ➜ ជួរ «ZTO ស្វ័យប្រវត្តិ» ជំនួសទូរស័ព្ទដែលបើកផ្ទាំង។ ទូរស័ព្ទកំណែចាស់នៅតែកត់ខ្លួនឯង ➜ ត្រូវប្តូរគ្រប់គ្រឿង។ ការកត់ខុសមុនកំណែនេះមិនត្រូវកែឡើងវិញ។
+- **A771** ៖ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/closer-per-device.test.ts` (+៥ ៖ អ្នកអានស្ថានភាពគ្មាន `closedBy` · B បិទមុន A ទិដ្ឋភាពចាស់ ➜ មិនសរសេរ ហើយក្រោយ Sync ➜ A · B បិទមុន A ទិដ្ឋភាពថ្មី ➜ A · មិនសរសេរជាន់អ្នកបិទ · `claimBarcodeCloser` ៖ ៣ ធ្លាក់លើកូដមុន) · `zto-palm-sign.test.tsx` (+១ ៖ បើកផ្ទាំង និង «🔄 ពិនិត្យ ZTO» គ្មាន `closedBy` · ជួររក្សាទុក ➜ `closedBy` + `claimCloser` ៖ ធ្លាក់លើកូដមុន) · `palm-sign-outbox-status-requestid.test.ts` (ការហៅ `recordPalmSignResult` មាន `ownSign`)។
+- **A771** ៖ សកម្មភាពដោយដៃ ៖ គ្មាន SQL · rules ។ ផ្ទៀង ៖ ទូរស័ព្ទ ២ (កំណែនេះ) ➜ A ស្កេន និង Sign កញ្ចប់ ➜ ពេលកំពុងរង់ចាំ B បើក ✍️ Sign លើកញ្ចប់ដដែល ➜ ក្រោយ A រក្សាទុករួច 💵 បង្ហាញ A។
 
 ### ZoeW [2.50.293] — 2026-12-22 · ✏️ ដាក់ឈ្មោះទូរស័ព្ទក្នុង «💵 ចំណូលប្រចាំថ្ងៃ» (A770)
 
@@ -2306,6 +2319,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/palm-sign-journal.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-multi-day.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-idb.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/palm-sign-outbox-status-requestid.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-store-unit.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-report.test.ts` | ផ្នែក ១ | — |

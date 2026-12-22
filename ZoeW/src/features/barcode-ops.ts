@@ -7,7 +7,7 @@ import { domText, viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { formatScanStamp, getFormattedDate } from '../core/timezone';
-import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRowCloseState, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers } from '../domain/barcode';
+import { applyBarcodeCloseState, claimBarcodeCloser, barcodeEntriesOf, barcodeSignBasis, barcodeSignIdentity, barcodeZtoSigned, ensureBarcodeArrayForItem, latestBarcodeCloseStamp, itemHasRestoreMarkers, settleRowCloseState, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers } from '../domain/barcode';
 import { cleanupAdmissionMatches, cleanupPartialTrashId, prepareCleanupTrashGeneration, CLEANUP_STAGE_COLLECTED, CLEANUP_STAGE_FLIP, CLEANUP_STAGE_MOVED, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, deductCleanupRevenue, holdCleanupJournalLive, markCleanupJournalStage, patchCleanupJournalEntry, prepareCleanupClaim, remarkCleanupCollectedKept, restoreClaimedItemToScanHistory, settleCleanupDeduction } from '../domain/cleanup';
 import { collectedMarksFor, healPickupKeysLeftRow, holdCollectedSettle, markCollectedRevenue, reapplyPickupMarks, reconcileCollectedHistory, revertPickupMarks } from '../domain/collected';
 import { capturePickupContext, getPickupPhoneKey, markPickupBarcodes, pickupBarcodeKey, pickupIntentTracker, preparePickupClose, failPickupClose } from '../domain/pickup';
@@ -474,6 +474,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
             applyBarcodeCloseState(freshB, desiredClosed, pickupJournal.closeTime());
             stampBarcodeCloser(freshB, localWasClosed, opts.closedBy);
         }
+        if (opts.claimCloser === true) claimBarcodeCloser(freshB, opts.closedBy);
         const allClosedLocal = freshItem.barcodes.every(b => b.isClosed);
         freshItem.isClosed = allClosedLocal;
         if (!allClosedLocal) delete freshItem.closedAt;
@@ -577,7 +578,11 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
                 serverCollectedKeys = [pickupBarcodeKey(barcodeCode)].filter(Boolean);
                 pickupScanDate = currentItem.scanDate;
                 serverApplied = true;
-                if (Array.isArray(planned.item?.barcodes)) planned.item.barcodes.forEach((bc) => { if (bc && bc.code === barcodeCode) stampBarcodeCloser(bc, serverWasClosed, opts.closedBy); });
+                if (Array.isArray(planned.item?.barcodes)) planned.item.barcodes.forEach((bc) => {
+                    if (!bc || bc.code !== barcodeCode) return;
+                    stampBarcodeCloser(bc, serverWasClosed, opts.closedBy);
+                    if (opts.claimCloser === true) claimBarcodeCloser(bc, opts.closedBy);
+                });
                 return planned.item;
             }
             ({ item: currentItem, restoreHeld } = preparePickupClose(currentItem, pickupContext.date));
@@ -597,6 +602,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
                 applyBarcodeCloseState(b, desiredClosed, pickupJournal.closeTime());
                 stampBarcodeCloser(b, previousBarcodes[0].isClosed === true, opts.closedBy);
             }
+            if (opts.claimCloser === true) claimBarcodeCloser(b, opts.closedBy);
             const serverPickupKey = pickupBarcodeKey(barcodeCode);
             serverCollectedKeys = serverPickupKey ? [serverPickupKey] : [];
             serverPickupMarks = serverPickupKey && !stateUnchanged ? [{ key: serverPickupKey, phoneKey: getPickupPhoneKey(currentItem), closed: desiredClosed }] : [];

@@ -102,12 +102,15 @@ it('zoew-suite៖ តេស្តធ្លាក់ម្នាក់ៗមា�
             + bar + ' Failed Tests 2 ' + bar + '\n\n FAIL  ../' + tests + 'pickup-close-plan.test.ts > ក្រុម > ចំនួន\nAssertionError: expected 6 to be 5\n\n- Expected\n+ Received\n\n- 5\n+ 6\n\n'
             + ' ❯ addPickup ../ZoeW/src/domain/pickup.ts:187:9\n ❯ ../' + tests + 'pickup-close-plan.test.ts:37:50\n' + bar + '[2/3]' + bar + '\n\n'
             + ' FAIL  ../' + tests + 'pickup-close-plan.test.ts > ក្រុម > checker កូន\nAssertionError: expected child to pass\n  FAIL  revenue-fuzz-test.js ថ្ងៃ seed\n ❯ ../' + tests + 'pickup-close-plan.test.ts:52:7\n' + bar + '[3/3]' + bar + '\n\n'
+            + ['a', 'b'].map((value, i) => ' FAIL  ../' + tests + 'pickup-close-plan.test.ts > ចំនួន\nAssertionError: expected ' + value + ' to be z\n ❯ ../' + tests + 'pickup-close-plan.test.ts:6' + i + ':5\n' + bar + '[4/3]' + bar + '\n\n').join('')
             + bar + ' Unhandled Errors ' + bar + '\n\nVitest caught 1 unhandled error during the test run.\n' + bar + ' Unhandled Rejection ' + bar + '\nTypeError: late callback\n ❯ flush ../ZoeW/src/services/network.ts:300:5\n',
         testResults: [
             { name: root + '/' + tests + 'trash-retry-session.test.ts', status: 'passed', message: '', assertionResults: [{ status: 'passed', ancestorTitles: [], title: 'ឆ្លង', fullName: 'ឆ្លង', failureMessages: [] }] },
             { name: root + '/' + tests + 'pickup-close-plan.test.ts', status: 'failed', message: '', assertionResults: [
                 { status: 'failed', ancestorTitles: ['ក្រុម'], title: 'ចំនួន', fullName: 'ក្រុម ចំនួន', failureMessages: ['AssertionError: expected 6 to be 5\n    at ' + repo + '/' + tests + 'pickup-close-plan.test.ts:37:50'] },
-                { status: 'failed', ancestorTitles: ['ក្រុម'], title: 'checker កូន', fullName: 'ក្រុម checker កូន', failureMessages: ['AssertionError: expected child to pass\n    at ' + repo + '/' + tests + 'pickup-close-plan.test.ts:52:7'] }] },
+                { status: 'failed', ancestorTitles: ['ក្រុម'], title: 'checker កូន', fullName: 'ក្រុម checker កូន', failureMessages: ['AssertionError: expected child to pass\n    at ' + repo + '/' + tests + 'pickup-close-plan.test.ts:52:7'] },
+                ...['a', 'b'].map((value) => ({ status: 'failed', ancestorTitles: [], title: 'ចំនួន', fullName: 'ចំនួន', failureMessages: ['AssertionError: expected ' + value + ' to be z'] })),
+                { status: 'failed', ancestorTitles: [], title: 'បន្ទាត់\nពីរ', fullName: 'បន្ទាត់\nពីរ', failureMessages: ['AssertionError: two lines'] }] },
             { name: root + '/' + tests + 'broken-import.test.ts', status: 'failed', message: 'Error: Cannot find module \'./missing\'', assertionResults: [] }]
     }));
     try {
@@ -116,6 +119,12 @@ it('zoew-suite៖ តេស្តធ្លាក់ម្នាក់ៗមា�
         expect(run.logs).toContain('- 5'); expect(run.logs).toContain('+ 6');
         const found = failuresOf(repo, run.logs) as { message: string; code: any[]; test: any[] }[];
         const at = (list: any[]) => list.map((place) => place.file + ':' + place.line);
+        // ឈ្មោះដែលបញ្ចប់ដូចគ្នា (`ក្រុម > ចំនួន` · `ចំនួន`) និង it.each ឈ្មោះដដែល ➜ diff របស់ខ្លួន
+        for (const [i, value] of ['a', 'b'].entries()) {
+            expect(found[2 + i].message).toContain('test.ts > ចំនួន'); expect(found[2 + i].message).toContain('expected ' + value + ' to be z');
+            expect(at(found[2 + i].test)).toEqual([tests + 'pickup-close-plan.test.ts:6' + i]);
+        }
+        expect(found[4].message).toContain('បន្ទាត់ ពីរ — AssertionError: two lines'); found.splice(2, 3);
         expect(found).toHaveLength(4); expect(found.filter((one) => one.message.includes('⎯'))).toEqual([]);
         expect(found[0].message).toContain('pickup-close-plan.test.ts > ក្រុម > ចំនួន'); expect(found[0].message).toContain('expected 6 to be 5');
         expect(at(found[0].code)).toEqual(['ZoeW/src/domain/pickup.ts:187']); expect(at(found[0].test)).toContain(tests + 'pickup-close-plan.test.ts:37');

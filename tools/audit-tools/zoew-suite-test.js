@@ -144,12 +144,16 @@ function failedTests(file, started, output) {
     const start = lines.findIndex((line) => /^⎯+ Failed (?:Suites|Tests) \d+ ⎯+$/.test(line.trim()));
     const blocks = [[]];
     if (start !== -1) for (const line of lines.slice(start)) { if (/^⎯+(?: Failed (?:Suites|Tests) \d+ ⎯+|\[\d+\/\d+\]⎯*)?$/.test(line.trim())) blocks.push([]); else blocks[blocks.length - 1].push(line); }
-    const heading = (line) => /^ FAIL  \S+\.[cm]?[jt]sx?(?: > |\s*$|\s+\[)/.test(line);
+    const heading = (line) => /^ FAIL  (?:\S*\/)?([^\s/]+\.[cm]?[jt]sx?)(?: > (.*?)|\s+\[.*)?\s*$/.exec(line);
+    const waiting = blocks.map((list) => ({ heads: list.map(heading).filter(Boolean).map((m) => m[1] + ' > ' + (m[2] || '')), text: list.filter((line) => !heading(line)) }));
     const found = [];
     const note = (suite, titles, message) => {
-        const name = titles.join(' > ');
-        const block = blocks.find((list) => list.some((line) => heading(line) && line.includes(path.basename(suite.name)) && line.trimEnd().endsWith(name || path.basename(suite.name))));
-        const text = (block ? block.filter((line) => !heading(line)) : String(message || '').split('\n')).filter((line) => line.trim() && !/node_modules/.test(line));
+        const name = titles.join(' > ').replace(/\s+/g, ' ');
+        // ឈ្មោះដែលបញ្ចប់ដូចគ្នា ឬ it.each ឈ្មោះដដែល ➜ ក្បាលមួយប្រើបានម្តង · ក្បាលមិនត្រូវបេះបិទ ➜ សារពី report JSON
+        const head = path.basename(suite.name) + ' > ' + name;
+        const block = waiting.find((one) => one.heads.includes(head));
+        if (block) block.heads.splice(block.heads.indexOf(head), 1);
+        const text = (block ? block.text : String(message || '').split('\n')).filter((line) => line.trim() && !/node_modules/.test(line));
         // បន្ទាត់បន្ទាប់មានសញ្ញា «│» ➜ `FAIL` របស់ checker កូនក្នុងសារ មិនមែនជាការធ្លាក់ថ្មី
         found.push({ name: path.relative(ROOT, suite.name).split(path.sep).join('/') + (name ? ' > ' + name : ''),
             detail: text.slice(0, FAILED_LINES).map((line, i) => (i ? '│ ' : '') + (line.length > 1000 ? line.slice(0, 1000) + '…' : line)).join('\n') });

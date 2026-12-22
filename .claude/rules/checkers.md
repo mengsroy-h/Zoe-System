@@ -201,7 +201,7 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
   timer tick, not a painted frame ➜ frame-by-frame motion is measured per real frame (`document.timeline.currentTime`, the clock
   that drives Web Animations: samples of one frame merge · steps only between frames ≤ 20ms apart) ⛔ never on the rAF timestamp
   (under load two ticks land in one frame ➜ a 0 step, then a double step).
-- React commits a dialog in a microtask ➜ a fuzz op or checker that reads the dialog right after opening it finds nothing and becomes a silent no-op ➜ wait for the commit (`commitNow()` + a bounded poll) and floor on real effects (saved · landed), never on «the op was picked».
+- React commits a dialog in a microtask ➜ a fuzz op or checker that reads the dialog right after opening it finds nothing and becomes a silent no-op ➜ wait for the commit (`commitNow()` + a bounded poll) and floor on real effects (saved · landed), never on «the op was picked» · a list or dialog the previous op leaves open makes the App ignore the next scan ➜ close it as staff would, then require opened = picked.
 - A test proxy that cuts a server reply records the request ids (`r`) it targets and cuts only their reply ⛔ never the first
   `"s":"ok"` it sees (a listen ack that arrives late under load is one too ➜ the cut lands before the write).
 - Windows timers round `setTimeout(fn, 1)` up to ~16ms ➜ a fixed wait for a chain of fake 1ms round trips passes on Linux and

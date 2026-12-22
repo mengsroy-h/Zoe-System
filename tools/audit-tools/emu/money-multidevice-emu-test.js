@@ -124,7 +124,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
     const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Phnom_Penh', year: 'numeric', month: '2-digit', day: '2-digit' });
     const dateKey = fmt.format(now);
     const monthKey = dateKey.slice(0, 7);
-    const injections = { offlineOnline: 0, offlineReload: 0, sweepRace: 0, returnRace: 0, restoreRace: 0, concurrent: 0 };
+    const injections = { offlineOnline: 0, offlineReload: 0, sweepRace: 0, returnRace: 0, restoreRace: 0, scanRace: 0, scanAsked: 0, scanStarted: 0, concurrent: 0 };
     let brokenRuns = 0, runsDone = 0, stuckDevices = 0;
     const runFailures = [];
 
@@ -289,6 +289,11 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
                     plan.forEach((p, k) => { p.wanted = 'restore'; p.target = { code: returnTarget.code }; if (k === 0) p.mode = 'online'; });
                     trail.push('restoreRace:' + returnTarget.code);
                 }
+                if (i === 3) {
+                    // ⛔ A · B · C ស្កេន barcode ដដែលព្រមគ្នា (A online · អ្នកផ្សេងតាមរបៀបចៃដន្យ) ➜ ចូលម្តង · ប្រាក់ម្តង (`invariant`)
+                    plan.forEach((p, k) => { p.wanted = 'scan'; if (k === 0) p.mode = 'online'; p.code = plan[0].code; });
+                    trail.push('scanRace:' + plan[0].code);
+                }
                 if (plan.some((p) => p.wanted === 'sweep')) {
                     const ageDump = (await (await owner('.json')).json()) || {};
                     const ageRegistry = ageDump.zoew_barcode_registry || {};
@@ -324,6 +329,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
                 }
                 for (const p of plan) if (p.mode !== 'online') await p.dev.page.evaluate(() => { fb.goOffline(db); });
                 const started = await Promise.all(plan.map((p) => p.dev.page.evaluate((args) => window.__startOp(args), { wanted: p.wanted, pick: p.pick, amt: p.amt, code: p.code, phone: p.phone, target: p.target }).catch((e) => 'threw:evaluate:' + (e && e.message))));
+                plan.forEach((p, k) => { if (p.wanted === 'scan') { injections.scanAsked++; if (started[k] === 'scan') injections.scanStarted++; } });
                 if (plan.length >= 2 && plan.every((p, k) => p.wanted === 'sweep' && started[k] === 'sweep')) injections.sweepRace++;
                 if (plan.length >= 2 && plan.every((p, k) => p.wanted === 'zreturn' && started[k] === 'zreturn')) injections.returnRace++;
                 plan.forEach((p, k) => { if (started[k]) trail.push(p.dev.name.slice(8, 9) + ':' + started[k] + (p.mode === 'online' ? '' : '[' + p.mode + ']')); });
@@ -370,6 +376,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
                 const inv = invariant(dump || {}, dateKey, monthKey, knownCodes, undefined, Date.now());
                 // ⛔ barcode ដែលធ្លាប់ដល់ server (ស្កេនរួចចុះ) មិនត្រូវបាត់ទៀត; ស្កេនដែល queue បាត់ដោយ reload មុនចុះ មិនរាប់
                 Object.keys(inv.seenCodes).forEach((c) => { if (knownCodes.indexOf(c) === -1) knownCodes.push(c); });
+                if (i === 3 && inv.seenCodes[plan[0].code]) injections.scanRace++;
                 const why = invariantBroken(inv);
                 if (i === 2 && returnTarget) {
                     const back = Object.values(dump.zoew_scan_history_cod_dod || {}).some((it) => Object.values((it && it.barcodes) || {}).some((b) => b && b.code === returnTarget.code));
@@ -405,6 +412,9 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
     check(injections.offlineReload > 0 && injections.offlineOnline > 0, 'ជាន់អប្បបរមា ៖ ការចាក់ offline+reload (' + injections.offlineReload + ') និង offline+online (' + injections.offlineOnline + ') បានបាញ់ពិត', injections);
     check(injections.sweepRace > 0, 'ជាន់អប្បបរមា ៖ ការសម្អាតស្វ័យប្រវត្តិប្រជែងពីរឧបករណ៍បានបាញ់ពិត (' + injections.sweepRace + ')', injections);
     check(OPS < 2 || injections.returnRace >= PLAN.length, 'ជាន់អប្បបរមា ៖ «ZTO ត្រឡប់» ប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើ barcode ដដែលបានបាញ់ពិត (' + injections.returnRace + ')', injections);
+    // ⛔ ជាន់អប្បបរមា ៖ ផ្ទាំងបញ្ជីដែលនៅបើកធ្វើឱ្យការស្កេនមិនចាប់ផ្តើម ➜ op `scan` ទទេស្ងាត់ (A782)
+    check(injections.scanStarted === injections.scanAsked, 'ជាន់អប្បបរមា ៖ រាល់ op ស្កេនចាប់ផ្តើមពិត (' + injections.scanStarted + '/' + injections.scanAsked + ')', injections);
+    check(OPS < 4 || injections.scanRace >= PLAN.length, 'ជាន់អប្បបរមា ៖ ' + DEVICES + ' ឧបករណ៍ស្កេន barcode ដដែលព្រមគ្នា ➜ ចូលប្រព័ន្ធ (' + injections.scanRace + '/' + PLAN.length + ')', injections);
     check(injections.concurrent > 0, 'ជាន់អប្បបរមា ៖ ប្រតិបត្តិការស្របគ្នាពីរឧបករណ៍បានបាញ់ពិត (' + injections.concurrent + ')', injections);
     check(OPS < 3 || injections.restoreRace >= PLAN.length, 'ជាន់អប្បបរមា ៖ ការស្តារប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើកញ្ចប់ «ZTO ត្រឡប់» ស្តារបានពិតគ្រប់លំដាប់ (' + injections.restoreRace + '/' + PLAN.length + ') — គ្មានត្រារបៀបធុងសំរាមចាស់ពី flow មុនបិទការស្តារ', injections);
     console.log('\n' + (fail ? 'FAIL ' + fail + ' / ok ' + pass : 'PASS ' + pass + '/' + pass));

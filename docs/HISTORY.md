@@ -108,7 +108,7 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.294] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A771–A781)
+### ZoeW [2.50.294] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A771–A782)
 
 **ZoeW** (`zoew-v557` ➜ `zoew-v558`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules Firebase · គ្មាន Function · គ្មាន package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ · Supabase ៖ migration ថ្មី ៤។ សំណើម្ចាស់គម្រោង ៖ «deep audit … read/write/sync ល្បឿនលឿន រឹងមាំ និង ស្ថេរភាព»។
 - **Supabase** ៖ `20261222010000_zoe_rule_nodes.sql` · `20261222010001_zoe_rules.sql` ៖ ការសរសេរផ្ទុក rules តែ root ដែលប៉ះ · `20261222010002_zoe_audit_token_rows.sql` ៖ ជួរចំណូលដែលប្រែតែសញ្ញាប្រតិបត្តិការ មិនបង្កើតកំណត់ហេតុ · `20261222010003_zoe_drop_unused.sql` ៖ ដក RPC និង function ដែលគ្មានអ្នកហៅ។
@@ -547,6 +547,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A779 · CI ក្រហមដោយពិដាន ៣០ វិនាទី (checker)**៖ `static-checker-contracts` រត់ `connection-recovery-test` ជា process កូន ដែលស៊ី CPU ១៩ វិនាទី (regex លើ `app.js` ដដែលរាប់រយដង) ➜ runner រវល់លើសពិដាន។ `react-view.js` ចងចាំ `sliceFunction` · `sliceConst` · `storeDefinitions` តាមអត្ថបទ ➜ ៦.៥ វិនាទី (២៦០/២៦០ ដដែល) ⛔ មិនបន្ធូរពិដាន។ `zto-source-lock` ចាក់សោ node តាម root (A771) ជំនួស hash ចាស់។
 - **A780 · ផ្លូវឯកសារចាស់ក្នុងឯកសារ និងកូដ (Low · ឯកសារ)**៖ A775 ផ្លាស់ `generated-state.json` តែតារាង «ប្រភពការពិត» ក្នុង `docs/zoew/ARCHITECTURE.md` នៅចង្អុលទីតាំងចាស់ ហើយកូដ ៥ កន្លែងបញ្ជូនអ្នកអានទៅ `docs/….md` ដែលរស់នៅ `docs/zoew/` ៖ អ្នកយាមតំណអានតែតំណ markdown។ `doc-scope-test` ពិនិត្យផ្លូវក្នុង inline code នៃឯកសាររស់ និង `docs/….md` ក្នុងកូដ (ក្រហមមុនកែ ៖ ១ និង ៥) · `version-bump-scope` ដកការលើកលែងសម្រាប់ឯកសារ ៤ ដែលលែងនៅក្នុង `src/`។
 - **A781 · Migration ចូលខណៈហាងកំពុងសរសេរ (Low · Supabase)**៖ `20261222010000` ប្តូរ engine ហើយលុប function ចាស់ក្នុងឯកសារតែមួយ ➜ ការសរសេរដែលកំពុងរត់លើ engine ចាស់ធ្លាក់ `42883 function … does not exist` (Postgres rollback ➜ លុយមិនប្រែ តែបុគ្គលិកឃើញសារកំហុស)។ **ការកែ** ៖ ការលុបទាំងអស់នៅ `20261222010003` ក្រោយ `lock table public.zoe_tenant_state` ដែលរង់ចាំការសរសេរចាស់ចប់។ វាស់ ៖ ៦ ហាង × ៣ ឧបករណ៍ សរសេរមិនឈប់ខណៈ migration ៤ ចូល ➜ ១១ ០៧៧ ការសរសេរ · កំហុស ០ · deadlock ០ · លុយថ្ងៃ និងខែត្រូវគ្រប់ហាង។ អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` (ក្រហមមុនកែ) · `supabase-function-graph.pg.test.ts` (ឯកសារលុបត្រូវដាច់ និងចាក់សោ)។
+- **A782 · Fuzz លុយមិនដែលស្កេនក្រោយ ដក · លុប · ស្តារ (checker)**៖ op «ស្តារ» និង «លុប» ទុកផ្ទាំងបញ្ជីបើក ➜ App មិនទទួលការស្កេនពេលផ្ទាំងបើក (ត្រឹមត្រូវ) ➜ op `scan` ទទេស្ងាត់ ៖ `revenue-fuzz-test` seed 5000 បើកបាន ០/១០ ហើយតេស្តច្រើនឧបករណ៍ (`money-multidevice-core.js`) រំលងដោយគ្មានអ្នករាប់។ **ការកែ** ៖ បិទផ្ទាំងដូចបុគ្គលិកចុច ✕ មុនស្កេន · ទាមទារ «បើក = សុំ» · ជុំថ្មី «ឧបករណ៍ទាំងអស់ស្កេន barcode ដដែលព្រមគ្នា» (online · offline · reload) លើ Firebase និង Supabase។ កូដ App មិនប្រែ។
 - **A776 · ឯកសារច្បាប់**៖ `CLAUDE.md` ធំ ~៤៥០ ០០០ តួអក្សរ ផ្ទុកពេញក្នុងគ្រប់ session ➜ ឥឡូវស្នូល ~៣៨ ០០០ តួអក្សរ + ១៤ ឯកសារតាមផ្នែកក្នុង `.claude/rules/` ដែលផ្ទុកពេលបើកឯកសារពាក់ព័ន្ធ (`paths`)។ គ្មានបន្ទាត់ច្បាប់បាត់។ អ្នកយាម ៖ `doc-scope-test` ផ្នែក ៩ (ទំហំស្នូល · ផែនទីគ្រប់ឯកសារ · glob ស្លាប់ · ឯកសារប្រភពគ្មានច្បាប់គ្រប) · `runall-runner-test` អានបញ្ជា STRICT ពី `checkers.md`។
 
 ### 2026-12-21 · សំណើម្ចាស់គម្រោង ៖ «ញ័រ ពេលចុច ∧/∨ tab បញ្ចូលកញ្ចប់ … សូមវាស់ជាក់ស្តែង»
@@ -935,7 +936,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `money-cookie-blob` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-core` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-guardian-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `money-multidevice-core` | — | ផ្នែក ៩ |
+| `money-multidevice-core` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-operation-trace` | — | ផ្នែក ៩ |
 | `money-reality-check` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-reality-test` | — | ផ្នែក ២ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -975,7 +976,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `restore-marker-hygiene-test` | — | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `restore-race-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `returned-trash-retention-test` | — | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `revenue-fuzz-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `revenue-fuzz-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `revenue-rules-clamp-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `rules-duplicate-keys` | — | ផ្នែក ៣ · ផ្នែក ៧ |
 | `runall-runner-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |

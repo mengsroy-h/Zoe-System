@@ -599,7 +599,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
         let appFail = 0, appRuns = 0, lastDetail = '', staleViewRuns = 0;
         const blipRuns = { applied: 0, lost: 0 };
         let heldRuns = 0;
-        let scanSavedRuns = 0;
+        let scanSavedRuns = 0, scanAsked = 0, scanOpened = 0;
         let editLandedRuns = 0;
         let sweepRuns = 0;
         const RUN0 = parseInt(process.env.FUZZ_RUN0 || '0', 10);
@@ -665,13 +665,17 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                     try {
                         if (wanted === 'scan' && isAdmin) {
                             const code = 'FZ' + Math.floor(pick * 1e6);
+                            // ផ្ទាំងបញ្ជីដែល op មុន (លុប · ស្តារ · កែតម្លៃ) ទុកបើក ➜ App មិនទទួលការស្កេន ➜ បិទដូចបុគ្គលិកចុច ✕ (A782)
+                            const shown = () => [...document.querySelectorAll('.modal')].filter((m) => m.id && getComputedStyle(m).display !== 'none').map((m) => m.id);
+                            for (const id of shown()) window.closeModal(id);
+                            await waitFor(() => !shown().length);
                             window.triggerScanAction(code);
                             const open = await waitFor(() => {
                                 const modal = document.getElementById('phoneModal');
                                 const bcText = document.getElementById('modalBarcodeText');
                                 return !!modal && getComputedStyle(modal).display !== 'none' && !!bcText && bcText.innerText === code;
                             });
-                            if (!open) return null;
+                            if (!open) return 'scan:closed';
                             const p = document.getElementById('modalPhoneInput'); if (p) p.value = pick > 0.5 ? '0960000421' : '09' + Math.floor(pick * 1e8);
                             const c = document.getElementById('modalCodInput'); if (c) c.value = String(amt);
                             const d2 = document.getElementById('modalDodInput'); if (d2) d2.value = '0';
@@ -783,6 +787,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                 if (autoBefore >= 0 && (done === 'sweep' || done === 'sweepPickup') && await autoTrash() > autoBefore) sweptRun = true;
                 const dbg = process.env.FUZZ_DEBUG === '1';
                 if (done) trail.push(done);
+                if (wanted === 'scan') { scanAsked++; if (done !== 'scan:closed') scanOpened++; }
                 if (unsettled) { broke = 'ការសរសេរ ' + unsettled + ' មិនស្ងប់មុនការពិនិត្យអថេរ ក្រោយ [' + trail.join(' > ') + ']'; break; }
                 if (done && String(done).indexOf('threw:') === 0) { broke = 'op threw: ' + done; break; }
                 const inv = await page.evaluate((k) => window.__invariant(k), seed._dateKey);
@@ -899,6 +904,9 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
         check(heldRuns > 0, app + ': ការលុបចោលការស្តារដែលជាប់ (resumeBlockedRestoreCancellations) ដោះពិត (' + heldRuns + ' លំដាប់)',
             'op `heldCancel` មិនដែលដោះការស្តារដែលជាប់ ➜ ផ្លូវសរសេរ cancelBlockedRestore មិនបានវាស់');
         // ⛔ ជាន់អប្បបរមា ៖ ការស្កេន និងការកែតម្លៃត្រូវដល់ server ពិត (ប្រអប់គូររួច) មិនមែនត្រឹមត្រូវបានជ្រើស ➜ ដោយគ្មានវា ចំណូលពីការស្កេន · companion · ledgerBlip លើការស្កេន មិនដែលត្រូវ fuzz
+        // ⛔ ជាន់អប្បបរមា ៖ ការស្កេនបន្ទាប់ពី ដក · លុប · ស្តារ ត្រូវចាប់ផ្តើមពិត ➜ ផ្ទាំងបញ្ជីដែលនៅបើកធ្វើឱ្យ op ទទេស្ងាត់ (A782)
+        check(scanOpened === scanAsked && scanSavedRuns * 2 >= appRuns, app + ': រាល់ op ស្កេនបើកផ្ទាំង (' + scanOpened + '/' + scanAsked + ') ហើយរក្សាទុក ≥ ពាក់កណ្តាលលំដាប់ (' + scanSavedRuns + '/' + appRuns + ')',
+            'ការស្កេនលាយជាមួយ ដក · លុប · ស្តារ មិនបានវាស់');
         check(scanSavedRuns > 0 && editLandedRuns > 0, app + ': ការស្កេនរក្សាទុកពិត (' + scanSavedRuns + ' លំដាប់) · ការកែតម្លៃដល់ server (' + editLandedRuns + ' លំដាប់)',
             'op scan/editPrice មិនដែលដល់ server ➜ ផ្លូវចំណូលការស្កេន/កែតម្លៃមិនបានវាស់');
         server.close();

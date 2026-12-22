@@ -7,7 +7,7 @@ import { getFormattedDate } from '../core/timezone';
 import { sanitizeInput } from '../domain/barcode';
 import { COLLECTED_CLOSER_UNKNOWN, COLLECTED_CLOSER_ZTO, DAILY_COLLECTED_DAY_PATTERN, DAILY_COLLECTED_KEEP_DAYS, collectedClosersOfDay, collectedTotalsOfDay } from '../domain/collected';
 import { deviceCloserKey } from './device-info';
-import { refreshShopDeviceDirectory, shopDeviceNameOf } from './shop-device';
+import { SHOP_DEVICE_LABEL_MAX, refreshShopDeviceDirectory, setShopDeviceLabel, shopDeviceCanLabel, shopDeviceLabelText, shopDeviceNameOf } from './shop-device';
 import { addRevenueToDailyAndMonthlyRecord, correctDailyLedgerToActual, correctRevenueLedgerToActual } from '../domain/ledger';
 import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } from './export';
 import { statsCount, statsMoney } from './monthly-report';
@@ -147,16 +147,55 @@ watchDailyArchive(() => {
 });
 
 function collectedCloserLabel(closer) {
-    if (closer === COLLECTED_CLOSER_ZTO) return { name: 'បិទតាម ZTO ស្វ័យប្រវត្តិ', detail: 'ZTO បិទបញ្ជីរួច', known: false };
-    if (closer === COLLECTED_CLOSER_UNKNOWN) return { name: 'មិនដឹងទូរស័ព្ទ', detail: 'គ្មានព័ត៌មានទូរស័ព្ទ', known: false };
+    if (closer === COLLECTED_CLOSER_ZTO) return { name: 'បិទតាម ZTO ស្វ័យប្រវត្តិ', detail: 'ZTO បិទបញ្ជីរួច', known: false, editable: false };
+    if (closer === COLLECTED_CLOSER_UNKNOWN) return { name: 'មិនដឹងទូរស័ព្ទ', detail: 'គ្មានព័ត៌មានទូរស័ព្ទ', known: false, editable: false };
     const tail = '••' + closer.slice(-4);
+    const named = shopDeviceNameOf(closer);
+    const editable = shopDeviceCanLabel(closer);
     if (closer === deviceCloserKey()) {
         const model = uiState.deviceInfo && uiState.deviceInfo.model;
-        return { name: model || 'ទូរស័ព្ទនេះ', detail: 'ទូរស័ព្ទនេះ · ' + tail, known: true };
+        if (named && named.label) return { name: named.label, detail: 'ទូរស័ព្ទនេះ · ' + (model ? model + ' · ' : '') + tail, known: true, editable };
+        return { name: model || 'ទូរស័ព្ទនេះ', detail: 'ទូរស័ព្ទនេះ · ' + tail, known: true, editable };
     }
-    const named = shopDeviceNameOf(closer);
-    if (named && named.model) return { name: named.model, detail: (named.platform ? named.platform + ' · ' : '') + tail, known: true };
-    return { name: 'ទូរស័ព្ទ ' + tail, detail: named && named.platform ? named.platform : 'ទូរស័ព្ទផ្សេង', known: true };
+    if (named && named.label) return { name: named.label, detail: (named.model ? named.model + ' · ' : '') + (named.platform ? named.platform + ' · ' : '') + tail, known: true, editable };
+    if (named && named.model) return { name: named.model, detail: (named.platform ? named.platform + ' · ' : '') + tail, known: true, editable };
+    return { name: 'ទូរស័ព្ទ ' + tail, detail: named && named.platform ? named.platform : 'ទូរស័ព្ទផ្សេង', known: true, editable };
+}
+
+const SHOP_DEVICE_LABEL_RESULT_TEXT: Record<string, string> = {
+    missing: '❌ រកទូរស័ព្ទនេះក្នុងបញ្ជីហាងមិនឃើញ — បើក App លើទូរស័ព្ទនោះម្តង ហើយសាកម្តងទៀត។',
+    invalid: '❌ ឈ្មោះវែងពេក — យ៉ាងច្រើន ' + SHOP_DEVICE_LABEL_MAX + ' តួ។',
+    offline: '📴 គ្មានអ៊ីនធឺណិត — ឈ្មោះមិនទាន់រក្សាទុកទេ។',
+    failed: '❌ មិនអាចរក្សាទុកឈ្មោះទូរស័ព្ទបានទេ — សាកម្តងទៀត។'
+};
+
+const shopDeviceLabelSaving = { closer: '' };
+
+export async function renameShopDevice(closer) {
+    const key = typeof closer === 'string' ? closer : '';
+    if (!shopDeviceCanLabel(key) || shopDeviceLabelSaving.closer) return;
+    const current = collectedCloserLabel(key);
+    const named = shopDeviceNameOf(key);
+    const typed = prompt('ឈ្មោះទូរស័ព្ទ «' + current.name + '» (យ៉ាងច្រើន ' + SHOP_DEVICE_LABEL_MAX + ' តួ · ទុកទទេ ➜ បង្ហាញម៉ូដែល)៖', named ? named.label : '');
+    if (typed === null) return;
+    if (!shopDeviceLabelText(typed) && named && named.label && !confirm('លុបឈ្មោះ «' + named.label + '» ហើយបង្ហាញម៉ូដែលវិញ?')) return;
+    shopDeviceLabelSaving.closer = key;
+    let result;
+    try {
+        result = await setShopDeviceLabel(key, typed);
+    } finally {
+        shopDeviceLabelSaving.closer = '';
+    }
+    if (result === 'stale') return;
+    if (result !== 'saved') {
+        showToast(SHOP_DEVICE_LABEL_RESULT_TEXT[result] || SHOP_DEVICE_LABEL_RESULT_TEXT.failed);
+        return;
+    }
+    showToast(shopDeviceLabelText(typed) ? '✅ បានរក្សាទុកឈ្មោះទូរស័ព្ទ' : '✅ ទូរស័ព្ទនេះបង្ហាញម៉ូដែលវិញ');
+    if (modalIsOpen('collectedStatsModal')) renderCollectedStatsView();
+    void refreshShopDeviceDirectory().then((fresh) => {
+        if (fresh && modalIsOpen('collectedStatsModal')) renderCollectedStatsView();
+    });
 }
 
 function renderCollectedStatsView() {

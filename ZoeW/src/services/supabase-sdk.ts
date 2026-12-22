@@ -381,6 +381,12 @@ export function createSupabaseSdk(makeTransport, env): SupabaseSdk {
             const out = await auth._transport.rpc('list_my_shop_devices', {}, 20000);
             return Array.isArray(out) ? out : null;
         },
+        async setShopDeviceLabel(auth, closer, label) {
+            const admitted = writeSessionWitness(auth?.app);
+            if (!auth || !auth.currentUser || !auth._account || !admitted()) return false;
+            const out = await auth._transport.rpc('set_my_shop_device_label', { p_closer: String(closer), p_label: String(label) }, 20000);
+            return out === true && admitted();
+        },
         async getIdTokenResult(user) {
             const app = user && apps.find((candidate) => candidate._auth?.currentUser === user);
             const auth = app?._auth;

@@ -86,6 +86,7 @@ export const ACTION_ALLOWLIST = [
     "openBatchScanModal",
     "openCallMarkModal",
     "openCollectedStatsModal",
+    "renameShopDevice",
     "openConfigQrScanner",
     "openDailyStatsModal",
     "requestEditBarcodePrice",

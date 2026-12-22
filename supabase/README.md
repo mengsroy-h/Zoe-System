@@ -27,7 +27,7 @@ ZoeKeyGen (គ្មាន SMS · គ្មានការបង់ប្រា�
 | `tenant_invites` | កូដអញ្ជើញ (**hash តែប៉ុណ្ណោះ**) · ចំនួនប្រើ · ថ្ងៃផុត | admin |
 | `member_reset_codes` | កូដប្តូរពាក្យសម្ងាត់ (**hash តែប៉ុណ្ណោះ**) · ប្រើ ១ ដង · ថ្ងៃផុត | admin |
 | `platform_admins` | អ្នកលក់ (ZoeKeyGen) | ម្នាក់ៗឃើញតែខ្លួនឯង |
-| `member_devices` | ទូរស័ព្ទដែលចូលហាង ៖ `serial` · `model` · `platform` · គណនីចុងក្រោយ · `last_seen` (ZoeW សរសេរតាម `note_my_device` ពេលចូលហាង និងរៀងរាល់ ៥ នាទីពេល App នៅលើអេក្រង់ · ព័ត៌មានដដែលក្នុង ៤ នាទី ➜ មិនសរសេរ · ≤ ៣០ ក្នុងមួយហាង · សម្រាប់មើលក្នុង ZoeKeyGen រួមចំណុច 🟢 កំពុងប្រើ) | admin |
+| `member_devices` | ទូរស័ព្ទដែលចូលហាង ៖ `serial` · `model` · `platform` · គណនីចុងក្រោយ · `last_seen` (ZoeW សរសេរតាម `note_my_device` ពេលចូលហាង និងរៀងរាល់ ៥ នាទីពេល App នៅលើអេក្រង់ · ព័ត៌មានដដែលក្នុង ៤ នាទី ➜ មិនសរសេរ · ≤ ៣០ ក្នុងមួយហាង · សម្រាប់មើលក្នុង ZoeKeyGen រួមចំណុច 🟢 កំពុងប្រើ) · `label` ឈ្មោះទូរស័ព្ទ (≤ ៤០ តួ · សរសេរតាម `set_my_shop_device_label` តែប៉ុណ្ណោះ · បង្ហាញក្នុង «💵 ចំណូលប្រចាំថ្ងៃ» ជំនួសម៉ូដែល) | admin |
 | `zoe_docs` · `zoe_tenant_state` | ទិន្នន័យកញ្ចប់របស់ហាង តាមរូបរាង RTDB (`root`/`key` ➜ JSON) · លេខលំដាប់ `seq` សម្រាប់ទាញតែអ្វីដែលប្រែ · ទំហំហាង `bytes` និងពិដាន `quota_bytes` · កែ ឬលុបជួរក្នុង Table Editor/SQL Editor ➜ trigger ផ្តល់ `seq` ថ្មី (លុប ➜ tombstone) ➜ ឧបករណ៍ទាញឃើញដោយមិនចាកចេញ · ⛔ កុំប្តូរ `root`/`key` (បដិសេធ) | សមាជិកនៃហាងនោះ |
 
 ⛔ Client roles `anon` និង `authenticated` មិនសរសេរតារាងដោយផ្ទាល់ទេ ៖ ការសរសេររបស់ App ឆ្លងកាត់ RPC ខាងក្រោម។ RPC ដែល authenticated ហៅ (`my_account` · `zoe_write` · `note_my_device` · `admin_*`) ក្នុង
@@ -45,6 +45,7 @@ ZoeKeyGen (គ្មាន SMS · គ្មានការបង់ប្រា�
 | `zoe_evidence_candidates(root, before, limit)` | authenticated (សមាជិកហាងសកម្ម) | រាយកំណត់ត្រាភស្តុតាងចាស់ (`zoew_scan_operations` · `zoew_registry_releases` · `zoew_trash_consumptions`) របស់ហាងខ្លួនឯង ≤ ២០០ តាមអាយុ (អានតែប៉ុណ្ណោះ) ➜ App លុបតាម rules |
 | `zoe_evidence_candidates_page(root, before, limit, after)` | authenticated (សមាជិកហាងសកម្ម) | អានភស្តុតាងចាស់របស់ហាងខ្លួនឯង ≤ ២០០ ក្នុងមួយទំព័រ តាម key (`COLLATE "C"`)។ ទំព័រដំបូង `after = null`; ទំព័របន្ទាប់ផ្ញើ key ចុងក្រោយ ដើម្បីអាន key ធំជាង ទោះ key នោះត្រូវលុបហើយ។ ត្រូវមាន RPC នេះមុនប្រើ cleanup client ថ្មី; RPC ចាស់នៅតាមអាយុដដែល។ |
 | `note_my_device(serial, model?, platform?)` | authenticated (សមាជិកហាងសកម្ម) | កត់ឧបករណ៍បច្ចុប្បន្នក្នុងហាងខ្លួនឯង |
+| `list_my_shop_devices()` · `set_my_shop_device_label(closer, label?)` | authenticated (សមាជិកហាងសកម្ម) | បញ្ជីទូរស័ព្ទហាងខ្លួនឯង (លេខកូដ ៨ hex · ម៉ូដែល · ប្រព័ន្ធ · ឈ្មោះ · គ្មាន serial ពេញ) · ដាក់ឈ្មោះទូរស័ព្ទតាមលេខកូដ (ទទេ ➜ លុបឈ្មោះ · លេខកូដមិនមានក្នុងហាង ➜ `false`) |
 | `admin_extend_tenant(tenant_id, days, expected_expires_at)` | admin | ពន្យារសុពលភាពដោយផ្ទៀងតម្លៃមុន ដើម្បីទប់ការពន្យារស្ទួនពេលសំណើជាន់គ្នា |
 | `admin_create_tenant(name, branch_code, expires_at)` | admin | បង្កើតហាង (គ្មានការកំណត់ស្តារ ➜ 🔄 ស្តារ ត្រូវទប់រហូតកំណត់) |
 | `admin_create_tenant_v2(name, branch_code, expires_at, restore_mode, restore_scope)` | admin | បង្កើតហាង និងការកំណត់ស្តារ `zoew_restore_policy/shop` (`palm` · `cookie` · `local` · epoch ១) ក្នុង transaction តែមួយ ៖ branch = លេខសាខាហាង (`local` ➜ ទទេ) · scope = `restore_scope` (origin `https://…` គ្មាន `/` ចុង) + `#` + tenant id |

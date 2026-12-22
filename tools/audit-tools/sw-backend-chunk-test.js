@@ -45,7 +45,7 @@ ok('build មាន chunk supabase-backend តែ ១ (ឃើញ ' + chunks.leng
 const swPath = path.join(DIR, 'sw.js');
 const swShipped = fs.existsSync(swPath) ? fs.readFileSync(swPath, 'utf8') : '';
 const versionMatch = swShipped.match(/zoew-v\d+/);
-ok('sw.js មាន CACHE_VERSION', !!versionMatch);
+ok('Service Worker មាន CACHE_VERSION', !!versionMatch);
 // ⛔ build វាស់ ៖ `expose-globals` import chunk ដោយផ្ទាល់ ➜ plugin ដាក់វាក្នុង CORE_SHELL (boot ត្រូវការវា) ➜ រៀបបញ្ជីតាមរូបរាង
 //    ផលិតកម្ម (chunk ផ្ទុកតែតាម `import()` ➜ `__BACKEND_SHELL__`) មុនវាស់ logic របស់ `sw.ts` ។ ការបែងចែកផលិតកម្មពិត ➜ `npm run smoke`។
 function productionShape(src, rel) {
@@ -61,7 +61,7 @@ function productionShape(src, rel) {
         .replace(listRe('BACKEND_SHELL'), () => 'const BACKEND_SHELL = ' + lit(back) + ';');
 }
 const swSource = chunks.length ? productionShape(swShipped, './assets/' + chunks[0]) : null;
-ok('sw.js មានក្រុម install backend (`BACKEND_SHELL`) ដាច់ពី `CORE_SHELL`', !!swSource);
+ok('Service Worker មានក្រុម install backend (`BACKEND_SHELL`) ដាច់ពី `CORE_SHELL`', !!swSource);
 
 let chromium = null;
 try { chromium = require('playwright-core').chromium; } catch (e) { chromium = null; }

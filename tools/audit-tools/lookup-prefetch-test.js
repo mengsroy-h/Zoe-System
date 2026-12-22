@@ -50,7 +50,7 @@ function srcNum(name) {
 let HTML = '';
 try { HTML = fs.readFileSync(INDEX_HTML, 'utf8'); } catch (e) { HTML = ''; }
 
-ok('អាន ZoeW/app.js បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
+ok('អាន ZoeW/src/** បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
 ok('រកឃើញផ្លូវទាញតារាងអតិថិជន', SRC.indexOf('fetchCustomerDataTableRows') !== -1);
 ok('រកឃើញផ្លូវស្វែងរកស្វ័យប្រវត្តិ', SRC.indexOf('attemptAutoLookup') !== -1);
 

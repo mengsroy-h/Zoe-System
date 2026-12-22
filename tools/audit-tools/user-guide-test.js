@@ -23,7 +23,7 @@ function check(label, condition) {
     }
 }
 
-check('មាន ZoeW/guide.html', guide.length > 5000);
+check('មាន ZoeW/public/guide.html', guide.length > 5000);
 check('ឯកសារ HTML5 ជាភាសាខ្មែរ និង responsive',
     /<!doctype html>/i.test(guide) && /<html\s+lang="km"/i.test(guide) &&
     /name="viewport"/i.test(guide));
@@ -47,7 +47,7 @@ check('មានផ្នែកមាតិកាគ្រប់គ្រាន�
 const drawerLabels = (index.match(/class="drawer-toggle-label">[^<]+</g) || [])
     .map((tag) => tag.replace(/^class="drawer-toggle-label">/, '').replace(/<$/, '').trim())
     .filter(Boolean);
-check('ជាន់អប្បបរមា៖ អានស្លាកកុងតាក់របា Slide ចេញពី index.html បានយ៉ាងតិច ៣',
+check('ជាន់អប្បបរមា៖ អានស្លាកកុងតាក់របា Slide ចេញពី JSX (ZoeW/src/app) បានយ៉ាងតិច ៣',
     drawerLabels.length >= 3);
 drawerLabels.forEach((label) => check('សៀវភៅពន្យល់កុងតាក់ «' + label + '»',
     guide.includes(label)));
@@ -96,29 +96,29 @@ check('Service Worker មិនបង្វែរ guide.html ឬ Netlify /guide 
     try { licenseSrc = fs.readFileSync(path.join(appDir, 'license-verify.js'), 'utf8'); } catch (e) { licenseSrc = ''; }
     const shipsSeats = /LICENSE_SEAT_SLOTS\s*=\s*\[/.test(licenseSrc);
     if (!shipsSeats) return;
-    // ឃ្លាដែលអ្នកប្រើឃើញពិត ➜ ដេរីវេពី `licenseFailureMessage()` ក្នុង app.js
+    // ឃ្លាដែលអ្នកប្រើឃើញពិត ➜ ដេរីវេពី `licenseFailureMessage()` ក្នុង ZoeW/src/**
     let appSrc = '';
     try { appSrc = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8'); } catch (e) { appSrc = ''; }
     const seatMsg = /case 'seat-taken': return '([^']+)'/.exec(appSrc);
-    check('ជាន់អប្បបរមា ៖ ស្រង់សារ `seat-taken` ចេញពី `app.js` បាន', !!seatMsg);
+    check('ជាន់អប្បបរមា ៖ ស្រង់សារ `seat-taken` ចេញពី `ZoeW/src/**` បាន', !!seatMsg);
     const needle = seatMsg ? seatMsg[1].split('!')[0].trim() : '';
     check('⛔ សៀវភៅពន្យល់ពិដានចំនួនឧបករណ៍ក្នុង Key ១', guide.includes('ចំនួនឧបករណ៍'));
     check('⛔ សៀវភៅដកស្រង់សារ `seat-taken` ដែលអ្នកប្រើឃើញពិត',
         !!needle && guide.includes(needle));
     check('⛔ សៀវភៅប្រាប់ផ្លូវដោះស្រាយ (ដោះឧបករណ៍)', guide.includes('ដោះឧបករណ៍'));
     const releasedMsg = /case 'seat-released': return '([^']+)'/.exec(appSrc);
-    check('ជាន់អប្បបរមា ៖ ស្រង់សារ `seat-released` ចេញពី `app.js` បាន', !!releasedMsg);
+    check('ជាន់អប្បបរមា ៖ ស្រង់សារ `seat-released` ចេញពី `ZoeW/src/**` បាន', !!releasedMsg);
     check('⛔ សៀវភៅដកស្រង់សារ `seat-released` (ឧបករណ៍ដែលអ្នកលក់ដោះចេញ)',
         !!releasedMsg && guide.includes(releasedMsg[1].split('!')[0].trim() + '!'));
 })();
 
-// ⛔ ពិដាន COD/DOD ក្នុងផ្ទាំងស្កេន (`SCAN_MONEY_MAX` ៖ Auto save ក៏មិនរក្សាទុកលើសវា) ➜ សៀវភៅប្រាប់ចំនួនពិតដែលស្រង់ពី `app.js`
+// ⛔ ពិដាន COD/DOD ក្នុងផ្ទាំងស្កេន (`SCAN_MONEY_MAX` ៖ Auto save ក៏មិនរក្សាទុកលើសវា) ➜ សៀវភៅប្រាប់ចំនួនពិតដែលស្រង់ពី `ZoeW/src/**`
 //    (ចំនួនសរសេរដោយដៃក្នុងឯកសារចាស់ស្ងាត់ៗពេលកូដប្តូរ)
 (function scanMoneyCeiling() {
     let appSrc = '';
     try { appSrc = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8'); } catch (e) { appSrc = ''; }
     const ceiling = /\bSCAN_MONEY_MAX\s*=\s*(\d+)\s*;/.exec(appSrc);
-    check('ជាន់អប្បបរមា ៖ ស្រង់ `SCAN_MONEY_MAX` ចេញពី `app.js` បាន', !!ceiling);
+    check('ជាន់អប្បបរមា ៖ ស្រង់ `SCAN_MONEY_MAX` ចេញពី `ZoeW/src/**` បាន', !!ceiling);
     check('⛔ សៀវភៅប្រាប់ពិដាន COD/DOD ក្នុងផ្ទាំងស្កេន = `SCAN_MONEY_MAX` ពិត',
         !!ceiling && guide.includes('$' + ceiling[1]) && guide.includes('Auto save'));
 })();
@@ -129,9 +129,9 @@ check('Service Worker មិនបង្វែរ guide.html ឬ Netlify /guide 
     let appSrc = '';
     try { appSrc = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8'); } catch (e) { appSrc = ''; }
     const exits = [...new Set([...appSrc.matchAll(/☰ ឧបករណ៍ ➜ «([^»]+)»/g)].map((m) => m[1].trim()))];
-    check('ជាន់អប្បបរមា ៖ ស្រង់ផ្លូវ «☰ ឧបករណ៍ ➜ …» ពីសារពិតក្នុង app.js បាន', exits.length >= 1);
+    check('ជាន់អប្បបរមា ៖ ស្រង់ផ្លូវ «☰ ឧបករណ៍ ➜ …» ពីសារពិតក្នុង ZoeW/src/** បាន', exits.length >= 1);
     exits.forEach((label) => {
-        check('ផ្លូវ «' + label + '» ជាប៊ូតុងពិតក្នុង ☰ (index.html)', index.includes('>' + label + '<'));
+        check('ផ្លូវ «' + label + '» ជាប៊ូតុងពិតក្នុង ☰ (JSX (ZoeW/src/app))', index.includes('>' + label + '<'));
         check('⛔ សៀវភៅពន្យល់ ☰ ឧបករណ៍ ➜ «' + label + '» ដែលសារ App ប្រាប់អ្នកប្រើ',
             guide.includes('ឧបករណ៍') && guide.includes(label));
     });

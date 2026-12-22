@@ -1,5 +1,5 @@
 // ថ្នាក់៖ ល្បឿន **និងភាពត្រឹមត្រូវ** នៃម៉ាស៊ីនស្កេន Barcode ។ វាស់ផ្លូវឌិកូដ
-// **ពិត** ចេញពី app.js (decodeBarcodeFromCanvasManual + hints ពិតរបស់
+// **ពិត** ចេញពី ZoeW/src/** (decodeBarcodeFromCanvasManual + hints ពិតរបស់
 // initScanEngine) លើ CODE_128 ដែលបង្កើតដោយ encoder ក្នុងតេស្តនេះ រួចបញ្ជាក់
 // ដោយ decoder ពិតរបស់ ZXing ក្នុង Chromium ពិត។
 //
@@ -74,9 +74,9 @@ function serve(files) {
     const decodeFn = (sliceFn(src, 'readCanvasSymbols') ? sliceFn(src, 'readCanvasSymbols') + '\n' : '') + (sliceFn(src, 'decodeBarcodeFromCanvasManual') || '');
     const initFn = sliceFn(src, 'initScanEngine');
     const cropFn = sliceFn(src, 'getCoverCropRect');
-    ok('រកឃើញ decodeBarcodeFromCanvasManual() ក្នុង app.js', !!sliceFn(src, 'decodeBarcodeFromCanvasManual'));
-    ok('រកឃើញ initScanEngine() ក្នុង app.js', !!initFn);
-    ok('រកឃើញ getCoverCropRect() ក្នុង app.js', !!cropFn);
+    ok('រកឃើញ decodeBarcodeFromCanvasManual() ក្នុង ZoeW/src/**', !!sliceFn(src, 'decodeBarcodeFromCanvasManual'));
+    ok('រកឃើញ initScanEngine() ក្នុង ZoeW/src/**', !!initFn);
+    ok('រកឃើញ getCoverCropRect() ក្នុង ZoeW/src/**', !!cropFn);
     if (!decodeFn || !initFn) { console.log('\n❌ ធ្លាក់ ' + (fail || 1)); process.exit(1); }
 
     const liveMax = (src.match(/const LIVE_SCAN_MAX_DIM = (\d+);/) || [])[1];
@@ -93,9 +93,9 @@ function serve(files) {
                   (sliceFn(src, 'resetLiveScanQuality') || '') + '\n' +
                   (sliceFn(src, 'liveScanFrameSize') || '') + '\n' +
                   (sliceFn(src, 'takeFreshVideoFrame') || '');
-    ok('រកឃើញ liveScanFrameSize() ក្នុង app.js', !!sliceFn(src, 'liveScanFrameSize'));
-    ok('រកឃើញ buildReaderOptions() ក្នុង app.js', !!sliceFn(src, 'buildReaderOptions'));
-    ok('រកឃើញ confirmLiveScan() ក្នុង app.js', !!sliceFn(src, 'confirmLiveScan'));
+    ok('រកឃើញ liveScanFrameSize() ក្នុង ZoeW/src/**', !!sliceFn(src, 'liveScanFrameSize'));
+    ok('រកឃើញ buildReaderOptions() ក្នុង ZoeW/src/**', !!sliceFn(src, 'buildReaderOptions'));
+    ok('រកឃើញ confirmLiveScan() ក្នុង ZoeW/src/**', !!sliceFn(src, 'confirmLiveScan'));
     if (!buildFn || !confirmFn.trim()) { console.log('\n❌ ធ្លាក់ ' + (fail || 1)); process.exit(1); }
     const constLines = ['SCAN_FORMAT_NAMES', 'NATIVE_SCAN_FORMAT_NAMES', 'LIVE_SCAN_WIDTH_STEPS', 'LIVE_SCAN_MAX_DIM',
         'LIVE_SCAN_MAX_BAND_PX', 'LIVE_SCAN_MAX_FPS', 'LIVE_SCAN_MIN_FPS',
@@ -571,7 +571,7 @@ window.__api = { initScanEngine, decodeBarcodeFromCanvasManual, getCoverCropRect
         !!fpsBand && fpsBand.min <= 10 && fpsBand.maxMs >= 100, fpsBand);
 
     console.log('\n=== ស៊ុមវីដេអូថ្មី (ការពារការរាប់ស៊ុមដដែលពីរដង) ===');
-    ok('takeFreshVideoFrame() អាចហៅបានពី app.js ពិត', !!freshGate, freshGate);
+    ok('takeFreshVideoFrame() អាចហៅបានពី ZoeW/src/** ពិត', !!freshGate, freshGate);
     if (freshGate) {
         ok('ស៊ុមថ្មី ➜ ទទួលយកឲ្យឌិកូដ', freshGate.first === true, freshGate);
         ok('ស៊ុមដដែល ➜ បដិសេធ (ជាន់បញ្ជាក់ ២ ស៊ុមនៅរឹងមាំ)', freshGate.same === false, freshGate);
@@ -597,7 +597,7 @@ window.__api = { initScanEngine, decodeBarcodeFromCanvasManual, getCoverCropRect
         const h = api.confirmLiveScan('ZTO1111');
         return { a: a, b: b, c: c, d: d, e: e, f: f, g: g, h: h };
     });
-    ok('confirmLiveScan() អាចហៅបានពី app.js ពិត', !!confirmSeq, confirmSeq);
+    ok('confirmLiveScan() អាចហៅបានពី ZoeW/src/** ពិត', !!confirmSeq, confirmSeq);
     if (confirmSeq) {
         ok('ស៊ុមតែមួយ ➜ មិនទាន់ទទួលយក', confirmSeq.a === '', confirmSeq);
         ok('ស៊ុម ២ ជាប់គ្នាដូចគ្នា ➜ ទទួលយក', confirmSeq.b === 'ZTO7788123456', confirmSeq);
@@ -609,8 +609,8 @@ window.__api = { initScanEngine, decodeBarcodeFromCanvasManual, getCoverCropRect
 
     if (!REPORT) {
         const bandMax = (src.match(/const LIVE_SCAN_MAX_BAND_PX = (\d+);/) || [])[1];
-        ok('app.js មាន LIVE_SCAN_MAX_DIM ≤ 1280 (ទទឹងឌិកូដមានពិដាន)', !!liveMax && Number(liveMax) <= 1280, liveMax);
-        ok('app.js មាន LIVE_SCAN_MAX_BAND_PX ≤ 320 (កម្ពស់ស៊ុមឌិកូដមានពិដាន)', !!bandMax && Number(bandMax) <= 320, bandMax);
+        ok('ZoeW/src/** មាន LIVE_SCAN_MAX_DIM ≤ 1280 (ទទឹងឌិកូដមានពិដាន)', !!liveMax && Number(liveMax) <= 1280, liveMax);
+        ok('ZoeW/src/** មាន LIVE_SCAN_MAX_BAND_PX ≤ 320 (កម្ពស់ស៊ុមឌិកូដមានពិដាន)', !!bandMax && Number(bandMax) <= 320, bandMax);
         ok('ថវិកា pixel ក្នុងមួយស៊ុមឌិកូដ ≤ 320,000 (ទប់ថ្លៃ drawImage/getImageData)',
             !!liveMax && !!bandMax && Number(liveMax) * Number(bandMax) <= 320000, { liveMax, bandMax });
         // engine WASM ទទួល `ImageData` ផ្ទាល់ ➜ លែងមាន luminance source ជា JavaScript។
@@ -619,13 +619,13 @@ window.__api = { initScanEngine, decodeBarcodeFromCanvasManual, getCoverCropRect
             /ZXingWASM\.readBarcodes\(/.test(src) && !/new ZXing\./.test(src) && !/ZXing\.BarcodeFormat/.test(src));
         ok('ស៊ុមវីដេអូដដែលមិនត្រូវឌិកូដពីរដង (takeFreshVideoFrame ការពារជាន់បញ្ជាក់ ២ ស៊ុម)',
             /function takeFreshVideoFrame\(/.test(src) && (src.match(/takeFreshVideoFrame\(videoElement\)/g) || []).length >= 2);
-        ok('app.js គ្មានបញ្ជី format ច្រើនទៀត (ONE_D_FORMAT_NAMES ត្រូវបានដករួច)',
+        ok('ZoeW/src/** គ្មានបញ្ជី format ច្រើនទៀត (ONE_D_FORMAT_NAMES ត្រូវបានដករួច)',
             src.indexOf('ONE_D_FORMAT_NAMES') === -1);
-        ok('app.js គ្មានជាន់ ២ ទៀត (fastScanCodeReader / syncFastScanFormat ត្រូវបានដករួច)',
+        ok('ZoeW/src/** គ្មានជាន់ ២ ទៀត (fastScanCodeReader / syncFastScanFormat ត្រូវបានដករួច)',
             src.indexOf('fastScanCodeReader') === -1 && src.indexOf('syncFastScanFormat') === -1);
-        ok('SCAN_FORMAT_NAMES ក្នុង app.js មានតែ Code128',
+        ok('SCAN_FORMAT_NAMES ក្នុង ZoeW/src/** មានតែ Code128',
             /const SCAN_FORMAT_NAMES = \['Code128'\];/.test(src));
-        ok('NATIVE_SCAN_FORMAT_NAMES ក្នុង app.js មានតែ code_128',
+        ok('NATIVE_SCAN_FORMAT_NAMES ក្នុង ZoeW/src/** មានតែ code_128',
             /const NATIVE_SCAN_FORMAT_NAMES = \['code_128'\];/.test(src));
 
         // ថ្នាក់កំហុសដែលចាប់បានពិត៖ CSP ដែលគ្មាន `'wasm-unsafe-eval'` ធ្វើឲ្យ browser
@@ -689,14 +689,14 @@ window.__api = { initScanEngine, decodeBarcodeFromCanvasManual, getCoverCropRect
     }
 
 
-    // ⛔ QR ក្នុង tab ស្កេន (សំណើម្ចាស់គម្រោង) ៖ ZXing **ពិត** + reader / អ្នកជ្រើស **ពិត** ពី app.js (`scanQrReader()` · `pickScanCode()`)
+    // ⛔ QR ក្នុង tab ស្កេន (សំណើម្ចាស់គម្រោង) ៖ ZXing **ពិត** + reader / អ្នកជ្រើស **ពិត** ពី ZoeW/src/** (`scanQrReader()` · `pickScanCode()`)
     //    លើបុងសំយោគ ៖ QR លេខកញ្ចប់ + QR ផ្សព្វផ្សាយ (URL) ➜ លេខកញ្ចប់ · មានតែ QR ផ្សព្វផ្សាយ ➜ '' (មិនក្លាយជាកញ្ចប់) ·
     //    ទិសផ្ទុយ ៖ reader Code128 តែមួយ (`SCAN_FORMAT_NAMES`) មិនអាន QR ទេ ➜ តេស្តវាស់ការប្រែពិត។
     console.log('\n=== QR លើបុង (ZXing ពិត · scanQrReader · pickScanCode) ===');
     {
         const qrNames = ['buildReaderOptions', 'scanQrReader', 'ztoBarcodeShapeIsValid', 'pickScanCode', 'readResultText'];
         const qrFns = qrNames.map((n) => sliceFn(src, n));
-        ok('រកឃើញ ' + qrNames.join(' · ') + ' ក្នុង app.js', qrFns.every(Boolean));
+        ok('រកឃើញ ' + qrNames.join(' · ') + ' ក្នុង ZoeW/src/**', qrFns.every(Boolean));
         const qrConsts = ['SCAN_FORMAT_NAMES', 'SCAN_QR_FORMAT_NAMES', 'SCAN_QR_MAX_SYMBOLS', 'ZTO_BARCODE_RE']
             .map((n) => (src.match(new RegExp('^ *const ' + n + ' = .*$', 'm')) || [''])[0]).join('\n');
         const qrPage = `<!doctype html><meta charset="utf-8"><body>

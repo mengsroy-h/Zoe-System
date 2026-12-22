@@ -28,6 +28,7 @@ const { modulePrograms } = require('./audit-module-ast');
 // ក្នុង BUILDER_ALLOW ជាមួយហេតុផល — កុំបន្ថែមដោយគ្មានការតាមដានពិត។
 const fs = require('fs');
 const path = require('path');
+const { offsetAt } = require('./source-locator.js');
 let acorn;
 try { acorn = require('acorn'); } catch (e) {
     console.log('SKIP — ត្រូវការ acorn (npm i acorn)');
@@ -277,17 +278,18 @@ for (const app of APPS) {
     if (fs.existsSync(comp)) {
         reactApps++;
         const text = fs.readFileSync(comp, 'utf8');
-        jsxRawHtml = jsxRawHtml.concat((text.match(/dangerouslySetInnerHTML/g) || []).map(() => app + '/components.js'));
+        jsxRawHtml = jsxRawHtml.concat([...text.matchAll(/dangerouslySetInnerHTML/g)].map((m) => offsetAt('components.js', text, m.index, app)));
     }
 }
 
 ok('ស្កេន ' + scanned + ' ឯកសារ · រកឃើញ template HTML ' + sinkCount
     + ' កន្លែង · HTML តាមការតភ្ជាប់ខ្សែអក្សរ ' + concatCount + ' កន្លែង');
-if (concatCount > 0) {
-    ok('ទម្រង់ HTML ទាំង ២ ត្រូវបានស្កេន (template literal **និង** ការតភ្ជាប់ខ្សែអក្សរ)');
-} else if (reactApps > 0) {
-    // ⛔ App React លុប HTML តាមការតភ្ជាប់ខ្សែអក្សរចោលទាំងស្រុង (JSX) ➜ `0` ជាការពិត មិនមែនសញ្ញា scanner ខូច —
-    //    តែ «0» ត្រូវតែ **អាចធ្លាក់បាន** ៖ probe ដាំ sink ដែលមិន escape ➜ scanner ដដែលត្រូវរាប់វា ហើយរាយវា
+// ⛔ App React ៖ ការត្រួត JSX មិនអាស្រ័យលើ `concatCount` ទេ (HTML តភ្ជាប់របស់ ZoeKeyGen ធ្លាប់រំលងវាទាំងស្រុង)
+if (reactApps > 0) {
+    const rawLabel = 'App React ៖ គ្មាន `dangerouslySetInnerHTML` ក្នុង JSX (ផ្ទៃ HTML ឆៅតែមួយរបស់ React)';
+    if (jsxRawHtml.length === 0) ok(rawLabel);
+    else bad(rawLabel, jsxRawHtml.length + ' កន្លែង ៖ ' + jsxRawHtml.join(', '));
+    // probe ដាំ sink ដែលមិន escape ➜ scanner ដដែលត្រូវរាប់វា ហើយរាយវា (`0` ត្រូវតែអាចធ្លាក់បាន)
     const probeSink = [];
     const probeCount = scanConcat("function probe(x) { return '<b class=\"p\">' + x + '</b>'; }", {}, 'probe', probeSink);
     const cleanSink = [];
@@ -295,10 +297,10 @@ if (concatCount > 0) {
     const probeLabel = '⛔ ជាន់អប្បបរមា (App React) ៖ probe — scanner ការតភ្ជាប់ខ្សែអក្សររាប់ និងរាយ sink ដែលដាំ';
     if (probeCount === 1 && probeSink.length === 1 && cleanCount === 1 && cleanSink.length === 0) ok(probeLabel);
     else bad(probeLabel, JSON.stringify({ probeCount, probeSink, cleanCount, cleanSink }));
-    const rawLabel = 'App React ៖ គ្មាន `dangerouslySetInnerHTML` ក្នុង JSX (ផ្ទៃ HTML ឆៅតែមួយរបស់ React)';
-    if (jsxRawHtml.length === 0) ok(rawLabel);
-    else bad(rawLabel, jsxRawHtml.length + ' កន្លែង ៖ ' + jsxRawHtml.join(', '));
-} else {
+}
+if (concatCount > 0) {
+    ok('ទម្រង់ HTML ទាំង ២ ត្រូវបានស្កេន (template literal **និង** ការតភ្ជាប់ខ្សែអក្សរ)');
+} else if (!reactApps) {
     bad('⛔ ជាន់អប្បបរមា ៖ ការស្កេន HTML តាមការតភ្ជាប់ខ្សែអក្សររកមិនឃើញអ្វីសោះ',
         'concatCount = 0 ➜ ទម្រង់នោះលែងត្រូវបានវាស់ (scanner ខូច ឬលំនាំប្រែ)');
 }

@@ -238,7 +238,7 @@ function seedBig(n) {
 
         // ⛔ តារាងប្រវត្តិគូរជាទំព័រ (សំណើម្ចាស់គម្រោង ៖ «APK អាក់ពេលឈរលើ ទាំងអស់ ➜ បង្ហាញ ៥០ ជួរ ហើយពេលរមូរជិតដល់ចុង
         //    ចាំបន្ថែមចូលទៀត»)។ vitest វាស់តក្កវិជ្ជាជាមួយ IntersectionObserver ក្លែង ➜ ត្រង់នេះវាស់ **Chromium ពិត** ៖ filter «ទាំងអស់»
-        //    ➜ តែទំព័រដំបូង · ការរមូរកន្សោមរមូរពិតដល់ចុង ➜ observer ពិតបាញ់ ➜ ជួរកើនពិត។ ទំហំទំព័រដេរីវេពី `app.js` ពិត។
+        //    ➜ តែទំព័រដំបូង · ការរមូរកន្សោមរមូរពិតដល់ចុង ➜ observer ពិតបាញ់ ➜ ជួរកើនពិត។ ទំហំទំព័រដេរីវេពី `ZoeW/src/**` ពិត។
         const pageRowsMatch = fs.readFileSync(path.join(ROOT, app, 'app.js'), 'utf8').match(/HISTORY_PAGE_ROWS\s*=\s*(\d+)/);
         const PAGE_ROWS = pageRowsMatch ? Number(pageRowsMatch[1]) : NaN;
         const paging = await page.evaluate(async () => {

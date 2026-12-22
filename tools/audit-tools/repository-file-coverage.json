@@ -725,6 +725,14 @@
       "evidence": "checker រត់ control នីមួយៗរបស់ tree ដែលជ្រើស ហើយទាមទារ exit 0 និងបន្ទាត់ PASS ចុងក្រោយ · control ដែលចេញ 0 ដោយគ្មាន PASS ឬចេញ 1 ត្រូវបដិសេធ។",
       "limitation": "Controls ជា synthetic គ្មាន backend ៖ មិនមែនភស្តុតាងថា native emulator, PostgreSQL ឬ provider parity បានឆ្លងទេ។"
     },
+    "checker-location": {
+      "category": "behavior",
+      "guards": [
+        "tools/audit-tools/checker-location-test.js"
+      ],
+      "evidence": "checker-location-test ធៀបគ្រប់បន្ទាត់នៃទិដ្ឋភាព build នឹងប្រភព · រត់ checker ក្លែងដែលធ្លាក់ និងបោះ error ក្នុង vm ក្រោម preload ពិត · រត់ម៉ាស៊ីន run-all ពិតលើ fixture ដើម្បីផ្ទៀងបញ្ជីកន្លែងកំហុស annotation job summary និងការមិនបញ្ចេញ output ឯកជន។",
+      "limitation": "ទីតាំងដែលទាយពី function ដែល checker វាស់ គឺជាចំណុចចាប់ផ្តើមរក មិនមែនភស្តុតាងថាកំហុសនៅបន្ទាត់នោះទេ។"
+    },
     "runall-exit-guard": {
       "category": "behavior",
       "guards": [
@@ -1527,6 +1535,9 @@
     },
     "tools/audit-tools/zoew/scripts/assert-current-build.mjs": {
       "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/scripts/audit-source-map.mjs": {
+      "policy": "checker-location"
     },
     "tools/audit-tools/zoew/scripts/build-audit.mjs": {
       "policy": "zoew-audit-bridge"
@@ -4551,6 +4562,9 @@
     "tools/audit-tools/raw-read-shape-test.js": {
       "policy": "guard-1"
     },
+    "tools/audit-tools/source-locator.js": {
+      "policy": "checker-location"
+    },
     "tools/audit-tools/react-view.js": {
       "policy": "guard-react-view"
     },
@@ -4604,6 +4618,9 @@
     },
     "tools/audit-tools/run-all.sh": {
       "policy": "guard-35"
+    },
+    "tools/audit-tools/runall-report.cjs": {
+      "policy": "checker-location"
     },
     "tools/audit-tools/runall-exit-guard.cjs": {
       "policy": "runall-exit-guard"
@@ -5492,6 +5509,9 @@
     },
     "tools/audit-tools/zoew/tsconfig.json": {
       "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/checker-location-test.js": {
+      "policy": "guard-1"
     },
     "tools/audit-tools/test-placement-test.js": {
       "policy": "guard-1"

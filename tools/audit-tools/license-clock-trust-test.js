@@ -4,7 +4,7 @@
 // កំណែ 2.20.1 បានបិទអ័ក្សនាឡិកាក្នុង `license-verify.js` ៖ ការលុប record
 // ដែលមិនអាចត្រឡប់វិញបាន ត្រូវការ `serverTimeSynced === true`។ ប៉ុន្តែទង់នោះ
 // ត្រូវបានបើកពី **ខាងក្រៅ** តាម `ZoeLicense.setServerTimeOffset()` ហើយអ្នកហៅ
-// នោះគឺ `attachInfoListeners()` ក្នុង `app.js` — ដែល **គ្មាន checker ណាមួយ
+// នោះគឺ `attachInfoListeners()` ក្នុង `ZoeW/src/**` — ដែល **គ្មាន checker ណាមួយ
 // មើលសោះ**៖
 //   • រាល់តេស្ត browser ជំនួស `setServerTimeOffset` ដោយ **stub ទទេ**
 //   • fixture ចាស់របស់ `license-grace-test.js` ចាក់ទង់ `serverTimeSynced` ជំនួសម៉ោងពិត
@@ -25,7 +25,7 @@
 // បានទេ ➜ មិនចេញ Key» ក្លាយជា **ការការពារដែលងាប់** ➜ Key ត្រូវ sign ដោយ
 // `iat`/`exp` ខុស ខណៈប្រអប់រាយការណ៍ជោគជ័យ។
 //
-// ⚠️ ឯកសារនេះរត់ **កូដពិត** ៖ `attachInfoListeners()` ដកចេញពី `app.js` ពិត
+// ⚠️ ឯកសារនេះរត់ **កូដពិត** ៖ `attachInfoListeners()` ដកចេញពី `ZoeW/src/**` ពិត
 // បូក `license-verify.js` **ទាំងឯកសារ** (គ្មានការជំនួស logic) ក្នុង `vm`។
 // មានតែ primitive របស់ WebCrypto ទេដែលជា stub — ព្រោះកូនសោឯកជនមិននៅក្នុង repo។
 //
@@ -61,7 +61,7 @@ function sliceFn(src, name) {
     return null;
 }
 
-// ឈ្មោះដែល sandbox ផ្តល់ជា stub រួចហើយ — អ្វីដែលនៅសល់ត្រូវដកចេញពី app.js ពិត
+// ឈ្មោះដែល sandbox ផ្តល់ជា stub រួចហើយ — អ្វីដែលនៅសល់ត្រូវដកចេញពី ZoeW/src/** ពិត
 const STUBBED = new Set([
     'clearInfoListenerRecovery', 'clearReconnectWatchdog', 'retryFailedDbListenersNow',
     'flushPendingHistoryPatches', 'flushPendingRegistryReleases', 'scheduleReconnectWatchdog', 'renderConnectionStatus',
@@ -69,7 +69,7 @@ const STUBBED = new Set([
     'setServerTimeOffset', 'splice', 'forEach', 'catch', 'then', 'get'
 ]);
 
-// រាល់ helper ដែល `attachInfoListeners()` ហៅ ហើយមិនមែន stub ➜ ដកចេញពី app.js
+// រាល់ helper ដែល `attachInfoListeners()` ហៅ ហើយមិនមែន stub ➜ ដកចេញពី ZoeW/src/**
 // ដោយស្វ័យប្រវត្តិ។ ⛔ កុំដាក់ឈ្មោះ helper ឲ្យថេរត្រង់នេះ — ការធ្វើដូចនោះ
 // ចងតេស្តទៅនឹងទម្រង់នៃការកែមួយជាក់លាក់ ហើយជុំក្រោយដែលប្តូរឈ្មោះនឹងធ្វើឲ្យ
 // តេស្តធ្លាក់ដោយហេតុផលមិនពាក់ព័ន្ធ។

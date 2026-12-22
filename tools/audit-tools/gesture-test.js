@@ -311,7 +311,7 @@ const GESTURE = function (steps) {
 
     console.log('\n=== pull-to-refresh (ZoeW, iOS PWA) ===');
     ok('indicator ត្រូវបានបង្កើត', await page.evaluate(() => !!document.querySelector('.ptr-indicator')));
-    ok('តេស្ត browser បើកផ្លូវ iOS panel handoff ពិតក្នុង app.js',
+    ok('តេស្ត browser បើកផ្លូវ iOS panel handoff ពិតក្នុង ZoeW/src/**',
         await page.evaluate(() => typeof usesIOSPanelHandoff === 'function' && usesIOSPanelHandoff()));
     ok('របៀបធម្មតា ➜ non-passive listener ត្រៀមមុន touchstart ដើម្បីឲ្យ Safari អនុញ្ញាត PTR',
         await page.evaluate(() => window.__blockingTouchMoveCount()) === 1);
@@ -1169,7 +1169,7 @@ const GESTURE = function (steps) {
     ok('#appPages គ្មាន transition លើ padding (ឫសគល់នៃការលោតរំលងក្នុង 2.2.1)',
         !/padding|\ball\b/.test(padTransition.prop) || parseFloat(padTransition.dur) === 0, padTransition);
     const cssNoPadAnim = fs.readFileSync(path.join(ROOT, 'ZoeW', 'style.css'), 'utf8');
-    ok('style.css គ្មានច្បាប់ណាធ្វើចលនាលើ padding របស់ .app-pages',
+    ok('ZoeW/src/styles/*.css គ្មានច្បាប់ណាធ្វើចលនាលើ padding របស់ .app-pages',
         !/\.app-pages[^{]*\{[^}]*transition:[^;}]*padding/.test(cssNoPadAnim));
 
     // កាតប្រវត្តិត្រូវ **ឈប់ត្រង់ខាងលើរបា Tab** — មិនត្រូវរត់ចូលពីក្រោមវាទេ។

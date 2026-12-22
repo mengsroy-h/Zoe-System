@@ -228,7 +228,7 @@ function makeCtx(mode) {
     ctx.localStorage = memoryStorage({ zoew_firebase_config: JSON.stringify({ databaseURL: 'https://price-abort-fixture.invalid' }) });
     ctx.window = ctx;
     vm.createContext(ctx);
-    // ⛔ ថេរដែល function ដែលស្រង់ចូលយោង — ត្រូវអានចេញពី `app.js` ពិត
+    // ⛔ ថេរដែល function ដែលស្រង់ចូលយោង — ត្រូវអានចេញពី `ZoeW/src/**` ពិត
     // មិនមែនចាក់លេខក្នុង checker (បើមិនដូច្នេះ ការប្តូរពិដានក្នុងកូដ ship
     // នឹងមិនឆ្លុះក្នុងតេស្ត ➜ ចាក់សោការសន្មតចាស់)។
     const DB_OP_TIMEOUT = /const DB_OP_TIMEOUT_MS = (\d+);/.exec(SRC);

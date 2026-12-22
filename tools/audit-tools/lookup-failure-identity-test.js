@@ -46,7 +46,7 @@ function srcNum(name) {
     return m ? Function('"use strict"; return (' + m[1] + ');')() : NaN;
 }
 
-ok('អាន ZoeW/app.js បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
+ok('អាន ZoeW/src/** បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
 
 function sliceFn(name) {
     let start = SRC.indexOf('function ' + name + '(');

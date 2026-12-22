@@ -72,7 +72,7 @@ const src = fs.existsSync(APP) ? fs.readFileSync(APP, 'utf8').replace(/\r\n?/g, 
 
 // ── ១. ជាន់អប្បបរមា ─────────────────────────────────────────────────────────
 console.log('== ១. ជាន់អប្បបរមា ==');
-ok('អាន ZoeW/app.js បាន (>= ១០០ KB)', src.length > 100000, src.length);
+ok('អាន ZoeW/src/** បាន (>= ១០០ KB)', src.length > 100000, src.length);
 const NEEDED = ['runAutomaticCleanupRules', 'isActiveClearHistoryClaim', 'releaseStaleClearHistoryClaim',
     'cleanupClockIsTrustworthy', 'clearHistoryClaimValid', 'itemHasRestoreMarkers', 'withTimeout', 'dbOp', 'dbOpStalled'];
 const missing = NEEDED.filter((n) => !extractFn(src, n));

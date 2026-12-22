@@ -1,5 +1,7 @@
 # ការត្រួតពិនិត្យស្វ័យប្រវត្តិលើរាល់ PR និង main ៖ `run-all.sh` ពេញ (រួមតេស្ត browser · RTDB emulator ពិត · Postgres ពិត)
 # បែងចែកជា ៥ ផ្នែកលើ GitHub public (៤ ផ្នែកលើ runner ២ CPU) (`RUNALL_SHARD`) ហើយរត់ស្របគ្នាទាំងអស់។ CI បៃតង = ផ្នែកទាំងអស់បៃតង។
+# ពេលធ្លាក់ ៖ `run-all.sh` រាយ `ឯកសារ:បន្ទាត់` នៃកូដ និងតេស្តនៅចុង log · ជា annotation លើបន្ទាត់កូដ · និងជាតារាងក្នុង job summary
+# (`tools/audit-tools/runall-report.cjs`)។
 #
 # ⛔ ទង់ *_STRICT ធ្វើឲ្យការ SKIP ក្លាយជាការធ្លាក់ — បើ emulator · Postgres · firebase-tools មិនឡើង
 #    នោះ CI ត្រូវក្រហម មិនមែនបៃតងក្លែងក្លាយទេ (កំហុស 2.17.2/2.17.3 ship បាន ព្រោះគ្មានអ្វីសាកនឹង rules ពិត)។
@@ -74,7 +76,11 @@ jobs:
       - name: ផ្ទៀងទីតាំងតេស្ត
         run: node tools/audit-tools/test-placement-test.js
       - name: ផ្ទៀង Node
-        run: node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) process.exit(1)'
+        run: |
+          if ! node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) process.exit(1)'; then
+            echo "::error::ត្រូវការ Node 24 តែ runner មាន $(node --version)"
+            exit 1
+          fi
       - name: ត្រៀម browser និង emulator cache រួមសម្រាប់ Linux runners
         if: vars.ZOE_RUNNER_MODE != 'github'
         run: bash tools/actions-runners/prepare-audit-cache.sh init
@@ -102,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           SRC=$(node -e "process.stdout.write(require('playwright-core').chromium.executablePath())")
-          if [ ! -x "$SRC" ]; then echo "❌ រក Chromium មិនឃើញ"; exit 1; fi
+          if [ ! -x "$SRC" ]; then echo "::error::រក Chromium មិនឃើញ ៖ $SRC (ជំហាន «ត្រៀម Chromium» មិនបានដំឡើង)"; exit 1; fi
           echo "chromium: $SRC"
           mkdir -p /opt/pw-browsers/chromium-1194
           ln -sfn "$(dirname "$SRC")" /opt/pw-browsers/chromium-1194/chrome-linux
@@ -195,7 +201,10 @@ jobs:
         if: vars.ZOE_RUNNER_MODE != 'github'
         run: |
           set -euo pipefail
-          node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) process.exit(1)'
+          if ! node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) process.exit(1)'; then
+            echo '::error::Linux image មិនមែន Node 24។ Rebuild image និង recreate containers ដោយរក្សា volumes។'
+            exit 1
+          fi
           node --version
           if ! command -v java >/dev/null || ! command -v javac >/dev/null; then
             echo '::error::Linux image មិនទាន់មាន Java 21។ Rebuild image និង recreate containers ដោយរក្សា volumes។'
@@ -235,7 +244,7 @@ jobs:
         run: |
           set -euo pipefail
           SRC=$(node -e "process.stdout.write(require('playwright-core').chromium.executablePath())")
-          if [ ! -x "$SRC" ]; then echo "❌ រក Chromium មិនឃើញ"; exit 1; fi
+          if [ ! -x "$SRC" ]; then echo "::error::រក Chromium មិនឃើញ ៖ $SRC (ជំហាន «ត្រៀម Chromium» មិនបានដំឡើង)"; exit 1; fi
           echo "chromium: $SRC"
           mkdir -p /opt/pw-browsers/chromium-1194
           ln -sfn "$(dirname "$SRC")" /opt/pw-browsers/chromium-1194/chrome-linux
@@ -270,7 +279,7 @@ jobs:
         if: matrix.shard == 1 && !(github.event_name == 'workflow_dispatch' && inputs.multishop_scale)
         env:
           ZOEW_QUEUE_REAL_FONTS: '1'
-        run: npm --prefix ZoeW run test -- tests/queued-sign-photo-layout.test.ts
+        run: npm --prefix ZoeW run test -- ../tools/audit-tools/zoew/tests/queued-sign-photo-layout.test.ts
 
       # ⛔ ទង់ STRICT ដូច Runbook ជំហានទី ០ (CLAUDE.md) ➜ runall-runner-test ផ្ទៀងថាគ្មានទង់ណាបាត់
       - name: run-all.sh (ផ្នែក ${{ matrix.shard }}/${{ matrix.n }})
@@ -347,11 +356,6 @@ jobs:
             if (fs.existsSync(path)) console.log(file + ':\n' + fs.readFileSync(path, 'utf8').trim());
           }
           NODE
-
-      - name: ភស្តុតាង owned emulator ពេលធ្លាក់
-        if: failure()
-        run: |
-          printf '%s\n' 'Owned command results and private evidence paths are printed by run-all; no shared emulator PID is adopted.'
 
   # ⛔ Public + mode មិនមែន github ➜ jobs ទាំងអស់ skip ហើយ run បង្ហាញបៃតងដោយគ្មានភស្តុតាង។
   #    job នេះធ្វើឲ្យការកំណត់ខុសក្រហមភ្លាម មុន jobs ផ្សេងចាប់ផ្ដើម។

@@ -45,6 +45,7 @@ it('module runtime checker ៖ override វាស់ helper ពិតក្ន�
         fs.mkdirSync(path.join(target, 'tools/audit-tools'), { recursive: true });
         const helper = fs.readFileSync('../tools/audit-tools/react-view.js', 'utf8');
         fs.writeFileSync(path.join(target, 'tools/audit-tools/react-view.js'), helper);
+        fs.copyFileSync('../tools/audit-tools/source-locator.js', path.join(target, 'tools/audit-tools/source-locator.js'));
         expect(run().status).toBe(0);
         const guard = "if (names.has(name)) throw new Error('moduleRuntime: duplicate module binding ' + name);";
         expect(helper).toContain(guard);

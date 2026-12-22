@@ -61,7 +61,7 @@ function unzipEntry(buf, wanted) {
 
 const src = fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8');
 
-// បរិបទដែលរត់កូដ Export ពិតចេញពី app.js
+// បរិបទដែលរត់កូដ Export ពិតចេញពី ZoeW/src/**
 const sandbox = {
     XLSX,
     console,
@@ -74,7 +74,7 @@ const sandbox = {
 vm.createContext(sandbox);
     vm.runInContext(require('./react-view').moduleRuntime(ROOT, src, ['src/domain/barcode-key.ts', 'src/domain/scan-protocol.ts', 'src/services/row-operation-lock.ts']).code, sandbox);
 [sliceConst(src, 'EXPORT_HEADERS'), sliceConst(src, 'EXPORT_TEXT_COLUMN_INDEXES')].forEach((line) => {
-    ok('រកឃើញ ' + (line || '').split(' ')[1] + ' ក្នុង app.js', !!line);
+    ok('រកឃើញ ' + (line || '').split(' ')[1] + ' ក្នុង ZoeW/src/**', !!line);
     if (line) vm.runInContext(line, sandbox);
 });
 // ⛔ `getFilteredDataByDate()` គណនាថ្ងៃតាមប្រតិទិនកម្ពុជា (2.20.5) ➜ ត្រូវ
@@ -89,7 +89,7 @@ vm.createContext(sandbox);
  // បើមិនដូច្នេះ sandbox បោះ ReferenceError (សញ្ញាថា checker នេះរត់កូដពិត)។
  'forceSheetTextCells', 'forceExportTextCells'].forEach((name) => {
     const fn = sliceFn(src, name);
-    ok('រកឃើញ ' + name + '() ក្នុង app.js', !!fn);
+    ok('រកឃើញ ' + name + '() ក្នុង ZoeW/src/**', !!fn);
     if (fn) vm.runInContext(fn, sandbox);
 });
 

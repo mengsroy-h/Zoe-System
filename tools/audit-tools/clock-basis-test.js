@@ -32,6 +32,7 @@ try { acorn = require('acorn'); } catch (e) {
 }
 const fs = require('fs');
 const path = require('path');
+const { at } = require('./source-locator.js');
 
 const ROOT = process.env.CLOCKBASIS_APP_DIR || path.join(__dirname, '../..');
 const FILES = ['ZoeW/app.js', 'ZoeKeyGen/app.js'];
@@ -109,9 +110,9 @@ for (const rel of FILES) {
     for (const [name, lines] of measured) {
         if (!serverStamped.has(name)) continue;
         if (Object.prototype.hasOwnProperty.call(SERVER_BASIS_OK, name)) continue;
-        offenders.push(rel + ': `' + name + '` បោះដោយ `getServerNow()` (បន្ទាត់ '
-            + serverStamped.get(name).join(', ') + ') តែវាស់ដោយ `elapsedSince()` (បន្ទាត់ '
-            + lines.join(', ') + ') ➜ `elapsedSince` ត្រឡប់ Infinity ➜ ពិដានល្បឿនរលាយ');
+        const sites = (list) => list.map((line) => at('app.js', line, rel)).join(', ');
+        offenders.push('`' + name + '` បោះដោយ `getServerNow()` (' + sites(serverStamped.get(name))
+            + ') តែវាស់ដោយ `elapsedSince()` (' + sites(lines) + ') ➜ `elapsedSince` ត្រឡប់ Infinity ➜ ពិដានល្បឿនរលាយ');
         totalMarks++;
     }
 
@@ -154,13 +155,13 @@ for (const rel of FILES) {
 // ⛔ ហើយឈ្មោះ property តែមួយ **មិនត្រូវផ្ទុកមូលដ្ឋាន ២** — នោះមានន័យថា
 // អ្នកអានមិនអាចដឹងថាតម្លៃមកពីនាឡិកាណា ដោយមើលកន្លែងវាស់ទេ។
 
-const propBasis = new Map();      // prop -> { server: [line], device: [line] }
-const measuredProps = new Map();  // prop -> [line]
+const propBasis = new Map();      // prop -> { server: [ទីតាំង], device: [ទីតាំង] }
+const measuredProps = new Map();  // prop -> [ទីតាំង]
 
-function noteBasis(prop, kind, line) {
+function noteBasis(prop, kind, where) {
     if (!prop) return;
     if (!propBasis.has(prop)) propBasis.set(prop, { server: [], device: [] });
-    propBasis.get(prop)[kind].push(line);
+    propBasis.get(prop)[kind].push(where);
 }
 
 for (const rel of FILES) {
@@ -207,14 +208,14 @@ for (const rel of FILES) {
         if (node.type === 'Property' && !node.computed && node.key
             && (node.key.name || node.key.value) !== undefined) {
             const k = node.key.name || String(node.key.value);
-            if (isCall(node.value, 'getServerNow')) noteBasis(k, 'server', node.loc.start.line);
-            else if (isDateNow(node.value)) noteBasis(k, 'device', node.loc.start.line);
+            if (isCall(node.value, 'getServerNow')) noteBasis(k, 'server', at('app.js', node.loc.start.line, rel));
+            else if (isDateNow(node.value)) noteBasis(k, 'device', at('app.js', node.loc.start.line, rel));
         }
         if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression'
             && !node.left.computed && node.left.property.type === 'Identifier') {
             const k = node.left.property.name;
-            if (isCall(node.right, 'getServerNow')) noteBasis(k, 'server', node.loc.start.line);
-            else if (isDateNow(node.right)) noteBasis(k, 'device', node.loc.start.line);
+            if (isCall(node.right, 'getServerNow')) noteBasis(k, 'server', at('app.js', node.loc.start.line, rel));
+            else if (isDateNow(node.right)) noteBasis(k, 'device', at('app.js', node.loc.start.line, rel));
         }
 
         // លំហូរ ១ ជាន់ ៖ `const v = <កន្សោមដែលមាន .P>` ➜ v ចង់សំដៅ P
@@ -230,7 +231,7 @@ for (const rel of FILES) {
             if (!hits.length && arg.type === 'Identifier' && here.has(arg.name)) hits = here.get(arg.name);
             for (const pn of hits) {
                 if (!measuredProps.has(pn)) measuredProps.set(pn, []);
-                measuredProps.get(pn).push(rel + ':' + node.loc.start.line);
+                measuredProps.get(pn).push(at('app.js', node.loc.start.line, rel));
             }
         }
 
@@ -249,12 +250,12 @@ for (const [prop, sites] of measuredProps) {
     const b = propBasis.get(prop);
     if (!b) continue;
     if (b.server.length && b.device.length) {
-        propOffenders.push('`.' + prop + '` ផ្ទុក **មូលដ្ឋាន ២** ៖ getServerNow() បន្ទាត់ '
-            + b.server.join(', ') + ' · Date.now() បន្ទាត់ ' + b.device.join(', ')
+        propOffenders.push('`.' + prop + '` ផ្ទុក **មូលដ្ឋាន ២** ៖ getServerNow() នៅ '
+            + b.server.join(', ') + ' · Date.now() នៅ ' + b.device.join(', ')
             + ' ➜ វាស់ដោយ elapsedSince() នៅ ' + sites.join(', ')
             + ' ➜ កន្លែងវាស់មិនអាចដឹងថាតម្លៃមកពីនាឡិកាណា');
     } else if (b.server.length) {
-        propOffenders.push('`.' + prop + '` បោះដោយ `getServerNow()` (បន្ទាត់ ' + b.server.join(', ')
+        propOffenders.push('`.' + prop + '` បោះដោយ `getServerNow()` (' + b.server.join(', ')
             + ') តែវាស់ដោយ `elapsedSince()` នៅ ' + sites.join(', ')
             + ' ➜ elapsedSince ត្រឡប់ Infinity ➜ ការសម្រេចរលាយ');
     } else {

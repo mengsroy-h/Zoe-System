@@ -5,6 +5,7 @@ try { acorn = require('acorn'); } catch (e) { acorn = null; }
 // កូដ App ដែល ship ទាំងអស់ត្រូវគ្មាន comment — មើលច្បាប់ ៣ ក្នុង CLAUDE.md។
 // `vendor/`, `qrcode.js` (library ខាងក្រៅ) និង `*/test.js` ត្រូវលើកលែង។
 const path = require('path');
+const { at } = require('./source-locator.js');
 // ថត app អាច override បាន ដើម្បីឲ្យ `run-all.sh <baseline>` និង
 // `checker-coverage.js` បញ្ជាក់បានថា checker នេះពិតជាអានកូដមែន។
 const APP_ROOT = process.env.COMMENTS_APP_DIR ? path.resolve(process.env.COMMENTS_APP_DIR) : path.resolve(__dirname, '../..');
@@ -37,6 +38,19 @@ for (const app of APPS) {
 }
 if (!acorn) { console.log('acorn not available — falling back to regex scan'); }
 const dirty = [];
+// ទិដ្ឋភាពដែល build បង្កើតក្នុង root វាស់ (`app.js` …) ៖ ប្រភពពិតត្រូវស្កេនផ្ទាល់ខាងក្រោម ➜ លេខបន្ទាត់របស់ទិដ្ឋភាពមិនមានន័យ
+const isGeneratedView = (rel) => !!measureSource && !!auditSourceFiles && /^ZoeW\/[^/]+$/.test(rel)
+  && !auditSourceFiles.has(rel.slice(5)) && !auditSourceFiles.has('public/' + rel.slice(5));
+/** `<ឯកសារ>: <ស្លាក>=<ចំនួន> -> <ឯកសារ>:<បន្ទាត់>` ហើយសារធ្លាក់ចុងក្រោយយកកន្លែងដំបូង */
+const placeAt = (rel, line) => (isGeneratedView(rel) ? at(rel.slice(5), line, 'ZoeW') : rel + ':' + line);
+const brokenAt = (rel, error) => (error.loc ? placeAt(rel, error.loc.line) : rel) + ' (parse)';
+function report(rel, label, lines, detail) {
+  const places = lines.map((line) => placeAt(rel, line));
+  console.log(`${rel}: ${label}=${lines.length}` + (lines.length ? ' -> ' + (detail || places.slice(0, 5).join(', ')) : ''));
+  if (lines.length) dirty.push(places[0] + ' (' + lines.length + ')');
+}
+const lineAt = (src, pos) => src.slice(0, pos).split('\n').length;
+const linesOf = (src, list) => list.map((c) => lineAt(src, c.pos));
 const structural = [];
 let scanned = 0;
 for (const f of files) {
@@ -47,10 +61,10 @@ for (const f of files) {
     try {
       try { modulePrograms(src, path.join(APP_ROOT, f), { ecmaVersion: 2022, onComment: comments, locations: true, sourceType: 'script' }); }
       catch (e) { comments.length = 0; modulePrograms(src, path.join(APP_ROOT, f), { ecmaVersion: 2022, onComment: comments, locations: true, sourceType: 'module' }); }
-    } catch (e) { console.log(`${f}: PARSE ERROR ${e.message}`); dirty.push(f + ' (parse)'); continue; }
-    console.log(`${f}: comments=${comments.length}` + (comments.length ? ' -> ' + comments.slice(0,5).map(c=>`L${c.loc.start.line}`).join(',') : ''));
-    if (comments.length) dirty.push(f + ' (' + comments.length + ')');
+    } catch (e) { console.log(`${f}: PARSE ERROR ${e.message}`); dirty.push(brokenAt(f, e)); continue; }
+    report(f, 'comments', comments.map((c) => c.loc.start.line));
   }
+  if (isGeneratedView(f)) continue;
   const lines = src.split('\n');
   const trail = lines.map((l,i)=>[i+1,l]).filter(([,l])=>/[ \t]+$/.test(l)).map(([n])=>n);
   const blanks = [];
@@ -67,9 +81,7 @@ for (const app of APPS) {
   if (!fs.existsSync(p)) continue;
   const src = fs.readFileSync(p, 'utf8');
   scanned++;
-  const n = (src.match(/\/\*/g) || []).length;
-  console.log(`${f}: comments=${n}`);
-  if (n) dirty.push(f + ' (' + n + ')');
+  report(f, 'comments', [...src.matchAll(/\/\*/g)].map((m) => lineAt(src, m.index)));
 }
 
 // ZoeW React ៖ ប្រភព `src/**` · Netlify Function · config ក៏ត្រូវគ្មាន comment ដែរ (សំណើម្ចាស់គម្រោង)។
@@ -99,11 +111,11 @@ if (reactDir) {
   for (const file of tsComments.reactShippedFiles(reactDir)) {
     const src = fs.readFileSync(file, 'utf8');
     const rel = 'ZoeW/' + path.relative(reactDir, file).split(path.sep).join('/');
-    let n;
-    try { n = tsComments.countComments(src, file); } catch (e) { console.log(`${rel}: PARSE ERROR ${e.message}`); dirty.push(rel + ' (parse)'); continue; }
+    let found;
+    try { found = tsComments.commentsOf(src, file); } catch (e) { console.log(`${rel}: PARSE ERROR ${e.message}`); dirty.push(brokenAt(rel, e)); continue; }
     scanned++;
     reactScanned++;
-    if (n) { console.log(`${rel}: comments=${n}`); dirty.push(rel + ' (' + n + ')'); }
+    if (found.length) report(rel, 'comments', linesOf(src, found));
   }
   console.log(`ZoeW React ៖ ស្កេន ${reactScanned} ឯកសារ`);
   // Gradle (`android/**/*.gradle` · `gradle.properties`) ៖ ⛔ ឯកសារដែល Capacitor សាងឡើងវិញ (header «DO NOT EDIT») លើកលែង
@@ -111,9 +123,10 @@ if (reactDir) {
   const gradleFiles = tsComments.gradleShippedFiles(reactDir);
   for (const file of gradleFiles) {
     const rel = 'ZoeW/' + path.relative(reactDir, file).split(path.sep).join('/');
-    const n = tsComments.gradleScan(fs.readFileSync(file, 'utf8'), file).comments.length;
+    const src = fs.readFileSync(file, 'utf8');
+    const found = tsComments.gradleScan(src, file).comments;
     scanned++;
-    if (n) { console.log(`${rel}: comments=${n}`); dirty.push(rel + ' (' + n + ')'); }
+    if (found.length) report(rel, 'comments', linesOf(src, found));
   }
   console.log(`ZoeW Gradle ៖ ស្កេន ${gradleFiles.length} ឯកសារ`);
   if (fs.existsSync(path.join(reactDir, 'android')) && gradleFiles.length < 3) {
@@ -127,12 +140,13 @@ if (reactDir) {
     const allowedSeen = new Map();
     for (const file of xmlFiles) {
       const rel = 'ZoeW/' + path.relative(reactDir, file).split(path.sep).join('/');
-      const scan = tsComments.androidXmlScan(fs.readFileSync(file, 'utf8'), file);
+      const src = fs.readFileSync(file, 'utf8');
+      const scan = tsComments.androidXmlScan(src, file);
       scanned++;
       allowedSeen.set(tsComments.androidXmlKey(file), scan.allowed.map((c) => c.text));
       if (scan.disallowed.length) {
-        console.log(`${rel}: xml-comments=${scan.disallowed.length} -> ` + scan.disallowed.slice(0, 3).map((c) => JSON.stringify(c.text.slice(0, 60))).join(', '));
-        dirty.push(rel + ' (' + scan.disallowed.length + ')');
+        const lines = linesOf(src, scan.disallowed);
+        report(rel, 'xml-comments', lines, scan.disallowed.slice(0, 3).map((c, i) => rel + ':' + lines[i] + ' ' + JSON.stringify(c.text.slice(0, 60))).join(', '));
       }
     }
     console.log(`ZoeW Android XML ៖ ស្កេន ${xmlFiles.length} ឯកសារ`);
@@ -170,21 +184,21 @@ const keygenDir = path.join(APP_ROOT, 'ZoeKeyGen');
 if (fs.existsSync(keygenDir)) for (const name of fs.readdirSync(keygenDir).sort()) if (/\.html$/.test(name)) htmlFiles.push(path.join(keygenDir, name));
 for (const file of htmlFiles) {
   if (!fs.existsSync(file)) continue;
-  const n = (fs.readFileSync(file, 'utf8').match(/<!--/g) || []).length;
+  const src = fs.readFileSync(file, 'utf8');
+  const lines = [...src.matchAll(/<!--/g)].map((m) => lineAt(src, m.index));
   scanned++;
   const rel = path.relative(reactDir && file.startsWith(reactDir) ? path.dirname(reactDir) : APP_ROOT, file).split(path.sep).join('/');
-  if (n) { console.log(`${rel}: html-comments=${n}`); dirty.push(rel + ' (' + n + ')'); }
+  if (lines.length) report(rel, 'html-comments', lines);
 }
 
 // `netlify.toml` ទាំង ២ App (config build/deploy ៖ ច្បាប់ ៣) ៖ comment TOML `#` ក្រៅ string · ⛔ ZoeW React ដែលគ្មាន
 // `netlify.toml` = FAIL (ការអះអាងអវត្តមានលើឯកសារដែលបាត់)
 const tomlFiles = tsComments.netlifyConfigFiles(reactDir, fs.existsSync(keygenDir) ? keygenDir : null);
 for (const file of tomlFiles) {
-  const n = tsComments.tomlScan(fs.readFileSync(file, 'utf8')).comments.length;
+  const src = fs.readFileSync(file, 'utf8');
   scanned++;
   const rel = path.relative(file.startsWith(APP_ROOT + path.sep) || !reactDir ? APP_ROOT : path.dirname(reactDir), file).split(path.sep).join('/');
-  console.log(`${rel}: toml-comments=${n}`);
-  if (n) dirty.push(rel + ' (' + n + ')');
+  report(rel, 'toml-comments', linesOf(src, tsComments.tomlScan(src).comments));
 }
 if (reactDir && !tomlFiles.some((file) => file.startsWith(reactDir))) {
   console.log('\n❌ ជាន់អប្បបរមា TOML ៖ រក `ZoeW/netlify.toml` មិនឃើញ');

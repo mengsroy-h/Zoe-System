@@ -359,7 +359,7 @@ check(CLAUDE_NARRATIVE_RE.test('ក្នុងកំណែ 2.31.7 (2026-09-03)'
     'ជាន់អប្បបរមា ៖ ការស្កេនលេខកំណែ/កាលបរិច្ឆេទចាប់ទម្រង់ពិត ហើយមិនចាប់ IP');
 check(claudeText.length > 20000 && claudeNarrative.length === 0,
     '⛔ CLAUDE.md ៖ គ្មានលេខកំណែ ឬកាលបរិច្ឆេទក្រៅតារាងក្បាល (ប្រវត្តិ ➜ docs/HISTORY.md)',
-    claudeNarrative.slice(0, 8).map((x) => 'បន្ទាត់ ' + x.n + ' ៖ ' + x.line.trim().slice(0, 90)).join('\n        '));
+    claudeNarrative.slice(0, 8).map((x) => 'CLAUDE.md:' + x.n + ' ៖ ' + x.line.trim().slice(0, 90)).join('\n        '));
 
 const agentsText = fs.existsSync(path.join(ROOT, 'AGENTS.md')) ? fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8') : '';
 check(agentsText.includes('CLAUDE.md') && !CLAUDE_NARRATIVE_RE.test(agentsText),
@@ -569,7 +569,7 @@ check(healthRowCount >= 7, 'ជាន់អប្បបរមា ៖ រាប�
     'រាប់បាន ' + healthRowCount + (healthRowCountError ? ' · ' + healthRowCountError : ''));
 check(collectedCallers >= 2, 'ជាន់អប្បបរមា ៖ រាប់កន្លែងហៅ `collectedValueOf()` បានយ៉ាងតិច ២',
     'រាប់បាន ' + collectedCallers);
-check(appLineCount > 1000, 'ជាន់អប្បបរមា ៖ អាន `ZoeW/app.js` បានពិត', String(appLineCount));
+check(appLineCount > 1000, 'ជាន់អប្បបរមា ៖ អាន `ZoeW/src/**` បានពិត', String(appLineCount));
 // --- ង. `setInterval` ៖ ចំនួនដេរីវេពី `app.js` ពិត ------------------------
 // ⛔ ច្បាប់ «កុំបន្ថែមច្រកទ្វារ `document.hidden`» ក្នុង `CLAUDE.md` អះអាង
 // **ចំនួន** timer ➜ វាជាលេខដេរីវេបាន ➜ វារលួយ។ វាស់បាន (ជុំនេះ) ៖ ឯកសារ
@@ -606,13 +606,13 @@ check(dupFences.length === 0,
 const everyImpl = /\bevery\(ms, fn\) \{[^}]*\bsetInterval\(/.test(uiApp) ? 1 : 0;
 const intervalCount = (uiApp.match(/\bsetInterval\(/g) || []).length - everyImpl
     + (uiApp.match(/\bscope\.every\(/g) || []).length;
-check(intervalCount >= 3, 'ជាន់អប្បបរមា ៖ រាប់ `setInterval` ក្នុង `app.js` បានយ៉ាងតិច ៣',
+check(intervalCount >= 3, 'ជាន់អប្បបរមា ៖ រាប់ `setInterval` ក្នុង `ZoeW/src/**` បានយ៉ាងតិច ៣',
     'រាប់បាន ' + intervalCount);
 const intervalClaim = /All ([0-9]+) ZoeW `setInterval` timers/.exec(claudeText);
 check(!!intervalClaim, '⛔ `CLAUDE.md` នៅរក្សាច្បាប់ `setInterval` ↔ `document.hidden`',
     'រកប្រយោគនោះមិនឃើញ');
 check(!intervalClaim || intervalClaim[1] === String(intervalCount),
-    '⛔ ចំនួន `setInterval` ក្នុង `CLAUDE.md` ត្រូវស្មើចំនួនក្នុង `app.js` ពិត',
+    '⛔ ចំនួន `setInterval` ក្នុង `CLAUDE.md` ត្រូវស្មើចំនួនក្នុង `ZoeW/src/**` ពិត',
     intervalClaim ? 'ឯកសាររាយ ' + intervalClaim[1] + ' · កូដមាន ' + intervalCount : '');
 
 
@@ -625,12 +625,12 @@ check(/\|[^|\n]*\|\s*`sideDrawer`\s*\|/.test(claudeText)
 
 const missingDrawer = drawerLabels.filter((label) => claudeText.indexOf(label) === -1);
 check(missingDrawer.length === 0,
-    '⛔ CLAUDE.md ៖ រាល់ធាតុរបា Slide ដែល `index.html` **ពិតជា ship** ត្រូវមានឈ្មោះក្នុងឯកសារ',
+    '⛔ CLAUDE.md ៖ រាល់ធាតុរបា Slide ដែល JSX (`ZoeW/src/app`) **ពិតជា ship** ត្រូវមានឈ្មោះក្នុងឯកសារ',
     'បាត់ពីឯកសារ ៖ ' + missingDrawer.join(' · '));
 
 const missingMenu = moreMenuLabels.filter((label) => claudeText.indexOf(label) === -1);
 check(missingMenu.length === 0,
-    '⛔ CLAUDE.md ៖ រាល់ធាតុម៉ឺនុយ (...) ដែល `app.js` **ពិតជា ship** ត្រូវមានឈ្មោះក្នុងឯកសារ',
+    '⛔ CLAUDE.md ៖ រាល់ធាតុម៉ឺនុយ (...) ដែល `ZoeW/src/**` **ពិតជា ship** ត្រូវមានឈ្មោះក្នុងឯកសារ',
     'បាត់ពីឯកសារ ៖ ' + missingMenu.join(' · '));
 
 // ⛔ ចំនួនជួរ 🩺 ត្រូវពិនិត្យ **គ្រប់ឯកសារដែលអះអាងវា** — មិនត្រឹម CLAUDE.md។
@@ -676,10 +676,10 @@ check(screensClaim !== null && screensClaim === collectedCallers,
     'ឯកសាររាយ ' + screensClaim + ' ខណៈកូដហៅ ' + collectedCallers);
 
 const lineClaim = khmerToInt((claudeText.match(/`ZoeW\/app\.js`[^\n]*?~\s*([០-៩0-9,]+) បន្ទាត់/) || [])[1]);
-// ⛔ App React ៖ `ZoeW/app.js` ជា *ទិដ្ឋភាពវាស់* (មិនមែនឯកសារដែលមនុស្សកែ) ➜ CLAUDE.md លែងរាយទំហំវា។
+// ⛔ App React ៖ `ZoeW/dist-audit/ZoeW/app.js` ជា *ទិដ្ឋភាពវាស់* (មិនមែនឯកសារដែលមនុស្សកែ) ➜ CLAUDE.md លែងរាយទំហំវា។
 //    ការអះអាងដែល **មាន** នៅតែត្រូវស្រស់ (±១២%) — អវត្តមានមិនមែនការអះអាងខុសទេ។
 check(lineClaim === null || Math.abs(lineClaim - appLineCount) / appLineCount <= 0.12,
-    '⛔ CLAUDE.md ៖ ទំហំ `ZoeW/app.js` ដែលរាយ (បើមាន) ត្រូវនៅក្នុង ±១២% នៃការពិត',
+    '⛔ CLAUDE.md ៖ ទំហំ `ZoeW/src/**` ដែលរាយ (បើមាន) ត្រូវនៅក្នុង ±១២% នៃការពិត',
     'ឯកសាររាយ ~' + lineClaim + ' ខណៈឯកសារពិតមាន ' + appLineCount + ' បន្ទាត់');
 
 // ⛔ ចំនួនតំបន់ 📝 ៖ ការអះអាងក្នុងក្បាលតារាងស្នូល ត្រូវស្មើចំនួនជួរ 📝 ពិត
@@ -1145,7 +1145,7 @@ const siteOffenders = siteInputExists ? [] : SITE_DOC_FILES.filter((rel) => {
 check(SITE_DOC_FILES.length >= 8, 'ជាន់អប្បបរមា ៖ ដេរីវេបញ្ជីឯកសារពីថតពិតបានយ៉ាងតិច ៨',
     SITE_DOC_FILES.length + ' ៖ ' + SITE_DOC_FILES.join(' · '));
 check(siteOffenders.length === 0,
-    '⛔ វាលបំពេញលេខសាខាដកចេញពី `index.html` ➜ គ្មានឯកសារណាត្រូវប្រាប់ឲ្យបំពេញវាក្នុង App',
+    '⛔ វាលបំពេញលេខសាខាដកចេញពី JSX (`ZoeW/src/app`) ➜ គ្មានឯកសារណាត្រូវប្រាប់ឲ្យបំពេញវាក្នុង App',
     'ឯកសារដែលនៅរៀបរាប់ ៖ ' + siteOffenders.join(' · ')
     + '\n        ➜ លេខសាខាមកពី email របស់គណនី (`@zoew<លេខ>.com`) មិនមែនពីឧបករណ៍');
 

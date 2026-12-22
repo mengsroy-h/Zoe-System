@@ -431,7 +431,7 @@ async function clearOrphanBeforeRetry(w, label) {
     // syntax ដែលបែក) **មើលមិនឃើញនៅមូលដ្ឋានទាល់តែសោះ** ➜ វាលេចតែក្នុង CI។
     //
     // នោះជាអ្វីដែលកើតឡើងពិត៖ ការបន្ថែម `DB_LISTENER_KEY_DELETED` ចូល
-    // `app.js` ធ្វើឲ្យ `dropStaleRestoreMarkers()` បោះ `ReferenceError`
+    // `ZoeW/src/**` ធ្វើឲ្យ `dropStaleRestoreMarkers()` បោះ `ReferenceError`
     // ក្នុង vm ➜ `run-all.sh` នៅមូលដ្ឋាន **បៃតងទាំង ៩៥** ➜ CI ក្រហម។
     //
     // ច្បាប់ (ដដែលនឹង `scan-engine-test.js` ក្នុង CLAUDE.md)៖ **SKIP ត្រូវ
@@ -557,7 +557,7 @@ async function clearOrphanBeforeRetry(w, label) {
         check(false, 'sandbox៖ ស្រង់ និងរត់ function ពិតបាន (គ្មាន ReferenceError) — មិនត្រូវការ emulator',
             String(sandboxError && sandboxError.message || sandboxError));
         console.log('\n❌ sandbox ខូច ➜ ការធ្លាក់ **ទោះគ្មាន emulator** (កុំឲ្យវាលេចតែក្នុង CI)');
-        console.log('   ជាធម្មតា៖ `app.js` បន្ថែមថេរ/មុខងារថ្មី តែ sandbox នៅទីនេះមិនប្រកាសវា។');
+        console.log('   ជាធម្មតា៖ `ZoeW/src/**` បន្ថែមថេរ/មុខងារថ្មី តែ sandbox នៅទីនេះមិនប្រកាសវា។');
         process.exit(1);
     }
     if (fail) {

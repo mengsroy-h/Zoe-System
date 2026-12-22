@@ -196,7 +196,7 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
 
     const appFile = path.join(ROOT, 'ZoeW/app.js');
     const SRC = fs.existsSync(appFile) ? fs.readFileSync(appFile, 'utf8') : '';
-    check(SRC.split('\n').length >= 4000, 'ជាន់អប្បបរមា ៖ ZoeW/app.js មិនទទេ', SRC.split('\n').length);
+    check(SRC.split('\n').length >= 4000, 'ជាន់អប្បបរមា ៖ ZoeW/src/** មិនទទេ', SRC.split('\n').length);
 
     let sdkApp = null, sdkDb = null, sdkVersion = '';
     try {

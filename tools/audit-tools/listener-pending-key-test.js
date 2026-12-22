@@ -36,6 +36,7 @@ const { modulePrograms } = require('./audit-module-ast');
 //      ការ «ការពារគ្រប់ពេល» នឹងបៃតងដោយខុស។
 const fs = require('fs');
 const path = require('path');
+const { at } = require('./source-locator.js');
 const vm = require('vm');
 let acorn;
 try { acorn = require('acorn'); } catch (e) {
@@ -214,7 +215,7 @@ APPS.forEach((app) => {
         hasCalls++;
         if (q.key === null) return;
         if (!known.has(q.key)) {
-            orphans.push(app + '/app.js:' + q.line + '  ' + q.owner + ".has('" + q.key + "')  ⟶ កូនសោដែលដាក់ចូលពិត៖ "
+            orphans.push(at('app.js', q.line, app) + '  ' + q.owner + ".has('" + q.key + "')  ⟶ កូនសោដែលដាក់ចូលពិត៖ "
                 + JSON.stringify([...known]));
         }
     });
@@ -229,7 +230,7 @@ APPS.forEach((app) => {
         if (!allKnown.size) return;
         hasCalls++;
         if (!allKnown.has(q.key)) {
-            orphans.push(app + '/app.js:' + q.line + '  ' + q.via + "('" + q.key + "')  ⟶ កូនសោដែលដាក់ចូលពិត៖ "
+            orphans.push(at('app.js', q.line, app) + '  ' + q.via + "('" + q.key + "')  ⟶ កូនសោដែលដាក់ចូលពិត៖ "
                 + JSON.stringify([...allKnown]));
         }
     });
@@ -397,7 +398,7 @@ async function runDrop(opts) {
     const ctx = vm.createContext(sandbox);
     vm.runInContext(require('./react-view').moduleRuntime(ROOT, SRC, ['src/services/row-operation-lock.ts']).code, ctx);
     // ⛔ កូនសោនេះត្រូវយកចេញពី **កូដពិត** — បើយកតម្លៃដោយដៃ នោះតេស្តនឹងបៃតង
-    // ទោះ `app.js` សរសេរកូនសោខុសក៏ដោយ (នោះជាបញ្ហាដែលឯកសារនេះដេញតាម)។
+    // ទោះ `ZoeW/src/**` សរសេរកូនសោខុសក៏ដោយ (នោះជាបញ្ហាដែលឯកសារនេះដេញតាម)។
     vm.runInContext('const DB_LISTENER_KEY_DELETED = ' + JSON.stringify(DELETED_KEY_IN_CODE) + ';', ctx);
     const dependencyNames = ['itemHasRestoreMarkers', 'dbListenerViewIsStale', 'clearStaleRestoreMarkers',
         'isActiveRestoreClaim', 'dbOp', 'dbOpStalled', 'withTimeout', 'dropStaleRestoreMarkers'];

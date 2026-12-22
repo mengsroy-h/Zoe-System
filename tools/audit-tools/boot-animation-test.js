@@ -52,7 +52,7 @@ for (const app of APPS) {
     const flags = fs.readFileSync(path.join(ROOT, app, 'boot-flags.js'), 'utf8');
     const sw = fs.readFileSync(path.join(ROOT, app, 'sw.js'), 'utf8');
 
-    ok(app + ': ផ្ទាំង boot ស្ថិតក្នុង index.html', /id="bootSplash"/.test(html));
+    ok(app + ': ផ្ទាំង boot ស្ថិតក្នុង markup ដំបូង', /id="bootSplash"/.test(html));
     // App React ៖ `<body>` មាន mount តែមួយ (`#root`) ➜ ផ្ទាំងត្រូវជាធាតុដំបូងរបស់វា (markup ដែល React គូរពិត)
     const isReact = fs.existsSync(path.join(ROOT, app, 'react-render.cjs'));
     const comp = isReact ? fs.readFileSync(path.join(ROOT, app, 'components.js'), 'utf8') : '';
@@ -67,9 +67,9 @@ for (const app of APPS) {
     ok(app + ': ផ្ទាំងបាត់ទាំងស្រុងក្រោយចប់ (display: none)',
         /\.boot-splash\.boot-splash-gone \{[^}]*display:\s*none/.test(css));
 
-    ok(app + ': app.js មាន revealAppAfterBoot និង hideBootSplash',
+    ok(app + ': កូដ App មាន revealAppAfterBoot និង hideBootSplash',
         /function revealAppAfterBoot\(/.test(js) && /function hideBootSplash\(/.test(js));
-    ok(app + ': app.js ហៅ revealAppAfterBoot ពេល boot',
+    ok(app + ': កូដ App ហៅ revealAppAfterBoot ពេល boot',
         /\n\s*revealAppAfterBoot\(\);/.test(js));
     // App React ៖ `hideBootSplash()` បន្ទាប `bootRevealing` ក្នុង setTimeout ហើយ `DocumentEffects` (JSX) ចង class ពី state នោះ
     const hide = (js.match(/function hideBootSplash\(\) \{[\s\S]*?\n    \}/) || [''])[0];
@@ -81,11 +81,11 @@ for (const app of APPS) {
     // App React ៖ ផ្ទាំងជារបស់ React (`BootSplash` · `id: "bootSplash"`) ➜ bundle ដួល = **គ្មានផ្ទាំង** (មិនមែនផ្ទាំងជាប់)
     //    ហើយ boot យឺត ➜ `armBootSplashFallback()` (setTimeout) រសាត់ផ្ទាំងចេញពេល mount (browser វាស់ផ្លូវ bundle ដួលពិត)
     const fallback = (js.match(/function armBootSplashFallback\(\) \{[\s\S]*?\n    \}/) || [''])[0];
-    ok(app + ': **សំណាញ់សុវត្ថិភាព** ក្នុង boot-flags.js (app.js ដួល ➜ ផ្ទាំងនៅតែបាត់)',
+    ok(app + ': **សំណាញ់សុវត្ថិភាព** ក្នុង boot-flags.js (bundle App ដួល ➜ ផ្ទាំងនៅតែបាត់)',
         (/bootSplash/.test(flags) && /boot-splash-out/.test(flags) && /setTimeout/.test(flags))
         || (isReact && /id: "bootSplash"/.test(comp) && /armBootSplashFallback\(\)/.test(comp) && /setTimeout/.test(fallback)),
-        'boot-flags.js គ្មានសំណាញ់ ➜ exception ក្នុង app.js = App ជាប់ក្រោមផ្ទាំងស');
-    ok(app + ': boot-flags.js ស្ថិតក្នុង CORE_SHELL របស់ sw.js',
+        'boot-flags.js គ្មានសំណាញ់ ➜ exception ក្នុង bundle App = App ជាប់ក្រោមផ្ទាំងស');
+    ok(app + ': boot-flags.js ស្ថិតក្នុង CORE_SHELL របស់ Service Worker',
         /'\.\/boot-flags\.js'/.test(sw));
 
     // ⛔ ព្រំដែនជាមួយតំបន់ហាមចូល
@@ -320,7 +320,7 @@ async function isolateBootContext(context, base) {
             const el = document.getElementById('bootSplash');
             return !el || el.classList.contains('boot-splash-out');
         }, null, { timeout: 15000 }).then(() => true, () => false);
-        ok('**app.js ដួល ➜ ផ្ទាំងនៅតែត្រូវដកចេញ** (App មិនជាប់ក្រោមផ្ទាំងស)', rescued === true);
+        ok('**bundle App ដួល ➜ ផ្ទាំងនៅតែត្រូវដកចេញ** (App មិនជាប់ក្រោមផ្ទាំងស)', rescued === true);
 
 
         // ⛔ **ការវាស់សំខាន់បំផុត៖ host ខាងក្រៅព្យួរ ➜ App ត្រូវតែនៅគូរបានដដែល។**

@@ -6,6 +6,7 @@ let acorn;
 try { acorn = require('acorn'); } catch (e) { console.log('SKIP — ត្រូវការ acorn (npm i acorn)'); process.exit(0); }
 const fs = require('fs');
 const path = require('path');
+const { at } = require('./source-locator.js');
 const ROOT = process.env.COMP_APP_DIR || path.join(__dirname, '../..');
 const APPS = ['ZoeW', 'ZoeKeyGen'];
 
@@ -68,7 +69,7 @@ for (const app of APPS) {
             if (isRecovery && aCanThrow) {
                 const key = app + ':' + node.loc.start.line;
                 if (!ACCEPTED.has(key)) {
-                    problems.push('  ' + app + '/app.js:' + node.loc.start.line +
+                    problems.push('  ' + at('app.js', node.loc.start.line, app) +
                         '  .then(A).catch(B) ដែល B ជាការសង្គ្រោះ ➜ ប្រើ .then(A, B)');
                 }
             }

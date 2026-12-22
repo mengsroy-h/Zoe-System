@@ -66,7 +66,7 @@ if (fs.existsSync(wasmBin)) {
     const expected = (fs.readFileSync(wasmGlue, 'utf8').match(/ZXING_WASM_SHA256=`([0-9a-f]{64})`/) || [])[1];
     ok('binary .wasm ត្រូវនឹង sha256 ដែល glue JS រំពឹងទុក (កំណែស៊ីគ្នា)',
         !!expected && digest === expected, { digest: digest.slice(0, 16), expected: (expected || '').slice(0, 16) });
-    ok('engine WASM ទាំង ២ ឯកសារស្ថិតក្នុង APP_SHELL របស់ sw.js',
+    ok('engine WASM ទាំង ២ ឯកសារស្ថិតក្នុងសំបករបស់ Service Worker (ZoeW/src/sw/sw.ts)',
         /'\.\/vendor\/zxing-wasm\.js'/.test(sw) && /'\.\/vendor\/zxing_reader\.wasm'/.test(sw));
 }
 
@@ -75,13 +75,13 @@ ok('CSP លែងអនុញ្ញាត unpkg.com ទៀតទេ (តឹង�
 // service worker ត្រូវ **បោះបង់រាល់សំណើឆ្លង origin** — នេះជាឥរិយាបថដែល
 // ដំណើរការលើផលិតកម្មតាំងពីដើម។ ការព្យាយាម cache ធនធានឆ្លង origin ក្នុងកំណែ
 // 2.6.0 បានធ្វើឲ្យ App ខូច (មើលក្បាលឯកសារ) ➜ ច្បាប់នេះត្រូវចាក់សោទុក។
-ok('sw.js របស់ ZoeW បោះបង់សំណើឆ្លង origin (ឥរិយាបថដែលដំណើរការពិត)',
+ok('ZoeW/src/sw/sw.ts បោះបង់សំណើឆ្លង origin (ឥរិយាបថដែលដំណើរការពិត)',
     /if \(url\.origin !== self\.location\.origin\) return;/.test(sw));
-ok('sw.js របស់ ZoeKeyGen ក៏បោះបង់សំណើឆ្លង origin ដែរ',
+ok('ZoeKeyGen/sw.js ក៏បោះបង់សំណើឆ្លង origin ដែរ',
     /if \(url\.origin !== self\.location\.origin\) return;/.test(keygenSw));
-ok('គ្មានបញ្ជី CDN_HOSTS ត្រឡប់មកវិញក្នុង sw.js ទាំង ២ (ថ្នាក់កំហុស 2.6.0)',
+ok('គ្មានបញ្ជី CDN_HOSTS ត្រឡប់មកវិញក្នុង Service Worker ទាំង ២ (ថ្នាក់កំហុស 2.6.0)',
     sw.indexOf('CDN_HOSTS') === -1 && keygenSw.indexOf('CDN_HOSTS') === -1);
-ok('គ្មាន CDN_PRECACHE ត្រឡប់មកវិញក្នុង sw.js ទាំង ២',
+ok('គ្មាន CDN_PRECACHE ត្រឡប់មកវិញក្នុង Service Worker ទាំង ២',
     sw.indexOf('CDN_PRECACHE') === -1 && keygenSw.indexOf('CDN_PRECACHE') === -1);
 
 // មុខងារស្នូលមិនត្រូវពឹងលើ script ឆ្លង origin ណាមួយឡើយ។ Sentry (រាយការណ៍កំហុស)
@@ -193,7 +193,7 @@ function serve(dir) {
         appJs: typeof window.initScanEngine === 'function'
     }));
     ok('ពេលបណ្តាញដាច់ទាំងស្រុង ➜ សំបក App នៅផ្ទុកបាន', offline.hasShell, offline);
-    ok('ពេលបណ្តាញដាច់ទាំងស្រុង ➜ app.js នៅដើរ', offline.appJs, offline);
+    ok('ពេលបណ្តាញដាច់ទាំងស្រុង ➜ JS ចម្បងនៅដើរ', offline.appJs, offline);
     ok('ពេលបណ្តាញដាច់ទាំងស្រុង ➜ **engine ស្កេននៅមក** (ការស្កេនកាមេរ៉ានៅដើរ)',
         offline.zxing === 'object' && offline.hasBarcodeReader, offline);
 

@@ -1,4 +1,4 @@
-// ធុងសំរាម (កំណែ 2.17.0) — ស្រង់ **កូដពិត** ចេញពី ZoeW/app.js រួចរត់ក្នុង vm។
+// ធុងសំរាម (កំណែ 2.17.0) — ស្រង់ **កូដពិត** ចេញពី ZoeW/src/** រួចរត់ក្នុង vm។
 //
 // ថ្នាក់កំហុសដែលឯកសារនេះចាក់សោ៖
 //   ១. ការចាត់ថ្នាក់ `trashReason` ខុស ➜ កញ្ចប់ដែល «ដករួចពីស្ថិតិ» ធ្លាក់ចូល
@@ -52,14 +52,14 @@ const WRITE_PATHS = [
 ];
 WRITE_PATHS.forEach((p) => {
     const body = sliceFn(src, p.fn);
-    ok(!!body, p.fn + ' មានក្នុង app.js');
+    ok(!!body, p.fn + ' មានក្នុង ZoeW/src/**');
     ok(body.indexOf("trashReason = '" + p.reason + "'") !== -1,
         p.fn + " ដាក់ trashReason = '" + p.reason + "' (" + p.why + ')');
 });
 
 // `claimAndCleanupItem` មានផ្លូវ ៣ ក្នុង function តែមួយ
 const claimBody = sliceFn(src, 'claimAndCleanupItem');
-ok(!!claimBody, 'claimAndCleanupItem មានក្នុង app.js');
+ok(!!claimBody, 'claimAndCleanupItem មានក្នុង ZoeW/src/**');
 // ⛔ ម្ចាស់គម្រោង ៖ «ដកមុខងារ ផុតកំណត់ចេញ ព្រោះវាជា ត្រឡប់» · «ដាក់ returned ទៅ» ➜ ច្បាប់ ៨ ថ្ងៃ និង ZTO ត្រឡប់ (`codes`) សរសេរ 'returned'
 const returnedHits = (claimBody.match(/trashReason = 'returned'/g) || []).length;
 ok(returnedHits === 2 && src.indexOf("trashReason = 'expired'") === -1,
@@ -299,7 +299,7 @@ vm.runInContext(reactRuntime(src, { context: ctx }), ctx);
 let META = null;
 try { META = vm.runInContext('TRASH_REASON_META', ctx); } catch (e) { META = null; }
 ok(typeof ctx.buildTrashGroups === 'function' && typeof ctx.trashReasonOf === 'function' && !!META,
-    'ស្រង់ TRASH_REASON_META និង function ទាំង ៦ ចេញពី app.js បានគ្រប់');
+    'ស្រង់ TRASH_REASON_META និង function ទាំង ៦ ចេញពី ZoeW/src/** បានគ្រប់');
 if (!META || typeof ctx.buildTrashGroups !== 'function') {
     console.log('\n❌ ធ្លាក់ ' + fail + ' (ជោគជ័យ ' + pass + ') — ស្រង់កូដធុងសំរាមមិនបាន');
     process.exit(1);

@@ -73,7 +73,7 @@ function git(args) {
 // (ឧ. `*_APP_DIR` ចង្អុលខុស ឬថតទទេ) នឹងចេញ exit 0 ➜ **បៃតងក្លែងក្លាយ**។
 // `checker-coverage.js` ចាប់បាននេះពិតៗពេលឯកសារនេះទើបសរសេរ។
 const present = APPS.filter((a) => fs.existsSync(path.join(ROOT, a, 'sw.js')));
-ok('ជាន់អប្បបរមា៖ ឃើញ App ដែលមាន sw.js >= 2', present.length >= 2, present.join(', '));
+ok('ជាន់អប្បបរមា៖ ឃើញ App ដែលមាន Service Worker >= 2', present.length >= 2, present.join(', '));
 if (present.length < 2) {
     console.log('\n❌ ធ្លាក់ ' + fail + ' (ជោគជ័យ ' + pass + ') — checker នេះមិនបានឃើញកូដទេ');
     process.exit(1);

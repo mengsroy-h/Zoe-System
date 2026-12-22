@@ -17,6 +17,7 @@ const ROOT = process.env.ZTO_SYNC_APP_DIR
     : path.resolve(__dirname, '../..');
 const TOOL_DIR = path.join(ROOT, 'tools', 'zto-cookie-sync-windows');
 const SOURCE_PATH = path.join(TOOL_DIR, 'sync-zto-cookie.js');
+const HELPER = 'tools/zto-cookie-sync-windows/sync-zto-cookie.js';
 const PACKAGE_PATH = path.join(TOOL_DIR, 'package.json');
 const SETUP_PATH = path.join(TOOL_DIR, 'setup.cmd');
 const RUN_PATH = path.join(TOOL_DIR, 'sync-zto-cookie.cmd');
@@ -784,7 +785,7 @@ async function run() {
                 if (!node || typeof node !== 'object') return;
                 if (Array.isArray(node)) { node.forEach(scan); return; }
                 if (node.type === 'Identifier' && SECRET_IDS.indexOf(node.name) !== -1) {
-                    secretPrints.push(node.name + '@' + node.loc.start.line);
+                    secretPrints.push(HELPER + ':' + node.loc.start.line + ' ' + node.name);
                 }
                 for (const key of Object.keys(node)) {
                     if (key === 'type' || key === 'loc' || key === 'start' || key === 'end') continue;
@@ -808,13 +809,13 @@ async function run() {
             if (node.type === 'Literal' && typeof node.value === 'string') {
                 stringLiterals++;
                 if (!/^[\x00-\x7f]*$/.test(node.value)) {
-                    nonAsciiStrings.push('L' + node.loc.start.line);
+                    nonAsciiStrings.push(HELPER + ':' + node.loc.start.line);
                 }
             }
             if (node.type === 'TemplateElement' && node.value && typeof node.value.raw === 'string') {
                 stringLiterals++;
                 if (!/^[\x00-\x7f]*$/.test(node.value.raw)) {
-                    nonAsciiStrings.push('L' + node.loc.start.line);
+                    nonAsciiStrings.push(HELPER + ':' + node.loc.start.line);
                 }
             }
             for (const key of Object.keys(node)) {
@@ -825,7 +826,7 @@ async function run() {
         ok('ជាន់អប្បបរមា ៖ ឃើញខ្សែអក្សរពិត', stringLiterals >= 80, stringLiterals);
         ok('⛔ គ្រប់ខ្សែអក្សរក្នុង helper ជា ASCII (cmd.exe អានខ្មែរមិនកើត)',
             nonAsciiStrings.length === 0,
-            nonAsciiStrings.slice(0, 8).join(','));
+            nonAsciiStrings.slice(0, 8).join(', '));
     } else {
         ok('ជាន់អប្បបរមា ៖ ឃើញការហៅ console ពិត (កុំឲ្យការស្កេនទទេជាបៃតង)',
             false, 'គ្មាន acorn');

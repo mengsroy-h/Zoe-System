@@ -483,7 +483,7 @@ ok('⛔ ស្រង់ command គម្រោងពិតបាន', inlineBlo
 function inlineCase(poison) {
     const dir = newCase([]);
     fs.mkdirSync(path.join(dir, 'tools/audit-tools'), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, 'tools/audit-tools', 'react-view.js'), path.join(dir, 'tools/audit-tools', 'react-view.js'));
+    for (const name of ['react-view.js', 'source-locator.js']) fs.copyFileSync(path.join(ROOT, 'tools/audit-tools', name), path.join(dir, 'tools/audit-tools', name));
     for (const app of ['ZoeW', 'ZoeKeyGen']) {
         fs.mkdirSync(path.join(dir, app), { recursive: true });
         for (const name of ['app.js', 'license-verify.js', 'error-reporting.js']) fs.writeFileSync(path.join(dir, app, name), 'const valid = 1;\n');
@@ -1351,7 +1351,7 @@ function sectionBaselineInput() {
 }
 
 // ═══ ៨. សោ root វាស់ ៖ build ទី ២ ខណៈ run-all កំពុងរត់ ➜ បដិសេធ (មិនលុប ZoeW/dist-audit ពីក្រោម checker) ═══
-//    វាស់ `run-all.sh` ពិតលើ repo fixture (React ៖ `ZoeW/src/main.tsx` · គ្មាន `ZoeW/app.js`) ៖ សោកាន់ ➜ exit 2 + សារ · សោទំនេរ ➜ ឆ្លងច្រកទ្វារ
+//    វាស់ `run-all.sh` ពិតលើ repo fixture (React ៖ `ZoeW/src/main.tsx` · គ្មានទិដ្ឋភាព build) ៖ សោកាន់ ➜ exit 2 + សារ · សោទំនេរ ➜ ឆ្លងច្រកទ្វារ
 function sectionLock() {
     console.log('\n=== ៨. សោ root វាស់ (ការរត់ទី ២ ខណៈ run-all កំពុងរត់) ===');
     if (!fs.existsSync('/usr/bin/flock') && cp.spawnSync('sh', ['-c', 'command -v flock']).status !== 0) {

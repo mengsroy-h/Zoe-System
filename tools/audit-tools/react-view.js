@@ -28,11 +28,14 @@ function auditAcorn() {
     return require(require.resolve('acorn', { paths: [require('path').join(__dirname, '../../ZoeW'), __dirname] }));
 }
 
+// checker ដែលរត់ផ្ទាល់ (មិនតាម `run-all.sh`) ក៏ប្រាប់កន្លែងកំហុសពិតដែរ
+const sourceLocator = require(require('path').join(__dirname, 'source-locator.js'));
+sourceLocator.install();
+
+/** ឈ្មោះប្រភពពិតរបស់កូដ App សម្រាប់សារ checker (tree វាស់គ្មានទិដ្ឋភាព module = ឯកសារ `app.js` ផ្ទាល់) */
 function appCodeLabel(root, app) {
-    if (app === 'ZoeW' && require('fs').existsSync(require('path').join(root, app, 'audit-module-views.json'))) {
-        return 'ZoeW/src/** ➜ app.js (ទិដ្ឋភាព build វាស់ក្នុង dist-audit មិនមែនប្រភព)';
-    }
-    return app + '/app.js (ប្រភព vanilla)';
+    const built = require('fs').existsSync(require('path').join(root, app, 'audit-module-views.json'));
+    return built ? sourceLocator.sourceLabel(app, 'app.js') : app + '/app.js';
 }
 
 function readAppCode(root, app = 'ZoeW') {
@@ -40,7 +43,7 @@ function readAppCode(root, app = 'ZoeW') {
     const path = require('path');
     const file = path.join(root, app, 'app.js');
     if (app === 'ZoeW' && (fs.existsSync(path.join(root, app, 'src/main.tsx')) || !fs.existsSync(file))) {
-        throw new Error('ZoeW/src/** ជាប្រភព React មិនមែន ZoeW/app.js ទេ។ checker ត្រូវការ app.js ដែល build បង្កើតក្នុង ZoeW/dist-audit/ZoeW។ ' +
+        throw new Error('ZoeW/src/** ជាប្រភព React ➜ checker វាស់ទិដ្ឋភាពដែល build បង្កើត (ZoeW/dist-audit/ZoeW/app.js) មិនមែនប្រភពផ្ទាល់ទេ។ ' +
             'រត់ `M=$(ZOE_MEASURE_ONLY=1 bash tools/audit-tools/run-all.sh | tail -1)` រួច `(cd "$M" && node tools/audit-tools/<checker>.js)` ' +
             'ឬកំណត់ *_APP_DIR ទៅ measure-root។ ទីតាំងដែលបានជ្រើស៖ ' + path.resolve(root));
     }
@@ -507,7 +510,7 @@ function reactRuntime(src, options) {
     return parts.join('\n');
 }
 
-// ⛔ JSX ពិត ៖ `ZoeW/react-render.cjs` (build-audit ២គ) ផ្ទុក component ទាំងអស់ បូកឃ្លាំង និង `renderToStaticMarkup()`
+// ⛔ JSX ពិត ៖ `ZoeW/dist-audit/ZoeW/react-render.cjs` (build-audit ២គ) ផ្ទុក component ទាំងអស់ បូកឃ្លាំង និង `renderToStaticMarkup()`
 const renderBundles = new Map();
 function reactRenderBundle(root) {
     const file = require('path').join(root, 'ZoeW', 'react-render.cjs');
@@ -729,7 +732,7 @@ function jsxHandler(root, id, prop) {
 }
 
 /**
- * សំបករបស់ Service Worker (`CORE_SHELL` · `OPTIONAL_SHELL`) ដែល `ZoeW/sw.js` **ពិត** ប្រកាស ➜ App React ដាក់ឈ្មោះ
+ * សំបករបស់ Service Worker (`CORE_SHELL` · `OPTIONAL_SHELL`) ដែល Service Worker **ពិត** (`ZoeW/src/sw/sw.ts` ក្រោយ build) ប្រកាស ➜ App React ដាក់ឈ្មោះ
  * asset តាម hash (`./assets/index-<hash>.js`) ➜ checker ដែលធ្លាប់ចាក់ `./app.js` · `./style.css` ត្រូវដេរីវេពីទីនេះ។
  */
 function swShell(root, app) {
@@ -745,7 +748,7 @@ function swShell(root, app) {
             }
         }
     }
-    if (!out.CORE_SHELL) throw new Error('react-view ៖ រក CORE_SHELL ក្នុង sw.js មិនឃើញ');
+    if (!out.CORE_SHELL) throw new Error('react-view ៖ រក CORE_SHELL ក្នុង Service Worker (ZoeW/src/sw/sw.ts) មិនឃើញ');
     const core = out.CORE_SHELL;
     return {
         core, optional: out.OPTIONAL_SHELL || [],
@@ -799,7 +802,7 @@ function actionUsages(appDir, js) {
     const comp = fs.readFileSync(compPath, 'utf8');
     const used = new Set();
     for (const m of comp.matchAll(/\b(?:onAct|act)\(\s*["']([A-Za-z_$][\w$]*)["']/g)) used.add(m[1]);
-    if (!used.size) throw new Error('react-view ៖ រក onAct()/act() ក្នុង components.js មិនឃើញ');
+    if (!used.size) throw new Error('react-view ៖ រក onAct()/act() ក្នុង JSX (ZoeW/src/app) មិនឃើញ');
     let menuItems = 0;
     if (/"data-act":\s*[A-Za-z_$][\w$]*\.action\b/.test(comp)) {
         const walk = (n, fn) => {

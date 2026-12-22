@@ -1,4 +1,4 @@
-// ⛔ ថ្នាក់កំហុស៖ `app.js` ហៅ `fb.<name>(...)` ដែល `firebase-loader.js`
+// ⛔ ថ្នាក់កំហុស៖ `ZoeW/src/**` ហៅ `fb.<name>(...)` ដែល `firebase-loader.js`
 // **មិនបាន export ចូល `window.firebaseSDK`** ➜ វា `undefined` លើផលិតកម្ម។
 //
 // 🔴 នេះជាកំហុសពិតដែលរស់នៅស្ងាត់ៗរហូតដល់ជុំ deep audit៖
@@ -20,6 +20,7 @@
 // ដដែល មិនលើកលែងទេ។
 const fs = require('fs');
 const path = require('path');
+const { at, offsetAt } = require('./source-locator.js');
 
 const ROOT = process.env.SDKSURFACE_APP_DIR || path.join(__dirname, '../..');
 const APPS = ['ZoeW', 'ZoeKeyGen'];
@@ -70,7 +71,7 @@ for (const app of APPS) {
     const appFile = path.join(ROOT, app, 'app.js');
     const loaderFile = path.join(ROOT, app, 'firebase-loader.js');
     if (!fs.existsSync(appFile) || !fs.existsSync(loaderFile)) {
-        bad(app + ' ៖ រកមិនឃើញ app.js ឬ firebase-loader.js');
+        bad(app + ' ៖ រកមិនឃើញកូដ App ឬ firebase-loader.js');
         continue;
     }
     const appSrc = fs.readFileSync(appFile, 'utf8');
@@ -117,7 +118,7 @@ for (const app of APPS) {
         : bad(app + ' ៖ export ឈ្មោះដែលមិនបាននាំចូល ➜ ReferenceError ពេលផ្ទុក',
             exportedNotImported.join(', '));
 
-    // ការប្រើ `fb.X` ក្នុង app.js
+    // ការប្រើ `fb.X` ក្នុង ZoeW/src/**
     const used = new Map();
     const re = /\bfb\.([A-Za-z_$][\w$]*)/g;
     let m;
@@ -125,7 +126,7 @@ for (const app of APPS) {
         const line = appSrc.slice(0, m.index).split('\n').length;
         if (!used.has(m[1])) used.set(m[1], line);
     }
-    ok(app + ' ៖ app.js ប្រើ `fb.X` ' + used.size + ' ឈ្មោះ');
+    ok(app + ' ៖ កូដ App ប្រើ `fb.X` ' + used.size + ' ឈ្មោះ');
     // ⛔ `const sdk = firebaseState.fb;` (ចាប់ SDK មុន `await` ដើម្បីភាពជាម្ចាស់ session) ហៅ member តាម alias ➜ ការស្កេនតែ `fb.X`
     //    មើលរំលង ១៣ ឈ្មោះ (`signInWithEmailAndPassword` · `setPersistence` · `browserSessionPersistence` · `onAuthStateChanged` · `signOut` …)
     //    ➜ ដក export ទាំងនោះពី loader នៅតែបៃតង ខណៈ Login ខូចលើផលិតកម្ម។ alias ដេរីវេពី AST ក្នុងវិសាលភាព function ដែលប្រកាសវា។
@@ -172,7 +173,7 @@ for (const app of APPS) {
         notOnSupabase.length === 0
             ? ok(app + ' ៖ រាល់ `fb.X` ដែល SDK Firebase មាន ក៏មានក្នុង adapter Supabase ដែរ')
             : bad(app + ' ៖ `fb.X` គ្មានក្នុង adapter Supabase ➜ `undefined` លើហាង Supabase',
-                notOnSupabase.map((n) => 'fb.' + n + ' (app.js:' + used.get(n) + ')').join(', '));
+                notOnSupabase.map((n) => 'fb.' + n + ' (' + at('app.js', used.get(n), app) + ')').join(', '));
         const enclosing = (index) => {
             const before = appSrc.slice(0, index);
             const fnAt = Math.max(before.lastIndexOf('\n    function '), before.lastIndexOf('\n    async function '));
@@ -234,11 +235,11 @@ for (const app of APPS) {
         for (const n of [...used.keys()].filter((x) => !exported.has(x) && sbSurface.has(x) && x !== '__supabase')) {
             for (const mm of appSrc.matchAll(new RegExp('\\bfb\\.' + n.replace(/\$/g, '\\$') + '\\b', 'g'))) {
                 if (siteIsGated(mm.index, n)) continue;
-                unguarded.push('fb.' + n + ' (app.js:' + appSrc.slice(0, mm.index).split('\n').length + ')');
+                unguarded.push('fb.' + n + ' (' + offsetAt('app.js', appSrc, mm.index, app) + ')');
             }
             for (const site of (aliasUsed && aliasUsed.sites || []).filter((x) => x.name === n)) {
                 if (siteIsGated(site.index, n)) continue;
-                unguarded.push(site.alias + '.' + n + ' (app.js:' + appSrc.slice(0, site.index).split('\n').length + ')');
+                unguarded.push(site.alias + '.' + n + ' (' + offsetAt('app.js', appSrc, site.index, app) + ')');
             }
         }
         unguarded.length === 0
@@ -253,7 +254,7 @@ for (const app of APPS) {
     missing.length === 0
         ? ok(app + ' ៖ **គ្រប់ `fb.X` មានក្នុង window.firebaseSDK**')
         : bad(app + ' ៖ `fb.X` ដែល loader មិន export ➜ `undefined` លើផលិតកម្ម',
-            missing.map((n) => 'fb.' + n + ' (app.js:' + used.get(n) + ')').join(', '));
+            missing.map((n) => 'fb.' + n + ' (' + at('app.js', used.get(n), app) + ')').join(', '));
 
     // ⛔ ការអះអាងខាងទីពីរ ៖ ឈ្មោះដែល export តែ **គ្មានអ្នកប្រើ** = ទម្ងន់លើស
     //    (សិទ្ធិតូចបំផុត — ច្បាប់ដដែលនឹង ACTION_ALLOWLIST)
@@ -271,7 +272,7 @@ for (const app of APPS) {
     if (!/fb\.goOffline/.test(appSrc)) { ok(app + ' ៖ មិនប្រើ goOffline'); continue; }
     /\bgoOffline\b/.test(loaderSrc)
         ? ok(app + ' ៖ `goOffline` នាំចូល និង export ➜ វដ្ត reset backoff រត់បានពិត')
-        : bad(app + ' ៖ app.js ហៅ `fb.goOffline` តែ loader មិន export ➜ '
+        : bad(app + ' ៖ កូដ App ហៅ `fb.goOffline` តែ loader មិន export ➜ '
             + '**វដ្ត reset backoff មិនដែលរត់សោះ** ខណៈតេស្តជោគជ័យ (fake SDK ផ្តល់វាឲ្យ)');
 }
 

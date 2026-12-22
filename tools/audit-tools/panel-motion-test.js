@@ -499,7 +499,7 @@ function pngDiff(bufA, bufB, tol) {
         await page2.waitForFunction(() => document.querySelectorAll('#historyTableBody tr').length > 5, null, { timeout: 30000 });
         await page2.waitForTimeout(250);
 
-        ok('iOS: style.css មានប្លុក @supports (-webkit-touch-callout: none)', at !== -1);
+        ok('iOS: ZoeW/src/styles/*.css មានប្លុក @supports (-webkit-touch-callout: none)', at !== -1);
         if (at !== -1) {
             let depth = 0, start = cssSrc.indexOf('{', at), end = start;
             for (let k = start; k < cssSrc.length; k++) {

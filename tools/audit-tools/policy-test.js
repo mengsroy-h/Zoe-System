@@ -1,4 +1,4 @@
-// Policy harness: slices the REAL shipped code blocks out of ZoeW/app.js and
+// Policy harness: slices the REAL shipped code blocks out of ZoeW/src/** and
 // runs them against fake parcels, and asserts the លុប / ដក invariants.
 const fs = require('fs');
 const path = require('path');
@@ -93,7 +93,7 @@ function buildRunner(appFile) {
         removeResult = 'removedBc';
     }
 
-    // ⛔ helper ពិតត្រូវស្រង់ចេញពី `app.js` — មិនចម្លងដោយដៃ (តេស្តលើកូដចម្លង
+    // ⛔ helper ពិតត្រូវស្រង់ចេញពី `ZoeW/src/**` — មិនចម្លងដោយដៃ (តេស្តលើកូដចម្លង
     // វាស់អ្វីផ្សេង)។ `claimAndCleanupItem` និង `removeSingleBarcode` ហៅវា
     // តាំងពីកំណែ 2.30.2 ដែលរួបរួមរូបមន្តលុយទៅកន្លែងតែមួយ។
     const moneyHelper = fnBody(src, 'recalcItemMoneyFromBarcodes');

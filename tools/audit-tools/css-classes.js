@@ -50,7 +50,7 @@ for (const app of APPS) {
         console.log(`   ⚠️  ${app}: ជាន់អប្បបរមា ៖ class ${declared.size} · កូដ ${codeText.length} តួ — អានមិនគ្រប់`);
     }
     console.log(`--- ${app} --- class ក្នុង CSS ${declared.size} · គ្មានអ្នកប្រើ ${unused.length} (អនុញ្ញាតដោយហេតុផល ${unused.length - deadNew.length})`);
-    deadNew.forEach((c) => { problems++; console.log(`   ⚠️  .${c}   (មានច្បាប់ក្នុង ${app}/style.css តែគ្មាន markup/កូដណាប្រើ ➜ CSS ស្លាប់)`); });
+    deadNew.forEach((c) => { problems++; console.log(`   ⚠️  .${c}   (មានច្បាប់ក្នុង ${require('./source-locator.js').sourceLabel(app, 'style.css')} តែគ្មាន markup/កូដណាប្រើ ➜ CSS ស្លាប់)`); });
     staleAllowed.forEach((c) => { problems++; console.log(`   ⚠️  DEAD_ALLOWED.${app}['${c}'] លែងត្រូវការ (class នេះមានអ្នកប្រើ ឬបាត់ពី CSS)`); });
 
     const used = new Map();
@@ -84,7 +84,7 @@ for (const app of APPS) {
     }
 
     const missing = [...used.keys()].filter((c) => !defined.has(c) && !IGNORE.has(c)).sort();
-    console.log(`--- ${app} --- classes used: ${used.size}   defined in style.css: ${defined.size}   undefined: ${missing.length}`);
+    console.log(`--- ${app} --- classes used: ${used.size}   defined in CSS: ${defined.size}   undefined: ${missing.length}`);
     missing.forEach((c) => {
         problems++;
         console.log(`   ⚠️  .${c}   (used in ${used.get(c)}, no rule in ${app}/style.css)`);

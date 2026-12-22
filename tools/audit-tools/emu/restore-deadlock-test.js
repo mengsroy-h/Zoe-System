@@ -67,7 +67,7 @@ const historyItem = (id, extra) => Object.assign({
     scanDate: '2026-08-26', time: 't', createdAt: T0, isClosed: false, isCalled: false, barcodes: [{ code: 'DEADLOCK_CODE', createdAt: T0, cod: 5, dod: 0 }]
 }, extra || {});
 
-// payload ដដែលបេះបិទនឹង `finalizeClaimedRestore()` ក្នុង ZoeW/app.js
+// payload ដដែលបេះបិទនឹង `finalizeClaimedRestore()` ក្នុង ZoeW/src/**
 const restoreFinalizeUpdate = (token) => ({
     [`zoew_trash_consumptions/${SRC}`]: { v: 1, sourceId: SRC, generation: 0, kind: 'restore', actorUid: 'userA', scope: 'audit-scope', deletedAt: T0, rowBirth: T0, token, targetId: SRC },
     [`zoew_restore_finalizations/${SRC}`]: { token, targetId: SRC, finalizedAt: T0 + 3000 },

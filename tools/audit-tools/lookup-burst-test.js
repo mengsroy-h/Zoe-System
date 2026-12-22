@@ -55,7 +55,7 @@ function srcNum(name) {
 }
 
 // ជាន់អប្បបរមា — ថតទទេ ឬឯកសារខូច ត្រូវធ្លាក់ មិនមែនបៃតង
-ok('អាន ZoeW/app.js បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
+ok('អាន ZoeW/src/** បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
 
 function sliceFn(name) {
     let start = SRC.indexOf('function ' + name + '(');

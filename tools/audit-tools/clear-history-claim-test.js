@@ -108,7 +108,7 @@ function extractFn(src, name) {
 }
 
 // ⛔ ប្លុកមកពីម៉ូឌុល `src/features/clear-history.ts` ផ្ទាល់ (`audit-module-views.json`) + បន្ទាត់ `CLEAR_HISTORY_CLAIM_LEASE_MS`
-//    ⛔ មិនកាត់ `app.js` ពីថេរមួយទៅអនុគមន៍មួយទៀតឡើយ ៖ លំដាប់ម៉ូឌុលក្នុង build វាស់ប្តូរពេល import ប្តូរ (ម៉ូឌុលថ្មីណាមួយ) ➜ ប្លុកនោះបាត់។
+//    ⛔ មិនកាត់ `ZoeW/src/**` ពីថេរមួយទៅអនុគមន៍មួយទៀតឡើយ ៖ លំដាប់ម៉ូឌុលក្នុង build វាស់ប្តូរពេល import ប្តូរ (ម៉ូឌុលថ្មីណាមួយ) ➜ ប្លុកនោះបាត់។
 function clearHistoryBlock(app, source) {
     const lease = (source.match(/^ {4}const CLEAR_HISTORY_CLAIM_LEASE_MS = .*$/m) || [''])[0];
     let views = null;

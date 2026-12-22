@@ -168,7 +168,7 @@ const SEAT_ENROLLMENT_DECL = (source.match(/(?:^|\n)[ \t]*(let seatEnrollmentOpe
             vm.runInContext(reactRuntime(source, { context: armCtx }), armCtx);
             vm.runInContext(authRuntime.code, armCtx);
             authRuntime.seed(armCtx, fixtureConfig);
-            // ⛔ ទង់ចាប់ផ្តើមជា `'pending'` — **តម្លៃដើមពិតរបស់ `app.js`**
+            // ⛔ ទង់ចាប់ផ្តើមជា `'pending'` — **តម្លៃដើមពិតរបស់ `ZoeW/src/**`**
             vm.runInContext('let sessionExpiryCheckInFlight = false; let isDatabaseInitialized = false;'
                 + ' let sessionExpiryCheck = "pending"; let listenersAuthGeneration = -1; let sessionAuthTime = { authTimeMs: 0 }; let sessionExpiryArm = null;\n'
                 + sessionHelpers + '\n' + sessionFn + '\n' + activateFn + '\n'

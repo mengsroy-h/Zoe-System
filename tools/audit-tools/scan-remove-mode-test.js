@@ -25,7 +25,7 @@ function ok(label, condition, detail) {
     console.log('  FAIL  ' + label + (detail === undefined ? '' : '\n        ' + JSON.stringify(detail)));
 }
 
-ok('ជាន់អប្បបរមា៖ មាន ZoeW/app.js + index.html + style.css', !!app && !!html && !!css);
+ok('ជាន់អប្បបរមា៖ មាន ZoeW/src/** + JSX (ZoeW/src/app) + ZoeW/src/styles/*.css', !!app && !!html && !!css);
 // ⛔ markup ដែល React គូរ (prerender) សរសេរ `"` ក្នុង attribute ជា `&quot;` ➜ ប្រៀបលើតម្លៃ attribute ដែលឌិកូដ (ន័យដដែល)
 const htmlAttrs = html.replace(/&quot;/g, '"');
 ok('មានរបៀបទី ៣ «ស្កេនដកកញ្ចប់»',

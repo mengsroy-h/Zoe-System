@@ -251,7 +251,7 @@ function dayCardSumForMonth(cards, ym) {
 scenario('សំណុំ function ពិតត្រូវរកឃើញ (បើ stub ➜ ការវាស់ខាងក្រោមមិនមានន័យ)', () => {
     ok('⛔ ជាន់អប្បបរមា៖ រក function ស្ថិតិពិតបានយ៉ាងតិច 19',
         WANT.length - missing.length >= 19, 'បាត់៖ ' + missing.join(', '));
-    ok('អេក្រង់ទាំង ២ ដែលនៅសល់ មានក្នុង app.js ពិត',
+    ok('អេក្រង់ទាំង ២ ដែលនៅសល់ មានក្នុង ZoeW/src/** ពិត',
         ['openDailyStatsModal', 'buildMonthlyReport']
             .every((n) => missing.indexOf(n) === -1), 'បាត់៖ ' + missing.join(', '));
 });

@@ -53,8 +53,8 @@ const HTML = readOr(INDEX_HTML);
 const GS = readOr(SHEET_API);
 
 // === ជាន់អប្បបរមា — «គ្មានលំនាំអាក្រក់» ពិតដោយស្វ័យប្រវត្តិលើ input ទទេ ===
-ok('អាន ZoeW/app.js បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
-ok('អាន ZoeW/index.html បាន (ជាន់អប្បបរមា)', HTML.length > 20000, HTML.length);
+ok('អាន ZoeW/src/** បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
+ok('អាន JSX (ZoeW/src/app) បាន (ជាន់អប្បបរមា)', HTML.length > 20000, HTML.length);
 ok('អាន google-sheets-api/Code.gs បាន (ជាន់អប្បបរមា)', GS.length > 1000, GS.length);
 
 function sliceFn(name) {

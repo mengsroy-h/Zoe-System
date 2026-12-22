@@ -138,7 +138,7 @@ for (const cfg of APPS) {
     const htmlRel = cfg.name + '/index.html';
     const source = read(jsRel);
     const html = read(htmlRel);
-    check(cfg.name + '៖ បានអាន app.js និង index.html ពិត',
+    check(cfg.name + '៖ បានអានកូដ App និង markup ពិត',
         source.length > cfg.minChars && html.length > cfg.minHtml,
         { appBytes: source.length, htmlBytes: html.length });
     if (!source || !html) continue;
@@ -200,7 +200,7 @@ for (const cfg of APPS) {
             identifierCounts.set(name, (identifierCounts.get(name) || 0) + 1);
             jsxRefs++;
         }
-        check(cfg.name + '៖ ជាន់អប្បបរមា ៖ រាប់ការយោងពី JSX (`components.js`) បាន', jsxRefs > 5000, jsxRefs);
+        check(cfg.name + '៖ ជាន់អប្បបរមា ៖ រាប់ការយោងពី JSX (`ZoeW/src/app`) បាន', jsxRefs > 5000, jsxRefs);
     }
     // ⛔ តួ **ដើម** នៃ function ដែលទិដ្ឋភាព checker override (`view-originals.js` — build-audit ២) ៖ ការយោងក្នុងវា
     //    (ឧ. `commitNow()` ➜ `allStores()`) ជាការយោងពិតក្នុងកូដ ship ➜ រាប់ ⛔ **លើកលែង** ឈ្មោះរបស់ function ដែលប្រកាស

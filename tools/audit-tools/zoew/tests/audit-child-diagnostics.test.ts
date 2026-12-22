@@ -267,7 +267,7 @@ it('measure copy និង poisonOne ពិតរកឃើញ relative helper; h
     mkdirSync(tools, { recursive: true });
     mkdirSync(join(input, 'ZoeW/dist-audit/ZoeW'), { recursive: true });
     writeFileSync(join(input, 'ZoeW/dist-audit/ZoeW/app.js'), 'fixture input, not an app build');
-    for (const name of ['child-proc-diagnostic.cjs', 'money-guardian-test.js', 'exit-code-integrity.js', 'runall-exit-guard.cjs']) copyFileSync('../tools/audit-tools/' + name, join(tools, name));
+    for (const name of ['child-proc-diagnostic.cjs', 'money-guardian-test.js', 'exit-code-integrity.js', 'runall-exit-guard.cjs', 'source-locator.js']) copyFileSync('../tools/audit-tools/' + name, join(tools, name));
     const ids = ['money-guardian-test', 'exit-code-integrity'];
     for (let i = 0; i < 40; i++) {
         const id = 'fixture' + i; ids.push(id);

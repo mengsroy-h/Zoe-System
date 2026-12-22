@@ -97,7 +97,7 @@ function licenseBodyInsideTimeout(source) {
 // === ផ្នែកទី ១ — ស្តាទិច ===
 const src = fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8');
 
-ok('app.js មាន fetchWithTimeout ដែលប្រើ AbortController',
+ok('ZoeW/src/** មាន fetchWithTimeout ដែលប្រើ AbortController',
     /function fetchWithTimeout\(/.test(src) && /new AbortController\(\)/.test(src));
 ok('គ្មាន `withTimeout(fetch(` នៅសល់ (timeout ដែល abort មិនកើត)',
     !/withTimeout\(\s*fetch\(/.test(src),
@@ -154,8 +154,8 @@ ok('license-verify.js គ្មាន clearTimeout មុនអានតួ',
     !/finally\s*\{\s*clearTimeout\(timer\);\s*\}[\s\S]{0,1200}?await res\.(json|text)\(\)/.test(licSrc));
 
 // === ផ្នែកទី ១គ — ZoeKeyGen ត្រូវគោរពច្បាប់ដដែល ===
-// **ចន្លោះដែលធ្លាក់មុននេះ៖** តេស្តនេះស្កេនតែ `ZoeW/app.js` និង
-// `ZoeW/license-verify.js` ➜ `readUserRoleViaRest()` របស់ ZoeKeyGen ប្រើ
+// **ចន្លោះដែលធ្លាក់មុននេះ៖** តេស្តនេះស្កេនតែ `ZoeW/src/**` និង
+// `ZoeW/public/license-verify.js` ➜ `readUserRoleViaRest()` របស់ ZoeKeyGen ប្រើ
 // `fetch()` **ឆៅ គ្មាន AbortController គ្មាន timeout សោះ** ហើយអាន
 // `await res.json()` ក្រៅបង្អួចការពារណាមួយ។ `readUserRole()` មាន timer
 // ៤៥ វិ. តែវា reject **តែ promise ខាងក្រៅ** ប៉ុណ្ណោះ — សំណើនៅរស់។
@@ -190,7 +190,7 @@ if (!fs.existsSync(CHROME)) {
     process.exit(fail ? 1 : 0);
 }
 
-// ស្រង់ `fetchWithTimeout` ពិតចេញពី app.js មករត់ — កុំសរសេរតេស្តលើកូដចម្លង
+// ស្រង់ `fetchWithTimeout` ពិតចេញពី ZoeW/src/** មករត់ — កុំសរសេរតេស្តលើកូដចម្លង
 function extractFn(name) {
     const at = src.indexOf('function ' + name + '(');
     if (at === -1) return null;
@@ -211,7 +211,7 @@ const FN = extractFn('fetchWithTimeout') && authRuntime.withoutBindings(require(
         appLocalStore.setItem('zoew_firebase_config', JSON.stringify(firebaseConfig));
         auth = { currentUser: { uid: 'network-timeout-fixture' } }; db = {}; fb = {};
         if (!acceptLocalAuthSession(auth, loginBackendScope(), auth.currentUser)) throw Error('Network fixture requires accepted SDK actor');`;
-ok('ស្រង់ fetchWithTimeout ពិតចេញពី app.js បាន', !!FN);
+ok('ស្រង់ fetchWithTimeout ពិតចេញពី ZoeW/src/** បាន', !!FN);
 if (!FN) {
     // គ្មាន helper ➜ ផ្នែក browser គ្មានអ្វីត្រូវរត់។ ចាកចេញយ៉ាងស្អាតជំនួស
     // ការគាំងដោយ ReferenceError ដែលមើលទៅដូចកំហុស harness។

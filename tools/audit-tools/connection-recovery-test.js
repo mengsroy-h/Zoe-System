@@ -214,7 +214,7 @@ const REQUIRED_FNS = [
 // ជំនួសវិញ៖ រាយវាជាការធ្លាក់ រួច **stub** វា ដើម្បីឲ្យការអះអាងឥរិយាបថ
 // នៅតែរត់ ហើយធ្លាក់ដោយហេតុផលរបស់វាផ្ទាល់។ `checker-coverage.js` ចាក់សោនេះ។
 const missing = REQUIRED_FNS.filter((n) => !sliceFn(n));
-missing.forEach((n) => ok('មុខងារស្តារការតភ្ជាប់ `' + n + '` មានក្នុង app.js', false));
+missing.forEach((n) => ok('មុខងារស្តារការតភ្ជាប់ `' + n + '` មានក្នុងកូដ App', false));
 const FN_STUBS = missing.map((n) => 'function ' + n + '() {}').join('\n');
 
 const REAL_LISTENER_KEYS = (function () {
@@ -244,7 +244,7 @@ const REQUIRED_CONSTS = ['VIEW_NOT_MEASURABLE_TEXT', 'VIEW_NOT_MEASURABLE_NOTICE
     // ⛔ `refreshLiveToasts()` អានសំណុំ module `expiredLiveKeys` (toast រស់ដែលផុតពិដាន) ➜ ការប្រកាស **ពិត**
     'expiredLiveKeys'];
 const missingConsts = REQUIRED_CONSTS.filter((n) => !sliceConst(n));
-missingConsts.forEach((n) => ok('ថេរ `' + n + '` មានក្នុង app.js', false));
+missingConsts.forEach((n) => ok('ថេរ `' + n + '` មានក្នុងកូដ App', false));
 const CONST_STUBS = missingConsts
     .map((n) => 'const ' + n + ' = ' + (n === 'expiredLiveKeys' ? 'new Set()' : (/_STEPS_MS$/.test(n) ? '[1000]' : (/_GRACE_MS$/.test(n) ? '0' : '1'))) + ';')
     .join('\n');
@@ -1978,7 +1978,7 @@ testToastAdmissionFixture();
         // ស្រង់តែ `SRC` (ZoeW) ➜ ZoeKeyGen គ្មានអ្នកយាមសោះ ហើយវា **ធ្លាក់ពិត**៖
         // config ថ្មីត្រូវបោះចោលស្ងាត់ៗ ➜ ឧបករណ៍អ្នកលក់នៅសរសេរ Activation Key
         // ចូល **License Project ចាស់** ខណៈអ្នកប្រើឃើញ «រក្សាទុករួចរាល់»។
-        // ⛔ បញ្ជីមិនរឹង ៖ តួ `initFirebase` ស្រង់ចេញពី app.js **ពិត** របស់
+        // ⛔ បញ្ជីមិនរឹង ៖ តួ `initFirebase` ស្រង់ចេញពី ZoeW/src/** **ពិត** របស់
         // App នីមួយៗ ➜ ការប្តូរឈ្មោះ ឬការដកការពារចេញ ធ្វើឲ្យវាធ្លាក់។
         {
             const KGINIT = fs.readFileSync(path.join(appRoot, 'ZoeKeyGen', 'app.js'), 'utf8');

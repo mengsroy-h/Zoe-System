@@ -140,8 +140,8 @@ function makeContext(app) {
     //    ពេលការដកស្រង់បរាជ័យ ➜ បាត់ = ធ្លាក់ (stub តែដើម្បីឲ្យការអះអាងផ្សេងនៅរត់)។
     if (!constsChecked) {
         constsChecked = true;
-        ok('PHONE_SUGGEST_MAX អានពី app.js ពិត', !!consts, 'រកមិនឃើញ');
-        ok('RECENT_PHONES_MAX អានពី app.js ពិត', !!consts2, 'រកមិនឃើញ');
+        ok('PHONE_SUGGEST_MAX អានពី ZoeW/src/** ពិត', !!consts, 'រកមិនឃើញ');
+        ok('RECENT_PHONES_MAX អានពី ZoeW/src/** ពិត', !!consts2, 'រកមិនឃើញ');
     }
     vm.runInContext((consts ? consts[0] : 'const PHONE_SUGGEST_MAX = 1;') + '\n' +
         (consts2 ? consts2[0] : 'const RECENT_PHONES_MAX = 1;') + '\n' +

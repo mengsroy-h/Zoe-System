@@ -206,7 +206,7 @@ for (const rel of FILES) {
 
 ok('ជាន់អប្បបរមា ៖ ស្កេនឯកសារ App យ៉ាងតិច ៣ (រកឃើញ ' + filesScanned + ')', filesScanned >= 3);
 // ⛔ ជាន់អប្បបរមា **២** មិនមែន ៣ ៖ `elapsedSince()` ជា helper ចែករំលែក
-// រវាង `ZoeW/app.js` និង `ZoeKeyGen/app.js` ប៉ុណ្ណោះ។ `license-verify.js`
+// រវាង `ZoeW/src/**` និង `ZoeKeyGen/app.js` ប៉ុណ្ណោះ។ `license-verify.js`
 // មិនដែលមានវាទេ (វាជា REST-only ដែលមាន helper បណ្តាញផ្ទាល់ខ្លួន) ហើយ
 // App ទី ៣ (`ZoeImport`) ត្រូវលុបចេញពី repo ក្នុងកំណែ 2.21.0 ព្រោះមុខងារ
 // របស់វាផ្លាស់ចូល ZoeW។ ⛔ កុំបន្ថយវាទាបជាង ២ — ២ ជាចំនួន App ដែល

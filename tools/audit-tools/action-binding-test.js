@@ -23,6 +23,7 @@ const { modulePrograms } = require('./audit-module-ast');
 // បានសេរី — បើអត់ អ្នកយាមនេះនឹងក្លាយជា «ហាម addEventListener គ្រប់ទីកន្លែង»។
 const fs = require('fs');
 const path = require('path');
+const { at, moduleAt } = require('./source-locator.js');
 const acorn = require('acorn');
 
 process.exitCode = 1;
@@ -117,7 +118,7 @@ function componentNativeBindings(text, selectors) {
                 const a = c.arguments[0];
                 if (a && a.type === 'Literal' && typeof a.value === 'string') fn = a.value;
             });
-            if (id) out.push({ id: id, evt: String(evtArg.value).toLowerCase(), fn: fn, where: file + ':' + n.loc.start.line });
+            if (id) out.push({ id: id, evt: String(evtArg.value).toLowerCase(), fn: fn, where: moduleAt(file, n.loc.start.line - 1, 'components.js') });
         });
         walk(ast, (n) => {
             if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier' || !/^jsxs?$/.test(n.callee.name)) return;
@@ -243,7 +244,7 @@ APPS.forEach((app) => {
     try {
         parsed = jsBindings(fs.readFileSync(jsPath, 'utf8'), jsPath);
     } catch (e) {
-        ok(app + ' ៖ `app.js` ត្រូវ parse បាន', false, e.message);
+        ok(app + ' ៖ កូដ App ត្រូវ parse បាន', false, e.message);
         return;
     }
     scannedElements += acts.size;
@@ -253,7 +254,7 @@ APPS.forEach((app) => {
         try {
             native = componentNativeBindings(fs.readFileSync(compPath, 'utf8'), parsed.refSelectors);
         } catch (e) {
-            ok(app + ' ៖ `components.js` ត្រូវ parse បាន', false, e.message);
+            ok(app + ' ៖ JSX (`ZoeW/src/app`) ត្រូវ parse បាន', false, e.message);
             return;
         }
         ok(app + ' ៖ ⛔ រកឃើញ `refWithNative()` ក្នុង JSX (ការស្កេនមិនទទេ)', native.native.length > 0, 'ឃើញ ' + native.native.length);
@@ -270,7 +271,7 @@ APPS.forEach((app) => {
     const clash = [];
     acts.forEach((evt, id) => {
         const b = parsed.propAssign.get(id);
-        if (b && b.has(evt)) clash.push(id + ' ៖ `on' + evt + ' =` បន្ទាត់ ' + b.get(evt));
+        if (b && b.has(evt)) clash.push(id + ' ៖ `on' + evt + ' =` នៅ ' + (Number.isInteger(b.get(evt)) ? at('app.js', b.get(evt), app) : b.get(evt)));
     });
     ok(app + ' ៖ គ្មានធាតុ `data-act` ណាទទួល `on*=` ខាង JS (ស្កេន ' + acts.size + ')',
         clash.length === 0, clash.join(' | '));
@@ -283,7 +284,7 @@ APPS.forEach((app) => {
         const b = parsed.sameName.get(id);
         if (!b || !b.has(evt)) return;
         const info = b.get(evt);
-        if (info.fn && info.fn === actNames.get(id)) dupAct.push(id + ' ៖ ' + info.fn + '() បន្ទាត់ ' + info.line);
+        if (info.fn && info.fn === actNames.get(id)) dupAct.push(id + ' ៖ ' + info.fn + '() នៅ ' + (Number.isInteger(info.line) ? at('app.js', info.line, app) : info.line));
     });
     ok(app + ' ៖ គ្មាន listener ណាហៅសកម្មភាព `data-act` ដដែលម្តងទៀត',
         dupAct.length === 0, dupAct.join(' | '));

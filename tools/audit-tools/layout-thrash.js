@@ -23,6 +23,7 @@ const { modulePrograms } = require('./audit-module-ast');
 //     ដែលជារង្វាស់ viewport)។
 const fs = require('fs');
 const path = require('path');
+const { at } = require('./source-locator.js');
 let acorn;
 try { acorn = require('acorn'); } catch (e) {
 
@@ -286,14 +287,14 @@ for (const app of APPS) {
             if (w) {
                 if (!ACCEPTED[key] && !seenReport.has(key + ':w')) {
                     seenReport.add(key + ':w');
-                    console.log(`   ⚠️  ${app} បន្ទាត់ ${line} — ${h.label}: សរសេរ \`${w.what}\` រួចអាន \`${e.what}\` ក្នុង ${site} ➜ បង្ខំ layout ក្នុងផ្លូវក្តៅ`);
+                    console.log(`   ⚠️  ${at('app.js', line, app)} — ${h.label}: សរសេរ \`${w.what}\` រួចអាន \`${e.what}\` ក្នុង ${site} ➜ បង្ខំ layout ក្នុងផ្លូវក្តៅ`);
                     problems++;
                 }
                 writes.length = 0;
             } else if (h.event === 'touchmove' && h.nonPassive && e.what === 'getComputedStyle()') {
                 if (!ACCEPTED[key] && !seenReport.has(key + ':g')) {
                     seenReport.add(key + ':g');
-                    console.log(`   ⚠️  ${app} បន្ទាត់ ${line} — ${h.label} (non-passive): \`getComputedStyle()\` ក្នុង ${site} ➜ style recalc រាល់ចលនាម្រាមដៃ`);
+                    console.log(`   ⚠️  ${at('app.js', line, app)} — ${h.label} (non-passive): \`getComputedStyle()\` ក្នុង ${site} ➜ style recalc រាល់ចលនាម្រាមដៃ`);
                     problems++;
                 }
             }

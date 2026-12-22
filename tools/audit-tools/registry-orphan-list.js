@@ -67,7 +67,7 @@ if (!file) {
     console.log('  Writes {"KEY": null, ...} for orphaned registry keys. It never deletes anything.');
     process.exit(2);
 }
-if (!fs.existsSync(APP_JS)) die('ZoeW/app.js not found at ' + APP_JS);
+if (!fs.existsSync(APP_JS)) die('ZoeW audit build (dist-audit/ZoeW/app.js) not found at ' + APP_JS);
 if (!fs.existsSync(file)) die('dump file not found: ' + file);
 
 let db, raw;
@@ -78,7 +78,7 @@ try {
 } catch (e) { die('cannot read the input as JSON'); }
 if (!db || typeof db !== 'object') die('dump is not a JSON object');
 
-// ⛔ ស្រង់ **កូដពិត** ចេញពី app.js — កុំសរសេររូបមន្តកូនសោឡើងវិញក្នុងឧបករណ៍នេះ
+// ⛔ ស្រង់ **កូដពិត** ចេញពី ZoeW/src/** — កុំសរសេររូបមន្តកូនសោឡើងវិញក្នុងឧបករណ៍នេះ
 // (កូនសោ ២ រូបមន្ត = ការរាប់ស្ទួន · មេរៀនពិតពី `redact-dump.js`)
 const SRC = fs.readFileSync(APP_JS, 'utf8');
 function sliceFn(name) {

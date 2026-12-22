@@ -31,7 +31,7 @@
 //
 // ⚠️ ឯកសារនេះរត់ **កូដពិត** ៖ `attachInfoListeners()` · `getServerNow()` ·
 // `serverClockOffsetIsFromServer()` · `runAutomaticCleanupRules()` និង
-// `runAutomaticDeletedCleanup()` ដកចេញពី `app.js` ពិត។ helper ដែល **បំផ្លាញ**
+// `runAutomaticDeletedCleanup()` ដកចេញពី `ZoeW/src/**` ពិត។ helper ដែល **បំផ្លាញ**
 // (`claimAndCleanupItem` · `purgeTrashWithRegistry`) ត្រូវជា **អ្នកកត់ត្រា**
 // ដើម្បីវាស់ថា *តើការសម្រេចបំផ្លាញត្រូវបានធ្វើឬអត់* — មិនមែនដើម្បីធ្វើវាទេ។
 // ខ្លឹមសារខាងក្នុងនៃការសម្អាតត្រូវបានចាក់សោរួចដោយ

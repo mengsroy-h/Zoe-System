@@ -39,7 +39,7 @@ function srcNum(name) {
     const m = new RegExp('const ' + name + ' = ([0-9 *+]+);').exec(SRC);
     return m ? Function('"use strict"; return (' + m[1] + ');')() : NaN;
 }
-ok('អាន ZoeW/app.js បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
+ok('អាន ZoeW/src/** បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
 
 function sliceFn(name) {
     let start = SRC.indexOf('function ' + name + '(');
@@ -210,7 +210,7 @@ function buildRuntime(over) {
         decryptLookupSecret: () => Promise.resolve(o.secretPlain === undefined ? SECRET : o.secretPlain),
         withTimeout: (p) => p,
         AbortController: typeof AbortController === 'function' ? AbortController : undefined,
-        // ⛔ `fetchWithTimeout` ត្រូវជា **កូដពិត** ដែលស្រង់ចេញពី app.js ៖ វាដោះ
+        // ⛔ `fetchWithTimeout` ត្រូវជា **កូដពិត** ដែលស្រង់ចេញពី ZoeW/src/** ៖ វាដោះ
         //    ជា `{ res, body }` មិនមែន `Response` ទេ។ ជំនាន់មុននៃឯកសារនេះ
         //    **stub វា** ➜ ការហៅដែលអានវាជា `Response` (`res.ok` = undefined)
         //    ឆ្លងកាត់ការវាស់ ➜ ផលិតកម្មរាយ «HTTP undefined» ជា ❌ លើ Cookie

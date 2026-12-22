@@ -15,6 +15,7 @@ const CHROME = process.env.LAYOUT_CHROME || '/opt/pw-browsers/chromium-1194/chro
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { at } = require('./source-locator.js');
 if (!fs.existsSync(CHROME)) { console.log('SKIP — រកមិនឃើញ Chromium'); process.exit(0); }
 
 const ROOT = process.env.FLUIDTYPE_APP_DIR || path.join(__dirname, '../..');
@@ -100,10 +101,10 @@ function staticScan(app) {
         if (!fs.existsSync(f2)) continue;
         fs.readFileSync(f2, 'utf8').split('\n').forEach((line, i) => {
             if (PRINT_ONLY.test(line)) return;
-            if (/font-size:\s*[0-9.]+px/.test(line)) strays.push(rel + ':' + (i + 1) + ': ' + line.trim().slice(0, 62));
+            if (/font-size:\s*[0-9.]+px/.test(line)) strays.push(at(rel, i + 1, app.name) + ': ' + line.trim().slice(0, 62));
         });
     }
-    check(strays.length === 0, app.name + '៖ គ្មាន `font-size` ថេរជា px ក្នុង style.css · index.html · app.js', strays.slice(0, 6).join('\n        '));
+    check(strays.length === 0, app.name + '៖ គ្មាន `font-size` ថេរជា px ក្នុង CSS · markup · កូដ App', strays.slice(0, 6).join('\n        '));
     const sizes = new Set();
     const re = /font-size:\s*calc\(([0-9.]+) \* var\(--fs-unit\)\)/g;
     let m;

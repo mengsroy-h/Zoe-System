@@ -13,7 +13,7 @@
 // ៣. **រូបរាងឆៅ** — RTDB អាចផ្ញើ `null` · ខ្សែអក្សរ · object · លេខអវិជ្ជមាន
 //    ➜ ការបូកត្រូវមិនបោះ និងមិនបញ្ចេញ `NaN` ចូលរបាយការណ៍លុយ។
 //
-// ⛔ តេស្តនេះស្រង់ function **ពិត** ចេញពី `app.js` មករត់ក្នុង `vm` —
+// ⛔ តេស្តនេះស្រង់ function **ពិត** ចេញពី `ZoeW/src/**` មករត់ក្នុង `vm` —
 // មិនសរសេរតក្កវិជ្ជាចម្លងទេ។
 const fs = require('fs');
 const path = require('path');
@@ -125,7 +125,7 @@ const CONSTS = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'PICKUP_DATE_KE
     'DB_LISTENER_KEY_MONTHLY_REVENUE', 'DB_LISTENER_KEY_DAILY_PICKUP', 'VIEW_NOT_MEASURABLE_TEXT'];
 CONSTS.forEach((name) => {
     const line = sliceConst(src, name);
-    ok('រកឃើញ ' + name + ' ក្នុង app.js', !!line);
+    ok('រកឃើញ ' + name + ' ក្នុង ZoeW/src/**', !!line);
     if (line) vm.runInContext(line, sandbox);
 });
 vm.runInContext('let monthlyReportMonth = "";', sandbox);
@@ -139,9 +139,9 @@ const FNS = ['appZoneParts', 'getZoneDateKey', 'ledgerNumber', 'countPickedUpCus
     'collectedValueIsMeasurable', 'pickupStatsAreMeasurable', 'collectedMoneyText', 'collectedRielText', 'barcodeRegistryKey'];
 FNS.forEach((name) => {
     const fn = sliceFn(src, name);
-    ok('រកឃើញ ' + name + '() ក្នុង app.js', !!fn);
+    ok('រកឃើញ ' + name + '() ក្នុង ZoeW/src/**', !!fn);
     if (fn) vm.runInContext(fn, sandbox);
-    else vm.runInContext('function ' + name + '() { throw new Error("' + name + ' បាត់ពី app.js"); }', sandbox);
+    else vm.runInContext('function ' + name + '() { throw new Error("' + name + ' បាត់ពី ZoeW/src/**"); }', sandbox);
 });
 // ⛔ helper ដែល `uncollectedValueByDate()` ហៅ (receipt ដកលុយដែលចុះរួច) ៖ ស្រង់កូដពិតពេលមាន · tree ចាស់គ្មានវា ➜ stub អព្យាក្រឹត
 ['ledgerDedOf', 'trashDeductionLanded'].forEach((name) => {
@@ -721,7 +721,7 @@ scenario('CSP ៖ ប៊ូតុងទាំងអស់ឆ្លងកាត�
     ['renderMonthlyReport', 'exportMonthlyReportAsExcel', 'exportMonthlyReportAsPDF', 'moreMenuMonthlyReport'].forEach((name) => {
         ok('ACTION_ALLOWLIST មាន ' + name, allow.indexOf('"' + name + '"') !== -1);
     });
-    ok('ប្រអប់ monthlyReportModal មានក្នុង index.html', html.indexOf('id="monthlyReportModal"') !== -1);
+    ok('ប្រអប់ monthlyReportModal មានក្នុង JSX (ZoeW/src/app)', html.indexOf('id="monthlyReportModal"') !== -1);
     ok('ប្រអប់មានកន្លែងបង្ហាញ monthlyReportBody', html.indexOf('id="monthlyReportBody"') !== -1);
     // ⛔ ZoeW ជា React ៖ `onChange` ក្នុង JSX (React ចង listener — គ្មាន attribute `onchange=` ដែល CSP បដិសេធ) ➜
     //    ដេរីវេ handler ពិតពី `react-render.cjs` ហើយវាស់ថាវាសរសេរខែដែលជ្រើស រួចគូររបាយការណ៍ឡើងវិញ
@@ -736,7 +736,7 @@ scenario('CSP ៖ ប៊ូតុងទាំងអស់ឆ្លងកាត�
 });
 
 scenario('⛔ ជាន់អប្បបរមា ៖ ការវាស់មិនត្រូវទទេ', () => {
-    ok('ស្រង់ function យ៉ាងតិច ២៣ ចេញពី app.js ពិត', FNS.every((n) => !!sliceFn(src, n)),
+    ok('ស្រង់ function យ៉ាងតិច ២៣ ចេញពី ZoeW/src/** ពិត', FNS.every((n) => !!sliceFn(src, n)),
         FNS.filter((n) => !sliceFn(src, n)).join(', '));
     ok('ការវាស់លើសពី ១០០ assertion', pass + fail >= 100, pass + fail);
 });

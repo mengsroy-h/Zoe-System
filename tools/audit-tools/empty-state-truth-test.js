@@ -103,7 +103,7 @@ const bodies = WANT.map((n) => {
 
 const NOT_MEASURABLE = readConst('VIEW_NOT_MEASURABLE_TEXT', '\u0001NO-SUCH-CONST\u0001');
 
-// ⛔ ថេរដែលអេក្រង់អាន ត្រូវយកចេញពី app.js ពិត — កុំចាក់ literal ក្នុង checker
+// ⛔ ថេរដែលអេក្រង់អាន ត្រូវយកចេញពី ZoeW/src/** ពិត — កុំចាក់ literal ក្នុង checker
 function sliceConstObject(name) {
     const at = SRC.indexOf('const ' + name + ' = {');
     if (at === -1) return 'const ' + name + ' = {};';
@@ -148,7 +148,7 @@ function buildSandbox(state) {
         monthlyRevenueData: state.monthlyRevenueData || {},
         exchangeRateRiel: 4100,
         renderZtoSyncViews() {}, scheduleZtoStatusSweep() {},
-        // ⛔ ម៉ូឌុល ZTO ៖ តម្លៃត្រូវអានចេញពី app.js ពិត — កុំចាក់ literal
+        // ⛔ ម៉ូឌុល ZTO ៖ តម្លៃត្រូវអានចេញពី ZoeW/src/** ពិត — កុំចាក់ literal
         RegExp: RegExp,
         ztoPickupStatus: new Map(state.verdicts || []),
         ztoStatusLoaded: true,
@@ -169,7 +169,7 @@ function buildSandbox(state) {
         MONTHLY_REPORT_UNKNOWN: '—',
         MONTHLY_REPORT_MONEY_TOLERANCE: 0.005,
         MONTHLY_REPORT_HEADERS: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'],
-        // ⛔ កូនសោ និងអត្ថបទត្រូវអានចេញពី app.js ពិត — កុំចាក់ literal
+        // ⛔ កូនសោ និងអត្ថបទត្រូវអានចេញពី ZoeW/src/** ពិត — កុំចាក់ literal
         DB_LISTENER_KEY_HISTORY: readConst('DB_LISTENER_KEY_HISTORY', 'history'),
         DB_LISTENER_KEY_DELETED: readConst('DB_LISTENER_KEY_DELETED', 'deleted'),
         DB_LISTENER_KEY_DAILY_REVENUE: readConst('DB_LISTENER_KEY_DAILY_REVENUE', 'dailyRevenue'),
@@ -257,12 +257,12 @@ function screenText(screen, state) {
 scenario('លក្ខខណ្ឌចាំបាច់៖ កូដពិតត្រូវរកឃើញ (បើ stub ➜ ការវាស់ខាងក្រោមទទេ)', () => {
     ok('⛔ ជាន់អប្បបរមា៖ រក function ពិតបានយ៉ាងតិច 40',
         WANT.length - missing.length >= 40, 'បាត់៖ ' + missing.join(', '));
-    ok('អេក្រង់ទាំងអស់ និងច្រកទ្វារមានក្នុង app.js ពិត',
+    ok('អេក្រង់ទាំងអស់ និងច្រកទ្វារមានក្នុង ZoeW/src/** ពិត',
         ['openDailyStatsModal', 'openCollectedStatsModal', 'renderMonthlyReport',
             'buildMonthlyReportView', 'renderRecentlyDeleted', 'renderHistory', 'dbListenerViewIsStale',
             'renderZtoSyncModalList', 'renderZtoSyncBanner']
             .every((n) => missing.indexOf(n) === -1), 'បាត់៖ ' + missing.join(', '));
-    ok('⛔ អត្ថបទ «វាស់មិនបាន» ត្រូវអានចេញពីថេរក្នុង app.js ពិត',
+    ok('⛔ អត្ថបទ «វាស់មិនបាន» ត្រូវអានចេញពីថេរក្នុង ZoeW/src/** ពិត',
         NOT_MEASURABLE.length >= 8 && SRC.indexOf(NOT_MEASURABLE) !== -1, NOT_MEASURABLE);
 });
 
@@ -439,7 +439,7 @@ scenario('⛔ cache ៖ ទិដ្ឋភាពដែលក្លាយជា�
 // ⛔ ច្រកទ្វារត្រូវ **ដេរីវេ** ពីបញ្ជីកូនសោតែមួយ មិនមែនចាក់ literal ២ ខាង
 scenario('⛔ ច្រកទ្វារ ZTO ត្រូវគ្របប្រភពទាំង ២ របស់រូបមន្ត', () => {
     const keys = /const\s+ZTO_SYNC_VIEW_KEYS\s*=\s*\[([^\]]*)\]/.exec(SRC);
-    ok('⛔ `ZTO_SYNC_VIEW_KEYS` មានក្នុង app.js ពិត', !!keys, keys && keys[1]);
+    ok('⛔ `ZTO_SYNC_VIEW_KEYS` មានក្នុង ZoeW/src/** ពិត', !!keys, keys && keys[1]);
     if (keys) {
         ok('⛔ វាគ្រប DB_LISTENER_KEY_HISTORY និង DB_LISTENER_KEY_DELETED',
             keys[1].indexOf('DB_LISTENER_KEY_HISTORY') !== -1

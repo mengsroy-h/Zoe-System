@@ -99,7 +99,7 @@ function extractConst(name) {
 }
 
 console.log('\n=== ០. ជាន់អប្បបរមា ===');
-check(src.split('\n').length >= 4000, 'ZoeW/app.js មិនទទេ (>= 4000 បន្ទាត់)', src.split('\n').length);
+check(src.split('\n').length >= 4000, 'ZoeW/src/** មិនទទេ (>= 4000 បន្ទាត់)', src.split('\n').length);
 // Count the same awaited dbOp contract through actual immutable SDK aliases.
 const { auditModuleSources, wrappedTransactionCallSites } = require('./react-view');
 function awaitedDbOpTransactionCount(sources) {

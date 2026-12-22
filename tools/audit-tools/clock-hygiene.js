@@ -413,7 +413,7 @@ for (const rel of FILES) {
 
     // ២ ខាង៖ ធាតុ allowlist ដែលលែងប្រើ ត្រូវដកចេញ បើមិនដូច្នេះវាលាក់កំហុសបន្ទាប់
     if (rel === 'ZoeW/app.js') check(LOCAL_CLOCK_SITES.every((site) => site.reason && seenSites.has(site)),
-        'ZoeW/app.js: local scheduling sites មានហេតុផល និងមិនមានធាតុងាប់', LOCAL_CLOCK_SITES.filter((site) => !seenSites.has(site)).map((site) => site.fn + ': ' + site.expression));
+        'ZoeW/src/**: local scheduling sites មានហេតុផល និងមិនមានធាតុងាប់', LOCAL_CLOCK_SITES.filter((site) => !seenSites.has(site)).map((site) => site.fn + ': ' + site.expression));
 
     if (rel === 'ZoeW/app.js' || rel === 'ZoeKeyGen/app.js') check(seenLogoutNonce === 1,
         rel + ': nonce fallback មានហេតុផល និងមានតែកន្លែងចាត់តាំង token ត្រឹមត្រូវក្នុង catch នៃ note()', seenLogoutNonce);
@@ -434,7 +434,7 @@ const zoew = fs.existsSync(path.join(ROOT, 'ZoeW/app.js')) ? fs.readFileSync(pat
 if (zoew) {
     for (const fn of ['runAutomaticCleanupRules', 'claimAndCleanupItem', 'barcodeCloseIsRipe']) {
         const m = new RegExp('function ' + fn + '\\s*\\([^)]*\\)\\s*\\{').exec(zoew);
-        if (!m) { bad('ZoeW/app.js: រក `' + fn + '()` មិនឃើញ'); continue; }
+        if (!m) { bad('ZoeW/src/**: រក `' + fn + '()` មិនឃើញ'); continue; }
         let i = zoew.indexOf('{', m.index), depth = 0, end = i;
         for (; end < zoew.length; end++) {
             if (zoew[end] === '{') depth++;
@@ -442,7 +442,7 @@ if (zoew) {
         }
         const body = zoew.slice(i, end + 1);
         check(!/\bDate\.now\(\)/.test(body) && !/new Date\(\s*\)/.test(body),
-            'ZoeW/app.js: `' + fn + '()` មិនប៉ះនាឡិកាឧបករណ៍សោះ');
+            'ZoeW/src/**: `' + fn + '()` មិនប៉ះនាឡិកាឧបករណ៍សោះ');
     }
 }
 

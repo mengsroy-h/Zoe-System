@@ -58,7 +58,7 @@ const keygenCode = keygenSrc && (keygenSrc.match(APP_CODE_RE) || [])[1];
 const zoewCode = zoewSrc && (zoewSrc.match(APP_CODE_RE) || [])[1];
 
 ok('រកឃើញ `LICENSE_APP_CODE` ក្នុង ZoeKeyGen/app.js', !!keygenCode, keygenCode);
-ok('រកឃើញ `LICENSE_APP_CODE` ក្នុង ZoeW/app.js', !!zoewCode, zoewCode);
+ok('រកឃើញ `LICENSE_APP_CODE` ក្នុង ZoeW/src/**', !!zoewCode, zoewCode);
 // ⛔ ស្នាមភ្ជាប់ស្នូល ៖ អ្នកចុះហត្ថលេខា និងអ្នកផ្ទៀងផ្ទាត់ ត្រូវនិយាយកូដដដែល។
 ok('⛔ ZoeKeyGen និង ZoeW ប្រើកូដតែមួយ (ការឃ្លាត = Key ចេញរួចទាំងអស់ធ្លាក់ `app-mismatch`)',
     !!keygenCode && keygenCode === zoewCode, { keygen: keygenCode, zoew: zoewCode });

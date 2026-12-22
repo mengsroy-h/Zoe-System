@@ -392,7 +392,8 @@ async function shopDayGuards() {
         if (hostZone === undefined) delete process.env.TZ; else process.env.TZ = hostZone;
     }
 
-    const fuzz = read('revenue-fuzz-test.js');
+    let fuzz = '';
+    try { fuzz = read('revenue-fuzz-test.js'); } catch (e) { check('revenue-fuzz-test.js អានបាន', false, e.message); return; }
     const fuzzNodes = nodes(fuzz);
     scenario('revenue-fuzz អថេរលុយគ្រប់ថ្ងៃ', () => {
         const measure = (store, call) => {

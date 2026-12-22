@@ -34,7 +34,9 @@ it.each(['applied','lost'])('real coordinator atomic packet %s: truthful receipt
  const inv=f.__invariant('2026-10-30');
  expect(inv.unmeasurable).toEqual([]);expect(inv.pendingHolds).toHaveLength(mode==='lost'?1:0);
  expect(inv.expectCod).toBe(inv.gotCod);expect(inv.expectDod).toBe(inv.gotDod);expect(inv.expectCount).toBe(inv.gotCount);
- expect(Object.values<any>(f.__fakeStore[M])[0]).toMatchObject({codDollar:mode==='applied'?5:0,dodDollar:mode==='applied'?2:0,totalCount:mode==='applied'?1:0});
+ const foreign:any=Object.values<any>(f.__fakeStore[H]).find((row:any)=>row.id.startsWith('fx_'));expect(foreign.cod).toBeGreaterThan(0);
+ expect(Object.values<any>(f.__fakeStore[M])[0]).toMatchObject({codDollar:foreign.cod+(mode==='applied'?5:0),dodDollar:mode==='applied'?2:0,totalCount:mode==='applied'?2:1});
+ const everyDay=f.__invariantEveryDay('2026-10-30');expect(everyDay.strayDays).toEqual([]);expect(everyDay.strayMonths).toEqual([]);
  if(mode==='lost') {
   const original=JSON.stringify(f.__fakeStore);
   for(const mutate of [

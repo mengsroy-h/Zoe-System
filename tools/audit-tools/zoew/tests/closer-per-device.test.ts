@@ -363,6 +363,32 @@ describe('Sign ពីទូរស័ព្ទពីរ ៖ ទូរស័ព្
         expect(dataState.scanHistory[0].barcodes[0].closedBy).toBe(OTHER);
     });
 
+    it('17. ផ្លូវ transaction ផ្ទាល់ (គ្មានផែនការ journal) ៖ B បិទមុន រួច A ដែល Sign ពិតបិទក្រោយ ➜ closedBy = A', async () => {
+        const code = 'ZCL0000017';
+        seed([code], []);
+        const identity = identityOf(code);
+        device.key = OTHER;
+        await recordSigned('it1', code, () => true, identity);
+        await sleep(100);
+        expect(barcodeOf(code).closedBy).toBeUndefined();
+        const closedAt = barcodeOf(code).closedAt;
+        const view = JSON.parse(JSON.stringify(server()));
+        dataState.scanHistory = [view];
+        const journal = await import('../../../../ZoeW/src/domain/pickup');
+        const plain = journal.pickupIntentTracker;
+        const spy = vi.spyOn(journal, 'pickupIntentTracker').mockImplementation((...args: any[]) => {
+            const tracker: any = (plain as any)(...args);
+            return { ...tracker, applyClose: () => null, startClose: (item: any, desired: boolean, whole?: boolean, at?: number) => tracker.startClose(item, desired, whole, at) };
+        });
+        device.key = 'a1b2c3d4';
+        const ok = await recordSigned('it1', code, () => true, identity, undefined, true);
+        spy.mockRestore();
+        await sleep(100);
+        expect(ok).toBe(true);
+        expect(barcodeOf(code).closedBy).toBe('a1b2c3d4');
+        expect(barcodeOf(code).closedAt).toBe(closedAt);
+    });
+
     it('15. claimBarcodeCloser ៖ តែ Barcode បិទ និងគ្មានអ្នកបិទត្រឹមត្រូវ', () => {
         const open: any = { code: 'X', isClosed: false };
         claimBarcodeCloser(open, 'a1b2c3d4');

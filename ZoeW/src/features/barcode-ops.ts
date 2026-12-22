@@ -484,7 +484,6 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
             applyBarcodeCloseState(freshB, desiredClosed, pickupJournal.closeTime());
             stampBarcodeCloser(freshB, localWasClosed, opts.closedBy);
         }
-        if (opts.claimCloser === true) claimBarcodeCloser(freshB, opts.closedBy);
         const allClosedLocal = freshItem.barcodes.every(b => b.isClosed);
         freshItem.isClosed = allClosedLocal;
         if (!allClosedLocal) delete freshItem.closedAt;

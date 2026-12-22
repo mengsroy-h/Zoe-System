@@ -113,6 +113,23 @@ it('role របស់ App អានឬសរសេរ private.zoe_rule_nodes ម
     expect((await c.query("select stamp from private.zoe_rule_nodes where root='zoew_settings'")).rows[0].stamp).not.toBe('old');
 });
 
+it('ការសរសេរពីរព្រមគ្នាពេល cache ទទេ ➜ អ្នកក្រោយមិនរង់ចាំ transaction អ្នកមុន ហើយ rules ត្រឹមត្រូវដដែល', async () => {
+    const [first, second] = await Promise.all([0, 1].map(() => PG.connect('postgres', db)));
+    const live = (compileRules(RULES) as any).c.zoew_settings;
+    try {
+        await c.query('delete from private.zoe_rule_nodes');
+        await second.query("set lock_timeout = '1500ms'");
+        await first.query('begin');
+        expect((await first.query("select private.zoe_rule_node_v1('zoew_settings') n")).rows[0].n).toEqual(live);
+        expect((await second.query("select private.zoe_rule_node_v1('zoew_settings') n")).rows[0].n).toEqual(live);
+        expect((await write(second, rate(4004))).error).toBeUndefined();
+        await first.query('rollback');
+        expect((await c.query("select count(*)::int n from private.zoe_rule_nodes")).rows[0].n, 'អ្នកក្រោយមិនទុក node ពេលអ្នកមុនកាន់សោ').toBe(0);
+        expect((await write(second, rate(4005))).error).toBeUndefined();
+        expect((await c.query("select count(*)::int n from private.zoe_rule_nodes where root in ('', 'zoew_settings')")).rows[0].n).toBe(2);
+    } finally { await first.end(); await second.end(); }
+});
+
 it('connection ត្រជាក់ ៖ ការសរសេរតូចមិនផ្ទុក rules ទាំងមូល ➜ បណ្តុំដែលអាន តិចជាងទំហំ rules ច្រើន ហើយ zoe_rules() មិនត្រូវហៅ', async () => {
     const admin = await PG.connect('supabase_admin', db);
     try {

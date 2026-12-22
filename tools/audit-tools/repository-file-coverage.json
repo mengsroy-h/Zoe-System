@@ -6254,6 +6254,9 @@
     "tools/audit-tools/zoew/tests/supabase-rpc-callers.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-batch-reply.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-rule-nodes.pg.test.ts": {
       "policy": "zoew-self-verification"
     },

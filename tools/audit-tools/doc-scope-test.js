@@ -1454,7 +1454,7 @@ function emuRunnerTargets(runAll) {
 
     const allVersions = versionHeads(hist).concat(versionHeads(histArchive));
     const allIds = findingIds(hist).concat(findingIds(histArchive));
-    check(versionHeads(hist).length >= 50 && allVersions.length >= 150 && dupsOf(allVersions).length === 0,
+    check(versionHeads(hist).length >= 10 && allVersions.length >= 400 && dupsOf(allVersions).length === 0,
         '⛔ ប្រវត្តិ ៖ ក្បាលកំណែ `### [X.Y.Z]` មួយក្នុងមួយកំណែ ក្នុង HISTORY.md + HISTORY-ARCHIVE.md (កុំសរសេរកំណែដដែល ២ ដង)',
         'ស្ទួន ៖ ' + dupsOf(allVersions).join(' · ') + ' · សរុប ' + allVersions.length);
     check(allIds.length >= 100 && dupsOf(allIds).length === 0,

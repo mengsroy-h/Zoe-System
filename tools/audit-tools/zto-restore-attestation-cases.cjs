@@ -1,9 +1,11 @@
 'use strict';
 
+const { shopDayKey } = require('./browser-clock-fixture.cjs');
+
 // Legacy client packets are deliberately complete: rejecting an unrelated malformed
 // record is not evidence that a database requires trusted upstream attestation.
 function legacyRestoreVector(mode, id, actorUid, now = Date.now()) {
-    const day = new Date(now).toISOString().slice(0, 10);
+    const day = shopDayKey(now);
     const source = { id, phone: '012000000', createdAt: now - 10000, deletedAt: now - 1000,
         scanDate: day, cod: 7, dod: 2, price: 9, count: 1, isClosed: false,
         trashReason: 'remove', trashMode: mode, isFromDeletion: false,

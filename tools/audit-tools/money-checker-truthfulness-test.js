@@ -308,7 +308,53 @@ for (const file of [path.join('emu', 'money-multidevice-emu-test.js'), 'supabase
 async function shopDayGuards() {
     const TOOLS = path.join(ROOT, 'tools/audit-tools');
     const read = (rel) => fs.readFileSync(path.join(TOOLS, rel), 'utf8');
-    const HOST_DAY = /\.getFullYear\(\)\s*\+\s*'-'\s*\+|new Date\(\)\.toISOString\(\)\.(?:slice|substring)\(0,\s*10\)/;
+    // ថ្ងៃខ្មែរ = ពេល + 7 ម៉ោង មុនកាត់ជាថ្ងៃ (ឬ `timeZone` ជាក់លាក់)។ អ្វីផ្សេងពីនេះ = ប្រតិទិនម៉ាស៊ីន ឬ UTC។
+    const SHIFTED = /\b7\s*\*\s*(?:3600000|3600e3|H\b|HOUR\b|60\s*\*\s*60\s*\*\s*1000)|Date\.(?:UTC|parse)\(|^\s*['"]/;
+    const closes = (text, from, step) => {
+        const [open, shut] = step > 0 ? '()' : ')(';
+        for (let i = from, depth = 0; i >= 0 && i < text.length; i += step) {
+            if (text[i] === open) depth++;
+            else if (text[i] === shut && --depth === 0) return i;
+        }
+        return -1;
+    };
+    const hostDayUses = (source) => {
+        const text = source.split('\n').map((line) => (/^\s*(?:\/\/|\*|\/\*)/.test(line) ? '' : line)).join('\n');
+        const found = [];
+        const note = (at) => found.push(text.slice(0, at).split('\n').length);
+        for (const m of text.matchAll(/\.get(?:FullYear|Month|Date|Day)\(\)/g)) note(m.index);
+        for (const m of text.matchAll(/\.toISOString\(\)(?:\.replace\([^()]*\))?\s*\.(?:(?:slice|substring|substr)\(0,\s*(?:7|10)\)|split\(['"]T['"]\)\[0\])/g)) {
+            const before = text.slice(0, m.index);
+            let made = null;
+            if (before.endsWith(')')) {
+                const open = closes(before, before.length - 1, -1);
+                if (/new Date$/.test(before.slice(0, open))) made = before.slice(open + 1, -1);
+            } else {
+                const name = (/([A-Za-z_$][\w$]*)$/.exec(before) || [])[1];
+                const set = name ? before.lastIndexOf(name + ' = new Date(') : -1;
+                if (set !== -1) { const open = set + name.length + 11; made = text.slice(open + 1, closes(text, open, 1)); }
+            }
+            if (made === null || !SHIFTED.test(made)) note(m.index);
+        }
+        for (const m of text.matchAll(/new Intl\.DateTimeFormat\(|\.toLocale(?:Date)?String\((?=\s*['"](?:en-CA|fr-CA|sv))/g)) {
+            const open = m.index + m[0].length - 1;
+            if (!/\btimeZone\b/.test(text.slice(open, closes(text, open, 1)))) note(m.index);
+        }
+        return found;
+    };
+    // `§` ត្រូវដកចេញមុនវាស់ ៖ ឯកសារនេះខ្លួនឯងក៏ត្រូវបានស្កេនដែរ
+    const spell = (list) => list.map((code) => code.replace(/§/g, ''));
+    const HOST_SPELLINGS = spell(["d.§getFullYear() + '-' + m", '`${d.§getFullYear()}-${m}`', "[y, d.§getMonth() + 1, d.§getDate()].join('-')",
+        'new Date().§toISOString().slice(0, 10)', 'new Date(Date.now()).§toISOString().slice(0, 10)', 'new Date(now - 5 * DAY).§toISOString().substring(0, 10)',
+        "new Date().§toISOString().split('T')[0]", 'new Date().§toISOString().substr(0, 10)', 'new Date().§toISOString().slice(0, 7)',
+        'const t = new Date(now); const k = t.§toISOString().slice(0, 10)', "new Date().§toLocaleDateString('en-CA')", "new Intl.§DateTimeFormat('en-CA').format(now)"]);
+    const SHOP_SPELLINGS = spell(['new Date(Date.now() + 7 * 3600000 - back * DAY).§toISOString().slice(0, 10)', 'new Date(at + 7*60*60*1000).§toISOString().slice(0,10)',
+        "new Date(Date.parse(k + 'T00:00:00Z') - 86400000).§toISOString().slice(0, 10)", 'const d = new Date(Date.UTC(y, m + n, 1)); return d.§toISOString().slice(0, 7)',
+        "new Intl.§DateTimeFormat('en-CA', {\n timeZone: 'Asia/Phnom_Penh', year: 'numeric' }).format(now)", 'new Date(ms).§toISOString().slice(0, 19)', "// d.§getFullYear() + '-'"]);
+    check('⛔ អ្នកយាមស្គាល់គ្រប់ទម្រង់នៃប្រតិទិនម៉ាស៊ីន/UTC (' + HOST_SPELLINGS.length + ')', HOST_SPELLINGS.every((code) => hostDayUses(code).length),
+        HOST_SPELLINGS.filter((code) => !hostDayUses(code).length).join(' ┃ '));
+    check('អ្នកយាមមិនចោទថ្ងៃខ្មែរត្រឹមត្រូវ (' + SHOP_SPELLINGS.length + ')', !SHOP_SPELLINGS.some((code) => hostDayUses(code).length),
+        SHOP_SPELLINGS.filter((code) => hostDayUses(code).length).join(' ┃ '));
     const files = [];
     (function walk(dir, rel) {
         fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
@@ -318,7 +364,7 @@ async function shopDayGuards() {
             else if (/\.(?:js|cjs|mjs|ts|tsx)$/.test(entry.name)) files.push(next);
         });
     })(TOOLS, '');
-    const hostDay = files.filter((rel) => HOST_DAY.test(read(rel)));
+    const hostDay = files.flatMap((rel) => hostDayUses(read(rel)).map((line) => rel + ':' + line));
     check('⛔ គ្មាន checker ណាគណនា «ថ្ងៃនេះ» តាមប្រតិទិនរបស់ម៉ាស៊ីន (' + files.length + ' ឯកសារ)', files.length >= 150 && !hostDay.length,
         hostDay.map((rel) => 'tools/audit-tools/' + rel).join(' · '));
 
@@ -359,16 +405,23 @@ async function shopDayGuards() {
         };
         const row = (id, day, cod) => ({ id, phone: '0960000421', scanDate: day, cod, dod: 0, count: 1, barcode: id, isClosed: false,
             barcodes: [{ code: id, cod, dod: 0, isClosed: false }] });
-        const store = (nextDayCod) => ({ zoew_scan_history_cod_dod: { a: row('a', '2026-12-22', 4), b: row('b', '2026-12-23', 5) },
-            zoew_daily_revenue_cod_dod: { '2026-12-22': { codDollar: 4, dodDollar: 0, totalCount: 1 }, '2026-12-23': { codDollar: nextDayCod, dodDollar: 0, totalCount: 1 } } });
+        const store = (nextDayCod, monthCod) => ({ zoew_scan_history_cod_dod: { a: row('a', '2026-12-22', 4), b: row('b', '2026-12-23', 5) },
+            zoew_daily_revenue_cod_dod: { '2026-12-22': { codDollar: 4, dodDollar: 0, totalCount: 1 }, '2026-12-23': { codDollar: nextDayCod, dodDollar: 0, totalCount: 1 } },
+            zoew_monthly_revenue_cod_dod: { '2026-12': { codDollar: monthCod === undefined ? 4 + nextDayCod : monthCod, dodDollar: 0, totalCount: 2 } } });
         check('⛔ revenue-fuzz ៖ ledger ខុសនៅថ្ងៃផ្សេងពីថ្ងៃ seed ➜ អថេរឃើញ', measure(store(9), '__invariantEveryDay').strayDays.length === 1);
         check('revenue-fuzz ៖ ledger ត្រូវគ្រប់ថ្ងៃ ➜ គ្មានការចោទ', measure(store(5), '__invariantEveryDay').strayDays.length === 0);
+        const months = (s) => (measure(s, '__invariantEveryDay').strayMonths || [{}, {}]).length;
+        const lostMonth = store(5);
+        delete lostMonth.zoew_monthly_revenue_cod_dod;
+        check('⛔ revenue-fuzz ៖ ledger ខែខុសពីផលបូក ledger ថ្ងៃ (ខុសចំនួន · បាត់ទាំងខែ) ➜ អថេរឃើញ · ត្រូវ ➜ គ្មានការចោទ',
+            months(store(5, 8)) === 1 && months(lostMonth) === 1 && months(store(5)) === 0);
         const orphan = store(5);
         delete orphan.zoew_scan_history_cod_dod.b;
         check('⛔ revenue-fuzz ៖ ledger ថ្ងៃផ្សេងនៅមានប្រាក់ តែគ្មានកញ្ចប់ ➜ អថេរឃើញ', measure(orphan, '__invariantEveryDay').strayDays.length === 1);
     });
     check('revenue-fuzz ៖ ការពិនិត្យក្រោយ op នីមួយៗហៅអថេរគ្រប់ថ្ងៃ ហើយឈប់ពេល `strayDays` មាន',
-        /window\.__invariantEveryDay\(k\), seed\._dateKey\)/.test(fuzz) && /if \(inv\.strayDays\.length\) \{ broke = /.test(fuzz));
+        /window\.__invariantEveryDay\(k\), seed\._dateKey\)/.test(fuzz) && /if \(inv\.strayDays\.length\) \{ broke = /.test(fuzz)
+        && /if \(inv\.strayMonths\.length\) \{ broke = /.test(fuzz));
 
     // ⛔ op `ztoFinal` ដែល «ឧបករណ៍ផ្សេង» យក Barcode ទៅមុន ➜ គ្មានការសរសេរ ➜ ប្រភេទនោះមិនទាន់បានសាក ត្រូវសាកម្តងទៀត
     try {

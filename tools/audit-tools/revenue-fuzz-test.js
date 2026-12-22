@@ -76,6 +76,16 @@ const BOOT = function (seed) {
     const logWrite = (entry) => {
         try { window.__writeLog.push(JSON.parse(JSON.stringify(entry))); } catch (e) { window.__writeLog.push({ bad: String(e && e.message) }); }
     };
+    // ⛔ «ឧបករណ៍ផ្សេង» ក្លែងត្រូវកែ ledger ខែគូនឹងថ្ងៃ ដូច App ពិត ➜ បើមិនដូច្នោះ អថេរ `strayMonths` វាស់ការក្លែង មិនមែនវាស់ App
+    const bumpMonth = (day, cod, dod, count) => {
+        const bag = store.zoew_monthly_revenue_cod_dod || (store.zoew_monthly_revenue_cod_dod = {});
+        const month = String(day).slice(0, 7);
+        const rec = bag[month] || (bag[month] = { codDollar: 0, dodDollar: 0, totalCount: 0 });
+        const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+        rec.codDollar = r2((parseFloat(rec.codDollar) || 0) + cod);
+        rec.dodDollar = r2((parseFloat(rec.dodDollar) || 0) + dod);
+        rec.totalCount = (parseFloat(rec.totalCount) || 0) + count;
+    };
     function ledgerRuleViolation(p, val) {
         const parts = p.split('/').filter(Boolean);
         const root = parts[0];
@@ -204,6 +214,7 @@ const BOOT = function (seed) {
                 rev.codDollar = r2((parseFloat(rev.codDollar) || 0) - (parseFloat(gone.cod) || 0));
                 rev.dodDollar = r2((parseFloat(rev.dodDollar) || 0) - (parseFloat(gone.dod) || 0));
                 rev.totalCount = (parseFloat(rev.totalCount) || 0) - 1;
+                bumpMonth(it.scanDate, -(parseFloat(gone.cod) || 0), -(parseFloat(gone.dod) || 0), -1);
             }
             // M5 ៖ «ដក» Barcode បិទលុប key យករួចរបស់វាផង (ឧបករណ៍ផ្សេងដែលដំណើរការ App ថ្មី) ➜ ចំនួនទាំងពីរជាកញ្ចក់នៃសំណុំ
             const day = gone.isClosed ? (store.zoew_daily_pickup_cod_dod || {})[it.scanDate] : null;
@@ -249,6 +260,7 @@ const BOOT = function (seed) {
         const next = { codDollar: r2((parseFloat(base.codDollar) || 0) + cod), dodDollar: parseFloat(base.dodDollar) || 0, totalCount: (parseFloat(base.totalCount) || 0) + 1, op };
         if (typeof window.ledgerOpRing === 'function') next.ops = window.ledgerOpRing(cur, op);
         setPath(dayPath, next);
+        bumpMonth(day, cod, 0, 1);
         logWrite({ owner: true, m: 'SNAP', v: store });
     };
     // ផ្លូវ REST ដែល App អានពី server ក្លែង (ការសម្រេច `disconnect` · ការអាន server ថ្មីមុនសរសេរ)
@@ -308,6 +320,7 @@ const BOOT = function (seed) {
             const rev = store.zoew_daily_revenue_cod_dod[day] || (store.zoew_daily_revenue_cod_dod[day] = { codDollar: 0, dodDollar: 0, totalCount: 0 });
             rev.codDollar = r2((parseFloat(rev.codDollar) || 0) + sibCod);
             rev.totalCount = (parseFloat(rev.totalCount) || 0) + 1;
+            bumpMonth(day, sibCod, 0, 1);
         }
         logWrite({ owner: true, m: 'SNAP', v: store, held: { t, h } });
         fireAll();
@@ -553,6 +566,15 @@ const BOOT = function (seed) {
         days.delete(dateKey);
         main.strayDays = [...days].sort().map((day) => Object.assign({ day }, window.__invariant(day)))
             .filter((x) => x.expectCod !== x.gotCod || x.expectDod !== x.gotDod || x.expectCount !== x.gotCount || x.pkg !== x.expectPkg || x.phoneSum !== x.pkg || x.zeroRefPhones.length);
+        // ⛔ ledger ខែ = ផលបូក ledger ថ្ងៃរបស់ខែនោះ (seed ចាប់ផ្តើមស្មើគ្នា ហើយគ្រប់ការសរសេរប៉ះទាំងពីរ)
+        const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+        const amounts = (rec) => ['codDollar', 'dodDollar', 'totalCount'].map((field) => parseFloat((rec || {})[field]) || 0);
+        const daily = s.zoew_daily_revenue_cod_dod || {}, monthly = s.zoew_monthly_revenue_cod_dod || {};
+        const sums = {};
+        Object.keys(daily).forEach((day) => { const month = day.slice(0, 7); sums[month] = amounts(daily[day]).map((n, i) => n + (sums[month] || [0, 0, 0])[i]); });
+        main.strayMonths = [...new Set([...Object.keys(sums), ...Object.keys(monthly)])].sort()
+            .map((month) => ({ month, days: (sums[month] || [0, 0, 0]).map(r2), got: amounts(monthly[month]).map(r2) }))
+            .filter((x) => x.days.some((n, i) => n !== x.got[i]));
         return main;
     };
 };
@@ -581,7 +603,7 @@ function seedData() {
         zoew_scan_history_cod_dod: items,
         zoew_recently_deleted_cod_dod: {},
         zoew_daily_revenue_cod_dod: { [d]: { codDollar: Math.round(cod * 100) / 100, dodDollar: Math.round(dod * 100) / 100, totalCount: cnt } },
-        zoew_monthly_revenue_cod_dod: {},
+        zoew_monthly_revenue_cod_dod: { [d.slice(0, 7)]: { codDollar: Math.round(cod * 100) / 100, dodDollar: Math.round(dod * 100) / 100, totalCount: cnt } },
         zoew_daily_pickup_cod_dod: {},
         zoew_scanner_lookup: {},
         zoew_barcode_registry: {},
@@ -826,6 +848,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                     break;
                 }
                 if (inv.strayDays.length) { broke = '⛔ អថេរលុយ/យកកញ្ចប់ខុសនៅថ្ងៃផ្សេងពីថ្ងៃ seed ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv.strayDays.slice(0, 3)); break; }
+                if (inv.strayMonths.length) { broke = '⛔ ledger ខែមិនស្មើផលបូក ledger ថ្ងៃ ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv.strayMonths.slice(0, 3)); break; }
                 if (inv.zeroRefPhones.length) { broke = 'pickedUpPhones មាន refCount សូន្យ/អវិជ្ជមាន ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv); break; }
                 if (inv.pkg < 0) { broke = 'packagesPickedUp អវិជ្ជមាន ក្រោយ [' + trail.join(' > ') + ']'; break; }
                 if (inv.phoneSum !== inv.pkg) { broke = '⛔ អថេរ sum(pickedUpPhones) !== packagesPickedUp ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv); break; }

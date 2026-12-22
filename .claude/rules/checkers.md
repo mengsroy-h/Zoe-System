@@ -163,7 +163,7 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
 - ⛔ Ceiling assertions use the real ceiling (`cap + N`).
 - ⛔ Fuzz floors derive from `RUNS` with a reserved share per state (never a fixed number).
 - ⛔ Seeded dates come from `shopDayKey()` (`browser-clock-fixture.cjs`), never the host calendar: a UTC machine sits one shop day behind every night. Money invariants
-  cover every day that holds parcels or a ledger; a rotating fuzz state counts as visited only once its write landed ➜ `money-checker-truthfulness-test`.
+  cover every day that holds parcels or a ledger, and each month ledger equals the sum of its days (simulated devices write both); a rotating fuzz state counts as visited only once its write landed ➜ `money-checker-truthfulness-test`.
 - ⛔ Doc assertions measure facts, not wording; default numbers in docs are read from code; code-text assertions derive the
   function that provides the guarantee instead of hard-coding helper names, and still fail when nothing provides it.
 - ⛔ A sandbox constant (ceiling · timeout · view-key list · cleanup constant) is read from the shipped code, never hand-copied: a

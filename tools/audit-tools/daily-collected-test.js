@@ -36,6 +36,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { reactRuntime, renderedContainer, moduleRuntime } = require('./react-view');
+const { shopDayKey } = require('./browser-clock-fixture.cjs');
 const { localAuthRuntime } = require('./local-auth-runtime.cjs');
 const { assertBooleanGroupingEquivalent } = require('./zoew/tests/helpers/rules-boolean-grouping.cjs');
 const { localRestorePolicy } = require('./fixtures/trusted-restore-policy.cjs');
@@ -288,7 +289,7 @@ scenario('៧. ⛔ ទិដ្ឋភាពចំណូលរង់ចាំ sna
 scenario('៩. ⛔ ការសម្អាត ៧ ថ្ងៃ', () => {
     const days = {};
     for (let i = 0; i < 12; i++) {
-        const key = new Date(NOW_B - i * 86400000).toISOString().slice(0, 10);
+        const key = shopDayKey(NOW_B - i * 86400000);
         days[key] = { ['k' + i]: { c: 1, d: 0 } };
     }
     days['មិនមែនថ្ងៃ'] = { k: { c: 1, d: 0 } };
@@ -496,7 +497,7 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
     }
     Object.assign(box, {
         PICKUP_DATE_KEY_PATTERN: /^\d{4}-\d{2}-\d{2}$/, DAILY_COLLECTED_DAY_PATTERN: /^\d{4}-\d{2}-\d{2}$/,
-        getServerNow: () => now, getFormattedDate: () => new Date(now).toISOString().slice(0, 10),
+        getServerNow: () => now, getFormattedDate: () => shopDayKey(now),
         showToast: message => messages.push(message), refreshCurrentHistoryView() {}, closeModal() {},
         updateRecentPhonesList() {}, openRecentlyDeletedModal() {}, openViewListModal() {}, viewListModalShowing: () => false,
         generateUniqueId: (() => { let id = 0; return () => 'fixture_' + (++id); })(),

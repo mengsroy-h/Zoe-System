@@ -1,5 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
+import { ZTO_AUTOCLOSE_KEY } from '../../../../ZoeW/src/core/storage-keys';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { runAutomaticCollectedCleanup } from '../../../../ZoeW/src/domain/collected';
@@ -71,6 +73,31 @@ it('ការបិទ ZTO ថ្មីរង់ចាំសម័យ ប៉ុ�
     firebaseState.sessionExpiryCheck = 'live';
     expect(await autoCloseBarcodeFromZto(entry, rows)).toBe(true);
     expect(close).toHaveBeenCalledTimes(1);
+});
+
+it('កុងតាក់ «បិទតាម ZTO» បិទខណៈចម្លើយ ZTO កំពុងមក ➜ មិនបិទកញ្ចប់ · បើកវិញ ➜ បិទ', async () => {
+    const close = vi.spyOn(barcodeOps, 'applyBarcodeCloseChange').mockResolvedValue(true);
+    firebaseState.sessionExpiryCheck = 'live';
+    const entry = { itemId: 'row', code: 'ZT123456' };
+    const rows = [{ id: 'row', barcodes: [{ code: entry.code, isClosed: false }] }];
+    appLocalStore.setItem(ZTO_AUTOCLOSE_KEY, '0');
+    expect(await autoCloseBarcodeFromZto(entry, rows)).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    appLocalStore.setItem(ZTO_AUTOCLOSE_KEY, '1');
+    expect(await autoCloseBarcodeFromZto(entry, rows)).toBe(true);
+    expect(close).toHaveBeenCalledTimes(1);
+});
+
+it('ដក ខណៈ cleanup កំពុងកាន់ជួរដដែល ➜ បដិសេធមុនសួរ និងមុនសរសេរណាមួយ', async () => {
+    firebaseState.sessionExpiryCheck = 'live';
+    const ask = vi.fn(() => true); vi.stubGlobal('confirm', ask);
+    dataState.scanHistory = [{ id: 'row', phone: '012345678', barcodes: [{ code: 'ZT123456', cod: 5, dod: 0, isClosed: false }, { code: 'ZT123457', cod: 1, dod: 0, isClosed: false }] }] as any;
+    cleanupInFlight.add('row');
+    expect(await barcodeOps.removeSingleBarcode('row', 'ZT123456')).toBe('failed');
+    expect(ask).not.toHaveBeenCalled();
+    expect(firebaseState.fb!.runTransaction).not.toHaveBeenCalled();
+    expect(firebaseState.fb!.update).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
 });
 
 it('ការសម្អាតថ្មីរង់ចាំសម័យ ហើយបន្តក្រោយផ្ទៀងផ្ទាត់', async () => {

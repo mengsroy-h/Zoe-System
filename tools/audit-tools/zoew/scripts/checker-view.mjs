@@ -12,7 +12,7 @@
  *      ➜ ខុសមួយ token ➜ បោះកំហុស (មិនមែនទិដ្ឋភាពខុសដោយស្ងាត់)។
  *   ២. `import.meta.env.*` ➜ តម្លៃដែល Vite ជំនួសពេល build ផលិតកម្ម (`PROD` · `DEV` · `MODE` · `VITE_*`)។
  *   ៣. ដក comment (`app.js` ដើមគ្មាន comment — ច្បាប់ ៣) · ដក `import`/`export` (ពាក្យ `export ` តែប៉ុណ្ណោះ)។
- *   ៤. `<ឃ្លាំង>.<វាល>` ➜ `<វាល>` សម្រាប់តែ state ដើម (`src/_generated-state.json`) — ឃ្លាំងជា Proxy ដែល
+ *   ៤. `<ឃ្លាំង>.<វាល>` ➜ `<វាល>` សម្រាប់តែ state ដើម (`runtime/generated-state.json`) — ឃ្លាំងជា Proxy ដែល
  *      សរសេរ/អានវាលដដែល។
  *   ៥. indent +៤ (App ដើមជា script កម្រិតកំពូល indent ៤) — លើកលែងជួរក្នុង template literal។
  *   ៦. **ស្រទាប់ចូល DOM របស់ React ➜ សមមូលដើម** (`VIEW_OVERRIDES`) ៖ `elementOf(name)` ➜
@@ -334,7 +334,7 @@ export function refSelectorsFromJsx(refNames, tsxSources) {
 }
 
 /**
- * ⛔ `let <វាល> = <តម្លៃដំបូង>;` កម្រិតកំពូល សម្រាប់ state ដើមនីមួយៗ (`_generated-state.json`) ៖ `app.js` ដើម
+ * ⛔ `let <វាល> = <តម្លៃដំបូង>;` កម្រិតកំពូល សម្រាប់ state ដើមនីមួយៗ (`generated-state.json`) ៖ `app.js` ដើម
  *    ប្រកាស state ជា `let` កម្រិតកំពូល ហើយ checker ស្រង់ការប្រកាសទាំងនោះ (`^ *let <ឈ្មោះ> = …$`) ចូល `vm`។
  *    ក្នុង App React វាជាវាលរបស់ឃ្លាំង (`createStore(…, { <វាល>: <តម្លៃ> })`) ➜ ការប្រកាសសាងពី **object literal
  *    ពិត** នៃឃ្លាំង (អត្ថបទតម្លៃដំបូងដដែលបេះបិទ) ➜ `aliasStateFields()` ធ្វើឲ្យ `<ឃ្លាំង>.<វាល>` = `<វាល>` រួចហើយ។

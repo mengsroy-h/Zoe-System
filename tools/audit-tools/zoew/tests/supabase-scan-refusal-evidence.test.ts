@@ -1,4 +1,4 @@
-// Supabase saves a scan through one server call (`zoe_scan_commit_v2`). The server can refuse before writing anything:
+// Supabase saves a scan through one server call (`zoe_scan_commit_v3`). The server can refuse before writing anything:
 // `busy` (the customer's row holds a price edit, a scan, a clear/restore/trash claim · target id taken), `held` (month not kept ·
 // bucket invalid or over its cap), `failed` (the item's sub-transaction rolled back) and `duplicate_in_batch`. A readable `ok:true`
 // reply means the batch committed, so these answers prove the scan never started. The client marked the local scan evidence `hold`;

@@ -430,3 +430,24 @@ it('a bounded 500-event archive batch imports and replays without creating busin
     expect((await c.query('select count(*)::int as n from public.zoe_docs where tenant_id=$1',[target])).rows[0].n).toBe(0);
     expect(importMs).toBeLessThan(8000);expect(replayMs).toBeLessThan(8000);performanceEvidence.push({sample:'500 historical archive events actual local PG17, original8s SQL budget, no business-document effects',events:500,importMs,replayMs,businessRows:0,errors:0});
 },20000);
+
+it('A772 ៖ audit ចាស់ជាង ១៨០ ថ្ងៃ លុបជាបាច់ ≤ ៥០០ តាមហាងម្ចាស់ · ហាងផ្សេង · ថ្ងៃ ១៧៩ · archive ទើប import មិនប៉ះ · quota ហាងមិនប្រែ',async()=>{
+    const add=(owner:string,name:string,age:string,count=1,imported:string|null=null)=>c.query(`insert into public.zoe_business_audit(tenant_id,origin_tenant_id,operation_id,seq,actor_kind,origin,root,record_key,action,reason,previous_status,new_status,before_value,after_value,changed_fields,changed_fields_truncated,summary_unchanged,committed_at,archive_imported_at)
+        select $1::uuid,$1::uuid,$2::text||n,1,'system','direct_sql',$3,$2::text||n,'create','record_created','{}','{}','{}','{}',array['exists'],false,false,now()-$4::interval,now()-$6::interval from generate_series(1,$5::int) n`,[owner,name,HIST,age,count,imported]);
+    await add(tenant,'aged_',"181 days",620);await add(tenant,'young_',"179 days");await add(tenant,'imported_',"400 days",1,'1 day');await add(otherTenant,'aged_',"181 days");
+    const left=async()=>(await c.query("select tenant_id=$1 mine,split_part(operation_id,'_',1) kind,count(*)::int n from public.zoe_business_audit where operation_id ~ '^(aged|young|imported)_' group by 1,2 order by 1,2",[tenant])).rows.map((r:any)=>(r.mine?'':'other ')+r.kind+' '+r.n);
+    const bytes=async()=>(await c.query('select bytes::text b from public.zoe_tenant_state where tenant_id=$1',[tenant])).rows[0].b,before=await bytes();
+    await c.query('select private.zoe_housekeeping($1)',[tenant]);expect(await left()).toEqual(['other aged 1','aged 120','imported 1','young 1']);
+    await c.query('select private.zoe_housekeeping($1)',[tenant]);expect(await left()).toEqual(['other aged 1','imported 1','young 1']);
+    expect(await bytes()).toBe(before);
+});
+
+it('A772 ៖ ledger ថ្ងៃ/ខែដែលប្តូរតែសញ្ញាប្រតិបត្តិការ មិនបង្កើត audit · លុយប្រែ និងកញ្ចប់ដែលប្តូរលេខ/ទីតាំង នៅមាន audit',async()=>{
+    const DAY='zoew_daily_revenue_cod_dod/2026-10-21',MONTH='zoew_monthly_revenue_cod_dod/2026-10',money={codDollar:3,dodDollar:1,totalCount:1};
+    expect((await admin({[DAY]:{...money,op:'op_a1',ops:{op_a1:1}},[MONTH]:{...money,op:'op_a1',ops:{op_a1:1}},[HIST+'/moved']:item('moved')},'ledger_token_only_0001')).error).toBeUndefined();
+    expect((await admin({[DAY]:{...money,op:'op_a2',ops:{op_a2:2}},[MONTH]:{...money,op:'op_a2',ops:{op_a2:2}},[HIST+'/moved']:item('moved',{phone:'012000009'})},'ledger_token_only_0002')).error).toBeUndefined();
+    expect((await admin({[DAY]:{...money,codDollar:4,op:'op_a3',ops:{op_a3:3}}},'ledger_token_only_0003')).error).toBeUndefined();
+    expect((await events('ledger_token_only_0001')).map((r:any)=>r.root).sort()).toEqual([DAY.split('/')[0],MONTH.split('/')[0],HIST].sort());
+    expect((await events('ledger_token_only_0002')).map((r:any)=>[r.root,r.summary_unchanged])).toEqual([[HIST,true]]);
+    expect((await events('ledger_token_only_0003')).map((r:any)=>r.changed_fields)).toEqual([['codDollar']]);
+});

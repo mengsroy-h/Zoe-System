@@ -7,6 +7,8 @@ const KEY_RE = /^[^[\].#$/\u0000-\u001F\u007F]+$/;
 const VAR_RE = /^\$[A-Za-z_][A-Za-z0-9_]*$/;
 const FOLD_BAD_RE = /[\]\[.#$/\u0000-\u001F\u007F]/;
 const BASES = { root: 'r', data: 'd', newData: 'n' };
+const FAST_ROOT_PREFIX = 'zoew_';
+const SLIM_VALIDATE_CHARS = 1500;
 
 function foldKey(segment) {
     const bytes = Buffer.byteLength(segment, 'utf8');
@@ -67,9 +69,56 @@ function compileNode(raw, scope, where) {
     return node;
 }
 
-export function compileRules(json) {
+function flattenExpr(expr, slim) {
+    if (!expr || typeof expr !== 'object' || Array.isArray(expr)) return expr;
+    const inside = (e) => flattenExpr(e, slim);
+    if (expr.t === '&&' || expr.t === '||') {
+        const work = [expr];
+        const parts = [];
+        while (work.length) {
+            const item = work.pop();
+            if (item.t === expr.t) work.push(item.r, item.l);
+            else parts.push(item);
+        }
+        if (!slim && parts.length < 5) return { t: expr.t, l: flattenExpr(expr.l, false), r: flattenExpr(expr.r, false) };
+        return { t: expr.t === '&&' ? 'and' : 'or', a: parts.map((e) => flattenExpr(e, true)) };
+    }
+    if (expr.t === 'm') {
+        if (slim && expr.f) return { t: 'f', f: expr.f };
+        if (slim && expr.o.t === 'm' && expr.o.f) {
+            const out = { t: 'mf', n: expr.n, h: expr.o.f };
+            if (expr.a.length) out.a = expr.a.map(inside);
+            return out;
+        }
+        const out = { t: 'm', n: expr.n, o: inside(expr.o), a: expr.a.map(inside) };
+        if (expr.f) out.f = expr.f;
+        return out;
+    }
+    if (expr.t === 'b') return { t: 'b', o: expr.o, l: inside(expr.l), r: inside(expr.r) };
+    if (expr.t === 'u') return { t: 'u', o: expr.o, e: inside(expr.e) };
+    if (expr.t === 'p') return { t: 'p', n: expr.n, o: inside(expr.o) };
+    if (expr.t === 'arr') return { t: 'arr', items: expr.items.map(inside) };
+    return expr;
+}
+
+function flattenNode(node) {
+    const out = {};
+    if (node.w) out.w = flattenExpr(node.w, true);
+    if (node.v) out.v = flattenExpr(node.v, JSON.stringify(node.v).length > SLIM_VALIDATE_CHARS);
+    if (node.c) out.c = Object.fromEntries(Object.entries(node.c).map(([key, child]) => [key, flattenNode(child)]));
+    if (node.x) out.x = { n: node.x.n, r: flattenNode(node.x.r) };
+    return out;
+}
+
+export function compileRulesTree(json) {
     if (!json || typeof json !== 'object' || !json.rules) throw new Error('rules file must contain "rules"');
     return compileNode(json.rules, [], '');
+}
+
+export function compileRules(json) {
+    const tree = compileRulesTree(json);
+    for (const root of Object.keys(tree.c || {})) if (root.startsWith(FAST_ROOT_PREFIX)) tree.c[root] = flattenNode(tree.c[root]);
+    return tree;
 }
 
 export function rulesSql(tree) {

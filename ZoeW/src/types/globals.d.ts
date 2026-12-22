@@ -31,10 +31,7 @@ declare global {
         BarcodeDetector?: any;
         visualViewport?: VisualViewport | null;
         standalone?: boolean;
-        opera?: any;
-        MSStream?: any;
         webkitAudioContext?: typeof AudioContext;
-        mozRequestAnimationFrame?: typeof requestAnimationFrame;
     }
 
     interface Navigator {

@@ -354,10 +354,10 @@ const SCENARIOS: Scenario[] = [
     { name: 'លុបទាំងអស់ (clearHistory)', prepare: () => { uiState.currentFilterMode = 'all'; }, run: () => clearHistory() },
     { name: 'Reset ចំនួនយករួច (resetPickupStats)', prepare: () => { uiState.currentFilterMode = 'today'; }, run: () => resetPickupStats() },
     { name: 'ស្កេនរក្សាទុក (addOrUpdateEntry)', run: () => addOrUpdateEntry('N1', '0960001111', 2, 0) },
-    { name: 'ស្កេនរក្សាទុកតាម RPC Supabase (addOrUpdateEntry ➜ zoe_scan_commit_v1)', prepare: () => { (firebaseState.fb as any).__supabase = true; },
+    { name: 'ស្កេនរក្សាទុកតាម RPC Supabase (addOrUpdateEntry ➜ zoe_scan_commit_v3)', prepare: () => { (firebaseState.fb as any).__supabase = true; },
         run: () => addOrUpdateEntry('N4', '0960001111', 2, 0) },
     { name: 'ជួរ «📥» បញ្ចូល (importScanQueue)', prepare: () => seedScanQueue(false), run: () => runScanQueueImport(['Q1', 'Q2']) },
-    { name: 'ជួរ «📥» បញ្ចូលតាម RPC Supabase (importScanQueue ➜ zoe_scan_commit_v1)', prepare: () => seedScanQueue(true), run: () => runScanQueueImport(['Q3', 'Q4']) },
+    { name: 'ជួរ «📥» បញ្ចូលតាម RPC Supabase (importScanQueue ➜ zoe_scan_commit_v3)', prepare: () => seedScanQueue(true), run: () => runScanQueueImport(['Q3', 'Q4']) },
     { name: 'សម្អាត «យករួច» ជាក្រុមតាម RPC Supabase (runServerPickupCleanup ➜ zoe_pickup_cleanup_v1)', prepare: () => { (firebaseState.fb as any).__supabase = true; },
         run: () => runServerPickupCleanup(dataState.scanHistory.filter((item: any) => item.id === ID3)) },
     { name: 'claim registry (claimBarcodeInRegistry)', run: () => claimBarcodeInRegistry('N2') },
@@ -554,9 +554,9 @@ async function leaksOf(s: Scenario, rejectWrite = 0) {
     return leaks;
 }
 
-it('scenario RPC Supabase ពិតជាឆ្លងកាត់ zoe_scan_commit_v1 (មិនមែនផ្លូវចាស់)', async () => {
+it('scenario RPC Supabase ពិតជាឆ្លងកាត់ zoe_scan_commit_v3 (មិនមែនផ្លូវចាស់)', async () => {
     resetBetweenRuns();
-    const scenario = SCENARIOS.find((entry) => entry.name.includes('zoe_scan_commit_v1'))!;
+    const scenario = SCENARIOS.find((entry) => entry.name.includes('zoe_scan_commit_v3'))!;
     const baseline = await runScenario(scenario, Infinity);
     expect(baseline.writes).toBe(1);
     const holder = Object.values(lab.store[HISTORY]).find((row: any) => row.barcodes.some((b: any) => b.code === 'N4')) as any;
@@ -564,7 +564,7 @@ it('scenario RPC Supabase ពិតជាឆ្លងកាត់ zoe_scan_commi
     expect(getAt(REGISTRY + '/N4')).toMatchObject({ v: 2, actorUid: 'u1' });
 }, 60000);
 
-it('scenario ជួរ «📥» បញ្ចូលពិតជាសរសេរ ៖ Firebase តាម claim + addOrUpdateEntry · Supabase ជាបាច់តែមួយ zoe_scan_commit_v1', async () => {
+it('scenario ជួរ «📥» បញ្ចូលពិតជាសរសេរ ៖ Firebase តាម claim + addOrUpdateEntry · Supabase ជាបាច់តែមួយ zoe_scan_commit_v3', async () => {
     for (const [name, codes, batched] of [['ជួរ «📥» បញ្ចូល (importScanQueue)', ['Q1', 'Q2'], false], ['ជួរ «📥» បញ្ចូលតាម RPC Supabase', ['Q3', 'Q4'], true]] as const) {
         resetBetweenRuns();
         const scenario = SCENARIOS.find((entry) => entry.name.startsWith(name))!;

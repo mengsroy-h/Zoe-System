@@ -11,7 +11,7 @@ import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { expectedPickupCleanup } from './helpers/pickup-cleanup-expected';
 
 // ⛔ PostgreSQL 17 ពិត + migration ទាំងអស់របស់ repo ៖
-//   ១. zoe_scan_commit_v2 សរសេរម៉ោង Sign ZTO (ztoSignedAt · ztoSignedExact) លើ barcode born-closed ក្នុងការហៅតែមួយ (ជំហាន _9 តាម zoe_apply)
+//   ១. zoe_scan_commit_v3 សរសេរម៉ោង Sign ZTO (ztoSignedAt · ztoSignedExact) លើ barcode born-closed ក្នុងការហៅតែមួយ (ជំហាន _9 តាម zoe_apply)
 //      ដូច្នេះការសម្អាត Palm ២ ម៉ោងមិនរង់ចាំ syncZtoFinalMarks() ម្តង ២០ ធាតុ · v1 នៅបដិសេធ field ថ្មី (client ដកវាចេញពេល fallback)។
 //   ២. zoe_pickup_cleanup_v1 ផ្លាស់កញ្ចប់ «យករួច» ទៅធុងសំរាមក្នុងការហៅតែមួយ ៖ លទ្ធផលស្មើ expectedPickupCleanup() (helper ផ្ទៀងជាមួយ
 //      claimAndCleanupItem ពិតក្នុង pickup-cleanup-batch.test.ts) · ជ្រើស barcode ដោយនាឡិកា server · កញ្ចប់ដែលមិនត្រូវ ➜ មិនសរសេរអ្វីទាំងអស់។
@@ -120,7 +120,7 @@ it('v2 stamps the exact ZTO Sign time on a born-closed import in the same call, 
     const exactAt = f.now - 5 * HOUR;
     const exact = f.scanItem({ closedAt, signedAt: exactAt, signedExact: true });
     const observed = f.scanItem({ closedAt, signedAt: f.now - 1000, signedExact: false, phone: '012000777' });
-    const out = await f.ok('zoe_scan_commit_v2', [exact, observed]);
+    const out = await f.ok('zoe_scan_commit_v3', [exact, observed]);
     expect(out.results.map((r: any) => [r.status, r.signSaved])).toEqual([['applied', true], ['applied', true]]);
     const exactRow = await f.doc(H, exact.newTargetId);
     const expected = stagedScanRow(null, { id: exact.opId, actorUid: f.uid, code: exact.code, birth: exact.birth, scanDate: exact.scanDate,
@@ -136,27 +136,25 @@ it('v2 stamps the exact ZTO Sign time on a born-closed import in the same call, 
     expect(receipts).toEqual(['_1', '_2', '_3', '_4', '_5', '_6', '_7', '_8', '_9'].map((step) => exact.opId + step));
     const plain = f.scanItem({ closedAt, phone: '012000778' });
     delete plain.pickupEpoch;
-    const plainOut = await f.ok('zoe_scan_commit_v2', [plain]);
+    const plainOut = await f.ok('zoe_scan_commit_v3', [plain]);
     expect(plainOut.results[0].status).toBe('applied');
     expect(plainOut.results[0]).not.toHaveProperty('signSaved');
     expect((await f.doc(H, plain.newTargetId)).barcodes['0']).not.toHaveProperty('ztoSignedAt');
-    const legacy = await f.ok('zoe_scan_commit_v1', [f.scanItem({ closedAt, signedAt: exactAt, signedExact: true, phone: '012000779' })]);
-    expect(legacy.results[0]).toMatchObject({ status: 'bad_request', reason: 'shape' });
     evidence.push({ scenario: 'sign at import', receipts: receipts.length });
 });
 
-it('v2 refuses a sign stamp on an open parcel or a non-integer stamp before any write, and never writes a stamp from the future', async () => {
+it('the scan commit refuses a sign stamp on an open parcel or a non-integer stamp before any write, and never writes a stamp from the future', async () => {
     const f = await fixture();
     const seqBefore = await f.seq();
-    const open = await f.ok('zoe_scan_commit_v2', [f.scanItem({ signedAt: f.now - HOUR })]);
+    const open = await f.ok('zoe_scan_commit_v3', [f.scanItem({ signedAt: f.now - HOUR })]);
     expect(open.results[0]).toMatchObject({ status: 'bad_request', reason: 'signedAt' });
-    const fraction = await f.ok('zoe_scan_commit_v2', [f.scanItem({ closedAt: f.now - 1000, signedAt: 1.5 })]);
+    const fraction = await f.ok('zoe_scan_commit_v3', [f.scanItem({ closedAt: f.now - 1000, signedAt: 1.5 })]);
     expect(fraction.results[0]).toMatchObject({ status: 'bad_request', reason: 'signedAt' });
-    const flag = await f.ok('zoe_scan_commit_v2', [f.scanItem({ closedAt: f.now - 1000, signedAt: f.now - HOUR, signedExact: 'yes' })]);
+    const flag = await f.ok('zoe_scan_commit_v3', [f.scanItem({ closedAt: f.now - 1000, signedAt: f.now - HOUR, signedExact: 'yes' })]);
     expect(flag.results[0]).toMatchObject({ status: 'bad_request', reason: 'signedAt' });
     expect(await f.seq()).toBe(seqBefore);
     const future = f.scanItem({ closedAt: f.now - 1000, signedAt: f.now + 3600000, signedExact: true });
-    const out = await f.ok('zoe_scan_commit_v2', [future]);
+    const out = await f.ok('zoe_scan_commit_v3', [future]);
     expect(out.results[0]).toMatchObject({ status: 'applied', signSaved: false, holderVerified: true, collectedSaved: true, pickupSaved: true });
     expect((await f.doc(H, future.newTargetId)).barcodes['0']).not.toHaveProperty('ztoSignedAt');
 });
@@ -289,7 +287,7 @@ it('authorization, tampered items and grants: anon, service_role, cross-tenant a
     const other = await fixture();
     await f.admin({ [H + '/auth_row']: f.row('auth_row', [f.barcode('AU_A')]) });
     const it1 = f.pickup('auth_row', 'cookie', ['AU_A']);
-    for (const fn of ['zoe_pickup_cleanup_v1', 'zoe_scan_commit_v2']) {
+    for (const fn of ['zoe_pickup_cleanup_v1', 'zoe_scan_commit_v3']) {
         for (const role of ['anon', 'service_role']) expect(PG.denied(await f.rpc(fn, [it1], { role })), fn + ' ' + role).toBe(true);
         expect((await f.rpc(fn, [it1], f.who, other.tenant)).error?.code, fn).toBe('PT409');
         const revokedWho = { ...f.who, extra: { session_id: (await c.query('insert into auth.sessions(id,user_id,created_at) values(gen_random_uuid(),$1,now()) returning id', [f.uid])).rows[0].id } };
@@ -310,7 +308,7 @@ it('authorization, tampered items and grants: anon, service_role, cross-tenant a
     const grants = (await c.query(`select n.nspname || '.' || p.proname as name, p.prosecdef as definer,
         array(select r from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r, p.oid, 'EXECUTE') order by 1)::text[] as exec
         from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-        where p.proname in ('zoe_scan_sign_v1', 'zoe_scan_commit_signed_v1', 'zoe_pickup_cleanup_item_v1', 'zoe_batch_commit_v1', 'zoe_scan_commit_v2', 'zoe_pickup_cleanup_v1')
+        where p.proname in ('zoe_scan_sign_v1', 'zoe_scan_commit_signed_v1', 'zoe_pickup_cleanup_item_v1', 'zoe_batch_commit_v1', 'zoe_scan_commit_v3', 'zoe_pickup_cleanup_v1')
         order by 1`)).rows;
     expect(grants).toEqual([
         { name: 'private.zoe_batch_commit_v1', definer: true, exec: ['authenticated'] },
@@ -318,6 +316,6 @@ it('authorization, tampered items and grants: anon, service_role, cross-tenant a
         { name: 'private.zoe_scan_commit_signed_v1', definer: false, exec: [] },
         { name: 'private.zoe_scan_sign_v1', definer: false, exec: [] },
         { name: 'public.zoe_pickup_cleanup_v1', definer: false, exec: ['authenticated'] },
-        { name: 'public.zoe_scan_commit_v2', definer: false, exec: ['authenticated'] }
+        { name: 'public.zoe_scan_commit_v3', definer: false, exec: ['authenticated'] }
     ]);
 });

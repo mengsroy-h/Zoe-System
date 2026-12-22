@@ -152,7 +152,7 @@ it.each(['before', 'slow', 'after'])('Supabase zoe_pickup_cleanup_v1 ឆ្ល�
     const url = 'https://fixture.supabase.invalid/rest/v1/rpc/zoe_pickup_cleanup_v1';
     expect(pattern.test(url)).toBe(true);
     expect(pattern.test('https://fixture.supabase.invalid/rest/v1/rpc/zoe_write_v2')).toBe(true);
-    expect(pattern.test('https://fixture.supabase.invalid/rest/v1/rpc/zoe_scan_commit_v2')).toBe(false);
+    expect(pattern.test('https://fixture.supabase.invalid/rest/v1/rpc/zoe_scan_commit_v3')).toBe(false);
     gate.arm(mode);
     const response = { json: async () => ({ ok: true }) };
     const body = { p_expected_tenant: tenant, p_items: [{ opId: 'pc_' + 'a'.repeat(32), itemId: 'row', mode: 'local', codes: ['C1'], trashId: 'row' }] };

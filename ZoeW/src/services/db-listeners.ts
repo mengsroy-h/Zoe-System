@@ -201,6 +201,7 @@ export function noteDbListenerAlive(pathKey) {
     const wasFailed = dbListenerFailedPaths.delete(pathKey);
     if (wasPending || wasFailed) firebaseState.touch();
     dbListenerReportedFailures.delete(pathKey);
+    dbListenerReportedFailures.delete('shop');
     flushPendingRegistryReleases();
     if (wasPending) {
         firebaseState.dbListenerProgressAt = Date.now();
@@ -268,7 +269,7 @@ export function retryFailedDbListenersNow() {
 
 export function handleDbListenerError(err, pathKey) {
     console.error('Firebase listener error:', err);
-    const reportKey = pathKey ? String(pathKey) : '*';
+    const reportKey = err && err.shopRefused ? 'shop' : (pathKey ? String(pathKey) : '*');
     if (!dbListenerReportedFailures.has(reportKey)) {
         dbListenerReportedFailures.add(reportKey);
         if (window.ZoeErrors) ZoeErrors.capture(err, { context: 'Firebase listener error' });

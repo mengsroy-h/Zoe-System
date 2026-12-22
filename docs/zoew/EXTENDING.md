@@ -48,7 +48,7 @@ export function UpdateBanner() {
 - **`useStore(...stores)`** ៖ component ដែលអានវាលច្រើន ឬវត្ថុដែលកែខាងក្នុង
 - **`useStoreFields(store, ['a', 'b'])`** ៖ component ដែលអានវាលច្រើនពីឃ្លាំងតែមួយ
 - ⛔ **បញ្ជីដែលមានជួរដេកច្រើន** ៖ subscribe តែវាល view របស់ខ្លួន (⛔ មិនមែន `useStore(uiState)` ទាំងមូល) ហើយឪពុកដែលគូរឡើងវិញញឹកញាប់
-  ប្រើកំណែ `memo` — ច្បាប់ពេញ ៖ `CLAUDE.md` ជួរ «Big lists ↔ re-render»
+  ប្រើកំណែ `memo` — ច្បាប់ពេញ ៖ [`.claude/rules/ui.md`](../../.claude/rules/ui.md) ជួរ «Big lists ↔ re-render»
 - ⛔ ចលនា PTR គូរពី `ptrState` ដាច់ដោយឡែក; កាយវិការអូសផ្ទាំងរស់នៅ `src/app/behaviors/` ហើយប្រើច្រកចេញតាម ref។
   រចនាសម្ព័ន្ធចលនា និងតំបន់ហាមចូល តាម [`ARCHITECTURE.md`](ARCHITECTURE.md) និង `CLAUDE.md` ច្បាប់ ១១។
 - ⛔ ធាតុដែល React ជាម្ចាស់ មិនត្រូវឲ្យកូដ imperative ប៉ះ **កូន** របស់វា

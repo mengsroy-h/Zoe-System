@@ -42,7 +42,7 @@ for (const name of ['audit-annotate', 'audit-compat', 'expose-globals']) {
 }
 const modules = moduleFiles.sort((a, b) => a.order < b.order ? -1 : a.order > b.order ? 1 : 0)
     .map(({ file }) => './' + path.relative(OUT, file).split(path.sep).join('/').replace(/\.ts$/, ''));
-const stateGroups = JSON.parse(readFileSync(path.join(ROOT, 'src/_generated-state.json'), 'utf8'));
+const stateGroups = JSON.parse(readFileSync(path.join(ROOT, '../tools/audit-tools/zoew/runtime/generated-state.json'), 'utf8'));
 
 const entry = path.join(OUT, '_entry.ts');
 writeFileSync(entry, `

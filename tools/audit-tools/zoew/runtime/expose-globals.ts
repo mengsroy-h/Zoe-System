@@ -1,5 +1,5 @@
 import { dataState, firebaseState, lookupState, scanState, securityState, sheetImportState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
-import groups from '../../../../ZoeW/src/_generated-state.json';
+import groups from './generated-state.json';
 import { installAuditActionAnnotations, installAuditClassAdapter } from './audit-compat';
 import { commitNow } from '../../../../ZoeW/src/app/flush';
 

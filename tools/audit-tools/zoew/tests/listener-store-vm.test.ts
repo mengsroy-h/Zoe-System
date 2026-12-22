@@ -14,7 +14,7 @@ const { localAuthRuntime } = require('../../local-auth-runtime.cjs');
 
 it.each(['connection-state-fuzz-test.js', 'registry-release-test.js'])('%s ៖ listener ប្រែតាម store ពិត', async (checker) => {
     const { moduleView, aliasStateFields } = await import(pathToFileURL(path.resolve('../tools/audit-tools/zoew/scripts/checker-view.mjs')).href);
-    const groups = JSON.parse(fs.readFileSync('src/_generated-state.json', 'utf8'));
+    const groups = JSON.parse(fs.readFileSync('../tools/audit-tools/zoew/runtime/generated-state.json', 'utf8'));
     const modules = ['src/core/store.ts', 'src/core/storage.ts', 'src/core/shop-scope.ts',
         'src/features/login-memory.ts', 'src/services/local-logout-intent.ts', 'src/services/connection-flow.ts',
         'src/services/pickup-reset.ts', 'src/domain/barcode-key.ts', 'src/domain/registry.ts',

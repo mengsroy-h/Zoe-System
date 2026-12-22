@@ -945,6 +945,48 @@
     }
   },
   "files": {
+    ".claude/rules/android-push.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/backend-supabase.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/checkers.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/gestures-keyboard.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/imports-tools.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/money.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/network.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/pickup-cleanup.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/scanning.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/security-license.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/ui.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/writes-recovery.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/zto-palm-sign.md": {
+      "policy": "guard-12"
+    },
+    ".claude/rules/zto.md": {
+      "policy": "guard-12"
+    },
     ".gitattributes": {
       "policy": "guard-2"
     },
@@ -1543,7 +1585,7 @@
     "tools/audit-tools/zoew/scripts/sw-check.mjs": {
       "policy": "zoew-self-verification"
     },
-    "ZoeW/src/_generated-state.json": {
+    "tools/audit-tools/zoew/runtime/generated-state.json": {
       "policy": "zoew-audit-bridge"
     },
     "ZoeW/src/app/App.tsx": {
@@ -3597,9 +3639,6 @@
     },
     "tools/audit-tools/zoew/tests/supabase-registry-purge.pg.test.ts": {
       "policy": "supabase-registry-purge"
-    },
-    "tools/audit-tools/zoew/tests/supabase-rules-hash-once.pg.test.ts": {
-      "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts": {
       "policy": "zoew-self-verification"
@@ -5785,9 +5824,6 @@
     "tools/audit-tools/zoew/tsconfig.domain-strict.json": {
       "policy": "zoew-self-verification"
     },
-    "supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql": {
-      "policy": "supabase-db"
-    },
     "ZoeW/src/domain/statistics.ts": {
       "policy": "zoew-self-verification"
     },
@@ -6056,6 +6092,9 @@
     "tools/audit-tools/zoew/tests/label-printer.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/ledger-event-once.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/niimbot-transport-fast.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -6179,10 +6218,31 @@
     "supabase/migrations/20261220040000_zoe_shop_devices.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20261222010000_zoe_rule_nodes.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261222010001_zoe_rules.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261222010002_zoe_retention.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/migrations/20261222010003_zoe_drop_unused.sql": {
+      "policy": "supabase-db"
+    },
     "tools/audit-tools/zoew/tests/zto-source-lock.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/sheet-list-pull-flow.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/shop-refusal-report.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-rpc-callers.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-rule-nodes.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
     "ZoeW/src/core/terms.ts": {

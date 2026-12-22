@@ -9,7 +9,7 @@ import { pickupBarcodeKey } from '../../../../ZoeW/src/domain/pickup';
 import { collectedMarkValueOf } from '../../../../ZoeW/src/domain/collected';
 import { ztoListRowOf } from '../../../../ZoeW/src/features/zto-list-sync';
 
-// ⛔ A557 លើ PostgreSQL ពិត ៖ COD/DOD ក្រោមសេនពី ZTO ឆ្លង `ztoListRowOf()` ➜ `zoe_scan_commit_v2` ទទួល (applied) · ប្រាក់ថ្ងៃ/ខែ = តម្លៃជួរ ·
+// ⛔ A557 លើ PostgreSQL ពិត ៖ COD/DOD ក្រោមសេនពី ZTO ឆ្លង `ztoListRowOf()` ➜ `zoe_scan_commit_v3` ទទួល (applied) · ប្រាក់ថ្ងៃ/ខែ = តម្លៃជួរ ·
 // `round(cod, 2)` របស់ SQL លើតម្លៃដែលរក្សាទុក = leaf collected របស់ JS (`zoe_pickup_cleanup_v1` Palm ប្រៀបធៀបពីរនេះ)។
 // ទិសផ្ទុយ ៖ តម្លៃដើមពី ZTO (មិនបង្គត់) ➜ RPC ដដែលបដិសេធ ➜ តេស្តវាស់ច្បាប់ server ពិត មិនមែនការសន្មត។
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -53,14 +53,14 @@ function scanItem(code: string, cod: unknown, dod: unknown) {
 }
 
 async function commit(item: any) {
-    const res = await PG.as(c, who, 'select public.zoe_scan_commit_v2($1,$2::jsonb) as r', [tenant, JSON.stringify([item])]);
+    const res = await PG.as(c, who, 'select public.zoe_scan_commit_v3($1,$2::jsonb) as r', [tenant, JSON.stringify([item])]);
     return res;
 }
 
 const doc = async (root: string, key: string) =>
     (await c.query('select value from public.zoe_docs where tenant_id=$1 and root=$2 and key=$3', [tenant, root, key])).rows[0]?.value ?? null;
 
-it('ទិសផ្ទុយ ៖ COD/DOD ដើមពី ZTO (ក្រោមសេន) ➜ `zoe_scan_commit_v2` បដិសេធ · គ្មានអ្វីសរសេរ', async () => {
+it('ទិសផ្ទុយ ៖ COD/DOD ដើមពី ZTO (ក្រោមសេន) ➜ `zoe_scan_commit_v3` បដិសេធ · គ្មានអ្វីសរសេរ', async () => {
     for (const [cod, dod] of SUBCENT) {
         const res = await commit(scanItem('ZTMRAW' + randomBytes(3).toString('hex'), cod, dod));
         const refused = !!res.error || res.rows?.[0]?.r?.results?.[0]?.status !== 'applied';

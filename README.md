@@ -8,7 +8,7 @@ step; App ទាំង ២ deploy ជា Netlify site។ ទិន្នន័�
 
 | App | តួនាទី | កំណែ |
 |---|---|---|
-| **[ZoeW](ZoeW/README.md)** | App អាជីវកម្មចម្បង — ស្កេន បញ្ចូល គ្រប់គ្រងកញ្ចប់ និងនាំចូល Excel ទៅ Sheet (web/PWA និង App Android) | `2.50.292` |
+| **[ZoeW](ZoeW/README.md)** | App អាជីវកម្មចម្បង — ស្កេន បញ្ចូល គ្រប់គ្រងកញ្ចប់ និងនាំចូល Excel ទៅ Sheet (web/PWA និង App Android) | `2.50.294` |
 | **[ZoeKeyGen](ZoeKeyGen/README.md)** | ឧបករណ៍អ្នកលក់ — បង្កើត និងគ្រប់គ្រង Activation Key · បង្កើតហាង Supabase និងកូដអញ្ជើញ | `2.25.3` |
 
 > 📖 ឯកសារនេះសរសេរតែ **កំណែ · មុខងារ · របៀបប្រើប្រាស់ · ប្រព័ន្ធសុវត្ថិភាព ·
@@ -201,7 +201,7 @@ npm run lint --prefix ZoeW
 |---|---|
 | [docs/HISTORY.md](docs/HISTORY.md) | **ប្រវត្តិកំណែ (ផ្នែក ១) និងប្រវត្តិកំហុស + ហេតុផលនៃច្បាប់នីមួយៗ (ផ្នែក ២)** — សម័យ ZoeW React |
 | [docs/HISTORY-ARCHIVE.md](docs/HISTORY-ARCHIVE.md) | **បណ្ណសារប្រវត្តិសម័យ ZoeW vanilla** (អានបាន តែមិនបន្ថែម) |
-| [CLAUDE.md](CLAUDE.md) | ច្បាប់ស្ថាបត្យកម្មសម្រាប់អ្នកថែទាំ |
+| [CLAUDE.md](CLAUDE.md) · [`.claude/rules/`](.claude/rules/) | ច្បាប់ស្នូល និងច្បាប់តាមផ្នែក សម្រាប់អ្នកថែទាំ |
 | [tools/audit-tools/](tools/audit-tools/README.md) | របៀបរត់ checker និងតេស្ត |
 | [ZoeW/README.md](ZoeW/README.md) | របៀបប្រើ ZoeW |
 | [docs/zoew/](docs/zoew/DEVELOPMENT.md) | ឯកសារស្ថាបត្យកម្ម · អភិវឌ្ឍ · Android របស់ ZoeW |

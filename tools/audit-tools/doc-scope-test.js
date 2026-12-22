@@ -82,6 +82,7 @@ function listAllDocs(dir, rel, out) {
         if (entry.name === 'node_modules' || entry.name === '.git') return;
         const next = rel ? rel + '/' + entry.name : entry.name;
         if (next === 'docs/HISTORY.md' || next === 'docs/HISTORY-ARCHIVE.md') return;
+        if (next === '.claude/rules') return;
         if (entry.isDirectory()) listAllDocs(path.join(dir, entry.name), next, out);
         else if (/\.md$/i.test(entry.name) && next !== 'CLAUDE.md' && next !== 'AGENTS.md') out.push(next);
     });
@@ -183,8 +184,14 @@ check(scanned === alreadyScanned.size,
 
 // ⛔ ទិសផ្ទុយ ៖ ច្បាប់ខ្លួនវាត្រូវនៅរស់ក្នុង CLAUDE.md — បើនរណាលុបច្បាប់ ៩
 // ចោល នោះ checker នេះក្លាយជាការចាក់សោដោយគ្មានមូលដ្ឋាន។
-const claude = fs.existsSync(path.join(ROOT, 'CLAUDE.md'))
-    ? fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8') : '';
+// ច្បាប់រស់នៅ `CLAUDE.md` (ការងារគ្រប់ប្រភេទ) + `.claude/rules/*.md` (តាមផ្នែក) ➜ ការពិនិត្យអានទាំងអស់ជាអត្ថបទតែមួយ
+// (ផ្នែក ៩ ចាក់សោរចនាសម្ព័ន្ធ · ទំហំ · ការគ្របដណ្តប់)។
+const claudeCore = fs.existsSync(path.join(ROOT, 'CLAUDE.md')) ? fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8') : '';
+const RULES_DIR = path.join(ROOT, '.claude/rules');
+const ruleFiles = (fs.existsSync(RULES_DIR) ? fs.readdirSync(RULES_DIR) : []).filter((name) => name.endsWith('.md')).sort()
+    .map((name) => ({ name, text: fs.readFileSync(path.join(RULES_DIR, name), 'utf8') }));
+const RULE_HEAD_RE = /^---\npaths:\n((?: {2}- "[^"\n]+"\n)+)---\n\n# [^\n]+\n\n> One area of \[CLAUDE\.md\]\(\.\.\/\.\.\/CLAUDE\.md\): [^\n]+\n/;
+const claude = [claudeCore, ...ruleFiles.map((file) => file.text.replace(RULE_HEAD_RE, ''))].join('\n');
 check(/README files describe\s+\*{0,2}usage only/.test(claude) && /Never\s+copy\s+assertion\s+counts\s+into\s+a\s+README/.test(claude),
     '⛔ ទិសផ្ទុយ ៖ ច្បាប់ ៩ នៅរស់ក្នុង CLAUDE.md (មូលដ្ឋាននៃ checker នេះ)');
 // ⛔ ទិសផ្ទុយ ៖ ច្បាប់ដែលពង្រីកវិសាលភាពទៅ **គ្រប់ `.md`** ក៏ត្រូវរស់ក្នុង
@@ -325,8 +332,7 @@ for (const app of Object.keys(APPS)) {
     const m = fs.readFileSync(f, 'utf8').match(/CACHE_VERSION\s*=\s*'([^']+)'/);
     if (m) cacheVersion[app] = m[1];
 }
-const claudeText = fs.existsSync(path.join(ROOT, 'CLAUDE.md'))
-    ? fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8') : '';
+const claudeText = claude;
 const headRows = [];
 for (const app of Object.keys(APPS)) {
     const re = new RegExp('^\\| \\*\\*' + app + '\\*\\* \\|.*?`([0-9]+\\.[0-9]+\\.[0-9]+)`\\s*\\(`([^`]+)`\\)', 'm');
@@ -575,7 +581,7 @@ check(appLineCount > 1000, 'ជាន់អប្បបរមា ៖ អាន `
 // session) ខណៈ `CLAUDE.md` រាយ `setsid nohup … &` — ហើយការព្រមាន `pkill`
 // របស់វាចង្អៀតជាងច្បាប់ដើម។ ⛔ `docs/` ជាផ្ទះរបស់ប្រវត្តិ ➜ លើកលែង។
 const fenceOwners = new Map();
-listAllDocs(ROOT, "", []).concat(["CLAUDE.md", "AGENTS.md"]).forEach((rel) => {
+listAllDocs(ROOT, "", []).concat(["CLAUDE.md", "AGENTS.md"], ruleFiles.map((file) => '.claude/rules/' + file.name)).forEach((rel) => {
     if (/^docs[\\/]/.test(rel)) return;
     let text = '';
     try { text = fs.readFileSync(path.join(ROOT, rel), 'utf8'); } catch (e) { return; }
@@ -1065,7 +1071,7 @@ const siteInputExists = /ztoListSite/i.test(zoewHtml);
 // ផុតកំណត់ ➜ ឯកសារថ្មីដែលរៀបរាប់ផ្ទៃដដែល រអិលកាត់ស្ងាត់ៗ)។ `CLAUDE.md`
 // និងសៀវភៅណែនាំក្នុង App ចូលរួមដែរ ព្រោះទាំង ២ ណែនាំអ្នកអាន។
 const SITE_DOC_FILES = listAllDocs(ROOT, '', [])
-    .concat(['CLAUDE.md', 'AGENTS.md', 'ZoeW/guide.html', 'ZoeKeyGen/guide.html'])
+    .concat(['CLAUDE.md', 'AGENTS.md', 'ZoeW/guide.html', 'ZoeKeyGen/guide.html'], ruleFiles.map((file) => '.claude/rules/' + file.name))
     .filter((rel) => fs.existsSync(path.join(ROOT, rel)));
 // «បំពេញលេខសាខា…» · «លេខសាខា…បំពេញក្នុង App» · «លេខសាខា…រស់ក្នុងឧបករណ៍»
 const SITE_MANUAL_RE = /(បំពេញ[^។\n]{0,40}លេខសាខា|លេខសាខា[^។\n]{0,40}(?:បំពេញក្នុង App|បំពេញក្នុង|រស់ក្នុងឧបករណ៍|រស់ក្នុង ZoeW))/;
@@ -1494,6 +1500,60 @@ function emuRunnerTargets(runAll) {
         && pendingChars('## 📌 x\n' + 'a\n'.repeat(85) + '## 📗 y\n') <= PENDING_MAX_CHARS && repeatedPhrases(probeClaude).length >= 1 && indexOrderProblems(probeDoc).length === 1
         && repeatedPhrases('alpha beta gamma delta epsilon zeta eta theta iota kappa lambda\nmu nu\n').length === 0,
         'ផ្នែក ៨ ៖ probe ទិសទាំង ២ (កំណែស្ទួន · លេខស្ទួន · លំដាប់ខុស · 📌 វែង (បន្ទាត់ · តួ) · ឃ្លាស្ទួន · លិបិក្រមមិនតម្រៀប ➜ ចាប់ · អត្ថបទធម្មតា ➜ មិនចាប់)');
+})();
+
+// ============================================================================
+// ផ្នែក ៩ — ច្បាប់តាមផ្នែក `.claude/rules/*.md` (A776 · សំណើម្ចាស់ ៖ «ងាយស្រួល session ក្រោយធ្វើការ»)
+// ============================================================================
+//
+// មុននេះ `CLAUDE.md` តែមួយមាន ~៤៥០ ០០០ តួ ➜ រាល់ session ផ្ទុកច្បាប់ទាំងអស់ ទោះកែតែបន្ទាត់ CSS មួយ។ Claude Code ផ្ទុក
+// `.claude/rules/<x>.md` តែពេលបើកឯកសារដែលត្រូវនឹង `paths` ➜ ចន្លោះថ្មីដែលត្រូវយាម ៖ (១) ស្នូលរីកធំវិញ · (២) ឯកសារ source ដែល
+// គ្មាន `paths` ណាគ្រប (ច្បាប់មិនដែលផ្ទុក) · (៣) glob ងាប់ · (៤) ឯកសារច្បាប់ដែលផែនទីមិនរាយ។
+(function areaRules() {
+    const CORE_MAX_CHARS = 48000;
+    check(claudeCore.length > 20000 && claudeCore.length <= CORE_MAX_CHARS,
+        '⛔ CLAUDE.md ៖ ស្នូល ≤ ' + CORE_MAX_CHARS + ' តួ (ច្បាប់តាមផ្នែក ➜ `.claude/rules/`)', 'តួ ' + claudeCore.length);
+    check(ruleFiles.length >= 10, 'ជាន់អប្បបរមា ៖ ឯកសារច្បាប់តាមផ្នែក ≥ ១០', 'រកបាន ' + ruleFiles.length);
+    const front = (text) => {
+        const m = RULE_HEAD_RE.exec(text);
+        return m ? m[1].trimEnd().split('\n').map((line) => line.slice(5, -1)) : null;
+    };
+    const shapes = ruleFiles.map((file) => ({ name: file.name, globs: front(file.text) }));
+    check(shapes.every((x) => x.globs), '⛔ ច្បាប់តាមផ្នែក ៖ frontmatter `paths` ត្រឹមត្រូវ · ចំណងជើង · តំណទៅ CLAUDE.md',
+        shapes.filter((x) => !x.globs).map((x) => x.name).join(' · '));
+    const unlisted = ruleFiles.filter((file) => !claudeCore.includes('](.claude/rules/' + file.name + ') |')).map((file) => file.name);
+    const phantom = [...claudeCore.matchAll(/\.claude\/rules\/([a-z0-9-]+\.md)/g)].map((m) => m[1]).filter((name) => !ruleFiles.some((file) => file.name === name));
+    check(unlisted.length === 0 && phantom.length === 0, '⛔ ផែនទី CLAUDE.md រាយឯកសារច្បាប់ទាំងអស់ ហើយគ្មានឈ្មោះខ្មោច',
+        'មិនរាយ ' + unlisted.join(' · ') + ' · ខ្មោច ' + phantom.join(' · '));
+    const expand = (glob) => {
+        const m = /\{([^{}]*)\}/.exec(glob);
+        return m ? m[1].split(',').flatMap((part) => expand(glob.slice(0, m.index) + part + glob.slice(m.index + m[0].length))) : [glob];
+    };
+    const matcher = (glob) => {
+        const body = glob.replace(/[.+^$()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*/g, (x) => (x === '**/' ? '(?:.*/)?' : x === '**' ? '.*' : '[^/]*'));
+        return new RegExp('^' + body + '$');
+    };
+    check(matcher('a/**').test('a/b/c.ts') && !matcher('a/*.ts').test('a/b/c.ts') && expand('x/{a,b}.ts').length === 2,
+        'ជាន់អប្បបរមា ៖ ឧបករណ៍ផ្គូផ្គង glob ស្គាល់ ** · * · {a,b}');
+    const source = process.env.ZOE_REPO_ROOT || ROOT;
+    const files = [];
+    (function walk(rel) {
+        for (const entry of fs.readdirSync(path.join(source, rel), { withFileTypes: true })) {
+            const next = rel ? rel + '/' + entry.name : entry.name;
+            if (['node_modules', '.git', 'dist', 'dist-audit', '.gradle', 'build'].includes(entry.name) || /^\.tmp-|\.tsbuildinfo$/.test(entry.name)) continue;
+            if (entry.isDirectory()) walk(next); else files.push(next);
+        }
+    })('');
+    const patterns = shapes.flatMap((x) => (x.globs || []).flatMap((glob) => expand(glob).map((one) => ({ name: x.name, glob, one, re: matcher(one) }))));
+    check(patterns.length > 100 && files.length > 700, 'ជាន់អប្បបរមា ៖ glob និងឯកសារ repo ត្រូវបានរាប់ពិត', patterns.length + ' glob · ' + files.length + ' ឯកសារ');
+    const dead = patterns.filter((x) => !files.some((file) => x.re.test(file)));
+    check(dead.length === 0, '⛔ ច្បាប់តាមផ្នែក ៖ គ្មាន glob ងាប់ (ឯកសារប្តូរឈ្មោះ ➜ កែ `paths`)', dead.slice(0, 12).map((x) => x.name + ' «' + x.one + '»').join('\n        '));
+    const SOURCE_RE = /^(?:ZoeW\/(?:src|netlify|public|android|scripts|resources)\/|ZoeW\/[^/]+$|ZoeKeyGen\/|supabase\/|tools\/|\.github\/|firebase-database\.rules)/;
+    const NO_RULE_RE = /(?:^|\/)(?:README[^/]*\.md|LICENSE|\.gitignore|\.gitattributes|\.npmrc)$/;
+    const wanted = files.filter((file) => SOURCE_RE.test(file) && !NO_RULE_RE.test(file));
+    const naked = wanted.filter((file) => !patterns.some((x) => x.re.test(file)));
+    check(wanted.length > 500 && naked.length === 0, '⛔ រាល់ឯកសារ source មានច្បាប់តាមផ្នែកយ៉ាងតិចមួយគ្រប (`paths`)',
+        naked.length + ' គ្មានច្បាប់ ៖ ' + naked.slice(0, 40).join(' · '));
 })();
 
 // BEGIN operational-doc-contracts

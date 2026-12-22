@@ -4,7 +4,7 @@
 
 ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប់អតិថិជនពិត និងលុយពិត។ React ជាម្ចាស់ DOM តែមួយ៖
 កូដមុខងារសរសេរ state ហើយ component គូរពី state (មើលផ្នែក ១១)។ ការបំបែកស្រទាប់មិនមែនជាសិទ្ធិកែតក្កវិជ្ជាអាជីវកម្មទេ;
-ព្រំដែន និងច្បាប់លុយរស់នៅ [`CLAUDE.md`](../../CLAUDE.md)។
+ព្រំដែន និងតារាង លុប/ដក រស់នៅ [`CLAUDE.md`](../../CLAUDE.md) · ច្បាប់តាមផ្នែក (លុយ · ការសរសេរ · បណ្តាញ · ZTO …) រស់នៅ [`.claude/rules/`](../../.claude/rules/)។
 ប្រវត្តិផ្ទេរ និងការវាស់ parity រស់នៅ [បណ្ណសារ](../HISTORY-ARCHIVE.md) ផ្នែក ៦ មិនមែនជាភស្តុតាងថា source បច្ចុប្បន្នស្មើ snapshot ចាស់ទេ។
 
 ---
@@ -113,7 +113,7 @@ ZoeW ប្រើ React + TypeScript ក្នុង `src/**` សម្រាប
   cache របស់ SW
 - ⛔ **deploy ថ្មីមកតាម install ជាក្រុមតែមួយផ្លូវ** ៖ ការធ្វើឲ្យស្រស់ខាងក្រោយសរសេរតែពេល `sw.js` លើ server នៅជាកំណែ
   `CACHE_VERSION` ខ្លួនឯង (`shellDeployIsCurrent()`) ➜ SW ចាស់ដែលនៅគ្រប់គ្រង (install ថ្មីធ្លាក់) មិនលាយ `index.html` ថ្មី
-  ជាមួយ asset ចាស់ក្នុង cache (ក្រៅបណ្តាញ App ស) — មើល `CLAUDE.md` ជួរ «Service worker»
+  ជាមួយ asset ចាស់ក្នុង cache (ក្រៅបណ្តាញ App ស) — មើល [`.claude/rules/network.md`](../../.claude/rules/network.md) ជួរ «Service worker»
 
 ---
 
@@ -376,7 +376,7 @@ const pin = fieldValue('securityPinInput');
 
 ## ១២. ផ្លូវទិន្នន័យ backend (Firebase · Supabase)
 
-ច្បាប់ និងអ្នកយាមនីមួយៗរស់ក្នុង [`CLAUDE.md`](../../CLAUDE.md) (ជួរ «Supabase adapter ↔ Firebase SDK» · «Durable writes · receipts · journal» ·
+ច្បាប់ និងអ្នកយាមនីមួយៗរស់ក្នុង [`.claude/rules/`](../../.claude/rules/) (`backend-supabase.md` · `writes-recovery.md` · `pickup-cleanup.md` ៖ ជួរ «Supabase adapter ↔ Firebase SDK» · «Durable writes · receipts · journal» ·
 «Supabase rules in Postgres» · «2h/8d cleanup»)។ ផ្នែកនេះបង្ហាញតែលំហូរ ៖
 
 - **ច្រកតែមួយ** ៖ កូដមុខងារហៅ `fb` (`firebaseState.fb`) ជានិច្ច ➜ Config ឧបករណ៍ជ្រើស Firebase **ឬ** Supabase មួយ (គ្មាន dual-write)។
@@ -387,7 +387,7 @@ const pin = fieldValue('securityPinInput');
   WebSocket តែប៉ុណ្ណោះ។
 - **Supabase** ៖ ឯកសារមួយ = ជួរ `public.zoe_docs` (`tenant_id` · `root` · `key` · `value` · `seq`) · ការសរសេរធម្មតាជា `zoe_write_v2`
   (CAS តាម `p_op_id` · journal ក្នុង tab) · rules ដដែលចងក្រងជា SQL (`*_zoe_rules.sql`) · ការអានជា `zoe_pull` / `zoe_pull_delta`
-  ដាស់ដោយ broadcast Realtime `seq` · RPC ក្រុមលើម៉ាស៊ីនមេ ៖ `zoe_scan_commit_v2` (ស្កេន និងបញ្ចូលបញ្ជី ZTO ៖ ជំហានប្រូតូកូលស្កេនទាំងអស់ក្នុងការហៅមួយ) ·
+  ដាស់ដោយ broadcast Realtime `seq` · RPC ក្រុមលើម៉ាស៊ីនមេ ៖ `zoe_scan_commit_v3` (ស្កេន និងបញ្ចូលបញ្ជី ZTO ៖ ជំហានប្រូតូកូលស្កេនទាំងអស់ក្នុងការហៅមួយ) ·
   `zoe_pickup_cleanup_v1` (កញ្ចប់ «យករួច» ដែលដល់ពេល ➜ ធុងសំរាម) ➜ ចម្លើយមាន `docs` ដែលបានសរសេរ (សាងពី text) ហើយ App ដាក់ចូលទិដ្ឋភាពភ្លាម ·
   DB ដែលមិនទាន់មាន RPC ឆ្លើយ `PGRST202` ➜ App ត្រឡប់ទៅផ្លូវ `zoe_write_v2` ធម្មតា។
 - **ZTO** ៖ App ហៅ Netlify Function (`zto-order-detail`) តែប៉ុណ្ណោះ (Cookie Argus ឬ Palm) ➜ ភស្តុតាង Sign/ត្រឡប់ចូល store ក្នុងឧបករណ៍ ហើយការសរសេរ

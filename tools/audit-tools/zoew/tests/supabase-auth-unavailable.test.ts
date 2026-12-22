@@ -6,7 +6,7 @@
  *    session ត្រូវ supabase-js លុប (refresh token មិនត្រឹមត្រូវ) ➜ ឥរិយាបថដើម (គ្មាន token ➜ 401 ➜ ចាកចេញ)។
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SbNetworkError, SbRpcError } from '../../../../ZoeW/src/services/supabase-rtdb';
+import { SbNetworkError } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { SB_AUTH_STORAGE_KEY, createSupabaseTransport } from '../../../../ZoeW/src/services/supabase-transport';
 
 const URL = 'https://abcdefghijklmnopqrst.supabase.co';
@@ -113,23 +113,25 @@ describe('transport Supabase ៖ token ផុត + GoTrue មិនឆ្លើ�
         expect(net.state.rpcAuth[net.state.rpcAuth.length - 1]).toBe('Bearer fresh.token.x');
     });
 
-    it('ទិសផ្ទុយ ៖ refresh token មិនត្រឹមត្រូវ (400) ➜ supabase-js លុប session ➜ 401 ជា SbRpcError (ចាកចេញពិត)', async () => {
+    it('ទិសផ្ទុយ ៖ refresh token មិនត្រឹមត្រូវ (400) ➜ supabase-js លុប session ➜ មិនផ្ញើ RPC អនាមិក (A773 ៖ ការចាកចេញមកពី SIGNED_OUT)', async () => {
         vi.useFakeTimers();
         const net = fakeNetwork('invalid');
         const { t, local } = transportWith(net);
         const out = await drive(t.rpc('zoe_pull', {}, 20000), 30000);
         expect(local.getItem(SB_AUTH_STORAGE_KEY)).toBeNull();
         expect(out.state).toBe('rejected');
-        expect(out.error).toBeInstanceOf(SbRpcError);
-        expect(out.error.status).toBe(401);
+        expect(out.error).toBeInstanceOf(SbNetworkError);
+        expect(out.error.unsent).toBe(true);
+        expect(net.state.rpcAuth).toEqual([]);
     });
 
-    it('ទិសផ្ទុយ ៖ គ្មាន session (មិនទាន់ចូល) ➜ rpc ផ្ញើតាមធម្មតា ហើយ 401 ជា SbRpcError', async () => {
+    it('A773 ៖ គ្មាន session (មិនទាន់ចូល ឬចាកចេញរួច) ➜ គ្មាន RPC អនាមិកចេញពីឧបករណ៍', async () => {
         const net = fakeNetwork('ok');
         const { t } = transportWith(net, false);
         const out = await t.rpc('zoe_pull', {}, 5000).then((v: any) => ({ state: 'resolved', v }), (e: any) => ({ state: 'rejected', error: e }));
         expect(out.state).toBe('rejected');
-        expect((out as any).error).toBeInstanceOf(SbRpcError);
-        expect(net.state.rpcAuth).toEqual(['']);
+        expect((out as any).error).toBeInstanceOf(SbNetworkError);
+        expect((out as any).error.unsent).toBe(true);
+        expect(net.state.rpcAuth).toEqual([]);
     });
 });

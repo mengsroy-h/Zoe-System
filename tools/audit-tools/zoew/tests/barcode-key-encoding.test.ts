@@ -39,6 +39,17 @@ describe('Registry/pickup barcode identity, using actual domain functions', () =
       expect(await claimBarcodeInRegistry('AB%2EC')).toBe('claimed');
     } finally { firebaseState.fb=oldFb; firebaseState.db=oldDb; dataState.scanHistory=oldHistory; dataState.deletedItems=oldTrash; }
   });
+  it('a barcode is taken while it sits in history or in trash (any letter case), and free when it sits in neither', () => {
+    const oldHistory = dataState.scanHistory, oldTrash = dataState.deletedItems;
+    try {
+      dataState.scanHistory = [{ barcodes: [{ code: 'ZT777001' }] }] as any;
+      dataState.deletedItems = [{ trashReason: 'remove', barcodes: [{ code: 'ZT777002' }] }] as any;
+      expect(isBarcodeAlreadyUsed('zt777001 ')).toBe(true);
+      expect(isBarcodeAlreadyUsed('ZT777002')).toBe(true);
+      expect(isBarcodeAlreadyUsed('zt777002')).toBe(true);
+      expect(isBarcodeAlreadyUsed('ZT777003')).toBe(false);
+    } finally { dataState.scanHistory=oldHistory; dataState.deletedItems=oldTrash; }
+  });
   it('two closed identities must count as two; reopening one must keep the other picked up', () => {
     const parcel = { phone: '012345678', barcodes: [{ code: 'AB.C', isClosed: true }, { code: 'AB%2EC', isClosed: true }] };
     const set = applyPickupMarksToSet({}, collectPickupMarks(parcel));

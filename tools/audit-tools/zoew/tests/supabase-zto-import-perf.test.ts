@@ -289,7 +289,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                     if (counting) rpcCalls.push(fn);
                     if (fn === 'zoe_now') return NOW;
                     if (fn === 'zoe_pickup_cleanup_v1') throw new SbRpcError('Could not find the function public.zoe_pickup_cleanup_v1', 'PGRST202', 404, '');
-                    if (fn === 'zoe_scan_commit_v1' || fn === 'zoe_scan_commit_v2' || fn === 'zoe_scan_commit_v3') {
+                    if (fn === 'zoe_scan_commit_v3') {
                         scanCommitCalls++;
                         if (!options.scanCommit) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
                         inFlightWrites++;
@@ -315,7 +315,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                                     phone: item.phone, locker: item.locker, closedAt: item.closedAt };
                                 const row = stagedScanRow(null, op as any, item.phone, item.locker, item.closedAt);
                                 delete row.scanPending;
-                                if (fn !== 'zoe_scan_commit_v1' && item.signedAt) Object.assign(row.barcodes[0], { ztoSignedAt: item.signedAt, ...(item.signedExact ? { ztoSignedExact: true } : {}) });
+                                if (item.signedAt) Object.assign(row.barcodes[0], { ztoSignedAt: item.signedAt, ...(item.signedExact ? { ztoSignedExact: true } : {}) });
                                 put('zoew_scan_operations', item.opId, op);
                                 put('zoew_scan_pending', item.opId, null);
                                 put('zoew_barcode_registry', item.registryKey, { v: 2, intent: item.opId, actorUid: 'perf-user', birth: item.birth });
@@ -334,7 +334,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                                 }
                                 return { opId: item.opId, status: 'applied', replayed: false, code: item.code, registryKey: item.registryKey, targetId: item.newTargetId,
                                     itemId: item.newTargetId, scanDate: item.scanDate, merged: false, holderVerified: true, collectedSaved: true, pickupSaved: true,
-                                    pickupResetCancelled: false, barcode: row.barcodes[0], ...(fn !== 'zoe_scan_commit_v1' && item.signedAt ? { signSaved: true } : {}) };
+                                    pickupResetCancelled: false, barcode: row.barcodes[0], ...(item.signedAt ? { signSaved: true } : {}) };
                             });
                             if (broadcast && seq > startSeq) broadcast({ seq });
                             return { ok: true, startSeq, seq, now: NOW, results,
@@ -493,11 +493,10 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             expect(createScanEvidenceJournal(localStorage, 2).list(pendingScanScope())).toEqual([]);
         }, 20000);
 
-        it('commits 100 born-closed rows through zoe_scan_commit_v1 in chunks of 8 with at most 20 RPCs, at most 2 zoe_read and no delta pull', async () => {
+        it('commits 100 born-closed rows through zoe_scan_commit_v3 in chunks of 8 with at most 20 RPCs, at most 2 zoe_read and no delta pull', async () => {
             const res = await runBornClosedSupabase({ scanCommit: true, rows: 100 });
             expect(res.scanCommitCalls).toBe(13);
             expect(res.rpcCalls.filter((fn) => fn === 'zoe_scan_commit_v3')).toHaveLength(13);
-            expect(res.rpcCalls).not.toContain('zoe_scan_commit_v1');
             expect(res.rpcCalls.length, res.rpcCalls.join(',')).toBeLessThanOrEqual(20);
             expect(res.rpcCalls.filter((fn) => fn === 'zoe_read').length).toBeLessThanOrEqual(2);
             expect(res.rpcCalls.filter((fn) => fn === 'zoe_write_v2').length).toBeLessThanOrEqual(1);
@@ -518,9 +517,9 @@ describe('Supabase ZTO import performance & contention regressions', () => {
             }
         }, 60000);
 
-        it('PGRST202 from a database without zoe_scan_commit_v1 transparently falls back once and still commits all 100 rows', async () => {
+        it('PGRST202 from a database without zoe_scan_commit_v3 transparently falls back once and still commits all 100 rows', async () => {
             const res = await runBornClosedSupabase({ rows: 100 });
-            expect(res.scanCommitCalls, 'each missing RPC (v3, v2, then v1) is cached after its first miss').toBe(3);
+            expect(res.scanCommitCalls, 'a missing RPC is cached after its first miss').toBe(1);
             expect(res.tree[D]?.[DAY]).toEqual({ codDollar: 500, dodDollar: 0, totalCount: 100 });
             expect(Object.keys(res.tree[C]?.[DAY] || {})).toHaveLength(100);
             expect(createScanEvidenceJournal(localStorage, 2).list(pendingScanScope())).toEqual([]);
@@ -775,17 +774,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
         expect(flatSql, 'never redefines zoe_audit_fields_v1').not.toMatch(/function\s+private\.zoe_audit_fields_v1\b/i);
         expect(flatSql, 'never redefines private.zoe_rules()').not.toMatch(/function\s+private\.zoe_rules\s*\(/i);
 
-        expect(flatSql).toMatch(/create or replace function private\.zoe_flatten_expr_v1\(p_expr jsonb, p_slim boolean default false\) returns jsonb/i);
-        expect(flatSql).not.toContain('do $build_flat_rules$');
-        expect(flatSql).not.toContain('zoe_flatten_rules_v1');
-        expect(flatSql).not.toContain('zoe_rules_orig_root_v1');
-        expect(flatSql).not.toContain('zoe_rules_flat_root_v1');
-        expect(flatSql).not.toContain("sha256(convert_to(node::text, 'UTF8'))");
-        expect(flatSql).toMatch(/create or replace function private\.zoe_rules_flat_v1\(\) returns jsonb/i);
-        expect(flatSql).toContain('do $build_flat_hash$');
-        expect(flatSql).toMatch(/create or replace function private\.zoe_rules_orig_hash_v1\(\) returns bytea/i);
         expect(flatSql).toMatch(/create or replace function private\.zoe_eval_fast\(p_expr jsonb, p_ctx jsonb, p_scope jsonb\) returns jsonb/i);
-        expect(flatSql).toMatch(/create or replace function private\.zoe_check_location\(p_rules jsonb, p_path text\[\], p_ctx jsonb\) returns boolean/i);
 
         // Zero-bloat CEK evaluator must NOT use st_expr jsonb[] parent stack or copy cur -> 'l' onto a jsonb[] stack.
         expect(flatSql).not.toContain('st_expr jsonb[]');
@@ -805,103 +794,19 @@ describe('Supabase ZTO import performance & contention regressions', () => {
         const childValidateAnchor = "        if i = depth and (node ? 'c' or node ? 'x') then";
         expect(flatSql.split(childValidateAnchor).length).toBe(2);
         expect(flatSql).toContain("starts_with(p_path[1], 'zoew_')");
-        expect(flatSql).toContain("use_flat boolean := use_fast and (sha256(convert_to(private.zoe_rules()::text, 'UTF8')) = private.zoe_rules_orig_hash_v1());");
-        expect(flatSql).toContain('flat_node := private.zoe_rules_flat_v1() -> seg;');
 
-        // Static pre-flattened map in zoe_rules_flat_v1() must match deterministic flattening of latest *_zoe_rules.sql byte-for-byte.
-        const flattenExpr = (expr: any, slim: boolean): any => {
-            if (!expr || typeof expr !== 'object' || Array.isArray(expr)) return expr;
-            const kind = expr.t;
-            if (kind === '&&' || kind === '||') {
-                const work = [expr];
-                const parts: any[] = [];
-                while (work.length) {
-                    const it = work.pop();
-                    if (it && it.t === kind) { work.push(it.r, it.l); }
-                    else parts.push(it);
-                }
-                if (slim || parts.length >= 5) {
-                    return { t: kind === '&&' ? 'and' : 'or', a: parts.map((e) => flattenExpr(e, true)) };
-                }
-                return { t: kind, l: flattenExpr(expr.l, false), r: flattenExpr(expr.r, false) };
-            }
-            if (kind === 'm') {
-                if (slim && Object.prototype.hasOwnProperty.call(expr, 'f')) return { t: 'f', f: expr.f };
-                if (slim && expr.o && expr.o.t === 'm' && Object.prototype.hasOwnProperty.call(expr.o, 'f')) {
-                    const a = (expr.a || []).map((e: any) => flattenExpr(e, true));
-                    return a.length ? { t: 'mf', n: expr.n, h: expr.o.f, a } : { t: 'mf', n: expr.n, h: expr.o.f };
-                }
-                const out: any = { t: 'm', n: expr.n, o: flattenExpr(expr.o, slim), a: (expr.a || []).map((e: any) => flattenExpr(e, slim)) };
-                if (Object.prototype.hasOwnProperty.call(expr, 'f')) out.f = expr.f;
-                return out;
-            }
-            if (kind === 'b') return { t: 'b', o: expr.o, l: flattenExpr(expr.l, slim), r: flattenExpr(expr.r, slim) };
-            if (kind === 'u') return { t: 'u', o: expr.o, e: flattenExpr(expr.e, slim) };
-            if (kind === 'p') return { t: 'p', n: expr.n, o: flattenExpr(expr.o, slim) };
-            if (kind === 'arr') return { t: 'arr', items: (expr.items || []).map((e: any) => flattenExpr(e, slim)) };
-            return expr;
-        };
-        const flattenTree = (node: any): any => {
-            if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
-            const out: any = {};
-            if (Object.prototype.hasOwnProperty.call(node, 'w')) out.w = flattenExpr(node.w, true);
-            if (Object.prototype.hasOwnProperty.call(node, 'v')) out.v = flattenExpr(node.v, Buffer.byteLength(JSON.stringify(node.v)) > 1500);
-            if (Object.prototype.hasOwnProperty.call(node, 'c')) {
-                out.c = {};
-                for (const k of Object.keys(node.c).sort()) out.c[k] = flattenTree(node.c[k]);
-            }
-            if (Object.prototype.hasOwnProperty.call(node, 'x')) out.x = { n: node.x.n, r: flattenTree(node.x.r) };
-            return out;
-        };
-        const rulesFile = files.filter((f) => f.endsWith('_zoe_rules.sql')).at(-1)!;
-        const rules = JSON.parse(fs.readFileSync(path.join(migDir, rulesFile), 'utf8').split('$zoe_rules_json$')[1]);
-        const expectedFlatMap: Record<string, any> = {};
-        for (const k of Object.keys(rules.c).sort()) {
-            const flat = flattenTree(rules.c[k]);
-            if (canonicalJson(flat) !== canonicalJson(rules.c[k])) expectedFlatMap[k] = flat;
-        }
-        const flatMapFile = files.filter((f) => fs.readFileSync(path.join(migDir, f), 'utf8').includes('$zoe_f$')).at(-1)!;
-        const hashFile = files.filter((f) => fs.readFileSync(path.join(migDir, f), 'utf8').includes('do $build_flat_hash$')).at(-1)!;
-        expect(flatMapFile >= flatPerfFile!, 'newest pre-flattened map is the flat-eval migration or a later one').toBe(true);
-        expect(hashFile > rulesFile, 'zoe_rules_orig_hash_v1 is rebuilt after the newest *_zoe_rules.sql, or the flat path is off for every write').toBe(true);
-        expect(flatMapFile, 'pre-flattened map and rules hash are rebuilt in the same migration').toBe(hashFile);
-        for (const f of files.filter((name) => name > flatPerfFile!)) {
+        const live = (name: string) => files.filter((f) => new RegExp('create (?:or replace )?function private\\.' + name + '\\(', 'i').test(fs.readFileSync(path.join(migDir, f), 'utf8'))).at(-1);
+        const nodeFile = live('zoe_rule_node_v1');
+        expect(nodeFile, 'rules load one root at a time').toBeTruthy();
+        expect(live('zoe_check_location'), 'the live rule walk reads per-root nodes').toBe(nodeFile);
+        const nodeSql = fs.readFileSync(path.join(migDir, nodeFile!), 'utf8');
+        for (const anchor of [ancestorValidateAnchor, childValidateAnchor]) expect(nodeSql.split(anchor).length).toBe(2);
+        for (const gone of ['zoe_rules_flat_ok_v1()', 'zoe_rules_flat_v1()', 'zoe_rules_orig_hash_v1()', 'zoe_flatten_expr_v1(jsonb, boolean)'])
+            expect(nodeSql, gone + ' has no caller left and is dropped').toContain('drop function private.' + gone + ';');
+        for (const f of files.filter((name) => name > nodeFile!)) {
             const sql = fs.readFileSync(path.join(migDir, f), 'utf8');
-            if (!sql.includes('$zoe_f$') && !/create or replace function private\.zoe_validate_tree\(/i.test(sql)) continue;
-            expect(sql, f + ' no SQL comments').not.toMatch(/--|\/\*/);
-            expect(sql, f + ' no auth.jwt() read').not.toMatch(/auth\.jwt\s*\(/i);
-            expect(sql, f + ' never redefines SHA-256 pinned zoe_apply_engine_v1').not.toMatch(/function\s+private\.zoe_apply_engine_v1\b/i);
-            expect(sql, f + ' never redefines SHA-256 pinned zoe_eval').not.toMatch(/function\s+private\.zoe_eval\(/i);
-            expect(sql, f + ' never redefines SHA-256 pinned zoe_snap_val').not.toMatch(/function\s+private\.zoe_snap_val\b/i);
-            expect(sql, f + ' never redefines private.zoe_rules()').not.toMatch(/function\s+private\.zoe_rules\s*\(/i);
-            expect(sql, f + ' revokes the functions it defines').toMatch(/revoke all on function [^;]*private\.zoe_rules_flat_v1\(\)[^;]*from public, anon, authenticated, service_role;/i);
+            expect(sql, f + ' never brings back a second copy of the rules').not.toMatch(/zoe_rules_flat|zoe_rules_orig_hash/);
         }
-        const flatMapMatch = fs.readFileSync(path.join(migDir, flatMapFile), 'utf8').match(/\$zoe_f\$([\s\S]*?)\$zoe_f\$::jsonb/);
-        expect(flatMapMatch, 'static pre-flattened JSONB map literal present').toBeTruthy();
-        const actualFlatMap = JSON.parse(flatMapMatch![1]);
-        expect(Object.keys(actualFlatMap).sort(), 'static pre-flattened root keys match compiled rules').toEqual(Object.keys(expectedFlatMap).sort());
-        for (const k of Object.keys(expectedFlatMap)) {
-            expect(canonicalJson(actualFlatMap[k]), 'static flattened root ' + k + ' matches deterministic flattening').toBe(canonicalJson(expectedFlatMap[k]));
-        }
-
-        // Migration self-check must verify flat parity without touching zoe_canon or untouched zoe_docs.
-        expect(flatSql).toContain('do $flat_parity$');
-        expect(flatSql).not.toContain('private.zoe_canon(');
-
-        // Explicit revokes + RLS allowlist for all 3 new private functions.
-        expect(flatSql).toMatch(/revoke all on function private\.zoe_flatten_expr_v1\(jsonb, boolean\)/i);
-        expect(flatSql).toContain('private.zoe_rules_flat_v1()');
-        expect(flatSql).toContain('private.zoe_rules_orig_hash_v1()');
-        expect(flatSql).toContain('private.zoe_eval_fast(jsonb, jsonb, jsonb)');
-        expect(flatSql).toContain('private.zoe_check_location(jsonb, text[], jsonb)');
-
-        const rlsTestText = fs.readFileSync(path.join(REPO, 'tools', 'audit-tools', 'supabase-rls-test.js'), 'utf8');
-        for (const fnName of ['zoe_flatten_expr_v1', 'zoe_rules_flat_v1', 'zoe_rules_orig_hash_v1']) {
-            expect(rlsTestText, fnName + ' listed in EXPECT_PRIVATE_EXEC').toContain(fnName + ': []');
-        }
-        expect(rlsTestText).not.toContain('zoe_flatten_rules_v1');
-        expect(rlsTestText).not.toContain('zoe_rules_orig_root_v1');
-        expect(rlsTestText).not.toContain('zoe_rules_flat_root_v1');
     });
 
     describe('9-11. Client ZTO import serialization, cleanup pause during import, and Supabase stall-timeout resilience', () => {
@@ -1004,7 +909,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         for (const tk of touched) docSeq.set(tk, seq);
                         return { ok: true, seq, startSeq: seq - 1, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
                     }
-                    if (/^zoe_(scan_commit_v[123]|pickup_cleanup_v1)$/.test(fn)) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
+                    if (/^zoe_(scan_commit_v3|pickup_cleanup_v1)$/.test(fn)) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
                     throw new Error('Unexpected RPC ' + fn);
                 }
             };
@@ -1169,7 +1074,7 @@ describe('Supabase ZTO import performance & contention regressions', () => {
                         for (const tk of touched) docSeq.set(tk, seq);
                         return { ok: true, seq, startSeq: seq - 1, now: NOW, docs: [...touched].map((tk) => docOf(tk.split('/')[0], tk.split('/')[1])) };
                     }
-                    if (/^zoe_(scan_commit_v[123]|pickup_cleanup_v1)$/.test(fn)) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
+                    if (/^zoe_(scan_commit_v3|pickup_cleanup_v1)$/.test(fn)) throw new SbRpcError('Could not find the function public.' + fn, 'PGRST202', 404, '');
                     throw new Error('Unexpected RPC ' + fn);
                 }
             };

@@ -74,7 +74,7 @@ async function fixture() {
             scanDate: getZoneDateKey(birth, 0), phone, locker, newTargetId: newTarget(), payloadHash: payloadHash(phone, locker, closedAt), ...over };
     };
     const call = async (items: any[], actor: any = who, expected: string = tenant) =>
-        PG.as(c, actor, 'select public.zoe_scan_commit_v1($1,$2::jsonb) as r', [expected, JSON.stringify(items)]);
+        PG.as(c, actor, 'select public.zoe_scan_commit_v3($1,$2::jsonb) as r', [expected, JSON.stringify(items)]);
     const commit = async (items: any[]) => {
         const result = await call(items);
         expect(result.error).toBeUndefined();
@@ -410,9 +410,6 @@ it('authorization: anon, service_role, cross-tenant, revoked sessions and tamper
         array(select r from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r, p.oid, 'EXECUTE') order by 1)::text[] as exec
         from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.proname like 'zoe_scan_%' order by 1`)).rows;
     expect(grants.filter((row: any) => row.exec.length)).toEqual([
-        { name: 'private.zoe_scan_commit_v1', definer: true, exec: ['authenticated'] },
-        { name: 'public.zoe_scan_commit_v1', definer: false, exec: ['authenticated'] },
-        { name: 'public.zoe_scan_commit_v2', definer: false, exec: ['authenticated'] },
         { name: 'public.zoe_scan_commit_v3', definer: false, exec: ['authenticated'] }
     ]);
 });

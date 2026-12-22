@@ -1,6 +1,6 @@
 # ប្រវត្តិ Zoe-System — ការងារបច្ចុប្បន្ន និងកំណែ ZoeW React ថ្មីៗ
 
-> ⛔ **ឯកសារនេះជា *ប្រវត្តិ* មិនមែន *ច្បាប់* ទេ** — ច្បាប់ដែលត្រូវអនុវត្តរស់នៅ [`CLAUDE.md`](../CLAUDE.md) ហើយច្បាប់
+> ⛔ **ឯកសារនេះជា *ប្រវត្តិ* មិនមែន *ច្បាប់* ទេ** — ច្បាប់ដែលត្រូវអនុវត្តរស់នៅ [`CLAUDE.md`](../CLAUDE.md) និង [`.claude/rules/`](../.claude/rules/) ហើយច្បាប់
 > នីមួយៗចងទៅ **ឧបករណ៍ដែលចាក់សោវា**។ ត្រង់នេះទុក *ហេតុអ្វី* ច្បាប់មួយមាន · របៀបដែលកំហុសត្រូវរកឃើញ · **លេខដែលវាស់បាន**។
 >
 > ⛔ **ប្រវត្តិរស់នៅ ២ ឯកសារក្នុងថត `docs/` នៅ root តែប៉ុណ្ណោះ** (`CLAUDE.md` ច្បាប់ ៩) ៖
@@ -67,7 +67,8 @@
 - **📤 Publish rules Firebase 2.50.285 (ផ្នែក ២ A756)**៖ ម្ចាស់ Publish `firebase-database.rules.min.json` (២៥២ ០២១ byte) ក្នុង Console រាល់ project Firebase ➜ ផ្ទៀងថា Console ទទួល (ដែនថ្មី ២៥២ ១៦០) ➜ សាកទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ។
 - **📱 ពណ៌ងងឹតពេលបើក App 2.50.286 (ផ្នែក ២ A757)**៖ ដំឡើង APK ថ្មី ➜ បើក Dark mode ទូរស័ព្ទ ➜ បិទ App ពេញ ហើយបើកវិញ ➜ splash និងផ្ទៃមុនទំព័រ App ងងឹត មិនភ្លឹបស ➜ ☰ ➜ សៀវភៅណែនាំ ងងឹតដែរ។
 - **📧 Sentry ពេល ZTO បដិសេធ Sign 2.50.287 (ផ្នែក ២ A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail សម្រាប់ tag នេះ រង់ចាំពាក្យម្ចាស់គម្រោង។
-- **Reset និងភស្តុតាងចាស់**៖ Client អាចប្រើ active migrations ៧២ ដដែល; SQL candidate នៅ `supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql` នៅក្រៅ auto-deploy path; promote ទៅ migrations និងអនុវត្តក្រោយ backup/drain។ Production នៅ GC ២ ថ្ងៃ; ការរក្សា typed operation receipts មិនទាន់ live។ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
+- **⚡ Supabase 2.50.294 (A771–A775)**៖ ក្រោយ merge ផ្ទៀង migration `20261222010000`–`010003` ហើយវាស់ `zoe_write_v2` · `zoe_scan_commit_v3` ធៀបនឹង p50 ៤០២ · ១ ៦៨៧ ms។ ការរក្សា `zoe_business_audit` ១៨០ ថ្ងៃ ម្ចាស់ប្តូរបាន។
+- **Reset និងភស្តុតាងចាស់**៖ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
 - **ថ្ងៃយកនៃការបិទពី ZTO (A568 · A569)**៖ ផ្ទៀងលើទូរស័ព្ទពិតក្រោយ 2.50.230 ៖ ✍️ Sign · auto-close · ទាញបញ្ជី · ការងារ Sign ដែលបិទ App ភ្លាម លើកញ្ចប់ដែល ZTO Sign ម្សិលមិញ ➜ «ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃម្សិលមិញ។ ទិន្នន័យចាស់បានកែលើ server តាមសំណើម្ចាស់ (ផ្នែក ២ A568) ➜ ផ្ទៀងលើទូរស័ព្ទ ៖ «💵 ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃ 24 = ១៩ កញ្ចប់ (COD 80.01) · ថ្ងៃ 25 មិនមាន barcode ដែលម្ចាស់រាយការណ៍ · ថ្ងៃ 19–23 មានកញ្ចប់ដែល ZTO Sign ថ្ងៃនោះ។
@@ -106,6 +107,18 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.294] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A771–A776)
+
+**ZoeW** (`zoew-v556` ➜ `zoew-v558` · លេខ 2.50.293 · `zoew-v557` ជារបស់ PR #500)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules Firebase · គ្មាន Function · គ្មាន package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ · Supabase ៖ migration ថ្មី ៤។ សំណើម្ចាស់គម្រោង ៖ «deep audit … read/write/sync ល្បឿនលឿន រឹងមាំ និង ស្ថេរភាព»។
+- **Supabase** ៖ `20261222010000_zoe_rule_nodes.sql` · `20261222010001_zoe_rules.sql` ៖ ការសរសេរផ្ទុក rules តែ root ដែលប៉ះ · `20261222010002_zoe_retention.sql` ៖ កំណត់ហេតុអាជីវកម្មទុក ១៨០ ថ្ងៃ · receipt របស់ Reset មិនផុតតាម ២ ថ្ងៃ · `20261222010003_zoe_drop_unused.sql` ៖ ដក RPC ដែលគ្មានអ្នកហៅ។
+- **`src/services/supabase-transport.ts`** ៖ គ្មានវគ្គ ➜ មិនផ្ញើ RPC។ **`src/services/supabase-rtdb.ts`** · **`src/services/db-listeners.ts`** ៖ ហាងត្រូវបានបដិសេធ ➜ រាយការណ៍ម្តង។ `src/domain/pickup.ts` · `src/types/globals.d.ts` ៖ ដកកូដដែលគ្មានអ្នកប្រើ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ហាង Supabase ៖ ការស្កេន · បិទ · ដក · ស្តារ ឆ្លើយលឿនជាងមុន ជាពិសេសពេល Server បើកការភ្ជាប់ថ្មី។ ចាកចេញពីគណនី ➜ គ្មានសារ «គ្មានសិទ្ធិ» ក្លែងក្លាយ។ ហាង Firebase មិនប្រែ។
+- អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` · `pickup-reset-retention.pg.test.ts` · `supabase-auth-unavailable.test.ts` · `shop-refusal-report.test.ts` · `supabase-rpc-callers.test.ts` · `doc-scope-test` ផ្នែក ៩ (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
+- **សកម្មភាពដោយដៃ** ៖ update ZoeW គ្រប់ទូរស័ព្ទ ៖ App 2.50.280 ឬចាស់ជាង ដែលហៅតែ `zoe_scan_commit_v1` · `v2` ទទួល `PGRST202` ➜ រក្សាទុកស្កេនម្តងមួយតាមផ្លូវធម្មតា (យឺតជាង · លុយដដែល) · គ្មាន Publish rules Firebase · migration ចូល live តាម GitHub integration ពេល merge។
 
 ### ZoeW [2.50.292] — 2026-12-21 · ⌨️ iPhone ៖ ∧/∨ ទៅប្រអប់ស្វែងរកក្នុង tab ស្កេន លែងញ័រទំព័រ (A769)
 
@@ -1046,6 +1059,17 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-22 · សំណើម្ចាស់គម្រោង ៖ «deep audit ស្វែងរកចន្លោះ … read/write/sync ល្បឿនលឿន … បើមានអតិថិជនច្រើន សាខាច្រើន … Checker បៃតងក្លែងក្លាយ … Dead code … CLAUDE.md, HISTORY.md»
+
+- **A771 · Supabase ៖ ការសរសេរលើការភ្ជាប់ត្រជាក់ parse និង hash rules ទាំងមូល (Medium · ល្បឿន)**៖ PostgREST បង្វិលការភ្ជាប់ ➜ transaction ដំបូងលើការភ្ជាប់នីមួយៗបង់ថ្លៃ rules ពេញម្តងទៀត។ វាស់លើ production (ap-southeast-1 · ហៅពីភ្នំពេញ) ៖ `zoe_write_v2` p50 ៤០២ ms ដែល `zoe_read` · `zoe_pull_delta` ~២០៥ ms (ភាគច្រើនជាបណ្តាញ) ➜ Server ចំណាយ ~១៥៥ ms ក្នុងមួយការសរសេរ។ **ការកែ** ៖ តារាង `private.zoe_rule_nodes` ទុក rules មួយជួរក្នុងមួយ root · engine ផ្ទុកតែ root ដែលប៉ះ · ត្រា (stamp) ផ្ទៀងថាជួរមកពី `*_zoe_rules.sql` ដដែល · ប្រព័ន្ធ hash ចាស់ (`supabase-rules-hash-once.pg.test.ts`) ដកចេញព្រោះគ្មានអ្វីត្រូវ hash។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-rule-nodes.pg.test.ts` · `emu/supabase-rules-parity`។
+- **A771 · ការវាស់ load** (Postgres 17 ក្នុង session · ២០០ ហាង × ៣ ឧបករណ៍ · ២៦០ ២០០ ឯកសារ · ១០ ការភ្ជាប់រួម) ៖ ២០ សកម្មភាព/វិនាទី ➜ Server រវល់ ៩% · ស្កេន p50 ៤១,៦ ms p99 ៦១,៧ ms · សរសេរ p50 ៧,៥ ms p99 ១៤,២ ms · ទាញ p50 ១,៩ ms។ កូដចាស់ ៖ ស្កេន p99 ១៩៣,៩ ms · សរសេរ p95 ពេលស្ងាត់ ១៣៤ ms (ថ្មី ២៩,៧ ms)។ ព្រំដែនពេលមានរាប់រយសាខា គឺគម្រោង Supabase មិនមែនល្បឿន ៖ Free មាន ៥០០ MB និង ២០០ ការភ្ជាប់ realtime · Pro រាប់បញ្ចូល ៥០០ ការភ្ជាប់។ ⚠️ លេខនេះជា load ក្លែងធ្វើ មិនមែន production។
+- **A772 · Supabase ៖ `zoe_business_audit` រីកគ្មានព្រំដែន · receipt របស់ Reset ត្រូវ GC លុបក្រោយ ២ ថ្ងៃ (Medium)**៖ កំណត់ហេតុ ៤០ MB នៃ ៦៧ MB ទាំងមូល (~៣៦ KB/កញ្ចប់) ➜ ពេញឃ្លាំងរួមមុនហាងណាដល់ quota។ **ការកែ** ៖ `private.zoe_housekeeping()` លុបព្រឹត្តិការណ៍ចាស់ជាង ១៨០ ថ្ងៃ (≤ ៥០០ ក្នុងមួយដង) · ជួរចំណូលដែលប្រែតែ token មិនបង្កើតព្រឹត្តិការណ៍ · typed Reset receipt ត្រឹមត្រូវមិនផុត (SQL ដែលរង់ចាំក្នុង `supabase/pending-production-sql/` ក្លាយជា migration ហើយថតនោះដកចេញ)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/pickup-reset-retention.pg.test.ts` (mutant ៣ លើព្រំដែន ១៨០ ថ្ងៃ)។
+- **A773 · Supabase ៖ RPC ចេញទៅដោយគ្មានវគ្គ ពេលចាកចេញ (Low)**៖ `query_logs` ឃើញ 401 អនាមិកមួយ ៖ sign-out សម្អាតវគ្គមុនផ្ទាំងទិន្នន័យផ្តាច់ ➜ ការឆ្លើយ `anon` មើលទៅដូចបាត់សិទ្ធិ។ **ការកែ** ៖ គ្មានវគ្គ ➜ `SbNetworkError('auth-unavailable')` លើឧបករណ៍ គ្មានសំណើបណ្តាញ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-auth-unavailable.test.ts`។
+- **A774 · Sentry ៖ ហាងត្រូវបានបដិសេធម្តង ➜ ៧ ព្រឹត្តិការណ៍ (Low)**៖ listener នីមួយៗរាយការណ៍ផ្លូវរបស់ខ្លួន។ **ការកែ** ៖ កំហុសដែលបិទ listener ទាំងអស់មាន `shopRefused` ➜ សោរាយការណ៍តែមួយ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/shop-refusal-report.test.ts` (៧ លើកូដមុនកែ · ១ ក្រោយកែ)។
+- **A775 · Dead code**៖ RPC `zoe_evidence_candidates` · `zoe_scan_commit_v1` · `v2` គ្មានអ្នកហៅ ➜ migration ដក · Client ហៅតែ `v3` · `completeResetCancelledPickup()` និងប្រភេទ browser ចាស់ ៣ ដកចេញ · `_generated-state.json` ដែលមានតែ checker ប្រើ ផ្លាស់ពី `ZoeW/src` ទៅ `tools/audit-tools/zoew/runtime/generated-state.json`។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-rpc-callers.test.ts` (RPC `public` នីមួយៗត្រូវមានអ្នកហៅ ឬជាជំហាន admin ក្នុង `supabase/README.md`)។
+- **A777 · ការបំបែកកូដដោយចេតនា (mutation) រកអ្នកយាមបៃតងក្លែងក្លាយ**៖ កូដ App ត្រឹមត្រូវ តែការបំបែក ៧ កន្លែងមិនធ្វើឲ្យ checker លឿនណាធ្លាក់ ៖ កុងតាក់ «បិទតាម ZTO» បិទពេលចម្លើយកំពុងមក · ដកខណៈ cleanup កាន់ជួរ · បើកវិញកញ្ចប់ដែល ZTO Sign រួចលើជួរគ្មានផែនការបិទ (barcode មួយ និងជួរទាំងមូល) · ចម្លើយ ZTO របស់កញ្ចប់មុនលើកញ្ចប់ដែលទើបស្តារ · ស្តារលុយព្រឹត្តិការណ៍ដដែល ២ ដងក្រោយ token ធ្លាក់ចេញពី ring · barcode ក្នុងធុងសំរាមរាប់ថាប្រើរួច។ **អ្នកយាមថ្មី** ៖ `tools/audit-tools/zoew/tests/ledger-event-once.test.ts` · `scheduled-session-admission.test.ts` · `close-restamp-idempotent.test.ts` · `barcode-key-encoding.test.ts` ៖ នីមួយៗធ្លាក់លើការបំបែករបស់វា។ ការបំបែកផ្សេងដែលចាប់បានរួច ៖ ២ ម៉ោង Palm/Cookie · ៣០ ថ្ងៃ · ២ ថ្ងៃ · ត្រឡប់មុនថ្ងៃទទួល · ស្តារចុចស្ទួន · registry · ការជូនដំណឹង · ស្ថិតិចាស់។
+- **A776 · ឯកសារច្បាប់**៖ `CLAUDE.md` ធំ ~៤៥០ ០០០ តួអក្សរ ផ្ទុកពេញក្នុងគ្រប់ session ➜ ឥឡូវស្នូល ~៣៨ ០០០ តួអក្សរ + ១៤ ឯកសារតាមផ្នែកក្នុង `.claude/rules/` ដែលផ្ទុកពេលបើកឯកសារពាក់ព័ន្ធ (`paths`)។ គ្មានបន្ទាត់ច្បាប់បាត់។ អ្នកយាម ៖ `doc-scope-test` ផ្នែក ៩ (ទំហំស្នូល · ផែនទីគ្រប់ឯកសារ · glob ស្លាប់ · ឯកសារប្រភពគ្មានច្បាប់គ្រប) · `runall-runner-test` អានបញ្ជា STRICT ពី `checkers.md`។
+
 ### 2026-12-21 · សំណើម្ចាស់គម្រោង ៖ «ញ័រ ពេលចុច ∧/∨ tab បញ្ចូលកញ្ចប់ … សូមវាស់ជាក់ស្តែង»
 
 - **A769 · iPhone standalone ៖ ∨ ពីប្រអប់ Barcode ទៅប្រអប់ស្វែងរកបញ្ជីកញ្ចប់ ➜ iOS រំកិលទំព័រខណៈប្រអប់រអិល ➜ App ទាញត្រឡប់រាល់ frame ➜ ញ័រ (Medium · UI)**៖ ការវាស់ 🔬 លើ iPhone ពិត (iOS 27.2 · ih 797 · keyboard 396 · បន្ទាត់ keyboard 401) ៖ focus (គ្មាន touch) ➜ ប្រអប់ 434..471 · ផ្ទាំងបង្រួម ➜ `PANEL_SEARCH_GLIDE` (រង់ចាំស៊ុម ~៨០ ms + ២៨០ ms) ➜ ~១២០ ms ក្រោយ focus (ប្រអប់នៅកំពុងរអិល) iOS ចាប់ផ្តើមរំកិល ៖ `scroll document` sy ១–៦ ឆ្លាស់ vvt ០,៣–១១ ➜ `restoreIOSDocumentScroll()` ទាញ sy ០ រាល់ដង ➜ ញ័ររហូតការរអិលចប់ (~៤៤០ ms)។ ការសាកដំបូង (🔬 បើក) ៖ ចាប់ផ្តើមការរអិលក្នុង rAF បន្ទាប់ ➜ ញ័រ · ប្លង់កាតមុន 3cac379 (📭 margin · កម្ពស់កាត · liquid glass) ➜ ញ័រដដែល ➜ **មិនមែនមូលហេតុ** · មិនទាញត្រឡប់ ➜ iOS រំកិលដល់ ៦៤ px (header ចេញ) · គ្មានការរអិល និងរអិល ៩០ ms ➜ ០ ការរំកិល ➜ កំណែ ៩០ ms។ ប៉ុន្តែលើកំណែ ៩០ ms ម្ចាស់គម្រោង ៖ 🔬 បិទ ➜ ញ័រ · 🔬 បើក ➜ មិនញ័រ។ ការញែក (🔬 បើក) ៖ លាក់របា ➜ ញ័រ · របាតែឯង មិនវាស់ ➜ ញ័រ · វាស់តែពេលព្រឹត្តិការណ៍ ➜ ញ័រ · មានតែរបា + វាស់រាល់ frame (អក្សររបាប្តូររាល់ frame) ➜ មិនញ័រ។ ការសាក (🔬 បិទ) ៖ ការអាន transform + ទីតាំងរាល់ frame ៣០០ ms ➜ ញ័រ · រអិល ២៨០ ms · រអិល ៩០ ms · រអិលដោយ `margin-top` · រអិល ៩០ ms + អក្សរមើលមិនឃើញប្តូររាល់ frame ➜ ញ័រទាំងអស់ · **គ្មានការរអិល ➜ មិនញ័រ** តែ tab មើលលេខ · ដកកញ្ចប់ ៖ ការរអិលបន្ទាបទំព័រ (ប្រអប់ Barcode ចុះ ៧២ / ១០ px) នៅដំណើរការ ➜ ប្រអប់ 35 ➜ 107 (ជ្រុលក្រោម header) ➜ `stopPanelGlide()` លើ main · side ➜ ម្ចាស់គម្រោង ៖ «ល្អទាំងអស់»។ ការសាកមុន (PR #497 ៖ ទុកការរំកិល ≤ ២៤ / ≤ ៤៨ px · `overflow-anchor: none`) មិនជួយ។ ការកែ ៖ ផ្នែក ១ [2.50.292] · អ្នកយាម `ios-accessory-search-glide.test.ts`។
@@ -1868,7 +1892,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `daily-collected-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `db-stall-guard-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `dependency-security-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `doc-scope-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `doc-scope-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `dom-hygiene` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `duplicate-money-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
 | `duplicate-scan-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
@@ -2089,7 +2113,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/backend-switch-late-sdk.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/backend-url-canonical.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/backup-config-private-files.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/barcode-key-encoding.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/barcode-key-encoding.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/barcode-origin.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/batch-scan-save-outcome.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/batch-scan.test.ts` | — | ផ្នែក ៨ |
@@ -2117,7 +2141,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/closer-per-device.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/code128-parity.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/collected-deduction-landed.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
@@ -2200,6 +2224,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/label-printer.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/late-commit-stale-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/layout-react-node-ownership.test.tsx` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/ledger-event-once.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ledger-late-session-notice.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ledger-native-retry-identity.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ledger-not-applied-retry.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ |
@@ -2315,6 +2340,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-repair-truth-contract.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-reset-definite-outcome.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/pickup-reset-retention.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-resume-owner.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2387,6 +2413,7 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/scan-save-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scheduled-session-admission.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/sdk-audit-clock-fixture.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/search-glide-hold.test.ts` | — | ផ្នែក ៨ |
@@ -2409,12 +2436,13 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/shop-device-note.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/shop-expiry.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/shop-pending-cleanup.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/shop-refusal-report.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/static-checker-contracts.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-account-transport.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-account.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-audit-archive-order.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/supabase-auth-unavailable.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-auth-unavailable.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-auth-write-ownership.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-batch-concurrency.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-batch-reply-linear.pg.test.ts` | ផ្នែក ២ | — |
@@ -2452,7 +2480,8 @@ Release មួយដែលយឺតអាចជួបស្ថានភាព re
 | `tools/audit-tools/zoew/tests/supabase-realtime-race.test.ts` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-realtime-stale-payload.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-realtime-ws.test.ts` | — | ផ្នែក ៧ |
-| `tools/audit-tools/zoew/tests/supabase-rules-hash-once.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/supabase-rpc-callers.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/supabase-rule-nodes.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-scan-refusal-evidence.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |

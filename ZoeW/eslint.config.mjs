@@ -8,7 +8,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 const REPO = fileURLToPath(new URL('../', import.meta.url));
 
 export default tseslint.config(
-    { ignores: ['**/dist/**', '**/dist-audit/**', '**/node_modules/**', '**/public/**', '**/android/**', '**/src/_generated-state.json'] },
+    { ignores: ['**/dist/**', '**/dist-audit/**', '**/node_modules/**', '**/public/**', '**/android/**'] },
 
     {
         basePath: REPO,

@@ -42,7 +42,6 @@ ZoeKeyGen (គ្មាន SMS · គ្មានការបង់ប្រា�
 | `zoe_restore_context_v1(source_id, token, target_id, expected_generation)` · `zoe_restore_attest_v1(envelope, signature)` | trusted Function តាម session របស់សមាជិក | Context របស់ប្រតិបត្តិការខ្លួនឯង និង signed server authority សម្រាប់ ZTO Restore; DB ផ្ទៀង HMAC, source/claim/session/revision និងម៉ោងនៅពេលសរសេរ។ ការហៅដោយ client គ្មាន signature ត្រឹមត្រូវមិនផ្ដល់សិទ្ធិ។ |
 | `zoe_write(op_id, ops)` | authenticated (client ចាស់) | Contract ចាស់ដែលមិនមាន expected tenant; មិនការពារការផ្ទេរ UID ចាស់ទៅហាងថ្មី។ កុំផ្ទេរ membership ខណៈនៅមាន client ចាស់។ |
 | `zoe_read(root, key?)` · `zoe_pull(since, limit, full_head?)` · `zoe_now()` | authenticated (សមាជិកហាងសកម្ម) | អានទិន្នន័យហាង និងម៉ោង server; មិនប្ដូរ tenant របស់ operation ក្នុង journal។ |
-| `zoe_evidence_candidates(root, before, limit)` | authenticated (សមាជិកហាងសកម្ម) | រាយកំណត់ត្រាភស្តុតាងចាស់ (`zoew_scan_operations` · `zoew_registry_releases` · `zoew_trash_consumptions`) របស់ហាងខ្លួនឯង ≤ ២០០ តាមអាយុ (អានតែប៉ុណ្ណោះ) ➜ App លុបតាម rules |
 | `zoe_evidence_candidates_page(root, before, limit, after)` | authenticated (សមាជិកហាងសកម្ម) | អានភស្តុតាងចាស់របស់ហាងខ្លួនឯង ≤ ២០០ ក្នុងមួយទំព័រ តាម key (`COLLATE "C"`)។ ទំព័រដំបូង `after = null`; ទំព័របន្ទាប់ផ្ញើ key ចុងក្រោយ ដើម្បីអាន key ធំជាង ទោះ key នោះត្រូវលុបហើយ។ ត្រូវមាន RPC នេះមុនប្រើ cleanup client ថ្មី; RPC ចាស់នៅតាមអាយុដដែល។ |
 | `note_my_device(serial, model?, platform?)` | authenticated (សមាជិកហាងសកម្ម) | កត់ឧបករណ៍បច្ចុប្បន្នក្នុងហាងខ្លួនឯង |
 | `admin_extend_tenant(tenant_id, days, expected_expires_at)` | admin | ពន្យារសុពលភាពដោយផ្ទៀងតម្លៃមុន ដើម្បីទប់ការពន្យារស្ទួនពេលសំណើជាន់គ្នា |
@@ -131,14 +130,6 @@ npx supabase@3.0.0 migration repair --status applied <version> <version> … --r
 
 ⛔ **migration ដែលមានក្នុង `main` រួច កុំកែ កុំលុប កុំប្តូរឈ្មោះ** ៖ ការ deploy អនុវត្តតែ version ថ្មី ➜ ការកែឯកសារចាស់ **មិនទៅដល់ Database ទេ (ស្ងាត់)**។
 ការប្តូរ schema = ឯកសារ `YYYYMMDDHHMMSS_<ឈ្មោះ>.sql` **ថ្មី** ដែល version ក្រោយគេ (`supabase-datastore-test` ធ្លាក់ពេលឯកសារក្នុង `origin/main` ប្រែ ឬ version ថ្មីនៅមុន)។
-
-### SQL រង់ចាំអនុវត្តនៅ production
-
-[`pending-production-sql/`](pending-production-sql) រក្សា SQL សម្រាប់ការពិនិត្យមុនអនុវត្តនៅ production។ ថតនេះនៅក្រៅ `migrations/` ដូច្នេះ GitHub integration និង `db push` មិនយក SQL ក្នុងថតនេះទៅអនុវត្ត។ ការបញ្ចូល client ដែលប្រើ schema បច្ចុប្បន្នអាចទុក SQL ទាំងនេះឱ្យរង់ចាំបាន។
-
-តេស្ត `pickup-reset-retention.pg.test.ts` អនុវត្ត migration សកម្មជាមុន រួចអនុវត្ត SQL retention ពីថតនេះដោយបញ្ជាក់ផ្លូវច្បាស់លាស់ ក្នុង PostgreSQL សាកល្បងដែលតេស្តបង្កើតនិងគ្រប់គ្រងផ្ទាល់។ តេស្តធម្មតានិង driver Reset អនុវត្តតែ `migrations/` ដើម្បីផ្ទៀង schema បច្ចុប្បន្ន។
-
-មុនដាក់ SQL រង់ចាំចូល `migrations/` ត្រូវបើក PR Database ដាច់ដោយឡែក ក្រោយម្ចាស់បានរៀបចំ backup និងផ្អាក writer ដែលពាក់ព័ន្ធរួច ហើយបានអនុម័ត target និងការអនុវត្ត។ ពិនិត្យ migration ចុងក្រោយម្ដងទៀត; បើត្រូវការលេខ version ថ្មី ប្រើ `supabase migration new` ហើយផ្ទេរ SQL ដែលបានពិនិត្យទៅឯកសារថ្មី មុនរត់តេស្តឡើងវិញ។ កុំអនុវត្តថតរង់ចាំនេះទាំងមូលទៅ hosted target។
 
 ### អនុវត្ត migration សកម្មដោយដៃ
 

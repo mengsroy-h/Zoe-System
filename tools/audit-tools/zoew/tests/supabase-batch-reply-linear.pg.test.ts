@@ -8,7 +8,7 @@ import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 
 // ⛔ ច្បាប់ CLAUDE «Supabase rules in Postgres» (A157) ៖ ⛔ គ្មាន jsonb_agg / jsonb_object_agg លើតម្លៃឯកសារ zoe_docs ទេ —
 //    PostgreSQL 17 ចំណាយការ៉េតាមទំហំតម្លៃនីមួយៗ (វាស់ ៖ ឯកសារ ៨០០០ key ➜ ~៣០០ms ធៀបនឹង string_agg ~៣០ms) ➜ ហាងធំជាប់ statement_timeout 8s។
-//    RPC ក្រុម zoe_scan_commit_v1 · zoe_batch_commit_v1 (zoe_scan_commit_v2 · zoe_pickup_cleanup_v1) និង zoe_find_barcode_holders
+//    RPC ក្រុម zoe_batch_commit_v1 (zoe_scan_commit_v3 · zoe_pickup_cleanup_v1) និង zoe_find_barcode_holders
 //    ឆ្លើយ docs ដែលបានសរសេរ (ឯកសារ collected/pickup ប្រចាំថ្ងៃរាប់ពាន់ key) ➜ ត្រូវសាងពី text (string_agg) ដូច zoe_pull។
 // ១. រចនាសម្ព័ន្ធ ៖ definition ចុងក្រោយ (live) នៃគ្រប់ function ក្នុង migrations គ្មាន aggregate jsonb លើ `.value` អានពី public.zoe_docs ·
 //    អ្នកចាប់ត្រូវចាប់ definition ចាស់ (ពិសោធបញ្ច្រាស) ហើយមិនចាប់ zoe_pull (string_agg)។
@@ -62,7 +62,9 @@ function documentValueAggregates(body: string) {
 function liveDefinitions() {
     const live = new Map<string, { name: string, file: string, body: string }>();
     for (const file of migrationFiles()) {
-        for (const def of functionDefinitions(fs.readFileSync(path.join(MIGRATIONS, file), 'utf8'), file)) live.set(def.name, def);
+        const sql = fs.readFileSync(path.join(MIGRATIONS, file), 'utf8');
+        for (const [, name] of sql.matchAll(/^drop function (?:if exists )?((?:public|private)\.\w+)\(/gm)) live.delete(name);
+        for (const def of functionDefinitions(sql, file)) live.set(def.name, def);
     }
     return live;
 }
@@ -70,7 +72,7 @@ function liveDefinitions() {
 it('រចនាសម្ព័ន្ធ ៖ definition live គ្មាន jsonb_agg/jsonb_object_agg លើតម្លៃ zoe_docs · អ្នកចាប់ចាប់ definition ចាស់ និងមិនចាប់ string_agg', () => {
     const live = liveDefinitions();
     expect(live.size).toBeGreaterThan(100);
-    for (const name of ['private.zoe_scan_commit_v1', 'private.zoe_batch_commit_v1', 'public.zoe_find_barcode_holders', 'public.zoe_pull']) {
+    for (const name of ['private.zoe_batch_commit_v1', 'public.zoe_find_barcode_holders', 'public.zoe_pull']) {
         expect(live.has(name), name + ' មាន definition').toBe(true);
     }
     const offenders = [...live.values()].map((def) => ({ name: def.name, file: def.file, aggregates: documentValueAggregates(def.body) }))
@@ -131,13 +133,13 @@ async function bigShop(keys: number) {
 
 async function timedCommit(shop: any, phone: string) {
     const t0 = process.hrtime.bigint();
-    const res = await PG.as(c, shop.who, 'select public.zoe_scan_commit_v2($1,$2::jsonb) as r', [shop.tenant, JSON.stringify([shop.item(phone)])]);
+    const res = await PG.as(c, shop.who, 'select public.zoe_scan_commit_v3($1,$2::jsonb) as r', [shop.tenant, JSON.stringify([shop.item(phone)])]);
     const ms = Number(process.hrtime.bigint() - t0) / 1e6;
     expect(res.error).toBeUndefined();
     return { ms, out: res.rows[0].r };
 }
 
-it('PostgreSQL ពិត ៖ docs ក្នុងចម្លើយ zoe_scan_commit_v2 ស្មើជួរ zoe_docs ពិត · ឯកសារ ៨ ដងធំ មិនចំណាយការ៉េ', async () => {
+it('PostgreSQL ពិត ៖ docs ក្នុងចម្លើយ zoe_scan_commit_v3 ស្មើជួរ zoe_docs ពិត · ឯកសារ ៨ ដងធំ មិនចំណាយការ៉េ', async () => {
     const small = await bigShop(2500);
     const large = await bigShop(20000);
     await timedCommit(small, '012000001');

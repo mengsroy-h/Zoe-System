@@ -324,18 +324,6 @@ async function body(c, rec, extra) {
     await admin(A.id, [{ k: 'set', p: [EV, evId('1')], v: evOp(evId('1'), 1000) }, { k: 'set', p: [EV, evId('2')], v: evOp(evId('2'), 500) },
         { k: 'set', p: [EV, evId('3')], v: evOp(evId('3'), evNow) }]);
     await admin(B.id, [{ k: 'set', p: [EV, evId('4')], v: evOp(evId('4'), 100) }]);
-    const candidates = async (who, root, before, limit) => {
-        const r = await as(c, who, 'select public.zoe_evidence_candidates($1, $2, $3) as r', [root, before, limit]);
-        return r.rows ? r.rows[0].r : r;
-    };
-    const evOne = await candidates(A.who, EV, evNow - 1000, 1);
-    const evAll = await candidates(A.who, EV, evNow - 1000, 50);
-    rec('zoe_evidence_candidates ៖ តែកំណត់ត្រាចាស់ជាង before · តម្រៀបតាមអាយុ · limit', Array.isArray(evOne.docs) && evOne.docs.map((d) => d.k).join() === evId('2')
-        && evAll.docs.map((d) => d.k).join() === [evId('2'), evId('1')].join(), { one: evOne.docs, all: evAll.docs && evAll.docs.map((d) => d.k) });
-    const evB = await candidates(B.who, EV, evNow - 1000, 50);
-    rec('zoe_evidence_candidates ៖ ហាងនីមួយៗឃើញតែកំណត់ត្រារបស់ខ្លួន', evB.docs.map((d) => d.k).join() === evId('4'), evB.docs);
-    rec('zoe_evidence_candidates ៖ root ក្រៅបញ្ជី · limit លើស ២០០ ➜ បដិសេធ', !!(await candidates(A.who, REG, evNow, 10)).error && !!(await candidates(A.who, EV, evNow, 201)).error);
-    rec('zoe_evidence_candidates ៖ anon ➜ បដិសេធ', denied(await as(c, ANON, 'select public.zoe_evidence_candidates($1, $2, $3)', [EV, evNow, 10])));
     const evDel = await write(A.who, [{ k: 'set', p: [EV, evId('2')], v: null }]);
     const evYoung = await write(A.who, [{ k: 'set', p: [EV, evId('3')], v: null }]);
     rec('rules ៖ លុបកំណត់ត្រាចាស់ (committed · គ្មាន registry/scan_pending) បាន · កំណត់ត្រាថ្មីបដិសេធ', !!evDel && evDel.ok === true && !!evYoung && !evYoung.ok
@@ -343,7 +331,7 @@ async function body(c, rec, extra) {
     await admin(A.id, [{ k: 'set', p: [EV, evId('1')], v: null }, { k: 'set', p: [EV, evId('3')], v: null }]);
     await admin(B.id, [{ k: 'set', p: [EV, evId('4')], v: null }]);
 
-    // Key pages advance past held evidence even when every timestamp ties. The legacy age-order RPC stays available.
+    // Key pages advance past held evidence even when every timestamp ties.
     const candidatePage = async (who, root, before, limit, after = null) => {
         const r = await as(c, who, 'select public.zoe_evidence_candidates_page($1, $2, $3, $4) as r', [root, before, limit, after]);
         return r.rows ? r.rows[0].r : r;
@@ -385,13 +373,10 @@ async function body(c, rec, extra) {
         const page = await candidatePage(A.who, root, evNow, 50);
         const first = await candidatePage(A.who, root, evNow, 1);
         const next = await candidatePage(A.who, root, evNow, 50, 'retention_2');
-        const legacy = await candidates(A.who, root, evNow, 50);
         rec('evidence key pages: ' + root + ' uses deletedAt, strict age cutoff and C key order',
             page.docs.map((d) => d.k).join() === 'retention_10,retention_2,retention_A,retention_a'
             && first.docs.map((d) => d.k).join() === 'retention_10'
             && next.docs.map((d) => d.k).join() === 'retention_A,retention_a', { docs: page.docs, first: first.docs, next: next.docs });
-        rec('legacy evidence RPC: ' + root + ' keeps age ordering after adding key pages',
-            legacy.docs.length === 4 && legacy.docs[0].k === 'retention_2' && legacy.docs[3].k === 'retention_10', legacy.docs);
         await admin(A.id, rows.map((row) => ({ ...row, v: null })));
     }
     const evInvalidPages = [
@@ -485,6 +470,13 @@ async function body(c, rec, extra) {
     const crossFence = await as(c, A.who, 'select public.zoe_write($1, $2::jsonb)', [newOp(), JSON.stringify([
         { k: 'set', p: [HIST, 'tgt1'], v: Object.assign(item('tgt1'), { restoreClaimId: 'src1', restoreClaimToken: 'tokB' }) }])]);
     rec('rules lookup ឆ្លង tenant ៖ claim ស្តារនៅ B មិនធ្វើឲ្យ fence របស់ A ឆ្លង', !!crossFence.error && crossFence.error.message === 'permission_denied', crossFence);
+    const crossDay = { codDollar: 6, dodDollar: 0, totalCount: 1 }, crossOps = (rate, cod) => [{ k: 'set', p: [DAILY, '2026-10-29'], v: { ...crossDay, codDollar: cod } }, { k: 'set', p: ['zoew_settings', 'exchange_rate'], v: rate }];
+    const crossOk = await as(c, A.who, 'select public.zoe_write($1, $2::jsonb) as r', [newOp(), JSON.stringify(crossOps(4100, 6))]);
+    const crossBad = [];
+    for (const ops of [crossOps(-1, 7), crossOps(4200, -7)]) crossBad.push(await as(c, A.who, 'select public.zoe_write($1, $2::jsonb)', [newOp(), JSON.stringify(ops)]));
+    const crossRate = (await read(A.who, 'zoew_settings')).docs.find((d) => d.k === 'exchange_rate');
+    rec('ops ឆ្លង root ៖ root នីមួយៗប្រើច្បាប់ខ្លួន (ត្រូវទាំងពីរ ➜ ok · មួយខុស ➜ បដិសេធទាំងមូល)', !crossOk.error && crossOk.rows[0].r.ok === true
+        && crossBad.every((r) => r.error?.message === 'permission_denied') && crossRate?.v === 4100, { crossOk, crossBad, crossRate });
     await admin(A.id, [{ k: 'set', p: [TRASH, 'src1'], v: Object.assign(item('src1'), { deletedAt: 1790000000000, trashReason: 'delete', isFromDeletion: true,
         restoreClaim: { token: 'tokA', claimedAt: Date.now(), targetId: 'tgt1' } }) }]);
     const ownFence = await write(A.who, [{ k: 'set', p: [HIST, 'tgt1'], v: Object.assign(item('tgt1'), { restoreClaimId: 'src1', restoreClaimToken: 'tokA' }) }]);
@@ -1085,7 +1077,8 @@ const MUTATIONS = [
         ["                child := to_jsonb((child #>> '{}')::float8);", "                child := child;"]]],
     ['op_id មិន idempotent', "    if found then\n        return prior || jsonb_build_object('replayed', true, 'now', now_ms);\n    end if;", ''],
     ['មិនពិនិត្យ path ជាន់', "        where x.b is not null and cardinality(x.b) <= cardinality(x.a) and x.a[1:cardinality(x.b)] = x.b", "        where false"],
-    ['មិន enforce rules', "    if p_enforce then\n        rules := private.zoe_rules();", "    if false then\n        rules := private.zoe_rules();"],
+    ['មិន enforce rules', "    if p_enforce then\n        rules := private.zoe_rule_node_v1('');", "    if false then\n        rules := private.zoe_rule_node_v1('');"],
+    ['rules តាម root មិនប្តូរពេល ops ឆ្លង root (ប្រើច្បាប់ root មុន)', "            if rules_root is distinct from loc_path[1] then", "            if rules_root is null then"],
     ['tombstone មិនបាន seq ថ្មី (delta ខកខានការលុប)', "            set value = excluded.value, seq = excluded.seq, updated_at = excluded.updated_at;",
         "            set value = excluded.value, seq = case when excluded.value is null then z.seq else excluded.seq end, updated_at = excluded.updated_at;"],
     ['pull ពី 0 រួម tombstone', "    if full_sync then\n        full_head := head;\n    end if;\n", ''],
@@ -1253,16 +1246,17 @@ async function rulesCompilerGuardRegression() {
                 if (value.t === '&&' && value.r?.t === 'f03_registry_key') { count++; return strip(value.l); }
                 return Array.isArray(value) ? value.map(strip) : Object.fromEntries(Object.entries(value).map(([key, child]) => [key, strip(child)]));
             };
-            const current = generator.compileRules(rules), unguarded = JSON.parse(JSON.stringify(rules));
+            const current = generator.compileRulesTree(rules), unguarded = JSON.parse(JSON.stringify(rules));
             const at = node['.validate'].indexOf(guard);
             const prefix = node['.validate'].slice(0, at);
             assert.match(prefix, /&&\s*$/);
             unguarded.rules.zoew_registry_releases.$releaseId['.validate'] = prefix.replace(/&&\s*$/, '')
                 + node['.validate'].slice(at + guard.length);
             assert.notEqual(unguarded.rules.zoew_registry_releases.$releaseId['.validate'], node['.validate']);
-            assert.deepEqual(strip(current), generator.compileRules(unguarded));
+            assert.deepEqual(strip(current), generator.compileRulesTree(unguarded));
             assert.equal(count, 1);
             assert.equal(hasIntrinsic(current.c.zoew_registry_releases.x.r.v), true);
+            assert.equal(JSON.stringify(generator.compileRules(rules)).split('"f03_registry_key"').length - 1, 1);
         });
         check('C03-guard-scope-is-exact-release-scope', () => {
             for (const other of [[], ['$itemId'], ['$releaseId', '$other']]) assert.throws(() => parseExpression(guard, other));
@@ -1549,7 +1543,7 @@ async function foldHintEquivalence() {
     try {
         await c.query(migrationSql);
         const gen = await import(require('url').pathToFileURL(path.join(ROOT, 'supabase', 'scripts', 'rtdb-rules.mjs')).href);
-        const tree = gen.compileRules(JSON.parse(fs.readFileSync(path.join(ROOT, 'firebase-database.rules.json'), 'utf8')));
+        const tree = gen.compileRulesTree(JSON.parse(fs.readFileSync(path.join(ROOT, 'firebase-database.rules.json'), 'utf8')));
         const seen = new Set(), samples = [];
         const collect = (expr, loc, vars) => {
             if (!expr || typeof expr !== 'object') return;

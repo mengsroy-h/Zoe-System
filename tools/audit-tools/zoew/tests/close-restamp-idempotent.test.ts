@@ -7,6 +7,7 @@ import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { clearZtoPickupStatusStore, runZtoStatusSweep } from '../../../../ZoeW/src/features/zto-status';
+import { barcodeSignIdentity } from '../../../../ZoeW/src/domain/barcode';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { pickupBarcodeKey } from '../../../../ZoeW/src/domain/pickup';
@@ -218,6 +219,64 @@ describe('closing a barcode that the server already holds closed keeps its close
         expect(barcodeOf(code).closedAt).toBeUndefined();
         expect(server().isClosed).toBe(false);
         expect(server().closedAt).toBeUndefined();
+    });
+});
+
+describe('a row without a close plan (barcode without createdAt) still obeys the server row inside the transaction', () => {
+    const planless = (code: string, closed: boolean, onServer: Record<string, unknown> = {}) => {
+        seed([code], closed ? [code] : []);
+        const row = server();
+        delete row.barcodes[0].createdAt;
+        dataState.scanHistory = [JSON.parse(JSON.stringify(row))];
+        Object.assign(row.barcodes[0], onServer);
+        setPath(HISTORY + '/it1', row);
+    };
+
+    it('1. phone B holds an old view ៖ reopening a parcel ZTO already signed is refused and writes nothing', async () => {
+        const code = 'ZTR2000001';
+        planless(code, true, { ztoSignedAt: T0 });
+        const before = server();
+        expect(await applyBarcodeCloseChange('it1', code, false, { silent: true, showModal: false })).toBe(false);
+        expect(server()).toEqual(before);
+        expect(dataState.scanHistory[0].barcodes[0].isClosed, 'the view returns to closed').toBe(true);
+    });
+
+    it('2. reverse ៖ the same row not signed by ZTO reopens', async () => {
+        const code = 'ZTR2000002';
+        planless(code, true);
+        await applyBarcodeCloseChange('it1', code, false, { silent: true, showModal: false });
+        expect(barcodeOf(code).isClosed).toBe(false);
+        expect(barcodeOf(code).closedAt).toBeUndefined();
+    });
+
+    it('2b. the whole row ៖ reopening is refused when ZTO signed any barcode on the server · reopens when none is signed', async () => {
+        const code = 'ZTR2000005';
+        planless(code, true, { ztoSignedAt: T0 });
+        const before = server();
+        await toggleCloseStatus('it1');
+        expect(server()).toEqual(before);
+        planless(code, true);
+        await toggleCloseStatus('it1');
+        expect(server().isClosed).toBe(false);
+        expect(barcodeOf(code).isClosed).toBe(false);
+    });
+
+    it('3. a ZTO answer about the earlier parcel never closes the row another phone restored meanwhile', async () => {
+        const code = 'ZTR2000003';
+        planless(code, false, { restoredAt: NOW - 60000 });
+        const expectedSignIdentity = barcodeSignIdentity(dataState.scanHistory[0], dataState.scanHistory[0].barcodes[0]);
+        const before = server();
+        expect(await applyBarcodeCloseChange('it1', code, true, { silent: true, showModal: false, expectedSignIdentity })).toBe(false);
+        expect(server()).toEqual(before);
+    });
+
+    it('4. reverse ៖ the answer about the same parcel closes it', async () => {
+        const code = 'ZTR2000004';
+        planless(code, false);
+        const expectedSignIdentity = barcodeSignIdentity(dataState.scanHistory[0], dataState.scanHistory[0].barcodes[0]);
+        await applyBarcodeCloseChange('it1', code, true, { silent: true, showModal: false, expectedSignIdentity });
+        expect(barcodeOf(code).isClosed).toBe(true);
+        expect(barcodeOf(code).closedAt).toBe(NOW);
     });
 });
 

@@ -169,8 +169,6 @@ scenario('journal observation follows current v2 entries and preserves legacy HO
     localStorage.setItem(window.CLEANUP_LEGACY_JOURNAL_KEY, 'null');
     check('malformed legacy cleanup cannot look empty', window.__state().cleanupJournal === -1);
     entries.clear();
-    localStorage.setItem('zoew_pickup_completed_v2:receipt', JSON.stringify({ id: 'receipt', outcome: 'reset-cancelled' }));
-    check('terminal pickup receipt is not a pending journal entry', window.__state().pickupJournal === 0);
     delete window.CLEANUP_JOURNAL_KEY;
     check('missing current cleanup key export fails closed', window.__state().cleanupJournal === -1);
     window.CLEANUP_JOURNAL_KEY = cleanupPrefix;

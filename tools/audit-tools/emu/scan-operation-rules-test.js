@@ -153,9 +153,9 @@ async function setupPostgres() {
     const fresh = await pgHarness.freshDb('default-grants'); pgConnection = fresh.c;
     const migrations = fs.readdirSync(path.join(ROOT, 'supabase', 'migrations')).filter(name => /^\d{14}_[a-z0-9_]+\.sql$/.test(name)).sort();
     for (const migration of migrations) await pgConnection.query(fs.readFileSync(path.join(ROOT, 'supabase', 'migrations', migration), 'utf8'));
-    const { compileRules, rulesSql } = await import(pathToFileURL(path.join(ROOT, 'supabase', 'scripts', 'rtdb-rules.mjs')).href);
+    const { compileRules, compileRulesTree, rulesSql } = await import(pathToFileURL(path.join(ROOT, 'supabase', 'scripts', 'rtdb-rules.mjs')).href);
     const canonical = JSON.parse(fs.readFileSync(path.join(ROOT, 'firebase-database.rules.json'), 'utf8'));
-    if (canonical.rules.zoew_daily_pickup_cod_dod.$date.restoreGuard) assertRestoreGuardRuleScope(compileRules(canonical));
+    if (canonical.rules.zoew_daily_pickup_cod_dod.$date.restoreGuard) assertRestoreGuardRuleScope(compileRulesTree(canonical));
     const newest = migrations.filter(name => name.endsWith('_zoe_rules.sql')).at(-1);
     assert.equal(fs.readFileSync(path.join(ROOT, 'supabase', 'migrations', newest), 'utf8'), rulesSql(compileRules(canonical)), 'migration ត្រូវ byte-exact canonical');
     const tenant = (await pgConnection.query("insert into public.tenants (name, branch_code, expires_at) values ('scan-rules', '100001', now() + interval '30 days') returning id")).rows[0].id;

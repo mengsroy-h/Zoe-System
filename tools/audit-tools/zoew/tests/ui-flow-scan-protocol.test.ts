@@ -98,7 +98,7 @@ it('browser callback ពិត៖ ប្រណាំងពេល server បិ�
     const context: any = vm.createContext({ window: fixture, fb: firebaseState.fb, Date });
     fixture.uiState = uiState;
     // Browser exposes the exported state object, not every new state field as a global.
-    const generated = JSON.parse(fs.readFileSync('src/_generated-state.json', 'utf8'));
+    const generated = JSON.parse(fs.readFileSync('../tools/audit-tools/zoew/runtime/generated-state.json', 'utf8'));
     expect(generated.uiState.some((field: any) => field.name === 'toasts')).toBe(false);
     expect(() => vm.runInContext('toasts.filter(() => true)', context)).toThrow('toasts is not defined');
     expect(vm.runInContext('window.uiState', context)).toBe(uiState);

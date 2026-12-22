@@ -125,8 +125,11 @@ describe('Supabase ៖ migration ចាក់សោ', () => {
         expect(node).toContain('n.root = p_root and n.stamp = live');
         const nodesFile = files.find((f) => read(f).includes('create table private.zoe_rule_nodes'))!;
         for (const gone of ['zoe_rules_flat_ok_v1', 'zoe_rules_flat_v1', 'zoe_rules_orig_hash_v1']) {
-            expect(read(nodesFile)).toContain('drop function private.' + gone + '();');
-            expect(files.filter((f) => f > nodesFile && read(f).includes(gone))).toEqual([]);
+            const later = files.filter((f) => f >= nodesFile && read(f).includes(gone));
+            expect(later).toHaveLength(1);
+            expect(later[0] > nodesFile).toBe(true);
+            expect(read(later[0]).split(gone)).toHaveLength(2);
+            expect(read(later[0])).toContain('drop function private.' + gone + '();');
         }
     });
     it('rules ដែលបាន compile មានសោ sheet ក្នុង history', () => {

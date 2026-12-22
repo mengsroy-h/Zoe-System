@@ -425,12 +425,6 @@ begin
 end
 $$;
 
-drop function private.zoe_check_location(jsonb, text[], jsonb);
-drop function private.zoe_rules_flat_ok_v1();
-drop function private.zoe_rules_flat_v1();
-drop function private.zoe_rules_orig_hash_v1();
-drop function private.zoe_flatten_expr_v1(jsonb, boolean);
-
 revoke all on function private.zoe_rule_node_v1(text),
     private.zoe_check_location(jsonb, jsonb, text[], jsonb)
     from public, anon, authenticated, service_role;

@@ -108,7 +108,7 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.294] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A771–A780)
+### ZoeW [2.50.294] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A771–A781)
 
 **ZoeW** (`zoew-v557` ➜ `zoew-v558`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules Firebase · គ្មាន Function · គ្មាន package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ · Supabase ៖ migration ថ្មី ៤។ សំណើម្ចាស់គម្រោង ៖ «deep audit … read/write/sync ល្បឿនលឿន រឹងមាំ និង ស្ថេរភាព»។
 - **Supabase** ៖ `20261222010000_zoe_rule_nodes.sql` · `20261222010001_zoe_rules.sql` ៖ ការសរសេរផ្ទុក rules តែ root ដែលប៉ះ · `20261222010002_zoe_audit_token_rows.sql` ៖ ជួរចំណូលដែលប្រែតែសញ្ញាប្រតិបត្តិការ មិនបង្កើតកំណត់ហេតុ · `20261222010003_zoe_drop_unused.sql` ៖ ដក RPC និង function ដែលគ្មានអ្នកហៅ។
@@ -117,7 +117,7 @@
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - ហាង Supabase ៖ ការស្កេន · បិទ · ដក · ស្តារ ឆ្លើយលឿនជាងមុន ជាពិសេសពេល Server បើកការភ្ជាប់ថ្មី។ ចាកចេញពីគណនី ➜ គ្មានសារ «គ្មានសិទ្ធិ» ក្លែងក្លាយ។ ហាង Firebase មិនប្រែ។
-- អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` · `pickup-reset-retention.pg.test.ts` · `supabase-auth-unavailable.test.ts` · `shop-refusal-report.test.ts` · `supabase-rpc-callers.test.ts` · `doc-scope-test` ផ្នែក ៩ (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
+- អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` · `supabase-business-audit.pg.test.ts` · `supabase-function-graph.pg.test.ts` · `supabase-auth-unavailable.test.ts` · `shop-refusal-report.test.ts` · `supabase-rpc-callers.test.ts` · `doc-scope-test` ផ្នែក ៩ (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
 - **សកម្មភាពដោយដៃ** ៖ update ZoeW គ្រប់ទូរស័ព្ទ ៖ App 2.50.280 ឬចាស់ជាង ដែលហៅតែ `zoe_scan_commit_v1` · `v2` ទទួល `PGRST202` ➜ រក្សាទុកស្កេនម្តងមួយតាមផ្លូវធម្មតា (យឺតជាង · លុយដដែល) · គ្មាន Publish rules Firebase · migration ចូល live តាម GitHub integration ពេល merge។
 
 ### ZoeW [2.50.293] — 2026-12-22 · ✏️ ដាក់ឈ្មោះទូរស័ព្ទក្នុង «💵 ចំណូលប្រចាំថ្ងៃ» (A770)
@@ -546,6 +546,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A778 · Function private គ្មានអ្នកហៅ · ការហៅដែលចងយឺត (Low)**៖ ជុំផ្ទៀងក្រោយ CI រកឃើញ `zoe_set_path` · `zoe_is_snap` · `zoe_audit_entries_v1` នៅសល់ក្រោយ A775 ព្រោះ `supabase-rpc-callers` មើលតែ `public.*` ➜ ដកក្នុង `20261222010003`។ អ្នកយាមថ្មី `supabase-function-graph.pg.test.ts` អាន catalog ក្រោយ migration ទាំងអស់ ៖ ការហៅ ៥៨៩ ត្រូវឈ្មោះ និងចំនួនប៉ារ៉ាម៉ែត្រ · function private ទៅដល់បានពី RPC · trigger · policy (ក្រហម ៣ ឈ្មោះមុនកែ)។ Checker ៦ ឯកសារ និង `push-core.mjs` ដកអថេរ/function ងាប់។ ពេលកណ្តាល (migration `010000` ចូល តែ `010001` មិនទាន់) ៖ ស្កេន · cleanup · purge · Restore ៣៣ តេស្តជាប់។
 - **A779 · CI ក្រហមដោយពិដាន ៣០ វិនាទី (checker)**៖ `static-checker-contracts` រត់ `connection-recovery-test` ជា process កូន ដែលស៊ី CPU ១៩ វិនាទី (regex លើ `app.js` ដដែលរាប់រយដង) ➜ runner រវល់លើសពិដាន។ `react-view.js` ចងចាំ `sliceFunction` · `sliceConst` · `storeDefinitions` តាមអត្ថបទ ➜ ៦.៥ វិនាទី (២៦០/២៦០ ដដែល) ⛔ មិនបន្ធូរពិដាន។ `zto-source-lock` ចាក់សោ node តាម root (A771) ជំនួស hash ចាស់។
 - **A780 · ផ្លូវឯកសារចាស់ក្នុងឯកសារ និងកូដ (Low · ឯកសារ)**៖ A775 ផ្លាស់ `generated-state.json` តែតារាង «ប្រភពការពិត» ក្នុង `docs/zoew/ARCHITECTURE.md` នៅចង្អុលទីតាំងចាស់ ហើយកូដ ៥ កន្លែងបញ្ជូនអ្នកអានទៅ `docs/….md` ដែលរស់នៅ `docs/zoew/` ៖ អ្នកយាមតំណអានតែតំណ markdown។ `doc-scope-test` ពិនិត្យផ្លូវក្នុង inline code នៃឯកសាររស់ និង `docs/….md` ក្នុងកូដ (ក្រហមមុនកែ ៖ ១ និង ៥) · `version-bump-scope` ដកការលើកលែងសម្រាប់ឯកសារ ៤ ដែលលែងនៅក្នុង `src/`។
+- **A781 · Migration ចូលខណៈហាងកំពុងសរសេរ (Low · Supabase)**៖ `20261222010000` ប្តូរ engine ហើយលុប function ចាស់ក្នុងឯកសារតែមួយ ➜ ការសរសេរដែលកំពុងរត់លើ engine ចាស់ធ្លាក់ `42883 function … does not exist` (Postgres rollback ➜ លុយមិនប្រែ តែបុគ្គលិកឃើញសារកំហុស)។ **ការកែ** ៖ ការលុបទាំងអស់នៅ `20261222010003` ក្រោយ `lock table public.zoe_tenant_state` ដែលរង់ចាំការសរសេរចាស់ចប់។ វាស់ ៖ ៦ ហាង × ៣ ឧបករណ៍ សរសេរមិនឈប់ខណៈ migration ៤ ចូល ➜ ១១ ០៧៧ ការសរសេរ · កំហុស ០ · deadlock ០ · លុយថ្ងៃ និងខែត្រូវគ្រប់ហាង។ អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` (ក្រហមមុនកែ) · `supabase-function-graph.pg.test.ts` (ឯកសារលុបត្រូវដាច់ និងចាក់សោ)។
 - **A776 · ឯកសារច្បាប់**៖ `CLAUDE.md` ធំ ~៤៥០ ០០០ តួអក្សរ ផ្ទុកពេញក្នុងគ្រប់ session ➜ ឥឡូវស្នូល ~៣៨ ០០០ តួអក្សរ + ១៤ ឯកសារតាមផ្នែកក្នុង `.claude/rules/` ដែលផ្ទុកពេលបើកឯកសារពាក់ព័ន្ធ (`paths`)។ គ្មានបន្ទាត់ច្បាប់បាត់។ អ្នកយាម ៖ `doc-scope-test` ផ្នែក ៩ (ទំហំស្នូល · ផែនទីគ្រប់ឯកសារ · glob ស្លាប់ · ឯកសារប្រភពគ្មានច្បាប់គ្រប) · `runall-runner-test` អានបញ្ជា STRICT ពី `checkers.md`។
 
 ### 2026-12-21 · សំណើម្ចាស់គម្រោង ៖ «ញ័រ ពេលចុច ∧/∨ tab បញ្ចូលកញ្ចប់ … សូមវាស់ជាក់ស្តែង»
@@ -1300,7 +1301,6 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-repair-truth-contract.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-reset-definite-outcome.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/pickup-reset-retention.pg.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-resume-owner.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1407,7 +1407,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-auth-write-ownership.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-batch-concurrency.pg.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-batch-reply-linear.pg.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/supabase-business-audit.pg.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/supabase-business-audit.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-clock-skew.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-companion-ring-evicted.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-cross-tab-journal.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1415,7 +1415,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-daily-query.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-durable-discard.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-fake-clock-wire.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/supabase-function-graph.pg.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/supabase-function-graph.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-gateway-5xx.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-head-regress.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-health-observation.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

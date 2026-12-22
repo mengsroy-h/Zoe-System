@@ -131,3 +131,37 @@ it('connection ត្រជាក់ ៖ ការសរសេរតូចមិ
         await admin.end();
     }
 });
+
+it('migration ចូល live ខណៈការសរសេរកំពុងរត់លើ engine ចាស់ ➜ ការសរសេរនោះចប់ដោយជោគជ័យ (function ចាស់លុបតែក្រោយវាចប់) · A781', async () => {
+    const files = fs.readdirSync(MIGRATIONS).filter((f) => /^\d{14}_[a-z0-9_]+\.sql$/.test(f)).sort();
+    const release = files.filter((f) => f.startsWith('20261222'));
+    const live = await PG.freshDb('no-default-grants');
+    const conns = await Promise.all([0, 1, 2].map(() => PG.connect('postgres', live.name)));
+    const [holder, writer, migrator] = conns;
+    try {
+        for (const file of files.filter((f) => f < release[0])) await live.c.query(fs.readFileSync(path.join(MIGRATIONS, file), 'utf8'));
+        await live.c.query('alter table auth.sessions add column if not exists not_after timestamptz');
+        const shop = (await live.c.query("insert into public.tenants(name,branch_code,expires_at) values('live','LV',now()+interval '1 day') returning id")).rows[0].id;
+        const uid = await PG.makeAuthUser(live.c, 'live_mig@users.zoew.invalid');
+        await live.c.query('insert into public.tenant_members(user_id,tenant_id,username) values($1,$2,$3)', [uid, shop, 'live_mig']);
+        const session = await PG.sessionClaims(live.c, { role: 'authenticated', sub: uid });
+        const put = (conn: any, v: number) => PG.as(conn, session, 'select public.zoe_write_v2($1,$2,$3::jsonb) r', [shop, 'op_' + randomBytes(12).toString('hex'), JSON.stringify(rate(v))]);
+        const blocked = async (conn: any) => (await live.c.query("select 1 from pg_stat_activity where pid=$1 and state='active' and wait_event_type='Lock'", [conn.processID])).rowCount === 1;
+        expect((await put(writer, 4000)).error).toBeUndefined();
+        await holder.query('begin');
+        await holder.query('select 1 from public.zoe_tenant_state where tenant_id=$1 for update', [shop]);
+        const inFlight = put(writer, 4100);
+        await vi.waitFor(async () => expect(await blocked(writer)).toBe(true), { timeout: 10000 });
+        let done = false;
+        const migrating = (async () => { for (const file of release) await migrator.query(fs.readFileSync(path.join(MIGRATIONS, file), 'utf8')); done = true; })();
+        await vi.waitFor(async () => expect(done || await blocked(migrator)).toBe(true), { timeout: 20000 });
+        await holder.query('commit');
+        expect((await inFlight).error).toBeUndefined();
+        await migrating;
+        expect((await live.c.query("select value from public.zoe_docs where tenant_id=$1 and root='zoew_settings' and key='exchange_rate'", [shop])).rows[0].value).toBe(4100);
+        expect((await live.c.query("select to_regprocedure('private.zoe_check_location(jsonb,text[],jsonb)') as gone")).rows[0].gone).toBeNull();
+        expect((await put(writer, 4200)).error).toBeUndefined();
+    } finally {
+        for (const conn of [...conns, live.c]) await conn.end().catch(() => {});
+    }
+});

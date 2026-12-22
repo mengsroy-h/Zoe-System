@@ -80,3 +80,23 @@ it('រាល់ function private ទៅដល់បានពី RPC · trigger 
     expect(unreachable([...fns, { s: 'private', n: 'zoe_probe_dead', a: 0, d: 0, src: 'select private.zoe_probe_dead()', sig: 'probe' }], roots), 'ករណីផ្ទុយ ៖ ហៅតែខ្លួនឯង').toEqual(['private.zoe_probe_dead']);
     for (const [name, doc] of Object.entries(SQL_EDITOR_ONLY)) expect(fs.readFileSync(path.join(ROOT, doc), 'utf8'), name).toContain('private.' + name + '(');
 });
+
+// A781 ៖ ការសរសេរដែលកំពុងរត់នៅហៅ function ចាស់រហូតវាចប់ ➜ លុប function ក្នុងឯកសារតែវា (ក្រោយអ្នកហៅថ្មី commit រួច) ហើយរង់ចាំអ្នកសរសេរមុនលុប។
+// ឯកសារមុន 20261222 អនុវត្តលើ production រួច ➜ កែមិនបាន។ ការលុបរួចបង្កើតឈ្មោះដដែលក្នុងឯកសារតែមួយអនុញ្ញាត (អ្នកហៅរកឃើញឈ្មោះដដែល)។
+const unsafeDrops = (sql: string) => {
+    const created = new Set([...sql.matchAll(/^create (?:or replace )?function ([a-z_.0-9]+)\s*\(/gim)].map((m) => m[1]));
+    const gone = [...sql.matchAll(/^drop function (?:if exists )?([a-z_.0-9]+)\s*\(/gim)].filter((m) => !created.has(m[1]));
+    if (!gone.length) return [];
+    const lock = sql.search(/^lock table public\.zoe_tenant_state in share row exclusive mode;/im);
+    return created.size || lock === -1 || lock > gone[0].index! || !/^begin;/im.test(sql.slice(0, lock)) ? gone.map((m) => m[1]) : [];
+};
+it('migration ដែលលុប function ៖ ឯកសារដាច់ពីការបង្កើត និងចាក់សោរង់ចាំអ្នកសរសេរមុនលុប', () => {
+    const release = fs.readdirSync(MIGRATIONS).filter((f) => /^\d{14}_[a-z0-9_]+\.sql$/.test(f) && f >= '20261222').sort();
+    const read = (f: string) => fs.readFileSync(path.join(MIGRATIONS, f), 'utf8');
+    expect(release.filter((f) => /^drop function/im.test(read(f))).length).toBeGreaterThan(0);
+    expect(release.flatMap((f) => unsafeDrops(read(f)).map((name) => f + ' ➜ ' + name))).toEqual([]);
+    const lock = 'begin;\nlock table public.zoe_tenant_state in share row exclusive mode;\n', drop = 'drop function private.a(uuid);\n';
+    const make = (name: string) => 'create function private.' + name + '() returns int language sql as $$select 1$$;\n';
+    expect([drop, lock + drop + make('b'), 'begin;\n' + drop + lock, lock.slice(7) + drop].map(unsafeDrops)).toEqual(Array(4).fill(['private.a']));
+    expect([lock + drop, drop + make('a'), make('b')].map(unsafeDrops)).toEqual([[], [], []]);
+});

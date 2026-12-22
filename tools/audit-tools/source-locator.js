@@ -277,7 +277,9 @@ function checkerApps(info) {
     return /^key(?:gen|list)-/.test(path.basename(info.file)) ? ['ZoeKeyGen', 'ZoeW'] : ['ZoeW', 'ZoeKeyGen'];
 }
 /** App ដែលសារកំហុសនិយាយដល់ ៖ សារប្រាប់ឈ្មោះ App ➜ App នោះ · មិនប្រាប់ ➜ App ដែល checker បើកវាស់ · ប្រាប់តែ App គូប្រៀប ➜ App ដែលវាស់មុន */
-function appsOf(info, text) {
+function appsOf(info, message) {
+    // ផ្លូវពេញក្នុង stack (`/…/Zoe-System/ZoeW/dist-audit/…`) ប្រាប់ទីតាំងរបស់ checker មិនមែនឈ្មោះ App
+    const text = message.replace(/(?<![\w.*-])\/(?:[\w.@-]+\/)+[\w.@-]*/g, '');
     const named = ['ZoeW', 'ZoeKeyGen'].filter((app) => new RegExp('\\b' + app + '\\b').test(text));
     if (!info) return named.length ? named : ['ZoeW'];
     if (!named.length) return info.apps;
@@ -395,7 +397,7 @@ function codeSites(loc, info, text, call, thrown) {
 /** ឯកសារ project ដែលសារប្រាប់ឈ្មោះដោយខ្លួនឯង (គ្មានលេខបន្ទាត់) ៖ `docs/HISTORY.md` · `firebase-database.rules.json` */
 function namedFiles(loc, text) {
     const found = new Set();
-    for (const m of text.matchAll(/(?<![\w./@$}*-])((?:[\w.@-]+\/)*[\w@-][\w.@-]*\.(?:tsx?|[cm]?js|css|html|json|sql|md|sh|ya?ml|gs|xml|gradle))(?![\w*:])/g)) {
+    for (const m of text.matchAll(/(?<![\w./@$}*-])((?:[\w.@-]+\/)*[\w@-][\w.@-]*\.(?:tsx?|[cm]?js|css|html|json|sql|md|sh|ya?ml|gs|xml|gradle|toml|properties|pro|cmd|bat|ps1))(?![\w*:])/g)) {
         for (const name of [m[1], loc.file('ZoeW/' + m[1])]) {
             if (/(?:^|\/)(?:dist-audit|dist|node_modules)\//.test(name) || found.has(name)) continue;
             try { if (fs.statSync(path.join(loc.project, name)).isFile()) { found.add(name); break; } } catch (e) {}
@@ -451,14 +453,19 @@ function explain(text, stack, root) {
 // ── កូដ App ដែលរត់ក្នុង `vm` ៖ `evalmachine.<anonymous>:12:5` ➜ បន្ទាត់ពិត ─────────────────────────────
 // checker ស្រង់ function ពីទិដ្ឋភាព ហើយផ្គុំជាអត្ថបទថ្មី ➜ លេខបន្ទាត់ក្នុង stack មានន័យតែក្នុងអត្ថបទនោះ។ អត្ថបទចុងក្រោយៗត្រូវចងចាំ
 // ហើយបន្ទាត់ដែលបោះកំហុស ត្រូវផ្គូផ្គងជាមួយទិដ្ឋភាព (បូកបន្ទាត់ជុំវិញ) ➜ `ZoeW/src/…:<បន្ទាត់>`។
-const VM_REF = /evalmachine\.<anonymous>:(\d+)(?::(\d+))?/g;
+const VM_REF = /(\bat (?:async )?(?:new )?([\w$.<>]+)(?: \[as [^\]]+\])? \()?evalmachine\.<anonymous>:(\d+)(?::(\d+))?/g;
 const VM_KEEP = 40;
-const vmCodes = [];
+const SHORT = 40;
+// អត្ថបទខ្លី = ការហៅរបស់ checker (`run({})`) ៖ ចងចាំដាច់ ដើម្បីកុំឲ្យវារុញកូដ App ចេញពីការចងចាំ
+const vmCodes = { long: [], short: [], order: 0 };
 function rememberVm(code, options) {
     const named = typeof options === 'string' ? options : options && options.filename;
-    if (typeof code !== 'string' || named || code.length < 40 || vmCodes[vmCodes.length - 1] === code) return;
-    vmCodes.push(code);
-    if (vmCodes.length > VM_KEEP) vmCodes.shift();
+    if (typeof code !== 'string' || named) return;
+    const list = code.length < SHORT ? vmCodes.short : vmCodes.long;
+    const last = list[list.length - 1];
+    if (last && last.code === code) { last.order = ++vmCodes.order; return; }
+    list.push({ code, order: ++vmCodes.order });
+    if (list.length > VM_KEEP) list.shift();
 }
 function watchVm() {
     const vm = require('vm');
@@ -469,31 +476,69 @@ function watchVm() {
     const Original = vm.Script;
     vm.Script = new Proxy(Original, { construct(target, args, self) { rememberVm(args[0], args[1]); return Reflect.construct(target, args, self === vm.Script ? target : self); } });
 }
-let viewLines = null;
-function vmSite(loc, number) {
-    if (!viewLines) {
-        const text = fs.readFileSync(path.join(loc.root, 'ZoeW/app.js'), 'utf8').split('\n').map((l) => l.trim());
-        const index = new Map();
-        text.forEach((l, i) => { if (l.length > 3) { const list = index.get(l); if (list) list.push(i); else index.set(l, [i]); } });
-        viewLines = { text, index };
+const views = new Map();
+function viewOf(loc, app) {
+    if (!views.has(app)) {
+        let view = null;
+        try {
+            const text = fs.readFileSync(path.join(loc.root, app, 'app.js'), 'utf8').split('\n').map((l) => l.trim());
+            const index = new Map();
+            text.forEach((l, i) => { if (l.length > 3) { const list = index.get(l); if (list) list.push(i); else index.set(l, [i]); } });
+            view = { text, index };
+        } catch (e) {}
+        views.set(app, view);
     }
-    for (let k = vmCodes.length - 1; k >= 0; k--) {
-        const lines = vmCodes[k].split('\n');
-        const own = (lines[number - 1] || '').trim();
-        let hits = viewLines.index.get(own) || [];
-        for (let d = 1; d <= 12 && hits.length > 1; d++) {
-            const near = hits.filter((i) => [-d, d].some((o) => viewLines.text[i + o] === (lines[number - 1 + o] || '').trim() && viewLines.text[i + o]));
-            if (near.length) hits = near;
+    return views.get(app);
+}
+/** បន្ទាត់ `number` នៃអត្ថបទ vm ➜ លេខបន្ទាត់តែមួយគត់ក្នុងទិដ្ឋភាពរបស់ App ឬ 0 */
+function viewLine(view, lines, number) {
+    if (!view) return 0;
+    const own = (lines[number - 1] || '').trim();
+    let hits = view.index.get(own) || [];
+    for (let d = 1; d <= 12 && hits.length > 1; d++) {
+        const near = hits.filter((i) => [-d, d].some((o) => view.text[i + o] === (lines[number - 1 + o] || '').trim() && view.text[i + o]));
+        if (near.length) hits = near;
+    }
+    if (hits.length !== 1) return 0;
+    const around = [-1, 1].some((o) => view.text[hits[0] + o] === (lines[number - 1 + o] || '').trim());
+    return around || own.length > 40 ? hits[0] + 1 : 0;
+}
+// ទីតាំង frame ចង្អុលការហៅ ឬ `throw` មិនដែលចង្អុលការប្រកាស ➜ អត្ថបទដែលមានការប្រកាសនៅត្រង់នោះ មិនមែនអត្ថបទដែលកំពុងរត់
+const DECLARES = /^(?:(?:export\s+)?(?:async\s+)?function|const|let|var|class|import|export)\b/;
+function vmSite(loc, text, frame, number, column) {
+    const info = checkerInfo(mainFile());
+    const symbol = (/[\w$]+$/.exec(frame || '') || [''])[0];
+    for (const { code } of [...vmCodes.long, ...vmCodes.short].sort((a, b) => b.order - a.order)) {
+        const lines = code.split('\n');
+        const own = lines[number - 1];
+        if (!own || !own.trim() || (symbol && !code.includes(symbol))) continue;
+        if (column && (column > own.length || DECLARES.test(own.slice(column - 1)))) continue;
+        let hits = (info ? info.apps : ['ZoeW']).map((app) => ({ app, line: viewLine(viewOf(loc, app), lines, number) })).filter((hit) => hit.line);
+        if (!hits.length) {
+            // frame គ្មានឈ្មោះ function ត្រូវនឹង script របស់ checker ➜ មិនទាយពីអត្ថបទចាស់ជាង
+            if (column && !symbol) return null;
+            continue;
         }
-        if (hits.length !== 1) continue;
-        const around = [-1, 1].some((o) => viewLines.text[hits[0] + o] === (lines[number - 1 + o] || '').trim());
-        if (around || own.length > 40) return loc.at('app.js', hits[0] + 1);
+        if (hits.length > 1) {
+            // App ទាំង ២ មានបន្ទាត់ដូចគ្នា ➜ App ដែលអត្ថបទ vm ដូចជាង · ស្មើគ្នា ➜ App ក្នុងសារ
+            const weigh = (app) => lines.filter((l) => l.trim().length > 3 && viewOf(loc, app).index.has(l.trim())).length;
+            const most = Math.max(...hits.map((hit) => (hit.weight = weigh(hit.app))));
+            hits = hits.filter((hit) => hit.weight === most);
+            const named = appsOf(info, text);
+            if (hits.some((hit) => named.includes(hit.app))) hits = hits.filter((hit) => named.includes(hit.app));
+        }
+        return hits.map((hit) => loc.at('app.js', hit.line, hit.app)).join(' · ');
     }
     return null;
 }
 function rewriteAll(loc, text) {
     let out = loc.rewrite(text);
-    if (vmCodes.length && out.includes('evalmachine.')) out = out.replace(VM_REF, (whole, number) => vmSite(loc, Number(number)) || whole);
+    if (vmCodes.order && out.includes('evalmachine.')) {
+        out = out.replace(VM_REF, (whole, head, frame, number, column) => {
+            const place = vmSite(loc, text, frame, Number(number), Number(column) || 0);
+            return place ? (head || '') + place : whole;
+        });
+    }
     return out;
 }
 function rewriteBare(loc, text, headline) {
@@ -570,10 +615,15 @@ function install() {
         try {
             flush();
             const stack = String((error && error.stack) || error);
-            const exact = stack.includes('evalmachine.') ? /evalmachine\.<anonymous>:(\d+)/.exec(stack) : null;
-            const at = exact && vmSite(locator(), Number(exact[1]));
-            const note = explain(stack, stack);
-            for (const row of [at && '📍 កន្លែងបោះកំហុស ៖ ' + at, note.code, note.test]) if (row) process.stderr.write('         ' + row + '\n');
+            const frames = [...stack.matchAll(VM_REF)];
+            const [whole = '', , frame, number, column] = frames.find((m) => m[4]) || frames[0] || [];
+            const viewed = number ? [] : stack.match(VIEW_REF) || [];
+            const at = number ? vmSite(locator(), stack, frame, Number(number), Number(column) || 0) : viewed.length ? locator().rewrite(viewed[0]) : null;
+            // mock របស់ checker បោះដោយខ្លួនឯង ➜ កូដ App គ្រាន់តែជាអ្នកហៅ មិនមែនកន្លែងដែលបោះ
+            const own = !stack.split(toolsReal)[0].includes(whole || viewed[0]);
+            const thrower = ['ZoeW', 'ZoeKeyGen'].filter((app) => at && at.includes(app + '/'));
+            const note = explain(thrower.length === 1 ? stack + ' ' + thrower[0] : stack, stack);
+            for (const row of [at && (own ? '📍 កូដដែល checker វាស់ ៖ ' : '📍 កន្លែងបោះកំហុស ៖ ') + at, note.code, note.test]) if (row) process.stderr.write('         ' + row + '\n');
         } catch (e) {}
     });
     return true;

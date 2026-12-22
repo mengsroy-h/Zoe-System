@@ -469,8 +469,8 @@ function workflowProblems(name, text) {
         if (u[1] !== 'actions' && u[1] !== 'github' && !/^[0-9a-f]{40}$/.test(u[3])) p.push('action ខាងក្រៅមិន pin SHA ៖ ' + u[1] + '/' + u[2] + '@' + u[3]);
     }
     text.split('\n').forEach((l, i) => {
-        if (/\$\{\{\s*secrets\./.test(l) && !/^\s*[A-Za-z_][A-Za-z0-9_]*:\s*\$\{\{\s*secrets\.[A-Za-z0-9_]+\s*\}\}\s*$/.test(l)) p.push('secret ក្រៅទម្រង់ env (បន្ទាត់ ' + (i + 1) + ')');
-        if (/\b(echo|printf|Write-Host|Write-Output)\b.*\$\{\{\s*secrets\./.test(l)) p.push('បោះពុម្ព secret (បន្ទាត់ ' + (i + 1) + ')');
+        if (/\$\{\{\s*secrets\./.test(l) && !/^\s*[A-Za-z_][A-Za-z0-9_]*:\s*\$\{\{\s*secrets\.[A-Za-z0-9_]+\s*\}\}\s*$/.test(l)) p.push('secret ក្រៅទម្រង់ env (' + name + ':' + (i + 1) + ')');
+        if (/\b(echo|printf|Write-Host|Write-Output)\b.*\$\{\{\s*secrets\./.test(l)) p.push('បោះពុម្ព secret (' + name + ':' + (i + 1) + ')');
     });
     const prTrigger = /\bpull_request\b/.test(on);
     const commentTrigger = /\b(issue_comment|pull_request_review_comment|discussion_comment)\b/.test(on) && /\$\{\{\s*secrets\./.test(text);

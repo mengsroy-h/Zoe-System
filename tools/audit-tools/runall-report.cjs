@@ -17,7 +17,7 @@ const { SUMMARY_LINE } = require('./source-locator.js');
 const OTHER_LINE = /^\s*(?:ok\b|PASS\b|SKIP\b|✅|✓|===|---|📍)/;
 const NOTE_LINE = /^\s*📍 (កូដ|តេស្ត|ឯកសារ|កន្លែងបោះកំហុស|កូដដែល checker វាស់)\s*៖\s*(.+)$/;
 const THROWN_LINE = /^\s*(?:\S+ )?\[?(?:Uncaught )?[A-Z]\w*(?:Error|Exception)\b(?!\.)/;
-const FILE_REF = /(?:^|[\s("'`[«·,])((?:\.\.\/)*[\w.@-]+(?:\/[\w.@-]+)*\.(?:[cm]?[jt]sx?|css|html|sql|json|sh|ya?ml|md|xml|gradle|kt|java))(?::(\d+)(?::\d+)?|\((\d+),\d+\))/g;
+const FILE_REF = /(?:^|[\s("'`[«·,])((?:\.\.\/)*[\w.@-]+(?:\/[\w.@-]+)*\.(?:[cm]?[jt]sx?|css|html|sql|json|sh|ya?ml|md|xml|gradle|kt|java|toml|properties|pro|gs|cmd|bat|ps1|txt))(?::(\d+)(?::\d+)?|\((\d+),\d+\))/g;
 const MAX_ENTRIES = 6;
 const MAX_ANNOTATIONS = 10;
 const plain = (text) => text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');

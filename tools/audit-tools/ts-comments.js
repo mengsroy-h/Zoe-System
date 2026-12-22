@@ -80,10 +80,11 @@ function cssCommentRanges(src) {
     return out;
 }
 
+function commentsOf(src, file) {
+    return /\.css$/.test(file) ? cssCommentRanges(src) : commentRanges(src, file).comments;
+}
 function countComments(src, file) {
-    if (/\.css$/.test(file)) return cssCommentRanges(src).length;
-    const r = commentRanges(src, file);
-    return r.comments.length;
+    return commentsOf(src, file).length;
 }
 
 function removeRanges(src, ranges) {
@@ -481,7 +482,7 @@ function reactShippedFiles(zoewDir) {
     return out;
 }
 
-module.exports = { available, commentRanges, cssCommentRanges, countComments, stripSource, reactShippedFiles, compileFingerprint,
+module.exports = { available, commentRanges, cssCommentRanges, commentsOf, countComments, stripSource, reactShippedFiles, compileFingerprint,
     gradleScan, stripGradle, gradleShippedFiles, isGeneratedGradle, tomlScan, stripToml, netlifyConfigFiles,
     ANDROID_XML_TEMPLATE_COMMENTS, xmlScan, androidXmlKey, androidXmlScan, stripAndroidXml, androidXmlShippedFiles,
     capacitorAndroidTemplate, androidXmlTemplateProblems };

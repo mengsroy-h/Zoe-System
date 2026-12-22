@@ -198,6 +198,28 @@ for (const name of SAMPLES.slice(0, 4)) {
     const detail = (label) => runFixture('fx-dual-test.js', open('ZoeW') + open('ZoeKeyGen') + "console.log('  FAIL  " + label + " ខុស');\nconsole.log('        style' + '.css:" + (from + 50) + ": x');\nprocess.exitCode = 1;\n").out;
     const styled = map ? map.files[id] + ':' + lines[50] + ': x' : 'គ្មាន';
     check(detail('ZoeW ៖').includes('        ' + styled) && detail('ZoeKeyGen ៖').includes('        ZoeKeyGen/style.css:' + (from + 50) + ': x'), 'លេខបន្ទាត់ទិដ្ឋភាពគ្មានឈ្មោះ App ➜ បន្ទាត់ពិតតាម App ក្នុងសារ', detail('ZoeW ៖'));
+    // error ក្នុង `vm` ៖ កូដ ZoeKeyGen មាន ១ ពាន់បន្ទាត់ដូច ZoeW បេះបិទ ➜ App មកពីកូដដែលរត់ មិនមែន ZoeW ជានិច្ច
+    const slice = (app, name) => "(() => { const s = require('fs').readFileSync(require('path').join(__dirname, '../../" + app + "/app.js'), 'utf8'); const i = s.search(/^ *(?:async )?function " + name + "\\(/m); return s.slice(i, i + s.slice(i).search(/^\\}$/m) + 1); })()";
+    const runs = (parts, end) => "const vm = require('vm');\nconst context = vm.createContext({});\nvm.runInContext([" + parts.join(', ') + "].join('\\n'), context);\n" + end;
+    const fatal = "vm.runInContext('matchingBraceIndex(1, Symbol())', context);\n";
+    const threw = (r) => (/📍 កន្លែងបោះកំហុស ៖ (.*)/.exec(r.out) || ['', 'គ្មានបន្ទាត់កន្លែង'])[1];
+    const same = (file) => file + ':' + (sourceLines(file).findIndex((line, i, all) => /Math\.floor\(Number\(start\)\)/.test(line) && /function matchingBraceIndex\(/.test(all[i - 2])) + 1);
+    const inA = same('ZoeW/src/features/config.ts'), inK = same('ZoeKeyGen/app.js');
+    const single = runFixture('fx-keygen-test.js', runs([slice('ZoeKeyGen', 'matchingBraceIndex')], fatal));
+    check(threw(single) === inK && !/📍[^\n]*ZoeW\/src/.test(single.out), 'error ក្នុង vm ពីកូដ ZoeKeyGen ➜ ' + inK + ' មិនមែនបន្ទាត់ដូចគ្នាក្នុង ZoeW', single.out.trim().slice(-700));
+    const weighed = runFixture('fx-dual-test.js', open('ZoeW') + runs([slice('ZoeKeyGen', 'matchingBraceIndex'), slice('ZoeKeyGen', 'refreshNoticeList')], fatal));
+    check(threw(weighed) === inK && !/📍[^\n]*ZoeW\/src/.test(weighed.out), 'checker វាស់ App ទាំង ២ ➜ App ដែលកូដ vm ដូចជាង (ទាំងកន្លែងបោះ ទាំង «កូដ»)', weighed.out.trim().slice(0, 700));
+    const twin = threw(runFixture('fx-dual-test.js', open('ZoeW') + runs([slice('ZoeKeyGen', 'matchingBraceIndex')], fatal)));
+    check(twin.includes(inA) && twin.includes(inK), 'កូដ vm ដូចគ្នាបេះបិទក្នុង App ទាំង ២ ➜ បង្ហាញទាំង ២ កន្លែង', twin);
+    const caught = runFixture('fx-dual-test.js', open('ZoeW') + runs([slice('ZoeKeyGen', 'matchingBraceIndex')], "try { " + fatal.trim() + " } catch (e) { console.log('  FAIL  ZoeKeyGen ៖ ' + e.stack); }\nprocess.exitCode = 1;\n")).out;
+    check(caught.includes('(' + inK + ')') && !caught.includes('ZoeW/src'), 'stack ក្នុងសារដែលប្រាប់ App ➜ App នោះ (ផ្លូវពេញរបស់ checker មិនមែនឈ្មោះ App)', caught.trim().slice(0, 700));
+    const mocked = runFixture('fx-keygen-test.js', "const vm = require('vm');\nconst context = vm.createContext({ Number() { throw new Error('mock'); }, Math });\nvm.runInContext(" + slice('ZoeKeyGen', 'matchingBraceIndex') + ", context);\n" + fatal.replace('Symbol()', '1')).out;
+    check(threw({ out: mocked }) === 'គ្មានបន្ទាត់កន្លែង' && mocked.includes('📍 កូដដែល checker វាស់ ៖ ' + inK), 'mock របស់ checker បោះ error ➜ កូដ App ជាអ្នកហៅ មិនមែនកន្លែងបោះកំហុស', mocked.trim().slice(0, 700));
+    // ឯកសារវាស់ពេញក្រោមឈ្មោះរបស់វា ៖ លេខបន្ទាត់ជារបស់ទិដ្ឋភាព ➜ ប្តូរបានត្រង់
+    const worker = runFixture('fx-worker-test.js', "const source = require('fs').readFileSync(require('path').join(__dirname, '../../ZoeW/sw.js'), 'utf8');\nrequire('vm').runInNewContext(source, {}, { filename: 'ZoeW' + '/sw.js' });\n");
+    const at = /^(ZoeW\/src\/sw\/[\w.-]+):(\d+)$/.exec(threw(worker));
+    const raw = (/ZoeW\/sw\.js:\d+\n(.*)\n/.exec(worker.out) || [])[1] || '';
+    check(!!at && words(raw).length > 0 && words(raw).every((word) => (sourceLines(at[1])[Number(at[2]) - 1] || '').includes(word)), 'error ក្នុង Service Worker ពេញ ➜ បន្ទាត់ប្រភពពិត', worker.out.trim().slice(0, 700));
     const constant = code(runFixture('fx-keygen-test.js', open('ZoeKeyGen') + failing('SB_ADMIN_CONFIG_KEY ខុស')));
     check(/📍 កូដ   ៖ ZoeKeyGen\/app\.js:\d+ SB_ADMIN_CONFIG_KEY$/.test(constant), 'ថេរមិនត្រូវបង្ហាញជា function', constant);
     const near = code(runFixture('fx-near-test.js', open('ZoeKeyGen') + "const peer = 'ZoeW/netlify/functions/push.mjs';\nconst app = { refreshNoticeList() { return 0; } };\nconst seen = app.refreshNoticeList();\n" + "console.log((seen ? '  ok    ' : '  FAIL  ') + 'បញ្ជីមិនត្រូវ');\nprocess.exitCode = 1;\n"));
@@ -283,6 +305,14 @@ function workflowGhosts(file, source) {
     });
     return out;
 }
+// កូដ **ស្រង់** ក្នុង `vm` មិនត្រូវយកឈ្មោះទិដ្ឋភាព ៖ លេខបន្ទាត់ក្នុង stack ជារបស់អត្ថបទស្រង់ ➜ ប្រកាសបន្ទាត់ខុស (គ្មានឈ្មោះ ➜ locator រកបន្ទាត់ពិត)
+{
+    const NAMED = /\bfilename\s*:[^\n]*?\b(?:app|components)\.js\b/;
+    const files = fs.readdirSync(TOOLS).filter((name) => /\.c?js$/.test(name)).concat(fs.readdirSync(path.join(TOOLS, 'emu')).filter((name) => /\.c?js$/.test(name)).map((name) => 'emu/' + name));
+    const rows = files.flatMap((name) => read(path.join(TOOLS, name)).split('\n').map((line, i) => [name + ':' + (i + 1), line]).filter(([, line]) => /\bfilename\s*:/.test(line)));
+    const borrowed = rows.filter(([place, line]) => !place.startsWith('checker-location-test.js') && NAMED.test(line)).map(([place]) => place);
+    check(rows.length >= 10 && NAMED.test("{ filename: app + '/app" + ".js' }") && !NAMED.test("{ filename: app + '/sw.js' }") && !borrowed.length, 'កូដស្រង់ក្នុង vm មិនយកឈ្មោះទិដ្ឋភាព build (' + rows.length + ' ≥ 10)', borrowed);
+}
 {
     const dir = path.join(ROOT, '.github/workflows');
     const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => /\.ya?ml$/.test(name)) : [];
@@ -332,6 +362,13 @@ if (engine && fs.existsSync(reporter)) {
     check(!(on.out + on.summary).includes('ZZPRIVATE') && on.tail.includes('ឯកជន'), 'output ឯកជននៃ paired runner មិនលេចក្នុងរបាយការណ៍', on.tail.slice(0, 600));
     check(!on.tail.split('\n').some((text) => /^\s*(?:FAIL\s|\*\*\* FAIL|SKIP|ok    )/.test(text)), 'បន្ទាត់របាយការណ៍មិនមើលទៅដូចលទ្ធផល checker', on.tail.slice(0, 600));
     check(!off.out.includes('::error') && !off.summary, 'ម៉ាស៊ីនដែលរត់លើ fixture (គ្មាន RUNALL_REPORT) មិនសរសេរ annotation ឬ summary', off.out.slice(0, 600));
+    // ប្រភេទឯកសារដែលកែដោយដៃ ក្រៅ js/ts ៖ `ឯកសារ:បន្ទាត់` ក្នុងសារ ត្រូវចូលរបាយការណ៍ (annotation · តារាង)
+    const kinds = ['ZoeW/netlify.toml', 'ZoeW/android/gradle.properties', 'ZoeW/android/app/proguard-rules.pro', 'tools/zto-import/Code.gs', 'tools/firebase-provision/deploy-rules.cmd'];
+    const lost = kinds.filter((file) => {
+        const [entry] = require(reporter).failuresOf(REPO, '  FAIL  តម្លៃខុស\n        ' + file + ':2 លម្អិត\n');
+        return !entry || !entry.code.some((place) => place.file === file && place.line === 2);
+    });
+    check(!lost.length, 'របាយការណ៍ស្គាល់ឯកសារកំណត់រចនាសម្ព័ន្ធ (.toml · .properties · .pro · .gs · .cmd)', lost);
 } else check(false, 'run-all.sh មានរបាយការណ៍ទីតាំង `runall-report.cjs`', 'រកមិនឃើញក្នុង tree នេះ');
 
 // ── ៥. checker ស្កេនកូដ **ពិត** លើកំហុសដែលចាក់ចូលបន្ទាត់តែមួយ ───────────────────────────────

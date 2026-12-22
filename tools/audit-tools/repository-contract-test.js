@@ -397,12 +397,17 @@ scenario('comment scanner រកឃើញម៉ូឌុល Netlify ទាំង
             fs.writeFileSync(file, '// សម្គាល់ដែលត្រូវចាប់\n' + original);
             const dirty = runComments();
             check('comments ៖ ចាប់ comment ក្នុង ' + rel,
-                dirty.status === 1 && dirty.stdout.includes('ZoeW/' + rel + ': comments=1'), dirty.stdout + dirty.stderr);
+                dirty.status === 1 && dirty.stdout.includes('ZoeW/' + rel + ': comments=1 -> ZoeW/' + rel + ':1'), dirty.stdout + dirty.stderr);
             const stripped = cp.spawnSync(process.execPath, [path.join(__dirname, 'strip-comments.js')], options);
             check('strip-comments ៖ ស្វែងរក និងសម្អាត ' + rel + ' ដោយស្វ័យប្រវត្តិ',
                 stripped.status === 0 && fs.readFileSync(file, 'utf8') === original, stripped.stdout + stripped.stderr);
             fs.writeFileSync(file, original);
         }
+        const placed = path.join(app, 'src/fixture-0.ts');
+        fs.writeFileSync(placed, 'export const a = 1;\nexport const b = 2;\n// សម្គាល់បន្ទាត់ទី ៣\n');
+        const third = runComments();
+        check('comments ៖ សារធ្លាក់ចុងក្រោយប្រាប់ឯកសារ:បន្ទាត់ពិតនៃ comment', third.status === 1 && /❌ នៅមាន comment[^\n]*ZoeW\/src\/fixture-0\.ts:3 \(1\)/.test(third.stdout), third.stdout + third.stderr);
+        fs.writeFileSync(placed, 'export const value = 1;\n');
         const toml = path.join(app, 'netlify.toml');
         const tomlOriginal = fs.readFileSync(toml, 'utf8');
         fs.writeFileSync(toml, '# សម្គាល់ដែលត្រូវចាប់\n' + tomlOriginal.replace('publish = "dist"', 'publish = "dist" # ក្រោយតម្លៃ'));
@@ -529,7 +534,9 @@ scenario('comments រំលងតែទិដ្ឋភាព React ដែលប
             cwd: ROOT, encoding: 'utf8', timeout: 10000,
             env: { ...process.env, COMMENTS_APP_DIR: root }
         });
+        fs.writeFileSync(path.join(measuredApp, 'app.js'), 'const a = 1;  \n\n\nconst b = 1;\n');
         let result = run(measure);
+        check('comments ៖ ទិដ្ឋភាព build មិនបញ្ចេញលេខបន្ទាត់របស់ខ្លួន (ប្រភពត្រូវស្កេនផ្ទាល់)', !/blank runs|trailing-ws/.test(result.stdout), result.stdout);
         check('comments ៖ root វាស់មាន source និង manifest ➜ ទិដ្ឋភាព React មិនមែនជា shipped source',
             result.status === 0, result.stdout + result.stderr);
         const other = path.join(measuredApp, 'other.cjs');

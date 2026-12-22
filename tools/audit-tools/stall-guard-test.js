@@ -263,7 +263,7 @@ async function scriptSection() {
     vm.createContext(ctx);
     // ⛔ React ៖ `loadScriptOnce()` សាង `<script>` តាមច្រកចេញ `injectScript()` (`platform/document-io.ts`) ➜ កូដពិតរបស់វា
     vm.runInContext(require('./react-view').reactRuntime(src, { context: ctx }), ctx);
-    vm.runInContext(body, ctx, { filename: 'ZoeW/app.js#loadScriptOnce' });
+    vm.runInContext(body, ctx);
 
     const first = ctx.loadScriptOnce('xlsx');
     const out = await settlesWithin(first, SETTLE_BUDGET_MS, clock);
@@ -305,7 +305,7 @@ async function scriptSection() {
         ctx2.queueMicrotask = queueMicrotask;
         vm.createContext(ctx2);
         vm.runInContext(require('./react-view').reactRuntime(src, { context: ctx2 }), ctx2);
-        vm.runInContext(body, ctx2, { filename: 'ZoeW/app.js#loadScriptOnce' });
+        vm.runInContext(body, ctx2);
         const good = ctx2.loadScriptOnce('xlsx');
         const res = await settlesWithin(good, 5000, clock2);
         ok('ZoeW ៖ ⛔ ទិសផ្ទុយ — ការផ្ទុកដែលជោគជ័យនៅតែជោគជ័យ',

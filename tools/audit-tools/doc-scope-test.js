@@ -359,7 +359,7 @@ check(CLAUDE_NARRATIVE_RE.test('ក្នុងកំណែ 2.31.7 (2026-09-03)'
     'ជាន់អប្បបរមា ៖ ការស្កេនលេខកំណែ/កាលបរិច្ឆេទចាប់ទម្រង់ពិត ហើយមិនចាប់ IP');
 check(claudeText.length > 20000 && claudeNarrative.length === 0,
     '⛔ CLAUDE.md ៖ គ្មានលេខកំណែ ឬកាលបរិច្ឆេទក្រៅតារាងក្បាល (ប្រវត្តិ ➜ docs/HISTORY.md)',
-    claudeNarrative.slice(0, 8).map((x) => 'បន្ទាត់ ' + x.n + ' ៖ ' + x.line.trim().slice(0, 90)).join('\n        '));
+    claudeNarrative.slice(0, 8).map((x) => 'CLAUDE.md:' + x.n + ' ៖ ' + x.line.trim().slice(0, 90)).join('\n        '));
 
 const agentsText = fs.existsSync(path.join(ROOT, 'AGENTS.md')) ? fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8') : '';
 check(agentsText.includes('CLAUDE.md') && !CLAUDE_NARRATIVE_RE.test(agentsText),

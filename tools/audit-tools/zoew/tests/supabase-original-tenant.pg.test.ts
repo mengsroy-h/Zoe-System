@@ -11,7 +11,7 @@ import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-jou
 const ROOT = path.resolve(__dirname, '../../../..');
 const require = createRequire(import.meta.url);
 const { createPgHarness } = require(ROOT + '/tools/audit-tools/supabase-pg.js');
-const { reviewedAuditRelations, projectAuditEngine, projectReviewedBusinessAudit, projectReviewedHousekeeping, definesRulesFunction } = require(ROOT + '/tools/audit-tools/reviewed-business-audit-schema.cjs');
+const { reviewedAuditRelations, projectAuditEngine, projectReviewedBusinessAudit, definesRulesFunction } = require(ROOT + '/tools/audit-tools/reviewed-business-audit-schema.cjs');
 const { reviewedAttestationRelations, projectAttestationEngine, projectReviewedAttestation } = require(ROOT + '/tools/audit-tools/reviewed-restore-attestation-schema.cjs');
 const { projectStartSeqEngine } = require(ROOT + '/tools/audit-tools/reviewed-write-start-seq.cjs');
 const { projectReviewedDeviceLabel } = require(ROOT + '/tools/audit-tools/reviewed-shop-device-label.cjs');
@@ -754,7 +754,7 @@ it('C04 minimum៖ schema និង receipt/quota/retention contract ដដែ�
     expect(contractRuntime.receiptConstraints).toEqual(contractAfter.receiptConstraints);
     const housekeepingSelfMark = ["    prior_raw text := current_setting('zoe.raw_docs', true);\n", "    perform set_config('zoe.raw_docs', 'on', true);\n",
         "    perform set_config('zoe.raw_docs', coalesce(prior_raw, ''), true);\n"];
-    expect(housekeepingSelfMark.reduce((text: string, line: string) => text.replace(line, ''), projectReviewedHousekeeping(contractRuntime.functions.housekeeping)))
+    expect(housekeepingSelfMark.reduce((text: string, line: string) => text.replace(line, ''), contractRuntime.functions.housekeeping))
         .toBe(contractAfter.functions.housekeeping);
     expect(contractRuntime.functions.legacy_write).toBe(contractAfter.functions.legacy_write);
     const names = contractAfter.relations.filter((row: any) => row.kind === 'r').map((row: any) => row.schema + '.' + row.name);

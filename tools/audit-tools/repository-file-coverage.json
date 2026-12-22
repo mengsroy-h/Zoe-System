@@ -6230,10 +6230,13 @@
     "supabase/migrations/20261222010001_zoe_rules.sql": {
       "policy": "supabase-db"
     },
-    "supabase/migrations/20261222010002_zoe_retention.sql": {
+    "supabase/migrations/20261222010002_zoe_audit_token_rows.sql": {
       "policy": "supabase-db"
     },
     "supabase/migrations/20261222010003_zoe_drop_unused.sql": {
+      "policy": "supabase-db"
+    },
+    "supabase/pending-production-sql/20261115020214_zoe_pickup_reset_receipt_retention.sql": {
       "policy": "supabase-db"
     },
     "tools/audit-tools/zoew/tests/zto-source-lock.test.ts": {

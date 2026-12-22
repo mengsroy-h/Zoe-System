@@ -15,8 +15,23 @@ let connection: any;
 let serial = 0;
 let housekeepingBefore = '', housekeepingCandidate = '';
 
-const { projectReviewedHousekeeping, AUDIT_RETENTION, RESET_RECEIPT_RETENTION: resetRetentionClause } = require('../../reviewed-business-audit-schema.cjs');
-const RETENTION_MIGRATION = '20261222010002_zoe_retention.sql';
+const resetRetentionClause = "            and not coalesce(o.result -> 'ok' = 'true'::jsonb\n"
+    + "                and private.zoe_pickup_reset_receipt_v1(o.result -> 'reset')\n"
+    + "                and o.result #>> '{reset,proof}' = 'operation'\n"
+    + "                and o.result #>> '{reset,tenant}' = o.tenant_id::text\n"
+    + "                and o.result #>> '{reset,attemptId}' = o.op_id\n"
+    + "                and o.result #>> '{reset,actorUid}' ~ '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$', false)\n";
+
+function projectReviewedHousekeeping(definition: string) {
+    const anchor = "        delete from public.zoe_ops o where o.tenant_id = p_tenant and o.created_at < now() - interval '2 days'\n";
+    const selfMark = ["    prior_raw text := current_setting('zoe.raw_docs', true);\n", "    perform set_config('zoe.raw_docs', 'on', true);\n",
+        "    perform set_config('zoe.raw_docs', coalesce(prior_raw, ''), true);\n"];
+    const once = (fragment: string) => definition.split(fragment).length === 2;
+    if (!once(anchor) || !once(resetRetentionClause) || !once(anchor + resetRetentionClause) || !selfMark.every(once)) {
+        throw new Error('Reviewed housekeeping extension changed');
+    }
+    return selfMark.reduce((text, line) => text.replace(line, ''), definition.replace(resetRetentionClause, ''));
+}
 
 beforeAll(async () => {
     const unavailable = harness.unavailableReason();
@@ -25,13 +40,12 @@ beforeAll(async () => {
     await harness.start();
     connection = (await harness.freshDb()).c;
     const migrations = fs.readdirSync(path.join(root, 'supabase/migrations')).filter(name => /^\d{14}_[a-z0-9_]+\.sql$/.test(name)).sort();
-    const definition = async () => (await connection.query("select pg_get_functiondef('private.zoe_housekeeping(uuid)'::regprocedure) as definition")).rows[0].definition;
-    expect(migrations).toContain(RETENTION_MIGRATION);
-    for (const name of migrations) {
-        if (name === RETENTION_MIGRATION) housekeepingBefore = await definition();
-        await connection.query(fs.readFileSync(path.join(root, 'supabase/migrations', name), 'utf8'));
-    }
-    housekeepingCandidate = await definition();
+    for (const name of migrations) await connection.query(fs.readFileSync(path.join(root, 'supabase/migrations', name), 'utf8'));
+    const pending = '20261115020214_zoe_pickup_reset_receipt_retention.sql';
+    expect(migrations).not.toContain(pending);
+    housekeepingBefore = (await connection.query("select pg_get_functiondef('private.zoe_housekeeping(uuid)'::regprocedure) as definition")).rows[0].definition;
+    await connection.query(fs.readFileSync(path.join(root, 'supabase/pending-production-sql', pending), 'utf8'));
+    housekeepingCandidate = (await connection.query("select pg_get_functiondef('private.zoe_housekeeping(uuid)'::regprocedure) as definition")).rows[0].definition;
 }, 60000);
 
 afterAll(async () => {
@@ -129,14 +143,13 @@ it('Reset ៖ proof SQL ដែលបាត់ពិតនៅ UNKNOWN ទោះ n
     expect(await snapshot(request.tenant)).toEqual(before);
 });
 
-it('Reset retention SQL៖ reviewed housekeeping predicate, binding, TTL, quota និង security ផ្លាស់ ត្រូវបដិសេធ', () => {
+it('Reset pending SQL៖ reviewed housekeeping predicate, binding, TTL, quota និង security ផ្លាស់ ត្រូវបដិសេធ', () => {
     const current = housekeepingCandidate;
-    const original = housekeepingBefore;
+    const selfMark = ["    prior_raw text := current_setting('zoe.raw_docs', true);\n", "    perform set_config('zoe.raw_docs', 'on', true);\n",
+        "    perform set_config('zoe.raw_docs', coalesce(prior_raw, ''), true);\n"];
+    const original = selfMark.reduce((text, line) => text.replace(line, ''), housekeepingBefore);
     expect(projectReviewedHousekeeping(current)).toBe(original);
     const mutations: [string, (text: string) => string][] = [
-        ['missing-audit-retention', text => text.replace(AUDIT_RETENTION, '')],
-        ['audit-retention-tenant', text => text.replace('where x.tenant_id = p_tenant and', 'where true and')],
-        ['audit-retention-age', text => text.replace("interval '180 days'", "interval '18 days'")],
         ['missing-retention', text => text.replace(resetRetentionClause, '')],
         ['duplicate-retention', text => text.replace(resetRetentionClause, resetRetentionClause + resetRetentionClause)],
         ['success-required', text => text.replace("o.result -> 'ok' = 'true'", "o.result -> 'ok' = 'false'")],

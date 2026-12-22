@@ -67,8 +67,8 @@
 - **📤 Publish rules Firebase 2.50.285 (ផ្នែក ២ A756)**៖ ម្ចាស់ Publish `firebase-database.rules.min.json` (២៥២ ០២១ byte) ក្នុង Console រាល់ project Firebase ➜ ផ្ទៀងថា Console ទទួល (ដែនថ្មី ២៥២ ១៦០) ➜ សាកទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ។
 - **📱 ពណ៌ងងឹតពេលបើក App 2.50.286 (ផ្នែក ២ A757)**៖ ដំឡើង APK ថ្មី ➜ បើក Dark mode ទូរស័ព្ទ ➜ បិទ App ពេញ ហើយបើកវិញ ➜ splash និងផ្ទៃមុនទំព័រ App ងងឹត មិនភ្លឹបស ➜ ☰ ➜ សៀវភៅណែនាំ ងងឹតដែរ។
 - **📧 Sentry ពេល ZTO បដិសេធ Sign 2.50.287 (ផ្នែក ២ A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail សម្រាប់ tag នេះ រង់ចាំពាក្យម្ចាស់គម្រោង។
-- **⚡ Supabase 2.50.294 (A771–A775)**៖ ក្រោយ merge ផ្ទៀង migration `20261222010000`–`010003` ហើយវាស់ `zoe_write_v2` · `zoe_scan_commit_v3` ធៀបនឹង p50 ៤០២ · ១ ៦៨៧ ms។ ការរក្សា `zoe_business_audit` ១៨០ ថ្ងៃ ម្ចាស់ប្តូរបាន។
-- **Reset និងភស្តុតាងចាស់**៖ Receipt ដែលបាត់ពីមុន ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted processing order នៅត្រូវផ្ទៀង។
+- **⚡ Supabase 2.50.294 (A771–A775)**៖ ក្រោយ merge វាស់ `zoe_write_v2` · `zoe_scan_commit_v3` ធៀបនឹង p50 ៤០២ · ១ ៦៨៧ ms។ ម្ចាស់សម្រេច ៖ `zoe_business_audit` (~៤០ MB/ខែ/ហាង) រក្សារហូត ឬកំណត់រយៈពេល។
+- **Reset និងភស្តុតាងចាស់**៖ SQL ក្នុង `supabase/pending-production-sql/` ចូល migrations តែក្រោយ backup/drain; Production GC receipt ២ ថ្ងៃ។ Receipt ដែលបាត់ ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
 - **ថ្ងៃយកនៃការបិទពី ZTO (A568 · A569)**៖ ផ្ទៀងលើទូរស័ព្ទពិតក្រោយ 2.50.230 ៖ ✍️ Sign · auto-close · ទាញបញ្ជី · ការងារ Sign ដែលបិទ App ភ្លាម លើកញ្ចប់ដែល ZTO Sign ម្សិលមិញ ➜ «ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃម្សិលមិញ។ ទិន្នន័យចាស់បានកែលើ server តាមសំណើម្ចាស់ (archive ផ្នែក ៩ A568) ➜ ផ្ទៀងលើទូរស័ព្ទ ៖ «💵 ចំណូលប្រចាំថ្ងៃ (តាមថ្ងៃយក)» ថ្ងៃ 24 = ១៩ កញ្ចប់ (COD 80.01) · ថ្ងៃ 25 មិនមាន barcode ដែលម្ចាស់រាយការណ៍ · ថ្ងៃ 19–23 មានកញ្ចប់ដែល ZTO Sign ថ្ងៃនោះ។
@@ -111,7 +111,7 @@
 ### ZoeW [2.50.294] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A771–A779)
 
 **ZoeW** (`zoew-v557` ➜ `zoew-v558`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules Firebase · គ្មាន Function · គ្មាន package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ · Supabase ៖ migration ថ្មី ៤។ សំណើម្ចាស់គម្រោង ៖ «deep audit … read/write/sync ល្បឿនលឿន រឹងមាំ និង ស្ថេរភាព»។
-- **Supabase** ៖ `20261222010000_zoe_rule_nodes.sql` · `20261222010001_zoe_rules.sql` ៖ ការសរសេរផ្ទុក rules តែ root ដែលប៉ះ · `20261222010002_zoe_retention.sql` ៖ កំណត់ហេតុអាជីវកម្មទុក ១៨០ ថ្ងៃ · receipt របស់ Reset មិនផុតតាម ២ ថ្ងៃ · `20261222010003_zoe_drop_unused.sql` ៖ ដក RPC និង function ដែលគ្មានអ្នកហៅ។
+- **Supabase** ៖ `20261222010000_zoe_rule_nodes.sql` · `20261222010001_zoe_rules.sql` ៖ ការសរសេរផ្ទុក rules តែ root ដែលប៉ះ · `20261222010002_zoe_audit_token_rows.sql` ៖ ជួរចំណូលដែលប្រែតែសញ្ញាប្រតិបត្តិការ មិនបង្កើតកំណត់ហេតុ · `20261222010003_zoe_drop_unused.sql` ៖ ដក RPC និង function ដែលគ្មានអ្នកហៅ។
 - **`src/services/supabase-transport.ts`** ៖ គ្មានវគ្គ ➜ មិនផ្ញើ RPC។ **`src/services/supabase-rtdb.ts`** · **`src/services/db-listeners.ts`** ៖ ហាងត្រូវបានបដិសេធ ➜ រាយការណ៍ម្តង។ `src/domain/pickup.ts` · `src/types/globals.d.ts` ៖ ដកកូដដែលគ្មានអ្នកប្រើ។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
@@ -538,7 +538,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 - **A771 · Supabase ៖ ការសរសេរលើការភ្ជាប់ត្រជាក់ parse និង hash rules ទាំងមូល (Medium · ល្បឿន)**៖ PostgREST បង្វិលការភ្ជាប់ ➜ transaction ដំបូងលើការភ្ជាប់នីមួយៗបង់ថ្លៃ rules ពេញម្តងទៀត។ វាស់លើ production (ap-southeast-1 · ហៅពីភ្នំពេញ) ៖ `zoe_write_v2` p50 ៤០២ ms ដែល `zoe_read` · `zoe_pull_delta` ~២០៥ ms (ភាគច្រើនជាបណ្តាញ) ➜ Server ចំណាយ ~១៥៥ ms ក្នុងមួយការសរសេរ។ **ការកែ** ៖ តារាង `private.zoe_rule_nodes` ទុក rules មួយជួរក្នុងមួយ root · engine ផ្ទុកតែ root ដែលប៉ះ · ត្រា (stamp) ផ្ទៀងថាជួរមកពី `*_zoe_rules.sql` ដដែល · ប្រព័ន្ធ hash ចាស់ (`supabase-rules-hash-once.pg.test.ts`) ដកចេញព្រោះគ្មានអ្វីត្រូវ hash។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-rule-nodes.pg.test.ts` · `emu/supabase-rules-parity`។
 - **A771 · ការវាស់ load** (Postgres 17 ក្នុង session · ២០០ ហាង × ៣ ឧបករណ៍ · ២៦០ ២០០ ឯកសារ · ១០ ការភ្ជាប់រួម) ៖ ២០ សកម្មភាព/វិនាទី ➜ Server រវល់ ៩% · ស្កេន p50 ៤១,៦ ms p99 ៦១,៧ ms · សរសេរ p50 ៧,៥ ms p99 ១៤,២ ms · ទាញ p50 ១,៩ ms។ កូដចាស់ ៖ ស្កេន p99 ១៩៣,៩ ms · សរសេរ p95 ពេលស្ងាត់ ១៣៤ ms (ថ្មី ២៩,៧ ms)។ ព្រំដែនពេលមានរាប់រយសាខា គឺគម្រោង Supabase មិនមែនល្បឿន ៖ Free មាន ៥០០ MB និង ២០០ ការភ្ជាប់ realtime · Pro រាប់បញ្ចូល ៥០០ ការភ្ជាប់។ ⚠️ លេខនេះជា load ក្លែងធ្វើ មិនមែន production។
-- **A772 · Supabase ៖ `zoe_business_audit` រីកគ្មានព្រំដែន · receipt របស់ Reset ត្រូវ GC លុបក្រោយ ២ ថ្ងៃ (Medium)**៖ កំណត់ហេតុ ៤០ MB នៃ ៦៧ MB ទាំងមូល (~៣៦ KB/កញ្ចប់) ➜ ពេញឃ្លាំងរួមមុនហាងណាដល់ quota។ **ការកែ** ៖ `private.zoe_housekeeping()` លុបព្រឹត្តិការណ៍ចាស់ជាង ១៨០ ថ្ងៃ (≤ ៥០០ ក្នុងមួយដង) · ជួរចំណូលដែលប្រែតែ token មិនបង្កើតព្រឹត្តិការណ៍ · typed Reset receipt ត្រឹមត្រូវមិនផុត (SQL ដែលរង់ចាំក្នុង `supabase/pending-production-sql/` ក្លាយជា migration ហើយថតនោះដកចេញ)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/pickup-reset-retention.pg.test.ts` (mutant ៣ លើព្រំដែន ១៨០ ថ្ងៃ)។
+- **A772 · Supabase ៖ `zoe_business_audit` រីកគ្មានព្រំដែន (Medium · កែមួយផ្នែក)**៖ កំណត់ហេតុ ៤០ MB នៃ ៦៧ MB ទាំងមូល (~៣៦ KB/កញ្ចប់ · ២០ ៧២១ ជួរ ក្នុង ~៤ សប្តាហ៍) ➜ ពេញឃ្លាំងរួមមុនហាងណាដល់ quota។ **ការកែ** ៖ ជួរចំណូលថ្ងៃ/ខែ ដែលប្រែតែ token មិនបង្កើតព្រឹត្តិការណ៍ (លុយប្រែ ➜ នៅកត់ដដែល)។ ⛔ ការលុបព្រឹត្តិការណ៍ចាស់មិនបញ្ចូលទេ ៖ ច្បាប់ចែងថាកំណត់ហេតុឯករាជ្យពីការលុបស្វ័យប្រវត្តិ ➜ ម្ចាស់សម្រេច («📌»)។ SQL រក្សា receipt របស់ Reset នៅរង់ចាំក្នុង `supabase/pending-production-sql/` ដដែល (ត្រូវ backup · ផ្អាកការសរសេរ · PR Database ដាច់ដោយឡែក)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-business-audit.pg.test.ts`។
 - **A773 · Supabase ៖ RPC ចេញទៅដោយគ្មានវគ្គ ពេលចាកចេញ (Low)**៖ `query_logs` ឃើញ 401 អនាមិកមួយ ៖ sign-out សម្អាតវគ្គមុនផ្ទាំងទិន្នន័យផ្តាច់ ➜ ការឆ្លើយ `anon` មើលទៅដូចបាត់សិទ្ធិ។ **ការកែ** ៖ គ្មានវគ្គ ➜ `SbNetworkError('auth-unavailable')` លើឧបករណ៍ គ្មានសំណើបណ្តាញ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-auth-unavailable.test.ts`។
 - **A774 · Sentry ៖ ហាងត្រូវបានបដិសេធម្តង ➜ ៧ ព្រឹត្តិការណ៍ (Low)**៖ listener នីមួយៗរាយការណ៍ផ្លូវរបស់ខ្លួន។ **ការកែ** ៖ កំហុសដែលបិទ listener ទាំងអស់មាន `shopRefused` ➜ សោរាយការណ៍តែមួយ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/shop-refusal-report.test.ts` (៧ លើកូដមុនកែ · ១ ក្រោយកែ)។
 - **A775 · Dead code**៖ RPC `zoe_evidence_candidates` · `zoe_scan_commit_v1` · `v2` គ្មានអ្នកហៅ ➜ migration ដក · Client ហៅតែ `v3` · `completeResetCancelledPickup()` និងប្រភេទ browser ចាស់ ៣ ដកចេញ · `_generated-state.json` ដែលមានតែ checker ប្រើ ផ្លាស់ពី `ZoeW/src` ទៅ `tools/audit-tools/zoew/runtime/generated-state.json`។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-rpc-callers.test.ts` (RPC `public` នីមួយៗត្រូវមានអ្នកហៅ ឬជាជំហាន admin ក្នុង `supabase/README.md`)។
@@ -1299,7 +1299,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-repair-truth-contract.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-reset-definite-outcome.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/pickup-reset-retention.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/pickup-reset-retention.pg.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-resume-owner.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1406,6 +1406,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-auth-write-ownership.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-batch-concurrency.pg.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-batch-reply-linear.pg.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-business-audit.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-clock-skew.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-companion-ring-evicted.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-cross-tab-journal.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |

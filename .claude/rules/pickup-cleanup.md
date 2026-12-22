@@ -139,8 +139,8 @@ pickedUpPhones   = count per value        ← derived mirror
   replaced, expired or legacy proof remains HOLD; a matching embedded day field cannot replace a missing SQL
   operation receipt. Keep original pending journals and current UI/confirmation/latest-CAS semantics. Roll out
   canonical rules and typed/compiled SQL migrations before the matching client; document old-writer refusal and
-  docs-only backup limits. Housekeeping keeps a valid typed Reset operation receipt while it expires other operation
-  replies ⛔ never an arbitrary Reset count/day cap or receipt expiry. Guards: `tools/audit-tools/zoew/tests/pickup-reset-proof.test.ts`,
+  docs-only backup limits. Keep existing quotas and housekeeping; introduce no arbitrary Reset count/day cap or
+  receipt expiry policy. Guards: `tools/audit-tools/zoew/tests/pickup-reset-proof.test.ts`,
   `tools/audit-tools/zoew/tests/supabase-pickup-reset-applied.pg.test.ts`, `tools/audit-tools/zoew/tests/supabase-pickup-reset-paired-sdk.pg.test.ts`,
   `emu/pickup-reset-applied-sdk-test.js` and
   `supabase-rls-test.js`. Native engine, browser crash and hosted proof are separate execution requirements.

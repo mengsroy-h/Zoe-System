@@ -116,12 +116,6 @@ async function main() {
                 on conflict(tenant_id,root,key) do update set value=excluded.value`, [A, PICKUP, day, value]);
         };
         const valueOf = async (tenant = A, day = DAY) => (await c.query('select value from public.zoe_docs where tenant_id=$1 and root=$2 and key=$3', [tenant, PICKUP, day])).rows[0]?.value;
-        const loseReceipt = async (tenant, attemptId) => {
-            await c.query("update public.zoe_ops set created_at=now()-interval '3 days' where tenant_id=$1 and op_id=$2", [tenant, attemptId]);
-            await c.query('select private.zoe_housekeeping($1)', [tenant]);
-            const removed = await c.query('delete from public.zoe_ops where tenant_id=$1 and op_id=$2 returning op_id', [tenant, attemptId]);
-            if (removed.rowCount !== 1) throw new Error('housekeeping deleted a typed Reset receipt: ' + attemptId);
-        };
         const snapshot = async (tenant = A) => (await c.query(`select jsonb_build_object('state',(select to_jsonb(s) from public.zoe_tenant_state s where tenant_id=$1),
             'docs',(select coalesce(jsonb_agg(to_jsonb(d) order by root,key),'[]') from public.zoe_docs d where tenant_id=$1),
             'ops',(select coalesce(jsonb_agg(to_jsonb(o) order by op_id),'[]') from public.zoe_ops o where tenant_id=$1)) as value`, [tenant])).rows[0].value;
@@ -200,9 +194,10 @@ async function main() {
             && isDeepStrictEqual(await snapshot(), alteredBefore), alteredResult);
         const foreign = await call('status', first, await H.sessionClaims(c, { role: 'authenticated', sub: uidB }));
         check('foreign authenticated tenant cannot read original proof', foreign.error?.code === 'PT409', foreign);
-        await loseReceipt(A, first.attemptId);
+        await c.query("update public.zoe_ops set created_at=now()-interval '3 days' where tenant_id=$1 and op_id=$2", [A, first.attemptId]);
+        await c.query('select private.zoe_housekeeping($1)', [A]);
         const expiredBefore = await snapshot(), expired = await call('status', first), staleExecute = await call('execute', first);
-        check('lost receipt UNKNOWN and delayed original CAS cannot reset newer pickup', expired.reset?.outcome === 'unknown' && expired.reset.proof === 'none'
+        check('expired receipt UNKNOWN and delayed original CAS cannot reset newer pickup', expired.reset?.outcome === 'unknown' && expired.reset.proof === 'none'
             && expired.docs?.length === 0 && staleExecute.conflict === true && isDeepStrictEqual(await snapshot(), expiredBefore), { expired, staleExecute });
         const rebound = clone(first); rebound.casText = JSON.stringify({ ...rebound.operation, x: later, v: cleared(later) });
         const reboundResult = await call('execute', rebound);
@@ -427,10 +422,11 @@ async function main() {
         check('discarded actual commit ACK resolves original APPLIED by status only preserving later pickup', pickupAfterAck.rows?.[0]?.value?.ok === true
             && proven.reset?.outcome === 'applied' && proven.reset.attemptId === lostAck.req.attemptId && proven.docs?.length === 0
             && callCounts.execute === executesBeforeRead && isDeepStrictEqual(await snapshot(lostAck.tenant), beforeRead), proven);
-        await loseReceipt(lostAck.tenant, lostAck.req.attemptId);
+        await c.query("update public.zoe_ops set created_at=now()-interval '3 days' where tenant_id=$1 and op_id=$2", [lostAck.tenant, lostAck.req.attemptId]);
+        await c.query('select private.zoe_housekeeping($1)', [lostAck.tenant]);
         const unknownBefore = await snapshot(lostAck.tenant), executesBeforeUnknown = callCounts.execute;
         const missingOne = await call('status', lostAck.req, lostAck.who), missingTwo = await call('status', lostAck.req, lostAck.who);
-        check('post-loss UNKNOWN probes remain read-only and never dispatch recovery execute in direct API control', missingOne.reset?.outcome === 'unknown'
+        check('postGC UNKNOWN probes remain read-only and never dispatch recovery execute in direct API control', missingOne.reset?.outcome === 'unknown'
             && missingTwo.reset?.outcome === 'unknown' && missingOne.reset.proof === 'none' && missingTwo.reset.proof === 'none'
             && callCounts.execute === executesBeforeUnknown && isDeepStrictEqual(await snapshot(lostAck.tenant), unknownBefore), { missingOne, missingTwo });
         const concurrentQuota = await quotaFixture('concurrent quota rollback', empty);
@@ -626,10 +622,11 @@ async function main() {
                 && replayed.replayed === true && replayed.docs?.length === 0 && status.docs?.length === 0
                 && isDeepStrictEqual(replayed.reset, expectedOperation) && isDeepStrictEqual(status.reset, expectedOperation)
                 && isDeepStrictEqual(await snapshot(fixture.tenant), beforeReplay), { replayed, status });
-            await loseReceipt(fixture.tenant, typedRequest.attemptId);
+            await c.query("update public.zoe_ops set created_at=now()-interval '3 days' where tenant_id=$1 and op_id=$2", [fixture.tenant, typedRequest.attemptId]);
+            await c.query('select private.zoe_housekeeping($1)', [fixture.tenant]);
             const gcBefore = await snapshot(fixture.tenant), gcExecutes = callCounts.execute;
             const gcOne = await call('status', typedRequest, fixture.who), gcTwo = await call('status', typedRequest, fixture.who);
-            check('post-loss matching embedded day proof NEVER substitutes for missing SQL operation receipt',
+            check('postGC matching embedded day proof NEVER substitutes for missing SQL operation receipt',
                 isDeepStrictEqual((await valueOf(fixture.tenant)).pickupResetApplied, expectedDayProof)
                 && gcOne.reset?.outcome === 'unknown' && gcTwo.reset?.outcome === 'unknown'
                 && gcOne.reset.proof === 'none' && gcTwo.reset.proof === 'none' && gcOne.docs?.length === 0 && gcTwo.docs?.length === 0
@@ -643,7 +640,7 @@ async function main() {
                 && isDeepStrictEqual((await valueOf(fixture.tenant)).pickupResetApplied, replacementProof)
                 && (await valueOf(fixture.tenant)).pickupResetEpoch === replacementBasis.pickupResetEpoch + 1, replacementResult);
             const holderBefore = await snapshot(fixture.tenant), stale = await call('execute', typedRequest, fixture.who);
-            check('explicit stale original CAS after receipt loss cannot overwrite newer holder or recreate operation proof', stale.conflict === true
+            check('explicit stale original CAS after GC cannot overwrite newer holder or recreate operation proof', stale.conflict === true
                 && stale.ok === false && isDeepStrictEqual(await snapshot(fixture.tenant), holderBefore), stale);
             const quotaBasis = { ...clone(await valueOf(fixture.tenant)), packagesPickedUp: 0 };
             delete quotaBasis.pickedUpPhones; delete quotaBasis.pickedUpBarcodes;

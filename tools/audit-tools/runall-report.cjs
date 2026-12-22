@@ -19,6 +19,9 @@ const NOTE_LINE = /^\s*📍 (កូដ|តេស្ត|ឯកសារ|កន្
 const THROWN_LINE = /^\s*(?:(?:\S+ )?\[?(?:Uncaught )?[A-Z]\w*(?:Error|Exception)\b(?!\.)|(?:Uncaught )?Error: )/;
 const FILE_REF = /(?:^|[\s("'`[«·,])((?:\/|(?:\.\.\/)*)[\w.@-]+(?:\/[\w.@-]+)*\.(?:[cm]?[jt]sx?|css|html|sql|json|sh|ya?ml|md|xml|gradle|kt|java|toml|properties|pro|gs|cmd|bat|ps1|txt))(?::(\d+)(?::\d+)?|\((\d+),\d+\))/g;
 const NAMED_FILE = /(?:^|[\s("'`«])((?:[\w.@-]+\/)+[\w.@-]+\.[a-z]+)(?![\w:])/g;
+// បន្ទាត់លម្អិតក្រោម FAIL ៖ ឯកសារ project ឬឈ្មោះទទេរបស់ tool (`react-view.js`)
+const DETAIL_FILE = /(?:^|[\s("'`«])((?:[\w.@-]+\/)*[\w@.-]+\.[a-z]+)(?![\w:])/g;
+const DETAIL_LINE = /^\s{4,}(?!at |\/)\S/;
 const MAX_ENTRIES = 6;
 const MAX_ANNOTATIONS = 10;
 const plain = (text) => text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
@@ -79,6 +82,10 @@ function failuresOf(root, output) {
             entry.detailed = true;
         }
         else if (OTHER_LINE.test(line)) { entry = null; continue; }
+        else if (entry && entry.message && !entry.logged && !entry.detailed && !entry.detail && DETAIL_LINE.test(line)) {
+            entry.detail = line.trim();
+            entry.message += ' — ' + cut(entry.detail, 200);
+        }
         if (!entry) continue;
         const lint = /^\s*(\/\S+\.[cm]?[jt]sx?)\s*$/.exec(line);
         if (lint) { lintFile = projectFile(root, lint[1]); continue; }
@@ -90,6 +97,13 @@ function failuresOf(root, output) {
     for (const e of entries) if (e.logged && !e.code.length) {
         for (const m of e.message.matchAll(NAMED_FILE)) { const file = projectFile(root, m[1]); if (file && !file.startsWith('tools/audit-tools/')) add(e.code, { file, line: 1, name: '', whole: true }); }
     }
+    // FAIL គ្មានកន្លែងប្រាកដ ➜ ឯកសារដែលបន្ទាត់លម្អិតប្រាប់ឈ្មោះ
+    for (const e of entries) if (e.detail && !e.code.length) {
+        for (const m of e.detail.matchAll(DETAIL_FILE)) {
+            const file = m[1].includes('/') ? projectFile(root, m[1]) : /\.[cm]?js$/.test(m[1]) ? projectFile(root, 'tools/audit-tools/' + m[1]) : null;
+            if (file) add(e.code, { file, line: 1, name: '', whole: true });
+        }
+    }
     // App អាចកត់ត្រា error ដែលរំពឹងទុក ➜ សារ FAIL របស់ checker មកមុន ហើយ error គ្មានកន្លែងមិនត្រូវរាយ
     const failed = entries.filter((e) => !e.logged);
     const ordered = failed.concat(entries.filter((e) => e.logged && (!failed.length || e.code.length || e.test.length)));
@@ -97,6 +111,7 @@ function failuresOf(root, output) {
     return ordered.filter((e) => {
         delete e.detailed;
         delete e.logged;
+        delete e.detail;
         const key = JSON.stringify(e);
         if (seen.has(key) || (!e.message && !e.code.length && !e.test.length)) return false;
         seen.add(key);
@@ -155,7 +170,7 @@ function annotations(items) {
 function markdown(items, env) {
     const base = env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY && env.GITHUB_SHA
         ? env.GITHUB_SERVER_URL + '/' + env.GITHUB_REPOSITORY + '/blob/' + env.GITHUB_SHA + '/' : null;
-    const cell = (text) => cut(text, 240).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\\`*_|[\]]/g, '\\$&').replace(/\s*\n\s*/g, ' ');
+    const cell = (text, size) => cut(text, size || 240).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\\`*_|[\]]/g, '\\$&').replace(/\s*\n\s*/g, ' ');
     const link = (p) => {
         const text = '`' + p.file + (p.whole ? '' : ':' + p.line) + '`';
         return (base ? '[' + text + '](' + base + encodeURI(p.file) + (p.whole ? '' : '#L' + p.line) + ')' : text) + (p.name ? ' `' + p.name + '`' : '');
@@ -165,7 +180,7 @@ function markdown(items, env) {
         const rows = item.failures.length ? item.failures.slice(0, MAX_ENTRIES) : [{ message: item.verdict, code: [], test: [], measured: [] }];
         rows.forEach((f, i) => {
             const test = f.test.length ? f.test.slice(0, 2).map(link).join('<br>') : item.script ? '`' + item.script + '`' : '';
-            out.push('| ' + (i ? '' : '**' + cell(item.label) + '**') + ' | ' + cell(f.message || item.verdict) + ' | ' + (f.code.length ? f.code.slice(0, 3).map(link).join('<br>') : f.measured.slice(0, 2).map((p) => link(p) + ' (កូដដែល checker វាស់)').join('<br>')) + ' | ' + test + ' |');
+            out.push('| ' + (i ? '' : '**' + cell(item.label) + '**') + ' | ' + cell(f.message || item.verdict, 420) + ' | ' + (f.code.length ? f.code.slice(0, 3).map(link).join('<br>') : f.measured.slice(0, 2).map((p) => link(p) + ' (កូដដែល checker វាស់)').join('<br>')) + ' | ' + test + ' |');
         });
     }
     return out.join('\n') + '\n\n';

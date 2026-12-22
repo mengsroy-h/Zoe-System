@@ -102,6 +102,8 @@ fs.mkdirSync(FAKE_TOOLS, { recursive: true });
 fs.symlinkSync(VIEWS, path.join(FAKE, 'ZoeW'));
 fs.symlinkSync(path.join(REPO, 'ZoeW/src'), path.join(TMP, 'ZoeW/src'));
 fs.symlinkSync(path.join(REPO, 'docs'), path.join(TMP, 'docs'));
+fs.mkdirSync(path.join(TMP, 'tools'), { recursive: true });
+fs.symlinkSync(FAKE_TOOLS, path.join(TMP, 'tools/audit-tools'));
 fs.symlinkSync(path.join(REPO, 'ZoeKeyGen'), path.join(FAKE, 'ZoeKeyGen'));
 fs.symlinkSync(path.join(REPO, 'ZoeW/netlify'), path.join(TMP, 'ZoeW/netlify'));
 fs.symlinkSync(path.dirname(path.dirname(require.resolve('acorn', { paths: [path.join(REPO, 'ZoeW'), path.join(__dirname, '../../ZoeW'), __dirname] }))).replace(/\/acorn$/, ''), path.join(TMP, 'ZoeW/node_modules'));
@@ -236,6 +238,22 @@ for (const name of SAMPLES.slice(0, 4)) {
     check(!!entry && entry.code.some((place) => place.file + ':' + place.line === inK), 'បញ្ជីកន្លែងកំហុសចុងការរត់យកបន្ទាត់ App ពី error object', JSON.stringify(entry));
     const plain = "const e = Object.assign(new Error('ធម្មតា'), { code: 7 });\nconsole.log(e, 'ក');\nconsole.error({ e });\n";
     check(runFixture('fx-plain-test.js', plain).out === runFixture('fx-plain-test.js', plain, { ZOE_SOURCE_LOCATOR: '0' }).out, 'error object ដែលគ្មានកូដ App ➜ output នៅដដែលបេះបិទ');
+    // ឈ្មោះឯកសារខុសនៅបន្ទាត់លម្អិត (console.log ដាច់) ➜ ឯកសារនោះ មិនមែនការទាយ · កន្លែងប្រាកដពីសារមិនត្រូវជំនួស
+    const detailOf = (message, detail) => (/📍 (?!តេស្ត)[^\n]*/.exec(runFixture('fx-detail-test.js', open('ZoeW') + "console.log('  FAIL  " + message + "');\nconsole.log('         " + detail + "');\nprocess.exitCode = 1;\n").out) || ['គ្មាន'])[0];
+    const details = [detailOf('checker 1 ខុស', 'source-locator.js'), detailOf('ចំនួនខុស', 'docs/HISTORY.md រាយ 9'), detailOf('toggleCloseStatus() ខុស', 'docs/HISTORY.md រាយ 9'), detailOf('ZoeW/src/core/clock.ts:5 ខុស', 'docs/HISTORY.md រាយ 9')];
+    check(details[0] === '📍 ឯកសារ ៖ tools/audit-tools/source-locator.js' && details[1] === '📍 ឯកសារ ៖ docs/HISTORY.md' && details[2].startsWith('📍 កូដ   ៖ ZoeW/src/features/entry-ops.ts:') && details[3] === 'គ្មាន',
+        'បន្ទាត់លម្អិតប្រាប់ឈ្មោះឯកសារ ➜ 📍 ឯកសារនោះ', JSON.stringify(details));
+    // ផ្លូវឯកសារ ឬប្រយោគក្នុងបន្ទាត់លម្អិត មិនមែនស្លាកនៃការអះអាងផ្សេង ➜ បន្ទាត់តេស្តនៅត្រង់ការអះអាងដែលធ្លាក់
+    const quotedSource = open('ZoeW') + "const bad = (label, detail) => console.log('  FAIL  ' + label + '\\n         ' + detail);\nbad('App ' + 'អានបាន', process.env.FX_DETAIL);\nconst later = () => moduleRuntime([{ path: 'src/core/clock.ts', expose: ['captureClockOperation'] }], 'រកមិនឃើញឯកសារនេះទេ');\nprocess.exitCode = 1;\n";
+    const quoted = runFixture('fx-quoted-test.js', quotedSource, { FX_DETAIL: 'missing module src/core/clock.ts ៖ រកមិនឃើញឯកសារនេះទេ' });
+    const asserted = quotedSource.split('\n').findIndex((line) => line.startsWith("bad('App ")) + 1;
+    check(quoted.out.includes('📍 តេស្ត ៖ tools/audit-tools/fx-quoted-test.js:' + asserted + '\n') && !/📍 កូដ   ៖[^\n]*captureClockOperation/.test(quoted.out),
+        'ផ្លូវឯកសារ ឬប្រយោគក្នុងបន្ទាត់លម្អិត មិនត្រូវយល់ជាស្លាកនៃការអះអាងផ្សេង', quoted.out.trim().slice(0, 400));
+    // សារប្រាប់ឯកសារដោយផ្ទាល់ ➜ ឯកសារនោះ មិនមែន function ដែលការអះអាងហៅ
+    const spoken = runFixture('fx-spoken-test.js', open('ZoeW') + "const say = (label, run) => { try { run(); } catch (e) { console.log('  FAIL  ' + label + ' (គាំង)  ➜ ' + e.message); } };\nconst api = { historyPatchErrorIsDisconnect() { throw new Error(process.env.FX_DETAIL); } };\nsay('ការចាត់ថ្នាក់កំហុស', () => api.historyPatchErrorIsDisconnect());\nprocess.exitCode = 1;\n", { FX_DETAIL: 'missing module src/domain/scan-protocol.ts' }).out;
+    const below = runFixture('fx-spoken-test.js', open('ZoeW') + "const say = (label, run) => { console.log('  FAIL  ' + label); console.log('         ' + process.env.FX_DETAIL); };\nsay('ការចាត់ថ្នាក់កំហុស', () => historyPatchErrorIsDisconnect());\nprocess.exitCode = 1;\n", { FX_DETAIL: 'missing module src/domain/scan-protocol.ts' }).out;
+    check(below.includes('📍 ឯកសារ ៖ ZoeW/src/domain/scan-protocol.ts\n') && !/📍 កូដ/.test(below), 'បន្ទាត់លម្អិតប្រាប់ឈ្មោះឯកសារ ➜ ឯកសារនោះឈ្នះការទាយពីតួការអះអាងដែរ', below.trim().slice(0, 300));
+    check(spoken.includes('📍 ឯកសារ ៖ ZoeW/src/domain/scan-protocol.ts\n') && !/📍 កូដ/.test(spoken), 'សារប្រាប់ឈ្មោះឯកសារ ➜ ឯកសារនោះឈ្នះការទាយពីតួការអះអាង', spoken.trim().slice(0, 300));
     // ឈ្មោះដូចគ្នាក្នុងឯកសារ ZoeW ច្រើន ➜ frame ដែលបោះ · ឈ្មោះតែមួយគត់ក្នុងសារ · ឯកសារដែល checker បើក សម្រេច មិនមែនឯកសារដំបូងតាមអក្ខរក្រម
     const [queueRow, listRow] = ['scan-queue.ts', 'zto-list-sync.ts'].map((name) => 'ZoeW/src/features/' + name)
         .map((file) => file + ':' + (sourceLines(file).findIndex((line) => /^\s*const runRow = async \(/.test(line)) + 1) + ' runRow()');
@@ -401,8 +419,6 @@ function runEngine(enabled) {
     const env = Object.assign({}, process.env);
     for (const key of Object.keys(env)) if (/^RUNALL_|^GITHUB_|^ZOE_REPO_ROOT$|^CHECKERLOC_/.test(key)) delete env[key];
     Object.assign(env, { RUNALL_STATE: '', GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summary, GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r', GITHUB_SHA: 'abc', ZOE_REPO_ROOT: enabled ? TMP : REPO });
-    fs.mkdirSync(path.join(TMP, 'tools'), { recursive: true });
-    if (!fs.existsSync(path.join(TMP, 'tools/audit-tools'))) fs.symlinkSync(FAKE_TOOLS, path.join(TMP, 'tools/audit-tools'));
     const r = cp.spawnSync('bash', [harness], { cwd: FAKE, env, encoding: 'utf8', timeout: 90000 });
     const out = String(r.stdout || '') + String(r.stderr || '');
     return { out, tail: out.slice(Math.max(0, out.indexOf('================'))), summary: read(summary) };
@@ -430,6 +446,13 @@ if (engine && fs.existsSync(reporter)) {
         'បញ្ជីចុង ៖ `Error: …` ធម្មតាមានសារ ឯកសារ និងបន្ទាត់ checker (មុន helper) ពី stack', JSON.stringify([generic, ...rest]));
     const [wide] = require(reporter).failuresOf(REPO, '  FAIL  ក្រៅបណ្តាញ\n         📍 កូដដែល checker វាស់ ៖ ZoeW/src/sw/sw.ts · ZoeW/src/core/clock.ts\n');
     check(wide.measured.map((place) => place.file).join() === 'ZoeW/src/sw/sw.ts,ZoeW/src/core/clock.ts', 'បញ្ជីចុង ៖ ឯកសារដែល checker វាស់ (គ្មានលេខបន្ទាត់) មិនបាត់', JSON.stringify(wide));
+    // បន្ទាត់លម្អិតក្រោម FAIL (ឈ្មោះឯកសារខុស · តម្លៃដែលវាស់បាន) ត្រូវមានក្នុងបញ្ជីចុង និង annotation មិនមែនតែក្នុង log វែង
+    const told = (rows) => require(reporter).failuresOf(REPO, '  FAIL  ខុស\n' + rows)[0];
+    const [byName, byValue, byDoc, noDetail, framed] = [told('         comments.js\n         📍 តេស្ត ៖ tools/audit-tools/checker-coverage.js:1341\n'), told('        {"toast":1}\n        បន្ទាត់ទី ២\n'),
+        told('        .claude/rules/ui.md រាយ 9 ខណៈកូដផលិត 8\n'), told('  ok    ផ្សេង\n        មិនមែនលម្អិត\n'), told('    at build (/x/y.js:1:2)\n')];
+    check(byName.message === 'ខុស — comments.js' && byName.code[0].file === 'tools/audit-tools/comments.js' && byName.code[0].whole && byValue.message === 'ខុស — {"toast":1}'
+        && byDoc.code[0].file === '.claude/rules/ui.md' && noDetail.message === 'ខុស' && framed.message === 'ខុស',
+        'បញ្ជីចុង ៖ បន្ទាត់លម្អិតដំបូងភ្ជាប់នឹងសារ ហើយឯកសារដែលវាប្រាប់ត្រូវរាយ', JSON.stringify([byName, byValue, byDoc, noDetail, framed]));
     const mixed = require(reporter).failuresOf(REPO, 'Error: permission_denied\n  ok    ក\nError: គាំង\n' + frameOf('react-view.js', 20) + '  FAIL  លុយខុស ZoeW/src/domain/ledger.ts:5\n');
     check(mixed.map((entry) => entry.message.split(' ')[0]).join() === 'លុយខុស,Error:' && mixed[1].test.length === 1, 'បញ្ជីចុង ៖ សារ FAIL នៅមុន error · error ដែល App គ្រាន់តែកត់ត្រា (គ្មានកន្លែង) មិនត្រូវរាយ', JSON.stringify(mixed));
     // ប្រភេទឯកសារដែលកែដោយដៃ ក្រៅ js/ts ៖ `ឯកសារ:បន្ទាត់` ក្នុងសារ ត្រូវចូលរបាយការណ៍ (annotation · តារាង)

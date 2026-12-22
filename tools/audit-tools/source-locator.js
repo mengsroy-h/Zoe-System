@@ -329,12 +329,15 @@ function assertionFrame(frames) {
     return null;
 }
 
-/** ស្លាកដែលសរសេរពិតក្នុង checker ហើយលេចក្នុងសារ ➜ ការអះអាងនោះ (ធន់នឹង `await` និងបញ្ជីដែលបោះពុម្ពចុងក្រោយ) */
-function assertionByLabel(info, text, near) {
+/** ស្លាកដែលសរសេរពិតក្នុង checker ហើយលេចក្នុង **បន្ទាត់ FAIL** ➜ ការអះអាងនោះ (ធន់នឹង `await` និងបញ្ជីដែលបោះពុម្ពចុងក្រោយ)
+ *  ⛔ ប្រយោគក្នុងបន្ទាត់លម្អិត និងផ្លូវឯកសារទទេ (`src/core/clock.ts`) មិនមែនស្លាក */
+function assertionByLabel(info, message, near) {
+    const rows = message.split('\n');
+    const text = rows.find((row) => FAIL_LINE.test(row) && !SUMMARY_LINE.test(row)) || rows[0];
     let best = null;
     for (const item of info.strings) {
         const label = item.text.trim();
-        if (label.length < 10 || !/[^\s\d\W]|[\u1780-\u17FF]/.test(label) || !text.includes(label)) continue;
+        if (label.length < 10 || !/[^\s\d\W]|[\u1780-\u17FF]/.test(label) || /^[\w.@/-]+\/[\w.@/-]+$/.test(label) || !text.includes(label)) continue;
         const call = item.parents.slice().reverse().find((p) => p.type === 'CallExpression');
         const direct = call && call.callee.type === 'MemberExpression' && call.callee.object.name === 'console' && !item.parents.some((p) => FUNCTION.test(p.type) && p.params.length);
         const distance = near ? Math.abs(item.node.loc.start.line - near.line) : 0;
@@ -411,20 +414,22 @@ function codeSites(loc, info, text, call, thrown) {
     };
     take(thrownNames, true);
     take(text, true);
+    const spoken = found.size > 0;
     take(own, false);
     // ⛔ ឈ្មោះពីសារ · stack · ការអះអាងខ្លួនឯង = **ប្រាកដ**; ឈ្មោះពីសេចក្តីថ្លែងមុនៗរបស់ checker = កូដដែលវាវាស់ប៉ុណ្ណោះ (មិនមែនការចោទ)
     const certain = found.size > 0;
     const enough = () => [...found.values()].some((sites) => sites.some((site) => site.isFunction));
     for (const statement of before) { if (enough()) break; take(statement, false); }
     const rows = [...found].flatMap(([symbol, sites]) => sites.map((site) => ({ symbol, site })));
-    return { certain, places: rows.sort((a, b) => (b.site.isFunction ? 1 : 0) - (a.site.isFunction ? 1 : 0)).slice(0, enough() ? 3 : 2)
+    return { spoken, certain, places: rows.sort((a, b) => (b.site.isFunction ? 1 : 0) - (a.site.isFunction ? 1 : 0)).slice(0, enough() ? 3 : 2)
         .map(({ symbol, site }) => loc.placeOf(site) + ' ' + symbol + (site.isFunction ? '()' : '')) };
 }
 /** ឯកសារ project ដែលសារប្រាប់ឈ្មោះដោយខ្លួនឯង (គ្មានលេខបន្ទាត់) ៖ `docs/HISTORY.md` · `firebase-database.rules.json` */
 function namedFiles(loc, text) {
     const found = new Set();
     for (const m of text.matchAll(/(?<![\w./@$}*-])((?:[\w.@-]+\/)*[\w@-][\w.@-]*\.(?:tsx?|[cm]?js|css|html|json|sql|md|sh|ya?ml|gs|xml|gradle|toml|properties|pro|cmd|bat|ps1))(?![\w*:])/g)) {
-        for (const name of [m[1], loc.file('ZoeW/' + m[1])]) {
+        // ឈ្មោះទទេ (`react-view.js`) ដែលគ្មានក្នុង root និង ZoeW ➜ tool
+        for (const name of [m[1], loc.file('ZoeW/' + m[1]), ...(m[1].includes('/') ? [] : ['tools/audit-tools/' + m[1]])]) {
             if (/(?:^|\/)(?:dist-audit|dist|node_modules)\//.test(name) || found.has(name)) continue;
             try { if (fs.statSync(path.join(loc.project, name)).isFile()) { found.add(name); break; } } catch (e) {}
         }
@@ -489,7 +494,7 @@ function syntaxSite(loc, info, text) {
     return null;
 }
 
-/** ការពន្យល់សម្រាប់សារកំហុសមួយ ៖ `{ code, test }` (អត្ថបទបន្ទាត់ ឬ null) */
+/** ការពន្យល់សម្រាប់សារកំហុសមួយ ៖ `{ code, test, sure }` (អត្ថបទបន្ទាត់ ឬ null · `sure` = សារប្រាប់ដោយខ្លួនឯង មិនមែនការទាយ) */
 function explain(text, stack, root) {
     const loc = locator(root);
     const frame = assertionFrame(checkerFrames(stack));
@@ -499,19 +504,22 @@ function explain(text, stack, root) {
     let code = null;
     const inPage = EXACT_PLACE.test(text) ? null : pageErrorPlace(text);
     const broken = inPage || EXACT_PLACE.test(text) ? null : syntaxSite(loc, info, text);
+    let sure = !!(inPage || broken) || EXACT_PLACE.test(text);
     if (inPage) code = inPage;
     else if (broken) code = '📍 កូដ   ៖ ' + broken;
     else if (!EXACT_PLACE.test(text)) {
         const thrown = appFrames(loc, String(stack));
-        const { certain, places } = codeSites(loc, info, text, site && site.call, thrown);
-        const named = certain ? [] : namedFiles(loc, text);
+        const { spoken, certain, places } = codeSites(loc, info, text, site && site.call, thrown);
+        // សារប្រាប់ function ➜ វា · បើមិនប្រាប់ តែប្រាប់ឯកសារ ➜ ឯកសារនោះ · ចុងក្រោយ ➜ function ដែលការអះអាងហៅ
+        const named = spoken ? [] : namedFiles(loc, text);
+        sure = spoken || named.length > 0;
         const meta = info && META.test(path.basename(info.file));
         const measured = named.length || meta ? [] : places.length ? places : measuredFiles(loc, info, text);
-        if (certain) code = '📍 កូដ   ៖ ' + places.join(' · ');
-        else if (named.length) code = '📍 ឯកសារ ៖ ' + named.join(' · ');
+        if (named.length) code = '📍 ឯកសារ ៖ ' + named.join(' · ');
+        else if (certain) code = '📍 កូដ   ៖ ' + places.join(' · ');
         else if (measured.length) code = '📍 កូដដែល checker វាស់ ៖ ' + measured.join(' · ');
     }
-    return { code, test: info && site ? '📍 តេស្ត ៖ tools/audit-tools/' + posix(path.relative(toolsReal, info.file)) + ':' + site.line : null };
+    return { code, sure, test: info && site ? '📍 តេស្ត ៖ tools/audit-tools/' + posix(path.relative(toolsReal, info.file)) + ':' + site.line : null };
 }
 
 // ── កូដ App ដែលរត់ក្នុង `vm` ៖ `evalmachine.<anonymous>:12:5` ➜ បន្ទាត់ពិត ─────────────────────────────
@@ -704,8 +712,14 @@ function install() {
                     const text = args.map((a) => (typeof a === 'string' ? a : a && a.stack ? a.stack : '')).join(' ');
                     if (pending) {
                         if (!CONTINUES.test(text)) flush();
-                        else if (EXACT_PLACE.test(text)) pending.code = null;
-                        else pending.code = pageErrorPlace(text) || pending.code;
+                        else if (EXACT_PLACE.test(text)) { pending.code = null; pending.sure = true; }
+                        else {
+                            const inPage = pageErrorPlace(text);
+                            // បន្ទាត់លម្អិតប្រាប់ឈ្មោះឯកសារ ➜ ជំនួសតែការទាយ មិនជំនួសកន្លែងប្រាកដ
+                            const named = inPage || pending.sure ? [] : namedFiles(locator(), text);
+                            if (inPage) pending.code = inPage;
+                            else if (named.length) { pending.code = '📍 ឯកសារ ៖ ' + named.join(' · '); pending.sure = true; }
+                        }
                     }
                     const failed = text.split('\n').find((row) => FAIL_LINE.test(row) && !SUMMARY_LINE.test(row));
                     if (failed && noted.size < MAX_NOTES && !noted.has(text)) {

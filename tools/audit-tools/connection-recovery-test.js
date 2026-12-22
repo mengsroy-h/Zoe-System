@@ -52,8 +52,10 @@ function sliceFnFrom(source, name) {
     return source.slice(start, i);
 }
 
+const slicedFns = new Map();
 function sliceFn(name) {
-    return sliceFnFrom(SRC, name);
+    if (!slicedFns.has(name)) slicedFns.set(name, sliceFnFrom(SRC, name));
+    return slicedFns.get(name);
 }
 
 function onlineHandlerSource(source) {

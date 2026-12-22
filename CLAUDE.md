@@ -119,7 +119,9 @@ are evidence about that session; resolve today's authorization from the active c
 
 ## ⛔ Non-negotiable rules
 
-1. **Real customers and real money (COD/DOD).** Never merge to `main` without an explicit user request. Each PR lands on `main` as **one commit** (squash merge; owner request) ⛔ never rewrite, force-push or squash existing `main` history.
+1. **Real customers and real money (COD/DOD).** Never merge to `main` without an explicit user request; propose the merge only after
+   **two consecutive clean verification rounds** on one unchanged head (whole diff reread as if wrong · money and barcode flows on both backends · every CI
+   job green); any fix restarts the count (owner rule). Each PR lands on `main` as **one commit** (squash merge; owner request) ⛔ never rewrite, force-push or squash existing `main` history.
    Pre-launch (owner decision D1): only the owner's test data exists. A cleanup that drops a legacy data shape, an old journal
    version, a compatibility shim or an old-client path is allowed when the code becomes correct or simpler, a new guard fails on
    the old behavior, and the history entry lists the manual actions (test devices, test data, rules Publish, SQL). Unknown or

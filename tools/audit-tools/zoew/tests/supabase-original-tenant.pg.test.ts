@@ -14,6 +14,7 @@ const { createPgHarness } = require(ROOT + '/tools/audit-tools/supabase-pg.js');
 const { reviewedAuditRelations, projectAuditEngine, projectReviewedBusinessAudit, projectReviewedHousekeeping, definesRulesFunction } = require(ROOT + '/tools/audit-tools/reviewed-business-audit-schema.cjs');
 const { reviewedAttestationRelations, projectAttestationEngine, projectReviewedAttestation } = require(ROOT + '/tools/audit-tools/reviewed-restore-attestation-schema.cjs');
 const { projectStartSeqEngine } = require(ROOT + '/tools/audit-tools/reviewed-write-start-seq.cjs');
+const { projectReviewedDeviceLabel } = require(ROOT + '/tools/audit-tools/reviewed-shop-device-label.cjs');
 const PG = createPgHarness({ depsDirs: [ROOT + '/supabase/node_modules'], shimDir: ROOT + '/tools/audit-tools/supabase-shim', wantMajor: 17 });
 const URL = 'https://abcdefghijklmnopqrst.supabase.co';
 const evidence: any[] = [];
@@ -737,7 +738,7 @@ it('C04 minimum៖ schema និង receipt/quota/retention contract ដដែ�
         'zto_palm_store_secret', 'zto_palm_store_secret_pkey']);
     const isPalmStore = (row: any) => row.schema === 'private' && palmRelations.has(row.name);
     const isRuleNode = (row: any) => row.schema === 'private' && ['zoe_rule_nodes', 'zoe_rule_nodes_pkey'].includes(row.name);
-    const reviewedRuntime = projectReviewedBusinessAudit(projectReviewedAttestation(contractRuntime, 'force_rls'), 'force_rls');
+    const reviewedRuntime = projectReviewedBusinessAudit(projectReviewedAttestation(projectReviewedDeviceLabel(contractRuntime), 'force_rls'), 'force_rls');
     const runtimeC04Relations = reviewedRuntime.relations.filter((row: any) => !isDailyDelta(row) && !isRegistration(row) && !isPerfIndex(row) && !isPalmStore(row) && !isRuleNode(row));
     expect(runtimeC04Relations).toEqual(contractAfter.relations);
     expect(contractRuntime.relations.filter(isDailyDelta).map((row: any) => row.name)).toEqual([...deltaRelations]);

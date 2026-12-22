@@ -309,7 +309,8 @@ export interface BackendSdk {
     accountOf?(auth: BackendAuth): BackendAccount | null;
     resumeAcceptedSession?(auth: BackendAuth): boolean;
     noteDevice?(auth: BackendAuth, metadata: { serial: string; model?: string; platform?: string }): Promise<boolean>;
-    listShopDevices?(auth: BackendAuth): Promise<Array<{ closer?: unknown; model?: unknown; platform?: unknown }> | null>;
+    listShopDevices?(auth: BackendAuth): Promise<Array<{ closer?: unknown; model?: unknown; platform?: unknown; label?: unknown }> | null>;
+    setShopDeviceLabel?(auth: BackendAuth, closer: string, label: string): Promise<boolean>;
     evidenceCandidates?(auth: BackendAuth | BackendEvidenceAuth | null, root: string, before: number, limit: number, after?: string | null): Promise<unknown[] | null>;
     registerAccount?(app: BackendApp, body: unknown): Promise<BackendFunctionResponse>;
     resetPassword?(app: BackendApp, body: unknown): Promise<BackendFunctionResponse>;

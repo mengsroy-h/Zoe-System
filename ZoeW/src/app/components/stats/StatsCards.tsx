@@ -1,5 +1,6 @@
 import { uiState } from '../../../core/state';
 import { useStore } from '../../hooks/useStore';
+import { onAct } from '../../actions';
 
 export interface DailyStatCard {
     label: string;
@@ -22,6 +23,7 @@ export interface CollectedCloserRow {
     riel: string;
     share: string;
     known: boolean;
+    closer: string;
 }
 
 export interface CollectedStatCard {
@@ -91,7 +93,12 @@ export function CollectedStatsCards() {
                             {c.devices.map((d) => (
                                 <div className={d.known ? 'collected-closer' : 'collected-closer is-unknown'} key={d.key}>
                                     <div className="collected-closer-row">
-                                        <span className="collected-closer-name">{d.name}</span>
+                                        <span className="collected-closer-label">
+                                            <span className="collected-closer-name">{d.name}</span>
+                                            {d.closer ? (
+                                                <button type="button" className="collected-closer-rename" aria-label="ដាក់ឈ្មោះទូរស័ព្ទ" title="ដាក់ឈ្មោះទូរស័ព្ទ" onClick={onAct("renameShopDevice", { args: [d.closer] })}>✏️</button>
+                                            ) : null}
+                                        </span>
                                         <span className="collected-closer-sum"><strong>{d.count}</strong> កញ្ចប់ · <strong className="money-collected">${d.total}</strong></span>
                                     </div>
                                     <div className="collected-closer-row">

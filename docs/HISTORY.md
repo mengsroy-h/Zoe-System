@@ -77,9 +77,9 @@
 
 ### 📱 ការផ្ទៀង និងសកម្មភាពម្ចាស់គម្រោង
 
-> ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែចុងក្រោយ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។ កំណែក្នុងវង់ក្រចកប្រាប់តែពេលមុខងារចូល; ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល ត្រូវបានបញ្ចូលគ្នាជាជំហានបច្ចុប្បន្នតែមួយ។
+> ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។ កំណែក្នុងវង់ក្រចកប្រាប់តែពេលមុខងារចូល; ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល បញ្ចូលគ្នាជាជំហានតែមួយ។
 
-- **⌨️ keyboard 2.50.291–2 (A768–9)**៖ ផ្ទៀង APK · PWA · iPhone តាមផ្នែក ១។
+- **⌨️ keyboard 2.50.291–2 (A768–9) · ✏️ ឈ្មោះទូរស័ព្ទ 2.50.293 (A770)**៖ ផ្ទៀងតាមផ្នែក ១។
 - **🔄 race ពីរឧបករណ៍/ពីរផ្ទាំង (2.50.280 · A747–A750)**៖ ក្រោយ merge (migration `20261218100000_zoe_write_start_seq.sql` អនុវត្តលើ Supabase ពិត) ៖ ហាង Supabase ទូរស័ព្ទពីរ ➜ B បិទ/លុបកញ្ចប់ ពេល A កែការកំណត់ដដែល ➜ A ឃើញការកែរបស់ B ក្នុងពីរបីវិនាទី · បើក App ពីរផ្ទាំងលើកុំព្យូទ័រ ➜ ស្កេនក្នុងផ្ទាំងមួយ ➜ កញ្ចប់ចូលប្រវត្តិ (មិនបាត់)។
 - **⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (2.50.277 · 2.50.280 · A744)**៖ ដាក់ Key/ហាងសាកល្បងឲ្យផុតក្នុង ២ ថ្ងៃ ➜ iPhone PWA និង Android APK ពិត ៖ សារពេលបើក App · ជួរ «⏳» ក្នុង 🔔 · ចុច @mengsroyhun ក្នុងជួរ ➜ Telegram បើក (App មិនចាក់សោពេលត្រឡប់) · បើក ហើយបិទ 🔔 ➜ លេខ 1 នៅ · Push ម៉ោង ៩ ព្រឹកថ្ងៃបន្ទាប់ · Extend ក្នុង ZoeKeyGen ➜ ការរំលឹក និងលេខ 1 បាត់ · ហាង Firebase បិទបណ្ដាញ (Airplane) ហើយបើក App ➜ គ្មានការរំលឹក · ភ្ជាប់វិញ ➜ រំលឹកវិញក្នុងប្រហែល ១ នាទី។
 - **ZoeKeyGen ផ្ទាំងថ្មី (2.25.0) · 🟢 ហាងកំពុងប្រើ (ZoeW 2.50.274)**៖ ទូរស័ព្ទ និង desktop ពិត (⟳ ពេលឃើញកំណែថ្មី) ៖ ទំព័រដើម · ជំហានបន្ទាប់ · បង្កើតហាងថ្មី ➜ ប្រអប់កូដអញ្ជើញ · ••• ➜ ពន្យារ · ការស្តារ · ពាក្យសម្ងាត់ក្បែរគណនី · ⚙️ Base URL · Key ➜ ⏳ បន្ថែម។ 🟢 ៖ ពិនិត្យថា migration `20261215100000_zoe_device_heartbeat.sql` អនុវត្តរួច (Supabase ➜ Integrations ➜ GitHub) ➜ បើក ZoeW លើទូរស័ព្ទហាង Supabase ➜ ក្នុង ១ នាទី 🟢 «កំពុងប្រើ» · ដាក់ ZoeW ទៅផ្ទៃក្រោយ ➜ ≤ ១០ នាទី ចំណុចលឿង «ប្រើចុងក្រោយ … នាទីមុន»។
@@ -108,10 +108,10 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.294] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A771–A776)
+### ZoeW [2.50.294] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A771–A779)
 
-**ZoeW** (`zoew-v556` ➜ `zoew-v558` · លេខ 2.50.293 · `zoew-v557` ជារបស់ PR #500)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules Firebase · គ្មាន Function · គ្មាន package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ · Supabase ៖ migration ថ្មី ៤។ សំណើម្ចាស់គម្រោង ៖ «deep audit … read/write/sync ល្បឿនលឿន រឹងមាំ និង ស្ថេរភាព»។
-- **Supabase** ៖ `20261222010000_zoe_rule_nodes.sql` · `20261222010001_zoe_rules.sql` ៖ ការសរសេរផ្ទុក rules តែ root ដែលប៉ះ · `20261222010002_zoe_retention.sql` ៖ កំណត់ហេតុអាជីវកម្មទុក ១៨០ ថ្ងៃ · receipt របស់ Reset មិនផុតតាម ២ ថ្ងៃ · `20261222010003_zoe_drop_unused.sql` ៖ ដក RPC ដែលគ្មានអ្នកហៅ។
+**ZoeW** (`zoew-v557` ➜ `zoew-v558`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules Firebase · គ្មាន Function · គ្មាន package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ · Supabase ៖ migration ថ្មី ៤។ សំណើម្ចាស់គម្រោង ៖ «deep audit … read/write/sync ល្បឿនលឿន រឹងមាំ និង ស្ថេរភាព»។
+- **Supabase** ៖ `20261222010000_zoe_rule_nodes.sql` · `20261222010001_zoe_rules.sql` ៖ ការសរសេរផ្ទុក rules តែ root ដែលប៉ះ · `20261222010002_zoe_retention.sql` ៖ កំណត់ហេតុអាជីវកម្មទុក ១៨០ ថ្ងៃ · receipt របស់ Reset មិនផុតតាម ២ ថ្ងៃ · `20261222010003_zoe_drop_unused.sql` ៖ ដក RPC និង function ដែលគ្មានអ្នកហៅ។
 - **`src/services/supabase-transport.ts`** ៖ គ្មានវគ្គ ➜ មិនផ្ញើ RPC។ **`src/services/supabase-rtdb.ts`** · **`src/services/db-listeners.ts`** ៖ ហាងត្រូវបានបដិសេធ ➜ រាយការណ៍ម្តង។ `src/domain/pickup.ts` · `src/types/globals.d.ts` ៖ ដកកូដដែលគ្មានអ្នកប្រើ។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
@@ -119,6 +119,19 @@
 - ហាង Supabase ៖ ការស្កេន · បិទ · ដក · ស្តារ ឆ្លើយលឿនជាងមុន ជាពិសេសពេល Server បើកការភ្ជាប់ថ្មី។ ចាកចេញពីគណនី ➜ គ្មានសារ «គ្មានសិទ្ធិ» ក្លែងក្លាយ។ ហាង Firebase មិនប្រែ។
 - អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` · `pickup-reset-retention.pg.test.ts` · `supabase-auth-unavailable.test.ts` · `shop-refusal-report.test.ts` · `supabase-rpc-callers.test.ts` · `doc-scope-test` ផ្នែក ៩ (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
 - **សកម្មភាពដោយដៃ** ៖ update ZoeW គ្រប់ទូរស័ព្ទ ៖ App 2.50.280 ឬចាស់ជាង ដែលហៅតែ `zoe_scan_commit_v1` · `v2` ទទួល `PGRST202` ➜ រក្សាទុកស្កេនម្តងមួយតាមផ្លូវធម្មតា (យឺតជាង · លុយដដែល) · គ្មាន Publish rules Firebase · migration ចូល live តាម GitHub integration ពេល merge។
+
+### ZoeW [2.50.293] — 2026-12-22 · ✏️ ដាក់ឈ្មោះទូរស័ព្ទក្នុង «💵 ចំណូលប្រចាំថ្ងៃ» (A770)
+
+**ZoeW** (`zoew-v556` ➜ `zoew-v557`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ Supabase ៖ migration ថ្មី ១ (`20261221210000_zoe_shop_device_labels.sql`) · គ្មាន rules Firebase · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «ក្នុងចំណូលប្រចាំថ្ងៃ វាបង្ហាញតែ model ចង់អោយដាក់ឈ្មោះទូរស័ព្ទបាន»។
+- **A770 · `supabase/migrations/20261221210000_zoe_shop_device_labels.sql`** ៖ `member_devices.label` (≤ ៤០ តួ · គ្មានតួបញ្ជា · លំនាំដើម `''`) · `list_my_shop_devices()` ផ្តល់ `label` ផង (drop ហើយបង្កើតឡើងវិញ ព្រោះប្តូរជួរឈរ · client ចាស់មិនអាន `label` ➜ ដំណើរការដូចមុន) · RPC ថ្មី `set_my_shop_device_label(p_closer, p_label)` (authenticated · ហាងពី `current_tenant_id()` · ស្វែងរកតាមលេខកូដ ៨ hex = SHA-256(`zoew-closer:` + serial) ដូចបញ្ជី · ឈ្មោះ `btrim` · ទទេ ➜ លុបឈ្មោះ · លេខកូដមិនមានក្នុងហាង ➜ `false` · ទម្រង់ខុស ➜ `label-invalid`) · `note_my_device` upsert មិនប៉ះ `label` ➜ ឈ្មោះនៅពេលទូរស័ព្ទផ្ញើព័ត៌មានម្តងទៀត · ទូរស័ព្ទដែលចេញពីបញ្ជី ៣០ (ចាស់ជាងគេ) បាត់ឈ្មោះជាមួយជួរ។
+- **A770 · `src/services/supabase-sdk.ts`** `setShopDeviceLabel()` · **`src/services/backend-types.ts`** · **`src/features/shop-device.ts`** ៖ `shopDeviceCanLabel()` (ហាង Supabase · មានគណនី និងហាង · លេខកូដ ៨ hex) · `setShopDeviceLabel()` (ដកតួបញ្ជា · រួមចន្លោះ · ≤ `SHOP_DEVICE_LABEL_MAX` code point ➜ `saved` · `missing` · `invalid` · `offline` · `failed` · វគ្គ/ហាងប្តូរ ➜ `stale` ស្ងាត់) · ជោគជ័យ ➜ ឈ្មោះចូលបញ្ជីក្នុង memory ភ្លាម ហើយ `epoch` បដិសេធការអានបញ្ជីដែលចាប់ផ្តើមមុនការរក្សាទុក (មិនសរសេរឈ្មោះចាស់ពីលើ)។
+- **A770 · `src/features/stats-modals.ts`** `collectedCloserLabel()` · `renameShopDevice()` · **`src/ui/modal-stack.ts`** · **`src/app/components/stats/StatsCards.tsx`** · **`src/styles/react-root.css`** · **`src/core/action-registry.ts`** · **`src/core/runtime.ts`** ៖ ជួរ «📱 តាមទូរស័ព្ទ» ៖ ✏️ ក្បែរឈ្មោះ (តែហាង Supabase និងទូរស័ព្ទមានលេខកូដ · ZTO ស្វ័យប្រវត្តិ · មិនដឹងទូរស័ព្ទ · ហាង Firebase គ្មាន) ➜ ប្រអប់ `prompt()` របស់ប្រព័ន្ធ (មិនប៉ះ keyboard ក្នុង modal · APK Capacitor មិនបំពេញឈ្មោះចាស់ក្នុងប្រអប់ ➜ ទទេលើឈ្មោះមានស្រាប់សួរ `confirm()` មុនលុប) ➜ RPC ➜ toast ➜ គូរកាតឡើងវិញ · មានឈ្មោះ ➜ ជួរធំ = ឈ្មោះ · ជួរតូច = (ទូរស័ព្ទនេះ ·) ម៉ូដែល · ប្រព័ន្ធ · លេខកូដ ៤ តួចុង · គ្មានឈ្មោះ ➜ ដូចមុន។ **`public/guide.html`** · **`announcements.json`** ៖ ផ្នែក 💵 · **`supabase/README.md`** ៖ `label` · RPC បញ្ជី/ដាក់ឈ្មោះ។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- **A770** ៖ ពីមុន ៖ កាតបង្ហាញតែម៉ូដែល (ទូរស័ព្ទម៉ូដែលដូចគ្នា ៥ គ្រឿង ➜ បែងចែកតែតាមលេខកូដ ៤ តួ)។ ឥឡូវ ៖ ហាង Supabase ដាក់ឈ្មោះបាន ហើយទូរស័ព្ទគ្រប់គ្រឿងក្នុងហាងឃើញឈ្មោះដដែល (អានជាមួយបញ្ជីពេលបើកផ្ទាំង · ម្តងក្នុង ៥ នាទី)។ ហាង Firebase មិនប្រែ (គ្មានបញ្ជីទូរស័ព្ទ)។
+- **A770** ៖ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/shop-device-label.test.ts` (ថ្មី ១១ ៖ ទម្រង់ឈ្មោះ · ៤០/៤១ code point · ឈ្មោះពី server · missing/failed/offline · វគ្គប្តូរ ➜ stale · ការអានចាស់មិនសរសេរពីលើ · ហាង Firebase · កាតឈ្មោះ + ម៉ូដែល · ហាង Firebase គ្មាន ✏️ · `renameShopDevice` + confirm មុនលុប + registry · អ្នកដក label ដែលបានត្រួត) · `supabase-rls-test.js` ថ្មី ៩ (ដាក់ឈ្មោះ · ហាងផ្សេង ➜ false · លេខកូដមិនមាន · `note_my_device` រក្សាឈ្មោះ · label-invalid · ៤០ តួ/លុប · anon · គ្មានហាង · update ផ្ទាល់ denied) + mutation ៣ (គ្មានលក្ខខណ្ឌហាង · anon · គ្មានដែនកំណត់) · `daily-collected-test.js` stub `shopDeviceCanLabel` · **`tools/audit-tools/reviewed-shop-device-label.cjs`** (ថ្មី) ៖ អ្នកយាម schema ដែលបង្កកតារាងចាស់ (`supabase-original-tenant.pg.test.ts` C04 · `supabase-pickup-reset-applied-test.cjs`) ដកតែជួរឈរ `member_devices.label text not null` នៅចុង · ទម្រង់ផ្សេង ➜ បោះកំហុស (ធ្លាក់លើ CI មុនកែ ៖ ជួរឈរថ្មីមិនស្ថិតក្នុងកិច្ចសន្យា)។
+- **A770** ៖ សកម្មភាពដោយដៃ ៖ ⛔ អនុវត្ត migration លើ Supabase ពិត **មុន** merge (merge deploy App ភ្លាម ៖ បើមុន migration ✏️ បង្ហាញ «មិនអាចរក្សាទុក» តែការបង្ហាញម៉ូដែលនៅដូចមុន) · ផ្ទៀង ៖ ហាង Supabase ទូរស័ព្ទ ២ ➜ 💵 ➜ ✏️ ដាក់ឈ្មោះទូរស័ព្ទមួយ ➜ ទូរស័ព្ទមួយទៀតបើក 💵 (ក្រោយ ៥ នាទី ឬបិទ App បើកវិញ) ឃើញឈ្មោះដដែល · ទុកឈ្មោះទទេ ➜ ម៉ូដែលវិញ។
 
 ### ZoeW [2.50.292] — 2026-12-21 · ⌨️ iPhone ៖ ∧/∨ ទៅប្រអប់ស្វែងរកក្នុង tab ស្កេន លែងញ័រទំព័រ (A769)
 
@@ -530,6 +543,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A774 · Sentry ៖ ហាងត្រូវបានបដិសេធម្តង ➜ ៧ ព្រឹត្តិការណ៍ (Low)**៖ listener នីមួយៗរាយការណ៍ផ្លូវរបស់ខ្លួន។ **ការកែ** ៖ កំហុសដែលបិទ listener ទាំងអស់មាន `shopRefused` ➜ សោរាយការណ៍តែមួយ។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/shop-refusal-report.test.ts` (៧ លើកូដមុនកែ · ១ ក្រោយកែ)។
 - **A775 · Dead code**៖ RPC `zoe_evidence_candidates` · `zoe_scan_commit_v1` · `v2` គ្មានអ្នកហៅ ➜ migration ដក · Client ហៅតែ `v3` · `completeResetCancelledPickup()` និងប្រភេទ browser ចាស់ ៣ ដកចេញ · `_generated-state.json` ដែលមានតែ checker ប្រើ ផ្លាស់ពី `ZoeW/src` ទៅ `tools/audit-tools/zoew/runtime/generated-state.json`។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-rpc-callers.test.ts` (RPC `public` នីមួយៗត្រូវមានអ្នកហៅ ឬជាជំហាន admin ក្នុង `supabase/README.md`)។
 - **A777 · ការបំបែកកូដដោយចេតនា (mutation) រកអ្នកយាមបៃតងក្លែងក្លាយ**៖ កូដ App ត្រឹមត្រូវ តែការបំបែក ៧ កន្លែងមិនធ្វើឲ្យ checker លឿនណាធ្លាក់ ៖ កុងតាក់ «បិទតាម ZTO» បិទពេលចម្លើយកំពុងមក · ដកខណៈ cleanup កាន់ជួរ · បើកវិញកញ្ចប់ដែល ZTO Sign រួចលើជួរគ្មានផែនការបិទ (barcode មួយ និងជួរទាំងមូល) · ចម្លើយ ZTO របស់កញ្ចប់មុនលើកញ្ចប់ដែលទើបស្តារ · ស្តារលុយព្រឹត្តិការណ៍ដដែល ២ ដងក្រោយ token ធ្លាក់ចេញពី ring · barcode ក្នុងធុងសំរាមរាប់ថាប្រើរួច។ **អ្នកយាមថ្មី** ៖ `tools/audit-tools/zoew/tests/ledger-event-once.test.ts` · `scheduled-session-admission.test.ts` · `close-restamp-idempotent.test.ts` · `barcode-key-encoding.test.ts` ៖ នីមួយៗធ្លាក់លើការបំបែករបស់វា។ ការបំបែកផ្សេងដែលចាប់បានរួច ៖ ២ ម៉ោង Palm/Cookie · ៣០ ថ្ងៃ · ២ ថ្ងៃ · ត្រឡប់មុនថ្ងៃទទួល · ស្តារចុចស្ទួន · registry · ការជូនដំណឹង · ស្ថិតិចាស់។
+- **A778 · Function private គ្មានអ្នកហៅ · ការហៅដែលចងយឺត (Low)**៖ ជុំផ្ទៀងក្រោយ CI រកឃើញ `zoe_set_path` · `zoe_is_snap` · `zoe_audit_entries_v1` នៅសល់ក្រោយ A775 ព្រោះ `supabase-rpc-callers` មើលតែ `public.*` ➜ ដកក្នុង `20261222010003`។ អ្នកយាមថ្មី `supabase-function-graph.pg.test.ts` អាន catalog ក្រោយ migration ទាំងអស់ ៖ ការហៅ ៥៨៩ ត្រូវឈ្មោះ និងចំនួនប៉ារ៉ាម៉ែត្រ · function private ទៅដល់បានពី RPC · trigger · policy (ក្រហម ៣ ឈ្មោះមុនកែ)។ Checker ៦ ឯកសារ និង `push-core.mjs` ដកអថេរ/function ងាប់។ ពេលកណ្តាល (migration `010000` ចូល តែ `010001` មិនទាន់) ៖ ស្កេន · cleanup · purge · Restore ៣៣ តេស្តជាប់។
+- **A779 · CI ក្រហមដោយពិដាន ៣០ វិនាទី (checker)**៖ `static-checker-contracts` រត់ `connection-recovery-test` ជា process កូន ដែលស៊ី CPU ១៩ វិនាទី (regex លើ `app.js` ដដែលរាប់រយដង) ➜ runner រវល់លើសពិដាន។ `react-view.js` ចងចាំ `sliceFunction` · `sliceConst` · `storeDefinitions` តាមអត្ថបទ ➜ ៦.៥ វិនាទី (២៦០/២៦០ ដដែល) ⛔ មិនបន្ធូរពិដាន។ `zto-source-lock` ចាក់សោ node តាម root (A771) ជំនួស hash ចាស់។
 - **A776 · ឯកសារច្បាប់**៖ `CLAUDE.md` ធំ ~៤៥០ ០០០ តួអក្សរ ផ្ទុកពេញក្នុងគ្រប់ session ➜ ឥឡូវស្នូល ~៣៨ ០០០ តួអក្សរ + ១៤ ឯកសារតាមផ្នែកក្នុង `.claude/rules/` ដែលផ្ទុកពេលបើកឯកសារពាក់ព័ន្ធ (`paths`)។ គ្មានបន្ទាត់ច្បាប់បាត់។ អ្នកយាម ៖ `doc-scope-test` ផ្នែក ៩ (ទំហំស្នូល · ផែនទីគ្រប់ឯកសារ · glob ស្លាប់ · ឯកសារប្រភពគ្មានច្បាប់គ្រប) · `runall-runner-test` អានបញ្ជា STRICT ពី `checkers.md`។
 
 ### 2026-12-21 · សំណើម្ចាស់គម្រោង ៖ «ញ័រ ពេលចុច ∧/∨ tab បញ្ចូលកញ្ចប់ … សូមវាស់ជាក់ស្តែង»
@@ -833,7 +848,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `css-classes` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `css-media-override` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
 | `css-var-test` | — | ផ្នែក ១ · ផ្នែក ២ |
-| `daily-collected-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `daily-collected-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `db-stall-guard-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `dependency-security-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `doc-scope-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1377,6 +1392,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/sheet-lookup-freshness.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/shop-bound-settings.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/shop-bound-ui-refresh.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/shop-device-label.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/shop-device-note.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/shop-expiry.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/shop-pending-cleanup.test.tsx` | — | ផ្នែក ៨ |
@@ -1397,6 +1413,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-daily-query.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/supabase-durable-discard.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-fake-clock-wire.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-function-graph.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-gateway-5xx.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-head-regress.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-health-observation.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1410,7 +1427,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-offline-restore.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-op-retention.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/supabase-original-tenant.pg.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-original-tenant.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-overlay-increment.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-own-keys.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-pickup-cleanup.pg.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

@@ -661,7 +661,6 @@ const healthClaims = listMarkdownFiles(ROOT, '', [])
         return hit ? { rel: rel, claimed: khmerToInt(hit[1] || hit[2] || hit[3]) } : null;
     })
     .filter(Boolean);
-const HEALTH_CLAIM_DOCS = healthClaims.map((c) => c.rel);
 check(healthClaims.length >= 3,
     'ជាន់អប្បបរមា ៖ ដេរីវេឯកសារដែលអះអាងចំនួនជួរ 🩺 បានយ៉ាងតិច ៣',
     healthClaims.map((c) => c.rel + '=' + c.claimed).join(' · '));

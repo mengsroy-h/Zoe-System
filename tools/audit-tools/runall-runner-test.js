@@ -706,7 +706,7 @@ const c4 = newCase([['tools/audit-tools/fx-p1.js', { ms: 50 }], ['tools/audit-to
 const body4 = ['fx-p1', 'fx-p2', 'fx-f1', 'fx-p3'].map((t) => 'run "' + t + '" node tools/audit-tools/' + t + '.js').join('\n')
     + '\nrun "emu/fx-s1" node ' + EMU + 'fx-s1.js';
 const state = path.join(c4, 'state.tsv');
-const st1 = runHarness(c4, body4, { RUNALL_JOBS: '3', RUNALL_STATE: state, RUNALL_TREE_HASH: 'aaaa1111' });
+runHarness(c4, body4, { RUNALL_JOBS: '3', RUNALL_STATE: state, RUNALL_TREE_HASH: 'aaaa1111' });
 let rows = [];
 try { rows = fs.readFileSync(state, 'utf8').split('\n').filter((l) => l && l[0] !== '#').map((l) => l.split('\t')); } catch (e) {}
 ok('⛔ state ៖ ១ បន្ទាត់/checker (ស្លាក · សាលក្រម · វិនាទី · hash · អត្ថបទ)', rows.length === 5

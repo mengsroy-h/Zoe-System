@@ -349,7 +349,22 @@ function dailyWindowRuntime(src, options) {
     return parts.join('\n');
 }
 
-function sliceConst(src, name) {
+// A779 ៖ checker មួយស្រង់ function រាប់សិបពី `app.js` ដដែល រាប់រយដង (`buildContext` ក្នុង sandbox នីមួយៗ) ➜ regex លើអត្ថបទ MB ស៊ី CPU ១៩ វិនាទី
+// ហើយលើ runner រវល់លើសពិដាន ៣០ វិនាទី។ លទ្ធផលអាស្រ័យតែលើ (អត្ថបទ · ឈ្មោះ) ➜ ចងចាំតាមអត្ថបទ (អត្ថបទ mutation ផ្សេង = ធាតុផ្សេង)។
+const SOURCE_MEMO_MAX = 6;
+function memoBySource(slice) {
+    const bySource = new Map();
+    return (src, name) => {
+        let found = bySource.get(src);
+        if (found) bySource.delete(src); else found = new Map();
+        bySource.set(src, found);
+        if (bySource.size > SOURCE_MEMO_MAX) bySource.delete(bySource.keys().next().value);
+        if (!found.has(name)) found.set(name, slice(src, name));
+        return found.get(name);
+    };
+}
+
+const sliceConst = memoBySource((src, name) => {
     const acorn = auditAcorn();
     const m = new RegExp('^( *)const ' + name + ' = ', 'm').exec(src);
     if (!m) return null;
@@ -361,9 +376,9 @@ function sliceConst(src, name) {
         throw new Error('react-view ៖ ញែក const ' + name + ' មិនបាន ៖ ' + e.message);
     }
     return 'const ' + name + ' = ' + src.slice(at, node.end) + ';';
-}
+});
 
-function sliceFunction(src, name) {
+const sliceFunction = memoBySource((src, name) => {
     const re = new RegExp('^( *)(async\\s+)?function\\s+' + name.replace(/\$/g, '\\$') + '\\s*\\(', 'm');
     const m = re.exec(src);
     if (!m) return null;
@@ -374,7 +389,7 @@ function sliceFunction(src, name) {
         else if (src[i] === '}') { depth--; if (depth === 0) return src.slice(m.index + m[1].length, i + 1); }
     }
     return null;
-}
+});
 
 // ⛔ literal = តម្លៃដែលមិនយោងឈ្មោះណាមួយ ៖ literal · template គ្មាន `${}` · `-1` · array/object ដែលធាតុ/តម្លៃទាំងអស់
 //    ជា literal **ជាជាន់ៗ** (ឧ. `{ state: 'off', stamps: {} }`) ➜ វាលដែលមាន object ខាងក្នុងនៅតែមកដល់ sandbox
@@ -413,7 +428,7 @@ function literalInitSelfCheck() {
 }
 
 /** `const <ឃ្លាំង> = createStore('<ឃ្លាំង>', {...})` ទាំងអស់ក្នុងទិដ្ឋភាព ➜ អត្ថបទ (តម្លៃ literal តែប៉ុណ្ណោះ) */
-function storeDefinitions(src) {
+const storeDefinitions = memoBySource((src) => {
     const acorn = auditAcorn();
     literalInitSelfCheck();
     const out = [];
@@ -434,7 +449,7 @@ function storeDefinitions(src) {
     }
     if (out.length < 5) throw new Error('react-view ៖ រកឃ្លាំងបានតែ ' + out.length + ' (ជាន់អប្បបរមា 5)');
     return out.join('\n');
-}
+});
 
 /**
  * អត្ថបទ runtime React សម្រាប់ `vm` ៖ `createStore` + ឃ្លាំង + helper។ `exclude` ៖ ឈ្មោះដែល checker ផ្គត់ផ្គង់

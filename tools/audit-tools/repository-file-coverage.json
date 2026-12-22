@@ -2731,9 +2731,6 @@
     "tools/audit-tools/zoew/tests/firebase-loader-gate.test.ts": {
       "policy": "zoew-self-verification"
     },
-    "tools/audit-tools/zoew/tests/fixtures.ts": {
-      "policy": "zoew-self-verification"
-    },
     "tools/audit-tools/zoew/tests/fixtures/code128-oracle.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3524,6 +3521,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/shop-bound-ui-refresh.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/shop-device-label.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/shop-device-note.test.ts": {
@@ -5751,6 +5751,9 @@
     "tools/audit-tools/reviewed-restore-attestation-schema.cjs": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/reviewed-shop-device-label.cjs": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/reviewed-write-start-seq.cjs": {
       "policy": "zoew-self-verification"
     },
@@ -6218,6 +6221,9 @@
     "supabase/migrations/20261220040000_zoe_shop_devices.sql": {
       "policy": "supabase-db"
     },
+    "supabase/migrations/20261221210000_zoe_shop_device_labels.sql": {
+      "policy": "supabase-db"
+    },
     "supabase/migrations/20261222010000_zoe_rule_nodes.sql": {
       "policy": "supabase-db"
     },
@@ -6237,6 +6243,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/shop-refusal-report.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-function-graph.pg.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-rpc-callers.test.ts": {

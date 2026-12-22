@@ -36,7 +36,7 @@ import { confirmPhone } from '../features/scan-action';
 import { cancelScannedRemoval, confirmScannedRemoval, setEntryScanMode } from '../features/scan-remove';
 import { drawerDiscardPendingWritesFlow, drawerResolvePriceOperationsFlow, drawerResolveScanEvidenceFlow } from '../features/pending-writes';
 import { applySheetImportHeaderRow, closeSheetImportModal, drawerSheetImportFlow, editSheetImportConfig, handleSheetImportFileInput, loadSheetImportSelectedSheet, pickSheetImportFile, renderSheetImportPreview, resetSheetImportFileSelection, runSheetImport, runSheetImportClear, saveSheetImportConfig } from '../features/sheet-import';
-import { openCollectedStatsModal, openDailyStatsModal, submitManualAdjustment } from '../features/stats-modals';
+import { openCollectedStatsModal, openDailyStatsModal, renameShopDevice, submitManualAdjustment } from '../features/stats-modals';
 import { cancelRestoreItem, closeRecentlyDeletedModal, filterRecentlyDeleted, promptRestoreDeletedItem, showMoreTrashRows, toggleTrashGroup, toggleTrashReasonFilter } from '../features/trash';
 import { closeZtoListSyncModal, drawerZtoListSyncFlow, importZtoListRows, openZtoListSyncModal, runZtoListSyncPreview } from '../features/zto-list-sync';
 import { closeZtoSyncModal, drawerZtoAutoCloseFlow, openZtoSyncModal, recheckZtoPickupStatus } from '../features/zto-status';
@@ -141,6 +141,7 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     openCallMarkModal,
     pullSheetListToScanQueue,
     openCollectedStatsModal,
+    renameShopDevice,
     openConfigQrScanner,
     openDailyStatsModal,
     requestEditBarcodePrice,

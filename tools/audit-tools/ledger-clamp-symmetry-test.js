@@ -45,6 +45,7 @@
 //   គូអនុវត្ត/ដកវិញ **ឆ្ងាយពីសូន្យ** នៅតែលុបគ្នាដូចមុន · ការដកពិត ១ ដង
 //   នៅតែដកដដែល។ តេស្តអះអាង **២ ខាង**។
 const fs = require('fs'), http = require('http'), path = require('path');
+const { shopDayKey } = require('./browser-clock-fixture.cjs');
 const ROOT = process.env.CLAMPSYM_APP_DIR || path.join(__dirname, '../..');
 try { require('./react-view').readAppCode(ROOT, 'ZoeW'); }
 catch (e) { console.log('FAIL — ' + e.message); process.exit(1); }
@@ -158,10 +159,7 @@ const BOOT = function (seed, faults) {
 
 // ⛔ កូនសោថ្ងៃត្រូវ **កកម្តង** ក្នុងមួយការរត់ ៖ seed (ថ្ងៃ X) និងការអាន ledger (ថ្ងៃ X) ត្រូវជាថ្ងៃដដែល។ វាស់បាន (2.48.0) ៖ ការរត់ឆ្លងម៉ោង
 //    ០០:០០ (ម៉ោងម៉ាស៊ីន) ➜ seed ថ្ងៃ 10-01 តែ `rev()` អានថ្ងៃ 10-02 ➜ `null` ➜ FAIL ក្លែងក្លាយ «ចំណូលថ្ងៃត្រឡប់ទៅ 2» ខណៈ ledger ខែត្រឹមត្រូវ
-const TODAY_KEY = (() => {
-    const t = new Date();
-    return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
-})();
+const TODAY_KEY = shopDayKey();
 function today() {
     return TODAY_KEY;
 }

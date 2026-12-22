@@ -29,7 +29,8 @@ const runtime = { Buffer, clearTimeout, setTimeout: (callback: () => void, delay
 } };
 function fakeProcess<T extends object>(value: T) { return Object.assign(new EventEmitter(), { platform: 'darwin' }, value); }
 
-async function runDiagnostic(mode: 'failed' | 'passed' | 'timeout' | 'malformed' | 'missing', denyWrite = false, budget?: { workers?: string; cpus: number; quota: string; v1?: boolean }) {
+async function runDiagnostic(mode: 'failed' | 'passed' | 'timeout' | 'malformed' | 'missing', denyWrite = false, budget?: { workers?: string; cpus: number; quota: string; v1?: boolean },
+    real?: (root: string) => { stdout: string; stderr: string; testResults: any[] }) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zoew-diagnostics-test-'));
     const app = path.join(root, 'ZoeW');
     for (const dir of ['src', 'node_modules/vite', 'node_modules/typescript']) fs.mkdirSync(path.join(app, dir), { recursive: true });
@@ -37,10 +38,11 @@ async function runDiagnostic(mode: 'failed' | 'passed' | 'timeout' | 'malformed'
     fs.copyFileSync(new URL('../../../../ZoeW/package.json', import.meta.url), path.join(app, 'package.json'));
     const logs: string[] = [], calls: string[] = [], allArgs: string[][] = [];
     let reportFile = '', reportText = '';
-    const stdout = '\u001b[31m FAIL  tests/synthetic.pg.test.ts > child\u001b[0m\nAssertionError: synthetic child exited 1\n'
+    const actual = real?.(root);
+    const stdout = actual ? actual.stdout : '\u001b[31m FAIL  tests/synthetic.pg.test.ts > child\u001b[0m\nAssertionError: synthetic child exited 1\n'
         + 'context immediately after the assertion\n' + Array(100).fill('        [Function: wrapper] { listener: [Function (anonymous)] },').join('\n')
         + '\nerror: synthetic database connection rejected\n  code: \'SYNTHETIC\'\n' + Array(100).fill('object field').join('\n');
-    const stderr = 'raw stderr before tail\n' + Array.from({ length: 20 }, (_, i) => 'trace-' + i).join('\n') + '\n';
+    const stderr = actual ? actual.stderr : 'raw stderr before tail\n' + Array.from({ length: 20 }, (_, i) => 'trace-' + i).join('\n') + '\n';
     const processFake = fakeProcess({ env: { ZOEWSUITE_APP_DIR: root, ...(budget?.workers ? { ZOEWSUITE_TEST_WORKERS: budget.workers } : {}) }, ...(budget ? { platform: 'linux' } : {}), argv: ['node', 'zoew-suite-test.js'], exitCode: 0 });
     await vm.runInNewContext(readFileSync(new URL('../../zoew-suite-test.js', import.meta.url), 'utf8'), {
         ...runtime, __dirname: fileURLToPath(new URL('../..', import.meta.url)), process: processFake,
@@ -63,7 +65,7 @@ async function runDiagnostic(mode: 'failed' | 'passed' | 'timeout' | 'malformed'
                 reportText = mode === 'malformed' ? '{synthetic broken report' : JSON.stringify({
                     success: mode === 'passed', startTime: Date.now(), numTotalTests: 1, numPassedTests: mode === 'passed' ? 1 : 0,
                     numFailedTests: mode === 'passed' ? 0 : 1, numPendingTests: 0, numTodoTests: 0,
-                    testResults: [{ assertionResults: [{ status: mode === 'passed' ? 'passed' : 'failed', failureMessages: [stdout + stderr] }] }]
+                    testResults: actual ? actual.testResults : [{ assertionResults: [{ status: mode === 'passed' ? 'passed' : 'failed', failureMessages: [stdout + stderr] }] }]
                 });
                 if (mode !== 'missing') fs.writeFileSync(reportFile, reportText);
                 return { status: mode === 'failed' ? 1 : mode === 'timeout' ? null : 0, stdout, stderr,
@@ -86,6 +88,49 @@ it('zoew-suite៖ បង្ហាញ error និងបរិបទ មិនឲ
         expect(run.logs).toContain('tests/synthetic.pg.test.ts');
         expect(run.logs).not.toContain('[Function: wrapper]');
         expect(run.calls).toHaveLength(14);
+    } finally { run.cleanup(); }
+});
+
+it('zoew-suite៖ តេស្តធ្លាក់ម្នាក់ៗមានឈ្មោះ និងបន្ទាត់របស់វា ហើយ stderr របស់តេស្តដែលឆ្លងមិនលាយ', async () => {
+    const repo = path.resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
+    const tests = 'tools/audit-tools/zoew/tests/', bar = '⎯'.repeat(24);
+    const { failuresOf } = requireReal(path.join(repo, 'tools/audit-tools/runall-report.cjs'));
+    const run = await runDiagnostic('failed', false, undefined, (root) => ({
+        stdout: ' ❯ ../' + tests + 'pickup-close-plan.test.ts (3 tests | 2 failed) 9ms\n',
+        stderr: 'stderr | ../' + tests + 'trash-retry-session.test.ts > ឆ្លង\nTrash write failed Error: Connection session changed\n    at run (' + repo + '/ZoeW/src/services/network.ts:272:76)\n\n'
+            + bar + ' Failed Suites 1 ' + bar + '\n\n FAIL  ../' + tests + 'broken-import.test.ts [ ../' + tests + 'broken-import.test.ts ]\nError: Cannot find module \'./missing\'\n' + bar + '[1/3]' + bar + '\n\n'
+            + bar + ' Failed Tests 2 ' + bar + '\n\n FAIL  ../' + tests + 'pickup-close-plan.test.ts > ក្រុម > ចំនួន\nAssertionError: expected 6 to be 5\n\n- Expected\n+ Received\n\n- 5\n+ 6\n\n'
+            + ' ❯ addPickup ../ZoeW/src/domain/pickup.ts:187:9\n ❯ ../' + tests + 'pickup-close-plan.test.ts:37:50\n' + bar + '[2/3]' + bar + '\n\n'
+            + ' FAIL  ../' + tests + 'pickup-close-plan.test.ts > ក្រុម > checker កូន\nAssertionError: expected child to pass\n  FAIL  revenue-fuzz-test.js ថ្ងៃ seed\n ❯ ../' + tests + 'pickup-close-plan.test.ts:52:7\n' + bar + '[3/3]' + bar + '\n\n'
+            + ['a', 'b'].map((value, i) => ' FAIL  ../' + tests + 'pickup-close-plan.test.ts > ចំនួន\nAssertionError: expected ' + value + ' to be z\n ❯ ../' + tests + 'pickup-close-plan.test.ts:6' + i + ':5\n' + bar + '[4/3]' + bar + '\n\n').join('')
+            + bar + ' Unhandled Errors ' + bar + '\n\nVitest caught 1 unhandled error during the test run.\n' + bar + ' Unhandled Rejection ' + bar + '\nTypeError: late callback\n ❯ flush ../ZoeW/src/services/network.ts:300:5\n',
+        testResults: [
+            { name: root + '/' + tests + 'trash-retry-session.test.ts', status: 'passed', message: '', assertionResults: [{ status: 'passed', ancestorTitles: [], title: 'ឆ្លង', fullName: 'ឆ្លង', failureMessages: [] }] },
+            { name: root + '/' + tests + 'pickup-close-plan.test.ts', status: 'failed', message: '', assertionResults: [
+                { status: 'failed', ancestorTitles: ['ក្រុម'], title: 'ចំនួន', fullName: 'ក្រុម ចំនួន', failureMessages: ['AssertionError: expected 6 to be 5\n    at ' + repo + '/' + tests + 'pickup-close-plan.test.ts:37:50'] },
+                { status: 'failed', ancestorTitles: ['ក្រុម'], title: 'checker កូន', fullName: 'ក្រុម checker កូន', failureMessages: ['AssertionError: expected child to pass\n    at ' + repo + '/' + tests + 'pickup-close-plan.test.ts:52:7'] },
+                ...['a', 'b'].map((value) => ({ status: 'failed', ancestorTitles: [], title: 'ចំនួន', fullName: 'ចំនួន', failureMessages: ['AssertionError: expected ' + value + ' to be z'] })),
+                { status: 'failed', ancestorTitles: [], title: 'បន្ទាត់\nពីរ', fullName: 'បន្ទាត់\nពីរ', failureMessages: ['AssertionError: two lines'] }] },
+            { name: root + '/' + tests + 'broken-import.test.ts', status: 'failed', message: 'Error: Cannot find module \'./missing\'', assertionResults: [] }]
+    }));
+    try {
+        expect(run.code).toBe(1);
+        expect(run.logs).not.toContain('network.ts:272'); expect(run.logs).not.toContain('trash-retry-session.test.ts');
+        expect(run.logs).toContain('- 5'); expect(run.logs).toContain('+ 6');
+        const found = failuresOf(repo, run.logs) as { message: string; code: any[]; test: any[] }[];
+        const at = (list: any[]) => list.map((place) => place.file + ':' + place.line);
+        // ឈ្មោះដែលបញ្ចប់ដូចគ្នា (`ក្រុម > ចំនួន` · `ចំនួន`) និង it.each ឈ្មោះដដែល ➜ diff របស់ខ្លួន
+        for (const [i, value] of ['a', 'b'].entries()) {
+            expect(found[2 + i].message).toContain('test.ts > ចំនួន'); expect(found[2 + i].message).toContain('expected ' + value + ' to be z');
+            expect(at(found[2 + i].test)).toEqual([tests + 'pickup-close-plan.test.ts:6' + i]);
+        }
+        expect(found[4].message).toContain('បន្ទាត់ ពីរ — AssertionError: two lines'); found.splice(2, 3);
+        expect(found).toHaveLength(4); expect(found.filter((one) => one.message.includes('⎯'))).toEqual([]);
+        expect(found[0].message).toContain('pickup-close-plan.test.ts > ក្រុម > ចំនួន'); expect(found[0].message).toContain('expected 6 to be 5');
+        expect(at(found[0].code)).toEqual(['ZoeW/src/domain/pickup.ts:187']); expect(at(found[0].test)).toContain(tests + 'pickup-close-plan.test.ts:37');
+        expect(found[1].message).toContain('checker កូន'); expect(at(found[1].code)).toEqual([]); expect(at(found[1].test)).toContain(tests + 'pickup-close-plan.test.ts:52');
+        expect(found[2].message).toContain('broken-import.test.ts'); expect(found[2].message).toContain('Cannot find module');
+        expect(run.logs).toContain('TypeError: late callback'); expect(at(found[3].code)).toEqual(['ZoeW/src/services/network.ts:300']);
     } finally { run.cleanup(); }
 });
 

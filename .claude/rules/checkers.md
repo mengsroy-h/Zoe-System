@@ -32,6 +32,7 @@ Ordinary owned RTDB scopes require Linux/WSL with readable `/proc` process/liste
 not a prestarted native-Windows server. A system proxy that swallows `127.0.0.1` makes every browser checker time out on `page.goto` ➜ launch Chrome with `--no-proxy-server` (a `NODE_OPTIONS=--require` preload that adds it to `chromium.launch`; nothing in the repo changes) ⛔ a local SKIP is never evidence; the CI shards are (5 on GitHub public, 4 on 2-CPU runners).
 
 - `zoew-suite` owns its worker/browser budget and runs in the exclusive scheduler lane. Keep its per-step and outer deadlines; child processes must not compete with sibling checkers. Derive automatic test-worker limits explicitly from available CPU affinity and readable cgroup quota rather than silently delegating that policy to Vitest; invalid limits must fail before spawning. Run it on a POSIX host (Linux/WSL for CI), not native Windows/Git Bash: each npm step owns a process group, and cleanup must finish before another checker starts. Linux cleanup requires readable `/proc` process metadata; an unverified cleanup must fail closed.
+  A failed Vitest run names each failed test from the JSON report with its own diff; stderr printed by passing tests never enters a FAIL message.
 - Full runs include real network interruption matrices and can take longer than ordinary checks. Run in the background and inspect the complete final verdict before reporting success.
 - The standalone audit builder and `money:core` replace the same `dist-audit` tree. Finish its active checker consumers before rebuilding, or copy the completed measurement target into an independent directory and record before/after hashes. A start-only fingerprint does not establish unchanged inputs through completion.
 - Parallel and resumable ([`tools/audit-tools/README.md`](../../tools/audit-tools/README.md) section 2): `RUNALL_JOBS` lanes · state in
@@ -162,6 +163,8 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
 - ⛔ Depth parameters default to at least the depth measured as necessary.
 - ⛔ Ceiling assertions use the real ceiling (`cap + N`).
 - ⛔ Fuzz floors derive from `RUNS` with a reserved share per state (never a fixed number).
+- ⛔ Seeded dates come from `shopDayKey()` (`browser-clock-fixture.cjs`), never the host calendar: a UTC machine sits one shop day behind every night. Money invariants
+  cover every day that holds parcels or a ledger, and each month ledger equals the sum of its days (simulated devices write both); a rotating fuzz state counts as visited only once its write landed ➜ `money-checker-truthfulness-test`.
 - ⛔ Doc assertions measure facts, not wording; default numbers in docs are read from code; code-text assertions derive the
   function that provides the guarantee instead of hard-coding helper names, and still fail when nothing provides it.
 - ⛔ A sandbox constant (ceiling · timeout · view-key list · cleanup constant) is read from the shipped code, never hand-copied: a

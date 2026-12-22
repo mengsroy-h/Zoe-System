@@ -7,6 +7,7 @@ const CHROME = process.env.FUZZ_CHROME || '/opt/pw-browsers/chromium-1194/chrome
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { shopDayKey } = require('./browser-clock-fixture.cjs');
 if (!fs.existsSync(CHROME)) {
     console.log('SKIP — រកមិនឃើញ Chromium នៅ ' + CHROME);
     process.exit(0);
@@ -74,6 +75,16 @@ const BOOT = function (seed) {
     window.__writeLog = [];
     const logWrite = (entry) => {
         try { window.__writeLog.push(JSON.parse(JSON.stringify(entry))); } catch (e) { window.__writeLog.push({ bad: String(e && e.message) }); }
+    };
+    // ⛔ «ឧបករណ៍ផ្សេង» ក្លែងត្រូវកែ ledger ខែគូនឹងថ្ងៃ ដូច App ពិត ➜ បើមិនដូច្នោះ អថេរ `strayMonths` វាស់ការក្លែង មិនមែនវាស់ App
+    const bumpMonth = (day, cod, dod, count) => {
+        const bag = store.zoew_monthly_revenue_cod_dod || (store.zoew_monthly_revenue_cod_dod = {});
+        const month = String(day).slice(0, 7);
+        const rec = bag[month] || (bag[month] = { codDollar: 0, dodDollar: 0, totalCount: 0 });
+        const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+        rec.codDollar = r2((parseFloat(rec.codDollar) || 0) + cod);
+        rec.dodDollar = r2((parseFloat(rec.dodDollar) || 0) + dod);
+        rec.totalCount = (parseFloat(rec.totalCount) || 0) + count;
     };
     function ledgerRuleViolation(p, val) {
         const parts = p.split('/').filter(Boolean);
@@ -203,6 +214,7 @@ const BOOT = function (seed) {
                 rev.codDollar = r2((parseFloat(rev.codDollar) || 0) - (parseFloat(gone.cod) || 0));
                 rev.dodDollar = r2((parseFloat(rev.dodDollar) || 0) - (parseFloat(gone.dod) || 0));
                 rev.totalCount = (parseFloat(rev.totalCount) || 0) - 1;
+                bumpMonth(it.scanDate, -(parseFloat(gone.cod) || 0), -(parseFloat(gone.dod) || 0), -1);
             }
             // M5 ៖ «ដក» Barcode បិទលុប key យករួចរបស់វាផង (ឧបករណ៍ផ្សេងដែលដំណើរការ App ថ្មី) ➜ ចំនួនទាំងពីរជាកញ្ចក់នៃសំណុំ
             const day = gone.isClosed ? (store.zoew_daily_pickup_cod_dod || {})[it.scanDate] : null;
@@ -248,6 +260,7 @@ const BOOT = function (seed) {
         const next = { codDollar: r2((parseFloat(base.codDollar) || 0) + cod), dodDollar: parseFloat(base.dodDollar) || 0, totalCount: (parseFloat(base.totalCount) || 0) + 1, op };
         if (typeof window.ledgerOpRing === 'function') next.ops = window.ledgerOpRing(cur, op);
         setPath(dayPath, next);
+        bumpMonth(day, cod, 0, 1);
         logWrite({ owner: true, m: 'SNAP', v: store });
     };
     // ផ្លូវ REST ដែល App អានពី server ក្លែង (ការសម្រេច `disconnect` · ការអាន server ថ្មីមុនសរសេរ)
@@ -307,6 +320,7 @@ const BOOT = function (seed) {
             const rev = store.zoew_daily_revenue_cod_dod[day] || (store.zoew_daily_revenue_cod_dod[day] = { codDollar: 0, dodDollar: 0, totalCount: 0 });
             rev.codDollar = r2((parseFloat(rev.codDollar) || 0) + sibCod);
             rev.totalCount = (parseFloat(rev.totalCount) || 0) + 1;
+            bumpMonth(day, sibCod, 0, 1);
         }
         logWrite({ owner: true, m: 'SNAP', v: store, held: { t, h } });
         fireAll();
@@ -543,11 +557,30 @@ const BOOT = function (seed) {
             zeroRefPhones: badRef
         };
     };
+    // ⛔ ការរត់ឆ្លងពាក់កណ្តាលអធ្រាត្រ (ម៉ោងខ្មែរ) ➜ កញ្ចប់ថ្មីធ្លាក់ថ្ងៃបន្ទាប់ ➜ អថេរត្រូវពិតលើ **គ្រប់ថ្ងៃ** ដែលមានកញ្ចប់ ឬ ledger មិនមែនតែថ្ងៃ seed
+    window.__invariantEveryDay = function (dateKey) {
+        const s = window.__fakeStore;
+        const main = window.__invariant(dateKey);
+        const days = new Set([s.zoew_daily_revenue_cod_dod, s.zoew_daily_pickup_cod_dod].flatMap((bag) => Object.keys(bag || {})));
+        [s.zoew_scan_history_cod_dod, s.zoew_recently_deleted_cod_dod].forEach((bag) => Object.values(bag || {}).forEach((it) => { if (it && it.scanDate) days.add(it.scanDate); }));
+        days.delete(dateKey);
+        main.strayDays = [...days].sort().map((day) => Object.assign({ day }, window.__invariant(day)))
+            .filter((x) => x.expectCod !== x.gotCod || x.expectDod !== x.gotDod || x.expectCount !== x.gotCount || x.pkg !== x.expectPkg || x.phoneSum !== x.pkg || x.zeroRefPhones.length);
+        // ⛔ ledger ខែ = ផលបូក ledger ថ្ងៃរបស់ខែនោះ (seed ចាប់ផ្តើមស្មើគ្នា ហើយគ្រប់ការសរសេរប៉ះទាំងពីរ)
+        const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+        const amounts = (rec) => ['codDollar', 'dodDollar', 'totalCount'].map((field) => parseFloat((rec || {})[field]) || 0);
+        const daily = s.zoew_daily_revenue_cod_dod || {}, monthly = s.zoew_monthly_revenue_cod_dod || {};
+        const sums = {};
+        Object.keys(daily).forEach((day) => { const month = day.slice(0, 7); sums[month] = amounts(daily[day]).map((n, i) => n + (sums[month] || [0, 0, 0])[i]); });
+        main.strayMonths = [...new Set([...Object.keys(sums), ...Object.keys(monthly)])].sort()
+            .map((month) => ({ month, days: (sums[month] || [0, 0, 0]).map(r2), got: amounts(monthly[month]).map(r2) }))
+            .filter((x) => x.days.some((n, i) => n !== x.got[i]));
+        return main;
+    };
 };
 
 function seedData() {
-    const t = new Date();
-    const d = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+    const d = shopDayKey();
     const now = Date.now();
     const mk = (id, phone, bcs) => ({
         id, phone, scanDate: d, createdAt: now - 100000,
@@ -570,7 +603,7 @@ function seedData() {
         zoew_scan_history_cod_dod: items,
         zoew_recently_deleted_cod_dod: {},
         zoew_daily_revenue_cod_dod: { [d]: { codDollar: Math.round(cod * 100) / 100, dodDollar: Math.round(dod * 100) / 100, totalCount: cnt } },
-        zoew_monthly_revenue_cod_dod: {},
+        zoew_monthly_revenue_cod_dod: { [d.slice(0, 7)]: { codDollar: Math.round(cod * 100) / 100, dodDollar: Math.round(dod * 100) / 100, totalCount: cnt } },
         zoew_daily_pickup_cod_dod: {},
         zoew_scanner_lookup: {},
         zoew_barcode_registry: {},
@@ -584,6 +617,8 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 10139
 
 const ZTO_FINAL_KINDS = ['returned', 'misplaced', 'sent', 'left'];
 let ztoFinalOpenSeq = 0;
+// ប្រភេទបន្ទាប់ចាប់ផ្តើមតែពេលភស្តុតាងត្រូវបានសរសេរពិត ៖ `:missed` = «ឧបករណ៍ផ្សេង» យក Barcode ទៅមុន ➜ App មិនសរសេរ (ត្រឹមត្រូវ) ➜ សាកប្រភេទដដែលម្តងទៀត
+function nextZtoFinalSeq(seq, done) { return typeof done === 'string' && /^ztoFinal:[a-z]+$/.test(done) ? seq + 1 : seq; }
 const OPNAMES = ['scan', 'closeOrder', 'closeBarcode', 'removeBarcode', 'deleteItem', 'restore', 'heldCancel', 'editPrice', 'sweep', 'sweepPickup', 'origin', 'shopSweep', 'returned', 'ztoFinal'];
 // `FUZZ_CAPTURE=<file>` ➜ សរសេរការសរសេរទាំងអស់ (seed + log តាមលំដាប់) សម្រាប់ `emu/app-writes-rules-test`
 const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
@@ -718,7 +753,10 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                         }
                         if (wanted === 'origin') { const it = at(live); const b = bcOf(it); if (!it || !b || typeof window.saveBarcodeOrigins !== 'function') return null; const n = await window.saveBarcodeOrigins([{ code: b.code, from: pick > 0.5 ? 'Shopee SHPE' : 'ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ' }]); return n ? 'origin' : null; }
                         // ភស្តុតាង ZTO (Sign ➜ `ztoSignedAt` លើ barcode បិទ · ស្កេនត្រឡប់ ➜ `ztoReturnedAt` លើធុងសំរាម «ត្រឡប់» · ខុសទីតាំង (ឆ្លាស់គ្នា) ➜ `ztoMisplacedAt` បន្ថែម · បញ្ជូនចេញ ➜ `ztoSentOutAt` តែម្យ៉ាង (គ្មាន `ztoReturnedAt` ➜ មិន 🔒) · `left` ➜ គ្មានត្រា) ៖ ការសរសេរដាច់ដោយឡែក
-                        if (wanted === 'ztoFinal') { const it = at(live); const b = bcOf(it); if (!it || !b || typeof window.syncZtoFinalMarks !== 'function') return null; if (b.isClosed) window.setZtoPickupVerdict(b.code, true); else { await window.claimAndCleanupItem(it.id, 'abandon', { codes: [b.code] }); window.noteZtoReturnedEvidence(b.code, Date.now(), ztoKind); } const n = await window.syncZtoFinalMarks(); return b.isClosed ? (n ? 'ztoFinal' : null) : 'ztoFinal:' + ztoKind; }
+                        if (wanted === 'ztoFinal') { const it = at(live); const b = bcOf(it); if (!it || !b || typeof window.syncZtoFinalMarks !== 'function') return null; if (b.isClosed) window.setZtoPickupVerdict(b.code, true); else { await window.claimAndCleanupItem(it.id, 'abandon', { codes: [b.code] }); window.noteZtoReturnedEvidence(b.code, Date.now(), ztoKind); } const n = await window.syncZtoFinalMarks(); if (b.isClosed) return n ? 'ztoFinal' : null;
+                            const field = { returned: 'ztoReturnedAt', misplaced: 'ztoMisplacedAt', sent: 'ztoSentOutAt' }[ztoKind];
+                            const landed = !field || Object.values(window.__fakeStore.zoew_recently_deleted_cod_dod || {}).some((x) => x && Object.values(x.barcodes || {}).some((q) => q && q.code === b.code && q[field] > 0));
+                            return 'ztoFinal:' + ztoKind + (landed ? '' : ':missed'); }
                         if (wanted === 'returned') { const it = at(live); const b = bcOf(it); if (!it || !b || b.isClosed || typeof window.claimAndCleanupItem !== 'function') return null; await window.claimAndCleanupItem(it.id, 'abandon', { codes: [b.code] }); return 'returned'; }
                         if (wanted === 'shopSweep') { if (typeof window.markZtoShopSweep !== 'function' || typeof window.getServerNow !== 'function') return null; return window.markZtoShopSweep(window.getServerNow()) ? 'shopSweep' : null; }
                         if (wanted === 'editPrice' && isAdmin) {
@@ -765,7 +803,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                 }, { wanted, pick, amt, isAdmin: true, ztoKind: ZTO_FINAL_KINDS[ztoFinalOpenSeq % ZTO_FINAL_KINDS.length] });
                 // ⛔ ប្រភេទភស្តុតាងត្រឡប់វិលឆ្លងជុំ (មិនមែនតាមទំព័រ) ៖ ជុំនីមួយៗមាន op `ztoFinal` លើ barcode បើកតិច ➜ លេខរាប់ក្នុងទំព័រ
                 //    ចាប់ពីសូន្យរាល់ជុំ ហើយ `sent` មិនដែលកើត (`emu/app-writes-rules` ៖ ការសរសេរ `ztoSentOutAt` = ០)
-                if (typeof done === 'string' && done.indexOf('ztoFinal:') === 0) ztoFinalOpenSeq++;
+                ztoFinalOpenSeq = nextZtoFinalSeq(ztoFinalOpenSeq, done);
                 if (blip) {
                     const fired = await page.evaluate(async (before) => {
                         for (let w = 0; w < 24 && window.__ledgerBlipFired.length === before; w++) await new Promise((res) => setTimeout(res, 25));
@@ -790,7 +828,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                 if (wanted === 'scan') { scanAsked++; if (done !== 'scan:closed') scanOpened++; }
                 if (unsettled) { broke = 'ការសរសេរ ' + unsettled + ' មិនស្ងប់មុនការពិនិត្យអថេរ ក្រោយ [' + trail.join(' > ') + ']'; break; }
                 if (done && String(done).indexOf('threw:') === 0) { broke = 'op threw: ' + done; break; }
-                const inv = await page.evaluate((k) => window.__invariant(k), seed._dateKey);
+                const inv = await page.evaluate((k) => window.__invariantEveryDay(k), seed._dateKey);
                 if (dbg && done) console.log('    #' + i + ' ' + done + ' -> ' + JSON.stringify(inv));
                 if (inv.unmeasurable.length || inv.expectCod !== inv.gotCod || inv.expectDod !== inv.gotDod || inv.expectCount !== inv.gotCount) {
                     broke = 'invariant broke after [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv);
@@ -809,6 +847,8 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                     }
                     break;
                 }
+                if (inv.strayDays.length) { broke = '⛔ អថេរលុយ/យកកញ្ចប់ខុសនៅថ្ងៃផ្សេងពីថ្ងៃ seed ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv.strayDays.slice(0, 3)); break; }
+                if (inv.strayMonths.length) { broke = '⛔ ledger ខែមិនស្មើផលបូក ledger ថ្ងៃ ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv.strayMonths.slice(0, 3)); break; }
                 if (inv.zeroRefPhones.length) { broke = 'pickedUpPhones មាន refCount សូន្យ/អវិជ្ជមាន ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv); break; }
                 if (inv.pkg < 0) { broke = 'packagesPickedUp អវិជ្ជមាន ក្រោយ [' + trail.join(' > ') + ']'; break; }
                 if (inv.phoneSum !== inv.pkg) { broke = '⛔ អថេរ sum(pickedUpPhones) !== packagesPickedUp ក្រោយ [' + trail.join(' > ') + ']\n        ' + JSON.stringify(inv); break; }

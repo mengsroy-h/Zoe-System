@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
@@ -132,7 +133,7 @@ it.each(['settled', 'delayed', 'rules-reject-marker', 'old-marker', 'rules-rejec
         if (mode.startsWith('full-sequence')) {
             const moneySource = fs.readFileSync('../tools/audit-tools/item-money-integrity-test.js', 'utf8');
             const seedSource = fuzz.slice(fuzz.indexOf('function seedData()'), fuzz.indexOf('// deterministic PRNG'));
-            const seedContext: any = vm.createContext({ Date });
+            const seedContext: any = vm.createContext({ Date, shopDayKey: createRequire(import.meta.url)('../../browser-clock-fixture.cjs').shopDayKey });
             vm.runInContext(seedSource + '\nconst mod = { seedData };' + moneySource.slice(moneySource.indexOf('    const seed = mod.seedData();'), moneySource.indexOf('    await page.addInitScript(`window.localStorage')), seedContext);
             seed = vm.runInContext('seed', seedContext);
             expect(seed[M]['2026-10']).toEqual({ codDollar: 47.75, dodDollar: 7.25, totalCount: 6 });

@@ -41,6 +41,10 @@ function installBrowserClockFixture() {
     });
 }
 
+// ថ្ងៃរបស់ហាង (ម៉ោងខ្មែរ UTC+7 គ្មានម៉ោងរដូវក្តៅ) សម្រាប់ទិន្នន័យតេស្ត ៖ App ប្រើថ្ងៃនេះមិនថាម៉ាស៊ីនរត់នៅតំបន់ម៉ោងណា។
+// ⛔ ប្រតិទិនរបស់ម៉ាស៊ីន (CI = UTC) យឺតមួយថ្ងៃរាល់ម៉ោង ១៧:០០–២៤:០០ UTC។
+module.exports.shopDayKey = (epochMs = Date.now()) => new Date(epochMs + 7 * 3600000).toISOString().slice(0, 10);
+
 module.exports.CLOCK_FIXTURE = '\n;(' + installBrowserClockFixture.toString() + ')();\n';
 
 // ផ្លាស់ប្រភពពេលវេលាក្លែង ហើយឱ្យ bridge/session ពិតផ្ទៀងផ្ទាត់ម្ដងទៀត។

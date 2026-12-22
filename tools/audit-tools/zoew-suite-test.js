@@ -132,6 +132,42 @@ function failureDetail(text, n) {
     return files.concat(selected, selected.length ? ['…'] : [], last).map((line) => line.length > 1000 ? line.slice(0, 1000) + '…' : line).join('\n');
 }
 
+// ⛔ stderr របស់តេស្តដែល **ឆ្លង** (error ដែលរំពឹងទុក) មិនត្រូវលាយក្នុងសារធ្លាក់ ➜ ទីតាំងចង្អុលឯកសារដែលមិនខុស (A798)។
+//    តេស្តដែលធ្លាក់អានពី report JSON របស់ Vitest · diff និង stack ពីផ្នែក «Failed Tests» របស់តេស្តនោះតែម្នាក់ឯង
+const FAILED_LISTED = 12, FAILED_LINES = 40;
+function failedTests(file, started, output) {
+    let report = null;
+    try { report = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return []; }
+    if (!report || !(report.startTime >= started) || !Array.isArray(report.testResults)
+        || report.testResults.some((suite) => !suite || typeof suite.name !== 'string' || !Array.isArray(suite.assertionResults))) return [];
+    const lines = String(output || '').replace(/\x1b\[[0-9;]*m/g, '').split('\n');
+    const start = lines.findIndex((line) => /^⎯+ Failed (?:Suites|Tests) \d+ ⎯+$/.test(line.trim()));
+    const blocks = [[]];
+    if (start !== -1) for (const line of lines.slice(start)) { if (/^⎯+(?: Failed (?:Suites|Tests) \d+ ⎯+|\[\d+\/\d+\]⎯*)?$/.test(line.trim())) blocks.push([]); else blocks[blocks.length - 1].push(line); }
+    const heading = (line) => /^ FAIL  (?:\S*\/)?([^\s/]+\.[cm]?[jt]sx?)(?: > (.*?)|\s+\[.*)?\s*$/.exec(line);
+    const waiting = blocks.map((list) => ({ heads: list.map(heading).filter(Boolean).map((m) => m[1] + ' > ' + (m[2] || '')), text: list.filter((line) => !heading(line)) }));
+    const found = [];
+    const note = (suite, titles, message) => {
+        const name = titles.join(' > ').replace(/\s+/g, ' ');
+        // ឈ្មោះដែលបញ្ចប់ដូចគ្នា ឬ it.each ឈ្មោះដដែល ➜ ក្បាលមួយប្រើបានម្តង · ក្បាលមិនត្រូវបេះបិទ ➜ សារពី report JSON
+        const head = path.basename(suite.name) + ' > ' + name;
+        const block = waiting.find((one) => one.heads.includes(head));
+        if (block) block.heads.splice(block.heads.indexOf(head), 1);
+        const text = (block ? block.text : String(message || '').split('\n')).filter((line) => line.trim() && !/node_modules/.test(line));
+        // បន្ទាត់បន្ទាប់មានសញ្ញា «│» ➜ `FAIL` របស់ checker កូនក្នុងសារ មិនមែនជាការធ្លាក់ថ្មី
+        found.push({ name: path.relative(ROOT, suite.name).split(path.sep).join('/') + (name ? ' > ' + name : ''),
+            detail: text.slice(0, FAILED_LINES).map((line, i) => (i ? '│ ' : '') + (line.length > 1000 ? line.slice(0, 1000) + '…' : line)).join('\n') });
+    };
+    for (const suite of report.testResults) {
+        const failed = suite.assertionResults.filter((result) => result && result.status === 'failed');
+        for (const result of failed) note(suite, [...(result.ancestorTitles || []), result.title || result.fullName], (result.failureMessages || []).join('\n'));
+        if (!failed.length && suite.status === 'failed') note(suite, [], suite.message);
+    }
+    const unhandled = lines.findIndex((line) => /^⎯+ Unhandled (?:Errors|Rejection|Error) ⎯+$/.test(line.trim()));
+    if (unhandled !== -1) found.push({ name: 'error ក្រៅតេស្ត (Unhandled)', detail: lines.slice(unhandled + 1).filter((line) => line.trim() && !/^⎯|node_modules/.test(line.trim())).slice(0, FAILED_LINES).map((line, i) => (i ? '│ ' : '') + line.slice(0, 1000)).join('\n') });
+    return found;
+}
+
 function preserveFailure(step, result, reportFile) {
     try {
         const root = path.join(APP, 'dist-audit', 'zoew-suite-failures');
@@ -300,7 +336,12 @@ if (isReactSource && hasModules && !missing.length && !fail) {
             env: Object.assign({}, process.env, { FORCE_COLOR: '0', NO_COLOR: '1' })
         });
         const secs = ((Date.now() - started) / 1000).toFixed(1);
+        const failed = step === 'test' && !r.error && r.status !== 0 ? failedTests(reportFile, started, String(r.stdout || '') + '\n' + String(r.stderr || '')) : [];
         if (r.error && r.error.code === 'ETIMEDOUT') bad('npm run ' + step + ' (ព្យួរ លើស ' + STEP_TIMEOUT_MS / 1000 + 's)', 'stdout៖\n' + tail(r.stdout, 20) + '\nstderr៖\n' + tail(r.stderr, 10));
+        else if (failed.length) {
+            for (const one of failed.slice(0, FAILED_LISTED)) bad('npm run test (exit ' + r.status + ') ៖ ' + one.name, one.detail);
+            if (failed.length > FAILED_LISTED) bad('npm run test ៖ តេស្តធ្លាក់ ' + (failed.length - FAILED_LISTED) + ' ទៀត', failed.slice(FAILED_LISTED).map((one) => '- ' + one.name).join('\n'));
+        }
         else if (r.error || r.status !== 0) bad('npm run ' + step + ' (exit ' + r.status + ')', failureDetail((r.error ? r.error.message + '\n' : '') + String(r.stdout || '') + '\n' + String(r.stderr || ''), 10));
         else if (step === 'test') {
             try {

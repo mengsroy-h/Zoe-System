@@ -446,6 +446,54 @@ async function shopDayGuards() {
     } catch (e) { check('revenue-fuzz ការវិលប្រភេទ ztoFinal', false, e.message); }
 }
 
+// ⛔ ការស្កេន និងការកែតម្លៃក្នុង `revenue-fuzz` ត្រូវបញ្ចូល COD **និង DOD** (A799) ៖ DOD = 0 ជានិច្ច ➜ App ដែលបាត់ ឬបូក DOD ខុសពេលស្កេននៅបៃតង។
+//    អថេរលុយគណនាពីជួរប្រវត្តិ ➜ តម្លៃក្នុងជួរត្រូវស្មើតម្លៃដែលបានវាយ បើមិនដូច្នោះ App ដែលបាត់ DOD ទាំងក្នុងជួរ និង ledger ក៏នៅបៃតង។
+async function fuzzDodGuards() {
+    let fuzz = '';
+    try { fuzz = fs.readFileSync(path.join(ROOT, 'tools/audit-tools/revenue-fuzz-test.js'), 'utf8'); } catch (e) { return; }
+    const all = nodes(fuzz);
+    const maker = all.find((n) => n.type === 'FunctionDeclaration' && n.id.name === 'fuzzDod');
+    check('⛔ revenue-fuzz ៖ មាន `fuzzDod()` ហើយបញ្ជូនទៅ op គ្រប់ជំហាន', !!maker && /const dod = fuzzDod\(pick, amt\);/.test(fuzz) && /\}, \{ wanted, pick, amt, dod, /.test(fuzz));
+    if (maker) {
+        const dodOf = vm.runInNewContext('(' + fuzz.slice(maker.start, maker.end) + ')', { Math });
+        const sample = [];
+        for (let i = 0; i < 50; i++) for (let j = 0; j <= 40; j++) sample.push([Math.round(j * 101.3) / 100, dodOf(i / 50, Math.round(j * 101.3) / 100)]);
+        const share = (test) => sample.filter(([cod, dod]) => test(cod, dod)).length / sample.length;
+        check('⛔ revenue-fuzz ៖ DOD លើសសូន្យភាគច្រើន · សូន្យខ្លះ · មានសេន · ខុសពី COD (COD ↔ DOD ច្រឡំត្រូវឃើញ)',
+            sample.every(([, dod]) => dod >= 0 && dod <= 100 && Math.round(dod * 100) / 100 === dod) && share((c, d) => d > 0) >= 0.6 && share((c, d) => d === 0) >= 0.1
+            && share((c, d) => d % 1 !== 0) >= 0.4 && share((c, d) => d > 0 && c === d) <= 0.05);
+    }
+    const opOf = (name) => all.find((n) => n.type === 'IfStatement' && fuzz.slice(n.test.start, n.test.end) === "wanted === '" + name + "' && isAdmin");
+    const run = async (name, stored) => {
+        const op = opOf(name), fields = {}, typed = {};
+        const field = (id) => fields[id] || (fields[id] = { value: '', id });
+        const row = { id: 'it_a', scanPending: null, barcodes: [{ code: 'AA1', cod: 1, dod: 2, isClosed: false }] };
+        const store = { zoew_scan_history_cod_dod: { it_a: row }, zoew_scan_operations: { op_a: { phase: 'committed' } } };
+        const save = (cod, dod) => { typed.cod = field(cod).value; typed.dod = field(dod).value; Object.assign(row.barcodes[0], stored(parseFloat(typed.cod), parseFloat(typed.dod))); };
+        const window = { __fakeStore: store, closeModal: () => {}, openEditBarcodePriceModal: () => {},
+            triggerScanAction: (code) => { field('modalBarcodeText').innerText = code; Object.assign(row.barcodes[0], { code, scanIntent: 'op_a' }); },
+            confirmPhone: async () => save('modalCodInput', 'modalDodInput'), saveEditedBarcodePrice: () => save('editBcCodInput', 'editBcDodInput') };
+        const done = await vm.runInNewContext('(async () => { ' + fuzz.slice(op.start, op.end) + ' })()', { wanted: name, isAdmin: true, pick: 0.3, amt: 12.34, dod: 7.65,
+            live: [row], at: (list) => list[0], bcOf: (it) => it.barcodes[0], waitFor: async (test) => !!test(), window, getComputedStyle: () => ({ display: 'block' }),
+            document: { querySelectorAll: () => [], getElementById: field }, Promise, Object, Array, Math, String, parseFloat, setTimeout });
+        return { done, typed };
+    };
+    for (const [name, landed] of [['scan', 'scan:saved'], ['editPrice', 'editPrice:landed']]) {
+        try {
+            const kept = await run(name, (cod, dod) => ({ cod, dod }));
+            check('⛔ revenue-fuzz ' + name + ' ៖ វាយ COD 12.34 និង DOD 7.65 ➜ ' + landed, kept.typed.cod === '12.34' && kept.typed.dod === '7.65' && kept.done === landed, JSON.stringify(kept));
+            for (const [label, stored] of [['DOD បាត់', (cod) => ({ cod, dod: 0 })], ['COD ↔ DOD ច្រឡំ', (cod, dod) => ({ cod: dod, dod: cod })]]) {
+                const lost = await run(name, stored);
+                check('⛔ revenue-fuzz ' + name + ' ៖ ' + label + 'ក្នុងជួរប្រវត្តិ ➜ FAIL ប្រាប់តម្លៃដែលវាយ', String(lost.done).startsWith('threw:' + name + ':') && lost.done.includes('COD 12.34 · DOD 7.65'), JSON.stringify(lost));
+            }
+            if (name !== 'editPrice') continue;
+            const refused = await run(name, () => ({}));
+            check('revenue-fuzz editPrice ៖ App បដិសេធការកែ (តម្លៃដើមនៅដដែល) ➜ មិនមែន FAIL', refused.done === 'editPrice', JSON.stringify(refused));
+        } catch (e) { check('revenue-fuzz ' + name + ' បញ្ចូល COD និង DOD', false, e.message); }
+    }
+    check('⛔ revenue-fuzz ៖ ជាន់អប្បបរមាសម្រាប់ការស្កេន និងការកែតម្លៃដែលមាន DOD លើសសូន្យ', /check\(scanDodSaved > 0 && editDodLanded > 0, /.test(fuzz));
+}
+
 (async () => {
     // រត់ historical gateway ពិត ជាមួយ helper រួមពិត និងនាឡិកាកំណត់បាន; គ្មាន browser/DB claim។
     const historicalSource = fs.readFileSync(path.join(ROOT, 'tools/audit-tools/emu/money-multidevice-emu-test.js'), 'utf8');
@@ -528,6 +576,7 @@ async function shopDayGuards() {
         } catch (e) { check(file + ' ការចាក់បណ្តាញ', false, e.message); }
     }
     await shopDayGuards();
+    await fuzzDodGuards();
     console.log('\n' + (fail ? 'FAIL ' + fail + ' / ok ' + pass : 'PASS ' + pass + '/' + pass));
     process.exitCode = fail ? 1 : 0;
 })().catch((e) => { console.error(e); process.exitCode = 1; });

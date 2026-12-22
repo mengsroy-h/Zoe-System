@@ -59,6 +59,8 @@ function repoRoot(root) {
     return parts.length > 1 ? parts[0] : root;
 }
 
+// `async createUser(email: string) {` ក្នុង object ដែល Edge Function ប្រគល់
+const METHOD = /^\s+(?:async\s+)?(?!(?:if|for|while|switch|catch|function|return|with)\b)([A-Za-z_$][\w$]*)\s*\([^;]*\{\s*$/;
 const loaded = new Map();
 function locator(root) {
     const base = path.resolve(root || measuredRoot());
@@ -153,7 +155,7 @@ function createLocator(root) {
     let extra;
     function extraNames() {
         if (extra) return extra;
-        extra = { ZoeKeyGen: Object.create(null), other: Object.create(null) };
+        extra = { ZoeKeyGen: Object.create(null), other: Object.create(null), methods: Object.create(null) };
         const scan = (dir, table, filter) => {
             let names;
             try { names = fs.readdirSync(path.join(root, dir)).sort(); } catch (e) { return; }
@@ -168,6 +170,8 @@ function createLocator(root) {
                     const m = /^\s*(?:export\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*[(<]/.exec(text)
                         || /^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/.exec(text)
                         || /^\s*create\s+(?:or\s+replace\s+)?function\s+(?:[\w"]+\.)?"?([A-Za-z_][\w]*)"?\s*\(/i.exec(text);
+                    const method = !m && /^supabase\/functions\//.test(rel) && METHOD.exec(text);
+                    if (method) (extra.methods[method[1]] = extra.methods[method[1]] || []).push({ file: rel, line: i + 1, isFunction: true, nested: true });
                     // SQL ៖ និយមន័យចុងក្រោយ (migration ថ្មីជាងគេ) ជារបស់ដែលរត់
                     if (!m) return;
                     const sql = name.endsWith('.sql');
@@ -197,6 +201,27 @@ function createLocator(root) {
         return found.length ? found : other(extraNames().other);
     }
 
+    const methods = (symbol) => extraNames().methods[symbol] || [];
+    /** ឈ្មោះឯកសារទទេ (`admin-deps.ts`) ដែលមានតែមួយគត់ក្នុងកូដ project ➜ ផ្លូវពេញ */
+    let basenames;
+    function only(name) {
+        if (!basenames) {
+            basenames = new Map();
+            const scan = (dir) => {
+                let entries;
+                try { entries = fs.readdirSync(path.join(project, dir), { withFileTypes: true }); } catch (e) { return; }
+                for (const entry of entries) {
+                    const rel = dir + '/' + entry.name;
+                    if (/^(?:node_modules|vendor|dist|dist-audit|build|audit-tools|\..*)$/.test(entry.name)) continue;
+                    if (fs.statSync(path.join(project, rel), { throwIfNoEntry: false })?.isDirectory()) scan(rel);
+                    else basenames.set(entry.name, basenames.has(entry.name) ? '' : rel);
+                }
+            };
+            ['ZoeW', 'ZoeKeyGen', 'supabase', 'tools'].forEach(scan);
+        }
+        return basenames.get(name) || '';
+    }
+
     const placeOf = (site) => site.file + ':' + site.line + (site.id === undefined ? '' : staleNote(site.id));
 
     /** លេខបន្ទាត់របស់ឯកសារវាស់ក្នុងអត្ថបទ ➜ ទីតាំងពិត */
@@ -214,7 +239,7 @@ function createLocator(root) {
         return out;
     }
 
-    return { root, project, line, at, moduleAt, file, sites, placeOf, bundle, rewrite, hasMap: () => !!sourceMap() };
+    return { root, project, line, at, moduleAt, file, sites, methods, only, placeOf, bundle, rewrite, hasMap: () => !!sourceMap() };
 }
 
 // ── កន្លែងក្នុង checker ───────────────────────────────────────────────────────────────
@@ -244,27 +269,37 @@ function checkerInfo(file) {
         const calls = [];
         const strings = [];
         const local = new Set();
+        const mocked = new Set();
         const joined = [];
-        const names = (pattern) => {
+        const declared = [];
+        const assigned = [];
+        const identifiers = [];
+        const names = (pattern, scope, init) => {
             if (!pattern) return;
-            if (pattern.type === 'Identifier') local.add(pattern.name);
-            else if (pattern.type === 'ObjectPattern') pattern.properties.forEach((p) => names(p.value || p.argument));
-            else if (pattern.type === 'ArrayPattern') pattern.elements.forEach(names);
-            else if (pattern.type === 'AssignmentPattern') names(pattern.left);
-            else if (pattern.type === 'RestElement') names(pattern.argument);
+            if (pattern.type === 'Identifier') { local.add(pattern.name); declared.push({ name: pattern.name, scope, init }); }
+            else if (pattern.type === 'ObjectPattern') pattern.properties.forEach((p) => names(p.value || p.argument, scope));
+            else if (pattern.type === 'ArrayPattern') pattern.elements.forEach((p) => names(p, scope));
+            else if (pattern.type === 'AssignmentPattern') names(pattern.left, scope);
+            else if (pattern.type === 'RestElement') names(pattern.argument, scope);
         };
         each(ast, (node, parents) => {
-            if (FUNCTION.test(node.type)) { functions.push({ node, parents }); if (node.id) local.add(node.id.name); node.params.forEach(names); }
+            if (FUNCTION.test(node.type)) { functions.push({ node, parents }); if (node.id) local.add(node.id.name); node.params.forEach((param) => names(param, node)); }
             else if (node.type === 'CallExpression') {
                 calls.push({ node, parents });
                 if (node.callee.type === 'MemberExpression' && /^(?:join|resolve)$/.test(node.callee.property.name)) joined.push(node.arguments.filter((a) => typeof a.value === 'string').map((a) => a.value).join('/'));
             }
-            else if (node.type === 'VariableDeclarator') names(node.id);
+            else if (node.type === 'VariableDeclarator') names(node.id, [...parents].reverse().find((parent) => FUNCTION.test(parent.type) || /^(?:BlockStatement|Program|For\w*Statement)$/.test(parent.type)), node.init);
+            else if (node.type === 'AssignmentExpression' && node.operator === '=' && node.left.type === 'Identifier') assigned.push({ name: node.left.name, start: node.start, init: node.right });
+            else if (node.type === 'Identifier') {
+                const parent = parents[parents.length - 1];
+                if (!parent || parent.computed || (parent.type !== 'MemberExpression' || parent.property !== node) && (parent.type !== 'Property' || parent.shorthand || parent.key !== node)) identifiers.push({ name: node.name, start: node.start });
+            }
+            else if (node.type === 'Property' && FUNCTION.test(node.value.type) && node.key.type === 'Identifier') mocked.add(node.key.name);
             else if (node.type === 'Literal' && typeof node.value === 'string') strings.push({ text: node.value, node, parents });
             else if (node.type === 'TemplateLiteral') for (const q of node.quasis) strings.push({ text: q.value.cooked || '', node: q, parents: parents.concat(node) });
         }, []);
         const values = new Set(strings.map((s) => s.text));
-        info = { file, source, functions, calls, strings, local, values, paths: [...new Set([...joined, ...values])].filter((text) => text && !/\s/.test(text)) };
+        info = { file, source, functions, calls, strings, declared, assigned, identifiers, local, mocked, values, paths: [...new Set([...joined, ...values])].filter((text) => text && !/\s/.test(text)) };
         info.apps = checkerApps(info);
     } catch (e) {}
     parsed.set(file, info);
@@ -329,6 +364,11 @@ function assertionFrame(frames) {
     return null;
 }
 
+/** ស្លាកក្នុងតារាងករណី (`[['ស្លាក', input], …]` គ្មានការហៅជុំវិញ) ➜ statement ដែលកាន់តារាងនោះ */
+function tableOf(parents) {
+    for (let i = parents.length - 1; i > 0; i--) if (Array.isArray(parents[i - 1].body)) return { node: parents[i], parents: parents.slice(0, i), table: true };
+    return null;
+}
 /** ស្លាកដែលសរសេរពិតក្នុង checker ហើយលេចក្នុង **បន្ទាត់ FAIL** ➜ ការអះអាងនោះ (ធន់នឹង `await` និងបញ្ជីដែលបោះពុម្ពចុងក្រោយ)
  *  ⛔ ប្រយោគក្នុងបន្ទាត់លម្អិត និងផ្លូវឯកសារទទេ (`src/core/clock.ts`) មិនមែនស្លាក */
 function assertionByLabel(info, message, near) {
@@ -342,7 +382,7 @@ function assertionByLabel(info, message, near) {
         const direct = call && call.callee.type === 'MemberExpression' && call.callee.object.name === 'console' && !item.parents.some((p) => FUNCTION.test(p.type) && p.params.length);
         const distance = near ? Math.abs(item.node.loc.start.line - near.line) : 0;
         if (!best || label.length > best.length || (label.length === best.length && distance < best.distance)) {
-            best = { line: item.node.loc.start.line, length: label.length, distance, call: call ? { node: call, parents: item.parents.slice(0, item.parents.indexOf(call)) } : null, direct };
+            best = { line: item.node.loc.start.line, length: label.length, distance, call: call ? { node: call, parents: item.parents.slice(0, item.parents.indexOf(call)) } : tableOf(item.parents), direct };
         }
     }
     return best;
@@ -352,8 +392,14 @@ const NEAR = 12;
 /** កូដ checker ដែលនាំទៅដល់ការអះអាង ៖ តួការហៅ · statement ជិតជាងគេមុនវា **ក្នុង function ដដែល** (ក្រៅ function = ការរៀបចំទូទៅ មិនមែនសេណារីយ៉ូនេះ) */
 function scenarioText(info, call) {
     if (!call) return ['', []];
-    const own = info.source.slice(call.node.start, call.node.end);
+    // តារាងករណី ៖ statement ខ្លួនឯង និងបន្ទាប់ពីវា (រង្វិលជុំដែលប្រើតារាង) មុន statement ខាងលើ
+    const own = call.table ? '' : info.source.slice(call.node.start, call.node.end);
     const before = [];
+    if (call.table) {
+        const { body } = call.parents[call.parents.length - 1];
+        const at = body.indexOf(call.node);
+        for (const statement of body.slice(at, at + 4)) if (!FUNCTION.test(statement.type) && !(statement === call.node && statement.type === 'VariableDeclaration')) before.push(info.source.slice(statement.start, statement.end));
+    }
     for (const block of call.parents.slice().reverse()) {
         if (FUNCTION.test(block.type)) break;
         if (!Array.isArray(block.body)) continue;
@@ -395,7 +441,7 @@ function codeSites(loc, info, text, call, thrown) {
         for (const app of apps) { const list = loc.sites(symbol, app); if (list.length === 1) near.add(list[0].file); }
     }
     const evidence = [(file) => near.has(file), (file) => !!info && info.source.includes('/' + path.basename(file))];
-    const take = (source, trusted) => {
+    const take = (source, trusted, helper) => {
         for (const m of source.matchAll(TOKEN)) {
             const symbol = m[0];
             if (found.has(symbol) || BUILTIN.has(symbol)) continue;
@@ -408,8 +454,16 @@ function codeSites(loc, info, text, call, thrown) {
             const callish = source[m.index + symbol.length] === '(' || ahead === '`' || ahead === '#';
             if (!compound && (!callish || !trusted)) continue;
             if (!trusted && info && info.local.has(symbol) && !info.values.has(symbol)) continue;
-            const sites = apps.flatMap((app) => settle(loc.sites(symbol, app), thrown.get(symbol) || [], evidence)).filter((site, i, all) => (compound || ahead === '#' || site.isFunction) && measures(info, site) && all.findIndex((o) => o.file === site.file && o.line === site.line) === i);
-            if (sites.length) found.set(symbol, sites);
+            // `{ getWithMetadata() {…} }` ក្នុង helper ៖ mock ដែល checker សរសេរ មិនមែនការហៅកូដ App
+            if (helper && info.mocked.has(symbol) && ahead !== '.') continue;
+            // `{ invite_code_hash: x }` ៖ ឈ្មោះវាលទិន្នន័យ មិនមែនការហៅ
+            if (!trusted && /^:(?!:)/.test(source.slice(m.index + symbol.length))) continue;
+            let sites = apps.flatMap((app) => settle(loc.sites(symbol, app).filter((site) => measures(info, site)), thrown.get(symbol) || [], evidence)).filter((site, i, all) => (compound || ahead === '#' || site.isFunction) && all.findIndex((o) => o.file === site.file && o.line === site.line) === i);
+            // `deps.createUser(…)` ៖ method ក្នុង object ដែល Edge Function ប្រគល់
+            if (!sites.length && compound && ahead === '.' && source[m.index + symbol.length] === '(') sites = loc.methods(symbol).filter((site) => measures(info, site));
+            // `nowMs` ក្នុង `tools/firebase-backup/backup.js` ដែល checker បើក ៖ មិនមែន function ឈ្មោះដូចគ្នារបស់ App ដែលវាមិនដែលស្រង់
+            if (sites.length && info && !info.values.has(symbol) && !thrown.has(symbol) && sites.every((site) => APP_SOURCE.test(site.file)) && usedByOpened(loc, info, symbol)) continue;
+            if (sites.length && (!helper || sites.some((site) => site.isFunction))) found.set(symbol, sites);
         }
     };
     take(thrownNames, true);
@@ -420,17 +474,136 @@ function codeSites(loc, info, text, call, thrown) {
     const certain = found.size > 0;
     const enough = () => [...found.values()].some((sites) => sites.some((site) => site.isFunction));
     for (const statement of before) { if (enough()) break; take(statement, false); }
+    // helper របស់ checker (`send(…)`) ដែលការអះអាងហៅ ➜ កូដក្នុងតួរបស់វា
+    if (info && !enough()) {
+        const called = new Set([own, ...before].flatMap((source) => [...source.slice(0, 2000).matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)\(/g)].map((m) => m[1])));
+        for (const name of [...called].filter((word) => info.local.has(word)).slice(0, 8)) {
+            const helper = info.functions.find(({ node, parents }) => (node.id && node.id.name === name) || (parents.length && parents[parents.length - 1].type === 'VariableDeclarator' && parents[parents.length - 1].id.name === name));
+            if (helper) take(info.source.slice(helper.node.body.start, helper.node.body.end).slice(0, 3000), false, true);
+            if (enough()) break;
+        }
+    }
     const rows = [...found].flatMap(([symbol, sites]) => sites.map((site) => ({ symbol, site })));
     return { spoken, certain, places: rows.sort((a, b) => (b.site.isFunction ? 1 : 0) - (a.site.isFunction ? 1 : 0)).slice(0, enough() ? 3 : 2)
         .map(({ symbol, site }) => loc.placeOf(site) + ' ' + symbol + (site.isFunction ? '()' : '')) };
 }
-/** ឯកសារ project ដែលសារប្រាប់ឈ្មោះដោយខ្លួនឯង (គ្មានលេខបន្ទាត់) ៖ `docs/HISTORY.md` · `firebase-database.rules.json` */
-function namedFiles(loc, text) {
+/** ឯកសារ project ដែល checker បើក ៖ គណនា `path.join(ROOT, 'tools', DIR, 'x.cmd')` ពីអថេរក្នុង checker · `read('tools/…')` · `import '../x.mjs'`
+ *  ➜ `within(ដើម, ចុង)` ៖ ឯកសារដែលកូដត្រង់នោះប្រើផ្ទាល់ ឬតាមអថេរដែលកាន់ផ្លូវ ឬមាតិការបស់វា (គិត scope ពិត) */
+function openedFiles(loc, info) {
+    if (info.opened) return info.opened;
+    const base = path.resolve(toolsReal, '../..');
+    const here = path.dirname(info.file);
+    const bindings = new Map();
+    for (const { name, scope, init } of info.declared) {
+        if (!bindings.has(name)) bindings.set(name, []);
+        const known = bindings.get(name).find((binding) => binding.scope === scope);
+        if (!known) bindings.get(name).push({ scope, inits: init ? [init] : [] });
+        else if (init) known.inits.push(init);
+    }
+    const bindingAt = (name, at) => (bindings.get(name) || []).filter(({ scope }) => scope && scope.start <= at && at < scope.end).sort((a, b) => a.scope.end - a.scope.start - (b.scope.end - b.scope.start))[0];
+    for (const { name, start, init } of info.assigned) { const binding = bindingAt(name, start); if (binding) binding.inits.push(init); }
+    const first = (nodes, depth) => { for (const node of nodes) { const found = value(node, depth); if (found !== null) return found; } return null; };
+    // អថេរនីមួយៗគណនាតែម្តង · `out = path.join(out, …)` យោងខ្លួនឯង ➜ null មិនមែនរង្វិល
+    const valueOf = (binding, depth) => {
+        if (!binding || binding.busy) return null;
+        if (binding.value === undefined) { binding.busy = true; binding.value = first(binding.inits, depth); binding.busy = false; }
+        return binding.value;
+    };
+    const value = (node, depth) => {
+        if (!node || depth > 40) return null;
+        if (node.type === 'Literal') return typeof node.value === 'string' ? node.value : null;
+        if (node.type === 'TemplateLiteral') {
+            const parts = node.quasis.flatMap((q, i) => [q.value.cooked, ...(node.expressions[i] ? [value(node.expressions[i], depth + 1)] : [])]);
+            return parts.includes(null) ? null : parts.join('');
+        }
+        if (node.type === 'Identifier') return node.name === '__dirname' ? here : valueOf(bindingAt(node.name, node.start), depth + 1);
+        if (node.type === 'ConditionalExpression') return first([node.alternate, node.consequent], depth + 1);
+        if (node.type === 'LogicalExpression') return first([node.left, node.right], depth + 1);
+        if (node.type !== 'CallExpression') return null;
+        const method = node.callee.type === 'MemberExpression' ? node.callee.property.name : node.callee.name;
+        if (method === 'fileURLToPath') return /import\.meta\.url/.test(info.source.slice(node.start, node.end)) ? info.file : null;
+        if (method === 'realpathSync' || method === 'dirname') { const inner = value(node.arguments[0], depth + 1); return inner && method === 'dirname' ? path.dirname(inner) : inner; }
+        if (method !== 'join' && method !== 'resolve') return null;
+        const parts = node.arguments.map((arg) => value(arg, depth + 1));
+        return !parts.length || parts.includes(null) || !path.isAbsolute(parts[0]) ? null : path.join(...parts);
+    };
+    const known = new Map();
+    const fileOf = (text) => {
+        if (!text || text.length > 300 || /[\s*]/.test(text) || !/\.\w+$|\/Dockerfile$/.test(text)) return null;
+        const full = /^\.\.?\//.test(text) ? path.resolve(here, text) : path.isAbsolute(text) ? text : text.includes('/') ? path.join(base, text) : null;
+        if (!full) return null;
+        if (!known.has(full)) {
+            const rel = loc.file(posix(path.relative(base, full)));
+            let found = null;
+            if (!rel.startsWith('..') && !/^tools\/audit-tools\/|(?:^|\/)(?:vendor|node_modules|dist|dist-audit)\//.test(rel) && !(rel.startsWith('ZoeW/') && VIEW_FILES.includes(rel.slice(5)))) {
+                try { if (fs.statSync(path.join(loc.project, rel)).isFile()) found = rel; } catch (e) {}
+            }
+            known.set(full, found);
+        }
+        return known.get(full);
+    };
+    const refs = [];
+    for (const { node } of info.calls) {
+        if (node.callee.type !== 'MemberExpression' || !/^(?:join|resolve)$/.test(node.callee.property.name)) continue;
+        const file = fileOf(value(node, 0));
+        if (file) refs.push({ file, start: node.start });
+    }
+    for (const { text, node } of info.strings) { const file = fileOf(text); if (file) refs.push({ file, start: node.start }); }
+    // `const text = read(PATH)` ➜ `text` កាន់មាតិការបស់ឯកសារដដែល
+    // `const result = run(…)` ➜ ឯកសារដែល helper `run()` បើក
+    for (const { node, parents } of info.functions) if (node.id && parents.length) {
+        const scope = [...parents].reverse().find((parent) => FUNCTION.test(parent.type) || /^(?:BlockStatement|Program)$/.test(parent.type));
+        if (!bindings.has(node.id.name)) bindings.set(node.id.name, []);
+        bindings.get(node.id.name).push({ scope, inits: [node.body] });
+    }
+    const words = info.identifiers.map(({ name, start }) => ({ start, binding: bindingAt(name, start) })).filter((word) => word.binding).sort((a, b) => a.start - b.start);
+    const from = (start) => { let low = 0, high = words.length; while (low < high) { const mid = (low + high) >> 1; if (words[mid].start < start) low = mid + 1; else high = mid; } return low; };
+    const held = new Map();
+    const within = (start, end) => {
+        const files = new Set(refs.filter((ref) => ref.start >= start && ref.start < end).map((ref) => ref.file));
+        for (let i = from(start); i < words.length && words[i].start < end; i++) for (const file of held.get(words[i].binding) || []) files.add(file);
+        return files;
+    };
+    const holders = [...bindings.values()].flat();
+    for (let round = 0; round < 5; round++) {
+        for (const binding of holders) {
+            if (held.has(binding)) continue;
+            const files = new Set(binding.inits.flatMap((init) => [...within(init.start, init.end)]));
+            if (files.size && files.size <= 3) held.set(binding, files);
+        }
+    }
+    return (info.opened = { refs, within });
+}
+const APP_SOURCE = /^(?:ZoeW\/src|ZoeKeyGen)\//;
+const openedText = new Map();
+function usedByOpened(loc, info, symbol) {
+    const files = new Set(openedFiles(loc, info).refs.map((ref) => ref.file).filter((file) => !APP_SOURCE.test(file) && /\.(?:[cm]?[jt]s|gs|html|sh|ps1)$/.test(file)));
+    return files.size <= 20 && [...files].some((file) => {
+        const full = path.join(loc.project, file);
+        if (!openedText.has(full)) { let text = ''; try { if (fs.statSync(full).size < 1e6) text = fs.readFileSync(full, 'utf8'); } catch (e) {} openedText.set(full, text); }
+        return new RegExp('(?<![\\w$])' + symbol.replace(/\$/g, '\\$') + '(?![\\w$])').test(openedText.get(full));
+    });
+}
+/** ឯកសារ project ដែលសារប្រាប់ឈ្មោះដោយខ្លួនឯង (គ្មានលេខបន្ទាត់) ៖ `docs/HISTORY.md` · `firebase-database.rules.json` · ឈ្មោះទទេ (`setup.cmd`) ដែល checker បើក */
+function namedFiles(loc, text, info, call) {
     const found = new Set();
-    for (const m of text.matchAll(/(?<![\w./@$}*-])((?:[\w.@-]+\/)*[\w@-][\w.@-]*\.(?:tsx?|[cm]?js|css|html|json|sql|md|sh|ya?ml|gs|xml|gradle|toml|properties|pro|cmd|bat|ps1))(?![\w*:])/g)) {
+    const apps = appsOf(info, text);
+    const said = ['ZoeW', 'ZoeKeyGen'].some((app) => new RegExp('\\b' + app + '\\b').test(text));
+    const sameName = (files, name) => [...new Set(files)].filter((file) => path.basename(file) === name && !(said && /^Zoe/.test(file) && !apps.includes(file.split('/')[0])));
+    // ឈ្មោះទទេ ➜ ឯកសារដែលការអះអាងប្រើផ្ទាល់ · ច្បាប់ចម្លងទាំង ២ App · ឯកសារដែល checker បើកមុនគេ
+    const opened = (name) => {
+        if (!info) return [];
+        const used = call ? sameName(openedFiles(loc, info).within(call.node.start, call.node.end), name) : [];
+        const all = sameName(openedFiles(loc, info).refs.map((ref) => ref.file), name);
+        return used.length ? used : all.length === 2 && all.every((file) => /^Zoe/.test(file)) ? all : all.slice(0, 1);
+    };
+    for (const m of text.matchAll(/(?<![\w./@$}*-])((?:[\w.@-]+\/)*[\w@-][\w.@-]*\.(?:tsx?|[cm]?js|css|html|json|sql|md|sh|ya?ml|gs|xml|gradle|toml|properties|pro|cmd|bat|ps1))(?![\w*]|:\d)/g)) {
         // ឈ្មោះទទេ (`react-view.js`) ដែលគ្មានក្នុង root និង ZoeW ➜ tool
-        for (const name of [m[1], loc.file('ZoeW/' + m[1]), ...(m[1].includes('/') ? [] : ['tools/audit-tools/' + m[1]])]) {
-            if (/(?:^|\/)(?:dist-audit|dist|node_modules)\//.test(name) || found.has(name)) continue;
+        const bare = !m[1].includes('/');
+        const known = bare ? opened(m[1]) : [];
+        if (known.length) { known.forEach((file) => found.add(file)); continue; }
+        for (const name of [m[1], ...apps.map((app) => loc.file(app + '/' + m[1])), loc.file('ZoeW/' + m[1]), ...(bare ? ['tools/audit-tools/' + m[1], loc.only(m[1])] : [])]) {
+            if (/(?:^|\/)(?:dist-audit|dist|node_modules|\.\.)\//.test(name) || found.has(name) || !name) continue;
             try { if (fs.statSync(path.join(loc.project, name)).isFile()) { found.add(name); break; } } catch (e) {}
         }
     }
@@ -439,11 +612,13 @@ function namedFiles(loc, text) {
 
 // meta-checker វាស់ tool ដទៃ មិនវាស់កូដ App ➜ function ដែលវាហៅឈ្មោះគ្រាន់តែជា fixture
 const META = /^(?:checker-(?:coverage|location-test)|hang-guard|runall-runner-test|exit-code-integrity|test-placement-test|repository-(?:file-coverage|contract-test)|doc-scope-test|shared-fns)\.js$/;
-/** checker ដែលសារមិនប្រាប់ឈ្មោះអ្វី ➜ ឯកសារប្រភពដែលវាបើកផ្ទាល់ រួចឯកសារដែលវាស្រង់ function មកវាស់ */
-function measuredFiles(loc, info, text) {
+/** checker ដែលសារមិនប្រាប់ឈ្មោះអ្វី ➜ ឯកសារប្រភពដែលវាបើកផ្ទាល់ រួចឯកសារដែលវាស្រង់ function មកវាស់ (`only` ➜ ឯកសារកូដដែលវាបើកច្រើនជាងគេតែមួយ) */
+function measuredFiles(loc, info, text, only) {
     if (!info) return [];
     const apps = appsOf(info, text);
     const opened = new Set();
+    const uses = new Map();
+    for (const { file } of openedFiles(loc, info).refs) if (!/\.md$/.test(file) && (!/^Zoe/.test(file) || apps.includes(file.split('/')[0]))) uses.set(file, (uses.get(file) || 0) + 1);
     for (const value of info.paths) {
         const m = /(?:^|\/)((?:ZoeW|ZoeKeyGen|supabase|tools)\/[\w./@-]+\.(?:[cm]?js|tsx?|sql|gs|sh))$/.exec(value);
         // `path.join(ROOT, app, 'sw.js')` ៖ ទិដ្ឋភាព ZoeW គ្មានក្នុង project ➜ Service Worker មានឯកសារប្រភពតែមួយ · `app.js` = ទាំង `src/**`
@@ -460,7 +635,18 @@ function measuredFiles(loc, info, text) {
             if (files.length) break;
         }
     }
-    return [...new Set([...(opened.size <= 3 ? opened : []), ...[...count].sort((a, b) => b[1] - a[1]).map(([name]) => name)])].slice(0, 3);
+    // ឯកសារដែល checker យោងច្រើនដងជាងគេមុន · checker ដែលបើកឯកសារច្រើនពេក ➜ មិនទាយពីបញ្ជីនោះ
+    //   checker ដែលអានទិដ្ឋភាព App ➜ កូដ App ជាអ្វីដែលវាវាស់ មិនមែនឯកសារ `ZoeW/public` ដែលវាបើកបន្ទាប់បន្សំ
+    const view = /\breadAppCode\(|audit-module-ast/.test(info.source) || info.paths.some((text) => /(?:^|\/)ZoeW\/(?:app|components)\.js$/.test(text));
+    const often = uses.size <= 8 ? [...uses].filter(([name]) => !view || !/^Zoe/.test(name)).sort((a, b) => b[1] - a[1]).map(([name]) => name) : [];
+    // `money-reality-test.js` ➜ `money-reality-check.js` ៖ tool ក្នុង audit-tools ដែល checker សាកដោយផ្ទាល់
+    const stem = path.basename(info.file).replace(/-test\.[cm]?js$/, '');
+    for (const text of info.values) if (stem !== path.basename(info.file) && /^[\w-]+\.[cm]?js$/.test(text) && text.startsWith(stem) && text !== path.basename(info.file) && fs.existsSync(path.join(TOOLS, text))) often.unshift('tools/audit-tools/' + text);
+    // ឯកសារកំណត់រចនាសម្ព័ន្ធចុងក្រោយ ៖ កូដជាកន្លែងដែលទំនងជាង
+    const config = (file) => /\.(?:json|toml|ya?ml|xml|properties)$/.test(file) && !file.endsWith(RULES);
+    if (only) return often.filter((file) => !config(file)).slice(0, 1);
+    const all = [...new Set([...often, ...(opened.size <= 3 ? opened : []), ...[...count].sort((a, b) => b[1] - a[1]).map(([name]) => name)])];
+    return [...all.filter((file) => !config(file)), ...all.filter(config)].slice(0, 3);
 }
 
 /** rules RTDB ពិតដែល checker ផ្ទុកទៅ emulator (`emu/real.rules.json` ជាច្បាប់ចម្លងរបស់ Business rules) */
@@ -526,6 +712,21 @@ function syntaxSite(loc, info, text) {
     return null;
 }
 
+/** `file:///…/supabase/scripts/x.mjs:58:15` ក្នុងសារ ឬបន្ទាត់លម្អិត ➜ កន្លែងពិត (frame ដំបូងជារបស់ checker ➜ កូដគ្រាន់តែជាអ្នកហៅ) */
+function framedPlace(loc, text) {
+    let own = true;
+    for (const [, file, number] of text.matchAll(/((?:file:\/\/)?\/[^\s()'"\\]+\.[cm]?[jt]sx?):(\d+)/g)) {
+        const full = file.replace(/^file:\/\//, '');
+        const rel = [full, realOf(full)].flatMap((name) => [path.resolve(toolsReal, '../..'), loc.project].map((base) => posix(path.relative(base, name)))).find((name) => !name.startsWith('..')) || '';
+        if (!rel || /(?:^|\/)node_modules\//.test(rel)) continue;
+        if (rel.startsWith('tools/audit-tools/')) { own = false; continue; }
+        const real = loc.file(rel);
+        if (!fs.existsSync(path.join(loc.project, real)) || (real.startsWith('ZoeW/') && VIEW_FILES.includes(real.slice(5)))) continue;
+        return (own ? '📍 កូដ   ៖ ' : '📍 កូដដែល checker វាស់ ៖ ') + real + ':' + number;
+    }
+    return null;
+}
+
 /** ការពន្យល់សម្រាប់សារកំហុសមួយ ៖ `{ code, test, sure }` (អត្ថបទបន្ទាត់ ឬ null · `sure` = សារប្រាប់ដោយខ្លួនឯង មិនមែនការទាយ) */
 function explain(text, stack, root) {
     const loc = locator(root);
@@ -543,16 +744,22 @@ function explain(text, stack, root) {
         const thrown = appFrames(loc, String(stack));
         const { spoken, certain, places } = codeSites(loc, info, text, site && site.call, thrown);
         // សារប្រាប់ function ➜ វា · បើមិនប្រាប់ តែប្រាប់ឯកសារ ➜ ឯកសារនោះ · ចុងក្រោយ ➜ function ដែលការអះអាងហៅ
-        const named = spoken ? [] : namedFiles(loc, text);
-        sure = spoken || named.length > 0;
+        const files = namedFiles(loc, text, info, site && site.call);
+        const named = spoken ? [] : files;
+        // សារប្រាប់ function **និង** ឯកសារកូដផ្សេង ➜ ទាំង ២
+        const also = spoken ? files.filter((file) => !/\.md$|^tools\/audit-tools\//.test(file) && !places.some((place) => place.startsWith(file + ':'))) : [];
+        const framed = framedPlace(loc, text);
+        sure = spoken || named.length > 0 || !!framed;
         const meta = info && META.test(path.basename(info.file));
-        const measured = named.length || meta ? [] : places.length ? places.slice() : measuredFiles(loc, info, text);
+        const near = certain || named.length || !info ? [] : (site && site.call ? [...openedFiles(loc, info).within(site.call.node.start, site.call.node.end)] : []).filter((file) => !places.some((place) => place.startsWith(file + ':')));
+        const measured = named.length ? [] : [...new Set([...near, ...(meta ? [] : places.length ? places.concat(near.length ? [] : measuredFiles(loc, info, text, true).filter((file) => !places.some((place) => place.startsWith(file + ':')))) : measuredFiles(loc, info, text))])];
         // checker របស់ rules ➜ rules មុន · checker ផ្សេងលើ emulator ➜ rules ក្រោយកូដ App
         const tool = certain || named.length || !info ? '' : posix(path.relative(toolsReal, info.file));
         if (/rules/.test(tool)) measured.unshift(...rulesFiles(loc, info));
         else if (/^emu\//.test(tool)) measured.push(...rulesFiles(loc, info));
         if (named.length) code = '📍 ឯកសារ ៖ ' + named.join(' · ');
-        else if (certain) code = '📍 កូដ   ៖ ' + places.join(' · ');
+        else if (!spoken && framed) code = framed;
+        else if (certain) code = '📍 កូដ   ៖ ' + places.concat(also).slice(0, 3).join(' · ');
         else if (measured.length) code = '📍 កូដដែល checker វាស់ ៖ ' + measured.slice(0, 3).join(' · ');
         code = withRules(code, deniedBy(loc, info, text));
     }
@@ -753,8 +960,10 @@ function install() {
                         else {
                             const inPage = pageErrorPlace(text);
                             // បន្ទាត់លម្អិតប្រាប់ឈ្មោះឯកសារ ➜ ជំនួសតែការទាយ មិនជំនួសកន្លែងប្រាកដ
-                            const named = inPage || pending.sure ? [] : namedFiles(locator(), text);
+                            const framed = inPage || pending.sure ? null : framedPlace(locator(), text);
+                            const named = inPage || framed || pending.sure ? [] : namedFiles(locator(), text, pending.info);
                             if (inPage) pending.code = inPage;
+                            else if (framed) { pending.code = framed; pending.sure = true; }
                             else if (named.length) { pending.code = '📍 ឯកសារ ៖ ' + named.join(' · '); pending.sure = true; }
                             else if (!inPage) pending.code = withRules(pending.code, deniedBy(locator(), pending.info, text));
                         }
@@ -797,7 +1006,18 @@ function install() {
     return true;
 }
 
+/** ឯកសារដែល checker មួយបើក (output គ្មានសារ FAIL ៖ `node --test` · checker គាំង) ៖ ឯកសារដែលបន្ទាត់គាំងប្រើ មុនគេ */
+function measuredBy(root, script, number) {
+    const info = checkerInfo(realOf(path.join(TOOLS, path.relative('tools/audit-tools', script))));
+    if (!info || META.test(path.basename(info.file))) return [];
+    const rows = info.source.split('\n');
+    const start = number ? rows.slice(0, number - 1).join('\n').length : 0;
+    const near = number ? openedFiles(locator(root), info).within(start, start + 1 + (rows[number - 1] || '').length) : [];
+    return [...new Set([...near, ...measuredFiles(locator(root), info, '')])].slice(0, 3);
+}
+
 module.exports = {
+    measuredBy,
     install, locator, explain, sourceLabel, SUMMARY_LINE,
     at: (view, line, app) => locator().at(view, line, app),
     moduleAt: (modulePath, line, view) => locator().moduleAt(modulePath, line, view),

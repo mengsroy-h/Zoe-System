@@ -105,8 +105,10 @@ fs.symlinkSync(path.join(REPO, 'docs'), path.join(TMP, 'docs'));
 for (const name of ['firebase-database.rules.json', 'ZoeKeyGen']) fs.symlinkSync(path.join(REPO, name), path.join(TMP, name));
 fs.mkdirSync(path.join(TMP, 'tools'), { recursive: true });
 fs.symlinkSync(FAKE_TOOLS, path.join(TMP, 'tools/audit-tools'));
+for (const name of ['zto-cookie-sync-windows', 'zto-import', 'firebase-backup', 'actions-runners']) fs.symlinkSync(path.join(REPO, 'tools', name), path.join(TMP, 'tools', name));
+for (const base of [FAKE, TMP]) fs.symlinkSync(path.join(REPO, 'supabase'), path.join(base, 'supabase'));
 fs.symlinkSync(path.join(REPO, 'ZoeKeyGen'), path.join(FAKE, 'ZoeKeyGen'));
-fs.symlinkSync(path.join(REPO, 'ZoeW/netlify'), path.join(TMP, 'ZoeW/netlify'));
+for (const name of ['netlify', 'package.json', 'public', 'index.html']) fs.symlinkSync(path.join(REPO, 'ZoeW', name), path.join(TMP, 'ZoeW', name));
 fs.symlinkSync(path.dirname(path.dirname(require.resolve('acorn', { paths: [path.join(REPO, 'ZoeW'), path.join(__dirname, '../../ZoeW'), __dirname] }))).replace(/\/acorn$/, ''), path.join(TMP, 'ZoeW/node_modules'));
 for (const name of ['source-locator.js', 'react-view.js', 'runall-exit-guard.cjs', 'runall-report.cjs']) if (fs.existsSync(path.join(TOOLS, name))) fs.copyFileSync(path.join(TOOLS, name), path.join(FAKE_TOOLS, name));
 function runFixture(name, source, env, preload = ['--require', path.join(FAKE_TOOLS, 'runall-exit-guard.cjs')]) {
@@ -117,6 +119,7 @@ function runFixture(name, source, env, preload = ['--require', path.join(FAKE_TO
     const r = cp.spawnSync(process.execPath, [...preload, file], { cwd: FAKE, env: clean, encoding: 'utf8', timeout: 60000 });
     return { status: r.status, out: String(r.stdout || '') + String(r.stderr || '') };
 }
+const lineOf = (file, text) => file + ':' + (fs.readFileSync(path.join(REPO, file), 'utf8').split('\n').findIndex((row) => row.includes(text)) + 1);
 /** កន្លែងប្រកាស function រកដោយអានប្រភពផ្ទាល់ (មិនប្រើផែនទី) */
 function declared(name) {
     const pattern = new RegExp('^\\s*(?:export\\s+)?(?:async\\s+)?function\\s+' + name.replace(/\$/g, '\\$') + '\\s*[(<]');
@@ -270,6 +273,62 @@ for (const name of SAMPLES.slice(0, 4)) {
         'server បដិសេធការសរសេរ ➜ បន្ទាត់ node ក្នុង firebase-database.rules.json ពិត', JSON.stringify([byDetail, byMessage, byCode, unnamed, plainRules, noRules, allowed, keyRules, crowded], null, 1));
     const headed = runFixture('fx-headed-test.js', open('ZoeW') + "console.log('  FAIL  toggleCloseStatus() ខុស');\nconsole.log('        លម្អិត');\nconsole.log('\\n── ២. ផ្នែកថ្មី ──');\nprocess.exitCode = 1;\n").out;
     check(headed.indexOf('📍 កូដ') > headed.indexOf('លម្អិត') && headed.indexOf('📍 កូដ') < headed.indexOf('── ២'), 'ចំណងជើងផ្នែកថ្មី ➜ 📍 នៅក្រោមសារ FAIL របស់វា មិនមែនក្រោមចំណងជើង', headed.trim());
+    // checker បើកឯកសារតាមអថេរ (`path.join(TOOL_DIR, 'x.cmd')`) ➜ ឯកសារនោះ មិនមែន function ដែលគ្រាន់តែឈ្មោះដូចគ្នា
+    const openedBy = (name, body, message) => (/📍 (?!តេស្ត)[^\n]*/.exec(runFixture(name, "const fs = require('fs'), path = require('path');\nconst ROOT = process.env.FX_APP_DIR ? path.resolve(process.env.FX_APP_DIR) : path.join(__dirname, '../..');\n" + body, { FX_M: message || 'តម្លៃខុស' }).out) || ['គ្មាន'])[0];
+    const WINDOWS = "const TOOL_DIR = path.join(ROOT, 'tools', 'zto-cookie-sync-windows');\nconst RUN_PATH = path.join(TOOL_DIR, 'sync-zto-cookie.cmd'), SETUP_PATH = path.join(TOOL_DIR, 'setup.cmd');\nconst load = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return ''; } };\nconst runText = load(RUN_PATH);\nlet setupText = '';\ntry { setupText = load(SETUP_PATH); } catch (e) {}\nconst used = ['toggleCloseStatus'];\n"
+        + "const check = (label, ok) => { if (!ok) console.log('  FAIL  ' + label); };\n";
+    const SHEET = "const root = path.join(ROOT, 'tools/zto-import');\nconst code = [path.join(root, 'Code.gs'), path.join(root, 'Code.gs'), path.join(root, 'Watch.gs')];\nconst names = ['parseSheetRows', path.join(ROOT, 'ZoeW', 'src', 'features', 'sheet-import.ts')];\nconsole.log('  FAIL  ' + process.env.FX_M);\n";
+    const opened = [openedBy('fx-open-test.js', WINDOWS + "check(process.env.FX_M, false);\n", 'ឃើញ sync-zto-cookie.cmd ជា ASCII'), openedBy('fx-open-test.js', WINDOWS + "check(process.env.FX_M, runText.length < 0);\n"),
+        openedBy('fx-sheet-test.js', SHEET), openedBy('repository-contract-test.js', "const scenario = (label, run) => { try { run(); } catch (e) { console.log('  FAIL  ' + label); } };\nscenario('ផ្សេង', () => path.join(ROOT, 'tools/zto-import/Watch.gs'));\nscenario('គំរូ config', () => { const file = 'tools/firebase-backup/config.example.json'; throw new Error('ខុស'); });\n"),
+        openedBy('fx-open-test.js', WINDOWS + "check(process.env.FX_M, setupText.length < 0);\n"),
+        openedBy('fx-backup-test.js', "const backup = path.join(ROOT, 'tools/firebase-backup/backup.js'), appDir = path.join(ROOT, 'ZoeW');\nconsole.log('  FAIL  ' + process.env.FX_M);\n", 'run ខូច ➜ nowMs is not a function'),
+        // អថេរឈ្មោះដូចគ្នាក្នុង scope ផ្សេង · ឈ្មោះក្នុងអត្ថបទ ឬ property មិនមែនអថេរ
+        openedBy('fx-open-test.js', WINDOWS + "function other() { const item = load(SETUP_PATH); return item; }\n{ const item = load(RUN_PATH), seen = { setupText: 1 };\ncheck(process.env.FX_M + ' setupText', item.length < 0 && seen.setupText); }\nother();\n"),
+        // ផ្លូវក្រៅ project (ឯកសារបណ្ដោះអាសន្ន) មិនមែនកន្លែងកំហុស
+        openedBy('fx-open-test.js', WINDOWS + "check(process.env.FX_M, runText.length < 0);\n", 'tsc ➜ ' + '../'.repeat(20) + path.relative('/', __filename) + ' error TS2307'),
+        // mock ក្នុង helper របស់ checker (`{ getWithMetadata() {} }`) មិនមែនកូដដែលវាវាស់
+        openedBy('zto-order-test.js', "const core = path.join(ROOT, 'ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs'), peer = 'zto-palm-store';\nfunction store() { return { getWithMetadata() {} }; }\nconst r = store();\nconsole.log('  FAIL  ' + process.env.FX_M, r.x);\n", 'B ឆ្លើយជា JSON (ZTO_TIMEOUT)')];
+    const wanted = ['📍 ឯកសារ ៖ tools/zto-cookie-sync-windows/sync-zto-cookie.cmd', '📍 កូដដែល checker វាស់ ៖ tools/zto-cookie-sync-windows/sync-zto-cookie.cmd', '📍 កូដដែល checker វាស់ ៖ tools/zto-import/Code.gs · tools/zto-import/Watch.gs · ', '📍 កូដដែល checker វាស់ ៖ tools/firebase-backup/config.example.json',
+        '📍 កូដដែល checker វាស់ ៖ tools/zto-cookie-sync-windows/setup.cmd', '📍 កូដដែល checker វាស់ ៖ tools/firebase-backup/backup.js',
+        '📍 កូដដែល checker វាស់ ៖ tools/zto-cookie-sync-windows/sync-zto-cookie.cmd', '📍 កូដដែល checker វាស់ ៖ tools/zto-cookie-sync-windows/sync-zto-cookie.cmd', '📍 កូដដែល checker វាស់ ៖ ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs'];
+    check(wanted.every((text, i) => ([1, 2, 4, 6, 7, 8].includes(i) ? opened[i].startsWith(text) && !(i === 6 && opened[i].includes('setup.cmd')) : opened[i] === text)), 'ឯកសារដែល checker បើកតាមអថេរ ➜ 📍 ឯកសារនោះ (.cmd · .gs · .json)', JSON.stringify(opened, null, 1));
+    // Edge Function ៖ method ក្នុង object · ស្លាកក្នុងតារាង · helper របស់ checker · `package.json` ដែល checker បើក · stack ក្នុងបន្ទាត់លម្អិត
+    const EDGE = "const SB = path.join(ROOT, 'supabase');\nconst pkg = path.join(SB, 'package.json');\nconst check = (label, ok, detail) => { if (!ok) console.log('  FAIL  ' + label + (detail ? '\\n        ' + JSON.stringify(detail) : '')); };\n"
+        + "function setup() { return { createUser: () => ({}), handleRegister: () => ({ status: 200 }) }; }\nconst D = setup();\nfunction send(body) { return D.handleRegister(body); }\n";
+    const CORE = lineOf('supabase/functions/_shared/account-core.ts', 'function handleRegister(') + ' handleRegister()';
+    const edge = [
+        ["check(process.env.FX_M, D.createUser('a@b') === null);\n", 'adapter ៖ GoTrue 500 ➜ unavailable', '📍 កូដ   ៖ ' + lineOf('supabase/functions/_shared/admin-deps.ts', 'async createUser(') + ' createUser()'],
+        ["const made = D.createUser('a@b');\ncheck(process.env.FX_M, JSON.stringify(made) === JSON.stringify({ invite_code_hash: 1 }));\n", 'adapter ៖ body មាន metadata', '📍 កូដដែល checker វាស់ ៖ ' + lineOf('supabase/functions/_shared/admin-deps.ts', 'async createUser(') + ' createUser()'],
+        ["for (const [name, body] of [['គ្មានកូដអញ្ជើញសោះ', {}]]) { const r = D.handleRegister(body); check(name, r.status === 400); }\n", 'x', '📍 កូដដែល checker វាស់ ៖ ' + CORE],
+        ["const table = [\n['តារាង ៖ កូដខុសទម្រង់', {}]];\nconst found = [];\nfor (const [name, body] of table) { const r = D.handleRegister(body); found.push([name, r.status === 400]); }\n{\nfor (const [name, ok] of found) check(name, ok); }\n", 'x', '📍 កូដដែល checker វាស់ ៖ ' + CORE],
+        ["const res = send({});\ncheck(process.env.FX_M, res.status === 413);\n", 'HTTP ៖ body ធំ ➜ 413', '📍 កូដដែល checker វាស់ ៖ ' + CORE],
+        // helper ដែលប៉ះតែអថេរ App មិនជំនួសឯកសារដែល checker បើក · តារាងធំមិនមែនការហៅ · mock ដែលមានឈ្មោះដូច function មិនបិទឈ្មោះក្នុងការអះអាង
+        ["function reset() { D.scanHistory = []; }\nreset();\ncheck(process.env.FX_M, false);\n", 'ទិន្នន័យសល់', '📍 កូដដែល checker វាស់ ៖ supabase/package.json'],
+        ["const KNOWN = [\n['ធាតុលើកលែងដែលលែងត្រូវការ', 'reconcilePickupDeltaWithServer'], ['ផ្សេង', 'toggleCloseStatus']];\nconst hits = KNOWN.length;\nfor (const [name] of KNOWN) check(name, hits < 0);\n", 'x', '📍 កូដដែល checker វាស់ ៖ ZoeW/src/features/entry-ops.ts · supabase/package.json'],
+        ["const context = { normalizeInviteCode: (x) => x };\ncheck(process.env.FX_M, /x/.test(String(context.y) + 'normalizeInviteCode('));\n", 'កូដអញ្ជើញ', '📍 កូដ   ៖ ' + lineOf('supabase/functions/_shared/invite-code.ts', 'function normalizeInviteCode(') + ' normalizeInviteCode()'],
+        ["check(process.env.FX_M, pkg.length === 0);\n", 'កំណែ SDK ស្មើ package.json', '📍 ឯកសារ ៖ supabase/package.json'],
+        ["check(process.env.FX_M, false, \"error: 'x'\\n stack: |-\\n  prepareActivation (file://\" + path.join(ROOT, 'supabase/scripts/registration-onboarding.mjs') + ':58:15)');\n", 'preflight ខុស', '📍 កូដ   ៖ supabase/scripts/registration-onboarding.mjs:58']
+    ].map(([body, message, wantedPlace]) => [openedBy('supabase-functions-test.js', EDGE + body, message), wantedPlace]);
+    check(edge.every(([got, wantedPlace]) => got === wantedPlace), 'Edge Function ៖ method · តារាង · helper · package.json · stack លម្អិត ➜ ឯកសារពិត', JSON.stringify(edge, null, 1));
+    // ឈ្មោះឯកសារទទេ ៖ App ដែលសារនិយាយដល់ · ច្បាប់ចម្លងទាំង ២ App · ឯកសារតែមួយក្នុង project · tool ដែល checker សាក · ការអានទិដ្ឋភាព App មិនទាយពីឯកសារបន្ទាប់បន្សំ
+    fs.writeFileSync(path.join(FAKE_TOOLS, 'fx-ledger-check.js'), '');
+    const bareNames = [
+        ['fx-shell-test.js', "for (const app of ['ZoeW', 'ZoeKeyGen']) path.join(ROOT, app, 'sw.js');\nconsole.log('  FAIL  ' + process.env.FX_M);\n", 'ZoeKeyGen ៖ navigation ទាញ index.html ពិត', '📍 ឯកសារ ៖ ZoeKeyGen/index.html'],
+        ['fx-shell-test.js', "for (const [app, file] of [['ZoeW', 'ZoeW/public/license-verify.js'], ['ZoeKeyGen', 'ZoeKeyGen/license-verify.js']]) app + file;\nconsole.log('  FAIL  ' + process.env.FX_M);\n", 'កូដ license-verify.js ទាំងពីរដូចគ្នា', '📍 ឯកសារ ៖ ZoeW/public/license-verify.js · ZoeKeyGen/license-verify.js'],
+        ['fx-shell-test.js', "console.log('  FAIL  ' + process.env.FX_M);\n", 'mutation «admin-deps.ts ៖ claim» ៖ anchor ត្រូវលេចម្តង', '📍 ឯកសារ ៖ supabase/functions/_shared/admin-deps.ts'],
+        ['supabase-fx-test.js', "const area = 'supabase';\nconsole.log('  FAIL  ' + process.env.FX_M);\n", 'mutation «admin-deps.ts ៖ spent_invite_member គ្មានពិដាន» ៖ anchor ខ្វះ', '📍 កូដ   ៖ ' + lineOf('supabase/migrations/20261003091742_zoe_register_spent_invite.sql', 'function public.spent_invite_member(') + ' spent_invite_member() · supabase/functions/_shared/admin-deps.ts'],
+        ['fx-shell-test.js', "const x = { errorText: 1 };\nconsole.log('  FAIL  ' + process.env.FX_M, x.errorText);\n", 'preview https://a--zoew.netlify.app / ZoeW/public/license-verify.js: {\"ok\":false}', '📍 ឯកសារ ៖ ZoeW/public/license-verify.js'],
+        // ការទាយពី statement ខាងលើ ➜ ឯកសារកូដដែល checker បើកនៅតែត្រូវរាយ
+        ['fx-proxy-test.js', "const core = path.join(ROOT, 'ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs');\nconst urls = ['toggleCloseStatus'];\nconsole.log('  FAIL  ' + process.env.FX_M);\n", 'សមាជិកសកម្ម ➜ 200', '📍 កូដដែល checker វាស់ ៖ ' + lineOf('ZoeW/src/features/entry-ops.ts', 'function toggleCloseStatus(') + ' toggleCloseStatus() · ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs'],
+        // helper របស់ checker បើកឯកសារ ➜ លទ្ធផលរបស់វានាំទៅឯកសារនោះ · ឯកសារគ្មានកន្ទុយ
+        ['fx-helper-test.js', "const DIR = path.join(ROOT, 'tools/zto-cookie-sync-windows');\nconst files = [path.join(DIR, 'setup.cmd'), path.join(DIR, 'sync-zto-cookie.js')];\nconst CAPTURE = path.join(DIR, 'android-cdp-capture.js');\nfunction load() { return CAPTURE.length; }\nfunction run(port) { return load() + port; }\nconst check = (label, ok) => { if (!ok) console.log('  FAIL  ' + label); };\nconst result = run(3);\ncheck(process.env.FX_M, result < 0);\n", 'ADB បង្កើត forward មិនបាន', '📍 កូដដែល checker វាស់ ៖ tools/zto-cookie-sync-windows/android-cdp-capture.js · tools/zto-cookie-sync-windows/setup.cmd · tools/zto-cookie-sync-windows/sync-zto-cookie.js'],
+        ['fx-image-test.js', "const image = path.join(ROOT, 'tools/actions-runners/Dockerfile');\nconst check = (label, ok) => { if (!ok) console.log('  FAIL  ' + label); };\ncheck(process.env.FX_M, image.length < 0);\n", 'runtime ក្នុង image', '📍 កូដដែល checker វាស់ ៖ tools/actions-runners/Dockerfile'],
+        // អថេរដែលយោងខ្លួនឯង ៖ ការគណនាផ្លូវមិនព្យួរ
+        ['fx-loop-test.js', "const part = () => 'a';\nlet out = part();\n" + "out = path.join(out, part(), out);\n".repeat(10) + "const cmd = path.join(ROOT, 'tools/zto-cookie-sync-windows/setup.cmd');\nconsole.log('  FAIL  ' + process.env.FX_M);\n", 'ផ្លូវវែង', '📍 កូដដែល checker វាស់ ៖ tools/zto-cookie-sync-windows/setup.cmd'],
+        ['fx-ledger-test.js', "const cmd = path.join(ROOT, 'tools/zto-cookie-sync-windows/setup.cmd');\nconst tool = 'fx-ledger-check.js';\nconsole.log('  FAIL  ' + process.env.FX_M);\n", 'លុយខុស', '📍 កូដដែល checker វាស់ ៖ tools/audit-tools/fx-ledger-check.js · tools/zto-cookie-sync-windows/setup.cmd'],
+        ['fx-scan-test.js', "const files = ['ZoeW/app.js', 'ZoeW/public/boot-flags.js', 'ZoeW/public/firebase-loader.js', 'ZoeW/public/error-reporting.js', 'ZoeW/public/license-verify.js'];\nconsole.log('  FAIL  ' + process.env.FX_M);\n", 'inventory មិនទទេ', 'គ្មាន']
+    ].map(([name, body, message, wantedPlace]) => [openedBy(name, body, message), wantedPlace]);
+    check(bareNames.every(([got, wantedPlace]) => got === wantedPlace), 'ឈ្មោះឯកសារទទេ និង tool ដែល checker សាក ➜ ឯកសារត្រឹមត្រូវ', JSON.stringify(bareNames, null, 1));
     // ឈ្មោះដូចគ្នាក្នុងឯកសារ ZoeW ច្រើន ➜ frame ដែលបោះ · ឈ្មោះតែមួយគត់ក្នុងសារ · ឯកសារដែល checker បើក សម្រេច មិនមែនឯកសារដំបូងតាមអក្ខរក្រម
     const [queueRow, listRow] = ['scan-queue.ts', 'zto-list-sync.ts'].map((name) => 'ZoeW/src/features/' + name)
         .map((file) => file + ':' + (sourceLines(file).findIndex((line) => /^\s*const runRow = async \(/.test(line)) + 1) + ' runRow()');
@@ -476,6 +535,19 @@ if (engine && fs.existsSync(reporter)) {
     const item = require(reporter).report(REPO, TMP, ['1', 'checker-location-test', 'x', 'FAIL']);
     const listed = [require(reporter).terminal([item]), require(reporter).annotations([item]), [require(reporter).markdown([item], {})]].map((rows) => rows.join('\n'));
     check(listed.every((text) => three.every((file) => text.includes(file))), 'បញ្ជីចុង · annotation · job summary ៖ ឯកសារទាំង ៣ ដែល checker វាស់ត្រូវរាយ', listed);
+    fs.writeFileSync(path.join(TMP, '4.out'), '  FAIL  ក\n         📍 កូដ   ៖ ZoeW/src/features/entry-ops.ts:211 toggleCloseStatus() · ZoeW/package.json\n');
+    const blended = require(reporter).report(REPO, TMP, ['4', 'fx-mixed-test', 'x', 'FAIL']).failures[0].code.map((place) => place.file + ':' + (place.whole ? 'ទាំងមូល' : place.line));
+    check(blended.join() === 'ZoeW/src/features/entry-ops.ts:211,ZoeW/package.json:ទាំងមូល', 'បញ្ជីចុង ៖ បន្ទាត់ 📍 លាយ «ឯកសារ:បន្ទាត់» និងឯកសារទាំងមូល ➜ រាយទាំង ២', JSON.stringify(blended));
+    // `node --test` មិនបោះពុម្ព FAIL ➜ ឯកសារដែល checker បើក
+    fs.copyFileSync(path.join(__dirname, 'server-time-function-test.mjs'), path.join(FAKE_TOOLS, 'server-time-function-test.mjs'));
+    fs.writeFileSync(path.join(TMP, '2.out'), 'AssertionError [ERR_ASSERTION]: Expected values to be strictly equal\n' + frameOf('server-time-function-test.mjs', 25));
+    const bare = require(reporter).report(REPO, TMP, ['2', 'server-time-function-test', 'x', 'FAIL']);
+    const backupTest = 'firebase-backup-test.js';
+    fs.copyFileSync(path.join(__dirname, backupTest), path.join(FAKE_TOOLS, backupTest));
+    fs.writeFileSync(path.join(TMP, '3.out'), "TypeError: Cannot read properties of undefined (reading 'node')\n" + frameOf(backupTest, Number(lineOf('tools/audit-tools/' + backupTest, '.engines.node').split(':')[1])));
+    const crash = require(reporter).report(REPO, TMP, ['3', 'firebase-backup-test', 'x', 'FAIL']);
+    check(((crash.failures[0] || { measured: [] }).measured[0] || {}).file === 'tools/firebase-backup/package.json', 'បញ្ជីចុង ៖ checker គាំង ➜ ឯកសារដែលបន្ទាត់គាំងប្រើ មុនគេ', JSON.stringify(crash));
+    check(bare.failures.some((entry) => entry.measured.some((found) => found.file === 'ZoeW/netlify/functions/server-time.mjs')), 'បញ្ជីចុង ៖ checker `node --test` ➜ ឯកសារដែលវា import', JSON.stringify(bare));
     // `FAIL: …` · `FAIL — …` គ្មានសញ្ញាដើមសារ · សេចក្តីប្រាប់របស់អ្នករុំ emulator មិនមែនកំហុសទី ២
     const wrapped = require(reporter).failuresOf(REPO, 'FAIL: Error: initdb\n  FAIL — អានមិនបាន\n  FAIL  -4 ខុស\nFAIL owned RTDB command; original/cleanup evidence retained\n').map((entry) => entry.message);
     const alone = require(reporter).failuresOf(REPO, 'FAIL owned RTDB command; original/cleanup evidence retained\n').map((entry) => entry.message);

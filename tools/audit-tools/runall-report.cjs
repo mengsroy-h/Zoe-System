@@ -13,7 +13,7 @@ const path = require('path');
 
 const PRIVATE_OUTPUT = new Set(['emu/import-paired-ci-runner']);
 const FAIL_LINE = /^\s*(?:FAIL\b|\[FAIL\]|\*\*\* FAIL|❌|✗|×)\s*/;
-const { SUMMARY_LINE } = require('./source-locator.js');
+const { SUMMARY_LINE, measuredBy } = require('./source-locator.js');
 // អ្នករុំ emulator ប្រាប់ម្តងទៀតថា checker ធ្លាក់ ➜ រាយតែពេលគ្មានសារផ្សេង
 const WRAPPER = /^\s*FAIL owned RTDB command;/;
 const OTHER_LINE = /^\s*(?:ok\b|PASS\b|SKIP\b|✅|✓|===|---|📍)/;
@@ -68,8 +68,11 @@ function failuresOf(root, output) {
                 for (const name of noted[2].split(' · ')) { const file = projectFile(root, name.trim()); if (file) add(entry.code, { file, line: 1, name: '', whole: true }); }
                 continue;
             }
-            const places = placesIn(root, ' ' + noted[2]);
-            if (!places.length) for (const name of noted[2].split(' · ')) { const file = projectFile(root, name.trim()); if (file) places.push({ file, line: 1, name: '', whole: true }); }
+            const places = noted[2].split(' · ').flatMap((part) => {
+                const exact = placesIn(root, ' ' + part);
+                const file = exact.length ? null : projectFile(root, part.trim());
+                return file ? [{ file, line: 1, name: '', whole: true }] : exact;
+            });
             for (const place of places) {
                 if (noted[1] === 'កន្លែងបោះកំហុស') entry.code.unshift(place);
                 else add(noted[1] === 'តេស្ត' ? entry.test : noted[1] === 'កូដ' ? entry.code : entry.measured, place);
@@ -122,7 +125,7 @@ function failuresOf(root, output) {
 }
 
 const placeText = (p) => p.file + (p.whole ? '' : ':' + p.line) + (p.name ? ' ' + p.name : '');
-const scriptFile = (root, id) => ['tools/audit-tools/' + id + '.js', 'tools/audit-tools/' + id].find((rel) => projectFile(root, rel)) || null;
+const scriptFile = (root, id) => ['.js', '.mjs', '.cjs', ''].map((ext) => 'tools/audit-tools/' + id + ext).find((rel) => projectFile(root, rel)) || null;
 
 /** checker ដែលធ្លាក់មួយ ➜ ទិន្នន័យរបាយការណ៍ */
 function report(root, directory, row) {
@@ -136,6 +139,10 @@ function report(root, directory, row) {
     if (!item.failures.length) {
         const last = output.split(/\r?\n/).map((line) => plain(line).trim()).filter(Boolean).pop();
         if (last) item.failures.push({ message: 'បន្ទាត់ចុងក្រោយ ៖ ' + cut(last, 240), code: [], test: [], measured: [] });
+    }
+    // `node --test` មិនបោះពុម្ព FAIL ➜ គ្មាន 📍 ➜ យ៉ាងហោចឯកសារដែល checker បើក
+    if (item.script && item.failures.length && !item.failures.some((f) => f.code.length || f.measured.length)) {
+        try { item.failures[0].measured = measuredBy(root, item.script, (item.failures[0].test.find((place) => place.file === item.script) || {}).line).map((file) => ({ file, line: 1, name: '', whole: true })); } catch (e) {}
     }
     return item;
 }

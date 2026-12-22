@@ -23,6 +23,7 @@ export function createSourceMap() {
     const byName = new Map();
     const views = {};
     const names = Object.create(null);
+    const nested = Object.create(null);
     const ids = Object.create(null);
     const classes = Object.create(null);
     const texts = new Map();
@@ -58,16 +59,15 @@ export function createSourceMap() {
             const where = [id, sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1];
             return isFunction ? where.concat(1) : where;
         };
-        const nested = [];
         const visit = (node, depth) => {
             if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && node.name) {
-                if (depth === 0) note(names, node.name.text, at(node.name, true)); else nested.push([node.name.text, at(node.name, true)]);
+                if (depth === 0) note(names, node.name.text, at(node.name, true)); else note(nested, node.name.text, at(node.name, true));
             }
             if (ts.isVariableStatement(node)) {
                 for (const d of node.declarationList.declarations) {
                     if (!ts.isIdentifier(d.name)) continue;
                     const fn = d.initializer && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer));
-                    if (depth === 0) note(names, d.name.text, at(d.name, fn)); else if (fn) nested.push([d.name.text, at(d.name, true)]);
+                    if (depth === 0) note(names, d.name.text, at(d.name, fn)); else if (fn) note(nested, d.name.text, at(d.name, true));
                 }
             }
             if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'createStore' && node.arguments.length > 1 &&
@@ -92,7 +92,6 @@ export function createSourceMap() {
             ts.forEachChild(node, (child) => visit(child, inner));
         };
         visit(sf, 0);
-        for (const [name, where] of nested) if (!names[name]) note(names, name, where);
     };
 
     /** segment ៖ `[បន្ទាត់ចាប់ផ្តើមក្នុងទិដ្ឋភាព, ឯកសារ, [បន្ទាត់ប្រភព…]]` (0 = គ្មានប្រភព) */
@@ -154,8 +153,8 @@ export function createSourceMap() {
     return {
         addFile, addSegment, addMarkup, linesFromMap,
         lineOf: (rel, line) => sources[fileOf(rel)][line - 1],
-        views, names, ids, classes, files,
-        toJSON: () => ({ version: 1, files, hashes, views, names, ids, classes })
+        views, names, nested, ids, classes, files,
+        toJSON: () => ({ version: 2, files, hashes, views, names, nested, ids, classes })
     };
 }
 

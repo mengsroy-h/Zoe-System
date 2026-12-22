@@ -42,8 +42,10 @@ const dirty = [];
 const isGeneratedView = (rel) => !!measureSource && !!auditSourceFiles && /^ZoeW\/[^/]+$/.test(rel)
   && !auditSourceFiles.has(rel.slice(5)) && !auditSourceFiles.has('public/' + rel.slice(5));
 /** `<ឯកសារ>: <ស្លាក>=<ចំនួន> -> <ឯកសារ>:<បន្ទាត់>` ហើយសារធ្លាក់ចុងក្រោយយកកន្លែងដំបូង */
+const placeAt = (rel, line) => (isGeneratedView(rel) ? at(rel.slice(5), line, 'ZoeW') : rel + ':' + line);
+const brokenAt = (rel, error) => (error.loc ? placeAt(rel, error.loc.line) : rel) + ' (parse)';
 function report(rel, label, lines, detail) {
-  const places = lines.map((line) => (isGeneratedView(rel) ? at(rel.slice(5), line, 'ZoeW') : rel + ':' + line));
+  const places = lines.map((line) => placeAt(rel, line));
   console.log(`${rel}: ${label}=${lines.length}` + (lines.length ? ' -> ' + (detail || places.slice(0, 5).join(', ')) : ''));
   if (lines.length) dirty.push(places[0] + ' (' + lines.length + ')');
 }
@@ -59,7 +61,7 @@ for (const f of files) {
     try {
       try { modulePrograms(src, path.join(APP_ROOT, f), { ecmaVersion: 2022, onComment: comments, locations: true, sourceType: 'script' }); }
       catch (e) { comments.length = 0; modulePrograms(src, path.join(APP_ROOT, f), { ecmaVersion: 2022, onComment: comments, locations: true, sourceType: 'module' }); }
-    } catch (e) { console.log(`${f}: PARSE ERROR ${e.message}`); dirty.push(f + ' (parse)'); continue; }
+    } catch (e) { console.log(`${f}: PARSE ERROR ${e.message}`); dirty.push(brokenAt(f, e)); continue; }
     report(f, 'comments', comments.map((c) => c.loc.start.line));
   }
   if (isGeneratedView(f)) continue;
@@ -110,7 +112,7 @@ if (reactDir) {
     const src = fs.readFileSync(file, 'utf8');
     const rel = 'ZoeW/' + path.relative(reactDir, file).split(path.sep).join('/');
     let found;
-    try { found = tsComments.commentsOf(src, file); } catch (e) { console.log(`${rel}: PARSE ERROR ${e.message}`); dirty.push(rel + ' (parse)'); continue; }
+    try { found = tsComments.commentsOf(src, file); } catch (e) { console.log(`${rel}: PARSE ERROR ${e.message}`); dirty.push(brokenAt(rel, e)); continue; }
     scanned++;
     reactScanned++;
     if (found.length) report(rel, 'comments', linesOf(src, found));

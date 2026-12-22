@@ -16,8 +16,9 @@ const FAIL_LINE = /^\s*(?:FAIL\b|\[FAIL\]|\*\*\* FAIL|❌|✗|×)\s*/;
 const { SUMMARY_LINE } = require('./source-locator.js');
 const OTHER_LINE = /^\s*(?:ok\b|PASS\b|SKIP\b|✅|✓|===|---|📍)/;
 const NOTE_LINE = /^\s*📍 (កូដ|តេស្ត|ឯកសារ|កន្លែងបោះកំហុស|កូដដែល checker វាស់)\s*៖\s*(.+)$/;
-const THROWN_LINE = /^\s*(?:\S+ )?\[?(?:Uncaught )?[A-Z]\w*(?:Error|Exception)\b(?!\.)/;
-const FILE_REF = /(?:^|[\s("'`[«·,])((?:\.\.\/)*[\w.@-]+(?:\/[\w.@-]+)*\.(?:[cm]?[jt]sx?|css|html|sql|json|sh|ya?ml|md|xml|gradle|kt|java|toml|properties|pro|gs|cmd|bat|ps1|txt))(?::(\d+)(?::\d+)?|\((\d+),\d+\))/g;
+const THROWN_LINE = /^\s*(?:(?:\S+ )?\[?(?:Uncaught )?[A-Z]\w*(?:Error|Exception)\b(?!\.)|(?:Uncaught )?Error: )/;
+const FILE_REF = /(?:^|[\s("'`[«·,])((?:\/|(?:\.\.\/)*)[\w.@-]+(?:\/[\w.@-]+)*\.(?:[cm]?[jt]sx?|css|html|sql|json|sh|ya?ml|md|xml|gradle|kt|java|toml|properties|pro|gs|cmd|bat|ps1|txt))(?::(\d+)(?::\d+)?|\((\d+),\d+\))/g;
+const NAMED_FILE = /(?:^|[\s("'`«])((?:[\w.@-]+\/)+[\w.@-]+\.[a-z]+)(?![\w:])/g;
 const MAX_ENTRIES = 6;
 const MAX_ANNOTATIONS = 10;
 const plain = (text) => text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
@@ -27,7 +28,8 @@ const cut = (text, size) => (text.length > size ? text.slice(0, size - 1) + '…
 function projectFile(root, name) {
     const absolute = path.isAbsolute(name);
     for (const candidate of absolute ? [name] : [path.join(root, name), path.join(root, 'ZoeW', name)]) {
-        const rel = path.relative(root, candidate).split(path.sep).join('/');
+        // checker រត់ពីច្បាប់ចម្លងក្នុង root វាស់ ➜ ឯកសារដើមក្នុង project
+        const rel = path.relative(root, candidate).split(path.sep).join('/').replace(/^ZoeW\/dist-audit\/measure-root\//, '');
         if (rel.startsWith('..') || /(?:^|\/)(?:node_modules|dist|dist-audit)\//.test(rel)) continue;
         try { if (fs.statSync(path.join(root, rel)).isFile()) return rel; } catch (e) {}
     }
@@ -51,7 +53,7 @@ function failuresOf(root, output) {
     let entry = null, lintFile = null;
     const add = (list, place) => { if (!list.some((p) => p.file === place.file && p.line === place.line)) list.push(place); };
     const note = (place) => add(place.file.startsWith('tools/audit-tools/') ? entry.test : entry.code, place);
-    const open = (message) => { entry = { message: cut(message.trim(), 300), code: [], test: [], measured: [] }; entries.push(entry); };
+    const open = (message, logged) => { entry = { message: cut(message.trim(), 300), code: [], test: [], measured: [], logged: !!logged }; entries.push(entry); };
     for (const raw of output.split(/\r?\n/)) {
         const line = plain(raw);
         const noted = NOTE_LINE.exec(line);
@@ -61,7 +63,9 @@ function failuresOf(root, output) {
                 for (const name of noted[2].split(' · ')) { const file = projectFile(root, name.trim()); if (file) add(entry.code, { file, line: 1, name: '', whole: true }); }
                 continue;
             }
-            for (const place of placesIn(root, ' ' + noted[2])) {
+            const places = placesIn(root, ' ' + noted[2]);
+            if (!places.length) for (const name of noted[2].split(' · ')) { const file = projectFile(root, name.trim()); if (file) places.push({ file, line: 1, name: '', whole: true }); }
+            for (const place of places) {
                 if (noted[1] === 'កន្លែងបោះកំហុស') entry.code.unshift(place);
                 else add(noted[1] === 'តេស្ត' ? entry.test : noted[1] === 'កូដ' ? entry.code : entry.measured, place);
             }
@@ -69,7 +73,7 @@ function failuresOf(root, output) {
         }
         if (FAIL_LINE.test(line) && !SUMMARY_LINE.test(line)) open(line.replace(FAIL_LINE, ''));
         else if (THROWN_LINE.test(line)) {
-            if (!entry) open(line);
+            if (!entry) open(line, true);
             else if (!entry.message) entry.message = cut(line.trim(), 300);
             else if (!entry.detailed) entry.message = cut(entry.message + ' — ' + line.trim(), 300);
             entry.detailed = true;
@@ -82,9 +86,17 @@ function failuresOf(root, output) {
         if (lintError) { note({ file: lintFile, line: Number(lintError[1]), name: cut(lintError[2].replace(/\s{2,}/g, ' '), 160) }); continue; }
         for (const place of placesIn(root, line)) note(place);
     }
+    // error ឯកឯង (គ្មាន FAIL · គ្មានឯកសារ:បន្ទាត់) ➜ ឯកសារដែលសាររបស់វាប្រាប់ឈ្មោះ
+    for (const e of entries) if (e.logged && !e.code.length) {
+        for (const m of e.message.matchAll(NAMED_FILE)) { const file = projectFile(root, m[1]); if (file && !file.startsWith('tools/audit-tools/')) add(e.code, { file, line: 1, name: '', whole: true }); }
+    }
+    // App អាចកត់ត្រា error ដែលរំពឹងទុក ➜ សារ FAIL របស់ checker មកមុន ហើយ error គ្មានកន្លែងមិនត្រូវរាយ
+    const failed = entries.filter((e) => !e.logged);
+    const ordered = failed.concat(entries.filter((e) => e.logged && (!failed.length || e.code.length || e.test.length)));
     const seen = new Set();
-    return entries.filter((e) => {
+    return ordered.filter((e) => {
         delete e.detailed;
+        delete e.logged;
         const key = JSON.stringify(e);
         if (seen.has(key) || (!e.message && !e.code.length && !e.test.length)) return false;
         seen.add(key);
@@ -103,6 +115,7 @@ function report(root, directory, row) {
     let output = '';
     try { output = fs.readFileSync(path.join(directory, index + '.out'), 'utf8'); } catch (e) {}
     item.failures = failuresOf(root, output);
+    for (const f of item.failures) f.test.sort((a, b) => (b.file === item.script) - (a.file === item.script));
     if (!item.failures.length) {
         const last = output.split(/\r?\n/).map((line) => plain(line).trim()).filter(Boolean).pop();
         if (last) item.failures.push({ message: 'បន្ទាត់ចុងក្រោយ ៖ ' + cut(last, 240), code: [], test: [], measured: [] });

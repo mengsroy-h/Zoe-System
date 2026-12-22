@@ -4,6 +4,7 @@ import * as serverClock from '../../../../ZoeW/src/core/clock';
 import { exportQueuedSignPhoto } from '../../../../ZoeW/src/features/queued-sign-photo';
 import { saveOriginalQueuedPhoto } from '../../../../ZoeW/src/platform/queued-photo-output';
 import { createHash, webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
@@ -12,7 +13,7 @@ import { registerModalMeta, unregisterModalMeta, modalIsOpen } from '../../../..
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
-import { openSignJob, sealSignJob, replaceSignJob, addSignJob, SIGN_OUTBOX_LEASE_MS } from '../../../../ZoeW/src/services/palm-sign-outbox-store';
+import { openSignJob, sealSignJob, replaceSignJob, addSignJob, listSignJobs, SIGN_OUTBOX_LEASE_MS } from '../../../../ZoeW/src/services/palm-sign-outbox-store';
 import { palmOriginalFingerprint } from '../../../../ZoeW/src/services/palm-sign-transport';
 import { openZtoPalmSign, submitZtoPalmSign, acceptPalmSignBarcode, setPalmSignName, confirmPalmSignWarning, cancelPalmSignConfirmation, removePalmSignScan } from '../../../../ZoeW/src/features/zto-palm-sign';
 import { actOnQueuedSign, discardUnreadablePalmSignJobs, palmSignOutboxState, runPalmSignOutbox, refreshPalmSignQueue, persistPalmSignJob, SIGN_BACKGROUND_MAX_MS } from '../../../../ZoeW/src/features/palm-sign-outbox';
@@ -190,7 +191,7 @@ it.each(['cipher', 'key'])('ការងារ Sign អានមិនបាន 
 });
 it('ការងារ Sign អានមិនបាន (key ចាស់) ៖ Sign កញ្ចប់នោះម្ដងទៀត មិនជំនួស ឬលុបរូបដើម', async () => {
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await ready(1); await submitZtoPalmSign([codes[0]]); await runPalmSignOutbox();
+    await ready(1); await submitZtoPalmSign([codes[0]]); await settleOutbox();
     expect(disk.rows.size).toBe(1);
     const row = [...disk.rows.values()][0];
     const oldKey = await webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) as CryptoKey;
@@ -210,7 +211,7 @@ it('ការងារ Sign អានមិនបាន (key ចាស់) ៖ S
 //    «🗑️ លុបការងារ Sign ដែលអានមិនបាន» ៖ confirm · លុបតែជួរអានមិនបាន ដែលគ្មាន lease (CAS តាម revision) · ការងារអានបានមិនប៉ះ។
 it('ការងារ Sign អានមិនបាន ៖ ច្រកចេញរបស់ម្ចាស់លុបតែជួរអានមិនបាន (confirm · គ្មាន lease) ហើយការងារអានបាននៅដដែល', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await ready(); await submitZtoPalmSign(); await runPalmSignOutbox();
+    await ready(); await submitZtoPalmSign(); await settleOutbox();
     expect(disk.rows.size).toBe(3);
     const oldKey = await webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) as CryptoKey;
     const all = await jobs();
@@ -237,7 +238,7 @@ it('ការងារ Sign អានមិនបាន ៖ ច្រកចេ�
 });
 it('ការងារ Sign ទម្រង់មិនស្គាល់ (អានបានដោយ PIN បច្ចុប្បន្ន) ៖ បង្ហាញដាច់ដោយឡែក · ច្រកចេញលុបមិនប៉ះ · បញ្ជីដទៃនៅបង្ហាញ', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await ready(); await submitZtoPalmSign(); await runPalmSignOutbox();
+    await ready(); await submitZtoPalmSign(); await settleOutbox();
     const all = await jobs();
     const bad = disk.rows.get(all[0].row.id);
     const sealed = await sealSignJob(bad.owner, key, { ...all[0].job, phase: 'unknown-phase' } as any);
@@ -254,7 +255,7 @@ it('ការងារ Sign ទម្រង់មិនស្គាល់ (អ�
 });
 it('នាឡិកាថយក្រោយ៖ deadline ចាស់មិនបញ្ឈប់ការផ្ទៀង ACK ហើយមិនផ្ញើ05ម្ដងទៀត', async () => {
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await ready(1); await submitZtoPalmSign([codes[0]]); await runPalmSignOutbox();
+    await ready(1); await submitZtoPalmSign([codes[0]]); await settleOutbox();
     const row = [...disk.rows.values()][0]; const job = await openSignJob(row, key);
     const sealed = await sealSignJob(row.owner, key, { ...job, phase: 'checking' });
     sentReceipts.add(job.code + '|' + job.requestId);
@@ -268,7 +269,7 @@ it('នាឡិកាថយក្រោយ៖ deadline ចាស់មិនប
 });
 it.each(['leaseUntil', 'due'])('ការរង់ចាំ %s ត្រឹមត្រូវនៅតែទប់ការផ្ញើមុនកំណត់', async (field) => {
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await ready(1); await submitZtoPalmSign([codes[0]]); await runPalmSignOutbox();
+    await ready(1); await submitZtoPalmSign([codes[0]]); await settleOutbox();
     const row = [...disk.rows.values()][0];
     row[field] = Date.now() + (field === 'due' ? 14000 : 85000);
     requests = []; online.mockReturnValue(true);
@@ -309,9 +310,21 @@ it('ការងារចាស់គ្មាន autoConfirm៖ បញ្ហា
     expect(bodies('receipt')).toHaveLength(2); expect(bodies('receipt')[1].confirmationToken).toBe('new-warning'); expect(closes()).toEqual([codes[0]]);
 });
 
+// `runPalmSignOutbox()` ពេលការរត់មួយកំពុងដំណើរការ ត្រឡប់ការរត់ **ចាស់** នោះ ហើយរត់ម្តងទៀតពីក្រោយ ➜ តេស្តដែលប្តូរទិន្នន័យ រួចរង់ចាំវា
+// អាចមើលលទ្ធផលមុនការប្តូរ (A800)។ រង់ចាំរហូតដល់ការហៅមួយចាប់ផ្តើមការអានថ្មីដោយខ្លួនឯង ➜ គ្មានការរត់ណានៅសល់
+async function settleOutbox() {
+    for (let wait = 0; ; wait++) {
+        const reads = vi.mocked(listSignJobs).mock.calls.length;
+        const run = runPalmSignOutbox();
+        const fresh = vi.mocked(listSignJobs).mock.calls.length > reads;
+        await run;
+        if (fresh) return;
+        await new Promise(resolve => setTimeout(resolve, wait));
+    }
+}
 async function queuedWithPolicy(autoConfirm?: boolean) {
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await ready(1); await submitZtoPalmSign([codes[0]]); await runPalmSignOutbox();
+    await ready(1); await submitZtoPalmSign([codes[0]]); await settleOutbox();
     const value = (await jobs())[0];
     const next = await sealSignJob(value.row.owner, key, { ...value.job, autoConfirm } as any);
     disk.rows.set(value.row.id, { ...next, revision: value.row.revision + 1 });
@@ -1372,7 +1385,7 @@ it.each(['cancel', 'delete', 'delete-blocked', 'delete-sending'] as const)('%s A
     };
     network = async body => { const out = await sign.signPalm({ body: JSON.stringify(body) }, session, deps, request, proof); return reply(JSON.parse(out.body), out.statusCode); };
     await ready(1); const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await submitZtoPalmSign([codes[0]]); await runPalmSignOutbox();
+    await submitZtoPalmSign([codes[0]]); await settleOutbox();
     const value = (await jobs())[0]; const row = await sealSignJob(value.row.owner, key, { ...value.job, autoConfirm: false }); disk.rows.set(row.id, row);
     online.mockReturnValue(true); await runPalmSignOutbox(); await vi.waitFor(async () => expect((await jobs())[0]?.job.phase).toBe('action'));
     expect(JSON.parse([...journal.values()][0].data).phase).toBe('reservation-v1:warning');
@@ -1540,7 +1553,7 @@ it.each([['expired-warning', 28], ['blocked', 28], ['blocked-lost', 28], ['expir
         requests.push(body); return network(body);
     }));
     await ready(1); palmSignState.photos[codes[0]] = originalPhoto; const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await submitZtoPalmSign([codes[0]]); await runPalmSignOutbox(); const value = (await jobs())[0];
+    await submitZtoPalmSign([codes[0]]); await settleOutbox(); const value = (await jobs())[0];
     const row = await sealSignJob(value.row.owner, key, { ...value.job, autoConfirm: false }); disk.rows.set(row.id, row);
     online.mockReturnValue(true); await runPalmSignOutbox(); await vi.waitFor(async () => expect((await jobs())[0]?.job.phase).toBe('action'));
     expect(upstream.some(path => /saveBillPic|saveScanInfo/.test(path))).toBe(false);
@@ -2401,7 +2414,7 @@ it.each(['save', 'login', 'key', 'branch'] as const)('ការភ្ជាប�
     config = { ...config, palmAccount: { siteCode: 'KH001', siteName: 'សាខាសាកល្បង' } };
     appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify(config));
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await ready(1); await submitZtoPalmSign([codes[0]]); await runPalmSignOutbox();
+    await ready(1); await submitZtoPalmSign([codes[0]]); await settleOutbox();
     expect(disk.rows.size).toBe(1);
     if (kind === 'save') {
         vi.stubGlobal('alert', vi.fn());
@@ -2483,6 +2496,19 @@ it('ZTO_PALM_SIGN_RETRY_LATER (ថវិកា Function ជិតអស់មុ
     expect(new Set(sent.map(body => body.requestId)).size).toBe(1); expect(sent[1].photo).toBe(photos[0]);
 });
 
+
+it('ជំហានរៀបចំបញ្ជី Sign មិនទុកការរត់ចាស់ ៖ ការរត់បន្ទាប់របស់តេស្តអានទិន្នន័យថ្មី ទោះការអានបញ្ជីយឺត', async () => {
+    const list = vi.mocked(listSignJobs), read = list.getMockImplementation()!;
+    list.mockImplementation(async owner => { await new Promise(resolve => setTimeout(resolve, 20)); return read(owner); });
+    try {
+        await queuedWithPolicy(false);
+        const reads = list.mock.calls.length;
+        const run = runPalmSignOutbox();
+        expect(list.mock.calls.length).toBe(reads + 1);
+        await run;
+    } finally { list.mockImplementation(read); }
+    expect(readFileSync('../tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx', 'utf8')).not.toMatch(/submitZtoPalmSign\([^\n]*\); await runPalmSignOutbox\(\)/);
+});
 
 it.each(['delete-straddle', 'archive-straddle', 'archive-unknown', 'queue-future', 'retry-future', 'verified-preserve', 'delete-expired', 'archive-expired', 'delete-generation', 'archive-generation', 'delete-bounds', 'archive-bounds', 'initialize-generation', 'initialize-session', 'initialize-unknown'])('នាឡិកា outbox៖ %s', async mode => {
     await queuedWithPolicy(false);

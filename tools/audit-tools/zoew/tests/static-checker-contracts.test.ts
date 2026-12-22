@@ -186,7 +186,7 @@ it('daily checker រត់សេណារីយ៉ូ operation ទាំងអ
         expect(result.status, outcome + '\n' + result.stdout + result.stderr).toBe(0);
         expect(result.signal).toBeNull();
         const summary = /✅ ចំណូលប្រចាំថ្ងៃ — ok (\d+)/.exec(result.stdout);
-        expect(Number(summary?.[1])).toBe(112);
+        expect(Number(summary?.[1])).toBe(113);
     } finally { fs.rmSync(file, { force: true }); }
 }, 50000);
 

@@ -139,6 +139,39 @@ describe('pricePending ៖ ទ្វារកែតម្លៃពិត និ�
         expect(row().pricePending).toBeUndefined();
     });
 
+    it.each([
+        ['កញ្ចប់ត្រូវឧបករណ៍ផ្សេងដក', () => null, 'លែងមានក្នុងប្រព័ន្ធ'],
+        ['ឧបករណ៍ផ្សេងបិទ barcode', (value: any) => { value.barcodes[0].isClosed = true; return value; }, 'មិនបានកែតម្លៃទេ'],
+        ['ឧបករណ៍ផ្សេងកែតម្លៃមុន', (value: any) => { value.barcodes[0].cod = value.cod = value.price = 12; return value; }, 'មិនបានកែតម្លៃទេ'],
+        ['ប្រតិបត្តិការផ្សេងកាន់សោ', (value: any) => ({ ...value, clearClaim: 'owned_elsewhere' }), 'មិនបានកែតម្លៃទេ']
+    ])('server បដិសេធ admission ដាច់ខាត (%s) ➜ ប្រាប់ថាមិនបានកែ មិនសន្យាថា App នឹងបញ្ចប់', async (_name, change: any, text) => {
+        setAt(H + '/itemI', change(row())); uiState.toasts = [];
+        const before = JSON.stringify(lab.store);
+        await saveEditedBarcodePrice(); await settle();
+        const said = uiState.toasts.map((toast) => toast.msg).join(' | ');
+        expect(said).toContain(text);
+        expect(said).not.toContain('App នឹងបញ្ចប់ដោយស្វ័យប្រវត្តិ');
+        expect(JSON.stringify(lab.store)).toBe(before);
+        expect(alarm()).toBe(false);
+        if (row()) expect(dataState.scanHistory[0].barcodes[0]).toEqual(row().barcodes[0]);
+    });
+
+    it.each(['អាន server មិនបាន', 'សោរបស់យើងនៅលើ server'])('admission មិនទាន់ដឹងលទ្ធផល (%s) ➜ រក្សាសារ «កំពុងរង់ចាំ Server»', async (kind) => {
+        uiState.toasts = [];
+        intercept(async (r, update, original) => {
+            const result = await original(r, update);
+            if (r.path !== H + '/itemI') return result;
+            if (kind === 'អាន server មិនបាន') { setAt(H + '/itemI', null); lab.readFails = true; }
+            return { committed: false, snapshot: snap(r, null) };
+        });
+        await saveEditedBarcodePrice(); await settle();
+        const said = uiState.toasts.map((toast) => toast.msg).join(' | ');
+        expect(said).toContain('App នឹងបញ្ចប់ដោយស្វ័យប្រវត្តិ');
+        expect(said).not.toContain('មិនបានកែតម្លៃទេ');
+        expect(money()).toEqual([[10, 1], [10, 1]]);
+        expect(alarm()).toBe(true);
+    });
+
     it.each([null, false, 'pending'])('mirror ACK %s មិនបញ្ចេញសោ', async (saved) => {
         vi.spyOn(collected, 'syncCollectedValueForBarcode').mockReturnValue(Promise.resolve(saved) as any);
         await saveEditedBarcodePrice(); await settle();

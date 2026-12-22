@@ -108,16 +108,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.294] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A771–A782)
+### ZoeW [2.50.294] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត (A771–A783)
 
 **ZoeW** (`zoew-v557` ➜ `zoew-v558`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules Firebase · គ្មាន Function · គ្មាន package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ · Supabase ៖ migration ថ្មី ៤។ សំណើម្ចាស់គម្រោង ៖ «deep audit … read/write/sync ល្បឿនលឿន រឹងមាំ និង ស្ថេរភាព»។
 - **Supabase** ៖ `20261222010000_zoe_rule_nodes.sql` · `20261222010001_zoe_rules.sql` ៖ ការសរសេរផ្ទុក rules តែ root ដែលប៉ះ · `20261222010002_zoe_audit_token_rows.sql` ៖ ជួរចំណូលដែលប្រែតែសញ្ញាប្រតិបត្តិការ មិនបង្កើតកំណត់ហេតុ · `20261222010003_zoe_drop_unused.sql` ៖ ដក RPC និង function ដែលគ្មានអ្នកហៅ។
 - **`src/services/supabase-transport.ts`** ៖ គ្មានវគ្គ ➜ មិនផ្ញើ RPC។ **`src/services/supabase-rtdb.ts`** · **`src/services/db-listeners.ts`** ៖ ហាងត្រូវបានបដិសេធ ➜ រាយការណ៍ម្តង។ `src/domain/pickup.ts` · `src/types/globals.d.ts` ៖ ដកកូដដែលគ្មានអ្នកប្រើ។
+- **`src/features/barcode-ops.ts`** `saveEditedBarcodePrice()` ៖ Server បដិសេធការកែតម្លៃមុនចាប់ផ្តើម ➜ អានជួរពី Server ហើយប្រាប់ថាមិនបានរក្សាទុក (A783)។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
-- ហាង Supabase ៖ ការស្កេន · បិទ · ដក · ស្តារ ឆ្លើយលឿនជាងមុន ជាពិសេសពេល Server បើកការភ្ជាប់ថ្មី។ ចាកចេញពីគណនី ➜ គ្មានសារ «គ្មានសិទ្ធិ» ក្លែងក្លាយ។ ហាង Firebase មិនប្រែ។
-- អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` · `supabase-business-audit.pg.test.ts` · `supabase-function-graph.pg.test.ts` · `supabase-auth-unavailable.test.ts` · `shop-refusal-report.test.ts` · `supabase-rpc-callers.test.ts` · `doc-scope-test` ផ្នែក ៩ (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
+- ហាង Supabase ៖ ការស្កេន · បិទ · ដក · ស្តារ ឆ្លើយលឿនជាងមុន ជាពិសេសពេល Server បើកការភ្ជាប់ថ្មី។ ចាកចេញពីគណនី ➜ គ្មានសារ «គ្មានសិទ្ធិ» ក្លែងក្លាយ។
+- ហាងទាំងពីរប្រភេទ ៖ កែតម្លៃលើកញ្ចប់ដែលឧបករណ៍ផ្សេងទើបដក ឬប្តូរ ➜ App ប្រាប់ថាមិនបានកែ ហើយបង្ហាញតម្លៃថ្មីពី Server។ ចំណុចផ្សេងនៃហាង Firebase មិនប្រែ។
+- អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` · `supabase-business-audit.pg.test.ts` · `supabase-function-graph.pg.test.ts` · `supabase-auth-unavailable.test.ts` · `shop-refusal-report.test.ts` · `supabase-rpc-callers.test.ts` · `price-operation-lock.test.ts` · `doc-scope-test` ផ្នែក ៩ (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
 - **សកម្មភាពដោយដៃ** ៖ update ZoeW គ្រប់ទូរស័ព្ទ ៖ App 2.50.280 ឬចាស់ជាង ដែលហៅតែ `zoe_scan_commit_v1` · `v2` ទទួល `PGRST202` ➜ រក្សាទុកស្កេនម្តងមួយតាមផ្លូវធម្មតា (យឺតជាង · លុយដដែល) · គ្មាន Publish rules Firebase · migration ចូល live តាម GitHub integration ពេល merge។
 
 ### ZoeW [2.50.293] — 2026-12-22 · ✏️ ដាក់ឈ្មោះទូរស័ព្ទក្នុង «💵 ចំណូលប្រចាំថ្ងៃ» (A770)
@@ -547,6 +549,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A779 · CI ក្រហមដោយពិដាន ៣០ វិនាទី (checker)**៖ `static-checker-contracts` រត់ `connection-recovery-test` ជា process កូន ដែលស៊ី CPU ១៩ វិនាទី (regex លើ `app.js` ដដែលរាប់រយដង) ➜ runner រវល់លើសពិដាន។ `react-view.js` ចងចាំ `sliceFunction` · `sliceConst` · `storeDefinitions` តាមអត្ថបទ ➜ ៦.៥ វិនាទី (២៦០/២៦០ ដដែល) ⛔ មិនបន្ធូរពិដាន។ `zto-source-lock` ចាក់សោ node តាម root (A771) ជំនួស hash ចាស់។
 - **A780 · ផ្លូវឯកសារចាស់ក្នុងឯកសារ និងកូដ (Low · ឯកសារ)**៖ A775 ផ្លាស់ `generated-state.json` តែតារាង «ប្រភពការពិត» ក្នុង `docs/zoew/ARCHITECTURE.md` នៅចង្អុលទីតាំងចាស់ ហើយកូដ ៥ កន្លែងបញ្ជូនអ្នកអានទៅ `docs/….md` ដែលរស់នៅ `docs/zoew/` ៖ អ្នកយាមតំណអានតែតំណ markdown។ `doc-scope-test` ពិនិត្យផ្លូវក្នុង inline code នៃឯកសាររស់ និង `docs/….md` ក្នុងកូដ (ក្រហមមុនកែ ៖ ១ និង ៥) · `version-bump-scope` ដកការលើកលែងសម្រាប់ឯកសារ ៤ ដែលលែងនៅក្នុង `src/`។
 - **A781 · Migration ចូលខណៈហាងកំពុងសរសេរ (Low · Supabase)**៖ `20261222010000` ប្តូរ engine ហើយលុប function ចាស់ក្នុងឯកសារតែមួយ ➜ ការសរសេរដែលកំពុងរត់លើ engine ចាស់ធ្លាក់ `42883 function … does not exist` (Postgres rollback ➜ លុយមិនប្រែ តែបុគ្គលិកឃើញសារកំហុស)។ **ការកែ** ៖ ការលុបទាំងអស់នៅ `20261222010003` ក្រោយ `lock table public.zoe_tenant_state` ដែលរង់ចាំការសរសេរចាស់ចប់។ វាស់ ៖ ៦ ហាង × ៣ ឧបករណ៍ សរសេរមិនឈប់ខណៈ migration ៤ ចូល ➜ ១១ ០៧៧ ការសរសេរ · កំហុស ០ · deadlock ០ · លុយថ្ងៃ និងខែត្រូវគ្រប់ហាង។ អ្នកយាម ៖ `supabase-rule-nodes.pg.test.ts` (ក្រហមមុនកែ) · `supabase-function-graph.pg.test.ts` (ឯកសារលុបត្រូវដាច់ និងចាក់សោ)។
+- **A783 · កែតម្លៃត្រូវបដិសេធ តែ App សន្យាថានឹងបញ្ចប់ (Low · សារ)**៖ ឧបករណ៍ B ដក · បិទ ឬកែ barcode មុន ➜ ឧបករណ៍ A រក្សាទុកតម្លៃ ➜ `admitPriceOperation()` មិនសរសេរអ្វី តែសារប្រាប់ «App នឹងបញ្ចប់ដោយស្វ័យប្រវត្តិ · សូមកុំកែម្ដងទៀត» ហើយ Sentry ទទួលព្រឹត្តិការណ៍លុយក្លែងក្លាយ។ លុយក្នុង DB ត្រឹមត្រូវ តែបុគ្គលិកជឿថាតម្លៃថ្មីនឹងចូល។ **ការកែ** ៖ អានជួរពី Server ៖ token របស់យើងនៅ ឬអានមិនបាន ➜ រក្សា «កំពុងរង់ចាំ» · ក្រៅពីនោះ ➜ ប្រាប់ថាមិនបានកែ ហើយបង្ហាញជួរថ្មី។ អ្នកយាម ៖ `price-operation-lock.test.ts` (៤ ករណីក្រហមលើកូដមុនកែ) · `daily-collected-test` (ពីមុនទាមទារសារ «⏳» ខុស ➜ ឥឡូវទាមទារ «មិនបានកែតម្លៃទេ»)។
 - **A782 · Fuzz លុយមិនដែលស្កេនក្រោយ ដក · លុប · ស្តារ (checker)**៖ op «ស្តារ» និង «លុប» ទុកផ្ទាំងបញ្ជីបើក ➜ App មិនទទួលការស្កេនពេលផ្ទាំងបើក (ត្រឹមត្រូវ) ➜ op `scan` ទទេស្ងាត់ ៖ `revenue-fuzz-test` seed 5000 បើកបាន ០/១០ ហើយតេស្តច្រើនឧបករណ៍ (`money-multidevice-core.js`) រំលងដោយគ្មានអ្នករាប់។ **ការកែ** ៖ បិទផ្ទាំងដូចបុគ្គលិកចុច ✕ មុនស្កេន · ទាមទារ «បើក = សុំ» · ជុំថ្មី «ឧបករណ៍ទាំងអស់ស្កេន barcode ដដែលព្រមគ្នា» (online · offline · reload) លើ Firebase និង Supabase។ កូដ App មិនប្រែ។
 - **A776 · ឯកសារច្បាប់**៖ `CLAUDE.md` ធំ ~៤៥០ ០០០ តួអក្សរ ផ្ទុកពេញក្នុងគ្រប់ session ➜ ឥឡូវស្នូល ~៣៨ ០០០ តួអក្សរ + ១៤ ឯកសារតាមផ្នែកក្នុង `.claude/rules/` ដែលផ្ទុកពេលបើកឯកសារពាក់ព័ន្ធ (`paths`)។ គ្មានបន្ទាត់ច្បាប់បាត់។ អ្នកយាម ៖ `doc-scope-test` ផ្នែក ៩ (ទំហំស្នូល · ផែនទីគ្រប់ឯកសារ · glob ស្លាប់ · ឯកសារប្រភពគ្មានច្បាប់គ្រប) · `runall-runner-test` អានបញ្ជា STRICT ពី `checkers.md`។
 
@@ -1314,7 +1317,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pin-setup-confirm.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/price-edit-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/price-operation-lock.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/price-operation-lock.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/print-relayout.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-deduction-pending.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

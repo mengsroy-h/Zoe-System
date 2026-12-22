@@ -929,7 +929,9 @@ async function testCollectedClockFixture() {
         s.box.dailyCollectedData = {};
         const before = JSON.stringify(s.server);
         editOperation(s, 24.5, 1.75); await operationTicks();
-        ok('stale row basis holds price admission without changing server or money', JSON.stringify(s.server) === before && s.messages.some(message => message.includes('⏳')));
+        ok('stale row basis refuses price admission without changing server or money', JSON.stringify(s.server) === before);
+        ok('stale row basis tells staff the price was not saved and never promises completion (A783)',
+            s.messages.some(message => message.includes('មិនបានកែតម្លៃទេ')) && !s.messages.some(message => message.includes('App នឹងបញ្ចប់')), s.messages);
         s.sync(); editOperation(s, 24.5, 1.75); await operationTicks();
         ok('fresh public retry uses the authoritative closed row and collected day', collectedTotal(s.server) === 26.25, s.read(COLLECTED));
     });

@@ -628,7 +628,7 @@ function printable(args) {
     return typeof out[0] === 'string' && typeof args[0] !== 'string' && out.length > 1 ? ['%s', ...out] : out;
 }
 
-// ── error ក្នុង browser ៖ checker ទទួលតែ `e.message` ពី `page.on('pageerror')` ➜ stack របស់ Playwright ត្រូវចងចាំដើម្បីប្រាប់បន្ទាត់ ─────
+// ── error ក្នុង browser ៖ checker ទទួលតែ `e.message` ពីព្រឹត្តិការណ៍ `pageerror` ➜ stack របស់ Playwright ត្រូវចងចាំដើម្បីប្រាប់បន្ទាត់ ─────
 const pageErrors = new Map();
 function rememberPageError(error) {
     const message = String((error && error.message) || '').split('\n')[0].slice(0, 100);

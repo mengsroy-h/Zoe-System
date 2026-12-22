@@ -1346,6 +1346,8 @@ function emuRunnerTargets(runAll) {
     // ⛔ កំណត់ចំណាំកំណែ (🔔) ពិពណ៌នាឥរិយាបថ មិនមែនរបាយការណ៍ការកែ ៖ «កែការស៊ីង… និងពង្រឹង…» (A263 DOC-4) ជាការប្រៀបធៀបនឹងកំណែមុន
     //    ➜ ហាមតែពាក្យ «កែការ/កែបញ្ហា/កែកំហុស/កែលម្អ/ពង្រឹង/ជួសជុល» ក្នុង announcements · «កែតម្លៃ» · «កែលេខ» (សកម្មភាពអ្នកប្រើ) នៅបាន
     const NOTE_CHANGE_RE = /ពង្រឹង|កែលម្អ|កែ(?:ការ|បញ្ហា|កំហុស)|ជួសជុល/;
+    // ⛔ «លឿនជាង» ដោយមិនប្រាប់ថាជាងអ្វី = ជាងកំណែមុន (A786) · «លឿនជាង Cookie» ប្រៀបជម្រើស ២ ដែលមានស្រាប់ ➜ នៅបាន
+    const NOTE_COMPARE_RE = /(?:លឿន|រហ័ស|យឺត|រលូន|ស្រាល|ងាយ|ច្បាស់|ល្អ|ស្អាត|រឹងមាំ|ឆ្លាត|ត្រឹមត្រូវ)ជាង(?=\s*(?:$|[។,·;)»]|ហើយ|និង|ទោះ|ពេល))/;
     const first = (cands) => cands.map((c) => path.join(ROOT, c)).find((f) => fs.existsSync(f)) || '';
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return ''; } };
     const htmlText = (src) => src.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n');
@@ -1382,6 +1384,7 @@ function emuRunnerTargets(runAll) {
         noteItems = items.length;
         items.forEach((it) => [it.title, it.body].concat(it.points || []).forEach((t) => {
             if (typeof t === 'string' && STATIC_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + STATIC_RE.exec(t)[0] + '» ' + t.slice(0, 70));
+            if (typeof t === 'string' && NOTE_COMPARE_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + NOTE_COMPARE_RE.exec(t)[0] + '» ' + t.slice(0, 70));
             if (typeof t === 'string' && NOTE_CHANGE_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + NOTE_CHANGE_RE.exec(t)[0] + '» ' + t.slice(0, 70));
         }));
     }
@@ -1402,6 +1405,10 @@ function emuRunnerTargets(runAll) {
     const noteGood = ['កែតម្លៃកញ្ចប់បានពីម៉ឺនុយជួរ', 'ចុច ✏️ កែលេខ ដើម្បីប្តូរលេខទូរស័ព្ទ', 'ឧបករណ៍ទាំងអស់ក្នុងហាងអនុវត្តច្បាប់ធុងសំរាមដូចគ្នា'];
     check(noteBad.every((t) => NOTE_CHANGE_RE.test(t)) && noteGood.every((t) => !NOTE_CHANGE_RE.test(t)),
         'កំណត់ចំណាំកំណែ ៖ probe ទិសទាំង ២ (ពាក្យរាយការណ៍ការកែត្រូវចាប់ · «កែតម្លៃ» · «កែលេខ» · ឥរិយាបថបច្ចុប្បន្ន មិនចាប់)');
+    const compareBad = ['ហាង Supabase រក្សាទុកលឿនជាង', 'ការដក បានលឿនជាង ហើយការចាកចេញស្អាត', 'បញ្ជីរលូនជាង។'];
+    const compareGood = ['ការបញ្ជូនតាម Palm លឿនជាង Cookie', 'ថ្ងៃចាស់ជាងនោះ App ទាញពេលបើក', 'រក្សាទុកបានរហ័ស ទោះ App ទើបភ្ជាប់'];
+    check(compareBad.every((t) => NOTE_COMPARE_RE.test(t)) && compareGood.every((t) => !NOTE_COMPARE_RE.test(t)),
+        'កំណត់ចំណាំកំណែ ៖ probe ទិសទាំង ២ (ការប្រៀបដែលមិនប្រាប់ថាជាងអ្វីត្រូវចាប់ · ប្រៀបជម្រើសពីរ · ល្បឿនបច្ចុប្បន្ន មិនចាប់)');
     check(!!guide && !!kgHtml && !!notes && noteItems >= 1 && codeFiles.length >= 2,
         'អត្ថបទក្នុង App ៖ ជាន់អប្បបរមា — សៀវភៅ · ZoeKeyGen · កំណត់ចំណាំកំណែ (≥ ១ ៖ ម្ចាស់គម្រោងទុកតែធាតុ update ចុងក្រោយ) · កូដ App ទាំង ២',
         JSON.stringify({ guide: !!guide, kgHtml: !!kgHtml, notes: noteItems, code: codeFiles.length }));

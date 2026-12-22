@@ -106,11 +106,28 @@ describe('Supabase ៖ migration ចាក់សោ', () => {
         expect(sql).toMatch(/revoke all on function [^;]*private\.zoe_barcode_source_guard_v1\(\)[^;]*from public, anon, authenticated, service_role;/i);
         expect(sql).toContain("p_item ->> 'src'");
     });
-    it('migration ក្រោយ rules ថ្មី បង្កើត flat map និង hash ឡើងវិញ ដើម្បីរក្សាផ្លូវលឿន', () => {
+    it('rules ថ្មីមិនធ្វើឱ្យបាត់ផ្លូវលឿន ៖ engine ចុងក្រោយអាន node តាម root ដែលផ្ទៀងសញ្ញារបស់ zoe_rules() ដោយខ្លួនឯង', () => {
+        // A771 ៖ គ្មាន hash ដែលត្រូវបង្កើតឡើងវិញក្រោយ rules ថ្មីទៀត (ឥរិយាបថពិតលើ Postgres ៖ supabase-rule-nodes.pg.test.ts)
+        const read = (f: string) => readFileSync(path.join(migrations, f), 'utf8');
         const rulesFileName = files.filter((f) => f.endsWith('_zoe_rules.sql')).at(-1)!;
         expect(rulesFileName > lockFile).toBe(true);
-        const hashFile = files.filter((f) => readFileSync(path.join(migrations, f), 'utf8').includes('do $build_flat_hash$')).at(-1)!;
-        expect(hashFile > rulesFileName).toBe(true);
+        const latest = (name: string) => {
+            const head = 'create or replace function private.' + name + '(';
+            const from = read(files.filter((f) => read(f).includes(head)).at(-1)!).split(head).at(-1)!;
+            return from.slice(0, from.indexOf('\n$$;'));
+        };
+        const engine = latest('zoe_apply_engine_v1');
+        expect(engine).toContain("private.zoe_rule_node_v1('')");
+        expect(engine).toContain('private.zoe_rule_node_v1(rules_root)');
+        expect(engine).not.toMatch(/private\.zoe_rules(?:_flat\w*|_orig\w*)?\(/);
+        const node = latest('zoe_rule_node_v1');
+        expect(node).toContain("p.oid::text || '@' || p.ctid::text || '@' || p.xmin::text");
+        expect(node).toContain('n.root = p_root and n.stamp = live');
+        const nodesFile = files.find((f) => read(f).includes('create table private.zoe_rule_nodes'))!;
+        for (const gone of ['zoe_rules_flat_ok_v1', 'zoe_rules_flat_v1', 'zoe_rules_orig_hash_v1']) {
+            expect(read(nodesFile)).toContain('drop function private.' + gone + '();');
+            expect(files.filter((f) => f > nodesFile && read(f).includes(gone))).toEqual([]);
+        }
     });
     it('rules ដែលបាន compile មានសោ sheet ក្នុង history', () => {
         const compiled = JSON.stringify(compileRules(rulesFile).c[H]);

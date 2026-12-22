@@ -3,6 +3,8 @@
  *    «បិទបញ្ជី គឺចុច យក ឬ Sign»)។ ច្បាប់ ៖ ការចុច «យក» (មួយ Barcode ឬទាំងជួរ) និង Sign តាម ZTO Palm កត់ `closedBy` = លេខកូដ ៨ hex
  *    របស់ទូរស័ព្ទ (`deviceCloserKey()` = SHA-256('zoew-closer:' + serial) ៤ byte ដូច RPC `list_my_shop_devices`) លើ Barcode ដែលប្តូរពីបើកទៅបិទ
  *    តែប៉ុណ្ណោះ · Barcode ដែល server បិទរួច ➜ មិនប្តូរអ្នកបិទ · បើកវិញ ➜ លុប `closedBy` · ZTO បិទស្វ័យប្រវត្តិ ➜ គ្មាន `closedBy`។
+ *    Sign ពីទូរស័ព្ទពីរ (A771) ៖ ទូរស័ព្ទដែលគ្រាន់តែអានស្ថានភាពឃើញ ZTO Sign រួច ➜ បិទគ្មាន `closedBy` · ទូរស័ព្ទដែល Sign ពិត (`ownSign`) ➜
+ *    `claimCloser` បំពេញអ្នកបិទដែលខ្វះលើ Barcode បិទរួច · ⛔ មិនសរសេរជាន់អ្នកបិទដែលមាន។
  *    ⛔ ថត `zoew_daily_collected_cod_dod` មិនប្តូររាង (`{ c, d }` ២ key ដដែល ➜ Palm cleanup នៅ ripe) · ផលបូកតាមទូរស័ព្ទ = សរុបថ្ងៃនោះជានិច្ច។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -343,6 +345,22 @@ describe('Sign ពីទូរស័ព្ទពីរ ៖ ទូរស័ព្
         await recordSigned('it1', code, () => true, identityOf(code), undefined, true);
         await sleep(100);
         expect(barcodeOf(code).closedBy).toBeUndefined();
+    });
+
+    it('16. ទិដ្ឋភាពគ្មានអ្នកបិទ តែ server មានអ្នកបិទផ្សេងរួច ➜ server និងទិដ្ឋភាពនៅអ្នកបិទដើម', async () => {
+        const code = 'ZCL0000016';
+        seed([code], [code]);
+        const item = server();
+        item.barcodes[0].closedBy = OTHER;
+        setPath(HISTORY + '/it1', item);
+        const view = JSON.parse(JSON.stringify(item));
+        delete view.barcodes[0].closedBy;
+        dataState.scanHistory = [view];
+        device.key = 'a1b2c3d4';
+        expect(await recordSigned('it1', code, () => true, identityOf(code), undefined, true)).toBe(true);
+        await sleep(100);
+        expect(barcodeOf(code).closedBy).toBe(OTHER);
+        expect(dataState.scanHistory[0].barcodes[0].closedBy).toBe(OTHER);
     });
 
     it('15. claimBarcodeCloser ៖ តែ Barcode បិទ និងគ្មានអ្នកបិទត្រឹមត្រូវ', () => {

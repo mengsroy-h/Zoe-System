@@ -419,6 +419,16 @@ export async function toggleIndividualBarcodeClose(itemId?, barcodeCode?) {
     return applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed, closedBy ? { closedBy } : {});
 }
 
+function settleClaimedCloser(itemId, barcodeCode, committedItem, expectedSignIdentity) {
+    const committed = barcodeEntriesOf(committedItem?.barcodes).find((entry) => entry.barcode?.code === barcodeCode)?.barcode;
+    const localItem = dataState.scanHistory.find((row) => row.id === itemId);
+    const local = localItem && Array.isArray(localItem.barcodes) ? localItem.barcodes.find((b) => b && b.code === barcodeCode) : null;
+    if (!committed || !local || committed.isClosed !== true || local.isClosed !== true) return;
+    if (expectedSignIdentity !== undefined && barcodeSignIdentity(localItem, local) !== expectedSignIdentity) return;
+    if (typeof committed.closedBy === 'string') local.closedBy = committed.closedBy;
+    else delete local.closedBy;
+}
+
 export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed, options) {
     const closeAuthGeneration = firebaseState.authGeneration;
     const closeDatabase = firebaseState.db;
@@ -533,6 +543,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
             return false;
         }
         if (acknowledged !== undefined) serverPickupMarks = acknowledged;
+        if (opts.claimCloser === true) settleClaimedCloser(itemId, barcodeCode, barcodeCloseResult.snapshot?.val(), opts.expectedSignIdentity);
         reconcilePickupDeltaWithServer();
         const collectedSync = reconcileCollectedHistory(itemId, serverCollectedKeys || []);
         const pickupSettled = pickupJournal.finish(collectedSync);

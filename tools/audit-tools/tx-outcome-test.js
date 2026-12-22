@@ -292,7 +292,7 @@ function runTx(run, p, updaterSrc) {
     console.log('=== tx-outcome — `disconnect` ≠ «មិនបានអនុវត្ត» ===');
 
     console.log('\n── ០. ជាន់អប្បបរមា ──');
-    ok('ZoeW/app.js មិនទទេ (>= 4000 បន្ទាត់)', SRC.split('\n').length >= 4000, SRC.split('\n').length);
+    ok('ZoeW/src/** មិនទទេ (>= 4000 បន្ទាត់)', SRC.split('\n').length >= 4000, SRC.split('\n').length);
     {
         makeRun({});
         const required = missing.filter((n) => !OPTIONAL.has(n));

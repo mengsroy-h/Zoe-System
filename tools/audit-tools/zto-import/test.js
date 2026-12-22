@@ -423,7 +423,7 @@ function zoewSheetImportConst(name) {
     const timeout = zoewSheetImportConst('SHEET_IMPORT_TIMEOUT_MS');
     check('LOCK_WAIT_MS ខ្លីជាងពេលរង់ចាំ ZoeW ➜ ការនាំចូលដែលចាប់ផ្ដើមសរសេរ មិនត្រូវ ZoeW រាយការណ៍ថាបរាជ័យ',
         !!declared && timeout !== null && Number(declared[1]) + 5000 <= timeout,
-        timeout === null ? 'វាស់មិនបាន ៖ រកមិនឃើញ SHEET_IMPORT_TIMEOUT_MS ក្នុង ZoeW/src ឬ ZoeW/app.js' : (declared && declared[1]) + ' vs ' + timeout);
+        timeout === null ? 'វាស់មិនបាន ៖ រកមិនឃើញ SHEET_IMPORT_TIMEOUT_MS ក្នុង ZoeW/src/**' : (declared && declared[1]) + ' vs ' + timeout);
     const version = /var\s+SCRIPT_VERSION\s*=\s*(\d+)\s*;/.exec(codeGs);
     const keepVersion = zoewSheetImportConst('SHEET_IMPORT_KEEP_UNMAPPED_VERSION');
     check('កំណែអ្នកសរសេរដែលរក្សា Column «មិនប្រើ» (keptFields_) ≥ កំណែដែល ZoeW ទុកចិត្តឲ្យ upsert ដោយ Column «មិនប្រើ»',

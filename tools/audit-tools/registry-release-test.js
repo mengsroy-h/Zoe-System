@@ -62,7 +62,7 @@ function sliceFn(name) {
 }
 
 console.log('\n=== ០. ជាន់អប្បបរមា ===');
-ok('ZoeW/app.js មិនទទេ (>= 4000 បន្ទាត់)', SRC.split('\n').length >= 4000, SRC.split('\n').length);
+ok('ZoeW/src/** មិនទទេ (>= 4000 បន្ទាត់)', SRC.split('\n').length >= 4000, SRC.split('\n').length);
 const releaseCallSites = (SRC.match(/releaseBarcodesInRegistry\(/g) || []).length;
 ok('ឃើញកន្លែងហៅ releaseBarcodesInRegistry >= 4', releaseCallSites >= 4, releaseCallSites);
 
@@ -290,7 +290,7 @@ const tick = (n) => new Promise((resolve) => setTimeout(resolve, n || 0));
     // ➜ កូនសោកំព្រាជាប់ **ពេញវគ្គ** ➜ barcode នោះស្កេនចូលមិនបានទៀត។
     {
         const connectedHandlerAt = SRC.indexOf('flushPendingRegistryReleases();');
-        ok('ជាន់អប្បបរមា៖ រកការហៅ flushPendingRegistryReleases ក្នុង app.js',
+        ok('ជាន់អប្បបរមា៖ រកការហៅ flushPendingRegistryReleases ក្នុង ZoeW/src/**',
             connectedHandlerAt !== -1);
         const callSites = (SRC.match(/(?<!function )flushPendingRegistryReleases\(\)/g) || []).length;
         // ⛔ ការហៅតែ **១** មានន័យថាជួរមានច្រកចេញតែមួយ ➜ ការពន្យារណាមួយ
@@ -307,10 +307,10 @@ const tick = (n) => new Promise((resolve) => setTimeout(resolve, n || 0));
         const ctx = makeCtx(() => Promise.resolve());
         let aliveSrc = '';
         try { aliveSrc = sliceFn('noteDbListenerAlive'); } catch (_) { aliveSrc = ''; }
-        ok('ជាន់អប្បបរមា៖ ស្រង់ noteDbListenerAlive ចេញពី app.js បាន', !!aliveSrc);
+        ok('ជាន់អប្បបរមា៖ ស្រង់ noteDbListenerAlive ចេញពី ZoeW/src/** បាន', !!aliveSrc);
         let staleSrc = '';
         try { staleSrc = sliceFn('dbListenerViewIsStale'); } catch (_) { staleSrc = ''; }
-        ok('ជាន់អប្បបរមា៖ ស្រង់ dbListenerViewIsStale ចេញពី app.js បាន', !!staleSrc);
+        ok('ជាន់អប្បបរមា៖ ស្រង់ dbListenerViewIsStale ចេញពី ZoeW/src/** បាន', !!staleSrc);
         if (aliveSrc && staleSrc) {
             // ⛔ ត្រង់នេះ **មិនប្រើ stub `staleKeys` ទេ** — យើងចាក់
             // `dbListenerViewIsStale` **ពិត** ដែលអានពី `dbListenerPendingPaths`

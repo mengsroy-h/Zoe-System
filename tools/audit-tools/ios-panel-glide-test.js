@@ -313,7 +313,7 @@ const MEASURE_OWNERSHIP = async () => {
     const results = [];
     const ok = (n, c, d) => results.push([n, !!c, d]);
 
-    ok('style.css មានប្លុក @supports (-webkit-touch-callout: none)', iosBlock !== null);
+    ok('ZoeW/src/styles/*.css មានប្លុក @supports (-webkit-touch-callout: none)', iosBlock !== null);
 
     const runs = {};
     const openApp = async (mode) => {

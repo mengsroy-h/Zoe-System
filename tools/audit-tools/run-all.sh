@@ -949,7 +949,28 @@ runall_drain() {  # រត់បញ្ជីទាំងមូល ➜ 0 · ប�
     done
     trap - INT TERM HUP
     RUNALL_WALL=$(( $(runall_now_ms) - RUNALL_T0 ))
+    runall_places
     rm -rf "$RUNALL_DIR"
+    return 0
+}
+# ⛔ រាយកន្លែងកំហុស (ឯកសារ:បន្ទាត់ពិត) មុន output ត្រូវលុប ➜ `runall_summary` បោះពុម្ពវា។ `RUNALL_REPORT` កំណត់ក្រៅប្លុកនេះ ➜
+#    meta-checker ដែលរត់ម៉ាស៊ីននេះលើ fixture មិនសរសេរ annotation ឬ job summary ក្លែងទេ។
+RUNALL_PLACES=''
+runall_places() {
+    [ -n "${RUNALL_REPORT:-}" ] || return 0
+    local i listed=0
+    for ((i = 0; i < ${#J_KIND[@]}; i++)); do
+        [ "${J_ST[$i]}" = done ] || continue
+        case "${J_V[$i]}" in
+            PASS) continue ;;
+            PARTIAL|SKIPPED) [ "${RUNALL_STRICT:-0}" = 1 ] || continue ;;
+        esac
+        printf '%s\t%s\t%s\t%s\n' "$i" "${J_ID[$i]}" "${J_LABEL[$i]//$'\t'/ }" "${J_TEXT[$i]//[$'\t\n']/ }" >> "$RUNALL_DIR/places.tsv"
+        listed=1
+    done
+    [ "$listed" = 1 ] || return 0
+    RUNALL_PLACES="$(RUNALL_SHARD="${RUNALL_SHARD:-}" node "$RUNALL_REPORT" "$RUNALL_DIR" "${ZOE_REPO_ROOT:-$PWD}" 2>&1)" \
+        || RUNALL_PLACES="   📍 រាយកន្លែងកំហុសមិនបាន ៖ ${RUNALL_PLACES##*$'\n'}"
     return 0
 }
 runall_exit_status() {
@@ -980,6 +1001,7 @@ runall_summary() {  # សេចក្តីសង្ខេប ៖ ពេល · F
     [ -n "$RUNALL_STATE" ] && echo "   state ៖ $RUNALL_STATE (tree $RUNALL_TREE_HASH)"
     [ "${RUNALL_CARRIED:-0}" -gt 0 ] && echo "   ↺ យកពី state មុន ${RUNALL_CARRIED} · រត់ក្នុងជុំនេះ ${RUNALL_RAN}"
     runall_names "❌ ធ្លាក់" "${RUNALL_FAIL_NAMES[@]}"
+    [ -z "${RUNALL_PLACES:-}" ] || printf '%s\n' "$RUNALL_PLACES"
     runall_names "◐ មួយផ្នែក" "${RUNALL_PARTIAL_NAMES[@]}"
     runall_names "⊘ រំលង" "${RUNALL_SKIP_NAMES[@]}"
     echo "   🐢 យឺតជាងគេ ១០ ៖"
@@ -1012,6 +1034,7 @@ runall_summary() {  # សេចក្តីសង្ខេប ៖ ពេល · F
     fi
 }
 #@runner-end
+RUNALL_REPORT="$PWD/tools/audit-tools/runall-report.cjs"
 
 section "== តេស្តឥរិយាបថ (រត់កូដពិត ៖ ZoeW/src តាម audit build · ZoeKeyGen/app.js) =="
 for t in policy-test auth-recovery-test keylist-consistency-test \
@@ -1064,6 +1087,7 @@ run "exit-code-integrity 3/5 (meta)" node tools/audit-tools/exit-code-integrity.
 run "exit-code-integrity 4/5 (meta)" node tools/audit-tools/exit-code-integrity.js --part=4/5
 run "exit-code-integrity 5/5 (meta)" node tools/audit-tools/exit-code-integrity.js --part=5/5
 run "test-placement" node tools/audit-tools/test-placement-test.js
+run "checker-location" node tools/audit-tools/checker-location-test.js
 run "version-bump-scope" node tools/audit-tools/version-bump-scope.js
 run "semantic-ui-color" node tools/audit-tools/semantic-ui-color-test.js
 run "user-guide" node tools/audit-tools/user-guide-test.js
@@ -1383,6 +1407,7 @@ if [ -n "$BASE" ] && [ -d "$BASE" ]; then
     RUNALLRUNNER_APP_DIR="$BASE" node tools/audit-tools/runall-runner-test.js 2>&1 | tail -1 | sed 's/^/   runall-runner:   /'
     EXITCODE_APP_DIR="$BASE" runall_owned node tools/audit-tools/exit-code-integrity.js 2>&1 | tail -1 | sed 's/^/   exit-code:       /'
     TESTPLACEMENT_APP_DIR="$BASE" node tools/audit-tools/test-placement-test.js
+    CHECKERLOC_APP_DIR="$BASE" node tools/audit-tools/checker-location-test.js 2>&1 | tail -1 | sed 's/^/   checker-location: /'
     VERSIONSCOPE_APP_DIR="$BASE" node tools/audit-tools/version-bump-scope.js 2>&1 | tail -1 | sed 's/^/   version-scope:   /'
     BOOTANIM_APP_DIR="$BASE" node tools/audit-tools/boot-animation-test.js 2>&1 | tail -1 | sed 's/^/   boot-animation:  /'
     INLINEXSS_APP_DIR="$BASE" node tools/audit-tools/inline-handler-xss-test.js 2>&1 | tail -1 | sed 's/^/   inline-xss:      /'

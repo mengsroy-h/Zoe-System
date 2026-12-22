@@ -385,17 +385,17 @@ try {
             plain.status === 0 && after.status === 0 && measured(plain.body) === measured(after.body), after.body);
     });
 
-    // ⛔ ZoeW React ៖ repo ដែលអ្នកប្រើទាញ (Download ZIP) គ្មាន `ZoeW/app.js` ទេ ➜ CLI អានកូដលុយពី `tools/audit-tools/money-core.js`
+    // ⛔ ZoeW React ៖ repo ដែលអ្នកប្រើទាញ (Download ZIP) គ្មាន `ZoeW/dist-audit/ZoeW/app.js` ទេ ➜ CLI អានកូដលុយពី `tools/audit-tools/money-core.js`
     //    ដែលផលិតពី src ពិត។ វាស់ ២ ទិស ៖ (១) repo React (src/main.tsx + money-core) ➜ ការវាស់ **ដូច** ការអានពី app.js បេះបិទ;
     //    (២) money-core ចាស់ជាងកូដ ➜ ធ្លាក់ (បើអត់ អ្នកប្រើវាស់លុយដោយរូបមន្តចាស់ ខណៈ App ship រូបមន្តថ្មី)។
-    scenario('ZoeW React ៖ money-core.js ស្រស់ និងផ្តល់ការវាស់ដូច app.js', () => {
+    scenario('ZoeW React ៖ money-core.js ស្រស់ និងផ្តល់ការវាស់ដូច ZoeW/src/**', () => {
         const coreFile = path.join(ROOT, 'tools/audit-tools', 'money-core.js');
         const reactMeasure = fs.existsSync(path.join(ROOT, 'ZoeW', 'react-render.cjs'))
             || fs.existsSync(coreFile) && fs.existsSync(path.join(ROOT, 'ZoeW', 'app.js'));
         if (reactMeasure) {
             const { moneyCoreText } = require(path.join(ROOT, 'tools/audit-tools', 'money-reality-check.js'));
             const fresh = moneyCoreText(fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8'));
-            ok('កូដលុយក្នុង app.js (build វាស់) ស្រង់បានគ្រប់', fresh.missing.length === 0, fresh.missing);
+            ok('កូដលុយក្នុង ZoeW/src/** (build វាស់) ស្រង់បានគ្រប់', fresh.missing.length === 0, fresh.missing);
             ok('⛔ tools/audit-tools/money-core.js ស្រស់ (ស្មើកូដលុយពិតរបស់ src) — ចាស់ ➜ រត់ `npm --prefix ZoeW run money:core`',
                 fs.existsSync(coreFile) && fs.readFileSync(coreFile, 'utf8') === fresh.text);
         }
@@ -407,9 +407,9 @@ try {
         fs.copyFileSync(coreFile, path.join(reactTree, 'tools/audit-tools', 'money-core.js'));
         const viaCore = run('money-reality-check.js', [dump], { MONEYREAL_APP_DIR: reactTree });
         const viaApp = run('money-reality-check.js', [dump]);
-        ok('repo React (គ្មាន app.js) ➜ CLI អាន money-core.js ហើយ exit ដូច app.js',
+        ok('repo React (គ្មាន build វាស់) ➜ CLI អាន money-core.js ហើយ exit ដូចអានពី build វាស់',
             viaCore.status === viaApp.status && /money-core\.js/.test(viaCore.text), [viaCore.status, viaApp.status]);
-        ok('repo React ➜ ការវាស់ដូចការអានពី app.js បេះបិទ', measured(viaCore.text) === measured(viaApp.text));
+        ok('repo React ➜ ការវាស់ដូចការអានពី build វាស់បេះបិទ', measured(viaCore.text) === measured(viaApp.text));
         const staleTree = path.join(tempRoot, 'no-core-tree');
         fs.mkdirSync(path.join(staleTree, 'ZoeW', 'src'), { recursive: true });
         fs.writeFileSync(path.join(staleTree, 'ZoeW', 'src', 'main.tsx'), '');
@@ -428,7 +428,7 @@ try {
         ok('⛔ dump មាន record មិនមែន object ➜ CLI (money-core.js) វាស់ដូច dump ស្អាត (មិនគាំង)',
             junkCore.status === viaCore.status && measured(junkCore.text).replace(/fixture junk-records\.json/g, 'fixture dump.json') === measured(viaCore.text),
             [junkCore.status, viaCore.status, junkCore.text.split('\n').filter((l) => /Error|at /.test(l)).slice(0, 2)]);
-        ok('⛔ dump មាន record មិនមែន object ➜ CLI (app.js) វាស់ដូច dump ស្អាត (មិនគាំង)',
+        ok('⛔ dump មាន record មិនមែន object ➜ CLI (build វាស់) វាស់ដូច dump ស្អាត (មិនគាំង)',
             junkApp.status === viaApp.status && measured(junkApp.text).replace(/fixture junk-records\.json/g, 'fixture dump.json') === measured(viaApp.text),
             [junkApp.status, viaApp.status]);
     });

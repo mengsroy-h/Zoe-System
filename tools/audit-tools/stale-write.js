@@ -1,6 +1,7 @@
 const { modulePrograms } = require('./audit-module-ast');
 const fs = require('fs');
 const path = require('path');
+const { at } = require('./source-locator.js');
 let acorn;
 try { acorn = require('acorn'); } catch (e) {
     console.log('SKIP — ត្រូវការ acorn (npm i acorn)');
@@ -150,7 +151,7 @@ APPS.forEach((app) => {
                 if (ACCEPTED[key]) return;
                 if (serverReadStarts.some((st) => st < n.start)) { serverBacked.push(key); return; }
                 problems++;
-                console.log('  FAIL  ' + key + ' បន្ទាត់ ' + n.loc.start.line
+                console.log('  FAIL  ' + key + ' នៅ ' + at('app.js', n.loc.start.line, app)
                     + '\n        សរសេរ object ដែលអានពីសតិ (scanHistory/deletedItems) ទៅ Firebase ដោយផ្ទាល់៖'
                     + '\n        ' + bad.join('\n        '));
             });

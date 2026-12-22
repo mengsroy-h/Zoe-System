@@ -1,0 +1,537 @@
+// ⛔ ម៉ូឌុលរួម (មិនមែន checker) ៖ **ចង្អុលកន្លែងកំហុសពិត**។
+//
+// ZoeW ជា React (`ZoeW/src/**`) តែ checker វាស់ឯកសារដែល build បង្កើតក្នុង `ZoeW/dist-audit` (`app.js` · `sw.js` ·
+// `components.js` · `style.css` · `index.html` prerender · `assets/*.js`)។ លេខបន្ទាត់របស់ឯកសារទាំងនោះមិនមានក្នុង project ➜
+// ម៉ូឌុលនេះប្តូរវាទៅ `ZoeW/src/…:<បន្ទាត់>` តាម `audit-source-map.json` ហើយបន្ថែមក្រោមសារ FAIL នីមួយៗ ៖
+//
+//   📍 កូដ   ៖ ZoeW/src/features/barcode-ops.ts:84 removeSingleBarcode()
+//   📍 តេស្ត ៖ tools/audit-tools/money-guardian-test.js:120
+//
+//   - `at(view, line, app?)` ៖ បន្ទាត់ទិដ្ឋភាព ➜ អត្ថបទ `ZoeW/src/…:<បន្ទាត់>` (App vanilla ZoeKeyGen ➜ ឯកសារពិតរបស់វា)
+//   - `nameAt(name)` ៖ function · ថេរ · វាលឃ្លាំង · id ➜ កន្លែងប្រកាសពិត
+//   - `install()` ៖ ភ្ជាប់ទៅ `console` នៃ process របស់ checker (`run-all.sh` preload · `react-view.js` ហៅវា)
+//
+// ⛔ ម៉ូឌុលនេះ **មិនប្តូរសាលក្រម** ៖ វាបន្ថែមបន្ទាត់ពន្យល់ក្រោយសារ FAIL ប៉ុណ្ណោះ។ កំហុសខាងក្នុងត្រូវលេប (checker នៅតែធ្លាក់
+//    ដោយមូលហេតុដើម) ហើយបន្ទាត់ដែលវាបន្ថែមមិនចាប់ផ្តើមដោយ FAIL · ❌ · SKIP · ok ទេ (`runall_judge` អានសញ្ញាទាំងនោះ)។
+// ⛔ ផែនទីផ្ទុកតែពេលមានសារកំហុស ឬលេខបន្ទាត់ត្រូវប្តូរ ➜ ការរត់បៃតងមិនចំណាយអ្វី។
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const TOOLS = __dirname;
+const VIEW_FILES = ['app.js', 'sw.js', 'components.js', 'style.css', 'index.html'];
+const FAIL_LINE = /^\s*(?:FAIL\b|\[FAIL\]|\*\*\* FAIL|❌|✗)/;
+// សេចក្តីសង្ខេបចុងក្រោយ («❌ ធ្លាក់ 3/71» · «FAIL 2 / ok 40») មិនមានព័ត៌មានកន្លែង ➜ មិនពន្យល់ម្តងទៀត
+const SUMMARY_LINE = /^\s*(?:❌\s*(?:ធ្លាក់)?|FAIL)\s*\d|^\s*❌\s*ធ្លាក់\s*$/;
+const EXACT_PLACE = /(?:^|[^\w./-])(?:ZoeW|ZoeKeyGen|supabase|tools|docs)\/[\w./@-]+\.\w+:\d+/;
+const CONTINUES = /^\s+(?!(?:ok|FAIL|SKIP|PASS)\b|❌|✅|✗|\*\*\*|===|---)\S/;
+const VIEW_REF = /\bZoeW\/(app\.js|sw\.js|components\.js|style\.css|index\.html):(\d+)(?::\d+)?/g;
+const BUNDLE_REF = /(?:https?:\/\/[^\s/()]+\/)?(assets\/[\w.-]+\.js):(\d+):(\d+)/g;
+const REWRITE = /ZoeW\/[\w.-]+\.(?:js|css|html|json)\b|assets\/[\w.-]+\.js:\d|evalmachine\./;
+const MAX_NOTES = 25;
+
+const realOf = (file) => { try { return fs.realpathSync(file); } catch (e) { return path.resolve(file); } };
+const posix = (file) => file.split(path.sep).join('/');
+const toolsReal = realOf(TOOLS);
+
+// ── root ដែល checker កំពុងវាស់ ─────────────────────────────────────────────────────────
+let mainSource = null;
+function mainFile() { return process.argv[1] ? realOf(process.argv[1]) : ''; }
+function readMain() {
+    if (mainSource === null) { try { mainSource = fs.readFileSync(mainFile(), 'utf8'); } catch (e) { mainSource = ''; } }
+    return mainSource;
+}
+function measuredRoot() {
+    for (const m of readMain().matchAll(/process\.env\.([A-Z][A-Z0-9_]*_APP_DIR)\b/g)) {
+        if (process.env[m[1]]) return path.resolve(process.env[m[1]]);
+    }
+    return path.resolve(TOOLS, '../..');
+}
+/** ឈ្មោះប្រភពពិតសម្រាប់សារ checker ៖ ZoeW ជា React ➜ ថត/ឯកសារក្នុង `ZoeW/src` · ZoeKeyGen ជា vanilla ➜ ឯកសារផ្ទាល់ */
+const ZOEW_SOURCE = { 'app.js': 'ZoeW/src/**', 'sw.js': 'ZoeW/src/sw/sw.ts', 'style.css': 'ZoeW/src/styles/*.css', 'index.html': 'JSX (ZoeW/src/app)', 'components.js': 'ZoeW/src/app (*.tsx)' };
+function sourceLabel(app, view) {
+    return app === 'ZoeW' && ZOEW_SOURCE[view] ? ZOEW_SOURCE[view] : app + '/' + view;
+}
+/** root នៃ project ដែលអ្នកកែ (root វាស់រស់ក្រោម `ZoeW/dist-audit/measure-root`) */
+function repoRoot(root) {
+    const parts = posix(root).split('/ZoeW/dist-audit/');
+    return parts.length > 1 ? parts[0] : root;
+}
+
+const loaded = new Map();
+function locator(root) {
+    const base = path.resolve(root || measuredRoot());
+    if (!loaded.has(base)) loaded.set(base, createLocator(base));
+    return loaded.get(base);
+}
+
+function createLocator(root) {
+    const project = repoRoot(root);
+    const readJson = (name) => {
+        for (const dir of [path.join(root, 'ZoeW'), root, path.join(root, 'ZoeW/dist-audit/ZoeW')]) {
+            const file = path.join(dir, name);
+            if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+        }
+        return null;
+    };
+    let map;
+    let bundles;
+    const sourceMap = () => (map === undefined ? (map = readJson('audit-source-map.json')) : map);
+    const decoded = new Map();
+
+    const stale = new Map();
+    const staleNote = (id) => {
+        if (!stale.has(id)) {
+            let note = '';
+            try {
+                const text = fs.readFileSync(path.join(project, map.files[id]), 'utf8').replace(/\r\n/g, '\n');
+                if (require('crypto').createHash('sha1').update(text).digest('hex').slice(0, 12) !== map.hashes[id]) note = ' (ប្រភពប្រែក្រោយ build វាស់ ➜ សាង root វាស់ម្តងទៀត)';
+            } catch (e) {}
+            stale.set(id, note);
+        }
+        return stale.get(id);
+    };
+
+    /** បន្ទាត់ក្នុងទិដ្ឋភាព ➜ `{ file, line }` ពិត ឬ null */
+    function line(view, number) {
+        const m = sourceMap();
+        const segments = m && m.views[view];
+        if (!segments) return null;
+        let low = 0;
+        let high = segments.length - 1;
+        while (low < high) {
+            const mid = (low + high + 1) >> 1;
+            if (segments[mid][0] <= number) low = mid; else high = mid - 1;
+        }
+        const [from, id, lines] = segments[low];
+        if (number < from) return null;
+        const offset = number - from;
+        if (view !== 'index.html' && offset >= lines.length) return null;
+        let k = Math.min(offset, lines.length - 1);
+        while (k > 0 && !lines[k]) k--;
+        return lines[k] ? { file: m.files[id], line: lines[k], id } : null;
+    }
+
+    /** បន្ទាត់ក្នុងទិដ្ឋភាព **module មួយ** (`audit-module-views.json` · ផ្នែក `// === …` នៃ `components.js`) ➜ ទីតាំងពិត */
+    function moduleAt(modulePath, number, view) {
+        const m = sourceMap();
+        const target = 'ZoeW/' + modulePath;
+        const segment = m && (m.views[view || 'app.js'] || []).find((s) => m.files[s[1]] === target);
+        return segment ? at(view || 'app.js', segment[0] + Number(number) - 1) : target + ':' + number;
+    }
+
+    /** ឯកសារវាស់ដែលជាច្បាប់ចម្លងផ្ទាល់ ➜ ផ្លូវពិត (`boot-flags.js` ក្នុង root វាស់ ➜ `ZoeW/public/boot-flags.js`) */
+    function file(rel) {
+        const name = posix(rel);
+        if (!name.startsWith('ZoeW/') || fs.existsSync(path.join(project, name))) return name;
+        const pub = 'ZoeW/public/' + name.slice(5);
+        return fs.existsSync(path.join(project, pub)) ? pub : name;
+    }
+
+    /** អត្ថបទទីតាំងសម្រាប់បោះពុម្ព */
+    function at(view, number, app) {
+        const name = String(app || 'ZoeW').replace(/\/.*$/, '');
+        if (name === 'ZoeW' && VIEW_FILES.includes(view)) {
+            const found = line(view, Number(number));
+            if (found) return found.file + ':' + found.line + staleNote(found.id);
+            if (sourceMap()) return sourceLabel(name, view) + ' (ទិដ្ឋភាព build ' + view + ' បន្ទាត់ ' + number + ')';
+        }
+        return file(name + '/' + view) + ':' + number;
+    }
+
+    function bundle(asset, number, column) {
+        if (bundles === undefined) bundles = readJson('audit-bundle-maps.json');
+        if (!bundles || !bundles[asset]) return null;
+        if (!decoded.has(asset)) decoded.set(asset, new (require('module').SourceMap)(bundles[asset]));
+        const entry = decoded.get(asset).findEntry(Number(number) - 1, Math.max(0, Number(column) - 1));
+        if (!entry || !entry.originalSource) return null;
+        return entry.originalSource + ':' + (entry.originalLine + 1) + (entry.name ? ' ' + entry.name + '()' : '');
+    }
+
+    // ── ឈ្មោះដែលប្រកាសក្រៅ `ZoeW/src` ៖ Function Netlify · SQL · Edge Function · ZoeKeyGen ──────────
+    let extra;
+    function extraNames() {
+        if (extra) return extra;
+        extra = { ZoeKeyGen: Object.create(null), other: Object.create(null) };
+        const scan = (dir, table, filter) => {
+            let names;
+            try { names = fs.readdirSync(path.join(root, dir)).sort(); } catch (e) { return; }
+            for (const name of names) {
+                if (name === 'node_modules' || name === 'vendor' || name.startsWith('.')) continue;
+                const rel = dir + '/' + name;
+                let info;
+                try { info = fs.statSync(path.join(root, rel)); } catch (e) { continue; }
+                if (info.isDirectory()) { scan(rel, table, filter); continue; }
+                if (!filter.test(name) || info.size > 4e6) continue;
+                fs.readFileSync(path.join(root, rel), 'utf8').split('\n').forEach((text, i) => {
+                    const m = /^\s*(?:export\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/.exec(text)
+                        || /^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/.exec(text)
+                        || /^\s*create\s+(?:or\s+replace\s+)?function\s+(?:[\w"]+\.)?"?([A-Za-z_][\w]*)"?\s*\(/i.exec(text);
+                    // SQL ៖ និយមន័យចុងក្រោយ (migration ថ្មីជាងគេ) ជារបស់ដែលរត់
+                    if (m && (name.endsWith('.sql') || !table[m[1]])) table[m[1]] = [rel, i + 1];
+                });
+            }
+        };
+        scan('ZoeKeyGen', extra.ZoeKeyGen, /\.m?js$/);
+        for (const dir of ['ZoeW/netlify', 'supabase/functions', 'tools/zto-import', 'tools/firebase-provision']) scan(dir, extra.other, /\.(?:[cm]?js|ts)$/);
+        scan('supabase/migrations', extra.other, /\.sql$/);
+        return extra;
+    }
+
+    /** ឈ្មោះ ➜ `{ file, line }` ពិត ឬ null */
+    function name(symbol, app) {
+        const m = sourceMap();
+        const pick = (table) => {
+            const list = table && Object.prototype.hasOwnProperty.call(table, symbol) ? table[symbol] : null;
+            return list ? { file: m.files[list[0][0]], line: list[0][1], id: list[0][0], isFunction: list[0][2] === 1 } : null;
+        };
+        const other = (table) => (table[symbol] && /[A-Z_]/.test(symbol.slice(1)) ? { file: table[symbol][0], line: table[symbol][1], isFunction: true } : null);
+        if (app === 'ZoeKeyGen') return other(extraNames().ZoeKeyGen);
+        return (m && (pick(m.names) || pick(m.ids))) || other(extraNames().other);
+    }
+
+    function nameAt(symbol, app) {
+        const found = name(symbol, app);
+        return found ? found.file + ':' + found.line + (found.id === undefined ? '' : staleNote(found.id)) : null;
+    }
+
+    /** លេខបន្ទាត់របស់ឯកសារវាស់ក្នុងអត្ថបទ ➜ ទីតាំងពិត */
+    function rewrite(text) {
+        let out = text;
+        if (out.includes('ZoeW/')) {
+            out = out.replace(VIEW_REF, (whole, view, number) => {
+                const found = line(view, Number(number));
+                return found ? found.file + ':' + found.line : whole;
+            });
+            out = out.replace(/(?<![\w/.-])ZoeW\/([\w.-]+\.(?:js|html|json)):(\d+)/g, (whole, name, number) => file('ZoeW/' + name) + ':' + number);
+            if (sourceMap()) out = out.replace(/(?<![\w/-])ZoeW\/(app\.js|sw\.js|style\.css|components\.js)(?!:\d|\w)/g, (whole, view) => sourceLabel('ZoeW', view));
+        }
+        if (out.includes('assets/')) out = out.replace(BUNDLE_REF, (whole, asset, number, column) => bundle(asset, number, column) || whole);
+        return out;
+    }
+
+    return { root, project, line, at, moduleAt, file, name, nameAt, bundle, rewrite, hasMap: () => !!sourceMap() };
+}
+
+// ── កន្លែងក្នុង checker ───────────────────────────────────────────────────────────────
+const parsed = new Map();
+function acorn() {
+    return require(require.resolve('acorn', { paths: [path.join(repoRoot(path.resolve(TOOLS, '../..')), 'ZoeW'), TOOLS, process.cwd(), ...(process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean)] }));
+}
+function each(node, visit, parents) {
+    if (!node || typeof node.type !== 'string') return;
+    visit(node, parents);
+    const chain = parents.concat(node);
+    for (const key in node) {
+        if (key === 'type' || key === 'start' || key === 'end' || key === 'loc') continue;
+        const value = node[key];
+        if (Array.isArray(value)) for (const item of value) each(item, visit, chain);
+        else if (value && typeof value === 'object') each(value, visit, chain);
+    }
+}
+const FUNCTION = /^(?:Function|ArrowFunction)/;
+function checkerInfo(file) {
+    if (parsed.has(file)) return parsed.get(file);
+    let info = null;
+    try {
+        const source = fs.readFileSync(file, 'utf8');
+        const ast = acorn().parse(source, { ecmaVersion: 'latest', sourceType: file.endsWith('.mjs') ? 'module' : 'script', locations: true, allowHashBang: true, allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true });
+        const functions = [];
+        const calls = [];
+        const strings = [];
+        const local = new Set();
+        const names = (pattern) => {
+            if (!pattern) return;
+            if (pattern.type === 'Identifier') local.add(pattern.name);
+            else if (pattern.type === 'ObjectPattern') pattern.properties.forEach((p) => names(p.value || p.argument));
+            else if (pattern.type === 'ArrayPattern') pattern.elements.forEach(names);
+            else if (pattern.type === 'AssignmentPattern') names(pattern.left);
+            else if (pattern.type === 'RestElement') names(pattern.argument);
+        };
+        each(ast, (node, parents) => {
+            if (FUNCTION.test(node.type)) { functions.push({ node, parents }); if (node.id) local.add(node.id.name); node.params.forEach(names); }
+            else if (node.type === 'CallExpression') calls.push({ node, parents });
+            else if (node.type === 'VariableDeclarator') names(node.id);
+            else if (node.type === 'Literal' && typeof node.value === 'string') strings.push({ text: node.value, node, parents });
+            else if (node.type === 'TemplateLiteral') for (const q of node.quasis) strings.push({ text: q.value.cooked || '', node: q, parents: parents.concat(node) });
+        }, []);
+        info = { file, source, ast, functions, calls, strings, local, values: new Set(strings.map((s) => s.text)) };
+    } catch (e) {}
+    parsed.set(file, info);
+    return info;
+}
+
+function checkerFrames(stack) {
+    const out = [];
+    for (const row of String(stack || '').split('\n').slice(1)) {
+        const m = /\(?((?:file:\/\/)?\/[^()]*?):(\d+):(\d+)\)?$/.exec(row.trim());
+        if (!m) continue;
+        const file = realOf(m[1].replace(/^file:\/\//, ''));
+        if (!file.startsWith(toolsReal + path.sep) || file === realOf(__filename) || file.includes(path.sep + 'node_modules' + path.sep)) continue;
+        out.push({ file, line: Number(m[2]), column: Number(m[3]) - 1 });
+    }
+    return out;
+}
+const covers = (node, frame) => {
+    const { start, end } = node.loc;
+    return (start.line < frame.line || (start.line === frame.line && start.column <= frame.column)) && (end.line > frame.line || (end.line === frame.line && end.column >= frame.column));
+};
+const innermost = (list, frame) => list.filter((item) => covers(item.node, frame)).sort((a, b) => (a.node.end - a.node.start) - (b.node.end - b.node.start))[0];
+
+/** frame ដែលជា **អ្នកអះអាង** ៖ រំលង helper (`check(label, ok)`) ដែលបោះពុម្ពអ្វីដែល parameter របស់វាប្រាប់ */
+function assertionFrame(frames) {
+    for (let i = 0; i < frames.length; i++) {
+        const info = checkerInfo(frames[i].file);
+        if (!info) return frames[i];
+        const fn = innermost(info.functions, frames[i]);
+        const call = innermost(info.calls, frames[i]);
+        if (!fn || !call || !fn.node.params.length || !frames[i + 1]) return Object.assign({ call }, frames[i]);
+        const params = new Set();
+        each({ type: 'Params', list: fn.node.params }, (n) => { if (n.type === 'Identifier') params.add(n.name); }, []);
+        let passes = false;
+        for (const arg of call.node.arguments) each(arg, (n) => { if (n.type === 'Identifier' && params.has(n.name)) passes = true; }, []);
+        if (!passes) return Object.assign({ call }, frames[i]);
+    }
+    return null;
+}
+
+/** ស្លាកដែលសរសេរពិតក្នុង checker ហើយលេចក្នុងសារ ➜ ការអះអាងនោះ (ធន់នឹង `await` និងបញ្ជីដែលបោះពុម្ពចុងក្រោយ) */
+function assertionByLabel(info, text, near) {
+    let best = null;
+    for (const item of info.strings) {
+        const label = item.text.trim();
+        if (label.length < 10 || !/[^\s\d\W]|[\u1780-\u17FF]/.test(label) || !text.includes(label)) continue;
+        const call = item.parents.slice().reverse().find((p) => p.type === 'CallExpression');
+        const direct = call && call.callee.type === 'MemberExpression' && call.callee.object.name === 'console' && !item.parents.some((p) => FUNCTION.test(p.type) && p.params.length);
+        const distance = near ? Math.abs(item.node.loc.start.line - near.line) : 0;
+        if (!best || label.length > best.length || (label.length === best.length && distance < best.distance)) {
+            best = { line: item.node.loc.start.line, length: label.length, distance, call: call ? { node: call, parents: item.parents.slice(0, item.parents.indexOf(call)) } : null, direct };
+        }
+    }
+    return best;
+}
+
+/** កូដ checker ដែលនាំទៅដល់ការអះអាង ៖ តួការហៅ · statement មុនវា (ជិតជាងគេមុន) */
+function scenarioText(info, call) {
+    if (!call) return ['', []];
+    const own = info.source.slice(call.node.start, call.node.end);
+    const before = [];
+    // block ខាងក្នុងបង្អស់មុន · រួចឡើងទៅ block ដែលហ៊ុំវា (`for` · `try` · តួសេណារីយ៉ូ)
+    for (const block of call.parents.filter((p) => Array.isArray(p.body)).reverse()) {
+        const index = block.body.findIndex((s) => s.start <= call.node.start && s.end >= call.node.end);
+        for (let i = index - 1; i >= 0 && before.length < 60; i--) {
+            if (!FUNCTION.test(block.body[i].type)) before.push(info.source.slice(block.body[i].start, block.body[i].end));
+        }
+    }
+    return [own, before];
+}
+
+const TOKEN = /[A-Za-z_$][\w$]{3,}/g;
+// ឈ្មោះ method ស្តង់ដារ (`push` · `parse` · `then` …) មិនមែនការយោង function របស់ App
+const BUILTIN = new Set([Object, Array, String, Number, Date, RegExp, Promise, Map, Set, Function, JSON, Math, console]
+    .flatMap((o) => Object.getOwnPropertyNames(o).concat(o.prototype ? Object.getOwnPropertyNames(o.prototype) : [])));
+function codeSites(loc, info, text, call, thrown) {
+    const app = keygenOnly(info, text) ? 'ZoeKeyGen' : 'ZoeW';
+    const found = new Map();
+    const take = (source, trusted) => {
+        for (const m of source.matchAll(TOKEN)) {
+            const symbol = m[0];
+            if (found.has(symbol) || BUILTIN.has(symbol)) continue;
+            const compound = /[A-Z_$]/.test(symbol.slice(1));
+            const callish = source[m.index + symbol.length] === '(' || source[m.index - 1] === '`' || source[m.index - 1] === '#';
+            if (!compound && (!callish || !trusted)) continue;
+            if (!trusted && info && info.local.has(symbol) && !info.values.has(symbol)) continue;
+            const site = loc.name(symbol, app);
+            if (site) found.set(symbol, site);
+        }
+    };
+    const [own, before] = info ? scenarioText(info, call) : ['', []];
+    take(thrown, true);
+    take(text, true);
+    take(own, false);
+    // ⛔ ឈ្មោះពីសារ · stack · ការអះអាងខ្លួនឯង = **ប្រាកដ**; ឈ្មោះពីសេចក្តីថ្លែងមុនៗរបស់ checker = កូដដែលវាវាស់ប៉ុណ្ណោះ (មិនមែនការចោទ)
+    const certain = found.size > 0;
+    const enough = () => [...found.values()].some((site) => site.isFunction);
+    for (const statement of before) { if (enough()) break; take(statement, false); }
+    return { certain, places: [...found].sort((a, b) => (b[1].isFunction ? 1 : 0) - (a[1].isFunction ? 1 : 0)).slice(0, enough() ? 3 : 2)
+        .map(([symbol, site]) => loc.nameAt(symbol, app) + ' ' + symbol + (site.isFunction ? '()' : '')) };
+}
+/** ឯកសារ project ដែលសារប្រាប់ឈ្មោះដោយខ្លួនឯង (គ្មានលេខបន្ទាត់) ៖ `docs/HISTORY.md` · `firebase-database.rules.json` */
+function namedFiles(loc, text) {
+    const found = new Set();
+    for (const m of text.matchAll(/(?<![\w./@$}*-])((?:[\w.@-]+\/)*[\w@-][\w.@-]*\.(?:tsx?|[cm]?js|css|html|json|sql|md|sh|ya?ml|gs|xml|gradle))(?![\w*:])/g)) {
+        for (const name of [m[1], loc.file('ZoeW/' + m[1])]) {
+            if (/(?:^|\/)(?:dist-audit|dist|node_modules)\//.test(name) || found.has(name)) continue;
+            try { if (fs.statSync(path.join(loc.project, name)).isFile()) { found.add(name); break; } } catch (e) {}
+        }
+    }
+    return [...found].slice(0, 3);
+}
+function keygenOnly(info, text) {
+    if (/ZoeKeyGen/i.test(text)) return true;
+    if (/\bZoeW\b/.test(text) || !info) return false;
+    return /ZoeKeyGen/.test(info.source) && !/ZoeW\b/.test(info.source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ''));
+}
+
+// meta-checker វាស់ tool ដទៃ មិនវាស់កូដ App ➜ function ដែលវាហៅឈ្មោះគ្រាន់តែជា fixture
+const META = /^(?:checker-(?:coverage|location-test)|hang-guard|runall-runner-test|exit-code-integrity|test-placement-test|repository-(?:file-coverage|contract-test)|doc-scope-test|shared-fns)\.js$/;
+/** checker ដែលសារមិនប្រាប់ឈ្មោះអ្វី ➜ ឯកសារប្រភពដែលវាស្រង់មកវាស់ */
+function measuredFiles(loc, info, text) {
+    if (!info) return [];
+    const app = keygenOnly(info, text) ? 'ZoeKeyGen' : 'ZoeW';
+    const count = new Map();
+    for (const value of info.values) {
+        if (!/^[A-Za-z_$][\w$]{4,}$/.test(value) || !/[A-Z_]/.test(value.slice(1))) continue;
+        const site = loc.name(value, app);
+        if (site) count.set(site.file, (count.get(site.file) || 0) + 1);
+    }
+    return [...count].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => name);
+}
+
+/** ការពន្យល់សម្រាប់សារកំហុសមួយ ៖ `{ code, test }` (អត្ថបទបន្ទាត់ ឬ null) */
+function explain(text, stack, root) {
+    const loc = locator(root);
+    const frame = assertionFrame(checkerFrames(stack));
+    const info = checkerInfo(frame ? frame.file : mainFile());
+    const label = info ? assertionByLabel(info, text, frame) : null;
+    const site = label && !(label.direct && frame) ? { line: label.line, call: label.call } : frame;
+    let code = null;
+    if (!EXACT_PLACE.test(text)) {
+        const thrown = (String(stack).match(/at (?:async )?(?:[\w$]+\.)*[\w$]+ \((?:evalmachine\.<anonymous>|[^()\s]*\bapp\.js):\d+/g) || []).map((row) => row.replace(/^at (?:async )?(?:[\w$]+\.)*/, '').replace(/ .*/, '()')).join(' ');
+        const { certain, places } = codeSites(loc, info, text, site && site.call, thrown);
+        const named = certain ? [] : namedFiles(loc, text);
+        const meta = info && META.test(path.basename(info.file));
+        const measured = named.length || meta ? [] : places.length ? places : measuredFiles(loc, info, text);
+        if (certain) code = '📍 កូដ   ៖ ' + places.join(' · ');
+        else if (named.length) code = '📍 ឯកសារ ៖ ' + named.join(' · ');
+        else if (measured.length) code = '📍 កូដដែល checker វាស់ ៖ ' + measured.join(' · ');
+    }
+    return { code, test: info && site ? '📍 តេស្ត ៖ tools/audit-tools/' + posix(path.relative(toolsReal, info.file)) + ':' + site.line : null };
+}
+
+// ── កូដ App ដែលរត់ក្នុង `vm` ៖ `evalmachine.<anonymous>:12:5` ➜ បន្ទាត់ពិត ─────────────────────────────
+// checker ស្រង់ function ពីទិដ្ឋភាព ហើយផ្គុំជាអត្ថបទថ្មី ➜ លេខបន្ទាត់ក្នុង stack មានន័យតែក្នុងអត្ថបទនោះ។ អត្ថបទចុងក្រោយៗត្រូវចងចាំ
+// ហើយបន្ទាត់ដែលបោះកំហុស ត្រូវផ្គូផ្គងជាមួយទិដ្ឋភាព (បូកបន្ទាត់ជុំវិញ) ➜ `ZoeW/src/…:<បន្ទាត់>`។
+const VM_REF = /evalmachine\.<anonymous>:(\d+)(?::(\d+))?/g;
+const VM_KEEP = 40;
+const vmCodes = [];
+function rememberVm(code, options) {
+    const named = typeof options === 'string' ? options : options && options.filename;
+    if (typeof code !== 'string' || named || code.length < 40 || vmCodes[vmCodes.length - 1] === code) return;
+    vmCodes.push(code);
+    if (vmCodes.length > VM_KEEP) vmCodes.shift();
+}
+function watchVm() {
+    const vm = require('vm');
+    for (const [method, at] of [['runInContext', 2], ['runInNewContext', 2], ['runInThisContext', 1]]) {
+        const original = vm[method];
+        vm[method] = function (...args) { rememberVm(args[0], args[at]); return original.apply(this, args); };
+    }
+    const Original = vm.Script;
+    vm.Script = new Proxy(Original, { construct(target, args, self) { rememberVm(args[0], args[1]); return Reflect.construct(target, args, self === vm.Script ? target : self); } });
+}
+let viewLines = null;
+function vmSite(loc, number) {
+    if (!viewLines) {
+        const text = fs.readFileSync(path.join(loc.root, 'ZoeW/app.js'), 'utf8').split('\n').map((l) => l.trim());
+        const index = new Map();
+        text.forEach((l, i) => { if (l.length > 3) { const list = index.get(l); if (list) list.push(i); else index.set(l, [i]); } });
+        viewLines = { text, index };
+    }
+    for (let k = vmCodes.length - 1; k >= 0; k--) {
+        const lines = vmCodes[k].split('\n');
+        const own = (lines[number - 1] || '').trim();
+        let hits = viewLines.index.get(own) || [];
+        for (let d = 1; d <= 12 && hits.length > 1; d++) {
+            const near = hits.filter((i) => [-d, d].some((o) => viewLines.text[i + o] === (lines[number - 1 + o] || '').trim() && viewLines.text[i + o]));
+            if (near.length) hits = near;
+        }
+        if (hits.length !== 1) continue;
+        const around = [-1, 1].some((o) => viewLines.text[hits[0] + o] === (lines[number - 1 + o] || '').trim());
+        if (around || own.length > 40) return loc.at('app.js', hits[0] + 1);
+    }
+    return null;
+}
+function rewriteAll(loc, text) {
+    let out = loc.rewrite(text);
+    if (vmCodes.length && out.includes('evalmachine.')) out = out.replace(VM_REF, (whole, number) => vmSite(loc, Number(number)) || whole);
+    return out;
+}
+
+// ── ភ្ជាប់ទៅ console ────────────────────────────────────────────────────────────────
+let installed = false;
+function eligible() {
+    if (process.env.ZOE_SOURCE_LOCATOR === '0') return false;
+    const main = mainFile();
+    if (!main.startsWith(toolsReal + path.sep)) return false;
+    const rel = posix(path.relative(toolsReal, main));
+    // ⛔ `emu/import-paired-*` ផ្ទៀង output របស់ខ្លួនជាទម្រង់បិទ (បន្ទាត់ណាមួយដែលមិនស្គាល់ = ភស្តុតាងមិនពេញ) · `zoew/` មាន reporter ផ្ទាល់
+    return !rel.startsWith('zoew/') && !/^emu\/import-paired-/.test(rel);
+}
+const later = setImmediate;
+function install() {
+    if (installed || !eligible()) return installed;
+    installed = true;
+    watchVm();
+    const noted = new Set();
+    // ⛔ ការពន្យល់រង់ចាំ **បន្ទាត់លម្អិត** របស់សារដដែល (បន្ទាត់ចូលបន្ទាត់ក្រោម FAIL) ៖ បើ checker ប្រាប់ `ឯកសារ:បន្ទាត់` ដោយខ្លួនឯង
+    //    នោះកន្លែងដែលទាយពីឈ្មោះមិនត្រូវបោះពុម្ពទៀត
+    let pending = null;
+    const flush = () => {
+        const note = pending;
+        pending = null;
+        if (note) for (const row of [note.code, note.test]) if (row) note.print('         ' + row);
+    };
+    for (const method of ['log', 'error', 'warn', 'info']) {
+        const original = console[method];
+        const print = (row) => original.call(console, row);
+        console[method] = function (...args) {
+            let note = null;
+            try {
+                if (typeof args[0] === 'string') {
+                    for (let i = 0; i < args.length; i++) if (typeof args[i] === 'string' && REWRITE.test(args[i])) args[i] = rewriteAll(locator(), args[i]);
+                    const text = args.map((a) => (typeof a === 'string' ? a : a && a.stack ? a.stack : '')).join(' ');
+                    if (pending) {
+                        if (!CONTINUES.test(text)) flush();
+                        else if (EXACT_PLACE.test(text)) pending.code = null;
+                    }
+                    const failed = text.split('\n').find((row) => FAIL_LINE.test(row) && !SUMMARY_LINE.test(row));
+                    if (failed && noted.size < MAX_NOTES && !noted.has(text)) {
+                        noted.add(text);
+                        const limit = Error.stackTraceLimit;
+                        Error.stackTraceLimit = 40;
+                        const stack = new Error().stack;
+                        Error.stackTraceLimit = limit;
+                        note = Object.assign(explain(text, stack), { print });
+                    }
+                }
+            } catch (e) { note = null; }
+            original.apply(console, args);
+            if (note) {
+                flush();
+                pending = note;
+                later(flush).unref();
+            }
+        };
+    }
+    process.on('exit', flush);
+    process.on('uncaughtExceptionMonitor', (error) => {
+        try {
+            flush();
+            const stack = String((error && error.stack) || error);
+            const exact = stack.includes('evalmachine.') ? /evalmachine\.<anonymous>:(\d+)/.exec(stack) : null;
+            const at = exact && vmSite(locator(), Number(exact[1]));
+            const note = explain(stack, stack);
+            for (const row of [at && '📍 កន្លែងបោះកំហុស ៖ ' + at, note.code, note.test]) if (row) process.stderr.write('         ' + row + '\n');
+        } catch (e) {}
+    });
+    return true;
+}
+
+module.exports = {
+    install, locator, explain, sourceLabel,
+    at: (view, line, app) => locator().at(view, line, app),
+    moduleAt: (modulePath, line, view) => locator().moduleAt(modulePath, line, view),
+    nameAt: (symbol, app) => locator().nameAt(symbol, app),
+    offsetAt: (view, source, offset, app) => locator().at(view, source.slice(0, offset).split('\n').length, app)
+};

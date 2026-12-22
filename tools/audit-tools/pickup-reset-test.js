@@ -74,8 +74,8 @@ function sliceFn(name) {
 
 // ── ០. ជាន់អប្បបរមា — checker នេះត្រូវពិតជាបានឃើញកូដ ─────────────────
 console.log('\n=== ០. ជាន់អប្បបរមា (checker នេះត្រូវអាចធ្លាក់បាន) ===');
-ok('ZoeW/app.js មិនទទេ (>= 4000 បន្ទាត់)', SRC.split('\n').length >= 4000, SRC.split('\n').length);
-ok('index.html មិនទទេ (>= 400 បន្ទាត់)', HTML.split('\n').length >= 400, HTML.split('\n').length);
+ok('ZoeW/src/** មិនទទេ (>= 4000 បន្ទាត់)', SRC.split('\n').length >= 4000, SRC.split('\n').length);
+ok('JSX (ZoeW/src/app) មិនទទេ (>= 400 បន្ទាត់)', HTML.split('\n').length >= 400, HTML.split('\n').length);
 
 const REQUIRED_FNS = [
     'getFilterTargetDateKey', 'getPickupResetTargetDates', 'getCurrentFilterLabel',

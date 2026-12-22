@@ -94,10 +94,10 @@ console.log('\n=== ១. ច្រកទ្វារ PIN ៖ ផ្លូវត�
 
 check(/data-act="drawerSheetImportFlow"/.test(html),
     'របា Slide មានធាតុ «នាំចូល Excel ទៅ Sheet»');
-check(html.indexOf('id="sheetImportModal"') !== -1, 'index.html មានប្រអប់ sheetImportModal');
+check(html.indexOf('id="sheetImportModal"') !== -1, 'JSX (ZoeW/src/app) មានប្រអប់ sheetImportModal');
 
 const drawerFlow = sliceFn(appJs, 'drawerSheetImportFlow');
-check(drawerFlow !== '', 'មាន drawerSheetImportFlow() ក្នុង app.js');
+check(drawerFlow !== '', 'មាន drawerSheetImportFlow() ក្នុង ZoeW/src/**');
 check(/requestPinBeforeConfig\(\s*openSheetImportModal\s*,\s*'sheetImport'\s*\)/.test(drawerFlow),
     'drawerSheetImportFlow ➜ requestPinBeforeConfig(openSheetImportModal, "sheetImport")', drawerFlow);
 
@@ -119,7 +119,7 @@ check(/'siApiPasswordInput'/.test(clearFields),
 console.log('\n=== ២. សំណើត្រូវជា simple request (Apps Script មិនឆ្លើយ OPTIONS) ===');
 
 const apiFn = sliceFn(appJs, 'callSheetImportApi');
-check(apiFn !== '', 'មាន callSheetImportApi() ក្នុង app.js');
+check(apiFn !== '', 'មាន callSheetImportApi() ក្នុង ZoeW/src/**');
 check(/text\/plain/.test(apiFn), 'callSheetImportApi ប្រើ Content-Type: text/plain', apiFn.slice(0, 400));
 check(!/application\/json/.test(apiFn), '⛔ គ្មាន application/json (វានឹងកេះ preflight)');
 check(!/Authorization|X-Api|X-API|'X-/.test(apiFn), '⛔ គ្មាន header ផ្ទាល់ខ្លួន (វានឹងកេះ preflight)');
@@ -131,7 +131,7 @@ check(/navigator\.onLine === false/.test(apiFn), 'callSheetImportApi ទប់�
 console.log('\n=== ៣. ការតភ្ជាប់ត្រូវរក្សាទុកជាអក្សរសម្ងាត់ ===');
 
 const saveFn = sliceFn(appJs, 'saveSheetImportConfig');
-check(saveFn !== '', 'មាន saveSheetImportConfig() ក្នុង app.js');
+check(saveFn !== '', 'មាន saveSheetImportConfig() ក្នុង ZoeW/src/**');
 check(/encryptSheetImportSecret\(url\)/.test(saveFn) && /encryptSheetImportSecret\(password\)/.test(saveFn),
     'URL និងពាក្យសម្ងាត់ត្រូវអ៊ិនគ្រីបទាំង ២ មុនរក្សាទុក', saveFn);
 check(/safeStoreSet\(appLocalStore, SHEET_IMPORT_STORE_KEY, JSON\.stringify\(stored\)\)/.test(saveFn),
@@ -142,24 +142,24 @@ check(!/removeItem|safeStoreRemove/.test(openFn),
     '⛔ ស្រាយមិនបាន ត្រូវ **មិនលុប** record ដែលរក្សាទុក (មេរៀន «មិនអាចផ្ទៀងផ្ទាត់» ≠ «ខុស»)', openFn);
 
 console.log('\n=== ៤. សំបក និង CSP ===');
-check(/vendor\/xlsx\.full\.min\.js/.test(swJs), 'sw.js មាន vendor/xlsx.full.min.js ក្នុងសំបក');
+check(/vendor\/xlsx\.full\.min\.js/.test(swJs), 'ZoeW/src/sw/sw.ts មាន vendor/xlsx.full.min.js ក្នុងសំបក');
 check(/connect-src[^"]*https:\/\/script\.google\.com/.test(netlify),
     'CSP connect-src អនុញ្ញាត https://script.google.com');
 
 console.log('\n=== ៥. helper បម្លែងតម្លៃ (រត់កូដពិតក្នុង vm) ===');
 {
     const ctx = vm.createContext({ console });
-    // ⛔ ថេរត្រូវ **អានចេញពី `app.js` ពិត** មិនមែនចាក់ជា literal ៖ បើពិដាន
+    // ⛔ ថេរត្រូវ **អានចេញពី `ZoeW/src/**` ពិត** មិនមែនចាក់ជា literal ៖ បើពិដាន
     // ត្រូវដកចេញពីកូដ ការស្រង់នេះក៏ធ្លាក់ដែរ ➜ sandbox មិនលាក់ការថយក្រោយ។
     ['SHEET_IMPORT_COLUMN_LETTER_MAX'].forEach((n) => {
         const m = new RegExp('^\\s*const ' + n + '\\s*=\\s*[^;]+;', 'm').exec(appJs);
         if (m) vm.runInContext(m[0].trim(), ctx);
-        else bad('រកឃើញថេរ ' + n + ' ក្នុង app.js');
+        else bad('រកឃើញថេរ ' + n + ' ក្នុង ZoeW/src/**');
     });
     ['sheetImportCellToText', 'sheetImportToMoney', 'sheetImportColumnLetter'].forEach((n) => {
         const body = sliceFn(appJs, n);
         if (body) vm.runInContext(body, ctx);
-        else { vm.runInContext('function ' + n + '() { return undefined; }', ctx); bad('រកឃើញ ' + n + '() ក្នុង app.js'); }
+        else { vm.runInContext('function ' + n + '() { return undefined; }', ctx); bad('រកឃើញ ' + n + '() ក្នុង ZoeW/src/**'); }
     });
     const toText = vm.runInContext('sheetImportCellToText', ctx);
     const toMoney = vm.runInContext('sheetImportToMoney', ctx);

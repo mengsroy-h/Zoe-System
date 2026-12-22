@@ -2,7 +2,7 @@
 //
 // ហេតុអ្វីវាមាន ៖ checker ក្នុង `run-all.sh` វាស់ **កូដ**។ គ្មានមួយណាវាស់ថា
 // **លុយក្នុងប្រព័ន្ធរបស់អ្នកថ្ងៃនេះ ត្រឹមត្រូវឬអត់** ទេ។ ឧបករណ៍នេះយកកូដលុយ
-// **ពិត** មករត់លើ **dump ពិត** របស់អ្នក រួចរាយលេខ។ ប្រភពកូដលុយ ៖ `ZoeW/app.js` (ZoeW vanilla ឬ build វាស់
+// **ពិត** មករត់លើ **dump ពិត** របស់អ្នក រួចរាយលេខ។ ប្រភពកូដលុយ ៖ `ZoeW/dist-audit/ZoeW/app.js` (ZoeW vanilla ឬ build វាស់
 // របស់ ZoeW React) ឬ `tools/audit-tools/money-core.js` (repo React ដែលគ្មាន build ៖ ផលិតពី src ពិតដោយ
 // `--emit-core` ហើយ `money-reality-test` ធ្លាក់ពេលវាចាស់ជាងកូដ)។
 //
@@ -93,7 +93,7 @@ process.once('uncaughtException', () => moneyMeasurementFailed());
 // ឧបករណ៍អ្នកអភិវឌ្ឍន៍ ៖ ផលិត `money-core.js` ពីទិដ្ឋភាព `app.js` (build វាស់) — អានសុទ្ធសាធលើ dump មិនប្រែ
 if (process.argv[2] === '--emit-core') {
     const from = process.argv[3], to = process.argv[4];
-    if (!from || !to || !fs.existsSync(from)) { console.log('usage: node tools/audit-tools/money-reality-check.js --emit-core <ZoeW/app.js> <out.js>'); process.exit(2); }
+    if (!from || !to || !fs.existsSync(from)) { console.log('usage: node tools/audit-tools/money-reality-check.js --emit-core <ZoeW/dist-audit/ZoeW/app.js> <out.js>'); process.exit(2); }
     const core = moneyCoreText(fs.readFileSync(from, 'utf8'));
     if (core.missing.length) { console.log('ERROR: money functions not found: ' + core.missing.join(', ')); process.exit(3); }
     fs.writeFileSync(to, core.text);
@@ -122,11 +122,11 @@ if (!file) {
     say('  យក dump ៖ Firebase Console ➜ Realtime Database ➜ ⋮ ➜ Export JSON');
     process.exit(2);
 }
-// ប្រភពកូដលុយ ៖ `ZoeW/app.js` (vanilla ឬ build វាស់) មុន ➜ `money-core.js` តែលើ repo ZoeW React (គ្មាន build)
+// ប្រភពកូដលុយ ៖ `ZoeW/dist-audit/ZoeW/app.js` (vanilla ឬ build វាស់) មុន ➜ `money-core.js` តែលើ repo ZoeW React (គ្មាន build)
 const REACT_SOURCE = fs.existsSync(path.join(ROOT, 'ZoeW', 'src', 'main.tsx'));
 const MONEY_SRC_FILE = fs.existsSync(APP_JS) ? APP_JS : (REACT_SOURCE && fs.existsSync(MONEY_CORE) ? MONEY_CORE : null);
 if (!MONEY_SRC_FILE) {
-    moneyMeasurementFailed('ERROR: money code not found (need ZoeW/app.js or tools/audit-tools/money-core.js).');
+    moneyMeasurementFailed('ERROR: money code not found (need ZoeW/dist-audit/ZoeW/app.js or tools/audit-tools/money-core.js).');
 }
 if (!fs.existsSync(file)) moneyMeasurementFailed('ERROR: dump file not found.');
 

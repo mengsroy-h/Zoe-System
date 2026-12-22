@@ -81,7 +81,7 @@ const META_STATE_DECL = constDecl('seatMetaState', '{ meta: null, refused: false
 const SLOTS = vm.runInNewContext(SLOT_DECL + '\nLICENSE_SEAT_SLOTS');
 
 const CODE = (APP_SRC.match(/const LICENSE_APP_CODE = '([A-Z]{2,8})';/) || [])[1];
-if (!CODE) missing.push('LICENSE_APP_CODE (ZoeW/app.js)');
+if (!CODE) missing.push('LICENSE_APP_CODE (ZoeW/src/**)');
 const APP = CODE || 'ZOE';
 const RECORD_KEY = 'zoe_license_activation_' + APP;
 

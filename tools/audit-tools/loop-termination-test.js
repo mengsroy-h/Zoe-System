@@ -10,7 +10,7 @@ const { modulePrograms } = require('./audit-module-ast');
 // ដូចមានព្រំដែន» អាចរត់មិនចេះចប់ពេលអថេររាប់ក្លាយជា `Infinity` (`Infinity`
 // ចែក ២៦ នៅតែ `Infinity`) ឬពេលព្រំដែនមកពី **លេខក្នុង Firebase** ដែល rules
 // ទាមទារត្រឹម `>= 0` ។ ដូច្នេះឧបករណ៍នេះស្រង់តួ function **ពិត** ចេញពី
-// `app.js` រួចរត់វាក្នុង **child process ដាច់ដោយឡែក** ជាមួយពិដានពេល និង
+// `ZoeW/src/**` រួចរត់វាក្នុង **child process ដាច់ដោយឡែក** ជាមួយពិដានពេល និង
 // ពិដាន heap ➜ ការមិនចេះឈប់ក្លាយជា **ការធ្លាក់ដែលមានឈ្មោះ**។
 //
 // 🔴 វាស់បាន (2026-09-15 · tree ដែល checker ១៧២ បៃតងទាំងអស់ · SKIP 0) ៖
@@ -24,6 +24,7 @@ process.exitCode = 1;
 
 const fs = require('fs');
 const path = require('path');
+const { at, sourceLabel } = require('./source-locator.js');
 const { spawnSync } = require('child_process');
 
 const ROOT = process.env.LOOPTERM_APP_DIR || path.join(__dirname, '../..');
@@ -47,7 +48,7 @@ function readAppSrc(appName) {
 }
 
 // ⛔ ថេរត្រូវ **អានចេញពីកូដពិត** មិនមែនចាក់ជា literal ក្នុង checker
-// (បើមិនដូច្នេះ ការដកពិដានចេញពី `app.js` នៅតែបៃតងត្រង់នេះ)។
+// (បើមិនដូច្នេះ ការដកពិដានចេញពី `ZoeW/src/**` នៅតែបៃតងត្រង់នេះ)។
 function sliceConsts(names) {
     return names.map((n) => {
         const re = new RegExp('^\\s*const ' + n + '\\s*=\\s*[^;]+;', 'm');
@@ -82,7 +83,7 @@ function sliceFnFrom(src, name) {
 
 function terminatesWithinApp(appName, names, callSrc, ms, heapMb) {
     const src = readAppSrc(appName);
-    if (!src) return { ok: false, why: 'អាន ' + appName + '/app.js មិនបាន' };
+    if (!src) return { ok: false, why: 'អាន ' + sourceLabel(appName, 'app.js') + ' មិនបាន' };
     const bodies = names.map((n) => sliceFnFrom(src, n));
     if (bodies.some((b) => !b)) return { ok: false, why: 'ស្រង់តួ function មិនឃើញក្នុង ' + appName };
     const script = bodies.join('\n') + '\n' + callSrc + '\nconsole.log("DONE");';
@@ -148,7 +149,7 @@ if (!acorn) {
     ok('⛔ ត្រូវការ acorn ដើម្បីស្កេនរង្វិលជុំ (npm i acorn)', false, 'acorn មិនមាន');
 } else {
   [['ZoeW', SRC, 5], ['ZoeKeyGen', readAppSrc('ZoeKeyGen'), 3]].forEach(([appName, SRC, minLoops]) => {
-    if (!SRC) { ok('ស្រង់ app.js របស់ ' + appName + ' បាន', false, 'អានឯកសារមិនបាន'); return; }
+    if (!SRC) { ok('ស្រង់ ' + sourceLabel(appName, 'app.js') + ' បាន', false, 'អានឯកសារមិនបាន'); return; }
     const ast = modulePrograms(SRC, path.join(ROOT, appName, 'app.js'), { ecmaVersion: 2022, locations: true });
     const fnRanges = [];
     (function fns(n) {
@@ -185,9 +186,9 @@ if (!acorn) {
         }
         for (const k in n) { if (k === 'loc' || k === 'start' || k === 'end') continue; walk(n[k]); }
     })(ast);
-    ok(appName + ' ៖ រាល់រង្វិលជុំ (`while` · `do` · `for`) ក្នុង app.js មានព្រំដែនរចនាសម្ព័ន្ធ ឬពិដានលេខ',
+    ok(appName + ' ៖ រាល់រង្វិលជុំ (`while` · `do` · `for`) ក្នុងកូដ App មានព្រំដែនរចនាសម្ព័ន្ធ ឬពិដានលេខ',
         numeric.length === 0,
-        numeric.map((h) => 'L' + h.line + ' ' + h.head).join('\n        '));
+        numeric.map((h) => at('app.js', h.line, appName) + ' ' + h.head).join('\n        '));
     // ⛔ ជាន់អប្បបរមា ៖ បើ AST មិនឃើញរង្វិលជុំណាសោះ នោះការស្កេនវាស់អ្វីផ្សេង
     let total = 0;
     (function count(n) {

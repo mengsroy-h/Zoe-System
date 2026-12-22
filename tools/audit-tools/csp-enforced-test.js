@@ -47,7 +47,7 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) {
         inline.map((x) => x.slice(0, 70)));
 
     const handlers = html.match(/\son(?:click|change|input|submit|keyup|keydown|focus|blur|error|load)\s*=\s*"/g) || [];
-    ok(app + ': គ្មាន attribute `on*=` ក្នុង index.html', handlers.length === 0, handlers);
+    ok(app + ': គ្មាន attribute `on*=` ក្នុង markup ដំបូង', handlers.length === 0, handlers);
 
     const jsPath = path.join(dir, 'app.js');
     if (fs.existsSync(jsPath)) {
@@ -198,7 +198,7 @@ const D = (() => { const t = new Date(); return t.getFullYear() + '-' + String(t
         });`);
     const dialogs = [];
     page.on('dialog', (d) => { dialogs.push(d.message()); d.accept(); });
-    // សារដែល `loginWithFirebase()` បង្ហាញពេលវាលទទេ — អានចេញពី `app.js` ពិត (មិនមែន literal ទី ២)
+    // សារដែល `loginWithFirebase()` បង្ហាញពេលវាលទទេ — អានចេញពី `ZoeW/src/**` ពិត (មិនមែន literal ទី ២)
     //    ⛔ ZoeW មាន backend ២ ៖ `alert(viewState.backendKind === 'supabase' ? «ឈ្មោះគណនី…» : «អ៊ីមែល…»)` ➜ ទំព័រតេស្តគ្មាន Config Supabase
     //       ➜ សារដែលរំពឹង = សាខា **មិនមែន** Supabase (literal ចុងក្រោយនៃ ternary)
     const loginEmptyArg = (/if \(!email \|\| !password\) \{\s*alert\(([^;\n]+)\);/.exec(
@@ -207,7 +207,7 @@ const D = (() => { const t = new Date(); return t.getFullYear() + '-' + String(t
     const loginEmptyMessage = /backendKind === 'supabase' \?/.test(loginEmptyArg)
         ? loginEmptyLiterals[loginEmptyLiterals.length - 1] || null
         : (loginEmptyLiterals.length === 1 ? loginEmptyLiterals[0] : null);
-    ok('អានសារ «វាលទទេ» របស់ `loginWithFirebase()` ពី app.js បាន', !!loginEmptyMessage);
+    ok('អានសារ «វាលទទេ» របស់ `loginWithFirebase()` ពីកូដ App បាន', !!loginEmptyMessage);
     await page.addInitScript(() => {
         window.__cspViolations = [];
         document.addEventListener('securitypolicyviolation', (e) => {

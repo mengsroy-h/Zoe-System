@@ -18,6 +18,7 @@ const { modulePrograms } = require('./audit-module-ast');
 
 const fs = require('fs');
 const path = require('path');
+const { at } = require('./source-locator.js');
 const acorn = require('acorn');
 
 const ROOT = process.env.DUPCODE_APP_DIR
@@ -297,6 +298,8 @@ function acceptedText(rel, text, names) {
 let filesParsed = 0;
 let functionsSeen = 0;
 let statementsSeen = 0;
+// ទិដ្ឋភាព build ➜ `ZoeW/src/…:<បន្ទាត់>` ពិត
+const placeOf = (rel, line) => at(rel.replace(/^[^/]+\//, ''), line, rel);
 const findings = [];
 
 for (const rel of SHIP_FILES) {
@@ -318,21 +321,21 @@ for (const rel of SHIP_FILES) {
         if (acceptedText(rel, group[0].text, names)) continue;
         findings.push({
             kind: 'function-body', file: rel, chars: group[0].chars,
-            where: group.map((g) => g.name + '@' + g.line).join('  |  ')
+            where: group.map((g) => g.name + '() ' + placeOf(rel, g.line)).join('  |  ')
         });
     }
     for (const group of duplicateStatementBlocks(source, ast)) {
         if (acceptedText(rel, group[0].text, null)) continue;
         findings.push({
             kind: 'statement-block', file: rel, chars: group[0].chars,
-            where: group.map((g) => g.line + '-' + g.endLine).join('  |  ')
+            where: group.map((g) => placeOf(rel, g.line) + ' (' + (g.endLine - g.line + 1) + ' បន្ទាត់)').join('  |  ')
         });
     }
     for (const group of duplicateStructuralBlocks(source, ast)) {
         if (group.some((g) => acceptedText(rel, g.text, null))) continue;
         findings.push({
             kind: 'structural-block', file: rel, chars: group[0].chars,
-            where: group.map((g) => g.line + '-' + g.endLine).join('  |  ')
+            where: group.map((g) => placeOf(rel, g.line) + ' (' + (g.endLine - g.line + 1) + ' បន្ទាត់)').join('  |  ')
         });
     }
 }

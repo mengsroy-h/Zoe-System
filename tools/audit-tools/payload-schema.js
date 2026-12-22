@@ -2,6 +2,7 @@ const { modulePrograms } = require('./audit-module-ast');
 const { localCacheWrites } = require('./payload-local-cache.cjs');
 const fs = require('fs');
 const path = require('path');
+const { at } = require('./source-locator.js');
 const acorn = require('acorn');
 
 // ថត app អាច override បាន ដើម្បីឲ្យ `run-all.sh <baseline>` និង
@@ -26,7 +27,7 @@ const TARGETS = {
     'zoew_recently_deleted_cod_dod/$itemId/barcodes/$idx': rules.zoew_recently_deleted_cod_dod.$itemId.barcodes.$idx
 };
 
-// variables in app.js that hold an object destined for each node
+// variables in ZoeW/src/** that hold an object destined for each node
 const ITEM_VARS = new Set(['item', 'newItem', 'entry', 'updated', 'targetItem', 'itemToRestore',
     'currentItem', 'freshItem', 'revertItem', 'existingItem']);
 const TRASH_VARS = new Set(['trashItem', 'removed', 'deletedItem']);
@@ -287,7 +288,7 @@ for (const app of ['ZoeW']) {
             const local = obj && Object.prototype.hasOwnProperty.call(LOCAL_RECORDS, localKey) ? LOCAL_RECORDS[localKey] : null;
             if (local && (localRecordIsLiteral(fnNode, obj) || localRecordFromCollection(fnNode, obj, parents, local))) {
                 localHits.set(localKey, (localHits.get(localKey) || 0) + 1);
-                const where = `${app}/app.js:${n.loc.start.line}`;
+                const where = at('app.js', n.loc.start.line, app);
                 const field = Object.prototype.hasOwnProperty.call(local.fields, prop) ? local.fields[prop] : null;
                 const body = src.slice(fnNode.start, fnNode.end);
                 if (/\bfirebaseState\.fb\b|\bfb\.[A-Za-z]+\(/.test(body)) {

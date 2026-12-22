@@ -138,7 +138,7 @@ function ok(label, cond, detail) {
 console.log('=== ថ្ងៃ និងម៉ោង ត្រូវតាមប្រតិទិនកម្ពុជា គ្រប់ឧបករណ៍ ===\n');
 
 // ── ជាន់អប្បបរមា ─────────────────────────────────────────────────────
-ok('ជាន់អប្បបរមា ៖ អាន ZoeW/app.js បាន', src.length > 10000, src.length);
+ok('ជាន់អប្បបរមា ៖ អាន ZoeW/src/** បាន', src.length > 10000, src.length);
 ok('ជាន់អប្បបរមា ៖ Node មាន Intl ជាមួយតំបន់ម៉ោង', (() => {
     try { return !!new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(0); } catch (e) { return false; }
 })());

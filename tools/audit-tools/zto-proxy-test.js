@@ -46,7 +46,7 @@ const TOML_SRC = readOr(NETLIFY_TOML, '');
 
 // ជាន់អប្បបរមា ៖ ថតទទេ ➜ គ្មានការអះអាងណាបៃតងបានឡើយ។
 ok('អាន Function បាន (ជាន់អប្បបរមា)', FUNCTION_SRC.length > 8000, FUNCTION_SRC.length);
-ok('អាន ZoeW/app.js បាន (ជាន់អប្បបរមា)', APP_SRC.length > 100000, APP_SRC.length);
+ok('អាន ZoeW/src/** បាន (ជាន់អប្បបរមា)', APP_SRC.length > 100000, APP_SRC.length);
 ok('អាន package.json បាន', PACKAGE_SRC.length > 20, PACKAGE_SRC.length);
 ok('អាន netlify.toml បាន', TOML_SRC.length > 200, TOML_SRC.length);
 
@@ -94,9 +94,9 @@ ok('⛔ netlify.toml គ្មាន memory 2gb សម្រាប់ Chromium',
 
 const LEGACY_CLIENT_CODES = ['ZTO_LOGIN_', 'ZTO_SESSION_', 'ZTO_AUTO_LOGIN'];
 LEGACY_CLIENT_CODES.forEach((needle) => {
-    ok('⛔ app.js គ្មានផ្លូវ `' + needle + '` ទៀត', APP_SRC.indexOf(needle) === -1);
+    ok('⛔ ZoeW/src/** គ្មានផ្លូវ `' + needle + '` ទៀត', APP_SRC.indexOf(needle) === -1);
 });
-ok('⛔ app.js លែងនិយាយអំពី Chromium', APP_SRC.indexOf('Chromium') === -1);
+ok('⛔ ZoeW/src/** លែងនិយាយអំពី Chromium', APP_SRC.indexOf('Chromium') === -1);
 
 // ────────────────────────────────────────────────────────────────────────────
 // ២. ឥរិយាបថពិតរបស់ Function

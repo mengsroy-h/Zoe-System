@@ -552,6 +552,11 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-22 · សំណើម្ចាស់គម្រោង ៖ «កែសម្រួល audit tools ទាំងអស់អោយហៅឈ្មោះចំៗ កន្លែងកំហុស» · «ពិនិត្យ audit.yml អីផង» (A788 · A789 · មិនឡើងកំណែ App)
+
+- **A788 · សារកំហុសនាំទៅឯកសារដែលគ្មានក្នុង project (Medium · ឧបករណ៍)**៖ checker វាស់ទិដ្ឋភាពដែល build បង្កើត ➜ សារនិយាយ `app.js` ជាមួយលេខបន្ទាត់របស់ឯកសារ ៤៩ ៧៤៦ បន្ទាត់ ហើយ error ក្នុង `vm` បង្ហាញតែ `evalmachine.<anonymous>:8763`។ លើ tree មុនកែ មានឈ្មោះបែបនេះ ១៤៣ កន្លែងក្នុងសារ និង comment។ ឥឡូវ build ផលិតផែនទីបន្ទាត់ (`audit-source-map.json` · bundle browser ផង) ហើយ `source-locator.js` បន្ថែម `📍 កន្លែងបោះកំហុស` · `កូដ` · `តេស្ត` · `ឯកសារ` ក្រោមសារ FAIL ៖ ឧ. កំហុសក្លែងក្នុង `removeSingleBarcode()` ➜ `ZoeW/src/features/barcode-ops.ts:106` ពី checker ៩ ផ្សេងគ្នា។ កន្លែងដែលទាយពី function ដែល checker វាស់ ដាក់ស្លាកថា «កូដដែល checker វាស់» មិនមែនការចោទ។ `run-all.sh` បិទបញ្ចប់ដោយបញ្ជីកន្លែងកំហុស · annotation លើបន្ទាត់កូដ · តារាងក្នុង job summary។ ⛔ មាតិកាទិដ្ឋភាពដែល checker វាស់មិនប្រែ (ប្រៀប byte មុន/ក្រោយ)។ អ្នកយាម ៖ `checker-location-test` (tree មុនកែធ្លាក់ ១៨ ចំណុច · ខូចក្លែង ៩ ប្រភេទ — ផែនទីលំអៀង ១ បន្ទាត់ក្នុងមួយ module · ដកការភ្ជាប់ · ដកបញ្ជីចុង · បញ្ចេញ output ឯកជន · ឈ្មោះឯកសារក្លែង … — ចាប់បាន ៩/៩)។
+- **A789 · `audit.yml` ៖ ជំហានដែលមិនជួយរកមូលហេតុ (Low · CI)**៖ ជំហាន «ភស្តុតាង owned emulator ពេលធ្លាក់» បោះពុម្ពតែប្រយោគមួយ ➜ ដកចេញ · តេស្ត font Sign ហៅ `tests/…` ដែលគ្មានក្នុង `ZoeW/` (ដើរបានព្រោះ Vitest ផ្គូផ្គងផ្នែកនៃផ្លូវ) ➜ ផ្លូវពេញ · Node ខុសកំណែ និង Chromium ខ្វះធ្លាក់ដោយស្ងាត់ ឬគ្មាន annotation ➜ សារ `::error::` ច្បាស់។ អ្នកយាមដដែលបដិសេធផ្លូវដែលមិនមានក្នុង workflow ទាំងអស់។ នៅសល់ ៖ `android-actions/setup-android` ដែល pin ប្រើ Node 20 (GitHub បង្ខំវារត់លើ Node 24 · build APK នៅបៃតង · មានតែការព្រមាន)។
+
 ### 2026-12-22 · សំណើម្ចាស់គម្រោង ៖ «deep audit ស្វែងរកចន្លោះ … read/write/sync ល្បឿនលឿន … បើមានអតិថិជនច្រើន សាខាច្រើន … Checker បៃតងក្លែងក្លាយ … Dead code … CLAUDE.md, HISTORY.md»
 
 - **A772 · Supabase ៖ ការសរសេរលើការភ្ជាប់ត្រជាក់ parse និង hash rules ទាំងមូល (Medium · ល្បឿន)**៖ PostgREST បង្វិលការភ្ជាប់ ➜ transaction ដំបូងលើការភ្ជាប់នីមួយៗបង់ថ្លៃ rules ពេញម្តងទៀត។ វាស់លើ production (ap-southeast-1 · ហៅពីភ្នំពេញ) ៖ `zoe_write_v2` p50 ៤០២ ms ដែល `zoe_read` · `zoe_pull_delta` ~២០៥ ms (ភាគច្រើនជាបណ្តាញ) ➜ Server ចំណាយ ~១៥៥ ms ក្នុងមួយការសរសេរ។ **ការកែ** ៖ តារាង `private.zoe_rule_nodes` ទុក rules មួយជួរក្នុងមួយ root · engine ផ្ទុកតែ root ដែលប៉ះ · ត្រា (stamp) ផ្ទៀងថាជួរមកពី `*_zoe_rules.sql` ដដែល · ប្រព័ន្ធ hash ចាស់ (`supabase-rules-hash-once.pg.test.ts`) ដកចេញព្រោះគ្មានអ្វីត្រូវ hash។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/supabase-rule-nodes.pg.test.ts` · `emu/supabase-rules-parity`។
@@ -853,6 +858,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `boot-runtime` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `camera-resume-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `checker-coverage` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `checker-location-test` | ផ្នែក ២ | — |
 | `cleanup-clock-guard-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `cleanup-interrupt-atomicity-test` | — | ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `clear-history-claim-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1018,6 +1024,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `shared-fns` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sheet-import-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
 | `slow-write-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ |
+| `source-locator` | ផ្នែក ២ | — |
 | `stale-clear-claim-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `stale-write` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `stall-guard-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ |

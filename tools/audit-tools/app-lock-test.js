@@ -181,7 +181,7 @@ check(/sessionStorage/.test(sliceFn(quotedRegexFunction + '\n' + siblingWithSess
     '⛔ function ដែលអាន sessionStorage ពិត នៅតែត្រូវវាស់');
 
 
-check(html.indexOf('id="appLockScreen"') !== -1, 'index.html មានអេក្រង់ចាក់សោ');
+check(html.indexOf('id="appLockScreen"') !== -1, 'JSX (ZoeW/src/app) មានអេក្រង់ចាក់សោ');
 check(/data-act="submitAppLockForm"/.test(html), 'ទម្រង់ដោះសោភ្ជាប់ទៅ submitAppLockForm (Enter ដំណើរការ)');
 check(/data-act="runAppLockBiometric"/.test(html), 'មានប៊ូតុងស្កេនក្រយៅដៃ/មុខលើអេក្រង់ចាក់សោ');
 // ⛔ វាល PIN មិនត្រូវប្រកាសខ្លួនជា `current-password` ទេ ៖
@@ -193,14 +193,14 @@ check(/data-act="runAppLockBiometric"/.test(html), 'មានប៊ូតុង�
 // វាល PIN ដទៃទាំង ៣ (`securityPinInput` · `newSecurityPinInput` · `confirmSecurityPinInput`) ប្រើ
 // `autocomplete="off"` រួចហើយ — វាលនេះត្រូវស៊ីគ្នា។
 const pinInputs = (html.match(/<input[^>]*id="(appLockPinInput|securityPinInput|newSecurityPinInput|confirmSecurityPinInput)"[^>]*>/g) || []);
-check(pinInputs.length === 4, 'រកឃើញវាល PIN ទាំង ៤ ក្នុង index.html', pinInputs.length);
+check(pinInputs.length === 4, 'រកឃើញវាល PIN ទាំង ៤ ក្នុង JSX (ZoeW/src/app)', pinInputs.length);
 check(pinInputs.every((t) => /autocomplete="off"/.test(t)),
     '⛔ គ្រប់វាល PIN ប្រកាស `autocomplete="off"` (កុំឲ្យ password manager យក PIN)',
     pinInputs.filter((t) => !/autocomplete="off"/.test(t)).join(' | '));
 check(/data-act="forgetAppLockPin"/.test(html), 'មានផ្លូវចេញ «ភ្លេច PIN?» — សោមិនត្រូវក្លាយជាអន្ទាក់');
 
 const initFn = sliceFn(appJs, 'initAppLock');
-check(initFn !== '', 'មាន initAppLock() ក្នុង app.js');
+check(initFn !== '', 'មាន initAppLock() ក្នុង ZoeW/src/**');
 // ⛔ ZoeW React ហៅវាតាម `oncePerPage('app-lock', initAppLock)` ក្នុងដំណាក់ boot
 //    ដំបូង (មុន `load` ➜ មុន Firebase) ➜ ទម្រង់ទាំង ២ ជាការហៅ top level ដដែល។
 // ⛔ App React ៖ ដំណាក់ boot ដំបូង `bootShell()` (មុន `load`) ហៅ `oncePerPage('app-lock', initAppLock)` ចំណែក Firebase

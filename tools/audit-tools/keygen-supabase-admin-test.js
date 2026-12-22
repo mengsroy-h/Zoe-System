@@ -126,7 +126,7 @@ function zoewApi() {
 console.log('=== keygen-supabase-admin ៖ ផ្ទាំងអ្នកលក់ ZoeKeyGen ↔ index.html ↔ migration ↔ ZoeW · Postgres ពិត ===');
 console.log('-- ០. លក្ខខណ្ឌចាំបាច់ --');
 ok('⛔ ស្រង់ function/ថេរ sb* និង helper ពី ZoeKeyGen/app.js បានគ្រប់ (parse ដោយ acorn)', missing.length === 0 && SB_FN_NAMES.length >= REQUIRED_SB.length, missing);
-ok('⛔ ស្រង់ helper Config Supabase ពិតរបស់ ZoeW ពី build វាស់ (ZoeW/app.js) បានគ្រប់', zoewMissing.length === 0, zoewMissing);
+ok('⛔ ស្រង់ helper Config Supabase ពិតរបស់ ZoeW ពី build វាស់ (ZoeW/src/**) បានគ្រប់', zoewMissing.length === 0, zoewMissing);
 ok('⛔ migration Supabase មាន (tenants · admin_create_tenant · admin_issue_invite · admin_issue_reset_code)',
     /create table public\.tenants/.test(migrationSql) && /create function public\.admin_create_tenant\(/.test(migrationSql)
     && /create function public\.admin_issue_invite\(/.test(migrationSql) && /create function public\.admin_issue_reset_code\(/.test(migrationSql));

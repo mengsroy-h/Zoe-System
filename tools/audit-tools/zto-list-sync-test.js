@@ -99,8 +99,8 @@ const listAuthRuntime = localAuthRuntime(ROOT, APP_SRC);
 
 // ─── ជាន់អប្បបរមា ៖ ថតទទេ ➜ គ្មានការអះអាងណាបៃតងបានឡើយ ───────────────────
 ok('ជាន់អប្បបរមា ៖ អាន Function បាន', FUNCTION_SRC.length > 8000, FUNCTION_SRC.length);
-ok('ជាន់អប្បបរមា ៖ អាន app.js បាន', APP_SRC.length > 200000, APP_SRC.length);
-ok('ជាន់អប្បបរមា ៖ អាន index.html បាន', HTML_SRC.length > 20000, HTML_SRC.length);
+ok('ជាន់អប្បបរមា ៖ អាន ZoeW/src/** បាន', APP_SRC.length > 200000, APP_SRC.length);
+ok('ជាន់អប្បបរមា ៖ អាន JSX (ZoeW/src/app) បាន', HTML_SRC.length > 20000, HTML_SRC.length);
 
 function installListClockFixture(context) {
     const NativeDate = Date;
@@ -1041,7 +1041,7 @@ function firstBody(requests) {
     const NEEDED_CONSTS = CLOCK_CONST_NAMES.map((name) => constOrStub(APP_SRC, name))
         .concat([shippedDecl(extractConst(APP_SRC, 'ztoListSignedProbe'), 'ztoListSignedProbe', 'const ztoListSignedProbe = new Map();'),
         shippedDecl(extractConst(APP_SRC, 'ztoListSignedEvidence'), 'ztoListSignedEvidence', 'const ztoListSignedEvidence = new Set();')]);
-    ok('⛔ ស្រង់ថេរនាឡិកា/ច្បាប់សម្អាតចេញពី `app.js` បាន',
+    ok('⛔ ស្រង់ថេរនាឡិកា/ច្បាប់សម្អាតចេញពី `ZoeW/src/**` បាន',
         CLOCK_CONST_NAMES.every((name) => !!extractConst(APP_SRC, name)), NEEDED_CONSTS);
     const parts = [];
     const missing = [];
@@ -1049,7 +1049,7 @@ function firstBody(requests) {
         if (!extractFn(APP_SRC, name)) missing.push(name);
         parts.push(fnOrStub(APP_SRC, name));
     });
-    ok('⛔ ស្រង់ function ចាំបាច់ចេញពី `app.js` បាន', missing.length === 0, missing);
+    ok('⛔ ស្រង់ function ចាំបាច់ចេញពី `ZoeW/src/**` បាន', missing.length === 0, missing);
 
     let classify = null;
     let sandbox0Stamp = () => NaN;
@@ -1216,7 +1216,7 @@ function firstBody(requests) {
     ACTIONS.forEach((name) => {
         ok('`' + name + '` ស្ថិតក្នុង `ACTION_ALLOWLIST`',
             !!ALLOW && ALLOW[1].indexOf('"' + name + '"') !== -1, true);
-        ok('`' + name + '` ជា function ពិតក្នុង `app.js`',
+        ok('`' + name + '` ជា function ពិតក្នុង `ZoeW/src/**`',
             !!extractFn(APP_SRC, name), true);
     });
 
@@ -1237,7 +1237,7 @@ function firstBody(requests) {
     // HTML wiring — CSP ៖ គ្មាន `on*=`
     ['ztoListSyncModal', 'ztoListSyncBody', 'ztoListSyncBtn', 'ztoListSyncState',
         'ztoListSyncFrom', 'ztoListSyncTo'].forEach((id) => {
-        ok('`index.html` មាន `#' + id + '`', HTML_SRC.indexOf('id="' + id + '"') !== -1, true);
+        ok('`JSX (ZoeW/src/app)` មាន `#' + id + '`', HTML_SRC.indexOf('id="' + id + '"') !== -1, true);
     });
     ok('⛔ ប៊ូតុងបញ្ជីប្រើ `data-act` (គ្មាន `onclick=`)',
         /id="ztoListSyncBtn"[^>]*data-act="openZtoListSyncModal"/.test(HTML_SRC)
@@ -1479,7 +1479,7 @@ function firstBody(requests) {
         importFn.indexOf('Promise.all(queue') === -1 && importFn.indexOf('queue.map(') === -1, true);
     ok('`importZtoListRows` ស្ថិតក្នុង `ACTION_ALLOWLIST`',
         !!ALLOW && ALLOW[1].indexOf('"importZtoListRows"') !== -1, true);
-    ok('`index.html` មានប៊ូតុងបញ្ចូល `#ztoListSyncImportBtn`',
+    ok('`JSX (ZoeW/src/app)` មានប៊ូតុងបញ្ចូល `#ztoListSyncImportBtn`',
         HTML_SRC.indexOf('id="ztoListSyncImportBtn"') !== -1, true);
     ok('⛔ ប៊ូតុងបញ្ចូលប្រើ `data-act` (គ្មាន `onclick=`)',
         /id="ztoListSyncImportBtn"[^>]*data-act="importZtoListRows"/.test(HTML_SRC), true);
@@ -2273,7 +2273,7 @@ function firstBody(requests) {
                 // `applyBarcodeCloseChange()` (ទ្វារដដែលនឹងការចុចបិទដោយដៃ) · កញ្ចប់ **មានក្នុង ZoeW ហើយនៅបើក** ➜ បិទតាមទ្វារដដែល
                 // (គោរពកុងតាក់ «បិទតាម ZTO ស្វ័យប្រវត្តិ») · ⛔ គ្មាន claim/ការរក្សាទុកទី ២ · ⛔ កញ្ចប់បិទស្រាប់មិនប៉ះ។
                 const evidence = box.__signedEvidence;
-                ok('ជាន់អប្បបរមា ៖ `ztoListSignedEvidence` មានក្នុង `app.js` ពិត',
+                ok('ជាន់អប្បបរមា ៖ `ztoListSignedEvidence` មានក្នុង `ZoeW/src/**` ពិត',
                     !!extractConst(APP_SRC, 'ztoListSignedEvidence'), !!extractConst(APP_SRC, 'ztoListSignedEvidence'));
                 const youngAt = zoneText(NOW - 86400000);
                 reset();
@@ -2661,7 +2661,7 @@ function firstBody(requests) {
         const urlFn = extractFn(APP_SRC, 'buildZtoListApiUrl') || '';
         const fetchFn = extractFn(APP_SRC, 'fetchZtoListPage') || '';
         const enabledFn = extractFn(APP_SRC, 'ztoListSyncEnabled') || '';
-        ok('⛔ ស្រង់ផ្លូវបញ្ជីខាង client ចេញពី `app.js` បាន',
+        ok('⛔ ស្រង់ផ្លូវបញ្ជីខាង client ចេញពី `ZoeW/src/**` បាន',
             !!urlFn && !!fetchFn && !!enabledFn,
             { url: urlFn.length, fetch: fetchFn.length, enabled: enabledFn.length });
 
@@ -2685,11 +2685,11 @@ function firstBody(requests) {
         const dead = ['ztoListSiteCode', 'openZtoListSiteModal', 'saveZtoListSiteCode',
             'closeZtoListSiteModal', 'zoew_zto_list_site_v1'];
         const left = dead.filter((name) => APP_SRC.indexOf(name) !== -1);
-        ok('⛔ ផ្ទៃបញ្ចូលលេខសាខាដោយដៃ ត្រូវដកចេញទាំងស្រុងពី `app.js`',
+        ok('⛔ ផ្ទៃបញ្ចូលលេខសាខាដោយដៃ ត្រូវដកចេញទាំងស្រុងពី `ZoeW/src/**`',
             left.length === 0, left.join(' · '));
         const leftHtml = ['ztoListSiteModal', 'ztoListSiteInput']
             .filter((name) => HTML_SRC.indexOf(name) !== -1);
-        ok('⛔ ហើយប្រអប់របស់វាត្រូវដកចេញពី `index.html` ដែរ',
+        ok('⛔ ហើយប្រអប់របស់វាត្រូវដកចេញពី `JSX (ZoeW/src/app)` ដែរ',
             leftHtml.length === 0, leftHtml.join(' · '));
     }
 

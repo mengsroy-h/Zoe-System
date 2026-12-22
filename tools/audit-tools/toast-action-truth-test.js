@@ -1,6 +1,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { at } = require('./source-locator.js');
 const acorn = require('acorn');
 const { modulePrograms } = require('./audit-module-ast');
 const vm = require('vm');
@@ -90,7 +91,7 @@ function unmarkedStaticToasts(source) {
             const explicitKind = node.arguments[1] && node.arguments[1].type === 'Literal' && node.arguments[1].value;
             if (!explicitKind) {
                 staticToastHeads(node.arguments[0]).forEach((head) => {
-                    if (head && !TOAST_SEMANTIC_MARK.test(head)) rows.push(node.loc.start.line + ': ' + head.slice(0, 80));
+                    if (head && !TOAST_SEMANTIC_MARK.test(head)) rows.push((source === APP ? at('app.js', node.loc.start.line) : 'probe:' + node.loc.start.line) + ': ' + head.slice(0, 80));
                 });
             }
         }

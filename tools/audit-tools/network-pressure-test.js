@@ -33,7 +33,7 @@ function ok(label, cond, detail) {
     else { fail++; console.log('  FAIL  ' + label + (detail !== undefined ? '\n        ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : '')); }
 }
 
-// === ផ្នែកទី ១ — ច្បាប់ស្តាទិចលើ app.js ===
+// === ផ្នែកទី ១ — ច្បាប់ស្តាទិចលើ ZoeW/src/** ===
 {
     const app = fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8');
     ok('ZoeW: មានពិដានចំនួនការស្វែងរកស្របគ្នា', /AUTO_LOOKUP_MAX_IN_FLIGHT/.test(app));

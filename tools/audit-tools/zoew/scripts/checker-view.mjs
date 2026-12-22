@@ -131,16 +131,74 @@ function typeRanges(sf, src) {
     return ranges;
 }
 
-function applyRemovals(src, ranges) {
-    ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
-    let out = '';
-    let at = 0;
-    for (const [a, b] of ranges) {
-        if (b <= at) continue;
-        out += src.slice(at, Math.max(a, at));
-        at = b;
+/**
+ * អត្ថបទដែល **ចងចាំទីតាំងដើម** ៖ `pos[i]` = ទីតាំងតួអក្សរទី i ក្នុងឯកសារប្រភព។ រាល់ការប្តូរឆ្លងកាត់ `edit()` ➜ ផែនទី
+ * បន្ទាត់ (`lineMap()`) មកពីការតាមដានពិត មិនមែនការទាយ ➜ checker ប្រាប់ `ZoeW/src/…:<បន្ទាត់>` ត្រឹមត្រូវ។
+ */
+export class TracedText {
+    constructor(source) {
+        this.source = source;
+        this.text = source;
+        this.pos = new Int32Array(source.length);
+        for (let i = 0; i < source.length; i++) this.pos[i] = i;
     }
-    return out + src.slice(at);
+
+    /** `[ចាប់ផ្តើម, ចប់, អត្ថបទជំនួស?]` ៖ ជួរដែលជាន់គ្នារួមគ្នា · អត្ថបទជំនួសទទួលទីតាំងនៃកន្លែងដែលវាជំនួស */
+    edit(edits) {
+        if (!edits.length) return this;
+        edits.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+        const { text, pos } = this;
+        const kept = [];
+        const slices = [];
+        let size = 0;
+        let at = 0;
+        const keep = (from, to) => { if (to > from) { kept.push(text.slice(from, to)); slices.push(pos.subarray(from, to)); size += to - from; } };
+        for (const [a, b, replacement] of edits) {
+            if (b < at || (b === at && a < b)) continue;
+            keep(at, a);
+            if (replacement) {
+                kept.push(replacement);
+                slices.push(new Int32Array(replacement.length).fill(a < pos.length ? pos[a] : this.source.length));
+                size += replacement.length;
+            }
+            at = b;
+        }
+        keep(at, text.length);
+        const next = new Int32Array(size);
+        let to = 0;
+        for (const part of slices) { next.set(part, to); to += part.length; }
+        this.text = kept.join('');
+        this.pos = next;
+        return this;
+    }
+
+    replace(re, replacement) {
+        re.lastIndex = 0;
+        return this.edit([...this.text.matchAll(re)].map((m) => [m.index, m.index + m[0].length, typeof replacement === 'function' ? replacement(...m) : replacement]));
+    }
+
+    /** បន្ទាត់ក្នុងប្រភព (ចាប់ពី ១) របស់បន្ទាត់នីមួយៗក្នុងអត្ថបទ · បន្ទាត់ទទេ ➜ 0 */
+    lineMap() {
+        const starts = [0];
+        for (let i = 0; i < this.source.length; i++) if (this.source[i] === '\n') starts.push(i + 1);
+        const lineOf = (offset) => {
+            let low = 0;
+            let high = starts.length - 1;
+            while (low < high) {
+                const mid = (low + high + 1) >> 1;
+                if (starts[mid] <= offset) low = mid; else high = mid - 1;
+            }
+            return low + 1;
+        };
+        const out = [];
+        let at = 0;
+        for (const line of this.text.split('\n')) {
+            const first = line.search(/\S/);
+            out.push(first < 0 ? 0 : lineOf(this.pos[at + first]));
+            at += line.length + 1;
+        }
+        return out;
+    }
 }
 
 function tokens(code) {
@@ -154,8 +212,13 @@ function tokens(code) {
 
 /** លុប syntax របស់ type ដោយរក្សាអត្ថបទផ្សេងទៀតដដែល — ផ្ទៀងផ្ទាត់ token ទល់ token ជាមួយ Node */
 export function eraseTypes(tsSource, fileName) {
+    return eraseTypesTraced(tsSource, fileName).text;
+}
+
+function eraseTypesTraced(tsSource, fileName) {
     const sf = ts.createSourceFile(fileName, tsSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-    const js = applyRemovals(tsSource, typeRanges(sf, tsSource));
+    const traced = new TracedText(tsSource).edit(typeRanges(sf, tsSource));
+    const js = traced.text;
     const mine = tokens(js);
     const node = tokens(stripTypeScriptTypes(tsSource, { mode: 'strip' }));
     const n = Math.max(mine.length, node.length);
@@ -164,27 +227,27 @@ export function eraseTypes(tsSource, fileName) {
             throw new Error('eraseTypes ៖ token ខុសពី stripTypeScriptTypes ក្នុង ' + fileName + ' (token ' + i + ' ៖ ' + mine[i] + ' ≠ ' + node[i] + ')');
         }
     }
-    return js;
+    return traced;
 }
 
 const VITE_ENV = { PROD: 'true', DEV: 'false', SSR: 'false', MODE: '"production"', BASE_URL: '"./"' };
 
-function replaceImportMetaEnv(js) {
-    const out = js.replace(/import\.meta\.env\.([A-Za-z_$][\w$]*)/g, (m, key) => (key in VITE_ENV ? VITE_ENV[key] : 'undefined'));
-    if (/import\.meta/.test(out)) throw new Error('checker-view ៖ `import.meta` ដែលមិនស្គាល់នៅសល់');
-    return out;
+function replaceImportMetaEnv(traced) {
+    traced.replace(/import\.meta\.env\.([A-Za-z_$][\w$]*)/g, (m, key) => (key in VITE_ENV ? VITE_ENV[key] : 'undefined'));
+    if (/import\.meta/.test(traced.text)) throw new Error('checker-view ៖ `import.meta` ដែលមិនស្គាល់នៅសល់');
 }
 
-function removeComments(js) {
+function removeComments(traced) {
     const ranges = [];
-    acorn.parse(js, { ecmaVersion: 'latest', sourceType: 'module', onComment: (block, text, start, end) => ranges.push([start, end]) });
-    let out = applyRemovals(js, ranges);
+    acorn.parse(traced.text, { ecmaVersion: 'latest', sourceType: 'module', onComment: (block, text, start, end) => ranges.push([start, end]) });
+    traced.edit(ranges);
     // ជួរដែលនៅសល់តែ whitespace ក្រោយដក comment ➜ ដក · whitespace ខាងចុងជួរ ➜ ដក
-    out = out.split('\n').map((l) => l.replace(/[ \t]+$/, '')).join('\n');
-    return out.replace(/\n{3,}/g, '\n\n');
+    traced.replace(/[ \t]+$/gm, '');
+    traced.replace(/(?<=\n\n)\n+/g, '');
 }
 
-function stripModuleSyntax(js, fileName) {
+function stripModuleSyntax(traced, fileName) {
+    const js = traced.text;
     const sf = ts.createSourceFile(fileName, js, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
     const ranges = [];
     for (const st of sf.statements) {
@@ -203,10 +266,11 @@ function stripModuleSyntax(js, fileName) {
             }
         }
     }
-    return applyRemovals(js, ranges);
+    traced.edit(ranges);
 }
 
-function indentOutsideTemplates(js, fileName) {
+function indentOutsideTemplates(traced, fileName) {
+    const js = traced.text;
     const sf = ts.createSourceFile(fileName, js, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
     const spans = [];
     const visit = (n) => {
@@ -215,13 +279,14 @@ function indentOutsideTemplates(js, fileName) {
     };
     visit(sf);
     const inside = (at) => spans.some(([a, b]) => at > a && at < b);
-    let out = '';
+    const indents = [];
     let at = 0;
     for (const line of js.split('\n')) {
-        out += (line.length && !inside(at) ? '    ' : '') + line + '\n';
+        if (line.length && !inside(at)) indents.push([at, at, '    ']);
         at += line.length + 1;
     }
-    return out;
+    indents.push([js.length, js.length, '\n']);
+    traced.edit(indents);
 }
 
 /** module មួយ ➜ អត្ថបទក្នុងទិដ្ឋភាព */
@@ -231,7 +296,8 @@ function indentOutsideTemplates(js, fileName) {
  * **identifier / member chain សុទ្ធ** (គ្មានការហៅ) ⛔ ហើយផ្ទៀងផ្ទាត់ថា AST (acorn ដោយគ្មាន `preserveParens`)
  * **ដូចគ្នាបេះបិទ** មុន/ក្រោយ ➜ វាប្តូរតែការសរសេរ មិនមែនអត្ថន័យ។
  */
-function unwrapRedundantParens(js, fileName) {
+function unwrapRedundantParens(traced, fileName) {
+    const js = traced.text;
     const opts = { ecmaVersion: 'latest', sourceType: 'module' };
     const simple = (n) => n.type === 'Identifier' || n.type === 'ThisExpression'
         || (n.type === 'MemberExpression' && !n.optional && (!n.computed || n.property.type === 'Literal') && simple(n.object));
@@ -248,36 +314,45 @@ function unwrapRedundantParens(js, fileName) {
         }
     };
     visit(acorn.parse(js, Object.assign({ preserveParens: true }, opts)));
-    if (!ranges.length) return js;
-    const out = applyRemovals(js, ranges);
+    if (!ranges.length) return;
+    const out = traced.edit(ranges).text;
     const shape = (src) => JSON.stringify(acorn.parse(src, opts), (k, v) => (k === 'start' || k === 'end' || k === 'raw' ? undefined : v));
     if (shape(out) !== shape(js)) throw new Error('unwrapRedundantParens ៖ AST ប្តូរក្នុង ' + fileName);
-    return out;
 }
 
 /**
  * ទិដ្ឋភាព **script** (គ្មាន module · គ្មាន indent) ៖ `src/sw/sw.ts` ➜ `sw.js` ដែលអានបាន។ `defines` ៖ `{ __X__: 'literal JS' }`
  * ជំនួស identifier ដូច `define` របស់ esbuild (ការជំនួសតាមអក្សរ លើព្រំដែនពាក្យ)។
  */
-export function scriptView(tsSource, fileName, defines) {
-    let js = eraseTypes(tsSource, fileName);
-    js = unwrapRedundantParens(js, fileName);
+export function scriptViewTraced(tsSource, fileName, defines) {
+    const traced = eraseTypesTraced(tsSource, fileName);
+    unwrapRedundantParens(traced, fileName);
     for (const [name, value] of Object.entries(defines || {})) {
         const re = new RegExp('\\b' + name + '\\b', 'g');
-        if (!re.test(js)) throw new Error('scriptView ៖ រក ' + name + ' មិនឃើញក្នុង ' + fileName);
-        js = js.replace(re, value);
+        if (!re.test(traced.text)) throw new Error('scriptView ៖ រក ' + name + ' មិនឃើញក្នុង ' + fileName);
+        traced.replace(re, value);
     }
-    js = removeComments(js);
-    return js.replace(/^\s+/, '');
+    removeComments(traced);
+    return traced.replace(/^\s+/g, '');
+}
+
+export function scriptView(tsSource, fileName, defines) {
+    return scriptViewTraced(tsSource, fileName, defines).text;
+}
+
+export function moduleViewTraced(tsSource, fileName) {
+    const traced = eraseTypesTraced(tsSource, fileName);
+    unwrapRedundantParens(traced, fileName);
+    replaceImportMetaEnv(traced);
+    removeComments(traced);
+    stripModuleSyntax(traced, fileName);
+    traced.replace(/^\n+/g, '');
+    indentOutsideTemplates(traced, fileName);
+    return traced;
 }
 
 export function moduleView(tsSource, fileName) {
-    let js = eraseTypes(tsSource, fileName);
-    js = unwrapRedundantParens(js, fileName);
-    js = replaceImportMetaEnv(js);
-    js = removeComments(js);
-    js = stripModuleSyntax(js, fileName);
-    return indentOutsideTemplates(js.replace(/^\n+/, ''), fileName);
+    return moduleViewTraced(tsSource, fileName).text;
 }
 
 /** `<ឃ្លាំង>.<វាល>` ➜ `<វាល>` សម្រាប់តែ state ដើម */
@@ -298,6 +373,11 @@ export function aliasStateFields(text, stateGroups) {
 
 /** ជំនួសតួ function កម្រិតកំពូល `name` ក្នុងអត្ថបទ module (ត្រូវមានពិតម្តងគត់) */
 export function overrideFunction(text, name, replacement, originals) {
+    const [start, end, body] = overrideEdit(text, name, replacement, originals);
+    return text.slice(0, start) + body + text.slice(end);
+}
+
+export function overrideEdit(text, name, replacement, originals) {
     const re = new RegExp('^(    )(async )?function ' + name + '\\s*\\(', 'm');
     const m = re.exec(text);
     if (!m) throw new Error('checker-view ៖ រក function ' + name + ' មិនឃើញ (override)');
@@ -311,7 +391,7 @@ export function overrideFunction(text, name, replacement, originals) {
     if (end < 0) throw new Error('checker-view ៖ តួ function ' + name + ' មិនបិទ');
     if (re.exec(text.slice(end))) throw new Error('checker-view ៖ function ' + name + ' មាន ២ ដង');
     if (originals) originals.push(text.slice(m.index, end));
-    return text.slice(0, m.index) + '    ' + replacement + text.slice(end);
+    return [m.index, end, '    ' + replacement];
 }
 
 /**
@@ -340,9 +420,10 @@ export function refSelectorsFromJsx(refNames, tsxSources) {
  *    ពិត** នៃឃ្លាំង (អត្ថបទតម្លៃដំបូងដដែលបេះបិទ) ➜ `aliasStateFields()` ធ្វើឲ្យ `<ឃ្លាំង>.<វាល>` = `<វាល>` រួចហើយ។
  *    ⛔ វាលដែលរកមិនឃើញក្នុង literal ➜ បោះកំហុស (មិនទាយតម្លៃ)។
  */
-export function stateDeclarations(stateModuleView, stateGroups) {
+export function stateDeclarations(stateModuleView, stateGroups, offsets) {
     const ast = acorn.parse(stateModuleView, { ecmaVersion: 'latest', sourceType: 'script' });
     const inits = {};
+    const starts = {};
     const visit = (node) => {
         if (!node || typeof node.type !== 'string') return;
         if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'createStore' &&
@@ -351,6 +432,7 @@ export function stateDeclarations(stateModuleView, stateGroups) {
             for (const prop of node.arguments[1].properties) {
                 if (prop.type !== 'Property' || prop.key.type !== 'Identifier') continue;
                 inits[store + '.' + prop.key.name] = stateModuleView.slice(prop.value.start, prop.value.end);
+                starts[store + '.' + prop.key.name] = prop.start;
             }
         }
         for (const key of Object.keys(node)) {
@@ -366,6 +448,7 @@ export function stateDeclarations(stateModuleView, stateGroups) {
             const init = inits[store + '.' + f.name];
             if (init === undefined) throw new Error('checker-view ៖ រកតម្លៃដំបូងរបស់ ' + store + '.' + f.name + ' មិនឃើញ');
             lines.push('    let ' + f.name + ' = ' + init.replace(/\n\s*/g, ' ') + ';');
+            if (offsets) offsets.push(starts[store + '.' + f.name]);
         }
     }
     return lines.join('\n') + '\n';

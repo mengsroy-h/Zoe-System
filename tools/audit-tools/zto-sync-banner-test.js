@@ -86,9 +86,9 @@ ok('⛔ លុបការហៅជុំបោសពិតក្នុង PIN �
 ok('⛔ អ្នកយាម PIN មិនច្រឡំអត្ថបទ ឈ្មោះ function ឬការហៅក្នុង function ផ្សេង',
     scopedFunctionCalls('function completePinUnlock() { const text = "scheduleZtoStatusSweep()"; void scheduleZtoStatusSweep; scheduleZtoStatusSweep(60000); function unused() { scheduleZtoStatusSweep(); } } function other() { scheduleZtoStatusSweep(); }', 'completePinUnlock', 'scheduleZtoStatusSweep').calls.length === 0);
 
-ok('អាន app.js បាន (ជាន់អប្បបរមា)', APP_SRC.length > 100000, APP_SRC.length);
-ok('អាន index.html បាន (ជាន់អប្បបរមា)', HTML_SRC.length > 20000, HTML_SRC.length);
-ok('index.html មានរបា `ztoSyncBanner`', HTML_SRC.indexOf('id="ztoSyncBanner"') !== -1);
+ok('អាន ZoeW/src/** បាន (ជាន់អប្បបរមា)', APP_SRC.length > 100000, APP_SRC.length);
+ok('អាន JSX (ZoeW/src/app) បាន (ជាន់អប្បបរមា)', HTML_SRC.length > 20000, HTML_SRC.length);
+ok('JSX (ZoeW/src/app) មានរបា `ztoSyncBanner`', HTML_SRC.indexOf('id="ztoSyncBanner"') !== -1);
 ok('⛔ របាលាក់តាមលំនាំដើម (class `hidden`)',
     /<div class="zto-sync-banner hidden" id="ztoSyncBanner"/.test(HTML_SRC));
 ok('⛔ របាហៅតាម `data-act` (គ្មាន `onclick=`)',
@@ -97,7 +97,7 @@ ok('សកម្មភាពស្ថិតក្នុង ACTION_ALLOWLIST',
     APP_SRC.indexOf('"recheckZtoPickupStatus"') !== -1
     && APP_SRC.indexOf('"openZtoSyncModal"') !== -1
     && APP_SRC.indexOf('"closeZtoSyncModal"') !== -1);
-ok('index.html មានប្រអប់ `ztoSyncModal` និងបញ្ជី `ztoSyncList`',
+ok('JSX (ZoeW/src/app) មានប្រអប់ `ztoSyncModal` និងបញ្ជី `ztoSyncList`',
     HTML_SRC.indexOf('id="ztoSyncModal"') !== -1 && HTML_SRC.indexOf('id="ztoSyncList"') !== -1);
 ok('⛔ ប្រអប់មានប៊ូតុងពិនិត្យម្តងទៀត និងបិទ (គ្មាន `onclick=`)',
     /id="ztoSyncModal"[\s\S]{0,900}data-act="recheckZtoPickupStatus"/.test(HTML_SRC)
@@ -107,7 +107,7 @@ ok('⛔ សាលក្រមរស់ក្នុង localStorage ពិត',
 
 // ⛔ អ្នកយាមចាស់ពិនិត្យតែ literal តែមួយ ➜ វាមិនចាប់ `fb.set()` ·
 // `runTransaction` · ការប៉ះ `isDeducted` ឬ node ចំណូលទេ។ ត្រង់នេះយើងស្រង់
-// **ម៉ូឌុលពិត** ចេញពី `app.js` រួចទាមទារថាគ្មាន token លុយ/Firebase ណាមួយ
+// **ម៉ូឌុលពិត** ចេញពី `ZoeW/src/**` រួចទាមទារថាគ្មាន token លុយ/Firebase ណាមួយ
 // នៅក្នុងវាសោះ។
 //
 // ⛔ **ការពិតប្រែនៅ 2026-09-11 (សំណើអ្នកប្រើ)** ៖ ម៉ូឌុលនេះឥឡូវ **សរសេរបាន**
@@ -127,7 +127,7 @@ function ztoStatusModuleSource(appSrc) {
 }
 
 // App React ៖ ម៉ូឌុលជា **ឯកសារ** (`audit-module-views.json` ពី build វាស់) ➜ ម៉ូឌុលគឺឯកសារដែល **និយាមន័យ**
-// `recheckZtoPickupStatus` (ដេរីវេ មិនមែនឈ្មោះឯកសាររឹង) ➜ ការកាត់តាមទីតាំងអក្សរក្នុង `app.js` ដែលរៀបតាមឯកសារ
+// `recheckZtoPickupStatus` (ដេរីវេ មិនមែនឈ្មោះឯកសាររឹង) ➜ ការកាត់តាមទីតាំងអក្សរក្នុង `ZoeW/src/**` ដែលរៀបតាមឯកសារ
 // នឹងលាយម៉ូឌុលផ្សេងចូល ➜ token លុយក្លែងក្លាយ។
 function ztoStatusModuleOf(appDir, appSrc) {
     const viewsFile = path.join(appDir, 'audit-module-views.json');
@@ -137,7 +137,7 @@ function ztoStatusModuleOf(appDir, appSrc) {
     return owners.length === 1 ? views[owners[0]] : '';
 }
 const ZTO_MODULE = ztoStatusModuleOf(APP_DIR, APP_SRC);
-ok('លក្ខខណ្ឌចាំបាច់ ៖ ស្រង់ម៉ូឌុលស្ថានភាព ZTO ចេញពី app.js ពិត',
+ok('លក្ខខណ្ឌចាំបាច់ ៖ ស្រង់ម៉ូឌុលស្ថានភាព ZTO ចេញពី ZoeW/src/** ពិត',
     ZTO_MODULE.length > 2000 && ZTO_MODULE.indexOf('runZtoStatusSweep') !== -1,
     ZTO_MODULE.length);
 
@@ -536,7 +536,7 @@ const openItem = (code) => ({ id: 'x1', phone: '011', barcodes: [{ code: code, i
     console.log('\n== ១០. ស្នាមភ្ជាប់ ៖ ឈ្មោះវាលរវាង Function និង App ==');
 
     // ⛔ សំណួរទី ៧ នៃវិន័យឧបករណ៍ ៖ ឈ្មោះវាលរស់នៅ **២ ឯកសារ** ៖ Function
-    // ផលិតវា ហើយ `app.js` អានវា។ តេស្តនីមួយៗចាក់សោ *ខាងខ្លួន* ដោយ literal
+    // ផលិតវា ហើយ `ZoeW/src/**` អានវា។ តេស្តនីមួយៗចាក់សោ *ខាងខ្លួន* ដោយ literal
     // ➜ ការស៊ីគ្នាជាការចៃដន្យ មិនមែនការវាស់។ ត្រង់នេះយើងដេរីវេឈ្មោះចេញពី
     // Function ពិត រួចទាមទារឲ្យ App អានឈ្មោះ **ដដែល**។
     const FN_PATH = path.join(APP_DIR, 'netlify', 'functions', '_shared', 'zto-order-detail-core.cjs');
@@ -1619,7 +1619,7 @@ const openItem = (code) => ({ id: 'x1', phone: '011', barcodes: [{ code: code, i
         const evalClamp = (parts, vw) => Math.min(Math.max(px(parts[0], vw), px(parts[1], vw)), px(parts[2], vw));
         const ztoClamp = clampOf('.zto-sync-modal-content');
         const genericClamp = clampOf('.modal-content');
-        ok('លក្ខខណ្ឌចាំបាច់ ៖ អាន max-width ទាំង ២ ជួរចេញពី style.css បាន',
+        ok('លក្ខខណ្ឌចាំបាច់ ៖ អាន max-width ទាំង ២ ជួរចេញពី ZoeW/src/styles/*.css បាន',
             !!(ztoClamp && genericClamp), { ztoClamp: ztoClamp, genericClamp: genericClamp });
         if (ztoClamp && genericClamp) {
             const VW = 1280;
@@ -1722,7 +1722,7 @@ const openItem = (code) => ({ id: 'x1', phone: '011', barcodes: [{ code: code, i
         if (!m) return 0;
         try { return Function('"use strict";return (' + m[1] + ');')(); } catch (e) { return 0; }
     })();
-    ok('ផ្នែក ១៤ ៖ អាន TTL និងកូនសោ store ចេញពី app.js ពិត (មិនមែន literal)',
+    ok('ផ្នែក ១៤ ៖ អាន TTL និងកូនសោ store ចេញពី ZoeW/src/** ពិត (មិនមែន literal)',
         TRASH_TTL_MS > 0 && TRASH_STORE_KEY !== '', { TRASH_TTL_MS, TRASH_STORE_KEY });
 
     const trashGate = await page.evaluate((arg) => {

@@ -1,0 +1,299 @@
+// ⛔ ថ្នាក់កំហុស ៖ **checker ប្រាប់កន្លែងកំហុសខុស ឬប្រាប់ឯកសារដែលគ្មានក្នុង project**។
+//
+// ZoeW ជា React (`ZoeW/src/**`) តែ checker វាស់ទិដ្ឋភាពដែល build បង្កើត។ «FAIL … ZoeW/dist-audit/ZoeW/app.js បន្ទាត់ 8763» នាំអ្នកជួសជុលទៅ
+// ឯកសារដែលមិនកែបាន។ `source-locator.js` + `audit-source-map.json` ប្តូរវាទៅ `ZoeW/src/<ឯកសារ>:<បន្ទាត់>` ➜ អ្នកយាមនេះវាស់ ៖
+//   ១. ផែនទី ៖ រាល់បន្ទាត់នៃទិដ្ឋភាពចង្អុលទៅបន្ទាត់ប្រភពដែលមានឈ្មោះដដែលពិត
+//   ២. ឥរិយាបថ ៖ checker ក្លែងដែលធ្លាក់ ឬបោះ error ក្នុង `vm` ➜ output ប្រាប់ឯកសារ:បន្ទាត់ត្រឹមត្រូវ · output បៃតងមិនប្រែ
+//   ៣. អត្ថបទ ៖ គ្មាន tool ណាហៅឈ្មោះឯកសារ project ដែលមិនមាន (string · comment)
+//   ៤. `run-all.sh` ៖ រាយកន្លែងកំហុសនៅចុង · annotation និង job summary របស់ GitHub · output ឯកជនមិនលេច
+'use strict';
+process.exitCode = 1;
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const cp = require('child_process');
+
+const ROOT = path.resolve(process.env.CHECKERLOC_APP_DIR || path.join(__dirname, '../..'));
+const REPO = ROOT.split(path.sep).join('/').split('/ZoeW/dist-audit/')[0];
+const TOOLS = path.join(ROOT, 'tools/audit-tools');
+const VIEWS = [path.join(ROOT, 'ZoeW'), path.join(ROOT, 'ZoeW/dist-audit/ZoeW')].find((dir) => fs.existsSync(path.join(dir, 'app.js'))) || path.join(ROOT, 'ZoeW');
+const acorn = require(require.resolve('acorn', { paths: [path.join(REPO, 'ZoeW'), path.join(__dirname, '../../ZoeW'), __dirname] }));
+
+let pass = 0, fail = 0;
+function check(condition, label, detail) {
+    if (condition) { pass++; console.log('  ok    ' + label); return; }
+    fail++;
+    console.log('  FAIL  ' + label + (detail === undefined ? '' : '\n        ' + (Array.isArray(detail) ? detail.slice(0, 20).join('\n        ') : String(detail))));
+}
+const read = (file) => { try { return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); } catch (e) { return ''; } };
+const words = (text) => text.match(/[A-Za-z_$][\w$-]{3,}/g) || [];
+
+// ── ១. ផែនទីបន្ទាត់ ────────────────────────────────────────────────────────
+console.log('=== checker-location ៖ សារកំហុសចង្អុលទៅឯកសារ និងបន្ទាត់ពិតក្នុង project ===');
+let map = null;
+try { map = JSON.parse(read(path.join(VIEWS, 'audit-source-map.json'))); } catch (e) {}
+check(!!map, 'build វាស់ផលិតផែនទីបន្ទាត់ `audit-source-map.json`', 'រកមិនឃើញក្នុង ' + VIEWS + ' ➜ checker មិនអាចប្រាប់បន្ទាត់ក្នុង ZoeW/src');
+const sources = new Map();
+const sourceLines = (file) => {
+    if (!sources.has(file)) sources.set(file, read(path.join(REPO, file)).split('\n'));
+    return sources.get(file);
+};
+// ⛔ build ប្តូរតួ function ពីរក្នុង `core/modals.ts` (ប្រអប់ React ➜ promise) ➜ បន្ទាត់ជំនួសចង្អុលត្រឹមការប្រកាស
+const REPLACED = { file: 'ZoeW/src/core/modals.ts', max: 10 };
+// ពាក្យដែល JSX transform បង្កើតក្នុង `components.js` (មិនមានក្នុង `.tsx`)
+const JSX_RUNTIME = /^(?:jsxs?|__PURE__|import|export|from|react|jsx-runtime|jsx-?|Fragment|children|className|void|null|true|false)$/;
+const FLOOR = { 'app.js': 40000, 'sw.js': 300, 'style.css': 3000, 'components.js': 3000 };
+if (map) {
+    const missing = map.files.filter((file) => !fs.existsSync(path.join(REPO, file)));
+    check(map.files.length >= 200 && !missing.length, 'រាល់ឯកសារក្នុងផែនទីមានពិតក្នុង project (' + map.files.length + ')', missing);
+    for (const [view, floor] of Object.entries(FLOOR)) {
+        const text = read(path.join(VIEWS, view)).split('\n');
+        const covered = new Set();
+        const wrong = [];
+        let compared = 0, replaced = 0;
+        for (const [from, id, lines] of map.views[view] || []) {
+            lines.forEach((number, i) => {
+                covered.add(from + i);
+                const shown = text[from - 1 + i] || '';
+                const names = words(shown.replace(/\\u\{?[0-9A-Fa-f]+\}?|\\x[0-9A-Fa-f]{2}/g, ' ')).filter((name) => view !== 'components.js' || !JSX_RUNTIME.test(name));
+                if (!number && view === 'components.js') return;
+                if (!number) { if (shown.trim()) wrong.push(view + ':' + (from + i) + ' គ្មានបន្ទាត់ប្រភព ៖ ' + shown.trim().slice(0, 80)); return; }
+                compared++;
+                const original = sourceLines(map.files[id])[number - 1] || '';
+                if (!names.length || names.some((name) => original.includes(name)) || /\b__[A-Z_]+__\b/.test(original)) return;
+                if (map.files[id] === REPLACED.file && ++replaced <= REPLACED.max) return;
+                wrong.push(map.files[id] + ':' + number + ' ≠ ' + shown.trim().slice(0, 80));
+            });
+        }
+        text.forEach((line, i) => { if (line.trim() && !/^\/\/ === src\//.test(line) && !covered.has(i + 1)) wrong.push(view + ':' + (i + 1) + ' ក្រៅផែនទី ៖ ' + line.trim().slice(0, 80)); });
+        // ⛔ `components.js` ៖ JSX transform រួមធាតុបិទ និងធាតុបន្ទាប់ក្នុងបន្ទាត់តែមួយ ➜ អនុញ្ញាតត្រឹម ២% · ទិដ្ឋភាពផ្សេង ០
+        const allowed = view === 'components.js' ? compared * 0.02 : 0;
+        check(compared >= floor && wrong.length <= allowed, 'ទិដ្ឋភាព ' + view + ' ៖ រាល់បន្ទាត់ចង្អុលទៅបន្ទាត់ប្រភពត្រឹមត្រូវ (' + compared + ' ≥ ' + floor + ')', wrong.length ? [wrong.length + ' បន្ទាត់ខុស', ...wrong] : compared);
+    }
+    for (const table of ['names', 'ids']) {
+        const wrong = [];
+        let total = 0;
+        for (const [name, places] of Object.entries(map[table])) for (const [id, line] of places) {
+            total++;
+            if (!(sourceLines(map.files[id])[line - 1] || '').includes(name)) wrong.push(name + ' ➜ ' + map.files[id] + ':' + line);
+        }
+        check(total >= 150 && !wrong.length, (table === 'ids' ? 'id ក្នុង JSX' : 'function និងថេរ') + ' ៖ បន្ទាត់ប្រកាសត្រឹមត្រូវ (' + total + ')', wrong.length ? wrong : total);
+    }
+}
+
+// ── ២. ឥរិយាបថ ៖ checker ក្លែងដែលធ្លាក់ ───────────────────────────────────────────
+const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-location-')));
+process.on('exit', () => { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {} });
+const FAKE = path.join(TMP, 'ZoeW/dist-audit/measure-root');
+const FAKE_TOOLS = path.join(FAKE, 'tools/audit-tools');
+fs.mkdirSync(FAKE_TOOLS, { recursive: true });
+fs.symlinkSync(VIEWS, path.join(FAKE, 'ZoeW'));
+fs.symlinkSync(path.join(REPO, 'ZoeW/src'), path.join(TMP, 'ZoeW/src'));
+fs.symlinkSync(path.join(REPO, 'docs'), path.join(TMP, 'docs'));
+fs.symlinkSync(path.dirname(path.dirname(require.resolve('acorn', { paths: [path.join(REPO, 'ZoeW'), path.join(__dirname, '../../ZoeW'), __dirname] }))).replace(/\/acorn$/, ''), path.join(TMP, 'ZoeW/node_modules'));
+for (const name of ['source-locator.js', 'react-view.js', 'runall-exit-guard.cjs', 'runall-report.cjs']) if (fs.existsSync(path.join(TOOLS, name))) fs.copyFileSync(path.join(TOOLS, name), path.join(FAKE_TOOLS, name));
+function runFixture(name, source, env, preload = ['--require', path.join(FAKE_TOOLS, 'runall-exit-guard.cjs')]) {
+    const file = path.join(FAKE_TOOLS, name);
+    fs.writeFileSync(file, source);
+    const clean = Object.assign({}, process.env, { ZOE_RUNALL_EXIT_GUARD: '1' }, env || {});
+    delete clean.CHECKERLOC_APP_DIR;
+    const r = cp.spawnSync(process.execPath, [...preload, file], { cwd: FAKE, env: clean, encoding: 'utf8', timeout: 60000 });
+    return { status: r.status, out: String(r.stdout || '') + String(r.stderr || '') };
+}
+/** កន្លែងប្រកាស function រកដោយអានប្រភពផ្ទាល់ (មិនប្រើផែនទី) */
+function declared(name) {
+    const pattern = new RegExp('^\\s*(?:export\\s+)?(?:async\\s+)?function\\s+' + name.replace(/\$/g, '\\$') + '\\s*[(<]');
+    const found = [];
+    (function walk(dir) {
+        for (const entry of fs.readdirSync(path.join(REPO, dir), { withFileTypes: true })) {
+            const rel = dir + '/' + entry.name;
+            if (entry.isDirectory()) walk(rel);
+            else if (/\.tsx?$/.test(entry.name)) sourceLines(rel).forEach((line, i) => { if (pattern.test(line)) found.push(rel + ':' + (i + 1)); });
+        }
+    })('ZoeW/src');
+    return found;
+}
+const SAMPLES = ['removeSingleBarcode', 'claimAndCleanupItem', 'executeRestoreItem', 'toggleCloseStatus', 'deleteSingleItem', 'initFirebase'];
+for (const name of SAMPLES) {
+    const places = declared(name);
+    const r = runFixture('fx-named-test.js', [
+        "'use strict';",
+        'function check(ok, label) { console.log((ok ? \'  ok    \' : \'  FAIL  \') + label); }',
+        "check(true, 'ករណីបៃតង');",
+        'check(false, ' + JSON.stringify(name + '() ឆ្លើយខុស') + ');',
+        'process.exitCode = 1;'
+    ].join('\n'));
+    check(places.length === 1 && r.out.includes('📍 កូដ   ៖ ' + places[0] + ' ' + name + '()') && r.out.includes('📍 តេស្ត ៖ tools/audit-tools/fx-named-test.js:4'),
+        'FAIL ដែលនិយាយពី ' + name + '() ➜ កូដ ' + (places[0] || '?') + ' និងបន្ទាត់ការអះអាង', r.out.trim().slice(0, 600));
+}
+for (const name of SAMPLES.slice(0, 4)) {
+    const file = (declared(name)[0] || ':').split(':')[0];
+    const r = runFixture('fx-thrown-test.js', [
+        "'use strict';",
+        "const fs = require('fs'), path = require('path'), vm = require('vm');",
+        "const source = fs.readFileSync(path.join(__dirname, '../../ZoeW/app.js'), 'utf8');",
+        'const at = source.search(/^ *(?:async )?function ' + name + '\\(/m);',
+        "const code = source.slice(at, source.slice(at).search(/^ {0,4}\\}$/m) + at + 5).trim();",
+        'const context = vm.createContext({});',
+        "vm.runInContext('// បន្ទាត់បន្ថែម\\n\\n' + code, context);",
+        'vm.runInContext(' + JSON.stringify(name + '({}, {}, {})') + ', context);'
+    ].join('\n'));
+    const place = /📍 កន្លែងបោះកំហុស ៖ (\S+):(\d+)/.exec(r.out);
+    const shown = (/evalmachine\.<anonymous>:\d+\n(.*)\n/.exec(r.out) || [])[1] || '';
+    const original = place ? sourceLines(place[1])[Number(place[2]) - 1] || '' : '';
+    check(r.status !== 0 && !!place && place[1] === file && words(shown).length > 0 && words(shown).every((word) => original.includes(word)),
+        'error ដែលបោះក្នុង vm ពី ' + name + '() ➜ បន្ទាត់ប្រភពពិតដែលបោះ' + (place ? ' (' + place[1] + ':' + place[2] + ')' : ''), r.out.trim().slice(0, 700));
+}
+{
+    const [segment] = map ? (map.views['app.js'] || []).filter((s) => map.files[s[1]] === 'ZoeW/src/features/barcode-ops.ts') : [];
+    const offset = segment ? segment[2].findIndex((line, i) => i > 50 && line) : -1;
+    const number = segment ? segment[0] + offset : 1;
+    const exact = segment ? 'ZoeW/src/features/barcode-ops.ts:' + segment[2][offset] : 'គ្មាន';
+    const legacy = 'ZoeW/' + 'app.js';
+    const r = runFixture('fx-line-test.js', "console.log('  FAIL  claimAndCleanupItem() ខុស');\nconsole.log('        " + legacy + ':' + number + "  លម្អិត');\nconsole.log('  ok    " + legacy + " ត្រឹមត្រូវ');\nprocess.exitCode = 1;\n");
+    check(r.out.includes(exact + '  លម្អិត'), 'លេខបន្ទាត់របស់ទិដ្ឋភាពក្នុងសារ ➜ ' + exact, r.out.trim());
+    check(!/📍 កូដ/.test(r.out) && /📍 តេស្ត/.test(r.out), 'checker ប្រាប់ឯកសារ:បន្ទាត់រួច ➜ មិនបន្ថែមការទាយពីឈ្មោះ function', r.out.trim());
+    check(r.out.includes('ok    ZoeW/src/** ត្រឹមត្រូវ') && !r.out.includes(legacy), 'ឈ្មោះទិដ្ឋភាពដែលគ្មានក្នុង project ត្រូវជំនួសដោយប្រភពពិត', r.out.trim());
+    const document = runFixture('fx-document-test.js', "console.log('  FAIL  docs/HISTORY.md ខ្វះជួរ');\nprocess.exitCode = 1;\n");
+    check(document.out.includes('📍 ឯកសារ ៖ docs/HISTORY.md') && !/📍 កូដ/.test(document.out), 'សារដែលនិយាយពីឯកសារ project ➜ ចង្អុលឯកសារនោះ មិនទាយ function', document.out.trim());
+    const guessed = runFixture('fx-guess-test.js', "const wanted = ['removeSingleBarcode'];\nconst found = wanted.length > 1;\nconsole.log((found ? '  ok    ' : '  FAIL  ') + 'លទ្ធផលមិនត្រូវ');\nprocess.exitCode = 1;\n");
+    check(!/📍 កូដ +៖/.test(guessed.out) && /📍 តេស្ត/.test(guessed.out), 'សារដែលមិនប្រាប់ឈ្មោះ ➜ មិនប្រកាសការទាយជា «កូដ» ប្រាកដ', guessed.out.trim());
+    const green = "console.log('  ok    ១ 📍 ទីតាំង');\nconsole.log({ a: 1 });\nconsole.log('សរុប 1 ok, 0 FAIL');\nprocess.exitCode = 0;\n";
+    const on = runFixture('fx-green-test.js', green), off = runFixture('fx-green-test.js', green, { ZOE_SOURCE_LOCATOR: '0' });
+    check(on.status === 0 && on.out === off.out, 'output បៃតងនៅដដែលបេះបិទ', on.out);
+}
+{
+    // ផ្លូវដែលរត់ដោយដៃ ៖ គ្មាន exit guard មានតែ `react-view.js` (ផ្លូវ run-all ត្រូវវាស់ដោយ fixture ខាងលើទាំងអស់)
+    const [place] = declared('removeSingleBarcode');
+    const source = "console.log('  FAIL  removeSingleBarcode() ខុស');\nprocess.exitCode = 1;\n";
+    const byHand = runFixture('fx-hand-test.js', "require('./react-view.js');\n" + source, {}, []);
+    const without = runFixture('fx-hand-test.js', source, {}, []);
+    check(byHand.out.includes('📍 កូដ   ៖ ' + place + ' removeSingleBarcode()') && !without.out.includes('📍'), 'checker ដែលរត់ដោយដៃ (តាម react-view.js គ្មាន run-all) ក៏ប្រាប់កន្លែងពិត', byHand.out.trim().slice(0, 600));
+}
+
+// ── ៣. ឈ្មោះឯកសារក្នុង tool ត្រូវមានពិត ──────────────────────────────────────────
+const PROJECT_REF = /(?<![\w./@$}*-])((?:ZoeW|ZoeKeyGen|supabase|tools|docs|\.github|\.claude)\/[\w./@-]+\.(?:tsx?|[cm]?js|css|html|json|sql|md|sh|ya?ml|gs|cmd|ps1|kt|java|xml))(?![\w*])/g;
+const BARE_VIEW = /(?<![\w./-])(?:app|components)\.js(?![\w])|(?<![\w./-])style\.css(?![\w])/;
+// ⛔ ឈ្មោះដែលជាឧទាហរណ៍ ឬឯកសារដែល build ផលិតក្រៅ `ZoeW/dist-audit` ៖ មួយធាតុ = មួយហេតុផល
+const NAMED_EXAMPLES = new Set([
+    'tools/audit-tools/x.js',              // «ឧ. tools/audit-tools/x.js» ក្នុងការពន្យល់ទម្រង់ពាក្យបញ្ជា
+    'tools/audit-tools/other.js'           // mutation របស់ repository-contract-test ៖ wrapper ខុសឈ្មោះត្រូវបដិសេធ
+]);
+// ឈ្មោះ fixture ដែល checker បង្កើតក្នុងថតបណ្តោះអាសន្នរបស់ខ្លួន (`fx-*` · `fixture-*` · `zz-*`)
+const FIXTURE_NAME = /(?:^|\/)(?:fx|fixture|zz)-[\w.-]+$/;
+const exists = (rel) => fs.existsSync(path.join(REPO, rel)) || rel.startsWith('ZoeW/dist-audit/') || NAMED_EXAMPLES.has(rel) || FIXTURE_NAME.test(rel);
+/** string ដែលមនុស្សអាន (មានដកឃ្លា ឬអក្សរខ្មែរ) + comment ➜ `[{ line, text, comment }]` */
+function prose(file, source) {
+    const out = [];
+    const comments = [];
+    const ast = acorn.parse(source, { ecmaVersion: 'latest', sourceType: file.endsWith('.mjs') ? 'module' : 'script', allowHashBang: true, allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true, locations: true, onComment: comments });
+    for (const c of comments) c.value.split('\n').forEach((text, i) => out.push({ line: c.loc.start.line + i, text, comment: true }));
+    (function walk(node) {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) { node.forEach(walk); return; }
+        if (typeof node.type !== 'string') return;
+        const text = node.type === 'Literal' && typeof node.value === 'string' ? node.value : node.type === 'TemplateElement' ? node.value.cooked : null;
+        if (text && (/[\u1780-\u17FF]/.test(text) || /\S \S/.test(text))) out.push({ line: node.loc.start.line, text, comment: false });
+        for (const key in node) if (key !== 'loc') walk(node[key]);
+    })(ast);
+    return out;
+}
+function ghostNames(file, source) {
+    const out = [];
+    const dual = /ZoeKeyGen/.test(source);
+    for (const { line, text, comment } of prose(file, source)) {
+        const khmer = /[\u1780-\u17FF]/.test(text);
+        if (!comment && !khmer && /[;={}]/.test(text)) continue;
+        for (const m of text.matchAll(PROJECT_REF)) if (!exists(m[1])) out.push(file + ':' + line + ' ' + m[1]);
+        const bare = !comment && khmer && !dual && BARE_VIEW.exec(text);
+        if (bare) out.push(file + ':' + line + ' ' + bare[0]);
+    }
+    return out;
+}
+{
+    const legacy = 'ZoeW/' + 'app.js';
+    const probes = [["x('FAIL ក្នុង " + legacy + "');", 1], ['// ស្រង់ពី `' + legacy + '`\n', 1], ["x('រកក្នុង app" + ".js');", 1], ["x('ZoeKeyGen/app.js ខុស');", 0],
+        ["x('ក្នុង ZoeW/dist-audit/ZoeW/app.js');", 0], ["x('/app.js?a ជា URL ខ្មែរ');", 0], ["read('" + legacy + "');", 0], ["x('ZoeW/src/features/" + "gone-module.ts ខុស');", 1]];
+    const wrong = probes.filter(([source, count]) => ghostNames('probe.js', source).length !== count).map(([source]) => source.trim());
+    check(!wrong.length, 'ការស្កេនឈ្មោះអាចធ្លាក់ ៖ ឈ្មោះចាស់ត្រូវចាប់ · ផ្លូវពិត URL និងការអានឯកសារវាស់មិនត្រូវចោទ', wrong);
+    const files = [];
+    (function walk(dir) {
+        for (const entry of fs.readdirSync(path.join(TOOLS, dir), { withFileTypes: true })) {
+            if (entry.name === 'node_modules' || entry.isSymbolicLink()) continue;
+            const rel = dir ? dir + '/' + entry.name : entry.name;
+            if (entry.isDirectory()) walk(rel);
+            else if (/\.[cm]?js$/.test(entry.name)) files.push(rel);
+        }
+    })('');
+    const ghosts = [];
+    let unread = 0;
+    for (const file of files) { try { ghosts.push(...ghostNames(file, read(path.join(TOOLS, file)))); } catch (e) { unread++; ghosts.push(file + ' parse មិនបាន ៖ ' + e.message); } }
+    check(files.length >= 240 && !unread, 'ស្កេន tool គ្រប់ឯកសារ (' + files.length + ' ≥ 240)', unread);
+    check(!ghosts.length, 'គ្មាន tool ណាហៅឯកសារ project ដែលមិនមាន' + (ghosts.length ? ' (' + ghosts.length + ')' : ''), ghosts);
+}
+
+// ផ្លូវក្នុងពាក្យបញ្ជារបស់ workflow (`node …` · `bash …` · vitest) ៖ ពី root ឬពី `ZoeW/` (`npm --prefix ZoeW`)
+function workflowGhosts(file, source) {
+    const out = [];
+    source.split('\n').forEach((text, i) => {
+        if (/^\s*#/.test(text)) return;
+        for (const m of text.matchAll(/(?<![\w./@$}*{:\\-])((?:\.\.\/)*(?:[\w.@-]+\/)+[\w.@-]+\.(?:[cm]?js|tsx?|sh|ps1|cmd))(?![\w*])/g)) {
+            if (/(?:^|\/)(?:dist|dist-audit|node_modules)\//.test(m[1])) continue;
+            if (![REPO, path.join(REPO, 'ZoeW')].some((base) => fs.existsSync(path.join(base, m[1])))) out.push(file + ':' + (i + 1) + ' ' + m[1]);
+        }
+    });
+    return out;
+}
+{
+    const dir = path.join(ROOT, '.github/workflows');
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => /\.ya?ml$/.test(name)) : [];
+    const ghosts = files.flatMap((name) => workflowGhosts('.github/workflows/' + name, read(path.join(dir, name))));
+    const probe = workflowGhosts('probe.yml', '  run: npm --prefix ZoeW run test -- tests/' + 'gone.test.ts\n  run: node tools/audit-tools/checker-location-test.js\n');
+    check(files.length >= 5 && probe.length === 1 && !ghosts.length, 'workflow ហៅតែឯកសារដែលមានពិត (' + files.length + ' ≥ 5)', ghosts);
+}
+
+// ── ៤. run-all.sh ៖ កន្លែងកំហុសនៅចុងការរត់ និងក្នុង GitHub ─────────────────────────────────
+const runall = read(path.join(TOOLS, 'run-all.sh'));
+const begin = runall.search(/^#@runner-begin$/m), end = runall.search(/^#@runner-end$/m);
+const engine = begin !== -1 && end > begin ? runall.slice(begin, end) : '';
+const reporter = path.join(FAKE_TOOLS, 'runall-report.cjs');
+check(/^RUNALL_REPORT="\$PWD\/tools\/audit-tools\/runall-report\.cjs"$/m.test(runall.slice(end)) && !/RUNALL_REPORT=/.test(engine),
+    'run-all.sh បើករបាយការណ៍ទីតាំងក្រៅប្លុកម៉ាស៊ីន ➜ meta-checker មិនសរសេរ annotation ក្លែង');
+function runEngine(enabled) {
+    fs.mkdirSync(path.join(FAKE_TOOLS, 'emu'), { recursive: true });
+    fs.writeFileSync(path.join(FAKE_TOOLS, 'fx-red-test.js'), "console.log('  ok    ១');\nconsole.log('  FAIL  removeSingleBarcode() ខុស 100% ៖ ក, ខ');\nconsole.log('❌ ធ្លាក់ 1/2');\nprocess.exitCode = 1;\n");
+    fs.writeFileSync(path.join(FAKE_TOOLS, 'fx-quiet-test.js'), "console.log('  ok    ១');\nprocess.exitCode = 0;\n");
+    fs.writeFileSync(path.join(FAKE_TOOLS, 'emu', 'import-paired-ci-runner.js'), "console.log('  FAIL  ZZPRIVATE ក្នុង ZoeW/src/main.tsx:1');\nprocess.exitCode = 1;\n");
+    const summary = path.join(TMP, 'summary.md');
+    fs.writeFileSync(summary, '');
+    const harness = path.join(TMP, 'harness.sh');
+    fs.writeFileSync(harness, 'pass=0; fail=0; skip=0; partial=0\nCHECKER_TIMEOUT=30\nif command -v timeout >/dev/null 2>&1; then HAS_TIMEOUT=1; else HAS_TIMEOUT=0; fi\n' + engine + '\n'
+        + 'runall_prepare_command() { RUNALL_COMMAND=("$@"); }\n' + (enabled ? 'RUNALL_REPORT="$PWD/tools/audit-tools/runall-report.cjs"\n' : '')
+        + 'run "ក្រហម" node tools/audit-tools/fx-red-test.js\nrun "បៃតង" node tools/audit-tools/fx-quiet-test.js\nrun "ឯកជន" node tools/audit-tools/emu/import-paired-ci-runner.js\nrunall_drain\nrunall_summary\n');
+    const env = Object.assign({}, process.env);
+    for (const key of Object.keys(env)) if (/^RUNALL_|^GITHUB_|^ZOE_REPO_ROOT$|^CHECKERLOC_/.test(key)) delete env[key];
+    Object.assign(env, { RUNALL_STATE: '', GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summary, GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r', GITHUB_SHA: 'abc', ZOE_REPO_ROOT: enabled ? TMP : REPO });
+    fs.mkdirSync(path.join(TMP, 'tools'), { recursive: true });
+    if (!fs.existsSync(path.join(TMP, 'tools/audit-tools'))) fs.symlinkSync(FAKE_TOOLS, path.join(TMP, 'tools/audit-tools'));
+    const r = cp.spawnSync('bash', [harness], { cwd: FAKE, env, encoding: 'utf8', timeout: 90000 });
+    const out = String(r.stdout || '') + String(r.stderr || '');
+    return { out, tail: out.slice(Math.max(0, out.indexOf('================'))), summary: read(summary) };
+}
+if (engine && fs.existsSync(reporter)) {
+    const place = declared('removeSingleBarcode')[0];
+    const [file, line] = place.split(':');
+    const on = runEngine(true), off = runEngine(false);
+    check(on.tail.includes('📍 កន្លែងកំហុស') && on.tail.includes(place + ' removeSingleBarcode()') && on.tail.includes('tools/audit-tools/fx-red-test.js:2'),
+        'សេចក្តីសង្ខេបចុងក្រោយរាយ checker ធ្លាក់ ជាមួយកូដ និងតេស្ត ឯកសារ:បន្ទាត់', on.tail.slice(0, 900));
+    const row = on.tail.split('\n').find((text) => text.startsWith('::error ')) || '';
+    check(row.startsWith('::error file=' + file + ',line=' + line + ',title=') && row.includes('100%25') && !on.tail.split('\n').some((text) => /^::(?!error )/.test(text)),
+        'GitHub annotation ចង្អុលបន្ទាត់កូដពិត និង escape `%`', row || on.tail.slice(0, 600));
+    check(on.summary.includes('https://github.com/o/r/blob/abc/' + file + '#L' + line) && on.summary.includes('| ក្រហម') || on.summary.includes('**ក្រហម**') && on.summary.includes('#L' + line),
+        'job summary មានតារាងតំណទៅបន្ទាត់កូដ', on.summary.slice(0, 600));
+    check(!(on.out + on.summary).includes('ZZPRIVATE') && on.tail.includes('ឯកជន'), 'output ឯកជននៃ paired runner មិនលេចក្នុងរបាយការណ៍', on.tail.slice(0, 600));
+    check(!on.tail.split('\n').some((text) => /^\s*(?:FAIL\s|\*\*\* FAIL|SKIP|ok    )/.test(text)), 'បន្ទាត់របាយការណ៍មិនមើលទៅដូចលទ្ធផល checker', on.tail.slice(0, 600));
+    check(!off.out.includes('::error') && !off.summary, 'ម៉ាស៊ីនដែលរត់លើ fixture (គ្មាន RUNALL_REPORT) មិនសរសេរ annotation ឬ summary', off.out.slice(0, 600));
+} else check(false, 'run-all.sh មានរបាយការណ៍ទីតាំង `runall-report.cjs`', 'រកមិនឃើញក្នុង tree នេះ');
+
+console.log(fail ? '\n❌ ធ្លាក់ ' + fail + ' / ok ' + pass : '\n✅ checker-location ' + pass + '/' + pass);
+process.exitCode = fail ? 1 : 0;

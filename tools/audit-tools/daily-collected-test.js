@@ -26,7 +26,7 @@
 // ៥. ⛔ **ការសម្អាត ៧ ថ្ងៃជាការលុបដែលបំផ្លាញ** ➜ ត្រូវការនាឡិកា server ពិត
 //    (`cleanupClockIsTrustworthy()`) និងទិដ្ឋភាពស្រស់ — ដូចការសម្អាតដទៃ។
 //
-// ៦. ⛔ **ស្នាមភ្ជាប់ឈ្មោះ node រវាង `app.js` និង rules ពិត** — ការសរសេរទៅ
+// ៦. ⛔ **ស្នាមភ្ជាប់ឈ្មោះ node រវាង `ZoeW/src/**` និង rules ពិត** — ការសរសេរទៅ
 //    path ដែល rules មិនស្គាល់ ➜ `permission_denied` ស្ងាត់ៗលើផលិតកម្ម។
 'use strict';
 const { modulePrograms } = require('./audit-module-ast');
@@ -67,8 +67,8 @@ const protocolRuntime = moduleRuntime(ROOT, SRC, [{ path: 'src/core/clock.ts', e
 const HTML = readOr(INDEX_HTML);
 const RULES = readOr(RULES_JSON);
 
-ok('ជាន់អប្បបរមា ៖ អាន app.js បាន', SRC.length > 200000, SRC.length);
-ok('ជាន់អប្បបរមា ៖ អាន index.html បាន', HTML.length > 20000, HTML.length);
+ok('ជាន់អប្បបរមា ៖ អាន ZoeW/src/** បាន', SRC.length > 200000, SRC.length);
+ok('ជាន់អប្បបរមា ៖ អាន JSX (ZoeW/src/app) បាន', HTML.length > 20000, HTML.length);
 ok('ជាន់អប្បបរមា ៖ អាន rules បាន', RULES.length > 2000, RULES.length);
 
 function sliceFn(src, name) {
@@ -106,7 +106,7 @@ const WANT = ['collectedSetFromRecord', 'collectedMarkValueOf', 'collectedDayOfS
 const missing = WANT.filter((n) => !sliceFn(SRC, n));
 const bodies = WANT.map((n) => sliceFn(SRC, n) || ('function ' + n + '() { return undefined; }')).concat(
     ['reconcileCollectedPriceState'].map(n => sliceFn(SRC, n) || '')).join('\n');
-ok('⛔ ស្រង់ function ចាំបាច់ទាំងអស់ចេញពី `app.js` ពិត', missing.length === 0, missing);
+ok('⛔ ស្រង់ function ចាំបាច់ទាំងអស់ចេញពី `ZoeW/src/**` ពិត', missing.length === 0, missing);
 
 const NODE = 'zoew_daily_collected_cod_dod';
 
@@ -333,8 +333,8 @@ scenario('១០. ⛔ វា *មិនមែន* លុយ ៖ គ្មាន�
     });
 });
 
-scenario('១១. ⛔ ស្នាមភ្ជាប់ ៖ ឈ្មោះ node ត្រូវស៊ីគ្នា app.js ↔ rules', () => {
-    ok('`app.js` សរសេរទៅ node នោះ', SRC.indexOf(NODE) !== -1, NODE);
+scenario('១១. ⛔ ស្នាមភ្ជាប់ ៖ ឈ្មោះ node ត្រូវស៊ីគ្នា ZoeW/src/** ↔ rules', () => {
+    ok('`ZoeW/src/**` សរសេរទៅ node នោះ', SRC.indexOf(NODE) !== -1, NODE);
     ok('⛔ rules ពិតស្គាល់ node នោះ', RULES.indexOf('"' + NODE + '"') !== -1, NODE);
     let parsed = null;
     try { parsed = JSON.parse(RULES).rules[NODE]; } catch (_) { parsed = null; }

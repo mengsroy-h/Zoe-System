@@ -322,17 +322,17 @@ function body(res) {
             !!budget && Number(budget[1]) <= 10000, budget && budget[1]);
 
         // ⛔ ឯកសារក៏អះអាងអំពី **ពិដានខាង client** ដែរ ➜ លេខនោះត្រូវអាន
-        // ចេញពី `ZoeW/app.js` ពិត។ វាឃ្លាតរួចម្តងក្នុងជុំ 2.25.8 (ឯកសារ
+        // ចេញពី `ZoeW/src/**` ពិត។ វាឃ្លាតរួចម្តងក្នុងជុំ 2.25.8 (ឯកសារ
         // នៅរាយ ២០ វិ./១៨ វិ. ខណៈកូដជា ១៣/១១)។
         let APP = '';
         try { APP = fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8'); } catch (_) { APP = ''; }
-        ok('ជាន់អប្បបរមា៖ អាន ZoeW/app.js បាន', APP.length > 100000);
+        ok('ជាន់អប្បបរមា៖ អាន ZoeW/src/** បាន', APP.length > 100000);
         [
             ['ZTO_AUTO_LOOKUP_TIMEOUT_MS', 'ស្កេន'],
             ['ZTO_TEST_TIMEOUT_MS', 'ប៊ូតុងសាកល្បង']
         ].forEach((pair) => {
             const m = APP.match(new RegExp('const\\s+' + pair[0] + '\\s*=\\s*(\\d+)'));
-            if (!m) { ok('ស្នាមភ្ជាប់៖ រក ' + pair[0] + ' ក្នុង app.js', false); return; }
+            if (!m) { ok('ស្នាមភ្ជាប់៖ រក ' + pair[0] + ' ក្នុង ZoeW/src/**', false); return; }
             const seconds = Number(m[1]) / 1000;
             // ឯកសារសរសេរជាលេខខ្មែរ ➜ បម្លែងមុនផ្គូផ្គង។ ⛔ ការផ្គូផ្គង
             // វាស់ **លេខ** មិនមែន **ការជ្រើសពាក្យ ឬសញ្ញា bold** ទេ (មេរៀន

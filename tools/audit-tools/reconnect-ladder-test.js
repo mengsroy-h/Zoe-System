@@ -9,7 +9,7 @@
 // ដែលជិតរួច** ហើយចាប់ផ្តើមឡើងវិញ។ មុនការភ្ជាប់ជោគជ័យលើកដំបូង backoff របស់
 // SDK នៅតូច ➜ **គ្មានអ្វីត្រូវ reset** ➜ ការចំណាយសុទ្ធសាធ។
 //
-// ⚠️ តេស្តនេះរត់កូដពិតចេញពី `app.js` ធៀបនឹង **គំរូ** នៃ connection របស់ RTDB
+// ⚠️ តេស្តនេះរត់កូដពិតចេញពី `ZoeW/src/**` ធៀបនឹង **គំរូ** នៃ connection របស់ RTDB
 // (backoff min · ×multiplier · max ស្រង់ពី `@firebase/database` ដែល App ដំឡើងពិត ៖ ១ វិ. · ×1.3 · ៥ នាទីសម្រាប់ client
 // ធម្មតា — ⛔ មិនមែន ៣០ វិ. ដែលជាតម្លៃ admin ៖ គំរូចាស់សរសេរដោយដៃ ៣០ វិ. ➜ SDK ភ្ជាប់វិញក្នុង ៣០ វិ. ជានិច្ច ➜
 // mutation «watchdog ឈប់ក្រោយជំហានដំបូង» រស់រានលើការដាច់ server វែង (A649))។
@@ -58,7 +58,7 @@ const FNS = ['clearReconnectWatchdog', 'canCycleDatabaseConnection', 'forceDatab
     'scheduleReconnectWatchdog', 'nudgeDatabaseConnection'];
 const missing = FNS.filter((n) => !sliceFn(n));
 if (missing.length) {
-    console.log('  FAIL   រកមុខងារមិនឃើញក្នុង app.js: ' + missing.join(', '));
+    console.log('  FAIL   រកមុខងារមិនឃើញក្នុង ZoeW/src/**: ' + missing.join(', '));
     console.log('\nសរុប: 0 ok, 1 FAIL');
     process.exit(1);
 }

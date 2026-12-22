@@ -26,9 +26,10 @@
 //    **បដិសេធ** ៖ CSP ទប់ ➜ `onerror` បាញ់ ➜ សារពិតលេច។)
 //
 // ⚠️ ឯកសារនេះរត់ **`sw.js` ពិត** ក្នុង `vm` និង **`loadScriptOnce()` ពិត**
-// ដែលស្រង់ចេញពី `app.js` — មិនមែនកូដចម្លងទេ។
+// ដែលស្រង់ចេញពី `ZoeW/src/**` — មិនមែនកូដចម្លងទេ។
 const fs = require('fs');
 const path = require('path');
+const { sourceLabel } = require('./source-locator.js');
 const vm = require('vm');
 
 const ROOT = process.env.STALLGUARD_APP_DIR || path.join(__dirname, '../..');
@@ -168,7 +169,7 @@ const shellJs = (app) => require('./react-view').swShell(ROOT, app).appJs.replac
 
 async function swSection() {
     for (const app of APPS) {
-        console.log('\n== ' + app + '/sw.js — បណ្តាញភ្ជាប់តែស្លាប់ ==');
+        console.log('\n== ' + sourceLabel(app, 'sw.js') + ' — បណ្តាញភ្ជាប់តែស្លាប់ ==');
 
         // ១ — ធនធានដែល cache **មិន**មាន + បណ្តាញព្យួរ
         //     ⛔ នេះជាផ្លូវរបស់ `./vendor/xlsx.full.min.js` ពេល
@@ -224,7 +225,7 @@ async function swSection() {
     }
 }
 
-// ================= ផ្នែក ២ — `loadScriptOnce()` ពិតចេញពី app.js =================
+// ================= ផ្នែក ២ — `loadScriptOnce()` ពិតចេញពី ZoeW/src/** =================
 
 function sliceFn(src, name) {
     const head = src.indexOf('function ' + name + '(');
@@ -241,8 +242,8 @@ async function scriptSection() {
     console.log('\n== ZoeW ៖ `loadScriptOnce()` ក្រោមធនធានដែលមិនដែលឆ្លើយ ==');
     const src = fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8');
     const body = sliceFn(src, 'loadScriptOnce');
-    if (!body) { ok('ZoeW ៖ រកឃើញ `loadScriptOnce()` ក្នុង app.js', false, 'រកមិនឃើញ'); return; }
-    ok('ZoeW ៖ រកឃើញ `loadScriptOnce()` ក្នុង app.js', true);
+    if (!body) { ok('ZoeW ៖ រកឃើញ `loadScriptOnce()` ក្នុង ZoeW/src/**', false, 'រកមិនឃើញ'); return; }
+    ok('ZoeW ៖ រកឃើញ `loadScriptOnce()` ក្នុង ZoeW/src/**', true);
 
     const clock = makeClock();
     const appended = [];

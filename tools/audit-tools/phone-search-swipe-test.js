@@ -30,7 +30,7 @@ process.on('uncaughtException', (e) => {
 
 function sliceFn(src, name) {
     const start = src.indexOf('function ' + name + '(');
-    if (start === -1) throw new Error('not found: function ' + name + ' — មុខងារនេះបាត់ពី app.js');
+    if (start === -1) throw new Error('not found: function ' + name + ' — មុខងារនេះបាត់ពី ZoeW/src/**');
     let depth = 0, i = src.indexOf('{', src.indexOf(')', start)), started = false;
     for (; i < src.length; i++) {
         if (src[i] === '{') { depth++; started = true; }
@@ -541,19 +541,19 @@ console.log('\n=== លើអេក្រង់ធំ ការអូសមិន
         'អូសឡើងលើកុំព្យូទ័រ ➜ គ្មានផលប៉ះពាល់');
 }
 
-console.log('\n=== ការតភ្ជាប់ក្នុង index.html និង style.css ===');
+console.log('\n=== ការតភ្ជាប់ក្នុង JSX (ZoeW/src/app) និង ZoeW/src/styles/*.css ===');
 {
     const html = fs.readFileSync(path.join(ROOT, 'ZoeW', 'index.html'), 'utf8');
     const css = fs.readFileSync(path.join(ROOT, 'ZoeW', 'style.css'), 'utf8');
-    ok(html.indexOf('id="dataSideSection"') !== -1, 'index.html មាន id="dataSideSection"');
-    ok(html.indexOf('id="dataMainSection"') !== -1, 'index.html មាន id="dataMainSection"');
-    ok(html.indexOf('id="dragHandle"') !== -1, 'index.html មានដងអូស id="dragHandle"');
-    ok(/\.page-side\.collapsed\s*\{/.test(css), 'style.css មានច្បាប់ .page-side.collapsed');
-    ok(/\.page-side\.search-focus\s*\{/.test(css), 'style.css មានច្បាប់ .page-side.search-focus');
-    ok(/\.drag-handle-bar\s*\{/.test(css), 'style.css មានច្បាប់ .drag-handle-bar');
+    ok(html.indexOf('id="dataSideSection"') !== -1, 'JSX (ZoeW/src/app) មាន id="dataSideSection"');
+    ok(html.indexOf('id="dataMainSection"') !== -1, 'JSX (ZoeW/src/app) មាន id="dataMainSection"');
+    ok(html.indexOf('id="dragHandle"') !== -1, 'JSX (ZoeW/src/app) មានដងអូស id="dragHandle"');
+    ok(/\.page-side\.collapsed\s*\{/.test(css), 'ZoeW/src/styles/*.css មានច្បាប់ .page-side.collapsed');
+    ok(/\.page-side\.search-focus\s*\{/.test(css), 'ZoeW/src/styles/*.css មានច្បាប់ .page-side.search-focus');
+    ok(/\.drag-handle-bar\s*\{/.test(css), 'ZoeW/src/styles/*.css មានច្បាប់ .drag-handle-bar');
     ok(/@supports \(-webkit-touch-callout: none\)[\s\S]*?\.app-pages\.history-expanded \.table-responsive\s*\{[\s\S]*?overscroll-behavior-y:\s*none/.test(css),
         'iOS full-screen list បិទ rubber-band ខាងក្នុង; Android CSS នៅក្រៅប្លុកនេះ');
-    ok(src.indexOf('setupSwipeGestures();') !== -1, 'app.js ហៅ setupSwipeGestures() ពេលចាប់ផ្តើម');
+    ok(src.indexOf('setupSwipeGestures();') !== -1, 'ZoeW/src/** ហៅ setupSwipeGestures() ពេលចាប់ផ្តើម');
     // ⛔ React ៖ `onFocus` ក្នុង JSX ពិត ➜ handler ដែលហៅ `setPhoneSearchPulledUp(true)` ផ្ទាល់ ឬតាម helper ដែលបញ្ជូន
     //    ប៉ារ៉ាម៉ែត្រទីមួយរបស់វាទៅ `setPhoneSearchPulledUp()` (ឧ. `glidePhoneSearchPulledUp(true)` ➜ រអិល FLIP · 2.50.46) —
     //    ខ្សែហៅដេរីវេពីកូដពិត · គ្មាន helper ណាផ្តល់ ➜ ធ្លាក់

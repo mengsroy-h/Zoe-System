@@ -36,7 +36,7 @@ function matchBrace(src, from, open, close) {
 
 function sliceFn(src, name) {
     let start = src.indexOf('function ' + name + '(');
-    if (start === -1) throw new Error('not found: function ' + name + ' — មុខងារនេះបាត់ពី app.js');
+    if (start === -1) throw new Error('not found: function ' + name + ' — មុខងារនេះបាត់ពី ZoeW/src/**');
     if (src.slice(Math.max(0, start - 6), start) === 'async ') start -= 6;
     const end = matchBrace(src, src.indexOf('{', src.indexOf(')', start)), '{', '}');
     return src.slice(start, end + 1);
@@ -314,7 +314,7 @@ const PIN_HASH = 'pbkdf2:' + crypto.createHash('sha256').update('v2' + PIN).dige
         ok('ឧបករណ៍មិនគាំទ្រ ➜ កុងតាក់ទទួល is-unsupported', view(e).biometricUnsupported === true);
     }
 
-    console.log('\n=== ការតភ្ជាប់ក្នុង index.html និង style.css ===');
+    console.log('\n=== ការតភ្ជាប់ក្នុង JSX (ZoeW/src/app) និង ZoeW/src/styles/*.css ===');
     {
         const html = fs.readFileSync(path.join(ROOT, 'ZoeW', 'index.html'), 'utf8');
         const css = fs.readFileSync(path.join(ROOT, 'ZoeW', 'style.css'), 'utf8');
@@ -346,9 +346,9 @@ const PIN_HASH = 'pbkdf2:' + crypto.createHash('sha256').update('v2' + PIN).dige
             footBlock.indexOf('id="navAuthBtn"') !== -1
             && html.indexOf('<div class="drawer-body">') < footAt
             && html.slice(html.indexOf('<div class="drawer-body">'), footAt).indexOf('id="navAuthBtn"') === -1);
-        ok('style.css មានច្បាប់ .drawer-foot', /\.drawer-foot\s*\{/.test(css));
-        ok('style.css មានច្បាប់ .btn-biometric', /\.btn-biometric\s*\{/.test(css));
-        ok('style.css មានច្បាប់ .drawer-toggle-state', /\.drawer-toggle-state\s*\{/.test(css));
+        ok('ZoeW/src/styles/*.css មានច្បាប់ .drawer-foot', /\.drawer-foot\s*\{/.test(css));
+        ok('ZoeW/src/styles/*.css មានច្បាប់ .btn-biometric', /\.btn-biometric\s*\{/.test(css));
+        ok('ZoeW/src/styles/*.css មានច្បាប់ .drawer-toggle-state', /\.drawer-toggle-state\s*\{/.test(css));
     }
 
     console.log('\n' + (fail === 0 ? '✅ ជោគជ័យ ' + pass : '❌ ធ្លាក់ ' + fail + ' (ជោគជ័យ ' + pass + ')'));

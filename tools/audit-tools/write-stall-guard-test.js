@@ -80,7 +80,7 @@ const authRuntime = localAuthRuntime(ROOT, src);
 
 // ── ១. ជាន់អប្បបរមា ៖ ការស្កេនទទេមិនត្រូវបៃតង ──────────────────────────────
 console.log('== ១. ជាន់អប្បបរមា ==');
-ok('អាន ZoeW/app.js បាន (>= ១០០ KB)', src.length > 100000, src.length);
+ok('អាន ZoeW/src/** បាន (>= ១០០ KB)', src.length > 100000, src.length);
 
 const NEEDED = ['runAutomaticDeletedCleanup', 'purgeTrashWithRegistry', 'clearStaleRestoreMarkers',
     'releaseBarcodesInRegistry', 'releaseRegistryKeys', 'dbOp', 'withTimeout', 'dbOpStalled',

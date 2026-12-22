@@ -43,6 +43,7 @@ try { acorn = require('acorn'); } catch (e) {
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { moduleAt } = require('./source-locator.js');
 const CHROME = process.env.ITEMMONEY_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 if (!fs.existsSync(CHROME)) { console.log('SKIP — រកមិនឃើញ Chromium នៅ ' + CHROME); process.exit(0); }
 
@@ -124,7 +125,7 @@ function moneyWriteAllowed(hit) {
         'ស្កេនមិនឃើញអ្វី ➜ ការអះអាងអវត្តមានខាងក្រោមពិតដោយស្វ័យប្រវត្តិ');
     const rogue = hits.filter((h) => !moneyWriteAllowed(h));
     check(rogue.length === 0, 'រាល់ការសរសេរ `.cod/.dod/.price` ស្ថិតក្នុង function ដែលមានហេតុផលកត់ត្រា',
-        rogue.map((r) => r.fn + ' @' + r.line).join(' · '));
+        rogue.map((r) => r.fn + ' ' + moduleAt(r.modulePath, r.line)).join(' · '));
     const priceModule = MODULE_ASTS.find(module => module.modulePath === 'src/services/row-operation-lock.ts');
     check(!!priceModule && [...PRICE_WRITERS].every(name => hits.some(hit => hit.fn === name))
         && hits.filter(hit => PRICE_WRITERS.has(hit.fn)).every(moneyWriteAllowed),
@@ -177,7 +178,7 @@ function moneyWriteAllowed(hit) {
         if (helper) throw new Error('recalcItemMoneyFromBarcodes must have exactly one declaration');
         helper = source.slice(n.start, n.end);
     }
-    check(!!helper, 'ស្រង់ `recalcItemMoneyFromBarcodes` ចេញពី app.js ពិត');
+    check(!!helper, 'ស្រង់ `recalcItemMoneyFromBarcodes` ចេញពី ZoeW/src/** ពិត');
     if (helper) {
         const ctx = { Math, parseFloat, Number, Array, Object, JSON };
         ctx.authGeneration = 0;

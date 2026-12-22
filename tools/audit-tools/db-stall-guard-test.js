@@ -38,6 +38,7 @@ const { modulePrograms } = require('./audit-module-ast');
 //   ៥. ពិដានត្រូវស្ថិតក្នុងជួរសមហេតុផល (៥–៦០ វិ.) — ១ms ក៏បំផ្លាញការប្រើពិត។
 const fs = require('fs');
 const path = require('path');
+const { at, sourceLabel } = require('./source-locator.js');
 const vm = require('vm');
 const { localAuthRuntime } = require('./local-auth-runtime.cjs');
 const { webcrypto } = require('node:crypto');
@@ -205,15 +206,15 @@ let totalFbCalls = 0;
 let scannedApps = 0;
 for (const app of ['ZoeW', 'ZoeKeyGen']) {
     const src = readApp(app);
-    if (src === null) { bad(`${app}/app.js អានបាន`, 'ឯកសារបាត់ពី tree ដែលពិនិត្យ'); continue; }
+    if (src === null) { bad(`${sourceLabel(app, 'app.js')} អានបាន`, 'ឯកសារបាត់ពី tree ដែលពិនិត្យ'); continue; }
     scannedApps++;
     const res = unwrappedAwaits(src, app);
-    if (res.parseError) { bad(`${app}/app.js parse បាន`, res.parseError); continue; }
+    if (res.parseError) { bad(`${sourceLabel(app, 'app.js')} parse បាន`, res.parseError); continue; }
     totalFbCalls += res.total;
     check(res.hits.length === 0,
         `${app} ៖ គ្មាន await លើ fb.<dataOp> ដែលគ្មានពិដាន`,
         res.hits.length ? `ធ្លាក់ ${res.hits.length} កន្លែង ➜ `
-            + res.hits.slice(0, 12).map(h => `${h.line} ${h.fn}(fb.${h.op})`).join(', ')
+            + res.hits.slice(0, 12).map(h => `${at('app.js', h.line, app)} ${h.fn}(fb.${h.op})`).join(', ')
             + (res.hits.length > 12 ? ' …' : '') : undefined);
     // ⛔ បញ្ជីលើកលែងគ្មានធាតុងាប់ — ធាតុដែលលែងប្រើនឹងលាក់កំហុសបន្ទាប់
     check(res.deadExempt.length === 0, `${app} ៖ បញ្ជីលើកលែងគ្មានធាតុងាប់`,

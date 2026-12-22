@@ -189,9 +189,9 @@ for (const app of ['ZoeW']) {
         const helper = sliceFn(src, 'isPinFlowPending');
         if (helper) vm.runInContext(helper, ctx);
         // ⛔ ចម្លើយ Lookup ដែលទុកពេលប្រអប់លេខទូរស័ព្ទកំពុងរក្សាទុក (លេខទូរស័ព្ទ · COD/DOD អតិថិជន)
-        //    ➜ ប្រកាស Map **ពិត** ពី app.js ហើយដាក់ធាតុមុនចាកចេញ (map ទទេ = ការការពារដែលងាប់)
+        //    ➜ ប្រកាស Map **ពិត** ពី ZoeW/src/** ហើយដាក់ធាតុមុនចាកចេញ (map ទទេ = ការការពារដែលងាប់)
         const heldDecl = (src.match(/^ *const lookupAnswersHeldWhileSaving = .*$/m) || [])[0];
-        ok(!!heldDecl, 'រកឃើញការប្រកាស lookupAnswersHeldWhileSaving ក្នុង app.js');
+        ok(!!heldDecl, 'រកឃើញការប្រកាស lookupAnswersHeldWhileSaving ក្នុង ZoeW/src/**');
         vm.runInContext(shippedDecl(heldDecl, 'lookupAnswersHeldWhileSaving', 'const lookupAnswersHeldWhileSaving = new Map();'), ctx);
         vm.runInContext("lookupAnswersHeldWhileSaving.set('ZTO9999000222', { phone: '0960007345', cod: 5, dod: 1 });", ctx);
         const clearLookupStatusFn = sliceFn(src, 'clearLookupStatus');
@@ -199,11 +199,11 @@ for (const app of ['ZoeW']) {
         // ⛔ cache `zoe_docs` របស់ហាង Supabase (IndexedDB) ផ្ទុកទិន្នន័យអតិថិជន ➜ ការចាកចេញលុប database ទាំងមូល ឯករាជ្យពី backend
         //    (ឧបករណ៍ដែលប្តូរ Config ទៅ Firebase ក៏មិនទុកវា) ➜ ចាក់កូដ **ពិត** + indexedDB ក្លែងដែលកត់ឈ្មោះ database ដែលត្រូវលុប
         const docsCacheDecls = ['SB_DOCS_CACHE_DB', 'SB_DOCS_CACHE_TIMEOUT_MS'].map((n) => (src.match(new RegExp('^ *const ' + n + ' = .*$', 'm')) || [])[0]);
-        ok(docsCacheDecls.every(Boolean), 'រកឃើញ SB_DOCS_CACHE_DB · SB_DOCS_CACHE_TIMEOUT_MS ក្នុង app.js');
+        ok(docsCacheDecls.every(Boolean), 'រកឃើញ SB_DOCS_CACHE_DB · SB_DOCS_CACHE_TIMEOUT_MS ក្នុង ZoeW/src/**');
         docsCacheDecls.filter(Boolean).forEach((d) => vm.runInContext(d, ctx));
         ['docsCacheFactory', 'docsCacheSettle', 'forgetSupabaseDocsCache'].forEach((n) => {
             const fn = sliceFn(src, n);
-            ok(!!fn, n + '() មានក្នុង app.js');
+            ok(!!fn, n + '() មានក្នុង ZoeW/src/**');
             if (fn) vm.runInContext(fn, ctx);
         });
         const deletedIdb = [];
@@ -237,36 +237,36 @@ for (const app of ['ZoeW']) {
         // ស្ថានភាព និងមុខងារ toast/session ពិតត្រូវនៅក្នុង scope របស់ម៉ូឌុលដើម។
         // ⛔ `refreshLiveToasts()` អានសំណុំ module `expiredLiveKeys` (toast រស់ដែលផុតពិដាន) ➜ ចាក់ការប្រកាស **ពិត** (មិនមែន stub)
         const expiredDecl = (src.match(/^ *const expiredLiveKeys = .*$/m) || [])[0];
-        ok(!!expiredDecl, 'រកឃើញការប្រកាស expiredLiveKeys ក្នុង app.js');
+        ok(!!expiredDecl, 'រកឃើញការប្រកាស expiredLiveKeys ក្នុង ZoeW/src/**');
         const appLockDecl = (src.match(/^ *let appIsLocked = .*$/m) || [])[0];
         if (appLockDecl) vm.runInContext(appLockDecl, ctx);
         vm.runInContext(moduleRuntime(ROOT, src, ['src/core/session-verification.ts', 'src/ui/toast.ts']).code, ctx);
         // ⛔ ការបំពេញគណនីចងនឹង backend + Project (`login-memory.ts`) ➜ ចាក់កូដ **ពិត** (ថេរ · function · `loginPrefillScope`)
         ['REMEMBERED_LOGIN_KEY', 'REMEMBERED_LOGIN_SCOPE_KEY'].forEach((n) => {
             const decl = (src.match(new RegExp('^ *const ' + n + ' = .*$', 'm')) || [])[0];
-            ok(!!decl, 'រកឃើញ ' + n + ' ក្នុង app.js');
+            ok(!!decl, 'រកឃើញ ' + n + ' ក្នុង ZoeW/src/**');
             if (decl) vm.runInContext(decl, ctx);
         });
         const prefillScopeDecl = (src.match(/^ *let loginPrefillScope = .*$/m) || [])[0];
         if (prefillScopeDecl) vm.runInContext(prefillScopeDecl, ctx);
         ['loginBackendScope', 'rememberedLoginKind', 'rememberedLoginFor'].forEach((n) => {
             const fn = sliceFn(src, n);
-            ok(!!fn, n + '() មានក្នុង app.js');
+            ok(!!fn, n + '() មានក្នុង ZoeW/src/**');
             if (fn) vm.runInContext(fn, ctx);
         });
         // ⛔ «ចងចាំពាក្យសម្ងាត់» (`password-memory.ts`) ៖ ការបំពេញពាក្យសម្ងាត់រត់ពី `showLoginModalWithPrefill()` ➜ ចាក់កូដ **ពិត**
         //    (IndexedDB គ្មានក្នុង sandbox ➜ `rememberedPasswordFor()` ឆ្លងផ្លូវ fail-open ពិតរបស់វា)
         const rememberPrefDecl = (src.match(/^ *const REMEMBER_PASSWORD_PREF_KEY = .*$/m) || [])[0];
-        ok(!!rememberPrefDecl, 'រកឃើញ REMEMBER_PASSWORD_PREF_KEY ក្នុង app.js');
+        ok(!!rememberPrefDecl, 'រកឃើញ REMEMBER_PASSWORD_PREF_KEY ក្នុង ZoeW/src/**');
         if (rememberPrefDecl) vm.runInContext(rememberPrefDecl, ctx);
         ['prefillSeq', 'prefilledPassword'].forEach((n) => {
             const decl = (src.match(new RegExp('^ *let ' + n + ' = .*$', 'm')) || [])[0];
-            ok(!!decl, 'រកឃើញ let ' + n + ' ក្នុង app.js');
+            ok(!!decl, 'រកឃើញ let ' + n + ' ក្នុង ZoeW/src/**');
             if (decl) vm.runInContext(decl, ctx);
         });
         ['loginKey', 'bindingOf', 'rememberPasswordPrefIsOff', 'rememberedPasswordFor', 'syncRememberPasswordBox', 'prefillRememberedPassword'].forEach((n) => {
             const fn = sliceFn(src, n);
-            ok(!!fn, n + '() មានក្នុង app.js');
+            ok(!!fn, n + '() មានក្នុង ZoeW/src/**');
             if (fn) vm.runInContext((src.includes('async function ' + n + '(') ? 'async ' : '') + fn, ctx);
         });
         vm.runInContext("prefilledPassword = 'stale-remembered-secret';", ctx);
@@ -293,7 +293,7 @@ for (const app of ['ZoeW']) {
         const pendingTrashAfter = pendingTrashFields.map(({ n, expr }) => ({ n, v: vm.runInContext(expr, ctx) }));
         ok(pendingTrashAfter.every(({ v }) => v === null),
             'ចាកចេញ ➜ id ធុងសំរាមរង់ចាំ PIN (ស្តារ · លុបជាអចិន្ត្រៃយ៍) មិនរស់រាន', pendingTrashAfter);
-        ok(!!glidePauseFn, 'endPanelGlideSnapPause មានក្នុង app.js');
+        ok(!!glidePauseFn, 'endPanelGlideSnapPause មានក្នុង ZoeW/src/**');
         // ⛔ React ៖ `#appPages.panel-gliding` ជា `uiState.panelGliding` ដែល JSX គូរ
         ok(vm.runInContext('uiState.panelGliding', ctx) === false,
             'ចាកចេញ ➜ ដោះការផ្អាក scroll-snap នៃចលនាផ្ទាំង (PTR នៅរស់)',

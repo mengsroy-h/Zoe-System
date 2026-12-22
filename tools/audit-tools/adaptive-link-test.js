@@ -43,7 +43,7 @@ function sliceFn(src, name) {
     return null;
 }
 
-console.log('\n=== ការធ្វើឲ្យសំបកស្រស់ត្រូវសម្របតាមគុណភាពតំណ (sw.js ទាំង ៣) ===');
+console.log('\n=== ការធ្វើឲ្យសំបកស្រស់ត្រូវសម្របតាមគុណភាពតំណ (Service Worker ទាំង ២) ===');
 
 // តំណ ៖ [ឈ្មោះ, connection, តើត្រូវទាញឬ]
 const LINKS = [
@@ -65,7 +65,7 @@ for (const app of APPS) {
     const sw = fs.readFileSync(swPath, 'utf8');
     const revalidate = sliceFn(sw, 'revalidateShell');
     const frugal = sliceFn(sw, 'linkIsFrugal');
-    ok(app + ': រកឃើញ linkIsFrugal() ក្នុង sw.js ពិត', !!frugal);
+    ok(app + ': រកឃើញ linkIsFrugal() ក្នុង Service Worker ពិត', !!frugal);
     ok(app + ': revalidateShell() ពិគ្រោះនឹងគុណភាពតំណ',
         !!revalidate && /linkIsFrugal\(\)/.test(revalidate));
     if (!revalidate || !frugal) continue;
@@ -165,7 +165,7 @@ console.log('\n=== ការទាញជាមុនត្រូវគោរព 
     const appSrc = fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8');
     const fn = sliceFn(appSrc, 'prefetchCustomerDataTableRowsIfConfigured');
     ok('ZoeW: រកឃើញ prefetchCustomerDataTableRowsIfConfigured()', !!fn);
-    ok('ZoeW: មាន linkIsFrugal() ក្នុង app.js', !!sliceFn(appSrc, 'linkIsFrugal'));
+    ok('ZoeW: មាន linkIsFrugal() ក្នុង ZoeW/src/**', !!sliceFn(appSrc, 'linkIsFrugal'));
     // ⛔ ការការពារអាចរស់នៅ **ក្នុង helper** (`customerTablePrefetchAllowed()`
     // តាំងពី 2.20.2) — ការអះអាងលើតួ function តែម្យ៉ាងជាថ្នាក់ «checker ស្កេនអ្វី»
     // ដដែលនឹង 2.19.3។ ដូច្នេះវាដើរតាមការបញ្ជូនបន្ត ១ ជាន់ ហើយ
@@ -177,7 +177,7 @@ console.log('\n=== ការទាញជាមុនត្រូវគោរព 
     ok('ZoeW: ការទាញជាមុននៅតែរំលងពេលក្រៅបណ្តាញ',
         (!!fn && /navigator\.onLine === false/.test(fn)) || (viaGate && /navigator\.onLine === false/.test(gateFn)));
 
-    // `linkIsFrugal()` ពិតរបស់ app.js ត្រូវសម្រេចដូច sw.js បេះបិទ
+    // `linkIsFrugal()` ពិតរបស់ ZoeW/src/** ត្រូវសម្រេចដូច sw.js បេះបិទ
     const appFrugal = sliceFn(appSrc, 'linkIsFrugal');
     if (appFrugal) {
         for (const [label, connection, shouldFetch] of LINKS) {

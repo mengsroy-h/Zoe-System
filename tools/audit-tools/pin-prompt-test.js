@@ -91,8 +91,8 @@ const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
 
 console.log('\n=== ប្រអប់ PIN៖ សារត្រូវតាមប៊ូតុងដែលហៅ ===');
 
-ok('index.html មាន id="pinModalDesc"', html.indexOf('id="pinModalDesc"') !== -1);
-ok('index.html មាន id="pinSetupModalDesc"', html.indexOf('id="pinSetupModalDesc"') !== -1);
+ok('JSX (ZoeW/src/app) មាន id="pinModalDesc"', html.indexOf('id="pinModalDesc"') !== -1);
+ok('JSX (ZoeW/src/app) មាន id="pinSetupModalDesc"', html.indexOf('id="pinSetupModalDesc"') !== -1);
 
 const ctx = vm.createContext({ console, document: { getElementById: () => null } });
 // ⛔ កំណែ 2.22.5 ៖ កូដ ship ចូលប្រើ storage តាម shim `appLocalStore` /

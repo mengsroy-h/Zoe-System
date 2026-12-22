@@ -294,7 +294,7 @@ it.each(['source', 'measure'])('react-view ប្រើ Acorn របស់ root 
     try {
         fs.mkdirSync(path.join(isolated, 'tools/audit-tools'), { recursive: true });
         fs.mkdirSync(path.join(isolated, 'ZoeW'));
-        fs.copyFileSync(path.join(root, 'tools/audit-tools/react-view.js'), path.join(isolated, 'tools/audit-tools/react-view.js'));
+        for (const name of ['react-view.js', 'source-locator.js']) fs.copyFileSync(path.join(root, 'tools/audit-tools', name), path.join(isolated, 'tools/audit-tools', name));
         const clock = view('src/core/clock.ts');
         fs.writeFileSync(path.join(isolated, 'ZoeW/audit-module-views.json'), JSON.stringify({ 'src/core/clock.ts': clock }));
         const poison = path.join(isolated, 'ambient/acorn');

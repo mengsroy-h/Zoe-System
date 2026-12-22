@@ -16,6 +16,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { sourceLabel } = require('./source-locator.js');
 const vm = require('vm');
 
 const ROOT = process.env.SWKEY_APP_DIR || path.join(__dirname, '../..');
@@ -29,7 +30,7 @@ function ok(label, cond, detail) {
 }
 
 // === ផ្នែកទី ១ — ស្តាទិច (ទាំង ២ App) ===
-console.log('\n=== កូនសោ cache របស់ sw.js (ស្តាទិច) ===');
+console.log('\n=== កូនសោ cache របស់ Service Worker (ស្តាទិច) ===');
 ['ZoeW', 'ZoeKeyGen'].forEach((app) => {
     const sw = fs.readFileSync(path.join(ROOT, app, 'sw.js'), 'utf8');
     const fnAt = sw.indexOf('function cacheKeyFor');
@@ -56,20 +57,20 @@ console.log('\n=== កូនសោ cache របស់ sw.js (ស្តាទិ�
         `, sandbox);
         keys = sandbox.result;
     }
-    ok(app + '/sw.js ធ្វើឲ្យ Setup Link និងផ្លូវ SPA ប្រើកូនសោ index.html',
+    ok(sourceLabel(app, 'sw.js') + ' ធ្វើឲ្យ Setup Link និងផ្លូវ SPA ប្រើកូនសោ index.html',
         !!keys && keys.setup === './index.html' && keys.deep === './index.html', keys);
-    ok(app + '/sw.js មិនរក្សា query រសើបជាកូនសោ navigation',
+    ok(sourceLabel(app, 'sw.js') + ' មិនរក្សា query រសើបជាកូនសោ navigation',
         !!keys && (keys.guide === './index.html' || keys.guide === './guide.html'), keys);
-    ok(app + '/sw.js មិនរក្សា query រសើបជាកូនសោ static shell',
+    ok(sourceLabel(app, 'sw.js') + ' មិនរក្សា query រសើបជាកូនសោ static shell',
         !!keys && typeof keys.staticAppJs === 'string' && keys.staticAppJs.indexOf('?') === -1,
         keys && keys.staticAppJs);
-    ok(app + '/sw.js បង្វែរ navigation ត្រង់ទៅ app.js មក index.html ដដែល',
+    ok(sourceLabel(app, 'sw.js') + ' បង្វែរ navigation ត្រង់ទៅ app.js មក index.html ដដែល',
         !!keys && keys.directAppJs === './index.html', keys);
-    if (app === 'ZoeW') ok('ZoeW/sw.js រក្សា guide.html និង Netlify /guide ដាច់ពី index.html',
+    if (app === 'ZoeW') ok('ZoeW/src/sw/sw.ts រក្សា guide.html និង Netlify /guide ដាច់ពី index.html',
         !!keys && keys.guide === './guide.html' && keys.prettyGuide === './guide.html', keys);
-    ok(app + '/sw.js មិនប្រើ `request` ឆៅជាកូនសោ cache.put ទៀតទេ', !/cache\.put\(request,/.test(sw));
-    ok(app + '/sw.js មិនប្រើ `request` ឆៅជាកូនសោ cache.match ទៀតទេ', !/cache\.match\(request\)/.test(sw));
-    ok(app + '/sw.js មិន cache ការឆ្លើយតបដែល redirect', /!response\.redirected/.test(sw));
+    ok(sourceLabel(app, 'sw.js') + ' មិនប្រើ `request` ឆៅជាកូនសោ cache.put ទៀតទេ', !/cache\.put\(request,/.test(sw));
+    ok(sourceLabel(app, 'sw.js') + ' មិនប្រើ `request` ឆៅជាកូនសោ cache.match ទៀតទេ', !/cache\.match\(request\)/.test(sw));
+    ok(sourceLabel(app, 'sw.js') + ' មិន cache ការឆ្លើយតបដែល redirect', /!response\.redirected/.test(sw));
 });
 
 // === ផ្នែកទី ២ — Browser ពិត ===

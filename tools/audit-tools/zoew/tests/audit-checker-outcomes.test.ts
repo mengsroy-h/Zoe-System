@@ -316,8 +316,7 @@ it('checker source selection distinguishes React source, generated and legacy tr
         expect(() => readAppCode(root, 'ZoeW')).toThrow(/ZoeW\/src/);
         rmSync(path.join(root, 'ZoeW/src/main.tsx'));
         writeFileSync(path.join(root, 'ZoeW/audit-module-views.json'), '{}');
-        expect(appCodeLabel(root, 'ZoeW')).toContain('ZoeW/src/**');
-        expect(appCodeLabel(root, 'ZoeW')).toContain('dist-audit');
+        expect(appCodeLabel(root, 'ZoeW')).toBe('ZoeW/src/**');
         expect(readAppCode(root, 'ZoeW')).toBe('generated sentinel');
         rmSync(path.join(root, 'ZoeW/app.js'));
         expect(() => readAppCode(root, 'ZoeW')).toThrow(/dist-audit/);
@@ -339,7 +338,7 @@ it('SheetJS origin guard follows the real target-tree React preflight and reject
     mkdirSync(path.join(root, 'ZoeW/public/vendor'), { recursive: true });
     writeFileSync(path.join(root, 'ZoeW/public/vendor/xlsx.full.min.js'), 'synthetic-xlsx');
     const checkers = ['export-cells-test.js', 'monthly-report-test.js', 'sheet-import-test.js'];
-    for (const file of [...checkers, 'react-view.js']) {
+    for (const file of [...checkers, 'react-view.js', 'source-locator.js']) {
         writeFileSync(path.join(root, 'tools/audit-tools', file), readFileSync(path.join(repo, 'tools/audit-tools', file)));
     }
     const monthlyPath = path.join(root, 'tools/audit-tools/monthly-report-test.js');

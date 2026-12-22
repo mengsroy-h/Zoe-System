@@ -21,3 +21,5 @@ if (process.env.ZOE_RUNALL_EXIT_GUARD === '1') {
         } catch (e) {}
     });
 }
+// ⛔ `run-all.sh` preload ឯកសារនេះទៅ checker `node` គ្រប់ job ➜ សារ FAIL នីមួយៗប្រាប់កន្លែងពិត (`source-locator.js`)
+try { require('./source-locator.js').install(); } catch (e) {}

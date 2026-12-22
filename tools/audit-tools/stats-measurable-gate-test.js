@@ -90,7 +90,7 @@ function buildSandbox(state) {
         MONTHLY_REPORT_MONTH_PATTERN: /^\d{4}-\d{2}$/,
         MONTHLY_REPORT_UNKNOWN: '—',
         MONTHLY_REPORT_MONEY_TOLERANCE: 0.005,
-        // ⛔ កូនសោត្រូវយកចេញពី app.js ពិត — កុំចាក់ literal
+        // ⛔ កូនសោត្រូវយកចេញពី ZoeW/src/** ពិត — កុំចាក់ literal
         DB_LISTENER_KEY_HISTORY: readKey('DB_LISTENER_KEY_HISTORY', 'history'),
         DB_LISTENER_KEY_DELETED: readKey('DB_LISTENER_KEY_DELETED', 'deleted'),
         DB_LISTENER_KEY_DAILY_REVENUE: readKey('DB_LISTENER_KEY_DAILY_REVENUE', 'dailyRevenue'),
@@ -152,7 +152,7 @@ function cardsOf(sandbox, which) {
 scenario('សំណុំ function ពិតត្រូវរកឃើញ (បើ stub ➜ ការវាស់ខាងក្រោមមិនមានន័យ)', () => {
     ok('⛔ ជាន់អប្បបរមា៖ រក function ស្ថិតិពិតបានយ៉ាងតិច 19',
         WANT.length - missing.length >= 19, 'បាត់៖ ' + missing.join(', '));
-    ok('ច្រកទ្វារវាស់បាន និងអេក្រង់ទាំង ២ មានក្នុង app.js ពិត',
+    ok('ច្រកទ្វារវាស់បាន និងអេក្រង់ទាំង ២ មានក្នុង ZoeW/src/** ពិត',
         ['collectedValueIsMeasurable', 'dbListenerViewIsStale', 'openDailyStatsModal',
             'buildMonthlyReport'].every((n) => missing.indexOf(n) === -1),
         'បាត់៖ ' + missing.join(', '));
@@ -239,7 +239,7 @@ scenario('⛔ កូនសោ listener ត្រូវរស់នៅជាថ�
     ok('`collectedValueIsMeasurable()` មិនចាក់ខ្សែអក្សរ path ឆៅ',
         !/'(history|deleted|dailyRevenue)'/.test(gate) && !/"(history|deleted|dailyRevenue)"/.test(gate),
         gate.replace(/\s+/g, ' '));
-    ok('ថេរកូនសោ ledger ប្រកាសក្នុង app.js ពិត',
+    ok('ថេរកូនសោ ledger ប្រកាសក្នុង ZoeW/src/** ពិត',
         /const\s+DB_LISTENER_KEY_DAILY_REVENUE\s*=/.test(SRC));
     const keysDecl = /const\s+DB_LISTENER_KEYS\s*=\s*\[([^\]]*)\]/.exec(SRC);
     ok('កូនសោ ledger ស្ថិតក្នុង DB_LISTENER_KEYS ពិត',

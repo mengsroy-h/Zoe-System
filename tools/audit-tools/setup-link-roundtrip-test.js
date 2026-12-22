@@ -1,5 +1,5 @@
 // កិច្ចសន្យាឆ្លង App៖ ZoeKeyGen encode ➜ ZoeW decode
-// ដកកូដ *ពិត* ចេញពី app.js មករត់ក្នុង vm ជាមួយគ្នា។
+// ដកកូដ *ពិត* ចេញពី ZoeW/src/** មករត់ក្នុង vm ជាមួយគ្នា។
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

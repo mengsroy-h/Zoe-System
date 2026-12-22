@@ -103,7 +103,7 @@ function staticScan(app) {
             if (/font-size:\s*[0-9.]+px/.test(line)) strays.push(rel + ':' + (i + 1) + ': ' + line.trim().slice(0, 62));
         });
     }
-    check(strays.length === 0, app.name + '៖ គ្មាន `font-size` ថេរជា px ក្នុង style.css · index.html · app.js', strays.slice(0, 6).join('\n        '));
+    check(strays.length === 0, app.name + '៖ គ្មាន `font-size` ថេរជា px ក្នុង CSS · markup · កូដ App', strays.slice(0, 6).join('\n        '));
     const sizes = new Set();
     const re = /font-size:\s*calc\(([0-9.]+) \* var\(--fs-unit\)\)/g;
     let m;

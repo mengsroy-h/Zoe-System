@@ -6,7 +6,7 @@
 // ⚠️ **វាមិនមែនត្រឹមការសរសេរទេ** ៖ `storage-guard.js` ធ្លាប់គ្របតែ
 // `setItem`/`removeItem`/`clear` ដោយផ្អែកលើហេតុផល «QuotaExceededError»។
 //
-// ហើយផលរបស់ការអានធ្ងន់ជាងច្រើន ៖ `ZoeW/app.js` អានវា **កម្រិត top-level**
+// ហើយផលរបស់ការអានធ្ងន់ជាងច្រើន ៖ `ZoeW/src/**` អានវា **កម្រិត top-level**
 // (`let exchangeRateRiel = parseFloat(localStorage.getItem(...)) || 4100;`)។
 // កូដ top-level ដែលបោះ **បញ្ឈប់ការវាយតម្លៃឯកសារទាំងមូល** ➜ អ្វីៗខាងក្រោម
 // វាមិនរត់សោះ ៖ `initAppLock()` · `window.addEventListener('load')` ដែលហៅ

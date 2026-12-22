@@ -7,7 +7,7 @@
 // ប៊ូតុង «រំលង» / «យល់ព្រម» ហៅ confirmPhone() ដែលគ្មាន confirm() ➜ ដូច្នេះ
 // មានតែ ✖ ទេដែលកក — ត្រូវនឹងរបាយការណ៍អ្នកប្រើយ៉ាងជាក់លាក់។
 //
-// តេស្តនេះដក function **ពិត** ចេញពី app.js មករត់ក្នុង vm លើ DOM ក្លែង
+// តេស្តនេះដក function **ពិត** ចេញពី ZoeW/src/** មករត់ក្នុង vm លើ DOM ក្លែង
 // ដែលកត់ត្រារាល់ការហៅ video.play() ។
 const fs = require('fs');
 const path = require('path');
@@ -48,7 +48,7 @@ function sliceFn(src, name) {
 const src = fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8');
 
 const NEEDED = ['resumeScanVideo', 'onScanVideoPause', 'closeModal', 'dismissPhoneModal', 'requestCameraPermission'];
-NEEDED.forEach((n) => ok('រកឃើញ ' + n + '() ក្នុង app.js', !!sliceFn(src, n)));
+NEEDED.forEach((n) => ok('រកឃើញ ' + n + '() ក្នុង ZoeW/src/**', !!sliceFn(src, n)));
 if (NEEDED.some((n) => !sliceFn(src, n))) {
     console.log('\n❌ ធ្លាក់ ' + (fail || 1));
     process.exit(1);
@@ -102,7 +102,7 @@ function buildContext(opts) {
     vm.runInContext('currentStream = ' + (opts.stream === false ? 'null' : '{}') + ';', ctx);
     vm.runInContext('isCameraScanning = ' + (opts.scanning === false ? 'false' : 'true') + ';', ctx);
     NEEDED.filter((n) => n !== 'requestCameraPermission').forEach((n) => vm.runInContext(sliceFn(src, n), ctx));
-    // ⛔ `clearLookupStatus()` សម្អាតចម្លើយ Lookup ដែលទុកពេលកំពុងរក្សាទុក ➜ ប្រកាស Map **ពិត** ពី app.js
+    // ⛔ `clearLookupStatus()` សម្អាតចម្លើយ Lookup ដែលទុកពេលកំពុងរក្សាទុក ➜ ប្រកាស Map **ពិត** ពី ZoeW/src/**
     const heldDecl = (src.match(/^ *const lookupAnswersHeldWhileSaving = .*$/m) || [])[0];
     vm.runInContext(shippedDecl(heldDecl, 'lookupAnswersHeldWhileSaving', 'const lookupAnswersHeldWhileSaving = new Map();'), ctx);
     const clearLookupStatusFn = sliceFn(src, 'clearLookupStatus');
@@ -131,7 +131,7 @@ const flush = (ctx) => ctx.timers.forEach((t, i) => { if (t) { ctx.timers[i] = n
 console.log('\n=== ⛔ `navigator.mediaDevices` អវត្តមាន (បរិបទមិន secure) ===');
 {
     const camSrc = sliceFn(src, 'requestCameraPermission');
-    ok('រកឃើញ requestCameraPermission() ក្នុង app.js', !!camSrc);
+    ok('រកឃើញ requestCameraPermission() ក្នុង ZoeW/src/**', !!camSrc);
     if (camSrc) {
         function buildCam(opts) {
             const toasts = [];
@@ -253,7 +253,7 @@ c = buildContext({ scanning: false, paused: true });
 vm.runInContext('onScanVideoPause();', c);
 ok('កាមេរ៉ាបិទរួច ➜ pause មិនតាំង timer សោះ', c.timers.filter(Boolean).length === 0);
 
-console.log('\n=== ការតភ្ជាប់ក្នុង app.js ===');
+console.log('\n=== ការតភ្ជាប់ក្នុង ZoeW/src/** ===');
 ok('beginScanning ចុះឈ្មោះ listener pause លើ <video>',
     /videoElement\.addEventListener\('pause', onScanVideoPause\)/.test(src));
 // ⛔ វាស់ **ក្នុងតួ `stopCurrentStream()`** (មិនមែនគ្រប់ទីកន្លែងក្នុងឯកសារ) ហើយមិនចងនឹងឈ្មោះអថេររបស់ធាតុ

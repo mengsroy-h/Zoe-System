@@ -36,7 +36,7 @@ const ROOT = process.env.STORAGE_APP_DIR || path.join(__dirname, '../..');
 // ⚠️ App `ZoeImport` ត្រូវលុបចេញពី repo ក្នុងកំណែ 2.21.0 — មុខងារនាំចូល
 // របស់វាផ្លាស់ចូល **ZoeW ផ្ទាល់**។ ដូច្នេះ **ពាក្យសម្ងាត់នាំចូល**
 // (`sheetImportPassword`) និង **កូនសោ AES** (`sheetImportKey`) ព្រមទាំងវាល
-// `siApiPasswordInput` ក្នុង DOM ឥឡូវរស់នៅក្នុង `ZoeW/app.js` ➜ ការស្កេន
+// `siApiPasswordInput` ក្នុង DOM ឥឡូវរស់នៅក្នុង `ZoeW/src/**` ➜ ការស្កេន
 // ZoeW គ្របពួកវារួចហើយ។ ⛔ កុំបន្ថយវិសាលភាពនៃឯកសារដែលស្កេន — នោះជាថ្នាក់
 // «checker ស្កេនឯកសារណាខ្លះ» ដដែលនឹង 2.12.1 · 2.16.0 · 2.19.1។
 const APPS = ['ZoeW', 'ZoeKeyGen'];
@@ -44,7 +44,7 @@ const APPS = ['ZoeW', 'ZoeKeyGen'];
 // ជំនាន់មុនស្កេនតែ `app.js` ➜ `boot-flags.js` (script **ដំបូងគេក្នុង
 // `<head>` មុន stylesheet**) · `license-verify.js` · `error-reporting.js`
 // **មិនដែលត្រូវពិនិត្យសោះ**។ ការបោះក្នុង `boot-flags.js` ធ្ងន់ជាង
-// `app.js` ទៅទៀត ៖ វាដាក់ `html.ios-standalone` (PTR និង layout iOS)
+// `ZoeW/src/**` ទៅទៀត ៖ វាដាក់ `html.ios-standalone` (PTR និង layout iOS)
 // និងប្តូរ `webFontCss` ទៅ `media="all"` (ពុម្ពអក្សរខ្មែរ)។
 const SHIPPED = ['app.js', 'boot-flags.js', 'license-verify.js', 'error-reporting.js', 'sw.js'];
 // ⛔ **ការជំនួសឈ្មោះធ្វើឲ្យ checker ងងឹតភ្នែក** (មេរៀន 2.22.5)។

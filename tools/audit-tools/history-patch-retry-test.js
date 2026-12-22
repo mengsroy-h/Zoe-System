@@ -42,7 +42,7 @@ try { SRC = fs.readFileSync(APP_JS, 'utf8'); } catch (e) { SRC = ''; }
 
 const authRuntime = localAuthRuntime(ROOT, SRC);
 // ⛔ ជាន់អប្បបរមា — «គ្មានលំនាំអាក្រក់» ពិតដោយស្វ័យប្រវត្តិលើ input ទទេ។
-ok('អាន ZoeW/app.js បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
+ok('អាន ZoeW/src/** បាន (ជាន់អប្បបរមា)', SRC.length > 100000, SRC.length);
 const callSites = (SRC.match(/patchHistoryItemFields\(/g) || []).length;
 ok('រកឃើញកន្លែងហៅ patchHistoryItemFields >= 5', callSites >= 5, callSites);
 ['no-answer', 'no-connect', 'wrong-number'].forEach((m) => {

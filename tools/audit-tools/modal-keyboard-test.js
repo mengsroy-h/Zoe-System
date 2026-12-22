@@ -11,7 +11,7 @@
 // វិធី ៖ App ពិត (audit build) · visualViewport ក្លែង (Chromium មិនមាន keyboard) · បញ្ជីប្រអប់ និងប្រអប់វាយ **ដេរីវេពី DOM ពិត**
 //    (គ្រប់ `.modal` ដែលមាន input អក្សរ/លេខ ឬ textarea ដែលមើលឃើញពេលបើក) · ទំហំ ៧ (ទូរស័ព្ទ ៤ · ទូរស័ព្ទផ្តេក · tablet បញ្ឈរ/ផ្តេក) · ផ្ទៃមើលឃើញរំកិល (offsetTop) · status bar ក្លែង ·
 //    focus ដោយកូដ (`focusField()` · `openBatchScanModal()`) ➜ preventScroll · document រំកិល (artifact keyboard iOS) ខណៈប្រអប់បើក ➜ ០ ·
-//    ទិសផ្ទុយ (keyboard បិទ · APK បង្រួម viewport · ជាន់អប្បបរមា) · ចំនួនថេរអានពី app.js ពិត ។
+//    ទិសផ្ទុយ (keyboard បិទ · APK បង្រួម viewport · ជាន់អប្បបរមា) · ចំនួនថេរអានពី ZoeW/src/** ពិត ។
 let chromium;
 try { chromium = require('playwright-core').chromium; } catch (e) {
     console.log('SKIP — ត្រូវការ playwright-core (npm i playwright-core)');

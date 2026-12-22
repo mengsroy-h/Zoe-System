@@ -20,6 +20,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { at } = require('./source-locator.js');
 const { execFile } = require('child_process');
 const { observeChildProc } = require('./child-proc-diagnostic.cjs');
 
@@ -385,7 +386,7 @@ let applicable = 0;
 mutants.forEach(({ m, dir }, mi) => {
     if (!dir) {
         ok(false, '⛔ mutation មិនអាចចាក់បាន (កូដប្រែរូបរាង?): ' + m.name,
-            'ខ្សែអក្សរយុថ្កាលែងមានក្នុង app.js ➜ ការវាស់នេះមិនបានវាស់អ្វីទេ');
+            'ខ្សែអក្សរយុថ្កាលែងមានក្នុង ZoeW/src/** ➜ ការវាស់នេះមិនបានវាស់អ្វីទេ');
         return;
     }
     applicable++;
@@ -513,10 +514,10 @@ if (PART.k === 1) {
             'assign ' + preWriteGate.sets + ' · ជាប់មុនការសរសេរ ' + preWriteGate.adjacent);
         ok(preWrite.length === 1 && preWrite[0].zone === 'data',
             '⛔ ' + PRE_WRITE_FN + ' មុនការសរសេរ (`!' + PRE_WRITE_FLAG + '`) ៖ capture តែមួយ `zone: \'data\'` (គ្មានលុយផ្លាស់ទី)',
-            preWrite.map((r) => r.fn + ':' + r.line + ' zone=' + JSON.stringify(r.zone)).join('\n        ') || 'រកមិនឃើញ');
+            preWrite.map((r) => at('app.js', r.line) + ' ' + r.fn + '() zone=' + JSON.stringify(r.zone)).join('\n        ') || 'រកមិនឃើញ');
         const missing = inMoney.filter((r) => r.zone !== 'money' && !(r.preWrite && r.zone === 'data' && preWriteGate.adjacent === 1));
         ok(missing.length === 0, '⛔ រាល់ capture ក្នុងផ្លូវលុយ ផ្ទុក `zone: \'money\'` (alert rule ស្វែងរកបាន)',
-            missing.map((r) => r.fn + ':' + r.line + ' zone=' + JSON.stringify(r.zone)).join('\n        '));
+            missing.map((r) => at('app.js', r.line) + ' ' + r.fn + '() zone=' + JSON.stringify(r.zone)).join('\n        '));
         ok(outside.some((r) => r.zone !== 'money'),
             '⛔ ទិសផ្ទុយ៖ មិនត្រូវដាក់ `money` លើអ្វីៗទាំងអស់ (alert ដែលបន្លឺគ្រប់ពេល = គ្មាន alert)');
     }

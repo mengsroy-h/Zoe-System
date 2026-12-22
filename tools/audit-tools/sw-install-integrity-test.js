@@ -23,7 +23,7 @@ function ok(label, cond, detail) {
 // === ផ្នែកទី ១ — រចនាសម្ព័ន្ធ sw.js ===
 for (const app of ['ZoeW', 'ZoeKeyGen']) {
     const sw = fs.readFileSync(path.join(ROOT, app, 'sw.js'), 'utf8');
-    ok(app + ': sw.js បែងចែកធនធានស្នូល ដែលការបរាជ័យត្រូវធ្វើឲ្យ install ធ្លាក់',
+    ok(app + ': Service Worker បែងចែកធនធានស្នូល ដែលការបរាជ័យត្រូវធ្វើឲ្យ install ធ្លាក់',
         /CORE_SHELL/.test(sw), 'រកមិនឃើញ CORE_SHELL');
     ok(app + ': ធនធានស្នូលមិនលេបការបរាជ័យទេ (គ្មាន .catch ទទេលើផ្លូវស្នូល)',
         /CORE_SHELL[\s\S]{0,400}?cache\.addAll\(/.test(sw) ||

@@ -31,7 +31,7 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) {
     const swPath = path.join(ROOT, app, 'sw.js');
     if (!fs.existsSync(swPath)) continue;
     const sw = fs.readFileSync(swPath, 'utf8');
-    ok(app + ': sw.js មានបញ្ជីផ្លូវរបស់សំបក (SHELL_PATHS)', /const SHELL_PATHS = new Set\(/.test(sw));
+    ok(app + ': Service Worker មានបញ្ជីផ្លូវរបស់សំបក (SHELL_PATHS)', /const SHELL_PATHS = new Set\(/.test(sw));
     ok(app + ': **សំបកដែល cache ទុក ឆ្លើយតបភ្លាម មិនប្រណាំងនឹងបណ្តាញ**',
         /if \(cached && isShell\) \{/.test(sw), 'រកមិនឃើញផ្លូវ cache-first');
     ok(app + ': មានការធ្វើឲ្យស្រស់ខាងក្រោយ (revalidateShell)',

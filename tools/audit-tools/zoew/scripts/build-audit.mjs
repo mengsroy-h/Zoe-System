@@ -5,7 +5,8 @@
  * ដែលសរសេរសម្រាប់ App ចាស់** មិនមែនដោយតេស្តដែលយើងសរសេរខ្លួនឯង។
  */
 import { build } from 'esbuild';
-import { aliasStateFields, eraseTypes, moduleView, overrideFunction, refSelectorsFromJsx, scriptView, stateDeclarations } from './checker-view.mjs';
+import { aliasStateFields, eraseTypes, moduleViewTraced, overrideEdit, refSelectorsFromJsx, scriptViewTraced, stateDeclarations, TracedText } from './checker-view.mjs';
+import { compactBundleMap, createSourceMap } from './audit-source-map.mjs';
 import { mkdirSync, cpSync, writeFileSync, readFileSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -20,6 +21,22 @@ mkdirSync(APP, { recursive: true });
 
 const version = (readFileSync(path.join(ROOT, 'src/core/version.ts'), 'utf8').match(/APP_VERSION\s*=\s*'([^']+)'/) || [])[1];
 const cacheVersion = (readFileSync(path.join(ROOT, 'src/sw/cache-version.ts'), 'utf8').match(/CACHE_VERSION\s*=\s*'([^']+)'/) || [])[1];
+
+/* ០. ផែនទីទៅប្រភពពិត ៖ checker ប្រាប់ `ZoeW/src/…:<បន្ទាត់>` ជំនួសលេខបន្ទាត់របស់ឯកសារវាស់ */
+const sourceMap = createSourceMap();
+{
+    const walkMapped = (dir) => {
+        for (const name of readdirSync(dir).sort()) {
+            const full = path.join(dir, name);
+            if (statSync(full).isDirectory()) walkMapped(full);
+            else if (/\.(tsx?|css)$/.test(name) && !name.endsWith('.d.ts')) {
+                sourceMap.addFile('ZoeW/' + path.relative(ROOT, full).split(path.sep).join('/'), readFileSync(full, 'utf8'));
+            }
+        }
+    };
+    walkMapped(path.join(ROOT, 'src'));
+    sourceMap.addFile('ZoeW/index.html', readFileSync(path.join(ROOT, 'index.html'), 'utf8'));
+}
 
 /* ១. app.js ៖ bundle IIFE ដែល **មិន minify** ➜ ឈ្មោះ function នៅដដែល
  *
@@ -160,17 +177,29 @@ rmSync(entry);
     // ⛔ ព្រំដែន module ៖ `app.js` ដើមរៀបម៉ូឌុលជាប់គ្នាក្នុងឯកសារតែមួយ ➜ checker ខ្លះកាត់ «ម៉ូឌុល» តាមទីតាំងអក្សរ
     //    (ឧ. ម៉ូឌុលស្ថានភាព ZTO)។ ក្នុង App React ម៉ូឌុលជា **ឯកសារ** ➜ `audit-module-views.json` ផ្ទុកទិដ្ឋភាពក្នុងមួយឯកសារ
     const moduleViews = {};
+    let viewLine = 2;
+    const mapView = (rel, lines) => {
+        sourceMap.addSegment('app.js', viewLine, 'ZoeW/' + rel, lines);
+        viewLine += lines.length;
+    };
     for (const rel of order) {
         const file = path.join(ROOT, rel);
-        let view = moduleView(readFileSync(file, 'utf8'), file);
+        const traced = moduleViewTraced(readFileSync(file, 'utf8'), file);
         for (const [name, replacement] of Object.entries(VIEW_OVERRIDES[rel] || {})) {
-            view = overrideFunction(view, name, replacement, originals);
+            traced.edit([overrideEdit(traced.text, name, replacement, originals)]);
             overrides.push(replacement);
         }
+        const view = traced.text;
         text += view;
         moduleViews[rel] = view;
+        mapView(rel, traced.lineMap().slice(0, -1));
         // ⛔ state ដើមជា `let` កម្រិតកំពូល (ដូច `app.js` ដើម) ភ្លាមក្រោយឃ្លាំង ➜ dependency របស់តម្លៃដំបូងប្រកាសរួច
-        if (rel === 'src/core/state.ts') text += stateDeclarations(view, stateGroups);
+        if (rel === 'src/core/state.ts') {
+            const offsets = [];
+            text += stateDeclarations(view, stateGroups, offsets);
+            const lineAt = traced.lineMap();
+            mapView(rel, offsets.map((at) => lineAt[view.slice(0, at).split('\n').length - 1]));
+        }
     }
     text = text.replace(/__APP_VERSION__/g, JSON.stringify(version)).replace(/__CACHE_VERSION__/g, JSON.stringify(cacheVersion)).replace(/__FCM_CONFIGURED__/g, 'false');
     const aliased = aliasStateFields(text, stateGroups);
@@ -179,6 +208,7 @@ rmSync(entry);
     const selfRefs = [...text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*\1\s*[;,]/g)]
         .map((m) => m[0] + ' (ជួរ ' + text.slice(0, m.index).split('\n').length + ')');
     if (selfRefs.length) throw new Error('build-audit ៖ ការប្តូរ `<ឃ្លាំង>.<វាល>` បង្កើតការប្រកាសដែលយោងខ្លួនឯង (TDZ ក្នុងទិដ្ឋភាព checker) ➜ ប្តូរឈ្មោះអថេរ local ក្នុងប្រភព ៖ ' + selfRefs.join(' · '));
+    if (text.split('\n').length !== viewLine) throw new Error('build-audit ៖ ផែនទី ZoeW/dist-audit/ZoeW/app.js ' + viewLine + ' បន្ទាត់ ≠ ទិដ្ឋភាព ' + text.split('\n').length);
     writeFileSync(appPath, text);
     writeFileSync(path.join(APP, 'view-originals.js'), originals.join('\n\n') + '\n');
     writeFileSync(path.join(APP, 'view-overrides.js'), overrides.join('\n\n') + '\n');
@@ -201,7 +231,7 @@ const appJs = readFileSync(path.join(APP, 'app.js'));
 const viewOriginals = readFileSync(path.join(APP, 'view-originals.js'));
 const viewOverrides = readFileSync(path.join(APP, 'view-overrides.js'));
 const moduleViewsJson = readFileSync(path.join(APP, 'audit-module-views.json'));
-execFileSync(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', APP, '--emptyOutDir'], {
+execFileSync(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', APP, '--emptyOutDir', '--sourcemap', 'hidden'], {
     cwd: ROOT,
     env: { ...process.env, VITE_EXPOSE_GLOBALS: '1' },
     stdio: ['ignore', 'ignore', 'inherit']
@@ -210,6 +240,19 @@ writeFileSync(path.join(APP, 'app.js'), appJs);
 writeFileSync(path.join(APP, 'view-originals.js'), viewOriginals);
 writeFileSync(path.join(APP, 'view-overrides.js'), viewOverrides);
 writeFileSync(path.join(APP, 'audit-module-views.json'), moduleViewsJson);
+// ⛔ source map របស់ bundle **មិនស្ថិតក្នុង `assets/`** ៖ build ដែល ship គ្មាន `.map` ➜ សំបកវាស់ត្រូវដូចគ្នា។ `hidden` មិនបន្ថែម
+//    `sourceMappingURL` ចូល chunk ➜ កូដដែល browser រត់ដដែល ហើយ stack `assets/index-….js:1:234` ប្តូរទៅប្រភពពិតបាន
+{
+    const maps = {};
+    for (const name of readdirSync(path.join(APP, 'assets'))) {
+        if (!name.endsWith('.map')) continue;
+        const full = path.join(APP, 'assets', name);
+        maps['assets/' + name.slice(0, -4)] = compactBundleMap(JSON.parse(readFileSync(full, 'utf8')), 'ZoeW/dist-audit/ZoeW/assets');
+        rmSync(full);
+    }
+    if (!Object.keys(maps).some((name) => /^assets\/index-[^/]+\.js$/.test(name))) throw new Error('build-audit ៖ គ្មាន source map របស់ bundle ចម្បង');
+    writeFileSync(path.join(APP, 'audit-bundle-maps.json'), JSON.stringify(maps));
+}
 
 /*
  * ២ក. **Service Worker ដែលអានបាន** ៖ Vite (`serviceWorkerPlugin`) ship `sw.js` ដែល **minify** ➜ checker SW ដើម
@@ -255,12 +298,14 @@ writeFileSync(path.join(APP, 'audit-module-views.json'), moduleViewsJson);
     });
     if (rebuilt.outputFiles[0].text !== shipped) throw new Error('build-audit ៖ sw.ts + ថេរដែលស្រង់ ≠ sw.js ដែល ship');
     const lit = (list) => '[\n' + list.map((u) => '    ' + JSON.stringify(u).replace(/^"|"$/g, "'")).join(',\n') + '\n]';
-    const view = scriptView(swSource, 'sw.ts', {
+    const traced = scriptViewTraced(swSource, 'sw.ts', {
         __CACHE_VERSION__: "'" + cacheVersion + "'",
         __CORE_SHELL__: lit(core[0]),
         __OPTIONAL_SHELL__: lit(optional[0]),
         __BACKEND_SHELL__: lit(backend[0])
     });
+    const view = traced.text;
+    sourceMap.addSegment('sw.js', 1, 'ZoeW/src/sw/sw.ts', traced.lineMap());
     writeFileSync(swPath, view);
     console.log('sw.js ៖ ទិដ្ឋភាពអានបាន ' + view.split('\n').length + ' បន្ទាត់ (សំបកស្នូល ' + core[0].length + ' · ស្រេចចិត្ត ' + optional[0].length + ' · backend ' + backend[0].length + ')');
 }
@@ -332,7 +377,11 @@ writeFileSync(path.join(APP, 'audit-module-views.json'), moduleViewsJson);
         // ⛔ `index.html` ដែល **ship ពិត** (`#root` ទទេ) រក្សាទុកជា `index.shipped.html` ៖ ផ្លូវ «bundle ដួល» ត្រូវវាស់លើ
         //    អ្វីដែលអ្នកប្រើទទួល — markup prerender ខាងក្រោមមិនមែនជារបស់ផលិតកម្មទេ (វានឹងបន្សល់ផ្ទាំង boot ក្លែង)
         writeFileSync(path.join(APP, 'index.shipped.html'), html);
-        writeFileSync(htmlPath, html.replace('<div id="root"></div>', '<div id="root">' + markup + '</div>'));
+        const measured = html.replace('<div id="root"></div>', '<div id="root">' + markup + '</div>');
+        const rootStart = html.slice(0, html.indexOf('<div id="root"></div>')).split('\n').length;
+        const mappedRows = sourceMap.addMarkup('index.html', measured, { start: rootStart, end: rootStart + markup.split('\n').length - 1 }, 'ZoeW/index.html');
+        if (mappedRows < 400) throw new Error('build-audit ៖ ផែនទី index.html តិចពេក ៖ ' + mappedRows);
+        writeFileSync(htmlPath, measured);
         console.log('index.html ៖ markup ដំបូងរបស់ React ' + markup.length + ' តួ · ' + markup.split('\n').length + ' ជួរ · data-act ' + annotated);
     } finally {
         await browser.close();
@@ -412,13 +461,14 @@ writeFileSync(path.join(APP, 'audit-module-views.json'), moduleViewsJson);
     for (const file of tsxFiles) {
         const rel = path.relative(ROOT, file).split(path.sep).join('/');
         const out = await transform(readFileSync(file, 'utf8'), {
-            loader: 'tsx', jsx: 'automatic', format: 'esm', target: 'es2020', legalComments: 'none', sourcefile: rel
+            loader: 'tsx', jsx: 'automatic', format: 'esm', target: 'es2020', legalComments: 'none', sourcefile: rel, sourcemap: 'external'
         });
+        sourceMap.addSegment('components.js', text.split('\n').length + 1, 'ZoeW/' + rel, sourceMap.linesFromMap(out.code, out.map));
         text += '// === ' + rel + '\n' + out.code + '\n';
     }
     if (tsxFiles.length < 50) throw new Error('build-audit ៖ .tsx តិចពេក ៖ ' + tsxFiles.length);
     writeFileSync(path.join(APP, 'components.js'), text);
-    console.log('components.js ៖ .tsx ' + tsxFiles.length + ' ឯកសារ · ' + text.split('\n').length + ' បន្ទាត់');
+    console.log('ZoeW/dist-audit/ZoeW/components.js ៖ .tsx ' + tsxFiles.length + ' ឯកសារ · ' + text.split('\n').length + ' បន្ទាត់');
 }
 
 /* ៣. ឯកសារ repo ដែល checker អានជាអត្ថបទ — **ច្បាប់ចម្លងពី tree ថ្មី** */
@@ -430,14 +480,17 @@ writeFileSync(path.join(APP, 'audit-module-views.json'), moduleViewsJson);
     const mainTsx = readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf8');
     const cssImports = [...mainTsx.matchAll(/^import '\.\/(styles\/[\w-]+\.css)';$/gm)].map((m) => m[1]);
     if (cssImports[0] !== 'styles/app.css' || cssImports.length < 2) throw new Error('build-audit ៖ អាន CSS ដែល main.tsx នាំចូលមិនបាន ៖ ' + cssImports.join(' · '));
+    let cssLine = 1;
     const css = cssImports.map((rel) => {
-        const text = readFileSync(path.join(ROOT, 'src', rel), 'utf8');
-        const stripped = text.replace(/\/\*[\s\S]*?\*\//g, '');
-        if (/\/\*|\*\//.test(stripped)) throw new Error('build-audit ៖ លុប comment ពី ' + rel + ' មិនស្អាត');
-        return stripped.replace(/\n{3,}/g, '\n\n');
+        const traced = new TracedText(readFileSync(path.join(ROOT, 'src', rel), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+        if (/\/\*|\*\//.test(traced.text)) throw new Error('build-audit ៖ លុប comment ពី ' + rel + ' មិនស្អាត');
+        const lines = traced.replace(/(?<=\n\n)\n+/g, '').lineMap();
+        sourceMap.addSegment('style.css', cssLine, 'ZoeW/src/' + rel, lines);
+        cssLine += lines.length;
+        return traced.text;
     }).join('\n');
     writeFileSync(path.join(APP, 'style.css'), css);
-    console.log('style.css ៖ ' + cssImports.join(' + '));
+    console.log('ZoeW/dist-audit/ZoeW/style.css ៖ ' + cssImports.join(' + '));
 }
 for (const f of ['netlify.toml', 'package.json', 'package-lock.json', 'README.md', '.env.android']) {
     cpSync(path.join(ROOT, f), path.join(APP, f));
@@ -464,6 +517,9 @@ cpSync(path.join(ROOT, 'netlify', 'lib'), path.join(APP, 'netlify', 'lib'), { re
     if (files.length < 200 || !files.includes('src/core/version.ts')) throw new Error('build-audit ៖ បញ្ជីឯកសារប្រភពខ្លីពេក ៖ ' + files.length);
     writeFileSync(path.join(APP, 'audit-source-files.json'), JSON.stringify(files) + '\n');
 }
+
+writeFileSync(path.join(APP, 'audit-source-map.json'), JSON.stringify(sourceMap));
+console.log('ផែនទីប្រភព ៖ ' + Object.entries(sourceMap.views).map(([name, segs]) => name + ' ' + segs.reduce((n, s) => n + s[2].length, 0)).join(' · '));
 
 console.log('dist-audit រួចរាល់ ៖', APP);
 console.log('app.js:', (readFileSync(path.join(APP, 'app.js'), 'utf8').split('\n').length), 'បន្ទាត់');

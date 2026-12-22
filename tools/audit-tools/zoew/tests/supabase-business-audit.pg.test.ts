@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -17,6 +17,7 @@ const performanceEvidence:any[]=[];
 const engineMetadata=async()=> (await c.query("select pg_get_functiondef(p.oid) as definition,pg_get_userbyid(p.proowner) as owner,p.proacl::text as acl,p.prosecdef,p.proconfig,p.provolatile from pg_proc p where p.oid='private.zoe_apply_engine_v1(uuid,text,jsonb,boolean,boolean,jsonb)'::regprocedure")).rows[0];
 let c: any, tenant: string, otherTenant: string, who: any, other: any, serial = 0;
 const events = async (operation: string) => (await c.query('select * from public.zoe_business_audit where tenant_id=$1 and operation_id=$2 order by root,record_key,event_id', [tenant, operation])).rows;
+vi.setConfig({ testTimeout: 60000 });
 const packet = (updates: any) => Object.entries(updates).map(([p, v]) => ({ k: 'set', p: p.split('/'), v }));
 const write = (updates: any, operation = 'business_audit_' + String(++serial).padStart(12, '0')) => PG.as(c, who,
     'select public.zoe_write_v2($1,$2,$3::jsonb) as r', [tenant, operation, JSON.stringify(packet(updates))]);

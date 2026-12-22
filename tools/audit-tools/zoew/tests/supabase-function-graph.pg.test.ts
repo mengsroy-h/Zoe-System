@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-// A778 ៖ plpgsql ចង function យឺត ➜ migration ដែល `drop` function ដែលនៅមានអ្នកហៅ ជោគជ័យ ហើយធ្លាក់តែពេលអតិថិជនប្រើ។ ផ្ទុយមកវិញ
+// A779 ៖ plpgsql ចង function យឺត ➜ migration ដែល `drop` function ដែលនៅមានអ្នកហៅ ជោគជ័យ ហើយធ្លាក់តែពេលអតិថិជនប្រើ។ ផ្ទុយមកវិញ
 // function private ដែលគ្មានអ្នកហៅ (`zoe_set_path` · `zoe_is_snap` · `zoe_audit_entries_v1`) មិនមានអ្នកយាមណាឃើញ (`supabase-rpc-callers`
 // មើលតែ `public.*`)។ តេស្តនេះអាន catalog ពិតក្រោយ migration ទាំងអស់។
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -81,7 +81,7 @@ it('រាល់ function private ទៅដល់បានពី RPC · trigger 
     for (const [name, doc] of Object.entries(SQL_EDITOR_ONLY)) expect(fs.readFileSync(path.join(ROOT, doc), 'utf8'), name).toContain('private.' + name + '(');
 });
 
-// A781 ៖ ការសរសេរដែលកំពុងរត់នៅហៅ function ចាស់រហូតវាចប់ ➜ លុប function ក្នុងឯកសារតែវា (ក្រោយអ្នកហៅថ្មី commit រួច) ហើយរង់ចាំអ្នកសរសេរមុនលុប។
+// A782 ៖ ការសរសេរដែលកំពុងរត់នៅហៅ function ចាស់រហូតវាចប់ ➜ លុប function ក្នុងឯកសារតែវា (ក្រោយអ្នកហៅថ្មី commit រួច) ហើយរង់ចាំអ្នកសរសេរមុនលុប។
 // ឯកសារមុន 20261222 អនុវត្តលើ production រួច ➜ កែមិនបាន។ ការលុបរួចបង្កើតឈ្មោះដដែលក្នុងឯកសារតែមួយអនុញ្ញាត (អ្នកហៅរកឃើញឈ្មោះដដែល)។
 const unsafeDrops = (sql: string) => {
     const created = new Set([...sql.matchAll(/^create (?:or replace )?function ([a-z_.0-9]+)\s*\(/gim)].map((m) => m[1]));

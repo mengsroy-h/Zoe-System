@@ -431,7 +431,7 @@ it('a bounded 500-event archive batch imports and replays without creating busin
     expect(importMs).toBeLessThan(8000);expect(replayMs).toBeLessThan(8000);performanceEvidence.push({sample:'500 historical archive events actual local PG17, original8s SQL budget, no business-document effects',events:500,importMs,replayMs,businessRows:0,errors:0});
 },20000);
 
-it('A772 ៖ ledger ថ្ងៃ/ខែដែលប្តូរតែសញ្ញាប្រតិបត្តិការ មិនបង្កើត audit · លុយប្រែ និងកញ្ចប់ដែលប្តូរលេខ/ទីតាំង នៅមាន audit',async()=>{
+it('A773 ៖ ledger ថ្ងៃ/ខែដែលប្តូរតែសញ្ញាប្រតិបត្តិការ មិនបង្កើត audit · លុយប្រែ និងកញ្ចប់ដែលប្តូរលេខ/ទីតាំង នៅមាន audit',async()=>{
     const DAY='zoew_daily_revenue_cod_dod/2026-10-21',MONTH='zoew_monthly_revenue_cod_dod/2026-10',money={codDollar:3,dodDollar:1,totalCount:1};
     expect((await admin({[DAY]:{...money,op:'op_a1',ops:{op_a1:1}},[MONTH]:{...money,op:'op_a1',ops:{op_a1:1}},[HIST+'/moved']:item('moved')},'ledger_token_only_0001')).error).toBeUndefined();
     expect((await admin({[DAY]:{...money,op:'op_a2',ops:{op_a2:2}},[MONTH]:{...money,op:'op_a2',ops:{op_a2:2}},[HIST+'/moved']:item('moved',{phone:'012000009'})},'ledger_token_only_0002')).error).toBeUndefined();

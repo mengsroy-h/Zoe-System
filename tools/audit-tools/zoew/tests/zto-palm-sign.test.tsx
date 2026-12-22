@@ -40,6 +40,8 @@ vi.mock('../../../../ZoeW/src/features/barcode-ops', () => ({
     openEditBarcodePriceModal: () => {}, closeEditBarcodeModal: () => {}, saveEditedBarcodePrice: () => {},
     applyBarcodeCloseChange: vi.fn(async () => true)
 }));
+const device = vi.hoisted(() => ({ key: '' }));
+vi.mock('../../../../ZoeW/src/features/device-info', async original => ({ ...await original<any>(), deviceCloserKey: () => device.key }));
 const CODE = '77130500000012';
 const SECOND = '77130500000013';
 const PHOTO = '/9j/AAECAwQF/9k=';
@@ -1493,4 +1495,38 @@ it.each(['dispatch', 'receipt'])('pending row ៖ marker មកខណៈ headers
     expect(bodies().filter(body => ['dispatch', 'receipt'].includes(body.stage))).toEqual([]);
     expect(closeCalls()).toEqual([]);
     if (stage === 'receipt') expect((await queuedJobs())[0]).toMatchObject({ photo: PHOTO, phase: 'checking' });
+});
+it('ទូរស័ព្ទពីរ ៖ បើក Sign ឃើញ ZTO Sign រួច ➜ បិទដោយមិនកត់ទូរស័ព្ទនេះ · Sign ពិតពីជួររក្សាទុក ➜ កត់ទូរស័ព្ទនេះ ហើយបំពេញអ្នកបិទដែលខ្វះ', async () => {
+    device.key = 'a1b2c3d4';
+    try {
+        const network = vi.mocked(fetch).getMockImplementation() as any;
+        const zoClosed = vi.fn(async (_url, init) => {
+            const body = JSON.parse(String(init?.body));
+            return json({ success: true, barcode: body.barcode, stage: 'status', dispatched: true, ztoClosed: true });
+        });
+        installFetch(zoClosed);
+        openZtoPalmSign('item1', CODE);
+        await vi.waitFor(() => expect(closeCalls()).toHaveLength(1));
+        expect(closeCalls()[0][1]).toBe(CODE);
+        expect(closeCalls()[0][3]).not.toHaveProperty('closedBy');
+        expect(closeCalls()[0][3]).not.toHaveProperty('claimCloser');
+        act(() => closeModal('ztoPalmSignModal'));
+        vi.mocked(applyBarcodeCloseChange).mockClear();
+        installFetch(vi.fn(network));
+        await openDispatch([CODE, SECOND]);
+        palmSignState.results = [{ code: CODE, state: 'signed', saved: false, message: '' }];
+        installFetch(zoClosed);
+        await recheckZtoPalmSign();
+        expect(closeCalls().map((row) => row[1])).toEqual([CODE]);
+        expect(closeCalls()[0][3]).not.toHaveProperty('closedBy');
+        act(() => closeModal('ztoPalmSignModal'));
+        vi.mocked(applyBarcodeCloseChange).mockClear();
+        installFetch(vi.fn(network));
+        await openReceipt([CODE]);
+        await submit();
+        expect(closeCalls()).toHaveLength(1);
+        expect(closeCalls()[0][3]).toMatchObject({ closedBy: 'a1b2c3d4', claimCloser: true });
+    } finally {
+        device.key = '';
+    }
 });

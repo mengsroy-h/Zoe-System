@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
 import { compileRules, compileRulesTree, rulesSql } from '../../../../supabase/scripts/rtdb-rules.mjs';
 
-// A771 ៖ connection ថ្មីរបស់ PostgREST ត្រូវ parse rules ទាំងមូល (~1.6 MB) និងគណនា sha256 រាល់ transaction ➜ ការសរសេរតូចមួយ ~130 ms ជំនួស ~5 ms។
+// A772 ៖ connection ថ្មីរបស់ PostgREST ត្រូវ parse rules ទាំងមូល (~1.6 MB) និងគណនា sha256 រាល់ transaction ➜ ការសរសេរតូចមួយ ~130 ms ជំនួស ~5 ms។
 // ឥឡូវ zoe_rule_node_v1 អានតែ root ដែលប៉ះពី private.zoe_rule_nodes ហើយសញ្ញា (oid · ctid · xmin) របស់ zoe_rules() ការពារការប្រើ rules ចាស់។
 const ROOT = path.resolve(__dirname, '../../../..');
 const MIGRATIONS = ROOT + '/supabase/migrations';
@@ -132,7 +132,7 @@ it('connection ត្រជាក់ ៖ ការសរសេរតូចមិ
     }
 });
 
-it('migration ចូល live ខណៈការសរសេរកំពុងរត់លើ engine ចាស់ ➜ ការសរសេរនោះចប់ដោយជោគជ័យ (function ចាស់លុបតែក្រោយវាចប់) · A781', async () => {
+it('migration ចូល live ខណៈការសរសេរកំពុងរត់លើ engine ចាស់ ➜ ការសរសេរនោះចប់ដោយជោគជ័យ (function ចាស់លុបតែក្រោយវាចប់) · A782', async () => {
     const files = fs.readdirSync(MIGRATIONS).filter((f) => /^\d{14}_[a-z0-9_]+\.sql$/.test(f)).sort();
     const release = files.filter((f) => f.startsWith('20261222'));
     const live = await PG.freshDb('no-default-grants');

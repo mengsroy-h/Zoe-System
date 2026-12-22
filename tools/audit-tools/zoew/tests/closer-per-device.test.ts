@@ -3,6 +3,8 @@
  *    «បិទបញ្ជី គឺចុច យក ឬ Sign»)។ ច្បាប់ ៖ ការចុច «យក» (មួយ Barcode ឬទាំងជួរ) និង Sign តាម ZTO Palm កត់ `closedBy` = លេខកូដ ៨ hex
  *    របស់ទូរស័ព្ទ (`deviceCloserKey()` = SHA-256('zoew-closer:' + serial) ៤ byte ដូច RPC `list_my_shop_devices`) លើ Barcode ដែលប្តូរពីបើកទៅបិទ
  *    តែប៉ុណ្ណោះ · Barcode ដែល server បិទរួច ➜ មិនប្តូរអ្នកបិទ · បើកវិញ ➜ លុប `closedBy` · ZTO បិទស្វ័យប្រវត្តិ ➜ គ្មាន `closedBy`។
+ *    Sign ពីទូរស័ព្ទពីរ (A771) ៖ ទូរស័ព្ទដែលគ្រាន់តែអានស្ថានភាពឃើញ ZTO Sign រួច ➜ បិទគ្មាន `closedBy` · ទូរស័ព្ទដែល Sign ពិត (`ownSign`) ➜
+ *    `claimCloser` បំពេញអ្នកបិទដែលខ្វះលើ Barcode បិទរួច · ⛔ មិនសរសេរជាន់អ្នកបិទដែលមាន។
  *    ⛔ ថត `zoew_daily_collected_cod_dod` មិនប្តូររាង (`{ c, d }` ២ key ដដែល ➜ Palm cleanup នៅ ripe) · ផលបូកតាមទូរស័ព្ទ = សរុបថ្ងៃនោះជានិច្ច។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +15,7 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
-import { applyBarcodeCloseState, stampBarcodeCloser } from '../../../../ZoeW/src/domain/barcode';
+import { applyBarcodeCloseState, barcodeSignIdentity, claimBarcodeCloser, stampBarcodeCloser } from '../../../../ZoeW/src/domain/barcode';
 import { COLLECTED_CLOSER_UNKNOWN, COLLECTED_CLOSER_ZTO, collectedClosersOfDay, collectedTotalsOfDay } from '../../../../ZoeW/src/domain/collected';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-status';
@@ -252,11 +254,155 @@ describe('closedBy ៖ ទូរស័ព្ទដែលចុច «យក» ឬ
     it('7. Sign តាម ZTO Palm ពីទូរស័ព្ទនេះ ➜ closedBy = ទូរស័ព្ទនេះ', async () => {
         const code = 'ZCL0000007';
         seed([code], []);
-        const ok = await recordSigned('it1', code, () => true);
+        const ok = await recordSigned('it1', code, () => true, undefined, undefined, true);
         await sleep(100);
         expect(ok).toBe(true);
         expect(barcodeOf(code).isClosed).toBe(true);
         expect(barcodeOf(code).closedBy).toBe('a1b2c3d4');
+    });
+});
+
+describe('Sign ពីទូរស័ព្ទពីរ ៖ ទូរស័ព្ទដែលគ្រាន់តែឃើញ ZTO Sign រួច មិនមែនជាអ្នក Sign', () => {
+    beforeEach(() => { appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: false })); });
+    const identityOf = (code: string) => {
+        const item = dataState.scanHistory.find((row) => row.id === 'it1');
+        return barcodeSignIdentity(item, item.barcodes.find((b: any) => b.code === code));
+    };
+    const collectedLeaf = (code: string) => getPath('zoew_daily_collected_cod_dod/' + getZoneDateKey(NOW, 0) + '/' + pickupBarcodeKey(code));
+
+    it('11. ទូរស័ព្ទ B ពិនិត្យឃើញ ZTO Sign រួច (មិនមែន Sign ខ្លួនឯង) ➜ បិទ តែគ្មាន closedBy', async () => {
+        device.key = OTHER;
+        const code = 'ZCL0000011';
+        seed([code], []);
+        expect(await recordSigned('it1', code, () => true, identityOf(code))).toBe(true);
+        await sleep(100);
+        expect(barcodeOf(code).isClosed).toBe(true);
+        expect(barcodeOf(code).closedBy).toBeUndefined();
+    });
+
+    it('12. B បិទមុន · A ដែល Sign ពិតមានទិដ្ឋភាពចាស់ ➜ មិនសរសេរ (Sign queue សាកម្តងទៀត) · ក្រោយ Sync A បិទ ➜ closedBy = A · ម៉ោងបិទ និង collected មិនប្តូរ', async () => {
+        const code = 'ZCL0000012';
+        seed([code], []);
+        const identity = identityOf(code);
+        device.key = OTHER;
+        expect(await recordSigned('it1', code, () => true, identity)).toBe(true);
+        await sleep(100);
+        const closedAt = barcodeOf(code).closedAt;
+        const leaf = collectedLeaf(code);
+        expect(leaf).toEqual({ c: 5, d: 0 });
+        const stale = JSON.parse(JSON.stringify(server()));
+        stale.isClosed = false;
+        delete stale.closedAt;
+        stale.barcodes.forEach((b: any) => { b.isClosed = false; delete b.closedAt; delete b.closedBy; });
+        dataState.scanHistory = [stale];
+        device.key = 'a1b2c3d4';
+        expect(await recordSigned('it1', code, () => true, identity, undefined, true)).toBe(false);
+        await sleep(100);
+        expect(barcodeOf(code).closedBy).toBeUndefined();
+        expect(dataState.scanHistory[0].barcodes[0].closedBy).toBeUndefined();
+        dataState.scanHistory = [JSON.parse(JSON.stringify(server()))];
+        expect(await recordSigned('it1', code, () => true, identity, undefined, true)).toBe(true);
+        await sleep(100);
+        expect(barcodeOf(code).isClosed).toBe(true);
+        expect(barcodeOf(code).closedBy).toBe('a1b2c3d4');
+        expect(barcodeOf(code).closedAt).toBe(closedAt);
+        expect(collectedLeaf(code)).toEqual(leaf);
+        expect(dataState.scanHistory[0].barcodes[0].closedBy).toBe('a1b2c3d4');
+    });
+
+    it('13. B បិទមុន (ទិដ្ឋភាព A ឃើញបិទរួច) រួច A ដែល Sign ពិតបិទក្រោយ ➜ closedBy = A', async () => {
+        const code = 'ZCL0000013';
+        seed([code], []);
+        const identity = identityOf(code);
+        device.key = OTHER;
+        await recordSigned('it1', code, () => true, identity);
+        await sleep(100);
+        dataState.scanHistory = [JSON.parse(JSON.stringify(server()))];
+        device.key = 'a1b2c3d4';
+        expect(await recordSigned('it1', code, () => true, identity, undefined, true)).toBe(true);
+        await sleep(100);
+        expect(barcodeOf(code).closedBy).toBe('a1b2c3d4');
+        const tallies = collectedClosersOfDay(getZoneDateKey(NOW, 0), getPath('zoew_daily_collected_cod_dod/' + getZoneDateKey(NOW, 0)), [server()]);
+        expect(tallies).toEqual([expect.objectContaining({ closer: 'a1b2c3d4', count: 1 })]);
+    });
+
+    it('14. Barcode មានអ្នកបិទរួច ➜ Sign ពិតក្រោយមិនសរសេរជាន់ · ទូរស័ព្ទគ្មានលេខកូដ មិនដាក់អ្វី', async () => {
+        const code = 'ZCL0000014';
+        seed([code], [code]);
+        const item = server();
+        item.barcodes[0].closedBy = OTHER;
+        setPath(HISTORY + '/it1', item);
+        dataState.scanHistory = [JSON.parse(JSON.stringify(item))];
+        device.key = 'a1b2c3d4';
+        await recordSigned('it1', code, () => true, identityOf(code), undefined, true);
+        await sleep(100);
+        expect(barcodeOf(code).closedBy).toBe(OTHER);
+        const bare = server();
+        delete bare.barcodes[0].closedBy;
+        setPath(HISTORY + '/it1', bare);
+        dataState.scanHistory = [JSON.parse(JSON.stringify(bare))];
+        device.key = '';
+        await recordSigned('it1', code, () => true, identityOf(code), undefined, true);
+        await sleep(100);
+        expect(barcodeOf(code).closedBy).toBeUndefined();
+    });
+
+    it('16. ទិដ្ឋភាពគ្មានអ្នកបិទ តែ server មានអ្នកបិទផ្សេងរួច ➜ server និងទិដ្ឋភាពនៅអ្នកបិទដើម', async () => {
+        const code = 'ZCL0000016';
+        seed([code], [code]);
+        const item = server();
+        item.barcodes[0].closedBy = OTHER;
+        setPath(HISTORY + '/it1', item);
+        const view = JSON.parse(JSON.stringify(item));
+        delete view.barcodes[0].closedBy;
+        dataState.scanHistory = [view];
+        device.key = 'a1b2c3d4';
+        expect(await recordSigned('it1', code, () => true, identityOf(code), undefined, true)).toBe(true);
+        await sleep(100);
+        expect(barcodeOf(code).closedBy).toBe(OTHER);
+        expect(dataState.scanHistory[0].barcodes[0].closedBy).toBe(OTHER);
+    });
+
+    it('17. ផ្លូវ transaction ផ្ទាល់ (គ្មានផែនការ journal) ៖ B បិទមុន រួច A ដែល Sign ពិតបិទក្រោយ ➜ closedBy = A', async () => {
+        const code = 'ZCL0000017';
+        seed([code], []);
+        const identity = identityOf(code);
+        device.key = OTHER;
+        await recordSigned('it1', code, () => true, identity);
+        await sleep(100);
+        expect(barcodeOf(code).closedBy).toBeUndefined();
+        const closedAt = barcodeOf(code).closedAt;
+        const view = JSON.parse(JSON.stringify(server()));
+        dataState.scanHistory = [view];
+        const journal = await import('../../../../ZoeW/src/domain/pickup');
+        const plain = journal.pickupIntentTracker;
+        const spy = vi.spyOn(journal, 'pickupIntentTracker').mockImplementation((...args: any[]) => {
+            const tracker: any = (plain as any)(...args);
+            return { ...tracker, applyClose: () => null, startClose: (item: any, desired: boolean, whole?: boolean, at?: number) => tracker.startClose(item, desired, whole, at) };
+        });
+        device.key = 'a1b2c3d4';
+        const ok = await recordSigned('it1', code, () => true, identity, undefined, true);
+        spy.mockRestore();
+        await sleep(100);
+        expect(ok).toBe(true);
+        expect(barcodeOf(code).closedBy).toBe('a1b2c3d4');
+        expect(barcodeOf(code).closedAt).toBe(closedAt);
+    });
+
+    it('15. claimBarcodeCloser ៖ តែ Barcode បិទ និងគ្មានអ្នកបិទត្រឹមត្រូវ', () => {
+        const open: any = { code: 'X', isClosed: false };
+        claimBarcodeCloser(open, 'a1b2c3d4');
+        expect(open.closedBy).toBeUndefined();
+        const bare: any = { code: 'X', isClosed: true, closedAt: 1 };
+        claimBarcodeCloser(bare, 'ZZZZZZZZ');
+        expect(bare.closedBy).toBeUndefined();
+        claimBarcodeCloser(bare, 'a1b2c3d4');
+        expect(bare.closedBy).toBe('a1b2c3d4');
+        claimBarcodeCloser(bare, OTHER);
+        expect(bare.closedBy).toBe('a1b2c3d4');
+        const junk: any = { code: 'X', isClosed: true, closedAt: 1, closedBy: 'nope' };
+        claimBarcodeCloser(junk, OTHER);
+        expect(junk.closedBy).toBe(OTHER);
     });
 });
 

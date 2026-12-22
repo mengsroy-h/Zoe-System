@@ -100,7 +100,7 @@ const REAL_FNS = [
     'ledgerNumber', 'getPickupPhoneKey', 'countPickedUpCustomers',
     'getFormattedDate', 'armLateCommit', 'modalIsOpen', 'viewListModalShowing', 'notifyIfSlow',
     'collectedSettleHolds', 'holdCollectedSettle', 'toggleIndividualBarcodeClose', 'applyBarcodeCloseChange', 'toggleCloseStatus',
-    'stampBarcodeCloser', 'deviceCloserKey'
+    'stampBarcodeCloser', 'claimBarcodeCloser', 'settleClaimedCloser', 'deviceCloserKey'
 ];
 // ឈ្មោះខាងក្រោមប្រែតាមម៉ូដែល ៖ tree មុនកែប្រើ **delta** ចំណែក tree ក្រោយ
 // កែប្រើ **សំណុំ barcode**។ យកអ្វីដែលមាន — កុំបញ្ឈប់ checker (មេរៀន 2.19.3)។

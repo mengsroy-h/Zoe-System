@@ -412,7 +412,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
     check(injections.offlineReload > 0 && injections.offlineOnline > 0, 'ជាន់អប្បបរមា ៖ ការចាក់ offline+reload (' + injections.offlineReload + ') និង offline+online (' + injections.offlineOnline + ') បានបាញ់ពិត', injections);
     check(injections.sweepRace > 0, 'ជាន់អប្បបរមា ៖ ការសម្អាតស្វ័យប្រវត្តិប្រជែងពីរឧបករណ៍បានបាញ់ពិត (' + injections.sweepRace + ')', injections);
     check(OPS < 2 || injections.returnRace >= PLAN.length, 'ជាន់អប្បបរមា ៖ «ZTO ត្រឡប់» ប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើ barcode ដដែលបានបាញ់ពិត (' + injections.returnRace + ')', injections);
-    // ⛔ ជាន់អប្បបរមា ៖ ផ្ទាំងបញ្ជីដែលនៅបើកធ្វើឱ្យការស្កេនមិនចាប់ផ្តើម ➜ op `scan` ទទេស្ងាត់ (A782)
+    // ⛔ ជាន់អប្បបរមា ៖ ផ្ទាំងបញ្ជីដែលនៅបើកធ្វើឱ្យការស្កេនមិនចាប់ផ្តើម ➜ op `scan` ទទេស្ងាត់ (A783)
     check(injections.scanStarted === injections.scanAsked, 'ជាន់អប្បបរមា ៖ រាល់ op ស្កេនចាប់ផ្តើមពិត (' + injections.scanStarted + '/' + injections.scanAsked + ')', injections);
     check(OPS < 4 || injections.scanRace >= PLAN.length, 'ជាន់អប្បបរមា ៖ ' + DEVICES + ' ឧបករណ៍ស្កេន barcode ដដែលព្រមគ្នា ➜ ចូលប្រព័ន្ធ (' + injections.scanRace + '/' + PLAN.length + ')', injections);
     check(injections.concurrent > 0, 'ជាន់អប្បបរមា ៖ ប្រតិបត្តិការស្របគ្នាពីរឧបករណ៍បានបាញ់ពិត (' + injections.concurrent + ')', injections);

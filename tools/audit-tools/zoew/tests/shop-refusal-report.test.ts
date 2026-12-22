@@ -1,4 +1,4 @@
-// A774 ៖ ហាង Supabase ផុតកំណត់ ឬបិទ ➜ ការបដិសេធ `zoe_pull` តែមួយកាត់ listener ទាំង ៧ ➜ Sentry ទទួល ៧ ព្រឹត្តិការណ៍រាល់ពេលបើក App
+// A775 ៖ ហាង Supabase ផុតកំណត់ ឬបិទ ➜ ការបដិសេធ `zoe_pull` តែមួយកាត់ listener ទាំង ៧ ➜ Sentry ទទួល ៧ ព្រឹត្តិការណ៍រាល់ពេលបើក App
 // (production 2026-12-18 ៖ 07:44 និង 08:11 UTC)។ ឥឡូវ ការបដិសេធមួយ = ព្រឹត្តិការណ៍មួយ ហើយមកវិញក្រោយ listener រស់។
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createSupabaseDatabase, SbRpcError } from '../../../../ZoeW/src/services/supabase-rtdb';

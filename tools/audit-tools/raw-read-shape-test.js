@@ -68,7 +68,7 @@ async function makeCtx(src, options, closePlan) {
     for (const fn of ['barcodeEntriesOf', 'normalizeBarcodesOf', 'applyBarcodeCloseState', 'barcodeSignIdentity',
                       'itemHasRestoreMarkers', 'isActiveRestoreClaim', 'dropStaleRestoreMarkers',
                       'getPickupPhoneKey', 'barcodeRegistryKey', 'pickupBarcodeKey', 'collectPickupMarks',
-                      'safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'generateUniqueId', 'stampBarcodeCloser', 'deviceCloserKey']) {
+                      'safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'generateUniqueId', 'stampBarcodeCloser', 'claimBarcodeCloser', 'settleClaimedCloser', 'deviceCloserKey']) {
         const code = extractFn(src, fn);
         if (code) vm.runInContext(protocol.withoutBindings(code), ctx);
     }

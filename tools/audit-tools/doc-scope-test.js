@@ -1047,7 +1047,7 @@ check(SHIPPED_APP_TEXT.length > 200000, 'ជាន់អប្បបរមា �
         broken.slice(0, 8).join(' · '));
 
     // ⛔ ផ្លូវឯកសារក្នុង inline code (`src/….json` · `tools/….mjs`) ចាស់ស្ងាត់ដូចតំណបាក់ដែរ ៖ ការផ្លាស់ឯកសារទុកតារាង
-    //    «ប្រភពការពិត» ចង្អុលទៅឯកសារដែលលែងមាន ហើយអ្នកយាមតំណ `[x](y)` មើលមិនឃើញ (A780)។ ប្រវត្តិលើកលែង ៖ វារៀបរាប់
+    //    «ប្រភពការពិត» ចង្អុលទៅឯកសារដែលលែងមាន ហើយអ្នកយាមតំណ `[x](y)` មើលមិនឃើញ (A781)។ ប្រវត្តិលើកលែង ៖ វារៀបរាប់
     //    ឯកសារដែលបានដក។ ឯកសារផលិត (gitignore · build វាស់) លើកលែងតាមឈ្មោះច្បាស់។
     const PATH_ROOTS = /^(?:tools|ZoeW|ZoeKeyGen|supabase|docs|src|\.github|\.claude)\//;
     const GENERATED_PATHS = /^(?:ZoeW\/dist-audit\/|tools\/audit-tools\/emu\/real\.rules\.json$)/;
@@ -1079,7 +1079,7 @@ check(SHIPPED_APP_TEXT.length > 200000, 'ជាន់អប្បបរមា �
             [...new Set(goneFiles)].slice(0, 8).join(' · '));
         const probe = ghostPaths('`src/_zz-gone.json` · `src/main.tsx` · `tools/audit-tools/run-all.sh` · `.github/workflows/audit.yml` · `ZoeW/dist-audit/ZoeW/app.js`', 'docs/zoew');
         check(probe.seen === 4 && probe.ghosts.join() === 'src/_zz-gone.json', 'probe ទិសទាំង ២ ៖ ផ្លូវខ្មោចធ្លាក់ · ផ្លូវពិត ៣ ឆ្លង · ឯកសារផលិតមិនរាប់', JSON.stringify(probe));
-        // ⛔ កូដ (comment · សារកំហុស) ដែលបញ្ជូនអ្នកអានទៅ `docs/….md` ដែលបានផ្លាស់ទី ក៏ជាផ្លូវខ្មោចដែរ (A780)។
+        // ⛔ កូដ (comment · សារកំហុស) ដែលបញ្ជូនអ្នកអានទៅ `docs/….md` ដែលបានផ្លាស់ទី ក៏ជាផ្លូវខ្មោចដែរ (A781)។
         //    ថត `tests/` លើកលែង ៖ តេស្តបង្កើតឈ្មោះក្លែងដោយចេតនា។
         const DOC_IN_CODE = /(?<![A-Za-z0-9_./-])(?:\.\.\/)*(docs\/[A-Za-z0-9_/-]+\.md)/g;
         const ghostDocs = (text) => [...text.matchAll(DOC_IN_CODE)].map((match) => match[1]).filter((rel) => !fs.existsSync(path.join(testsRoot, rel)));
@@ -1557,7 +1557,7 @@ function emuRunnerTargets(runAll) {
 })();
 
 // ============================================================================
-// ផ្នែក ៩ — ច្បាប់តាមផ្នែក `.claude/rules/*.md` (A776 · សំណើម្ចាស់ ៖ «ងាយស្រួល session ក្រោយធ្វើការ»)
+// ផ្នែក ៩ — ច្បាប់តាមផ្នែក `.claude/rules/*.md` (A777 · សំណើម្ចាស់ ៖ «ងាយស្រួល session ក្រោយធ្វើការ»)
 // ============================================================================
 //
 // មុននេះ `CLAUDE.md` តែមួយមាន ~៤៥០ ០០០ តួ ➜ រាល់ session ផ្ទុកច្បាប់ទាំងអស់ ទោះកែតែបន្ទាត់ CSS មួយ។ Claude Code ផ្ទុក

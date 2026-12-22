@@ -107,7 +107,7 @@ describe('Supabase ៖ migration ចាក់សោ', () => {
         expect(sql).toContain("p_item ->> 'src'");
     });
     it('rules ថ្មីមិនធ្វើឱ្យបាត់ផ្លូវលឿន ៖ engine ចុងក្រោយអាន node តាម root ដែលផ្ទៀងសញ្ញារបស់ zoe_rules() ដោយខ្លួនឯង', () => {
-        // A771 ៖ គ្មាន hash ដែលត្រូវបង្កើតឡើងវិញក្រោយ rules ថ្មីទៀត (ឥរិយាបថពិតលើ Postgres ៖ supabase-rule-nodes.pg.test.ts)
+        // A772 ៖ គ្មាន hash ដែលត្រូវបង្កើតឡើងវិញក្រោយ rules ថ្មីទៀត (ឥរិយាបថពិតលើ Postgres ៖ supabase-rule-nodes.pg.test.ts)
         const read = (f: string) => readFileSync(path.join(migrations, f), 'utf8');
         const rulesFileName = files.filter((f) => f.endsWith('_zoe_rules.sql')).at(-1)!;
         expect(rulesFileName > lockFile).toBe(true);

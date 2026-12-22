@@ -415,7 +415,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         check(!broke, 'អថេរលុយ · ស្ថិតិ · registry · barcode រក្សាបានក្នុងហាងនីមួយៗ · ហាងមិនលេចចូលគ្នា ក្នុង ' + OPS + ' ជុំ (ហាង ' + SHOPS + ' × ឧបករណ៍ ' + DEVICES + ' ស្របគ្នា)', broke);
         check(injections.crossShopConcurrent > 0, 'ជាន់អប្បបរមា ៖ ប្រតិបត្តិការលុយស្របគ្នាឆ្លងហាងបានបាញ់ពិត (' + injections.crossShopConcurrent + ')', injections);
         check(shops.every((shop) => shop.coverage.returnRace > 0), 'ជាន់អប្បបរមា ៖ «ZTO ត្រឡប់» ប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើ barcode ដដែលក្នុងហាងនីមួយៗ (' + injections.returnRace + ')', injections);
-        // ⛔ ជាន់អប្បបរមា ៖ ផ្ទាំងបញ្ជីដែលនៅបើកធ្វើឱ្យការស្កេនមិនចាប់ផ្តើម ➜ op `scan` ទទេស្ងាត់ (A782)
+        // ⛔ ជាន់អប្បបរមា ៖ ផ្ទាំងបញ្ជីដែលនៅបើកធ្វើឱ្យការស្កេនមិនចាប់ផ្តើម ➜ op `scan` ទទេស្ងាត់ (A783)
         check(injections.scanStarted === injections.scanAsked, 'ជាន់អប្បបរមា ៖ រាល់ op ស្កេនចាប់ផ្តើមពិត (' + injections.scanStarted + '/' + injections.scanAsked + ')', injections);
         check(OPS < 4 || injections.scanRace === shops.length, 'ជាន់អប្បបរមា ៖ ' + DEVICES + ' ឧបករណ៍ស្កេន barcode ដដែលព្រមគ្នា ➜ ចូលប្រព័ន្ធរាល់ហាង (' + injections.scanRace + '/' + shops.length + ')', injections);
         check(OPS < 3 || shops.every((shop) => shop.coverage.restoreRace > 0), 'ជាន់អប្បបរមា ៖ ការស្តារប្រជែងពី ' + DEVICES + ' ឧបករណ៍លើកញ្ចប់ «ZTO ត្រឡប់» ស្តារបានពិតក្នុងហាងនីមួយៗ (' + injections.restoreRace + ') — គ្មានត្រារបៀបធុងសំរាមចាស់ពី flow មុនបិទការស្តារ', injections);

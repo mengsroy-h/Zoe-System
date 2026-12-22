@@ -1,4 +1,4 @@
-// A775 ៖ RPC ដែល PostgREST បើក (`public.*` ដែល authenticated · anon ឬ service_role ហៅបាន) ត្រូវមានអ្នកហៅពិតក្នុង App · Function · Edge ·
+// A776 ៖ RPC ដែល PostgREST បើក (`public.*` ដែល authenticated · anon ឬ service_role ហៅបាន) ត្រូវមានអ្នកហៅពិតក្នុង App · Function · Edge ·
 // ឧបករណ៍។ RPC គ្មានអ្នកហៅ = ផ្ទៃវាយប្រហារ និងកូដត្រូវថែទាំដោយឥតប្រយោជន៍ (`zoe_scan_commit_v1/v2` · `zoe_evidence_candidates` នៅសល់បែបនេះ)។
 import { expect, it } from 'vitest';
 import fs from 'node:fs';

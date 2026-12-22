@@ -349,7 +349,7 @@ function dailyWindowRuntime(src, options) {
     return parts.join('\n');
 }
 
-// A779 ៖ checker មួយស្រង់ function រាប់សិបពី `app.js` ដដែល រាប់រយដង (`buildContext` ក្នុង sandbox នីមួយៗ) ➜ regex លើអត្ថបទ MB ស៊ី CPU ១៩ វិនាទី
+// A780 ៖ checker មួយស្រង់ function រាប់សិបពី `app.js` ដដែល រាប់រយដង (`buildContext` ក្នុង sandbox នីមួយៗ) ➜ regex លើអត្ថបទ MB ស៊ី CPU ១៩ វិនាទី
 // ហើយលើ runner រវល់លើសពិដាន ៣០ វិនាទី។ លទ្ធផលអាស្រ័យតែលើ (អត្ថបទ · ឈ្មោះ) ➜ ចងចាំតាមអត្ថបទ (អត្ថបទ mutation ផ្សេង = ធាតុផ្សេង)។
 const SOURCE_MEMO_MAX = 6;
 function memoBySource(slice) {

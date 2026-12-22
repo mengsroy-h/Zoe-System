@@ -665,7 +665,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                     try {
                         if (wanted === 'scan' && isAdmin) {
                             const code = 'FZ' + Math.floor(pick * 1e6);
-                            // ផ្ទាំងបញ្ជីដែល op មុន (លុប · ស្តារ · កែតម្លៃ) ទុកបើក ➜ App មិនទទួលការស្កេន ➜ បិទដូចបុគ្គលិកចុច ✕ (A782)
+                            // ផ្ទាំងបញ្ជីដែល op មុន (លុប · ស្តារ · កែតម្លៃ) ទុកបើក ➜ App មិនទទួលការស្កេន ➜ បិទដូចបុគ្គលិកចុច ✕ (A783)
                             const shown = () => [...document.querySelectorAll('.modal')].filter((m) => m.id && getComputedStyle(m).display !== 'none').map((m) => m.id);
                             for (const id of shown()) window.closeModal(id);
                             await waitFor(() => !shown().length);
@@ -904,7 +904,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
         check(heldRuns > 0, app + ': ការលុបចោលការស្តារដែលជាប់ (resumeBlockedRestoreCancellations) ដោះពិត (' + heldRuns + ' លំដាប់)',
             'op `heldCancel` មិនដែលដោះការស្តារដែលជាប់ ➜ ផ្លូវសរសេរ cancelBlockedRestore មិនបានវាស់');
         // ⛔ ជាន់អប្បបរមា ៖ ការស្កេន និងការកែតម្លៃត្រូវដល់ server ពិត (ប្រអប់គូររួច) មិនមែនត្រឹមត្រូវបានជ្រើស ➜ ដោយគ្មានវា ចំណូលពីការស្កេន · companion · ledgerBlip លើការស្កេន មិនដែលត្រូវ fuzz
-        // ⛔ ជាន់អប្បបរមា ៖ ការស្កេនបន្ទាប់ពី ដក · លុប · ស្តារ ត្រូវចាប់ផ្តើមពិត ➜ ផ្ទាំងបញ្ជីដែលនៅបើកធ្វើឱ្យ op ទទេស្ងាត់ (A782)
+        // ⛔ ជាន់អប្បបរមា ៖ ការស្កេនបន្ទាប់ពី ដក · លុប · ស្តារ ត្រូវចាប់ផ្តើមពិត ➜ ផ្ទាំងបញ្ជីដែលនៅបើកធ្វើឱ្យ op ទទេស្ងាត់ (A783)
         check(scanOpened === scanAsked && scanSavedRuns * 2 >= appRuns, app + ': រាល់ op ស្កេនបើកផ្ទាំង (' + scanOpened + '/' + scanAsked + ') ហើយរក្សាទុក ≥ ពាក់កណ្តាលលំដាប់ (' + scanSavedRuns + '/' + appRuns + ')',
             'ការស្កេនលាយជាមួយ ដក · លុប · ស្តារ មិនបានវាស់');
         check(scanSavedRuns > 0 && editLandedRuns > 0, app + ': ការស្កេនរក្សាទុកពិត (' + scanSavedRuns + ' លំដាប់) · ការកែតម្លៃដល់ server (' + editLandedRuns + ' លំដាប់)',

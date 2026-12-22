@@ -226,7 +226,7 @@ describe('Supabase ៖ ចាកចេញពេល Server មិនឆ្លើ�
         expect(local.getItem(SB_AUTH_STORAGE_KEY)).not.toBeNull();
     });
 
-    it('⛔ A773 ៖ sync មកដល់ពេល Server កំពុងលុបចោល session ➜ គ្មាន RPC អនាមិក ហើយ listener មិនទទួល permission_denied', async () => {
+    it('⛔ A774 ៖ sync មកដល់ពេល Server កំពុងលុបចោល session ➜ គ្មាន RPC អនាមិក ហើយ listener មិនទទួល permission_denied', async () => {
         const net = fakeNetwork('ok');
         let release = () => {};
         const held = new Promise<void>((resolve) => { release = resolve; });

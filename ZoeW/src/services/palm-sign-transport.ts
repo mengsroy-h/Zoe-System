@@ -124,7 +124,7 @@ export async function requestPalmSignWithConfirmation<T extends PalmSignReply>(s
     return replay;
 }
 
-export async function recordSigned(itemId: string, code: string, current: () => boolean, expectedSignIdentity?: string, signedAt?: number | string) {
+export async function recordSigned(itemId: string, code: string, current: () => boolean, expectedSignIdentity?: string, signedAt?: number | string, ownSign = false) {
     if (!current()) return false;
     const item = dataState.scanHistory.find((row) => row.id === itemId);
     const barcode = item?.barcodes?.find((b) => b.code === code);
@@ -134,15 +134,15 @@ export async function recordSigned(itemId: string, code: string, current: () => 
     if (barcode?.isClosed && expectedSignIdentity === undefined) return true;
     if (!barcode) return false;
     const closedAt = signedAt === undefined ? 0 : ztoSignedTimeMillis(signedAt);
-    const closedBy = deviceCloserKey();
-    return await applyBarcodeCloseChange(itemId, code, true, { silent: true, showModal: false, ...(closedBy ? { closedBy } : {}), ...(expectedSignIdentity !== undefined ? { expectedSignIdentity } : {}),
+    const closedBy = ownSign === true ? deviceCloserKey() : '';
+    return await applyBarcodeCloseChange(itemId, code, true, { silent: true, showModal: false, ...(closedBy ? { closedBy, claimCloser: true } : {}), ...(expectedSignIdentity !== undefined ? { expectedSignIdentity } : {}),
         ...(closedAt ? { closedAt } : {}) }) === true;
 }
 
 let palmSignWrites: { database: unknown; auth: number; shop: string; tail: Promise<void> } | null = null;
 
 export function recordPalmSignResult(...args: Parameters<typeof recordSigned>) {
-    const [itemId, code, current, expectedIdentity, signedAt] = args;
+    const [itemId, code, current, expectedIdentity, signedAt, ownSign] = args;
     if (!current()) return Promise.resolve(false);
     const shop = shopScope();
     if (!palmSignWrites || palmSignWrites.database !== firebaseState.db || palmSignWrites.auth !== firebaseState.authGeneration || palmSignWrites.shop !== shop) {
@@ -152,7 +152,7 @@ export function recordPalmSignResult(...args: Parameters<typeof recordSigned>) {
     const item = dataState.scanHistory.find((row) => row.id === itemId);
     const barcode = item?.barcodes?.find((row) => row.code === code);
     const identity = expectedIdentity ?? (barcode ? barcodeSignIdentity(item, barcode) : undefined);
-    const result = owner.tail.then(() => recordSigned(itemId, code, current, identity, signedAt));
+    const result = owner.tail.then(() => recordSigned(itemId, code, current, identity, signedAt, ownSign));
     owner.tail = result.then(() => {}, () => {});
     return result;
 }

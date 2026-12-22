@@ -1,6 +1,6 @@
 'use strict';
 // ការកែដែលបានត្រួតលើ private.zoe_apply_engine_v1 ៖ A747 reply ប្រាប់ startSeq (head ក្រោម tenant lock) ·
-// A771 rules អានតាម root ពី private.zoe_rule_nodes (មិនផ្ទុក rules ទាំងមូលរាល់ connection)។
+// A772 rules អានតាម root ពី private.zoe_rule_nodes (មិនផ្ទុក rules ទាំងមូលរាល់ connection)។
 const START_SEQ_REPLY = "'seq', next_seq, 'startSeq', head, 'now', now_ms, ";
 const ORIGINAL_REPLY = "'seq', next_seq, 'now', now_ms, ";
 const RULE_NODE_CHANGES = [

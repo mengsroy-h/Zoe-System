@@ -113,7 +113,7 @@ describe('transport Supabase ៖ token ផុត + GoTrue មិនឆ្លើ�
         expect(net.state.rpcAuth[net.state.rpcAuth.length - 1]).toBe('Bearer fresh.token.x');
     });
 
-    it('ទិសផ្ទុយ ៖ refresh token មិនត្រឹមត្រូវ (400) ➜ supabase-js លុប session ➜ មិនផ្ញើ RPC អនាមិក (A773 ៖ ការចាកចេញមកពី SIGNED_OUT)', async () => {
+    it('ទិសផ្ទុយ ៖ refresh token មិនត្រឹមត្រូវ (400) ➜ supabase-js លុប session ➜ មិនផ្ញើ RPC អនាមិក (A774 ៖ ការចាកចេញមកពី SIGNED_OUT)', async () => {
         vi.useFakeTimers();
         const net = fakeNetwork('invalid');
         const { t, local } = transportWith(net);
@@ -125,7 +125,7 @@ describe('transport Supabase ៖ token ផុត + GoTrue មិនឆ្លើ�
         expect(net.state.rpcAuth).toEqual([]);
     });
 
-    it('A773 ៖ គ្មាន session (មិនទាន់ចូល ឬចាកចេញរួច) ➜ គ្មាន RPC អនាមិកចេញពីឧបករណ៍', async () => {
+    it('A774 ៖ គ្មាន session (មិនទាន់ចូល ឬចាកចេញរួច) ➜ គ្មាន RPC អនាមិកចេញពីឧបករណ៍', async () => {
         const net = fakeNetwork('ok');
         const { t } = transportWith(net, false);
         const out = await t.rpc('zoe_pull', {}, 5000).then((v: any) => ({ state: 'resolved', v }), (e: any) => ({ state: 'rejected', error: e }));

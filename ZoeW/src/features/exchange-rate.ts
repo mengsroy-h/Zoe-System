@@ -1,4 +1,4 @@
-import { fieldValue, setFieldValue } from '../app/refs';
+import { fieldHasBadInput, fieldValue, focusField, setFieldValue } from '../app/refs';
 import { dataState, firebaseState } from '../core/state';
 import { appLocalStore, safeStoreSet } from '../core/storage';
 import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
@@ -7,6 +7,10 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 import { localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
 import { loginBackendScope } from './login-memory';
+
+export const EXCHANGE_RATE_MIN = 4000;
+
+export const EXCHANGE_RATE_MAX = 4200;
 
 export function openExchangeRateModal() {
     setFieldValue('exchangeRateInput', String(dataState.exchangeRateRiel));
@@ -27,8 +31,12 @@ export function captureAuthDatabaseGuard() {
 export async function saveExchangeRate() {
     if (dataState.exchangeRateSaveInFlight) return 'pending';
     const sessionIsCurrent = captureAuthDatabaseGuard();
-    let val = parseFloat(fieldValue('exchangeRateInput')) || 4100;
-    if (val <= 0) val = 4100;
+    const val = fieldHasBadInput('exchangeRateInput') ? NaN : Number(fieldValue('exchangeRateInput').trim() || NaN);
+    if (!(val >= EXCHANGE_RATE_MIN && val <= EXCHANGE_RATE_MAX)) {
+        showToast(`⚠️ អត្រាប្រាក់ត្រូវនៅចន្លោះ ${EXCHANGE_RATE_MIN.toLocaleString()} និង ${EXCHANGE_RATE_MAX.toLocaleString()} ៛ (ឧ. 4100)។ មិនបានរក្សាទុកទេ ៖ សូមកែ ហើយចុចរក្សាទុកម្ដងទៀត។`);
+        focusField('exchangeRateInput');
+        return 'invalid';
+    }
 
     const previousRate = dataState.exchangeRateRiel;
     const observedVersion = dataState.exchangeRateObservedVersion;

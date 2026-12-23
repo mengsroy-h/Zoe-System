@@ -343,7 +343,7 @@ function periodicHooks() {
     const node = parsed.statements.find(statement => ts.isFunctionDeclaration(statement) && statement.name?.text === 'startPeriodicTasks');
     if (!node) throw new Error('actual periodic lifecycle function missing');
     const code = ts.transpileModule(node.getText(parsed), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-    const unrelated = ['prefetchCustomerDataTableRowsIfConfigured', 'runSessionExpiryCheck', 'runPeriodicLicenseCheck', 'sweepRecallHighlights',
+    const unrelated = ['prefetchCustomerDataTableRowsIfConfigured', 'runSessionExpiryCheck', 'runPeriodicLicenseCheck', 'refreshViewsOnNewDay', 'sweepRecallHighlights',
         'notifyPeriodicTick', 'syncExpirySchedule', 'noteShopDevice', 'retryZtoShopSweepListener', 'retryZtoTrashModeListener', 'retryZtoSweepLaneListener',
         'refreshZtoTrashModeMark', 'runScheduledCleanup', 'resumeInterruptedCleanups', 'scheduleZtoStatusSweep', 'scheduleZtoFinalMarks',
         'refreshZtoPalmSession', 'probeDatabaseLivenessIfIdle', 'checkPackageCountGuard', 'resyncPush', 'warmZtoLookupProxyNow', 'resumePriceOperations',

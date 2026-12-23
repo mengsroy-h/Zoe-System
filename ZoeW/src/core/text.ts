@@ -41,7 +41,7 @@ export function latinDigits(text: string): string {
 
 export function sanitizePhoneNumber(phoneStr) {
     if (!phoneStr) return '';
-    let trimmed = String(phoneStr).trim();
+    let trimmed = latinDigits(phoneStr).trim();
     trimmed = trimmed.replace(/^(\+?855-?)/, '0');
     return trimmed;
 }
@@ -52,7 +52,7 @@ export function normalizeStoredPhone(phoneStr) {
 }
 
 export function normalizeOneStoredPhone(part) {
-    let trimmed = String(part).trim();
+    let trimmed = latinDigits(part).trim();
     trimmed = trimmed.replace(/^[='"\s-]+/, '').replace(/["'\s]+$/, '');
     if (/^\+?855/.test(trimmed)) {
         trimmed = trimmed.replace(/^\+?855[\s-]*/, '');

@@ -16,6 +16,7 @@ import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { pickupResetBoundReceipt, pickupResetCasOf, pickupResetReceiptMatches } from '../../../../ZoeW/src/domain/pickup-reset-proof';
 import { applyBarcodeCloseChange, removeSingleBarcode, saveEditedBarcodePrice } from '../../../../ZoeW/src/features/barcode-ops';
 import { saveExchangeRate } from '../../../../ZoeW/src/features/exchange-rate';
+import { refTo } from '../../../../ZoeW/src/app/refs';
 import { saveBarcodeOrigins } from '../../../../ZoeW/src/features/barcode-origin';
 import { resetZtoFinalMarks, syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { setZtoPickupVerdict } from '../../../../ZoeW/src/features/zto-status';
@@ -381,7 +382,7 @@ const SCENARIOS: Scenario[] = [
         priceOperationSeen.set(row.pricePending.token, Date.now() - PRICE_RESUME_GRACE_MS - 1);
     }, run: () => resumePriceOperations() },
     { name: 'កែតម្លៃ barcode (saveEditedBarcodePrice)', prepare: () => { uiState.activeParentItemId = ID1; uiState.activeEditingBarcode = 'C'; inputValue('editBcCodInput', '9'); inputValue('editBcDodInput', '0'); }, run: () => saveEditedBarcodePrice() },
-    { name: 'អត្រាប្រាក់ (saveExchangeRate)', prepare: () => { dataState.exchangeRateSaveInFlight = false; inputValue('exchangeRateInput', '4050'); }, run: () => saveExchangeRate() },
+    { name: 'អត្រាប្រាក់ (saveExchangeRate)', prepare: () => { dataState.exchangeRateSaveInFlight = false; inputValue('exchangeRateInput', '4050'); refTo('exchangeRateInput')(document.getElementById('exchangeRateInput')); }, run: () => saveExchangeRate() },
     { name: 'សម្អាតស្វ័យប្រវត្តិទាំងអស់ (runAutomaticCleanupRules)', run: () => runAutomaticCleanupRules() },
     { name: 'បោសភស្តុតាងចាស់ (runEvidenceRetentionSweep)', prepare: () => {
         evidenceSweep.at = 0; evidenceSweep.running = false;

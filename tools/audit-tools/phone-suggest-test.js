@@ -120,7 +120,7 @@ function makeContext(app) {
     const ctx = vm.createContext(sandbox);
     // ⛔ ការហូតប្រអប់ឡើង (ផ្ទាល់ ឬរអិល FLIP) ជារបស់ `phone-search-swipe-test` · `history-window-check` ➜ ត្រង់នេះជា stub
     vm.runInContext('function setPhoneSearchPulledUp() {}\nfunction glidePhoneSearchPulledUp() {}', ctx);
-    const names = ['sanitizePhoneNumber', 'updateRecentPhonesList', 'searchByPhone', 'openModalHelper', 'showAppChrome'];
+    const names = ['latinDigits', 'sanitizePhoneNumber', 'updateRecentPhonesList', 'searchByPhone', 'openModalHelper', 'showAppChrome'];
     // ⛔ `phoneSearchFocused`/`phoneSearchBlurred` ៖ handler `onFocus`/`onBlur` ពិតរបស់ប្រអប់ស្វែងរក (JSX)
     //    — App React មិនចាក់ listener តាម `addEventListener` ទៀតទេ
     const optional = ['cssPx', 'normalizePhoneDigits', 'collectPhoneSuggestions', 'renderPhoneSuggestions', 'positionPhoneSuggestBox', 'showPhoneSuggestions', 'hidePhoneSuggestions', 'setupPhoneSuggestions',
@@ -170,7 +170,7 @@ function makeContext(app) {
 // (ទម្រង់របស់ Google Sheets / Excel) តែ **ទុកសញ្ញា `"` ខាងចុង** ➜
 // ការ paste `="012345678"` រក្សាទុកជា `012345678"`។ ការលុបត្រូវ **ស៊ីមេទ្រី**។
 function storedPhoneCheck() {
-    const app = slice('ZoeW/app.js', ['normalizeOneStoredPhone', 'normalizeStoredPhone']);
+    const app = slice('ZoeW/app.js', ['latinDigits', 'normalizeOneStoredPhone', 'normalizeStoredPhone']);
     const ctx = { String };
     vm.createContext(ctx);
     vm.runInContext(app, ctx);

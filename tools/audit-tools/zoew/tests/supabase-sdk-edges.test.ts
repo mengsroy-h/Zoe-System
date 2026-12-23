@@ -1,0 +1,90 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SB_ACCOUNT_BLOCKED_TEXT, createSupabaseSdk } from '../../../../ZoeW/src/services/supabase-sdk';
+import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_STORAGE_KEY, createSupabaseTransport } from '../../../../ZoeW/src/services/supabase-transport';
+import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
+import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
+
+/** គែមរបស់ SDK Supabase ដែលគ្មានតេស្តណាចាប់ពេលកូដត្រូវដកចេញ ៖ «មិនចងចាំ» · ហាងបិទពេលកំពុងប្រើ · journal ដើមនៅលើឧបករណ៍ · រក token យឺត = មិនបានផ្ញើ។ */
+const BASE = 'https://abcdefghijklmnopqrst.supabase.co';
+const nowSec = () => Math.floor(Date.now() / 1000);
+const session = (expiresAt = nowSec() + 3600) => ({ access_token: 'live.token.x', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: expiresAt, user: { id: 'u1', email: 'a@users.zoew.invalid', aud: 'authenticated' } });
+const ROW = { tenant_id: 't1', tenant_name: 'ហាង', branch_code: 'B1', username: 'a', role: 'owner', status: 'active', expires_at: null };
+const memStore = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, String(v)); }, removeItem: (k: string) => { m.delete(k); }, key: (i: number) => [...m.keys()][i] ?? null, get length() { return m.size; } };
+};
+const json = (body: any, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const cleanups: Array<() => any> = [];
+
+beforeEach(() => { vi.stubGlobal('BroadcastChannel', undefined); localStorage.clear(); });
+afterEach(async () => { for (const off of cleanups.splice(0)) await off(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
+
+function boot(rpcs: Record<string, () => any>) {
+    const local = memStore(), temp = memStore(), blocked: string[] = [];
+    const fetch = async (input: any) => {
+        const url = String(input?.url || input);
+        if (url.includes('/auth/v1/logout')) return new Response(null, { status: 204 });
+        if (url.includes('/auth/v1/token')) return json(session());
+        const name = url.split('/rest/v1/rpc/')[1];
+        if (rpcs[name]) return rpcs[name]();
+        if (name === 'my_account') return json([ROW]);
+        if (name === 'zoe_now') return json(Date.now());
+        return json({ seq: 1, more: false, reset: true, tenant: 't1', now: Date.now(), rows: [] });
+    };
+    const sdk = createSupabaseSdk((config: any) => createSupabaseTransport(config, { fetch, localStorage: local, sessionStorage: temp, fetchTimeoutMs: 5000 }), {
+        onListenerError: () => {}, onAccountBlocked: (text: string) => { blocked.push(text); }, onSessionEnded: () => {}, onTxOutcomeUnknown: () => {}, docsCache: null
+    });
+    const app = sdk.initializeApp({ supabaseUrl: BASE, supabaseKey: 'sb_publishable_test' } as any);
+    const auth = sdk.getAuth(app);
+    cleanups.push(() => sdk.deleteApp(app));
+    return { sdk, app, auth, local, temp, blocked };
+}
+
+describe('«ចងចាំគណនី» ពេលចូលប្រព័ន្ធ Supabase', () => {
+    it.each([['SESSION', false], ['LOCAL', true]] as const)('%s ➜ token និងគណនីនៅតែកន្លែងដែលបានជ្រើស', async (type, kept) => {
+        const { sdk, auth, local, temp } = boot({});
+        await sdk.setPersistence(auth, type === 'SESSION' ? sdk.browserSessionPersistence : sdk.browserLocalPersistence);
+        await sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456');
+        const at = (key: string) => [local.getItem(key) !== null, temp.getItem(key) !== null];
+        expect({ token: at(SB_AUTH_STORAGE_KEY), account: at(SB_ACCOUNT_STORAGE_KEY) }).toEqual({ token: [kept, !kept], account: [kept, !kept] });
+    });
+});
+
+it('ហាងត្រូវបិទពេលកំពុងប្រើ ➜ ការទាញដែលត្រូវបដិសេធពិនិត្យគណនីម្តងទៀត ហើយចាកចេញដោយប្រាប់មូលហេតុ', async () => {
+    let status = 'active';
+    const { sdk, app, auth, blocked } = boot({ my_account: () => json([{ ...ROW, status }]),
+        zoe_pull: () => { status = 'revoked'; return json({ code: '42501', message: 'forbidden' }, 403); } });
+    await sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456');
+    expect(auth.currentUser?.uid).toBe('u1');
+    sdk.getDatabase(app);
+    await vi.waitFor(() => expect(blocked).toEqual([(SB_ACCOUNT_BLOCKED_TEXT as any).revoked]));
+    await vi.waitFor(() => expect(auth.currentUser).toBeNull());
+});
+
+it('ការសរសេរដែល server មិនទាន់ឆ្លើយ ➜ មានភស្តុតាងក្នុង storage របស់ឧបករណ៍ · ចម្លើយមកដល់ទើបលុប', async () => {
+    let answer!: () => void;
+    const { sdk, app, auth } = boot({ zoe_write_v2: () => new Promise((resolve) => { answer = () => resolve(json({ ok: true, docs: [], now: Date.now() })); }) });
+    await sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456');
+    acceptLocalAuthSession(auth, 'sb:' + BASE, auth.currentUser);
+    const db: any = sdk.getDatabase(app);
+    const kept = () => createLocalWriteJournal().list(BASE + '|u1', 'zoe:t1').map((row: any) => [row.stage, row.ops[0].p.join('/'), row.ops[0].v]);
+    const saved = db.set(db.ref('zoew_settings/exchange_rate'), 4200);
+    await vi.waitFor(() => expect(kept()).toEqual([['sent', 'zoew_settings/exchange_rate', 4200]]));
+    await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+    answer();
+    await saved;
+    expect(kept()).toEqual([]);
+});
+
+it('រក token មិនឆ្លើយមុនពិដាន ➜ សំណើមិនបានចេញពីឧបករណ៍ (មិនមែន «មិនដឹង»)', async () => {
+    vi.useFakeTimers();
+    const local = memStore(), sent: string[] = [];
+    local.setItem(SB_AUTH_STORAGE_KEY, JSON.stringify(session(nowSec() - 3600)));
+    const transport = createSupabaseTransport({ supabaseUrl: BASE, supabaseKey: 'sb_publishable_test' }, { fetch: (input: any) => { sent.push(String(input?.url || input)); return new Promise(() => {}); }, localStorage: local, sessionStorage: memStore(), fetchTimeoutMs: 60000 });
+    cleanups.push(() => transport.close());
+    const outcome = transport.rpc('zoe_write_v2', { p_op_id: 'x' }, 5000).then(() => 'sent', (e: any) => [e.name, e.unsent]);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await outcome).toEqual(['SbNetworkError', true]);
+    expect(sent.some((url) => url.includes('/auth/v1/token'))).toBe(true);
+    expect(sent.some((url) => url.includes('zoe_write'))).toBe(false);
+});

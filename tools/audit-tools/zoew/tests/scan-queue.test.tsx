@@ -20,7 +20,7 @@ import { dataState, firebaseState, scanState, securityState, uiState } from '../
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { SCAN_QUEUE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-evidence';
-import { pendingScanScope } from '../../../../ZoeW/src/services/scan-pending';
+import { pendingScanScope, retainedPendingScans } from '../../../../ZoeW/src/services/scan-pending';
 import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import { autoLookupFailureAt, autoLookupInFlight, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
@@ -255,6 +255,47 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         expect(JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY)!).queues[0].codes).toEqual([A1, A2]);
         expect(createScanEvidenceJournal(appLocalStore, 2).list(pendingScanScope())).toEqual([]);
         expect(historyOwning(A1)).toBeFalsy();
+    });
+
+    it('Supabase ៖ server មិនឆ្លើយក្នុង ៣០ វិនាទី ➜ ជួរចេញពី «📥» មិនផ្ញើម្ដងទៀត · ភស្តុតាងស្កេននៅ hold ហើយមិនឲ្យការស្តារប៉ះរហូតចម្លើយមកដល់', async () => {
+        upstream = {
+            [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, fcAmount: 1, recSite: 'Shenzhen' },
+            [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 4, recSite: 'Ho Chi Minh' }
+        };
+        triggerScanAction(A1);
+        triggerScanAction(A2);
+        await settle();
+        const sent: string[][] = [];
+        let answer!: (value: any) => void;
+        firebaseState.fb = new Proxy(memory.sdk as any, { get(target, key) {
+            if (key === '__supabase') return true;
+            if (key === 'commitScanOperations') return (_db: any, items: any[]) => {
+                sent.push(items.map((item: any) => item.opId));
+                return new Promise((resolve) => { answer = resolve; });
+            };
+            return Reflect.get(target, key);
+        } }) as any;
+        const realTimeout = setTimeout;
+        const turns = async () => { for (let i = 0; i < 6; i++) await new Promise((resolve) => realTimeout(resolve, 5)); };
+        const evidence = () => createScanEvidenceJournal(appLocalStore, 2).list(pendingScanScope()).map((entry: any) => [entry.barcode, entry.phase]).sort();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const importing = importScanQueue();
+        await turns();
+        expect(sent.map((ids) => ids.length)).toEqual([2]);
+        expect(evidence()).toEqual([[A1, 'claim-pending'], [A2, 'claim-pending']]);
+        await vi.advanceTimersByTimeAsync(30000);
+        await turns();
+        await importing;
+        expect([row(A1), row(A2)]).toEqual([undefined, undefined]);
+        expect(evidence()).toEqual([[A1, 'hold'], [A2, 'hold']]);
+        expect(retainedPendingScans(), 'server អាចនៅឆ្លើយ ➜ ការស្តារមិនទាន់ប៉ះ').toEqual([]);
+        expect(toasts.some((text) => text.includes('⏳ កំពុងរក្សាទុក 2')), toasts.join(' | ')).toBe(true);
+        await importScanQueue();
+        await turns();
+        expect(sent).toHaveLength(1);
+        answer({ ok: true, seq: 1, startSeq: 1, now: Date.now(), docs: [], results: sent[0].map((opId) => ({ opId, status: 'applied' })) });
+        await turns();
+        expect(retainedPendingScans().map((entry: any) => entry.barcode).sort(), 'ចម្លើយមកដល់ ➜ ការស្តារផ្ទៀងវា').toEqual([A1, A2]);
     });
 
     it('Palm ➜ សំណើ Lookup របស់ជួរមាន origin=1 (Function អានដំណើរ) · ប្រភពពី Function ចូលជួរ', async () => {

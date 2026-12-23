@@ -184,10 +184,10 @@ export async function resumePriceOperations() {
     const owner = priceOwner();
     if (!owner.db || !owner.sdk || !owner.uid || !owner.scope || shopScopePending() || !firebaseState.isDatabaseConnected
         || dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY) || priceResumeOwner && priceOwnerCurrent(priceResumeOwner)) return;
-    const recovery = typeof owner.sdk.recoveryState === 'function' ? owner.sdk.recoveryState(owner.db) : null;
-    if (recovery && (recovery.recovering || recovery.blocked)) return;
     const operations = ownPriceOperations();
     notePriceOperationsStuck(operations);
+    const recovery = typeof owner.sdk.recoveryState === 'function' ? owner.sdk.recoveryState(owner.db) : null;
+    if (recovery && (recovery.recovering || recovery.blocked)) return;
     const due = operations.filter((operation) => operation.protocol === 'v2' && !livePriceTokens.has(operation.marker.token)
         && elapsedSince(priceOperationSeen.get(operation.marker.token)) >= PRICE_RESUME_GRACE_MS);
     if (!due.length) return;

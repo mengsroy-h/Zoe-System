@@ -109,6 +109,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.296] — 2026-12-23 · 💵 ការកែតម្លៃដែលនៅរង់ចាំ បន្តក្រោយ App ផ្ទៀងការសរសេរមុនៗចប់ (A802)
+
+**ZoeW** (`zoew-v559` ➜ `zoew-v560`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules · SQL · Function · package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»។
+- **`src/services/connection-flow.ts`** ៖ `recoveryState(db)` ប្រាប់ស្ថានភាពនៃការផ្ទៀងការសរសេរដែលនៅក្នុង journal (កំពុងរត់ · ជាប់)។
+- **`src/services/price-operation.ts`** `resumePriceOperations()` ៖ រាប់ការកែតម្លៃដែលជាប់យូរ ហើយអាន Server/បន្តការងារ តែក្រោយការផ្ទៀងនោះចប់។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- បិទ App ពាក់កណ្ដាលការកែតម្លៃ ឬបណ្តាញដាច់ ហើយបើកវិញ ពេលនៅមានការសរសេរផ្សេងមិនទាន់ដឹងលទ្ធផល ៖ ការកែតម្លៃរង់ចាំការផ្ទៀងនោះចប់ ទើបបន្ត។ ទឹកប្រាក់មិនប្រែ។
+- អ្នកយាម ៖ `price-operation-resume.test.ts` (Firebase · Supabase) · `sdk-surface` ស្គាល់ member តាម `owner.sdk` និង destructuring (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន (គ្រាន់តែ update ZoeW)។
+
 ### ZoeW [2.50.295] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត · វាយ PIN ហើយ Sign បន្តឯង (A772–A787)
 
 **ZoeW** (`zoew-v558` ➜ `zoew-v559`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules Firebase · គ្មាន Function · គ្មាន package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ · Supabase ៖ migration ថ្មី ៤។ សំណើម្ចាស់គម្រោង ៖ «deep audit … read/write/sync ល្បឿនលឿន រឹងមាំ និង ស្ថេរភាព»។
@@ -551,6 +563,12 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»
+
+- **A802 · ការកែតម្លៃដែលនៅរង់ចាំ បន្តមុនការផ្ទៀង journal ចប់ (Medium · App · គ្មានលុយស្ទួន)**៖ `resumePriceOperations()` សួរ `owner.sdk.recoveryState` តែគ្មាន SDK ណា (Firebase ឬ Supabase) មាន member នេះ ➜ លក្ខខណ្ឌ «រង់ចាំ» មិនដែលរត់ ➜ App អាន Server និងដាក់ការសរសេរចូលជួរ ខណៈការផ្ទៀងកំពុងរត់ ឬជាប់។ រកឃើញពេល `sdk-surface` ចាប់ផ្តើមមើល member តាម `owner.sdk` និង `const { x } = fb`។ **ការកែ** ៖ `withConnectionOwnership()` ផ្តល់ `recoveryState(db)` · ការរាប់ «ជាប់» រត់មុនលក្ខខណ្ឌនោះ ➜ ម៉ឺនុយ ☰ នៅបង្ហាញចំនួន។ អ្នកយាម `price-operation-resume.test.ts` ធ្លាក់លើកូដមុនកែ។
+- **A803 · checker ដែលបៃតងដោយមិនវាស់អ្វី (ឧបករណ៍)**៖ `concurrent-scan-test` ធៀប `undefined` នឹង `undefined` · `pin-prompt-test` វាស់បញ្ជីទទេ · `toast-action-truth-test` · `cleanup-applied-ownership.test.ts` · `collected-mirror-durable.test.ts` · `pickup-reset-pending.test.ts` រកពាក្យដែល App មិនសរសេរ · `dom-hygiene` រាប់ id បាន 0 លើ React · `state-hygiene` មើលតែ `let` · `khmer-timezone-test` មិនស្កេនថ្ងៃតាមឧបករណ៍ · `network-timeout-test` មិនឃើញ `window.fetch` · `stale-write` ឃើញតែ ២ កន្លែងសរសេរ · `payload-schema` មិនឃើញ field ឬ root ដែល rules បដិសេធ · `db-stall-guard-test` មិនឃើញការសរសេរតាម `owner.sdk` · `export-cells-test` មិនផ្ទៀងទម្រង់ «Text» · ឯកសារ `vendor/` គ្មានអ្នកចាក់សោ hash។ checker ថ្មីចាប់កំហុសដែលចាក់បញ្ចូលទាំងអស់ · checker មុនកែចាប់បាន 0។
+- **A804 · ចន្លោះដែលគ្មានតេស្តណាចាប់ (ឧបករណ៍ · កំពុងវាស់)**៖ បំបែក function ម្តងមួយ ហើយមើលថាតេស្តណាក្រហម ➜ ៩៦% ក្រហម · អ្នករស់ត្រូវវិនិច្ឆ័យម្តងមួយ ហើយចន្លោះពិតទទួលតេស្ត (សម្អាត · យករួច · ដោះសោ PIN · ស្តារពី ZTO · Palm · Cookie · QR · តារាងអតិថិជន)។ បញ្ជីអ្នករស់ដែលនៅសល់ ៖ សារ commit នៃ branch ការងារ។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «បន្ថែម DOD ក្នុង revenue-fuzz» · «បន្ថែមការកែតេស្ត Sign»
 

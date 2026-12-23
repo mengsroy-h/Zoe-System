@@ -222,6 +222,9 @@ describe('ភស្តុតាង «ចុះហត្ថលេខា» ➜ ប
         })));
         await runZtoListSyncPreview();
         expect(h.calls).toHaveLength(0);
+        const willClose = (ztoState.ztoListPreview as any).groups.flatMap((g: any) => g.rows)
+            .filter((r: any) => r.notes.some((note: string) => note.includes('បិទក្នុង ZoeW ពេលចុច «បញ្ចូល»'))).map((r: any) => r.barcode);
+        expect(willClose, 'ផ្ទាំងមើលជាមុនប្រាប់ច្បាស់ថាកញ្ចប់ណានឹងបិទ').toEqual(['ZT0000000301']);
         await importZtoListRows();
         expect(h.calls).toEqual([{ itemId: 'it1', code: 'ZT0000000301', closed: true, opts: { silent: true, showModal: false } }]);
         expect(ztoPickupStatus.get('ZT0000000301')).toMatchObject({ closed: true });

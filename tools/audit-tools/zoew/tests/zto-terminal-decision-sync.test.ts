@@ -11,7 +11,7 @@ import { barcodeEntriesOf, normalizeBarcodesOf } from '../../../../ZoeW/src/doma
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { resetZtoFinalMarks, syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { removeReturnedZtoBarcodes } from '../../../../ZoeW/src/features/zto-returned';
-import { clearZtoPickupStatusStore, runZtoStatusSweep, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
+import { clearZtoPickupStatusStore, runZtoStatusSweep, ztoPickupStatus, ztoSignedLivePollWanted } from '../../../../ZoeW/src/features/zto-status';
 import { buildTrashGroups, trashGroupInFilter } from '../../../../ZoeW/src/features/trash';
 
 // Real application sweep/list/final-mark paths with SDK data semantics only.
@@ -306,6 +306,13 @@ for (const mode of ['cookie', 'palm'] as const) {
         expect(w.mem.get(T + '/' + source.id).barcodes[0].ztoSignedAt).toBeUndefined();
         expect(w.mem.get(T + '/' + source.id).barcodes[0].ztoReturnedAt).toBeUndefined();
         w.assertBusinessUntouched();
+    });
+    it(`${mode}: only terminal trash without its Sign stamp keeps the live Sign poll running`, () => {
+        const source = row(mode, 'remove', false, 'signed');
+        world(mode, source);
+        expect(ztoSignedLivePollWanted(dataState.scanHistory, dataState.deletedItems)).toBe(true);
+        dataState.deletedItems[0].barcodes[0].ztoSignedAt = STAMP;
+        expect(ztoSignedLivePollWanted(dataState.scanHistory, dataState.deletedItems)).toBe(false);
     });
     it(`${mode}: no status answer does not turn a decision into a provider stamp`, async () => {
         const source = row(mode, 'delete', false, 'returned'), w = world(mode, source, 'unsigned');

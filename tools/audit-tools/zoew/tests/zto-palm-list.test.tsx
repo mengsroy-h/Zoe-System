@@ -8,8 +8,9 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { dataState, firebaseState, lookupState, securityState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { shopScope } from '../../../../ZoeW/src/core/shop-scope';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
-import { buildZtoListApiUrl, drawerZtoListSyncFlow, openZtoListSyncModal, refreshZtoListSyncUi, runZtoListSyncPreview, ztoListSyncEnabled } from '../../../../ZoeW/src/features/zto-list-sync';
+import { ZTO_PALM_LIST_RETRY_MS, buildZtoListApiUrl, drawerZtoListSyncFlow, openZtoListSyncModal, refreshZtoListSyncUi, runZtoListSyncPreview, ztoListSyncEnabled } from '../../../../ZoeW/src/features/zto-list-sync';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { checkZtoStatusForBarcode, clearZtoPickupStatusStore, runZtoStatusSweep, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoPickupStatus, setZtoPickupVerdict, ZTO_STATUS_SWEEP_BATCH, ZTO_STATUS_SWEEP_GAP_MS } from '../../../../ZoeW/src/features/zto-status';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
@@ -272,6 +273,39 @@ describe('Palm ៖ ទាញបញ្ជី ZTO ដូច Cookie ដោយ track
         expect(urls.filter((u) => u.searchParams.get('tracks'))).toHaveLength(1);
         expect(ztoState.ztoListSyncResult).toMatchObject({ total: 1, truncated: false });
         expect(ztoState.ztoListSyncResult.rows.map((r: any) => r.barcode)).toEqual(['KH0000000501']);
+    });
+
+    it('ទំព័របញ្ជី Palm បរាជ័យបណ្ដោះអាសន្ន ➜ រង់ចាំ ZTO_PALM_LIST_RETRY_MS មុនសាក (មិនបាញ់ជាប់ៗ)', async () => {
+        const asked: number[] = [];
+        vi.stubGlobal('fetch', vi.fn(async () => {
+            asked.push(performance.now());
+            return asked.length === 1 ? json({ code: 'ZTO_UPSTREAM_UNAVAILABLE' }, 503)
+                : json({ success: true, list: true, enabled: true, kind: 'candidates', page: 1, pages: 1, tabPages: { '3': 1, '5': 1 }, site: 'KH001', rows: [], candidates: [], otherScans: 0 });
+        }));
+        await runZtoListSyncPreview();
+        expect(asked).toHaveLength(2);
+        expect(asked[1] - asked[0]).toBeGreaterThanOrEqual(ZTO_PALM_LIST_RETRY_MS - 5);
+        expect(ztoState.ztoListSyncResult).toMatchObject({ failedPages: [], total: 0 });
+    });
+
+    it('ចំនួនទំព័រដែលចាំពីមុន ៖ tab មួយខ្លីជាងមុន ➜ ដកតែ tab នោះ · tab ផ្សេងអានភ្លាម ហើយមិនសួរស្ទួន', async () => {
+        const pages = 10;
+        appLocalStore.setItem('zoew_zto_palm_pages_v1', JSON.stringify({ shop: shopScope(), site: 'KH001', pages: { '3': pages, '5': pages } }));
+        let openFirst!: () => void;
+        const first = new Promise<void>((resolve) => { openFirst = resolve; });
+        const asked: string[] = [];
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+            const u = new URL(url), page = Number(u.searchParams.get('page'));
+            asked.push(page + ':' + (u.searchParams.get('tabs') || 'all'));
+            if (page === 1) await first;
+            return json({ success: true, list: true, enabled: true, kind: 'candidates', page, pages, tabPages: { '3': pages, '5': 1 }, site: 'KH001', rows: [], candidates: [], otherScans: 0 });
+        }));
+        const pulling = runZtoListSyncPreview();
+        try {
+            await vi.waitFor(() => expect(asked).toEqual(expect.arrayContaining(['9:3', '10:3'])));
+        } finally { openFirst(); await pulling; }
+        expect(asked.map((key) => Number(key.split(':')[0])).sort((a, b) => a - b), 'ទំព័រនីមួយៗសួរតែម្តង').toEqual(Array.from({ length: pages }, (_, i) => i + 1));
+        expect(ztoState.ztoListSyncResult.failedPages).toEqual([]);
     });
 
     it('បើកប្រអប់បញ្ជី Palm ➜ ដំណើរការដូច Cookie', () => {

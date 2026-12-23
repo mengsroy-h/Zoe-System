@@ -17,7 +17,7 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { modalIsOpen, registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { refreshShopBoundUi } from '../../../../ZoeW/src/features/lookup-config';
-import { openZtoPalmSign, cancelZtoPalmSign, dispatchPalmSignCode, submitZtoPalmSign, recheckZtoPalmSign, acceptPalmSignBarcode, setPalmSignName, confirmPalmSignWarning, cancelPalmSignConfirmation, removePalmSignScan, palmSignProof } from '../../../../ZoeW/src/features/zto-palm-sign';
+import { openZtoPalmSign, cancelZtoPalmSign, dispatchPalmSignCode, submitZtoPalmSign, recheckZtoPalmSign, acceptPalmSignBarcode, setPalmSignName, confirmPalmSignWarning, cancelPalmSignConfirmation, removePalmSignScan, palmSignProof, palmSignReadyCodes } from '../../../../ZoeW/src/features/zto-palm-sign';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
@@ -224,6 +224,7 @@ it('ស្កេន ៤ កញ្ចប់ បញ្ជាក់បញ្ហា�
     await vi.waitFor(() => expect(codes.every((code) => !!palmSignProof(code))).toBe(true));
     expect(palmSignState.confirmation).toBeNull();
     expect(palmSignState.selectedCodes).toEqual(codes);
+    expect(palmSignState.warnings, 'សារ ZTO ដែលបានបញ្ជាក់ស្វ័យប្រវត្តិ នៅបង្ហាញលើកញ្ចប់').toEqual(Object.fromEntries(codes.map((code) => [code, 'កញ្ចប់មានបញ្ហា'])));
     expect(bodies()).toHaveLength(8);
     expect(bodies().every((body) => body.stage === 'dispatch' && body.photo === undefined && body.signMan === '')).toBe(true);
     for (const code of codes) expect(bodies().filter((body) => body.barcode === code && body.stage === 'dispatch').map((body) => body.confirmationToken)).toEqual([undefined, 'dispatch-' + code]);
@@ -509,9 +510,56 @@ it('✕ ដករូបកញ្ចប់ ➜ មិន Sign កញ្ចប់�
     expect(bodies().map((body) => body.barcode)).toEqual([CODE, CODE]);
     expect(modalIsOpen('ztoPalmSignModal')).toBe(false);
 });
+it('✕ ដករូបកញ្ចប់ដែលបរាជ័យ ➜ លទ្ធផល Sign របស់កញ្ចប់ផ្សេងនៅដដែល', async () => {
+    await openReceipt([CODE, SECOND]);
+    palmSignState.results = [{ code: CODE, state: 'signed', saved: true }, { code: SECOND, state: 'failed' }] as any;
+    removePalmSignScan(SECOND);
+    expect(palmSignState.selectedCodes).toEqual([CODE]);
+    expect(palmSignState.results).toEqual([{ code: CODE, state: 'signed', saved: true }]);
+});
+it('ចាប់រូបពេលស្កេនបរាជ័យ ➜ ប្រាប់អ្នកប្រើ · ស្កេនម្តងទៀតចាប់រូបបាន', async () => {
+    await openDispatch([CODE]);
+    vi.mocked(capturePalmSignPhoto).mockRejectedValueOnce(new Error('camera busy'));
+    acceptPalmSignBarcode(CODE);
+    await vi.waitFor(() => expect(palmSignState.message).toContain('ចាប់រូបភាពមិនបាន'));
+    expect(palmSignState.photos[CODE]).toBeUndefined();
+    await new Promise((done) => setTimeout(done, 0));
+    acceptPalmSignBarcode(CODE);
+    await vi.waitFor(() => expect(palmSignState.photos[CODE]).toBe(PHOTO));
+    expect(capturePalmSignPhoto).toHaveBeenCalledTimes(2);
+});
+it('ស្កេនដែលត្រូវផ្អាកដោយការបញ្ជាក់កញ្ចប់មុន ➜ ចែកចាយក្រោយពិនិត្យស្ថានភាពចប់', async () => {
+    const THIRD = '77130500000014';
+    dataState.scanHistory[0].barcodes = [CODE, SECOND, THIRD].map((code) => ({ code, isClosed: false }));
+    const status: Record<string, ReturnType<typeof deferred>> = { [SECOND]: deferred(), [THIRD]: deferred() };
+    const opened = (code: string) => json({ success: true, barcode: code, stage: 'status', dispatched: false, ztoClosed: false });
+    installFetch(vi.fn(async (_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        if (body.stage === 'status') return status[body.barcode] ? status[body.barcode].promise : opened(body.barcode);
+        return body.barcode === CODE ? json({ code: 'ZTO_PALM_SIGN_CONFIRM_REQUIRED', barcode: CODE, stage: 'dispatch', message: 'ត្រូវបញ្ជាក់', confirmationToken: 'token' }, 409)
+            : json({ success: true, barcode: body.barcode, stage: 'dispatch', ztoClosed: false, dispatchProof: 'proof-' + body.barcode });
+    }));
+    openZtoPalmSign('item1');
+    try {
+        await vi.waitFor(() => expect(palmSignState.checked[CODE]).toBe(true));
+        acceptPalmSignBarcode(CODE, PHOTO); acceptPalmSignBarcode(SECOND, PHOTO);
+        await vi.waitFor(() => expect(palmSignState.confirmation?.code).toBe(CODE));
+        status[SECOND].resolve(opened(SECOND));
+        await vi.waitFor(() => expect(palmSignState.checked[SECOND]).toBe(true));
+        cancelPalmSignConfirmation();
+        expect(palmSignProof(SECOND)).toBe('');
+        status[THIRD].resolve(opened(THIRD));
+        await vi.waitFor(() => expect(palmSignProof(SECOND)).toBe('proof-' + SECOND));
+    } finally {
+        Object.entries(status).forEach(([code, gate]) => gate.resolve(opened(code)));
+        await vi.waitFor(() => expect(palmSignState.checking).toBe(false));
+    }
+});
 it.each(['unknown', 'queued'])('កញ្ចប់ដែលលទ្ធផល Sign «%s» ➜ ដករូបមិនបាន · ស្កេន ឬថតរូបជំនួសមិនបាន · មិនផ្ញើ', async (state) => {
     await openReceipt([CODE, SECOND]);
     palmSignState.results = [{ code: CODE, state } as any];
+    expect(palmSignReadyCodes(), 'កញ្ចប់ដែលផ្ញើរួច ឬមិនទាន់ដឹងលទ្ធផល មិនត្រៀម Sign ម្តងទៀត').toEqual([SECOND]);
+    if (state === 'unknown') { setPalmSignName('អ្នកទទួលថ្មី'); expect(palmSignState.signMan).toBe('សុខា'); }
     removePalmSignScan(CODE);
     expect(palmSignState.photos[CODE]).toBe(PHOTO);
     expect(palmSignState.selectedCodes).toContain(CODE);

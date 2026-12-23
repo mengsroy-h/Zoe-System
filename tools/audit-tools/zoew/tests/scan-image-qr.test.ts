@@ -4,7 +4,7 @@
  */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
-import { decodeBarcodeFromImageDataUrl } from '../../../../ZoeW/src/domain/registry';
+import { decodeBarcodeFromImageDataUrl, readImageFileBarcode } from '../../../../ZoeW/src/domain/registry';
 import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import { readCanvasSymbols } from '../../../../ZoeW/src/services/scan-engine';
 
@@ -13,12 +13,18 @@ vi.mock('../../../../ZoeW/src/services/scan-engine', async (orig) => ({ ...(awai
 vi.mock('../../../../ZoeW/src/platform/document-io', async (orig) => ({
     ...(await orig<object>()),
     createScratchCanvas: () => ({ width: 0, height: 0, getContext: () => ({ setTransform() {}, clearRect() {}, translate() {}, rotate() {}, drawImage() {} }) }),
-    loadScratchImage: (_url: string, done: (img: unknown) => void) => done({ naturalWidth: 1200, naturalHeight: 1600 })
+    loadScratchImage: (url: string, done: (img: unknown) => void, failed: () => void) => {
+        image.urls.push(url);
+        if (image.broken) failed(); else done({ naturalWidth: 1200, naturalHeight: 1600 });
+    }
 }));
+const image = vi.hoisted(() => ({ urls: [] as string[], broken: false }));
 
 beforeEach(() => {
     vi.mocked(triggerScanAction).mockClear();
     uiState.toasts = [];
+    image.urls = [];
+    image.broken = false;
     scanState.codeReader = { formats: ['Code128'] };
 });
 
@@ -34,4 +40,25 @@ it('⛔ រូបមានតែ QR ផ្សព្វផ្សាយ ➜ គ្
     await vi.waitFor(() => expect(uiState.toasts.length).toBeGreaterThan(0));
     expect(triggerScanAction).not.toHaveBeenCalled();
     expect(String(uiState.toasts[0].msg)).toContain('រកមិនឃើញ');
+});
+it('ឯកសាររូបដែលរើស ➜ អានជា data URL ➜ លេខចូលផ្លូវស្កេន', async () => {
+    vi.mocked(readCanvasSymbols).mockResolvedValue([{ format: 'Code128', text: '77130500000029' }] as any);
+    readImageFileBarcode(new Blob(['x'], { type: 'image/png' }));
+    await vi.waitFor(() => expect(triggerScanAction).toHaveBeenCalledWith('77130500000029'));
+    expect(image.urls).toEqual(['data:image/png;base64,eA==']);
+});
+it('⛔ ឯកសារអានមិនបាន ឬមិនមែនរូប ➜ ប្រាប់អ្នកប្រើ · គ្មានការស្កេន', async () => {
+    image.broken = true;
+    readImageFileBarcode(new Blob(['x'], { type: 'image/png' }));
+    await vi.waitFor(() => expect(uiState.toasts.map((toast: any) => toast.msg).join()).toContain('រកមិនឃើញ Barcode'));
+    uiState.toasts = [];
+    const Original = globalThis.FileReader;
+    vi.stubGlobal('FileReader', class { onerror: (() => void) | null = null; readAsDataURL() { queueMicrotask(() => this.onerror?.()); } });
+    try {
+        readImageFileBarcode(new Blob(['x'], { type: 'image/png' }));
+        await vi.waitFor(() => expect(uiState.toasts.map((toast: any) => toast.msg).join()).toContain('មិនអាចអានរូបភាពនេះបាន'));
+    } finally {
+        vi.stubGlobal('FileReader', Original);
+    }
+    expect(triggerScanAction).not.toHaveBeenCalled();
 });

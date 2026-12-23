@@ -245,7 +245,7 @@ describe('🔔 កំណែ App ៖ ទាញយក APK ក្នុង App · �
         expect(bar).not.toBe(null);
         expect(Number(bar!.getAttribute('value'))).toBe(4294967);
         expect(Number(bar!.getAttribute('max'))).toBe(8589934);
-        expect(versionText()).toContain('50%');
+        expect(versionText()).toContain('50% (4.1 / 8.2 MB)');
         expect(btn()).toBe(null);
         h.state.download!.resolve({ size: 8589934 });
         await flush();

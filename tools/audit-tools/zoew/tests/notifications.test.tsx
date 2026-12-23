@@ -409,6 +409,9 @@ describe('📤 កញ្ចប់ដែលដករួច ៖ ធុងសំរ
         expect(document.getElementById('navNotifyBadge')).toBeNull();
         step(() => { openNotifyDrawer(); });
         expect(document.getElementById('notifyRemovedList')!.querySelector('.notify-new-tag')).toBeNull();
+        const row = { phone: '0961234567', locker: '', count: 1, isNew: false };
+        step(() => { uiState.notifyRemovedView = { measurable: true, packages: 3, customers: 1, unseen: 0, emptyText: '', rows: [{ ...row, key: 'a', hoursAgo: 0 }, { ...row, key: 'b', hoursAgo: 5 }, { ...row, key: 'c', hoursAgo: -1 }] } as any; });
+        expect(Array.from(document.querySelectorAll('#notifyRemovedList .notify-expiry-left'), (el) => el.textContent)).toEqual(['ទើបដក', 'ដកមុន 5 ម៉ោង', '']);
     });
 
     it('⛔ ចាកចេញ ➜ លេខទូរស័ព្ទក្នុងបញ្ជីកញ្ចប់ដករួចមិនសល់ក្នុង DOM', () => {

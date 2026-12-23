@@ -109,19 +109,21 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.299] — 2026-12-23 · 📥 កញ្ចប់ដែលមិនបានរក្សាទុក ត្រឡប់មកជួរវិញ · 💵 ការកែតម្លៃដែលនៅរង់ចាំ បន្តតាមលំដាប់ (A823 · A826 · A827)
+### ZoeW [2.50.299] — 2026-12-23 · 📥 កញ្ចប់ដែលមិនបានរក្សាទុក ត្រឡប់មកជួរវិញ · 💵 ការកែតម្លៃដែលនៅរង់ចាំ បន្តតាមលំដាប់ · 🔎 ស្វែងរកលេខដែលមាន 855 (A823 · A826–A828)
 
 **ZoeW** (`zoew-v562` ➜ `zoew-v563`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules · SQL · Function · package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»។
 - **`src/services/connection-flow.ts`** ៖ `recoveryState(db)` ប្រាប់ស្ថានភាពនៃការផ្ទៀងការសរសេរដែលនៅក្នុង journal (កំពុងរត់ · ជាប់)។
 - **`src/services/price-operation.ts`** `resumePriceOperations()` ៖ រាប់ការកែតម្លៃដែលជាប់យូរ ហើយអាន Server/បន្តការងារ តែក្រោយការផ្ទៀងនោះចប់។
 - **`src/features/session.ts`** `clearSensitiveModalFields()` ៖ ចាកចេញ ➜ អត្ថបទរបស់ផ្ទាំងសួរ (មាន Barcode) ត្រូវលុប (A826)។
 - **`src/services/scan-operation.ts`** `finishCancelledScan()` ➜ **`src/features/scan-queue.ts`** `returnCancelledScan()` ៖ ការស្កេនពីជួរ «📥» ដែលផ្ទៀងថាមិនបានរក្សាទុក ➜ កញ្ចប់នៅក្នុងជួរ ឬត្រឡប់មកជួរវិញ (A827)។
+- **`src/features/phone-suggest.ts`** `phoneQueryDigits()` · `phoneHasDigits()` ៖ ច្បាប់ស្វែងរកលេខទូរស័ព្ទតែមួយ សម្រាប់ប្រអប់ទាំង ៥ (**`src/features/trash.ts`** · **`src/ui/entry-list.ts`** ហៅវា) (A828)។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - បិទ App ពាក់កណ្ដាលការកែតម្លៃ ឬបណ្តាញដាច់ ហើយបើកវិញ ពេលនៅមានការសរសេរផ្សេងមិនទាន់ដឹងលទ្ធផល ៖ ការកែតម្លៃរង់ចាំការផ្ទៀងនោះចប់ ទើបបន្ត។ ទឹកប្រាក់មិនប្រែ។
 - «📥 បញ្ចូល» ៖ កញ្ចប់ដែល Server បដិសេធ ឬជួរភ្ញៀវកំពុងរវល់ជាមួយឧបករណ៍ផ្សេង ➜ កញ្ចប់នៅក្នុងជួរ «បញ្ចូលមិនបាន» ហើយសារសរុបរាប់ជា «⚠️ បរាជ័យ» (មុន ៖ បាត់ពីជួរ ហើយសារថា «⏳ កំពុងរក្សាទុក»)។ Server យឺត ឬបណ្តាញដាច់ ហើយក្រោយមក App ផ្ទៀងថាមិនបានរក្សាទុក ➜ កញ្ចប់ត្រឡប់មកជួរដោយខ្លួនឯង។ លទ្ធផលមិនទាន់ដឹង ➜ ដូចមុន។
-- អ្នកយាម ៖ `price-operation-resume.test.ts` (Firebase · Supabase) · `logout-state-sentinel.test.ts` · `scan-queue.test.tsx` · `sdk-surface` ស្គាល់ member តាម `owner.sdk` និង destructuring (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
+- ស្វែងរកតាមលេខទូរស័ព្ទ ៖ កន្ទុយលេខដែលចាប់ផ្តើមដោយ 855 (ឧ. «8554» នៃ 097 855 4321) រកឃើញក្នុងបញ្ជីទំព័រដើម (មុន ៖ ទទេ ឬបង្ហាញភ្ញៀវផ្សេង)។ «+855 …» រកឃើញក្នុងលេខស្នើ «បានបញ្ចូលថ្ងៃនេះ» និងបញ្ជីទីតាំង ដូចទំព័រដើម និងធុងសំរាម។
+- អ្នកយាម ៖ `price-operation-resume.test.ts` (Firebase · Supabase) · `logout-state-sentinel.test.ts` · `scan-queue.test.tsx` · `phone-search-boxes.test.ts` · `sdk-surface` ស្គាល់ member តាម `owner.sdk` និង destructuring (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន (គ្រាន់តែ update ZoeW)។
 
 ### ZoeW [2.50.298] — 2026-12-23 · 🧪 QA គ្រប់មុខងារហាង ៖ ថ្ងៃអនាគត · អត្រាប្រាក់ · ថ្ងៃថ្មី · លេខខ្មែរ · ស្កេនគ្មានបណ្ដាញ · ធុងសំរាម (A815–A822)
@@ -619,6 +621,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A825 · ចន្លោះដែលគ្មានតេស្តណាចាប់ (ឧបករណ៍ · កំពុងវាស់)**៖ បំបែក function ម្តងមួយ ហើយមើលថាតេស្តណាក្រហម ➜ ៩៦% ក្រហម · អ្នករស់ត្រូវវិនិច្ឆ័យម្តងមួយ ហើយចន្លោះពិតទទួលតេស្ត (សម្អាត · យករួច · ដោះសោ PIN · ស្តារពី ZTO · Palm · Cookie · QR · តារាងអតិថិជន)។ បញ្ជីអ្នករស់ដែលនៅសល់ ៖ សារ commit នៃ branch ការងារ។
 - **A826 · អត្ថបទផ្ទាំងសួរនៅសល់ក្រោយចាកចេញ (Low · App · ទិន្នន័យអតិថិជន)**៖ `uiState.askQuestion` ផ្ទុកសំណួរដែលមាន Barcode ហើយ `clearSensitiveModalFields()` មិនសម្អាតវា ➜ គណនីបន្ទាប់លើឧបករណ៍ដដែលនៅមានអត្ថបទនោះក្នុង state។ `logout-state-sentinel.test.ts` រាយឈ្មោះ state គ្រប់វាលដោយខ្លួនឯង ➜ ក្រហមភ្លាមពេលមុខងារផ្ទាំងសួរចូល។
 - **A827 · កញ្ចប់បាត់ពីជួរ «📥» ពេលវាមិនបានរក្សាទុក (Medium · App · Firebase · គ្មានលុយខុស)**៖ ការស្កេនដែលផ្ទៀងថាមិនបានរក្សាទុក (operation `cancelled` ៖ Server បដិសេធការសរសេរប្រវត្តិ · ជួរភ្ញៀវជាប់ `scanPending` របស់ឧបករណ៍ផ្សេង · transaction មិន commit) ឆ្លើយ `'unknown'` ដូចលទ្ធផលមិនដឹង ➜ `importScanQueue()` លុបកញ្ចប់ចេញពីជួរ ហើយសារសរុបថា «⏳ កំពុងរក្សាទុក 1»។ កញ្ចប់គ្មាននៅក្នុងបញ្ជីណាមួយ ក្រៅពីលេខក្នុង toast មួយភ្លែត។ **ការកែ** ៖ `finishCancelledScan()` ហៅ `returnCancelledScan()` ដែលធៀបលេខ operation ➜ ជួរទុកកញ្ចប់ ឬយកវាមកវិញ ពេលការឆ្លើយយឺត ឬការស្តារផ្ទៀងចប់ (លេខដែលមានក្នុងប្រវត្តិរួច · ការស្កេនផ្ទាល់ · លេខស្ទួន ➜ មិនចូលជួរ)។ អ្នកយាម `scan-queue.test.tsx` ៖ ៥ ករណីធ្លាក់លើកូដមុនកែ · បំបែកការកែ ១១ កន្លែង ➜ ក្រហមទាំង ១១។
+- **A828 · ប្រអប់ស្វែងរក ៥ ប្រើច្បាប់លេខទូរស័ព្ទ ៣ ផ្សេងគ្នា (Low · App · គ្មានលុយខុស)**៖ ទំព័រដើមបំប្លែង «855…» ទៅ «0…» មុនរក ➜ កន្ទុយ «8554321» នៃ 0978554321 ក្លាយជា «04321» ➜ បញ្ជីទទេ ខណៈលេខស្នើខាងក្រោមបង្ហាញភ្ញៀវនោះ · «855» បង្ហាញគ្រប់កញ្ចប់ (ទំព័រដើម · ធុងសំរាម)។ លេខស្នើ «បានបញ្ចូលថ្ងៃនេះ» និងបញ្ជីទីតាំង មិនស្គាល់ «+855 …» (A821 កែតែធុងសំរាម)។ គ្មានតេស្តណាផ្ទៀងលេខ លំដាប់ ឬប្រាក់ដែលបញ្ជីទាំង ២ នោះបង្ហាញ។ **ការកែ** ៖ ច្បាប់តែមួយ ៖ «+855…» = លេខខ្មែរ · «855…» គ្មានសញ្ញា + = កន្ទុយលេខ ឬលេខខ្មែរ។ អ្នកយាម `phone-search-boxes.test.ts` (ប្រអប់ ៥ × ១៤ សំណួរ) ៖ ២៤ ករណីធ្លាក់លើកូដមុនកែ · `entry-list-rows.test.ts` ផ្ទៀងជួរ លំដាប់ និងប្រាក់។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់» (A815–A822 · ZoeW 2.50.298)
 
@@ -1282,6 +1285,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/discard-pending-writes.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/durable-connection-write.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/edit-pin-gates.test.tsx` | ផ្នែក ១ | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/entry-list-rows.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/evidence-retention.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/exchange-rate-backend-switch.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/exchange-rate-completion-race.test.ts` | — | ផ្នែក ៨ |
@@ -1439,6 +1443,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/password-save-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/payload-local-cache.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/phone-pickup-stale-view.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/phone-suggest-idle-scroll.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/phone-view-scan.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

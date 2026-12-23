@@ -775,6 +775,54 @@ it('⛔ holdCleanupJournalLive ៖ session ផ្លាស់រួចពេល�
     cleanup.releaseCleanupJournalLive('tHoldB');
 });
 
+it('⛔ សោរវាង tab ៖ tab ផ្សេងកាន់ ➜ រំលង · សោមិនឆ្លើយ ៣ វិ. ➜ ឈប់រង់ចាំ ហើយចម្លើយយឺតមិនរត់ · សោបរាជ័យ ➜ ការស្តាររត់ម្តងគត់', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    let mode: 'busy' | 'free' | 'silent' | 'rejects' | 'throws' = 'busy';
+    const names: string[] = [];
+    let grant: (lock: unknown) => unknown = () => undefined;
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: (name: string, options: any, callback: (lock: unknown) => unknown) => {
+        names.push(name + '|' + options.ifAvailable);
+        if (mode === 'throws') throw new Error('locks unavailable');
+        if (mode === 'rejects') return Promise.reject(new Error('locks rejected'));
+        if (mode === 'silent') { grant = callback; return new Promise(() => {}); }
+        return Promise.resolve().then(() => callback(mode === 'busy' ? null : { name }));
+    } } });
+    let runs = 0;
+    const own = () => cleanup.withCleanupEntryOwnership('tLockA', async () => { runs++; });
+    try {
+        expect(await own()).toBe(false);
+        expect(runs).toBe(0);
+        mode = 'free';
+        expect(await own()).toBe(true);
+        expect(runs).toBe(1);
+        mode = 'rejects';
+        expect(await own(), 'សោបរាជ័យ ➜ ការស្តារនៅរត់').toBe(true);
+        expect(runs).toBe(2);
+        mode = 'throws';
+        expect(await own()).toBe(true);
+        expect(runs).toBe(3);
+        expect(new Set(names)).toEqual(new Set([cleanup.CLEANUP_LIVE_LOCK_PREFIX + 'tLockA|true']));
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        mode = 'silent';
+        const settled = vi.fn();
+        void own().then(settled);
+        await vi.advanceTimersByTimeAsync(cleanup.CLEANUP_OWNERSHIP_WAIT_MS - 1);
+        expect(settled).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(settled).toHaveBeenCalledWith(false);
+        await grant({ name: 'late' });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(runs, 'សោមកយឺត ➜ មិនរត់').toBe(3);
+        mode = 'free';
+        const failing = cleanup.withCleanupEntryOwnership('tLockA', async () => { throw new Error('resume failed'); });
+        await expect(failing).rejects.toThrow('resume failed');
+    } finally {
+        vi.useRealTimers();
+        if (original) Object.defineProperty(navigator, 'locks', original);
+        else delete (navigator as any).locks;
+    }
+});
+
 it('⛔ journal «ដក» legacy (ledger) · ធុងសំរាមលុបជាអចិន្ត្រៃយ៍ · barcode មិនត្រឡប់ក្នុង history ➜ «unverified» HOLD គ្មាន epoch · រក្សា evidence/mirror/pickup និងប្រាក់', async () => {
     seedItem('lg1', ['MX1L0001', 'MX1L0002'], ['MX1L0001']);
     seedRevenue();

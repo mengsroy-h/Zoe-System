@@ -109,6 +109,8 @@ it('ledgerDeltaCompanion ៖ កែតម្លៃកត់ item · code · ត�
     expect(ledgerCompanionState(item(12), c)).toBe('unknown');
     expect(ledgerCompanionState({ id: 'item1', barcodes: [] }, c)).toBe('absent');
     expect(ledgerCompanionState(null, c)).toBe('absent');
+    expect(ledgerCompanionState({ ...item(15), barcodes: { a: { code: 'OTHER' }, k: item(15).barcodes[0] } }, c), 'barcodes ជា object (RTDB កូនសោមិនតគ្នា)').toBe('holds');
+    expect(ledgerCompanionState({ ...item(10), barcodes: { k: item(10).barcodes[0] } }, c)).toBe('prior');
     expect(ledgerCompanionState({ id: 'item1', barcode: 'B1', cod: 15, dod: 0 }, c), 'ជួរគ្មាន barcodes មិនមែនភស្តុតាង').toBe('absent');
 });
 

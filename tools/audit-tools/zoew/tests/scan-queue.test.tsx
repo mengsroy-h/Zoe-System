@@ -1013,7 +1013,21 @@ describe('ជួរ «📥» ៖ បន្ទាត់តូច + ផ្ទា�
         expect(text).toContain('✅ រកឃើញ (1)');
         expect(text).toContain('⚠️ រកមិនឃើញ (1)');
         expect(text).toContain('081000101');
+        expect(document.querySelector('.scan-queue-meta')!.textContent).toMatch(/^081000101 · COD \$2\.00/);
         expect(document.querySelector('[aria-label="បំពេញ ' + A2 + '"]')).not.toBeNull();
+        const live = scanQueueState.rows;
+        const row = (over: object) => ({ code: A1, state: 'found', phone: '081000101', cod: 0, dod: 0, from: '', note: '', ...over });
+        const shown = (over: object) => {
+            step(() => { scanQueueState.rows = [row(over)] as any; scanQueueState.flush(); });
+            return Array.from(document.querySelectorAll('.scan-queue-section'), (s) => [s.querySelector('h4')!.textContent, s.querySelector('.scan-queue-meta, .scan-queue-note')!.textContent].join(' | '));
+        };
+        expect(shown({ dod: 3.5 })).toEqual(['✅ រកឃើញ (1) | 081000101 · DOD $3.50']);
+        expect(shown({ cod: 1, dod: 2 })).toEqual(['✅ រកឃើញ (1) | 081000101 · COD $1.00 · DOD $2.00']);
+        expect(shown({}), 'គ្មានប្រាក់ ➜ បង្ហាញ $0.00 មិនលាក់').toEqual(['✅ រកឃើញ (1) | 081000101 · COD $0.00']);
+        expect(shown({ state: 'saving' })).toEqual(['✅ រកឃើញ (1) | 081000101 · COD $0.00']);
+        for (const state of ['wait', 'looking', 'retry']) expect(shown({ state }), state).toEqual(['🔎 កំពុងរក (1) | 🔎 កំពុងរក...']);
+        for (const state of ['missing', 'failed', 'locked']) expect(shown({ state }), state).toEqual(['⚠️ រកមិនឃើញ (1) | ⚠️ រកមិនឃើញ']);
+        step(() => { scanQueueState.rows = live; scanQueueState.flush(); });
         step(() => { uiState.modalDisplay = {}; uiState.modalStack = []; uiState.isModalOpen = false; });
         await importScanQueue();
         await settle();

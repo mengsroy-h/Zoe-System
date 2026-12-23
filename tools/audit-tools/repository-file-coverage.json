@@ -2631,6 +2631,12 @@
     "tools/audit-tools/zoew/tests/daily-window.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/entry-list-rows.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/phone-search-boxes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/tx-outcome-daily-hold.test.ts": {
       "policy": "zoew-self-verification"
     },

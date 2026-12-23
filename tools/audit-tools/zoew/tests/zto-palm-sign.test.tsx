@@ -503,6 +503,17 @@ it('camera ស្កេនបាន ➜ ចាប់រូប · សម្លេ
     expect(button.textContent).toContain('Sign (1)');
     delete (navigator as any).vibrate;
 });
+it('camera បើកមិនបាន ➜ ប្រាប់ឲ្យអនុញ្ញាតកាមេរ៉ា ឬជ្រើសរូប · ផ្ទាំង Sign នៅបើក', async () => {
+    const { startPalmSignCamera } = await import('../../../../ZoeW/src/services/palm-sign-camera');
+    mount(<ZtoPalmSignModal />);
+    await act(async () => { await openDispatch([CODE]); });
+    expect(document.querySelector('.palm-sign-content')!.textContent).not.toContain('បើកកាមេរ៉ាមិនបាន');
+    const failed = vi.mocked(startPalmSignCamera).mock.calls.at(-1)![1];
+    await act(async () => failed());
+    expect(document.querySelector('.palm-sign-content')!.textContent).toContain('បើកកាមេរ៉ាមិនបាន');
+    expect(modalIsOpen('ztoPalmSignModal')).toBe(true);
+    expect(nonReservationCalls()).toEqual([]);
+});
 it('✕ ដករូបកញ្ចប់ ➜ មិន Sign កញ្ចប់នោះ', async () => {
     await openReceipt([CODE, SECOND]);
     removePalmSignScan(SECOND);

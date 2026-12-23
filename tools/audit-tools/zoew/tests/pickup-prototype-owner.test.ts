@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyPickupMarksToSet, beginPickupIntent, commitPickupMarks, countPickedUpCustomers, endPickupIntent, patchPickupJournalEntry, pickupBarcodeKey, readPickupJournal, tallyPickupPhones } from '../../../../ZoeW/src/domain/pickup';
+import { applyPickupMarksToSet, beginPickupIntent, commitPickupMarks, countPickedUpCustomers, endPickupIntent, patchPickupJournalEntry, pickupIntentsLive, pickupBarcodeKey, readPickupJournal, tallyPickupPhones } from '../../../../ZoeW/src/domain/pickup';
 import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { liveShopScope } from '../../../../ZoeW/src/core/shop-scope';
@@ -86,6 +86,23 @@ describe('ការបញ្ជាក់ projection ក្រោយ pickup CAS',
         const ended = await endPickupIntent(intent, committed);
         return { committed, ended, writes, saved, before, after: readPickupJournal().find(entry => entry.id === intent), memory: dataState.dailyPickupData[day] };
     }
+
+    it('ការសរសេរបោះកំហុស ➜ មិនរាប់ជាចប់ · journal នៅ · លែងការកាន់', async () => {
+        appLocalStore.clear();
+        const config = { databaseURL: 'https://pickup-projection.invalid' };
+        appLocalStore.setItem('zoew_firebase_config', JSON.stringify(config));
+        firebaseState.db = { app: { name: 'projection', options: config } } as any;
+        setPartialBackendFixtureValue(firebaseState, 'fb', { __supabase: true });
+        setPartialBackendFixtureValue(firebaseState, 'auth', { currentUser: { uid: 'projection-owner' } });
+        firebaseState.isInitializingFirebase = false;
+        const id = beginPickupIntent(day, ['CODE_A'], 'item_x');
+        expect(id).toBeTruthy();
+        expect(patchPickupJournalEntry(id, { stage: 'started', pickupResetEpoch: 0, allowedAddKeys: [] })).toBe(true);
+        expect(pickupIntentsLive.has(id)).toBe(true);
+        expect(await endPickupIntent(id, Promise.reject(new Error('disconnect')))).toBe(false);
+        expect(pickupIntentsLive.has(id)).toBe(false);
+        expect(readPickupJournal().map((entry) => entry.id)).toEqual([id]);
+    });
 
     it.each(['packages', 'owner-count', 'owner-missing', 'barcode-missing', 'reserved-barcode-missing'])('committed=true ប៉ុន្តែ snapshot %s មិនអាចបញ្ចប់ durable intent', async field => {
         const key = field === 'reserved-barcode-missing' ? '__proto__' : 'CODE_A';

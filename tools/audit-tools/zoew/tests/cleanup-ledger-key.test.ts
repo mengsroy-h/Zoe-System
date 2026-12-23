@@ -544,6 +544,30 @@ describe('ការស្តារ ៖ បូកវិញតាមសោ · ម�
         }
     }, 20000);
 
+    it('១០ឃ. ធុងសំរាមបាត់លើ server តែបញ្ជីក្នុងឧបករណ៍នៅបង្ហាញវា ➜ មិនទាន់សម្រេច · journal នៅ · មិនប៉ះលុយ', async () => {
+        seed([expiredItem()]);
+        lab.plan = { flip: 'hang' };
+        claimAndCleanupItem(ID, 'abandon');
+        await flush();
+        reloadPage();
+        const stale = clone(getAt(TRASH + '/' + ID));
+        const back: any = clone(expiredItem());
+        back.barcodes[0].restoredAt = getServerNow();
+        lab.beforeTx = (path) => {
+            if (path !== TRASH + '/' + ID) return;
+            lab.beforeTx = null;
+            setAt(TRASH + '/' + ID, null);
+            setAt(HISTORY + '/' + ID, back);
+            syncLocalViewsFromServer();
+            dataState.deletedItems = [stale];
+        };
+        const first = resumeCleanupJournalEntry(ID);
+        await flush();
+        await first;
+        expect(readCleanupJournal().map((entry) => entry.trashItem.id), 'បញ្ជីមិនទាន់តាមទាន់ ➜ journal នៅ').toEqual([ID]);
+        expect(money()).toEqual({ day: [90, 9], month: [90, 9] });
+    });
+
     it('📍 ខុសទីតាំង ស្តារបាន ➜ បូក ១០ វិញ · ភស្តុតាងត្រឡប់ (`ztoReturnedAt` · `ztoMisplacedAt`) មិនតាមចូលបញ្ជី ➜ ត្រឡប់ ZTO ពិតក្រោយមក 🔒 ម្តងទៀត', async () => {
         seed([expiredItem()]);
         await claimAndCleanupItem(ID, 'abandon');

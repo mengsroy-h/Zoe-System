@@ -142,6 +142,7 @@ it('Generate៖ uncertainty មុន retry មិនចេញ write ថ្ម�
   const {h}=await signer();let calls=0;h.c.__fb.update=async()=>{calls++;throw Error('synthetic transient');};
   h.c.retryAsync=async run=>{try{return await run();}catch{h.shift(400*DAY);h.sync();return run();}};
   await settle(h,()=>h.c.generateLicenseKey());expect(calls).toBe(1);
+  expect(h.c.__effects.alerts.join('\n')).toContain('មិនអាចផ្ទៀងផ្ទាត់ម៉ោង Server');
 });
 it('Tenant៖ មិនមាន trusted time មិនផ្ញើ RPC',async()=>{
   const h=keygen(env());h.shift(400*DAY);await settle(h,()=>h.c.sbCreateTenant());
@@ -170,6 +171,7 @@ for(const recover of [false,true]) it('Extend៖ updater ក្រោយ uncerta
     if(val!==undefined)h.c.__effects.writes.push({p,val});return{committed:val!==undefined,snapshot:{val:()=>val}};
   };
   await extend(h);expect(h.c.__effects.writes).toHaveLength(0);
+  expect(h.c.__effects.alerts.join('\n')).toContain('មិនអាចផ្ទៀងផ្ទាត់ម៉ោង Server');
 });
 for (const alreadySynced of [false, true]) it('Listener៖ cached offset '+alreadySynced+' មិនបញ្ជាក់ fresh time',async()=>{
   const h=keygen(env());if(alreadySynced)h.sync();h.shift(400*DAY);

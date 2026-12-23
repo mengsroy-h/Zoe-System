@@ -1156,6 +1156,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/apps-script-key-encrypted.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/apps-script-key-redaction.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/audit-checker-outcomes.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-daily-report.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-dom-cleanup-reachability.test.ts` | — | ផ្នែក ៩ |
@@ -1469,7 +1470,6 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scan-round-trips.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-row-claim.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-save-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/scanner-every-page.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |

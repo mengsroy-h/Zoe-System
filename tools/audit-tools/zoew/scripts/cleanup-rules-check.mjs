@@ -29,6 +29,7 @@ import { seedTermsScript, termsSeed } from './terms-seed.mjs';
 import { FAKE_SDK, HARNESS_CLOCK_START, LICENSE_STUB } from './fake-firebase.mjs';
 import { FAKE_BRIDGE, RESPOND_DEFAULT } from './fake-capacitor.mjs';
 import { SCROLL_PROBE, openMenuItem } from './menu-scroll.mjs';
+import { acceptAsks } from '../../answer-asks.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '../../../../ZoeW');
@@ -144,6 +145,7 @@ async function run(label, dir, native) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e.message)));
     page.on('dialog', (d) => d.accept());
+    await acceptAsks(page);
     await page.route('**', (r) => {
         const u = r.request().url();
         if (u.includes('/license-verify.js')) return r.fulfill({ status: 200, contentType: 'application/javascript', body: LICENSE_STUB });

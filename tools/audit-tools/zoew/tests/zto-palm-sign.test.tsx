@@ -1,5 +1,6 @@
 import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { drainOutbox } from './helpers/sign-outbox-idle';
 import { barcodeSignIdentity } from '../../../../ZoeW/src/domain/barcode';
 import { createHash, webcrypto } from 'node:crypto';
 import { capturePalmSignPhoto } from '../../../../ZoeW/src/services/palm-sign-camera';
@@ -88,9 +89,10 @@ function settledRow(row: any, job: any) {
     return !row.leaseUntil && (job.phase !== 'queued' || row.due > 0) || changed && job.phase === 'confirmed';
 }
 async function pollQueue() {
-    await vi.waitFor(() => { for (const row of disk.rows.values()) expect(row.leaseUntil).toBe(0); });
+    const sent = () => vi.mocked(fetch).mock.calls.length;
+    await drainOutbox(disk.rows, sent);
     for (const row of disk.rows.values()) row.due = 0;
-    await runPalmSignOutbox();
+    await drainOutbox(disk.rows, sent);
     await vi.waitFor(async () => { const rows = [...disk.rows.values()]; const jobs = await queuedJobs(); expect(jobs.every((job, i) => settledRow(rows[i], job))).toBe(true); });
     await refreshPalmSignQueue();
 }

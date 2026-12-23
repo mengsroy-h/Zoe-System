@@ -1,5 +1,6 @@
 import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { drainOutbox } from './helpers/sign-outbox-idle';
 /**
  * ✍️ ZTO Palm Sign ពីដើមដល់ចប់ ៖ App ពិត (`zto-palm-sign.ts`) ➜ Function ពិត (`zto-order-detail-core.cjs` ➜ `_shared/zto-palm-sign.js`) ➜ ZTO Palm ក្លែង។
  * សំណើម្ចាស់គម្រោង ៖ «ZTO Palm ពេលស្កេន ចែកចាយមិនផ្ទុករូបភាពទេនិងឈ្មោះទេ តែមានសារលោតបញ្ជាក់ បញ្ហាដូចពេល Sign ដែរ … ការ Sign ដំណើរការត្រឹមត្រូវ100%ហើយ»។
@@ -353,6 +354,7 @@ it.each([['during-grace', false], ['after-manual', false], ['fresh-status', true
         return;
     }
     const settled = async () => {
+        await drainOutbox(disk.rows, () => zto.length);
         await vi.waitFor(async () => {
             expect(disk.rows.size).toBe(1);
             const row = [...disk.rows.values()][0];

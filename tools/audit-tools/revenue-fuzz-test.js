@@ -619,6 +619,8 @@ const ZTO_FINAL_KINDS = ['returned', 'misplaced', 'sent', 'left'];
 let ztoFinalOpenSeq = 0;
 // ប្រភេទបន្ទាប់ចាប់ផ្តើមតែពេលភស្តុតាងត្រូវបានសរសេរពិត ៖ `:missed` = «ឧបករណ៍ផ្សេង» យក Barcode ទៅមុន ➜ App មិនសរសេរ (ត្រឹមត្រូវ) ➜ សាកប្រភេទដដែលម្តងទៀត
 function nextZtoFinalSeq(seq, done) { return typeof done === 'string' && /^ztoFinal:[a-z]+$/.test(done) ? seq + 1 : seq; }
+// DOD ដែលវាយពេលស្កេន/កែតម្លៃ (A799) ៖ គណនាពីលេខចៃដន្យដែលមានស្រាប់ ➜ លំដាប់ op មិនប្រែ · សូន្យម្តងម្កាល ហើយខុសពី COD ដើម្បីឃើញការច្រឡំ COD ↔ DOD
+function fuzzDod(pick, amt) { return pick < 0.2 ? 0 : Math.max(0, Math.round((40 - amt) * 50) / 100); }
 const OPNAMES = ['scan', 'closeOrder', 'closeBarcode', 'removeBarcode', 'deleteItem', 'restore', 'heldCancel', 'editPrice', 'sweep', 'sweepPickup', 'origin', 'shopSweep', 'returned', 'ztoFinal'];
 // `FUZZ_CAPTURE=<file>` ➜ សរសេរការសរសេរទាំងអស់ (seed + log តាមលំដាប់) សម្រាប់ `emu/app-writes-rules-test`
 const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
@@ -636,6 +638,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
         let heldRuns = 0;
         let scanSavedRuns = 0, scanAsked = 0, scanOpened = 0;
         let editLandedRuns = 0;
+        let scanDodSaved = 0, editDodLanded = 0;
         let sweepRuns = 0;
         const RUN0 = parseInt(process.env.FUZZ_RUN0 || '0', 10);
         for (let run = RUN0; run < RUN0 + RUNS; run++) {
@@ -662,6 +665,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                 const wanted = OPNAMES[Math.floor(r() * OPNAMES.length)];
                 const pick = r();
                 const amt = Math.round(r() * 4000) / 100;
+                const dod = fuzzDod(pick, amt);
                 if (r() < 0.35) {
                     // ⛔ `other:remove` ជាការចាក់ដ៏មានតម្លៃបំផុត ៖ វាទុក
                     // **ទិដ្ឋភាពមូលដ្ឋានចាស់** ខណៈ ledger លើ server ទាបរួច ➜
@@ -683,7 +687,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                     .filter((x) => x && (x.trashReason === 'pickup' || x.trashReason === 'returned')).length);
                 const autoBefore = wanted === 'sweep' || wanted === 'sweepPickup' ? await autoTrash() : -1;
                 const done = await page.evaluate(async (args) => {
-                    const { wanted, pick, amt, isAdmin, ztoKind } = args;
+                    const { wanted, pick, amt, dod, isAdmin, ztoKind } = args;
                     const live = (typeof scanHistory !== 'undefined' ? scanHistory : []).filter(Boolean);
                     const trash = (typeof deletedItems !== 'undefined' ? deletedItems : []).filter(Boolean);
                     const at = (arr) => arr.length ? arr[Math.floor(pick * arr.length) % arr.length] : null;
@@ -713,11 +717,17 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                             if (!open) return 'scan:closed';
                             const p = document.getElementById('modalPhoneInput'); if (p) p.value = pick > 0.5 ? '0960000421' : '09' + Math.floor(pick * 1e8);
                             const c = document.getElementById('modalCodInput'); if (c) c.value = String(amt);
-                            const d2 = document.getElementById('modalDodInput'); if (d2) d2.value = '0';
+                            const d2 = document.getElementById('modalDodInput'); if (d2) d2.value = String(dod);
                             await Promise.resolve(window.confirmPhone()).catch(() => {});
-                            const saved = await waitFor(() => Object.values(window.__fakeStore.zoew_scan_history_cod_dod || {})
-                                .some((x) => x && x.scanPending == null && Array.isArray(x.barcodes) && x.barcodes.some((bb) => bb && bb.code === code &&
-                                    window.__fakeStore.zoew_scan_operations?.[bb.scanIntent]?.phase === 'committed')));
+                            let kept = null;
+                            const saved = await waitFor(() => {
+                                kept = Object.values(window.__fakeStore.zoew_scan_history_cod_dod || {}).filter((x) => x && x.scanPending == null && Array.isArray(x.barcodes))
+                                    .flatMap((x) => x.barcodes).find((bb) => bb && bb.code === code && window.__fakeStore.zoew_scan_operations?.[bb.scanIntent]?.phase === 'committed') || null;
+                                return !!kept;
+                            });
+                            // ⛔ អថេរលុយគណនាពីជួរប្រវត្តិ ➜ តម្លៃក្នុងជួរត្រូវស្មើតម្លៃដែលបានវាយ
+                            if (saved && (Math.abs((parseFloat(kept.cod) || 0) - amt) >= 0.005 || Math.abs((parseFloat(kept.dod) || 0) - dod) >= 0.005))
+                                return 'threw:scan:វាយ COD ' + amt + ' · DOD ' + dod + ' តែជួររក្សាទុក COD ' + kept.cod + ' · DOD ' + kept.dod;
                             return saved ? 'scan:saved' : 'scan';
                         }
                         if (wanted === 'closeOrder') { const it = at(live); if (!it) return null; await window.toggleCloseStatus(it.id); return 'closeOrder'; }
@@ -764,14 +774,21 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                             window.openEditBarcodePriceModal(it.id, b.code);
                             if (!await waitFor(() => !!document.getElementById('editBcCodInput'))) return null;
                             const c = document.getElementById('editBcCodInput'); if (c) c.value = String(amt);
-                            const d2 = document.getElementById('editBcDodInput'); if (d2) d2.value = '0';
-                            window.saveEditedBarcodePrice();
-                            const landed = await waitFor(() => {
+                            const d2 = document.getElementById('editBcDodInput'); if (d2) d2.value = String(dod);
+                            const stored = () => {
                                 const row = (window.__fakeStore.zoew_scan_history_cod_dod || {})[it.id];
                                 const bb = row && Array.isArray(row.barcodes) ? row.barcodes.find((x) => x && x.code === b.code) : null;
-                                return !!bb && Math.abs((parseFloat(bb.cod) || 0) - amt) < 0.005 && (parseFloat(bb.dod) || 0) === 0;
-                            });
-                            return landed ? 'editPrice:landed' : 'editPrice';
+                                return bb ? [parseFloat(bb.cod) || 0, parseFloat(bb.dod) || 0] : null;
+                            };
+                            const same = (x, y) => Math.abs(x[0] - y[0]) < 0.005 && Math.abs(x[1] - y[1]) < 0.005;
+                            const before = stored();
+                            window.saveEditedBarcodePrice();
+                            if (await waitFor(() => { const now = stored(); return !!now && same(now, [amt, dod]); })) return 'editPrice:landed';
+                            const after = stored();
+                            // ការបដិសេធទុកតម្លៃដើម ➜ មិនមែនកំហុស · តម្លៃប្រែទៅជាអ្វីដែលមិនបានវាយ ➜ កំហុស
+                            if (before && after && !same(before, after))
+                                return 'threw:editPrice:វាយ COD ' + amt + ' · DOD ' + dod + ' តែជួររក្សាទុក COD ' + after[0] + ' · DOD ' + after[1];
+                            return 'editPrice';
                         }
                         if (wanted === 'sweep') {
                             const s = window.__fakeStore.zoew_scan_history_cod_dod || {};
@@ -800,7 +817,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                         }
                     } catch (e) { return 'threw:' + wanted + ':' + (e && e.message); }
                     return null;
-                }, { wanted, pick, amt, isAdmin: true, ztoKind: ZTO_FINAL_KINDS[ztoFinalOpenSeq % ZTO_FINAL_KINDS.length] });
+                }, { wanted, pick, amt, dod, isAdmin: true, ztoKind: ZTO_FINAL_KINDS[ztoFinalOpenSeq % ZTO_FINAL_KINDS.length] });
                 // ⛔ ប្រភេទភស្តុតាងត្រឡប់វិលឆ្លងជុំ (មិនមែនតាមទំព័រ) ៖ ជុំនីមួយៗមាន op `ztoFinal` លើ barcode បើកតិច ➜ លេខរាប់ក្នុងទំព័រ
                 //    ចាប់ពីសូន្យរាល់ជុំ ហើយ `sent` មិនដែលកើត (`emu/app-writes-rules` ៖ ការសរសេរ `ztoSentOutAt` = ០)
                 ztoFinalOpenSeq = nextZtoFinalSeq(ztoFinalOpenSeq, done);
@@ -825,9 +842,10 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
                 if (autoBefore >= 0 && (done === 'sweep' || done === 'sweepPickup') && await autoTrash() > autoBefore) sweptRun = true;
                 const dbg = process.env.FUZZ_DEBUG === '1';
                 if (done) trail.push(done);
+                if (dod > 0) { if (done === 'scan:saved') scanDodSaved++; if (done === 'editPrice:landed') editDodLanded++; }
                 if (wanted === 'scan') { scanAsked++; if (done !== 'scan:closed') scanOpened++; }
                 if (unsettled) { broke = 'ការសរសេរ ' + unsettled + ' មិនស្ងប់មុនការពិនិត្យអថេរ ក្រោយ [' + trail.join(' > ') + ']'; break; }
-                if (done && String(done).indexOf('threw:') === 0) { broke = 'op threw: ' + done; break; }
+                if (done && String(done).indexOf('threw:') === 0) { broke = 'op ' + done + '\n        ក្រោយ [' + trail.join(' > ') + ']'; break; }
                 const inv = await page.evaluate((k) => window.__invariantEveryDay(k), seed._dateKey);
                 if (dbg && done) console.log('    #' + i + ' ' + done + ' -> ' + JSON.stringify(inv));
                 if (inv.unmeasurable.length || inv.expectCod !== inv.gotCod || inv.expectDod !== inv.gotDod || inv.expectCount !== inv.gotCount) {
@@ -949,6 +967,9 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
             'ការស្កេនលាយជាមួយ ដក · លុប · ស្តារ មិនបានវាស់');
         check(scanSavedRuns > 0 && editLandedRuns > 0, app + ': ការស្កេនរក្សាទុកពិត (' + scanSavedRuns + ' លំដាប់) · ការកែតម្លៃដល់ server (' + editLandedRuns + ' លំដាប់)',
             'op scan/editPrice មិនដែលដល់ server ➜ ផ្លូវចំណូលការស្កេន/កែតម្លៃមិនបានវាស់');
+        // ⛔ ជាន់អប្បបរមា ៖ DOD លើសសូន្យត្រូវដល់ server ពិតពីការស្កេន និងការកែតម្លៃ ➜ DOD = 0 ជានិច្ច មិនវាស់ DOD សោះ (A799)
+        check(scanDodSaved > 0 && editDodLanded > 0, app + ': DOD លើសសូន្យដល់ server ពិត (ស្កេន ' + scanDodSaved + ' · កែតម្លៃ ' + editDodLanded + ')',
+            'ការស្កេន/កែតម្លៃមាន DOD = 0 ជានិច្ច ឬ DOD មិនដល់ server ➜ ផ្លូវ DOD មិនបានវាស់');
         server.close();
     }
     await browser.close();

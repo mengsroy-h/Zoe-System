@@ -10,7 +10,7 @@ import { loginBackendScope } from './login-memory';
 
 export const EXCHANGE_RATE_MIN = 1000;
 
-export const EXCHANGE_RATE_MAX = 10000;
+export const EXCHANGE_RATE_MAX = 4200;
 
 export function openExchangeRateModal() {
     setFieldValue('exchangeRateInput', String(dataState.exchangeRateRiel));

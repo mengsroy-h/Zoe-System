@@ -39,7 +39,7 @@ beforeEach(() => {
     initDatabaseListeners();
     listener({ val: () => 4100 });
     const input = document.createElement('input');
-    input.value = '4300';
+    input.value = '4180';
     refTo('exchangeRateInput')(input);
 });
 
@@ -53,12 +53,12 @@ afterEach(() => {
 
 describe('អត្រាប្រាក់៖ ចម្លើយសរសេរបរាជ័យមិនជំនួស snapshot ថ្មី', () => {
     for (const late of [false, true]) {
-        for (const rate of [4200, 4300, null]) {
+        for (const rate of [4200, 4180, null]) {
             it(`${late ? 'ក្រោយ timeout' : 'មុន timeout'}៖ snapshot ${rate} រក្សាតម្លៃតារាង និង storage`, async () => {
                 const saving = saveExchangeRate();
                 await turn();
-                expect(write).toHaveBeenCalledExactlyOnceWith(firebaseState.dbRefExchangeRate, 4300);
-                expect(dataState.exchangeRateRiel).toBe(4300);
+                expect(write).toHaveBeenCalledExactlyOnceWith(firebaseState.dbRefExchangeRate, 4180);
+                expect(dataState.exchangeRateRiel).toBe(4180);
                 if (late) {
                     await vi.advanceTimersByTimeAsync(DB_OP_TIMEOUT_MS + 1);
                     expect(await saving).toBe('pending');
@@ -100,7 +100,7 @@ describe('អត្រាប្រាក់៖ ចម្លើយសរសេរ
         const saving = saveExchangeRate();
         await turn();
         stale({ val: () => 4200 });
-        expect(dataState.exchangeRateRiel).toBe(4300);
+        expect(dataState.exchangeRateRiel).toBe(4180);
         rejectWrite(new Error('permission_denied'));
         expect(await saving).toBe('failed');
         expect(dataState.exchangeRateRiel).toBe(4100);
@@ -110,7 +110,7 @@ describe('អត្រាប្រាក់៖ ចម្លើយសរសេរ
         const saving = saveExchangeRate();
         await turn();
         listener({ val: () => 'invalid-rate' });
-        expect(dataState.exchangeRateRiel).toBe(4300);
+        expect(dataState.exchangeRateRiel).toBe(4180);
         rejectWrite(new Error('permission_denied'));
         expect(await saving).toBe('failed');
         expect(dataState.exchangeRateRiel).toBe(4100);

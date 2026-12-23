@@ -176,11 +176,11 @@ async function blocked(failure: boolean, bothDenied = false) {
     denyRemove = failure;
     const input = document.createElement('input');
     input.type = 'number';
-    input.value = '4300';
+    input.value = '4180';
     refTo('exchangeRateInput')(input);
     const currentFeature = saveExchangeRate();
     await turn();
-    expect(journal.list(SCOPE, TOPIC).some((r: any) => r.ops.some((op: any) => op.v === 4300))).toBe(true);
+    expect(journal.list(SCOPE, TOPIC).some((r: any) => r.ops.some((op: any) => op.v === 4180))).toBe(true);
     denyPut = bothDenied;
     pauseClaims = false;
     releaseClaims();
@@ -250,7 +250,7 @@ it('journal put បរាជ័យមុន enqueue បដិសេធមុន�
     const db = open();
     await turn();
     denyPut = true;
-    const result = await db.set(db.ref('zoew_settings/exchange_rate'), 4300).catch((e: any) => e);
+    const result = await db.set(db.ref('zoew_settings/exchange_rate'), 4180).catch((e: any) => e);
     expect(result).toMatchObject({ code: 'WRITE_JOURNAL_UNAVAILABLE', txOutcome: 'not-applied' });
     expect(writes).toEqual([]);
     expect(journal.list(SCOPE, TOPIC)).toEqual([]);
@@ -260,7 +260,7 @@ it('queued intent ដែលបាន admit រួចនៅតែ recover ដោ�
     const db = open();
     await turn();
     db.goOffline();
-    const pending = db.set(db.ref('zoew_settings/exchange_rate'), 4300).catch(() => undefined);
+    const pending = db.set(db.ref('zoew_settings/exchange_rate'), 4180).catch(() => undefined);
     await turn();
     const [row] = journal.list(SCOPE, TOPIC);
     expect(row.stage).toBe('queued');
@@ -271,7 +271,7 @@ it('queued intent ដែលបាន admit រួចនៅតែ recover ដោ�
     const next = open();
     await turn();
     expect(writes.map(w => w.p_op_id)).toEqual([row.opId]);
-    expect(server['zoew_settings/exchange_rate']).toBe(4300);
+    expect(server['zoew_settings/exchange_rate']).toBe(4180);
     expect(journal.list(SCOPE, TOPIC)).toEqual([]);
     expect(next.recoveryState().blocked).toBe(0);
 });
@@ -279,7 +279,7 @@ it('admission put បរាជ័យ រួច remove បាន មិនទុ�
     loseFirst = false;
     const db = open();
     await turn();
-    const pending = db.set(db.ref('zoew_settings/exchange_rate'), 4300).catch((e: any) => e);
+    const pending = db.set(db.ref('zoew_settings/exchange_rate'), 4180).catch((e: any) => e);
     denyPut = true;
     expect(await pending).toMatchObject({ code: 'WRITE_JOURNAL_UNAVAILABLE', txOutcome: 'not-applied' });
     expect(writes).toEqual([]);
@@ -296,11 +296,11 @@ it('public discard ទុក live setting ដែលកាន់ Web Lock រហ�
     const owner = open();
     await turn();
     holdResponse = true;
-    const pending = owner.set(owner.ref('zoew_settings/exchange_rate'), 4300);
+    const pending = owner.set(owner.ref('zoew_settings/exchange_rate'), 4180);
     await turn();
     const [live] = journal.list(SCOPE, TOPIC);
     expect(live.stage).toBe('sent');
-    expect(server['zoew_settings/exchange_rate']).toBe(4300);
+    expect(server['zoew_settings/exchange_rate']).toBe(4180);
     expect(journal.put({ ...live, stage: 'unresolved', opId: 'closed_owner_12345678901234', ops: [{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: 4100 }] })).toBe(true);
     const other = open();
     await turn();
@@ -358,7 +358,7 @@ it('បិទមុន recovery admission រក្សា intent ជា visible 
     rejectUncertain = false;
     pausePull = true;
     const prior = open();
-    const outcome = prior.set(prior.ref('zoew_settings/exchange_rate'), 4300).catch((e: any) => e);
+    const outcome = prior.set(prior.ref('zoew_settings/exchange_rate'), 4180).catch((e: any) => e);
     await turn();
     const [row] = journal.list(SCOPE, TOPIC);
     expect(row).toMatchObject({ stage: 'unresolved', awaitingRecovery: true, sentAfter: 0 });
@@ -376,7 +376,7 @@ it('បិទមុន recovery admission រក្សា intent ជា visible 
     expect(connectionFlowSnapshot().phase).toBe('blocked');
     expect(await discardPendingWrites()).toBe(true);
     expect(journal.list(SCOPE, TOPIC)).toEqual([]);
-    await next.set(next.ref('zoew_settings/exchange_rate'), 4300);
+    await next.set(next.ref('zoew_settings/exchange_rate'), 4180);
     expect(writes).toHaveLength(1);
     expect(writes[0].p_op_id).not.toBe(row.opId);
 });
@@ -385,7 +385,7 @@ it('scope ផ្លាស់ពេលរង់ចាំ recovery មិន persi
     rejectUncertain = false;
     pausePull = true;
     const db = open();
-    const outcome = db.set(db.ref('zoew_settings/exchange_rate'), 4300).catch((e: any) => e);
+    const outcome = db.set(db.ref('zoew_settings/exchange_rate'), 4180).catch((e: any) => e);
     await turn();
     const before = journal.list(SCOPE, TOPIC);
     expect(before).toHaveLength(1);
@@ -405,7 +405,7 @@ it('sent-stamp put បរាជ័យមុន transport និង remove បរ
     await turn();
     denyRemove = true;
     failSentStamp = true;
-    const result = await db.set(db.ref('zoew_settings/exchange_rate'), 4300).catch((e: any) => e);
+    const result = await db.set(db.ref('zoew_settings/exchange_rate'), 4180).catch((e: any) => e);
     expect(result).toMatchObject({ code: 'WRITE_JOURNAL_UNAVAILABLE', txOutcome: 'not-applied' });
     expect(sentStampFailures).toBe(1);
     expect(writes).toEqual([]);
@@ -424,7 +424,7 @@ it('definitive non-uncertain rejection និង remove បរាជ័យ ម�
     const db = open();
     await turn();
     denyRemove = true;
-    const result = await db.set(db.ref('zoew_settings/exchange_rate'), 4300).catch((e: any) => e);
+    const result = await db.set(db.ref('zoew_settings/exchange_rate'), 4180).catch((e: any) => e);
     expect(result).toMatchObject({ code: 'PERMISSION_DENIED' });
     expect(writes).toHaveLength(1);
     expect(server).toEqual({});
@@ -445,7 +445,7 @@ it('admission រួច storage បដិសេធ put និង remove ប្�
     denyRemove = true;
     failSentStamp = true;
     denyAfterSentStamp = true;
-    const result = await db.set(db.ref('zoew_settings/exchange_rate'), 4300).catch((e: any) => e);
+    const result = await db.set(db.ref('zoew_settings/exchange_rate'), 4180).catch((e: any) => e);
     expect(result).toMatchObject({ txOutcome: 'unknown', noRetry: true });
     expect(sentStampFailures).toBe(1);
     expect(db.recoveryState().blocked).toBeGreaterThan(0);
@@ -466,7 +466,7 @@ it('scope ថ្មី blocked ក៏មិនលុប old-scope HOLD ពេល
     expect(journal.put(foreign)).toBe(true);
     pausePull = true;
     const db = open();
-    const outcome = db.set(db.ref('zoew_settings/exchange_rate'), 4300).catch((e: any) => e);
+    const outcome = db.set(db.ref('zoew_settings/exchange_rate'), 4180).catch((e: any) => e);
     await turn();
     const before = journal.list(SCOPE, TOPIC);
     expect(before).toHaveLength(1);
@@ -503,16 +503,16 @@ it('C08 UI unknown ដែល server បាន apply រក្សា pending អ�
     firebaseState.dbRefExchangeRate = db.ref('zoew_settings/exchange_rate');
     const input = document.createElement('input');
     input.type = 'number';
-    input.value = '4300';
+    input.value = '4180';
     refTo('exchangeRateInput')(input);
     const result = saveExchangeRate();
     await turn();
     await vi.advanceTimersByTimeAsync(10);
     await turn();
     expect(await result).toBe('pending');
-    expect(server['zoew_settings/exchange_rate']).toBe(4300);
-    expect(dataState.exchangeRateRiel).toBe(4300);
-    expect(localStorage.getItem('zoew_exchange_rate')).toBe('4300');
+    expect(server['zoew_settings/exchange_rate']).toBe(4180);
+    expect(dataState.exchangeRateRiel).toBe(4180);
+    expect(localStorage.getItem('zoew_exchange_rate')).toBe('4180');
     const messages = uiState.toasts.map((t: any) => String(t.msg)).join(' ');
     expect(messages).not.toContain('មិនបានរក្សាទុក');
     expect(messages).not.toContain('✅');
@@ -529,7 +529,7 @@ it('C08 UI cancellation persist មិនបានក្រោយ admission ប�
     firebaseState.dbRefExchangeRate = db.ref('zoew_settings/exchange_rate');
     const input = document.createElement('input');
     input.type = 'number';
-    input.value = '4300';
+    input.value = '4180';
     refTo('exchangeRateInput')(input);
     denyRemove = true;
     failSentStamp = true;
@@ -537,7 +537,7 @@ it('C08 UI cancellation persist មិនបានក្រោយ admission ប�
     expect(await saveExchangeRate()).toBe('pending');
     expect(sentStampFailures).toBe(1);
     expect(writes).toEqual([]);
-    expect(dataState.exchangeRateRiel).toBe(4300);
+    expect(dataState.exchangeRateRiel).toBe(4180);
     expect(journal.list(SCOPE, TOPIC)).toHaveLength(1);
     expect(db.recoveryState().blocked).toBeGreaterThan(0);
     const messages = uiState.toasts.map((t: any) => String(t.msg)).join(' ');
@@ -555,7 +555,7 @@ it('C08 UI definitive rejection នៅតែ rollback អត្រាមុន �
     firebaseState.dbRefExchangeRate = db.ref('zoew_settings/exchange_rate');
     const input = document.createElement('input');
     input.type = 'number';
-    input.value = '4300';
+    input.value = '4180';
     refTo('exchangeRateInput')(input);
     expect(await saveExchangeRate()).toBe('failed');
     expect(server).toEqual({});
@@ -573,11 +573,11 @@ it('C08 UI timeout រួច late unknown មិន rollback ឬអះអាង�
     firebaseState.dbRefExchangeRate = db.ref('zoew_settings/exchange_rate');
     const input = document.createElement('input');
     input.type = 'number';
-    input.value = '4300';
+    input.value = '4180';
     refTo('exchangeRateInput')(input);
     const result = saveExchangeRate();
     await turn();
-    expect(server['zoew_settings/exchange_rate']).toBe(4300);
+    expect(server['zoew_settings/exchange_rate']).toBe(4180);
     await vi.advanceTimersByTimeAsync(DB_OP_TIMEOUT_MS + 1);
     expect(await result).toBe('pending');
     expect(dataState.exchangeRateSaveInFlight).toBe(true);
@@ -586,8 +586,8 @@ it('C08 UI timeout រួច late unknown មិន rollback ឬអះអាង�
     await vi.advanceTimersByTimeAsync(10);
     await turn();
     expect(dataState.exchangeRateSaveInFlight).toBe(false);
-    expect(dataState.exchangeRateRiel).toBe(4300);
-    expect(localStorage.getItem('zoew_exchange_rate')).toBe('4300');
+    expect(dataState.exchangeRateRiel).toBe(4180);
+    expect(localStorage.getItem('zoew_exchange_rate')).toBe('4180');
     expect(journal.list(SCOPE, TOPIC)).toHaveLength(1);
     expect(new Set(writes.map(w => w.p_op_id)).size).toBe(1);
     const messages = uiState.toasts.map((t: any) => String(t.msg)).join(' ');
@@ -599,29 +599,29 @@ it('C08 UI timeout រួច late unknown មិន rollback ឬអះអាង�
 
 it('admitted journal រក្សា original ID ពេល transient auth ផ្អាកមុន POST ហើយ same UID/tenant ត្រឡប់', async()=>{
  loseFirst=false;rejectUncertain=false;const db=open();await turn();holdUnsentResponse=true;
- const outcome=db.set(db.ref('zoew_settings/exchange_rate'),4300).then(()=> 'committed',(e:any)=>e);await turn();
+ const outcome=db.set(db.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);await turn();
  const [row]=journal.list(SCOPE,TOPIC);expect(row.stage).toBe('sent');expect(writes).toHaveLength(1);expect(server).toEqual({});
  db.setAuthed(false);holdUnsentResponse=false;releaseResponse();await turn();
  expect(journal.list(SCOPE,TOPIC),'transient unauthentication មិនលុប admitted consent').toEqual([expect.objectContaining({opId:row.opId,stage:'queued',awaitingRecovery:false})]);
- db.setAuthed(true,SCOPE);await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(await outcome).toBe('committed');expect(new Set(writes.map(w=>w.p_op_id))).toEqual(new Set([row.opId]));expect(receipts.size).toBe(1);expect(server['zoew_settings/exchange_rate']).toBe(4300);expect(journal.list(SCOPE,TOPIC)).toEqual([]);
+ db.setAuthed(true,SCOPE);await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(await outcome).toBe('committed');expect(new Set(writes.map(w=>w.p_op_id))).toEqual(new Set([row.opId]));expect(receipts.size).toBe(1);expect(server['zoew_settings/exchange_rate']).toBe(4180);expect(journal.list(SCOPE,TOPIC)).toEqual([]);
 });
 
 it('resetForSignOut រក្សា admitted journal សម្រាប់ same UID/tenant ដោយ original ID ម្តង',async()=>{
- loseFirst=false;rejectUncertain=false;const db=open();await turn();db.goOffline();const outcome=db.set(db.ref('zoew_settings/exchange_rate'),4300).then(()=> 'committed',(e:any)=>e);await turn();const [row]=journal.list(SCOPE,TOPIC);expect(row).toMatchObject({stage:'queued',awaitingRecovery:false});expect(writes).toEqual([]);
- db.resetForSignOut();expect(journal.list(SCOPE,TOPIC)).toEqual([row]);db.setTenantTopic(TOPIC);db.setAuthed(true,SCOPE);db.goOnline();await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(await outcome).toBe('committed');expect(writes.map(w=>w.p_op_id)).toEqual([row.opId]);expect(receipts.size).toBe(1);expect(server['zoew_settings/exchange_rate']).toBe(4300);expect(journal.list(SCOPE,TOPIC)).toEqual([]);
+ loseFirst=false;rejectUncertain=false;const db=open();await turn();db.goOffline();const outcome=db.set(db.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);await turn();const [row]=journal.list(SCOPE,TOPIC);expect(row).toMatchObject({stage:'queued',awaitingRecovery:false});expect(writes).toEqual([]);
+ db.resetForSignOut();expect(journal.list(SCOPE,TOPIC)).toEqual([row]);db.setTenantTopic(TOPIC);db.setAuthed(true,SCOPE);db.goOnline();await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(await outcome).toBe('committed');expect(writes.map(w=>w.p_op_id)).toEqual([row.opId]);expect(receipts.size).toBe(1);expect(server['zoew_settings/exchange_rate']).toBe(4180);expect(journal.list(SCOPE,TOPIC)).toEqual([]);
 });
 
 it.each([false,true])('public durable cancellation remove-denied=%s ទប់ old live writer ដោយមិន resurrect original ID',async(removeDenied)=>{
  vi.stubGlobal('navigator',{onLine:true});const owner=open();await turn();const other=open();await turn();attach(other);firebaseState.dbRefExchangeRate=other.ref('zoew_settings/exchange_rate');const input=document.createElement('input');input.type='number';input.value='4200';refTo('exchangeRateInput')(input);
  const unknown=saveExchangeRate();await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(await unknown).toBe('pending');expect(other.recoveryState().blocked).toBeGreaterThan(0);expect(writes).toHaveLength(2);
- rejectUncertain=false;owner.goOffline();const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4300).then(()=> 'committed',(e:any)=>e);await turn();const row=journal.list(SCOPE,TOPIC).find((r:any)=>r.ops.some((op:any)=>op.v===4300));expect(row).toMatchObject({stage:'queued',awaitingRecovery:false});
+ rejectUncertain=false;owner.goOffline();const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);await turn();const row=journal.list(SCOPE,TOPIC).find((r:any)=>r.ops.some((op:any)=>op.v===4180));expect(row).toMatchObject({stage:'queued',awaitingRecovery:false});
  denyRemove=removeDenied;uiState.toasts=[];expect(connectionFlowSnapshot().phase).toBe('blocked');expect(await discardPendingWrites()).toBe(true);await turn();if(removeDenied)expect(journal.list(SCOPE,TOPIC).every((r:any)=>r.discarded===true)).toBe(true);else expect(journal.list(SCOPE,TOPIC)).toEqual([]);
  const sent=writes.length;owner.goOnline();await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(await outcome).toMatchObject({txOutcome:'unknown',noRetry:true});expect(writes.slice(sent)).toEqual([]);expect(server).toEqual({});
  owner.close('restart after durable cancellation');other.close('done');denyRemove=false;open();await turn();expect(writes.slice(sent)).toEqual([]);expect(journal.list(SCOPE,TOPIC)).toEqual([]);
 });
 
 it.each(['scope','tenant'])('admitted queued setting មិនផ្ញើទៅ owner B បន្ទាប់ពី %s ផ្លាស់',async(mode)=>{
- loseFirst=false;rejectUncertain=false;const db=open();await turn();db.goOffline();const outcome=db.set(db.ref('zoew_settings/exchange_rate'),4300).then(()=> 'committed',(e:any)=>e);await turn();expect(journal.list(SCOPE,TOPIC)).toHaveLength(1);
+ loseFirst=false;rejectUncertain=false;const db=open();await turn();db.goOffline();const outcome=db.set(db.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);await turn();expect(journal.list(SCOPE,TOPIC)).toHaveLength(1);
  if(mode==='scope')db.setAuthed(true,'synthetic-project|other-user');else db.setTenantTopic('zoe:other-shop');db.goOnline();await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(await outcome).not.toBe('committed');expect(writes).toEqual([]);expect(server).toEqual({});
 });
 
@@ -634,8 +634,8 @@ it.each([['unsent control', false], ['lost response remove', false], ['lost resp
  expect(await first).toBe('pending');expect(other.recoveryState().blocked).toBeGreaterThan(0);expect(writes).toHaveLength(2);
  rejectUncertain=false;
  if(kind==='unsent control'){loseFirst=false;holdUnsentResponse=true;}else{loseFirst=true;holdLostResponse=true;}
- const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4300).then(()=> 'committed',(e:any)=>e);
- await turn();const row=journal.list(SCOPE,TOPIC).find((r:any)=>r.ops.some((op:any)=>op.v===4300));
+ const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);
+ await turn();const row=journal.list(SCOPE,TOPIC).find((r:any)=>r.ops.some((op:any)=>op.v===4180));
  expect(row).toMatchObject({stage:'sent',awaitingRecovery:false});expect(writes).toHaveLength(3);expect(server).toEqual({});
  denyRemove=removeDenied;expect(connectionFlowSnapshot().phase).toBe('blocked');
  expect(await discardPendingWrites()).toBe(true);await turn();
@@ -647,10 +647,10 @@ it.each([['unsent control', false], ['lost response remove', false], ['lost resp
 
 it('C08 pre-admission គ្មាន public cancellation រក្សា original intent',async()=>{
  vi.stubGlobal('navigator',{onLine:true});loseFirst=false;rejectUncertain=false;pausePull=true;
- const owner=open();const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4300).then(()=> 'committed',(e:any)=>e);
+ const owner=open();const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);
  await turn();const [row]=journal.list(SCOPE,TOPIC);expect(row).toMatchObject({stage:'unresolved',awaitingRecovery:true});expect(writes).toEqual([]);
  pausePull=false;releasePull();await turn();await vi.advanceTimersByTimeAsync(10);await turn();
- expect(await outcome).toBe('committed');expect(writes.map(w=>w.p_op_id)).toEqual([row.opId]);expect(server['zoew_settings/exchange_rate']).toBe(4300);
+ expect(await outcome).toBe('committed');expect(writes.map(w=>w.p_op_id)).toEqual([row.opId]);expect(server['zoew_settings/exchange_rate']).toBe(4180);
 });
 
 it.each([false,true])('C08 pre-admission actual public discard remove-denied=%s',async(removeDenied)=>{
@@ -658,8 +658,8 @@ it.each([false,true])('C08 pre-admission actual public discard remove-denied=%s'
  firebaseState.dbRefExchangeRate=other.ref('zoew_settings/exchange_rate');const input=document.createElement('input');input.type='number';input.value='4200';refTo('exchangeRateInput')(input);
  const first=saveExchangeRate();await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(await first).toBe('pending');expect(other.recoveryState().blocked).toBeGreaterThan(0);expect(writes).toHaveLength(2);
  loseFirst=false;rejectUncertain=false;pausePull=true;const owner=open();
- const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4300).then(()=> 'committed',(e:any)=>e);await turn();
- const row=journal.list(SCOPE,TOPIC).find((r:any)=>r.ops.some((op:any)=>op.v===4300));expect(row).toMatchObject({stage:'unresolved',awaitingRecovery:true});expect(writes).toHaveLength(2);
+ const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);await turn();
+ const row=journal.list(SCOPE,TOPIC).find((r:any)=>r.ops.some((op:any)=>op.v===4180));expect(row).toMatchObject({stage:'unresolved',awaitingRecovery:true});expect(writes).toHaveLength(2);
  denyRemove=removeDenied;expect(connectionFlowSnapshot().phase).toBe('blocked');const discarding=discardPendingWrites();await turn();
  if(removeDenied)expect(journal.list(SCOPE,TOPIC).every((r:any)=>r.discarded===true)).toBe(true);else expect(journal.list(SCOPE,TOPIC)).toEqual([]);
  await vi.advanceTimersByTimeAsync(DB_LIVENESS_PROBE_TIMEOUT_MS+1);await turn();expect(await discarding).toBe(true);
@@ -669,7 +669,7 @@ it.each([false,true])('C08 pre-admission actual public discard remove-denied=%s'
 });
 
 it.each([['within',SB_OP_REPLAY_SAFE_MS-1],['expired',SB_OP_REPLAY_SAFE_MS+1]] as const)('C08 shared uncertainty age %s',async(kind,age)=>{
- vi.stubGlobal('navigator',{onLine:true});rejectUncertain=false;const owner=open();await turn();owner.goOffline();const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4300).then(()=> 'committed',(e:any)=>e);await turn();const [original]=journal.list(SCOPE,TOPIC);expect(original).toMatchObject({stage:'queued',awaitingRecovery:false});expect(writes).toEqual([]);
+ vi.stubGlobal('navigator',{onLine:true});rejectUncertain=false;const owner=open();await turn();owner.goOffline();const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);await turn();const [original]=journal.list(SCOPE,TOPIC);expect(original).toMatchObject({stage:'queued',awaitingRecovery:false});expect(writes).toEqual([]);
  const recoverer=open();await turn();expect(writes).toHaveLength(1);const [uncertain]=journal.list(SCOPE,TOPIC);expect(uncertain).toMatchObject({opId:original.opId,stage:'sent',uncertain:true,sentAfter:START});recoverer.close('stop second recovery before its retry');
  serverNow=START+age;vi.setSystemTime(serverNow);const before=writes.length;owner.goOnline();await turn();await vi.advanceTimersByTimeAsync(10);await turn();
  if(kind==='within'){expect(await outcome).toBe('committed');expect(writes.slice(before).map(w=>w.p_op_id)).toEqual([original.opId]);expect(journal.list(SCOPE,TOPIC)).toEqual([]);}
@@ -679,7 +679,7 @@ it.each([['within',SB_OP_REPLAY_SAFE_MS-1],['expired',SB_OP_REPLAY_SAFE_MS+1]] a
 
 it('C08 shared uncertainty មកកណ្តាល server-clock await ត្រូវពិនិត្យអាយុឡើងវិញមុន POST',async()=>{
  vi.stubGlobal('navigator',{onLine:true});rejectUncertain=false;const owner=open();await turn();owner.goOffline();
- const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4300).then(()=> 'committed',(e:any)=>e);await turn();const [original]=journal.list(SCOPE,TOPIC);expect(original).toMatchObject({stage:'queued',awaitingRecovery:false});
+ const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);await turn();const [original]=journal.list(SCOPE,TOPIC);expect(original).toMatchObject({stage:'queued',awaitingRecovery:false});
  holdNextClock=true;pausePull=true;owner.goOnline();await clockEntry;expect(clockEntered).toBe(true);expect(writes).toEqual([]);pausePull=false;releasePull();await turn();
  const recoverer=open();await turn();expect(writes).toHaveLength(1);expect(journal.list(SCOPE,TOPIC)).toEqual([expect.objectContaining({opId:original.opId,stage:'sent',uncertain:true,sentAfter:START})]);recoverer.close('stop second recovery before its retry');
  serverNow=START+SB_OP_REPLAY_SAFE_MS+1;vi.setSystemTime(serverNow);const before=writes.length;releaseClock();await turn();await vi.advanceTimersByTimeAsync(10);await turn();
@@ -689,7 +689,7 @@ it('C08 shared uncertainty មកកណ្តាល server-clock await ត្រ
 
 it('C08 unknown callback ក្រោយ same-ID known-unsent callback មិនទុក queued uncertainty ឱ្យ restart ផុតអាយុ',async()=>{
  vi.stubGlobal('navigator',{onLine:true});rejectUncertain=false;holdLostResponse=true;const owner=open();await turn();
- const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4300).then(()=> 'committed',(e:any)=>e);await turn();const [original]=journal.list(SCOPE,TOPIC);expect(writes.map(w=>w.p_op_id)).toEqual([original.opId]);
+ const outcome=owner.set(owner.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);await turn();const [original]=journal.list(SCOPE,TOPIC);expect(writes.map(w=>w.p_op_id)).toEqual([original.opId]);
  holdUnsentResponse=true;separateUnsentGate=true;const other=open();await turn();expect(writes.map(w=>w.p_op_id)).toEqual([original.opId,original.opId]);
  releaseUnsent();await turn();expect(journal.list(SCOPE,TOPIC),'A664 ៖ tab ទី ២ ផ្ញើលើ row `sent` ដែលនៅហោះ ➜ uncertain មុនផ្ញើ ➜ known-unsent មិនអាចបង្វែរជា `queued` (មិនដែលផ្ញើ)').toEqual([expect.objectContaining({opId:original.opId,stage:'sent',uncertain:true,sentAfter:START})]);other.close('stop known-unsent recovery before retry');
  holdUnsentResponse=false;releaseResponse();await turn();expect.soft(journal.list(SCOPE,TOPIC),'real unknown outcome must no longer have a queued stage').toEqual([expect.objectContaining({opId:original.opId,stage:'sent',uncertain:true,sentAfter:START})]);owner.close('restart after unknown callback');
@@ -699,7 +699,7 @@ it('C08 unknown callback ក្រោយ same-ID known-unsent callback មិន
 
 
 it.each([['within',SB_OP_REPLAY_SAFE_MS-1],['expired',SB_OP_REPLAY_SAFE_MS+1]] as const)('C04 legacy queued+uncertain setting evidence %s រក្សា HOLD ដោយមិនផ្ញើ',async(_kind,age)=>{
- const row={v:1,scope:SCOPE,topic:TOPIC,opId:'legacy_uncertain_setting_123456789',stage:'queued',uncertain:true,sentAfter:START,ops:[{k:'set',p:['zoew_settings','exchange_rate'],v:4300}]};expect(journal.put(row)).toBe(true);
+ const row={v:1,scope:SCOPE,topic:TOPIC,opId:'legacy_uncertain_setting_123456789',stage:'queued',uncertain:true,sentAfter:START,ops:[{k:'set',p:['zoew_settings','exchange_rate'],v:4180}]};expect(journal.put(row)).toBe(true);
  serverNow=START+age;vi.setSystemTime(serverNow);loseFirst=false;rejectUncertain=false;const db=open();await turn();
  expect(writes,'legacy uncertain evidence cannot be admitted by a new wire protocol').toEqual([]);expect(server).toEqual({});expect(db.recoveryState().blocked).toBeGreaterThan(0);expect(journal.list(SCOPE,TOPIC)).toEqual([row]);
 });

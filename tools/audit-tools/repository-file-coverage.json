@@ -2823,6 +2823,9 @@
     "tools/audit-tools/zoew/tests/helpers/sealed-lookup.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/sign-outbox-idle.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/three-device-recovery.cjs": {
       "policy": "zoew-self-verification"
     },

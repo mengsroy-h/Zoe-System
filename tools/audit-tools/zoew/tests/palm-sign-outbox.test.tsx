@@ -1,5 +1,6 @@
 import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { drainOutbox, outboxMark, settleOutbox } from './helpers/sign-outbox-idle';
 import * as serverClock from '../../../../ZoeW/src/core/clock';
 import { exportQueuedSignPhoto } from '../../../../ZoeW/src/features/queued-sign-photo';
 import { saveOriginalQueuedPhoto } from '../../../../ZoeW/src/platform/queued-photo-output';
@@ -310,18 +311,8 @@ it('ការងារចាស់គ្មាន autoConfirm៖ បញ្ហា
     expect(bodies('receipt')).toHaveLength(2); expect(bodies('receipt')[1].confirmationToken).toBe('new-warning'); expect(closes()).toEqual([codes[0]]);
 });
 
-// `runPalmSignOutbox()` ពេលការរត់មួយកំពុងដំណើរការ ត្រឡប់ការរត់ **ចាស់** នោះ ហើយរត់ម្តងទៀតពីក្រោយ ➜ តេស្តដែលប្តូរទិន្នន័យ រួចរង់ចាំវា
-// អាចមើលលទ្ធផលមុនការប្តូរ (A800)។ រង់ចាំរហូតដល់ការហៅមួយចាប់ផ្តើមការអានថ្មីដោយខ្លួនឯង ➜ គ្មានការរត់ណានៅសល់
-async function settleOutbox() {
-    for (let wait = 0; ; wait++) {
-        const reads = vi.mocked(listSignJobs).mock.calls.length;
-        const run = runPalmSignOutbox();
-        const fresh = vi.mocked(listSignJobs).mock.calls.length > reads;
-        await run;
-        if (fresh) return;
-        await new Promise(resolve => setTimeout(resolve, wait));
-    }
-}
+const mark = () => outboxMark(disk.rows, requests.length);
+async function outboxFinished() { await drainOutbox(disk.rows, () => requests.length); expect((await jobs())[0]?.row.leaseUntil).toBe(0); }
 async function queuedWithPolicy(autoConfirm?: boolean) {
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await ready(1); await submitZtoPalmSign([codes[0]]); await settleOutbox();
@@ -445,7 +436,7 @@ it.each(['photo', 'wrong-hash', 'wrong-request', 'unsigned', 'restore-claim', 'r
         await vi.waitFor(() => expect(protectedRow).toBeDefined());
         if (kind === 'cas') await vi.waitFor(() => expect(vi.mocked(replaceSignJob).mock.calls.some(([previous, next]) => previous.revision === protectedRow.revision - 1 && next !== null && next.cipher !== protectedRow.cipher)).toBe(true));
         expect(disk.rows.get(fixture.original.row.id)).toEqual(protectedRow);
-    } else await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
+    } else await outboxFinished();
     const held = (await jobs())[0]; expect(held.job.photo).toBe(photos[0]); expect(held.job.requestId).toBe(fixture.original.job.requestId);
     if (!['cas', 'auth'].includes(kind)) expect(held.job.phase).toBe('action');
     expect(requests.map(b => b.stage)).toEqual(['cas', 'auth'].includes(kind) ? ['receipt-status'] : ['receipt-status', 'status']); expect(fixture.writes).toEqual([]); expect(closes()).toEqual([]);
@@ -516,7 +507,7 @@ it('ធុងសំរាម៖ កញ្ចប់សកម្មមានអា
     expect((await jobs())[0].job.manualReviewReason).toBe('parent_in_trash');
     dataState.scanHistory = [{ ...item, restoredAt: Date.now() }]; dataState.deletedItems = [];
     await actOnQueuedSign(id, 'retry');
-    await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(bodies('receipt')).toHaveLength(1); expect(closes()).toEqual([]); expect((await jobs())[0].job.photo).toBe(photos[0]);
 });
 
@@ -553,7 +544,7 @@ it.each(['restore', 'remove'])('កញ្ចប់ %s ខណៈ warning រង�
     if (change === 'restore') dataState.scanHistory[0].barcodes[0].restoredAt = Date.now();
     else dataState.scanHistory[0].barcodes = dataState.scanHistory[0].barcodes.slice(1);
     pending.resolve();
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(bodies('receipt')).toHaveLength(1); expect(closes()).toEqual([]); expect(disk.rows.size).toBe(1);
     expect((await jobs())[0].job.confirmationToken).toBeUndefined();
 });
@@ -628,7 +619,7 @@ it('ZTO ACK រួច · local DB ACK បាត់ ទោះ optimistic closed �
     vi.mocked(applyBarcodeCloseChange).mockImplementationOnce(async () => { dataState.scanHistory[0].barcodes[0].isClosed = true; return false; });
     await submitZtoPalmSign([codes[0]]);
     await vi.waitFor(async () => expect((await jobs())[0]?.job.phase).toBe('confirmed'));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(disk.rows.size).toBe(1);
     for (const row of disk.rows.values()) row.due = 0;
     await runPalmSignOutbox(); await expectQueueCompleted();
@@ -650,7 +641,7 @@ it('ស្តារកញ្ចប់ខណៈ ACK រង់ចាំ៖ កា�
     dataState.scanHistory[0].barcodes[0].restoredAt = Date.now();
     ack.resolve(reply({}));
     await vi.waitFor(async () => expect((await jobs())[0]?.job.message).toContain('បណ្ដាញ'));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     for (const row of disk.rows.values()) row.due = 0;
     await runPalmSignOutbox(); await vi.waitFor(async () => expect((await jobs())[0]?.job.phase).toBe('action'));
     expect(closes()).toEqual([]); expect(dataState.scanHistory[0].barcodes[0].isClosed).toBe(false);
@@ -936,7 +927,7 @@ it.each([
     const photoFailure = failure === 'saveBillPic'; const postSend = failure === 'saveScanInfo';
     const blocked = !postSend && (mode === 'logical' || mode === 'auth');
     await vi.waitFor(async () => expect((await jobs())[0]?.job.phase).toBe(blocked ? 'action' : 'checking'));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     const snapshots: any[] = [];
     const snapshot = async () => { const value = (await jobs())[0]; return { queue: value.job.phase, message: value.job.message,
         journal: JSON.parse([...journal.values()][0].data).phase, photoAccepted: JSON.parse([...journal.values()][0].data).photoAccepted,
@@ -950,7 +941,7 @@ it.each([
         await runPalmSignOutbox();
         if (!stopped) {
             await vi.waitFor(() => expect(bodies('receipt-status')).toHaveLength(polls + 1));
-            await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
+            await outboxFinished();
         }
         snapshots.push(await snapshot());
     }
@@ -1003,7 +994,7 @@ it.each(['absent', 'wrong', 'reversed'])('រូបដើមនៅរក្ស�
         barcode: kind === 'reversed' ? codes[1] : body.barcode, requestId: body.requestId, originalSHA256: kind === 'wrong' ? '0'.repeat(64) : body.originalSHA256 } });
     await submitZtoPalmSign([codes[0]]);
     await vi.waitFor(async () => expect((await jobs())[0]?.job.scanCompleted).toBe(true));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(closes()).toEqual([]);
     expect(disk.rows.size).toBe(1);
     expect((await jobs())[0].job.photo).toBe(photos[0]);
@@ -1023,7 +1014,7 @@ it('ការងារ confirmed ចាស់ក្រោយបើកឡើង�
     network = async (body) => receipt(body, { photoProof: undefined });
     online.mockReturnValue(true); await runPalmSignOutbox();
     await vi.waitFor(() => expect(bodies('receipt-status')).toHaveLength(1));
-    await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(disk.rows.size).toBe(1); expect((await jobs())[0].job.photo).toBe(photos[0]);
     expect(bodies('receipt')).toHaveLength(0);
     expect(bodies('receipt-status')[0].originalSHA256).toMatch(/^[a-f0-9]{64}$/);
@@ -1045,7 +1036,7 @@ it.each([28, 900000])('ZTO បិទមុន receipt ៖ bind រូប %s byte
         return receipt(body, verified ? {} : { photoProof: undefined });
     };
     online.mockReturnValue(true); await runPalmSignOutbox();
-    await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(bodies('receipt-status')).toHaveLength(2); expect(disk.rows.size).toBe(1);
     verified = true; for (const row of disk.rows.values()) row.due = 0;
     await runPalmSignOutbox(); await expectQueueCompleted();
@@ -1086,12 +1077,12 @@ it('bind រូបបាត់សំណើ៖ poll តូច និងសាក 
         return receipt(body);
     };
     online.mockReturnValue(true); await runPalmSignOutbox();
-    await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(bodies('receipt-status').filter(body => body.photo)).toHaveLength(1);
     for (const row of disk.rows.values()) row.due = 0;
     await runPalmSignOutbox();
     await vi.waitFor(() => expect(bodies('receipt-status')).toHaveLength(3));
-    await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(bodies('receipt-status').filter(body => body.photo)).toHaveLength(1);
     const saved = (await jobs())[0];
     const expired = await sealSignJob(saved.row.owner, key, { ...saved.job, photoBindRetryAfter: Date.now() - 1 });
@@ -1148,7 +1139,7 @@ it.each(['signed', 'sending'])('Barcode វគ្គថ្មី៖ journal %s �
     expect(palmSignState.requestId).not.toBe(oldRequest);
     await submitZtoPalmSign([codes[0]]);
     await vi.waitFor(() => expect(bodies('receipt-status')).toHaveLength(1));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     const original = (await jobs())[0].job;
     expect(original).toMatchObject({ code: codes[0], phase: 'action', photo: photos[0] });
     expect(original.requestId).not.toBe(oldRequest);
@@ -1159,7 +1150,7 @@ it.each(['signed', 'sending'])('Barcode វគ្គថ្មី៖ journal %s �
     for (const row of disk.rows.values()) row.due = 0;
     await actOnQueuedSign((await jobs())[0].row.id, 'retry');
     await vi.waitFor(() => expect(bodies('receipt-status')).toHaveLength(2));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(closes()).toEqual([]); expect(disk.rows.size).toBe(1);
     expect((await jobs())[0].job).toMatchObject({ photo: original.photo, requestId: original.requestId, parcelIdentity: original.parcelIdentity });
     expect(upstream.every(path => path.endsWith('queryTrackInfo'))).toBe(true);
@@ -1175,7 +1166,7 @@ it('ចម្លើយ proof ត្រឹមត្រូវរបស់ request 
         barcode: body.barcode, requestId: oldRequest, originalSHA256: body.originalSHA256 } });
     await submitZtoPalmSign([codes[0]]);
     await vi.waitFor(() => expect(bodies('receipt')).toHaveLength(1));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(closes()).toEqual([]); expect(disk.rows.size).toBe(1);
     expect((await jobs())[0].job.photo).toBe(photos[0]);
     expect((await jobs())[0].job.requestId).not.toBe(oldRequest);
@@ -1187,7 +1178,7 @@ const resume = (body: any, patch = {}) => reply({ ...(body.refreshRequestId ? { 
 
 it('status បិទរួចគ្មាន capability មិនផ្ញើរូបឬ05', async () => {
     reservationFixtures = false; await ready(1); network = async body => receipt(body, { photoProof: undefined });
-    await submitZtoPalmSign([codes[0]]); await vi.waitFor(() => expect(requests.length).toBeGreaterThan(0)); await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await submitZtoPalmSign([codes[0]]); await vi.waitFor(() => expect(requests.length).toBeGreaterThan(0)); await outboxFinished();
     expect(bodies('receipt')).toHaveLength(0); expect((await jobs())[0].job.photo).toBe(photos[0]);
 });
 
@@ -1212,7 +1203,7 @@ it('reservation token រក្សាទុកបរាជ័យ មិនផ្
     network = async body => body.stage === 'receipt-status' ? resume(body) : receipt(body);
     online.mockReturnValue(true); await runPalmSignOutbox();
     await vi.waitFor(() => expect(requests.length).toBeGreaterThan(0));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(bodies('receipt')).toHaveLength(0); expect(disk.rows.size).toBe(1);
     vi.mocked(replaceSignJob).mockImplementation(replace);
 });
@@ -1242,7 +1233,7 @@ it('photo poll រង់ចាំ 15 30 60 120 វិនាទី ហើយល�
     await ready(1); network = async body => receipt(body, { photoProof: undefined });
     await submitZtoPalmSign([codes[0]]);
     await vi.waitFor(async () => expect((await jobs())[0]?.job.scanCompleted).toBe(true));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     for (const [index, delay] of [15000, 30000, 60000, 120000].entries()) {
         const value = (await jobs())[0]; expect(value.job.photoPollDelay).toBe(delay);
         expect(value.row.due - Date.now()).toBeGreaterThan(delay - 3000);
@@ -1250,7 +1241,7 @@ it('photo poll រង់ចាំ 15 30 60 120 វិនាទី ហើយល�
         await runPalmSignOutbox(); expect(bodies('receipt-status')).toHaveLength(polls);
         disk.rows.get(value.row.id).due = 0; await runPalmSignOutbox();
         await vi.waitFor(async () => expect((await jobs())[0]?.job.photoGraceChecks).toBe(index + 2));
-        await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+        await outboxFinished();
     }
     expect((await jobs())[0].job.phase).toBe('action');
     expect(bodies('receipt')).toHaveLength(1); expect(disk.rows.size).toBe(1);
@@ -1308,7 +1299,7 @@ it('cancel ACK បាត់ បើកឡើងវិញផ្ញើតែ cancel
     network = async () => { throw new Error('cancel ack lost'); };
     await actOnQueuedSign(value.row.id, 'cancel');
     await vi.waitFor(() => expect(requests).toHaveLength(1));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect((await jobs())[0].job.cancelRequested).toBe(true);
     network = async body => cancelled(body); for (const row of disk.rows.values()) row.due = 0;
     await runPalmSignOutbox(); await expectQueueCompleted();
@@ -1321,7 +1312,7 @@ it.each(['barcode', 'requestId', 'originalSHA256', 'originalFingerprint', 'reser
     network = async body => cancelled(body, { [field]: 'other' });
     await actOnQueuedSign(value.row.id, 'cancel');
     await vi.waitFor(() => expect(requests).toHaveLength(1));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(disk.rows.size).toBe(1); expect((await jobs())[0].job.cancelRequested).toBe(true);
 });
 
@@ -1350,7 +1341,7 @@ it('reservation headers រង់ចាំ ហើយកញ្ចប់ត្រ�
     setPartialBackendFixtureValue(firebaseState.fb, "getIdTokenResult", identity);
     await submitZtoPalmSign([codes[0]]); await vi.waitFor(() => expect(identity).toHaveBeenCalled());
     dataState.scanHistory[0].barcodes = dataState.scanHistory[0].barcodes.slice(1);
-    pending.resolve(); await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    pending.resolve(); await outboxFinished();
     expect(requests).toHaveLength(0); expect((await jobs())[0].job.photo).toBe(photos[0]);
 });
 
@@ -1411,7 +1402,7 @@ it('manual retry ជា read-only ទោះ Server ឆ្លើយ READY ក៏�
     network = async body => body.stage === 'receipt-status' ? resume(body) : receipt(body);
     await actOnQueuedSign((await jobs())[0].row.id, 'retry');
     await vi.waitFor(() => expect(bodies('receipt-status')).toHaveLength(2));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(bodies('receipt')).toHaveLength(1); expect((await jobs())[0].job).toMatchObject({ phase: 'action', readOnlyProbe: true, photo: photos[0] });
 });
 
@@ -1455,10 +1446,10 @@ it('expired warning បាត់ចម្លើយ refresh មិនបញ្ជ
     network = async body => { if (body.stage === 'receipt-status') return refreshRequired(body); throw new Error('lost refresh response'); };
     await actOnQueuedSign(value.row.id, 'approve');
     await vi.waitFor(() => expect(bodies('receipt-warning-refresh')).toHaveLength(1));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     for (const row of disk.rows.values()) row.due = 0; await runPalmSignOutbox();
     await vi.waitFor(() => expect(bodies('receipt-status')).toHaveLength(2));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(bodies('receipt-warning-refresh')).toHaveLength(1); expect(bodies('receipt')).toHaveLength(0);
     expect((await jobs())[0].job.confirmationToken).toBe(value.job.warningToken);
 });
@@ -1569,7 +1560,7 @@ it.each([['expired-warning', 28], ['blocked', 28], ['blocked-lost', 28], ['expir
             const oldToken = (await jobs())[0].job.reservationToken;
             await actOnQueuedSign(row.id, 'continue');
             await vi.waitFor(() => expect(bodies('receipt-prewrite-refresh')).toHaveLength(1));
-            await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+            await outboxFinished();
             const nonce = (await jobs())[0].job.refreshRequestId; expect(nonce).toMatch(/^[a-f0-9-]{36}$/i);
             condition = 'clear'; for (const envelope of disk.rows.values()) envelope.due = 0;
             await runPalmSignOutbox(); await vi.waitFor(async () => expect((await jobs())[0]?.job.phase).toBe('action'));
@@ -1609,7 +1600,7 @@ it('pending warning refresh read-only retry រក្សា prior confirmation �
         return resume(body, { warningRefreshed: true, confirmationToken: 'fresh-warning', reservationToken: 'cached-fresh-cap' });
     };
     await actOnQueuedSign(value.row.id, 'retry');
-    await vi.waitFor(async () => expect((await jobs())[0]?.job.reservationToken).toBe('cached-fresh-cap'));
+    await vi.waitFor(async () => expect((await jobs())[0]?.job.reservationToken).toBe('cached-fresh-cap')); await outboxFinished();
     expect((await jobs())[0].job).toMatchObject({ readOnlyProbe: true, phase: 'action', photo: photos[0] });
     expect(bodies('receipt')).toHaveLength(0);
 });
@@ -1619,11 +1610,11 @@ it.each([false, true])('signed photo grace បញ្ចប់ត្រឹម 5 �
     network = async body => receipt(body, { photoProof: undefined, photoAccepted: false });
     await submitZtoPalmSign([codes[0]]);
     await vi.waitFor(async () => expect((await jobs())[0]?.job.scanCompleted).toBe(true));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     for (let i = 1; i < 5; i++) {
         disk.rows.get((await jobs())[0].row.id).due = 0; await runPalmSignOutbox();
         await vi.waitFor(async () => expect((await jobs())[0]?.job.photoGraceChecks).toBe(i + 1));
-        await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+        await outboxFinished();
     }
     const value = (await jobs())[0]; expect(value.job.phase).toBe('action');
     expect(value.job.photo).toBe(photos[0]); expect(value.job.photoGraceChecks).toBe(5);
@@ -1639,7 +1630,7 @@ it.each([false, true])('signed photo grace បញ្ចប់ត្រឹម 5 �
 it.each(['expiry', 'rollback', 'rollback-last', 'old-max'])('signed photo grace restart %s មិនផ្ដើមថវិកាថ្មី', async mode => {
     await ready(1); network = async body => receipt(body, { photoProof: undefined });
     await submitZtoPalmSign([codes[0]]); await vi.waitFor(async () => expect((await jobs())[0]?.job.scanCompleted).toBe(true));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     const value = (await jobs())[0]; const started = mode === 'rollback' ? Date.now() + 1000 : mode === 'rollback-last' ? Date.now() - 1000 : Date.now() - 300001;
     const row = await sealSignJob(value.row.owner, key, { ...value.job, photoGraceStartedAt: mode === 'old-max' ? undefined : started, photoGraceLastObservedAt: mode === 'rollback-last' ? Date.now() + 1000 : value.job.photoGraceLastObservedAt, photoPollStep: mode === 'old-max' ? 5 : 1 });
     disk.rows.set(row.id, row); const count = requests.length;
@@ -1650,7 +1641,7 @@ it.each(['expiry', 'rollback', 'rollback-last', 'old-max'])('signed photo grace 
 it('signed photo grace រូបឃើញយឺត អាចផ្ទៀងហើយលុបដោយមិន Sign ស្ទួន', async () => {
     await ready(1); network = async body => receipt(body, { photoProof: undefined });
     await submitZtoPalmSign([codes[0]]); await vi.waitFor(async () => expect((await jobs())[0]?.job.scanCompleted).toBe(true));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     const value = (await jobs())[0]; expect(value.job.photoGraceStartedAt).toBeGreaterThan(0);
     network = async body => receipt(body); disk.rows.get(value.row.id).due = 0;
     await runPalmSignOutbox(); await expectQueueCompleted();
@@ -1660,13 +1651,13 @@ it('signed photo grace រូបឃើញយឺត អាចផ្ទៀងហ�
 it('signed photo grace កាត់ delay ត្រឹម deadline និង manual READY មិន Sign', async () => {
     await ready(1); network = async body => receipt(body, { photoProof: undefined });
     await submitZtoPalmSign([codes[0]]); await vi.waitFor(async () => expect((await jobs())[0]?.job.scanCompleted).toBe(true));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     let clock = Date.now(); vi.spyOn(Date, 'now').mockImplementation(() => clock);
     const value = (await jobs())[0]; const row = await sealSignJob(value.row.owner, key, { ...value.job, photoGraceStartedAt: clock - 290000, photoGraceLastObservedAt: clock, photoGraceChecks: 1 });
     disk.rows.set(row.id, row); await runPalmSignOutbox();
     await vi.waitFor(async () => expect((await jobs())[0]?.job.photoGraceChecks).toBe(2));
     await vi.waitFor(async () => expect((await jobs())[0]?.job.scanCompleted).toBe(true));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect((await jobs())[0].row.due).toBe(clock + 10000);
     clock += 10000; await runPalmSignOutbox();
     await vi.waitFor(async () => expect((await jobs())[0]?.job.phase).toBe('action'));
@@ -1678,7 +1669,7 @@ it('signed photo grace កាត់ delay ត្រឹម deadline និង man
 it('signed photo grace បណ្ដាញមិនច្បាស់មិនរាប់ជាលទ្ធផលបញ្ជាក់ តែ deadline នៅដដែល', async () => {
     await ready(1); network = async body => receipt(body, { photoProof: undefined });
     await submitZtoPalmSign([codes[0]]); await vi.waitFor(async () => expect((await jobs())[0]?.job.scanCompleted).toBe(true));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     const value = (await jobs())[0]; network = async () => { throw new Error('network unknown'); };
     disk.rows.get(value.row.id).due = 0; await runPalmSignOutbox();
     await vi.waitFor(async () => expect((await jobs())[0]?.job.photoPollStep).toBe(2));
@@ -1749,7 +1740,7 @@ it.each(['active', 'lease', 'cas'])('សង្គ្រោះ៖ %s មិនផ
     const before = structuredClone([...disk.rows]); await actOnQueuedSign(old.row.id, 'archive' as any);
     expect([...disk.rows]).toEqual(before); expect((await jobs())[0].job.recovery).toBeUndefined(); expect(closes()).toEqual([]);
     pending.resolve(reply({ code: 'ZTO_PALM_SIGN_UNCONFIRMED', uncertain: true }, 409));
-    if (kind === 'active') await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
+    if (kind === 'active') await outboxFinished();
 });
 
 it('សង្គ្រោះ៖ current reservation អនុញ្ញាតបន្តតែ explicit resume និង request ដើម', async () => {
@@ -1929,7 +1920,7 @@ it.each(['applied', 'failed', 'optimistic'] as const)('05 រួចរូបម�
         : receipt(body, exactPhoto ? {} : { photoProof: undefined });
     online.mockReturnValue(true); await runPalmSignOutbox();
     await vi.waitFor(async () => expect((await jobs())[0]?.job.recovery?.dismissed).toBe(false));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     expect(closes()).toEqual([]);
     palmSignOutboxState.rows = []; palmSignOutboxState.recoveryRows = [];
     await refreshPalmSignQueue();
@@ -1973,7 +1964,7 @@ it('05 រួចរូបមិនត្រូវ៖ lifecycle ប្រែព�
         : receipt(body, exactPhoto ? {} : { photoProof: undefined });
     online.mockReturnValue(true); await runPalmSignOutbox();
     await vi.waitFor(async () => expect((await jobs())[0]?.job.recovery?.dismissed).toBe(false));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     exactPhoto = true;
     const previousStatuses = bodies('status').length;
     const checking = actOnQueuedSign(old.row.id, 'recover');
@@ -2020,7 +2011,7 @@ it.each(['http', 'throw', 'cached', 'wrong-barcode'])('Sign ចាស់ក្�
     };
     online.mockReturnValue(true); await runPalmSignOutbox();
     await vi.waitFor(async () => expect((await jobs())[0].job.recoveryCheck.statusUnavailable).toBe(true));
-    await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
+    await outboxFinished();
     const kept = (await jobs())[0]; expect(kept.job.recoveryCheck.signed).toBe(true); expect(kept.job.recovery.dismissed).not.toBe(true);
     expect(kept.job.photo).toBe(old.job.photo); expect(kept.job.requestId).toBe(old.job.requestId);
     await refreshPalmSignQueue(); expect(palmSignOutboxState.recoveryRows[0]).toMatchObject({ signed: true, statusUnavailable: true });
@@ -2451,7 +2442,7 @@ it('DISPATCH_REQUIRED ៖ អាន status យកភស្តុតាងថ្�
             : body.stage === 'receipt' && rejected-- > 0 ? reply({ code: 'ZTO_PALM_DISPATCH_REQUIRED', barcode: body.barcode, requestId: body.requestId }, 409) : receipt(body);
     await submitZtoPalmSign([codes[0]]);
     await vi.waitFor(() => expect(bodies('receipt')).toHaveLength(2));
-    await vi.waitFor(async () => expect((await jobs())[0].row.leaseUntil).toBe(0));
+    await outboxFinished();
     const held = (await jobs())[0];
     expect(held.job.dispatchProof).toBe('fresh-2'); expect(held.row.due).toBeGreaterThan(Date.now() + 10000); expect(held.row.due).toBeLessThanOrEqual(Date.now() + 15000);
     for (const row of disk.rows.values()) row.due = 0;
@@ -2480,7 +2471,7 @@ it('ZTO_PALM_SIGN_RETRY_LATER (ថវិកា Function ជិតអស់មុ
     await submitZtoPalmSign([codes[0]]);
     await vi.waitFor(() => expect(bodies('receipt')).toHaveLength(1));
     await vi.waitFor(async () => expect((await jobs())[0]?.job.message).toContain('ផ្ញើម្ដងទៀតដោយស្វ័យប្រវត្តិ'));
-    await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil).toBe(0));
+    await outboxFinished();
     const held = (await jobs())[0];
     expect(held.job.phase).toBe('checking');
     expect(held.row.due).toBeGreaterThan(Date.now() + 10000); expect(held.row.due).toBeLessThanOrEqual(Date.now() + 15000);
@@ -2488,7 +2479,7 @@ it('ZTO_PALM_SIGN_RETRY_LATER (ថវិកា Function ជិតអស់មុ
     for (let round = 0; round < 3 && closes().length === 0; round++) {
         for (const row of disk.rows.values()) row.due = 0;
         await runPalmSignOutbox();
-        await vi.waitFor(async () => expect((await jobs())[0]?.row.leaseUntil ?? 0).toBe(0)).catch(() => {});
+        await outboxFinished();
     }
     await vi.waitFor(() => expect(closes()).toEqual([codes[0]]));
     const sent = bodies('receipt');
@@ -2508,6 +2499,21 @@ it('ជំហានរៀបចំបញ្ជី Sign មិនទុកកា�
         await run;
     } finally { list.mockImplementation(read); }
     expect(readFileSync('../tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx', 'utf8')).not.toMatch(/submitZtoPalmSign\([^\n]*\); await runPalmSignOutbox\(\)/);
+});
+
+it('ការរង់ចាំបញ្ជី Sign ចប់ មិនជឿ leaseUntil ស្មើ 0 មុនការងារយក lease ឬមុនការសួរ status បន្ទាប់ (A801)', async () => {
+    const online = await queuedWithPolicy(true); const value = (await jobs())[0];
+    const row = await sealSignJob(value.row.owner, key, { ...value.job, phase: 'checking', readOnlyProbe: true }); disk.rows.set(row.id, row);
+    const replace = vi.mocked(replaceSignJob).getMockImplementation()!;
+    vi.mocked(replaceSignJob).mockImplementation(async (previous, next, current) => { await new Promise(resolve => setTimeout(resolve, 20)); return replace(previous, next, current); });
+    reservationFixtures = false;
+    network = async body => { await new Promise(resolve => setTimeout(resolve, 20)); return receipt(body, { photoProof: undefined }); };
+    online.mockReturnValue(true); await runPalmSignOutbox();
+    expect((await jobs())[0].row.leaseUntil).toBe(0); expect(requests).toEqual([]);
+    await outboxFinished();
+    const finished = mark(); expect(bodies('receipt-status')).toHaveLength(1); expect(bodies('status').length).toBeGreaterThan(0);
+    await new Promise(resolve => setTimeout(resolve, 60)); expect(mark()).toBe(finished);
+    expect(readFileSync('../tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx', 'utf8')).not.toMatch(/waitFor\(async \(\) => expect\(\(await jobs\(\)\)\[0\]\??\.row\.leaseUntil\)/);
 });
 
 it.each(['delete-straddle', 'archive-straddle', 'archive-unknown', 'queue-future', 'retry-future', 'verified-preserve', 'delete-expired', 'archive-expired', 'delete-generation', 'archive-generation', 'delete-bounds', 'archive-bounds', 'initialize-generation', 'initialize-session', 'initialize-unknown'])('នាឡិកា outbox៖ %s', async mode => {

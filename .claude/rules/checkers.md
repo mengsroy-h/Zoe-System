@@ -166,6 +166,8 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
 - ⛔ Seeded dates come from `shopDayKey()` (`browser-clock-fixture.cjs`), never the host calendar: a UTC machine sits one shop day behind every night. Money invariants
   cover every day that holds parcels or a ledger, and each month ledger equals the sum of its days (simulated devices write both); a rotating fuzz state counts as visited only once its write landed.
   Fuzzed scans and price edits type a non-zero DOD that differs from COD, and the stored row must equal what was typed (an invariant derived from rows misses a value lost in both row and ledger) ➜ `money-checker-truthfulness-test`.
+- ⛔ Sign-queue tests wait through `zoew/tests/helpers/sign-outbox-idle.ts`: neither an awaited `runPalmSignOutbox()` (it may return the previous run)
+  nor `leaseUntil` 0 (true before the lease is taken) proves that the work finished ➜ `palm-sign-outbox.test.tsx`.
 - ⛔ Doc assertions measure facts, not wording; default numbers in docs are read from code; code-text assertions derive the
   function that provides the guarantee instead of hard-coding helper names, and still fail when nothing provides it.
 - ⛔ A sandbox constant (ceiling · timeout · view-key list · cleanup constant) is read from the shipped code, never hand-copied: a

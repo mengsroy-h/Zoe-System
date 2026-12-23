@@ -243,7 +243,7 @@ function makeSandbox(store, now) {
         revertRevenueLedgerDelta: (applied) => applied || null,
         dailyPickupData: {},
         dailyCollectedData: {},
-        showToast: (m) => w.toasts.push(m), confirm: () => true, alert: () => {},
+        showToast: (m) => w.toasts.push(m), confirm: () => true, askInApp: async () => true, alert: () => {},
         openViewListModal: () => {}, refreshCurrentHistoryView: () => {}, updateRecentPhonesList: () => {},
         renderRecentlyDeleted: () => {}, openRecentlyDeletedModal: () => {}, closeModal: () => {},
         releaseBarcodesInRegistry: () => Promise.resolve(), collectPhoneSuggestions: () => [],

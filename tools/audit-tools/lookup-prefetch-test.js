@@ -523,6 +523,7 @@ scenario('ការស្វែងរកស្វ័យប្រវត្តិ 
             hidePhoneSuggestions: () => {},
             safeFocusScanner: () => {},
             resumeScanVideo: () => {},
+            dropAsk: () => {},
             ZoeErrors: { capture: (e, c) => captures.push(c && c.context) },
             __fetches: fetches, __captures: captures, __filled: filled, __unlockActions: unlockActions,
             __status: statusEl, __deferreds: deferreds, __modals: modals, __store: storeData,

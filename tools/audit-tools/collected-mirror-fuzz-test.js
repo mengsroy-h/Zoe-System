@@ -29,6 +29,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { localRestorePolicy } = require('./fixtures/trusted-restore-policy.cjs');
+const { acceptAsks } = require('./answer-asks.js');
 const CHROME = process.env.MIRRORFUZZ_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 if (!fs.existsSync(CHROME)) { console.log('SKIP — រកមិនឃើញ Chromium នៅ ' + CHROME); process.exitCode = 0; process.exit(0); }
 const ROOT = process.env.MIRRORFUZZ_APP_DIR || path.join(__dirname, '../..');
@@ -395,6 +396,7 @@ async function main() {
             const errors = [];
             page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
             page.on('dialog', (d) => d.accept());
+            await acceptAsks(page);
             await page.addInitScript('window.addEventListener("unhandledrejection",function(ev){var m;try{m=String((ev.reason&&(ev.reason.message||ev.reason))||"?");}catch(x){m="?";}window.__unhandled=(window.__unhandled||[]);window.__unhandled.push(m);});');
             await page.route('**', (route) => {
                 const u = route.request().url();

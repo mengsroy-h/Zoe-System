@@ -9,6 +9,7 @@ import { clearLookupStatus } from '../features/auto-lookup';
 import { stopCurrentStream } from '../features/daily-stats';
 import { hidePhoneSuggestions } from '../features/phone-suggest';
 import { cancelZtoPalmLogin } from '../features/zto-palm-login';
+import { askInApp, dropAsk } from './ask';
 
 export function openModalHelper(modalId) {
     uiState.isModalOpen = true;
@@ -47,6 +48,7 @@ export function closeModal(modalId?) {
     if (modalId === 'lookupApiConfigModal') cancelZtoPalmLogin();
     setModalDisplay(modalId, 'none');
     if (modalId === 'phoneModal') clearLookupStatus();
+    if (modalId === 'askModal') dropAsk();
     uiState.isModalOpen = openModalIds().length > 0;
     if (modalId === 'phoneModal' || !uiState.isModalOpen) scanState.pendingBarcode = "";
     if (modalId === 'editPhoneModal' || !uiState.isModalOpen) uiState.editingItemId = null;
@@ -57,12 +59,11 @@ export function closeModal(modalId?) {
     }
 }
 
-export function dismissPhoneModal() {
-    if (uiState.phoneModalDismissPromptOpen) return;
+export async function dismissPhoneModal() {
     if (!modalIsOpen('phoneModal')) return;
-    uiState.phoneModalDismissPromptOpen = true;
-    setTimeout(() => { uiState.phoneModalDismissPromptOpen = false; }, 0);
-    const confirmed = confirm("តើអ្នកពិតជាចង់បោះបង់កញ្ចប់នេះមែនទេ? ព័ត៌មានដែលបានវាយបញ្ចូល (លេខទូរស័ព្ទ, Locker, COD, DOD) នឹងបាត់ ហើយកញ្ចប់នេះនឹងមិនត្រូវបានរក្សាទុកទេ។");
+    const parcel = scanState.pendingBarcode;
+    const confirmed = await askInApp("តើអ្នកពិតជាចង់បោះបង់កញ្ចប់នេះមែនទេ? ព័ត៌មានដែលបានវាយបញ្ចូល (លេខទូរស័ព្ទ, Locker, COD, DOD) នឹងបាត់ ហើយកញ្ចប់នេះនឹងមិនត្រូវបានរក្សាទុកទេ។",
+        'បោះបង់កញ្ចប់', () => modalIsOpen('phoneModal') && scanState.pendingBarcode === parcel);
     resumeScanVideo();
     if (!confirmed) return;
     closeModal('phoneModal');

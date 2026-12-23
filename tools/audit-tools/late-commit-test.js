@@ -285,7 +285,7 @@ function buildWorld(seed, opts) {
         clearTimeout: scaled.clearTimeout,
         window: {},
         document: { getElementById: () => null },
-        confirm: () => true,
+        confirm: () => true, askInApp: async () => true,
         db: {}, authGeneration: 0,
         fb,
         dbRefHistory: fb.ref({}, 'zoew_scan_history_cod_dod'),

@@ -28,6 +28,7 @@ const { r2, rng, LICENSE_STUB, invariant, invariantBroken, collectedFixtureAgeOp
 const { cookieFixture, networkGate, restoreFlows } = require('../money-cookie-blob.js');
 const { localRestorePolicy } = require('../fixtures/trusted-restore-policy.cjs');
 const fx = require('../idtoken-fixture.js');
+const { acceptAsks } = require('../answer-asks.js');
 
 const ROOT = process.env.MONEYMD_APP_DIR ? path.resolve(process.env.MONEYMD_APP_DIR) : path.join(__dirname, '../../..');
 const DIR = path.join(ROOT, 'ZoeW');
@@ -163,6 +164,7 @@ async function waitForHistoricalSettlement(devices, read, accepts, limitMs = 450
             });
         }, JSON.stringify(config));
         await ctx.addInitScript('(' + PAGE_OPS.toString() + ')();');
+        await acceptAsks(ctx);
         let page = await ctx.newPage();
         const errors = [];
         page.on('pageerror', (e) => errors.push(String(e && e.message)));

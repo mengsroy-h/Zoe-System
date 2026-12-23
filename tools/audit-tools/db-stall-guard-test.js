@@ -346,7 +346,7 @@ function runResetPickup(mode, opts) {
         appLocalStore: storage, appSessionStore: storage,
         auth: { currentUser: { uid: 'db-stall-reset-owner', getIdToken: async () => 'synthetic-fixture-token' } }, isInitializingFirebase: false,
         firebaseConfig: config, crypto: webcrypto, TextEncoder, URL, txRestUrl: () => '',
-        confirm: () => true,
+        confirm: () => true, askInApp: async () => true,
         showToast: (m) => toasts.push(String(m)),
         refreshCurrentHistoryView: () => {},
         getCurrentFilterLabel: () => 'ថ្ងៃនេះ',

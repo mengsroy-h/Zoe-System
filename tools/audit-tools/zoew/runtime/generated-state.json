@@ -572,11 +572,6 @@
       "line": 438
     },
     {
-      "name": "phoneModalDismissPromptOpen",
-      "init": "false",
-      "line": 439
-    },
-    {
       "name": "searchTimer",
       "init": "null",
       "line": 440

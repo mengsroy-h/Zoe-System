@@ -294,7 +294,7 @@ export interface UiState {
     activeParentItemId: string | null;
     pendingRestoreId: string | null;
     isModalOpen: boolean;
-    phoneModalDismissPromptOpen: boolean;
+    askQuestion: { text: string; yes: string } | null;
     searchTimer: ReturnType<typeof setTimeout> | null;
     globalAudioCtx: any;
     lastEnteredLocker: string;
@@ -407,7 +407,7 @@ export const uiState = createStore<UiState>('uiState', {
     activeParentItemId: null,
     pendingRestoreId: null,
     isModalOpen: false,
-    phoneModalDismissPromptOpen: false,
+    askQuestion: null,
     searchTimer: null,
     globalAudioCtx: null,
     lastEnteredLocker: safeStoreGet(appLocalStore, 'last_entered_locker') || "",

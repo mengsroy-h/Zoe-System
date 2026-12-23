@@ -1,4 +1,5 @@
 export const ACTION_ALLOWLIST = [
+    "acceptAsk",
     "retrySessionVerification",
     "connectSharedZtoPalm",
     "disconnectZtoPalm",

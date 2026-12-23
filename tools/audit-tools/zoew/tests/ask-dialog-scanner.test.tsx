@@ -1,0 +1,311 @@
+/**
+ * ⛔ A814 ៖ ផ្ទាំងសួរ `confirm()` របស់ browser ទទួល Enter ពីម៉ាស៊ីនស្កេនជា «យល់ព្រម» ➜ ស្កេនពេលផ្ទាំង «បិទ/លុប» បើក ➜ កញ្ចប់ត្រូវបិទ ឬលុប
+ *    (វាស់លើ Chromium និង Firefox ពិតដោយគ្រាប់ចុចកម្រិតអេក្រង់)។ ផ្ទាំង `askModal` របស់ App ត្រូវ ៖
+ *    ក. ការស្កេន (Enter · Tab · ពីរដង · ផ្អាក) មិនឆ្លើយ «យល់ព្រម» · Enter របស់មនុស្សលើផ្ទាំងដែលទើបបើក = «ត្រឡប់ក្រោយ»
+ *    ខ. ចុចប៊ូតុង ➜ ធ្វើ · «ត្រឡប់ក្រោយ» · Escape · ចុចក្រៅ · ចាកចេញពីគណនី ➜ មិនធ្វើ
+ *    គ. ទិន្នន័យ ឬហាងប្តូរពេលផ្ទាំងបើក ➜ មិនធ្វើ ហើយប្រាប់ (`confirm()` ចាស់បង្អាក់ JavaScript ➜ ករណីនេះថ្មី)
+ *    ង. កន្លែងដែលសួរទាំង ៧ ៖ ធ្វើតែពេលយល់ព្រម ហើយទិន្នន័យនៅដដែល
+ *    ឃ. ផ្ទាំងមិនទាន់ mount ➜ `confirm()` ដដែល (សកម្មភាពមិនគាំង)
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as toast from '../../../../ZoeW/src/ui/toast';
+import { dataState, firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { MODAL_IDS, modalIsOpen } from '../../../../ZoeW/src/core/modals';
+import { SCANNER_SUFFIX_GAP_MS, setupHardwareScanner, noteScannerKeyDown } from '../../../../ZoeW/src/app/behaviors/scanner-input';
+import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-focus-trap';
+import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
+import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
+import { PhoneModal } from '../../../../ZoeW/src/app/components/modals/PhoneModal';
+import { ASK_CHANGED_TEXT, askInApp } from '../../../../ZoeW/src/ui/ask';
+import { closeModal, dismissPhoneModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
+import * as clock_ from '../../../../ZoeW/src/core/clock';
+import * as exportView from '../../../../ZoeW/src/features/export';
+import * as moreMenu from '../../../../ZoeW/src/ui/more-menu';
+import * as sessionRules from '../../../../ZoeW/src/core/session-verification';
+import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
+import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
+import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
+import { clearHistory } from '../../../../ZoeW/src/features/clear-history';
+import { deleteSingleItem, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
+import { clearScanQueue, enqueueScannedBarcodes, resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
+import '../../../../ZoeW/src/app/flush';
+import { byId, mount, step, unmount } from './native/react-harness';
+
+const CODE = 'SPXKH071234567';
+let clock = 500000;
+let toasts: string[];
+let scope: LifecycleScope;
+let trigger: HTMLButtonElement;
+let native: ReturnType<typeof vi.fn>;
+
+function press(k: string, init: Partial<KeyboardEventInit> = {}) {
+    const target = (document.activeElement || document.body) as HTMLElement;
+    const code = /^[0-9]$/.test(k) ? 'Digit' + k : (/^[A-Za-z]$/.test(k) ? 'Key' + k.toUpperCase() : k);
+    const ev = new KeyboardEvent('keydown', Object.assign({ key: k, code, bubbles: true, cancelable: true }, init));
+    Object.defineProperty(ev, 'timeStamp', { value: clock });
+    step(() => { target.dispatchEvent(ev); });
+    if (!ev.defaultPrevented && k === 'Enter' && target instanceof HTMLButtonElement) step(() => target.click());
+    return ev;
+}
+function wait(ms: number) { clock += ms; vi.advanceTimersByTime(ms); }
+function scan(suffix = 'Enter', pauseAt = -1) {
+    [...CODE].forEach((c, i) => {
+        if (/[A-Z]/.test(c)) press('Shift', { shiftKey: true });
+        press(c, { shiftKey: /[A-Z]/.test(c) });
+        wait(i === pauseAt ? 100 : 8);
+    });
+    return suffix ? press(suffix) : null;
+}
+const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); step(() => {}); };
+
+/** ផ្ទាំងសួរ + អ្វីដែលវាឆ្លើយ (`undefined` = នៅរង់ចាំ) */
+function ask(stillHolds: () => boolean = () => true) {
+    const out: { answer?: boolean } = {};
+    step(() => { void askInApp('តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?', '🗑️ លុប', stillHolds).then((yes) => { out.answer = yes; }); });
+    return out;
+}
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    clock += 100000;
+    toasts = [];
+    vi.spyOn(toast, 'showToast').mockImplementation((message: any) => { toasts.push(String(message)); return 0; });
+    native = vi.fn(() => true);
+    vi.stubGlobal('confirm', native);
+    step(() => {
+        uiState.modalDisplay = {}; uiState.modalStack = []; uiState.isModalOpen = false; uiState.drawerOpen = false; uiState.notifyDrawerOpen = false;
+        uiState.moreMenuOpen = false; uiState.currentAppPage = 'data'; uiState.entryScanMode = 'parcel'; securityState.appIsLocked = false;
+    });
+    mount(<><PhoneModal /><AskModal /></>);
+    document.querySelectorAll<HTMLElement>('input, button').forEach((el) => { el.getClientRects = () => [{ width: 10, height: 10 }] as unknown as DOMRectList; });
+    trigger = document.createElement('button');
+    document.body.append(trigger);
+    trigger.focus();
+    scope = createLifecycleScope();
+    listenModalFocusTrap(scope);
+    setupHardwareScanner();
+    startGlobalDismissals(scope);
+});
+
+afterEach(() => {
+    step(() => { closeModal('askModal'); closeModal('phoneModal'); });
+    scope.dispose();
+    document.removeEventListener('keydown', noteScannerKeyDown, true);
+    trigger.remove();
+    unmount();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+});
+
+describe('ការស្កេនមិនឆ្លើយជំនួសមនុស្ស', () => {
+    for (const [name, run] of [
+        ['Enter', () => scan('Enter')], ['Tab', () => scan('Tab')], ['Enter ពីរដង', () => { scan('Enter'); wait(4); press('Enter'); }],
+        ['ផ្អាកកណ្តាលកូដ', () => scan('Enter', 5)], ['គ្មាន Enter/Tab', () => scan('')],
+        ['Enter មកយឺត', () => { scan(''); wait(SCANNER_SUFFIX_GAP_MS + 200); press('Enter'); }]
+    ] as [string, () => void][]) {
+        it('⛔ ' + name + ' ➜ មិនយល់ព្រម', async () => {
+            const out = ask();
+            expect(modalIsOpen('askModal')).toBe(true);
+            run();
+            wait(2000);
+            await settle();
+            expect(out.answer).not.toBe(true);
+            expect(native).not.toHaveBeenCalled();
+        });
+    }
+
+    it('⛔ ស្កេនពេញ + Enter ➜ ផ្ទាំងនៅបើក · Barcode ត្រូវប្រាប់', async () => {
+        const out = ask();
+        scan('Enter');
+        await settle();
+        expect(out.answer).toBeUndefined();
+        expect(modalIsOpen('askModal')).toBe(true);
+        expect(toasts.some((t) => t.includes(CODE))).toBe(true);
+    });
+
+    it('⛔ បោះបង់កញ្ចប់ ៖ ស្កេនកញ្ចប់បន្ទាប់ពេលផ្ទាំងសួរបើក ➜ កញ្ចប់ដំបូងនៅដដែល', async () => {
+        step(() => { uiState.currentAppPage = 'entry'; openModalHelper('phoneModal'); scanState.pendingBarcode = '771009988776'; });
+        step(() => { void dismissPhoneModal(); });
+        expect(modalIsOpen('askModal')).toBe(true);
+        scan('Enter');
+        await settle();
+        expect(modalIsOpen('phoneModal')).toBe(true);
+        expect(scanState.pendingBarcode).toBe('771009988776');
+        expect(native).not.toHaveBeenCalled();
+    });
+});
+
+describe('ចម្លើយរបស់មនុស្ស', () => {
+    it('ចុចប៊ូតុងលុប ➜ យល់ព្រមម្តង · អត្ថបទ និងប៊ូតុងត្រូវ', async () => {
+        const out = ask();
+        expect(byId('askModal').textContent).toContain('តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?');
+        expect(byId('askYesBtn').textContent).toBe('🗑️ លុប');
+        step(() => byId('askYesBtn').click());
+        await settle();
+        expect(out.answer).toBe(true);
+        expect(modalIsOpen('askModal')).toBe(false);
+        expect(toasts).toEqual([]);
+    });
+
+    it('⛔ Enter ភ្លាម ➜ «ត្រឡប់ក្រោយ» (ប៊ូតុងនោះ focus) · focus ត្រឡប់ទៅប៊ូតុងដើម', async () => {
+        const out = ask();
+        expect(document.activeElement).toBe(byId('askCancelBtn'));
+        press('Enter');
+        await settle();
+        expect(out.answer).toBe(false);
+        expect(document.activeElement).toBe(trigger);
+    });
+
+    for (const [name, close] of [
+        ['Escape', () => press('Escape')], ['ចុចក្រៅផ្ទាំង', () => step(() => byId('askModal').click())],
+        ['ចាកចេញពីគណនី (បិទផ្ទាំងទាំងអស់)', () => step(() => MODAL_IDS.forEach((id) => closeModal(id)))]
+    ] as [string, () => void][]) {
+        it(name + ' ➜ មិនធ្វើ', async () => {
+            const out = ask();
+            close();
+            await settle();
+            expect(out.answer).toBe(false);
+            expect(modalIsOpen('askModal')).toBe(false);
+        });
+    }
+
+    it('សួរម្តងទៀតពេលផ្ទាំងនៅបើក ➜ សំណួរទី ២ មិនធ្វើ · សំណួរទី ១ នៅដដែល', async () => {
+        const first = ask();
+        const second = ask();
+        await settle();
+        expect(second.answer).toBe(false);
+        expect(first.answer).toBeUndefined();
+        step(() => byId('askYesBtn').click());
+        await settle();
+        expect(first.answer).toBe(true);
+    });
+});
+
+describe('ទិន្នន័យប្តូរពេលផ្ទាំងបើក', () => {
+    it('⛔ លក្ខខណ្ឌលែងពិត ➜ មិនធ្វើ · ប្រាប់', async () => {
+        let holds = true;
+        const out = ask(() => holds);
+        holds = false;
+        step(() => byId('askYesBtn').click());
+        await settle();
+        expect(out.answer).toBe(false);
+        expect(toasts).toEqual([ASK_CHANGED_TEXT]);
+    });
+
+    it('⛔ ប្តូរហាង ឬគណនី ➜ មិនធ្វើ', async () => {
+        for (const change of [() => { firebaseState.authGeneration++; }, () => { firebaseState.db = { other: true } as never; }]) {
+            const db = firebaseState.db;
+            const out = ask();
+            step(change);
+            step(() => byId('askYesBtn').click());
+            await settle();
+            expect(out.answer).toBe(false);
+            step(() => { firebaseState.db = db; });
+        }
+    });
+});
+
+it('ផ្ទាំងមិនទាន់ mount ➜ ប្រើ `confirm()` របស់ browser', async () => {
+    unmount();
+    native.mockReturnValueOnce(false);
+    await expect(askInApp('?', 'បាទ', () => true)).resolves.toBe(false);
+    await expect(askInApp('?', 'បាទ', () => false)).resolves.toBe(true);
+    expect(native).toHaveBeenCalledTimes(2);
+    mount(<><PhoneModal /><AskModal /></>);
+});
+
+/** ⛔ រាល់កន្លែងដែលសួរ ៖ ទិន្នន័យដដែល ➜ ធ្វើ · ប្តូរពេលផ្ទាំងបើក ➜ មិនធ្វើ · មិនយល់ព្រម ➜ មិនធ្វើ */
+describe('កន្លែងដែលសួរទាំង ៧', () => {
+    const today = getFormattedDate();
+    const row = () => ({ id: 'row_1', scanDate: today, phone: '081000101', isClosed: false, createdAt: 1, barcodes: [{ code: 'A1', isClosed: false, cod: 1, dod: 0 }, { code: 'A2', isClosed: false, cod: 0, dod: 2 }] }) as any;
+    const day = (n: number) => ({ packagesPickedUp: n, countedPickups: { A1: true } }) as any;
+    let live: any;
+
+    beforeEach(() => {
+        live = row();
+        vi.spyOn(clock_, 'captureClockOperation').mockReturnValue({ current: () => true });
+        vi.spyOn(exportView, 'pickupStatsAreMeasurable').mockReturnValue(true);
+        vi.spyOn(moreMenu, 'getFilteredDataByDate').mockImplementation(() => dataState.scanHistory as any);
+        vi.spyOn(sessionRules, 'sessionUserActionAllowed').mockReturnValue(true);
+        step(() => {
+            firebaseState.db = null as never; firebaseState.fb = null as never;
+            uiState.currentFilterMode = 'today';
+            dataState.clearHistoryInFlight = false; dataState.pickupResetInFlight = false;
+            dataState.dailyPickupData = { [today]: day(3) } as any;
+            dataState.scanHistory = [live, { ...row(), id: 'row_2', barcodes: [{ code: 'B1', isClosed: false }] }];
+            resetScanQueue();
+            enqueueScannedBarcodes(['Q1000000001', 'Q1000000002']);
+        });
+        toasts.length = 0;
+    });
+    afterEach(() => { step(() => { resetScanQueue(); dataState.scanHistory = []; dataState.dailyPickupData = {}; dataState.pickupResetInFlight = false; dataState.clearHistoryInFlight = false; }); });
+
+    const sites: { name: string; go: () => unknown; done: () => boolean; changes: [string, () => void][] }[] = [
+        { name: 'បិទជួរ', go: () => toggleCloseStatus('row_1'), done: () => toasts.some((t) => t.includes('ស្ថានភាពបញ្ជីមិនត្រូវបានផ្លាស់ប្តូរ')),
+            changes: [['ឧបករណ៍ផ្សេងបិទហើយ', () => { dataState.scanHistory = [{ ...row(), isClosed: true }]; }], ['ជួរត្រូវលុប', () => { dataState.scanHistory = []; }],
+                ['ជួរកំពុងផ្ទៀងប្រាក់', () => { dataState.scanHistory = [{ ...row(), pricePending: { phase: 'prepared' } }]; }]] },
+        { name: 'បិទ Barcode', go: () => toggleIndividualBarcodeClose('row_1', 'A1'), done: () => toasts.some((t) => t.includes('ស្ថានភាព Barcode (A1)')),
+            changes: [['ឧបករណ៍ផ្សេងបិទហើយ', () => { const r = row(); r.barcodes[0].isClosed = true; dataState.scanHistory = [r]; }], ['Barcode ត្រូវដក', () => { const r = row(); r.barcodes.shift(); dataState.scanHistory = [r]; }]] },
+        { name: 'លុបជួរ', go: () => deleteSingleItem('row_1'), done: () => toasts.some((t) => t.includes('ការលុបមិនបានបញ្ចប់ទេ')),
+            changes: [['ជួរត្រូវលុប', () => { dataState.scanHistory = []; }], ['លុបនេះលែងស្តារបាន', () => { dataState.scanHistory = [{ ...row(), restoreBlocked: true }]; }]] },
+        { name: 'លុបតាមតម្រង', go: () => clearHistory(), done: () => toasts.some((t) => t.includes('មិនអាចលុបប្រវត្តិបានទេ')),
+            changes: [['កំពុងលុបរួចហើយ', () => { dataState.clearHistoryInFlight = true; }], ['លុបនេះលែងស្តារបាន', () => { dataState.scanHistory = [{ ...row(), restoreBlocked: true }]; }]] },
+        { name: 'លុបជួរស្កេន', go: () => clearScanQueue(), done: () => scanQueueState.rows.length === 0,
+            changes: [['ស្កេនថ្មីចូលជួរ', () => { enqueueScannedBarcodes(['Q1000000003']); }], ['ចំនួនដដែល តែលេខផ្សេង', () => { resetScanQueue(); enqueueScannedBarcodes(['Q1000000001', 'Q1000000004']); }]] },
+        { name: 'Reset ចំនួនយករួច', go: () => resetPickupStats(), done: () => toasts.some((t) => t.includes('មិនអាច Reset បានទេ')),
+            changes: [['ឧបករណ៍ផ្សេងថែមការយក', () => { dataState.dailyPickupData = { [today]: day(4) } as any; }], ['កំពុង Reset', () => { dataState.pickupResetInFlight = true; }]] },
+        { name: 'បោះបង់កញ្ចប់', go: () => { step(() => { openModalHelper('phoneModal'); scanState.pendingBarcode = 'P1'; }); return dismissPhoneModal(); }, done: () => !modalIsOpen('phoneModal'),
+            changes: [['កញ្ចប់ផ្សេងចូលជំនួស', () => { scanState.pendingBarcode = 'P2'; }]] }
+    ];
+    const start = async (site: (typeof sites)[number]) => { step(() => { void Promise.resolve(site.go()).catch((e) => { toasts.push('threw ' + e); }); }); await settle(); };
+
+    for (const site of sites) {
+        it(site.name + ' ➜ ចុចយល់ព្រម ➜ ធ្វើ', async () => {
+            await start(site);
+            expect(modalIsOpen('askModal')).toBe(true);
+            expect(site.done()).toBe(false);
+            step(() => byId('askYesBtn').click());
+            await settle();
+            expect(toasts).not.toContain(ASK_CHANGED_TEXT);
+            expect(site.done()).toBe(true);
+            expect(native).not.toHaveBeenCalled();
+        });
+        it('⛔ ' + site.name + ' ➜ ស្កេន ឬត្រឡប់ក្រោយ ➜ មិនធ្វើ', async () => {
+            await start(site);
+            scan('Enter');
+            await settle();
+            expect(modalIsOpen('askModal')).toBe(true);
+            step(() => byId('askCancelBtn').click());
+            await settle();
+            expect(site.done()).toBe(false);
+        });
+        for (const [why, change] of site.changes) {
+            it('⛔ ' + site.name + ' ៖ ' + why + ' ពេលផ្ទាំងបើក ➜ មិនធ្វើ', async () => {
+                await start(site);
+                step(change);
+                step(() => byId('askYesBtn').click());
+                await settle();
+                expect(toasts).toEqual([ASK_CHANGED_TEXT]);
+                expect(site.done()).toBe(false);
+            });
+        }
+    }
+
+    it('focus នៅវាលអត្ថបទ ➜ «ត្រឡប់ក្រោយ» មិនបើក keyboard លើទូរសព្ទ/iPad', async () => {
+        const input = document.createElement('input');
+        document.body.append(input);
+        for (const touch of [true, false]) {
+            const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(touch ? 'Mozilla/5.0 (Linux; Android 14) Mobile' : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+            input.focus();
+            ask();
+            step(() => byId('askCancelBtn').click());
+            await settle();
+            expect(document.activeElement === input, touch ? 'touch' : 'desktop').toBe(!touch);
+            agent.mockRestore();
+            input.blur();
+        }
+        input.remove();
+    });
+});

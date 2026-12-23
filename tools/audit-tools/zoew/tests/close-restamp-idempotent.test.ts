@@ -247,6 +247,8 @@ describe('a row without a close plan (barcode without createdAt) still obeys the
         await applyBarcodeCloseChange('it1', code, false, { silent: true, showModal: false });
         expect(barcodeOf(code).isClosed).toBe(false);
         expect(barcodeOf(code).closedAt).toBeUndefined();
+        expect(server().isClosed, 'the row follows its only barcode').toBe(false);
+        expect(server().closedAt).toBeUndefined();
     });
 
     it('2b. the whole row ៖ reopening is refused when ZTO signed any barcode on the server · reopens when none is signed', async () => {
@@ -258,7 +260,9 @@ describe('a row without a close plan (barcode without createdAt) still obeys the
         planless(code, true);
         await toggleCloseStatus('it1');
         expect(server().isClosed).toBe(false);
+        expect(server().closedAt).toBeUndefined();
         expect(barcodeOf(code).isClosed).toBe(false);
+        expect(barcodeOf(code).closedAt).toBeUndefined();
     });
 
     it('3. a ZTO answer about the earlier parcel never closes the row another phone restored meanwhile', async () => {
@@ -277,6 +281,8 @@ describe('a row without a close plan (barcode without createdAt) still obeys the
         await applyBarcodeCloseChange('it1', code, true, { silent: true, showModal: false, expectedSignIdentity });
         expect(barcodeOf(code).isClosed).toBe(true);
         expect(barcodeOf(code).closedAt).toBe(NOW);
+        expect(server().isClosed, 'the row follows its only barcode').toBe(true);
+        expect(server().closedAt).toBe(NOW);
     });
 });
 

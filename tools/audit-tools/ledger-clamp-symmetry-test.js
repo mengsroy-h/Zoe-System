@@ -46,6 +46,7 @@
 //   នៅតែដកដដែល។ តេស្តអះអាង **២ ខាង**។
 const fs = require('fs'), http = require('http'), path = require('path');
 const { shopDayKey } = require('./browser-clock-fixture.cjs');
+const { acceptAsks } = require('./answer-asks.js');
 const ROOT = process.env.CLAMPSYM_APP_DIR || path.join(__dirname, '../..');
 try { require('./react-view').readAppCode(ROOT, 'ZoeW'); }
 catch (e) { console.log('FAIL — ' + e.message); process.exit(1); }
@@ -196,6 +197,7 @@ async function boot(browser, port, seedData, faults) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 780 } });
     const page = await ctx.newPage();
     page.on('dialog', (d) => d.accept());
+    await acceptAsks(page);
     await page.route('**', (route) => {
         const u = route.request().url();
         if (u.indexOf('/license-verify.js') !== -1) return route.fulfill({ status: 200, contentType: 'application/javascript', body: LICENSE_STUB });

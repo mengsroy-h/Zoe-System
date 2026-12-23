@@ -322,7 +322,7 @@ function settleLateScanAnswer(handles, answer) {
         returnCancelledScan(handle.record);
     });
     if (returned) showToast(`⚠️ មិនបានរក្សាទុក ${returned} កញ្ចប់ — បានត្រឡប់មកជួរ «📥» វិញ ៖ សូមចុច «បញ្ចូល» ម្ដងទៀត`);
-    if (taken) showToast(`♻️ ស្ទួន ${taken} កញ្ចប់ — មានក្នុងប្រព័ន្ធរួចហើយ`);
+    if (taken) showToast(`ℹ️ ស្ទួន ${taken} កញ្ចប់ — មានក្នុងប្រព័ន្ធរួចហើយ`);
 }
 
 export function unlockScanQueueLookups() {

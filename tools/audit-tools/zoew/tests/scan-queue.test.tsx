@@ -946,7 +946,7 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
 
     it('👁️ មើល ➜ បើកផ្ទាំងជួរ ហើយដកកញ្ចប់ដែលឧបករណ៍ផ្សេងបញ្ចូលរួច · ✏️ លើកញ្ចប់បែបនោះ ➜ ប្រាប់ មិនបើកផ្ទាំងបំពេញ', async () => {
         registerModalMeta('scanQueueModal', {});
-        registerModalMeta('phoneInputModal', {});
+        registerModalMeta('phoneModal', {});
         enqueueScannedBarcodes([A1, A2, A3]);
         await settle();
         expect(scanQueueState.rows.map((r) => r.code)).toEqual([A1, A2, A3]);
@@ -962,7 +962,7 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
         expect(uiState.modalStack, 'មិនបិទជួរ មិនបើកផ្ទាំងលេខទូរស័ព្ទ').toEqual(['scanQueueModal']);
         expect(scanQueueState.rows.map((r) => r.code)).toEqual([A3]);
         expect(JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY)!).queues[0].codes).toEqual([A3]);
-        unregisterModalMeta('phoneInputModal');
+        unregisterModalMeta('phoneModal');
         unregisterModalMeta('scanQueueModal');
     });
 
@@ -1035,7 +1035,7 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
 });
 
 describe('ជួរ «📥» ៖ បន្ទាត់តូច + ផ្ទាំងលម្អិត', () => {
-    afterEach(() => unmount());
+    afterEach(() => { unmount(); uiState.modalDisplay = {}; });
 
     it('បន្ទាត់បង្ហាញចំនួន ✅ · ⚠️ · 🔎 · ប៊ូតុង «📥 បញ្ចូល N» · ផ្ទាំងបង្ហាញផ្នែក «⚠️ រកមិនឃើញ» ជាមួយ ✏️ បំពេញ', async () => {
         upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2, recSite: 'Guangzhou' } };
@@ -1078,5 +1078,112 @@ describe('ជួរ «📥» ៖ បន្ទាត់តូច + ផ្ទា�
         step(() => {});
         expect(document.getElementById('scanQueueStrip')!.textContent).toContain('📥 ជួរ 1 · ✅ 0 · ⚠️ 1');
         expect((document.querySelector('.scan-queue-go') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    const button = (selector: string) => {
+        const found = document.querySelector<HTMLButtonElement>(selector);
+        if (!found) throw new Error('គ្មានប៊ូតុង ' + selector);
+        return found;
+    };
+    const footer = (label: string) => {
+        const found = [...document.querySelectorAll<HTMLButtonElement>('#scanQueueModal > .modal-content > .modal-btns:last-child button')].find((b) => b.textContent!.includes(label));
+        if (!found) throw new Error('គ្មានប៊ូតុង ' + label);
+        return found;
+    };
+    const press = async (target: () => HTMLButtonElement) => {
+        step(() => { target().click(); });
+        await settle();
+        step(() => { scanQueueState.flush(); });
+    };
+    const codes = () => scanQueueState.rows.map((r) => r.code);
+    const saved = () => JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY) || '{"queues":[]}').queues[0]?.codes ?? [];
+    const lookedUp = () => functionCalls.map((url) => url.searchParams.get('barcode'));
+    async function openQueue(list: string[]) {
+        mount(<><ScanQueueStrip /><ScanQueueModal /></>);
+        step(() => { enqueueScannedBarcodes(list); });
+        await settle();
+        step(() => { scanQueueState.flush(); });
+        await press(() => button('#scanQueueStrip .scan-queue-open'));
+        expect(uiState.modalStack, 'ផ្ទាំងជួរបើក').toEqual(['scanQueueModal']);
+        functionCalls.length = 0;
+    }
+
+    it('ប៊ូតុងនៃជួរនីមួយៗ ៖ ✕ ដកតែកញ្ចប់នោះ · 🔄 រកតែកញ្ចប់នោះ · «🔄 រកម្ដងទៀត» រកទាំងអស់ដែលខ្វះ', async () => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2 }, [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 3 } };
+        await openQueue([A1, A2, A3, A4]);
+        expect(scanQueueState.rows.map((r) => r.state)).toEqual(['found', 'found', 'missing', 'missing']);
+        await press(() => button('[aria-label="ដក ' + A2 + ' ចេញពីជួរ"]'));
+        expect(codes(), 'ដកកញ្ចប់ដែលរកឃើញ').toEqual([A1, A3, A4]);
+        expect(saved(), 'បើក App ឡើងវិញក៏លែងមាន').toEqual([A1, A3, A4]);
+        upstream[A3] = { billCode: A3, consigneeMobile: '081000103', agentAmount: 1 };
+        fn.resetCachesForTests();
+        await press(() => button('[aria-label="រក ' + A3 + ' ម្ដងទៀត"]'));
+        expect(lookedUp(), 'រកតែកញ្ចប់ដែលចុច').toEqual([A3]);
+        expect([row(A3)!.state, row(A3)!.phone, row(A4)!.state]).toEqual(['found', '081000103', 'missing']);
+        await press(() => footer('🔄 រកម្ដងទៀត (1)'));
+        expect(lookedUp()).toEqual([A3, A4]);
+        expect(row(A4)!.state, 'ZTO នៅតែគ្មាន').toBe('missing');
+        await press(() => button('[aria-label="ដក ' + A4 + ' ចេញពីជួរ"]'));
+        expect(codes(), 'ដកកញ្ចប់ដែលរកមិនឃើញ').toEqual([A1, A3]);
+        expect([...document.querySelectorAll('#scanQueueModal h4')].map((h) => h.textContent)).toEqual(['✅ រកឃើញ (2)']);
+    });
+
+    it('✕ លើកញ្ចប់ដែលកំពុងរក ➜ ចេញពីជួរ ហើយចម្លើយដែលមកយឺតមិននាំវាត្រឡប់មកវិញ', async () => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2 } };
+        let open!: () => void;
+        const gate = new Promise<void>((resolve) => { open = resolve; });
+        const base = vi.mocked(globalThis.fetch).getMockImplementation()!;
+        vi.stubGlobal('fetch', vi.fn(async (href: any, init: any) => {
+            if (String(href).startsWith('https://example.invalid/')) await gate;
+            return base(href, init);
+        }));
+        await openQueue([A1]);
+        expect(row(A1)!.state).toBe('looking');
+        await press(() => button('[aria-label="ដក ' + A1 + ' ចេញពីជួរ"]'));
+        expect(codes()).toEqual([]);
+        open();
+        await settle(80);
+        expect([codes(), saved()]).toEqual([[], []]);
+        expect(document.querySelector('#scanQueueModal .scan-queue-empty')).not.toBeNull();
+    });
+
+    it.each([['✏️ កែកញ្ចប់រកឃើញ', A1, 'កែ ', '081000101', '2.5'], ['✏️ បំពេញកញ្ចប់រកមិនឃើញ', A2, 'បំពេញ ', '', '']])('%s ➜ បើកផ្ទាំងលេខទូរស័ព្ទនៃកញ្ចប់នោះ', async (_name, code, label, phone, cod) => {
+        registerModalMeta('phoneModal', {});
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5 } };
+        await openQueue([A1, A2]);
+        await press(() => button('[aria-label="' + label + code + '"]'));
+        expect(uiState.modalStack).toEqual(['phoneModal']);
+        expect([scanState.pendingBarcode, fieldValue('modalPhoneInput'), fieldValue('modalCodInput')]).toEqual([code, phone, cod]);
+        expect(codes(), 'នៅក្នុងជួររហូតដល់រក្សាទុក').toEqual([A1, A2]);
+        unregisterModalMeta('phoneModal');
+    });
+
+    it('ប៊ូតុង «📥 បញ្ចូល» ទាំងពីរ (បន្ទាត់ · ផ្ទាំង) រក្សាទុកពិត · «បិទ» បិទតែផ្ទាំង', async () => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2 }, [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 3 } };
+        await openQueue([A1, A3]);
+        await press(() => footer('📥 បញ្ចូល 1'));
+        expect(historyOwning(A1)).toMatchObject({ phone: '081000101', cod: 2 });
+        expect(codes()).toEqual([A3]);
+        await press(() => footer('បិទ'));
+        expect(uiState.modalStack).toEqual([]);
+        expect(codes(), 'បិទផ្ទាំង ➜ ជួរនៅ').toEqual([A3]);
+        step(() => { enqueueScannedBarcode(A2); });
+        await settle();
+        step(() => { scanQueueState.flush(); });
+        await press(() => button('#scanQueueStrip .scan-queue-go'));
+        expect(historyOwning(A2)).toMatchObject({ phone: '081000102', cod: 3 });
+        expect(codes()).toEqual([A3]);
+    });
+
+    it('ជួរវែង ➜ បង្ហាញម្ដង ២០ · «បង្ហាញបន្ថែម» បង្ហាញដែលនៅសល់', async () => {
+        await openQueue([A1]);
+        const long = Array.from({ length: 27 }, (_, i) => ({ code: 'Q' + i, state: 'missing', phone: '', cod: 0, dod: 0, from: '', note: '' }));
+        step(() => { scanQueueState.rows = long as any; scanQueueState.flush(); });
+        const shown = () => [...document.querySelectorAll('#scanQueueModal .scan-queue-code')].map((el) => el.textContent);
+        expect(shown()).toEqual(long.slice(0, 20).map((r) => r.code));
+        expect(button('#scanQueueModal .scan-queue-more').textContent).toBe('បង្ហាញបន្ថែម (នៅសល់ 7)');
+        step(() => { button('#scanQueueModal .scan-queue-more').click(); });
+        expect(shown()).toEqual(long.map((r) => r.code));
+        expect(document.querySelector('#scanQueueModal .scan-queue-more')).toBeNull();
     });
 });

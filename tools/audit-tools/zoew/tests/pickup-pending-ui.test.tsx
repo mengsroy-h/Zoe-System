@@ -1,9 +1,11 @@
 import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, securityState } from '../../../../ZoeW/src/core/state';
 import { CLEANUP_JOURNAL_KEY, PICKUP_JOURNAL_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { cleanupJournalEntryKey, writeCleanupJournal } from '../../../../ZoeW/src/domain/cleanup';
 import { AppNavbar } from '../../../../ZoeW/src/app/components/AppNavbar';
+import { beginPickupIntent, endPickupIntent, patchPickupJournalEntry } from '../../../../ZoeW/src/domain/pickup';
 import { setupConnectionRecovery } from '../../../../ZoeW/src/services/connection';
 import { mount, step, unmount } from './native/react-harness';
 
@@ -198,6 +200,22 @@ describe('ស្ថានភាព pickup រង់ចាំនៅក្បា�
         mount(<AppNavbar />);
         expect(pending()!.textContent).toContain('1 រង់ចាំ');
         expect(localStorage.getItem('zoew_cleanup_journal_v1')).toBe(raw);
+    });
+
+    it('ការបិទ «យក» ចាប់ផ្ដើម កែ និងបញ្ចប់ journal ពិត ➜ សញ្ញា ⏳ លេច និងបាត់ភ្លាមក្នុង tab ដដែល', async () => {
+        localStorage.setItem('zoew_firebase_config', JSON.stringify({ databaseURL: 'https://pickup-ui-live.invalid' }));
+        lab.realSummary = true;
+        mount(<AppNavbar />);
+        expect(pending()).toBeNull();
+        let id: string | null = null;
+        step(() => { id = beginPickupIntent('2026-10-29', ['one']); });
+        expect(id).not.toBeNull();
+        expect(pending()!.textContent).toContain('1 រង់ចាំ');
+        expect(pending()!.textContent).not.toContain('ត្រូវពិនិត្យ');
+        step(() => { patchPickupJournalEntry(id, { hold: 'version-conflict' }); });
+        expect(pending()!.textContent).toContain('1 ត្រូវពិនិត្យ');
+        await act(async () => { expect(await endPickupIntent(id, true)).toBe(true); });
+        expect(pending()).toBeNull();
     });
 
     it('cleanup v2 ពិតជូនដំណឹងក្នុង tab ដដែល ហើយគណនីផ្សេងមិនឃើញ intent', () => {

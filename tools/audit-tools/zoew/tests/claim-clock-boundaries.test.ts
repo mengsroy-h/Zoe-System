@@ -112,6 +112,16 @@ it('claim ធុងសំរាម ៖ លេខដែលចាប់បាន =
     expect(seen(row => { row.barcodes.forEach((barcode: any) => { barcode.trashClaim = 'theirs'; }); })).toBe('not-applied');
     expect(witness(null)).toBe('not-applied');
 });
+it('ដោះ claim ធុងសំរាម ៖ សាក្សីឆ្លើយ «applied» តែពេលគ្មាន barcode ណាកាន់ token យើង', async () => {
+    server = { id: 'source', barcodes: [{ code: 'A', trashClaim: 'mine', trashClaimAt: NOW - 1000 }, { code: 'B', trashClaim: 'theirs', trashClaimAt: NOW - 1000 }] };
+    let witness: any = null;
+    const api = firebaseState.fb as any, run = api.runTransaction;
+    api.runTransaction = (ref: any, updater: any) => { witness = updater.txOutcomeWitness; return run(ref, updater); };
+    const before = copy(server);
+    expect(await releaseTrashClaims('source', 'mine')).toBe(true);
+    expect(server.barcodes.map((barcode: any) => barcode.trashClaim)).toEqual([undefined, 'theirs']);
+    expect([witness(before), witness(server), witness(null)]).toEqual(['not-applied', 'applied', 'applied']);
+});
 it('មិនដោះ trash មិនទាន់ផុតពិត', async () => {
     trash(NOW - trashClaimPolicy().staleMs - 50); expect(await releaseTrashClaims('source', 'foreign', undefined, true)).toBe(false); expect(writes).toBe(0);
 });

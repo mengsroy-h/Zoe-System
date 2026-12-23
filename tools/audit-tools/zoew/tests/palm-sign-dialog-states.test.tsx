@@ -1,17 +1,22 @@
 // ផ្ទាំង Sign គូរពី state ពិត ៖ ស្ថានភាពកញ្ចប់នីមួយៗ · ចំនួនដែលស្កេន · ចំនួនដែលអាច Sign · ប៊ូតុងពិនិត្យ · ក្បាលថ្ងៃ · សារ GPS
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PalmSignQueueModal } from '../../../../ZoeW/src/app/components/modals/PalmSignQueueModal';
 import { ZtoPalmSignModal } from '../../../../ZoeW/src/app/components/modals/ZtoPalmSignModal';
 import { attachPalmSignStream, refTo } from '../../../../ZoeW/src/app/refs';
 import { palmSignState } from '../../../../ZoeW/src/core/palm-sign-state';
-import { dataState, uiState } from '../../../../ZoeW/src/core/state';
-import { acceptPalmSignBarcode, checkZtoPalmSignStages, palmSignReadyCodes, recheckZtoPalmSign, removePalmSignScan } from '../../../../ZoeW/src/features/zto-palm-sign';
-import { palmSignLocation } from '../../../../ZoeW/src/services/palm-sign-camera';
-import { mount, step, unmount } from './native/react-harness';
+import { dataState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { palmSignOutboxState } from '../../../../ZoeW/src/features/palm-sign-outbox';
+import { acceptPalmSignBarcode, cancelPalmSignConfirmation, checkZtoPalmSignStages, confirmPalmSignWarning, palmSignReadyCodes, recheckZtoPalmSign, removePalmSignScan, submitZtoPalmSign } from '../../../../ZoeW/src/features/zto-palm-sign';
+import { capturePalmSignPhoto, palmSignLocation } from '../../../../ZoeW/src/services/palm-sign-camera';
+import { byId, mount, step, unmount } from './native/react-harness';
 
 const gps = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
-vi.mock('../../../../ZoeW/src/services/palm-sign-camera', () => ({ palmSignLocation: { status: 'idle' }, startPalmSignLocation: () => () => {}, startPalmSignCamera: () => () => {},
+const camera = vi.hoisted(() => ({ log: [] as string[], opens: 0 }));
+vi.mock('../../../../ZoeW/src/services/palm-sign-camera', () => ({ palmSignLocation: { status: 'idle' }, startPalmSignLocation: () => () => {},
+    startPalmSignCamera: () => { const id = ++camera.opens; camera.log.push('បើក ' + id); return () => { camera.log.push('បិទ ' + id); }; },
     subscribePalmSignLocation: (cb: () => void) => { gps.listeners.add(cb); return () => { gps.listeners.delete(cb); }; }, capturePalmSignPhoto: vi.fn(), palmSignPhotoFromFile: vi.fn(), palmSignFramePhoto: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/zto-palm-sign', async (original) => ({ ...await original<any>(), checkZtoPalmSignStages: vi.fn(async () => {}), recheckZtoPalmSign: vi.fn(async () => {}) }));
+vi.mock('../../../../ZoeW/src/features/zto-palm-sign', async (original) => ({ ...await original<any>(), checkZtoPalmSignStages: vi.fn(async () => {}), recheckZtoPalmSign: vi.fn(async () => {}),
+    confirmPalmSignWarning: vi.fn(async () => {}), cancelPalmSignConfirmation: vi.fn(), submitZtoPalmSign: vi.fn(async () => {}) }));
 
 const PHOTO = '/9j/AAECAwQF/9k=';
 const blank = () => ({ codes: [], selectedCodes: [], photos: {}, checked: {}, checking: false, dispatching: {}, dispatchResults: [], results: [], warnings: {}, problemScans: {}, confirmation: null,
@@ -132,4 +137,132 @@ it('ស្ទ្រីមកាមេរ៉ាចូលវីដេអូរប�
         expect([video.srcObject, play.mock.calls.length]).toEqual([null, 1]);
     } finally { refTo('palmSignVideo')(null); }
     await expect(attachPalmSignStream(null), 'ផ្ទាំងបិទរួច').resolves.toBeUndefined();
+});
+
+const flushed = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); step(() => {}); };
+const typeInto = (id: string, value: string) => step(() => {
+    const field = byId(id) as HTMLInputElement;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង Sign ធ្វើការពិត', () => {
+    const key = (name: string) => () => {
+        const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+        byId('palmSignBarcode').dispatchEvent(event);
+        return event.defaultPrevented;
+    };
+    const submit = () => { byId('palmSignBarcode').closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); return true; };
+    it.each<[string, () => boolean]>([['Enter ពីម៉ាស៊ីនស្កេន', key('Enter')], ['Tab ពីម៉ាស៊ីនស្កេន', key('Tab')], ['ប៊ូតុង «＋ បន្ថែម»', submit]])('%s ➜ ថតរូបនៅពេលនោះ ហើយដាក់លើកញ្ចប់ត្រឹមត្រូវ', async (_name, act) => {
+        vi.mocked(capturePalmSignPhoto).mockResolvedValue(PHOTO);
+        show({ A: {}, B: {} });
+        typeInto('palmSignBarcode', 'B');
+        let prevented = false;
+        step(() => { prevented = act(); });
+        await flushed();
+        expect(prevented).toBe(true);
+        expect([palmSignState.photos, palmSignState.selectedCodes]).toEqual([{ B: PHOTO }, ['B']]);
+        expect((byId('palmSignBarcode') as HTMLInputElement).value, 'វាលទទេសម្រាប់កញ្ចប់បន្ទាប់').toBe('');
+        expect(states().B[0]).toBe('⏳ កំពុងពិនិត្យ ZTO…');
+    });
+
+    it('អក្សរធម្មតា ឬវាលទទេ + Enter ➜ មិនថតរូប · កំពុងថត ➜ មិនថតស្ទួន', async () => {
+        let ready!: (photo: string) => void;
+        vi.mocked(capturePalmSignPhoto).mockImplementation(() => new Promise((resolve) => { ready = resolve; }));
+        show({ A: {}, B: {} });
+        step(() => { key('Enter')(); });
+        typeInto('palmSignBarcode', 'B');
+        step(() => { key('5')(); });
+        expect(capturePalmSignPhoto).not.toHaveBeenCalled();
+        step(() => { key('Enter')(); });
+        await flushed();
+        expect(all('.palm-sign-status')[0].textContent).toContain('កំពុងអានរូបភាព');
+        step(() => { submit(); });
+        expect(capturePalmSignPhoto).toHaveBeenCalledTimes(1);
+        ready(PHOTO);
+        await flushed();
+        expect(Object.keys(palmSignState.photos)).toEqual(['B']);
+    });
+
+    it('បិទផ្ទាំងពេលកំពុងថត ➜ រូបមិនចូលការងារ Sign ថ្មី', async () => {
+        let ready!: (photo: string) => void;
+        vi.mocked(capturePalmSignPhoto).mockImplementation(() => new Promise((resolve) => { ready = resolve; }));
+        show({ A: {} });
+        typeInto('palmSignBarcode', 'A');
+        step(() => { key('Enter')(); });
+        step(() => { palmSignState.generation++; });
+        ready(PHOTO);
+        await flushed();
+        expect(palmSignState.photos).toEqual({});
+    });
+
+    it('«🔄 កាមេរ៉ា» ចុចម្ដងណាក៏បិទកាមេរ៉ាចាស់ រួចបើកថ្មី', () => {
+        camera.log.length = 0; camera.opens = 0;
+        show({ A: {} });
+        step(() => { palmSignState.generation++; });
+        const before = camera.log.length;
+        const current = camera.opens;
+        for (let i = 0; i < 3; i++) step(() => { button('🔄 កាមេរ៉ា')!.click(); });
+        expect(camera.log.slice(before)).toEqual([0, 1, 2].flatMap((i) => ['បិទ ' + (current + i), 'បើក ' + (current + i + 1)]));
+    });
+
+    it('ឈ្មោះអ្នកទទួលដែលវាយ ចូលការងារ Sign · គ្មានឈ្មោះ ➜ ប៊ូតុង Sign បិទ', () => {
+        show({ A: READY }, { signMan: '' });
+        const sign = () => all('.palm-sign-submit')[0] as HTMLButtonElement;
+        expect(sign().disabled).toBe(true);
+        typeInto('palmSignName', 'សុខា');
+        expect(palmSignState.signMan).toBe('សុខា');
+        expect([sign().disabled, sign().textContent]).toEqual([false, '✍️ Sign (1)']);
+        step(() => { sign().click(); });
+        expect(submitZtoPalmSign).toHaveBeenCalledTimes(1);
+    });
+
+    it('សារព្រមានពី ZTO ៖ «បញ្ជាក់ និងបន្ត» និង «បោះបង់» ហៅផ្លូវរៀងខ្លួន', () => {
+        show({ A: READY }, { confirmation: { code: 'A', message: 'ព្រមាន' } });
+        expect(all('[role="alertdialog"]')[0].textContent).toContain('⚠️ បញ្ជាក់កញ្ចប់ · A');
+        const inside = (text: string) => all('[role="alertdialog"] button').find((el) => el.textContent === text)!;
+        step(() => { inside('បោះបង់').click(); });
+        expect([vi.mocked(cancelPalmSignConfirmation).mock.calls.length, vi.mocked(confirmPalmSignWarning).mock.calls.length]).toEqual([1, 0]);
+        step(() => { inside('បញ្ជាក់ និងបន្ត').click(); });
+        expect([vi.mocked(cancelPalmSignConfirmation).mock.calls.length, vi.mocked(confirmPalmSignWarning).mock.calls.length]).toEqual([1, 1]);
+    });
+
+    it('✕ ដកតែរូបកញ្ចប់នោះ · «📷» និង «🖼» បើកវាលរូបរៀងខ្លួន · «បិទ» បិទផ្ទាំង', () => {
+        show({ A: READY, B: READY });
+        step(() => { all('[aria-label="ដករូប A"]')[0].click(); });
+        expect([Object.keys(palmSignState.photos), palmSignState.selectedCodes]).toEqual([['B'], ['B']]);
+        const opened: string[] = [];
+        for (const id of ['palmSignPhotoInput', 'palmSignGalleryInput']) byId(id).addEventListener('click', (event) => { opened.push(id); event.preventDefault(); });
+        step(() => { all('[aria-label="ថតរូបកញ្ចប់"]')[0].click(); });
+        step(() => { all('[aria-label="ជ្រើសរូបពី Gallery"]')[0].click(); });
+        expect(opened).toEqual(['palmSignPhotoInput', 'palmSignGalleryInput']);
+        step(() => { all('.palm-sign-actions .btn-cancel')[0].click(); });
+        expect(uiState.modalDisplay.ztoPalmSignModal).not.toBe('flex');
+        expect(all('.palm-sign-content')).toEqual([]);
+    });
+});
+
+it('ផ្ទាំង «ការងារ Sign» ៖ ផ្ទាំង «រង់ចាំ» និង «សង្គ្រោះ» ប្តូរទៅមក · ចាក់សោ ➜ លាក់លេខកញ្ចប់ · «បិទ»', () => {
+    unmount();
+    const job = (code: string, extra = {}) => ({ id: 'job-' + code, code, message: 'សារ ' + code, warning: false, phase: 'action', ...extra });
+    Object.assign(palmSignOutboxState, { rows: [job('W1'), job('W2')], recoveryRows: [job('R1', { recovery: true })], message: '', unreadable: 0 });
+    uiState.modalDisplay = { ...uiState.modalDisplay, palmSignQueueModal: 'flex' };
+    try {
+        mount(<PalmSignQueueModal />);
+        const listed = () => [...document.querySelectorAll('#palmSignQueueModal h4')].map((el) => el.textContent);
+        const tab = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('#palmSignQueueModal .sign-queue-tabs button')].find((el) => el.textContent === text)!;
+        expect(listed()).toEqual(['W1', 'W2']);
+        step(() => { tab('សង្គ្រោះ 1').click(); });
+        expect([listed(), tab('សង្គ្រោះ 1').getAttribute('aria-pressed')]).toEqual([['R1'], 'true']);
+        step(() => { tab('រង់ចាំ 2').click(); });
+        expect([listed(), tab('រង់ចាំ 2').getAttribute('aria-pressed')]).toEqual([['W1', 'W2'], 'true']);
+        step(() => { securityState.appIsLocked = true; });
+        expect([listed(), document.getElementById('palmSignQueueModal')!.textContent!.includes('W1')]).toEqual([[], false]);
+        step(() => { securityState.appIsLocked = false; });
+        step(() => { document.querySelector<HTMLButtonElement>('#palmSignQueueModal .sign-queue-close button')!.click(); });
+        expect(uiState.modalDisplay.palmSignQueueModal).not.toBe('flex');
+    } finally {
+        securityState.appIsLocked = false;
+        Object.assign(palmSignOutboxState, { rows: [], recoveryRows: [] });
+    }
 });

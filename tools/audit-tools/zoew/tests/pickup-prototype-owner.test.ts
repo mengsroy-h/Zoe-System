@@ -47,17 +47,18 @@ describe('ការបញ្ជាក់ projection ក្រោយ pickup CAS',
     const day = '2026-11-15';
     afterEach(() => { appLocalStore.clear(); });
 
-    async function run(corrupt: (record: PickupDayView) => void, phase?: 'before-update' | 'before-response', key = 'CODE_A', closed = true) {
+    async function run(corrupt: (record: PickupDayView) => void, phase?: 'before-update' | 'before-response', key = 'CODE_A', closed = true,
+        { allowed = [key], start, native = false }: { allowed?: string[]; start?: PickupDayView; native?: boolean } = {}) {
         appLocalStore.clear();
         const config = { databaseURL: 'https://pickup-projection.invalid' };
         appLocalStore.setItem('zoew_firebase_config', JSON.stringify(config));
         const db = { app: { name: 'projection', options: config } };
-        let saved: PickupDayView = closed ? { packagesPickedUp: 0, pickupRevision: 1, pickupResetEpoch: 0 }
+        let saved: PickupDayView = start ? structuredClone(start) : closed ? { packagesPickedUp: 0, pickupRevision: 1, pickupResetEpoch: 0 }
             : { packagesPickedUp: 1, pickupRevision: 1, pickupResetEpoch: 0,
                 pickedUpPhones: { '012345678': 1 }, pickedUpBarcodes: { [key]: '012345678' } };
         let writes = 0;
         const sdk = {
-            __supabase: true,
+            __supabase: !native,
             ref: () => ({ path: day }),
             get: async () => ({ val: () => structuredClone(saved) }),
             runTransaction: async (_ref: unknown, updater: (current: PickupDayView) => PickupDayView | undefined) => {
@@ -79,7 +80,7 @@ describe('ការបញ្ជាក់ projection ក្រោយ pickup CAS',
         dataState.dailyPickupData = { [day]: structuredClone(saved) };
         const intent = beginPickupIntent(day, [key]);
         expect(intent).toBeTruthy();
-        expect(patchPickupJournalEntry(intent, { stage: 'started', pickupResetEpoch: 0, allowedAddKeys: [key] })).toBe(true);
+        expect(patchPickupJournalEntry(intent, { stage: 'started', pickupResetEpoch: 0, allowedAddKeys: allowed })).toBe(true);
         const before = readPickupJournal().find(entry => entry.id === intent);
         const owner = { db, sdk, generation: firebaseState.authGeneration, scope: liveShopScope(), uid: 'projection-owner', date: day, revision: 1, epoch: 0, intent };
         const committed = await commitPickupMarks(day, [{ key, phoneKey: '012345678', closed }], false, true, undefined, owner);
@@ -102,6 +103,28 @@ describe('ការបញ្ជាក់ projection ក្រោយ pickup CAS',
         expect(await endPickupIntent(id, Promise.reject(new Error('disconnect')))).toBe(false);
         expect(pickupIntentsLive.has(id)).toBe(false);
         expect(readPickupJournal().map((entry) => entry.id)).toEqual([id]);
+    });
+
+    it('ការបិទដែលមិនទាន់មានភស្តុតាង (allowedAddKeys ទទេ) ➜ ចំនួនមិនកើន · មិនរាប់ជាចប់ · journal នៅ', async () => {
+        const result = await run(() => {}, undefined, 'CODE_A', true, { allowed: [] });
+        expect(result.saved.packagesPickedUp).toBe(0); expect(result.saved.pickedUpBarcodes ?? null).toBeNull();
+        expect(result.committed).toBeNull(); expect(result.ended).toBe(false);
+        expect(result.after?.id).toBe(result.before?.id);
+        const proven = await run(() => {});
+        expect(proven.committed).toBe(true); expect(proven.ended).toBe(true); expect(proven.saved.packagesPickedUp).toBe(1); expect(proven.after).toBeUndefined();
+    });
+
+    it.each([
+        ['ម្ចាស់', { packagesPickedUp: 1, pickedUpPhones: { hasOwnProperty: 1 }, pickedUpBarcodes: { CODE_Z: 'hasOwnProperty' } }],
+        ['កញ្ចប់', { packagesPickedUp: 1, pickedUpPhones: { '012345678': 1 }, pickedUpBarcodes: { hasOwnProperty: '012345678' } }]
+    ])('Firebase ៖ %s ដែលមានស្រាប់លើ server ប្រើឈ្មោះដែល SDK មិនគាំទ្រ ➜ HOLD មុនសរសេរ · Supabase ➜ រក្សាទាំងពីរ', async (_name, held) => {
+        const start = { ...held, pickupRevision: 1, pickupResetEpoch: 0 } as unknown as PickupDayView;
+        const native = await run(() => {}, undefined, 'CODE_A', true, { start, native: true });
+        expect(native.committed).toBeNull(); expect(native.ended).toBe(false); expect(native.writes).toBe(0);
+        expect(native.saved).toEqual(start); expect(native.after).toEqual({ ...native.before, hold: 'recovery-pending' });
+        const hosted = await run(() => {}, undefined, 'CODE_A', true, { start });
+        expect(hosted.committed).toBe(true); expect(hosted.writes).toBe(1); expect(hosted.saved.packagesPickedUp).toBe(2);
+        expect(hosted.saved.pickedUpBarcodes).toEqual({ ...held.pickedUpBarcodes, CODE_A: '012345678' });
     });
 
     it.each(['packages', 'owner-count', 'owner-missing', 'barcode-missing', 'reserved-barcode-missing'])('committed=true ប៉ុន្តែ snapshot %s មិនអាចបញ្ចប់ durable intent', async field => {

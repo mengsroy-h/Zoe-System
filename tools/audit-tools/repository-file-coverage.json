@@ -2643,6 +2643,12 @@
     "tools/audit-tools/zoew/tests/dialog-return-path.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/app-shell-state.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/close-late-answer.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/tx-outcome-daily-hold.test.ts": {
       "policy": "zoew-self-verification"
     },

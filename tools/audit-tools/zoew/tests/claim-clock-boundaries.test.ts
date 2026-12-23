@@ -46,6 +46,25 @@ it('រក្សាប្រវត្តិស្តារដែលបានរ�
 it('អនុញ្ញាត token ដដែល និងរក្សាពេលបច្ចុប្បន្ន', async () => {
     restore(NOW + 50); await claimDeletedItemForRestore('source', 'foreign', 'target'); expect(server.restoreClaim.claimedAt).toBe(NOW);
 });
+// ⛔ ជួរធុងសំរាមដែលអ្នកប្រើចុច «ស្តារ» អាចត្រូវឧបករណ៍ផ្សេងស្តារ រួចលុបចូលម្តងទៀតក្រោម id ដដែល ➜ ចាប់យកបានតែពេលជួរនៅ Server ជា «ជីវិត» ដដែលនឹងអ្វីដែលអ្នកប្រើឃើញ។
+const seenRow = () => ({ id: 'source', trashGeneration: 4, deletedAt: 900, createdAt: 100, scanDate: '2026-09-20', barcodes: [
+    { code: 'C', createdAt: 100, scanIntent: 'scan-c', cod: 7 }, { code: 'A', createdAt: 120, restoredAt: 300, cod: 2 }] as any[] });
+it.each<[string, (row: any) => void]>([
+    ['ជំនាន់', row => { row.trashGeneration = 5; }], ['ម៉ោងលុប', row => { row.deletedAt = 901; }], ['ម៉ោងកើតរបស់ជួរ', row => { row.createdAt = 101; }], ['ថ្ងៃស្កេន', row => { row.scanDate = '2026-09-21'; }],
+    ['លេខ barcode', row => { row.barcodes[0].code = 'B'; }], ['ចំនួន barcode', row => { row.barcodes.pop(); }], ['ម៉ោងកើតរបស់ barcode', row => { row.barcodes[0].createdAt = 101; }],
+    ['សំណើស្កេន', row => { row.barcodes[0].scanIntent = 'scan-z'; }], ['ម៉ោងស្តារមុន', row => { row.barcodes[1].restoredAt = 301; }]
+])('ជួរនៅ Server ខុស «%s» ពីជួរដែលអ្នកប្រើឃើញ ➜ មិនចាប់យក', async (_label, change) => {
+    server = seenRow(); change(server);
+    const before = copy(server);
+    await expect(claimDeletedItemForRestore('source', 'mine', 'target', seenRow())).rejects.toThrow('RESTORE_GENERATION_HOLD');
+    expect([writes, server]).toEqual([0, before]);
+});
+it('លំដាប់ barcode និងលុយមិនមែនជាអត្តសញ្ញាណនៃជួរ ➜ ចាប់យកបាន', async () => {
+    server = seenRow(); server.barcodes.reverse(); server.barcodes[0].cod = 99;
+    const claimed = await claimDeletedItemForRestore('source', 'mine', 'target', seenRow());
+    expect([writes, server.restoreClaim]).toEqual([1, { token: 'mine', claimedAt: NOW, targetId: 'target' }]);
+    expect(claimed).toMatchObject({ targetId: 'target', replacedClaim: null, item: { id: 'source', trashGeneration: 4 } });
+});
 it.each([NOW - 120000 - 50, NOW + 50])('រក្សាសិទ្ធិ clear នៅព្រំដែន %s', async at => {
     clear(at); await expect(claimHistoryItemForClear('source', 'mine')).rejects.toThrow('CLEAR_HISTORY_IN_PROGRESS'); expect(writes).toBe(0);
 });

@@ -1145,21 +1145,40 @@ async function updateBannerLayout(browser, port) {
     await ctx.close();
 }
 
+// ⛔ `page.evaluate` គ្មានពិដាន ហើយ HISTORY_ROW_PROBE រង់ចាំ `requestAnimationFrame` ➜ Chromium headless ដែលឈប់បញ្ចេញ frame ធ្វើឱ្យ checker
+//    ព្យួរដល់ពិដាន run-all (កើតលើ CI) ដោយមិនប្រាប់ទទឹងណា ➜ ពិដានក្នុងមួយការវាស់ · ព្យួរម្តង ➜ ទំព័រថ្មី · ព្យួរលើទទឹងដដែលម្តងទៀត ➜ FAIL មានឈ្មោះទទឹង។
+const HISTORY_ROW_PROBE_MAX_MS = 30000;
 async function historyRowLayout(browser, port) {
-    const ctx = await browser.newContext({ viewport: { width: 412, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('dialog', (d) => d.dismiss().catch(() => {}));
-    await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
-    await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await page.waitForTimeout(800);
+    const open = async () => {
+        const ctx = await browser.newContext({ viewport: { width: 412, height: 900 } });
+        const page = await ctx.newPage();
+        page.on('dialog', (d) => d.dismiss().catch(() => {}));
+        await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
+        await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await page.waitForTimeout(800);
+        return { ctx, page };
+    };
+    let { ctx, page } = await open();
     const ready = await page.evaluate(() => typeof renderHistory === 'function' && typeof openViewListModal === 'function');
     check(ready, 'ZoeW ជួរប្រវត្តិ ៖ មាន renderHistory · openViewListModal (audit build)');
     if (!ready) { await ctx.close(); return; }
+    const probe = async (w, big, again = false) => {
+        await page.setViewportSize({ width: w, height: 900 });
+        const work = page.evaluate(HISTORY_ROW_PROBE, big);
+        work.catch(() => {});
+        let timer = null;
+        const row = await Promise.race([work, new Promise((r) => { timer = setTimeout(r, HISTORY_ROW_PROBE_MAX_MS, null); })]).finally(() => clearTimeout(timer));
+        if (row) return Object.assign({ w: w, big: big }, row);
+        if (again) throw new Error('ZoeW ជួរប្រវត្តិ @' + w + 'px (' + (big ? 'ជួរច្រើន' : 'ជួរតិច') + ') ៖ ការវាស់ព្យួរលើស ' + HISTORY_ROW_PROBE_MAX_MS / 1000 + 's ២ ដង');
+        console.log('  note  ZoeW ជួរប្រវត្តិ @' + w + 'px ៖ browser ឈប់ឆ្លើយ ➜ វាស់ម្តងទៀតលើទំព័រថ្មី');
+        ctx.close().catch(() => {});
+        ({ ctx, page } = await open());
+        return probe(w, big, true);
+    };
     const seen = [];
     for (const w of HISTORY_ROW_WIDTHS) {
-        await page.setViewportSize({ width: w, height: 900 });
-        seen.push(Object.assign({ w: w, big: false }, await page.evaluate(HISTORY_ROW_PROBE, false)));
-        seen.push(Object.assign({ w: w, big: true }, await page.evaluate(HISTORY_ROW_PROBE, true)));
+        seen.push(await probe(w, false));
+        seen.push(await probe(w, true));
     }
     const rowsOf = (pred) => seen.flatMap((s) => s.rowList.map((r) => Object.assign({ w: s.w, big: s.big }, r))).filter(pred);
     const show = (list) => JSON.stringify(list.slice(0, 4));

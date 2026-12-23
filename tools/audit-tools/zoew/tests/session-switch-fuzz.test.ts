@@ -63,6 +63,7 @@ const lab = {
     writes: 0,
     switchAt: Infinity,
     switched: false,
+    switchKind: 'project' as 'project' | 'account',
     late: [] as string[],
     day: '',
     rejectWrite: 0,
@@ -110,7 +111,7 @@ function noteCall(method: string, path: string): Promise<void> | null {
     }
     if (lab.switched && WRITE_METHODS.has(method)) lab.late.push(method + ' ' + path);
     if (lab.calls !== lab.switchAt || lab.switched) return null;
-    return new Promise((resolve) => setTimeout(() => { switchToShopB(); resolve(); }, 0));
+    return new Promise((resolve) => setTimeout(() => { if (lab.switchKind === 'project') switchToShopB(); else switchAccountInPlace(); resolve(); }, 0));
 }
 function failIfRejected() {
     if (!lab.rejectPending) return;
@@ -248,6 +249,19 @@ function switchToShopB() {
     lab.switched = true;
     firebaseState.authGeneration++;
     attachShop(DB_B, URL_B);
+    dataState.scanHistory = [];
+    dataState.deletedItems = [];
+    dataState.dailyRevenueData = {};
+    dataState.monthlyRevenueData = {};
+    dataState.dailyPickupData = {};
+    dataState.dailyCollectedData = {};
+}
+// ⛔ ចាកចេញ ➜ ចូលគណនីផ្សេងក្នុង Project ដដែល ៖ `initFirebase()` មិនរត់ម្តងទៀត ➜ `db` · `fb` · ref ទាំងអស់ដដែល ប្តូរតែ `authGeneration` និង `currentUser`
+//    (Supabase ៖ គណនីផ្សេង = ហាងផ្សេង) ➜ ការពារដែលប្រៀបតែ `db` មិនឃើញការប្តូរនេះទេ។
+function switchAccountInPlace() {
+    lab.switched = true;
+    firebaseState.authGeneration++;
+    (firebaseState.auth as any).currentUser = { uid: 'u2', email: 'b@zoew2.com', getIdToken: async () => 'tok-b', getIdTokenResult: async () => ({ claims: { aud: RESET_PROJECT } }) };
     dataState.scanHistory = [];
     dataState.deletedItems = [];
     dataState.dailyRevenueData = {};
@@ -590,7 +604,8 @@ it('scenario សម្អាត «យករួច» ជាក្រុមពិ�
     expect(getAt(TRASH + '/' + ID3)).toMatchObject({ id: ID3, trashReason: 'pickup', isFromDeletion: true, trashGeneration: 1 });
 }, 60000);
 
-describe('fuzz ប្តូរ session ៖ គ្មានការសរសេរចេញក្រោយការប្តូរហាង', () => {
+describe.each([['ប្តូរ Project', 'project'], ['ប្តូរគណនីក្នុង Project ដដែល', 'account']] as const)('fuzz ប្តូរ session (%s) ៖ គ្មានការសរសេរចេញក្រោយការប្តូរហាង', (_name, kind) => {
+    beforeEach(() => { lab.switchKind = kind; });
     for (const s of SCENARIOS) {
         it(s.name, async () => {
             expect(await leaksOf(s)).toEqual([]);
@@ -601,7 +616,8 @@ describe('fuzz ប្តូរ session ៖ គ្មានការសរសេ�
 // ⛔ ផ្លូវ retry ៖ ការសរសេរទី w (w = ១ … ចំនួនការសរសេររបស់ប្រតិបត្តិការ) ធ្លាក់ (បណ្តាញ) ➜ រង្វិលសាកឡើងវិញនៃជំហាននោះ (`retryAsync()` · រង្វិលដោយដៃ ·
 //    `pendingHistoryPatches`) ត្រូវចូល ➜ ការប្តូរហាងនៅការហៅទី k ណាមួយ ត្រូវឈប់វា ៖ ការសាកបន្ទាប់មិនត្រូវចេញទៅហាងថ្មីទេ។ ⛔ ធ្លាក់តែការសរសេរទី ១ មិនគ្រប់ ៖
 //    ប្រតិបត្តិការច្រើនជំហាន (ស្តារ ៖ claim ➜ សរសេរប្រវត្តិ ➜ finalize) ឈប់នៅជំហានទី ១ ហើយរង្វិល retry ក្រោយៗមិនដែលត្រូវវាស់។
-describe('fuzz ប្តូរ session + ការសរសេរមួយធ្លាក់ ៖ ការសាកឡើងវិញមិនចេញទៅហាងថ្មី', () => {
+describe.each([['ប្តូរ Project', 'project'], ['ប្តូរគណនីក្នុង Project ដដែល', 'account']] as const)('fuzz ប្តូរ session (%s) + ការសរសេរមួយធ្លាក់ ៖ ការសាកឡើងវិញមិនចេញទៅហាងថ្មី', (_name, kind) => {
+    beforeEach(() => { lab.switchKind = kind; });
     for (const s of SCENARIOS) {
         it(s.name, async () => {
             resetBetweenRuns();

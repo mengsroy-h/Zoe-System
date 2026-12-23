@@ -282,8 +282,10 @@ describe('ខ. ☰ · 🔔 បើក ៖ ការស្កេនមិនបា
 
     it('⛔ កុំព្យូទ័រ ៖ ☰ បើក ➜ ការចុចមិនទាញ focus ទៅប្រអប់ Barcode ក្រោយផ្ទាំង · បិទ ➜ focus វិញ', () => {
         step(() => { uiState.drawerOpen = true; });
+        const pulled = vi.spyOn(box(), 'focus');
         step(() => safeFocusScanner());
-        expect(document.activeElement).not.toBe(box());
+        step(() => { byId('pageEntry').click(); });
+        expect(pulled).not.toHaveBeenCalled();
         step(() => { uiState.drawerOpen = false; });
         step(() => safeFocusScanner());
         expect(document.activeElement).toBe(box());
@@ -358,15 +360,16 @@ describe('គ. Barcode ពីរមិនជាប់គ្នា', () => {
         expect(toasts).toEqual([]);
     });
 
-    it('ទិសផ្ទុយ ៖ មនុស្សវាយដៃ ឈប់អានស្លាក រួចវាយបន្ត ➜ អក្សរមុនមិនបាត់ (យឺត · ឬលឿនតែក្រោម SCANNER_SURE_CHARS)', () => {
+    it('ទិសផ្ទុយ ៖ មនុស្សវាយដៃ ឈប់អានស្លាក រួចវាយបន្ត ➜ អក្សរមុនមិនបាត់ (យឺត · ឬលឿនត្រឹម ៧ តួ)', () => {
         box().focus();
         type('SPX77', 140);
         wait(SCANNER_LEFTOVER_MS + 3000);
         type('100998', 140);
         wait(SCANNER_LEFTOVER_MS + 3000);
-        type('1'.repeat(SCANNER_SURE_CHARS - 1), 30);
+        type('1234567', 30);
         press('Enter');
-        expect(scanned).toEqual(['SPX77100998' + '1'.repeat(SCANNER_SURE_CHARS - 1)]);
+        expect(scanned).toEqual(['SPX771009981234567']);
+        expect(SCANNER_SURE_CHARS).toBe(8);
         expect(toasts).toEqual([]);
     });
 

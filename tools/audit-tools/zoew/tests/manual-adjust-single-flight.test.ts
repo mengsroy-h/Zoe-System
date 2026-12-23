@@ -101,6 +101,19 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
         expect(viewState.manualAdjustBusy).toBe(false);
     });
 
+    it('ការផ្ទៀងលេខពិតបោះកំហុស ➜ ប្រាប់ថាមិនទាន់រក្សាទុកពេញលេញ ហើយប៊ូតុងប្រើវិញបាន', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        submitManualAdjustment();
+        const broken = pending.splice(0);
+        firebaseState.fb = { ...firebaseState.fb, runTransaction: () => { throw new Error('ledger unavailable'); }, get: async () => { throw new Error('ledger unavailable'); } } as any;
+        broken.forEach(({ resolve }) => resolve({ committed: false, snapshot: { get val() { throw new Error('unreadable'); } } }));
+        let said = '';
+        for (let second = 0; second < 120; second++) { await vi.advanceTimersByTimeAsync(1000); said += JSON.stringify(uiState.toasts); }
+        expect([viewState.manualAdjustBusy, said.includes('⚠️ ការកែប្រែមិនទាន់រក្សាទុកពេញលេញ'), said.includes('✅')]).toEqual([false, true, false]);
+        expect(server[DAILY]).toMatchObject({ codDollar: 10, dodDollar: 2, totalCount: 2 });
+        vi.mocked(console.error).mockRestore();
+    });
+
     it('ប្រតិបត្តិការចប់៖ អាចចាប់ផ្តើមការកែថ្មីបាន', async () => {
         submitManualAdjustment();
         commit();

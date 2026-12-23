@@ -157,6 +157,22 @@ for (const [format, run] of [['PDF', exportDataAsPDF], ['CSV', exportDataAsCsvFo
     });
 }
 
+it('CSV លើទូរស័ព្ទ Android ៖ ប្រាប់ «ជោគជ័យ» តែក្រោយឯកសារចុះពិត · រក្សាទុកមិនបាន ➜ ប្រាប់មូលហេតុ', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    uiState.currentFilterMode = 'all';
+    for (const fails of [false, true]) {
+        const write = deferred();
+        toasts.mockReset();
+        textSaves.mockReturnValueOnce(write.promise);
+        exportDataAsCsvForSheets();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(toasts, 'ឯកសារមិនទាន់ចុះ').not.toHaveBeenCalled();
+        if (fails) write.reject(new Error('disk full')); else write.resolve();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(toasts).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(fails ? /^❌.*disk full/ : /^✅/));
+    }
+});
+
 it('PDF ៖ ប្រាក់ក្នុងជួរនីមួយៗ និងជួរសរុប ស្មើទិន្នន័យ (COD · DOD · សរុប គិតដល់សេន)', () => {
     uiState.currentFilterMode = 'all';
     uiState.pdfExportView = null;

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../../ZoeW/src/app/App';
 import { AppErrorBoundary } from '../../../../ZoeW/src/app/components/shell/AppErrorBoundary';
+import { documentBaseTitle } from '../../../../ZoeW/src/app/components/shell/DocumentEffects';
+import { elementOf } from '../../../../ZoeW/src/app/refs';
 import { bootApplication } from '../../../../ZoeW/src/app/lifecycle/boot';
 import { MODAL_IDS } from '../../../../ZoeW/src/core/modals';
 import { chromeTrackState, dataState, firebaseState, lookupState, scanState, securityState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
@@ -170,6 +172,7 @@ describe('ការចាក់សោ និងការបើក App', () => {
 describe('ឯកសារទាំងមូល', () => {
     it('ចំណងជើង · ការចាក់សោ scroll · ថ្នាក់របស់ body · ទំហំរបារ ប្តូរតាម state', () => {
         const base = document.title, body = document.body.classList, root = document.documentElement.style;
+        expect(documentBaseTitle(), 'ចំណងជើងដើមនៃទំព័រ').toBe(base);
         step(() => { uiState.isModalOpen = true; viewState.bootRevealing = true; viewState.perfLite = true; viewState.documentTitle = 'គំរូ ZoeW'; });
         expect([document.body.style.overflow, body.contains('boot-reveal'), body.contains('perf-lite'), document.title]).toEqual(['hidden', true, true, 'គំរូ ZoeW']);
         step(() => { uiState.isModalOpen = false; viewState.bootRevealing = false; viewState.perfLite = false; viewState.documentTitle = null; });
@@ -265,6 +268,7 @@ describe('ទំព័រស្កេន', () => {
         expect([video.muted, video.hasAttribute('muted')]).toEqual([true, true]);
         const qr = byId('configQrVideo') as HTMLVideoElement;
         expect([qr.muted, qr.hasAttribute('muted')]).toEqual([true, true]);
+        expect([elementOf('video'), elementOf('configQrVideo')], 'កូដកាមេរ៉ាត្រូវស្គាល់វីដេអូដែលកំពុងបង្ហាញ').toEqual([video, qr]);
         const applied: any[] = [];
         step(() => {
             viewState.cameraView = 'live'; viewState.cameraOverlayDisplay = 'flex'; viewState.cameraZoomDisplay = 'flex'; viewState.cameraTorchDisplay = 'none';
@@ -455,6 +459,9 @@ describe('ផ្ទាំងការងារ', () => {
         expect((byId('monthlyReportMonthSel') as HTMLSelectElement).value).toBe('2026-02');
         pick('monthlyReportMonthSel', '2026-01');
         expect([uiState.monthlyReportMonth, (byId('monthlyReportMonthSel') as HTMLSelectElement).value]).toEqual(['2026-01', '2026-01']);
+        step(() => { dataState.dailyRevenueData = { '2026-01-02': { codDollar: 10, dodDollar: 2, totalCount: 1 } } as any; });
+        expect(texts('.mrep-table th')).toEqual(['ថ្ងៃ', 'កញ្ចប់ចូល', 'COD យករួច ($)', 'DOD យករួច ($)', 'ចំណូលយករួច ($)', 'មិនទាន់យក ($)', 'តម្លៃទាំងអស់ ($)', 'កញ្ចប់យករួច', 'អតិថិជនយក']);
+        expect(document.querySelectorAll('.mrep-table tbody tr:first-child td')).toHaveLength(9);
     });
 
     it('ជួរ Sign លើរបារ ៖ បាត់ពេល App ចាក់សោ', () => {
@@ -710,6 +717,24 @@ describe('ទម្រង់ PIN និងការចាក់សោពេល�
             step(() => { closeModal('pinModal'); securityState.pinTargetAction!('482915'); });
             expect([localStorage.getItem('zoew_app_lock_v1'), t('appLockToggleState')]).toEqual([pref, stateText]);
         }
+    });
+
+    it('ម៉ឺនុយឆ្វេង ៖ ប៊ូតុងបើក/បិទនីមួយៗបង្ហាញឈ្មោះ និងស្ថានភាពពិត · ហាងគ្មាន ZTO ➜ លាក់', () => {
+        const toggle = (id: string) => { const el = byId(id); return [el.querySelector('.drawer-toggle-label')!.textContent, el.querySelector('.drawer-toggle-state')!.textContent, el.classList.contains('is-on'), el.classList.contains('hidden')]; };
+        step(() => { Object.assign(viewState, { ztoAutoCloseVisible: true, ztoAutoCloseOn: true, ztoAutoCloseText: 'បើក', ztoListSyncDrawerVisible: false, ztoListSyncOn: false, ztoListSyncText: 'បិទ', biometricToggleOn: false, biometricToggleText: 'មិនស្គាល់', biometricUnsupported: true }); });
+        expect(toggle('ztoAutoCloseBtn')).toEqual(['បិទតាម ZTO ស្វ័យប្រវត្តិ', 'បើក', true, false]);
+        expect(toggle('ztoListSyncDrawerBtn')).toEqual(['ទាញបញ្ជីកញ្ចប់ពី ZTO', 'បិទ', false, true]);
+        expect(toggle('biometricToggleBtn')).toEqual(['ចូលដោយក្រយៅដៃ ឬមុខ', 'មិនស្គាល់', false, false]);
+        expect(has('biometricToggleBtn', 'is-unsupported')).toBe(true);
+    });
+
+    it('ផ្ទាំង ៣ ជាន់ ៖ បិទផ្ទាំងលើបង្អស់ ➜ ពីរដែលនៅសល់រក្សាលំដាប់ដែលបានបើក', () => {
+        const layer = (id: string) => Number(byId(id).style.zIndex) || 0;
+        step(() => { openModalHelper('recentlyDeletedModal'); openModalHelper('phoneModal'); openModalHelper('askModal'); });
+        expect([layer('recentlyDeletedModal') < layer('phoneModal'), layer('phoneModal') < layer('askModal')]).toEqual([true, true]);
+        step(() => closeModal('askModal'));
+        expect(uiState.modalStack.filter((id) => ['recentlyDeletedModal', 'phoneModal', 'askModal'].includes(id))).toEqual(['recentlyDeletedModal', 'phoneModal']);
+        expect([layer('recentlyDeletedModal') > 0, layer('recentlyDeletedModal') < layer('phoneModal')]).toEqual([true, true]);
     });
 
     it('បើក App ៖ ចាក់សោតែពេលបានកំណត់ · ចេញពី App ហើយត្រឡប់ ➜ ចាក់សោម្តងទៀត · ជ្រើសឯកសារមិនចាក់សោ', () => {

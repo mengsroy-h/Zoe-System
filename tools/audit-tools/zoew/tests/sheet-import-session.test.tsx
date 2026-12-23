@@ -1,9 +1,11 @@
+import { createRequire } from 'node:module';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SheetImportModal } from '../../../../ZoeW/src/app/components/modals/SheetImportModal';
 import { firebaseState, sheetImportState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
+import { loadedScriptPromises } from '../../../../ZoeW/src/features/export';
 import { clearSheetImportSession, loadSheetImportSelectedSheet, runSheetImport, setSheetImportMsg, showSheetImportConfigSummary, showSheetImportPart } from '../../../../ZoeW/src/features/sheet-import';
 import { openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
@@ -138,4 +140,34 @@ it('ចម្លើយបាត់ ➜ គណនី · ហាង · URL ផ្�
     appLocalStore.setItem('zoew_firebase_config', shopA);
     firebaseState.firebaseConfig = JSON.parse(shopA);
     expect(await importAs('sheet-user-1', URL_A)).toEqual([0, 1]);
+});
+
+it('អូសឯកសារមកទម្លាក់ ➜ ប្រអប់ភ្លឺពេលអូសលើ · ឯកសារដំបូងចូលអាន · browser មិនបើកឯកសារជំនួស App', async () => {
+    vi.stubGlobal('XLSX', createRequire(import.meta.url)('../../../../ZoeW/public/vendor/xlsx.full.min.js'));
+    (loadedScriptPromises as Record<string, unknown>).xlsx = Promise.resolve();
+    Object.assign(sheetImportState, { sheetImportUrl: URL_A, sheetImportPassword: 'synthetic-password', sheetImportBusy: false });
+    const drag = (kind: string, files: File[] = []) => {
+        const event: any = new Event(kind, { bubbles: true, cancelable: true });
+        event.dataTransfer = { files };
+        step(() => { byId('siDrop').dispatchEvent(event); });
+        return [event.defaultPrevented, byId('siDrop').classList.contains('si-drop-hot')];
+    };
+    expect(byId('siDrop').classList.contains('si-drop-hot')).toBe(false);
+    expect(drag('dragenter')).toEqual([true, true]);
+    expect(drag('dragover')).toEqual([true, true]);
+    expect(drag('dragleave')).toEqual([true, false]);
+    drag('dragover');
+    expect(drag('drop')).toEqual([true, false]);
+    expect(sheetImportState.sheetImportSheetRows).toEqual([]);
+    const file = (name: string, code: string) => new File(['Barcode,DOD,COD,Phone\n' + code + ',1,2,012345678\n'], name, { type: 'text/csv' });
+    drag('dragover');
+    await act(async () => {
+        drag('drop', [file('first.csv', 'PARCEL-FIRST'), file('second.csv', 'PARCEL-SECOND')]);
+        await vi.waitFor(() => expect(sheetImportState.sheetImportSheetRows).toHaveLength(2));
+    });
+    step(() => {});
+    expect(byId('siDrop').classList.contains('si-drop-hot')).toBe(false);
+    expect(messages()[1]).toBe('អាន «first.csv» រួចរាល់');
+    expect(byId('siPreviewBody').textContent).toContain('PARCEL-FIRST');
+    delete (loadedScriptPromises as Record<string, unknown>).xlsx;
 });

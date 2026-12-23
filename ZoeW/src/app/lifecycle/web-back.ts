@@ -1,6 +1,6 @@
 import { ROOT_SCREEN_MODALS, openModalIds } from '../../core/modals';
 import { sessionVerificationRequired } from '../../core/session-verification';
-import { securityState, uiState } from '../../core/state';
+import { firebaseState, securityState, uiState } from '../../core/state';
 import { isDesktopUaTouchDevice } from '../../core/timezone';
 import { isNativeAndroid } from '../../platform/native';
 import { isSideDrawerOpen } from '../../ui/page-nav';
@@ -49,6 +49,7 @@ export function setupWebBack(scope: LifecycleScope): void {
     scope.listen(window, 'keydown', (e) => { if (e.key === 'Escape') escapeAt = performance.now(); }, { capture: true, passive: true });
     scope.onDispose(uiState.subscribe(sync));
     scope.onDispose(securityState.subscribe(sync));
+    scope.onDispose(firebaseState.subscribe(sync));
     scope.onDispose(release);
     sync();
 }

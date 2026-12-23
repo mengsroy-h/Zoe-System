@@ -54,6 +54,7 @@ import { listenIOSDocumentScroll, listenIOSKeyboard, listenIOSPageSize, listenIO
 import { listenEntrySearchPanel } from '../behaviors/entry-search';
 import { appLockPinFocusOptions, listenModalKeyboard, settleDocumentScroll } from '../behaviors/modal-keyboard';
 import { listenModalFocusTrap } from '../behaviors/modal-focus-trap';
+import { listenSecondTap } from '../behaviors/second-tap';
 import { pageTextIsSelected } from '../refs';
 import { applyOrientationLock } from '../../platform/orientation';
 import { oncePerPage, type LifecycleScope } from './scope';
@@ -271,6 +272,7 @@ function startInteractions(): void {
 }
 
 export function startGlobalDismissals(scope: LifecycleScope): void {
+    listenSecondTap(scope);
     scope.listen(document, 'click', (e) => {
         dismissGlobalMoreMenuOutside(e);
         if (!pageTextIsSelected()) safeFocusScanner();

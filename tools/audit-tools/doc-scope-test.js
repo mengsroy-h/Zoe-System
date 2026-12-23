@@ -1348,6 +1348,8 @@ function emuRunnerTargets(runAll) {
     const NOTE_CHANGE_RE = /ពង្រឹង|កែលម្អ|កែ(?:ការ|បញ្ហា|កំហុស)|ជួសជុល/;
     // ⛔ «លឿនជាង» ដោយមិនប្រាប់ថាជាងអ្វី = ជាងកំណែមុន (A786) · «លឿនជាង Cookie» ប្រៀបជម្រើស ២ ដែលមានស្រាប់ ➜ នៅបាន
     const NOTE_COMPARE_RE = /(?:លឿន|រហ័ស|យឺត|រលូន|ស្រាល|ងាយ|ច្បាស់|ល្អ|ស្អាត|រឹងមាំ|ឆ្លាត|ត្រឹមត្រូវ)ជាង(?=\s*(?:$|[។,·;)»]|ហើយ|និង|ទោះ|ពេល))/;
+    // ⛔ កំណត់ចំណាំកំណែដាច់ខាត ៖ «(មុន ៖ ការស្កេនបាត់)» · «ការស្កេនលែងបាត់» · «លែងបិទ App» ប្រៀបនឹងកំណែមុន (2.50.299) ខណៈ STATIC_RE ស្គាល់តែកិរិយាសព្ទ ៨ ក្រោយ «លែង»
+    const NOTE_PAST_RE = /មុន\s*៖|(?<!្)លែង(?!ដៃ|អាច)/;
     const first = (cands) => cands.map((c) => path.join(ROOT, c)).find((f) => fs.existsSync(f)) || '';
     const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return ''; } };
     const htmlText = (src) => src.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n');
@@ -1385,6 +1387,7 @@ function emuRunnerTargets(runAll) {
         items.forEach((it) => [it.title, it.body].concat(it.points || []).forEach((t) => {
             if (typeof t === 'string' && STATIC_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + STATIC_RE.exec(t)[0] + '» ' + t.slice(0, 70));
             if (typeof t === 'string' && NOTE_COMPARE_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + NOTE_COMPARE_RE.exec(t)[0] + '» ' + t.slice(0, 70));
+            if (typeof t === 'string' && NOTE_PAST_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + NOTE_PAST_RE.exec(t)[0] + '» ' + t.slice(0, 70));
             if (typeof t === 'string' && NOTE_CHANGE_RE.test(t)) hits.push(path.relative(ROOT, notes) + ' [' + it.id + '] «' + NOTE_CHANGE_RE.exec(t)[0] + '» ' + t.slice(0, 70));
         }));
     }
@@ -1409,6 +1412,10 @@ function emuRunnerTargets(runAll) {
     const compareGood = ['ការបញ្ជូនតាម Palm លឿនជាង Cookie', 'ថ្ងៃចាស់ជាងនោះ App ទាញពេលបើក', 'រក្សាទុកបានរហ័ស ទោះ App ទើបភ្ជាប់'];
     check(compareBad.every((t) => NOTE_COMPARE_RE.test(t)) && compareGood.every((t) => !NOTE_COMPARE_RE.test(t)),
         'កំណត់ចំណាំកំណែ ៖ probe ទិសទាំង ២ (ការប្រៀបដែលមិនប្រាប់ថាជាងអ្វីត្រូវចាប់ · ប្រៀបជម្រើសពីរ · ល្បឿនបច្ចុប្បន្ន មិនចាប់)');
+    const pastBad = ['ផ្ទាំងស្កេនបើកវិញ (មុន ៖ ការស្កេនបាត់)', 'ការស្កេនលែងបាត់ពេលអូសបញ្ជីឡើង', 'ប៊ូតុង Back លើ Android លែងបិទ App ទាំងមូល'];
+    const pastGood = ['ស្កេនបានគ្រប់កន្លែង', 'ទាញបញ្ជី ➜ លែងដៃ ➜ App ផ្ទុក', 'App ពិនិត្យថ្ងៃមុនរក្សាទុក', 'Back បិទផ្ទាំង មុនចេញពី App'];
+    check(pastBad.every((t) => NOTE_PAST_RE.test(t)) && pastGood.every((t) => !NOTE_PAST_RE.test(t)),
+        'កំណត់ចំណាំកំណែ ៖ probe ទិសទាំង ២ («(មុន ៖ …)» · «លែងបាត់» · «លែងបិទ» ត្រូវចាប់ · «កន្លែង» · «លែងដៃ» · «មុនរក្សាទុក» មិនចាប់)');
     check(!!guide && !!kgHtml && !!notes && noteItems >= 1 && codeFiles.length >= 2,
         'អត្ថបទក្នុង App ៖ ជាន់អប្បបរមា — សៀវភៅ · ZoeKeyGen · កំណត់ចំណាំកំណែ (≥ ១ ៖ ម្ចាស់គម្រោងទុកតែធាតុ update ចុងក្រោយ) · កូដ App ទាំង ២',
         JSON.stringify({ guide: !!guide, kgHtml: !!kgHtml, notes: noteItems, code: codeFiles.length }));

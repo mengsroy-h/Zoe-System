@@ -211,12 +211,23 @@ export function palmSignWantsFrame(code: string) {
     return !known || (!palmSignSigned(known) && !palmSignState.photos[known]);
 }
 
+function tellMissedPalmSignScan(code: string, reason: string) {
+    showToast('⚠️ Barcode (' + code + ') មិនបានបញ្ចូល — ' + reason + ' រួចស្កេនម្តងទៀត។');
+    return true;
+}
+
+function palmSignPhotoPending() {
+    return [...pendingPalmSignPhotos.values()].some((op) => op.current());
+}
+
 export function acceptPalmSignBarcode(raw: string, capturedPhoto?: string, replacePhoto = false) {
     if (!modalIsOpen('ztoPalmSignModal')) return false;
-    if (palmSignState.confirmation) return true;
+    if (palmSignState.confirmation) return tellMissedPalmSignScan(String(raw).trim(), 'សូមឆ្លើយការបញ្ជាក់កញ្ចប់ ' + palmSignState.confirmation.code + ' សិន');
     const code = palmSignCodeOf(raw);
     if (!code) { palmSignState.message = 'Barcode នេះមិនមែនរបស់កញ្ចប់នេះទេ។'; return true; }
-    if (palmSignState.busy || palmSignState.results.some((row) => row.code === code && row.state === 'unknown')) return true;
+    if (palmSignState.busy) return tellMissedPalmSignScan(code, 'សូមរង់ចាំការងារ Sign មុនឲ្យរួចសិន');
+    const unknown = palmSignState.results.find((row) => row.code === code && row.state === 'unknown');
+    if (unknown) { palmSignState.message = code + ' ៖ ' + unknown.message; return true; }
     if (palmSignSigned(code)) { palmSignState.message = '✅ ' + code + ' Sign រួចហើយ'; return true; }
     if (palmSignState.results.some((row) => row.code === code && row.state === 'queued')) { palmSignState.message = '⏳ ' + code + ' កំពុងរង់ចាំ ZTO'; return true; }
     if (palmSignState.photos[code] && !replacePhoto) {
@@ -268,7 +279,7 @@ function operation() {
 function finishPalmSign(current: () => boolean) {
     const scanned = palmSignState.selectedCodes.filter((code) => palmSignState.codes.includes(code));
     const required = scanned.length ? scanned : palmSignState.codes;
-    if (!current() || !required.length || !required.every((code) =>
+    if (!current() || !required.length || palmSignPhotoPending() || !required.every((code) =>
         palmSignState.results.some((row) => row.code === code && (row.state === 'queued' || row.state === 'signed' && row.saved === true)))) return false;
     const count = required.length;
     const queued = palmSignState.results.some((row) => row.state === 'queued');

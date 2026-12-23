@@ -21,6 +21,7 @@ import { openZtoPalmSign, cancelZtoPalmSign, dispatchPalmSignCode, submitZtoPalm
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
+import * as toast from '../../../../ZoeW/src/ui/toast';
 import { runPalmSignOutbox, refreshPalmSignQueue, palmSignOutboxState, persistPalmSignJob } from '../../../../ZoeW/src/features/palm-sign-outbox';
 import { openSignJob } from '../../../../ZoeW/src/services/palm-sign-outbox-store';
 import { mount, unmount } from './native/react-harness';
@@ -905,6 +906,50 @@ it('📍 hardware scan រង់ចាំរូប GPS មុនទទួល ន
     await vi.waitFor(() => expect(palmSignState.photos[CODE]).toBe(PHOTO));
     await vi.waitFor(() => expect(palmSignState.dispatching).toEqual({}));
     expect(bodies().map((b) => b.stage)).toEqual(['dispatch']);
+});
+it('⛔ A831 · ផ្ទាំងកំពុងសួរបញ្ជាក់ · កំពុងរក្សាការងារ Sign ➜ ស្កេនកញ្ចប់បន្ទាប់ប្រាប់ថាមិនបានបញ្ចូល · ស្កេនវិញក្រោយឆ្លើយបាន', async () => {
+    const told = vi.spyOn(toast, 'showToast').mockImplementation(() => 0 as any);
+    const lost = () => told.mock.calls.map(([m]) => String(m)).filter((m) => m.includes(SECOND) && m.includes('មិនបានបញ្ចូល')).length;
+    await openDispatch();
+    const ask = { code: CODE, message: 'x', token: 't', codes: [CODE], current: () => true, stage: 'dispatch' as const };
+    palmSignState.confirmation = ask;
+    expect(acceptPalmSignBarcode(SECOND)).toBe(true);
+    expect(lost()).toBe(1);
+    expect(told.mock.calls[0][0]).toContain(CODE);
+    expect(capturePalmSignPhoto).not.toHaveBeenCalled();
+    cancelPalmSignConfirmation();
+    let done!: (photo: string) => void;
+    vi.mocked(capturePalmSignPhoto).mockImplementationOnce(() => new Promise((resolve) => { done = resolve; }));
+    acceptPalmSignBarcode(SECOND);
+    palmSignState.confirmation = ask;
+    done(PHOTO);
+    await vi.waitFor(() => expect(lost()).toBe(2));
+    expect(palmSignState.photos[SECOND]).toBeUndefined();
+    cancelPalmSignConfirmation();
+    palmSignState.busy = true;
+    acceptPalmSignBarcode(SECOND, PHOTO);
+    palmSignState.busy = false;
+    expect(lost()).toBe(3);
+    acceptPalmSignBarcode(SECOND, PHOTO);
+    await vi.waitFor(() => expect(palmSignProof(SECOND)).toBe('proof-' + SECOND));
+    expect(lost()).toBe(3);
+});
+it('⛔ A831 · «✍️ Sign» កញ្ចប់ទី ១ ពេលរូបកញ្ចប់ទី ២ នៅរង់ចាំ GPS ➜ ផ្ទាំងនៅបើក · រូបទី ២ ចូល · Sign ម្តងទៀតទើបបិទ', async () => {
+    await openReceipt([CODE]);
+    palmSignState.codes = [CODE, SECOND];
+    palmSignState.itemOf = { [CODE]: 'item1', [SECOND]: 'item1' };
+    palmSignState.checked = { ...palmSignState.checked, [SECOND]: true };
+    let done!: (photo: string) => void;
+    vi.mocked(capturePalmSignPhoto).mockImplementationOnce(() => new Promise((resolve) => { done = resolve; }));
+    acceptPalmSignBarcode(SECOND);
+    await submitZtoPalmSign();
+    expect(palmSignState.results).toEqual([expect.objectContaining({ code: CODE, state: 'queued' })]);
+    expect(modalIsOpen('ztoPalmSignModal')).toBe(true);
+    done(PHOTO);
+    await vi.waitFor(() => expect(palmSignProof(SECOND)).toBe('proof-' + SECOND));
+    await submitZtoPalmSign();
+    expect(modalIsOpen('ztoPalmSignModal')).toBe(false);
+    expect((await queuedJobs()).map((job) => job.code).sort()).toEqual([CODE, SECOND]);
 });
 it('📍 បិទផ្ទាំងពេល hardware scan រង់ចាំ GPS ➜ ចម្លើយរូបចាស់មិន Sign ឬបំពេញ session ថ្មី', async () => {
     await openDispatch([CODE]);

@@ -5,6 +5,7 @@
  *    ខ. គ្មានស្រទាប់ · ចាក់សោ App · ផ្ទាំងចូលគណនី ➜ មិនចាប់ Back (browser ចាត់ចែង)
  *    គ. Escape មិនបិទពីរស្រទាប់ · ប្រអប់កំពុងរង់ចាំ (noDismiss) ➜ នៅដដែល ហើយ Back បន្ទាប់នៅតែមិនបិទ App
  *    ឃ. iPhone · កុំព្យូទ័រ · App Android · browser គ្មាន CloseWatcher ➜ ដូចដើម
+ *    ង. ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គ (ទូរស័ព្ទភ្ញាក់ ➜ ម៉ោង Server មិនទាន់ច្បាស់) ប្តូរតែ firebaseState ➜ watcher ត្រូវតាមវាដែរ
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
@@ -19,6 +20,8 @@ import { PhoneModal } from '../../../../ZoeW/src/app/components/modals/PhoneModa
 import * as native from '../../../../ZoeW/src/platform/native';
 import { askInApp } from '../../../../ZoeW/src/ui/ask';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
+import { loginBackendScope } from '../../../../ZoeW/src/features/login-memory';
+import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
 import '../../../../ZoeW/src/app/flush';
 import { mount, step, unmount } from './native/react-harness';
 
@@ -44,6 +47,8 @@ const start = (agent = ANDROID) => {
     setupWebBack(scope);
 };
 const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); step(() => {}); };
+/** ដំណឹងចុងក្រោយរបស់ store ទាំងអស់មកដល់រួច ➜ តេស្តមិនជាប់ដោយសារដំណឹងចាស់ដែលមកយឺត */
+const quiet = async () => { await settle(); for (let i = 0; i < 6; i++) await Promise.resolve(); };
 
 beforeEach(() => {
     live.length = 0;
@@ -54,12 +59,13 @@ beforeEach(() => {
         uiState.modalDisplay = {}; uiState.modalStack = []; uiState.isModalOpen = false; uiState.drawerOpen = false; uiState.notifyDrawerOpen = false; uiState.moreMenuOpen = false;
         securityState.appIsLocked = false;
     });
-    mount(<><PhoneModal /><ExchangeRateModal /><Modal id="loginModal" noDismiss><div className="modal-content" /></Modal><Modal id="ztoPalmSignModal" noDismiss><div className="modal-content" /></Modal><AskModal /></>);
+    mount(<><PhoneModal /><ExchangeRateModal /><Modal id="configModal"><div className="modal-content" /></Modal><Modal id="loginModal" noDismiss><div className="modal-content" /></Modal><Modal id="ztoPalmSignModal" noDismiss><div className="modal-content" /></Modal><AskModal /></>);
 });
 afterEach(() => {
-    step(() => { for (const id of ['askModal', 'phoneModal', 'exchangeRateModal', 'loginModal', 'ztoPalmSignModal'] as const) closeModal(id); uiState.drawerOpen = false; uiState.moreMenuOpen = false; });
+    step(() => { for (const id of ['askModal', 'phoneModal', 'exchangeRateModal', 'configModal', 'loginModal', 'ztoPalmSignModal'] as const) closeModal(id); uiState.drawerOpen = false; uiState.moreMenuOpen = false; });
     scope.dispose();
     unmount();
+    Object.assign(firebaseState, { auth: null, firebaseConfig: null, sessionExpiryCheck: 'pending', serverClockTrusted: false });
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
@@ -135,6 +141,40 @@ describe('Android (Chrome · PWA)', () => {
         expect([backLayerOpen(), back()]).toEqual([false, 'left the app']);
         expect(modalIsOpen('exchangeRateModal')).toBe(true);
         step(() => { securityState.appIsLocked = false; closeModal('exchangeRateModal'); openModalHelper('loginModal'); });
+        expect(back()).toBe('left the app');
+    });
+
+    it('⛔ ទូរស័ព្ទភ្ញាក់ ៖ ផ្ទាំងផ្ទៀងផ្ទាត់វគ្គ ➜ មិនចាប់ Back · ផ្ទៀងផ្ទាត់រួច ➜ ប្រអប់ដែលនៅបើកនៅតែចាប់ Back', async () => {
+        step(() => {
+            Object.assign(firebaseState, { firebaseConfig: { databaseURL: 'https://web-back.invalid' }, auth: { currentUser: { uid: 'web-back' } }, sessionExpiryCheck: 'live', serverClockTrusted: true });
+            acceptLocalAuthSession(firebaseState.auth, loginBackendScope(), firebaseState.auth.currentUser);
+        });
+        start();
+        step(() => openModalHelper('exchangeRateModal'));
+        await quiet();
+        expect([backLayerOpen(), live.length]).toEqual([true, 1]);
+        step(() => { firebaseState.serverClockTrusted = false; });
+        await quiet();
+        expect([backLayerOpen(), live.length]).toEqual([false, 0]);
+        step(() => { uiState.themeDark = !uiState.themeDark; });
+        await quiet();
+        step(() => { firebaseState.serverClockTrusted = true; });
+        await quiet();
+        expect([backLayerOpen(), live.length]).toEqual([true, 1]);
+        expect(back()).toBe('handled');
+        expect(modalIsOpen('exchangeRateModal')).toBe(false);
+    });
+
+    it('Config ពីលើផ្ទាំងចូលគណនី ➜ Back បិទ Config ហើយផ្ទាំងចូលគណនីនៅដដែល', async () => {
+        start();
+        step(() => openModalHelper('loginModal'));
+        await quiet();
+        expect(live).toHaveLength(0);
+        step(() => openModalHelper('configModal'));
+        await quiet();
+        expect(back()).toBe('handled');
+        await quiet();
+        expect([modalIsOpen('configModal'), modalIsOpen('loginModal'), live.length]).toEqual([false, true, 0]);
         expect(back()).toBe('left the app');
     });
 

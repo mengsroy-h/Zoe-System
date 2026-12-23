@@ -1,4 +1,4 @@
-import { fieldHasBadInput, fieldValue, setFieldValue } from '../app/refs';
+import { fieldHasBadInput, fieldValue, focusField, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { modalIsOpen } from '../core/modals';
@@ -18,6 +18,7 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { buildCollectedCardItem, buildStatCardItem } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
 import { moneyEditBlockText } from './data-source';
+import { SCAN_MONEY_MAX } from './scan-action';
 
 export function isMonthKeyRetained(ymKey) {
     const keys = new Set(Object.keys(dataState.monthlyRevenueData));
@@ -53,6 +54,18 @@ export function submitManualAdjustment() {
     }
     codChange = Math.round(codChange * 100) / 100;
     dodChange = Math.round(dodChange * 100) / 100;
+
+    const tooLarge = ([
+        { field: 'manualCodChangeInput', label: 'COD', unit: '$', value: codChange },
+        { field: 'manualDodChangeInput', label: 'DOD', unit: '$', value: dodChange },
+        { field: 'manualCountChangeInput', label: 'ចំនួនកញ្ចប់', unit: '', value: countChange }
+    ] as const).find(({ value }) => Math.abs(value) > SCAN_MONEY_MAX);
+    if (tooLarge) {
+        const { field, label, unit, value } = tooLarge;
+        showToast(`⚠️ ${label} ${value < 0 ? '-' : ''}${unit}${Math.abs(value)} ធំខុសធម្មតា (លើស ${unit}${SCAN_MONEY_MAX}) — ប្រហែលជាលេខ Barcode ឬលេខទូរស័ព្ទចូលខុសប្រអប់។ មិនបានកែប្រែទេ ៖ សូមកែ ${label} ហើយចុច «បញ្ជាក់ការកែប្រែ» ម្ដងទៀត។`);
+        focusField(field);
+        return;
+    }
 
     if (!codChange && !dodChange && !countChange) {
         alert("សូមបញ្ចូលយ៉ាងហោចណាស់ការកែប្រែ COD, DOD ឬចំនួនកញ្ចប់មួយ!");

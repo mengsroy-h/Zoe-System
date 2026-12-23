@@ -1644,6 +1644,9 @@
     "ZoeW/src/app/behaviors/scroll-thumb.ts": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/behaviors/second-tap.ts": {
+      "policy": "zoew-react-ui"
+    },
     "ZoeW/src/app/behaviors/sheet-drop.ts": {
       "policy": "zoew-react-ui"
     },
@@ -2626,6 +2629,15 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/daily-window.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/second-tap-browser.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/tx-outcome-daily-hold.test.ts": {

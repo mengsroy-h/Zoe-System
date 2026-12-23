@@ -167,3 +167,98 @@ describe('⛔ ផ្ទាំងបើក ➜ focus មិនចេញទៅប�
         expect(() => keepFocusInLayer(new FocusEvent('focusin'))).not.toThrow();
     });
 });
+
+/*
+ * ⛔ A829 (browser ពិត · PC និង tablet) ៖ focus នៅលើ `<summary>` ឬតារាងរមូរដែល browser ដាក់ជាចំណុច Tab ដោយខ្លួនឯង ➜ Tab បន្ទាប់វិលទៅធាតុទី ១
+ *    ➜ ប៊ូតុងខាងក្រោយវា («Login ZTO» · Excel · PDF · «ចាកចេញ» · «បិទ») ចុចដោយក្តារចុចមិនបានទាល់តែសោះ · Tab ដែលវិលជុំ ➜ focus នៅក្រៅផ្នែកមើលឃើញ។
+ */
+function press(target: HTMLElement, shiftKey = false): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+}
+
+function fill(html: string): void {
+    const content = modal.querySelector('.modal-content') as HTMLElement;
+    content.innerHTML = html;
+    visible(...Array.from(content.querySelectorAll<HTMLElement>('input, button, summary, select, a, div')));
+    for (const el of Array.from(content.querySelectorAll<HTMLElement>('summary, [data-scroller]'))) el.tabIndex = -1; // jsdom មិនឲ្យ focus() លើ summary និងតារាងរមូរ ដូច browser ពិត
+}
+
+function rect(el: HTMLElement, top: () => number, height: number): void {
+    el.getBoundingClientRect = () => ({ top: top(), bottom: top() + height, left: 0, right: 300, width: 300, height, x: 0, y: top(), toJSON() {} }) as DOMRect;
+}
+
+describe('⛔ Tab ក្នុងផ្ទាំងទៅដល់គ្រប់ធាតុ ៖ `<summary>` · តារាងរមូរ · ផ្នែកដែលបិទ (A829)', () => {
+    it('⛔ focus លើ `<summary>` កណ្តាលផ្ទាំង ➜ Tab និង Shift+Tab ទុកឲ្យ browser ទៅប៊ូតុងបន្ទាប់ មិនវិលទៅដើម', () => {
+        fill('<input id="account"><details open><summary id="more">សោភ្ជាប់</summary><p>អត្ថបទ</p></details><button id="login">Login</button><button id="close">បិទ</button>');
+        byId('more').focus();
+        expect(document.activeElement).toBe(byId('more'));
+        expect(press(byId('more')).defaultPrevented).toBe(false);
+        expect(press(byId('more'), true).defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(byId('more'));
+    });
+
+    it('⛔ តារាងរមូរដែល browser ដាក់ជាចំណុច Tab (គ្មាន tabindex) ➜ Tab បន្តទៅ Excel · PDF · បិទ', () => {
+        fill('<select id="month"><option>2026-12</option></select><div id="wrap" data-scroller><table></table></div><button id="excel">Excel</button><button id="close">បិទ</button>');
+        byId('wrap').focus();
+        expect(document.activeElement).toBe(byId('wrap'));
+        expect(press(byId('wrap')).defaultPrevented).toBe(false);
+        expect(press(byId('wrap'), true).defaultPrevented).toBe(false);
+    });
+
+    it('⛔ `<summary>` ជាធាតុចុងក្រោយ ឬដំបូង ➜ Tab វិលជុំក្នុងផ្ទាំង មិនចេញទៅរបាអាសយដ្ឋាន', () => {
+        fill('<button id="first">ទី ១</button><details><summary id="last">ព័ត៌មានលម្អិត</summary><button id="hidden">លាក់</button></details>');
+        byId('last').focus();
+        expect(press(byId('last')).defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(byId('first'));
+        expect(press(byId('first'), true).defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(byId('last'));
+    });
+
+    it('⛔ តារាងរមូរនៅចុងផ្ទាំង ➜ Tab វិលទៅធាតុទី ១ · Shift+Tab ទៅធាតុមុនវាតាម browser', () => {
+        fill('<button id="first">ទី ១</button><button id="second">ទី ២</button><div id="wrap" data-scroller></div>');
+        byId('wrap').focus();
+        expect(press(byId('wrap'), true).defaultPrevented).toBe(false);
+        expect(press(byId('wrap')).defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(byId('first'));
+    });
+
+    it('⛔ Tab វិលជុំទៅធាតុក្រៅផ្នែកមើលឃើញ ➜ រមូរកាតផ្ទាំងឲ្យឃើញវា · នៅក្នុងផ្នែកមើលឃើញ ➜ មិនរមូរ', () => {
+        fill('<button id="first">ទី ១</button><button id="last">បិទ</button>');
+        const content = modal.querySelector('.modal-content') as HTMLElement;
+        content.style.overflowY = 'auto';
+        Object.defineProperty(content, 'scrollHeight', { configurable: true, value: 900 });
+        Object.defineProperty(content, 'clientHeight', { configurable: true, value: 400 });
+        rect(content, () => 50, 400);
+        rect(byId('first'), () => 60 - content.scrollTop, 40);
+        rect(byId('last'), () => 880 - content.scrollTop, 40);
+        byId('first').focus();
+        expect(press(byId('first'), true).defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(byId('last'));
+        expect(byId('last').getBoundingClientRect().bottom).toBeLessThanOrEqual(450);
+        const scrolled = content.scrollTop;
+        expect(scrolled).toBeGreaterThan(0);
+        expect(press(byId('last')).defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(byId('first'));
+        expect(byId('first').getBoundingClientRect().top).toBeGreaterThanOrEqual(50);
+        content.scrollTop = 0;
+        byId('first').focus();
+        expect(press(byId('first')).defaultPrevented).toBe(false);
+        expect(content.scrollTop).toBe(0);
+    });
+
+    it('⛔ focus ពីទំព័រខាងក្រៅ (មិនមែន Tab) ➜ ត្រឡប់ចូលផ្ទាំងដោយមិនរមូរកាត', () => {
+        fill('<button id="first">ទី ១</button><button id="last">បិទ</button>');
+        const content = modal.querySelector('.modal-content') as HTMLElement;
+        content.style.overflowY = 'auto';
+        Object.defineProperty(content, 'scrollHeight', { configurable: true, value: 900 });
+        Object.defineProperty(content, 'clientHeight', { configurable: true, value: 400 });
+        content.scrollTop = 300;
+        rect(content, () => 50, 400);
+        rect(byId('first'), () => 60 - content.scrollTop, 40);
+        byId('hwScannerInput').focus();
+        expect(document.activeElement).toBe(byId('first'));
+        expect(content.scrollTop).toBe(300);
+    });
+});

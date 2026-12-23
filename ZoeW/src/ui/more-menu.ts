@@ -181,6 +181,14 @@ export function filterDataByCustomDate() {
     applyCurrentFilter();
 }
 
+export function restoreDateFilter(mode, date) {
+    if (uiState.currentFilterMode === mode && uiState.customFilterDate === date) return;
+    uiState.currentFilterMode = mode;
+    uiState.customFilterDate = date;
+
+    applyCurrentFilter();
+}
+
 export function getFilteredDataByDate() {
     const now = getServerNow();
     const todayStr = getZoneDateKey(now, 0);

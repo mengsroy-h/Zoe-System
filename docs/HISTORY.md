@@ -109,14 +109,16 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.299] — 2026-12-23 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ (A823–A828)
+### ZoeW [2.50.299] — 2026-12-23 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដានកែទឹកប្រាក់ (A823–A834)
 
-**ZoeW** (`zoew-v562` ➜ `zoew-v563`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត»។
+**ZoeW** (`zoew-v562` ➜ `zoew-v563`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» · «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ»។
 
-- **`src/app/lifecycle/web-back.ts`** (ថ្មី) `setupWebBack()` · `backLayerOpen()` ៖ `CloseWatcher` មួយពេលមានស្រទាប់បើក ➜ `closeTopmostLayer()` (A824)។
+- **`src/app/lifecycle/web-back.ts`** (ថ្មី) `setupWebBack()` · `backLayerOpen()` ៖ `CloseWatcher` មួយពេលមានស្រទាប់បើក ➜ `closeTopmostLayer()` · ស្តាប់ `firebaseState` ផង ➜ អេក្រង់ផ្ទៀងផ្ទាត់ពេលទូរស័ព្ទភ្ញាក់មិនចាប់ Back (A824)។
 - **`src/features/sheet-import.ts`** `captureSheetImportAsk()` · **`src/features/palm-sign-outbox.ts`** · **`src/features/pending-writes.ts`** ៖ `askInApp()` ជំនួស `confirm()` ៩ កន្លែង (A823)។
 - **`src/app/behaviors/scanner-input.ts`** `focusScannerField()` ៖ ប្រអប់ Barcode លាក់ ➜ `glideEntryPanelCollapsed(false)` រួច focus (A828) · **`ZtoPalmSignModal.tsx`** `addBarcode()` ចូល `acceptPalmSignBarcode()` ភ្លាម មិនផ្អាកកាមេរ៉ា (A827)។
-- **`src/features/label-printer.ts`** `runQueue()` មិនប៉ះស្ថានភាពពេល `connecting` (A825) · **`src/styles/react-root.css`** `.zto-list-range` ជា grid (A826)។
+- **`src/features/label-printer.ts`** `runQueue()` មិនប៉ះស្ថានភាពពេល `connecting` (A825) · **`src/styles/react-root.css`** `.zto-list-range` ជា grid (A826) · `.modal .table-responsive` បញ្ជូនម្រាមទៅផ្ទាំងពេលបញ្ជីចប់ (A833)។
+- **`src/app/behaviors/second-tap.ts`** (ថ្មី) `listenSecondTap()` (A834) · **`src/features/stats-modals.ts`** `submitManualAdjustment()` ៖ ពិដាន ±`SCAN_MONEY_MAX` (A832)។
+- **`scanner-input.ts`** `undoPickedValue()` · `watchUnsentRun()` · **`src/ui/more-menu.ts`** `restoreDateFilter()` (A830) · **`src/features/zto-palm-sign.ts`** `tellMissedPalmSignScan()` · `palmSignPhotoPending()` (A831) · **`modal-focus-trap.ts`** · `DailyStatsModal` · `CollectedStatsModal` · `HealthCheckModal` (A829)។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
@@ -124,7 +126,11 @@
 - Sign ៖ ស្កេន ឬវាយ Barcode ជាប់ៗគ្នា ➜ កាមេរ៉ានៅដើរ ប្រអប់នៅបើក រូបកញ្ចប់នីមួយៗចូល (មុន ៖ «សូមបើកកាមេរ៉ា…» លើកញ្ចប់ទី ២)។
 - Android (Chrome · PWA) ៖ Back បិទម៉ឺនុយ ➜ ប្រអប់ ➜ របា Slide ម្តងមួយ · ផ្ទាំងសួរ = «ត្រឡប់ក្រោយ» · ប្រអប់កញ្ចប់កំពុងវាយនៅបើក។ គ្មានស្រទាប់ · ចាក់សោ · ផ្ទាំងចូលគណនី ➜ Back ជារបស់ browser ដូចមុន។ iPhone · កុំព្យូទ័រ · APK មិនប្រែ។
 - «♻️ ជំនួសទាំងអស់» · «🗑️ លុបទាំងអស់» (Sheet) · លុប ឬបោះបង់ Sign ក្នុងជួរ · បោះបង់ការសរសេរ និងភស្តុតាងស្កេនដែលនៅសល់ ៖ ផ្ទាំងសួររបស់ App ➜ ម៉ាស៊ីនស្កេនមិនឆ្លើយជំនួស។
-- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/web-back.test.tsx` (ថ្មី ១០) · `hardware-scanner.test.tsx` · `native/sign-camera-cleanup.test.tsx` · `ask-dialog-scanner.test.tsx` · `palm-sign-outbox.test.tsx` · `label-printer.test.ts`។
+- ចុច ២ ដងលឿន ៖ ការចុចទី ២ លែងធ្លាក់លើអ្វីដែលមកជំនួស (មុន ៖ «បិទ» ផ្ទាំង ➜ ហៅទូរស័ព្ទអតិថិជនផ្សេង · «✅ បិទ» ក្នុងបញ្ជី Barcode ➜ ផ្ទាំងសួរបើកហើយបិទភ្លាម · «✕» ក្នុងជួរស្កេន ➜ Barcode ២ បាត់)។
+- ស្កេនពេលប្រអប់ថ្ងៃ ខែ ឬបញ្ជីជ្រើសកំពុង focus ៖ តម្លៃនៅដដែល ហើយ App ប្រាប់ឲ្យស្កេនម្តងទៀត · ម៉ាស៊ីនគ្មាន Enter/Tab លើទំព័រទិន្នន័យ ឬរបា Slide ៖ App ប្រាប់។
+- «កែទឹកប្រាក់ និងចំនួន» ៖ លើស $100000 ឬ 100000 កញ្ចប់ ➜ បដិសេធ ប្រអប់នៅបើក · Sign ៖ ការស្កេនពេលកំពុងបញ្ជាក់ ➜ App ប្រាប់ Barcode ដែលមិនបានចូល ហើយផ្ទាំងរង់ចាំរូបដែលកំពុងថត។
+- ទូរស័ព្ទតូច ឬផ្តេក ៖ អូសក្នុងបញ្ជី ➜ ដល់ប៊ូតុង «បិទ» (ធុងសំរាម · បញ្ជី Barcode) · Tab ៖ វិលត្រឹមចុងពិតនៃផ្ទាំង ហើយបញ្ជីវែងរមូរដោយព្រួញបាន។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/web-back.test.tsx` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` (ថ្មី ២) · `tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx` (ថ្មី ៣) · `scanner-every-page.test.tsx` · `modal-focus-trap.test.ts` · `manual-adjust-single-flight.test.ts` · `zto-palm-sign.test.tsx` · `hardware-scanner.test.tsx` · `native/sign-camera-cleanup.test.tsx` · `ask-dialog-scanner.test.tsx` · `palm-sign-outbox.test.tsx` · `label-printer.test.ts`។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (PWA) ៖ បើកប្រអប់ ➜ អូស ឬចុច Back ➜ ប្រអប់បិទ App នៅបើក · ចុច Back ម្តងទៀត ➜ App បង្រួម · ម៉ាស៊ីនស្កេនពិត ៖ អូសបញ្ជីឡើងលើទំព័រស្កេន ➜ ស្កេន ➜ ប្រអប់កញ្ចប់បើក។
 
 ### ZoeW [2.50.298] — 2026-12-23 · 🧪 QA គ្រប់មុខងារហាង ៖ ថ្ងៃអនាគត · អត្រាប្រាក់ · ថ្ងៃថ្មី · លេខខ្មែរ · ស្កេនគ្មានបណ្ដាញ · ធុងសំរាម (A815–A822)
@@ -614,12 +620,24 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ និងគ្រប់ជ្រុងជ្រោយ» (A829–A834 · ZoeW 2.50.299)
+
+> វាស់លើ App ពិតក្នុង Chromium ដោយម្រាមពិត (CDP) · mouse · ក្តារចុច · ម៉ាស៊ីនស្កេនក្លែង ៖ ផ្ទាំង ៣៨ × ទំហំ ៦ × ភ្លឺ/ងងឹត · អូសបញ្ជីគ្រប់ផ្ទាំងដល់ចុង · ស្កេនក្នុងគ្រប់ផ្ទាំង និងគ្រប់ប្រអប់ដែល focus · Tab ជុំវិញគ្រប់ផ្ទាំង · ចុច ២ ដងលើគ្រប់ប៊ូតុង។ បញ្ហា ៦ ខាងក្រោមត្រូវបង្កើតឡើងវិញមុនកែ។
+
+- **A834 · ចុច ២ ដងលឿន ➜ ការចុចទី ២ ធ្លាក់លើអ្វីដែលមកជំនួស (High · ម្រាម និង mouse)**៖ ផ្ទាំងបិទ/បើកភ្លាម គ្មានការការពារ។ វាស់បាន ៖ បិទផ្ទាំង ២៤ ប្រភេទ ➜ ការចុចទី ២ ចូលទំព័រ ឬផ្ទាំងខាងក្រោយទាំង ២៤ (រួមទាំង «📞 ខល» របស់អតិថិជនផ្សេង) · `askInApp()` (A814 · A823) ដាក់ «ត្រឡប់ក្រោយ» ត្រង់ប៊ូតុងដែលទើបចុច ➜ ចុច ២ ដង = ផ្ទាំងបើកហើយបិទ មិនដែលបានការ (`confirm()` របស់ browser មិនមានបញ្ហានេះ) · ជួរស្កេន «✕» ➜ Barcode ២ បាត់ស្ងាត់ៗ។ មុនកែ តេស្តធ្លាក់ ៨/១២។ ⛔ ប៊ូតុងដដែលនៅដដែល ➜ រាល់ការចុចនៅរាប់។
+- **A832 · «កែទឹកប្រាក់» គ្មានពិដាន (High · លុយ)**៖ ស្កេនពេល focus នៅប្រអប់ COD ➜ Barcode ១៤ ខ្ទង់ក្លាយជាចំណូល $77,130,500,000,012 ហើយ Enter បញ្ជូន។ ប្រអប់ស្កេន និងកែតម្លៃមានពិដានរួច។
+- **A830 · ស្កេនពេលប្រអប់ថ្ងៃ ខែ ឬបញ្ជីជ្រើសកំពុង focus (Medium)**៖ លេខ Barcode ប្តូរថ្ងៃតម្រង (បញ្ជីទទេ) ឬប្តូរទូ ហើយការស្កេនបាត់គ្មានសារ · ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab លើទំព័រទិន្នន័យ ☰ 🔔 ➜ គ្មានសារដែរ។ អ្នកវាយថ្ងៃដោយដៃ (≤ ១០ គ្រាប់) មិនប៉ះ។
+- **A831 · Sign ៖ ការស្កេនបាត់ស្ងាត់ពេលផ្ទាំងបញ្ជាក់ ZTO បើក (Medium)**៖ `acceptPalmSignBarcode()` ត្រឡប់ `false` គ្មានសារ · ផ្ទាំងបិទមុនរូបទី ២ ថតចប់ ➜ រូបបាត់។
+- **A833 · បញ្ជីក្នុងផ្ទាំងទប់ម្រាម (Medium · ទូរស័ព្ទតូច ឬផ្តេក)**៖ `overscroll-behavior-y: contain` ➜ 360×640 ៖ ប៊ូតុង «បិទ» របស់ធុងសំរាមនៅក្រោម 99px ហើយអូសក្នុងបញ្ជីមិនឡើងមក។ `app.css` ជាប់សោ ➜ កែក្នុង `react-root.css`។
+- **A829 · Tab រំលងប៊ូតុងចុងក្រោយ (Low · ក្តារចុច)**៖ រង្វង់ Tab គិតតាមលំដាប់រាយ មិនមែនលំដាប់ឯកសារ · `<summary>` មិនរាប់ · ផ្ទៃរមូរដែល Chromium ឲ្យ focus ឯង ធ្វើឲ្យ Tab ចេញពីផ្ទាំង។
+- ⛔ រកឃើញ ប៉ុន្តែមិនកែ (តាមរចនាបទដែលមាន) ៖ ស្កេនពេលប្រអប់ PIN កំពុង focus = PIN ខុសម្តង (ខុស ៥ ដង ➜ រង់ចាំ ៦០ វិ.) · ទំព័រ ២ ប្តូរតាមរបាក្រោមតែប៉ុណ្ណោះ (អូសចំហៀងមិនប្តូរ)។
+
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» (A823–A828 · ZoeW 2.50.299)
 
 > វាស់លើ App ពិត + PostgreSQL ពិត + Function ZTO ពិត (ZTO ក្លែង) ក្នុង Chromium · WebKit · Firefox ៖ ឧបករណ៍ ២ ក្នុងហាងតែមួយ ធ្វើការពេញមួយថ្ងៃ (បញ្ជី ZTO · Sign · បិទ/លុបព្រមគ្នា · ZTO ដាច់ · បណ្ដាញដាច់ · ស្កេនលឿន ៤០ កូដដដែលលើឧបករណ៍ ២) · Excel ៧ ប្រភេទ និង 5,000 ជួរ · ម៉ាស៊ីនព្រីនស្លាកក្លែង · ការជូនដំណឹងលើទូរស័ព្ទ · ការចុច វាយ រមូរ ស្កេន បង្វិល ដាច់បណ្ដាញចៃដន្យលើ ១៦ ទំហំ។
 
 - **A823 · សំណួរលុបអចិន្ត្រៃយ៍ ៩ កន្លែងនៅប្រើ `confirm()` (High · ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Enter)**៖ ព្រំដែនដែល A814 ទុក។ «ជំនួសទាំងអស់» «លុបទាំងអស់» របស់ Sheet និង «លុប» Sign ក្នុងជួរ មិនអាចស្ដារបាន ➜ Enter របស់ម៉ាស៊ីនស្កេនអាចយល់ព្រមជំនួស។ នៅសល់ `confirm()` ៖ `zto-list-sync.ts` (ជាប់សោ ZTO) · `sheet-list-pull.ts` · `biometric.ts` · `license.ts` · `app-lock.ts` · `stats-modals.ts` · `barcode-ops.ts` (បញ្ជាក់ដោយការស្កេន) ៖ មិនលុបទិន្នន័យអចិន្ត្រៃយ៍។
-- **A824 · Back លើ Android web/PWA បិទ App ពេលផ្ទាំងបើក (Medium · Android)**៖ APK មាន `handleNativeBack()` តែ web គ្មាន ➜ អូសថយក្រោយពេលកំពុងបំពេញប្រអប់ ចេញពី App ហើយអ្វីដែលវាយបាត់។ `CloseWatcher` (Chrome 126+ · Samsung Internet) ផ្ដល់ការស្នើបិទដោយមិនប៉ះប្រវត្តិ ➜ ការអូសថយក្រោយលើ iPhone និង `history` មិនប្រែ។ Escape របស់ក្ដារចុចក៏បង្កើតការស្នើដដែល ➜ `WEB_BACK_ESCAPE_GAP_MS` ទប់កុំឲ្យបិទពីរស្រទាប់។ ព្រំដែន ៖ browser Android ដែលគ្មាន `CloseWatcher` ➜ ដូចមុន។
+- **A824 · Back លើ Android web/PWA បិទ App ពេលផ្ទាំងបើក (Medium · Android)**៖ APK មាន `handleNativeBack()` តែ web គ្មាន ➜ អូសថយក្រោយពេលកំពុងបំពេញប្រអប់ ចេញពី App ហើយអ្វីដែលវាយបាត់។ `CloseWatcher` (Chrome 126+ · Samsung Internet) ផ្ដល់ការស្នើបិទដោយមិនប៉ះប្រវត្តិ ➜ ការអូសថយក្រោយលើ iPhone និង `history` មិនប្រែ។ Escape របស់ក្ដារចុចក៏បង្កើតការស្នើដដែល ➜ `WEB_BACK_ESCAPE_GAP_MS` ទប់កុំឲ្យបិទពីរស្រទាប់។ ពេលទូរស័ព្ទភ្ញាក់ អេក្រង់ផ្ទៀងផ្ទាត់ត្រូវ Back របស់ browser ដូចអេក្រង់ចូលគណនី ➜ `setupWebBack()` ស្តាប់ `firebaseState` ផង (កែបន្ថែម ៖ មុន អ្នកស្តាប់មាន ២ ហាង state ប៉ុណ្ណោះ)។ ព្រំដែន ៖ browser Android ដែលគ្មាន `CloseWatcher` ➜ ដូចមុន។
 - **A825 · ម៉ាស៊ីនព្រីន ៖ ផ្តាច់ ហើយភ្ជាប់វិញពេលស្លាកចាស់មិនទាន់ចប់ ➜ បង្ហាញ «មិនទាន់ភ្ជាប់» (Low)**៖ `finally` របស់ជួរចាស់សរសេរលើ `connecting`។
 - **A828 · ស្កេនពេលបញ្ជីទំព័រស្កេនអូសឡើង ➜ ការស្កេនបាត់ដោយស្ងាត់ (High · ទូរស័ព្ទ និង tablet < 992px)**៖ `.page-side.collapsed` លាក់ប្រអប់ Barcode (`visibility:hidden`) ➜ `focus()` បរាជ័យ ➜ គ្រាប់ទាំងអស់បាត់ គ្មានសារ គ្មានសំឡេង។ កើតពេលអូសបញ្ជីឡើង ឬមានអក្សរនៅសល់ក្នុងប្រអប់ស្វែងរកបញ្ជី។ រកឃើញដោយការប្រើចៃដន្យ ៖ ការស្កេនសាកលើទូរស័ព្ទ និង tablet បញ្ឈរ ៣៣/៤០ បាត់ (កុំព្យូទ័រ ០)។
 - **A827 · Sign ៖ Barcode មួយៗបិទបើកកាមេរ៉ា (Medium · ម៉ាស៊ីនស្កេនចូលប្រអប់ Barcode)**៖ `addBarcode()` កំណត់ `preparing` ➜ `canScan` false ➜ កាមេរ៉ាឈប់ ហើយ `getUserMedia()` ម្តងទៀត · ប្រអប់ត្រូវបិទ ➜ focus បាត់ ➜ កញ្ចប់ទី ២ ដែលស្កេនភ្លាមទទួល «សូមបើកកាមេរ៉ា…»។
@@ -1377,16 +1395,18 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/lookup-plain-header-gone.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/manual-adjust-number-browser.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/manual-adjust-old-month.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/manual-adjust-single-flight.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/manual-adjust-single-flight.test.ts` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/merge-into-deleted-item.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/meta-checker-modules.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/migration-registry-union.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/modal-backdrop-keep.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/modal-chrome-state.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/modal-focus-trap.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/modal-focus-trap.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/modal-keyboard-button-tap.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/modal-keyboard-device-checker.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/modal-keyboard.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/money-cookie-network-gate.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/money-cookie-readiness.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/money-multidevice-oracle.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1534,6 +1554,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | ផ្នែក ១ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sdk-audit-clock-fixture.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/search-glide-hold.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/secret-pem-redaction.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/seller-notices.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |

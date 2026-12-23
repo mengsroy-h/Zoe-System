@@ -299,6 +299,26 @@ export function activeElementPicksValue(): boolean {
     return el.tagName === 'SELECT' || (el.tagName === 'INPUT' && VALUE_PICKER_TYPES.has(String(el.type || '').toLowerCase()));
 }
 
+export interface PickedValue {
+    el: HTMLInputElement | HTMLSelectElement;
+    value: string;
+}
+
+export function pickedValue(): PickedValue | null {
+    if (!activeElementPicksValue()) return null;
+    const el = document.activeElement as HTMLInputElement | HTMLSelectElement;
+    return { el, value: el.value };
+}
+
+export function restorePickedValue({ el, value }: PickedValue): void {
+    if (!el.isConnected) return;
+    const changed = el.value !== value;
+    const owner = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(owner, 'value')!.set!.call(el, value);
+    if (!changed) return;
+    for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
+}
+
 export function pageTextIsSelected(): boolean {
     const selection = typeof window.getSelection === 'function' ? window.getSelection() : null;
     return !!selection && !selection.isCollapsed && String(selection).trim() !== '';

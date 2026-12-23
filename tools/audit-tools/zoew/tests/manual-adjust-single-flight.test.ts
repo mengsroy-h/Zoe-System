@@ -8,6 +8,7 @@ vi.mock('../../../../ZoeW/src/app/refs', async (original) => {
 
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
+import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { openManualAdjustModal, submitManualAdjustment } from '../../../../ZoeW/src/features/stats-modals';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 
@@ -180,5 +181,33 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
         await flush();
         expect(server[DAILY]).toMatchObject({ totalCount: 102 });
         expect(server[MONTHLY][MONTH]).toMatchObject({ totalCount: 102 });
+    });
+});
+
+describe('A832 · លុយ ៖ លេខ Barcode ស្កេនចូលប្រអប់កែស្ថិតិ', () => {
+    const CASES = [['manualCodChangeInput', '77130500000012'], ['manualDodChangeInput', '-77130500000012'], ['manualCountChangeInput', '77130500000012'], ['manualCodChangeInput', '100000.01'], ['manualCountChangeInput', '-100001']];
+
+    beforeEach(() => { registerModalMeta('manualAdjustModal', {}); openManualAdjustModal(); fill(); });
+    afterEach(() => unregisterModalMeta('manualAdjustModal'));
+
+    for (const [field, value] of CASES) {
+        it('⛔ ' + field + ' = ' + value + ' ➜ មិនសរសេរ · ផ្ទាំងនៅបើក · ប្រាប់មូលហេតុ', async () => {
+            fields[field] = value;
+            uiState.toasts = [];
+            submitManualAdjustment();
+            await flush();
+            expect(pending).toHaveLength(0);
+            expect(viewState.manualAdjustBusy).toBe(false);
+            expect(uiState.modalDisplay.manualAdjustModal).toBe('flex');
+            expect(uiState.toasts.map((t: any) => t.msg).join(' ')).toContain('ធំខុសធម្មតា');
+            expect(server[DAILY]).toEqual({ codDollar: 10, dodDollar: 2, totalCount: 2 });
+        });
+    }
+
+    it('ទិសផ្ទុយ ៖ ត្រឹម 100000 (បូក · ដក) ➜ សរសេរធម្មតា', async () => {
+        Object.assign(fields, { manualCodChangeInput: '100000', manualDodChangeInput: '-100000', manualCountChangeInput: '100000' });
+        submitManualAdjustment();
+        await flush();
+        expect(pending.length).toBeGreaterThan(0);
     });
 });

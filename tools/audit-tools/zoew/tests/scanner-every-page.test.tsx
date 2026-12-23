@@ -7,6 +7,8 @@
  *    ឃ. iPad (UA Macintosh) · tablet Android (UA Linux) ៖ រាល់ការចុចលើទំព័រស្កេន focus ប្រអប់ Barcode ➜ keyboard លើអេក្រង់
  *    ង. កុំព្យូទ័រ ៖ វាយថ្ងៃខែក្នុងផ្ទាំងមិនចូល · ជ្រើសអត្ថបទលើទំព័រស្កេនបាត់ភ្លាម · Tab ចេញទៅក្រោយ ☰/🔔 · Escape មិនបិទ «⋮»
  *    ច. ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Tab ពេលផ្ទាំងបើក ហើយគ្មានអ្វី focus ➜ អង្គចាប់ focus យក Tab មុន ➜ ការស្កេនបាត់
+ *    ឆ. ប្រអប់ថ្ងៃខែ · បញ្ជីជ្រើស (`<select>`) focus ➜ ការស្កេនប្តូរតម្លៃវា (ថ្ងៃ ➜ ឆ្នាំ 101336 ប្រវត្តិទទេ · ខែរបាយការណ៍ · ជួរឈរ COD ពេលនាំចូល Excel)
+ *       ហើយ Barcode បាត់ដោយគ្មានសារ (A830)
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as scanAction from '../../../../ZoeW/src/features/scan-action';
@@ -24,6 +26,7 @@ import { SideDrawer } from '../../../../ZoeW/src/app/components/SideDrawer';
 import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
 import { BatchScanModal } from '../../../../ZoeW/src/app/components/modals/BatchScanModal';
 import { PhoneModal } from '../../../../ZoeW/src/app/components/modals/PhoneModal';
+import { MonthlyReportModal } from '../../../../ZoeW/src/app/components/modals/MonthlyReportModal';
 import { ZtoListSyncModal } from '../../../../ZoeW/src/app/components/modals/ZtoListSyncModal';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { fieldValue, setFieldValue } from '../../../../ZoeW/src/app/refs';
@@ -46,7 +49,7 @@ function press(k: string, init: Partial<KeyboardEventInit> = {}) {
     Object.defineProperty(ev, 'timeStamp', { value: clock });
     target.dispatchEvent(ev);
     if (ev.defaultPrevented) return ev;
-    if ((target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && k.length === 1) {
+    if ((target instanceof HTMLInputElement && target.type !== 'date' || target instanceof HTMLTextAreaElement) && k.length === 1) {
         target.value += k;
         target.dispatchEvent(new Event('input', { bubbles: true }));
     }
@@ -121,7 +124,7 @@ beforeEach(() => {
         uiState.entryScanMode = 'parcel';
         securityState.appIsLocked = false;
     });
-    mount(<><AppPages /><SideDrawer /><NotifyDrawer /><BatchScanModal /><PhoneModal /><AskModal /><ZtoListSyncModal /></>);
+    mount(<><AppPages /><SideDrawer /><NotifyDrawer /><BatchScanModal /><PhoneModal /><AskModal /><ZtoListSyncModal /><MonthlyReportModal /></>);
     document.querySelectorAll<HTMLElement>('input, button, select, textarea, a').forEach((el) => {
         el.getClientRects = () => [{ width: 10, height: 10 }] as unknown as DOMRectList;
     });
@@ -133,7 +136,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    step(() => { closeModal('askModal'); closeModal('phoneModal'); closeModal('batchScanModal'); closeModal('ztoListSyncModal'); });
+    step(() => { closeModal('askModal'); closeModal('phoneModal'); closeModal('batchScanModal'); closeModal('ztoListSyncModal'); closeModal('monthlyReportModal'); });
     scope.dispose();
     document.removeEventListener('keydown', noteScannerKeyDown, true);
     vi.restoreAllMocks();
@@ -513,5 +516,165 @@ describe('ច. ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ T
         (document.activeElement as HTMLElement | null)?.blur?.();
         expect(press('Tab').defaultPrevented).toBe(true);
         expect(byId('phoneModal').contains(document.activeElement)).toBe(true);
+    });
+});
+
+describe('ឆ. ប្រអប់ថ្ងៃខែ · បញ្ជីជ្រើស focus ➜ ការស្កេនមិនប្តូរតម្លៃ មិនបាត់ស្ងាត់ (A830)', () => {
+    const DAY = '2026-12-23';
+
+    // browser ពិត ៖ លេខដែលវាយលើ `type=date` · `<select>` ប្តូរតម្លៃវាភ្លាម (jsdom មិនធ្វើ)
+    function browserTypes(el: HTMLInputElement | HTMLSelectElement, next: (typed: string) => string) {
+        let typed = '';
+        const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+        const onKey = (e: Event) => {
+            const key = (e as KeyboardEvent).key;
+            if (e.defaultPrevented || !/^[0-9]$/.test(key)) return;
+            typed += key;
+            Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, next(typed));
+            step(() => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+        };
+        el.addEventListener('keydown', onKey);
+        el.focus();
+        expect(document.activeElement).toBe(el);
+        return () => el.removeEventListener('keydown', onKey);
+    }
+    const garbage = (typed: string) => (typed.length < 3 ? DAY : '0001-07-0' + (typed.length % 9 + 1));
+
+    for (const suffix of ['Enter', 'Tab']) {
+        it('⛔ ទំព័រទិន្នន័យ · ទើបរើសថ្ងៃ ➜ ស្កេន + ' + suffix + ' ➜ ថ្ងៃ និងប្រវត្តិនៅដដែល · ប្រាប់ឲ្យស្កេននៅទំព័រស្កេន', () => {
+            const date = byId('customDateInput') as HTMLInputElement;
+            step(() => { uiState.currentAppPage = 'data'; uiState.currentFilterMode = 'custom'; uiState.customFilterDate = DAY; });
+            date.value = DAY;
+            browserTypes(date, garbage);
+            expect(scan(CODE, suffix).defaultPrevented).toBe(true);
+            expect(date.value).toBe(DAY);
+            expect([uiState.currentFilterMode, uiState.customFilterDate]).toEqual(['custom', DAY]);
+            expect(document.activeElement).toBe(date);
+            expect(shown(CODE) && shown('ទំព័រស្កេន')).toBe(true);
+            expect(scanned).toEqual([]);
+        });
+    }
+
+    it('⛔ ប្រអប់ថ្ងៃទទេ ពេលមើល «ម្សិលមិញ» ➜ ស្កេន ➜ នៅ «ម្សិលមិញ» · ប្រអប់ថ្ងៃទទេវិញ', () => {
+        const date = byId('customDateInput') as HTMLInputElement;
+        step(() => { uiState.currentAppPage = 'data'; uiState.currentFilterMode = 'yesterday'; uiState.customFilterDate = ''; });
+        browserTypes(date, (typed) => (typed.length < 3 ? '' : '0001-07-07'));
+        scan(CODE);
+        expect(date.value).toBe('');
+        expect([uiState.currentFilterMode, uiState.customFilterDate]).toEqual(['yesterday', '']);
+        expect(shown(CODE)).toBe(true);
+    });
+
+    it('⛔ លុយ ៖ «📈 របាយការណ៍ខែ» ទើបរើសខែ ➜ ស្កេន ➜ ខែមិនប្តូរ · ប្រាប់ថា Barcode មិនបានបញ្ចូល', () => {
+        step(() => { uiState.monthlyReportMonths = ['2026-12', '2026-11', '2026-10']; uiState.monthlyReportMonth = '2026-12'; openModalHelper('monthlyReportModal'); });
+        const month = byId('monthlyReportMonthSel') as HTMLSelectElement;
+        browserTypes(month, () => '2026-11');
+        expect(scan(CODE).defaultPrevented).toBe(true);
+        expect([month.value, uiState.monthlyReportMonth]).toEqual(['2026-12', '2026-12']);
+        expect(shown(CODE)).toBe(true);
+        expect(uiState.isModalOpen).toBe(true);
+        expect(scanned).toEqual([]);
+    });
+
+    it('⛔ ទំព័រស្កេន · «📥 បញ្ជីកញ្ចប់ពី ZTO» បើក · ថ្ងៃ focus ➜ ស្កេន ➜ ថ្ងៃនៅដដែល · ឲ្យបិទផ្ទាំង · មិនបញ្ជូនក្រោយផ្ទាំង', () => {
+        step(() => openModalHelper('ztoListSyncModal'));
+        const from = byId('ztoListSyncFrom') as HTMLInputElement;
+        from.value = DAY;
+        browserTypes(from, garbage);
+        scan(CODE, 'Tab');
+        expect(from.value).toBe(DAY);
+        expect(shown('(' + CODE + ') មិនបានបញ្ចូល — បិទផ្ទាំងនេះ')).toBe(true);
+        expect(scanned).toEqual([]);
+        expect(box().value).toBe('');
+    });
+
+    it('⛔ ម៉ាស៊ីនស្កេន Bluetooth ផ្អាក ~100ms កណ្តាលកូដ ➜ ថ្ងៃនៅដដែល · ប្រាប់ថាការស្កេនត្រូវកាត់', () => {
+        const date = byId('customDateInput') as HTMLInputElement;
+        step(() => { uiState.currentAppPage = 'data'; uiState.currentFilterMode = 'custom'; uiState.customFilterDate = DAY; });
+        date.value = DAY;
+        browserTypes(date, garbage);
+        type(CODE.slice(0, 6));
+        wait(90);
+        scan(CODE.slice(6));
+        expect(date.value).toBe(DAY);
+        expect(uiState.customFilterDate).toBe(DAY);
+        expect(shown('ត្រូវបានកាត់')).toBe(true);
+    });
+
+    it('⛔ ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab · ផ្អាកក្រោយ ៦ តួ ➜ ថ្ងៃនៅដដែលភ្លាម (មិនរង់ចាំគ្រាប់បញ្ចប់)', () => {
+        const date = byId('customDateInput') as HTMLInputElement;
+        step(() => { uiState.currentAppPage = 'data'; uiState.currentFilterMode = 'custom'; uiState.customFilterDate = DAY; });
+        date.value = DAY;
+        browserTypes(date, garbage);
+        type(CODE);
+        expect([date.value, uiState.customFilterDate]).toEqual([DAY, DAY]);
+        wait(5000);
+        type(CODE.slice(0, 6));
+        wait(90);
+        type(CODE.slice(6));
+        expect([date.value, uiState.customFilterDate]).toEqual([DAY, DAY]);
+    });
+
+    it('ទិសផ្ទុយ ៖ មនុស្សវាយថ្ងៃខែលឿន (110ms) រួច Tab · Enter ➜ គ្រាប់ចុចទាំងអស់ធម្មតា · តម្លៃមនុស្សនៅដដែល · គ្មានសារ', () => {
+        const date = byId('customDateInput') as HTMLInputElement;
+        step(() => { uiState.currentAppPage = 'data'; uiState.currentFilterMode = 'today'; uiState.customFilterDate = ''; });
+        browserTypes(date, (typed) => (typed.length < 8 ? '' : '2026-12-24'));
+        for (const typed of ['12242026', '12/24/2026']) for (const suffix of ['Tab', 'Enter']) {
+            const keys = type(typed, 110);
+            expect(keys.every((e) => !e.defaultPrevented)).toBe(true);
+            expect(press(suffix).defaultPrevented).toBe(false);
+            wait(1000);
+        }
+        expect([date.value, uiState.currentFilterMode, uiState.customFilterDate]).toEqual(['2026-12-24', 'custom', '2026-12-24']);
+        expect(toasts).toEqual([]);
+    });
+
+    it('ទិសផ្ទុយ ៖ App ចាក់សោ ➜ មិនប៉ះ · បញ្ជីជ្រើសលើទំព័រស្កេន focus ➜ ការស្កេនបញ្ជូនធម្មតា', () => {
+        step(() => { uiState.entryScanMode = 'locker'; });
+        const filter = byId('lockerListFilter') as HTMLSelectElement;
+        filter.getClientRects = () => [{ width: 10, height: 10 }] as unknown as DOMRectList;
+        filter.focus();
+        expect(document.activeElement).toBe(filter);
+        scan(CODE);
+        expect(scanned).toEqual([CODE]);
+        step(() => { uiState.currentAppPage = 'data'; securityState.appIsLocked = true; });
+        const date = byId('customDateInput') as HTMLInputElement;
+        date.focus();
+        expect(scan(NEXT).defaultPrevented).toBe(false);
+        expect(shown(NEXT)).toBe(false);
+    });
+});
+
+describe('ជ. ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab លើទំព័រទិន្នន័យ · ☰ · 🔔 ➜ មិនបាត់ស្ងាត់ (A830)', () => {
+    const told = () => toasts.filter((t) => t.includes(CODE) && t.includes('គ្មាន Enter/Tab')).length;
+
+    for (const where of ['data', 'drawerOpen', 'notifyDrawerOpen'] as const) {
+        it('⛔ ' + where + ' ➜ ប្រាប់ម្តង · មិនបញ្ជូនអ្វី', () => {
+            step(() => { if (where === 'data') uiState.currentAppPage = 'data'; else uiState[where] = true; });
+            pageButton({ n: 0 });
+            type(CODE);
+            wait(SCANNER_UNSENT_NOTICE_MS - 200);
+            expect(told()).toBe(0);
+            wait(5000);
+            expect(told()).toBe(1);
+            expect(scanned).toEqual([]);
+        });
+    }
+
+    it('ទិសផ្ទុយ ៖ មាន Enter ➜ គ្មានសារ «គ្មាន Enter/Tab» · មនុស្សវាយ (110ms) · ៧ តួលឿន · App ចាក់សោមុនពេលសារ ➜ ស្ងាត់', () => {
+        step(() => { uiState.currentAppPage = 'data'; });
+        pageButton({ n: 0 });
+        scan(CODE);
+        wait(5000);
+        expect(told()).toBe(0);
+        toasts.length = 0;
+        type(CODE, 110);
+        wait(5000);
+        type(CODE.slice(0, 7));
+        wait(5000);
+        type(CODE);
+        step(() => { securityState.appIsLocked = true; });
+        wait(5000);
+        expect(toasts).toEqual([]);
     });
 });

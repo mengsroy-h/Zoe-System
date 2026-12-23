@@ -2631,6 +2631,9 @@
     "tools/audit-tools/zoew/tests/daily-window.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/list-text-fit-browser.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx": {
       "policy": "zoew-self-verification"
     },

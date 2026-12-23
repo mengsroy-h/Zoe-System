@@ -8,7 +8,7 @@ import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, getServerNow } from '../core/clock';
 import { RESTORE_IN_PROGRESS_CLOSE_TEXT, TRASH_FINAL_CONFIRM_NOTE, ZTO_SIGNED_REOPEN_TEXT, normalizeStoredPhone } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
-import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
+import { applyBarcodeCloseState, barcodeEntriesOf, barcodeZtoSigned, itemHasRestoreMarkers, normalizeBarcodesOf, rowCodes, stampBarcodeCloser, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
 import { deviceCloserKey } from './device-info';
 import { getManualZtoTrashMode } from './lookup-config';
 import { CLEANUP_STAGE_SLOT, cleanupAdmissionMatches, prepareCleanupTrashGeneration, cleanupInFlight, beginCleanupOperation, releaseCleanupOperation, clearCleanupJournalEntry, claimCleanupTrashSlot, trashSendTracker, markCleanupJournalLive, noteCleanupJournalEntry, patchCleanupJournalEntry, readCleanupJournal, restoreClaimedItemToScanHistory } from '../domain/cleanup';
@@ -219,11 +219,13 @@ export async function toggleCloseStatus(id?) {
     if (!item) return;
     const actionText = item.isClosed ? "បើក" : "បិទ";
     const desiredClosed = !item.isClosed;
+    const asked = new Set(rowCodes(item));
     const askedRowHolds = () => {
         const row = dataState.scanHistory.find(i => i.id === id);
-        return !!row && !rowOperationActive(row) && !row.isClosed === desiredClosed;
+        return !!row && !rowOperationActive(row) && !row.isClosed === desiredClosed && rowCodes(row).every((code) => asked.has(code));
     };
-    if (!await askInApp(`តើអ្នកប្រាកដជាចង់${actionText}បញ្ជីនេះមែនទេ?`, item.isClosed ? '❌ បើក' : '✅ បិទ', askedRowHolds)) return;
+    const parcels = barcodeEntriesOf(item.barcodes).filter(({ barcode }) => !barcode.isClosed === desiredClosed).length || item.count || 1;
+    if (!await askInApp(`តើអ្នកប្រាកដជាចង់${actionText}បញ្ជី «${item.phone || 'គ្មានលេខ'}» (${parcels} កញ្ចប់) មែនទេ?`, item.isClosed ? '❌ បើក' : '✅ បិទ', askedRowHolds)) return;
     const closer = deviceCloserKey();
     if (!firebaseState.db || !firebaseState.fb || !/^[a-zA-Z0-9_-]+$/.test(id)) {
         showToast('⚠️ មិនទាន់ភ្ជាប់ Firebase ឬ ID មិនត្រឹមត្រូវ — ស្ថានភាពបញ្ជីមិនត្រូវបានផ្លាស់ប្តូរ។');
@@ -436,11 +438,13 @@ export async function deleteSingleItem(id, opts?) {
 
     const finalNote = trashEntryIsFinal(getManualZtoTrashMode(), dataState.scanHistory[index]) ? TRASH_FINAL_CONFIRM_NOTE : '';
     if (!(opts && opts.confirmed)) {
+        const item = dataState.scanHistory[index];
+        const codes = rowCodes(item);
         const askedRowHolds = () => {
             const row = dataState.scanHistory.find(i => i.id === id);
-            return !!row && !rowOperationActive(row) && !cleanupInFlight.has(id) && (trashEntryIsFinal(getManualZtoTrashMode(), row) ? TRASH_FINAL_CONFIRM_NOTE : '') === finalNote;
+            return !!row && !rowOperationActive(row) && !cleanupInFlight.has(id) && rowCodes(row).every((code) => codes.includes(code)) && (trashEntryIsFinal(getManualZtoTrashMode(), row) ? TRASH_FINAL_CONFIRM_NOTE : '') === finalNote;
         };
-        if (!await askInApp(`តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?${finalNote}`, '🗑️ លុប', askedRowHolds)) return 'cancelled';
+        if (!await askInApp(`តើអ្នកពិតជាចង់លុបបញ្ជី «${item.phone || 'គ្មានលេខ'}» (${codes.length || item.count || 1} កញ្ចប់) មែនទេ?${finalNote}`, '🗑️ លុប', askedRowHolds)) return 'cancelled';
         return deleteSingleItem(id, { ...opts, confirmed: true });
     }
 

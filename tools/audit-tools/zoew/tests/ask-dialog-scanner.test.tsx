@@ -5,6 +5,7 @@
  *    ខ. ចុចប៊ូតុង ➜ ធ្វើ · «ត្រឡប់ក្រោយ» · Escape · ចុចក្រៅ · ចាកចេញពីគណនី ➜ មិនធ្វើ
  *    គ. ទិន្នន័យ ឬហាងប្តូរពេលផ្ទាំងបើក ➜ មិនធ្វើ ហើយប្រាប់ (`confirm()` ចាស់បង្អាក់ JavaScript ➜ ករណីនេះថ្មី)
  *    ង. កន្លែងដែលសួរទាំង ៧ ៖ ធ្វើតែពេលយល់ព្រម ហើយទិន្នន័យនៅដដែល
+ *    ច. A835 ៖ សំណួរបិទ/លុបជួរ ប្រាប់លេខទូរស័ព្ទ និងចំនួនកញ្ចប់ · កញ្ចប់ដែលឧបករណ៍ផ្សេងស្កេនចូលជួរពេលផ្ទាំងបើក មិនត្រូវបិទ/លុបជាមួយ (អតិថិជនយក ៣ ➜ កញ្ចប់ទី ៤ ដែលទើបចូលនៅក្នុងហាង)
  *    ឃ. ផ្ទាំងមិនទាន់ mount ➜ `confirm()` ដដែល (សកម្មភាពមិនគាំង)
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -225,6 +226,7 @@ it('ផ្ទាំងមិនទាន់ mount ➜ ប្រើ `confirm()` �
 describe('កន្លែងដែលសួរទាំង ៧', () => {
     const today = getFormattedDate();
     const row = () => ({ id: 'row_1', scanDate: today, phone: '081000101', isClosed: false, createdAt: 1, barcodes: [{ code: 'A1', isClosed: false, cod: 1, dod: 0 }, { code: 'A2', isClosed: false, cod: 0, dod: 2 }] }) as any;
+    const joined = () => { const r = row(); r.barcodes.push({ code: 'A3', isClosed: false, cod: 9, dod: 0 }); return r; };
     const day = (n: number) => ({ packagesPickedUp: n, countedPickups: { A1: true } }) as any;
     let live: any;
 
@@ -250,13 +252,13 @@ describe('កន្លែងដែលសួរទាំង ៧', () => {
     const sites: { name: string; go: () => unknown; done: () => boolean; changes: [string, () => void][] }[] = [
         { name: 'បិទជួរ', go: () => toggleCloseStatus('row_1'), done: () => toasts.some((t) => t.includes('ស្ថានភាពបញ្ជីមិនត្រូវបានផ្លាស់ប្តូរ')),
             changes: [['ឧបករណ៍ផ្សេងបិទហើយ', () => { dataState.scanHistory = [{ ...row(), isClosed: true }]; }], ['ជួរត្រូវលុប', () => { dataState.scanHistory = []; }],
-                ['ជួរកំពុងផ្ទៀងប្រាក់', () => { dataState.scanHistory = [{ ...row(), pricePending: { phase: 'prepared' } }]; }]] },
+                ['ជួរកំពុងផ្ទៀងប្រាក់', () => { dataState.scanHistory = [{ ...row(), pricePending: { phase: 'prepared' } }]; }], ['កញ្ចប់ថ្មីចូលជួរនេះ', () => { dataState.scanHistory = [joined()]; }]] },
         { name: 'បិទ Barcode', go: () => toggleIndividualBarcodeClose('row_1', 'A1'), done: () => toasts.some((t) => t.includes('ស្ថានភាព Barcode (A1)')),
             changes: [['ឧបករណ៍ផ្សេងបិទហើយ', () => { const r = row(); r.barcodes[0].isClosed = true; dataState.scanHistory = [r]; }], ['Barcode ត្រូវដក', () => { const r = row(); r.barcodes.shift(); dataState.scanHistory = [r]; }]] },
         { name: 'លុបជួរ', go: () => deleteSingleItem('row_1'), done: () => toasts.some((t) => t.includes('ការលុបមិនបានបញ្ចប់ទេ')),
-            changes: [['ជួរត្រូវលុប', () => { dataState.scanHistory = []; }], ['លុបនេះលែងស្តារបាន', () => { dataState.scanHistory = [{ ...row(), restoreBlocked: true }]; }]] },
+            changes: [['ជួរត្រូវលុប', () => { dataState.scanHistory = []; }], ['លុបនេះលែងស្តារបាន', () => { dataState.scanHistory = [{ ...row(), restoreBlocked: true }]; }], ['កញ្ចប់ថ្មីចូលជួរនេះ', () => { dataState.scanHistory = [joined()]; }]] },
         { name: 'លុបតាមតម្រង', go: () => clearHistory(), done: () => toasts.some((t) => t.includes('មិនអាចលុបប្រវត្តិបានទេ')),
-            changes: [['កំពុងលុបរួចហើយ', () => { dataState.clearHistoryInFlight = true; }], ['លុបនេះលែងស្តារបាន', () => { dataState.scanHistory = [{ ...row(), restoreBlocked: true }]; }]] },
+            changes: [['កំពុងលុបរួចហើយ', () => { dataState.clearHistoryInFlight = true; }], ['លុបនេះលែងស្តារបាន', () => { dataState.scanHistory = [{ ...row(), restoreBlocked: true }]; }], ['កញ្ចប់ថ្មីចូលជួរដែលសួរ', () => { dataState.scanHistory = [joined()]; }]] },
         { name: 'លុបជួរស្កេន', go: () => clearScanQueue(), done: () => scanQueueState.rows.length === 0,
             changes: [['ស្កេនថ្មីចូលជួរ', () => { enqueueScannedBarcodes(['Q1000000003']); }], ['ចំនួនដដែល តែលេខផ្សេង', () => { resetScanQueue(); enqueueScannedBarcodes(['Q1000000001', 'Q1000000004']); }]] },
         { name: 'Reset ចំនួនយករួច', go: () => resetPickupStats(), done: () => toasts.some((t) => t.includes('មិនអាច Reset បានទេ')),
@@ -297,6 +299,42 @@ describe('កន្លែងដែលសួរទាំង ៧', () => {
             });
         }
     }
+
+    for (const site of sites.slice(0, 4).filter((x) => x.name !== 'បិទ Barcode')) {
+        it(site.name + ' ៖ កញ្ចប់មួយចេញពីជួរ ឬជួរថ្មីចូលបញ្ជីពេលផ្ទាំងបើក ➜ នៅធ្វើតាមការយល់ព្រម', async () => {
+            await start(site);
+            step(() => { const r = row(); r.barcodes.pop(); dataState.scanHistory = [r, { ...row(), id: 'row_9', barcodes: [{ code: 'Z9', isClosed: false }] }]; });
+            step(() => byId('askYesBtn').click());
+            await settle();
+            expect(toasts).not.toContain(ASK_CHANGED_TEXT);
+            expect(site.done()).toBe(true);
+        });
+    }
+
+    it('⛔ សំណួរបិទ · បើក · លុបជួរ ប្រាប់លេខទូរស័ព្ទ និងចំនួនកញ្ចប់ដែលត្រូវធ្វើ', async () => {
+        const closed = row();
+        closed.isClosed = true;
+        closed.barcodes.forEach((b: any) => { b.isClosed = true; });
+        const half = row();
+        half.barcodes[0].isClosed = true;
+        const nameless = { ...row(), phone: 'គ្មានលេខ' };
+        const old = { ...row(), barcodes: undefined, count: 3 };
+        for (const [item, go, verb, phone, count] of [
+            [row(), () => toggleCloseStatus('row_1'), 'បិទ', '081000101', 2], [half, () => toggleCloseStatus('row_1'), 'បិទ', '081000101', 1], [closed, () => toggleCloseStatus('row_1'), 'បើក', '081000101', 2],
+            [nameless, () => toggleCloseStatus('row_1'), 'បិទ', 'គ្មានលេខ', 2], [old, () => toggleCloseStatus('row_1'), 'បិទ', '081000101', 3],
+            [half, () => deleteSingleItem('row_1'), 'លុប', '081000101', 2], [nameless, () => deleteSingleItem('row_1'), 'លុប', 'គ្មានលេខ', 2]
+        ] as [any, () => unknown, string, string, number][]) {
+            step(() => { dataState.scanHistory = [item]; });
+            step(() => { void go(); });
+            await settle();
+            const text = byId('askModal').querySelector('p')!.textContent!;
+            expect(text).toContain(verb);
+            expect(text).toContain('«' + phone + '»');
+            expect(text).toContain('(' + count + ' កញ្ចប់)');
+            step(() => byId('askCancelBtn').click());
+            await settle();
+        }
+    });
 
     it('focus នៅវាលអត្ថបទ ➜ «ត្រឡប់ក្រោយ» មិនបើក keyboard លើទូរសព្ទ/iPad', async () => {
         const input = document.createElement('input');

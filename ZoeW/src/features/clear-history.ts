@@ -5,7 +5,7 @@ import { rowOperationActive } from '../services/row-operation-lock';
 import { dataState, firebaseState } from '../core/state';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { TRASH_FINAL_CONFIRM_NOTE } from '../core/text';
-import { generateUniqueId, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
+import { generateUniqueId, rowCodes, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
 import { getManualZtoTrashMode } from './lookup-config';
 import { deleteSingleItem } from './entry-ops';
 import { getCurrentFilterLabel } from './export';
@@ -243,8 +243,13 @@ export async function clearHistory() {
     const finalNoteOf = (rows) => trashEntryIsFinal(getManualZtoTrashMode(), rows) ? TRASH_FINAL_CONFIRM_NOTE : '';
     const finalNote = finalNoteOf(clearedItems);
     const asked = new Set(clearedIds);
+    const askedCodes = new Set(clearedItems.flatMap(rowCodes));
+    const askedRowsHold = () => {
+        const rows = dataState.scanHistory.filter(row => asked.has(row.id));
+        return finalNoteOf(rows) === finalNote && rows.every(row => rowCodes(row).every(code => askedCodes.has(code)));
+    };
     if (!await askInApp(`តើអ្នកពិតជាចង់លុបទិន្នន័យក្នុងតម្រង «${filterLabel}» ចំនួន ${clearedIds.length} ធាតុមែនទេ? (ទិន្នន័យថ្ងៃផ្សេងមិនប៉ះពាល់ទេ)${finalNote}`,
-        '🗑️ លុប', () => !dataState.clearHistoryInFlight && finalNoteOf(dataState.scanHistory.filter(row => asked.has(row.id))) === finalNote)) return;
+        '🗑️ លុប', () => !dataState.clearHistoryInFlight && askedRowsHold())) return;
     const safeIdPattern = /^[a-zA-Z0-9_-]+$/;
     if (!firebaseState.dbRefHistory || !firebaseState.dbRefDeleted || !firebaseState.db || !firebaseState.fb || clearedIds.some(id => !safeIdPattern.test(id))) {
         showToast("⚠️ មិនអាចលុបប្រវត្តិបានទេ! សូមពិនិត្យការតភ្ជាប់ Firebase ហើយសាកល្បងម្តងទៀត។");

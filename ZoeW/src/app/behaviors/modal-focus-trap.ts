@@ -52,7 +52,7 @@ function noteTabDirection(e: KeyboardEvent): void {
     if (!layer || active?.closest(FOCUS_OUTSIDE_LAYER)) return;
     const items = focusableIn(layer);
     const ahead = tabBackwards ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
-    if (active && layer.contains(active) && items.some((el) => (active.compareDocumentPosition(el) & ahead) !== 0)) return;
+    if (active && layer.contains(active) && items.some((el) => el !== active && (active.compareDocumentPosition(el) & ahead) !== 0)) return;
     e.preventDefault();
     const next = items[tabBackwards ? items.length - 1 : 0];
     if (next && focusElementWithoutScroll(next)) revealUpTo(next, layer.parentElement);

@@ -216,20 +216,26 @@ function tellMissedPalmSignScan(code: string, reason: string) {
     return true;
 }
 
+function answerPalmSignScan(text: string, aloud: boolean) {
+    palmSignState.message = text;
+    if (aloud) showToast(text);
+    return true;
+}
+
 function palmSignPhotoPending() {
     return [...pendingPalmSignPhotos.values()].some((op) => op.current());
 }
 
-export function acceptPalmSignBarcode(raw: string, capturedPhoto?: string, replacePhoto = false) {
+export function acceptPalmSignBarcode(raw: string, capturedPhoto?: string, replacePhoto = false, aloud = capturedPhoto === undefined || replacePhoto) {
     if (!modalIsOpen('ztoPalmSignModal')) return false;
     if (palmSignState.confirmation) return tellMissedPalmSignScan(String(raw).trim(), 'សូមឆ្លើយការបញ្ជាក់កញ្ចប់ ' + palmSignState.confirmation.code + ' សិន');
     const code = palmSignCodeOf(raw);
-    if (!code) { palmSignState.message = 'Barcode នេះមិនមែនរបស់កញ្ចប់នេះទេ។'; return true; }
+    if (!code) return answerPalmSignScan('⚠️ Barcode (' + String(raw).trim() + ') មិនមែនរបស់កញ្ចប់ក្នុងផ្ទាំងនេះទេ។', aloud);
     if (palmSignState.busy) return tellMissedPalmSignScan(code, 'សូមរង់ចាំការងារ Sign មុនឲ្យរួចសិន');
     const unknown = palmSignState.results.find((row) => row.code === code && row.state === 'unknown');
-    if (unknown) { palmSignState.message = code + ' ៖ ' + unknown.message; return true; }
-    if (palmSignSigned(code)) { palmSignState.message = '✅ ' + code + ' Sign រួចហើយ'; return true; }
-    if (palmSignState.results.some((row) => row.code === code && row.state === 'queued')) { palmSignState.message = '⏳ ' + code + ' កំពុងរង់ចាំ ZTO'; return true; }
+    if (unknown) return answerPalmSignScan(code + ' ៖ ' + unknown.message, aloud);
+    if (palmSignSigned(code)) return answerPalmSignScan('✅ ' + code + ' Sign រួចហើយ', aloud);
+    if (palmSignState.results.some((row) => row.code === code && row.state === 'queued')) return answerPalmSignScan('⏳ ' + code + ' កំពុងរង់ចាំ ZTO', aloud);
     if (palmSignState.photos[code] && !replacePhoto) {
         if (!palmSignState.selectedCodes.includes(code)) palmSignState.selectedCodes = palmSignState.selectedCodes.concat(code);
         void dispatchPalmSignCode(code);
@@ -240,16 +246,16 @@ export function acceptPalmSignBarcode(raw: string, capturedPhoto?: string, repla
         const op = operation();
         pendingPalmSignPhotos.set(code, op);
         void capturePalmSignPhoto().then((photo) => {
-            if (op.current()) acceptPalmSignBarcode(code, photo);
+            if (op.current()) acceptPalmSignBarcode(code, photo, false, true);
         }).catch(() => {
-            if (op.current()) palmSignState.message = 'ចាប់រូបភាពមិនបាន។ សូមថតរូបកញ្ចប់នេះ ឬជ្រើសពី Gallery។';
+            if (op.current()) answerPalmSignScan('⚠️ ' + code + ' ៖ ចាប់រូបភាពមិនបាន។ សូមថតរូបកញ្ចប់នេះ ឬជ្រើសពី Gallery។', true);
         }).finally(() => {
             if (pendingPalmSignPhotos.get(code) === op) pendingPalmSignPhotos.delete(code);
         });
         return true;
     }
     const photo = capturedPhoto;
-    if (!photo) { palmSignState.message = 'សូមបើកកាមេរ៉ាដើម្បីចាប់រូបពេលស្កេន ឬថតរូបកញ្ចប់នេះ។'; return true; }
+    if (!photo) return answerPalmSignScan('⚠️ ' + code + ' ៖ សូមបើកកាមេរ៉ាដើម្បីចាប់រូបពេលស្កេន ឬថតរូបកញ្ចប់នេះ។', aloud);
     palmSignState.photos = { ...palmSignState.photos, [code]: photo };
     if (!palmSignState.selectedCodes.includes(code)) palmSignState.selectedCodes = palmSignState.selectedCodes.concat(code);
     palmSignState.message = '✅ បានស្កេន ' + code;

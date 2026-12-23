@@ -345,6 +345,8 @@ html.ios-standalone body.modal-keyboard .modal-content { overscroll-behavior-y: 
 
 .trash-more-row td { border-bottom: none; }
 .history-more-row td { border-bottom: none; }
+#entryTableResponsive .barcode-tag,
+.phone-title { overflow-wrap: anywhere; }
 .history-more-btn { background: #e2e8f0; color: var(--text-main); padding: 6px 12px; min-height: 32px; font-size: calc(11 * var(--fs-unit)); font-weight: 700; }
 .trash-more-btn { background: #e2e8f0; color: var(--text-main); padding: 6px 12px; min-height: 32px; font-size: calc(11 * var(--fs-unit)); font-weight: 700; }
 .trash-sum-card { display: block; width: 100%; min-width: 0; margin: 0; font: inherit; line-height: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }

@@ -951,6 +951,41 @@ it('⛔ A831 · «✍️ Sign» កញ្ចប់ទី ១ ពេលរូប�
     expect(modalIsOpen('ztoPalmSignModal')).toBe(false);
     expect((await queuedJobs()).map((job) => job.code).sort()).toEqual([CODE, SECOND]);
 });
+it('⛔ A837 · ស្កេនដោយម៉ាស៊ីន វាយ ឬជ្រើសរូប ហើយកញ្ចប់មិនបានបញ្ចូល ➜ toast ប្រាប់លេខ (សារក្នុងផ្ទាំងនៅក្រៅភ្នែកលើអេក្រង់ទាប) · កាមេរ៉ាផ្ទាល់មិនបាញ់ toast ដដែលៗ', async () => {
+    const told = vi.spyOn(toast, 'showToast').mockImplementation(() => 0 as any);
+    const said = (code: string) => told.mock.calls.filter(([m]) => String(m).includes(code)).length;
+    await openDispatch();
+    for (const [raw, photo, replace, times] of [
+        ['WRONG00001', undefined, false, 1], ['WRONG00002', undefined, false, 1], ['WRONG00003', PHOTO, true, 1], ['WRONG00004', PHOTO, false, 0]
+    ] as [string, string | undefined, boolean, number][]) {
+        expect(acceptPalmSignBarcode(raw, photo, replace)).toBe(true);
+        expect(said(raw)).toBe(times);
+        expect(palmSignState.message).toContain(raw);
+    }
+    vi.mocked(capturePalmSignPhoto).mockResolvedValueOnce('');
+    acceptPalmSignBarcode(CODE);
+    await vi.waitFor(() => expect(said(CODE)).toBe(1));
+    expect(palmSignState.message).toContain(CODE);
+    expect(palmSignState.photos[CODE]).toBeUndefined();
+    acceptPalmSignBarcode(CODE, '');
+    expect(said(CODE)).toBe(1);
+    vi.mocked(capturePalmSignPhoto).mockRejectedValueOnce(new Error('x'));
+    acceptPalmSignBarcode(SECOND);
+    await vi.waitFor(() => expect(said(SECOND)).toBe(1));
+    for (const state of ['signed', 'queued', 'unknown'] as const) {
+        told.mockClear();
+        palmSignState.results = [{ code: CODE, state, message: 'x' } as any];
+        acceptPalmSignBarcode(CODE);
+        expect([state, said(CODE)]).toEqual([state, 1]);
+        acceptPalmSignBarcode(CODE, PHOTO);
+        expect([state, said(CODE)]).toEqual([state, 1]);
+    }
+    told.mockClear();
+    palmSignState.results = [];
+    acceptPalmSignBarcode(CODE);
+    await vi.waitFor(() => expect(palmSignProof(CODE)).toBe('proof-' + CODE));
+    expect(told).not.toHaveBeenCalled();
+});
 it('📍 បិទផ្ទាំងពេល hardware scan រង់ចាំ GPS ➜ ចម្លើយរូបចាស់មិន Sign ឬបំពេញ session ថ្មី', async () => {
     await openDispatch([CODE]);
     let done!: (photo: string) => void;

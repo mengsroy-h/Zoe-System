@@ -28,6 +28,7 @@ try { chromium = require('playwright-core').chromium; } catch (e) { console.log(
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { localRestorePolicy } = require('./fixtures/trusted-restore-policy.cjs');
 const CHROME = process.env.MIRRORFUZZ_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 if (!fs.existsSync(CHROME)) { console.log('SKIP — រកមិនឃើញ Chromium នៅ ' + CHROME); process.exitCode = 0; process.exit(0); }
 const ROOT = process.env.MIRRORFUZZ_APP_DIR || path.join(__dirname, '../..');
@@ -42,7 +43,9 @@ const RUN0 = parseInt(process.env.MFUZZ_RUN0 || '0', 10);
 // សម្រាប់ **រកឃើញថ្នាក់ថ្មី** មិនមែនការពារថ្នាក់ចាស់ទេ (ថ្នាក់ចាស់ត្រូវ
 // មានការអះអាងឈ្មោះរបស់វាផ្ទាល់)។
 const RUNS = parseInt(process.env.MFUZZ_RUNS || '5', 10);
-const OPS = parseInt(process.env.MFUZZ_OPS || '8', 10);
+const OPS = parseInt(process.env.MFUZZ_OPS || '12', 10);
+const DEFAULT_SCOPE = !process.env.MFUZZ_RUN0 && !process.env.MFUZZ_RUNS && !process.env.MFUZZ_OPS;
+const OP_KINDS = ['close', 'open', 'price', 'priceClosed', 'remove', 'removeClosed', 'delete', 'restore', 'restoreRemovedClosed'];
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm' };
 const APP_ZONE = 'Asia/Phnom_Penh';
 
@@ -74,7 +77,7 @@ function serve(dir) {
     });
 }
 
-const LICENSE_STUB = 'window.ZoeLicense={getStatus:function(){return Promise.resolve({state:"active"});},setServerTimeOffset:function(){},syncServerTime:function(){return Promise.resolve();},activate:function(){return Promise.resolve({ok:true});},verifyKeyString:function(){return Promise.resolve({ok:true});},clearActivation:function(){}};';
+const LICENSE_STUB = 'window.ZoeLicense={getStatus:function(){return Promise.resolve({state:"active"});},setServerTimeOffset:function(){},syncServerTime:function(){return Promise.resolve();},activate:function(){return Promise.resolve({ok:true});},verifyKeyString:function(){return Promise.resolve({ok:true});},clearActivation:function(){}};' + require('./browser-clock-fixture.cjs').CLOCK_FIXTURE;
 
 const FAKE_SDK = function (seed) {
     const store = JSON.parse(JSON.stringify(seed));
@@ -166,7 +169,7 @@ function buildSeed(rand) {
             const cod = Math.round((rand() * 40 + 0.07) * 100) / 100;
             const dod = Math.round((rand() * 6 + 0.03) * 100) / 100;
             barcodes.push({ code: 'F' + i + 'X' + j, time: '09:0' + j, cod: cod, dod: dod, locker: 'N/A',
-                isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: now - 1000 * (j + 1) });
+                isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: now - 1000 * (j + 1), src: 'sheet' });
             ledgerCod = Math.round((ledgerCod + cod) * 100) / 100;
             ledgerDod = Math.round((ledgerDod + dod) * 100) / 100;
             ledgerCount++;
@@ -185,6 +188,7 @@ function buildSeed(rand) {
             zoew_daily_revenue_cod_dod: { [d]: { codDollar: ledgerCod, dodDollar: ledgerDod, totalCount: ledgerCount } },
             zoew_monthly_revenue_cod_dod: { [d.substring(0, 7)]: { codDollar: ledgerCod, dodDollar: ledgerDod, totalCount: ledgerCount } },
             zoew_daily_pickup_cod_dod: {}, zoew_daily_collected_cod_dod: {}, zoew_barcode_registry: {},
+            zoew_restore_policy: { shop: localRestorePolicy('https://fake-default-rtdb.firebaseio.com') },
             zoew_settings: { exchange_rate: 4100 }
         },
         day: d
@@ -236,17 +240,64 @@ const READ_STATE = () => {
     };
 };
 
+// ⛔ ប្រតិបត្តិការនីមួយៗត្រូវ **កើតឡើងពិតលើ server** ៖ App ដែលបដិសេធ (វគ្គ · នាឡិកា · គោលការណ៍ស្តារ មិនទាន់ផ្ទៀង) មិនផ្លាស់ប្តូរអ្វី
+// ➜ កញ្ចក់ទទេ = ចំណូលទទេ ➜ អយស្ករទាំងអស់ពិតដោយស្វ័យប្រវត្តិ។ ដូច្នេះការមិនកើតឡើងជា **ការធ្លាក់** មិនមែនការរំលង។
+const LANDED = (act) => {
+    const s = window.__fakeStore;
+    const hist = s.zoew_scan_history_cod_dod || {};
+    const trash = s.zoew_recently_deleted_cod_dod || {};
+    const find = (map, code) => Object.keys(map).map((id) => (map[id].barcodes || []).find((b) => b && b.code === code)).find(Boolean) || null;
+    const live = act.codes.map((code) => find(hist, code));
+    const binned = act.codes.map((code) => find(trash, code));
+    if (act.op === 'close') return live.every((b) => b && b.isClosed === true);
+    if (act.op === 'open') return live.every((b) => b && b.isClosed === false);
+    if (act.op === 'price' || act.op === 'priceClosed') return live.every((b) => b && Number(b.cod) === act.cod && Number(b.dod) === act.dod);
+    if (act.op === 'remove' || act.op === 'removeClosed') return live.every((b) => !b) && binned.every((b) => b && b.isDeducted === true);
+    if (act.op === 'delete') return live.every((b) => !b) && binned.every(Boolean);
+    return binned.every((b) => !b) && live.every((b) => b && b.isDeducted === false);
+};
+const RUN_OP = async (act) => {
+    const id = act.id, code = act.codes[0];
+    if (act.op === 'close' || act.op === 'open') return void await window.applyBarcodeCloseChange(id, code, act.op === 'close', { silent: true, showModal: false });
+    if (act.op === 'remove' || act.op === 'removeClosed') return void await window.removeSingleBarcode(id, code);
+    if (act.op === 'delete') return void await window.deleteSingleItem(id);
+    if (act.op === 'restore') {
+        window.promptRestoreDeletedItem(id);
+        await new Promise((r) => setTimeout(r, 120));
+        return void await window.executeRestoreItem();
+    }
+    // ⛔ ការកែទឹកប្រាក់ឆ្លងកាត់ **ប្រអប់ពិត** (DOM) មិនមែន helper ដាច់ដោយឡែក ៖ ប្រអប់ដែល App មិនបើក ➜ អ្នកប្រើវាយមិនបាន
+    window.openEditBarcodePriceModal(id, code);
+    const dialog = () => { const m = document.getElementById('editBarcodePriceModal'); return !!m && getComputedStyle(m).display !== 'none'; };
+    for (let i = 0; i < 30 && !dialog(); i++) await new Promise((r) => setTimeout(r, 16));
+    if (!dialog()) throw new Error('ប្រអប់កែតម្លៃមិនបើក');
+    document.getElementById('editBcCodInput').value = String(act.cod);
+    document.getElementById('editBcDodInput').value = String(act.dod);
+    await window.saveEditedBarcodePrice();
+};
+const landedOps = new Map();
+
 async function runOne(page, runIndex, day) {
     const rand = rng(1000 + runIndex * 7919);
     const trace = [];
+    const readSettled = async () => {
+        let st;
+        for (let i = 0; i < 40; i++) {
+            st = await page.evaluate(READ_STATE);
+            if (brokenInvariants(st).length === 0) break;
+            await page.waitForTimeout(100);
+        }
+        return st;
+    };
     for (let step = 0; step < OPS; step++) {
         const snap = await page.evaluate(() => {
             const s = window.__fakeStore;
             const hist = s.zoew_scan_history_cod_dod || {};
             const trash = s.zoew_recently_deleted_cod_dod || {};
+            const codesOf = (map) => Object.keys(map).map((id) => [id, (map[id].barcodes || []).filter((b) => b && b.code).map((b) => b.code)]);
             const open = [], closed = [];
             Object.keys(hist).forEach((id) => {
-                (hist[id].barcodes || []).forEach((b) => { if (b && b.code) (b.isClosed ? closed : open).push([id, b.code]); });
+                (hist[id].barcodes || []).forEach((b) => { if (b && b.code) (b.isClosed ? closed : open).push([id, [b.code]]); });
             });
             // ⛔ ការស្តារ **កញ្ចប់ដែលយករួច ហើយត្រូវដក** ជាស្នាមភ្ជាប់ដែលពិបាក
             // ប៉ះជាងគេ ៖ វាជាផ្លូវតែមួយដែលទាមទារ **ការសាងកញ្ចក់ឡើងវិញ**។
@@ -254,10 +305,8 @@ async function runOne(page, runIndex, day) {
             // mutation «ដក `reconcileCollectedHistory` ចេញពី `executeRestoreItem`»
             // **រស់រាន** ១២ run × ៩ op។ ដូច្នេះជួរស្តារត្រូវ **លម្អៀង** ទៅ
             // គោលដៅនោះ ⛔ មិនមែនបង្កើន run (នោះជាការសំណាង មិនមែនការគ្រប)។
-            const trashClosed = Object.keys(trash).filter((id) => (trash[id].barcodes || [])
-                .some((b) => b && b.isClosed) && trash[id].trashReason === 'remove');
-            return { open: open, closed: closed, hist: Object.keys(hist),
-                trash: Object.keys(trash), trashClosed: trashClosed };
+            const trashClosed = codesOf(trash).filter(([id]) => trash[id].trashReason === 'remove' && (trash[id].barcodes || []).some((b) => b && b.isClosed));
+            return { open: open, closed: closed, hist: codesOf(hist), trash: codesOf(trash), trashClosed: trashClosed };
         });
         const choices = [];
         if (snap.open.length) choices.push('close', 'remove');
@@ -268,58 +317,40 @@ async function runOne(page, runIndex, day) {
         for (let w = 0; w < 2 && snap.trashClosed.length; w++) choices.push('restore');
         if (!choices.length) break;
         const op = choices[Math.floor(rand() * choices.length)];
-        try {
-            if (op === 'close' || op === 'remove') {
-                const pick = snap.open[Math.floor(rand() * snap.open.length)];
-                if (op === 'close') {
-                    trace.push('close ' + pick[1]);
-                    await page.evaluate((p) => window.applyBarcodeCloseChange(p[0], p[1], true, { silent: true, showModal: false }), pick);
-                } else {
-                    trace.push('remove ' + pick[1]);
-                    await page.evaluate((p) => window.removeSingleBarcode(p[0], p[1]), pick);
-                }
-            } else if (op === 'price' || op === 'priceClosed') {
-                // ⛔ ការកែទឹកប្រាក់ឆ្លងកាត់ **ប្រអប់ពិត** (DOM) មិនមែន helper ដាច់ដោយឡែក
-                const pool = op === 'priceClosed' ? snap.closed : snap.open.concat(snap.closed);
-                const pick = pool[Math.floor(rand() * pool.length)];
-                const nc = Math.round((rand() * 30 + 0.11) * 100) / 100;
-                const nd = Math.round((rand() * 4 + 0.09) * 100) / 100;
-                trace.push('price ' + pick[1] + '=' + nc + '/' + nd);
-                await page.evaluate((a) => {
-                    window.openEditBarcodePriceModal(a[0], a[1]);
-                    document.getElementById('editBcCodInput').value = String(a[2]);
-                    document.getElementById('editBcDodInput').value = String(a[3]);
-                    return window.saveEditedBarcodePrice();
-                }, [pick[0], pick[1], nc, nd]);
-            } else if (op === 'open' || op === 'removeClosed') {
-                const pick = snap.closed[Math.floor(rand() * snap.closed.length)];
-                if (op === 'open') {
-                    trace.push('open ' + pick[1]);
-                    await page.evaluate((p) => window.applyBarcodeCloseChange(p[0], p[1], false, { silent: true, showModal: false }), pick);
-                } else {
-                    trace.push('removeClosed ' + pick[1]);
-                    await page.evaluate((p) => window.removeSingleBarcode(p[0], p[1]), pick);
-                }
-            } else if (op === 'delete') {
-                const id = snap.hist[Math.floor(rand() * snap.hist.length)];
-                trace.push('delete ' + id);
-                await page.evaluate((i) => window.deleteSingleItem(i), id);
-            } else if (op === 'restore') {
-                const pool = snap.trashClosed.length ? snap.trashClosed : snap.trash;
-                const id = pool[Math.floor(rand() * pool.length)];
-                trace.push('restore ' + id);
-                await page.evaluate((i) => window.promptRestoreDeletedItem(i), id);
-                await page.waitForTimeout(120);
-                await page.evaluate(() => window.executeRestoreItem());
+        const pool = op === 'close' || op === 'remove' ? snap.open
+            : op === 'open' || op === 'removeClosed' || op === 'priceClosed' ? snap.closed
+                : op === 'price' ? snap.open.concat(snap.closed)
+                    : op === 'delete' ? snap.hist : (snap.trashClosed.length ? snap.trashClosed : snap.trash);
+        const [id, codes] = pool[Math.floor(rand() * pool.length)];
+        const act = { op, id, codes, removedClosed: op === 'restore' && snap.trashClosed.length > 0 };
+        if (op === 'price' || op === 'priceClosed') {
+            act.cod = Math.round((rand() * 30 + 0.11) * 100) / 100;
+            act.dod = Math.round((rand() * 4 + 0.09) * 100) / 100;
+        }
+        const step1 = op + ' ' + codes.join('+') + (act.cod === undefined ? '' : '=' + act.cod + '/' + act.dod);
+        let landed = false, why = '';
+        // App អាចសុំរង់ចាំ (ប្រតិបត្តិការមុនលើជួរដដែលកំពុងផ្ទៀង) ➜ អ្នកប្រើចុចម្តងទៀត ៖ ត្រឹម ៣ ដង
+        for (let attempt = 0; attempt < 3 && !landed; attempt++) {
+            why = await page.evaluate(RUN_OP, act).then(() => '', (e) => 'បោះ ' + String(e && e.message).slice(0, 160));
+            for (let i = 0; i < 30 && !landed; i++) {
+                landed = await page.evaluate(LANDED, act);
+                if (!landed) await page.waitForTimeout(100);
             }
-        } catch (e) { trace.push('THREW:' + String(e && e.message).slice(0, 80)); }
-        await page.waitForTimeout(op === 'restore' ? 1400 : 700);
-        checkInvariants(await page.evaluate(READ_STATE),
-            'run=' + runIndex + ' ក្រោយ «' + trace[trace.length - 1] + '»');
+            if (!landed && !why) why = await page.evaluate(() => [...document.querySelectorAll('#toastContainer .toast')].map((el) => el.textContent).join(' | '));
+        }
+        trace.push(step1 + (landed ? '' : ' ✗'));
+        ok('[run=' + runIndex + '] ⛔ ប្រតិបត្តិការ «' + step1 + '» កើតឡើងពិតលើ server', landed, why);
+        const kind = act.removedClosed ? 'restoreRemovedClosed' : op;
+        if (landed) landedOps.set(kind, (landedOps.get(kind) || 0) + 1);
+        if (!landed) return;
+        const st = await readSettled();
+        checkInvariants(st, 'run=' + runIndex + ' ក្រោយ «' + step1 + '» ops=[' + trace.join(' ➜ ') + ']');
+        // ជំហានបន្ទាប់ពីកញ្ចក់ខូច គ្រាន់តែរាយកំហុសដដែលឡើងវិញ ➜ ឈប់ run នេះ
+        if (brokenInvariants(st).length) return;
     }
-    const st = await page.evaluate(READ_STATE);
-    checkInvariants(st, 'run=' + runIndex + ' ចុងក្រោយ ops=[' + trace.join(' ➜ ') + ']');
-    return st;
+    // ការសរសេរយឺតក្រោយប្រតិបត្តិការចុងក្រោយ ក៏មិនត្រូវបំបែកកញ្ចក់ដែរ
+    await page.waitForTimeout(400);
+    checkInvariants(await readSettled(), 'run=' + runIndex + ' ចុងក្រោយ ops=[' + trace.join(' ➜ ') + ']');
 }
 
 // ⛔ **អយស្ករត្រូវឈរ *គ្រប់ពេល* មិនមែនត្រឹមចុងលំដាប់** ៖ ការអះអាងតែនៅចុង
@@ -330,21 +361,24 @@ async function runOne(page, runIndex, day) {
 // ត្រូវការលំដាប់ផ្ទុយបេះបិទ។ ⛔ ការដោះស្រាយ **មិនមែន** ការបង្កើន run ឬ
 // ទម្ងន់ (នោះជាការសំណាង ហើយការចាប់មួយបាត់ការចាប់មួយទៀត) — វាគឺការវាស់
 // **ក្រោយរាល់ប្រតិបត្តិការ** ➜ ស្នាមភ្ជាប់ទាំង ២ ត្រូវវាស់ដោយរចនាសម្ព័ន្ធ។
-function checkInvariants(st, tag) {
-    ok('[' + tag + '] Σ កញ្ចក់ = Σ barcode `isClosed && !isDeducted`',
-        Math.abs(st.mirrorTotal - st.expected) < 0.005,
-        'កញ្ចក់=' + st.mirrorTotal + ' រំពឹង=' + st.expected + '\n        mirror=' + JSON.stringify(st.mirror));
+function invariantsOf(st) {
     const dupKeys = Object.keys(st.mirrorDaysOfKey).filter((k) => st.mirrorDaysOfKey[k].length > 1);
-    ok('[' + tag + '] គ្មានកូនសោឈរលើ ២ ថ្ងៃ', dupKeys.length === 0, JSON.stringify(dupKeys.map((k) => k + '@' + st.mirrorDaysOfKey[k].join(','))));
     const missing = Object.keys(st.closedKeys).filter((k) => !(k in st.mirrorValue));
-    ok('[' + tag + '] រាល់ barcode បិទ (មិនដក) មានធាតុកញ្ចក់', missing.length === 0, JSON.stringify(missing));
     const ghosts = Object.keys(st.mirrorValue).filter((k) => !(k in st.closedKeys));
-    ok('[' + tag + '] គ្មានធាតុកញ្ចក់កំព្រា (barcode បើកវិញ ឬដករួច)', ghosts.length === 0, JSON.stringify(ghosts));
     const wrongValue = Object.keys(st.closedKeys).filter((k) => (k in st.mirrorValue) && Math.abs(st.mirrorValue[k] - st.closedKeys[k]) >= 0.005);
-    ok('[' + tag + '] តម្លៃកញ្ចក់ត្រូវនឹងតម្លៃ barcode ពិត', wrongValue.length === 0,
-        JSON.stringify(wrongValue.map((k) => k + ': កញ្ចក់=' + st.mirrorValue[k] + ' ពិត=' + st.closedKeys[k])));
-    ok('[' + tag + '] គ្មានការបដិសេធពី rules', st.rejected.length === 0, JSON.stringify(st.rejected.slice(0, 3)));
+    return [
+        ['Σ កញ្ចក់ = Σ barcode `isClosed && !isDeducted`', Math.abs(st.mirrorTotal - st.expected) < 0.005,
+            'កញ្ចក់=' + st.mirrorTotal + ' រំពឹង=' + st.expected + '\n        mirror=' + JSON.stringify(st.mirror)],
+        ['គ្មានកូនសោឈរលើ ២ ថ្ងៃ', dupKeys.length === 0, JSON.stringify(dupKeys.map((k) => k + '@' + st.mirrorDaysOfKey[k].join(',')))],
+        ['រាល់ barcode បិទ (មិនដក) មានធាតុកញ្ចក់', missing.length === 0, JSON.stringify(missing)],
+        ['គ្មានធាតុកញ្ចក់កំព្រា (barcode បើកវិញ ឬដករួច)', ghosts.length === 0, JSON.stringify(ghosts)],
+        ['តម្លៃកញ្ចក់ត្រូវនឹងតម្លៃ barcode ពិត', wrongValue.length === 0,
+            JSON.stringify(wrongValue.map((k) => k + ': កញ្ចក់=' + st.mirrorValue[k] + ' ពិត=' + st.closedKeys[k]))],
+        ['គ្មានការបដិសេធពី rules', st.rejected.length === 0, JSON.stringify(st.rejected.slice(0, 3))]
+    ];
 }
+function brokenInvariants(st) { return invariantsOf(st).filter(([, holds]) => !holds); }
+function checkInvariants(st, tag) { invariantsOf(st).forEach(([label, holds, detail]) => ok('[' + tag + '] ' + label, holds, detail)); }
 
 async function main() {
     console.log('=== collected-mirror-fuzz — កញ្ចក់ «ចំណូលប្រចាំថ្ងៃ» លើលំដាប់ចៃដន្យ ===');
@@ -369,6 +403,8 @@ async function main() {
                 return route.abort();
             });
             await page.addInitScript('window.localStorage.setItem("zoew_firebase_config", ' + JSON.stringify(JSON.stringify({ apiKey: 'k', databaseURL: 'https://fake-default-rtdb.firebaseio.com', projectId: 'p' })) + ');');
+            // Sheet Lookup ភ្ជាប់ ➜ ប្រអប់កែតម្លៃបើក (ZTO ឬគ្មានប្រភព ➜ App ចាក់សោការកែប្រាក់)
+            await page.addInitScript('window.localStorage.setItem("zoew_lookup_api_config", ' + JSON.stringify(JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/AKfycb/exec?code={barcode}' })) + ');');
             await page.addInitScript('(' + FAKE_SDK.toString() + ')(' + JSON.stringify(built.seed) + ');');
             await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
             await page.waitForTimeout(2200);
@@ -381,11 +417,14 @@ async function main() {
                 await runOne(page, run, built.day);
                 const unh = await page.evaluate(() => window.__unhandled || []);
                 ok('[run=' + run + '] គ្មានការបដិសេធ promise ដែលគ្មានអ្នកចាប់', unh.length === 0, JSON.stringify(unh.slice(0, 3)));
+                ok('[run=' + run + '] គ្មានកំហុស JavaScript ក្នុងទំព័រ', errors.length === 0, JSON.stringify(errors.slice(0, 3)));
             }
             await ctx.close().catch(() => {});
             if (!bootedOnce) break;
         }
         if (!bootedOnce) ok('⛔ ជាន់អប្បបរមា៖ App boot យ៉ាងតិចម្តង', false, 'App មិន boot សោះ');
+        console.log('ប្រតិបត្តិការដែលកើតឡើងពិត ៖ ' + OP_KINDS.map((kind) => kind + ' ' + (landedOps.get(kind) || 0)).join(' · '));
+        if (DEFAULT_SCOPE && bootedOnce) OP_KINDS.forEach((kind) => ok('⛔ ជាន់អប្បបរមា៖ ប្រតិបត្តិការ «' + kind + '» កើតឡើងយ៉ាងតិចម្តង', landedOps.get(kind) > 0));
     } finally {
         await browser.close().catch(() => {});
         server.close();

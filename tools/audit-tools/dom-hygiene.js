@@ -102,7 +102,14 @@ const acceptedUsed = new Set();
 // `siApiPasswordInput` ក្នុង DOM ឥឡូវរស់នៅក្នុង `ZoeW/src/**` ➜ ការស្កេន
 // ZoeW គ្របពួកវារួចហើយ។ ⛔ កុំបន្ថយវិសាលភាពនៃឯកសារដែលស្កេន — នោះជាថ្នាក់
 // «checker ស្កេនឯកសារណាខ្លះ» ដដែលនឹង 2.12.1 · 2.16.0 · 2.19.1។
-for (const app of ['ZoeW', 'ZoeKeyGen']) {
+// `node dom-hygiene.js ZoeKeyGen` ៖ វាស់តែ app មួយ (តេស្តនៃ checker នេះបង្កើតតែកូដ KeyGen) · `run-all.sh` មិនដាក់ឈ្មោះ ➜ វាស់ទាំងពីរ
+const APPS = ['ZoeW', 'ZoeKeyGen'];
+const only = process.argv.slice(2);
+if (only.some((app) => !APPS.includes(app))) {
+    console.log('❌ មិនស្គាល់ app ៖ ' + only.join(' '));
+    process.exit(2);
+}
+for (const app of only.length ? only : APPS) {
     const src = fs.readFileSync(root + '/' + app + '/app.js', 'utf8');
     const programs = modulePrograms(src, path.join(root, app, 'app.js'), { ecmaVersion: 2022, sourceType: 'script' });
 
@@ -293,10 +300,10 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) {
     gaps.forEach(([id, line]) => console.log('    ⚠ ' + id + '   (first written at ' + at('app.js', line, app) + ')'));
 }
 // ការលើកលែងដែលគ្មាន id ណាប្រើ នឹងលាក់ការលេចធ្លាយពិតពេលឈ្មោះនោះត្រូវប្រើឡើងវិញ ➜ លុបចេញពីបញ្ជី
-const deadAccepted = Object.keys(ACCEPTED).filter((id) => !acceptedUsed.has(id));
+const deadAccepted = only.length ? [] : Object.keys(ACCEPTED).filter((id) => !acceptedUsed.has(id));
 totalGaps += deadAccepted.length;
 deadAccepted.forEach((id) => console.log('    ⚠ ACCEPTED.' + id + ' ៖ គ្មាន id ណាប្រើការលើកលែងនេះទៀត'));
 console.log(totalGaps === 0
-    ? '\n✅ គ្មានវាលដែលនៅសល់ទិន្នន័យក្នុង DOM ក្រោយចាកចេញទេ'
+    ? '\n✅ គ្មានវាលដែលនៅសល់ទិន្នន័យក្នុង DOM ក្រោយចាកចេញទេ' + (only.length ? ' (វាស់តែ ' + only.join(' · ') + ')' : '')
     : '\n❌ ' + totalGaps + ' វាល');
 process.exit(totalGaps === 0 ? 0 : 1);

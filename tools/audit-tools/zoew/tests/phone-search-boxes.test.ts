@@ -1,8 +1,9 @@
 // A828 · ប្រអប់ស្វែងរកលេខទូរស័ព្ទទាំង ៥ (ទំព័រដើម · លេខស្នើ · បានបញ្ចូលថ្ងៃនេះ · ទីតាំង · ធុងសំរាម) ប្រើច្បាប់តែមួយ។
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refTo } from '../../../../ZoeW/src/app/refs';
+import { phoneSearchKeyDown, pickPhoneSuggestion } from '../../../../ZoeW/src/app/behaviors/phone-search';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
-import { collectPhoneSuggestions, searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
+import { collectPhoneSuggestions, renderPhoneSuggestions, searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
 import { trashGroupMatchesQuery } from '../../../../ZoeW/src/features/trash';
 import { renderEntryList, renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
 
@@ -61,4 +62,39 @@ it('អត្ថបទដែលមិនមែនលេខទូរស័ព្�
     expect(BOXES['ធុងសំរាម']('ztx1')).toEqual([OTHER]);
     expect(BOXES['បានបញ្ចូលថ្ងៃនេះ']('zz022')).toEqual([]);
     expect(BOXES['ធុងសំរាម']('zz022')).toEqual([]);
+});
+
+describe('ជ្រើសលេខស្នើក្រោមប្រអប់ស្វែងរក', () => {
+    const press = (key: string) => { const prevented = vi.fn(); phoneSearchKeyDown({ key, preventDefault: prevented }); return prevented.mock.calls.length === 1; };
+    const box = () => (document.getElementById('searchPhoneInput') as HTMLInputElement).value;
+    const offer = (query: string) => { type('searchPhoneInput', query); uiState.historyView = null as any; renderPhoneSuggestions(collectPhoneSuggestions(query)); uiState.phoneSuggestOpen = true; };
+
+    it('⬇️⬆️ រំកិលជាវង់ · Enter យកលេខដែលជ្រើស ➜ ប្រអប់ពេញលេខ បញ្ជីនៅតែលេខនោះ ហើយការស្នើបិទ', () => {
+        offer('0');
+        const offered = uiState.phoneSuggestItems.map((row: any) => row.phone);
+        expect([...offered].sort()).toEqual([OTHER, TAIL, TWO].sort());
+        const seen = ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp'].map((key) => [press(key), uiState.phoneSuggestActiveIndex]);
+        expect(seen).toEqual([[true, 0], [true, 1], [true, 2], [true, 0], [true, 2], [true, 1]]);
+        expect(press('Enter')).toBe(true);
+        expect([box(), phones(uiState.historyView), uiState.phoneSuggestOpen, uiState.phoneSuggestItems]).toEqual([offered[1], [offered[1]], false, []]);
+    });
+
+    it('ចុចលើលេខស្នើ ➜ យកលេខនោះ · លេខរៀងក្រៅបញ្ជី ➜ មិនធ្វើអ្វី', () => {
+        offer('0');
+        const second = uiState.phoneSuggestItems[1].phone;
+        pickPhoneSuggestion(9);
+        expect([box(), uiState.phoneSuggestOpen]).toEqual(['0', true]);
+        pickPhoneSuggestion(1);
+        expect([box(), phones(uiState.historyView), uiState.phoneSuggestOpen]).toEqual([second, [second], false]);
+    });
+
+    it('Enter ដោយមិនជ្រើស ➜ ស្វែងរកតាមអ្វីដែលវាយ · Escape ➜ បិទការស្នើ មិនស្វែងរក', () => {
+        offer('022');
+        press('Escape');
+        expect([uiState.phoneSuggestOpen, uiState.phoneSuggestItems, uiState.historyView]).toEqual([false, [], null]);
+        offer('022');
+        expect(press('Enter')).toBe(false);
+        expect([box(), phones(uiState.historyView), uiState.phoneSuggestOpen]).toEqual(['022', [OTHER], false]);
+        expect(press('ArrowDown'), 'គ្មានលេខស្នើ ➜ គ្រាប់ព្រួញដំណើរការធម្មតា').toBe(false);
+    });
 });

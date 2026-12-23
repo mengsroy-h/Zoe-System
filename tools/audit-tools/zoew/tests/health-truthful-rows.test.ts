@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { firebaseState, lookupState } from '../../../../ZoeW/src/core/state';
-import { healthDatabaseLiveRow, healthLicenseRow, healthLookupRow, healthSheetScriptRow, SHEET_SCRIPT_VERSION_EXPECTED } from '../../../../ZoeW/src/features/health-check';
+import { healthAgeText, healthDatabaseLiveRow, healthLicenseRow, healthLookupRow, healthSheetScriptRow, SHEET_SCRIPT_VERSION_EXPECTED } from '../../../../ZoeW/src/features/health-check';
 import { retryTransientLookupResponse } from '../../../../ZoeW/src/services/network';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { acceptFixtureSession } from './helpers/accepted-session';
@@ -85,4 +85,14 @@ it('ការពិនិត្យហាងមានរបងកម្មសិ�
     expect(observation.current()).toBe(true);
     firebaseState.authGeneration++;
     expect(observation.current()).toBe(false);
+});
+it('អាយុទិន្នន័យ ៖ វិនាទី ➜ នាទី ➜ ម៉ោង · មិនដែលទាញ ➜ «មិនស្គាល់»', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    try {
+        const at = Date.now();
+        const after = (ms: number) => { vi.setSystemTime(at + ms); return healthAgeText(at); };
+        expect([after(0), after(59_000), after(5 * 60_000), after(59 * 60_000), after(3 * 3_600_000)])
+            .toEqual(['0 វិនាទីមុន', '59 វិនាទីមុន', '5 នាទីមុន', '59 នាទីមុន', '3 ម៉ោងមុន']);
+        expect(healthAgeText(0)).toBe('មិនស្គាល់');
+    } finally { vi.useRealTimers(); }
 });

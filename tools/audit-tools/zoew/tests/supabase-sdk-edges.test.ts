@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SB_ACCOUNT_BLOCKED_TEXT, SB_LOGIN_DOMAIN_DEFAULT, createSupabaseSdk } from '../../../../ZoeW/src/services/supabase-sdk';
+import { SB_ACCOUNT_BLOCKED_TEXT, SB_LOGIN_DOMAIN_DEFAULT, SB_SESSION_ENDED_TEXT, createSupabaseSdk } from '../../../../ZoeW/src/services/supabase-sdk';
 import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_STORAGE_KEY, createModeStorage, createSupabaseTransport } from '../../../../ZoeW/src/services/supabase-transport';
 import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
 import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
@@ -19,15 +19,15 @@ const cleanups: Array<() => any> = [];
 beforeEach(() => { vi.stubGlobal('BroadcastChannel', undefined); localStorage.clear(); });
 afterEach(async () => { for (const off of cleanups.splice(0)) await off(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
 
-function boot(rpcs: Record<string, () => any>, config: any = {}) {
+function boot(rpcs: Record<string, (body?: any) => any>, config: any = {}) {
     const local = memStore(), temp = memStore(), blocked: string[] = [], logins: string[] = [];
     const fetch = async (input: any, init?: any) => {
         const url = String(input?.url || input);
         if (url.includes('grant_type=password')) logins.push(JSON.parse(init.body).email);
         if (url.includes('/auth/v1/logout')) return new Response(null, { status: 204 });
-        if (url.includes('/auth/v1/token')) return json(session());
-        const name = url.split('/rest/v1/rpc/')[1];
-        if (rpcs[name]) return rpcs[name]();
+        if (url.includes('/auth/v1/token')) return rpcs.token ? rpcs.token() : json(session());
+        const name = url.split('/rest/v1/rpc/')[1] || url.split('/functions/v1/')[1] || url.split('/auth/v1/')[1];
+        if (rpcs[name]) return rpcs[name](init?.body ? JSON.parse(init.body) : undefined);
         if (name === 'my_account') return json([ROW]);
         if (name === 'zoe_now') return json(Date.now());
         return json({ seq: 1, more: false, reset: true, tenant: 't1', now: Date.now(), rows: [] });
@@ -147,4 +147,87 @@ it('ហាងចាស់ដែលបិទហើយ ៖ storage របស់វ
     transport.close();
     await vi.advanceTimersByTimeAsync(11000);
     expect(vi.getTimerCount(), 'បិទមុន supabase-js ចាប់ផ្តើមចប់ ➜ គ្មានវដ្តបន្ត token (ពិដានផ្តាច់ realtime 10 វិ. ផុតហើយ)').toBe(0);
+});
+
+describe('ចូលមិនបាន ➜ បុគ្គលិកឃើញមូលហេតុពិត', () => {
+    const WRONG = 'ឈ្មោះគណនី ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ', OFFLINE = 'ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត';
+    const refused = (status: number, code: string) => () => json({ code: status, error_code: code, msg: code.replace(/_/g, ' ') }, status);
+    it.each([
+        ['ពាក្យសម្ងាត់ខុស', refused(400, 'invalid_credentials'), WRONG],
+        ['គណនីមិនទាន់បញ្ជាក់', refused(400, 'email_not_confirmed'), 'គណនីនេះមិនទាន់បានបញ្ជាក់ — សូមទាក់ទងអ្នកលក់'],
+        ['សាកញឹកពេក', refused(429, 'over_request_rate_limit'), 'ព្យាយាមញឹកពេក — សូមរង់ចាំបន្តិច ហើយសាកម្តងទៀត'],
+        ['Server ខូច', refused(500, 'unexpected_failure'), 'ចូលប្រព័ន្ធមិនបានទេ (500)'],
+        ['គ្មានបណ្តាញ', () => { throw new TypeError('Failed to fetch'); }, OFFLINE]
+    ] as const)('%s', async (_name, token, said) => {
+        const { sdk, auth, local } = boot({ token });
+        await expect(sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456')).rejects.toThrow(new Error(said));
+        expect([auth.currentUser, local.getItem(SB_AUTH_STORAGE_KEY)]).toEqual([null, null]);
+    });
+
+    it('ពាក្យសម្ងាត់ត្រូវ តែអានគណនីហាងមិនបាន ➜ មិនទុកឲ្យចូលពាក់កណ្តាល', async () => {
+        const { sdk, auth, local } = boot({ my_account: () => { throw new TypeError('Failed to fetch'); } });
+        await expect(sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456')).rejects.toThrow(new Error(OFFLINE));
+        expect([auth.currentUser, sdk.accountOf(auth), local.getItem(SB_AUTH_STORAGE_KEY)]).toEqual([null, null, null]);
+    });
+
+    it('ប្តូរហាងពេលការចូលកំពុងរង់ចាំ ➜ ការចូលចាស់ចប់ដោយសារ «សម័យបានបញ្ចប់» មិនចូលហាងចាស់', async () => {
+        let answer!: () => void;
+        const { sdk, app, auth } = boot({ my_account: () => new Promise((resolve) => { answer = () => resolve(json([ROW])); }) });
+        const signing = sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456').then(() => 'ចូលបាន', (error: any) => error?.message);
+        await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+        await sdk.deleteApp(app);
+        answer();
+        expect([await signing, auth.currentUser]).toEqual([SB_SESSION_ENDED_TEXT, null]);
+    });
+});
+
+it('ឧបករណ៍ក្នុងហាង ៖ បញ្ជី និងឈ្មោះទៅ Server ត្រឹមត្រូវ · ចម្លើយខុសទម្រង់មិនក្លាយជា «គ្មានឧបករណ៍» · មុនចូល ➜ មិនសួរ', async () => {
+    const devices = [{ closer: 'AAAA', label: 'តុមុខ', model: 'Pixel', mine: true }];
+    let list: any = devices, saved: any = true;
+    const asked: any[] = [];
+    const { sdk, app, auth } = boot({ list_my_shop_devices: () => json(list), set_my_shop_device_label: (body) => { asked.push(body); return json(saved); } });
+    expect([await sdk.listShopDevices(auth), await sdk.setShopDeviceLabel(auth, 'AAAA', 'x'), sdk.accountOf(auth), sdk.tenantScope(auth), asked]).toEqual([null, false, null, '', []]);
+    await sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456');
+    acceptLocalAuthSession(auth, 'sb:' + BASE, auth.currentUser);
+    expect(await sdk.listShopDevices(auth)).toEqual(devices);
+    list = { message: 'x' };
+    expect(await sdk.listShopDevices(auth)).toBeNull();
+    expect(await sdk.setShopDeviceLabel(auth, 'AAAA', 'តុមុខ')).toBe(true);
+    saved = false;
+    expect(await sdk.setShopDeviceLabel(auth, 'AAAA', 'តុក្រោយ')).toBe(false);
+    expect(asked).toEqual([{ p_closer: 'AAAA', p_label: 'តុមុខ' }, { p_closer: 'AAAA', p_label: 'តុក្រោយ' }]);
+    const account = sdk.accountOf(auth) as any;
+    expect(account).toMatchObject({ tenant_id: 't1', username: 'a' });
+    account.tenant_id = 'other';
+    expect([sdk.tenantScope(auth), (app as any)._auth._account.tenant_id]).toEqual(['t1', 't1']);
+});
+
+it('ចុះឈ្មោះ និងប្តូរពាក្យសម្ងាត់ ➜ ទៅ Function ត្រឹមត្រូវជាមួយទិន្នន័យដើម', async () => {
+    const asked: any[] = [];
+    const reply = (name: string, status: number, code: string) => (body: any) => { asked.push([name, body]); return json({ ok: status === 200, code }, status); };
+    const { sdk, app } = boot({ register: reply('register', 200, 'registered'), 'reset-password': reply('reset-password', 403, 'code-used') });
+    expect(await sdk.registerAccount(app, { username: 'a' })).toEqual({ status: 200, body: { ok: true, code: 'registered' } });
+    expect(await sdk.resetPassword(app, { username: 'b' })).toEqual({ status: 403, body: { ok: false, code: 'code-used' } });
+    expect(asked).toEqual([['register', { username: 'a' }], ['reset-password', { username: 'b' }]]);
+});
+
+it('ត្រឡប់មកផ្ទាំង App វិញ ➜ ពិនិត្យបណ្តាញភ្លាម · ផ្ទាំងលាក់ ➜ មិនធ្វើអ្វី', async () => {
+    const { sdk, app } = boot({});
+    const db: any = sdk.getDatabase(app), online = vi.spyOn(db, 'onBrowserOnline');
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    const show = (value: boolean) => { hidden.mockReturnValue(value); document.dispatchEvent(new Event('visibilitychange')); return online.mock.calls.length; };
+    expect([show(true), show(false)]).toEqual([0, 1]);
+    await sdk.deleteApp(app);
+    expect(show(false)).toBe(1);
+});
+
+it.each([['ឆ្លើយ', 200, true], ['ខូច', 503, false]] as const)('មុនចូលគណនី ៖ Server %s ➜ ស្ថានភាពភ្ជាប់ត្រូវនឹងការពិត', async (_name, status, linked) => {
+    const asked = vi.fn(() => json({}, status)), seen: any[] = [];
+    const { sdk, app } = boot({ health: asked });
+    const db: any = sdk.getDatabase(app);
+    db.onValue(db.ref('.info/connected'), (snap: any) => { seen.push(snap.val()); });
+    db.goOnline();
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    await new Promise((done) => setTimeout(done, 20));
+    expect(seen.at(-1)).toBe(linked);
 });

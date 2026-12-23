@@ -17,7 +17,7 @@ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { modalIsOpen, registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { refreshShopBoundUi } from '../../../../ZoeW/src/features/lookup-config';
-import { openZtoPalmSign, cancelZtoPalmSign, dispatchPalmSignCode, submitZtoPalmSign, recheckZtoPalmSign, acceptPalmSignBarcode, setPalmSignName, confirmPalmSignWarning, cancelPalmSignConfirmation, removePalmSignScan, palmSignProof, palmSignReadyCodes } from '../../../../ZoeW/src/features/zto-palm-sign';
+import { openZtoPalmSign, cancelZtoPalmSign, dispatchPalmSignCode, submitZtoPalmSign, recheckZtoPalmSign, acceptPalmSignBarcode, setPalmSignName, confirmPalmSignWarning, cancelPalmSignConfirmation, removePalmSignScan, palmSignProof, palmSignReadyCodes, palmSignWantsFrame } from '../../../../ZoeW/src/features/zto-palm-sign';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
@@ -538,6 +538,14 @@ it('ចាប់រូបពេលស្កេនបរាជ័យ ➜ ប្�
     acceptPalmSignBarcode(CODE);
     await vi.waitFor(() => expect(palmSignState.photos[CODE]).toBe(PHOTO));
     expect(capturePalmSignPhoto).toHaveBeenCalledTimes(2);
+});
+it('កាមេរ៉ាចង់បានតែ barcode ដែលមិនទាន់មានរូប និងមិនទាន់ Sign · លេខក្រៅកញ្ចប់នៅចូលដើម្បីប្រាប់អ្នកប្រើ', async () => {
+    await openReceipt([CODE, SECOND]);
+    palmSignState.photos = { [CODE]: PHOTO };
+    expect([palmSignWantsFrame(CODE), palmSignWantsFrame(SECOND), palmSignWantsFrame('77130500000099')]).toEqual([false, true, true]);
+    palmSignState.photos = {};
+    palmSignState.results = [{ code: SECOND, state: 'signed', saved: true } as any];
+    expect([palmSignWantsFrame(CODE), palmSignWantsFrame(SECOND)]).toEqual([true, false]);
 });
 it('ស្កេនដែលត្រូវផ្អាកដោយការបញ្ជាក់កញ្ចប់មុន ➜ ចែកចាយក្រោយពិនិត្យស្ថានភាពចប់', async () => {
     const THIRD = '77130500000014';

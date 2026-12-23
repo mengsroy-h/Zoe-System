@@ -170,3 +170,45 @@ it('ការងារ Sign ដែលបញ្ជាក់រួចពេញព�
     expect(await addSignJob(await envelope(5001), () => true, key)).toBe(true);
     expect(await listSignJobs(owner)).toHaveLength(SIGN_OUTBOX_SIGNED_MAX);
 });
+
+// ឃ្លាំងដែលមិនឆ្លើយ ឬបើកមិនបាន ៖ ជួរ Sign ត្រូវដឹងភ្លាមថា «អានមិនបាន» — មិនមែន «គ្មានការងារ» ហើយមិនព្យួរ
+const broken = (fail: 'hang' | 'open' | 'blocked' | 'write') => {
+    let closed = 0;
+    let answer: (() => void) | undefined;
+    const db = { close: () => { closed++; }, transaction: () => {
+        const tx: any = { abort: () => {}, objectStore: () => ({ index: () => ({ getAll: () => { queueMicrotask(() => tx.onerror()); return {}; } }) }) };
+        return tx;
+    } };
+    vi.stubGlobal('indexedDB', { open: () => {
+        const request: any = { result: db };
+        answer = () => request.onsuccess();
+        queueMicrotask(() => {
+            if (fail === 'open') request.onerror();
+            else if (fail === 'blocked') request.onblocked();
+            else if (fail === 'write') answer!();
+        });
+        return request;
+    } });
+    return { closed: () => closed, late: () => answer!() };
+};
+it.each(['open', 'blocked', 'write'] as const)('ឃ្លាំងជួរ Sign ធ្លាក់ (%s) ➜ ប្រាប់មូលហេតុភ្លាម មិនរង់ចាំពិដាន', async (fail) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const store = broken(fail);
+    await expect(listSignJobs(owner)).rejects.toThrow('outbox:' + fail);
+    expect([store.closed(), vi.getTimerCount()]).toEqual([fail === 'write' ? 1 : 0, 0]);
+    vi.useRealTimers();
+});
+it('ឃ្លាំងជួរ Sign មិនឆ្លើយ ➜ ប្រាប់ថាអានមិនបានត្រឹម ៥ វិនាទី · ចម្លើយយឺតត្រូវបិទចោល', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const store = broken('hang');
+    let said = '';
+    const read = listSignJobs(owner).then(() => { said = 'អានបាន'; }, (error) => { said = error.message; });
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(said).toBe('');
+    await vi.advanceTimersByTimeAsync(1);
+    await read;
+    expect([said, store.closed()]).toEqual(['outbox:timeout', 0]);
+    store.late();
+    expect(store.closed()).toBe(1);
+    vi.useRealTimers();
+});

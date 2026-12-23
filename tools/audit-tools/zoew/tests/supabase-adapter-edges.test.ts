@@ -12,7 +12,7 @@ const makeJournal = () => {
 };
 const RATE = 'zoew_settings/exchange_rate';
 
-function open(answers: Record<string, (args: any) => any>, doc: () => any, extra: any = {}) {
+function open(answers: Record<string, (args: any) => any>, doc: () => any, extra: any = {}, more: any = {}) {
     let push!: (payload: any) => void;
     let seq = 1, last = JSON.stringify(doc());
     const calls: string[] = [];
@@ -27,7 +27,7 @@ function open(answers: Record<string, (args: any) => any>, doc: () => any, extra
             if (now !== last) { last = now; seq++; }
             return { seq, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [{ r: 'zoew_settings', k: 'exchange_rate', v: doc(), s: seq }] };
         }
-    } as any, hooks() as any, { retryStepsMs: [5], pollFallbackMs: 86400000, ...extra } as any);
+    } as any, { ...hooks(), ...more } as any, { retryStepsMs: [5], pollFallbackMs: 86400000, ...extra } as any);
     db.setTenantTopic('zoe:A');
     db.setAuthed(true, 'project|user');
     return { db, calls, push: (payload: any) => push(payload), sent: () => calls.filter((fn) => fn === 'zoe_write_v2').length };
@@ -250,5 +250,15 @@ it.each([
         expect(calls.filter((fn) => fn === 'zoe_purge_execute_v1')).toHaveLength(1);
         expect(journal.rows.get('purge_row_000000000001')).toMatchObject(expected);
         expect(journal.rows.get('purge_row_000000000001').uncertain === true).toBe(!unsent);
+    } finally { db.close('test'); }
+});
+
+it('សិទ្ធិសរសេររបស់វគ្គចប់ពេលកំពុងគណនាតម្លៃថ្មី ➜ មិនផ្ញើ ហើយប្រាប់ច្បាស់ថា «មិនបានរក្សាទុក» (មិនមែន «មិនដឹង»)', async () => {
+    let allowed = true;
+    const { db, sent } = open({}, () => 1, {}, { writeSessionWitness: () => () => allowed });
+    try {
+        await turn();
+        const outcome = db.runTransaction(db.ref(RATE), (current: number) => { allowed = false; return current + 1; }).then(() => 'រក្សាទុក', (e: any) => [e?.code, e?.txOutcome, e?.noRetry]);
+        expect([await outcome, sent()]).toEqual([['PERMISSION_DENIED', 'not-applied', true], 0]);
     } finally { db.close('test'); }
 });

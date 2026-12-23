@@ -5,6 +5,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { decodeBarcodeFromImageDataUrl, readImageFileBarcode } from '../../../../ZoeW/src/domain/registry';
+import { decodeImageFile } from '../../../../ZoeW/src/features/phone-suggest';
 import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import { readCanvasSymbols } from '../../../../ZoeW/src/services/scan-engine';
 
@@ -61,4 +62,13 @@ it('⛔ ឯកសារអានមិនបាន ឬមិនមែនរូ�
         vi.stubGlobal('FileReader', Original);
     }
     expect(triggerScanAction).not.toHaveBeenCalled();
+});
+it('«📁 យក Barcode ពីរូបភាព» ៖ រើសឯកសារ ➜ អានរូប ហើយលេខចូលផ្លូវស្កេន · បិទបញ្ជីឯកសារដោយមិនរើស ➜ មិនធ្វើអ្វី', async () => {
+    vi.mocked(readCanvasSymbols).mockResolvedValue([{ format: 'Code128', text: '77130500000036' }] as any);
+    decodeImageFile({ target: { files: [] } });
+    decodeImageFile({ target: { files: null } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(image.urls).toEqual([]);
+    decodeImageFile({ target: { files: [new Blob(['x'], { type: 'image/png' })] } });
+    await vi.waitFor(() => expect(triggerScanAction).toHaveBeenCalledWith('77130500000036'));
 });

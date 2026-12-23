@@ -645,6 +645,20 @@ describe('⛔ APK ៖ បិទការជូនដំណឹង ខណៈ Serve
         expect(saved().offToken).toBe('');
     });
 
+    it('Server ខូចឆ្លើយជា HTML (502) ពេលបិទ ➜ ក៏រាប់ជា «ឆ្លើយបដិសេធ» ៖ រង់ចាំមុនសាកម្តងទៀត', async () => {
+        await pushOn();
+        failNetwork();
+        expect(await disablePush()).toBe(true);
+        posts.length = 0;
+        vi.stubGlobal('fetch', vi.fn(async (url: string, init: any = {}) => {
+            posts.push({ op: new URL(url, 'https://x.invalid/').searchParams.get('op') || '', body: JSON.parse(init.body) });
+            return new Response('<html>502 Bad Gateway</html>', { status: 502 });
+        }));
+        expect([saved().offFailedAt, await resyncPush(), unsubscribes()]).toEqual([0, false, 1]);
+        expect(saved().offFailedAt).toBeGreaterThan(Date.now() - 60000);
+        expect([await resyncPush(), unsubscribes(), uiState.pushStatus, saved().offToken]).toEqual([false, 1, 'off-pending', TOKEN]);
+    });
+
     it('⛔ ចុចបើកវិញ (token ដដែល) ខណៈ unsubscribe ដែលរង់ចាំកំពុងផ្ញើ ➜ register រង់ចាំវាចប់សិន · subscribe ជោគជ័យលុបការរង់ចាំ ➜ resync ក្រោយមិន unsubscribe ការចុះឈ្មោះដែលទើបបើក', async () => {
         await pushOn();
         failNetwork();
@@ -833,6 +847,20 @@ describe('⛔ ការព្យួរ ≠ ការធ្លាក់ ៖ ស�
         expect(pushRuntime.nativeEnabling).toBe(true);
         pending[0](jsonResponse({ ok: true }));
         await vi.waitFor(() => expect(uiState.pushStatus).toBe('on'));
+    });
+
+    it('APK ៖ Google បដិសេធការចុះឈ្មោះ ➜ ប្រាប់ថាបើកមិនបានភ្លាម (មិនរង់ចាំពិដាន) ហើយចុចម្តងទៀតបាន · ពេលមិនកំពុងបើក ➜ ស្ថានភាពនៅដដែល', async () => {
+        (window as any).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' };
+        stubServer();
+        expect(await enablePush()).toBe(true);
+        expect(uiState.pushStatus).toBe('busy');
+        pn.listeners.registrationError({ error: 'SERVICE_NOT_AVAILABLE' });
+        expect([uiState.pushStatus, pushRuntime.nativeEnabling]).toEqual(['error', false]);
+        expect(await togglePush()).toBe(true);
+        await pn.listeners.registration({ value: 'fcmToken:' + 'e'.repeat(40) });
+        await vi.waitFor(() => expect(uiState.pushStatus).toBe('on'));
+        pn.listeners.registrationError({ error: 'SERVICE_NOT_AVAILABLE' });
+        expect(uiState.pushStatus).toBe('on');
     });
 
     it('APK ៖ token មកទាន់ពេល ➜ watchdog មិនសរសេរជាន់ on', async () => {

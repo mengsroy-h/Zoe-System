@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../../ZoeW/src/app/App';
 import { AppErrorBoundary } from '../../../../ZoeW/src/app/components/shell/AppErrorBoundary';
@@ -16,11 +17,15 @@ import { triggerScanAction, type ManualScanFill } from '../../../../ZoeW/src/fea
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { palmSignOutboxState } from '../../../../ZoeW/src/features/palm-sign-outbox';
 import { PIN_PROMPT_MESSAGES } from '../../../../ZoeW/src/features/pin';
+import { PRICE_EXIT_LABEL } from '../../../../ZoeW/src/core/text';
+import { SCAN_EVIDENCE_EXIT_LABEL } from '../../../../ZoeW/src/services/scan-pending';
+import { ZTO_FAST_MODE_HINT } from '../../../../ZoeW/src/features/zto-list-sync';
+import { refreshZtoAutoCloseUi } from '../../../../ZoeW/src/features/zto-status';
 import { NOTIFY_GROUP_EXPIRY } from '../../../../ZoeW/src/features/notifications';
 import { emptySheetImportView } from '../../../../ZoeW/src/app/components/sheet/model';
 import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/history/rowModel';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
-import { BOOT_SPLASH_FALLBACK_MS } from '../../../../ZoeW/src/ui/boot-splash';
+import { BOOT_REVEAL_CLEANUP_MS, BOOT_SPLASH_FALLBACK_MS, BOOT_SPLASH_MIN_MS, revealAppAfterBoot } from '../../../../ZoeW/src/ui/boot-splash';
 import { renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
 import { renderHistory } from '../../../../ZoeW/src/ui/history-render';
 import { toggleMoreDropdown } from '../../../../ZoeW/src/ui/more-menu';
@@ -141,6 +146,19 @@ describe('ការចាក់សោ និងការបើក App', () => {
         expect(cls()).toBe('boot-splash boot-splash-out');
         step(() => { vi.advanceTimersByTime(700); });
         expect(cls()).toBe('boot-splash boot-splash-out boot-splash-gone');
+    });
+
+    it('App រួចរាល់ ➜ អេក្រង់បើក App បាត់ភ្លាម មិនរង់ចាំពិដាន · ការប្រកាសម្តងទៀតមិនបង្ហាញវាវិញ', () => {
+        vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 16));
+        const now = () => [viewState.bootSplashPhase, viewState.bootRevealing, byId('bootSplash').className];
+        const reveal = () => step(() => { revealAppAfterBoot(); vi.advanceTimersByTime(BOOT_SPLASH_MIN_MS + 32); });
+        expect(now()).toEqual(['shown', false, 'boot-splash']);
+        reveal();
+        expect(now()).toEqual(['out', true, 'boot-splash boot-splash-out']);
+        step(() => { vi.advanceTimersByTime(BOOT_REVEAL_CLEANUP_MS); });
+        expect(now()).toEqual(['gone', false, 'boot-splash boot-splash-out boot-splash-gone']);
+        reveal();
+        expect(now()).toEqual(['gone', false, 'boot-splash boot-splash-out boot-splash-gone']);
     });
 
     it('បដាកំណែថ្មី ៖ បង្ហាញតែពេលមាន · ✕ បិទ · Refresh ផ្ទុក App ឡើងវិញ', () => {
@@ -726,6 +744,48 @@ describe('ទម្រង់ PIN និងការចាក់សោពេល�
         expect(toggle('ztoListSyncDrawerBtn')).toEqual(['ទាញបញ្ជីកញ្ចប់ពី ZTO', 'បិទ', false, true]);
         expect(toggle('biometricToggleBtn')).toEqual(['ចូលដោយក្រយៅដៃ ឬមុខ', 'មិនស្គាល់', false, false]);
         expect(has('biometricToggleBtn', 'is-unsupported')).toBe(true);
+    });
+
+    it('ម៉ឺនុយឆ្វេង ៖ ការកំណត់ និងផ្លូវចេញនីមួយៗ ➜ បិទម៉ឺនុយ សុំ PIN តាមគោលបំណងរបស់វា រួចបើកតែផ្ទាំងរបស់វា', async () => {
+        localStorage.setItem('zoew_security_pin_hash', 'pin-hash');
+        const item = (label: string) => [...document.querySelectorAll('.drawer-item')].filter((el) => text(el).includes(label));
+        const ask = (label: string, key: keyof typeof PIN_PROMPT_MESSAGES) => {
+            step(() => { uiState.drawerOpen = true; uiState.toasts = []; });
+            expect(item(label)).toHaveLength(1);
+            click(item(label)[0]);
+            expect([label, uiState.drawerOpen, dialogs(), t('pinModalDesc')]).toEqual([label, false, ['pinModal'], PIN_PROMPT_MESSAGES[key].verify]);
+            step(() => { closeModal('pinModal'); });
+        };
+        for (const [label, key, dialog] of [['Config / Reconfig', 'config', 'configModal'], ['API ស្វែងរកអតិថិជន', 'lookupApi', 'lookupApiConfigModal'], ['កំណត់ទូ Locker', 'locker', 'lockerSettingsModal']] as const) {
+            ask(label, key);
+            step(() => { securityState.pinTargetAction!('482915'); });
+            expect([label, dialogs()]).toEqual([label, [dialog]]);
+            step(() => closeModal(dialog));
+        }
+        ask('ចូលដោយក្រយៅដៃ ឬមុខ', 'biometric');
+        step(() => { Object.assign(viewState, { connectionPhase: 'blocked', scanEvidenceRetained: 2, priceOperationsStuck: 3 }); });
+        for (const [label, key] of [['លុបការសរសេររង់ចាំ', 'discardPendingWrites'], [SCAN_EVIDENCE_EXIT_LABEL, 'resolveScanEvidence'], [PRICE_EXIT_LABEL, 'resolvePriceOperations']] as const) {
+            ask(label, key);
+            let done: unknown;
+            await act(async () => { done = await securityState.pinTargetAction!('482915'); });
+            expect(done).toBe(false);
+            expect(uiState.toasts.map((toast: any) => toast.msg)).toEqual(['⚠️ មិនទាន់ភ្ជាប់ហាង — មិនអាច' + label + 'បានទេ']);
+        }
+    });
+
+    it('ម៉ឺនុយឆ្វេង «បិទតាម ZTO ស្វ័យប្រវត្តិ» ៖ គ្មាន Fast Mode ➜ ប្រាប់ មិនប្តូរ · មាន ➜ បិទ ហើយបើកវិញ', () => {
+        const press = () => {
+            step(() => { uiState.drawerOpen = true; uiState.toasts = []; });
+            click(byId('ztoAutoCloseBtn'));
+            return [uiState.drawerOpen, localStorage.getItem('zoew_zto_autoclose_v1'), t('ztoAutoCloseState'), has('ztoAutoCloseBtn', 'hidden'), uiState.toasts.map((toast: any) => String(toast.msg).split(' ៖')[0])];
+        };
+        step(() => { refreshZtoAutoCloseUi(); });
+        expect(press()).toEqual([false, null, 'បិទ', true, [ZTO_FAST_MODE_HINT]]);
+        localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, fastMode: true, url: 'https://lookup.example/{barcode}' }));
+        step(() => { refreshZtoAutoCloseUi(); });
+        expect([t('ztoAutoCloseState'), has('ztoAutoCloseBtn', 'hidden'), has('ztoAutoCloseBtn', 'is-on')]).toEqual(['បើក', false, true]);
+        expect(press()).toEqual([false, '0', 'បិទ', false, ['ℹ️ បិទរួច']]);
+        expect(press()).toEqual([false, '1', 'បើក', false, ['✅ បើករួច']]);
     });
 
     it('ផ្ទាំង ៣ ជាន់ ៖ បិទផ្ទាំងលើបង្អស់ ➜ ពីរដែលនៅសល់រក្សាលំដាប់ដែលបានបើក', () => {

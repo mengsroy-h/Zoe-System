@@ -396,6 +396,33 @@ it('📍 ស្កេនលឿនជាង GPS ➜ រង់ចាំ fix ហើ
         expect(texts).toContain('12.30011, 105.41921');
     } finally { close(); stopLocation(); }
 });
+it('📍 GPS មិនឆ្លើយសោះ ➜ រូប Sign នៅតែចេញក្រោយ PALM_SIGN_LOCATION_WAIT_MS ដោយស្លាកមានតែម៉ោង · ផ្ទាំងប្រាប់ថារកទីតាំងមិនឃើញ', async () => {
+    vi.stubGlobal('navigator', { geolocation: { watchPosition: vi.fn(() => 31), clearWatch: vi.fn() }, permissions: { query: vi.fn(async () => ({ state: 'granted' })) } });
+    const texts: string[] = [];
+    vi.mocked(createScratchCanvas).mockImplementation(() => ({ width: 0, height: 0,
+        getContext: () => ({ drawImage() {}, save() {}, restore() {}, fillRect() {}, fillText: (s: string) => texts.push(s) }), toDataURL: () => 'data:image/jpeg;base64,late' }) as any);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const stop = startPalmSignLocation();
+    let photo = 'waiting';
+    try {
+        await vi.advanceTimersByTimeAsync(10);
+        expect(palmSignLocation.status).toBe('waiting');
+        void capturePalmSignPhoto(undefined, Date.UTC(2026, 11, 7, 5, 0, 0)).then((value) => { photo = value; });
+        await vi.advanceTimersByTimeAsync(PALM_SIGN_LOCATION_WAIT_MS - 100);
+        expect(photo, 'កំពុងរង់ចាំ GPS').toBe('waiting');
+        await vi.advanceTimersByTimeAsync(200);
+        expect([photo, palmSignLocation.status, texts]).toEqual(['late', 'unavailable', ['2026-12-07 12:00:00']]);
+    } finally { stop(); vi.useRealTimers(); }
+});
+it('📷 កាមេរ៉ាបើកបាន តែបង្ហាញក្នុងផ្ទាំងមិនបាន ➜ បិទកាមេរ៉ា (ភ្លើងមិននៅភ្លឺ) និងប្រាប់កំហុសម្តង', async () => {
+    vi.mocked(attachPalmSignStream).mockRejectedValueOnce(new Error('play() failed'));
+    const onError = vi.fn(), onScan = vi.fn();
+    const close = startPalmSignCamera(onScan, onError);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
+    expect([stopTrack.mock.calls.length, onScan.mock.calls.length]).toEqual([1, 0]);
+    close();
+    expect(onError).toHaveBeenCalledOnce();
+});
 it('📍 Permissions API ព្យួរ មិនត្រូវរារាំង watchPosition ទោះបានអនុញ្ញាត location', async () => {
     const watchPosition = vi.fn(() => 23);
     vi.stubGlobal('navigator', { geolocation: { watchPosition, clearWatch: vi.fn() }, permissions: { query: () => new Promise(() => {}) } });

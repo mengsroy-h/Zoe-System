@@ -190,3 +190,10 @@ it.each([
     await openConfigQrScanner();
     expect(toast.mock.calls.some(([text]) => /Browser ធម្មតា/.test(text))).toBe(warned);
 });
+it('អាន frame មួយធ្លាក់ ➜ frame បន្ទាប់នៅតែអាន ហើយ QR ភ្ជាប់បាន', async () => {
+    decode.mockReset().mockRejectedValueOnce(new Error('decoder crashed')).mockResolvedValueOnce('setup-link');
+    camera(vi.fn().mockResolvedValue(stream()));
+    await openConfigQrScanner();
+    for (let i = 0; i < 3; i++) { frames.shift()?.(); await turn(); }
+    expect([decode.mock.calls.length, connect.mock.calls.length, securityState.configQrScanActive]).toEqual([2, 1, false]);
+});

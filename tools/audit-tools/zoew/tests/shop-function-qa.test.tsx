@@ -139,7 +139,7 @@ describe('A816 · អត្រាប្រាក់', () => {
         return saveExchangeRate();
     };
 
-    it.each(['', '   ', 'abc', '0', '-4100', '4.1', '4.100', '999', '4201', '10000', '41000', 'Infinity'])('⛔ «%s» ➜ បដិសេធ · អត្រាចាស់នៅ · ផ្ទាំងនៅបើក', async (value) => {
+    it.each(['', '   ', 'abc', '0', '-4100', '4.1', '4.100', '1000', '3999', '4201', '10000', '41000', 'Infinity'])('⛔ «%s» ➜ បដិសេធ · អត្រាចាស់នៅ · ផ្ទាំងនៅបើក', async (value) => {
         const set = vi.spyOn(memory.sdk, 'set');
         expect(await save(value)).toBe('invalid');
         expect(set).not.toHaveBeenCalled();
@@ -157,8 +157,8 @@ describe('A816 · អត្រាប្រាក់', () => {
         expect(dataState.exchangeRateRiel).toBe(4100);
     });
 
-    it('⛔ សំណើម្ចាស់គម្រោង ៖ 1,000 ដល់ 4,200 ៛', () => {
-        expect([EXCHANGE_RATE_MIN, EXCHANGE_RATE_MAX]).toEqual([1000, 4200]);
+    it('⛔ សំណើម្ចាស់គម្រោង ៖ 4,000 ដល់ 4,200 ៛', () => {
+        expect([EXCHANGE_RATE_MIN, EXCHANGE_RATE_MAX]).toEqual([4000, 4200]);
     });
 
     it.each([String(EXCHANGE_RATE_MIN), '4100', '4050.5', String(EXCHANGE_RATE_MAX)])('«%s» ➜ រក្សាទុក', async (value) => {

@@ -8,7 +8,7 @@ import { showToast } from '../ui/toast';
 import { localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
 import { loginBackendScope } from './login-memory';
 
-export const EXCHANGE_RATE_MIN = 1000;
+export const EXCHANGE_RATE_MIN = 4000;
 
 export const EXCHANGE_RATE_MAX = 4200;
 

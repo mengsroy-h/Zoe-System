@@ -4,6 +4,7 @@ import { onAct } from '../actions';
 import { useStoreFields, useStoreValue } from '../hooks/useStore';
 import { DeviceInfoLine } from './device/DeviceInfoLine';
 import { DrawerGroup } from './DrawerGroup';
+import { refTo } from '../refs';
 import { SCAN_EVIDENCE_EXIT_LABEL } from '../../services/scan-pending';
 import { PRICE_EXIT_LABEL } from '../../core/text';
 
@@ -75,7 +76,7 @@ export function SideDrawer() {
         'ztoListSyncDrawerVisible', 'ztoListSyncText', 'appLockToggleOn', 'appLockToggleText', 'biometricToggleOn',
         'biometricUnsupported', 'biometricToggleText', 'connectionPhase', 'scanEvidenceRetained', 'priceOperationsStuck']);
     return (
-        <aside className={open ? 'side-drawer open' : 'side-drawer'} id="sideDrawer" aria-hidden={open ? 'false' : 'true'}>
+        <aside className={open ? 'side-drawer open' : 'side-drawer'} id="sideDrawer" ref={refTo('sideDrawer')} aria-hidden={open ? 'false' : 'true'}>
             <div className="drawer-head">
                 <div className="drawer-title">⚙️ ការកំណត់</div>
                 <button

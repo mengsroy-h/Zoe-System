@@ -1,0 +1,516 @@
+/**
+ * ⛔ QA គ្រប់ឧបករណ៍ (សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, hardware scanner, focus, គ្រប់ឧបករណ៍ទាំងអស់»)។ វាស់លើ App ពិត
+ *    (Chromium · WebKit · Firefox · ១៦ ទំហំ) មុនកែ ៖
+ *    ក. ទំព័រទិន្នន័យ ៖ ចុច «✅ បិទ» រួចស្កេន ➜ Enter របស់ម៉ាស៊ីនស្កេនចុចប៊ូតុងនោះម្តងទៀត (confirm បិទ/បើកកញ្ចប់លេចឡើង) · ការស្កេនបាត់ស្ងាត់
+ *    ខ. ☰ · 🔔 បើកលើទំព័រស្កេន ៖ ទូរស័ព្ទ ➜ ការស្កេនបាត់ ហើយ Enter ចុចប៊ូតុងក្នុងផ្ទាំង · កុំព្យូទ័រ/iPad ➜ ផ្ទាំងកញ្ចប់បើកនៅក្រោមផ្ទាំងចំហៀង
+ *    គ. អក្សរនៅសល់ក្នុងប្រអប់ Barcode · ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ Barcode ពីរជាប់គ្នាជាលេខខុសមួយ
+ *    ឃ. iPad (UA Macintosh) · tablet Android (UA Linux) ៖ រាល់ការចុចលើទំព័រស្កេន focus ប្រអប់ Barcode ➜ keyboard លើអេក្រង់
+ *    ង. កុំព្យូទ័រ ៖ វាយថ្ងៃខែក្នុងផ្ទាំងមិនចូល · ជ្រើសអត្ថបទលើទំព័រស្កេនបាត់ភ្លាម · Tab ចេញទៅក្រោយ ☰/🔔 · Escape មិនបិទ «⋮»
+ *    ច. ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Tab ពេលផ្ទាំងបើក ហើយគ្មានអ្វី focus ➜ អង្គចាប់ focus យក Tab មុន ➜ ការស្កេនបាត់
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as scanAction from '../../../../ZoeW/src/features/scan-action';
+import * as toast from '../../../../ZoeW/src/ui/toast';
+import { scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { safeFocusScanner } from '../../../../ZoeW/src/core/timezone';
+import { SCANNER_KEY_GAP_MS, SCANNER_LEFTOVER_MS, SCANNER_SUFFIX_GAP_MS, SCANNER_SURE_CHARS, SCANNER_UNSENT_NOTICE_MS, noteScannerKeyDown, setupHardwareScanner } from '../../../../ZoeW/src/app/behaviors/scanner-input';
+import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-focus-trap';
+import { processScannedCode } from '../../../../ZoeW/src/services/scan-engine';
+import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
+import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { AppPages } from '../../../../ZoeW/src/app/components/AppPages';
+import { NotifyDrawer } from '../../../../ZoeW/src/app/components/NotifyDrawer';
+import { SideDrawer } from '../../../../ZoeW/src/app/components/SideDrawer';
+import { BatchScanModal } from '../../../../ZoeW/src/app/components/modals/BatchScanModal';
+import { PhoneModal } from '../../../../ZoeW/src/app/components/modals/PhoneModal';
+import { ZtoListSyncModal } from '../../../../ZoeW/src/app/components/modals/ZtoListSyncModal';
+import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
+import { fieldValue, setFieldValue } from '../../../../ZoeW/src/app/refs';
+import '../../../../ZoeW/src/app/flush';
+import { byId, mount, step, unmount } from './native/react-harness';
+
+const CODE = '77100000308751';
+const NEXT = '88200000419862';
+
+let clock = 100000;
+let scanned: string[];
+let toasts: string[];
+let scope: LifecycleScope;
+let extra: HTMLElement[];
+
+function press(k: string, init: Partial<KeyboardEventInit> = {}) {
+    const target = (document.activeElement || document.body) as HTMLElement;
+    const code = /^[0-9]$/.test(k) ? 'Digit' + k : (/^[A-Za-z]$/.test(k) ? 'Key' + k.toUpperCase() : k);
+    const ev = new KeyboardEvent('keydown', Object.assign({ key: k, code, bubbles: true, cancelable: true }, init));
+    Object.defineProperty(ev, 'timeStamp', { value: clock });
+    target.dispatchEvent(ev);
+    if (ev.defaultPrevented) return ev;
+    if ((target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && k.length === 1) {
+        target.value += k;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (k === 'Enter' && target instanceof HTMLTextAreaElement) target.value += '\n';
+    if (k === 'Enter' && (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement)) step(() => target.click());
+    if (k === 'Enter' && target === byId('hwScannerInput')) {
+        target.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', code: 'Enter', charCode: 13, keyCode: 13, bubbles: true, cancelable: true }));
+    }
+    return ev;
+}
+
+function wait(ms: number) {
+    clock += ms;
+    vi.advanceTimersByTime(ms);
+}
+
+function type(text: string, gap = 10) {
+    const events: KeyboardEvent[] = [];
+    for (const c of text) {
+        if (/[A-Z]/.test(c)) press('Shift', { shiftKey: true });
+        events.push(press(c, { shiftKey: /[A-Z]/.test(c) }));
+        wait(gap);
+    }
+    return events;
+}
+
+function scan(code: string, suffix = 'Enter', gap = 10) {
+    type(code, gap);
+    const end = press(suffix);
+    step(() => {});
+    return end;
+}
+
+function pageButton(clicks: { n: number }) {
+    const button = document.createElement('button');
+    button.addEventListener('click', () => { clicks.n++; });
+    document.body.append(button);
+    extra.push(button);
+    button.focus();
+    return button;
+}
+
+function device(ua: string, touchPoints: number, coarse = false) {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(ua);
+    Object.defineProperty(window.navigator, 'maxTouchPoints', { value: touchPoints, configurable: true });
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: coarse && query === '(pointer: coarse)', media: query, addEventListener() {}, removeEventListener() {} }));
+}
+
+const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
+const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+
+const shown = (text: string) => toasts.some((t) => t.includes(text));
+const box = () => byId('hwScannerInput') as HTMLInputElement;
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    clock += 100000;
+    scanned = [];
+    toasts = [];
+    extra = [];
+    vi.spyOn(scanAction, 'triggerScanAction').mockImplementation((code: string) => { scanned.push(code); });
+    vi.spyOn(toast, 'showToast').mockImplementation((message: any) => { toasts.push(String(message)); return 0; });
+    step(() => {
+        uiState.modalDisplay = {};
+        uiState.modalStack = [];
+        uiState.isModalOpen = false;
+        uiState.drawerOpen = false;
+        uiState.notifyDrawerOpen = false;
+        uiState.moreMenuOpen = false;
+        uiState.currentAppPage = 'entry';
+        uiState.entryScanMode = 'parcel';
+        securityState.appIsLocked = false;
+    });
+    mount(<><AppPages /><SideDrawer /><NotifyDrawer /><BatchScanModal /><PhoneModal /><ZtoListSyncModal /></>);
+    document.querySelectorAll<HTMLElement>('input, button, select, textarea, a').forEach((el) => {
+        el.getClientRects = () => [{ width: 10, height: 10 }] as unknown as DOMRectList;
+    });
+    scope = createLifecycleScope();
+    listenModalFocusTrap(scope);
+    setupHardwareScanner();
+    startGlobalDismissals(scope);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+});
+
+afterEach(() => {
+    step(() => { closeModal('phoneModal'); closeModal('batchScanModal'); closeModal('ztoListSyncModal'); });
+    scope.dispose();
+    document.removeEventListener('keydown', noteScannerKeyDown, true);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    delete (window.navigator as any).maxTouchPoints;
+    vi.useRealTimers();
+    extra.forEach((el) => el.remove());
+    unmount();
+    document.body.innerHTML = '';
+    step(() => { uiState.currentAppPage = 'data'; uiState.drawerOpen = false; uiState.notifyDrawerOpen = false; uiState.moreMenuOpen = false; });
+});
+
+describe('ក. ទំព័រទិន្នន័យ ៖ ម៉ាស៊ីនស្កេនមិនចុចប៊ូតុង · ប្រាប់ឲ្យស្កេននៅទំព័រស្កេន', () => {
+    beforeEach(() => step(() => { uiState.currentAppPage = 'data'; }));
+
+    for (const suffix of ['Enter', 'Tab']) {
+        it('⛔ ប៊ូតុងនៅ focus (ទើបចុច «✅ បិទ») ➜ ស្កេន + ' + suffix + ' ➜ ប៊ូតុងមិនត្រូវចុច · Barcode ក្នុងសារ', () => {
+            const clicks = { n: 0 };
+            const button = pageButton(clicks);
+            expect(scan(CODE, suffix).defaultPrevented).toBe(true);
+            expect(clicks.n).toBe(0);
+            expect(document.activeElement).toBe(button);
+            expect(shown(CODE) && shown('ទំព័រស្កេន')).toBe(true);
+            expect(scanned).toEqual([]);
+            expect(box().value).toBe('');
+        });
+    }
+
+    it('⛔ គ្មានអ្វី focus ➜ ការស្កេនមិនបាត់ស្ងាត់', () => {
+        scan(CODE);
+        expect(shown(CODE)).toBe(true);
+    });
+
+    it('⛔ ម៉ាស៊ីនស្កេនផ្អាក ~100ms កណ្តាលកូដ ➜ Enter មិនចុចប៊ូតុង · ប្រាប់ឲ្យស្កេនម្ដងទៀត (មិនបង្ហាញ Barcode កាត់)', () => {
+        const clicks = { n: 0 };
+        pageButton(clicks);
+        type(CODE.slice(0, 9));
+        wait(90);
+        scan(CODE.slice(9));
+        expect(clicks.n).toBe(0);
+        expect(shown('ស្កេនម្ដងទៀត')).toBe(true);
+        expect(shown(CODE.slice(9))).toBe(false);
+    });
+
+    it('⛔ ម៉ាស៊ីនស្កេនផ្ញើ Enter ពីរដង (CR+LF) ➜ Enter ទី ២ មិនចុចប៊ូតុង · ការស្កេនបន្ទាប់ភ្លាមនៅតែរាប់', () => {
+        const clicks = { n: 0 };
+        pageButton(clicks);
+        scan(CODE);
+        wait(5);
+        expect(press('Enter').defaultPrevented).toBe(true);
+        scan(NEXT, 'Enter', 2);
+        press('Enter');
+        expect(clicks.n).toBe(0);
+        expect(shown(CODE) && shown(NEXT)).toBe(true);
+        wait(SCANNER_SUFFIX_GAP_MS + 50);
+        press('Enter');
+        expect(clicks.n).toBe(1);
+    });
+
+    it('ទិសផ្ទុយ ៖ មនុស្សចុច Enter លើប៊ូតុង · វាយយឺតរួច Enter · ៣ តួលឿន + Enter ➜ ប៊ូតុងដំណើរការដូចដើម', () => {
+        const clicks = { n: 0 };
+        const button = pageButton(clicks);
+        press('Enter');
+        expect(clicks.n).toBe(1);
+        wait(1000);
+        button.focus();
+        scan('12345', 'Enter', SCANNER_SUFFIX_GAP_MS + 20);
+        expect(clicks.n).toBe(2);
+        wait(1000);
+        button.focus();
+        scan('123');
+        expect(clicks.n).toBe(3);
+        expect(toasts).toEqual([]);
+    });
+
+    it('ទិសផ្ទុយ ៖ គ្រាប់ចុចមិនត្រូវទប់ · ប្រអប់ស្វែងរកទទួលការស្កេនដោយខ្លួនឯង · Shift+Tab ធម្មតា', () => {
+        expect(type('12345').every((e) => !e.defaultPrevented)).toBe(true);
+        wait(1000);
+        const search = byId('searchPhoneInput') as HTMLInputElement;
+        search.focus();
+        expect(scan(CODE).defaultPrevented).toBe(false);
+        expect(search.value).toBe(CODE);
+        expect(toasts).toEqual([]);
+        search.blur();
+        wait(1000);
+        type('12345');
+        expect(press('Tab', { shiftKey: true }).defaultPrevented).toBe(false);
+    });
+});
+
+describe('ខ. ☰ · 🔔 បើក ៖ ការស្កេនមិនបាត់ មិនចុចប៊ូតុងក្នុងផ្ទាំង', () => {
+    const drawers: Array<['drawerOpen' | 'notifyDrawerOpen', string]> = [['drawerOpen', 'sideDrawer'], ['notifyDrawerOpen', 'notifyDrawer']];
+    for (const [flag, id] of drawers) {
+        for (const suffix of ['Enter', 'Tab']) {
+            it('⛔ ទំព័រស្កេន · #' + id + ' បើក · ប៊ូតុងក្នុងផ្ទាំង focus ➜ ស្កេន + ' + suffix + ' ➜ ផ្ទាំងចំហៀងបិទ · Barcode បញ្ជូនម្តង', () => {
+                step(() => { uiState[flag] = true; });
+                const inside = Array.from(byId(id).querySelectorAll<HTMLElement>('button')).pop()!;
+                let clicks = 0;
+                inside.addEventListener('click', () => clicks++);
+                inside.focus();
+                expect(document.activeElement).toBe(inside);
+                scan(CODE, suffix);
+                expect(clicks).toBe(0);
+                expect(scanned).toEqual([CODE]);
+                expect(uiState.drawerOpen || uiState.notifyDrawerOpen).toBe(false);
+                expect(box().value).toBe('');
+            });
+        }
+    }
+
+    it('⛔ ប្រអប់ Barcode នៅ focus ក្រោយ ☰ ➜ បញ្ជូនម្តង · ☰ បិទមុនផ្ទាំងកញ្ចប់', () => {
+        box().focus();
+        step(() => { uiState.drawerOpen = true; });
+        let drawerAtScan: boolean | null = null;
+        vi.mocked(scanAction.triggerScanAction).mockImplementation((code: string) => { drawerAtScan = uiState.drawerOpen; scanned.push(code); });
+        scan(CODE);
+        expect(scanned).toEqual([CODE]);
+        expect(drawerAtScan).toBe(false);
+    });
+
+    it('⛔ ☰ បើក · ម៉ាស៊ីនស្កេនផ្អាកកណ្តាលកូដ ➜ Barcode កាត់មិនចូល · ប្រាប់', () => {
+        step(() => { uiState.drawerOpen = true; });
+        type(CODE.slice(0, 8));
+        wait(90);
+        scan(CODE.slice(8));
+        expect(scanned).toEqual([]);
+        expect(shown('ស្កេនម្ដងទៀត')).toBe(true);
+    });
+
+    it('⛔ កាមេរ៉ាកំពុងស្កេន ហើយ ☰ · 🔔 បើក ➜ ផ្ទាំងកញ្ចប់មិនបើកនៅក្រោយ · បិទផ្ទាំងចំហៀង ➜ Barcode ដដែលចូលភ្លាម', () => {
+        for (const [flag] of drawers) {
+            step(() => { uiState[flag] = true; scanState.lastScannedCode = ''; });
+            processScannedCode(CODE);
+            expect(scanned).toEqual([]);
+            step(() => { uiState[flag] = false; });
+            processScannedCode(CODE);
+            expect(scanned.splice(0)).toEqual([CODE]);
+        }
+    });
+
+    it('☰ បើកលើទំព័រទិន្នន័យ ➜ ប្រាប់ឲ្យស្កេននៅទំព័រស្កេន · ផ្ទាំងចំហៀងនៅបើក', () => {
+        step(() => { uiState.currentAppPage = 'data'; uiState.drawerOpen = true; });
+        scan(CODE);
+        expect(shown(CODE)).toBe(true);
+        expect(scanned).toEqual([]);
+        expect(uiState.drawerOpen).toBe(true);
+    });
+
+    it('⛔ កុំព្យូទ័រ ៖ ☰ បើក ➜ ការចុចមិនទាញ focus ទៅប្រអប់ Barcode ក្រោយផ្ទាំង · បិទ ➜ focus វិញ', () => {
+        step(() => { uiState.drawerOpen = true; });
+        const pulled = vi.spyOn(box(), 'focus');
+        step(() => safeFocusScanner());
+        step(() => { byId('pageEntry').click(); });
+        expect(pulled).not.toHaveBeenCalled();
+        step(() => { uiState.drawerOpen = false; });
+        step(() => safeFocusScanner());
+        expect(document.activeElement).toBe(box());
+    });
+
+    it('⛔ Tab ពេល ☰ · 🔔 បើក ➜ focus នៅក្នុងផ្ទាំងចំហៀង', () => {
+        for (const [flag, id] of drawers) {
+            step(() => { uiState[flag] = true; });
+            expect(document.activeElement, id).toBe(document.body);
+            expect(press('Tab').defaultPrevented, id).toBe(true);
+            expect(byId(id).contains(document.activeElement)).toBe(true);
+            box().focus();
+            expect(byId(id).contains(document.activeElement)).toBe(true);
+            step(() => { uiState[flag] = false; });
+            (document.activeElement as HTMLElement).blur();
+            wait(1000);
+        }
+        expect(press('Tab').defaultPrevented).toBe(false);
+    });
+});
+
+describe('គ. Barcode ពីរមិនជាប់គ្នា', () => {
+    // ម៉ាស៊ីនស្កេនផ្ញើអក្សរធំជា Shift រួចអក្សរ ➜ Shift មិនត្រូវរាប់ជាគ្រាប់ចុចចាស់ (ជុំទី ២ លើ Firefox ពិតរកឃើញ ៖ «77SPX…»)
+    for (const [kind, code, next] of [['លេខសុទ្ធ', CODE, NEXT], ['អក្សរធំនៅដើម', 'SPXKH071234567', 'ZT00012345678901']]) {
+        it('⛔ [' + kind + '] អក្សរចាស់ «77» នៅសល់ក្នុងប្រអប់ ➜ ស្កេន ➜ Barcode ស្អាត · ប្រាប់អក្សរដែលមិនបានបញ្ចូល', () => {
+            box().focus();
+            type('77', 120);
+            wait(SCANNER_LEFTOVER_MS + 500);
+            scan(code);
+            expect(scanned).toEqual([code]);
+            expect(shown('(77)')).toBe(true);
+        });
+
+        it('⛔ [' + kind + '] អត្ថបទបិទភ្ជាប់ដោយ mouse នៅសល់ (គ្មានគ្រាប់ចុច) ➜ ស្កេន ➜ Barcode ស្អាត', () => {
+            setFieldValue('hwScannerInput', 'ZT-OLD');
+            wait(SCANNER_LEFTOVER_MS + 500);
+            scan(code);
+            expect(scanned).toEqual([code]);
+        });
+
+        it('⛔ [' + kind + '] ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ ប្រាប់ម្តង · ការស្កេនបន្ទាប់មិនជាប់នឹងលេខមុន', () => {
+            type(code);
+            expect(toasts).toEqual([]);
+            wait(SCANNER_UNSENT_NOTICE_MS + 10);
+            expect(toasts.filter((t) => t.includes(code) && t.includes('Enter')).length).toBe(1);
+            expect(box().value).toBe(code);
+            wait(SCANNER_LEFTOVER_MS);
+            type(next);
+            expect(box().value).toBe(next);
+            expect(shown('(' + code + ') ក្នុងប្រអប់')).toBe(true);
+            expect(scanned).toEqual([]);
+            press('Enter');
+            expect(scanned).toEqual([next]);
+        });
+
+        it('⛔ [' + kind + '] «📋 បញ្ចូលច្រើន» · ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ កូដនីមួយៗនៅបន្ទាត់របស់វា', () => {
+            step(() => openModalHelper('batchScanModal'));
+            byId('batchBarcodeInput').focus();
+            type(code);
+            wait(SCANNER_LEFTOVER_MS + 500);
+            type(next);
+            expect(fieldValue('batchBarcodeInput')).toBe(code + '\n' + next);
+            expect(toasts.filter((t) => t.includes('គ្មាន Enter/Tab')).length).toBe(1);
+        });
+    }
+
+    it('ទិសផ្ទុយ ៖ ម៉ាស៊ីនស្កេនផ្អាកកណ្តាលកូដ (ខ្លីជាង SCANNER_LEFTOVER_MS) ➜ Barcode ពេញដដែល · គ្មានសារ', () => {
+        for (const pause of [SCANNER_KEY_GAP_MS + 30, SCANNER_SUFFIX_GAP_MS + 100, 700]) {
+            type(CODE.slice(0, 4));
+            wait(pause);
+            scan(CODE.slice(4));
+            expect(scanned.pop()).toBe(CODE);
+            wait(5000);
+        }
+        expect(toasts).toEqual([]);
+    });
+
+    it('ទិសផ្ទុយ ៖ មនុស្សវាយដៃ ឈប់អានស្លាក រួចវាយបន្ត ➜ អក្សរមុនមិនបាត់ (យឺត · ឬលឿនត្រឹម ៧ តួ)', () => {
+        box().focus();
+        type('SPX77', 140);
+        wait(SCANNER_LEFTOVER_MS + 3000);
+        type('100998', 140);
+        wait(SCANNER_LEFTOVER_MS + 3000);
+        type('1234567', 30);
+        press('Enter');
+        expect(scanned).toEqual(['SPX771009981234567']);
+        expect(SCANNER_SURE_CHARS).toBe(8);
+        expect(toasts).toEqual([]);
+    });
+
+    it('ទិសផ្ទុយ ៖ ចាកចេញពីគណនីមុនពេលសារ (ប្រអប់ត្រូវសម្អាត) ➜ Barcode របស់គណនីមុនមិនបង្ហាញ', () => {
+        type(CODE);
+        setFieldValue('hwScannerInput', '');
+        wait(5000);
+        expect(toasts).toEqual([]);
+    });
+
+    it('ទិសផ្ទុយ ៖ ស្កេនធម្មតាជាប់គ្នា + Enter ➜ គ្មានសារ · Enter មុនពេលសារ ➜ គ្មានសារ', () => {
+        scan(CODE);
+        wait(3000);
+        scan(NEXT);
+        wait(3000);
+        type(CODE);
+        wait(SCANNER_UNSENT_NOTICE_MS - 300);
+        press('Enter');
+        wait(5000);
+        expect(scanned).toEqual([CODE, NEXT, CODE]);
+        expect(toasts).toEqual([]);
+    });
+});
+
+describe('ឃ. iPad · tablet Android ដែល UA ដូចកុំព្យូទ័រ ➜ ការចុចមិនទាញ keyboard', () => {
+    const tapBlank = () => { step(() => { byId('pageEntry').click(); }); };
+
+    it('⛔ iPad (Macintosh · ចុចច្រើនម្រាម) · tablet Android (Linux · pointer coarse) ➜ ការចុចមិន focus ប្រអប់ Barcode · ការស្កេននៅតែចូល', () => {
+        for (const [ua, points, coarse] of [[IPAD, 5, true], [LINUX, 5, true]] as Array<[string, number, boolean]>) {
+            device(ua, points, coarse);
+            tapBlank();
+            step(() => safeFocusScanner());
+            expect(document.activeElement).toBe(document.body);
+            scan(CODE);
+            expect(scanned.pop()).toBe(CODE);
+            box().blur();
+            wait(3000);
+        }
+    });
+
+    it('ទិសផ្ទុយ ៖ Mac · Windows អេក្រង់ចុច · Linux laptop អេក្រង់ចុច ➜ ប្រអប់ Barcode focus ដូចដើម', () => {
+        for (const [ua, points, coarse] of [[IPAD, 0, false], [WINDOWS, 10, false], [LINUX, 10, false], [LINUX, 0, false]] as Array<[string, number, boolean]>) {
+            device(ua, points, coarse);
+            box().blur();
+            tapBlank();
+            expect(document.activeElement).toBe(box());
+        }
+    });
+});
+
+describe('ង. កុំព្យូទ័រ ៖ keyboard និង mouse', () => {
+    it('⛔ វាយថ្ងៃខែក្នុងផ្ទាំង «បញ្ជីកញ្ចប់ពី ZTO» ➜ គ្រាប់ចុចទៅ input ថ្ងៃខែ (មិនត្រូវទប់)', () => {
+        step(() => openModalHelper('ztoListSyncModal'));
+        const from = byId('ztoListSyncFrom') as HTMLInputElement;
+        expect(from.type).toBe('date');
+        from.focus();
+        expect(document.activeElement).toBe(from);
+        expect(type('12242026', 120).every((e) => !e.defaultPrevented)).toBe(true);
+    });
+
+    it('ទិសផ្ទុយ ៖ ផ្ទាំងដដែល · ប៊ូតុង focus ➜ ការស្កេននៅតែត្រូវទប់ មិនចុចប៊ូតុង', () => {
+        step(() => openModalHelper('ztoListSyncModal'));
+        const button = byId('ztoListSyncModal').querySelector<HTMLElement>('button')!;
+        let clicks = 0;
+        button.addEventListener('click', () => clicks++);
+        button.focus();
+        scan(CODE);
+        expect(clicks).toBe(0);
+        expect(shown(CODE)).toBe(true);
+    });
+
+    it('⛔ ជ្រើសលេខទូរស័ព្ទលើទំព័រស្កេនដើម្បីចម្លង ➜ លែង mouse ➜ ការជ្រើសនៅដដែល · គ្មានការជ្រើស ➜ focus ប្រអប់ Barcode', () => {
+        const text = document.createElement('p');
+        text.textContent = '012 345 678';
+        byId('pageEntry').append(text);
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const selection = window.getSelection()!;
+        selection.removeAllRanges();
+        selection.addRange(range);
+        step(() => text.click());
+        expect(document.activeElement).not.toBe(box());
+        selection.removeAllRanges();
+        step(() => text.click());
+        expect(document.activeElement).toBe(box());
+        text.remove();
+    });
+
+    it('⛔ Escape បិទម៉ឺនុយ «⋮» មុន · ☰ ក្រោយ', () => {
+        step(() => { uiState.drawerOpen = true; uiState.moreMenuOpen = true; });
+        step(() => { press('Escape'); });
+        expect([uiState.moreMenuOpen, uiState.drawerOpen]).toEqual([false, true]);
+        step(() => { press('Escape'); });
+        expect(uiState.drawerOpen).toBe(false);
+    });
+});
+
+describe('ច. ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Tab ឬ Enter ពីរដង ពេលផ្ទាំងបើក', () => {
+    it('⛔ Enter ពីរដង (CR+LF) ៖ ប៊ូតុងក្នុងផ្ទាំង focus ➜ មិនត្រូវចុច · ការស្កេនចូលជួរម្តង', () => {
+        step(() => { openModalHelper('phoneModal'); });
+        const button = byId('phoneModal').querySelector<HTMLElement>('button')!;
+        let clicks = 0;
+        button.addEventListener('click', () => clicks++);
+        button.focus();
+        scan(CODE);
+        wait(4);
+        press('Enter');
+        expect(clicks).toBe(0);
+        expect(toasts.filter((t) => t.includes('(' + CODE + ') នៅក្នុងជួរ')).length).toBe(1);
+        wait(1000);
+        press('Enter');
+        expect(clicks).toBe(1);
+    });
+
+    it('⛔ ទំព័រស្កេន ៖ Enter ពីរដង ➜ បញ្ជូនម្តង · ស្កេនពីរជាប់គ្នាភ្លាម (Enter មួយៗ) ➜ បញ្ជូនទាំងពីរ', () => {
+        scan(CODE, 'Enter', 2);
+        press('Enter');
+        scan(NEXT, 'Enter', 2);
+        scan(CODE, 'Enter', 2);
+        expect(scanned).toEqual([CODE, NEXT, CODE]);
+    });
+
+    it('⛔ ផ្ទាំងកញ្ចប់បើក · គ្មានអ្វី focus (ទូរស័ព្ទ) ➜ ការស្កេន + Tab មិនបាត់ · focus មិនលោត', () => {
+        step(() => { openModalHelper('phoneModal'); });
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        expect(document.activeElement).toBe(document.body);
+        scan(CODE, 'Tab');
+        wait(SCANNER_SUFFIX_GAP_MS + 50);
+        expect(shown('គ្មាន Enter/Tab')).toBe(false);
+        expect(shown('(' + CODE + ') នៅក្នុងជួរ')).toBe(true);
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it('ទិសផ្ទុយ ៖ មនុស្សចុច Tab ➜ focus នៅក្នុងផ្ទាំងដូចដើម', () => {
+        step(() => { openModalHelper('phoneModal'); });
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        expect(press('Tab').defaultPrevented).toBe(true);
+        expect(byId('phoneModal').contains(document.activeElement)).toBe(true);
+    });
+});

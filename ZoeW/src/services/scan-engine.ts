@@ -304,7 +304,7 @@ export function startZxingVideoScan(videoElement) {
 
 export function processScannedCode(code) {
     if (!sessionUserActionAllowed('scan')) return;
-    if (uiState.isModalOpen || !code) return;
+    if (uiState.isModalOpen || uiState.drawerOpen || uiState.notifyDrawerOpen || !code) return;
     let currentTime = Date.now();
     if (code !== scanState.lastScannedCode || elapsedSince(scanState.lastScanTime) > 2500) {
         scanState.lastScannedCode = code;

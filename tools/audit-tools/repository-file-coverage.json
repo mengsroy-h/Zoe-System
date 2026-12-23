@@ -3459,6 +3459,9 @@
     "tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scanner-every-page.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx": {
       "policy": "zoew-self-verification"
     },

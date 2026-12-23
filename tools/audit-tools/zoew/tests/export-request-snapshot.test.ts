@@ -143,6 +143,19 @@ for (const [format, run] of [['PDF', exportDataAsPDF], ['CSV', exportDataAsCsvFo
     });
 }
 
+it('PDF ៖ ប្រាក់ក្នុងជួរនីមួយៗ និងជួរសរុប ស្មើទិន្នន័យ (COD · DOD · សរុប គិតដល់សេន)', () => {
+    uiState.currentFilterMode = 'all';
+    uiState.pdfExportView = null;
+    dataState.scanHistory = [{ id: 'cents', phone: '012345678', scanDate: dates[0], isClosed: false, barcodes: [
+        { code: 'CENT-1', cod: 0.1, dod: 1.25, isClosed: false }, { code: 'CENT-2', cod: 0.2, dod: 0, isClosed: false }, { code: 'CENT-3', cod: 12.35, dod: 0.05, isClosed: true }] }];
+    exportDataAsPDF();
+    const view = uiState.pdfExportView as any;
+    expect(view.rows.map((row: string[]) => [row[2], row[4], row[5], row[6]]).sort()).toEqual([
+        ['CENT-1', '0.10', '1.25', '1.35'], ['CENT-2', '0.20', '0.00', '0.20'], ['CENT-3', '12.35', '0.05', '12.40']]);
+    expect(view.totalRow.cells).toEqual(['សរុប (3 កញ្ចប់)', '12.65', '1.30', '13.95', '']);
+    expect(view.totalRow.spans.reduce((sum: number, span: number | undefined) => sum + (span ?? 1), 0)).toBe(view.headers.length);
+});
+
 for (const flow of flows) {
     describe('Excel ' + flow.name + ' ៖ ឈ្មោះឯកសារតាមសំណើដែលបានចុច', () => {
         it('ផ្ទុកភ្លាម ➜ ឈ្មោះ និងទិន្នន័យត្រូវគ្នា', async () => {

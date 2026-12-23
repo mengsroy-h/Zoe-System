@@ -318,7 +318,8 @@ it.each(['signed', 'returned'])('reuses only a trusted generation terminal %s de
     expect(world.applies[0].envelope.verdict).toBe(verdict);
 });
 
-it.each([{ restoreBlocked: true }, { ztoTerminalDecision: 'signed' }])('a current Signed source outranks a private Returned denial (%j)', async sourceMark => {
+it.each([{ restoreBlocked: true }, { ztoTerminalDecision: 'signed' }, { trashMode: 'palm', trashReason: 'pickup' },
+    { barcodes: [{ code: 'TEST0001' }, { code: 'TEST0002', ztoSignedAt: 1700000000000 }] }])('a current Signed source outranks a private Returned denial (%j)', async sourceMark => {
     const world = fixture({ attestation: { status: 'deny', verdict: 'returned', generation: 0 } });
     Object.assign(world.context.source, sourceMark);
     const response = await world.handler(world.request());
@@ -344,6 +345,17 @@ it.each(['unknown', 'Signed', null, false, 0, {}, []])('malformed terminal decis
     expect(response.status).toBe(503);
     expect(world.reads).toHaveLength(0);
     expect(world.applies).toHaveLength(0);
+});
+it.each([['signature', (token: string) => token + '!'], ['payload', (token: string) => token.replace('.', '.=')], ['segments', (token: string) => token + '.extra'], ['length', (token: string) => token + 'a'.repeat(16384)]] as const)('refuses an identity token with a malformed %s before any backend or provider work', async (_part, spoil) => {
+    const world = fixture();
+    const original = world.request();
+    const headers = new Headers(original.headers);
+    headers.set('x-zoe-id-token', spoil(String(headers.get('x-zoe-id-token'))));
+    const response = await world.handler(new Request(original, { headers }));
+    expect(response.status).toBe(401);
+    expect((await response.json()).code).toBe('ZTO_RESTORE_AUTH_REQUIRED');
+    expect(world.rpcCalls).toHaveLength(0);
+    expect(world.reads).toHaveLength(0);
 });
 it('cancelling the request settles started lookups and publishes no private grant', async () => {
     const abort = new AbortController();

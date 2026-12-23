@@ -605,6 +605,34 @@ describe('ZTO Palm Login ម្តង ➜ session របស់ហាងនៅល
         expect(reads).toBe(0);
     });
 
+    it('container ក្តៅ ៖ session ក្នុង memory ផុតអាយុម្តងៗ ➜ អាន Blob នៅ background ម្តងៗ · ការប្តូរ Login ពី container ផ្សេងចូលមកដល់', async () => {
+        const start = Date.UTC(2026, 9, 21, 3);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(start);
+        const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
+        await login();
+        const own = entries.get(SLOT_A)!;
+        coldContainer();
+        await login();
+        const renewed = entries.get(SLOT_A)!;
+        entries.set(SLOT_A, own);
+        coldContainer();
+        await scan();
+        const perPeriod: number[] = [];
+        for (let period = 1; period <= 3; period++) {
+            vi.setSystemTime(start + period * 61000);
+            if (period === 3) entries.set(SLOT_A, renewed);
+            reads = 0;
+            await scan();
+            await settle();
+            perPeriod.push(reads);
+        }
+        expect(perPeriod.every((count) => count > 0), 'អាន Blob ក្នុងរយៈពេលនីមួយៗ ' + JSON.stringify(perPeriod)).toBe(true);
+        seen = [];
+        await scan();
+        expect(seen, 'session ថ្មីក្នុង Blob ត្រូវបានប្រើ').toEqual(['zto-token-2']);
+    });
+
     it('preflight ?palm=status ជា Palm (មិនអាន Cookie Argus)', async () => {
         for (const palm of ['status']) {
             reads = 0;

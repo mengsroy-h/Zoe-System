@@ -1013,6 +1013,16 @@ describe('Palm list: arrival scan03 and signed companion with track proof', () =
         expect({ status: response.statusCode, body: JSON.parse(response.body) }).toEqual({ status, body });
     });
 
+    it('បញ្ជីមួយធ្លាក់ (500) ហើយបញ្ជីមួយទៀតផុតកំណត់ (401) ➜ ប្រាប់ថា Login ផុតកំណត់ មិនមែន «ZTO មិនឆ្លើយ»', async () => {
+        const { sessionToken: session } = await login();
+        serve({ '3': () => upstream({}, 500), '5': () => upstream({ status: false, statusCode: 'token_expired' }) });
+        vi.useFakeTimers();
+        const pending = call(candidatesQuery({ withSigned: '1' }), session);
+        await vi.advanceTimersByTimeAsync(9000);
+        const response = await pending;
+        expect({ status: response.statusCode, body: JSON.parse(response.body) }).toEqual({ status: 401, body: { code: 'ZTO_AUTH_EXPIRED', provider: 'zto-palm' } });
+    });
+
     it('Palm list បរាជ័យលើកទី ១ ➜ រង់ចាំ ២៥០ ms មុនសាកម្តងទៀត (មិនបាញ់ ZTO ភ្លាមៗ)', async () => {
         const { sessionToken: session } = await login();
         let answers = 0;

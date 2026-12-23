@@ -11,10 +11,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as scanAction from '../../../../ZoeW/src/features/scan-action';
 import * as toast from '../../../../ZoeW/src/ui/toast';
-import { securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { safeFocusScanner } from '../../../../ZoeW/src/core/timezone';
 import { SCANNER_KEY_GAP_MS, SCANNER_LEFTOVER_MS, SCANNER_SUFFIX_GAP_MS, SCANNER_SURE_CHARS, SCANNER_UNSENT_NOTICE_MS, noteScannerKeyDown, setupHardwareScanner } from '../../../../ZoeW/src/app/behaviors/scanner-input';
 import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-focus-trap';
+import { processScannedCode } from '../../../../ZoeW/src/services/scan-engine';
 import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
 import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
 import { AppPages } from '../../../../ZoeW/src/app/components/AppPages';
@@ -258,6 +259,17 @@ describe('ខ. ☰ · 🔔 បើក ៖ ការស្កេនមិនបា
         scan(CODE.slice(8));
         expect(scanned).toEqual([]);
         expect(shown('ស្កេនម្ដងទៀត')).toBe(true);
+    });
+
+    it('⛔ កាមេរ៉ាកំពុងស្កេន ហើយ ☰ · 🔔 បើក ➜ ផ្ទាំងកញ្ចប់មិនបើកនៅក្រោយ · បិទផ្ទាំងចំហៀង ➜ Barcode ដដែលចូលភ្លាម', () => {
+        for (const [flag] of drawers) {
+            step(() => { uiState[flag] = true; scanState.lastScannedCode = ''; });
+            processScannedCode(CODE);
+            expect(scanned).toEqual([]);
+            step(() => { uiState[flag] = false; });
+            processScannedCode(CODE);
+            expect(scanned.splice(0)).toEqual([CODE]);
+        }
     });
 
     it('☰ បើកលើទំព័រទិន្នន័យ ➜ ប្រាប់ឲ្យស្កេននៅទំព័រស្កេន · ផ្ទាំងចំហៀងនៅបើក', () => {

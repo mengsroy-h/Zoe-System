@@ -109,18 +109,18 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.296] — 2026-12-23 · 🔫 ម៉ាស៊ីនស្កេនលែងចុចប៊ូតុង លែងជាប់លេខ លែងបាត់ · focus លើ iPad និងកុំព្យូទ័រ (A802–A812)
+### ZoeW [2.50.296] — 2026-12-23 · 🔫 ម៉ាស៊ីនស្កេនលែងចុចប៊ូតុង លែងជាប់លេខ លែងបាត់ · focus លើ iPad និងកុំព្យូទ័រ (A802–A813)
 
 **ZoeW** (`zoew-v559` ➜ `zoew-v560`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, hardware scanner, focus, គ្រប់ឧបករណ៍ទាំងអស់ computer ios android tablet»។
 - **`src/app/behaviors/scanner-input.ts`** ៖ `scannerWatchScope()` · `watchScannerKey()` ៖ ទំព័រទិន្នន័យ និង ☰/🔔 បើក ➜ គ្រាប់ចុចនៅធម្មតា តែ Enter/Tab ដែលបញ្ចប់ការស្កេនត្រូវលេប (A802 · A803)។ `splitFromLeftover()` · `watchUnsentScan()` ៖ អក្សរចាស់មិនជាប់នឹងការស្កេន · ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ត្រូវប្រាប់ (A804 · A805)។ `scannerEndsBurst()` (A806) · `repeatsScanSuffix()` (A812)។ `scannerHoldScope()` លែងទប់ input ថ្ងៃខែ (A808)។
-- **`src/core/timezone.ts`** `isDesktopUaTouchDevice()` · `scannerFieldKeepsFocus()` (A807) · **`src/app/refs.ts`** `activeElementPicksValue()` · `pageTextIsSelected()` (A808 · A809) · **`src/app/behaviors/modal-focus-trap.ts`** ៖ ☰/🔔 ជាស្រទាប់ focus (A810) · **`src/app/lifecycle/boot.ts`** ៖ Escape បិទ «⋮» មុន (A811) · `SideDrawer.tsx` · `NotifyDrawer.tsx` ៖ ចង ref។
+- **`src/core/timezone.ts`** `isDesktopUaTouchDevice()` · `scannerFieldKeepsFocus()` (A807) · **`src/app/refs.ts`** `activeElementPicksValue()` · `pageTextIsSelected()` (A808 · A809) · **`src/app/behaviors/modal-focus-trap.ts`** ៖ ☰/🔔 ជាស្រទាប់ focus (A810) · **`src/app/lifecycle/boot.ts`** ៖ Escape បិទ «⋮» មុន (A811) · `SideDrawer.tsx` · `NotifyDrawer.tsx` ៖ ចង ref · **`src/services/scan-engine.ts`** ៖ កាមេរ៉ារង់ចាំ ☰/🔔 បិទ (A813)។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
-- គ្រប់ឧបករណ៍ ៖ ស្កេននៅទំព័រទិន្នន័យ ➜ សារ «សូមស្កេននៅទំព័រស្កេន» · ប៊ូតុងដែលទើបចុច («✅ បិទ» · 📅 · 📞) មិនត្រូវចុចម្តងទៀត។ ☰ ឬ 🔔 បើកលើទំព័រស្កេន ➜ ផ្ទាំងបិទ ហើយកញ្ចប់បើកធម្មតា។ អក្សរនៅសល់ក្នុងប្រអប់ Barcode ➜ App យកតែលេខដែលទើបស្កេន ហើយប្រាប់អក្សរដែលមិនបានបញ្ចូល។ ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ App ប្រាប់ម្តងក្នុងមួយការស្កេន។ ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Tab ➜ ដំណើរការពេលផ្ទាំងបើក · ផ្ញើ Enter ពីរដង ➜ Enter ទី ២ មិនចុចប៊ូតុង។
+- គ្រប់ឧបករណ៍ ៖ ស្កេននៅទំព័រទិន្នន័យ ➜ សារ «សូមស្កេននៅទំព័រស្កេន» · ប៊ូតុងដែលទើបចុច («✅ បិទ» · 📅 · 📞) មិនត្រូវចុចម្តងទៀត។ ☰ ឬ 🔔 បើកលើទំព័រស្កេន ➜ ម៉ាស៊ីនស្កេន ៖ ផ្ទាំងបិទ ហើយកញ្ចប់បើកធម្មតា · កាមេរ៉ា ៖ រង់ចាំរហូតផ្ទាំងបិទ។ អក្សរនៅសល់ក្នុងប្រអប់ Barcode ➜ App យកតែលេខដែលទើបស្កេន ហើយប្រាប់អក្សរដែលមិនបានបញ្ចូល។ ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ App ប្រាប់ម្តងក្នុងមួយការស្កេន។ ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Tab ➜ ដំណើរការពេលផ្ទាំងបើក · ផ្ញើ Enter ពីរដង ➜ Enter ទី ២ មិនចុចប៊ូតុង។
 - iPad · tablet Android ដែលបង្ហាញខ្លួនជាកុំព្យូទ័រ ៖ ចុចលើទំព័រស្កេន ➜ App មិន focus ប្រអប់ Barcode ដោយខ្លួនឯង · ម៉ាស៊ីនស្កេននៅតែចូល។ Mac · Windows · Linux ៖ focus ដូចមុន។
 - កុំព្យូទ័រ ៖ វាយថ្ងៃខែក្នុង «📥 បញ្ជីកញ្ចប់ពី ZTO» បាន · ជ្រើសអត្ថបទលើទំព័រស្កេនដើម្បីចម្លងបាន · Tab នៅក្នុង ☰/🔔 · Escape បិទ «⋮»។
-- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/scanner-every-page.test.tsx` (ថ្មី ៣៣ ៖ លើកូដមុន ធ្លាក់ ២៤ · ករណីដែលមិនត្រូវប្រែ ៩ ជាប់ទាំងពីរ)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/scanner-every-page.test.tsx` (ថ្មី ៣៤ ៖ លើកូដមុន ធ្លាក់ ២៥ · ករណីដែលមិនត្រូវប្រែ ៩ ជាប់ទាំងពីរ)។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ផ្ទៀងលើឧបករណ៍ពិត (ម៉ាស៊ីនស្កេន Enter ឬ Tab) ៖ (១) iPhone · Android · កុំព្យូទ័រ ៖ ទំព័រទិន្នន័យ ចុច «✅ បិទ» ➜ បោះបង់ ➜ ស្កេន ➜ គ្មានផ្ទាំងសួរបិទ/បើកលេចឡើង (២) ☰ ➜ ស្កេន ➜ កញ្ចប់បើក (៣) iPad · tablet Android ៖ ចុចលើទំព័រស្កេន ➜ keyboard មិនលោត ហើយការស្កេននៅតែចូល (៤) ម៉ាស៊ីនស្កេន Bluetooth ដែលទើបភ្ញាក់ពីដេក ៖ ការស្កេនដំបូងចូលពេញលេខ។
 
 ### ZoeW [2.50.295] — 2026-12-22 · ⚡ ហាង Supabase រក្សាទុកលឿនជាង · ចាកចេញស្អាត · វាយ PIN ហើយ Sign បន្តឯង (A772–A787)
@@ -566,7 +566,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, hardware scanner, focus, គ្រប់ឧបករណ៍ទាំងអស់ computer ios android tablet» (A802–A812 · ZoeW 2.50.296)
+### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, hardware scanner, focus, គ្រប់ឧបករណ៍ទាំងអស់ computer ios android tablet» (A802–A813 · ZoeW 2.50.296)
 
 > វាស់លើ App ពិត (build ពី `main`) ក្នុង Chromium · WebKit · Firefox ពិត × ១៦ ទំហំ (កុំព្យូទ័រ ៤ · iPhone ៤ · iPad ២ · Android ៣ · tablet ៣) ជាមួយទិន្នន័យក្លែង ៖ ចុចដោយម្រាមដៃ · mouse · keyboard · គ្រាប់ចុចលឿនដូចម៉ាស៊ីនស្កេន។ គ្មានកំហុស ៖ ផ្ទាំង ៣៦ × ១០ ទំហំ (គ្មានអ្វីហួសអេក្រង់ ឬចុចមិនដល់) · បង្វិលអេក្រង់ (iPhone · iPad · Android · tablet) · ជួរចុងក្រោយនៃបញ្ជីទាំងពីរ · គ្មានការហៀរផ្ដេក។
 
@@ -580,6 +580,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A809 · ជ្រើសអត្ថបទលើទំព័រស្កេនបាត់ពេលលែង mouse (Low · កុំព្យូទ័រ)**៖ `click` ក្រោយការអូស focus ប្រអប់ Barcode ➜ ចម្លងលេខទូរស័ព្ទមិនបាន។
 - **A810 · Tab ចេញទៅទំព័រក្រោយ ☰/🔔 (Low · keyboard)** · **A811 · Escape មិនបិទ «⋮» (Low · keyboard)**៖ `focusTrapLayer()` ស្គាល់តែ modal · `closeTopmostLayer({ includeMoreMenu: false })`។
 - **A812 · ម៉ាស៊ីនស្កេនផ្ញើ Enter ពីរដង (CR+LF) ៖ Enter ទី ២ ចុចប៊ូតុងដែលនៅ focus (Medium · គ្រប់ឧបករណ៍ · រកឃើញពេលពិនិត្យការកែ A802)**៖ Enter ទី ១ ត្រូវលេប តែទី ២ មិនមានគ្រាប់លឿននៅខាងមុខ ➜ ទៅប៊ូតុងផ្ទាល់ (ក្នុងផ្ទាំងដក ៖ «🗑️ បញ្ជាក់ដក»)។ `repeatsScanSuffix()` លេប Enter/Tab ក្នុង `SCANNER_SUFFIX_GAP_MS` ក្រោយការស្កេនចប់ · គ្រាប់តួអក្សរបន្ទាប់បិទវាភ្លាម ➜ ស្កេនពីរជាប់គ្នានៅចូលទាំងពីរ។
+- **A813 · កាមេរ៉ាស្កេនពេល ☰/🔔 បើក ➜ ផ្ទាំងកញ្ចប់បើកនៅក្រោយ (Medium · គ្រប់ឧបករណ៍ · រកឃើញពេលពិនិត្យការកែ A803)**៖ `processScannedCode()` ឈប់តែពេល modal បើក ➜ កញ្ចប់នៅក្រោមកាមេរ៉ាពេលអ្នកប្រើមើលម៉ឺនុយ បើកផ្ទាំងក្រោមផ្ទៃងងឹត (z-index 1000 ក្រោម 1200)។ ឥឡូវ កាមេរ៉ារង់ចាំ ☰/🔔 បិទ ហើយ Barcode ដដែលចូលភ្លាមពេលបិទ។
 - អ្នកយាម ៖ `scanner-every-page.test.tsx` ចុះបញ្ជីអ្នកស្តាប់តាមលំដាប់ដូច App ពិត (`listenModalFocusTrap()` ➜ `setupHardwareScanner()` ➜ `startGlobalDismissals()`)។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «បន្ថែម DOD ក្នុង revenue-fuzz» · «បន្ថែមការកែតេស្ត Sign»

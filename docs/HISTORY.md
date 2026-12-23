@@ -624,8 +624,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»
 
 - **A823 · ការកែតម្លៃដែលនៅរង់ចាំ បន្តមុនការផ្ទៀង journal ចប់ (Medium · App · គ្មានលុយស្ទួន)**៖ `resumePriceOperations()` សួរ `owner.sdk.recoveryState` តែគ្មាន SDK ណា (Firebase ឬ Supabase) មាន member នេះ ➜ លក្ខខណ្ឌ «រង់ចាំ» មិនដែលរត់ ➜ App អាន Server និងដាក់ការសរសេរចូលជួរ ខណៈការផ្ទៀងកំពុងរត់ ឬជាប់។ រកឃើញពេល `sdk-surface` ចាប់ផ្តើមមើល member តាម `owner.sdk` និង `const { x } = fb`។ **ការកែ** ៖ `withConnectionOwnership()` ផ្តល់ `recoveryState(db)` · ការរាប់ «ជាប់» រត់មុនលក្ខខណ្ឌនោះ ➜ ម៉ឺនុយ ☰ នៅបង្ហាញចំនួន។ អ្នកយាម `price-operation-resume.test.ts` ធ្លាក់លើកូដមុនកែ។
-- **A824 · checker ដែលបៃតងដោយមិនវាស់អ្វី (ឧបករណ៍)**៖ `concurrent-scan-test` ធៀប `undefined` នឹង `undefined` · `pin-prompt-test` វាស់បញ្ជីទទេ · `toast-action-truth-test` · `cleanup-applied-ownership.test.ts` · `collected-mirror-durable.test.ts` · `pickup-reset-pending.test.ts` រកពាក្យដែល App មិនសរសេរ · `dom-hygiene` រាប់ id បាន 0 លើ React · `state-hygiene` មើលតែ `let` · `khmer-timezone-test` មិនស្កេនថ្ងៃតាមឧបករណ៍ · `network-timeout-test` មិនឃើញ `window.fetch` · `stale-write` ឃើញតែ ២ កន្លែងសរសេរ · `payload-schema` មិនឃើញ field ឬ root ដែល rules បដិសេធ · `db-stall-guard-test` មិនឃើញការសរសេរតាម `owner.sdk` · `export-cells-test` · `monthly-report-test` មិនផ្ទៀងទម្រង់ «Text» · ឯកសារ `vendor/` គ្មានអ្នកចាក់សោ hash។ checker ថ្មីចាប់កំហុសដែលចាក់បញ្ចូលទាំងអស់ · checker មុនកែចាប់បាន 0។ អ្នកយាមថ្មីលើ checker ខ្លួនឯង ៖ `checker-coverage` ៦ឃ (ពាក្យខ្មែរដែលការអះអាងរកថា «គ្មាន» ត្រូវមានកូដ App សរសេរពិត) · ១គ (តេស្ត `.cjs` · `.mjs` មានអ្នករត់)។
-- **A825 · ចន្លោះដែលគ្មានតេស្តណាចាប់ (ឧបករណ៍ · កំពុងវាស់)**៖ បំបែក function ម្តងមួយ ហើយមើលថាតេស្តណាក្រហម ➜ ៩៦% ក្រហម · អ្នករស់ត្រូវវិនិច្ឆ័យម្តងមួយ ហើយចន្លោះពិតទទួលតេស្ត (សម្អាត · យករួច · ដោះសោ PIN · ស្តារពី ZTO · Palm · Cookie · QR · តារាងអតិថិជន)។ បញ្ជីអ្នករស់ដែលនៅសល់ ៖ សារ commit នៃ branch ការងារ។
+- **A824 · checker ដែលបៃតងដោយមិនវាស់អ្វី (ឧបករណ៍)**៖ `concurrent-scan-test` ធៀប `undefined` នឹង `undefined` · `pin-prompt-test` វាស់បញ្ជីទទេ · `toast-action-truth-test` · `cleanup-applied-ownership.test.ts` · `collected-mirror-durable.test.ts` · `pickup-reset-pending.test.ts` រកពាក្យដែល App មិនសរសេរ · `dom-hygiene` រាប់ id បាន 0 លើ React · `state-hygiene` មើលតែ `let` · `khmer-timezone-test` មិនស្កេនថ្ងៃតាមឧបករណ៍ · `network-timeout-test` មិនឃើញ `window.fetch` · `stale-write` ឃើញតែ ២ កន្លែងសរសេរ · `payload-schema` មិនឃើញ field ឬ root ដែល rules បដិសេធ · `db-stall-guard-test` មិនឃើញការសរសេរតាម `owner.sdk` · `export-cells-test` · `monthly-report-test` មិនផ្ទៀងទម្រង់ «Text» · ឯកសារ `vendor/` គ្មានអ្នកចាក់សោ hash។ checker ថ្មីចាប់កំហុសដែលចាក់បញ្ចូលទាំងអស់ · checker មុនកែចាប់បាន 0។ អ្នកយាមថ្មីលើ checker ខ្លួនឯង ៖ `checker-coverage` ៦ឃ (ពាក្យខ្មែរដែលការអះអាងរកថា «គ្មាន» ត្រូវមានកូដ App សរសេរពិត) · ១គ (តេស្ត `.cjs` · `.mjs` មានអ្នករត់)។ **រកឃើញបន្ថែម** ៖ `connection-recovery-test` ផ្នែក ZoeKeyGen រកតែឈ្មោះ function · `collected-mirror-fuzz-test` ដែល App បដិសេធប្រតិបត្តិការទាំងអស់ · `session-switch-fuzz.test.ts` មិនដែលប្តូរគណនីក្នុងគម្រោងដដែល · `firebase-config-paste-test` មើលសារតែ ZoeW · `scan-remove-mode-test` រកពាក្យទូលាយពេក · `layout-check` មិនគិតរបារក្រោម · `zto-ci-evidence.mjs` ចាប់តែ 10 ក្នុង 15 · តេស្ត vitest ដែលឆ្លងលើបញ្ជីទទេ លើផ្ទាំងដែលមិនដែលបើក ឬលើ «ការបដិសេធអ្វីក៏បាន»។ **ឈ្មោះធំជាងអ្វីដែលវាស់** (បៃតងពេលឥរិយាបថនោះខូច ➜ ឥឡូវមានតេស្តផ្ទាល់) ៖ `gesture-test` ទាញតែបញ្ជី «ទិន្នន័យ» មិនវាស់ការទាញផ្ទុកឡើងវិញ · `smoke.mjs` · `sw-check.mjs` · `theme-check.mjs` មិនឃើញខ្សែ boot 11 · `native-check.mjs` · `history-window-check.mjs` មិនឃើញការត្រឡប់មក App និងពណ៌របារ · `boot-animation-test` អានសំណាញ់សុវត្ថិភាព ZoeKeyGen ជាអក្សរ · `sentry-load-race-test` វាស់ SDK យឺត មិនមែន SDK ដែលត្រូវបដិសេធ។
+- **A825 · ចន្លោះដែលគ្មានតេស្តណាចាប់ (ឧបករណ៍)**៖ ធ្វើឲ្យ function ម្តងមួយឈប់ធ្វើការ ហើយមើលថាតេស្តណាក្រហម (លេខទី ២ = វិនិច្ឆ័យម្តងមួយថាសមមូល មិនអាចទៅដល់ ឬគ្មានផលដល់អ្នកប្រើ) ៖ ZoeW 6,806 = 6,463 ក្រហម + 343 · Service Worker 104 = 95 + 9 · Netlify 987 = 908 + 79 · ZoeKeyGen 1,146 = 948 + 77 + 121 ក្នុង `qrcode.js` (បណ្ណាល័យភាគីទីបី មិនបានវាស់) · `ZoeW/public` 6 = 6។ ចន្លោះពិតទទួលតេស្ត ៖ សម្អាត · យករួច · ដោះសោ PIN · ស្តារពី ZTO · Palm · Cookie · QR · តារាងអតិថិជន · ក្តារចុច iPhone និង Android · ម៉ាស៊ីនស្កេនក្នុងប្រអប់ COD · ការទាញផ្ទុកឡើងវិញ និងអូសផ្ទាំង · ការផ្ទៀង Key អាជ្ញាប័ណ្ណ · Push · Service Worker ពេលដាច់បណ្តាញ · Import Sheet ពេលប្តូរក្បាលជួរ (លុយ) · ហាងច្រើនសាខាក្រោយ Cookie ផុត · កិច្ចការដែល App រត់ខ្លួនឯង។ Firebase rules 4,379 លក្ខខណ្ឌ ៖ កំហុស 6 ដែលមុននេះបៃតង ឥឡូវក្រហម។ តារាងលុយ (`trashReason` · `isFromDeletion` · `isDeducted` · `closedAt`) ត្រូវបំបែកម្តងមួយ 59 កន្លែង។ **មិនទាន់បញ្ជាក់** ៖ លក្ខខណ្ឌតូចៗក្នុងផ្លូវស្កេន 861 ៖ 369 ក្រហម · 492 មិនទាន់មានភស្តុតាង (`stagedScanRow` · `saveScanOperation` · `claimScanOperation` · `finalizeScanOperation` · `scanCommitItem` · `scanRowJoinable`) · checker ដែលមិនទាន់បង្ហាញថាក្រហមលើកំហុសពិត ៖ `supabase-money-multishop-test` · `supabase-app-network-e2e-test` · `supabase-data-tools-test` · `supabase-audit-archive-test` · `exit-code-integrity` · `money-guardian-test`។
 - **A826 · អត្ថបទផ្ទាំងសួរនៅសល់ក្រោយចាកចេញ (Low · App · ទិន្នន័យអតិថិជន)**៖ `uiState.askQuestion` ផ្ទុកសំណួរដែលមាន Barcode ហើយ `clearSensitiveModalFields()` មិនសម្អាតវា ➜ គណនីបន្ទាប់លើឧបករណ៍ដដែលនៅមានអត្ថបទនោះក្នុង state។ `logout-state-sentinel.test.ts` រាយឈ្មោះ state គ្រប់វាលដោយខ្លួនឯង ➜ ក្រហមភ្លាមពេលមុខងារផ្ទាំងសួរចូល។
 - **A827 · កញ្ចប់បាត់ពីជួរ «📥» ពេលវាមិនបានរក្សាទុក (Medium · App · Firebase · គ្មានលុយខុស)**៖ ការស្កេនដែលផ្ទៀងថាមិនបានរក្សាទុក (operation `cancelled` ៖ Server បដិសេធការសរសេរប្រវត្តិ · ជួរភ្ញៀវជាប់ `scanPending` របស់ឧបករណ៍ផ្សេង · transaction មិន commit) ឆ្លើយ `'unknown'` ដូចលទ្ធផលមិនដឹង ➜ `importScanQueue()` លុបកញ្ចប់ចេញពីជួរ ហើយសារសរុបថា «⏳ កំពុងរក្សាទុក 1»។ កញ្ចប់គ្មាននៅក្នុងបញ្ជីណាមួយ ក្រៅពីលេខក្នុង toast មួយភ្លែត។ **ការកែ** ៖ `finishCancelledScan()` ហៅ `returnCancelledScan()` ដែលធៀបលេខ operation ➜ ជួរទុកកញ្ចប់ ឬយកវាមកវិញ ពេលការឆ្លើយយឺត ឬការស្តារផ្ទៀងចប់ (លេខដែលមានក្នុងប្រវត្តិរួច · ការស្កេនផ្ទាល់ · លេខស្ទួន ➜ មិនចូលជួរ)។ អ្នកយាម `scan-queue.test.tsx` ៖ ៥ ករណីធ្លាក់លើកូដមុនកែ · បំបែកការកែ ១១ កន្លែង ➜ ក្រហមទាំង ១១។
 - **A828 · ប្រអប់ស្វែងរក ៥ ប្រើច្បាប់លេខទូរស័ព្ទ ៣ ផ្សេងគ្នា (Low · App · គ្មានលុយខុស)**៖ ទំព័រដើមបំប្លែង «855…» ទៅ «0…» មុនរក ➜ កន្ទុយ «8554321» នៃ 0978554321 ក្លាយជា «04321» ➜ បញ្ជីទទេ ខណៈលេខស្នើខាងក្រោមបង្ហាញភ្ញៀវនោះ · «855» បង្ហាញគ្រប់កញ្ចប់ (ទំព័រដើម · ធុងសំរាម)។ លេខស្នើ «បានបញ្ចូលថ្ងៃនេះ» និងបញ្ជីទីតាំង មិនស្គាល់ «+855 …» (A821 កែតែធុងសំរាម)។ គ្មានតេស្តណាផ្ទៀងលេខ លំដាប់ ឬប្រាក់ដែលបញ្ជីទាំង ២ នោះបង្ហាញ។ **ការកែ** ៖ ច្បាប់តែមួយ ៖ «+855…» = លេខខ្មែរ · «855…» គ្មានសញ្ញា + = កន្ទុយលេខ ឬលេខខ្មែរ។ អ្នកយាម `phone-search-boxes.test.ts` (ប្រអប់ ៥ × ១៤ សំណួរ) ៖ ២៤ ករណីធ្លាក់លើកូដមុនកែ · `entry-list-rows.test.ts` ផ្ទៀងជួរ លំដាប់ និងប្រាក់។
@@ -635,6 +635,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A832 · «យក» ដែល Server បដិសេធយឺត ➜ ការស្តារបិទកញ្ចប់ដោយខ្លួនឯង (Medium · App · Firebase និង Supabase · ចំនួន «យករួច»)**៖ ចុច «យក» ➜ App រង់ចាំ ១៥ វិនាទី រួចប្រាប់ «⏳ បណ្តាញឆ្លើយមិនចេញ»។ ចម្លើយ `committed: false` ដែលមកក្រោយនោះ ត្រូវអានជា «បរាជ័យមិនដឹងមូលហេតុ» ៖ ជួរក្នុង App ត្រឡប់ដើម ហើយសារថា «ត្រឡប់ដើមវិញ» តែបំណងនៅ `started` ក្នុង journal ➜ ការស្តារបន្ទាប់ (ភ្ជាប់វិញ · បើក App) បិទកញ្ចប់ ហើយបូក «យករួច» ទោះបុគ្គលិកជឿថាមិនទាន់យក · «បើកវិញ» ដូចគ្នា (កញ្ចប់បើកដោយខ្លួនឯង) · កញ្ចប់ដែលឧបករណ៍ផ្សេងដក ឬលុប ➜ បំណងជាប់ `recovery-pending` រហូត។ ចម្លើយទាន់ពេលត្រឹមត្រូវរួចហើយ ដូច្នេះ **ការកែ** ៖ ចម្លើយយឺតរត់ `settleBarcodeClose()` / `settleClose()` ដដែល។ ការដក · លុប · កែលេខ · សម្អាត អានចម្លើយយឺតត្រឹមត្រូវពីមុន។ អ្នកយាម `close-late-answer.test.ts` (៤២ ករណី ៖ ២ ប៊ូតុង × យក/បើកវិញ × ៤ ការប្តូរលើ Server × ទាន់ពេល/យឺត · មិនដឹង · ចុះយឺត) ៖ ១៨ ធ្លាក់លើកូដមុនកែ។ រកឃើញពេលសរសេរតេស្តសម្រាប់ callback ពីរដែលគ្មានតេស្តណាធ្លាប់រត់។
 - **A833 · runner ពីរដំឡើង font ព្រមគ្នា ➜ មួយធ្លាក់ (ឧបករណ៍ · ក្រហមក្លែងក្លាយ)**៖ `prepare-audit-cache.sh fonts` (A829) ដំឡើងក្រៅសោ `flock` ដែលជំហាន cache ផ្សេងប្រើ ➜ runner ច្រើនលើម៉ាស៊ីនតែមួយប្តូរឯកសារដដែលព្រមគ្នា ៖ ១ runner ក្នុង ២៤០ ធ្លាក់។ **ការកែ** ៖ ការដំឡើងរត់ក្នុងសោដដែល ➜ ០ ក្នុង ៤៨០។ `repository-contract-test` ធ្លាក់បើជំហាននោះចេញពីសោ។
 - **A834 · គណនី Supabase មិនទាន់បញ្ជាក់ ➜ App ថា «ពាក្យសម្ងាត់មិនត្រឹមត្រូវ» (Low · App · Supabase)**៖ Server ឆ្លើយ `email_not_confirmed` ជាមួយស្ថានភាព 400 ហើយ `authErrorMessage()` ពិនិត្យ 400 មុន ➜ សាររបស់គណនីមិនទាន់បញ្ជាក់មិនដែលចេញ ➜ បុគ្គលិកប្តូរពាក្យសម្ងាត់ដោយឥតប្រយោជន៍។ គណនីដែលហាងបង្កើតតាមកូដអញ្ជើញបញ្ជាក់រួចជានិច្ច ➜ ប៉ះតែគណនីដែលបង្កើតដោយដៃក្នុងផ្ទាំង Supabase។ **ការកែ** ៖ ពិនិត្យលេខកូដមុនស្ថានភាព។ អ្នកយាម `supabase-sdk-edges.test.ts` (សារនៃកំហុសចូលគណនី) ធ្លាក់លើកូដមុនកែ។
+- **A835 · vitest ប្រើកូដចាស់ពី cache ➜ តេស្តបៃតងលើកូដខូច (ឧបករណ៍)**៖ vitest រក្សាកូដដែលបម្លែងរួចទុកឆ្លងការរត់ (`fsModuleCache` បើកតាមលំនាំដើម)។ ឯកសារដែលរក្សាទុកពេល vitest កំពុងចាប់ផ្តើម ➜ កូដចាស់ស្ថិតក្រោមសោរបស់ឯកសារថ្មីរហូត ➜ ការរត់បន្ទាប់វាស់កូដខុស។ សាកពិត ៖ បើក cache ➜ ខុស 2 ក្នុង 3 ជុំ (កូដខូចចេញបៃតង 1 · កូដល្អនៅក្រហម 1) · បិទ ➜ ខុស 0 ក្នុង 12 ជុំ។ **ការកែ** ៖ `fsModuleCache: false` ក្នុង `vitest.config.mts` (ការរត់មួយឯកសារ 1.5 ➜ 3.2 វិនាទី) · `zoew-suite-diagnostics.test.ts` ធ្លាក់បើ cache ត្រូវបើកវិញ។ CI ដំឡើងថ្មីរាល់ run ➜ សាលក្រម CI ចាស់មិនប៉ះ។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់» (A815–A822 · ZoeW 2.50.298)
 
@@ -989,7 +990,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `auth-recovery-test` | — | ផ្នែក ៣ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `barcode-shape-test` | — | ផ្នែក ២ |
 | `biometric-unlock-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `boot-animation-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `boot-animation-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `boot-runtime` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `camera-resume-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `checker-coverage` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
@@ -1001,7 +1002,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `clock-basis-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `clock-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `code-duplication-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `collected-mirror-fuzz-test` | — | ផ្នែក ១ · ផ្នែក ៩ |
+| `collected-mirror-fuzz-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៩ |
 | `collected-mirror-lifecycle-test` | — | ផ្នែក ១ · ផ្នែក ៩ |
 | `collected-value-fuzz-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `comments` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1047,7 +1048,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `firebase-provision-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `fluid-type-focus-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `function-surface-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `gesture-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `gesture-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `google-sheets-cache-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `hang-guard` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `health-check-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1098,7 +1099,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `money-checker-truthfulness-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-cookie-blob` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-core` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `money-guardian-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `money-guardian-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-multidevice-core` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-operation-trace` | — | ផ្នែក ៩ |
 | `money-reality-check` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1146,13 +1147,13 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `scan-engine-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `scan-month-fixture-date-test` | — | ផ្នែក ៩ |
 | `scan-month-orchestration-test` | ផ្នែក ២ | ផ្នែក ៩ |
-| `scan-remove-mode-test` | — | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `scan-remove-mode-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-offline-boot-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-surface` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `secret-hygiene` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `security-guard-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `semantic-ui-color-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
-| `sentry-load-race-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `sentry-load-race-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-browser-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-logout-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-roundtrip-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1171,14 +1172,14 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `storage-blocked-boot-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
 | `storage-guard` | — | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `strip-comments` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `supabase-app-network-e2e-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `supabase-app-network-e2e-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-audit-archive-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `supabase-data-tools-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-datastore-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-docs-cache-test` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `supabase-fake-server` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-functions-test` | ផ្នែក ១ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `supabase-money-multishop-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `supabase-money-multishop-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-pg` | ផ្នែក ២ | ផ្នែក ៧ |
 | `supabase-rls-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-scan-rules-test` | ផ្នែក ២ | — |
@@ -1555,7 +1556,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/seller-notices.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/session-listener-scope.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/session-switch-fuzz.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/session-switch-fuzz.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/session-wake-clock.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/setup-link-checker-wiring.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/setup-link-dsn-pin.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1660,7 +1661,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/tx-outcome-unknown-wiring.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/tx-updater-throw.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/uncollected-restore-window.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/zoew-suite-diagnostics.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zoew-suite-diagnostics.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zone-format-cache.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-abandon-blocked-sweep.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-abandon-signed-gate.test.tsx` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |

@@ -157,4 +157,21 @@ describe('deduction landed · flip lost · journal lost ➜ the day-key sweep re
         expect({ flag: getAt(T + '/' + trash.id).barcodes[0].isDeducted, shown: shownCollected() })
             .toEqual({ flag: true, shown: { cod: 100, dod: 20, total: 120 } });
     });
+
+    it('remove: a sweep whose flip is refused releases the item ➜ the next sweep of the same session flips it', async () => {
+        const id = seed();
+        lab.refuseFlip = true;
+        expect(await settleScheduled(removeSingleBarcode(id, CODE))).toBe('pending'); sync();
+        const trash = dataState.deletedItems[0];
+        loseJournalOnRestart();
+        vi.setSystemTime(NOW + 11 * 60000); sync();
+        const refused = lab.refusedFlips;
+        runCleanupLedgerKeySweep(); await vi.advanceTimersByTimeAsync(20); sync();
+        expect(lab.refusedFlips, 'precondition: the first sweep tried and was refused').toBeGreaterThan(refused);
+        expect(getAt(T + '/' + trash.id).barcodes[0].isDeducted).toBe(false);
+        lab.refuseFlip = false;
+        runCleanupLedgerKeySweep(); await vi.advanceTimersByTimeAsync(20); sync();
+        expect({ flag: getAt(T + '/' + trash.id).barcodes[0].isDeducted, shown: shownCollected() })
+            .toEqual({ flag: true, shown: { cod: 100, dod: 20, total: 120 } });
+    });
 });

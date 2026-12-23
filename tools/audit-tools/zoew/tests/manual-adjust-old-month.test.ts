@@ -129,6 +129,28 @@ describe('កែស្ថិតិដោយដៃលើខែចាស់ជា�
         expect(viewState.manualAdjustBusy).toBe(false);
     });
 
+    it('ការសរសេរលើកទី ១ មិនចុះ ➜ សរសេរផ្នែកដែលខ្វះម្តងទៀត មុនបង្ហាញ ✅', async () => {
+        submitManualAdjustment();
+        await flush();
+        expect(pending.map(({ path }) => path)).toEqual([DAILY]);
+        pending.shift()!.resolve({ committed: false });
+        await settleAll();
+        expect(server[DAILY]).toMatchObject({ codDollar: 15, dodDollar: 3.25, totalCount: 3 });
+        expect(uiState.toasts.some((toast: any) => /^✅/.test(toast.msg))).toBe(true);
+        expect(captured).toHaveLength(0);
+    });
+
+    it('server មានតិចជាងចំនួនដែលដក (ឧបករណ៍ផ្សេងដកមុន) ➜ ដកបានត្រឹមអ្វីដែលមាន · គ្មាន ✅', async () => {
+        fill('-5', '-1.5', '-1');
+        server[DAILY] = { codDollar: 3, dodDollar: 1, totalCount: 1 };
+        submitManualAdjustment();
+        await settleAll();
+        expect(server[DAILY]).toMatchObject({ codDollar: 0, dodDollar: 0, totalCount: 0 });
+        expect(uiState.toasts.some((toast: any) => /^✅/.test(toast.msg))).toBe(false);
+        expect(uiState.toasts.some((toast: any) => toast.msg.includes('មិនទាន់រក្សាទុកពេញលេញ'))).toBe(true);
+        expect(viewState.manualAdjustBusy).toBe(false);
+    });
+
     it('ទិដ្ឋភាពខែមិនទាន់ Sync៖ មិនសរសេរ (មិនដឹងថាខែនៅរក្សាទុកឬអត់)', () => {
         dbListenerPendingPaths.add(DB_LISTENER_KEY_MONTHLY_REVENUE);
         submitManualAdjustment();

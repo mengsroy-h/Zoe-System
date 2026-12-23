@@ -314,6 +314,7 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
       document.dispatchEvent(new Event('visibilitychange'));
       await turn(); await turn();
       expect(deleted).toHaveBeenCalled();
+      expect(window.location.reload, 'a finished deletion ends in one reload ➜ the login is not stuck forever').toHaveBeenCalledOnce();
     } finally {
       hidden.mockRestore();
     }

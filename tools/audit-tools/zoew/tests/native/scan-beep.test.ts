@@ -63,6 +63,19 @@ it('web ៖ resume កំពុងរង់ចាំប្រើតែមួយ 
     await Promise.resolve(); await Promise.resolve();
     expect(create).not.toHaveBeenCalled();
 });
+it('web ៖ context ផ្អាក ➜ resume ចប់ទើបលេងសម្លេង · ផ្អាកម្តងទៀត (មានការហៅចូល) ➜ resume ម្តងទៀត', async () => {
+    const start = vi.fn();
+    const ctx: any = { state: 'suspended', currentTime: 0, destination: {}, resume: vi.fn(async () => { ctx.state = 'running'; }),
+        createOscillator: () => ({ frequency: {}, connect() {}, start, stop() {}, disconnect() {} }),
+        createGain: () => ({ gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {}, disconnect() {} }) };
+    uiState.globalAudioCtx = ctx;
+    playBeep();
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    ctx.state = 'suspended'; ctx.currentTime = 5;
+    playBeep();
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
+    expect(ctx.resume).toHaveBeenCalledTimes(2);
+});
 it.each(['lifecycle', 'duration', 'burst', 'warm', 'deferred', 'capped', 'route', 'mute'])('Java ពិត %s ៖ ពី volume 0 ទៅ max · ស្តារក្រោយ beep/បិទ App · ចុចស្ទួន · អ្នកប្រើប្តូរ volume · OS បដិសេធ · OS ពន្យារ (safe volume) ឬកាត់ការលើក ➜ មិនលើសកម្រិតអ្នកប្រើ · លើកតែពេល media ចេញតាមឧបាល័រទូរស័ព្ទ (កាស · USB · Bluetooth · ឧបករណ៍ជំនួយការស្តាប់ ➜ កម្រិតអ្នកប្រើ) · stream បិទសម្លេង (mute) មិនប៉ះ', async (scenario) => {
     const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
     const { execFileSync } = await import('node:child_process');

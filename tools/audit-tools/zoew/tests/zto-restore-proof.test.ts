@@ -157,6 +157,17 @@ it.each([
     expect(world.applies[0].envelope.verdict).toBe('unconfirmed');
     expect(world.reads).toHaveLength(2);
 });
+it.each(['TEST0001', 'TEST0002', 'TEST0003'])('one unverified barcode holds the whole restore wherever it stands in the row (%s)', async failing => {
+    const source = { id: input.sourceId, deletedAt: Date.now() - 500, createdAt: Date.now() - 10000, trashMode: 'palm',
+        barcodes: ['TEST0001', 'TEST0002', 'TEST0003'].map(code => ({ code })) };
+    const world = fixture({ source }, { lookupBody: code => ({ success: true, found: true, barcode: code, cached: false,
+        verifiedForRestore: code !== failing, ztoClosed: false, restoreTransitionsVerified: true }) });
+    const response = await world.handler(world.request());
+    expect(world.reads).toHaveLength(3);
+    expect(world.applies.map((row: any) => row.envelope.verdict)).toEqual(['unconfirmed']);
+    expect(response.status).toBe(503);
+    expect((await response.json()).code).toBe('ZTO_RESTORE_UNCONFIRMED');
+});
 it.each(['signed', 'returned'])('persists a %s denial before returning its terminal response', async verdict => {
     const world = fixture({}, { lookupBody: code => ({ success: true, found: true, barcode: code, cached: false, verifiedForRestore: true,
         ztoClosed: verdict === 'signed' && code === 'TEST0002', restoreTransitionsVerified: true,
@@ -374,6 +385,15 @@ it('native preflight is read only and never loads credentials/source or refreshe
     expect(world.reads).toHaveLength(0);
     expect(world.rpcCalls).toHaveLength(0);
 });
+it.each([['x-foreign-header', 'POST'], ['content-type,x-zoe-id-token,authorization', 'POST'], ['content-type', 'PUT']])(
+    'native preflight refuses a header or method outside the allowlist (%s · %s)', async (names, method) => {
+        const world = fixture();
+        const response = await world.handler(new Request('https://app.invalid/.netlify/functions/zto-restore-proof', { method: 'OPTIONS',
+            headers: { origin: 'https://localhost', 'access-control-request-method': method, 'access-control-request-headers': names } }));
+        expect(response.status).toBe(403);
+        expect((await response.json()).code).toBe('ZTO_RESTORE_ORIGIN_DENIED');
+        expect(response.headers.get('access-control-allow-headers')).toBeNull();
+    });
 it('rejects foreign browser origins before any business read', async () => {
     const world = fixture();
     const original = world.request();

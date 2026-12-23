@@ -71,6 +71,25 @@ it('APK ចែកចាយ 04 ➜ ទទួល 05 ប្រើ saveScanInfo ន�
     expect(JSON.parse(String(calls[8][1]?.body))[0]).toMatchObject({ billCode: CODE, signMan: 'សុខា', scanTypeCode: '05', zone: 'GMT+07:00', dataFrom: 'Z10-VN-PDA' });
     expect(calls.some(([url]) => /khSign|uploadKh|payment/i.test(String(url)))).toBe(false);
 });
+it('ម៉ោងចែកចាយ 04 · កំណត់ហេតុ Sign · ទទួល 05 ដែលផ្ញើទៅ ZTO ជាម៉ោងកម្ពុជា (+7) មិនមែនម៉ោង UTC របស់ Server', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+        vi.setSystemTime(Date.UTC(2026, 11, 13, 18, 5, 9));
+        session = JSON.parse((await (async () => {
+            vi.stubGlobal('fetch', vi.fn(async () => reply({ token: 'palm-token', countryCode: 'KH', siteCode: 'KH001' })));
+            return fn.handler({ httpMethod: 'POST', headers: { 'x-zoe-proxy-key': KEY }, queryStringParameters: { palm: 'login' },
+                body: JSON.stringify({ username: 'test-operator', password: 'test', deviceSn: 'zoew-sign-device' }) });
+        })()).body).sessionToken;
+        vi.stubGlobal('fetch', vi.fn(async (url) => upstream(url)));
+        const sent = (path: string) => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith(path)).map(([, init]) => JSON.parse(String(init?.body)));
+        const first = JSON.parse((await call(input())).body);
+        const res = await call(await reserveReceipt({ ...input(), stage: 'receipt', dispatchProof: first.dispatchProof }));
+        expect(JSON.parse(res.body)).toMatchObject({ success: true, stage: 'receipt', ztoClosed: true });
+        expect(sent('/saveScanInfo').map(([row]: any) => [row.scanTypeCode, row.scanDate, row.zone])).toEqual([
+            ['04', '2026-12-14 01:05:09', 'GMT+07:00'], ['05', '2026-12-14 01:05:09', 'GMT+07:00']]);
+        expect(sent('/sign/log/v1/add')).toEqual([{ billCode: CODE, actionTime: '2026-12-14 01:05:09' }]);
+    } finally { vi.useRealTimers(); }
+});
 it.each(['', 'tampered'])('គ្មានភស្តុតាងចែកចាយ %s ➜ មិនទទួល', async (dispatchProof) => {
     expect(JSON.parse((await call(await reserveReceipt({ ...input(), stage: 'receipt', dispatchProof }))).body).code).toBe('ZTO_PALM_DISPATCH_REQUIRED');
     expect(vi.mocked(fetch).mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(['/zto/locus/v1/queryTrackInfo', '/zto/locus/v1/queryTrackInfo']);
@@ -307,6 +326,18 @@ it('សារ ZTO ប្តូរ ត្រូវបញ្ជាក់ម្ត�
     expect(second).toMatchObject({ code: 'ZTO_PALM_SIGN_CONFIRM_REQUIRED', message });
     whetherForce = true;
     expect(JSON.parse((await call({ ...body, confirmationToken: second.confirmationToken })).body).code).toBe('ZTO_PALM_SIGN_CHECK_REJECTED');
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => /saveBillPic|saveScanInfo|\/add$/.test(String(url)))).toBe(false);
+});
+it.each([
+    ['queryPreOrderByBillCode', 'ហៅញឹកពេក', () => new Response('{}', { status: 429 }), 429, 'ZTO_RATE_LIMITED'],
+    ['queryPreOrderByBillCode', 'ផុតពេល', () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); }, 504, 'ZTO_TIMEOUT'],
+    ['newBusinessCheck', 'ហៅញឹកពេក', () => new Response('{}', { status: 429 }), 429, 'ZTO_RATE_LIMITED'],
+    ['newBusinessCheck', 'ផុតពេល', () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); }, 504, 'ZTO_TIMEOUT']
+])('ការពិនិត្យជាមុន (receipt-check · %s) %s ➜ ចម្លើយប្រាប់មូលហេតុពិត ហើយគ្មានអ្វីត្រូវសរសេរ', async (path, _label, answer, status, code) => {
+    const { photo: _photo, ...body } = await receipt();
+    vi.stubGlobal('fetch', vi.fn(async (url) => String(url).endsWith(path) ? answer() : upstream(url)));
+    const res = await call({ ...body, stage: 'receipt-check', photoHash: 'a'.repeat(64) });
+    expect({ status: res.statusCode, code: JSON.parse(res.body).code }).toEqual({ status, code });
     expect(vi.mocked(fetch).mock.calls.some(([url]) => /saveBillPic|saveScanInfo|\/add$/.test(String(url)))).toBe(false);
 });
 it('ក្រោយបញ្ជាក់ ចម្លើយ upload បាត់ មិនផ្ញើស្ទួន និងមិនបិទ', async () => {

@@ -1504,16 +1504,22 @@
       "policy": "guard-21"
     },
     "ZoeW/public/vendor/roboto-palm-latin-700.woff2": {
-      "policy": "zoew-self-verification"
+      "policy": "zoew-self-verification",
+      "sha256": "b9d66d1708156f765ada51939bc24ed259dafa69eb631b36e443680fe9e15879"
     },
     "ZoeW/public/vendor/xlsx.full.min.js": {
-      "policy": "guard-29"
+      "policy": "guard-29",
+      "encoding": "lf-text",
+      "sha256": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
     },
     "ZoeW/public/vendor/zxing-wasm.js": {
-      "policy": "guard-30"
+      "policy": "guard-30",
+      "encoding": "lf-text",
+      "sha256": "d33d09ce132a692faffbed0dce656c36cb2573b4b843885a6e036390d1071d95"
     },
     "ZoeW/public/vendor/zxing_reader.wasm": {
-      "policy": "guard-31"
+      "policy": "guard-31",
+      "sha256": "e8af31edb56d0522f4de74495839385ef019ba8bc90d38e5ecb2f18795d86fb2"
     },
     "ZoeW/resources/icon.svg": {
       "policy": "zoew-self-verification"
@@ -5604,6 +5610,12 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/logout-reload-probe.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/customer-table-view.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/logout-state-sentinel.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/logout-supabase-reload.test.ts": {

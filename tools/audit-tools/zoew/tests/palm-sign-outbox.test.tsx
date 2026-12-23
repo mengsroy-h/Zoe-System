@@ -1726,7 +1726,7 @@ it.each([false, true])('សង្គ្រោះ៖ trash signed (%s) ជាភ�
     dataState.deletedItems = [{ ...trash, deletedAt: Date.now(), trashReason: 'pickup' }];
     reservationFixtures = false; network = async body => body.stage === 'status' ? reply({ success: true, stage: 'status', barcode: body.barcode, ztoClosed: true }) : reply({ ...body, stage: 'receipt', code: 'ZTO_PALM_SIGN_MANUAL_REVIEW_REQUIRED', manualReview: true, reason: 'missing_journal' }, 409);
     online.mockReturnValue(true); await runPalmSignOutbox(); await vi.waitFor(async () => expect((await jobs())[0].job.phase).toBe('action'));
-    expect((await jobs())[0].job.message).toContain('Sign រួច'); expect((await jobs())[0].job.message).not.toContain('មិនទាន់ផ្ទៀងបានទាំង Sign');
+    expect((await jobs())[0].job.message).toContain('Sign រួច'); expect((await jobs())[0].job.message).not.toMatch(/មិនទាន់ Sign|មិនទាន់បានស្ថានភាព Sign/);
     await actOnQueuedSign(old.row.id, 'archive' as any); await actOnQueuedSign(old.row.id, 'recover' as any);
     expect((await jobs())[0].job.recoveryCheck.signed).toBe(true); expect((await jobs())[0].job.photo).toBe(old.job.photo);
     expect(bodies('receipt')).toEqual([]); expect(closes()).toEqual([]);

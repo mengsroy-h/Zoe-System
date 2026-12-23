@@ -251,6 +251,18 @@ it('A756 ៖ claim ចង្អុលជួរដែលបិទរួច ពេ
     expect(get(C + '/' + claimKey())).toBe(open[0].id);
 });
 
+it.each([['កំពុងចូលធុងសំរាម', { barcodes: [{ code: 'OTHERDEV0001', cod: 3, dod: 0, createdAt: NOW - 5000, isClosed: false, isDeducted: false, isFromDeletion: false, trashClaim: 'other_device', trashClaimAt: NOW - 100 }] }],
+    ['កំពុងលុបទាំងអស់', { clearClaim: { token: 'clear_other', at: NOW - 100 } }], ['កំពុងស្តារ', { restoreClaimId: 'trash_other', restoreClaimToken: 'tok' }]] as [string, any][])(
+    'A756 ៖ ជួរដែល claim ចង្អុល %s ដោយឧបករណ៍ផ្សេង ➜ មិនបញ្ចូល barcode ថ្មីទៅជួរនោះ', async (_state, extra) => {
+    seedOtherDevice('id_leaving_row', extra);
+    const before = get(H + '/id_leaving_row');
+    await expect(scan()).resolves.toBe(true);
+    expect(get(H + '/id_leaving_row'), 'ជួរដែលកំពុងចាកចេញនៅដដែល').toEqual(before);
+    const rows = rowsOf().filter(row => row.id !== 'id_leaving_row');
+    expect(rows.map(codesOf)).toEqual([['CLAIMSCAN0001']]);
+    expect(get(C + '/' + claimKey())).toBe(rows[0].id);
+}, 15000);
+
 it('A756 ៖ claim គ្មានជួរ (App បិទកណ្តាលទី) ➜ រង់ចាំត្រឹមចំនួនជុំកំណត់ (មិនប្រើម៉ោងឧបករណ៍) ➜ ជួរថ្មី ហើយ claim ប្តូរទៅជួរថ្មី', async () => {
     put(C + '/' + claimKey(), 'id_' + (NOW + 86400000) + '_orphan');
     const started = performance.now();

@@ -282,8 +282,8 @@ describe('Palm login and lookup through the real Netlify handler', () => {
         const bill = { status: true, result: { billCode: CODE, consigneeMobile: '012345678', cod: 2 } };
         const tracks = { status: true, result: [{ mail: { mailNo: CODE, isSign: 0 }, tracks: [
             { action: '3', siteCode: 'KH001', mailNo: CODE, time: '2026-10-16 09:00:00', msgLoc: '【Phnom Penh】 arrived' },
-            { action: '1', siteCode: 'CN100', mailNo: CODE, time: '2026-10-10 08:00:00', msgLoc: '【Guangzhou】 picked up' },
-            { action: '1', siteCode: 'CN200', mailNo: CODE, time: '2026-10-11 08:00:00', msgLoc: '【Yiwu】 picked up' }
+            { action: '1', siteCode: 'CN200', mailNo: CODE, time: '2026-10-11 08:00:00', msgLoc: '【Yiwu】 picked up' },
+            { action: '1', siteCode: 'CN100', mailNo: CODE, time: '2026-10-10 08:00:00', msgLoc: '【Guangzhou】 picked up' }
         ] }] };
         vi.stubGlobal('fetch', vi.fn(async (url) => upstream(String(url).endsWith('/queryTrackInfo') ? tracks : bill)));
         const plain = await call({ palm: '1', barcode: CODE }, session);
@@ -959,6 +959,10 @@ describe('Palm list: arrival scan03 and signed companion with track proof', () =
     it.each([
         [[], 'palm:track-empty'],
         [[{ mail: { mailNo: 'OTHER0000001', isSign: 0 }, tracks: [] }], 'palm:track-identity'],
+        [[{ mail: { mailNo: 'OTHER0000001', isSign: 1 }, tracks: [
+            { action: '3', siteCode: 'KH001', time: '2026-10-16 08:00:00', mailNo: 'KH0000000001' },
+            { action: '5', siteCode: 'KH001', time: '2026-10-16 09:00:00', mailNo: 'KH0000000001' }
+        ] }], 'palm:track-identity'],
         [[{ mail: { mailNo: 'KH0000000001', isSign: 0 }, tracks: [
             { action: '3', siteCode: 'KH001', time: null, mailNo: 'KH0000000001' }
         ] }], 'palm:track-time']
@@ -973,12 +977,55 @@ describe('Palm list: arrival scan03 and signed companion with track proof', () =
         expect(body).toMatchObject({ unverified: ['KH0000000001'], unverifiedReasons: [reason] });
     });
 
+    it('Palm track ៖ ជួរដំណើរគ្មានលេខ Barcode ➜ អត្តសញ្ញាណយកពីកញ្ចប់ (mail.mailNo) · ជួររបស់ Barcode ផ្សេងត្រូវរំលង', async () => {
+        const { sessionToken: session } = await login();
+        serve({ 'track:KH0000000001': () => upstream({ status: true, result: [{ mail: { mailNo: 'KH0000000001', isSign: 0 }, tracks: [
+            { action: '3', siteCode: 'KH001', time: '2026-10-16 08:00:00' },
+            { action: '5', siteCode: 'KH001', time: '2026-10-16 09:00:00', mailNo: 'OTHER0000001' }
+        ] }] }) });
+        const body = JSON.parse((await call(tracksQuery(['KH0000000001']), session)).body);
+        expect(body.unverified ?? []).toEqual([]);
+        expect(body.evidence).toMatchObject([{ barcode: 'KH0000000001', ztoClosed: false }]);
+    });
+
     it('Palm list ខូច ➜ ប្រាប់ប្រភេទបញ្ជី និង field ខូច ដោយមិនបង្ហាញ response ដើម', async () => {
         const { sessionToken: session } = await login();
         serve({ '3': () => upstream({ success: true, data: { total: 2, result: null } }), '5': () => page([]) });
         const response = await call(candidatesQuery(), session);
         expect(response.statusCode).toBe(502);
         expect(JSON.parse(response.body)).toEqual({ code: 'ZTO_INVALID_RESPONSE', reason: 'palm:list-3-items-null-p1' });
+    });
+
+    it.each([
+        ['session ផុតកំណត់', () => upstream({ status: false, statusCode: 'token_expired' }), 401, { code: 'ZTO_AUTH_EXPIRED', provider: 'zto-palm' }],
+        ['ZTO បដិសេធ', () => upstream({ status: false, statusCode: 'S999' }), 502, { code: 'ZTO_UPSTREAM_REJECTED', reason: 'palm:S999' }],
+        ['ហៅញឹកពេក', () => upstream({}, 429), 429, { code: 'ZTO_RATE_LIMITED' }],
+        ['HTTP 500', () => upstream({}, 500), 502, { code: 'ZTO_UNAVAILABLE', reason: 'palm:list-5-unavailable' }],
+        ['មិនមែន JSON', () => new Response('<html>login</html>', { status: 200 }), 502, { code: 'ZTO_INVALID_RESPONSE', reason: 'palm:list-5-json' }],
+        ['ព្យួរ', () => new Promise<Response>(() => {}), 504, { code: 'ZTO_TIMEOUT', reason: 'palm:list-5-timeout' }]
+    ])('បញ្ជីចុះហត្ថលេខា Palm អានមិនបាន (%s) ➜ មិនមែនបញ្ជីមកដល់ពាក់កណ្តាល · កូដកំហុសពិត', async (_label, answer: any, status, body) => {
+        const { sessionToken: session } = await login();
+        serve({ '3': () => arrivals([item('KH0000000001', '3')]), '5': answer });
+        vi.useFakeTimers();
+        const pending = call(candidatesQuery({ withSigned: '1' }), session);
+        await vi.advanceTimersByTimeAsync(9000);
+        const response = await pending;
+        expect({ status: response.statusCode, body: JSON.parse(response.body) }).toEqual({ status, body });
+    });
+
+    it('Palm list បរាជ័យលើកទី ១ ➜ រង់ចាំ ២៥០ ms មុនសាកម្តងទៀត (មិនបាញ់ ZTO ភ្លាមៗ)', async () => {
+        const { sessionToken: session } = await login();
+        let answers = 0;
+        const sent = serve({ '3': () => arrivals([]), '5': () => (answers++ ? page([item('KH0000000009', '5')]) : upstream({}, 502)) });
+        const asked = () => sent.filter((r) => r.path.endsWith('/queryDispatchList')).length;
+        vi.useFakeTimers();
+        const pending = call(candidatesQuery({ withSigned: '1' }), session);
+        await vi.advanceTimersByTimeAsync(249);
+        expect(asked()).toBe(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(asked()).toBe(2);
+        const response = await pending;
+        expect(JSON.parse(response.body).candidates.map((c: any) => c.barcode)).toEqual(['KH0000000009']);
     });
 
     it('Palm track ៣០ កញ្ចប់ និង ZTO យឺត ១.៥ វិនាទី ➜ ចប់ក្នុងថវិកា Function (ស្របគ្នា)', async () => {

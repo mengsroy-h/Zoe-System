@@ -551,6 +551,31 @@ it('ទិសផ្ទុយ ៖ journal «ដក» ចាស់ (flip) ៖ copy
     expect(revenueDay(), 'ប្រាក់ដកតែម្តង').toEqual([96, 9, 9]);
 });
 
+// barcode ដដែលអាចមានច្បាប់ចម្លង ២ ក្នុងធុងសំរាម ៖ វដ្តចាស់ដែលបានយក (លុប/សម្អាត · ប្រាក់នៅរាប់) និងវដ្តថ្មីដែលត្រូវដក។ ការបញ្ចប់ការដកវដ្តថ្មី
+// មិនត្រូវយក mark និង key «យករួច» របស់វដ្តចាស់ទៅជាមួយទេ (key ទាំង ២ វដ្តដូចគ្នាពេលបិទថ្ងៃដដែល)។
+it.each(['delete', 'pickup'])('⛔ journal «ដក» (flip) ៖ copy ក្នុងធុងសំរាម «%s» ដែលបិទ និងមិនទាន់ដក ការពារ mark និង key «យករួច» របស់វា · ការដកបញ្ចប់ធម្មតា', async (reason) => {
+    seedItem('x4', ['MX1X0031', 'MX1X0032'], ['MX1X0031']);
+    seedRevenue();
+    loadViewsFromServer();
+    const day = getPath(PICKUP + '/' + DAY);
+    lab.hangTx = (path, next) => path.indexOf(TRASH + '/') === 0 && !!next && Array.isArray(next.barcodes) && next.barcodes.some((b: any) => b && b.isDeducted === true);
+    void removeSingleBarcode('x4', 'MX1X0031');
+    await vi.waitFor(() => { expect(cleanupJournal().map((e: any) => e.stage)).toEqual(['flip']); expect(actualMirror()).toEqual({}); }, { timeout: 3000, interval: 5 });
+    const item = getPath(HISTORY + '/x4');
+    setPath(TRASH + '/x4_old', Object.assign({}, item, { id: 'x4_old', trashReason: reason, isFromDeletion: true, isClosed: true, closedAt: NOW - 2 * H, deletedAt: NOW - H, count: 1, barcode: 'MX1X0031',
+        barcodes: [{ code: 'MX1X0031', isClosed: true, closedAt: NOW - 2 * H, cod: 4, dod: 1, isDeducted: false, isFromDeletion: true, createdAt: NOW - 3 * H, time: '13:30:00' }] }));
+    setPath(MIRROR + '/' + DAY + '/' + barcodeRegistryKey('MX1X0031'), { c: 4, d: 1 });
+    setPath(PICKUP + '/' + DAY, { ...getPath(PICKUP + '/' + DAY), packagesPickedUp: day.packagesPickedUp, pickedUpPhones: day.pickedUpPhones, pickedUpBarcodes: day.pickedUpBarcodes });
+    crashAndReload();
+    expect(Object.keys(expectedMirror()), 'លក្ខខណ្ឌមុន ៖ copy របស់វដ្តចាស់នៅរាប់').toHaveLength(1);
+    await resumeDoors();
+    expect(cleanupJournal(), 'ការដកបញ្ចប់').toEqual([]);
+    expect(actualMirror(), 'mark របស់ copy នៅដដែល').toEqual(expectedMirror());
+    expect(getPath(PICKUP + '/' + DAY).pickedUpBarcodes, 'key «យករួច» របស់ copy នៅដដែល').toEqual(day.pickedUpBarcodes);
+    expect(getPath(PICKUP + '/' + DAY).packagesPickedUp).toBe(day.packagesPickedUp);
+    expect(revenueDay(), 'ប្រាក់ដកតែម្តង').toEqual([96, 9, 9]);
+});
+
 it('⛔ ការស្តារ journal បិទ ៦ ថ្ងៃចាស់ ➜ មិនបង្កើតថ្ងៃ mirror ហួស retention ឡើងវិញ', async () => {
     const { collectedRetentionCutoffKey } = await import('../../../../ZoeW/src/domain/collected');
     const t0 = Date.UTC(2026, 9, 1, 15, 0, 0);
@@ -1055,9 +1080,7 @@ it('⛔ ដកផ្ទាល់ mirror ព្យួររហូត · Reconfig 
     await sleep(30);
     expect(cleanup.cleanupJournalLive.has(trashId), 'ការកាន់ចាស់លែង').toBe(false);
     expect(cleanupJournal(), 'scope ផ្សេង ➜ evidence នៅដដែល').toEqual(pending);
-    const dropped = lab.captures.filter((c) => c.extra && c.extra.context === 'resumeCleanupJournalEntry scope mismatch');
-    expect(dropped.map((c) => [c.extra.zone, c.extra.itemId]), 'គ្មានការបោះបង់ evidence').toEqual([]);
-    expect(lab.captures.filter((c) => c.extra && c.extra.zone === 'money'), 'មិនមែនបញ្ហាប្រាក់').toEqual([]);
+    expect(lab.captures, 'គ្មានការបោះបង់ evidence · មិនមែនបញ្ហាប្រាក់').toEqual([]);
     expect(revenueDay(), 'ប្រាក់ដកតែម្តង').toEqual([96, 9, 9]);
 });
 
@@ -1153,7 +1176,6 @@ it('⛔ ការស្តារ offline (ការអាន/សរសេរ RTD
     expect(revenueDay(), 'ប្រាក់ដកតែម្តង').toEqual([70, 5, 5]);
 });
 
-const scopeDrops = () => lab.captures.filter((c) => c.extra && c.extra.context === 'resumeCleanupJournalEntry scope mismatch');
 const moneyCaptures = () => lab.captures.filter((c) => c.extra && c.extra.zone === 'money');
 
 it('⛔ ដក ៖ ជំហាន ledger ព្យួរ ➜ ទំព័រស្លាប់ ➜ បើកវិញក្នុងហាង B ➜ entry ហាង A (ledger · ប្រាក់មិនទាន់បញ្ជាក់) នៅ HOLD រហូតត្រឡប់ហាង A', async () => {
@@ -1241,7 +1263,7 @@ it.each([
     expect(cleanupStorageSnapshot(), 'scope ផ្សេង ➜ evidence bytes នៅដដែល').toEqual(savedJournal);
     expect(cleanupJournal().map((row: any) => [row.id, row.stage, row.outcome || ''])).toEqual([['z1', stage, outcome]]);
     expect(lab.captures.filter((event) => event.extra?.zone === zone), 'មិនអះអាងថាទម្លាក់ evidence').toEqual([]);
-    expect(scopeDrops()).toHaveLength(0);
+    expect(lab.captures).toEqual([]);
     expect(JSON.stringify(lab.store), 'ហាង B មិនសរសេរអ្វី').toBe(before);
 });
 
@@ -2281,7 +2303,7 @@ it('⛔ GG-3 journal លាយ ៖ ហាងនេះបញ្ចប់ collecte
     await sleep(20);
     expect(cleanupJournal().map((entry: any) => entry.id).sort(), 'រក្សាតែ foreign pending; own completed បានបញ្ចប់').toEqual(moneyIds);
     expect(cleanupJournal().every((entry: any) => entry.scope === otherShop[0].scope)).toBe(true);
-    expect(lab.captures.filter((event) => event.extra?.context === 'resumeCleanupJournalEntry scope mismatch')).toEqual([]);
+    expect(lab.captures).toEqual([]);
     expect(actualMirror()).toEqual({});
 });
 

@@ -225,6 +225,38 @@ describe('អាយុ Cookie ZTO ក្នុង Blob', () => {
         expect(got[2]).toMatchObject({ aliveMs: 10 * HOUR, rejectedAfterMs: 11 * HOUR, idleMs: HOUR, ended: true });
     });
 
+    it('⛔ ជីវិតក្នុង Blob មិនតាមលំដាប់ពេល និងលើស ៨ ➜ ការសរសេរបន្ទាប់រក្សា ៨ ចុងក្រោយ តាមលំដាប់ពេល', async () => {
+        const lives = [2, 9, 5, 1, 8, 3, 7, 4, 6].map((n) => ({ s: T0 - n * 10 * HOUR, a: T0 - n * 10 * HOUR + n * HOUR, r: T0 - n * 10 * HOUR + (n + 1) * HOUR }));
+        const raw = JSON.stringify({ v: 1, lives });
+        entries.set('cookie-life', { value: raw, etag: etagOf(raw), metadata: {} });
+        expect((await life()).map((row: any) => row.syncAgeMs / HOUR), 'ការអាន ៖ ថ្មីមុន · ៨ ចុងក្រោយ').toEqual([10, 20, 30, 40, 50, 60, 70, 80]);
+        syncCookie(COOKIE_A, T0 - 45 * HOUR);
+        expect((await lookup()).statusCode).toBe(200);
+        const saved = JSON.parse(lifeWrites().at(-1)!.value).lives.map((row: any) => (T0 - row.s) / HOUR);
+        expect(saved).toEqual([70, 60, 50, 45, 40, 30, 20, 10]);
+    });
+
+    it('⛔ container ក្តៅអាន Cookie ពី Blob ឡើងវិញរៀងរាល់នាទី មិនមែនតែម្តង ➜ Cookie ដែល Sync ក្រោយមកត្រូវបានប្រើ', async () => {
+        const sent: string[] = [];
+        vi.stubGlobal('fetch', vi.fn(async (_url: any, init: any) => {
+            sent.push(init.headers.Cookie);
+            return new Response(JSON.stringify(ORDER), { status: 200, headers: { 'content-type': 'application/json' } });
+        }));
+        const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
+        syncCookie(COOKIE_A, T0 - HOUR);
+        for (let minute = 0; minute < 3; minute++) {
+            at(T0 + minute * 61000);
+            await lookup();
+            await settle();
+        }
+        syncCookie(COOKIE_B, T0 + 3 * MIN);
+        at(T0 + 4 * MIN + 1000);
+        await lookup();
+        await settle();
+        await lookup();
+        expect(sent).toEqual([COOKIE_A, COOKIE_A, COOKIE_A, COOKIE_A, COOKIE_B]);
+    });
+
     it('⛔ Blob ផ្នែកអាយុជាប់គាំង ➜ ការស្វែងរកនៅឆ្លើយក្នុងថវិកា · diag នៅឆ្លើយ', async () => {
         syncCookie(COOKIE_A, T0);
         hangKeys.add('cookie-life');

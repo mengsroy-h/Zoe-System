@@ -705,6 +705,11 @@ scenario('Excel ៖ ជួរឈរថ្ងៃត្រូវជា TEXT ក្
         ok('កោសិកា ' + ref + ' ជា TEXT (t="s") មិនមែនកាលបរិច្ឆេទ', !!attrs && /t="s"/.test(attrs), String(attrs));
     });
     ok('⛔ ជួរសរុបក៏ជា TEXT ដែរ', /t="s"/.test(String(cellA('A4'))), String(cellA('A4')));
+    const stylesXml = unzipEntry(buf, 'xl/styles.xml') || '';
+    const formats = ((/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(stylesXml) || [])[1] || '').match(/<xf [^>]*>/g) || [];
+    const formatOf = (ref) => (/numFmtId="(\d+)"/.exec(formats[Number((/\bs="(\d+)"/.exec(String(cellA(ref))) || [0, 0])[1])] || '') || [])[1];
+    ok('⛔ ជួរឈរថ្ងៃមានទ្រង់ទ្រាយ «Text» (កែក្នុង Excel មិនក្លាយជាកាលបរិច្ឆេទ) · ជួរឈរលេខគ្មាន',
+        ['A2', 'A3', 'A4'].every((ref) => formatOf(ref) === '49') && formatOf('B2') !== '49', ['A2', 'A3', 'A4', 'B2'].map((ref) => ref + '=' + formatOf(ref)).join(' '));
     // SheetJS មិនដាក់ attribute `t` លើកោសិកាលេខសោះ ➜ attrs ជាខ្សែអក្សរទទេ
     // (មិនមែន null) ➜ ត្រូវប្រៀបធៀបនឹង `null` មិនមែនតម្លៃពិត/មិនពិត
     const b2 = cellA('B2');

@@ -326,6 +326,26 @@ describe('cleanup of an item recreated under an id whose trash slot holds anothe
         expect(getAt(DAILY + '/' + DAY).codDollar).toBe(100);
         expect(readCleanupJournal().length).toBe(0);
     }, 20000);
+
+    it('7. resume «slot» · another trash item (a different id) already holds the barcode ➜ «elsewhere» ➜ no second copy · no deduction · the journal closes', async () => {
+        const { item } = install('abandon', 'delete');
+        setAt(HISTORY + '/' + ID, null);
+        dataState.scanHistory = [];
+        const trashItem = { ...clone(item), deletedAt: getServerNow() - 5000, isFromDeletion: false, trashReason: 'returned',
+            barcodes: item.barcodes.map((b: any) => ({ ...b, isDeducted: false })) };
+        const operation = { deletedAt: trashItem.deletedAt, trashGeneration: null, trashTargetId: null };
+        expect(await prepareCleanupTrashGeneration(trashItem, operation)).toBe(true);
+        Object.assign(trashItem, { id: operation.trashTargetId, trashGeneration: operation.trashGeneration });
+        const holder = { ...clone(item), id: 'id_1758000000001_holder', deletedAt: getServerNow() - 1000, isFromDeletion: true, trashReason: 'delete' };
+        setAt(TRASH + '/' + holder.id, holder);
+        dataState.deletedItems.push(clone(holder));
+        noteCleanupJournalEntry({ id: ID, reason: 'abandon', journalAt: trashItem.deletedAt, stage: 'slot', trashItem, revenue: { scanDate: DAY, cod: 7, dod: 0, count: 1 } });
+        expect(await resumeCleanupJournalEntry(trashItem.id)).toBe('');
+        await flush();
+        expect(trashCopiesOf('C').map((copy) => copy.id)).toEqual([holder.id]);
+        expect(getAt(DAILY + '/' + DAY)).toMatchObject({ codDollar: 100, totalCount: 10 });
+        expect(readCleanupJournal()).toEqual([]);
+    }, 20000);
 });
 
 describe('whole claim whose trash write fails while history/<id> was recreated meanwhile', () => {

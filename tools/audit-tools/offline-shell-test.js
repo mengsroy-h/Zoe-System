@@ -45,7 +45,7 @@ console.log('\n=== ការពឹងផ្អែកលើ CDN (ស្តាទ�
 
 const externalScripts = [...html.matchAll(/<script[^>]*\ssrc="(https?:\/\/[^"]+)"/g)].map((m) => m[1]);
 ok('index.html លែងផ្ទុក script ណាមួយពី origin ខាងក្រៅដែលចាំបាច់ដល់ការស្កេនទេ',
-    externalScripts.every((u) => u.indexOf('unpkg.com') === -1), externalScripts);
+    externalScripts.length === 0 && (html.match(/<script[^>]*\ssrc="\.\//g) || []).length >= 6, externalScripts);
 ok('index.html ផ្ទុក engine ស្កេនពី repo ខ្លួនឯង', /<script[^>]*src="\.\/vendor\/zxing-wasm\.js"/.test(html));
 
 // engine មាន **២ ឯកសារ**៖ glue JS និង binary WASM។ បើភ្លេចយកមួយណាចូល

@@ -184,6 +184,17 @@ describe('កែទូរស័ព្ទក្រោយ Reset៖ ផ្ទេរ
         expect(serverPickup).toEqual({ pickupRevision: 7, pickupResetEpoch: 2, packagesPickedUp: 1, pickedUpPhones: { [form.phone]: 1 }, pickedUpBarcodes: { PARCEL_B: form.phone } });
     });
 
+    it('ការសម្អាតនៅឧបករណ៍ផ្សេងផ្លាស់ barcode មួយទៅធុងសំរាមរួច៖ key «យករួច» របស់វាត្រឡប់ទៅលេខដើម មិនតាមលេខថ្មី', async () => {
+        form.phone = '0983333333';
+        dataState.scanHistory = [{ ...row('item1', 'PARCEL_A', PHONE_A), count: 2, barcodes: [row('item1', 'PARCEL_A', PHONE_A).barcodes[0], row('item1', 'PARCEL_B', PHONE_A).barcodes[0]] }] as any;
+        serverHistory = row('item1', 'PARCEL_A', PHONE_A);
+        serverPickup = { ...metadata, packagesPickedUp: 2, pickedUpPhones: { [PHONE_A]: 2 }, pickedUpBarcodes: { PARCEL_A: PHONE_A, PARCEL_B: PHONE_A } };
+        dataState.dailyPickupData = { [DAY]: clone(serverPickup) };
+        await saveEditedPhone(); await flush();
+        expect(serverHistory.phone).toBe(form.phone);
+        expect(serverPickup).toMatchObject({ packagesPickedUp: 2, pickedUpPhones: { [form.phone]: 1, [PHONE_A]: 1 }, pickedUpBarcodes: { PARCEL_A: form.phone, PARCEL_B: PHONE_A } });
+    });
+
     it('server pickup គ្មាន node៖ seed ពី history បិទមិនបង្កើតអត្តសញ្ញាណថ្មី', async () => {
         form.phone = '0983333333'; serverPickup = null;
         await saveEditedPhone(); await flush(); expectResetKept();

@@ -1085,6 +1085,27 @@ describe('⛔ ជុំ ៦ ៖ Login ឡើងវិញក្នុងសំណ
     });
 });
 
+it('container ក្តៅអានបញ្ជីសាខាឡើងវិញរៀងរាល់នាទី មិនមែនតែម្តង ➜ សាខាទី ២ ដែល Login ពីកន្លែងផ្សេងត្រូវបានស្គាល់', async () => {
+    const start = Date.UTC(2026, 9, 21, 3);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(start);
+    const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
+    await login();
+    for (let minute = 1; minute <= 2; minute++) {
+        vi.setSystemTime(start + minute * 61000);
+        expect((await scan()).statusCode).toBe(200);
+        await settle();
+    }
+    const index = 'palm-sites/shopa', sites = JSON.stringify({ v: 1, sites: ['KH001', 'KH002'] });
+    entries.set(index, { value: sites, etag: etagOf(sites) });
+    vi.setSystemTime(start + 3 * 61000);
+    await scan();
+    await settle();
+    const res = await scan();
+    expect(res.statusCode, 'សាខា ២ ហើយឧបករណ៍មិនប្រាប់សាខា ➜ មិនទាយសាខាចាស់').toBe(401);
+    expect(parse(res).reason).toBe('palm:branch-unknown');
+});
+
 it.each(['KH002', ''])('សាខាថ្មី %s ពេល Login ឡើងវិញ មិនប្រើ token ថ្មីនៅក្នុងសាខាចាស់', async (siteCode) => {
     expect(parse(await login())).toMatchObject({ success: true, shared: true, account: { siteCode: 'KH001' } });
     dead.add('zto-token-1');

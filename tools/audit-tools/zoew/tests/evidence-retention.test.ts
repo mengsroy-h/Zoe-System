@@ -580,6 +580,24 @@ it('an unavailable Supabase paging capability never falls back to full-tree read
 });
 
 
+it.each(['another root', 'invalid key', 'empty row', 'oversized page'])('a malformed Supabase page (%s) deletes nothing, publishes no cursor and leaves the other roots live', async problem => {
+    const { root } = heldHead(true); useSupabase();
+    const other = scanId('z'), sdk = firebaseState.fb as any, list = sdk.evidenceCandidates;
+    lab.store.zoew_registry_releases = { [other]: release(other, OLD, 'gone', 'ZOTHER') };
+    sdk.evidenceCandidates = vi.fn(async (auth: any, at: string, ...rest: any[]) => {
+        const page = await list(auth, at, ...rest);
+        if (at !== root) return page;
+        const row = { r: root, k: scanId('y'), v: op(scanId('y'), 'committed', OLD, 'ZUNHELD') };
+        setAt(root + '/' + row.k, row.v);
+        if (problem === 'oversized page') return Array.from({ length: EVIDENCE_SWEEP_BATCH + 1 }, () => row);
+        return [row, problem === 'another root' ? { ...row, r: 'zoew_settings' } : problem === 'invalid key' ? { ...row, k: 'a/b' } : null];
+    });
+    expect(await runEvidenceRetentionSweep()).toBe(1);
+    expect(lab.deletes).toEqual(['zoew_registry_releases/' + other]);
+    expect(getAt(root + '/' + scanId('y'))).not.toBeNull();
+    expect(JSON.stringify(savedCursors() ?? null)).not.toContain(root);
+});
+
 it.each(['unsent', 'landed'] as const)('unknown delete outcome (%s) preserves its cursor and never starts individual retries', async outcome => {
     const { root, held } = heldHead(true);
     for (let i = EVIDENCE_SWEEP_BATCH + 1; i < EVIDENCE_SWEEP_BATCH * 2 + 7; i++) {

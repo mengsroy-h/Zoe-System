@@ -89,6 +89,17 @@ describe('ការអញ្ជើញឧបករណ៍អតិថិជន', (
         expect(viewState.invitationCode).toBe(code);
         expect(fetch).not.toHaveBeenCalled(); expect(seat.createIdentity).not.toHaveBeenCalled();
     });
+    it('ប្រអប់ផ្សេងកំពុងបើក ➜ តំណមិនជ្រៀតចូល ហើយរក្សាទុករហូតប្រអប់នោះបិទ', () => {
+        firebaseState.auth = null; uiState.modalDisplay = {};
+        window.location.hash = '#license-invite=' + code; invitation.routeLicenseInvitation();
+        firebaseState.auth = { currentUser: { uid: 'signed-in' } } as any; viewState.invitationCode = '';
+        uiState.modalDisplay = { loginModal: 'flex', exchangeRateModal: 'flex' };
+        expect(invitation.restoreLicenseInvitationIntent()).toBe(false);
+        expect(viewState.invitationCode).toBe('');
+        uiState.modalDisplay = { loginModal: 'flex' };
+        expect(invitation.restoreLicenseInvitationIntent()).toBe(true);
+        expect(viewState.invitationCode).toBe(code);
+    });
     it('ចាកចេញលុបចេតនាតំណដែលមិនទាន់ប្រើ', () => {
         firebaseState.auth = null; uiState.modalDisplay = {};
         window.location.hash = '#license-invite=' + code; invitation.routeLicenseInvitation();

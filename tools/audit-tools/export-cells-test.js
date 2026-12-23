@@ -161,6 +161,25 @@ ok('Barcode វែងជាលេខសុទ្ធមិនក្លាយជ�
 ok('លេខទូរស័ព្ទពីរខ្សែ (/) នៅដដែល', strings.indexOf('0960000421/012000111') !== -1, strings.slice(0, 24).join(','));
 ok('លេខដែលមកជា number ចេញជាអត្ថបទក្នុងឯកសារ', strings.indexOf('12345678') !== -1 && strings.indexOf('987654321098') !== -1, strings.slice(0, 24).join(','));
 
+// ⛔ ជួរដេករបស់ `buildExportRows()` ជា string រួចហើយ ➜ XML ខាងលើបៃតង ទោះ `forceSheetTextCells()` មិនធ្វើអ្វីសោះ។
+// អ្វីដែលតែវាទេធ្វើ ៖ ទ្រង់ទ្រាយ «Text» (`numFmtId` 49) ➜ Excel មិនកាត់ 0 នាំមុខ ពេលបុគ្គលិកកែកោសិកា ហើយចុច Enter។
+const stylesXml = unzipEntry(buf, 'xl/styles.xml') || '';
+const formats = ((/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(stylesXml) || [])[1] || '').match(/<xf [^>]*>/g) || [];
+const formatOf = (cell) => (/numFmtId="(\d+)"/.exec(formats[Number((/\bs="(\d+)"/.exec(cell.attrs) || [0, 0])[1])] || '') || [])[1];
+[['B', 'លេខទូរស័ព្ទ'], ['C', 'Barcode']].forEach(([col, label]) => {
+    const cells = cellsOfColumn(sheetXml, col).filter((c) => c.row > 1);
+    ok('⛔ ' + label + '៖ កោសិកាទាំងអស់មានទ្រង់ទ្រាយ «Text» (កែក្នុង Excel មិនបាត់ 0 នាំមុខ)',
+        cells.length === rows.length && cells.every((c) => formatOf(c) === '49'), cells.map((c) => col + c.row + '=' + formatOf(c)).join(' '));
+});
+const moneyCells = cellsOfColumn(sheetXml, 'E').filter((c) => c.row > 1);
+ok('⛔ ទិសផ្ទុយ ៖ ជួរឈរ COD នៅជាលេខ (Excel បូកសរុបបាន)',
+    moneyCells.length === rows.length && moneyCells.every((c) => formatOf(c) !== '49' && !/\bt="/.test(c.attrs)), JSON.stringify(moneyCells));
+sandbox.__raw = XLSX.utils.aoa_to_sheet([['ល.រ', 'លេខ', 'ចំនួន'], [1, 12345678, 5], [2, 987654321098, 6]]);
+vm.runInContext('forceSheetTextCells(__raw, 2, [1])', sandbox);
+ok('⛔ forceSheetTextCells() ប្តូរកោសិកាលេខពិតទៅជាអត្ថបទ តែក្នុងជួរឈរដែលបានកំណត់',
+    ['B2', 'B3'].every((ref) => sandbox.__raw[ref].t === 's' && typeof sandbox.__raw[ref].v === 'string' && sandbox.__raw[ref].z === '@')
+    && ['C2', 'C3'].every((ref) => sandbox.__raw[ref].t === 'n'), JSON.stringify([sandbox.__raw.B2, sandbox.__raw.B3, sandbox.__raw.C2]));
+
 // index របស់ជួរឈរអត្ថបទ ត្រូវត្រូវនឹង EXPORT_HEADERS ពិត
 // អថេរ const កម្រិត module មិនស្ថិតលើ sandbox object ទេ — ត្រូវអានតាមឈ្មោះទទេ
 const headers = vm.runInContext('EXPORT_HEADERS', sandbox);

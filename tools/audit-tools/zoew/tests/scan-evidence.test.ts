@@ -205,6 +205,18 @@ it('the owner exit discards one unresolved record of its own scope and nothing e
     expect(journal.list(other).map((row) => row.id)).toEqual([foreign.id]);
 });
 
+it('the owner exit reports failure while the browser refuses to remove the record, so it stays unresolved', () => {
+    const { storage, rows } = memory(); const journal = createScanEvidenceJournal(storage, 2);
+    const handle = journal.prepare(scope, payload);
+    const removeItem = storage.removeItem;
+    storage.removeItem = () => { throw new Error('storage blocked'); };
+    expect(journal.discard(handle)).toBe(false);
+    expect([...rows.keys()].some((key) => key.includes(handle.id))).toBe(true);
+    storage.removeItem = removeItem;
+    expect(journal.discard(handle)).toBe(true);
+    expect(journal.list(scope)).toEqual([]);
+});
+
 it('stored payload includes only business evidence, never extra phone/cookie/config fields', () => {
     const { storage, rows } = memory(); const journal = createScanEvidenceJournal(storage);
     journal.prepare(scope, { ...payload, phone: 'private-phone', cookie: 'private-cookie', config: 'private-config' } as any);

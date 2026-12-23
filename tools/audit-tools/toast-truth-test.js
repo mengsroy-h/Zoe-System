@@ -171,8 +171,8 @@ for (const app of APPS) {
 console.log('\n-- ៣. ការប្រកាសចូលប្រព័ន្ធ ត្រូវអានស្ថានភាពពិត --');
 for (const app of APPS) {
     const js = read(app + '/app.js');
-    ok(app + ' ៖ គ្មាន showToast("ចូលប្រព័ន្ធជោគជ័យ!") ជាអក្សរកក',
-        js.indexOf('showToast("ចូលប្រព័ន្ធជោគជ័យ!")') === -1);
+    ok(app + ' ៖ គ្មាន showToast ដែលប្រកាស «ចូលប្រព័ន្ធ … ជោគជ័យ/រួច» ជាអក្សរកក',
+        !/showToast\(\s*["'`][^"'`]*ចូលប្រព័ន្ធ[^"'`]*(?:ជោគជ័យ|រួច)/.test(js));
     ok(app + ' ៖ ប្រកាសតាម showLiveToast(\'signin\')', /showLiveToast\('signin'\)/.test(js));
     const state = sliceFn(js, 'liveToastState') || '';
     ok(app + ' ៖ liveToastState ពិនិត្យ navigator.onLine', /navigator\.onLine === false/.test(state));

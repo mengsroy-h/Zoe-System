@@ -1407,7 +1407,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/native/print-operation.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/native/render-crash.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/native/scan-beep.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/native/sign-camera-cleanup.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/native/sign-camera-cleanup.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/native/sign-keep-alive.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/native/status-bar-tone.test.ts` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/native/zto-cors.test.ts` | — | ផ្នែក ៨ |
@@ -1642,6 +1642,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/tx-outcome-unknown-wiring.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/tx-updater-throw.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/uncollected-restore-window.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/web-back.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/zoew-suite-diagnostics.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zone-format-cache.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-abandon-blocked-sweep.test.tsx` | — | ផ្នែក ៨ |

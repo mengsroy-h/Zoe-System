@@ -447,7 +447,8 @@ function captureSheetImportOperation() {
 
 function captureSheetImportAsk() {
     const shop = shopScope();
-    const { sheetImportKey: key, sheetImportUrl: url, sheetImportPassword: password, sheetImportSheetRows: fileRows } = sheetImportState;
+    const key = sheetImportState.sheetImportKey, url = sheetImportState.sheetImportUrl;
+    const password = sheetImportState.sheetImportPassword, fileRows = sheetImportState.sheetImportSheetRows;
     const choice = () => JSON.stringify([fieldValue('siModeSel'), sheetImportHeaderRowNumber(), currentSheetImportMapping()]);
     const asked = choice();
     return () => !sheetImportState.sheetImportBusy && !sheetPreparePending && shopScope() === shop && sheetImportState.sheetImportKey === key

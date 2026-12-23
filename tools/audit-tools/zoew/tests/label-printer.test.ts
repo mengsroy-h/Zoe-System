@@ -350,7 +350,7 @@ describe('ស្កេន ➜ ព្រីនភ្លាម', () => {
         await connectLabelPrinter();
         let release: () => void = () => {};
         clients[0].holdPage = new Promise<void>((r) => { release = r; });
-        dataState.scanHistory = [historyItem('ZT930', '017777930', 1)] as any;
+        dataState.scanHistory = [historyItem('ZT930', '017000930', 1)] as any;
         showScannedPhone('ZT930');
         await vi.waitFor(() => expect(tasks[0]?.calls).toContain('page:1'));
         await disconnectLabelPrinter();

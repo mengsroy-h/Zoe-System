@@ -90,7 +90,7 @@ const FNS = [
     'prefetchCustomerDataTableRowsIfConfigured',
     'ztoIdToken', 'addZtoIdentityHeader', 'ztoAccountSignedIn', 'ztoIdentityRefusalIsTransient',
     'attemptAutoLookup', 'runSheetImport', 'captureSheetImportOperation', 'shopScope', 'safeStoreGet', 'lookupSecretLocked', 'lookupKeyedUrl', 'lookupUrlWithKey',
-    'captureSheetImportData', 'sheetImportWriterVersion',
+    'captureSheetImportData', 'captureSheetImportAsk', 'sheetImportWriterVersion',
     'preparedSheetWrite_', 'sheetPendingScope_', 'runPreparedAppWrite_'
 ];
 const src = {};
@@ -113,7 +113,7 @@ const DECLS = [
     'LOOKUP_FAST_CACHE_TTL_MS', 'LOOKUP_FAST_CACHE_MAX', 'lookupFastCache',
     'autoLookupInFlight', 'autoLookupQueueRetries', 'lookupsSupersededByImport',
     'AUTO_LOOKUP_QUEUE_RETRY_MS', 'AUTO_LOOKUP_QUEUE_MAX_WAIT_MS',
-    'lookupLockedNoticeShown', 'SHEET_IMPORT_MAX_ROWS', 'sheetImportBusy',
+    'lookupLockedNoticeShown', 'SHEET_IMPORT_MAX_ROWS', 'sheetImportBusy', 'sheetImportSheetRows',
     'sheetImportSignature', 'ZTO_ID_TOKEN_TIMEOUT_MS', 'ZTO_ID_TOKEN_LOOKUP_TIMEOUT_MS',
     'ZTO_IDENTITY_RETRY_REASONS',
     'sheetPreparePending', 'sheetWriterVersion', 'SHEET_IMPORT_VALUE_FIELDS', 'SHEET_IMPORT_KEEP_UNMAPPED_VERSION',
@@ -206,6 +206,7 @@ function build(opts) {
         window: {},
         document: { getElementById: () => el(), querySelectorAll: () => [] },
         confirm: () => true,
+        askInApp: async (text, yes, holds) => holds(),
         alert: () => {},
         showToast: () => {},
         getLookupApiConfig: () => ({ url: CFG_URL, enabled: true, fastMode: !!o.fastMode, phoneField: 'phone', codField: 'cod', dodField: 'dod' }),

@@ -509,6 +509,41 @@ describe('តារាងសេណារីយ៉ូលុយ ៖ ជួរព�
         }, 60000);
     }
 
+    /** barcode នីមួយៗនៅកន្លែងតែមួយ · លុយ = សរុបដើម ដក barcode ដែលនៅធុងសំរាម «ដក/ត្រឡប់» · «យករួច» = barcode បិទដែលមិនត្រូវដកលុយ */
+    const consistent = (seeded: any) => {
+        const rows = Object.values(getAt(HISTORY) || {}) as any[], bins = Object.values(getAt(TRASH) || {}) as any[];
+        const owed = bins.filter((bin) => ['remove', 'returned'].includes(bin.trashReason)).flatMap((bin) => bin.barcodes);
+        expect([...rows, ...bins].flatMap((row) => row.barcodes.map((b: any) => b.code)).sort()).toEqual(['A', 'B']);
+        expect(owed.map((b: any) => [b.code, b.isDeducted]), 'barcode ក្នុងធុង «ដក/ត្រឡប់» ដកលុយរួច').toEqual(owed.map((b: any) => [b.code, true]));
+        const left = [100 - owed.reduce((sum: number, b: any) => sum + b.cod, 0), 10 - owed.length];
+        expect(money()).toEqual({ day: left, month: left });
+        expect(picked()).toEqual(pickedAs(closedCodes(seeded).filter((code: string) => !owed.some((b: any) => b.code === code))));
+    };
+    const deviceStore = () => Object.fromEntries(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).map((key) => [key, localStorage.getItem(key)!]));
+    const openOn = (store: Record<string, string>) => {
+        localStorage.clear();
+        for (const [key, value] of Object.entries(store)) localStorage.setItem(key, value);
+        activeRestoreClaims.clear(); restoreInFlight.clear();
+        reloadPage();
+    };
+    for (const [name, step] of Object.entries(toTrash)) it(name + ' ➜ App ស្លាប់កណ្តាលទី ➜ ឧបករណ៍ផ្សេងស្តារពីធុងសំរាម ➜ ឧបករណ៍ដើមបើកវិញ ៖ លុយ និង barcode នៅត្រូវគ្នា', async () => {
+        let seeded: any;
+        const outcomes = await dieAtEveryWrite(async () => { localStorage.clear(); seeded = seedRow(pair(step.closed)); }, step.run, async () => {
+            const first = deviceStore();
+            openOn({});
+            const found = trashIds();
+            if (found.length) await restoreOnOtherDevice(found[0], 25);
+            const second = deviceStore();
+            openOn(first);
+            await settled(resumed());
+            openOn(second);
+            await settled(resumed());
+            consistent(seeded);
+            return found.length ? (trashIds().length ? 'រង់ចាំ' : 'ស្តារ') : 'គ្មានធុងសំរាម';
+        });
+        expect(outcomes.filter((outcome) => outcome === 'ស្តារ').length, outcomes.join(' ')).toBeGreaterThanOrEqual(1);
+    }, 60000);
+
     it('បិទ · បើក ១ Barcode និងទាំងកញ្ចប់ ៖ ម៉ោងបិទតាមជួរ ហើយលុយមិនប្រែ', async () => {
         seed([pair('none')]);
         const before = getServerNow();

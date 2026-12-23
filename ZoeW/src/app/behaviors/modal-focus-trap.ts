@@ -3,6 +3,7 @@ import { sessionVerificationRequired } from '../../core/session-verification';
 import { modalElement } from '../components/modals/Modal';
 import { topmostModal } from '../lifecycle/layers';
 import type { LifecycleScope } from '../lifecycle/scope';
+import { scannerEndsBurst } from './scanner-input';
 import { blurActiveElement, elementOf, focusElementWithoutScroll } from '../refs';
 
 const FOCUSABLE = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
@@ -15,7 +16,10 @@ export function focusTrapLayer(): HTMLElement | null {
         const pin = elementOf('appLockPinInput');
         return pin ? (pin.closest('.app-lock') as HTMLElement | null) : null;
     }
-    if (!uiState.isModalOpen) return null;
+    if (!uiState.isModalOpen) {
+        if (uiState.drawerOpen) return elementOf('sideDrawer');
+        return uiState.notifyDrawerOpen ? elementOf('notifyDrawer') : null;
+    }
     const id = topmostModal();
     return id ? modalElement(id) : null;
 }
@@ -35,7 +39,7 @@ export function keepFocusInLayer(e: FocusEvent): void {
 }
 
 function noteTabDirection(e: KeyboardEvent): void {
-    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    if (e.key !== 'Tab' || e.defaultPrevented || scannerEndsBurst(e)) return;
     tabBackwards = e.shiftKey;
     const layer = focusTrapLayer();
     const active = document.activeElement as HTMLElement | null;

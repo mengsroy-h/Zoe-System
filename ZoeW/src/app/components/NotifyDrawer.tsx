@@ -7,6 +7,7 @@ import { PUSH_STATUS_TEXT, type PushStatus } from '../../features/push';
 import type { ShopExpiryNotice } from '../../features/shop-expiry';
 import { isNativeApp } from '../../platform/native';
 import { onAct } from '../actions';
+import { refTo } from '../refs';
 import { useStoreFields } from '../hooks/useStore';
 import { DrawerGroup } from './DrawerGroup';
 import { SellerTelegramLink } from './shell/SellerTelegramLink';
@@ -333,7 +334,7 @@ export function NotifyDrawer() {
     const s = useStoreFields(uiState, ['notifyDrawerOpen', 'notifyView', 'notifyRemovedView', 'shopExpiryNotice', 'notifyFeed', 'notifySellerFeed', 'notifySeenIds', 'notifyDismissedIds', 'updateReady', 'pushStatus', 'appUpdateCheck']);
     const open = s.notifyDrawerOpen;
     return (
-        <aside className={open ? 'side-drawer side-drawer-right open' : 'side-drawer side-drawer-right'} id="notifyDrawer" aria-hidden={open ? 'false' : 'true'}>
+        <aside className={open ? 'side-drawer side-drawer-right open' : 'side-drawer side-drawer-right'} id="notifyDrawer" ref={refTo('notifyDrawer')} aria-hidden={open ? 'false' : 'true'}>
             <div className="drawer-head">
                 <div className="drawer-title">🔔 ជូនដំណឹង</div>
                 <button

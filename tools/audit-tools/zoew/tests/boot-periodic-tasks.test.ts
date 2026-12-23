@@ -2,7 +2,7 @@
  * ⛔ កិច្ចការដែល App រត់ខ្លួនឯង (រៀងរាល់នាទី · ពេលត្រឡប់មក App) ៖ សម្អាតតាមម៉ោង · បន្តការសរសេរដែលដាច់ · ពិនិត្យវគ្គ និងអាជ្ញាប័ណ្ណ។
  *    មុខងារនីមួយៗមានតេស្តខ្លួនវា តែដកការហៅមួយចេញពី boot ➜ គ្មានអ្វីក្រហម ហើយកិច្ចការនោះឈប់រត់ស្ងាត់ៗ។
  *    ⛔ វាស់ឈ្មោះ (set) មិនមែនចំនួន · នាឡិការត់ពេល App លាក់ដែរ · ត្រឡប់មក App ➜ រត់ភ្លាម មិនរង់ចាំនាទីបន្ទាប់។
- *    ព្រឹត្តិការណ៍ដែលមកតែម្តង ៖ អ៊ីនធឺណិតមកវិញ · តំណអញ្ជើញថ្មី · ម៉ាស៊ីនស្កេនដែលផ្ទុកយឺត (រង់ចាំ ១៥ វិ. ហើយប្រាប់)។
+ *    ព្រឹត្តិការណ៍ដែលមកតែម្តង ៖ អ៊ីនធឺណិតមកវិញ · តំណអញ្ជើញថ្មី · ម៉ាស៊ីនស្កេនដែលផ្ទុកយឺត (រង់ចាំ ១៥ វិ. ហើយប្រាប់) · សោ Lookup ដែលស្តារបាន។
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bootApplication } from '../../../../ZoeW/src/app/lifecycle/boot';
@@ -14,13 +14,13 @@ import { NOTIFY_FEED_INTERVAL_MS } from '../../../../ZoeW/src/features/notificat
 import { NATIVE_SCAN_FORMAT_NAMES } from '../../../../ZoeW/src/services/scan-engine';
 import * as toast from '../../../../ZoeW/src/ui/toast';
 
-const ran = vi.hoisted(() => ({ names: [] as string[], once: '', engineReady: false }));
+const ran = vi.hoisted(() => ({ names: [] as string[], once: '', engineReady: false, lookupKey: Promise.resolve(false) as Promise<boolean> }));
 const spied = vi.hoisted(() => (names: string) => async (load: () => Promise<any>) => ({ ...(await load()),
     ...Object.fromEntries(names.split(' ').map((name) => [name, () => { ran.names.push(name); }])) }));
 vi.mock('../../../../ZoeW/src/app/lifecycle/scope', async (load) => ({ ...(await load<any>()), oncePerPage: (key: string, run: () => void) => { if (key === ran.once) run(); } }));
 vi.mock('../../../../ZoeW/src/app/lifecycle/native-shell', () => ({ setupNativeShell: () => {} }));
 vi.mock('../../../../ZoeW/src/features/palm-sign-outbox', spied('setupPalmSignOutbox'));
-vi.mock('../../../../ZoeW/src/services/crypto', async (load) => ({ ...(await load<any>()), restoreLookupSecretKey: async () => false }));
+vi.mock('../../../../ZoeW/src/services/crypto', async (load) => ({ ...(await load<any>()), restoreLookupSecretKey: () => ran.lookupKey }));
 vi.mock('../../../../ZoeW/src/services/connection', async (load) => ({ ...(await spied('probeDatabaseLivenessIfIdle')(load)), setupConnectionRecovery: () => () => {} }));
 vi.mock('../../../../ZoeW/src/services/scan-engine', async (load) => ({ ...(await spied('initScanEngine upgradeNativeDetectorForQr')(load)), scanEngineReady: () => ran.engineReady }));
 vi.mock('../../../../ZoeW/src/features/license-invitations', spied('routeLicenseInvitation resumeLicenseInvitation cancelLicenseInvitation'));
@@ -37,7 +37,7 @@ vi.mock('../../../../ZoeW/src/features/notifications', spied('notifyPeriodicTick
 vi.mock('../../../../ZoeW/src/features/push', spied('syncExpirySchedule resyncPush'));
 vi.mock('../../../../ZoeW/src/features/shop-device', spied('noteShopDevice'));
 vi.mock('../../../../ZoeW/src/features/lookup-config', spied('refreshZtoTrashModeMark refreshShopBoundUi'));
-vi.mock('../../../../ZoeW/src/features/zto-status', spied('scheduleZtoStatusSweep'));
+vi.mock('../../../../ZoeW/src/features/zto-status', spied('scheduleZtoStatusSweep renderZtoSyncViews'));
 vi.mock('../../../../ZoeW/src/features/zto-final-marks', spied('scheduleZtoFinalMarks'));
 vi.mock('../../../../ZoeW/src/features/zto-palm-login', spied('refreshZtoPalmSession'));
 vi.mock('../../../../ZoeW/src/features/package-count-guard', spied('checkPackageCountGuard'));
@@ -61,7 +61,7 @@ beforeEach(() => {
     scope = createLifecycleScope();
     bootApplication(scope);
 });
-afterEach(() => { scope.dispose(); delete (document as any).hidden; delete (window as any).BarcodeDetector; scanState.nativeDetector = null; ran.once = ''; ran.engineReady = false; vi.useRealTimers(); });
+afterEach(() => { scope.dispose(); delete (document as any).hidden; delete (window as any).BarcodeDetector; scanState.nativeDetector = null; ran.once = ''; ran.engineReady = false; ran.lookupKey = Promise.resolve(false); vi.useRealTimers(); });
 
 it('រៀងរាល់នាទី ➜ កិច្ចការទាំងអស់រត់ម្តង ទោះ App លាក់ក៏ដោយ · បិទ App ➜ ឈប់', () => {
     hide(true);
@@ -96,6 +96,23 @@ it('អ៊ីនធឺណិតមកវិញ ➜ បន្តការអញ�
     expect(during(() => window.dispatchEvent(new Event('hashchange')))).toEqual(['routeLicenseInvitation']);
     expect(during(() => scope.dispose())).toEqual(['cancelLicenseInvitation']);
     expect(during(() => { window.dispatchEvent(new Event('online')); window.dispatchEvent(new Event('hashchange')); })).toEqual([]);
+});
+
+it('ស្តារសោ Lookup បាន ➜ បង្ហាញស្ថានភាព ZTO ហើយពិនិត្យភ្លាម · គ្មានសោ · អានសោមិនបាន · App បិទមុន ➜ មិនធ្វើអ្វី', async () => {
+    const after = async (key: Promise<boolean>, close = false) => {
+        scope.dispose();
+        ran.lookupKey = key;
+        ran.names = [];
+        scope = createLifecycleScope();
+        bootApplication(scope);
+        if (close) scope.dispose();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return ran.names.filter((name) => /Zto/.test(name)).sort();
+    };
+    expect(await after(Promise.resolve(true))).toEqual(['refreshZtoPalmSession', 'renderZtoSyncViews', 'scheduleZtoStatusSweep']);
+    expect(await after(Promise.resolve(false))).toEqual([]);
+    expect(await after(Promise.reject(new Error('blocked')))).toEqual([]);
+    expect(await after(Promise.resolve(true), true)).toEqual([]);
 });
 
 function bootScanEngine(detector?: unknown) {

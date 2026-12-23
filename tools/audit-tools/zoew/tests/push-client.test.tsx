@@ -214,6 +214,16 @@ describe('បើក/បិទ លើ web', () => {
         await enablePush();
         expect(uiState.pushStatus).toBe('server-off');
         expect(JSON.parse(localStorage.getItem(PUSH_STATE_KEY) || '{"on":false}').on).toBe(false);
+        stubWebPush('granted');
+        stubServer();
+        const answered = globalThis.fetch as any;
+        vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
+            if (String(url).includes('op=subscribe')) throw new TypeError('Failed to fetch');
+            return answered(url, init);
+        }));
+        await enablePush();
+        expect(uiState.pushStatus, 'ដាច់ត្រង់ការចុះឈ្មោះ').toBe('error');
+        expect(JSON.parse(localStorage.getItem(PUSH_STATE_KEY) || '{"on":false}').on).toBe(false);
     });
 
     it('បិទ ➜ unsubscribe ទាំង browser និង server · ស្ថានភាព off', async () => {

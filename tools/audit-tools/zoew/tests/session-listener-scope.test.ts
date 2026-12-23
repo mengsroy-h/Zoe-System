@@ -17,7 +17,7 @@ import { logoutApp, performLogin, setupAuthListener } from '../../../../ZoeW/src
 import { loginBackendScope } from '../../../../ZoeW/src/features/login-memory';
 import { connectionFlowSnapshot } from '../../../../ZoeW/src/services/connection-flow';
 import { renderConnectionStatus, setupConnectionRecovery } from '../../../../ZoeW/src/services/connection';
-import { initDatabaseListeners } from '../../../../ZoeW/src/services/db-listeners';
+import { initDatabaseListeners, updateRecentPhonesList } from '../../../../ZoeW/src/services/db-listeners';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 
@@ -95,6 +95,33 @@ afterEach(() => {
 });
 
 describe('data listeners follow the session they belong to', () => {
+    it('the recent phone list follows the numbers themselves, not only how many there are', async () => {
+        const f = fakeFirebase();
+        attach(f, SHOP_A);
+        setupAuthListener();
+        f.emitAuth({ uid: 'A' }); await flush();
+        const entry = (id: string, phone: string) => ({ [id]: { id, phone, createdAt: 1, barcodes: [{ code: 'ZT' + id, cod: 1, dod: 0 }] } });
+        f.push(SHOP_A.databaseURL, HISTORY, entry('r1', '012000111'));
+        updateRecentPhonesList();
+        expect(dataState.recentPhonesOptions).toEqual(['012000111']);
+        f.push(SHOP_A.databaseURL, HISTORY, entry('r2', '012000222'));
+        updateRecentPhonesList();
+        expect(dataState.recentPhonesOptions).toEqual(['012000222']);
+    });
+
+    it('rows written by an old client reach the view with numeric money, settled flags and the birth time of their id', async () => {
+        const f = fakeFirebase();
+        attach(f, SHOP_A);
+        setupAuthListener();
+        f.emitAuth({ uid: 'A' }); await flush();
+        f.push(SHOP_A.databaseURL, HISTORY, { r1: { id: 'id_1760000000000_abc', phone: '012000111', price: '12.5',
+            barcodes: [{ code: 'ZTOLD1', cod: '10', dod: '2.5' }, { code: 'ZTOLD2', cod: 'x', isDeducted: true, isFromDeletion: true }] } });
+        const [row] = dataState.scanHistory as any[];
+        expect(row).toMatchObject({ createdAt: 1760000000000, cod: 12.5, dod: 0, price: 12.5, count: 2 });
+        expect(row.barcodes).toEqual([expect.objectContaining({ code: 'ZTOLD1', cod: 10, dod: 2.5, isDeducted: false, isFromDeletion: false }),
+            expect.objectContaining({ code: 'ZTOLD2', cod: 0, dod: 0, isDeducted: true, isFromDeletion: true })]);
+    });
+
     it('① account A ➜ B without a signed-out snapshot ➜ the view resets and keeps delivering', async () => {
         const f = fakeFirebase();
         attach(f, SHOP_A);

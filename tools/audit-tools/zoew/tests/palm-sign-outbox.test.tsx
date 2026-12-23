@@ -226,10 +226,12 @@ it('ការងារ Sign អានមិនបាន ៖ ច្រកចេ�
     disk.rows.get(ids[1]).leaseUntil = Date.now() + 60000;
     await refreshPalmSignQueue();
     expect(palmSignOutboxState.unreadable).toBe(2);
+    expect(palmSignOutboxState.message).toContain('ការងារ Sign ២ អានមិនបានដោយ PIN បច្ចុប្បន្ន');
     const confirmSpy = vi.fn(() => false);
     vi.stubGlobal('confirm', confirmSpy);
     await discardUnreadablePalmSignJobs();
     expect(disk.rows.size).toBe(3);
+    expect(String(confirmSpy.mock.calls[0])).toMatch(/(?<![០-៩])១(?![០-៩])/);
     confirmSpy.mockImplementation(() => true);
     await discardUnreadablePalmSignJobs();
     expect(confirmSpy).toHaveBeenCalledTimes(2);
@@ -246,7 +248,7 @@ it('ការងារ Sign ទម្រង់មិនស្គាល់ (អ�
     bad.cipher = sealed.cipher; bad.iv = sealed.iv;
     await refreshPalmSignQueue();
     expect(palmSignOutboxState.unreadable).toBe(0);
-    expect(palmSignOutboxState.message).toContain('ទម្រង់មិនស្គាល់');
+    expect(palmSignOutboxState.message).toContain('ការងារ Sign ១ បង្ហាញមិនបាន (ទម្រង់មិនស្គាល់)');
     expect(palmSignOutboxState.rows.length + palmSignOutboxState.recoveryRows.length).toBe(2);
     const confirmSpy = vi.fn(() => true);
     vi.stubGlobal('confirm', confirmSpy);
@@ -1255,6 +1257,7 @@ it('manual review ចងសំណើត្រឹមត្រូវ ទប់ pol
     await submitZtoPalmSign([codes[0]]);
     await vi.waitFor(async () => expect((await jobs())[0]?.job.phase).toBe('action'));
     expect((await jobs())[0].job.manualReviewReason).toBe('photo_unverified');
+    expect((await jobs())[0].job.message).toContain('មិនទាន់ផ្ទៀងរូបនៅ ZTO ថាដូចរូបដើម');
     expect((await jobs())[0].job.verificationRequired).not.toBe(true);
     const count = requests.length; await runPalmSignOutbox(); expect(requests).toHaveLength(count);
     network = async body => receipt(body, { photoProof: undefined });
@@ -2065,13 +2068,16 @@ it('ជីវិត queue៖ លុបអចិន្ត្រៃយ៍ត្រ
     expect(bodies('receipt')).toHaveLength(0);
 });
 
-it('ជីវិត queue៖ លើស១០នាទីផ្លាស់ទៅសង្គ្រោះពេល offline ដោយមិនបាត់រូប', async () => {
+it.each(['ការភ្ជាប់ ZTO នៅបើក', 'ការភ្ជាប់ ZTO បិទ'])('ជីវិត queue៖ លើស១០នាទីផ្លាស់ទៅសង្គ្រោះពេល offline ដោយមិនបាត់រូប (%s)', async (link) => {
     await queuedWithPolicy(false);
     const old = (await jobs())[0];
     firebaseState.isDatabaseConnected = true; firebaseState.serverClockTrusted = true; firebaseState.serverTimeOffsetMs = 0;
     const clock = Date.now();
     disk.rows.set(old.row.id, await sealSignJob(old.row.owner, key, { ...old.job, signQueuedAt: clock - 600000 } as any));
+    if (link === 'ការភ្ជាប់ ZTO បិទ') appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ ...config, enabled: false }));
     await runPalmSignOutbox();
+    expect(palmSignOutboxState.rows).toEqual([]);
+    expect(palmSignOutboxState.recoveryRows.map((row) => row.code)).toEqual([old.job.code]);
     expect((await jobs())[0].job.recovery).toBeTruthy();
     expect((await jobs())[0].job.photo).toBe(old.job.photo);
     expect(requests).toEqual([]);

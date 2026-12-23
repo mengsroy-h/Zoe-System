@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
+import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { pickupBarcodeKey } from '../../../../ZoeW/src/domain/pickup';
 import { SHOP_DEVICE_LABEL_MAX, refreshShopDeviceDirectory, setShopDeviceLabel, shopDeviceCanLabel, shopDeviceNameOf } from '../../../../ZoeW/src/features/shop-device';
@@ -74,6 +75,7 @@ afterEach(() => {
     dataState.scanHistory = [];
     dataState.deletedItems = [];
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 describe('setShopDeviceLabel ៖ RPC · ទម្រង់ឈ្មោះ · បញ្ជីក្នុង memory', () => {
@@ -191,6 +193,25 @@ describe('កាត «💵 ចំណូលប្រចាំថ្ងៃ» ៖ �
         await settle();
         const after = Object.fromEntries((uiState.collectedStatsView as any).cards[0].devices.map((d: any) => [d.key, d]));
         expect(after[OTHER]).toMatchObject({ name: 'តុលក់ ២', detail: 'SM-A546E · Android 14 · ••ee12' });
+    });
+
+    it('8ខ. កាតបើករួច ➜ ឈ្មោះពីម៉ាស៊ីនបម្រើចូលកាតភ្លាមពេលបញ្ជីមកដល់ (បើកលើកដំបូង · ប្តូរឈ្មោះពេលបញ្ជីចាស់ហើយ)', async () => {
+        const at = Date.now();
+        const day = getZoneDateKey(at, 0);
+        seedCollected(day, at);
+        const shop = install([{ closer: OTHER, model: 'SM-A546E', platform: 'Android 14' }, { closer: device.key, model: 'Pixel 8', platform: 'Android 15', label: 'បញ្ជរ ១' }]);
+        const names = () => Object.fromEntries((uiState.collectedStatsView as any).cards[0].devices.map((d: any) => [d.key, d.name]));
+        registerModalMeta('collectedStatsModal', {});
+        openCollectedStatsModal();
+        expect(names()[OTHER], 'បញ្ជីមិនទាន់មកដល់').toBe('ទូរស័ព្ទ ••ee12');
+        await vi.waitFor(() => expect(names()).toMatchObject({ [OTHER]: 'SM-A546E', [device.key]: 'បញ្ជរ ១' }));
+        shop.state.rows[1].label = 'បញ្ជរ ៩';
+        vi.stubGlobal('prompt', vi.fn(() => 'តុលក់ ៣'));
+        const clock = Date.now.bind(Date);
+        vi.spyOn(Date, 'now').mockImplementation(() => clock() + 10 * 60 * 1000);
+        await renameShopDevice(OTHER);
+        await vi.waitFor(() => expect(names(), 'ឈ្មោះដែលទូរស័ព្ទផ្សេងទើបប្តូរក៏ចូលដែរ').toMatchObject({ [OTHER]: 'តុលក់ ៣', [device.key]: 'បញ្ជរ ៩' }));
+        unregisterModalMeta('collectedStatsModal');
     });
 
     it('9. ហាង Firebase ➜ ម៉ូដែលទូរស័ព្ទនេះ · «ទូរស័ព្ទ ••xxxx» · គ្មាន ✏️', async () => {

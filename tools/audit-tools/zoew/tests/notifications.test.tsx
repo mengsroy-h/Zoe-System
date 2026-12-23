@@ -21,7 +21,7 @@ import {
     NOTIFY_EMPTY_EXPIRY_TEXT, NOTIFY_EMPTY_REMOVED_TEXT, NOTIFY_FEED_CACHE_KEY, NOTIFY_HOUR_MS, NOTIFY_EXPIRY_HOURS_MAX,
     NOTIFY_REMOVED_SEEN_KEY, NOTIFY_SEEN_KEY, compareVersions, expiryScheduleTimes, fetchNotifyFeed, hoursUntilAbandon, nearExpiryView,
     newerAppVersion, notifyBadgeCount, openNotifyDrawer, refreshNotifyRemovedView, refreshNotifyView, removedParcelsView,
-    sanitizeFeed
+    combinedNotifyFeed, markNotifyFeedSeen, sanitizeFeed
 } from '../../../../ZoeW/src/features/notifications';
 import { clearDbListenerRecovery, handleDbListenerError, initDatabaseListeners } from '../../../../ZoeW/src/services/db-listeners';
 import { closeSideDrawer, isSideDrawerOpen, openSideDrawer } from '../../../../ZoeW/src/ui/page-nav';
@@ -227,6 +227,17 @@ describe('ការទាញសារ ៖ network-only តាម fetch ពិត
         expect(uiState.notifyFeed.map((i) => i.id)).toEqual(['keep']);
         expect(uiState.notifyFeedInFlight).toBe(false);
     });
+});
+
+it('អានដំណឹងថ្មី ➜ ដំណឹងដែលបានអានពីមុន (ទោះមិននៅក្នុង feed ពេលនេះ) មិនត្រឡប់ជា «ថ្មី»', () => {
+    const item = (id: string) => ({ id, kind: 'maintenance', title: id, body: '', date: '2026-12-01', points: [] }) as any;
+    uiState.notifySeenIds = ['seller-old', 'feed-old'];
+    uiState.notifyFeed = [item('feed-old'), item('feed-new')];
+    uiState.notifySellerFeed = [];
+    markNotifyFeedSeen();
+    expect([...uiState.notifySeenIds].sort()).toEqual(['feed-new', 'feed-old', 'seller-old']);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SEEN_KEY)!).sort()).toEqual(['feed-new', 'feed-old', 'seller-old']);
+    expect(notifyBadgeCount(null, combinedNotifyFeed(uiState.notifyFeed, [item('seller-old')]), uiState.notifySeenIds)).toBe(0);
 });
 
 describe('ផ្ទាំង 🔔 ក្នុង UI ពិត', () => {

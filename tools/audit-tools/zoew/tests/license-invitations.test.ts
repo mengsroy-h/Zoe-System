@@ -216,6 +216,36 @@ describe('ការអញ្ជើញឧបករណ៍អតិថិជន', (
         await vi.advanceTimersByTimeAsync(120000); expect(requests).toHaveLength(count);
         await invitation.resumeLicenseInvitation(); expect(requests).toHaveLength(count);
     });
+    it('រង់ចាំការយល់ព្រម ➜ សួរស្ថានភាពម្តងទៀតដោយខ្លួនឯង ៣ វិ. ក្រោយ ហើយបើកភ្លាមពេលអ្នកលក់យល់ព្រម', async () => {
+        vi.useFakeTimers();
+        await invitation.submitLicenseInvitation();
+        expect(requests.map(r => r.action)).toEqual(['open', 'submit']);
+        await vi.advanceTimersByTimeAsync(2999);
+        expect(requests).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(requests.map(r => r.action)).toEqual(['open', 'submit', 'status']);
+        response = () => ({ status: 'approved', requestId, verificationCode, keyString: 'ZOEKEY-synthetic' });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(ZoeLicense.activate).toHaveBeenCalledWith('ZOEKEY-synthetic', 'ZOE', expect.any(Function), 2);
+    });
+    it.each(['key', 'activate'])('⏱ ជំហានក្នុងឧបករណ៍ (%s) ព្យួរ ➜ ៤៥ វិ. ក្រោយ ប៊ូតុងប្រើបានវិញ និងប្រាប់អ្នកប្រើ', async step => {
+        vi.useFakeTimers();
+        if (step === 'key') seat.createIdentity.mockImplementation(() => new Promise(() => {}));
+        else {
+            await invitation.submitLicenseInvitation();
+            invitation.cancelLicenseInvitation();
+            response = () => ({ status: 'approved', requestId, verificationCode, keyString: 'ZOEKEY-synthetic' });
+            vi.mocked(ZoeLicense.activate).mockImplementation(() => new Promise(() => {}));
+        }
+        void invitation.submitLicenseInvitation();
+        await vi.advanceTimersByTimeAsync(44999);
+        expect(viewState.invitationBusy).toBe(true);
+        expect(viewState.activationBusy).toBe(step === 'activate');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(viewState.invitationBusy).toBe(false);
+        expect(viewState.activationBusy).toBe(false);
+        expect(viewState.invitationMessage).toContain('ការរង់ចាំយូរពេក');
+    });
     it('ចម្លើយ submit បាត់ ហើយអ្នកលក់អនុម័តមុន retry ត្រូវសួរ status មុន Active', async () => {
         response = body => {
             if (body.action === 'open') return { scope: { inviteId: code, target: 'pwa', expiresAt: Date.now() + 3600000 } };

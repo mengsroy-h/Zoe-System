@@ -7,6 +7,7 @@ import { pendingRegistryReleases } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { ledgerOpRing } from '../../../../ZoeW/src/domain/ledger';
+import { runScheduledCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
 import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-status';
 import { txResolvingPaths, withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
@@ -353,6 +354,19 @@ it('A756 ៖ សម្អាត claim ចាស់ ៖ លុបតែ claim ម
     put(C + '/2026-10-01_o_9', 'id_x');
     expect(await sweepScanRowClaims(app.sdk, app.db, () => true, '2026-10-24'), 'ថ្ងៃដដែល ➜ មិនរត់ម្តងទៀត').toBe(0);
     expect(await sweepScanRowClaims(app.sdk, app.db, () => true, 'bad-date')).toBe(0);
+});
+
+it('A756 ៖ ការសម្អាតតាមកាលវិភាគរបស់ App លុប claim ចាស់ពិត · នាឡិកាមិនទាន់ទុកចិត្ត ➜ មិនលុប', async () => {
+    makeNative();
+    vi.setSystemTime(NOW + 24 * 60 * 60 * 1000);
+    put(C + '/2026-10-14_c_5', 'id_x');
+    firebaseState.serverClockTrusted = false;
+    runScheduledCleanup();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(Object.keys(get(C))).toEqual(['2026-10-14_c_5']);
+    firebaseState.serverClockTrusted = true;
+    runScheduledCleanup();
+    await vi.waitFor(() => expect(get(C + '/2026-10-14_c_5')).toBeNull());
 });
 
 it('A756 ៖ key claim ៖ តួអក្សរហាមក្នុង key ត្រូវ encode · លេខវែងពេក ឬ «គ្មានលេខ» ➜ គ្មាន claim · Supabase មិនប្រើ claim', () => {

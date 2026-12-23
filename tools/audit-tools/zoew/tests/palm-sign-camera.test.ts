@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { scanState } from '../../../../ZoeW/src/core/state';
 import {
-    PALM_SIGN_FIX_MAX_ACCURACY_M, PALM_SIGN_FIX_MAX_AGE_MS, PALM_SIGN_IMAGE_DIMS, PALM_SIGN_LIVE_DEEP_EVERY, PALM_SIGN_LIVE_GAP_MS, PALM_SIGN_SCROLL_PAUSE_MS, PALM_SIGN_STAMP_COLOR,
+    PALM_SIGN_FIX_MAX_ACCURACY_M, PALM_SIGN_FIX_MAX_AGE_MS, PALM_SIGN_IMAGE_DIMS, PALM_SIGN_LIVE_DEEP_EVERY, PALM_SIGN_LIVE_GAP_MS, PALM_SIGN_LOCATION_WAIT_MS, PALM_SIGN_SCROLL_PAUSE_MS, PALM_SIGN_STAMP_COLOR,
     PALM_SIGN_STAMP_SIZE, notePalmSignPosition,
     PALM_SIGN_FRESH_SHOT_MS, palmSignCurrentFix, palmSignDecodeImage, palmSignExifShot, palmSignFileStampLines, palmSignLocation, palmSignPhotoFromFile, palmSignPickCode,
     palmSignStampLines, readPhotoExif,
@@ -402,6 +402,19 @@ it('📍 Permissions API ព្យួរ មិនត្រូវរារាំ
     const stop = startPalmSignLocation();
     try { await vi.waitFor(() => expect(watchPosition).toHaveBeenCalledOnce(), { timeout: 1500 }); }
     finally { stop(); }
+});
+it('📍 ការស្នើកាមេរ៉ាព្យួរ ➜ ទីតាំងចាប់ផ្តើមក្រោយ PALM_SIGN_LOCATION_WAIT_MS (មិនរង់ចាំរហូត)', async () => {
+    const watchPosition = vi.fn(() => 25);
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn(() => new Promise(() => {})) },
+        geolocation: { watchPosition, clearWatch: vi.fn() }, permissions: { query: vi.fn(async () => ({ state: 'prompt' })) } });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const stopLocation = startPalmSignLocation(), closeCamera = startPalmSignCamera(vi.fn(), vi.fn());
+    try {
+        await vi.advanceTimersByTimeAsync(PALM_SIGN_LOCATION_WAIT_MS - 100);
+        expect(watchPosition, 'កាមេរ៉ាកំពុងសួរ').not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(200);
+        expect(watchPosition).toHaveBeenCalledOnce();
+    } finally { closeCamera(); stopLocation(); vi.useRealTimers(); }
 });
 it('📍 អ្នកប្រើទី១បិទមុន watch ចាប់ផ្តើម តែទី២នៅបើក ➜ GPS នៅចាប់ផ្តើមតែមួយ', async () => {
     const watchPosition = vi.fn(() => 24);

@@ -2640,6 +2640,9 @@
     "tools/audit-tools/zoew/tests/restore-cycle-money.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/core-contracts.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts": {
       "policy": "zoew-self-verification"
     },

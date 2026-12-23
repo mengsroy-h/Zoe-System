@@ -950,6 +950,20 @@ describe('⛔ cron ៖ ពិដាន ៣០ វិ. របស់ Netlify sched
 });
 
 describe('⛔ ហាងច្រើន ៖ ការរំលឹកម៉ោង ៨ ព្រឹកដល់គ្រប់ហាង (ចុងជួរមិនអត់)', () => {
+    it('run បន្ទាប់ក្នុងថ្ងៃដដែលចាប់ពីហាងបន្ទាប់ពីហាងចុងក្រោយដែលចប់ · ថ្ងៃថ្មីចាប់ពីដើម', async () => {
+        const at8 = Date.UTC(2026, 8, 29, PUSH_EXPIRY_HOUR - 7, 0, 30);
+        const h = harness(), shops = ['A', 'B', 'C', 'D'].map((s) => s.padStart(16, '0'));
+        for (const id of shops) h.store.data.set('sched/' + id, { value: JSON.stringify({ times: [], at: at8 }), etag: '"' + id + '"' });
+        const read: string[] = [], real = (h.store as any).getWithMetadata.bind(h.store);
+        (h.store as any).getWithMetadata = async (key: string, ...rest: any[]) => { if (key.startsWith('state/expiry/')) read.push(key.slice(-1)); return real(key, ...rest); };
+        const run = async (day: string, at: number) => {
+            h.store.data.set('state/expiry-cursor', { value: JSON.stringify({ day, after: 'sched/' + shops[1] }), etag: '"cursor"' });
+            read.length = 0; h.clock.now = at; await h.service.dispatchExpiry(); return read.join('');
+        };
+        expect(await run('2026-09-29', at8)).toBe('CDAB');
+        expect(await run('2026-09-29', at8 + 86400e3)).toBe('ABCD');
+    });
+
     const at8 = Date.UTC(2026, 8, 29, PUSH_EXPIRY_HOUR - 7, 0, 30);
     // នាឡិកាសាកល្បង ៖ Blobs ៤០ ms · Push ២០០ ms · Promise ត្រួតគ្នាពិត។ វាស់លំហូរបណ្ដាញដែលកំណត់ មិនមែនល្បឿន CPU របស់ម៉ាស៊ីនទេ។
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

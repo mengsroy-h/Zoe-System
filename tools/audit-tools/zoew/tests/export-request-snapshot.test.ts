@@ -14,8 +14,9 @@ vi.mock('../../../../ZoeW/src/ui/toast', async (importOriginal) => ({
 
 import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { dataState, uiState } from '../../../../ZoeW/src/core/state';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { buildExportRows, exportDataAsExcel, exportDataAsPDF, exportDataAsCsvForSheets, getExportFilenameBase, loadedScriptPromises } from '../../../../ZoeW/src/features/export';
+import { buildExportRows, exportDataAsExcel, exportDataAsPDF, exportDataAsCsvForSheets, getExportFilenameBase, loadedScriptPromises, openExportDataModal } from '../../../../ZoeW/src/features/export';
 import { exportMonthlyReportAsExcel, monthlyReportFilenameBase } from '../../../../ZoeW/src/features/monthly-report';
 
 const xlsx = createRequire(import.meta.url)('../../../../ZoeW/public/vendor/xlsx.full.min.js');
@@ -49,6 +50,19 @@ const flows = [
         clear: () => { dataState.dailyRevenueData = {}; dataState.dailyPickupData = {}; dataState.monthlyRevenueData = {}; }
     }
 ];
+
+it('ស្លាកថ្ងៃក្នុងប្រអប់ Export និងម៉ឺនុយ «Reset ចំនួនយករួច» ត្រូវតាមតម្រងដែលកំពុងជ្រើស', () => {
+    const label = (mode: string, date = '') => {
+        uiState.currentFilterMode = mode; uiState.customFilterDate = date;
+        openExportDataModal();
+        return viewState.exportFilterLabel;
+    };
+    expect(label('today')).toBe('ថ្ងៃនេះ');
+    expect(label('yesterday')).toBe('ម្សិលមិញ');
+    expect(label('dayBefore')).toBe('ម្សិលម្ងៃ');
+    expect(label('custom', '2026-08-15')).toBe('2026-08-15');
+    expect(label('all')).toBe('ទាំងអស់');
+});
 
 beforeEach(() => {
     registerModalMeta('exportDataModal', {});

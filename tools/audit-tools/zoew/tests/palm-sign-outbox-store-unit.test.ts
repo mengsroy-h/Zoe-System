@@ -97,6 +97,17 @@ it('អានឡើងវិញ៖ រូបអ៊ិនគ្រីបនៅដ
     expect(await replaceSignJob(latest, null, () => true)).toBe(true);
     expect(await listSignJobs(owner)).toHaveLength(0);
 });
+it('ការងារដែលអានបាន តែទម្រង់ខូច ➜ បដិសេធ (outbox:shape) មិនយកទៅ Sign', async () => {
+    const good = await openSignJob(await envelope(1), key);
+    const read = async (patch: object) => openSignJob(await sealSignJob(owner, key, { ...good, ...patch } as SignJob), key).then(() => 'ok', (error) => error.message);
+    const attempt = { requestId: 'r1', at: 1700000000000 };
+    expect(await read({ restartHistory: [attempt] }), 'control').toBe('ok');
+    const broken: object[] = [{ photo: '' }, { requestId: '' }, { itemId: '' }, { phase: 'sent' }, { attempts: null }, { originalSHA256: 'x' }, { originalFingerprint: 'x' }, { reservationProtocol: 'old' },
+        { signQueuedAt: 0 }, { signQueuedAt: 'now' }, { signedCleanupConfirmed: 'yes' }, { restartIntent: { requestId: good.requestId, originalFingerprint: 'f'.repeat(64), pending: true } },
+        { restartHistory: {} }, { restartHistory: Array(6).fill(attempt) }, { restartHistory: [null] }, { restartHistory: [attempt, { ...attempt, requestId: '' }] }, { restartHistory: [{ ...attempt, at: 0 }] },
+        { recovery: { archivedAt: 0, previousPhase: 'queued', previousMessage: '' } }, { recovery: { archivedAt: 1, previousPhase: 'sent', previousMessage: '' } }];
+    for (const patch of broken) expect(await read(patch), JSON.stringify(patch).slice(0, 90)).toBe('outbox:shape');
+});
 it('CAS ABA៖ ការងារ barcode ដដែលបង្កើតថ្មី មិនអាចត្រូវលុបដោយ proof របស់ការងារចាស់', async () => {
     const first = await envelope(1); await addSignJob(first, () => true);
     await replaceSignJob(first, { ...first, due: 1 }, () => true);

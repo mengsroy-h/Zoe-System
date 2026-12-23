@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { firebaseState, lookupState } from '../../../../ZoeW/src/core/state';
-import { healthDatabaseLiveRow, healthLicenseRow, healthLookupRow, healthSheetScriptRow } from '../../../../ZoeW/src/features/health-check';
+import { healthDatabaseLiveRow, healthLicenseRow, healthLookupRow, healthSheetScriptRow, SHEET_SCRIPT_VERSION_EXPECTED } from '../../../../ZoeW/src/features/health-check';
+import { retryTransientLookupResponse } from '../../../../ZoeW/src/services/network';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
@@ -54,6 +55,17 @@ it('កំណែ Sheet ជាចម្លើយចុងក្រោយ ត្�
     localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/synthetic/exec' }));
     lookupState.sheetScriptVersionSeen = 3;
     expect(healthSheetScriptRow().detail).toContain('ចុងក្រោយ');
+});
+it('ចម្លើយ Lookup ប្រាប់កំណែ Script ➜ 🩺 ប្រាប់ចាស់ · ត្រូវ · ថ្មីជាង App · តម្លៃខូចមិនជំនួសកំណែដែលបានឃើញ', () => {
+    localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/synthetic/exec' }));
+    const answer = (scriptVersion: unknown) => { retryTransientLookupResponse({ res: { status: 200 }, body: { scriptVersion } }); return healthSheetScriptRow(); };
+    expect(answer(SHEET_SCRIPT_VERSION_EXPECTED).state).toBe('ok');
+    const old = answer(SHEET_SCRIPT_VERSION_EXPECTED - 1);
+    expect(old.state).not.toBe('ok');
+    expect(old.detail).toContain('កំណែ ' + (SHEET_SCRIPT_VERSION_EXPECTED - 1));
+    for (const broken of [undefined, null, '', 'v3', -1]) expect(answer(broken), String(broken)).toEqual(old);
+    expect(answer(String(SHEET_SCRIPT_VERSION_EXPECTED)).state).toBe('ok');
+    expect(answer(SHEET_SCRIPT_VERSION_EXPECTED + 1).state).not.toBe('ok');
 });
 it.each([NaN, Infinity, -Infinity])('នាឡិកា offset %s មិនមែនភស្តុតាង sync', async (offset) => {
     firebaseState.serverTimeOffsetMs = offset;

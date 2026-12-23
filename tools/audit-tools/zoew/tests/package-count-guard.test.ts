@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
-import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
+import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { cleanupInFlight } from '../../../../ZoeW/src/domain/cleanup';
 import { findPackageCountGaps } from '../../../../ZoeW/src/domain/package-count-guard';
 import { PACKAGE_GUARD_CONFIRM_MS, checkPackageCountGuard } from '../../../../ZoeW/src/features/package-count-guard';
@@ -171,6 +171,13 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         firebaseState.isDatabaseConnected = false;
         checkPackageCountGuard(now);
         expect(checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS)).toEqual([]);
+        firebaseState.isDatabaseConnected = true;
+        for (const view of [DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED]) {
+            dbListenerFailedPaths.add(view);
+            checkPackageCountGuard(now);
+            expect(checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS), view + ' មិនទាន់មកពី Server').toEqual([]);
+            dbListenerFailedPaths.clear();
+        }
         expect((window as any).ZoeErrors.capture).not.toHaveBeenCalled();
     });
 

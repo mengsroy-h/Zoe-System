@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { stopCurrentStream } from '../../../../ZoeW/src/features/daily-stats';
 import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
-import { startFastNativeScan } from '../../../../ZoeW/src/services/camera';
+import { setupTrackCapabilities, startFastNativeScan } from '../../../../ZoeW/src/services/camera';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { resetLiveScanQuality, resetScanConfirm, startZxingVideoScan } from '../../../../ZoeW/src/services/scan-engine';
 
 vi.mock('../../../../ZoeW/src/features/scan-action', () => ({
@@ -55,6 +56,25 @@ afterEach(() => {
     scanState.ownQrCtx = null;
     frames.length = 0;
     vi.unstubAllGlobals();
+});
+
+it('ប៊ូតុងពិល និង zoom បង្ហាញតែពេលកាមេរ៉ាមានសមត្ថភាពនោះ · ផ្តោតស្វ័យប្រវត្តិត្រូវបើក · កាមេរ៉ាថ្មីមិនទទួលប៊ូតុងចាស់', () => {
+    const camera = (caps: any, settings: any = {}) => {
+        const track = { getCapabilities: () => caps, getSettings: () => settings, applyConstraints: vi.fn(async (_constraints: any) => {}) };
+        setupTrackCapabilities({ getVideoTracks: () => [track] } as any);
+        return { track, shown: [viewState.cameraZoomDisplay, viewState.cameraTorchDisplay, viewState.cameraOverlayDisplay] };
+    };
+    const full = camera({ focusMode: ['manual', 'continuous'], zoom: { min: 1, max: 8, step: 0.5 }, torch: true }, { zoom: 2 });
+    expect(full.shown).toEqual(['flex', 'flex', 'flex']);
+    expect(viewState.cameraZoomRange).toEqual({ min: 1, max: 8, step: 0.5 });
+    expect(full.track.applyConstraints.mock.calls).toEqual([[{ advanced: [{ focusMode: 'continuous' }] }]]);
+    expect(scanState.currentVideoTrack).toBe(full.track);
+    scanState.torchOn = true;
+    const plain = camera({ zoom: { min: 1, max: 1 } });
+    expect(plain.shown).toEqual(['none', 'none', 'none']);
+    expect(plain.track.applyConstraints).not.toHaveBeenCalled();
+    expect([scanState.currentVideoTrack === plain.track, scanState.torchOn]).toEqual([true, false]);
+    scanState.currentVideoTrack = null;
 });
 
 describe.each(['ZXing', 'native'] as const)('កាមេរ៉ា %s ៖ លទ្ធផលពី stream ចាស់', (kind) => {

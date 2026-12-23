@@ -22,6 +22,7 @@ import { armLateWrite, withTimeout } from '../services/network';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, warnPendingScans } from '../services/scan-pending';
 import { cancelScanOperation, commitScanBatchOnServer, scanCommitItem } from '../services/scan-operation';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
+import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 
@@ -418,10 +419,13 @@ export function removeScanQueueRow(code) {
     pumpScanQueueLookups();
 }
 
-export function clearScanQueue() {
+export async function clearScanQueue() {
     if (importRun) { showToast('⏳ កំពុងបញ្ចូល — សូមរង់ចាំឱ្យចប់សិន'); return; }
     if (!entries.length) return;
-    if (!confirm('លុប Barcode ទាំង ' + entries.length + ' ចេញពីជួរ? (មិនទាន់ចូលប្រវត្តិទេ ➜ មិនប៉ះទិន្នន័យ ឬប្រាក់)')) return;
+    const queuedCodes = () => entries.map((e) => e.code).join('\n');
+    const asked = queuedCodes();
+    if (!await askInApp('លុប Barcode ទាំង ' + entries.length + ' ចេញពីជួរ? (មិនទាន់ចូលប្រវត្តិទេ ➜ មិនប៉ះទិន្នន័យ ឬប្រាក់)',
+        '🗑️ លុបជួរ', () => !importRun && queuedCodes() === asked)) return;
     stopPumpTimer();
     entries = [];
     publishScanQueue();

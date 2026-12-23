@@ -208,7 +208,7 @@ function makeCtx(opts) {
         // ⛔ `withTimeout()` ពិត ត្រូវការនាឡិកា host — vm context ទទេគ្មានវាទេ
         setTimeout,
         clearTimeout,
-        confirm: () => (opts.confirmResult !== false),
+        askInApp: async () => (opts.confirmResult !== false),
         showToast: (m) => toasts.push(m),
         refreshCurrentHistoryView: () => { sandbox.__refreshed = (sandbox.__refreshed || 0) + 1; },
         getServerNow: () => NOW,

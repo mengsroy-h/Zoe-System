@@ -284,17 +284,16 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) {
                 window.toggleCloseStatus = orig;
             } else {
                 // App React ៖ ការចុចហៅ `ACTION_REGISTRY` (មិនឆ្លង `window`) ➜ វាស់ **ការហៅពិត** ៖ `toggleCloseStatus()` ពិត
-                // ទៅដល់ `confirm()` **តែពេល** id រកឃើញ item បេះបិទ (`===`) ➜ confirm ឆ្លើយ `false` (គ្មានផលរំខាន)
+                // បើកផ្ទាំងសួរ **តែពេល** id រកឃើញ item បេះបិទ (`===`) ➜ បិទផ្ទាំង = «ត្រឡប់ក្រោយ» (គ្មានផលរំខាន)
                 // ហើយ id ដែលបញ្ជូនអានពី handler ពិតរបស់ React (`onAct(…, { args })`)
                 const key = Object.keys(btn).find((k) => k.startsWith('__reactProps$'));
                 const h = key && btn[key] && btn[key].onClick;
-                let confirms = 0;
-                const origConfirm = window.confirm;
-                window.confirm = () => { confirms++; return false; };
                 btn.click();
-                window.confirm = origConfirm;
+                if (typeof window.commitNow === 'function') window.commitNow();
+                const asked = document.getElementById('askModal').style.display === 'flex' ? 1 : 0;
+                window.closeModal('askModal');
                 const args = h && h.actionName === 'toggleCloseStatus' && h.actionOptions ? h.actionOptions.args : null;
-                got = confirms === 1 && args ? args[0] : null;
+                got = asked === 1 && args ? args[0] : null;
             }
             out[id] = got;
         });
@@ -331,15 +330,16 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) {
                 btn.click();
                 window.toggleIndividualBarcodeClose = orig;
             } else {
-                // App React ៖ `toggleIndividualBarcodeClose()` ពិតទៅដល់ `confirm()` តែពេល item **និង** barcode រកឃើញ
-                // បេះបិទ ហើយសារ confirm ផ្ទុក barcode ពិត ➜ វាស់ការហៅពិត (confirm ➜ `false` គ្មានផលរំខាន)
+                // App React ៖ `toggleIndividualBarcodeClose()` ពិតបើកផ្ទាំងសួរ តែពេល item **និង** barcode រកឃើញ
+                // បេះបិទ ហើយអត្ថបទសួរផ្ទុក barcode ពិត ➜ វាស់ការហៅពិត (បិទផ្ទាំង = គ្មានផលរំខាន)
                 const key = Object.keys(btn).find((k) => k.startsWith('__reactProps$'));
                 const h = key && btn[key] && btn[key].onClick;
-                const asked = [];
-                const origConfirm = window.confirm;
-                window.confirm = (msg) => { asked.push(String(msg)); return false; };
                 btn.click();
-                window.confirm = origConfirm;
+                if (typeof window.commitNow === 'function') window.commitNow();
+                const asked = [];
+                const ask = document.getElementById('askModal');
+                if (ask.style.display === 'flex') asked.push(ask.textContent);
+                window.closeModal('askModal');
                 const args = h && h.actionName === 'toggleIndividualBarcodeClose' && h.actionOptions ? h.actionOptions.args : null;
                 got = asked.length === 1 && args && asked[0].indexOf(String(args[1])) !== -1 ? [args[0], args[1]] : null;
             }

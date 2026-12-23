@@ -5,6 +5,7 @@ try { chromium = require('playwright-core').chromium; } catch (e) {
 }
 const CHROME = process.env.FUZZ_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const fs = require('fs');
+const { acceptAsks } = require('./answer-asks.js');
 const http = require('http');
 const path = require('path');
 const { shopDayKey } = require('./browser-clock-fixture.cjs');
@@ -645,6 +646,7 @@ const CAPTURE = process.env.FUZZ_CAPTURE ? [] : null;
             const ctx = await browser.newContext({ viewport: { width: 412, height: 780 } });
             const page = await ctx.newPage();
             page.on('dialog', (d) => d.accept());
+            await acceptAsks(page);
             await page.route('**', (route) => {
                 const u = route.request().url();
                 if (u.indexOf('/license-verify.js') !== -1) return route.fulfill({ status: 200, contentType: 'application/javascript', body: LICENSE_STUB });

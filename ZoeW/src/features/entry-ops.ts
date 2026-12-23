@@ -22,6 +22,7 @@ import { updateRecentPhonesList } from '../services/db-listeners';
 import { patchHistoryItemFields } from '../services/history-write';
 import { armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync } from '../services/network';
 import { refreshCurrentHistoryView, scheduleHistoryViewRefresh } from '../ui/history-refresh';
+import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 
@@ -218,7 +219,11 @@ export async function toggleCloseStatus(id?) {
     if (!item) return;
     const actionText = item.isClosed ? "បើក" : "បិទ";
     const desiredClosed = !item.isClosed;
-    if (!confirm(`តើអ្នកប្រាកដជាចង់${actionText}បញ្ជីនេះមែនទេ?`)) return;
+    const askedRowHolds = () => {
+        const row = dataState.scanHistory.find(i => i.id === id);
+        return !!row && !rowOperationActive(row) && !row.isClosed === desiredClosed;
+    };
+    if (!await askInApp(`តើអ្នកប្រាកដជាចង់${actionText}បញ្ជីនេះមែនទេ?`, item.isClosed ? '❌ បើក' : '✅ បិទ', askedRowHolds)) return;
     const closer = deviceCloserKey();
     if (!firebaseState.db || !firebaseState.fb || !/^[a-zA-Z0-9_-]+$/.test(id)) {
         showToast('⚠️ មិនទាន់ភ្ជាប់ Firebase ឬ ID មិនត្រឹមត្រូវ — ស្ថានភាពបញ្ជីមិនត្រូវបានផ្លាស់ប្តូរ។');
@@ -430,7 +435,14 @@ export async function deleteSingleItem(id, opts?) {
     if (rowOperationActive(dataState.scanHistory[index])) { showToast('⏳ កញ្ចប់នេះកំពុងផ្ទៀងប្រាក់ — សូមរង់ចាំប្រតិបត្តិការបញ្ចប់។'); return 'blocked'; }
 
     const finalNote = trashEntryIsFinal(getManualZtoTrashMode(), dataState.scanHistory[index]) ? TRASH_FINAL_CONFIRM_NOTE : '';
-    if (!(opts && opts.confirmed) && !confirm(`តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?${finalNote}`)) return 'cancelled';
+    if (!(opts && opts.confirmed)) {
+        const askedRowHolds = () => {
+            const row = dataState.scanHistory.find(i => i.id === id);
+            return !!row && !rowOperationActive(row) && !cleanupInFlight.has(id) && (trashEntryIsFinal(getManualZtoTrashMode(), row) ? TRASH_FINAL_CONFIRM_NOTE : '') === finalNote;
+        };
+        if (!await askInApp(`តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?${finalNote}`, '🗑️ លុប', askedRowHolds)) return 'cancelled';
+        return deleteSingleItem(id, { ...opts, confirmed: true });
+    }
 
     if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) {
         const idErr = new Error('Unsafe id during deleteSingleItem');

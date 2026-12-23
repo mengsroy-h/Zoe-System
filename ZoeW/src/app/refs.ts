@@ -3,6 +3,7 @@ import { commitNow } from './flush';
 export const REF_NAMES = [
     'activationKeyInput',
     'appLockPinInput',
+    'askCancelBtn',
     'appPages',
     'batchBarcodeInput',
     'changePinConfirmInput',
@@ -306,6 +307,15 @@ export function pageTextIsSelected(): boolean {
 export function activeElementIsInModal(): boolean {
     const el = document.activeElement as HTMLElement | null;
     return !!el && typeof el.closest === 'function' && !!el.closest('.modal');
+}
+
+export function focusReturn(textToo: boolean): () => void {
+    const el = document.activeElement as HTMLElement | null;
+    const takesText = activeElementTakesText();
+    return () => {
+        if (!el || el === document.body || !el.isConnected || (takesText && !textToo) || activeElementTakesText()) return;
+        focusElementWithoutScroll(el);
+    };
 }
 
 export function blurActiveElement(): void {

@@ -44,6 +44,7 @@ import { requestCameraPermission, toggleTorch } from '../services/camera';
 import { setThemePreference } from '../ui/theme';
 import { debouncedSearchByPhone } from '../services/scan-engine';
 import { renderEntryList, renderLockerList } from '../ui/entry-list';
+import { acceptAsk } from '../ui/ask';
 import { closeModal, dismissPhoneModal } from '../ui/modal';
 import { filterDataByCustomDate, filterDataByDate, moreMenuClearHistory, moreMenuDelete, moreMenuEditPhone, moreMenuExchangeRate, moreMenuExport, moreMenuManualAdjust, moreMenuMonthlyReport, moreMenuRecentlyDeleted, moreMenuResetPickup, moreMenuViewList, toggleHeaderMoreDropdown, toggleMoreDropdown } from '../ui/more-menu';
 import { closeSideDrawer, openSideDrawer, switchAppPage } from '../ui/page-nav';
@@ -53,6 +54,7 @@ import { showMoreHistoryRows } from '../ui/history-render';
 import { clearNotifications, togglePush } from '../features/push';
 
 export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.freeze({
+    acceptAsk,
     retrySessionVerification,
     openZtoPalmSign,
     connectSharedZtoPalm,

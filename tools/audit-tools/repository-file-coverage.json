@@ -1755,6 +1755,9 @@
     "ZoeW/src/app/components/modals/ActivationModal.tsx": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/components/modals/AskModal.tsx": {
+      "policy": "zoew-react-ui"
+    },
     "ZoeW/src/app/components/modals/BatchScanModal.tsx": {
       "policy": "zoew-react-ui"
     },
@@ -2445,6 +2448,9 @@
     "ZoeW/src/types/globals.d.ts": {
       "policy": "zoew-app"
     },
+    "ZoeW/src/ui/ask.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/ui/boot-splash.ts": {
       "policy": "zoew-app"
     },
@@ -2500,6 +2506,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/apps-script-key-redaction.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/async-settle.ts": {
@@ -4075,6 +4084,9 @@
       "policy": "guard-1"
     },
     "tools/audit-tools/animation-cost.js": {
+      "policy": "guard-1"
+    },
+    "tools/audit-tools/answer-asks.js": {
       "policy": "guard-1"
     },
     "tools/audit-tools/app-lock-test.js": {

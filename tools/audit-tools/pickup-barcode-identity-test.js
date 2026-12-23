@@ -342,7 +342,7 @@ function makeDevice(shared, name) {
         },
         clearTimeout: (t) => { dev.timers.delete(t); return clearTimeout(t); },
         document: { getElementById: () => null },
-        confirm: () => true, closerKey: '',
+        confirm: () => true, askInApp: async () => true, closerKey: '',
         appLocalStore: storage, appSessionStore: storage,
         auth: { currentUser: { uid: 'fixture-user' } }, isInitializingFirebase: false,
         pickupPendingVersion: 0, dataState: { pickupPendingVersion: 0 },

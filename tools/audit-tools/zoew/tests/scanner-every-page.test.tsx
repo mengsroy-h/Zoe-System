@@ -21,6 +21,7 @@ import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/
 import { AppPages } from '../../../../ZoeW/src/app/components/AppPages';
 import { NotifyDrawer } from '../../../../ZoeW/src/app/components/NotifyDrawer';
 import { SideDrawer } from '../../../../ZoeW/src/app/components/SideDrawer';
+import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
 import { BatchScanModal } from '../../../../ZoeW/src/app/components/modals/BatchScanModal';
 import { PhoneModal } from '../../../../ZoeW/src/app/components/modals/PhoneModal';
 import { ZtoListSyncModal } from '../../../../ZoeW/src/app/components/modals/ZtoListSyncModal';
@@ -120,7 +121,7 @@ beforeEach(() => {
         uiState.entryScanMode = 'parcel';
         securityState.appIsLocked = false;
     });
-    mount(<><AppPages /><SideDrawer /><NotifyDrawer /><BatchScanModal /><PhoneModal /><ZtoListSyncModal /></>);
+    mount(<><AppPages /><SideDrawer /><NotifyDrawer /><BatchScanModal /><PhoneModal /><AskModal /><ZtoListSyncModal /></>);
     document.querySelectorAll<HTMLElement>('input, button, select, textarea, a').forEach((el) => {
         el.getClientRects = () => [{ width: 10, height: 10 }] as unknown as DOMRectList;
     });
@@ -132,7 +133,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    step(() => { closeModal('phoneModal'); closeModal('batchScanModal'); closeModal('ztoListSyncModal'); });
+    step(() => { closeModal('askModal'); closeModal('phoneModal'); closeModal('batchScanModal'); closeModal('ztoListSyncModal'); });
     scope.dispose();
     document.removeEventListener('keydown', noteScannerKeyDown, true);
     vi.restoreAllMocks();

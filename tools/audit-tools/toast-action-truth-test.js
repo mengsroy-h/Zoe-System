@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { acceptAsks } = require('./answer-asks.js');
 const http = require('http');
 const path = require('path');
 const { at } = require('./source-locator.js');
@@ -395,6 +396,7 @@ async function runBrowser() {
     const port = server.address().port;
     try {
         page.on('dialog', (dialog) => dialog.accept());
+        await acceptAsks(page);
         await page.route('**', (route) => {
             const url = route.request().url();
             if (url.includes('/license-verify.js')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: LICENSE_STUB });

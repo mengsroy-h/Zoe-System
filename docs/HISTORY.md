@@ -111,7 +111,7 @@
 
 ### ZoeW [2.50.298] — 2026-12-23 · 🧪 QA គ្រប់មុខងារហាង ៖ ថ្ងៃអនាគត · អត្រាប្រាក់ · ថ្ងៃថ្មី · លេខខ្មែរ · ស្កេនគ្មានបណ្ដាញ · ធុងសំរាម (A815–A822)
 
-**ZoeW** (`zoew-v560` ➜ `zoew-v562`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់»។
+**ZoeW** (`zoew-v561` ➜ `zoew-v562`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់»។
 
 - **`src/features/stats-modals.ts`** `submitManualAdjustment()` ៖ ថ្ងៃក្រោយថ្ងៃនេះត្រូវបដិសេធ លើកលែងថ្ងៃដែលមានក្នុង ledger រួច (A815) · **`src/features/exchange-rate.ts`** `EXCHANGE_RATE_MIN` · `EXCHANGE_RATE_MAX` (A816)។
 - **`src/ui/history-refresh.ts`** `refreshViewsOnNewDay()` ក្នុងវដ្ត 60s ដែលមានស្រាប់ (A817) · **`src/features/monthly-report.ts`** ខែថ្មី ➜ ផ្ទាំងបើកលើខែថ្មី (A818)។
@@ -125,6 +125,19 @@
 - Firebase ៖ ស្កេនពេលបណ្ដាញដាច់មុនការអានដំបូង ➜ គ្មាន «ការស្កេនមិនទាន់ចប់» នៅសល់ ➜ ស្កេនម្តងទៀតបានភ្លាម។ កែលេខទូរស័ព្ទនៃកញ្ចប់ដែលឧបករណ៍ផ្សេងលុប ➜ សារប្រាប់ថាមិនបានកែ។
 - អ្នកយាម ៖ `tools/audit-tools/zoew/tests/shop-function-qa.test.tsx` (ថ្មី ៤៩ ៖ លើកូដមុន ធ្លាក់ ៣៤ · ករណីដែលមិនត្រូវប្រែ ១៥ ជាប់ទាំងពីរ)។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ផ្ទៀងលើឧបករណ៍ពិត ៖ (១) បើក App ចោលឆ្លងអធ្រាត្រ ➜ «ថ្ងៃនេះ» ប្តូរ (២) Airplane mode ➜ ស្កេន ➜ បើកបណ្ដាញវិញ ➜ ស្កេនលេខដដែល ➜ កញ្ចប់ចូល។ ទូរស័ព្ទដែលមាន «ការស្កេនមិនទាន់ចប់» ចាស់ ៖ ម្ចាស់ហាងបញ្ចប់តាមផ្លូវ PIN ដដែល។
+### ZoeW [2.50.297] — 2026-12-23 · ❓ ផ្ទាំងសួរ «បិទ · លុប · បោះបង់» របស់ App ៖ ម៉ាស៊ីនស្កេនមិនឆ្លើយជំនួស (A814)
+
+**ZoeW** (`zoew-v560` ➜ `zoew-v561`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ ម្ចាស់គម្រោងជ្រើស «កែ» ក្រោយ «Test មើល»។
+
+- **`src/ui/ask.ts`** `askInApp(អត្ថបទ, ប៊ូតុង, នៅពិតឬទេ)` + **`AskModal.tsx`** (`askModal`) ជំនួស `confirm()` នៅ ៖ `toggleCloseStatus()` · `toggleIndividualBarcodeClose()` · `deleteSingleItem()` · `clearHistory()` · `dismissPhoneModal()` · `clearScanQueue()` · `resetPickupStats()`។
+- ផ្ទាំងជា modal ធម្មតា ➜ គ្រាប់ចុចម៉ាស៊ីនស្កេនត្រូវទប់ (`scannerHoldScope()`) ហើយ Barcode ចូល `queueScannedCode()`។ ប៊ូតុង «ត្រឡប់ក្រោយ» focus ពេលបើក ➜ Enter យឺតរបស់ម៉ាស៊ីន = មិនធ្វើ។
+- `confirm()` បង្អាក់ JavaScript តែ modal មិនបង្អាក់ ➜ ក្រោយយល់ព្រម App ពិនិត្យម្តងទៀត ៖ ហាង · គណនី · ជួរ · ស្ថានភាព។ ប្តូរ ➜ `ASK_CHANGED_TEXT` គ្មានការសរសេរ។ ផ្ទាំងមិនទាន់ mount ➜ `confirm()` ដដែល។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- គ្រប់ឧបករណ៍ ៖ ផ្ទាំងសួរមានរូបរាង ZoeW · ប៊ូតុងប្រាប់សកម្មភាព («✅ បិទ» · «🗑️ លុប» · «បោះបង់កញ្ចប់») និង «ត្រឡប់ក្រោយ» · Escape · ចុចក្រៅ · Back (APK) = ត្រឡប់ក្រោយ។ កុំព្យូទ័រ ៖ Enter ភ្លាម = ត្រឡប់ក្រោយ (មុន = យល់ព្រម)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` · checker browser ឆ្លើយផ្ទាំងតាម `tools/audit-tools/answer-asks.js`។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ផ្ទៀងលើឧបករណ៍ពិត ៖ ចុច «✅ បិទ» ➜ ស្កេន ➜ កញ្ចប់នៅបើក ហើយផ្ទាំងសួរនៅដដែល ➜ «ត្រឡប់ក្រោយ»។
 
 ### ZoeW [2.50.296] — 2026-12-23 · 🔫 ម៉ាស៊ីនស្កេនលែងចុចប៊ូតុង លែងជាប់លេខ លែងបាត់ · focus លើ iPad និងកុំព្យូទ័រ (A802–A813)
 
@@ -595,6 +608,11 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A820 · Firebase ៖ ស្កេនពេលគ្មានបណ្ដាញ ទុក «ការស្កេនមិនទាន់ចប់» រហូត (High)**៖ ការអានដំបូងបរាជ័យ ➜ គ្មានអ្វីផ្ញើ តែភស្តុតាងនៅ ➜ ស្កេនលេខដដែលត្រូវបដិសេធ ហើយត្រូវការ PIN ម្ចាស់ហាង។ A593 បានកែផ្លូវ Supabase រួច។ កំណែដំបូងនៃការកែលុបភស្តុតាងពេលម៉ោងមិនត្រឹមត្រូវដែរ ➜ `scan-clock-fence` ធ្លាក់ ➜ បង្រួមមកត្រឹម «ការអានដំបូង»។
 - **A821 · ធុងសំរាមរក +855 មិនឃើញ (Low)** · **A822 · កែលេខទូរស័ព្ទនៃជួរដែលបាត់ ➜ ផ្ទាំងបិទស្ងាត់ (Low)**៖ អ្នកប្រើគិតថាកែរួច។
 - ⛔ រកឃើញ ប៉ុន្តែមិនកែ (ការសម្រេចម្ចាស់) ៖ «012345678» · «012 345 678» · «012-345-678» រាប់ជាអតិថិជនផ្សេងគ្នា (ក្បួន «inner separators stay») · ប៊ូតុងតូចលើទូរស័ព្ទ (⋮ · 📅 · 💵) · ចំនួន Locker ក្រៅ 1–200 ប្តូរស្ងាត់ៗ។
+### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «Test មើល» ➜ «កែ» (A814 · ZoeW 2.50.297)
+
+- **A814 · ស្កេនពេលផ្ទាំងសួរ `confirm()` បើក ➜ Enter របស់ម៉ាស៊ីនយល់ព្រម (High · ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Enter)**៖ វាស់លើ App ពិតក្នុង Chromium និង Firefox (បើកជាបង្អួចពិត + `xdotool`) ៖ «✅ បិទ» ➜ ស្កេន ➜ ជួរបិទ (១ ➜ ២) · «🗑️ លុប» ➜ ស្កេន ➜ ជួរទៅធុងសំរាម (១៦ ➜ ១៥)។ Tab ឬគ្មាន Enter ➜ ផ្ទាំងនៅបើក។ មូលហេតុ ៖ `confirm()` ជាផ្ទាំងរបស់ browser · គ្រាប់ចុចមិនឆ្លង `noteScannerKeyDown()` · OK ជាប៊ូតុងលំនាំដើម។ តេស្តធម្មតារកមិនឃើញ ព្រោះ `page.on('dialog')` ឆ្លើយជំនួសគ្រាប់ចុច។
+- ⛔ ព្រំដែន ៖ សំណួរកម្រក្នុងផ្ទាំងកំណត់ (`sheet-import.ts` · `pending-writes.ts` · `palm-sign-outbox.ts` · `app-lock.ts` · `biometric.ts` · `license.ts` · `stats-modals.ts` · `sheet-list-pull.ts`) និង `zto-list-sync.ts` (ជាប់សោ ZTO) នៅប្រើ `confirm()`។
+- អថេរក្នុង `ask.ts` មិនដាក់ឈ្មោះ `db` · `authGeneration` ៖ `build-audit` ប្តូរ `<ឃ្លាំង>.<វាល>` ជាឈ្មោះវាល ➜ `const db = db` (TDZ)។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, hardware scanner, focus, គ្រប់ឧបករណ៍ទាំងអស់ computer ios android tablet» (A802–A813 · ZoeW 2.50.296)
 
@@ -1166,6 +1184,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/apps-script-key-encrypted.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/apps-script-key-redaction.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/audit-checker-outcomes.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-daily-report.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-dom-cleanup-reachability.test.ts` | — | ផ្នែក ៩ |

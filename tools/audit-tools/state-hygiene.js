@@ -108,7 +108,6 @@ const ACCEPTED = {
         customerDataTableSessionGeneration: 'monotonic guard counter',
         customerDataTableLastFailedAt: 'cooldown timestamp, no user data',
         isModalOpen: 'recomputed from the DOM on every closeModal',
-        phoneModalDismissPromptOpen: 'single-tick reentrancy guard',
         isCameraScanning: 'reset by stopCurrentStream',
         isCameraStarting: 'reset by stopCurrentStream',
         cameraRequestId: 'monotonic guard counter',

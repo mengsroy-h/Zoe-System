@@ -65,6 +65,7 @@ function wait(ms: number) {
 function type(text: string, gap = 10) {
     const events: KeyboardEvent[] = [];
     for (const c of text) {
+        if (/[A-Z]/.test(c)) press('Shift', { shiftKey: true });
         events.push(press(c, { shiftKey: /[A-Z]/.test(c) }));
         wait(gap);
     }
@@ -308,46 +309,49 @@ describe('ខ. ☰ · 🔔 បើក ៖ ការស្កេនមិនបា
 });
 
 describe('គ. Barcode ពីរមិនជាប់គ្នា', () => {
-    it('⛔ អក្សរចាស់ «77» នៅសល់ក្នុងប្រអប់ ➜ ស្កេន ➜ Barcode ស្អាត · ប្រាប់អក្សរដែលមិនបានបញ្ចូល', () => {
-        box().focus();
-        type('77', 120);
-        wait(SCANNER_LEFTOVER_MS + 500);
-        scan(CODE);
-        expect(scanned).toEqual([CODE]);
-        expect(shown('(77)')).toBe(true);
-    });
+    // ម៉ាស៊ីនស្កេនផ្ញើអក្សរធំជា Shift រួចអក្សរ ➜ Shift មិនត្រូវរាប់ជាគ្រាប់ចុចចាស់ (ជុំទី ២ លើ Firefox ពិតរកឃើញ ៖ «77SPX…»)
+    for (const [kind, code, next] of [['លេខសុទ្ធ', CODE, NEXT], ['អក្សរធំនៅដើម', 'SPXKH071234567', 'ZT00012345678901']]) {
+        it('⛔ [' + kind + '] អក្សរចាស់ «77» នៅសល់ក្នុងប្រអប់ ➜ ស្កេន ➜ Barcode ស្អាត · ប្រាប់អក្សរដែលមិនបានបញ្ចូល', () => {
+            box().focus();
+            type('77', 120);
+            wait(SCANNER_LEFTOVER_MS + 500);
+            scan(code);
+            expect(scanned).toEqual([code]);
+            expect(shown('(77)')).toBe(true);
+        });
 
-    it('⛔ អត្ថបទបិទភ្ជាប់ដោយ mouse នៅសល់ (គ្មានគ្រាប់ចុច) ➜ ស្កេន ➜ Barcode ស្អាត', () => {
-        setFieldValue('hwScannerInput', 'ZT-OLD');
-        wait(SCANNER_LEFTOVER_MS + 500);
-        scan(CODE);
-        expect(scanned).toEqual([CODE]);
-    });
+        it('⛔ [' + kind + '] អត្ថបទបិទភ្ជាប់ដោយ mouse នៅសល់ (គ្មានគ្រាប់ចុច) ➜ ស្កេន ➜ Barcode ស្អាត', () => {
+            setFieldValue('hwScannerInput', 'ZT-OLD');
+            wait(SCANNER_LEFTOVER_MS + 500);
+            scan(code);
+            expect(scanned).toEqual([code]);
+        });
 
-    it('⛔ ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ ប្រាប់ម្តង · ការស្កេនបន្ទាប់មិនជាប់នឹងលេខមុន', () => {
-        type(CODE);
-        expect(toasts).toEqual([]);
-        wait(SCANNER_UNSENT_NOTICE_MS + 10);
-        expect(toasts.filter((t) => t.includes(CODE) && t.includes('Enter')).length).toBe(1);
-        expect(box().value).toBe(CODE);
-        wait(SCANNER_LEFTOVER_MS);
-        type(NEXT);
-        expect(box().value).toBe(NEXT);
-        expect(shown('(' + CODE + ') ក្នុងប្រអប់')).toBe(true);
-        expect(scanned).toEqual([]);
-        press('Enter');
-        expect(scanned).toEqual([NEXT]);
-    });
+        it('⛔ [' + kind + '] ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ ប្រាប់ម្តង · ការស្កេនបន្ទាប់មិនជាប់នឹងលេខមុន', () => {
+            type(code);
+            expect(toasts).toEqual([]);
+            wait(SCANNER_UNSENT_NOTICE_MS + 10);
+            expect(toasts.filter((t) => t.includes(code) && t.includes('Enter')).length).toBe(1);
+            expect(box().value).toBe(code);
+            wait(SCANNER_LEFTOVER_MS);
+            type(next);
+            expect(box().value).toBe(next);
+            expect(shown('(' + code + ') ក្នុងប្រអប់')).toBe(true);
+            expect(scanned).toEqual([]);
+            press('Enter');
+            expect(scanned).toEqual([next]);
+        });
 
-    it('⛔ «📋 បញ្ចូលច្រើន» · ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ កូដនីមួយៗនៅបន្ទាត់របស់វា', () => {
-        step(() => openModalHelper('batchScanModal'));
-        byId('batchBarcodeInput').focus();
-        type(CODE);
-        wait(SCANNER_LEFTOVER_MS + 500);
-        type(NEXT);
-        expect(fieldValue('batchBarcodeInput')).toBe(CODE + '\n' + NEXT);
-        expect(toasts.filter((t) => t.includes('គ្មាន Enter/Tab')).length).toBe(1);
-    });
+        it('⛔ [' + kind + '] «📋 បញ្ចូលច្រើន» · ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ កូដនីមួយៗនៅបន្ទាត់របស់វា', () => {
+            step(() => openModalHelper('batchScanModal'));
+            byId('batchBarcodeInput').focus();
+            type(code);
+            wait(SCANNER_LEFTOVER_MS + 500);
+            type(next);
+            expect(fieldValue('batchBarcodeInput')).toBe(code + '\n' + next);
+            expect(toasts.filter((t) => t.includes('គ្មាន Enter/Tab')).length).toBe(1);
+        });
+    }
 
     it('ទិសផ្ទុយ ៖ ម៉ាស៊ីនស្កេនផ្អាកកណ្តាលកូដ (ខ្លីជាង SCANNER_LEFTOVER_MS) ➜ Barcode ពេញដដែល · គ្មានសារ', () => {
         for (const pause of [SCANNER_KEY_GAP_MS + 30, SCANNER_SUFFIX_GAP_MS + 100, 700]) {

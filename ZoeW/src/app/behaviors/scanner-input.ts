@@ -330,7 +330,7 @@ export function noteScannerKeyDown(e: KeyboardEvent): void {
     if (!sessionUserActionAllowed('scan')) { dropHeldKeys(); forgetScanBurst(); heldBreak = null; return; }
     const at = Number(e.timeStamp);
     const idle = at - lastKeyDownAt;
-    lastKeyDownAt = at;
+    if (!BURST_KEEP_KEYS.has(e.key)) lastKeyDownAt = at;
     if (heldKeys && !continuesHeldBurst(e, at)) releaseHeldKeys(scannerKeyChar(e) ? at : undefined);
     if (e.repeat) return;
     if (repeatsScanSuffix(e, at)) {

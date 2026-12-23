@@ -201,6 +201,37 @@ async function setupPostgres() {
         return { status: 200, text: JSON.stringify(result.rows) };
     };
 }
+// ម្ចាស់ម្តងមួយ node ៖ ការសរសេររួម (PATCH) ខាងក្រោមបំពានលក្ខខណ្ឌម្ចាស់ច្រើនព្រមគ្នា ➜ ដកលក្ខខណ្ឌមួយចេញក៏នៅតែបដិសេធ។
+// ករណីនីមួយៗនៅទីនេះមានការសរសេរតែមួយ node និងកំហុសតែមួយ ព្រមទាំងករណីត្រឹមត្រូវដូចគ្នាដែលត្រូវទទួល។
+async function singleOwnerCases() {
+    const other = 'foreign', opAt = at(O + '/' + id), pendingAt = at(I + '/' + id), keyAt = at(R + '/' + base.registryKey), usedAt = at(G + '/trashA');
+    const op = patch => ({ [O]: { [id]: { ...copy(base), ...patch } } }), pending = value => ({ [I]: { [id]: value } });
+    const claim = patch => ({ [R]: { [base.registryKey]: { ...copy(owner), ...patch } } });
+    const cancelled = patch => ({ [O]: { [id]: { ...copy(prepared), phase: 'cancelled', ...patch } } });
+    const used = { v: 1, sourceId: 'trashA', generation: 1, kind: 'purge', actorUid: uid, scope: base.scope, deletedAt: 2000, rowBirth: base.birth };
+    const usedRow = patch => ({ [G]: { trashA: { ...used, ...patch } } });
+    const groups = [
+        ['បង្កើត operation', opAt, base, pending(uid), [['ឈ្មោះអ្នកផ្សេងក្នុង operation', pending(uid), { ...base, actorUid: other }],
+            ['pending របស់អ្នកផ្សេង', pending(other), base]]],
+        ['bind prepared', opAt, prepared, { ...op({}), ...pending(uid), ...claim({}) }, [['pending របស់អ្នកផ្សេង', { ...op({}), ...pending(other), ...claim({}) }, prepared],
+            ['registry របស់អ្នកផ្សេង', { ...op({}), ...pending(uid), ...claim({ actorUid: other }) }, prepared],
+            ['registry របស់ operation ផ្សេង', { ...op({}), ...pending(uid), ...claim({ intent: 'scan_' + 'c'.repeat(32) }) }, prepared],
+            ['monthToken ប្តូរ', { ...op({}), ...pending(uid), ...claim({}) }, { ...prepared, monthToken: 'op_m' + 'd'.repeat(32) }]]],
+        ['បង្កើត pending', pendingAt, uid, op({}), [['ឈ្មោះអ្នកផ្សេងក្នុង pending', op({}), other], ['operation របស់អ្នកផ្សេង', op({ actorUid: other }), uid],
+            ['គ្មាន operation', {}, uid], ['operation បោះបង់ហើយ', cancelled({}), uid]]],
+        ['លុប pending', pendingAt, null, { ...cancelled({}), ...pending(uid) }, [['pending របស់អ្នកផ្សេង', { ...cancelled({}), ...pending(other) }, null],
+            ['operation របស់អ្នកផ្សេង', { ...cancelled({ actorUid: other }), ...pending(uid) }, null], ['operation មិនទាន់ចប់', { ...cancelled({ phase: 'prepared' }), ...pending(uid) }, null]]],
+        ['កក់ registry', keyAt, owner, op({}), [['operation របស់អ្នកផ្សេង', op({ actorUid: other }), owner]]],
+        ['លែង registry', keyAt, null, { ...cancelled({}), ...claim({}) }, [['អ្នកផ្សេងលុប', { ...cancelled({}), ...claim({}) }, null, other],
+            ['operation របស់អ្នកផ្សេង', { ...cancelled({ actorUid: other }), ...claim({}) }, null]]],
+        ['ភស្តុតាងធុងសំរាម', usedAt, used, usedRow({}), [['អ្នកផ្សេងសរសេរ', usedRow({}), used, other], ['generation ប្តូរ', usedRow({}), { ...used, generation: 2 }],
+            ['ម្ចាស់ចាស់ជាអ្នកផ្សេង', usedRow({ actorUid: other }), used]]]
+    ];
+    for (const [name, location, value, tree, faults] of groups) {
+        await check('ម្ចាស់មួយ node ៖ ' + name + ' ត្រឹមត្រូវ ➜ ទទួល', tree, location, value, true, 'PUT');
+        for (const [fault, state, body, actor] of faults) await check('ម្ចាស់មួយ node ៖ ' + name + ' · ' + fault + ' ➜ បដិសេធ', state, location, body, false, 'PUT', actor || uid);
+    }
+}
 async function run() {
     if (backend === 'Postgres') {
         await setupPostgres();
@@ -236,6 +267,7 @@ async function run() {
     const admitted = { [O]: { [id]: base }, [I]: { [id]: uid } };
     await check('កក់ registry ជាមួយម្ចាស់ operation', admitted, at(R + '/' + base.registryKey), owner, true, 'PUT');
     await check('key ដែល bind រួចមិនអាចប្តូរ', admitted, at(O + '/' + id), { ...base, registryKey: 'OTHER' }, false, 'PUT');
+    await singleOwnerCases();
     const claimed = { ...copy(admitted), [R]: { [base.registryKey]: owner } };
     await check('queued release ចាស់មិនលុប owned registry', claimed, at(R + '/' + base.registryKey), null, false, 'PUT');
     await check('bind prepared ម្តងជាមួយ fields គ្រប់', claimed, at(O + '/' + id), prepared, true, 'PUT');

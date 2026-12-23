@@ -167,7 +167,9 @@ function watchUnsentScan(name: RefName): void {
     unsentTimer = setTimeout(() => {
         unsentTimer = null;
         if (!fieldValue(name).endsWith(code)) return;
-        showToast(`⚠️ ការស្កេន (${code}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន ➜ មិនទាន់បានបញ្ចូលទេ។ សូមចុច Enter ឬកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab។`);
+        showToast(name === 'hwScannerInput'
+            ? `⚠️ ការស្កេន (${code}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន ➜ មិនទាន់បានបញ្ចូលទេ។ សូមចុច «បញ្ជូន» ឬកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab។`
+            : `⚠️ ការស្កេន (${code}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន — សូមកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab ដើម្បីឲ្យ Barcode នីមួយៗចុះបន្ទាត់ថ្មី។`);
     }, SCANNER_UNSENT_NOTICE_MS);
 }
 

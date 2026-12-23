@@ -289,6 +289,8 @@ export interface UiState {
     currentFilterMode: string;
     customFilterDate: string;
     editingItemId: string | null;
+    editingPhoneShown: string | null;
+    editingPriceShown: string | null;
     markingItemId: string | null;
     activeEditingBarcode: string | null;
     activeParentItemId: string | null;
@@ -402,6 +404,8 @@ export const uiState = createStore<UiState>('uiState', {
     currentFilterMode: 'today',
     customFilterDate: '',
     editingItemId: null,
+    editingPhoneShown: null,
+    editingPriceShown: null,
     markingItemId: null,
     activeEditingBarcode: null,
     activeParentItemId: null,

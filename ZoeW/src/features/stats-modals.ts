@@ -2,7 +2,7 @@ import { fieldHasBadInput, fieldValue, focusField, setFieldValue } from '../app/
 import { viewState } from '../core/view-state';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { modalIsOpen } from '../core/modals';
-import { DB_LISTENER_KEY_MONTHLY_REVENUE, STATS_COLLECTED_VIEW_KEYS, STATS_DAILY_VIEW_KEYS } from '../core/text';
+import { DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_MONTHLY_REVENUE, STATS_COLLECTED_VIEW_KEYS, STATS_DAILY_VIEW_KEYS } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { sanitizeInput } from '../domain/barcode';
 import { COLLECTED_CLOSER_UNKNOWN, COLLECTED_CLOSER_ZTO, DAILY_COLLECTED_DAY_PATTERN, DAILY_COLLECTED_KEEP_DAYS, collectedClosersOfDay, collectedTotalsOfDay } from '../domain/collected';
@@ -87,6 +87,20 @@ export function submitManualAdjustment() {
     if (dateVal > getFormattedDate() && !dataState.dailyRevenueData[dateVal]) {
         alert("ថ្ងៃ " + dateVal + " មិនទាន់មកដល់ទេ! សូមពិនិត្យឆ្នាំ ខែ និងថ្ងៃ ហើយសាកម្តងទៀត។");
         return;
+    }
+
+    if (dailyScopeLoaded(dateVal) && !dbListenerViewIsStale(DB_LISTENER_KEY_DAILY_REVENUE)) {
+        const day = dataState.dailyRevenueData[dateVal] || {};
+        const tooLow = ([
+            { field: 'manualCodChangeInput', change: codChange, stored: statsMoney(day.codDollar), text: (value) => 'COD $' + value.toFixed(2) },
+            { field: 'manualDodChangeInput', change: dodChange, stored: statsMoney(day.dodDollar), text: (value) => 'DOD $' + value.toFixed(2) },
+            { field: 'manualCountChangeInput', change: countChange, stored: statsCount(day.totalCount), text: (value) => value + ' កញ្ចប់' }
+        ] as const).find(({ change, stored }) => Math.round((stored + change) * 100) < 0);
+        if (tooLow) {
+            showToast('⚠️ ថ្ងៃ ' + dateVal + ' មានតែ ' + tooLow.text(tooLow.stored) + ' — ដក ' + tooLow.text(-tooLow.change) + ' មិនបានទេ។ សូមពិនិត្យលេខ ហើយរក្សាទុកម្តងទៀត។');
+            focusField(tooLow.field);
+            return;
+        }
     }
 
     const adjYmKey = dateVal.substring(0, 7);

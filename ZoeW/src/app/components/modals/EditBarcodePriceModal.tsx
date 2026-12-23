@@ -1,11 +1,12 @@
 import { refTo } from '../../refs';
 import { viewState } from '../../../core/view-state';
-import { useStoreFields } from '../../hooks/useStore';
+import { useStoreFields, useStoreValue } from '../../hooks/useStore';
 import { Modal } from './Modal';
 import { onAct } from '../../actions';
 
 export function EditBarcodePriceModal() {
     const v = useStoreFields(viewState, ['editBcPcText']);
+    const busy = useStoreValue(viewState, (st) => !!st.editPriceBusy);
     return (
         <Modal
             id="editBarcodePriceModal"
@@ -29,7 +30,7 @@ export function EditBarcodePriceModal() {
                 />
                 <div className="modal-btns" style={{ marginTop: "6px" }}>
                     <div className="modal-btns-row">
-                        <button className="btn-confirm" onClick={onAct("saveEditedBarcodePrice")}>រក្សាទុក</button>
+                        <button className="btn-confirm" id="editBcSaveBtn" disabled={busy} onClick={onAct("saveEditedBarcodePrice")}>រក្សាទុក</button>
                         <button className="btn-cancel" onClick={onAct("closeEditBarcodeModal")}>បោះបង់</button>
                     </div>
                 </div>

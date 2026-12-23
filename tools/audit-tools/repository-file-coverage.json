@@ -2196,6 +2196,9 @@
     "ZoeW/src/features/palm-sign-outbox.ts": {
       "policy": "zoew-self-verification"
     },
+    "ZoeW/src/features/parcel-windows.ts": {
+      "policy": "zoew-app"
+    },
     "ZoeW/src/features/password-memory.ts": {
       "policy": "zoew-app"
     },
@@ -6305,6 +6308,9 @@
       "policy": "supabase-db"
     },
     "tools/audit-tools/zoew/tests/zto-source-lock.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/late-answer-view.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/sheet-list-pull-flow.test.ts": {

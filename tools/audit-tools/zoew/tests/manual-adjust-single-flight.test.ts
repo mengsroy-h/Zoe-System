@@ -9,6 +9,7 @@ vi.mock('../../../../ZoeW/src/app/refs', async (original) => {
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
+import { DB_LISTENER_KEY_DAILY_REVENUE, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { openManualAdjustModal, submitManualAdjustment } from '../../../../ZoeW/src/features/stats-modals';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 
@@ -205,9 +206,65 @@ describe('A832 · លុយ ៖ លេខ Barcode ស្កេនចូលប្
     }
 
     it('ទិសផ្ទុយ ៖ ត្រឹម 100000 (បូក · ដក) ➜ សរសេរធម្មតា', async () => {
+        dataState.dailyRevenueData = { [DAY]: { codDollar: 10, dodDollar: 100000, totalCount: 2 } };
         Object.assign(fields, { manualCodChangeInput: '100000', manualDodChangeInput: '-100000', manualCountChangeInput: '100000' });
         submitManualAdjustment();
         await flush();
         expect(pending.length).toBeGreaterThan(0);
+    });
+});
+
+describe('A838 · លុយ ៖ ដកលើសចំនួនដែលស្ថិតិថ្ងៃនោះមាន', () => {
+    beforeEach(() => {
+        registerModalMeta('manualAdjustModal', {});
+        dbListenerPendingPaths.clear();
+        dbListenerFailedPaths.clear();
+        openManualAdjustModal();
+        fill();
+    });
+    afterEach(() => unregisterModalMeta('manualAdjustModal'));
+
+    const adjust = async (cod: string, dod: string, count: string, date = DAY) => {
+        Object.assign(fields, { manualDateInput: date, manualCodChangeInput: cod, manualDodChangeInput: dod, manualCountChangeInput: count });
+        uiState.toasts = [];
+        submitManualAdjustment();
+        await flush();
+        return uiState.toasts.map((t: any) => t.msg).join(' ');
+    };
+
+    for (const [cod, dod, count, says] of [['-10.01', '', '2', '$10.00'], ['5', '-2.5', '', '$2.00'], ['', '', '-3', '2 កញ្ចប់']]) {
+        it('⛔ COD ' + (cod || 0) + ' · DOD ' + (dod || 0) + ' · ចំនួន ' + (count || 0) + ' ➜ មិនសរសេរ (សូម្បីប្រអប់ផ្សេងដែលត្រូវ) · ផ្ទាំងនៅបើក · ប្រាប់ចំនួនដែលមាន', async () => {
+            const said = await adjust(cod, dod, count);
+            expect(pending).toHaveLength(0);
+            expect(viewState.manualAdjustBusy).toBe(false);
+            expect(uiState.modalDisplay.manualAdjustModal).toBe('flex');
+            expect(said).toContain(DAY);
+            expect(said).toContain(says);
+            expect(dataState.dailyRevenueData[DAY]).toEqual({ codDollar: 10, dodDollar: 2, totalCount: 2 });
+        });
+    }
+
+    it('⛔ ថ្ងៃដែលគ្មានស្ថិតិ ➜ ដកមិនបាន ហើយមិនបង្កើតថ្ងៃនោះ', async () => {
+        expect(await adjust('-1', '', '', '2026-10-20')).toContain('$0.00');
+        expect(pending).toHaveLength(0);
+        expect(dataState.dailyRevenueData['2026-10-20']).toBeUndefined();
+    });
+
+    it('ទិសផ្ទុយ ៖ ដកអស់គត់ (10 · 2 · 2) ➜ ថ្ងៃ និងខែនៅ 0 ពិត', async () => {
+        await adjust('-10', '-2', '-2');
+        commit();
+        await flush();
+        expect(server[DAILY]).toMatchObject({ codDollar: 0, dodDollar: 0, totalCount: 0 });
+        expect(server[MONTHLY][MONTH]).toMatchObject({ codDollar: 0, dodDollar: 0, totalCount: 0 });
+        expect(uiState.toasts.some((toast: any) => /^✅/.test(toast.msg))).toBe(true);
+    });
+
+    it('ទិសផ្ទុយ ៖ ស្ថិតិថ្ងៃមិនទាន់ Sync ➜ មិនវិនិច្ឆ័យពីលេខចាស់ (Server សម្រេច)', async () => {
+        dbListenerPendingPaths.add(DB_LISTENER_KEY_DAILY_REVENUE);
+        try {
+            server[DAILY] = { codDollar: 50, dodDollar: 2, totalCount: 2 };
+            await adjust('-20', '', '');
+            expect(pending.length).toBeGreaterThan(0);
+        } finally { dbListenerPendingPaths.clear(); }
     });
 });

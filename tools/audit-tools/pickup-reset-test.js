@@ -507,7 +507,8 @@ async function runReset(opts) {
             const { ctx, sandbox } = makeCtx({ mode: 'today', ledger: { [DAY]: counted() }, fb: fb });
             Object.assign(sandbox, {
                 dbRefHistory: {}, scanHistory: [parcel()], editingItemId: 'p1',
-                fieldValue: () => NEW, setFieldValue: () => {}, closeModal: () => {},
+                fieldValue: () => NEW, setFieldValue: () => {}, closeModal: () => {}, modalIsOpen: () => true,
+                uiState: {}, viewState: {},
                 updateRecentPhonesList: () => {}, applyCurrentFilter: () => {},
                 probeDatabaseLiveness: () => Promise.resolve(null)
             });

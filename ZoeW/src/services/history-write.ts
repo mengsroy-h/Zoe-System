@@ -181,19 +181,9 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
     const patchAuthGeneration = firebaseState.authGeneration;
     const patchDatabase = firebaseState.db;
     const patchIsCurrent = () => patchAuthGeneration === firebaseState.authGeneration && patchDatabase === firebaseState.db;
-    const revertLocalFields = () => {
-        if (!previousFields) return;
-        const revertItem = dataState.scanHistory.find(i => i.id === item.id);
-        if (!revertItem) return;
-        Object.keys(previousFields).forEach((key) => {
-            if (previousFields[key] === undefined) delete revertItem[key];
-            else revertItem[key] = previousFields[key];
-        });
-        refreshCurrentHistoryView();
-    };
     const revertUnchangedFields = () => {
         if (!previousFields) return;
-        const revertItem = dataState.scanHistory.find(i => i.id === item.id);
+        const revertItem = dataState.scanHistory.find(i => i === item);
         if (!revertItem) return;
         let changed = false;
         Object.keys(previousFields).forEach((key) => {
@@ -245,7 +235,7 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
         }
         console.error("Error patching history item: ", error);
         if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'data', context: "Error patching history item: " });
-        revertLocalFields();
+        revertUnchangedFields();
         showToast("⚠️ បរាជ័យក្នុងការ Save ទៅ Firebase! ស្ថានភាពក្នុង App ត្រូវបានត្រឡប់ដើមវិញ។");
         return false;
     };
@@ -274,7 +264,7 @@ export function patchHistoryItemFields(item, fields, previousFields, onServerIte
     return dbOp(patchTransaction).then((result) => {
         if (!patchIsCurrent()) return false;
         if (!serverItemExisted || !(result && result.committed)) {
-            revertLocalFields();
+            revertUnchangedFields();
             if (serverRowBusy && result?.committed === false) {
                 if (opts && typeof opts.onRowBusy === 'function') opts.onRowBusy();
                 showToast('⏳ កញ្ចប់នេះកំពុងរង់ចាំផ្ទៀងប្រតិបត្តិការ។ សូមរង់ចាំសិន។');

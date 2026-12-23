@@ -151,7 +151,7 @@ function tab(suffix, hooks, fixedTime = false) {
         activeRestoreClaims: new Map(), restoreInFlight: new Set(), cleanupInFlight: new Set(), liveTrashClaims: new Set(), trashClaimPage: Math.random().toString(36).slice(2), cleanupOperationOwners: new Map(), staleRestoreMarkerSweeps: new Set(), dbListenerPendingPaths: new Set(), dbListenerFailedPaths: new Set(), dbListenerReportedFailures: new Set(),
         activeParentItemId: 'id_restore', activeEditingBarcode: 'RESTORE_BC',
         // `isDatabaseConnected` = App ដែលភ្ជាប់រួច
-        uiState: {}, isDatabaseConnected: true,
+        uiState: {}, viewState: {}, isDatabaseConnected: true,
         confirm: () => true, askInApp: async () => true, alert: (message) => toasts.push(message),
         appLocalStore: memoryStorage()
     });
@@ -165,7 +165,7 @@ function tab(suffix, hooks, fixedTime = false) {
         generateUniqueId: () => suffix + '_' + (++seq),
         showToast: (message) => toasts.push(message), closeModal() {}, openViewListModal() {},
         openRecentlyDeletedModal() {}, refreshCurrentHistoryView() {}, updateRecentPhonesList() {}, renderRecentlyDeleted() {},
-        viewListModalShowing: () => false
+        viewListModalShowing: () => false, modalIsOpen: () => false
     });
     if (!scenarioClock) context.getServerNow = () => NOW;
     const setTime = (at) => {

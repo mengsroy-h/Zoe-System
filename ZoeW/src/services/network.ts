@@ -13,6 +13,7 @@ import { showToast } from '../ui/toast';
 import { elapsedSince } from '../core/elapsed';
 import { nativeFunctionRequest } from '../platform/native';
 import { refreshNotifyView } from '../features/notifications';
+import { refreshOpenParcelWindows } from '../features/parcel-windows';
 import { probeDatabaseLiveness } from './connection';
 import { captureConnectionOperation } from './connection-flow';
 import { warnPendingScans } from './scan-pending';
@@ -84,6 +85,7 @@ export const debouncedRenderAfterHistorySync = debounce(() => {
     updateRecentPhonesList();
     refreshEntryPagePanels();
     refreshNotifyView();
+    refreshOpenParcelWindows();
 }, 120);
 
 export function withTimeout(promise, ms, timeoutMsg) {

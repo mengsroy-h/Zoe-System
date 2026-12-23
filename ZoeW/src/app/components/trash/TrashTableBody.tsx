@@ -11,13 +11,13 @@ function TerminalBadges({ badges = [] }: { badges?: TrashTerminalBadge[] }) {
         style={{ padding: '1px 6px', borderRadius: 4, fontSize: 'calc(9 * var(--fs-unit))', fontWeight: 700, whiteSpace: 'nowrap' }}>{badge.label}</span>);
 }
 
-function RowActions({ id, restoreBlock, restoreExplain, restoreHalf }: { id: string; restoreBlock: string; restoreExplain?: string; restoreHalf: boolean }) {
+function RowActions({ id, restoreBlock, restoreExplain, restoreHalf, busy }: { id: string; restoreBlock: string; restoreExplain?: string; restoreHalf: boolean; busy: boolean }) {
     return (
         <div className="trash-row-actions">
-            {restoreBlock
+            {busy ? <button className="btn-sm trash-restore-btn" title="កំពុងដំណើរការ" disabled>⏳</button> : restoreBlock
                 ? <button className="btn-sm trash-restore-btn is-zto-final" title="មិនអាចស្តារបាន" onClick={onAct('explainZtoRestoreBlock', { args: [restoreExplain || restoreBlock] })}>🔒</button>
                 : <button className={restoreHalf ? 'btn-sm trash-restore-btn is-half' : 'btn-sm trash-restore-btn'} title={restoreHalf ? 'ការស្តារមិនទាន់ចប់ — ចុចដើម្បីបញ្ចប់' : 'ស្តារមកវិញ'} onClick={onAct('promptRestoreDeletedItem', { args: [id] })}>{restoreHalf ? '⏳🔄' : '🔄'}</button>}
-            <button className="btn-sm trash-purge-btn" title="លុបជាអចិន្ត្រៃយ៍" onClick={onAct('promptPermanentDelete', { args: [id] })}>✖️</button>
+            <button className="btn-sm trash-purge-btn" title="លុបជាអចិន្ត្រៃយ៍" disabled={busy} onClick={onAct('promptPermanentDelete', { args: [id] })}>✖️</button>
         </div>
     );
 }
@@ -46,7 +46,7 @@ function GroupRow({ row }: { row: TrashRowModel }) {
             </td>
             <td style={{ textAlign: 'center' }}>
                 {row.singleId
-                    ? <RowActions id={row.singleId} restoreBlock={row.singleBlock} restoreExplain={row.singleExplain} restoreHalf={row.singleHalf} />
+                    ? <RowActions id={row.singleId} restoreBlock={row.singleBlock} restoreExplain={row.singleExplain} restoreHalf={row.singleHalf} busy={row.singleBusy} />
                     : <button className="btn-sm trash-expand-btn" title="បង្ហាញធាតុនីមួយៗ"
                         onClick={onAct('toggleTrashGroup', { args: [row.key] })}>{row.expanded ? '▲' : '▼'} {row.itemCount}</button>}
             </td>
@@ -123,7 +123,7 @@ function ObservedGroup({ row }: { row: TrashRowModel }) {
                         <span className="count-badge">📦 {sub.count}</span>{' '}
                         <span className="trash-money">${sub.total.toFixed(2)}</span>
                     </td>
-                    <td style={{ textAlign: 'center' }}><RowActions id={sub.id} restoreBlock={sub.restoreBlock} restoreExplain={sub.restoreExplain} restoreHalf={sub.restoreHalf} /></td>
+                    <td style={{ textAlign: 'center' }}><RowActions id={sub.id} restoreBlock={sub.restoreBlock} restoreExplain={sub.restoreExplain} restoreHalf={sub.restoreHalf} busy={sub.busy} /></td>
                 </tr>
             ))}
         </>

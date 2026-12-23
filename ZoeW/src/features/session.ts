@@ -210,6 +210,8 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
     closeModal('ztoPalmSignModal');
     endScanFlow();
     viewState.manualAdjustBusy = false;
+    viewState.editPriceBusy = null;
+    viewState.editPhoneBusy = null;
     viewState.scanEvidenceRetained = 0;
     viewState.priceOperationsStuck = 0;
     viewState.configPendingLink = null;
@@ -258,6 +260,8 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
     uiState.trashReasonFilter = '';
     expandedTrashGroups.clear();
     uiState.activeParentItemId = null;
+    uiState.editingPhoneShown = null;
+    uiState.editingPriceShown = null;
     invalidateLookupKeyRestore();
     securityState.lookupSecretKey = null;
     resetChangePin();

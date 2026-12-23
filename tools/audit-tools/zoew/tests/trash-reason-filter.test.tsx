@@ -129,6 +129,25 @@ describe('🗑️ ធុងសំរាម ៖ ចុចកាតប្រភេ
         expect(new Set(tags())).toEqual(new Set(['ដក', 'ត្រឡប់']));
     });
 
+    it('A839 · រកតាម Barcode ដែលនៅក្រោម «+N» នៃជួររួម ➜ ជួរបង្ហាញលេខដែលបានរក · លុបពាក្យរក ➜ លំដាប់ដើម', () => {
+        dataState.deletedItems = trashItems(1).flatMap((one: any) => Array.from({ length: 5 }, (_v, i) => (
+            { ...one, id: 'g' + i, deletedAt: 1000 - i, barcodes: [{ ...one.barcodes[0], code: 'GRP' + i }] })));
+        const row = () => document.querySelector('#deletedTableBody .trash-group-row') as HTMLElement;
+        const codes = () => Array.from(row().querySelectorAll('.barcode-tag')).map((el) => el.textContent);
+        const find = (text: string) => step(() => { setFieldValue('deletedSearchInput', text); filterRecentlyDeleted(); });
+        mount(<RecentlyDeletedModal />);
+        step(() => { openRecentlyDeletedModal(); });
+        expect(tags(), 'លក្ខខណ្ឌ ៖ ៥ កញ្ចប់រួមជាជួរតែមួយ').toHaveLength(1);
+        expect(codes()).toEqual(['GRP0', 'GRP1']);
+        find('grp3');
+        expect(codes()).toEqual(['GRP3', 'GRP0']);
+        expect(row().textContent).toContain('+3');
+        find('0' + String(10000000));
+        expect(codes(), 'រកតាមទូរស័ព្ទ មិនប្តូរលំដាប់').toEqual(['GRP0', 'GRP1']);
+        find('');
+        expect(codes()).toEqual(['GRP0', 'GRP1']);
+    });
+
     it('ការស្វែងរក + តម្រង ៖ ទាំង ២ អនុវត្ត · រកឃើញតែប្រភេទផ្សេង ➜ សារប្រាប់តម្រង', () => {
         dataState.deletedItems = trashItems(8);
         mount(<RecentlyDeletedModal />);

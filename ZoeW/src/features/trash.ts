@@ -121,7 +121,16 @@ export function trashGroupMatchesQuery(group, query) {
     if (String(group.phone).toLowerCase().indexOf(query) !== -1) return true;
     const digits = PHONE_QUERY_PATTERN.test(latinDigits(query)) ? normalizePhoneDigits(sanitizePhoneNumber(query)) : '';
     if (digits && normalizePhoneDigits(group.phone).indexOf(digits) !== -1) return true;
-    return group.codes.some((code) => String(code).toLowerCase().indexOf(query) !== -1);
+    return group.codes.some((code) => trashCodeMatchesQuery(code, query));
+}
+
+function trashCodeMatchesQuery(code, query) {
+    return String(code).toLowerCase().indexOf(query) !== -1;
+}
+
+function trashCodesFoundFirst(codes, query) {
+    if (!query) return codes;
+    return codes.filter((code) => trashCodeMatchesQuery(code, query)).concat(codes.filter((code) => !trashCodeMatchesQuery(code, query)));
 }
 
 export function filterRecentlyDeleted() {
@@ -202,7 +211,7 @@ export function renderRecentlyDeleted() {
     const listed = Math.min(groups.length, DELETED_LIST_MAX_ROWS);
     uiState.trashView = {
         empty: null,
-        rows: groups.slice(0, cap).map((group) => buildTrashRowModel(group, expandedTrashGroups)),
+        rows: groups.slice(0, cap).map((group) => buildTrashRowModel({ ...group, codes: trashCodesFoundFirst(group.codes, query) }, expandedTrashGroups)),
         more: Math.max(0, listed - cap),
         overflow: Math.max(0, groups.length - DELETED_LIST_MAX_ROWS)
     };

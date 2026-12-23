@@ -34,6 +34,7 @@ import type { ParcelRow } from '../domain/parcel';
 import { moneyEditBlockText, ztoLookupConnected, ZTO_MONEY_LOCK_TEXT } from './data-source';
 
 export function openViewListModal(id?) {
+    const showing = viewListModalShowing(id);
     uiState.activeParentItemId = id;
     const item = dataState.scanHistory.find(i => i.id === id);
     if (!item) return;
@@ -79,7 +80,7 @@ export function openViewListModal(id?) {
     });
     uiState.touch();
 
-    openModalHelper('viewListModal');
+    if (!showing) openModalHelper('viewListModal');
 }
 
 export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: string) {
@@ -165,6 +166,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
         return settleRowCloseState(updated, getServerNow);
     };
     let plannedSource = null;
+    let shownRow = null;
     let preparedEntry = null;
     let removalTrash = null;
     let pendingRemoval = false;
@@ -201,10 +203,10 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
             return 'missing';
         }
         const committedItem = result.snapshot ? result.snapshot.val() : null;
-        const localIdx = dataState.scanHistory.findIndex(i => i.id === itemId);
+        const localIdx = dataState.scanHistory.indexOf(shownRow);
         if (claimedWhole) {
             if (localIdx !== -1) dataState.scanHistory.splice(localIdx, 1);
-            if (!late || viewListModalShowing(itemId)) closeModal('viewListModal');
+            if (viewListModalShowing(itemId)) closeModal('viewListModal');
         } else if (localIdx !== -1 && committedItem) {
             dataState.scanHistory[localIdx] = { ...committedItem, id: itemId };
         }
@@ -237,7 +239,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
         }
 
         dataState.deletedItems.unshift(itemToTrash);
-        if (!confirmedByScan && !claimedWhole && (!late || viewListModalShowing(itemId))) openViewListModal(itemId);
+        if (!claimedWhole && viewListModalShowing(itemId)) openViewListModal(itemId);
         refreshCurrentHistoryView();
 
         let trashSaved = false;
@@ -349,6 +351,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
         }
         if (!removeClock.current()) return 'failed';
         preparedEntry = prepareCleanupClaim(itemId, 'remove', null, plannedPartial, removeMode, operation, removalPickupContext);
+        shownRow = dataState.scanHistory.find(i => i.id === itemId);
         const removeTx = firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, `zoew_scan_history_cod_dod/${itemId}`), durableRemoveUpdater);
         let result;
         try {
@@ -505,14 +508,14 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
         pickupApplied = pickupKey ? markPickupBarcodes(pickupScanDate, [{ key: pickupKey, phoneKey: pickupPhoneKey, closed: desiredClosed }], false, pickupContext) : null;
         pickupJournal.note(pickupApplied);
 
-        if (showModalAfterApply) openViewListModal(itemId);
+        if (showModalAfterApply && viewListModalShowing(itemId)) openViewListModal(itemId);
         refreshCurrentHistoryView();
     }
 
     const revertBarcodeCloseLocally = () => {
         if (!closeIsCurrent()) return;
         if (previousState) {
-            const revertItem = dataState.scanHistory.find(i => i.id === itemId);
+            const revertItem = dataState.scanHistory.find(i => i === freshItem);
             const revertB = revertItem && revertItem.barcodes ? revertItem.barcodes.find(b => b.code === barcodeCode) : null;
             if (revertItem && revertB && (opts.expectedSignIdentity === undefined || barcodeSignIdentity(revertItem, revertB) === opts.expectedSignIdentity)) {
                 revertB.isClosed = previousState.isClosed;
@@ -678,6 +681,8 @@ export function openEditBarcodePriceModal(itemId?, code?) {
     let currentCod = targetB ? (parseParcelNumber(targetB.cod) || 0) : 0;
     let currentDod = targetB ? (parseParcelNumber(targetB.dod) || 0) : 0;
 
+    viewState.editPriceBusy = null;
+    uiState.editingPriceShown = currentCod + '|' + currentDod;
     viewState.editBcPcText = domText(code);
     setFieldValue('editBcCodInput', String(currentCod));
     setFieldValue('editBcDodInput', String(currentDod));
@@ -694,6 +699,7 @@ export function closeEditBarcodeModal() {
 }
 
 export async function saveEditedBarcodePrice() {
+    if (viewState.editPriceBusy) return;
     const badField = fieldHasBadInput('editBcCodInput') ? 'editBcCodInput' : (fieldHasBadInput('editBcDodInput') ? 'editBcDodInput' : null);
     if (badField) {
         const label = badField === 'editBcCodInput' ? 'COD' : 'DOD';
@@ -721,8 +727,20 @@ export async function saveEditedBarcodePrice() {
         return;
     }
     const item = dataState.scanHistory.find((entry) => entry.id === uiState.activeParentItemId);
-    if (!item) { closeModal('editBarcodePriceModal'); return; }
+    if (!item) {
+        closeModal('editBarcodePriceModal');
+        showToast("⚠️ កញ្ចប់នេះលែងមានក្នុងប្រព័ន្ធទៀតហើយ! តម្លៃថ្មីមិនបានរក្សាទុកទេ។");
+        return;
+    }
     if (ztoLookupConnected()) { showToast(ZTO_MONEY_LOCK_TEXT); closeModal('editBarcodePriceModal'); return; }
+    const listed = barcodeEntriesOf(item.barcodes).find(({ barcode }) => barcode?.code === uiState.activeEditingBarcode)?.barcode;
+    const listedCod = parseParcelNumber(listed?.cod) || 0;
+    const listedDod = parseParcelNumber(listed?.dod) || 0;
+    if (uiState.editingPriceShown && listed && uiState.editingPriceShown !== listedCod + '|' + listedDod && (listedCod !== newCod || listedDod !== newDod)) {
+        uiState.editingPriceShown = listedCod + '|' + listedDod;
+        showToast(`⚠️ តម្លៃកញ្ចប់នេះបានប្តូរទៅ COD $${listedCod.toFixed(2)} · DOD $${listedDod.toFixed(2)} ពេលផ្ទាំងនេះបើក — មិនទាន់រក្សាទុកទេ។ បើចង់ជំនួស សូមពិនិត្យប្រអប់ រួចចុចរក្សាទុកម្ដងទៀត។`);
+        return;
+    }
     const handle = capturePriceOperation(item, uiState.activeEditingBarcode, newCod, newDod);
     if (!handle) {
         const matches = barcodeEntriesOf(item.barcodes).filter(({ barcode }) => barcode?.code === uiState.activeEditingBarcode);
@@ -733,6 +751,10 @@ export async function saveEditedBarcodePrice() {
             : "⏳ កញ្ចប់នេះមិនអាចកែតម្លៃបានទេ — សូមរង់ចាំផ្ទៀងទិន្នន័យ និងសោប្រតិបត្តិការ។");
         return;
     }
+    const saving = {};
+    viewState.editPriceBusy = saving;
+    const windowStays = () => viewState.editPriceBusy === saving && modalIsOpen('editBarcodePriceModal');
+    const shownRow = () => dataState.scanHistory.find((entry) => entry.id === handle.itemId);
     const current = () => priceOperationCurrent(handle);
     const hold = (error?, phase = 'pending') => {
         if (!current()) return;
@@ -741,17 +763,18 @@ export async function saveEditedBarcodePrice() {
         });
         showToast("⏳ ការកែទឹកប្រាក់មិនទាន់មានភស្តុតាងបញ្ចប់ — កំពុងរង់ចាំ Server · App នឹងបញ្ចប់ដោយស្វ័យប្រវត្តិពេលភ្ជាប់វិញ។ សូមកុំកែម្ដងទៀត។");
     };
-    const showRow = (row) => {
+    const showRow = (row, shown) => {
         if (!row || !current()) return;
-        const index = dataState.scanHistory.findIndex((entry) => entry.id === handle.itemId);
+        const index = dataState.scanHistory.indexOf(shown);
         if (index !== -1) dataState.scanHistory[index] = { ...row, id: handle.itemId };
         refreshCurrentHistoryView();
-        if (modalIsOpen('viewListModal')) openViewListModal(handle.itemId);
+        if (viewListModalShowing(handle.itemId)) openViewListModal(handle.itemId);
     };
     const showServerRow = async () => {
         try {
+            const shown = shownRow();
             const row = await readRestoreServerNode(handle.sdk, handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId);
-            if (row) showRow(row);
+            if (row) showRow(row, shown);
         } catch (readError) {}
     };
     try {
@@ -760,19 +783,25 @@ export async function saveEditedBarcodePrice() {
                 "⏳ កំពុងផ្ទៀងសោមុនកែទឹកប្រាក់ — សូមកុំកែម្ដងទៀត។");
             if (!current()) return;
             if (!admitted) {
+                const shown = shownRow();
                 const row = await readRestoreServerNode(handle.sdk, handle.db, 'zoew_scan_history_cod_dod/' + handle.itemId);
                 if (!current()) return;
                 if (row?.pricePending?.token === handle.marker.token) { hold(null, 'admission'); return; }
-                closeModal('editBarcodePriceModal');
-                if (row) { showRow(row); openViewListModal(handle.itemId); }
+                showRow(row, shown);
+                if (windowStays()) {
+                    closeModal('editBarcodePriceModal');
+                    if (row) openViewListModal(handle.itemId);
+                }
                 showToast(row
                     ? "⚠️ មិនបានកែតម្លៃទេ ៖ កញ្ចប់នេះទើបប្រែនៅឧបករណ៍ផ្សេង ឬកំពុងមានប្រតិបត្តិការផ្សេង — សូមផ្ទៀងតម្លៃ ហើយកែម្ដងទៀត។"
                     : "⚠️ កញ្ចប់នេះលែងមានក្នុងប្រព័ន្ធទៀតហើយ! តម្លៃថ្មីមិនបានរក្សាទុកទេ។");
                 return;
             }
-            showRow(admitted);
-            closeModal('editBarcodePriceModal');
-            openViewListModal(handle.itemId);
+            showRow(admitted, item);
+            if (windowStays()) {
+                closeModal('editBarcodePriceModal');
+                openViewListModal(handle.itemId);
+            }
             const verdict = await notifyIfSlow(finishPriceOperation(handle, current, 'admitted'), TRASH_WRITE_SLOW_NOTICE_MS,
                 "⏳ កំពុងរក្សាទុកតម្លៃកញ្ចប់ — សោទឹកប្រាក់នៅរក្សាទុក។");
             if (!current()) return;
@@ -785,5 +814,7 @@ export async function saveEditedBarcodePrice() {
         });
     } catch (error) {
         hold(error);
+    } finally {
+        if (viewState.editPriceBusy === saving) viewState.editPriceBusy = null;
     }
 }

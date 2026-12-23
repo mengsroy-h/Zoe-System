@@ -139,6 +139,8 @@ export interface ViewState {
     palmLoginConnected: boolean;
     palmLoginStatus: string;
     manualAdjustBusy: boolean;
+    editPriceBusy: object | null;
+    editPhoneBusy: object | null;
 
     customerTableStatus: string;
 
@@ -288,6 +290,8 @@ export const viewState = createStore<ViewState>('viewState', {
     palmLoginConnected: false,
     palmLoginStatus: 'ចូលគណនី ZTO ដើម្បីទាញលេខទូរស័ព្ទ និង COD/DOD ពេលស្កេន។',
     manualAdjustBusy: false,
+    editPriceBusy: null,
+    editPhoneBusy: null,
     customerTableStatus: '',
 
     pinPromptVerifyText: 'សូមវាយលេខកូដសុវត្ថិភាពដើម្បី Config ឬ Reconfig',

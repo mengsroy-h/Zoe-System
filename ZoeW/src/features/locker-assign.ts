@@ -143,7 +143,7 @@ export async function assignLockerToEntry(code) {
 
     const patchLocalEntry = () => {
         const liveEntry = uiState.lockerBarcodeIndex[key];
-        if (!liveEntry || liveEntry.itemId !== itemId) return;
+        if (!liveEntry || liveEntry.item !== entry.item) return;
         const barcode = Array.isArray(liveEntry.item.barcodes) ? liveEntry.item.barcodes[liveEntry.barcodeIdx] : null;
         if (!barcode) return;
         barcode.locker = targetLocker;

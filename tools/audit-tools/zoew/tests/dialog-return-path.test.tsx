@@ -3,19 +3,20 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { EditBarcodePriceModal } from '../../../../ZoeW/src/app/components/modals/EditBarcodePriceModal';
 import { PermanentDeleteWarningModal } from '../../../../ZoeW/src/app/components/modals/PermanentDeleteWarningModal';
 import { RecentlyDeletedModal } from '../../../../ZoeW/src/app/components/modals/RecentlyDeletedModal';
+import { RestoreWarningModal } from '../../../../ZoeW/src/app/components/modals/RestoreWarningModal';
 import { ViewListModal } from '../../../../ZoeW/src/app/components/modals/ViewListModal';
 import { fieldValue } from '../../../../ZoeW/src/app/refs';
 import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { closeEditBarcodeModal, openEditBarcodePriceModal, openViewListModal } from '../../../../ZoeW/src/features/barcode-ops';
-import { cancelPermanentDelete, executePermanentDelete, promptPermanentDelete } from '../../../../ZoeW/src/features/restore';
-import { openRecentlyDeletedModal } from '../../../../ZoeW/src/features/trash';
+import { cancelPermanentDelete, executePermanentDelete, executeRestoreItem, promptPermanentDelete } from '../../../../ZoeW/src/features/restore';
+import { cancelRestoreItem, openRecentlyDeletedModal, promptRestoreDeletedItem } from '../../../../ZoeW/src/features/trash';
 import { configureFixtureBackend } from './helpers/accepted-session';
 import { mount, step, unmount } from './native/react-harness';
 
 const CODE = '77130500000001';
 const parcel = (id: string) => ({ id, phone: '000000001', cod: 3, dod: 1, createdAt: 1, timestamp: 1, barcodes: [{ code: CODE, cod: 3, dod: 1, src: 'sheet' }] });
-const open = () => ['viewListModal', 'editBarcodePriceModal', 'recentlyDeletedModal', 'permanentDeleteWarningModal'].filter(modalIsOpen);
+const open = () => ['viewListModal', 'editBarcodePriceModal', 'recentlyDeletedModal', 'restoreWarningModal', 'permanentDeleteWarningModal'].filter(modalIsOpen);
 
 beforeEach(() => {
     configureFixtureBackend('dialog-return-path');
@@ -23,7 +24,7 @@ beforeEach(() => {
     Object.assign(uiState, { modalDisplay: {}, modalStack: [], isModalOpen: false, activeParentItemId: null, activeEditingBarcode: null, pendingPermanentDeleteId: null });
     localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/TEST/exec?code={barcode}' }));
     Object.assign(dataState, { scanHistory: [parcel('row1')], deletedItems: [{ ...parcel('gone1'), deletedAt: 2, trashReason: 'delete' }] });
-    mount(<><ViewListModal /><EditBarcodePriceModal /><RecentlyDeletedModal /><PermanentDeleteWarningModal /></>);
+    mount(<><ViewListModal /><EditBarcodePriceModal /><RecentlyDeletedModal /><RestoreWarningModal /><PermanentDeleteWarningModal /></>);
 });
 afterEach(() => { unmount(); localStorage.clear(); Object.assign(dataState, { scanHistory: [], deletedItems: [] }); Object.assign(uiState, { modalDisplay: {}, modalStack: [], isModalOpen: false }); });
 
@@ -47,4 +48,25 @@ it('លុបជាអចិន្ត្រៃយ៍ ➜ បោះបង់ ➜ 
     step(() => {});
     expect(dataState.deletedItems.map((row) => row.id)).toEqual(['gone1']);
     for (const call of ['runTransaction', 'update', 'get'] as const) expect((firebaseState.fb as any)[call], call).not.toHaveBeenCalled();
+});
+
+it('ស្តារ ➜ បោះបង់ ➜ ត្រឡប់ទៅធុងសំរាម · ការបញ្ជាក់យឺតមិនស្តារកញ្ចប់', async () => {
+    step(openRecentlyDeletedModal);
+    step(() => promptRestoreDeletedItem('gone1'));
+    expect([open(), uiState.pendingRestoreId]).toEqual([['restoreWarningModal'], 'gone1']);
+    step(cancelRestoreItem);
+    expect([open(), uiState.pendingRestoreId]).toEqual([['recentlyDeletedModal'], null]);
+    await executeRestoreItem();
+    step(() => {});
+    expect([dataState.deletedItems.map((row) => row.id), dataState.scanHistory.map((row) => row.id)]).toEqual([['gone1'], ['row1']]);
+    for (const call of ['runTransaction', 'update', 'get'] as const) expect((firebaseState.fb as any)[call], call).not.toHaveBeenCalled();
+});
+
+it('ផ្ទាំងដែលមិននៅលើទំព័រ ➜ មិនរាប់ថាបើក (App មិនរង់ចាំផ្ទាំងមើលមិនឃើញ)', () => {
+    unmount();
+    openViewListModal('row1');
+    expect(open()).toEqual([]);
+    mount(<ViewListModal />);
+    step(() => openViewListModal('row1'));
+    expect(open()).toEqual(['viewListModal']);
 });

@@ -6,7 +6,7 @@ import { firebaseState, sheetImportState, uiState } from '../../../../ZoeW/src/c
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { loadedScriptPromises } from '../../../../ZoeW/src/features/export';
-import { clearSheetImportSession, loadSheetImportSelectedSheet, runSheetImport, setSheetImportMsg, showSheetImportConfigSummary, showSheetImportPart } from '../../../../ZoeW/src/features/sheet-import';
+import { clearSheetImportSession, handleSheetImportFile, loadSheetImportSelectedSheet, runSheetImport, runSheetImportClear, setSheetImportMsg, showSheetImportConfigSummary, showSheetImportPart } from '../../../../ZoeW/src/features/sheet-import';
 import { openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 import { byId, mount, step, unmount } from './native/react-harness';
@@ -170,4 +170,34 @@ it('អូសឯកសារមកទម្លាក់ ➜ ប្រអប់�
     expect(messages()[1]).toBe('អាន «first.csv» រួចរាល់');
     expect(byId('siPreviewBody').textContent).toContain('PARCEL-FIRST');
     delete (loadedScriptPromises as Record<string, unknown>).xlsx;
+});
+
+it('ចុចប្រអប់ «ជ្រើសឯកសារ» ➜ អ្នកជ្រើសឯកសាររបស់ឧបករណ៍បើក', () => {
+    const opened = vi.spyOn(byId('siFileInput'), 'click').mockImplementation(() => {});
+    step(() => byId('siDrop').click());
+    expect(opened).toHaveBeenCalledTimes(1);
+});
+
+it.each(['import', 'clear'] as const)('%s ចប់រួច ➜ ធ្វើម្តងទៀតជាប្រតិបត្តិការថ្មី (មិនយកចម្លើយចាស់ ដោយ Sheet មិនប្រែ)', async (kind) => {
+    vi.stubGlobal('XLSX', createRequire(import.meta.url)('../../../../ZoeW/public/vendor/xlsx.full.min.js'));
+    (loadedScriptPromises as Record<string, unknown>).xlsx = Promise.resolve();
+    const intents: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: any, init: any) => {
+        const body = JSON.parse(init.body), reply = (data: unknown) => new Response(JSON.stringify({ ok: true, scriptVersion: 99, data }), { status: 200 });
+        if (body.action === 'prepareWrite') return reply({ protocol: 1, intent: { id: '00000000-0000-4000-8000-' + String(++made).padStart(12, '0'), kind, sourceHash: 'h', preparedAt: made } });
+        if (body.action !== kind) return script(url, init);
+        const intent = kind === 'clear' ? body.intent : body.payload.intent;
+        intents.push(intent.id);
+        return reply({ importReceipt: { v: 1, id: intent.id, sourceHash: 'h', revision: '1', current: true }, importCurrent: true, added: 1, updated: 0, unchanged: 0, rowsAfter: 1, removed: 1 });
+    }));
+    Object.assign(sheetImportState, { sheetImportUrl: URL_A, sheetImportPassword: 'synthetic-password', sheetImportBusy: false });
+    try {
+        for (let round = 0; round < 2; round++) {
+            if (kind === 'import') await act(async () => { await handleSheetImportFile(new File(['Barcode,DOD,COD,Phone\nPARCEL-A,1,2,012345678\n'], 'day.csv', { type: 'text/csv' })); });
+            await act(async () => { await (kind === 'import' ? runSheetImport() : runSheetImportClear()); });
+            step(() => {});
+            expect(messages()[kind === 'import' ? 3 : 4]).toMatch(/^✅/);
+        }
+        expect(intents.map((id) => Number(id.slice(-12)))).toEqual([1, 2]);
+    } finally { delete (loadedScriptPromises as Record<string, unknown>).xlsx; }
 });

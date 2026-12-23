@@ -75,3 +75,19 @@ describe('A746 ៖ ការសួរប្រភព ZTO Palm session ផុត'
         expect(rejected.calls).toHaveLength(0);
     }, 30000);
 });
+
+it('ប្តូរហាងពេលកំពុងសួរប្រភពកញ្ចប់ហាងមុន ➜ កញ្ចប់ហាងថ្មីនៅតែត្រូវសួរ (មិនជាប់រង់ចាំរហូត)', async () => {
+    const now = getServerNow(), createdAt = now - ABANDON_AGE_MS - 3600000;
+    const row = (code: string) => ({ id: 'id_' + code, isClosed: false, createdAt, barcodes: [{ code, isClosed: false, createdAt }] });
+    vi.stubGlobal('fetch', vi.fn((input: any) => {
+        asked.push(String(input));
+        return String(input).includes('UN0000000601') ? new Promise<Response>(() => {}) : Promise.resolve(new Response(JSON.stringify({ success: true, found: true, barcode: 'UN0000000602', from: 'China' }), { status: 200 }));
+    }));
+    expect(originProbeHolds(row('UN0000000601'), createdAt, now, true).has('UN0000000601')).toBe(true);
+    for (let i = 0; i < 50 && !asked.length; i++) await flush(10);
+    expect(asked.filter((u) => u.includes('UN0000000601'))).toHaveLength(1);
+    firebaseState.db = { name: 'palm-db-next', app: { options: { databaseURL: FIREBASE_HOST } } } as any;
+    expect(originProbeHolds(row('UN0000000602'), createdAt, now, true).has('UN0000000602')).toBe(true);
+    for (let i = 0; i < 50 && !asked.some((u) => u.includes('UN0000000602')); i++) await flush(10);
+    expect(asked.filter((u) => u.includes('UN0000000602'))).toHaveLength(1);
+}, 30000);

@@ -66,6 +66,18 @@ describe('ការអញ្ជើញឧបករណ៍អតិថិជន', (
         expect(settled).toBe(true);
         expect(viewState.invitationBusy).toBe(false);
     });
+    it('វាយលេខកូដថ្មីពេលកំពុងរង់ចាំ ➜ ឈប់រង់ចាំលេខចាស់ · លេខថ្មីនៅក្នុងប្រអប់ (មិនលើស ៦៤ តួ)', async () => {
+        vi.useFakeTimers();
+        await invitation.submitLicenseInvitation();
+        expect([requests.length > 0, viewState.invitationMessage !== '']).toEqual([true, true]);
+        const asked = requests.length;
+        invitation.editLicenseInvitation({ value: 'NEW-' + 'X'.repeat(80) });
+        expect([viewState.invitationCode, viewState.invitationMessage, viewState.invitationBusy]).toEqual(['NEW-' + 'X'.repeat(60), '', false]);
+        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+        expect(requests.length, 'លេខចាស់មិនត្រូវសួរទៀត').toBe(asked);
+        invitation.editLicenseInvitation({});
+        expect(viewState.invitationCode).toBe('');
+    });
     it('បើកតំណមិនបង្កើតកូនសោ ឬភ្ជាប់បណ្ដាញ', () => {
         window.location.hash = '#license-invite=' + code;
         invitation.routeLicenseInvitation();

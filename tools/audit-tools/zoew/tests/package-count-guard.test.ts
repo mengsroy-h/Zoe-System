@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { cleanupInFlight } from '../../../../ZoeW/src/domain/cleanup';
+import { cleanupInFlight, cleanupJournalScope, noteCleanupJournalEntry } from '../../../../ZoeW/src/domain/cleanup';
 import { findPackageCountGaps } from '../../../../ZoeW/src/domain/package-count-guard';
 import { PACKAGE_GUARD_CONFIRM_MS, checkPackageCountGuard } from '../../../../ZoeW/src/features/package-count-guard';
 
@@ -98,6 +98,13 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         checkPackageCountGuard(now + 2 * PACKAGE_GUARD_CONFIRM_MS);
         expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
         expect(JSON.stringify([dataState.dailyRevenueData, dataState.dailyPickupData, dataState.scanHistory, dataState.deletedItems])).toBe(before);
+    });
+
+    it.each([['2026-12-01', []], ['2026-12-02', [['2026-12-01', 1]]]])('ការសម្អាតពាក់កណ្ដាលក្នុង journal នៅថ្ងៃ %s ➜ ថ្ងៃនោះមិនទាន់វិនិច្ឆ័យ', (scanDate, expected) => {
+        firebaseState.db = { name: 'guard-db', app: { options: { databaseURL: 'https://guard-shop.firebaseio.com' } } } as any;
+        noteCleanupJournalEntry({ id: 'row1', actorUid: 'uid', scope: cleanupJournalScope(), trashItem: { id: 'row1', scanDate } });
+        checkPackageCountGuard(now);
+        expect(checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS).map((gap) => [gap.day, gap.gap])).toEqual(expected);
     });
 
     it('ចន្លោះដែលបានរាយការណ៍ ត្រូវវិញ ហើយកើតម្តងទៀត ➜ រាយការណ៍ម្តងទៀត', () => {

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SB_ACCOUNT_BLOCKED_TEXT, SB_LOGIN_DOMAIN_DEFAULT, SB_SESSION_ENDED_TEXT, createSupabaseSdk } from '../../../../ZoeW/src/services/supabase-sdk';
 import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_STORAGE_KEY, createModeStorage, createSupabaseTransport } from '../../../../ZoeW/src/services/supabase-transport';
 import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
+import { createZoeSupabaseSdk } from '../../../../ZoeW/src/services/supabase-backend';
 import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
 
 /** គែមរបស់ SDK Supabase ដែលគ្មានតេស្តណាចាប់ពេលកូដត្រូវដកចេញ ៖ «មិនចងចាំ» · ហាងបិទពេលកំពុងប្រើ · journal ដើមនៅលើឧបករណ៍ · រក token យឺត = មិនបានផ្ញើ។ */
@@ -230,4 +231,39 @@ it.each([['ឆ្លើយ', 200, true], ['ខូច', 503, false]] as const)('�
     await vi.waitFor(() => expect(asked).toHaveBeenCalled());
     await new Promise((done) => setTimeout(done, 20));
     expect(seen.at(-1)).toBe(linked);
+});
+
+it('SDK ដែល App ពិតប្រើ ៖ ស្តាប់តែថ្ងៃក្នុងជួរ · ឈប់ស្តាប់ ➜ លែងហៅ · សម្អាតជាបាច់ ➜ RPC ម្តងជាមួយកញ្ចប់ដើម', async () => {
+    const DAILY = 'zoew_daily_pickup_cod_dod', batches: any[] = [], hosts = new Set<string>();
+    const rows = ['2026-12-01', '2026-12-02', '2026-12-03'].map((k, i) => ({ r: DAILY, k, v: { packagesPickedUp: i + 1, pickupRevision: 1, pickupResetEpoch: 0 }, s: 1 }));
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init?: any) => {
+        const url = String(input?.url || input), name = url.split('/rest/v1/rpc/')[1], body = init?.body ? JSON.parse(init.body) : {};
+        hosts.add(new URL(url).origin);
+        if (url.includes('/auth/v1/token')) return json(session());
+        if (url.includes('/auth/v1/logout')) return new Response(null, { status: 204 });
+        if (name === 'my_account') return json([ROW]);
+        if (name === 'zoe_now') return json(Date.now());
+        if (name === 'zoe_write_v2') return json({ ok: true, docs: [], now: Date.now() });
+        if (name === 'zoe_pickup_cleanup_v1') { batches.push(body); return json({ ok: true, seq: 1, startSeq: 1, now: Date.now(), docs: [], results: body.p_items.map((item: any) => ({ opId: item.opId, status: 'moved' })) }); }
+        return json({ seq: 1, more: false, reset: true, tenant: 't1', now: Date.now(), rows });
+    }));
+    const sdk: any = createZoeSupabaseSdk({ onListenerError: () => {}, onAccountBlocked: () => {}, onSessionEnded: () => {}, onTxOutcomeUnknown: () => {}, docsCache: null });
+    const app = sdk.initializeApp({ supabaseUrl: BASE, supabaseKey: 'sb_publishable_test' });
+    const auth = sdk.getAuth(app);
+    cleanups.push(() => sdk.deleteApp(app));
+    await sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456');
+    acceptLocalAuthSession(auth, 'sb:' + BASE, auth.currentUser);
+    expect([...hosts]).toEqual([BASE]);
+    const db = sdk.getDatabase(app), days: any[] = [], all: any[] = [];
+    const oneDay = sdk.query(sdk.ref(db, DAILY), sdk.orderByKey(), sdk.startAt('2026-12-02'), sdk.endBefore('2026-12-03'));
+    sdk.onValue(oneDay, (snap: any) => { days.push(Object.keys(snap.val() || {})); });
+    sdk.onValue(sdk.ref(db, DAILY), (snap: any) => { all.push(snap.val()?.['2026-12-02']?.packagesPickedUp); });
+    await vi.waitFor(() => expect([days, all]).toEqual([[['2026-12-02']], [2]]));
+    sdk.off(oneDay);
+    void sdk.set(sdk.ref(db, DAILY + '/2026-12-02/packagesPickedUp'), 9);
+    await vi.waitFor(() => expect(all.at(-1)).toBe(9));
+    expect(days, 'ឈប់ស្តាប់ហើយ').toEqual([['2026-12-02']]);
+    const items = [{ opId: 'op-1', id: 'row1' }], answer = await sdk.cleanupPickupBatch(db, items);
+    expect(batches).toEqual([{ p_expected_tenant: 't1', p_items: items }]);
+    expect([answer.rpc, answer.results]).toEqual(['zoe_pickup_cleanup_v1', [{ opId: 'op-1', status: 'moved' }]]);
 });

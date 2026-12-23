@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { securityState } from '../../../../ZoeW/src/core/state';
+import { loadScriptOnce, loadedScriptPromises } from '../../../../ZoeW/src/features/export';
 import { createScratchCanvas, loadScratchImage } from '../../../../ZoeW/src/platform/document-io';
 import { saveTextFile, saveWorkbook } from '../../../../ZoeW/src/platform/file-output';
 
@@ -52,6 +53,33 @@ describe('Browser', () => {
         expect(freed).toEqual([]);
         vi.advanceTimersByTime(1);
         expect(freed).toEqual(['blob:zoew/1']);
+    });
+});
+
+describe('ផ្ទុកកម្មវិធី Excel ពេលត្រូវការ', () => {
+    const tags: HTMLScriptElement[] = [];
+    beforeEach(() => { tags.length = 0; delete (loadedScriptPromises as Record<string, unknown>).xlsx; vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); vi.spyOn(document.head, 'appendChild').mockImplementation((tag: any) => { tags.push(tag); return tag; }); });
+    afterEach(() => { delete (loadedScriptPromises as Record<string, unknown>).xlsx; });
+    const outcome = (load: Promise<unknown>) => load.then(() => 'ok', (error) => error.code);
+
+    it('ផ្ទុកធ្លាក់ ➜ ប្រាប់ភ្លាម (មិនរង់ចាំពិដាន) ហើយចុចម្តងទៀតផ្ទុកថ្មី · ផ្ទុកបាន ➜ លើកក្រោយមិនផ្ទុកទៀត', async () => {
+        const first = outcome(loadScriptOnce('xlsx')), together = outcome(loadScriptOnce('xlsx'));
+        expect([tags.length, tags[0].src.endsWith('/vendor/xlsx.full.min.js')]).toEqual([1, true]);
+        tags[0].onerror!(new Event('error'));
+        expect([await first, await together]).toEqual(['SCRIPT_LOAD_FAILED', 'SCRIPT_LOAD_FAILED']);
+        const second = outcome(loadScriptOnce('xlsx'));
+        expect(tags).toHaveLength(2);
+        tags[1].onload!(new Event('load'));
+        expect([await second, await outcome(loadScriptOnce('xlsx')), tags.length]).toEqual(['ok', 'ok', 2]);
+    });
+
+    it('ផ្ទុកមិនឆ្លើយ ➜ ចប់ត្រឹមពិដាន ហើយការឆ្លើយយឺតមិនប្តូរលទ្ធផល', async () => {
+        const slow = outcome(loadScriptOnce('xlsx'));
+        vi.advanceTimersByTime(25000);
+        expect(await slow).toBe('SCRIPT_LOAD_TIMEOUT');
+        tags[0].onload!(new Event('load'));
+        void outcome(loadScriptOnce('xlsx'));
+        expect(tags).toHaveLength(2);
     });
 });
 

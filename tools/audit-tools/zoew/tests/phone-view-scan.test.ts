@@ -184,6 +184,25 @@ describe('លំដាប់ប្រភព ៖ ប្រវត្តិ ➜ ធ
         expect(byCode['7710FILL0002']).toMatchObject({ state: 'warn', phone: '' });
         expect(beeps).not.toHaveBeenCalled();
     });
+
+    it('Lookup កំពុងរវល់ ➜ ប្រាប់ឲ្យស្កេនម្ដងទៀត · ការព្រមានធ្វើឲ្យទូរស័ព្ទញ័រ · រកឃើញ ➜ beep មិនញ័រព្រមាន', async () => {
+        const vibrate = vi.fn();
+        vi.stubGlobal('navigator', { ...navigator, onLine: true, vibrate });
+        try {
+            lookupActive = true;
+            showScannedPhone('7710BUSY0004');
+            await flush();
+            lookups[0].sink.busy();
+            lookups[0].resolve();
+            await flush();
+            expect(entries()[0]).toMatchObject({ code: '7710BUSY0004', state: 'warn', note: '⏳ Lookup កំពុងរវល់ — សូមស្កេនម្ដងទៀតបន្តិចទៀត' });
+            expect(vibrate.mock.calls).toEqual([[[100, 60, 100]]]);
+            vibrate.mockClear();
+            dataState.scanHistory = [historyItem('h1', '012345678', '7710HIST0005')];
+            showScannedPhone('7710HIST0005');
+            expect([beeps.mock.calls.length, vibrate.mock.calls.some(([pattern]) => Array.isArray(pattern))]).toEqual([1, false]);
+        } finally { vi.unstubAllGlobals(); }
+    });
 });
 
 describe('Session · PIN · បញ្ជី', () => {

@@ -48,6 +48,13 @@ describe('ជួរគ្មាន `barcodes` ៖ ច្រកអានតែម
         expect(skipped.length).toBe(1);
         expect(skipped[0][1].skipped).toBe(2);
     });
+
+    it('លេខរៀងជាប់គ្នា ➜ Firebase ឆ្លើយជា array មានកន្លែងទទេ ៖ កន្លែងទទេមិនមែនជួរខូច · តម្លៃខុសប្រភេទ ➜ រាយការណ៍', () => {
+        expect(rawSnapshotToItemList([null, modern(), undefined, modern()], 'history')).toHaveLength(2);
+        expect(capture).not.toHaveBeenCalled();
+        expect(rawSnapshotToItemList([null, modern(), 'broken'], 'history')).toHaveLength(1);
+        expect(capture.mock.calls.map(([, extra]) => extra.skipped)).toEqual([1]);
+    });
 });
 
 describe('គ្មានផ្លូវណាបកប្រែជួរគ្មាន `barcodes` ជាកញ្ចប់', () => {

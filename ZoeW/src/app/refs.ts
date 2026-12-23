@@ -60,6 +60,7 @@ export const REF_NAMES = [
     'modalPhoneInput',
     'navbar',
     'newSecurityPinInput',
+    'notifyDrawer',
     'pageData',
     'pageEntry',
     'pageTabBar',
@@ -89,6 +90,7 @@ export const REF_NAMES = [
     'siFileInput',
     'siHeaderRowInput',
     'siModeSel',
+    'sideDrawer',
     'tableResponsive',
     'video',
     'videoContainer',
@@ -275,6 +277,7 @@ export function activeElementIsTextField(): boolean {
 }
 
 const TEXT_ENTRY_TYPES = new Set(['', 'text', 'search', 'tel', 'number', 'email', 'url', 'password']);
+const VALUE_PICKER_TYPES = new Set(['date', 'time', 'datetime-local', 'month', 'week']);
 
 function fieldTakesText(el: HTMLInputElement): boolean {
     if (el.disabled || el.readOnly) return false;
@@ -287,6 +290,17 @@ export function activeElementTakesText(): boolean {
     if (!el || el.disabled || el.readOnly) return false;
     if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') return fieldTakesText(el);
     return !!el.isContentEditable;
+}
+
+export function activeElementPicksValue(): boolean {
+    const el = document.activeElement as HTMLInputElement | null;
+    if (!el || el.disabled) return false;
+    return el.tagName === 'SELECT' || (el.tagName === 'INPUT' && VALUE_PICKER_TYPES.has(String(el.type || '').toLowerCase()));
+}
+
+export function pageTextIsSelected(): boolean {
+    const selection = typeof window.getSelection === 'function' ? window.getSelection() : null;
+    return !!selection && !selection.isCollapsed && String(selection).trim() !== '';
 }
 
 export function activeElementIsInModal(): boolean {

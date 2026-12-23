@@ -95,9 +95,19 @@ export function isMobileDevice() {
     return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 }
 
+export function isDesktopUaTouchDevice() {
+    if (!(navigator.maxTouchPoints > 1)) return false;
+    if (/Macintosh/.test(navigator.userAgent)) return true;
+    return /X11; Linux/.test(navigator.userAgent) && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+}
+
+export function scannerFieldKeepsFocus() {
+    return !uiState.isModalOpen && !uiState.drawerOpen && !uiState.notifyDrawerOpen && !isMobileDevice() && !isDesktopUaTouchDevice();
+}
+
 export function safeFocusScanner() {
     if (securityState.appIsLocked) return;
-    if (!uiState.isModalOpen && !isMobileDevice()) {
+    if (scannerFieldKeepsFocus()) {
         if (activeElementIsTextField() && !activeElementIsInModal()) {
             return;
         }

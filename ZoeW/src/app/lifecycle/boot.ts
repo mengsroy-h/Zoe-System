@@ -53,6 +53,7 @@ import { listenIOSDocumentScroll, listenIOSKeyboard, listenIOSPageSize, listenIO
 import { listenEntrySearchPanel } from '../behaviors/entry-search';
 import { appLockPinFocusOptions, listenModalKeyboard, settleDocumentScroll } from '../behaviors/modal-keyboard';
 import { listenModalFocusTrap } from '../behaviors/modal-focus-trap';
+import { pageTextIsSelected } from '../refs';
 import { applyOrientationLock } from '../../platform/orientation';
 import { oncePerPage, type LifecycleScope } from './scope';
 import { listenThemeChanges } from '../../ui/theme';
@@ -264,10 +265,10 @@ function startInteractions(): void {
     });
 }
 
-function startGlobalDismissals(scope: LifecycleScope): void {
+export function startGlobalDismissals(scope: LifecycleScope): void {
     scope.listen(document, 'click', (e) => {
         dismissGlobalMoreMenuOutside(e);
-        safeFocusScanner();
+        if (!pageTextIsSelected()) safeFocusScanner();
     });
 
     scope.listen(document, 'pointerdown', dismissGlobalMoreMenuOutside, { capture: true, passive: true });
@@ -287,6 +288,6 @@ function startGlobalDismissals(scope: LifecycleScope): void {
     });
     scope.listen(document, 'keydown', (e) => {
         if (e.key !== 'Escape') return;
-        closeTopmostLayer({ includeMoreMenu: false });
+        closeTopmostLayer({ includeMoreMenu: true });
     });
 }

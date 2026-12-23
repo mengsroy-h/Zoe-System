@@ -104,6 +104,19 @@ it('ឯកសារមានចំណងជើង និងជួរទទេខ
         .toEqual(['PARCEL-A|1.50|12.00|012345678', 'PARCEL-B|0.00|7.25|']);
 });
 
+it('⛔ លុយ ៖ ឯកសារមាន header ២ ជួរ · បុគ្គលិកកែលេខជួរ header ➜ DOD និង COD អានឡើងវិញពីជួរនោះភ្លាម', async () => {
+    const parcel = () => [...byId('siPreviewBody').querySelectorAll('tr')].map((row) => [...row.children].map((cell) => cell.textContent).join('|')).find((line) => line.startsWith('PARCEL-A'));
+    await openWorkbook([['Barcode', 'DOD', 'COD', 'Phone'], ['Barcode', 'COD', 'DOD', 'Phone'], ['PARCEL-A', 1.5, 12, '012345678']]);
+    expect(valueOf('siHeaderRowInput')).toBe('1');
+    expect(sheetImportState.sheetImportHeaders).toEqual(['Barcode', 'DOD', 'COD', 'Phone']);
+    expect(parcel()).toBeUndefined();
+    type('siHeaderRowInput', '2');
+    await act(async () => { byId('siHeaderRowInput').dispatchEvent(new Event('change', { bubbles: true })); });
+    step(() => {});
+    expect(sheetImportState.sheetImportHeaders).toEqual(['Barcode', 'COD', 'DOD', 'Phone']);
+    expect(parcel()).toBe('PARCEL-A|12.00|1.50|012345678');
+});
+
 it('«ជ្រើសឯកសារផ្សេង» ➜ គ្មានជួរ · សារ ឬប៊ូតុងនាំចូលនៃឯកសារមុន', async () => {
     await openWorkbook(SHEET_ROWS);
     step(() => {

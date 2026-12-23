@@ -111,6 +111,22 @@ describe('⛔ ខ្សែភ្ជាប់ពិត ៖ ព្រឹត្ត�
         expect(fire(table, 'pointerdown')).toBe(false);
     });
 
+    it('⛔ ប៉ះលើធាតុក្នុងម៉ឺនុយ ➜ ម៉ឺនុយមិនបិទមុនការចុចទៅដល់ធាតុនោះ · ចុចប៊ូតុង (…) ដែលទើបបើក ➜ នៅបើក · ចុចកន្លែងផ្សេង ➜ បិទ', () => {
+        const { header, rowBtn, table } = setup();
+        header.className = 'header-more-btn';
+        rowBtn.className = 'more-btn';
+        const menu = document.createElement('div');
+        const item = menu.appendChild(document.createElement('button'));
+        document.body.append(menu);
+        refTo('globalMoreMenu')(menu);
+        try {
+            for (const button of [header, rowBtn]) {
+                showGlobalMoreMenu(button, null, []);
+                expect([fire(button, 'click'), fire(item, 'pointerdown'), fire(item, 'click'), fire(table, 'click')]).toEqual([true, true, true, false]);
+            }
+        } finally { refTo('globalMoreMenu')(null); }
+    });
+
     it('អេក្រង់ប្តូរទទឹង ➜ បិទ', () => {
         const { header } = setup();
         const width = window.innerWidth;

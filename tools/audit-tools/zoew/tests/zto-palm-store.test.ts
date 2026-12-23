@@ -320,6 +320,15 @@ describe('Function zto-palm-store (ផ្លូវ server ទៅ server)', () =>
         expect(await refused.json()).toEqual({ code: '42501', message: 'forbidden' });
     });
 
+    it('⛔ ដូច Edge Function ពិត (`index.ts` ផ្តល់តែ env ជាមុខងារ) ➜ ប្រើ fetch របស់ runtime', async () => {
+        const up = upstream();
+        vi.stubGlobal('fetch', up.fetch);
+        try {
+            const res = await fnMod.createStoreFunctionHandler({ env: (name: string) => (env as Record<string, string>)[name] })(post({ rpc: 'zto_palm_blob_get_v1', args: okArgs }));
+            expect([res.status, await res.json(), up.seen.map((call) => call.url)]).toEqual([200, { v: 1, found: false }, [REST_PREFIX + 'zto_palm_blob_get_v1']]);
+        } finally { vi.unstubAllGlobals(); }
+    });
+
     it('RPC តាមបញ្ជីតែ ៤ · argument ស្មើឈ្មោះ SQL', () => {
         expect(Object.keys(fnMod.RPC_ARGS).sort()).toEqual([...ps.STORE_RPCS].sort());
         expect(fnMod.RPC_ARGS.zto_palm_route_v1).toEqual([]);

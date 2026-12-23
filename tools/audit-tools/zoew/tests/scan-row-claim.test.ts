@@ -241,6 +241,20 @@ it('A756 ៖ claim ចាស់ចង្អុលជួរដែលចូលធ�
     expect(get(C + '/' + claimKey())).toBe(rows[0].id);
 });
 
+it('ជួរដែល claim ចង្អុល ចាកចេញម្តងមួយផ្នែក (ធុងសំរាមមាន id ផ្សេង · sourceId ដដែល) ➜ ស្គាល់ពីទិន្នន័យក្នុង App ៖ អានជួរនោះតែម្តង មិនរង់ចាំ', async () => {
+    makeNative();
+    put(C + '/' + claimKey(), 'id_moved_in_parts');
+    const part = { ...otherRow('id_part_copy'), sourceId: 'id_moved_in_parts', deletedAt: NOW - 1000, trashReason: 'pickup' };
+    put('zoew_recently_deleted_cod_dod/id_part_copy', part);
+    dataState.deletedItems = [copy(part)];
+    resetTrace();
+    await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.toBe(true);
+    expect(trace.filter(step => step.kind === 'rest' && step.path === H + '/id_moved_in_parts')).toHaveLength(1);
+    const rows = rowsOf();
+    expect(rows).toHaveLength(1);
+    expect(get(C + '/' + claimKey())).toBe(rows[0].id);
+}, 10000);
+
 it('A756 ៖ claim ចង្អុលជួរដែលបិទរួច ពេលស្កេនជួរបើក ➜ ជួរបើកថ្មី មិនលាយជួរបិទ', async () => {
     seedOtherDevice('id_closed_row', { isClosed: true, closedAt: NOW - 100, barcodes: [{ code: 'OTHERDEV0001', cod: 3, dod: 0, createdAt: NOW - 5000, isClosed: true, closedAt: NOW - 100, isDeducted: false, isFromDeletion: false }] });
     await expect(scan()).resolves.toBe(true);

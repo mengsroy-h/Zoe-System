@@ -509,6 +509,22 @@ it('✕ ដករូបកញ្ចប់ ➜ មិន Sign កញ្ចប់�
     expect(bodies().map((body) => body.barcode)).toEqual([CODE, CODE]);
     expect(modalIsOpen('ztoPalmSignModal')).toBe(false);
 });
+it.each(['unknown', 'queued'])('កញ្ចប់ដែលលទ្ធផល Sign «%s» ➜ ដករូបមិនបាន · ស្កេន ឬថតរូបជំនួសមិនបាន · មិនផ្ញើ', async (state) => {
+    await openReceipt([CODE, SECOND]);
+    palmSignState.results = [{ code: CODE, state } as any];
+    removePalmSignScan(CODE);
+    expect(palmSignState.photos[CODE]).toBe(PHOTO);
+    expect(palmSignState.selectedCodes).toContain(CODE);
+    expect(acceptPalmSignBarcode(CODE, 'b3RoZXI=', true)).toBe(true);
+    expect(palmSignState.photos[CODE]).toBe(PHOTO);
+    expect(palmSignState.results).toEqual([{ code: CODE, state }]);
+    if (state === 'queued') expect(palmSignState.message).toContain('កំពុងរង់ចាំ ZTO');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(acceptPalmSignBarcode(SECOND, 'b3RoZXI=', true)).toBe(true);
+    expect(palmSignState.photos[SECOND]).toBe('b3RoZXI=');
+    removePalmSignScan(SECOND);
+    expect(palmSignState.photos[SECOND]).toBeUndefined();
+});
 it('ចែកចាយរួចក្នុង ZTO ➜ មិនផ្ញើ 04 ម្តងទៀត · Sign ប្រើភស្តុតាងដែលមាន', async () => {
     installFetch(vi.fn(async (_url, init) => {
         const body = JSON.parse(String(init?.body));

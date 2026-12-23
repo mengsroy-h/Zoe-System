@@ -21,7 +21,7 @@ import { ACTION_NAMES } from '../../../../ZoeW/src/core/action-registry';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
-import { BATCH_SCAN_MAX, batchScanIsRunning, openBatchScanModal, parseBatchBarcodes, resetBatchScan, startBatchScan, stopBatchScan, updateBatchScanCount } from '../../../../ZoeW/src/features/batch-scan';
+import { BATCH_SCAN_MAX, batchScanIsRunning, openBatchScanModal, parseBatchBarcodes, queueScannedCode, resetBatchScan, startBatchScan, stopBatchScan, updateBatchScanCount } from '../../../../ZoeW/src/features/batch-scan';
 
 let input: HTMLTextAreaElement;
 let opensModal: Set<string>;
@@ -233,6 +233,54 @@ describe('បញ្ចូល Barcode ច្រើន ៖ ម្តងមួយ�
         expect(entry).toMatch(/onAct\("openBatchScanModal"\)/);
         expect(entry).toMatch(/onAct\("stopBatchScan"\)/);
         expect(readFileSync(path.join(root, 'features', 'session.ts'), 'utf8')).toMatch(/resetBatchScan\(\);/);
+    });
+});
+
+describe('ឧបករណ៍ស្កេនបាញ់ខណៈជួរកំពុងរត់', () => {
+    beforeEach(() => { uiState.currentAppPage = 'entry'; });
+
+    it('លេខថ្មីចូលចុងជួរ · លេខដែលកំពុងបើក ឬរង់ចាំរួច (អក្សរតូចធំ) មិនចូលម្តងទៀត · គ្រប់លេខបើកផ្ទាំងតែម្តង', () => {
+        opensModal = new Set(['A1', 'B2', 'C3', 'D4']);
+        input.value = 'A1 B2 C3';
+        startBatchScan();
+        expect(queueScannedCode('D4')).toBe(true);
+        expect(toasts.at(-1)).toContain('នៅសល់ 3');
+        for (const again of ['D4', 'd4', ' b2 ', 'C3']) {
+            expect(queueScannedCode(again), again).toBe(false);
+            expect(toasts.at(-1), again).toContain('នៅក្នុងជួររួចហើយ');
+        }
+        expect(queueScannedCode('a1')).toBe(false);
+        expect(toasts.at(-1)).toContain('កំពុងបើកនៅផ្ទាំងនេះ');
+        expect(queueScannedCode('   ')).toBe(false);
+        for (let i = 0; i < 8 && batchScanIsRunning(); i++) finishModal(true);
+        expect(batchScanIsRunning()).toBe(false);
+        expect(trigger.mock.calls.map((c) => c[0])).toEqual(['A1', 'B2', 'C3', 'D4']);
+        expect(toasts.at(-1)).toBe('✅ បញ្ចូលច្រើនចប់ ៖ បញ្ចូល 4');
+    });
+
+    it('ជួរពេញ · ទំព័រផ្សេង · ផ្ទាំងផ្សេងបើក ➜ មិនបញ្ចូល ហើយប្រាប់មូលហេតុ', () => {
+        const codes = Array.from({ length: BATCH_SCAN_MAX }, (_, i) => 'Q' + i);
+        opensModal = new Set(codes);
+        input.value = codes.join(' ');
+        startBatchScan();
+        expect(queueScannedCode('LAST-ONE')).toBe(true);
+        expect(queueScannedCode('TOO-MANY')).toBe(false);
+        expect(toasts.at(-1)).toContain('ជួររង់ចាំពេញ');
+        resetBatchScan();
+        closeModal('phoneModal');
+        flush();
+        uiState.currentAppPage = 'dashboard' as any;
+        expect(queueScannedCode('OTHER-PAGE')).toBe(false);
+        expect(toasts.at(-1)).toContain('សូមស្កេននៅទំព័រស្កេន');
+        uiState.currentAppPage = 'entry';
+        registerModalMeta('callMarkModal', {});
+        openModalHelper('callMarkModal');
+        expect(queueScannedCode('BEHIND')).toBe(false);
+        expect(toasts.at(-1)).toContain('បិទផ្ទាំងនេះ');
+        expect(batchScanIsRunning()).toBe(false);
+        expect(trigger.mock.calls.filter((c) => ['TOO-MANY', 'OTHER-PAGE', 'BEHIND'].includes(c[0]))).toEqual([]);
+        closeModal('callMarkModal');
+        unregisterModalMeta('callMarkModal');
     });
 });
 

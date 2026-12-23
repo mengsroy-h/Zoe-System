@@ -8,7 +8,7 @@ import { renderEntryList, renderLockerList } from '../../../../ZoeW/src/ui/entry
 
 const FIELDS = ['searchPhoneInput', 'entryListSearchInput', 'lockerListSearchInput'] as const;
 const NOW = Date.parse('2026-12-24T15:00:00+07:00');
-const TAIL = '0978554321', OTHER = '022000002', TWO = '012345678/0961855777';
+const TAIL = '0978554321', OTHER = '022000002', TWO = '012345678/0968550007';
 const khmer = (digits: string) => digits.replace(/[0-9]/g, (d) => String.fromCharCode(0x17E0 + Number(d)));
 const type = (name: typeof FIELDS[number], text: string) => { (document.getElementById(name) as HTMLInputElement).value = text; };
 const phones = (rows: any[] | undefined) => (rows || []).map((row: any) => row.phone).sort();
@@ -45,7 +45,7 @@ describe.each(Object.entries(BOXES))('%s', (_name, search) => {
         ['+855 (0)', '+855 (0)22-000-002', [OTHER]],
         ['+855 កំពុងវាយ', '+855 2', [OTHER]],
         ['+855 មិនទាន់មានលេខបន្ទាប់ ➜ បញ្ជីនៅដដែល', '+855', [TAIL, OTHER, TWO]],
-        ['+855 លេខទី ២ ក្នុងជួរតែមួយ', '+855 961 855 777', [TWO]],
+        ['+855 លេខទី ២ ក្នុងជួរតែមួយ', '+855 968 550 007', [TWO]],
         ['លេខខ្មែរ', khmer('022 000'), [OTHER]],
         ['លេខខ្មែរ +855', '+' + khmer('855 22'), [OTHER]],
         ['លេខពេញ', TAIL, [TAIL]],

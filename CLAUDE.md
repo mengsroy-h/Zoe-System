@@ -287,6 +287,7 @@ prepend its `bin` to `PATH` for every npm, Vitest and checker command ⛔ never 
 npm ci --prefix ZoeW          # ZoeW React: vite · acorn · playwright-core · firebase (real SDK for emu/tx-disconnect · emu/app-network-e2e)
 npm ci --prefix supabase      # Supabase guards: real Postgres (@embedded-postgres) · pg · supabase-js · typescript
 npm ci --prefix tools/firebase-provision --ignore-scripts   # real firebase-tools for firebase-provision-test
+bash tools/actions-runners/prepare-audit-cache.sh fonts     # the app's real fonts for layout checkers and every screenshot sent to the user
 ```
 
 If the managed host makes the default npm cache read-only, pass `--cache /tmp/zoe-audit-npm-cache` to these install commands; keep the home environment unchanged.

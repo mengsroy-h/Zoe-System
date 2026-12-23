@@ -47,6 +47,7 @@
 npm ci --prefix ZoeW
 npm ci --prefix supabase      # អ្នកយាម Supabase ៖ Postgres ពិត (`@embedded-postgres`) · `pg` · supabase-js · typescript
 npm ci --prefix tools/firebase-provision --ignore-scripts   # firebase-tools ពិតសម្រាប់ firebase-provision-test
+bash tools/actions-runners/prepare-audit-cache.sh fonts     # font ពិតរបស់ App (Kantumruy Pro · Inter)
 ```
 
 ZoeW ជា React ➜ dependency របស់វា (`vite` · `acorn` · `playwright-core` · `esbuild`) ក៏ជា dependency របស់ checker ដែរ
@@ -65,7 +66,8 @@ ZoeW ជា React ➜ dependency របស់វា (`vite` · `acorn` · `playw
 `exit 0` ដោយគ្មានទង់ STRICT បញ្ជាក់តែគ្មាន checker ដែលរាយ FAIL មិនបញ្ជាក់ការគ្របដណ្តប់ពេញទេ។
 
 Chromium នៅ `/opt/pw-browsers/chromium-*/chrome-linux/chrome` — ប្តូរបានតាម
-env `*_CHROME` របស់ checker នីមួយៗ។
+env `*_CHROME` របស់ checker នីមួយៗ។ checker browser កាត់បណ្តាញ ➜ font ត្រូវមានក្នុងម៉ាស៊ីន ៖ ខ្វះវា
+`layout-check` បង្ហាញ `NOTE` (ឬធ្លាក់ពេល `RUNALL_STRICT=1`) ព្រោះទំហំអត្ថបទមិនដូចអ្វីដែលអតិថិជនឃើញ។
 
 ### ២. រត់ទាំងអស់
 

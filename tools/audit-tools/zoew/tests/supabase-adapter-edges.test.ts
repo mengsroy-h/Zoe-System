@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSupabaseDatabase, SB_OP_REPLAY_SAFE_MS, SbNetworkError } from '../../../../ZoeW/src/services/supabase-rtdb';
+import { createSupabaseDatabase, SB_OP_REPLAY_SAFE_MS, SbNetworkError, SbRpcError } from '../../../../ZoeW/src/services/supabase-rtdb';
 
 /** គែមរបស់ adapter Supabase ដែលគ្មានតេស្តណាចាប់ពេលកូដត្រូវដកចេញ ៖ ការទាញថ្មីក្រោយការសរសេរយឺត · ចម្លើយបាត់ហួសពេល · CAS ទាស់ · ការឈប់ស្តាប់ · ការលុបធុងសំរាមគ្មានភស្តុតាង · សំណើលុបដែលផ្ញើមិនដល់។ */
 const turn = async () => { for (let i = 0; i < 120; i++) await Promise.resolve(); };
@@ -34,23 +34,25 @@ function open(answers: Record<string, (args: any) => any>, doc: () => any, extra
 }
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-it('ឧបករណ៍ផ្សេងប្តូរទិន្នន័យពេលការសរសេរយឺតកំពុងរត់ ➜ ទាញវាភ្លាមដែលការសរសេរចប់', async () => {
+it.each([['បានជោគជ័យ', true], ['ត្រូវបដិសេធ', false]])('ឧបករណ៍ផ្សេងប្តូរទិន្នន័យពេលការសរសេរយឺតកំពុងរត់ ➜ ទាញវាភ្លាមដែលការសរសេរចប់ (%s)', async (_name, accepted) => {
     vi.useFakeTimers();
     let value = 4000, finish!: () => void;
-    const { db, push } = open({ zoe_write_v2: () => new Promise((resolve) => { finish = () => resolve({ ok: true, docs: [], now: Date.now() }); }) }, () => value);
+    const { db, push } = open({ zoe_write_v2: () => new Promise((resolve, reject) => {
+        finish = () => accepted ? resolve({ ok: true, docs: [], now: Date.now() }) : reject(new SbRpcError('forbidden', '42501', 403, ''));
+    }) }, () => value);
     try {
         const seen: any[] = [];
         db.onValue(db.ref(RATE), (snap: any) => { seen.push(snap.val()); });
         await turn();
         expect(seen).toEqual([4000]);
-        const saved = db.set(db.ref('zoew_settings/shop_name'), 'ហាង');
+        const saved = db.set(db.ref('zoew_settings/shop_name'), 'ហាង').then(() => true, () => false);
         await turn();
         value = 4100;
         push({ seq: 2 });
         await vi.advanceTimersByTimeAsync(60000);
         expect(seen, 'រង់ចាំការសរសេររបស់ខ្លួន').toEqual([4000]);
         finish();
-        await saved;
+        expect(await saved).toBe(accepted);
         await turn();
         expect(seen).toEqual([4000, 4100]);
     } finally { db.close('test'); }
@@ -136,6 +138,12 @@ describe('ការលុបធុងសំរាម និងសោ Barcode ក
             .toEqual({ outcome: ['WRITE_RECOVERY_PENDING', 'not-applied'], sent: 0, rows: 0 });
     });
     it.each([
+        ['វិក្កយបត្រដោះសោ', { 'zoew_registry_releases/r1': { id: 'r1' }, 'zoew_settings/note': 'x' }],
+        ['សញ្ញា «លុបអចិន្ត្រៃយ៍» លើធុងសំរាម', { 'zoew_trash_consumptions/t1': { kind: 'purge' } }]
+    ])('%s គ្មានភស្តុតាងលុប ➜ បដិសេធមុនផ្ញើ', async (_name, values) => {
+        expect(await update(values)).toEqual({ outcome: ['WRITE_RECOVERY_PENDING', 'not-applied'], sent: 0, rows: 0 });
+    });
+    it.each([
         ['ធុងសំរាមតែឯង', { 'zoew_recently_deleted_cod_dod/t1': null }],
         ['សោតែឯង', { 'zoew_barcode_registry/B1': null }],
         ['ធុងសំរាម + សោដែលកក់', { 'zoew_recently_deleted_cod_dod/t1': null, 'zoew_barcode_registry/B1': 5 }],
@@ -143,6 +151,82 @@ describe('ការលុបធុងសំរាម និងសោ Barcode ក
     ])('ទិសផ្ទុយ ៖ %s ➜ ផ្ញើធម្មតា', async (_name, values) => {
         expect(await update(values)).toEqual({ outcome: 'sent', sent: 1, rows: 0 });
     });
+});
+
+it('សោនៃកញ្ចប់តែមួយត្រូវបានសរសេរពីរដង ➜ ផ្ញើតាមលំដាប់បញ្ជា ទោះការសរសេរក្រោយមានអាទិភាពខ្ពស់ជាង', async () => {
+    const order: string[] = [];
+    let release!: () => void;
+    const { db } = open({ zoe_write_v2: (args: any) => {
+        order.push(args.p_ops.map((op: any) => op.p.join('/') + '=' + JSON.stringify(op.v)).join(' '));
+        const answer = { ok: true, docs: [], now: Date.now() };
+        return order.length === 1 ? new Promise((resolve) => { release = () => resolve(answer); }) : answer;
+    } }, () => 1);
+    try {
+        await turn();
+        const saved = [db.set(db.ref('zoew_settings/shop_name'), 'ហាង')];
+        await turn();
+        saved.push(db.set(db.ref('zoew_barcode_registry/B1'), 1));
+        saved.push(db.update(db.ref('/'), { 'zoew_barcode_registry/B1': 2, 'zoew_settings/exchange_rate': 4100 }));
+        saved.push(db.update(db.ref('/'), { 'zoew_barcode_registry/B2': 9, 'zoew_settings/note': 'x' }));
+        await turn();
+        expect(order, 'ការសរសេរដំបូងមិនទាន់ចប់').toHaveLength(1);
+        release();
+        await Promise.all(saved);
+        expect(order.slice(1), 'កញ្ចប់ផ្សេងដែលអាទិភាពខ្ពស់ទៅមុន · B1 រក្សាលំដាប់').toEqual([
+            'zoew_barcode_registry/B2=9 zoew_settings/note="x"', 'zoew_barcode_registry/B1=1', 'zoew_barcode_registry/B1=2 zoew_settings/exchange_rate=4100']);
+    } finally { db.close('test'); }
+});
+
+it('ចាកចេញពេលការសរសេរព្យួរ ➜ អ្វីដែលរង់ចាំវេនត្រូវបដិសេធ ហើយអ្នកប្រើបន្ទាប់សរសេរបានភ្លាម', async () => {
+    const sent: string[] = [];
+    const { db } = open({ zoe_write_v2: (args: any) => { sent.push(args.p_ops[0].v); return sent.length === 1 ? new Promise(() => {}) : { ok: true, docs: [], now: Date.now() }; } }, () => 1);
+    const watch = (work: Promise<any>) => { const box = { state: 'រង់ចាំ' }; work.then(() => { box.state = 'បាន'; }, () => { box.state = 'បដិសេធ'; }); return box; };
+    try {
+        await turn();
+        watch(db.set(db.ref('zoew_settings/shop_name'), 'ដំបូង'));
+        await turn();
+        const queued = watch(db.set(db.ref('zoew_settings/note'), 'រង់ចាំវេន'));
+        await turn();
+        expect({ sent, queued: queued.state }).toEqual({ sent: ['ដំបូង'], queued: 'រង់ចាំ' });
+        db.resetForSignOut();
+        db.setTenantTopic('zoe:A');
+        db.setAuthed(true, 'project|other');
+        await turn();
+        const next = watch(db.set(db.ref('zoew_settings/phone'), 'អ្នកប្រើថ្មី'));
+        await vi.waitFor(async () => { await turn(); expect([queued.state, next.state]).toEqual(['បដិសេធ', 'បាន']); });
+        expect(sent).toEqual(['ដំបូង', 'អ្នកប្រើថ្មី']);
+    } finally { db.close('test'); }
+});
+
+it('បិទហាងពេលកំពុងអាន server ម្តងទៀតក្រោយចម្លើយបាត់ ➜ លទ្ធផល «មិនដឹង» ភ្លាម មិនព្យួរ', async () => {
+    vi.useFakeTimers();
+    let wrote = 0, reread = 0;
+    const { db } = open({
+        zoe_write_v2: () => { wrote++; throw new SbNetworkError('rpc timed out'); },
+        zoe_pull: () => { if (wrote) { reread++; return new Promise(() => {}); } return { seq: 1, more: false, reset: true, tenant: 'A', now: Date.now(), rows: [] }; }
+    }, () => 1);
+    await turn();
+    const outcome = vi.fn();
+    db.runTransaction(db.ref(RATE), () => 5).then(() => outcome('committed'), (e: any) => outcome(e.txOutcome));
+    await turn();
+    vi.setSystemTime(Date.now() + SB_OP_REPLAY_SAFE_MS + 60000);
+    await vi.advanceTimersByTimeAsync(200);
+    await turn();
+    expect({ wrote, reread, settled: outcome.mock.calls }).toEqual({ wrote: 1, reread: 1, settled: [] });
+    db.close('test');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(outcome.mock.calls).toEqual([['unknown']]);
+});
+
+it('ផ្លូវឫស និង `.info` ៖ សរសេរមិនបាន (គ្មានអ្វីចេញពីឧបករណ៍)', async () => {
+    const { db, sent } = open({}, () => 1);
+    try {
+        await turn();
+        for (const write of [() => db.set(db.ref('/'), null), () => db.set(db.ref('.info/connected'), true),
+            () => db.update(db.ref('.info'), { connected: true }), () => db.runTransaction(db.ref('/'), () => ({}))]) expect(write).toThrow(/root|read-only/);
+        await turn();
+        expect(sent()).toBe(0);
+    } finally { db.close('test'); }
 });
 
 it.each([

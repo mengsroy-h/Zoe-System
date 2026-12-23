@@ -190,6 +190,8 @@ Allowlists (`ACCEPTED` / `EXPECTED_DIVERGENT` / `IGNORE`) need a written reason 
 ## Harness traps
 
 - `snapshot.val()` returns a deep copy.
+- Browser checkers block the network, so Google Fonts never arrive ➜ the machine itself must carry the fonts named by `webFontCss`
+  (`prepare-audit-cache.sh fonts`: CI step · Runbook step 0); without them sizes, wrapping and keyboard overlap are measured on a fallback font customers never see ➜ `layout-check` (fails under STRICT, prints NOTE elsewhere).
 - Read store state as `window.<field>` only in the audit build after `waitAuditBridge()`.
 - ⛔ `src/services/supabase-*.ts` never import `domain/**` or `ui/**`: Vite reassigns the `supabase-backend` chunk's closure, the audit text view's module order changes and slice-based checkers (`clear-history-claim-test`) read another module's constants ➜ hand helpers to the adapter through `supabaseEnv()` (`ledgerCompanion`).
 - ⛔ In TS sources never declare a local named like a store field (`const fb = firebaseState.fb;` becomes `const fb = fb;`

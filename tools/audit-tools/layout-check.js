@@ -1466,6 +1466,30 @@ async function iosChromeLayout(browser, port) {
     }
 }
 
+// ⛔ checker កាត់បណ្តាញ ➜ Google Fonts មិនមកដល់ ➜ បើម៉ាស៊ីនគ្មាន font របស់ App ការវាស់ទំហំទាំងអស់ធ្វើលើ font ជំនួសដែលអតិថិជនមិនដែលឃើញ
+// (វាស់បាន ៖ អត្ថបទ ២ ភាគ ៣ ខុសទទឹងលើស ៥%) ➜ CI (STRICT) ត្រូវមាន font ពិត · ម៉ាស៊ីនផ្សេង ➜ NOTE
+const FONT_SAMPLES = { 'Kantumruy Pro': 'កញ្ចប់សរុប ត្រឡប់មកវិញ', Inter: '$1,234.50 Barcode WMwm' };
+async function appFontsInUse(page, app) {
+    const seen = await page.evaluate((samples) => {
+        const link = document.getElementById('webFontCss');
+        const names = link ? new URL(link.href).searchParams.getAll('family').map((family) => family.split(':')[0]) : [];
+        const pen = document.createElement('canvas').getContext('2d');
+        const width = (family, text) => { pen.font = '600 40px ' + family; return Math.round(pen.measureText(text).width * 10) / 10; };
+        const used = getComputedStyle(document.body).fontFamily;
+        return names.map((name) => {
+            const text = samples[name] || '';
+            return { name, asked: used.includes(name), real: width('"' + name + '", monospace', text), other: width('"ZoeNoSuchFont", monospace', text) };
+        });
+    }, FONT_SAMPLES);
+    const missing = seen.filter((font) => font.real === font.other).map((font) => font.name);
+    check(seen.length >= 2 && seen.every((font) => font.asked && FONT_SAMPLES[font.name] && font.other > 0),
+        app + ': font ដែល index.html ទាញ (' + seen.map((font) => font.name).join(' · ') + ') មានក្នុង font-family របស់ body និងមានអត្ថបទគំរូ', JSON.stringify(seen));
+    if (process.env.RUNALL_STRICT === '1') {
+        check(missing.length === 0, '⛔ ' + app + ': ការវាស់ទំហំប្រើ font ពិតរបស់ App',
+            'ខ្វះ ' + missing.join(' · ') + ' ➜ bash tools/actions-runners/prepare-audit-cache.sh fonts · ' + JSON.stringify(seen));
+    } else if (missing.length) console.log('  NOTE  ' + app + ': វាស់ដោយ font ជំនួស (ខ្វះ ' + missing.join(' · ') + ') ➜ bash tools/actions-runners/prepare-audit-cache.sh fonts');
+}
+
 (async () => {
     const browser = await chromium.launch({ executablePath: CHROME });
     for (const app of ['ZoeW', 'ZoeKeyGen']) {
@@ -1483,6 +1507,7 @@ async function iosChromeLayout(browser, port) {
             await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
             await page.waitForTimeout(1200);
 
+            if (size === SIZES[0]) await appFontsInUse(page, app);
             const report = await page.evaluate((allowSrc) => {
                 const allow = new RegExp(allowSrc);
                 const out = { pageScrollX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, offenders: [], tiny: [], modals: [] };

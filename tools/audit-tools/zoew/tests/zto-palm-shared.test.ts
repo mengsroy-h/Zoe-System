@@ -430,6 +430,18 @@ describe('ZTO Palm Login ម្តង ➜ session របស់ហាងនៅល
         expect(entries.has(SLOT_A)).toBe(true);
     });
 
+    it('Login ដោយដៃជោគជ័យ ➜ ភ្លេចការបរាជ័យមុន ៖ token ថ្មីស្លាប់ភ្លាម ក៏ Login ឡើងវិញភ្លាម មិនរង់ចាំ ៦០ វិ.', async () => {
+        await login();
+        dead.add('zto-token-1');
+        loginAnswer = () => { throw new TypeError('fetch failed'); };
+        expect((await scan()).statusCode).toBe(503);
+        loginAnswer = null;
+        await login();
+        dead.add('zto-token-2');
+        const res = await scan();
+        expect({ status: res.statusCode, logins: logins.length, token: seen[seen.length - 1] }).toEqual({ status: 200, logins: 4, token: 'zto-token-3' });
+    });
+
     it('session ចាស់ ≥ ៤ ម៉ោង ➜ ឆ្លើយភ្លាមដោយ token ចាស់ ហើយ Login ឡើងវិញនៅ background ម្តង', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date('2026-10-17T01:00:00Z'));

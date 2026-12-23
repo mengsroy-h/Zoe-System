@@ -99,6 +99,16 @@ describe('ការចុះឈ្មោះ License ជាដំណាក់ក�
         expect((await f.request(f.device, 'prove', revision + 1, { slot: 'd1', releaseEpoch: 0 })).status).toBe(403);
         expect(f.row().seats).toEqual({}); expect(f.row().releaseEpoch).toBeGreaterThan(0);
     });
+    it('បន្ថយចំនួនឧបករណ៍ឲ្យទាបជាងកៅអីដែលមានម្ចាស់ ➜ បដិសេធ មិនផ្តាច់ឧបករណ៍នោះ', async () => {
+        const f = await fixture(); await f.configure();
+        const limit = (revision: number, maxDevices: number) => f.request(f.seller, 'configure', revision, { licenseExpiresAt: now + 86400000, maxDevices, revoked: false });
+        expect((await limit(1, 2)).status).toBe(200);
+        const enrollment = await signed(f.device.privateKey, { domain: 'zoe-license-enrollment-v1', audience: f.base.audience, app: 'ZOE', keyId: f.base.keyId, publicKey: f.device.publicKey, nonce: '0123456789abcdef0123456789abcdef' });
+        expect((await f.request(f.seller, 'enroll', 2, { slot: 'd2', publicKey: f.device.publicKey, releaseEpoch: 0, enrollment })).status).toBe(200);
+        expect((await limit(3, 1)).body.reason).toBe('occupied-slot');
+        expect({ max: f.row().maxDevices, seats: Object.keys(f.row().seats), revision: f.row().revision }).toEqual({ max: 2, seats: ['d2'], revision: 3 });
+        expect((await limit(3, 3)).status).toBe(200);
+    });
     it('បដិសេធសំណើផុតកំណត់ និងខុស domain', async () => {
         const f = await fixture();
         expect((await f.request(f.seller, 'configure', 0, { expiresAt: now - 1 })).status).toBe(400);

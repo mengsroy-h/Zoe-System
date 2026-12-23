@@ -752,6 +752,27 @@ describe('ការបញ្ជូនដំណឹងពីអ្នកលក់'
         expect(JSON.parse(h.store.data.get('bykey/' + KEY_ID)!.value).subs).toEqual(keys);
     });
 
+    it('FCM ៖ OAuth ដាច់ម្តង ➜ ដំណឹងបន្ទាប់សុំ token ថ្មី ហើយផ្ញើដល់ (container ដដែល)', async () => {
+        const h = harness({ notices: {} });
+        const token = 'tokA:' + 'x'.repeat(40);
+        await h.service.subscribe(GOOD, { kind: 'fcm', token });
+        await h.service.dispatchNotices();
+        const oauthCalls = () => h.calls.filter((c) => c.url === 'https://oauth2.googleapis.com/token').length;
+        const notice = (at: number) => { h.notices = { [noticeId(at)]: { kind: 'notice', title: 'សួស្តី', at } }; };
+        const signing = vi.spyOn(crypto, 'sign').mockImplementationOnce(() => { throw new Error('oauth unavailable'); });
+        h.push = () => ({ status: 200, body: {} });
+        notice(NOW - 2000);
+        expect(await h.service.dispatchNotices()).toMatchObject({ sent: 0 });
+        signing.mockRestore();
+        notice(NOW - 1000);
+        expect(await h.service.dispatchNotices()).toMatchObject({ sent: 1 });
+        expect(oauthCalls()).toBe(1);
+        h.clock.now += 2 * 3600e3;
+        notice(h.clock.now - 1000);
+        expect(await h.service.dispatchNotices()).toMatchObject({ sent: 1 });
+        expect(oauthCalls(), 'token ផុត ១ ម៉ោង ➜ សុំថ្មី').toBe(2);
+    });
+
     it('FCM ៖ OAuth តែម្តង · សារមាន channel/tag/url · UNREGISTERED ➜ លុប', async () => {
         const h = harness({ notices: {} });
         await h.service.subscribe(GOOD, { kind: 'fcm', token: 'tokA:' + 'x'.repeat(40) });
@@ -1105,6 +1126,15 @@ describe('⛔ អត្តសញ្ញាណ ៖ គណនីហាង Supabase 
         expect(await unset.service.subscribe({ supabase: SB_OWNER }, webSub().sub)).toMatchObject({ ok: false, status: 503, reason: 'supabase:unset' });
         expect(readPushConfig(Object.assign(sbEnv(), { SUPABASE_PUBLISHABLE_KEY: 'sb_secret_' + 'z'.repeat(30) })).supabase).toBeNull();
         expect(readPushConfig(Object.assign(sbEnv(), { SUPABASE_URL: 'http://evil.example.com' })).supabase).toBeNull();
+    });
+
+    it('នាឡិកាពិតរបស់ Server (គ្មានការចាក់បញ្ចូល) ៖ session ផុត ➜ បដិសេធមុនហៅ Supabase', async () => {
+        const fetch = vi.fn(async () => ({ status: 200, ok: true, text: async () => JSON.stringify([SB_ACCOUNTS[SB_OWNER]]) }));
+        const service = createPushService({ env: sbEnv(), store: makeStore(), fetch });
+        const at = Math.floor(Date.now() / 1000);
+        expect(await service.verifySupabase(sbJwt('x', { exp: at - 60 }))).toMatchObject({ ok: false, reason: 'supabase:session' });
+        expect(fetch).not.toHaveBeenCalled();
+        expect(await service.verifySupabase(sbJwt('x', { exp: at + 3600 }))).toMatchObject({ ok: true });
     });
 
     it('session ៖ token ដដែល ➜ ផ្ទៀង Supabase រាល់សំណើ · Activation Key នៅដើរដូចមុនលើ service ដដែល', async () => {

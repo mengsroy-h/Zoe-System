@@ -14,7 +14,7 @@ vi.mock('../../../../ZoeW/src/features/lookup-api', async (importOriginal) => ({
     ...await importOriginal<typeof import('../../../../ZoeW/src/features/lookup-api')>(), warmZtoLookupProxyNow: warm
 }));
 
-import { scanState } from '../../../../ZoeW/src/core/state';
+import { scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { closeCameraManually, stopCurrentStream } from '../../../../ZoeW/src/features/daily-stats';
 import { setupVisibilityHandling } from '../../../../ZoeW/src/app/behaviors/scanner-input';
@@ -124,6 +124,23 @@ it('សំណើបច្ចុប្បន្នបដិសេធ ៖ ប្�
     expect(scanState.currentStream).toBe(current);
     expect(scanState.isCameraStarting).toBe(false);
     expect(alert).toHaveBeenCalledOnce();
+});
+
+it('⛔ A852 · កាមេរ៉ាដាច់ដោយខ្លួនឯង (App ផ្សេងយក · ដកខ្សែ) ➜ មិនទុករូបកកធ្វើដូចកំពុងស្កេន ៖ បិទ ប្រាប់ ហើយបើកម្តងទៀតបាន · កាមេរ៉ាចាស់មិនប៉ះកាមេរ៉ាថ្មី', async () => {
+    const endable = () => { const track = Object.assign(new EventTarget(), { stop: vi.fn(), enabled: true }); return { getTracks: () => [track], getVideoTracks: () => [track], end: () => track.dispatchEvent(new Event('ended')) }; };
+    const lost = endable(), fresh = endable();
+    uiState.toasts = [];
+    camera(vi.fn().mockResolvedValueOnce(lost).mockResolvedValueOnce(fresh));
+    requestCameraPermission(); await flush();
+    expect([scanState.currentStream === (lost as any), viewState.cameraView]).toEqual([true, 'live']);
+    lost.end();
+    expect([scanState.currentStream, scanState.isCameraScanning, video.srcObject, viewState.cameraView]).toEqual([null, false, null, 'closed']);
+    expect(uiState.toasts.map((t: any) => t.msg)).toEqual(['⚠️ កាមេរ៉ាត្រូវបានផ្តាច់ — សូមបើកកាមេរ៉ាម្តងទៀត។']);
+    requestCameraPermission(); await flush();
+    lost.end();
+    expect([scanState.currentStream === (fresh as any), viewState.cameraView, uiState.toasts.length]).toEqual([true, 'live', 1]);
+    closeCameraManually(); fresh.end();
+    expect(uiState.toasts).toHaveLength(1);
 });
 
 // Use the real lifecycle handler and real permission ownership/stream cleanup.

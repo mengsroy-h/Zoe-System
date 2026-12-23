@@ -387,9 +387,14 @@ function drawScaled(source, width: number, height: number, maxDim: number) {
     return canvas;
 }
 
+function cameraEnded(stream: MediaStream | null) {
+    const tracks = stream?.getVideoTracks() || [];
+    return tracks.length > 0 && tracks.every((track) => track.readyState === 'ended');
+}
+
 function frame() {
     const video = videoElement('palmSignVideo');
-    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight || cameraEnded(video.srcObject as MediaStream | null)) return null;
     return drawScaled(video, video.videoWidth, video.videoHeight, PALM_SIGN_PHOTO_MAX_DIM);
 }
 
@@ -440,7 +445,7 @@ export async function palmSignPhotoFromFile(file: File, match: PalmSignMatch, so
     } finally { URL.revokeObjectURL(url); }
 }
 
-export function startPalmSignCamera(onScan: (code: string, photo: string) => void, onError: () => void, wants: (code: string) => boolean = () => true,
+export function startPalmSignCamera(onScan: (code: string, photo: string) => void, onError: (lost?: boolean) => void, wants: (code: string) => boolean = () => true,
     match: PalmSignMatch = (text) => text) {
     void loadPalmSignStampFont();
     let cancelled = false;
@@ -453,6 +458,11 @@ export function startPalmSignCamera(onScan: (code: string, photo: string) => voi
     const active = () => !cancelled && !!videoElement('palmSignVideo');
     const scan = async () => {
         if (!active()) return;
+        if (cameraEnded(stream)) {
+            void attachPalmSignStream(null);
+            onError(true);
+            return;
+        }
         if (elapsedSince(movedAt) < PALM_SIGN_SCROLL_PAUSE_MS) {
             timer = setTimeout(() => void scan(), PALM_SIGN_LIVE_GAP_MS);
             return;

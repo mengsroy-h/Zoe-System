@@ -283,7 +283,7 @@ export function handleDbListenerError(err, pathKey) {
     renderConnectionStatus();
     if (!firebaseState.dbListenerOutageNoticeShown) {
         firebaseState.dbListenerOutageNoticeShown = true;
-        showToast('⚠️ ដាចការទាញយកទិន្នន័យពី Server — តារាងអាចមិនទាន់សម័យ។ កំពុងព្យាយាមភ្ជាប់ឡើងវិញ...');
+        showToast('⚠️ ដាច់ការទាញយកទិន្នន័យពី Server — តារាងអាចមិនទាន់សម័យ។ កំពុងព្យាយាមភ្ជាប់ឡើងវិញ...');
     }
     scheduleDbListenerRecovery();
 }

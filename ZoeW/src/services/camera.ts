@@ -54,6 +54,12 @@ export function requestCameraPermission() {
             videoElement.srcObject = stream;
 
             setupTrackCapabilities(stream);
+            stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
+                if (scanState.currentStream !== stream) return;
+                stopCurrentStream();
+                showCameraClosedBox();
+                showToast('⚠️ កាមេរ៉ាត្រូវបានផ្តាច់ — សូមបើកកាមេរ៉ាម្តងទៀត។');
+            }));
 
             const beginScanning = () => {
                 if (!scanState.currentStream) return;

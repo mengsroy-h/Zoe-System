@@ -595,7 +595,7 @@ testToastAdmissionFixture();
     t.api.initDatabaseListeners();
     REAL_LISTENER_KEYS
         .forEach((p) => t.listenerCallbacks[p].errCb(new Error('permission_denied')));
-    const outage = t.log.toasts.filter((m) => m.indexOf('ដាចការទាញយកទិន្នន័យ') !== -1);
+    const outage = t.log.toasts.filter((m) => m.indexOf('ដាច់ការទាញយកទិន្នន័យ') !== -1);
     ok('សារដាច់ការតភ្ជាប់បង្ហាញតែ ១ ដង (មិនមែន ៦)', outage.length === 1, t.log.toasts);
 }
 

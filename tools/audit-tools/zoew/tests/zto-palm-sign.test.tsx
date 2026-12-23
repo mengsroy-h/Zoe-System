@@ -503,6 +503,24 @@ it('camera ស្កេនបាន ➜ ចាប់រូប · សម្លេ
     expect(button.textContent).toContain('Sign (1)');
     delete (navigator as any).vibrate;
 });
+it('⛔ A852 · កាមេរ៉ា Sign ដាច់ ឬបើកមិនបាន ➜ សារប្រាប់អ្វីដែលត្រូវធ្វើ · «🔄 កាមេរ៉ា» បើកវិញ ហើយសារចាស់មិននៅជាប់', async () => {
+    const { startPalmSignCamera } = await import('../../../../ZoeW/src/services/palm-sign-camera');
+    mount(<ZtoPalmSignModal />);
+    await act(async () => { await openDispatch([CODE]); });
+    const words = () => document.querySelector('.palm-sign-status')?.textContent || '';
+    const retry = () => act(async () => { (document.querySelector('.palm-sign-camera-retry') as HTMLButtonElement).click(); });
+    const failed = (lost?: boolean) => act(async () => vi.mocked(startPalmSignCamera).mock.calls.at(-1)![1](lost));
+    await failed(true);
+    expect(words()).toContain('⚠️ កាមេរ៉ាត្រូវបានផ្តាច់ — សូមចុច «🔄 កាមេរ៉ា» ដើម្បីបើកម្តងទៀត។');
+    const opened = vi.mocked(startPalmSignCamera).mock.calls.length;
+    await retry();
+    expect(vi.mocked(startPalmSignCamera).mock.calls.length).toBe(opened + 1);
+    expect(words()).not.toContain('ផ្តាច់');
+    await failed();
+    expect(words()).toContain('បើកកាមេរ៉ាមិនបាន');
+    await retry();
+    expect(words()).not.toContain('បើកកាមេរ៉ាមិនបាន');
+});
 it('✕ ដករូបកញ្ចប់ ➜ មិន Sign កញ្ចប់នោះ', async () => {
     await openReceipt([CODE, SECOND]);
     removePalmSignScan(SECOND);

@@ -9,7 +9,7 @@ import { showCameraClosedBox, stopCurrentStream, submitManualBarcode } from '../
 import { restoreDateFilter } from '../../ui/more-menu';
 import { closeSideDrawer } from '../../ui/page-nav';
 import { showToast } from '../../ui/toast';
-import { activeElementPicksValue, activeElementTakesText, elementOf, fieldValue, focusElementWithoutScroll, focusFieldAsIs, insertFieldText, isFieldFocused, pageTextIsSelected, pickedValue, restorePickedValue, setFieldValue, typeIntoElement, untypeFromElement, type PickedValue, type RefName } from '../refs';
+import { activeElementPicksValue, activeElementTakesText, elementOf, fieldValue, focusElementWithoutScroll, focusFieldAsIs, insertFieldText, isFieldFocused, pageTextIsSelected, pickedValue, replaceFieldText, restorePickedValue, setFieldValue, targetTakesText, typeIntoElement, untypeFromElement, type PickedValue, type RefName } from '../refs';
 import { isAndroidDevice } from '../../platform/native';
 import { glideEntryPanelCollapsed } from './entry-search';
 import { softKeyboardShown } from './modal-keyboard';
@@ -30,38 +30,42 @@ const US_PUNCTUATION: Record<string, string> = {
 };
 const BURST_KEEP_KEYS = new Set(['Shift', 'CapsLock', 'NumLock']);
 const SCANNER_FIELDS: readonly RefName[] = ['hwScannerInput', 'batchBarcodeInput'];
+const SEARCH_FIELDS: readonly RefName[] = ['entryListSearchInput', 'deletedSearchInput', 'customerDataTableSearchInput'];
+const FIELD_WINDOWS: Partial<Record<RefName, string>> = { batchBarcodeInput: 'batchScanModal', deletedSearchInput: 'recentlyDeletedModal', customerDataTableSearchInput: 'customerDataTableModal' };
 const MODAL_HOLD_FIELDS: readonly RefName[] = ['hwScannerInput', 'modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput'];
 
-interface HeldPiece {
+type BurstPath = 'page' | 'watch' | 'window';
+
+interface TypedKeys {
     el: Element | null;
     text: string;
-    owner: string;
-}
-
-interface HeldBreak {
-    lastKeyAt: number;
-    pieces: HeldPiece[];
-    typed: { el: Element | null; value: string; before: string } | null;
-    interrupted: boolean;
+    value: string;
+    before: string;
 }
 
 interface HeldKeys {
-    scan: string;
     text: string;
     el: Element | null;
-    broken: RefName | null | false;
-    timer: ReturnType<typeof setTimeout> | null;
     owner: string;
-    tailOf: HeldBreak | null;
+    timer: ReturnType<typeof setTimeout> | null;
 }
 
 interface ScanBurst {
-    count: number;
+    path: BurstPath;
     at: number;
-    field: RefName | null;
+    until: number;
+    count: number;
+    total: number;
+    trust: number;
     text: string;
-    leftover: boolean;
+    untold: string;
+    sure: boolean;
     paused: boolean;
+    broken: boolean;
+    leftover: boolean;
+    field: RefName | null;
+    before: string;
+    typed: TypedKeys | null;
 }
 
 interface PickedBefore extends PickedValue {
@@ -70,7 +74,10 @@ interface PickedBefore extends PickedValue {
     scanned: boolean;
 }
 
-const NO_BURST: ScanBurst = { count: 0, at: -Infinity, field: null, text: '', leftover: false, paused: false };
+const NO_BURST: ScanBurst = {
+    path: 'page', at: -Infinity, until: -Infinity, count: 0, total: 0, trust: 0, text: '', untold: '',
+    sure: false, paused: false, broken: false, leftover: false, field: null, before: '', typed: null
+};
 
 let scanBurst: ScanBurst = NO_BURST;
 let pickedBefore: PickedBefore | null = null;
@@ -78,34 +85,40 @@ let lastKeyDownAt = -Infinity;
 let scanEndedAt = -Infinity;
 let unsentTimer: ReturnType<typeof setTimeout> | null = null;
 let heldKeys: HeldKeys | null = null;
-let heldBreak: HeldBreak | null = null;
+
+function topModal(): string {
+    const stack = Array.isArray(uiState.modalStack) ? uiState.modalStack : [];
+    return String(stack[stack.length - 1] || '');
+}
 
 function heldOwner(): string {
-    const stack = Array.isArray(uiState.modalStack) ? uiState.modalStack : [];
-    return String(stack[stack.length - 1] || '') + '\n' + String(scanState.pendingBarcode || '');
+    return topModal() + '\n' + String(scanState.pendingBarcode || '');
 }
 
-function tellInterruptedScan(): void {
-    showToast('⚠️ ការស្កេនត្រូវបានកាត់ដោយការផ្អាករបស់ម៉ាស៊ីនស្កេន — មិនបានបញ្ចូល Barcode ទេ។ សូមស្កេនម្ដងទៀត។');
+function tellInterruptedScan(takenBack = ''): void {
+    showToast(`⚠️ ការស្កេនត្រូវបានកាត់ដោយការផ្អាករបស់ម៉ាស៊ីនស្កេន — មិនបានបញ្ចូល Barcode ទេ${takenBack && ` ហើយ (${takenBack}) ត្រូវបានដកចេញពីប្រអប់វិញ`}។ សូមស្កេនម្ដងទៀត។`);
 }
 
-function interruptedScan(held: HeldKeys): void {
-    const typed = held.tailOf && held.tailOf.typed;
-    if (typed) untypeFromElement(typed.el, typed.value, typed.before);
-    if (held.broken) setFieldValue(held.broken, '');
-    tellInterruptedScan();
+function tellUnsentScan(code: string): void {
+    showToast(`⚠️ ការស្កេន (${code}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន ➜ មិនបានបញ្ចូលក្នុងផ្ទាំងទេ។ សូមកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab រួចស្កេនម្ដងទៀត។`);
 }
 
-function typeHeldPieces(pieces: HeldPiece[], lastKeyAt: number): void {
-    let typed: HeldBreak['typed'] = null;
-    const owner = heldOwner();
-    for (const piece of pieces) {
-        if (piece.owner !== owner) continue;
-        const el = piece.el as HTMLInputElement | null;
-        const before = typed && typed.el === piece.el ? typed.before : (el && typeof el.value === 'string' ? el.value : '');
-        if (typeIntoElement(piece.el, piece.text)) typed = { el: piece.el, value: el ? el.value : '', before };
-    }
-    heldBreak = { lastKeyAt, pieces: [], typed, interrupted: false };
+function takeBackTyped({ typed }: ScanBurst): string {
+    return typed && untypeFromElement(typed.el, typed.value, typed.before) ? typed.text : '';
+}
+
+function typeBack(el: HTMLInputElement | null, text: string): void {
+    const before = el && typeof el.value === 'string' ? el.value : '';
+    if (!typeIntoElement(el, text)) return;
+    const last = scanBurst.typed && scanBurst.typed.el === el && scanBurst.typed.value === before ? scanBurst.typed : { text: '', before };
+    scanBurst = { ...scanBurst, typed: { el, text: last.text + text, value: el!.value, before: last.before } };
+}
+
+function tellCutScan(run: ScanBurst): void {
+    const takenBack = takeBackTyped(run);
+    if (run.field && fieldValue(run.field)) replaceFieldText(run.field, run.field === 'hwScannerInput' ? '' : run.before);
+    if (run.broken && !takenBack) showToast('⚠️ ការស្កេនត្រូវបានកាត់ដោយផ្ទាំងដែលទើបបើក — សូមស្កេនម្ដងទៀត។');
+    else tellInterruptedScan(takenBack);
 }
 
 export function usLayoutChar(code: string, shift: boolean, caps = false): string {
@@ -138,8 +151,7 @@ function drawerIsOpen(): boolean {
 function scannerCaptureField(): RefName | null {
     if (drawerIsOpen() || securityState.appIsLocked || activeElementTakesText()) return null;
     if (!uiState.isModalOpen) return uiState.currentAppPage === 'entry' ? 'hwScannerInput' : null;
-    const stack = Array.isArray(uiState.modalStack) ? uiState.modalStack : [];
-    return stack[stack.length - 1] === 'batchScanModal' ? 'batchBarcodeInput' : null;
+    return topModal() === 'batchScanModal' ? 'batchBarcodeInput' : null;
 }
 
 function focusScannerField(name: RefName, field: HTMLInputElement): boolean {
@@ -147,11 +159,8 @@ function focusScannerField(name: RefName, field: HTMLInputElement): boolean {
     return name === 'hwScannerInput' && glideEntryPanelCollapsed(false) && focusElementWithoutScroll(field);
 }
 
-function scannerFieldOf(target: EventTarget | null): RefName | null {
-    for (const name of SCANNER_FIELDS) {
-        if (target && elementOf(name) === target) return name;
-    }
-    return null;
+function fieldAmong(names: readonly RefName[], target: EventTarget | null): RefName | null {
+    return names.find((name) => !!target && elementOf(name) === target) || null;
 }
 
 function forgetScanBurst(): void {
@@ -177,9 +186,56 @@ function repeatsScanSuffix(e: KeyboardEvent, at: number): boolean {
     return (e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && withinSuffixGap(at - scanEndedAt);
 }
 
+function burstGoesOn(at: number): boolean {
+    return scanBurst.count > 0 && at >= scanBurst.at && at <= scanBurst.until;
+}
+
+function personMayType(path: BurstPath): boolean {
+    return path === 'watch' ? activeElementPicksValue() : path === 'page' || activeElementTakesText();
+}
+
+function nextBurst(path: BurstPath, ch: string, at: number, alone: boolean): ScanBurst {
+    const run = burstGoesOn(at) ? scanBurst : NO_BURST;
+    const gap = at - run.at;
+    const person = personMayType(path);
+    const quick = gap <= SCANNER_KEY_GAP_MS;
+    const near = quick || (withinSuffixGap(gap) && (!person || run.count >= SCANNER_MIN_CHARS));
+    const count = quick ? run.count + 1 : 1;
+    const certain = count >= SCANNER_MIN_CHARS;
+    const sure = certain || run.sure;
+    const trust = certain || (sure && !person) ? 0 : run.count ? run.trust + (near ? 1 : -1) : person && !alone ? -2 : 0;
+    const rest = sure || !person ? SCANNER_LEFTOVER_MS : trust < 0 ? SCANNER_SUFFIX_GAP_MS : SCANNER_UNSENT_NOTICE_MS;
+    const text = run.text + ch;
+    return {
+        ...run, path, at, until: sure && trust < 0 ? run.until : at + rest, count, total: run.total + 1, trust, text, untold: certain ? text : run.untold,
+        sure, paused: run.paused || (run.count > 0 && !quick), broken: run.broken || (path === 'window' && run.count > 0 && run.path !== path)
+    };
+}
+
+function suffixEndsScan(at: number): boolean {
+    const { path, count, total, trust, sure } = scanBurst;
+    const gap = at - scanBurst.at;
+    if (!count || !(gap >= 0 && gap <= SCANNER_UNSENT_NOTICE_MS)) return false;
+    const near = withinSuffixGap(gap);
+    if (path === 'page') return sure && (near || total >= SCANNER_SURE_CHARS);
+    const person = personMayType(path);
+    if (sure && (path === 'watch' || !person || count >= SCANNER_MIN_CHARS)) return true;
+    const close = gap <= SCANNER_KEY_GAP_MS || (!person && near);
+    if (path === 'watch' && person && near && total > PICKER_TYPED_MAX_CHARS) return true;
+    return trust + (close ? 1 : -1) >= 0 && (sure || (close && total >= SCANNER_MIN_CHARS));
+}
+
+function scannerKeyIsStuck(e: KeyboardEvent, at: number): boolean {
+    if (!e.repeat) return false;
+    if (e.key === 'Enter' || e.key === 'Tab') return Number.isFinite(scanEndedAt) && lastKeyDownAt === scanEndedAt;
+    const ch = scannerKeyChar(e);
+    if (!ch || !burstGoesOn(at) || scanBurst.trust < 0 || !scanBurst.text.endsWith(ch)) return false;
+    return scanBurst.sure || !scanBurst.field || !SEARCH_FIELDS.includes(scanBurst.field);
+}
+
 export function scannerEndsBurst(e: KeyboardEvent): boolean {
     const at = Number(e.timeStamp);
-    return repeatsScanSuffix(e, at) || (!e.shiftKey && !e.repeat && scanBurst.count >= SCANNER_MIN_CHARS && withinSuffixGap(at - scanBurst.at));
+    return repeatsScanSuffix(e, at) || scannerKeyIsStuck(e, at) || (!e.shiftKey && !e.repeat && suffixEndsScan(at));
 }
 
 function dropUnsentNotice(): void {
@@ -187,46 +243,45 @@ function dropUnsentNotice(): void {
     unsentTimer = null;
 }
 
-function watchUnsentScan(name: RefName): void {
-    const code = scanBurst.text;
-    if (scanBurst.count < SCANNER_SURE_CHARS) return;
+function tellHeldScan(): void {
+    const run = scanBurst;
+    const cut = (run.broken || run.paused) && (run.trust > 0 || run.count >= SCANNER_MIN_CHARS);
+    scanBurst = { ...run, untold: '', typed: cut ? null : run.typed };
+    if (cut) tellCutScan(run);
+    else tellUnsentScan(run.untold);
+}
+
+function watchUnsentBurst(): void {
+    const { path, field, text, total, sure, trust, paused } = scanBurst;
+    if (!sure || trust < 0 || (path !== 'window' && total < SCANNER_SURE_CHARS)) return;
     unsentTimer = setTimeout(() => {
         unsentTimer = null;
-        if (!fieldValue(name).endsWith(code)) return;
-        showToast(name === 'hwScannerInput'
-            ? `⚠️ ការស្កេន (${code}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន ➜ មិនទាន់បានបញ្ចូលទេ។ សូមចុច «បញ្ជូន» ឬកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab។`
-            : `⚠️ ការស្កេន (${code}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន — សូមកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab ដើម្បីឲ្យ Barcode នីមួយៗចុះបន្ទាត់ថ្មី។`);
+        if (securityState.appIsLocked || !sessionUserActionAllowed('scan')) return;
+        if (path === 'window') {
+            if (scanBurst.untold) tellHeldScan();
+        } else if (path === 'watch') {
+            if (paused) tellInterruptedScan();
+            else showToast(`⚠️ ការស្កេន (${text}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន ➜ មិនបានបញ្ចូលទេ។ សូមកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab រួចស្កេននៅទំព័រស្កេន។`);
+        } else if (field && SCANNER_FIELDS.includes(field) && fieldValue(field).endsWith(text)) {
+            showToast(field === 'hwScannerInput'
+                ? `⚠️ ការស្កេន (${text}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន ➜ មិនទាន់បានបញ្ចូលទេ។ សូមចុច «បញ្ជូន» ឬកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab។`
+                : `⚠️ ការស្កេន (${text}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន — សូមកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab ដើម្បីឲ្យ Barcode នីមួយៗចុះបន្ទាត់ថ្មី។`);
+        }
     }, SCANNER_UNSENT_NOTICE_MS);
 }
 
-function watchUnsentRun(): void {
-    const code = scanBurst.text;
-    if (scanBurst.count < SCANNER_SURE_CHARS || scanBurst.paused) return;
-    unsentTimer = setTimeout(() => {
-        unsentTimer = null;
-        if (securityState.appIsLocked) return;
-        showToast(`⚠️ ការស្កេន (${code}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន ➜ មិនបានបញ្ចូលទេ។ សូមកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab រួចស្កេននៅទំព័រស្កេន។`);
-    }, SCANNER_UNSENT_NOTICE_MS);
-}
-
-function splitFromLeftover(name: RefName, typed: string): void {
-    const value = fieldValue(name);
-    if (name !== 'hwScannerInput') {
-        const head = value.endsWith(typed) ? value.slice(0, value.length - typed.length) : '';
-        if (head && !/[\s,;]$/.test(head)) setFieldValue(name, head + '\n' + typed);
-        return;
-    }
-    const leftover = (value.endsWith(typed) ? value.slice(0, value.length - typed.length) : value).trim();
-    if (!leftover) return;
-    setFieldValue(name, typed);
-    showToast(`⚠️ អក្សរចាស់ (${leftover}) ក្នុងប្រអប់ Barcode មិនបានបញ្ចូលទេ — ប្រើតែ Barcode ដែលទើបស្កេន។`);
+function placeScan({ field, before }: ScanBurst, scan: string): void {
+    if (!field) return;
+    const old = field === 'hwScannerInput' && fieldValue(field) !== scan ? before.trim() : '';
+    const list = field === 'batchBarcodeInput' ? before : '';
+    replaceFieldText(field, list + (!list || /[\s,;]$/.test(list) ? '' : '\n') + scan);
+    if (old) showToast(`⚠️ អក្សរចាស់ (${old}) ក្នុងប្រអប់ Barcode មិនបានបញ្ចូលទេ — ប្រើតែ Barcode ដែលទើបស្កេន។`);
 }
 
 function scannerHoldScope(): boolean {
     if (!uiState.isModalOpen || securityState.appIsLocked || (softKeyboardShown() && !isAndroidDevice())) return false;
-    const stack = Array.isArray(uiState.modalStack) ? uiState.modalStack : [];
-    if (stack[stack.length - 1] === 'batchScanModal') return false;
-    if (stack[stack.length - 1] === 'ztoPalmSignModal') return true;
+    if (topModal() === 'batchScanModal') return false;
+    if (topModal() === 'ztoPalmSignModal') return true;
     const active = document.activeElement;
     if (active && MODAL_HOLD_FIELDS.some((name) => elementOf(name) === active)) return true;
     return !activeElementTakesText() && !activeElementPicksValue();
@@ -240,15 +295,13 @@ function scannerWatchScope(): boolean {
     return uiState.currentAppPage !== 'entry' && !activeElementTakesText();
 }
 
-function watchScannerKey(e: KeyboardEvent, at: number): void {
-    const gap = at - scanBurst.at;
-    const near = withinSuffixGap(gap);
+function watchScannerKey(e: KeyboardEvent, at: number, alone: boolean): void {
     if (e.key === 'Enter' || e.key === 'Tab') {
         const run = scanBurst;
         const before = pickedBefore;
+        const ended = !(e.key === 'Tab' && e.shiftKey) && suffixEndsScan(at);
         forgetScanBurst();
-        if (!near || run.count < SCANNER_MIN_CHARS || (e.key === 'Tab' && e.shiftKey)) return;
-        if (before && run.paused && !before.scanned && run.count <= PICKER_TYPED_MAX_CHARS) return;
+        if (!ended) return;
         scanEndedAt = at;
         e.preventDefault();
         e.stopPropagation();
@@ -273,17 +326,14 @@ function watchScannerKey(e: KeyboardEvent, at: number): void {
         if (!BURST_KEEP_KEYS.has(e.key)) forgetScanBurst();
         return;
     }
-    const going = near && scanBurst.count > 0;
-    if (!going) notePickedValue();
-    scanBurst = going
-        ? { count: scanBurst.count + 1, at, field: null, text: scanBurst.text + ch, leftover: false, paused: scanBurst.paused || gap > SCANNER_KEY_GAP_MS }
-        : { count: 1, at, field: null, text: ch, leftover: false, paused: false };
-    if (pickedBefore && !pickedBefore.scanned && !scanBurst.paused && scanBurst.count >= SCANNER_MIN_CHARS) {
+    if (!burstGoesOn(at)) notePickedValue();
+    scanBurst = nextBurst('watch', ch, at, alone);
+    if (pickedBefore && !pickedBefore.scanned && scanBurst.sure) {
         pickedBefore.scanned = true;
         undoPickedValue(pickedBefore);
     }
     if (pickedBefore && pickedBefore.scanned) e.preventDefault();
-    watchUnsentRun();
+    watchUnsentBurst();
 }
 
 function dropHeldKeys(): void {
@@ -291,161 +341,189 @@ function dropHeldKeys(): void {
     heldKeys = null;
 }
 
-function releaseHeldKeys(nextKeyAt?: number): void {
+function settleHeldKeys(): void {
     const held = heldKeys;
     if (!held) return;
-    if (!sessionUserActionAllowed('scan')) { dropHeldKeys(); forgetScanBurst(); heldBreak = null; return; }
-    const scanned = scanBurst.count >= SCANNER_MIN_CHARS;
-    const lastKeyAt = scanBurst.at;
-    const paused = typeof nextKeyAt === 'number' && nextKeyAt - lastKeyAt >= 0 && nextKeyAt - lastKeyAt <= SCANNER_SUFFIX_GAP_MS;
-    const head = held.tailOf;
-    const interrupted = scanned || !!(head && head.interrupted);
     dropHeldKeys();
+    if (!sessionUserActionAllowed('scan')) { forgetScanBurst(); return; }
+    const { sure, trust, untold } = scanBurst;
+    if (sure && trust > 0) return;
+    if (untold && trust < 0) tellUnsentScan(untold);
+    if (trust < 0) scanBurst = { ...scanBurst, untold: '' };
+    if (held.owner === heldOwner()) typeBack(held.el as HTMLInputElement | null, held.text);
+}
+
+function endBurstByPerson(): void {
+    settleHeldKeys();
+    if (scanBurst.path === 'window' && scanBurst.untold) tellHeldScan();
     forgetScanBurst();
-    heldBreak = null;
-    if (paused) {
-        if (held.broken) setFieldValue(held.broken, '');
-        heldBreak = { lastKeyAt, pieces: interrupted ? [] : (head ? head.pieces : []).concat([{ el: held.el, text: held.text, owner: held.owner }]),
-            typed: head ? head.typed : null, interrupted };
-        return;
-    }
-    if (interrupted && (head || !scanned)) {
-        interruptedScan(held);
-        return;
-    }
-    if (!scanned) {
-        typeHeldPieces((head ? head.pieces : []).concat([{ el: held.el, text: held.text, owner: held.owner }]), lastKeyAt);
-        return;
-    }
-    if (held.broken) setFieldValue(held.broken, '');
-    showToast(`⚠️ ការស្កេន (${held.scan}) គ្មាន Enter/Tab ពីម៉ាស៊ីនស្កេន ➜ មិនបានបញ្ចូលក្នុងផ្ទាំងទេ។ សូមកំណត់ម៉ាស៊ីនស្កេនឲ្យបញ្ចប់ដោយ Enter ឬ Tab រួចស្កេនម្ដងទៀត។`);
 }
 
-function continuesHeldBurst(e: KeyboardEvent, at: number): boolean {
-    const gap = at - scanBurst.at;
-    if (e.repeat || !(gap >= 0)) return false;
-    if (e.key === 'Enter' || e.key === 'Tab') return !(e.key === 'Tab' && e.shiftKey) && scanBurst.count >= SCANNER_MIN_CHARS && gap <= SCANNER_SUFFIX_GAP_MS;
-    if (BURST_KEEP_KEYS.has(e.key)) return true;
-    return gap <= SCANNER_KEY_GAP_MS && !!scannerKeyChar(e);
-}
-
-function holdScannerKey(e: KeyboardEvent, at: number): void {
+function holdScannerKey(e: KeyboardEvent, at: number, alone: boolean): void {
     if (e.key === 'Enter' || e.key === 'Tab') {
-        const held = heldKeys;
-        forgetScanBurst();
-        if (!held) return;
+        if ((e.key === 'Tab' && e.shiftKey) || !suffixEndsScan(at)) { endBurstByPerson(); return; }
+        const run = scanBurst;
         dropHeldKeys();
-        heldBreak = null;
+        forgetScanBurst();
         scanEndedAt = at;
         e.preventDefault();
         e.stopPropagation();
-        if (held.tailOf) {
-            interruptedScan(held);
-            return;
-        }
-        if (held.broken === false) {
-            if (!acceptPalmSignBarcode(held.scan)) queueScannedCode(held.scan);
-            return;
-        }
-        if (held.broken) setFieldValue(held.broken, '');
-        showToast('⚠️ ការស្កេនត្រូវបានកាត់ដោយផ្ទាំងដែលទើបបើក — សូមស្កេនម្ដងទៀត។');
+        if (run.path !== 'window') tellCutScan({ ...run, broken: true });
+        else if (run.broken || run.paused) tellCutScan(run);
+        else if (!acceptPalmSignBarcode(run.text)) queueScannedCode(run.text);
         return;
     }
     const ch = scannerKeyChar(e);
     if (!ch) {
-        if (!BURST_KEEP_KEYS.has(e.key)) forgetScanBurst();
+        if (!BURST_KEEP_KEYS.has(e.key)) endBurstByPerson();
         return;
     }
-    const gap = at - scanBurst.at;
-    const fast = gap >= 0 && gap <= SCANNER_KEY_GAP_MS;
     e.preventDefault();
-    if (!heldKeys) {
-        const head = heldBreak && at - heldBreak.lastKeyAt >= 0 && at - heldBreak.lastKeyAt <= SCANNER_SUFFIX_GAP_MS ? heldBreak : null;
-        if (heldBreak && !head && heldBreak.pieces.length) typeHeldPieces(heldBreak.pieces, heldBreak.lastKeyAt);
-        heldBreak = null;
-        heldKeys = { scan: '', text: '', el: document.activeElement, broken: fast && scanBurst.count > 0 ? scanBurst.field : false, timer: null,
-            owner: heldOwner(), tailOf: head };
+    const el = document.activeElement;
+    const owner = heldOwner();
+    const next = nextBurst('window', ch, at, alone);
+    if (heldKeys && ((next.count === 1 && (next.total === 1 || next.trust < 0)) || heldKeys.el !== el || heldKeys.owner !== owner)) settleHeldKeys();
+    scanBurst = nextBurst('window', ch, at, alone);
+    watchUnsentBurst();
+    if (scanBurst.count >= SCANNER_MIN_CHARS) {
+        dropHeldKeys();
+        if (!scanBurst.paused) {
+            takeBackTyped(scanBurst);
+            scanBurst = { ...scanBurst, typed: null };
+        }
+        return;
     }
-    const held = heldKeys;
-    scanBurst = { count: fast ? scanBurst.count + 1 : 1, at, field: null, text: '', leftover: false, paused: false };
-    held.scan += ch;
-    held.text += e.key;
-    if (held.timer !== null) clearTimeout(held.timer);
-    held.timer = setTimeout(() => releaseHeldKeys(), scanBurst.count >= 2 || held.tailOf ? SCANNER_SUFFIX_GAP_MS : SCANNER_KEY_GAP_MS);
+    if (!heldKeys) heldKeys = { text: '', el, owner, timer: null };
+    heldKeys.text += e.key;
+    if (heldKeys.timer !== null) clearTimeout(heldKeys.timer);
+    heldKeys.timer = setTimeout(settleHeldKeys, scanBurst.count >= 2 ? SCANNER_SUFFIX_GAP_MS : SCANNER_KEY_GAP_MS);
+}
+
+function burstStaysIn(path: BurstPath, at: number): boolean {
+    if (scanBurst.path !== path || !burstGoesOn(at)) return false;
+    if (scanBurst.count > 1 && withinSuffixGap(at - scanBurst.at)) return true;
+    if (activeElementTakesText() && !isFieldFocused('hwScannerInput')) return false;
+    return scanBurst.sure || at - scanBurst.at < SCANNER_UNSENT_NOTICE_MS;
+}
+
+function burstField(at: number): RefName | null {
+    const { path, field, count, sure, at: last } = scanBurst;
+    if (path !== 'page' || !field || securityState.appIsLocked || !burstGoesOn(at)) return null;
+    return count > 1 || sure || at - last <= SCANNER_KEY_GAP_MS || isFieldFocused(field) || !activeElementTakesText() ? field : null;
+}
+
+function burstLostItsField(at: number): boolean {
+    const field = burstField(at);
+    return !!field && (uiState.isModalOpen ? topModal() : '') !== (FIELD_WINDOWS[field] || '');
 }
 
 export function noteScannerKeyDown(e: KeyboardEvent): void {
     if (!e || e.defaultPrevented) return;
-    dropUnsentNotice();
-    if (!sessionUserActionAllowed('scan')) { dropHeldKeys(); forgetScanBurst(); heldBreak = null; return; }
+    if (!sessionUserActionAllowed('scan')) { dropUnsentNotice(); dropHeldKeys(); forgetScanBurst(); return; }
     const at = Number(e.timeStamp);
-    const idle = at - lastKeyDownAt;
+    if (scannerKeyIsStuck(e, at)) {
+        lastKeyDownAt = at;
+        if (e.key === 'Enter' || e.key === 'Tab') scanEndedAt = at;
+        else {
+            settleHeldKeys();
+            if (scanBurst.path === 'window' && !scanBurst.sure) typeBack(document.activeElement as HTMLInputElement | null, e.key);
+            scanBurst = { ...scanBurst, at, until: at + SCANNER_LEFTOVER_MS };
+            dropUnsentNotice();
+            watchUnsentBurst();
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+    }
+    if (!BURST_KEEP_KEYS.has(e.key)) dropUnsentNotice();
+    const idle = lastKeyDownAt === scanEndedAt ? Infinity : at - lastKeyDownAt;
+    const alone = idle > SCANNER_UNSENT_NOTICE_MS;
     if (!BURST_KEEP_KEYS.has(e.key)) lastKeyDownAt = at;
-    if (heldKeys && !continuesHeldBurst(e, at)) releaseHeldKeys(scannerKeyChar(e) ? at : undefined);
-    if (e.repeat) return;
+    if (e.repeat) { settleHeldKeys(); return; }
     if (repeatsScanSuffix(e, at)) {
         scanEndedAt = at;
         e.preventDefault();
         e.stopPropagation();
         return;
     }
-    scanEndedAt = -Infinity;
-    if (heldKeys || scannerHoldScope()) {
-        holdScannerKey(e, at);
+    if (!BURST_KEEP_KEYS.has(e.key)) scanEndedAt = -Infinity;
+    if (scannerHoldScope() || burstStaysIn('window', at) || burstLostItsField(at)) {
+        holdScannerKey(e, at, alone);
         return;
     }
-    if (scannerWatchScope()) {
-        watchScannerKey(e, at);
+    settleHeldKeys();
+    const watched = scannerWatchScope();
+    if (watched || burstStaysIn('watch', at)) {
+        watchScannerKey(e, at, alone);
+        if (!watched && scannerKeyChar(e)) e.preventDefault();
         return;
     }
-    const inField = scannerFieldOf(e.target);
+    const own = burstField(at);
+    const focused = fieldAmong([...SCANNER_FIELDS, ...SEARCH_FIELDS], e.target);
     if (e.key === 'Tab' || e.key === 'Enter') {
-        const gap = at - scanBurst.at;
-        const ended = scanBurst.count >= SCANNER_MIN_CHARS && withinSuffixGap(gap);
+        const run = scanBurst;
+        const ended = !e.shiftKey && suffixEndsScan(at);
         forgetScanBurst();
-        if (ended && !e.shiftKey) scanEndedAt = at;
-        const field = inField ? elementOf<HTMLInputElement>(inField) : null;
-        if (!field || e.key !== 'Tab' || !ended || e.shiftKey || !field.value.trim()) return;
-        if (inField !== 'hwScannerInput') {
-            if (insertFieldText(inField, '\n')) e.preventDefault();
-            return;
-        }
+        if (!ended) return;
+        scanEndedAt = at;
+        if (!own) return;
+        if (run.leftover && run.total >= SCANNER_SURE_CHARS) placeScan(run, run.text);
+        if (!fieldValue(own).trim() || (e.key === 'Enter' && focused === own)) return;
         e.preventDefault();
-        submitManualBarcode();
+        if (own === 'hwScannerInput') submitManualBarcode();
+        else if (own === 'batchBarcodeInput') insertFieldText(own, '\n');
         return;
     }
-    const target = inField || scannerCaptureField();
+    if (!own) forgetScanBurst();
+    const target = own || focused || scannerCaptureField();
     const field = target ? elementOf<HTMLInputElement>(target) : null;
     if (!target || !field) {
         forgetScanBurst();
         return;
     }
     const ch = scannerKeyChar(e);
-    if (!ch) {
+    if (!ch || (ch !== e.key && SEARCH_FIELDS.includes(target))) {
         if (!BURST_KEEP_KEYS.has(e.key)) forgetScanBurst();
         return;
     }
-    const gap = at - scanBurst.at;
-    const fast = gap >= 0 && gap <= SCANNER_KEY_GAP_MS;
-    scanBurst = fast ? { ...scanBurst, count: scanBurst.count + 1, at, field: target, text: scanBurst.text + ch }
-        : { count: 1, at, field: target, text: ch, leftover: idle > SCANNER_LEFTOVER_MS && !!field.value, paused: false };
-    if (scanBurst.leftover && scanBurst.count === SCANNER_SURE_CHARS) splitFromLeftover(target, scanBurst.text.slice(0, -1));
-    watchUnsentScan(target);
-    if (inField) {
+    const before = own ? scanBurst.before : field.value;
+    const leftover = own ? scanBurst.leftover : idle > SCANNER_LEFTOVER_MS && !!before;
+    scanBurst = { ...nextBurst('page', ch, at, alone), until: at + SCANNER_LEFTOVER_MS, field: target, before, leftover };
+    if (leftover && scanBurst.sure && scanBurst.total >= SCANNER_SURE_CHARS) {
+        placeScan(scanBurst, scanBurst.text.slice(0, -1));
+        scanBurst = { ...scanBurst, leftover: false };
+    }
+    watchUnsentBurst();
+    if (focused === target) {
         if (ch !== e.key && insertFieldText(target, ch)) e.preventDefault();
         return;
     }
-    if (focusScannerField(target, field) && insertFieldText(target, ch)) e.preventDefault();
+    if ((own || focusScannerField(target, field)) && insertFieldText(target, ch)) e.preventDefault();
+}
+
+export function noteScannerClick(e: Event): void {
+    const { path, count, total, sure, at, field } = scanBurst;
+    const gap = Math.abs(Number(e.timeStamp) - at);
+    const sending = count > 0 && gap <= SCANNER_SUFFIX_GAP_MS;
+    if (!sending && (!sure || (path === 'page' && total >= SCANNER_SURE_CHARS))) forgetScanBurst();
+    else if (field && path === 'page') {
+        scanBurst = { ...scanBurst, leftover: true };
+        if (sending && (count > 1 || gap <= SCANNER_KEY_GAP_MS) && !targetTakesText(e.target)) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }
+    if (lastKeyDownAt !== scanEndedAt) lastKeyDownAt = -Infinity;
 }
 
 export function setupHardwareScanner() {
     dropHeldKeys();
     dropUnsentNotice();
     forgetScanBurst();
-    heldBreak = null;
     lastKeyDownAt = -Infinity;
     scanEndedAt = -Infinity;
     document.addEventListener('keydown', noteScannerKeyDown, true);
+    document.addEventListener('click', noteScannerClick, true);
     document.addEventListener('click', (e) => {
         const clickTarget = e.target as any;
         if (scannerFieldKeepsFocus() && !pageTextIsSelected() && clickTarget.tagName !== 'INPUT' && clickTarget.tagName !== 'TEXTAREA' && clickTarget.tagName !== 'SELECT' && clickTarget.tagName !== 'BUTTON' && clickTarget.tagName !== 'A') {

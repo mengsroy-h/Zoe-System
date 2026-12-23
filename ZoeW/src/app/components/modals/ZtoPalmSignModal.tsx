@@ -75,7 +75,8 @@ function SignForm() {
     useEffect(() => {
         if (!canScan) return;
         return startPalmSignCamera((code, photo) => acceptPalmSignBarcode(code, photo),
-            () => setMessage('បើកកាមេរ៉ាមិនបាន។ សូមអនុញ្ញាតកាមេរ៉ា ឬជ្រើសរូបពី Gallery។'), palmSignWantsFrame, palmSignCodeOf);
+            (lost) => setMessage(lost ? '⚠️ កាមេរ៉ាត្រូវបានផ្តាច់ — សូមចុច «🔄 កាមេរ៉ា» ដើម្បីបើកម្តងទៀត។'
+                : 'បើកកាមេរ៉ាមិនបាន។ សូមអនុញ្ញាតកាមេរ៉ា ឬជ្រើសរូបពី Gallery។'), palmSignWantsFrame, palmSignCodeOf);
     }, [cameraEpoch, canScan]);
     const addBarcode = (raw: string) => {
         if (disabled) return;
@@ -112,7 +113,7 @@ function SignForm() {
             <div className="palm-sign-camera">
                 <video id="palmSignVideo" ref={refTo('palmSignVideo')} poster={BLANK_VIDEO_POSTER} autoPlay playsInline muted className="palm-sign-video" />
                 {canScan ? <span className="palm-sign-frame" aria-hidden="true" /> : <span className="palm-sign-camera-idle">{idle}</span>}
-                {canScan ? <button type="button" className="palm-sign-camera-retry" onClick={() => setCameraEpoch((value) => value + 1)}>🔄 កាមេរ៉ា</button> : null}
+                {canScan ? <button type="button" className="palm-sign-camera-retry" onClick={() => { setMessage(''); setCameraEpoch((value) => value + 1); }}>🔄 កាមេរ៉ា</button> : null}
             </div>
             {!allReceived && locationStatus !== 'ready' && locationStatus !== 'idle' ? <p className="palm-sign-hint" role="status" aria-live="polite">
                 {locationStatus === 'waiting' ? '📍 កំពុងរកទីតាំង GPS សម្រាប់ដាក់លើរូបភាព…'

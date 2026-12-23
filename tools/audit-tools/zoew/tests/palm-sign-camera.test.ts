@@ -74,6 +74,34 @@ it('ខ្ចី stream កាមេរ៉ាដែលបើករួច ➜ ប
     expect(noteAppLockExcuse).not.toHaveBeenCalled();
     expect(stopTrack).not.toHaveBeenCalled();
 });
+const endable = () => {
+    const track = Object.assign(new EventTarget(), { readyState: 'live', stop: () => { track.readyState = 'ended'; } });
+    return { getTracks: () => [track], getVideoTracks: () => [track], stop: track.stop, taken: () => { track.stop(); track.dispatchEvent(new Event('ended')); } } as any;
+};
+it.each([['App ផ្សេងយកកាមេរ៉ារបស់ផ្ទាំង Sign', false, 'taken'], ['App ផ្សេងយកកាមេរ៉ាខ្ចីពីទំព័រស្កេន', true, 'taken'], ['ទំព័រលាក់ ➜ App បិទកាមេរ៉ាទំព័រស្កេនដែលផ្ទាំង Sign កំពុងខ្ចី (គ្មាន event)', true, 'stop']])(
+    '⛔ A852 · %s ➜ កញ្ចប់បន្ទាប់មិនយករូបកករបស់កញ្ចប់មុន · ផ្ទាំងដោះរូប ហើយប្រាប់តែម្តង · បិទផ្ទាំងហើយ ➜ ស្ងាត់', async (_name, borrowed, how) => {
+        const live = endable(), late = endable(), onError = vi.fn(), quiet = vi.fn();
+        const open = async (camera: any, error: typeof onError) => {
+            if (borrowed) scanState.currentStream = camera; else vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValue(camera);
+            vi.mocked(videoElement).mockReturnValue({ readyState: 4, videoWidth: 1920, videoHeight: 1080, srcObject: camera } as any);
+            const close = startPalmSignCamera(vi.fn(), error);
+            await vi.waitFor(() => expect(attachPalmSignStream).toHaveBeenLastCalledWith(camera));
+            return close;
+        };
+        const close = await open(live, onError);
+        expect(await capturePalmSignPhoto()).toBe('frame-1');
+        live[how]();
+        expect(await capturePalmSignPhoto()).toBe('');
+        await vi.waitFor(() => expect(onError.mock.calls).toEqual([[true]]));
+        expect(attachPalmSignStream).toHaveBeenLastCalledWith(null);
+        await new Promise((resolve) => setTimeout(resolve, PALM_SIGN_LIVE_GAP_MS * 4));
+        expect(onError).toHaveBeenCalledOnce();
+        close();
+        (await open(late, quiet))();
+        late[how]();
+        await new Promise((resolve) => setTimeout(resolve, PALM_SIGN_LIVE_GAP_MS * 4));
+        expect(quiet).not.toHaveBeenCalled();
+    });
 it('Barcode ដដែលនៅមុខកាមេរ៉ា ហើយមានរូបរួច ➜ មិនបង្កើត JPEG ឡើងវិញរៀងរាល់ frame', async () => {
     scanState.nativeDetector = { detect: vi.fn(async () => [{ rawValue: '77130500000012' }]) };
     const encoded = vi.fn(() => 'data:image/jpeg;base64,frame');

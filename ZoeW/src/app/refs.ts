@@ -197,6 +197,18 @@ export function insertFieldText(name: RefName, text: string): boolean {
     return typeIntoElement(elementOf(name), text);
 }
 
+export function replaceFieldText(name: RefName, text: string): void {
+    const el = elementOf<HTMLInputElement>(name);
+    if (!el) return;
+    const changed = el.value !== text;
+    if (changed) el.value = text;
+    if (document.activeElement === el && el.selectionStart !== text.length) {
+        try { el.setSelectionRange(text.length, text.length); } catch {}
+    }
+    if (!changed) return;
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch {}
+}
+
 export function fieldChecked(name: RefName): boolean {
     const el = field(name) as HTMLInputElement | null;
     return !!(el && el.checked);
@@ -284,6 +296,10 @@ function fieldTakesText(el: HTMLInputElement): boolean {
     if (el.disabled || el.readOnly) return false;
     if (el.tagName === 'TEXTAREA') return true;
     return el.tagName === 'INPUT' && TEXT_ENTRY_TYPES.has(String(el.type || '').toLowerCase());
+}
+
+export function targetTakesText(target: EventTarget | null): boolean {
+    return !!target && fieldTakesText(target as HTMLInputElement);
 }
 
 export function activeElementTakesText(): boolean {

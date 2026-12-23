@@ -108,7 +108,7 @@ afterEach(() => {
 describe('ការស្កេនមិនឆ្លើយជំនួសមនុស្ស', () => {
     for (const [name, run] of [
         ['Enter', () => scan('Enter')], ['Tab', () => scan('Tab')], ['Enter ពីរដង', () => { scan('Enter'); wait(4); press('Enter'); }],
-        ['ផ្អាកកណ្តាលកូដ', () => scan('Enter', 5)], ['គ្មាន Enter/Tab', () => scan('')],
+        ['ផ្អាកកណ្តាលកូដ', () => scan('Enter', 5)], ['ផ្អាកមុនតួចុងក្រោយ', () => scan('Enter', CODE.length - 2)], ['គ្មាន Enter/Tab', () => scan('')],
         ['Enter មកយឺត', () => { scan(''); wait(SCANNER_SUFFIX_GAP_MS + 200); press('Enter'); }]
     ] as [string, () => void][]) {
         it('⛔ ' + name + ' ➜ មិនយល់ព្រម', async () => {

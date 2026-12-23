@@ -225,8 +225,9 @@ console.log('\n=== ១គ. តេស្ត `.cjs` · `.mjs` ៖ ឯកសារ�
         return new RegExp('[\'"`/ ]' + name + '(?=[\'"`\\s\\\\]|$)', 'm').test(code);
     };
     const orphans = (tests, runners) => tests.filter((rel) => !runners.some(([name, text]) => !name.endsWith(rel) && callsIt(rel, text)));
+    const at = 'tools/audit-tools/';
     const probe = orphans(['a-test.cjs', 'b.test.mjs', 'emu/c-controls.cjs', 'd-test.cjs'], [
-        ['tools/audit-tools/run-all.sh', 'run "a" node tools/audit-tools/a-test.cjs\n# node tools/audit-tools/d-test.cjs\n'],
+        ['tools/audit-tools/run-all.sh', 'run "a" node ' + at + 'a-test.cjs\n# node ' + at + 'd-test.cjs\n'],
         ['tools/audit-tools/x-test.js', "spawn('node', [path.join(__dirname, 'emu/c-controls.cjs')]);\n// 'd-test.cjs'\n"],
         ['tools/audit-tools/d-test.cjs', "require('./d-test.cjs');\n"]
     ]);

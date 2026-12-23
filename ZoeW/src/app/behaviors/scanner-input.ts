@@ -10,6 +10,7 @@ import { closeSideDrawer } from '../../ui/page-nav';
 import { showToast } from '../../ui/toast';
 import { activeElementPicksValue, activeElementTakesText, elementOf, fieldValue, focusElementWithoutScroll, focusFieldAsIs, insertFieldText, isFieldFocused, pageTextIsSelected, setFieldValue, typeIntoElement, untypeFromElement, type RefName } from '../refs';
 import { isAndroidDevice } from '../../platform/native';
+import { glideEntryPanelCollapsed } from './entry-search';
 import { softKeyboardShown } from './modal-keyboard';
 
 export const SCANNER_KEY_GAP_MS = 60;
@@ -132,6 +133,11 @@ function scannerCaptureField(): RefName | null {
     return stack[stack.length - 1] === 'batchScanModal' ? 'batchBarcodeInput' : null;
 }
 
+function focusScannerField(name: RefName, field: HTMLInputElement): boolean {
+    if (focusElementWithoutScroll(field)) return true;
+    return name === 'hwScannerInput' && glideEntryPanelCollapsed(false) && focusElementWithoutScroll(field);
+}
+
 function scannerFieldOf(target: EventTarget | null): RefName | null {
     for (const name of SCANNER_FIELDS) {
         if (target && elementOf(name) === target) return name;
@@ -222,6 +228,7 @@ function watchScannerKey(e: KeyboardEvent, at: number): void {
             return;
         }
         closeSideDrawer();
+        glideEntryPanelCollapsed(false);
         setFieldValue('hwScannerInput', run.text);
         submitManualBarcode();
         return;
@@ -385,7 +392,7 @@ export function noteScannerKeyDown(e: KeyboardEvent): void {
         if (ch !== e.key && insertFieldText(target, ch)) e.preventDefault();
         return;
     }
-    if (focusElementWithoutScroll(field) && insertFieldText(target, ch)) e.preventDefault();
+    if (focusScannerField(target, field) && insertFieldText(target, ch)) e.preventDefault();
 }
 
 export function setupHardwareScanner() {

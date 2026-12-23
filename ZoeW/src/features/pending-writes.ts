@@ -1,6 +1,7 @@
 import { firebaseState } from '../core/state';
 import { requestPinBeforeConfig } from './pin';
 import { drawerAction } from '../ui/page-nav';
+import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { withTimeout } from '../services/network';
 import { DB_LIVENESS_PROBE_TIMEOUT_MS, renderConnectionStatus } from '../services/connection';
@@ -28,7 +29,7 @@ export async function discardPendingWrites() {
         showToast('ℹ️ គ្មានការសរសេររង់ចាំដែលរារាំងទេ');
         return false;
     }
-    if (!confirm('លុបការសរសេររង់ចាំដែលផ្ទៀងផ្ទាត់មិនបាន?\n\n· ការសរសេរទាំងនោះមិនត្រូវអនុវត្តឡើងវិញទេ\n· សូមពិនិត្យកញ្ចប់ និងចំណូលថ្ងៃនេះដោយដៃក្រោយលុប\n· ការសរសេរថ្មីដំណើរការបន្តដូចធម្មតា')) return false;
+    if (!await askInApp('លុបការសរសេររង់ចាំដែលផ្ទៀងផ្ទាត់មិនបាន?\n\n· ការសរសេរទាំងនោះមិនត្រូវអនុវត្តឡើងវិញទេ\n· សូមពិនិត្យកញ្ចប់ និងចំណូលថ្ងៃនេះដោយដៃក្រោយលុប\n· ការសរសេរថ្មីដំណើរការបន្តដូចធម្មតា', '🗑️ លុប', () => firebaseState.fb === sdk && connectionFlowSnapshot().phase === 'blocked')) return false;
     const generationAtStart = firebaseState.authGeneration;
     const result = (await sdk.discardPendingWrites(database)) || { count: 0, paths: [] };
     if (window.ZoeErrors) {
@@ -72,7 +73,7 @@ export async function resolvePriceOperations() {
         showToast('⚠️ ត្រូវភ្ជាប់ Server មុន ដើម្បីអានការកែតម្លៃដែលជាប់ — សូមភ្ជាប់បណ្តាញ រួចសាកម្ដងទៀត');
         return false;
     }
-    if (!confirm(PRICE_EXIT_LABEL + ' ' + count + '?\n\n· ការកែដែលមានភស្តុតាងលើ Server ៖ App បញ្ចប់ ឬបោះបង់វាតាមភស្តុតាងនោះ (ប្រាក់ត្រូវតែម្តង)\n· ការកែដែលគ្មានភស្តុតាងប្រាក់ ៖ មិនទាន់រក្សាទុកតម្លៃថ្មី ➜ រក្សាតម្លៃចាស់ · រក្សាទុករួច ➜ បញ្ចប់ — App មិនកែប្រាក់ទេ ព្រោះគ្មានភស្តុតាងថាប្រាក់ចូលស្ថិតិឬនៅ\n· សូមប្រាកដថាគ្មានទូរស័ព្ទណាកំពុងកែកញ្ចប់ទាំងនោះ ហើយពិនិត្យចំណូលថ្ងៃរបស់វាដោយដៃក្រោយបញ្ចប់')) return false;
+    if (!await askInApp(PRICE_EXIT_LABEL + ' ' + count + '?\n\n· ការកែដែលមានភស្តុតាងលើ Server ៖ App បញ្ចប់ ឬបោះបង់វាតាមភស្តុតាងនោះ (ប្រាក់ត្រូវតែម្តង)\n· ការកែដែលគ្មានភស្តុតាងប្រាក់ ៖ មិនទាន់រក្សាទុកតម្លៃថ្មី ➜ រក្សាតម្លៃចាស់ · រក្សាទុករួច ➜ បញ្ចប់ — App មិនកែប្រាក់ទេ ព្រោះគ្មានភស្តុតាងថាប្រាក់ចូលស្ថិតិឬនៅ\n· សូមប្រាកដថាគ្មានទូរស័ព្ទណាកំពុងកែកញ្ចប់ទាំងនោះ ហើយពិនិត្យចំណូលថ្ងៃរបស់វាដោយដៃក្រោយបញ្ចប់', PRICE_EXIT_LABEL, () => ownPriceOperations().length > 0)) return false;
     const generationAtStart = firebaseState.authGeneration;
     const result = await settleStuckPriceOperations();
     if (firebaseState.authGeneration !== generationAtStart) return false;
@@ -97,7 +98,7 @@ export async function resolveScanEvidence() {
         showToast('⚠️ ត្រូវភ្ជាប់ Server មុន ដើម្បីអានលទ្ធផលពិតនៃការស្កេនរង់ចាំ — សូមភ្ជាប់បណ្តាញ រួចសាកម្ដងទៀត');
         return false;
     }
-    if (!confirm(SCAN_EVIDENCE_EXIT_LABEL + ' ' + count + '?\n\n· App អាន Server ម្ដងទៀត ហើយបញ្ចប់ការស្កេនដែល Server បញ្ជាក់លទ្ធផល\n· ភស្តុតាងដែលនៅតែផ្ទៀងមិនបាន ត្រូវលុបចេញពីឧបករណ៍នេះ — មិនប៉ះប្រាក់ កញ្ចប់ ឬស្ថិតិលើ Server ទេ\n· សូមពិនិត្យកញ្ចប់ និងចំណូលរបស់ Barcode ទាំងនោះដោយដៃក្រោយបញ្ចប់')) return false;
+    if (!await askInApp(SCAN_EVIDENCE_EXIT_LABEL + ' ' + count + '?\n\n· App អាន Server ម្ដងទៀត ហើយបញ្ចប់ការស្កេនដែល Server បញ្ជាក់លទ្ធផល\n· ភស្តុតាងដែលនៅតែផ្ទៀងមិនបាន ត្រូវលុបចេញពីឧបករណ៍នេះ — មិនប៉ះប្រាក់ កញ្ចប់ ឬស្ថិតិលើ Server ទេ\n· សូមពិនិត្យកញ្ចប់ និងចំណូលរបស់ Barcode ទាំងនោះដោយដៃក្រោយបញ្ចប់', SCAN_EVIDENCE_EXIT_LABEL, () => !!pendingScanScope())) return false;
     const generationAtStart = firebaseState.authGeneration;
     const result = await resolveRetainedScanEvidence();
     if (firebaseState.authGeneration !== generationAtStart) return false;

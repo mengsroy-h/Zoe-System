@@ -1971,6 +1971,9 @@
     "ZoeW/src/app/lifecycle/status-bar-tone.ts": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/lifecycle/web-back.ts": {
+      "policy": "zoew-react-ui"
+    },
     "ZoeW/src/app/refs.ts": {
       "policy": "zoew-react-ui"
     },
@@ -3469,6 +3472,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scanner-every-page.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/web-back.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/shop-function-qa.test.tsx": {

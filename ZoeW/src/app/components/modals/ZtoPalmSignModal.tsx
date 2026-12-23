@@ -1,4 +1,4 @@
-import { capturePalmSignPhoto, palmSignLocation, palmSignPhotoFromFile, startPalmSignCamera, startPalmSignLocation, subscribePalmSignLocation } from '../../../services/palm-sign-camera';
+import { palmSignLocation, palmSignPhotoFromFile, startPalmSignCamera, startPalmSignLocation, subscribePalmSignLocation } from '../../../services/palm-sign-camera';
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { palmSignState, type PalmSignResult } from '../../../core/palm-sign-state';
 import { dataState, uiState } from '../../../core/state';
@@ -77,16 +77,10 @@ function SignForm() {
         return startPalmSignCamera((code, photo) => acceptPalmSignBarcode(code, photo),
             () => setMessage('បើកកាមេរ៉ាមិនបាន។ សូមអនុញ្ញាតកាមេរ៉ា ឬជ្រើសរូបពី Gallery។'), palmSignWantsFrame, palmSignCodeOf);
     }, [cameraEpoch, canScan]);
-    const addBarcode = async (raw: string) => {
-        if (preparing || v.busy || v.confirmation) return;
-        const generation = palmSignState.generation;
-        setPreparing(true);
-        try {
-            const photo = await capturePalmSignPhoto();
-            if (generation !== palmSignState.generation) return;
-            acceptPalmSignBarcode(raw, photo);
-            setBarcode('');
-        } finally { setPreparing(false); }
+    const addBarcode = (raw: string) => {
+        if (disabled) return;
+        acceptPalmSignBarcode(raw);
+        setBarcode('');
     };
     const applyPhoto = async (file: File, source: 'camera' | 'gallery') => {
         const generation = palmSignState.generation;

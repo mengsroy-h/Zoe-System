@@ -14,6 +14,7 @@ import { dbOp, fetchWithTimeout } from '../services/network';
 import { endpoint, failureMessage, headersFor, palmSignConfigKey, palmSignConnectionKey, palmSignConnectionKeyNow, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
 import { addSignJob, listSignJobs, openSignJob, PALM_RESERVATION_PROTOCOL, replaceSignJob, sealSignJob, SIGN_OUTBOX_LEASE_MS, signOutboxActivity, type SignJob, type SignRecoveryCheck, type StoredSignJob } from '../services/palm-sign-outbox-store';
 import type { LifecycleScope } from '../app/lifecycle/scope';
+import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { requestPinBeforeConfig } from './pin';
 import { documentIsHidden } from '../platform/document-io';
@@ -880,7 +881,7 @@ async function deleteQueuedSign(id: string) {
         const value = (await readJobs(op)).jobs.find(entry => entry.row.id === id);
         if (!value || !op.current() || activeJobs.has(id)
             || pendingDeadline(value.row.leaseUntil, Date.now(), SIGN_OUTBOX_LEASE_MS)) return;
-        if (!confirm('លុបការងារ Sign ' + value.job.code + ' អចិន្ត្រៃយ៍?\nរូបដើម និងប្រវត្តិការងារក្នុងឧបករណ៍នេះនឹងបាត់ គ្មាន Undo។ កំណត់ត្រាកញ្ចប់ លុយ និង ZTO មិនលុប។ សំណើដែលបានផ្ញើទៅ Server មិនត្រូវបានបោះបង់ដោយការលុបនេះទេ ហើយអាចនៅតែត្រូវផ្ទៀងមុន Sign ថ្មី។')) return;
+        if (!await askInApp('លុបការងារ Sign ' + value.job.code + ' អចិន្ត្រៃយ៍?\nរូបដើម និងប្រវត្តិការងារក្នុងឧបករណ៍នេះនឹងបាត់ គ្មាន Undo។ កំណត់ត្រាកញ្ចប់ លុយ និង ZTO មិនលុប។ សំណើដែលបានផ្ញើទៅ Server មិនត្រូវបានបោះបង់ដោយការលុបនេះទេ ហើយអាចនៅតែត្រូវផ្ទៀងមុន Sign ថ្មី។', '🗑️ លុបអចិន្ត្រៃយ៍', () => op.current() && !activeJobs.has(id))) return;
         const remote = await readyContext();
         let cancelled = false;
         if (remote && sameConnection(value.job, remote) && navigator.onLine !== false) {
@@ -1080,7 +1081,7 @@ async function restartQueuedSign(id: string) {
             && Number.isFinite(out.body.expiresAt) && out.body.expiresAt > getServerNow();
         if (challenge) {
             await updateJob(op, value, {}, 0, Date.now() + SIGN_OUTBOX_LEASE_MS);
-            if (!confirm('ចាប់ផ្ដើម Sign ថ្មីសម្រាប់ ' + original.code + '?\nរូប ឬសំណើមុនអាចបានទៅដល់ ZTO ឬមកដល់យឺត។ សូមផ្ទៀងក្នុង ZTO មុនបញ្ជាក់ ព្រោះការបន្តអាចផ្ញើស្ទួន។ រូបដើមនៅរក្សាទុក។\nជំហាននេះមិនផ្ញើរូប ឬ Sign ទេ។ ក្រោយចាប់ផ្ដើមថ្មី អ្នកត្រូវពិនិត្យរូប ឈ្មោះអ្នកទទួល ហើយចុចបន្តដោយចេតនា។')) {
+            if (!await askInApp('ចាប់ផ្ដើម Sign ថ្មីសម្រាប់ ' + original.code + '?\nរូប ឬសំណើមុនអាចបានទៅដល់ ZTO ឬមកដល់យឺត។ សូមផ្ទៀងក្នុង ZTO មុនបញ្ជាក់ ព្រោះការបន្តអាចផ្ញើស្ទួន។ រូបដើមនៅរក្សាទុក។\nជំហាននេះមិនផ្ញើរូប ឬ Sign ទេ។ ក្រោយចាប់ផ្ដើមថ្មី អ្នកត្រូវពិនិត្យរូប ឈ្មោះអ្នកទទួល ហើយចុចបន្តដោយចេតនា។', '✍️ ចាប់ផ្ដើមថ្មី', op.current)) {
                 await updateJob(op, value, { restartIntent: original.restartIntent?.pending ? original.restartIntent : undefined, message: original.message });
                 return;
             }
@@ -1163,7 +1164,7 @@ export async function actOnQueuedSign(id: string, action: 'approve' | 'cancel' |
         if (value.job.manualReviewReason === 'parent_in_trash' && action !== 'retry') return;
         if (action === 'cancel') {
             if (value.job.warningToken) {
-                if (!confirm('បោះបង់ការងារដែលមិនទាន់ផ្ញើ និងលុបរូបដើមក្នុងឧបករណ៍?\n\nសូមប្រើ «រក្សាទុករូបដើម» មុនបញ្ជាក់ បើអ្នកចង់រក្សាច្បាប់ចម្លង។ រូបនឹងត្រូវលុបតែក្រោយ Server បញ្ជាក់ថាការងារមិនទាន់ផ្ញើ និងបានបោះបង់។')) return;
+                if (!await askInApp('បោះបង់ការងារដែលមិនទាន់ផ្ញើ និងលុបរូបដើមក្នុងឧបករណ៍?\n\nសូមប្រើ «រក្សាទុករូបដើម» មុនបញ្ជាក់ បើអ្នកចង់រក្សាច្បាប់ចម្លង។ រូបនឹងត្រូវលុបតែក្រោយ Server បញ្ជាក់ថាការងារមិនទាន់ផ្ញើ និងបានបោះបង់។', '🗑️ បោះបង់ការងារ', op.current)) return;
                 await updateJob(op, value, { cancelRequested: true, cancelConfirmationToken: value.job.warningToken, phase: 'checking',
                     photoPollStep: 0, photoPollDelay: undefined, message: '⏳ កំពុងបញ្ជាក់ការបោះបង់; រូបដើមនៅរក្សាទុក។' });
             }
@@ -1213,7 +1214,7 @@ export async function discardUnreadablePalmSignJobs() {
         }
         if (!targets.length || !op.current()) return;
         const count = String(targets.length).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]);
-        if (!confirm('លុបការងារ Sign ' + count + ' ដែល PIN បច្ចុប្បន្នអានមិនបាន អចិន្ត្រៃយ៍?\n\nរូប និងការងារទាំងនេះនឹងអានមិនបានទៀតទេ ទោះប្រើ PIN ដើមវិញ។ ការងារដែលអានបាន និងស្ថានភាពកញ្ចប់មិនប៉ះពាល់។')) return;
+        if (!await askInApp('លុបការងារ Sign ' + count + ' ដែល PIN បច្ចុប្បន្នអានមិនបាន អចិន្ត្រៃយ៍?\n\nរូប និងការងារទាំងនេះនឹងអានមិនបានទៀតទេ ទោះប្រើ PIN ដើមវិញ។ ការងារដែលអានបាន និងស្ថានភាពកញ្ចប់មិនប៉ះពាល់។', '🗑️ លុបអចិន្ត្រៃយ៍', () => !!op?.current())) return;
         let removed = 0;
         for (const row of targets) {
             if (!op.current()) break;

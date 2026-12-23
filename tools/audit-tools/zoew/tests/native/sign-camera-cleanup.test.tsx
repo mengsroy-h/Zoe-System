@@ -1,11 +1,11 @@
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ release: vi.fn(), register: vi.fn(), read: vi.fn(), accept: vi.fn(), order: [] as string[] }));
+const h = vi.hoisted(() => ({ release: vi.fn(), register: vi.fn(), read: vi.fn(), accept: vi.fn(), started: vi.fn(), stopped: vi.fn(), order: [] as string[] }));
 vi.mock('@capacitor/core', () => ({ registerPlugin: (name: string) => { h.register(name); return { release: h.release }; } }));
 vi.mock('../../../../../ZoeW/src/services/palm-sign-camera', () => ({
     palmSignLocation: { status: 'ready' }, subscribePalmSignLocation: () => () => {}, startPalmSignLocation: () => () => {},
-    startPalmSignCamera: () => () => {}, capturePalmSignPhoto: async () => 'photo', palmSignPhotoFromFile: h.read
+    startPalmSignCamera: () => { h.started(); return h.stopped; }, capturePalmSignPhoto: async () => 'photo', palmSignPhotoFromFile: h.read
 }));
 vi.mock('../../../../../ZoeW/src/features/zto-palm-sign', async (original) => ({ ...await original<any>(), acceptPalmSignBarcode: h.accept }));
 
@@ -35,6 +35,8 @@ beforeEach(() => {
     h.register.mockClear();
     h.accept.mockReset().mockImplementation(() => { h.order.push('accept'); });
     h.read.mockReset();
+    h.started.mockClear();
+    h.stopped.mockClear();
     uiState.modalDisplay = { ztoPalmSignModal: 'flex' };
     mount(<ZtoPalmSignModal />);
 });
@@ -125,4 +127,19 @@ it('ការអានរូបកាមេរ៉ាមួយនៅដំណើ�
     await vi.waitFor(() => expect(h.release).toHaveBeenCalledTimes(2));
     expect(h.release.mock.calls[1][0].name).toBe(SHOT);
     expect(h.release.mock.calls[1][0].before).toBeGreaterThan(0);
+});
+
+it('⛔ A827 ៖ វាយ ឬស្កេនចូលប្រអប់ Barcode ➜ កាមេរ៉ានៅដើរ ប្រអប់នៅបើក ហើយកញ្ចប់ទី ២ ដែលស្កេនភ្លាមចូលដែរ', async () => {
+    const box = () => document.getElementById('palmSignBarcode') as HTMLInputElement;
+    const enter = (code: string, key = 'Enter') => {
+        act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box(), code); box().dispatchEvent(new Event('input', { bubbles: true })); });
+        act(() => { box().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+    };
+    act(() => box().focus());
+    enter('77130500000012');
+    expect([box().disabled, box().value, document.activeElement === box()]).toEqual([false, '', true]);
+    enter('77130500000013', 'Tab');
+    await act(flush);
+    expect(h.accept.mock.calls).toEqual([['77130500000012'], ['77130500000013']]);
+    expect([h.started.mock.calls.length, h.stopped.mock.calls.length]).toEqual([1, 0]);
 });

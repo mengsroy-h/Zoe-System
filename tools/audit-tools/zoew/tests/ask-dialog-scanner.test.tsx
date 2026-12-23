@@ -9,7 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as toast from '../../../../ZoeW/src/ui/toast';
-import { dataState, firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, scanState, securityState, sheetImportState, uiState } from '../../../../ZoeW/src/core/state';
 import { MODAL_IDS, modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { SCANNER_SUFFIX_GAP_MS, setupHardwareScanner, noteScannerKeyDown } from '../../../../ZoeW/src/app/behaviors/scanner-input';
 import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-focus-trap';
@@ -29,6 +29,11 @@ import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barc
 import { clearHistory } from '../../../../ZoeW/src/features/clear-history';
 import { deleteSingleItem, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { clearScanQueue, enqueueScannedBarcodes, resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
+import { discardPendingWrites } from '../../../../ZoeW/src/features/pending-writes';
+import { clearSheetImportSession, runSheetImport, runSheetImportClear } from '../../../../ZoeW/src/features/sheet-import';
+import * as connectionFlow from '../../../../ZoeW/src/services/connection-flow';
+import { emptySheetImportView } from '../../../../ZoeW/src/app/components/sheet/model';
+import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import '../../../../ZoeW/src/app/flush';
 import { byId, mount, step, unmount } from './native/react-harness';
 
@@ -308,4 +313,73 @@ describe('កន្លែងដែលសួរទាំង ៧', () => {
         }
         input.remove();
     });
+});
+
+/** ⛔ A823 ៖ សកម្មភាពដែលលុបអចិន្ត្រៃយ៍ (Sheet ទាំងមូល · ការសរសេររង់ចាំ) សួរក្នុង App ដូចគ្នា ➜ Enter របស់ម៉ាស៊ីនស្កេនមិនលុប។ */
+describe('កន្លែងដែលលុបអចិន្ត្រៃយ៍', () => {
+    let calls: string[];
+    let discarded: number;
+    const table = () => [['Barcode', 'DOD', 'COD'], ['A001', 0, 2.5]];
+
+    beforeEach(() => {
+        calls = [];
+        discarded = 0;
+        vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => { calls.push(JSON.parse(String(init.body)).action); throw new TypeError('offline'); }));
+        vi.spyOn(connectionFlow, 'connectionFlowSnapshot').mockReturnValue({ phase: 'blocked' } as never);
+        step(() => {
+            clearSheetImportSession();
+            Object.assign(sheetImportState, { sheetImportUrl: 'https://script.google.com/macros/s/LAB/exec', sheetImportPassword: 'pw', sheetImportSheetRows: table() });
+            uiState.sheetImportView = emptySheetImportView();
+            for (const [field, index] of Object.entries({ Barcode: 0, Dod: 1, Cod: 2, Phone: -1 })) uiState.sheetImportView.mapping['siMap' + field] = { options: [], value: String(index) };
+            for (const id of ['siModeSel', 'siHeaderRowInput', 'siFileInput'] as const) refTo(id)(document.createElement('input'));
+            setFieldValue('siModeSel', 'replace');
+            firebaseState.db = {} as never;
+            firebaseState.fb = { discardPendingWrites: async () => { discarded++; return { count: 1, paths: [] }; }, retryWriteRecovery: async () => {} } as never;
+        });
+        toasts.length = 0;
+    });
+    afterEach(() => { step(() => { clearSheetImportSession(); for (const id of ['siModeSel', 'siHeaderRowInput', 'siFileInput'] as const) refTo(id)(null); firebaseState.db = null as never; firebaseState.fb = null as never; }); });
+
+    const sites: { name: string; go: () => unknown; done: () => boolean; changes: [string, () => void][] }[] = [
+        { name: 'សម្អាត Sheet ទាំងមូល', go: () => runSheetImportClear(), done: () => calls.length > 0,
+            changes: [['ប្តូរ Sheet គោលដៅ', () => { sheetImportState.sheetImportUrl = 'https://script.google.com/macros/s/OTHER/exec'; }], ['ការនាំចូលកំពុងដើរ', () => { sheetImportState.sheetImportBusy = true; }]] },
+        { name: 'ជំនួស Sheet ទាំងមូល', go: () => runSheetImport(), done: () => calls.length > 0,
+            changes: [['ឯកសារផ្សេងចូលជំនួស', () => { sheetImportState.sheetImportSheetRows = table(); }], ['ប្តូររបៀបនាំចូល', () => { setFieldValue('siModeSel', 'upsert'); }],
+                ['ប្តូរការផ្គូផ្គង', () => { uiState.sheetImportView = { ...uiState.sheetImportView, mapping: { ...uiState.sheetImportView.mapping, siMapCod: { options: [], value: '-1' } } }; }]] },
+        { name: 'លុបការសរសេររង់ចាំ', go: () => discardPendingWrites(), done: () => discarded > 0,
+            changes: [['ការរារាំងបានដោះស្រាយ', () => { vi.mocked(connectionFlow.connectionFlowSnapshot).mockReturnValue({ phase: 'online' } as never); }]] }
+    ];
+    const start = async (site: (typeof sites)[number]) => { step(() => { void Promise.resolve(site.go()).catch((e) => { toasts.push('threw ' + e); }); }); await settle(); };
+
+    for (const site of sites) {
+        it(site.name + ' ➜ ចុចយល់ព្រម ➜ ធ្វើ', async () => {
+            await start(site);
+            expect(modalIsOpen('askModal')).toBe(true);
+            expect(site.done()).toBe(false);
+            step(() => byId('askYesBtn').click());
+            vi.useRealTimers();
+            await vi.waitFor(() => expect(site.done()).toBe(true));
+            expect(native).not.toHaveBeenCalled();
+        });
+        it('⛔ ' + site.name + ' ➜ ស្កេន ឬត្រឡប់ក្រោយ ➜ មិនធ្វើ', async () => {
+            await start(site);
+            scan('Enter');
+            await settle();
+            expect(modalIsOpen('askModal')).toBe(true);
+            step(() => byId('askCancelBtn').click());
+            await settle();
+            expect(site.done()).toBe(false);
+            expect(native).not.toHaveBeenCalled();
+        });
+        for (const [why, change] of site.changes) {
+            it('⛔ ' + site.name + ' ៖ ' + why + ' ពេលផ្ទាំងបើក ➜ មិនធ្វើ', async () => {
+                await start(site);
+                step(change);
+                step(() => byId('askYesBtn').click());
+                await settle();
+                expect(toasts).toEqual([ASK_CHANGED_TEXT]);
+                expect(site.done()).toBe(false);
+            });
+        }
+    }
 });

@@ -346,6 +346,30 @@ describe('ស្កេន ➜ ព្រីនភ្លាម', () => {
         expect(labelPrinterState.status).toBe('ready');
     });
 
+    it('⛔ ផ្តាច់ រួចភ្ជាប់ម្តងទៀតពេលស្លាកចាស់មិនទាន់ចប់ ➜ នៅ «កំពុងភ្ជាប់» (មិនលោតទៅ off ឲ្យចុចភ្ជាប់ស្ទួន)', async () => {
+        await connectLabelPrinter();
+        let release: () => void = () => {};
+        clients[0].holdPage = new Promise<void>((r) => { release = r; });
+        dataState.scanHistory = [historyItem('ZT930', '017777930', 1)] as any;
+        showScannedPhone('ZT930');
+        await vi.waitFor(() => expect(tasks[0]?.calls).toContain('page:1'));
+        await disconnectLabelPrinter();
+        let linked: () => void = () => {};
+        const link = new Promise<void>((r) => { linked = r; });
+        const slow = FakeClient.prototype.connect;
+        FakeClient.prototype.connect = async function (this: FakeClient) { await link; return slow.call(this); };
+        const connecting = connectLabelPrinter();
+        await vi.waitFor(() => expect(clients).toHaveLength(2));
+        expect(labelPrinterState.status).toBe('connecting');
+        release();
+        await settle();
+        expect(labelPrinterState.status).toBe('connecting');
+        linked();
+        await connecting;
+        FakeClient.prototype.connect = slow;
+        expect(labelPrinterState.status).toBe('ready');
+    });
+
     it('ចុចផ្តាច់ ហើយការភ្ជាប់ធ្លាក់ ➜ នៅ off មិនបង្ហាញកំហុស', async () => {
         nextOnConnect = () => { void disconnectLabelPrinter(); throw new Error('link lost'); };
         await connectLabelPrinter();

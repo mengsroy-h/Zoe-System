@@ -28,6 +28,7 @@ import { resetZtoTrashMode } from '../../../../ZoeW/src/services/zto-trash-mode'
 import { setZtoPickupVerdict, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 import { act } from 'react';
 import { mount, unmount } from './native/react-harness';
+import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
 import { LookupApiConfigModal } from '../../../../ZoeW/src/app/components/modals/LookupApiConfigModal';
 import { openLookupApiConfigModal, saveLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { setFieldChecked } from '../../../../ZoeW/src/app/refs';
@@ -236,6 +237,28 @@ it('ការងារ Sign អានមិនបាន ៖ ច្រកចេ�
     expect([...disk.rows.keys()].sort()).toEqual([ids[1], keepId].sort());
     expect((await openSignJob(disk.rows.get(keepId), key)).code).toBe(codes[2]);
     expect(palmSignOutboxState.unreadable).toBe(1);
+});
+it('⛔ A823 លុបការងារ Sign អចិន្ត្រៃយ៍ ៖ សួរក្នុង App (មិនមែន confirm របស់ browser) · ត្រឡប់ក្រោយ ➜ នៅដដែល · យល់ព្រម ➜ លុបតែការងារនោះ', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const native = vi.fn(() => true);
+    vi.stubGlobal('confirm', native);
+    await ready(); await submitZtoPalmSign(); await settleOutbox();
+    const target = (await jobs())[0];
+    act(() => { mount(<AskModal />); });
+    const answer = async (id: string) => {
+        const run = actOnQueuedSign(target.row.id, 'delete');
+        await vi.waitFor(() => expect(modalIsOpen('askModal')).toBe(true));
+        expect(uiState.askQuestion?.text).toContain(target.job.code);
+        expect(disk.rows.size).toBe(3);
+        await act(async () => { document.getElementById(id)!.click(); await run; });
+    };
+    await answer('askCancelBtn');
+    expect(disk.rows.size).toBe(3);
+    await answer('askYesBtn');
+    expect(disk.rows.size).toBe(2);
+    expect(disk.rows.has(target.row.id)).toBe(false);
+    expect(native).not.toHaveBeenCalled();
+    act(() => { unmount(); });
 });
 it('ការងារ Sign ទម្រង់មិនស្គាល់ (អានបានដោយ PIN បច្ចុប្បន្ន) ៖ បង្ហាញដាច់ដោយឡែក · ច្រកចេញលុបមិនប៉ះ · បញ្ជីដទៃនៅបង្ហាញ', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);

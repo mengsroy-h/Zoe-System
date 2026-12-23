@@ -270,3 +270,40 @@ describe('ឧបករណ៍ស្កេន ៖ ការស្កេនមិ�
         expect(scanState.pendingBarcode || '').toBe('');
     });
 });
+
+/**
+ * ⛔ A828 ៖ បញ្ជីទំព័រស្កេនត្រូវអូសឡើងពេញអេក្រង់ (ទូរស័ព្ទ · tablet បញ្ឈរ) ➜ CSS លាក់ប្រអប់ Barcode (`.page-side.collapsed` = `visibility:hidden`)
+ *    ➜ `focus()` បរាជ័យ ➜ ការស្កេនបាត់ដោយស្ងាត់។ ឥឡូវ ៖ គ្រាប់ទី ១ បើកផ្ទាំងស្កេនវិញ រួច focus ធម្មតា។
+ */
+describe('⛔ A828 ៖ បញ្ជីអូសឡើងពេញអេក្រង់ ➜ ការស្កេនមិនបាត់', () => {
+    const pullUp = () => {
+        const field = byId('hwScannerInput') as HTMLInputElement;
+        const visible = field.focus;
+        field.focus = function (this: HTMLInputElement, options?: any) { if (!uiState.entryPanelCollapsed) visible.call(this, options); } as any;
+        step(() => { uiState.entryPanelCollapsed = true; });
+    };
+    afterEach(() => { step(() => { uiState.entryPanelCollapsed = false; uiState.drawerOpen = false; }); });
+
+    it.each(['Enter', 'Tab'])('ស្កេន + %s ➜ ផ្ទាំងស្កេនបើកវិញ ហើយកូដពេញចូលម្តង · ការស្កេនទី ២ ក៏ចូល', (suffix) => {
+        pullUp();
+        step(() => { scan('771530000001', 1000, 12, suffix); });
+        expect([scanned, uiState.entryPanelCollapsed]).toEqual([['771530000001'], false]);
+        step(() => { (document.activeElement as HTMLElement).blur(); scan('771530000002', 5000, 12, suffix); });
+        expect(scanned).toEqual(['771530000001', '771530000002']);
+    });
+
+    it('☰ បើកលើបញ្ជីដែលអូសឡើង ➜ ☰ បិទ ផ្ទាំងស្កេនបើក ហើយកូដចូល', () => {
+        pullUp();
+        step(() => { uiState.drawerOpen = true; });
+        step(() => { scan('771530000003', 1000); });
+        expect([scanned, uiState.drawerOpen, uiState.entryPanelCollapsed]).toEqual([['771530000003'], false, false]);
+    });
+
+    it('ទិសផ្ទុយ ៖ caret ក្នុងប្រអប់ស្វែងរកបញ្ជី ➜ លេខចូលប្រអប់ស្វែងរក ផ្ទាំងនៅអូសឡើង', () => {
+        pullUp();
+        const search = byId('entryListSearchInput') as HTMLInputElement;
+        step(() => { search.focus(); uiState.entryPanelCollapsed = true; });
+        step(() => { scan('771530000004', 1000); });
+        expect([scanned, search.value, uiState.entryPanelCollapsed]).toEqual([[], '771530000004', true]);
+    });
+});

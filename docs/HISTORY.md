@@ -109,6 +109,24 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.299] — 2026-12-23 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ (A823–A828)
+
+**ZoeW** (`zoew-v562` ➜ `zoew-v563`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត»។
+
+- **`src/app/lifecycle/web-back.ts`** (ថ្មី) `setupWebBack()` · `backLayerOpen()` ៖ `CloseWatcher` មួយពេលមានស្រទាប់បើក ➜ `closeTopmostLayer()` (A824)។
+- **`src/features/sheet-import.ts`** `captureSheetImportAsk()` · **`src/features/palm-sign-outbox.ts`** · **`src/features/pending-writes.ts`** ៖ `askInApp()` ជំនួស `confirm()` ៩ កន្លែង (A823)។
+- **`src/app/behaviors/scanner-input.ts`** `focusScannerField()` ៖ ប្រអប់ Barcode លាក់ ➜ `glideEntryPanelCollapsed(false)` រួច focus (A828) · **`ZtoPalmSignModal.tsx`** `addBarcode()` ចូល `acceptPalmSignBarcode()` ភ្លាម មិនផ្អាកកាមេរ៉ា (A827)។
+- **`src/features/label-printer.ts`** `runQueue()` មិនប៉ះស្ថានភាពពេល `connecting` (A825) · **`src/styles/react-root.css`** `.zto-list-range` ជា grid (A826)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- ទូរស័ព្ទ និង tablet បញ្ឈរ ៖ បញ្ជីទំព័រស្កេនអូសឡើងពេញអេក្រង់ ➜ ស្កេន ➜ ផ្ទាំងស្កេនបើកវិញ ហើយកញ្ចប់ចូល (មុន ៖ គ្មានអ្វីកើតឡើង គ្មានសារ)។ caret ក្នុងប្រអប់ស្វែងរកបញ្ជី ➜ លេខចូលប្រអប់ស្វែងរកដដែល។
+- Sign ៖ ស្កេន ឬវាយ Barcode ជាប់ៗគ្នា ➜ កាមេរ៉ានៅដើរ ប្រអប់នៅបើក រូបកញ្ចប់នីមួយៗចូល (មុន ៖ «សូមបើកកាមេរ៉ា…» លើកញ្ចប់ទី ២)។
+- Android (Chrome · PWA) ៖ Back បិទម៉ឺនុយ ➜ ប្រអប់ ➜ របា Slide ម្តងមួយ · ផ្ទាំងសួរ = «ត្រឡប់ក្រោយ» · ប្រអប់កញ្ចប់កំពុងវាយនៅបើក។ គ្មានស្រទាប់ · ចាក់សោ · ផ្ទាំងចូលគណនី ➜ Back ជារបស់ browser ដូចមុន។ iPhone · កុំព្យូទ័រ · APK មិនប្រែ។
+- «♻️ ជំនួសទាំងអស់» · «🗑️ លុបទាំងអស់» (Sheet) · លុប ឬបោះបង់ Sign ក្នុងជួរ · បោះបង់ការសរសេរ និងភស្តុតាងស្កេនដែលនៅសល់ ៖ ផ្ទាំងសួររបស់ App ➜ ម៉ាស៊ីនស្កេនមិនឆ្លើយជំនួស។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/web-back.test.tsx` (ថ្មី ១០) · `hardware-scanner.test.tsx` · `native/sign-camera-cleanup.test.tsx` · `ask-dialog-scanner.test.tsx` · `palm-sign-outbox.test.tsx` · `label-printer.test.ts`។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (PWA) ៖ បើកប្រអប់ ➜ អូស ឬចុច Back ➜ ប្រអប់បិទ App នៅបើក · ចុច Back ម្តងទៀត ➜ App បង្រួម · ម៉ាស៊ីនស្កេនពិត ៖ អូសបញ្ជីឡើងលើទំព័រស្កេន ➜ ស្កេន ➜ ប្រអប់កញ្ចប់បើក។
+
 ### ZoeW [2.50.298] — 2026-12-23 · 🧪 QA គ្រប់មុខងារហាង ៖ ថ្ងៃអនាគត · អត្រាប្រាក់ · ថ្ងៃថ្មី · លេខខ្មែរ · ស្កេនគ្មានបណ្ដាញ · ធុងសំរាម (A815–A822)
 
 **ZoeW** (`zoew-v561` ➜ `zoew-v562`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់»។
@@ -595,6 +613,17 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» (A823–A828 · ZoeW 2.50.299)
+
+> វាស់លើ App ពិត + PostgreSQL ពិត + Function ZTO ពិត (ZTO ក្លែង) ក្នុង Chromium · WebKit · Firefox ៖ ឧបករណ៍ ២ ក្នុងហាងតែមួយ ធ្វើការពេញមួយថ្ងៃ (បញ្ជី ZTO · Sign · បិទ/លុបព្រមគ្នា · ZTO ដាច់ · បណ្ដាញដាច់ · ស្កេនលឿន ៤០ កូដដដែលលើឧបករណ៍ ២) · Excel ៧ ប្រភេទ និង 5,000 ជួរ · ម៉ាស៊ីនព្រីនស្លាកក្លែង · ការជូនដំណឹងលើទូរស័ព្ទ · ការចុច វាយ រមូរ ស្កេន បង្វិល ដាច់បណ្ដាញចៃដន្យលើ ១៦ ទំហំ។
+
+- **A823 · សំណួរលុបអចិន្ត្រៃយ៍ ៩ កន្លែងនៅប្រើ `confirm()` (High · ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Enter)**៖ ព្រំដែនដែល A814 ទុក។ «ជំនួសទាំងអស់» «លុបទាំងអស់» របស់ Sheet និង «លុប» Sign ក្នុងជួរ មិនអាចស្ដារបាន ➜ Enter របស់ម៉ាស៊ីនស្កេនអាចយល់ព្រមជំនួស។ នៅសល់ `confirm()` ៖ `zto-list-sync.ts` (ជាប់សោ ZTO) · `sheet-list-pull.ts` · `biometric.ts` · `license.ts` · `app-lock.ts` · `stats-modals.ts` · `barcode-ops.ts` (បញ្ជាក់ដោយការស្កេន) ៖ មិនលុបទិន្នន័យអចិន្ត្រៃយ៍។
+- **A824 · Back លើ Android web/PWA បិទ App ពេលផ្ទាំងបើក (Medium · Android)**៖ APK មាន `handleNativeBack()` តែ web គ្មាន ➜ អូសថយក្រោយពេលកំពុងបំពេញប្រអប់ ចេញពី App ហើយអ្វីដែលវាយបាត់។ `CloseWatcher` (Chrome 126+ · Samsung Internet) ផ្ដល់ការស្នើបិទដោយមិនប៉ះប្រវត្តិ ➜ ការអូសថយក្រោយលើ iPhone និង `history` មិនប្រែ។ Escape របស់ក្ដារចុចក៏បង្កើតការស្នើដដែល ➜ `WEB_BACK_ESCAPE_GAP_MS` ទប់កុំឲ្យបិទពីរស្រទាប់។ ព្រំដែន ៖ browser Android ដែលគ្មាន `CloseWatcher` ➜ ដូចមុន។
+- **A825 · ម៉ាស៊ីនព្រីន ៖ ផ្តាច់ ហើយភ្ជាប់វិញពេលស្លាកចាស់មិនទាន់ចប់ ➜ បង្ហាញ «មិនទាន់ភ្ជាប់» (Low)**៖ `finally` របស់ជួរចាស់សរសេរលើ `connecting`។
+- **A828 · ស្កេនពេលបញ្ជីទំព័រស្កេនអូសឡើង ➜ ការស្កេនបាត់ដោយស្ងាត់ (High · ទូរស័ព្ទ និង tablet < 992px)**៖ `.page-side.collapsed` លាក់ប្រអប់ Barcode (`visibility:hidden`) ➜ `focus()` បរាជ័យ ➜ គ្រាប់ទាំងអស់បាត់ គ្មានសារ គ្មានសំឡេង។ កើតពេលអូសបញ្ជីឡើង ឬមានអក្សរនៅសល់ក្នុងប្រអប់ស្វែងរកបញ្ជី។ រកឃើញដោយការប្រើចៃដន្យ ៖ ការស្កេនសាកលើទូរស័ព្ទ និង tablet បញ្ឈរ ៣៣/៤០ បាត់ (កុំព្យូទ័រ ០)។
+- **A827 · Sign ៖ Barcode មួយៗបិទបើកកាមេរ៉ា (Medium · ម៉ាស៊ីនស្កេនចូលប្រអប់ Barcode)**៖ `addBarcode()` កំណត់ `preparing` ➜ `canScan` false ➜ កាមេរ៉ាឈប់ ហើយ `getUserMedia()` ម្តងទៀត · ប្រអប់ត្រូវបិទ ➜ focus បាត់ ➜ កញ្ចប់ទី ២ ដែលស្កេនភ្លាមទទួល «សូមបើកកាមេរ៉ា…»។
+- **A826 · ពាក្យ «ដល់ថ្ងៃ» ធ្លាក់ដាច់ពីប្រអប់ថ្ងៃលើទូរស័ព្ទ (Low · UI)**៖ `flex-wrap` ក្នុងបញ្ជី ZTO ➜ grid ពីរជួរ (< 560px) ឬមួយជួរ។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់» (A815–A822 · ZoeW 2.50.298)
 

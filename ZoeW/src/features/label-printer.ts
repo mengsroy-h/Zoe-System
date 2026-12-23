@@ -462,7 +462,7 @@ async function runQueue(): Promise<void> {
         }
     } finally {
         printerRuntime.running = false;
-        setPrinter({ status: printerRuntime.client && printerRuntime.client.isConnected() ? 'ready' : 'off' });
+        if (labelPrinterState.status !== 'connecting') setPrinter({ status: printerRuntime.client && printerRuntime.client.isConnected() ? 'ready' : 'off' });
     }
 }
 

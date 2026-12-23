@@ -351,6 +351,11 @@ html.ios-standalone body.modal-keyboard .modal-content { overscroll-behavior-y: 
 .trash-sum-kept.trash-sum-active { border-color: var(--accent-blue); box-shadow: inset 0 0 0 1px var(--accent-blue); }
 .zto-sync-more { text-align: center; padding: 8px 0; }
 .zto-sync-more-btn { background: #e2e8f0; color: var(--text-main); padding: 6px 12px; min-height: 32px; font-size: calc(11 * var(--fs-unit)); font-weight: 700; }
+.zto-list-range { display: grid; grid-template-columns: max-content minmax(0, 1fr); }
+.zto-list-range input { margin: 0; }
+@media (min-width: 560px) {
+    .zto-list-range { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); }
+}
 .zto-list-site { margin: 2px 0 4px; font-size: calc(12 * var(--fs-unit)); font-weight: 700; color: var(--text-main); overflow-wrap: anywhere; }
 
 .ptr-indicator { top: calc(var(--chrome-top, 51px) - 41px); }

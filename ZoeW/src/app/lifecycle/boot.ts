@@ -48,6 +48,7 @@ import { showToast } from '../../ui/toast';
 import { dismissModal } from '../../ui/modal-stack';
 import { closeTopmostLayer, dismissGlobalMoreMenuOnResize, dismissGlobalMoreMenuOutside, modalBackdropTarget, moreMenuScrollDismisses, noteMoreMenuInput } from './layers';
 import { setupNativeShell } from './native-shell';
+import { setupWebBack } from './web-back';
 import { checkPackageCountGuard } from '../../features/package-count-guard';
 import { listenIOSDocumentScroll, listenIOSKeyboard, listenIOSPageSize, listenIOSSearchFocus } from '../behaviors/ios-viewport';
 import { listenEntrySearchPanel } from '../behaviors/entry-search';
@@ -126,6 +127,7 @@ function bootShell(scope: LifecycleScope): void {
     }, () => {});
 
     setupNativeShell(scope);
+    setupWebBack(scope);
     setupPalmSignOutbox(scope);
 }
 

@@ -1,0 +1,54 @@
+import { ROOT_SCREEN_MODALS, openModalIds } from '../../core/modals';
+import { sessionVerificationRequired } from '../../core/session-verification';
+import { securityState, uiState } from '../../core/state';
+import { isDesktopUaTouchDevice } from '../../core/timezone';
+import { isNativeAndroid } from '../../platform/native';
+import { isSideDrawerOpen } from '../../ui/page-nav';
+import { closeTopmostLayer, topmostModal } from './layers';
+import type { LifecycleScope } from './scope';
+
+interface BackWatcher {
+    onclose: (() => void) | null;
+    destroy(): void;
+}
+
+export const WEB_BACK_ESCAPE_GAP_MS = 100;
+
+export function backLayerOpen(): boolean {
+    if (securityState.appIsLocked || sessionVerificationRequired()) return false;
+    if (uiState.moreMenuOpen) return true;
+    const open = openModalIds();
+    if (open.some((id) => ROOT_SCREEN_MODALS.includes(id))) return open.length > 1 && !ROOT_SCREEN_MODALS.includes(topmostModal() || '');
+    return open.length > 0 || isSideDrawerOpen();
+}
+
+export function setupWebBack(scope: LifecycleScope): void {
+    const Watcher = (window as unknown as { CloseWatcher?: new () => BackWatcher }).CloseWatcher;
+    if (isNativeAndroid() || typeof Watcher !== 'function' || !(/Android/i.test(navigator.userAgent) || isDesktopUaTouchDevice())) return;
+    let watcher: BackWatcher | null = null;
+    let escapeAt = -Infinity;
+    const release = () => {
+        const old = watcher;
+        watcher = null;
+        if (old) old.destroy();
+    };
+    const sync = () => {
+        if (scope.disposed || !backLayerOpen()) { release(); return; }
+        if (watcher) return;
+        try {
+            const next = new Watcher();
+            next.onclose = () => {
+                if (watcher !== next) return;
+                watcher = null;
+                if (performance.now() - escapeAt > WEB_BACK_ESCAPE_GAP_MS && backLayerOpen()) closeTopmostLayer({ includeMoreMenu: true });
+                sync();
+            };
+            watcher = next;
+        } catch {}
+    };
+    scope.listen(window, 'keydown', (e) => { if (e.key === 'Escape') escapeAt = performance.now(); }, { capture: true, passive: true });
+    scope.onDispose(uiState.subscribe(sync));
+    scope.onDispose(securityState.subscribe(sync));
+    scope.onDispose(release);
+    sync();
+}

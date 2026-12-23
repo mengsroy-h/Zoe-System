@@ -20,6 +20,7 @@ import { scheduleCustomerTableSoonRefresh } from './customer-table-prefetch';
 import { loadScriptOnce } from './export';
 import { requestPinBeforeConfig } from './pin';
 import { fetchWithTimeout } from '../services/network';
+import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
 import { showToast } from '../ui/toast';
@@ -444,6 +445,16 @@ function captureSheetImportOperation() {
         && sheetImportState.sheetImportUrl === url && sheetImportState.sheetImportPassword === password;
 }
 
+function captureSheetImportAsk() {
+    const shop = shopScope();
+    const { sheetImportKey: key, sheetImportUrl: url, sheetImportPassword: password, sheetImportSheetRows: fileRows } = sheetImportState;
+    const choice = () => JSON.stringify([fieldValue('siModeSel'), sheetImportHeaderRowNumber(), currentSheetImportMapping()]);
+    const asked = choice();
+    return () => !sheetImportState.sheetImportBusy && !sheetPreparePending && shopScope() === shop && sheetImportState.sheetImportKey === key
+        && sheetImportState.sheetImportUrl === url && sheetImportState.sheetImportPassword === password
+        && sheetImportState.sheetImportSheetRows === fileRows && choice() === asked;
+}
+
 export async function refreshSheetImportStatus() {
     if (sheetImportState.sheetImportBusy) return null;
     const current = captureSheetImportOperation();
@@ -777,7 +788,7 @@ export async function runSheetImport() {
         return;
     }
     const keep = unmapped.length ? { dod: mapping.dod < 0, cod: mapping.cod < 0, phone: mapping.phone < 0 } : null;
-    if (mode === 'replace' && !confirm('ជួរដេកទាំងអស់ក្នុង Sheet នឹងត្រូវលុប រួចជំនួសដោយ ' + rows.length + ' ជួរដេកពីឯកសារនេះ។ តើបន្តទេ?')) return;
+    if (mode === 'replace' && !await askInApp('ជួរដេកទាំងអស់ក្នុង Sheet នឹងត្រូវលុប រួចជំនួសដោយ ' + rows.length + ' ជួរដេកពីឯកសារនេះ។ តើបន្តទេ?', '♻️ ជំនួសទាំងអស់', captureSheetImportAsk())) return;
     const owner = {};
     sheetConfigOwner = owner;
     const current = captureSheetImportOperation();
@@ -833,7 +844,7 @@ export async function runSheetImport() {
 
 export async function runSheetImportClear() {
     if (sheetImportState.sheetImportBusy) return;
-    if (!confirm('ជួរដេកទាំងអស់ក្នុង tab គោលដៅនឹងត្រូវលុប ដោយទុកតែជួរ header។ សកម្មភាពនេះមិនអាចដកវិញបានទេ។ តើបន្តទេ?')) return;
+    if (!await askInApp('ជួរដេកទាំងអស់ក្នុង tab គោលដៅនឹងត្រូវលុប ដោយទុកតែជួរ header។ សកម្មភាពនេះមិនអាចដកវិញបានទេ។ តើបន្តទេ?', '🗑️ លុបទាំងអស់', captureSheetImportAsk())) return;
     const owner = {};
     sheetConfigOwner = owner;
     const current = captureSheetImportOperation();

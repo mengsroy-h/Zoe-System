@@ -1681,6 +1681,10 @@ describe('ចលនាកាត · ស្រទាប់ក្រោយ keyboard
             Object.defineProperty(content, 'offsetTop', { configurable: true, get: () => 40 });
             resized([{ target: modal }]);
             expect(cardAnims(content).map(shiftOf)).toEqual([110]);
+            finishAll();
+            Object.defineProperty(content, 'offsetTop', { configurable: true, get: () => 90 });
+            resized([{ target: content }]);
+            expect(cardAnims(content), 'ចលនាចប់ហើយ មាតិកាប្តូរកម្ពស់ ➜ គ្មានការរអិលថ្មី').toHaveLength(1);
             closeModal('manualAdjustModal');
             await settle();
             expect(watched).toEqual([]);
@@ -1792,6 +1796,25 @@ describe('ចលនាកាត · ស្រទាប់ក្រោយ keyboard
         expect(layer[0].options.duration).toBe(modalKeyboard.MODAL_GLIDE_MS);
         expect(curveOf(layer[0])).toEqual([...modalKeyboard.MODAL_GLIDE_CURVE]);
         keyboard(0);
+    });
+
+    it('⑷ ស្រទាប់រអិលចប់ ហើយ keyboard ប្តូរកម្ពស់ក្រោយ ➜ ចលនាថ្មីចាប់ផ្តើមពីស្ងៀមតាមខ្សែកោងដើម', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const { modal } = openCard(300, 150);
+            await settle();
+            byId('mkField').focus();
+            keyboard(336);
+            vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS);
+            finishAll();
+            keyboard(300);
+            vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS);
+            const layer = layerAnims(modal);
+            expect(layer.map(shiftOf)).toEqual([844 - 508, 508 - 544]);
+            expect(layer.map(curveOf)).toEqual([[...modalKeyboard.MODAL_GLIDE_CURVE], [...modalKeyboard.MODAL_GLIDE_CURVE]]);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('⛔ ⑷ ទិសផ្ទុយ ៖ ប្រអប់ថ្មីបើកខណៈ keyboard បើក ➜ ស្រទាប់មិនរអិល · គ្មាន pseudoElement ក្នុង browser ➜ មិនរអិល (មិនដែលរំកិល backdrop ទាំងមូល) · «បន្ថយចលនា» ➜ គ្មានចលនាទាំងពីរ', async () => {

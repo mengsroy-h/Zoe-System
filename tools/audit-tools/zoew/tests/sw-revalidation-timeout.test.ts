@@ -242,9 +242,10 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) describe(app + ' SW ៖ install និ�
     const prefix = app === 'ZoeW' ? 'zoew-' : 'zoekeygen-', other = app === 'ZoeW' ? 'zoekeygen-v1' : 'zoew-v1';
     const typeOf = (path: string) => (/\.js$/.test(path) ? 'application/javascript' : /\.css$/.test(path) ? 'text/css' : /\.png$/.test(path) ? 'image/png'
         : /\.json$/.test(path) ? 'application/json' : /\.wasm$/.test(path) ? 'application/wasm' : 'text/html');
-    function world(deployed: (version: string) => Promise<any>, options: { backend?: string[], seed?: Record<string, Record<string, string>>, broken?: string } = {}) {
+    function world(deployed: (version: string) => Promise<any>, options: { backend?: string[], seed?: Record<string, Record<string, string>>, broken?: string, hung?: string } = {}) {
         const asset = vi.fn(async (request: any) => {
             const path = new URL(request.url).pathname;
+            if (path === options.hung) return new Promise<Response>(() => {});
             return new Response('body of ' + path, { headers: { 'content-type': path === options.broken ? 'text/html' : typeOf(path) } });
         });
         const storage = cacheStorage(asset, options.seed || { [prefix + 'v1']: { '/index.html': 'old shell' }, [other]: { '/index.html': 'another app' } });
@@ -253,7 +254,7 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) describe(app + ' SW ៖ install និ�
         const seen: string[][] = [];
         const probe: any = worker(app, fetch, AbortController, undefined, skipWaiting, { caches: storage.api, claim, __BACKEND_SHELL__: options.backend || [] });
         const run = (type: string) => { let done!: Promise<unknown>; probe.handlers[type]({ waitUntil(value: Promise<unknown>) { done = value; } }); return done; };
-        return { ...storage, probe, run, skipWaiting, claim, seen, fetch, own: () => [...storage.stores.get(probe.version)?.keys() || []] };
+        return { ...storage, probe, run, skipWaiting, claim, seen, fetch, asset, own: () => [...storage.stores.get(probe.version)?.keys() || []] };
     }
     const text = (body: string) => async () => new Response(body);
     const newer = (version: string) => '"' + version.replace(/\d+$/, '9999') + '"';
@@ -298,12 +299,38 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) describe(app + ' SW ៖ install និ�
         expect(w.skipWaiting).toHaveBeenCalledOnce();
     });
 
+    it('ឯកសារបន្ថែមព្យួរ ➜ install មិនជាប់រហូត ៖ ក្រោយ ២០ វិនាទី កាត់សំណើនោះ ហើយកំណែថ្មីដំឡើងចប់', async () => {
+        const w = world(async version => new Response('"' + version + '"'), { hung: '/icon-512.png' });
+        let done = false;
+        void w.run('install').then(() => { done = true; });
+        await vi.advanceTimersByTimeAsync(19999);
+        const hung = w.asset.mock.calls.map(([request]) => request).find((request) => request.url.endsWith('/icon-512.png'));
+        expect([done, hung.signal.aborted]).toEqual([false, false]);
+        await vi.advanceTimersByTimeAsync(2);
+        expect([done, hung.signal.aborted]).toEqual([true, true]);
+        expect(w.skipWaiting).toHaveBeenCalledOnce();
+        expect(w.own()).toEqual(expect.arrayContaining(['/index.html', '/app.js', '/style.css', '/manifest.json']));
+        expect(w.own()).not.toContain('/icon-512.png');
+    });
+
     it('activate ➜ លុបតែ cache ចាស់របស់ App នេះ មុន claim', async () => {
         const w = world(text(''));
         for (const name of [prefix + 'v2', w.probe.version, 'unrelated']) await w.api.open(name);
         await expect(w.run('activate')).resolves.toBeUndefined();
         expect(w.claim).toHaveBeenCalledOnce();
         expect(w.seen).toEqual([[other, w.probe.version, 'unrelated']]);
+    });
+});
+
+for (const app of ['ZoeW', 'ZoeKeyGen']) describe(app + ' SW ៖ គ្មានបណ្តាញ ➜ App ដឹងភ្លាម មិនរង់ចាំពិដាន ២០ វិនាទី', () => {
+    for (const path of ['/not-in-shell.json', '/.netlify/functions/any']) it(path, async () => {
+        const fetch = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+        const probe: any = worker(app, fetch, AbortController, { match: async () => undefined, put: vi.fn() });
+        const seen: Response[] = [];
+        probe.handlers.fetch({ request: new Request('https://audit.invalid' + path), respondWith(value: Promise<Response>) { void value.then((response) => { seen.push(response); }); }, waitUntil() {} });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(seen.map((response) => response.type)).toEqual(['error']);
     });
 });
 

@@ -437,6 +437,29 @@ it('answers a caller whose request body stalls within its own budget and cancels
     expect(verdict).toEqual(['ZTO_RESTORE_TIMEOUT', 504]);
     expect(cancelled).toBe(1);
 });
+it('អ្នកហៅចាកចេញ ➜ ការអាន backend និង body ឈប់ភ្លាម មិនរង់ចាំដល់ពិដាន', async () => {
+    const outcome = (work: Promise<unknown>) => Promise.race([work.then(() => 'done', (error: any) => [error.code, error.status]),
+        new Promise((done) => setTimeout(() => done('held'), 1000))]);
+    const caller = new AbortController();
+    let stopped = 0;
+    const hanging = (_url: string, init: any) => new Promise((_, reject) => init.signal.addEventListener('abort', () => { stopped++; reject(new Error('aborted')); }));
+    const read = outcome(fetchJson('https://restore-fixture.invalid/rpc', {}, deadlineBudget(caller.signal), { fetchImpl: hanging }));
+    let cancelled = 0;
+    const body = outcome(requestJson({ headers: new Headers({ 'Content-Type': 'application/json' }), signal: caller.signal, body: new ReadableStream({ cancel() { cancelled++; } }) }));
+    caller.abort();
+    expect(await read).toEqual(['ZTO_RESTORE_CANCELLED', 499]);
+    expect(await body).toEqual(['ZTO_RESTORE_INVALID_REQUEST', 400]);
+    expect([stopped, cancelled]).toEqual([1, 1]);
+});
+it('token Firebase ពេល server គ្មានផ្លូវ Firebase ➜ ប្រាប់ថាមិនទាន់កំណត់ មិនស្តារ', async () => {
+    const lookup = vi.fn();
+    const handler = createRestoreProofHandler({ env: {}, lookup });
+    const token = makeToken({ iss: 'https://securetoken.google.com/restore-proof-test', aud: 'restore-proof-test', sub: 'owned-actor' });
+    const response = await handler(new Request('https://zoew.netlify.app/.netlify/functions/zto-restore-proof', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-zoe-id-token': token }, body: JSON.stringify(input) }));
+    expect((await response.json()).code).toBe('ZTO_RESTORE_NOT_CONFIGURED');
+    expect(lookup).not.toHaveBeenCalled();
+});
 it('never forwards an actor token across a real HTTP redirect', async () => {
     let foreignRequests = 0;
     let firstAuthenticatedRequests = 0;

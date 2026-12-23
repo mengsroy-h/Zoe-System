@@ -147,6 +147,17 @@ it('ចុចស្ទួនប្រើ requestId ដដែល ➜ upload ត�
     expect(fetch).toHaveBeenCalledTimes(2);
     expect((await call({ ...body, signMan: 'ផ្សេង' })).statusCode).toBe(409);
 });
+it('ចែកចាយដាច់ណែតមុនផ្ញើ 04 ➜ ប្រាប់ថាបរាជ័យ ហើយចុចម្តងទៀត (requestId ដដែល) រត់ពិត មិនជាប់ចម្លើយចាស់', async () => {
+    const body = input();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    const failed = await call(body);
+    expect(failed.statusCode).toBeGreaterThanOrEqual(500);
+    expect(JSON.parse(failed.body).success).not.toBe(true);
+    vi.stubGlobal('fetch', vi.fn(async (url) => upstream(url)));
+    const again = await call(body);
+    expect([again.statusCode, JSON.parse(again.body).success]).toEqual([200, true]);
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('saveScanInfo'))).toHaveLength(1);
+});
 it.each(['dispatch', 'receipt'])('ចម្លើយ %s បាត់ ➜ មិនជោគជ័យ និងមិន upload ស្ទួន', async (stage) => {
     const body = stage === 'receipt' ? await receipt() : input();
     vi.stubGlobal('fetch', vi.fn(async (url) => { if (String(url).endsWith('saveScanInfo')) throw new Error('lost'); return upstream(url); }));

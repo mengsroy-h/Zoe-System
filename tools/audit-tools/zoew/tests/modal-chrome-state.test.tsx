@@ -171,6 +171,14 @@ describe('modal ↔ របា Tab', () => {
         expect(uiState.chromeHidden).toBe(false);
     });
 
+    it('ប្តូរទំព័រ ➜ ទំព័រថ្មីចាប់ផ្តើមពីកំពូល', () => {
+        for (const page of ['entry', 'data'] as const) {
+            pages.scrollTop = 420;
+            switchAppPage(page);
+            expect([uiState.currentAppPage, pages.scrollTop]).toEqual([page, 0]);
+        }
+    });
+
     it('ការប្តូរទំព័រនៅបង្ហាញរបា (មិនប្រែ)', async () => {
         await hideByScrolling();
         switchAppPage('entry');

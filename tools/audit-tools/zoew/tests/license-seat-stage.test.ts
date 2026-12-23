@@ -145,6 +145,29 @@ describe('ការចុះឈ្មោះ License ជាដំណាក់ក�
         expect(inspected.body.state.seats.d1.publicKey).not.toHaveProperty('d');
         expect((await f.enroll()).status).toBe(409);
     });
+    it('ឧបករណ៍មួយមិនអាចកាន់កៅអីពីរ (key ដដែលលើកៅអីផ្សេង ➜ already-enrolled)', async () => {
+        const f = await fixture();
+        await f.request(f.seller, 'configure', 0, { licenseExpiresAt: now + 86400000, maxDevices: 2, revoked: false });
+        const seat = async (device: any, slot: string, revision: number) => f.request(f.seller, 'enroll', revision, { slot, publicKey: device.publicKey, releaseEpoch: 0,
+            enrollment: await signed(device.privateKey, { domain: 'zoe-license-enrollment-v1', audience: 'https://zoew.netlify.app', app: f.base.app, keyId: f.base.keyId, publicKey: device.publicKey, nonce: '0123456789abcdef0123456789abcdef' }) });
+        expect((await seat(f.device, 'd1', 1)).status).toBe(200);
+        const again = await seat(f.device, 'd2', 2);
+        expect([again.status, again.body.reason]).toEqual([409, 'already-enrolled']);
+        expect(Object.keys(f.row().seats)).toEqual(['d1']);
+        expect((await seat(f.impostor, 'd2', 2)).status).toBe(200);
+        expect(Object.keys(f.row().seats)).toEqual(['d1', 'd2']);
+    });
+    it('ឃ្លាំងមិនឆ្លើយក្នុង ៥ វិនាទី ➜ ប្រាប់ថាមិនទាន់ដឹងលទ្ធផល មិនព្យួរ', async () => {
+        vi.useFakeTimers();
+        try {
+            const execute = vi.fn(() => new Promise(() => {}));
+            const pending = handleSeatStageRequest(new Request('https://zoew.netlify.app', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }), { enabled: true, execute } as any);
+            await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce());
+            await vi.advanceTimersByTimeAsync(5000);
+            const response = await pending;
+            expect([response.status, (await response.json()).reason]).toEqual([503, 'outcome-unverified']);
+        } finally { vi.useRealTimers(); }
+    });
     it('សំណើ HTTP មានព្រំដែនទំហំ និងពេលវេលា', async () => {
         const f = await fixture();
         const post = (body: any, contentType = 'application/json') => new Request('https://example.test', { method: 'POST', headers: { 'Content-Type': contentType }, body, duplex: 'half' } as any);

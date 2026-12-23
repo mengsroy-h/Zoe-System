@@ -1169,7 +1169,7 @@ describe('Service Worker ៖ push · notificationclick', () => {
             self: worker, navigator: { onLine: true }, URL, Request, Response, AbortController, fetch: () => Promise.reject(new Error('x')), setTimeout, clearTimeout, Date, Promise
         });
         vm.runInContext(js, context);
-        return { handlers, shown, clients, opened, badge: () => badge };
+        return { handlers, shown, clients, opened, worker, badge: () => badge };
     }
 
     async function fire(h: any, name: string, event: any) {
@@ -1206,6 +1206,20 @@ describe('Service Worker ៖ push · notificationclick', () => {
         expect(client.postMessage).toHaveBeenCalledWith({ type: 'zoew-open-notify' });
         expect(client.focus).toHaveBeenCalled();
         expect(h.opened).toHaveLength(1);
+    });
+
+    it('⛔ ចុចការជូនដំណឹង ៖ លោតទៅផ្ទាំងដែលបើកមិនបាន ឬអានបញ្ជីផ្ទាំងមិនបាន ➜ បើកផ្ទាំងថ្មី មិនស្ងាត់', async () => {
+        const h = sw();
+        const click = () => fire(h, 'notificationclick', { notification: { close() {}, data: {} } });
+        const client = { url: 'https://zoew.netlify.app/index.html', postMessage: vi.fn(), focus: vi.fn(async () => { throw new Error('InvalidAccessError'); }) };
+        h.clients.push(client);
+        await click();
+        expect(client.focus).toHaveBeenCalledOnce();
+        expect(h.opened).toEqual(['https://zoew.netlify.app/?notify=1']);
+        h.worker.clients.matchAll = async () => { throw new Error('InvalidStateError'); };
+        await click();
+        expect(client.focus).toHaveBeenCalledOnce();
+        expect(h.opened).toEqual(['https://zoew.netlify.app/?notify=1', 'https://zoew.netlify.app/?notify=1']);
     });
 });
 

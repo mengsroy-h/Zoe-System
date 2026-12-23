@@ -80,6 +80,21 @@ it('background ៖ គ្មាន store មិនផ្ញើការងារ
     const out = await f.call(container());
     expect(out.statusCode).toBe(503); expect(f.request).not.toHaveBeenCalled();
 });
+it.each(['អាន', 'សរសេរ'])('ឃ្លាំងព្យួរពេល%s ➜ ឈប់ត្រឹម ២.៥ វិនាទី ប្រាប់ថាសាកម្តងទៀត មិនផ្ញើរូប/05', async (step) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+        const f = fixture();
+        const stuck = step === 'អាន' ? f.store.getWithMetadata : f.store.set;
+        stuck.mockImplementation(() => new Promise<never>(() => {}));
+        const pending = f.call(container());
+        for (let i = 0; i < 50 && !stuck.mock.calls.length; i++) await new Promise((done) => setImmediate(done));
+        expect(stuck).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(2500);
+        const out = await Promise.race([pending, new Promise<any>((done) => setImmediate(() => done({ statusCode: 'held', body: '{}' })))]);
+        expect([out.statusCode, JSON.parse(out.body).code, JSON.parse(out.body).retryable]).toEqual([503, 'ZTO_PALM_SIGN_STORE_UNAVAILABLE', true]);
+        expect(f.count('saveBillPic') + f.count('saveScanInfo')).toBe(0);
+    } finally { vi.useRealTimers(); }
+});
 it('Lambda គ្មាន strong read៖ journal ផ្អាកដោយសុវត្ថិភាព មិនបន្ទាបទៅ eventual ឬផ្ញើរូប05', async () => {
     const f = fixture();
     f.store.getWithMetadata.mockImplementation(async (key: string, options?: any) => {

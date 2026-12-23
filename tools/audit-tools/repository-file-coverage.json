@@ -2640,6 +2640,9 @@
     "tools/audit-tools/zoew/tests/entry-panel-swipe.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/field-focus-retry.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/file-output.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3352,6 +3355,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/push-client.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/push-entry.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/push-identity-ownership-fixes.test.ts": {

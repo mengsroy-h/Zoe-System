@@ -849,3 +849,13 @@ describe('ទម្រង់ PIN និងការចាក់សោពេល�
 it('ឧបករណ៍វាស់សុវត្ថិភាពអេក្រង់ ៖ គ្មានលើ web (តែ Android ដើមប៉ុណ្ណោះត្រូវការ)', () => {
     expect(document.querySelector('[style*="safe-area-inset-top"]')).toBeNull();
 });
+
+it('ដក App ចេញ ➜ អ្វីដែល boot ចាក់ (listener · timer) ត្រូវឈប់ទាំងអស់', async () => {
+    await act(async () => { await Promise.resolve(); });
+    const scope = vi.mocked(bootApplication).mock.calls.at(-1)![0];
+    let stopped = 0;
+    scope.onDispose(() => { stopped++; });
+    expect(scope.disposed).toBe(false);
+    unmount();
+    expect([scope.disposed, stopped]).toEqual([true, 1]);
+});

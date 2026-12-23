@@ -101,6 +101,18 @@ it('terminal marker is durable before cleanup; crash during deletion cannot resu
     expect(rows.size).toBe(0);
 });
 
+it('a browser that silently keeps a record ➜ the terminal marker stays, so the finished scan never comes back as unresolved', () => {
+    const { storage, rows } = memory(); const journal = createScanEvidenceJournal(storage); const handle = journal.prepare(scope, payload);
+    journal.appendPhase(handle, { phase: 'pending' });
+    const stuck = vi.spyOn(storage, 'removeItem').mockImplementation((key) => { if (!key.endsWith(':pending')) rows.delete(key); });
+    journal.finish(handle, 'saved-and-ledger-confirmed');
+    expect([...rows.keys()].map((key) => key.slice(key.lastIndexOf(':') + 1)).sort()).toEqual(['pending', 'terminal']);
+    expect(createScanEvidenceJournal(storage).list(scope)).toEqual([]);
+    stuck.mockRestore();
+    journal.finish(handle, 'saved-and-ledger-confirmed');
+    expect(rows.size).toBe(0);
+});
+
 it('a failed terminal persist leaves all unresolved evidence intact', () => {
     const { storage, rows } = memory(); const journal = createScanEvidenceJournal(storage); const handle = journal.prepare(scope, payload);
     journal.appendPhase(handle, { phase: 'pending' }); const before = [...rows];

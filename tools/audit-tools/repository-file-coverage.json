@@ -2646,6 +2646,12 @@
     "tools/audit-tools/zoew/tests/app-shell-state.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/view-refresh.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/sheet-import-session.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/close-late-answer.test.ts": {
       "policy": "zoew-self-verification"
     },

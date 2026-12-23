@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({ play: vi.fn(), register: vi.fn() }));
 vi.mock('@capacitor/core', () => ({ registerPlugin: (name: string) => { h.register(name); return { play: h.play }; } }));
-import { playBeep, executeBeepSound } from '../../../../../ZoeW/src/services/history-write';
+import { playBeep, executeBeepSound, primeBeep } from '../../../../../ZoeW/src/services/history-write';
 import { uiState } from '../../../../../ZoeW/src/core/state';
 beforeEach(() => { h.play.mockReset().mockResolvedValue({ played: true }); h.register.mockClear(); uiState.globalAudioCtx = null; });
 afterEach(() => { delete (window as any).Capacitor; vi.unstubAllGlobals(); uiState.globalAudioCtx = null; });
@@ -62,6 +62,19 @@ it('web ៖ resume កំពុងរង់ចាំប្រើតែមួយ 
     resolve();
     await Promise.resolve(); await Promise.resolve();
     expect(create).not.toHaveBeenCalled();
+});
+it('primeBeep (ការចុចបើកផ្ទាំង Sign) ៖ ដាស់ context ដែលផ្អាក ម្តង គ្មានសម្លេង · context កំពុងរត់មិនប៉ះ · browser គ្មាន Audio មិន crash', async () => {
+    const createOscillator = vi.fn();
+    const ctx: any = { state: 'suspended', resume: vi.fn(async () => { ctx.state = 'running'; }), createOscillator };
+    vi.stubGlobal('AudioContext', vi.fn(function () { return ctx; }));
+    primeBeep(); primeBeep();
+    expect(ctx.resume).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(ctx.state).toBe('running'));
+    primeBeep();
+    expect([ctx.resume.mock.calls.length, createOscillator.mock.calls.length]).toEqual([1, 0]);
+    uiState.globalAudioCtx = null;
+    vi.stubGlobal('AudioContext', undefined); vi.stubGlobal('webkitAudioContext', undefined);
+    expect(() => primeBeep()).not.toThrow();
 });
 it('web ៖ context ផ្អាក ➜ resume ចប់ទើបលេងសម្លេង · ផ្អាកម្តងទៀត (មានការហៅចូល) ➜ resume ម្តងទៀត', async () => {
     const start = vi.fn();

@@ -1415,7 +1415,8 @@ scenario('audit cache ៖ ទាញម្ដង · ផ្ទៀង checksum · �
             + 'if(process.env.CACHE_FIXTURE_FAIL&&/\\.ttf$/.test(url))process.exit(22);'
             + 'const kind=process.env.CACHE_FIXTURE_WOFF?"woff2":"ttf";'
             + 'fs.writeFileSync(args[args.indexOf("-o")+1],/css2/.test(url)?["inter","khmer"].map((n)=>"src: url(https://fonts.gstatic.com/s/"+n+"."+kind+") format(x);").join("\\n"):"font "+url);');
-        executable(path.join(bin, 'fc-cache'), 'require("fs").appendFileSync(process.env.CACHE_FIXTURE_LOG,JSON.stringify({event:"font-cache",dir:process.argv[process.argv.length-1]})+"\\n");');
+        executable(path.join(bin, 'fc-cache'), 'const fs=require("fs"),note=(event)=>fs.appendFileSync(process.env.CACHE_FIXTURE_LOG,JSON.stringify({event,dir:process.argv[process.argv.length-1]})+"\\n");'
+            + 'note("font-cache");Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,80);note("font-cache-end");');
         delete env.XDG_DATA_HOME;
         const fontDir = path.join(home, '.local/share/fonts/zoe-app'), fontGets = () => events().filter(e => e.event === 'font-get').map(e => e.url);
         check('font ៖ ទាញមិនបាន ឬ CSS គ្មាន ttf ត្រូវធ្លាក់ ហើយមិនទុក cache ពាក់កណ្ដាល', run('fonts', { CACHE_FIXTURE_FAIL: '1' }).status === 22
@@ -1427,6 +1428,10 @@ scenario('audit cache ៖ ទាញម្ដង · ផ្ទៀង checksum · �
         check('font ៖ runner ៤ទាញម្ដងតាម link របស់ ZoeW/index.html ហើយដំឡើងគ្រប់ឯកសារ', result.status === 0
             && fontGets().slice(before).join() === [fontLink.replace(/&amp;/g, '&'), 'https://fonts.gstatic.com/s/inter.ttf', 'https://fonts.gstatic.com/s/khmer.ttf'].join(),
             JSON.stringify(fontGets().slice(before)));
+        active = 0; peak = 0;
+        for (const e of events()) { if (e.event === 'font-cache') peak = Math.max(peak, ++active); if (e.event === 'font-cache-end') active--; }
+        check('font ៖ runner ៤ដែលប្រើ home ដដែល ដំឡើងម្ដងមួយ (មិនលុបឯកសារដែល runner ផ្សេងកំពុងចម្លង)', peak === 1 && active === 0
+            && events().filter(e => e.event === 'font-cache').length === 4, JSON.stringify({ peak, active }));
         result = run('fonts');
         check('font ៖ cache រួច ➜ មិនទាញម្ដងទៀត · ថតក្នុងម៉ាស៊ីនមានតែ font បច្ចុប្បន្ន · fc-cache ស្គាល់វា', result.status === 0
             && fontGets().length === before + 3 && events().some(e => e.event === 'font-cache' && e.dir === fontDir)

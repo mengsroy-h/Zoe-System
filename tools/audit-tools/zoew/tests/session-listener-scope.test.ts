@@ -7,10 +7,10 @@ import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 //  ④ Another tab saves another shop ➜ this tab stayed on the old one with dead rows.
 //  A Config saved in another tab now re-initializes this tab the same way it re-initializes the tab that saved it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dataState, firebaseState, scanState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, scanState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
-import { openModalHelper } from '../../../../ZoeW/src/ui/modal';
+import { MODAL_IDS, modalIsOpen, registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
+import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 import { logoutApp, performLogin, setupAuthListener } from '../../../../ZoeW/src/features/auth';
@@ -22,6 +22,9 @@ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
+const MONTHLY = 'zoew_monthly_revenue_cod_dod';
+const COLLECTED = 'zoew_daily_collected_cod_dod';
+const LANES = 'zoew_settings/zto_sweep_lead';
 const SHOP_A = { apiKey: 'k', databaseURL: 'https://shop-a.firebaseio.com' };
 const SHOP_B = { apiKey: 'k2', databaseURL: 'https://shop-b.firebaseio.com' };
 
@@ -55,6 +58,7 @@ function fakeFirebase(options: any = SHOP_A) {
     return {
         raw, app,
         emitAuth(user: any) { raw.getAuth(apps[0]).currentUser = user; authCbs.forEach((cb) => cb(user)); },
+        rows: (path: string) => [...(listeners.get(SHOP_A.databaseURL + '|' + path) || [])],
         push(url: string, path: string, value: any) { (listeners.get(url + '|' + path) || new Set()).forEach((l: any) => l.cb({ val: () => value })); }
     };
 }
@@ -85,12 +89,16 @@ beforeEach(() => {
     viewState.backendKind = 'firebase'; firebaseState.isDatabaseInitialized = false; firebaseState.authGeneration++;
     firebaseState.authUnsubscribe = null; firebaseState.authRecoveryTimeout = null; viewState.loginBusy = false;
     dataState.scanHistory = []; dbListenerPendingPaths.clear(); dbListenerFailedPaths.clear();
+    // A dialog that was never mounted cannot open ➜ «it is closed» would prove nothing.
+    uiState.modalDisplay = {}; uiState.modalStack = [];
+    MODAL_IDS.forEach((id) => registerModalMeta(id, {} as any));
 });
 afterEach(() => {
     if (firebaseState.authUnsubscribe) firebaseState.authUnsubscribe();
     firebaseState.authUnsubscribe = null;
     vi.clearAllTimers(); vi.useRealTimers();
     delete (window as any).ZoeLicense; delete (window as any).firebaseSDK; delete (window as any).loadFirebaseSDK;
+    MODAL_IDS.forEach((id) => { closeModal(id); unregisterModalMeta(id); });
     appLocalStore.clear();
 });
 
@@ -131,6 +139,7 @@ describe('data listeners follow the session they belong to', () => {
         f.push(SHOP_A.databaseURL, HISTORY, item('h1'));
         expect(ids(), 'precondition').toEqual(['h1']);
         openModalHelper('phoneModal');
+        expect(modalIsOpen('phoneModal'), 'precondition').toBe(true);
         scanState.pendingBarcode = 'ZTA0001';
         scanState.pendingScanSession = { db: firebaseState.db, auth: firebaseState.authGeneration };
         f.emitAuth({ uid: 'B' }); await flush();
@@ -138,6 +147,46 @@ describe('data listeners follow the session they belong to', () => {
         expect({ session: scanState.pendingScanSession, open: modalIsOpen('phoneModal') }, 'the old scan loses its owner and closes').toEqual({ session: null, open: false });
         f.push(SHOP_A.databaseURL, HISTORY, { ...item('h1'), ...item('h2') });
         expect({ phase: connectionFlowSnapshot().phase, ids: ids() }).toEqual({ phase: 'ready', ids: ['h1', 'h2'] });
+    });
+
+    it('monthly revenue, the collected mirror and the ZTO reading turns reach their own view · signed out ➜ all empty, detached, and a late answer is ignored', async () => {
+        const f = fakeFirebase();
+        const sdk = attach(f, SHOP_A);
+        firebaseState.dbRefMonthlyRevenue = sdk.ref(firebaseState.db, MONTHLY);
+        firebaseState.dbRefDailyCollected = sdk.ref(firebaseState.db, COLLECTED);
+        firebaseState.dbRefZtoSweepLane = sdk.ref(firebaseState.db, LANES);
+        setupAuthListener();
+        f.emitAuth({ uid: 'A' }); await flush();
+        const values: Record<string, any> = {
+            [MONTHLY]: { '2026-11': { codDollar: 12.5, dodDollar: 1, totalCount: 3 } },
+            [COLLECTED]: { '2026-11-08': { ZTCOLLECTED1: { cod: 12.5, dod: 1 } } },
+            [LANES]: { cookie_shop: { device: 'a1b2c3d4', at: Date.now() } }
+        };
+        const seen = () => ({ monthly: dataState.monthlyRevenueData, collected: dataState.dailyCollectedData, lanes: ztoState.ztoSweepLane.lanes });
+        for (const path of Object.keys(values)) f.push(SHOP_A.databaseURL, path, values[path]);
+        expect(seen()).toEqual({ monthly: values[MONTHLY], collected: values[COLLECTED], lanes: { cookie_shop: expect.objectContaining(values[LANES].cookie_shop) } });
+        const old = Object.keys(values).flatMap((path) => f.rows(path).map((row: any) => [path, row] as const));
+        expect(old, 'one listener for each path').toHaveLength(3);
+        f.emitAuth(null); await flush();
+        const empty = { monthly: {}, collected: {}, lanes: {} };
+        expect(seen()).toEqual(empty);
+        expect(ztoState.ztoSweepLane.state).toBe('off');
+        expect(Object.keys(values).flatMap((path) => f.rows(path)), 'nothing keeps listening after the sign-out').toEqual([]);
+        old.forEach(([path, row]) => row.cb({ val: () => values[path] }));
+        expect(seen(), 'an answer that was already on its way').toEqual(empty);
+    });
+
+    it('a signed-out snapshot ➜ only the login dialog stays open, and the drawer entry offers «login» instead of «logout»', async () => {
+        const f = fakeFirebase();
+        attach(f, SHOP_A);
+        setupAuthListener();
+        f.emitAuth({ uid: 'A' }); await flush();
+        expect(firebaseState.authButtonIsLoggedIn, 'signed in ➜ the drawer entry signs out').toBe(true);
+        const left = ['customerDataTableModal', 'dailyStatsModal', 'phoneModal'];
+        left.forEach((id) => openModalHelper(id));
+        expect(left.every((id) => modalIsOpen(id)), 'precondition').toBe(true);
+        f.emitAuth(null); await flush();
+        expect({ open: MODAL_IDS.filter((id) => modalIsOpen(id)), loggedIn: firebaseState.authButtonIsLoggedIn }).toEqual({ open: ['loginModal'], loggedIn: false });
     });
 
     it('② the same account signs in again after a refused sign-out ➜ listeners re-attach', async () => {

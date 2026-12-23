@@ -467,13 +467,16 @@ describe('Delete (លុប) of an item recreated under an id whose trash slot h
     }, 20000);
 
     it('8. parity ៖ a free slot still takes the delete copy under the item id', async () => {
-        install('abandon', 'delete');
+        const { item } = install('abandon', 'delete');
         setAt(TRASH + '/' + ID, null);
         dataState.deletedItems = [];
+        dataState.scanHistory = [{ ...clone(item), id: 'id_1758000000001_other' }, clone(item)];
         await deleteSingleItem(ID);
         await flush();
         expect(getAt(TRASH + '/' + ID).trashReason).toBe('delete');
         expect(trashCopiesOf('C').length).toBe(1);
+        // The view follows the committed delete at once (no listener in this test): that row leaves, the others stay.
+        expect(dataState.scanHistory.map((row) => row.id)).toEqual(['id_1758000000001_other']);
     }, 20000);
 });
 
@@ -486,6 +489,35 @@ it('Delete (លុប) of a row another device already took away ➜ the row lea
     await flush();
     expect(dataState.scanHistory.map((row) => row.id)).toEqual(['id_1758000000001_other']);
     expect(lab.store).toEqual(before);
+    expect(readCleanupJournal()).toEqual([]);
+}, 20000);
+
+// The row is still there when Delete claims it; another device changes it before the delete itself commits.
+it.each([
+    ['is taken away by another device', null, 'missing', ['id_1758000000001_other']],
+    ['is claimed by a clear-all', { token: 'clear-1', at: 1 }, 'blocked', [ID, 'id_1758000000001_other']]
+] as [string, any, string, string[]][])('Delete (លុប) of a row that %s between the claim and the delete ➜ the view follows the server · no trash copy · money untouched', async (_label, clearClaim, answer, rows) => {
+    const { item } = install('abandon', 'delete');
+    setAt(TRASH + '/' + ID, null);
+    dataState.deletedItems = [];
+    dataState.scanHistory = [clone(item), { ...clone(item), id: 'id_1758000000001_other' }];
+    let claims = 0;
+    lab.hook = ({ path, apply }: any) => {
+        if (path !== HISTORY + '/' + ID || ++claims !== 1) return undefined;
+        apply();
+        const committed = { committed: true, snapshot: snap(makeRef(path), getAt(path)) };
+        setAt(path, clearClaim ? { ...getAt(path), clearClaim } : null);
+        return committed;
+    };
+    expect(await deleteSingleItem(ID, { confirmed: true, quiet: true })).toBe(answer);
+    await flush();
+    // claim · delete · and, when the row stays, the release of our claim.
+    expect(claims).toBe(clearClaim ? 3 : 2);
+    expect(dataState.scanHistory.map((row) => row.id)).toEqual(rows);
+    expect((getAt(HISTORY + '/' + ID)?.barcodes || []).map((b: any) => [b.code, b.trashClaim])).toEqual(clearClaim ? [['C', undefined]] : []);
+    expect(trashCopiesOf('C')).toEqual([]);
+    expect(dataState.deletedItems).toEqual([]);
+    expect(getAt(DAILY + '/' + DAY).codDollar).toBe(100);
     expect(readCleanupJournal()).toEqual([]);
 }, 20000);
 

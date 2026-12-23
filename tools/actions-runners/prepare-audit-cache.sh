@@ -109,7 +109,9 @@ NODE
     url=$(sed -n 's/.*<link id="webFontCss"[^>]* href="\(https:[^"]*\)".*/\1/p' ZoeW/index.html | sed 's/&amp;/\&/g')
     if [ -z "$url" ]; then echo '::error::រក link webFontCss ក្នុង ZoeW/index.html មិនឃើញ' >&2; exit 1; fi
     store="$CACHE/fonts/$(printf '%s' "$url" | sha256sum | cut -c1-16)"
+    target=${XDG_DATA_HOME:-"$HOME/.local/share"}/fonts/zoe-app
     mkdir -p "$CACHE/fonts"
+    # Lock គ្របទាំងការដំឡើង ៖ runner ដែលប្រើ home ដដែលមិនលុប ឬចម្លងជាន់គ្នា។
     (
       flock 9
       if [ ! -f "$store/INSTALLATION_COMPLETE" ]; then
@@ -127,12 +129,11 @@ NODE
         rm -rf "$store"
         mv "$staging" "$store"
       fi
+      rm -rf "$target"
+      mkdir -p "$target"
+      find "$store" -name '*.[ot]tf' -exec cp {} "$target/" \;
+      if command -v fc-cache > /dev/null; then fc-cache -f "$target"; fi
     ) 9> "$CACHE/.fonts.lock"
-    target=${XDG_DATA_HOME:-"$HOME/.local/share"}/fonts/zoe-app
-    rm -rf "$target"
-    mkdir -p "$target"
-    find "$store" -name '*.[ot]tf' -exec cp {} "$target/" \;
-    if command -v fc-cache > /dev/null; then fc-cache -f "$target"; fi
     echo "font របស់ App ៖ $(find "$target" -name '*.[ot]tf' | wc -l) ឯកសារ ➜ $target"
     ;;
   *)

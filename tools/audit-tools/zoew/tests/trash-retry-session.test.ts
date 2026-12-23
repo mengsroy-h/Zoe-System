@@ -649,6 +649,18 @@ describe('ទិន្នន័យចាស់ និងអត្តសញ្ញ
             expect(getAt(DAILY + '/' + DAY).codDollar).toBe(100);
         });
     }
+
+    // ការលុបរក្សា isDeducted ដែលមានស្រាប់ ➜ Barcode ដែលប្រាប់ថា «ដកប្រាក់រួច» ត្រូវមានកំណត់ត្រាដក មុនបូកប្រាក់មកវិញ
+    it.each([[true, 'reject'], [false, 'none']] as const)('ធាតុ «លុប» ដែល Barcode មាន isDeducted = %s ហើយគ្មានកំណត់ត្រាដក ➜ %s', async (isDeducted, outcome) => {
+        install(getServerNow() - 3600000); lab.failFirstTrash = false;
+        const item = { id: ID, deletedAt: getServerNow(), scanDate: DAY, trashReason: 'delete', isFromDeletion: true,
+            barcodes: [{ code: 'A', cod: 2, dod: 0, isDeducted: false }, { code: 'C', cod: 7, dod: 0, isDeducted }] };
+        const deltas = [{ scanDate: DAY, cod: 7, dod: 0, count: 1 }];
+        const proof = restoreLedgerKeyFor(item, ID, deltas);
+        if (outcome === 'reject') await expect(proof).rejects.toThrow('RESTORE_LEDGER_PROOF_REQUIRED');
+        else expect(await proof).toBeNull();
+        expect(deltas).toEqual([{ scanDate: DAY, cod: 7, dod: 0, count: 1 }]);
+    });
 });
 
 

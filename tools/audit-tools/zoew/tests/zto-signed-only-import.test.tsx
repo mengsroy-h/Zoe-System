@@ -207,7 +207,8 @@ describe('មើលជាមុន និង «បញ្ចូល»', () => {
         expect(String(viewState.ztoListSyncNote)).toContain('(មកដល់មុន 2026-10-03) 1 ➜');
         await importZtoListRows();
         expect(h.confirms.length).toBe(1);
-        expect(h.confirms[0]).toContain('ចុះហត្ថលេខា');
+        expect(h.confirms[0]).toContain('🔒 1 កញ្ចប់ដែល ZTO បិទបញ្ជីរួច ➜ បញ្ចូលជា «យករួច»');
+        expect(h.confirms[0]).toContain('✍️ 1 កញ្ចប់ក្នុងនោះ ZTO ចុះហត្ថលេខាក្នុងចន្លោះ តែមកដល់មុនថ្ងៃ 2026-10-03');
         expect(h.saves.length).toBe(1);
         expect(h.saves[0].barcode).toBe('ZT0000000901');
         expect(h.saves[0].stampMs).toBe(ztoScanStampMillis('2026-10-04 08:30:00'));
@@ -216,6 +217,30 @@ describe('មើលជាមុន និង «បញ្ចូល»', () => {
         expect(h.calls.map((c) => [c.code, c.closed])).toEqual([['ZT0000000901', true]]);
         expect(ztoPickupStatus.get('ZT0000000901')).toMatchObject({ signedAt: ztoScanStampMillis('2026-10-04 08:30:00'), signedAtExact: true });
         expect(String(viewState.ztoListSyncNote)).toContain('2026-10-04');
+    });
+
+    it('សំណួរ «បញ្ចូល» រាប់តែកញ្ចប់ដែល ZTO បិទពិត ៖ ២ បើក + ១ បិទ + ១ ចុះហត្ថលេខាមុនចន្លោះ · គ្មានកញ្ចប់បិទ ➜ គ្មានបន្ទាត់ទាំងពីរ', async () => {
+        const ask = async (body: any) => {
+            h.confirms.length = 0;
+            vi.stubGlobal('confirm', (q: string) => { h.confirms.push(String(q)); return false; });
+            vi.stubGlobal('fetch', vi.fn(async () => json(listBody(body))));
+            await runZtoListSyncPreview();
+            await importZtoListRows();
+            expect(h.saves).toHaveLength(0);
+            return h.confirms;
+        };
+        const open = [row('ZT0000000911', { ztoClosed: false }), row('ZT0000000912', { ztoClosed: false })];
+        const mixed = await ask({ total: 3, rows: [...open, row('ZT0000000913', { ztoClosed: true })], signedPages: 1,
+            signed: ['ZT0000000913', 'ZT0000000914'], signedRows: [signedRow('ZT0000000913', '2026-10-05 15:00:00'), signedRow('ZT0000000914', '2026-10-04 08:30:00')] });
+        expect(mixed).toHaveLength(1);
+        expect(mixed[0]).toContain('បញ្ចូល 4 កញ្ចប់ថ្មីចូល ZoeW?');
+        expect(mixed[0]).toContain('🔒 2 កញ្ចប់ដែល ZTO បិទបញ្ជីរួច');
+        expect(mixed[0]).toContain('✍️ 1 កញ្ចប់ក្នុងនោះ');
+        const plain = await ask({ total: 2, rows: open, signedPages: 1 });
+        expect(plain).toHaveLength(1);
+        expect(plain[0]).toContain('បញ្ចូល 2 កញ្ចប់ថ្មីចូល ZoeW?');
+        expect(plain[0]).not.toContain('🔒');
+        expect(plain[0]).not.toContain('✍️');
     });
 
     it('existing parcel closed by import retains the actual ZTO Sign time', async () => {

@@ -14,7 +14,8 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { pickupBarcodeKey, readPickupJournal, resumePickupIntents } from '../../../../ZoeW/src/domain/pickup';
-import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
+import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
+import { openViewListModal, toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 
@@ -195,6 +196,35 @@ describe.each(actions)('បិទ «យក» %s ៖ server ឆ្លើយក្
         expect(pickedUp()).toContain(pickupBarcodeKey('LATEB'));
         expect(collectedCodes()).toContain(pickupBarcodeKey('LATEB'));
         expect(readPickupJournal()).toEqual([]);
+    });
+});
+
+describe('បញ្ជី Barcode បើក ពេល server បដិសេធយឺត', () => {
+    const other = { id: 'id_lateother', phone: '012345679', createdAt: 1, count: 1, isClosed: false, barcodes: [{ code: 'OTHERA', cod: 1, dod: 0, isClosed: false, createdAt: 1 }] };
+    const listed = () => ({ row: uiState.activeParentItemId, codes: (uiState.viewListView || []).map((entry: any) => [entry.code, entry.closed]) });
+
+    beforeEach(() => {
+        registerModalMeta('viewListModal', {} as any);
+        uiState.modalDisplay = {};
+        dataState.scanHistory.push(JSON.parse(JSON.stringify(other)) as any);
+        openViewListModal(ID);
+    });
+    afterEach(() => { unregisterModalMeta('viewListModal'); uiState.modalDisplay = {}; uiState.modalStack = []; uiState.isModalOpen = false; });
+
+    it('បញ្ជីរបស់ជួរនោះ ➜ Barcode បង្ហាញថាមិនទាន់យកវិញភ្លាម', async () => {
+        expect(listed()).toEqual({ row: ID, codes: [['LATEA', true], ['LATEB', false]] });
+        await stall(() => toggleIndividualBarcodeClose(ID, 'LATEB'));
+        expect(listed()).toEqual({ row: ID, codes: [['LATEA', true], ['LATEB', true]] });
+        await held!.settle('refused');
+        expect(listed()).toEqual({ row: ID, codes: [['LATEA', true], ['LATEB', false]] });
+    });
+
+    it('បុគ្គលិកបើកបញ្ជីរបស់ជួរផ្សេងហើយ ➜ បញ្ជីនោះមិនត្រូវប្តូរ', async () => {
+        await stall(() => toggleIndividualBarcodeClose(ID, 'LATEB'));
+        openViewListModal(other.id);
+        await held!.settle('refused');
+        expect(listed()).toEqual({ row: other.id, codes: [['OTHERA', false]] });
+        expect(local().barcodes.map((barcode: any) => barcode.isClosed)).toEqual([true, false]);
     });
 });
 

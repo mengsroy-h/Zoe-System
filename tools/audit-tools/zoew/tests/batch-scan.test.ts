@@ -128,6 +128,31 @@ describe('បញ្ចូល Barcode ច្រើន ៖ ម្តងមួយ�
         expect(toasts[toasts.length - 1]).toBe('✅ បញ្ចូលច្រើនចប់ ៖ បញ្ចូល 1 · មានរួច 1 · រំលង 1');
     });
 
+    it('ចប់ជុំ ឬបោះបង់ ➜ ដោះអ្នកស្តាប់ស្ថានភាពទាំងអស់ដែលជុំនោះដាក់ (មិនកកកុញតាមចំនួនជុំ)', () => {
+        const live = new Set<object>();
+        const watch = (store: any) => {
+            const real = store.subscribe.bind(store);
+            return vi.spyOn(store, 'subscribe').mockImplementation((fn: any) => {
+                const mark = {};
+                live.add(mark);
+                const off = real(fn);
+                return () => { live.delete(mark); off(); };
+            });
+        };
+        const spies = [watch(uiState), watch(firebaseState)];
+        opensModal = new Set(['A1', 'B2', 'C3']);
+        for (const end of [() => finishModal(true), () => { resetBatchScan(); closeModal('phoneModal'); flush(); }]) {
+            input.value = 'A1';
+            dataState.scanHistory = [];
+            startBatchScan();
+            expect(live.size, 'កំពុងរត់ ៖ ស្តាប់ស្ថានភាពផ្ទាំង និងវគ្គគណនី').toBe(2);
+            end();
+            expect(batchScanIsRunning()).toBe(false);
+            expect(live.size).toBe(0);
+        }
+        expect(spies.every((spy) => spy.mock.calls.length === 2)).toBe(true);
+    });
+
     it('ផ្ទាំងផ្សេងបើកខណៈរង់ចាំ ➜ មិន trigger · បិទ ➜ បន្ត', () => {
         registerModalMeta('callMarkModal', {});
         opensModal = new Set(['A1', 'B2']);

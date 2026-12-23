@@ -104,6 +104,20 @@ it('control ៖ a reply lost after the send stays a HOLD in the live session', a
     expect(journals()).toHaveLength(1);
 });
 
+it('a stored record that claims «settled» while an attempt is still unknown is not believed ➜ still pending', async () => {
+    mode = 'lost';
+    await runPickupResetBatch([DAY]);
+    const key = Object.keys(appLocalStore).find(k => k.startsWith(PREFIX))!, stored = JSON.parse(appLocalStore.getItem(key)!);
+    expect(stored.days[0].attempts.at(-1).outcome).toBe('pending');
+    const state = (change: (value: any) => void) => {
+        const value = clone(stored); Object.assign(value, { settled: true, owner: { ...value.owner, ended: true } }); change(value);
+        appLocalStore.setItem(key, JSON.stringify(value));
+        return pickupResetPendingState(SCOPE, UID);
+    };
+    expect(state(() => {})).toBe('pending');
+    expect(state(value => { value.days[0].attempts.at(-1).outcome = 'not-applied'; }), 'control: the same record with a proven outcome is closed').toBe('');
+});
+
 it('control ៖ recovery reads status only ➜ a lost reply without this attempt\'s receipt stays HOLD even while the epoch is still at the basis', async () => {
     mode = 'lost';
     await runPickupResetBatch([DAY]);

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
-import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { appLocalStore, appSessionStore } from '../../../../ZoeW/src/core/storage';
+import { FIREBASE_SDK_RELOAD_KEY } from '../../../../ZoeW/src/core/storage-keys';
+import { FIREBASE_SDK_RELOAD_MAX } from '../../../../ZoeW/src/services/firebase-sdk';
 import { initFirebase } from '../../../../ZoeW/src/services/firebase-init';
 
 const sb = vi.hoisted(() => ({ sdk: null as any }));
@@ -79,6 +81,29 @@ describe('backend switch (NETWORK-2) ៖ the old listeners are detached through 
         appLocalStore.setItem('zoew_firebase_config', JSON.stringify({ apiKey: 'test', databaseURL: 'https://next.firebaseio.com' }));
         expect(await initFirebase()).toBe(true);
         expect(oldRefs(one.off)).toEqual([...REF_FIELDS].sort());
+    });
+});
+
+describe('a backend that opened', () => {
+    it.each([['Firebase', 'https://next.firebaseio.com'], ['Supabase', '']])('%s ៖ the whole retry budget comes back (no late retry, no reload count of the earlier failures) · the database host is warmed up', async (kind, host) => {
+        const next = fakeSdk('next', kind === 'Supabase');
+        installOld(fakeSdk('old', false));
+        sb.sdk = next.sdk;
+        (window as any).firebaseSDK = next.sdk;
+        appLocalStore.setItem('zoew_firebase_config', JSON.stringify(host ? { apiKey: 'test', databaseURL: host + '/' }
+            : { supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co', supabaseKey: 'sb_publishable_test' }));
+        const late = vi.fn();
+        document.head.querySelectorAll('link[rel="preconnect"]').forEach((link) => link.remove());
+        appSessionStore.setItem(FIREBASE_SDK_RELOAD_KEY, String(FIREBASE_SDK_RELOAD_MAX));
+        Object.assign(firebaseState, { firebaseSdkRetryTimer: setTimeout(late, 5000), firebaseSdkRetryAttempt: 4,
+            lastFirebaseSdkAttemptAt: Date.now(), lastFirebaseSdkReloadAt: Date.now() });
+        expect(await initFirebase()).toBe(true);
+        expect({ timer: firebaseState.firebaseSdkRetryTimer, attempt: firebaseState.firebaseSdkRetryAttempt, tried: firebaseState.lastFirebaseSdkAttemptAt,
+            reloaded: firebaseState.lastFirebaseSdkReloadAt, stored: appSessionStore.getItem(FIREBASE_SDK_RELOAD_KEY) })
+            .toEqual({ timer: null, attempt: 0, tried: 0, reloaded: 0, stored: null });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(late).not.toHaveBeenCalled();
+        expect(Array.from(document.head.querySelectorAll('link[rel="preconnect"]'), (link: any) => link.getAttribute('href'))).toEqual(host ? [host] : []);
     });
 });
 

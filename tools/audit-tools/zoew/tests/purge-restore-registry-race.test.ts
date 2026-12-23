@@ -774,6 +774,30 @@ it('Sentry JAVASCRIPT-REACT-1N ៖ cleanup ស្វ័យប្រវត្ត�
         .toEqual({ view: [], toasts: [] });
 });
 
+// RTDB ឆ្លើយ object ដែល key ជាលេខរៀងគ្នា ជា array ហើយដាក់ null កន្លែងដែលខ្វះ ➜ បញ្ជីសមាជិកក្នុងវិញ្ញាបនបត្រត្រូវអានបានទាំង ២ ទម្រង់
+it.each([['array ពេញ', ['0', '1']], ['array មានចន្លោះ null', ['0', '2']]] as const)('ឧបករណ៍ផ្សេង purge រួច ៖ វិញ្ញាបនបត្រមក server ជា %s ➜ បញ្ចប់ គ្មាន hold', async (_name, slots) => {
+    const OTHER_CODE = 'PURGE000002', SECOND = 'release_' + 'b'.repeat(32);
+    const first = store[T].source.barcodes[0];
+    const barcodes: any[] = [];
+    barcodes[Number(slots[0])] = first; barcodes[Number(slots[1])] = { ...clone(first), code: OTHER_CODE };
+    Object.assign(store[T].source, { count: 2, barcodes: clone(barcodes) });
+    store[R][OTHER_CODE] = true;
+    const captured = source();
+    purgedByOtherDevice();
+    const certificate = purgeCertificateOf([{ slot: slots[0], id: OTHER_RELEASE, registryKey: CODE }, { slot: slots[1], id: SECOND, registryKey: OTHER_CODE }]);
+    const asArray: any[] = [];
+    Object.entries(certificate.members).forEach(([slot, member]) => { asArray[Number(slot)] = member; });
+    Object.assign(store[TRASH_CONSUMPTIONS_ROOT].source, certificate, { members: clone(asArray) });
+    store.zoew_registry_releases[SECOND] = { ...store.zoew_registry_releases[OTHER_RELEASE], id: SECOND, code: OTHER_CODE, registryKey: OTHER_CODE, slot: slots[1] };
+    delete store[R][OTHER_CODE];
+    expect(at(TRASH_CONSUMPTIONS_ROOT + '/source').members).toHaveLength(Number(slots[1]) + 1);
+    const before = money();
+    expect(await purgeTrashWithRegistry(captured)).toBe(true);
+    expect({ batches, money: money() }).toEqual({ batches: [], money: before });
+    delete store.zoew_registry_releases[SECOND];
+    expect(await purgeTrashWithRegistry(captured), 'ខ្វះបង្កាន់ដៃមួយ ➜ មិនទាន់បញ្ចប់').toBe(false);
+});
+
 it.each([['restore', {}], ['purge', { generation: 1 }], ['purge', { deletedAt: 1 }], ['purge', { receiptBirth: 1 }]] as const)('control ៖ consumption %s %j មិនមែន purge ដូចគ្នា ➜ HOLD ដដែល', async (kind, shift) => {
     const captured = source();
     purgedByOtherDevice(kind, shift);

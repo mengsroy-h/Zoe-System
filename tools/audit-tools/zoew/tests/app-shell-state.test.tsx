@@ -4,9 +4,14 @@ import { AppErrorBoundary } from '../../../../ZoeW/src/app/components/shell/AppE
 import { bootApplication } from '../../../../ZoeW/src/app/lifecycle/boot';
 import { MODAL_IDS } from '../../../../ZoeW/src/core/modals';
 import { chromeTrackState, dataState, firebaseState, lookupState, scanState, securityState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { ACTIVE_LOCKER_KEY, LOCKER_COUNT_KEY, LOCKER_PREFIX_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { initAppLock } from '../../../../ZoeW/src/features/app-lock';
 import { labelPrinterState } from '../../../../ZoeW/src/features/label-printer';
+import { chooseLocker, openLockerPicker, openLockerSettingsModal } from '../../../../ZoeW/src/features/locker';
+import { triggerScanAction, type ManualScanFill } from '../../../../ZoeW/src/features/scan-action';
+import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { palmSignOutboxState } from '../../../../ZoeW/src/features/palm-sign-outbox';
 import { PIN_PROMPT_MESSAGES } from '../../../../ZoeW/src/features/pin';
 import { NOTIFY_GROUP_EXPIRY } from '../../../../ZoeW/src/features/notifications';
@@ -15,6 +20,7 @@ import { buildHistoryRowModel } from '../../../../ZoeW/src/app/components/histor
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { BOOT_SPLASH_FALLBACK_MS } from '../../../../ZoeW/src/ui/boot-splash';
 import { renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
+import { renderHistory } from '../../../../ZoeW/src/ui/history-render';
 import { toggleMoreDropdown } from '../../../../ZoeW/src/ui/more-menu';
 import { showToast } from '../../../../ZoeW/src/ui/toast';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
@@ -24,6 +30,7 @@ import { byId, mount, step, unmount } from './native/react-harness';
 // តែ boot ប៉ុណ្ណោះដែលជំនួស (គ្មាន listener · SDK · កាមេរ៉ាក្នុងតេស្តនេះ)។
 vi.mock('../../../../ZoeW/src/app/lifecycle/boot', () => ({ bootApplication: vi.fn() }));
 
+const SHEET_LOOKUP = JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/TEST/exec?code={barcode}' });
 const STORES: any[] = [chromeTrackState, dataState, firebaseState, lookupState, scanState, securityState, uiState, ztoState, viewState, labelPrinterState, palmSignOutboxState];
 let before: Array<[any, Record<string, unknown>]>;
 const text = (el: Element) => (el.textContent || '').replace(/\s+/g, ' ').trim();
@@ -304,6 +311,53 @@ describe('ទំព័រស្កេន', () => {
         expect([uiState.activeLocker, t('activeLockerLabel'), shown('lockerPickerModal')]).toEqual(['ទូ-1', 'ទូ-1', 'none']);
     });
 
+    it('កំណត់ទូ ៖ ប្រអប់បង្ហាញតម្លៃបច្ចុប្បន្ន · រក្សាទុក ➜ ក្រឡាថ្មី ហើយបើកលើកក្រោយនៅដដែល · រក្សាទុកមិនបាន ➜ នៅតម្លៃចាស់', () => {
+        const field = (id: string) => (byId(id) as HTMLInputElement).value;
+        const write = (id: string, value: string) => { (byId(id) as HTMLInputElement).value = value; };
+        const grid = () => [...byId('lockerGrid').querySelectorAll('button')].map(text);
+        for (const key of [LOCKER_PREFIX_KEY, LOCKER_COUNT_KEY, ACTIVE_LOCKER_KEY]) appLocalStore.removeItem(key);
+        step(() => { openLockerSettingsModal(); });
+        expect([shown('lockerSettingsModal'), field('lockerPrefixInput'), field('lockerCountInput')]).toEqual(['flex', 'ទូ', '24']);
+        write('lockerPrefixInput', ' A- '); write('lockerCountInput', '3');
+        click(byId('lockerSettingsSaveBtn'));
+        expect([shown('lockerSettingsModal'), grid()]).toEqual(['none', ['A-1', 'A-2', 'A-3']]);
+        expect(t('toastContainer')).toContain('បានរក្សាទុកការកំណត់ទូ');
+        step(() => { openLockerSettingsModal(); });
+        expect([field('lockerPrefixInput'), field('lockerCountInput')]).toEqual(['A-', '3']);
+        write('lockerPrefixInput', 'B-'); write('lockerCountInput', '5');
+        const write5 = appLocalStore.setItem.bind(appLocalStore);
+        const set = vi.spyOn(appLocalStore, 'setItem').mockImplementation((key: string, value: string) => {
+            if (key === LOCKER_COUNT_KEY && value === '5') throw new DOMException('full', 'QuotaExceededError');
+            write5(key, value);
+        });
+        click(byId('lockerSettingsSaveBtn'));
+        set.mockRestore();
+        expect([shown('lockerSettingsModal'), appLocalStore.getItem(LOCKER_PREFIX_KEY), appLocalStore.getItem(LOCKER_COUNT_KEY)]).toEqual(['flex', 'A-', '3']);
+        expect(t('toastContainer')).toContain('រក្សាទុកការកំណត់ទូមិនបានពេញលេញទេ');
+        write('lockerPrefixInput', ''); write('lockerCountInput', '999');
+        click(byId('lockerSettingsSaveBtn'));
+        expect([grid().length, grid()[0], appLocalStore.getItem(LOCKER_COUNT_KEY)]).toEqual([200, 'ទូ1', '200']);
+    });
+
+    it('ទីតាំងផ្សេង ៖ ឈ្មោះវាយដោយដៃក្លាយជាទូបច្ចុប្បន្ន ហើយចាំទុក · ឈ្មោះមិនត្រឹមត្រូវ ➜ ទូមិនប្តូរ', () => {
+        const custom = byId('customLockerInput') as HTMLInputElement;
+        const choose = () => custom.parentElement!.querySelector('button')!;
+        step(() => { uiState.activeLocker = 'ទូ9'; openLockerPicker(); });
+        for (const bad of ['', '   ', 'n/a', 'x'.repeat(65)]) {
+            custom.value = bad;
+            click(choose());
+            expect([uiState.activeLocker, shown('lockerPickerModal')], JSON.stringify(bad)).toEqual(['ទូ9', 'flex']);
+        }
+        expect(t('toastContainer')).toContain('សូមបញ្ចូលទីតាំងពិតប្រាកដ');
+        custom.value = '  VIP 1 ';
+        click(choose());
+        expect([uiState.activeLocker, t('activeLockerLabel'), custom.value, appLocalStore.getItem(ACTIVE_LOCKER_KEY), shown('lockerPickerModal')]).toEqual(['VIP 1', 'VIP 1', '', 'VIP 1', 'none']);
+        step(() => { uiState.activeLocker = 'N/A'; openLockerPicker(); });
+        expect([uiState.activeLocker, appLocalStore.getItem(ACTIVE_LOCKER_KEY)]).toEqual(['', null]);
+        step(() => { chooseLocker('N/A'); });
+        expect([uiState.activeLocker, shown('lockerPickerModal')]).toEqual(['', 'flex']);
+    });
+
     it('មើលលេខ ៖ កញ្ចប់ចុងក្រោយធំ · កញ្ចប់មុនៗជាបញ្ជី · ទីតាំង និងប្រាក់', () => {
         const entry = (seq: number, extra = {}) => ({ seq, code: 'A' + seq, phone: '000111222', locker: '', cod: 0, dod: 0, state: 'ok', note: '', ...extra });
         step(() => {
@@ -318,6 +372,48 @@ describe('ទំព័រស្កេន', () => {
         step(() => { viewState.phoneViewRecent = []; });
         expect([document.getElementById('phoneViewCurrent'), document.querySelectorAll('.phone-view-empty').length]).toEqual([null, 1]);
         expect(document.querySelectorAll('#labelPrinterBar').length).toBe(1);
+    });
+});
+
+describe('ការងារលើកញ្ចប់មួយ', () => {
+    const signIn = () => {
+        Object.assign(firebaseState, { serverClockTrusted: true, sessionExpiryCheck: 'live', db: {}, auth: { currentUser: { uid: 'owner' } }, fb: {} });
+        configureFixtureBackend('app-shell-scan');
+        acceptFixtureSession();
+        Object.assign(uiState, { isModalOpen: false, modalStack: [], modalDisplay: {}, entryScanMode: 'parcel', toasts: [] });
+        Object.assign(scanState, { pendingBarcode: '' });
+        dataState.scanHistory = []; dataState.deletedItems = [];
+    };
+    afterEach(() => { step(() => { closeModal('phoneModal'); closeModal('callMarkModal'); scanState.pendingBarcode = ''; }); localStorage.clear(); });
+
+    it.each([
+        ['Lookup បិទ', null, undefined, ['', '', '']],
+        ['បំពេញពីជួរស្កេន ប្រភពដដែល', SHEET_LOOKUP, { phone: '012345678', cod: 3.5, dod: 1, src: 'sheet' }, ['012345678', '3.5', '1']],
+        ['ប្រាក់គ្មានប្រភព ➜ មិនបំពេញប្រាក់', null, { phone: '012345678', cod: 3.5, dod: 1 }, ['012345678', '', '']]
+    ] as [string, string | null, ManualScanFill | undefined, string[]][])('ស្កេន (%s) ➜ ផ្ទាំងលេខទូរស័ព្ទបើក · ប្រអប់មានតម្លៃត្រូវ · វាយលេខបានភ្លាម', (_name, lookup, fill, values) => {
+        step(signIn);
+        if (lookup) localStorage.setItem('zoew_lookup_api_config', lookup);
+        const scan = () => triggerScanAction('SHELL00001', undefined, fill);
+        step(scan);
+        expect([shown('phoneModal'), t('modalBarcodeText')]).toEqual(['flex', 'SHELL00001']);
+        const phone = byId('modalPhoneInput') as HTMLInputElement;
+        expect([phone, byId('modalCodInput'), byId('modalDodInput')].map((el) => (el as HTMLInputElement).value)).toEqual(values);
+        expect(document.activeElement).not.toBe(phone);
+        step(() => { vi.advanceTimersByTime(150); });
+        expect(document.activeElement).toBe(phone);
+    });
+
+    it('ចុចលេខទូរស័ព្ទលើជួរទី ២ ➜ ផ្ទាំងសម្គាល់ការខលបង្ហាញលេខរបស់ជួរនោះ មិនមែនជួរទី ១', () => {
+        const parcel = (id: string, phone: string) => ({ id, phone, scanDate: getFormattedDate(new Date()), time: '08:00:00', createdAt: Date.now(), cod: 1, dod: 0, count: 1, barcode: 'CALL' + id, barcodes: [{ code: 'CALL' + id, cod: 1, dod: 0, createdAt: Date.now() }] });
+        step(signIn);
+        step(() => {
+            uiState.currentFilterMode = 'all';
+            dataState.scanHistory = [parcel('one', '012345678'), parcel('two', '000222')] as any;
+            renderHistory(dataState.scanHistory);
+        });
+        expect(texts('.phone-clickable').sort()).toEqual(['000222', '012345678']);
+        click([...document.querySelectorAll('.phone-clickable')].find((el) => text(el) === '000222')!);
+        expect([shown('callMarkModal'), t('callMarkPhoneText'), uiState.markingItemId]).toEqual(['flex', '000222', 'two']);
     });
 });
 
@@ -474,7 +570,6 @@ describe('នាំចូល Excel ទៅ Sheet', () => {
     });
 });
 
-const SHEET_LOOKUP = JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/TEST/exec?code={barcode}' });
 const dialogs = () => Object.entries(uiState.modalDisplay).filter(([, display]) => display === 'flex').map(([id]) => id);
 const submitted = (inputId: string) => {
     const event = new Event('submit', { bubbles: true, cancelable: true });
@@ -561,6 +656,8 @@ describe('ម៉ឺនុយ «...»', () => {
         expect([dialogs(), t('pinModalDesc')]).toEqual([['pinModal'], PIN_PROMPT_MESSAGES.editPhone.verify]);
         step(() => { closeModal('pinModal'); securityState.pinTargetAction!('482915'); });
         expect([dialogs(), (byId('editPhoneInput') as HTMLInputElement).value]).toEqual([['editPhoneModal'], '012345678']);
+        step(() => { vi.advanceTimersByTime(150); });
+        expect(document.activeElement, 'ផ្ទាំងបើក ➜ វាយលេខបានភ្លាម').toBe(byId('editPhoneInput'));
         step(() => { closeModal('editPhoneModal'); });
 
         step(() => {

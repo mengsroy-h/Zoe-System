@@ -203,12 +203,31 @@ describe('ការកែតម្លៃផ្ទាល់ ៖ ប្រាក�
         expect({ cod: serverRow().barcodes[0].cod, phase: serverRow().pricePending?.phase, money: money(), updates: lab.updates })
             .toEqual({ cod: 20, phase: 'settled', money: [[20, 0, 1], [20, 0, 1]], updates: 1 });
         expect(uiState.toasts.map((t: any) => t.msg).join(' | ')).toContain('ជោគជ័យ');
+        const shown: any = dataState.scanHistory[0];
+        expect({ id: shown.id, cod: shown.barcodes[0].cod, phase: shown.pricePending?.phase, locked: rowOperationActive(shown) }, 'អេក្រង់បង្ហាញជួរចុងក្រោយ ដោយមិនរង់ចាំ listener')
+            .toEqual({ id: 'itemI', cod: 20, phase: 'settled', locked: false });
     });
 
     it('ចម្លើយបាត់ ប៉ុន្តែ commit ចុះ ➜ អាន server ឃើញ history ➜ បញ្ចប់ · ប្រាក់ម្តង', async () => {
         lab.commitFault = 'lost-landed';
         await saveEditedBarcodePrice(); await settle();
         expect({ phase: serverRow().pricePending?.phase, money: money() }).toEqual({ phase: 'settled', money: [[20, 0, 1], [20, 0, 1]] });
+    });
+
+    it('ចម្លើយនៃការដាក់សោបាត់ ➜ សាក្សីទទួលតែសោរបស់ប្រតិបត្តិការនេះ (ជួរមុន · សោអ្នកផ្សេង · ជំហានផ្សេង ➜ មិនមែនភស្តុតាង)', async () => {
+        const raw = firebaseState.fb as any, run = raw.runTransaction, seen: any[] = [];
+        raw.runTransaction = async (target: any, update: any, options: any) => {
+            const prior = getAt(target.path), result = await run(target, update, options);
+            if (target.path === H + '/itemI' && !seen.length) {
+                const mine = getAt(target.path), change = (patch: any) => ({ ...mine, pricePending: { ...mine.pricePending, ...patch } });
+                seen.push(...[mine, prior, null, change({ token: 'price_' + '8'.repeat(32) }), change({ phase: 'history' }), change({ wantCod: 21 })]
+                    .map((value) => update.txOutcomeWitness(value)));
+            }
+            return result;
+        };
+        await saveEditedBarcodePrice(); await settle();
+        expect(seen).toEqual(['applied', null, null, null, null, null]);
+        expect(money()).toEqual([[20, 0, 1], [20, 0, 1]]);
     });
 
     it('ចម្លើយបាត់ ហើយ commit មិនចុះ ➜ សោនៅ (⏳ App បញ្ចប់ខ្លួនឯង) · ប្រាក់មិនប្រែ ➜ resume ក្រោយ grace commit ម្តង', async () => {
@@ -230,6 +249,8 @@ describe('ការកែតម្លៃផ្ទាល់ ៖ ប្រាក�
         expect({ cod: serverRow().barcodes[0].cod, phase: serverRow().pricePending?.phase, outcome: serverRow().pricePending?.outcome, money: money(), refusals: lab.refusals })
             .toEqual({ cod: 10, phase: 'settled', outcome: 'compensated', money: [[3, 0, 1], [3, 0, 1]], refusals: 0 });
         expect(uiState.toasts.map((t: any) => t.msg).join(' | ')).toContain(DAY());
+        const shown: any = dataState.scanHistory[0];
+        expect({ cod: shown.barcodes[0].cod, locked: rowOperationActive(shown) }, 'ការកែដែលបោះបង់ ➜ ជួរលើអេក្រង់ដោះសោ').toEqual({ cod: 10, locked: false });
     });
 
     it('commit ដែលជួរបានចេញពី admitted (ឧបករណ៍ផ្សេងនៃគណនីដដែលបញ្ចប់រួច) ត្រូវបដិសេធ ➜ មិនបូកទ្វេ', async () => {

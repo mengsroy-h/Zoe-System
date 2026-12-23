@@ -30,7 +30,7 @@ import { resetBatchScan, startBatchScan } from '../../../../ZoeW/src/features/ba
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { SCAN_MONEY_MAX, addOrUpdateEntry, confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import {
-    SCAN_QUEUE_BUSY_RETRY_MS, SCAN_QUEUE_MAX, SCAN_QUEUE_RETRY_STEPS_MS, enqueueScannedBarcode, enqueueScannedBarcodes, fillScanQueueRow, importScanQueue, returnCancelledScan, SCAN_QUEUE_ROW_TIMEOUT_MS,
+    SCAN_QUEUE_BUSY_RETRY_MS, SCAN_QUEUE_MAX, SCAN_QUEUE_OFFLINE_RECHECK_MS, SCAN_QUEUE_RETRY_STEPS_MS, enqueueScannedBarcode, enqueueScannedBarcodes, fillScanQueueRow, importScanQueue, returnCancelledScan, SCAN_QUEUE_ROW_TIMEOUT_MS,
     openScanQueueModal, removeScanQueueRow, resetScanQueue, restoreScanQueue, retryScanQueueLookups, scanQueueActive, scanQueueRowCounts, scanQueueState,
     unlockScanQueueLookups
 } from '../../../../ZoeW/src/features/scan-queue';
@@ -887,6 +887,23 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
         online.mockReturnValue(true);
         await vi.advanceTimersByTimeAsync(4000);
         expect(row(A1)!.state).toBe('found');
+    });
+
+    it('ក្រៅបណ្ដាញ ៖ ស្កេន ឬចុច «រកម្ដងទៀត» ប៉ុន្មានដងក៏នាឡិកាពិនិត្យមានតែមួយ · លុបជួរ ➜ គ្មាននាឡិកានៅសល់', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        enqueueScannedBarcodes([A1, A2]);
+        for (let i = 0; i < 5; i++) retryScanQueueLookups();
+        enqueueScannedBarcode(A3);
+        expect(scanQueueState.rows.map((r) => r.state)).toEqual(['wait', 'wait', 'wait']);
+        expect(vi.getTimerCount()).toBe(1);
+        await vi.advanceTimersByTimeAsync(SCAN_QUEUE_OFFLINE_RECHECK_MS * 3);
+        expect(vi.getTimerCount(), 'ការពិនិត្យបន្ទាប់ក៏មានតែមួយ').toBe(1);
+        resetScanQueue();
+        expect(vi.getTimerCount(), 'ជួរទទេ ➜ គ្មានអ្វីរត់').toBe(0);
+        online.mockReturnValue(true);
+        await vi.advanceTimersByTimeAsync(SCAN_QUEUE_OFFLINE_RECHECK_MS * 2);
+        expect(functionCalls).toEqual([]);
     });
 
     it('Header Lookup ចាក់សោ (PIN) ➜ «🔒» · សួរ PIN តែម្ដង · គ្មាន fetch ➜ PIN ត្រូវ ➜ Lookup បន្ត', async () => {

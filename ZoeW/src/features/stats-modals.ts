@@ -71,6 +71,11 @@ export function submitManualAdjustment() {
         return;
     }
 
+    if (dateVal > getFormattedDate() && !dataState.dailyRevenueData[dateVal]) {
+        alert("ថ្ងៃ " + dateVal + " មិនទាន់មកដល់ទេ! សូមពិនិត្យឆ្នាំ ខែ និងថ្ងៃ ហើយសាកម្តងទៀត។");
+        return;
+    }
+
     const adjYmKey = dateVal.substring(0, 7);
     const monthKept = isMonthKeyRetained(adjYmKey);
     if (!monthKept) {

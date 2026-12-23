@@ -220,11 +220,14 @@ export function renderMonthlyReport() {
     uiState.touch();
 }
 
+let monthlyReportCalendarMonth = '';
+
 function refreshMonthlyReportMonths() {
     const months = monthlyReportAvailableMonths();
     const currentMonth = getZoneDateKey(getServerNow(), 0).substring(0, 7);
     if (months.indexOf(currentMonth) === -1) months.unshift(currentMonth);
-    if (months.indexOf(uiState.monthlyReportMonth) === -1) uiState.monthlyReportMonth = months[0] || currentMonth;
+    if (monthlyReportCalendarMonth && monthlyReportCalendarMonth !== currentMonth || months.indexOf(uiState.monthlyReportMonth) === -1) uiState.monthlyReportMonth = currentMonth;
+    monthlyReportCalendarMonth = currentMonth;
     uiState.monthlyReportMonths = months;
     uiState.touch();
 }

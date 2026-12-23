@@ -3462,6 +3462,9 @@
     "tools/audit-tools/zoew/tests/scanner-every-page.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/shop-function-qa.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx": {
       "policy": "zoew-self-verification"
     },

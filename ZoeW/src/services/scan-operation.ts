@@ -27,6 +27,7 @@ import type { BackendScanCommitItem, BackendScanCommitResult } from './backend-t
 
 const activeScans = new Map<string, PendingScanHandle>();
 const freshScanAdmissions = new WeakSet<PendingScanHandle>();
+const claimedScanHandles = new WeakSet<PendingScanHandle>();
 const liveImportCollected = new WeakMap<PendingScanHandle, ScanOperation>();
 const originalScanHandles = new WeakSet<PendingScanHandle>();
 let recoveryOwner: any = null;
@@ -282,9 +283,10 @@ function validLedgerBucket(value) {
         && Number.isSafeInteger(value.totalCount) && value.totalCount >= 0 && value.totalCount < 9007199254740990;
 }
 
-async function admittedOperation(handle: PendingScanHandle, operation: ScanOperation) {
+async function admittedOperation(handle: PendingScanHandle, operation: ScanOperation, admission: { untouched: boolean }) {
     const path = SCAN_OPERATIONS_ROOT + '/' + operation.id;
     let saved = await readOperationNode(handle, operation, path);
+    admission.untouched = false;
     if (saved === null && scanMayStartEffect(handle, operation)) {
         const updates = { [path]: operation, [SCAN_PENDING_ROOT + '/' + operation.id]: operation.actorUid };
         try { await handle.sdk.update(handle.sdk.ref(handle.db), updates); } catch (e) {}
@@ -297,9 +299,11 @@ export async function claimScanOperation(handle: PendingScanHandle, code: string
     const original = operationOf(handle);
     freshScanAdmissions.delete(handle);
     if (!original || original.code !== code) return 'unknown';
+    const admission = { untouched: !claimedScanHandles.has(handle) };
+    claimedScanHandles.add(handle);
     activeScans.set(original.id, handle);
     try {
-        const operation = await admittedOperation(handle, original);
+        const operation = await admittedOperation(handle, original, admission);
         if (!operation || operation.phase === 'cancelled') return 'unknown';
         if (operation.phase === 'committed') return 'claimed';
         if (!scanMayStartEffect(handle, operation)) return 'unknown';
@@ -325,6 +329,7 @@ export async function claimScanOperation(handle: PendingScanHandle, code: string
         return 'unknown';
     } finally {
         if (activeScans.get(original.id) === handle) activeScans.delete(original.id);
+        if (admission.untouched) finishPendingScan(handle, 'not-started');
     }
 }
 

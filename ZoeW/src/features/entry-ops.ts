@@ -205,6 +205,7 @@ export async function saveEditedPhone() {
     }
 
     closeModal('editPhoneModal');
+    showToast('⚠️ កញ្ចប់នេះលែងមានក្នុងបញ្ជីទៀតហើយ (ប្រហែលត្រូវបានលុប ឬដកពីឧបករណ៍ផ្សេង) — លេខទូរស័ព្ទមិនត្រូវបានកែទេ។');
     return Promise.resolve(false);
 }
 

@@ -195,6 +195,7 @@ async function runRateSessionChecks() {
                 const context = vm.createContext({
                     Promise, Error, console: { error() {} }, window: { ZoeErrors: null },
                     authGeneration: 7, auth: { currentUser: { uid: 'u1' } }, db: {}, dbRefExchangeRate: {},
+                    EXCHANGE_RATE_MIN: 1000, EXCHANGE_RATE_MAX: 10000,
                     exchangeRateRiel: 4100, exchangeRateObservedVersion: 0, exchangeRateSaveInFlight: false,
                     fb: { set: () => { writesReached++; return new Promise((resolve, reject) => { resolveWrite = resolve; rejectWrite = reject; }); } },
                     appLocalStore: memoryStorage(),

@@ -286,6 +286,10 @@ vm.runInContext(reactRuntime(src, { context: ctx }), ctx);
  sliceFn(src, 'trashItemSentOut'),
  sliceFn(src, 'trashDisplayReasonOf'),
  sliceFn(src, 'buildTrashGroups'),
+ sliceFn(src, 'latinDigits'),
+ sliceFn(src, 'sanitizePhoneNumber'),
+ sliceFn(src, 'normalizePhoneDigits'),
+ (/^ *const PHONE_QUERY_PATTERN = .*$/m.exec(src) || [''])[0],
  sliceFn(src, 'trashGroupMatchesQuery'),
  sliceConst(src, 'TRASH_FILTER_META'),
  sliceFn(src, 'trashFilterOf'),
@@ -462,6 +466,7 @@ ok(legacy.every((g) => g.count === 0 && Math.abs(g.total) < 0.001 && g.codes.len
 const g077 = merged[0];
 ok(ctx.trashGroupMatchesQuery(g077, ''), 'ស្វែងរកទទេ ➜ បង្ហាញទាំងអស់');
 ok(ctx.trashGroupMatchesQuery(g077, '077'), 'ស្វែងរកតាមលេខទូរស័ព្ទ');
+ok(ctx.trashGroupMatchesQuery(g077, '+855 77'), 'ស្វែងរកតាមលេខទូរស័ព្ទជាទម្រង់ +855');
 ok(ctx.trashGroupMatchesQuery(g077, 'a2'), 'ស្វែងរកតាម Barcode (មិនប្រកាន់អក្សរតូចធំ)');
 ok(!ctx.trashGroupMatchesQuery(g077, 'zzz'), 'អត្ថបទដែលមិនត្រូវ ➜ មិនបង្ហាញ');
 

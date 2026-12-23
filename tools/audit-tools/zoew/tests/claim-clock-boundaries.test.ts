@@ -93,6 +93,25 @@ it.each(['unknown', 'generation', 'owner', 'renewed', 'uncertain'])('មិន�
 it('មិនយក trash ពីសិទ្ធិមិនទាន់ផុតពិត', async () => {
     trash(NOW - trashClaimPolicy().staleMs - 50); expect((await claimTrashBarcodes('source', 'mine', () => ['A'])).state).toBe('busy'); expect(writes).toBe(0);
 });
+// ⛔ ចម្លើយរបស់ claim ធុងសំរាមបាត់ ➜ `txOutcomeWitness` អានជួរនៅ Server ៖ «applied» តែពេល barcode ដែលបោះត្រាទាំងអស់កាន់ token យើង។
+//    សាក្សីដែលតែងឆ្លើយ «not-applied» ធ្វើឱ្យឧបករណ៍ឈប់ ហើយទុក barcode ជាប់ claim · «applied» ខុស ធ្វើឱ្យវាដក barcode ដែលអ្នកដទៃកាន់។
+it('claim ធុងសំរាម ៖ លេខដែលចាប់បាន = តែ barcode របស់យើង · សាក្សីចែក ទាំងអស់ · ខ្លះ · គ្មាន · របស់អ្នកដទៃ', async () => {
+    const theirs = { trashClaim: 'theirs', trashClaimAt: NOW - 1000 };
+    server = { id: 'source', barcodes: [{ code: 'A' }, { code: 'B' }, { code: 'HELD', ...theirs }] };
+    let witness: any = null;
+    const api = firebaseState.fb as any, run = api.runTransaction;
+    api.runTransaction = (ref: any, updater: any) => { witness = updater.txOutcomeWitness; return run(ref, updater); };
+    const claimed: any = await claimTrashBarcodes('source', 'mine', () => ['A', 'B', 'HELD']);
+    expect([claimed.state, claimed.codes, claimed.blocked, claimed.reason]).toEqual(['claimed', ['A', 'B'], true, 'claim']);
+    expect(server.barcodes.map((barcode: any) => barcode.trashClaim)).toEqual(['mine', 'mine', 'theirs']);
+    const seen = (change: (row: any) => void) => { const row = copy(server); change(row); return witness(row); };
+    expect(seen(() => {})).toBe('applied');
+    expect(seen(row => { delete row.barcodes[1].trashClaim; })).toBe('unknown');
+    expect(seen(row => { row.barcodes[0].trashClaim = 'theirs'; })).toBe('unknown');
+    expect(seen(row => { row.barcodes.forEach((barcode: any) => { delete barcode.trashClaim; }); })).toBe('not-applied');
+    expect(seen(row => { row.barcodes.forEach((barcode: any) => { barcode.trashClaim = 'theirs'; }); })).toBe('not-applied');
+    expect(witness(null)).toBe('not-applied');
+});
 it('មិនដោះ trash មិនទាន់ផុតពិត', async () => {
     trash(NOW - trashClaimPolicy().staleMs - 50); expect(await releaseTrashClaims('source', 'foreign', undefined, true)).toBe(false); expect(writes).toBe(0);
 });

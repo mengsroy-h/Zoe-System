@@ -12,6 +12,7 @@ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, restoreClaimedItemToScanHistory, runAutomaticCleanupRules } from '../../../../ZoeW/src/domain/cleanup';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
+import { stagedScanRow } from '../../../../ZoeW/src/services/scan-operation';
 import { noteZtoTrashMode, resetZtoTrashMode } from '../../../../ZoeW/src/services/zto-trash-mode';
 
 const H = 'zoew_scan_history_cod_dod', T = 'zoew_recently_deleted_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';
@@ -195,4 +196,23 @@ it('ការសម្អាត «យករួច» មួយផ្នែក ៖
     const copy = dataState.deletedItems.find((it: any) => it.trashReason === 'pickup');
     expect(copy?.barcodes.map((b: any) => b.code), 'barcode ទុំចេញទៅធុងសំរាម «យករួច»').toEqual([SHUT2]);
     expect(copy.closedAt).toBe(NOW - 3 * 3600000);
+});
+
+it('ស្កេនបញ្ចូលជួរ ៖ ត្រាជួរបិទ = ត្រាបិទចុងក្រោយ (ទាំង barcode ថ្មីបិទមុន និងបិទក្រោយ) · ជួរបើកគ្មានត្រា ទោះច្បាប់ចាស់មានត្រាសល់', () => {
+    const born = NOW - 3600000, scanDate = getFormattedDate(new Date(born));
+    const scan = (current: any, closedAt: number) => stagedScanRow(current, { id: 'op_scan', actorUid: 'audit-user', code: 'NEW', cod: 7, dod: 1, birth: born, scanDate,
+        month: scanDate.slice(0, 7), targetId: 'id_scan', payloadHash: 'hash' } as any, '012345678', 'N/A', closedAt) as any;
+    const existing = (barcode: any, extra = {}) => ({ id: 'id_scan', phone: '012345678', scanDate, createdAt: born, isClosed: barcode.isClosed, barcodes: [barcode], ...extra });
+    const view = (row: any) => [row.isClosed, row.closedAt, row.count, row.cod, row.dod, row.barcodes.map((b: any) => [b.code, b.isClosed, b.closedAt, b.isDeducted, b.isFromDeletion])];
+    const early = NOW - 1800000, late = NOW - 600000;
+    expect(view(scan(null, 0))).toEqual([false, undefined, 1, 7, 1, [['NEW', false, undefined, false, false]]]);
+    expect(view(scan(null, early))).toEqual([true, early, 1, 7, 1, [['NEW', true, early, false, false]]]);
+    for (const [old, fresh] of [[early, late], [late, early]]) {
+        expect(view(scan(existing(bc(SHUT, old), { closedAt: old }), fresh)), 'ត្រាជួរ = ត្រាចុងក្រោយ')
+            .toEqual([true, late, 2, 17, 3, [[SHUT, true, old, false, false], ['NEW', true, fresh, false, false]]]);
+    }
+    expect(view(scan(existing(bc(OPEN), { closedAt: early }), 0)), 'ជួរបើកមិនរក្សាត្រាចាស់')
+        .toEqual([false, undefined, 2, 17, 3, [[OPEN, false, undefined, false, false], ['NEW', false, undefined, false, false]]]);
+    expect(scan(existing(bc(OPEN)), late), 'barcode បិទមិនចូលជួរបើក').toBeNull();
+    expect(scan(existing(bc(SHUT, early), { closedAt: early }), 0), 'barcode បើកមិនចូលជួរបិទ').toBeNull();
 });

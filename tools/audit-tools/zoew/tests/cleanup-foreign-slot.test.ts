@@ -346,6 +346,33 @@ describe('cleanup of an item recreated under an id whose trash slot holds anothe
         expect(getAt(DAILY + '/' + DAY)).toMatchObject({ codDollar: 100, totalCount: 10 });
         expect(readCleanupJournal()).toEqual([]);
     }, 20000);
+
+    it.each<[string, any]>([['restoreClaim', { token: 'other-device', at: 1 }], ['restoreClaimId', 'id_1758000000009_target'], ['restoreClaimToken', 'other-device']])(
+        '7b. resume «slot» · our copy landed and another device is restoring it (%s) ➜ no write at all · the deduction waits for that restore to let go', async (marker, value) => {
+            const { item } = install('abandon', 'delete');
+            setAt(HISTORY + '/' + ID, null);
+            dataState.scanHistory = [];
+            const trashItem = { ...clone(item), deletedAt: getServerNow() - 5000, isFromDeletion: false, trashReason: 'returned',
+                barcodes: item.barcodes.map((b: any) => ({ ...b, isDeducted: false })) };
+            const operation = { deletedAt: trashItem.deletedAt, trashGeneration: null, trashTargetId: null };
+            expect(await prepareCleanupTrashGeneration(trashItem, operation)).toBe(true);
+            Object.assign(trashItem, { id: operation.trashTargetId, trashGeneration: operation.trashGeneration });
+            setAt(TRASH + '/' + trashItem.id, { ...clone(trashItem), [marker]: value });
+            dataState.deletedItems = Object.values(getAt(TRASH)) as any;
+            noteCleanupJournalEntry({ id: ID, reason: 'abandon', journalAt: trashItem.deletedAt, stage: 'slot', trashItem, revenue: { scanDate: DAY, cod: 7, dod: 0, count: 1 } });
+            const before = clone(lab.store);
+            expect(await resumeCleanupJournalEntry(trashItem.id)).toBe('');
+            await flush();
+            expect(lab.store).toEqual(before);
+            expect(readCleanupJournal()).toHaveLength(1);
+            setAt(TRASH + '/' + trashItem.id + '/' + marker, null);
+            await resumeCleanupJournalEntry(trashItem.id);
+            await flush();
+            expect(trashCopiesOf('C')).toHaveLength(1);
+            expect(getAt(DAILY + '/' + DAY)).toMatchObject({ codDollar: 93, totalCount: 9 });
+            expect(getAt(MONTHLY + '/' + MONTH)).toMatchObject({ codDollar: 93, totalCount: 9 });
+            expect(readCleanupJournal()).toEqual([]);
+        }, 20000);
 });
 
 describe('whole claim whose trash write fails while history/<id> was recreated meanwhile', () => {

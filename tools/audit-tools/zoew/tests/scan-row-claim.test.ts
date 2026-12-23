@@ -315,6 +315,19 @@ it('A756 ៖ បណ្ដាញដាច់ពេល claim កំពុងរង
     expect(trace.some(step => step.kind === 'runTransaction' && step.path.startsWith(C + '/')), 'claim ចេញពិត').toBe(true);
 }, 20000);
 
+it('ការស្កេនឈប់មុនបង្កើតជួរ (អាន operation បរាជ័យ ក្រោយចាប់ claim បាន) ➜ ដោះលែង claim ➜ ឧបករណ៍ផ្សេងមិនរង់ចាំជួរដែលមិនដែលមាន', async () => {
+    makeNative();
+    let held: any = null;
+    failRead = path => {
+        held ||= get(C + '/' + claimKey());
+        return path.startsWith(OPS + '/') && trace.some(step => step.kind === 'runTransaction' && step.path.startsWith(R + '/'));
+    };
+    await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.not.toBe(true);
+    await vi.waitFor(() => expect(trace.filter(step => step.kind === 'runTransaction' && step.path === C + '/' + claimKey())).toHaveLength(2));
+    await vi.waitFor(() => expect(get(C + '/' + claimKey())).toBeNull());
+    expect(rowsOf()).toHaveLength(0);
+}, 20000);
+
 it('A756 ៖ សម្អាត claim ចាស់ ៖ លុបតែ claim មុន ២ ថ្ងៃ ហើយរត់ម្ដងក្នុងមួយថ្ងៃ', async () => {
     const app = makeNative();
     const keys = ['2026-10-24_o_1', '2026-10-23_c_2', '2026-10-22_o_3', '2026-10-21_o_4', '2026-10-14_c_5', 'junk'];

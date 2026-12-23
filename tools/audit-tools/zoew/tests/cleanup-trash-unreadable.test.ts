@@ -5,6 +5,7 @@ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/sta
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, readCleanupJournal, resumeInterruptedCleanups, trashSendTracker } from '../../../../ZoeW/src/domain/cleanup';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
+import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
 
 // 🛡️ ម្ចាស់គម្រោង ៖ «ចាំជួយពនិត្យមើល ទិន្នន័យបាត់ 1» · «ចាំកែកូដហើយសាងកូដតេស្តនឹងអ្នកយាមកុំអោយកើតករណីហ្នឹងទៀត»
@@ -242,6 +243,7 @@ describe('ការសម្អាតស្វ័យប្រវត្តិ ៖
         expect(net.lost).toBeGreaterThanOrEqual(4);
         expect(historyCodes()).toContain('C');
         expect(trashCopiesOf('C')).toHaveLength(0);
+        expect(dataState.deletedItems, 'ធុងសំរាមលើអេក្រង់មិនបង្ហាញកញ្ចប់ដែលត្រឡប់ទៅប្រវត្តិ').toEqual([]);
         expect(getAt(DAILY + '/' + DAY).totalCount).toBe(10);
         expect(getAt(DAILY + '/' + DAY).codDollar).toBe(100);
         expect(readCleanupJournal()).toHaveLength(0);
@@ -328,9 +330,27 @@ describe('ការសម្អាតស្វ័យប្រវត្តិ ៖
         expect(net.lost).toBe(3);
         expect(historyCodes()).toContain('C');
         expect(trashCopiesOf('C')).toHaveLength(0);
+        expect(dataState.deletedItems, 'ធុងសំរាមលើអេក្រង់មិនបង្ហាញកញ្ចប់ដែលត្រឡប់ទៅប្រវត្តិ').toEqual([]);
         expect(getAt(DAILY + '/' + DAY).totalCount).toBe(10);
         expect(readCleanupJournal()).toHaveLength(0);
     }, 40000);
+
+    it('៨. អ្នកប្រើចុច «លុប» ហើយធុងសំរាមត្រូវ server បដិសេធ ➜ ជួរត្រឡប់ចូលប្រវត្តិ · ធុងសំរាមទទេ (server និងអេក្រង់) · មិនកែលុយ · journal ទទេ', async () => {
+        const item = install();
+        lab.hook = ({ path, proposed }) => {
+            if (path.startsWith(TRASH + '/') && proposed) throw Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED', noRetry: true });
+            return undefined;
+        };
+        expect(await deleteSingleItem(ID)).toBe('failed');
+        await flush();
+        expect(historyCodes()).toEqual(['C']);
+        expect(getAt(HISTORY + '/' + ID)).toMatchObject({ id: ID, phone: item.phone, cod: 7, count: 1 });
+        expect(getAt(TRASH)).toBeNull();
+        expect(dataState.deletedItems).toEqual([]);
+        expect(getAt(DAILY + '/' + DAY)).toEqual({ codDollar: 100, dodDollar: 0, totalCount: 10 });
+        expect(readCleanupJournal()).toEqual([]);
+        expect(uiState.toasts.map((toast: any) => JSON.stringify(toast)).join(' ')).not.toContain('បានលុបទៅធុងសំរាម');
+    }, 20000);
 
     it('៣. គ្មានចុងផ្លូវណាដែលកញ្ចប់ «មិននៅប្រវត្តិ មិននៅធុងសំរាម» ក្រោយការអានបាត់ 0–5 ដង', async () => {
         for (const failures of [0, 2, 5]) {

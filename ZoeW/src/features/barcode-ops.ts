@@ -16,6 +16,7 @@ import { clearScannedRemovalInFlight } from './scan-remove';
 import { TRASH_WRITE_SLOW_NOTICE_MS } from './session';
 import { armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, viewListModalShowing } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
+import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { recalcItemMoneyFromBarcodes } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
@@ -414,7 +415,12 @@ export async function toggleIndividualBarcodeClose(itemId?, barcodeCode?) {
     if (!targetB) return;
     const actionText = targetB.isClosed ? "បើក" : "បិទ";
     const desiredClosed = !targetB.isClosed;
-    if (!confirm(`តើអ្នកប្រាកដជាចង់${actionText}ស្ថានភាពកញ្ចប់អីវ៉ាន់ (${targetB.code}) នេះមែនទេ?`)) return;
+    const askedBarcodeHolds = () => {
+        const row = dataState.scanHistory.find(i => i.id === itemId);
+        const barcode = row && !rowOperationActive(row) && row.barcodes ? row.barcodes.find(b => b.code === barcodeCode) : null;
+        return !!barcode && !barcode.isClosed === desiredClosed;
+    };
+    if (!await askInApp(`តើអ្នកប្រាកដជាចង់${actionText}ស្ថានភាពកញ្ចប់អីវ៉ាន់ (${targetB.code}) នេះមែនទេ?`, targetB.isClosed ? '❌ បើក' : '✅ បិទ', askedBarcodeHolds)) return;
     const closedBy = deviceCloserKey();
     return applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed, closedBy ? { closedBy } : {});
 }

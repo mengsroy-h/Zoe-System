@@ -88,13 +88,13 @@ function buildContext(opts) {
         },
         setTimeout(fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; },
         clearTimeout(handle) { if (timers[handle - 1]) timers[handle - 1] = null; },
-        confirm(msg) { ctx.confirmCalls++; video.paused = true; return ctx.confirmResult; },
+        askInApp(msg) { ctx.confirmCalls++; video.paused = true; return Promise.resolve(ctx.confirmResult); },
         safeFocusScanner() { ctx.focusCalls++; },
         queueMicrotask
     };
     vm.createContext(ctx);
     vm.runInContext(reactRuntime(src, { exclude: NEEDED, context: ctx }), ctx);
-    ['currentStream', 'isCameraScanning', 'scanVideoResumeTimer', 'phoneModalDismissPromptOpen',
+    ['currentStream', 'isCameraScanning', 'scanVideoResumeTimer',
      'pendingBarcode', 'editingItemId', 'markingItemId', 'isModalOpen'].forEach((n) => {
         const decl = (src.match(new RegExp('^ *let ' + n + ' = .*$', 'm')) || [])[0];
         vm.runInContext(decl || ('let ' + n + ';'), ctx);
@@ -186,18 +186,19 @@ console.log('\n=== ⛔ `navigator.mediaDevices` អវត្តមាន (បរ
     }
 }
 
-console.log('\n=== ✖ លើប្រអប់លេខទូរស័ព្ទ (iOS ផ្អាកវីដេអូដោយសារ confirm()) ===');
+console.log('\n=== ✖ លើប្រអប់លេខទូរស័ព្ទ (វីដេអូអាចផ្អាកពេលផ្ទាំងសួរបើក) ===');
 
+(async () => {
 let c = buildContext({ confirmResult: true });
-vm.runInContext('dismissPhoneModal();', c);
-ok('✖ ➜ បញ្ជាក់ «បាទ/ចាស» — ប្រអប់ native ត្រូវបានបើកពិត', c.confirmCalls === 1, c.confirmCalls);
+await vm.runInContext('dismissPhoneModal();', c);
+ok('✖ ➜ បញ្ជាក់ «បាទ/ចាស» — ផ្ទាំងសួររបស់ App ត្រូវបានបើកពិត', c.confirmCalls === 1, c.confirmCalls);
 ok('✖ ➜ បញ្ជាក់ «បាទ/ចាស» — កាមេរ៉ាត្រូវបានបន្តវិញ (មិនកក)', c.video.playCalls >= 1, c.video.playCalls);
 ok('✖ ➜ បញ្ជាក់ «បាទ/ចាស» — ប្រអប់ត្រូវបានបិទ',
     vm.runInContext('document.getElementById("phoneModal").style.display', c) === 'none');
 ok('✖ ➜ បញ្ជាក់ «បាទ/ចាស» — វីដេអូលែងផ្អាក', c.video.paused === false);
 
 c = buildContext({ confirmResult: false });
-vm.runInContext('dismissPhoneModal();', c);
+await vm.runInContext('dismissPhoneModal();', c);
 ok('✖ ➜ បោះបង់ការបញ្ជាក់ — កាមេរ៉ានៅតែត្រូវបានបន្តវិញ', c.video.playCalls >= 1, c.video.playCalls);
 ok('✖ ➜ បោះបង់ការបញ្ជាក់ — ប្រអប់នៅបើកដដែល',
     vm.runInContext('document.getElementById("phoneModal").style.display', c) === 'flex');
@@ -218,7 +219,7 @@ ok('នៅមានប្រអប់មួយទៀតបើក ➜ មិន�
 console.log('\n=== មិនត្រូវប្រយុទ្ធនឹងការបិទកាមេរ៉ា ===');
 
 c = buildContext({ scanning: false, paused: true, confirmResult: true });
-vm.runInContext('dismissPhoneModal();', c);
+await vm.runInContext('dismissPhoneModal();', c);
 ok('កាមេរ៉ាបិទរួច ➜ មិនហៅ play() ឡើងវិញ', c.video.playCalls === 0, c.video.playCalls);
 
 c = buildContext({ stream: false, paused: true });
@@ -227,7 +228,7 @@ ok('គ្មាន stream ➜ មិនហៅ play()', c.video.playCalls === 0,
 
 c = buildContext({ noVideo: true, paused: true, confirmResult: true });
 let threw = null;
-try { vm.runInContext('dismissPhoneModal();', c); } catch (e) { threw = e; }
+try { await vm.runInContext('dismissPhoneModal();', c); } catch (e) { threw = e; }
 ok('គ្មាន <video> ក្នុង DOM ➜ មិន throw', !threw, threw && threw.message);
 
 console.log('\n=== ការស្តាប់ព្រឹត្តិការណ៍ pause (ការការពារជាន់ទី ២) ===');
@@ -264,3 +265,4 @@ ok('stopCurrentStream សម្អាត timer បន្តវីដេអូ',
 
 console.log('\n' + (fail ? '❌ ធ្លាក់ ' + fail + ' (ជោគជ័យ ' + pass + ')' : '✅ ជោគជ័យ ' + pass));
 process.exit(fail ? 1 : 0);
+})();

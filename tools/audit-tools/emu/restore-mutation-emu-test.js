@@ -152,7 +152,7 @@ function tab(suffix, hooks, fixedTime = false) {
         activeParentItemId: 'id_restore', activeEditingBarcode: 'RESTORE_BC',
         // `isDatabaseConnected` = App ដែលភ្ជាប់រួច
         uiState: {}, isDatabaseConnected: true,
-        confirm: () => true, alert: (message) => toasts.push(message),
+        confirm: () => true, askInApp: async () => true, alert: (message) => toasts.push(message),
         appLocalStore: memoryStorage()
     });
     authRuntime.prepare(context, context.db.app.options);

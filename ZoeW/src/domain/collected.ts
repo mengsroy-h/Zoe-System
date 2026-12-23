@@ -15,6 +15,7 @@ import { dbListenerViewIsStale, requestDailyArchive } from '../services/db-liste
 import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
+import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { parseParcelNumber } from './parcel-number';
 import type { CollectedAmount, CollectedMark, CollectedMarkBatch } from './statistics';
@@ -493,8 +494,10 @@ export async function resetPickupStats() {
         showToast(`⚠️ គ្មានទិន្នន័យ «យករួច» ក្នុងតម្រង «${filterLabel}» ដើម្បី Reset ទេ។`);
         return;
     }
-    const currentCustomers = targetDates.reduce((sum, d) => sum + countPickedUpCustomers(dataState.dailyPickupData[d]), 0);
-    const currentPackages = targetDates.reduce((sum, d) => sum + (parseParcelNumber((dataState.dailyPickupData[d] || {}).packagesPickedUp) || 0), 0);
+    const customersNow = () => targetDates.reduce((sum, d) => sum + countPickedUpCustomers(dataState.dailyPickupData[d]), 0);
+    const packagesNow = () => targetDates.reduce((sum, d) => sum + (parseParcelNumber((dataState.dailyPickupData[d] || {}).packagesPickedUp) || 0), 0);
+    const currentCustomers = customersNow();
+    const currentPackages = packagesNow();
     if (!currentCustomers && !currentPackages) {
         showToast(`⚠️ តម្រង «${filterLabel}» មានចំនួនយករួច 0 រួចជាស្រេច — គ្មានអ្វីត្រូវ Reset ទេ។`);
         return;
@@ -502,7 +505,8 @@ export async function resetPickupStats() {
     const scopeNote = uiState.currentFilterMode === 'all'
         ? `ទិន្នន័យ ${targetDates.length} ថ្ងៃ`
         : `ថ្ងៃផ្សេងមិនប៉ះពាល់ទេ`;
-    if (!confirm(`តើអ្នកពិតជាចង់ Reset ចំនួនអតិថិជនយក (${currentCustomers}) និងចំនួនកញ្ចប់យក (${currentPackages}) ក្នុងតម្រង «${filterLabel}» ទៅ 0 មែនទេ?\n\n· ${scopeNote}\n· ទឹកប្រាក់ COD/DOD និងបញ្ជីកញ្ចប់ មិនប្តូរទេ`)) return;
+    if (!await askInApp(`តើអ្នកពិតជាចង់ Reset ចំនួនអតិថិជនយក (${currentCustomers}) និងចំនួនកញ្ចប់យក (${currentPackages}) ក្នុងតម្រង «${filterLabel}» ទៅ 0 មែនទេ?\n\n· ${scopeNote}\n· ទឹកប្រាក់ COD/DOD និងបញ្ជីកញ្ចប់ មិនប្តូរទេ`,
+        'Reset ទៅ 0', () => !dataState.pickupResetInFlight && customersNow() === currentCustomers && packagesNow() === currentPackages)) return;
     if (!firebaseState.dbRefDailyPickup || !firebaseState.db || !firebaseState.fb) {
         showToast("⚠️ មិនអាច Reset បានទេ! សូមពិនិត្យការតភ្ជាប់ Firebase ហើយសាកល្បងម្តងទៀត។");
         return;

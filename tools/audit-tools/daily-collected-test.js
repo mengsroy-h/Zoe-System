@@ -499,7 +499,7 @@ function makeOperationSandbox(initial, now = NOW_B, sharedStore) {
         PICKUP_DATE_KEY_PATTERN: /^\d{4}-\d{2}-\d{2}$/, DAILY_COLLECTED_DAY_PATTERN: /^\d{4}-\d{2}-\d{2}$/,
         getServerNow: () => now, getFormattedDate: () => shopDayKey(now),
         showToast: message => messages.push(message), refreshCurrentHistoryView() {}, closeModal() {},
-        updateRecentPhonesList() {}, openRecentlyDeletedModal() {}, openViewListModal() {}, viewListModalShowing: () => false,
+        askInApp: async () => true, updateRecentPhonesList() {}, openRecentlyDeletedModal() {}, openViewListModal() {}, viewListModalShowing: () => false,
         generateUniqueId: (() => { let id = 0; return () => 'fixture_' + (++id); })(),
         // ⛔ `dbOp` ពិតហៅវាពេលព្យួរ ➜ stub «មិនវាស់» (ការវាស់ភាពរស់ពិតរស់ក្នុង `emu/app-network-e2e-test`)
         probeDatabaseLiveness: () => Promise.resolve(null)

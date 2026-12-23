@@ -40,6 +40,7 @@ export const MODAL_IDS = [
     'batchScanModal',
     'scanQueueModal',
     'nextStepModal',
+    'askModal',
 ] as const;
 
 export type ModalId = (typeof MODAL_IDS)[number];

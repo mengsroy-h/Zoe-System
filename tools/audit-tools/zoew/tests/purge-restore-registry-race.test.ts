@@ -357,10 +357,19 @@ it('atomic purge ៖ auto completion ចាស់មិនដោះ inFlight រ
 
 it('atomic purge ៖ manual HOLD refresh ប្រើ id ផ្លូវ និង normalize barcode map', async () => {
     const visible = source(); store[T].source.id = 'wrong-id'; store[T].source.barcodes = { 9: clone(visible.barcodes[0]) };
-    store[T].source.restoreClaim = { token: 'held', targetId: 'history', claimedAt: NOW };
+    store[T].source.restoreClaim = { token: 'held', targetId: 'history', claimedAt: NOW }; store[T].source.phone = '099777666';
     dataState.deletedItems = [visible]; uiState.pendingPermanentDeleteId = 'source'; await executePermanentDelete();
     expect(dataState.deletedItems).toHaveLength(1); expect(dataState.deletedItems[0].id).toBe('source');
+    expect([visible.phone, dataState.deletedItems[0].phone]).toEqual(['012345678', '099777666']);
     expect(Array.isArray(dataState.deletedItems[0].barcodes)).toBe(true); expect(dataState.deletedItems[0].barcodes[0].code).toBe(CODE); expect(batches).toEqual([]);
+});
+
+it.each(['this device', 'another device'])('atomic purge ៖ manual ៖ ធាតុដែល %s លុបរួចចេញពីបញ្ជីភ្លាម ហើយធាតុផ្សេងនៅ', async (by) => {
+    const other = { ...source(), id: 'other' };
+    dataState.deletedItems = [source(), other]; if (by === 'another device') delete store[T].source;
+    uiState.pendingPermanentDeleteId = 'source'; await executePermanentDelete();
+    expect(at(T + '/source')).toBeNull(); expect(batches).toHaveLength(by === 'this device' ? 1 : 0);
+    expect(dataState.deletedItems.map((item) => item.id)).toEqual(['other']);
 });
 
 it('atomic purge ៖ manual unknown read រក្សា source ដែលបង្ហាញ និងសាររង់ចាំ', async () => {

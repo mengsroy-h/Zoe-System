@@ -491,8 +491,11 @@ describe('ជួរ «📥» ៖ រកមិនឃើញ ➜ ផ្នែក «
     it('✕ ដកចេញពីជួរ ➜ មិនចូលប្រវត្តិ · មិនប៉ះប្រាក់', async () => {
         upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 3 } };
         triggerScanAction(A1);
+        triggerScanAction(A2);
         await settle();
         removeScanQueueRow(A1);
+        expect(scanQueueState.rows.map((r: any) => r.code), 'ជួរផ្សេងនៅដដែល').toEqual([A2]);
+        removeScanQueueRow(A2);
         expect(scanQueueState.rows).toEqual([]);
         await importScanQueue();
         expect(memory.get(H)).toBeNull();

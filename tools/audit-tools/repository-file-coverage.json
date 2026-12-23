@@ -3699,6 +3699,18 @@
     "tools/audit-tools/zoew/tests/supabase-startup-recovery.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-app-env.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/lookup-key-store-hang.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-sync-owner.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -5568,6 +5580,12 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/keygen-signout-clears-page.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/keygen-page.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/keygen-key-list.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/license-invitations-seller.test.ts": {

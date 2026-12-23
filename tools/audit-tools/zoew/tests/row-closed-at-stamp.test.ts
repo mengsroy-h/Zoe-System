@@ -213,6 +213,11 @@ it('ស្កេនបញ្ចូលជួរ ៖ ត្រាជួរបិ�
     }
     expect(view(scan(existing(bc(OPEN), { closedAt: early }), 0)), 'ជួរបើកមិនរក្សាត្រាចាស់')
         .toEqual([false, undefined, 2, 17, 3, [[OPEN, false, undefined, false, false], ['NEW', false, undefined, false, false]]]);
+    expect(scan(existing(bc(OPEN)), 0)?.count, 'លក្ខខណ្ឌមុន ៖ ជួរទំនេរទទួលការស្កេន').toBe(2);
+    for (const held of [{ trashClaim: 'other-device' }, { trashClaimAt: NOW }]) {
+        expect(scan(existing({ ...bc(OPEN), ...held }), 0), 'ជួរដែលកំពុងដក ឬសម្អាត ' + Object.keys(held)[0]).toBeNull();
+    }
+    expect(scan(existing(bc(OPEN), { clearClaim: { token: 'clear', at: NOW } }), 0), 'ជួរដែលកំពុងលុបជាក្រុម').toBeNull();
     expect(scan(existing(bc(OPEN)), late), 'barcode បិទមិនចូលជួរបើក').toBeNull();
     expect(scan(existing(bc(SHUT, early), { closedAt: early }), 0), 'barcode បើកមិនចូលជួរបិទ').toBeNull();
 });

@@ -477,6 +477,18 @@ describe('Delete (លុប) of an item recreated under an id whose trash slot h
     }, 20000);
 });
 
+it('Delete (លុប) of a row another device already took away ➜ the row leaves this view · the others stay · no trash copy · money untouched', async () => {
+    const { item } = install('abandon', 'delete');
+    setAt(HISTORY + '/' + ID, null);
+    const before = clone(lab.store);
+    dataState.scanHistory = [clone(item), { ...clone(item), id: 'id_1758000000001_other' }];
+    expect(await deleteSingleItem(ID, { confirmed: true, quiet: true })).toBe('missing');
+    await flush();
+    expect(dataState.scanHistory.map((row) => row.id)).toEqual(['id_1758000000001_other']);
+    expect(lab.store).toEqual(before);
+    expect(readCleanupJournal()).toEqual([]);
+}, 20000);
+
 describe('two trash copies are the same lifecycle only when every identity field agrees', () => {
     const copy = () => ({ id: ID, trashGeneration: 4, deletedAt: 900, createdAt: 100, scanDate: DAY, barcodes: [
         { code: 'C', createdAt: 100, scanIntent: 'scan-c', cod: 7 }, { code: 'A', createdAt: 120, restoredAt: 300, cod: 2 }] as any[] });

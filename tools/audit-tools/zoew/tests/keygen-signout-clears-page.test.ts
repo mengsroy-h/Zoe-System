@@ -1,16 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { createContext, runInContext } from 'node:vm';
-import { parse } from 'acorn';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mountKeygenPage } from './helpers/keygen-page';
 
-const ROOT = resolve(__dirname, '../../../..');
-const source = readFileSync(resolve(ROOT, 'ZoeKeyGen/app.js'), 'utf8');
-const page = readFileSync(resolve(ROOT, 'ZoeKeyGen/index.html'), 'utf8');
-// The whole shipped runtime (every declaration, no name list); only the start-up statements are left out.
-const runtime = (parse(source, { ecmaVersion: 'latest' }) as any).body
-    .filter((n: any) => n.type === 'FunctionDeclaration' || n.type === 'VariableDeclaration')
-    .map((n: any) => source.slice(n.start, n.end)).join('\n');
 const MARK = 'SECRET-LEFT-ON-SCREEN';
 
 // What may stay after sign-out, with the reason. Everything else in the page must be empty again.
@@ -27,9 +17,8 @@ const MAY_STAY: Record<string, string> = {
     licenseInvitationTarget: 'choice of device slot', licenseInvitationHours: 'default of the invitation form',
     setupLookupHeaderInput: 'header name, never its value', setupLookupPhoneInput: 'field name', setupLookupCodInput: 'field name', setupLookupDodInput: 'field name'
 };
-let ctx: any;
+let run: (code: string) => any;
 let copied: string[];
-const run = (code: string) => runInContext(code, ctx);
 const fields = () => [...document.querySelectorAll<any>('input[id],textarea[id],select[id]')].filter((el) => el.type !== 'checkbox');
 let outputs: HTMLElement[];
 
@@ -42,15 +31,8 @@ function fill(el: any) {
 const left = () => [...fields().filter((el) => el.value !== '' && el.value === el.dataset.filled), ...outputs.filter((el) => el.isConnected && el.textContent!.includes(MARK))].map((el) => el.id);
 
 beforeEach(() => {
-    document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(page)![1].replace(/<script\b[\s\S]*?<\/script>/g, '');
-    localStorage.clear(); sessionStorage.clear();
-    copied = [];
-    ctx = createContext({ window, document, localStorage, sessionStorage, console, URL, URLSearchParams, TextEncoder, TextDecoder, AbortController, Uint8Array, btoa, atob,
-        crypto: globalThis.crypto, performance, setTimeout, clearTimeout, setInterval, clearInterval, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
-        navigator: { onLine: true, clipboard: { writeText: async (text: string) => { copied.push(text); } } }, location: { href: 'https://keygen.example/' },
-        history, alert: vi.fn(), confirm: () => true, fetch: vi.fn(async () => { throw new Error('offline'); }), matchMedia: () => ({ matches: false, addEventListener() {} }) });
     (window as any).ZoeLicense = { getServerNow: () => Date.now() };
-    run(runtime);
+    ({ run, copied } = mountKeygenPage());
     // Placeholders the shipped page leaves empty are the places where the app writes its results.
     outputs = [...document.querySelectorAll<HTMLElement>('[id]')].filter((el) => !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.children.length && !el.textContent!.trim());
     fields().forEach(fill);
@@ -87,7 +69,7 @@ describe('KeyGen ៖ ចាកចេញ ➜ គ្មានកូដ លេខ�
     });
 
     it('Key · Setup Link · កូដប្តូរលេខសម្ងាត់ · Private Key ក្នុងអង្គចងចាំ ➜ ចម្លងបានតែពេលនៅក្នុងគណនី ហើយបាត់ពេលចាកចេញ', async () => {
-        const copyAll = async () => { copied = []; await run('copyGeneratedKey()'); await run('copySetupLink()'); return copied; };
+        const copyAll = async () => { copied.length = 0; await run('copyGeneratedKey()'); await run('copySetupLink()'); return [...copied]; };
         const signIn = () => run("auth = { currentUser: { uid: 'seller' }, app: { options: { databaseURL: 'https://license.example.com' } } }; isSignedInUiActive = true;");
         run(`lastGeneratedKey = '${MARK}'; lastGeneratedSetupLink = 'https://zoew.example/#setup=${MARK}'; sbLastResetCode = '${MARK}'; signingPrivateKeyJwk = { d: '${MARK}' };`);
         signIn();

@@ -397,6 +397,37 @@ it('M2 ៖ another device closes the barcode again while the heal reads the shop
     expect(pickupKeys()).toEqual([K]);
 });
 
+it.each(['a trash copy', 'another row'])('M2 ៖ the closed barcode lives in %s when the heal reads the shop ➜ its key stays', async (where) => {
+    seedItem('h5', ['ZZT0201'], ['ZZT0201']);
+    loadViewsFromServer();
+    const context = await pickup.capturePickupContext(DAY);
+    const row = getAt(HISTORY + '/h5');
+    setAt(HISTORY + '/h5', null);
+    if (where === 'a trash copy') setAt(TRASH + '/h5', { ...row, trashReason: 'pickup', trashMode: 'local', isFromDeletion: true, deletedAt: NOW });
+    else setAt(HISTORY + '/h6', { ...row, id: 'h6' });
+    const healed = healPickupKeysLeftRow('h5', { scanDate: DAY, marks: [{ key: key('ZZT0201'), phoneKey: PHONE, closed: true }], previous: [], changed: true,
+        commit: Promise.resolve(true), context });
+    expect(await healed.commit).toBe(true);
+    expect(pickupKeys()).toEqual([key('ZZT0201')]);
+    expect(pickupCount()).toBe(1);
+});
+
+it('whole-row close without a close plan ៖ the server row holds a barcode this device never saw ➜ its key is in the journal before the reply', async () => {
+    seedItem('c6', ['ZZS0201', 'ZZS0202'], []);
+    const row = getAt(HISTORY + '/c6');
+    delete row.barcodes[0].createdAt;
+    setAt(HISTORY + '/c6', { ...row, count: 1, barcodes: [row.barcodes[0]] });
+    loadViewsFromServer();
+    setAt(HISTORY + '/c6', row);
+    const adapter: any = firebaseState.fb;
+    const run = adapter.runTransaction;
+    adapter.runTransaction = (ref: any, updater: any) => run(ref, updater).then((result: any) => (ref.path === HISTORY + '/c6' ? new Promise(() => {}) : result));
+    void toggleCloseStatus('c6');
+    await sleep(60);
+    expect(serverBarcode('c6', 'ZZS0202')?.isClosed, 'លក្ខខណ្ឌមុន ៖ ការបិទដល់ server តែចម្លើយមិនមក').toBe(true);
+    expect(pickup.readPickupJournal().flatMap((entry: any) => entry.keys).sort()).toEqual([key('ZZS0201'), key('ZZS0202')].sort());
+});
+
 // Review of A679 ៖ a whole-row close re-writes the keys the server verdict names and, beside them, reverts from truth a key its own
 // optimistic write marked that the verdict excludes (`reapplyPickupMarks(…, true)`). Here the row has no close plan (a barcode without
 // `createdAt`), so the verdict comes from the server row: another device closed ZZS0001 after this device read its view ➜ only ZZS0002

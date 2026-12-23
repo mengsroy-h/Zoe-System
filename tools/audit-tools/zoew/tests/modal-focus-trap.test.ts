@@ -262,3 +262,83 @@ describe('⛔ Tab ក្នុងផ្ទាំងទៅដល់គ្រប�
         expect(content.scrollTop).toBe(300);
     });
 });
+
+/*
+ * ⛔ A848 (browser ពិត · Safari និង Firefox លើ PC · បង្អួចទាប 520px) ៖ Tab ទៅប្រអប់ដែលនៅក្រោមគែមកាត ➜ browser ទុកវាក្រៅផ្នែកមើលឃើញ (Safari ៖ ប្រអប់ Config ឃើញ 6% · Firefox ៖ ប៊ូតុង PDF ឃើញ 53%)។
+ *    WebKit ៖ កណ្តុរចុចលើ «អក្សរ» ក្នុងប៊ូតុងដែលទទួល focus ➜ Shift+Tab រកឃើញប៊ូតុងដដែលរហូត (គ្មាន focusout) ➜ ប៊ូតុងមុនវាទៅមិនដល់។
+ */
+describe('⛔ ក្រោយ Tab ធាតុដែល focus ត្រូវឃើញពេញ ហើយ Shift+Tab មិនជាប់នៅប៊ូតុងដដែល (A848)', () => {
+    const frame = () => new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });
+    const tall = (html: string) => {
+        fill(html);
+        const content = modal.querySelector('.modal-content') as HTMLElement;
+        content.style.overflowY = 'auto';
+        Object.defineProperty(content, 'scrollHeight', { configurable: true, value: 900 });
+        Object.defineProperty(content, 'clientHeight', { configurable: true, value: 400 });
+        rect(content, () => 50, 400);
+        return content;
+    };
+
+    it('⛔ browser ផ្លាស់ focus ទៅប្រអប់ដែលនៅក្រោមគែមកាត ➜ កាតរមូរឲ្យឃើញវាពេញ', async () => {
+        const content = tall('<button id="first">ទី ១</button><input id="config"><button id="last">បិទ</button>');
+        rect(byId('config'), () => 444 - content.scrollTop, 94);
+        byId('first').focus();
+        expect(press(byId('first')).defaultPrevented).toBe(false);
+        byId('config').focus();
+        await frame();
+        expect(document.activeElement).toBe(byId('config'));
+        expect(byId('config').getBoundingClientRect().bottom).toBeLessThanOrEqual(450);
+        expect(byId('config').getBoundingClientRect().top).toBeGreaterThanOrEqual(50);
+    });
+
+    it('⛔ Shift+Tab ទៅប្រអប់ដែលនៅលើគែមកាត ➜ ឃើញពេញដែរ', async () => {
+        const content = tall('<input id="name"><button id="photo">📷</button>');
+        content.scrollTop = 315;
+        rect(byId('name'), () => 352 - content.scrollTop, 46);
+        byId('photo').focus();
+        expect(press(byId('photo'), true).defaultPrevented).toBe(false);
+        byId('name').focus();
+        await frame();
+        expect(byId('name').getBoundingClientRect().top).toBeGreaterThanOrEqual(50);
+    });
+
+    it('⛔ browser មិនផ្លាស់ focus សោះ (WebKit ក្រោយចុចកណ្តុរលើអក្សរក្នុងប៊ូតុង) ➜ App ផ្លាស់ទៅធាតុជាប់វា ទាំងពីរទិស', async () => {
+        fill('<button id="tabs">រង់ចាំ 3</button><button id="menu1">⋯</button><button id="menu2">⋯</button><button id="save">💾</button>');
+        byId('menu2').focus();
+        expect(press(byId('menu2'), true).defaultPrevented).toBe(false);
+        await frame();
+        expect(document.activeElement).toBe(byId('menu1'));
+        press(byId('menu1'));
+        await frame();
+        expect(document.activeElement).toBe(byId('menu2'));
+    });
+
+    it('ទិសផ្ទុយ ៖ ប្រអប់ថ្ងៃខែ (Tab ផ្លាស់ពីថ្ងៃទៅខែក្នុងប្រអប់ដដែល) ➜ focus នៅក្នុងប្រអប់នោះ', async () => {
+        fill('<input id="from" type="date"><input id="to" type="date"><button id="ok">បញ្ជាក់</button>');
+        byId('from').focus();
+        expect(press(byId('from')).defaultPrevented).toBe(false);
+        await frame();
+        expect(document.activeElement).toBe(byId('from'));
+    });
+
+    it('ទិសផ្ទុយ ៖ Tab ដែលអ្នកផ្សេងយក (ម៉ាស៊ីនស្កេន) · Ctrl/Alt/⌘+Tab · ផ្ទាំងបិទរួច ➜ focus មិនផ្លាស់', async () => {
+        fill('<button id="first">ទី ១</button><button id="second">ទី ២</button>');
+        const taken = (e: Event) => e.preventDefault();
+        byId('first').addEventListener('keydown', taken);
+        byId('first').focus();
+        press(byId('first'));
+        await frame();
+        expect(document.activeElement).toBe(byId('first'));
+        byId('first').removeEventListener('keydown', taken);
+        for (const key of ['ctrlKey', 'altKey', 'metaKey']) {
+            byId('first').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', [key]: true, bubbles: true, cancelable: true }));
+            await frame();
+            expect(document.activeElement).toBe(byId('first'));
+        }
+        press(byId('first'));
+        uiState.modalStack = [];
+        uiState.isModalOpen = false;
+        await frame();
+        expect(document.activeElement).toBe(byId('first'));
+    });
+});

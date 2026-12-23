@@ -335,7 +335,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
             }
             showToast(claim.state === 'busy'
                 ? (claim.reason === 'restore'
-                    ? "⏳ កញ្ចប់នេះកំពុងស្តារ — សូមរង់ចាំឲ្យចប់ រួចសាកដកម្តងទៀត។"
+                    ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកដកម្តងទៀត។"
                     : "⏳ កញ្ចប់នេះកំពុងដំណើរការ (ស្តារ · ដក · សម្អាត) — សូមរង់ចាំបន្តិច រួចសាកដកម្តងទៀត។")
                 : `⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);
             return 'failed';
@@ -373,7 +373,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
                         if ((lateErr && lateErr.txOutcome === 'not-applied' || !lateErr && lateResult?.committed === false) && preparedEntry) clearCleanupJournalEntry(preparedEntry.trashItem.id, preparedEntry.trashItem);
                         refreshCurrentHistoryView();
                         showToast(restoreClaimBlocked
-                            ? "⏳ កញ្ចប់នេះកំពុងស្តារ — សូមរង់ចាំឲ្យចប់ រួចសាកដកម្តងទៀត។"
+                            ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកដកម្តងទៀត។"
                             : `⚠️ ដកកញ្ចប់ (${barcodeCode}) មិនបានជោគជ័យ! គ្មានការដកដែលបានបញ្ជាក់ទេ — សូម Sync រួចសាកល្បងម្តងទៀត។`);
                         if (lateErr && window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'money', context: 'removeSingleBarcode late transaction failed', itemId });
                     } finally {
@@ -390,7 +390,7 @@ export async function removeSingleBarcode(itemId, barcodeCode, _callSiteTag?: st
             if (!removeIsCurrent()) { if (preparedEntry) noteRemoveSessionSwitch(preparedEntry.trashItem.id); return 'stale'; }
             if (result && result.committed === false && preparedEntry) clearCleanupJournalEntry(preparedEntry.trashItem.id, preparedEntry.trashItem);
             if (restoreClaimBlocked) {
-                showToast("⏳ កញ្ចប់នេះកំពុងស្តារ — សូមរង់ចាំឲ្យចប់ រួចសាកដកម្តងទៀត។");
+                showToast("⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកដកម្តងទៀត។");
                 return 'failed';
             }
             throw new Error('Remove barcode transaction was not committed');
@@ -678,6 +678,7 @@ export function openEditBarcodePriceModal(itemId?, code?) {
     let targetB = barcodeList.find(b => b.code === code);
     const blocked = barcodeMoneyEditBlockText(item, code);
     if (blocked) { showToast(blocked); return; }
+    if (itemHasRestoreMarkers(item)) { showToast('⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកកែម្តងទៀត។'); return; }
     let currentCod = targetB ? (parseParcelNumber(targetB.cod) || 0) : 0;
     let currentDod = targetB ? (parseParcelNumber(targetB.dod) || 0) : 0;
 

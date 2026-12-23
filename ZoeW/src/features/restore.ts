@@ -24,7 +24,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { rawSnapshotToItemList, recalcItemMoneyFromBarcodes } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
-import { trashRestoreBlockOf } from './zto-final-marks';
+import { trashRestoreBlockOf, trashZtoTerminalDecision } from './zto-final-marks';
 import { requestRestoreAuthorization, verifyZtoRestoreStatus } from './zto-restore-status';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
 
@@ -38,6 +38,11 @@ export const purgeInFlight = new Set();
 export function trashRowBusy(id) {
     return restoreInFlight.has(id) || purgeInFlight.has(id);
 }
+
+export function trashRestoreHalf(item) {
+    return !!item && item.restoreBlocked !== true && !trashZtoTerminalDecision(item) && !!item.restoreClaim;
+}
+
 export const RESTORE_INTENTS_KEY = 'zoew_restore_intents_v1';
 
 export function storedRestoreClaims() {
@@ -288,6 +293,21 @@ export async function resumeBlockedRestoreCancellations() {
             showToast(RESTORE_RECOVERY_REQUIRED_TEXT);
         }
     }
+}
+
+let unfinishedRestoreNotice = '';
+
+export function warnUnfinishedRestores() {
+    if (dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return;
+    const half = dataState.deletedItems.filter((item) => trashRestoreHalf(item) && !restoreInFlight.has(item.id) && !activeRestoreClaims.has(item.id));
+    const claims = half.length ? storedRestoreClaims() : {}, scope = liveShopScope();
+    const mine = half.filter((item) => claims[item.id]?.scope === scope && claims[item.id].token === item.restoreClaim.token);
+    const signature = mine.length ? [firebaseState.authGeneration, scope, ...mine.map((item) => item.id).sort()].join('|') : '';
+    if (signature === unfinishedRestoreNotice) return;
+    unfinishedRestoreNotice = signature;
+    if (!mine.length) return;
+    const codes = mine.flatMap((item) => barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode?.code)).filter(Boolean);
+    showToast(`⏳ ការស្តារ ${mine.length} មិនទាន់ចប់៖ ${codes.slice(0, 3).join(', ')}${codes.length > 3 ? ' …' : ''}។ សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️)។`);
 }
 
 export async function rejectBlockedRestore(item, expectedToken?, attestedTerminal = false) {

@@ -85,7 +85,7 @@ let entries: QueueEntry[] = [];
 let owner: QueueOwner | null = null;
 let lookupsRunning = 0;
 let pumpTimer: ReturnType<typeof setTimeout> | null = null;
-let importRun: object | null = null;
+let importRun: { unsaved: (queuedRow: QueueEntry) => void } | null = null;
 let pinAsked = false;
 
 function liveOwner(): QueueOwner {
@@ -259,6 +259,17 @@ export function enqueueScannedBarcodes(codes: string[]) {
         pumpScanQueueLookups();
     }
     return { added, used, queued, full };
+}
+
+export function returnUnsavedScan({ mode, barcode }: { mode?: string; barcode?: string }) {
+    if (mode !== SCAN_QUEUE_MODE || !scanQueueActive()) return;
+    adoptOwner();
+    const listed = findEntry(barcode);
+    if (listed) { importRun?.unsaved(listed); return; }
+    if (entries.length >= SCAN_QUEUE_MAX) return;
+    entries.push(newEntry(barcode));
+    publishScanQueue();
+    pumpScanQueueLookups();
 }
 
 function moneyOf(value) {
@@ -497,7 +508,11 @@ export async function importScanQueue() {
         showToast('⏳ នាឡិកាមិនទាន់ផ្ទៀងផ្ទាត់បាន — សូមរង់ចាំបន្តិច ហើយចុច «បញ្ចូល» ម្ដងទៀត។');
         return;
     }
-    const run = {};
+    const run = { unsaved: (queuedRow: QueueEntry) => {
+        if (!pending.delete(queuedRow)) return;
+        done.delete(queuedRow);
+        settle(queuedRow, 'failed');
+    } };
     importRun = run;
     const runOwner = owner;
     const runDb = firebaseState.db;
@@ -514,11 +529,11 @@ export async function importScanQueue() {
     let saved = 0;
     let existing = 0;
     let taken = 0;
-    let pending = 0;
     let failed = 0;
     let refusal = '';
     let stop = false;
     const done = new Set<QueueEntry>();
+    const pending = new Set<QueueEntry>();
     const origins: { code: string; from: string }[] = [];
     const settle = (queuedRow: QueueEntry, kind: 'saved' | 'existing' | 'taken' | 'pending' | 'failed') => {
         if (kind === 'failed') {
@@ -531,7 +546,7 @@ export async function importScanQueue() {
         if (kind === 'saved') { saved++; if (queuedRow.from) origins.push({ code: queuedRow.code, from: queuedRow.from }); }
         else if (kind === 'existing') existing++;
         else if (kind === 'taken') taken++;
-        else pending++;
+        else pending.add(queuedRow);
     };
     try {
         const serialized = !!runSdk && typeof runSdk === 'object' && (runSdk as any).__supabase === true;
@@ -714,10 +729,11 @@ export async function importScanQueue() {
     if (owner !== runOwner || !ownerIsLive(runOwner) || !sessionLive()) return;
     refreshCurrentHistoryView();
     const notTried = queue.filter((e) => !done.has(e) && e.state === 'found' && !e.note).length;
-    const parts = ['✅ បញ្ចូល ' + saved + ' កញ្ចប់'];
+    const mark = saved ? '✅' : failed || notTried ? '⚠️' : pending.size ? '⏳' : 'ℹ️';
+    const parts = [mark + ' បញ្ចូល ' + saved + ' កញ្ចប់'];
     if (existing) parts.push('ℹ️ មានរួច ' + existing);
     if (taken) parts.push('♻️ ស្ទួន ' + taken);
-    if (pending) parts.push('⏳ កំពុងរក្សាទុក ' + pending);
+    if (pending.size) parts.push('⏳ កំពុងរក្សាទុក ' + pending.size);
     if (failed) parts.push('⚠️ បរាជ័យ ' + failed);
     if (notTried) parts.push('⏸️ មិនទាន់បញ្ចូល ' + notTried + ' (បណ្ដាញមិនឆ្លើយ ➜ ឈប់)');
     const missing = entries.filter((e) => e.state === 'missing' || e.state === 'failed').length;

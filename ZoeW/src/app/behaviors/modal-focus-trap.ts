@@ -44,6 +44,22 @@ export function keepFocusInLayer(e: FocusEvent): void {
     if (document.activeElement === target) blurActiveElement();
 }
 
+function neighbourOf(from: HTMLElement, items: HTMLElement[], backwards: boolean): HTMLElement | null {
+    const ahead = backwards ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+    const side = items.filter((el) => el !== from && (from.compareDocumentPosition(el) & ahead) !== 0);
+    return (backwards ? side[side.length - 1] : side[0]) || null;
+}
+
+function finishTabMove(e: KeyboardEvent, layer: HTMLElement, from: HTMLElement): void {
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || focusTrapLayer() !== layer) return;
+    let now = document.activeElement as HTMLElement | null;
+    if (now === from && from.firstChild) {
+        const next = neighbourOf(from, focusableIn(layer), e.shiftKey);
+        if (next && focusElementWithoutScroll(next)) now = next;
+    }
+    if (now && now !== from && layer.contains(now)) revealUpTo(now, layer.parentElement);
+}
+
 function noteTabDirection(e: KeyboardEvent): void {
     if (e.key !== 'Tab' || e.defaultPrevented || scannerEndsBurst(e)) return;
     tabBackwards = e.shiftKey;
@@ -51,8 +67,10 @@ function noteTabDirection(e: KeyboardEvent): void {
     const active = document.activeElement as HTMLElement | null;
     if (!layer || active?.closest(FOCUS_OUTSIDE_LAYER)) return;
     const items = focusableIn(layer);
-    const ahead = tabBackwards ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
-    if (active && layer.contains(active) && items.some((el) => el !== active && (active.compareDocumentPosition(el) & ahead) !== 0)) return;
+    if (active && layer.contains(active) && neighbourOf(active, items, tabBackwards)) {
+        requestAnimationFrame(() => finishTabMove(e, layer, active));
+        return;
+    }
     e.preventDefault();
     const next = items[tabBackwards ? items.length - 1 : 0];
     if (next && focusElementWithoutScroll(next)) revealUpTo(next, layer.parentElement);

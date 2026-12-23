@@ -1,7 +1,7 @@
 import { dataState } from '../../../core/state';
 import { TRASH_FILTER_META, TRASH_REASON_META, trashGroupInFilter, trashItemTotals, trashItemCodes } from '../../../features/trash';
 import { TRASH_CODES_PREVIEW } from '../../../features/locker';
-import { trashRowBusy } from '../../../features/restore';
+import { trashRestoreHalf, trashRowBusy } from '../../../features/restore';
 import { trashRestoreBlockOf, trashZtoTerminalDecision } from '../../../features/zto-final-marks';
 import { barcodeEntriesOf, barcodeReturnBasis, barcodeZtoSigned } from '../../../domain/barcode';
 
@@ -49,9 +49,7 @@ export interface TrashView {
     overflow: number;
 }
 
-export function trashRestoreHalf(item) {
-    return !!item && item.restoreBlocked !== true && !trashZtoTerminalDecision(item) && !!item.restoreClaim;
-}
+export { trashRestoreHalf };
 
 function trashStoredSigned(item) {
     return barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcodeZtoSigned(barcode));

@@ -619,7 +619,7 @@ export async function deleteSingleItem(id, opts?) {
             refreshCurrentHistoryView();
             if (claim.state === 'busy' || claim.blocked) {
                 say(claim.reason === 'restore'
-                    ? "⏳ កញ្ចប់នេះកំពុងស្តារ — សូមរង់ចាំឲ្យចប់ រួចសាកលុបម្តងទៀត។"
+                    ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។"
                     : "⏳ ទិន្នន័យនេះកំពុងដំណើរការ (ស្តារ · ដក · សម្អាត · លុបជាក្រុម) — សូមរង់ចាំបន្តិច រួចសាកលុបម្តងទៀត។");
                 return 'blocked';
             }
@@ -658,7 +658,7 @@ export async function deleteSingleItem(id, opts?) {
                     refreshCurrentHistoryView();
                     updateRecentPhonesList();
                     showToast(restoreClaimBlocked
-                        ? "⏳ កញ្ចប់នេះកំពុងស្តារ — សូមរង់ចាំឲ្យចប់ រួចសាកលុបម្តងទៀត។"
+                        ? "⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។"
                         : "⚠️ លុបមិនបានជោគជ័យ! សូមសាកល្បងម្តងទៀត។");
                     if (lateErr && window.ZoeErrors) ZoeErrors.capture(lateErr, { zone: 'data', context: 'deleteSingleItem late transaction failed', itemId: id });
                 }, 'deleteSingleItem');
@@ -671,7 +671,7 @@ export async function deleteSingleItem(id, opts?) {
             if (!deleteIsCurrent()) { if (preparedTrash) noteDeleteSessionSwitch(); return 'stale'; }
             if (result && result.committed === false && preparedTrash) clearCleanupJournalEntry(preparedTrash.id, preparedTrash);
             if (restoreClaimBlocked) {
-                say("⏳ កញ្ចប់នេះកំពុងស្តារ — សូមរង់ចាំឲ្យចប់ រួចសាកលុបម្តងទៀត។");
+                say("⏳ កញ្ចប់នេះកំពុងស្តារពីធុងសំរាម — សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️) រួចសាកលុបម្តងទៀត។");
                 return 'blocked';
             }
             if (claimBusy) {

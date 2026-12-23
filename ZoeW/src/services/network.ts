@@ -14,6 +14,7 @@ import { elapsedSince } from '../core/elapsed';
 import { nativeFunctionRequest } from '../platform/native';
 import { refreshNotifyView } from '../features/notifications';
 import { refreshOpenParcelWindows } from '../features/parcel-windows';
+import { warnUnfinishedRestores } from '../features/restore';
 import { probeDatabaseLiveness } from './connection';
 import { captureConnectionOperation } from './connection-flow';
 import { warnPendingScans } from './scan-pending';
@@ -81,6 +82,7 @@ export const debouncedRenderAfterHistorySync = debounce(() => {
         resumePriceOperations();
     }
     warnPendingScans();
+    warnUnfinishedRestores();
     refreshCurrentHistoryView();
     updateRecentPhonesList();
     refreshEntryPagePanels();

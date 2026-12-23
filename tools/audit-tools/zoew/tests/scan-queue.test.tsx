@@ -255,6 +255,8 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         expect(JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY)!).queues[0].codes).toEqual([A1, A2]);
         expect(createScanEvidenceJournal(appLocalStore, 2).list(pendingScanScope())).toEqual([]);
         expect(historyOwning(A1)).toBeFalsy();
+        // A849 ៖ «✅» ពណ៌បៃតង នៅពេលមិនបានរក្សាទុកសូម្បីតែ ១ កញ្ចប់ ➜ បុគ្គលិកមើលមួយភ្លែតថាចូលប្រវត្តិហើយ
+        expect(toasts.filter((t) => t.includes('បញ្ចូល 0 កញ្ចប់'))).toEqual(['⚠️ បញ្ចូល 0 កញ្ចប់ · ⚠️ បរាជ័យ 2']);
     });
 
     it('Palm ➜ សំណើ Lookup របស់ជួរមាន origin=1 (Function អានដំណើរ) · ប្រភពពី Function ចូលជួរ', async () => {
@@ -295,7 +297,7 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         await settle();
         expect(historyOwning(A1)).toBeUndefined();
         expect(scanQueueState.rows).toEqual([]);
-        expect(toasts.some((t) => t.includes('♻️ ស្ទួន 1'))).toBe(true);
+        expect(toasts.filter((t) => t.includes('♻️ ស្ទួន 1'))).toEqual(['ℹ️ បញ្ចូល 0 កញ្ចប់ · ♻️ ស្ទួន 1']);
     });
 });
 

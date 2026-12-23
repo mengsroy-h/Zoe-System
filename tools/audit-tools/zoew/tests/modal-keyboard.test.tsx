@@ -872,6 +872,70 @@ describe('ប្រអប់ ⟷ keyboard ៖ listener · state · DOM (Modal �
         }
     });
 
+    it('⛔ iPhone ៖ កម្ពស់ keyboard ចាំរួច ➜ ចុចប្រអប់វាយ ផ្ទាំងទៅទីតាំងចុងក្រោយតែម្តងមុន keyboard លោត · keyboard មិនមក ➜ ត្រឡប់វិញ ហើយលែងទាយ', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        localStorage.setItem('zoew_keyboard_inset_v1', JSON.stringify({ [window.innerWidth + 'x844|tel']: 336 }));
+        const height = () => uiState.modalViewportHeight;
+        const tapField = () => {
+            tap(byId('mkField'), { x: 50, y: 400, t: 0 }, { x: 50, y: 400, t: 60 });
+            byId('mkField').focus();
+            return height();
+        };
+        try {
+            openLong();
+            await settle();
+            expect(tapField()).toBe(508);
+            expect([150, 290, 336].map((inset) => { keyboard(inset); return height(); })).toEqual([508, 508, 508]);
+            vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS);
+            expect(height()).toBe(508);
+            byId('mkField').blur();
+            keyboard(0);
+            expect(height()).toBe(0);
+            expect(tapField()).toBe(508);
+            vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_FORECAST_MS);
+            expect(height(), 'ប្រើ keyboard ខាងក្រៅ ➜ គ្មាន keyboard លើអេក្រង់').toBe(0);
+            byId('mkField').blur();
+            expect(tapField()).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('⛔ iPhone ៖ keyboard នៅប្តូរកម្ពស់ ➜ ផ្ទាំងមិនលោតតាមពាក់កណ្តាលផ្លូវ ៖ ពេលស្ងប់រាប់ពីការប្តូរចុងក្រោយ', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const half = modalKeyboard.IOS_KEYBOARD_SETTLE_MS / 2, seen: number[] = [];
+        const wait = (ms: number) => { vi.advanceTimersByTime(ms); seen.push(uiState.modalViewportHeight); };
+        try {
+            openLong();
+            await settle();
+            byId('mkField').focus();
+            keyboard(250);
+            wait(half);
+            keyboard(336);
+            wait(half);
+            wait(half - 1);
+            wait(1);
+            expect(seen).toEqual([594, 594, 594, 508]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('⛔ keyboard បើករួច ➜ focus ទៅប្រអប់វាយដែល keyboard បាំង (ប៊ូតុង «បន្ទាប់» លើ keyboard) ➜ រមូរឲ្យឃើញភ្លាម', async () => {
+        const { content } = openLong();
+        await settle();
+        scrollable(content, 900, 400);
+        content.scrollTop = 0;
+        box(content, 50, 400);
+        byId('mkTop').getBoundingClientRect = () => rect(80 - content.scrollTop, 40);
+        byId('mkField').getBoundingClientRect = () => rect(600 - content.scrollTop, 40);
+        byId('mkTop').focus();
+        keyboard(336);
+        expect(content.scrollTop).toBe(0);
+        byId('mkField').focus({ preventScroll: true });
+        expect(content.scrollTop).toBe(600 + 40 - (450 - modalKeyboard.MODAL_FIELD_MARGIN_PX));
+    });
+
     it('ទិសផ្ទុយ ៖ focus ក្រៅប្រអប់ (ឧ. ប្រអប់ស្វែងរក) ➜ មិនរមូរ · dispose ➜ ០ ហើយ listener ដក', async () => {
         const { content } = openLong();
         await settle();
@@ -1596,6 +1660,33 @@ describe('ចលនាកាត · ស្រទាប់ក្រោយ keyboard
         expect(curveOf(glide[0])).toEqual([0.2, 0, 0, 1]);
         expect(glide[0].options.composite).toBeUndefined();
         expect(shiftOf(glide[0])).toBe(222 - uiState.modalKeyboardFit!.top);
+    });
+
+    it('⛔ ⑶ APK ៖ WebView បង្រួមក្រោយ React គូរ (គ្មាន visualViewport) ➜ កាតរអិលពីកន្លែងចាស់ទៅកន្លែងថ្មី មិនលោត · បិទប្រអប់ ➜ លែងតាមដាន', async () => {
+        const watched: Element[] = [];
+        let resized!: (entries: Array<{ target: Element }>) => void;
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(cb: typeof resized) { resized = cb; }
+            observe(el: Element) { watched.push(el); }
+            disconnect() { watched.length = 0; }
+        });
+        android(true);
+        try {
+            const { modal, content } = openCard(300, 240);
+            await settle();
+            expect(watched).toEqual([content, modal]);
+            Object.defineProperty(content, 'offsetTop', { configurable: true, get: () => 150 });
+            resized([{ target: content }]);
+            expect(cardAnims(content), 'មាតិកាប្តូរកម្ពស់ ➜ គ្មានការរអិល').toEqual([]);
+            Object.defineProperty(content, 'offsetTop', { configurable: true, get: () => 40 });
+            resized([{ target: modal }]);
+            expect(cardAnims(content).map(shiftOf)).toEqual([110]);
+            closeModal('manualAdjustModal');
+            await settle();
+            expect(watched).toEqual([]);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 
     it('⛔ ⑵ keyboard ប្តូរកម្ពស់កណ្តាលចលនា ➜ ចលនាថ្មីចាប់ពីទីតាំងដែលកំពុងឃើញ និងល្បឿនដដែល (គ្មានឈប់ហើយស្ទុះ) · ឈប់ត្រឹមទីតាំងថ្មី', async () => {

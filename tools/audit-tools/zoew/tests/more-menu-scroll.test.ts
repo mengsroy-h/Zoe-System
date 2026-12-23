@@ -4,9 +4,12 @@
  *    `moreMenuScrollDismisses()` ៖ រមូរក្នុងម៉ឺនុយ ➜ មិនបិទ · ធាតុដែលរមូរផ្ទុកប៊ូតុង (…) (ប៊ូតុងរំកិល) ឬប៊ូតុងបាត់ពី DOM ➜ បិទ ·
  *    ធាតុផ្សេង ➜ បិទតែពេលមាន input (pointerdown · wheel · keydown) **ក្រោយ** ម៉ឺនុយបើក · បិទម៉ឺនុយ ➜ លែងចងប៊ូតុង (គ្មានសំណល់ DOM)។
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
 import { MORE_MENU_WHEEL_GAP_MS, moreMenuScrollDismisses, noteMoreMenuInput } from '../../../../ZoeW/src/app/lifecycle/layers';
+import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
 import { refTo } from '../../../../ZoeW/src/app/refs';
+import { uiState } from '../../../../ZoeW/src/core/state';
 import { closeGlobalMoreMenu, moreMenuAnchor, showGlobalMoreMenu } from '../../../../ZoeW/src/ui/more-menu';
 
 function setup() {
@@ -79,5 +82,43 @@ describe('ម៉ឺនុយ (…) ↔ scroll', () => {
         expect(moreMenuAnchor()).toBe(header);
         closeGlobalMoreMenu();
         expect(moreMenuAnchor()).toBe(null);
+    });
+});
+
+describe('⛔ ខ្សែភ្ជាប់ពិត ៖ ព្រឹត្តិការណ៍ browser ➜ ម៉ឺនុយ (…)', () => {
+    let scope: ReturnType<typeof createLifecycleScope>;
+    beforeEach(() => { scope = createLifecycleScope(); startGlobalDismissals(scope); });
+    afterEach(() => { scope.dispose(); closeGlobalMoreMenu(); document.body.innerHTML = ''; });
+    const fire = (target: EventTarget, type: string) => { target.dispatchEvent(new Event(type, { bubbles: type !== 'scroll' })); return uiState.moreMenuOpen; };
+
+    it('រមូរបន្តពីមុនបើក ➜ ម៉ឺនុយនៅបើក · រមូរក្រោយប៉ះថ្មី ➜ បិទ', () => {
+        const { header, table } = setup();
+        showGlobalMoreMenu(header, null, []);
+        expect(fire(table, 'scroll')).toBe(true);
+        noteMoreMenuInput();
+        expect(fire(table, 'scroll')).toBe(false);
+    });
+
+    it('wheel ឬគ្រាប់ចុចថ្មី រាប់ជាការប៉ះថ្មី · ប៉ះក្រៅម៉ឺនុយ ➜ បិទភ្លាម', async () => {
+        const { header, table } = setup();
+        await new Promise((r) => setTimeout(r, MORE_MENU_WHEEL_GAP_MS + 40));
+        for (const type of ['wheel', 'keydown']) {
+            showGlobalMoreMenu(header, null, []);
+            expect([type, fire(table, type)]).toEqual([type, true]);
+            expect([type, fire(table, 'scroll')]).toEqual([type, false]);
+        }
+        showGlobalMoreMenu(header, null, []);
+        expect(fire(table, 'pointerdown')).toBe(false);
+    });
+
+    it('អេក្រង់ប្តូរទទឹង ➜ បិទ', () => {
+        const { header } = setup();
+        const width = window.innerWidth;
+        showGlobalMoreMenu(header, null, []);
+        try {
+            expect(fire(window, 'resize')).toBe(true);
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: width + 200 });
+            expect(fire(window, 'resize')).toBe(false);
+        } finally { Object.defineProperty(window, 'innerWidth', { configurable: true, value: width }); }
     });
 });

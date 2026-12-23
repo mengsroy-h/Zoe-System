@@ -234,6 +234,20 @@ describe('⛔ iPhone standalone ៖ ប្រអប់វាយ Barcode ដែ�
         expect(scrollTo).not.toHaveBeenCalled();
     });
 
+    it('⛔ keyboard នៅប្តូរកម្ពស់ (លោតហួស ៤៧០ មុនស្ងប់ ៤៣០) ➜ លើកតាមកម្ពស់ដែលស្ងប់ មិនលើកហួស', () => {
+        remember(400);
+        tap(scanner);
+        const half = modalKeyboard.IOS_KEYBOARD_SETTLE_MS / 2, first = pages.scrollTop;
+        keyboard(420);
+        vi.advanceTimersByTime(half);
+        keyboard(470);
+        vi.advanceTimersByTime(half);
+        expect(pages.scrollTop).toBe(first);
+        keyboard(430);
+        vi.advanceTimersByTime(modalKeyboard.IOS_KEYBOARD_SETTLE_MS + 50);
+        expect(pages.scrollTop).toBe(NAV_BOTTOM + FIELD_AT + FIELD_H + modalKeyboard.PAGE_KEYBOARD_GAP_PX - (H - 430));
+    });
+
     it('⛔ វីដេអូ ៖ ប្រអប់វាយ focus (លើករួច) ➜ ចុចប្រអប់ស្វែងរក ➜ ផ្ទាំងបង្រួម · #appPages ០ · document មិនប៉ះ · App មិនសរសេរ scroll ក្រោយការបង្រួម', () => {
         remember(420);
         tap(scanner);

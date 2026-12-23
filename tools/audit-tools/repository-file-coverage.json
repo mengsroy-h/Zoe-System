@@ -2583,6 +2583,9 @@
     "tools/audit-tools/zoew/tests/biometric-no-device-mode.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/boot-periodic-tasks.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/born-closed-public-baseline.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2632,6 +2635,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/entry-list-rows.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/entry-panel-swipe.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/file-output.test.ts": {
@@ -3118,6 +3124,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/native/native-back.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/native/native-shell-events.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/native/platform.test.ts": {

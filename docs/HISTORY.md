@@ -69,6 +69,7 @@
 - **📧 Sentry ពេល ZTO បដិសេធ Sign 2.50.287 (ផ្នែក ២ A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail សម្រាប់ tag នេះ រង់ចាំពាក្យម្ចាស់គម្រោង។
 - **🔓 PIN បន្តឯង 2.50.295 (A787)**៖ iPhone · Android ពិត ៖ ក្រោយ ៤ ម៉ោង ចុច Sign ➜ PIN ➜ ផ្ទាំង Sign និងកាមេរ៉ាបើក។
 - **⚡ Supabase 2.50.295 (A772–A776)**៖ ក្រោយ merge វាស់ `zoe_write_v2` · `zoe_scan_commit_v3` ធៀបនឹង p50 ៤០២ · ១ ៦៨៧ ms។ ម្ចាស់សម្រេច ៖ `zoe_business_audit` (~៤០ MB/ខែ/ហាង) រក្សារហូត ឬកំណត់រយៈពេល។
+- **📥 ទាញបញ្ជី ZTO ៖ Server ឆ្លើយយឺត (A830)**៖ កែ `zto-list-sync.ts` (LOCK) ត្រូវពាក្យម្ចាស់។
 - **Reset និងភស្តុតាងចាស់**៖ SQL ក្នុង `supabase/pending-production-sql/` ចូល migrations តែក្រោយ backup/drain; Production GC receipt ២ ថ្ងៃ។ Receipt ដែលបាត់ ឬ Firebase latest-day proof ដែល Reset ថ្មីជំនួស នៅ HOLD; epoch ដដែលមិនបញ្ជាក់ not-applied។ R2 hosted order នៅត្រូវផ្ទៀង។
 - **ភាពស៊ីគ្នា v2**៖ generation ០ ដែលគ្មានទាំង source និង terminal receipt, pickup packet ចាស់/no-plan និង receipt ខ្វះ/ជំនាន់ខុស នៅ HOLD។ RESTORE-consumed journal ខ្វះ current lifecycle ឬ keyed money proof នៅរក្សាទុក។ មិនអនុញ្ញាត tab/ឧបករណ៍ខុសកំណែធ្វើប្រតិបត្តិការលាយ។
 - **ការស្កេន legacy និង proof មិនពេញ**៖ legacy v1, committed-money/unknown-history និង membership conflict គ្មាន receipt នៅ PARTIAL/HOLD។ មិនមានការធានា automatic recovery គ្រប់ករណី; កុំសង delta ledger ឬដោះ registry claim ដោយទាយ។
@@ -80,7 +81,7 @@
 
 > ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។ កំណែក្នុងវង់ក្រចកប្រាប់តែពេលមុខងារចូល; ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល បញ្ចូលគ្នាជាជំហានតែមួយ។
 
-- **⌨️✏️✍️ 2.50.291–4 (A768–71) · 🔫🧪 2.50.296–8**៖ ផ្ទៀងតាមផ្នែក ១។
+- **⌨️✏️✍️ 2.50.291–4 (A768–71) · 🔫🧪📥 2.50.296–9**៖ ផ្ទៀងតាមផ្នែក ១។
 - **🔄 race ពីរឧបករណ៍/ពីរផ្ទាំង (2.50.280 · A747–A750)**៖ ក្រោយ merge (migration `20261218100000_zoe_write_start_seq.sql` អនុវត្តលើ Supabase ពិត) ៖ ហាង Supabase ទូរស័ព្ទពីរ ➜ B បិទ/លុបកញ្ចប់ ពេល A កែការកំណត់ដដែល ➜ A ឃើញការកែរបស់ B ក្នុងពីរបីវិនាទី · បើក App ពីរផ្ទាំងលើកុំព្យូទ័រ ➜ ស្កេនក្នុងផ្ទាំងមួយ ➜ កញ្ចប់ចូលប្រវត្តិ (មិនបាត់)។
 - **⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (2.50.277 · 2.50.280 · A744)**៖ ដាក់ Key/ហាងសាកល្បងឲ្យផុតក្នុង ២ ថ្ងៃ ➜ iPhone PWA និង Android APK ពិត ៖ សារពេលបើក App · ជួរ «⏳» ក្នុង 🔔 · ចុច @mengsroyhun ក្នុងជួរ ➜ Telegram បើក (App មិនចាក់សោពេលត្រឡប់) · បើក ហើយបិទ 🔔 ➜ លេខ 1 នៅ · Push ម៉ោង ៩ ព្រឹកថ្ងៃបន្ទាប់ · Extend ក្នុង ZoeKeyGen ➜ ការរំលឹក និងលេខ 1 បាត់ · ហាង Firebase បិទបណ្ដាញ (Airplane) ហើយបើក App ➜ គ្មានការរំលឹក · ភ្ជាប់វិញ ➜ រំលឹកវិញក្នុងប្រហែល ១ នាទី។
 - **ZoeKeyGen ផ្ទាំងថ្មី (2.25.0) · 🟢 ហាងកំពុងប្រើ (ZoeW 2.50.274)**៖ ទូរស័ព្ទ និង desktop ពិត (⟳ ពេលឃើញកំណែថ្មី) ៖ ទំព័រដើម · ជំហានបន្ទាប់ · បង្កើតហាងថ្មី ➜ ប្រអប់កូដអញ្ជើញ · ••• ➜ ពន្យារ · ការស្តារ · ពាក្យសម្ងាត់ក្បែរគណនី · ⚙️ Base URL · Key ➜ ⏳ បន្ថែម។ 🟢 ៖ ពិនិត្យថា migration `20261215100000_zoe_device_heartbeat.sql` អនុវត្តរួច (Supabase ➜ Integrations ➜ GitHub) ➜ បើក ZoeW លើទូរស័ព្ទហាង Supabase ➜ ក្នុង ១ នាទី 🟢 «កំពុងប្រើ» · ដាក់ ZoeW ទៅផ្ទៃក្រោយ ➜ ≤ ១០ នាទី ចំណុចលឿង «ប្រើចុងក្រោយ … នាទីមុន»។
@@ -97,8 +98,8 @@
 - **ទូរស័ព្ទពិត**៖ history loading ក្រោយ session verification និងម៉ោងលើ iPhone/Android; PIN/logout cancel/confirm; UI/អក្សរខ្មែរ; ស្កេនជាប់ៗគ្នា និងបិទ App ភ្លាម ➜ បើកវិញបន្តការរក្សាទុក; beep ជាមួយកាស/Bluetooth; កាមេរ៉ា Sign លើ Android 11+។
 - **វគ្គ និង Setup Link**៖ ប្ដូរពាក្យសម្ងាត់ ➜ ឧបករណ៍ប្រើពាក្យសម្ងាត់ចាស់ចាកចេញ; កែ/លុបតាម Table Editor ➜ ឧបករណ៍ឃើញ; Link `#setup=` ក្នុង tab បើកស្រាប់/កូដ ១៦ តួ; ដោះឧបករណ៍ពី Key; tab ២ ប្ដូរគណនី/Config មិនសរសេរឆ្លងហាង; ប្ដូរ backend លើបណ្ដាញយឺត និងពិនិត្យ ZTO លើស ១០ កញ្ចប់។
 - **បន្ទុក និងសេវាពិត**៖ sustained hosted parcel workload, live ZTO Sign/Return mutations, Push delivery និងរាប់រយឧបករណ៍នៅមិនទាន់ផ្ទៀង។ Local load/matrix និង CI មិនជំនួស hosted capacity ឬទូរស័ព្ទពិត។
-- **Backup ស្វ័យប្រវត្តិ — ម្ចាស់ស្នើទុកសិន**៖ ម្ចាស់រៀបចំ secrets/Run workflow/restore rehearsal ដោយខ្លួនឯង។ Full DB/private-state backup និង drain នៅជាលក្ខខណ្ឌមុន hosted authority/migration cutover; session នេះមិនរៀបចំ backup ជំនួស។
-- **Repo Private — ម្ចាស់ធ្វើដោយខ្លួនឯង**៖ ម្ចាស់នឹងប្ដូរក្រោយគម្រោងកែសម្រួលរួច; source repo នៅ Public រហូតដល់ម្ចាស់ធ្វើ។ Secret scanning/Push protection នៅត្រូវផ្ទៀងដោយ GitHub admin។
+- **Backup ស្វ័យប្រវត្តិ — ម្ចាស់ស្នើទុកសិន**៖ ម្ចាស់រៀបចំ secrets/Run workflow/restore rehearsal ដោយខ្លួនឯង។ Full DB/private-state backup និង drain នៅជាលក្ខខណ្ឌមុន hosted authority/migration cutover។
+- **Repo Private — ម្ចាស់ធ្វើដោយខ្លួនឯង**៖ ប្ដូរក្រោយគម្រោងកែសម្រួលរួច (ឥឡូវ Public)។ Secret scanning/Push protection ត្រូវផ្ទៀងដោយ GitHub admin។
 - **APK signing ដែលនៅត្រូវផ្ទៀង**៖ policies និង signing របស់ preview ព្រមទាំងការដក repository-scoped secrets ចាស់ នៅមិនទាន់មានភស្តុតាងបញ្ចប់។ ផ្ទៀង environment readback មុនដក secrets ចាស់; production release ដែលបានជោគជ័យមិនបញ្ជាក់ preview ឬការសម្អាតនេះទេ។
 - **Palm protocol ក្នុងប្រវត្តិ git — មិនកំពុងអនុវត្ត**៖ replacement bundle មិនទាន់ផ្ទៀងថាប្រើបាន ហើយមិនមាន rewrite/force-push ក្នុងការងារនេះ។ មុនបន្ត ត្រូវសំណើថ្មីពីម្ចាស់ និង candidate ដែលគ្រប head ចុងក្រោយ ព្រមទាំងផ្ទៀង refs/tree/diff និង exact leases ដើម្បីរក្សា production និង release ចាស់។ GitHub hidden PR refs/cache នៅត្រូវ provider ដោះស្រាយដាច់ដោយឡែក។
 - **សមត្ថភាព — ការសម្រេចម្ចាស់**៖ ពេលអ្នកប្រើកើន ហើយ Firebase · Supabase ឬ Netlify ពេញ ឬមានបន្ទុកច្រើន ម្ចាស់ប្ដូរទៅគម្រោងបង់ប្រាក់ (Blaze · Pro · credit); បច្ចុប្បន្នធ្វើតែភាពត្រឹមត្រូវ គ្មានការប្ដូរកូដដើម្បីសន្សំ egress ឬ invocation។ នៅបើក ៖ ឧបករណ៍ចុះឈ្មោះ Push ជិត ៥០០០ ➜ ម្ចាស់ដាក់ env `PUSH_SUBS_TOTAL_MAX` (≤ ១០០០០០) ហើយ Deploy (`?op=config` ➜ `subsMax`) · ការអានកញ្ចប់បើកម៉ោងម្តង (ត្រូវការសម្រាប់ការរកឃើញស្កេនត្រឡប់ Palm) និងជម្រើស leader សាខា នៅដដែលតាមការសម្រេចនេះ (តំបន់ LOCK)។
@@ -109,7 +110,7 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.299] — 2026-12-23 · 📥 កញ្ចប់ដែលមិនបានរក្សាទុក ត្រឡប់មកជួរវិញ · 💵 ការកែតម្លៃដែលនៅរង់ចាំ បន្តតាមលំដាប់ · 🔎 ស្វែងរកលេខដែលមាន 855 (A823 · A826–A828)
+### ZoeW [2.50.299] — 2026-12-23 · 📥 កញ្ចប់ដែលមិនបានរក្សាទុក ត្រឡប់មកជួរវិញ · 💵 ការកែតម្លៃដែលនៅរង់ចាំ បន្តតាមលំដាប់ · 🔎 ស្វែងរកលេខដែលមាន 855 · ⏳ Server ឆ្លើយយឺត ➜ ប្រាប់លទ្ធផលពិត (A823 · A826–A828 · A830)
 
 **ZoeW** (`zoew-v562` ➜ `zoew-v563`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules · SQL · Function · package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»។
 - **`src/services/connection-flow.ts`** ៖ `recoveryState(db)` ប្រាប់ស្ថានភាពនៃការផ្ទៀងការសរសេរដែលនៅក្នុង journal (កំពុងរត់ · ជាប់)។
@@ -117,13 +118,15 @@
 - **`src/features/session.ts`** `clearSensitiveModalFields()` ៖ ចាកចេញ ➜ អត្ថបទរបស់ផ្ទាំងសួរ (មាន Barcode) ត្រូវលុប (A826)។
 - **`src/services/scan-operation.ts`** `finishCancelledScan()` ➜ **`src/features/scan-queue.ts`** `returnCancelledScan()` ៖ ការស្កេនពីជួរ «📥» ដែលផ្ទៀងថាមិនបានរក្សាទុក ➜ កញ្ចប់នៅក្នុងជួរ ឬត្រឡប់មកជួរវិញ (A827)។
 - **`src/features/phone-suggest.ts`** `phoneQueryDigits()` · `phoneHasDigits()` ៖ ច្បាប់ស្វែងរកលេខទូរស័ព្ទតែមួយ សម្រាប់ប្រអប់ទាំង ៥ (**`src/features/trash.ts`** · **`src/ui/entry-list.ts`** ហៅវា) (A828)។
+- **`src/features/scan-action.ts`** `announceServerSave()` · **`src/features/scan-queue.ts`** `settleLateScanAnswer()` ៖ ចម្លើយដែលមកក្រោយពេលរង់ចាំ (ផ្ទាំងស្កេន ១៥ វិនាទី · ជួរ «📥» ៣០ វិនាទី) នៅតែអាន ហើយប្រាប់ (A830)។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - បិទ App ពាក់កណ្ដាលការកែតម្លៃ ឬបណ្តាញដាច់ ហើយបើកវិញ ពេលនៅមានការសរសេរផ្សេងមិនទាន់ដឹងលទ្ធផល ៖ ការកែតម្លៃរង់ចាំការផ្ទៀងនោះចប់ ទើបបន្ត។ ទឹកប្រាក់មិនប្រែ។
 - «📥 បញ្ចូល» ៖ កញ្ចប់ដែល Server បដិសេធ ឬជួរភ្ញៀវកំពុងរវល់ជាមួយឧបករណ៍ផ្សេង ➜ កញ្ចប់នៅក្នុងជួរ «បញ្ចូលមិនបាន» ហើយសារសរុបរាប់ជា «⚠️ បរាជ័យ» (មុន ៖ បាត់ពីជួរ ហើយសារថា «⏳ កំពុងរក្សាទុក»)។ Server យឺត ឬបណ្តាញដាច់ ហើយក្រោយមក App ផ្ទៀងថាមិនបានរក្សាទុក ➜ កញ្ចប់ត្រឡប់មកជួរដោយខ្លួនឯង។ លទ្ធផលមិនទាន់ដឹង ➜ ដូចមុន។
+- ហាង Supabase · Server ឆ្លើយយឺត ៖ ផ្ទាំងស្កេនបិទដោយ «⏳ កំពុងរក្សាទុក» ហើយពេលចម្លើយមកដល់ App ប្រាប់ «✅ រក្សាទុកបាន» (រួមការព្រមានប្រាក់ ZTO) ឬថាស្ទួន · បរាជ័យ · ជួររវល់ (មុន ៖ ប្រាប់តែពេលរក្សាទុកបាន)។ ជួរ «📥» ៖ កញ្ចប់ដែលចម្លើយយឺតថាមិនបានរក្សាទុក ត្រឡប់មកជួរ (មុន ៖ បាត់ពីជួរ ហើយជាប់ «មិនទាន់មានភស្តុតាងបញ្ចប់»)។
 - ស្វែងរកតាមលេខទូរស័ព្ទ ៖ កន្ទុយលេខដែលចាប់ផ្តើមដោយ 855 (ឧ. «8554» នៃ 097 855 4321) រកឃើញក្នុងបញ្ជីទំព័រដើម (មុន ៖ ទទេ ឬបង្ហាញភ្ញៀវផ្សេង)។ «+855 …» រកឃើញក្នុងលេខស្នើ «បានបញ្ចូលថ្ងៃនេះ» និងបញ្ជីទីតាំង ដូចទំព័រដើម និងធុងសំរាម។
-- អ្នកយាម ៖ `price-operation-resume.test.ts` (Firebase · Supabase) · `logout-state-sentinel.test.ts` · `scan-queue.test.tsx` · `phone-search-boxes.test.ts` · `sdk-surface` ស្គាល់ member តាម `owner.sdk` និង destructuring (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
+- អ្នកយាម ៖ `price-operation-resume.test.ts` (Firebase · Supabase) · `logout-state-sentinel.test.ts` · `scan-queue.test.tsx` · `lookup-late-answer-busy.test.ts` · `phone-search-boxes.test.ts` · `sdk-surface` ស្គាល់ member តាម `owner.sdk` និង destructuring (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន (គ្រាន់តែ update ZoeW)។
 
 ### ZoeW [2.50.298] — 2026-12-23 · 🧪 QA គ្រប់មុខងារហាង ៖ ថ្ងៃអនាគត · អត្រាប្រាក់ · ថ្ងៃថ្មី · លេខខ្មែរ · ស្កេនគ្មានបណ្ដាញ · ធុងសំរាម (A815–A822)
@@ -623,6 +626,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A827 · កញ្ចប់បាត់ពីជួរ «📥» ពេលវាមិនបានរក្សាទុក (Medium · App · Firebase · គ្មានលុយខុស)**៖ ការស្កេនដែលផ្ទៀងថាមិនបានរក្សាទុក (operation `cancelled` ៖ Server បដិសេធការសរសេរប្រវត្តិ · ជួរភ្ញៀវជាប់ `scanPending` របស់ឧបករណ៍ផ្សេង · transaction មិន commit) ឆ្លើយ `'unknown'` ដូចលទ្ធផលមិនដឹង ➜ `importScanQueue()` លុបកញ្ចប់ចេញពីជួរ ហើយសារសរុបថា «⏳ កំពុងរក្សាទុក 1»។ កញ្ចប់គ្មាននៅក្នុងបញ្ជីណាមួយ ក្រៅពីលេខក្នុង toast មួយភ្លែត។ **ការកែ** ៖ `finishCancelledScan()` ហៅ `returnCancelledScan()` ដែលធៀបលេខ operation ➜ ជួរទុកកញ្ចប់ ឬយកវាមកវិញ ពេលការឆ្លើយយឺត ឬការស្តារផ្ទៀងចប់ (លេខដែលមានក្នុងប្រវត្តិរួច · ការស្កេនផ្ទាល់ · លេខស្ទួន ➜ មិនចូលជួរ)។ អ្នកយាម `scan-queue.test.tsx` ៖ ៥ ករណីធ្លាក់លើកូដមុនកែ · បំបែកការកែ ១១ កន្លែង ➜ ក្រហមទាំង ១១។
 - **A828 · ប្រអប់ស្វែងរក ៥ ប្រើច្បាប់លេខទូរស័ព្ទ ៣ ផ្សេងគ្នា (Low · App · គ្មានលុយខុស)**៖ ទំព័រដើមបំប្លែង «855…» ទៅ «0…» មុនរក ➜ កន្ទុយ «8554321» នៃ 0978554321 ក្លាយជា «04321» ➜ បញ្ជីទទេ ខណៈលេខស្នើខាងក្រោមបង្ហាញភ្ញៀវនោះ · «855» បង្ហាញគ្រប់កញ្ចប់ (ទំព័រដើម · ធុងសំរាម)។ លេខស្នើ «បានបញ្ចូលថ្ងៃនេះ» និងបញ្ជីទីតាំង មិនស្គាល់ «+855 …» (A821 កែតែធុងសំរាម)។ គ្មានតេស្តណាផ្ទៀងលេខ លំដាប់ ឬប្រាក់ដែលបញ្ជីទាំង ២ នោះបង្ហាញ។ **ការកែ** ៖ ច្បាប់តែមួយ ៖ «+855…» = លេខខ្មែរ · «855…» គ្មានសញ្ញា + = កន្ទុយលេខ ឬលេខខ្មែរ។ អ្នកយាម `phone-search-boxes.test.ts` (ប្រអប់ ៥ × ១៤ សំណួរ) ៖ ២៤ ករណីធ្លាក់លើកូដមុនកែ · `entry-list-rows.test.ts` ផ្ទៀងជួរ លំដាប់ និងប្រាក់។
 - **A829 · checker ប្លង់វាស់ដោយ font ដែលអតិថិជនមិនដែលឃើញ (ឧបករណ៍)**៖ App ទាញ Kantumruy Pro និង Inter ពី Google Fonts តែ checker browser កាត់បណ្តាញទាំងអស់ ➜ CI វាស់ដោយ Khmer Unifont ហើយ screenshot ពី session ក៏ខុស font (ម្ចាស់គម្រោងរាយការណ៍)។ វាស់អត្ថបទ ៣៥៤ កន្លែង ៖ ២ ភាគ ៣ ខុសទទឹងលើស ៥% (៣២០px ៖ ២៣៤ · ៣៩០px ៖ ២៣៨ · ១២៨០px ៖ ២៥៦) · ៣៧–៦៩ ខុសកម្ពស់។ ប្លង់ App ជាប់លើ font ពិត (គ្មានអ្វីលើសអេក្រង់) តែ checker ៣ មានសន្មតខុស ៖ `keygen-modal-scroll-test` (ទំព័រវែងជាងពិត) · `modal-keyboard-test` · `modal-keyboard-device-test` (ផ្ទាំងវែងលើស iPad · iPad គ្មានរបារខាងលើ)។ **ការកែ** ៖ `prepare-audit-cache.sh fonts` ដំឡើង font តាម link របស់ `ZoeW/index.html` (CI · session · runner ផ្ទាល់ខ្លួន) · `layout-check` ធ្លាក់ពេល STRICT បើ font ពិតខ្វះ · `repository-contract-test` រក្សាជំហាន CI នោះ។
+- **A830 · ហាង Supabase ៖ ចម្លើយយឺតថា «មិនបានរក្សាទុក» បាត់ស្ងាត់ (Medium · App · Supabase · គ្មានលុយខុស)**៖ ផ្ទាំងស្កេនរង់ចាំ ១៥ វិនាទី រួចបិទដោយ «⏳ កំពុងរក្សាទុក … សូមកុំស្កេនម្ដងទៀត»។ Server ឆ្លើយក្រោយនោះថា ស្ទួន · បដិសេធ · ជួររវល់ · មិនដឹង ➜ App ស្ងាត់ ➜ បុគ្គលិកគិតថាកញ្ចប់រក្សាទុករួច · រក្សាទុកបានយឺត ➜ ខ្វះការព្រមានពេលប្រាក់ ZTO ខុសពីតម្លៃបានបញ្ចូល (ហាង Firebase មានទាំងពីរ)។ ជួរ «📥» មិនដែលអានចម្លើយក្រោយ ៣០ វិនាទី ➜ កញ្ចប់ដែល Server បដិសេធបាត់ពីជួរ ហើយភស្តុតាងនៅ HOLD រហូត (គ្មាន operation លើ Server ឲ្យការស្តារផ្ទៀង)។ **ការកែ** ៖ លទ្ធផលប្រាប់តាមសារតែមួយ ទាំងឆ្លើយទាន់ និងយឺត · ចម្លើយយឺតរបស់ដុំបិទភស្តុតាងដែលមិនបានសរសេរ ហើយដាក់កញ្ចប់ត្រឡប់មកជួរ (ស្ទួន ➜ ប្រាប់ មិនចូលជួរ · បានសរសេរ ឬមិនដឹង ➜ ការស្តារដដែល)។ អ្នកយាម `lookup-late-answer-busy.test.ts` · `scan-queue.test.tsx` ៖ ៩ ករណីធ្លាក់លើកូដមុនកែ · បំបែកការកែ ១១ កន្លែង ➜ ក្រហមទាំង ១១។ **នៅសល់** ៖ ការទាញបញ្ជី ZTO (`zto-list-sync.ts` · ឯកសារ LOCK) មានចន្លោះដដែល ៖ ដុំដែលឆ្លើយយឺតថាបដិសេធ ➜ ភស្តុតាងនៅ HOLD ➜ កែតាមពាក្យម្ចាស់គម្រោង។
+- **A831 · checker ចលនាផ្ទាំងធ្លាក់ពេល runner គាំង (ឧបករណ៍ · ក្រហមក្លែងក្លាយ)**៖ `modal-keyboard-device-test` លើ CI ៖ ចន្លោះស៊ុមមួយ 467ms គ្របចលនា 250ms ទាំងមូល ➜ គ្មានស៊ុមកណ្តាល ➜ ធ្លាក់ ទោះ App រអិលត្រឹមត្រូវ (១ ដងក្នុង ៦០ run ដែលធ្លាក់ចុងក្រោយ)។ **ការកែ** ៖ កាតផ្លាស់ទីក្នុងចន្លោះស៊ុម ≥ ពាក់កណ្តាល `MODAL_GLIDE_MS` ➜ វាស់ផ្ទាំងនោះម្តងទៀត ≤ ៣ ដង។ សាកពិត ៖ គាំងម្តង ➜ checker ចាស់ធ្លាក់ ថ្មីជាប់ · គាំងគ្រប់លើក ➜ ធ្លាក់ · App គ្មានចលនា (លោតភ្លាម) ➜ ធ្លាក់គ្រប់ផ្ទាំង។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់» (A815–A822 · ZoeW 2.50.298)
 
@@ -1372,7 +1377,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/lookup-freshness-vm.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-import-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-key-restore-idb.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/lookup-late-answer-busy.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/lookup-late-answer-busy.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-list-lifecycle.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-modes-money.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-modes.test.tsx` | — | ផ្នែក ៨ |

@@ -513,6 +513,52 @@ it('ធុងសំរាម៖ កញ្ចប់សកម្មមានអា
     expect(bodies('receipt')).toHaveLength(1); expect(closes()).toEqual([]); expect((await jobs())[0].job.photo).toBe(photos[0]);
 });
 
+it('ធុងសំរាម៖ កញ្ចប់នៅក្នុងប្រវត្តិ ហើយជួរចាស់នៅសល់ក្នុងធុង ➜ បញ្ជាក់សារ ZTO បាន មិនចាត់ថាកញ្ចប់បានលុប', async () => {
+    const online = await queuedWithPolicy(false);
+    dataState.deletedItems = [{ ...structuredClone(dataState.scanHistory[0]), deletedAt: Date.now() }];
+    network = async body => body.stage === 'receipt' && !body.confirmationToken ? warning(body) : receipt(body);
+    online.mockReturnValue(true); await runPalmSignOutbox();
+    await vi.waitFor(async () => expect((await jobs())[0].job.phase).toBe('action'));
+    await actOnQueuedSign((await jobs())[0].row.id, 'approve');
+    await vi.waitFor(() => expect(closes()).toEqual([codes[0]]));
+    expect(bodies('receipt').map(body => body.confirmationToken)).toEqual([undefined, 'confirmation']);
+});
+
+it('ការកែតម្លៃចាប់ផ្តើមលើជួរដដែលពេលកំពុងរៀបផ្ញើ ➜ មិនផ្ញើសំណើណាមួយទៅ ZTO · ចប់ការកែ ➜ Sign បន្តដល់ចប់', async () => {
+    const online = await queuedWithPolicy(true);
+    const save = vi.mocked(replaceSignJob).getMockImplementation()!; let saves = 0;
+    vi.mocked(replaceSignJob).mockImplementation(async (...args) => {
+        const done = await save(...args);
+        if (++saves === 2) dataState.scanHistory[0].pricePending = { phase: 'admitted' };
+        return done;
+    });
+    online.mockReturnValue(true); await runPalmSignOutbox(); await outboxFinished();
+    expect([saves > 1, requests, closes()]).toEqual([true, [], []]);
+    expect((await jobs())[0].job.photo).toBe(photos[0]);
+    delete dataState.scanHistory[0].pricePending;
+    disk.rows.forEach((row) => { row.due = 0; });
+    await runPalmSignOutbox();
+    await vi.waitFor(() => expect(closes()).toEqual([codes[0]]));
+    expect(bodies('receipt')).toHaveLength(1);
+});
+
+it('ការងារ Sign រក្សាទុកពេលជួរកំពុងអានចប់ ➜ ផ្ញើភ្លាមក្រោយការអាននោះ មិនរង់ចាំការដាស់លើកក្រោយ', async () => {
+    const online = await queuedWithPolicy(true);
+    const [[id, row]] = [...disk.rows]; disk.rows.clear();
+    await settleOutbox(); online.mockReturnValue(true);
+    const held = gate<void>(); let reads = 0;
+    const read = vi.mocked(listSignJobs).getMockImplementation()!;
+    vi.mocked(listSignJobs).mockImplementation(async (owner) => { const rows = await read(owner); if (++reads === 2) await held.promise; return rows; });
+    const running = runPalmSignOutbox();
+    await vi.waitFor(() => expect(reads).toBe(2));
+    disk.rows.set(id, row);
+    void runPalmSignOutbox();
+    held.resolve(); await running; vi.mocked(listSignJobs).mockImplementation(read);
+    expect(bodies('receipt'), 'ការអានដំបូងមិនទាន់ឃើញការងារ').toEqual([]);
+    await vi.waitFor(() => expect(closes()).toEqual([codes[0]]));
+    expect(bodies('receipt')).toHaveLength(1);
+});
+
 it('ការងារថ្មីបញ្ជាក់ warning ដោយស្វ័យប្រវត្តិ៖ រក្សា token និងបន្ត lease តាម CAS មុន replay', async () => {
     const online = await queuedWithPolicy(true); const now = Date.now(); let clock = now;
     vi.spyOn(Date, 'now').mockImplementation(() => clock);

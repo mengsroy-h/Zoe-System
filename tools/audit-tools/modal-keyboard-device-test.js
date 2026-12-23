@@ -968,10 +968,11 @@ const SAFE_TOP = function (px) {
         const glideOf = (rec) => {
             const f = rec.frames;
             const start = f[0].top, end = f[f.length - 1].top, dist = Math.abs(end - start), dir = Math.sign(end - start);
-            let maxStep = 0, ahead = 0, back = 0, over = 0, mid = 0, moveAt = -1, arriveAt = -1;
+            let maxStep = 0, ahead = 0, back = 0, over = 0, mid = 0, gap = 0, moveAt = -1, arriveAt = -1;
             for (let i = 1; i < f.length; i++) {
                 const step = f[i].top - f[i - 1].top;
                 maxStep = Math.max(maxStep, Math.abs(step));
+                if (Math.abs(step) >= 1) gap = Math.max(gap, f[i].t - f[i - 1].t);
                 if (dist > 0) ahead = Math.max(ahead, Math.abs(step) / dist - curve(f[i].t - f[i - 1].t));
                 if (dir && step * dir < -1) back++;
                 if (dir && (f[i].top - end) * dir > 1) over++;
@@ -979,7 +980,7 @@ const SAFE_TOP = function (px) {
                 if (moveAt < 0 && Math.abs(f[i].top - start) > 1) moveAt = f[i - 1].t;
                 if (arriveAt < 0 && Math.abs(f[i].top - end) <= 1) arriveAt = f[i].t;
             }
-            return { start, end, dist: Math.round(dist), maxStep: Math.round(maxStep), ahead: Math.round(ahead * 100) / 100, mid, back, over, span: moveAt < 0 || arriveAt < 0 ? 0 : arriveAt - moveAt, running: rec.running, frames: f.length };
+            return { start, end, dist: Math.round(dist), maxStep: Math.round(maxStep), ahead: Math.round(ahead * 100) / 100, mid, back, over, gap, span: moveAt < 0 || arriveAt < 0 ? 0 : arriveAt - moveAt, running: rec.running, frames: f.length };
         };
         // ចម្ងាយខ្លី (< ៤០px) ៖ ខ្សែកោងបន្ថយល្បឿនដល់ ±១px មុន ➜ ពេលជាន់ទាបជាង · ស៊ុមកណ្តាល ≥ ២ ៖ runner CI (CPU ២ · tablet 1280×800) គូរ ~៣០–៥០ms/ស៊ុម
         //    ➜ ៣ ស៊ុមកណ្តាលក្នុង MODAL_GLIDE_MS (CI 780) · លោតមួយស៊ុម = ០ ស៊ុមកណ្តាល · ពេល ≈ ១ ស៊ុម ➜ នៅធ្លាក់ជានិច្ច
@@ -987,6 +988,10 @@ const SAFE_TOP = function (px) {
         //    គ្មានការត្រឡប់ក្រោយ (back) · គ្មានហួស (over) · ចលនាថ្មីមិនចាប់ផ្តើមក្រោយមកដល់ (moves = ១)
         const smooth = (g) => g.dist >= 8 && g.ahead <= 0.1 && g.mid >= 2 && g.back === 0 && g.over === 0 &&
             g.span >= GLIDE_MS * (g.dist >= 40 ? 0.6 : 0.3) && g.span <= GLIDE_MS + 200 && g.running === 0;
+        // runner គាំងកណ្តាលចលនា (CI ៖ ១ ចន្លោះស៊ុម 467ms = ចលនាទាំងមូល) ➜ កំណត់ត្រាគ្មានស៊ុមកណ្តាល ៖ មិនប្រាប់ថារអិល ឬលោត ➜ វាស់ផ្ទាំងដដែលម្តងទៀត
+        //    ⛔ លោតពិត = ផ្លាស់ទីក្នុងស៊ុមខ្លី ➜ វិនិច្ឆ័យភ្លាម · គាំងគ្រប់ GLIDE_TRIES ដង (រួមទាំង App គាំងខ្លួនឯង) ➜ ធ្លាក់
+        const GLIDE_TRIES = 3;
+        const frozen = (g) => g.gap >= GLIDE_MS / 2;
         // ចាប់ Animation ពិតក្នុង RECORD ដោយមិន pause/seek។ វាស់ geometry នៅពេលកំណត់តែក្រោយ live record ចប់;
         // លទ្ធផលនេះមិនអាចជំនួសស៊ុម live ដែលខ្វះបានទេ។ មិនបង្កើត Animation ឬចម្លង keyframes ថ្មី។
         const PROBE_CREATED_GLIDE = ({ id }) => {
@@ -1242,14 +1247,15 @@ const SAFE_TOP = function (px) {
                 const wantMs = dev.ios ? GLIDE_MS : GLIDE_ANDROID_MS;
                 const wantEasing = curveText(dev.ios ? GLIDE_CURVE : GLIDE_ANDROID_CURVE);
                 let measured = 0, moved = 0, glidedUp = 0, glidedBack = 0, still = 0, panned = 0, firstMoved = null;
-                for (const id of ids) {
+                for (const id of ids) for (let tries = 1; tries <= GLIDE_TRIES; tries++) {
+                    const held = { measured, moved, glidedUp, glidedBack, still, panned, problems: problems.length };
                     await page.setViewportSize({ width: dev.w, height: dev.h });
                     await page.evaluate(() => { window.__kb.set(0); window.__kb.pan(0); });
                     await closeAll(page);
                     await page.evaluate((m) => openModalHelper(m), id);
                     await settle(page, 320);
                     const index = await firstVisibleField(page, id);
-                    if (index < 0) continue;
+                    if (index < 0) break;
                     await page.evaluate(({ id, index, sel }) => { const f = Array.from(document.getElementById(id).querySelectorAll(sel))[index]; f.dispatchEvent(new Event('pointerdown', { bubbles: true })); f.focus({ preventScroll: true }); }, { id, index, sel: FIELD_SELECTOR });
                     await settle(page, 60);
                     measured++;
@@ -1260,9 +1266,11 @@ const SAFE_TOP = function (px) {
                     upRecord.effectProbe = await page.evaluate(PROBE_CREATED_GLIDE, { id });
                     const up = glideOf(upRecord);
                     const fitted = await page.evaluate(RECT, { id, index, sel: FIELD_SELECTOR });
-                    if (up.dist < 8) { if (fitted.card[1] > dev.h - dev.kb + 1) problems.push(id + ' ៖ មិនផ្លាស់ទី ហើយបាំងដោយ keyboard ' + JSON.stringify(fitted.card)); continue; }
+                    if (up.dist < 8) { if (fitted.card[1] > dev.h - dev.kb + 1) problems.push(id + ' ៖ មិនផ្លាស់ទី ហើយបាំងដោយ keyboard ' + JSON.stringify(fitted.card)); break; }
                     moved++;
                     if (!firstMoved) firstMoved = { id, index };
+                    const again = tries < GLIDE_TRIES;
+                    if (again && frozen(up)) { ({ measured, moved } = held); continue; }
                     if (smooth(up) && createdGlideOk(upRecord.effectProbe, up.start, up.end, wantMs, wantEasing)) glidedUp++; else {
                         problems.push(id + ' ៖ keyboard បើក ' + JSON.stringify(up));
                         reportGlideFailure(dev.label, id, 'open', upRecord);
@@ -1291,10 +1299,16 @@ const SAFE_TOP = function (px) {
                     const downRecord = await page.evaluate(() => window.__glide);
                     downRecord.effectProbe = await page.evaluate(PROBE_CREATED_GLIDE, { id });
                     const down = glideOf(downRecord);
+                    if (again && frozen(down)) {
+                        ({ measured, moved, glidedUp, glidedBack, still, panned } = held);
+                        problems.length = held.problems;
+                        continue;
+                    }
                     if (smooth(down) && createdGlideOk(downRecord.effectProbe, down.start, down.end, wantMs, wantEasing) && Math.abs(down.start - up.end) <= 1 && Math.abs(down.end - up.start) <= 1) glidedBack++; else {
                         problems.push(id + ' ៖ keyboard បិទ ' + JSON.stringify(down) + ' (ពី ' + up.end + ' ទៅ ' + up.start + ')');
                         reportGlideFailure(dev.label, id, 'close', downRecord);
                     }
+                    break;
                 }
                 // ប្រអប់ដែលនៅពីលើ keyboard រួចហើយ មិនផ្លាស់ទី (ច្បាប់ ៖ «untouched») ➜ ពិនិត្យតែកុំឲ្យ keyboard បាំង · ប្រអប់ដែលផ្លាស់ទីទាំងអស់ត្រូវរអិល
                 check(measured >= 12 && moved >= 4 && glidedUp === moved && glidedBack === moved && problems.length === 0 && (!dev.apk || still === moved) && (!dev.ios || panned >= 3),
@@ -1508,14 +1522,15 @@ const SAFE_TOP = function (px) {
                 const ids = await modalIdsWithFields(page);
                 const problems = [];
                 let tapped = 0, moved = 0, glided = 0, quiet = 0, closed = 0;
-                for (const id of ids) {
+                for (const id of ids) for (let tries = 1; tries <= GLIDE_TRIES; tries++) {
+                    const held = { tapped, moved, glided, quiet, closed, problems: problems.length };
                     await page.evaluate(() => { window.__kb.set(0); window.__kb.pan(0); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
                     await closeAll(page);
                     await wait(IOS_SETTLE_MS + 100);
                     await page.evaluate((m) => openModalHelper(m), id);
                     await settle(page, 320);
                     const index = await firstVisibleField(page, id);
-                    if (index < 0) continue;
+                    if (index < 0) break;
                     if (!tapped && !moved) {
                         await page.evaluate(({ id, index, sel }) => Array.from(document.getElementById(id).querySelectorAll(sel))[index].focus({ preventScroll: true }), { id, index, sel: FIELD_SELECTOR });
                         await page.evaluate((kb) => window.__kb.open(kb), dev.kb);
@@ -1525,7 +1540,7 @@ const SAFE_TOP = function (px) {
                     }
                     const at = await page.evaluate(RECT, { id, index, sel: FIELD_SELECTOR });
                     const hit = await page.evaluate(({ x, y, id }) => { const el = document.elementFromPoint(x, y); return !!el && !!el.closest('#' + id) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'); }, { x: at.field[2], y: at.field[3], id });
-                    if (!hit) continue;
+                    if (!hit) break;
                     tapped++;
                     await page.evaluate(RECORD, { id, ms: GLIDE_MS + IOS_SETTLE_MS + 500 });
                     await waitFrame(page);
@@ -1537,8 +1552,8 @@ const SAFE_TOP = function (px) {
                     }
                     const up = glideOf(await page.evaluate(() => window.__glide));
                     const fitted = await page.evaluate(RECT, { id, index, sel: FIELD_SELECTOR });
-                    if (!fitted.focused) { problems.push(id + ' ៖ ចុចហើយមិន focus'); continue; }
-                    if (up.dist < 8) { if (fitted.card[1] > dev.h - dev.kb + 1) problems.push(id + ' ៖ មិនផ្លាស់ទី ហើយបាំងដោយ keyboard ' + JSON.stringify(fitted.card)); continue; }
+                    if (!fitted.focused) { problems.push(id + ' ៖ ចុចហើយមិន focus'); break; }
+                    if (up.dist < 8) { if (fitted.card[1] > dev.h - dev.kb + 1) problems.push(id + ' ៖ មិនផ្លាស់ទី ហើយបាំងដោយ keyboard ' + JSON.stringify(fitted.card)); break; }
                     moved++;
                     if (once(up) && Math.abs(up.end - fitted.card[0]) <= 1 && fitted.card[1] <= dev.h - dev.kb + 1 && fitted.card[0] >= 0) glided++;
                     else problems.push(id + ' ៖ ចុច + keyboard (លោតហួស ➜ ស្ងប់) ' + JSON.stringify({ up, card: fitted.card }));
@@ -1554,8 +1569,14 @@ const SAFE_TOP = function (px) {
                     await wait(60);
                     await page.evaluate(() => window.__kb.open(0));
                     const down = glideOf(await page.evaluate(() => window.__glide));
+                    if (tries < GLIDE_TRIES && (frozen(up) || frozen(down))) {
+                        ({ tapped, moved, glided, quiet, closed } = held);
+                        problems.length = held.problems;
+                        continue;
+                    }
                     if (once(down) && Math.abs(down.start - up.end) <= 1 && Math.abs(down.end - up.start) <= 1) closed++;
                     else problems.push(id + ' ៖ Done (blur) + keyboard ចុះ (កម្ពស់ចន្លោះ) ' + JSON.stringify(down) + ' (ពី ' + up.end + ' ទៅ ' + up.start + ')');
+                    break;
                 }
                 check(tapped >= 8 && moved >= 4 && glided === moved && quiet === moved && closed === moved && problems.length === 0,
                     '⛔ ' + dev.label + ' ៖ ' + tapped + ' ប្រអប់ (' + moved + ' ផ្លាស់ទី) ➜ ចុច ➜ keyboard ប្រាប់កម្ពស់ច្រើនដង (លោតហួស ' + (dev.kb + 64) + ' ➜ ' + dev.kb + ' · កើនបន្តិចម្តងៗ ' + Math.round(dev.kb * 0.4) + ' ➜ ' + dev.kb + ') ➜ កាតរអិលតែម្តង (គ្មានឡើងហួស/ចុះវិញ) ' + glided +

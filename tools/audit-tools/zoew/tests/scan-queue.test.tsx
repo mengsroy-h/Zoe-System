@@ -291,8 +291,10 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         const importing = importScanQueue();
         await until(() => expect(sent.map((ids) => ids.length)).toEqual([2]));
         expect(evidence()).toEqual([[A1, 'claim-pending'], [A2, 'claim-pending']]);
+        expect([scanQueueState.importing, scanQueueState.progress]).toEqual([true, '⏳ កំពុងបញ្ចូល 0/2...']);
         await vi.advanceTimersByTimeAsync(30000);
         await importing;
+        expect([scanQueueState.importing, scanQueueState.progress]).toEqual([false, '']);
         expect([row(A1), row(A2)]).toEqual([undefined, undefined]);
         expect(evidence()).toEqual([[A1, 'hold'], [A2, 'hold']]);
         expect(retainedPendingScans(), 'server អាចនៅឆ្លើយ ➜ ការស្តារមិនទាន់ប៉ះ').toEqual([]);
@@ -301,6 +303,44 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         expect(sent).toHaveLength(1);
         answer({ ok: true, seq: 1, startSeq: 1, now: Date.now(), docs: [], results: sent[0].map((opId) => ({ opId, status: 'applied' })) });
         await until(() => expect(retainedPendingScans().map((entry: any) => entry.barcode).sort(), 'ចម្លើយមកដល់ ➜ ការស្តារផ្ទៀងវា').toEqual([A1, A2]));
+    });
+
+    it('Supabase ៖ ចម្លើយមកក្រោយ ៣០ វិនាទីថា «មិនបានសរសេរ» ➜ ភស្តុតាងបិទ មិនជាប់ «ការស្កេនមិនទាន់ចប់» រហូត · កញ្ចប់ត្រឡប់មកជួរ', async () => {
+        for (const code of [A1, A2, A3]) upstream[code] = { billCode: code, consigneeMobile: '0810001' + code.slice(-2), agentAmount: 2, recSite: 'Shenzhen' };
+        [A1, A2, A3].forEach((code) => triggerScanAction(code));
+        await settle();
+        const sent: any[][] = [];
+        let answer!: (value: any) => void;
+        const statuses: Record<string, string> = { [A1]: 'busy', [A2]: 'taken', [A3]: 'conflict' };
+        firebaseState.fb = new Proxy(memory.sdk as any, { get(target, key) {
+            if (key === '__supabase') return true;
+            if (key === 'commitScanOperations') return (_db: any, items: any[]) => { sent.push(items); return new Promise((resolve) => { answer = resolve; }); };
+            return Reflect.get(target, key);
+        } }) as any;
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const importing = importScanQueue();
+        await until(() => expect(sent.map((items) => items.length)).toEqual([3]));
+        await vi.advanceTimersByTimeAsync(30000);
+        await importing;
+        expect(scanQueueState.rows).toEqual([]);
+        expect(heldEvidence().map((entry) => entry.phase)).toEqual(['hold', 'hold', 'hold']);
+        toasts.length = 0;
+        const codeOf = (item: any) => heldEvidence().find((entry) => entry.id === item.opId)?.barcode;
+        answer({ ok: true, seq: 1, startSeq: 1, now: Date.now(), docs: [], results: sent[0].map((item) => ({ opId: item.opId, status: statuses[codeOf(item)] })) });
+        await until(() => expect(heldEvidence().map((entry) => entry.barcode), 'server ទុកប្រតិបត្តិការ (conflict) ➜ នៅឲ្យការស្តារផ្ទៀង').toEqual([A3]));
+        await until(() => expect(scanQueueState.rows.map((r) => [r.code, r.state, r.phone, r.cod])).toEqual([[A1, 'found', '081000101', 2]]));
+        expect(toasts).toEqual([expect.stringContaining('មិនបានរក្សាទុក 1 កញ្ចប់'), expect.stringContaining('ស្ទួន 1 កញ្ចប់')]);
+        await resumePendingScanOperations();
+        expect(heldEvidence().map((entry) => entry.barcode)).toEqual([A3]);
+
+        const again = importScanQueue();
+        await until(() => expect(sent.map((items) => items.length), 'ចុច «បញ្ចូល» ម្ដងទៀត ➜ ផ្ញើតែកញ្ចប់ដែលត្រឡប់មក').toEqual([3, 1]));
+        await vi.advanceTimersByTimeAsync(30000);
+        await again;
+        expect(scanQueueState.rows).toEqual([]);
+        answer(null);
+        await until(() => expect(scanQueueState.rows.map((r) => [r.code, r.state]), 'server គ្មាន RPC ➜ គ្មានអ្វីផ្ញើ').toEqual([[A1, 'found']]));
+        expect(heldEvidence().map((entry) => entry.barcode)).toEqual([A3]);
     });
 
     it('Supabase ៖ server គ្មាន RPC ជាដុំ (ចម្លើយទទេ) ➜ បញ្ចូលម្ដងមួយៗ · ភស្តុតាងស្កេនជាដុំបិទ · គ្មានកញ្ចប់បាត់ ឬស្ទួន', async () => {
@@ -832,6 +872,7 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
         enqueueScannedBarcode(A1);
         for (let i = 0; i < 60 && row(A1)!.state === 'looking' || i === 0; i++) await vi.advanceTimersByTimeAsync(500);
         expect(row(A1)!.state).toBe('retry');
+        expect(row(A1)!.note, 'មូលហេតុពី Lookup បង្ហាញលើជួរ').toContain('មិនអាចភ្ជាប់ ZTO បាន');
         for (const gap of SCAN_QUEUE_RETRY_STEPS_MS) await vi.advanceTimersByTimeAsync(gap + 500);
         expect(row(A1)!.state).toBe('failed');
         expect(scanQueueRowCounts(scanQueueState.rows).missing).toBe(1);
@@ -1015,6 +1056,8 @@ describe('ជួរ «📥» ៖ បន្ទាត់តូច + ផ្ទា�
         expect(text).toContain('081000101');
         expect(document.querySelector('.scan-queue-meta')!.textContent).toMatch(/^081000101 · COD \$2\.00/);
         expect(document.querySelector('[aria-label="បំពេញ ' + A2 + '"]')).not.toBeNull();
+        const confirm = () => { const el = document.querySelector<HTMLButtonElement>('#scanQueueModal .btn-confirm')!; return [el.textContent, el.disabled]; };
+        expect(confirm(), 'ផ្ទាំងរាប់តែកញ្ចប់ដែលបញ្ចូលបាន').toEqual(['📥 បញ្ចូល 1', false]);
         const live = scanQueueState.rows;
         const row = (over: object) => ({ code: A1, state: 'found', phone: '081000101', cod: 0, dod: 0, from: '', note: '', ...over });
         const shown = (over: object) => {
@@ -1025,6 +1068,7 @@ describe('ជួរ «📥» ៖ បន្ទាត់តូច + ផ្ទា�
         expect(shown({ cod: 1, dod: 2 })).toEqual(['✅ រកឃើញ (1) | 081000101 · COD $1.00 · DOD $2.00']);
         expect(shown({}), 'គ្មានប្រាក់ ➜ បង្ហាញ $0.00 មិនលាក់').toEqual(['✅ រកឃើញ (1) | 081000101 · COD $0.00']);
         expect(shown({ state: 'saving' })).toEqual(['✅ រកឃើញ (1) | 081000101 · COD $0.00']);
+        expect(confirm(), 'កំពុងរក្សាទុក ➜ មិនរាប់ម្ដងទៀត').toEqual(['📥 បញ្ចូល 0', true]);
         for (const state of ['wait', 'looking', 'retry']) expect(shown({ state }), state).toEqual(['🔎 កំពុងរក (1) | 🔎 កំពុងរក...']);
         for (const state of ['missing', 'failed', 'locked']) expect(shown({ state }), state).toEqual(['⚠️ រកមិនឃើញ (1) | ⚠️ រកមិនឃើញ']);
         step(() => { scanQueueState.rows = live; scanQueueState.flush(); });

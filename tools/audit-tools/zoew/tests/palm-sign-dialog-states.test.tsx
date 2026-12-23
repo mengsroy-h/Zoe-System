@@ -1,0 +1,135 @@
+// ផ្ទាំង Sign គូរពី state ពិត ៖ ស្ថានភាពកញ្ចប់នីមួយៗ · ចំនួនដែលស្កេន · ចំនួនដែលអាច Sign · ប៊ូតុងពិនិត្យ · ក្បាលថ្ងៃ · សារ GPS
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ZtoPalmSignModal } from '../../../../ZoeW/src/app/components/modals/ZtoPalmSignModal';
+import { attachPalmSignStream, refTo } from '../../../../ZoeW/src/app/refs';
+import { palmSignState } from '../../../../ZoeW/src/core/palm-sign-state';
+import { dataState, uiState } from '../../../../ZoeW/src/core/state';
+import { acceptPalmSignBarcode, checkZtoPalmSignStages, palmSignReadyCodes, recheckZtoPalmSign, removePalmSignScan } from '../../../../ZoeW/src/features/zto-palm-sign';
+import { palmSignLocation } from '../../../../ZoeW/src/services/palm-sign-camera';
+import { mount, step, unmount } from './native/react-harness';
+
+const gps = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
+vi.mock('../../../../ZoeW/src/services/palm-sign-camera', () => ({ palmSignLocation: { status: 'idle' }, startPalmSignLocation: () => () => {}, startPalmSignCamera: () => () => {},
+    subscribePalmSignLocation: (cb: () => void) => { gps.listeners.add(cb); return () => { gps.listeners.delete(cb); }; }, capturePalmSignPhoto: vi.fn(), palmSignPhotoFromFile: vi.fn(), palmSignFramePhoto: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/zto-palm-sign', async (original) => ({ ...await original<any>(), checkZtoPalmSignStages: vi.fn(async () => {}), recheckZtoPalmSign: vi.fn(async () => {}) }));
+
+const PHOTO = '/9j/AAECAwQF/9k=';
+const blank = () => ({ codes: [], selectedCodes: [], photos: {}, checked: {}, checking: false, dispatching: {}, dispatchResults: [], results: [], warnings: {}, problemScans: {}, confirmation: null,
+    busy: false, message: '', signMan: 'អ្នកទទួល', itemId: 'r1', itemOf: {}, dayOf: {}, signWaiting: [] });
+type Row = { photo?: boolean; checked?: boolean; dispatch?: [string, string?]; dispatching?: boolean; result?: [string, string, boolean?]; item?: string; day?: string };
+function show(rows: Record<string, Row>, extra: any = {}) {
+    const codes = Object.keys(rows), pick = (test: (row: Row) => unknown) => Object.fromEntries(codes.filter((code) => test(rows[code])).map((code) => [code, true]));
+    step(() => Object.assign(palmSignState, blank(), {
+        codes, selectedCodes: codes.filter((code) => rows[code].photo), photos: Object.fromEntries(codes.filter((code) => rows[code].photo).map((code) => [code, PHOTO])),
+        checked: pick((row) => row.checked), dispatching: pick((row) => row.dispatching),
+        dispatchResults: codes.filter((code) => rows[code].dispatch).map((code) => ({ code, state: rows[code].dispatch![0], message: rows[code].dispatch![1] || '', proof: rows[code].dispatch![0] === 'dispatched' ? 'p' : '' })),
+        results: codes.filter((code) => rows[code].result).map((code) => ({ code, state: rows[code].result![0], message: rows[code].result![1], saved: rows[code].result![2] })),
+        itemOf: Object.fromEntries(codes.map((code) => [code, rows[code].item || 'r1'])), dayOf: Object.fromEntries(codes.map((code) => [code, rows[code].day || '2026-12-23']))
+    }, extra));
+}
+const all = (selector: string) => [...document.querySelectorAll<HTMLElement>('#ztoPalmSignModal ' + selector)];
+const states = () => Object.fromEntries(all('.palm-sign-code').map((row) => [row.querySelector('.palm-sign-code-no')!.textContent,
+    [row.querySelector('.palm-sign-state')!.textContent, row.querySelector('.palm-sign-state')!.className.split(' ')[1], !!row.querySelector('.palm-sign-remove')]]));
+const button = (text: string) => all('button').find((el) => el.textContent!.includes(text)) as HTMLButtonElement | undefined;
+const READY: Row = { photo: true, checked: true, dispatch: ['dispatched'] };
+
+beforeEach(() => {
+    Object.assign(palmSignState, blank());
+    Object.assign(dataState, { scanHistory: [], exchangeRateRiel: 4100 });
+    palmSignLocation.status = 'idle';
+    uiState.modalDisplay = { ...uiState.modalDisplay, ztoPalmSignModal: 'flex' };
+    mount(<ZtoPalmSignModal />);
+});
+afterEach(() => { unmount(); uiState.modalDisplay = { ...uiState.modalDisplay, ztoPalmSignModal: 'none' }; Object.assign(palmSignState, blank()); vi.clearAllMocks(); vi.restoreAllMocks(); });
+
+it('កញ្ចប់នីមួយៗបង្ហាញស្ថានភាពរបស់ខ្លួន · រូបដែល Sign រួចដកមិនបាន · រាប់តែកញ្ចប់ដែលអាច Sign', () => {
+    show({
+        W1: {}, W2: { dispatch: ['dispatched'] }, W3: { photo: true }, W4: { photo: true, checked: true }, OK1: READY, D1: { photo: true, checked: true, dispatching: true },
+        D2: { photo: true, checked: true, dispatch: ['failed', 'ZTO បដិសេធ'] }, D3: { photo: true, checked: true, dispatch: ['unknown', 'មិនទាន់ដឹង'] },
+        Q1: { ...READY, result: ['queued', 'ក្នុងជួរ'] }, U1: { ...READY, result: ['unknown', 'មិនដឹងលទ្ធផល'] }, S1: { ...READY, result: ['signed', 'Sign រួច', true] },
+        S2: { ...READY, result: ['signed', 'មិនទាន់កត់', false] }, S3: { result: ['signed', 'Sign នៅ ZTO', true] }, F1: { ...READY, result: ['failed', 'រក្សាទុកមិនបាន'] }
+    });
+    expect(states()).toEqual({
+        W1: ['⏳ រង់ចាំស្កេន', 'is-wait', false], W2: ['🚚 ចែកចាយរួច · ⏳ រង់ចាំស្កេន', 'is-wait', false],
+        W3: ['⏳ កំពុងពិនិត្យ ZTO…', 'is-ready', true], W4: ['✅ បានស្កេន', 'is-ready', true], OK1: ['✅ រួចរាល់ Sign', 'is-ok', true], D1: ['⏳ កំពុងចែកចាយក្នុង ZTO…', 'is-ready', true],
+        D2: ['ZTO បដិសេធ', 'is-error', true], D3: ['មិនទាន់ដឹង', 'is-warn', true], Q1: ['ក្នុងជួរ', 'is-warn', true], U1: ['មិនដឹងលទ្ធផល', 'is-warn', true],
+        S1: ['Sign រួច', 'is-ok', false], S2: ['មិនទាន់កត់', 'is-warn', false], S3: ['Sign នៅ ZTO', 'is-ok', false], F1: ['រក្សាទុកមិនបាន', 'is-error', true]
+    });
+    expect(all('.palm-sign-list-head')[0].textContent).toBe('📦 កញ្ចប់ 14 📷 បានស្កេន 12/14');
+    expect([button('✍️ Sign')!.textContent, button('✍️ Sign')!.disabled]).toEqual(['✍️ Sign (2)', false]);
+    expect(palmSignReadyCodes(), 'ច្បាប់ដែលផ្ញើពិត ដូចចំនួនលើប៊ូតុង').toEqual(['OK1', 'F1']);
+});
+
+describe('ប៊ូតុងពិនិត្យ ZTO បង្ហាញតែពេលត្រូវការ', () => {
+    const STAGES = '🔄 ពិនិត្យស្ថានភាព ZTO', RESULT = '🔄 ពិនិត្យ ZTO';
+    const shown = () => [button(STAGES), all('button').find((el) => el.textContent === RESULT)].map((el) => !!el);
+    it.each<[string, Record<string, Row>, any, boolean[]]>([
+        ['ពិនិត្យរួចទាំងអស់', { A: READY, B: { checked: true } }, {}, [false, false]],
+        ['កញ្ចប់មួយមិនទាន់ពិនិត្យ', { A: READY, B: {} }, {}, [true, false]],
+        ['កំពុងពិនិត្យ', { A: READY, B: {} }, { checking: true }, [false, false]],
+        ['មិនទាន់ពិនិត្យ តែ Sign រួច', { A: { result: ['signed', 'រួច', true] }, B: { checked: true } }, {}, [false, false]],
+        ['លទ្ធផលមិនដឹង', { A: { checked: true, result: ['unknown', '?'] } }, {}, [false, true]],
+        ['Sign រួច តែមិនទាន់កត់ក្នុង App', { A: { checked: true, result: ['signed', 'រួច', false] } }, {}, [false, true]],
+        ['Sign រួចមិនទាន់ពិនិត្យ + កញ្ចប់ផ្សេងមិនដឹងលទ្ធផល', { A: { result: ['signed', 'រួច', true] }, B: { checked: true, result: ['unknown', '?'] } }, {}, [false, true]],
+        ['កំពុងផ្ញើក្នុងជួរ', { A: { checked: true, result: ['queued', '⏳'] } }, {}, [false, false]]
+    ])('%s', (_name, rows, extra, expected) => {
+        show(rows, extra);
+        expect(shown()).toEqual(expected);
+        if (shown()[0]) { step(() => button(STAGES)!.click()); expect(checkZtoPalmSignStages).toHaveBeenCalledTimes(1); }
+        if (shown()[1]) { step(() => all('button').find((el) => el.textContent === RESULT)!.click()); expect(recheckZtoPalmSign).toHaveBeenCalledTimes(1); }
+    });
+});
+
+it('កញ្ចប់ពីជួរច្រើនថ្ងៃ ➜ ក្បាលថ្ងៃមួយក្នុងមួយជួរ ជាមួយចំនួនកញ្ចប់របស់វា', () => {
+    show({ A: { item: 'r1', day: '2026-12-23' }, B: { item: 'r1', day: '2026-12-23' }, C: { item: 'r1', day: '2026-12-23' }, D: { item: 'r2', day: '2026-12-20' } });
+    expect(all('.palm-sign-day').map((row) => [...row.children].map((el) => el.textContent))).toEqual([['📅 2026-12-23 · ជួរដែលបានចុច', '3 កញ្ចប់'], ['📅 2026-12-20', '1 កញ្ចប់']]);
+    show({ A: { item: 'r1' }, B: { item: 'r1' } });
+    expect(all('.palm-sign-day')).toEqual([]);
+});
+
+it('ស្ថានភាព GPS ប្តូរពេលផ្ទាំងបើក ➜ សារប្តូរតាម · ទីតាំងមក ➜ សារបាត់ · បិទផ្ទាំង ➜ ឈប់ស្តាប់', () => {
+    const resized: string[] = [];
+    const add = vi.spyOn(window, 'addEventListener').mockImplementation((name) => { resized.push('+' + name); });
+    const drop = vi.spyOn(window, 'removeEventListener').mockImplementation((name) => { resized.push('-' + name); });
+    show({ A: {} });
+    step(() => { palmSignState.generation++; });
+    const hint = () => all('.palm-sign-hint').map((el) => el.textContent!.trim()).filter((text) => /📍|⚠️/.test(text));
+    const turn = (status: typeof palmSignLocation.status) => { step(() => { palmSignLocation.status = status; gps.listeners.forEach((cb) => cb()); }); return hint().join(); };
+    expect(hint()).toEqual([]);
+    expect(gps.listeners.size).toBe(1);
+    expect(turn('waiting')).toContain('កំពុងរកទីតាំង GPS');
+    expect(turn('denied')).toContain('សូមអនុញ្ញាតទីតាំង');
+    expect(turn('unavailable')).toContain('មិនទាន់ទទួល GPS');
+    expect(turn('ready')).toBe('');
+    step(() => { uiState.modalDisplay = { ...uiState.modalDisplay, ztoPalmSignModal: 'none' }; });
+    expect(gps.listeners.size).toBe(0);
+    const count = (sign: string) => resized.filter((name) => name === sign + 'resize').length;
+    expect([count('+') > 0, count('+') + 1]).toEqual([true, count('-')]);
+    add.mockRestore(); drop.mockRestore();
+});
+
+it('កញ្ចប់ដែល Sign រួច ៖ ដករូប ឬស្កេនម្តងទៀតមិនប្រែអ្វី', () => {
+    Object.assign(palmSignState, { mode: true, generation: 7 });
+    show({ A: { ...READY, result: ['signed', 'រួច', true] }, B: READY });
+    step(() => { removePalmSignScan('A'); removePalmSignScan('B'); });
+    expect(Object.keys(palmSignState.photos)).toEqual(['A']);
+    let taken: unknown;
+    step(() => { taken = acceptPalmSignBarcode('A', PHOTO); });
+    expect([taken, palmSignState.message, palmSignState.selectedCodes]).toEqual([true, '✅ A Sign រួចហើយ', ['A']]);
+});
+
+it('ស្ទ្រីមកាមេរ៉ាចូលវីដេអូរបស់ផ្ទាំង Sign ហើយចេញពេលបិទ', async () => {
+    const video = document.createElement('video');
+    const play = vi.fn(async () => {});
+    Object.defineProperty(video, 'play', { value: play });
+    Object.defineProperty(video, 'srcObject', { value: null, writable: true });
+    refTo('palmSignVideo')(video);
+    try {
+        const stream = { id: 'cam' } as unknown as MediaStream;
+        await attachPalmSignStream(stream);
+        expect([video.srcObject, play.mock.calls.length]).toEqual([stream, 1]);
+        await attachPalmSignStream(null);
+        expect([video.srcObject, play.mock.calls.length]).toEqual([null, 1]);
+    } finally { refTo('palmSignVideo')(null); }
+    await expect(attachPalmSignStream(null), 'ផ្ទាំងបិទរួច').resolves.toBeUndefined();
+});

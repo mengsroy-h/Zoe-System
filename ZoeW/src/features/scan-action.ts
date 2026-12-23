@@ -297,6 +297,23 @@ export async function confirmPhone(isSkip = false) {
         const sdk = scanEvidence.sdk;
         if (!!sdk && sdk.__supabase === true && typeof sdk.commitScanOperations === 'function') {
             const serverSave = commitScanOnServer(scanEvidence, phone, locker, 0, current);
+            const takenText = `⚠️ លេខ Barcode នេះ (${barcodeToSave}) ត្រូវបានបញ្ចូលរួចហើយ! (ប្រហែលមកពី device ផ្សេង) សូមស្កេនម្ដងទៀត។`;
+            const announceServerSave = (outcome: ServerScanOutcome, heldAnswer) => {
+                if (outcome === 'saved') {
+                    refreshCurrentHistoryView();
+                    updateRecentPhonesList();
+                    showToast(`✅ (${barcodeToSave}) រក្សាទុកបានជោគជ័យ!`);
+                    warnHeldLookupMoney(heldAnswer, barcodeToSave, cod, dod);
+                } else if (outcome === 'taken') {
+                    showToast(takenText);
+                } else if (outcome === 'refused') {
+                    showToast(`⚠️ រក្សាទុកបរាជ័យ! សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត ហើយសាកល្បងស្កេន (${barcodeToSave}) ម្ដងទៀត។`);
+                } else if (outcome === 'held') {
+                    showToast(`⚠️ (${barcodeToSave}) មិនទាន់រក្សាទុក — ជួររបស់អតិថិជននេះកំពុងជាប់ប្រតិបត្តិការផ្សេង ឬស្ថិតិប្រាក់ត្រូវផ្ទៀង។ សូមរង់ចាំបន្តិច ហើយស្កេនម្ដងទៀត។`);
+                } else {
+                    showToast(`⏳ មិនទាន់ដឹងថា (${barcodeToSave}) បានរក្សាទុកឬអត់ទេ — App នឹងបង្ហាញតាម Server ពេលភ្ជាប់វិញ។ កុំស្កេនម្ដងទៀត។`);
+                }
+            };
             let server: ServerScanOutcome;
             try {
                 server = await withTimeout(serverSave, 15000, 'Save timed out');
@@ -304,11 +321,11 @@ export async function confirmPhone(isSkip = false) {
                 if (!current()) return;
                 lateSave = serverSave;
                 probeDatabaseLiveness('save');
+                const heldAnswer = takeHeldLookupAnswer(barcodeToSave);
                 serverSave.then((late) => {
-                    if (!current() || late !== 'saved') return;
-                    refreshCurrentHistoryView();
-                    updateRecentPhonesList();
-                    showToast(`✅ (${barcodeToSave}) រក្សាទុកបានជោគជ័យ!`);
+                    if (!current()) return;
+                    const notSent = late === null && finishPendingScan(scanEvidence, 'not-started');
+                    announceServerSave(notSent ? 'refused' : late, heldAnswer);
                 }, () => {});
                 closeModal('phoneModal');
                 showToast(`⏳ កំពុងរក្សាទុក (${barcodeToSave})… សូមកុំស្កេនម្ដងទៀត។`);
@@ -317,27 +334,16 @@ export async function confirmPhone(isSkip = false) {
             if (!current()) return;
             if (server === 'taken') {
                 reportedOutcome = 'skipped';
-                rejectScanAndRefocus(`⚠️ លេខ Barcode នេះ (${barcodeToSave}) ត្រូវបានបញ្ចូលរួចហើយ! (ប្រហែលមកពី device ផ្សេង) សូមស្កេនម្ដងទៀត។`);
+                rejectScanAndRefocus(takenText);
                 return;
             }
             if (server !== null) {
                 const heldAnswer = takeHeldLookupAnswer(barcodeToSave);
                 closeModal('phoneModal');
                 releaseScanModal();
-                if (server === 'saved') {
-                    reportedOutcome = 'saved';
-                    refreshCurrentHistoryView();
-                    updateRecentPhonesList();
-                    showToast(`✅ (${barcodeToSave}) រក្សាទុកបានជោគជ័យ!`);
-                    warnHeldLookupMoney(heldAnswer, barcodeToSave, cod, dod);
-                } else if (server === 'refused') {
-                    reportedOutcome = 'skipped';
-                    showToast(`⚠️ រក្សាទុកបរាជ័យ! សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត ហើយសាកល្បងស្កេន (${barcodeToSave}) ម្ដងទៀត។`);
-                } else if (server === 'held') {
-                    showToast(`⚠️ (${barcodeToSave}) មិនទាន់រក្សាទុក — ជួររបស់អតិថិជននេះកំពុងជាប់ប្រតិបត្តិការផ្សេង ឬស្ថិតិប្រាក់ត្រូវផ្ទៀង។ សូមរង់ចាំបន្តិច ហើយស្កេនម្ដងទៀត។`);
-                } else {
-                    showToast(`⏳ មិនទាន់ដឹងថា (${barcodeToSave}) បានរក្សាទុកឬអត់ទេ — App នឹងបង្ហាញតាម Server ពេលភ្ជាប់វិញ។ កុំស្កេនម្ដងទៀត។`);
-                }
+                if (server === 'saved') reportedOutcome = 'saved';
+                else if (server === 'refused') reportedOutcome = 'skipped';
+                announceServerSave(server, heldAnswer);
                 return;
             }
         }

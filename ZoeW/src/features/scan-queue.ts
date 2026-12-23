@@ -310,6 +310,21 @@ export function returnCancelledScan(record: { id: string; barcode?: string; mode
     pumpScanQueueLookups();
 }
 
+function settleLateScanAnswer(handles, answer) {
+    let returned = 0;
+    let taken = 0;
+    handles.forEach((handle, i) => {
+        const status = answer ? answer.results[i].status : 'failed';
+        if (status !== 'taken' && status !== 'bad_request' && !SCAN_COMMIT_NOT_STARTED.has(status)) return;
+        if (!finishPendingScan(handle, 'compensated-and-release-confirmed')) return;
+        if (status === 'taken') { taken++; return; }
+        returned++;
+        returnCancelledScan(handle.record);
+    });
+    if (returned) showToast(`⚠️ មិនបានរក្សាទុក ${returned} កញ្ចប់ — បានត្រឡប់មកជួរ «📥» វិញ ៖ សូមចុច «បញ្ចូល» ម្ដងទៀត`);
+    if (taken) showToast(`♻️ ស្ទួន ${taken} កញ្ចប់ — មានក្នុងប្រព័ន្ធរួចហើយ`);
+}
+
 export function unlockScanQueueLookups() {
     pinAsked = false;
     if (isPinFlowPending()) return;
@@ -586,9 +601,10 @@ export async function importScanQueue() {
                     out = await withTimeout(commit, 30000, 'Save timed out');
                 } catch (e) {
                     if (!current()) return;
+                    const late = commit.then((answer) => settleLateScanAnswer(items.map((x) => x.handle), answer));
                     items.forEach(({ queuedRow, handle }) => {
                         try { notePendingScan(handle, 'hold'); } catch (x) {}
-                        releasePendingScanAfter(handle, commit);
+                        releasePendingScanAfter(handle, late);
                         settle(queuedRow, 'pending');
                     });
                     finished += items.length;

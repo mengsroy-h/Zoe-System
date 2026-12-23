@@ -16,6 +16,7 @@ import { dbOp, dbOpStalled } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { CLEAR_HISTORY_CLAIM_LEASE_MS, activeClearHistoryClaims } from '../ui/history-render';
 import { getFilteredDataByDate } from '../ui/more-menu';
+import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { itemHasLiveTrashClaim } from '../domain/trash-claim';
 import type { ParcelRow } from '../domain/parcel';
@@ -239,8 +240,11 @@ export async function clearHistory() {
         showToast(`⚠️ គ្មានទិន្នន័យក្នុងតម្រង «${filterLabel}» ដើម្បីលុបទេ។`);
         return;
     }
-    const finalNote = trashEntryIsFinal(getManualZtoTrashMode(), clearedItems) ? TRASH_FINAL_CONFIRM_NOTE : '';
-    if (!confirm(`តើអ្នកពិតជាចង់លុបទិន្នន័យក្នុងតម្រង «${filterLabel}» ចំនួន ${clearedIds.length} ធាតុមែនទេ? (ទិន្នន័យថ្ងៃផ្សេងមិនប៉ះពាល់ទេ)${finalNote}`)) return;
+    const finalNoteOf = (rows) => trashEntryIsFinal(getManualZtoTrashMode(), rows) ? TRASH_FINAL_CONFIRM_NOTE : '';
+    const finalNote = finalNoteOf(clearedItems);
+    const asked = new Set(clearedIds);
+    if (!await askInApp(`តើអ្នកពិតជាចង់លុបទិន្នន័យក្នុងតម្រង «${filterLabel}» ចំនួន ${clearedIds.length} ធាតុមែនទេ? (ទិន្នន័យថ្ងៃផ្សេងមិនប៉ះពាល់ទេ)${finalNote}`,
+        '🗑️ លុប', () => !dataState.clearHistoryInFlight && finalNoteOf(dataState.scanHistory.filter(row => asked.has(row.id))) === finalNote)) return;
     const safeIdPattern = /^[a-zA-Z0-9_-]+$/;
     if (!firebaseState.dbRefHistory || !firebaseState.dbRefDeleted || !firebaseState.db || !firebaseState.fb || clearedIds.some(id => !safeIdPattern.test(id))) {
         showToast("⚠️ មិនអាចលុបប្រវត្តិបានទេ! សូមពិនិត្យការតភ្ជាប់ Firebase ហើយសាកល្បងម្តងទៀត។");

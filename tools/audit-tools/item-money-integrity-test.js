@@ -41,6 +41,7 @@ try { acorn = require('acorn'); } catch (e) {
     process.exit(0);
 }
 const fs = require('fs');
+const { acceptAsks } = require('./answer-asks.js');
 const http = require('http');
 const path = require('path');
 const { moduleAt } = require('./source-locator.js');
@@ -313,6 +314,7 @@ function serve(dir) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 780 } });
     const page = await ctx.newPage();
     page.on('dialog', (d) => d.accept());
+    await acceptAsks(page);
     await page.route('**', (r) => {
         const u = r.request().url();
         if (u.indexOf('/license-verify.js') !== -1) return r.fulfill({ status: 200, contentType: 'application/javascript', body: LICENSE_STUB });

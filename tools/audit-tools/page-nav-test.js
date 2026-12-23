@@ -5,6 +5,7 @@ try { chromium = require('playwright-core').chromium; } catch (e) {
 }
 const CHROME = process.env.PAGENAV_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const fs = require('fs');
+const { acceptAsks } = require('./answer-asks.js');
 const http = require('http');
 const path = require('path');
 
@@ -209,6 +210,7 @@ function seedData() {
         });`);
     page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text().slice(0, 300)); });
     page.on('dialog', (d) => d.accept());
+    await acceptAsks(page);
     await page.route('**', (route) => {
         const u = route.request().url();
         const database = new URL('https://fake-default-rtdb.firebaseio.com');

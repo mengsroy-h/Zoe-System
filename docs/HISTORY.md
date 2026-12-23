@@ -80,7 +80,7 @@
 
 > ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។ កំណែក្នុងវង់ក្រចកប្រាប់តែពេលមុខងារចូល; ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល បញ្ចូលគ្នាជាជំហានតែមួយ។
 
-- **⌨️ 2.50.291–2 (A768–9) · ✏️ 2.50.293 (A770) · ✍️ 2.50.294 (A771) · 🔫 2.50.296**៖ ផ្ទៀងតាមផ្នែក ១។
+- **⌨️ 2.50.291–2 (A768–9) · ✏️ 2.50.293 (A770) · ✍️ 2.50.294 (A771) · 🔫 2.50.296–7**៖ ផ្ទៀងតាមផ្នែក ១។
 - **🔄 race ពីរឧបករណ៍/ពីរផ្ទាំង (2.50.280 · A747–A750)**៖ ក្រោយ merge (migration `20261218100000_zoe_write_start_seq.sql` អនុវត្តលើ Supabase ពិត) ៖ ហាង Supabase ទូរស័ព្ទពីរ ➜ B បិទ/លុបកញ្ចប់ ពេល A កែការកំណត់ដដែល ➜ A ឃើញការកែរបស់ B ក្នុងពីរបីវិនាទី · បើក App ពីរផ្ទាំងលើកុំព្យូទ័រ ➜ ស្កេនក្នុងផ្ទាំងមួយ ➜ កញ្ចប់ចូលប្រវត្តិ (មិនបាត់)។
 - **⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (2.50.277 · 2.50.280 · A744)**៖ ដាក់ Key/ហាងសាកល្បងឲ្យផុតក្នុង ២ ថ្ងៃ ➜ iPhone PWA និង Android APK ពិត ៖ សារពេលបើក App · ជួរ «⏳» ក្នុង 🔔 · ចុច @mengsroyhun ក្នុងជួរ ➜ Telegram បើក (App មិនចាក់សោពេលត្រឡប់) · បើក ហើយបិទ 🔔 ➜ លេខ 1 នៅ · Push ម៉ោង ៩ ព្រឹកថ្ងៃបន្ទាប់ · Extend ក្នុង ZoeKeyGen ➜ ការរំលឹក និងលេខ 1 បាត់ · ហាង Firebase បិទបណ្ដាញ (Airplane) ហើយបើក App ➜ គ្មានការរំលឹក · ភ្ជាប់វិញ ➜ រំលឹកវិញក្នុងប្រហែល ១ នាទី។
 - **ZoeKeyGen ផ្ទាំងថ្មី (2.25.0) · 🟢 ហាងកំពុងប្រើ (ZoeW 2.50.274)**៖ ទូរស័ព្ទ និង desktop ពិត (⟳ ពេលឃើញកំណែថ្មី) ៖ ទំព័រដើម · ជំហានបន្ទាប់ · បង្កើតហាងថ្មី ➜ ប្រអប់កូដអញ្ជើញ · ••• ➜ ពន្យារ · ការស្តារ · ពាក្យសម្ងាត់ក្បែរគណនី · ⚙️ Base URL · Key ➜ ⏳ បន្ថែម។ 🟢 ៖ ពិនិត្យថា migration `20261215100000_zoe_device_heartbeat.sql` អនុវត្តរួច (Supabase ➜ Integrations ➜ GitHub) ➜ បើក ZoeW លើទូរស័ព្ទហាង Supabase ➜ ក្នុង ១ នាទី 🟢 «កំពុងប្រើ» · ដាក់ ZoeW ទៅផ្ទៃក្រោយ ➜ ≤ ១០ នាទី ចំណុចលឿង «ប្រើចុងក្រោយ … នាទីមុន»។
@@ -108,6 +108,20 @@
 - **Strict mode សកល**៖ private RTDB/transport/env, hardware audio/scanner handles និង producer/raw parameters នៅត្រូវធ្វើតាម module មុនបើក global flags។ តំបន់ LOCK គោរពលក្ខខណ្ឌឧបករណ៍ពិតតាម [CLAUDE](../CLAUDE.md); មើល [ផែនការ TypeScript](zoew/TYPESCRIPT.md#២-ផ្លូវតឹងបន្តិចម្តងៗ)។
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+
+### ZoeW [2.50.297] — 2026-12-23 · ❓ ផ្ទាំងសួរ «បិទ · លុប · បោះបង់» របស់ App ៖ ម៉ាស៊ីនស្កេនមិនឆ្លើយជំនួស (A814)
+
+**ZoeW** (`zoew-v560` ➜ `zoew-v561`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ ម្ចាស់គម្រោងជ្រើស «កែ» ក្រោយ «Test មើល»។
+
+- **`src/ui/ask.ts`** `askInApp(អត្ថបទ, ប៊ូតុង, នៅពិតឬទេ)` + **`AskModal.tsx`** (`askModal`) ជំនួស `confirm()` នៅ ៖ `toggleCloseStatus()` · `toggleIndividualBarcodeClose()` · `deleteSingleItem()` · `clearHistory()` · `dismissPhoneModal()` · `clearScanQueue()` · `resetPickupStats()`។
+- ផ្ទាំងជា modal ធម្មតា ➜ គ្រាប់ចុចម៉ាស៊ីនស្កេនត្រូវទប់ (`scannerHoldScope()`) ហើយ Barcode ចូល `queueScannedCode()`។ ប៊ូតុង «ត្រឡប់ក្រោយ» focus ពេលបើក ➜ Enter យឺតរបស់ម៉ាស៊ីន = មិនធ្វើ។
+- `confirm()` បង្អាក់ JavaScript តែ modal មិនបង្អាក់ ➜ ក្រោយយល់ព្រម App ពិនិត្យម្តងទៀត ៖ ហាង · គណនី · ជួរ · ស្ថានភាព។ ប្តូរ ➜ `ASK_CHANGED_TEXT` គ្មានការសរសេរ។ ផ្ទាំងមិនទាន់ mount ➜ `confirm()` ដដែល។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- គ្រប់ឧបករណ៍ ៖ ផ្ទាំងសួរមានរូបរាង ZoeW · ប៊ូតុងប្រាប់សកម្មភាព («✅ បិទ» · «🗑️ លុប» · «បោះបង់កញ្ចប់») និង «ត្រឡប់ក្រោយ» · Escape · ចុចក្រៅ · Back (APK) = ត្រឡប់ក្រោយ។ កុំព្យូទ័រ ៖ Enter ភ្លាម = ត្រឡប់ក្រោយ (មុន = យល់ព្រម)។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` · checker browser ឆ្លើយផ្ទាំងតាម `tools/audit-tools/answer-asks.js`។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ផ្ទៀងលើឧបករណ៍ពិត ៖ ចុច «✅ បិទ» ➜ ស្កេន ➜ កញ្ចប់នៅបើក ហើយផ្ទាំងសួរនៅដដែល ➜ «ត្រឡប់ក្រោយ»។
 
 ### ZoeW [2.50.296] — 2026-12-23 · 🔫 ម៉ាស៊ីនស្កេនលែងចុចប៊ូតុង លែងជាប់លេខ លែងបាត់ · focus លើ iPad និងកុំព្យូទ័រ (A802–A813)
 
@@ -565,6 +579,12 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «Test មើល» ➜ «កែ» (A814 · ZoeW 2.50.297)
+
+- **A814 · ស្កេនពេលផ្ទាំងសួរ `confirm()` បើក ➜ Enter របស់ម៉ាស៊ីនយល់ព្រម (High · ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Enter)**៖ វាស់លើ App ពិតក្នុង Chromium និង Firefox (បើកជាបង្អួចពិត + `xdotool`) ៖ «✅ បិទ» ➜ ស្កេន ➜ ជួរបិទ (១ ➜ ២) · «🗑️ លុប» ➜ ស្កេន ➜ ជួរទៅធុងសំរាម (១៦ ➜ ១៥)។ Tab ឬគ្មាន Enter ➜ ផ្ទាំងនៅបើក។ មូលហេតុ ៖ `confirm()` ជាផ្ទាំងរបស់ browser · គ្រាប់ចុចមិនឆ្លង `noteScannerKeyDown()` · OK ជាប៊ូតុងលំនាំដើម។ តេស្តធម្មតារកមិនឃើញ ព្រោះ `page.on('dialog')` ឆ្លើយជំនួសគ្រាប់ចុច។
+- ⛔ ព្រំដែន ៖ សំណួរកម្រក្នុងផ្ទាំងកំណត់ (`sheet-import.ts` · `pending-writes.ts` · `palm-sign-outbox.ts` · `app-lock.ts` · `biometric.ts` · `license.ts` · `stats-modals.ts` · `sheet-list-pull.ts`) និង `zto-list-sync.ts` (ជាប់សោ ZTO) នៅប្រើ `confirm()`។
+- អថេរក្នុង `ask.ts` មិនដាក់ឈ្មោះ `db` · `authGeneration` ៖ `build-audit` ប្តូរ `<ឃ្លាំង>.<វាល>` ជាឈ្មោះវាល ➜ `const db = db` (TDZ)។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, hardware scanner, focus, គ្រប់ឧបករណ៍ទាំងអស់ computer ios android tablet» (A802–A813 · ZoeW 2.50.296)
 
@@ -1136,6 +1156,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/apps-script-key-encrypted.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/apps-script-key-redaction.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/audit-checker-outcomes.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-daily-report.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-dom-cleanup-reachability.test.ts` | — | ផ្នែក ៩ |

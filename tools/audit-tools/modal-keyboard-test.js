@@ -258,7 +258,7 @@ const SIZES = [
     { w: 320, h: 568, kb: 253, label: 'ទូរស័ព្ទតូច 320×568 · keyboard 253' },
     { w: 393, h: 852, kb: 400, label: 'iPhone 393×852 · keyboard 400 (រូបថតម្ចាស់គម្រោង)', safe: 47 },
     { w: 844, h: 390, kb: 200, label: 'iPhone ផ្តេក 844×390 · keyboard 200' },
-    { w: 820, h: 1180, kb: 375, label: 'iPad បញ្ឈរ 820×1180 · keyboard 375', safe: 24 },
+    { w: 820, h: 1180, kb: 375, label: 'iPad បញ្ឈរ 820×1180 · keyboard 375', safe: 24, tall: true },
     { w: 1180, h: 820, kb: 440, label: 'iPad ផ្តេក 1180×820 · keyboard 440', safe: 24 }
 ];
 
@@ -343,7 +343,9 @@ const SIZES = [
                         if (base[1] - base[0] <= room) shortFitted++;
                         else longFitted++;
                     }
-                    if (id === 'lookupApiConfigModal') longTop.push(problems.length === 0 && Math.abs(m.screen[0] - Math.max(PAD, m.safe + GAP)) <= 1 && m.safe === (size.safe || 0));
+                    // `tall` ៖ អេក្រង់ខ្ពស់ ➜ ប្រអប់អាចល្មមផ្ទៃ (តាម font) ➜ `placementProblems` វិនិច្ឆ័យជាប្រអប់ខ្លី · ទំហំផ្សេងទៀតត្រូវវែងជានិច្ច
+                    if (id === 'lookupApiConfigModal') longTop.push(problems.length === 0 && m.safe === (size.safe || 0)
+                        && (base[1] - base[0] > room ? Math.abs(m.screen[0] - Math.max(PAD, m.safe + GAP)) <= 1 : size.tall === true));
                     await page.evaluate(() => window.__kb.close());
                     await settle(page, 120);
                 }

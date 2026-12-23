@@ -17,6 +17,8 @@ import { acceptFixtureSession } from './helpers/accepted-session';
 
 import { fieldValue, refTo } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { resumePendingScanOperations } from '../../../../ZoeW/src/services/scan-operation';
+import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { SCAN_QUEUE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-evidence';
@@ -26,10 +28,11 @@ import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import { autoLookupFailureAt, autoLookupInFlight, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
 import { resetBatchScan, startBatchScan } from '../../../../ZoeW/src/features/batch-scan';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
-import { SCAN_MONEY_MAX, confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
+import { SCAN_MONEY_MAX, addOrUpdateEntry, confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import {
-    SCAN_QUEUE_BUSY_RETRY_MS, SCAN_QUEUE_MAX, SCAN_QUEUE_RETRY_STEPS_MS, enqueueScannedBarcode, enqueueScannedBarcodes, fillScanQueueRow, importScanQueue,
-    removeScanQueueRow, resetScanQueue, restoreScanQueue, retryScanQueueLookups, scanQueueActive, scanQueueRowCounts, scanQueueState
+    SCAN_QUEUE_BUSY_RETRY_MS, SCAN_QUEUE_MAX, SCAN_QUEUE_RETRY_STEPS_MS, enqueueScannedBarcode, enqueueScannedBarcodes, fillScanQueueRow, importScanQueue, returnCancelledScan, SCAN_QUEUE_ROW_TIMEOUT_MS,
+    openScanQueueModal, removeScanQueueRow, resetScanQueue, restoreScanQueue, retryScanQueueLookups, scanQueueActive, scanQueueRowCounts, scanQueueState,
+    unlockScanQueueLookups
 } from '../../../../ZoeW/src/features/scan-queue';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
@@ -81,6 +84,14 @@ function upstreamResponse(href: string, init: any) {
 
 async function settle(rounds = 40) {
     for (let i = 0; i < rounds; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function until(check: () => void) {
+    return vi.waitFor(check, { timeout: 4500 });
+}
+
+function heldEvidence() {
+    return createScanEvidenceJournal(appLocalStore, 2).list(pendingScanScope()) as any[];
 }
 
 function row(code: string) {
@@ -275,27 +286,300 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
             };
             return Reflect.get(target, key);
         } }) as any;
-        const realTimeout = setTimeout;
-        const turns = async () => { for (let i = 0; i < 6; i++) await new Promise((resolve) => realTimeout(resolve, 5)); };
-        const evidence = () => createScanEvidenceJournal(appLocalStore, 2).list(pendingScanScope()).map((entry: any) => [entry.barcode, entry.phase]).sort();
+        const evidence = () => heldEvidence().map((entry) => [entry.barcode, entry.phase]).sort();
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         const importing = importScanQueue();
-        await turns();
-        expect(sent.map((ids) => ids.length)).toEqual([2]);
+        await until(() => expect(sent.map((ids) => ids.length)).toEqual([2]));
         expect(evidence()).toEqual([[A1, 'claim-pending'], [A2, 'claim-pending']]);
         await vi.advanceTimersByTimeAsync(30000);
-        await turns();
         await importing;
         expect([row(A1), row(A2)]).toEqual([undefined, undefined]);
         expect(evidence()).toEqual([[A1, 'hold'], [A2, 'hold']]);
         expect(retainedPendingScans(), 'server អាចនៅឆ្លើយ ➜ ការស្តារមិនទាន់ប៉ះ').toEqual([]);
         expect(toasts.some((text) => text.includes('⏳ កំពុងរក្សាទុក 2')), toasts.join(' | ')).toBe(true);
         await importScanQueue();
-        await turns();
         expect(sent).toHaveLength(1);
         answer({ ok: true, seq: 1, startSeq: 1, now: Date.now(), docs: [], results: sent[0].map((opId) => ({ opId, status: 'applied' })) });
-        await turns();
-        expect(retainedPendingScans().map((entry: any) => entry.barcode).sort(), 'ចម្លើយមកដល់ ➜ ការស្តារផ្ទៀងវា').toEqual([A1, A2]);
+        await until(() => expect(retainedPendingScans().map((entry: any) => entry.barcode).sort(), 'ចម្លើយមកដល់ ➜ ការស្តារផ្ទៀងវា').toEqual([A1, A2]));
+    });
+
+    it('Supabase ៖ server គ្មាន RPC ជាដុំ (ចម្លើយទទេ) ➜ បញ្ចូលម្ដងមួយៗ · ភស្តុតាងស្កេនជាដុំបិទ · គ្មានកញ្ចប់បាត់ ឬស្ទួន', async () => {
+        upstream = {
+            [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, fcAmount: 1, recSite: 'Shenzhen' },
+            [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 4, recSite: 'Ho Chi Minh' }
+        };
+        triggerScanAction(A1);
+        triggerScanAction(A2);
+        await settle();
+        const asked: number[] = [];
+        firebaseState.fb = new Proxy(memory.sdk as any, { get(target, key) {
+            if (key === '__supabase') return true;
+            if (key === 'commitScanOperations') return async (_db: any, items: any[]) => { asked.push(items.length); return null; };
+            return Reflect.get(target, key);
+        } }) as any;
+        await importScanQueue();
+        await settle();
+        expect(asked[0], 'ដុំដំបូងសាក RPC').toBe(2);
+        expect([historyOwning(A1)?.barcodes.length, historyOwning(A2)?.barcodes.length]).toEqual([1, 1]);
+        expect(scanQueueState.rows).toEqual([]);
+        expect(toasts.some((text) => text.includes('✅ បញ្ចូល 2')), toasts.join(' | ')).toBe(true);
+        expect(createScanEvidenceJournal(appLocalStore, 2).list(pendingScanScope())).toEqual([]);
+        expect(retainedPendingScans()).toEqual([]);
+    });
+
+    it('បញ្ចូលម្ដងមួយៗ ៖ server បដិសេធកញ្ចប់ទី ១ ➜ ដោះលេខវិញ · ជួរនៅ · កញ្ចប់ទី ២ ចូល · សាកម្ដងទៀតបាន', async () => {
+        upstream = {
+            [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, recSite: 'Shenzhen' },
+            [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 4, recSite: 'Ho Chi Minh' }
+        };
+        triggerScanAction(A1);
+        triggerScanAction(A2);
+        await settle();
+        let refuse = true;
+        const commit = memory.sdk.runTransaction;
+        memory.sdk.runTransaction = (async (ref: any, update: any) => {
+            if (refuse && ref.path.startsWith(H + '/')) {
+                const next = update(memory.get(ref.path));
+                if (JSON.stringify(next ?? null).includes(A1)) throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' });
+            }
+            return commit(ref, update);
+        }) as any;
+        await importScanQueue();
+        await settle();
+        const operations = () => Object.values(memory.get('zoew_scan_operations') || {}).map((op: any) => [op.code, op.phase]).sort();
+        expect([historyOwning(A1), historyOwning(A2)?.barcodes.length]).toEqual([undefined, 1]);
+        expect(operations()).toEqual([[A1, 'cancelled'], [A2, 'committed']]);
+        expect(memory.get('zoew_barcode_registry/' + A1), 'លេខទំនេរសម្រាប់ស្កេនម្ដងទៀត').toBeNull();
+        expect(row(A1), 'មិនបានរក្សាទុក ➜ នៅក្នុងជួរ').toMatchObject({ code: A1, state: 'found', phone: '081000101', cod: 2.5 });
+        expect(row(A2)).toBeUndefined();
+        expect(toasts.join(' | ')).toContain('⚠️ បរាជ័យ 1');
+        expect(toasts.join(' | ')).not.toContain('⏳ កំពុងរក្សាទុក 1');
+        refuse = false;
+        await importScanQueue();
+        await settle();
+        expect(historyOwning(A1)?.barcodes.map((b: any) => [b.code, b.cod])).toEqual([[A1, 2.5]]);
+        expect(scanQueueState.rows).toEqual([]);
+    });
+
+    it('បញ្ចូលម្ដងមួយៗ ៖ កញ្ចប់ភ្ញៀវដដែលកំពុងជាប់ការងារឧបករណ៍ផ្សេង ➜ កញ្ចប់នៅក្នុងជួរ ➜ សាកម្ដងទៀតចូលកញ្ចប់ដដែល', async () => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, recSite: 'Shenzhen' } };
+        const day = getFormattedDate();
+        const shared = { id: 'id_shared', phone: '081000101', scanDate: day, time: '08:00:00', createdAt: Date.now() - 60000, count: 1, cod: 1, dod: 0, price: 1, isClosed: false, barcode: 'OTHER1',
+            barcodes: [{ code: 'OTHER1', time: '08:00:00', cod: 1, dod: 0, locker: 'N/A', isClosed: false, createdAt: Date.now() - 60000 }] };
+        const busy = { ...shared, scanPending: { intent: 'scan_otherdevice0001', code: 'OTHER2', at: Date.now() } };
+        memory.put(H + '/id_shared', busy);
+        dataState.scanHistory = [JSON.parse(JSON.stringify(busy))];
+        triggerScanAction(A1);
+        await settle();
+        await importScanQueue();
+        await settle();
+        expect(historyOwning(A1)).toBeUndefined();
+        expect(memory.get('zoew_barcode_registry/' + A1)).toBeNull();
+        expect(row(A1)).toMatchObject({ code: A1, state: 'found' });
+        memory.put(H + '/id_shared', shared);
+        dataState.scanHistory = [JSON.parse(JSON.stringify(shared))];
+        await importScanQueue();
+        await settle();
+        expect(historyOwning(A1)?.id).toBe('id_shared');
+        expect(memory.get(H + '/id_shared').barcodes.map((b: any) => b.code)).toEqual(['OTHER1', A1]);
+        expect(scanQueueState.rows).toEqual([]);
+    });
+
+    it('បញ្ចូលម្ដងមួយៗ ៖ server ឆ្លើយយឺតជាង ១៥ វិនាទី ➜ ឈប់ផ្ញើ · កញ្ចប់មិនទាន់ផ្ញើនៅក្នុងជួរ · ចុះយឺត ➜ ប្រវត្តិមានម្ដង', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        upstream = {
+            [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, recSite: 'Shenzhen' },
+            [A2]: { billCode: A2, consigneeMobile: '081000101', agentAmount: 4, recSite: 'Ho Chi Minh' }
+        };
+        triggerScanAction(A1);
+        triggerScanAction(A2);
+        await until(() => expect(scanQueueState.rows.map((r) => r.state)).toEqual(['found', 'found']));
+        const commit = memory.sdk.runTransaction;
+        const held: (() => Promise<void>)[] = [];
+        memory.sdk.runTransaction = ((ref: any, update: any) => (ref.path.startsWith(H + '/')
+            ? new Promise((resolve) => { held.push(async () => resolve(await commit(ref, update) as any)); }) : commit(ref, update))) as any;
+        const importing = importScanQueue();
+        await until(() => expect(held).toHaveLength(1));
+        await vi.advanceTimersByTimeAsync(SCAN_QUEUE_ROW_TIMEOUT_MS + 1);
+        await importing;
+        expect(held, 'មិនផ្ញើកញ្ចប់បន្ទាប់').toHaveLength(1);
+        expect(toasts.join(' | ')).toContain('⏳ កំពុងរក្សាទុក 1 · ⏸️ មិនទាន់បញ្ចូល 1');
+        expect(scanQueueState.rows.map((r) => [r.code, r.state])).toEqual([[A2, 'found']]);
+        await held[0]();
+        await until(() => expect(heldEvidence()).toEqual([]));
+        expect(historyOwning(A1)?.barcodes.map((b: any) => [b.code, b.cod])).toEqual([[A1, 2.5]]);
+        expect(scanQueueState.rows.map((r) => r.code), 'កញ្ចប់ដែលចុះហើយ មិនត្រឡប់មកជួរ').toEqual([A2]);
+    });
+
+    it.each(['សំណើប្រវត្តិអស់ពេល ហើយក្រោយមក server ថាមិនបានចុះ', 'បណ្តាញដាច់មុនសរសេរប្រវត្តិ ➜ ការស្តារបញ្ជាក់ថាមិនបានចុះ'] as const)(
+        'កញ្ចប់ដែលបញ្ជាក់ថាមិនបានរក្សាទុក ត្រឡប់មកជួរវិញ ៖ %s', async (how) => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, recSite: 'Shenzhen' } };
+        triggerScanAction(A1);
+        await until(() => expect(row(A1)?.state).toBe('found'));
+        const stalled = how.startsWith('សំណើ');
+        const commit = memory.sdk.runTransaction;
+        let refuse: ((error: unknown) => void) | null = null;
+        let offline = !stalled;
+        memory.sdk.runTransaction = ((ref: any, update: any) => {
+            if (stalled && !refuse && ref.path.startsWith(H + '/')) return new Promise((_resolve, reject) => { refuse = reject; });
+            if (offline && ref.path === 'zoew_monthly_revenue_cod_dod') return Promise.reject(Object.assign(new Error('disconnect'), { txOutcome: 'unknown' }));
+            return commit(ref, update);
+        }) as any;
+        const importing = importScanQueue();
+        if (stalled) {
+            await until(() => expect(refuse).toBeTruthy());
+            await vi.advanceTimersByTimeAsync(SCAN_QUEUE_ROW_TIMEOUT_MS + 1);
+        }
+        await importing;
+        expect(scanQueueState.rows, 'លទ្ធផលមិនទាន់ដឹង ➜ មិននៅក្នុងជួរ').toEqual([]);
+        expect(heldEvidence()).toHaveLength(1);
+        offline = false;
+        if (stalled) refuse!(Object.assign(new Error('disconnect'), { txOutcome: 'not-applied' }));
+        else await resumePendingScanOperations();
+        await until(() => expect(scanQueueState.rows.map((r) => [r.code, r.state, r.phone, r.cod])).toEqual([[A1, 'found', '081000101', 2.5]]));
+        expect(historyOwning(A1)).toBeUndefined();
+        expect(memory.get('zoew_barcode_registry/' + A1)).toBeNull();
+        void importScanQueue();
+        await until(() => expect(scanQueueState.importing).toBe(false));
+        expect(historyOwning(A1)?.barcodes.map((b: any) => [b.code, b.cod])).toEqual([[A1, 2.5]]);
+        expect(scanQueueState.rows).toEqual([]);
+    });
+
+    it('កញ្ចប់ទី ១ អស់ពេល ហើយបញ្ជាក់ថាមិនចុះ មុនកញ្ចប់ទី ២ ចប់ ➜ ជួរនៅកញ្ចប់ទី ១ · សារសរុបរាប់ជាបរាជ័យ', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        upstream = {
+            [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, recSite: 'Shenzhen' },
+            [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 4, recSite: 'Ho Chi Minh' }
+        };
+        triggerScanAction(A1);
+        triggerScanAction(A2);
+        await until(() => expect(scanQueueState.rows.map((r) => r.state)).toEqual(['found', 'found']));
+        const commit = memory.sdk.runTransaction;
+        let refuse: ((error: unknown) => void) | null = null;
+        let claimSecond: (() => void) | null = null;
+        let saveSecond: (() => void) | null = null;
+        memory.sdk.runTransaction = ((ref: any, update: any) => {
+            const text = ref.path.startsWith(H + '/') ? JSON.stringify(update(memory.get(ref.path)) ?? null) : '';
+            if (!refuse && text.includes(A1)) return new Promise((_resolve, reject) => { refuse = reject; });
+            if (!saveSecond && text.includes(A2)) return new Promise((resolve) => { saveSecond = () => resolve(commit(ref, update) as any); });
+            if (!claimSecond && ref.path === 'zoew_barcode_registry/' + A2) return new Promise((resolve) => { claimSecond = () => resolve(commit(ref, update) as any); });
+            return commit(ref, update);
+        }) as any;
+        const importing = importScanQueue();
+        await until(() => { expect(refuse).toBeTruthy(); expect(claimSecond).toBeTruthy(); });
+        await vi.advanceTimersByTimeAsync(SCAN_QUEUE_ROW_TIMEOUT_MS - 5000);
+        claimSecond!();
+        await until(() => expect(saveSecond).toBeTruthy());
+        await vi.advanceTimersByTimeAsync(5000);
+        refuse!(Object.assign(new Error('disconnect'), { txOutcome: 'not-applied' }));
+        await until(() => expect(toasts.join(' | ')).toContain('(' + A1 + ') មិនបានរក្សាទុក'));
+        expect(scanQueueState.importing, 'កញ្ចប់ទី ២ នៅរត់').toBe(true);
+        saveSecond!();
+        await importing;
+        expect(toasts.join(' | ')).toContain('✅ បញ្ចូល 1 កញ្ចប់ · ⚠️ បរាជ័យ 1');
+        expect(historyOwning(A1)).toBeUndefined();
+        expect(historyOwning(A2)?.barcodes.map((b: any) => b.code)).toEqual([A2]);
+        expect(scanQueueState.rows.map((r) => [r.code, r.state])).toEqual([[A1, 'found']]);
+        expect(row(A1)!.note).toContain('បញ្ចូលមិនបាន');
+    });
+
+    it('ស្កេនផ្ទាល់ដែលមិនបានរក្សាទុក ឬលេខដែលប្រវត្តិមានរួច ➜ មិនចូលជួរ', async () => {
+        memory.sdk.runTransaction = ((commit) => (async (ref: any, update: any) => {
+            if (ref.path.startsWith(H + '/')) throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' });
+            return commit(ref, update);
+        }))(memory.sdk.runTransaction) as any;
+        expect(await addOrUpdateEntry(A1, '081000101', 2.5, 0)).toBe('unknown');
+        await settle();
+        expect(toasts.join(' | ')).toContain('(' + A1 + ') មិនបានរក្សាទុក');
+        expect(scanQueueState.rows).toEqual([]);
+        dataState.scanHistory = [{ id: 'id_used', phone: '081000101', scanDate: getFormattedDate(), barcodes: [{ code: A2 }] }] as any;
+        returnCancelledScan({ id: 'op_other', barcode: A2, mode: 'queue-import' });
+        expect(scanQueueState.rows).toEqual([]);
+        returnCancelledScan({ id: 'op_other', barcode: A1, mode: 'queue-import' });
+        expect(scanQueueState.rows.map((r) => r.code)).toEqual([A1]);
+    });
+
+    it('ការងារចាស់របស់លេខដដែលត្រូវបោះបង់ ខណៈការងារថ្មីកំពុងសរសេរ ឬរង់ចាំវេន ➜ ជួរមិនថា «បរាជ័យ»', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        upstream = {
+            [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, recSite: 'Shenzhen' },
+            [A2]: { billCode: A2, consigneeMobile: '081000101', agentAmount: 4, recSite: 'Ho Chi Minh' }
+        };
+        triggerScanAction(A1);
+        triggerScanAction(A2);
+        await until(() => expect(scanQueueState.rows.map((r) => r.state)).toEqual(['found', 'found']));
+        const commit = memory.sdk.runTransaction;
+        let claimLost = true;
+        const answers: (() => void)[] = [];
+        memory.sdk.runTransaction = ((ref: any, update: any) => {
+            if (claimLost && ref.path.startsWith('zoew_barcode_registry/')) return Promise.reject(new Error('disconnect'));
+            if (ref.path.startsWith(H + '/')) return new Promise((_resolve, reject) => { answers.push(() => reject(Object.assign(new Error('disconnect'), { txOutcome: 'unknown' }))); });
+            return commit(ref, update);
+        }) as any;
+        await importScanQueue();
+        expect(scanQueueState.rows.map((r) => [r.code, r.state, r.note.includes('បញ្ចូលមិនបាន')])).toEqual([[A1, 'found', true], [A2, 'found', true]]);
+        const old = heldEvidence().map((entry) => entry.id);
+        expect(old).toHaveLength(2);
+        claimLost = false;
+        const importing = importScanQueue();
+        await until(() => expect(answers).toHaveLength(1));
+        await resumePendingScanOperations();
+        await until(() => expect(heldEvidence().filter((entry) => old.includes(entry.id))).toEqual([]));
+        expect(scanQueueState.rows.map((r) => [r.code, r.state])).toEqual([[A1, 'saving'], [A2, 'saving']]);
+        answers[0]();
+        await until(() => { vi.advanceTimersByTime(500); expect(answers).toHaveLength(2); });
+        answers[1]();
+        await importing;
+        expect(heldEvidence().map((entry) => entry.barcode).sort()).toEqual([A1, A2]);
+        expect(toasts[toasts.length - 1]).toContain('⏳ កំពុងរក្សាទុក 2');
+        expect(scanQueueState.rows).toEqual([]);
+    });
+
+    it('លេខដែល server ថាជារបស់គេរួច (ស្ទួន) ➜ ចេញពីជួរ មិនត្រឡប់មកវិញ', async () => {
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, recSite: 'Shenzhen' } };
+        memory.put('zoew_barcode_registry/' + A1, true);
+        triggerScanAction(A1);
+        await settle();
+        await importScanQueue();
+        await settle();
+        expect(historyOwning(A1)).toBeUndefined();
+        expect(memory.get('zoew_barcode_registry/' + A1)).toBe(true);
+        expect(toasts.join(' | ')).toContain('♻️ ស្ទួន 1');
+        expect(scanQueueState.rows).toEqual([]);
+    });
+
+    it('Supabase ៖ ឃ្លាំងឧបករណ៍ពេញនៅកញ្ចប់ទី ២ ➜ មិនផ្ញើអ្វីទៅ server · ភស្តុតាងកញ្ចប់ទី ១ បិទ · ជួរនៅគ្រប់', async () => {
+        upstream = {
+            [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, recSite: 'Shenzhen' },
+            [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 4, recSite: 'Ho Chi Minh' }
+        };
+        triggerScanAction(A1);
+        triggerScanAction(A2);
+        await settle();
+        let sent = 0;
+        firebaseState.fb = new Proxy(memory.sdk as any, { get(target, key) {
+            if (key === '__supabase') return true;
+            if (key === 'commitScanOperations') return async () => { sent++; return null; };
+            return Reflect.get(target, key);
+        } }) as any;
+        const write = appLocalStore.setItem.bind(appLocalStore);
+        const full = vi.spyOn(appLocalStore, 'setItem').mockImplementation((key: string, value: string) => {
+            if (key !== SCAN_QUEUE_KEY && String(value).includes(A2)) throw new DOMException('full', 'QuotaExceededError');
+            write(key, value);
+        });
+        await importScanQueue();
+        await settle();
+        full.mockRestore();
+        expect(sent).toBe(0);
+        expect(memory.get(H) || {}).toEqual({});
+        expect([row(A1)?.state, row(A2)?.state]).toEqual(['found', 'found']);
+        expect(createScanEvidenceJournal(appLocalStore, 2).list(pendingScanScope()), 'កញ្ចប់ទី ១ មិនបានផ្ញើ ➜ គ្មានភស្តុតាងជាប់').toEqual([]);
+        expect(retainedPendingScans()).toEqual([]);
+        firebaseState.fb = memory.sdk as any;
+        await importScanQueue();
+        await settle();
+        expect([historyOwning(A1)?.barcodes.length, historyOwning(A2)?.barcodes.length], 'ឃ្លាំងទំនេរ ➜ បញ្ចូលម្ដងទៀតបាន').toEqual([1, 1]);
     });
 
     it('Palm ➜ សំណើ Lookup របស់ជួរមាន origin=1 (Function អានដំណើរ) · ប្រភពពី Function ចូលជួរ', async () => {
@@ -587,6 +871,58 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
         expect(scanQueueState.locked).toBe(false);
         expect(scanQueueRowCounts(scanQueueState.rows)).toEqual({ found: 2, missing: 0, looking: 0 });
         unregisterModalMeta('pinSetupModal');
+    });
+
+    it('បិទផ្ទាំង PIN ហើយ ➜ ចុច «🔒 វាយ PIN» សួរម្ដងទៀត ➜ PIN ត្រូវ ➜ Lookup បន្ត', async () => {
+        registerModalMeta('pinSetupModal', {});
+        const key = await webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) as any;
+        securityState.lookupSecretKey = key;
+        lookupConfig({ headerName: 'X-Zoe-Proxy-Key', headerValueEnc: await encryptLookupSecret(KEY) });
+        securityState.lookupSecretKey = null;
+        upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 1 }, [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 1 } };
+        enqueueScannedBarcode(A1);
+        await settle();
+        const asking = () => uiState.modalStack.filter((id) => id === 'pinSetupModal').length;
+        expect(asking()).toBe(1);
+        closeModal('pinSetupModal');
+        securityState.pinTargetAction = null;
+        enqueueScannedBarcode(A2);
+        await settle();
+        expect(row(A2)!.state).toBe('locked');
+        expect(asking(), 'ស្កេនថ្មីមិនរំខានដោយផ្ទាំង PIN ម្ដងទៀត').toBe(0);
+        unlockScanQueueLookups();
+        expect(asking(), 'ចុចប៊ូតុង ➜ សួរ PIN').toBe(1);
+        unlockScanQueueLookups();
+        expect(asking(), 'ផ្ទាំង PIN កំពុងបើក ➜ មិនបើកស្ទួន').toBe(1);
+        securityState.lookupSecretKey = key;
+        closeModal('pinSetupModal');
+        securityState.pinTargetAction();
+        await settle(80);
+        expect(scanQueueState.locked).toBe(false);
+        expect([row(A1)?.state, row(A2)?.state]).toEqual(['found', 'found']);
+        unregisterModalMeta('pinSetupModal');
+    });
+
+    it('👁️ មើល ➜ បើកផ្ទាំងជួរ ហើយដកកញ្ចប់ដែលឧបករណ៍ផ្សេងបញ្ចូលរួច · ✏️ លើកញ្ចប់បែបនោះ ➜ ប្រាប់ មិនបើកផ្ទាំងបំពេញ', async () => {
+        registerModalMeta('scanQueueModal', {});
+        registerModalMeta('phoneInputModal', {});
+        enqueueScannedBarcodes([A1, A2, A3]);
+        await settle();
+        expect(scanQueueState.rows.map((r) => r.code)).toEqual([A1, A2, A3]);
+        const used = (code: string) => ({ id: 'row_' + code, phone: '081', scanDate: '2026-12-01', count: 1, barcodes: [{ code, cod: 1, dod: 0 }] });
+        dataState.scanHistory = [used(A1)] as any;
+        openScanQueueModal();
+        expect(uiState.modalStack).toContain('scanQueueModal');
+        expect(scanQueueState.rows.map((r) => r.code), 'កញ្ចប់ដែលមានក្នុងប្រវត្តិ ➜ ចេញពីជួរ').toEqual([A2, A3]);
+        dataState.scanHistory = [used(A1), used(A2)] as any;
+        toasts.length = 0;
+        fillScanQueueRow(A2);
+        expect(toasts.join(' | ')).toContain('(' + A2 + ') មានក្នុងប្រព័ន្ធរួចហើយ');
+        expect(uiState.modalStack, 'មិនបិទជួរ មិនបើកផ្ទាំងលេខទូរស័ព្ទ').toEqual(['scanQueueModal']);
+        expect(scanQueueState.rows.map((r) => r.code)).toEqual([A3]);
+        expect(JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY)!).queues[0].codes).toEqual([A3]);
+        unregisterModalMeta('phoneInputModal');
+        unregisterModalMeta('scanQueueModal');
     });
 
     it('គណនីផ្សេង ➜ ជួរទទេ · ត្រឡប់មកគណនីដើម ➜ Barcode ក្នុងជួរវិញ ហើយ Lookup ម្ដងទៀត · ចាកចេញ ➜ ជួរក្នុងអេក្រង់ទទេ', async () => {

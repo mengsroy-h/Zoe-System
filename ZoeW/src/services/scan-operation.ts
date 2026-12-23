@@ -18,6 +18,7 @@ import { showToast } from '../ui/toast';
 import { createScanEvidenceJournal } from './scan-evidence';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, pendingScanIsLive, pendingScanScope, releasePendingScan, retainedPendingScans,
     SCAN_EVIDENCE_LOCK_PREFIX, warnPendingScans, withIdleScanEvidence, type PendingScanHandle } from './scan-pending';
+import { returnCancelledScan } from '../features/scan-queue';
 import { persistZtoImportVerdict } from '../features/zto-status';
 import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-proof';
 import { rowOperationActive } from './row-operation-lock';
@@ -275,6 +276,7 @@ async function finishCommittedScan(handle: PendingScanHandle, operation: ScanOpe
 function finishCancelledScan(handle: PendingScanHandle) {
     const done = finishPendingScan(handle, 'compensated-and-release-confirmed');
     if (done) showToast(`⚠️ (${handle.record.barcode}) មិនបានរក្សាទុក។ បានផ្ទៀងថាមិនបូកប្រាក់ និងចំនួនកញ្ចប់ — អាចពិនិត្យហើយសាកម្ដងទៀត។`);
+    if (done) returnCancelledScan(handle.record);
     return done;
 }
 

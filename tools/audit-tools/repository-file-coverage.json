@@ -2919,6 +2919,9 @@
     "tools/audit-tools/zoew/tests/late-commit-stale-session.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/late-refusal-release.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/ledger-native-retry-identity.test.ts": {
       "policy": "zoew-self-verification"
     },

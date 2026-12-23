@@ -61,6 +61,7 @@ export interface ScanQueueRow {
 
 interface QueueEntry extends ScanQueueRow {
     key: string;
+    operation?: string;
     src?: DataSource;
     tries: number;
     retryMark: number;
@@ -297,6 +298,18 @@ function resumeScanQueueAfterUnlock() {
     pumpScanQueueLookups();
 }
 
+export function returnCancelledScan(record: { id: string; barcode?: string; mode?: string }) {
+    const code = record.barcode;
+    if (!code || record.mode !== SCAN_QUEUE_MODE || isBarcodeAlreadyUsed(code)) return;
+    adoptOwner();
+    const queuedRow = findEntry(code);
+    if (!queuedRow) entries.push(newEntry(code));
+    else if (queuedRow.state === 'saving' && queuedRow.operation === record.id) queuedRow.state = 'found';
+    else return;
+    publishScanQueue();
+    pumpScanQueueLookups();
+}
+
 export function unlockScanQueueLookups() {
     pinAsked = false;
     if (isPinFlowPending()) return;
@@ -505,7 +518,7 @@ export async function importScanQueue() {
     const runSdk = firebaseState.fb;
     const sessionLive = () => runDb === firebaseState.db && runAuth === firebaseState.authGeneration && runSdk === firebaseState.fb;
     const current = () => importRun === run && owner === runOwner && sessionLive();
-    queue.forEach((e) => { e.state = 'saving'; e.note = ''; });
+    queue.forEach((e) => { e.state = 'saving'; e.note = ''; e.operation = ''; });
     scanQueueState.importing = true;
     let finished = 0;
     const progress = () => { scanQueueState.progress = '⏳ កំពុងបញ្ចូល ' + finished + '/' + queue.length + '...'; };
@@ -521,12 +534,13 @@ export async function importScanQueue() {
     const done = new Set<QueueEntry>();
     const origins: { code: string; from: string }[] = [];
     const settle = (queuedRow: QueueEntry, kind: 'saved' | 'existing' | 'taken' | 'pending' | 'failed') => {
-        if (kind === 'failed') {
+        if (kind === 'failed' || kind === 'pending' && queuedRow.state === 'found') {
             failed++;
             queuedRow.state = 'found';
             queuedRow.note = '⚠️ បញ្ចូលមិនបាន — សូមចុច «បញ្ចូល» ម្ដងទៀត';
             return;
         }
+        queuedRow.state = 'saving';
         done.add(queuedRow);
         if (kind === 'saved') { saved++; if (queuedRow.from) origins.push({ code: queuedRow.code, from: queuedRow.from }); }
         else if (kind === 'existing') existing++;
@@ -549,6 +563,7 @@ export async function importScanQueue() {
                     let handle;
                     try {
                         handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation(), queuedRow.src);
+                        queuedRow.operation = handle.record.id;
                         notePendingScan(handle, 'claim-pending');
                         items.push({ queuedRow, handle, item: await scanCommitItem(handle, queuedRow.phone, 'N/A', 0, generateUniqueId()) });
                     } catch (e) {
@@ -629,6 +644,7 @@ export async function importScanQueue() {
                 let lateWork = null;
                 try {
                     handle = preparePendingScan(queuedRow.code, queuedRow.cod, queuedRow.dod, 0, SCAN_QUEUE_MODE, 2, undefined, undefined, captureClockOperation(), queuedRow.src);
+                    queuedRow.operation = handle.record.id;
                     notePendingScan(handle, 'claim-pending');
                 } catch (e) {
                     if (handle) finishPendingScan(handle, 'not-started');
@@ -699,6 +715,7 @@ export async function importScanQueue() {
             await Promise.all(workers);
         }
     } finally {
+        done.forEach((e) => { if (e.state === 'found' && done.delete(e)) { pending--; settle(e, 'failed'); } });
         if (importRun === run) {
             importRun = null;
             scanQueueState.importing = false;

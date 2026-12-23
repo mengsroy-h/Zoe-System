@@ -370,6 +370,13 @@ describe('គ. Barcode ពីរមិនជាប់គ្នា', () => {
         expect(toasts).toEqual([]);
     });
 
+    it('ទិសផ្ទុយ ៖ ចាកចេញពីគណនីមុនពេលសារ (ប្រអប់ត្រូវសម្អាត) ➜ Barcode របស់គណនីមុនមិនបង្ហាញ', () => {
+        type(CODE);
+        setFieldValue('hwScannerInput', '');
+        wait(5000);
+        expect(toasts).toEqual([]);
+    });
+
     it('ទិសផ្ទុយ ៖ ស្កេនធម្មតាជាប់គ្នា + Enter ➜ គ្មានសារ · Enter មុនពេលសារ ➜ គ្មានសារ', () => {
         scan(CODE);
         wait(3000);

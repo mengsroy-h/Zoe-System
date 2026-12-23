@@ -3,7 +3,7 @@ import { cleanupServerRead } from './helpers/cleanup-server-read';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
-import { prepareCleanupTrashGeneration, claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, noteCleanupJournalEntry, readCleanupJournal, resumeCleanupJournalEntry } from '../../../../ZoeW/src/domain/cleanup';
+import { prepareCleanupTrashGeneration, claimAndCleanupItem, cleanupTrashLifecycleMatches, cleanupInFlight, cleanupJournalLive, noteCleanupJournalEntry, readCleanupJournal, resumeCleanupJournalEntry } from '../../../../ZoeW/src/domain/cleanup';
 import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { ABANDON_AGE_MS, TWO_HOURS_MS } from '../../../../ZoeW/src/features/session';
@@ -379,6 +379,34 @@ describe('whole claim whose trash write fails while history/<id> was recreated m
         expect(readCleanupJournal().length).toBe(0);
     }, 20000);
 
+    it.each([['a clear-all claim', { clearClaim: { token: 'clear-1', at: 1 } }], ['an unfinished scan of the same row', { scanPending: 'scan-1' }]])('9b. the recreated item is held by %s ➜ C cannot go back ➜ its journal entry stays and staff are warned', async (label, hold) => {
+        install('abandon', 'delete');
+        setAt(TRASH + '/' + ID, null);
+        dataState.deletedItems = [];
+        const now = getServerNow();
+        const fresh = { ...recreatedItem('abandon'), ...hold, barcodes: [barcodeOf('D', 3, { createdAt: now })], barcode: 'D', cod: 3, price: 3, createdAt: now };
+        let recreated = false;
+        lab.hook = (info) => {
+            if (info.path === HISTORY + '/' + ID && info.proposed === null && !recreated) {
+                info.apply();
+                recreated = true;
+                setAt(HISTORY + '/' + ID, fresh);
+                return { committed: true, snapshot: snap(makeRef(info.path), null) };
+            }
+            return failTrash(info);
+        };
+        await claimAndCleanupItem(ID, 'abandon');
+        await flush(80);
+        expect(recreated, label).toBe(true);
+        expect(historyCodes()).toEqual(['D']);
+        expect(trashCopiesOf('C').length).toBe(0);
+        expect(getAt(DAILY + '/' + DAY).codDollar).toBe(100);
+        const journal = readCleanupJournal();
+        expect(journal.length).toBe(1);
+        expect(JSON.stringify(journal[0])).toContain('"code":"C"');
+        expect(uiState.toasts.map((toast: any) => toast.message ?? toast.text ?? JSON.stringify(toast)).join('\n')).toContain('អាចនឹងបាត់');
+    }, 20000);
+
     it('10. reverse ៖ history/<id> stays absent ➜ the claimed item comes back whole under its id', async () => {
         const { item } = install('abandon', 'delete');
         setAt(TRASH + '/' + ID, null);
@@ -420,4 +448,27 @@ describe('Delete (លុប) of an item recreated under an id whose trash slot h
         expect(getAt(TRASH + '/' + ID).trashReason).toBe('delete');
         expect(trashCopiesOf('C').length).toBe(1);
     }, 20000);
+});
+
+describe('two trash copies are the same lifecycle only when every identity field agrees', () => {
+    const copy = () => ({ id: ID, trashGeneration: 4, deletedAt: 900, createdAt: 100, scanDate: DAY, barcodes: [
+        { code: 'C', createdAt: 100, scanIntent: 'scan-c', cod: 7 }, { code: 'A', createdAt: 120, restoredAt: 300, cod: 2 }] as any[] });
+    it('the order of the barcodes and the money fields do not decide', () => {
+        const other = copy(); other.barcodes.reverse(); other.barcodes[0].cod = 99;
+        expect(cleanupTrashLifecycleMatches(other, copy())).toBe(true);
+        expect(cleanupTrashLifecycleMatches(copy(), other)).toBe(true);
+    });
+    it.each<[string, (c: any) => void]>([
+        ['generation', c => { c.trashGeneration = 5; }], ['deletedAt', c => { c.deletedAt = 901; }], ['createdAt', c => { c.createdAt = 101; }], ['scanDate', c => { c.scanDate = '2026-09-21'; }],
+        ['a barcode code', c => { c.barcodes[0].code = 'B'; }], ['a missing barcode', c => { c.barcodes.pop(); }], ['a barcode birth', c => { c.barcodes[0].createdAt = 101; }],
+        ['a scan intent', c => { c.barcodes[0].scanIntent = 'scan-z'; }], ['a restore time', c => { c.barcodes[1].restoredAt = 301; }]
+    ])('another %s is another lifecycle', (_label, change) => {
+        const other = copy(); change(other);
+        expect(cleanupTrashLifecycleMatches(other, copy())).toBe(false);
+        expect(cleanupTrashLifecycleMatches(copy(), other)).toBe(false);
+    });
+    it.each([[null], [undefined], [{}]])('an absent copy (%s) never matches', (absent) => {
+        expect(cleanupTrashLifecycleMatches(absent, copy())).toBe(false);
+        expect(cleanupTrashLifecycleMatches(copy(), absent)).toBe(false);
+    });
 });

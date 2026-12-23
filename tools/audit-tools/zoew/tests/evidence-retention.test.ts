@@ -209,6 +209,16 @@ function seedRegistry(id: Record<string, string>) {
     return { ZTLIVE: { v: 2, intent: id.b, actorUid: 'u', birth: OLD }, ZTREL2: { v: 2, intent: id.h, actorUid: 'u', birth: OLD } };
 }
 
+it.each(['scanHistory', 'deletedItems'] as const)('ទិដ្ឋភាព %s នៅបង្ហាញធាតុដែល Server អានថាគ្មាន ➜ ភស្តុតាងរបស់វានៅរក្សាទុក', async view => {
+    const id = seed();
+    if (view === 'scanHistory') dataState.scanHistory = [...dataState.scanHistory, { id: 'row_gone' }] as any;
+    else dataState.deletedItems = [...dataState.deletedItems, { id: 'row_gone' }, { id: 'trash_gone' }] as any;
+    expect(await runEvidenceRetentionSweep()).toBe(view === 'scanHistory' ? 3 : 2);
+    expect(keys('zoew_trash_consumptions')).toContain('row_gone');
+    expect(keys('zoew_registry_releases').includes(id.g)).toBe(view === 'deletedItems');
+    expect(lab.deletes.sort()).toEqual([...view === 'scanHistory' ? ['zoew_registry_releases/' + id.g] : [], 'zoew_scan_operations/' + id.a, 'zoew_scan_operations/' + id.e].sort());
+});
+
 it('ច្រកទ្វារ ៖ នាឡិកា server មិនទុកចិត្ត · ទិដ្ឋភាពធុងសំរាមចាស់ · ចន្លោះពេល ➜ មិនលុប', async () => {
     seed();
     firebaseState.serverClockTrusted = false;

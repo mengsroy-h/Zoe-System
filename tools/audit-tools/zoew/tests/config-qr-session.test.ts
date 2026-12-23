@@ -138,6 +138,19 @@ it('ជ្រើសរូប QR ថ្មី៖ FileReader ចាស់មកយ
 });
 
 
+it.each([[true, 1], [false, 0]])('រូប QR ដែលឧបករណ៍អានមិនបាន (ផ្ទាំងនៅបើក %s) ➜ ប្រាប់បុគ្គលិក %i ដង ហើយមិនភ្ជាប់អ្វី', async (open, told) => {
+    const readers: any[] = [];
+    vi.stubGlobal('FileReader', class { onload: any; onerror: any; readAsDataURL() { readers.push(this); } });
+    uiState.modalDisplay = { configModal: 'flex' };
+    decodeConfigQrImage({ target: { files: [new Blob(['broken'])] } });
+    if (!open) uiState.modalDisplay = {};
+    readers[0].onerror(); await turn();
+    expect(toast).toHaveBeenCalledTimes(told);
+    if (told) expect(toast.mock.calls[0][0]).toContain('មិនអាចអានរូបភាពនេះបាន');
+    expect(decode).not.toHaveBeenCalled(); expect(connect).not.toHaveBeenCalled();
+    uiState.modalDisplay = {};
+});
+
 it.each(['current', 'closed', 'stale-error'] as const)('រូប QR៖ %s រក្សាម្ចាស់សំណើអានឯកសារ', async mode => {
     const readers: any[] = [];
     vi.stubGlobal('FileReader', class { onload: any; onerror: any; readAsDataURL() { readers.push(this); } });

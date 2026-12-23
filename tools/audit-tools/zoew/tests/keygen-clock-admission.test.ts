@@ -52,7 +52,7 @@ function keygen(h){
     openSecureKeySetup:async id=>{c.__effects.setupOpened=id;},
     hasUncopiedKeypair:()=>false,lockKeygenSession(){},logoutApp(){c.__effects.logout++;},sbAdminReset(){},sbAdminRevoke(){}
   });
-  const names=['RELEASE_PENDING_TEXT','serverTimeOffsetMs','serverTimeSynced','serverTimeSyncWaiters','infoListenerGeneration','INFO_LISTENER_KEY_CONNECTED','INFO_LISTENER_KEY_OFFSET','infoListenerFailedPaths','LICENSE_APP_CODE','LICENSE_SEAT_SLOT_NAMES','LICENSE_SEAT_MAX','signingPrivateKeyJwk','signingKeyLastUseAt','SIGNING_KEY_IDLE_MS','isGeneratingKey','generateKeyOwner','lastGeneratedKey','KEYGEN_IDLE_LOGOUT_MS','keygenLastActivityAt','SB_TENANT_DAYS_MAX','SB_BRANCH_CODE_RE','SB_RESTORE_MODES','SB_ADMIN_IDLE_MS','sbAdminBusy','sbAdminGeneration','sbAdminLastUseAt'];
+  const names=['RELEASE_PENDING_TEXT','ADMIN_WRITE_PENDING_TEXT','serverTimeOffsetMs','serverTimeSynced','serverTimeSyncWaiters','infoListenerGeneration','INFO_LISTENER_KEY_CONNECTED','INFO_LISTENER_KEY_OFFSET','infoListenerFailedPaths','LICENSE_APP_CODE','LICENSE_SEAT_SLOT_NAMES','LICENSE_SEAT_MAX','signingPrivateKeyJwk','signingKeyLastUseAt','SIGNING_KEY_IDLE_MS','isGeneratingKey','generateKeyOwner','lastGeneratedKey','KEYGEN_IDLE_LOGOUT_MS','keygenLastActivityAt','SB_TENANT_DAYS_MAX','SB_BRANCH_CODE_RE','SB_RESTORE_MODES','SB_ADMIN_IDLE_MS','sbAdminBusy','sbAdminGeneration','sbAdminLastUseAt'];
   const committedRows=new Map();
   c.fetch=async url=>{const u=new URL(String(url));if(u.origin==='https://synthetic-license.firebaseio.com' && committedRows.has(u.pathname))return response(committedRows.get(u.pathname));if(String(url)==='https://synthetic-license.firebaseio.com/license_keys/ZOE/SYNTHETICKEY123456789.json')return response({expiresAt:c.__expires||T+DAY,maxDevices:1,revoked:false});throw Error('Unexpected fixture route: '+url);};
   let fetchFixture=c.fetch;
@@ -61,7 +61,7 @@ function keygen(h){
     if(u.origin==='https://synthetic-license.firebaseio.com' && committedRows.has(u.pathname))return response(committedRows.get(u.pathname));
     return fetchFixture(url,init);
   },set:fixture=>{fetchFixture=fixture;}});
-  const functions=['publishSecureGeneratedKey','seatSellerContext','seatSellerRow','requireLegacySeat','routeSecureSeatLifecycle','databaseUrlOf','isFirebaseDatabaseHost','fetchWithTimeout','getTrustedServerNow','captureKeygenClock','keygenClockIsCurrent','getServerNow','waitForServerTimeSync','serverClockOffsetIsFromServer','detachInfoListeners','attachInfoListeners','seatLimitOf','generateLicenseKey','confirmExtendKey','releaseKeySeat','sbRestoreScopeBase','sbCreateTenant','elapsedSince','noteSigningKeyActivity','expireIdleSigningKey','noteKeygenActivity','expireIdleKeygenSession','khmerMinutes','expireIdleSbAdmin','sbAdminActivity'];
+  const functions=['publishSecureGeneratedKey','seatSellerContext','seatSellerRow','requireLegacySeat','routeSecureSeatLifecycle','databaseUrlOf','isFirebaseDatabaseHost','fetchWithTimeout','getTrustedServerNow','captureKeygenClock','keygenClockIsCurrent','getServerNow','waitForServerTimeSync','readExpiresAtViaRest','serverClockOffsetIsFromServer','detachInfoListeners','attachInfoListeners','seatLimitOf','generateLicenseKey','confirmExtendKey','releaseKeySeat','sbRestoreScopeBase','sbCreateTenant','elapsedSince','noteSigningKeyActivity','expireIdleSigningKey','noteKeygenActivity','expireIdleKeygenSession','khmerMinutes','expireIdleSbAdmin','sbAdminActivity'];
   const listeners={};
   c.__fb={off(){},onValue:(r,cb)=>listeners[r]=cb,ref:(d,p)=>p||'root',update:async (p,u)=>c.__effects.writes.push({p,u}),runTransaction:async(p,updater)=>{const val=updater(c.__expires);c.__effects.writes.push({p,val});return{committed:true,snapshot:{val:()=>val}};}};
   let updateFixture=c.__fb.update;
@@ -106,6 +106,12 @@ it('Generate៖ ម៉ោងត្រឹមត្រូវរក្សាហត�
   expect(written(h)[0].expiresAt).toBe(p.payload.exp*1000);
   expect(written(h)[1].issuedAt).toBe(p.payload.iat*1000);
   expect(p.payload.exp-p.payload.iat).toBe(30*86400);
+});
+it.each([['3',3],['2.9',2],['5',5],['99',5],['0',1],['',1],['abc',1]])('Generate៖ ប្រអប់ចំនួនឧបករណ៍ «%s» ➜ Key ថ្មីអនុញ្ញាត %i',async(typed,allowed)=>{
+  const {h}=await signer();h.c.document.getElementById('genDevicesInput').value=typed;
+  await settle(h,()=>h.c.generateLicenseKey());
+  expect(h.c.__effects.writes).toHaveLength(1);
+  expect(written(h)[0]).toMatchObject({maxDevices:allowed,revoked:false,seatProtocol:2});
 });
 for(const skew of [-400*DAY,400*DAY]) it('Generate៖ clock skew '+skew+' មិនចេញ Key',async()=>{
   const {h}=await signer();h.shift(skew);await settle(h,()=>h.c.generateLicenseKey());
@@ -201,6 +207,54 @@ it('Extend៖ server correction ធំមុន updater បោះបង់ snaps
     if(val!==undefined)h.c.__effects.writes.push({p,val});return{committed:val!==undefined,snapshot:{val:()=>val}};
   };
   await extend(h);expect(h.c.__effects.writes).toHaveLength(0);
+});
+const EXTEND_ID='SYNTHETICKEY123456789';
+async function extendOutcome(h, apps: Record<string, (updater: (current: unknown) => unknown) => unknown>, readBack: Record<string, unknown> = {}) {
+  h.sync();h.c.__expires=T+DAY;h.c.__paths=Object.keys(apps);
+  vm.runInContext("keyListCache=[{id:'"+EXTEND_ID+"',paths:__paths,perApp:Object.fromEntries(__paths.map(p=>[p,{expiresAt:__expires}]))}]",h.c);
+  h.c.document.getElementById('extendDaysInput').value='30';
+  h.c.fetch=async url=>{
+    const path=new URL(String(url)).pathname;
+    if(path==='/license_keys/ZOE/'+EXTEND_ID+'.json')return response({expiresAt:T+DAY,maxDevices:1,revoked:false});
+    const app=(/^\/license_keys\/([A-Z]+)\/SYNTHETICKEY123456789\/expiresAt\.json$/.exec(path)||[])[1];
+    if(!app||!(app in readBack))throw Error('offline');
+    return response(readBack[app]);
+  };
+  h.c.__fb.runTransaction=async(ref,updater)=>apps[String(ref).split('/')[1]](updater);
+  await settle(h,()=>h.c.confirmExtendKey());
+  return {alerts:h.c.__effects.alerts.join('\n'),toasts:h.c.__effects.toasts.join('\n')};
+}
+const commits=(current: unknown)=>(updater: (current: unknown) => unknown)=>{const val=updater(current);return{committed:val!==undefined,snapshot:{val:()=>val===undefined?current:val}};};
+const rejects=()=>{throw Error('disconnect');};
+const NEXT=T+31*DAY, SHOWN_DATE=new Date(NEXT).toLocaleDateString('km-KH',{timeZone:'Asia/Phnom_Penh'});
+it('Extend៖ ជោគជ័យគ្រប់ App បង្ហាញថ្ងៃផុតកំណត់ថ្មី ដោយគ្មានសារកំហុស',async()=>{
+  const seen=await extendOutcome(keygen(env()),{ZOE:commits(T+DAY),ZKG:commits(T+DAY)});
+  expect(seen.alerts).toBe('');expect(seen.toasts).toContain('បានបន្ថែមសុពលភាពរួចរាល់');expect(seen.toasts).toContain(SHOWN_DATE);
+});
+it('Extend៖ App មួយបរាជ័យ មិនប្រាប់ថារួចរាល់ ហើយប្រាប់ឈ្មោះ App ដែលនៅខ្វះតែប៉ុណ្ណោះ',async()=>{
+  const seen=await extendOutcome(keygen(env()),{ZOE:commits(T+DAY),ZKG:rejects},{ZKG:T+DAY});
+  expect(seen.toasts).toBe('');expect(seen.alerts).toContain('ជោគជ័យមិនពេញលេញ');expect(seen.alerts).toContain('App: ZKG');expect(seen.alerts).not.toContain('ZOE');
+});
+it('Extend៖ គ្រប់ App បរាជ័យ មិនប្រាប់ថាជោគជ័យមួយផ្នែក',async()=>{
+  const seen=await extendOutcome(keygen(env()),{ZOE:rejects,ZKG:rejects},{ZOE:T+DAY,ZKG:T+DAY});
+  expect(seen.toasts).toBe('');expect(seen.alerts).toBe('មិនអាចធ្វើបច្ចុប្បន្នភាពបានទេ!');
+});
+it('Extend៖ ការឆ្លើយតបបាត់ តែ Server មានថ្ងៃថ្មី រាប់ជាជោគជ័យ',async()=>{
+  const seen=await extendOutcome(keygen(env()),{ZOE:rejects},{ZOE:NEXT});
+  expect(seen.alerts).toBe('');expect(seen.toasts).toContain(SHOWN_DATE);
+});
+for(const [label,readBack] of [['អាន Server មិនបាន',{}],['Server មានថ្ងៃដែលមិនស្គាល់',{ZOE:T+5*DAY}]] as Array<[string,Record<string,unknown>]>) it('Extend៖ ការឆ្លើយតបបាត់ ហើយ'+label+' ប្រាប់ថាមិនទាន់ដឹងលទ្ធផល',async()=>{
+  const h=keygen(env());const seen=await extendOutcome(h,{ZOE:rejects,ZKG:commits(T+DAY)},readBack);
+  expect(seen.toasts).toBe('');expect(h.c.__effects.alerts).toEqual([vm.runInContext('ADMIN_WRITE_PENDING_TEXT',h.c)]);
+});
+it('Extend៖ ថ្ងៃផុតកំណត់ដែលឧបករណ៍ផ្សេងកែរួច មិនត្រូវសរសេរពីលើ',async()=>{
+  const h=keygen(env());let written: unknown='unset';
+  const seen=await extendOutcome(h,{ZOE:commits(T+DAY),ZKG:updater=>{written=updater(T+9*DAY);return{committed:written!==undefined,snapshot:{val:()=>T+9*DAY}};}});
+  expect(written).toBeUndefined();expect(seen.toasts).toBe('');expect(seen.alerts).toContain('ត្រូវបានកែពីឧបករណ៍ផ្សេង');expect(seen.alerts).toContain('ZKG');expect(seen.alerts).not.toContain('ZOE');
+});
+it('Extend៖ Key ដែលបាត់លើ Server មិនប្រាប់ថាជោគជ័យ',async()=>{
+  const seen=await extendOutcome(keygen(env()),{ZOE:commits(null)});
+  expect(seen.toasts).toBe('');expect(seen.alerts).toContain('Key នេះលែងមានលើ Server');
 });
 async function release(h, options: { outcome?: string; releasedAt?: number; afterPatch?: () => void; stale?: boolean } = {}) {
   h.c.__shownAt=T-3*DAY;

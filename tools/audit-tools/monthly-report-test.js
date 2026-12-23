@@ -188,7 +188,8 @@ scenario('មូលដ្ឋានតែមួយ ៖ ខែចាស់ជា�
     });
     const months = vm.runInContext('monthlyReportAvailableMonths()', sandbox);
     ok('⛔ ខែ 2026-01 (គ្មានក្នុង node ខែ) នៅតែជ្រើសបាន', months.indexOf('2026-01') !== -1, JSON.stringify(months));
-    ok('បញ្ជីខែតម្រៀបថ្មីមុនគេ', months[0] === '2026-09', JSON.stringify(months));
+    ok('⛔ ខែ 2026-07 · 2026-08 (មានតែក្នុង node ខែ គ្មានទិន្នន័យថ្ងៃ) ក៏ជ្រើសបាន ហើយបញ្ជីពេញលេញតម្រៀបថ្មីមុនគេ',
+        JSON.stringify(months) === JSON.stringify(['2026-09', '2026-08', '2026-07', '2026-01']), JSON.stringify(months));
     const r = build('2026-01');
     ok('ខែចាស់មាន ២ ថ្ងៃ', r.days.length === 2, r.days.length);
     ok('ចំណូល COD ខែចាស់ = 22.5', r.totals.cod === 22.5, r.totals.cod);

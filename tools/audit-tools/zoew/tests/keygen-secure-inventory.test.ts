@@ -138,6 +138,29 @@ describe('បញ្ជីឧបករណ៍សុវត្ថិភាពរប�
         expect(document.querySelector('.secure-seat-count')).toBeNull();
         expect((document.getElementById('secureSeatInventoryRefresh') as HTMLButtonElement).disabled).toBe(false);
     });
+    it.each([['លើសកម្រិត Key', 'd4'], ['ឈ្មោះមិនស្គាល់', 'd9']])('កៅអី%s ក្នុងចម្លើយ Server ➜ ប្រាប់ថាផ្ទៀងមិនបាន មិនលាក់វាដោយស្ងាត់', async (_label, slot) => {
+        const h = await harness();
+        await h.ctx.openSecureSeatInventory(keyId);
+        expect(document.querySelector('.secure-seat-count')?.textContent).toContain('1/3');
+        (h.state as any).seats = { d1: { publicKey: h.publicKey }, [slot]: { publicKey: h.publicKey } };
+        await h.ctx.refreshSecureSeatInventory();
+        expect(document.querySelector('.secure-seat-count')).toBeNull();
+        expect(document.getElementById('secureSeatInventoryStatus')?.textContent).toContain('មិនអាចផ្ទៀង');
+    });
+
+    it('ផ្ទាំងដែលបើកក្រោយនៅលើផ្ទាំងបើកមុន ទោះលំដាប់ក្នុង HTML ផ្ទុយ ហើយបើកម្ដងទៀតឡើងមកលើ', async () => {
+        const h = await harness();
+        const [first, second, third] = Array.from(document.querySelectorAll('.modal')).map(modal => modal.id).filter(Boolean);
+        const level = (id: string) => Number(document.getElementById(id)!.style.zIndex);
+        const stack = () => Array.from(document.querySelectorAll('.modal.active')).map(modal => modal.id).sort((a, b) => level(a) - level(b));
+        for (const id of [third, first, second]) h.ctx.openModalHelper(id);
+        expect(stack()).toEqual([third, first, second]);
+        expect(new Set(stack().map(level)).size).toBe(3);
+        h.ctx.openModalHelper(third);
+        expect(stack()).toEqual([first, second, third]);
+        expect(new Set(stack().map(level)).size).toBe(3);
+    });
+
     it('មិនប្រើបញ្ជី Firebase សម្រាប់ marker ចាស់ និងបង្ហាញស្ថានភាពមិនទាន់ត្រៀម', async () => {
         const h = await harness();
         h.ctx.seatSellerRow.mockResolvedValue({ seatProtocol: 1 });

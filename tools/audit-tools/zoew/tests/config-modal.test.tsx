@@ -312,7 +312,9 @@ describe('Setup Link ៖ បិទភ្ជាប់ · កាមេរ៉ា ·
             expect(window.location.search).toBe('');
             expect(typeof securityState.pinTargetAction).toBe('function');
             expect(document.getElementById('configLinkCard')).toBe(null);
+            expect(toastTexts()).toEqual([]);
             step(() => (securityState.pinTargetAction as any)());
+            expect(toastTexts().join('\n')).toContain('ពិនិត្យ Server ខាងក្រោម ហើយចុច «✅ ភ្ជាប់»');
             expect(stored()).toBe(null);
             expect(initFirebase).not.toHaveBeenCalled();
             const card = byId('configLinkCard');

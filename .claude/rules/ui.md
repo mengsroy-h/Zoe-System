@@ -81,11 +81,12 @@ paths:
   header, iOS and other paths · `tools/audit-tools/zoew/tests/more-menu-follow.test.ts` slow device and resnap timing).
   The keyboard closing after the tap blurs the phone search is layout too: within `MORE_MENU_FOLLOW_MAX_MS` of opening and with
   no user input after it, a window `resize` that keeps the width (the Android WebView grows `innerHeight`), a document
-  scroll (`settleDocumentScroll()` back to 0) and a scroll of a box that holds the button once the viewport height differs
-  from opening (`moreMenuViewportKey()`: the box grows and the browser pulls its `scrollTop` back) leave the menu open for the
-  follow loop (`dismissGlobalMoreMenuOnResize()` · `moreMenuResizeDismisses()` · `moreMenuScrollDismisses()`); a width change,
-  new input, a later resize or scroll, or a box scroll with the same viewport height (momentum moves the button) still closes
-  it ⛔ never bind `closeGlobalMoreMenu` to `resize` directly (owner report, APK: «ចុច ... ទៅវាគ្រាន់តែ glitch menu មកបន្តិច …
+  scroll (`settleDocumentScroll()` back to 0) and a scroll of a box that holds the button once the viewport height or the
+  pulled-up search panel differs from opening (`moreMenuViewportKey()`: the box grows and the browser pulls its `scrollTop`
+  back · with an external keyboard or scanner the height stays, yet the panel still slides down and iOS puts `#appPages`
+  back to 0) leave the menu open for the follow loop (`dismissGlobalMoreMenuOnResize()` · `moreMenuResizeDismisses()` ·
+  `moreMenuScrollDismisses()`); a width change, new input, a later resize or scroll, or a box scroll with both unchanged
+  (momentum moves the button) still closes it ⛔ never bind `closeGlobalMoreMenu` to `resize` directly (owner report, APK: «ចុច ... ទៅវាគ្រាន់តែ glitch menu មកបន្តិច …
   មិនបើក menu ទេ» · `tools/audit-tools/zoew/tests/more-menu-keyboard-close.test.ts` · `history-menu-dismiss-test.js`
   `checkMenuSurvivesKeyboardClose()` row, scrolled row and header in Chromium with `innerHeight` 420 ➜ 760).
 - **🩺 ពិនិត្យសុខភាពប្រព័ន្ធ** (drawer): **9** rows, read-only — network · database (`databaseHealthLabel()`) · clock · License

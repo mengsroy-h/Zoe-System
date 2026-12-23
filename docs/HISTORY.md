@@ -109,7 +109,7 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.299] — 2026-12-23 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ (A823–A844)
+### ZoeW [2.50.299] — 2026-12-23 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone (A823–A845)
 
 **ZoeW** (`zoew-v562` ➜ `zoew-v563`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» · «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ»។
 
@@ -120,7 +120,7 @@
 - **`src/app/behaviors/second-tap.ts`** (ថ្មី) `listenSecondTap()` (A834) · **`src/features/stats-modals.ts`** `submitManualAdjustment()` ៖ ពិដាន ±`SCAN_MONEY_MAX` (A832) · ដកលើសចំនួនដែលថ្ងៃនោះមាន ➜ បដិសេធ (A838) · **`src/features/trash.ts`** `trashCodesFoundFirst()` (A839)។
 - **`scanner-input.ts`** `undoPickedValue()` · `watchUnsentRun()` · **`src/ui/more-menu.ts`** `restoreDateFilter()` (A830) · **`src/features/zto-palm-sign.ts`** `tellMissedPalmSignScan()` · `palmSignPhotoPending()` (A831) · **`modal-focus-trap.ts`** · `DailyStatsModal` · `CollectedStatsModal` · `HealthCheckModal` (A829)។
 - **`src/features/entry-ops.ts`** `toggleCloseStatus()` · `deleteSingleItem()` · **`src/features/clear-history.ts`** `clearHistory()` · **`src/domain/barcode.ts`** `rowCodes()` (A835) · **`react-root.css`** `#entryTableResponsive .barcode-tag` · `.phone-title` ៖ `overflow-wrap: anywhere` (A836) · **`zto-palm-sign.ts`** `answerPalmSignScan()` (A837)។
-- **`src/services/history-write.ts`** `revertUnchangedFields()` · **`entry-ops.ts`** · **`barcode-ops.ts`** · **`locker-assign.ts`** ៖ ចម្លើយយឺតប៉ះតែ object ដែលសកម្មភាពនោះបានប្តូរ (A840) · **`restore.ts`** `executeRestoreItem()` បើកធុងសំរាមពេលបញ្ជាក់ · `trashRowBusy()` ➜ ⏳ ក្នុង **`trash/model.ts`** (A841) · **`src/features/parcel-windows.ts`** (ថ្មី) `refreshOpenParcelWindows()` · **`scan-remove.ts`** `refreshScannedRemovalPreview()` (A842) · **`view-state.ts`** `editPriceBusy` · `editPhoneBusy` (A843)។
+- **`src/services/history-write.ts`** `revertUnchangedFields()` · **`entry-ops.ts`** · **`barcode-ops.ts`** · **`locker-assign.ts`** ៖ ចម្លើយយឺតប៉ះតែ object ដែលសកម្មភាពនោះបានប្តូរ (A840) · **`restore.ts`** `executeRestoreItem()` បើកធុងសំរាមពេលបញ្ជាក់ · `trashRowBusy()` ➜ ⏳ ក្នុង **`trash/model.ts`** (A841) · **`src/features/parcel-windows.ts`** (ថ្មី) `refreshOpenParcelWindows()` · **`scan-remove.ts`** `refreshScannedRemovalPreview()` (A842) · **`view-state.ts`** `editPriceBusy` · `editPhoneBusy` (A843) · **`src/ui/more-menu.ts`** `moreMenuViewportKey()` រាប់ការទាញចុះនៃប្រអប់ស្វែងរកផង (A845)។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
@@ -133,12 +133,13 @@
 - «កែទឹកប្រាក់ និងចំនួន» ៖ លើស $100000 ឬ 100000 កញ្ចប់ ➜ បដិសេធ ប្រអប់នៅបើក · ដកលើសចំនួនដែលថ្ងៃនោះមាន ➜ App ប្រាប់ចំនួនដែលមាន ហើយមិនសរសេរអ្វីទេ (មុន ៖ ចំនួនកញ្ចប់រក្សាទុក តែលុយមិនបាន ហើយសារថា «មិនទាន់រក្សាទុកពេញលេញ») · Sign ៖ ការស្កេនពេលកំពុងបញ្ជាក់ ➜ App ប្រាប់ Barcode ដែលមិនបានចូល ហើយផ្ទាំងរង់ចាំរូបដែលកំពុងថត។
 - «✅ បិទ» · «❌ បើក» · «🗑️ លុប» លើជួរ ៖ ផ្ទាំងសួរប្រាប់លេខទូរស័ព្ទ និងចំនួនកញ្ចប់ (មុន ៖ «បញ្ជីនេះ» · «ទិន្នន័យនេះ») · កញ្ចប់ដែលឧបករណ៍ផ្សេងស្កេនចូលជួរពេលផ្ទាំងបើក ➜ App មិនធ្វើ ហើយប្រាប់ឲ្យពិនិត្យម្តងទៀត។
 - ទូរស័ព្ទតូច ឬអក្សរធំក្នុង Android ៖ Barcode និងលេខទូរស័ព្ទវែងចុះបន្ទាត់ក្នុងក្រឡារបស់វា (មុន ៖ បាំងតម្លៃ)។
+- iPhone · iPad (App លើ Home Screen) ភ្ជាប់ម៉ាស៊ីនស្កេន ឬក្តារចុច ៖ ប្រអប់ស្វែងរកទទេកំពុង focus ➜ ចុច «⋯» ➜ ម៉ឺនុយនៅបើកជាប់ប៊ូតុង (មុន ៖ បើកហើយបិទក្នុង ~0.2 វិនាទី ➜ ត្រូវចុចម្តងទៀត)។
 - ធុងសំរាម ៖ រក Barcode ក្នុងជួរដែលមានកញ្ចប់ច្រើន ➜ Barcode ដែលរកឃើញនៅមុខគេ (មុន ៖ ជួរបង្ហាញ ២ លេខផ្សេង ហើយលេខដែលរកលាក់ក្នុង «+N»)។
 - Sign ៖ ស្កេន វាយ ឬជ្រើសរូបកញ្ចប់ដែលផ្ទាំងមិនទទួល (មិនមែនរបស់ផ្ទាំង · Sign រួច · រង់ចាំ ZTO · គ្មានរូប) ➜ សារលោតប្រាប់លេខ Barcode (មុន ៖ លើទូរស័ព្ទតូច ឬផ្តេក សារនៅក្រៅភ្នែក)។
 - ទូរស័ព្ទតូច ឬផ្តេក ៖ អូសក្នុងបញ្ជី ➜ ដល់ប៊ូតុង «បិទ» (ធុងសំរាម · បញ្ជី Barcode) · Tab ៖ វិលត្រឹមចុងពិតនៃផ្ទាំង ហើយបញ្ជីវែងរមូរដោយព្រួញបាន។
 - ឧបករណ៍ ២ ៖ បញ្ជី Barcode និងផ្ទាំង «ដក» ដែលបើកនៅ ប្តូរតាមការបិទ កែតម្លៃ ដក ឬបន្ថែមពីឧបករណ៍ផ្សេង · កញ្ចប់ត្រូវលុប ➜ បញ្ជីបិទ ហើយ App ប្រាប់ (មុន ៖ ផ្ទាំងបង្ហាញស្ថានភាពចាស់រហូតដល់បិទបើកវិញ)។ តម្លៃ ឬលេខទូរស័ព្ទប្តូរពីឧបករណ៍ផ្សេងពេលផ្ទាំងកែបើក ➜ «រក្សាទុក» លើកទី ១ ប្រាប់តម្លៃថ្មី លើកទី ២ ជំនួស (មុន ៖ ជំនួសស្ងាត់ៗ)។
 - បណ្តាញយឺត ៖ បិទផ្ទាំងមុនចម្លើយមកដល់ ➜ ផ្ទាំងនៅបិទ (មុន ៖ បញ្ជី Barcode ឬធុងសំរាមលោតមកបាំងទំព័រស្កេន) · «🔄 ស្តារ» និង «✖️ លុបអចិន្ត្រៃយ៍» ➜ ធុងសំរាមនៅបើក ជួរនោះបង្ហាញ ⏳ (មុន ៖ គ្មានអ្វីប្រាប់រហូតដល់ចប់) · «រក្សាទុក» ចុច ២ ដង ➜ រក្សាទុកម្តង សារមួយ (មុន ៖ «មិនបានកែតម្លៃទេ» ទាំងតម្លៃបានរក្សាទុក)។
-- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/late-answer-view.test.ts` (ថ្មី ៣៥) · `tools/audit-tools/zoew/tests/web-back.test.tsx` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` (ថ្មី ២) · `tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx` (ថ្មី ៣) · `tools/audit-tools/zoew/tests/list-text-fit-browser.test.ts` (ថ្មី ៧) · `ask-dialog-scanner.test.tsx` · `scanner-every-page.test.tsx` · `modal-focus-trap.test.ts` · `manual-adjust-single-flight.test.ts` · `trash-reason-filter.test.tsx` · `sheet-list-pull-flow.test.ts` · `zto-palm-sign.test.tsx` · `hardware-scanner.test.tsx` · `native/sign-camera-cleanup.test.tsx` · `palm-sign-outbox.test.tsx` · `label-printer.test.ts`។
+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/late-answer-view.test.ts` (ថ្មី ៣៥) · `tools/audit-tools/zoew/tests/web-back.test.tsx` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` (ថ្មី ២) · `tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx` (ថ្មី ៣) · `tools/audit-tools/zoew/tests/list-text-fit-browser.test.ts` (ថ្មី ៧) · `more-menu-keyboard-close.test.ts` · `history-menu-dismiss-test.js` · `ask-dialog-scanner.test.tsx` · `scanner-every-page.test.tsx` · `modal-focus-trap.test.ts` · `manual-adjust-single-flight.test.ts` · `trash-reason-filter.test.tsx` · `sheet-list-pull-flow.test.ts` · `zto-palm-sign.test.tsx` · `hardware-scanner.test.tsx` · `native/sign-camera-cleanup.test.tsx` · `palm-sign-outbox.test.tsx` · `label-printer.test.ts`។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (PWA) ៖ បើកប្រអប់ ➜ អូស ឬចុច Back ➜ ប្រអប់បិទ App នៅបើក · ចុច Back ម្តងទៀត ➜ App បង្រួម · ម៉ាស៊ីនស្កេនពិត ៖ អូសបញ្ជីឡើងលើទំព័រស្កេន ➜ ស្កេន ➜ ប្រអប់កញ្ចប់បើក។
 
 ### ZoeW [2.50.298] — 2026-12-23 · 🧪 QA គ្រប់មុខងារហាង ៖ ថ្ងៃអនាគត · អត្រាប្រាក់ · ថ្ងៃថ្មី · លេខខ្មែរ · ស្កេនគ្មានបណ្ដាញ · ធុងសំរាម (A815–A822)
@@ -628,9 +629,9 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ និងគ្រប់ជ្រុងជ្រោយ» (A829–A844 · ZoeW 2.50.299)
+### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ និងគ្រប់ជ្រុងជ្រោយ» (A829–A845 · ZoeW 2.50.299)
 
-> វាស់លើ App ពិតក្នុង Chromium ដោយម្រាមពិត (CDP) · mouse · ក្តារចុច · ម៉ាស៊ីនស្កេនក្លែង ៖ ផ្ទាំង ៣៨ × ទំហំ ៦ × ភ្លឺ/ងងឹត · អូសបញ្ជីគ្រប់ផ្ទាំងដល់ចុង · ស្កេនក្នុងគ្រប់ផ្ទាំង និងគ្រប់ប្រអប់ដែល focus · Tab ជុំវិញគ្រប់ផ្ទាំង · ចុច ២ ដងលើគ្រប់ប៊ូតុង · បង្វិលអេក្រង់ពេលផ្ទាំងនីមួយៗបើក · ចុចឲ្យជាប់ · ម្រាម ២ · អក្សរជាន់គ្នាលើ ១០ ទំហំ × អក្សរ ១០០% និង ១៣០% · ថ្ងៃលក់ចៃដន្យដោយប៊ូតុងពិតលើទូរស័ព្ទ ២ គ្រឿង ជាមួយ Firebase emulator (rules ពិត) និង PostgreSQL ពិត ៖ ក្រោយជំហាននីមួយៗ ledger ថ្ងៃ/ខែ · registry · «យករួច» · អេក្រង់ទាំង ២ ផ្ទៀងជាមួយគំរូដាច់ដោយឡែក · ទូរស័ព្ទ ២ គ្រឿងចុចព្រមគ្នាលើកញ្ចប់ដដែល ឬម្នាក់បើកផ្ទាំងម្នាក់កែ · បណ្តាញយឺត 300 និង 1200ms។ បញ្ហា ១៥ ខាងក្រោមត្រូវបង្កើតឡើងវិញមុនកែ។
+> វាស់លើ App ពិតក្នុង Chromium · WebKit · Firefox ដោយម្រាមពិត (CDP · Chromium) · mouse · ក្តារចុច · ម៉ាស៊ីនស្កេនក្លែង ៖ ផ្ទាំង ៣៨ × ទំហំ ៦ × ភ្លឺ/ងងឹត · អូសបញ្ជីគ្រប់ផ្ទាំងដល់ចុង · ស្កេនក្នុងគ្រប់ផ្ទាំង និងគ្រប់ប្រអប់ដែល focus · Tab ជុំវិញគ្រប់ផ្ទាំង · ចុច ២ ដងលើគ្រប់ប៊ូតុង · បង្វិលអេក្រង់ពេលផ្ទាំងនីមួយៗបើក · ចុចឲ្យជាប់ · ម្រាម ២ · អក្សរជាន់គ្នាលើ ១០ ទំហំ × អក្សរ ១០០% និង ១៣០% · ថ្ងៃលក់ចៃដន្យដោយប៊ូតុងពិតលើទូរស័ព្ទ ២ គ្រឿង ជាមួយ Firebase emulator (rules ពិត) និង PostgreSQL ពិត ៖ ក្រោយជំហាននីមួយៗ ledger ថ្ងៃ/ខែ · registry · «យករួច» · អេក្រង់ទាំង ២ ផ្ទៀងជាមួយគំរូដាច់ដោយឡែក · ទូរស័ព្ទ ២ គ្រឿងចុចព្រមគ្នាលើកញ្ចប់ដដែល ឬម្នាក់បើកផ្ទាំងម្នាក់កែ · បណ្តាញយឺត 300 និង 1200ms (រក្សាទុកពីជួរស្កេន ៖ Firebase នៅ 300ms ≈ 5.2 · 11 · 16.6 វិនាទី សម្រាប់ ១ · ២ · ៣ Barcode ហើយនៅ 1200ms ≈ 20 វិនាទីក្នុងមួយ Barcode · Supabase 0.5–1.2 វិនាទី)។ បញ្ហា ១៧ ខាងក្រោមត្រូវបង្កើតឡើងវិញមុនកែ។
 
 - **A834 · ចុច ២ ដងលឿន ➜ ការចុចទី ២ ធ្លាក់លើអ្វីដែលមកជំនួស (High · ម្រាម និង mouse)**៖ ផ្ទាំងបិទ/បើកភ្លាម គ្មានការការពារ។ វាស់បាន ៖ បិទផ្ទាំង ២៤ ប្រភេទ ➜ ការចុចទី ២ ចូលទំព័រ ឬផ្ទាំងខាងក្រោយទាំង ២៤ (រួមទាំង «📞 ខល» របស់អតិថិជនផ្សេង) · `askInApp()` (A814 · A823) ដាក់ «ត្រឡប់ក្រោយ» ត្រង់ប៊ូតុងដែលទើបចុច ➜ ចុច ២ ដង = ផ្ទាំងបើកហើយបិទ មិនដែលបានការ (`confirm()` របស់ browser មិនមានបញ្ហានេះ) · ជួរស្កេន «✕» ➜ Barcode ២ បាត់ស្ងាត់ៗ។ មុនកែ តេស្តធ្លាក់ ៨/១២។ ⛔ ប៊ូតុងដដែលនៅដដែល ➜ រាល់ការចុចនៅរាប់។
 - **A835 · សំណួរបិទ/លុបជួរ មិនប្រាប់ថាជួរណា (Medium · ឧបករណ៍ ២)**៖ «បិទបញ្ជីនេះ» · «លុបទិន្នន័យនេះ» គ្មានលេខទូរស័ព្ទ ខណៈលើ Android ជួរអាចរំកិលមួយជួរមុនម្រាមប៉ះ (មើលបន្ទាត់ «មិនកែ» ខាងក្រោម)។ ផ្ទាំងសួរមិនបង្អាក់ JavaScript (A814) ➜ កញ្ចប់ទី ៤ ដែលឧបករណ៍ផ្សេងស្កេនចូលជួរពេលផ្ទាំងបើក ត្រូវបិទ ឬលុបជាមួយ ទាំងអតិថិជនយកតែ ៣។ មុនកែ តេស្តថ្មីធ្លាក់ ៤/៧។
@@ -643,6 +644,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A842 · ផ្ទាំងដែលបើកនៅមិនប្តូរតាមឧបករណ៍ផ្សេង (High · ឧបករណ៍ ២)**៖ បញ្ជី Barcode គូរតែពេលបើក ➜ ៧ ស្ថានភាព (បិទ · តម្លៃ · ដក · បន្ថែម · លុប · ផ្ទាំង «ដក») នៅចាស់ទាំងអស់ លើ Supabase និង Firebase ➜ ប៊ូតុងធ្វើអ្វីផ្ទុយពីពាក្យលើវា · ផ្ទាំងកែតម្លៃ ឬលេខសរសេរជាន់អ្វីដែលឧបករណ៍ផ្សេងទើបរក្សាទុកដោយមិនប្រាប់។
 - **A843 · «រក្សាទុក» ចុច ២ ដងពេលបណ្តាញយឺត (Medium)**៖ ការចុចទី ២ ឃើញសោរបស់ការចុចទី ១ ➜ «មិនបានកែតម្លៃទេ» ទាំងតម្លៃចូលរួច · រក្សាទុកតម្លៃ ឬសម្គាល់ហៅលើកញ្ចប់ដែលបាត់ ➜ ផ្ទាំងបិទដោយគ្មានសារ។ មុនកែ តេស្ត A840–A843 ធ្លាក់ ២៦/៣៥ (៩ ដែលឆ្លងជា control)។
 - **A844 · សំណួរ «ទាញបញ្ជីពី Sheet» លោតឡើងដោយឯងក្រោយរង់ចាំបណ្តាញ (Medium · ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Enter)**៖ សំណួរផ្សេងៗដែលនៅប្រើ `confirm()` ឡើងភ្លាមពេលចុច តែមួយនេះឡើងពេល Sheet ឆ្លើយ ➜ បុគ្គលិកកំពុងស្កេនកញ្ចប់ផ្សេង ➜ Enter របស់ម៉ាស៊ីនយល់ព្រម ហើយ Barcode ដល់ ៣០០ ចូលជួរ។
+- **A845 · ម៉ឺនុយ «⋯» បិទដោយខ្លួនឯង (Medium · iPhone · iPad App លើ Home Screen · ម៉ាស៊ីនស្កេន ឬក្តារចុចខាងក្រៅ)**៖ ចុច «⋯» ពេលប្រអប់ស្វែងរកទទេកំពុង focus ➜ ប្រអប់ទាញចុះ ➜ `settleIOSSearchPullDown()` ដាក់ `#appPages` ទៅ 0 ➜ `scroll` លើធាតុដែលផ្ទុកប៊ូតុង ហើយគ្មាន keyboard លើអេក្រង់ ➜ កម្ពស់ដដែល ➜ រាប់ជា momentum ➜ ម៉ឺនុយបិទនៅ ~175ms។ ឃើញតែលើ WebKit ពិត (Chromium មិន re-snap)។ អ្នកយាមក្លែង re-snap ៖ មុនកែធ្លាក់ ៤/១១៦ និង ១/១០។ កំហុសនេះមានតាំងពី `main`។
 - **A839 · រក Barcode ក្នុងធុងសំរាម ➜ ឃើញជួរ តែមិនឃើញលេខ (Low · UX)**៖ កញ្ចប់លុបព្រមគ្នារបស់អតិថិជនតែមួយរួមជាជួរមួយ បង្ហាញតែ ២ លេខដំបូង និង «+N» ➜ បុគ្គលិកមិនដឹងថាជួរនោះមានលេខដែលរក មុនចុចស្តារ ឬលុបអចិន្ត្រៃយ៍។
 - **A830 · ស្កេនពេលប្រអប់ថ្ងៃ ខែ ឬបញ្ជីជ្រើសកំពុង focus (Medium)**៖ លេខ Barcode ប្តូរថ្ងៃតម្រង (បញ្ជីទទេ) ឬប្តូរទូ ហើយការស្កេនបាត់គ្មានសារ · ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab លើទំព័រទិន្នន័យ ☰ 🔔 ➜ គ្មានសារដែរ។ អ្នកវាយថ្ងៃដោយដៃ (≤ ១០ គ្រាប់) មិនប៉ះ។
 - **A831 · Sign ៖ ការស្កេនបាត់ស្ងាត់ពេលផ្ទាំងបញ្ជាក់ ZTO បើក (Medium)**៖ `acceptPalmSignBarcode()` ត្រឡប់ `false` គ្មានសារ · ផ្ទាំងបិទមុនរូបទី ២ ថតចប់ ➜ រូបបាត់។
@@ -1075,7 +1077,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `google-sheets-cache-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `hang-guard` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `health-check-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `history-menu-dismiss-test` | — | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `history-menu-dismiss-test` | ផ្នែក ១ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `history-patch-retry-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `html-sink-escaping` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `idtoken-fixture` | — | ផ្នែក ៧ · ផ្នែក ៨ |
@@ -1432,7 +1434,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/money-multidevice-oracle.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/monthly-report-live-view.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/more-menu-follow.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/more-menu-keyboard-close.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/more-menu-keyboard-close.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/more-menu-scroll.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/native-durable-write.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/native-live-failure.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

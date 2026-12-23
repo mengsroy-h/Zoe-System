@@ -37,7 +37,7 @@ export function moreMenuOpenedWidth(): number {
 
 export function moreMenuViewportKey(): string {
     const view = window.visualViewport;
-    return window.innerHeight + ':' + (view ? view.height : '');
+    return window.innerHeight + ':' + (view ? view.height : '') + ':' + uiState.dataPanelSearchFocus;
 }
 
 export function moreMenuOpenedViewport(): string {

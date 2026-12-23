@@ -28,7 +28,7 @@ function openOnRowButton() {
 
 describe('ម៉ឺនុយ … ⋮ ↔ keyboard បិទ (APK)', () => {
     beforeEach(() => { setWidth(393); setHeight(420); });
-    afterEach(() => { closeGlobalMoreMenu(); uiState.flush(); document.body.innerHTML = ''; });
+    afterEach(() => { closeGlobalMoreMenu(); uiState.dataPanelSearchFocus = false; uiState.flush(); document.body.innerHTML = ''; });
 
     it('⛔ resize ទទឹងដដែល (keyboard បិទ) ក្រោយបើក ➜ ម៉ឺនុយនៅបើក', () => {
         openOnRowButton();
@@ -78,6 +78,16 @@ describe('ម៉ឺនុយ … ⋮ ↔ keyboard បិទ (APK)', () => {
     it('⛔ keyboard បិទ ➜ កម្ពស់អេក្រង់កើន ➜ ធាតុដែលផ្ទុកប៊ូតុង (តារាង · ទំព័រ) ត្រូវ browser ទាញ scrollTop មកវិញ ➜ ម៉ឺនុយនៅបើក', () => {
         const { table } = openOnRowButton();
         setHeight(760);
+        expect(layers.moreMenuScrollDismisses(table)).toBe(false);
+        layers.noteMoreMenuInput({ type: 'pointerdown', target: table } as unknown as Event);
+        expect(layers.moreMenuScrollDismisses(table)).toBe(true);
+    });
+
+    it('⛔ ប្រអប់ស្វែងរកទទេទាញចុះក្រោយចុច ខណៈកម្ពស់អេក្រង់ដដែល (iPhone · iPad ភ្ជាប់ម៉ាស៊ីនស្កេន ➜ គ្មាន keyboard លើអេក្រង់) ➜ ទំព័រដែលផ្ទុកប៊ូតុងរមូរ ➜ ម៉ឺនុយនៅបើក · input ថ្មី ➜ បិទ', () => {
+        uiState.dataPanelSearchFocus = true;
+        const { table } = openOnRowButton();
+        expect(layers.moreMenuScrollDismisses(table)).toBe(true);
+        uiState.dataPanelSearchFocus = false;
         expect(layers.moreMenuScrollDismisses(table)).toBe(false);
         layers.noteMoreMenuInput({ type: 'pointerdown', target: table } as unknown as Event);
         expect(layers.moreMenuScrollDismisses(table)).toBe(true);

@@ -1033,7 +1033,7 @@ function firstBody(requests) {
     console.log('\n== ១០. ខាង Client ៖ ការចាត់ថ្នាក់ ៤ ក្រុម ==');
     // ═════════════════════════════════════════════════════════════════════
     const NEEDED = ['classifyZtoListRows', 'ztoListRowOf', 'ztoListMoneyOf', 'ztoListSignedRowIndex', 'barcodeRegistryKey', 'pickupBarcodeKey',
-        'normalizeStoredPhone', 'normalizeOneStoredPhone',
+        'normalizeStoredPhone', 'normalizeOneStoredPhone', 'latinDigits',
         'ztoScanStampMillis', 'appZoneWallClockToMillis', 'appZoneParts',
         'barcodeAbandonIsRipe', 'barcodeAbandonBasis', 'itemAbandonRipeAt', 'trashRetentionMs', 'ztoPickupVerdictOf', 'ztoListSignedVerdict', 'ztoListRowAgeState'];
     const CLOCK_CONST_NAMES = ['APP_TIME_ZONE', 'APP_TIME_ZONE_OFFSET_MINUTES', 'ABANDON_AGE_MS',
@@ -1486,7 +1486,7 @@ function firstBody(requests) {
 
     // ⛔ ការវាស់ **ឥរិយាបថ** ៖ ស្រង់តួចូល sandbox រួចរាប់ការហៅពិត
     const IMPORT_NAMES = ['importZtoListRows', 'classifyZtoListRows', 'ztoListRowOf', 'ztoListMoneyOf', 'ztoListSignedRowIndex', 'barcodeRegistryKey',
-        'pickupBarcodeKey', 'normalizeStoredPhone', 'normalizeOneStoredPhone',
+        'pickupBarcodeKey', 'normalizeStoredPhone', 'normalizeOneStoredPhone', 'latinDigits',
         'ztoScanStampMillis', 'appZoneWallClockToMillis', 'appZoneParts',
         'barcodeAbandonIsRipe', 'barcodeAbandonBasis', 'itemAbandonRipeAt'];
     IMPORT_NAMES.push('captureZtoSession', 'ztoListSkipText', 'getZoneDateKey', 'getFormattedClockTime', 'trashRetentionMs',
@@ -3292,7 +3292,7 @@ function firstBody(requests) {
         }));
     const phoneOf = (raw) => {
         try {
-            return vm.runInNewContext(extractFn(APP_SRC, 'normalizeOneStoredPhone') + '\n' + extractFn(APP_SRC, 'normalizeStoredPhone')
+            return vm.runInNewContext(extractFn(APP_SRC, 'latinDigits') + '\n' + extractFn(APP_SRC, 'normalizeOneStoredPhone') + '\n' + extractFn(APP_SRC, 'normalizeStoredPhone')
                 + '\nnormalizeStoredPhone(__raw);', { __raw: raw });
         } catch (e) { return 'ERR:' + (e && e.message); }
     };

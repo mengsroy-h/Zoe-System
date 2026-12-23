@@ -1,8 +1,13 @@
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { firebaseState, dataState } from '../../../../ZoeW/src/core/state';
+import { refTo } from '../../../../ZoeW/src/app/refs';
 import { saveExchangeRate } from '../../../../ZoeW/src/features/exchange-rate';
 import { createSupabaseDatabase, SbRpcError } from '../../../../ZoeW/src/services/supabase-rtdb';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
+
+const rateField = document.createElement('input');
+rateField.value = '4100';
+refTo('exchangeRateInput')(rateField);
 
 const turn = async () => { for (let i = 0; i < 35; i++) await Promise.resolve(); };
 const deferred = <T>() => { let resolve!: (v: T) => void, reject!: (e: Error) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };

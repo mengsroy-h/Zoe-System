@@ -6,12 +6,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { refTo } from '../../../../ZoeW/src/app/refs';
 import { saveExchangeRate } from '../../../../ZoeW/src/features/exchange-rate';
 import { initFirebase } from '../../../../ZoeW/src/services/firebase-init';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 
 vi.mock('../../../../ZoeW/src/services/supabase-backend', () => ({ createZoeSupabaseSdk: () => null }));
+
+const rateField = document.createElement('input');
+rateField.value = '4100';
+refTo('exchangeRateInput')(rateField);
 
 function fakeSdk(name: string, setImpl: () => Promise<void>) {
     let apps: any[] = [{ name }];

@@ -1,7 +1,7 @@
 import { phoneSearchGlideRunning, positionPhoneSuggestBox, scrollPhoneSuggestRowIntoView } from '../app/behaviors/phone-search';
 import { fieldValue, isFieldFocused, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
-import { sanitizePhoneNumber } from '../core/text';
+import { latinDigits, sanitizePhoneNumber } from '../core/text';
 import { parseTimestampFromId } from '../domain/barcode';
 import { readImageFileBarcode } from '../domain/registry';
 import { updateDailyScheduleStats } from './daily-stats';
@@ -13,7 +13,7 @@ export const PHONE_SUGGEST_MAX = 12;
 export const RECENT_PHONES_MAX = 300;
 
 export function normalizePhoneDigits(value) {
-    return String(value === null || value === undefined ? '' : value).replace(/[^0-9]/g, '');
+    return latinDigits(value === null || value === undefined ? '' : value).replace(/[^0-9]/g, '');
 }
 
 export function collectPhoneSuggestions(rawQuery, limit?) {

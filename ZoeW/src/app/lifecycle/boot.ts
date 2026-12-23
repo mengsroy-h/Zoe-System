@@ -35,7 +35,7 @@ import { consumePushOpenRequest, ensureNativePushListeners, handleServiceWorkerM
 import { NATIVE_SCAN_FORMAT_NAMES, initScanEngine, scanEngineReady, upgradeNativeDetectorForQr } from '../../services/scan-engine';
 import { revealAppAfterBoot, showUpdateAvailableBanner } from '../../ui/boot-splash';
 import { setupChromeAutoHide } from '../behaviors/chrome-autohide';
-import { sweepRecallHighlights } from '../../ui/history-refresh';
+import { refreshViewsOnNewDay, sweepRecallHighlights } from '../../ui/history-refresh';
 import { cleanupResources } from '../../ui/modal';
 import { closeGlobalMoreMenu } from '../../ui/more-menu';
 import { switchAppPage } from '../../ui/page-nav';
@@ -180,12 +180,14 @@ function startPeriodicTasks(scope: LifecycleScope): void {
     });
     scope.every(60000, runSessionExpiryCheck);
     scope.every(LICENSE_RECHECK_INTERVAL_MS, runPeriodicLicenseCheck);
+    refreshViewsOnNewDay();
     scope.every(60000, sweepRecallHighlights);
     scope.every(NOTIFY_FEED_INTERVAL_MS, () => {
         notifyPeriodicTick();
         syncExpirySchedule();
     });
     scope.every(60000, () => {
+        refreshViewsOnNewDay();
         noteShopDevice();
         retryZtoShopSweepListener();
         retryZtoTrashModeListener();
@@ -205,6 +207,7 @@ function startPeriodicTasks(scope: LifecycleScope): void {
     scope.listen(document, 'visibilitychange', () => {
         if (document.hidden) return;
         runSessionExpiryCheck();
+        refreshViewsOnNewDay();
         sweepRecallHighlights();
         noteShopDevice();
         retryZtoShopSweepListener();

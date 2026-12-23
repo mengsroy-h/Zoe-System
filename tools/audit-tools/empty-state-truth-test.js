@@ -68,7 +68,7 @@ function readNumConst(name, fallback) {
 }
 
 // ⛔ រកឈ្មោះមិនឃើញ ➜ **stub** មិនមែន exit (បើអត់ ការអះអាងខាងក្រោមត្រូវបិទបាំង)។
-const WANT = ['sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
+const WANT = ['latinDigits', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
     'statsCount', 'countPickedUpCustomers', 'uncollectedBarcodeValue', 'uncollectedItemValue',
     'uncollectedValueByDate', 'collectedValueOf', 'collectedMoneyText',
     'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem', 'buildMonthlyReport', 'buildMonthlyReportView',
@@ -114,7 +114,8 @@ function sliceConstObject(name) {
     }
     return SRC.slice(at, i) + ';';
 }
-const CONSTS = ['TRASH_REASON_META', 'TRASH_FILTER_META'].map(sliceConstObject).join('\n');
+const CONSTS = ['TRASH_REASON_META', 'TRASH_FILTER_META'].map(sliceConstObject)
+    .concat((/^ *const PHONE_QUERY_PATTERN = .*$/m.exec(SRC) || [''])[0]).join('\n');
 
 function textOf(html) {
     return String(html === undefined || html === null ? '' : html)

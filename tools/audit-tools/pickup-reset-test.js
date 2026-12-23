@@ -471,7 +471,7 @@ async function runReset(opts) {
     // ៤.១០ ⛔ កែលេខទូរស័ព្ទក្រោយ Reset ៖ ផ្ទេរតែ key ដែលនៅរាប់ (existingOnly) ➜ Reset មិនត្រូវរស់ឡើងវិញ
     //       ផ្លូវពិតទាំងមូល ៖ resetPickupStats() ➜ saveEditedPhone() ➜ patchHistoryItemFields() ➜ markPickupBarcodes()
     {
-        const PHONE_FNS = ['saveEditedPhone', 'normalizeStoredPhone', 'normalizeOneStoredPhone', 'getPickupPhoneKey',
+        const PHONE_FNS = ['saveEditedPhone', 'latinDigits', 'normalizeStoredPhone', 'normalizeOneStoredPhone', 'getPickupPhoneKey',
             'collectPickupMarks', 'pickupBarcodeKey', 'barcodeRegistryKey', 'markPickupBarcodes', 'applyPickupMarksInMemory',
             'pickupSetFromRecord', 'applyPickupMarksToSet', 'buildPickupRecordFromSet', 'pickupSetSize', 'tallyPickupPhones',
             'commitPickupMarks', 'notePickupKeyAdds', 'revertPickupMarks', 'reapplyPickupMarks', 'patchHistoryItemFields',

@@ -196,6 +196,7 @@ async function runRateSessionChecks() {
                 const context = vm.createContext({
                     Promise, Error, console: { error() {} }, window: { ZoeErrors: null },
                     authGeneration: 7, auth: { currentUser: { uid: 'u1' } }, db: {}, dbRefExchangeRate: {},
+                    EXCHANGE_RATE_MIN: 4000, EXCHANGE_RATE_MAX: 4200,
                     exchangeRateRiel: 4100, exchangeRateObservedVersion: 0, exchangeRateSaveInFlight: false,
                     fb: { set: () => { writesReached++; return new Promise((resolve, reject) => { resolveWrite = resolve; rejectWrite = reject; }); } },
                     appLocalStore: memoryStorage(),
@@ -495,7 +496,7 @@ async function runBrowser() {
         ok('browser៖ អត្រាប្រាក់ Firebase resolve រួច ទើប success', /អត្រាប្រាក់/.test(after) && /Firebase/.test(after), after);
 
         await clearToasts();
-        await page.evaluate(() => { window.openExchangeRateModal(); document.getElementById('exchangeRateInput').value = '4300'; window.__toastTruthControl.holdExchange(); window.__truthAction = window.saveExchangeRate(); });
+        await page.evaluate(() => { window.openExchangeRateModal(); document.getElementById('exchangeRateInput').value = '4180'; window.__toastTruthControl.holdExchange(); window.__truthAction = window.saveExchangeRate(); });
         await page.waitForTimeout(50);
         await page.evaluate(() => window.__toastTruthControl.resolveExchange(false));
         await page.evaluate(async () => { if (window.__truthAction) await window.__truthAction; });

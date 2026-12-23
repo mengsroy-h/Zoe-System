@@ -8,10 +8,11 @@ import { acceptFixtureSession } from './helpers/accepted-session';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, releaseCleanupJournalLive } from '../../../../ZoeW/src/domain/cleanup';
-import { activeRestoreClaims, executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
-import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
-import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
+import { claimAndCleanupItem, cleanupInFlight, cleanupJournalLive, releaseCleanupJournalLive, resumeInterruptedCleanups } from '../../../../ZoeW/src/domain/cleanup';
+import { activeRestoreClaims, executePermanentDelete, executeRestoreItem, restoreInFlight } from '../../../../ZoeW/src/features/restore';
+import { deleteSingleItem, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
+import { removeSingleBarcode, toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
+import { clearHistory, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
@@ -154,13 +155,14 @@ function reloadPage() {
     cleanupInFlight.clear();
     for (const id of cleanupJournalLive.keys()) releaseCleanupJournalLive(id);
     dataState.cleanupResumeInFlight = false;
+    resetClearHistoryOperationState();
     syncLocalViewsFromServer();
 }
-async function restoreOnOtherDevice(trashId: string) {
+async function restoreOnOtherDevice(trashId: string, ticks = 60) {
     syncLocalViewsFromServer();
     uiState.pendingRestoreId = trashId;
     await executeRestoreItem();
-    await flush();
+    await flush(ticks);
 }
 const ledger = () => getAt(DAILY + '/' + DAY) || {};
 const month = () => getAt(MONTHLY + '/' + MONTH) || {};
@@ -313,3 +315,182 @@ describe('វដ្តស្តារលុយ', () => {
     }, 30000);
 });
 
+/**
+ * ⛔ តារាងសេណារីយ៉ូលុយ (CLAUDE.md «Scenario table») វាស់លើជួរពិតនៅ Server ៖ `trashReason` · `isFromDeletion` · `isDeducted` · `closedAt` · លុយ។
+ *    រួច App ស្លាប់ត្រង់ការសរសេរនីមួយៗ (មិនដល់ Server · ដល់តែ App មិនដឹង) ➜ ក្រោយបើកវិញ លទ្ធផលត្រូវដូចការងារដែលចប់ធម្មតា ឬដូចមិនទាន់ធ្វើ។
+ */
+describe('តារាងសេណារីយ៉ូលុយ ៖ ជួរពិតនៅ Server', () => {
+    const ROW = 'id_r', HOUR = 3600000;
+    const shut = (b: any, at: number) => ({ ...b, isClosed: true, closedAt: at });
+    const pair = (closed: 'none' | 'A' | 'all', closedAgo = 3 * HOUR) => {
+        const base: any = twoCodeItem(ROW), at = getServerNow() - closedAgo;
+        const [A, B] = base.barcodes.map((b: any) => ({ ...b, createdAt: at - HOUR }));
+        base.createdAt = at - HOUR;
+        base.barcodes = [closed === 'none' ? A : shut(A, at), closed === 'all' ? shut(B, at + 1000) : B];
+        return closed === 'all' ? shut(base, at + 1000) : base;
+    };
+    const marks = (row: any) => row && {
+        reason: row.trashReason, deletion: row.isFromDeletion, closed: !!row.isClosed, closedAt: row.closedAt,
+        codes: Object.fromEntries((row.barcodes || []).map((b: any) => [b.code, { deletion: !!b.isFromDeletion, deducted: !!b.isDeducted, closed: !!b.isClosed, closedAt: b.closedAt }]))
+    };
+    const history = () => marks(getAt(HISTORY + '/' + ROW));
+    const trash = () => { const ids = trashIds(); expect(ids).toHaveLength(1); return marks(getAt(TRASH + '/' + ids[0])); };
+    const FULL = { day: [100, 10], month: [100, 10] };
+    const settled = async (work: Promise<unknown>) => { await work; await flush(25); syncLocalViewsFromServer(); };
+
+    const toTrash: Record<string, { closed: 'none' | 'A' | 'all'; run: () => Promise<unknown>; reason: string; deletion: boolean; deducted: string[]; codes: string[]; money: object; left: string[] }> = {
+        'ដក ១ Barcode ដែលបិទ': { closed: 'A', run: () => removeSingleBarcode(ROW, 'A'), reason: 'remove', deletion: false, codes: ['A'], deducted: ['A'], left: ['B'], money: { day: [90, 9], month: [90, 9] } },
+        'ដក ១ Barcode ដែលបើក': { closed: 'A', run: () => removeSingleBarcode(ROW, 'B'), reason: 'remove', deletion: false, codes: ['B'], deducted: ['B'], left: ['A'], money: { day: [95, 9], month: [95, 9] } },
+        'លុបកញ្ចប់': { closed: 'A', run: () => deleteSingleItem(ROW, { confirmed: true, quiet: true }), reason: 'delete', deletion: true, codes: ['A', 'B'], deducted: [], left: [], money: FULL },
+        'លុបកញ្ចប់ដែលបិទទាំងអស់': { closed: 'all', run: () => deleteSingleItem(ROW, { confirmed: true, quiet: true }), reason: 'delete', deletion: true, codes: ['A', 'B'], deducted: [], left: [], money: FULL },
+        'លុបទាំងអស់': { closed: 'A', run: () => { uiState.currentFilterMode = 'all'; return clearHistory(); }, reason: 'delete', deletion: true, codes: ['A', 'B'], deducted: [], left: [], money: FULL },
+        'សម្អាតក្រោយយក': { closed: 'all', run: () => claimAndCleanupItem(ROW, 'close'), reason: 'pickup', deletion: true, codes: ['A', 'B'], deducted: [], left: [], money: FULL },
+        'សម្អាតក្រោយយក ៖ កញ្ចប់លាយ': { closed: 'A', run: () => claimAndCleanupItem(ROW, 'close'), reason: 'pickup', deletion: true, codes: ['A'], deducted: [], left: ['B'], money: FULL },
+        'ZTO ត្រឡប់': { closed: 'none', run: () => claimAndCleanupItem(ROW, 'abandon', { codes: ['A', 'B'] }), reason: 'returned', deletion: false, codes: ['A', 'B'], deducted: ['A', 'B'], left: [], money: { day: [85, 8], month: [85, 8] } },
+        'ZTO ត្រឡប់ ៖ កញ្ចប់លាយ': { closed: 'none', run: () => claimAndCleanupItem(ROW, 'abandon', { codes: ['A'] }), reason: 'returned', deletion: false, codes: ['A'], deducted: ['A'], left: ['B'], money: { day: [90, 9], month: [90, 9] } }
+    };
+
+    const checkRestored = (before: number, codes: string[]) => {
+        expect(trashIds()).toEqual([]);
+        expect(money()).toEqual(FULL);
+        const rows = Object.values(getAt(HISTORY) || {}) as any[];
+        expect(rows.flatMap((row) => row.barcodes.map((b: any) => b.code)).sort()).toEqual(['A', 'B']);
+        for (const row of rows) {
+            expect([row.trashReason, row.isFromDeletion, row.deletedAt, row.trashGeneration]).toEqual([undefined, undefined, undefined, undefined]);
+            for (const b of row.barcodes) {
+                expect([!!b.isDeducted, !!b.isFromDeletion], b.code).toEqual([false, false]);
+                expect(b.closedAt === undefined, b.code).toBe(!b.isClosed);
+                if (b.isClosed && codes.includes(b.code)) expect(b.closedAt, b.code).toBeGreaterThanOrEqual(before);
+            }
+            expect(!!row.isClosed).toBe(row.barcodes.every((b: any) => b.isClosed));
+            if (row.isClosed) expect(Math.abs(row.closedAt - Math.max(...row.barcodes.map((b: any) => b.closedAt))), 'ម៉ោងបិទរបស់ជួរ = barcode ចុងក្រោយ').toBeLessThan(1000);
+            else expect(row.closedAt).toBeUndefined();
+        }
+    };
+
+    /** App ស្លាប់ត្រង់ការសរសេរលេខ n ៖ (ក) ការសរសេរមិនដល់ Server · (ខ) ដល់ Server តែ App មិនដឹង ➜ បើកវិញក្រោយ lease ផុត ➜ `after` */
+    const dieAtEveryWrite = async (start: () => Promise<unknown>, run: () => Promise<unknown>, after: () => Promise<string>) => {
+        const outcomes: string[] = [], problems: string[] = [];
+        for (let nth = 1, alive = false; !alive; nth++) for (const lost of [true, false]) {
+            firebaseState.serverTimeOffsetMs = 0;
+            await start();
+            const live: any = firebaseState.fb, liveFetch = globalThis.fetch, never = () => new Promise<never>(() => {});
+            let seen = 0, dead = false, label = '';
+            const dying: any = { ...live, get: (ref: any) => (dead ? never() : live.get(ref)) };
+            for (const call of ['runTransaction', 'set', 'update']) dying[call] = async (ref: any, value: any) => {
+                if (dead) return never();
+                if (++seen !== nth) return live[call](ref, value);
+                label = call + ' ' + (ref.path || Object.keys(value).map((key) => key.split('/')[0]).join('+')).replace(/_cod_dod/g, '');
+                dead = true;
+                if (!lost) await live[call](ref, value);
+                return never();
+            };
+            firebaseState.fb = dying;
+            vi.stubGlobal('fetch', (url: any, options: any) => (dead ? never() : liveFetch(url, options)));
+            const work = run();
+            await flush(25);
+            alive = !dead;
+            if (alive) await work;
+            dead = true;
+            firebaseState.fb = live;
+            vi.stubGlobal('fetch', liveFetch);
+            if (alive) break;
+            restoreInFlight.clear();
+            firebaseState.serverTimeOffsetMs = 3 * 60 * 1000;
+            reloadPage();
+            const at = `#${nth} ${lost ? 'ការសរសេរបាត់' : 'ចម្លើយបាត់'} ៖ ${label}`;
+            try { outcomes.push(await after()); } catch (error: any) {
+                problems.push(at + ' ➜ ' + String(error?.message).split('\n')[0] + ' ' + JSON.stringify({ history: getAt(HISTORY), trash: getAt(TRASH), money: money() }));
+            }
+        }
+        firebaseState.serverTimeOffsetMs = 0;
+        expect(problems).toEqual([]);
+        return outcomes;
+    };
+
+    for (const [name, step] of Object.entries(toTrash)) {
+        const check = (seeded: any) => {
+            const kept = Object.fromEntries(seeded.barcodes.map((b: any) => [b.code, b.closedAt]));
+            const row = trash();
+            expect({ reason: row.reason, deletion: row.deletion }).toEqual({ reason: step.reason, deletion: step.deletion });
+            expect(row.codes).toEqual(Object.fromEntries(step.codes.map((code) => [code, { deletion: step.deletion, deducted: step.deducted.includes(code), closed: kept[code] !== undefined, closedAt: kept[code] }])));
+            expect(codesIn(ROW)).toEqual(step.left);
+            expect(money()).toEqual(step.money);
+        };
+        it(name + ' ➜ ធុងសំរាម', async () => {
+            const seeded = pair(step.closed);
+            seed([seeded]);
+            await settled(step.run());
+            check(seeded);
+        }, 30000);
+
+        it(name + ' ➜ App ស្លាប់ត្រង់ការសរសេរណាក៏ដោយ ➜ បើកវិញ ៖ barcode នៅកន្លែងតែមួយ ហើយលុយត្រូវនឹងកន្លែងនោះ', async () => {
+            let seeded: any;
+            const outcomes = await dieAtEveryWrite(async () => { seeded = pair(step.closed); seed([seeded]); }, step.run, async () => {
+                await settled(resumeInterruptedCleanups());
+                if (JSON.stringify([codesIn(ROW), trashIds(), money()]) === JSON.stringify([['A', 'B'], [], FULL])) return 'នៅដដែល';
+                check(seeded);
+                return 'ចប់';
+            });
+            expect(outcomes.filter((outcome) => outcome === 'នៅដដែល').length).toBeGreaterThanOrEqual(3);
+            expect(outcomes.filter((outcome) => outcome === 'ចប់').length).toBeGreaterThanOrEqual(3);
+        }, 60000);
+
+        it(name + ' ➜ ស្តារ ៖ សញ្ញាធុងសំរាមរលុប · បិទ = ម៉ោងស្តារ · លុយត្រឡប់ត្រឹមអ្វីដែលបានដក', async () => {
+            seed([pair(step.closed)]);
+            await settled(step.run());
+            expect(trashIds()).toHaveLength(1);
+            const before = getServerNow();
+            await restoreOnOtherDevice(trashIds()[0], 25);
+            checkRestored(before, step.codes);
+        }, 30000);
+
+        it(name + ' ➜ ស្តារ ➜ App ស្លាប់ត្រង់ការសរសេរណាក៏ដោយ ➜ ចុចស្តារម្តងទៀត ៖ កញ្ចប់ត្រឡប់តែម្តង លុយត្រឡប់តែម្តង', async () => {
+            let before = 0;
+            const outcomes = await dieAtEveryWrite(async () => {
+                seed([pair(step.closed)]);
+                await settled(step.run());
+                expect(trashIds()).toHaveLength(1);
+                before = getServerNow();
+            }, async () => { uiState.pendingRestoreId = trashIds()[0]; await executeRestoreItem(); }, async () => {
+                await settled(resumeInterruptedCleanups());
+                const again = trashIds();
+                if (again.length) await restoreOnOtherDevice(again[0], 25);
+                checkRestored(before, step.codes);
+                return again.length ? 'ចុចម្តងទៀត' : 'ចប់មុនស្លាប់';
+            });
+            expect(outcomes.filter((outcome) => outcome === 'ចុចម្តងទៀត').length).toBeGreaterThanOrEqual(3);
+        }, 60000);
+    }
+
+    it('បិទ · បើក ១ Barcode និងទាំងកញ្ចប់ ៖ ម៉ោងបិទតាមជួរ ហើយលុយមិនប្រែ', async () => {
+        seed([pair('none')]);
+        const before = getServerNow();
+        await settled(toggleIndividualBarcodeClose(ROW, 'A'));
+        const one: any = history();
+        expect([one.closed, one.closedAt, one.codes.B.closed, one.codes.B.closedAt]).toEqual([false, undefined, false, undefined]);
+        expect(one.codes.A.closedAt).toBeGreaterThanOrEqual(before);
+        await settled(toggleCloseStatus(ROW));
+        const whole: any = history();
+        expect(whole.closed).toBe(true);
+        expect(whole.codes.A.closedAt, 'ម៉ោងបិទដើមរក្សា').toBe(one.codes.A.closedAt);
+        expect(whole.codes.B.closedAt).toBeGreaterThanOrEqual(before);
+        expect(whole.closedAt).toBe(Math.max(whole.codes.A.closedAt, whole.codes.B.closedAt));
+        await settled(toggleIndividualBarcodeClose(ROW, 'B'));
+        expect(history()).toMatchObject({ closed: false, closedAt: undefined, codes: { A: { closed: true, closedAt: one.codes.A.closedAt }, B: { closed: false, closedAt: undefined } } });
+        await settled(toggleIndividualBarcodeClose(ROW, 'B'));
+        await settled(toggleCloseStatus(ROW));
+        expect(history()).toMatchObject({ closed: false, closedAt: undefined, codes: { A: { closed: false, closedAt: undefined }, B: { closed: false, closedAt: undefined } } });
+        expect([money(), trashIds()]).toEqual([FULL, []]);
+    }, 30000);
+
+    it('លុបជាអចិន្ត្រៃយ៍ ៖ ធុងសំរាមទទេ · លុយដែលបានដក ឬមិនបានដក នៅដដែល', async () => {
+        for (const [run, left] of [[toTrash['លុបកញ្ចប់'].run, FULL], [toTrash['ZTO ត្រឡប់'].run, toTrash['ZTO ត្រឡប់'].money]] as const) {
+            seed([pair('none')]);
+            await settled(run());
+            uiState.pendingPermanentDeleteId = trashIds()[0];
+            await settled(executePermanentDelete());
+            expect([trashIds(), codesIn(ROW), money()]).toEqual([[], [], left]);
+        }
+    }, 30000);
+});

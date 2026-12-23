@@ -265,6 +265,14 @@ describe('a row without a close plan (barcode without createdAt) still obeys the
         expect(barcodeOf(code).closedAt).toBeUndefined();
     });
 
+    it('2c. the whole row closes ៖ the row and its barcode are stamped now', async () => {
+        const code = 'ZTR2000006';
+        planless(code, false);
+        await toggleCloseStatus('it1');
+        expect([server().isClosed, server().closedAt]).toEqual([true, NOW]);
+        expect([barcodeOf(code).isClosed, barcodeOf(code).closedAt]).toEqual([true, NOW]);
+    });
+
     it('3. a ZTO answer about the earlier parcel never closes the row another phone restored meanwhile', async () => {
         const code = 'ZTR2000003';
         planless(code, false, { restoredAt: NOW - 60000 });

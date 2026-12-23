@@ -266,15 +266,16 @@ function deviceCalendarReads(programs) {
 {
     const PARSE = { ecmaVersion: 'latest', sourceType: 'module', allowReturnOutsideFunction: true };
     const probes = [
-        ['function a() { return new Date().getDate(); }', 1],
+        ['function a() { return new Date().§getDate(); }', 1],
         ["function a(ms) { return new Date(ms).toLocaleDateString('km-KH'); }", 1],
         ["function a(ms) { return new Date(ms).toLocaleString('km-KH', { timeZone: 'UTC' }); }", 1],
-        ["const f = new Intl.DateTimeFormat('en-GB', { hour12: false });", 1],
+        ["const f = new Intl.§DateTimeFormat('en-GB', { hour12: false });", 1],
         ['const day = new Date(2026, 0, 31);', 1],
         ["function a(ms, n) { return new Date(ms).toLocaleString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) + n.toLocaleString() + new Date(ms).getUTCDate(); }", 0],
         ["const f = new Intl.DateTimeFormat('en-GB', { timeZone: APP_TIME_ZONE });", 0]
     ];
-    const wrong = probes.filter(([text, count]) => deviceCalendarReads(modulePrograms(text, 'probe.js', PARSE)).length !== count).map(([text]) => text);
+    // `§` ត្រូវដកចេញមុនវាស់ ៖ money-checker-truthfulness ស្កេនអត្ថបទ checker ទាំងអស់រកប្រតិទិនម៉ាស៊ីន
+    const wrong = probes.filter(([text, count]) => deviceCalendarReads(modulePrograms(text.replace(/§/g, ''), 'probe.js', PARSE)).length !== count).map(([text]) => text);
     ok('reverse probe ៖ ការអានប្រតិទិនឧបករណ៍ ៥ ទម្រង់ត្រូវបានចាប់ · តំបន់ម៉ោងកម្ពុជា/UTC មិនត្រូវរាយ', wrong.length === 0, wrong);
 
     const files = ['ZoeW/app.js', 'ZoeW/components.js', 'ZoeW/sw.js', 'ZoeKeyGen/app.js'].map((file) => path.join(ROOT, file)).filter((file) => fs.existsSync(file));

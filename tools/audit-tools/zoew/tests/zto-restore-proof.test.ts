@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, '../../../..');
 const corePath = resolve(root, 'ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs');
 const require = createRequire(import.meta.url);
 const { createRestoreProofHandler, parseRequest, sourceCodes, supabaseBackend } = require(resolve(root, 'ZoeW/netlify/functions/_shared/zto-restore-proof.cjs'));
-const { deadlineBudget, fetchJson, configuredOrigin } = require(resolve(root, 'ZoeW/netlify/functions/_shared/zto-restore-http.cjs'));
+const { deadlineBudget, fetchJson, configuredOrigin, requestJson } = require(resolve(root, 'ZoeW/netlify/functions/_shared/zto-restore-http.cjs'));
 
 it('trusted restore authentication retains the verified Firebase actor and original login expiry', async () => {
     const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -415,6 +415,14 @@ it('bounds a response body that stalls after headers and cancels its reader', as
     await expect(fetchJson('https://fixed.invalid', {}, deadlineBudget(), { timeoutMs: 15,
         fetchImpl: async () => new Response(new ReadableStream({ cancel() { cancelled++; } }), { headers: { 'Content-Type': 'application/json' } })
     })).rejects.toMatchObject({ code: 'ZTO_RESTORE_TIMEOUT' });
+    expect(cancelled).toBe(1);
+});
+it('answers a caller whose request body stalls within its own budget and cancels the reader', async () => {
+    let cancelled = 0;
+    const request = { headers: new Headers({ 'Content-Type': 'application/json' }), signal: new AbortController().signal, body: new ReadableStream({ cancel() { cancelled++; } }) };
+    const verdict = await Promise.race([requestJson(request, 8192, deadlineBudget(request.signal, 20)).then(() => 'parsed', (error: any) => [error.code, error.status]),
+        new Promise((done) => setTimeout(() => done('held'), 1000))]);
+    expect(verdict).toEqual(['ZTO_RESTORE_TIMEOUT', 504]);
     expect(cancelled).toBe(1);
 });
 it('never forwards an actor token across a real HTTP redirect', async () => {

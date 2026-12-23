@@ -112,6 +112,18 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(2);
     });
 
+    it.each([
+        ['ស្កេនកំពុងរក្សាទុក', 'scanHistory', { scanPending: { op: 'x' } }], ['កំពុងកែតម្លៃ', 'scanHistory', { pricePending: { token: 'x' } }],
+        ['កំពុងលុប', 'scanHistory', { clearClaim: 'x' }], ['កំពុងស្តារពីធុងសំរាម', 'deletedItems', { restoreClaimToken: 'x' }]
+    ] as const)('ថ្ងៃដែលមានការងារមិនទាន់ចប់ (%s) ➜ មិនរាយការណ៍ចន្លោះ រហូតការងារនោះចប់', (_label, list, pending) => {
+        (dataState as any)[list] = [row('p1', '2026-12-01', [], pending)];
+        for (let i = 0; i < 3; i++) expect(checkPackageCountGuard(now + i * PACKAGE_GUARD_CONFIRM_MS)).toEqual([]);
+        expect((window as any).ZoeErrors.capture).not.toHaveBeenCalled();
+        (dataState as any)[list] = [];
+        checkPackageCountGuard(now + 3 * PACKAGE_GUARD_CONFIRM_MS);
+        expect(checkPackageCountGuard(now + 4 * PACKAGE_GUARD_CONFIRM_MS)).toHaveLength(1);
+    });
+
     it('A641 ៖ ចន្លោះដែលរាយការណ៍រួច ហើយថ្ងៃនោះជាប់រវល់មួយជុំ (ស្កេនកំពុងរក្សាទុក) ➜ មិនរាយការណ៍ម្តងទៀតក្នុងវគ្គដដែល', () => {
         checkPackageCountGuard(now);
         checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS);

@@ -31,6 +31,7 @@ import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { modalIsOpen, registerModalMeta, setModalDisplay, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { firebaseState, securityState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore, appSessionStore } from '../../../../ZoeW/src/core/storage';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { APP_LOCK_SESSION_KEY, BIOMETRIC_STORAGE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { cancelPinEntryFlow, cancelPinSetupFlow } from '../../../../ZoeW/src/features/config';
 import { runBiometricUnlock, wrapPinWithRawKey } from '../../../../ZoeW/src/features/biometric';
@@ -189,8 +190,10 @@ describe('ការផ្ទៀងផ្ទាត់ PIN ចងនឹងសំ�
         try {
             if (lock) showAppLockScreen(); else requestPinBeforeConfig(action, 'config');
             lab.verify = Promise.resolve(false);
-            for (let i = 0; i < 5; i++) await submit();
+            const told: string[] = [];
+            for (let i = 0; i < 5; i++) { await submit(); told.push(viewState.appLockMessage); }
             expect(state(), 'លក្ខខណ្ឌមុន').toEqual({ opened: false, compared: 5 });
+            if (lock) expect(told, 'អេក្រង់ចាក់សោប្រាប់ចំនួនដងដែលនៅសល់ពិត').toEqual([/សល់ 4 ដង/, /សល់ 3 ដង/, /សល់ 2 ដង/, /សល់ 1 ដង/, /រង់ចាំ ១ នាទី/].map((text) => expect.stringMatching(text)));
             lab.verify = Promise.resolve(true);
             vi.setSystemTime(Date.now() + 59000);
             await submit();

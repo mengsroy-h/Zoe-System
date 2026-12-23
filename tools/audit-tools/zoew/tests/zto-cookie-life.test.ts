@@ -257,6 +257,22 @@ describe('អាយុ Cookie ZTO ក្នុង Blob', () => {
         expect(sent).toEqual([COOKIE_A, COOKIE_A, COOKIE_A, COOKIE_A, COOKIE_B]);
     });
 
+    it('ZTO ផ្ញើ Set-Cookie ➜ diag ប្រាប់ឈ្មោះ Cookie ប៉ុណ្ណោះ · តម្លៃមិនចេញ · ចម្លើយក្រោយគ្មាន Set-Cookie ➜ ប្រាប់ថាគ្មាន', async () => {
+        syncCookie(COOKIE_A, T0);
+        const renewal = async () => { const res = await call({ diag: '1' }); expect(res.body).not.toContain('secret-value'); return JSON.parse(res.body).sessionRenewal; };
+        const answer = (lines: string[]) => {
+            const out = new Response(JSON.stringify(ORDER), { status: 200, headers: { 'content-type': 'application/json' } });
+            Object.defineProperty(out.headers, 'getSetCookie', { value: () => lines });
+            return out;
+        };
+        vi.stubGlobal('fetch', vi.fn(async () => answer(['BOS-MAN-SESSION=secret-value-1; Path=/; HttpOnly', ' route =secret-value-2', 'bad name=secret-value-3', '=secret-value-4'])));
+        await lookup();
+        expect(await renewal()).toMatchObject({ observed: true, setCookie: true, names: ['BOS-MAN-SESSION', 'route'] });
+        vi.stubGlobal('fetch', vi.fn(async () => answer([])));
+        await lookup();
+        expect(await renewal()).toMatchObject({ observed: true, setCookie: false, names: [] });
+    });
+
     it('⛔ Blob ផ្នែកអាយុជាប់គាំង ➜ ការស្វែងរកនៅឆ្លើយក្នុងថវិកា · diag នៅឆ្លើយ', async () => {
         syncCookie(COOKIE_A, T0);
         hangKeys.add('cookie-life');

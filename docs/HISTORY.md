@@ -567,7 +567,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»
 
 - **A802 · ការកែតម្លៃដែលនៅរង់ចាំ បន្តមុនការផ្ទៀង journal ចប់ (Medium · App · គ្មានលុយស្ទួន)**៖ `resumePriceOperations()` សួរ `owner.sdk.recoveryState` តែគ្មាន SDK ណា (Firebase ឬ Supabase) មាន member នេះ ➜ លក្ខខណ្ឌ «រង់ចាំ» មិនដែលរត់ ➜ App អាន Server និងដាក់ការសរសេរចូលជួរ ខណៈការផ្ទៀងកំពុងរត់ ឬជាប់។ រកឃើញពេល `sdk-surface` ចាប់ផ្តើមមើល member តាម `owner.sdk` និង `const { x } = fb`។ **ការកែ** ៖ `withConnectionOwnership()` ផ្តល់ `recoveryState(db)` · ការរាប់ «ជាប់» រត់មុនលក្ខខណ្ឌនោះ ➜ ម៉ឺនុយ ☰ នៅបង្ហាញចំនួន។ អ្នកយាម `price-operation-resume.test.ts` ធ្លាក់លើកូដមុនកែ។
-- **A803 · checker ដែលបៃតងដោយមិនវាស់អ្វី (ឧបករណ៍)**៖ `concurrent-scan-test` ធៀប `undefined` នឹង `undefined` · `pin-prompt-test` វាស់បញ្ជីទទេ · `toast-action-truth-test` · `cleanup-applied-ownership.test.ts` · `collected-mirror-durable.test.ts` · `pickup-reset-pending.test.ts` រកពាក្យដែល App មិនសរសេរ · `dom-hygiene` រាប់ id បាន 0 លើ React · `state-hygiene` មើលតែ `let` · `khmer-timezone-test` មិនស្កេនថ្ងៃតាមឧបករណ៍ · `network-timeout-test` មិនឃើញ `window.fetch` · `stale-write` ឃើញតែ ២ កន្លែងសរសេរ · `payload-schema` មិនឃើញ field ឬ root ដែល rules បដិសេធ · `db-stall-guard-test` មិនឃើញការសរសេរតាម `owner.sdk` · `export-cells-test` មិនផ្ទៀងទម្រង់ «Text» · ឯកសារ `vendor/` គ្មានអ្នកចាក់សោ hash។ checker ថ្មីចាប់កំហុសដែលចាក់បញ្ចូលទាំងអស់ · checker មុនកែចាប់បាន 0។
+- **A803 · checker ដែលបៃតងដោយមិនវាស់អ្វី (ឧបករណ៍)**៖ `concurrent-scan-test` ធៀប `undefined` នឹង `undefined` · `pin-prompt-test` វាស់បញ្ជីទទេ · `toast-action-truth-test` · `cleanup-applied-ownership.test.ts` · `collected-mirror-durable.test.ts` · `pickup-reset-pending.test.ts` រកពាក្យដែល App មិនសរសេរ · `dom-hygiene` រាប់ id បាន 0 លើ React · `state-hygiene` មើលតែ `let` · `khmer-timezone-test` មិនស្កេនថ្ងៃតាមឧបករណ៍ · `network-timeout-test` មិនឃើញ `window.fetch` · `stale-write` ឃើញតែ ២ កន្លែងសរសេរ · `payload-schema` មិនឃើញ field ឬ root ដែល rules បដិសេធ · `db-stall-guard-test` មិនឃើញការសរសេរតាម `owner.sdk` · `export-cells-test` · `monthly-report-test` មិនផ្ទៀងទម្រង់ «Text» · ឯកសារ `vendor/` គ្មានអ្នកចាក់សោ hash។ checker ថ្មីចាប់កំហុសដែលចាក់បញ្ចូលទាំងអស់ · checker មុនកែចាប់បាន 0។ អ្នកយាមថ្មីលើ checker ខ្លួនឯង ៖ `checker-coverage` ៦ឃ (ពាក្យខ្មែរដែលការអះអាងរកថា «គ្មាន» ត្រូវមានកូដ App សរសេរពិត) · ១គ (តេស្ត `.cjs` · `.mjs` មានអ្នករត់)។
 - **A804 · ចន្លោះដែលគ្មានតេស្តណាចាប់ (ឧបករណ៍ · កំពុងវាស់)**៖ បំបែក function ម្តងមួយ ហើយមើលថាតេស្តណាក្រហម ➜ ៩៦% ក្រហម · អ្នករស់ត្រូវវិនិច្ឆ័យម្តងមួយ ហើយចន្លោះពិតទទួលតេស្ត (សម្អាត · យករួច · ដោះសោ PIN · ស្តារពី ZTO · Palm · Cookie · QR · តារាងអតិថិជន)។ បញ្ជីអ្នករស់ដែលនៅសល់ ៖ សារ commit នៃ branch ការងារ។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «បន្ថែម DOD ក្នុង revenue-fuzz» · «បន្ថែមការកែតេស្ត Sign»
@@ -913,10 +913,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `css-media-override` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
 | `css-var-test` | — | ផ្នែក ១ · ផ្នែក ២ |
 | `daily-collected-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `db-stall-guard-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
+| `db-stall-guard-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `dependency-security-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `doc-scope-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `dom-hygiene` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `dom-hygiene` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `duplicate-money-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
 | `duplicate-scan-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
 | `empty-state-truth-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -938,7 +938,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `emu/supabase-rules-parity-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/tx-disconnect-emu-test` | — | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `exit-code-integrity` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
-| `export-cells-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
+| `export-cells-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
 | `field-shape-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `firebase-backup-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `firebase-config-paste-test` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៧ |
@@ -964,7 +964,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `keygen-session-security-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `keygen-supabase-admin-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `keylist-consistency-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `khmer-timezone-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ |
+| `khmer-timezone-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ |
 | `late-commit-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `layout-check` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `layout-thrash` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1003,10 +1003,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `money-reality-test` | — | ផ្នែក ២ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `monotonic-gate-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `monthly-ledger-agreement-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
-| `monthly-report-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
+| `monthly-report-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `netlify-config-scope-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `network-pressure-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
-| `network-timeout-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `network-timeout-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `offline-shell-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `owned-rtdb-command` | — | ផ្នែក ៩ |
 | `page-nav-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1046,7 +1046,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `scan-month-orchestration-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `scan-remove-mode-test` | — | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-offline-boot-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `sdk-surface` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `sdk-surface` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `secret-hygiene` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `security-guard-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `semantic-ui-color-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
@@ -1059,7 +1059,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `slow-write-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ |
 | `source-locator` | ផ្នែក ២ | — |
 | `stale-clear-claim-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
-| `stale-write` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
+| `stale-write` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `stall-guard-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ |
 | `stall-lock-release-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `state-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1089,7 +1089,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `sw-revalidate-pressure-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ |
 | `sw-shell-latency-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `test-placement-test` | — | ផ្នែក ៩ |
-| `toast-action-truth-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `toast-action-truth-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `toast-truth-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `trash-modal-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `ts-comments` | — | ផ្នែក ៦ · ផ្នែក ៩ |
@@ -1170,7 +1170,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/code128-parity.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/collected-deduction-landed.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/collected-measurable-shape.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/collected-price-day-scope.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/collected-sync-pending.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/compat-paths-gone.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1365,6 +1365,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-repair-truth-contract.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-reset-definite-outcome.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/pickup-reset-pending.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-resume-owner.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1379,7 +1380,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/price-edit-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/price-operation-lock.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/print-relayout.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-deduction-pending.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |

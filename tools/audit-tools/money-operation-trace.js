@@ -120,7 +120,7 @@ function installMoneyTransportTrace(ctx) {
                 if (!hasRequest || !state.pending.has(d.r) || !d.b || typeof d.b.s !== 'string') return;
                 const entry = state.pending.get(d.r);
                 state.pending.delete(d.r);
-                const status = ['ok', 'datastale', 'permission_denied', 'maxretry', 'error'].includes(d.b.s) ? d.b.s : 'other';
+                const status = ['ok', 'datastale', 'permission_denied', 'maxretry', 'error', 'unavailable', 'too_big'].includes(d.b.s) ? d.b.s : 'other';
                 record({ phase: 'ws-ack', socket: state.id, request: d.r, status, ...(entry || { correlation: 'duplicate-id' }) });
             }
         };

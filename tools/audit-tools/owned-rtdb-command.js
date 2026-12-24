@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), net = require('net'), http = require('http'), cp = require('child_process');
 const { createHash, randomBytes } = require('crypto');
 const { StringDecoder } = require('string_decoder');
-const PORT = 9000, START_MS = 60000, STOP_MS = 5000;
+const PORT = 9000, START_MS = 60000, STOP_MS = 5000, LOG_BYTES = 4 * 1024 * 1024;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 function processIdentity(pid) {
     const text = fs.readFileSync('/proc/' + pid + '/stat', 'utf8'), at = text.lastIndexOf(')');
@@ -237,6 +237,22 @@ async function stopProcess(handle, owner, adapters, label, requireOwner = false)
         await adapters.within(handle.exit, STOP_MS, label + ' KILL deadline');
     }
 }
+// កំហុសខាងក្នុងរបស់ emulator បិទ namespace មួយរយៈ ហើយឆ្លើយ 503 ដល់គ្រប់ឧបករណ៍ ➜ បន្ទាត់របស់វាត្រូវនៅក្នុងរបាយការណ៍ ព្រោះ log លើ runner បាត់ពេល job ចប់
+function engineTrouble(file) {
+    let text;
+    try {
+        const fd = fs.openSync(file, 'r'), bytes = Buffer.alloc(LOG_BYTES);
+        try { text = bytes.toString('utf8', 0, fs.readSync(fd, bytes, 0, LOG_BYTES, 0)); } finally { fs.closeSync(fd); }
+    } catch (_) { return null; }
+    const lines = []; let frames = 0;
+    for (const line of text.split('\n')) {
+        const level = /^\d\d:\d\d:\d\d\.\d{3} \[[^\]]*\] ([A-Z]+) /.exec(line)?.[1];
+        if (level ? !['WARN', 'ERROR'].includes(level) : !line.trim() || line.startsWith('WARNING: ')) continue;
+        frames = /^\s+(?:at |\.\.\. )/.test(line) ? frames + 1 : 0;
+        if (frames <= 4) lines.push(line.slice(0, 300));
+    }
+    return lines.length > 24 ? [...lines.slice(0, 16), '… ' + (lines.length - 24) + ' …', ...lines.slice(-8)] : lines;
+}
 async function runOwnedCommand(options, adapters = productionAdapters()) {
     const { stateDir, args, env = process.env, cwd = process.cwd(), signal } = options;
     if (!path.isAbsolute(stateDir || '') || !Array.isArray(args) || !args.length || args.some(value => typeof value !== 'string' || !value)) throw new Error('Owned command requires absolute state directory and argv');
@@ -313,6 +329,7 @@ async function runOwnedCommand(options, adapters = productionAdapters()) {
         else fs.rmdirSync(lock);
         if (!acquired && engine && !report.cleanup) report.errors.push('Launch ownership was not committed');
         report.status = unrun && report.cleanup ? 'UNRUN' : !report.errors.length && report.commandCompleted && report.cleanup ? 'PASS' : 'FAIL';
+        if (engine && report.status === 'FAIL') report.engineLog = engineTrouble(path.join(directory, 'emulator.log'));
         fs.writeFileSync(path.join(directory, 'result.json'), JSON.stringify(report, null, 2) + '\n');
         if (report.status === 'FAIL') fs.writeFileSync(path.join(stateDir, 'failed.json'), JSON.stringify({ directory, cleanup: report.cleanup }) + '\n');
     }

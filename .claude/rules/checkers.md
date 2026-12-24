@@ -49,7 +49,10 @@ Keep one resident emulator, the configured heap and the original checker/case
 deadlines. Startup and cleanup consume the existing outer task budget. Do not prestart a global server: an occupied
 port is an ownership conflict, never permission to adopt or kill its listener. An unproven cleanup blocks later RTDB
 scopes and must remain nonzero, including after BASE presentation pipelines. Original FAIL/UNKNOWN evidence is not
-completion or permission to replay. Guards: `runall-runner-test` and `tools/audit-tools/zoew/tests/owned-rtdb-command.test.ts`.
+completion or permission to replay. A failed scope reports the emulator's own WARN and ERROR lines (`engineLog`): read them
+before blaming the app, because an internal emulator error closes the namespace for a while and answers every device with
+HTTP 503 ⛔ never lengthen a checker's calm limit or raise the heap to hide it. Guards: `runall-runner-test` and
+`tools/audit-tools/zoew/tests/owned-rtdb-command.test.ts`.
 
 Export `ZOE_RTDB_JAR` to the absolute path of an already prepared JAR matching the pinned firebase-tools emulator
 metadata. CI supplies it through its existing cache-preparation step. When the active request authorizes emulator checks

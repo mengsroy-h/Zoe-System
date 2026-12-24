@@ -1,7 +1,8 @@
-import { ROOT_SCREEN_MODALS, openModalIds } from '../../core/modals';
+import { isRootScreen, openModalIds } from '../../core/modals';
 import { sessionVerificationRequired } from '../../core/session-verification';
 import { firebaseState, securityState, uiState } from '../../core/state';
 import { isDesktopUaTouchDevice } from '../../core/timezone';
+import { viewState } from '../../core/view-state';
 import { isNativeAndroid } from '../../platform/native';
 import { isSideDrawerOpen } from '../../ui/page-nav';
 import { closeTopmostLayer, topmostModal } from './layers';
@@ -18,7 +19,7 @@ export function backLayerOpen(): boolean {
     if (securityState.appIsLocked || sessionVerificationRequired()) return false;
     if (uiState.moreMenuOpen || isSideDrawerOpen()) return true;
     const open = openModalIds();
-    if (open.some((id) => ROOT_SCREEN_MODALS.includes(id))) return open.length > 1 && !ROOT_SCREEN_MODALS.includes(topmostModal() || '');
+    if (open.some(isRootScreen)) return open.length > 1 && !isRootScreen(topmostModal());
     return open.length > 0;
 }
 
@@ -50,6 +51,7 @@ export function setupWebBack(scope: LifecycleScope): void {
     scope.onDispose(uiState.subscribe(sync));
     scope.onDispose(securityState.subscribe(sync));
     scope.onDispose(firebaseState.subscribe(sync));
+    scope.onDispose(viewState.subscribe(sync));
     scope.onDispose(release);
     sync();
 }

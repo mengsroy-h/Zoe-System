@@ -151,3 +151,34 @@ it('ប្តូរម៉ោងឧបករណ៍ មិនកាត់ cooldown
     await vi.advanceTimersByTimeAsync(29750);
     expect(mocks.run).toHaveBeenCalledTimes(2);
 });
+
+it('ស្ថានភាពប្តូរក្នុងចន្លោះ 30 វិនាទី ➜ ប្រាប់ថានឹងពិនិត្យពេលណា មិនអះអាងថា «កំពុងពិនិត្យ»', async () => {
+    stop = live.watchHealthCheck();
+    window.dispatchEvent(new Event('online'));
+    expect(uiState.healthRows[0].label).toBe('កំពុងពិនិត្យ…');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(mocks.run).toHaveBeenCalledTimes(1);
+    let hidden = true; vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+    uiState.healthRows = [{ state: 'ok' }] as any;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(uiState.healthRows[0].state).not.toBe('ok');
+    hidden = false; document.dispatchEvent(new Event('visibilitychange'));
+    const row = uiState.healthRows[0];
+    expect([row.state, row.icon]).toEqual(['info', '⏳']);
+    expect(row.label).not.toContain('កំពុងពិនិត្យ');
+    expect(row.detail).toMatch(/30 វិនាទី.*«ពិនិត្យម្តងទៀត»/);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(mocks.run).toHaveBeenCalledTimes(1);
+    expect(uiState.healthRows).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(29750);
+    expect(mocks.run).toHaveBeenCalledTimes(2);
+});
+
+it('ក្រៅបណ្ដាញក្នុងចន្លោះ 30 វិនាទី ➜ ជួរអ៊ីនធឺណិត ❌ នៅដដែល', async () => {
+    stop = live.watchHealthCheck();
+    window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(250);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    window.dispatchEvent(new Event('offline'));
+    expect(uiState.healthRows).toHaveLength(1);
+    expect(uiState.healthRows[0].state).toBe('bad');
+});

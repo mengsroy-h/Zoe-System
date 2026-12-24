@@ -115,6 +115,7 @@ export interface ViewState {
     exportFilterLabel: string;
 
     activationMessage: string;
+    activationAsksKey: boolean;
     activationBusy: boolean;
     invitationCode: string;
     invitationMessage: string;
@@ -270,6 +271,7 @@ export const viewState = createStore<ViewState>('viewState', {
 
     exportFilterLabel: 'ថ្ងៃនេះ',
     activationMessage: 'សូមបញ្ចូល Activation Key សម្រាប់ ZoeW ដើម្បីបន្ត។',
+    activationAsksKey: false,
     activationBusy: false,
     invitationCode: '',
     invitationMessage: '',

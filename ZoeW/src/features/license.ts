@@ -1,4 +1,4 @@
-import { fieldValue, focusField, setFieldValue } from '../app/refs';
+import { fieldValue, setFieldValue } from '../app/refs';
 import { openModalIds } from '../core/modals';
 import { viewState } from '../core/view-state';
 import { firebaseState, uiState } from '../core/state';
@@ -43,6 +43,8 @@ export function licenseFailureMessage(reason) {
     }
 }
 
+const UNREACHED_REASONS = ['network', 'not-configured', 'clock-unverified', 'verify-unavailable', 'seat-unavailable', 'device-unverified'];
+
 let pendingActivation = null;
 let activationRecoveryInFlight = null;
 
@@ -58,7 +60,8 @@ export async function ensureAppActivated() {
     const status = await ZoeLicense.getStatus(LICENSE_APP_CODE);
     if (!sessionIsCurrent()) return false;
     noteLicenseExpiry(status);
-    pendingActivation = status.reason === 'clock-unverified' ? { isCurrent: sessionIsCurrent, user: firebaseState.auth && firebaseState.auth.currentUser, generation: firebaseState.authGeneration } : null;
+    const unconfirmed = status.state === 'offline-grace-exceeded' && !status.reason;
+    pendingActivation = unconfirmed || status.reason === 'clock-unverified' ? { isCurrent: sessionIsCurrent, user: firebaseState.auth && firebaseState.auth.currentUser, generation: firebaseState.authGeneration } : null;
     if (status.state === 'active') {
         if (hasInvitation) { viewState.seatEnrollmentOnly = true; openModalHelper('activationModal'); }
         else closeModal('activationModal');
@@ -66,13 +69,18 @@ export async function ensureAppActivated() {
     }
     clearSeatEnrollment();
     viewState.seatEnrollmentOnly = false;
-    viewState.activationMessage = (status.state === 'offline-grace-exceeded' && !status.reason)
+    viewState.activationMessage = unconfirmed
         ? 'Key នេះនៅមានសុពលភាព ប៉ុន្តែត្រូវការភ្ជាប់អ៊ីនធឺណិតម្តងទៀត ដើម្បីផ្ទៀងផ្ទាត់។'
         : (status.reason ? licenseFailureMessage(status.reason) : 'សូមបញ្ចូល Activation Key សម្រាប់ ZoeW ដើម្បីបន្ត។');
+    viewState.activationAsksKey = status.state === 'required' && !status.reason;
     openModalHelper('activationModal');
-    focusField('activationKeyInput');
     void resumeLicenseInvitation();
     return false;
+}
+
+function activationRetryWaits() {
+    return viewState.activationBusy || viewState.seatEnrollmentBusy || viewState.invitationBusy || !!viewState.seatEnrollmentJson
+        || openModalIds().some((id) => id !== 'activationModal' && id !== 'loginModal');
 }
 
 export function retryPendingActivation() {
@@ -82,7 +90,10 @@ export function retryPendingActivation() {
         pendingActivation = null;
         return Promise.resolve(false);
     }
-    if (!pending.user || viewState.activationBusy || openModalIds().some((id) => id !== 'activationModal' && id !== 'loginModal')) return Promise.resolve(false);
+    return !pending.user || activationRetryWaits() ? Promise.resolve(false) : recoverPendingActivation(pending);
+}
+
+function recoverPendingActivation(pending) {
     if (activationRecoveryInFlight && activationRecoveryInFlight.isCurrent()) return activationRecoveryInFlight.result;
     if (activationRetry.timer) { clearTimeout(activationRetry.timer); activationRetry.timer = null; }
     const recovery = proceedAfterLogin(pending.user, pending.generation).finally(() => {
@@ -96,7 +107,10 @@ export function runPeriodicLicenseCheck() {
     if (pendingActivation) return retryPendingActivation();
     if (firebaseState.licenseRecheckInFlight || !firebaseState.auth || !firebaseState.auth.currentUser || !firebaseState.isDatabaseInitialized || uiState.isModalOpen) return Promise.resolve(false);
     firebaseState.licenseRecheckInFlight = true;
-    return withTimeout(ensureAppActivated(), 20000, 'Periodic activation check timed out').then((result) => result, (error) => {
+    return withTimeout(ensureAppActivated(), 20000, 'Periodic activation check timed out').then((result) => {
+        if (!result && pendingActivation && pendingActivation.isCurrent()) scheduleActivationRetry(pendingActivation.user, pendingActivation.generation);
+        return result;
+    }, (error) => {
         if (window.ZoeErrors) ZoeErrors.capture(error, { context: 'periodic ensureAppActivated' });
         return false;
     }).finally(() => {
@@ -223,14 +237,19 @@ export async function submitActivationKey() {
     viewState.activationBusy = true;
     try {
         const keyStr = fieldValue('activationKeyInput').trim();
+        if (!keyStr && pendingActivation && pendingActivation.user && pendingActivation.isCurrent()) {
+            cancelActivationRetry();
+            await recoverPendingActivation(pendingActivation);
+            return;
+        }
         if (!keyStr) { showToast('⚠️ សូមបញ្ចូល Activation Key!'); return; }
         const enrollmentEpoch = viewState.seatEnrollmentEpoch;
         activationIsCurrent = () => sessionIsCurrent() && viewState.seatEnrollmentEpoch === enrollmentEpoch && fieldValue('activationKeyInput').trim() === keyStr;
         const result = await withTimeout(ZoeLicense.activate(keyStr, LICENSE_APP_CODE, activationIsCurrent), 30000, 'Activation timed out');
         if (!activationIsCurrent()) return;
         if (!result.valid) {
-            setFieldValue('activationKeyInput', '');
-            showToast(licenseFailureMessage(result.reason));
+            if (!UNREACHED_REASONS.includes(result.reason)) setFieldValue('activationKeyInput', '');
+            showToast('⚠️ ' + licenseFailureMessage(result.reason));
             return;
         }
         activationIsCurrent = sessionIsCurrent;
@@ -283,13 +302,15 @@ export function scheduleActivationRetry(user, myAuthGeneration) {
     if (activationRetry.timer) clearTimeout(activationRetry.timer);
     activationRetry.generation = myAuthGeneration;
     activationRetry.attempt = attempt + 1;
-    activationRetry.timer = setTimeout(() => {
+    const retry = () => {
         activationRetry.timer = null;
         if (!sessionIsCurrent() || myAuthGeneration !== firebaseState.authGeneration) return;
         if (!firebaseState.auth || firebaseState.auth.currentUser !== user) return;
-        if (pendingActivation) void retryPendingActivation();
-        else void proceedAfterLogin(user, myAuthGeneration);
-    }, ACTIVATION_RETRY_STEPS_MS[attempt]);
+        if (!pendingActivation) void proceedAfterLogin(user, myAuthGeneration);
+        else if (activationRetryWaits()) activationRetry.timer = setTimeout(retry, ACTIVATION_RETRY_STEPS_MS[attempt]);
+        else void retryPendingActivation();
+    };
+    activationRetry.timer = setTimeout(retry, ACTIVATION_RETRY_STEPS_MS[attempt]);
     if (attempt === 0) showToast(ACTIVATION_RETRY_TOAST);
     return true;
 }

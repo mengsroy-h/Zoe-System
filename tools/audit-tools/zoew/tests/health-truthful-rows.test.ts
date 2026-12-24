@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { firebaseState, lookupState } from '../../../../ZoeW/src/core/state';
 import { healthDatabaseLiveRow, healthLicenseRow, healthLookupRow, healthSheetScriptRow } from '../../../../ZoeW/src/features/health-check';
+import { buildHealthAdvice } from '../../../../ZoeW/src/features/health-advice';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
@@ -36,6 +37,39 @@ it('my_account ឆ្លើយថ្មី និងពេលផុតមាន�
     (firebaseState.auth as any)._transport = { rpc: vi.fn(async () => [(firebaseState.auth as any)._account]) };
     expect((await healthLicenseRow()).state).toBe('ok');
     expect((firebaseState.auth as any)._transport.rpc).toHaveBeenCalledWith('my_account', {}, 8000, expect.objectContaining({ observational: true, current: expect.any(Function), deadline: expect.any(Number) }));
+});
+const shopEnds = async (days: number) => {
+    (firebaseState.auth as any)._account.expires_at = new Date(Date.now() + days * 86400000).toISOString();
+    (firebaseState.auth as any)._transport = { rpc: async () => [(firebaseState.auth as any)._account] };
+    return healthLicenseRow();
+};
+it('ហាង Supabase ជិតផុត ➜ ⚠️ ប្រាប់ថ្ងៃនៅសល់ និងឲ្យទាក់ទងអ្នកលក់ ដូច Activation Key', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.UTC(2026, 11, 24, 5));
+    try {
+        for (const [days, text] of [[7, 'នៅសល់ 7 ថ្ងៃ'], [2, 'នៅសល់ 2 ថ្ងៃ'], [0.2, 'ថ្ងៃនេះ']] as const) {
+            const row = await shopEnds(days);
+            expect([days, row.state]).toEqual([days, 'warn']);
+            expect(row.detail).toContain('ជិតផុតកំណត់'); expect(row.detail).toContain(text); expect(row.detail).toContain('អ្នកលក់');
+            const advice = buildHealthAdvice([row]);
+            expect(advice.level).toBe('warn'); expect(advice.steps[0]).toContain('ជិតផុតកំណត់'); expect(advice.steps[0]).not.toContain('Activation Key');
+        }
+    } finally { vi.useRealTimers(); }
+});
+it('Server មិនទាន់បញ្ជាក់ (ហាងផុត ➜ ការអានត្រូវបដិសេធ) ➜ ការណែនាំមិនអះអាងថាដាច់ការតភ្ជាប់', async () => {
+    firebaseState.fb.getForHealth = async () => { throw Object.assign(new Error('permission denied'), { code: 'PERMISSION_DENIED' }); };
+    const database = await healthDatabaseLiveRow();
+    expect(database.state).toBe('warn'); expect(database.detail).toContain('មិនទាន់អាចផ្ទៀងផ្ទាត់');
+    const { steps } = buildHealthAdvice([database, await shopEnds(-1)]);
+    expect(steps[0]).toContain('ផុតកំណត់'); expect(steps).toHaveLength(2);
+    expect(steps[1]).not.toContain('ដាច់ការតភ្ជាប់'); expect(steps[1]).toContain('Supabase'); expect(steps[1]).toContain('«ពិនិត្យម្តងទៀត»');
+});
+it('ហាង Supabase សល់ 8 ថ្ងៃ ➜ ✅ · ផុតរួច ➜ ❌ (មិនមែន «ជិតផុត»)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.UTC(2026, 11, 24, 5));
+    try {
+        expect((await shopEnds(8)).state).toBe('ok');
+        const over = await shopEnds(-0.01);
+        expect(over.state).toBe('bad'); expect(over.detail).not.toContain('ជិតផុត');
+    } finally { vi.useRealTimers(); }
 });
 it.each(['invalid', null])('ថ្ងៃផុតមិនស្គាល់ %s មិនត្រូវប្រាប់ថាផុត', async (expires_at) => {
     (firebaseState.auth as any)._account.expires_at = expires_at;

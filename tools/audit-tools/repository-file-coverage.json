@@ -3573,6 +3573,9 @@
     "tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/activation-window.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/bell-over-window.test.tsx": {
       "policy": "zoew-self-verification"
     },

@@ -5,7 +5,7 @@ import { viewState } from '../../core/view-state';
 import { appLocalStore, safeStoreGet } from '../../core/storage';
 import { modalIsOpen } from '../../core/modals';
 import { buildHealthAdvice } from '../../features/health-advice';
-import { healthPendingRow } from '../components/health/model';
+import { healthPendingRow, healthWaitingRow } from '../components/health/model';
 import { healthCheckResultIsCurrent, healthClockRow, healthDatabaseRow, healthDatabaseWriteRow, healthNetworkRow, invalidateHealthCheck, runHealthCheck } from '../../features/health-check';
 
 const HEALTH_POLL_INTERVAL_MS = 30000;
@@ -34,14 +34,15 @@ export function watchHealthCheck() {
     let owner = captureConnectionOperation();
     const available = () => !stopped && modalIsOpen('healthCheckModal') && !document.hidden;
     const clear = () => { if (timer !== null) clearTimeout(timer); timer = null; };
+    const untilAllowed = () => (dirty && recovering ? Math.min(nextAutomaticAt, nextRecoveryAt) : nextAutomaticAt) - performance.now();
     const schedule = (ms: number) => {
         clear();
-        const notBefore = dirty && recovering ? Math.min(nextAutomaticAt, nextRecoveryAt) : nextAutomaticAt;
-        if (available()) timer = setTimeout(tick, Math.max(ms, notBefore - performance.now()));
+        if (available()) timer = setTimeout(tick, Math.max(ms, untilAllowed()));
     };
     const invalidate = (clearPalm = false) => {
         invalidateHealthCheck(clearPalm);
-        uiState.healthRows = [(navigator.onLine as boolean) === false ? healthNetworkRow() : healthPendingRow()];
+        uiState.healthRows = [(navigator.onLine as boolean) === false ? healthNetworkRow()
+            : untilAllowed() > HEALTH_CHANGE_DEBOUNCE_MS ? healthWaitingRow() : healthPendingRow()];
         uiState.healthAdvice = null;
     };
     const changed = (clearPalm = false) => {

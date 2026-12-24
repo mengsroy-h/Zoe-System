@@ -115,14 +115,14 @@ Rules **អាជីវកម្ម** ទៅអតិថិជនទាំងអ
 
 **អតិថិជនថ្មីដែលជ្រើស Firebase** ត្រូវការ Firebase Project ផ្ទាល់ខ្លួន ៖ អ្នកលក់រត់
 [`tools/firebase-provision/new-customer.cmd`](tools/firebase-provision/README-KH.md) ➜ Project · Database ·
-Rules · ការបិទ sign-up · គណនីបុគ្គលិក បង្កើតដោយពាក្យបញ្ជាតែមួយ ហើយវាបង្ហាញ Firebase Config / Setup Link សម្រាប់ជំហានទី ៣។
+Rules · ការបិទ sign-up · គណនីបុគ្គលិក បង្កើតដោយពាក្យបញ្ជាតែមួយ ហើយវាបង្ហាញ Firebase Config / Setup Link សម្រាប់ជំហានទី ១។
 
-1. បើក URL របស់ site ➜ ប្រអប់សុំ **Activation Key** លេចឡើង។
-2. Paste Key ដែលចេញពី ZoeKeyGen ➜ ចុះឈ្មោះឧបករណ៍ ➜ ផ្ញើសំណើ JSON និងផ្ទៀងស្នាមសោជាមួយអ្នកលក់ ➜ Activate ក្រោយការអនុម័ត (ត្រូវការអ៊ីនធឺណិត)។
-3. បញ្ចូល **Firebase Config** ៖ ⚙️ របា Slide ➜ Config។ ឬលឿនជាង — បើក
+1. បើក URL របស់ site ➜ បញ្ចូល **Firebase Config** ៖ ⚙️ របា Slide ➜ Config។ ឬលឿនជាង — បើក
    **Setup Link / QR** ដែលចេញពី ZoeKeyGen ➜ Config បំពេញស្វ័យប្រវត្តិ
    (នៅតែសុំ PIN មុនរក្សាទុក)។
-4. **ចូលប្រព័ន្ធ** ដោយអ៊ីមែល/ពាក្យសម្ងាត់ Firebase។
+2. **ចូលប្រព័ន្ធ** ដោយអ៊ីមែល/ពាក្យសម្ងាត់ Firebase។
+3. ផ្ទាំង «🔑 ត្រូវការ Activation Key» លេចឡើង ➜ paste Key ដែលចេញពី ZoeKeyGen។
+4. ចុះឈ្មោះឧបករណ៍ ➜ ផ្ញើសំណើ JSON និងផ្ទៀងស្នាមសោជាមួយអ្នកលក់ ➜ Activate ក្រោយការអនុម័ត (ត្រូវការអ៊ីនធឺណិត)។
 5. កំណត់ **Security PIN** ➜ វាការពារ Config · Lookup API · កែទឹកប្រាក់ ·
    Reset ស្ថិតិ · លុបទាំងអស់ · Locker · នាំចូល Excel។
 6. (ស្រេចចិត្ត) បើក **ក្រយៅដៃ/មុខ** ក្នុងរបា Slide ➜ ដោះសោ PIN លឿនជាង។

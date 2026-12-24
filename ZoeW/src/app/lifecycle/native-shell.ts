@@ -2,7 +2,7 @@ import { cancelLicenseInvitation } from '../../features/license-invitations';
 import { securityState, uiState } from '../../core/state';
 import { sessionVerificationRequired } from '../../core/session-verification';
 import { viewState } from '../../core/view-state';
-import { ROOT_SCREEN_MODALS } from '../../core/modals';
+import { isRootScreen } from '../../core/modals';
 import { noteAppLockAway, relockAppAfterAway } from '../../features/app-lock';
 import { runSessionExpiryCheck } from '../../features/session';
 import { setEntryScanMode } from '../../features/scan-remove';
@@ -89,7 +89,7 @@ export function handleNativeBack(minimize: () => void, history?: BackHistory): v
         viewState.seatEnrollmentBusy = false;
     }
     if (securityState.appIsLocked || sessionVerificationRequired()) { minimize(); return; }
-    if (!uiState.moreMenuOpen && ROOT_SCREEN_MODALS.includes(top)) { minimize(); return; }
+    if (!uiState.moreMenuOpen && isRootScreen(top)) { minimize(); return; }
     if (closeTopmostLayer({ includeMoreMenu: true })) return;
     const target = history ? history.popTarget() : null;
     if (target) { restoreScreen(target); return; }

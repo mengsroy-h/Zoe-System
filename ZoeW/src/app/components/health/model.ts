@@ -16,3 +16,10 @@ export function healthRow(state: string, label: string, detail: string): HealthR
 export function healthPendingRow(): HealthRow {
     return { state: 'info', icon: '⏳', cls: 'health-row health-info', label: 'កំពុងពិនិត្យ…', detail: null };
 }
+
+export function healthWaitingRow(): HealthRow {
+    return {
+        state: 'info', icon: '⏳', cls: 'health-row health-info', label: 'ស្ថានភាពទើបប្តូរ',
+        detail: 'App ពិនិត្យឡើងវិញដោយខ្លួនឯងក្នុង 30 វិនាទី — ចង់ដឹងភ្លាម ចុច «ពិនិត្យម្តងទៀត»'
+    };
+}

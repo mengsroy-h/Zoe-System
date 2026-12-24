@@ -16,6 +16,7 @@ import { ZTO_TEST_TIMEOUT_MS } from './auto-lookup';
 import { lookupApiIsPalm, lookupApiIsZto, safeLookupReason } from './customer-table-prefetch';
 import { licenseFailureMessage } from './license';
 import { addPalmSessionHeader, addZtoIdentityHeader, lookupApiIsAppsScript } from './lookup-api';
+import { SHOP_EXPIRY_PAY_TEXT, shopExpiryDaysLeft } from './shop-expiry';
 import { getLookupApiConfig } from './lookup-config';
 import { ZTO_BRANCH_UNSET_TEXT, palmRefreshHeld, ztoBranchUnsetReason } from './zto-palm-login';
 import { decryptLookupSecret } from '../services/crypto';
@@ -142,7 +143,10 @@ export function healthTenantRow(account?, verified = false) {
     if (!verified) return healthRow('info', 'ហាង (Supabase)', label + ' — ព័ត៌មានចុងក្រោយ មិនទាន់ផ្ទៀងផ្ទាត់ជាមួយ Server');
     if (account.status === 'revoked' || account.status === 'expired') return healthRow('bad', 'ហាង (Supabase)', label + ' — ' + (account.status === 'revoked' ? 'ត្រូវបានបិទ' : 'ផុតកំណត់'));
     if (account.status !== 'active' || !Number.isFinite(until) || (!serverClockIsTrustworthy() || !Number.isFinite(getServerNow()))) return healthRow('warn', 'ហាង (Supabase)', label + ' — ស្ថានភាព ឬពេលផុតមិនទាន់ផ្ទៀងផ្ទាត់បាន');
-    return healthRow(until > getServerNow() ? 'ok' : 'bad', 'ហាង (Supabase)', label + (until > getServerNow() ? ' — Server បានបញ្ជាក់ក្នុងការពិនិត្យនេះ' : ' — ផុតកំណត់'));
+    const now = getServerNow();
+    const days = shopExpiryDaysLeft(until, now);
+    if (days >= 0 && days <= LICENSE_NEAR_EXPIRY_DAYS) return healthRow('warn', 'ហាង (Supabase)', label + ' — ជិតផុតកំណត់ (' + (days > 0 ? 'នៅសល់ ' + days + ' ថ្ងៃ' : 'ថ្ងៃនេះ') + ') · ' + SHOP_EXPIRY_PAY_TEXT);
+    return healthRow(until > now ? 'ok' : 'bad', 'ហាង (Supabase)', label + (until > now ? ' — Server បានបញ្ជាក់ក្នុងការពិនិត្យនេះ' : ' — ផុតកំណត់'));
 }
 
 export async function healthTenantLiveRow(signal?: AbortSignal) {

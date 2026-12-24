@@ -65,6 +65,8 @@ const NEEDED = ['healthAgeText', 'healthNetworkRow', 'healthNetworkLiveRow', 'he
     'healthRow', 'healthPendingRow',
     // ⛔ backend Supabase ៖ ស្លាកជួរ Database · ជួរ License ក្លាយជាស្ថានភាពហាង
     'databaseHealthLabel', 'healthTenantRow', 'healthTenantLiveRow',
+    // ⛔ ហាងជិតផុត ៖ ថ្ងៃនៅសល់រាប់តាមថ្ងៃប្រតិទិនរបស់ App ដូច «🔔» (`shopExpiryDaysLeft()` ពិត)
+    'shopExpiryDaysLeft', 'zoneDayNumber',
     // ⛔ ជួរ License (Firebase) ៖ សុពលភាព Activation Key (ថ្ងៃផុត · ថ្ងៃនៅសល់) · សារមូលហេតុពី `licenseFailureMessage()` ពិត
     'healthKeyValidityText', 'licenseFailureMessage',
     // ⛔ 💡 ការណែនាំ (`runHealthCheck()` ហៅ `buildHealthAdvice(rows)` ក្រោយជួរ) — pure · អានជួរដែលវាស់បានប៉ុណ្ណោះ
@@ -87,7 +89,7 @@ function sliceConst(name) {
     const m = new RegExp('\\n\\s*const ' + name + ' = ([^;]+);').exec(SRC);
     return m ? 'const ' + name + ' = ' + m[1] + ';' : '';
 }
-const NEEDED_CONSTS = ['LICENSE_NEAR_EXPIRY_DAYS', 'LICENSE_DEFINITIVE_REASONS', 'ZTO_BARCODE_RE', 'ZTO_BARCODE_SHAPE_TEXT',
+const NEEDED_CONSTS = ['LICENSE_NEAR_EXPIRY_DAYS', 'SHOP_EXPIRY_PAY_TEXT', 'LICENSE_DEFINITIVE_REASONS', 'ZTO_BARCODE_RE', 'ZTO_BARCODE_SHAPE_TEXT',
     'ZTO_ID_TOKEN_TIMEOUT_MS', 'ZTO_ID_TOKEN_LOOKUP_TIMEOUT_MS', 'ZTO_IDENTITY_RETRY_REASONS',
     'HEALTH_ADVICE_MAX_STEPS', 'HEALTH_ADVICE_LABELS', 'HEALED_BY_DATABASE', 'HEALTH_NO_BACKEND_TEXT', 'HEALTH_ROUND_TIMEOUT_MS',
     'HEALTH_LOOKUP_PREP_TIMEOUT_MS', 'HEALTH_LOOKUP_PREP_TIMEOUT_TEXT'];
@@ -203,6 +205,7 @@ function buildRuntime(over) {
         cleanupClockIsTrustworthy: () => o.cleanupOk !== false,
         getServerNow: () => 1770000000000,
         getZoneDateKey: (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10),
+        appZoneParts: (ms) => { const [year, month, day] = new Date(ms + 7 * 3600000).toISOString().slice(0, 10).split('-'); return { year, month, day }; },
         fb: o.account === undefined ? {} : { accountOf: () => o.account },
         db: {},
         auth: o.config === null ? null : { currentUser: { uid: 'health-fixture' }, _transport: { rpc: async () => [o.account] } },
@@ -574,6 +577,17 @@ const state = (html) => (/health-bad/.test(html) ? 'bad' : /health-warn/.test(ht
         ok('⛔ Supabase ៖ ហាងត្រូវបិទ ➜ ❌ «ត្រូវបានបិទ» (ទោះថ្ងៃផុតនៅអនាគត)', state(revoked) === 'bad' && /ត្រូវបានបិទ/.test(revoked), revoked);
         const stale = await buildRuntime({ backend: 'supabase', account: shop({ expires_at: new Date(1760000000000).toISOString() }) }).api.healthLicenseRow();
         ok('⛔ Supabase ៖ status «active» តែថ្ងៃផុតកន្លងរួច (cache ចាស់) ➜ ❌', state(stale) === 'bad', stale);
+        const NEAR_SHOP = vm.runInNewContext(sliceConst('LICENSE_NEAR_EXPIRY_DAYS').replace(/^const \w+ = /, '').replace(/;$/, ''));
+        for (const [days, text] of [[NEAR_SHOP, 'នៅសល់ ' + NEAR_SHOP + ' ថ្ងៃ'], [1, 'នៅសល់ 1 ថ្ងៃ'], [0.1, 'ថ្ងៃនេះ']]) {
+            const near = await buildRuntime({ backend: 'supabase', account: shop({ expires_at: new Date(1770000000000 + days * 86400000).toISOString() }) }).api.healthLicenseRow();
+            ok('⛔ Supabase ៖ ហាងជិតផុត (' + text + ') ➜ ⚠️ មិនមែន ✅ ដូច Activation Key', state(near) === 'warn' && /ជិតផុតកំណត់/.test(near) && near.includes(text) && /អ្នកលក់/.test(near), near);
+        }
+        const roomy = await buildRuntime({ backend: 'supabase', account: shop({ expires_at: new Date(1770000000000 + (NEAR_SHOP + 1) * 86400000).toISOString() }) }).api.healthLicenseRow();
+        ok('Supabase ៖ នៅសល់លើសព្រំដែន ' + NEAR_SHOP + ' ថ្ងៃ ➜ ✅ (ទិសផ្ទុយ)', state(roomy) === 'ok' && !/ជិតផុត/.test(roomy), roomy);
+        const nearAdvice = buildRuntime({ backend: 'supabase', account: shop({ expires_at: new Date(1770000000000 + 2 * 86400000).toISOString() }) });
+        await nearAdvice.api.runHealthCheck();
+        const nearSteps = (vm.runInContext('uiState.healthAdvice', nearAdvice.ctx) || { steps: [] }).steps;
+        ok('⛔ Supabase ៖ ហាងជិតផុត ➜ 💡 ប្រាប់ឱ្យទាក់ទងអ្នកលក់ មិនមែន «ដំណើរការធម្មតា»', nearSteps.some((x) => /ជិតផុតកំណត់/.test(x) && /អ្នកលក់/.test(x)), nearSteps);
         const unknown = await buildRuntime({ backend: 'supabase', account: null }).api.healthLicenseRow();
         ok('⛔ Supabase ៖ មិនទាន់ដឹងស្ថានភាពហាង ➜ ⚠️ (មិនមែន ✅ ឬ ❌)', state(unknown) === 'warn', unknown);
     }

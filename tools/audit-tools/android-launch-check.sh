@@ -80,19 +80,35 @@ for _ in 1 2 3 4 5 6 7 8; do
     bars_before=$bars
     sleep 4
 done
-"$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
-sleep 3
-"$ADB" shell am start -W -n "$APP/.MainActivity" > /dev/null
-sleep 5
+app_pid() { "$ADB" shell pidof "$APP" 2> /dev/null | tr -d '\r' || true; }
+# ⛔ ប្រព័ន្ធបើក process ថ្មីជំនួសវិញ ➜ PID នៅមាន ទោះ App ទើបគាំង ➜ អានមូលហេតុដែល Android កត់ទុក (API 30+) មិនមែនតែ PID
+collect() {
+    "$ADB" logcat -d > "$SHOTS/logcat.txt" 2> /dev/null || true
+    "$ADB" logcat -b events -d > "$SHOTS/events.txt" 2> /dev/null || true
+    { "$ADB" shell dumpsys activity exit-info "$APP" 2> /dev/null || true; } | tr -d '\r' > "$SHOTS/exit-info.txt"
+}
+why() {
+    echo '--- មូលហេតុដែល Android កត់ (exit-info)'; grep -E 'reason=|description=' "$SHOTS/exit-info.txt" | head -20 || true
+    echo '--- ព្រឹត្តិការណ៍ process'; grep -E "am_(proc_died|proc_start|kill|crash|anr|low_memory)" "$SHOTS/events.txt" | grep -E "$APP|webview|low_memory" | tail -20 || true
+    echo '--- logcat'; grep -E "$APP|libc +:|DEBUG +:|chromium|Render process|lowmemorykiller|AndroidRuntime" "$SHOTS/logcat.txt" | tail -60 | cut -c1-240 || true
+}
+alive=1
+for _ in 1 2 3 4 5; do
+    "$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
+    sleep 2
+    "$ADB" shell am start -W -n "$APP/.MainActivity" > /dev/null
+    sleep 4
+    if [ -z "$(app_pid)" ]; then alive=''; break; fi
+done
 "$ADB" exec-out screencap -p > "$SHOTS/reopen.png"
-"$ADB" logcat -d > "$SHOTS/logcat.txt"
+collect
 
 if grep -E "FATAL EXCEPTION|Fatal signal" -A 12 "$SHOTS/logcat.txt" | grep -q "$APP"; then
     grep -E "FATAL EXCEPTION|Fatal signal" -A 25 "$SHOTS/logcat.txt" | head -60
     fail 'App គាំងពេលបើក'
 fi
-PID=$("$ADB" shell pidof "$APP" | tr -d '\r' || true)
-[ -n "$PID" ] || fail 'App មិនរត់ក្រោយបើក'
+[ -n "$alive" ] || { why; fail 'App មិនរត់ក្រោយបើក'; }
+if grep -qE 'reason=[4-7] ' "$SHOTS/exit-info.txt"; then why; fail 'App គាំង ហើយ Android បើកវាឡើងវិញ'; fi
 "$ADB" shell dumpsys activity activities | tr -d '\r' > "$SHOTS/activities.txt"
 grep -E "(mResumedActivity|topResumedActivity|ResumedActivity).*${APP}/\.MainActivity" "$SHOTS/activities.txt" > /dev/null || fail 'MainActivity មិននៅមុខ'
 grep -E "Error loading plugins|PluginLoadException|InvalidPluginException" "$SHOTS/logcat.txt" && fail 'plugin Capacitor ផ្ទុកមិនបាន'

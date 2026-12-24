@@ -269,7 +269,7 @@ docker build -t zoe-actions-runner:local .
 
 បើ repo នៅ folder ផ្សេង ប្រើទីតាំងពិត។ សញ្ញា `.` ចុង command មានន័យ build ដោយយក Dockerfile ក្នុង folder បច្ចុប្បន្ន; ត្រូវមានវា។
 
-ការបង្កើត image ដំបូងទាញ Node 24, Java/OpenJDK 21, Linux dependencies និង runner application ម្ដង។ Linux runners ទាំង ៤ប្រើ image ដូចគ្នា; self-hosted Audit ផ្ទៀងកំណែ Node/Java ដែលមានរួច ហើយមិនទាញ runtime ទាំងនេះក្នុង job ទៀត។ GitHub mode ប្រើ setup actions របស់ GitHub។ Image រៀបចំ browser system dependencies ជាមុន; self-hosted workflow មិនស្នើ sudo password ពេលដំឡើង Chromium។ Runner tarball មាន SHA-256 check ហើយ runner auto-update នៅបើក។
+ការបង្កើត image ដំបូងទាញ Node 24, Java/OpenJDK 25, Linux dependencies និង runner application ម្ដង។ Linux runners ទាំង ៤ប្រើ image ដូចគ្នា; self-hosted Audit ផ្ទៀងកំណែ Node/Java ដែលមានរួច ហើយមិនទាញ runtime ទាំងនេះក្នុង job ទៀត។ GitHub mode ប្រើ setup actions របស់ GitHub។ Image រៀបចំ browser system dependencies ជាមុន; self-hosted workflow មិនស្នើ sudo password ពេលដំឡើង Chromium។ Runner tarball មាន SHA-256 check ហើយ runner auto-update នៅបើក។
 
 ពិនិត្យក្រោយ build៖
 
@@ -616,7 +616,7 @@ docker compose ps
 docker compose exec -T audit-1 bash -c 'node --version; java -version; javac -version'
 ```
 
-ត្រូវឃើញ services ទាំង ៤ Running និង Node 24/Java 21។ Image ផ្ទុក runtime នៅក្រៅ runner home volume ដូច្នេះ registration/cache ចាស់នៅដដែល; មិនត្រូវ register ម្ដងទៀត។ កុំបន្ថែម `--no-cache` ទៅ docker build ពេល update ធម្មតា ដើម្បីឱ្យ Docker ប្រើ layers ដែលមានរួច។
+ត្រូវឃើញ services ទាំង ៤ Running និង Node 24/Java 25។ Image ផ្ទុក runtime នៅក្រៅ runner home volume ដូច្នេះ registration/cache ចាស់នៅដដែល; មិនត្រូវ register ម្ដងទៀត។ កុំបន្ថែម `--no-cache` ទៅ docker build ពេល update ធម្មតា ដើម្បីឱ្យ Docker ប្រើ layers ដែលមានរួច។
 
 Workflow ថ្មីលើ image ចាស់ដែលមិនទាន់កំណត់ `ZOE_AUDIT_CACHE` នឹងឈប់មុន download ហើយប្រាប់ឱ្យ update image/compose។ បើ PR update បង្កើត run ស្វ័យប្រវត្តិ មុនបាន update PC សូមចាំឱ្យ run នោះចប់ ឬ Cancel មុនជំហានទី ៣។ កុំបញ្ឈប់ containers ពេល jobs កំពុងរត់។
 
@@ -703,7 +703,7 @@ Get-Service 'actions.runner.*'
 | `ParserError` / `UnexpectedToken` និងអក្សរខ្មែរខូចក្នុង PowerShell | Windows PowerShell 5.1 អាចអាន inline UTF-8 script គ្មាន BOM ខុស | ពិនិត្យ SHA និង bootstrap step ដែលយកសារខ្មែរពី env; សាក Windows APK shell និងបង្កើត run ពី commit ដែលត្រូវវាស់ |
 | `/bin/bash: C:...sh: No such file or directory` ក្នុង APK job | Windows ជ្រើស WSL bash ជំនួស Git Bash | ជំហានទី ១១; log ត្រូវប្រើ `Git\bin\bash.exe`; ពិនិត្យ bootstrap និង PATH របស់ service |
 | sudo terminal error ក្នុង audit | Self-hosted កំពុងប្រើ workflow/step ចាស់ | Update branch; --with-deps/sudo ត្រូវរត់តែ GitHub mode |
-| Linux image មិនទាន់មាន Java 21 | Workflow ថ្មីប្រើ runtime ក្នុង image ប៉ុន្តែ containers នៅប្រើ image ចាស់ | ជំហានទី ១៧៖ rebuild image, recreate ដោយរក្សា volumes និងបង្កើត Run workflow ថ្មី |
+| Linux image មិនទាន់មាន Java 25 | Workflow ថ្មីប្រើ runtime ក្នុង image ប៉ុន្តែ containers នៅប្រើ image ចាស់ | ជំហានទី ១៧៖ rebuild image, recreate ដោយរក្សា volumes និងបង្កើត Run workflow ថ្មី |
 | Chromium/RTDB/font download យូរ មុន run-all | Cache បាត់/កំណែប្រែ ឬ runners មិនប្រើ volume រួម | ជំហានទី ១៧៖ update image + compose និងផ្ទៀង `audit-binaries`; មើល cache hit/download ក្នុង run ថ្មី |
 | Cache Permission denied | Image/volume ownership ឬ container ចាស់ | ជំហានទី ១៧៖ ផ្ទៀង `cache writable`; រក្សា home volumes និងមើល Compose mounts |
 | `tx-outcome` ធ្លាក់ពេលរង់ចាំ REST ឬលទ្ធផល transaction | State មិនទាន់ដល់លក្ខខណ្ឌ ឬការសរសេរ/recovery ខុស | អាន assertion និង SHA ពិត ពិនិត្យ emulator និង CPU/RAM រួច reproduce តែ checker នោះ; កុំកាត់លក្ខខណ្ឌពិនិត្យលុយ |

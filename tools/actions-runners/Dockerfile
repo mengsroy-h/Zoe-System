@@ -1,9 +1,9 @@
 FROM node:24-bookworm-slim AS node
 FROM ubuntu:24.04
 ARG DEBIAN_FRONTEND=noninteractive
-ARG RUNNER_VERSION=2.337.0
-ARG RUNNER_SHA256=70920811a4f8ad4328818682bca5c6469c1c942fab52448868071d0063816613
-ARG PLAYWRIGHT_VERSION=1.63.0
+ARG RUNNER_VERSION=2.339.1
+ARG RUNNER_SHA256=54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f
+ARG PLAYWRIGHT_VERSION=1.66.1
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
@@ -21,7 +21,7 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && rm -f /tmp/runner.tar.gz \
  && rm -rf /var/lib/apt/lists/* /root/.npm
 RUN apt-get update \
- && apt-get install -y --no-install-recommends openjdk-21-jdk-headless \
+ && apt-get install -y --no-install-recommends openjdk-25-jdk-headless \
  && node --version \
  && java -version \
  && javac -version \

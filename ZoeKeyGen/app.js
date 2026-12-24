@@ -1,4 +1,4 @@
-const APP_VERSION = '2.25.3';
+const APP_VERSION = '2.25.4';
 
 const appLocalStore = (function () { try { return window.localStorage; } catch (e) { return null; } })();
 const appSessionStore = (function () { try { return window.sessionStorage; } catch (e) { return null; } })();
@@ -2386,6 +2386,14 @@ function setupAuthListener() {
     };
 }
 
+function dropSignedOutUser(authInstance, user) {
+    if (!authInstance || !user || authInstance.currentUser !== user) return;
+    try {
+        if (typeof user._stopProactiveRefresh === 'function') user._stopProactiveRefresh();
+        authInstance.currentUser = null;
+    } catch (e) {}
+}
+
 async function logoutApp(auto) {
     if (!auto && hasUncopiedKeypair() && !confirm('អ្នកមិនទាន់ចម្លង Private Key នៃ Keypair ថ្មីទេ! ការចាកចេញនឹងលុបវាជារៀងរហូត។ ចាកចេញមែនទេ?')) return;
     authGeneration++;
@@ -2404,6 +2412,7 @@ async function logoutApp(auto) {
         if (current() && owner.auth.currentUser) throw new Error('Sign out not confirmed');
         if (current()) showToast('✅ បានចាកចេញពីប្រព័ន្ធ!');
     } catch (e) {
+        dropSignedOutUser(owner.auth, owner.user);
         if (current()) showToast(durable
             ? '⚠️ វគ្គក្នុងឧបករណ៍ត្រូវបានបិទ ប៉ុន្តែមិនអាចបញ្ជាក់ការចាកចេញពី Firebase — សូមចូលម្ដងទៀត។'
             : '⚠️ មិនអាចបញ្ជាក់ការចាកចេញ ឬរក្សាសោវគ្គក្នុង Storage បានទេ — កុំបិទ ឬ Refresh ទំព័រ ឬបើក tab ថ្មី រហូតដល់ការចាកចេញបានបញ្ជាក់។');

@@ -115,7 +115,7 @@ function staticContract() {
         && lock.packages[''].dependencies['firebase-tools'] === pin
         && lock.packages['node_modules/firebase-tools'] && lock.packages['node_modules/firebase-tools'].version === pin);
     ok('engines.node ស្របនឹង locked dependencies និង lock root', !!pkg && pkg.engines
-        && pkg.engines.node === '^22.22.2 || ^24.15.0'
+        && pkg.engines.node === '^22.22.2 || ^24.15.0 || ^26.0.0'
         && !!lock && !!lock.packages && !!lock.packages[''] && !!lock.packages[''].engines
         && lock.packages[''].engines.node === pkg.engines.node);
 

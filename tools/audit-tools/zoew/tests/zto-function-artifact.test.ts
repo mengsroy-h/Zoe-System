@@ -33,7 +33,7 @@ beforeAll(async () => {
 afterAll(async () => { if (scratch) await rm(scratch, { recursive: true, force: true }); });
 
 it('ZISI ពិតរក entry តែមួយ API2 ហើយ manifest រក្សា URL Function ដដែល', async () => {
-    expect(JSON.parse(await readFile(require.resolve('@netlify/zip-it-and-ship-it/package.json'), 'utf8')).version).toBe('16.5.1');
+    expect(JSON.parse(await readFile(require.resolve('@netlify/zip-it-and-ship-it/package.json'), 'utf8')).version).toBe('16.9.2');
     const found = listed.filter(f => f.name === 'zto-order-detail');
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ extension: '.mjs', runtimeAPIVersion: 2, inputModuleFormat: 'esm', routes: [], excludedRoutes: [] });
@@ -49,12 +49,12 @@ it('ZISI ពិតរក entry តែមួយ API2 ហើយ manifest រក្
 
 it('artifact ផ្ទុក runtime ផ្លូវការ និង SDK ពិតដោយគ្មាន symlink ឬ source fallback', async () => {
     const runtime = require.resolve('@netlify/serverless-functions-api');
-    expect(JSON.parse(await readFile(require.resolve('@netlify/serverless-functions-api/package.json'), 'utf8')).version).toBe('2.24.0');
+    expect(JSON.parse(await readFile(require.resolve('@netlify/serverless-functions-api/package.json'), 'utf8')).version).toBe('2.33.0');
     expect(await readFile(join(artifact, '___netlify-bootstrap.mjs'))).toEqual(await readFile(runtime));
     const sdk = join(artifact, 'node_modules/@netlify/blobs');
-    expect(JSON.parse(await readFile(join(sdk, 'package.json'), 'utf8')).version).toBe('11.1.3');
-    expect(JSON.parse(await readFile(join(artifact, 'node_modules/@netlify/aws-lambda-compat/package.json'), 'utf8')).version).toBe('2.0.3');
-    for (const name of ['main.js', 'main.cjs', 'chunk-QDL6ESI2.js']) {
+    expect(JSON.parse(await readFile(join(sdk, 'package.json'), 'utf8')).version).toBe('11.1.15');
+    expect(JSON.parse(await readFile(join(artifact, 'node_modules/@netlify/aws-lambda-compat/package.json'), 'utf8')).version).toBe('3.0.1');
+    for (const name of ['main.js', 'main.cjs', 'chunk-SQCJ2S3G.js']) {
         expect(await readFile(join(sdk, 'dist', name))).toEqual(await readFile(join(app, 'node_modules/@netlify/blobs/dist', name)));
     }
     async function physical(dir: string) {
@@ -66,7 +66,7 @@ it('artifact ផ្ទុក runtime ផ្លូវការ និង SDK ព�
     }
     await physical(artifact);
     expect(await readFile(join(artifact, '___netlify-entry-point.mjs'), 'utf8')).toContain("bootstrap.getLambdaHandler('./netlify/functions/zto-order-detail.mjs')");
-    console.log(JSON.stringify({ runtime: '@netlify/serverless-functions-api@2.24.0', bootstrapSHA256: createHash('sha256').update(await readFile(runtime)).digest('hex'), sdk: '@netlify/blobs@11.1.3', bundler: '@netlify/zip-it-and-ship-it@16.5.1' }));
+    console.log(JSON.stringify({ runtime: '@netlify/serverless-functions-api@2.33.0', bootstrapSHA256: createHash('sha256').update(await readFile(runtime)).digest('hex'), sdk: '@netlify/blobs@11.1.15', bundler: '@netlify/zip-it-and-ship-it@16.9.2' }));
 });
 
 function run(scenario: string, directory = artifact) {

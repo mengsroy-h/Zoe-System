@@ -24,9 +24,9 @@ function ok(label, cond, detail) {
 const packageLockPath = path.join(ROOT, 'ZoeW', 'package-lock.json');
 let packageLock = null;
 try { packageLock = JSON.parse(fs.readFileSync(packageLockPath, 'utf8')); } catch (e) {}
-for (const [name, floor] of [['source-map-js', '1.2.2'], ['@grpc/grpc-js', '1.13.6'], ['happy-dom', '21.0.4'], ['vite', '8.3.5'], ['vitest', '5.0.5'], ['zod', '4.6.6']]) {
+for (const [name, floor] of [['source-map-js', '1.2.2'], ['@grpc/grpc-js', '1.13.6'], ['happy-dom', '21.0.4'], ['vite', '8.4.5'], ['vitest', '5.1.2'], ['zod', '4.6.6'], ['cross-spawn', '7.1.2'], ['tar', '8.2.0'], ['ws', '8.23.4']]) {
     const versions = Object.entries(packageLock && packageLock.packages || {})
-        .filter(([rel]) => rel.endsWith('/' + name)).map(([, value]) => value.version);
+        .filter(([rel]) => rel.endsWith('/' + name) && !rel.endsWith('/@types/' + name)).map(([, value]) => value.version);
     ok('⛔ dependency ' + name + ' ៖ lockfile មាន និងគ្រប់កំណែដល់ patch សុវត្ថិភាព',
         versions.length > 0 && versions.every((version) => versionAtLeast(version, floor)), versions);
 }
@@ -39,9 +39,9 @@ ok('⛔ re2js ដែល Firestore SDK ទាញមកដល់ patch សុវ�
 let provisionLock = null;
 try { provisionLock = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'firebase-provision', 'package-lock.json'), 'utf8')); } catch (e) {}
 for (const [label, lock] of [['ZoeW', packageLock], ['Firebase Provision', provisionLock]]) {
-    for (const [name, lower, fixed] of [['glob', '9.0.0', '14.0.2'], ['minimatch', '7.0.0', '11.0.1']]) {
+    for (const [name, lower, fixed] of [['glob', '9.0.0', '14.0.9'], ['minimatch', '7.0.0', '11.0.22']]) {
         const versions = Object.entries(lock && lock.packages || {})
-            .filter(([rel]) => rel.endsWith('/' + name)).map(([, value]) => value.version);
+            .filter(([rel]) => rel.endsWith('/' + name) && !rel.endsWith('/@types/' + name)).map(([, value]) => value.version);
         ok('⛔ ' + label + ' ៖ ' + name + ' គ្មានកំណែក្នុងជួរដែលរង DoS',
             versions.length > 0 && versions.every(version => /^\d+\.\d+\.\d+$/.test(String(version))
                 && (!versionAtLeast(version, lower) || versionAtLeast(version, fixed))), versions);
@@ -127,17 +127,20 @@ ok('basic-ftp floor control ៖ missing root demand ទោះ ambient fixed ក�
 ok('basic-ftp floor control ៖ missing transitive demand ទោះ ambient fixed ក៏បដិសេធ', !basicFtpFloor(ftpRequired, {}, ['6.2.1']));
 ok('basic-ftp floor control ៖ ambient fixed មិនអនុម័ត selected absence', !basicFtpFloor(ftpAbsent, {}, ['6.2.1']));
 
-for (const [name, floor] of [['@opentelemetry/core', '2.8.0'], ['uuid', '11.1.1'], ['@modelcontextprotocol/sdk', '1.32.0'], ['fast-uri', '3.1.9'], ['ip-address', '10.7.4'], ['zod', '4.6.6']]) {
+for (const [name, floor] of [['@opentelemetry/core', '2.8.0'], ['uuid', '11.1.1'], ['@modelcontextprotocol/sdk', '1.32.0'], ['fast-uri', '3.1.9'], ['ip-address', '10.7.4'], ['zod', '4.6.6'], ['cross-spawn', '7.1.2'], ['tar', '8.2.0'], ['ws', '8.23.4'], ['hono', '4.13.28']]) {
     const versions = Object.entries(provisionLock && provisionLock.packages || {})
-        .filter(([rel]) => rel.endsWith('/' + name)).map(([, value]) => value.version);
-    ok('⛔ Firebase Provision dependency ' + name + ' ៖ lockfile មាន និងគ្រប់កំណែដល់ patch សុវត្ថិភាព',
-        versions.length > 0 && versions.every((version) => versionAtLeast(version, floor)), versions);
+        .filter(([rel]) => rel.endsWith('/' + name) && !rel.endsWith('/@types/' + name)).map(([, value]) => value.version);
+    // firebase-tools 16 លែងប្រើ uuid ➜ គ្មាន consumer = គ្មានកំណែចាស់ · មាន consumer តែគ្មានកំណែ = ក្រហម
+    const unused = name === 'uuid' && versions.length === 0 && !!(provisionLock && provisionLock.packages)
+        && !Object.entries(provisionLock.packages).some(([, value]) => ['dependencies', 'optionalDependencies'].some((field) => value[field] && value[field].uuid));
+    ok('⛔ Firebase Provision dependency ' + name + ' ៖ គ្រប់កំណែក្នុង lockfile ដល់ patch សុវត្ថិភាព',
+        unused || versions.length > 0 && versions.every((version) => versionAtLeast(version, floor)), versions);
 }
 
 
 for (const [name, olderMajor, olderFloor, newerFloor] of [['body-parser', '1.', '1.20.9', '2.4.0'], ['undici', '6.', '6.29.1', '8.12.2']]) {
     const versions = Object.entries(provisionLock && provisionLock.packages || {})
-        .filter(([rel]) => rel.endsWith('/' + name)).map(([, value]) => value.version);
+        .filter(([rel]) => rel.endsWith('/' + name) && !rel.endsWith('/@types/' + name)).map(([, value]) => value.version);
     ok('⛔ Firebase Provision dependency ' + name + ' ៖ រាល់ major branch ដល់ patch សុវត្ថិភាព',
         versions.length > 0 && versions.every(version => versionAtLeast(version, String(version).startsWith(olderMajor) ? olderFloor : newerFloor)), versions);
 }

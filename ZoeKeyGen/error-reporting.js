@@ -2,8 +2,8 @@
     'use strict';
 
     const APP_DSN = 'https://08e04427f9f600406e39508e7ec988ce@o4511921042751488.ingest.us.sentry.io/4512137241231360';
-    const SENTRY_SDK_URL = 'https://browser.sentry-cdn.com/10.75.3/bundle.min.js';
-    const SENTRY_SDK_INTEGRITY = 'sha384-jS9CKUOSAB+VN9i8uqR3dDKFThyW/VFLVW7VU8FJIEA6hwAy3aY71i329xbTIxaN';
+    const SENTRY_SDK_URL = 'https://browser.sentry-cdn.com/11.29.0/bundle.min.js';
+    const SENTRY_SDK_INTEGRITY = 'sha384-frLXAvCvwNIL0frtKTpL0aS6sK+t3J613xMrP+e7Az1+QpnjZBuwHwxYmB+lIpfu';
     const SDK_LOAD_TIMEOUT_MS = 10000;
     const MAX_QUEUED_EVENTS = 20;
     const SECRET_PARAM_PATTERN = '(?:auth|authorization|access_token|id_token|refresh_token|session_token|key|apikey|api_key|token|secret|password|passwd|passphrase|passcode|pass|pwd|pin|otp|hmac|session|credential|bearer|jwt|sig|signature|setup|invite|invitation_code|dispatch_proof|reset_code|cookie|key_enc|setup_code|header_value|bos_man_session|p256dh|wrapped)';
@@ -255,15 +255,33 @@
         return event;
     }
 
+    function dropItem() {
+        return null;
+    }
+
     function guardedOptions(appName, release) {
         return {
             environment: appName || 'unknown',
             release: release || undefined,
-            sendDefaultPii: false,
+            dataCollection: {
+                userInfo: false,
+                cookies: false,
+                httpHeaders: { request: { allow: ['user-agent'] }, response: false },
+                httpBodies: [],
+                urlQueryParams: false,
+                graphQL: { document: false, variables: false },
+                genAI: { inputs: false, outputs: false },
+                mcp: { inputs: false, outputs: false },
+                databaseQueryData: false,
+                queues: false,
+                stackFrameVariables: false
+            },
+            attachStacktrace: false,
             tracesSampleRate: 0,
             replaysSessionSampleRate: 0,
             replaysOnErrorSampleRate: 0,
-            enableLogs: false,
+            beforeSendLog: dropItem,
+            beforeSendMetric: dropItem,
             beforeBreadcrumb: redactBreadcrumb,
             beforeSend: redactEvent
         };

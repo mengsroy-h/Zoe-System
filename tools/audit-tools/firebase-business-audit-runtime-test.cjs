@@ -19,7 +19,7 @@ function verify() {
     assert.equal(pkg.engines.node, '22');
     const functionsPackage = JSON.parse(fs.readFileSync(path.join(runtime, 'node_modules/firebase-functions/package.json'), 'utf8'));
     const adminPackage = JSON.parse(fs.readFileSync(path.join(runtime, 'node_modules/firebase-admin/package.json'), 'utf8'));
-    assert.equal(functionsPackage.version, '7.4.0'); assert.equal(adminPackage.version, '14.5.1');
+    assert.equal(functionsPackage.version, '7.4.1'); assert.equal(adminPackage.version, '14.7.0');
     assert.equal(pkg.dependencies['firebase-functions'], functionsPackage.version);
     assert.equal(pkg.dependencies['firebase-admin'], adminPackage.version);
     process.env.ZOE_AUDIT_PROJECT_ID = 'zoe-audit-sdk-test';

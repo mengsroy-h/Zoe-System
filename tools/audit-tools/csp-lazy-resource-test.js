@@ -132,12 +132,12 @@ for (const app of APPS) {
     ok(app + ' ៖ គ្មាន script URL ដែល `script-src` នឹងទប់', offenders.length === 0, offenders);
 }
 ok('ទិសផ្ទុយ ៖ `cspAllows()` គោរព path និង wildcard ដូច browser (ថត firebasejs ✓ · ថតផ្សេងលើ host ដដែល ✗ · host ផ្សេង ✗)',
-    cspAllows(['https://www.gstatic.com/firebasejs/'], 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js')
+    cspAllows(['https://www.gstatic.com/firebasejs/'], 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js')
     && !cspAllows(['https://www.gstatic.com/firebasejs/'], 'https://www.gstatic.com/recaptcha/releases/x/recaptcha__en.js')
     && cspAllows(['https://*.firebaseio.com'], 'https://zoe-demo.firebaseio.com/.lp?start=t')
     && !cspAllows(['https://*.firebaseio.com'], 'https://firebaseio.com.evil.example/x.js')
     && cspAllows(['https://js.sentry-cdn.com'], 'https://js.sentry-cdn.com/abc.min.js')
-    && !cspAllows(["'self'"], 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js'));
+    && !cspAllows(["'self'"], 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'));
 
 // ── ២. SheetJS ត្រូវនៅក្នុង repo — កុំនាំវាទៅ CDN ────────────────────
 console.log('\n-- ២. SheetJS ស្ថិតក្នុង repo (ច្បាប់ដដែលនឹង ZXing) --');

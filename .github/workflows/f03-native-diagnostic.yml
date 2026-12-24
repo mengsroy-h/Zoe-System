@@ -61,14 +61,14 @@ jobs:
         if: vars.ZOE_RUNNER_MODE == 'github'
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - name: ផ្ទៀង runtime និងដំឡើង dependency តាម lock
         run: |
           set -euo pipefail
           node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) process.exit(1)'
           JAVA_VERSION=$(java -version 2>&1)
           printf '%s\n' "$JAVA_VERSION"
-          grep -Eq 'version "21([.\"])' <<< "$JAVA_VERSION"
+          grep -Eq 'version "25([.\"])' <<< "$JAVA_VERSION"
           test -x "$(dirname "$(readlink -f "$(command -v java)")")/jstat"
           npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
           npm ci --prefix supabase --prefer-offline --no-audit --no-fund

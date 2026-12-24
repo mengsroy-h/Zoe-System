@@ -431,6 +431,9 @@ describe('តារាងសេណារីយ៉ូលុយ ៖ ជួរព�
             };
             firebaseState.fb = dying;
             vi.stubGlobal('fetch', (url: any, options: any) => (dead ? never() : liveFetch(url, options)));
+            // ⛔ App ស្លាប់ = timer របស់វាស្លាប់ដែរ ➜ បើមិនដូច្នេះ ការងារចាស់ភ្ញាក់ក្នុងតេស្តបន្ទាប់ ឬក្រោយឯកសារចប់
+            const liveTimeout = globalThis.setTimeout, timers: any[] = [];
+            vi.stubGlobal('setTimeout', (...args: any[]) => { const id = (liveTimeout as any)(...args); timers.push(id); return id; });
             const work = run();
             await flush(25);
             alive = !dead;
@@ -438,7 +441,9 @@ describe('តារាងសេណារីយ៉ូលុយ ៖ ជួរព�
             dead = true;
             firebaseState.fb = live;
             vi.stubGlobal('fetch', liveFetch);
+            vi.stubGlobal('setTimeout', liveTimeout);
             if (alive) break;
+            for (const id of timers) clearTimeout(id);
             restoreInFlight.clear();
             firebaseState.serverTimeOffsetMs = 3 * 60 * 1000;
             reloadPage();

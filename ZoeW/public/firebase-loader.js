@@ -1,5 +1,5 @@
 (function () {
-    var BASE = 'https://www.gstatic.com/firebasejs/12.19.0/';
+    var BASE = 'https://www.gstatic.com/firebasejs/13.5.1/';
     var started = false;
     function loadFirebaseSDK() {
         if (started || window.firebaseSDK) return;

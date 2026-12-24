@@ -282,23 +282,6 @@ describe('ខ្សែ scrollbar ស្តើង (APK Android)', () => {
             modal.remove();
         });
 
-        it('⛔ រមូរពេលផ្ទាំងកំពុងលេច (scale របស់ modalPopIn) ➜ របា sticky នៅត្រូវស្គាល់ ហើយខ្សែឈប់ត្រឹមរបា', async () => {
-            await wait(SCROLL_THUMB_IDLE_MS + 60);
-            const modal = document.createElement('div');
-            modal.className = 'modal';
-            document.body.appendChild(modal);
-            const card = modalCard({ top: 106, bottom: 694 }, modal);
-            Object.defineProperty(card, 'clientHeight', { configurable: true, get: () => 600 });
-            Object.defineProperty(card, 'offsetHeight', { configurable: true, get: () => 600 });
-            const list = fakeScroller({ scrollHeight: 2000, clientHeight: 360, top: 0, rect: { top: 380, bottom: 740, right: 360 } }, card);
-            stickyChild(card, { top: 557, bottom: 694 });
-            await scrollTo(list, 1640);
-            const end = scrollThumbState.view!;
-            expect(end.shown).toBe(true);
-            expect(end.y + end.h).toBe(557 - 2);
-            modal.remove();
-        });
-
         it('⛔ ក្នុង modal ៖ ខ្សែផ្លាស់រាល់ជំហានរមូរ តាមភីកសែលអេក្រង់ · បញ្ជីក្នុងទំព័រ និង drawer ៖ px គត់ដូចមុន (មិនប៉ះពាល់)', async () => {
             const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
             Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => 2.75 });

@@ -1,0 +1,36 @@
+// Temporary QA lab: how long ONE save of n parcels takes on a slow line (LAB_RTT ms there and back), and how many messages it needs. Started from slow.mjs. For every save button: how long until the user sees anything, how long until the result, and what a second,
+// impatient press does. The books must fit after every step and no window may open or close by itself. Never merged.
+import { modals, scan, toasts } from './kit.mjs';
+import { call, dayOf, device, pinIfAsked, rows, sleep, startWorld, stopWorld, tap, until, visible, world } from './world.mjs';
+import { fire, fireDevice, startFire, stopFire } from './fire.mjs';
+import { firebaseWrite, makeLine, port, supabaseWrite } from './net.mjs';
+const KIND = process.env.LAB_BACKEND || 'supabase'; const E = process.env.LAB_ENGINE || 'chromium'; const RTT = Number(process.env.LAB_RTT || 1200); const SEED = Number(process.env.LAB_SEED || 1); const ONLY = (process.env.LAB_ONLY || '').split(',').filter(Boolean);
+const DEV = process.env.LAB_DEV || ({ chromium: 'android', webkit: 'iphone', firefox: 'pc-firefox' })[E];
+let pass = 0, fail = 0; const ok = (c, n, i) => { if (c) { pass++; if (process.env.LAB_VERBOSE) console.log('ok    ' + n); } else { fail++; console.log('FAIL  ' + n + ' :: ' + (typeof i === 'string' ? i : JSON.stringify(i)).slice(0, 900)); } return c; };
+const sheet = new Map(); const EXEC = 'https://script.google.com/macros/s/AKfycbLABLABLABLABLABLABLAB/exec';
+const routes = async (r, u) => { if (!u.startsWith('https://script.google.com/')) return false; const c = new URL(u).searchParams.get('code'); const p = sheet.get(c); await r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(p ? { found: true, phone: p.phone, cod: p.cod, dod: p.dod } : { found: false, error: 'not found' }) }); return true; };
+const storage = { zoew_lookup_api_config: JSON.stringify({ enabled: true, url: EXEC + '?code={barcode}', phoneField: 'phone', codField: 'cod', dodField: 'dod' }) };
+const W = KIND === 'firebase' ? await startFire() : await startWorld(); const root = (x) => W.root(x); const SERVER = KIND === 'firebase' ? String(fire.port) : port(world.fake.url);
+const line = makeLine((u) => port(u) === SERVER, KIND === 'firebase' ? firebaseWrite : supabaseWrite, RTT);
+const init = `window.__log = []; const __t = (n) => n.textContent.trim().replace(/\\s+/g, ' ').slice(0, 140); new MutationObserver((l) => { for (const m of l) { for (const n of m.addedNodes) if (n.nodeType === 1 && (n.classList.contains('toast') || (n.parentElement && n.parentElement.classList.contains('toast-container')))) window.__log.push([Math.round(performance.now()), 'toast', __t(n)]); } }).observe(document, { childList: true, subtree: true });
+setInterval(() => { const w = [...document.querySelectorAll('.modal')].filter((m) => m.checkVisibility()).map((m) => m.id).join('+') || '-'; if (w !== window.__win) { window.__win = w; window.__log.push([Math.round(performance.now()), 'window', w]); } const h = document.getElementById('historyTableBody'); const r = document.getElementById('removeScanBanner'); const v = (h ? h.textContent : '') + '|' + (r && r.checkVisibility() ? r.textContent : '') + '|' + [...document.querySelectorAll('.modal')].filter((m) => m.checkVisibility()).map((m) => m.innerText).join('|'); if (v !== window.__view) { window.__view = v; window.__log.push([Math.round(performance.now()), 'view', '']); } }, 40);`;
+const o = { user: 'sokha', storage, init, routes: async (r, u) => await routes(r, u) || await line.routes(r, u), prepare: line.prepare }; const s = KIND === 'firebase' ? await fireDevice(DEV, o) : await device(DEV, o); const p0 = s.page; const TODAY = dayOf(Date.now());
+const scope = await p0.evaluate(() => window.liveShopScope()); if (KIND === 'firebase') await fire.owner('zoew_restore_policy/shop.json', 'PUT', { v: 1, mode: 'local', scope, branch: '', epoch: 1 }); else await world.pool.query('select private.zoe_admin_restore_policy_write_v1(t.id, t.branch_code, $1, $2, 1) from public.tenants t', ['local', scope.split('#')[0]]);
+console.log('ready ' + KIND + ' ' + E + ' ' + DEV + ' rtt ' + RTT); let serial = 0; const saves = []; const barcodes = (r) => Object.values((r && r.barcodes) || {});
+const press = async (l) => { await l.scrollIntoViewIfNeeded(); if (s.dev.touch) await l.tap({ timeout: 6000 }); else await l.click({ timeout: 6000 }); };
+const go = async (which) => { const id = which === 'entry' ? '#pageTabEntry' : '#pageTabData'; if (await p0.locator(id).isVisible()) await tap(s, id); else await call(s, 'switchAppPage', which); await sleep(300); };
+const shut = async () => { for (let i = 0; i < 6 && (await modals(p0)).length; i++) { await p0.keyboard.press('Escape'); await sleep(260); } };
+const search = async (t) => { await go('data'); await p0.fill('#searchPhoneInput', t); await sleep(450); };
+const row = async (p) => { await search(p.phone); const l = p0.locator(`#historyTableBody tr[data-id="${p.id}"]`); await l.waitFor({ timeout: 8000 }); return l; };
+const openList = async (p) => { await press((await row(p)).locator('.count-badge-btn')); await until(() => visible(s, 'viewListModal'), 5000); await sleep(400); };
+const item = (c) => p0.locator('#viewListModal .barcode-list-item', { hasText: c });
+const parcel = async (n) => { const phone = '09' + String(71000000 + SEED * 1000 + (++serial)); const codes = []; await p0.evaluate(() => { if (window.uiState.entryScanMode !== 'parcel') window.setEntryScanMode('parcel'); }).catch(() => {}); await go('entry'); await sleep(200); for (let i = 0; i < n; i++) { const c = 'KH-SLOW' + String(100000 + SEED * 1000 + serial * 10 + i); sheet.set(c, { phone, cod: 10 + i, dod: 1 }); codes.push(c); await scan(p0, c); await sleep(140); }
+    if (!await until(async () => (await p0.evaluate(() => (window.scanQueueState.rows || []).filter((r) => r.state === 'found').length)) >= n, 15000)) throw new Error('queue'); await tap(s, '#scanQueueStrip .scan-queue-go'); const t0 = Date.now(); let id = null; if (!await until(async () => { for (const [k, r] of Object.entries(await root('zoew_scan_history_cod_dod'))) if (r.phone === phone && barcodes(r).length === n && !r.scanPending) id = k; return !!id; }, 150000)) throw new Error('not saved'); saves.push(Date.now() - t0); await until(async () => (await rows(s)).some((r) => JSON.stringify(r).includes(id)), 8000); await sleep(RTT + 1500); await shut(); return { id, phone, codes }; };
+for (const n of (process.env.LAB_N || '1,1,2,3').split(',').map(Number)) {
+    line.names.length = 0; const before = saves.length; const t0 = Date.now(); let why = '';
+    try { await parcel(n); } catch (e) { why = String(e.message).slice(0, 200); }
+    const t = (await p0.evaluate(() => window.__log.filter((x) => x[1] === 'toast').map((x) => x[2]))).slice(-3); await p0.evaluate(() => { window.__log.length = 0; });
+    console.log(`info  ${KIND} rtt ${RTT} n=${n} saved ${saves.length > before ? (saves[saves.length - 1] / 1000).toFixed(1) + 's' : 'NO (' + why + ') after ' + ((Date.now() - t0) / 1000).toFixed(0) + 's'} · writes ${line.names.length} · ${t.join(' // ')}`);
+    if (process.env.LAB_VERBOSE) console.log('      ' + line.names.join(' '));
+}
+console.log('TOTAL saves done'); await (KIND === 'firebase' ? stopFire : stopWorld)(); process.exit(0);

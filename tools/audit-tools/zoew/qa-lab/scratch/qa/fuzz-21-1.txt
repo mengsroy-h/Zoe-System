@@ -1,0 +1,8 @@
+PEOPLE {"value":"1","typed":"3181","moved":true,"cut":0,"bare":1,"end":true,"log":["modalDodInput","bare+717","3+39","1+60","8+240","1+244"]}
+PEOPLE {"value":"76158","typed":"47176158","moved":true,"cut":0,"bare":1,"end":true,"log":["modalDodInput","bare+1369","4+45","7+26","1+283","7+218","6+458","1+443","5+331","8+206"]}
+PEOPLE {"value":"3","typed":"0673","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1357","0+45","6+47","7+368","3+293"]}
+PEOPLE {"value":"79869","typed":"79597869","moved":true,"cut":0,"bare":1,"end":true,"log":["modalDodInput","bare+1760","7+52","9+354","5+44","9+32","7+362","8+397","6+43","9+289"]}
+PEOPLE {"value":"","typed":"353","moved":false,"cut":1,"bare":1,"end":true,"log":["modalPhoneInput","bare+1200","3+60","5+23","3+184"]}
+PEOPLE {"value":"1376876","typed":"7651376876","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+993","7+26","6+40","5+464","1+68","3+396","7+116","6+30","8+345","7+375","6+475"]}
+PEOPLE {"value":"","typed":"48324","moved":false,"cut":1,"bare":1,"end":true,"log":["modalPhoneInput","bare+1463","4+49","8+60","3+464","2+53","4+100"]}
+PEOPLE {"value":"868","typed":"242868","moved":true,"cut":0,"bare":1,"end":true,"log":["modalDodInput","bare+1045","2+29","4+54","2+315","8+468","6+344","8+358"]}

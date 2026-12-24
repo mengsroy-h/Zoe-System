@@ -1,0 +1,13 @@
+ផ្ទាំង Activation Key · អ៊ីនធឺណិតត្រឡប់មកវិញ · «🩺 ពិនិត្យប្រព័ន្ធ» ប្រាប់តាមពិត (A867–A872)
+
+- A867 ៖ «ដាក់ Active» ពេលភ្ជាប់ Server មិនបាន ➜ Key នៅក្នុងប្រអប់ ចុចម្តងទៀតបានភ្លាម។
+- A868 ៖ លើស ៣ ថ្ងៃមិនបានផ្ទៀងផ្ទាត់ ➜ App សាកដោយខ្លួនឯង ហើយបើកហាងវិញពេល Server ឆ្លើយ។
+- A869 ៖ «🔐 ចុះឈ្មោះឧបករណ៍» ពី ☰ ➜ Back និង Escape បិទផ្ទាំង មិនចេញពី App។
+- A870 ៖ ផ្ទាំង Key លោតខណៈកំពុងស្កេន ➜ លេខកញ្ចប់មិនចូលប្រអប់ Key ហើយ App ប្រាប់។
+- A871 ៖ អ៊ីនធឺណិតត្រឡប់មកវិញ ➜ សួរម៉ោង Server ភ្លាម ហាងបើកវិញក្នុងមួយវិនាទី។
+- A872 ៖ «🩺» ៖ ហាង Supabase ជិតផុតបង្ហាញ ⚠️ · ជំហានណែនាំត្រូវតាមមូលហេតុ · ជួររង់ចាំប្រាប់តាមពិត។
+- តេស្តថ្មី ៖ activation-window · ករណីបន្ថែមក្នុង native-server-clock-bridge · health-live ·
+  health-truthful-rows · health-check-test (ធ្លាក់លើកូដមុនកែ)។
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SoAF9YsqzkMLeismZENNLj

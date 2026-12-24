@@ -1,0 +1,14 @@
+PEOPLE {"value":"3309","typed":"5503309","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+593","5+33","5+46","0+457","3+136","3+196","0+438","9+149"]}
+PEOPLE {"value":"741336","typed":"302741336","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1336","3+40","0+22","2+416","7+300","4+426","1+386","3+242","3+34","6+274"]}
+PEOPLE {"value":"873587","typed":"874873587","moved":true,"cut":0,"bare":1,"end":true,"log":["modalDodInput","bare+631","8+38","7+52","4+326","8+140","7+130","3+59","5+61","8+49","7+248"]}
+PEOPLE {"value":"9","typed":"75316179","moved":true,"cut":0,"bare":1,"end":true,"log":["modalPhoneInput","bare+1678","7+45","5+28","3+172","1+42","6+50","1+266","7+317","9+282"]}
+PEOPLE {"value":"13","typed":"98113","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1506","9+42","8+21","1+449","1+484","3+188"]}
+PEOPLE {"value":"338","typed":"102338","moved":true,"cut":0,"bare":1,"end":true,"log":["modalPhoneInput","bare+176","1+26","0+45","2+198","3+344","3+130","8+95"]}
+SILENT+BOX {"place":"scan page","code":"102132295","cuts":[],"stuckAt":-1,"reps":16,"hold":626,"tapAt":1,"tapWait":12,"kind":"field","g":14,"suffix":"Tab","end":true,"pendNow":"","clicks":0,"now":"|||","box":"1","toasts":[]}
+SILENT+BOX {"place":"scan page","code":"96278630","cuts":[],"stuckAt":-1,"reps":11,"hold":340,"tapAt":1,"tapWait":3,"kind":"field","g":10,"suffix":"Tab","end":true,"pendNow":"","clicks":0,"now":"|||","box":"9","toasts":[]}
+SILENT+BOX {"place":"scan page","code":"2060974296","cuts":[],"stuckAt":-1,"reps":29,"hold":544,"tapAt":1,"tapWait":4,"kind":"field","g":12,"suffix":"Enter","end":false,"pendNow":"","clicks":0,"now":"|||","box":"2","toasts":[]}
+SILENT+BOX {"place":"scan page","code":"33765095","cuts":[],"stuckAt":-1,"reps":4,"hold":656,"tapAt":1,"tapWait":14,"kind":"field","g":28,"suffix":"Tab","end":true,"pendNow":"","clicks":0,"now":"|||","box":"3","toasts":[]}
+SILENT+BOX {"place":"scan page","code":"05481496","cuts":[],"stuckAt":-1,"reps":19,"hold":554,"tapAt":1,"tapWait":33,"kind":"field","g":54,"suffix":"Enter","end":false,"pendNow":"","clicks":0,"now":"|||","box":"0","toasts":[]}
+SILENT+BOX {"place":"scan page","code":"676580584060","cuts":[],"stuckAt":-1,"reps":29,"hold":698,"tapAt":1,"tapWait":31,"kind":"field","g":35,"suffix":"Tab","end":true,"pendNow":"","clicks":0,"now":"|||","box":"6","toasts":[]}
+SILENT+BOX {"place":"scan page","code":"4049988642057418","cuts":[],"stuckAt":-1,"reps":10,"hold":479,"tapAt":1,"tapWait":12,"kind":"field","g":26,"suffix":"Enter","end":false,"pendNow":"","clicks":0,"now":"|||","box":"4","toasts":[]}
+SILENT+BOX {"place":"scan page","code":"944306539035","cuts":[],"stuckAt":-1,"reps":12,"hold":647,"tapAt":1,"tapWait":14,"kind":"field","g":14,"suffix":"Tab","end":true,"pendNow":"","clicks":0,"now":"|||","box":"9","toasts":[]}

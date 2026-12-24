@@ -1,0 +1,2 @@
+exit 0 42s bell;LAB_DEVICES=android-sm :: TOTAL pass=51 fail=0
+exit 0 43s bell;LAB_DEVICES=atab :: TOTAL pass=51 fail=0

@@ -1,0 +1,33 @@
+// Temporary QA lab: what exactly happens on Safari / Firefox when ⋯ is tapped after a search, and where Tab goes in three dialogs. Never merged.
+import { DEV, closeAll, open } from './kit.mjs';
+import { RECIPES, cleanUp, heavySeed } from './recipes.mjs';
+const E = process.env.LAB_ENGINE || 'chromium'; const devs = (process.env.LAB_DEVICES || ({ webkit: 'iphone,iphone-se,ipad,pc-safari', firefox: 'pc-firefox', chromium: 'android,pc-chrome' })[E]).split(',');
+const INIT = `window.__ev = []; const nm = (e) => !e ? '-' : e === document ? 'document' : e === window ? 'window' : (e.id ? '#' + e.id : (e.tagName || '?').toLowerCase() + '.' + String(e.className || '').split(' ')[0]); let was = null;
+for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'scroll', 'resize', 'focusin', 'focusout', 'wheel']) window.addEventListener(t, (e) => { window.__ev.push([Math.round(performance.now()), t, nm(e.target)]); }, { capture: true, passive: true });
+if (window.visualViewport) for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, () => window.__ev.push([Math.round(performance.now()), 'vv-' + t, visualViewport.height + '/' + visualViewport.offsetTop]));
+(function look() { const o = !!(window.uiState && window.uiState.moreMenuOpen); if (o !== was) { was = o; window.__ev.push([Math.round(performance.now()), 'MENU', String(o)]); } setTimeout(look, 4); })();`;
+for (const d of devs) {
+    const s = await open(d, { seed: heavySeed(), init: INIT }); const p = s.page; p.setDefaultTimeout(6000); const press = async (sel) => { const l = p.locator(sel).first(); if (s.dev.touch) await l.tap(); else await l.click(); };
+    const read = async (what) => { const l = await p.evaluate(() => { const o = [document.getElementById('globalMoreMenu') && getComputedStyle(document.getElementById('globalMoreMenu')).display, window.uiState.moreMenuOpen, document.activeElement && document.activeElement.id, window.__ev.splice(0)]; return o; }); const t0 = (l[3][0] || [0])[0]; console.log('dbg ' + d + ' | ' + what + ' | menu ' + l[0] + '/' + l[1] + ' focus ' + l[2] + ' | ' + l[3].map((x) => (x[0] - t0) + ' ' + x[1] + ' ' + x[2]).join(' · ').slice(0, 1500)); return l[1]; };
+    try {
+        await p.evaluate(() => window.switchAppPage('data')); await p.waitForTimeout(500); await p.evaluate(() => window.__ev.splice(0));
+        await press('.header-more-btn'); await p.waitForTimeout(500); await read('⋯ with nothing focused'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+        if (await p.locator('#searchPhoneInput').isVisible()) {
+            await p.fill('#searchPhoneInput', '0961'); await p.waitForTimeout(500); await p.fill('#searchPhoneInput', ''); await p.waitForTimeout(450); await p.evaluate(() => window.__ev.splice(0));
+            await press('.header-more-btn'); await p.waitForTimeout(500); await read('⋯ with the search box focused, list at the top'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+            await p.fill('#searchPhoneInput', '096'); await p.waitForTimeout(500); await p.evaluate(() => window.__ev.splice(0));
+            await press('.header-more-btn'); await p.waitForTimeout(500); await read('⋯ with a search in the box'); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.fill('#searchPhoneInput', ''); await p.waitForTimeout(400);
+        } else console.log('dbg ' + d + ' | the search box is folded');
+        await p.evaluate(() => { document.activeElement.blur(); const e = [...document.querySelectorAll('#pageData, #pageData *')].filter((x) => /auto|scroll/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight + 200).sort((a, b) => b.clientHeight - a.clientHeight)[0]; if (e) e.scrollTop = 900; else scrollTo(0, 900); }); await p.waitForTimeout(600); await p.evaluate(() => window.__ev.splice(0));
+        await press('.header-more-btn').catch((e) => console.log('dbg ' + d + ' | scrolled down: ' + String(e.message).split('\n')[0])); await p.waitForTimeout(500); await read('⋯ with the list scrolled'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+        // the way of the lab: delete from the row menu, then the bin from the header menu
+        await p.evaluate(() => scrollTo(0, 0)); await p.fill('#searchPhoneInput', '096').catch(() => {}); await p.waitForTimeout(500); await press('#historyTableBody .more-btn'); await p.waitForTimeout(400); await read('row ⋯'); await press('[data-act="moreMenuDelete"]').catch((e) => console.log('dbg row delete ' + String(e.message).split('\n')[0])); await p.waitForTimeout(600); await press('#askYesBtn').catch((e) => console.log('dbg ask ' + String(e.message).split('\n')[0])); await p.waitForTimeout(900);
+        await p.fill('#searchPhoneInput', '').catch(() => {}); await p.waitForTimeout(450); await p.evaluate(() => window.__ev.splice(0)); await press('.header-more-btn'); await p.waitForTimeout(500); const o = await read('⋯ after a delete'); if (o) { await press('[data-act="moreMenuRecentlyDeleted"]'); await p.waitForTimeout(400); await read('bin pressed'); console.log('dbg ' + d + ' | bin open ' + await p.locator('#recentlyDeletedModal').isVisible()); }
+    } catch (e) { console.log('dbg ' + d + ' threw ' + String(e.message).split('\n').slice(0, 4).join(' ')); }
+    if (!s.dev.touch) for (const want of ['palmSignQueueModal', 'ztoPalmSignModal', 'recentlyDeletedModal', 'configModal:manual']) { const r = RECIPES.find(([n]) => n === want); if (!r) continue; for (const key of ['Shift+Tab', 'Tab']) { try {
+        await cleanUp(p); await p.setViewportSize({ width: s.dev.w, height: 520 }); await p.evaluate(() => document.activeElement && document.activeElement.blur()); await p.waitForTimeout(250); await r[1](p); await p.waitForTimeout(500); const trail = [];
+        for (let i = 0; i < 26; i++) { await p.keyboard.press(key); await p.waitForTimeout(90); trail.push(await p.evaluate(() => { const e = document.activeElement; const b = e.getBoundingClientRect(); return (e === document.body ? 'BODY' : (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0]) + '«' + (e.textContent || '').trim().slice(0, 8) + '»') + ' ' + Math.round(b.top) + '-' + Math.round(b.bottom); })); }
+        console.log('dbg ' + d + ' | ' + want + ' | ' + key + ' | ' + trail.join(' > ').slice(0, 1900)); } catch (e) { console.log('dbg ' + d + ' | ' + want + ' threw ' + String(e.message).split('\n')[0]); } } }
+    await s.ctx.close();
+}
+console.log('TOTAL dbg done'); await Promise.race([closeAll(), new Promise((r) => setTimeout(r, 4000))]); process.exit(0);

@@ -1,0 +1,15 @@
+// Temporary QA lab: does the browser itself give the list its position back after display:none? Component only. Never merged.
+import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
+const ROOT = path.resolve(process.env.LIST_ROOT || '../../../../ZoeW'); process.chdir(ROOT); const req = createRequire(ROOT + '/package.json');
+const { build } = req('esbuild'); const { chromium } = createRequire('/opt/node-tools/node_modules/')('playwright');
+const src = fs.readFileSync('/tmp/claude-0/s/055719161725/scratchpad/pr510/tools/audit-tools/zoew/qa-lab/listfuzz.mjs', 'utf8'); const contents = src.slice(src.indexOf('contents: `') + 11, src.indexOf('`, resolveDir'));
+const css = ['app.css', 'react-root.css', 'native.css', 'theme-dark.css'].map((n) => fs.readFileSync(path.resolve('src/styles', n), 'utf8')).join('\n');
+const built = await build({ stdin: { contents, resolveDir: ROOT, loader: 'ts' }, bundle: true, write: false, format: 'iife', globalName: 'lab', jsx: 'automatic', define: { __APP_VERSION__: '"t"', __CACHE_VERSION__: '"t"', __FCM_CONFIGURED__: 'false', 'import.meta.env': '{}' } });
+const A = 'Mozilla/5.0 (Linux; Android 14; SM-A145F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36', P = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
+const browser = await chromium.launch({ args: ['--no-sandbox'] });
+for (const [name, ua, mobile] of [['android', A, true], ['pc', P, false]]) { const ctx = await browser.newContext({ userAgent: ua, viewport: { width: mobile ? 412 : 1100, height: 760 }, isMobile: mobile, hasTouch: mobile }); const page = await ctx.newPage();
+await page.route('http://127.0.0.1:38141/', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="km"><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="root"></div></body></html>' }));
+await page.goto('http://127.0.0.1:38141/'); await page.addStyleTag({ content: css + '\n#tableResponsive{height:560px !important;max-height:560px !important;overflow-y:auto !important}' });
+await page.addScriptTag({ content: built.outputFiles[0].text }); await page.evaluate(() => lab.open()); await page.waitForTimeout(300);
+console.log(name + ' ' + await page.evaluate(async () => { const wait = (n) => new Promise((d) => { const t = () => (--n > 0 ? requestAnimationFrame(t) : d()); requestAnimationFrame(t); }); const out = []; const rows = [...document.querySelectorAll('#historyTableBody tr[data-id]')].slice(1, 6).map((r) => r.dataset.id); const h = (id) => Math.round(document.querySelector('#historyTableBody tr[data-id="' + id + '"]').getBoundingClientRect().height * 10) / 10; for (const id of rows) { const a = h(id); lab.note(id); await wait(6); const b = h(id); lab.close(id); await wait(6); const c = h(id); lab.close(id); lab.note(id); await wait(6); out.push(id + ' plain ' + a + ' note ' + b + ' note+closed ' + c + ' again ' + h(id)); } return out.join(' | '); })); await ctx.close(); }
+await browser.close();

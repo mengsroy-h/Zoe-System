@@ -1,0 +1,219 @@
+domain/collected.ts:541  resetPickupStats  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@534
+domain/ledger.ts:435  revertLedgerBucketOnServer  commitDailyRevenueDelta>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto   <- then
+domain/ledger.ts:455  revertRevenueLedgerDelta  revertLedgerBucketOnServer>commitDailyRevenueDelta>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes   <- then
+domain/ledger.ts:491  correctRevenueLedgerToActual  commitRevenueBucketDelta>commitDailyRevenueDelta>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes   <- then
+domain/ledger.ts:494  correctRevenueLedgerToActual  commitRevenueBucketDelta>commitDailyRevenueDelta>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes   <- then
+domain/ledger.ts:551  correctDailyLedgerToActual  commitRevenueBucketDelta>commitDailyRevenueDelta>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes   <- then
+domain/registry.ts:49  decodeBarcodeFromImageDataUrl  triggerScanAction>openModalHelper   <- await@47
+ui/history-refresh.ts:15  scheduleHistoryViewRefresh  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- setTimeout
+ui/modal.ts:69  dismissPhoneModal  closeModal>setModalDisplay   <- await@65
+services/scan-engine.ts:290  startZxingVideoScan  processScannedCode>triggerScanAction>openModalHelper   <- then
+services/scan-engine.ts:319  debouncedSearchByPhone  searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- setTimeout
+services/firebase-init.ts:83  loadSupabaseFb  supabaseEnv>endSessionUi>closeConfigQrScanner>closeModal>setModalDisplay   <- then
+services/firebase-init.ts:155  initFirebase  withConnectionOwnership>discardPendingWrites>askInApp>confirm   <- await@151
+services/firebase-init.ts:155  initFirebase  loadSupabaseFb>supabaseEnv>endSessionUi>closeConfigQrScanner>closeModal>setModalDisplay   <- await@151
+services/firebase-init.ts:158  initFirebase  withTransactionOutcomeResolution>withConnectionOwnership>discardPendingWrites>askInApp>confirm   <- await@155
+services/firebase-init.ts:166  initFirebase  tearDownBackend>endSessionUi>closeConfigQrScanner>closeModal>setModalDisplay   <- await@158
+services/firebase-init.ts:190  initFirebase  attachInfoListeners>retryPendingActivation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- await@166
+services/firebase-init.ts:192  initFirebase  setupAuthListener>showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- await@166
+services/firebase-init.ts:197  initFirebase  armLateFirebaseSdkListener>initFirebase>checkPinAndOpenConfig>openModalHelper   <- await@166
+services/firebase-init.ts:203  initFirebase  scheduleFirebaseSdkRetry>recoverFirebaseSdk>initFirebase>checkPinAndOpenConfig>openModalHelper   <- await@166
+services/firebase-init.ts:208  initFirebase  checkPinAndOpenConfig>openModalHelper   <- await@166
+services/firebase-init.ts:214  initFirebase  initFirebase>checkPinAndOpenConfig>openModalHelper   <- await@166
+services/scan-operation.ts:567  saveScanOperation  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@560
+services/connection.ts:259  scheduleInfoListenerRecovery  scheduleInfoListenerRecovery>attachInfoListeners>retryPendingActivation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- setTimeout
+services/connection.ts:260  scheduleInfoListenerRecovery  attachInfoListeners>retryPendingActivation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- setTimeout
+services/connection.ts:261  scheduleInfoListenerRecovery  scheduleInfoListenerRecovery>attachInfoListeners>retryPendingActivation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- setTimeout
+services/camera.ts:63  requestCameraPermission  startFastNativeScan>processScannedCode>triggerScanAction>openModalHelper   <- then
+services/camera.ts:65  requestCameraPermission  startZxingVideoScan>processScannedCode>triggerScanAction>openModalHelper   <- then
+services/camera.ts:189  startFastNativeScan  processScannedCode>triggerScanAction>openModalHelper   <- await@185
+services/firebase-sdk.ts:87  reloadForFirebaseSdk  scheduleFirebaseSdkRetry>recoverFirebaseSdk>initFirebase>checkPinAndOpenConfig>openModalHelper   <- then
+services/firebase-sdk.ts:125  scheduleFirebaseSdkRetry  recoverFirebaseSdk>initFirebase>checkPinAndOpenConfig>openModalHelper   <- setTimeout
+services/firebase-sdk.ts:138  retryFirebaseSdkNow  retryFirebaseSdkNow>recoverFirebaseSdk>initFirebase>checkPinAndOpenConfig>openModalHelper   <- setTimeout
+services/palm-sign-transport.ts:155  recordPalmSignResult  recordSigned>applyBarcodeCloseChange>confirm   <- then
+features/entry-ops.ts:106  openEditModal  focusField   <- setTimeout
+features/entry-ops.ts:185  saveEditedPhone  applyCurrentFilter>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- await@183, await@128
+features/entry-ops.ts:188  saveEditedPhone  patchHistoryItemFields>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto   <- await@128
+features/entry-ops.ts:203  saveEditedPhone  applyCurrentFilter>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- await@128
+features/entry-ops.ts:204  saveEditedPhone  closeModal>setModalDisplay   <- await@128
+features/entry-ops.ts:208  saveEditedPhone  closeModal>setModalDisplay   <- await@128
+features/entry-ops.ts:256  toggleCloseStatus  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@249
+features/entry-ops.ts:295  toggleCloseStatus  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@249
+features/entry-ops.ts:322  toggleCloseStatus  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@249
+features/entry-ops.ts:448  deleteSingleItem  deleteSingleItem>askInApp>confirm   <- await@447
+features/entry-ops.ts:521  deleteSingleItem  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@447
+features/entry-ops.ts:539  deleteSingleItem  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@447
+features/entry-ops.ts:570  deleteSingleItem  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@561, catch, await@447
+features/entry-ops.ts:594  deleteSingleItem  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@586
+features/entry-ops.ts:599  deleteSingleItem  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@586
+features/entry-ops.ts:637  deleteSingleItem  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- armLateCommit, await@625
+features/entry-ops.ts:667  deleteSingleItem  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@662
+features/lookup-config.ts:241  saveLookupApiConfig  storeLookupApiConfig>alert   <- await@223
+features/lookup-config.ts:245  saveLookupApiConfig  closeModal>setModalDisplay   <- await@223
+features/lookup-config.ts:246  saveLookupApiConfig  refreshShopBoundUi>refreshPalmSignMode>closeModal>setModalDisplay   <- await@223
+features/restore.ts:826  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:827  executeRestoreItem  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@824
+features/restore.ts:842  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:848  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:853  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:859  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:864  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:869  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:874  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:879  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:884  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:889  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:894  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:899  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:904  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:909  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:914  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@824
+features/restore.ts:943  executeRestoreItem  openRecentlyDeletedModal>openModalHelper   <- await@929
+features/restore.ts:944  executeRestoreItem  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@929
+features/config-qr.ts:73  openConfigQrScanner  runConfigQrLoop>handleConfigQrResult>closeConfigQrScanner>closeModal>setModalDisplay   <- await@71
+features/config-qr.ts:79  openConfigQrScanner  closeConfigQrScanner>closeModal>setModalDisplay   <- await@71
+features/config-qr.ts:103  runConfigQrLoop  handleConfigQrResult>closeConfigQrScanner>closeModal>setModalDisplay   <- then
+features/config-qr.ts:174  decodeConfigQrDataUrl  connectSetupPayload>saveFirebaseConfig>alert   <- await@163
+features/clear-history.ts:222  deleteBesideTakenTrashSlot  deleteSingleItem>askInApp>confirm   <- await@218
+features/clear-history.ts:284  clearHistory  deleteBesideTakenTrashSlot>deleteSingleItem>askInApp>confirm   <- await@281
+features/clear-history.ts:306  clearHistory  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@290
+features/zto-status.ts:747  closeZtoSignedBarcodes  autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- await@741
+features/zto-status.ts:1000  scheduleZtoStatusSweep  runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- setTimeout
+features/zto-status.ts:1203  runZtoStatusSweep  closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- await@1188
+features/zto-status.ts:1289  runZtoStatusSweep  autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- await@1273
+features/zto-status.ts:1310  runZtoStatusSweep  scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- await@1296
+features/zto-status.ts:1312  runZtoStatusSweep  scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- await@1296
+features/session.ts:172  runSessionExpiryCheck  runSessionExpiryCheck>forceExpireSession>showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- then
+features/session.ts:181  runSessionExpiryCheck  forceExpireSession>showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- then
+features/scan-queue.ts:339  runScanQueueLookup  attemptAutoLookup>applyLookupFillToModal>confirmPhone>closeModal>setModalDisplay   <- then
+features/scan-queue.ts:341  runScanQueueLookup  pumpScanQueueLookups>runScanQueueLookup>attemptAutoLookup>applyLookupFillToModal>confirmPhone>closeModal>setModalDisplay   <- then
+features/scan-queue.ts:363  runScanQueueLookup  askPinOnce>requestPinBeforeConfig>openModalHelper   <- then
+features/scan-queue.ts:368  runScanQueueLookup  pumpScanQueueLookups>runScanQueueLookup>attemptAutoLookup>applyLookupFillToModal>confirmPhone>closeModal>setModalDisplay   <- then
+features/scan-queue.ts:661  importScanQueue  addOrUpdateEntry>saveScanOperation>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes   <- await@644, await@571
+features/scan-queue.ts:671  importScanQueue  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@663, await@571
+features/scan-queue.ts:710  importScanQueue  pumpScanQueueLookups>runScanQueueLookup>attemptAutoLookup>applyLookupFillToModal>confirmPhone>closeModal>setModalDisplay   <- await@699
+features/scan-queue.ts:715  importScanQueue  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@699
+features/barcode-ops.ts:275  removeSingleBarcode  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@266, catch
+features/barcode-ops.ts:329  removeSingleBarcode  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@325
+features/barcode-ops.ts:371  removeSingleBarcode  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- armLateCommit, await@355
+features/barcode-ops.ts:400  removeSingleBarcode  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@395
+features/barcode-ops.ts:425  toggleIndividualBarcodeClose  applyBarcodeCloseChange>confirm   <- await@423
+features/barcode-ops.ts:483  applyBarcodeCloseChange  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@476
+features/barcode-ops.ts:508  applyBarcodeCloseChange  openViewListModal>openModalHelper   <- await@476
+features/barcode-ops.ts:509  applyBarcodeCloseChange  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@476
+features/barcode-ops.ts:530  applyBarcodeCloseChange  openViewListModal>openModalHelper   <- await@476
+features/barcode-ops.ts:531  applyBarcodeCloseChange  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@476
+features/barcode-ops.ts:766  saveEditedBarcodePrice  closeModal>setModalDisplay   <- await@763, withPriceOperationLock
+features/barcode-ops.ts:767  saveEditedBarcodePrice  openViewListModal>openModalHelper   <- await@763, withPriceOperationLock
+features/barcode-ops.ts:774  saveEditedBarcodePrice  closeModal>setModalDisplay   <- await@763, withPriceOperationLock
+features/barcode-ops.ts:775  saveEditedBarcodePrice  openViewListModal>openModalHelper   <- await@763, withPriceOperationLock
+features/biometric.ts:223  runBiometricUnlock  completePinUnlock>closeModal>setModalDisplay   <- await@216
+features/zto-palm-sign.ts:249  acceptPalmSignBarcode  acceptPalmSignBarcode>dispatchPalmSignCode>settleSignWaiting>flushSignWaiting>sendPalmSign>finishPalmSign>closeModal>setModalDisplay   <- then
+features/zto-palm-sign.ts:440  dispatchPalmSignCode  settleSignWaiting>flushSignWaiting>sendPalmSign>finishPalmSign>closeModal>setModalDisplay   <- await@398
+features/zto-palm-sign.ts:441  dispatchPalmSignCode  storeDispatchResult>settleSignWaiting>flushSignWaiting>sendPalmSign>finishPalmSign>closeModal>setModalDisplay   <- await@398
+features/zto-palm-sign.ts:486  sendPalmSign  finishPalmSign>closeModal>setModalDisplay   <- await@465
+features/zto-palm-sign.ts:486  sendPalmSign  flushSignWaiting>sendPalmSign>finishPalmSign>closeModal>setModalDisplay   <- await@465
+features/zto-palm-sign.ts:559  checkZtoPalmSignStages  recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- await@535, await@523
+features/zto-palm-sign.ts:565  checkZtoPalmSignStages  storeDispatchResult>settleSignWaiting>flushSignWaiting>sendPalmSign>finishPalmSign>closeModal>setModalDisplay   <- await@559, await@523
+features/zto-palm-sign.ts:568  checkZtoPalmSignStages  dispatchPalmSignCode>settleSignWaiting>flushSignWaiting>sendPalmSign>finishPalmSign>closeModal>setModalDisplay   <- await@559, await@523
+features/zto-palm-sign.ts:587  checkZtoPalmSignStages  finishPalmSign>closeModal>setModalDisplay   <- await@578
+features/zto-palm-sign.ts:587  checkZtoPalmSignStages  dispatchPalmSignCode>settleSignWaiting>flushSignWaiting>sendPalmSign>finishPalmSign>closeModal>setModalDisplay   <- await@578
+features/zto-palm-sign.ts:619  recheckZtoPalmSign  finishPalmSign>closeModal>setModalDisplay   <- await@610
+features/zto-palm-sign.ts:619  recheckZtoPalmSign  checkZtoPalmSignStages>finishPalmSign>closeModal>setModalDisplay   <- await@610
+features/license-invitations.ts:228  requestLicenseInvitation  requestLicenseInvitation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- setTimeout, await@212
+features/license-invitations.ts:256  requestLicenseInvitation  proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- await@246
+features/license-invitations.ts:271  requestLicenseInvitation  requestLicenseInvitation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- setTimeout, await@256
+features/license-invitations.ts:316  resumeLicenseInvitation  requestLicenseInvitation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- await@310
+features/pin.ts:228  saveNewSecurityPin  closeModal>setModalDisplay   <- await@215
+features/pin.ts:263  verifySecurityPin  completePinUnlock>closeModal>setModalDisplay   <- await@260
+features/pin.ts:298  completePinUnlock  closeModal>setModalDisplay   <- await@294
+features/pin.ts:299  completePinUnlock  scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- await@294
+features/zto-palm-login.ts:243  submitZtoPalmLogin  applyPalmConfig>storeLookupApiConfig>alert   <- await@236
+features/zto-palm-login.ts:246  submitZtoPalmLogin  refreshShopBoundUi>refreshPalmSignMode>closeModal>setModalDisplay   <- await@236
+features/zto-palm-login.ts:314  connectSharedZtoPalm  applyPalmConfig>storeLookupApiConfig>alert   <- await@310
+features/zto-palm-login.ts:316  connectSharedZtoPalm  refreshShopBoundUi>refreshPalmSignMode>closeModal>setModalDisplay   <- await@310
+features/license.ts:63  ensureAppActivated  openModalHelper   <- await@58
+features/license.ts:64  ensureAppActivated  closeModal>setModalDisplay   <- await@58
+features/license.ts:72  ensureAppActivated  openModalHelper   <- await@58
+features/license.ts:73  ensureAppActivated  focusField   <- await@58
+features/license.ts:74  ensureAppActivated  resumeLicenseInvitation>requestLicenseInvitation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- await@58
+features/license.ts:238  submitActivationKey  ensureAppActivated>closeModal>setModalDisplay   <- await@229
+features/license.ts:246  submitActivationKey  armSessionExpiryCheck>forceExpireSession>showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- await@238
+features/license.ts:290  scheduleActivationRetry  retryPendingActivation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- setTimeout
+features/license.ts:291  scheduleActivationRetry  proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- setTimeout
+features/license.ts:308  proceedAfterLogin  scheduleActivationRetry>retryPendingActivation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- await@303
+features/license.ts:313  proceedAfterLogin  closeModal>setModalDisplay   <- await@303
+features/license.ts:314  proceedAfterLogin  scheduleActivationRetry>retryPendingActivation>proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- await@303
+features/license.ts:320  proceedAfterLogin  closeModal>setModalDisplay   <- await@303
+features/license.ts:324  proceedAfterLogin  armSessionExpiryCheck>forceExpireSession>showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- await@303
+features/license.ts:333  proceedAfterLogin  offerNextStepAfterLogin>openModalHelper   <- await@303
+features/sheet-list-pull.ts:77  pullSheetListToScanQueue  enqueueScannedBarcodes>pumpScanQueueLookups>runScanQueueLookup>attemptAutoLookup>applyLookupFillToModal>confirmPhone>closeModal>setModalDisplay   <- await@56
+features/sheet-list-pull.ts:84  pullSheetListToScanQueue  closeModal>setModalDisplay   <- await@56
+features/sheet-list-pull.ts:85  pullSheetListToScanQueue  openScanQueueModal>openModalHelper   <- await@56
+features/scan-action.ts:134  triggerScanAction  focusField   <- setTimeout
+features/scan-action.ts:143  triggerScanAction  focusField   <- setTimeout
+features/scan-action.ts:309  confirmPhone  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- then, await@302
+features/scan-action.ts:313  confirmPhone  closeModal>setModalDisplay   <- await@302
+features/scan-action.ts:320  confirmPhone  rejectScanAndRefocus>closeModal>setModalDisplay   <- await@302
+features/scan-action.ts:325  confirmPhone  closeModal>setModalDisplay   <- await@302
+features/scan-action.ts:329  confirmPhone  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@302
+features/scan-action.ts:357  confirmPhone  rejectScanAndRefocus>closeModal>setModalDisplay   <- await@347
+features/scan-action.ts:362  confirmPhone  rejectScanAndRefocus>closeModal>setModalDisplay   <- await@347
+features/scan-action.ts:377  confirmPhone  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@347
+features/scan-action.ts:380  confirmPhone  addOrUpdateEntry>saveScanOperation>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes   <- await@347
+features/scan-action.ts:383  confirmPhone  closeModal>setModalDisplay   <- await@347
+features/scan-action.ts:392  confirmPhone  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@386
+features/scan-action.ts:404  confirmPhone  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- then, await@386
+features/scan-action.ts:481  addOrUpdateEntry  saveScanOperation>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto   <- await@477
+features/scan-action.ts:591  addOrUpdateEntry  revertRevenueLedgerDelta>revertLedgerBucketOnServer>commitDailyRevenueDelta>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep   <- then, setTimeout
+features/scan-action.ts:593  addOrUpdateEntry  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- then, setTimeout
+features/scan-action.ts:667  addOrUpdateEntry  revertRevenueLedgerDelta>revertLedgerBucketOnServer>commitDailyRevenueDelta>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep   <- then
+features/scan-action.ts:678  addOrUpdateEntry  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- then
+features/pin-change.ts:249  saveChangedSecurityPin  closeModal>setModalDisplay   <- await@239
+features/pin-change.ts:258  saveChangedSecurityPin  changeProblem>focusField   <- await@239
+features/zto-list-sync.ts:1541  importZtoListRows  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@1519, await@1421
+features/zto-list-sync.ts:1545  importZtoListRows  addOrUpdateEntry>saveScanOperation>refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes   <- await@1519, await@1421
+features/zto-list-sync.ts:1555  importZtoListRows  markZtoListRowPickedUp>applyBarcodeCloseChange>confirm   <- await@1547, await@1421
+features/zto-list-sync.ts:1569  importZtoListRows  refreshCurrentHistoryView>searchByPhone>renderHistory>scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange   <- await@1567, await@1556, await@1421
+features/zto-list-sync.ts:1572  importZtoListRows  markZtoListRowPickedUp>applyBarcodeCloseChange>confirm   <- await@1567, await@1556, await@1421
+features/zto-list-sync.ts:1613  importZtoListRows  autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- await@1606
+features/phone-view.ts:147  lookupPhone  attemptAutoLookup>applyLookupFillToModal>confirmPhone>closeModal>setModalDisplay   <- then
+features/phone-view.ts:163  lookupPhone  requestPinBeforeConfig>openModalHelper   <- then
+features/palm-sign-outbox.ts:161  persistPalmSignJob  runPalmSignOutbox>processJob>finishLocal>recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- await@159
+features/palm-sign-outbox.ts:431  finishLocal  recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- await@427
+features/palm-sign-outbox.ts:602  processJob  finishLocal>recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- await@601
+features/palm-sign-outbox.ts:693  processJob  finishLocal>recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- await@692
+features/palm-sign-outbox.ts:787  runPalmSignOutbox  runPalmSignOutbox>processJob>finishLocal>recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- then
+features/palm-sign-outbox.ts:813  runPalmSignOutbox  processJob>finishLocal>recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- await@803
+features/palm-sign-outbox.ts:815  runPalmSignOutbox  runPalmSignOutbox>processJob>finishLocal>recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- finally, await@803
+features/palm-sign-outbox.ts:829  runPalmSignOutbox  runPalmSignOutbox>processJob>finishLocal>recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- finally
+features/palm-sign-outbox.ts:884  deleteQueuedSign  askInApp>confirm   <- await@881
+features/palm-sign-outbox.ts:1015  recoverQueuedSign  finishLocal>recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- await@1012
+features/palm-sign-outbox.ts:1038  recoverQueuedSign  runPalmSignOutbox>processJob>finishLocal>recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- await@1036
+features/palm-sign-outbox.ts:1084  restartQueuedSign  askInApp>confirm   <- await@1083
+features/palm-sign-outbox.ts:1167  actOnQueuedSign  askInApp>confirm   <- await@1160
+features/palm-sign-outbox.ts:1186  actOnQueuedSign  runPalmSignOutbox>processJob>finishLocal>recordPalmSignResult>recordSigned>applyBarcodeCloseChange>confirm   <- await@1184
+features/palm-sign-outbox.ts:1217  discardUnreadablePalmSignJobs  askInApp>confirm   <- await@1213
+features/batch-scan.ts:77  openBatchScanModal  focusField   <- setTimeout
+features/config.ts:497  connectLookupSetupPayload  storeLookupApiConfig>alert   <- await@474
+features/config.ts:501  connectLookupSetupPayload  saveFirebaseConfig>alert   <- await@474
+features/config.ts:510  connectLookupSetupPayload  closeModal>setModalDisplay   <- await@474
+features/config.ts:512  connectLookupSetupPayload  refreshShopBoundUi>refreshPalmSignMode>closeModal>setModalDisplay   <- await@474
+features/config.ts:518  connectLookupSetupPayload  askSetupCode>focusField   <- await@474
+features/pending-writes.ts:34  discardPendingWrites  discardPendingWrites>askInApp>confirm   <- await@32
+features/auth.ts:239  performLogin  showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- then
+features/auth.ts:258  performLogin  armSessionExpiryCheck>forceExpireSession>showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- then
+features/auth.ts:259  performLogin  proceedAfterLogin>ensureAppActivated>closeModal>setModalDisplay   <- then
+features/auth.ts:312  logoutApp  showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- then
+features/auth.ts:318  logoutApp  showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- catch
+features/account.ts:164  routePendingInvite  openRegisterForm>focusField   <- await@153
+features/account.ts:293  submitRegisterForm  performLogin>showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- await@283
+features/account.ts:331  submitResetPasswordForm  focusField   <- await@311
+features/auto-lookup.ts:106  scheduleAutoLookupQueueRetry  attemptAutoLookup>applyLookupFillToModal>confirmPhone>closeModal>setModalDisplay   <- setTimeout
+features/auto-lookup.ts:522  attemptAutoLookup  pumpAutoLookupQueue>attemptAutoLookup>applyLookupFillToModal>confirmPhone>closeModal>setModalDisplay   <- await@412
+app/lifecycle/boot.ts:126  bootShell  scheduleZtoStatusSweep>runZtoStatusSweep>closeZtoSignedBarcodes>autoCloseBarcodeFromZto>applyBarcodeCloseChange>confirm   <- then
+app/lifecycle/native-shell.ts:28  setupNativeShell  handleNativeBack>switchAppPage   <- then
+app/lifecycle/native-shell.ts:29  setupNativeShell  noteAppLockAway>showAppLockScreen>focusField   <- then
+app/lifecycle/native-shell.ts:30  setupNativeShell  relockAppAfterAway>showAppLockScreen>focusField   <- then
+app/lifecycle/native-shell.ts:30  setupNativeShell  runSessionExpiryCheck>forceExpireSession>showLoginModalWithPrefill>clearSensitiveModalFields>closeModal>setModalDisplay   <- then
+app/components/modals/ZtoPalmSignModal.tsx:95  SignForm  acceptPalmSignBarcode>dispatchPalmSignCode>settleSignWaiting>flushSignWaiting>sendPalmSign>finishPalmSign>closeModal>setModalDisplay   <- await@91

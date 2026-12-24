@@ -1,0 +1,5 @@
+PEOPLE {"value":"174644","typed":"865174644","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1121","8+37","6+22","5+295","1+130","7+433","4+59","6+331","4+129","4+322"]}
+PEOPLE {"value":"6","typed":"2436","moved":true,"cut":0,"bare":1,"end":true,"log":["modalDodInput","bare+1589","2+58","4+27","3+283","6+321"]}
+PEOPLE {"value":"78","typed":"2299078","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1092","2+54","2+39","9+305","9+39","0+198","7+190","8+207"]}
+PEOPLE {"value":"074310","typed":"684074310","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+934","6+37","8+20","4+370","0+369","7+162","4+66","3+244","1+316","0+331"]}
+PEOPLE {"value":"8807","typed":"687188807","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+980","6+31","8+51","7+72","1+58","8+338","8+252","8+41","0+293","7+210"]}

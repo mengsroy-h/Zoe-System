@@ -1,0 +1,12 @@
+PEOPLE {"value":"1965566","typed":"7921965566","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1149","7+42","9+55","2+253","1+440","9+439","6+236","5+295","5+153","6+25","6+230"]}
+PEOPLE {"value":"","typed":"607","moved":false,"cut":1,"bare":0,"end":true,"log":["modalDodInput","bare+669","6+40","0+36","7+273"]}
+PEOPLE {"value":"909","typed":"716909","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+961","7+20","1+42","6+204","9+75","0+84","9+181"]}
+PEOPLE {"value":"31","typed":"14031","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1650","1+39","4+31","0+358","3+350","1+396"]}
+PEOPLE {"value":"4573","typed":"4531673","moved":true,"cut":0,"bare":1,"end":true,"log":["modalDodInput","bare+1277","4+50","5+412","3+33","1+49","6+440","7+388","3+85"]}
+PEOPLE {"value":"23310","typed":"81523310","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1469","8+32","1+40","5+461","2+89","3+109","3+367","1+291","0+344"]}
+PEOPLE {"value":"339725","typed":"967339725","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1173","9+33","6+59","7+179","3+157","3+298","9+117","7+74","2+233","5+333"]}
+PEOPLE {"value":"7426","typed":"2887426","moved":true,"cut":0,"bare":1,"end":true,"log":["modalPhoneInput","bare+1634","2+46","8+58","8+499","7+182","4+227","2+30","6+409"]}
+PEOPLE {"value":"383","typed":"383383","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1705","3+29","8+59","3+462","3+339","8+281","3+483"]}
+PEOPLE {"value":"3191","typed":"643543191","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+814","6+52","4+30","3+263","5+42","4+190","3+260","1+205","9+80","1+396"]}
+PEOPLE {"value":"","typed":"408","moved":false,"cut":1,"bare":1,"end":true,"log":["modalDodInput","bare+1675","4+60","0+60","8+91"]}
+PEOPLE {"value":"031","typed":"850031","moved":true,"cut":0,"bare":1,"end":true,"log":["modalDodInput","bare+568","8+51","5+40","0+377","0+160","3+331","1+240"]}

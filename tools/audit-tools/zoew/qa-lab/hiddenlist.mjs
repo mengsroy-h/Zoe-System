@@ -1,0 +1,13 @@
+// Temporary QA lab: parcels arrive (or are scanned here) while the list page is hidden; come back and look where the list is. Never merged.
+import { closeAll, open } from './kit.mjs';
+import { heavySeed } from './recipes.mjs';
+const DEV = process.env.LAB_DEV || 'android'; const s = await open(DEV, { seed: heavySeed() }); const p = s.page;
+await p.evaluate(() => { window.__k = 0; window.__arrive = () => { const q = ++window.__k; const now = Date.now(); const day = new Date(now + 7 * 3600000).toISOString().slice(0, 10); const id = 'new' + q; window.firebaseSDK.set({ path: 'zoew_scan_history_cod_dod/' + id }, { id, phone: '0998877' + String(100 + q), cod: 5, dod: 0, price: 5, count: 1, isClosed: false, isCalled: false, barcodes: [{ code: 'NEWCODE' + q, cod: 5, dod: 0, locker: 'A1', isClosed: false, isDeducted: false, isFromDeletion: false, createdAt: now, time: '10:00:00 (' + day + ')' }], time: '10:00:00 (' + day + ')', scanDate: day, createdAt: now }); }; });
+const look = () => p.evaluate(() => { const l = document.getElementById('tableResponsive'); const L = l.getBoundingClientRect(); const rows = [...l.querySelectorAll('tr[data-id]')].map((r) => ({ id: r.dataset.id, t: Math.round(r.getBoundingClientRect().top), h: Math.round(r.getBoundingClientRect().height) })); return { page: window.uiState?.currentAppPage, box: Math.round(L.height) + 'x' + Math.round(L.width) + '@' + Math.round(L.left), top: Math.round(l.scrollTop), height: l.scrollHeight, seen: rows.filter((r) => r.t >= L.top && r.t + r.h <= L.bottom).slice(0, 4).map((r) => r.id + ':' + r.t), heights: [...new Set(rows.map((r) => r.h))].join(',') }; });
+for (const start of [0, 420, 1500]) for (const n of [0, 1, 3]) {
+    await p.evaluate(() => window.switchAppPage('data')); await p.waitForTimeout(700); await p.evaluate((v) => { document.getElementById('tableResponsive').scrollTop = v; }, start); await p.waitForTimeout(500); const a = await look();
+    await p.evaluate(() => window.switchAppPage('entry')); await p.waitForTimeout(700); const hidden = await look(); for (let i = 0; i < n; i++) { await p.evaluate(() => window.__arrive()); await p.waitForTimeout(120); } const hid2 = await look();
+    await p.evaluate(() => window.switchAppPage('data')); await p.waitForTimeout(900); const b = await look();
+    console.log(`start ${start}, ${n} arrive while hidden\n   before ${JSON.stringify(a)}\n   hidden ${JSON.stringify(hidden)}\n   after arrival, hidden ${JSON.stringify(hid2)}\n   back   ${JSON.stringify(b)}`);
+}
+console.log('errors ' + JSON.stringify(s.errors || []).slice(0, 300)); await Promise.race([closeAll(), new Promise((r) => setTimeout(r, 2000))]); process.exit(0);

@@ -1,0 +1,15 @@
+exit 0
+          3.8s  health-check-test
+          3.4s  license-clock-trust-test
+⚠️  មិនពេញលេញ ៖ វាស់ 57/258 checker (RUNALL_ONLY) — នេះមិនមែនភស្តុតាងថា tree បៃតងទេ
+✅ ជោគជ័យលើ checker ដែលបានវាស់ (មិនពេញលេញ)  (57 ពេញលេញ, 0 មួយផ្នែក, រំលង 0)
+      Tests  8709 passed (8709)
+ Test Files  457 passed (457)
+ Test Files  39 passed (39)
+      Tests  784 passed (784)
+purity exit 0 · ✅ react-purity — 15 ok, 0 FAIL · ការប៉ះ DOM ក្រៅ React ៖ 0 · ការសរសេរ DOM ក្នុងស្រទា�
+slot exit 0 · ✅ គ្មានកូដ imperative ណាប៉ះកូនរបស់ slot React
+doc exit 0 · ✅ ឯកសារស៊ីនឹងកូដ
+android exit 0 · ✅ android:check — 142 ok, 0 FAIL
+native exit 0 · ✅ គ្មានកំហុស JavaScript
+history-window-check ៖ 0 FAIL

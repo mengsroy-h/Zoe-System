@@ -1,0 +1,8 @@
+// Temporary QA lab: why does the pull not start? Never merged.
+import { closeAll, open } from './kit.mjs';
+import { cleanUp, heavySeed } from './recipes.mjs';
+const s = await open(process.env.LAB_DEV || 'android', { seed: heavySeed() }); const p = s.page; const cdp = await s.ctx.newCDPSession(p); await cleanUp(p); await p.evaluate(() => window.switchAppPage('data')); await p.waitForTimeout(700);
+const P = (x, y) => [{ x, y, id: 1, radiusX: 4, radiusY: 4, force: 1 }]; const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts }); const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+console.log(JSON.stringify(await p.evaluate(() => ({ root: document.scrollingElement.scrollTop, y: scrollY, pages: document.getElementById('appPages').scrollTop, list: document.getElementById('tableResponsive').scrollTop, exp: window.uiState.historyExpanded, modal: window.uiState.isModalOpen, ptr: window.ptrState && Object.keys(window.ptrState), at: document.elementFromPoint(200, 120).outerHTML.slice(0, 80), standalone: matchMedia('(display-mode: standalone)').matches }))));
+for (const y of [79, 120, 200, 300]) { await T('touchStart', P(206, y)); for (let i = 1; i <= 14; i++) { await T('touchMove', P(206, y + i * 25)); await sleep(16); if (i % 4 === 0) console.log(y, i, JSON.stringify(await p.evaluate(() => window.ptrState && window.ptrState.view)).slice(0, 200)); } await sleep(60); await T('touchEnd', []); await sleep(1200); console.log(y, 'end', JSON.stringify(await p.evaluate(() => ({ v: window.ptrState && window.ptrState.view, y: scrollY })).catch((e) => 'reloaded')).slice(0, 200)); await sleep(1500); }
+await Promise.race([closeAll(), sleep(2000)]); process.exit(0);

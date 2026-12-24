@@ -1,0 +1,3 @@
+dbgwk5 webkit LAB_STEPS=25
+dbgwk5 webkit LAB_STEPS=24
+dbgwk5 firefox LAB_STEPS=20

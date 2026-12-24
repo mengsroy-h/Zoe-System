@@ -1,0 +1,8 @@
+PEOPLE {"value":"0291","typed":"1920291","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1413","1+53","9+46","2+178","0+188","2+154","9+443","1+120"]}
+PEOPLE {"value":"60","typed":"96760","moved":true,"cut":0,"bare":1,"end":true,"log":["modalDodInput","bare+995","9+20","6+27","7+198","6+322","0+424"]}
+PEOPLE {"value":"4962663","typed":"7834962663","moved":true,"cut":0,"bare":1,"end":true,"log":["modalPhoneInput","bare+1580","7+29","8+29","3+445","4+477","9+106","6+172","2+139","6+52","6+173","3+225"]}
+PEOPLE {"value":"","typed":"994","moved":false,"cut":1,"bare":1,"end":true,"log":["modalCodInput","bare+1091","9+31","9+47","4+324"]}
+FIELD {"place":"phone · COD","code":"682495901202092","cuts":[[3,418]],"stuckAt":-1,"reps":13,"hold":546,"tapAt":2,"tapWait":8,"kind":"field","g":18,"suffix":"Enter","end":true,"pendNow":"","clicks":0,"now":"||68|","box":"","toasts":["⚠️ ការស្កេនត្រូវបានកាត់ដោយការផ្អាករបស់ម៉ាស៊ីនស្កេន — មិនបានប"]}
+SILENT+BOX {"place":"scan page","code":"520765066","cuts":[[1,69]],"stuckAt":-1,"reps":30,"hold":601,"tapAt":1,"tapWait":16,"kind":"field","g":19,"suffix":"Tab","end":true,"pendNow":"","clicks":0,"now":"|||","box":"5","toasts":[]}
+SILENT+BOX {"place":"scan page","code":"59045194346023","cuts":[[1,658]],"stuckAt":-1,"reps":25,"hold":621,"tapAt":1,"tapWait":43,"kind":"field","g":55,"suffix":"Enter","end":false,"pendNow":"","clicks":0,"now":"|||","box":"5","toasts":[]}
+SILENT+BOX {"place":"scan page","code":"2173844262","cuts":[[1,482]],"stuckAt":-1,"reps":20,"hold":631,"tapAt":1,"tapWait":4,"kind":"field","g":9,"suffix":"Enter","end":false,"pendNow":"","clicks":0,"now":"|||","box":"2","toasts":[]}

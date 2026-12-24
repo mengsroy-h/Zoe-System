@@ -1,0 +1,13 @@
+exit 2
+● ចប់ [1/39] ៖ doc-scope-test · FAIL · 9.8s
+  doc-scope-test                      9.8s  *** FAIL ***
+        FAIL  ⛔ docs/HISTORY.md ៖ លិបិក្រមស្មើការលេចពិត (ផ្នែកក្នុងជួរនីមួយៗ · ទិសទាំងពីរ · checker + អ្នក
+      FAIL 1  (138)
+● ចប់ [39/39] ៖ history-menu (browser ពិត) · FAIL · 43.1s
+  history-menu (browser ពិត)   43.1s  *** FAIL ***
+        FAIL  row · WebKit re-snap: ម៉ឺនុយរំកិលជាមួយប៊ូតុងរាល់ស៊ុមពេលកាតកំពុងរអិល (គម្លាត ≤ 6px រួមទាំ�
+      FAIL 115/116
+          2.8s  html-sink-escaping
+          2.8s  comments
+⚠️  មិនពេញលេញ ៖ វាស់ 39/258 checker (RUNALL_ONLY) — នេះមិនមែនភស្តុតាងថា tree បៃតងទេ
+❌ ធ្លាក់ 2  (ជោគជ័យ 37, មួយផ្នែក 0, រំលង 0 · មិនពេញលេញ)

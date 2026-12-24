@@ -1,0 +1,15 @@
+// Temporary QA lab: every scan mode, the search and the buttons while the account is not open yet. Nobody may be told something untrue (for example that a parcel does not exist). Firebase only. Never merged.
+import { scan, toasts } from './kit.mjs'; import { sleep, until } from './world.mjs'; import { fireDevice, startFire, stopFire } from './fire.mjs';
+await startFire(); let hang = false; const held = []; const s = await fireDevice(process.env.LAB_DEV || 'atab'); const p = s.page; s.accept = true;
+await s.ctx.route(/^https:\/\/(identitytoolkit|securetoken)\.googleapis\.com\//, async (r) => { if (!hang || r.request().method() === 'OPTIONS') { await r.fallback(); return; } await new Promise((f) => held.push(f)); await r.fallback().catch(() => {}); });
+await until(async () => p.evaluate(() => window.firebaseState.isDatabaseInitialized), 20000);
+await p.evaluate(() => window.switchAppPage('entry')); await sleep(400); await scan(p, '771230000333'); await sleep(700); await p.locator('#modalPhoneInput').fill('096444333'); await p.locator('#phoneModalConfirmBtn').click(); await sleep(2000);
+console.log('saved before', await p.evaluate(() => JSON.stringify(window.dataState.scanHistory).includes('771230000333')));
+hang = true; await p.reload({ waitUntil: 'load' }); await sleep(9000);
+const show = async (what) => { console.log(what.padEnd(34), JSON.stringify(await toasts(p)), JSON.stringify(await p.evaluate(() => [...window.uiState.modalStack])), JSON.stringify((s.dialogs || []).splice(0))); await p.evaluate(() => { for (const id of [...window.uiState.modalStack]) window.closeModal(id); }); await sleep(3600); };
+await show('waiting');
+for (const m of ['phone', 'locker', 'remove']) { await p.evaluate((x) => { window.switchAppPage('entry'); window.setEntryScanMode(x); }, m); await sleep(500); if (m === 'locker') { const o = await p.evaluate(() => [...window.uiState.modalStack]); if (o.length) { await p.evaluate(() => { const b = [...document.querySelectorAll('.modal button')].find((x) => x.offsetParent && /^[A-Z]\d*$/.test(x.innerText.trim())); if (b) b.click(); }); await sleep(400); } } await scan(p, '771230000333'); await sleep(1200); await show('scan in mode ' + m); }
+await p.evaluate(() => { window.setEntryScanMode('barcode'); }); await sleep(300);
+for (const [n, f] of [['📋 many codes', () => window.openBatchScanModal && window.openBatchScanModal()], ['bin', () => window.openTrashModal && window.openTrashModal()], ['ZTO list', () => window.openZtoSyncModal && window.openZtoSyncModal()]]) { await p.evaluate(f).catch((e) => console.log(n, String(e.message).split('\n')[0])); await sleep(900); await show(n); }
+await p.evaluate(() => { window.switchAppPage('data'); }); await sleep(400); await p.locator('#phoneSearchInput').fill('096444333').catch((e) => console.log(String(e.message).split('\n')[0])); await sleep(700); console.log('search shows:', (await p.evaluate(() => (document.getElementById('historyTableBody') || {}).innerText || '')).replace(/\s+/g, ' ').slice(0, 200)); await show('search');
+await s.ctx.close(); await stopFire(); process.exit(0);

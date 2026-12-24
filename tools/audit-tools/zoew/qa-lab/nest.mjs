@@ -1,0 +1,10 @@
+// Temporary QA lab: dialogs with a scroller inside a scroller - what is hidden and how far. Never merged.
+import { closeAll, open } from './kit.mjs';
+import { RECIPES, cleanUp, heavySeed } from './recipes.mjs';
+const devs = (process.env.LAB_DEVICES || 'android-land').split(','); const only = process.env.LAB_ONLY ? new RegExp(process.env.LAB_ONLY) : null; const PART = (process.env.LAB_PART || '0/1').split('/').map(Number);
+for (const dev of devs) { const [dn, wh] = dev.split('@'); const [w, h] = (wh || '').split('x').map(Number); const s = await open(dn, { seed: heavySeed(), w, h }); const p = s.page; p.setDefaultTimeout(6000);
+    for (const [name, go] of RECIPES.filter((x, i) => (!only || only.test(x[0])) && i % PART[1] === PART[0])) { try { await cleanUp(p); await go(p); await p.waitForTimeout(430);
+        const r = await p.evaluate((id) => { const m = document.getElementById(id); const S = [m, ...m.querySelectorAll('*')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4 && e.tagName !== 'TEXTAREA' && e.getBoundingClientRect().height > 8); const out = []; for (const e of S) { const up = S.filter((x) => x !== e && x.contains(e)); if (!up.length) continue; const o = up[up.length - 1]; const a = e.getBoundingClientRect(), b = o.getBoundingClientRect(); out.push({ inner: e.id || e.className, h: Math.round(a.height), hidden: Math.round(a.bottom - b.bottom), outer: o.id || o.className, more: o.scrollHeight - o.clientHeight, chain: getComputedStyle(e).overscrollBehaviorY }); } return out; }, name.split(':')[0]);
+        if (r.length) { console.log(dev + ' ' + name + ' ' + JSON.stringify(r)); if (process.env.LAB_OUT) await p.screenshot({ path: process.env.LAB_OUT + '-' + dev.replace('@', '_') + '-' + name.replace(':', '_') + '.png' }); } } catch (e) { console.log(dev + ' ' + name + ' threw ' + String(e.message).split('\n')[0]); } }
+    await s.ctx.close(); }
+await Promise.race([closeAll(), new Promise((r) => setTimeout(r, 2500))]); process.exit(0);

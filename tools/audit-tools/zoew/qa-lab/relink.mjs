@@ -1,0 +1,12 @@
+// Temporary QA lab: connect the same shop again by its Setup Link: when does the list come back, and what does the screen say meanwhile? Never merged.
+import { modals, scan, toasts } from './kit.mjs';
+import { call, device, drawer, pinIfAsked, rows, sleep, startWorld, stopWorld, tap, until, visible, world } from './world.mjs';
+const E = process.env.LAB_ENGINE || 'chromium'; const name = process.env.LAB_DEV || ({ chromium: 'android', webkit: 'iphone', firefox: 'pc-firefox' })[E]; await startWorld();
+const s = await device(name, {}); const p = s.page; s.accept = true; await call(s, 'switchAppPage', 'entry'); await sleep(300);
+for (const c of ['771900000011', '771900000012']) { await scan(p, c); await until(() => visible(s, 'phoneModal'), 8000); await p.fill('#modalPhoneInput', '0961230011'); await p.fill('#modalCodInput', '2'); await tap(s, '#phoneModalConfirmBtn'); if (await until(() => visible(s, 'askModal'), 900)) await tap(s, '#askYesBtn'); await until(async () => (await rows(s)).some((x) => x.codes.includes(c)), 15000); }
+await call(s, 'switchAppPage', 'data'); await sleep(400); console.log('before ' + JSON.stringify(await rows(s)));
+await drawer(s, 'Config / Reconfig'); await pinIfAsked(s); await until(() => visible(s, 'configModal'), 8000);
+const link = 'https://zoew.example/#setup=' + encodeURIComponent(Buffer.from(JSON.stringify(world.config), 'utf8').toString('base64'));
+await p.fill('#setupLinkInput', link); await tap(s, '#setupLinkApplyBtn'); const t0 = Date.now(); let last = '';
+while (Date.now() - t0 < 20000) { const now = await p.evaluate(() => JSON.stringify([window.scanHistory.length, (document.querySelector('#historyTableBody') || {}).innerText.replace(/\s+/g, ' ').slice(0, 60), window.firebaseState.isDatabaseConnected, window.firebaseState.isDatabaseInitialized, !!(window.firebaseState.auth && window.firebaseState.auth.currentUser), [...document.querySelectorAll('.modal')].filter((m) => getComputedStyle(m).display !== 'none').map((m) => m.id), [...document.querySelectorAll('.toast-container > *')].map((t) => t.textContent.trim().slice(0, 60)), (document.querySelector('.conn-text, #connectionStatus, .server-status') || {}).textContent])).catch((e) => 'reload ' + e.message.slice(0, 40)); if (now !== last) { console.log(String(Date.now() - t0).padStart(6) + ' ' + now); last = now; } await sleep(60); }
+console.log('TOTAL relink ' + ((await rows(s)).length ? 'rows are back' : 'ROWS STAY AWAY')); await Promise.race([stopWorld(), sleep(6000)]); process.exit(0);

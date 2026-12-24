@@ -1,0 +1,47 @@
+features/pin.ts:228  saveNewSecurityPin  closeModal('pinSetupModal')   <- await@215
+features/pin.ts:298  completePinUnlock  closeModal('pinModal')   <- await@294
+features/sheet-list-pull.ts:84  pullSheetListToScanQueue  closeModal('customerDataTableModal')   <- await@56
+features/sheet-list-pull.ts:85  pullSheetListToScanQueue  openScanQueueModal()   <- await@56
+features/pin-change.ts:249  saveChangedSecurityPin  closeModal('changePinModal')   <- await@239
+features/batch-scan.ts:77  openBatchScanModal  focusField('batchBarcodeInput')   <- setTimeout
+features/config.ts:510  connectLookupSetupPayload  closeModal('configModal')   <- await@474
+features/account.ts:331  submitResetPasswordForm  focusField('loginPasswordInput')   <- await@311
+features/entry-ops.ts:106  openEditModal  focusField('editPhoneInput')   <- setTimeout
+features/entry-ops.ts:204  saveEditedPhone  closeModal('editPhoneModal')   <- await@128
+features/entry-ops.ts:208  saveEditedPhone  closeModal('editPhoneModal')   <- await@128
+features/lookup-config.ts:245  saveLookupApiConfig  closeModal('lookupApiConfigModal')   <- await@223
+features/restore.ts:826  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:842  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:848  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:853  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:859  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:864  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:869  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:874  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:879  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:884  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:889  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:894  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:899  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:904  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:909  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:914  executeRestoreItem  openRecentlyDeletedModal()   <- await@824
+features/restore.ts:943  executeRestoreItem  openRecentlyDeletedModal()   <- await@929
+features/barcode-ops.ts:508  applyBarcodeCloseChange  openViewListModal(itemId)   <- await@476
+features/barcode-ops.ts:530  applyBarcodeCloseChange  openViewListModal(itemId)   <- await@476
+features/barcode-ops.ts:766  saveEditedBarcodePrice  closeModal('editBarcodePriceModal')   <- await@763, withPriceOperationLock
+features/barcode-ops.ts:767  saveEditedBarcodePrice  openViewListModal(handle.itemId)   <- await@763, withPriceOperationLock
+features/barcode-ops.ts:774  saveEditedBarcodePrice  closeModal('editBarcodePriceModal')   <- await@763, withPriceOperationLock
+features/barcode-ops.ts:775  saveEditedBarcodePrice  openViewListModal(handle.itemId)   <- await@763, withPriceOperationLock
+features/license.ts:63  ensureAppActivated  openModalHelper('activationModal')   <- await@58
+features/license.ts:64  ensureAppActivated  closeModal('activationModal')   <- await@58
+features/license.ts:72  ensureAppActivated  openModalHelper('activationModal')   <- await@58
+features/license.ts:73  ensureAppActivated  focusField('activationKeyInput')   <- await@58
+features/license.ts:313  proceedAfterLogin  closeModal('loginModal')   <- await@303
+features/license.ts:320  proceedAfterLogin  closeModal('loginModal')   <- await@303
+features/scan-action.ts:134  triggerScanAction  focusField('modalPhoneInput')   <- setTimeout
+features/scan-action.ts:143  triggerScanAction  focusField('modalPhoneInput')   <- setTimeout
+features/scan-action.ts:313  confirmPhone  closeModal('phoneModal')   <- await@302
+features/scan-action.ts:325  confirmPhone  closeModal('phoneModal')   <- await@302
+features/scan-action.ts:383  confirmPhone  closeModal('phoneModal')   <- await@347
+ui/modal.ts:69  dismissPhoneModal  closeModal('phoneModal')   <- await@65

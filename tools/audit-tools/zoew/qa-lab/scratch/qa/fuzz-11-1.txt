@@ -1,0 +1,5 @@
+PEOPLE {"value":"61","typed":"6961","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1079","6+60","9+45","6+500","1+103"]}
+PEOPLE {"value":"","typed":"051","moved":false,"cut":1,"bare":1,"end":true,"log":["modalDodInput","bare+1503","0+28","5+26","1+469"]}
+PEOPLE {"value":"","typed":"051","moved":false,"cut":1,"bare":1,"end":true,"log":["modalDodInput","bare+1503","0+28","5+26","1+469"]}
+PEOPLE {"value":"","typed":"051","moved":false,"cut":1,"bare":1,"end":true,"log":["modalDodInput","bare+1503","0+28","5+26","1+469"]}
+PEOPLE {"value":"","typed":"051","moved":false,"cut":1,"bare":1,"end":true,"log":["modalDodInput","bare+1503","0+28","5+26","1+469"]}

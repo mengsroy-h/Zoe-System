@@ -1,0 +1,12 @@
+// Temporary QA lab: two leftovers of touch.mjs. Never merged.
+import { closeAll, open, toasts } from './kit.mjs';
+import { RECIPES, cleanUp, heavySeed } from './recipes.mjs';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const R = Object.fromEntries(RECIPES);
+const s = await open('android-sm', { seed: heavySeed() }); const p = s.page; const cdp = await s.ctx.newCDPSession(p);
+const P = (x, y) => [{ x: Math.round(x), y: Math.round(y), id: 1, radiusX: 4, radiusY: 4, force: 1 }]; const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+const drag = async (a, b) => { await T('touchStart', P(...a)); for (let i = 1; i <= 8; i++) { await T('touchMove', P(a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8)); await sleep(9); } await sleep(45); await T('touchEnd', []); await sleep(80); };
+await cleanUp(p); await R.monthlyReportModal(p); await sleep(500);
+const look = () => p.evaluate(() => { const w = document.querySelector('#monthlyReportModal .mrep-table-wrap'), c = document.querySelector('#monthlyReportModal .modal-content'); const a = w.getBoundingClientRect(), b = c.getBoundingClientRect(); return { wrap: [a.left, a.top, a.right, a.bottom].map(Math.round), box: [b.left, b.top, b.right, b.bottom].map(Math.round), left: Math.round(w.scrollLeft), maxX: w.scrollWidth - w.clientWidth, top: Math.round(c.scrollTop), max: c.scrollHeight - c.clientHeight }; });
+let z = await look(); console.log('open ', JSON.stringify(z)); for (let i = 0; i < 4; i++) await drag([180, 480], [180, 120]); z = await look(); console.log('down ', JSON.stringify(z)); const y = (Math.max(z.wrap[1], z.box[1]) + Math.min(z.wrap[3], z.box[3])) / 2; for (let i = 0; i < 5; i++) await drag([300, y], [50, y]); z = await look(); console.log('right', JSON.stringify(z));
+await cleanUp(p); for (const before of [null, 'pinSetupModal', 'activationModal', 'lookupApiConfigModal', 'pinModal']) { await cleanUp(p); if (before) { await R[before](p); await sleep(400); await cleanUp(p); } await p.evaluate(() => window.switchAppPage('data')); await sleep(400); await R.changePinModal(p); await sleep(450); console.log('changePin after', before, JSON.stringify(await p.evaluate(() => [window.uiState.modalStack.slice(), window.dataState.scanHistory.length])), JSON.stringify((await toasts(p)).slice(-1))); }
+await Promise.race([closeAll(), sleep(2000)]); process.exit(0);

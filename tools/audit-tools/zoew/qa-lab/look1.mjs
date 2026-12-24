@@ -1,0 +1,10 @@
+import { startWorld, stopWorld, sleep, world, call, until, pinIfAsked, PIN } from './world.mjs'; import { phone, startWeb, stopWeb, web } from './phone.mjs'; import { toasts } from './kit.mjs';
+await startWorld(); await startWeb(); const s = await phone('android'); const p = s.page, j = s.java; const locked = () => p.evaluate(() => { const i = document.getElementById('appLockPinInput'); return !!(i && i.getClientRects().length); });
+await call(s, 'drawerAppLockFlow'); await sleep(400); await pinIfAsked(s); await sleep(600);
+const stamp = () => p.evaluate(() => { const a = window.securityState.appLockExcuseAt; return a ? Date.now() - a : 0; });
+const leave = async (name) => { await sleep(1500); const st = await stamp(); await j.home(); await sleep(3000); await j.open(); await sleep(500); const l = await locked(); console.log(name.padEnd(46) + ' stamp age ' + st + ' ms ➜ after Home and back: ' + (l ? 'locked' : 'NOT LOCKED')); if (l) { await p.fill('#appLockPinInput', PIN); await p.keyboard.press('Enter'); await until(async () => !(await locked()), 6000); await sleep(400); } };
+await leave('nothing special'); await call(s, 'switchAppPage', 'entry'); await sleep(300);
+await p.evaluate(() => window.requestCameraPermission()); await until(() => p.evaluate(() => !!(window.scanState.currentStream)), 6000); console.log('camera live ' + await p.evaluate(() => !!window.scanState.currentStream)); await leave('camera opened, permission given long ago');
+await sleep(1500); console.log('camera after return ' + await p.evaluate(() => [!!window.scanState.currentStream, window.scanState.isCameraStarting])); await leave('second Home, camera came back by itself');
+j.ble.P.cancel = true; await call(s, 'setEntryScanMode', 'phone'); await sleep(400); await p.locator('#labelPrinterConnectBtn').tap(); await sleep(600); await leave('printer: no printer chosen');
+console.log(await toasts(p)); await stopWeb(); await stopWorld(); process.exit(0);

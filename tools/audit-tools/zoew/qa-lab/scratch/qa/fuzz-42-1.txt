@@ -1,0 +1,6 @@
+PEOPLE {"value":"276170","typed":"730276170","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+431","7+36","3+40","0+496","2+51","7+102","6+153","1+101","7+411","0+469"]}
+PEOPLE {"value":"49","typed":"24349","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1098","2+34","4+55","3+434","4+268","9+458"]}
+PEOPLE {"value":"","typed":"564","moved":false,"cut":1,"bare":1,"end":true,"log":["modalDodInput","bare+1069","5+37","6+44","4+226"]}
+PEOPLE {"value":"3","typed":"6013","moved":true,"cut":0,"bare":1,"end":true,"log":["modalCodInput","bare+1366","6+32","0+57","1+473","3+486"]}
+PEOPLE {"value":"644","typed":"843644","moved":true,"cut":0,"bare":1,"end":true,"log":["modalDodInput","bare+939","8+59","4+42","3+447","6+325","4+460","4+330"]}
+PEOPLE {"value":"","typed":"545","moved":false,"cut":1,"bare":0,"end":true,"log":["modalPhoneInput","bare+523","5+21","4+40","5+338"]}

@@ -1058,7 +1058,7 @@
     "NOTICE": {
       "policy": "guard-7",
       "encoding": "lf-text",
-      "sha256": "d7d58433c185edc2794864379405131e2bd474adac8088b798bea158390e2455"
+      "sha256": "644d45f97378dfb99461ed57df5e7158e6c71884393eb3e4bcfe2f90273e30fc"
     },
     "README.md": {
       "policy": "guard-13"
@@ -5468,12 +5468,12 @@
     "tools/audit-tools/registration-auth-integration.cjs": {
       "policy": "registration-auth-reviewed-fixture",
       "encoding": "lf-text",
-      "sha256": "3e287f455c916249fe682f29b718e990166fe7b6cc10b5724a654bccf797800f"
+      "sha256": "bbac139a1b0bb95d3d0c2a3ed023f831991213a81e68cdb991c0124c99b3e836"
     },
     "tools/audit-tools/registration-auth-pins.json": {
       "policy": "registration-auth-reviewed-fixture",
       "encoding": "lf-text",
-      "sha256": "c8ef4d3f7d65aa12407d84c6b8aeeb08efa302e62deb9d2c08975c30bbd66a54"
+      "sha256": "c9c1cfc67b771c11645a1488e10861d2c98d421010706be6fb1c005720a1c09e"
     },
     "supabase/migrations/20261106143034_zoe_atomic_registration.sql": {
       "policy": "supabase-db"

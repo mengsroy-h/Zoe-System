@@ -4,6 +4,8 @@
 #   SYSTEM_IMAGE='system-images;android-34;google_apis;x86_64' bash tools/audit-tools/android-launch-check.sh <apk> <ថតរូប>
 # ⛔ APK sign ដោយ key បណ្ដោះអាសន្នដែលបង្កើតនៅទីនេះ (មិនមែន keystore របស់ Release) ➜ ប្រើសម្រាប់សាកតែប៉ុណ្ណោះ។
 set -euo pipefail
+# ⛔ `grep -P '\x{1780}'` បដិសេធក្រោម locale C ➜ អត្ថបទខ្មែរមើលមិនឃើញ ➜ កំណត់ UTF-8 ច្បាស់
+export LC_ALL=C.UTF-8
 
 APK=$1
 SHOTS=$2
@@ -58,6 +60,7 @@ done
 "$ADB" shell input keyevent 82 || true
 echo "Android $("$ADB" shell getprop ro.build.version.release | tr -d '\r') (API $("$ADB" shell getprop ro.build.version.sdk | tr -d '\r'))"
 "$ADB" shell dumpsys webviewupdate 2>/dev/null | grep -i 'current webview package' || true
+WEBVIEW=$("$ADB" shell dumpsys webviewupdate 2>/dev/null | tr -d '\r' | sed -n 's/.*[Cc]urrent [Ww]eb[Vv]iew package.*, \([0-9]*\)\..*/\1/p' | head -1)
 
 for try in 1 2 3 4 5; do
     if "$ADB" install -r "$WORK/app.apk"; then break; fi
@@ -74,6 +77,20 @@ collect() {
     "$ADB" logcat -d > "$SHOTS/logcat.txt" 2> /dev/null || true
     "$ADB" logcat -b events -d > "$SHOTS/events.txt" 2> /dev/null || true
     { "$ADB" shell dumpsys activity exit-info "$APP" 2> /dev/null || true; } | tr -d '\r' > "$SHOTS/exit-info.txt"
+}
+dump_ui() {
+    "$ADB" shell rm -f /sdcard/zoe-ui.xml 2> /dev/null || true
+    "$ADB" shell uiautomator dump /sdcard/zoe-ui.xml > "$SHOTS/$1.txt" 2>&1 || true
+    "$ADB" exec-out cat /sdcard/zoe-ui.xml > "$SHOTS/$1.xml" 2> /dev/null || true
+}
+app_text() { grep -oE '<node [^>]*>' "$SHOTS/$1.xml" | grep "package=\"$APP\"" | grep -v 'class="android.webkit.WebView"' | grep -P ' text="[^"]*[\x{1780}-\x{17FF}]' > /dev/null; }
+screen() {
+    echo '--- អេក្រង់ (uiautomator)'; cat "$SHOTS/$1.txt" 2> /dev/null || true
+    { grep -oE 'package="[^"]*"' "$SHOTS/$1.xml" 2> /dev/null || true; } | sort | uniq -c
+    { grep -oE ' text="[^"]+"' "$SHOTS/$1.xml" 2> /dev/null || true; } | head -12
+    echo '--- window នៅមុខ'; grep -E 'mCurrentFocus|mFocusedApp|Application Not Responding|Application Error' "$SHOTS/window.txt" | sort -u | head -8 || true
+    echo '--- ANR'; grep -E 'am_anr|am_crash' "$SHOTS/events.txt" | cut -c1-240 | tail -8 || true
+    echo '--- console របស់ WebView'; grep -E 'Capacitor|chromium|cr_|Zoe' "$SHOTS/logcat.txt" | tail -40 | cut -c1-260 || true
 }
 why() {
     echo '--- មូលហេតុដែល Android កត់ (exit-info)'; grep -E 'reason=|description=' "$SHOTS/exit-info.txt" | head -20 || true
@@ -102,14 +119,34 @@ alive=1
 bars_before=''
 for _ in 1 2 3 4 5 6 7 8; do
     [ -n "$(app_pid)" ] || revive || { alive=''; break; }
-    "$ADB" shell uiautomator dump /sdcard/zoe-ui.xml > /dev/null 2>&1 || true
-    "$ADB" exec-out cat /sdcard/zoe-ui.xml > "$SHOTS/ui.xml" 2> /dev/null || true
+    dump_ui ui
     "$ADB" shell dumpsys window > "$SHOTS/window.txt" || true
     bars=$(grep -oE "type=(statusBars|navigationBars|displayCutout)\b.*frame=\[[^ ]*|mStable=[^ ]*" "$SHOTS/window.txt" | sort -u || true)
-    if [ -n "$bars" ] && [ "$bars" = "$bars_before" ] && grep -q "package=\"$APP\"" "$SHOTS/ui.xml" \
-        && grep -qP 'text="[^"]*[\x{1780}-\x{17FF}]' "$SHOTS/ui.xml"; then break; fi
+    if [ -n "$bars" ] && [ "$bars" = "$bars_before" ] && app_text ui; then break; fi
     bars_before=$bars
     sleep 4
+done
+# ⛔ បើកពីដំបូង (ទិន្នន័យទទេ) ម្តងហើយម្តងទៀត ៖ អត្ថបទ App ត្រូវលេចគ្រប់លើក (COLD_STARTS ៖ រកកំហុសដែលមិនទៀង · WebView < 80 មិនរត់ JS របស់ App)
+[ "${WEBVIEW:-0}" -ge 80 ] || COLD_STARTS=0
+for start in $(seq 1 "${COLD_STARTS:-0}"); do
+    [ -n "$alive" ] || break
+    "$ADB" shell pm clear "$APP" > /dev/null
+    "$ADB" shell am start -W -n "$APP/.MainActivity" > /dev/null
+    began=$SECONDS
+    seen=''
+    while [ $((SECONDS - began)) -lt 60 ]; do
+        dump_ui cold
+        if app_text cold && [ -n "$(app_pid)" ]; then seen=1; break; fi
+        [ -n "$(app_pid)" ] || revive || { alive=''; break; }
+        sleep 2
+    done
+    [ -n "$alive" ] || break
+    echo "បើកពីដំបូង លើក ${start} ៖ $([ -n "$seen" ] && echo 'អត្ថបទលេច' || echo 'គ្មានអត្ថបទ') ក្រោយ $((SECONDS - began)) វិនាទី"
+    if [ -z "$seen" ]; then
+        "$ADB" shell dumpsys window > "$SHOTS/window.txt" || true
+        "$ADB" exec-out screencap -p > "$SHOTS/blank-${start}.png" || true
+        collect; screen cold; fail 'បើកពីដំបូង ៖ អត្ថបទ App មិនលេច'
+    fi
 done
 for _ in $(seq 1 "${REOPENS:-5}"); do
     [ -n "$alive" ] || break
@@ -132,8 +169,7 @@ if grep -qE 'reason=[4-7] ' "$SHOTS/exit-info.txt"; then why; fail 'App គា�
 "$ADB" shell dumpsys activity activities | tr -d '\r' > "$SHOTS/activities.txt"
 grep -E "(mResumedActivity|topResumedActivity|ResumedActivity).*${APP}/\.MainActivity" "$SHOTS/activities.txt" > /dev/null || fail 'MainActivity មិននៅមុខ'
 grep -E "Error loading plugins|PluginLoadException|InvalidPluginException" "$SHOTS/logcat.txt" && fail 'plugin Capacitor ផ្ទុកមិនបាន'
-WEBVIEW=$("$ADB" shell dumpsys webviewupdate 2>/dev/null | tr -d '\r' | sed -n 's/.*[Cc]urrent [Ww]eb[Vv]iew package.*, \([0-9]*\)\..*/\1/p' | head -1)
-node - "$SHOTS" "$APP" "${WEBVIEW:-0}" <<'NODE'
+node - "$SHOTS" "$APP" "${WEBVIEW:-0}" <<'NODE' || { screen ui; exit 1; }
 const fs = require('fs');
 const [dir, app, webview] = process.argv.slice(2);
 const ui = fs.readFileSync(dir + '/ui.xml', 'utf8');

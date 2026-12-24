@@ -622,6 +622,10 @@ async function startMock() {
                 if (String(req.headers.authorization || '').endsWith('.sig-stuck')) return;
                 return send(204);
             }
+            // supabase-js 2.121 អាន user មុនលុប (`getUserById` ➜ DELETE) ➜ Auth ពិតឆ្លើយ GET នេះ; កំហុសលុបវាស់នៅ DELETE
+            if (req.method === 'GET' && u.startsWith('/auth/v1/admin/users/')) {
+                return send(200, { id: u.split('/').pop(), aud: 'authenticated', email: 'x@u.zoe.test' });
+            }
             if (req.method === 'DELETE' && u.startsWith('/auth/v1/admin/users/')) {
                 return u.endsWith('/' + FAIL_ID) ? send(500, { message: 'x' }) : send(200, {});
             }

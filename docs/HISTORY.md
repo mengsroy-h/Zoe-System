@@ -109,7 +109,7 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.299] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ដែលមានសុវត្ថិភាព ៖ ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Capacitor · Sentry (A823–A827)
+### ZoeW [2.50.299] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ដែលមានសុវត្ថិភាព ៖ ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Capacitor · Sentry (A823–A827 · A831)
 
 **ZoeW** (`zoew-v562` ➜ `zoew-v563`) · **ZoeKeyGen** (`zoekeygen-v175` ➜ `zoekeygen-v176`) ៖ Firebase SDK · Sentry · `logoutApp()` (A823)។ គ្មាន SQL · rules · env · Android native ប្រែ (Capacitor · plugin · Gradle wrapper) · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ»។
 
@@ -612,7 +612,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-24 · សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» (A823–A827 · ZoeW 2.50.299 · ZoeKeyGen 2.25.4)
+### 2026-12-24 · សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» (A823–A827 · A831 · ZoeW 2.50.299 · ZoeKeyGen 2.25.4)
 
 > វាស់ ៖ ៧៣ មុខ (npm ៤៣ · ក្រៅ npm ៣០) ៖ ១៧ ចុងក្រោយ · ៥៦ មានថ្មីជាង។ ដំឡើង និង build លើ `main` ជាគោលធៀប ➜ update ➜ វាស់ម្តងទៀត ៖ CSS ដូចគ្នាគ្រប់ byte · ក្រាហ្វ chunk ដដែល · `index` 1 404 ➜ 1 412 kB · `supabase-backend` 290 ➜ 295 kB។
 
@@ -621,6 +621,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A825 · `npm audit` ក្នុងឧបករណ៍ build និងបង្កើតហាង (Medium · មិនមែនក្នុង App)**៖ ZoeW ៧ (ធ្ងន់បំផុត ២) · `firebase-provision` ៧ (ធ្ងន់បំផុត ១) ➜ ០។ `dependency-security-test` ឡើងកម្រិតទាបបំផុត ៖ `vite` · `vitest` · `cross-spawn` · `tar` · `ws` · `hono` · `glob` · `minimatch`; `@types/<ឈ្មោះ>` មិនរាប់ជា module នោះ។
 - **A826 · Sentry 11 ៖ `dataCollection` ដែលមិនកំណត់ ប្រមូលទាំងអស់ (High · ឯកជនភាព · រកឃើញមុន ship)**៖ `sendDefaultPii` និង `enableLogs` ត្រូវដកចេញពី SDK ➜ option ចាស់លែងការពារ ៖ IP · cookie · header · query ចេញតាមលំនាំដើម និង `Sentry.logger` ផ្ញើភ្លាម។ `guardedOptions()` បិទគ្រប់វាលលើកលែង `User-Agent` · `beforeSendLog` · `beforeSendMetric` ត្រឡប់ `null` · `attachStacktrace: false`។ វាស់លើ SDK 11.29.0 ពិត ៖ សម្ងាត់ ៨ ប្រភេទ (Setup Link · hash · Referer · cookie · breadcrumb · log · សារកំហុស · password) ចេញ ០។ hash SRI ៖ តម្លៃ `integrity` ផ្លូវការរបស់ docs.sentry.io (CDN បិទក្នុង session នេះ)។
 - **A827 · `firebase-tools` 16 ត្រូវ Java 25 (Low · ឧបករណ៍)**៖ `audit.yml` · `f03-native-diagnostic.yml` · image runner ➜ Java 25; RTDB emulator 4.11.2 សរសេរ និងអានបានលើ Java 25។ `android-release.yml` នៅ Java 21 (Gradle 8.14)។ ម៉ាស៊ីន runner ផ្ទាល់ខ្លួន ៖ rebuild image មុនប្រើ។ `engines` និង `.cmd` ទទួល Node 26 ដែរ។
+- **A831 · ខ្សែរមូរ APK ពេលផ្ទាំងកំពុងលេច (Low · Android · រកឃើញដោយ CI)**៖ `modalPopIn` ពង្រីកផ្ទាំងពី 0.92 ➜ `scrollerVisibleRect()` បូក `clientHeight` (មិន scale) លើ `getBoundingClientRect()` (scale) ➜ របា sticky «Sign» មិនត្រូវស្គាល់ ហើយខ្សែគូរលើវាមួយភ្លែត។ ឥឡូវកម្ពស់គុណនឹង scale ពិតពេលខុសគ្នាលើស 1px។ អ្នកយាម ៖ `scroll-thumb.test.tsx` (ធ្លាក់មុនកែ ៖ 704 ≠ 555) · `native:check`។
+- **ក្លែងដែលតាម SDK ថ្មី**៖ `deleteUser()` របស់ supabase-js 2.121 អាន user (GET) មុនលុប (DELETE) ក្នុងពិដានពេលដដែល ➜ Server ក្លែងក្នុង `supabase-functions-test` ឆ្លើយ GET ដូច Auth ពិត។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់» (A815–A822 · ZoeW 2.50.298)
 
@@ -1001,7 +1003,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `css-var-test` | — | ផ្នែក ១ · ផ្នែក ២ |
 | `daily-collected-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `db-stall-guard-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
-| `dependency-security-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `dependency-security-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `doc-scope-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `dom-hygiene` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `duplicate-money-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
@@ -1134,10 +1136,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `scan-remove-mode-test` | — | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-offline-boot-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-surface` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
-| `secret-hygiene` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `secret-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `security-guard-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `semantic-ui-color-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
-| `sentry-load-race-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `sentry-load-race-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-browser-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-logout-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-roundtrip-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1162,7 +1164,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `supabase-datastore-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-docs-cache-test` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `supabase-fake-server` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `supabase-functions-test` | ផ្នែក ១ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `supabase-functions-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-money-multishop-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-pg` | ផ្នែក ២ | ផ្នែក ៧ |
 | `supabase-rls-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1528,7 +1530,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scheduled-session-admission.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | ផ្នែក ១ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sdk-audit-clock-fixture.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/search-glide-hold.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/secret-pem-redaction.test.ts` | — | ផ្នែក ៩ |

@@ -325,7 +325,7 @@ function adminRetryFixture() {
         var noticeSendOwner = null;
     `, f.ctx);
     vm.runInContext(slice([
-        'retryAsync', 'setupAuthListener', 'logoutApp', 'noticeBucketPath', 'cleanNoticeText',
+        'retryAsync', 'setupAuthListener', 'dropSignedOutUser', 'logoutApp', 'noticeBucketPath', 'cleanNoticeText',
         'buildNoticePayload', 'newNoticeId', 'noticeIdsToTrim', 'setNoticeSendBusy', 'sendNotice', 'deleteNotice'
     ]), f.ctx);
     f.ctx.setupAuthListener();
@@ -1624,7 +1624,7 @@ async function run() {
     lo.ctx.showLoginModalWithPrefill = () => {};
     lo.ctx.fb = { signOut: () => { lo.ctx.__signOuts++; return Promise.resolve(); } };
     vm.runInContext('var pendingRoleRecheck = false;', lo.ctx);
-    vm.runInContext(slice(['logoutApp']), lo.ctx);
+    vm.runInContext(slice(['dropSignedOutUser', 'logoutApp']), lo.ctx);
     await lo.ctx.logoutApp();
     const manual = { confirms: lo.ctx.__confirms, signOuts: lo.ctx.__signOuts };
     await lo.ctx.logoutApp(true);

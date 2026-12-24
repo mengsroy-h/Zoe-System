@@ -35,8 +35,9 @@ export function scrollerVisibleRect(el, rect) {
     for (let node = el.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
         if (!CLIPS_Y.has(window.getComputedStyle(node).overflowY)) continue;
         const box = node.getBoundingClientRect();
-        const inner = box.top + (node.clientTop || 0);
-        const end = inner + node.clientHeight;
+        const scale = node.offsetHeight > 0 && Math.abs(box.height - node.offsetHeight) > 1 ? box.height / node.offsetHeight : 1;
+        const inner = box.top + (node.clientTop || 0) * scale;
+        const end = inner + node.clientHeight * scale;
         top = Math.max(top, inner);
         bottom = Math.min(bottom, end);
         for (const child of Array.from(node.children) as Element[]) {

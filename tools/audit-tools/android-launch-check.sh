@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# បើក APK លើ emulator ពិត ៖ ដំឡើងបាន · MainActivity នៅមុខ · គ្មាន crash · រូបអេក្រង់សម្រាប់មើលដោយភ្នែក។
+# បើក APK លើ emulator ពិត ៖ ដំឡើងបាន · MainActivity នៅមុខ · គ្មាន crash · អត្ថបទ App លេច ហើយមិនស្ថិតក្រោមរបាស្ថានភាព
+# ឬរបា Back (WebView ចាប់ពី 80 ៖ JS របស់ App ជា es2020) · រូបអេក្រង់សម្រាប់មើលដោយភ្នែក។
 #   SYSTEM_IMAGE='system-images;android-34;google_apis;x86_64' bash tools/audit-tools/android-launch-check.sh <apk> <ថតរូប>
 # ⛔ APK sign ដោយ key បណ្ដោះអាសន្នដែលបង្កើតនៅទីនេះ (មិនមែន keystore របស់ Release) ➜ ប្រើសម្រាប់សាកតែប៉ុណ្ណោះ។
 set -euo pipefail
@@ -22,6 +23,10 @@ mkdir -p "$SHOTS"
 if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
 SDKMANAGER=$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | tail -1)
 AVDMANAGER=${SDKMANAGER%sdkmanager}avdmanager
+if ! "$SDKMANAGER" --list 2> /dev/null | grep -F "$IMAGE " > /dev/null; then
+    "$SDKMANAGER" --list 2> /dev/null | grep -oE "system-images;$(echo "$IMAGE" | cut -d';' -f2);[a-z0-9_]+;x86_64" | sort -u || true
+    fail "គ្មាន ${IMAGE}"
+fi
 { yes || true; } | "$SDKMANAGER" --install 'emulator' 'platform-tools' "$IMAGE" > "$WORK/sdk.txt" 2>&1 || { tail -20 "$WORK/sdk.txt"; fail "ដំឡើង ${IMAGE} មិនបាន"; }
 export ANDROID_AVD_HOME="$WORK/avd"
 mkdir -p "$ANDROID_AVD_HOME"
@@ -56,13 +61,19 @@ done
 "$ADB" shell am start -W -n "$APP/.MainActivity"
 sleep 20
 "$ADB" exec-out screencap -p > "$SHOTS/open.png"
+"$ADB" shell dumpsys window > "$SHOTS/window.txt" || true
+for _ in 1 2 3 4 5; do
+    "$ADB" shell uiautomator dump /sdcard/zoe-ui.xml > /dev/null 2>&1 || true
+    "$ADB" exec-out cat /sdcard/zoe-ui.xml > "$SHOTS/ui.xml" 2> /dev/null || true
+    grep -q "package=\"$APP\"" "$SHOTS/ui.xml" && grep -qP 'text="[^"]*[\x{1780}-\x{17FF}]' "$SHOTS/ui.xml" && break
+    sleep 4
+done
 "$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
 sleep 3
 "$ADB" shell am start -W -n "$APP/.MainActivity" > /dev/null
 sleep 5
 "$ADB" exec-out screencap -p > "$SHOTS/reopen.png"
 "$ADB" logcat -d > "$SHOTS/logcat.txt"
-"$ADB" shell dumpsys window > "$SHOTS/window.txt" || true
 
 if grep -E "FATAL EXCEPTION|Fatal signal" -A 12 "$SHOTS/logcat.txt" | grep -q "$APP"; then
     grep -E "FATAL EXCEPTION|Fatal signal" -A 25 "$SHOTS/logcat.txt" | head -60
@@ -73,4 +84,35 @@ PID=$("$ADB" shell pidof "$APP" | tr -d '\r' || true)
 "$ADB" shell dumpsys activity activities | tr -d '\r' > "$SHOTS/activities.txt"
 grep -E "(mResumedActivity|topResumedActivity|ResumedActivity).*${APP}/\.MainActivity" "$SHOTS/activities.txt" > /dev/null || fail 'MainActivity មិននៅមុខ'
 grep -E "Error loading plugins|PluginLoadException|InvalidPluginException" "$SHOTS/logcat.txt" && fail 'plugin Capacitor ផ្ទុកមិនបាន'
+WEBVIEW=$("$ADB" shell dumpsys webviewupdate 2>/dev/null | tr -d '\r' | sed -n 's/.*[Cc]urrent [Ww]eb[Vv]iew package.*, \([0-9]*\)\..*/\1/p' | head -1)
+node - "$SHOTS" "$APP" "${WEBVIEW:-0}" <<'NODE'
+const fs = require('fs');
+const [dir, app, webview] = process.argv.slice(2);
+const ui = fs.readFileSync(dir + '/ui.xml', 'utf8');
+const win = fs.readFileSync(dir + '/window.txt', 'utf8');
+const box = (m) => m && m.slice(1, 5).map(Number);
+const inset = (type) => box(new RegExp('type=' + type + '\\b[^\\n]*?frame=\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\][^\\n]*?visible=true').exec(win));
+const stable = box(/mStable=\[?\(?(-?\d+),(-?\d+)\)?\]?-?\[?\(?(-?\d+),(-?\d+)/.exec(win));
+const status = inset('statusBars');
+const nav = inset('navigationBars');
+const top = status ? status[3] : stable && stable[1];
+const bottom = nav ? nav[1] : stable && stable[3];
+const nodes = [...ui.matchAll(/<node\b[^>]*>/g)].map((m) => m[0]).filter((n) => n.includes('package="' + app + '"')).map((n) => {
+    const text = (/ text="([^"]*)"/.exec(n) || [])[1] || (/content-desc="([^"]*)"/.exec(n) || [])[1] || '';
+    const b = box(/bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/.exec(n));
+    return { text, b };
+}).filter((n) => n.b && n.b[3] > n.b[1] && /[\u1780-\u17ff]/.test(n.text));
+console.log('របាស្ថានភាពចប់ ' + top + ' · របា Back ចាប់ផ្តើម ' + bottom + ' · WebView ' + webview + ' · អត្ថបទខ្មែរ ' + nodes.length);
+for (const n of nodes.slice(0, 12)) console.log('  [' + n.b + '] ' + n.text.slice(0, 60));
+if (Number(webview) < 80) { console.log('WebView ចាស់ជាង 80 ➜ JS របស់ App មិនរត់ ➜ វាស់តែការបើក native'); process.exit(0); }
+const problems = [];
+if (!(top > 0) || !(bottom > top)) problems.push('អានកម្ពស់របាប្រព័ន្ធមិនបាន');
+if (nodes.length < 2) problems.push('អត្ថបទ App មិនលេច');
+for (const n of nodes) {
+    if (n.b[1] < top) problems.push('ស្ថិតក្រោមរបាស្ថានភាព ៖ [' + n.b + '] ' + n.text.slice(0, 60));
+    if (n.b[1] >= bottom) problems.push('ស្ថិតក្រោមរបា Back ៖ [' + n.b + '] ' + n.text.slice(0, 60));
+}
+for (const p of problems) console.log('::error::' + p);
+process.exit(problems.length ? 1 : 0);
+NODE
 echo "✅ App បើក និងបើកឡើងវិញបាន · គ្មាន crash · plugin ផ្ទុកគ្រប់"

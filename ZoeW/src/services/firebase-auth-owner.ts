@@ -1,8 +1,8 @@
-function dropSignedOutUser(auth, user) {
-    if (!user || auth.currentUser !== user) return;
+function dropSignedOutUser(authInstance, user) {
+    if (!authInstance || !user || authInstance.currentUser !== user) return;
     try {
         if (typeof user._stopProactiveRefresh === 'function') user._stopProactiveRefresh();
-        auth.currentUser = null;
+        authInstance.currentUser = null;
     } catch (e) {}
 }
 

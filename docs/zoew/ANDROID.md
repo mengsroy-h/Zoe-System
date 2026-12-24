@@ -141,8 +141,8 @@ major.minor ដដែល។ `npm run android:check` ចាក់សោវា។
 ⛔ ហេតុផល ៖ plugin Capacitor ទាំងអស់ត្រូវបានសាកជាមួយខ្សែនោះ ហើយការឡើងលើស (AGP major ថ្មី ·
 `compileSdk` ថ្មី · AndroidX ដែលទាមទារ AGP ថ្មី) **ធ្លាក់តែពេល build ក្នុង Android Studio**
 — Audit job វាស់ config/bridge តែប៉ុណ្ណោះ។ PR ដែលប៉ះ `ZoeW/android/` · `package.json` · `capacitor.config.ts` ➜ workflow
-`Android build check` build APK ដោយ Gradle ពិត (គ្មាន secret · គ្មាន Release) រួចបើក App លើ emulator Android 8 · 14 · 16
-(`tools/audit-tools/android-launch-check.sh` ៖ ដំឡើង · `MainActivity` នៅមុខ · គ្មាន crash · រូបអេក្រង់ជា artifact)។ workflow `Android APK` សាង APK
+`Android build check` build APK ដោយ Gradle ពិត (គ្មាន secret · គ្មាន Release) រួចបើក App លើ emulator Android 8 · 14 · 16 · 17
+(`tools/audit-tools/android-launch-check.sh` ៖ ដំឡើង · `MainActivity` នៅមុខ · គ្មាន crash · អត្ថបទ App មិនស្ថិតក្រោមរបាប្រព័ន្ធ · រូបអេក្រង់ជា artifact)។ workflow `Android APK` សាង APK
 ដែល sign រួច ពេលមាន secret។
 
 ⛔ **Android Studio ស្នើ «Upgrade Android Gradle Plugin / Gradle»** (AGP Upgrade Assistant) ពេល Sync ៖ វាជា

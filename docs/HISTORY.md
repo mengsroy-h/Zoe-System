@@ -109,7 +109,7 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.300] — 2026-12-24 · 🤖 App Android ៖ Capacitor 9 · Android 8 ដល់ 17 (A828–A830)
+### ZoeW [2.50.300] — 2026-12-24 · 🤖 App Android ៖ Capacitor 9 · Android 8 ដល់ 17 (A829–A830)
 
 **ZoeW** (`zoew-v563` ➜ `zoew-v564`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · **Android native ប្រែ** · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (ទូរស័ព្ទ Android 7 ដំឡើង APK ថ្មីមិនបាន)។
 
@@ -121,10 +121,10 @@
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - web · iPhone ៖ មិនប្រែ។ Android 8+ ៖ មុខងារដដែល។ Android 7 ៖ App ដែលមានស្រាប់នៅដើរ តែ «📥 ទាញយក និងដំឡើង APK» កំណែថ្មីដំឡើងមិនបាន ➜ ប្រើតាម Chrome។
-- អ្នកយាម ៖ `android:check` (ស្មើ template 9.2.1 · `EdgeToEdge`) · workflow ថ្មី `Android build check` (Gradle ពិត + emulator Android 8 · 14 · 16) · `repository-contract-test` · `notice:check`។
+- អ្នកយាម ៖ `android:check` (ស្មើ template 9.2.1 · `EdgeToEdge`) · workflow `Android build check` (Gradle ពិត + emulator Android 8 · 14 · 16 · 17) · `repository-contract-test` · `notice:check`។
 - **សកម្មភាពដោយដៃ (មុន merge)** ៖ APK សាកពី branch នេះ (Actions ➜ Android APK ➜ Run workflow) លើទូរស័ព្ទពិត ៖ បើក App · របាស្ថានភាព · keyboard ក្នុងទំព័រស្កេន · កាមេរ៉ា · ក្រយៅដៃ · ព្រីនស្លាក Niimbot · ព្រីន PDF · Share Excel · ជូនដំណឹង · Sign រួចចុច Home។
 
-### ZoeW [2.50.299] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ដែលមានសុវត្ថិភាព ៖ ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Capacitor · Sentry (A823–A827)
+### ZoeW [2.50.299] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ដែលមានសុវត្ថិភាព ៖ ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Capacitor · Sentry (A823–A828 · A831)
 
 **ZoeW** (`zoew-v562` ➜ `zoew-v563`) · **ZoeKeyGen** (`zoekeygen-v175` ➜ `zoekeygen-v176`) ៖ Firebase SDK · Sentry · `logoutApp()` (A823)។ គ្មាន SQL · rules · env · Android native ប្រែ (Capacitor · plugin · Gradle wrapper) · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ»។
 
@@ -137,7 +137,7 @@
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - គ្រប់ឧបករណ៍ ៖ មុខងារ និងរូបរាងដដែល (CSS ដូចគ្នាគ្រប់ byte · chunk ដដែល)។ ព្រីនស្លាក ៖ ចម្លើយចាស់ពីម៉ាស៊ីនត្រូវបោះចោលមុនសំណួរថ្មី។ Firebase ៖ transaction ដែលត្រូវបោះបង់លែងជាប់គាំងជួរ។ របាយការណ៍កំហុស ៖ query ក្នុង URL · Referer · IP លែងចេញពីឧបករណ៍; iPhone iOS 14 ឬ Chrome ក្រោម 80 ➜ គ្មានរបាយការណ៍កំហុស តែ App ដំណើរការ។
-- អ្នកយាម ៖ `dependency-security-test` (កម្រិតទាបបំផុតថ្មី) · `zto-function-artifact` · `push-server` (A824) · `logout-reload-probe` · `keygen-logout-reload` (A823) · `secret-hygiene` · `sentry-load-race-test` (A826) · `notice:check`។
+- អ្នកយាម ៖ `dependency-security-test` (កម្រិតទាបបំផុតថ្មី) · `zto-function-artifact` · `push-server` (A824) · `logout-reload-probe` · `keygen-logout-reload` (A823) · `secret-hygiene` · `sentry-load-race-test` (A826) · `scroll-thumb` (A831) · `notice:check` · workflow `Android build check` (A828 ៖ Gradle ពិត + emulator)។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ Supabase integration deploy `register` និង `reset-password` ឡើងវិញពេល merge។ ផ្ទៀងលើឧបករណ៍ពិត ៖ (១) APK ថ្មី ➜ ព្រីនស្លាក Niimbot ២–៣ សន្លឹកជាប់គ្នា (២) iPhone PWA និង APK ➜ ស្កេនដោយកាមេរ៉ា (៣) APK ➜ ក្រយៅដៃ · ជូនដំណឹង · ចែករំលែកឯកសារ (៤) ហាង Firebase ➜ ចូល · ចាកចេញ · ចូលវិញ។
 
 ### ZoeW [2.50.298] — 2026-12-23 · 🧪 QA គ្រប់មុខងារហាង ៖ ថ្ងៃអនាគត · អត្រាប្រាក់ · ថ្ងៃថ្មី · លេខខ្មែរ · ស្កេនគ្មានបណ្ដាញ · ធុងសំរាម (A815–A822)
@@ -627,13 +627,12 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-24 · ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (A828–A830 · ZoeW 2.50.300)
+### 2026-12-24 · ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (A829–A830 · ZoeW 2.50.300)
 
-- **A828 · ការ build APK ធ្លាក់ ឃើញតែក្រោយ merge (Medium · CI)**៖ PR គ្មាន job ណា compile Android ៖ `android:check` ប្រៀបតែ config ហើយ `android-release.yml` រត់តែលើ `main`។ workflow ថ្មី `android-build-check.yml` ៖ Gradle `assembleRelease` លើ Windows ដូច Release (package SDK អានពី `android-release.yml`) ➜ ផ្ទៀង package · កំណែ · `minSdk` · `targetSdk` ក្នុង APK ➜ បើក App លើ emulator Android 8 · 14 · 16។ គ្មាន secret · គ្មាន Release។
 - **A829 · របាស្ថានភាពលើ Android 8–14 (Medium · Android)**៖ `insetsHandling: 'native'` របស់ SystemBars ពឹងលើ edge-to-edge ដែល Android 15+ បង្ខំ តែ Android 8–14 ត្រូវ App ហៅ `EdgeToEdge.enable`។ `android:check` ចាក់សោវានៅភ្លាមក្រោយ `super.onCreate`។
 - **A830 · ឈ្មោះ package SDK 37 (Low · CI)**៖ Google ដាក់ឈ្មោះ `platforms;android-37.0` (មិនមែន `android-37`) ហើយ AGP 9.4 ទាមទារ build-tools ចាប់ពី 36.0.0 ➜ `android-release.yml` ប្រើឈ្មោះទាំងនោះ និង `apksigner` ពី 36.0.0។
 
-### 2026-12-24 · សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» (A823–A827 · ZoeW 2.50.299 · ZoeKeyGen 2.25.4)
+### 2026-12-24 · សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» (A823–A828 · A831 · ZoeW 2.50.299 · ZoeKeyGen 2.25.4)
 
 > វាស់ ៖ ៧៣ មុខ (npm ៤៣ · ក្រៅ npm ៣០) ៖ ១៧ ចុងក្រោយ · ៥៦ មានថ្មីជាង។ ដំឡើង និង build លើ `main` ជាគោលធៀប ➜ update ➜ វាស់ម្តងទៀត ៖ CSS ដូចគ្នាគ្រប់ byte · ក្រាហ្វ chunk ដដែល · `index` 1 404 ➜ 1 412 kB · `supabase-backend` 290 ➜ 295 kB។
 
@@ -642,6 +641,9 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A825 · `npm audit` ក្នុងឧបករណ៍ build និងបង្កើតហាង (Medium · មិនមែនក្នុង App)**៖ ZoeW ៧ (ធ្ងន់បំផុត ២) · `firebase-provision` ៧ (ធ្ងន់បំផុត ១) ➜ ០។ `dependency-security-test` ឡើងកម្រិតទាបបំផុត ៖ `vite` · `vitest` · `cross-spawn` · `tar` · `ws` · `hono` · `glob` · `minimatch`; `@types/<ឈ្មោះ>` មិនរាប់ជា module នោះ។
 - **A826 · Sentry 11 ៖ `dataCollection` ដែលមិនកំណត់ ប្រមូលទាំងអស់ (High · ឯកជនភាព · រកឃើញមុន ship)**៖ `sendDefaultPii` និង `enableLogs` ត្រូវដកចេញពី SDK ➜ option ចាស់លែងការពារ ៖ IP · cookie · header · query ចេញតាមលំនាំដើម និង `Sentry.logger` ផ្ញើភ្លាម។ `guardedOptions()` បិទគ្រប់វាលលើកលែង `User-Agent` · `beforeSendLog` · `beforeSendMetric` ត្រឡប់ `null` · `attachStacktrace: false`។ វាស់លើ SDK 11.29.0 ពិត ៖ សម្ងាត់ ៨ ប្រភេទ (Setup Link · hash · Referer · cookie · breadcrumb · log · សារកំហុស · password) ចេញ ០។ hash SRI ៖ តម្លៃ `integrity` ផ្លូវការរបស់ docs.sentry.io (CDN បិទក្នុង session នេះ)។
 - **A827 · `firebase-tools` 16 ត្រូវ Java 25 (Low · ឧបករណ៍)**៖ `audit.yml` · `f03-native-diagnostic.yml` · image runner ➜ Java 25; RTDB emulator 4.11.2 សរសេរ និងអានបានលើ Java 25។ `android-release.yml` នៅ Java 21 (Gradle 8.14)។ ម៉ាស៊ីន runner ផ្ទាល់ខ្លួន ៖ rebuild image មុនប្រើ។ `engines` និង `.cmd` ទទួល Node 26 ដែរ។
+- **A828 · ការ build APK ធ្លាក់ ឃើញតែក្រោយ merge (Medium · CI)**៖ PR គ្មាន job ណា compile Android ៖ `android:check` ប្រៀបតែ config ហើយ `android-release.yml` រត់តែលើ `main`។ workflow ថ្មី `android-build-check.yml` ៖ Gradle `assembleRelease` លើ Windows ដូច Release (package SDK អានពី `android-release.yml`) ➜ ផ្ទៀង package · កំណែ · `minSdk` · `targetSdk` ក្នុង APK ➜ បើក App លើ emulator Android 8 · 14 · 16 · 17 (អត្ថបទ App មិនស្ថិតក្រោមរបាស្ថានភាព ឬរបា Back)។ គ្មាន secret · គ្មាន Release។
+- **A831 · ខ្សែរមូរ APK ពេលផ្ទាំងកំពុងលេច (Low · Android · រកឃើញដោយ CI)**៖ `modalPopIn` ពង្រីកផ្ទាំងពី 0.92 ➜ `scrollerVisibleRect()` បូក `clientHeight` (មិន scale) លើ `getBoundingClientRect()` (scale) ➜ របា sticky «Sign» មិនត្រូវស្គាល់ ហើយខ្សែគូរលើវាមួយភ្លែត។ ឥឡូវកម្ពស់គុណនឹង scale ពិតពេលខុសគ្នាលើស 1px។ អ្នកយាម ៖ `scroll-thumb.test.tsx` (ធ្លាក់មុនកែ ៖ 704 ≠ 555) · `native:check`។
+- **ក្លែងដែលតាម SDK ថ្មី**៖ `deleteUser()` របស់ supabase-js 2.121 អាន user (GET) មុនលុប (DELETE) ក្នុងពិដានពេលដដែល ➜ Server ក្លែងក្នុង `supabase-functions-test` ឆ្លើយ GET ដូច Auth ពិត។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់» (A815–A822 · ZoeW 2.50.298)
 
@@ -1022,7 +1024,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `css-var-test` | — | ផ្នែក ១ · ផ្នែក ២ |
 | `daily-collected-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `db-stall-guard-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
-| `dependency-security-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `dependency-security-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `doc-scope-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `dom-hygiene` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `duplicate-money-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
@@ -1139,7 +1141,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `registry-orphan-list` | — | ផ្នែក ១ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `registry-orphan-list-test` | — | ផ្នែក ១ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `registry-release-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `repository-contract-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `repository-contract-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `repository-file-coverage` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `restore-finalization-fence-test` | — | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `restore-marker-hygiene-test` | — | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
@@ -1155,10 +1157,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `scan-remove-mode-test` | — | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-offline-boot-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-surface` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
-| `secret-hygiene` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `secret-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `security-guard-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `semantic-ui-color-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
-| `sentry-load-race-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `sentry-load-race-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-browser-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-logout-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-roundtrip-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1183,7 +1185,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `supabase-datastore-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-docs-cache-test` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `supabase-fake-server` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `supabase-functions-test` | ផ្នែក ១ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `supabase-functions-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-money-multishop-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-pg` | ផ្នែក ២ | ផ្នែក ៧ |
 | `supabase-rls-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1549,7 +1551,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scheduled-session-admission.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | ផ្នែក ១ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sdk-audit-clock-fixture.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/search-glide-hold.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/secret-pem-redaction.test.ts` | — | ផ្នែក ៩ |

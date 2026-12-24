@@ -185,7 +185,7 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
     });
 });
 
-describe('A832 · លុយ ៖ លេខ Barcode ស្កេនចូលប្រអប់កែស្ថិតិ', () => {
+describe('A857 · លុយ ៖ លេខ Barcode ស្កេនចូលប្រអប់កែស្ថិតិ', () => {
     const CASES = [['manualCodChangeInput', '77130500000012'], ['manualDodChangeInput', '-77130500000012'], ['manualCountChangeInput', '77130500000012'], ['manualCodChangeInput', '100000.01'], ['manualCountChangeInput', '-100001']];
 
     beforeEach(() => { registerModalMeta('manualAdjustModal', {}); openManualAdjustModal(); fill(); });
@@ -214,7 +214,7 @@ describe('A832 · លុយ ៖ លេខ Barcode ស្កេនចូលប្
     });
 });
 
-describe('A838 · លុយ ៖ ដកលើសចំនួនដែលស្ថិតិថ្ងៃនោះមាន', () => {
+describe('A863 · លុយ ៖ ដកលើសចំនួនដែលស្ថិតិថ្ងៃនោះមាន', () => {
     beforeEach(() => {
         registerModalMeta('manualAdjustModal', {});
         dbListenerPendingPaths.clear();

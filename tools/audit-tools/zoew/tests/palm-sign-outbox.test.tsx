@@ -246,7 +246,7 @@ it('ការងារ Sign អានមិនបាន ៖ ច្រកចេ�
     expect((await openSignJob(disk.rows.get(keepId), key)).code).toBe(codes[2]);
     expect(palmSignOutboxState.unreadable).toBe(1);
 });
-it('⛔ A823 លុបការងារ Sign អចិន្ត្រៃយ៍ ៖ សួរក្នុង App (មិនមែន confirm របស់ browser) · ត្រឡប់ក្រោយ ➜ នៅដដែល · យល់ព្រម ➜ លុបតែការងារនោះ', async () => {
+it('⛔ A848 លុបការងារ Sign អចិន្ត្រៃយ៍ ៖ សួរក្នុង App (មិនមែន confirm របស់ browser) · ត្រឡប់ក្រោយ ➜ នៅដដែល · យល់ព្រម ➜ លុបតែការងារនោះ', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const native = vi.fn(() => true);
     vi.stubGlobal('confirm', native);
@@ -2671,7 +2671,7 @@ it.each(['unknown', 'generation', 'current'])('នាឡិកា outbox៖ retr
 });
 
 const apk = () => { (window as any).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' }; };
-// ចេញពី App តាមលំដាប់ពិតរបស់ Android ៖ `pause` មក (ទំព័រមិនទាន់លាក់) ➜ សោគ្រប ➜ ទំព័រលាក់។ មុខងារសោពិត ⛔ មិនមែនដាក់សញ្ញាដោយដៃ (A878)
+// ចេញពី App តាមលំដាប់ពិតរបស់ Android ៖ `pause` មក (ទំព័រមិនទាន់លាក់) ➜ សោគ្រប ➜ ទំព័រលាក់។ មុខងារសោពិត ⛔ មិនមែនដាក់សញ្ញាដោយដៃ (A903)
 const hide = (hidden: boolean) => { vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden); };
 const lockOn = () => { appLocalStore.setItem('zoew_security_pin_hash', 'fixture-hash'); setAppLockPref(true); };
 const away = () => { noteAppLockAway(); hide(true); };
@@ -2929,7 +2929,7 @@ it('ចែកចាយរួច តែការរក្សាទុកដោយ
     await vi.waitFor(() => expect(disk.rows.size).toBe(3));
 });
 
-// A880 ៖ web/iPhone + «🔒 ចាក់សោពេលបើក App» ៖ App ចាក់សោខណៈកញ្ចប់ដែលបានចុច Sign កំពុងរង់ចាំ ZTO
+// A905 ៖ web/iPhone + «🔒 ចាក់សោពេលបើក App» ៖ App ចាក់សោខណៈកញ្ចប់ដែលបានចុច Sign កំពុងរង់ចាំ ZTO
 const lateDispatch = async (body: any) => reply({ success: true, stage: 'dispatch', barcode: body.barcode, ztoClosed: false, dispatchProof: 'dispatch-' + body.barcode });
 const settled = (ms = 40) => new Promise((yes) => setTimeout(yes, ms));
 async function unlockWithPin() { securityState.lookupSecretKey ??= await samePinKey(); hideAppLockScreen(); }
@@ -3045,7 +3045,7 @@ it('APK · សោបើក ៖ ចេញពី App ខណៈកញ្ចប់�
     expect(bodies('receipt').map((b) => b.barcode).sort()).toEqual(codes);
 });
 
-// A883 ៖ App ចាក់សោខណៈការងារ Sign កំពុងផ្ញើ ➜ ចម្លើយមិនអាចសរសេរពេលចាក់សោ ហើយ lease ៩០ វិ. របស់ទំព័រនេះឯងមិនត្រូវទប់ការងារក្រោយវាយ PIN
+// A908 ៖ App ចាក់សោខណៈការងារ Sign កំពុងផ្ញើ ➜ ចម្លើយមិនអាចសរសេរពេលចាក់សោ ហើយ lease ៩០ វិ. របស់ទំព័រនេះឯងមិនត្រូវទប់ការងារក្រោយវាយ PIN
 async function sendingWhenLocked(where: string, twice = false) {
     await ready(1); const ack = gate<Response | null>(); const normal = network;
     network = async (body) => body.stage === 'receipt' ? ack.promise.then((lost) => { if (lost === null) throw new TypeError('Failed to fetch'); return receipt(body); }) : normal(body);
@@ -3085,7 +3085,7 @@ it.each([['លុប', 'delete'], ['ពិនិត្យឡើងវិញ', 'r
     expect(requests.length).toBeGreaterThan(1); expect(disk.rows.size).toBe(action === 'delete' ? 0 : 1); expect(bodies('receipt')).toEqual([]);
 });
 
-// A881 ៖ ទូរស័ព្ទផ្សេងបាន Sign · បិទ ឬលុបកញ្ចប់ដដែល ខណៈផ្ទាំង Sign នៅបើក ➜ ផ្ទាំងប្រាប់ភ្លាម មិនស្ងាត់
+// A906 ៖ ទូរស័ព្ទផ្សេងបាន Sign · បិទ ឬលុបកញ្ចប់ដដែល ខណៈផ្ទាំង Sign នៅបើក ➜ ផ្ទាំងប្រាប់ភ្លាម មិនស្ងាត់
 const changeHere = (code: string, patch: Record<string, unknown> | null) => {
     const item = dataState.scanHistory[0];
     dataState.scanHistory = [{ ...item, barcodes: item.barcodes.flatMap((b) => b.code !== code ? [b] : patch ? [{ ...b, ...patch }] : []) }];

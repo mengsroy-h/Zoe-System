@@ -169,7 +169,7 @@ describe('⛔ ផ្ទាំងបើក ➜ focus មិនចេញទៅប�
 });
 
 /*
- * ⛔ A829 (browser ពិត · PC និង tablet) ៖ focus នៅលើ `<summary>` ឬតារាងរមូរដែល browser ដាក់ជាចំណុច Tab ដោយខ្លួនឯង ➜ Tab បន្ទាប់វិលទៅធាតុទី ១
+ * ⛔ A854 (browser ពិត · PC និង tablet) ៖ focus នៅលើ `<summary>` ឬតារាងរមូរដែល browser ដាក់ជាចំណុច Tab ដោយខ្លួនឯង ➜ Tab បន្ទាប់វិលទៅធាតុទី ១
  *    ➜ ប៊ូតុងខាងក្រោយវា («Login ZTO» · Excel · PDF · «ចាកចេញ» · «បិទ») ចុចដោយក្តារចុចមិនបានទាល់តែសោះ · Tab ដែលវិលជុំ ➜ focus នៅក្រៅផ្នែកមើលឃើញ។
  */
 function press(target: HTMLElement, shiftKey = false): KeyboardEvent {
@@ -189,7 +189,7 @@ function rect(el: HTMLElement, top: () => number, height: number): void {
     el.getBoundingClientRect = () => ({ top: top(), bottom: top() + height, left: 0, right: 300, width: 300, height, x: 0, y: top(), toJSON() {} }) as DOMRect;
 }
 
-describe('⛔ Tab ក្នុងផ្ទាំងទៅដល់គ្រប់ធាតុ ៖ `<summary>` · តារាងរមូរ · ផ្នែកដែលបិទ (A829)', () => {
+describe('⛔ Tab ក្នុងផ្ទាំងទៅដល់គ្រប់ធាតុ ៖ `<summary>` · តារាងរមូរ · ផ្នែកដែលបិទ (A854)', () => {
     it('⛔ focus លើ `<summary>` កណ្តាលផ្ទាំង ➜ Tab និង Shift+Tab ទុកឲ្យ browser ទៅប៊ូតុងបន្ទាប់ មិនវិលទៅដើម', () => {
         fill('<input id="account"><details open><summary id="more">សោភ្ជាប់</summary><p>អត្ថបទ</p></details><button id="login">Login</button><button id="close">បិទ</button>');
         byId('more').focus();
@@ -264,10 +264,10 @@ describe('⛔ Tab ក្នុងផ្ទាំងទៅដល់គ្រប�
 });
 
 /*
- * ⛔ A848 (browser ពិត · Safari និង Firefox លើ PC · បង្អួចទាប 520px) ៖ Tab ទៅប្រអប់ដែលនៅក្រោមគែមកាត ➜ browser ទុកវាក្រៅផ្នែកមើលឃើញ (Safari ៖ ប្រអប់ Config ឃើញ 6% · Firefox ៖ ប៊ូតុង PDF ឃើញ 53%)។
+ * ⛔ A873 (browser ពិត · Safari និង Firefox លើ PC · បង្អួចទាប 520px) ៖ Tab ទៅប្រអប់ដែលនៅក្រោមគែមកាត ➜ browser ទុកវាក្រៅផ្នែកមើលឃើញ (Safari ៖ ប្រអប់ Config ឃើញ 6% · Firefox ៖ ប៊ូតុង PDF ឃើញ 53%)។
  *    WebKit ៖ កណ្តុរចុចលើ «អក្សរ» ក្នុងប៊ូតុងដែលទទួល focus ➜ Shift+Tab រកឃើញប៊ូតុងដដែលរហូត (គ្មាន focusout) ➜ ប៊ូតុងមុនវាទៅមិនដល់។
  */
-describe('⛔ ក្រោយ Tab ធាតុដែល focus ត្រូវឃើញពេញ ហើយ Shift+Tab មិនជាប់នៅប៊ូតុងដដែល (A848)', () => {
+describe('⛔ ក្រោយ Tab ធាតុដែល focus ត្រូវឃើញពេញ ហើយ Shift+Tab មិនជាប់នៅប៊ូតុងដដែល (A873)', () => {
     const frame = () => new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });
     const tall = (html: string) => {
         fill(html);

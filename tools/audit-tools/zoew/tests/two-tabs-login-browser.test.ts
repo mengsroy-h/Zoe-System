@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * A858 · App បើកក្នុងផ្ទាំង browser ២ (Firebase) ៖ SDK ស្តារការចូលពី IndexedDB មុនគេ ហើយផ្លាស់ការចូលដែលនៅ localStorage ទៅទីនោះ។
+ * A883 · App បើកក្នុងផ្ទាំង browser ២ (Firebase) ៖ SDK ស្តារការចូលពី IndexedDB មុនគេ ហើយផ្លាស់ការចូលដែលនៅ localStorage ទៅទីនោះ។
  *        ការចូលដែលរក្សាក្នុង localStorage ➜ បើកផ្ទាំងថ្មី ឬ Refresh ផ្ទាំងមួយ ➜ ផ្ទាំងមួយទៀតត្រូវចាកចេញដោយខ្លួនឯង។
  * តេស្តប្រើ `firebase/auth` ពិត · IndexedDB និង localStorage ពិតរបស់ Chromium · `withFirebaseAuthOwnership()` ពិត។
  * ខ្សែបញ្ច្រាស ៖ មិនធីក «ចងចាំ» ➜ ផ្ទាំងថ្មីមិនចូល · ធីកវិញ ➜ ចងចាំពិត · IndexedDB បើកមិនបាន ➜ នៅចូលបានដដែល។
@@ -86,7 +86,7 @@ const signOut = (page: Page) => page.evaluate(() => (window as any).lab.signOut(
 const refresh = async (page: Page) => { await page.reload(); await page.waitForFunction(() => (window as any).lab.seen.length > 0); };
 const settle = (page: Page) => page.waitForTimeout(SETTLE_MS);
 
-describe('A858 · ការចូលប្រើដែលចងចាំ នៅក្នុងផ្ទាំង browser ច្រើន', () => {
+describe('A883 · ការចូលប្រើដែលចងចាំ នៅក្នុងផ្ទាំង browser ច្រើន', () => {
     it('បើកផ្ទាំងទី ២ ➜ ផ្ទាំងទី ១ នៅចូលដដែល ហើយផ្ទាំងទី ២ ក៏ចូល', async () => {
         await openBrowser();
         const first = await openTab();
@@ -157,7 +157,7 @@ describe('A858 · ការចូលប្រើដែលចងចាំ នៅ�
     }, 30000);
 });
 
-describe('A859 · ការពិនិត្យថា storage ចូលគណនីរបស់ browser ឆ្លើយឬអត់', () => {
+describe('A884 · ការពិនិត្យថា storage ចូលគណនីរបស់ browser ឆ្លើយឬអត់', () => {
     const answers = (page: Page) => page.evaluate(() => (window as any).lab.storageAnswers());
     const databases = (page: Page) => page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name));
 

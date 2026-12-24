@@ -218,7 +218,7 @@ describe('បើក/បិទ លើ web', () => {
         expect(JSON.parse(localStorage.getItem(PUSH_STATE_KEY) || '{"on":false}').on).toBe(false);
     });
 
-    it('⛔ អានការកំណត់ Push មិនបាន (អ៊ីនធឺណិតដាច់ · Server ឆ្លើយ 502) ➜ ប្រាប់ឲ្យពិនិត្យអ៊ីនធឺណិត ⛔ មិនប្រាប់ឲ្យទាក់ទងអ្នកលក់ (A866)', async () => {
+    it('⛔ អានការកំណត់ Push មិនបាន (អ៊ីនធឺណិតដាច់ · Server ឆ្លើយ 502) ➜ ប្រាប់ឲ្យពិនិត្យអ៊ីនធឺណិត ⛔ មិនប្រាប់ឲ្យទាក់ទងអ្នកលក់ (A891)', async () => {
         for (const failed of [async () => { throw new TypeError('Failed to fetch'); }, async () => jsonResponse({}, 502)]) {
             const w = stubWebPush('granted');
             vi.stubGlobal('fetch', vi.fn(failed));
@@ -620,7 +620,7 @@ describe('APK (FCM)', () => {
             pn.checkPermissions.mockResolvedValueOnce({ receive: 'granted' });
             expect(await enablePush()).toBe(true);
             expect(securityState.appLockExcuseAt).toBe(0);
-            // A875 ៖ សំណើឆ្លើយដោយគ្មានប្រអប់ (App មិនផ្អាក) ➜ ការលើកលែងចប់ជាមួយសំណើ
+            // A900 ៖ សំណើឆ្លើយដោយគ្មានប្រអប់ (App មិនផ្អាក) ➜ ការលើកលែងចប់ជាមួយសំណើ
             for (const receive of ['granted', 'denied']) {
                 await disablePush();
                 Object.assign(securityState, { appIsLocked: false, appLockVeiled: false, appLockAwayNoted: false, appLockExcuseAt: 0 });

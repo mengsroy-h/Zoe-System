@@ -556,7 +556,7 @@ describe('App Lock ↔ Login Palm (ម្ចាស់គម្រោង ៖ «�
         expect(sentKeys()).toEqual([PROXY_KEY]);
         expect(viewState.palmLoginStatus).not.toContain('សោភ្ជាប់ ZoeW មិនត្រឹមត្រូវ');
     }
-    it('ចាក់សោម្តងទៀតពេល Login កំពុងរត់ · វាយ PIN ដដែល ➜ ចម្លើយ Login ប្រើបាន · មិនបាច់ Login ម្តងទៀត (A882)', async () => {
+    it('ចាក់សោម្តងទៀតពេល Login កំពុងរត់ · វាយ PIN ដដែល ➜ ចម្លើយ Login ប្រើបាន · មិនបាច់ Login ម្តងទៀត (A907)', async () => {
         await lockDuringLogin(false);
         expect(viewState.palmLoginConnected).toBe(true);
         expect(viewState.palmLoginStatus).toContain('✅'); expect(viewState.palmLoginStatus).not.toContain('Login ZTO ម្តងទៀត');

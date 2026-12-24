@@ -503,7 +503,7 @@ it('camera ស្កេនបាន ➜ ចាប់រូប · សម្លេ
     expect(button.textContent).toContain('Sign (1)');
     delete (navigator as any).vibrate;
 });
-it('⛔ A852 · កាមេរ៉ា Sign ដាច់ ឬបើកមិនបាន ➜ សារប្រាប់អ្វីដែលត្រូវធ្វើ · «🔄 កាមេរ៉ា» បើកវិញ ហើយសារចាស់មិននៅជាប់', async () => {
+it('⛔ A877 · កាមេរ៉ា Sign ដាច់ ឬបើកមិនបាន ➜ សារប្រាប់អ្វីដែលត្រូវធ្វើ · «🔄 កាមេរ៉ា» បើកវិញ ហើយសារចាស់មិននៅជាប់', async () => {
     const { startPalmSignCamera } = await import('../../../../ZoeW/src/services/palm-sign-camera');
     mount(<ZtoPalmSignModal />);
     await act(async () => { await openDispatch([CODE]); });
@@ -925,7 +925,7 @@ it('📍 hardware scan រង់ចាំរូប GPS មុនទទួល ន
     await vi.waitFor(() => expect(palmSignState.dispatching).toEqual({}));
     expect(bodies().map((b) => b.stage)).toEqual(['dispatch']);
 });
-it('⛔ A831 · ផ្ទាំងកំពុងសួរបញ្ជាក់ · កំពុងរក្សាការងារ Sign ➜ ស្កេនកញ្ចប់បន្ទាប់ប្រាប់ថាមិនបានបញ្ចូល · ស្កេនវិញក្រោយឆ្លើយបាន', async () => {
+it('⛔ A856 · ផ្ទាំងកំពុងសួរបញ្ជាក់ · កំពុងរក្សាការងារ Sign ➜ ស្កេនកញ្ចប់បន្ទាប់ប្រាប់ថាមិនបានបញ្ចូល · ស្កេនវិញក្រោយឆ្លើយបាន', async () => {
     const told = vi.spyOn(toast, 'showToast').mockImplementation(() => 0 as any);
     const lost = () => told.mock.calls.map(([m]) => String(m)).filter((m) => m.includes(SECOND) && m.includes('មិនបានបញ្ចូល')).length;
     await openDispatch();
@@ -952,7 +952,7 @@ it('⛔ A831 · ផ្ទាំងកំពុងសួរបញ្ជាក់ 
     await vi.waitFor(() => expect(palmSignProof(SECOND)).toBe('proof-' + SECOND));
     expect(lost()).toBe(3);
 });
-it('⛔ A831 · «✍️ Sign» កញ្ចប់ទី ១ ពេលរូបកញ្ចប់ទី ២ នៅរង់ចាំ GPS ➜ ផ្ទាំងនៅបើក · រូបទី ២ ចូល · Sign ម្តងទៀតទើបបិទ', async () => {
+it('⛔ A856 · «✍️ Sign» កញ្ចប់ទី ១ ពេលរូបកញ្ចប់ទី ២ នៅរង់ចាំ GPS ➜ ផ្ទាំងនៅបើក · រូបទី ២ ចូល · Sign ម្តងទៀតទើបបិទ', async () => {
     await openReceipt([CODE]);
     palmSignState.codes = [CODE, SECOND];
     palmSignState.itemOf = { [CODE]: 'item1', [SECOND]: 'item1' };
@@ -969,7 +969,7 @@ it('⛔ A831 · «✍️ Sign» កញ្ចប់ទី ១ ពេលរូប�
     expect(modalIsOpen('ztoPalmSignModal')).toBe(false);
     expect((await queuedJobs()).map((job) => job.code).sort()).toEqual([CODE, SECOND]);
 });
-it('⛔ A837 · ស្កេនដោយម៉ាស៊ីន វាយ ឬជ្រើសរូប ហើយកញ្ចប់មិនបានបញ្ចូល ➜ toast ប្រាប់លេខ (សារក្នុងផ្ទាំងនៅក្រៅភ្នែកលើអេក្រង់ទាប) · កាមេរ៉ាផ្ទាល់មិនបាញ់ toast ដដែលៗ', async () => {
+it('⛔ A862 · ស្កេនដោយម៉ាស៊ីន វាយ ឬជ្រើសរូប ហើយកញ្ចប់មិនបានបញ្ចូល ➜ toast ប្រាប់លេខ (សារក្នុងផ្ទាំងនៅក្រៅភ្នែកលើអេក្រង់ទាប) · កាមេរ៉ាផ្ទាល់មិនបាញ់ toast ដដែលៗ', async () => {
     const told = vi.spyOn(toast, 'showToast').mockImplementation(() => 0 as any);
     const said = (code: string) => told.mock.calls.filter(([m]) => String(m).includes(code)).length;
     await openDispatch();

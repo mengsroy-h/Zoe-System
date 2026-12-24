@@ -130,7 +130,7 @@ describe('🗑️ ធុងសំរាម ៖ ចុចកាតប្រភេ
         expect(new Set(tags())).toEqual(new Set(['ដក', 'ត្រឡប់']));
     });
 
-    it('A839 · រកតាម Barcode ដែលនៅក្រោម «+N» នៃជួររួម ➜ ជួរបង្ហាញលេខដែលបានរក · លុបពាក្យរក ➜ លំដាប់ដើម', () => {
+    it('A864 · រកតាម Barcode ដែលនៅក្រោម «+N» នៃជួររួម ➜ ជួរបង្ហាញលេខដែលបានរក · លុបពាក្យរក ➜ លំដាប់ដើម', () => {
         dataState.deletedItems = trashItems(1).flatMap((one: any) => Array.from({ length: 5 }, (_v, i) => (
             { ...one, id: 'g' + i, deletedAt: 1000 - i, barcodes: [{ ...one.barcodes[0], code: 'GRP' + i }] })));
         const row = () => document.querySelector('#deletedTableBody .trash-group-row') as HTMLElement;

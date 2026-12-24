@@ -862,7 +862,7 @@ describe('U2 · U2b · U3 ៖ ម៉ាស៊ីនស្កេន Bluetooth ផ
     });
 });
 
-describe('A853 ៖ ម៉ាស៊ីនស្កេនផ្អាកកណ្តាល Barcode (Bluetooth ខ្សោយ) ពេលផ្ទាំងបើក ➜ លេខកាត់មិនចូល · លុយមិនប្រែ · Enter មិនចុចអ្វី', () => {
+describe('A878 ៖ ម៉ាស៊ីនស្កេនផ្អាកកណ្តាល Barcode (Bluetooth ខ្សោយ) ពេលផ្ទាំងបើក ➜ លេខកាត់មិនចូល · លុយមិនប្រែ · Enter មិនចុចអ្វី', () => {
     const FIELDS = ['modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput'] as const;
     const values = () => FIELDS.map((n) => fieldValue(n));
     const cutMessages = () => h.toasts.filter((t) => t.startsWith('⚠️') && t.includes('ត្រូវបានកាត់') && t.includes('ស្កេនម្ដងទៀត')).length;
@@ -1076,7 +1076,7 @@ describe('A853 ៖ ម៉ាស៊ីនស្កេនផ្អាកកណ្�
     };
 
     for (const suffix of ['Enter', 'Tab']) {
-        it('⛔ A854 ៖ គ្រាប់ជាប់ (តួណាក៏ដោយ ឬ ' + suffix + ') ពេលផ្ទាំងបើក ➜ លេខពេញចូលជួរម្តងគត់ · COD លេខទូរស័ព្ទ និង focus ដដែល', async () => {
+        it('⛔ A879 ៖ គ្រាប់ជាប់ (តួណាក៏ដោយ ឬ ' + suffix + ') ពេលផ្ទាំងបើក ➜ លេខពេញចូលជួរម្តងគត់ · COD លេខទូរស័ព្ទ និង focus ដដែល', async () => {
             for (const place of ['modalCodInput', 'modalPhoneInput', null]) for (const at of [0, 1, 3, 6, 11, 12]) {
                 const b = '762018' + String(400000 + at);
                 const a = await openPhone(place);
@@ -1097,7 +1097,7 @@ describe('A853 ៖ ម៉ាស៊ីនស្កេនផ្អាកកណ្�
         });
     }
 
-    it('⛔ A854 ៖ តួដំបូងជាប់ ហើយម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ COD ត្រឡប់ដូចដើម · ប្រាប់ម្តង', async () => {
+    it('⛔ A879 ៖ តួដំបូងជាប់ ហើយម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ COD ត្រឡប់ដូចដើម · ប្រាប់ម្តង', async () => {
         await openPhone('modalCodInput');
         stick('7', 8);
         for (const ch of '62018493357') { press(ch); wait(8); }

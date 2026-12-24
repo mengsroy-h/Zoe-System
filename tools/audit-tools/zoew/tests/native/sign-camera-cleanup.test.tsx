@@ -129,7 +129,7 @@ it('ការអានរូបកាមេរ៉ាមួយនៅដំណើ�
     expect(h.release.mock.calls[1][0].before).toBeGreaterThan(0);
 });
 
-it('⛔ A827 ៖ វាយ ឬស្កេនចូលប្រអប់ Barcode ➜ កាមេរ៉ានៅដើរ ប្រអប់នៅបើក ហើយកញ្ចប់ទី ២ ដែលស្កេនភ្លាមចូលដែរ', async () => {
+it('⛔ A852 ៖ វាយ ឬស្កេនចូលប្រអប់ Barcode ➜ កាមេរ៉ានៅដើរ ប្រអប់នៅបើក ហើយកញ្ចប់ទី ២ ដែលស្កេនភ្លាមចូលដែរ', async () => {
     const box = () => document.getElementById('palmSignBarcode') as HTMLInputElement;
     const enter = (code: string, key = 'Enter') => {
         act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box(), code); box().dispatchEvent(new Event('input', { bubbles: true })); });

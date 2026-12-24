@@ -270,7 +270,7 @@ for (const app of ['ZoeW']) {
             if (fn) vm.runInContext((src.includes('async function ' + n + '(') ? 'async ' : '') + fn, ctx);
         });
         vm.runInContext("prefilledPassword = 'stale-remembered-secret';", ctx);
-        // ⛔ A863 · Setup Link ដែលកំពុងប្រើនៅពីលើផ្ទាំងចូល (`setupLinkInUse()` ➜ `continueSetupLink()`) ➜ ចាក់កូដ **ពិត** ·
+        // ⛔ A888 · Setup Link ដែលកំពុងប្រើនៅពីលើផ្ទាំងចូល (`setupLinkInUse()` ➜ `continueSetupLink()`) ➜ ចាក់កូដ **ពិត** ·
         //    Link ដែលបោះបង់រួច (គ្មានផ្ទាំង PIN ឬកាត Server របស់វា) ត្រូវភ្លេចនៅផ្លូវចាកចេញ
         const setupLinkDecl = (src.match(/^ *let urlSetupLink = .*$/m) || [])[0];
         ok(!!setupLinkDecl, 'រកឃើញ let urlSetupLink ក្នុង ZoeW/src/**');

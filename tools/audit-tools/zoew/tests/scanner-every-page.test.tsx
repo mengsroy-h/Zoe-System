@@ -8,7 +8,7 @@
  *    ង. កុំព្យូទ័រ ៖ វាយថ្ងៃខែក្នុងផ្ទាំងមិនចូល · ជ្រើសអត្ថបទលើទំព័រស្កេនបាត់ភ្លាម · Tab ចេញទៅក្រោយ ☰/🔔 · Escape មិនបិទ «⋮»
  *    ច. ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Tab ពេលផ្ទាំងបើក ហើយគ្មានអ្វី focus ➜ អង្គចាប់ focus យក Tab មុន ➜ ការស្កេនបាត់
  *    ឆ. ប្រអប់ថ្ងៃខែ · បញ្ជីជ្រើស (`<select>`) focus ➜ ការស្កេនប្តូរតម្លៃវា (ថ្ងៃ ➜ ឆ្នាំ 101336 ប្រវត្តិទទេ · ខែរបាយការណ៍ · ជួរឈរ COD ពេលនាំចូល Excel)
- *       ហើយ Barcode បាត់ដោយគ្មានសារ (A830)
+ *       ហើយ Barcode បាត់ដោយគ្មានសារ (A855)
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as batchScan from '../../../../ZoeW/src/features/batch-scan';
@@ -523,7 +523,7 @@ describe('ច. ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ T
     });
 });
 
-describe('ឆ. ប្រអប់ថ្ងៃខែ · បញ្ជីជ្រើស focus ➜ ការស្កេនមិនប្តូរតម្លៃ មិនបាត់ស្ងាត់ (A830)', () => {
+describe('ឆ. ប្រអប់ថ្ងៃខែ · បញ្ជីជ្រើស focus ➜ ការស្កេនមិនប្តូរតម្លៃ មិនបាត់ស្ងាត់ (A855)', () => {
     const DAY = '2026-12-23';
 
     // browser ពិត ៖ លេខដែលវាយលើ `type=date` · `<select>` ប្តូរតម្លៃវាភ្លាម (jsdom មិនធ្វើ)
@@ -649,7 +649,7 @@ describe('ឆ. ប្រអប់ថ្ងៃខែ · បញ្ជីជ្រ�
     });
 });
 
-describe('ជ. ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab លើទំព័រទិន្នន័យ · ☰ · 🔔 ➜ មិនបាត់ស្ងាត់ (A830)', () => {
+describe('ជ. ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab លើទំព័រទិន្នន័យ · ☰ · 🔔 ➜ មិនបាត់ស្ងាត់ (A855)', () => {
     const told = () => toasts.filter((t) => t.includes(CODE) && t.includes('គ្មាន Enter/Tab')).length;
 
     for (const where of ['data', 'drawerOpen', 'notifyDrawerOpen'] as const) {
@@ -683,7 +683,7 @@ describe('ជ. ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ល
     });
 });
 
-describe('ឈ. A853 ៖ ម៉ាស៊ីនស្កេនផ្អាកយូរកណ្តាលលេខ ក្រៅផ្ទាំង ➜ លេខកាត់មិនចូល · Enter/Tab មិនចុច មិនរំកិល · ប្រាប់ឲ្យស្កេនម្ដងទៀត', () => {
+describe('ឈ. A878 ៖ ម៉ាស៊ីនស្កេនផ្អាកយូរកណ្តាលលេខ ក្រៅផ្ទាំង ➜ លេខកាត់មិនចូល · Enter/Tab មិនចុច មិនរំកិល · ប្រាប់ឲ្យស្កេនម្ដងទៀត', () => {
     const CUTS = [1, 3, 4, 8, 12, 13];
     const cutTold = () => toasts.filter((t) => t.includes('ត្រូវបានកាត់') && t.includes('ស្កេនម្ដងទៀត')).length;
     const stalled = (cut: number, pause: number, suffix: string) => { type(CODE.slice(0, cut)); wait(pause); return scan(CODE.slice(cut), suffix); };
@@ -785,7 +785,7 @@ describe('ឈ. A853 ៖ ម៉ាស៊ីនស្កេនផ្អាកយ�
     });
 });
 
-describe('ញ. A854 ៖ គ្រាប់ចុចរបស់ម៉ាស៊ីនស្កេន «ជាប់» (Bluetooth ខ្សោយ ➜ ប្រព័ន្ធវាយតួដដែលស្ទួនៗ) ➜ Barcode ត្រឹមត្រូវ · Enter/Tab រត់តែម្តង', () => {
+describe('ញ. A879 ៖ គ្រាប់ចុចរបស់ម៉ាស៊ីនស្កេន «ជាប់» (Bluetooth ខ្សោយ ➜ ប្រព័ន្ធវាយតួដដែលស្ទួនៗ) ➜ Barcode ត្រឹមត្រូវ · Enter/Tab រត់តែម្តង', () => {
     const stick = (k: string, times: number, hold = 500) => {
         const events: KeyboardEvent[] = [press(k)];
         wait(hold);
@@ -865,7 +865,7 @@ describe('ញ. A854 ៖ គ្រាប់ចុចរបស់ម៉ាស៊�
     });
 });
 
-describe('ដ. A855 ៖ ការស្កេនក្នុង «📋 បញ្ចូលច្រើន» និងប្រអប់ Barcode មិនប៉ះពាល់លេខដែលមានរួច', () => {
+describe('ដ. A880 ៖ ការស្កេនក្នុង «📋 បញ្ចូលច្រើន» និងប្រអប់ Barcode មិនប៉ះពាល់លេខដែលមានរួច', () => {
     const batch = () => byId('batchBarcodeInput') as HTMLTextAreaElement;
     const LIST = 'ZT000011112222\nZT000033334444\n';
     // ដាក់តួអក្សរត្រង់ caret ដូច browser ពិត (press របស់ឯកសារនេះបន្ថែមខាងចុងជានិច្ច)
@@ -950,7 +950,7 @@ describe('ដ. A855 ៖ ការស្កេនក្នុង «📋 បញ្
     });
 });
 
-describe('ឋ. A856 ៖ ស្កេនក្នុងប្រអប់ស្វែងរក Barcode (បញ្ជីកញ្ចប់ · ធុងសំរាម · តារាងអតិថិជន) ➜ លេខថ្មីជំនួសលេខមុន', () => {
+describe('ឋ. A881 ៖ ស្កេនក្នុងប្រអប់ស្វែងរក Barcode (បញ្ជីកញ្ចប់ · ធុងសំរាម · តារាងអតិថិជន) ➜ លេខថ្មីជំនួសលេខមុន', () => {
     const places: Array<[string, () => void]> = [
         ['entryListSearchInput', () => {}],
         ['deletedSearchInput', () => step(() => openModalHelper('recentlyDeletedModal'))],
@@ -1010,7 +1010,7 @@ describe('ឋ. A856 ៖ ស្កេនក្នុងប្រអប់ស្�
     });
 });
 
-describe('ឌ. A857 ៖ ចុចអេក្រង់ចំពេលម៉ាស៊ីនស្កេនកំពុងបញ្ជូនលេខ ➜ Barcode នៅពេញ', () => {
+describe('ឌ. A882 ៖ ចុចអេក្រង់ចំពេលម៉ាស៊ីនស្កេនកំពុងបញ្ជូនលេខ ➜ Barcode នៅពេញ', () => {
     const LIST = 'ZT000011112222\nZT000033334444\n';
     const CUTS = [1, 2, 3, 5, 8, 13, CODE.length];
     const batch = () => byId('batchBarcodeInput') as HTMLTextAreaElement;

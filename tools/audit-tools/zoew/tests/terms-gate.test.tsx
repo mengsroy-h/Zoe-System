@@ -6,7 +6,7 @@
  *    · «មិនយល់ព្រម» ➜ ផ្ទាំងបញ្ជាក់ ➜ «អានម្តងទៀត» ឬ «ចាកចេញ» ➜ មិនកត់ key · មិនហៅ `onAccept`
  *    · កំណែផ្សេង (ឬ key ខូច) ➜ មិនរាប់ថាយល់ព្រម ➜ ផ្ទាំងបង្ហាញម្តងទៀត
  *    · ទំនាក់ទំនង = Telegram អ្នកលក់ដដែលនឹងប្រអប់ Config/Activation (`SELLER_TELEGRAM_HANDLE`)
- *    · App Android ៖ `App` មិនទាន់ mount ➜ គ្មាននរណាស្តាប់ Back និងកំណត់ពណ៌ម៉ោង/ថ្មលើអេក្រង់ ➜ ផ្ទាំងនេះធ្វើខ្លួនឯង (A879)
+ *    · App Android ៖ `App` មិនទាន់ mount ➜ គ្មាននរណាស្តាប់ Back និងកំណត់ពណ៌ម៉ោង/ថ្មលើអេក្រង់ ➜ ផ្ទាំងនេះធ្វើខ្លួនឯង (A904)
  *    ការវាស់ build ផលិតកម្មពិត (ឧបករណ៍ថ្មី ➜ គ្មាន navbar) នៅក្នុង `npm run smoke`។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * A834 · ចុច ២ ដងជាប់គ្នា ៖ ការចុចទី ១ បិទ ឬបើកផ្ទាំង (ឬដកជួរ) ➜ ការចុចទី ២ ធ្លាក់លើអ្វីដែលមកជំនួសនៅក្រោមម្រាម។ វាស់មុនកែ (Chromium ពិត) ៖
+ * A859 · ចុច ២ ដងជាប់គ្នា ៖ ការចុចទី ១ បិទ ឬបើកផ្ទាំង (ឬដកជួរ) ➜ ការចុចទី ២ ធ្លាក់លើអ្វីដែលមកជំនួសនៅក្រោមម្រាម។ វាស់មុនកែ (Chromium ពិត) ៖
  *        «បិទ» របស់ផ្ទាំង ➜ «📞 ខល» របស់អតិថិជនផ្សេង · «✅ បិទ» ក្នុងបញ្ជី Barcode ➜ ផ្ទាំងសួរបើកហើយបិទភ្លាម (ចុច ២ ដងមិនដែលបានការ) ·
  *        «✕» ក្នុងជួរស្កេន ➜ Barcode ២ បាត់ស្ងាត់ៗ។
  * តេស្តប្រើម្រាម (CDP) និង mouse ពិត លើ component · CSS · `startGlobalDismissals()` ពិត។ ខ្សែបញ្ច្រាស ៖ ចុចប៊ូតុងដដែល ២ ដង · ចុចកន្លែងផ្សេង ·
@@ -112,7 +112,7 @@ async function runLab(kind: 'finger' | 'mouse', run: (lab: Lab) => Promise<void>
 async function settle(lab: Lab): Promise<void> { await lab.page.waitForTimeout(320); }
 
 for (const kind of ['finger', 'mouse'] as const) {
-    describe(`A834 · ចុច ២ ដងដោយ ${kind === 'finger' ? 'ម្រាម' : 'mouse'}`, () => {
+    describe(`A859 · ចុច ២ ដងដោយ ${kind === 'finger' ? 'ម្រាម' : 'mouse'}`, () => {
         it('⛔ «បិទ» របស់ផ្ទាំង ២ ដង ➜ ផ្ទាំងបិទ ហើយប៊ូតុងខាងក្រោយមិនត្រូវចុចទេ', () => withLab(kind, async (lab) => {
             await lab.call('openMark');
             await settle(lab);

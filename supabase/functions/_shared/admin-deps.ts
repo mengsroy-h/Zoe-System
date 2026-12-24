@@ -1,4 +1,4 @@
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.117.2';
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.121.0';
 import { FINISH_REASONS, USERNAME_RE } from './account-core.ts';
 import type { CreateUserResult, RegistrationContext, RegistrationDiagnosis, FinishReason, FinishResult, SpentInviteMember, UpdatePasswordResult } from './account-core.ts';
 import { withTimeout } from './timeout.ts';

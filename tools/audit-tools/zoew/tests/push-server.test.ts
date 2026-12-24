@@ -727,6 +727,20 @@ describe('ការបញ្ជូនដំណឹងពីអ្នកលក់'
         expect(count).toBe(1);
     });
 
+    it('Blobs បដិសេធការសរសេរ index ដោយ throw (5xx · @netlify/blobs 11.1.15) ➜ 503 index:busy ហើយគ្មាន sub កំព្រា', async () => {
+        const h = harness();
+        const set = h.store.setJSON.bind(h.store);
+        h.store.setJSON = async (key: string, value: unknown, opts: any = {}) => {
+            if (key.startsWith('bykey/')) throw new Error('BlobsInternalError 502');
+            return set(key, value, opts);
+        };
+        expect(await h.service.subscribe(GOOD, webSub().sub, 'web')).toMatchObject({ ok: false, status: 503, reason: 'index:busy' });
+        expect(activeSubscriptionKeys(h.store)).toHaveLength(0);
+        h.store.setJSON = set;
+        expect(await h.service.subscribe(GOOD, webSub().sub, 'web')).toMatchObject({ ok: true });
+        expect(activeSubscriptionKeys(h.store)).toHaveLength(1);
+    });
+
     it('ដំណឹងចាស់ជាង ២៤ ម៉ោង (server ដាច់យូរ) ➜ មិនផ្ញើ តែ ledger រំកិល · ការអានធ្លាក់ ➜ មិនប៉ះ ledger', async () => {
         const h = harness({ notices: {} });
         await withSubs(h, 1);

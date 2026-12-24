@@ -106,8 +106,9 @@ function dockerPgHarness() {
 }
 const H = FIXTURE_MODE === 'docker' ? dockerPgHarness() : createEmbeddedPgHarness();
 const AUTH = path.resolve(process.env.ZOE_AUTH_FIXTURE_DIR || 'missing-auth-fixture');
+const AUTH_PIN = require('./registration-auth-pins.json').auth;
 const AUTH_BINARY_SHA256 = crypto.createHash('sha256').update(fs.readFileSync(AUTH + '/auth')).digest('hex');
-if (AUTH_BINARY_SHA256 !== 'f2aa147268461f74784ddc8b2240aa446ee71ceb9633bac41c30e7b852a860aa')
+if (AUTH_BINARY_SHA256 !== AUTH_PIN.binarySha256)
     throw Error('Auth binary hash mismatch');
 const pause = () => { let resolve; const promise = new Promise(r => resolve = r); return { promise, resolve }; };
 const pw = 'fixture-password-8793', ia = 'AAAAAAAAAAAAAAAAAAAA', ib = 'BBBBBBBBBBBBBBBBBBBB', hash = s => crypto.createHash('sha256').update('zoe-invite:' + s).digest('hex'), ha = hash(ia), hb = hash(ib);
@@ -158,10 +159,10 @@ async function world(mode, adminDeps, options = {}) {
             catch { }
             await new Promise(r => setTimeout(r, 100));
         }
-        if (health?.version !== 'v2.197.0')
+        if (health?.version !== AUTH_PIN.version)
             throw Error('wrong/missing actual Auth version');
         const migrated = Number((await c.query('select count(*) from auth.schema_migrations')).rows[0].count);
-        if (migrated !== 75)
+        if (migrated !== AUTH_PIN.authMigrationCount)
             throw Error('unexpected real Auth migration count');
         for (const file of ['20260930120000_zoe_tenancy.sql', '20261003091742_zoe_register_spent_invite.sql'])
             await c.query(fs.readFileSync(ROOT + '/supabase/migrations/' + file, 'utf8'));
@@ -463,6 +464,6 @@ async function world(mode, adminDeps, options = {}) {
     }
     finally {
         H.stop();
-        fs.writeFileSync(process.env.ZOE_AUTH_REPORT || path.join(ROOT, 'registration-auth-results.json'), JSON.stringify({ authVersion: 'v2.197.0', authBinarySha256: AUTH_BINARY_SHA256, authBinarySource: 'extracted from pinned linux/amd64 image', authImageManifestDigest: 'sha256:839f529492d116b4e8b7777c953a27c381d34c15a744b1bcefde5eefaa1f9f9f', rpcTransport: 'direct SQL; not PostgREST', postgresMode: FIXTURE_MODE, result }, null, 2) + '\n');
+        fs.writeFileSync(process.env.ZOE_AUTH_REPORT || path.join(ROOT, 'registration-auth-results.json'), JSON.stringify({ authVersion: AUTH_PIN.version, authBinarySha256: AUTH_BINARY_SHA256, authBinarySource: 'extracted from pinned linux/amd64 image', authImageManifestDigest: AUTH_PIN.linuxAmd64Manifest, rpcTransport: 'direct SQL; not PostgREST', postgresMode: FIXTURE_MODE, result }, null, 2) + '\n');
     }
 })().catch(e => { H.stop(); console.error(e.message); process.exitCode = 1; });

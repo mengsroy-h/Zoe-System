@@ -23,7 +23,7 @@ ZoeW សរសេរលើ **React 19 + TypeScript + Vite**។ ឯកសារ�
 |---|---|---|
 | កំណែ App | `APP_VERSION` | [`src/core/version.ts`](../../ZoeW/src/core/version.ts) |
 | កំណែ cache របស់ Service Worker | `CACHE_VERSION` | [`src/sw/cache-version.ts`](../../ZoeW/src/sw/cache-version.ts) |
-| Node ដែលត្រូវការ | `^22.17` · `>=24` | `package.json` (`engines`) |
+| Node ដែលត្រូវការ | `^24.12` · `>=26` | `package.json` (`engines`) |
 
 ⛔ `dist/manifest.json` ទទួលកំណែពី `src/core/version.ts` អំឡុង build (`vite.config.mts`) ហើយ `index.html`
 គ្មានលេខកំណែជា literal។ `public/manifest.json` នៅផ្ទុក literal ➜ `tools/audit-tools/version-check.js` ចាក់សោឲ្យស៊ី ·

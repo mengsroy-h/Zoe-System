@@ -998,6 +998,9 @@
     ".gitattributes": {
       "policy": "guard-2"
     },
+    ".github/workflows/android-build-check.yml": {
+      "policy": "guard-2"
+    },
     ".github/workflows/android-release.yml": {
       "policy": "android-release"
     },
@@ -1055,7 +1058,7 @@
     "NOTICE": {
       "policy": "guard-7",
       "encoding": "lf-text",
-      "sha256": "692caa40d46b7c3263b8c7f2a4a28888d9b8dd2933810ea96fc86b0984463a2a"
+      "sha256": "644d45f97378dfb99461ed57df5e7158e6c71884393eb3e4bcfe2f90273e30fc"
     },
     "README.md": {
       "policy": "guard-13"
@@ -1352,7 +1355,7 @@
     },
     "ZoeW/android/gradle/wrapper/gradle-wrapper.jar": {
       "policy": "guard-8",
-      "sha256": "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172"
+      "sha256": "3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98"
     },
     "ZoeW/android/gradle/wrapper/gradle-wrapper.properties": {
       "policy": "zoew-android"
@@ -1515,11 +1518,11 @@
     "ZoeW/public/vendor/zxing-wasm.js": {
       "policy": "guard-30",
       "encoding": "lf-text",
-      "sha256": "d33d09ce132a692faffbed0dce656c36cb2573b4b843885a6e036390d1071d95"
+      "sha256": "456a27a109cfc6019695f19de634e8aac9e92b0b984757036de467a3c4f31057"
     },
     "ZoeW/public/vendor/zxing_reader.wasm": {
       "policy": "guard-31",
-      "sha256": "e8af31edb56d0522f4de74495839385ef019ba8bc90d38e5ecb2f18795d86fb2"
+      "sha256": "98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1"
     },
     "ZoeW/resources/icon.svg": {
       "policy": "zoew-self-verification"
@@ -5465,12 +5468,12 @@
     "tools/audit-tools/registration-auth-integration.cjs": {
       "policy": "registration-auth-reviewed-fixture",
       "encoding": "lf-text",
-      "sha256": "3e287f455c916249fe682f29b718e990166fe7b6cc10b5724a654bccf797800f"
+      "sha256": "bbac139a1b0bb95d3d0c2a3ed023f831991213a81e68cdb991c0124c99b3e836"
     },
     "tools/audit-tools/registration-auth-pins.json": {
       "policy": "registration-auth-reviewed-fixture",
       "encoding": "lf-text",
-      "sha256": "c8ef4d3f7d65aa12407d84c6b8aeeb08efa302e62deb9d2c08975c30bbd66a54"
+      "sha256": "c9c1cfc67b771c11645a1488e10861d2c98d421010706be6fb1c005720a1c09e"
     },
     "supabase/migrations/20261106143034_zoe_atomic_registration.sql": {
       "policy": "supabase-db"
@@ -5800,7 +5803,7 @@
     },
     "tools/audit-tools/firebase-business-audit-runtime-test.cjs": {
       "policy": "firebase-business-audit-ci-only",
-      "sha256": "ac19aab5fc4c4111b575684f646510d29dae21d783b726f8956458536e81dab4"
+      "sha256": "dbad52125ae4307848596899f7e8415c349e097f816bcf8afd169ee4cc1f5385"
     },
     "tools/firebase-provision/business-audit-functions/index.cjs": {
       "policy": "firebase-business-audit-ci-only",
@@ -5808,11 +5811,11 @@
     },
     "tools/firebase-provision/business-audit-functions/package.json": {
       "policy": "firebase-business-audit-ci-only",
-      "sha256": "b3b53da68796e1d02bf1ae958adbaca370213c1676494bd6979afc99d9f4f4c5"
+      "sha256": "3f5ae11b18f10f4acf232af58231d4bd59b7b16b29c7b07103ef85302872ba52"
     },
     "tools/firebase-provision/business-audit-functions/package-lock.json": {
       "policy": "firebase-business-audit-ci-only",
-      "sha256": "225938cffbf4a02ea796759fa171cfd4af8ba9613bbe3884f1db26004e937d48"
+      "sha256": "19eac803af38f9d0549c2cfbefa5f159dc82e2bcbcc1c21d57706097e1c9e3a4"
     },
     "tools/firebase-provision/business-audit-functions/firebase.json": {
       "policy": "firebase-business-audit-ci-only",
@@ -5993,6 +5996,9 @@
     },
     "tools/audit-tools/android-signing-environments.json": {
       "policy": "android-release"
+    },
+    "tools/audit-tools/android-launch-check.sh": {
+      "policy": "guard-2"
     },
     "tools/audit-tools/android-signing-preflight.cjs": {
       "policy": "android-release"

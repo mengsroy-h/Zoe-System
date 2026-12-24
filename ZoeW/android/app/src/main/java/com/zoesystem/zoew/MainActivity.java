@@ -14,6 +14,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsAnimation;
 import android.view.WindowManager;
+import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 import com.getcapacitor.BridgeActivity;
@@ -35,6 +36,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SignKeepAlivePlugin.class);
         lockPhoneToPortrait();
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         preferHighestRefreshRate();
         holdWebViewWhileKeyboardOpens();
     }

@@ -109,6 +109,26 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.300] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ទៅកំណែចុងក្រោយ ៖ App Android Capacitor 9 (Android 8 ដល់ 17) · ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Sentry (A848–A857)
+
+**ZoeW** (`zoew-v563` ➜ `zoew-v564`) · **ZoeKeyGen** (`zoekeygen-v175` ➜ `zoekeygen-v176`) ៖ Firebase SDK · Sentry · `logoutApp()` (A848)។ គ្មាន SQL · rules · env · **Android native ប្រែ** (Capacitor 9 · plugin · Gradle · SDK 37) · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» · «ឡើង Capacitor 9» (ទូរស័ព្ទ Android 7 ដំឡើង APK ថ្មីមិនបាន) · «ដាក់ PR511 និង PR512 ចូលរួមគ្នា ពេល merge តែមួយដងចូលទាំងអស់»។
+
+- **ក្នុង App** ៖ `@mmote/niimbluelib` 0.50.1 (អ្នកបង្កើតឈប់ឲ្យប្រើ 0.50.0 ព្រោះការព្រីនមិនសូវនឹង) · Firebase SDK 13.5.1 (A848) · Sentry 11.29.0 (A851) · `@supabase/supabase-js` 2.121.0 (App · Edge Function `register` · `reset-password`) · `react` · `react-dom` 19.3.1 · `@tanstack/react-virtual` 3.15.4 · `zxing-wasm` 3.1.9 (JS និង wasm ជាគូ)។
+- **ស្នូល App Android (Capacitor 9)** ៖ `@capacitor/core` · `android` · `cli` 9.2.1 · `app` 9.0.3 · `filesystem` 9.0.0 · `haptics` 9.0.0 · `push-notifications` 9.0.3 · `share` 9.0.3 · `splash-screen` 9.0.3 · `bluetooth-le` 9.0.0 · `capacitor-native-biometric` 9.0.2 · `capacitor-printer` 9.0.2។
+- **Build Android** ៖ `minSdk` 24 ➜ 26 · `compileSdk` · `targetSdk` 36 ➜ 37 · AGP 9.4.1 · Gradle 9.8.2 (hash wrapper ត្រូវនឹង gradle.org) · google-services 4.5.0 · AndroidX តាម template · build-tools 36.0.0 · project Cordova ទទេត្រូវដកចេញ។
+- **របាស្ថានភាព** ៖ `MainActivity` ហៅ `EdgeToEdge.enable` ➜ Android 8–14 ប្រើការគណនាចន្លោះដូច Android 15+ (A855)។ Splash រលាយ 200 ms ដូចដើម (លំនាំដើមថ្មី = 0)។
+- **R8 បិទដដែល** (`minifyEnabled false`) ៖ App ចែកតាម GitHub មិនមែន Google Play ហើយ plugin ហៅតាម reflection ➜ បើកវាត្រូវសាក APK លើទូរស័ព្ទពិតគ្រប់មុខងារសិន។
+- **Netlify Function** ៖ `@netlify/blobs` 11.1.15 (A849) · `@netlify/aws-lambda-compat` 3.0.1។
+- **Build និងតេស្ត** ៖ `vite` 8.4.6 · `vitest` 5.1.2 · `@vitejs/plugin-react` 6.4.0 · `eslint` 10.17.0 · `typescript-eslint` 8.77.0 · `playwright-core` 1.66.1 · `@netlify/zip-it-and-ship-it` 16.9.2 · `firebase-tools` 16.0.1 និង Java 25 ក្នុង CI (A852) · `firebase-admin` 14.7.0 · `firebase-functions` 7.4.1 · Postgres តេស្ត 17.12 (npm និង Docker) · GoTrue តេស្ត 2.200.0 (`registration-auth-pins.json` ជាប្រភពតែមួយសម្រាប់ hash · កំណែ · ចំនួន migration) · runner 2.339.1 · action `setup-android` 4.0.4 · `checkout` 7 · `overrides` (`tar` · `glob` · `minimatch`) ៖ `npm audit` ០ គ្រប់ lockfile (A850)។
+- **ទុកដដែល (update មិនទាន់បាន)** ៖ TypeScript 7 (គ្មាន compiler API ដែល `typescript-eslint` និង checker ប្រើ) · Node 26 (Netlify មិនទាន់ប្រកាសគាំទ្រ Function; មិនគាំទ្រ ➜ ត្រឡប់ទៅ 24) · Node 22 របស់ Firebase Function (Firebase រាយ 22 ជាកំណែខ្ពស់បំផុត) · Postgres 19 (ត្រូវ upgrade server Supabase ពិត មិនមែនក្នុង repo ➜ តេស្តនៅ 17 ដូច server) · action `opencode` (2.6.7 លែងមាន action ក្នុង repo វា; ឧបករណ៍ខាងក្នុងទាញកំណែចុងក្រោយពេលរត់រួច) · Drive API v2 ក្នុង Apps Script (ប្តូរតែក្នុង editor របស់ម្ចាស់)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- គ្រប់ឧបករណ៍ ៖ មុខងារ និងរូបរាងដដែល (CSS ដូចគ្នាគ្រប់ byte · chunk ដដែល)។ ព្រីនស្លាក ៖ ចម្លើយចាស់ពីម៉ាស៊ីនត្រូវបោះចោលមុនសំណួរថ្មី។ Firebase ៖ transaction ដែលត្រូវបោះបង់លែងជាប់គាំងជួរ។ របាយការណ៍កំហុស ៖ query ក្នុង URL · Referer · IP លែងចេញពីឧបករណ៍; iPhone iOS 14 ឬ Chrome ក្រោម 80 ➜ គ្មានរបាយការណ៍កំហុស តែ App ដំណើរការ។
+- Android 7 ៖ App ដែលមានស្រាប់នៅដើរ តែ «📥 ទាញយក និងដំឡើង APK» កំណែថ្មីដំឡើងមិនបាន ➜ ប្រើតាម Chrome។
+- អ្នកយាម ៖ `dependency-security-test` (កម្រិតទាបបំផុតថ្មី) · `zto-function-artifact` · `push-server` (A849) · `logout-reload-probe` · `keygen-logout-reload` (A848) · `secret-hygiene` · `sentry-load-race-test` (A851) · `native:check` (A854) · `notice:check` · `android:check` (ស្មើ template 9.2.1 · `EdgeToEdge` · A855) · `repository-contract-test` · workflow `Android build check` (A853 ៖ Gradle ពិត + emulator Android 8 · 14 · 16 · 17)។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ Supabase integration deploy `register` និង `reset-password` ឡើងវិញពេល merge។ ផ្ទៀងលើឧបករណ៍ពិត ៖ (១) APK សាកពី branch នេះ មុន merge (Actions ➜ Android APK ➜ Run workflow) ➜ បើក App · របាស្ថានភាព · keyboard ក្នុងទំព័រស្កេន · ក្រយៅដៃ · ព្រីនស្លាក Niimbot ២–៣ សន្លឹកជាប់គ្នា · ព្រីន PDF · Share Excel · ជូនដំណឹង · Sign រួចចុច Home (២) iPhone PWA និង APK ➜ ស្កេនដោយកាមេរ៉ា (៣) ហាង Firebase ➜ ចូល · ចាកចេញ · ចូលវិញ។
+
 ### ZoeW [2.50.299] — 2026-12-23 · 📥 កញ្ចប់ដែលមិនបានរក្សាទុក ត្រឡប់មកជួរវិញ · 💵 ការកែតម្លៃដែលនៅរង់ចាំ បន្តតាមលំដាប់ · 🔎 ស្វែងរកលេខដែលមាន 855 · ⏳ Server ឆ្លើយយឺត ➜ ប្រាប់លទ្ធផលពិត · ✅ «យក» ដែល Server បដិសេធយឺត មិនបិទកញ្ចប់ដោយខ្លួនឯង (A823 · A826–A828 · A830 · A832 · A834 · A836–A847)
 
 **ZoeW** (`zoew-v562` ➜ `zoew-v563`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules · SQL · Function · package ថ្មី · ឯកសារ LOCK ៖ កែតែ `zto-list-sync.ts` តាមពាក្យម្ចាស់គម្រោង (A841)។ សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»។
@@ -637,6 +657,26 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-24 · ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (A855–A856 · ZoeW 2.50.300)
+
+- **A855 · របាស្ថានភាពលើ Android 8–14 (Medium · Android)**៖ `insetsHandling: 'native'` របស់ SystemBars ពឹងលើ edge-to-edge ដែល Android 15+ បង្ខំ តែ Android 8–14 ត្រូវ App ហៅ `EdgeToEdge.enable`។ `android:check` ចាក់សោវានៅភ្លាមក្រោយ `super.onCreate`។
+- **A856 · ឈ្មោះ package SDK 37 (Low · CI)**៖ Google ដាក់ឈ្មោះ `platforms;android-37.0` (មិនមែន `android-37`) ហើយ AGP 9.4 ទាមទារ build-tools ចាប់ពី 36.0.0 ➜ `android-release.yml` ប្រើឈ្មោះទាំងនោះ និង `apksigner` ពី 36.0.0។
+
+### 2026-12-24 · សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» (A848–A854 · A857 · ZoeW 2.50.300 · ZoeKeyGen 2.25.4)
+
+> វាស់ ៖ ៧៣ មុខ (npm ៤៣ · ក្រៅ npm ៣០) ៖ ១៧ ចុងក្រោយ · ៥៦ មានថ្មីជាង។ ដំឡើង និង build លើ `main` ជាគោលធៀប ➜ update ➜ វាស់ម្តងទៀត ៖ CSS ដូចគ្នាគ្រប់ byte · ក្រាហ្វ chunk ដដែល · `index` 1 404 ➜ 1 412 kB · `supabase-backend` 290 ➜ 295 kB។
+
+- **A848 · Firebase SDK 13.5 ៖ `signOut()` ដែលលុប session មិនបាន ទុក user នៅ login (High · រកឃើញមុន ship)**៖ `@firebase/auth` 1.13.12 ឡើងទៅ លុបពី storage មុន ទើបដាក់ `currentUser = null` ➜ storage បដិសេធ ៖ `auth.currentUser` នៅជា user ចាស់។ `logout-reload-probe` និង `keygen-logout-reload` ធ្លាក់លើ 13.5.1 · ឆ្លងលើ 13.4.0។ ការកែ ៖ `dropSignedOutUser()` ដាក់ `currentUser = null` ខ្លួនឯង ៖ ZoeW ក្នុង `withFirebaseAuthOwnership().signOut` · ZoeKeyGen ក្នុង `logoutApp()` ពេលបរាជ័យ ឬហួសពេល។ តេស្ត ZoeW ហៅតាម wrapper ពិតរបស់ App; ដកការកែ ➜ ធ្លាក់វិញ។ ធ្វើឲ្យខូចម្តងមួយ (លែងបញ្ឈប់ការសុំ token · ដកគណនីថ្មីដែលចូលរួច) ៖ ដំបូងបៃតង ➜ បន្ថែមតេស្ត ៖ SDK ពិតលែងសុំ token ក្រោយចាកចេញ · គណនីថ្មីនៅដដែល (App ទាំង ២)។
+- **A849 · `@netlify/blobs` 11.1.15 ៖ ការសរសេរមានលក្ខខណ្ឌដែលជួប 5xx ឥឡូវ throw (Medium · Push)**៖ 11.1.3 ត្រឡប់ `modified:true` · `etag` ទទេ។ `updateIndex()` ក្នុង `push-core.mjs` គ្មានការចាប់ ➜ `subscribe()` ឆ្លើយ 500 ហើយទុក subscription ក្រៅ index។ ឥឡូវ throw = មិនបានកត់ ➜ 503 `index:busy` ហើយដក subscription នោះដូចដើម។ ផ្លូវផ្សេង (ZTO Cookie · Palm · journal Sign · license) ចាប់ throw រួច។ តេស្តថ្មីក្នុង `push-server` ៖ ធ្លាក់មុនកែ · ឆ្លងក្រោយកែ។
+- **A850 · `npm audit` ក្នុងឧបករណ៍ build និងបង្កើតហាង (Medium · មិនមែនក្នុង App)**៖ ZoeW ៧ (ធ្ងន់បំផុត ២) · `firebase-provision` ៧ (ធ្ងន់បំផុត ១) ➜ ០។ `dependency-security-test` ឡើងកម្រិតទាបបំផុត ៖ `vite` · `vitest` · `cross-spawn` · `tar` · `ws` · `hono` · `glob` · `minimatch`; `@types/<ឈ្មោះ>` មិនរាប់ជា module នោះ។
+- **A851 · Sentry 11 ៖ `dataCollection` ដែលមិនកំណត់ ប្រមូលទាំងអស់ (High · ឯកជនភាព · រកឃើញមុន ship)**៖ `sendDefaultPii` និង `enableLogs` ត្រូវដកចេញពី SDK ➜ option ចាស់លែងការពារ ៖ IP · cookie · header · query ចេញតាមលំនាំដើម និង `Sentry.logger` ផ្ញើភ្លាម។ `guardedOptions()` បិទគ្រប់វាលលើកលែង `User-Agent` · `beforeSendLog` · `beforeSendMetric` ត្រឡប់ `null` · `attachStacktrace: false`។ វាស់លើ SDK 11.29.0 ពិត ៖ សម្ងាត់ ៨ ប្រភេទ (Setup Link · hash · Referer · cookie · breadcrumb · log · សារកំហុស · password) ចេញ ០។ hash SRI ៖ តម្លៃ `integrity` ផ្លូវការរបស់ docs.sentry.io (CDN បិទក្នុង session នេះ)។
+- **A852 · `firebase-tools` 16 ត្រូវ Java 25 (Low · ឧបករណ៍)**៖ `audit.yml` · `f03-native-diagnostic.yml` · image runner ➜ Java 25; RTDB emulator 4.11.2 សរសេរ និងអានបានលើ Java 25។ `android-release.yml` នៅ Java 21 (Gradle 8.14)។ ម៉ាស៊ីន runner ផ្ទាល់ខ្លួន ៖ rebuild image មុនប្រើ។ `engines` និង `.cmd` ទទួល Node 26 ដែរ។
+  Firebase SDK 13.5 ក៏ទាមទារ Node 24.12 ឡើងទៅ ➜ `engines` របស់ ZoeW ៖ `^24.12.0 || >=26.0.0` (ពីមុន 22.17) · `repository-contract-test` ធ្លាក់បើ `engines` សន្យា Node ដែល module ក្នុង lock បដិសេធ។
+- **A853 · ការ build APK ធ្លាក់ ឃើញតែក្រោយ merge (Medium · CI)**៖ PR គ្មាន job ណា compile Android ៖ `android:check` ប្រៀបតែ config ហើយ `android-release.yml` រត់តែលើ `main`។ workflow ថ្មី `android-build-check.yml` ៖ Gradle `assembleRelease` លើ Windows ដូច Release (package SDK អានពី `android-release.yml`) ➜ ផ្ទៀង package · កំណែ · `minSdk` · `targetSdk` ក្នុង APK ➜ បើក App លើ emulator Android 8 · 14 · 16 · 17 (អត្ថបទ App មិនស្ថិតក្រោមរបាស្ថានភាព ឬរបា Back)។ គ្មាន secret · គ្មាន Release។ ការបើក App ឡើងវិញ ៦០ ដងក្នុង Android នីមួយៗ (Capacitor 8 និង 9) ៖ Android 8 · 16 · 17 គ្មានបាត់; Android 14 បាត់ម្តងៗពេល Google Play services ចាប់ផ្តើមឡើងវិញ (`DEPENDENCY DIED`) ព្រោះ WebView 113 របស់ image នោះកាន់ខ្សែ stable ទៅ font provider ➜ មិនមែនកូដ App (WebView 133 ឡើងទៅ គ្មាន) ➜ script បើកឡើងវិញតែពេល Android សរសេរមូលហេតុនេះ ហើយបង្ខំឱ្យ App រស់; មូលហេតុផ្សេង = ក្រហម។ Android 17 បាត់ម្តងក្នុង emulator ថ្មីដំបូង ៖ `-memory 3072` មិនគ្រប់ក្រោយ boot ដំបូង ➜ lowmemorykiller បិទកម្មវិធី ២៥ រួមទាំង launcher ហើយ App ទទួល signal 9 (មិនមែន crash) ➜ emulator ឥឡូវមាន 6 GB ហើយ log រាយ RAM និងចំនួនកម្មវិធីដែលត្រូវបិទ។ Android 14 ធ្លាក់ ៣ ដងក្នុង emulator ថ្មី («អត្ថបទ App មិនលេច» ២ · «MainActivity មិននៅមុខ» ១) ៖ script ចុច `input keyevent 82` មុន launcher មាន window ➜ Android រង់ចាំ 5 វិនាទី រួចដាក់ផ្ទាំង «Pixel Launcher isn't responding» លើ App (មិនមែន App គាំង) ➜ ឥឡូវប្រើ `wm dismiss-keyguard` ដែលមិនផ្ញើ key។ ភស្តុតាងផ្ទាល់មានតែលើកទី ៣ ដែល log រាយ window នៅមុខ; ២ លើកមុន log មិនទាន់រាយ។
+- **A854 · `native:check` វាស់ខ្សែរមូរមុនចលនាចប់ (ឧបករណ៍ · ក្រហមក្លែងក្លាយ · មាននៅ `main`)**៖ ផ្ទាំងរំកិល (220 ms) និងប្រអប់លេច (`modalPopIn`) រត់តាមម៉ោងពិត តែ checker រុញម៉ោងក្លែង ➜ លើម៉ាស៊ីនលឿន វារមូរមុនចលនាចប់ ហើយធ្លាក់ម្តងៗ។ ឥឡូវរង់ចាំចលនាចប់ពិតមុនរមូរ (កម្រិត 1px ដដែល)។ **រាយការណ៍តែប៉ុណ្ណោះ (តំបន់ហាម ៖ ការរមូរ · App មិនប្តូរ)** ៖ ពេលបុគ្គលិករមូរក្នុងភ្លែតដែលផ្ទាំង Sign កំពុងពង្រីកពី 0.92 `scrollerVisibleRect()` បូក `clientHeight` (មិន scale) លើ `getBoundingClientRect()` (scale) ➜ ខ្សែអាចគូរលើរបា «Sign» មួយភ្លែត ➜ កែតែពេលម្ចាស់គម្រោងស្នើ។
+- **A857 · `restore-cycle-money.test.ts` ធ្លាក់ម្តងម្កាលក្រោយឯកសារចប់ (ឧបករណ៍ · ក្រហមក្លែងក្លាយ · មាននៅ `main`)**៖ «App ស្លាប់» ក្នុងតេស្តបញ្ឈប់តែ Server មិនបញ្ឈប់ timer ➜ ការស្តារចាស់ភ្ញាក់ក្នុងតេស្តបន្ទាប់ (វាស់លើ `main` ៖ ប្រហែល ៧០ ដង) ឬក្រោយឯកសារចប់ ➜ `window is not defined`។ ឥឡូវ timer របស់ App ដែលស្លាប់ត្រូវលុប ➜ នៅ ១ ក្នុងតេស្តខ្លួនឯង។ ធ្វើឲ្យ function ក្នុង `restore.ts` · `cleanup.ts` ឈប់ធ្វើការម្តងមួយ ៖ តេស្តចាស់ និងថ្មីចាប់បានដូចគ្នា។
+- **ក្លែងដែលតាម SDK ថ្មី**៖ `deleteUser()` របស់ supabase-js 2.121 អាន user (GET) មុនលុប (DELETE) ក្នុងពិដានពេលដដែល ➜ Server ក្លែងក្នុង `supabase-functions-test` ឆ្លើយ GET ដូច Auth ពិត។
+
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»
 
 - **A823 · ការកែតម្លៃដែលនៅរង់ចាំ បន្តមុនការផ្ទៀង journal ចប់ (Medium · App · គ្មានលុយស្ទួន)**៖ `resumePriceOperations()` សួរ `owner.sdk.recoveryState` តែគ្មាន SDK ណា (Firebase ឬ Supabase) មាន member នេះ ➜ លក្ខខណ្ឌ «រង់ចាំ» មិនដែលរត់ ➜ App អាន Server និងដាក់ការសរសេរចូលជួរ ខណៈការផ្ទៀងកំពុងរត់ ឬជាប់។ រកឃើញពេល `sdk-surface` ចាប់ផ្តើមមើល member តាម `owner.sdk` និង `const { x } = fb`។ **ការកែ** ៖ `withConnectionOwnership()` ផ្តល់ `recoveryState(db)` · ការរាប់ «ជាប់» រត់មុនលក្ខខណ្ឌនោះ ➜ ម៉ឺនុយ ☰ នៅបង្ហាញចំនួន។ អ្នកយាម `price-operation-resume.test.ts` ធ្លាក់លើកូដមុនកែ។
@@ -1045,7 +1085,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `css-var-test` | — | ផ្នែក ១ · ផ្នែក ២ |
 | `daily-collected-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `db-stall-guard-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
-| `dependency-security-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `dependency-security-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `doc-scope-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `dom-hygiene` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `duplicate-money-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
@@ -1162,7 +1202,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `registry-orphan-list` | — | ផ្នែក ១ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `registry-orphan-list-test` | — | ផ្នែក ១ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `registry-release-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `repository-contract-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `repository-contract-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `repository-file-coverage` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `restore-finalization-fence-test` | — | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `restore-marker-hygiene-test` | — | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
@@ -1178,10 +1218,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `scan-remove-mode-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-offline-boot-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-surface` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
-| `secret-hygiene` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `secret-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `security-guard-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `semantic-ui-color-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
-| `sentry-load-race-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `sentry-load-race-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-browser-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-logout-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-roundtrip-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1206,7 +1246,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `supabase-datastore-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-docs-cache-test` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `supabase-fake-server` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `supabase-functions-test` | ផ្នែក ១ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `supabase-functions-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-money-multishop-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-pg` | ផ្នែក ២ | ផ្នែក ៧ |
 | `supabase-rls-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |

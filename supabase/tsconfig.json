@@ -15,8 +15,8 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "paths": {
-      "npm:@supabase/supabase-js@2.117.2": ["./node_modules/@supabase/supabase-js/dist/index.d.mts"],
-      "npm:@supabase/supabase-js@2.117.2/cors": ["./node_modules/@supabase/supabase-js/dist/cors.d.mts"]
+      "npm:@supabase/supabase-js@2.121.0": ["./node_modules/@supabase/supabase-js/dist/index.d.mts"],
+      "npm:@supabase/supabase-js@2.121.0/cors": ["./node_modules/@supabase/supabase-js/dist/cors.d.mts"]
     }
   },
   "include": ["functions/**/*.ts", "types/*.d.ts"]

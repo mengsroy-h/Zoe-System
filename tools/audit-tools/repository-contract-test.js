@@ -179,6 +179,11 @@ scenario('npm lock ត្រូវនឹង package និង dependency graph',
     }
     check('npm lock ៖ រាល់ tarball មាន registry HTTPS និង SHA-512 ពេញ', !invalid.length, invalid.join(' · '));
     check('npm lock ៖ រាល់ dependency មាន entry ដែល resolve បាន', !absent.length, absent.join(' · '));
+    const semver = require(require.resolve('semver', { paths: [path.join(ROOT, 'ZoeW')] }));
+    const lowest = String(pkg.engines && pkg.engines.node || '').split('||').map((range) => semver.minVersion(range).version);
+    const refused = lowest.flatMap((version) => entries.filter(([, item]) => item.engines && item.engines.node && !semver.satisfies(version, item.engines.node))
+        .map(([name, item]) => 'Node ' + version + ' ✗ ' + name.replace('node_modules/', '') + ' ' + item.engines.node));
+    check('npm lock ៖ engines.node របស់ ZoeW មិនសន្យា Node ដែល module ក្នុង lock បដិសេធ', lowest.length > 0 && !refused.length, refused.slice(0, 5).join(' · '));
     check('npm lock ៖ direct dependencies ប្រើកំណែ pin ដែល package ស្នើ',
         Object.entries(pkg.dependencies || {}).every(([name, version]) =>
             packages['node_modules/' + name] && packages['node_modules/' + name].version === version));
@@ -761,7 +766,7 @@ function auditShardRuntimeContract(workflow, image, apk) {
                 && cacheLocks.every((file) => fs.existsSync(path.join(ROOT, file))),
             offline: installLocks.length >= (shard ? 3 : 1) && installs.length > 0 && installs.every(line => line.includes('--prefer-offline')),
             runtime: setupRuntime.length === 2 && setupRuntime.every((step) => step.includes("if: vars.ZOE_RUNNER_MODE == 'github'"))
-                && image.includes('FROM node:24-') && image.includes('openjdk-21-jdk-headless')
+                && image.includes('FROM node:24-') && image.includes('openjdk-25-jdk-headless')
                 && (!shard || steps.some((step) => step.includes("if: vars.ZOE_RUNNER_MODE != 'github'")
                     && step.includes('java -version') && step.includes('process.versions.node') && step.includes('$GITHUB_ENV'))),
             chromium: image.includes('install-deps chromium') && privileged.length === 1
@@ -803,6 +808,14 @@ scenario('runner ៖ Linux audit និង Windows APK មាន mode ទាំ�
         && shellCheck.includes('legacy-encoding-mutation-survived')
         && shellCheck.includes('missing-Git-Bash-must-fail-with-path')
         && !/secrets\.|gh\s+release\s+create|assembleRelease/.test(shellCheck));
+    const buildCheck = read('.github/workflows/android-build-check.yml');
+    check('Android build check ៖ Gradle ពិត + emulator លើ PR · SDK ដូច Release · គ្មាន secrets ឬ Release',
+        /^  contents: read$/m.test(buildCheck) && !/:\s*write\b|secrets\.|gh\s+release|ZOEW_KEYSTORE/.test(buildCheck)
+        && ['ZoeW/android/**', 'ZoeW/package-lock.json', 'ZoeW/capacitor.config.ts'].every((p) => buildCheck.includes("      - '" + p + "'"))
+        && buildCheck.includes('gradlew.bat') && buildCheck.includes('assembleRelease')
+        && buildCheck.includes('.github/workflows/android-release.yml') && /packages: \$\{\{ steps\.sdk\.outputs\.packages \}\}/.test(buildCheck)
+        && buildCheck.includes('bash tools/audit-tools/android-launch-check.sh')
+        && buildCheck.includes('github.event.pull_request.head.repo.full_name == github.repository'));
     const compose = read('tools/actions-runners/compose.yml');
     const image = read('tools/actions-runners/Dockerfile');
     const labels = (source, mode) => {
@@ -866,6 +879,7 @@ scenario('runner ៖ Linux audit និង Windows APK មាន mode ទាំ�
         'audit.yml': ['zto-native-evidence', 'audit-shard'],
         'android-release.yml': ['apk'],
         'android-shell-check.yml': ['shell'],
+        'android-build-check.yml': ['build'],
         'f03-native-diagnostic.yml': ['native-order']
     };
     const preflight = Object.entries(gated).map(([file, names]) => {
@@ -1229,7 +1243,7 @@ scenario('runtime ក្នុង Linux image៖ កំណែខុសឬ Java �
         write('node', 'require("vm").runInNewContext(process.argv[3],{process:{versions:{node:process.env.ZOE_FIXTURE_NODE+".0.0"},exit:code=>process.exit(code)}});');
         write('java', 'if(process.env.ZOE_FIXTURE_JAVA==="missing")process.exit(127);console.error("openjdk version \\\""+process.env.ZOE_FIXTURE_JAVA+".0.0\\\"");');
         write('javac', 'console.log("javac "+process.env.ZOE_FIXTURE_JAVA+".0.0");');
-        const run = (node = '24', java = '21') => {
+        const run = (node = '24', java = '25') => {
             fs.writeFileSync(envFile, '');
             return cp.spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
                 cwd: ROOT, encoding: 'utf8', timeout: 10000,
@@ -1238,10 +1252,10 @@ scenario('runtime ក្នុង Linux image៖ កំណែខុសឬ Java �
             });
         };
         const valid = run();
-        check('Node 24 + Java/Javac 21 ឆ្លង និង JAVA_HOME ផ្ដល់ឱ្យ step បន្ទាប់',
+        check('Node 24 + Java/Javac 25 ឆ្លង និង JAVA_HOME ផ្ដល់ឱ្យ step បន្ទាប់',
             valid.status === 0 && fs.readFileSync(envFile, 'utf8').includes('JAVA_HOME=' + temp), valid.stdout + valid.stderr);
         check('Node 22 ត្រូវបដិសេធ', run('22').status !== 0);
-        check('Java 17 ត្រូវបដិសេធ', run('24', '17').status !== 0);
+        check('Java 21 ត្រូវបដិសេធ (firebase-tools 16 ត្រូវ Java 25)', run('24', '21').status !== 0);
         check('Java រកមិនឃើញ ត្រូវបដិសេធ', run('24', 'missing').status !== 0);
     } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });

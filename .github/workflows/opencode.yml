@@ -53,7 +53,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.trust.outputs.same == 'true' && steps.thread.outputs.trusted == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           persist-credentials: false

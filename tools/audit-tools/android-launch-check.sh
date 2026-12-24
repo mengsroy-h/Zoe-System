@@ -93,7 +93,7 @@ why() {
     echo '--- logcat'; grep -E "$APP|libc +:|DEBUG +:|chromium|Render process|lowmemorykiller|AndroidRuntime" "$SHOTS/logcat.txt" | tail -60 | cut -c1-240 || true
 }
 alive=1
-for _ in 1 2 3 4 5; do
+for _ in $(seq 1 "${REOPENS:-5}"); do
     "$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
     sleep 2
     "$ADB" shell am start -W -n "$APP/.MainActivity" > /dev/null

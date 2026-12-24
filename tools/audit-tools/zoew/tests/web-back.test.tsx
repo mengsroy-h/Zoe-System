@@ -1,7 +1,7 @@
 /**
  * ⛔ A824 ៖ ZoeW ក្នុង Chrome ឬ PWA លើ Android ៖ Back (ប៊ូតុង ឬអូសគែម) ពេលមានផ្ទាំង ម៉ឺនុយ ឬរបា Slide បើក បិទ App ទាំងមូល ➜ លេខ និងទឹកប្រាក់ដែលកំពុងវាយបាត់។
  *    ឥឡូវ Back បិទស្រទាប់លើគេមុន តាម `CloseWatcher` របស់ Chrome (ដូច App Android) ៖
- *    ក. ម្តង = ស្រទាប់មួយ · ម៉ឺនុយ ➜ ប្រអប់ ➜ របា Slide · ផ្ទាំងសួរ = «ត្រឡប់ក្រោយ»
+ *    ក. ម្តង = ស្រទាប់មួយ · ម៉ឺនុយ ➜ របា Slide (គូរពីលើប្រអប់ · A865) ➜ ប្រអប់ · ផ្ទាំងសួរ = «ត្រឡប់ក្រោយ»
  *    ខ. គ្មានស្រទាប់ · ចាក់សោ App · ផ្ទាំងចូលគណនី ➜ មិនចាប់ Back (browser ចាត់ចែង)
  *    គ. Escape មិនបិទពីរស្រទាប់ · ប្រអប់កំពុងរង់ចាំ (noDismiss) ➜ នៅដដែល ហើយ Back បន្ទាប់នៅតែមិនបិទ App
  *    ឃ. iPhone · កុំព្យូទ័រ · App Android · browser គ្មាន CloseWatcher ➜ ដូចដើម
@@ -80,7 +80,7 @@ describe('Android (Chrome · PWA)', () => {
         expect(back()).toBe('left the app');
     });
 
-    it('ម៉ឺនុយ ➜ ប្រអប់ ➜ របា Slide ៖ ម្តងមួយស្រទាប់', () => {
+    it('ម៉ឺនុយ ➜ របា Slide ➜ ប្រអប់ ៖ ម្តងមួយស្រទាប់', () => {
         start();
         step(() => { uiState.drawerOpen = true; });
         step(() => openModalHelper('exchangeRateModal'));
@@ -88,9 +88,9 @@ describe('Android (Chrome · PWA)', () => {
         expect(back()).toBe('handled');
         expect([uiState.moreMenuOpen, modalIsOpen('exchangeRateModal'), uiState.drawerOpen]).toEqual([false, true, true]);
         expect(back()).toBe('handled');
-        expect([modalIsOpen('exchangeRateModal'), uiState.drawerOpen]).toEqual([false, true]);
+        expect([modalIsOpen('exchangeRateModal'), uiState.drawerOpen]).toEqual([true, false]);
         expect(back()).toBe('handled');
-        expect(uiState.drawerOpen).toBe(false);
+        expect(modalIsOpen('exchangeRateModal')).toBe(false);
         expect(back()).toBe('left the app');
     });
 
@@ -184,10 +184,10 @@ describe('Android (Chrome · PWA)', () => {
         step(() => openModalHelper('exchangeRateModal'));
         step(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
         expect(back()).toBe('handled');
-        expect([modalIsOpen('exchangeRateModal'), uiState.drawerOpen]).toEqual([false, true]);
+        expect([modalIsOpen('exchangeRateModal'), uiState.drawerOpen]).toEqual([true, false]);
         vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000);
         expect(back()).toBe('handled');
-        expect(uiState.drawerOpen).toBe(false);
+        expect(modalIsOpen('exchangeRateModal')).toBe(false);
     });
 
     it('លែងប្រើ (dispose) ➜ គ្មាន watcher សល់', () => {

@@ -329,7 +329,8 @@ function retryPushUnsubscribe(saved: PushSaved): Promise<boolean> {
 async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> {
     const cfg = await fetchPushConfig();
     if (!current()) return null;
-    if (!cfg || !cfg.web || !cfg.vapidPublicKey) return 'server-off';
+    if (!cfg) return 'error';
+    if (!cfg.web || !cfg.vapidPublicKey) return 'server-off';
     const reg: any = await withTimeout(navigator.serviceWorker.ready, PUSH_TIMEOUT_MS, 'Service worker not ready');
     if (!current()) return null;
     let sub: any = await pushStep(reg.pushManager.getSubscription(), 'Push getSubscription timed out');

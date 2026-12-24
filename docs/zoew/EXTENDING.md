@@ -130,7 +130,7 @@ oncePerPage('my-setup', setupSomething);         // ម្តងក្នុង�
 
 ## ៥. ប៊ូតុង Back និងប្រវត្តិ
 
-- **ស្រទាប់** (ម៉ឺនុយ · ប្រអប់ · របា Slide) ៖ `closeTopmostLayer()`
+- **ស្រទាប់** (ម៉ឺនុយ ➜ របា Slide ➜ ប្រអប់ ៖ លំដាប់ដែលមើលឃើញ) ៖ `closeTopmostLayer()`
   ([`layers.ts`](../../ZoeW/src/app/lifecycle/layers.ts)) — អ្នកសម្រេចតែមួយនៃ Escape និង Back
 - **Back លើ Android web/PWA** ៖ [`web-back.ts`](../../ZoeW/src/app/lifecycle/web-back.ts) បើក `CloseWatcher` មួយ
   ពេល `backLayerOpen()` ហើយហៅ `closeTopmostLayer()` ពេល Chrome ស្នើបិទ។ ប្រអប់ថ្មីចូលដោយស្វ័យប្រវត្តិ

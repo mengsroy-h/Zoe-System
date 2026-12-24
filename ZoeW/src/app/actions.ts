@@ -26,6 +26,7 @@ export interface ActionHandler {
 
 export function onAct(name: string, opts?: ActOptions): ActionHandler {
     const handler = ((event: SyntheticEvent) => {
+        if (event.type === 'submit') event.preventDefault();
         const args: unknown[] = [...(opts?.args ?? [])];
         if (opts?.evt) args.unshift(event.nativeEvent);
         if (opts?.self) args.unshift(event.currentTarget);

@@ -53,7 +53,7 @@ paths:
   one tap ⛔ never auto-save a URL link — it can come from anyone); in-modal QR/image/paste save at once via
   `connectSetupPayload()` (a rejected config ➜ not saved, manual section opens); ZoeKeyGen emits the payload in the fragment
   (`#setup=` ➜ never in server logs, `Referer` or Service Worker requests) and ZoeW reads `#setup=` first, still accepts `?setup=`
-  (provisioning tool · printed QR) and removes both via `history.replaceState`; a link opened in a tab that already runs ZoeW changes only the fragment ➜ the same read runs on `hashchange` (`listenSetupLinkNavigation()`); abandoned links don't survive logout, active PIN flows keep them (`isPinFlowPending()`).
+  (provisioning tool · printed QR) and removes both via `history.replaceState`; a link opened in a tab that already runs ZoeW changes only the fragment ➜ the same read runs on `hashchange` (`listenSetupLinkNavigation()`); a link in use (its PIN window or its server card) stays on top of the sign-in window when nobody is signed in or the session ends (`setupLinkInUse()`; the card asks the PIN again, its key died with the session), an abandoned link or another PIN flow closes (`tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx`); clearing the session's fields forgets `pinTargetAction` only while no PIN window is open (`isPinFlowPending()`).
   Lookup-only links require an existing shop; combined links accept Firebase/Supabase. Lookup metadata (including HTTPS URL and optional Supabase project/tenant `shop` target)
   is authenticated with AES-GCM; `keyEnc` (`v: 2`, AAD prefix `zoe-setup-lookup-v2`) uses PBKDF2-SHA256 and a separately delivered
   cryptographically random 16-character Crockford code (80 bits, `XXXX-XXXX-XXXX-XXXX`; `lookupSetupCodeText()` in both apps

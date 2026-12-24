@@ -16,10 +16,10 @@ export const WEB_BACK_ESCAPE_GAP_MS = 100;
 
 export function backLayerOpen(): boolean {
     if (securityState.appIsLocked || sessionVerificationRequired()) return false;
-    if (uiState.moreMenuOpen) return true;
+    if (uiState.moreMenuOpen || isSideDrawerOpen()) return true;
     const open = openModalIds();
     if (open.some((id) => ROOT_SCREEN_MODALS.includes(id))) return open.length > 1 && !ROOT_SCREEN_MODALS.includes(topmostModal() || '');
-    return open.length > 0 || isSideDrawerOpen();
+    return open.length > 0;
 }
 
 export function setupWebBack(scope: LifecycleScope): void {

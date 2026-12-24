@@ -17,11 +17,9 @@ export function focusTrapLayer(): HTMLElement | null {
         const pin = elementOf('appLockPinInput');
         return pin ? (pin.closest('.app-lock') as HTMLElement | null) : null;
     }
-    if (!uiState.isModalOpen) {
-        if (uiState.drawerOpen) return elementOf('sideDrawer');
-        return uiState.notifyDrawerOpen ? elementOf('notifyDrawer') : null;
-    }
-    const id = topmostModal();
+    if (uiState.drawerOpen) return elementOf('sideDrawer');
+    if (uiState.notifyDrawerOpen) return elementOf('notifyDrawer');
+    const id = uiState.isModalOpen ? topmostModal() : null;
     return id ? modalElement(id) : null;
 }
 

@@ -212,8 +212,21 @@ describe('បើក/បិទ លើ web', () => {
         stubWebPush('granted');
         vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
         await enablePush();
-        expect(uiState.pushStatus).toBe('server-off');
+        expect(uiState.pushStatus).toBe('error');
         expect(JSON.parse(localStorage.getItem(PUSH_STATE_KEY) || '{"on":false}').on).toBe(false);
+    });
+
+    it('⛔ អានការកំណត់ Push មិនបាន (អ៊ីនធឺណិតដាច់ · Server ឆ្លើយ 502) ➜ ប្រាប់ឲ្យពិនិត្យអ៊ីនធឺណិត ⛔ មិនប្រាប់ឲ្យទាក់ទងអ្នកលក់ (A866)', async () => {
+        for (const failed of [async () => { throw new TypeError('Failed to fetch'); }, async () => jsonResponse({}, 502)]) {
+            const w = stubWebPush('granted');
+            vi.stubGlobal('fetch', vi.fn(failed));
+            expect(await enablePush()).toBe(false);
+            expect(PUSH_STATUS_TEXT[uiState.pushStatus]).toContain('ពិនិត្យអ៊ីនធឺណិត');
+            expect(w.pushManager.subscribe).not.toHaveBeenCalled();
+        }
+        stubWebPush('granted');
+        stubServer();
+        expect(await enablePush()).toBe(true);
     });
 
     it('បិទ ➜ unsubscribe ទាំង browser និង server · ស្ថានភាព off', async () => {

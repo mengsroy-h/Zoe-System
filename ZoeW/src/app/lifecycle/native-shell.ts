@@ -9,7 +9,7 @@ import { setEntryScanMode } from '../../features/scan-remove';
 import { isNativeAndroid } from '../../platform/native';
 import { readNativeSleptMs } from '../../platform/boot-clock';
 import { setServerClockSuspensionProbe } from '../../core/clock';
-import { switchAppPage } from '../../ui/page-nav';
+import { isSideDrawerOpen, switchAppPage } from '../../ui/page-nav';
 import { createBackHistory, screenOf, type BackHistory, type Screen } from './back-history';
 import { closeTopmostLayer, topmostModal } from './layers';
 import type { LifecycleScope } from './scope';
@@ -82,13 +82,14 @@ export function setupNativeShell(scope: LifecycleScope): void {
 }
 
 export function handleNativeBack(minimize: () => void, history?: BackHistory): void {
-    if (topmostModal() === 'activationModal') {
+    const top = isSideDrawerOpen() ? null : topmostModal();
+    if (top === 'activationModal') {
         cancelLicenseInvitation();
         viewState.seatEnrollmentEpoch++;
         viewState.seatEnrollmentBusy = false;
     }
     if (securityState.appIsLocked || sessionVerificationRequired()) { minimize(); return; }
-    if (!uiState.moreMenuOpen && ROOT_SCREEN_MODALS.includes(topmostModal())) { minimize(); return; }
+    if (!uiState.moreMenuOpen && ROOT_SCREEN_MODALS.includes(top)) { minimize(); return; }
     if (closeTopmostLayer({ includeMoreMenu: true })) return;
     const target = history ? history.popTarget() : null;
     if (target) { restoreScreen(target); return; }

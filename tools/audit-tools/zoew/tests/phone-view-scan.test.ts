@@ -220,6 +220,28 @@ describe('Session · PIN · បញ្ជី', () => {
         await flush();
         expect(lookups.length).toBe(2);
     });
+    it('ចម្លើយ Lookup យឺតរបស់កញ្ចប់មុន ➜ បំពេញជួររបស់វា ⛔ មិនយកកន្លែងលេខធំពីកញ្ចប់ដែលស្កេនចុងក្រោយ', async () => {
+        lookupActive = true;
+        dataState.scanHistory = [historyItem('h1', '0960000011', 'CODE0001')] as any;
+        showScannedPhone('7710SLOW0001');
+        showScannedPhone('7710SLOW0002');
+        await flush();
+        showScannedPhone('CODE0001');
+        expect(entries().map((e) => e.code)).toEqual(['CODE0001', '7710SLOW0002', '7710SLOW0001']);
+        lookups[0].sink.fill('0961112222', 1, 0, '');
+        lookups[0].resolve();
+        await flush();
+        expect(entries().map((e) => [e.code, e.phone, e.state])).toEqual([
+            ['CODE0001', '0960000011', 'ok'], ['7710SLOW0002', '', 'wait'], ['7710SLOW0001', '0961112222', 'ok']
+        ]);
+        lookups[1].sink.miss('❌ រកមិនឃើញក្នុង ZTO');
+        lookups[1].resolve();
+        await flush();
+        expect(entries().map((e) => [e.code, e.phone, e.state])).toEqual([
+            ['CODE0001', '0960000011', 'ok'], ['7710SLOW0002', '', 'warn'], ['7710SLOW0001', '0961112222', 'ok']
+        ]);
+        expect(beeps).toHaveBeenCalledTimes(2);
+    });
     it(`បញ្ជីថ្មីៗ ≤ ${PHONE_VIEW_RECENT_MAX} · ថ្មីនៅលើ · ស្កេនដដែលឡើងលើ មិនស្ទួន · ចាកចេញ ➜ សម្អាត`, () => {
         dataState.scanHistory = ['1', '2', '3', '4', '5'].map((n) => historyItem('h' + n, '09600000' + n + n, 'CODE000' + n)) as any;
         for (const n of ['1', '2', '3', '4', '5']) showScannedPhone('CODE000' + n);

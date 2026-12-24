@@ -1,0 +1,231 @@
+// A863 ៖ ឧបករណ៍មាន Config រួច តែគ្មានគណនីចូល (ផុត ៤ ម៉ោង · បានចាកចេញ) ➜ បុគ្គលិកចុច Setup Link។ App បើកផ្ទាំង PIN ហើយលុប Link ពី URL
+// ➜ ចម្លើយ «គ្មានគណនី» មកដល់ ➜ `showLoginModalWithPrefill()` បិទគ្រប់ផ្ទាំង ➜ Link បាត់ដោយគ្មានសារ។ Link ដែលកំពុងប្រើ
+// ត្រូវនៅពីលើផ្ទាំងចូល ៖ PIN កំពុងវាយ ➜ នៅដដែល · កាត Server បើករួច ➜ សួរ PIN ម្តងទៀត (វគ្គចាស់ចប់ ➜ key ដោះសោត្រូវលុប) ➜ កាតត្រឡប់មកវិញ។
+// Link ដែលបុគ្គលិកបោះបង់ និង PIN របស់មុខងារផ្សេង ➜ បិទដូចមុន។
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../../../ZoeW/src/services/firebase-init', () => ({ initFirebase: vi.fn(), loadSupabaseFb: vi.fn() }));
+vi.mock('../../../../ZoeW/src/services/crypto', async (original) => ({ ...(await original<any>()),
+    verifyStoredPin: async (pin) => pin === '482915', deriveLookupSecretKey: async () => ({ type: 'secret' }), rememberLookupSecretKey: async () => true
+}));
+vi.mock('../../../../ZoeW/src/features/zto-status', async (original) => ({ ...(await original<any>()), scheduleZtoStatusSweep: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/zto-palm-login', async (original) => ({ ...(await original<any>()), refreshZtoPalmSession: vi.fn() }));
+
+import { AppLockScreen } from '../../../../ZoeW/src/app/components/AppLockScreen';
+import { ConfigModal } from '../../../../ZoeW/src/app/components/modals/ConfigModal';
+import { LoginModal } from '../../../../ZoeW/src/app/components/modals/LoginModal';
+import { PinModal } from '../../../../ZoeW/src/app/components/modals/PinModal';
+import { PinSetupModal } from '../../../../ZoeW/src/app/components/modals/PinSetupModal';
+import '../../../../ZoeW/src/app/flush';
+import { sessionUserActionAllowed } from '../../../../ZoeW/src/core/session-verification';
+import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
+import { clearPendingInvite, hasPendingInvite } from '../../../../ZoeW/src/features/account';
+import { applySetupLinkFromUrl, cancelPinEntryFlow, openConfigModal } from '../../../../ZoeW/src/features/config';
+import { requestPinBeforeConfig } from '../../../../ZoeW/src/features/pin';
+import { showLoginModalWithPrefill } from '../../../../ZoeW/src/features/session';
+import { initFirebase } from '../../../../ZoeW/src/services/firebase-init';
+import { closeModal } from '../../../../ZoeW/src/ui/modal';
+import { byId, mount, step, unmount } from './native/react-harness';
+
+const OLD = { supabaseUrl: 'https://old1234.supabase.co', supabaseKey: 'sb_publishable_' + 'o'.repeat(24) };
+const NEW = { supabaseUrl: 'https://new5678.supabase.co', supabaseKey: 'sb_publishable_' + 'n'.repeat(24) };
+const before = window.location.href;
+const stack = () => uiState.modalStack.slice();
+const stored = () => JSON.parse(appLocalStore!.getItem('zoew_firebase_config') || 'null');
+
+function openLink(payload: object) {
+    (window as any).happyDOM.setURL(new URL('/#setup=' + encodeURIComponent(btoa(JSON.stringify(payload))), before).href);
+    step(() => applySetupLinkFromUrl());
+    expect(window.location.hash).toBe('');
+}
+function answerPin() {
+    step(() => {
+        const next = securityState.pinTargetAction as any;
+        closeModal(uiState.modalStack[uiState.modalStack.length - 1]);
+        next();
+    });
+}
+
+const turns = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); step(() => {}); };
+function sdkStillHoldsUser() {
+    firebaseState.auth = { currentUser: { uid: 'old-user' } } as any;
+    firebaseState.sessionExpiryCheck = 'signed-out';
+}
+
+beforeEach(() => {
+    appLocalStore!.clear();
+    appLocalStore!.setItem('zoew_firebase_config', JSON.stringify(OLD));
+    appLocalStore!.setItem('zoew_security_pin_hash', 'saved-pin');
+    clearPendingInvite();
+    firebaseState.auth = null;
+    firebaseState.fb = null;
+    firebaseState.sessionExpiryCheck = 'unknown';
+    viewState.backendKind = 'supabase';
+    step(() => {
+        uiState.modalDisplay = {};
+        uiState.modalStack = [];
+        uiState.isModalOpen = false;
+        uiState.toasts = [];
+        securityState.pinTargetAction = null;
+        securityState.lookupSecretKey = null;
+    });
+    vi.mocked(initFirebase).mockReset();
+    mount(<><LoginModal /><PinModal /><PinSetupModal /><ConfigModal /><AppLockScreen /></>);
+});
+afterEach(() => {
+    unmount();
+    step(() => { uiState.modalDisplay = {}; uiState.modalStack = []; uiState.isModalOpen = false; });
+    securityState.pinTargetAction = null;
+    firebaseState.auth = null;
+    firebaseState.sessionExpiryCheck = 'unknown';
+    (window as any).happyDOM.setURL(before);
+});
+
+describe('A863 ៖ Setup Link លើឧបករណ៍ដែលមិនទាន់ចូលគណនី', () => {
+    it('⛔ PIN កំពុងសួរ ➜ ចម្លើយ «គ្មានគណនី» ➜ ផ្ទាំង PIN នៅពីលើផ្ទាំងចូល ➜ កាត ➜ ភ្ជាប់បាន', () => {
+        openLink({ ...NEW, invite: 'INV-CODE-9' });
+        expect(stack()).toEqual(['pinModal']);
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal', 'pinModal']);
+        answerPin();
+        expect(stack()).toEqual(['loginModal', 'configModal']);
+        expect(byId('configLinkCard').textContent).toContain('new5678.supabase.co');
+        step(() => (byId('configLinkConnectBtn') as HTMLButtonElement).click());
+        expect(stored()).toEqual(NEW);
+        expect(initFirebase).toHaveBeenCalledTimes(1);
+        expect(hasPendingInvite()).toBe(true);
+    });
+
+    it('⛔ ឧបករណ៍មិនទាន់មាន PIN ➜ ផ្ទាំងកំណត់ PIN នៅពីលើផ្ទាំងចូល', () => {
+        appLocalStore!.removeItem('zoew_security_pin_hash');
+        openLink(NEW);
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal', 'pinSetupModal']);
+        answerPin();
+        expect(byId('configLinkCard').textContent).toContain('new5678.supabase.co');
+    });
+
+    it('⛔ ចម្លើយមក ២ ដង (ផុតវគ្គ រួចចាកចេញ) ➜ ផ្ទាំង PIN តែមួយនៅដដែល', () => {
+        openLink(NEW);
+        step(() => showLoginModalWithPrefill());
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal', 'pinModal']);
+        answerPin();
+        expect(byId('configLinkCard').textContent).toContain('new5678.supabase.co');
+    });
+
+    it('⛔ កាត Server បើករួច ➜ វគ្គចប់ ➜ សួរ PIN ម្តងទៀត ➜ កាត Server ដដែលត្រឡប់មកវិញ', () => {
+        openLink(NEW);
+        answerPin();
+        expect(stack()).toEqual(['configModal']);
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal', 'pinModal']);
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal', 'pinModal']);
+        answerPin();
+        expect(stack()).toEqual(['loginModal', 'configModal']);
+        expect(byId('configLinkCard').textContent).toContain('new5678.supabase.co');
+        step(() => (byId('configLinkConnectBtn') as HTMLButtonElement).click());
+        expect(stored()).toEqual(NEW);
+    });
+
+    it('⛔ Link មានកូដអញ្ជើញលើ Server ដដែល ៖ ផ្ទាំង PIN នៅខាងមុខ ➜ ភ្ជាប់ ➜ ទម្រង់ចុះឈ្មោះមានកូដរួច', async () => {
+        const registerAccount = vi.fn(async () => ({ body: { code: 'invite-usable' } }));
+        firebaseState.firebaseConfig = OLD as any;
+        firebaseState.fb = { __supabase: true, registerAccount } as any;
+        firebaseState.auth = { app: {}, currentUser: null } as any;
+        openLink({ ...OLD, invite: 'ABCD-ABCD-ABCD-ABCD-ABCD' });
+        answerPin();
+        expect(hasPendingInvite()).toBe(true);
+        step(() => showLoginModalWithPrefill());
+        for (let i = 0; i < 5; i++) { await new Promise((r) => setTimeout(r, 0)); await turns(); }
+        expect(stack()).toEqual(['loginModal', 'pinModal']);
+        answerPin();
+        step(() => (byId('configLinkConnectBtn') as HTMLButtonElement).click());
+        step(() => showLoginModalWithPrefill());
+        for (let i = 0; i < 5; i++) { await new Promise((r) => setTimeout(r, 0)); await turns(); }
+        expect(viewState.loginMode).toBe('register');
+        expect(stack()).toEqual(['loginModal']);
+        expect((byId('registerInviteInput') as HTMLInputElement).value).toBe('ABCD-ABCD-ABCD-ABCD-ABCD');
+    });
+
+    it('ទិសផ្ទុយ ៖ បុគ្គលិកបោះបង់ផ្ទាំង PIN ឬបិទកាត ➜ Link មិនលោតមកវិញក្រោយចាកចេញ', () => {
+        openLink(NEW);
+        step(() => cancelPinEntryFlow());
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal']);
+        openLink(NEW);
+        answerPin();
+        step(() => closeModal('configModal'));
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal']);
+        step(() => openConfigModal());
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal']);
+        expect(document.getElementById('configLinkCard')).toBe(null);
+    });
+
+    it('ទិសផ្ទុយ ៖ PIN របស់មុខងារផ្សេង ➜ បិទពេលវគ្គចប់ ដូចមុន', () => {
+        step(() => requestPinBeforeConfig(vi.fn(), 'clearHistory'));
+        expect(stack()).toEqual(['pinModal']);
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal']);
+        openLink(NEW);
+        step(() => cancelPinEntryFlow());
+        step(() => requestPinBeforeConfig(vi.fn(), 'config'));
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal']);
+    });
+});
+
+describe('A863 ៖ ការចាកចេញមិនទាន់ចប់ក្នុងឧបករណ៍ (SDK នៅកាន់គណនីចាស់) ➜ ផ្ទាំង PIN និងផ្ទាំងភ្ជាប់ហាងត្រូវដើរ', () => {
+    it('⛔ Link ➜ វាយ PIN ដោយ Enter ➜ កាត ➜ «✅ ភ្ជាប់» ៖ គ្រប់ជំហានដើរតាមប៊ូតុងពិត', async () => {
+        sdkStillHoldsUser();
+        openLink(NEW);
+        step(() => showLoginModalWithPrefill());
+        expect(stack()).toEqual(['loginModal', 'pinModal']);
+        const box = byId('securityPinInput') as HTMLInputElement;
+        box.value = '482915';
+        const enter = new Event('submit', { bubbles: true, cancelable: true });
+        step(() => { box.closest('form')!.dispatchEvent(enter); });
+        expect(enter.defaultPrevented).toBe(true);
+        await turns();
+        expect(stack()).toEqual(['loginModal', 'configModal']);
+        step(() => (byId('configLinkConnectBtn') as HTMLButtonElement).click());
+        expect(stored()).toEqual(NEW);
+        expect(initFirebase).toHaveBeenCalledTimes(1);
+    });
+
+    it('⛔ «បោះបង់» ក្នុងផ្ទាំង PIN បិទវា ➜ នៅសល់ផ្ទាំងចូល', () => {
+        sdkStillHoldsUser();
+        openLink(NEW);
+        step(() => showLoginModalWithPrefill());
+        step(() => byId('pinModal').querySelector<HTMLButtonElement>('.btn-cancel')!.click());
+        expect(stack()).toEqual(['loginModal']);
+    });
+
+    it('⛔ គ្រប់សកម្មភាពក្នុងផ្ទាំង PIN · កំណត់ PIN · ភ្ជាប់ហាង · ស្កេន QR ត្រូវអនុញ្ញាត (បញ្ជីមកពីកូដពិត)', () => {
+        const dir = resolve(process.cwd(), 'src/app/components/modals');
+        const names = ['PinModal', 'PinSetupModal', 'ConfigModal', 'ConfigQrScanModal'].flatMap((file) =>
+            [...readFileSync(resolve(dir, file + '.tsx'), 'utf8').matchAll(/onAct\(["']([A-Za-z]+)["']/g)].map((m) => m[1]));
+        expect(new Set(names).size).toBeGreaterThanOrEqual(15);
+        sdkStillHoldsUser();
+        expect(names.filter((name) => !sessionUserActionAllowed(name))).toEqual([]);
+        expect(['triggerScanAction', 'executeRestoreItem', 'submitPhoneModal', 'openRecentlyDeletedModal', 'openZtoPalmSign'].filter(sessionUserActionAllowed)).toEqual([]);
+    });
+
+    it('⛔ ទម្រង់ដែលសកម្មភាពត្រូវបដិសេធ ➜ Enter មិនផ្ទុកទំព័រឡើងវិញ', () => {
+        sdkStillHoldsUser();
+        expect(sessionUserActionAllowed('submitAppLockForm')).toBe(false);
+        const enter = new Event('submit', { bubbles: true, cancelable: true });
+        step(() => { byId('appLockPinInput').closest('form')!.dispatchEvent(enter); });
+        expect(enter.defaultPrevented).toBe(true);
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+        step(() => { byId('appLockScreen').querySelector('.app-lock-forgot')!.dispatchEvent(click); });
+        expect(click.defaultPrevented).toBe(false);
+    });
+});

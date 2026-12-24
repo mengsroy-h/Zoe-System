@@ -3570,6 +3570,12 @@
     "tools/audit-tools/zoew/tests/setup-link-hashchange.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/bell-over-window.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/setup-lookup.test.tsx": {
       "policy": "zoew-self-verification"
     },

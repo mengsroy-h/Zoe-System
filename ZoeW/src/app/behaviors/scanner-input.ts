@@ -280,7 +280,7 @@ function placeScan({ field, before }: ScanBurst, scan: string): void {
 
 function scannerHoldScope(): boolean {
     if (!uiState.isModalOpen || securityState.appIsLocked || (softKeyboardShown() && !isAndroidDevice())) return false;
-    if (topModal() === 'batchScanModal') return false;
+    if (topModal() === 'batchScanModal') return drawerIsOpen();
     if (topModal() === 'ztoPalmSignModal') return true;
     const active = document.activeElement;
     if (active && MODAL_HOLD_FIELDS.some((name) => elementOf(name) === active)) return true;
@@ -370,7 +370,7 @@ function holdScannerKey(e: KeyboardEvent, at: number, alone: boolean): void {
         e.stopPropagation();
         if (run.path !== 'window') tellCutScan({ ...run, broken: true });
         else if (run.broken || run.paused) tellCutScan(run);
-        else if (!acceptPalmSignBarcode(run.text)) queueScannedCode(run.text);
+        else if (drawerIsOpen() || !acceptPalmSignBarcode(run.text)) queueScannedCode(run.text);
         return;
     }
     const ch = scannerKeyChar(e);

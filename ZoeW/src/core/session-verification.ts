@@ -3,6 +3,14 @@ import { serverClockIsTrustworthy } from './clock';
 import { localAuthSessionCurrent } from '../services/local-logout-intent';
 import { loginBackendScope } from '../features/login-memory';
 
+const SIGNED_OUT_ACTIONS = [
+    'submitLoginForm', 'toggleRememberPassword', 'openRegisterForm', 'openResetPasswordForm', 'submitRegisterForm', 'submitResetPasswordForm', 'backToLoginForm',
+    'logoutApp', 'promptLogout', 'confirmLogout', 'cancelLogout', 'forgetAppLockPin',
+    'submitSecurityPinForm', 'verifySecurityPin', 'runBiometricUnlock', 'cancelPinEntryFlow', 'saveNewSecurityPin', 'cancelPinSetupFlow',
+    'connectPendingSetupLink', 'applySetupLinkFromInput', 'openConfigQrScanner', 'closeConfigQrScanner', 'decodeConfigQrImage',
+    'toggleConfigManual', 'selectConfigBackend', 'saveFirebaseConfig', 'closeModal'
+];
+
 function locallySignedOut() {
     return firebaseState.sessionExpiryCheck === 'signed-out' || !!firebaseState.auth?.currentUser
         && !localAuthSessionCurrent(firebaseState.auth, loginBackendScope(), firebaseState.auth.currentUser);
@@ -15,7 +23,7 @@ export function sessionVerificationRequired() {
 
 export function sessionUserActionAllowed(name) {
     if (!firebaseState.auth?.currentUser) return true;
-    if (locallySignedOut()) return ['submitLoginForm', 'toggleRememberPassword', 'openRegisterForm', 'openResetPasswordForm', 'submitRegisterForm', 'submitResetPasswordForm', 'backToLoginForm', 'logoutApp', 'promptLogout', 'confirmLogout', 'cancelLogout', 'forgetAppLockPin'].includes(name);
+    if (locallySignedOut()) return SIGNED_OUT_ACTIONS.includes(name);
     const clockSettling = !serverClockIsTrustworthy() && firebaseState.serverClockTrusted;
     return !clockSettling && !sessionVerificationRequired() || name === 'retrySessionVerification' || name === 'logoutApp' || name === 'promptLogout' || name === 'confirmLogout' || name === 'cancelLogout';
 }

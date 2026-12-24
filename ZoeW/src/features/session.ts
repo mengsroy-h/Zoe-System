@@ -10,7 +10,7 @@ import { appLocalStore, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { ENTRY_SCAN_MODE_KEY } from '../core/storage-keys';
 import { hasPendingInvite, routePendingInvite } from './account';
 import { cancelPendingLookupUnlock, clearLookupStatus } from './auto-lookup';
-import { isPinFlowPending } from './config';
+import { continueSetupLink, isPinFlowPending, setupLinkInUse } from './config';
 import { forgetRememberedLogin, loginBackendScope, rememberedLoginFor } from './login-memory';
 import { forgetLoginPassword, prefillRememberedPassword } from './password-memory';
 import { closeConfigQrScanner } from './config-qr';
@@ -320,14 +320,16 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
 }
 
 export function showLoginModalWithPrefill() {
+    const setupLink = setupLinkInUse();
     viewState.loginMode = 'login';
     clearSensitiveModalFields(true);
     refreshLiveToasts();
     closeConfigQrScanner();
     MODAL_IDS.forEach((id) => {
-        if (id !== 'loginModal') closeModal(id);
+        if (id !== 'loginModal' && id !== setupLink?.pinWindow) closeModal(id);
     });
     openModalHelper('loginModal');
+    if (setupLink) continueSetupLink(setupLink);
     const scope = loginBackendScope();
     const savedEmail = rememberedLoginFor(scope);
     if (savedEmail) {

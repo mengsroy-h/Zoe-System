@@ -61,8 +61,10 @@ function phoneViewEntries(): PhoneViewEntry[] {
 }
 
 function putPhoneViewEntry(entry: PhoneViewEntry) {
-    viewState.phoneViewRecent = [entry, ...phoneViewEntries().filter((e) => e.seq !== entry.seq && e.code.toUpperCase() !== entry.code.toUpperCase())]
-        .slice(0, PHONE_VIEW_RECENT_MAX);
+    const entries = phoneViewEntries();
+    viewState.phoneViewRecent = entries.some((e) => e.seq === entry.seq)
+        ? entries.map((e) => e.seq === entry.seq ? entry : e)
+        : [entry, ...entries.filter((e) => e.code.toUpperCase() !== entry.code.toUpperCase())].slice(0, PHONE_VIEW_RECENT_MAX);
 }
 
 function phoneViewMoney(value): number {

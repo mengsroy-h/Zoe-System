@@ -46,7 +46,7 @@ keytool -genkeypair -keystore "$WORK/test.p12" -storetype PKCS12 -storepass andr
 "$BUILD_TOOLS/zipalign" -f 4 "$APK" "$WORK/aligned.apk"
 "$BUILD_TOOLS/apksigner" sign --ks "$WORK/test.p12" --ks-pass pass:android --out "$WORK/app.apk" "$WORK/aligned.apk"
 
-# ⛔ RAM 3 GB គ្មាន swap មិនគ្រប់ឲ្យ Android 17 ក្រោយ boot ដំបូង ➜ lowmemorykiller បិទ App រួមទាំង launcher (A853) ➜ 6 GB
+# ⛔ RAM 3 GB មិនគ្រប់ឲ្យ Android 17 ក្រោយ boot ដំបូង ➜ lowmemorykiller បិទ App រួមទាំង launcher (A853) ➜ 6 GB
 "$SDK/emulator/emulator" -avd zoe -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 > "$WORK/emulator.txt" 2>&1 &
 EMULATOR_PID=$!
 ADB="$SDK/platform-tools/adb"

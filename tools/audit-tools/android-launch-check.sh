@@ -46,7 +46,8 @@ keytool -genkeypair -keystore "$WORK/test.p12" -storetype PKCS12 -storepass andr
 "$BUILD_TOOLS/zipalign" -f 4 "$APK" "$WORK/aligned.apk"
 "$BUILD_TOOLS/apksigner" sign --ks "$WORK/test.p12" --ks-pass pass:android --out "$WORK/app.apk" "$WORK/aligned.apk"
 
-"$SDK/emulator/emulator" -avd zoe -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$WORK/emulator.txt" 2>&1 &
+# ⛔ RAM 3 GB គ្មាន swap មិនគ្រប់ឲ្យ Android 17 ក្រោយ boot ដំបូង ➜ lowmemorykiller បិទ App រួមទាំង launcher (A853) ➜ 6 GB
+"$SDK/emulator/emulator" -avd zoe -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 > "$WORK/emulator.txt" 2>&1 &
 EMULATOR_PID=$!
 ADB="$SDK/platform-tools/adb"
 timeout 120 "$ADB" wait-for-device || { tail -20 "$WORK/emulator.txt"; fail 'emulator មិនឆ្លើយ'; }
@@ -59,6 +60,8 @@ done
 [ "$booted" = 1 ] || { tail -20 "$WORK/emulator.txt"; fail 'emulator boot មិនចប់'; }
 "$ADB" shell input keyevent 82 || true
 echo "Android $("$ADB" shell getprop ro.build.version.release | tr -d '\r') (API $("$ADB" shell getprop ro.build.version.sdk | tr -d '\r'))"
+memory() { "$ADB" shell cat /proc/meminfo 2> /dev/null | tr -d '\r' | grep -E '^(MemTotal|MemAvailable|SwapTotal):' | tr -s ' ' | paste -sd' ' || true; }
+echo "RAM ៖ $(memory)"
 "$ADB" shell dumpsys webviewupdate 2>/dev/null | grep -i 'current webview package' || true
 WEBVIEW=$("$ADB" shell dumpsys webviewupdate 2>/dev/null | tr -d '\r' | sed -n 's/.*[Cc]urrent [Ww]eb[Vv]iew package.*, \([0-9]*\)\..*/\1/p' | head -1)
 
@@ -94,10 +97,17 @@ screen() {
 }
 # អ្វីនៅពីលើ App ៖ Activity ដែលនៅមុខ និងលំដាប់ដែលប្រព័ន្ធប្តូរវា
 front() {
+    lowmem
     echo '--- Activity នៅមុខ'; grep -E 'ResumedActivity|mFocusedApp|topActivity=' "$SHOTS/activities.txt" | sort -u | head -12 | cut -c1-200 || true
     echo '--- លំដាប់ Activity'; grep -E 'wm_(set_resumed_activity|on_resume_called|on_paused_called|on_stop_called|task_to_front|create_activity|restart_activity|finish_activity|new_intent|pause_activity)|am_(anr|crash|kill)' "$SHOTS/events.txt" | tail -40 | cut -c1-220 || true
 }
+lowmem() {
+    echo "--- RAM ៖ $(memory)"
+    echo "កម្មវិធីដែល lowmemorykiller បិទ ៖ $(grep -cE "lowmemorykiller *: Kill '" "$SHOTS/logcat.txt" || true)"
+    grep -E "lowmemorykiller *: Kill '($APP|com\.google\.android\.webview)" "$SHOTS/logcat.txt" | head -5 | cut -c1-300 || true
+}
 why() {
+    lowmem
     echo '--- មូលហេតុដែល Android កត់ (exit-info)'; grep -E 'reason=|description=' "$SHOTS/exit-info.txt" | head -20 || true
     echo '--- ព្រឹត្តិការណ៍ process'; grep -E "am_(proc_died|proc_start|kill|crash|anr|low_memory)" "$SHOTS/events.txt" | grep -E "$APP|webview|low_memory" | tail -20 || true
     echo '--- logcat'; grep -E "$APP|libc +:|DEBUG +:|chromium|Render process|lowmemorykiller|AndroidRuntime" "$SHOTS/logcat.txt" | tail -60 | cut -c1-240 || true
@@ -184,4 +194,5 @@ for (const n of nodes) {
 for (const p of problems) console.log('::error::' + p);
 process.exit(problems.length ? 1 : 0);
 NODE
+lowmem
 echo "✅ App បើក និងបើកឡើងវិញបាន · គ្មាន crash · plugin ផ្ទុកគ្រប់"

@@ -623,6 +623,7 @@ function absentScanCanBeFenced(handle: PendingScanHandle, base: ScanOperation) {
 async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation) {
     const admission: { untouched: boolean; unsure?: boolean } = { untouched: false };
     try {
+        if (!createScanEvidenceJournal(appLocalStore, 2).holds(handle.record)) return;
         let operation = await readOperationNode(handle, base, SCAN_OPERATIONS_ROOT + '/' + base.id);
         if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, admission);
         if (operation === null && unsentScans.has(base.id)) {
@@ -635,8 +636,8 @@ async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation)
         else if (operation.phase === 'prepared') {
             const row = await readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
             if (scanPendingMatches(row, operation)) await finalizeScanOperation(handle, operation, row);
-            else if (!row?.scanPending) await cancelScanOperation(handle);
-            else scanHeld(handle);
+            else if (row?.scanPending && barcodeEntriesOf(row.barcodes).some(({ barcode }) => barcode?.scanIntent === operation.id)) scanHeld(handle);
+            else await cancelScanOperation(handle);
         } else await cancelScanOperation(handle);
     } catch (e) { scanHeld(handle, false); }
 }

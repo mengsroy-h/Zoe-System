@@ -10,8 +10,8 @@ import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import {
     SCAN_EVIDENCE_DROP_CODES_MAX, SCAN_RECOVERY_AFTER_FAILURE_MS, claimScanOperation, commitScanBatchOnServer, resolveRetainedScanEvidence, resumePendingScanOperations
 } from '../../../../ZoeW/src/services/scan-operation';
-import { SCAN_EVIDENCE_LOCK_PREFIX, pendingScanScope, preparePendingScan, releasePendingScan, warnPendingScans } from '../../../../ZoeW/src/services/scan-pending';
-import { BIRTH, CODE, DAY, H, M, MONTH, OPS, PENDING, R, ROW, closeBench, createBench, type Bench } from './helpers/scan-operation-bench';
+import { SCAN_EVIDENCE_LOCK_PREFIX, finishPendingScan, pendingScanScope, preparePendingScan, releasePendingScan, warnPendingScans } from '../../../../ZoeW/src/services/scan-pending';
+import { BIRTH, CODE, DAY, H, M, MONTH, OPS, PENDING, PHONE, R, ROW, closeBench, createBench, type Bench } from './helpers/scan-operation-bench';
 
 /**
  * ការស្តារការស្កេនដែលជាប់ ៖ ស្វ័យប្រវត្តិ (`resumePendingScanOperations()`) និងផ្លូវចេញរបស់ម្ចាស់ (`resolveRetainedScanEvidence()`)។
@@ -26,6 +26,8 @@ const phase = (id: string) => bench.evidence(id)?.phase;
 /** ការស្កេនដែល App បិទមុនចប់ */
 const orphan = (change: any = {}) => { const handle = bench.start(change); releasePendingScan(handle); return handle; };
 const gate = () => { let open!: () => void; const wait = new Promise<void>(resolve => { open = resolve; }); return { wait, open }; };
+const captured = () => (window as any).ZoeErrors.capture.mock.calls.filter((call: any[]) => call[1]?.context === 'resolveRetainedScanEvidence').map((call: any[]) => call[1]);
+const done = (finished: number, dropped: number, kept: number) => ({ status: 'done', finished, dropped, kept });
 
 describe('resumePendingScanOperations ៖ តាមស្ថានភាពលើ Server', () => {
     it('គ្មាន operation (Firebase) ➜ HOLD មិនសរសេរ', async () => {
@@ -60,7 +62,18 @@ describe('resumePendingScanOperations ៖ តាមស្ថានភាពល�
         expect([phase(wanted.id), bench.money(), bench.memory.get(opPath(wanted.id)).phase, bench.memory.get(R + '/' + CODE)]).toEqual([undefined, SEEDED, 'cancelled', null]);
     });
 
-    it('prepared ៖ ជួរកាន់សញ្ញាផ្សេង ➜ HOLD មិនបោះបង់', async () => {
+    describe('prepared មិនទាន់ដាក់ជួរ ហើយជួរភ្ញៀវនោះកំពុងរង់ចាំការស្កេនផ្សេង (A846)', () => {
+        const theirs = (): any => ({ id: ROW, phone: PHONE, scanDate: DAY, isClosed: false, count: 1, cod: 1, dod: 0, barcodes: [{ code: 'THEIRS001', cod: 1, dod: 0, scanIntent: 'scan_' + '1'.repeat(32) }],
+            scanPending: { intent: 'scan_' + '1'.repeat(32), actorUid: 'other', code: 'THEIRS001', birth: BIRTH, slot: '0', payloadHash: 'a'.repeat(64) } });
+        const seed = async () => { const handle = orphan({ mode: SCAN_QUEUE_MODE }), { wanted } = await bench.staged(handle), row = theirs(); bench.memory.put(H + '/' + ROW, row); return { wanted, row }; };
+        const freed = (id: string, row: any) => expect([phase(id), bench.memory.get(opPath(id)).phase, bench.memory.get(PENDING + '/' + id), bench.memory.get(R + '/' + CODE), bench.memory.get(H + '/' + ROW), bench.money(), scanQueueState.rows.map((item: any) => item.code)])
+            .toEqual([undefined, 'cancelled', null, null, row, SEEDED, [CODE]]);
+
+        it('ការស្តារ ➜ បោះបង់ ដោះសោ Barcode កញ្ចប់ត្រឡប់មកជួរ «📥» មិនប៉ះជួរភ្ញៀវ', async () => { const { wanted, row } = await seed(); await resumePendingScanOperations(); freed(wanted.id, row); });
+        it('ម្ចាស់ចេញ ➜ បញ្ចប់ដូចគ្នា មិនលុបភស្តុតាងទុក Barcode ជាប់សោ', async () => { const { wanted, row } = await seed(); expect([await resolveRetainedScanEvidence(), captured()]).toEqual([done(1, 0, 0), []]); freed(wanted.id, row); });
+    });
+
+    it('prepared ៖ កញ្ចប់នេះក្នុងជួរ តែជួរកាន់សញ្ញាផ្សេង ➜ HOLD មិនបោះបង់', async () => {
         const handle = orphan(), { wanted, row } = await bench.staged(handle);
         bench.memory.put(H + '/' + ROW, { ...row, scanPending: { ...row.scanPending, intent: 'scan_' + '1'.repeat(32) } }); await resumePendingScanOperations();
         expect([phase(wanted.id), bench.money(), bench.memory.get(opPath(wanted.id)).phase]).toEqual(['hold', SEEDED, 'prepared']);
@@ -159,6 +172,14 @@ describe('resumePendingScanOperations ៖ ម្តងមួយ', () => {
         const slow = resumePendingScanOperations(); await vi.advanceTimersByTimeAsync(3 * DB_OP_TIMEOUT_MS); await slow;
         expect([bench.count(opPath(first)), bench.count(opPath(second))]).toEqual([2, 0]);
         void resumePendingScanOperations(); await vi.advanceTimersByTimeAsync(0); expect(bench.count(opPath(second))).toBe(1); await vi.advanceTimersByTimeAsync(3 * DB_OP_TIMEOUT_MS);
+    });
+
+    it.each([['Supabase', true], ['Firebase', false]])('%s ៖ ការស្កេនដែលបិទភស្តុតាងរួច ពេលវេនស្តាររង់ចាំការស្កេនមុន ➜ មិនសរសេរ ឬអានអ្វីឲ្យវាលើ Server', async (_name, supabase) => {
+        if (supabase) (bench.sdk as any).commitScanOperations = async () => null;
+        orphan(); const live = bench.start({ code: 'BENCH0002' }), path = opPath(live.record.id);
+        bench.hooks.read = () => { finishPendingScan(live, 'not-started'); }; bench.hooks.update = (_path, patch) => patch[path]?.phase === 'cancelled' ? 'lost' : undefined;
+        await resumePendingScanOperations();
+        expect([bench.count(path), bench.memory.get(path), bench.memory.get(PENDING + '/' + live.record.id), phase(live.record.id)]).toEqual([0, null, null, undefined]);
     });
 
     it('ចូលគណនីវិញ ➜ វេនចាស់មិនស្តារការស្កេនបន្ទាប់', async () => {
@@ -269,9 +290,6 @@ describe('ប្រាប់បុគ្គលិកពេលបោះបង់'
 });
 
 describe('resolveRetainedScanEvidence ៖ ផ្លូវចេញរបស់ម្ចាស់', () => {
-    const captured = () => (window as any).ZoeErrors.capture.mock.calls.filter((call: any[]) => call[1]?.context === 'resolveRetainedScanEvidence').map((call: any[]) => call[1]);
-    const done = (finished: number, dropped: number, kept: number) => ({ status: 'done', finished, dropped, kept });
-
     it.each([
         ['គ្មានគណនី', () => { (firebaseState.auth as any).currentUser = null; }], ['គ្មាន database', () => { firebaseState.db = null as any; }], ['គ្មាន SDK', () => { firebaseState.fb = null as any; }],
         ['ដាច់បណ្តាញ', () => { firebaseState.isDatabaseConnected = false; }],
@@ -320,7 +338,7 @@ describe('resolveRetainedScanEvidence ៖ ផ្លូវចេញរបស់�
     it('Server គ្មាន · ខុសរូបរាង · ជាប់ prepared ➜ លុប ហើយរាយការណ៍ស្ថានភាព Server ម្តង', async () => {
         const none = orphan(), odd = orphan({ code: 'BENCH0002' }), stuck = orphan({ code: 'BENCH0003' });
         bench.memory.put(opPath(odd.record.id), { bad: 1 });
-        const wanted = await bench.prepared(stuck); bench.memory.put(opPath(wanted.id), wanted); bench.memory.put(H + '/' + ROW, { id: ROW, scanPending: { intent: 'other' } });
+        const wanted = await bench.prepared(stuck); bench.memory.put(opPath(wanted.id), wanted); bench.memory.put(H + '/' + ROW, { id: ROW, barcodes: [{ code: 'BENCH0003', scanIntent: wanted.id }], scanPending: { intent: 'other' } });
         expect(await resolveRetainedScanEvidence()).toEqual(done(0, 3, 0));
         const [report, ...more] = captured(); expect(more).toEqual([]);
         expect(report).toMatchObject({ zone: 'money', count: 3, kept: 0 });

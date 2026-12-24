@@ -3510,6 +3510,9 @@
     "tools/audit-tools/zoew/tests/scan-month-coordination.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-operation-fault-fuzz.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scan-operation-import.test.ts": {
       "policy": "zoew-self-verification"
     },

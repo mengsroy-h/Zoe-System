@@ -113,6 +113,16 @@ it('a browser that silently keeps a record ➜ the terminal marker stays, so the
     expect(rows.size).toBe(0);
 });
 
+it('holds() agrees with list(): only an unresolved record of its own scope, version and id is still recoverable (A845)', () => {
+    const { storage, rows } = memory(); const journal = createScanEvidenceJournal(storage, 2); const handle = journal.prepare(scope, payload); const other = journal.prepare(scope, { ...payload, barcode: 'ZTO100002' });
+    const agrees = () => { const listed = journal.list(scope).some((row) => row.id === handle.id); expect(journal.holds(handle)).toBe(listed); return listed; };
+    expect([agrees(), journal.holds({ ...handle, scope: scope + 'x' }), createScanEvidenceJournal(storage, 1).holds(handle)]).toEqual([true, false, false]);
+    journal.appendPhase(handle, { phase: 'hold' }); expect(agrees()).toBe(true);
+    const remove = storage.removeItem; storage.removeItem = () => {}; journal.finish(handle, 'compensated-and-release-confirmed');
+    expect([agrees(), [...rows.keys()].some((key) => key.endsWith(handle.id + ':prepared'))]).toEqual([false, true]);
+    storage.removeItem = remove; journal.finish(handle, 'compensated-and-release-confirmed'); expect([agrees(), journal.holds(other)]).toEqual([false, true]);
+});
+
 it('a failed terminal persist leaves all unresolved evidence intact', () => {
     const { storage, rows } = memory(); const journal = createScanEvidenceJournal(storage); const handle = journal.prepare(scope, payload);
     journal.appendPhase(handle, { phase: 'pending' }); const before = [...rows];

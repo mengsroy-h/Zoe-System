@@ -177,6 +177,9 @@ export function createScanEvidenceJournal(storage: Storage | null | undefined, v
             }
             return rows;
         },
+        holds(handle: ScanEvidenceHandle) {
+            return read(baseOf(handle) + 'prepared') !== null && !terminalOf(handle);
+        },
         finish(handle: ScanEvidenceHandle, proof: ScanEvidenceProof) {
             if (!proofs.includes(proof)) throw failure('Scan evidence completion proof missing');
             if (terminalOf(handle)) { clear(handle); return true; }

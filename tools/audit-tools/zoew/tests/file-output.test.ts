@@ -103,7 +103,7 @@ describe('APK Android', () => {
 
     it('អ្នកប្រើបិទផ្ទាំងចែករំលែក ➜ មិនមែនកំហុស · ចែករំលែកធ្លាក់ពិត ➜ ប្រាប់អ្នកហៅ', async () => {
         phone.answer = new Error('Share canceled');
-        await expect(Promise.resolve(saveTextFile('a', 'a.csv', 'text/csv'))).resolves.toBeUndefined();
+        await expect(Promise.resolve(saveTextFile('a', 'a.csv', 'text/csv')), 'A902 ៖ `false` ➜ អ្នកហៅមិនប្រកាស «✅ ជោគជ័យ»').resolves.toBe(false);
         phone.answer = new Error('No activity found');
         await expect(Promise.resolve(saveTextFile('a', 'a.csv', 'text/csv'))).rejects.toThrow('No activity found');
         expect(phone.shared.length).toBe(2);

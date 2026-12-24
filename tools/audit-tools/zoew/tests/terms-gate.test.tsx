@@ -10,23 +10,20 @@
  *    ការវាស់ build ផលិតកម្មពិត (ឧបករណ៍ថ្មី ➜ គ្មាន navbar) នៅក្នុង `npm run smoke`។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-const phone = vi.hoisted(() => ({ android: false, back: new Set<() => void>(), minimize: vi.fn(async () => {}), style: vi.fn(async (_options: { style: string; bar?: string }) => {}) }));
-vi.mock('../../../../ZoeW/src/platform/native', async (orig) => ({ ...(await orig<any>()), isNativeAndroid: () => phone.android }));
-vi.mock('@capacitor/app', () => ({ App: {
-    minimizeApp: phone.minimize,
-    addListener: async (name: string, run: () => void) => { if (name === 'backButton') phone.back.add(run); return { remove: async () => { phone.back.delete(run); } }; }
-} }));
-vi.mock('@capacitor/core', async (orig) => ({ ...(await orig<any>()), SystemBarsStyle: { Dark: 'DARK', Light: 'LIGHT', Default: 'DEFAULT' }, SystemBarType: { StatusBar: 'StatusBar', NavigationBar: 'NavigationBar' }, SystemBars: { setStyle: phone.style } }));
-
-import { TermsGate } from '../../../../ZoeW/src/app/components/TermsGate';
 import { uiState } from '../../../../ZoeW/src/core/state';
+import { TermsGate } from '../../../../ZoeW/src/app/components/TermsGate';
 import { SELLER_TELEGRAM_HANDLE } from '../../../../ZoeW/src/app/components/shell/SellerTelegramLink';
 import { TERMS_SECTIONS, TERMS_VERSION, TERMS_VERSION_LABEL, termsAccepted } from '../../../../ZoeW/src/core/terms';
 import { TERMS_ACCEPT_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { byId, mount, step, unmount } from './native/react-harness';
 
-const native = vi.hoisted(() => ({ minimizeApp: vi.fn(async () => {}) }));
+const phone = vi.hoisted(() => ({ back: new Set<() => void>(), style: vi.fn(async (_options: { style: string; bar?: string }) => {}) }));
+const native = vi.hoisted(() => ({
+    minimizeApp: vi.fn(async () => {}),
+    addListener: async (name: string, run: () => void) => { if (name === 'backButton') phone.back.add(run); return { remove: async () => { phone.back.delete(run); } }; }
+}));
 vi.mock('@capacitor/app', () => ({ App: native }));
+vi.mock('@capacitor/core', () => ({ SystemBarsStyle: { Dark: 'DARK', Light: 'LIGHT', Default: 'DEFAULT' }, SystemBars: { setStyle: phone.style } }));
 
 let layout = { scrollHeight: 1200, clientHeight: 400 };
 const saved: Record<string, PropertyDescriptor | undefined> = {};
@@ -53,6 +50,9 @@ function scrollBodyTo(top: number): void {
         body.dispatchEvent(new Event('scroll', { bubbles: true }));
     });
 }
+
+/* Vitest ប្រគល់ module ពិតឲ្យ `import()` ទី ២ ដែលមកមុន `import()` ទី ១ ចប់ ➜ រង់ចាំការចុះឈ្មោះស្តាប់ Back សិន */
+const listening = () => vi.waitFor(() => expect(phone.back.size).toBe(1));
 
 function click(id: string): void {
     step(() => { byId(id).click(); });
@@ -143,6 +143,7 @@ describe('ផ្ទាំងលក្ខខណ្ឌប្រើប្រាស�
         (window as any).Capacitor = { isNativePlatform: () => platform === 'android', getPlatform: () => platform };
         try {
             mount(<TermsGate onAccept={() => {}} />);
+            if (times) await listening();
             click('termsDeclineBtn');
             expect(native.minimizeApp).not.toHaveBeenCalled();
             click('termsLeaveBtn');
@@ -166,25 +167,24 @@ describe('ផ្ទាំងលក្ខខណ្ឌប្រើប្រាស�
 
 describe('App Android ៖ ផ្ទាំងលក្ខខណ្ឌមុន App ចាប់ផ្តើម', () => {
     const stage = () => byId('termsGate').getAttribute('data-terms-stage');
-    const listening = () => vi.waitFor(() => expect(phone.back.size).toBe(1));
     const back = async () => { await listening(); step(() => { for (const run of [...phone.back]) run(); }); };
-    beforeEach(() => { phone.android = true; phone.minimize.mockClear(); phone.style.mockClear(); });
-    afterEach(async () => { phone.android = false; uiState.themeDark = false; unmount(); await vi.waitFor(() => expect(phone.back.size).toBe(0)); });
+    beforeEach(() => { (window as any).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' }; native.minimizeApp.mockClear(); phone.style.mockClear(); });
+    afterEach(async () => { delete (window as any).Capacitor; uiState.themeDark = false; unmount(); await vi.waitFor(() => expect(phone.back.size).toBe(0)); });
 
     it('⛔ Back ៖ អានលក្ខខណ្ឌ ➜ បង្រួម App · ផ្ទាំងសួរ ➜ បិទផ្ទាំងសួរ · ក្រោយ «ចាកចេញ» ➜ បង្រួម App · មិនកត់ key', async () => {
         mount(<TermsGate onAccept={() => {}} />);
         await back();
-        expect(phone.minimize).toHaveBeenCalledTimes(1);
+        expect(native.minimizeApp).toHaveBeenCalledTimes(1);
         expect(stage()).toBe('read');
         click('termsDeclineBtn');
         await back();
         expect(stage()).toBe('read');
-        expect(phone.minimize).toHaveBeenCalledTimes(1);
+        expect(native.minimizeApp).toHaveBeenCalledTimes(1);
         click('termsDeclineBtn');
         click('termsLeaveBtn');
-        await vi.waitFor(() => expect(phone.minimize).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(native.minimizeApp).toHaveBeenCalledTimes(2));
         await back();
-        expect(phone.minimize).toHaveBeenCalledTimes(3);
+        expect(native.minimizeApp).toHaveBeenCalledTimes(3);
         expect(stage()).toBe('left');
         expect(localStorage.getItem(TERMS_ACCEPT_KEY)).toBe(null);
     });
@@ -196,7 +196,7 @@ describe('App Android ៖ ផ្ទាំងលក្ខខណ្ឌមុន Ap
         const run = [...phone.back][0];
         unmount();
         step(run);
-        expect(phone.minimize).not.toHaveBeenCalled();
+        expect(native.minimizeApp).not.toHaveBeenCalled();
         mount(<TermsGate onAccept={() => {}} />);
         unmount();
         await new Promise((done) => setTimeout(done, 20));
@@ -214,7 +214,7 @@ describe('App Android ៖ ផ្ទាំងលក្ខខណ្ឌមុន Ap
     }
 
     it('web និង iPhone ៖ មិនហៅមុខងារទូរស័ព្ទ', async () => {
-        phone.android = false;
+        delete (window as any).Capacitor;
         mount(<TermsGate onAccept={() => {}} />);
         await new Promise((done) => setTimeout(done, 20));
         expect(phone.back.size).toBe(0);

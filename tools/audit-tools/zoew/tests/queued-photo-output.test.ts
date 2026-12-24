@@ -1,10 +1,10 @@
 import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { saveOriginalQueuedPhoto } from '../../../../ZoeW/src/platform/queued-photo-output';
-const mocks = vi.hoisted(() => ({ native: false, download: vi.fn(), excuse: vi.fn(), write: vi.fn(), remove: vi.fn(), share: vi.fn(), stat: vi.fn(), uri: vi.fn(), read: vi.fn() }));
+const mocks = vi.hoisted(() => ({ native: false, download: vi.fn(), excuse: vi.fn(), excuseEnd: vi.fn(), write: vi.fn(), remove: vi.fn(), share: vi.fn(), stat: vi.fn(), uri: vi.fn(), read: vi.fn() }));
 vi.mock('../../../../ZoeW/src/platform/native', () => ({ isNativeApp: () => mocks.native }));
 vi.mock('../../../../ZoeW/src/platform/document-io', () => ({ downloadObjectUrl: mocks.download }));
-vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: mocks.excuse }));
+vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: mocks.excuse, endAppLockExcuse: mocks.excuseEnd }));
 vi.mock('@capacitor/filesystem', () => ({ Filesystem: { writeFile: mocks.write, deleteFile: mocks.remove, stat: mocks.stat, getUri: mocks.uri, readFile: mocks.read }, Directory: { Cache: 'CACHE' } }));
 vi.mock('@capacitor/share', () => ({ Share: { share: mocks.share } }));
 const bytes = new Uint8Array([255, 216, 255, 225, 0, 255, 128, 1, 255, 217]);
@@ -134,4 +134,13 @@ it('ម្ចាស់ចាស់កំពុងសរសេរ ម្ចាស
     expect(mocks.write).toHaveBeenCalledTimes(1); finish(); await first;
     expect(mocks.share).not.toHaveBeenCalled(); expect(mocks.remove).toHaveBeenCalledTimes(1);
     expect(await saveOriginalQueuedPhoto(photo, 'queue-A.jpg', () => true)).toBe('shared');
+});
+it('Android ៖ ការលើកលែងសោ App ចប់ពេលផ្ទាំង share ចប់ ទោះចែករំលែករួច បោះបង់ ឬកំហុស', async () => {
+    mocks.native = true; mocks.excuse.mockReturnValue(77);
+    for (const answer of [async () => ({}), async () => { throw new Error('Share canceled'); }, async () => { throw new Error('busy'); }]) {
+        mocks.excuseEnd.mockClear();
+        mocks.share.mockImplementation(async () => { expect(mocks.excuseEnd).not.toHaveBeenCalled(); return answer(); });
+        await saveOriginalQueuedPhoto(photo, 'queue-A.jpg', () => true).catch(() => {});
+        expect(mocks.excuseEnd).toHaveBeenCalledExactlyOnceWith(77);
+    }
 });

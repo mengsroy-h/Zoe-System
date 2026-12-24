@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type UIEvent } from 'react';
+import { uiState } from '../../core/state';
 import { TERMS_EFFECTIVE_DATE, TERMS_SECTIONS, TERMS_VERSION, TERMS_VERSION_LABEL, recordTermsAccepted } from '../../core/terms';
 import { isNativeAndroid } from '../../platform/native';
 import { AppIconMark } from './shell/AppIconMark';
@@ -17,10 +18,40 @@ function minimizeNativeApp(): void {
     import('@capacitor/app').then(({ App }) => App.minimizeApp()).catch(() => {});
 }
 
+function holdNativeBack(close: () => boolean): () => void {
+    if (!isNativeAndroid()) return () => {};
+    let gone = false;
+    let release = () => {};
+    import('@capacitor/app').then(async ({ App }) => {
+        if (gone) return;
+        const handle = await App.addListener('backButton', () => { if (!gone && !close()) App.minimizeApp().catch(() => {}); });
+        release = () => { handle.remove().catch(() => {}); };
+        if (gone) release();
+    }).catch(() => {});
+    return () => {
+        gone = true;
+        release();
+    };
+}
+
+function matchNativeBars(): void {
+    if (!isNativeAndroid()) return;
+    import('@capacitor/core').then(({ SystemBars, SystemBarsStyle }) =>
+        SystemBars.setStyle({ style: uiState.themeDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light })).catch(() => {});
+}
+
 export function TermsGate({ onAccept }: { onAccept: () => void }) {
     const [stage, setStage] = useState<Stage>('read');
     const [atEnd, setAtEnd] = useState(false);
     const body = useRef<HTMLDivElement>(null);
+    const stageNow = useRef<Stage>(stage);
+    useEffect(() => { stageNow.current = stage; }, [stage]);
+    useEffect(matchNativeBars, []);
+    useEffect(() => holdNativeBack(() => {
+        if (stageNow.current !== 'confirm') return false;
+        setStage('read');
+        return true;
+    }), []);
     useEffect(() => {
         if (stage !== 'read') return undefined;
         const check = () => { if (reachedEnd(body.current)) setAtEnd(true); };

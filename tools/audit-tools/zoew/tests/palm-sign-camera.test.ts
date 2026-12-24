@@ -9,9 +9,9 @@ import {
 } from '../../../../ZoeW/src/services/palm-sign-camera';
 import { readCanvasSymbols } from '../../../../ZoeW/src/services/scan-engine';
 import { attachPalmSignStream, videoElement } from '../../../../ZoeW/src/app/refs';
-import { noteAppLockExcuse } from '../../../../ZoeW/src/features/app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from '../../../../ZoeW/src/features/app-lock';
 import { createScratchCanvas, loadScratchImage } from '../../../../ZoeW/src/platform/document-io';
-vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: vi.fn(() => 41), endAppLockExcuse: vi.fn() }));
 vi.mock('../../../../ZoeW/src/core/clock', () => ({ getServerNow: () => Date.now() }));
 vi.mock('../../../../ZoeW/src/services/network', () => ({ withTimeout: (work: Promise<unknown>) => work }));
 vi.mock('../../../../ZoeW/src/core/state', () => ({ scanState: { currentStream: null, codeReader: null, nativeDetector: null } }));
@@ -23,6 +23,7 @@ let stream: MediaStream;
 let frameNumber: number;
 beforeEach(() => {
     vi.mocked(noteAppLockExcuse).mockClear();
+    vi.mocked(endAppLockExcuse).mockClear();
     stopTrack = vi.fn();
     stream = { getTracks: () => [{ stop: stopTrack }], getVideoTracks: () => [{ readyState: 'live' }] } as any;
     scanState.currentStream = null;
@@ -515,3 +516,34 @@ it('📍 GPS callback ពីផ្ទាំងដែលបិទរួច មិ
         expect(palmSignCurrentFix()).toMatchObject({ lat: 12.3, lng: 105.4 });
     } finally { second(); }
 });
+
+// ⛔ ការលើកលែងសោ App គ្របតែប្រអប់សុំសិទ្ធិ ៖ ចម្លើយមកដល់ ឬផ្ទាំងបិទ ➜ ការលើកលែងចប់ (មុនកែ នៅសល់ ៦០ វិនាទី ➜ ដាក់ App ចុះ ហើយត្រឡប់មកវិញ App មិនចាក់សោ)
+for (const refused of [false, true]) {
+    it('🔒 កាមេរ៉ា Sign ' + (refused ? 'ត្រូវបានបដិសេធ' : 'បើករួច') + ' ➜ ការលើកលែងសោចប់', async () => {
+        let answer!: () => void;
+        vi.mocked(navigator.mediaDevices.getUserMedia).mockReturnValue(new Promise((yes, no) => { answer = () => (refused ? no(new Error('denied')) : yes(stream)); }));
+        const onError = vi.fn();
+        const close = startPalmSignCamera(vi.fn(), onError);
+        await vi.waitFor(() => expect(noteAppLockExcuse).toHaveBeenCalledOnce());
+        expect(endAppLockExcuse).not.toHaveBeenCalled();
+        answer();
+        await vi.waitFor(() => (refused ? expect(onError).toHaveBeenCalled() : expect(attachPalmSignStream).toHaveBeenCalledWith(stream)));
+        expect(endAppLockExcuse).toHaveBeenCalledWith(41);
+        close();
+    });
+}
+for (const how of ['ទទួលកូអរដោនេ', 'បដិសេធ', 'បិទផ្ទាំងមុនចម្លើយ']) {
+    it('🔒 សំណួរសិទ្ធិទីតាំង ៖ ' + how + ' ➜ ការលើកលែងសោចប់', async () => {
+        let ok!: (p: unknown) => void, no!: (e: { code: number }) => void;
+        const watchPosition = vi.fn((yes, fail) => { ok = yes; no = fail; return 31; });
+        vi.stubGlobal('navigator', { geolocation: { watchPosition, clearWatch: vi.fn() }, permissions: { query: async () => ({ state: 'prompt' }) } });
+        const stop = startPalmSignLocation();
+        await vi.waitFor(() => expect(watchPosition).toHaveBeenCalledOnce());
+        expect(endAppLockExcuse).not.toHaveBeenCalled();
+        if (how === 'ទទួលកូអរដោនេ') ok({ coords: { latitude: 12.3, longitude: 105.4, accuracy: 10 } });
+        else if (how === 'បដិសេធ') no({ code: 1 });
+        else stop();
+        expect(endAppLockExcuse).toHaveBeenCalledWith(41);
+        stop();
+    });
+}

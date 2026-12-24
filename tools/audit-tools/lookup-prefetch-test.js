@@ -576,7 +576,7 @@ scenario('ការស្វែងរកស្វ័យប្រវត្តិ 
             const heldDecl = (SRC.match(/^ *const lookupAnswersHeldWhileSaving = .*$/m) || [])[0];
             vm.runInContext(shippedDecl(heldDecl, 'lookupAnswersHeldWhileSaving', 'const lookupAnswersHeldWhileSaving = new Map();'), ctx);
             ['clearLookupStatus', 'openModalHelper', 'closeModal', 'isPinFlowPending',
-                'requestPinBeforeConfig', 'capturePinFlow', 'unlockLookupSecretForPin', 'completePinUnlock'].forEach((n) => {
+                'requestPinBeforeConfig', 'capturePinFlow', 'keepLookupKeyInUse', 'unlockLookupSecretForPin', 'completePinUnlock'].forEach((n) => {
                 const fnSrc = sliceFn(n);
                 ok('រកឃើញ function ' + n + '() សម្រាប់ខ្សែសង្វាក់ PIN', !!fnSrc);
                 if (fnSrc) vm.runInContext(fnSrc, ctx);

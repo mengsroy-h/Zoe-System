@@ -6,10 +6,20 @@
  *    · «មិនយល់ព្រម» ➜ ផ្ទាំងបញ្ជាក់ ➜ «អានម្តងទៀត» ឬ «ចាកចេញ» ➜ មិនកត់ key · មិនហៅ `onAccept`
  *    · កំណែផ្សេង (ឬ key ខូច) ➜ មិនរាប់ថាយល់ព្រម ➜ ផ្ទាំងបង្ហាញម្តងទៀត
  *    · ទំនាក់ទំនង = Telegram អ្នកលក់ដដែលនឹងប្រអប់ Config/Activation (`SELLER_TELEGRAM_HANDLE`)
+ *    · App Android ៖ `App` មិនទាន់ mount ➜ គ្មាននរណាស្តាប់ Back និងកំណត់ពណ៌ម៉ោង/ថ្មលើអេក្រង់ ➜ ផ្ទាំងនេះធ្វើខ្លួនឯង (A879)
  *    ការវាស់ build ផលិតកម្មពិត (ឧបករណ៍ថ្មី ➜ គ្មាន navbar) នៅក្នុង `npm run smoke`។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+const phone = vi.hoisted(() => ({ android: false, back: new Set<() => void>(), minimize: vi.fn(async () => {}), style: vi.fn(async (_options: { style: string; bar?: string }) => {}) }));
+vi.mock('../../../../ZoeW/src/platform/native', async (orig) => ({ ...(await orig<any>()), isNativeAndroid: () => phone.android }));
+vi.mock('@capacitor/app', () => ({ App: {
+    minimizeApp: phone.minimize,
+    addListener: async (name: string, run: () => void) => { if (name === 'backButton') phone.back.add(run); return { remove: async () => { phone.back.delete(run); } }; }
+} }));
+vi.mock('@capacitor/core', async (orig) => ({ ...(await orig<any>()), SystemBarsStyle: { Dark: 'DARK', Light: 'LIGHT', Default: 'DEFAULT' }, SystemBarType: { StatusBar: 'StatusBar', NavigationBar: 'NavigationBar' }, SystemBars: { setStyle: phone.style } }));
+
 import { TermsGate } from '../../../../ZoeW/src/app/components/TermsGate';
+import { uiState } from '../../../../ZoeW/src/core/state';
 import { SELLER_TELEGRAM_HANDLE } from '../../../../ZoeW/src/app/components/shell/SellerTelegramLink';
 import { TERMS_SECTIONS, TERMS_VERSION, TERMS_VERSION_LABEL, termsAccepted } from '../../../../ZoeW/src/core/terms';
 import { TERMS_ACCEPT_KEY } from '../../../../ZoeW/src/core/storage-keys';
@@ -133,5 +143,63 @@ describe('ផ្ទាំងលក្ខខណ្ឌប្រើប្រាស�
         expect(termsAccepted()).toBe(false);
         localStorage.setItem(TERMS_ACCEPT_KEY, String(TERMS_VERSION));
         expect(termsAccepted()).toBe(true);
+    });
+});
+
+describe('App Android ៖ ផ្ទាំងលក្ខខណ្ឌមុន App ចាប់ផ្តើម', () => {
+    const stage = () => byId('termsGate').getAttribute('data-terms-stage');
+    const listening = () => vi.waitFor(() => expect(phone.back.size).toBe(1));
+    const back = async () => { await listening(); step(() => { for (const run of [...phone.back]) run(); }); };
+    beforeEach(() => { phone.android = true; phone.minimize.mockClear(); phone.style.mockClear(); });
+    afterEach(async () => { phone.android = false; uiState.themeDark = false; unmount(); await vi.waitFor(() => expect(phone.back.size).toBe(0)); });
+
+    it('⛔ Back ៖ អានលក្ខខណ្ឌ ➜ បង្រួម App · ផ្ទាំងសួរ ➜ បិទផ្ទាំងសួរ · ក្រោយ «ចាកចេញ» ➜ បង្រួម App · មិនកត់ key', async () => {
+        mount(<TermsGate onAccept={() => {}} />);
+        await back();
+        expect(phone.minimize).toHaveBeenCalledTimes(1);
+        expect(stage()).toBe('read');
+        click('termsDeclineBtn');
+        await back();
+        expect(stage()).toBe('read');
+        expect(phone.minimize).toHaveBeenCalledTimes(1);
+        click('termsDeclineBtn');
+        click('termsLeaveBtn');
+        await vi.waitFor(() => expect(phone.minimize).toHaveBeenCalledTimes(2));
+        await back();
+        expect(phone.minimize).toHaveBeenCalledTimes(3);
+        expect(stage()).toBe('left');
+        expect(localStorage.getItem(TERMS_ACCEPT_KEY)).toBe(null);
+    });
+
+    it('«យល់ព្រម» ➜ ផ្ទាំងលែងស្តាប់ Back (App ស្តាប់ខ្លួនឯង) ទោះការចុះឈ្មោះស្តាប់មកក្រោយផ្ទាំងបាត់', async () => {
+        layout = { scrollHeight: 400, clientHeight: 400 };
+        mount(<TermsGate onAccept={() => {}} />);
+        await listening();
+        const run = [...phone.back][0];
+        unmount();
+        step(run);
+        expect(phone.minimize).not.toHaveBeenCalled();
+        mount(<TermsGate onAccept={() => {}} />);
+        unmount();
+        await new Promise((done) => setTimeout(done, 20));
+        expect(phone.back.size).toBe(0);
+    });
+
+    for (const dark of [false, true]) {
+        it('⛔ ម៉ោង និងថ្មលើអេក្រង់មើលឃើញលើផ្ទៃ' + (dark ? 'ងងឹត' : 'ភ្លឺ'), async () => {
+            uiState.themeDark = dark;
+            mount(<TermsGate onAccept={() => {}} />);
+            await listening();
+            const last = (bar: string) => phone.style.mock.calls.map(([o]) => o).filter((o) => !o.bar || o.bar === bar).at(-1)?.style;
+            expect([last('StatusBar'), last('NavigationBar')]).toEqual(dark ? ['DARK', 'DARK'] : ['LIGHT', 'LIGHT']);
+        });
+    }
+
+    it('web និង iPhone ៖ មិនហៅមុខងារទូរស័ព្ទ', async () => {
+        phone.android = false;
+        mount(<TermsGate onAccept={() => {}} />);
+        await new Promise((done) => setTimeout(done, 20));
+        expect(phone.back.size).toBe(0);
+        expect(phone.style).not.toHaveBeenCalled();
     });
 });

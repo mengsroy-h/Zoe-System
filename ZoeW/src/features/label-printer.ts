@@ -217,8 +217,31 @@ function errorText(e: unknown): string {
     const msg = String((e && (e as any).message) || e || '');
     if (/cancel/i.test(msg)) return 'បោះបង់ការជ្រើសម៉ាស៊ីន';
     if (/permission|denied|not allowed/i.test(msg)) return '⚠️ App មិនទាន់មានសិទ្ធិ Bluetooth — សូមអនុញ្ញាតក្នុងការកំណត់ទូរស័ព្ទ';
-    if (/disabled|not enabled|bluetooth.*off/i.test(msg)) return '⚠️ Bluetooth បិទ — សូមបើក Bluetooth ហើយភ្ជាប់ម្តងទៀត';
-    return '⚠️ ' + (msg || 'ភ្ជាប់មិនបាន');
+    if (/disabled|not enabled|bluetooth.*off|(adapter|BLE is) not available/i.test(msg)) return '⚠️ Bluetooth បិទ — សូមបើក Bluetooth ហើយភ្ជាប់ម្តងទៀត';
+    return '⚠️ ភ្ជាប់មិនបាន — សូមបើកម៉ាស៊ីនព្រីន ដាក់ឱ្យជិតទូរស័ព្ទ ហើយភ្ជាប់ម្តងទៀត' + (msg ? ' (' + msg + ')' : '');
+}
+
+const PRINTER_FAULT_TEXT: Readonly<Record<number, string>> = {
+    1: 'គម្របម៉ាស៊ីនបើក — សូមបិទគម្រប',
+    2: 'អស់ក្រដាស — សូមដាក់ក្រដាសស្លាក',
+    3: 'ថ្មម៉ាស៊ីនខ្សោយ — សូមសាកថ្ម',
+    4: 'ថ្មម៉ាស៊ីនមានបញ្ហា — សូមសាកថ្ម',
+    5: 'ម៉ាស៊ីនបោះបង់ការព្រីន',
+    7: 'ម៉ាស៊ីនក្តៅពេក — សូមរង់ចាំឱ្យត្រជាក់',
+    8: 'អស់ក្រដាស — សូមដាក់ក្រដាសស្លាក',
+    9: 'ម៉ាស៊ីនកំពុងរវល់ — សូមរង់ចាំ ១ ភ្លែត',
+    16: 'ក្រដាសស្លាកមិនត្រូវនឹងម៉ាស៊ីន',
+    27: 'ក្រដាសស្លាកជាប់ — សូមបើកគម្របរៀបក្រដាសឡើងវិញ'
+};
+
+const PRINTER_PHYSICAL_FAULTS: readonly number[] = [1, 2, 3, 4, 7, 8, 16, 27];
+
+function printFaultText(e: unknown): string {
+    const code = Number((e as any)?.reasonId);
+    if (code > 0) return PRINTER_FAULT_TEXT[code] || 'ម៉ាស៊ីនប្រាប់កំហុស ' + code;
+    const msg = String((e as any)?.message || e || '');
+    if (/channel is closed|timeout|timed out|gatt|not connected|disconnected/i.test(msg)) return 'Bluetooth មិនឆ្លើយ — សូមដាក់ទូរស័ព្ទឱ្យជិតម៉ាស៊ីន';
+    return msg;
 }
 
 function clientPaper(client: NiimbotAbstractClient): LabelPaper {
@@ -446,14 +469,15 @@ async function runQueue(): Promise<void> {
                 }
             } catch (e) {
                 if (printerRuntime.session === session) for (const job of batch) if (job.autoKey) printerRuntime.printed.delete(job.autoKey);
-                const slow = packed && progress.sent && printerRuntime.client === client && client.isConnected();
+                const physical = PRINTER_PHYSICAL_FAULTS.includes(Number((e as any)?.reasonId));
+                const slow = packed && progress.sent && !physical && printerRuntime.client === client && client.isConnected();
                 if (slow && link) {
                     printerRuntime.packFailed = client;
                     applyFastSend(client);
                 }
                 if (printerRuntime.session === session) {
                     const what = batch.length > 1 ? batch.length + ' ស្លាក (ចុងក្រោយ ' + last + ')' : last;
-                    setPrinter({ note: '⚠️ ព្រីនមិនចេញ ' + what + ' — ' + String((e as any)?.message || e) + (slow ? ' · ⚡ បិទសម្រាប់ការភ្ជាប់នេះ ➜ ផ្ញើម្តងមួយជួរ' : '') });
+                    setPrinter({ note: '⚠️ ព្រីនមិនចេញ ' + what + ' — ' + printFaultText(e) + (slow ? ' · ⚡ បិទសម្រាប់ការភ្ជាប់នេះ ➜ ផ្ញើម្តងមួយជួរ' : '') });
                 }
             } finally {
                 if (link) link.linkBusy();

@@ -4,7 +4,7 @@ const { video, frames, decode, connect, toast } = vi.hoisted(() => ({
     frames: [] as Array<() => void>, decode: vi.fn(), connect: vi.fn(), toast: vi.fn()
 }));
 vi.mock('../../../../ZoeW/src/app/refs', () => ({ videoElement: () => video, setFieldValue: vi.fn() }));
-vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: vi.fn() }));
+vi.mock('../../../../ZoeW/src/features/app-lock', () => ({ noteAppLockExcuse: vi.fn(), endAppLockExcuse: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/config', () => ({ connectSetupPayload: connect, parseSetupLinkText: () => ({ parsed: { config: 'old' } }) }));
 vi.mock('../../../../ZoeW/src/ui/modal', () => ({ openModalHelper: vi.fn(), closeModal: vi.fn() }));
 vi.mock('../../../../ZoeW/src/ui/toast', () => ({ showToast: toast, reannounceOrShowToast: toast }));

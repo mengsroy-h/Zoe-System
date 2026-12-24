@@ -15,9 +15,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pn = vi.hoisted(() => {
     const listeners: Record<string, (x: any) => void> = {};
+    const phonePermission = async () => ({ receive: JSON.parse(localStorage.getItem('zoew_push_v1') || '{}').on === true ? 'granted' : 'prompt' });
     const api = {
         listeners,
-        checkPermissions: vi.fn(async () => ({ receive: 'prompt' })),
+        phonePermission,
+        checkPermissions: vi.fn(phonePermission),
         requestPermissions: vi.fn(async () => ({ receive: 'granted' })),
         createChannel: vi.fn(async () => {}),
         register: vi.fn(async () => {}),
@@ -122,7 +124,7 @@ beforeEach(() => {
     setPartialBackendFixtureValue(firebaseState, "fb", {}); setPartialBackendFixtureValue(firebaseState, "db", {}); firebaseState.sessionExpiryCheck = 'live';
     acceptFixtureSession();
     uiState.pushStatus = 'unknown';
-    Object.assign(pushRuntime, { nativeListeners: false, nativeEnabling: false, nativeWanted: false, scheduleAttemptAt: 0, scheduleInFlight: false, nativePendingToken: '', webKeyChecked: false, offSends: new Set() });
+    Object.assign(pushRuntime, { nativeListeners: false, nativeEnabling: false, nativeWanted: false, nativePermission: '', scheduleAttemptAt: 0, scheduleInFlight: false, nativePendingToken: '', webKeyChecked: false, offSends: new Set() });
     pushNativeBuild.fcm = true;
     setLicense(LICENSE);
     delete (window as any).Capacitor;
@@ -488,6 +490,80 @@ describe('APK (FCM)', () => {
         expect(posts.filter((x) => x.op === 'unsubscribe').length).toBeGreaterThanOrEqual(2);
     });
 
+    it('⛔ ការជូនដំណឹងត្រូវបានបិទក្នុង Settings របស់ទូរស័ព្ទ ➜ មិនបន្តប្រកាស «បើករួច» · អនុញ្ញាតវិញ ➜ on វិញដោយខ្លួនឯង', async () => {
+        stubServer();
+        const saved = { on: true, kind: 'fcm', token: 'fcmToken:' + 'n'.repeat(40), syncedAt: Date.now(), shop: '' };
+        localStorage.setItem(PUSH_STATE_KEY, JSON.stringify(saved));
+        const phone = { receive: 'granted' };
+        const settled = async (times: number) => {
+            await vi.waitFor(() => expect(pn.checkPermissions).toHaveBeenCalledTimes(times));
+            await new Promise((r) => setTimeout(r, 0));
+        };
+        pn.checkPermissions.mockImplementation(async () => ({ receive: phone.receive }));
+        try {
+            refreshPushStatus();
+            expect(uiState.pushStatus, 'មិនទាន់ដឹងចម្លើយ').toBe('on');
+            await settled(1);
+            expect(uiState.pushStatus).toBe('on');
+            let asked = 1;
+            for (const [receive, status] of [['denied', 'denied'], ['granted', 'on'], ['prompt', 'off'], ['granted', 'on'], ['prompt-with-rationale', 'off'], ['denied', 'denied']]) {
+                phone.receive = receive;
+                refreshPushStatus();
+                await settled(++asked);
+                expect(uiState.pushStatus, receive).toBe(status);
+            }
+            const seen: string[] = [];
+            const stop = uiState.subscribe(() => { seen.push(uiState.pushStatus); });
+            refreshPushStatus();
+            await settled(++asked);
+            stop();
+            expect(seen, 'មិនលោត «✅» រវាងការពិនិត្យពីរ').not.toContain('on');
+            await ensureNativePushListeners();
+            await pn.listeners.registration({ value: saved.token });
+            await vi.waitFor(() => expect(posts.some((x) => x.op === 'subscribe')).toBe(true));
+            await new Promise((r) => setTimeout(r, 0));
+            expect(uiState.pushStatus, 'token ថ្មីមិនប្រែស្ថានភាពទៅ on ពេលទូរស័ព្ទនៅបិទ').toBe('denied');
+            expect(JSON.parse(localStorage.getItem(PUSH_STATE_KEY)!)).toMatchObject({ on: true, token: saved.token });
+        } finally {
+            pn.checkPermissions.mockImplementation(pn.phonePermission);
+        }
+    });
+
+    it('⛔ ចម្លើយសិទ្ធិដែលមកយឺត មិនជាន់លើចម្លើយថ្មី ឬការបិទដែលកើតក្រោយ · សួរមិនបាន ➜ ស្ថានភាពនៅដដែល', async () => {
+        stubServer();
+        const on = JSON.stringify({ on: true, kind: 'fcm', token: 'fcmToken:' + 'n'.repeat(40), syncedAt: Date.now(), shop: '' });
+        const tick = () => new Promise((r) => setTimeout(r, 0));
+        const answers: ((x: any) => void)[] = [];
+        localStorage.setItem(PUSH_STATE_KEY, on);
+        pn.checkPermissions.mockImplementation(() => new Promise((r) => { answers.push(r); }));
+        try {
+            refreshPushStatus();
+            await vi.waitFor(() => expect(answers.length).toBe(1));
+            refreshPushStatus();
+            await vi.waitFor(() => expect(answers.length).toBe(2));
+            answers[1]({ receive: 'granted' });
+            await tick();
+            answers[0]({ receive: 'denied' });
+            await tick();
+            expect(uiState.pushStatus, 'ចម្លើយចាស់').toBe('on');
+            refreshPushStatus();
+            await vi.waitFor(() => expect(answers.length).toBe(3));
+            expect(await disablePush()).toBe(true);
+            answers[2]({ receive: 'denied' });
+            await tick();
+            expect(uiState.pushStatus, 'បិទរួច').toBe('off');
+            pushRuntime.nativePermission = '';
+            localStorage.setItem(PUSH_STATE_KEY, on);
+            pn.checkPermissions.mockImplementation(() => Promise.reject(new Error('plugin')));
+            refreshPushStatus();
+            await tick();
+            await tick();
+            expect(uiState.pushStatus, 'សួរមិនបាន').toBe('on');
+        } finally {
+            pn.checkPermissions.mockImplementation(pn.phonePermission);
+        }
+    });
+
     it('⛔ មិនដែលបើក ➜ token ពី FCM auto-init ពេល boot មិនចុះឈ្មោះ server ហើយមិនប្រកាស «បើករួច»', async () => {
         stubServer();
         refreshPushStatus();
@@ -544,6 +620,15 @@ describe('APK (FCM)', () => {
             pn.checkPermissions.mockResolvedValueOnce({ receive: 'granted' });
             expect(await enablePush()).toBe(true);
             expect(securityState.appLockExcuseAt).toBe(0);
+            // A875 ៖ សំណើឆ្លើយដោយគ្មានប្រអប់ (App មិនផ្អាក) ➜ ការលើកលែងចប់ជាមួយសំណើ
+            for (const receive of ['granted', 'denied']) {
+                await disablePush();
+                Object.assign(securityState, { appIsLocked: false, appLockVeiled: false, appLockAwayNoted: false, appLockExcuseAt: 0 });
+                pn.checkPermissions.mockResolvedValueOnce({ receive: 'prompt' });
+                pn.requestPermissions.mockResolvedValueOnce({ receive });
+                expect(await enablePush()).toBe(receive === 'granted');
+                expect(securityState.appLockExcuseAt).toBe(0);
+            }
         } finally {
             appLocalStore.removeItem('zoew_security_pin_hash');
             Object.assign(securityState, { appIsLocked: false, appLockVeiled: false, appLockAwayNoted: false, appLockExcuseAt: 0 });

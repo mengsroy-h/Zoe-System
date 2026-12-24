@@ -6154,6 +6154,9 @@
     "tools/audit-tools/zoew/tests/android-web-keyboard.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/app-lock-excuse-end.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/src/domain/package-count-guard.ts": {
       "policy": "zoew-app"
     },
@@ -6161,6 +6164,9 @@
       "policy": "zoew-app"
     },
     "tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/export-share-cancel.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/package-count-guard.test.ts": {

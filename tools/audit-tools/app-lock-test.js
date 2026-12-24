@@ -943,17 +943,41 @@ async function withTimeout(promise, ms, label) {
 
         await group('១៧. ⛔ ការរើសឯកសារ (label ➜ input[type=file]) ➜ **មិនចាក់សោ**', async () => {
             await unlockFresh();
-            const clicked = await page.evaluate(() => {
+            const clickPicker = () => page.evaluate(() => {
                 const label = document.querySelector('label[for="fileInput"]');
                 if (!label) return false;
                 label.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
                 return true;
             });
+            // បញ្ជីរើសឯកសាររបស់ទូរស័ព្ទនៅបើក ខណៈ App នៅពីក្រោយ ៖ `change`/`cancel` មកក្រោយត្រឡប់វិញប៉ុណ្ណោះ។
+            // ⛔ បើគ្មានអ្នកស្តាប់ `filechooser` ➜ browser គ្មានអេក្រង់បិទបញ្ជីភ្លាម ➜ `cancel` មកមុនការចាកចេញ (មិនមែនលំដាប់ពិត)។
+            const picker = page.waitForEvent('filechooser', { timeout: 10000 });
+            picker.catch(() => {});
+            const clicked = await clickPicker();
             check(clicked, 'រកឃើញប៊ូតុង «យក Barcode ពីរូបភាព» ពិតក្នុង App', clicked);
+            const chooser = await picker;
             await leaveApp();
             await returnToApp();
             const s = await state();
             check(!s.bodyLocked, '⛔ ត្រឡប់មកក្រោយរើសរូបភាព ➜ មិនសុំ PIN', s);
+            await chooser.setFiles([]);
+            await leaveApp();
+            await returnToApp();
+            const later = await state();
+            check(later.bodyLocked, '⛔ ទិសផ្ទុយ ៖ រើសរូបចប់ រួចចេញពី App ➜ ចាក់សោដដែល', later);
+
+            // iPhone ៖ បញ្ជីរើសរូបបើកពីលើ App (App មិនលាក់) ➜ បិទវា រួចចេញពី App ➜ ត្រូវចាក់សោ។
+            await unlockFresh();
+            const closed = page.evaluate(() => new Promise((done) => {
+                document.addEventListener('cancel', () => done(true), { capture: true, once: true });
+                setTimeout(done, 8000, false);
+            }));
+            await clickPicker();
+            check(await closed, 'បញ្ជីរើសរូបបិទ ដោយ App មិនបានលាក់', '');
+            await leaveApp();
+            await returnToApp();
+            const after = await state();
+            check(after.bodyLocked, '⛔ បិទបញ្ជីរើសរូបដោយមិនបានចេញពី App រួចចេញពី App ➜ ចាក់សោ', after);
         });
 
         await group('១៨. ⛔ គ្មាន PIN ➜ ចាកចេញ/ត្រឡប់មក ➜ **មិនចាក់សោសោះ** (ទិសផ្ទុយ)', async () => {

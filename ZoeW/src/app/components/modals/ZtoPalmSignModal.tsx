@@ -1,9 +1,9 @@
 import { palmSignLocation, palmSignPhotoFromFile, startPalmSignCamera, startPalmSignLocation, subscribePalmSignLocation } from '../../../services/palm-sign-camera';
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { palmSignState, type PalmSignResult } from '../../../core/palm-sign-state';
-import { dataState, uiState } from '../../../core/state';
+import { dataState, securityState, uiState } from '../../../core/state';
 import { noteAppLockExcuse } from '../../../features/app-lock';
-import { acceptPalmSignBarcode, cancelPalmSignConfirmation, confirmPalmSignWarning, checkZtoPalmSignStages, palmSignCodeOf, palmSignScannedMoney, palmSignWantsFrame, recheckZtoPalmSign, removePalmSignScan, setPalmSignName, submitZtoPalmSign } from '../../../features/zto-palm-sign';
+import { acceptPalmSignBarcode, cancelPalmSignConfirmation, confirmPalmSignWarning, checkZtoPalmSignStages, flushSignWaiting, palmSignBlocked, palmSignCodeOf, palmSignProvenInZto, palmSignReady, palmSignScannedMoney, palmSignWantsFrame, recheckZtoPalmSign, removePalmSignScan, setPalmSignName, submitZtoPalmSign } from '../../../features/zto-palm-sign';
 import { closeModal } from '../../../ui/modal';
 import { useStoreFields, useStoreValue } from '../../hooks/useStore';
 import { Modal } from './Modal';
@@ -17,8 +17,10 @@ function codeView(code: string, v, confirming: boolean): CodeView {
     const result: PalmSignResult | undefined = v.results.find((row) => row.code === code);
     const dispatch: PalmSignResult | undefined = v.dispatchResults.find((row) => row.code === code);
     const photo = !!v.photos[code];
+    const blocked = palmSignBlocked(code);
+    if (blocked) return { tone: 'is-warn', text: blocked };
     if (result) {
-        if (result.state === 'queued') return { tone: 'is-warn', text: result.message };
+        if (result.state === 'queued') return palmSignProvenInZto(code) ? { tone: 'is-ok', text: '✅ ZTO Sign រួច' } : { tone: 'is-warn', text: result.message };
         if (result.state === 'signed') return { tone: result.saved === false ? 'is-warn' : 'is-ok', text: result.message };
         return { tone: result.state === 'unknown' || confirming ? 'is-warn' : 'is-error', text: result.message };
     }
@@ -60,18 +62,19 @@ function SignForm() {
     const [cameraEpoch, setCameraEpoch] = useState(0);
     const [locationStatus, setLocationStatus] = useState(palmSignLocation.status);
     const viewport = usePalmSignViewport();
+    const locked = useStoreValue(securityState, (s) => s.appIsLocked);
     const signedOf = (code: string) => v.results.some((r) => r.code === code && r.state === 'signed');
     const allReceived = v.codes.length > 0 && v.codes.every(signedOf);
     const disabled = v.busy || preparing || !!v.confirmation;
     const canScan = !disabled && !allReceived;
-    const ready = v.selectedCodes.filter((code) => v.checked[code] && v.photos[code] && !signedOf(code) && v.dispatchResults.some((r) => r.code === code && r.state === 'dispatched' && r.proof)
-        && !v.results.some((r) => r.code === code && ['unknown', 'queued'].includes(r.state)));
+    const ready = v.selectedCodes.filter(palmSignReady);
     const scanned = v.codes.filter((code) => v.photos[code] || signedOf(code)).length;
     const needsName = !allReceived && !v.signMan.trim();
     const idle = v.busy ? 'កំពុង Sign ក្នុង ZTO…' : preparing ? 'កំពុងអានរូបភាព…' : v.confirmation ? 'រង់ចាំការបញ្ជាក់កញ្ចប់'
         : allReceived ? '✅ ZTO បញ្ជាក់ការទទួលរួចហើយ' : 'កាមេរ៉ាផ្អាក';
     useEffect(() => subscribePalmSignLocation(() => setLocationStatus(palmSignLocation.status)), []);
     useEffect(() => startPalmSignLocation(), [cameraEpoch]);
+    useEffect(() => { if (!locked) void flushSignWaiting(); }, [locked]);
     useEffect(() => {
         if (!canScan) return;
         return startPalmSignCamera((code, photo) => acceptPalmSignBarcode(code, photo),
@@ -156,7 +159,7 @@ function SignForm() {
                             {v.problemScans[code] ? <CodeNote title={'⚠️ ស្កេនបញ្ហា · ' + v.problemScans[code].time} text={v.problemScans[code].message} /> : null}
                             {v.warnings[code] ? <CodeNote title="⚠️ សារព្រមានពី ZTO" text={v.warnings[code]} /> : null}
                         </span>
-                        {photo && !signedOf(code) ? <button type="button" className="palm-sign-remove" disabled={disabled} aria-label={'ដករូប ' + code}
+                        {photo && !v.results.some((r) => r.code === code && r.state !== 'failed') ? <button type="button" className="palm-sign-remove" disabled={disabled} aria-label={'ដករូប ' + code}
                             onClick={() => removePalmSignScan(code)}>✕</button> : null}
                     </div></Fragment>;
                 })}

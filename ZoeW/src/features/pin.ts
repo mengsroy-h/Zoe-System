@@ -280,9 +280,20 @@ export async function verifySecurityPin() {
     }
 }
 
+async function keepLookupKeyInUse(key) {
+    const held = securityState.lookupSecretKey;
+    try {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, held, iv));
+        return held;
+    } catch (e) {
+        return key;
+    }
+}
+
 export async function unlockLookupSecretForPin(pin, savedPin, isCurrent) {
     if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash') !== savedPin) return false;
-    const key = await deriveLookupSecretKey(pin);
+    const key = await keepLookupKeyInUse(await deriveLookupSecretKey(pin));
     if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash') !== savedPin) return false;
     securityState.lookupSecretKey = key;
     await rememberLookupSecretKey(key);

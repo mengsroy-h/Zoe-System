@@ -542,19 +542,30 @@ describe('App Lock ↔ Login Palm (ម្ចាស់គម្រោង ៖ «�
         expect(sentKeys()).toEqual([PROXY_KEY, PROXY_KEY, PROXY_KEY, PROXY_KEY, 'typed-proxy-key-abcdef0123456789']);
         expect(viewState.palmLoginConnected).toBe(true);
     });
-    it('ចាក់សោម្តងទៀតពេល Login កំពុងរត់ ➜ ចម្លើយចាស់បោះចោល ហើយប្រាប់ឲ្យ Login ម្តងទៀត · ⛔ មិនមែនសារសោខុស', async () => {
+    async function lockDuringLogin(leftAgain: boolean) {
         let release!: (value: Response) => void;
         vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { release = resolve; })));
         credentials();
         const work = submitZtoPalmLogin();
         await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
         act(() => showAppLockScreen());
+        if (leftAgain) securityState.lookupSecretKey = null;
         await act(async () => { expect(await completeAppUnlock(PIN)).toBe(true); });
         release(success());
         await act(async () => { await work; });
         expect(sentKeys()).toEqual([PROXY_KEY]);
-        expect(viewState.palmLoginStatus).toContain('Login ZTO ម្តងទៀត');
         expect(viewState.palmLoginStatus).not.toContain('សោភ្ជាប់ ZoeW មិនត្រឹមត្រូវ');
+    }
+    it('ចាក់សោម្តងទៀតពេល Login កំពុងរត់ · វាយ PIN ដដែល ➜ ចម្លើយ Login ប្រើបាន · មិនបាច់ Login ម្តងទៀត (A882)', async () => {
+        await lockDuringLogin(false);
+        expect(viewState.palmLoginConnected).toBe(true);
+        expect(viewState.palmLoginStatus).toContain('✅'); expect(viewState.palmLoginStatus).not.toContain('Login ZTO ម្តងទៀត');
+        expect(JSON.parse(appLocalStore.getItem('zoew_lookup_api_config')!).palmTokenEnc).toBeTruthy();
+    });
+    it('ចាក់សោម្តងទៀតពេល Login កំពុងរត់ · សោក្នុងអង្គចងចាំត្រូវបោះបង់ (ចេញម្តងទៀតពីអេក្រង់ PIN) ➜ ចម្លើយចាស់បោះចោល ហើយប្រាប់ឲ្យ Login ម្តងទៀត · ⛔ មិនមែនសារសោខុស', async () => {
+        await lockDuringLogin(true);
+        expect(viewState.palmLoginStatus).toContain('Login ZTO ម្តងទៀត');
+        expect(viewState.palmLoginConnected).not.toBe(true);
     });
     it('ភ្លេច PIN ➜ PIN ថ្មី ៖ សោចាស់អានមិនបាន ➜ មិនផ្ញើសោខុស ហើយសុំវាយ · វាយ ➜ ផ្ញើត្រូវ', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => success()));

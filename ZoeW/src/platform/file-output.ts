@@ -1,8 +1,10 @@
 import { downloadObjectUrl } from './document-io';
-import { noteAppLockExcuse } from '../features/app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from '../features/app-lock';
 import { isNativeApp } from './native';
 
-export function saveWorkbook(wb: any, filename: string): Promise<void> | void {
+export const SHARE_CLOSED_NOTICE = 'ℹ️ ផ្ទាំងចែករំលែកបានបិទ — បើឯកសារមិនទាន់បានរក្សាទុក ឬផ្ញើ សូម Export ម្តងទៀត។';
+
+export function saveWorkbook(wb: any, filename: string): Promise<boolean> | void {
     if (!isNativeApp()) {
         XLSX.writeFile(wb, filename, { bookSST: true });
         return;
@@ -11,7 +13,7 @@ export function saveWorkbook(wb: any, filename: string): Promise<void> | void {
     return shareNativeFile(filename, base64);
 }
 
-export function saveTextFile(text: string, filename: string, mimeType: string): Promise<void> | void {
+export function saveTextFile(text: string, filename: string, mimeType: string): Promise<boolean> | void {
     if (!isNativeApp()) {
         const blob = new Blob([text], { type: mimeType });
         const url = URL.createObjectURL(blob);
@@ -43,7 +45,7 @@ export function printCurrentView(jobName: string, isCurrent: () => boolean = () 
                 await resumed.remove();
                 return;
             }
-            noteAppLockExcuse();
+            const excuse = noteAppLockExcuse();
             printing = true;
             try {
                 await Printer.printWebView({ name: jobName });
@@ -51,6 +53,8 @@ export function printCurrentView(jobName: string, isCurrent: () => boolean = () 
                 resumed.remove();
                 if (isCurrent()) window.dispatchEvent(new Event(PRINT_RETURNED_EVENT));
                 throw e;
+            } finally {
+                endAppLockExcuse(excuse);
             }
         });
 }
@@ -65,7 +69,7 @@ function utf8ToBase64(text: string): string {
     return btoa(binary);
 }
 
-async function shareNativeFile(filename: string, base64: string): Promise<void> {
+async function shareNativeFile(filename: string, base64: string): Promise<boolean> {
     const [{ Filesystem, Directory }, { Share }] = await Promise.all([
         import('@capacitor/filesystem'),
         import('@capacitor/share')
@@ -76,12 +80,15 @@ async function shareNativeFile(filename: string, base64: string): Promise<void> 
         directory: Directory.Cache,
         recursive: true
     });
-    noteAppLockExcuse();
+    const excuse = noteAppLockExcuse();
     try {
         await Share.share({ title: filename, files: [written.uri], dialogTitle: 'រក្សាទុក ឬផ្ញើឯកសារ' });
+        return true;
     } catch (e) {
         const message = String((e && (e as any).message) || '');
-        if (/cancel/i.test(message)) return;
+        if (/cancel/i.test(message)) return false;
         throw e;
+    } finally {
+        endAppLockExcuse(excuse);
     }
 }

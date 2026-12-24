@@ -17,7 +17,7 @@ import { getFilteredDataByDate } from '../ui/more-menu';
 import { scanConfirmedBarcodes, scanPendingSlot } from '../domain/scan-protocol';
 import { rowOperationActive } from '../services/row-operation-lock';
 import { showToast } from '../ui/toast';
-import { PRINT_RETURNED_EVENT, printCurrentView, saveTextFile, saveWorkbook } from '../platform/file-output';
+import { PRINT_RETURNED_EVENT, SHARE_CLOSED_NOTICE, printCurrentView, saveTextFile, saveWorkbook } from '../platform/file-output';
 
 export const EXPORT_LIBS = {
     xlsx: { url: './vendor/xlsx.full.min.js' }
@@ -190,8 +190,8 @@ export async function exportDataAsExcel() {
         ws['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 10 }];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'ប្រវត្តិ');
-        await saveWorkbook(wb, filename);
-        showToast("✅ បាន Export ជា Excel ជោគជ័យ!");
+        const saved = await saveWorkbook(wb, filename);
+        showToast(saved === false ? SHARE_CLOSED_NOTICE : "✅ បាន Export ជា Excel ជោគជ័យ!");
     } catch (e) {
         console.error("Excel export failed:", e);
         if (window.ZoeErrors) ZoeErrors.capture(e, { context: "Excel export failed:" });
@@ -314,7 +314,7 @@ export function exportDataAsCsvForSheets() {
     const doneMessage = "✅ បាន Export ជា CSV ជោគជ័យ! បើក Google Sheets ➜ File ➜ Import ដើម្បីនាំចូល";
     const saved = saveTextFile(csvContent, getExportFilenameBase() + '.csv', 'text/csv;charset=utf-8;');
     if (!saved) { showToast(doneMessage); return; }
-    saved.then(() => showToast(doneMessage), (e) => {
+    saved.then((shared) => showToast(shared === false ? SHARE_CLOSED_NOTICE : doneMessage), (e) => {
         console.error("CSV export failed:", e);
         if (window.ZoeErrors) ZoeErrors.capture(e, { context: "CSV export failed:" });
         showToast(exportFailureMessage(e));

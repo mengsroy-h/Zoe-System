@@ -1,6 +1,6 @@
 import { downloadObjectUrl } from './document-io';
 import { isNativeApp } from './native';
-import { noteAppLockExcuse } from '../features/app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from '../features/app-lock';
 
 const nativePaths = new Set<string>();
 
@@ -53,7 +53,7 @@ export async function saveOriginalQueuedPhoto(base64: string, filename: string, 
                 if (isCurrent() && (typeof cached.data !== 'string' || atob(cached.data) !== binary)) throw new Error('photo:cache');
             }
             if (isCurrent()) {
-                noteAppLockExcuse();
+                const excuse = noteAppLockExcuse();
                 if (isCurrent()) {
                     try {
                         handedOff = true;
@@ -63,6 +63,8 @@ export async function saveOriginalQueuedPhoto(base64: string, filename: string, 
                         if (!isCurrent()) result = 'stale';
                         else if (/cancel/i.test(String((error as { message?: unknown })?.message || ''))) result = 'cancelled';
                         else throw error;
+                    } finally {
+                        endAppLockExcuse(excuse);
                     }
                 }
             }

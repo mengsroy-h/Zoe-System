@@ -77,6 +77,11 @@ export function appLockShouldArm() {
 
 export function noteAppLockExcuse() {
     securityState.appLockExcuseAt = Date.now();
+    return securityState.appLockExcuseAt;
+}
+
+export function endAppLockExcuse(excuse = securityState.appLockExcuseAt) {
+    if (securityState.appLockExcuseAt === excuse) securityState.appLockExcuseAt = 0;
 }
 
 export function noteAppLockAway() {

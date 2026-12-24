@@ -32,6 +32,7 @@ const activeJobs = new Map<string, Promise<void>>();
 let lifecycle: LifecycleScope | null = null;
 const busyActions = new Set<string>();
 const receiptConfirmedAt = new Map<string, number>();
+const endedLeases = new Map<string, number>();
 const SIGNED_CLOSE_FRESH_MS = 600000;
 const PHOTO_GRACE_MS = 300000;
 const SIGN_QUEUE_WAIT_MS = 600000;
@@ -85,15 +86,19 @@ async function waitForPhoto(op: NonNullable<ReturnType<typeof context>>, value: 
 }
 
 function palmSignBackgroundOpen() {
-    if (!documentIsHidden()) { hiddenSince = 0; return false; }
+    if (!documentIsHidden() && !securityState.appLockVeiled) { hiddenSince = 0; return false; }
     if (!isNativeAndroid()) return false;
     if (!hiddenSince) hiddenSince = Date.now();
     return elapsedSince(hiddenSince) < SIGN_BACKGROUND_MAX_MS;
 }
 
-function veiled() {
+function lockStopsSign() {
     const open = palmSignBackgroundOpen();
-    return securityState.appLockVeiled && !open;
+    return securityState.appLockVeiled ? !open : securityState.appIsLocked;
+}
+
+function endInterruptedLease(op: { interrupted: () => boolean }, value?: StoredSignJob) {
+    if (value && op.interrupted()) endedLeases.set(value.row.id, value.row.leaseUntil);
 }
 
 function sendablePending(job: SignJob, op: { signature: string; configKey: string }) {
@@ -105,15 +110,14 @@ function localContext() {
     const uid = firebaseState.auth?.currentUser?.uid;
     const key = securityState.lookupSecretKey as CryptoKey;
     const operationDb = firebaseState.db;
-    if (!shop || !uid || !key || !operationDb || securityState.appIsLocked || veiled()) return null;
+    if (!shop || !uid || !key || !operationDb || lockStopsSign()) return null;
     const owner = JSON.stringify([shop, uid]);
     const generation = firebaseState.authGeneration;
     const scope = lifecycle;
-    const current = () => shopScope() === shop && firebaseState.auth?.currentUser?.uid === uid && firebaseState.db === operationDb
-        && firebaseState.authGeneration === generation && securityState.lookupSecretKey === key
-        && !securityState.appIsLocked && !veiled()
-        && lifecycle === scope && !scope?.disposed;
-    return { owner, key, current };
+    const session = () => shopScope() === shop && firebaseState.auth?.currentUser?.uid === uid && firebaseState.db === operationDb
+        && firebaseState.authGeneration === generation && lifecycle === scope && !scope?.disposed;
+    const unlocked = () => securityState.lookupSecretKey === key && !lockStopsSign();
+    return { owner, key, current: () => session() && unlocked(), interrupted: () => session() && !unlocked() };
 }
 
 function context() {
@@ -726,7 +730,8 @@ async function readJobs(op: NonNullable<ReturnType<typeof localContext>>) {
     const rows = await listSignJobs(op.owner);
     const jobs: StoredSignJob[] = [];
     let unreadable = 0, malformed = 0;
-    for (const row of rows) {
+    for (const stored of rows) {
+        const row = endedLeases.get(stored.id) === stored.leaseUntil ? { ...stored, leaseUntil: 0 } : stored;
         try { jobs.push({ row, job: await openSignJob(row, op.key) }); }
         catch (error) { if (signJobShapeError(error)) malformed++; else unreadable++; }
     }
@@ -812,6 +817,7 @@ export function runPalmSignOutbox(warmed = false): Promise<void> {
                         || waiting(value.row, Date.now(), value.job)) continue;
                     const work = (observedSign ? reconcileHeldSign(op, value) : processJob(op, value)).catch(() => {}).finally(() => {
                         activeJobs.delete(value.row.id);
+                        endInterruptedLease(op, value);
                         void runPalmSignOutbox();
                     });
                     activeJobs.set(value.row.id, work);
@@ -876,9 +882,10 @@ async function deleteQueuedSign(id: string) {
     const local = localContext();
     if (!local || busyActions.has(id) || activeJobs.has(id)) return;
     busyActions.add(id);
+    let value: StoredSignJob | undefined;
     try {
         const op = await connectionView(local);
-        const value = (await readJobs(op)).jobs.find(entry => entry.row.id === id);
+        value = (await readJobs(op)).jobs.find(entry => entry.row.id === id);
         if (!value || !op.current() || activeJobs.has(id)
             || pendingDeadline(value.row.leaseUntil, Date.now(), SIGN_OUTBOX_LEASE_MS)) return;
         if (!await askInApp('លុបការងារ Sign ' + value.job.code + ' អចិន្ត្រៃយ៍?\nរូបដើម និងប្រវត្តិការងារក្នុងឧបករណ៍នេះនឹងបាត់ គ្មាន Undo។ កំណត់ត្រាកញ្ចប់ លុយ និង ZTO មិនលុប។ សំណើដែលបានផ្ញើទៅ Server មិនត្រូវបានបោះបង់ដោយការលុបនេះទេ ហើយអាចនៅតែត្រូវផ្ទៀងមុន Sign ថ្មី។', '🗑️ លុបអចិន្ត្រៃយ៍', () => op.current() && !activeJobs.has(id))) return;
@@ -920,6 +927,7 @@ async function deleteQueuedSign(id: string) {
         if (local.current()) showToast('⚠️ លុបមិនបាន។ ការងារនៅដដែល សូមសាកម្ដងទៀត។');
     } finally {
         busyActions.delete(id);
+        endInterruptedLease(local, value);
         if (local.current()) await connectionView(local).then(publish).catch(() => {});
     }
 }
@@ -1033,6 +1041,7 @@ async function recoverQueuedSign(id: string, resume: boolean) {
         }
     } finally {
         busyActions.delete(id);
+        endInterruptedLease(op, value);
         if (op.current()) await publish(op).catch(() => {});
     }
     if (start) void runPalmSignOutbox();
@@ -1124,6 +1133,7 @@ async function restartQueuedSign(id: string) {
         }
     } finally {
         busyActions.delete(id);
+        endInterruptedLease(session, value);
         if (session.current()) await publish(session).catch(() => {});
     }
 }

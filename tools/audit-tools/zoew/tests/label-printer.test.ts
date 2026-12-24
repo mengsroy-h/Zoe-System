@@ -44,7 +44,7 @@ vi.mock('../../../../ZoeW/src/platform/document-io', async (orig) => ({
 }));
 
 vi.mock('@mmote/niimbluelib', () => ({
-    PrintError: class PrintError extends Error {},
+    PrintError: class PrintError extends Error { reasonId: number | undefined; constructor(message: string, reasonId?: number) { super(message); this.reasonId = reasonId; } },
     Utils: { sleep: async () => {} },
     PageColorType: { SingleColor: 0 },
     LabelType: { WithGaps: 1 },
@@ -634,6 +634,31 @@ describe('⚡ ផ្ញើលឿន (ច្រើនជួរក្នុងម�
         expect(labelPrinterState.fastAvailable).toBe(true);
     });
 
+    const printerReports = async (code: number) => {
+        nextFast = { limit: 240 };
+        await connectLabelPrinter();
+        clients[0].taskType = 'B1';
+        clients[0].statuses = [new (niimbotMock as any).PrintError('Print error ' + code, code)];
+        dataState.scanHistory = [historyItem('ZF4', '014000004', 1)] as any;
+        showScannedPhone('ZF4');
+        for (let i = 0; i < 3; i++) await settle();
+        expect(labelPrinterState.note).toContain('ព្រីនមិនចេញ 014000004');
+        return { note: labelPrinterState.note, fast: labelPrinterState.fastAvailable, packing: (clients[0] as any).fast.packing.at(-1) };
+    };
+
+    it.each([[1, 'គម្របបើក'], [2, 'អស់ក្រដាស'], [3, 'ថ្មខ្សោយ'], [4, 'ថ្មមានបញ្ហា'], [7, 'ក្តៅពេក'], [8, 'អស់ក្រដាស'], [16, 'ក្រដាសខុស'], [27, 'ក្រដាសជាប់']])(
+        'ម៉ាស៊ីនប្រាប់មូលហេតុរូបវន្ត %s (%s) ➜ ⚡ នៅបើក · ស្លាកបន្ទាប់លឿនដដែល', async (code) => {
+            const seen = await printerReports(code);
+            expect(seen.note).not.toContain('⚡');
+            expect(seen).toMatchObject({ fast: true, packing: true });
+        });
+
+    it.each([5, 6, 9, 22])('កំហុសទិន្នន័យ ឬមិនច្បាស់ %s ➜ បិទ ⚡ សម្រាប់ការភ្ជាប់នេះដដែល', async (code) => {
+        const seen = await printerReports(code);
+        expect(seen.note).toContain('⚡');
+        expect(seen).toMatchObject({ fast: false, packing: false });
+    });
+
     it('គូរស្លាកមិនបាន (មុនផ្ញើទៅម៉ាស៊ីន) ➜ ⚡ នៅបើក · ស្កេនម្តងទៀតព្រីនបាន', async () => {
         nextFast = { limit: 240 };
         await connectLabelPrinter();
@@ -725,3 +750,49 @@ describe('ក្រដាសរុញដល់ចន្លោះមុនកា�
     });
 });
 
+describe('A873 ៖ សារកំហុសម៉ាស៊ីនព្រីនជាភាសាខ្មែរ ប្រាប់អ្វីត្រូវធ្វើ', () => {
+    const failWith = async (error: Error) => {
+        await connectLabelPrinter();
+        clients[0].taskType = 'B1';
+        clients[0].statuses = [error];
+        dataState.scanHistory = [historyItem('ZH1', '016000001', 1)] as any;
+        showScannedPhone('ZH1');
+        for (let i = 0; i < 3; i++) await settle();
+        return labelPrinterState.note;
+    };
+    it.each([
+        [1, /គម្រប/], [2, /អស់ក្រដាស/], [3, /ថ្ម/], [4, /ថ្ម/], [5, /បោះបង់/], [7, /ក្តៅ/], [8, /អស់ក្រដាស/], [9, /រវល់/], [16, /ក្រដាស.*មិនត្រូវ/], [27, /ក្រដាស.*ជាប់/], [22, /កំហុស 22/]
+    ])('លេខកំហុស %s របស់ម៉ាស៊ីន ➜ ខ្មែរ', async (code, text) => {
+        const note = await failWith(new (niimbotMock as any).PrintError('Print error ' + code + ': English', code));
+        expect(note).toContain('ព្រីនមិនចេញ 016000001');
+        expect(note).toMatch(text);
+        expect(note).not.toMatch(/Print error|English/);
+    });
+    it('Bluetooth ដាច់ពេលព្រីន ➜ ប្រាប់ឱ្យដាក់ឱ្យជិត មិនមែនអក្សរអង់គ្លេស', async () => {
+        for (const message of ['Channel is closed', 'Timeout waiting response (waited for 0x02)', 'GATT Server is disconnected. Cannot perform GATT operations.', 'Not connected to device.']) {
+            await disconnectLabelPrinter();
+            clients.length = 0;
+            resetPhoneView();
+            await connectLabelPrinter();
+            const print = clients[0].protocol.newPrintTask;
+            clients[0].protocol.newPrintTask = (name: string, options: any) => ({ ...print(name, options), printInit: async () => { throw new Error(message); } });
+            dataState.scanHistory = [historyItem('ZH2', '016000002', 1)] as any;
+            showScannedPhone('ZH2');
+            for (let i = 0; i < 3; i++) await settle();
+            expect([message, labelPrinterState.note]).toEqual([message, expect.stringMatching(/ព្រីនមិនចេញ 016000002.*Bluetooth.*ជិត/)]);
+            expect(labelPrinterState.note).not.toContain(message);
+        }
+    });
+    it('ភ្ជាប់មិនបាន ➜ ប្រាប់ឱ្យបើកម៉ាស៊ីន និងដាក់ឱ្យជិត · Bluetooth បិទ ➜ ប្រាប់ឱ្យបើក', async () => {
+        const connectError = async (message: string) => {
+            nextOnConnect = (c) => { c.connected = false; throw new Error(message); };
+            await connectLabelPrinter();
+            return [labelPrinterState.status, labelPrinterState.note];
+        };
+        for (const message of ['Connection failed with GATT_ERROR.', 'Connection timeout.', 'Suitable device characteristic not found', 'Bluetooth Device is no longer in range.'])
+            expect([message, await connectError(message)]).toEqual([message, ['error', expect.stringMatching(/ភ្ជាប់មិនបាន.*បើកម៉ាស៊ីន.*ជិត/)]]);
+        for (const message of ['Bluetooth is disabled', 'Bluetooth adapter not available.', 'BLE is not available.'])
+            expect([message, await connectError(message)]).toEqual([message, ['error', expect.stringMatching(/Bluetooth បិទ/)]]);
+        expect(await connectError('requestDevice cancelled.')).toEqual(['off', 'បោះបង់ការជ្រើសម៉ាស៊ីន']);
+    });
+});

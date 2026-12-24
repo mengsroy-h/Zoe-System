@@ -11,7 +11,7 @@ import { fetchWithTimeout, withTimeout } from '../services/network';
 import { LICENSE_APP_CODE } from './license';
 import { dismissNotifyFeed, expiryScheduleTimes, fetchNotifyFeed, openNotifyDrawer } from './notifications';
 import { shopExpiryScheduleTag } from './shop-expiry';
-import { noteAppLockExcuse } from './app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
 
 export type PushStatus = 'unknown' | 'unsupported' | 'needs-install' | 'native-unconfigured' | 'no-license'
     | 'no-account' | 'shop-inactive' | 'off' | 'off-pending' | 'busy' | 'on' | 'denied' | 'server-off' | 'error';
@@ -65,6 +65,9 @@ export const pushRuntime = {
     nativeEnabling: false,
     nativeWanted: false,
     nativeWatchdogSeq: 0,
+    nativeModule: null as null | Promise<{ PN: any }>,
+    nativePermission: '',
+    nativePermissionSeq: 0,
     scheduleAttemptAt: 0,
     scheduleInFlight: false,
     nativePendingToken: '',
@@ -288,11 +291,33 @@ export function refreshPushStatus() {
         setStatus(saved.on && permission === 'granted' ? 'on' : offStatus(saved));
         return;
     }
-    setStatus(saved.on ? 'on' : offStatus(saved));
+    setStatus(saved.on ? nativeOnStatus(saved) : offStatus(saved));
+    if (saved.on) checkNativePermission();
 }
 
 function offStatus(saved: PushSaved): PushStatus {
     return saved.offToken ? 'off-pending' : 'off';
+}
+
+function nativeOnStatus(saved: PushSaved): PushStatus {
+    const receive = pushRuntime.nativePermission;
+    if (!receive || receive === 'granted') return 'on';
+    return receive === 'denied' ? 'denied' : offStatus(saved);
+}
+
+function noteNativePermission(perm: any) {
+    pushRuntime.nativePermissionSeq++;
+    pushRuntime.nativePermission = perm && typeof perm.receive === 'string' ? perm.receive : '';
+}
+
+function checkNativePermission() {
+    const seq = ++pushRuntime.nativePermissionSeq;
+    loadNativePush().then(({ PN }) => pushStep(PN.checkPermissions(), 'Push checkPermissions timed out')).then((perm) => {
+        if (seq !== pushRuntime.nativePermissionSeq) return;
+        noteNativePermission(perm);
+        const saved = readSaved();
+        if (saved.on && uiState.pushStatus !== 'busy') setStatus(nativeOnStatus(saved));
+    }).catch(() => {});
 }
 
 function settlePushUnsubscribe(token: string, op: number, reply: { status: number; body: any } | null): boolean {
@@ -364,7 +389,11 @@ async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> 
 }
 
 function loadNativePush(): Promise<{ PN: any }> {
-    return import('@capacitor/push-notifications').then((m) => ({ PN: m.PushNotifications }));
+    if (!pushRuntime.nativeModule) {
+        pushRuntime.nativeModule = import('@capacitor/push-notifications').then((m) => ({ PN: m.PushNotifications }));
+        pushRuntime.nativeModule.catch(() => { pushRuntime.nativeModule = null; });
+    }
+    return pushRuntime.nativeModule;
 }
 
 function unsubscribeNativeToken(token: string) {
@@ -394,8 +423,7 @@ async function onNativeToken(token: string) {
         return;
     }
     if (replyOk(reply)) {
-        writeSaved({ on: true, kind: 'fcm', token: token, syncedAt: Date.now(), shop: shop, offToken: '', offFailedAt: 0 });
-        setStatus('on');
+        setStatus(nativeOnStatus(writeSaved({ on: true, kind: 'fcm', token: token, syncedAt: Date.now(), shop: shop, offToken: '', offFailedAt: 0 })));
         syncExpirySchedule(true);
         return;
     }
@@ -433,10 +461,11 @@ async function enableNative(): Promise<boolean> {
         let perm = await pushStep(PN.checkPermissions(), 'Push checkPermissions timed out');
         if (!current()) return false;
         if (perm.receive !== 'granted' && perm.receive !== 'denied') {
-            noteAppLockExcuse();
-            perm = await PN.requestPermissions();
+            const excuse = noteAppLockExcuse();
+            try { perm = await PN.requestPermissions(); } finally { endAppLockExcuse(excuse); }
             if (!current()) return false;
         }
+        noteNativePermission(perm);
         if (perm.receive !== 'granted') { setStatus('denied'); return false; }
         await pushStep(PN.createChannel({
             id: FCM_CHANNEL_ID,

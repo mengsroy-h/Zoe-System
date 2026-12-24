@@ -92,6 +92,12 @@ why() {
     echo '--- ព្រឹត្តិការណ៍ process'; grep -E "am_(proc_died|proc_start|kill|crash|anr|low_memory)" "$SHOTS/events.txt" | grep -E "$APP|webview|low_memory" | tail -20 || true
     echo '--- logcat'; grep -E "$APP|libc +:|DEBUG +:|chromium|Render process|lowmemorykiller|AndroidRuntime" "$SHOTS/logcat.txt" | tail -60 | cut -c1-240 || true
 }
+# ⛔ App កាន់ខ្សែ «stable» ទៅ provider របស់ Google Play services ➜ Android បិទ App ពេល Play services ចាប់ផ្តើមឡើងវិញ (DEPENDENCY DIED)
+links() {
+    { "$ADB" shell dumpsys activity -a providers 2> /dev/null || true; } | tr -d '\r' > "$SHOTS/providers.txt"
+    awk -v app="$APP" '/ContentProviderRecord\{/ { record = $0 } index($0, "-> ") && index($0, ":" app "/") { print record " " $0 }' "$SHOTS/providers.txt" \
+        | sed 's/  */ /g' | sort -u
+}
 alive=1
 for _ in $(seq 1 "${REOPENS:-5}"); do
     "$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
@@ -101,6 +107,8 @@ for _ in $(seq 1 "${REOPENS:-5}"); do
     if [ -z "$(app_pid)" ]; then alive=''; break; fi
 done
 "$ADB" exec-out screencap -p > "$SHOTS/reopen.png"
+LINKS=$(links)
+echo '--- provider ដែល App កាន់ (s = stable)'; echo "$LINKS"
 collect
 
 if grep -E "FATAL EXCEPTION|Fatal signal" -A 12 "$SHOTS/logcat.txt" | grep -q "$APP"; then

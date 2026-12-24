@@ -253,6 +253,10 @@ jobs:
           ln -sfn /opt/pw-browsers/chromium-1194/chrome-linux/chrome /opt/pw-browsers/chromium
           test -x /opt/pw-browsers/chromium
 
+      # ⛔ checker កាត់បណ្តាញ ➜ Google Fonts មិនមកដល់ ➜ ម៉ាស៊ីនគ្មាន font = វាស់ទំហំដោយ font ជំនួសដែលអតិថិជនមិនដែលឃើញ
+      - name: ដំឡើង font ពិតរបស់ App (Kantumruy Pro · Inter)
+        run: bash tools/actions-runners/prepare-audit-cache.sh fonts
+
       - name: ដំឡើង dependency របស់ ZoeW (React ៖ run-all.sh build tree វាស់ពីវា)
         run: npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
 

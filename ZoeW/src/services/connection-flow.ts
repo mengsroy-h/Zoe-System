@@ -133,6 +133,7 @@ export function withConnectionOwnership(sdk) {
                 const ownerScope = refs.get(ref)?.ownerScope;
                 return ownerScope && typeof ownerScope.transportConnected === 'boolean' ? ownerScope.transportEpoch || 0 : null;
             };
+            if (prop === 'recoveryState') return (db) => (target.__supabase && typeof db.recoveryState === 'function' ? db.recoveryState() : nativeWriteRecoveryState(db));
             if (prop === 'retryWriteRecovery') return (db) => {
                 if (target.__supabase) return typeof db.retryWriteRecovery === 'function' ? db.retryWriteRecovery() : Promise.resolve();
                 const recovery = nativeRecovery(databases.get(db), db);

@@ -1538,7 +1538,8 @@ describe('GG-2 ៖ សញ្ញាត្រារបៀបធុងសំរា�
             const { state, make } = listenerFailures[failure];
             const api: any = firebaseState.fb, plain = api.runTransaction;
             let marker: { ok: (s: any) => void; fail: (e: any) => void } | null = null;
-            api.onValue = (_r: any, ok: any, fail: any) => { marker = { ok, fail }; return () => {}; };
+            let attached = 0;
+            api.onValue = (_r: any, ok: any, fail: any) => { marker = { ok, fail }; attached++; return () => {}; };
             attachZtoTrashModeListener(firebaseState.dbListenerGeneration);
             device('A', PALM_URL);
             const key = 'gg' + failure.slice(0, 3) + Math.random().toString(36).slice(2, 12).padEnd(10, '0');
@@ -1580,6 +1581,7 @@ describe('GG-2 ៖ សញ្ញាត្រារបៀបធុងសំរា�
             for (let turn = 0; turn < 2; turn++) {
                 expect(await cycle(), `turn ${turn}: the listener is still ${state} ➜ no stamp`).toBe(false);
                 expect(ztoState.ztoTrashMode.state, `turn ${turn}: re-attached, no snapshot yet`).toBe(state);
+                expect(attached, `turn ${turn}: the failed listener was attached again`).toBe(turn + 2);
             }
             expect(sent, 'nothing sent while the marker view is failed: no withdrawal dropped, no stamp, no prune').toEqual([]);
             expect(writes).toEqual([]);

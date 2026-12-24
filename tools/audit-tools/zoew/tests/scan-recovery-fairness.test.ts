@@ -485,6 +485,27 @@ it('late old-context completion cannot remove a replacement live attempt for the
     expect(money()).toEqual([[10,0,1],[10,0,1]]);
 });
 
+it('owner exit keeps a scan whose earlier recovery is still running in this tab and starts no second write', async () => {
+    makeNative();
+    const handle = await admitted('STILL_RUNNING');
+    let release!: () => void;
+    heldWrites.set(handle.record.id, new Promise<void>(resolve => release = resolve));
+    firebaseState.authGeneration++; makeNative(); vi.useFakeTimers();
+    const recovery = resumePendingScanOperations();
+    await vi.waitFor(() => expect(writesStarted).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(DB_OP_TIMEOUT_MS + 1); await recovery;
+    vi.useRealTimers(); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW);
+    const exit = resolveRetainedScanEvidence();
+    await flush();
+    expect(writesStarted, 'the first attempt still owns this scan').toHaveLength(1);
+    expect(await exit).toEqual({ status: 'done', finished: 0, dropped: 0, kept: 1 });
+    expect(evidence().map(row => row.id)).toEqual([handle.record.id]);
+    release(); await flush();
+    expect(evidence()).toHaveLength(0);
+    expect(get('zoew_scan_operations/' + handle.record.id).phase).toBe('cancelled');
+    expect(money()).toEqual([[10,0,1],[10,0,1]]);
+});
+
 function otherTabHolds(names: Set<string>) {
     Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: (name: string, options: any, callback?: any) => {
         const run = typeof options === 'function' ? options : callback;

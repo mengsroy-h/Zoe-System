@@ -52,6 +52,19 @@ it.each(['session', 'shop', 'lock', 'key'])('ប្តូរ %s ក្រោយ�
     if (kind === 'key') securityState.lookupSecretKey = null;
     done(); await work; expect(saveOriginalQueuedPhoto).not.toHaveBeenCalled();
 });
+it.each(['session', 'lock', 'key'])('%s ប្តូរ ហើយត្រឡប់ទៅដូចដើមមុនអានចប់ ➜ នៅតែមិនចេញរូប', async (kind) => {
+    let done!: () => void; disk.wait = new Promise<void>((resolve) => { done = resolve; });
+    const work = exportQueuedSignPhoto(disk.rows[0].id, 'SYNTHETIC0');
+    const held = firebaseState.auth;
+    if (kind === 'session') setPartialBackendFixtureValue(firebaseState, "auth", { currentUser: null });
+    if (kind === 'lock') securityState.appIsLocked = true;
+    if (kind === 'key') securityState.lookupSecretKey = null;
+    await new Promise((resolve) => setTimeout(resolve));
+    if (kind === 'session') firebaseState.auth = held;
+    if (kind === 'lock') securityState.appIsLocked = false;
+    if (kind === 'key') securityState.lookupSecretKey = key;
+    done(); await work; expect(saveOriginalQueuedPhoto).not.toHaveBeenCalled();
+});
 it('ចុចជាប់គ្នាចេញតែម្ដង និងអាចរក្សាម្ដងទៀត', async () => {
     let done!: () => void; disk.wait = new Promise<void>((resolve) => { done = resolve; });
     const first = exportQueuedSignPhoto(disk.rows[0].id, 'SYNTHETIC0');

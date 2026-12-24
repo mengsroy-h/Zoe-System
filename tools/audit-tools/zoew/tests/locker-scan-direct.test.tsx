@@ -51,6 +51,28 @@ afterEach(() => {
 });
 
 describe('Locker ៖ ស្កេនដាក់ទីតាំង = ចុះភ្លាម · សួរតែពេលផ្លាស់ទី', () => {
+    it('រំញ័រខុសគ្នា ៖ ចុះបាន ➜ ខ្លីម្តង · រកមិនឃើញ ឬត្រូវសួរ ➜ ពីរដង (បុគ្គលិកមិនបាច់មើលអេក្រង់)', async () => {
+        const vibrate = vi.fn(() => true), had = Object.getOwnPropertyDescriptor(navigator, 'vibrate');
+        Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate });
+        try {
+            seed([
+                { id: 'a', phone: '0961111111', barcodes: [{ code: 'ZTA001', isClosed: false }] },
+                { id: 'b', phone: '0962222222', barcodes: [{ code: 'ZTB001', locker: 'L-09', isClosed: false }] }
+            ]);
+            step(() => { handleLockerScan('ZTA001'); });
+            await vi.waitFor(() => expect(vibrate.mock.calls).toEqual([[150]]));
+            vibrate.mockClear();
+            step(() => { handleLockerScan('ZTNONE'); });
+            expect(vibrate.mock.calls).toEqual([[[100, 60, 100]]]);
+            vibrate.mockClear();
+            step(() => { handleLockerScan('ZTB001'); });
+            expect(warnOpen()).toBe(true);
+            expect(vibrate.mock.calls).toEqual([[[100, 60, 100]]]);
+        } finally {
+            if (had) Object.defineProperty(navigator, 'vibrate', had); else delete (navigator as any).vibrate;
+        }
+    });
+
     it('កញ្ចប់គ្មានទីតាំង ➜ ទីតាំងមានកញ្ចប់អតិថិជនផ្សេង (មិនទាន់យក) ➜ ចុះភ្លាម · គ្មានប្រអប់ · toast ✅', async () => {
         seed([
             { id: 'a', phone: '0961111111', barcodes: [{ code: 'ZTA001', locker: 'L-02', isClosed: false }] },

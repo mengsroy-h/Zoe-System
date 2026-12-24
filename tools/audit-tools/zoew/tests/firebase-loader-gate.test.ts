@@ -11,13 +11,13 @@ import { waitForFirebaseSDK } from '../../../../ZoeW/src/services/network';
 
 const LOADER = fs.readFileSync(path.join(__dirname, '../../../../ZoeW', 'public', 'firebase-loader.js'), 'utf8');
 
-function runLoader(storage: 'supabase' | 'firebase' | 'none' | 'throws') {
+function runLoader(storage: 'supabase' | 'firebase' | 'none' | 'throws', module: (url: string) => Promise<unknown> = () => new Promise(() => {})) {
     const imports: string[] = [];
     const store: Record<string, string> = {};
     if (storage === 'supabase') store.zoew_firebase_config = JSON.stringify({ supabaseUrl: 'https://abc.supabase.co', supabaseKey: 'sb_publishable_x' });
     if (storage === 'firebase') store.zoew_firebase_config = JSON.stringify({ databaseURL: 'https://x.firebaseio.com', apiKey: 'k' });
     const win: any = {
-        dispatchEvent: () => true,
+        dispatchEvent: vi.fn(() => true),
     };
     Object.defineProperty(win, 'localStorage', {
         get() {
@@ -30,7 +30,7 @@ function runLoader(storage: 'supabase' | 'firebase' | 'none' | 'throws') {
         Event: class { constructor(public type: string) {} },
         Promise,
         JSON,
-        __imp: (url: string) => { imports.push(url); return new Promise(() => {}); },
+        __imp: (url: string) => { imports.push(url); return module(url); },
     });
     vm.runInContext(LOADER.replace(/\bimport\(/g, '__imp('), ctx);
     return { win, imports };
@@ -57,6 +57,24 @@ describe('firebase-loader ៖ ទាញ SDK Firebase តែពេលត្រូ
     it('fail-open ៖ គ្មាន Config ឬ storage បោះ ➜ ទាញដូចធម្មតា', () => {
         expect(runLoader('none').imports.length).toBe(3);
         expect(runLoader('throws').imports.length).toBe(3);
+    });
+
+    it('⛔ module ទាំង ៣ មកដល់ ➜ App ទទួលមុខងារពិតគ្រប់ឈ្មោះ (WebSocket មុន) រួចប្រកាស · module ណាមួយបរាជ័យ ➜ មិនប្រកាស មិនបោះ', async () => {
+        const order: string[] = [];
+        const module = (url: string) => Promise.resolve(new Proxy({} as any, {
+            get: (_target, name) => (name === 'then' ? undefined : name === 'forceWebSockets' ? () => { order.push('websocket'); } : url.replace(/.*firebase-|\.js/g, '') + '.' + String(name))
+        }));
+        const { win } = runLoader('firebase', module);
+        win.dispatchEvent.mockImplementation((event: any) => { order.push(event.type); return true; });
+        await vi.waitFor(() => expect(order).toEqual(['websocket', 'firebasesdkready']));
+        const sdk = win.firebaseSDK;
+        expect([sdk.initializeApp, sdk.signInWithEmailAndPassword, sdk.runTransaction, sdk.increment]).toEqual(
+            ['app.initializeApp', 'auth.signInWithEmailAndPassword', 'database.runTransaction', 'database.increment']);
+        expect(Object.entries(sdk).filter(([name, value]) => !String(value).endsWith('.' + name))).toEqual([]);
+        expect(Object.keys(sdk).length).toBeGreaterThanOrEqual(25);
+        const failed = runLoader('firebase', (url) => (url.includes('auth') ? Promise.reject(new Error('offline')) : module(url)));
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        expect([failed.win.firebaseSDK, failed.win.dispatchEvent.mock.calls.length]).toEqual([undefined, 0]);
     });
 
     it('Config Supabase ➜ loadFirebaseSDK() ទាញម្តងគត់ ទោះហៅច្រើនដង', () => {

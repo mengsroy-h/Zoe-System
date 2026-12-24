@@ -9,7 +9,7 @@
 | Audit / `run-all.sh` | Linux container ក្នុង Docker Desktop និង WSL2 | ៤ | `wsl-zoe-audit` |
 | Build APK | Windows ផ្ទាល់ | ១ | `windows-zoe-android` |
 
-Linux runner ទាំង ៤មាន home/source workspace និង network ដាច់ពីគ្នា; binary cache របស់ Chromium/RTDB ចែករំលែកតាម volume `audit-binaries`។ ដូច្នេះ emulator នីមួយៗអាចប្រើ port 9000 ក្នុង container ផ្ទាល់បាន។ Workflow បែងចែក audit shard ៤ លើ self-hosted (GitHub public ប្រើ ៥); `max-parallel: 5` មិនបង្កើនលើសបញ្ជី matrix — self-hosted រត់ ៤ job ស្របគ្នា ដូច្នេះត្រូវមាន runner ទំនេរទាំង ៤ទើបចាប់ job ទាំង ៤បាន។ កុំបើក audit ច្រើន branch ព្រមគ្នា។
+Linux runner ទាំង ៤មាន home/source workspace និង network ដាច់ពីគ្នា; binary cache របស់ Chromium/RTDB និង font របស់ App ចែករំលែកតាម volume `audit-binaries`។ ដូច្នេះ emulator នីមួយៗអាចប្រើ port 9000 ក្នុង container ផ្ទាល់បាន។ Workflow បែងចែក audit shard ៤ លើ self-hosted (GitHub public ប្រើ ៥); `max-parallel: 5` មិនបង្កើនលើសបញ្ជី matrix — self-hosted រត់ ៤ job ស្របគ្នា ដូច្នេះត្រូវមាន runner ទំនេរទាំង ៤ទើបចាប់ job ទាំង ៤បាន។ កុំបើក audit ច្រើន branch ព្រមគ្នា។
 
 RAM 16GB ត្រូវសាកការប្រើជាក់ស្ដែង។ WSL cap 12GB ក្នុងការណែនាំនេះជាពិដាន មិនមែន RAM ដែលកក់ជានិច្ចទេ។ Runner មួយមាន cap 3GB និង CPU quota 2។ ពេលសាកដំបូង បិទកម្មវិធីធ្ងន់ ហើយរង់ចាំ Audit ចប់មុនសាក APK។ បើ memory មិនគ្រប់ ត្រូវកាត់ parallel ឬប្រើ GitHub mode; កុំបិទ STRICT ដើម្បីឱ្យ test បៃតង។
 
@@ -704,7 +704,7 @@ Get-Service 'actions.runner.*'
 | `/bin/bash: C:...sh: No such file or directory` ក្នុង APK job | Windows ជ្រើស WSL bash ជំនួស Git Bash | ជំហានទី ១១; log ត្រូវប្រើ `Git\bin\bash.exe`; ពិនិត្យ bootstrap និង PATH របស់ service |
 | sudo terminal error ក្នុង audit | Self-hosted កំពុងប្រើ workflow/step ចាស់ | Update branch; --with-deps/sudo ត្រូវរត់តែ GitHub mode |
 | Linux image មិនទាន់មាន Java 25 | Workflow ថ្មីប្រើ runtime ក្នុង image ប៉ុន្តែ containers នៅប្រើ image ចាស់ | ជំហានទី ១៧៖ rebuild image, recreate ដោយរក្សា volumes និងបង្កើត Run workflow ថ្មី |
-| Chromium/RTDB download យូរ មុន run-all | Cache បាត់/កំណែប្រែ ឬ runners មិនប្រើ volume រួម | ជំហានទី ១៧៖ update image + compose និងផ្ទៀង `audit-binaries`; មើល cache hit/download ក្នុង run ថ្មី |
+| Chromium/RTDB/font download យូរ មុន run-all | Cache បាត់/កំណែប្រែ ឬ runners មិនប្រើ volume រួម | ជំហានទី ១៧៖ update image + compose និងផ្ទៀង `audit-binaries`; មើល cache hit/download ក្នុង run ថ្មី |
 | Cache Permission denied | Image/volume ownership ឬ container ចាស់ | ជំហានទី ១៧៖ ផ្ទៀង `cache writable`; រក្សា home volumes និងមើល Compose mounts |
 | `tx-outcome` ធ្លាក់ពេលរង់ចាំ REST ឬលទ្ធផល transaction | State មិនទាន់ដល់លក្ខខណ្ឌ ឬការសរសេរ/recovery ខុស | អាន assertion និង SHA ពិត ពិនិត្យ emulator និង CPU/RAM រួច reproduce តែ checker នោះ; កុំកាត់លក្ខខណ្ឌពិនិត្យលុយ |
 | `money-guardian`៖ អ្នកយាមមិនបៃតងលើ tree ស្អាត | Child checker ធ្លាក់មុនតេស្ត mutation; មិនទាន់អាចសន្និដ្ឋានថាកូដលុយខូច ឬថា PC យឺតទេ | ក្នុង run-all log អានបន្ទាត់ FAIL របស់ child នោះ; ប្រើ source ថ្មីដែលបង្ហាញ failed assertions និងមើល CPU/RAM step |

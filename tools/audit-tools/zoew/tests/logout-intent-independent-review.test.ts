@@ -176,7 +176,7 @@ it('auth listener replacement and teardown remove every owned storage observer a
     } finally { firebaseState.authUnsubscribe?.(); firebaseState.authUnsubscribe = null; add.mockRestore(); remove.mockRestore(); vi.clearAllTimers(); vi.useRealTimers(); }
 });
 
-it('active auth observer ignores foreign backend and UID logout markers', async () => {
+it('active auth observer ignores foreign backend and UID logout markers but closes this tab at once for its own', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     setPartialBackendFixtureValue(firebaseState, "fb", { onAuthStateChanged: () => () => {} });
     const { setupAuthListener } = await import('../../../../ZoeW/src/features/auth');
@@ -191,7 +191,22 @@ it('active auth observer ignores foreign backend and UID logout markers', async 
             expect(firebaseState.authGeneration).toBe(generation);
             expect(firebaseState.sessionExpiryCheck).toBe('live');
         }
-    } finally { firebaseState.authUnsubscribe?.(); firebaseState.authUnsubscribe = null; vi.clearAllTimers(); vi.useRealTimers(); }
+        otherTab.note('fb:' + config.databaseURL, uid);
+        const own = LOCAL_LOGOUT_INTENT_PREFIX + JSON.stringify('fb:' + config.databaseURL) + ':' + JSON.stringify(uid);
+        const storageEvent = (key: string, storageArea: Storage | null) => window.dispatchEvent(new StorageEvent('storage', { key, oldValue: null, newValue: appLocalStore.getItem(own), storageArea }));
+        storageEvent(own + '-unrelated', appLocalStore); storageEvent(own, sessionStorage);
+        expect(firebaseState.sessionExpiryCheck).toBe('live');
+        registerModalMeta('loginModal', { noDismiss: true });
+        Object.assign(uiState, { modalDisplay: {}, modalStack: [], isModalOpen: false });
+        dataState.scanHistory = [{ id: 'private-row', phone: 'synthetic', barcodes: [{ code: 'PRIVATE' }] }];
+        appSessionStore.setItem('zoew_app_unlocked', '1');
+        storageEvent(own, appLocalStore);
+        expect(firebaseState.sessionExpiryCheck).toBe('signed-out');
+        expect(firebaseState.authGeneration).toBeGreaterThan(generation);
+        expect(dataState.scanHistory).toEqual([]);
+        expect(appSessionStore.getItem('zoew_app_unlocked')).toBeNull();
+        expect(modalIsOpen('loginModal')).toBe(true);
+    } finally { unregisterModalMeta('loginModal'); firebaseState.authUnsubscribe?.(); firebaseState.authUnsubscribe = null; vi.clearAllTimers(); vi.useRealTimers(); }
 });
 
 for (const expiry of [false, true]) it((expiry ? 'expiry' : 'manual logout') + ' warns honestly when both intent stores reject actual writes', async () => {

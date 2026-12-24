@@ -319,8 +319,10 @@ it('release ចាស់ដែលយឺត មិនអាចលុប registry 
 
 it('release legacy true ដដែលនៅតែសម្រេចបានដោយ ACK', async () => {
     makeNative(); put(R + '/' + CODE, true);
+    pendingRegistryReleases.set(CODE, { attempts: 1 });
     expect(await releaseBarcodesInRegistry([CODE])).toBe(true);
     expect(get(R + '/' + CODE)).toBeNull();
+    expect(pendingRegistryReleases.has(CODE), 'ដោះជោគជ័យ ➜ ចេញពីជួររង់ចាំ · បើនៅសល់ ការព្យាយាមក្រោយអាចដោះ barcode ដែលស្កេនថ្មី').toBe(false);
 });
 
 

@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { fieldChecked, fieldValue, setFieldValue } from '../../../../ZoeW/src/app/refs';
-import { securityState } from '../../../../ZoeW/src/core/state';
+import { securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
@@ -176,5 +176,25 @@ describe('📗 Google Sheet ៖ URL និង API_KEY ដាច់ពីគ្�
         await act(async () => { await testLookupApiConfig(); });
         expect(urls()).toContain(EXEC + '?code=B4&key=' + encodeURIComponent(KEY));
         expect(stored()).toBe(null);
+    });
+
+    it('🧪 សាកល្បង ZTO ៖ ឆ្លើយរួច ➜ គ្មានសារ «នៅរង់ចាំ ZTO» លោតក្រោយ · នៅយឺត ➜ ប្រាប់ម្តង', async () => {
+        const waiting = () => uiState.toasts.filter((toast: any) => String(toast.msg).includes('នៅរង់ចាំ ZTO')).length;
+        stubFetch();
+        vi.stubGlobal('prompt', vi.fn(() => 'B4'));
+        step(() => openLookupApiConfigModal());
+        step(() => selectLookupMode('custom'));
+        step(() => setFieldValue('lookupApiUrlInput', 'https://zoew.example/.netlify/functions/zto-order-detail?barcode={barcode}'));
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            uiState.toasts = [];
+            await act(async () => { await testLookupApiConfig(); });
+            expect(viewState.lookupTestResult).toContain('HTTP៖ 200');
+            await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+            expect(waiting()).toBe(0);
+            vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+            await act(async () => { void testLookupApiConfig(); await vi.advanceTimersByTimeAsync(6000); });
+            expect(waiting()).toBe(1);
+        } finally { vi.clearAllTimers(); vi.useRealTimers(); uiState.toasts = []; }
     });
 });

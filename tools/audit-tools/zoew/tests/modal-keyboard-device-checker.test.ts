@@ -18,7 +18,7 @@ simple(parse(source, { ecmaVersion: 'latest' }), {
         if (['observeAuditBridge', 'openApp'].includes(node.id.name)) bridgeFunctions.push(source.slice(node.start, node.end));
     },
     VariableDeclarator(node: any) {
-        if (['curve', 'glideOf', 'smooth', 'createdGlideOk', 'RECORD', 'PROBE_CREATED_GLIDE'].includes(node.id.name)) declarations[node.id.name] = source.slice(node.init.start, node.init.end);
+        if (['curve', 'glideOf', 'smooth', 'frozen', 'GLIDE_TRIES', 'createdGlideOk', 'RECORD', 'PROBE_CREATED_GLIDE'].includes(node.id.name)) declarations[node.id.name] = source.slice(node.init.start, node.init.end);
     },
     IfStatement(node: any) {
         const body = source.slice(node.consequent.start, node.consequent.end);
@@ -221,7 +221,7 @@ const landscapeVerdict = (record: any, effectProbe = probe(33, 60)) => evaluate(
 
 it('Audit1237 ៖ live mid មួយនៅតែមិនគ្រប់ ទោះ predicate ផ្សេងនិង effect ត្រឹមត្រូវ', () => {
     const g = evaluate('glideOf(record)', { record: landscapeTrace });
-    expect(g).toEqual({ start: 33, end: 60, dist: 27, maxStep: 24, ahead: 0, mid: 1, back: 0, over: 0, span: 233, running: 0, frames: 8 });
+    expect(g).toEqual({ start: 33, end: 60, dist: 27, maxStep: 24, ahead: 0, mid: 1, back: 0, over: 0, gap: 150, span: 233, running: 0, frames: 8 });
     expect(evaluate('smooth(g)', { g: { ...g, mid: 2 } })).toBe(true);
     expect(evaluate('createdGlideOk(value,33,60,duration,easing)', { value: probe(33, 60), duration, easing })).toBe(true);
     expect(landscapeVerdict(landscapeTrace)).toBe(false);
@@ -253,6 +253,20 @@ it('Audit1237 ៖ លោតពេញផ្លូវមួយស៊ុមមិ�
     jump.frames.forEach(f => { f.top = f.t <= 163 ? 33 : 60; });
     expect(evaluate('glideOf(record).mid', { record: jump })).toBe(0);
     expect(landscapeVerdict(jump)).toBe(false);
+});
+
+// runner គាំង ➜ កំណត់ត្រាគ្មានស៊ុមកណ្តាល ➜ វាស់ផ្ទាំងដដែលម្តងទៀត · លោតពិត និងចលនារលូន ➜ វិនិច្ឆ័យភ្លាម
+it('A831 ៖ គាំងកណ្តាលចលនា ➜ វាស់ម្តងទៀត · លោតពិតក្នុងស៊ុមខ្លី ➜ មិនត្រូវចាត់ទុកជាការគាំង', () => {
+    const frozen = (record: any) => evaluate('frozen(glideOf(record))', { record });
+    const freeze = { frames: [[0, 110], [16, 110], [33, 110], [500, 189], [517, 189], [533, 189]].map(([t, top]) => ({ t, top, pan: 0, scroll: 0 })), running: 0 };
+    expect(evaluate('smooth(glideOf(record))', { record: freeze })).toBe(false);
+    expect([frozen(freeze), frozen(landscapeTrace), frozen(trace)]).toEqual([true, true, true]);
+    const jump = landscapeDense();
+    jump.frames.forEach(f => { f.top = f.t <= 163 ? 33 : 60; });
+    const slowJump = { frames: [[0, 33], [50, 33], [100, 60], [150, 60]].map(([t, top]) => ({ t, top, pan: 0, scroll: 0 })), running: 0 };
+    expect([frozen(jump), frozen(slowJump), frozen(motion()), frozen(landscapeDense())]).toEqual([false, false, false, false]);
+    expect([jump, slowJump].map((record) => evaluate('smooth(glideOf(record))', { record }))).toEqual([false, false]);
+    expect(evaluate('GLIDE_TRIES', {})).toBe(3);
 });
 
 // ព្រឹត្តិការណ៍ និងនាឡិកាក្លែងរត់ openApp ពិត; មិនមែន browser ឬការបន្តពូជកំហុស tablet ទេ។

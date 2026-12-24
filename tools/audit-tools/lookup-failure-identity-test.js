@@ -310,7 +310,7 @@ scenario('Config/auth ខុស ➜ សាលក្រមស្ថាពរ', as
         && /បដិសេធ/.test(expired.text) && !/ផុតកំណត់/.test(expired.text),
         expired.text);
     ok('⛔ ZTO_AUTH_EXPIRED ➜ មិនប្រាប់ឲ្យដាក់ Cookie ក្នុង Netlify ដោយដៃ',
-        expired.text.indexOf('ចូល Argus យក Cookie ថ្មី ដាក់ក្នុង Netlify') === -1,
+        !/Netlify/.test(expired.text),
         expired.text);
     ok('⛔ ZTO_AUTH_EXPIRED ➜ មិនព្យាយាមឡើងវិញ', expired.calls.length === 1, expired.calls.length);
 });

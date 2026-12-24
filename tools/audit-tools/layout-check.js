@@ -967,7 +967,8 @@ async function palmSignLayout(browser, port) {
             const list = box.querySelector('.palm-sign-codes');
             const firstRow = box.querySelector('.palm-sign-code');
             const listAt = list ? list.getBoundingClientRect().top - br.top + box.scrollTop : 0;
-            if (list && listAt + 32 > box.clientHeight) box.scrollTop = listAt - 8;
+            // របាបាតនៅជាប់អេក្រង់ ➜ បញ្ជីដែលនៅក្រោមវា ក៏ត្រូវរមូរទៅរកដែរ
+            if (list && listAt + 48 > box.clientHeight - (fr ? fr.height : 0)) box.scrollTop = listAt - 8;
             const lr = list ? list.getBoundingClientRect() : null;
             const rr = firstRow ? firstRow.getBoundingClientRect() : null;
             const fr2 = foot ? foot.getBoundingClientRect() : null;
@@ -1145,21 +1146,40 @@ async function updateBannerLayout(browser, port) {
     await ctx.close();
 }
 
+// ⛔ `page.evaluate` គ្មានពិដាន ហើយ HISTORY_ROW_PROBE រង់ចាំ `requestAnimationFrame` ➜ Chromium headless ដែលឈប់បញ្ចេញ frame ធ្វើឱ្យ checker
+//    ព្យួរដល់ពិដាន run-all (កើតលើ CI) ដោយមិនប្រាប់ទទឹងណា ➜ ពិដានក្នុងមួយការវាស់ · ព្យួរម្តង ➜ ទំព័រថ្មី · ព្យួរលើទទឹងដដែលម្តងទៀត ➜ FAIL មានឈ្មោះទទឹង។
+const HISTORY_ROW_PROBE_MAX_MS = 30000;
 async function historyRowLayout(browser, port) {
-    const ctx = await browser.newContext({ viewport: { width: 412, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('dialog', (d) => d.dismiss().catch(() => {}));
-    await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
-    await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await page.waitForTimeout(800);
+    const open = async () => {
+        const ctx = await browser.newContext({ viewport: { width: 412, height: 900 } });
+        const page = await ctx.newPage();
+        page.on('dialog', (d) => d.dismiss().catch(() => {}));
+        await page.route('**', (route) => route.request().url().startsWith('http://127.0.0.1:' + port) ? route.continue() : route.abort());
+        await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await page.waitForTimeout(800);
+        return { ctx, page };
+    };
+    let { ctx, page } = await open();
     const ready = await page.evaluate(() => typeof renderHistory === 'function' && typeof openViewListModal === 'function');
     check(ready, 'ZoeW ជួរប្រវត្តិ ៖ មាន renderHistory · openViewListModal (audit build)');
     if (!ready) { await ctx.close(); return; }
+    const probe = async (w, big, again = false) => {
+        await page.setViewportSize({ width: w, height: 900 });
+        const work = page.evaluate(HISTORY_ROW_PROBE, big);
+        work.catch(() => {});
+        let timer = null;
+        const row = await Promise.race([work, new Promise((r) => { timer = setTimeout(r, HISTORY_ROW_PROBE_MAX_MS, null); })]).finally(() => clearTimeout(timer));
+        if (row) return Object.assign({ w: w, big: big }, row);
+        if (again) throw new Error('ZoeW ជួរប្រវត្តិ @' + w + 'px (' + (big ? 'ជួរច្រើន' : 'ជួរតិច') + ') ៖ ការវាស់ព្យួរលើស ' + HISTORY_ROW_PROBE_MAX_MS / 1000 + 's ២ ដង');
+        console.log('  note  ZoeW ជួរប្រវត្តិ @' + w + 'px ៖ browser ឈប់ឆ្លើយ ➜ វាស់ម្តងទៀតលើទំព័រថ្មី');
+        ctx.close().catch(() => {});
+        ({ ctx, page } = await open());
+        return probe(w, big, true);
+    };
     const seen = [];
     for (const w of HISTORY_ROW_WIDTHS) {
-        await page.setViewportSize({ width: w, height: 900 });
-        seen.push(Object.assign({ w: w, big: false }, await page.evaluate(HISTORY_ROW_PROBE, false)));
-        seen.push(Object.assign({ w: w, big: true }, await page.evaluate(HISTORY_ROW_PROBE, true)));
+        seen.push(await probe(w, false));
+        seen.push(await probe(w, true));
     }
     const rowsOf = (pred) => seen.flatMap((s) => s.rowList.map((r) => Object.assign({ w: s.w, big: s.big }, r))).filter(pred);
     const show = (list) => JSON.stringify(list.slice(0, 4));
@@ -1446,6 +1466,30 @@ async function iosChromeLayout(browser, port) {
     }
 }
 
+// ⛔ checker កាត់បណ្តាញ ➜ Google Fonts មិនមកដល់ ➜ បើម៉ាស៊ីនគ្មាន font របស់ App ការវាស់ទំហំទាំងអស់ធ្វើលើ font ជំនួសដែលអតិថិជនមិនដែលឃើញ
+// (វាស់បាន ៖ អត្ថបទ ២ ភាគ ៣ ខុសទទឹងលើស ៥%) ➜ CI (STRICT) ត្រូវមាន font ពិត · ម៉ាស៊ីនផ្សេង ➜ NOTE
+const FONT_SAMPLES = { 'Kantumruy Pro': 'កញ្ចប់សរុប ត្រឡប់មកវិញ', Inter: '$1,234.50 Barcode WMwm' };
+async function appFontsInUse(page, app) {
+    const seen = await page.evaluate((samples) => {
+        const link = document.getElementById('webFontCss');
+        const names = link ? new URL(link.href).searchParams.getAll('family').map((family) => family.split(':')[0]) : [];
+        const pen = document.createElement('canvas').getContext('2d');
+        const width = (family, text) => { pen.font = '600 40px ' + family; return Math.round(pen.measureText(text).width * 10) / 10; };
+        const used = getComputedStyle(document.body).fontFamily;
+        return names.map((name) => {
+            const text = samples[name] || '';
+            return { name, asked: used.includes(name), real: width('"' + name + '", monospace', text), other: width('"ZoeNoSuchFont", monospace', text) };
+        });
+    }, FONT_SAMPLES);
+    const missing = seen.filter((font) => font.real === font.other).map((font) => font.name);
+    check(seen.length >= 2 && seen.every((font) => font.asked && FONT_SAMPLES[font.name] && font.other > 0),
+        app + ': font ដែល index.html ទាញ (' + seen.map((font) => font.name).join(' · ') + ') មានក្នុង font-family របស់ body និងមានអត្ថបទគំរូ', JSON.stringify(seen));
+    if (process.env.RUNALL_STRICT === '1') {
+        check(missing.length === 0, '⛔ ' + app + ': ការវាស់ទំហំប្រើ font ពិតរបស់ App',
+            'ខ្វះ ' + missing.join(' · ') + ' ➜ bash tools/actions-runners/prepare-audit-cache.sh fonts · ' + JSON.stringify(seen));
+    } else if (missing.length) console.log('  NOTE  ' + app + ': វាស់ដោយ font ជំនួស (ខ្វះ ' + missing.join(' · ') + ') ➜ bash tools/actions-runners/prepare-audit-cache.sh fonts');
+}
+
 (async () => {
     const browser = await chromium.launch({ executablePath: CHROME });
     for (const app of ['ZoeW', 'ZoeKeyGen']) {
@@ -1463,6 +1507,7 @@ async function iosChromeLayout(browser, port) {
             await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
             await page.waitForTimeout(1200);
 
+            if (size === SIZES[0]) await appFontsInUse(page, app);
             const report = await page.evaluate((allowSrc) => {
                 const allow = new RegExp(allowSrc);
                 const out = { pageScrollX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, offenders: [], tiny: [], modals: [] };

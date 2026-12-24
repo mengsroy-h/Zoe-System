@@ -43,6 +43,7 @@ import {
 } from '../../../../ZoeW/src/features/pin-change';
 import { ChangePinModal } from '../../../../ZoeW/src/app/components/modals/ChangePinModal';
 import { PinModal } from '../../../../ZoeW/src/app/components/modals/PinModal';
+import { PinSetupModal } from '../../../../ZoeW/src/app/components/modals/PinSetupModal';
 import { mount, step, unmount } from './native/react-harness';
 
 const registeredOutbox = { ...signOutboxActivity };
@@ -115,7 +116,7 @@ beforeEach(async () => {
     signOutboxActivity.idle = outboxIdle;
     signOutboxActivity.refresh = outboxRefresh;
     await seedDevice();
-    mount(<><PinModal /><ChangePinModal /></>);
+    mount(<><PinModal /><PinSetupModal /><ChangePinModal /></>);
 });
 
 afterEach(() => {

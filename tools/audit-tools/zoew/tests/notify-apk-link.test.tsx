@@ -245,7 +245,7 @@ describe('🔔 កំណែ App ៖ ទាញយក APK ក្នុង App · �
         expect(bar).not.toBe(null);
         expect(Number(bar!.getAttribute('value'))).toBe(4294967);
         expect(Number(bar!.getAttribute('max'))).toBe(8589934);
-        expect(versionText()).toContain('50%');
+        expect(versionText()).toContain('50% (4.1 / 8.2 MB)');
         expect(btn()).toBe(null);
         h.state.download!.resolve({ size: 8589934 });
         await flush();
@@ -495,4 +495,18 @@ describe('🔔 កំណែ App ៖ ទាញយក APK ក្នុង App · �
         expect(calls('probe')).toEqual([]);
         expect(btn()).toBe(null);
     });
+});
+
+it('plugin ទាញយក APK ផ្ទុកធ្លាក់ម្តង ➜ ការពិនិត្យ Release លើកក្រោយនៅតែដំណើរការ', async () => {
+    asApk();
+    vi.resetModules();
+    let loads = 0;
+    vi.doMock('@capacitor/core', () => { if (++loads === 1) throw new Error('chunk 404'); return { registerPlugin: () => h.api }; });
+    h.state.probe = async () => ({ available: true });
+    const { checkApkRelease } = await import('../../../../ZoeW/src/features/apk-update');
+    const { uiState: view } = await import('../../../../ZoeW/src/core/state');
+    await checkApkRelease(NEWER, true);
+    expect([view.apkRelease.version, view.apkRelease.state, calls('probe').length]).toEqual([NEWER, 'failed', 0]);
+    await checkApkRelease(NEWER, true);
+    expect([view.apkRelease.state, calls('probe').length]).toEqual(['ready', 1]);
 });

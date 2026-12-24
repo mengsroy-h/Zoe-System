@@ -424,9 +424,9 @@ console.log('\n=== iOS ប្រគល់ gesture ពីតារាងទៅផ
     // មិន animate សោះ ➜ ផ្ទាំងលោតភ្លាម ខណៈ Android រអិល ➜ អ្នកប្រើឃើញ
     // «ដូច App ២ ផ្សេងគ្នា»។ ជំនួសវិញ `panelGlideFrom()` ផ្អាក snap
     // បណ្តោះអាសន្នដើម្បីកុំឲ្យ WebKit snap ជាន់ចលនា។
-    ok(!/iosPanelHandoff \|\| action !== 'expand'/.test(src),
+    ok(!/PanelHandoff(?:\(\))? \|\| action !== 'expand'/i.test(src),
         'ការលើកលែង iOS លើ expand ត្រូវដកចេញ (ផ្ទាំងលែងលោតលើ iPhone)');
-    ok(!/iosPanelHandoff \|\| sidebar\.classList\.contains\('collapsed'\)/.test(src),
+    ok(!/PanelHandoff(?:\(\))? \|\| (?:sidebar\.classList\.contains\('collapsed'\)|panelIsCollapsed\()/i.test(src),
         'ការលើកលែង iOS លើ drag handle ត្រូវដកចេញដែរ');
     ok((src.match(/panelGlideFrom\(mainSection, beforeTop\);/g) || []).length === 2 &&
        !/\|\|[^\n]*panelGlideFrom\(mainSection, beforeTop\)/.test(src),

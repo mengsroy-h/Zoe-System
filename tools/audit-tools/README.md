@@ -47,6 +47,7 @@
 npm ci --prefix ZoeW
 npm ci --prefix supabase      # អ្នកយាម Supabase ៖ Postgres ពិត (`@embedded-postgres`) · `pg` · supabase-js · typescript
 npm ci --prefix tools/firebase-provision --ignore-scripts   # firebase-tools ពិតសម្រាប់ firebase-provision-test
+bash tools/actions-runners/prepare-audit-cache.sh fonts     # font ពិតរបស់ App (Kantumruy Pro · Inter)
 ```
 
 ZoeW ជា React ➜ dependency របស់វា (`vite` · `acorn` · `playwright-core` · `esbuild`) ក៏ជា dependency របស់ checker ដែរ
@@ -65,7 +66,8 @@ ZoeW ជា React ➜ dependency របស់វា (`vite` · `acorn` · `playw
 `exit 0` ដោយគ្មានទង់ STRICT បញ្ជាក់តែគ្មាន checker ដែលរាយ FAIL មិនបញ្ជាក់ការគ្របដណ្តប់ពេញទេ។
 
 Chromium នៅ `/opt/pw-browsers/chromium-*/chrome-linux/chrome` — ប្តូរបានតាម
-env `*_CHROME` របស់ checker នីមួយៗ។
+env `*_CHROME` របស់ checker នីមួយៗ។ checker browser កាត់បណ្តាញ ➜ font ត្រូវមានក្នុងម៉ាស៊ីន ៖ ខ្វះវា
+`layout-check` បង្ហាញ `NOTE` (ឬធ្លាក់ពេល `RUNALL_STRICT=1`) ព្រោះទំហំអត្ថបទមិនដូចអ្វីដែលអតិថិជនឃើញ។
 
 ### ២. រត់ទាំងអស់
 
@@ -194,7 +196,7 @@ bash tools/audit-tools/emu/rules.sh
 | File | ចាក់សោអ្វី | Override |
 |---|---|---|
 | `checker-coverage.js` | checker ត្រូវ **អាចធ្លាក់បាន** — ថតទទេ ➜ គ្មានមួយណាបៃតង; រាល់ checker ត្រូវភ្ជាប់ការរត់ធម្មតា និង baseline; CLI ដែលត្រូវការ dump ត្រូវមាន fixture checker; CI និង runner ត្រូវស៊ីគ្នា; `pageerror` ត្រូវឃើញការបដិសេធ promise ដែរ · វាស់ checker `emu/*` ដែល run-all រត់ដូចគ្នា (បញ្ជីដេរីវេពី run-all ៖ ឯកសារ `emu/` ដែលមិនរត់ និងមិនមែន helper/កូនដែលមានហេតុផល ➜ ធ្លាក់ · probe ថតទទេម្តងមួយ ៖ បញ្ចប់ដោយ SKIP ➜ បន្ទាត់ SKIP ដែលមានឈ្មោះ · STRICT ➜ FAIL) | — |
-| `repository-file-coverage.js` | ឯកសារគម្រោងទាំងអស់ត្រូវមានធាតុក្នុងបញ្ជីការគ្របដណ្ដប់; ឯកសារថ្មី ការយាមដែលបាត់ និងតំណឯកសារសកម្មដែលបាក់ ត្រូវធ្លាក់; ប្រភេទ manual/integrity មិនមែន behavioral coverage | `REPOCOVER_APP_DIR` |
+| `repository-file-coverage.js` | ឯកសារគម្រោងទាំងអស់ត្រូវមានធាតុក្នុងបញ្ជីការគ្របដណ្ដប់; ឯកសារថ្មី ការយាមដែលបាត់ និងតំណឯកសារសកម្មដែលបាក់ ត្រូវធ្លាក់; ប្រភេទ manual/integrity មិនមែន behavioral coverage · ឯកសារ `vendor/` ចាក់សោ SHA-256 | `REPOCOVER_APP_DIR` |
 | `repository-contract-test.js` | ផ្ទៀងផ្ទាត់ Apps Script manifest, CSV template, backup config example និង package lock ធៀបនឹងកិច្ចសន្យាកូដដែលប្រើវា | `REPOCONTRACT_APP_DIR` |
 | `android-launch-check.sh` | Workflow `android-build-check.yml` ដំឡើង APK ដែល Gradle build ពិត លើ emulator ហើយបើក App ៖ `MainActivity` នៅមុខ · គ្មាន crash · plugin Capacitor ផ្ទុកគ្រប់ · អត្ថបទ App មិនស្ថិតក្រោមរបាស្ថានភាព ឬរបា Back; រូបអេក្រង់ និង logcat ជា artifact។ key បណ្ដោះអាសន្ន ➜ មិនជំនួសការសាកលើទូរស័ព្ទពិត | — |
 | `android-signing-preflight.cjs` · `android-signing-environments.json` | Workflow ផ្ទៀង signing environment តាម GitHub metadata មុនអាន keystore៖ main មាន branch policy តែ main; preview ត្រូវ exact branch និងម្ចាស់អនុម័ត។ កិច្ចសន្យា និងកំហុស API ត្រូវវាស់ដោយ Vitest; មិនបញ្ជាក់ថា environments/secrets ត្រូវបានរៀបចំលើ GitHub ពិតទេ | `GITHUB_REPOSITORY` · `GITHUB_REF` · `GITHUB_EVENT_NAME` · `GH_TOKEN` |
@@ -286,9 +288,9 @@ bash tools/audit-tools/emu/rules.sh
 | `money-checker-truthfulness-test.js` | ផ្ទៀងច្រកទទួលលទ្ធផលរបស់ money matrix ក្នុង VM៖ blocked និងកំហុសអាន settled មិនអាចជាជោគជ័យ; return/sweep race ត្រូវចាប់ផ្ដើមគ្រប់ឧបករណ៍ ហើយគ្រប់ហាងត្រូវមាន return/offline-online/offline-reload ពិត; ការចាក់ network failure ដែលបរាជ័យមិនអាចលាក់; ទិន្នន័យតេស្តប្រើថ្ងៃខ្មែរ (`shopDayKey()`) មិនមែនប្រតិទិនម៉ាស៊ីន; `revenue-fuzz` ពិនិត្យអថេរលុយគ្រប់ថ្ងៃ និង ledger ខែ = ផលបូកថ្ងៃ ហើយវាយ DOD លើសសូន្យពេលស្កេន និងកែតម្លៃ។ មិនជំនួស matrix browser/database ពិត | `MONEYTRUTH_APP_DIR` |
 | `money-guardian-test.js` | ⛔ **«សំណុំបៃតង» មិនមែនភស្តុតាង** — បំបែកតក្កវិជ្ជាលុយ រួចទាមទារថាអ្នកយាមយ៉ាងតិច ១ ក្រហម · អ្នកយាមរត់ស្របគ្នា (ក្នុងពិដានរបស់ `run-all.sh`) · `--part=k/6` បែង mutation ជា ៦ ផ្នែកមិនខ្វះឬស្ទួន ហើយអ្នកយាមលើ tree ស្អាតរត់គ្រប់ផ្នែក | `MONEYGUARD_APP_DIR` · `MONEYGUARD_JOBS` |
 | `price-edit-abort-test.js` | ⛔ transaction ដែល **បោះបង់** ➜ ការបញ្ច្រាសលុយត្រូវរត់ដដែល · ការ **ព្យួរ** ≠ ការបរាជ័យ | `PRICEABORT_APP_DIR` |
-| `stale-write.js` | គ្មានការសរសេរ item ទាំងមូលពីសតិ | `STALEWRITE_APP_DIR` |
+| `stale-write.js` | គ្មានការសរសេរ item ទាំងមូលពីសតិ · មើលគ្រប់កន្លែងដែលហៅការសរសេរ (`fb` · alias · `owner.sdk`) | `STALEWRITE_APP_DIR` |
 | `compensation-order.js` | `.then(A).catch(B)` ដែល B ជាការសង្គ្រោះ | `COMP_APP_DIR` |
-| `payload-schema.js` | payload ដែលសរសេរទៅ Firebase ↔ schema ក្នុង rules (**២ ទិស**) · កំណត់ត្រាក្នុងឧបករណ៍ដែលមានឈ្មោះដូចកញ្ចប់ (`LOCAL_RECORDS` ៖ object literal · គ្មាន Firebase · guard រូបរាង · ធាតុងាប់ = FAIL) ↔ schema ផ្ទាល់ | `PAYLOAD_APP_DIR` |
+| `payload-schema.js` | payload ដែលសរសេរទៅ Firebase ↔ schema ក្នុង rules (**២ ទិស**) · កំណត់ត្រាក្នុងឧបករណ៍ដែលមានឈ្មោះដូចកញ្ចប់ (`LOCAL_RECORDS` ៖ object literal · គ្មាន Firebase · guard រូបរាង · ធាតុងាប់ = FAIL) ↔ schema ផ្ទាល់ · root ដែល rules មិនស្គាល់ ➜ FAIL | `PAYLOAD_APP_DIR` |
 | `field-shape-test.js` | រូបរាងវាលឆៅ (លេខជាចំនួន · null · XSS) | `FIELDSHAPE_APP_DIR` |
 | `raw-read-shape-test.js` | រូបរាងទិន្នន័យដែលអានចេញ | `RAWREAD_APP_DIR` |
 | `concurrent-scan-test.js` | ការស្កេនស្របគ្នា | `CONCSCAN_APP_DIR` |
@@ -335,7 +337,7 @@ bash tools/audit-tools/emu/rules.sh
 | `test-placement-test.js` | `test-placement` ផ្ទៀងថាតេស្ត · fixtures · audit helpers របស់គម្រោងស្ថិតក្នុង `tools/audit-tools/` តែមួយ; ករណី poison ដាក់តេស្តក្រៅទីតាំងអនុញ្ញាតត្រូវធ្លាក់ ខណៈ source/build/runtime របស់ App នៅអនុញ្ញាត | — |
 | `doc-scope-test.js` | README ទាំងអស់ និង `ZTO-SETUP-KH.md` សរសេរតែ **របៀបប្រើ** ៖ ផ្នែក ៥ តាមលំដាប់ · គ្មានប្រវត្តិកំហុស · គ្មានកំណត់ត្រាតាមកំណែ · គ្មានចំនួន assertion ជា literal។ **ផ្នែក ៥** ៖ ការអះអាងកំណែ **បច្ចុប្បន្ន** (ជួរតារាង root · «កំណែបច្ចុប្បន្ន» របស់ README នីមួយៗ · តារាងក្បាល `CLAUDE.md` រួម `CACHE_VERSION`) ត្រូវដេរីវេពី `APP_VERSION` ពិត — ⛔ ការយោង *ប្រវត្តិ* មិនប៉ះ។ ⛔ **បញ្ជីឯកសារត្រូវប្រៀបនឹងថតពិត** (`listReadmeFiles()`) ➜ README ថ្មីណាដែលមិនចូលបញ្ជី **ធ្វើឲ្យ checker ធ្លាក់** ជំនួសការរអិលកាត់ស្ងាត់ៗ។ **ផ្នែក ៦** ៖ ⛔ **ការរៀបរាប់ផ្ទៃ និងចំនួន ត្រូវដេរីវេពីកូដ ship** ៖ ធាតុរបា Slide និងម៉ឺនុយ (...) ស្រង់ចេញពី `index.html`/`app.js` ពិត · ចំនួនជួរ 🩺 ស្រង់ពី `runHealthCheck()` · ចំនួនអេក្រង់ដែលប្រើ `collectedValueOf()` · ទំហំ `app.js` (±១២%) · ចំនួនតំបន់ 📝 ស្មើចំនួនជួរ 📝 ពិត · ហើយ **ឈ្មោះ helper ដែលឯកសារយោង ត្រូវត្រូវបានប្រកាសនៅណាមួយក្នុង repo** (វាស់ជា *និយមន័យ* មិនមែន *វត្តមានអក្សរ* ➜ string literal របស់ checker មិនអាចធ្វើឲ្យវាងងឹត) · ហើយ **រាល់ `.js` ក្នុង `tools/audit-tools/` ត្រូវមានឈ្មោះក្នុងកាតាឡុកនេះ** (⛔ លើកលែងឯកសារស្រមោល `.tmp-poison-*`) · ហើយចំនួនការវាស់ដែល `tools/money-check-windows/README-KH.md` អះអាង ត្រូវស្មើចំនួនផ្នែករបស់ `money-reality-check.js` ពិត · ⛔ កំណត់ត្រាតាមកំណែចាប់បានទោះមានពាក្យឈរកណ្តាល (`មុនកំណែ ZoeW …`) ហើយបញ្ជីអនុញ្ញាតដេរីវេពីការអះអាង «កំណែបច្ចុប្បន្ន» ដែលផ្ទៀងផ្ទាត់រួច · ⛔ គ្មានអក្សរថៃ (U+0E00–U+0E7F · ស្រដៀងខ្មែរ) ក្នុងឯកសារអត្ថបទណាមួយនៃ repo រួមប្រភព ZoeW React (ដេរីវេពីទីតាំង root វាស់ · probe ទិសផ្ទុយ ៖ អក្សរខ្មែរមិនត្រូវចាប់) | `DOCSCOPE_APP_DIR` |
 | `monotonic-gate-test.js` | រយៈពេលកន្លងផុតឆ្លងកាត់ `elapsedSince()` (ថយក្រោយ ➜ fail-open) | `MONOGATE_APP_DIR` |
-| `khmer-timezone-test.js` | ប្រតិទិនអាជីវកម្មជា `Asia/Phnom_Penh` គ្រប់ឧបករណ៍ | `KHMERTZ_APP_DIR` |
+| `khmer-timezone-test.js` | ប្រតិទិនអាជីវកម្មជា `Asia/Phnom_Penh` គ្រប់ឧបករណ៍ · ប្រភពទាំង ២ App មិនយកថ្ងៃពីនាឡិកាឧបករណ៍ (`getDate()` · `toLocaleDateString()` គ្មាន `timeZone`) | `KHMERTZ_APP_DIR` |
 | `cleanup-clock-guard-test.js` | ការសម្អាតដែលបំផ្លាញ ត្រូវការនាឡិកា server **និងការភ្ជាប់រស់** | `CLEANUPCLOCK_APP_DIR` |
 
 #### បណ្តាញ · ការតភ្ជាប់ · Service Worker
@@ -344,11 +346,11 @@ bash tools/audit-tools/emu/rules.sh
 |---|---|---|
 | `connection-recovery-test.js` | listener ដែលធ្លាក់ត្រូវត្រឡប់មកវិញ · បងប្អូនមិនប្រកាសជំនួស · `.info/*` ដែរ · **Reconfig កណ្តាលការផ្ទុក SDK ក្នុង App ទាំង ២** · ⛔ **ច្រកទ្វារជំនាន់ (`listenerGeneration`) ត្រូវមានគ្រប់ listener** — វដ្តដេរីវេពី `DB_LISTENER_KEYS` ពិត (callback ចាស់មិនប្រកាសទិដ្ឋភាពស្រស់ · មិនសរសេរជាន់) បូកទិសផ្ទុយ ៖ callback ថ្មី **ត្រូវ** ដក pending | `CONNRECOVERY_APP_DIR` |
 | `reconnect-ladder-test.js` | វដ្តភ្ជាប់ឡើងវិញមិនកាត់ handshake | `LADDER_APP_DIR` |
-| `network-timeout-test.js` | រាល់ `fetch` ត្រូវ abort ពិត | `NETTIMEOUT_APP_DIR` |
+| `network-timeout-test.js` | រាល់ `fetch` ត្រូវ abort ពិត · `window.fetch` · `globalThis.fetch` · `XMLHttpRequest` · `sendBeacon` រាប់ដូច `fetch` | `NETTIMEOUT_APP_DIR` |
 | `network-pressure-test.js` | ពិដានចំនួនសំណើស្របគ្នា | `NETPRESSURE_APP_DIR` |
 | `license-network-pressure-test.js` | ផ្លូវបណ្តាញទី ៣ (`license-verify.js`) មានពិដានដែរ | `LICPRESSURE_APP_DIR` |
 | `stall-guard-test.js` | បណ្តាញ «ភ្ជាប់តែស្លាប់» ព្យួរ — មិនបោះកំហុស | `STALLGUARD_APP_DIR` |
-| `db-stall-guard-test.js` | RTDB មិនបដិសេធពេលក្រៅបណ្តាញ ➜ សោ in-flight ជាប់រហូត | `DBSTALL_APP_DIR` |
+| `db-stall-guard-test.js` | RTDB មិនបដិសេធពេលក្រៅបណ្តាញ ➜ សោ in-flight ជាប់រហូត · ការអាន/សរសេរតាម `owner.sdk` · `sdk` រាប់ដូច `fb` | `DBSTALL_APP_DIR` |
 | `write-stall-guard-test.js` | ការសរសេរដែលព្យួរ **ខាងក្រោយ helper** ➜ ការសម្អាតស្វ័យប្រវត្តិងាប់ · គ្មានសារដល់អ្នកប្រើ | `WRITESTALL_APP_DIR` |
 | `stall-lock-release-test.js` | សោការងារដែលឈរខាងក្រោយ **ការសរសេរធុងសំរាមដែលព្យួរ** ➜ ច្បាប់ ២ម៉ោង/៧ថ្ងៃ ងាប់លើកញ្ចប់នោះ (លុយមិនត្រូវដក) · របៀបស្កេនដកងាប់ទាំងស្រុង | `STALLLOCK_APP_DIR` |
 | `locker-claim-guard-test.js` | ការកំណត់ Locker ជាន់នឹង «លុបទាំងអស់» ដែល claim រួច ➜ ការប្តូរបាត់ស្ងាត់ៗ ខណៈ toast រាយ ✅ | `LOCKERCLAIM_APP_DIR` |
@@ -367,7 +369,7 @@ bash tools/audit-tools/emu/rules.sh
 | `sw-abort-propagation-test.js` | SW គោរព caller abort | `SWABORT_APP_DIR` |
 | `sw-client-wiring-test.js` | ខ្សែភ្ជាប់ SW ↔ ទំព័រ ក្នុង `registerServiceWorker()` លើ App · SW · Chromium ពិត ៖ សារដែល SW ពិតផ្ញើ (`zoew-open-notify` ➜ ផ្ទាំង 🔔 · `zoew-push` ➜ ទាញដំណឹង · ប្រភេទដេរីវេពី `sw.js`) · `visibilitychange`/`focus`/`online` ➜ `reg.update()` ក្រោយពិដាន ១៥ នាទី · deploy ថ្មី ➜ `controllerchange` ➜ ផ្ទាំង «មានកំណែថ្មី» (ទិសផ្ទុយ ៖ ការដំឡើងដំបូង · សារមិនស្គាល់ · មុនពិដាន) | `SWWIRE_APP_DIR` |
 | `offline-shell-test.js` | ស្កេនដើរពេលបណ្តាញដាច់ (គ្មានការពឹងលើ CDN) | `OFFLINE_APP_DIR` |
-| `sdk-surface.js` | `fb.X` និង member តាម alias SDK (`const sdk = fb`) ដែល loader មិន export ➜ `undefined` ស្ងាត់ · ឈ្មោះតែក្នុង adapter Supabase ត្រូវមានច្រកទ្វារមុនការហៅ | `SDKSURFACE_APP_DIR` |
+| `sdk-surface.js` | `fb.X` និង member តាម alias SDK (`const sdk = fb`) ដែល loader មិន export ➜ `undefined` ស្ងាត់ · ឈ្មោះតែក្នុង adapter Supabase ត្រូវមានច្រកទ្វារមុនការហៅ · `owner.sdk` · `const { x } = fb` រាប់ដូច `fb.X` | `SDKSURFACE_APP_DIR` |
 | `sdk-offline-boot-test.js` | បើកក្រៅបណ្តាញ ➜ ស្ថានភាព «ក្រៅបណ្ដាញ» មិនមែនប្រអប់ Config | `SDKBOOT_APP_DIR` |
 
 #### Lookup API និង ZTO
@@ -410,7 +412,7 @@ bash tools/audit-tools/emu/rules.sh
 | `secret-hygiene.js` | credential ក្នុង DOM · ការលាក់ secret មុនផ្ញើទៅ Sentry · ⛔ **បញ្ជីកូនសោសម្ងាត់ត្រូវគ្រប secret ដែល *ប្រព័ន្ធនេះកាន់*** — ឈ្មោះ **ដេរីវេពីកូដពិត** (អាគុយម៉ង់របស់ `encrypt/decryptLookupSecret()` · `PROXY_KEY_HEADER` · `process.env.ZTO_*KEY` · `SESSION_COOKIE_NAME`) មិនមែនបញ្ជីរឹង ➜ secret ថ្មីនៅជុំក្រោយមិនរអិលកាត់។ ⛔ ទិសផ្ទុយ ៖ ឈ្មោះមិនមែន secret ដែលមើលទៅស្រដៀង (`path` · `patch` · `dispatch` · `headerName`) មិនត្រូវលាក់ | `SECRET_APP_DIR` |
 | `storage-guard.js` | រាល់ការប៉ះ storage ត្រូវការពារ (getter ខ្លួនវាក៏បោះដែរ) | `STORAGE_APP_DIR` |
 | `storage-blocked-boot-test.js` | storage ដែលត្រូវបិទ ➜ App នៅតែបើកបាន | `STORAGEBOOT_APP_DIR` · `STORAGEBOOT_CHROME` |
-| `dom-hygiene.js` · `state-hygiene.js` | គ្មានទិន្នន័យអតិថិជនសល់ក្រោយចាកចេញ | `DOMHYG_APP_DIR` · `STATEHYG_APP_DIR` |
+| `dom-hygiene.js` · `state-hygiene.js` | គ្មានទិន្នន័យអតិថិជនសល់ក្រោយចាកចេញ · id ដែល React គូរ និងអថេរ `const` ដែលជាឃ្លាំងទិន្នន័យក៏រាប់ | `DOMHYG_APP_DIR` · `STATEHYG_APP_DIR` |
 | `setup-link-logout-test.js` | Setup Link មិនរស់រានក្រោយចាកចេញ | `SETUP_APP_DIR` |
 | `setup-link-roundtrip-test.js` · `setup-link-browser-test.js` | ZoeKeyGen encode ↔ ZoeW decode | `SETUPRT_APP_DIR` · `SETUPLINK_APP_DIR` |
 | `pin-prompt-test.js` | សារប្រអប់ PIN ត្រូវតាមប៊ូតុងដែលហៅ · សកម្មភាពក្រោយ PIN មិនអាចហៅដោយផ្ទាល់ពីប៊ូតុង (រំលង PIN) · ប្រអប់កំណត់ PIN បើកតែពេលគ្មាន PIN | `PINPROMPT_APP_DIR` |
@@ -490,8 +492,8 @@ bash tools/audit-tools/emu/rules.sh
 | `duplicate-scan-test.js` | ការទប់ស្កាត់ Barcode ស្ទួន ៥ ជាន់ | `DUP_APP_DIR` |
 | `barcode-shape-test.js` | រូបរាង Barcode | `BARCODE_APP_DIR` |
 | `camera-resume-test.js` | កាមេរ៉ាកកក្រោយប្រអប់ native · dependency អវត្តមាន | `CAMERA_APP_DIR` |
-| `export-cells-test.js` | លេខទូរស័ព្ទ/Barcode ជា TEXT ក្នុង XML · CSV មិនក្លាយជារូបមន្ត | `EXPORT_APP_DIR` |
-| `monthly-report-test.js` | របាយការណ៍ខែ ៖ មូលដ្ឋានតែមួយ (ថ្ងៃ) · អានសុទ្ធសាធ · រូបរាងឆៅ · ថ្ងៃជា TEXT ក្នុង Excel ⛔ **បូក ៖ គ្រប់ជួរឈរនាំចេញត្រូវផ្ទុកវាលរបស់របាយការណ៍ដែលចំណងជើងសន្យា** (ដេរីវេពីចំណងជើង) | `MREPORT_APP_DIR` |
+| `export-cells-test.js` | លេខទូរស័ព្ទ/Barcode ជា TEXT ក្នុង XML · CSV មិនក្លាយជារូបមន្ត · ក្រឡាលេខសម្គាល់មានទម្រង់ «Text» ➜ ការកែក្នុង Excel មិនបាត់លេខ 0 | `EXPORT_APP_DIR` |
+| `monthly-report-test.js` | របាយការណ៍ខែ ៖ មូលដ្ឋានតែមួយ (ថ្ងៃ) · អានសុទ្ធសាធ · រូបរាងឆៅ · ថ្ងៃជា TEXT ក្នុង Excel ⛔ **បូក ៖ គ្រប់ជួរឈរនាំចេញត្រូវផ្ទុកវាលរបស់របាយការណ៍ដែលចំណងជើងសន្យា** (ដេរីវេពីចំណងជើង) · ក្រឡាថ្ងៃមានទម្រង់ «Text» | `MREPORT_APP_DIR` |
 | `listener-pending-key-test.js` | កូនសោដែលសួរ ត្រូវជាកូនសោដែលដាក់ចូល ⛔ និង listener នីមួយៗត្រូវរាយការណ៍ **កូនសោរបស់ខ្លួន** (`noteDbListenerAlive` / `handleDbListenerError` ត្រូវផ្គូផ្គង `listenerRefs`) | `PENDINGKEY_APP_DIR` |
 | `comments.js` · `strip-comments.js` · `ts-comments.js` | កូដ App ដែល ship ត្រូវគ្មាន comment — JS/CSS ដែល ship ដោយផ្ទាល់ · ប្រភព ZoeW React (`src/**` · Netlify Function · config ៖ `ts-comments.js` ប្រើ TypeScript AST ហើយផ្ទៀងផ្ទាត់ថា esbuild compile មុន/ក្រោយដូចគ្នា) · Gradle (lexer Groovy/properties · token ក្រៅ comment ដូចគ្នា · ឯកសារដែល Capacitor សាងឡើងវិញលើកលែង) · XML Android (`android/app/src/main` ៖ `AndroidManifest.xml` · `res/**/*.xml` ៖ មានតែ comment template របស់ Capacitor តាម allowlist បេះបិទ ដែលផ្ទៀងជាមួយ template ដែលដំឡើង) · HTML ដែល ship | `COMMENTS_APP_DIR` · `STRIP_APP_DIR` |
 | `trimws.js <files>` | លុប trailing whitespace | — |

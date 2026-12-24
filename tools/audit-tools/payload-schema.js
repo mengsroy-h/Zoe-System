@@ -433,5 +433,141 @@ for (const app of ['ZoeW']) {
     }
 }
 
+// ── ផ្លូវ DB ដែលសរសេរក្នុងកូដ ត្រូវមាន rule ────────────────────────────────
+// ច្បាប់ ១០ (`CLAUDE.md`) ៖ path ថ្មីត្រូវមាន rule ក្នុង commit ដដែល។ SDK ក្លែងរបស់តេស្តទទួលគ្រប់ path និងគ្រប់ field ➜ ការខ្វះ rule
+// លេចតែលើ Firebase ពិត (`permission_denied`)។ នៅទីនេះអាន `ref(db, PATH)` · `updates[PATH] = …` · object literal ដែលសរសេរទៅវា
+// ហើយដើរតាម rules ពិតរបស់ App នីមួយៗ។ ផ្នែកដែលគណនាពេលរត់ (`${id}`) = `*` ៖ ត្រូវនឹងកូនណាមួយ។
+const DYNAMIC = '\u0001';
+function pathSegments(node, consts) {
+    const textOf = (n) => {
+        if (!n) return null;
+        if (n.type === 'Literal' && typeof n.value === 'string') return n.value;
+        if (n.type === 'Identifier' && consts.has(n.name)) return consts.get(n.name);
+        if (n.type === 'TemplateLiteral') return n.quasis.map((q, i) => q.value.cooked + (i < n.expressions.length ? textOf(n.expressions[i]) ?? DYNAMIC : '')).join('');
+        if (n.type === 'BinaryExpression' && n.operator === '+') return (textOf(n.left) ?? DYNAMIC) + (textOf(n.right) ?? DYNAMIC);
+        return null;
+    };
+    const text = textOf(node);
+    if (text === null) return null;
+    const segments = text.split('/').filter(Boolean).map((part) => (part.includes(DYNAMIC) ? DYNAMIC : part));
+    return segments.length && segments[0] !== DYNAMIC ? segments : null;
+}
+function rulesRefusal(tree, segments) {
+    if (segments[0] === '.info') return '';
+    const grants = (node) => ['.read', '.write'].some((rule) => node[rule] !== undefined && node[rule] !== false && node[rule] !== 'false');
+    let node = tree, granted = grants(tree);
+    for (let i = 0; i < segments.length; i++) {
+        const named = segments[i] !== DYNAMIC && !segments[i].startsWith('.') && Object.hasOwn(node, segments[i]) ? node[segments[i]] : null;
+        const children = Object.keys(node).filter((key) => !key.startsWith('.'));
+        const wild = children.find((key) => key.startsWith('$'));
+        if (!named && segments[i] === DYNAMIC && children.some((key) => !key.startsWith('$'))) return granted ? '' : 'គ្មាន .read/.write';
+        const next = named || (wild ? node[wild] : null);
+        const shown = segments.slice(0, i + 1).map((part) => (part === DYNAMIC ? '*' : part)).join('/');
+        if (!next) return granted && children.length === 0 ? '' : 'rules មិនស្គាល់ ' + shown;
+        if (!named && wild === '$other' && (next['.validate'] === false || next['.validate'] === 'false')) return '$other បិទ ៖ rules បដិសេធ ' + shown;
+        node = next;
+        granted = granted || grants(node);
+    }
+    return granted ? '' : 'គ្មាន .read/.write នៅ ' + segments.map((part) => (part === DYNAMIC ? '*' : part)).join('/');
+}
+function databaseUses(programs, src) {
+    const consts = new Map(), refs = new Map(), uses = [];
+    const isRef = (n) => !!n && n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && !n.callee.computed
+        && n.callee.property.name === 'ref' && n.arguments.length >= 2;
+    const each = (n, fn, owner = '') => {
+        if (!n || typeof n !== 'object') return;
+        if (Array.isArray(n)) { n.forEach((child) => each(child, fn, owner)); return; }
+        if (typeof n.type !== 'string') return;
+        const name = n.type === 'FunctionDeclaration' && n.id ? n.id.name : owner;
+        fn(n, name);
+        for (const key of Object.keys(n)) if (!['type', 'start', 'end', 'loc'].includes(key)) each(n[key], fn, name);
+    };
+    each(programs, (n) => {
+        if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && n.init && n.init.type === 'Literal' && typeof n.init.value === 'string'
+            && /^[A-Z][A-Z0-9_]+$/.test(n.id.name)) consts.set(n.id.name, n.init.value);
+    });
+    const define = (name, value) => { if (isRef(value)) refs.set(name, refs.has(name) ? null : pathSegments(value.arguments[1], consts)); };
+    each(programs, (n, owner) => {
+        if (n.type === 'AssignmentExpression' && n.left.type === 'Identifier') define(n.left.name.startsWith('dbRef') ? n.left.name : owner + ':' + n.left.name, n.right);
+        if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') define(owner + ':' + n.id.name, n.init);
+    });
+    const returned = (updater) => {
+        if (!updater || !/Function/.test(updater.type)) return [];
+        if (updater.body.type !== 'BlockStatement') return [updater.body];
+        const out = [];
+        (function scan(n) {
+            if (!n || typeof n !== 'object') return;
+            if (Array.isArray(n)) { n.forEach(scan); return; }
+            if (typeof n.type !== 'string' || /Function/.test(n.type)) return;
+            if (n.type === 'ReturnStatement' && n.argument) out.push(n.argument);
+            for (const key of Object.keys(n)) if (!['type', 'start', 'end', 'loc'].includes(key)) scan(n[key]);
+        })(updater.body.body);
+        return out;
+    };
+    const fields = (segments, value, line, owner) => {
+        if (!value || value.type !== 'ObjectExpression') return;
+        for (const prop of value.properties) {
+            if (prop.type !== 'Property') continue;
+            const key = prop.computed ? pathSegments(prop.key, consts) || [DYNAMIC] : String(prop.key.name ?? prop.key.value).split('/').filter(Boolean);
+            const at = segments.concat(key);
+            if (at[0] === DYNAMIC) continue;
+            uses.push({ kind: 'field', segments: at, line: prop.loc ? prop.loc.start.line : line, owner });
+            fields(at, prop.value, line, owner);
+        }
+    };
+    let unresolved = 0;
+    each(programs, (n, owner) => {
+        const line = n.loc ? n.loc.start.line : 0;
+        if (isRef(n)) {
+            const segments = pathSegments(n.arguments[1], consts);
+            if (segments) uses.push({ kind: 'path', segments, line, owner }); else unresolved++;
+        } else if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && n.left.computed && n.left.object.type === 'Identifier'
+            && /^(?:updates?|patch)$/i.test(n.left.object.name)) {
+            const segments = pathSegments(n.left.property, consts);
+            if (segments) { uses.push({ kind: 'path', segments, line, owner }); fields(segments, n.right, line, owner); } else unresolved++;
+        } else if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && !n.callee.computed
+            && ['set', 'update', 'runTransaction'].includes(n.callee.property.name) && n.arguments.length >= 2) {
+            const target = n.arguments[0];
+            const root = target.type === 'CallExpression' && target.callee.type === 'MemberExpression' && target.callee.property.name === 'ref' && target.arguments.length === 1;
+            const segments = root ? [] : isRef(target) ? pathSegments(target.arguments[1], consts)
+                : target.type === 'Identifier' ? refs.get(target.name) || refs.get(owner + ':' + target.name) : null;
+            if (!segments) return;
+            (n.callee.property.name === 'runTransaction' ? returned(n.arguments[1]) : [n.arguments[1]]).forEach((value) => fields(segments, value, line, owner));
+        }
+    });
+    return { uses, unresolved };
+}
+
+{
+    const probeRules = { zoew_known: { '.read': 'auth != null', $id: { '.write': 'auth != null', a: {}, nested: { b: {}, $other: { '.validate': false } }, $other: { '.validate': false } } } };
+    const probe = (text) => databaseUses([acorn.parse(text, { ecmaVersion: 2022, locations: true })], text).uses.map((use) => rulesRefusal(probeRules, use.segments)).filter(Boolean).length;
+    for (const [text, count] of [
+        ["fb.update(fb.ref(db, 'zoew_known/' + id), { a: 1, nested: { b: 2 } });", 0],
+        ["fb.get(fb.ref(db, `zoew_known/${id}/${field}`)); fb.ref(db, '.info/connected');", 0],
+        ["fb.set(fb.ref(db, 'zoew_new_root/' + id), true);", 1],
+        ["fb.update(fb.ref(db, `zoew_known/${id}`), { zzField: 1 });", 1],
+        ["const ROOT = 'zoew_known'; updates[ROOT + '/' + id + '/nested/zz'] = 1;", 1],
+        ["dbRefKnown = fb.ref(db, 'zoew_known'); function f() { fb.update(dbRefKnown, { [id]: { a: 1, zz: 2 } }); }", 1],
+        ["fb.runTransaction(fb.ref(db, `zoew_known/${id}`), (current) => { if (!current) return; return { ...current, zz: 1 }; });", 1]
+    ]) {
+        const found = probe(text);
+        if (found === count) console.log('   ok    reverse probe ផ្លូវ DB ៖ ' + text.slice(0, 90) + ' ➜ ' + count);
+        else { problems++; console.log('   FAIL  reverse probe ផ្លូវ DB ៖ រំពឹង ' + count + ' ឃើញ ' + found + ' ៖ ' + text); }
+    }
+    for (const [app, rulesFile, minPaths, minFields] of [['ZoeW', 'firebase-database.rules.json', 80, 5], ['ZoeKeyGen', 'ZoeKeyGen/firebase-database.rules.json', 10, 4]]) {
+        const file = path.join(ROOT, app, 'app.js');
+        const src = fs.readFileSync(file, 'utf8');
+        const tree = JSON.parse(fs.readFileSync(path.join(ROOT, rulesFile), 'utf8')).rules;
+        const { uses, unresolved } = databaseUses(modulePrograms(src, file, { ecmaVersion: 2022, locations: true }), src);
+        console.log(`\n=== ${app} — ផ្លូវ DB ក្នុងកូដ ➜ ${rulesFile} ===`);
+        const paths = uses.filter((use) => use.kind === 'path').length, fieldCount = uses.length - paths;
+        const refused = uses.map((use) => ({ ...use, why: rulesRefusal(tree, use.segments) })).filter((use) => use.why);
+        if (paths < minPaths || fieldCount < minFields) { problems++; console.log(`   FAIL  ជាន់អប្បបរមា ៖ ផ្លូវ >= ${minPaths} · field >= ${minFields} តែឃើញ ${paths} · ${fieldCount}`); }
+        else console.log(`   ok    ជាន់អប្បបរមា ៖ ផ្លូវ ${paths} · field ${fieldCount} (ផ្លូវគណនាពេលរត់ ${unresolved} មិនអាចអានពីកូដ)`);
+        if (!refused.length) console.log('   ok    គ្រប់ផ្លូវ និង field ដែលកូដសរសេរត្រង់ៗ មាន rule');
+        for (const use of refused) { problems++; console.log(`   FAIL  ${at('app.js', use.line, app)}  ${use.owner || '(កម្រិត module)'} ៖ ${use.why}`); }
+    }
+}
+
 console.log('\n' + (problems ? 'FAIL ' + problems : 'PASS') + ' — payload ↔ rules schema');
 process.exit(problems ? 1 : 0);

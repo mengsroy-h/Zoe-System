@@ -78,6 +78,17 @@ it('key ដែលមិនមែន canonical ទោះ receipt និង payloa
     expect(scanTransportIntent(ops)).toBeNull();
 });
 
+it.each(['admit', 'finalize'])('ផ្លូវដែលបិទបាំង «/» ក្នុងផ្នែកតែមួយ មិនមែនជាផ្លូវដដែល (%s) ➜ មិនអាចលាក់ journal', kind => {
+    const admitted: any = { ...operation, phase: 'admitted' };
+    for (const key of ['targetId', 'payloadHash', 'phone', 'locker', 'closedAt']) delete admitted[key];
+    const ops = kind === 'admit' ? [set(SCAN_OPERATIONS_ROOT + '/' + id, admitted), set(SCAN_PENDING_ROOT + '/' + id, 'user')] : finalOps();
+    expect(scanTransportIntent(ops)?.kind).toBe(kind);
+    for (let index = 0; index < ops.length; index++) {
+        const hidden = copy(ops); hidden[index].p = [hidden[index].p.join('/')];
+        expect(scanTransportIntent(hidden), 'op ' + index).toBeNull();
+    }
+});
+
 for (const mode of ['receipt', 'absent', 'foreign', 'extra']) it('native restart លើស២ថ្ងៃ ' + mode + ' មិន replay increment', async () => {
     const ops = finalOps(true);
     if (mode === 'extra') ops.push(set('zoew_settings/exchange_rate', 1));

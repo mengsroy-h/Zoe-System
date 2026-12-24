@@ -700,6 +700,8 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             expect(hide.length).toBeGreaterThan(0);
             expect(hide[hide.length - 1].frames.every((f) => f.caretColor === 'transparent')).toBe(true);
             expect(hide[hide.length - 1].cancelled).toBe(false);
+            await new Promise((r) => setTimeout(r, 0));
+            expect(hide[hide.length - 1].cancelled, 'កំពុងរអិល').toBe(false);
             await settle();
             expect(hide.every((a) => a.cancelled)).toBe(true);
             expect(selections).toContainEqual(['entryListSearchInput', 2, 2]);
@@ -802,7 +804,9 @@ describe('⛔ វីដេអូ IMG_958 (iPhone · កាមេរ៉ាស្�
             vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
             try {
                 clock += 1600;
-                for (const y of [1, 3, 9, 17, 26]) {
+                iosScrollsDocument(1);
+                vi.advanceTimersByTime(modalKeyboard.FILE_PICKER_SCROLL_QUIET_MS - 40);
+                for (const y of [3, 9, 17, 26]) {
                     iosScrollsDocument(y);
                     vi.advanceTimersByTime(16);
                 }

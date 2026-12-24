@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parse } from 'acorn';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { attachInfoListeners, detachInfoListeners } from '../../../../ZoeW/src/services/connection';
+import { attachInfoListeners, clearInfoListenerRecovery, detachInfoListeners, INFO_LISTENER_RECOVERY_STEPS_MS } from '../../../../ZoeW/src/services/connection';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
 import { acceptServerClockOffset, captureClockOperation, cleanupClockIsTrustworthy, getServerClockBounds, getServerNow, resetServerClock, serverClockIsTrustworthy, SERVER_CLOCK_REFRESH_GAP_MS } from '../../../../ZoeW/src/core/clock';
 import { getFirebaseSessionVerdict } from '../../../../ZoeW/src/features/session';
@@ -92,6 +92,35 @@ function sdkReady(timestamp: number) {
     sdkMethod('onReady_').call(native, timestamp, 'fixture');
     expect(events).toEqual(['offset', 'connected']);
 }
+
+// ការស្តារដែលមិនឈប់ ➜ listener ត្រូវផ្ដាច់ និងភ្ជាប់ឡើងវិញរៀងរាល់ ៣០ វិ. រហូត ទោះបណ្តាញល្អ
+it('info listener ត្រូវបដិសេធ ➜ ភ្ជាប់ឡើងវិញតាមជំហាន ➜ ឆ្លើយវិញទាំងពីរ ➜ ឈប់សាក និងដោះសញ្ញាបរាជ័យ', async () => {
+    const errors = new Map<string, (error: any) => void>();
+    let attached = 0;
+    let silent = '';
+    firebaseState.fb.onValue = ((ref: string, cb: (value: any) => void, fail: (error: any) => void) => {
+        attached++;
+        callbacks.set(ref, cb); errors.set(ref, fail);
+        if (ref !== silent) cb({ val: () => ref === 'connected' ? connected : offset });
+    }) as any;
+    try {
+        expect(attachInfoListeners()).toBe(true);
+        expect([attached, firebaseState.infoListenersFailed, firebaseState.isDatabaseConnected]).toEqual([2, false, true]);
+        silent = 'offset';
+        errors.get('connected')!(new Error('permission_denied'));
+        expect([firebaseState.infoListenersFailed, firebaseState.isDatabaseConnected]).toEqual([true, false]);
+        await vi.advanceTimersByTimeAsync(INFO_LISTENER_RECOVERY_STEPS_MS[0]);
+        expect([attached, firebaseState.infoListenersFailed], 'listener ទីពីរមិនទាន់ឆ្លើយ ➜ មិនទាន់ចាត់ទុកថាជា').toEqual([4, true]);
+        silent = '';
+        await vi.advanceTimersByTimeAsync(INFO_LISTENER_RECOVERY_STEPS_MS[1]);
+        expect([attached, firebaseState.infoListenersFailed, firebaseState.isDatabaseConnected]).toEqual([6, false, true]);
+        await vi.advanceTimersByTimeAsync(10 * 60000);
+        expect(attached, 'ស្តាររួច ➜ មិនភ្ជាប់ឡើងវិញទៀត').toBe(6);
+        errors.get('offset')!(new Error('permission_denied'));
+        await vi.advanceTimersByTimeAsync(INFO_LISTENER_RECOVERY_STEPS_MS[1]);
+        expect([attached, firebaseState.infoListenersFailed], 'បរាជ័យលើកក្រោយ ➜ ស្តារម្តងទៀត').toEqual([8, false]);
+    } finally { clearInfoListenerRecovery(); }
+});
 
 it('Firebase ភ្ជាប់ដោយគ្មាន verifier មិនបើក trust', async () => {
     delete window.ZoeLicense;

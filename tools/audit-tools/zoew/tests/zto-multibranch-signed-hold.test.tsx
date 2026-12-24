@@ -221,6 +221,47 @@ describe('ZTO-E14 ៖ គម្រោងតែមួយ សាខាច្រើ
         expect(listSites.slice().sort()).toEqual(['101:03', '101:05']);
     });
 
+    const signedList = (query: Record<string, string> = {}) => fn.handler({ httpMethod: 'GET', headers: { 'x-zoe-proxy-key': KEY, 'x-zoe-id-token': fx.tokenForSite('101') },
+        queryStringParameters: { list: '1', signed: '1', exact: '1', from: dk(4), to: dk(0), page: '1', ...query } });
+
+    it('⛔ បញ្ជីចុះហត្ថលេខារួម ៖ ជួរ (ម៉ោង Sign) នៃគ្រប់សាខា · កញ្ចប់ដដែលក្នុង ២ សាខា ➜ ម៉ោងចុងក្រោយ', async () => {
+        setup(fx.TEST_PROJECT + ':101|102', '101');
+        signs = [{ code: 'ZTM1010009', site: '101', at: dk(2) + ' 08:00:00' }, { code: 'ZTM1020009', site: '102', at: dk(2) + ' 09:00:00' },
+            { code: 'ZTMBOTH0008', site: '101', at: dk(3) + ' 10:00:00' }, { code: 'ZTMBOTH0008', site: '102', at: dk(2) + ' 11:00:00' },
+            { code: 'ZTMBOTH0009', site: '101', at: dk(1) + ' 12:00:00' }, { code: 'ZTMBOTH0009', site: '102', at: dk(2) + ' 13:00:00' }];
+        const res = await signedList();
+        expect(res.statusCode).toBe(200);
+        const body = JSON.parse(res.body);
+        expect(body.signed.slice().sort()).toEqual(['ZTM1010009', 'ZTM1020009', 'ZTMBOTH0008', 'ZTMBOTH0009']);
+        expect(Object.fromEntries(body.signedRows.map((row: any) => [row.barcode, row.at]))).toEqual({ ZTM1010009: dk(2) + ' 08:00:00',
+            ZTM1020009: dk(2) + ' 09:00:00', ZTMBOTH0008: dk(2) + ' 11:00:00', ZTMBOTH0009: dk(1) + ' 12:00:00' });
+        expect(body.signedRows).toHaveLength(4);
+    });
+
+    it('⛔ បញ្ជីមកដល់ + ចុះហត្ថលេខា (`withSigned`) ៖ ជួរ Sign មានម៉ោង ➜ ទូរស័ព្ទដឹងថ្ងៃយកពិត', async () => {
+        setup(fx.TEST_PROJECT + ':101', '101');
+        signs = [{ code: 'ZTM1010019', site: '101', at: dk(1) + ' 08:30:00' }];
+        const body = JSON.parse((await signedList({ signed: '0', exact: '0', withSigned: '1' })).body);
+        expect(body).toMatchObject({ signedOk: true, signed: ['ZTM1010019'] });
+        expect(body.signedRows.map((row: any) => [row.barcode, row.at])).toEqual([['ZTM1010019', dk(1) + ' 08:30:00']]);
+    });
+
+    it('⛔ សាខាដែលចងប្តូរ (102 ➜ 103) ➜ ចម្លើយចាស់ក្នុង cache មិនតំណាងសាខាថ្មី', async () => {
+        setup(fx.TEST_PROJECT + ':101|102', '101');
+        signs = [{ code: 'ZTM1030001', site: '103', at: dk(2) + ' 09:00:00' }];
+        expect(JSON.parse((await signedList()).body).signed).toEqual([]);
+        process.env.FIREBASE_PROJECT_IDS = fx.TEST_PROJECT + ':101|103';
+        expect(JSON.parse((await signedList()).body).signed).toEqual(['ZTM1030001']);
+    });
+
+    it('⛔ សាខាទី ២ ឆ្លើយ 429 ➜ កូដពិត (ហៅញឹកពេក) មិនមែន «ភ្ជាប់មិនបាន»', async () => {
+        setup(fx.TEST_PROJECT + ':101|102', '101');
+        const answer = vi.mocked(fetch).getMockImplementation()!;
+        vi.stubGlobal('fetch', vi.fn(async (url: any, init: any) => (String(init?.body || '').includes('"scanSiteCode":"102"') ? new Response('{}', { status: 429 }) : answer(url, init))));
+        const res = await signedList();
+        expect({ status: res.statusCode, code: JSON.parse(res.body).code }).toEqual({ status: 429, code: 'ZTO_RATE_LIMITED' });
+    });
+
     it('ទិសផ្ទុយ ៖ គម្រោងសាខាតែមួយ ➜ កញ្ចប់ចុះហត្ថលេខា ➜ បិទ «យករួច» · កញ្ចប់មិនចុះហត្ថលេខា ➜ «ត្រឡប់» ធម្មតា', async () => {
         setup(fx.TEST_PROJECT + ':101', '101');
         dataState.scanHistory = [openItem('s1', 'ZTM1010001', 8 * DAY), openItem('s2', 'ZTM1010002', 8 * DAY)];

@@ -430,6 +430,18 @@ describe('ZTO Palm Login ម្តង ➜ session របស់ហាងនៅល
         expect(entries.has(SLOT_A)).toBe(true);
     });
 
+    it('Login ដោយដៃជោគជ័យ ➜ ភ្លេចការបរាជ័យមុន ៖ token ថ្មីស្លាប់ភ្លាម ក៏ Login ឡើងវិញភ្លាម មិនរង់ចាំ ៦០ វិ.', async () => {
+        await login();
+        dead.add('zto-token-1');
+        loginAnswer = () => { throw new TypeError('fetch failed'); };
+        expect((await scan()).statusCode).toBe(503);
+        loginAnswer = null;
+        await login();
+        dead.add('zto-token-2');
+        const res = await scan();
+        expect({ status: res.statusCode, logins: logins.length, token: seen[seen.length - 1] }).toEqual({ status: 200, logins: 4, token: 'zto-token-3' });
+    });
+
     it('session ចាស់ ≥ ៤ ម៉ោង ➜ ឆ្លើយភ្លាមដោយ token ចាស់ ហើយ Login ឡើងវិញនៅ background ម្តង', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date('2026-10-17T01:00:00Z'));
@@ -603,6 +615,34 @@ describe('ZTO Palm Login ម្តង ➜ session របស់ហាងនៅល
         reads = 0;
         for (let i = 0; i < 5; i++) await scan();
         expect(reads).toBe(0);
+    });
+
+    it('container ក្តៅ ៖ session ក្នុង memory ផុតអាយុម្តងៗ ➜ អាន Blob នៅ background ម្តងៗ · ការប្តូរ Login ពី container ផ្សេងចូលមកដល់', async () => {
+        const start = Date.UTC(2026, 9, 21, 3);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(start);
+        const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
+        await login();
+        const own = entries.get(SLOT_A)!;
+        coldContainer();
+        await login();
+        const renewed = entries.get(SLOT_A)!;
+        entries.set(SLOT_A, own);
+        coldContainer();
+        await scan();
+        const perPeriod: number[] = [];
+        for (let period = 1; period <= 3; period++) {
+            vi.setSystemTime(start + period * 61000);
+            if (period === 3) entries.set(SLOT_A, renewed);
+            reads = 0;
+            await scan();
+            await settle();
+            perPeriod.push(reads);
+        }
+        expect(perPeriod.every((count) => count > 0), 'អាន Blob ក្នុងរយៈពេលនីមួយៗ ' + JSON.stringify(perPeriod)).toBe(true);
+        seen = [];
+        await scan();
+        expect(seen, 'session ថ្មីក្នុង Blob ត្រូវបានប្រើ').toEqual(['zto-token-2']);
     });
 
     it('preflight ?palm=status ជា Palm (មិនអាន Cookie Argus)', async () => {
@@ -1083,6 +1123,27 @@ describe('⛔ ជុំ ៦ ៖ Login ឡើងវិញក្នុងសំណ
         expect(warmRes.statusCode).toBe(200);
         expect(reads, 'container ក្តៅស្គាល់សាខាក្នុង memory រួច ➜ មិនអាន palm-sites ម្តងទៀត').toBe(0);
     });
+});
+
+it('container ក្តៅអានបញ្ជីសាខាឡើងវិញរៀងរាល់នាទី មិនមែនតែម្តង ➜ សាខាទី ២ ដែល Login ពីកន្លែងផ្សេងត្រូវបានស្គាល់', async () => {
+    const start = Date.UTC(2026, 9, 21, 3);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(start);
+    const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
+    await login();
+    for (let minute = 1; minute <= 2; minute++) {
+        vi.setSystemTime(start + minute * 61000);
+        expect((await scan()).statusCode).toBe(200);
+        await settle();
+    }
+    const index = 'palm-sites/shopa', sites = JSON.stringify({ v: 1, sites: ['KH001', 'KH002'] });
+    entries.set(index, { value: sites, etag: etagOf(sites) });
+    vi.setSystemTime(start + 3 * 61000);
+    await scan();
+    await settle();
+    const res = await scan();
+    expect(res.statusCode, 'សាខា ២ ហើយឧបករណ៍មិនប្រាប់សាខា ➜ មិនទាយសាខាចាស់').toBe(401);
+    expect(parse(res).reason).toBe('palm:branch-unknown');
 });
 
 it.each(['KH002', ''])('សាខាថ្មី %s ពេល Login ឡើងវិញ មិនប្រើ token ថ្មីនៅក្នុងសាខាចាស់', async (siteCode) => {

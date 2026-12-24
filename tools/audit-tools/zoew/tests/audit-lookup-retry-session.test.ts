@@ -5,7 +5,7 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { firebaseState, lookupState, scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { attemptAutoLookup, autoLookupFailureAt, autoLookupInFlight, autoLookupQueueRetries, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
+import { attemptAutoLookup, autoLookupFailureAt, autoLookupInFlight, autoLookupQueueRetries, lookupFastCache, scheduleAutoLookupQueueRetry } from '../../../../ZoeW/src/features/auto-lookup';
 import { clearCustomerDataTableCache, fetchCustomerDataTableRows } from '../../../../ZoeW/src/features/customer-table';
 import { sealLookupHeader } from './helpers/sealed-lookup';
 
@@ -76,6 +76,16 @@ it('ចាកចេញនៅចន្លោះ retry ➜ មិនផ្ញើ c
         expect(new Headers(fetch.mock.calls[0][1]?.headers).get('X-Zoe-Proxy-Key')).toBe(KEY);
         if (fetch.mock.calls.length > 1) expect(new Headers(fetch.mock.calls[1][1]?.headers).get('X-Zoe-Proxy-Key')).toBe(KEY);
         expect(fetch, 'No request may reuse old identity/proxy headers after sign-out').toHaveBeenCalledTimes(1);
+    } finally { vi.clearAllTimers(); vi.useRealTimers(); }
+});
+
+it('Lookup កំពុងរង់ចាំវេន ➜ ចាកចេញ សម្អាតវេន និងនាឡិការបស់វគ្គចាស់ទាំងអស់', () => {
+    vi.useFakeTimers();
+    try {
+        expect(scheduleAutoLookupQueueRetry(CODE)).toBe(true);
+        expect([autoLookupQueueRetries.size, vi.getTimerCount()]).toEqual([1, 1]);
+        clearCustomerDataTableCache();
+        expect([autoLookupQueueRetries.size, vi.getTimerCount()]).toEqual([0, 0]);
     } finally { vi.clearAllTimers(); vi.useRealTimers(); }
 });
 

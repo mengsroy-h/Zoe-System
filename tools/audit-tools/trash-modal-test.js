@@ -289,6 +289,8 @@ vm.runInContext(reactRuntime(src, { context: ctx }), ctx);
  sliceFn(src, 'latinDigits'),
  sliceFn(src, 'sanitizePhoneNumber'),
  sliceFn(src, 'normalizePhoneDigits'),
+ sliceFn(src, 'phoneQueryDigits'),
+ sliceFn(src, 'phoneHasDigits'),
  (/^ *const PHONE_QUERY_PATTERN = .*$/m.exec(src) || [''])[0],
  sliceFn(src, 'trashGroupMatchesQuery'),
  sliceConst(src, 'TRASH_FILTER_META'),

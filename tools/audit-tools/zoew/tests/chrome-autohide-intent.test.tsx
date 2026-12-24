@@ -194,6 +194,29 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         expect(uiState.chromeHidden).toBe(false);
     });
 
+    it('គ្រាប់ចុចរមូរ · mouse អូសរបារមូរ ➜ រាប់ជាអ្នកប្រើ (លាក់) · mouse រំកិលកាត់ដោយមិនចុច ➜ មិនរាប់', async () => {
+        const pointer = (type: string, init: Record<string, unknown>) => {
+            const event = new Event(type, { bubbles: true });
+            for (const [key, value] of Object.entries(init)) Object.defineProperty(event, key, { value });
+            list.dispatchEvent(event);
+        };
+        const inputs: Array<[string, boolean, () => void]> = [
+            ['PageDown', true, () => list.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))],
+            ['mouse ចុចលើរបារមូរ', true, () => pointer('pointerdown', { pointerType: 'mouse' })],
+            ['mouse អូស', true, () => pointer('pointermove', { pointerType: 'mouse', buttons: 1 })],
+            ['mouse រំកិលកាត់', false, () => pointer('pointermove', { pointerType: 'mouse', buttons: 0 })]
+        ];
+        for (const [name, counts, input] of inputs) {
+            uiState.chromeHidden = false;
+            uiState.flush();
+            await settleAt(1000);
+            input();
+            await programmaticScroll(1100);
+            await programmaticScroll(1200);
+            expect([name, uiState.chromeHidden]).toEqual([name, counts]);
+        }
+    }, 20000);
+
     it('⛔ រង្វង់ឧបករណ៍ ៖ របាប្តូរ ➜ ប្លង់ឆ្លើយតបដោយ scroll បញ្ច្រាស ➜ ក្រោយលើកម្រាមដៃ របាលែងលោត', async () => {
         await settleAt(1000);
         await userDrag([1100, 1200, 1300]);
@@ -495,6 +518,19 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
                 touchAt(list, 'touchend', null);
                 expect(uiState.chromeHidden).toBe(true);
                 expect(uiState.chromeTrackShift).toBe(-1);
+            });
+        });
+
+        it('⛔ momentum យឺតៗ ➜ របារំកិលតាមរហូតឈប់ (មិនលោតកណ្តាលការរមូរ) · ឈប់ ➜ ចូលតាមទិស', async () => {
+            await asIOS(async () => {
+                await settle(list, 1000);
+                await fingerDrag(list, [1012], 600, -12);
+                const seen: number[] = [];
+                for (let step = 1; step <= 10; step++) { await scrollTo(list, 1012 + step * 4); seen.push(uiState.chromeTrackShift); }
+                expect(10 * 40, 'ការរមូរត្រូវវែងជាងពេលរង់ចាំចូល').toBeGreaterThan(CHROME_TRACK_SETTLE_MS * 2);
+                expect(seen).toEqual([16, 20, 24, 28, 32, 36, 40, 44, 48, 52]);
+                await wait(CHROME_TRACK_SETTLE_MS + 60);
+                expect([uiState.chromeTrackShift, uiState.chromeHidden]).toEqual([-1, true]);
             });
         });
 

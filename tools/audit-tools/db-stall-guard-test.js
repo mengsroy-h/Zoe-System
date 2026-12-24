@@ -132,8 +132,22 @@ const GUARD_NAMES = ['withTimeout', 'dbOp'];
 // **បដិសេធ** នៅ ១៥ វិ. ជំនួសការដោះយឺតជា `'claimed'` ➜ barcode ដែល claim
 // ជោគជ័យយឺត **មិនដែលត្រូវដោះចេញពី `zoew_barcode_registry`** ➜ barcode នោះ
 // **ស្កេនចូលមិនបានទៀតជារៀងរហូត** (ថ្នាក់ដដែលនឹងមេរៀន «claim ងាប់» 2.18.0)។
+// ⛔ `sdk.<op>` · `owner.sdk.<op>` (SDK ដែលចាប់ទុកជាមួយ session) ជា SDK ដដែល ➜ រាប់ដូច `fb.<op>` ៖ ជំនាន់មុនមើលតែ `fb` ➜ ការសរសេរ
+// ភាគច្រើននៃ service ថ្មីៗនៅក្រៅការវាស់។ ធាតុខាងក្រោមមានពិដាន ឬភស្តុតាងយូរអង្វែងនៅ **ស្រទាប់ហៅ** ៖
 const STALL_GUARD_EXEMPT = {
-    ZoeW: ['claimBarcodeInRegistry']
+    ZoeW: [
+        'claimBarcodeInRegistry',
+        // ការកែតម្លៃ ៖ marker `pricePending` លើ server ជាភស្តុតាង · `notifyIfSlow()` ប្រាប់អ្នកប្រើ · `resumePriceOperations()` បញ្ចប់ពេលភ្ជាប់វិញ
+        'admitPriceOperation', 'movePriceOperation',
+        // ស្កេន ៖ `scan-action.ts` ដាក់ `withTimeout()` លើការ claim និងការរក្សាទុក · ចម្លើយយឺតត្រូវដោះស្រាយតាម `zoew_scan_operations`
+        'admittedOperation', 'claimScanOperation', 'cancelScanOperation', 'saveScanOperation', 'swapClaim',
+        // ការសម្អាត ៖ សោដោះតាមពិដានរបស់ `claimAndCleanupItem()` (`stall-lock-release-test`)
+        'claimCleanupTrashSlot',
+        // Reset ស្ថិតិយក ៖ `pickup-reset.ts` ដាក់ពិដាន ហើយទុក marker HOLD
+        'executeNativePickupReset',
+        // journal Firebase ៖ ការសរសេរថ្មីរង់ចាំ recovery ដោយចេតនា · ការសម្អាត receipt រត់ផ្ទៃខាងក្រោយ
+        'purgeReceipts', 'undoAppliedDelta', 'settleRow'
+    ]
 };
 
 function readApp(name) {
@@ -160,12 +174,16 @@ function unwrappedAwaits(src, label) {
         }
         return node;
     }
+    // `fb` · `sdk` (parameter ឬ `const sdk = fb`) · `<owner>.sdk` ⛔ មិនមែន Map/Set ដែលមាន `.get()`/`.set()` ដូចគ្នា
+    function isSdk(node) {
+        return node.type === 'Identifier' ? node.name === 'fb' || node.name === 'sdk'
+            : node.type === 'MemberExpression' && !node.computed && node.property.name === 'sdk';
+    }
     function isFbDataCall(node) {
         return node && node.type === 'CallExpression'
             && node.callee.type === 'MemberExpression'
             && !node.callee.computed
-            && node.callee.object.type === 'Identifier'
-            && node.callee.object.name === 'fb'
+            && isSdk(node.callee.object)
             && DATA_OPS.indexOf(node.callee.property.name) !== -1;
     }
     function isGuardCall(node) {
@@ -180,6 +198,7 @@ function unwrappedAwaits(src, label) {
     programs.forEach(ast => (function walk(node, fnName) {
         if (!node || typeof node.type !== 'string') return;
         if (node.type === 'FunctionDeclaration' && node.id) fnName = node.id.name;
+        if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init && /Function/.test(node.init.type)) fnName = node.id.name;
         if (node.type === 'CallExpression' && isFbDataCall(node)) total++;
         if (node.type === 'AwaitExpression') {
             const inner = unchain(node.argument);
@@ -223,7 +242,13 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) {
 
 // ជាន់អប្បបរមា ៖ ថតទទេ ឬការប្តូរឈ្មោះមិនត្រូវឆ្លងកាត់ស្ងាត់ៗ
 check(scannedApps === 2, 'ជាន់អប្បបរមា ៖ ស្កេន App ទាំង ២', `ស្កេនបាន ${scannedApps}`);
-check(totalFbCalls >= 20, 'ជាន់អប្បបរមា ៖ រកឃើញការហៅ fb.<dataOp> >= 20',
+{
+    const probe = (text) => unwrappedAwaits(text, 'probe').hits.length;
+    check(probe('async function a() { await sdk.get(ref); await owner.sdk.update(ref, x).catch(() => {}); await fb.set(ref, 1); }') === 3
+        && probe('async function a() { await dbOp(sdk.get(ref)); await cache.get(key); const p = owner.sdk.set(ref, 1); return withTimeout(p, 9000, "x"); }') === 0,
+    'reverse probe ៖ `sdk.` · `owner.sdk.` · `fb.` ដែល await គ្មានពិដានត្រូវបានចាប់ · dbOp()/Map.get() មិនត្រូវរាយ');
+}
+check(totalFbCalls >= 70, 'ជាន់អប្បបរមា ៖ រកឃើញការហៅ fb/sdk.<dataOp> >= 70',
     `រកឃើញត្រឹម ${totalFbCalls} ➜ checker នេះប្រហែលមិនបានឃើញកូដពិត`);
 
 // ── ២. ពិដានត្រូវសមហេតុផល ───────────────────────────────────────────────

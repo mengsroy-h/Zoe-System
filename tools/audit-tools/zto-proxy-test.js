@@ -800,6 +800,13 @@ group('សោតាមហាង · អត្តសញ្ញាណ /detail · ស
     ok('⛔ (២) ធាតុខុស (គ្មាន label · label ខុស · សោខ្លី · label ស្ទួន) ➜ មិនផ្តល់សិទ្ធិ · ធាតុត្រឹមត្រូវនៅដំណើរការ · `?diag=1` រាប់ធាតុខុស',
         goodLeft.statusCode === 200 && badKey.statusCode === 401 && !!badDiag.access && badDiag.access.invalidKeys === 4,
         [goodLeft.statusCode, badKey.statusCode, badDiag.access]);
+    resetEnv({ ZTO_COOKIE: 'BOS-MAN-SESSION=t', ZTO_PROXY_KEYS: 'default=' + KEY_A + ',shopa=' + KEY + ',shopb=' + KEY_B + ',shopc=' + KEY_B });
+    serveOrder(ORDER);
+    const twinDiag = bodyOf(await callAs({ diag: '1' }, KEY)) || {};
+    const stolenLabel = await callAs(B, KEY_A);
+    ok('⛔ (២) label ឬសោដែលស្ទួននឹង `ZTO_PROXY_KEY` ចាស់ ឬនឹងហាងមុន ➜ បដិសេធ ៣ ធាតុ (សោមួយមិនតំណាងហាង ២)',
+        !!twinDiag.access && twinDiag.access.keyLabel === 'default' && twinDiag.access.keys === 2 && twinDiag.access.invalidKeys === 3 && stolenLabel.statusCode === 401,
+        [twinDiag.access, stolenLabel.statusCode]);
     resetEnv({ ZTO_COOKIE: 'BOS-MAN-SESSION=t', ZTO_PROXY_KEYS: 'short=abc' });
     delete process.env.ZTO_PROXY_KEY;
     const noneValid = await callAs(B, 'abc');
@@ -1066,7 +1073,7 @@ queue.then(() => {
         lookupSource.indexOf('throw lookupResponseError(out.res.status, data, false)') !== -1);
     ok('សារ ZTO_AUTH_EXPIRED ប្រាប់ថា ZTO បដិសេធ Cookie ដោយមិនអះអាងថាផុតកំណត់តាមពេល',
         lookupSource.indexOf("e.lookupCode === 'ZTO_AUTH_EXPIRED'") !== -1
-        && /ZTO បដិសេធ Cookie/.test(lookupSource) && !/Cookie ZTO ផុតកំណត់/.test(lookupSource));
+        && /ZTO បដិសេធ Cookie/.test(lookupSource) && !/Cookie[^'"`\n]{0,40}ផុតកំណត់/.test(lookupSource));
     ok('សារ ZTO_CONFIG_INVALID មាន', lookupSource.indexOf("e.lookupCode === 'ZTO_CONFIG_INVALID'") !== -1);
     ok('សារ ZTO_RATE_LIMITED មាន', lookupSource.indexOf("e.lookupCode === 'ZTO_RATE_LIMITED'") !== -1);
 

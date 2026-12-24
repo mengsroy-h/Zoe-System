@@ -398,6 +398,7 @@ describe('នាំចូល Excel ➜ តារាងក្នុងឧបក�
         table([{ barcode: 'A1', dod: 0, cod: 1, phone: '011' }], T0, false);
         expect(seedCustomerTableFromImport([['X1', 0, 20, '013'], ['Y1', 0, 8, '014']], 'newOnly', 3, { added: 1 })).toBe(true);
         expect(findCustomerDataTableRow('X1')).toBeNull();
+        expect(findCustomerDataTableRow('A1'), 'ជួរដែលមានស្រាប់មិនបាត់').toMatchObject({ cod: 1, phone: '011' });
         expect(lookupState.customerTableIsPartial).toBe(true);
         table([{ barcode: 'A1', dod: 0, cod: 1, phone: '011' }], T0, false);
         expect(seedCustomerTableFromImport([['X1', 0, 20, '013'], ['Y1', 0, 8, '014']], 'newOnly', 3, { added: 2 })).toBe(true);

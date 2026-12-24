@@ -4,7 +4,7 @@
  *    ការស្កេនបន្ទាប់ពី scanner ដៃបាត់។ ⛔ ប្រអប់អក្សរនៅក្នុងប្រអប់ដែលបិទហើយ មិនមែនជាការវាយរបស់អ្នកប្រើទេ ➜ scanner ត្រូវទទួល focus ·
  *    ទិសផ្ទុយ ៖ ប្រអប់អក្សរខាងក្រៅប្រអប់ (ស្វែងរកលេខ) ឬប្រអប់នៅបើក ➜ មិនលួច focus។
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { closeModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { AppPages } from '../../../../ZoeW/src/app/components/AppPages';
@@ -23,7 +23,7 @@ beforeEach(() => {
     mount(<><AppPages /><ExchangeRateModal /><PhoneModal /></>);
 });
 
-afterEach(() => { unmount(); document.body.innerHTML = ''; });
+afterEach(() => { vi.restoreAllMocks(); unmount(); document.body.innerHTML = ''; });
 
 const active = () => (document.activeElement as HTMLElement | null)?.id || '';
 
@@ -58,5 +58,24 @@ describe('UI-1 ៖ បិទប្រអប់ ➜ scanner ដៃទទួល fo
         outside!.focus();
         step(() => closeModal('exchangeRateModal'));
         expect(document.activeElement).toBe(outside);
+    });
+
+    it('ទិសផ្ទុយ ៖ ទូរស័ព្ទ (គ្មានម៉ាស៊ីនស្កេនដៃ) ➜ បិទប្រអប់មិនទាញ focus ទៅប្រអប់ស្កេន · App ចាក់សោ ក៏មិនទាញ', () => {
+        const closing = () => {
+            step(() => openModalHelper('exchangeRateModal'));
+            byId('exchangeRateInput').focus();
+            step(() => closeModal('exchangeRateModal'));
+            return active();
+        };
+        const agent = vi.spyOn(navigator, 'userAgent', 'get');
+        for (const phone of ['Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)', 'Mozilla/5.0 (Linux; Android 16; Pixel 10) Mobile']) {
+            agent.mockReturnValue(phone);
+            expect(closing()).not.toBe('hwScannerInput');
+        }
+        agent.mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+        expect(closing()).toBe('hwScannerInput');
+        (document.activeElement as HTMLElement).blur();
+        step(() => { securityState.appIsLocked = true; });
+        expect(closing()).not.toBe('hwScannerInput');
     });
 });

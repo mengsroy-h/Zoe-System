@@ -349,13 +349,25 @@ async function runBrowserChecks() {
                 removed.monthly && removed.monthly.codDollar === 3 && removed.monthly.dodDollar === 1 && removed.monthly.totalCount === 1, removed);
             ok(tag + '៖ ក្រោយដករួច mode នៅ remove សម្រាប់ batch scan', removed.removeActive, removed);
 
-            await page.evaluate(() => window.triggerScanAction('ABC123'));
-            await page.waitForTimeout(50);
-            const duplicate = await page.evaluate(() => ({
-                modalOpen: document.getElementById('scanRemoveModal').style.display === 'flex',
-                toast: document.getElementById('toastContainer').textContent
-            }));
-            ok(tag + '៖ scan barcode ដែលដករួច no-op និងប្រាប់ថានៅធុងសំរាម', !duplicate.modalOpen && /ធុងសំរាម|ដករួច/.test(duplicate.toast), duplicate);
+            // ⛔ សារនៃការដកមុនក៏មានពាក្យ «ធុងសំរាម» ហើយនៅលើអេក្រង់ ➜ អានតែសារ **ថ្មី** ដែលកើតពីការស្កេននេះ និងឈ្មោះ Barcode ពេញ
+            const scanAgain = async (code) => {
+                await page.evaluate((value) => {
+                    window.__toastsBefore = new WeakSet(Array.from(document.getElementById('toastContainer').children));
+                    window.triggerScanAction(value);
+                }, code);
+                await page.waitForFunction(() => Array.from(document.getElementById('toastContainer').children).some((node) => !window.__toastsBefore.has(node)), null, { timeout: 3000 }).catch(() => {});
+                return page.evaluate(() => ({
+                    modalOpen: document.getElementById('scanRemoveModal').style.display === 'flex',
+                    toasts: Array.from(document.getElementById('toastContainer').children).filter((node) => !window.__toastsBefore.has(node)).map((node) => node.textContent)
+                }));
+            };
+            const inTrash = (code) => (text) => text.includes('(' + code + ') នៅក្នុងធុងសំរាមរួចហើយ');
+            const duplicate = await scanAgain('abc123');
+            ok(tag + '៖ scan barcode ដែលទើបដករួច no-op និងប្រាប់ថានៅធុងសំរាម', !duplicate.modalOpen && duplicate.toasts.length === 1 && duplicate.toasts.every(inTrash('ABC123')), duplicate);
+            const earlier = await scanAgain('OLD999');
+            ok(tag + '៖ scan barcode ដែលនៅធុងសំរាមតាំងពីមុន ក៏ប្រាប់ថានៅធុងសំរាម', !earlier.modalOpen && earlier.toasts.length === 1 && earlier.toasts.every(inTrash('OLD999')), earlier);
+            const unknown = await scanAgain('NONE000');
+            ok(tag + '៖ scan barcode ដែលគ្មានទាំងក្នុងប្រវត្តិ និងធុងសំរាម ➜ ប្រាប់ថារកមិនឃើញ', !unknown.modalOpen && unknown.toasts.length === 1 && /រកមិនឃើញ Barcode \(NONE000\)/.test(unknown.toasts[0]), unknown);
 
             await page.evaluate((xss) => window.triggerScanAction(xss), seed._xss);
             await page.waitForFunction(() => document.getElementById('scanRemoveModal').style.display === 'flex');

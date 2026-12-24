@@ -626,7 +626,7 @@ async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation)
         if (!createScanEvidenceJournal(appLocalStore, 2).holds(handle.record)) return;
         let operation = await readOperationNode(handle, base, SCAN_OPERATIONS_ROOT + '/' + base.id);
         if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, admission);
-        if (operation === null && unsentScans.has(base.id)) {
+        else if (operation === null && unsentScans.has(base.id)) {
             if (finishCancelledScan(handle)) unsentScans.delete(base.id);
             return;
         }

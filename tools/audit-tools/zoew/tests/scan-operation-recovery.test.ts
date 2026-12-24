@@ -254,6 +254,16 @@ describe('operation ដែល Server គ្មាន', () => {
         expect([phase(handle.record.id), bench.writes]).toEqual([undefined, []]);
     });
 
+    it('Supabase ៖ មិនទាន់ផ្ញើអ្វី ហើយចូលគណនីវិញ · សំណើបោះបង់មើលទៅដាច់ ➜ ភស្តុតាងនៅ រហូត Server បិទ (A847)', async () => {
+        supabase(); const handle = bench.start(), hold = gate(), path = opPath(handle.record.id); bench.hooks.read = async (_path, turn) => { if (turn === 1) { await hold.wait; throw new Error('offline'); } };
+        const claiming = claimScanOperation(handle, CODE); await bench.flush(3); bench.signIn(); hold.open(); await claiming; releasePendingScan(handle); bench.hooks.read = undefined;
+        let slow: any; bench.hooks.update = (_path, patch, turn) => { if (turn === 1) { slow = patch; return 'lost'; } }; await resumePendingScanOperations();
+        expect([phase(handle.record.id), bench.memory.get(path)]).toEqual(['hold', null]);
+        for (const [key, value] of Object.entries(slow)) bench.memory.put(key, value);
+        await resumePendingScanOperations();
+        expect([phase(handle.record.id), bench.memory.get(path).phase, bench.memory.get(PENDING + '/' + handle.record.id)]).toEqual([undefined, 'cancelled', null]);
+    });
+
     it('កត់ថាមិនទាន់ផ្ញើ តែ Server មាន operation ➜ Server សម្រេច', async () => {
         const handle = bench.start(), hold = gate(); bench.hooks.read = async (_path, turn) => { if (turn === 1) { await hold.wait; throw new Error('offline'); } };
         const claiming = claimScanOperation(handle, CODE); await bench.flush(3); bench.signIn(); hold.open(); await claiming; releasePendingScan(handle); bench.hooks.read = undefined;

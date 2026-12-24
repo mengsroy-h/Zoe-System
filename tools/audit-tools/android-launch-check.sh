@@ -64,9 +64,22 @@ for try in 1 2 3 4 5; do
     [ "$try" = 5 ] && fail 'ដំឡើង APK មិនបាន'
     sleep 5
 done
+# ⛔ App កាន់ខ្សែ «stable» ទៅ provider របស់ Google Play services ➜ Android បិទ App ពេល Play services ចាប់ផ្តើមឡើងវិញ (DEPENDENCY DIED)
+links() {
+    { "$ADB" shell dumpsys activity -a providers 2> /dev/null || true; } | tr -d '\r' > "$SHOTS/providers.txt"
+    awk -v app="$APP" '/ContentProviderRecord\{/ { record = $0 } index($0, "-> ") && index($0, ":" app "/") { print record " " $0 }' "$SHOTS/providers.txt" \
+        | sed 's/  */ /g' | sort -u
+}
 "$ADB" logcat -c || true
 "$ADB" shell am start -W -n "$APP/.MainActivity"
-sleep 20
+: > "$SHOTS/links.txt"
+opened=$SECONDS
+while [ $((SECONDS - opened)) -lt 24 ]; do
+    links | sed "s/^/$((SECONDS - opened))s /" >> "$SHOTS/links.txt"
+    sleep 1
+done
+echo '--- provider ដែល App កាន់ ២៤ វិនាទីដំបូង'
+sed -E 's/^([0-9]+s) .*\{[0-9a-f]+ u0 ([^}]*)\} -> [0-9]+:[^ ]* (s[0-9]+).*/\2 \3 \1/' "$SHOTS/links.txt" | awk '{ k = $1 " " $2; if (!(k in first)) { first[k] = $3; order[++n] = k } last[k] = $3; count[k]++ } END { for (i = 1; i <= n; i++) print "  " order[i] " " first[order[i]] "–" last[order[i]] " ×" count[order[i]] }'
 "$ADB" exec-out screencap -p > "$SHOTS/open.png"
 # ⛔ Android គណនារបាប្រព័ន្ធឡើងវិញក្រោយបើក ➜ វាស់រហូតដល់លេខដដែល ២ ដងជាប់គ្នា (មិនមែនលេខបណ្ដោះអាសន្ន)
 bars_before=''
@@ -91,12 +104,6 @@ why() {
     echo '--- មូលហេតុដែល Android កត់ (exit-info)'; grep -E 'reason=|description=' "$SHOTS/exit-info.txt" | head -20 || true
     echo '--- ព្រឹត្តិការណ៍ process'; grep -E "am_(proc_died|proc_start|kill|crash|anr|low_memory)" "$SHOTS/events.txt" | grep -E "$APP|webview|low_memory" | tail -20 || true
     echo '--- logcat'; grep -E "$APP|libc +:|DEBUG +:|chromium|Render process|lowmemorykiller|AndroidRuntime" "$SHOTS/logcat.txt" | tail -60 | cut -c1-240 || true
-}
-# ⛔ App កាន់ខ្សែ «stable» ទៅ provider របស់ Google Play services ➜ Android បិទ App ពេល Play services ចាប់ផ្តើមឡើងវិញ (DEPENDENCY DIED)
-links() {
-    { "$ADB" shell dumpsys activity -a providers 2> /dev/null || true; } | tr -d '\r' > "$SHOTS/providers.txt"
-    awk -v app="$APP" '/ContentProviderRecord\{/ { record = $0 } index($0, "-> ") && index($0, ":" app "/") { print record " " $0 }' "$SHOTS/providers.txt" \
-        | sed 's/  */ /g' | sort -u
 }
 alive=1
 for _ in $(seq 1 "${REOPENS:-5}"); do

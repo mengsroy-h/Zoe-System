@@ -2895,6 +2895,9 @@
     "tools/audit-tools/zoew/tests/helpers/scan-memory-sdk.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/scan-operation-bench.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/sealed-lookup.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3507,10 +3510,25 @@
     "tools/audit-tools/zoew/tests/scan-month-coordination.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-operation-import.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-operation-parts.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-operation-recovery.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-operation-save.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scan-pending.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-price-admission.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-protocol-shape.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-protocol.test.ts": {

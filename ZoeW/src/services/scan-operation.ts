@@ -131,6 +131,10 @@ async function readOperationBarcodeRoots(handle: PendingScanHandle, operation: S
     return await Promise.all(['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'].map(path => readOperationNode(handle, operation, path)));
 }
 
+function scanRefused(error) {
+    return /permission[_ ]denied/i.test(String(error?.code || error?.message));
+}
+
 function scanHeld(handle: PendingScanHandle, definitive = true) {
     attemptOutcomes.set(handle.record.id, definitive ? 'held' : 'retry');
     try { notePendingScan(handle, 'hold'); } catch (e) {}
@@ -295,13 +299,14 @@ function validLedgerBucket(value) {
         && Number.isSafeInteger(value.totalCount) && value.totalCount >= 0 && value.totalCount < 9007199254740990;
 }
 
-async function admittedOperation(handle: PendingScanHandle, operation: ScanOperation, admission: { untouched: boolean }) {
+async function admittedOperation(handle: PendingScanHandle, operation: ScanOperation, admission: { untouched: boolean; unsure?: boolean }) {
     const path = SCAN_OPERATIONS_ROOT + '/' + operation.id;
     let saved = await readOperationNode(handle, operation, path);
     admission.untouched = false;
-    if (saved === null && scanMayStartEffect(handle, operation)) {
+    if (saved === null && !scanMayStartEffect(handle, operation)) admission.unsure = true;
+    else if (saved === null) {
         const updates = { [path]: operation, [SCAN_PENDING_ROOT + '/' + operation.id]: operation.actorUid };
-        try { await handle.sdk.update(handle.sdk.ref(handle.db), updates); } catch (e) {}
+        try { await handle.sdk.update(handle.sdk.ref(handle.db), updates); } catch (e) { admission.unsure = !scanRefused(e); }
         saved = await readOperationNode(handle, operation, path);
     }
     return scanOperationSame(saved, operation, false) ? saved as ScanOperation : null;
@@ -370,12 +375,13 @@ export async function cancelScanOperation(handle: PendingScanHandle) {
             [SCAN_PENDING_ROOT + '/' + operation.id]: null
         };
         if (scanRegistryOwned(registry, operation)) updates[registryPath] = null;
-        try { await handle.sdk.update(handle.sdk.ref(handle.db), updates); } catch (e) {}
+        let answered = true;
+        try { await handle.sdk.update(handle.sdk.ref(handle.db), updates); } catch (e) { answered = scanRefused(e); }
         const saved = await readOperationNode(handle, operation, SCAN_OPERATIONS_ROOT + '/' + operation.id);
-        if (!scanOperationSame(saved, operation) || saved.phase !== 'cancelled') return scanHeld(handle);
+        if (!scanOperationSame(saved, operation) || saved.phase !== 'cancelled') return scanHeld(handle, answered);
         return finishCancelledScan(handle);
     } catch (e) {
-        return scanHeld(handle);
+        return scanHeld(handle, scanRefused(e));
     }
 }
 
@@ -466,14 +472,15 @@ export async function finalizeScanOperation(handle: PendingScanHandle, operation
             updates[root + '/dodDollar'] = handle.sdk.increment(operation.dod);
             updates[root + '/totalCount'] = handle.sdk.increment(1);
         }
-        try { await scanMonthMutation(handle, operation, () => handle.sdk.update(handle.sdk.ref(handle.db), updates)); } catch (e) {}
+        let answered = true;
+        try { await scanMonthMutation(handle, operation, () => handle.sdk.update(handle.sdk.ref(handle.db), updates)); } catch (e) { answered = scanRefused(e); }
         const receipt = await readOperationNode(handle, operation, SCAN_OPERATIONS_ROOT + '/' + operation.id);
-        if (!scanOperationSame(receipt, operation) || receipt.phase !== 'committed') return scanHeld(handle);
+        if (!scanOperationSame(receipt, operation) || receipt.phase !== 'committed') return scanHeld(handle, answered);
         const local = dataState.scanHistory.find(item => item.id === operation.targetId);
         if (local?.scanPending?.intent === operation.id) delete local.scanPending;
         return await finishCommittedScan(handle, receipt);
     } catch (e) {
-        return scanHeld(handle);
+        return scanHeld(handle, scanRefused(e));
     }
 }
 
@@ -576,7 +583,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
         catch (e) {
             const row = await readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
             if (!scanPendingMatches(row, operation)) {
-                if (e?.txOutcome === 'not-applied' || /permission[_ ]denied/i.test(String(e?.code || e?.message))) await cancelScanOperation(handle);
+                if (e?.txOutcome === 'not-applied' || scanRefused(e)) await cancelScanOperation(handle);
                 scanHeld(handle); return 'unknown';
             }
         }
@@ -610,18 +617,19 @@ export function scanImportCollectedOwned(handle: PendingScanHandle) {
 
 function absentScanCanBeFenced(handle: PendingScanHandle, base: ScanOperation) {
     const bounds = getServerClockBounds();
-    return typeof handle.sdk.commitScanOperations === 'function' && !!bounds && base.birth > bounds.upperMs - EVIDENCE_RETENTION_MS;
+    return typeof handle.sdk.commitScanOperations === 'function' && (!bounds || base.birth > bounds.upperMs - EVIDENCE_RETENTION_MS);
 }
 
 async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation) {
+    const admission: { untouched: boolean; unsure?: boolean } = { untouched: false };
     try {
         let operation = await readOperationNode(handle, base, SCAN_OPERATIONS_ROOT + '/' + base.id);
-        if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, { untouched: false });
+        if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, admission);
         if (operation === null && unsentScans.has(base.id)) {
             if (finishCancelledScan(handle)) unsentScans.delete(base.id);
             return;
         }
-        if (!scanOperationSame(operation, base, false)) { scanHeld(handle); return; }
+        if (!scanOperationSame(operation, base, false)) { scanHeld(handle, !admission.unsure); return; }
         if (operation.phase === 'committed') await finishCommittedScan(handle, operation);
         else if (operation.phase === 'cancelled') finishCancelledScan(handle);
         else if (operation.phase === 'prepared') {

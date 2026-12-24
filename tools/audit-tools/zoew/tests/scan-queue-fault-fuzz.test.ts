@@ -1,6 +1,7 @@
 // ជួរ «📥» ក្រោមបណ្តាញខូចដោយចៃដន្យ (Firebase · Supabase) ៖ បុគ្គលិកចុច «✏️ បំពេញ» · «📥 បញ្ចូល» · រង់ចាំ · ការស្តាររត់ ក្នុងលំដាប់ចៃដន្យ ខណៈសំណើនីមួយៗអាច
 // ដាច់មុនដល់ Server · ដាច់ក្រោយ Server រក្សាទុក · យឺតលើសពេលរង់ចាំ · ត្រូវបដិសេធ។ បណ្តាញល្អវិញ ហើយការផ្ទៀងចប់ ➜
-//   ១. កញ្ចប់នីមួយៗនៅកន្លែងតែមួយ ៖ ក្នុងជួរ ឬក្នុងប្រវត្តិ (មិនបាត់ មិនស្ទួន) · ២. ចំនួន និងប្រាក់ក្នុង ledger ស្មើប្រវត្តិ · ៣. គ្មានភស្តុតាងស្កេនជាប់។
+// បុគ្គលិកចូលគណនីដដែលវិញកណ្តាលការងារ (Supabase · A840) ៖ សំណើដែលផ្ញើរួចមុននោះ អាចឈ្នះតម្លៃដែលវាយក្រោយ។
+//   ១. កញ្ចប់នីមួយៗនៅកន្លែងតែមួយ ៖ ក្នុងជួរ ឬក្នុងប្រវត្តិ (មិនបាត់ មិនស្ទួន) · ២. ចំនួន និងប្រាក់ក្នុង ledger ស្មើប្រវត្តិ · ៣. គ្មានភស្តុតាងស្កេនជាប់ · ៤. តម្លៃចុងក្រោយ = តម្លៃដែលវាយ (A839)។
 // រកឃើញ A838; លើកូដមុន A836 លំដាប់ចៃដន្យភាគច្រើនបាត់កញ្ចប់។ Server ក្លែងរក្សាជំហាន phase របស់ rules (`phaseAllowed()` ៖ បញ្ចប់លើកទី ២ ឬសរសេរក្រោយបោះបង់ ➜ បដិសេធ) និងចម្លើយរបស់ `zoe_scan_commit_v3`; ការសរសេរ Firebase ដំបូង
 // ដែលបាត់ ត្រូវផ្ញើឡើងវិញដូច journal ពិត (`native-write-recovery.ts`)។ rules ពិត និង PostgreSQL ពិត វាស់ដោយឡែក (`emu/` · `supabase-scan-commit.pg.test.ts`)។
 import { webcrypto } from 'node:crypto';
@@ -10,6 +11,7 @@ import { createScanMemorySdk } from './helpers/scan-memory-sdk';
 import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { autoLookupFailureAt, autoLookupInFlight, lookupFastCache } from '../../../../ZoeW/src/features/auto-lookup';
 import { confirmPhone } from '../../../../ZoeW/src/features/scan-action';
 import { enqueueScannedBarcode, fillScanQueueRow, importScanQueue, resetScanQueue, restoreScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
@@ -87,7 +89,10 @@ function supabaseShop(next: () => number): Shop {
         const op = at(O + '/' + item.opId);
         if (op?.phase === 'cancelled') return { opId: item.opId, status: 'cancelled' };
         if (op?.phase === 'committed') return { opId: item.opId, status: 'replayed', targetId: op.targetId, itemId: op.targetId, scanDate: item.scanDate };
-        if (!op && at(R + '/' + item.registryKey)) return { opId: item.opId, status: 'taken', reason: 'registry' };
+        const claim = at(R + '/' + item.registryKey);
+        if (!op && claim) return { opId: item.opId, status: 'taken', reason: 'registry' };
+        if (op && (op.phase !== 'admitted' || at(P + '/' + item.opId) !== 'u1' || claim && claim.intent !== item.opId)) return { opId: item.opId, status: 'in_progress' };
+        if (Object.values(at(H) || {}).some((row: any) => row.barcodes.some((barcode: any) => barcode.code === item.code))) return { opId: item.opId, status: 'taken', reason: 'holder' };
         put(O + '/' + item.opId, { v: 2, id: item.opId, actorUid: 'u1', scope: item.scope, code: item.code, registryKey: item.registryKey, birth: item.birth,
             scanDate: item.scanDate, month: item.scanDate.slice(0, 7), cod: item.cod, dod: item.dod, count: 1, monthToken: 'op_m' + item.opId.slice(5), phase: 'committed',
             targetId: item.newTargetId, payloadHash: item.payloadHash, phone: item.phone, locker: item.locker, closedAt: item.closedAt });
@@ -168,7 +173,7 @@ async function shopDay(backend: string, seed: number) {
     const shop = backend === 'firebase' ? firebaseShop(next) : supabaseShop(next);
     openShop(shop);
     const steps: string[] = [];
-    const typed: Record<string, number[]> = {};
+    const typed: Record<string, number[]> = {}, sent: Record<string, number[]> = {};
     const sync = () => { dataState.scanHistory = Object.values(clone(shop.read(H)) || {}) as any; };
     const codes = Array.from({ length: 4 }, (_, i) => '7713060' + String(seed).padStart(4, '0') + '00' + i);
     codes.forEach((code, i) => { phones[code] = next() < 0.5 ? '' : '08100010' + (i % 2); });
@@ -176,6 +181,16 @@ async function shopDay(backend: string, seed: number) {
     await flush();
     await pass(1000);
     for (let step = 0; step < 14; step++) {
+        if (backend === 'supabase' && next() < 0.08) {
+            steps.push('🔑');
+            evidence().forEach((entry) => { (sent[entry.barcode] ||= []).push(entry.cod); });
+            firebaseState.authGeneration++;
+            acceptFixtureSession();
+            Object.assign(uiState, { isModalOpen: false, modalStack: [] });
+            viewState.phoneModalBusy = false;
+            restoreScanQueue();
+            await flush(8);
+        }
         const x = next();
         if (next() < 0.7) sync();
         if (x < 0.35) {
@@ -217,7 +232,7 @@ async function shopDay(backend: string, seed: number) {
     if (total('codDollar') !== money) faults.push(`ប្រាក់ ${total('codDollar')} ≠ ${money}`);
     codes.forEach((code) => {
         const kept = saved.find((barcode) => barcode.code === code)?.cod ?? scanQueueState.rows.find((entry) => entry.code === code)?.cod;
-        const allowed = typed[code] || [COD];
+        const allowed = typed[code] ? [...typed[code], ...sent[code] || []] : [COD];
         if (!allowed.includes(kept)) faults.push(`កញ្ចប់ ${code.slice(-1)} ៖ តម្លៃ ${kept} មិនមែន ${allowed}`);
     });
     if (evidence().length) faults.push('ភស្តុតាងជាប់ ' + evidence().map((entry) => entry.barcode.slice(-1) + ':' + entry.phase).join(','));

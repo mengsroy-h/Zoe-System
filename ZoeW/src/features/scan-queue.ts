@@ -588,7 +588,9 @@ export async function importScanQueue() {
                 const chunk = queue.slice(at, at + SCAN_QUEUE_COMMIT_CHUNK);
                 const items: { queuedRow: QueueEntry; handle: any; item: any }[] = [];
                 let broke = false;
+                const release = () => items.forEach(({ handle }) => releasePendingScan(handle));
                 for (const queuedRow of chunk) {
+                    if (!current()) break;
                     if (isBarcodeAlreadyUsed(queuedRow.code)) { settle(queuedRow, 'existing'); finished++; continue; }
                     let handle;
                     try {
@@ -598,12 +600,13 @@ export async function importScanQueue() {
                         items.push({ queuedRow, handle, item: await scanCommitItem(handle, queuedRow.phone, 'N/A', 0, generateUniqueId()) });
                     } catch (e) {
                         if (handle) { finishPendingScan(handle, 'not-started'); releasePendingScan(handle); }
-                        if (!current()) return;
+                        if (!current()) break;
                         refusal = scanEvidenceRefusalText(e, true);
                         broke = true;
                         break;
                     }
                 }
+                if (!current()) { release(); return; }
                 if (broke) {
                     items.forEach(({ handle }) => { finishPendingScan(handle, 'not-started'); releasePendingScan(handle); });
                     stop = true;
@@ -611,6 +614,7 @@ export async function importScanQueue() {
                 }
                 if (!items.length) { progress(); continue; }
                 const commit = commitScanBatchOnServer(runDb, items.map((x) => x.item), current);
+                commit.catch(() => null).then(() => { if (!current()) release(); });
                 let out = null;
                 try {
                     out = await withTimeout(commit, 30000, 'Save timed out');

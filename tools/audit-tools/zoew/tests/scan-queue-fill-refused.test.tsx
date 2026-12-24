@@ -636,3 +636,59 @@ describe('ជួរ «📥» ៖ «ស្ទួន» ព្រោះការង
         expect(heldEvidence()).toEqual([]);
     });
 });
+
+/**
+ * ⛔ ចូលគណនីដដែលវិញ ពេល «📥 បញ្ចូល» កំពុងរង់ចាំ Supabase ➜ ការងារចាស់លែងភស្តុតាង និងសោ navigator.locks ➜ ការស្តារផ្ទៀងបានភ្លាម
+ *    មិនចាំបិទបើក App (A840)។ មុនកែ ៖ សោជាប់ដរាបផ្ទាំងបើក ➜ «មិនទាន់មានភស្តុតាងបញ្ចប់» មិនចប់។
+ */
+describe('ជួរ «📥» ៖ session ប្តូរពេល Supabase កំពុងរក្សាទុក (A840)', () => {
+    const relogin = () => {
+        firebaseState.authGeneration++;
+        acceptFixtureSession();
+        restoreScanQueue();
+    };
+    beforeEach(() => {
+        const held = new Set<string>();
+        vi.stubGlobal('navigator', new Proxy(navigator, { get: (target, key) => (key === 'locks' ? { request: (name: string, options: any, run: any = options) => {
+            if (held.has(name)) return Promise.resolve(run(null));
+            held.add(name);
+            return Promise.resolve(run({ name })).finally(() => held.delete(name));
+        } } : Reflect.get(target, key)) }));
+        upstream = Object.fromEntries([A2, A3].map((code, i) => [code, { billCode: code, consigneeMobile: '08100010' + (i + 1), agentAmount: 2, recSite: 'Shenzhen' }]));
+        triggerScanAction(A2);
+        triggerScanAction(A3);
+    });
+
+    it.each(['busy', 'lost'] as const)('Server ឆ្លើយ «%s» ក្រោយចូលវិញ ➜ ការស្តារបិទភស្តុតាង · កញ្ចប់នៅក្នុងជួរ', async (status) => {
+        await settle();
+        const [fb, open] = gated(status);
+        firebaseState.fb = fb;
+        const before = sent;
+        const importing = importScanQueue();
+        await vi.waitFor(() => expect(sent).toBe(before + 2));
+        relogin();
+        open();
+        await importing;
+        await settle();
+        await recover();
+        expect(heldEvidence(), 'គ្មានភស្តុតាងជាប់').toEqual([]);
+        expect(codes()).toEqual([A2, A3]);
+        expect(scanQueueState.importing).toBe(false);
+    });
+
+    it('session ប្តូរពេលកំពុងរៀបចំកញ្ចប់ ➜ មិនផ្ញើ ហើយកញ្ចប់បន្ទាប់មិនយកភស្តុតាងក្នុង session ថ្មី', async () => {
+        await settle();
+        firebaseState.fb = server(() => 'busy');
+        const before = sent;
+        const digest = webcrypto.subtle.digest.bind(webcrypto.subtle);
+        const spy = vi.spyOn(webcrypto.subtle, 'digest').mockImplementation((...args: any[]) => { if (spy.mock.calls.length === 1) relogin(); return (digest as any)(...args); });
+        await importScanQueue();
+        spy.mockRestore();
+        expect(sent).toBe(before);
+        expect(heldEvidence().map((entry) => entry.barcode)).toEqual([A2]);
+        await settle();
+        await recover();
+        expect(heldEvidence()).toEqual([]);
+        expect(codes()).toEqual([A2, A3]);
+    });
+});

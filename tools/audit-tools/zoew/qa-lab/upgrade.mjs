@@ -27,7 +27,7 @@ for (const name of NAMES) {
     await step(name + ': a day begun on the live version', async () => {
         s = await device(name, { user: 'sokha', sw: 'allow', full: E === 'chromium' }); o = await device(EVERY[EVERY.length - 1], { user: 'dara' });
         ok(await until(() => s.page.evaluate(() => !!navigator.serviceWorker.controller), 40000), 'the live version is kept on the device', await s.page.evaluate(() => !!navigator.serviceWorker)); await sleep(800);
-        const v = await version(s); ok(v === '2.50.298', 'starts on the live version', v); console.log('  caches ' + JSON.stringify(await caches(s))); ok(!(await s.page.locator('#zoeUpdateBanner').isVisible()), 'no update line on a first visit');
+        const v = await version(s); ok(v === '2.50.300', 'starts on the live version', v); console.log('  caches ' + JSON.stringify(await caches(s))); ok(!(await s.page.locator('#zoeUpdateBanner').isVisible()), 'no update line on a first visit');
         for (const c of [A, B]) { ok(await type(s, c, phoneNo(), '2.5') && await save(s, c), 'saved ' + c, [await modals(s.page), await toasts(s.page)]); want += 2.5; }
         ok(await until(async () => await has(o, A) && await has(o, B), 75000), 'the other device has both');
         await s.page.evaluate(() => { localStorage.setItem('zoe_active_locker', 'B7'); window.__mark = 'same page'; });
@@ -38,7 +38,7 @@ for (const name of NAMES) {
         ok(await until(() => s.page.locator('#zoeUpdateBanner').isVisible(), 60000), 'the update line shows', await caches(s)); await sleep(700);
         const st = await s.page.evaluate(() => [window.__mark, document.getElementById('modalPhoneInput').value, document.getElementById('modalCodInput').value]); ok(st[0] === 'same page' && st[1] === '0961234567' && st[2] === '7.25' && await visible(s, 'phoneModal'), 'nothing reloads by itself and the numbers stay', st); console.log('  focus ' + JSON.stringify([f0, await active(s.page)]));
         const box = await s.page.evaluate(() => { const a = document.getElementById('phoneModalConfirmBtn').getBoundingClientRect(); const e = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2); return [!!(e && e.closest('#phoneModalConfirmBtn')), Math.round(a.top), innerHeight]; }); ok(box[0], 'the save button is not covered', box);
-        ok(await save(s, C), 'the old page still saves it', [await toasts(s.page), s.errors]); want += 7.25; ok(await version(s) === '2.50.298', 'still the old page');
+        ok(await save(s, C), 'the old page still saves it', [await toasts(s.page), s.errors]); want += 7.25; ok(await version(s) === '2.50.300', 'still the old page');
     });
     await step(name + ': closed with no line, then Refresh', async () => {
         await call(s, 'switchAppPage', 'data'); await sleep(400); const id = (await rows(s)).find((r) => r.codes.some((c) => c.startsWith(A))).id;
@@ -46,16 +46,16 @@ for (const name of NAMES) {
         const before = await store(s); if (!(await s.page.locator('#zoeUpdateBanner').isVisible())) console.log('  (line hidden)');
         // the page is opened again without a line: the new version must already be on the device
         await s.page.reload({ waitUntil: 'load' }).catch((e) => console.log('  reload ' + String(e.message).split('\n')[0])); await sleep(2500);
-        const v = await version(s); ok(v === '2.50.299', 'opens as the new version even with no line', [v, await s.page.evaluate(() => document.body.innerText.slice(0, 160))]);
+        const v = await version(s); ok(v === '2.50.301', 'opens as the new version even with no line', [v, await s.page.evaluate(() => document.body.innerText.slice(0, 160))]);
         await line(s, true); ok(await ready(s), 'connects again, still signed in', [await modals(s.page), await toasts(s.page)]); ok(!(await visible(s, 'loginModal')), 'no sign-in box');
         const after = await store(s); const lost = Object.keys(before).filter((k) => !(k in after)); const changed = Object.keys(before).filter((k) => k in after && after[k] !== before[k]); console.log('  kept ' + Object.keys(before).length + ' lost ' + JSON.stringify(lost) + ' changed ' + JSON.stringify(changed) + ' new ' + JSON.stringify(Object.keys(after).filter((k) => !(k in before))));
-        ok(after.zoe_active_locker === 'B7', 'the locker is kept', after.zoe_active_locker); ok(JSON.stringify(await caches(s)) === '["zoew-v564"]', 'only the new copy is kept on the device', await caches(s));
+        ok(after.zoe_active_locker === 'B7', 'the locker is kept', after.zoe_active_locker); ok(JSON.stringify(await caches(s)) === '["zoew-v565"]', 'only the new copy is kept on the device', await caches(s));
         const done = await until(async () => await dbClosed(A) === true, 45000); const state = [await dbClosed(A), await closed(s, A)]; console.log('  close after the update ' + JSON.stringify([done, state])); ok(state[0] === state[1], 'the row says the same here and in the book', state);
         if (state[0] !== true) { await call(s, 'switchAppPage', 'data'); await sleep(400); await s.page.evaluate((x) => { window.toggleCloseStatus(x); }, id); await yes(s); ok(await until(async () => await dbClosed(A) === true, 20000), 'and it can be closed now', await toasts(s.page)); }
         for (const c of [A, B, C]) ok(await until(() => has(s, c), 20000), 'still there ' + c); ok(near(await book(), want), 'the money is the same', [await book(), want]);
     });
     await step(name + ': new version here, old version on the other device', async () => {
-        ok(await version(o) === '2.50.298', 'the other device still runs the old page', await version(o));
+        ok(await version(o) === '2.50.300', 'the other device still runs the old page', await version(o));
         ok(await type(s, D, phoneNo(), '1.5') && await save(s, D), 'new saves', await toasts(s.page)); want += 1.5; ok(await type(o, F, phoneNo(), '3') && await save(o, F), 'old saves', await toasts(o.page)); want += 3;
         ok(await until(async () => await has(o, D) && await has(s, F), 75000), 'each sees the other'); await sleep(500);
         await call(o, 'switchAppPage', 'data'); await sleep(300); const id = (await rows(o)).find((r) => r.codes.some((c) => c.startsWith(D))).id; await o.page.evaluate((x) => { window.toggleCloseStatus(x); }, id); await yes(o); ok(await until(async () => await closed(s, D) === true, 75000), 'closed by the old page, seen by the new one', await toasts(o.page));
@@ -67,7 +67,7 @@ for (const name of NAMES) {
     await step(name + ': the new things work after the update', async () => {
         await call(s, 'switchAppPage', 'entry'); await sleep(400); if (s.dev.w < 992) { const up = await s.page.evaluate(() => { const l = document.querySelector('.page-side'); return !!l; }); console.log('  panel ' + up); }
         ok(await type(s, G, phoneNo(), '1') && await save(s, G), 'a scan is saved', await toasts(s.page)); want += 1;
-        await s.page.reload({ waitUntil: 'load' }); ok(await ready(s), 'opened again'); await sleep(1500); ok(await version(s) === '2.50.299' && !(await s.page.locator('#zoeUpdateBanner').isVisible()), 'stays on the new version with no update line', await version(s)); ok(await until(() => has(s, G), 20000), 'and the parcel is there'); ok(!s.dialogs.length, 'no dialog of the browser', s.dialogs.slice(0, 3));
+        await s.page.reload({ waitUntil: 'load' }); ok(await ready(s), 'opened again'); await sleep(1500); ok(await version(s) === '2.50.301' && !(await s.page.locator('#zoeUpdateBanner').isVisible()), 'stays on the new version with no update line', await version(s)); ok(await until(() => has(s, G), 20000), 'and the parcel is there'); ok(!s.dialogs.length, 'no dialog of the browser', s.dialogs.slice(0, 3));
     });
     await s?.ctx.close(); await o?.ctx.close();
 }

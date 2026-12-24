@@ -202,6 +202,9 @@ export async function browserOf(name) {
     return launched.get(name);
 }
 
+// WebKit has no pretend camera of its own: a moving picture without a barcode on it
+const PLAIN_CAMERA = `(() => { if (location.protocol === 'about:') return; const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; const x = cv.getContext('2d'); let n = 0; const paint = () => { n++; x.fillStyle = '#9b7448'; x.fillRect(0, 0, 1280, 720); for (let i = 0; i < 60; i++) { x.fillStyle = 'rgba(' + ((i * 37 + n * 13) % 255) + ',90,60,.35)'; x.fillRect((i * 97 + n * 7) % 1280, (i * 53 + n * 3) % 720, 60, 14); } }; setInterval(paint, 40); paint();
+    const ask = async () => { const st = cv.captureStream(25); for (const t of st.getVideoTracks()) { t.getCapabilities = () => ({}); t.getSettings = () => ({ width: 1280, height: 720 }); t.applyConstraints = async () => {}; } return st; }; for (const o of [navigator.mediaDevices, window.MediaDevices && window.MediaDevices.prototype]) if (o) Object.defineProperty(o, 'getUserMedia', { value: ask, configurable: true, writable: true }); })();`;
 export async function device(devName, { user = 'sokha', dark = false, storage = {}, init, login = true, sw = 'block', routes, full = false, prepare, path: at = '/' } = {}) {
     const d = DEV[devName]; const br = await browserOf(full ? 'chromium-full' : d.b);
     const o = { viewport: { width: d.w, height: d.h }, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light', locale: 'km-KH', timezoneId: 'Asia/Phnom_Penh', serviceWorkers: sw, acceptDownloads: true };
@@ -211,7 +214,7 @@ export async function device(devName, { user = 'sokha', dark = false, storage = 
     if (d.b === 'chromium') o.permissions = ['camera', 'geolocation', 'notifications'];
     const ctx = await br.newContext(o); const page = await ctx.newPage();
     const s = { ctx, page, dev: d, name: devName, user, errors: [], dialogs: [], logs: [], accept: false };
-    page.on('pageerror', (e) => s.errors.push(String(e.message)));
+    s.stacks = []; page.on('pageerror', (e) => { s.errors.push(String(e.message)); s.stacks.push(String(e.stack || '').slice(0, 1200)); });
     s.failed = []; page.on('requestfailed', (r) => { if (r.url().includes('127.0.0.1')) s.failed.push(r.method() + ' ' + r.url().slice(0, 140) + ' ' + (r.failure() || {}).errorText); });
     page.on('response', (r) => { if (r.status() >= 400 && r.url().includes('127.0.0.1')) s.failed.push(r.status() + ' ' + r.url().slice(0, 140)); });
     page.on('console', (m) => { if (m.type() === 'error') s.logs.push(m.text().slice(0, 300)); });
@@ -226,10 +229,11 @@ export async function device(devName, { user = 'sokha', dark = false, storage = 
     });
     const TERMS = termsSeed(APP);
     const seed = Object.assign({ zoew_firebase_config: JSON.stringify(world.config), [TERMS.key]: TERMS.version, zoe_active_locker: 'A5' }, storage);
-    await ctx.addInitScript(`(() => { const s = ${JSON.stringify(seed)}; for (const k in s) if (window.localStorage.getItem(k) === null) window.localStorage.setItem(k, s[k]); })();`);
+    await ctx.addInitScript(`(() => { if (location.protocol === 'about:') return; const s = ${JSON.stringify(seed)}; for (const k in s) if (window.localStorage.getItem(k) === null) window.localStorage.setItem(k, s[k]); })();`);
     if (d.standalone !== undefined) await ctx.addInitScript(`Object.defineProperty(navigator, 'standalone', { value: ${d.standalone}, configurable: true });`);
     if (d.mac) await ctx.addInitScript(`Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true }); Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });`);
     if (d.touch && !d.mac) await ctx.addInitScript(`Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });`);
+    if (d.b === 'webkit' && !String(init || '').includes('__cam')) await ctx.addInitScript(PLAIN_CAMERA);
     if (init) await ctx.addInitScript(init);
     if (prepare) await prepare(ctx, s);
     await watchFunctions(page, d.b); await page.goto(world.origin + at, { waitUntil: 'load' });

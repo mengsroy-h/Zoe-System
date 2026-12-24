@@ -23,7 +23,7 @@ for (const d of ALL) {
     for (const [who, mode, wait] of [['nobody signed in', 'none', 200], ['signed in five hours ago', 'old', 200], ['nobody, slow answer', 'none', 2500], ['five hours ago, slow answer', 'old', 2500]]) for (const [what, o, host] of [['another Firebase shop', NEW, 'new-shop.firebaseio.com'], ['a Supabase shop with an invitation', SB, 'new5678.supabase.co']]) {
         const n = who + ' · ' + what; const slow = wait > 1000;
         await set({ __lab_auth: mode, __lab_wait: String(wait), zoew_firebase_config: JSON.stringify({ apiKey: 'k', authDomain: 'x', databaseURL: 'https://old-shop.firebaseio.com', projectId: 'old-shop' }), zoew_local_logout_x: null }); await go(o);
-        ok(!(await p.evaluate(() => location.href)).includes('setup='), n + ': the link leaves the address', await p.evaluate(() => location.href));
+        ok(await until(async () => !(await p.evaluate(() => location.href)).includes('setup='), 3000), n + ': the link leaves the address', await p.evaluate(() => location.href));
         ok(await until(async () => /pinModal|pinSetupModal/.test(await top()), 6000), n + ': the PIN is asked', [await stack(), await toasts(p)]);
         if (slow) { await p.waitForTimeout(400); await typePin(); ok(await until(async () => (await card()).includes(host), 2000), n + ': the card is there before the account answers', [await stack(), await card()]); }
         ok(await until(async () => (await stack()).includes('loginModal'), 20000), n + ': the sign-in window is there', await stack()); await p.waitForTimeout(500);

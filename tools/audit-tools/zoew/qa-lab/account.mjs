@@ -84,7 +84,7 @@ for (const d of ONLY) {
         await fill(s, { registerUsernameInput: me, registerPasswordInput: 'sen-sok-2026', registerPasswordConfirmInput: 'sen-sok-2026' });
         world.fake.setMode('down'); await tap(s, '#registerBtn'); await until(() => s.dialogs.length > 0, 30000); let t = said(s); world.fake.setMode('ok');
         check(t.includes('ការចុះឈ្មោះ') || t.includes('ភ្ជាប់ Server មិនបាន') || t.includes('មិនដឹងថា'), n('no server: says so'), t); check((await value(s, 'registerPasswordInput')) === 'sen-sok-2026', n('no server: nothing typed is lost'), await value(s, 'registerPasswordInput'));
-        server.lose = 1; await tap(s, '#registerBtn'); await until(() => s.dialogs.length > 0, 30000); t = said(s); console.log('note  ' + n('answer lost: ') + t.slice(0, 200));
+        server.lose = s.dev.b === 'firefox' ? 2 : 1; await tap(s, '#registerBtn'); await until(() => s.dialogs.length > 0, 30000); t = said(s); console.log('note  ' + n('answer lost: ') + t.slice(0, 200));
         check(!t.includes('ជោគជ័យ!') && t.length > 0, n('answer lost: does not claim success'), t);
     });
     await step(n('double press with a slow server'), async () => {

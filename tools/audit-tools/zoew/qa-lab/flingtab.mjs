@@ -1,0 +1,18 @@
+// Temporary QA lab: fling the parcel list and press the scan page while it still glides; come back and look whether the rows are there. Never merged.
+import { closeAll, open } from './kit.mjs';
+import { heavySeed } from './recipes.mjs';
+const DEV = process.env.LAB_DEV || 'android'; const s = await open(DEV, { seed: heavySeed() }); const p = s.page; const cdp = await p.context().newCDPSession(p); let runs = 0, blank = 0, moved = 0;
+await p.evaluate(() => { window.switchAppPage('data'); }); await p.waitForTimeout(700);
+const box = await p.evaluate(() => { const b = document.getElementById('tableResponsive').getBoundingClientRect(); return { x: b.left + b.width / 2, top: b.top, bottom: Math.min(b.bottom, innerHeight - 70) }; });
+const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+const look = () => p.evaluate(() => { const l = document.getElementById('tableResponsive'); const L = l.getBoundingClientRect(); const head = l.querySelector('thead th').getBoundingClientRect().bottom; const rows = [...l.querySelectorAll('tr[data-id]')].map((r) => r.getBoundingClientRect()).filter((r) => r.bottom > head + 4 && r.top < L.bottom - 4); let covered = 0; for (const r of rows) covered += Math.min(r.bottom, L.bottom) - Math.max(r.top, head); return { top: Math.round(l.scrollTop), box: Math.round(L.bottom - head), covered: Math.round(covered), rows: rows.length, drawn: l.querySelectorAll('tr[data-id]').length, page: window.uiState.currentAppPage, bar: window.uiState.chromeHidden }; });
+const tab = async (id) => { const b = await p.evaluate((q) => { const r = document.getElementById(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id); await touch('touchStart', b.x, b.y); await touch('touchEnd'); };
+for (const start of [4200, 2600, 900]) for (const gap of [0, 40, 90, 140, 250, 700]) for (const how of ['tab', 'code']) {
+    await p.evaluate(() => window.switchAppPage('data')); await p.waitForTimeout(450); await p.evaluate((v) => { document.getElementById('tableResponsive').scrollTop = v; }, start); await p.waitForTimeout(600);
+    let y = box.top + 90; await touch('touchStart', box.x, y); for (let i = 0; i < 7; i++) { y += 34; await touch('touchMove', box.x, y); } await touch('touchEnd'); if (gap) await p.waitForTimeout(gap);
+    const at = await look(); if (how === 'tab') await tab('pageTabEntry'); else await p.evaluate(() => window.switchAppPage('entry')); await p.waitForTimeout(1200); const hid = await look(); if (hid.page !== 'entry') console.log('  note: the page did not change ' + JSON.stringify([start, gap, how, at, hid]));
+    if (how === 'tab') await tab('pageTabData'); else await p.evaluate(() => window.switchAppPage('data')); await p.waitForTimeout(80); const soon = await look(); await p.waitForTimeout(900); const later = await look(); runs++;
+    const bad = later.covered < later.box - 90; if (bad) blank++; if (Math.abs(later.top - soon.top) > 2) moved++;
+    if (bad || process.env.LAB_VERBOSE) console.log(`${bad ? 'FAIL' : 'ok  '} ${DEV} fling from ${start}, page left ${gap} ms after the finger by ${how}: list at ${at.top} ➜ back ${soon.top} covered ${soon.covered}/${soon.box} ➜ after 1 s ${later.top} covered ${later.covered}/${later.box} rows drawn ${later.drawn}`);
+}
+console.log(`TOTAL flingtab ${DEV} runs=${runs} fail=${blank} list moved by itself after the return=${moved} errors=${JSON.stringify((s.errors || []).slice(0, 3))}`); await Promise.race([closeAll(), new Promise((r) => setTimeout(r, 2000))]); process.exit(0);

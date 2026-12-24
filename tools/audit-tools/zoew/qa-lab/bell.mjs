@@ -52,7 +52,7 @@ for (const d of ONLY) {
     await step('the empty bell', async () => {
         await open(); await group('notifyExpiryHead', true); check(/គ្មានកញ្ចប់ជិតដល់ពេលត្រឡប់/.test(await say('notifyExpirySummary')), n('no parcel near its return day'), await say('notifyExpirySummary'));
         await group('notifyRemovedHead', true); check(/គ្មានកញ្ចប់ត្រឡប់/.test(await say('notifyRemovedSummary')), n('no removed parcel'), await say('notifyRemovedSummary')); await group('notifyRemovedHead', false); await group('notifyExpiryHead', false);
-        check(/2\.50\.299/.test(await say('notifyVersionSection')) && /កំណែចុងក្រោយ/.test(await say('notifyVersionSection')), n('the version is the newest one'), await say('notifyVersionSection')); check(/2\.50\.299/.test(await say('notifyFeedSection')), n('the news of this version'), await say('notifyFeedSection'));
+        check(/2\.50\.301/.test(await say('notifyVersionSection')) && /កំណែចុងក្រោយ/.test(await say('notifyVersionSection')), n('the version is the newest one'), await say('notifyVersionSection')); check(/2\.50\.301/.test(await say('notifyFeedSection')), n('the news of this version'), await say('notifyFeedSection'));
         await pic('1-empty'); await shut(); check(await badge() === '' || await badge() === '1', n('the badge counts the news only'), await badge());
     });
     const seed = []; const t0 = Date.now();

@@ -85,7 +85,7 @@ export async function open(devName, { storage = {}, dark = false, rows = 60, see
         return u.includes('127.0.0.1') || u.startsWith(`http://${HOST}:`) ? r.continue() : r.abort();
     });
     const store = Object.assign({ zoew_firebase_config: CONFIG, zoe_active_locker: 'A5', [TERMS.key]: TERMS.version }, storage);
-    await page.addInitScript(`(() => { const s = ${JSON.stringify(store)}; for (const k in s) if (window.localStorage.getItem(k) === null) window.localStorage.setItem(k, s[k]); })();`);
+    await page.addInitScript(`(() => { if (location.protocol === 'about:') return; const s = ${JSON.stringify(store)}; for (const k in s) if (window.localStorage.getItem(k) === null) window.localStorage.setItem(k, s[k]); })();`);
     if (d.standalone !== undefined) await page.addInitScript(`Object.defineProperty(navigator, 'standalone', { value: ${d.standalone}, configurable: true });`);
     if (d.mac) await page.addInitScript(`Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true }); Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });`);
     if (d.touch && !d.mac) await page.addInitScript(`Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });`);

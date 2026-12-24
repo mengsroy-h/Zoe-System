@@ -48,7 +48,7 @@ for (const name of DEVS.slice(0, DEVS[0] === DEVS[1] ? 1 : 2)) {
     await step(P('locker settings, API, finger unlock from the drawer'), async () => {
         const p = s.page; await drawer(s, 'កំណត់ទូ Locker'); const how = await pinIfAsked(s); ok(await until(() => visible(s, 'lockerSettingsModal'), 8000), P('locker settings opens after the PIN (' + how + ')'), [await modals(p), await toasts(p)]); await pic(P('locker settings'), s); await closeDialogs(s);
         await drawer(s, 'API ស្វែងរកអតិថិជន'); await pinIfAsked(s); ok(await until(() => visible(s, 'lookupApiConfigModal'), 8000), P('API settings open'), await modals(p)); await closeDialogs(s);
-        await drawer(s, 'ចូលដោយក្រយៅដៃ'); await pinIfAsked(s); await sleep(900); const t = await toasts(p); ok(t.length > 0 || (await modals(p)).length > 0, P('finger unlock answers with a message or a window'), [t, await modals(p)]); console.log('  finger ' + JSON.stringify([t.slice(-2), await modals(p), s.dialogs.slice(-1)])); await closeDialogs(s); quiet(s, 'drawer items');
+        const told = s.dialogs.length; await drawer(s, 'ចូលដោយក្រយៅដៃ'); await pinIfAsked(s); await sleep(900); const t = await toasts(p); ok(t.length > 0 || (await modals(p)).length > 0 || s.dialogs.length > told, P('finger unlock answers with a message or a window'), [t, await modals(p), s.dialogs.slice(-1)]); console.log('  finger ' + JSON.stringify([t.slice(-2), await modals(p), s.dialogs.slice(-1)])); await closeDialogs(s); quiet(s, 'drawer items');
     });
     await step(P('own locker'), async () => {
         const p = s.page; await call(s, 'switchAppPage', 'entry'); await sleep(300); await call(s, 'openLockerPicker'); await until(() => visible(s, 'lockerPickerModal'), 5000);

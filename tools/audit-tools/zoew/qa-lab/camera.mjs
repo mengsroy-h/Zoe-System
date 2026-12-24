@@ -9,7 +9,7 @@ let pass = 0, fail = 0; const pics = [];
 const ok = (c, name, info) => { if (c) { pass++; console.log('ok    ' + name); } else { fail++; console.log('FAIL  ' + name + ' :: ' + (typeof info === 'string' ? info : JSON.stringify(info) || '').slice(0, 1100)); } return c; };
 const pic = async (n, s) => { try { pics.push([n, await shot(s.page)]); } catch {} };
 const quiet = (s, where) => { ok(!s.errors.length, where + ': no error on ' + s.name, s.errors.slice(0, 4)); s.errors.length = 0; };
-const ONLY = (process.env.LAB_ONLY || '').split(',').filter(Boolean); const step = async (title, fn) => { if (ONLY.length && !ONLY.some((x) => title.includes(x))) return; console.log('\n## ' + title); try { await fn(); } catch (e) { fail++; console.log('FAIL  ' + title + ' threw :: ' + String((e && e.message) || e).split('\n').slice(0, 4).join(' | ')); } };
+const ONLY = (process.env.LAB_ONLY || '').split(/[,;]/).map((x) => x.replaceAll('_', ' ')).filter(Boolean); const step = async (title, fn) => { if (ONLY.length && !ONLY.some((x) => title.includes(x))) return; console.log('\n## ' + title); try { await fn(); } catch (e) { fail++; console.log('FAIL  ' + title + ' threw :: ' + String((e && e.message) || e).split('\n').slice(0, 4).join(' | ')); } };
 const E = process.env.LAB_ENGINE || 'chromium'; const NATIVE = process.env.LAB_NATIVE === '1'; const DEV = process.env.LAB_DEV || { chromium: 'android', webkit: 'iphone', firefox: 'pc-firefox' }[E];
 await startWorld();
 const EXEC = 'https://script.google.com/macros/s/AKfycbLABLABLABLABLABLABLAB/exec'; const found = new Map(); let hold = 0;

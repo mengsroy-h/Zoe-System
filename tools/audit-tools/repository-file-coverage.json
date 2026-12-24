@@ -1755,6 +1755,9 @@
     "ZoeW/src/app/components/history/HistoryTableBody.tsx": {
       "policy": "zoew-react-ui"
     },
+    "ZoeW/src/app/components/history/ReadingPlace.tsx": {
+      "policy": "zoew-react-ui"
+    },
     "ZoeW/src/app/components/history/rowModel.ts": {
       "policy": "zoew-react-ui"
     },

@@ -89,6 +89,18 @@ describe('🗑️ ធុងសំរាម ៖ ចុចកាតប្រភេ
             expect(tags()).toHaveLength(8);
         });
     }
+    it('ជួរកំពុងស្តារ ឬលុប ➜ ⏳ ចុចមិនបានទាំង ២ ប៊ូតុង · ជួរផ្សេងនៅចុចបាន', () => {
+        dataState.deletedItems = trashItems(2);
+        mount(<RecentlyDeletedModal />);
+        step(() => { openRecentlyDeletedModal(); });
+        const buttons = () => [...document.querySelectorAll('#deletedTableBody .trash-group-row')].map((row) =>
+            [...row.querySelectorAll<HTMLButtonElement>('.trash-row-actions button')].map((el) => [el.textContent, el.disabled]));
+        const free = [['🔄', false], ['✖️', false]];
+        expect(buttons()).toEqual([free, free]);
+        const view = uiState.trashView as any;
+        step(() => { uiState.trashView = { ...view, rows: view.rows.map((row: any, i: number) => ({ ...row, singleBusy: i === 0 })) }; });
+        expect(buttons()).toEqual([[['⏳', true], ['✖️', true]], free]);
+    });
     it('ចុច «➖ ដក + ត្រឡប់» ➜ តែ «ដក» និង «ត្រឡប់» · ចុចម្តងទៀត ➜ ទាំងអស់', () => {
         dataState.deletedItems = trashItems(8);
         mount(<RecentlyDeletedModal />);

@@ -369,7 +369,8 @@ function palmSignInFlight(code: string) {
     if (!palmSignState.selectedCodes.includes(code) || !palmSignState.photos[code] || palmSignSigned(code) || palmSignReady(code)
         || palmSignState.results.some((row) => row.code === code && ['unknown', 'queued'].includes(row.state))) return false;
     if (palmSignState.dispatching[code] || palmSignState.confirmation?.code === code && palmSignState.confirmation.stage === 'dispatch') return true;
-    return !palmSignState.dispatchResults.some((row) => row.code === code) && !palmSignState.checked[code] && palmSignState.checking;
+    if (palmSignState.dispatchResults.some((row) => row.code === code)) return false;
+    return palmSignState.checked[code] ? signHeldByLock() : palmSignState.checking;
 }
 
 function dropSignWaiting(code: string, reason = '') {
@@ -391,7 +392,12 @@ function signHeldByLock() {
     return securityState.appIsLocked && !canQueuePalmSign();
 }
 
-export async function flushSignWaiting() {
+export function resumeSignAfterLock() {
+    palmSignState.selectedCodes.filter((code) => !palmSignState.dispatchResults.some((row) => row.code === code)).forEach((code) => { void dispatchPalmSignCode(code); });
+    void flushSignWaiting();
+}
+
+async function flushSignWaiting() {
     if (palmSignState.busy || palmSignState.confirmation || !palmSignState.signWaiting.length || signHeldByLock()) return;
     palmSignState.signWaiting.filter(palmSignBlocked).forEach((code) => dropSignWaiting(code, palmSignBlocked(code)));
     const due = palmSignState.signWaiting.filter((code) => palmSignReady(code));

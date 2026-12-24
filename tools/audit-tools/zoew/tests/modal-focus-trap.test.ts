@@ -108,6 +108,22 @@ describe('⛔ ផ្ទាំងបើក ➜ focus មិនចេញទៅប�
         }
     });
 
+    it('⛔ ផ្ទាំងដែលគ្មានធាតុប្រើបាន (ប៊ូតុងបិទទាំងអស់ពេលរង់ចាំ) ➜ Tab មិនចេញទៅទំព័រខាងក្រោយ ហើយគ្មានកំហុស', () => {
+        const failures: unknown[] = [];
+        const note = (e: ErrorEvent) => { failures.push(e.message); e.preventDefault(); };
+        window.addEventListener('error', note);
+        (byId('activateBtn') as HTMLButtonElement).disabled = true;
+        (byId('activationKeyInput') as HTMLInputElement).disabled = true;
+        for (const shiftKey of [false, true]) {
+            const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+            document.body.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(document.body);
+        }
+        window.removeEventListener('error', note);
+        expect(failures).toEqual([]);
+    });
+
     it('⛔ ផ្ទាំងចាក់សោនៅលើ modal ➜ Tab នៅតែវិលក្នុងផ្ទាំងចាក់សោ', () => {
         securityState.appIsLocked = true;
         byId('appLockSubmitBtn').focus();
@@ -311,6 +327,21 @@ describe('⛔ ក្រោយ Tab ធាតុដែល focus ត្រូវឃ
         press(byId('menu1'));
         await frame();
         expect(document.activeElement).toBe(byId('menu2'));
+    });
+
+    it('ប៊ូតុងបន្ទាប់ត្រូវបិទមុន browser ផ្លាស់ focus ➜ focus នៅដដែល គ្មានកំហុស', async () => {
+        fill('<button id="save">💾 រក្សាទុក</button><button id="close">បិទ</button>');
+        const crashed: unknown[] = [];
+        const note = (e: Event) => { crashed.push((e as ErrorEvent).message); e.preventDefault(); };
+        window.addEventListener('error', note);
+        try {
+            byId('save').focus();
+            press(byId('save'));
+            (byId('close') as HTMLButtonElement).disabled = true;
+            await frame();
+            await frame();
+        } finally { window.removeEventListener('error', note); }
+        expect([crashed, document.activeElement]).toEqual([[], byId('save')]);
     });
 
     it('ទិសផ្ទុយ ៖ ប្រអប់ថ្ងៃខែ (Tab ផ្លាស់ពីថ្ងៃទៅខែក្នុងប្រអប់ដដែល) ➜ focus នៅក្នុងប្រអប់នោះ', async () => {

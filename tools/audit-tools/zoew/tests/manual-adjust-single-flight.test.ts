@@ -116,6 +116,29 @@ describe('កែស្ថិតិដោយដៃ៖ មួយប្រតិប
         vi.mocked(console.error).mockRestore();
     });
 
+    it.each([['manualCodChangeInput', '-7710000', 'COD -$7710000'], ['manualDodChangeInput', '7710000', 'DOD $7710000'], ['manualCountChangeInput', '-7710000', 'ចំនួនកញ្ចប់ -7710000']])(
+        'លេខធំខុសធម្មតាក្នុង %s (%s) ➜ បដិសេធ ហើយសារបង្ហាញលេខ និងសញ្ញាដូចដែលវាយ', async (field, value, shown) => {
+            fields[field] = value;
+            submitManualAdjustment();
+            await flush();
+            expect(pending).toHaveLength(0);
+            expect(uiState.toasts.map((t: any) => t.msg)).toEqual([expect.stringContaining('⚠️ ' + shown + ' ធំខុសធម្មតា')]);
+        });
+
+    it('ដកពីថ្ងៃចាស់ដែលឧបករណ៍មិនទាន់ទាញមក ➜ មិនបដិសេធដោយខ្លួនឯង · Server គិតពីលេខពិត', async () => {
+        firebaseState.dailyWindowFrom = '2026-10-24'; firebaseState.dailyArchiveState = 'off' as any;
+        dataState.dailyRevenueData = {};
+        fields.manualCodChangeInput = '-5'; fields.manualDodChangeInput = '0'; fields.manualCountChangeInput = '0';
+        try {
+            submitManualAdjustment();
+            expect(uiState.toasts.map((t: any) => t.msg).filter((m: string) => m.includes('មានតែ'))).toEqual([]);
+            expect(pending.map((p) => p.path)).toContain(DAILY);
+            commit();
+            await flush();
+            expect(server[DAILY]).toMatchObject({ codDollar: 5, dodDollar: 2, totalCount: 2 });
+        } finally { firebaseState.dailyWindowFrom = '' as any; }
+    });
+
     it('ប្រតិបត្តិការចប់៖ អាចចាប់ផ្តើមការកែថ្មីបាន', async () => {
         submitManualAdjustment();
         commit();

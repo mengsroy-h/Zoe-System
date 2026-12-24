@@ -59,7 +59,7 @@ it.each([
     expect(shown(query).map((row) => row[0])).toEqual(['KH1']);
 });
 
-it.each([['12.5', ['KH1']], ['12.', ['KH1']], ['១២.៥', ['KH1']], ['kh២', ['KH2']], ['គ្មាន', ['KH3']]])('ស្វែងរក «%s» ➜ មិនយកលេខទូរស័ព្ទដែលមានលេខដូចតម្លៃ', (query, codes) => {
+it.each([['12.5', ['KH1']], ['12.', ['KH1']], ['១២.៥', ['KH1']], ['kh១', ['KH1']], ['kh២', ['KH2']], ['គ្មាន', ['KH3']]])('ស្វែងរក «%s» ➜ មិនយកលេខទូរស័ព្ទដែលមានលេខដូចតម្លៃ', (query, codes) => {
     lookupState.customerDataTableRows = [{ barcode: 'KH1', phone: '098000000', cod: 12.5, dod: 0 }, { barcode: 'KH2', phone: '0881250000', cod: 0, dod: 0 }, { barcode: 'KH3', phone: 'គ្មានលេខ', cod: 0, dod: 0 }] as any;
     expect(shown(query).map((row) => row[0])).toEqual(codes);
 });

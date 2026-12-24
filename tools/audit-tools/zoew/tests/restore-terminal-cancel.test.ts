@@ -344,6 +344,16 @@ describe('terminal ZTO proof during restore cancels without credit', () => {
         expect(event?.[1]).toMatchObject({ zone: 'money', itemId: 'source', targetId: 'neighbor', lostCount: 1, lostBarcodes: '77130500000012' });
         expect(toasts()).not.toContain(RESTORE_RECOVERY_REQUIRED_TEXT);
     });
+    it.each(['held', 'refused'])('🔄 លើជួរដែលត្រូវបោះបង់ការស្តារ (%s) ➜ ប្រាប់ថាជាប់ ឬកំពុងបញ្ចប់ ឲ្យត្រូវនឹងការពិត', async (how) => {
+        prepared(how === 'held' ? undefined : '["77130500000012"]');
+        if (how === 'held') delete store[H].neighbor.restoreAddedCodes;
+        else (firebaseState.fb as any).runTransaction = async () => { throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' }); };
+        const before = money();
+        await restore();
+        const stuck = toasts().includes(RESTORE_RECOVERY_REQUIRED_TEXT), wait = toasts().some((text) => text.startsWith('⏳ កំពុងបញ្ចប់ការបោះបង់ស្តារ'));
+        expect([stuck, wait], toasts().join(' | ')).toEqual(how === 'held' ? [true, false] : [false, true]);
+        expect(money()).toEqual(before);
+    });
     it('A413 ៖ a prepared row without provenance finishes normally (provenance is needed only to cancel)', async () => {
         prepared(undefined); delete store[H].neighbor.restoreAddedCodes; delete store[T].source.restoreBlocked;
         dataState.deletedItems = [clone(store[T].source)]; dataState.scanHistory = [at(`${H}/neighbor`)];
@@ -900,12 +910,16 @@ describe('ការស្តារដែល App ត្រូវបិទពា�
         await sync();
         expect(told()).toHaveLength(2);
         expect(told()[1]).toContain('ការស្តារ 2 មិនទាន់ចប់');
+        expect(told()[1], '២ កញ្ចប់ ➜ បង្ហាញគ្រប់លេខ').not.toContain('…');
         dataState.deletedItems = [first, second];
         await sync();
         expect(told(), 'លំដាប់ប្តូរ មិនមែនជារឿងថ្មី').toHaveLength(2);
         dataState.deletedItems = [first, half('source3')];
         await sync();
         expect(told(), 'មួយចប់ មួយថ្មីមកជំនួស ➜ ចំនួនដដែល តែជារឿងថ្មី').toHaveLength(3);
+        dataState.deletedItems = ['a', 'b', 'c', 'd'].map(half);
+        await sync();
+        expect(told().at(-1), 'លើសពី ៣ លេខ').toContain([CODE, CODE, CODE].join(', ') + ' …');
     });
 
     it('ស្ងាត់ពេលមិនមែនជារឿងរបស់ឧបករណ៍នេះ ៖ ឧបករណ៍ផ្សេងកំពុងស្តារ · ហាងផ្សេង · កំពុងស្តារនៅទីនេះ · ប្រភពជាប់សោ', async () => {

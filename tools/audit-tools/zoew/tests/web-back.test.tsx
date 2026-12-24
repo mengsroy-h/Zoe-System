@@ -94,6 +94,22 @@ describe('Android (Chrome · PWA)', () => {
         expect(back()).toBe('left the app');
     });
 
+    it('⛔ ម៉ឺនុយ «⋯» បើកតែឯង (គ្មានផ្ទាំង) ➜ Back បិទម៉ឺនុយ មិនចេញពី App', () => {
+        start();
+        step(() => { uiState.moreMenuOpen = true; });
+        expect(back()).toBe('handled');
+        expect(uiState.moreMenuOpen).toBe(false);
+        expect(back()).toBe('left the app');
+    });
+
+    it('⛔ វាយអក្សរធម្មតា រួចចុច Back ភ្លាម ➜ Back នៅតែបិទផ្ទាំង (មានតែ Escape ដែលរាប់ជាបិទរួច)', () => {
+        start();
+        step(() => openModalHelper('exchangeRateModal'));
+        step(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true, cancelable: true })); });
+        expect(back()).toBe('handled');
+        expect(modalIsOpen('exchangeRateModal')).toBe(false);
+    });
+
     it('⛔ ផ្ទាំងសួរលុប ➜ Back = «ត្រឡប់ក្រោយ» (មិនលុប)', async () => {
         start();
         let answer: boolean | undefined;

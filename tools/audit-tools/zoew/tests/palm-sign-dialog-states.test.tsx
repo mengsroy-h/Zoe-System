@@ -7,7 +7,7 @@ import { palmSignState } from '../../../../ZoeW/src/core/palm-sign-state';
 import { dataState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { palmSignOutboxState } from '../../../../ZoeW/src/features/palm-sign-outbox';
-import { acceptPalmSignBarcode, cancelPalmSignConfirmation, checkZtoPalmSignStages, confirmPalmSignWarning, palmSignReadyCodes, recheckZtoPalmSign, removePalmSignScan, submitZtoPalmSign } from '../../../../ZoeW/src/features/zto-palm-sign';
+import { acceptPalmSignBarcode, palmSignBlocked, cancelPalmSignConfirmation, checkZtoPalmSignStages, confirmPalmSignWarning, palmSignReadyCodes, recheckZtoPalmSign, removePalmSignScan, submitZtoPalmSign } from '../../../../ZoeW/src/features/zto-palm-sign';
 import { capturePalmSignPhoto, palmSignLocation } from '../../../../ZoeW/src/services/palm-sign-camera';
 import { byId, mount, step, unmount } from './native/react-harness';
 
@@ -206,6 +206,20 @@ describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង
         expect(palmSignState.photos).toEqual({});
     });
 
+    it.each([['ផ្ទាំងនៅដដែល', false], ['ផ្ទាំងត្រូវបិទ ហើយបើកសម្រាប់អតិថិជនផ្សេង', true]])('ថតរូបមិនបាន ៖ %s', async (_name, moved) => {
+        let fail!: (error: Error) => void;
+        vi.mocked(capturePalmSignPhoto).mockImplementation(() => new Promise((_resolve, reject) => { fail = reject; }));
+        uiState.toasts = [];
+        show({ A: {} });
+        typeInto('palmSignBarcode', 'A');
+        step(() => { key('Enter')(); });
+        if (moved) step(() => { palmSignState.generation++; });
+        fail(new Error('camera gone'));
+        await flushed();
+        const said = [palmSignState.message, ...uiState.toasts.map((toast: any) => toast.msg)].filter((text) => text.includes('ចាប់រូបភាពមិនបាន'));
+        expect(said.length > 0).toBe(!moved);
+    });
+
     it('«🔄 កាមេរ៉ា» ចុចម្ដងណាក៏បិទកាមេរ៉ាចាស់ រួចបើកថ្មី', () => {
         camera.log.length = 0; camera.opens = 0;
         show({ A: {} });
@@ -216,6 +230,14 @@ describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង
         expect(camera.log.slice(before)).toEqual([0, 1, 2].flatMap((i) => ['បិទ ' + (current + i), 'បើក ' + (current + i + 1)]));
     });
 
+    it.each<[string, Record<string, Row>, any, boolean]>([
+        ['នៅមានកញ្ចប់ត្រូវស្កេន', { A: {}, B: READY }, {}, true], ['កំពុង Sign', { A: {} }, { busy: true }, false],
+        ['សារព្រមានពី ZTO រង់ចាំចម្លើយ', { A: {} }, { confirmation: { code: 'A', message: 'x', current: () => true } }, false],
+        ['Sign រួចទាំងអស់', { A: { ...READY, result: ['signed', 'Sign រួច', true] } }, {}, false]
+    ])('«🔄 កាមេរ៉ា» បង្ហាញតែពេលស្កេនបាន ៖ %s', (_name, rows, extra, wanted) => {
+        show(rows, extra);
+        expect(!!button('🔄 កាមេរ៉ា')).toBe(wanted);
+    });
     it('ឈ្មោះអ្នកទទួលដែលវាយ ចូលការងារ Sign · គ្មានឈ្មោះ ➜ ប៊ូតុង Sign បិទ', () => {
         show({ A: READY }, { signMan: '' });
         const sign = () => all('.palm-sign-submit')[0] as HTMLButtonElement;
@@ -275,4 +297,10 @@ it('ផ្ទាំង «ការងារ Sign» ៖ ផ្ទាំង «រ�
         securityState.appIsLocked = false;
         Object.assign(palmSignOutboxState, { rows: [], recoveryRows: [] });
     }
+});
+
+it('ជួរកំពុងសរសេរ ៖ កញ្ចប់ដែលចូលជួរ Sign រួច ➜ មិនប្រាប់ឲ្យរង់ចាំ · កញ្ចប់មិនទាន់ Sign ➜ ប្រាប់', () => {
+    dataState.scanHistory = [{ id: 'r1', phone: '012345678', isClosed: false, scanPending: { token: 'other_phone' }, barcodes: [{ code: 'Q', isClosed: false }, { code: 'N', isClosed: false }] }] as any;
+    show({ Q: { ...READY, result: ['queued', 'ក្នុងជួរ'] }, N: READY });
+    expect([palmSignBlocked('Q'), palmSignBlocked('N')]).toEqual(['', expect.stringContaining('⏳')]);
 });

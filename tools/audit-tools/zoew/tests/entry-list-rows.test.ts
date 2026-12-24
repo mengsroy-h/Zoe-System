@@ -4,7 +4,7 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { getItemLatestLockerTs, renderEntryList, renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
-import { getFilteredDataByDate } from '../../../../ZoeW/src/ui/more-menu';
+import { getFilteredDataByDate, restoreDateFilter } from '../../../../ZoeW/src/ui/more-menu';
 
 const FIELDS = ['entryListSearchInput', 'lockerListSearchInput'] as const;
 const at = (day: string, time: string) => Date.parse(day + 'T' + time + '+07:00');
@@ -87,4 +87,12 @@ it('តម្រងថ្ងៃ ៖ ថ្ងៃនេះ · ម្សិលម�
     expect(shown('custom', '2026-12-21')).toEqual(['2026-12-21']);
     expect(shown('custom', '2026-01-01')).toEqual([]);
     expect(shown('all')).toHaveLength(5);
+});
+
+it.each([['today', ''], ['custom', '2026-12-20']])('ដាក់តម្រងថ្ងៃដើមវិញ (%s %s) ➜ ទាំងប្រភេទ និងថ្ងៃ', (mode, date) => {
+    for (const [nowMode, nowDate] of [['custom', '2026-12-01'], [mode, '2026-12-01'], ['yesterday', date]]) {
+        Object.assign(uiState, { currentFilterMode: nowMode, customFilterDate: nowDate });
+        restoreDateFilter(mode, date);
+        expect([uiState.currentFilterMode, uiState.customFilterDate], nowMode + ' ' + nowDate).toEqual([mode, date]);
+    }
 });

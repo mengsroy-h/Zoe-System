@@ -94,6 +94,12 @@ describe('A896 ៖ ផ្ទាំង browser ២ និងឈ្មោះគណ
         expect(modalIsOpen('loginModal')).toBe(true);
     });
 
+    it('ទិសផ្ទុយ ៖ ម៉ាស៊ីនគណនីមិនទាន់ផ្ទុក (គ្មានគណនីត្រូវចាកចេញ) ➜ ឈ្មោះគណនីនៅចងចាំ', async () => {
+        (firebaseState as any).auth = null;
+        step(() => { void logoutApp(); }); await settle();
+        expect(rememberedLoginFor(SCOPE)).toBe(LOGIN);
+    });
+
     it('⛔ «ភ្លេច PIN» ➜ ឈ្មោះគណនីបាត់មុនពេលផ្ទាំងផ្សេងទទួលដំណឹង', async () => {
         vi.stubGlobal('confirm', () => true);
         appLocalStore.setItem('zoew_security_pin_hash', 'synthetic');

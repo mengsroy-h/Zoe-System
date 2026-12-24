@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocationWarningModal } from '../../../../ZoeW/src/app/components/modals/LocationWarningModal';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
+import { DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { buildLockerBarcodeIndex } from '../../../../ZoeW/src/features/locker';
 import { cancelLocationChange, confirmLocationChange, handleLockerScan } from '../../../../ZoeW/src/features/locker-assign';
 import { byId, mount, step, unmount } from './native/react-harness';
@@ -130,6 +130,30 @@ describe('Locker ៖ ស្កេនដាក់ទីតាំង = ចុះ�
         expect(warnOpen()).toBe(false);
         expect(transaction).toHaveBeenCalledTimes(1);
         expect(uiState.pendingLockerCode).toBe(null);
+    });
+
+    it.each([['កំពុងរង់ចាំ', dbListenerPendingPaths], ['បរាជ័យ', dbListenerFailedPaths]])('បញ្ជីកញ្ចប់មិនទាន់ថ្មី (Sync %s) ➜ មិនសរសេរ · ប្រាប់មូលហេតុ', (_why, paths) => {
+        seed([{ id: 'a', phone: '0961111111', barcodes: [{ code: 'ZTA001', isClosed: false }] }]);
+        paths.add(DB_LISTENER_KEY_HISTORY);
+        step(() => { handleLockerScan('ZTA001'); });
+        expect(transaction).not.toHaveBeenCalled();
+        expect(toasts()).toEqual([expect.stringMatching(/^⚠️ .*Sync/)]);
+    });
+
+    it('ឧបករណ៍ផ្សេងដកកញ្ចប់ចេញខណៈ Server កំពុងកត់ទីតាំង ➜ នៅតែប្រាប់លទ្ធផល មិនគាំង', async () => {
+        const item = { id: 'a', phone: '0961111111', barcodes: [{ code: 'ZTA001', isClosed: false }] };
+        seed([item]);
+        let answer!: () => void;
+        transaction.mockImplementationOnce(async (_ref: any, fn: any) => {
+            const value = fn(JSON.parse(JSON.stringify(item)));
+            await new Promise<void>((resolve) => { answer = resolve; });
+            return { committed: true, snapshot: { val: () => value } };
+        });
+        step(() => { handleLockerScan('ZTA001'); });
+        await vi.waitFor(() => expect(transaction).toHaveBeenCalledTimes(1));
+        seed([]);
+        answer();
+        await vi.waitFor(() => expect(toasts()).toEqual([expect.stringMatching(/^✅ បានកំណត់ទីតាំង L-02/)]));
     });
 
     it('ទីតាំងដដែល ➜ toast «រួចហើយ» · គ្មានប្រអប់ · មិនសរសេរ', () => {

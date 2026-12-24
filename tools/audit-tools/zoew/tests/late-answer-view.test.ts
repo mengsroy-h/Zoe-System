@@ -547,6 +547,30 @@ describe('A876 · ចម្លើយយឺតមិនបើក ឬបិទផ�
             expect(busy().filter(([, still]: any) => still)).toEqual([]);
         });
 
+        it('លុបអចិន្ត្រៃយ៍មិនទាន់បាន (ឧបករណ៍ផ្សេងកំពុងស្តារជួរនោះ) ➜ ប្រាប់ ហើយជួរនោះចុចបានវិញ', async () => {
+            const id = await intoBin();
+            closeModal('restoreWarningModal');
+            setAt(TRASH + '/' + id, { ...getAt(TRASH + '/' + id), restoreClaim: { token: 'other_phone', targetId: 'p1', claimedAt: Date.now() } });
+            promptPermanentDelete(id);
+            const deleting = executePermanentDelete();
+            expect((uiState.trashView as any).rows.map((r: any) => [r.singleId, r.singleBusy])).toEqual([[id, true]]);
+            await deleting;
+            expect(getAt(TRASH + '/' + id)).not.toBeNull();
+            expect((uiState.trashView as any).rows.map((r: any) => [r.singleId, r.singleBusy])).toEqual([[id, false]]);
+            expect(texts().filter((t) => t.startsWith('⏳ ការលុបមិនទាន់បានផ្ទៀងបញ្ចប់'))).toHaveLength(1);
+        });
+
+        it('លុបអចិន្ត្រៃយ៍ ៖ ជួរនោះបាត់ពីធុងសំរាមរួចពេលសំណួរបើក ➜ បញ្ជីបើកវិញ គ្មានកំហុស', async () => {
+            const id = await intoBin();
+            closeModal('restoreWarningModal');
+            promptPermanentDelete(id);
+            setAt(TRASH + '/' + id, null);
+            serverSnapshot();
+            await expect(executePermanentDelete()).resolves.toBeUndefined();
+            expect([modalIsOpen('recentlyDeletedModal'), modalIsOpen('permanentDeleteWarningModal')]).toEqual([true, false]);
+            expect(texts().filter((t) => /^(❌|⚠️)/.test(t))).toEqual([]);
+        });
+
         it('ស្តារមិនបាន ➜ ធុងសំរាមនៅបើក ជួរនោះចុចបានវិញ · គ្មាន alert ដែលស្កេនបិទដោយមិនឃើញ', async () => {
             const id = await intoBin();
             setAt(HISTORY, null);
@@ -631,6 +655,19 @@ describe('A877 · ផ្ទាំងដែលបើកនៅ ប្តូរត�
         expect([viewState.scanRemoveTexts.scanRemoveStateText, viewState.scanRemoveTexts.scanRemoveCodText]).toEqual(['យករួច / បិទ', '$44.00']);
         expect(modalIsOpen('scanRemoveModal')).toBe(true);
     });
+
+    it.each([['លុបកញ្ចប់នោះ', 'gone'], ['ផ្លាស់ Barcode ទៅអតិថិជនផ្សេង', 'moved']])('ផ្ទាំងផ្ទៀងមុនដក ៖ ឧបករណ៍ផ្សេង%s ➜ មិនគាំង · មិនបង្ហាញព័ត៌មានរបស់អតិថិជនផ្សេង', async (_what, how) => {
+        seed([parcel('p1', '0961000001', ['A1']), parcel('p2', '0961000002', ['B1'])]);
+        const target = row('p1');
+        showScannedRemovalPreview({ itemId: 'p1', barcodeCode: 'A1', item: target, barcode: target.barcodes[0] });
+        const shown = { ...viewState.scanRemoveTexts };
+        setAt(HISTORY + '/p1', null);
+        if (how === 'moved') setAt(HISTORY + '/p2', { ...getAt(HISTORY + '/p2'), barcodes: parcel('p2', '0961000002', ['B1', 'A1']).barcodes, count: 2 });
+        serverSnapshot();
+        await syncTick();
+        expect(shown.scanRemovePhoneText).toBe('0961000001');
+        expect({ ...viewState.scanRemoveTexts }).toEqual(shown);
+    });
 });
 
 describe('A877 · តម្លៃ ឬលេខដែលប្តូរពេលផ្ទាំងកែបើក មិនត្រូវសរសេរជាន់ដោយមិនប្រាប់', () => {
@@ -665,6 +702,36 @@ describe('A877 · តម្លៃ ឬលេខដែលប្តូរពេល�
         otherDeviceSets('p1', (row) => { row.barcodes[0].cod = 44; row.cod = 44; row.price = 44; });
         await saveEditedBarcodePrice();
         expect(texts().filter((t) => /ពេលផ្ទាំងនេះបើក/.test(t))).toEqual([]);
+    });
+
+    it.each([['COD', '10', '0'], ['DOD', '44', '3']])('តម្លៃ ៖ ខុសតែ %s ពីតម្លៃថ្មីរបស់ឧបករណ៍ផ្សេង ➜ នៅតែប្រាប់មុន មិនសរសេរ', async (_which, cod, dod) => {
+        seed([parcel('p1', '0961000001', ['A1'])]);
+        typePrice('p1', 'A1', cod);
+        fields.editBcDodInput = dod;
+        otherDeviceSets('p1', (row) => { row.barcodes[0].cod = 44; row.cod = 44; row.price = 44; });
+        await saveEditedBarcodePrice();
+        expect(sent).toEqual([]);
+        expect(texts()).toEqual([expect.stringMatching(/^⚠️ .*COD \$44\.00 · DOD \$0\.00/)]);
+    });
+
+    it('តម្លៃ ៖ ឧបករណ៍ផ្សេងដក Barcode ដែលកំពុងកែ ➜ មិនប្រាប់តម្លៃ $0.00 ដែលមិនពិត · មិនសរសេរ', async () => {
+        seed([parcel('p1', '0961000001', ['A1', 'A2'])]);
+        typePrice('p1', 'A1', '25');
+        otherDeviceSets('p1', (row) => { row.barcodes = Object.values(row.barcodes).filter((b: any) => b.code !== 'A1'); row.count = 1; row.cod = 11; row.price = 11; });
+        await saveEditedBarcodePrice();
+        expect(sent).toEqual([]);
+        expect(texts()).toHaveLength(1);
+        expect(texts()[0]).not.toMatch(/\$0\.00/);
+    });
+
+    it('លេខទូរស័ព្ទ ៖ ឧបករណ៍ផ្សេងប្តូរទៅលេខដែលខ្ញុំវាយដដែល ➜ គ្មានអ្វីត្រូវជំនួស មិនប្រាប់ទេ', async () => {
+        seed([parcel('p1', '0961000001', ['A1'])]);
+        openEditModal('p1');
+        fields.editPhoneInput = '0977777777';
+        otherDeviceSets('p1', (row) => { row.phone = '0977777777'; });
+        await saveEditedPhone();
+        expect(texts().filter((t) => /ពេលផ្ទាំងនេះបើក/.test(t))).toEqual([]);
+        expect(modalIsOpen('editPhoneModal')).toBe(false);
     });
 
     it('លេខទូរស័ព្ទ ៖ ឧបករណ៍ផ្សេងប្តូរមុន ➜ ប្រាប់លេខថ្មី មិនសរសេរ · ចុចម្ដងទៀត ➜ ជំនួសតាមចិត្ត', async () => {
@@ -718,6 +785,25 @@ describe('A878 · ចុចរក្សាទុក ២ ដង និងកញ�
         expect(getAt(DAILY + '/' + DAY).codDollar).toBe(26);
     });
 
+    it.each([
+        ['ផ្ទាំងនៅបើក', () => {}, false, [false, true]],
+        ['បុគ្គលិកបិទផ្ទាំងទាំងអស់មុនចម្លើយ', () => { closeModal('editBarcodePriceModal'); closeModal('viewListModal'); }, false, [false, false]],
+        ['កញ្ចប់លែងមានលើ Server', () => {}, true, [false, false]]
+    ] as const)('កែតម្លៃត្រូវបដិសេធ (%s) ➜ ផ្ទាំងកែបិទ · បញ្ជីបើកតែពេលត្រូវ', async (_name, meanwhile, gone, open) => {
+        seed([parcel('p1', '0961000001', ['A1'])]);
+        openViewListModal('p1');
+        typePrice('p1', 'A1', '25');
+        const tx = hold('tx', HISTORY + '/p1');
+        const refused = saveEditedBarcodePrice();
+        await settle();
+        meanwhile();
+        setAt(HISTORY + '/p1', gone ? null : { ...getAt(HISTORY + '/p1'), clearClaim: { token: 'x', at: NOW } });
+        await tx.release();
+        await refused;
+        expect([modalIsOpen('editBarcodePriceModal'), modalIsOpen('viewListModal')]).toEqual(open);
+        expect(texts().at(-1)).toMatch(gone ? /លែងមាន/ : /មិនបានកែតម្លៃទេ/);
+    });
+
     it('កែលេខកញ្ចប់បិទ ៖ ចុច ២ ដង ➜ សរសេរម្តង · ✅ មួយ', async () => {
         seed([closedParcel('p1', '0961000001', ['A1'])]);
         openEditModal('p1');
@@ -734,6 +820,45 @@ describe('A878 · ចុចរក្សាទុក ២ ដង និងកញ�
         expect(sent.filter((path) => path === HISTORY + '/p1')).toHaveLength(1);
         expect(texts().filter((t) => /^✅/.test(t))).toHaveLength(1);
         expect(modalIsOpen('editPhoneModal')).toBe(false);
+    });
+
+    it('កែលេខ ៖ ការរក្សាទុកចាស់ចប់ ខណៈកញ្ចប់ផ្សេងកំពុងរក្សាទុក ➜ ចុច ២ ដងលើកញ្ចប់ថ្មី នៅតែសរសេរម្តង', async () => {
+        const earlier = '2026-11-19';
+        seed([closedParcel('p1', '0961000001', ['A1']), { ...closedParcel('p2', '0961000002', ['B1']), scanDate: earlier }]);
+        setAt(PICKUP + '/' + earlier, { packagesPickedUp: 1, pickedUpBarcodes: { [pickupBarcodeKey('B1')]: '0961000002' }, pickedUpPhones: { '0961000002': 1 } });
+        openEditModal('p1');
+        fields.editPhoneInput = '0977777777';
+        const first = hold('read', PICKUP + '/' + DAY);
+        const older = saveEditedPhone();
+        await settle();
+        closeModal('editPhoneModal');
+        openEditModal('p2');
+        fields.editPhoneInput = '0966666666';
+        const next = hold('read', PICKUP + '/' + earlier);
+        const newer = saveEditedPhone();
+        await settle();
+        expect([first.hits(), next.hits()]).toEqual([1, 1]);
+        await first.release();
+        await older;
+        const second = saveEditedPhone();
+        await settle();
+        expect(next.hits()).toBe(1);
+        await next.release();
+        await Promise.all([newer, second]);
+        await settle();
+        expect(sent.filter((path) => path === HISTORY + '/p2')).toHaveLength(1);
+        expect([getAt(HISTORY + '/p1').phone, getAt(HISTORY + '/p2').phone]).toEqual(['0977777777', '0966666666']);
+    });
+
+    it('សម្គាល់ការហៅ ៖ ចុច ២ ដង ➜ សរសេរម្តង · គ្មានសារថាកញ្ចប់លែងមាន', async () => {
+        seed([parcel('p1', '0961000001', ['A1'])]);
+        openCallMarkModal('p1');
+        const first = setCallMark('no-answer');
+        const second = setCallMark('no-answer');
+        await Promise.all([first, second]);
+        await settle();
+        expect(texts().filter((t) => /លែងមាន/.test(t))).toEqual([]);
+        expect(getAt(HISTORY + '/p1').callMark).toBe('no-answer');
     });
 
     it('កញ្ចប់លែងមាន ៖ រក្សាទុកតម្លៃ ឬសម្គាល់ការហៅ ➜ ប្រាប់អ្នកប្រើ', async () => {

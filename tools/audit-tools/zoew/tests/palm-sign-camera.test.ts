@@ -619,3 +619,12 @@ for (const how of ['ទទួលកូអរដោនេ', 'បដិសេធ',
         stop();
     });
 }
+
+it.each([['គ្មានវីដេអូ', null], ['មិនទាន់មានស៊ុម', { readyState: 1, videoWidth: 1920, videoHeight: 1080 }],
+    ['ទទឹង 0', { readyState: 4, videoWidth: 0, videoHeight: 1080 }], ['កម្ពស់ 0', { readyState: 4, videoWidth: 1920, videoHeight: 0 }]
+])('📷 កាមេរ៉ាមិនទាន់មានរូប (%s) ➜ មិនបង្កើតរូបទទេសម្រាប់ Sign', async (_what, video) => {
+    vi.mocked(videoElement).mockReturnValue(video as any);
+    vi.mocked(createScratchCanvas).mockClear();
+    expect(await capturePalmSignPhoto()).toBe('');
+    expect(createScratchCanvas).not.toHaveBeenCalled();
+});

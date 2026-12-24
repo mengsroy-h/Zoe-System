@@ -2,7 +2,7 @@ import { cancelLicenseInvitation, clearLicenseInvitationIntent } from './license
 import { resetHealthCheck } from './health-check';
 import { blankElementById } from '../app/slot-resets';
 import { MODAL_IDS } from '../core/modals';
-import { setFieldChecked, setFieldValue } from '../app/refs';
+import { fieldValue, setFieldChecked, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, firebaseState, lookupState, scanState, securityState, uiState, ztoState } from '../core/state';
 import { getServerClockBounds, pendingHistoryPatches, pendingRegistryReleases, requestServerClockRefresh, serverClockIsTrustworthy, serverClockSettled } from '../core/clock';
@@ -322,8 +322,10 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
 
 export function showLoginModalWithPrefill() {
     const setupLink = setupLinkInUse();
+    const typedPin = setupLink?.pinWindow ? (['securityPinInput', 'newSecurityPinInput', 'confirmSecurityPinInput'] as const).map((id) => ({ id, digits: fieldValue(id) })) : [];
     viewState.loginMode = 'login';
     clearSensitiveModalFields(true);
+    typedPin.forEach(({ id, digits }) => setFieldValue(id, digits));
     refreshLiveToasts();
     closeConfigQrScanner();
     MODAL_IDS.forEach((id) => {

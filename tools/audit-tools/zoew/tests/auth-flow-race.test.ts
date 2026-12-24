@@ -352,6 +352,32 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
     await vi.advanceTimersByTimeAsync(120000); await turn();
     expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length }).toEqual({ deleted: 0, reloaded: 0 });
   });
+  it('A894 ៖ អ៊ីនធឺណិតយឺតយូរ ➜ សារ «កំពុងបើកគណនី» រៀងរាល់ ៥ ជំហាន មិនមែនរាល់ ៥ វិនាទី', async () => {
+    authStorage(() => true);
+    firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;
+    setupAuthListener();
+    const told: number[] = [];
+    for (let second = 1; second <= 70; second++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      const count = vi.mocked(showLiveToast).mock.calls.length;
+      if (count > told.length) told.push(second);
+    }
+    expect(told).toEqual([8, 33, 58]);
+    expect(vi.mocked(showLiveToast).mock.calls.length).toBe(3);
+  });
+  it('A894 ៖ គណនីមកដល់ខណៈកំពុងសួរ storage ➜ គ្មានសារ គ្មានជំហានបន្ត', async () => {
+    const storage = authStorage(() => true);
+    let answer!: () => void;
+    const open = storage.open.getMockImplementation()!;
+    storage.open.mockImplementation(() => { const real = open(), late: any = { result: real.result }; answer = () => late.onsuccess?.({ preventDefault() {} }); return late; });
+    let callback: any;
+    firebaseState.fb = { onAuthStateChanged: (_: any, cb: any) => { callback = cb; return vi.fn(); } } as any;
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(8500);
+    expect(storage.open).toHaveBeenCalledOnce();
+    const user = { uid: 'just-in-time' }; firebaseState.auth.currentUser = user as any; callback(user);
+    answer(); await turn(); await vi.advanceTimersByTimeAsync(120000); await turn();
+    expect([vi.mocked(showLiveToast).mock.calls.length, (window.location.reload as any).mock.calls.length, vi.mocked(proceedAfterLogin).mock.calls.length]).toEqual([0, 0, 1]);
+  });
   it('⛔ A894 ៖ storage ឆ្លើយមកជាកំហុស (មិនគាំង) ➜ នៅតែមិនលុបការចូលគណនី មិន reload', async () => {
     const storage = authStorage(() => true);
     const count = () => { const req: any = {}; Promise.resolve().then(() => req.onerror?.({ preventDefault() {} })); return req; };

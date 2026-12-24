@@ -199,9 +199,12 @@ describe('បើក/បិទ លើ web', () => {
         expect(await enablePush()).toBe(false);
         expect(uiState.pushStatus).toBe('denied');
         stubWebPush('granted');
-        stubServer({ config: { vapidPublicKey: '', web: false, fcm: false } });
-        expect(await enablePush()).toBe(false);
-        expect(uiState.pushStatus).toBe('server-off');
+        for (const config of [{ vapidPublicKey: '', web: false, fcm: false }, { vapidPublicKey: VAPID, web: false }, { vapidPublicKey: '', web: true }]) {
+            uiState.pushStatus = 'off';
+            stubServer({ config });
+            expect(await enablePush()).toBe(false);
+            expect(uiState.pushStatus, JSON.stringify(config)).toBe('server-off');
+        }
     });
 
     it('server បដិសេធ Key (Revoke) ➜ no-license · VAPID មិនទាន់កំណត់ពេល subscribe ➜ server-off · បណ្តាញដាច់ ➜ error', async () => {
@@ -564,8 +567,15 @@ describe('APK (FCM)', () => {
             answers[2]({ receive: 'denied' });
             await tick();
             expect(uiState.pushStatus, 'បិទរួច').toBe('off');
-            pushRuntime.nativePermission = '';
             localStorage.setItem(PUSH_STATE_KEY, on);
+            refreshPushStatus();
+            await vi.waitFor(() => expect(answers.length).toBe(4));
+            uiState.pushStatus = 'busy';
+            answers[3]({ receive: 'denied' });
+            await tick();
+            expect(uiState.pushStatus, 'អ្នកប្រើកំពុងបើក ឬបិទ').toBe('busy');
+            uiState.pushStatus = 'on';
+            pushRuntime.nativePermission = '';
             pn.checkPermissions.mockImplementation(() => Promise.reject(new Error('plugin')));
             refreshPushStatus();
             await tick();

@@ -100,6 +100,32 @@ describe('A898 ៖ Setup Link លើឧបករណ៍ដែលមិនទា�
         expect(hasPendingInvite()).toBe(true);
     });
 
+    it('⛔ បុគ្គលិកវាយ PIN បានពាក់កណ្តាល ➜ ផ្ទាំងចូលមកក្រោម មិនលុបលេខដែលវាយរួច', () => {
+        openLink(NEW);
+        (byId('securityPinInput') as HTMLInputElement).value = '482';
+        step(() => showLoginModalWithPrefill());
+        expect([stack(), (byId('securityPinInput') as HTMLInputElement).value]).toEqual([['loginModal', 'pinModal'], '482']);
+        step(() => cancelPinEntryFlow());
+        step(() => showLoginModalWithPrefill());
+        expect([stack(), (byId('securityPinInput') as HTMLInputElement).value]).toEqual([['loginModal'], '']);
+    });
+
+    it('⛔ បង្កើត PIN ថ្មីបានពាក់កណ្តាល ➜ ប្រអប់ទាំង ២ នៅដដែល', () => {
+        appLocalStore!.removeItem('zoew_security_pin_hash');
+        openLink(NEW);
+        (byId('newSecurityPinInput') as HTMLInputElement).value = '482915';
+        (byId('confirmSecurityPinInput') as HTMLInputElement).value = '4829';
+        step(() => showLoginModalWithPrefill());
+        expect(['newSecurityPinInput', 'confirmSecurityPinInput'].map((id) => (byId(id) as HTMLInputElement).value)).toEqual(['482915', '4829']);
+    });
+
+    it('ទិសផ្ទុយ ៖ PIN របស់មុខងារផ្សេង ➜ លេខដែលវាយត្រូវលុបពេលវគ្គចប់', () => {
+        step(() => requestPinBeforeConfig(openConfigModal, 'config'));
+        (byId('securityPinInput') as HTMLInputElement).value = '482';
+        step(() => showLoginModalWithPrefill());
+        expect((byId('securityPinInput') as HTMLInputElement).value).toBe('');
+    });
+
     it('⛔ ឧបករណ៍មិនទាន់មាន PIN ➜ ផ្ទាំងកំណត់ PIN នៅពីលើផ្ទាំងចូល', () => {
         appLocalStore!.removeItem('zoew_security_pin_hash');
         openLink(NEW);

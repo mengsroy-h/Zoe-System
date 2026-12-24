@@ -20,6 +20,7 @@ import { clearCustomerDataTableCache, fetchCustomerDataTableRows } from '../../.
 import { selectLookupMode, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { applySheetImportHeaderRow, clearSheetImportSession, refreshSheetImportStatus } from '../../../../ZoeW/src/features/sheet-import';
 import { withFirebaseAuthOwnership } from '../../../../ZoeW/src/services/firebase-auth-owner';
+import { fetchFailureText } from '../../../../ZoeW/src/services/network';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 import { byId, mount, step, unmount } from './native/react-harness';
 
@@ -73,6 +74,7 @@ describe('ចូលគណនីលើហាង Firebase', () => {
     it('កំហុសគ្មានកូដ ➜ នៅតែប្រាប់ជាខ្មែរ', async () => {
         const refused = await sdk({ signIn: new Error('Cannot read properties of undefined') }).signInWithEmailAndPassword({}, 'a@example.test', 'x').catch((e: any) => e);
         forStaff(refused.message);
+        expect(refused.message).toMatch(/ម្តងទៀត$/);
     });
 
     it.each([['ពាក្យសម្ងាត់ខុស', { signIn: refusal('auth/invalid-credential') }], ['Storage បដិសេធ', { persistence: refusal('auth/unsupported-persistence-type') }]])(
@@ -130,6 +132,26 @@ describe('Google Sheet', () => {
         const says = await pullTable(vi.fn(async () => new Response('<!DOCTYPE html><html><title>Sign in - Google Accounts</title></html>')));
         forStaff(says);
         expect(says).toMatch(/«Who has access» ជា Anyone/);
+    });
+
+    it('តារាងអតិថិជន ៖ Google មិនឆ្លើយទាន់ពេល ➜ «អស់ពេល» · កំហុសទទេ ➜ អត្ថបទទទេ មិនគាំង', async () => {
+        const says = await pullTable(vi.fn(async () => { throw new Error('Customer table fetch timed out'); }));
+        expect(says).toMatch(/អស់ពេល \(Timeout\)/);
+        expect(says).not.toMatch(/timed out/);
+        expect([fetchFailureText(null), fetchFailureText(undefined)]).toEqual(['', '']);
+    });
+
+    it('«🔌 API» សាកល្បង ៖ Server មិនឆ្លើយទាន់ពេល ➜ ប្រាប់ថាអស់ពេល និងអ្វីត្រូវពិនិត្យ', async () => {
+        const says = vi.fn();
+        vi.stubGlobal('alert', says);
+        vi.stubGlobal('prompt', () => 'PKG-1');
+        vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('Test API timed out'); }));
+        mount(<LookupApiConfigModal />);
+        step(() => selectLookupMode('custom'));
+        setFieldValue('lookupApiUrlInput', SCRIPT + '?code={barcode}&key=synthetic');
+        await act(async () => { await testLookupApiConfig(); });
+        expect(says.mock.calls.map((call) => call[0])).toEqual([expect.stringMatching(/អស់ពេល \(Timeout\)/)]);
+        expect(says.mock.calls[0][0]).not.toMatch(/timed out/);
     });
 
     it.each(OFFLINE)('«🔌 API» សាកល្បង ៖ ភ្ជាប់មិនបាន (%s) ➜ ប្រាប់ជាខ្មែរ', async (_browser, text) => {

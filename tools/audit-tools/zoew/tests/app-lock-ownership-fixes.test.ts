@@ -13,6 +13,7 @@ import { LoginModal } from '../../../../ZoeW/src/app/components/modals/LoginModa
 import { DocumentEffects } from '../../../../ZoeW/src/app/components/shell/DocumentEffects';
 import { dismissModal } from '../../../../ZoeW/src/ui/modal-stack';
 import { modalBackdropTarget } from '../../../../ZoeW/src/app/lifecycle/layers';
+import { clearRememberedSession } from '../../../../ZoeW/src/features/session';
 import { APP_LOCK_SESSION_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 
@@ -346,4 +347,16 @@ it.each(['same-user', 'other-user'])('Forgot PIN ៖ a session change (%s) while
         forgetAppLockPin(); await turns();
         expect(confirmSpy).toHaveBeenCalledTimes(2); expect(loginCalls.count).toBe(1); expect(securityState.appIsLocked).toBe(false);
     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+it('Forgot PIN ៖ គ្មានគណនីចូល ហើយ browser មិនឲ្យលុប PIN ➜ PIN និងការចងចាំគណនីនៅដដែល ដូចសារប្រាប់', () => {
+    firebaseState.auth = { currentUser: null } as any;
+    vi.mocked(clearRememberedSession).mockClear();
+    const remove = vi.spyOn(appLocalStore, 'removeItem').mockImplementation(() => { throw new Error('storage refused'); });
+    try {
+        uiState.toasts = [];
+        const generation = firebaseState.authGeneration;
+        forgetAppLockPin();
+        expect(uiState.toasts.map((t: any) => String(t.msg))).toEqual([expect.stringMatching(/PIN និងស្ថានភាពចូលប្រព័ន្ធនៅដដែល/)]);
+        expect([vi.mocked(clearRememberedSession).mock.calls.length, firebaseState.authGeneration - generation, appLocalStore.getItem('zoew_security_pin_hash')]).toEqual([0, 0, 'pin:482915']);
+    } finally { remove.mockRestore(); }
 });

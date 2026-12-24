@@ -137,12 +137,32 @@ describe('A893 · ការចូលប្រើដែលចងចាំ នៅ�
         if (refreshed) await refresh(first);
         await signOut(first);
         await signIn(first, true);
+        const rows = await first.evaluate(() => new Promise<string[]>((resolve, reject) => {
+            const open = indexedDB.open('firebaseLocalStorageDb');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+                const keys = open.result.transaction('firebaseLocalStorage', 'readonly').objectStore('firebaseLocalStorage').getAllKeys();
+                keys.onsuccess = () => { open.result.close(); resolve(keys.result.map(String)); };
+            };
+        }));
+        expect(rows, 'ការសាកសរសេរមិនទុកសំណល់ក្នុងឃ្លាំងរបស់ Firebase').toEqual([expect.stringMatching(/^firebase:authUser:/)]);
         const second = await openTab();
         await settle(first);
         expect([await uid(first), await uid(second)]).toEqual([UID, UID]);
         await refresh(first);
         await settle(first);
         expect([await uid(first), await uid(second)]).toEqual([UID, UID]);
+    }, 30000);
+
+    it('IndexedDB អានបាន តែសរសេរមិនបាន (ទូរស័ព្ទពេញ) ➜ ធីក «ចងចាំ» វិញនៅតែចូលបាន · Refresh នៅចូលដដែល', async () => {
+        await openBrowser('Object.defineProperty(IDBObjectStore.prototype, "put", { value() { throw new DOMException("The quota has been exceeded.", "QuotaExceededError"); } });');
+        const first = await openTab();
+        await signIn(first, false);
+        await signOut(first);
+        await signIn(first, true);
+        expect(await uid(first)).toBe(UID);
+        await refresh(first);
+        expect(await uid(first)).toBe(UID);
     }, 30000);
 
     it('IndexedDB បើកមិនបាន (ឃ្លាំងទូរស័ព្ទខូច ឬពេញ) ➜ ចូលបាន · Refresh និងផ្ទាំងទី ២ នៅចូលដដែល', async () => {

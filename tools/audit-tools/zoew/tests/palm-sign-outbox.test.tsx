@@ -16,8 +16,8 @@ import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import { openSignJob, sealSignJob, replaceSignJob, addSignJob, listSignJobs, SIGN_OUTBOX_LEASE_MS } from '../../../../ZoeW/src/services/palm-sign-outbox-store';
 import { palmOriginalFingerprint } from '../../../../ZoeW/src/services/palm-sign-transport';
-import { openZtoPalmSign, submitZtoPalmSign, acceptPalmSignBarcode, setPalmSignName, confirmPalmSignWarning, cancelPalmSignConfirmation, removePalmSignScan, palmSignReadyCodes, palmSignScannedMoney, palmSignWantsFrame, checkZtoPalmSignStages } from '../../../../ZoeW/src/features/zto-palm-sign';
-import { actOnQueuedSign, discardUnreadablePalmSignJobs, palmSignOutboxState, runPalmSignOutbox, refreshPalmSignQueue, persistPalmSignJob, SIGN_BACKGROUND_MAX_MS, requestDiscardUnreadablePalmSignJobs } from '../../../../ZoeW/src/features/palm-sign-outbox';
+import { openZtoPalmSign, submitZtoPalmSign, acceptPalmSignBarcode, setPalmSignName, confirmPalmSignWarning, cancelPalmSignConfirmation, removePalmSignScan, palmSignReady, palmSignReadyCodes, palmSignScannedMoney, palmSignWantsFrame, checkZtoPalmSignStages } from '../../../../ZoeW/src/features/zto-palm-sign';
+import { actOnQueuedSign, canQueuePalmSign, discardUnreadablePalmSignJobs, palmSignOutboxState, runPalmSignOutbox, refreshPalmSignQueue, persistPalmSignJob, SIGN_BACKGROUND_MAX_MS, requestDiscardUnreadablePalmSignJobs } from '../../../../ZoeW/src/features/palm-sign-outbox';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { hideAppLockScreen, noteAppLockAway, relockAppAfterAway, setAppLockPref } from '../../../../ZoeW/src/features/app-lock';
@@ -2849,6 +2849,32 @@ it.each(LOCKS)('APK · %s ៖ លាក់លើស SIGN_BACKGROUND_MAX_MS ➜ �
     await runPalmSignOutbox(); await expectQueueCompleted();
     expect(closes().sort()).toEqual(codes); expect(bodies('receipt')).toHaveLength(3);
 });
+it('APK · ចេញពី App ម្តងទៀត ➜ រយៈពេលផ្ញើក្នុង background រាប់ថ្មី (មិនបូកពីលើកមុន)', async () => {
+    await queuedOffline(); apk(); away(); await runPalmSignOutbox();
+    back(); await runPalmSignOutbox();
+    const real = Date.now.bind(Date); vi.spyOn(Date, 'now').mockImplementation(() => real() + SIGN_BACKGROUND_MAX_MS + 1);
+    away(); vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    await runPalmSignOutbox(); await expectQueueCompleted();
+    expect(closes().sort()).toEqual(codes); expect(bodies('receipt')).toHaveLength(3);
+});
+it.each<[string, () => void]>([['គ្មានហាង', () => { appLocalStore.removeItem('zoew_firebase_config'); firebaseState.firebaseConfig = null as any; }],
+    ['គ្មានគណនី', () => { (firebaseState as any).auth = { currentUser: null }; }], ['គ្មានកូនសោ PIN', () => { securityState.lookupSecretKey = null; }],
+    ['គ្មានឃ្លាំងទិន្នន័យ', () => { (firebaseState as any).db = null; }]
+])('ជួរ Sign រង់ចាំពេល App មិនទាន់រួច (%s) ➜ មិនផ្ញើទៅ ZTO · មិនលុបការងារ · មិនព្រមានខុស', async (_name, lose) => {
+    await queuedOffline(); lose(); requests = [];
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    await runPalmSignOutbox(); await runPalmSignOutbox();
+    expect([requests, disk.rows.size, palmSignOutboxState.message]).toEqual([[], 3, '']);
+    expect(canQueuePalmSign()).toBe(false);
+});
+it('App ចាក់សោមុនបញ្ជី Sign អានចប់ ➜ ប៊ូតុងក្នុងបញ្ជីមិនបោះកំហុស', async () => {
+    await queuedOffline(); lockOn();
+    const pressed = (['delete', 'recover', 'restart'] as const).map((action) => actOnQueuedSign('gone-' + action, action));
+    noteAppLockAway();
+    expect(securityState.appIsLocked).toBe(true);
+    await expect(Promise.all(pressed)).resolves.toBeDefined();
+    expect(disk.rows.size).toBe(3);
+});
 it('APK · សោបើក ៖ `pause` ដែលទំព័រមិនលាក់ (អេក្រង់ចែកពីរ) ក៏ឈប់ក្រោយ SIGN_BACKGROUND_MAX_MS', async () => {
     await queuedOffline(); apk(); lockOn(); noteAppLockAway();
     await runPalmSignOutbox(); expect(document.hidden).toBe(false);
@@ -2873,7 +2899,7 @@ it('APK · សោបើក ៖ ត្រឡប់មកវិញតែមិន�
 });
 
 // សំណើម្ចាស់ «Sign មិនចូលមួយ … ចុច Sign លឿនពេក» ៖ កញ្ចប់ដែលកំពុងចែកចាយ (04 · បញ្ជាក់កញ្ចប់មានបញ្ហា) ពេលចុច Sign មិនបាត់ស្ងាត់ៗ
-async function signWhileDispatching(answer: (body: any) => Promise<Response>) {
+async function holdThirdDispatch(answer: (body: any) => Promise<Response>) {
     const held = gate<void>(); let dispatches = 0;
     network = async (body) => {
         if (body.stage === 'status') return reply({ success: true, barcode: body.barcode, stage: 'status', dispatched: false, ztoClosed: false });
@@ -2890,10 +2916,14 @@ async function signWhileDispatching(answer: (body: any) => Promise<Response>) {
     for (let i = 0; i < 3; i++) acceptPalmSignBarcode(codes[i], photos[i]);
     await vi.waitFor(() => expect(palmSignState.dispatchResults.filter((r) => r.proof)).toHaveLength(2));
     expect(palmSignState.dispatching[codes[2]]).toBe(true);
+    return { held, dispatches: () => dispatches };
+}
+async function signWhileDispatching(answer: (body: any) => Promise<Response>) {
+    const run = await holdThirdDispatch(answer);
     const started = performance.now();
     await submitZtoPalmSign();
     const elapsed = performance.now() - started;
-    return { held, elapsed, dispatches: () => dispatches };
+    return { ...run, elapsed };
 }
 
 it('ចុច Sign ពេលកញ្ចប់ទី ៣ កំពុងចែកចាយ ៖ ២ កញ្ចប់រក្សាទុកភ្លាម · ទី ៣ រក្សាទុកដោយស្វ័យប្រវត្តិពេលចែកចាយរួច · ផ្ទាំងបិទពេលគ្រប់', async () => {
@@ -2912,6 +2942,57 @@ it('ចុច Sign ពេលកញ្ចប់ទី ៣ កំពុងចែ�
     expect(run.dispatches()).toBe(3);
     await expectQueueCompleted();
     expect(bodies('receipt').map((b) => b.barcode).sort()).toEqual(codes);
+});
+
+it('ZTO ចែកចាយកញ្ចប់ទី ៣ រួច ខណៈ ២ កញ្ចប់មុនកំពុងរក្សាទុក ➜ ទី ៣ រក្សាទុកបន្តដោយមិនបាច់ចុចម្តងទៀត', async () => {
+    const run = await holdThirdDispatch(lateDispatch);
+    const write = gate<void>(); vi.mocked(addSignJob).mockClear(); disk.commit = write.promise;
+    const pressed = submitZtoPalmSign();
+    await vi.waitFor(() => expect(addSignJob).toHaveBeenCalledTimes(2));
+    run.held.resolve();
+    await vi.waitFor(() => expect(palmSignState.dispatchResults.filter((r) => r.proof)).toHaveLength(3));
+    await settled();
+    expect([palmSignState.busy, palmSignState.signWaiting]).toEqual([true, [codes[2]]]);
+    disk.commit = null; write.resolve(); await pressed;
+    await vi.waitFor(async () => expect(await savedCodes()).toEqual(codes));
+    await vi.waitFor(() => expect(modalIsOpen('ztoPalmSignModal')).toBe(false));
+    expect(palmSignState.signWaiting).toEqual([]);
+});
+
+it.each<[string, (barcode: any) => void, string]>([
+    ['បិទពីទូរស័ព្ទផ្សេង', (barcode) => { barcode.isClosed = true; }, 'បានបិទពីកន្លែងផ្សេង'],
+    ['ដក ហើយស្កេនចូលវិញ', (barcode) => { barcode.createdAt = 1766500000000; }, 'បានប្តូរ']
+])('ផ្ទាំងបញ្ជាក់របស់ ZTO កំពុងបើក ហើយកញ្ចប់ត្រូវ%s ➜ «បញ្ជាក់ និងបន្ត» មិនផ្ញើ · ប្រាប់មូលហេតុ', async (_how, change, said) => {
+    const run = await signWhileDispatching(async (body) => reply({ code: 'ZTO_PALM_SIGN_CONFIRM_REQUIRED', barcode: body.barcode, stage: 'dispatch', message: 'សារ ZTO', confirmationToken: 'token-1' }, 409));
+    run.held.resolve();
+    await vi.waitFor(() => expect(palmSignState.confirmation?.code).toBe(codes[2]));
+    change(dataState.scanHistory[0].barcodes[2]);
+    const sent = run.dispatches();
+    await confirmPalmSignWarning(); await settled();
+    expect(run.dispatches()).toBe(sent);
+    expect([palmSignState.confirmation, palmSignState.signWaiting]).toEqual([null, []]);
+    expect(palmSignState.message).toContain(codes[2]); expect(palmSignState.message).toContain(said);
+});
+
+it('ចុច Sign ពេលគ្មានកញ្ចប់រួចរាល់ ៖ កំពុងចែកចាយ ➜ ប្រាប់ថានឹងរក្សាទុកដោយស្វ័យប្រវត្តិ · មិនទាន់ស្កេន ➜ ប្រាប់ឲ្យស្កេន', async () => {
+    const held = gate<void>();
+    network = async (body) => {
+        if (body.stage === 'status') return reply({ success: true, barcode: body.barcode, stage: 'status', dispatched: false, ztoClosed: false });
+        if (body.stage === 'dispatch') { await held.promise; return reply({ success: true, stage: 'dispatch', barcode: body.barcode, ztoClosed: false, dispatchProof: 'dispatch-' + body.barcode }); }
+        return receipt(body);
+    };
+    openZtoPalmSign('item1');
+    await vi.waitFor(() => expect(palmSignState.checking).toBe(false));
+    setPalmSignName('សុខា');
+    await submitZtoPalmSign();
+    expect([palmSignState.message, palmSignState.signWaiting]).toEqual(['សូមស្កេន Barcode ដើម្បីចាប់រូបសិន។', []]);
+    acceptPalmSignBarcode(codes[0], photos[0]);
+    await vi.waitFor(() => expect(palmSignState.dispatching[codes[0]]).toBe(true));
+    await submitZtoPalmSign();
+    expect(palmSignState.signWaiting).toEqual([codes[0]]);
+    expect(palmSignState.message).toContain('កំពុងចែកចាយ 1 កញ្ចប់');
+    held.resolve();
+    await vi.waitFor(() => expect(disk.rows.size).toBe(1));
 });
 
 it('ចុច Sign ពេលកញ្ចប់ទី ៣ កំពុងចែកចាយ ហើយ ZTO បដិសេធការចែកចាយ ៖ មិនរក្សាទុក · ប្រាប់ barcode ច្បាស់ · ផ្ទាំងនៅបើក', async () => {
@@ -3095,7 +3176,7 @@ it.each(['ខណៈនៅខាងក្រៅ App', 'នៅលើអេក្�
     expect(bodies('receipt').map((b) => b.barcode).sort()).toEqual(codes); expect([...new Set(closes())].sort()).toEqual(codes);
 });
 
-it.each(['នៅចាក់សោ', 'ដោះសោរួចហើយ'])('សោបើក ៖ App ចាក់សោចំពេលកំពុងសរសេរការងារ Sign · ការសរសេរឈប់ពេល%s ➜ មិនថាទំហំផ្ទុក · រក្សាទុកឡើងវិញដោយខ្លួនឯង', async (when) => {
+it.each(['នៅចាក់សោ', 'ដោះសោរួចហើយ', 'ដោះសោដោយកូនសោថ្មី'])('សោបើក ៖ App ចាក់សោចំពេលកំពុងសរសេរការងារ Sign · ការសរសេរឈប់ពេល%s ➜ មិនថាទំហំផ្ទុក · រក្សាទុកឡើងវិញដោយខ្លួនឯង', async (when) => {
     lockOn();
     await withSignForm(async () => {
         await act(() => ready());
@@ -3103,6 +3184,7 @@ it.each(['នៅចាក់សោ', 'ដោះសោរួចហើយ'])('ស�
         const pressed = submitZtoPalmSign();
         await vi.waitFor(() => expect(addSignJob).toHaveBeenCalledTimes(3));
         away(); back();
+        if (when === 'ដោះសោដោយកូនសោថ្មី') { away(); back(); expect(securityState.lookupSecretKey).toBeNull(); }
         const stop = async () => { disk.commit = null; write.resolve(); await pressed; await settled(); };
         if (when === 'នៅចាក់សោ') {
             await act(stop);
@@ -3110,7 +3192,8 @@ it.each(['នៅចាក់សោ', 'ដោះសោរួចហើយ'])('ស�
             expect(palmSignState.results).toEqual([]); expect(palmSignState.message).not.toContain('មិនបាន');
         }
         await act(async () => { await unlockWithPin(); });
-        if (when === 'ដោះសោរួចហើយ') await act(stop);
+        if (when !== 'នៅចាក់សោ') await act(stop);
+        expect(palmSignState.results.filter((r) => r.state === 'failed'), 'មិនមែនបញ្ហាទំហំផ្ទុក').toEqual([]);
         await vi.waitFor(async () => expect(await savedCodes()).toEqual(codes));
         await vi.waitFor(() => expect(modalIsOpen('ztoPalmSignModal')).toBe(false));
         expect(palmSignState.signWaiting).toEqual([]);
@@ -3131,6 +3214,52 @@ it('សោបើក ៖ ផ្ទាំងបញ្ជាក់របស់ ZTO 
         await act(async () => { await confirmPalmSignWarning(); });
         await vi.waitFor(async () => expect(await savedCodes()).toEqual(codes));
         await vi.waitFor(() => expect(modalIsOpen('ztoPalmSignModal')).toBe(false));
+    });
+});
+it.each<[string, boolean, number]>([['មិនទាន់ចុច Sign', false, 1], ['ចុច Sign រួច', true, 1], ['មិនទាន់ចុច Sign · ចេញម្តងទៀតពីអេក្រង់ PIN', false, 2], ['ចុច Sign រួច · ចេញម្តងទៀតពីអេក្រង់ PIN', true, 2]]
+)('សោបើក ៖ App ចាក់សោខណៈ ZTO កំពុងពិនិត្យស្ថានភាពកញ្ចប់ (%s) ➜ ក្រោយវាយ PIN ចែកចាយបន្តដោយមិនបាច់ស្កេនម្តងទៀត', async (_when, pressed, leaves) => {
+    lockOn();
+    const held = gate<void>();
+    network = async (body) => {
+        if (body.stage === 'status') {
+            if (body.barcode !== codes[0]) await held.promise;
+            return reply({ success: true, barcode: body.barcode, stage: 'status', dispatched: false, ztoClosed: false });
+        }
+        if (body.stage === 'dispatch') return lateDispatch(body);
+        return body.stage === 'receipt-check' ? reply({ success: true, barcode: body.barcode, stage: 'receipt-check', ready: true }) : receipt(body);
+    };
+    const dispatched = () => bodies('dispatch').map((b) => b.barcode).sort();
+    await withSignForm(async () => {
+        act(() => { openZtoPalmSign('item1'); });
+        setPalmSignName('សុខា');
+        codes.forEach((code, i) => acceptPalmSignBarcode(code, photos[i]));
+        await vi.waitFor(() => expect(codes.map((code) => palmSignReady(code))).toEqual([true, false, false]));
+        if (pressed) {
+            await act(async () => { await submitZtoPalmSign(); });
+            expect([await savedCodes(), palmSignState.signWaiting]).toEqual([[codes[0]], codes.slice(1)]); await settleOutbox();
+        }
+        for (let i = 0; i < leaves; i++) { away(); back(); }
+        expect([securityState.appIsLocked, securityState.lookupSecretKey === null]).toEqual([true, leaves > 1]);
+        await act(async () => { held.resolve(); await settled(); });
+        expect(await savedCodes(), 'នៅចាក់សោ ➜ មិនរក្សាទុក').toEqual(pressed ? [codes[0]] : []);
+        expect(dispatched(), 'គ្មានកូនសោ ➜ មិនផ្ញើទៅ ZTO').toEqual(leaves > 1 ? [codes[0]] : codes);
+        await act(async () => { await unlockWithPin(); await settled(); });
+        expect(dispatched()).toEqual(codes);
+        if (pressed) {
+            await vi.waitFor(async () => expect(await savedCodes()).toEqual(codes));
+            await vi.waitFor(() => expect(modalIsOpen('ztoPalmSignModal')).toBe(false));
+        } else { expect(codes.map((code) => palmSignReady(code))).toEqual([true, true, true]); expect(disk.rows.size).toBe(0); }
+        expect(palmSignState.signWaiting).toEqual([]);
+    });
+});
+it('ទិសផ្ទុយ ៖ ZTO បដិសេធការចែកចាយរួច ➜ ចេញពី App និងវាយ PIN មិនផ្ញើសំណើចែកចាយនោះម្តងទៀតដោយខ្លួនឯង', async () => {
+    lockOn();
+    await withSignForm(async () => {
+        const run = await holdThirdDispatch(async (body) => reply({ code: 'ZTO_PALM_SIGN_CHECK_REJECTED', barcode: body.barcode, stage: 'dispatch', message: 'កញ្ចប់ត្រូវបានហាមឃាត់' }, 409));
+        await act(async () => { run.held.resolve(); await settled(); });
+        away(); back(); await act(async () => { await unlockWithPin(); await settled(); });
+        expect(bodies('dispatch').map((b) => b.barcode).sort()).toEqual(codes);
+        expect(palmSignReady(codes[2])).toBe(false);
     });
 });
 it.each(['PIN ថ្មី', 'គ្មានកូនសោ'])('ទិសផ្ទុយ ៖ ចម្លើយ ZTO មកក្រោយ%s ➜ មិនប្រើ · ប្រាប់ឲ្យស្កេនម្តងទៀត · មិនរក្សាទុក', async (change) => {

@@ -222,6 +222,25 @@ describe('⛔ A903 ៖ លើស ៣ ថ្ងៃមិនបានផ្ទៀ�
         expect([isOpen(), activate.mock.calls.length, h.init]).toEqual([false, 0, 1]);
     });
 
+    it('⛔ វាយ Key ថ្មីខណៈការផ្ទៀងផ្ទាត់ចាស់នៅរង់ចាំ ➜ ផ្ទៀងផ្ទាត់ Key ដែលវាយ មិនមែន Key ចាស់', async () => {
+        status = CEILING;
+        await run(() => license.proceedAfterLogin(user(), firebaseState.authGeneration));
+        status = ACTIVE;
+        box().value = KEY;
+        await press('activationSubmitBtn');
+        expect(activate.mock.calls.map((call) => call[0])).toEqual([KEY]);
+        expect([isOpen(), box().value]).toEqual([false, '']);
+    });
+
+    it('ការផ្ទៀងផ្ទាត់រង់ចាំ តែគ្មានគណនី ➜ មិនសាកម្តងទៀត · ប្រអប់ទទេសុំ Key', async () => {
+        firebaseState.auth = { currentUser: null } as any;
+        status = CEILING;
+        await run(() => license.ensureAppActivated());
+        await run(() => license.retryPendingActivation());
+        await run(() => license.submitActivationKey());
+        expect([getStatus.mock.calls.length, h.init, h.toasts]).toEqual([1, 0, ['⚠️ សូមបញ្ចូល Activation Key!']]);
+    });
+
     it('ឧបករណ៍គ្មាន Key · វគ្គប្តូរ ➜ ប្រអប់ទទេនៅតែសុំ Key', async () => {
         await run(() => license.proceedAfterLogin(user(), firebaseState.authGeneration));
         await press('activationSubmitBtn');
@@ -323,5 +342,18 @@ describe('⛔ A905 ៖ cursor និងការស្កេន', () => {
         await run(() => license.proceedAfterLogin(user(), firebaseState.authGeneration));
         expect(isOpen()).toBe(true);
         expect(document.activeElement).not.toBe(box());
+    });
+
+    it('⛔ iPad (ប្រាប់ថាជា Mac) ➜ មិនលោត keyboard ដែរ · Mac ពិត (គ្មានអេក្រង់ប៉ះ) ➜ cursor ចូលប្រអប់', async () => {
+        const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
+        for (const [points, takes] of [[5, false], [0, true]] as const) {
+            agent = IPAD;
+            Object.defineProperty(window.navigator, 'maxTouchPoints', { value: points, configurable: true });
+            await run(() => license.proceedAfterLogin(user(), firebaseState.authGeneration));
+            expect(isOpen()).toBe(true);
+            expect(document.activeElement === box(), 'maxTouchPoints ' + points).toBe(takes);
+            step(() => { (document.activeElement as HTMLElement).blur(); closeModal('activationModal'); });
+        }
+        delete (window.navigator as any).maxTouchPoints;
     });
 });

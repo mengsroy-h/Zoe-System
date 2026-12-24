@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { palmSignState, type PalmSignResult } from '../../../core/palm-sign-state';
 import { dataState, securityState, uiState } from '../../../core/state';
 import { noteAppLockExcuse } from '../../../features/app-lock';
-import { acceptPalmSignBarcode, cancelPalmSignConfirmation, confirmPalmSignWarning, checkZtoPalmSignStages, flushSignWaiting, palmSignBlocked, palmSignCodeOf, palmSignProvenInZto, palmSignReady, palmSignScannedMoney, palmSignWantsFrame, recheckZtoPalmSign, removePalmSignScan, setPalmSignName, submitZtoPalmSign } from '../../../features/zto-palm-sign';
+import { acceptPalmSignBarcode, cancelPalmSignConfirmation, confirmPalmSignWarning, checkZtoPalmSignStages, palmSignBlocked, palmSignCodeOf, palmSignProvenInZto, palmSignReady, palmSignScannedMoney, palmSignWantsFrame, recheckZtoPalmSign, removePalmSignScan, resumeSignAfterLock, setPalmSignName, submitZtoPalmSign } from '../../../features/zto-palm-sign';
 import { closeModal } from '../../../ui/modal';
 import { useStoreFields, useStoreValue } from '../../hooks/useStore';
 import { Modal } from './Modal';
@@ -74,7 +74,7 @@ function SignForm() {
         : allReceived ? '✅ ZTO បញ្ជាក់ការទទួលរួចហើយ' : 'កាមេរ៉ាផ្អាក';
     useEffect(() => subscribePalmSignLocation(() => setLocationStatus(palmSignLocation.status)), []);
     useEffect(() => startPalmSignLocation(), [cameraEpoch]);
-    useEffect(() => { if (!locked) void flushSignWaiting(); }, [locked]);
+    useEffect(() => { if (!locked) resumeSignAfterLock(); }, [locked]);
     useEffect(() => {
         if (!canScan) return;
         return startPalmSignCamera((code, photo) => acceptPalmSignBarcode(code, photo),

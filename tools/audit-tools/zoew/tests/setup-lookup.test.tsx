@@ -620,7 +620,8 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
     it.each(['#setup=', '?setup='])('URL (%s) ៖ PIN gate · host API បង្ហាញ · មិនសួរកូដ ឬរក្សាទុកដោយស្វ័យប្រវត្តិ · Link ត្រូវលុបពី URL', async (form) => {
         const lookup = await sealed();
         const before = window.location.href;
-        (window as any).happyDOM.setURL('https://zoew.example/' + form + encodeURIComponent(encoded({ lookup })));
+        const shop = { supabaseUrl: 'https://link-shop.supabase.co', supabaseKey: 'sb_publishable_' + 'k'.repeat(24) };
+        (window as any).happyDOM.setURL('https://zoew.example/' + form + encodeURIComponent(encoded({ ...shop, lookup })));
         try {
             step(() => applySetupLinkFromUrl());
             expect(window.location.search).toBe('');
@@ -628,6 +629,7 @@ describe('Setup Lookup ៖ កូដលក់ពិត ➜ កូដទទួល
             expect(typeof securityState.pinTargetAction).toBe('function');
             step(() => (securityState.pinTargetAction as any)());
             expect(byId('configLinkCard').textContent).toContain('api.example.com');
+            expect([...document.querySelectorAll('input')].filter((field) => /link-shop/.test(field.value))).toEqual([]);
             expect(prompt).not.toHaveBeenCalled();
             expect(appLocalStore.getItem('zoew_lookup_api_config')).toBeNull();
         } finally { (window as any).happyDOM.setURL(before); securityState.pinTargetAction = null; }

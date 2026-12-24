@@ -831,6 +831,30 @@ describe('A908 ៖ សារកំហុសម៉ាស៊ីនព្រីន�
             expect(labelPrinterState.note).not.toContain(message);
         }
     });
+    it('កំហុសផ្សេងពី Bluetooth ➜ មិនប្រាប់ថា Bluetooth មិនឆ្លើយ', async () => {
+        await connectLabelPrinter();
+        const print = clients[0].protocol.newPrintTask;
+        clients[0].protocol.newPrintTask = (name: string, options: any) => ({ ...print(name, options), printInit: async () => { throw new Error('RFID page refused'); } });
+        dataState.scanHistory = [historyItem('ZH4', '016000004', 1)] as any;
+        showScannedPhone('ZH4');
+        for (let i = 0; i < 3; i++) await settle();
+        expect(labelPrinterState.note).toMatch(/ព្រីនមិនចេញ 016000004.*RFID page refused/);
+        expect(labelPrinterState.note).not.toMatch(/Bluetooth/);
+    });
+    it.each([['ម៉ាស៊ីនប្រាប់ថាផ្តាច់', true], ['បណ្តាញដាច់ស្ងាត់', false]])('ម៉ាស៊ីនបាត់ខណៈកំពុងព្រីន (%s) ➜ ចុងក្រោយ «off» មិនមែន «ready»', async (_how, told) => {
+        await connectLabelPrinter();
+        let finish!: () => void;
+        clients[0].holdPage = new Promise<void>((resolve) => { finish = resolve; });
+        dataState.scanHistory = [historyItem('ZH3', '016000003', 1)] as any;
+        showScannedPhone('ZH3');
+        await settle();
+        expect(labelPrinterState.status).toBe('printing');
+        clients[0].connected = false;
+        if (told) clients[0].emit('disconnect');
+        finish();
+        for (let i = 0; i < 3; i++) await settle();
+        expect(labelPrinterState.status).toBe('off');
+    });
     it('ភ្ជាប់មិនបាន ➜ ប្រាប់ឱ្យបើកម៉ាស៊ីន និងដាក់ឱ្យជិត · Bluetooth បិទ ➜ ប្រាប់ឱ្យបើក', async () => {
         const connectError = async (message: string) => {
             nextOnConnect = (c) => { c.connected = false; throw new Error(message); };

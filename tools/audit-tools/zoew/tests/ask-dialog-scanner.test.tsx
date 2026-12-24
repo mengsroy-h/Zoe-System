@@ -335,6 +335,7 @@ describe('កន្លែងដែលសួរទាំង ៧', () => {
             expect(text).toContain(verb);
             expect(text).toContain('«' + phone + '»');
             expect(text).toContain('(' + count + ' កញ្ចប់)');
+            expect(['បិទ', 'បើក', 'លុប'].filter((word) => byId('askYesBtn').textContent!.includes(word))).toEqual([verb]);
             step(() => byId('askCancelBtn').click());
             await settle();
         }

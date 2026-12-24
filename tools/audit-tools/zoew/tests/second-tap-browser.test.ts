@@ -58,6 +58,14 @@ beforeAll(async () => {
                 export const openMark = () => openModalHelper('callMarkModal');
                 export const close = (id) => closeModal(id);
                 export const shown = () => openModalIds().filter((id) => modalIsOpen(id));
+                export const slowRow = (ms) => {
+                    const row = document.createElement('button');
+                    row.id = 'slow';
+                    row.style.cssText = 'position:fixed;left:60px;top:300px;width:200px;height:60px;z-index:5';
+                    row.addEventListener('click', () => { const until = performance.now() + ms; while (performance.now() < until); row.remove(); window.slowDone = performance.now(); });
+                    document.body.appendChild(row);
+                };
+                export const otherChange = (value) => { uiState.customFilterDate = value; };
             `,
             resolveDir: path.resolve('.'),
             loader: 'ts'
@@ -222,6 +230,32 @@ for (const kind of ['finger', 'mouse'] as const) {
             await lab.press(at.x, at.y);
             await settle(lab);
             expect(await focused()).toBe('field');
+        }), 60000);
+
+        it('⛔ ឧបករណ៍យឺត ៖ ការចុចទី ១ ធ្វើការ 420ms រួចជួរបាត់ ➜ ការចុចទី ២ ដែលមកភ្លាមក្រោយជួរបាត់ មិនចុចអ្វីខាងក្រោយ', () => withLab(kind, async (lab) => {
+            await lab.call('slowRow', 420);
+            await lab.press(160, 330);
+            await lab.page.waitForFunction(() => (window as any).slowDone);
+            await lab.page.waitForTimeout(40);
+            await lab.press(160, 330);
+            const [first, second, done]: number[] = await lab.page.evaluate(() => [...(window as any).downs.slice(-2), (window as any).slowDone]);
+            expect(second - first, 'ការចុចទី ២ ត្រូវហួសពេលរបស់ការចុចទី ១ ទើបការវាស់មានន័យ').toBeGreaterThan(400);
+            if (second - done > FAST_GAP_MS) throw new TooSlow('ការចុចទី ២ មកក្រោយជួរបាត់ ' + Math.round(second - done) + 'ms');
+            await settle(lab);
+            expect(await lab.under()).toBe(0);
+        }), 60000);
+
+        it('ខ្សែបញ្ច្រាស ៖ ទិន្នន័យផ្សេងប្រែក្រោយផ្ទាំងបិទ ➜ ចុចលើអ្វីដែលឃើញយូរហើយ នៅតែបានការ', () => withLab(kind, async (lab) => {
+            await lab.call('openMark');
+            await settle(lab);
+            const at = await lab.centre('#callMarkModal .btn-cancel');
+            await lab.press(at.x, at.y);
+            await lab.page.waitForTimeout(420);
+            await lab.call('otherChange', '2026-12-21');
+            await lab.page.waitForTimeout(60);
+            await lab.press(at.x, at.y);
+            await settle(lab);
+            expect({ shown: await lab.shown(), under: await lab.under() }).toEqual({ shown: [], under: 1 });
         }), 60000);
 
         it('ខ្សែបញ្ច្រាស ៖ ប៊ូតុងតូច ២ ជាប់គ្នា ចុចលឿនមួយម្តង ➜ បានទាំង ២ (គ្មានអ្វីរំកិលក្រោមម្រាម)', () => withLab(kind, async (lab) => {

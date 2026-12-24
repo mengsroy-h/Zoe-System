@@ -203,6 +203,21 @@ describe('App Android ៖ ផ្ទាំងលក្ខខណ្ឌមុន Ap
         expect(phone.back.size).toBe(0);
     });
 
+    it('⛔ «យល់ព្រម» មុនទូរស័ព្ទឆ្លើយការចុះឈ្មោះ ➜ ចម្លើយយឺតត្រូវបានដោះចេញ (App មិនស្តាប់ Back ២ ដង)', async () => {
+        const register = native.addListener;
+        let answer = () => {};
+        const asked = vi.fn();
+        native.addListener = async (name, run) => { asked(name); await new Promise<void>((done) => { answer = done; }); return register(name, run); };
+        try {
+            mount(<TermsGate onAccept={() => {}} />);
+            await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+            unmount();
+            answer();
+            await new Promise((done) => setTimeout(done, 20));
+            expect(phone.back.size).toBe(0);
+        } finally { native.addListener = register; }
+    });
+
     for (const dark of [false, true]) {
         it('⛔ ម៉ោង និងថ្មលើអេក្រង់មើលឃើញលើផ្ទៃ' + (dark ? 'ងងឹត' : 'ភ្លឺ'), async () => {
             uiState.themeDark = dark;

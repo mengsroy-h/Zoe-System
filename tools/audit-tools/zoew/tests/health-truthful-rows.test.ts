@@ -130,3 +130,10 @@ it('អាយុទិន្នន័យ ៖ វិនាទី ➜ នាទី
         expect(healthAgeText(0)).toBe('មិនស្គាល់');
     } finally { vi.useRealTimers(); }
 });
+it('ហាង Supabase ៖ នៅសល់ 30 ថ្ងៃ ➜ ✅ «Server បានបញ្ជាក់» · ថ្ងៃផុតកន្លងទៅ ➜ ❌ ទោះ status នៅ active', async () => {
+    const left = await shopEnds(30);
+    expect([left.state, /Server បានបញ្ជាក់/.test(left.detail)]).toEqual(['ok', true]);
+    const over = await shopEnds(-3);
+    expect([over.state, /Server បានបញ្ជាក់/.test(over.detail)]).toEqual(['bad', false]);
+    expect(buildHealthAdvice([over]).level).toBe('bad');
+});

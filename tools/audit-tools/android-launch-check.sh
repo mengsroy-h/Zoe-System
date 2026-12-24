@@ -12,9 +12,16 @@ APP=com.zoesystem.zoew
 SDK=${ANDROID_HOME:?}
 WORK=$(mktemp -d)
 EMULATOR_PID=''
+# ⛔ emulator សរសេរឯកសារបន្តពេលកំពុងបិទ ➜ រង់ចាំវាបិទសិន ទើបលុបថត · ការសម្អាតមិនប្តូរលទ្ធផលតេស្តឡើយ
 cleanup() {
-    if [ -n "$EMULATOR_PID" ]; then kill "$EMULATOR_PID" 2>/dev/null || true; fi
-    rm -rf "$WORK"
+    local result=$?
+    if [ -n "$EMULATOR_PID" ]; then
+        timeout 20 "$SDK/platform-tools/adb" emu kill > /dev/null 2>&1 || true
+        for _ in $(seq 1 30); do kill -0 "$EMULATOR_PID" 2> /dev/null || break; sleep 1; done
+        kill -9 "$EMULATOR_PID" 2> /dev/null || true
+    fi
+    rm -rf "$WORK" 2> /dev/null || true
+    exit "$result"
 }
 trap cleanup EXIT
 fail() { echo "::error::$1"; exit 1; }

@@ -110,13 +110,15 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.299] — 2026-12-23 · 📥 កញ្ចប់ដែលមិនបានរក្សាទុក ត្រឡប់មកជួរវិញ · 💵 ការកែតម្លៃដែលនៅរង់ចាំ បន្តតាមលំដាប់ · 🔎 ស្វែងរកលេខដែលមាន 855 · ⏳ Server ឆ្លើយយឺត ➜ ប្រាប់លទ្ធផលពិត · ✅ «យក» ដែល Server បដិសេធយឺត មិនបិទកញ្ចប់ដោយខ្លួនឯង (A823 · A826–A828 · A830 · A832 · A834)
+### ZoeW [2.50.299] — 2026-12-23 · 📥 កញ្ចប់ដែលមិនបានរក្សាទុក ត្រឡប់មកជួរវិញ · 💵 ការកែតម្លៃដែលនៅរង់ចាំ បន្តតាមលំដាប់ · 🔎 ស្វែងរកលេខដែលមាន 855 · ⏳ Server ឆ្លើយយឺត ➜ ប្រាប់លទ្ធផលពិត · ✅ «យក» ដែល Server បដិសេធយឺត មិនបិទកញ្ចប់ដោយខ្លួនឯង (A823 · A826–A828 · A830 · A832 · A834 · A836 · A837)
 
 **ZoeW** (`zoew-v562` ➜ `zoew-v563`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules · SQL · Function · package ថ្មី · ឯកសារ LOCK (ZTO · forbidden-zone) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»។
 - **`src/services/connection-flow.ts`** ៖ `recoveryState(db)` ប្រាប់ស្ថានភាពនៃការផ្ទៀងការសរសេរដែលនៅក្នុង journal (កំពុងរត់ · ជាប់)។
 - **`src/services/price-operation.ts`** `resumePriceOperations()` ៖ រាប់ការកែតម្លៃដែលជាប់យូរ ហើយអាន Server/បន្តការងារ តែក្រោយការផ្ទៀងនោះចប់។
 - **`src/features/session.ts`** `clearSensitiveModalFields()` ៖ ចាកចេញ ➜ អត្ថបទរបស់ផ្ទាំងសួរ (មាន Barcode) ត្រូវលុប (A826)។
 - **`src/services/scan-operation.ts`** `finishCancelledScan()` ➜ **`src/features/scan-queue.ts`** `returnCancelledScan()` ៖ ការស្កេនពីជួរ «📥» ដែលផ្ទៀងថាមិនបានរក្សាទុក ➜ កញ្ចប់នៅក្នុងជួរ ឬត្រឡប់មកជួរវិញ (A827)។
+- **`src/features/scan-action.ts`** `confirmPhone()` · `commitScanOnServer()` · **`src/services/scan-pending.ts`** `finishPendingScan()` ៖ «✏️ បំពេញ» ពីជួរ «📥» ប្រើភស្តុតាងដដែលនឹង «📥 បញ្ចូល» ➜ មិនបានរក្សាទុក = កញ្ចប់នៅ ឬត្រឡប់មកជួរ (A836)។
+- **`src/services/scan-operation.ts`** `absentScanCanBeFenced()` · `commitScanBatchOnServer()` ៖ Supabase · សំណើដែលដាច់មុនដល់ Server ➜ ការស្តារបញ្ជាក់លើ Server ថាមិនបានរក្សាទុក (A837)។
 - **`src/features/phone-suggest.ts`** `phoneQueryDigits()` · `phoneHasDigits()` ៖ ច្បាប់ស្វែងរកលេខទូរស័ព្ទតែមួយ សម្រាប់ប្រអប់ទាំង ៥ (**`src/features/trash.ts`** · **`src/ui/entry-list.ts`** ហៅវា) (A828)។
 - **`src/features/scan-action.ts`** `announceServerSave()` · **`src/features/scan-queue.ts`** `settleLateScanAnswer()` ៖ ចម្លើយដែលមកក្រោយពេលរង់ចាំ (ផ្ទាំងស្កេន ១៥ វិនាទី · ជួរ «📥» ៣០ វិនាទី) នៅតែអាន ហើយប្រាប់ (A830)។
 - **`src/features/barcode-ops.ts`** `applyBarcodeCloseChange()` · **`src/features/entry-ops.ts`** `toggleCloseStatus()` ៖ ចម្លើយយឺតថា «មិនបានចុះ» រត់ផ្លូវដដែលនឹងចម្លើយទាន់ពេល ៖ ជួរត្រឡប់ដើម ហើយបំណងចេញពី journal (A832)។
@@ -127,10 +129,12 @@
 - បិទ App ពាក់កណ្ដាលការកែតម្លៃ ឬបណ្តាញដាច់ ហើយបើកវិញ ពេលនៅមានការសរសេរផ្សេងមិនទាន់ដឹងលទ្ធផល ៖ ការកែតម្លៃរង់ចាំការផ្ទៀងនោះចប់ ទើបបន្ត។ ទឹកប្រាក់មិនប្រែ។
 - «📥 បញ្ចូល» ៖ កញ្ចប់ដែល Server បដិសេធ ឬជួរភ្ញៀវកំពុងរវល់ជាមួយឧបករណ៍ផ្សេង ➜ កញ្ចប់នៅក្នុងជួរ «បញ្ចូលមិនបាន» ហើយសារសរុបរាប់ជា «⚠️ បរាជ័យ» (មុន ៖ បាត់ពីជួរ ហើយសារថា «⏳ កំពុងរក្សាទុក»)។ Server យឺត ឬបណ្តាញដាច់ ហើយក្រោយមក App ផ្ទៀងថាមិនបានរក្សាទុក ➜ កញ្ចប់ត្រឡប់មកជួរដោយខ្លួនឯង។ លទ្ធផលមិនទាន់ដឹង ➜ ដូចមុន។
 - ហាង Supabase · Server ឆ្លើយយឺត ៖ ផ្ទាំងស្កេនបិទដោយ «⏳ កំពុងរក្សាទុក» ហើយពេលចម្លើយមកដល់ App ប្រាប់ «✅ រក្សាទុកបាន» (រួមការព្រមានប្រាក់ ZTO) ឬថាស្ទួន · បរាជ័យ · ជួររវល់ (មុន ៖ ប្រាប់តែពេលរក្សាទុកបាន)។ ជួរ «📥» ៖ កញ្ចប់ដែលចម្លើយយឺតថាមិនបានរក្សាទុក ត្រឡប់មកជួរ (មុន ៖ បាត់ពីជួរ ហើយជាប់ «មិនទាន់មានភស្តុតាងបញ្ចប់»)។
+- «✏️ បំពេញ» ពីជួរ «📥» ៖ Server មិនបានរក្សាទុក (ជួរភ្ញៀវរវល់ · បដិសេធ · ឆ្លើយយឺត · បណ្តាញដាច់) ➜ កញ្ចប់នៅក្នុងជួរ ឬត្រឡប់មកជួរដោយខ្លួនឯង ➜ បំពេញម្តងទៀត (មុន ៖ បាត់ពីជួរ នៅសល់តែសារមួយភ្លែត)។
+- ហាង Supabase · បណ្តាញដាច់ពេលចុចរក្សាទុក ៖ ភ្ជាប់វិញ ➜ App ផ្ទៀងជាមួយ Server ហើយប្រាប់ «មិនបានរក្សាទុក» · កញ្ចប់ត្រឡប់មកជួរ «📥» ➜ សាកម្តងទៀតបាន (មុន ៖ «កុំស្កេនម្ដងទៀត» ជាប់រហូតម្ចាស់ហាងប្រើ PIN)។
 - «យក» ឬ «បើកវិញ» (មួយ Barcode ឬទាំងជួរ) ៖ Server ឆ្លើយក្រោយ ១៥ វិនាទីថាមិនបានរក្សាទុក (ឧ. ឧបករណ៍ផ្សេងកំពុងកែតម្លៃកញ្ចប់នោះ) ➜ App ប្រាប់ ហើយកញ្ចប់នៅដដែលរហូតបុគ្គលិកចុចម្តងទៀត (មុន ៖ App ប្រាប់ថាត្រឡប់ដើមវិញ តែពេលភ្ជាប់វិញ ឬបើក App វាបិទ ឬបើកកញ្ចប់នោះដោយខ្លួនឯង ហើយ «យករួច» ប្តូរតាម · កញ្ចប់ដែលឧបករណ៍ផ្សេងដក ឬលុប ➜ «⏳» នៅជាប់)។
 - ស្វែងរកតាមលេខទូរស័ព្ទ ៖ កន្ទុយលេខដែលចាប់ផ្តើមដោយ 855 (ឧ. «8554» នៃ 097 855 4321) រកឃើញក្នុងបញ្ជីទំព័រដើម (មុន ៖ ទទេ ឬបង្ហាញភ្ញៀវផ្សេង)។ «+855 …» រកឃើញក្នុងលេខស្នើ «បានបញ្ចូលថ្ងៃនេះ» និងបញ្ជីទីតាំង ដូចទំព័រដើម និងធុងសំរាម។
 - ហាង Supabase ៖ ចូលគណនីដែលមិនទាន់បញ្ជាក់អ៊ីមែល ➜ «គណនីនេះមិនទាន់បានបញ្ជាក់ — សូមទាក់ទងអ្នកលក់» (មុន ៖ «ឈ្មោះគណនី ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ» ទោះវាយត្រូវ)។
-- អ្នកយាម ៖ `price-operation-resume.test.ts` (Firebase · Supabase) · `logout-state-sentinel.test.ts` · `scan-queue.test.tsx` · `lookup-late-answer-busy.test.ts` · `phone-search-boxes.test.ts` · `close-late-answer.test.ts` · `sdk-surface` ស្គាល់ member តាម `owner.sdk` និង destructuring (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
+- អ្នកយាម ៖ `price-operation-resume.test.ts` (Firebase · Supabase) · `logout-state-sentinel.test.ts` · `scan-queue.test.tsx` · `scan-queue-fill-refused.test.tsx` · `supabase-scan-lost-request.test.ts` · `lookup-late-answer-busy.test.ts` · `phone-search-boxes.test.ts` · `close-late-answer.test.ts` · `sdk-surface` ស្គាល់ member តាម `owner.sdk` និង destructuring (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន (គ្រាន់តែ update ZoeW)។
 
 ### ZoeW [2.50.298] — 2026-12-23 · 🧪 QA គ្រប់មុខងារហាង ៖ ថ្ងៃអនាគត · អត្រាប្រាក់ · ថ្ងៃថ្មី · លេខខ្មែរ · ស្កេនគ្មានបណ្ដាញ · ធុងសំរាម (A815–A822)
@@ -636,6 +640,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A833 · runner ពីរដំឡើង font ព្រមគ្នា ➜ មួយធ្លាក់ (ឧបករណ៍ · ក្រហមក្លែងក្លាយ)**៖ `prepare-audit-cache.sh fonts` (A829) ដំឡើងក្រៅសោ `flock` ដែលជំហាន cache ផ្សេងប្រើ ➜ runner ច្រើនលើម៉ាស៊ីនតែមួយប្តូរឯកសារដដែលព្រមគ្នា ៖ ១ runner ក្នុង ២៤០ ធ្លាក់។ **ការកែ** ៖ ការដំឡើងរត់ក្នុងសោដដែល ➜ ០ ក្នុង ៤៨០។ `repository-contract-test` ធ្លាក់បើជំហាននោះចេញពីសោ។
 - **A834 · គណនី Supabase មិនទាន់បញ្ជាក់ ➜ App ថា «ពាក្យសម្ងាត់មិនត្រឹមត្រូវ» (Low · App · Supabase)**៖ Server ឆ្លើយ `email_not_confirmed` ជាមួយស្ថានភាព 400 ហើយ `authErrorMessage()` ពិនិត្យ 400 មុន ➜ សាររបស់គណនីមិនទាន់បញ្ជាក់មិនដែលចេញ ➜ បុគ្គលិកប្តូរពាក្យសម្ងាត់ដោយឥតប្រយោជន៍។ គណនីដែលហាងបង្កើតតាមកូដអញ្ជើញបញ្ជាក់រួចជានិច្ច ➜ ប៉ះតែគណនីដែលបង្កើតដោយដៃក្នុងផ្ទាំង Supabase។ **ការកែ** ៖ ពិនិត្យលេខកូដមុនស្ថានភាព។ អ្នកយាម `supabase-sdk-edges.test.ts` (សារនៃកំហុសចូលគណនី) ធ្លាក់លើកូដមុនកែ។
 - **A835 · vitest ប្រើកូដចាស់ពី cache ➜ តេស្តបៃតងលើកូដខូច (ឧបករណ៍)**៖ vitest រក្សាកូដដែលបម្លែងរួចទុកឆ្លងការរត់ (`fsModuleCache` បើកតាមលំនាំដើម)។ ឯកសារដែលរក្សាទុកពេល vitest កំពុងចាប់ផ្តើម ➜ កូដចាស់ស្ថិតក្រោមសោរបស់ឯកសារថ្មីរហូត ➜ ការរត់បន្ទាប់វាស់កូដខុស។ សាកពិត ៖ បើក cache ➜ ខុស 2 ក្នុង 3 ជុំ (កូដខូចចេញបៃតង 1 · កូដល្អនៅក្រហម 1) · បិទ ➜ ខុស 0 ក្នុង 12 ជុំ។ **ការកែ** ៖ `fsModuleCache: false` ក្នុង `vitest.config.mts` (ការរត់មួយឯកសារ 1.5 ➜ 3.2 វិនាទី) · `zoew-suite-diagnostics.test.ts` ធ្លាក់បើ cache ត្រូវបើកវិញ។ CI ដំឡើងថ្មីរាល់ run ➜ សាលក្រម CI ចាស់មិនប៉ះ។
+- **A836 · «✏️ បំពេញ» ពីជួរ «📥» ៖ Server មិនបានរក្សាទុក ➜ កញ្ចប់បាត់ពីជួរ (Medium · App · Firebase និង Supabase · គ្មានលុយខុស)**៖ A827 និង A830 កែតែប៊ូតុង «📥 បញ្ចូល»។ ផ្លូវបំពេញដោយដៃ (`fillScanQueueRow()` ➜ `confirmPhone()`) រាយការណ៍ `'pending'` ទាំងលទ្ធផលមិនដឹង និងលទ្ធផលដែលផ្ទៀងថាមិនបានរក្សាទុក ហើយភស្តុតាងរបស់វាមាន mode `'interactive'` ➜ ជួរលុបកញ្ចប់ ហើយគ្មានផ្លូវណាដាក់វាមកវិញ ៖ Supabase «busy» · «held» ទាន់ពេល · «busy» · «held» · «failed» · «bad_request» ក្រោយ ១៥ វិនាទី · Firebase បដិសេធការសរសេរប្រវត្តិ · ផ្ទៀង Barcode ស្ទួនមិនបាន · ការអានដំបូងបរាជ័យ។ រកឃើញពេលពិនិត្យ diff ទាំងមូលធៀប main ដូចវាខុស។ **ការកែ** ៖ ការបំពេញពីជួរប្រើ `SCAN_QUEUE_MODE` ដូច «📥 បញ្ចូល» · រាល់កន្លែងដែលបិទភស្តុតាងជា «មិនបានរក្សាទុក» ហៅ `returnCancelledScan()` · បិទទាន់ពេល ➜ `'unsaved'` ហើយជួរទុកកញ្ចប់តាមសភាពដើម (គ្មានលេខទូរស័ព្ទ ➜ នៅ «⚠️» មិនក្លាយជា «រកឃើញ»)។ ផ្ទាំងស្កេនធម្មតា និង «📋 បញ្ចូលច្រើន» មិនប្រែ។ អ្នកយាម `scan-queue-fill-refused.test.tsx` (២២) ៖ ១៣ ក្នុង ២០ ធ្លាក់លើកូដមុនកែ · បំបែកការកែ ១២ កន្លែង ➜ ក្រហមទាំង ១២។ តេស្តដដែលបំពេញចន្លោះ A830 ៖ ដុំ «📥 បញ្ចូល» ឆ្លើយយឺត «bad_request» · ការត្រឡប់មកជួរក្រោយបិទបើក App។ លំដាប់លេខស្នើ (A828) ទទួលតេស្តក្នុង `phone-search-boxes.test.ts`។
+- **A837 · Supabase ៖ សំណើរក្សាទុកដាច់មុនដល់ Server ➜ ភស្តុតាងជាប់រហូត កញ្ចប់បាត់ពីជួរ (Medium · App · Supabase · គ្មានលុយខុស)**៖ Supabase រក្សាទុកដោយសំណើតែមួយ (`zoe_scan_commit_v3`) ដែលគ្មាន journal មុន ➜ បណ្តាញដាច់ = គ្មានអ្វីលើ Server ➜ ការស្តារអានឃើញ «គ្មាន» ហើយរក្សាភស្តុតាងទុករហូត · បុគ្គលិកត្រូវបានហាមស្កេនម្តងទៀត។ កំណត់ត្រា «គ្មាន» តែម្នាក់ឯងមិនមែនភស្តុតាងទេ (សំណើអាចនៅតាមផ្លូវ) ➜ **ការកែ** ៖ ការស្តារសរសេរ `admitted` រួច `cancelled` (ជំហានដែល rules អនុញ្ញាតរួច) ➜ សំណើដដែលដែលមកយឺតលែងអាចបូកប្រាក់ · សំណើដែលមកចន្លោះជំហានទាំងពីរ ➜ រក្សាទុកម្តងគត់ ហើយការបោះបង់ត្រូវបដិសេធ (`supabase-scan-commit.pg.test.ts` លើ PostgreSQL ពិត)។ កូដ និងតេស្តដូចការកែដដែលក្នុង PR #510 ➜ ចូលរួមគ្នាដោយមិនខុសន័យ។ អ្នកយាម `supabase-scan-lost-request.test.ts` ៖ ១១ ក្នុង ១៤ ធ្លាក់លើកូដមុនកែ · បំបែកការកែ ៧ កន្លែង ➜ ក្រហមទាំង ៧។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់» (A815–A822 · ZoeW 2.50.298)
 
@@ -1539,6 +1545,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scan-month-coordination.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-price-admission.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-qr.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scan-queue-fill-refused.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
@@ -1623,7 +1630,8 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-realtime-ws.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-rpc-callers.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-rule-nodes.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-scan-lost-request.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-scan-refusal-evidence.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts` | ផ្នែក ២ | — |

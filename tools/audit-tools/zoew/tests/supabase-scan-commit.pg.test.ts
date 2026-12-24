@@ -339,6 +339,31 @@ it('resumes an operation a legacy client admitted and claimed, finishing from th
     expect((await f.commit([foreign])).results[0]).toMatchObject({ status: 'in_progress' });
 });
 
+it('a scan recovery fence (admitted, then cancelled) stops the same request that arrives late; one that lands in between is saved once and the cancel is refused', async () => {
+    const f = await fixture();
+    const write = async (ops: any[]) => PG.as(c, f.who, 'select public.zoe_write_v2($1,$2,$3::jsonb) as r', [f.tenant, 'fence_' + randomBytes(8).toString('hex'), JSON.stringify(ops)]);
+    const admitted = (it: any) => ({ v: 2, id: it.opId, actorUid: f.uid, scope: f.scope, code: it.code, registryKey: it.registryKey, birth: it.birth, scanDate: it.scanDate,
+        month: it.scanDate.slice(0, 7), cod: it.cod, dod: it.dod, count: 1, monthToken: 'op_m' + it.opId.slice(5), phase: 'admitted' });
+    const admit = (it: any) => write([{ k: 'set', p: [O, it.opId], v: admitted(it) }, { k: 'set', p: [P, it.opId], v: f.uid }]);
+    const cancel = (it: any) => write([{ k: 'set', p: [O, it.opId], v: { ...admitted(it), phase: 'cancelled' } }, { k: 'set', p: [P, it.opId], v: null }]);
+    const late = f.item();
+    for (const step of [admit, cancel]) { const out = await step(late); expect(out.error).toBeUndefined(); expect(out.rows[0].r.ok).toBe(true); }
+    expect((await f.doc(O, late.opId)).phase).toBe('cancelled');
+    expect((await f.commit([late])).results[0]).toMatchObject({ opId: late.opId, status: 'cancelled' });
+    for (const root of [H, D, M, R, P]) expect(await f.rows(root)).toEqual([]);
+    const again = { ...late, opId: newOp(), newTargetId: newTarget() };
+    expect((await f.commit([again])).results[0]).toMatchObject({ status: 'applied' });
+    const between = f.item();
+    expect((await admit(between)).rows[0].r.ok).toBe(true);
+    expect((await f.commit([between])).results[0]).toMatchObject({ opId: between.opId, status: 'applied', holderVerified: true });
+    const refused = await cancel(between);
+    expect(refused.error || refused.rows[0].r.ok !== true).toBeTruthy();
+    expect((await f.doc(O, between.opId)).phase).toBe('committed');
+    expect((await admit(between)).error).toBeTruthy();
+    expect((await f.commit([between])).results[0]).toMatchObject({ status: 'replayed' });
+    expect((await f.doc(D, late.scanDate)).totalCount).toBe(2);
+});
+
 it('ledger guards hold before admission and a mid-flight rules refusal rolls back every partial step of only that item', async () => {
     const f = await fixture();
     const base = f.item();

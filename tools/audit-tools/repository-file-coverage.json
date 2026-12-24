@@ -3525,6 +3525,9 @@
     "tools/audit-tools/zoew/tests/scan-queue.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-queue-fill-refused.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3743,6 +3746,9 @@
     },
     "tools/audit-tools/zoew/tests/supabase-registry-purge.pg.test.ts": {
       "policy": "supabase-registry-purge"
+    },
+    "tools/audit-tools/zoew/tests/supabase-scan-lost-request.test.ts": {
+      "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts": {
       "policy": "zoew-self-verification"

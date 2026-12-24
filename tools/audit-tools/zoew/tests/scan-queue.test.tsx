@@ -326,6 +326,9 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         expect(heldEvidence().map((entry) => entry.phase)).toEqual(['hold', 'hold', 'hold']);
         toasts.length = 0;
         const codeOf = (item: any) => heldEvidence().find((entry) => entry.id === item.opId)?.barcode;
+        // server ពិតឆ្លើយ «conflict» តែពេលវាមាន operation លេខដដែលដែលខ្លឹមសារខុស (`zoe_scan_commit_v3`) ➜ ការស្តារអានឃើញវា ហើយមិនប៉ះ។
+        const clash = sent[0].find((item) => codeOf(item) === A3);
+        memory.put('zoew_scan_operations/' + clash.opId, { v: 2, id: clash.opId, phase: 'admitted', code: 'OTHER' });
         answer({ ok: true, seq: 1, startSeq: 1, now: Date.now(), docs: [], results: sent[0].map((item) => ({ opId: item.opId, status: statuses[codeOf(item)] })) });
         await until(() => expect(heldEvidence().map((entry) => entry.barcode), 'server ទុកប្រតិបត្តិការ (conflict) ➜ នៅឲ្យការស្តារផ្ទៀង').toEqual([A3]));
         await until(() => expect(scanQueueState.rows.map((r) => [r.code, r.state, r.phone, r.cod])).toEqual([[A1, 'found', '081000101', 2]]));

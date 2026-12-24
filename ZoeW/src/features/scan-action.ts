@@ -16,7 +16,7 @@ import { warmZtoLookupProxyNow } from './lookup-api';
 import { getLookupApiConfig } from './lookup-config';
 import { handleRemoveScan } from './scan-remove';
 import { showScannedPhone } from './phone-view';
-import { enqueueScannedBarcode, scanQueueActive } from './scan-queue';
+import { SCAN_QUEUE_MODE, enqueueScannedBarcode, returnCancelledScan, scanQueueActive } from './scan-queue';
 import { updateRecentPhonesList } from '../services/db-listeners';
 import { mergeBarcodeIntoHistoryItem, playBeep, saveSingleHistoryItemToFirebase } from '../services/history-write';
 import { withTimeout } from '../services/network';
@@ -33,7 +33,7 @@ import { currentScanSource, sheetLookupConnected, ztoLookupConnected } from './d
 export const SCAN_MONEY_MAX = 100000;
 export const SCAN_COMMIT_NOT_STARTED = new Set(['busy', 'held', 'failed', 'duplicate_in_batch']);
 
-export type ScanConfirmationOutcome = 'saving' | 'saved' | 'pending' | 'skipped';
+export type ScanConfirmationOutcome = 'saving' | 'saved' | 'pending' | 'skipped' | 'unsaved';
 type ServerScanOutcome = 'saved' | 'taken' | 'refused' | 'held' | 'pending' | null;
 
 async function commitScanOnServer(handle, phone, locker, closedAt, current: () => boolean): Promise<ServerScanOutcome> {
@@ -52,17 +52,23 @@ async function commitScanOnServer(handle, phone, locker, closedAt, current: () =
         finishPendingScan(handle, 'saved-and-ledger-confirmed');
         return 'saved';
     }
-    if (result.status === 'taken' || result.status === 'bad_request') {
+    if (result.status === 'taken') {
         finishPendingScan(handle, 'not-started');
-        return result.status === 'taken' ? 'taken' : 'refused';
+        return 'taken';
+    }
+    if (result.status === 'bad_request') {
+        if (finishPendingScan(handle, 'not-started')) returnCancelledScan(handle.record);
+        return 'refused';
     }
     if (SCAN_COMMIT_NOT_STARTED.has(result.status) && finishPendingScan(handle, 'not-started')) {
+        returnCancelledScan(handle.record);
         return result.status === 'busy' || result.status === 'held' ? 'held' : 'refused';
     }
     try { notePendingScan(handle, 'hold'); } catch (e) {}
     return result.status === 'busy' || result.status === 'held' || result.status === 'in_progress' ? 'held' : 'pending';
 }
 const scanConfirmationReports = new WeakMap<object, (outcome: ScanConfirmationOutcome) => void>();
+const queueFillSessions = new WeakSet<object>();
 
 export interface ManualScanFill {
     phone?: string;
@@ -113,6 +119,7 @@ export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOu
     scanState.pendingBarcode = cleanBarcode;
     scanState.pendingScanSession = { db: firebaseState.db, auth: firebaseState.authGeneration };
     if (report) scanConfirmationReports.set(scanState.pendingScanSession, report);
+    if (manual) queueFillSessions.add(scanState.pendingScanSession);
     scanState.phoneModalTyped = false;
     scanState.pendingScanSource = currentScanSource();
     viewState.scanMoneyLocked = scanState.pendingScanSource === 'zto';
@@ -291,7 +298,7 @@ export async function confirmPhone(isSkip = false) {
         if (heldAnswer) fillEmptyLookupFields(heldAnswer.phone, heldAnswer.cod, heldAnswer.dod);
     };
     try {
-        scanEvidence = preparePendingScan(barcodeToSave, cod, dod, 0, 'interactive', 2, undefined, undefined, undefined, scanState.pendingScanSource || undefined);
+        scanEvidence = preparePendingScan(barcodeToSave, cod, dod, 0, opened && queueFillSessions.has(opened) ? SCAN_QUEUE_MODE : 'interactive', 2, undefined, undefined, undefined, scanState.pendingScanSource || undefined);
         notePendingScan(scanEvidence, 'claim-pending');
         claimStarted = true;
         const sdk = scanEvidence.sdk;
@@ -325,6 +332,7 @@ export async function confirmPhone(isSkip = false) {
                 serverSave.then((late) => {
                     if (!current()) return;
                     const notSent = late === null && finishPendingScan(scanEvidence, 'not-started');
+                    if (notSent) returnCancelledScan(scanEvidence.record);
                     announceServerSave(notSent ? 'refused' : late, heldAnswer);
                 }, () => {});
                 closeModal('phoneModal');
@@ -434,7 +442,7 @@ export async function confirmPhone(isSkip = false) {
     } finally {
         releasePendingScanAfter(scanEvidence, lateSave);
         releaseScanModal();
-        if (current()) report?.(reportedOutcome);
+        if (current()) report?.(reportedOutcome === 'pending' && scanEvidence?.unsaved ? 'unsaved' : reportedOutcome);
     }
 }
 

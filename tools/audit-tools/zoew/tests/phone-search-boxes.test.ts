@@ -64,6 +64,12 @@ it('អត្ថបទដែលមិនមែនលេខទូរស័ព្�
     expect(BOXES['ធុងសំរាម']('zz022')).toEqual([]);
 });
 
+it.each(['+855 4321', '8554321', '4321'])('លេខស្នើ «%s» ៖ កន្ទុយត្រូវ ➜ មុន · ផ្តើមត្រូវ ➜ បន្ទាប់ · នៅកណ្តាល ➜ ក្រោយ ទោះកញ្ចប់ទាំងនោះថ្មីជាង', (query) => {
+    const [tail, head, middle] = query === '4321' ? ['0978554321', '4321000111', '0104321055'] : query === '8554321' ? ['0978554321', '8554321001', '0185543219'] : ['0970004321', '0432100011', '0170432109'];
+    dataState.scanHistory = [middle, head, tail].map((phone, i) => ({ id: 's' + i, phone, createdAt: NOW - i * 1000, barcodes: [{ code: 'ZTS' + i }] })) as any;
+    expect(collectPhoneSuggestions(query).map((row: any) => row.phone)).toEqual([tail, head, middle]);
+});
+
 describe('ជ្រើសលេខស្នើក្រោមប្រអប់ស្វែងរក', () => {
     const press = (key: string) => { const prevented = vi.fn(); phoneSearchKeyDown({ key, preventDefault: prevented }); return prevented.mock.calls.length === 1; };
     const box = () => (document.getElementById('searchPhoneInput') as HTMLInputElement).value;

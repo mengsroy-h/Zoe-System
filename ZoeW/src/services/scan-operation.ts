@@ -24,6 +24,7 @@ import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-pr
 import { rowOperationActive } from './row-operation-lock';
 import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';
 import { dbOp, DB_OP_TIMEOUT_MS } from './network';
+import { EVIDENCE_RETENTION_MS } from './evidence-retention';
 import type { BackendScanCommitItem, BackendScanCommitResult } from './backend-types';
 
 const activeScans = new Map<string, PendingScanHandle>();
@@ -38,6 +39,7 @@ let recoveryCursor: any = null;
 const recoveryAttempts = new Map<string, { handle: PendingScanHandle; promise: Promise<void> }>();
 const attemptOutcomes = new Map<string, 'held' | 'retry'>();
 const SCAN_EVIDENCE_EXIT_ATTEMPTS = 2;
+export const SCAN_RECOVERY_AFTER_FAILURE_MS = 1000;
 
 type MonthlyWaiter = { current: () => boolean; action: () => Promise<any>;
     resolve: (value: any) => void; reject: (error: Error) => void; deadline: number; timer: ReturnType<typeof setTimeout> };
@@ -273,10 +275,17 @@ async function finishCommittedScan(handle: PendingScanHandle, operation: ScanOpe
     return retainOrCompleteImport(handle, operation);
 }
 
+function heldByAnotherScan({ id, barcode: code }: PendingScanHandle['record']) {
+    const wanted = String(code).toUpperCase();
+    return [dataState.scanHistory, dataState.deletedItems].some(rows => rows.some(item => barcodeEntriesOf(item?.barcodes)
+        .some(({ barcode }) => String(barcode?.code).toUpperCase() === wanted && barcode.scanIntent !== id)));
+}
+
 function finishCancelledScan(handle: PendingScanHandle) {
     const done = finishPendingScan(handle, 'compensated-and-release-confirmed');
-    if (done) showToast(`⚠️ (${handle.record.barcode}) មិនបានរក្សាទុក។ បានផ្ទៀងថាមិនបូកប្រាក់ និងចំនួនកញ្ចប់ — អាចពិនិត្យហើយសាកម្ដងទៀត។`);
-    if (done) returnCancelledScan(handle.record);
+    if (!done || heldByAnotherScan(handle.record)) return done;
+    returnCancelledScan(handle.record);
+    showToast(`⚠️ (${handle.record.barcode}) មិនបានរក្សាទុក។ បានផ្ទៀងថាមិនបូកប្រាក់ និងចំនួនកញ្ចប់ — អាចពិនិត្យហើយសាកម្ដងទៀត។`);
     return done;
 }
 
@@ -331,7 +340,7 @@ export async function claimScanOperation(handle: PendingScanHandle, code: string
         return 'unknown';
     } finally {
         if (activeScans.get(original.id) === handle) activeScans.delete(original.id);
-        if (admission.untouched) finishPendingScan(handle, 'not-started');
+        if (admission.untouched && finishPendingScan(handle, 'not-started')) returnCancelledScan(handle.record);
     }
 }
 
@@ -481,11 +490,18 @@ export async function scanCommitItem(handle: PendingScanHandle, phone, locker, c
     };
 }
 
+function resumeScansSoon() {
+    const { db, fb, authGeneration } = firebaseState;
+    setTimeout(() => {
+        if (db === firebaseState.db && fb === firebaseState.fb && authGeneration === firebaseState.authGeneration) void resumePendingScanOperations();
+    }, SCAN_RECOVERY_AFTER_FAILURE_MS);
+}
+
 export async function commitScanBatchOnServer(db, items: BackendScanCommitItem[], current?: () => boolean): Promise<BackendScanCommitResult | null> {
     const sdk = firebaseState.fb;
     if (!sdk || typeof sdk.commitScanOperations !== 'function') return null;
-    const result = await sdk.commitScanOperations(db, items, current);
-    return result || null;
+    try { return await sdk.commitScanOperations(db, items, current) || null; }
+    catch (error) { resumeScansSoon(); throw error; }
 }
 
 export async function saveScanOperation(handle: PendingScanHandle, phone, locker, closedAt = 0) {
@@ -585,9 +601,15 @@ export function scanImportCollectedOwned(handle: PendingScanHandle) {
     return liveImportCollected.has(handle);
 }
 
+function absentScanCanBeFenced(handle: PendingScanHandle, base: ScanOperation) {
+    const bounds = getServerClockBounds();
+    return typeof handle.sdk.commitScanOperations === 'function' && !!bounds && base.birth > bounds.upperMs - EVIDENCE_RETENTION_MS;
+}
+
 async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation) {
     try {
-        const operation = await readOperationNode(handle, base, SCAN_OPERATIONS_ROOT + '/' + base.id);
+        let operation = await readOperationNode(handle, base, SCAN_OPERATIONS_ROOT + '/' + base.id);
+        if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, { untouched: false });
         if (!scanOperationSame(operation, base, false)) { scanHeld(handle); return; }
         if (operation.phase === 'committed') await finishCommittedScan(handle, operation);
         else if (operation.phase === 'cancelled') finishCancelledScan(handle);
@@ -608,8 +630,8 @@ export async function resumePendingScanOperations() {
     if (!scope || !firebaseState.db || !firebaseState.fb || shopScopePending()) return;
     const sameContext = owner => !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb
         && owner.auth === firebaseState.authGeneration && owner.scope === pendingScanScope() && !shopScopePending();
-    if (sameContext(recoveryOwner)) return;
-    const owner = { db: firebaseState.db, sdk: firebaseState.fb, auth: firebaseState.authGeneration, scope, active: true };
+    if (sameContext(recoveryOwner)) { recoveryOwner.again = true; return; }
+    const owner = { db: firebaseState.db, sdk: firebaseState.fb, auth: firebaseState.authGeneration, scope, active: true, again: false };
     recoveryOwner = owner;
     if (!sameContext(recoveryCursor)) recoveryCursor = { ...owner, id: null };
     const cursor = recoveryCursor;
@@ -642,7 +664,10 @@ export async function resumePendingScanOperations() {
     finally {
         owner.active = false;
         if (recoveryOwner === owner) recoveryOwner = null;
-        if (sameContext(owner)) warnPendingScans();
+        if (sameContext(owner)) {
+            warnPendingScans();
+            if (owner.again) resumeScansSoon();
+        }
     }
 }
 

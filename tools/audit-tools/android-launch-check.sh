@@ -64,35 +64,10 @@ for try in 1 2 3 4 5; do
     [ "$try" = 5 ] && fail 'ដំឡើង APK មិនបាន'
     sleep 5
 done
-# ⛔ App កាន់ខ្សែ «stable» ទៅ provider របស់ Google Play services ➜ Android បិទ App ពេល Play services ចាប់ផ្តើមឡើងវិញ (DEPENDENCY DIED)
-links() {
-    { "$ADB" shell dumpsys activity -a providers 2> /dev/null || true; } | tr -d '\r' > "$SHOTS/providers.txt"
-    awk -v app="$APP" '/ContentProviderRecord\{/ { record = $0 } index($0, "-> ") && index($0, ":" app "/") { print record " " $0 }' "$SHOTS/providers.txt" \
-        | sed 's/  */ /g' | sort -u
-}
 "$ADB" logcat -c || true
 "$ADB" shell am start -W -n "$APP/.MainActivity"
-: > "$SHOTS/links.txt"
-opened=$SECONDS
-while [ $((SECONDS - opened)) -lt 24 ]; do
-    links | sed "s/^/$((SECONDS - opened))s /" >> "$SHOTS/links.txt"
-    sleep 1
-done
-echo '--- provider ដែល App កាន់ ២៤ វិនាទីដំបូង'
-sed -E 's/^([0-9]+s) .*\{[0-9a-f]+ u0 ([^}]*)\} -> [0-9]+:[^ ]* (s[0-9]+).*/\2 \3 \1/' "$SHOTS/links.txt" | awk '{ k = $1 " " $2; if (!(k in first)) { first[k] = $3; order[++n] = k } last[k] = $3; count[k]++ } END { for (i = 1; i <= n; i++) print "  " order[i] " " first[order[i]] "–" last[order[i]] " ×" count[order[i]] }'
+sleep 20
 "$ADB" exec-out screencap -p > "$SHOTS/open.png"
-# ⛔ Android គណនារបាប្រព័ន្ធឡើងវិញក្រោយបើក ➜ វាស់រហូតដល់លេខដដែល ២ ដងជាប់គ្នា (មិនមែនលេខបណ្ដោះអាសន្ន)
-bars_before=''
-for _ in 1 2 3 4 5 6 7 8; do
-    "$ADB" shell uiautomator dump /sdcard/zoe-ui.xml > /dev/null 2>&1 || true
-    "$ADB" exec-out cat /sdcard/zoe-ui.xml > "$SHOTS/ui.xml" 2> /dev/null || true
-    "$ADB" shell dumpsys window > "$SHOTS/window.txt" || true
-    bars=$(grep -oE "type=(statusBars|navigationBars|displayCutout)\b.*frame=\[[^ ]*|mStable=[^ ]*" "$SHOTS/window.txt" | sort -u || true)
-    if [ -n "$bars" ] && [ "$bars" = "$bars_before" ] && grep -q "package=\"$APP\"" "$SHOTS/ui.xml" \
-        && grep -qP 'text="[^"]*[\x{1780}-\x{17FF}]' "$SHOTS/ui.xml"; then break; fi
-    bars_before=$bars
-    sleep 4
-done
 app_pid() { "$ADB" shell pidof "$APP" 2> /dev/null | tr -d '\r' || true; }
 # ⛔ ប្រព័ន្ធបើក process ថ្មីជំនួសវិញ ➜ PID នៅមាន ទោះ App ទើបគាំង ➜ អានមូលហេតុដែល Android កត់ទុក (API 30+) មិនមែនតែ PID
 collect() {
@@ -105,17 +80,47 @@ why() {
     echo '--- ព្រឹត្តិការណ៍ process'; grep -E "am_(proc_died|proc_start|kill|crash|anr|low_memory)" "$SHOTS/events.txt" | grep -E "$APP|webview|low_memory" | tail -20 || true
     echo '--- logcat'; grep -E "$APP|libc +:|DEBUG +:|chromium|Render process|lowmemorykiller|AndroidRuntime" "$SHOTS/logcat.txt" | tail -60 | cut -c1-240 || true
 }
+# ⛔ WebView ចាស់ (113 លើ image Android 14) កាន់ខ្សែ stable ទៅ font provider របស់ Play services ➜ Play services ចាប់ផ្តើមឡើងវិញ ➜ Android បិទ App
+# (WebView 133 ឡើងទៅ គ្មានខ្សែនេះ)។ បើកឡើងវិញតែពេល Android សរសេរមូលហេតុនេះផ្ទាល់ · មូលហេតុផ្សេង = ក្រហម
+restarts=0
+handled=''
+revive() {
+    local killed
+    collect
+    killed=$(grep -E "am_kill.*,$APP," "$SHOTS/events.txt" | tail -1 || true)
+    [ -n "$killed" ] && [ "$killed" != "$handled" ] && [ "$restarts" -lt 3 ] || return 1
+    grep -q 'depends on provider com\.google\.android\.gms/' <<< "$killed" || return 1
+    handled=$killed
+    restarts=$((restarts + 1))
+    echo "Play services ចាប់ផ្តើមឡើងវិញ ➜ Android បិទ App (WebView ចាស់) ➜ បើកឡើងវិញ លើក ${restarts}"
+    "$ADB" shell am start -W -n "$APP/.MainActivity" > /dev/null
+    sleep 6
+    [ -n "$(app_pid)" ]
+}
+# ⛔ Android គណនារបាប្រព័ន្ធឡើងវិញក្រោយបើក ➜ វាស់រហូតដល់លេខដដែល ២ ដងជាប់គ្នា (មិនមែនលេខបណ្ដោះអាសន្ន)
 alive=1
+bars_before=''
+for _ in 1 2 3 4 5 6 7 8; do
+    [ -n "$(app_pid)" ] || revive || { alive=''; break; }
+    "$ADB" shell uiautomator dump /sdcard/zoe-ui.xml > /dev/null 2>&1 || true
+    "$ADB" exec-out cat /sdcard/zoe-ui.xml > "$SHOTS/ui.xml" 2> /dev/null || true
+    "$ADB" shell dumpsys window > "$SHOTS/window.txt" || true
+    bars=$(grep -oE "type=(statusBars|navigationBars|displayCutout)\b.*frame=\[[^ ]*|mStable=[^ ]*" "$SHOTS/window.txt" | sort -u || true)
+    if [ -n "$bars" ] && [ "$bars" = "$bars_before" ] && grep -q "package=\"$APP\"" "$SHOTS/ui.xml" \
+        && grep -qP 'text="[^"]*[\x{1780}-\x{17FF}]' "$SHOTS/ui.xml"; then break; fi
+    bars_before=$bars
+    sleep 4
+done
 for _ in $(seq 1 "${REOPENS:-5}"); do
+    [ -n "$alive" ] || break
     "$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
     sleep 2
     "$ADB" shell am start -W -n "$APP/.MainActivity" > /dev/null
     sleep 4
-    if [ -z "$(app_pid)" ]; then alive=''; break; fi
+    [ -n "$(app_pid)" ] || revive || { alive=''; break; }
 done
 "$ADB" exec-out screencap -p > "$SHOTS/reopen.png"
-LINKS=$(links)
-echo '--- provider ដែល App កាន់ (s = stable)'; echo "$LINKS"
+if [ -n "$alive" ]; then [ -n "$(app_pid)" ] || revive || alive=''; fi
 collect
 
 if grep -E "FATAL EXCEPTION|Fatal signal" -A 12 "$SHOTS/logcat.txt" | grep -q "$APP"; then

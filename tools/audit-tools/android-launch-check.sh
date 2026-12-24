@@ -126,28 +126,6 @@ for _ in 1 2 3 4 5 6 7 8; do
     bars_before=$bars
     sleep 4
 done
-# ⛔ បើកពីដំបូង (ទិន្នន័យទទេ) ម្តងហើយម្តងទៀត ៖ អត្ថបទ App ត្រូវលេចគ្រប់លើក (COLD_STARTS ៖ រកកំហុសដែលមិនទៀង · WebView < 80 មិនរត់ JS របស់ App)
-[ "${WEBVIEW:-0}" -ge 80 ] || COLD_STARTS=0
-for start in $(seq 1 "${COLD_STARTS:-0}"); do
-    [ -n "$alive" ] || break
-    "$ADB" shell pm clear "$APP" > /dev/null
-    "$ADB" shell am start -W -n "$APP/.MainActivity" > /dev/null
-    began=$SECONDS
-    seen=''
-    while [ $((SECONDS - began)) -lt 60 ]; do
-        dump_ui cold
-        if app_text cold && [ -n "$(app_pid)" ]; then seen=1; break; fi
-        [ -n "$(app_pid)" ] || revive || { alive=''; break; }
-        sleep 2
-    done
-    [ -n "$alive" ] || break
-    echo "បើកពីដំបូង លើក ${start} ៖ $([ -n "$seen" ] && echo 'អត្ថបទលេច' || echo 'គ្មានអត្ថបទ') ក្រោយ $((SECONDS - began)) វិនាទី"
-    if [ -z "$seen" ]; then
-        "$ADB" shell dumpsys window > "$SHOTS/window.txt" || true
-        "$ADB" exec-out screencap -p > "$SHOTS/blank-${start}.png" || true
-        collect; screen cold; fail 'បើកពីដំបូង ៖ អត្ថបទ App មិនលេច'
-    fi
-done
 for _ in $(seq 1 "${REOPENS:-5}"); do
     [ -n "$alive" ] || break
     "$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null

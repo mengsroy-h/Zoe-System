@@ -179,6 +179,11 @@ scenario('npm lock ត្រូវនឹង package និង dependency graph',
     }
     check('npm lock ៖ រាល់ tarball មាន registry HTTPS និង SHA-512 ពេញ', !invalid.length, invalid.join(' · '));
     check('npm lock ៖ រាល់ dependency មាន entry ដែល resolve បាន', !absent.length, absent.join(' · '));
+    const semver = require(require.resolve('semver', { paths: [path.join(ROOT, 'ZoeW')] }));
+    const lowest = String(pkg.engines && pkg.engines.node || '').split('||').map((range) => semver.minVersion(range).version);
+    const refused = lowest.flatMap((version) => entries.filter(([, item]) => item.engines && item.engines.node && !semver.satisfies(version, item.engines.node))
+        .map(([name, item]) => 'Node ' + version + ' ✗ ' + name.replace('node_modules/', '') + ' ' + item.engines.node));
+    check('npm lock ៖ engines.node របស់ ZoeW មិនសន្យា Node ដែល module ក្នុង lock បដិសេធ', lowest.length > 0 && !refused.length, refused.slice(0, 5).join(' · '));
     check('npm lock ៖ direct dependencies ប្រើកំណែ pin ដែល package ស្នើ',
         Object.entries(pkg.dependencies || {}).every(([name, version]) =>
             packages['node_modules/' + name] && packages['node_modules/' + name].version === version));

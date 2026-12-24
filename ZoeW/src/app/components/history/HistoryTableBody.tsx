@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { measureElement, observeElementRect, useVirtualizer } from '@tanstack/react-virtual';
 import { dataState, firebaseState, uiState } from '../../../core/state';
 import { getServerNow } from '../../../core/clock';
 import { sessionVerificationRequired, sessionUserActionAllowed } from '../../../core/session-verification';
@@ -15,6 +15,8 @@ import { HistoryRow } from './HistoryRow';
 import { elementOf, setElementScrollTop } from '../../refs';
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+const ROW_ESTIMATE_PX = 160;
 
 const HISTORY_VIEW_FIELDS = ['historyView', 'historyRenderSeq', 'historyRenderLimit', 'historyViewKey'] as const;
 
@@ -35,7 +37,11 @@ export function HistoryTableBody() {
         count: shown,
         getScrollElement: () => elementOf('tableResponsive') as HTMLDivElement | null,
         getItemKey,
-        estimateSize: () => 160,
+        anchorTo: windowed && (elementOf('tableResponsive')?.scrollTop ?? 0) > 0 ? 'end' : 'start',
+        scrollEndThreshold: -1,
+        estimateSize: () => ROW_ESTIMATE_PX,
+        observeElementRect: (list, report) => observeElementRect(list, (rect) => { if (rect.height > 0) report(rect); }),
+        measureElement: (row, entry, list) => measureElement(row, entry, list) || (list.itemSizeCache.get(getItemKey(list.indexFromElement(row))) ?? ROW_ESTIMATE_PX),
         overscan: 10,
         scrollMargin: headerHeight,
         useAnimationFrameWithResizeObserver: true,
@@ -51,6 +57,14 @@ export function HistoryTableBody() {
         observer.observe(header);
         return () => observer.disconnect();
     }, [windowed]);
+    useLayoutEffect(() => {
+        if (!windowed) return;
+        queueMicrotask(() => {
+            const fresh = virtualizer.getVirtualItems().filter((row) => !virtualizer.itemSizeCache.has(row.key));
+            const heights = fresh.map((row) => virtualizer.elementsCache.get(row.key)?.offsetHeight ?? 0);
+            fresh.forEach((row, at) => { if (heights[at] > 0) virtualizer.resizeItem(row.index, heights[at]); });
+        });
+    }, [windowed, keySource, virtualizer]);
     useLayoutEffect(() => {
         if (windowed) virtualizer.scrollToOffset(0);
         else setElementScrollTop(elementOf('tableResponsive'), 0);
@@ -115,7 +129,7 @@ function HistoryMoreRow({ more, shown }: { more: number; shown: number }) {
         return () => { fired = true; io.disconnect(); };
     }, [shown, sessionBlocked]);
     return (
-        <tr className="history-more-row" ref={ref}>
+        <tr className="history-more-row" ref={ref} style={{ overflowAnchor: 'none' }}>
             <td colSpan={4} style={{ textAlign: 'center', padding: '10px' }}>
                 <button type="button" className="btn-sm history-more-btn" onClick={onAct('showMoreHistoryRows')}>⬇️ បង្ហាញ {Math.min(more, HISTORY_PAGE_ROWS)} ជួរទៀត (នៅសល់ {more})</button>
             </td>

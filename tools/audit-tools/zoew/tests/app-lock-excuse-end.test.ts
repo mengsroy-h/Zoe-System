@@ -68,7 +68,11 @@ beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-afterEach(() => {
+/** ចាក់សោវិញ ➜ App បើកផ្ទាំងស្កេនដោយខ្លួនឯង ⛔ វាត្រូវចប់មុនតេស្តបន្ទាប់ ព្រោះការចងដែលចាប់ផ្តើមខណៈនោះត្រូវរំលង */
+const biometricIdle = () => vi.waitFor(() => expect(securityState.biometricUnlockInFlight).toBe(false), { timeout: 4000 });
+
+afterEach(async () => {
+    await biometricIdle();
     closeConfigQrScanner();
     stopCurrentStream();
     scanState.isCameraStarting = false;

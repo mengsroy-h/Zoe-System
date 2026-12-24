@@ -331,6 +331,8 @@
 .modal::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: env(safe-area-inset-bottom, 0px); background: inherit; -webkit-backdrop-filter: inherit; backdrop-filter: inherit; }
 body.modal-keyboard .modal::after { top: var(--modal-kb-line, 100%); height: auto; bottom: calc(0px - var(--modal-kb-pan, 0px) - env(safe-area-inset-bottom, 0px)); background: linear-gradient(rgba(15, 23, 42, 0.6), rgba(15, 23, 42, 0.6)), var(--body-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .modal .table-responsive { overscroll-behavior-y: auto; }
+.table-responsive :is(button, a) { scroll-margin: 48px 0 8px; }
+@media (max-width: 991px) { .app-page .table-responsive :is(button, a) { scroll-margin-bottom: calc(var(--tabbar-height, 62px) + 8px); } }
 .modal.modal-kb { align-items: flex-start; }
 .modal.modal-kb > .modal-content { margin-top: var(--modal-kb-shift, 0px); max-height: var(--modal-kb-max, 85vh); }
 .modal.modal-kb > .si-modal-content { display: block; }

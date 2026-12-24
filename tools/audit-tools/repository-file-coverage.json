@@ -2946,6 +2946,9 @@
     "tools/audit-tools/zoew/tests/history-patch-late-commit.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/import-prepare-generation.test.ts": {
       "policy": "zoew-self-verification"
     },

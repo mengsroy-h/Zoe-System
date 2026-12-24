@@ -22,10 +22,10 @@ on:
         description: 'ចំនួនដងដែលបើក App ឡើងវិញលើ emulator នីមួយៗ (រកកំហុសដែលមិនទៀង)'
         type: number
         default: 5
-      cold_starts:
-        description: 'ចំនួនដងដែលលុបទិន្នន័យ App ហើយបើកពីដំបូង លើ emulator នីមួយៗ'
+      boots:
+        description: 'ចំនួន emulator ថ្មី (ទិន្នន័យទទេ) ដែលបើកម្តងមួយៗ សម្រាប់ Android នីមួយៗ'
         type: number
-        default: 0
+        default: 1
 
 permissions:
   contents: read
@@ -135,8 +135,12 @@ jobs:
         env:
           SYSTEM_IMAGE: ${{ matrix.image }}
           REOPENS: ${{ inputs.reopens || 5 }}
-          COLD_STARTS: ${{ inputs.cold_starts || 0 }}
-        run: bash tools/audit-tools/android-launch-check.sh apk/app-release-unsigned.apk shots
+          BOOTS: ${{ inputs.boots || 1 }}
+        run: |
+          for boot in $(seq 1 "$BOOTS"); do
+            echo "== emulator ថ្មី លើក ${boot} ក្នុង ${BOOTS}"
+            bash tools/audit-tools/android-launch-check.sh apk/app-release-unsigned.apk "shots/${boot}"
+          done
 
       - uses: actions/upload-artifact@v7
         if: always()

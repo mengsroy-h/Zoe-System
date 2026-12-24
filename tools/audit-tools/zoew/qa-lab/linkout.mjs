@@ -6,7 +6,7 @@ const SB = { supabaseUrl: 'https://new5678.supabase.co', supabaseKey: 'sb_publis
 const link = (o) => '#setup=' + encodeURIComponent(Buffer.from(JSON.stringify(o), 'utf8').toString('base64'));
 const until = async (f, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await new Promise((r) => setTimeout(r, 80)); } return false; };
 // the account answer: 'none' = nobody after `wait` ms · 'old' = signed in five hours ago
-const INIT = `(() => { let sdk; Object.defineProperty(window, 'firebaseSDK', { configurable: true, get: () => sdk, set: (v) => { const m = localStorage.getItem('__lab_auth') || ''; const wait = Number(localStorage.getItem('__lab_wait') || 200);
+const INIT = `(() => { if (location.protocol === 'about:') return; let sdk; Object.defineProperty(window, 'firebaseSDK', { configurable: true, get: () => sdk, set: (v) => { const m = localStorage.getItem('__lab_auth') || ''; const wait = Number(localStorage.getItem('__lab_wait') || 200);
     if (m === 'none' || m === 'old') { const a = v.getAuth(); const user = a.currentUser; if (m === 'none') a.currentUser = null; else a.currentUser = null;
         const on = v.onAuthStateChanged; const cbs = []; let answered = false; v.onAuthStateChanged = (x, cb) => { cbs.push(cb); if (answered) setTimeout(() => cb(a.currentUser), 0); return () => { const i = cbs.indexOf(cb); if (i >= 0) cbs.splice(i, 1); }; };
         setTimeout(() => { answered = true; if (m === 'old') a.currentUser = user; cbs.slice().forEach((cb) => cb(a.currentUser)); }, wait);

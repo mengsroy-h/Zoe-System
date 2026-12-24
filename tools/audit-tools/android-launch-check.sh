@@ -68,11 +68,16 @@ done
 "$ADB" shell am start -W -n "$APP/.MainActivity"
 sleep 20
 "$ADB" exec-out screencap -p > "$SHOTS/open.png"
-"$ADB" shell dumpsys window > "$SHOTS/window.txt" || true
-for _ in 1 2 3 4 5; do
+# ⛔ Android គណនារបាប្រព័ន្ធឡើងវិញក្រោយបើក ➜ វាស់រហូតដល់លេខដដែល ២ ដងជាប់គ្នា (មិនមែនលេខបណ្ដោះអាសន្ន)
+bars_before=''
+for _ in 1 2 3 4 5 6 7 8; do
     "$ADB" shell uiautomator dump /sdcard/zoe-ui.xml > /dev/null 2>&1 || true
     "$ADB" exec-out cat /sdcard/zoe-ui.xml > "$SHOTS/ui.xml" 2> /dev/null || true
-    grep -q "package=\"$APP\"" "$SHOTS/ui.xml" && grep -qP 'text="[^"]*[\x{1780}-\x{17FF}]' "$SHOTS/ui.xml" && break
+    "$ADB" shell dumpsys window > "$SHOTS/window.txt" || true
+    bars=$(grep -oE "type=(statusBars|navigationBars|displayCutout)\b.*frame=\[[^ ]*|mStable=[^ ]*" "$SHOTS/window.txt" | sort -u || true)
+    if [ -n "$bars" ] && [ "$bars" = "$bars_before" ] && grep -q "package=\"$APP\"" "$SHOTS/ui.xml" \
+        && grep -qP 'text="[^"]*[\x{1780}-\x{17FF}]' "$SHOTS/ui.xml"; then break; fi
+    bars_before=$bars
     sleep 4
 done
 "$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
@@ -102,7 +107,8 @@ const inset = (type) => box(new RegExp('type=' + type + '\\b[^\\n]*?frame=\\[(-?
 const stable = box(/mStable=\[?\(?(-?\d+),(-?\d+)\)?\]?-?\[?\(?(-?\d+),(-?\d+)/.exec(win));
 const status = inset('statusBars');
 const nav = inset('navigationBars');
-const top = status ? status[3] : stable && stable[1];
+const cutout = Math.max(0, ...[...win.matchAll(/type=displayCutout\b[^\n]*?frame=\[-?\d+,(-?\d+)\]\[-?\d+,(-?\d+)\]/g)].filter((m) => Number(m[1]) === 0).map((m) => Number(m[2])).filter((y) => y < 400));
+const top = Math.max(cutout, status ? status[3] : stable ? stable[1] : 0);
 const bottom = nav ? nav[1] : stable && stable[3];
 // ⛔ node របស់ WebView ខ្លួនឯង (អត្ថបទ = title) ពេញអេក្រង់លើ WebView 140+ ៖ ទំព័រទុកចន្លោះដោយ safe-area ➜ វាស់តែធាតុក្នុងទំព័រ
 const nodes = [...ui.matchAll(/<node\b[^>]*>/g)].map((m) => m[0]).filter((n) => n.includes('package="' + app + '"') && !n.includes('class="android.webkit.WebView"')).map((n) => {
@@ -110,7 +116,7 @@ const nodes = [...ui.matchAll(/<node\b[^>]*>/g)].map((m) => m[0]).filter((n) => 
     const b = box(/bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/.exec(n));
     return { text, b };
 }).filter((n) => n.b && n.b[3] > n.b[1] && /[\u1780-\u17ff]/.test(n.text));
-console.log('របាស្ថានភាពចប់ ' + top + ' · របា Back ចាប់ផ្តើម ' + bottom + ' · WebView ' + webview + ' · អត្ថបទខ្មែរ ' + nodes.length);
+console.log('របាស្ថានភាពចប់ ' + top + ' (កាមេរ៉ាមុខ ' + cutout + ') · របា Back ចាប់ផ្តើម ' + bottom + ' · WebView ' + webview + ' · អត្ថបទខ្មែរ ' + nodes.length);
 for (const n of nodes.slice(0, 12)) console.log('  [' + n.b + '] ' + n.text.slice(0, 60));
 if (Number(webview) < 80) { console.log('WebView ចាស់ជាង 80 ➜ JS របស់ App មិនរត់ ➜ វាស់តែការបើក native'); process.exit(0); }
 const problems = [];

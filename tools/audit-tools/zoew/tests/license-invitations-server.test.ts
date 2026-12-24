@@ -74,6 +74,7 @@ it('ការស្នើម្តងទៀតរក្សាលេខដដែ�
     expect((await f.call(f.seller, 'approve', approval)).status).toBe(200);
     expect((await f.call(f.seller, 'approve', approval)).status).toBe(200);
     const list = await f.call(f.seller, 'list');
+    expect(list.body.invitations).toEqual([{ inviteId: f.base.inviteId, target: 'pwa', expiresAt: 1800000060000, releaseEpoch: 0, status: 'approved', requests: [expect.objectContaining({ requestId: retry.body.requestId, status: 'approved' })] }]);
     expect(JSON.stringify(list)).not.toContain(f.keyString);
     expect(JSON.stringify(list)).not.toContain('cipher');
 });
@@ -195,4 +196,36 @@ it('ការអនុម័តសំណើចាស់រក្សាព័ត�
     const { requestId, fingerprint, enrollmentHash } = submitted.body;
     expect((await f.call(f.seller, 'approve', { requestId, fingerprint, enrollmentHash, revision: f.row().revision, receiptKeyFingerprint: seatKeyFingerprint(f.receipt.publicKey) })).status).toBe(200);
     expect(f.row().seats.d1.display).toEqual({ model: 'Pixel 9', platform: 'Android 16' });
+});
+
+it.each<[string, (invitations: any, id: string) => void]>([
+    ['លេខសម្គាល់ខុស', (all, id) => { all.bad = all[id]; }],
+    ['គ្មានពេលផុត', (all, id) => { delete all[id].expiresAt; }],
+    ['គោលដៅខុស', (all, id) => { all[id].target = 'desktop'; }],
+    ['ស្ថានភាពខុស', (all, id) => { all[id].status = 'done'; }],
+    ['សំណើជា array', (all, id) => { all[id].requests = []; }],
+    ['លេខសំណើមិនត្រូវគ្នា', (all, id) => { const [request]: any[] = Object.values(all[id].requests); all[id].requests = { ['0'.repeat(64)]: request }; }],
+    ['ស្ថានភាពសំណើខុស', (all, id) => { (Object.values(all[id].requests)[0] as any).status = 'granted'; }]
+])('ទិន្នន័យអញ្ជើញខូច (%s) ➜ បដិសេធទាំងបើក ទាំងអនុម័ត មិនសរសេរអ្វី', async (_name, damage) => {
+    const f = await fixture();
+    await f.create();
+    const { requestId, fingerprint, enrollmentHash } = (await f.call(f.device, 'submit', { enrollment: f.enrollment })).body;
+    const approve = () => f.call(f.seller, 'approve', { requestId, fingerprint, enrollmentHash, revision: f.row().revision, receiptKeyFingerprint: seatKeyFingerprint(f.receipt.publicKey) });
+    damage(f.row().invitations, f.base.inviteId);
+    const before = JSON.stringify(f.row());
+    for (const answer of [await f.service.execute({ action: 'open', inviteId: f.base.inviteId }), await approve()])
+        expect({ status: answer.status, reason: answer.body.reason }).toEqual({ status: 503, reason: 'state-unavailable' });
+    expect(JSON.stringify(f.row())).toBe(before);
+});
+
+it('Server មិនឆ្លើយក្នុង ៥ វិនាទី ➜ ប្រាប់ថាមិនទាន់ដឹងលទ្ធផល មិនព្យួរ', async () => {
+    vi.useFakeTimers();
+    try {
+        const execute = vi.fn(() => new Promise(() => {}));
+        const pending = handleInvitationRequest(new Request('https://zoew.netlify.app', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }), { enabled: true, execute });
+        await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce());
+        await vi.advanceTimersByTimeAsync(5000);
+        const response = await pending;
+        expect([response.status, (await response.json()).reason]).toEqual([503, 'outcome-unverified']);
+    } finally { vi.useRealTimers(); }
 });

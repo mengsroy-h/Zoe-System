@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { generateKeyPairSync, sign, verify } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -19,6 +19,9 @@ const sourcePath = 'zoew_recently_deleted_cod_dod/trash-source';
 const proofPath = 'zoew_restore_attestations/trash-source';
 const input = { v: 1, action: 'authorize', sourceId: 'trash-source', token: 'stable-attempt', targetId: 'history-target', expectedGeneration: 0 };
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+const ordered = (value: any): any => Array.isArray(value) ? value.map(ordered) : value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, ordered(value[key])])) : value;
+const fingerprint = (value: unknown) => createHash('sha256').update(JSON.stringify(ordered(value))).digest('hex');
 
 function world({ project = 'restore-proof-test', branch = '001', disabled = false, revoked = false, databaseURL = db, rawEtags = false, tokenLifetimeSeconds = 3600 } = {}) {
     const authTime = Math.floor(Date.now() / 1000) - 60;
@@ -108,6 +111,7 @@ it('actual RSA actor + OAuth assertion + revocation lookup reserve proof before 
     expect(w.nodes.get(proofPath)).toMatchObject({ v: 1, id: 'server-proof-1', revision: 1, status: 'allow',
         actorUid: 'owned-user', authTime: w.claims.auth_time * 1000, sourceId: input.sourceId, scope: db,
         codes: { TEST0001: true }, allowedTargetSlots: { '0': 'TEST0001' }, snapshot: source });
+    expect(w.nodes.get(proofPath)).toMatchObject({ sourceHash: fingerprint(source), codeSetHash: fingerprint(['TEST0001']) });
     expect(w.nodes.get(sourcePath)).toEqual({ ...source, restorePublication: 1, restoreAttestationId: 'server-proof-1',
         restoreClaim: { token: input.token, targetId: input.targetId, claimedAt: result.source.restoreClaim.claimedAt } });
     expect(JSON.stringify(w.nodes.get(proofPath))).not.toContain('synthetic-access');
@@ -571,6 +575,40 @@ it('release catches history prepared just before durable HOLD and retains the se
 it('target positions preserve exact raw codes while provider normalization remains separate', () => {
     const source = { id: input.sourceId, barcodes: [{ code: 'test0001' }, { code: 'TEST0002' }] };
     expect(allowedTargetSlots(source, { barcodes: [{ code: 'EXIST001' }] })).toEqual({ '0': 'EXIST001', '1': 'test0001', '2': 'TEST0002' });
+    expect(allowedTargetSlots(source, { barcodes: [{ code: 'TEST0002' }] })).toEqual({ '0': 'TEST0002', '1': 'test0001' });
+});
+it('the code-set fingerprint covers every source barcode in code order, not only their number', async () => {
+    const w = world();
+    w.nodes.get(sourcePath).barcodes = [{ code: 'TEST0009', cod: 3, dod: 1 }, { code: 'TEST0001', cod: 10, dod: 2 }];
+    const backend = await w.open();
+    await backend.apply(input, await backend.context(input), 'allow', 'server-proof-1');
+    expect(w.nodes.get(proofPath).codeSetHash).toBe(fingerprint(['TEST0001', 'TEST0009']));
+});
+it.each([
+    ['the same operation', {}, 'already_applied'],
+    ['another actor', { actorUid: 'other-user' }, 'refused'],
+    ['another target', { targetId: 'other-target' }, 'refused'],
+    ['another attempt token', { token: 'other-attempt' }, 'refused'],
+    ['another database', { scope: 'https://other-default-rtdb.firebaseio.com' }, 'refused']
+])('a lost reply after the source was consumed by %s ➜ no new ZTO check or write (%j ➜ %s)', async (_label, change, outcome) => {
+    const w = world();
+    const source = w.nodes.get(sourcePath);
+    const consumption = { v: 1, kind: 'restore', sourceId: input.sourceId, generation: 0, token: input.token, targetId: input.targetId,
+        actorUid: 'owned-user', scope: db, deletedAt: source.deletedAt, rowBirth: source.createdAt, ...change };
+    w.nodes.delete(sourcePath);
+    w.nodes.set('zoew_trash_consumptions/' + input.sourceId, consumption);
+    const lookup = vi.fn();
+    const response = await w.handler(lookup)(w.request());
+    const body = await response.json();
+    if (outcome === 'already_applied') {
+        expect(response.status).toBe(200);
+        expect(body).toEqual({ v: 1, success: true, kind: 'already_applied', source: null });
+    } else {
+        expect(response.status).toBe(409);
+        expect(body).toMatchObject({ success: false, code: 'ZTO_RESTORE_SOURCE_CHANGED' });
+    }
+    expect(lookup).not.toHaveBeenCalled();
+    expect(w.writes).toHaveLength(0);
 });
 it.each(['foreign', 'partial', 'unbound-own'])('refuses a compatible target with %s restore markers', async state => {
     const w = world();

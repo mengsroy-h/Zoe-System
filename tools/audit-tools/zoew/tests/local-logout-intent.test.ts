@@ -107,6 +107,26 @@ it('normal restored session មាន storage អានបាន និងគ្
     expect(store.capture(scope).ready).toBe(true);
 });
 
+// auth.ts ហៅ fence() ពេល listener ឃើញវគ្គដែលមិនទាន់អនុញ្ញាត ខណៈអ្នកប្រើកំពុងវាយ Password ចូលវិញ
+it('fence ក្នុងពេលកំពុង Login វិញ រក្សា token ដើម ➜ Password ត្រឹមត្រូវនៅតែបើកវគ្គបាន', () => {
+    const local = storage(), session = storage(), store = createLocalLogoutIntentStore(local, session);
+    expect(store.note(scope, uid)).toBe(true);
+    const captured = store.capture(scope);
+    store.fence(scope, uid);
+    expect(store.blocked(scope, uid), 'មុនផ្ទៀង Password ៖ នៅហាម').toBe(true);
+    expect(store.acknowledge(scope, uid, captured)).toBe(true);
+    expect(store.blocked(scope, uid)).toBe(false);
+    const restarted = createLocalLogoutIntentStore(local, session);
+    expect(restarted.blocked(scope, uid)).toBe(false);
+});
+
+it('fence លើគណនីដែលគ្មាន logout intent ➜ ហាមតែក្នុង tab នេះ មិនសរសេរអ្វីទៅឧបករណ៍', () => {
+    const local = storage(), session = storage(), store = createLocalLogoutIntentStore(local, session);
+    store.fence(scope, uid);
+    expect([store.blocked(scope, uid), local.length, session.length]).toEqual([true, 0, 0]);
+    expect(createLocalLogoutIntentStore(local, session).blocked(scope, uid)).toBe(false);
+});
+
 it('logout intent រស់ក្រោយ reload ដោយមិនប៉ះ pending journals', () => {
     const local = storage(), session = storage(), store = createLocalLogoutIntentStore(local, session);
     local.setItem('synthetic-pending-journal', '{"outcome":"unknown","operation":"original"}');

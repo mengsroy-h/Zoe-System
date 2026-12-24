@@ -7,9 +7,9 @@
  */
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppErrorBoundary } from '../../../../../ZoeW/src/app/components/shell/AppErrorBoundary';
-import { ROOT_ERROR_OPTIONS } from '../../../../../ZoeW/src/app/root-errors';
+import { ROOT_ERROR_OPTIONS, reportRenderError } from '../../../../../ZoeW/src/app/root-errors';
 
 function Thrower(): never {
     throw new Error('probe: render failed');
@@ -47,6 +47,17 @@ describe('render crash ➜ ផ្ទាំងជំនួស និងការ�
         expect(fallback!.getAttribute('role')).toBe('alert');
         expect(host!.querySelector('.app-crash-reload')).not.toBeNull();
         expect(reported.some((e) => e instanceof Error && e.message === 'probe: render failed')).toBe(true);
+    });
+
+    it('WebView ចាស់គ្មាន `reportError` ➜ កំហុសនៅតែឡើងដល់ window (Sentry) មិនបាត់ស្ងាត់', () => {
+        const real = window.reportError;
+        vi.useFakeTimers();
+        try {
+            (window as any).reportError = undefined;
+            const failure = new Error('probe: render failed');
+            expect(() => reportRenderError(failure)).not.toThrow();
+            expect(() => vi.runAllTimers()).toThrow(failure);
+        } finally { vi.useRealTimers(); window.reportError = real; }
     });
 
     it('ទិសផ្ទុយ ៖ គ្មានកំហុស ➜ កូនគូរធម្មតា គ្មានផ្ទាំង គ្មានការរាយការណ៍', () => {

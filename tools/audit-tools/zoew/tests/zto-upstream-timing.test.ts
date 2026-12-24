@@ -135,6 +135,21 @@ describe('?diag=1 measures how long ZTO Palm takes to answer, apart from Argus (
         expect(connections.argus.lastMs).toBeGreaterThanOrEqual(15);
     });
 
+    it('Palm and Argus connecting at the same time are paired by their own host, never by order', async () => {
+        vi.stubGlobal('fetch', slow({ code: '0', data: null }, 0));
+        await call({ barcode: CODE });
+        vi.useFakeTimers();
+        try {
+            const palm = connect(PALM_HOST, 300);
+            await vi.advanceTimersByTimeAsync(200);
+            const argus = connect(ARGUS_HOST, 40);
+            await vi.advanceTimersByTimeAsync(100);
+            await Promise.all([palm, argus]);
+        } finally { vi.useRealTimers(); }
+        const { connections } = await argusTiming();
+        expect({ palm: connections.palm.lastMs, argus: connections.argus.lastMs }).toEqual({ palm: 300, argus: 40 });
+    });
+
     it('measures a connection the real fetch (undici) makes: its two events carry different objects, so the handshake is paired by host', async () => {
         const server = http.createServer((_req, res) => { res.setHeader('Content-Length', '2'); res.end('ok'); });
         await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

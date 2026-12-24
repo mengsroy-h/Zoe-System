@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
-import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { cleanupInFlight } from '../../../../ZoeW/src/domain/cleanup';
+import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
+import { cleanupInFlight, cleanupJournalScope, noteCleanupJournalEntry } from '../../../../ZoeW/src/domain/cleanup';
 import { findPackageCountGaps } from '../../../../ZoeW/src/domain/package-count-guard';
 import { PACKAGE_GUARD_CONFIRM_MS, checkPackageCountGuard } from '../../../../ZoeW/src/features/package-count-guard';
 
@@ -100,6 +100,13 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         expect(JSON.stringify([dataState.dailyRevenueData, dataState.dailyPickupData, dataState.scanHistory, dataState.deletedItems])).toBe(before);
     });
 
+    it.each([['2026-12-01', []], ['2026-12-02', [['2026-12-01', 1]]]])('ការសម្អាតពាក់កណ្ដាលក្នុង journal នៅថ្ងៃ %s ➜ ថ្ងៃនោះមិនទាន់វិនិច្ឆ័យ', (scanDate, expected) => {
+        firebaseState.db = { name: 'guard-db', app: { options: { databaseURL: 'https://guard-shop.firebaseio.com' } } } as any;
+        noteCleanupJournalEntry({ id: 'row1', actorUid: 'uid', scope: cleanupJournalScope(), trashItem: { id: 'row1', scanDate } });
+        checkPackageCountGuard(now);
+        expect(checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS).map((gap) => [gap.day, gap.gap])).toEqual(expected);
+    });
+
     it('ចន្លោះដែលបានរាយការណ៍ ត្រូវវិញ ហើយកើតម្តងទៀត ➜ រាយការណ៍ម្តងទៀត', () => {
         checkPackageCountGuard(now);
         checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS);
@@ -110,6 +117,18 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         checkPackageCountGuard(now + 3 * PACKAGE_GUARD_CONFIRM_MS);
         checkPackageCountGuard(now + 4 * PACKAGE_GUARD_CONFIRM_MS);
         expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+        ['ស្កេនកំពុងរក្សាទុក', 'scanHistory', { scanPending: { op: 'x' } }], ['កំពុងកែតម្លៃ', 'scanHistory', { pricePending: { token: 'x' } }],
+        ['កំពុងលុប', 'scanHistory', { clearClaim: 'x' }], ['កំពុងស្តារពីធុងសំរាម', 'deletedItems', { restoreClaimToken: 'x' }]
+    ] as const)('ថ្ងៃដែលមានការងារមិនទាន់ចប់ (%s) ➜ មិនរាយការណ៍ចន្លោះ រហូតការងារនោះចប់', (_label, list, pending) => {
+        (dataState as any)[list] = [row('p1', '2026-12-01', [], pending)];
+        for (let i = 0; i < 3; i++) expect(checkPackageCountGuard(now + i * PACKAGE_GUARD_CONFIRM_MS)).toEqual([]);
+        expect((window as any).ZoeErrors.capture).not.toHaveBeenCalled();
+        (dataState as any)[list] = [];
+        checkPackageCountGuard(now + 3 * PACKAGE_GUARD_CONFIRM_MS);
+        expect(checkPackageCountGuard(now + 4 * PACKAGE_GUARD_CONFIRM_MS)).toHaveLength(1);
     });
 
     it('A641 ៖ ចន្លោះដែលរាយការណ៍រួច ហើយថ្ងៃនោះជាប់រវល់មួយជុំ (ស្កេនកំពុងរក្សាទុក) ➜ មិនរាយការណ៍ម្តងទៀតក្នុងវគ្គដដែល', () => {
@@ -159,6 +178,13 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
         firebaseState.isDatabaseConnected = false;
         checkPackageCountGuard(now);
         expect(checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS)).toEqual([]);
+        firebaseState.isDatabaseConnected = true;
+        for (const view of [DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_DELETED]) {
+            dbListenerFailedPaths.add(view);
+            checkPackageCountGuard(now);
+            expect(checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS), view + ' មិនទាន់មកពី Server').toEqual([]);
+            dbListenerFailedPaths.clear();
+        }
         expect((window as any).ZoeErrors.capture).not.toHaveBeenCalled();
     });
 

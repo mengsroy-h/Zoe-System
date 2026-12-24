@@ -21,6 +21,7 @@ import { buildLookupRequestHeaders, ztoIdToken } from './lookup-api';
 import { ztoIdentityTargetTrusted } from '../platform/native';
 import { requestPinBeforeConfig } from './pin';
 import { SCAN_COMMIT_NOT_STARTED, addOrUpdateEntry, dropOptimisticBarcode } from './scan-action';
+import { settleLateScanAnswer } from './scan-queue';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, warnPendingScans } from '../services/scan-pending';
 import { cancelScanOperation, commitScanBatchOnServer, finishScanImportCollected, importPickupEpoch, scanCommitItem } from '../services/scan-operation';
 import { autoCloseBarcodeFromZto, captureZtoSession, checkZtoStatusForBarcode, collectOpenBarcodesForZtoStatus, persistZtoImportVerdict, setZtoPickupVerdict, ztoSignedTimeMillis, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoStatusSecretIsLocked, ztoOldestOpenStamp, ztoOpenSinceDay } from './zto-status';
@@ -1380,6 +1381,7 @@ export async function importZtoListRows() {
                 if (!importClock.current() || (navigator.onLine as boolean) === false) { stop = true; break; }
                 const chunk = queue.slice(at, at + commitChunkSize);
                 const entries = [];
+                const release = () => { for (const entry of entries) releasePendingScan(entry.scanEvidence); };
                 let failedAt = -1;
                 for (let i = 0; i < chunk.length; i++) {
                     const row = chunk[i];
@@ -1391,7 +1393,7 @@ export async function importZtoListRows() {
                         const date = getZoneDateKey(birth, 0);
                         const importProof = ztoListImportProof(result, row, birth, date);
                         if (importProof && !epochs.has(date)) epochs.set(date, await importPickupEpoch(date));
-                        if (!session.current()) return;
+                        if (!session.current()) break;
                         scanEvidence = preparePendingScan(row.barcode, row.cod, row.dod, birth, 'zto-import', 2, importProof,
                             importProof ? epochs.get(date) : undefined, clock);
                         notePendingScan(scanEvidence, 'claim-pending');
@@ -1400,12 +1402,17 @@ export async function importZtoListRows() {
                             item: await scanCommitItem(scanEvidence, row.phone, 'N/A', closedStampMs, generateUniqueId()) });
                     } catch (e) {
                         if (scanEvidence) { finishPendingScan(scanEvidence, 'not-started'); releasePendingScan(scanEvidence); }
-                        if (!session.current()) return;
+                        if (!session.current()) break;
                         failed++;
                         showToast(scanEvidenceRefusalText(e, true));
                         failedAt = i;
                         break;
                     }
+                }
+                if (!session.current()) {
+                    for (const entry of entries) finishPendingScan(entry.scanEvidence, 'not-started');
+                    release();
+                    return;
                 }
                 if (failedAt >= 0) {
                     for (const entry of entries) { finishPendingScan(entry.scanEvidence, 'not-started'); releasePendingScan(entry.scanEvidence); }
@@ -1416,14 +1423,16 @@ export async function importZtoListRows() {
                 started += chunk.length;
                 if (!entries.length) { finished += chunk.length; continue; }
                 const commit = commitScanBatchOnServer(firebaseState.db, entries.map((entry) => entry.item), () => session.current());
+                commit.catch(() => null).then(() => { if (!session.current()) release(); });
                 let out = null;
                 try {
                     out = await withTimeout(commit, rowTimeoutMs, 'Save timed out');
                 } catch (e) {
                     if (!session.current()) return;
+                    const late = commit.then((answer) => settleLateScanAnswer(entries.map((entry) => entry.scanEvidence), answer, 'សូមទាញបញ្ជី ZTO ម្ដងទៀត រួចចុច «បញ្ចូល»'));
                     for (const entry of entries) {
                         try { notePendingScan(entry.scanEvidence, 'hold'); } catch (x) {}
-                        releasePendingScanAfter(entry.scanEvidence, commit);
+                        releasePendingScanAfter(entry.scanEvidence, late);
                         savedDates.add(entry.date);
                     }
                     pending += entries.length;

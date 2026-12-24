@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LEDGER_COMPANION_RULES, ledgerDeltaCompanion, ledgerDeltaIntent, ledgerJournalUpdate, ledgerOpRing, ledgerTagged } from '../../../../ZoeW/src/domain/ledger';
-import { SbNetworkError, SbRpcError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
+import { SB_OP_REPLAY_SAFE_MS, SbNetworkError, SbRpcError, createSupabaseDatabase } from '../../../../ZoeW/src/services/supabase-rtdb';
 
 const DAY = '2026-10-14';
 const LEDGER = 'zoew_daily_revenue_cod_dod/' + DAY;
@@ -60,8 +60,8 @@ const makeJournal = () => {
         remove: (_scope: string, _topic: string, id: string) => rows.delete(id) };
 };
 
-async function open(server: ReturnType<typeof fakeServer>, journal: any, waitForListener = true) {
-    const db = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
+async function open(server: ReturnType<typeof fakeServer>, journal: any, waitForListener = true, onTxOutcomeUnknown = () => {}) {
+    const db = createSupabaseDatabase(server.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown },
         { retryStepsMs: [5, 10, 600000], pollFallbackMs: 600000, rpcTimeoutMs: 1000, writeJournal: journal,
             ledgerCompanion: LEDGER_COMPANION_RULES });
     db.setTenantTopic('zoe:t1');
@@ -254,6 +254,32 @@ it('follow-up ចុះ server តែចម្លើយមកក្រោយ rel
         expect(server.get(LEDGER).codDollar).toBe(45);
         expect(server.writes.filter((w) => w.ok)).toHaveLength(1);
     } finally { release(); first.close('test'); second?.close('test'); }
+});
+
+it('follow-up ចុះ server តែចម្លើយបាត់រហូតហួសពេលផ្ញើឡើងវិញ ➜ អានសៀវភៅលុយបញ្ជាក់ថាបូករួច · មិនប្រាប់ថា «មិនដឹង» · មិនបូកស្ទួន', async () => {
+    const server = fakeServer(); const journal = makeJournal();
+    const before = ledger(40, 'op_prior_day');
+    const intent = { ...ledgerDeltaIntent('daily', DAY, 5, 0, 0, ledgerDeltaCompanion('item1', 'B1', 15, 0, 10, 0)), token: 'op_mine_token_1' };
+    journal.put({ v: 1, writeProtocol: 2, scope: 'scope', topic: 'zoe:t1', opId: 'operation_abcdefghijkl', stage: 'sent', uncertain: true,
+        sentAfter: Date.now() - 1000, queuedAt: Date.now() - 1000,
+        ops: [{ k: 'cas', p: LEDGER.split('/'), x: before, v: ledgerJournalUpdate(before, intent) }], intent });
+    server.set(ITEM, item(15)); server.set(LEDGER, before);
+    const rpc = server.transport.rpc, clock = Date.now.bind(Date), unknown = vi.fn();
+    let later = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => clock() + later);
+    server.transport.rpc = async (fn, args) => {
+        if (fn === 'zoe_now') return Date.now() as any;
+        const reply = await rpc(fn, args);
+        if (fn === 'zoe_write_v2' && !later) { later = SB_OP_REPLAY_SAFE_MS + 60000; throw new SbNetworkError('ចម្លើយបាត់'); }
+        return reply;
+    };
+    const db = await open(server, journal, true, unknown);
+    try {
+        for (let i = 0; i < 200 && journal.rows.size; i++) await wait(5);
+        expect(later).toBeGreaterThan(0);
+        expect({ rows: journal.rows.size, blocked: db.recoveryState().blocked, ledger: server.get(LEDGER).codDollar, sent: server.writes.length, unknown: unknown.mock.calls.length })
+            .toEqual({ rows: 0, blocked: 0, ledger: 45, sent: 1, unknown: 0 });
+    } finally { db.close('test'); }
 });
 
 it('session ដដែលចូលវិញមុន follow-up ចាស់បញ្ចប់ ➜ recovery ថ្មីមិនជាប់ owner ចាស់', async () => {

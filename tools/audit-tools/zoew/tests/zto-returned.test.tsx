@@ -187,6 +187,11 @@ describe('↩️ Cookie ៖ កញ្ចប់ដែលសាខាស្កេ�
         expect(ret.rows[0].notes.join(' ')).toContain('ធុងសំរាម «ត្រឡប់» (ដកលុយ និងចំនួនកញ្ចប់)');
         expect(String(viewState.ztoListSyncNote)).toContain('↩️ ស្កេនត្រឡប់រួច 1 ➜ រំលង');
         expect(String(viewState.ztoListSyncNote)).toContain('🗑️ ដកចេញពី ZoeW 1 (ធុងសំរាម «ត្រឡប់» · ដកលុយ)');
+        for (const [kind, label] of [['misplaced', 'ខុសទីតាំង'], ['sentOut', 'បញ្ជូនចេញ']]) {
+            ztoState.ztoListSyncResult = { ...ztoState.ztoListSyncResult, returned: [{ barcode: 'ZTHAVE000001', at: dk(1) + ' 09:00:00', [kind]: true }] };
+            renderZtoListSyncPreview();
+            expect(String(viewState.ztoListSyncNote), kind).toContain('🗑️ ដកចេញពី ZoeW 1 (ធុងសំរាម «' + label + '» · ដកលុយ)');
+        }
     });
 });
 

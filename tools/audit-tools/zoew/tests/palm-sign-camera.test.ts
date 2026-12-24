@@ -1,11 +1,11 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { scanState } from '../../../../ZoeW/src/core/state';
 import {
-    PALM_SIGN_FIX_MAX_ACCURACY_M, PALM_SIGN_FIX_MAX_AGE_MS, PALM_SIGN_IMAGE_DIMS, PALM_SIGN_LIVE_DEEP_EVERY, PALM_SIGN_LIVE_GAP_MS, PALM_SIGN_SCROLL_PAUSE_MS, PALM_SIGN_STAMP_COLOR,
+    PALM_SIGN_FIX_MAX_ACCURACY_M, PALM_SIGN_FIX_MAX_AGE_MS, PALM_SIGN_IMAGE_DIMS, PALM_SIGN_LIVE_DEEP_EVERY, PALM_SIGN_LIVE_GAP_MS, PALM_SIGN_LOCATION_WAIT_MS, PALM_SIGN_SCROLL_PAUSE_MS, PALM_SIGN_STAMP_COLOR,
     PALM_SIGN_STAMP_SIZE, notePalmSignPosition,
     PALM_SIGN_FRESH_SHOT_MS, palmSignCurrentFix, palmSignDecodeImage, palmSignExifShot, palmSignFileStampLines, palmSignLocation, palmSignPhotoFromFile, palmSignPickCode,
     palmSignStampLines, readPhotoExif,
-    capturePalmSignPhoto, loadPalmSignStampFont, stampPalmSignPhoto, startPalmSignCamera, startPalmSignLocation
+    capturePalmSignPhoto, loadPalmSignStampFont, stampPalmSignPhoto, startPalmSignCamera, startPalmSignLocation, subscribePalmSignLocation
 } from '../../../../ZoeW/src/services/palm-sign-camera';
 import { readCanvasSymbols } from '../../../../ZoeW/src/services/scan-engine';
 import { attachPalmSignStream, videoElement } from '../../../../ZoeW/src/app/refs';
@@ -396,12 +396,52 @@ it('📍 ស្កេនលឿនជាង GPS ➜ រង់ចាំ fix ហើ
         expect(texts).toContain('12.30011, 105.41921');
     } finally { close(); stopLocation(); }
 });
+it('📍 GPS មិនឆ្លើយសោះ ➜ រូប Sign នៅតែចេញក្រោយ PALM_SIGN_LOCATION_WAIT_MS ដោយស្លាកមានតែម៉ោង · ផ្ទាំងប្រាប់ថារកទីតាំងមិនឃើញ', async () => {
+    vi.stubGlobal('navigator', { geolocation: { watchPosition: vi.fn(() => 31), clearWatch: vi.fn() }, permissions: { query: vi.fn(async () => ({ state: 'granted' })) } });
+    const texts: string[] = [];
+    vi.mocked(createScratchCanvas).mockImplementation(() => ({ width: 0, height: 0,
+        getContext: () => ({ drawImage() {}, save() {}, restore() {}, fillRect() {}, fillText: (s: string) => texts.push(s) }), toDataURL: () => 'data:image/jpeg;base64,late' }) as any);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const stop = startPalmSignLocation();
+    let photo = 'waiting';
+    try {
+        await vi.advanceTimersByTimeAsync(10);
+        expect(palmSignLocation.status).toBe('waiting');
+        void capturePalmSignPhoto(undefined, Date.UTC(2026, 11, 7, 5, 0, 0)).then((value) => { photo = value; });
+        await vi.advanceTimersByTimeAsync(PALM_SIGN_LOCATION_WAIT_MS - 100);
+        expect(photo, 'កំពុងរង់ចាំ GPS').toBe('waiting');
+        await vi.advanceTimersByTimeAsync(200);
+        expect([photo, palmSignLocation.status, texts]).toEqual(['late', 'unavailable', ['2026-12-07 12:00:00']]);
+    } finally { stop(); vi.useRealTimers(); }
+});
+it('📷 កាមេរ៉ាបើកបាន តែបង្ហាញក្នុងផ្ទាំងមិនបាន ➜ បិទកាមេរ៉ា (ភ្លើងមិននៅភ្លឺ) និងប្រាប់កំហុសម្តង', async () => {
+    vi.mocked(attachPalmSignStream).mockRejectedValueOnce(new Error('play() failed'));
+    const onError = vi.fn(), onScan = vi.fn();
+    const close = startPalmSignCamera(onScan, onError);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
+    expect([stopTrack.mock.calls.length, onScan.mock.calls.length]).toEqual([1, 0]);
+    close();
+    expect(onError).toHaveBeenCalledOnce();
+});
 it('📍 Permissions API ព្យួរ មិនត្រូវរារាំង watchPosition ទោះបានអនុញ្ញាត location', async () => {
     const watchPosition = vi.fn(() => 23);
     vi.stubGlobal('navigator', { geolocation: { watchPosition, clearWatch: vi.fn() }, permissions: { query: () => new Promise(() => {}) } });
     const stop = startPalmSignLocation();
     try { await vi.waitFor(() => expect(watchPosition).toHaveBeenCalledOnce(), { timeout: 1500 }); }
     finally { stop(); }
+});
+it('📍 ការស្នើកាមេរ៉ាព្យួរ ➜ ទីតាំងចាប់ផ្តើមក្រោយ PALM_SIGN_LOCATION_WAIT_MS (មិនរង់ចាំរហូត)', async () => {
+    const watchPosition = vi.fn(() => 25);
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn(() => new Promise(() => {})) },
+        geolocation: { watchPosition, clearWatch: vi.fn() }, permissions: { query: vi.fn(async () => ({ state: 'prompt' })) } });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const stopLocation = startPalmSignLocation(), closeCamera = startPalmSignCamera(vi.fn(), vi.fn());
+    try {
+        await vi.advanceTimersByTimeAsync(PALM_SIGN_LOCATION_WAIT_MS - 100);
+        expect(watchPosition, 'កាមេរ៉ាកំពុងសួរ').not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(200);
+        expect(watchPosition).toHaveBeenCalledOnce();
+    } finally { closeCamera(); stopLocation(); vi.useRealTimers(); }
 });
 it('📍 អ្នកប្រើទី១បិទមុន watch ចាប់ផ្តើម តែទី២នៅបើក ➜ GPS នៅចាប់ផ្តើមតែមួយ', async () => {
     const watchPosition = vi.fn(() => 24);
@@ -464,6 +504,25 @@ it('📍 បដិសេធ location ➜ មិនបង្កើតកូអរ
         expect(getCurrentPosition).not.toHaveBeenCalled();
     } finally { stop(); }
 });
+it('📍 ផ្ទាំង Sign ដឹងស្ថានភាពទីតាំងភ្លាម ៖ បើក ➜ រង់ចាំ ➜ ឃើញទីតាំង · បិទផ្ទាំង ➜ លែងទទួល', async () => {
+    let found!: (p: unknown) => void;
+    vi.stubGlobal('navigator', { geolocation: { watchPosition: vi.fn((ok) => { found = ok; return 1; }), clearWatch: vi.fn() },
+        permissions: { query: async () => ({ state: 'granted' }) } });
+    const seen: string[] = [];
+    const leave = subscribePalmSignLocation(() => seen.push(palmSignLocation.status));
+    expect(seen, 'ប្រាប់ស្ថានភាពបច្ចុប្បន្នភ្លាម').toHaveLength(1);
+    const stop = startPalmSignLocation();
+    try {
+        expect(seen.at(-1)).toBe('waiting');
+        await vi.waitFor(() => expect(found).toBeTypeOf('function'));
+        found({ coords: { latitude: 12.3, longitude: 105.4, accuracy: 10 } });
+        expect(seen.at(-1)).toBe('ready');
+        const before = seen.length;
+        leave();
+        found({ coords: { latitude: 12.4, longitude: 105.5, accuracy: 10 } });
+        expect(seen).toHaveLength(before);
+    } finally { stop(); leave(); }
+});
 it('🖼 FontFace constructor មិនដំណើរការ ➜ ការដាក់ត្រាមិនបរាជ័យ', async () => {
     vi.stubGlobal('document', { baseURI: 'https://localhost/', fonts: { add: vi.fn() } });
     const made = vi.fn();
@@ -472,6 +531,19 @@ it('🖼 FontFace constructor មិនដំណើរការ ➜ ការដ
     expect(made).toHaveBeenCalledOnce();
 });
 
+it('🖼 ទាញ font មិនបានម្តង (បណ្តាញដាច់) ➜ រូបបន្ទាប់ទាញម្តងទៀត · បានហើយ ➜ មិនទាញស្ទួន', async () => {
+    const add = vi.fn();
+    vi.stubGlobal('document', { baseURI: 'https://localhost/', fonts: { add } });
+    let online = false, asked = 0;
+    vi.stubGlobal('FontFace', class { load() { asked++; return online ? Promise.resolve(this) : Promise.reject(new Error('network')); } });
+    await loadPalmSignStampFont();
+    expect([asked, add.mock.calls.length]).toEqual([1, 0]);
+    online = true;
+    await loadPalmSignStampFont();
+    expect([asked, add.mock.calls.length]).toEqual([2, 1]);
+    await loadPalmSignStampFont();
+    expect(asked).toBe(2);
+});
 it('📍 GPS callback ពីផ្ទាំងដែលបិទរួច មិនបំពេញផ្ទាំងថ្មី', async () => {
     const callbacks: ((p: unknown) => void)[] = [];
     const watchPosition = vi.fn((ok) => { callbacks.push(ok); return callbacks.length; });

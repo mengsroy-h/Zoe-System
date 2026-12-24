@@ -5,7 +5,7 @@ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { executeRestoreItem, restoreInFlight, activeRestoreClaims } from '../../../../ZoeW/src/features/restore';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
-import { pickupIntentsLive, pickupResetRecord, patchPickupJournalEntry, preparePickupClose, readPickupJournal, resumePickupIntents } from '../../../../ZoeW/src/domain/pickup';
+import { pickupIntentsLive, pickupResetRecord, patchPickupJournalEntry, preparePickupClose, readPickupJournal, resumePickupIntents, stampPickupTransition } from '../../../../ZoeW/src/domain/pickup';
 
 const NOW = Date.UTC(2026, 9, 30, 9), DAY = '2026-10-30';
 const HISTORY = 'zoew_scan_history_cod_dod', PICKUP = 'zoew_daily_pickup_cod_dod';
@@ -235,6 +235,17 @@ it('preflight ជោគជ័យ normalize barcode object នៅមុនចា�
     expect(preparePickupClose(item, DAY)).toEqual({ item, restoreHeld: false });
     expect(item.barcodes).toEqual([{ code: 'ONE', isClosed: false }]);
     expect(writes).toEqual([]);
+});
+
+it('ស្ថានភាពប្តូរ តែត្រាថ្មីបង្កើតមិនបាន (គ្មានម៉ោងកំណើត) ➜ ត្រាចាស់ត្រូវដក ⛔ មិននៅបញ្ជាក់ស្ថានភាពដែលលែងពិត', async () => {
+    seed(); const entry = await interrupted(); const row = clone(tree[HISTORY].target); const closed = clone(row.barcodes[0]);
+    expect(closed.pickupTransition.intent).toBe(entry.id);
+    row.barcodes[0].isClosed = false; delete row.barcodes[0].closedAt; delete row.barcodes[0].createdAt;
+    expect(stampPickupTransition(row, [closed], entry.id)).toBe(false);
+    expect(row.barcodes[0].pickupTransition).toBeUndefined();
+    const same = clone(closed);
+    expect(stampPickupTransition({ ...row, barcodes: [same] }, [closed], entry.id)).toBe(false);
+    expect(same.pickupTransition, 'ស្ថានភាពមិនប្តូរ ➜ ត្រានៅដដែល').toEqual(closed.pickupTransition);
 });
 
 it.each(['claim', 'date', 'restore'])('preflight %s មិន normalize ឬប៉ះ row ដែលត្រូវរង់ចាំ', kind => {

@@ -2,7 +2,7 @@ const { modulePrograms } = require('./audit-module-ast');
 const acorn = require('acorn');
 const fs = require('fs');
 const path = require('path');
-const { at } = require('./source-locator.js');
+const { at, moduleAt } = require('./source-locator.js');
 // ថត app អាច override បាន ដើម្បីឲ្យ `run-all.sh <baseline>` និង
 // `checker-coverage.js` បញ្ជាក់បានថា checker នេះពិតជាអានកូដមែន។
 const root = process.env.DOMHYG_APP_DIR ? path.resolve(process.env.DOMHYG_APP_DIR) : path.resolve(__dirname, '../..');
@@ -11,45 +11,78 @@ const root = process.env.DOMHYG_APP_DIR ? path.resolve(process.env.DOMHYG_APP_DI
 // Add here only with a reason — an unexplained entry hides the next real leak.
 const ACCEPTED = {
     firebaseConfigInput: 'Firebase client config is deliberately not a secret in this project',
-    configInput: 'alternate id kept for the config textarea',
-    customerDataTableStatus: 'clearCustomerDataTableCache() blanks it on the sign-out branch',
-    customerDataTableBody: 'clearCustomerDataTableCache() blanks it on the sign-out branch',
-    exchangeRateInput: 'exchange rate, not customer data',
-    activationModalMsg: 'status text only',
-    exportFilterLabel: 'filter name only, no rows',
-    loginEmailInput: 'remembered email, prefilled on purpose',
-    loginError: 'error text only',
-    loginBtn: 'button label',
-    pinBiometricBtn: 'button label + hidden/shown flag — no customer data',
     biometricToggleState: 'បើក/បិទ/មិនគាំទ្រ label for the device biometric setting — no customer data',
     pinModalMsg: 'status text only',
-    pinModalDesc: 'prompt sentence picked from the hard-coded PIN_PROMPT_MESSAGES table — never customer data',
-    pinSetupModalDesc: 'prompt sentence picked from the hard-coded PIN_PROMPT_MESSAGES table — never customer data',
-    lockerPrefixInput: 'locker naming config, not customer data',
-    lockerCountInput: 'locker naming config, not customer data',
-    locationWarningTitle: "static heading, no customer data",
-    locationWarningText: "blanked by clearSensitiveModalFields()",
     newPrivateKeyOutput: "closeModal('keypairModal') wipes it on every dismiss path",
     newPublicKeyOutput: 'public half of the keypair, not a secret',
     setupLinkUrlInput: 'Base URL of the target site, deliberately remembered in localStorage',
     firebaseStatusText: 'connection status label',
     navAuthBtn: 'auth button label',
-    logoutBtn: 'button label',
-    kgNextBtn: 'ZoeKeyGen ៖ ស្លាកប៊ូតុង «ជំហានបន្ទាប់» (អត្ថបទថេរ · គ្មានទិន្នន័យអ្នកប្រើ)',
-    btnFilterAll: 'filter button label',
-    selectedFilterTitle: 'filter name only',
-    zoomSlider: 'camera zoom value',
-    activeLockerLabel: 'locker name the worker chose, not customer data',
-    listLockerFilter: 'locker filter <option> list',
-    count: 'row count',
-    historyTableBody: 'renderHistory([]) replaces it with the empty-state row on logout',
-    listTableBody: 'detachDatabaseListeners() clears historyData, then renderList() repaints empty',
-    activationSubmitBtn: 'button label only ("កំពុងពិនិត្យ...") — no customer data',
-    appLockBiometricBtn: 'button label + hidden/shown flag on the app-lock screen — no customer data',
-    appLockToggleState: 'បើក / ត្រូវកំណត់ PIN label for the app-lock drawer row — no customer data',
-    ztoAutoCloseState: 'បើក / បិទ label for the ZTO auto-close drawer row — no customer data',
-    ztoListSyncState: 'បើក / បិទ label for the ZTO list-sync drawer row — no customer data'
+    kgNextBtn: 'ZoeKeyGen ៖ ស្លាកប៊ូតុង «ជំហានបន្ទាប់» (អត្ថបទថេរ · គ្មានទិន្នន័យអ្នកប្រើ)'
 };
+
+// ⛔ App React ៖ វាល JSX ដែលគ្មាន `value`/`checked` (uncontrolled) រក្សាអ្វីដែលបុគ្គលិកវាយ **ក្នុង DOM ផ្ទាល់** ➜ `state-hygiene`
+//    មើលមិនឃើញ · ការស្កេន `getElementById()` ខាងក្រោមឃើញ ០ លើ ZoeW។ វាលនីមួយៗត្រូវមានផ្លូវសម្អាតពេលចាកចេញ ឬហេតុផលខាងក្រោម។
+const UNCONTROLLED_ACCEPTED = {
+    customDateInput: 'ថ្ងៃនៃតម្រង · គ្មានទិន្នន័យអតិថិជន',
+    fileInput: 'រូបដែលទើបជ្រើស · `phone-suggest.ts` សម្អាតភ្លាមក្រោយអាន',
+    configQrImageInput: 'រូប QR នៃការកំណត់ · `config-qr.ts` សម្អាតភ្លាមក្រោយអាន',
+    palmSignPhotoInput: 'រូបថតចុះហត្ថលេខា · `onChange` សម្អាតមុនប្រើឯកសារ',
+    palmSignGalleryInput: 'រូបពីវិចិត្រសាល · `onChange` សម្អាតមុនប្រើឯកសារ',
+    firebaseConfigInput: 'ការកំណត់ឧបករណ៍ · មិនមែនអាថ៌កំបាំងក្នុងគម្រោងនេះ',
+    sbUrlInput: 'ការកំណត់ឧបករណ៍ · URL សាធារណៈរបស់ Supabase',
+    sbKeyInput: 'ការកំណត់ឧបករណ៍ · publishable key សាធារណៈ (`supabaseKeyIsSecret` បដិសេធ secret)',
+    sbDomainInput: 'ការកំណត់ឧបករណ៍ · ដែនអ៊ីមែលរបស់ហាង',
+    lookupApiUrlInput: 'ការកំណត់ឧបករណ៍ · អាសយដ្ឋាន API (តម្លៃសម្ងាត់ជាវាលដាច់ ហើយត្រូវសម្អាត)',
+    lookupApiHeaderNameInput: 'ការកំណត់ឧបករណ៍ · ឈ្មោះ header (តម្លៃជាវាលដាច់ ហើយត្រូវសម្អាត)',
+    lookupApiPhoneFieldInput: 'ការកំណត់ឧបករណ៍ · ឈ្មោះវាលក្នុងចម្លើយ API',
+    lookupApiCodFieldInput: 'ការកំណត់ឧបករណ៍ · ឈ្មោះវាលក្នុងចម្លើយ API',
+    lookupApiDodFieldInput: 'ការកំណត់ឧបករណ៍ · ឈ្មោះវាលក្នុងចម្លើយ API',
+    exchangeRateInput: 'អត្រាប្រាក់របស់ហាង · មិនមែនទិន្នន័យអតិថិជន',
+    lockerPrefixInput: 'ការកំណត់ឈ្មោះ Locker · មិនមែនទិន្នន័យអតិថិជន',
+    lockerCountInput: 'ការកំណត់ឈ្មោះ Locker · មិនមែនទិន្នន័យអតិថិជន',
+    loginEmailInput: 'ឈ្មោះចូលដែល App ចងចាំដោយចេតនា (`showLoginModalWithPrefill`)',
+    registerUsernameInput: 'ឈ្មោះចូលរបស់បុគ្គលិកខ្លួនឯង · ពាក្យសម្ងាត់ និងកូដអញ្ជើញជាវាលដាច់ ហើយត្រូវសម្អាត',
+    resetUsernameInput: 'ឈ្មោះចូលរបស់បុគ្គលិកខ្លួនឯង · ពាក្យសម្ងាត់ និងកូដប្តូរជាវាលដាច់ ហើយត្រូវសម្អាត'
+};
+// ប្រភេទដែលមិនរក្សាអត្ថបទ ៖ បើក/បិទ ឬទីតាំងរំកិល
+const VALUELESS_TYPES = new Set(['checkbox', 'radio', 'range']);
+
+function uncontrolledFields(text) {
+    const out = [];
+    const parts = text.split(/^\/\/ === (.+)$/m);
+    const key = (p) => (p.type === 'Property' && !p.computed ? (p.key.type === 'Identifier' ? p.key.name : String(p.key.value)) : null);
+    for (let i = 1; i < parts.length; i += 2) {
+        const file = parts[i].trim();
+        const ast = acorn.parse(parts[i + 1], { ecmaVersion: 'latest', sourceType: 'module', locations: true });
+        // ref ដែលរក្សាក្នុងថេររបស់ module (`const headerRowRef = refWithNative('siHeaderRowInput', …)`)
+        const refConsts = new Map();
+        const refName = (node) => {
+            if (!node) return null;
+            if (node.type === 'Identifier') return refConsts.get(node.name) || null;
+            if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier' || !/^ref(?:To|WithNative)$/.test(node.callee.name)) return null;
+            const first = node.arguments[0];
+            return first && first.type === 'Literal' ? String(first.value) : null;
+        };
+        walk(ast, (n) => { if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && refName(n.init)) refConsts.set(n.id.name, refName(n.init)); });
+        walk(ast, (n) => {
+            if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier' || !/^jsxs?$/.test(n.callee.name)) return;
+            const tag = n.arguments[0];
+            const props = n.arguments[1];
+            if (!tag || tag.type !== 'Literal') return;
+            const own = new Map(((props && props.properties) || []).filter(key).map((p) => [key(p), p.value]));
+            const editable = own.has('contentEditable');
+            if (!/^(?:input|textarea|select)$/.test(tag.value) && !editable) return;
+            if (own.has('value') || own.has('checked')) return;
+            const type = own.get('type');
+            if (type && type.type === 'Literal' && VALUELESS_TYPES.has(type.value)) return;
+            const id = own.get('id');
+            out.push({ name: refName(own.get('ref')), id: id && id.type === 'Literal' ? String(id.value) : '', tag: tag.value,
+                where: moduleAt(file, n.loc.start.line - 1, 'components.js') });
+        });
+    }
+    return out;
+}
 
 function walk(n, cb) {
     if (!n || typeof n.type !== 'string') return;
@@ -62,13 +95,21 @@ function walk(n, cb) {
 }
 
 let totalGaps = 0;
+const acceptedUsed = new Set();
 // ⚠️ App `ZoeImport` ត្រូវលុបចេញពី repo ក្នុងកំណែ 2.21.0 — មុខងារនាំចូល
 // របស់វាផ្លាស់ចូល **ZoeW ផ្ទាល់**។ ដូច្នេះ **ពាក្យសម្ងាត់នាំចូល**
 // (`sheetImportPassword`) និង **កូនសោ AES** (`sheetImportKey`) ព្រមទាំងវាល
 // `siApiPasswordInput` ក្នុង DOM ឥឡូវរស់នៅក្នុង `ZoeW/src/**` ➜ ការស្កេន
 // ZoeW គ្របពួកវារួចហើយ។ ⛔ កុំបន្ថយវិសាលភាពនៃឯកសារដែលស្កេន — នោះជាថ្នាក់
 // «checker ស្កេនឯកសារណាខ្លះ» ដដែលនឹង 2.12.1 · 2.16.0 · 2.19.1។
-for (const app of ['ZoeW', 'ZoeKeyGen']) {
+// `node dom-hygiene.js ZoeKeyGen` ៖ វាស់តែ app មួយ (តេស្តនៃ checker នេះបង្កើតតែកូដ KeyGen) · `run-all.sh` មិនដាក់ឈ្មោះ ➜ វាស់ទាំងពីរ
+const APPS = ['ZoeW', 'ZoeKeyGen'];
+const only = process.argv.slice(2);
+if (only.some((app) => !APPS.includes(app))) {
+    console.log('❌ មិនស្គាល់ app ៖ ' + only.join(' '));
+    process.exit(2);
+}
+for (const app of only.length ? only : APPS) {
     const src = fs.readFileSync(root + '/' + app + '/app.js', 'utf8');
     const programs = modulePrograms(src, path.join(root, app, 'app.js'), { ecmaVersion: 2022, sourceType: 'script' });
 
@@ -219,14 +260,50 @@ for (const app of ['ZoeW', 'ZoeKeyGen']) {
         }
     }
 
+    if (app === 'ZoeW') {
+        const componentsPath = path.join(root, app, 'components.js');
+        const fields = fs.existsSync(componentsPath) ? uncontrolledFields(fs.readFileSync(componentsPath, 'utf8')) : [];
+        // មុខងារដែល `clearSensitiveModalFields()` ហៅផ្ទាល់ ➜ `setFieldValue('<វាល>', '')` របស់វារាប់ជាការសម្អាត
+        const blanked = new Set();
+        const sessionBody = bodyOf('clearSensitiveModalFields');
+        const list = /\bconst fieldsToBlank = \[([^\]]*)\];/.exec(sessionBody);
+        if (list && /\bfieldsToBlank\.forEach\(\((\w+)\) => \{\s*blankElementById\(\1\);\s*\}\);/.test(sessionBody)) {
+            for (const m of list[1].matchAll(/['"]([A-Za-z][\w-]*)['"]/g)) blanked.add(m[1]);
+        }
+        for (const call of sessionBody.matchAll(/^\s*(?:void )?([a-z]\w*)\([^()]*\);/gm)) {
+            for (const m of bodyOf(call[1]).matchAll(/\bsetFieldValue\(['"]([\w-]+)['"], ['"]{2}\)/g)) blanked.add(m[1]);
+        }
+        const used = new Set(fields.map((f) => f.name || f.id));
+        const problems = fields.filter((f) => !blanked.has(f.name) && !(Object.hasOwn(UNCONTROLLED_ACCEPTED, f.name || f.id)))
+            .map((f) => (f.name || f.id || '(គ្មានឈ្មោះ)') + ' <' + f.tag + '>' + (f.name ? '' : ' គ្មាន `ref={refTo(…)}` ➜ ផ្លូវចាកចេញសម្អាតមិនបាន') + '   (' + f.where + ')');
+        Object.keys(UNCONTROLLED_ACCEPTED).filter((id) => !used.has(id)).forEach((id) => problems.push(id + ' ៖ ការលើកលែងគ្មានវាលប្រើទៀត'));
+        Object.keys(UNCONTROLLED_ACCEPTED).filter((id) => blanked.has(id)).forEach((id) => problems.push(id + ' ៖ ត្រូវសម្អាតរួចហើយ មិនត្រូវការការលើកលែង'));
+        if (fields.length < 40) problems.push('ស្កេនឃើញវាល JSX តែ ' + fields.length + ' (រំពឹង ≥ 40)');
+        if (blanked.size < 40) problems.push('ផ្លូវចាកចេញសម្អាតតែ ' + blanked.size + ' ធាតុ (រំពឹង ≥ 40)');
+        totalGaps += problems.length;
+        console.log('--- ZoeW (JSX) --- uncontrolled fields: ' + fields.length + ' · kept after logout without a reason: ' + problems.length);
+        problems.forEach((text) => console.log('    ⚠ ' + text));
+    } else if (written.size < 20) {
+        totalGaps++;
+        console.log('    ⚠ ' + app + ' ៖ ស្កេនឃើញតែ ' + written.size + ' id ដែលទទួលទិន្នន័យ (រំពឹង ≥ 20)');
+    }
+
     const gaps = [...written.entries()]
-        .filter(([id]) => !cleared.has(id) && !ACCEPTED[id])
+        .filter(([id]) => {
+            if (cleared.has(id)) return false;
+            if (Object.hasOwn(ACCEPTED, id)) { acceptedUsed.add(id); return false; }
+            return true;
+        })
         .sort((a, b) => a[1] - b[1]);
     totalGaps += gaps.length;
     console.log('--- ' + app + ' --- ids written with data but never blanked on logout: ' + gaps.length);
     gaps.forEach(([id, line]) => console.log('    ⚠ ' + id + '   (first written at ' + at('app.js', line, app) + ')'));
 }
+// ការលើកលែងដែលគ្មាន id ណាប្រើ នឹងលាក់ការលេចធ្លាយពិតពេលឈ្មោះនោះត្រូវប្រើឡើងវិញ ➜ លុបចេញពីបញ្ជី
+const deadAccepted = only.length ? [] : Object.keys(ACCEPTED).filter((id) => !acceptedUsed.has(id));
+totalGaps += deadAccepted.length;
+deadAccepted.forEach((id) => console.log('    ⚠ ACCEPTED.' + id + ' ៖ គ្មាន id ណាប្រើការលើកលែងនេះទៀត'));
 console.log(totalGaps === 0
-    ? '\n✅ គ្មានវាលដែលនៅសល់ទិន្នន័យក្នុង DOM ក្រោយចាកចេញទេ'
+    ? '\n✅ គ្មានវាលដែលនៅសល់ទិន្នន័យក្នុង DOM ក្រោយចាកចេញទេ' + (only.length ? ' (វាស់តែ ' + only.join(' · ') + ')' : '')
     : '\n❌ ' + totalGaps + ' វាល');
 process.exit(totalGaps === 0 ? 0 : 1);

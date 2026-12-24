@@ -9,7 +9,7 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { cleanupInFlight, claimAndCleanupItem } from '../../../../ZoeW/src/domain/cleanup';
-import { collectedDayOfStamp, reconcileCollectedHistory } from '../../../../ZoeW/src/domain/collected';
+import { COLLECTED_SETTLE_HOLD_MS, collectedDayOfStamp, collectedSettleHeld, collectedSettleHolds, holdCollectedSettle, reconcileCollectedHistory } from '../../../../ZoeW/src/domain/collected';
 import { pickupBarcodeKey } from '../../../../ZoeW/src/domain/pickup';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
@@ -86,8 +86,8 @@ function collectedDaysOf(code: string) {
     const key = pickupBarcodeKey(code);
     return Object.keys(store[C] || {}).filter((day) => store[C][day] && store[C][day][key]);
 }
-function signLocally(codes: string[]) {
-    const signedAt = getServerNow() - 1000;
+function signLocally(codes: string[], ago = 1000) {
+    const signedAt = getServerNow() - ago;
     const item = store[H].item1;
     item.barcodes.forEach((b: any) => { if (codes.includes(b.code)) { b.ztoSignedAt = signedAt; b.ztoSignedExact = true; } });
     dataState.scanHistory = [clone(item)];
@@ -129,6 +129,44 @@ describe('Cookie pickup cleanup never outruns the close that writes the collecte
         expect(trash.flatMap((t) => (t.barcodes || []).map((b: any) => b.code))).toEqual(['X1']);
         expect(trash[0].trashReason).toBe('pickup');
         expect(collectedDaysOf('X1'), 'pickup cleanup keeps the collected record').toHaveLength(1);
+    });
+
+    it('Palm ៖ លេខដែល ZTO Sign តាំងពី ៣ ម៉ោងមុន · server មិនទាន់ឆ្លើយការបិទ ➜ ការសម្អាតមិនយកចេញ · ឆ្លើយហើយកត់ចំណូលហើយ ទើបយកបាន', async () => {
+        install(['X8', 'Y8']);
+        appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, fastMode: true,
+            url: window.location.origin + '/.netlify/functions/zto-order-detail?palm=1&barcode={barcode}' }));
+        signLocally(['X8'], 3 * 60 * 60 * 1000);
+        let ack!: () => void;
+        held = { path: `${H}/item1`, release: new Promise<void>((resolve) => { ack = resolve; }) };
+        let closing = false; onHeld = () => { closing = true; };
+        const close = applyBarcodeCloseChange('item1', 'X8', true, { silent: true, showModal: false });
+        await vi.waitFor(() => expect(closing).toBe(true));
+        const left = () => at(`${H}/item1`).barcodes.map((b: any) => b.code);
+        await claimAndCleanupItem('item1', 'close');
+        expect({ left: left(), trash: at(T), collected: collectedDaysOf('X8') }).toEqual({ left: ['X8', 'Y8'], trash: {}, collected: [] });
+        ack();
+        expect(await close).toBe(true);
+        await settle();
+        expect(collectedDaysOf('X8')).toHaveLength(1);
+        await claimAndCleanupItem('item1', 'close');
+        await settle();
+        expect({ left: left(), trash: Object.values(at(T)).map((x: any) => x.trashReason), collected: collectedDaysOf('X8').length }).toEqual({ left: ['Y8'], trash: ['pickup'], collected: 1 });
+    });
+
+    it('ការរង់ចាំ ៖ ការបិទពីរ ➜ រង់ចាំទាំងពីរចប់ · ការបិទដែលព្យួរលើស ២ នាទីមិនរារាំងការសម្អាតជារៀងរហូត', () => {
+        vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+        const first = holdCollectedSettle('hold1'), second = holdCollectedSettle('hold1');
+        expect([collectedSettleHeld('hold1'), collectedSettleHeld('other')]).toEqual([true, false]);
+        first(); first();
+        expect(collectedSettleHeld('hold1')).toBe(true);
+        second();
+        expect(collectedSettleHeld('hold1')).toBe(false);
+        holdCollectedSettle('hold1');
+        vi.advanceTimersByTime(COLLECTED_SETTLE_HOLD_MS - 1);
+        expect(collectedSettleHeld('hold1')).toBe(true);
+        vi.advanceTimersByTime(1);
+        expect(collectedSettleHeld('hold1')).toBe(false);
+        expect(collectedSettleHolds().has('hold1')).toBe(false);
     });
 
     it.each([['pickup', 1], ['remove', 0]])('another device moved the barcode to %s trash before the ack ➜ the record follows that trash copy (%i)', async (reason, expected) => {

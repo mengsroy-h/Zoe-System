@@ -132,6 +132,7 @@ describe('🔔 ក្រុមពន្លា ៖ កញ្ចប់ជិតដ
         step(() => head('notifyExpiryHead')!.click());
         expect(keys()).toEqual(['drawerGroupLock']);
         expect(list('notifyExpiryList')).toBe(null);
+        expect(document.getElementById('drawerGroupLock')!.className, 'បិទក្រុមមួយ ➜ ក្រុមផ្សេងនៅបើក').toContain('is-open');
     });
 
     it('⛔ «ថ្មី» ក្នុង 📤 ៖ ក្រុមបិទ ➜ បិទផ្ទាំងមិនរាប់ថាបានមើល · ពន្លា ➜ បិទផ្ទាំង ➜ បានមើលគ្រប់ជួរ (លើស ៦០)', () => {

@@ -31,12 +31,13 @@ import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { modalIsOpen, registerModalMeta, setModalDisplay, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { firebaseState, securityState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore, appSessionStore } from '../../../../ZoeW/src/core/storage';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { APP_LOCK_SESSION_KEY, BIOMETRIC_STORAGE_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { cancelPinEntryFlow, cancelPinSetupFlow } from '../../../../ZoeW/src/features/config';
 import { runBiometricUnlock, wrapPinWithRawKey } from '../../../../ZoeW/src/features/biometric';
 import { forgetAppLockPin, showAppLockScreen, verifyAppLockPin } from '../../../../ZoeW/src/features/app-lock';
 import { completePinUnlock, requestPinBeforeConfig, saveNewSecurityPin, verifySecurityPin } from '../../../../ZoeW/src/features/pin';
-import { deriveLookupSecretKey, rememberLookupSecretKey } from '../../../../ZoeW/src/services/crypto';
+import { deriveLookupSecretKey, rememberLookupSecretKey, verifyStoredPin } from '../../../../ZoeW/src/services/crypto';
 import { scheduleZtoStatusSweep } from '../../../../ZoeW/src/features/zto-status';
 import { refreshZtoPalmSession } from '../../../../ZoeW/src/features/zto-palm-login';
 
@@ -176,6 +177,33 @@ describe('ការផ្ទៀងផ្ទាត់ PIN ចងនឹងសំ�
         expect(await verifyAppLockPin()).toBe(true);
         expect(appSessionStore.getItem(APP_LOCK_SESSION_KEY)).toBe('1');
         expect(securityState.appIsLocked).toBe(false);
+    });
+
+    it.each(['ប្រអប់ PIN', 'អេក្រង់ចាក់សោ App'])('ខុស ៥ ដង ➜ ជាប់សោ ១ នាទី ៖ PIN ត្រឹមត្រូវក៏មិនទទួល រហូតដល់ផុតពេល (%s)', async door => {
+        const lock = door !== 'ប្រអប់ PIN', action = vi.fn();
+        const submit = async () => {
+            setFieldValue(lock ? 'appLockPinInput' : 'securityPinInput', '482915');
+            await (lock ? verifyAppLockPin() : verifySecurityPin());
+        };
+        const state = () => ({ opened: lock ? !securityState.appIsLocked : action.mock.calls.length > 0, compared: vi.mocked(verifyStoredPin).mock.calls.length });
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            if (lock) showAppLockScreen(); else requestPinBeforeConfig(action, 'config');
+            lab.verify = Promise.resolve(false);
+            const told: string[] = [];
+            for (let i = 0; i < 5; i++) { await submit(); told.push(viewState.appLockMessage); }
+            expect(state(), 'លក្ខខណ្ឌមុន').toEqual({ opened: false, compared: 5 });
+            if (lock) expect(told, 'អេក្រង់ចាក់សោប្រាប់ចំនួនដងដែលនៅសល់ពិត').toEqual([/សល់ 4 ដង/, /សល់ 3 ដង/, /សល់ 2 ដង/, /សល់ 1 ដង/, /រង់ចាំ ១ នាទី/].map((text) => expect.stringMatching(text)));
+            lab.verify = Promise.resolve(true);
+            vi.setSystemTime(Date.now() + 59000);
+            await submit();
+            expect(state(), 'ក្នុងអំឡុងជាប់សោ PIN មិនត្រូវបានប្រៀបធៀបសូម្បីម្តង').toEqual({ opened: false, compared: 5 });
+            vi.setSystemTime(Date.now() + 2000);
+            await submit();
+            expect(state(), 'ផុត ១ នាទី ➜ ប្រើបានវិញ').toEqual({ opened: true, compared: 6 });
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('F08 integration៖ key, counters, sweep, Palm និងគោលដៅ មានលំដាប់ដដែល', async () => {

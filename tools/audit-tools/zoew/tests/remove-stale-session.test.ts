@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { confirmScannedRemoval } from '../../../../ZoeW/src/features/scan-remove';
 import { cleanupInFlight, cleanupJournalLive, readCleanupJournal } from '../../../../ZoeW/src/domain/cleanup';
@@ -176,8 +177,11 @@ describe('U1 ៖ remove mode is never left locked by a removal that leaves no la
             : runTransaction(ref, fn));
         uiState.pendingScannedRemoval = { itemId: 'item1', barcodeCode: 'ZTX0001' };
         const run = confirmScannedRemoval();
+        expect(viewState.removeScanDetail).toContain('ZTX0001');
         await flush(30);
         const result = await run;
+        expect(viewState.removeScanDetail).not.toContain('ZTX0001');
+        expect(viewState.removeScanDetail.length).toBeGreaterThan(10);
         expect({ result, lock: uiState.scanRemoveInFlight, moved: dataState.scanHistory[0].barcodes.map((b: any) => b.code) })
             .toEqual({ result: true, lock: null, moved: ['ZTX0002'] });
     });

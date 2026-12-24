@@ -81,6 +81,22 @@ describe('នាឡិកាស្តារ និងអាយុសិទ្ធ
         expect(update).toHaveBeenCalledTimes(1);
         expect(server.restoreClaim.token).toBe('token');
     });
+    it.each(['uid', 'generation', 'db', 'sdk'])('ការផ្ញើចុងក្រោយ (បូកលុយវិញ) ធ្លាក់ ហើយ %s ប្ដូរ ➜ មិនផ្ញើម្ដងទៀតក្រោមវគ្គថ្មី', async (changed) => {
+        const update = vi.fn(async () => {
+            if (changed === 'uid') firebaseState.auth = { currentUser: { uid: 'next-owner' } } as any;
+            if (changed === 'generation') firebaseState.authGeneration++;
+            if (changed === 'db') firebaseState.db = {} as any;
+            if (changed === 'sdk') firebaseState.fb = { ...firebaseState.fb } as any;
+            throw new Error('network');
+        });
+        const get = vi.fn(firebaseState.fb.get);
+        firebaseState.fb.update = update; firebaseState.fb.get = get as any;
+        const receipt = trashConsumptionOf({ id: 'source', deletedAt: 1, createdAt: 1 }, 'restore', captureTrashGenerationOwner(), 'token', 'target');
+        await expect(finalizeClaimedRestore('source', 'token', 'target', [], null, null, false, receipt)).rejects.toThrow('RESTORE_SESSION_SWITCHED');
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(get).not.toHaveBeenCalled();
+        expect(server.restoreClaim.token).toBe('token');
+    });
     it('នៅតែអនុញ្ញាតការបន្តសិទ្ធិពេលនាឡិកាត្រឹមត្រូវ', async () => {
         await bindRestoreClaimTarget('source', 'token', 'next');
         expect(server.restoreClaim).toEqual({ token: 'token', targetId: 'next', claimedAt: 1000000 });

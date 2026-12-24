@@ -236,6 +236,18 @@ describe('«លុបទាំងអស់» ៖ slot ធុងសំរាម�
         expect(toastTexts().some((t) => t.indexOf('ចំនួន 2 ធាតុ') !== -1)).toBe(true);
     }, 30000);
 
+    // id ដែលមានតួអក្សរផ្លូវ (`/` `.` `#` …) ➜ ref ទៅកន្លែងផ្សេង ➜ ត្រូវឈប់មុនសរសេរអ្វីទាំងអស់ សូម្បីជួរដេកដែល id ត្រឹមត្រូវ
+    it('ជួរដេកមួយមាន id មិនត្រឹមត្រូវ ➜ «លុបទាំងអស់» មិនសរសេរអ្វីសោះ · ប្រាប់អ្នកប្រើ', async () => {
+        install([itemOf(ID, 'C', 7), itemOf('id/../' + ID2, 'E', 4)], {});
+        const before = clone(lab.store);
+        const writes = [vi.spyOn(firebaseState.fb as any, 'update'), vi.spyOn(firebaseState.fb as any, 'runTransaction')];
+        await clearHistory();
+        expect(writes.map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
+        expect(lab.store).toEqual(before);
+        expect(toastTexts().filter((t) => t.startsWith('⚠️ មិនអាចលុបប្រវត្តិបានទេ'))).toHaveLength(1);
+        expect(dataState.clearHistoryInFlight).toBe(false);
+    });
+
     it('៣. ទិសផ្ទុយ ៖ slot ទំនេរ ➜ ផ្លូវ finalize ដើម (គ្មានការបដិសេធ · trash/<id>)', async () => {
         install([itemOf(ID, 'C', 7)], {});
         await clearHistory();

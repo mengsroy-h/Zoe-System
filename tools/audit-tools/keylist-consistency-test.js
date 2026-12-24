@@ -157,10 +157,10 @@ const meta = { [APP]: { KKKKKKKKKKKKKKKK: { issuedAt: 5, scope: 'ALL', note: '�
     //    ជឿថា Key ទំនេរ ហើយចេញវាឲ្យអតិថិជនទី ២ (ច្បាប់ «មិនអាច
     //    ផ្ទៀងផ្ទាត់ ≠ ខុស» លើផ្ទៃថ្មី)។
     r = await build(activeKey, meta, null);
-    ok('គ្មានកៅអី ➜ ស្លាក «ទំនេរ»', r.html.indexOf('ទំនេរ') !== -1 && r.html.indexOf('ចងរួច') === -1, r.html.slice(0, 200));
+    ok('គ្មានកៅអី ➜ ស្លាក «ទំនេរ»', r.html.includes('📱 ទំនេរ (0/1)') && !r.html.includes('📱 1/1'), r.html.slice(0, 200));
 
     r = await build(activeKey, meta, { [APP]: { KKKKKKKKKKKKKKKK: { d1: { device: 'DEVICEAAAAAAAAAAAAAA', at: 1700000000000 } } } });
-    ok('មានកៅអី ➜ ស្លាករាយ ១/១', r.html.indexOf('1/1') !== -1 && r.html.indexOf('ទំនេរ') === -1, r.html.slice(0, 200));
+    ok('មានកៅអី ➜ ស្លាករាយ ១/១', r.html.includes('📱 1/1') && r.html.indexOf('ទំនេរ') === -1, r.html.slice(0, 200));
     ok('ហើយ row ផ្ទុកឧបករណ៍', !!(r.rendered[0] && r.rendered[0].seatDevices
         && r.rendered[0].seatDevices.length === 1
         && r.rendered[0].seatDevices[0].device === 'DEVICEAAAAAAAAAAAAAA'), r.rendered[0] && r.rendered[0].seatDevices);

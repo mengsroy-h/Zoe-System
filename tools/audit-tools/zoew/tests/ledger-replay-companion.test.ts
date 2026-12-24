@@ -72,16 +72,18 @@ async function queueDelta(cod: number, companion: any) {
 }
 
 /** session ២ ៖ server ឆ្លើយតាម path · transaction ពិតកត់ផ្លូវនិងតម្លៃដែលសរសេរ */
-function boot(server: Record<string, any>, serverDaily = priorDaily, serverMonths: any = priorMonths) {
+function boot(server: Record<string, any>, serverDaily = priorDaily, serverMonths: any = priorMonths, answersLost = false) {
+    const state = { daily: structuredClone(serverDaily), months: structuredClone(serverMonths) };
+    const lost = new Set<string>();
     vi.stubGlobal('fetch', async (url: string) => {
         const p = decodeURIComponent(new URL(String(url)).pathname).replace(/^\/|\.json$/g, '');
         if (p in server) { if (server[p] instanceof Error) throw server[p]; return Response.json(server[p]); }
-        if (p === DAILY) return Response.json(serverDaily);
-        if (p === MONTHLY) return Response.json(serverMonths);
+        if (p === DAILY) return Response.json(state.daily);
+        if (p === MONTHLY) return Response.json(state.months);
         return Response.json(null);
     });
     const writes: { path: string; value: any }[] = [];
-    const state = { daily: structuredClone(serverDaily), months: structuredClone(serverMonths) };
+    const otherDevice = (record: any) => ({ ...record, codDollar: record.codDollar + 7, op: 'op_other_dev', ops: { ...record.ops, op_other_dev: 9 } });
     const second = lab(async (ref: any, updater: any) => {
         const path = pathOf(ref);
         const current = path === DAILY ? state.daily : state.months;
@@ -89,6 +91,11 @@ function boot(server: Record<string, any>, serverDaily = priorDaily, serverMonth
         if (next === undefined) return { committed: false, snapshot: { val: () => current } };
         if (path === DAILY) state.daily = next; else state.months = next;
         writes.push({ path, value: next });
+        if (answersLost && !lost.has(path)) {
+            lost.add(path);
+            if (path === DAILY) state.daily = otherDevice(next); else state.months = { ...next, [MONTH]: otherDevice(next[MONTH]) };
+            throw new Error('disconnect');
+        }
         return { committed: true, snapshot: { val: () => next } };
     });
     return { ...second, writes, state };
@@ -109,6 +116,8 @@ it('ledgerDeltaCompanion ៖ កែតម្លៃកត់ item · code · ត�
     expect(ledgerCompanionState(item(12), c)).toBe('unknown');
     expect(ledgerCompanionState({ id: 'item1', barcodes: [] }, c)).toBe('absent');
     expect(ledgerCompanionState(null, c)).toBe('absent');
+    expect(ledgerCompanionState({ ...item(15), barcodes: { a: { code: 'OTHER' }, k: item(15).barcodes[0] } }, c), 'barcodes ជា object (RTDB កូនសោមិនតគ្នា)').toBe('holds');
+    expect(ledgerCompanionState({ ...item(10), barcodes: { k: item(10).barcodes[0] } }, c)).toBe('prior');
     expect(ledgerCompanionState({ id: 'item1', barcode: 'B1', cod: 15, dod: 0 }, c), 'ជួរគ្មាន barcodes មិនមែនភស្តុតាង').toBe('absent');
 });
 
@@ -156,6 +165,18 @@ it('delta ledger ចុះរួច (token ក្នុង ring) តែ barcode 
     const third = boot({ [ITEM]: item(10) }, second.state.daily, second.state.months);
     const again = await settle(third);
     expect({ ...again, writes: third.writes.length, cod: third.state.daily.codDollar }).toEqual({ verdict: 'sent', rows: 0, blocked: 0, deferred: false, writes: 0, cod: 40 });
+});
+
+it.each([['បូកឡើងវិញ', 15, false, 45], ['ដកវិញ', 10, true, 40]] as const)('%s ចុះ server តែចម្លើយបាត់ ហើយឧបករណ៍ផ្សេងសរសេរបន្ត ➜ សៀវភៅលុយបញ្ជាក់ថាចុះរួច · មិនរាយការណ៍ «មិនដឹង» · មិនធ្វើស្ទួន', async (_name, price, counted, expected) => {
+    const capture = vi.fn();
+    vi.stubGlobal('ZoeErrors', { capture });
+    const tokens = (await queueDelta(5, ledgerDeltaCompanion('item1', 'B1', 15, 0, 10, 0))).map((r: any) => r.intent.token);
+    const daily = { codDollar: 45, dodDollar: 0, totalCount: 2, op: tokens[0], ops: { op_prior_day: 3, [tokens[0]]: 4 } };
+    const months = { [MONTH]: { codDollar: 45, dodDollar: 0, totalCount: 2, op: tokens[1], ops: { op_prior_mon: 3, [tokens[1]]: 4 } } };
+    const second = counted ? boot({ [ITEM]: item(price) }, daily as any, months, true) : boot({ [ITEM]: item(price) }, priorDaily, priorMonths, true);
+    const out = await settle(second);
+    expect({ ...out, writes: second.writes.map(w => w.path).sort(), day: second.state.daily.codDollar, month: second.state.months[MONTH].codDollar, unknown: capture.mock.calls.length })
+        .toEqual({ verdict: 'sent', rows: 0, blocked: 0, deferred: false, writes: [DAILY, MONTHLY], day: expected + 7, month: expected + 7, unknown: 0 });
 });
 
 it('delta ចុះរួច · barcode ថ្លែងតម្លៃផ្សេង (ឧបករណ៍ផ្សេងកែបន្ត) ឬបាត់ ➜ មិនដកវិញ · ទម្លាក់ (មិនទាយ)', async () => {

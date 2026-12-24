@@ -159,6 +159,29 @@ it('live scan មិនរំខាន; released/restarted evidence រំលឹ
     expect(writes).not.toHaveBeenCalled();
 });
 
+it('ការស្កេនមួយបញ្ចប់ ហើយមួយទៀតជាប់ (ចំនួនដដែល) ➜ រំលឹកលេខថ្មី មិនស្ងាត់', () => {
+    const first = prepare('FIRST0001'); releasePendingScan(first);
+    warnPendingScans();
+    expect(messages()).toEqual([expect.stringContaining('FIRST0001')]);
+    createScanEvidenceJournal(storage).finish(first.record, 'saved-and-ledger-confirmed');
+    const second = prepare('SECOND002'); releasePendingScan(second);
+    expect(rows().map(row => row.barcode)).toEqual(['SECOND002']);
+    uiState.toasts = [];
+    warnPendingScans(); warnPendingScans();
+    expect(messages()).toEqual([expect.stringContaining('SECOND002')]);
+});
+
+it('ស្កេនដែលលុយផ្ទៀងរួច តែ «យករួច» នៅរង់ចាំ ➜ សារប្រាប់លេខ Barcode ដាច់ពីការស្កេនមិនទាន់បញ្ចប់', () => {
+    const done = prepare('COLLECT005'), open = prepare('OPEN006');
+    notePendingScan(done, 'collected-pending', 'id_target');
+    releasePendingScan(done); releasePendingScan(open);
+    warnPendingScans();
+    const [collected, unfinished] = [messages().filter(m => m.includes('ផ្ទៀងប្រាក់រួច')), messages().filter(m => m.includes('មិនទាន់មានភស្តុតាងបញ្ចប់'))];
+    expect([collected.length, unfinished.length]).toEqual([1, 1]);
+    expect([collected[0].includes('COLLECT005'), collected[0].includes('OPEN006')]).toEqual([true, false]);
+    expect([unfinished[0].includes('COLLECT005'), unfinished[0].includes('OPEN006')]).toEqual([false, true]);
+});
+
 it('ចូលវគ្គថ្មីក្នុងហាង និងគណនីដដែល រំលឹកភស្តុតាងមិនទាន់បញ្ចប់ម្ដងទៀត', () => {
     const handle = prepare('RELOGIN004'); releasePendingScan(handle);
     warnPendingScans(); warnPendingScans();

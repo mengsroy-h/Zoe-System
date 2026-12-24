@@ -55,6 +55,27 @@ it('a mismatched Firebase receipt blocks new mutations instead of guessing its o
   const saved = records(); resolve(undefined); await write;
   expect(verdict).toBe('needs-verification'); expect(dispatched).not.toHaveBeenCalled(); expect(saved).toHaveLength(1);
 });
+it('a row another tab still holds is recovered here as soon as that tab lets go without finishing it', async () => {
+  let resolve!: (v: any) => void; const first = lab(() => new Promise(r => { resolve = r; }));
+  const write = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4200); await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
+  const saved = records(); await first.sdk.deleteApp(first.app);
+  expect(saved).toHaveLength(1);
+  let release!: () => void; const held = new Promise<void>(r => { release = r; }); let busy = true;
+  vi.stubGlobal('navigator', { onLine: true, locks: { request: async (name: string, options: any, callback: any) => {
+    if (name === 'zoew-write:' + saved[0].opId && busy) { if (options.ifAvailable) return callback(null); await held; }
+    return callback({});
+  } } });
+  const fetches = vi.fn(async () => Response.json({ uid: 'A', hash: saved[0].hash, at: Date.now() })); vi.stubGlobal('fetch', fetches);
+  const second = lab(vi.fn(async () => {}));
+  const recovered = second.sdk.retryWriteRecovery(second.db);
+  await vi.waitFor(async () => expect((await recoveryState(second.db)).external).toBe(1));
+  await turn();
+  expect(records(), 'the other tab may still be writing it').toHaveLength(1); expect(fetches).not.toHaveBeenCalled();
+  busy = false; release(); await recovered;
+  expect(records()).toEqual([]);
+  expect(fetches).toHaveBeenCalledTimes(1); expect(await recoveryState(second.db)).toMatchObject({ external: 0, blocked: 0 });
+  resolve(undefined); await write;
+});
 it('transaction journaling preserves the server basis when the updater mutates its argument', async () => {
   let resolve!: (v: any) => void;
   const native = lab(vi.fn(), (_ref: any, updater: any) => { updater({ codDollar: 10, op: 'op_prior_token' }); return new Promise(r => { resolve = r; }); });

@@ -2,12 +2,12 @@ import { fieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, uiState } from '../core/state';
 import { getServerNow } from '../core/clock';
-import { sanitizePhoneNumber } from '../core/text';
+import { latinDigits, sanitizePhoneNumber } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { ENTRY_LIST_MAX_ROWS, LOCKER_LIST_MAX_ROWS, buildLockerBarcodeIndex } from '../features/locker';
-import { normalizePhoneDigits } from '../features/phone-suggest';
+import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from '../features/phone-suggest';
 
 export function entryPageIsVisible() {
     return uiState.currentAppPage === 'entry';
@@ -25,15 +25,14 @@ export function refreshEntryPagePanels() {
 
 export function renderEntryList() {
     const search = fieldValue('entryListSearchInput').trim().toLowerCase();
-    const phoneQuery = search.replace(/[០-៩]/g, digit => String('០១២៣៤៥៦៧៨៩'.indexOf(digit)));
-    const searchDigits = /^[0-9+().\s-]+$/.test(phoneQuery) ? normalizePhoneDigits(phoneQuery) : '';
+    const searchDigits = PHONE_QUERY_PATTERN.test(latinDigits(search)) ? phoneQueryDigits(search) : [];
     const todayStr = getFormattedDate(new Date(getServerNow()));
 
     let rows = dataState.scanHistory.filter((it) => it && it.scanDate === todayStr);
     if (search) {
         rows = rows.filter((it) => {
             const phone = sanitizePhoneNumber(it.phone || '');
-            if (searchDigits && normalizePhoneDigits(phone).indexOf(searchDigits) !== -1) return true;
+            if (phoneHasDigits(phone, searchDigits)) return true;
             const codes = (Array.isArray(it.barcodes) ? it.barcodes : []).map((b) => String((b && b.code) || ''));
             return codes.some((c) => c.toLowerCase().includes(search));
         });
@@ -101,12 +100,12 @@ export function renderLockerList() {
     if (uiState.lockerFilterValue && options.indexOf(uiState.lockerFilterValue) === -1) uiState.lockerFilterValue = '';
     const lockerFilter = uiState.lockerFilterValue;
 
-    const searchDigits = normalizePhoneDigits(search);
+    const searchDigits = phoneQueryDigits(search);
     if (search) {
         assigned = assigned.filter((row) => {
             const phone = sanitizePhoneNumber(row.item.phone || '');
-            if (!searchDigits) return phone.toLowerCase().includes(search);
-            return normalizePhoneDigits(phone).indexOf(searchDigits) !== -1;
+            if (!searchDigits.length) return phone.toLowerCase().includes(search);
+            return phoneHasDigits(phone, searchDigits);
         });
     }
     if (lockerFilter) assigned = assigned.filter((row) => row.lockers.indexOf(lockerFilter) !== -1);

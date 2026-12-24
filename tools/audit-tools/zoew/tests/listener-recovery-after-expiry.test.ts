@@ -5,7 +5,7 @@
 // sign-in; a live session still recovers its failed listeners.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
-import { attemptDbListenerRecovery, retryFailedDbListenersNow } from '../../../../ZoeW/src/services/db-listeners';
+import { attemptDbListenerRecovery, retryFailedDbListenersNow, scheduleDbListenerRecovery } from '../../../../ZoeW/src/services/db-listeners';
 
 let attaches = 0;
 function fakeSdk() {
@@ -49,5 +49,16 @@ describe('A754 ៖ វគ្គផុតកំណត់ ➜ listener មិន�
         const generation = firebaseState.dbListenerGeneration;
         attemptDbListenerRecovery();
         expect(firebaseState.dbListenerGeneration - generation, 'a live session rebuilds its failed listeners').toBeGreaterThan(0);
+    });
+    it('control ៖ បណ្តាញត្រឡប់មកវិញ ➜ ភ្ជាប់ឡើងវិញភ្លាម មិនរង់ចាំ backoff · គ្មាន listener ខូច ➜ មិនប៉ះ', () => {
+        firebaseState.sessionExpiryCheck = 'live';
+        scheduleDbListenerRecovery();
+        const generation = firebaseState.dbListenerGeneration;
+        retryFailedDbListenersNow();
+        expect(firebaseState.dbListenerGeneration - generation, 'no timer has run yet').toBeGreaterThan(0);
+        firebaseState.dbListenersFailed = false;
+        const healthy = firebaseState.dbListenerGeneration;
+        retryFailedDbListenersNow();
+        expect(firebaseState.dbListenerGeneration).toBe(healthy);
     });
 });

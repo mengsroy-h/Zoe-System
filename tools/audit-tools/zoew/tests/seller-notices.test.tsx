@@ -181,6 +181,13 @@ describe('ការទាញ ៖ ប្រភព ២ ឯករាជ្យ', () 
         expect(combinedNotifyFeed(uiState.notifyFeed, uiState.notifySellerFeed).map((it) => it.title)).toEqual(['ថែទាំយប់នេះ', 'កំណែចាស់']);
     });
 
+    it('ដំណឹងពីរប្រភពតម្រៀបថ្មីមុន · ថ្ងៃដដែល ➜ ដំណឹងពីអ្នកលក់មុន · គ្មានថ្ងៃ ➜ ចុងក្រោយ', () => {
+        const at = (id: string, date: string) => ({ id, date }) as any;
+        const order = combinedNotifyFeed([at('file-new', '2026-12-20'), at('file-none', '')], [at('seller-old', '2026-12-01'), at('seller-same', '2026-12-20'), at('seller-newest', '2026-12-22')]);
+        expect(order.map((it) => it.id)).toEqual(['seller-newest', 'seller-same', 'file-new', 'seller-old', 'file-none']);
+        expect(combinedNotifyFeed(null, undefined)).toEqual([]);
+    });
+
     it('⛔ ទាញមិនបាន (HTTP 401 មុន Publish rules · បណ្តាញធ្លាក់ · JSON ខូច) ➜ រក្សាដំណឹងចាស់', async () => {
         installRealLicenseModule();
         const keep = sanitizeSellerNotices({ n1790000000000eeeeee: { kind: 'notice', title: 'ចាស់', at: 1790000000000 } })!;

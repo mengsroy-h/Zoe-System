@@ -439,7 +439,7 @@ describe('collectedClosersOfDay ៖ ផលបូកតាមទូរស័ព�
             { id: 't1', barcodes: [bc('B1', { closedBy: OTHER }), bc('U1'), { code: 'O1', isClosed: true, closedAt: other, closedBy: OTHER, cod: 1, dod: 0 }] }
         ];
         const record: any = {};
-        for (const [code, c, d] of [['A1', 2.5, 0], ['A2', 1.25, 0.5], ['Z1', 3, 0], ['B1', 4, 1], ['U1', 1, 0], ['O1', 9, 0], ['N1', 2, 0]] as const) {
+        for (const [code, c, d] of [['U1', 1, 0], ['O1', 9, 0], ['Z1', 3, 0], ['B1', 4, 1], ['A1', 2.5, 0], ['N1', 2, 0], ['A2', 1.25, 0.5]] as const) {
             record[pickupBarcodeKey(code)] = { c, d };
         }
         const tallies = collectedClosersOfDay(day, record, rows);
@@ -451,7 +451,6 @@ describe('collectedClosersOfDay ៖ ផលបូកតាមទូរស័ព�
         expect(by[OTHER]).toMatchObject({ count: 1, cod: 4, dod: 1, total: 5 });
         expect(by[COLLECTED_CLOSER_ZTO]).toMatchObject({ count: 1, total: 3 });
         expect(by[COLLECTED_CLOSER_UNKNOWN]).toMatchObject({ count: 3, total: 12 });
-        expect(tallies[tallies.length - 1].closer).toBe(COLLECTED_CLOSER_UNKNOWN);
-        expect(tallies[0].closer).toBe('a1b2c3d4');
+        expect(tallies.map((t) => t.closer), 'ទូរស័ព្ទដែលបិទច្រើនមុន ➜ ZTO ➜ មិនដឹង').toEqual(['a1b2c3d4', OTHER, COLLECTED_CLOSER_ZTO, COLLECTED_CLOSER_UNKNOWN]);
     });
 });

@@ -29,7 +29,7 @@ vi.mock('../../../../ZoeW/src/core/storage', async (load) => {
 import { ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 import { confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import { uiState } from '../../../../ZoeW/src/core/state';
-import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
+import { modalIsOpen, registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { applyCurrentFilter } from '../../../../ZoeW/src/features/monthly-report';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
@@ -118,8 +118,9 @@ describe('Registry ៖ ការងារចាស់មិនសរសេរគ
         uiState.isModalOpen = false;
         uiState.modalDisplay = {};
         uiState.toasts = [];
+        registerModalMeta('phoneModal', {} as any);
         triggerScanAction('ZT0001112223334');
-        expect(scanState.pendingBarcode, 'លក្ខខណ្ឌមុន ៖ ប្រអប់ស្កេនបើកក្នុងហាង A').toBe('ZT0001112223334');
+        expect([scanState.pendingBarcode, modalIsOpen('phoneModal')], 'លក្ខខណ្ឌមុន ៖ ប្រអប់ស្កេនបើកក្នុងហាង A').toEqual(['ZT0001112223334', true]);
         firebaseState.db = { name: 'shop-b' } as any;
         firebaseState.authGeneration++;
         void confirmPhone(true);
@@ -128,6 +129,7 @@ describe('Registry ៖ ការងារចាស់មិនសរសេរគ
         expect(modalIsOpen('phoneModal')).toBe(false);
         expect(scanState.pendingBarcode).toBe('');
         expect(uiState.toasts.map((t: any) => String(t.msg)).some((m) => m.includes('ZT0001112223334'))).toBe(true);
+        unregisterModalMeta('phoneModal');
         uiState.modalDisplay = {};
         uiState.isModalOpen = false;
     });

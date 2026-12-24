@@ -60,7 +60,7 @@ it.each([false, true])('ACK ធម្មតាដោះ marker របស់ខ�
 it.each([false, true])('commit មុន ACK timeout រក្សា HOLD ទប់ retry និងមិនជាន់ newer pickup view (ownership callback repeat=%s)', async (profile) => {
     retry = profile; mode = 'lost-ack'; const running = resetPickupStats(); await flush(); await vi.advanceTimersByTimeAsync(15001); await running;
     expect(server.pickupResetEpoch).toBe(2); expect(server.packagesPickedUp).toBe(0);
-    expect.soft(markers()).toHaveLength(1); expect.soft(uiState.toasts.map(toast => toast.msg).join(' ')).not.toContain('Reset មិនបានទេ');
+    expect.soft(markers()).toHaveLength(1); expect.soft(uiState.toasts.filter(toast => /❌|✅/.test(toast.msg)).map(toast => toast.msg)).toEqual([]);
     expect.soft(uiState.toasts.some(toast => toast.msg.includes('⏳'))).toBe(true);
     mode = 'normal'; await resetPickupStats(); expect.soft(calls).toBe(1);
     server = { ...server, pickupRevision: server.pickupRevision + 1, packagesPickedUp: 1, pickedUpBarcodes: { NEW_AFTER_RESET: '000000002' }, pickedUpPhones: { '000000002': 1 } };

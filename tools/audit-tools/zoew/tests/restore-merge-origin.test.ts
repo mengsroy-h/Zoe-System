@@ -3,7 +3,7 @@
  *    បើបាត់ ➜ កញ្ចប់ចិនក្លាយជា «មិនស្គាល់» ហើយដកនៅ ៧ ថ្ងៃ (មិនមែន ១០) · ក្នុងស្រុកដកនៅ ៧ ថ្ងៃ ➜ លុយដកខុស។
  */
 import { describe, expect, it } from 'vitest';
-import { restoreMergeInto } from '../../../../ZoeW/src/features/restore';
+import { restoreMergeInto, restoreRowWithout } from '../../../../ZoeW/src/features/restore';
 import { itemStoredOrigin } from '../../../../ZoeW/src/domain/origin-hold';
 
 const CHINA = 'ZTO ឃ្លាំងក្វាងចូវអន្តរជាតិ';
@@ -25,5 +25,27 @@ describe('A746 ៖ ស្តារចូលជួរមានស្រាប់ 
         const out = restoreMergeInto(target, restored, 'r', [], false);
         expect(out.barcodes).toEqual([]);
         expect(out.origins).toBeUndefined();
+    });
+});
+
+describe('បោះបង់ការស្តារ ៖ ជួរគោលនៅសល់តែ Barcode ដើមរបស់វា', () => {
+    const row = (...own: any[]) => ({ id: 't', phone: '012345678', scanDate: '2026-12-10', count: own.length + 1, barcode: 'NEW1', isClosed: true, closedAt: 900, cod: 99, dod: 99, price: 99,
+        restoreClaimId: 'r', restoreClaimToken: 'token', restoreAddedCodes: ['NEW1'], barcodes: [{ code: 'NEW1', cod: 5, dod: 0, isClosed: true, closedAt: 900 }, ...own] });
+    const undo = (item: any) => restoreRowWithout(item, (barcode: any) => barcode.code === 'NEW1');
+
+    it('សល់បិទទាំងអស់ ➜ នៅបិទ · ម៉ោងបិទ = Barcode ដើមដែលបិទក្រោយគេ · ចំនួន និងប្រាក់គណនាវិញ · សញ្ញាស្តាររលុប', () => {
+        const source = row({ code: 'A', cod: 2, dod: 1, isClosed: true, closedAt: 300 }, { code: 'B', cod: 1, dod: 0, isClosed: true, closedAt: 500 }, { code: 'C', cod: 0, dod: 0, isClosed: true, closedAt: '700' });
+        const out: any = undo(source);
+        expect(out).toMatchObject({ count: 3, barcode: 'A', isClosed: true, closedAt: 500, cod: 3, dod: 1 });
+        expect(['restoreClaimId', 'restoreClaimToken', 'restoreAddedCodes'].filter((key) => key in out)).toEqual([]);
+        expect(source.barcodes).toHaveLength(4);
+    });
+    it('សល់ Barcode បើកមួយ ➜ ជួរបើក ហើយគ្មានម៉ោងបិទ', () => {
+        const out: any = undo(row({ code: 'A', cod: 2, dod: 1, isClosed: true, closedAt: 300 }, { code: 'B', cod: 1, dod: 0, isClosed: false }));
+        expect([out.isClosed, 'closedAt' in out, out.count]).toEqual([false, false, 2]);
+    });
+    it('Barcode ដើមគ្មានម៉ោងបិទ ➜ ម៉ោងបិទរបស់ជួរនៅដដែល · គ្មាន Barcode សល់ ➜ null', () => {
+        expect((undo(row({ code: 'A', cod: 2, dod: 1, isClosed: true })) as any).closedAt).toBe(900);
+        expect(undo(row())).toBeNull();
     });
 });

@@ -73,6 +73,27 @@ it('ការបដិសេធពិត (rules បដិសេធជានិ�
     expect(calls, 'ត្រួតគ្នា ➜ សាកម្តងក្នុងមួយ').toBe(4);
 });
 
+it('ត្រួតគ្នា ហើយ transaction មួយត្រូវបដិសេធមុន ➜ ការសាកឡើងវិញរង់ចាំ transaction ដែលនៅរត់ចប់សិន (កុំឲ្យ SDK រួមការសរសេរម្តងទៀត)', async () => {
+    const path = 'zoew_daily_pickup_cod_dod/' + DAY, calls: any[] = [];
+    store[path] = { pickupRevision: 1, pickupResetEpoch: 0, packagesPickedUp: 0 };
+    firebaseState.fb.runTransaction = ((_ref: any, updater: any) => new Promise((resolve, reject) => {
+        calls.push({
+            deny: () => reject(Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' })),
+            land: () => { const next = updater(get(path)); if (next !== undefined) store[path] = clone(next); resolve({ committed: next !== undefined, snapshot: { val: () => get(path) } }); }
+        });
+    })) as any;
+    const both = Promise.all([pickup.commitPickupMarks(DAY, [mark('G1')], false, true), pickup.commitPickupMarks(DAY, [mark('G2')], false, true)]);
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    calls[0].deny();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls, 'transaction ទី ២ នៅរត់ ➜ មិនទាន់សាក').toHaveLength(2);
+    calls[1].land();
+    await vi.waitFor(() => expect(calls).toHaveLength(3));
+    calls[2].land();
+    expect(await both).toEqual([true, true]);
+    expect(get(path)).toMatchObject({ pickupRevision: 3, packagesPickedUp: 2 });
+});
+
 it('ថ្ងៃផ្សេងគ្នាមិនរង់ចាំគ្នា (រត់ស្របគ្នាដូចមុន)', async () => {
     const original = firebaseState.fb.runTransaction; let overlap = 0;
     firebaseState.fb.runTransaction = ((ref: any, updater: any) => {

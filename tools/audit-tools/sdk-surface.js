@@ -49,6 +49,20 @@ function sdkAliasMembers(appSrc, app) {
         || (e.type === 'MemberExpression' && !e.computed && e.object.type === 'Identifier' && e.object.name === 'firebaseState' && e.property.name === 'fb'));
     const out = new Map();
     out.sites = [];
+    const add = (name, alias, index) => {
+        out.sites.push({ name, alias, index });
+        if (!out.has(name)) out.set(name, appSrc.slice(0, index).split('\n').length);
+    };
+    // ផ្លូវពីរទៀតដែលយក member ពី SDK ៖ `const { get, ref } = firebaseState.fb` · `owner.sdk.get(…)` (SDK ដែលចាប់ទុកជាមួយ session)
+    programs.forEach((program) => visit(program, (n) => {
+        if (n.type === 'VariableDeclarator' && n.id.type === 'ObjectPattern' && isFb(n.init)) {
+            n.id.properties.forEach((prop) => { if (prop.type === 'Property' && !prop.computed) add(prop.key.name || String(prop.key.value), '{…} = fb', prop.start); });
+        }
+        if (n.type === 'MemberExpression' && !n.computed && n.property.type === 'Identifier' && n.object.type === 'MemberExpression'
+            && !n.object.computed && n.object.property.name === 'sdk' && n.object.object.type === 'Identifier') {
+            add(n.property.name, n.object.object.name + '.sdk', n.start);
+        }
+    }));
     programs.forEach((program) => visit(program, (fn) => {
         if (!/Function/.test(fn.type) || !fn.body) return;
         const names = new Set();
@@ -56,8 +70,7 @@ function sdkAliasMembers(appSrc, app) {
         if (!names.size) return;
         visit(fn.body, (n) => {
             if (n.type !== 'MemberExpression' || n.computed || n.object.type !== 'Identifier' || !names.has(n.object.name) || n.property.type !== 'Identifier') return;
-            out.sites.push({ name: n.property.name, alias: n.object.name, index: n.start });
-            if (!out.has(n.property.name)) out.set(n.property.name, appSrc.slice(0, n.start).split('\n').length);
+            add(n.property.name, n.object.name, n.start);
         });
     }));
     return out;

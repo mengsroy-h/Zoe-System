@@ -80,7 +80,7 @@
 
 > ជំហាននីមួយៗផ្ទៀងលើ **កំណែបច្ចុប្បន្ន** (☰ បង្ហាញកំណែ · បិទ App ពី App Switcher ហើយបើកវិញបើនៅចាស់)។ កំណែក្នុងវង់ក្រចកប្រាប់តែពេលមុខងារចូល; ធាតុដែលកំណែក្រោយប្តូរឥរិយាបថដដែល បញ្ចូលគ្នាជាជំហានតែមួយ។
 
-- **⌨️✏️✍️ 2.50.291–4 (A768–71) · 🔫🧪 2.50.296–8**៖ ផ្ទៀងតាមផ្នែក ១។
+- **⌨️✏️✍️ 2.50.291–4 (A768–71) · 🔫🧪📥 2.50.296–9**៖ ផ្ទៀងតាមផ្នែក ១។
 - **🔄 race ពីរឧបករណ៍/ពីរផ្ទាំង (2.50.280 · A747–A750)**៖ ក្រោយ merge (migration `20261218100000_zoe_write_start_seq.sql` អនុវត្តលើ Supabase ពិត) ៖ ហាង Supabase ទូរស័ព្ទពីរ ➜ B បិទ/លុបកញ្ចប់ ពេល A កែការកំណត់ដដែល ➜ A ឃើញការកែរបស់ B ក្នុងពីរបីវិនាទី · បើក App ពីរផ្ទាំងលើកុំព្យូទ័រ ➜ ស្កេនក្នុងផ្ទាំងមួយ ➜ កញ្ចប់ចូលប្រវត្តិ (មិនបាត់)។
 - **⏳ រំលឹកគណនីហាងជិតផុតកំណត់ (2.50.277 · 2.50.280 · A744)**៖ ដាក់ Key/ហាងសាកល្បងឲ្យផុតក្នុង ២ ថ្ងៃ ➜ iPhone PWA និង Android APK ពិត ៖ សារពេលបើក App · ជួរ «⏳» ក្នុង 🔔 · ចុច @mengsroyhun ក្នុងជួរ ➜ Telegram បើក (App មិនចាក់សោពេលត្រឡប់) · បើក ហើយបិទ 🔔 ➜ លេខ 1 នៅ · Push ម៉ោង ៩ ព្រឹកថ្ងៃបន្ទាប់ · Extend ក្នុង ZoeKeyGen ➜ ការរំលឹក និងលេខ 1 បាត់ · ហាង Firebase បិទបណ្ដាញ (Airplane) ហើយបើក App ➜ គ្មានការរំលឹក · ភ្ជាប់វិញ ➜ រំលឹកវិញក្នុងប្រហែល ១ នាទី។
 - **ZoeKeyGen ផ្ទាំងថ្មី (2.25.0) · 🟢 ហាងកំពុងប្រើ (ZoeW 2.50.274)**៖ ទូរស័ព្ទ និង desktop ពិត (⟳ ពេលឃើញកំណែថ្មី) ៖ ទំព័រដើម · ជំហានបន្ទាប់ · បង្កើតហាងថ្មី ➜ ប្រអប់កូដអញ្ជើញ · ••• ➜ ពន្យារ · ការស្តារ · ពាក្យសម្ងាត់ក្បែរគណនី · ⚙️ Base URL · Key ➜ ⏳ បន្ថែម។ 🟢 ៖ ពិនិត្យថា migration `20261215100000_zoe_device_heartbeat.sql` អនុវត្តរួច (Supabase ➜ Integrations ➜ GitHub) ➜ បើក ZoeW លើទូរស័ព្ទហាង Supabase ➜ ក្នុង ១ នាទី 🟢 «កំពុងប្រើ» · ដាក់ ZoeW ទៅផ្ទៃក្រោយ ➜ ≤ ១០ នាទី ចំណុចលឿង «ប្រើចុងក្រោយ … នាទីមុន»។
@@ -97,8 +97,8 @@
 - **ទូរស័ព្ទពិត**៖ history loading ក្រោយ session verification និងម៉ោងលើ iPhone/Android; PIN/logout cancel/confirm; UI/អក្សរខ្មែរ; ស្កេនជាប់ៗគ្នា និងបិទ App ភ្លាម ➜ បើកវិញបន្តការរក្សាទុក; beep ជាមួយកាស/Bluetooth; កាមេរ៉ា Sign លើ Android 11+។
 - **វគ្គ និង Setup Link**៖ ប្ដូរពាក្យសម្ងាត់ ➜ ឧបករណ៍ប្រើពាក្យសម្ងាត់ចាស់ចាកចេញ; កែ/លុបតាម Table Editor ➜ ឧបករណ៍ឃើញ; Link `#setup=` ក្នុង tab បើកស្រាប់/កូដ ១៦ តួ; ដោះឧបករណ៍ពី Key; tab ២ ប្ដូរគណនី/Config មិនសរសេរឆ្លងហាង; ប្ដូរ backend លើបណ្ដាញយឺត និងពិនិត្យ ZTO លើស ១០ កញ្ចប់។
 - **បន្ទុក និងសេវាពិត**៖ sustained hosted parcel workload, live ZTO Sign/Return mutations, Push delivery និងរាប់រយឧបករណ៍នៅមិនទាន់ផ្ទៀង។ Local load/matrix និង CI មិនជំនួស hosted capacity ឬទូរស័ព្ទពិត។
-- **Backup ស្វ័យប្រវត្តិ — ម្ចាស់ស្នើទុកសិន**៖ ម្ចាស់រៀបចំ secrets/Run workflow/restore rehearsal ដោយខ្លួនឯង។ Full DB/private-state backup និង drain នៅជាលក្ខខណ្ឌមុន hosted authority/migration cutover; session នេះមិនរៀបចំ backup ជំនួស។
-- **Repo Private — ម្ចាស់ធ្វើដោយខ្លួនឯង**៖ ម្ចាស់នឹងប្ដូរក្រោយគម្រោងកែសម្រួលរួច; source repo នៅ Public រហូតដល់ម្ចាស់ធ្វើ។ Secret scanning/Push protection នៅត្រូវផ្ទៀងដោយ GitHub admin។
+- **Backup ស្វ័យប្រវត្តិ — ម្ចាស់ស្នើទុកសិន**៖ ម្ចាស់រៀបចំ secrets/Run workflow/restore rehearsal ដោយខ្លួនឯង។ Full DB/private-state backup និង drain នៅជាលក្ខខណ្ឌមុន hosted authority/migration cutover។
+- **Repo Private — ម្ចាស់ធ្វើដោយខ្លួនឯង**៖ ប្ដូរក្រោយគម្រោងកែសម្រួលរួច (ឥឡូវ Public)។ Secret scanning/Push protection ត្រូវផ្ទៀងដោយ GitHub admin។
 - **APK signing ដែលនៅត្រូវផ្ទៀង**៖ policies និង signing របស់ preview ព្រមទាំងការដក repository-scoped secrets ចាស់ នៅមិនទាន់មានភស្តុតាងបញ្ចប់។ ផ្ទៀង environment readback មុនដក secrets ចាស់; production release ដែលបានជោគជ័យមិនបញ្ជាក់ preview ឬការសម្អាតនេះទេ។
 - **Palm protocol ក្នុងប្រវត្តិ git — មិនកំពុងអនុវត្ត**៖ replacement bundle មិនទាន់ផ្ទៀងថាប្រើបាន ហើយមិនមាន rewrite/force-push ក្នុងការងារនេះ។ មុនបន្ត ត្រូវសំណើថ្មីពីម្ចាស់ និង candidate ដែលគ្រប head ចុងក្រោយ ព្រមទាំងផ្ទៀង refs/tree/diff និង exact leases ដើម្បីរក្សា production និង release ចាស់។ GitHub hidden PR refs/cache នៅត្រូវ provider ដោះស្រាយដាច់ដោយឡែក។
 - **សមត្ថភាព — ការសម្រេចម្ចាស់**៖ ពេលអ្នកប្រើកើន ហើយ Firebase · Supabase ឬ Netlify ពេញ ឬមានបន្ទុកច្រើន ម្ចាស់ប្ដូរទៅគម្រោងបង់ប្រាក់ (Blaze · Pro · credit); បច្ចុប្បន្នធ្វើតែភាពត្រឹមត្រូវ គ្មានការប្ដូរកូដដើម្បីសន្សំ egress ឬ invocation។ នៅបើក ៖ ឧបករណ៍ចុះឈ្មោះ Push ជិត ៥០០០ ➜ ម្ចាស់ដាក់ env `PUSH_SUBS_TOTAL_MAX` (≤ ១០០០០០) ហើយ Deploy (`?op=config` ➜ `subsMax`) · ការអានកញ្ចប់បើកម៉ោងម្តង (ត្រូវការសម្រាប់ការរកឃើញស្កេនត្រឡប់ Palm) និងជម្រើស leader សាខា នៅដដែលតាមការសម្រេចនេះ (តំបន់ LOCK)។
@@ -109,13 +109,13 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.300] — 2026-12-24 · 🤖 App Android ៖ Capacitor 9 · Android 8 ដល់ 17 (A829–A830)
+### ZoeW [2.50.301] — 2026-12-24 · 🤖 App Android ៖ Capacitor 9 · Android 8 ដល់ 17 (A855–A856)
 
-**ZoeW** (`zoew-v563` ➜ `zoew-v564`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · **Android native ប្រែ** · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (ទូរស័ព្ទ Android 7 ដំឡើង APK ថ្មីមិនបាន)។
+**ZoeW** (`zoew-v564` ➜ `zoew-v565`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · **Android native ប្រែ** · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (ទូរស័ព្ទ Android 7 ដំឡើង APK ថ្មីមិនបាន)។
 
 - **ស្នូល** ៖ `@capacitor/core` · `android` · `cli` 9.2.1 · `app` 9.0.3 · `filesystem` 9.0.0 · `haptics` 9.0.0 · `push-notifications` 9.0.3 · `share` 9.0.3 · `splash-screen` 9.0.3 · `bluetooth-le` 9.0.0 · `capacitor-native-biometric` 9.0.2 · `capacitor-printer` 9.0.2។
 - **Build Android** ៖ `minSdk` 24 ➜ 26 · `compileSdk` · `targetSdk` 36 ➜ 37 · AGP 9.4.1 · Gradle 9.8.2 (hash wrapper ត្រូវនឹង gradle.org) · google-services 4.5.0 · AndroidX តាម template · build-tools 36.0.0 · project Cordova ទទេត្រូវដកចេញ។
-- **របាស្ថានភាព** ៖ `MainActivity` ហៅ `EdgeToEdge.enable` ➜ Android 8–14 ប្រើការគណនាចន្លោះដូច Android 15+ (A829)។ Splash រលាយ 200 ms ដូចដើម (លំនាំដើមថ្មី = 0)។
+- **របាស្ថានភាព** ៖ `MainActivity` ហៅ `EdgeToEdge.enable` ➜ Android 8–14 ប្រើការគណនាចន្លោះដូច Android 15+ (A855)។ Splash រលាយ 200 ms ដូចដើម (លំនាំដើមថ្មី = 0)។
 - **R8 បិទដដែល** (`minifyEnabled false`) ៖ App ចែកតាម GitHub មិនមែន Google Play ហើយ plugin ហៅតាម reflection ➜ បើកវាត្រូវសាក APK លើទូរស័ព្ទពិតគ្រប់មុខងារសិន។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
@@ -124,21 +124,61 @@
 - អ្នកយាម ៖ `android:check` (ស្មើ template 9.2.1 · `EdgeToEdge`) · workflow `Android build check` (Gradle ពិត + emulator Android 8 · 14 · 16 · 17) · `repository-contract-test` · `notice:check`។
 - **សកម្មភាពដោយដៃ (មុន merge)** ៖ APK សាកពី branch នេះ (Actions ➜ Android APK ➜ Run workflow) លើទូរស័ព្ទពិត ៖ បើក App · របាស្ថានភាព · keyboard ក្នុងទំព័រស្កេន · កាមេរ៉ា · ក្រយៅដៃ · ព្រីនស្លាក Niimbot · ព្រីន PDF · Share Excel · ជូនដំណឹង · Sign រួចចុច Home។
 
-### ZoeW [2.50.299] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ដែលមានសុវត្ថិភាព ៖ ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Capacitor · Sentry (A823–A828 · A831)
+### ZoeW [2.50.300] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ដែលមានសុវត្ថិភាព ៖ ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Capacitor · Sentry (A848–A854)
 
-**ZoeW** (`zoew-v562` ➜ `zoew-v563`) · **ZoeKeyGen** (`zoekeygen-v175` ➜ `zoekeygen-v176`) ៖ Firebase SDK · Sentry · `logoutApp()` (A823)។ គ្មាន SQL · rules · env · Android native ប្រែ (Capacitor · plugin · Gradle wrapper) · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ»។
+**ZoeW** (`zoew-v563` ➜ `zoew-v564`) · **ZoeKeyGen** (`zoekeygen-v175` ➜ `zoekeygen-v176`) ៖ Firebase SDK · Sentry · `logoutApp()` (A848)។ គ្មាន SQL · rules · env · Android native ប្រែ (Capacitor · plugin · Gradle wrapper) · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ»។
 
-- **ក្នុង App** ៖ `@mmote/niimbluelib` 0.50.1 (អ្នកបង្កើតឈប់ឲ្យប្រើ 0.50.0 ព្រោះការព្រីនមិនសូវនឹង) · Firebase SDK 13.5.1 (A823) · Sentry 11.29.0 (A826) · `@supabase/supabase-js` 2.121.0 (App · Edge Function `register` · `reset-password`) · `react` · `react-dom` 19.3.1 · `@tanstack/react-virtual` 3.15.4 · `zxing-wasm` 3.1.9 (JS និង wasm ជាគូ)។
+- **ក្នុង App** ៖ `@mmote/niimbluelib` 0.50.1 (អ្នកបង្កើតឈប់ឲ្យប្រើ 0.50.0 ព្រោះការព្រីនមិនសូវនឹង) · Firebase SDK 13.5.1 (A848) · Sentry 11.29.0 (A851) · `@supabase/supabase-js` 2.121.0 (App · Edge Function `register` · `reset-password`) · `react` · `react-dom` 19.3.1 · `@tanstack/react-virtual` 3.15.4 · `zxing-wasm` 3.1.9 (JS និង wasm ជាគូ)។
 - **APK** ៖ Capacitor 8.7.2 · `app` 8.1.3 · `filesystem` 8.1.7 · `haptics` 8.0.3 · `push-notifications` 8.1.4 · `share` 8.0.4 · `splash-screen` 8.0.3 · `capacitor-native-biometric` 8.9.3 · `capacitor-printer` 8.1.11 · Gradle wrapper 8.14.9។
-- **Netlify Function** ៖ `@netlify/blobs` 11.1.15 (A824) · `@netlify/aws-lambda-compat` 3.0.1។
-- **Build និងតេស្ត** ៖ `vite` 8.4.5 · `vitest` 5.1.2 · `@vitejs/plugin-react` 6.4.0 · `eslint` 10.17.0 · `typescript-eslint` 8.77.0 · `playwright-core` 1.66.1 · `@netlify/zip-it-and-ship-it` 16.9.2 · `firebase-tools` 16.0.1 និង Java 25 ក្នុង CI (A827) · `firebase-admin` 14.7.0 · `firebase-functions` 7.4.1 · Postgres តេស្ត 17.12 · runner 2.339.1 · action `setup-android` 4.0.4 · `checkout` 7 · `overrides` (`tar` · `glob` · `minimatch`) ៖ `npm audit` ០ គ្រប់ lockfile (A825)។
-- **ទុកដដែល (update មិនទាន់បាន)** ៖ Capacitor 9 និង AGP · Gradle 9 · SDK 37 · AndroidX ដែលមកជាមួយ (ម្ចាស់ជ្រើសឡើង ➜ PR ដាច់ A829 · A830 ព្រោះទូរស័ព្ទ Android 7 ដំឡើង APK ថ្មីមិនបានទៀត) · TypeScript 7 (គ្មាន compiler API ដែល `typescript-eslint` និង checker ប្រើ) · Node 26 (Netlify មិនទាន់ប្រកាសគាំទ្រ Function; មិនគាំទ្រ ➜ ត្រឡប់ទៅ 24) · Node 22 របស់ Firebase Function (Firebase រាយ 22 ជាកំណែខ្ពស់បំផុត) · Postgres 19 (ត្រូវ upgrade server Supabase ពិត មិនមែនក្នុង repo ➜ តេស្តនៅ 17 ដូច server) · action `opencode` (2.6.7 លែងមាន action ក្នុង repo វា; ឧបករណ៍ខាងក្នុងទាញកំណែចុងក្រោយពេលរត់រួច) · Drive API v2 ក្នុង Apps Script (ប្តូរតែក្នុង editor របស់ម្ចាស់)។
+- **Netlify Function** ៖ `@netlify/blobs` 11.1.15 (A849) · `@netlify/aws-lambda-compat` 3.0.1។
+- **Build និងតេស្ត** ៖ `vite` 8.4.6 · `vitest` 5.1.2 · `@vitejs/plugin-react` 6.4.0 · `eslint` 10.17.0 · `typescript-eslint` 8.77.0 · `playwright-core` 1.66.1 · `@netlify/zip-it-and-ship-it` 16.9.2 · `firebase-tools` 16.0.1 និង Java 25 ក្នុង CI (A852) · `firebase-admin` 14.7.0 · `firebase-functions` 7.4.1 · Postgres តេស្ត 17.12 · runner 2.339.1 · action `setup-android` 4.0.4 · `checkout` 7 · `overrides` (`tar` · `glob` · `minimatch`) ៖ `npm audit` ០ គ្រប់ lockfile (A850)។
+- **ទុកដដែល (update មិនទាន់បាន)** ៖ Capacitor 9 និង AGP · Gradle 9 · SDK 37 · AndroidX ដែលមកជាមួយ (ម្ចាស់ជ្រើសឡើង ➜ PR ដាច់ A855 · A856 ព្រោះទូរស័ព្ទ Android 7 ដំឡើង APK ថ្មីមិនបានទៀត) · TypeScript 7 (គ្មាន compiler API ដែល `typescript-eslint` និង checker ប្រើ) · Node 26 (Netlify មិនទាន់ប្រកាសគាំទ្រ Function; មិនគាំទ្រ ➜ ត្រឡប់ទៅ 24) · Node 22 របស់ Firebase Function (Firebase រាយ 22 ជាកំណែខ្ពស់បំផុត) · Postgres 19 (ត្រូវ upgrade server Supabase ពិត មិនមែនក្នុង repo ➜ តេស្តនៅ 17 ដូច server) · action `opencode` (2.6.7 លែងមាន action ក្នុង repo វា; ឧបករណ៍ខាងក្នុងទាញកំណែចុងក្រោយពេលរត់រួច) · Drive API v2 ក្នុង Apps Script (ប្តូរតែក្នុង editor របស់ម្ចាស់)។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - គ្រប់ឧបករណ៍ ៖ មុខងារ និងរូបរាងដដែល (CSS ដូចគ្នាគ្រប់ byte · chunk ដដែល)។ ព្រីនស្លាក ៖ ចម្លើយចាស់ពីម៉ាស៊ីនត្រូវបោះចោលមុនសំណួរថ្មី។ Firebase ៖ transaction ដែលត្រូវបោះបង់លែងជាប់គាំងជួរ។ របាយការណ៍កំហុស ៖ query ក្នុង URL · Referer · IP លែងចេញពីឧបករណ៍; iPhone iOS 14 ឬ Chrome ក្រោម 80 ➜ គ្មានរបាយការណ៍កំហុស តែ App ដំណើរការ។
-- អ្នកយាម ៖ `dependency-security-test` (កម្រិតទាបបំផុតថ្មី) · `zto-function-artifact` · `push-server` (A824) · `logout-reload-probe` · `keygen-logout-reload` (A823) · `secret-hygiene` · `sentry-load-race-test` (A826) · `scroll-thumb` (A831) · `notice:check` · workflow `Android build check` (A828 ៖ Gradle ពិត + emulator)។
+- អ្នកយាម ៖ `dependency-security-test` (កម្រិតទាបបំផុតថ្មី) · `zto-function-artifact` · `push-server` (A849) · `logout-reload-probe` · `keygen-logout-reload` (A848) · `secret-hygiene` · `sentry-load-race-test` (A851) · `scroll-thumb` (A854) · `notice:check` · workflow `Android build check` (A853 ៖ Gradle ពិត + emulator)។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ Supabase integration deploy `register` និង `reset-password` ឡើងវិញពេល merge។ ផ្ទៀងលើឧបករណ៍ពិត ៖ (១) APK ថ្មី ➜ ព្រីនស្លាក Niimbot ២–៣ សន្លឹកជាប់គ្នា (២) iPhone PWA និង APK ➜ ស្កេនដោយកាមេរ៉ា (៣) APK ➜ ក្រយៅដៃ · ជូនដំណឹង · ចែករំលែកឯកសារ (៤) ហាង Firebase ➜ ចូល · ចាកចេញ · ចូលវិញ។
+
+### ZoeW [2.50.299] — 2026-12-23 · 📥 កញ្ចប់ដែលមិនបានរក្សាទុក ត្រឡប់មកជួរវិញ · 💵 ការកែតម្លៃដែលនៅរង់ចាំ បន្តតាមលំដាប់ · 🔎 ស្វែងរកលេខដែលមាន 855 · ⏳ Server ឆ្លើយយឺត ➜ ប្រាប់លទ្ធផលពិត · ✅ «យក» ដែល Server បដិសេធយឺត មិនបិទកញ្ចប់ដោយខ្លួនឯង (A823 · A826–A828 · A830 · A832 · A834 · A836–A847)
+
+**ZoeW** (`zoew-v562` ➜ `zoew-v563`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន rules · SQL · Function · package ថ្មី · ឯកសារ LOCK ៖ កែតែ `zto-list-sync.ts` តាមពាក្យម្ចាស់គម្រោង (A841)។ សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»។
+- **`src/services/connection-flow.ts`** ៖ `recoveryState(db)` ប្រាប់ស្ថានភាពនៃការផ្ទៀងការសរសេរដែលនៅក្នុង journal (កំពុងរត់ · ជាប់)។
+- **`src/services/price-operation.ts`** `resumePriceOperations()` ៖ រាប់ការកែតម្លៃដែលជាប់យូរ ហើយអាន Server/បន្តការងារ តែក្រោយការផ្ទៀងនោះចប់។
+- **`src/features/session.ts`** `clearSensitiveModalFields()` ៖ ចាកចេញ ➜ អត្ថបទរបស់ផ្ទាំងសួរ (មាន Barcode) ត្រូវលុប (A826)។
+- **`src/services/scan-operation.ts`** `finishCancelledScan()` ➜ **`src/features/scan-queue.ts`** `returnCancelledScan()` ៖ ការស្កេនពីជួរ «📥» ដែលផ្ទៀងថាមិនបានរក្សាទុក ➜ កញ្ចប់នៅក្នុងជួរ ឬត្រឡប់មកជួរវិញ (A827)។
+- **`src/features/scan-action.ts`** `confirmPhone()` · `commitScanOnServer()` · **`src/services/scan-pending.ts`** `finishPendingScan()` ៖ «✏️ បំពេញ» ពីជួរ «📥» ប្រើភស្តុតាងដដែលនឹង «📥 បញ្ចូល» ➜ មិនបានរក្សាទុក = កញ្ចប់នៅ ឬត្រឡប់មកជួរ (A836)។
+- **`src/features/scan-queue.ts`** `importScanQueue()` ៖ «ស្ទួន» ព្រោះការងារចាស់របស់ឧបករណ៍ដដែល ដែលត្រូវបោះបង់ចន្លោះនោះ ➜ កញ្ចប់នៅក្នុងជួរ (A838)។
+- **`src/features/scan-queue.ts`** `fillScanQueueRow()` · `returnCancelledScan()` ៖ លេខ និងតម្លៃដែលបុគ្គលិកវាយ នៅជាមួយកញ្ចប់ ➜ «📥 បញ្ចូល» មិនប្រើតម្លៃចាស់ពី Lookup · កញ្ចប់ដែល «✏️» កំពុងរក្សាទុក = «⏳» ➜ «📥 បញ្ចូល» មិនយកវា (A839)។
+- **`src/features/scan-queue.ts`** `importScanQueue()` ៖ ចូលគណនីវិញពេល Supabase កំពុងរក្សាទុក ➜ ការងារចាស់លែងភស្តុតាង ➜ ការស្តារផ្ទៀងបានភ្លាម មិនចាំបិទបើក App (A840)។
+- **`src/features/zto-list-sync.ts`** `importZtoListRows()` ៖ ទាញបញ្ជី ZTO លើ Supabase ➜ ចម្លើយក្រោយ ៣០ វិនាទីនៅតែអាន · ចូលគណនីវិញ ➜ លែងភស្តុតាង (A841)។
+- **`src/services/scan-operation.ts`** `claimScanOperation()` · `recoverScanRecord()` ៖ Firebase · ចូលគណនីវិញមុនផ្ញើអ្វី ➜ ការស្តាររបស់គណនីនោះបិទភស្តុតាង (A842)។
+- **`src/services/scan-pending.ts`** `sameScanIsLive()` ➜ **`src/features/scan-queue.ts`** `returnCancelledScan()` ៖ ការព្យាយាមថ្មីកំពុងរក្សាទុក ➜ ការព្យាយាមចាស់ដែលត្រូវបោះបង់ មិនដាក់កញ្ចប់ត្រឡប់មកជួរ «📥» (A843)។
+- **`src/services/scan-operation.ts`** `scanRefused()` · `admittedOperation()` · `cancelScanOperation()` · `finalizeScanOperation()` ៖ បណ្តាញដាច់ពាក់កណ្តាល ៖ ☰ «បញ្ចប់ភស្តុតាងស្កេនរង់ចាំ» ទុកភស្តុតាង មិនលុប (A844)។
+- **`src/services/scan-evidence.ts`** `holds()` ➜ **`src/services/scan-operation.ts`** `recoverScanRecord()` ៖ ការស្កេនដែលបិទភស្តុតាងរួច ➜ ការស្តារមិនសរសេរអ្វីឲ្យវាទៀត (A845) · ជួរភ្ញៀវកំពុងរង់ចាំការស្កេនផ្សេង ➜ ការស្កេនដែលមិនទាន់ដាក់ជួរ ត្រូវបោះបង់ ហើយដោះសោ Barcode (A846)។
+- **`src/services/scan-operation.ts`** `recoverScanRecord()` ៖ Supabase · ចូលគណនីវិញមុនផ្ញើអ្វី ➜ ភស្តុតាងបិទតែពេល Server កត់ការបោះបង់រួច (A847)។
+- **`src/services/scan-operation.ts`** `absentScanCanBeFenced()` · `commitScanBatchOnServer()` ៖ Supabase · សំណើដែលដាច់មុនដល់ Server ➜ ការស្តារបញ្ជាក់លើ Server ថាមិនបានរក្សាទុក (A837)។
+- **`src/features/phone-suggest.ts`** `phoneQueryDigits()` · `phoneHasDigits()` ៖ ច្បាប់ស្វែងរកលេខទូរស័ព្ទតែមួយ សម្រាប់ប្រអប់ទាំង ៥ (**`src/features/trash.ts`** · **`src/ui/entry-list.ts`** ហៅវា) (A828)។
+- **`src/features/scan-action.ts`** `announceServerSave()` · **`src/features/scan-queue.ts`** `settleLateScanAnswer()` ៖ ចម្លើយដែលមកក្រោយពេលរង់ចាំ (ផ្ទាំងស្កេន ១៥ វិនាទី · ជួរ «📥» ៣០ វិនាទី) នៅតែអាន ហើយប្រាប់ (A830)។
+- **`src/features/barcode-ops.ts`** `applyBarcodeCloseChange()` · **`src/features/entry-ops.ts`** `toggleCloseStatus()` ៖ ចម្លើយយឺតថា «មិនបានចុះ» រត់ផ្លូវដដែលនឹងចម្លើយទាន់ពេល ៖ ជួរត្រឡប់ដើម ហើយបំណងចេញពី journal (A832)។
+- **`src/services/supabase-sdk.ts`** `authErrorMessage()` ៖ គណនីដែលមិនទាន់បញ្ជាក់អ៊ីមែល មានសារផ្ទាល់ខ្លួន (A834)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- បិទ App ពាក់កណ្ដាលការកែតម្លៃ ឬបណ្តាញដាច់ ហើយបើកវិញ ពេលនៅមានការសរសេរផ្សេងមិនទាន់ដឹងលទ្ធផល ៖ ការកែតម្លៃរង់ចាំការផ្ទៀងនោះចប់ ទើបបន្ត។ ទឹកប្រាក់មិនប្រែ។
+- «📥 បញ្ចូល» ៖ កញ្ចប់ដែល Server បដិសេធ ឬជួរភ្ញៀវកំពុងរវល់ជាមួយឧបករណ៍ផ្សេង ➜ កញ្ចប់នៅក្នុងជួរ «បញ្ចូលមិនបាន» ហើយសារសរុបរាប់ជា «⚠️ បរាជ័យ» (មុន ៖ បាត់ពីជួរ ហើយសារថា «⏳ កំពុងរក្សាទុក»)។ Server យឺត ឬបណ្តាញដាច់ ហើយក្រោយមក App ផ្ទៀងថាមិនបានរក្សាទុក ➜ កញ្ចប់ត្រឡប់មកជួរដោយខ្លួនឯង។ លទ្ធផលមិនទាន់ដឹង ➜ ដូចមុន។
+- ហាង Supabase · Server ឆ្លើយយឺត ៖ ផ្ទាំងស្កេនបិទដោយ «⏳ កំពុងរក្សាទុក» ហើយពេលចម្លើយមកដល់ App ប្រាប់ «✅ រក្សាទុកបាន» (រួមការព្រមានប្រាក់ ZTO) ឬថាស្ទួន · បរាជ័យ · ជួររវល់ (មុន ៖ ប្រាប់តែពេលរក្សាទុកបាន)។ ជួរ «📥» ៖ កញ្ចប់ដែលចម្លើយយឺតថាមិនបានរក្សាទុក ត្រឡប់មកជួរ (មុន ៖ បាត់ពីជួរ ហើយជាប់ «មិនទាន់មានភស្តុតាងបញ្ចប់»)។
+- «✏️ បំពេញ» ពីជួរ «📥» ៖ Server មិនបានរក្សាទុក (ជួរភ្ញៀវរវល់ · បដិសេធ · ឆ្លើយយឺត · បណ្តាញដាច់) ➜ កញ្ចប់នៅក្នុងជួរ ឬត្រឡប់មកជួរដោយខ្លួនឯង ➜ បំពេញម្តងទៀត (មុន ៖ បាត់ពីជួរ នៅសល់តែសារមួយភ្លែត)។
+- ហាង Supabase · បណ្តាញដាច់ពេលចុចរក្សាទុក ៖ ភ្ជាប់វិញ ➜ App ផ្ទៀងជាមួយ Server ហើយប្រាប់ «មិនបានរក្សាទុក» · កញ្ចប់ត្រឡប់មកជួរ «📥» ➜ សាកម្តងទៀតបាន (មុន ៖ «កុំស្កេនម្ដងទៀត» ជាប់រហូតម្ចាស់ហាងប្រើ PIN)។
+- «យក» ឬ «បើកវិញ» (មួយ Barcode ឬទាំងជួរ) ៖ Server ឆ្លើយក្រោយ ១៥ វិនាទីថាមិនបានរក្សាទុក (ឧ. ឧបករណ៍ផ្សេងកំពុងកែតម្លៃកញ្ចប់នោះ) ➜ App ប្រាប់ ហើយកញ្ចប់នៅដដែលរហូតបុគ្គលិកចុចម្តងទៀត (មុន ៖ App ប្រាប់ថាត្រឡប់ដើមវិញ តែពេលភ្ជាប់វិញ ឬបើក App វាបិទ ឬបើកកញ្ចប់នោះដោយខ្លួនឯង ហើយ «យករួច» ប្តូរតាម · កញ្ចប់ដែលឧបករណ៍ផ្សេងដក ឬលុប ➜ «⏳» នៅជាប់)។
+- ហាង Supabase · «📥 បញ្ចូល» ពីបញ្ជី ZTO ៖ Server ឆ្លើយក្រោយ ៣០ វិនាទីថាមិនបានរក្សាទុក ➜ App ប្រាប់ឲ្យទាញបញ្ជីម្ដងទៀត · ស្ទួន ➜ ប្រាប់ថាស្ទួន (មុន ៖ ស្ងាត់ ហើយ «មិនទាន់មានភស្តុតាងបញ្ចប់» នៅរហូត App ផ្ទៀង)។
+- ចាកចេញ ហើយចូលវិញកណ្ដាលការស្កេន ឬការទាញបញ្ជី ZTO ➜ «មិនទាន់មានភស្តុតាងបញ្ចប់» បាត់ដោយខ្លួនឯង (មុន ៖ នៅរហូតបិទបើក App · ហាង Firebase នៅរហូតម្ចាស់ប្រើ PIN)។
+- ☰ «បញ្ចប់ភស្តុតាងស្កេនរង់ចាំ» ៖ បណ្តាញដាច់ពាក់កណ្តាល ➜ App ទុកភស្តុតាង ហើយបញ្ចប់វាពេលភ្ជាប់វិញ (មុន ៖ លុប ➜ ប្រាក់នៃកញ្ចប់នោះអាចមិនចូលស្ថិតិ ឬ Barcode ជាប់សោ)។
+- បណ្តាញដាច់កណ្តាលការស្កេន ហើយជួរភ្ញៀវនោះកំពុងរក្សាទុកកញ្ចប់ផ្សេង ➜ ភ្ជាប់វិញ App ប្រាប់ «មិនបានរក្សាទុក» ហើយកញ្ចប់ស្កេនម្តងទៀតបាន (មុន ៖ រង់ចាំរហូតជួរនោះទំនេរ · ម្ចាស់ប្រើ ☰ ពេលនោះ ➜ Barcode នៅ «ស្ទួន» រហូត)។
+- ស្វែងរកតាមលេខទូរស័ព្ទ ៖ កន្ទុយលេខដែលចាប់ផ្តើមដោយ 855 (ឧ. «8554» នៃ 097 855 4321) រកឃើញក្នុងបញ្ជីទំព័រដើម (មុន ៖ ទទេ ឬបង្ហាញភ្ញៀវផ្សេង)។ «+855 …» រកឃើញក្នុងលេខស្នើ «បានបញ្ចូលថ្ងៃនេះ» និងបញ្ជីទីតាំង ដូចទំព័រដើម និងធុងសំរាម។
+- ហាង Supabase ៖ ចូលគណនីដែលមិនទាន់បញ្ជាក់អ៊ីមែល ➜ «គណនីនេះមិនទាន់បានបញ្ជាក់ — សូមទាក់ទងអ្នកលក់» (មុន ៖ «ឈ្មោះគណនី ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ» ទោះវាយត្រូវ)។
+- អ្នកយាម ៖ `scan-operation-recovery.test.ts` · `scan-operation-fault-fuzz.test.ts` · `price-operation-resume.test.ts` (Firebase · Supabase) · `logout-state-sentinel.test.ts` · `scan-queue.test.tsx` · `scan-queue-fill-refused.test.tsx` · `scan-queue-fault-fuzz.test.ts` · `zto-list-late-answer.test.tsx` · `supabase-scan-lost-request.test.ts` · `lookup-late-answer-busy.test.ts` · `phone-search-boxes.test.ts` · `close-late-answer.test.ts` · `sdk-surface` ស្គាល់ member តាម `owner.sdk` និង destructuring (ព័ត៌មានលម្អិត ➜ ផ្នែក ២)។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន (គ្រាន់តែ update ZoeW)។
 
 ### ZoeW [2.50.298] — 2026-12-23 · 🧪 QA គ្រប់មុខងារហាង ៖ ថ្ងៃអនាគត · អត្រាប្រាក់ · ថ្ងៃថ្មី · លេខខ្មែរ · ស្កេនគ្មានបណ្ដាញ · ធុងសំរាម (A815–A822)
 
@@ -156,6 +196,7 @@
 - Firebase ៖ ស្កេនពេលបណ្ដាញដាច់មុនការអានដំបូង ➜ គ្មាន «ការស្កេនមិនទាន់ចប់» នៅសល់ ➜ ស្កេនម្តងទៀតបានភ្លាម។ កែលេខទូរស័ព្ទនៃកញ្ចប់ដែលឧបករណ៍ផ្សេងលុប ➜ សារប្រាប់ថាមិនបានកែ។
 - អ្នកយាម ៖ `tools/audit-tools/zoew/tests/shop-function-qa.test.tsx` (ថ្មី ៥០ ៖ លើកូដមុន ធ្លាក់ ៣៥ · ករណីដែលមិនត្រូវប្រែ ១៥ ជាប់ទាំងពីរ)។
 - **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ផ្ទៀងលើឧបករណ៍ពិត ៖ (១) បើក App ចោលឆ្លងអធ្រាត្រ ➜ «ថ្ងៃនេះ» ប្តូរ (២) Airplane mode ➜ ស្កេន ➜ បើកបណ្ដាញវិញ ➜ ស្កេនលេខដដែល ➜ កញ្ចប់ចូល។ ទូរស័ព្ទដែលមាន «ការស្កេនមិនទាន់ចប់» ចាស់ ៖ ម្ចាស់ហាងបញ្ចប់តាមផ្លូវ PIN ដដែល។
+
 ### ZoeW [2.50.297] — 2026-12-23 · ❓ ផ្ទាំងសួរ «បិទ · លុប · បោះបង់» របស់ App ៖ ម៉ាស៊ីនស្កេនមិនឆ្លើយជំនួស (A814)
 
 **ZoeW** (`zoew-v560` ➜ `zoew-v561`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ ម្ចាស់គម្រោងជ្រើស «កែ» ក្រោយ «Test មើល»។
@@ -627,24 +668,52 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-24 · ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (A829–A830 · ZoeW 2.50.300)
+### 2026-12-24 · ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (A855–A856 · ZoeW 2.50.301)
 
-- **A829 · របាស្ថានភាពលើ Android 8–14 (Medium · Android)**៖ `insetsHandling: 'native'` របស់ SystemBars ពឹងលើ edge-to-edge ដែល Android 15+ បង្ខំ តែ Android 8–14 ត្រូវ App ហៅ `EdgeToEdge.enable`។ `android:check` ចាក់សោវានៅភ្លាមក្រោយ `super.onCreate`។
-- **A830 · ឈ្មោះ package SDK 37 (Low · CI)**៖ Google ដាក់ឈ្មោះ `platforms;android-37.0` (មិនមែន `android-37`) ហើយ AGP 9.4 ទាមទារ build-tools ចាប់ពី 36.0.0 ➜ `android-release.yml` ប្រើឈ្មោះទាំងនោះ និង `apksigner` ពី 36.0.0។
+- **A855 · របាស្ថានភាពលើ Android 8–14 (Medium · Android)**៖ `insetsHandling: 'native'` របស់ SystemBars ពឹងលើ edge-to-edge ដែល Android 15+ បង្ខំ តែ Android 8–14 ត្រូវ App ហៅ `EdgeToEdge.enable`។ `android:check` ចាក់សោវានៅភ្លាមក្រោយ `super.onCreate`។
+- **A856 · ឈ្មោះ package SDK 37 (Low · CI)**៖ Google ដាក់ឈ្មោះ `platforms;android-37.0` (មិនមែន `android-37`) ហើយ AGP 9.4 ទាមទារ build-tools ចាប់ពី 36.0.0 ➜ `android-release.yml` ប្រើឈ្មោះទាំងនោះ និង `apksigner` ពី 36.0.0។
 
-### 2026-12-24 · សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» (A823–A828 · A831 · ZoeW 2.50.299 · ZoeKeyGen 2.25.4)
+### 2026-12-24 · សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» (A848–A854 · ZoeW 2.50.300 · ZoeKeyGen 2.25.4)
 
 > វាស់ ៖ ៧៣ មុខ (npm ៤៣ · ក្រៅ npm ៣០) ៖ ១៧ ចុងក្រោយ · ៥៦ មានថ្មីជាង។ ដំឡើង និង build លើ `main` ជាគោលធៀប ➜ update ➜ វាស់ម្តងទៀត ៖ CSS ដូចគ្នាគ្រប់ byte · ក្រាហ្វ chunk ដដែល · `index` 1 404 ➜ 1 412 kB · `supabase-backend` 290 ➜ 295 kB។
 
-- **A823 · Firebase SDK 13.5 ៖ `signOut()` ដែលលុប session មិនបាន ទុក user នៅ login (High · រកឃើញមុន ship)**៖ `@firebase/auth` 1.13.12 ឡើងទៅ លុបពី storage មុន ទើបដាក់ `currentUser = null` ➜ storage បដិសេធ ៖ `auth.currentUser` នៅជា user ចាស់។ `logout-reload-probe` និង `keygen-logout-reload` ធ្លាក់លើ 13.5.1 · ឆ្លងលើ 13.4.0។ ការកែ ៖ `dropSignedOutUser()` ដាក់ `currentUser = null` ខ្លួនឯង ៖ ZoeW ក្នុង `withFirebaseAuthOwnership().signOut` · ZoeKeyGen ក្នុង `logoutApp()` ពេលបរាជ័យ ឬហួសពេល។ តេស្ត ZoeW ហៅតាម wrapper ពិតរបស់ App; ដកការកែ ➜ ធ្លាក់វិញ។
-- **A824 · `@netlify/blobs` 11.1.15 ៖ ការសរសេរមានលក្ខខណ្ឌដែលជួប 5xx ឥឡូវ throw (Medium · Push)**៖ 11.1.3 ត្រឡប់ `modified:true` · `etag` ទទេ។ `updateIndex()` ក្នុង `push-core.mjs` គ្មានការចាប់ ➜ `subscribe()` ឆ្លើយ 500 ហើយទុក subscription ក្រៅ index។ ឥឡូវ throw = មិនបានកត់ ➜ 503 `index:busy` ហើយដក subscription នោះដូចដើម។ ផ្លូវផ្សេង (ZTO Cookie · Palm · journal Sign · license) ចាប់ throw រួច។ តេស្តថ្មីក្នុង `push-server` ៖ ធ្លាក់មុនកែ · ឆ្លងក្រោយកែ។
-- **A825 · `npm audit` ក្នុងឧបករណ៍ build និងបង្កើតហាង (Medium · មិនមែនក្នុង App)**៖ ZoeW ៧ (ធ្ងន់បំផុត ២) · `firebase-provision` ៧ (ធ្ងន់បំផុត ១) ➜ ០។ `dependency-security-test` ឡើងកម្រិតទាបបំផុត ៖ `vite` · `vitest` · `cross-spawn` · `tar` · `ws` · `hono` · `glob` · `minimatch`; `@types/<ឈ្មោះ>` មិនរាប់ជា module នោះ។
-- **A826 · Sentry 11 ៖ `dataCollection` ដែលមិនកំណត់ ប្រមូលទាំងអស់ (High · ឯកជនភាព · រកឃើញមុន ship)**៖ `sendDefaultPii` និង `enableLogs` ត្រូវដកចេញពី SDK ➜ option ចាស់លែងការពារ ៖ IP · cookie · header · query ចេញតាមលំនាំដើម និង `Sentry.logger` ផ្ញើភ្លាម។ `guardedOptions()` បិទគ្រប់វាលលើកលែង `User-Agent` · `beforeSendLog` · `beforeSendMetric` ត្រឡប់ `null` · `attachStacktrace: false`។ វាស់លើ SDK 11.29.0 ពិត ៖ សម្ងាត់ ៨ ប្រភេទ (Setup Link · hash · Referer · cookie · breadcrumb · log · សារកំហុស · password) ចេញ ០។ hash SRI ៖ តម្លៃ `integrity` ផ្លូវការរបស់ docs.sentry.io (CDN បិទក្នុង session នេះ)។
-- **A827 · `firebase-tools` 16 ត្រូវ Java 25 (Low · ឧបករណ៍)**៖ `audit.yml` · `f03-native-diagnostic.yml` · image runner ➜ Java 25; RTDB emulator 4.11.2 សរសេរ និងអានបានលើ Java 25។ `android-release.yml` នៅ Java 21 (Gradle 8.14)។ ម៉ាស៊ីន runner ផ្ទាល់ខ្លួន ៖ rebuild image មុនប្រើ។ `engines` និង `.cmd` ទទួល Node 26 ដែរ។
+- **A848 · Firebase SDK 13.5 ៖ `signOut()` ដែលលុប session មិនបាន ទុក user នៅ login (High · រកឃើញមុន ship)**៖ `@firebase/auth` 1.13.12 ឡើងទៅ លុបពី storage មុន ទើបដាក់ `currentUser = null` ➜ storage បដិសេធ ៖ `auth.currentUser` នៅជា user ចាស់។ `logout-reload-probe` និង `keygen-logout-reload` ធ្លាក់លើ 13.5.1 · ឆ្លងលើ 13.4.0។ ការកែ ៖ `dropSignedOutUser()` ដាក់ `currentUser = null` ខ្លួនឯង ៖ ZoeW ក្នុង `withFirebaseAuthOwnership().signOut` · ZoeKeyGen ក្នុង `logoutApp()` ពេលបរាជ័យ ឬហួសពេល។ តេស្ត ZoeW ហៅតាម wrapper ពិតរបស់ App; ដកការកែ ➜ ធ្លាក់វិញ។
+- **A849 · `@netlify/blobs` 11.1.15 ៖ ការសរសេរមានលក្ខខណ្ឌដែលជួប 5xx ឥឡូវ throw (Medium · Push)**៖ 11.1.3 ត្រឡប់ `modified:true` · `etag` ទទេ។ `updateIndex()` ក្នុង `push-core.mjs` គ្មានការចាប់ ➜ `subscribe()` ឆ្លើយ 500 ហើយទុក subscription ក្រៅ index។ ឥឡូវ throw = មិនបានកត់ ➜ 503 `index:busy` ហើយដក subscription នោះដូចដើម។ ផ្លូវផ្សេង (ZTO Cookie · Palm · journal Sign · license) ចាប់ throw រួច។ តេស្តថ្មីក្នុង `push-server` ៖ ធ្លាក់មុនកែ · ឆ្លងក្រោយកែ។
+- **A850 · `npm audit` ក្នុងឧបករណ៍ build និងបង្កើតហាង (Medium · មិនមែនក្នុង App)**៖ ZoeW ៧ (ធ្ងន់បំផុត ២) · `firebase-provision` ៧ (ធ្ងន់បំផុត ១) ➜ ០។ `dependency-security-test` ឡើងកម្រិតទាបបំផុត ៖ `vite` · `vitest` · `cross-spawn` · `tar` · `ws` · `hono` · `glob` · `minimatch`; `@types/<ឈ្មោះ>` មិនរាប់ជា module នោះ។
+- **A851 · Sentry 11 ៖ `dataCollection` ដែលមិនកំណត់ ប្រមូលទាំងអស់ (High · ឯកជនភាព · រកឃើញមុន ship)**៖ `sendDefaultPii` និង `enableLogs` ត្រូវដកចេញពី SDK ➜ option ចាស់លែងការពារ ៖ IP · cookie · header · query ចេញតាមលំនាំដើម និង `Sentry.logger` ផ្ញើភ្លាម។ `guardedOptions()` បិទគ្រប់វាលលើកលែង `User-Agent` · `beforeSendLog` · `beforeSendMetric` ត្រឡប់ `null` · `attachStacktrace: false`។ វាស់លើ SDK 11.29.0 ពិត ៖ សម្ងាត់ ៨ ប្រភេទ (Setup Link · hash · Referer · cookie · breadcrumb · log · សារកំហុស · password) ចេញ ០។ hash SRI ៖ តម្លៃ `integrity` ផ្លូវការរបស់ docs.sentry.io (CDN បិទក្នុង session នេះ)។
+- **A852 · `firebase-tools` 16 ត្រូវ Java 25 (Low · ឧបករណ៍)**៖ `audit.yml` · `f03-native-diagnostic.yml` · image runner ➜ Java 25; RTDB emulator 4.11.2 សរសេរ និងអានបានលើ Java 25។ `android-release.yml` នៅ Java 21 (Gradle 8.14)។ ម៉ាស៊ីន runner ផ្ទាល់ខ្លួន ៖ rebuild image មុនប្រើ។ `engines` និង `.cmd` ទទួល Node 26 ដែរ។
   Firebase SDK 13.5 ក៏ទាមទារ Node 24.12 ឡើងទៅ ➜ `engines` របស់ ZoeW ៖ `^24.12.0 || >=26.0.0` (ពីមុន 22.17) · `repository-contract-test` ធ្លាក់បើ `engines` សន្យា Node ដែល module ក្នុង lock បដិសេធ។
-- **A828 · ការ build APK ធ្លាក់ ឃើញតែក្រោយ merge (Medium · CI)**៖ PR គ្មាន job ណា compile Android ៖ `android:check` ប្រៀបតែ config ហើយ `android-release.yml` រត់តែលើ `main`។ workflow ថ្មី `android-build-check.yml` ៖ Gradle `assembleRelease` លើ Windows ដូច Release (package SDK អានពី `android-release.yml`) ➜ ផ្ទៀង package · កំណែ · `minSdk` · `targetSdk` ក្នុង APK ➜ បើក App លើ emulator Android 8 · 14 · 16 · 17 (អត្ថបទ App មិនស្ថិតក្រោមរបាស្ថានភាព ឬរបា Back)។ គ្មាន secret · គ្មាន Release។ ការបើក App ឡើងវិញ ៦០ ដងក្នុង Android នីមួយៗ (Capacitor 8 និង 9) ៖ Android 8 · 16 · 17 គ្មានបាត់; Android 14 បាត់ម្តងៗពេល Google Play services ចាប់ផ្តើមឡើងវិញ (`DEPENDENCY DIED`) ព្រោះ WebView 113 របស់ image នោះកាន់ខ្សែ stable ទៅ font provider ➜ មិនមែនកូដ App (WebView 133 ឡើងទៅ គ្មាន) ➜ script បើកឡើងវិញតែពេល Android សរសេរមូលហេតុនេះ ហើយបង្ខំឱ្យ App រស់; មូលហេតុផ្សេង = ក្រហម។
-- **A831 · ខ្សែរមូរ APK ពេលផ្ទាំងកំពុងលេច (Low · Android · រកឃើញដោយ CI)**៖ `modalPopIn` ពង្រីកផ្ទាំងពី 0.92 ➜ `scrollerVisibleRect()` បូក `clientHeight` (មិន scale) លើ `getBoundingClientRect()` (scale) ➜ របា sticky «Sign» មិនត្រូវស្គាល់ ហើយខ្សែគូរលើវាមួយភ្លែត។ ឥឡូវកម្ពស់គុណនឹង scale ពិតពេលខុសគ្នាលើស 1px។ អ្នកយាម ៖ `scroll-thumb.test.tsx` (ធ្លាក់មុនកែ ៖ 704 ≠ 555) · `native:check`។ `native:check` ៖ ផ្ទាំងរំកិល (220 ms) និងប្រអប់លេច រត់តាមម៉ោងពិត តែ checker រុញម៉ោងក្លែង ➜ លើម៉ាស៊ីនលឿន វារមូរពេលនៅសល់ ~2px ហើយធ្លាក់ម្តងៗ (មាននៅ `main` ដែរ); ឥឡូវរង់ចាំចលនាចប់ពិតមុនរមូរ (កម្រិត 1px ដដែល)។
+- **A853 · ការ build APK ធ្លាក់ ឃើញតែក្រោយ merge (Medium · CI)**៖ PR គ្មាន job ណា compile Android ៖ `android:check` ប្រៀបតែ config ហើយ `android-release.yml` រត់តែលើ `main`។ workflow ថ្មី `android-build-check.yml` ៖ Gradle `assembleRelease` លើ Windows ដូច Release (package SDK អានពី `android-release.yml`) ➜ ផ្ទៀង package · កំណែ · `minSdk` · `targetSdk` ក្នុង APK ➜ បើក App លើ emulator Android 8 · 14 · 16 · 17 (អត្ថបទ App មិនស្ថិតក្រោមរបាស្ថានភាព ឬរបា Back)។ គ្មាន secret · គ្មាន Release។ ការបើក App ឡើងវិញ ៦០ ដងក្នុង Android នីមួយៗ (Capacitor 8 និង 9) ៖ Android 8 · 16 · 17 គ្មានបាត់; Android 14 បាត់ម្តងៗពេល Google Play services ចាប់ផ្តើមឡើងវិញ (`DEPENDENCY DIED`) ព្រោះ WebView 113 របស់ image នោះកាន់ខ្សែ stable ទៅ font provider ➜ មិនមែនកូដ App (WebView 133 ឡើងទៅ គ្មាន) ➜ script បើកឡើងវិញតែពេល Android សរសេរមូលហេតុនេះ ហើយបង្ខំឱ្យ App រស់; មូលហេតុផ្សេង = ក្រហម។
+- **A854 · ខ្សែរមូរ APK ពេលផ្ទាំងកំពុងលេច (Low · Android · រកឃើញដោយ CI)**៖ `modalPopIn` ពង្រីកផ្ទាំងពី 0.92 ➜ `scrollerVisibleRect()` បូក `clientHeight` (មិន scale) លើ `getBoundingClientRect()` (scale) ➜ របា sticky «Sign» មិនត្រូវស្គាល់ ហើយខ្សែគូរលើវាមួយភ្លែត។ ឥឡូវកម្ពស់គុណនឹង scale ពិតពេលខុសគ្នាលើស 1px។ អ្នកយាម ៖ `scroll-thumb.test.tsx` (ធ្លាក់មុនកែ ៖ 704 ≠ 555) · `native:check`។ `native:check` ៖ ផ្ទាំងរំកិល (220 ms) និងប្រអប់លេច រត់តាមម៉ោងពិត តែ checker រុញម៉ោងក្លែង ➜ លើម៉ាស៊ីនលឿន វារមូរពេលនៅសល់ ~2px ហើយធ្លាក់ម្តងៗ (មាននៅ `main` ដែរ); ឥឡូវរង់ចាំចលនាចប់ពិតមុនរមូរ (កម្រិត 1px ដដែល)។
 - **ក្លែងដែលតាម SDK ថ្មី**៖ `deleteUser()` របស់ supabase-js 2.121 អាន user (GET) មុនលុប (DELETE) ក្នុងពិដានពេលដដែល ➜ Server ក្លែងក្នុង `supabase-functions-test` ឆ្លើយ GET ដូច Auth ពិត។
+
+### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «វាស់ Checker ទាំងអស់ ក្រែងបៃតងក្លែងក្លាយ ការពារកំហុស app»
+
+- **A823 · ការកែតម្លៃដែលនៅរង់ចាំ បន្តមុនការផ្ទៀង journal ចប់ (Medium · App · គ្មានលុយស្ទួន)**៖ `resumePriceOperations()` សួរ `owner.sdk.recoveryState` តែគ្មាន SDK ណា (Firebase ឬ Supabase) មាន member នេះ ➜ លក្ខខណ្ឌ «រង់ចាំ» មិនដែលរត់ ➜ App អាន Server និងដាក់ការសរសេរចូលជួរ ខណៈការផ្ទៀងកំពុងរត់ ឬជាប់។ រកឃើញពេល `sdk-surface` ចាប់ផ្តើមមើល member តាម `owner.sdk` និង `const { x } = fb`។ **ការកែ** ៖ `withConnectionOwnership()` ផ្តល់ `recoveryState(db)` · ការរាប់ «ជាប់» រត់មុនលក្ខខណ្ឌនោះ ➜ ម៉ឺនុយ ☰ នៅបង្ហាញចំនួន។ អ្នកយាម `price-operation-resume.test.ts` ធ្លាក់លើកូដមុនកែ។
+- **A824 · checker ដែលបៃតងដោយមិនវាស់អ្វី (ឧបករណ៍)**៖ `concurrent-scan-test` ធៀប `undefined` នឹង `undefined` · `pin-prompt-test` វាស់បញ្ជីទទេ · `toast-action-truth-test` · `cleanup-applied-ownership.test.ts` · `collected-mirror-durable.test.ts` · `pickup-reset-pending.test.ts` រកពាក្យដែល App មិនសរសេរ · `dom-hygiene` រាប់ id បាន 0 លើ React · `state-hygiene` មើលតែ `let` · `khmer-timezone-test` មិនស្កេនថ្ងៃតាមឧបករណ៍ · `network-timeout-test` មិនឃើញ `window.fetch` · `stale-write` ឃើញតែ ២ កន្លែងសរសេរ · `payload-schema` មិនឃើញ field ឬ root ដែល rules បដិសេធ · `db-stall-guard-test` មិនឃើញការសរសេរតាម `owner.sdk` · `export-cells-test` · `monthly-report-test` មិនផ្ទៀងទម្រង់ «Text» · ឯកសារ `vendor/` គ្មានអ្នកចាក់សោ hash។ checker ថ្មីចាប់កំហុសដែលចាក់បញ្ចូលទាំងអស់ · checker មុនកែចាប់បាន 0។ អ្នកយាមថ្មីលើ checker ខ្លួនឯង ៖ `checker-coverage` ៦ឃ (ពាក្យខ្មែរដែលការអះអាងរកថា «គ្មាន» ត្រូវមានកូដ App សរសេរពិត) · ១គ (តេស្ត `.cjs` · `.mjs` មានអ្នករត់)។ **រកឃើញបន្ថែម** ៖ `connection-recovery-test` ផ្នែក ZoeKeyGen រកតែឈ្មោះ function · `collected-mirror-fuzz-test` ដែល App បដិសេធប្រតិបត្តិការទាំងអស់ · `session-switch-fuzz.test.ts` មិនដែលប្តូរគណនីក្នុងគម្រោងដដែល · `firebase-config-paste-test` មើលសារតែ ZoeW · `scan-remove-mode-test` រកពាក្យទូលាយពេក · `layout-check` មិនគិតរបារក្រោម · `zto-ci-evidence.mjs` ចាប់តែ 10 ក្នុង 15 · តេស្ត vitest ដែលឆ្លងលើបញ្ជីទទេ លើផ្ទាំងដែលមិនដែលបើក ឬលើ «ការបដិសេធអ្វីក៏បាន»។ **ឈ្មោះធំជាងអ្វីដែលវាស់** (បៃតងពេលឥរិយាបថនោះខូច ➜ ឥឡូវមានតេស្តផ្ទាល់) ៖ `gesture-test` ទាញតែបញ្ជី «ទិន្នន័យ» មិនវាស់ការទាញផ្ទុកឡើងវិញ · `smoke.mjs` · `sw-check.mjs` · `theme-check.mjs` មិនឃើញខ្សែ boot 11 · `native-check.mjs` · `history-window-check.mjs` មិនឃើញការត្រឡប់មក App និងពណ៌របារ · `boot-animation-test` អានសំណាញ់សុវត្ថិភាព ZoeKeyGen ជាអក្សរ · `sentry-load-race-test` វាស់ SDK យឺត មិនមែន SDK ដែលត្រូវបដិសេធ។
+- **A825 · ចន្លោះដែលគ្មានតេស្តណាចាប់ (ឧបករណ៍)**៖ ធ្វើឲ្យ function ម្តងមួយឈប់ធ្វើការ ហើយមើលថាតេស្តណាក្រហម (លេខទី ២ = វិនិច្ឆ័យម្តងមួយថាសមមូល មិនអាចទៅដល់ ឬគ្មានផលដល់អ្នកប្រើ) ៖ ZoeW 6,806 = 6,463 ក្រហម + 343 · Service Worker 104 = 95 + 9 · Netlify 987 = 908 + 79 · ZoeKeyGen 1,146 = 948 + 77 + 121 ក្នុង `qrcode.js` (បណ្ណាល័យភាគីទីបី មិនបានវាស់) · `ZoeW/public` 6 = 6។ ចន្លោះពិតទទួលតេស្ត ៖ សម្អាត · យករួច · ដោះសោ PIN · ស្តារពី ZTO · Palm · Cookie · QR · តារាងអតិថិជន · ក្តារចុច iPhone និង Android · ម៉ាស៊ីនស្កេនក្នុងប្រអប់ COD · ការទាញផ្ទុកឡើងវិញ និងអូសផ្ទាំង · ការផ្ទៀង Key អាជ្ញាប័ណ្ណ · Push · Service Worker ពេលដាច់បណ្តាញ · Import Sheet ពេលប្តូរក្បាលជួរ (លុយ) · ហាងច្រើនសាខាក្រោយ Cookie ផុត · កិច្ចការដែល App រត់ខ្លួនឯង។ Firebase rules 4,379 លក្ខខណ្ឌ ៖ កំហុស 6 ដែលមុននេះបៃតង ឥឡូវក្រហម។ តារាងលុយ (`trashReason` · `isFromDeletion` · `isDeducted` · `closedAt`) ត្រូវបំបែកម្តងមួយ 59 កន្លែង។ លក្ខខណ្ឌតូចៗក្នុងផ្លូវស្កេន (`scan-operation.ts` · `scan-protocol.ts` · ម្តងមួយ ៖ លែងពិនិត្យ · ពិនិត្យជានិច្ច · ដកមួយជួរ · ប្តូរតម្លៃ) 907 = 801 ក្រហម + 106 (មានការពារជាន់ទី ២ ដែលតេស្តចាប់ · មិនអាចទៅដល់ · គ្មានផល) ៖ អ្នកយាមថ្មី `scan-protocol-shape.test.ts` · `scan-operation-parts.test.ts` · `scan-operation-save.test.ts` · `scan-operation-recovery.test.ts` · `scan-operation-import.test.ts` (Server ក្នុងអង្គចងចាំ ដែលកាត់បណ្តាញបានគ្រប់ជំហាន) ➜ រកឃើញ A844។ **Checker** ៖ គ្រប់ឈ្មោះដែល `run-all.sh` រត់ បានក្រហមយ៉ាងតិចម្តងលើកំហុសពិត (`supabase-audit-archive-test` ៖ កំហុស 3 ដែលវាចាក់ខ្លួនឯង)។ ការការពារពីរជាន់ ៖ ដកការស្គាល់ `op_id` ដដែលពី Server ➜ `supabase-money-multishop-test` នៅបៃតង ព្រោះ CAS ទប់លុយ (`supabase-datastore-test` ចាប់វា) · ដក CAS ➜ វាក្រហម។
+- **A826 · អត្ថបទផ្ទាំងសួរនៅសល់ក្រោយចាកចេញ (Low · App · ទិន្នន័យអតិថិជន)**៖ `uiState.askQuestion` ផ្ទុកសំណួរដែលមាន Barcode ហើយ `clearSensitiveModalFields()` មិនសម្អាតវា ➜ គណនីបន្ទាប់លើឧបករណ៍ដដែលនៅមានអត្ថបទនោះក្នុង state។ `logout-state-sentinel.test.ts` រាយឈ្មោះ state គ្រប់វាលដោយខ្លួនឯង ➜ ក្រហមភ្លាមពេលមុខងារផ្ទាំងសួរចូល។
+- **A827 · កញ្ចប់បាត់ពីជួរ «📥» ពេលវាមិនបានរក្សាទុក (Medium · App · Firebase · គ្មានលុយខុស)**៖ ការស្កេនដែលផ្ទៀងថាមិនបានរក្សាទុក (operation `cancelled` ៖ Server បដិសេធការសរសេរប្រវត្តិ · ជួរភ្ញៀវជាប់ `scanPending` របស់ឧបករណ៍ផ្សេង · transaction មិន commit) ឆ្លើយ `'unknown'` ដូចលទ្ធផលមិនដឹង ➜ `importScanQueue()` លុបកញ្ចប់ចេញពីជួរ ហើយសារសរុបថា «⏳ កំពុងរក្សាទុក 1»។ កញ្ចប់គ្មាននៅក្នុងបញ្ជីណាមួយ ក្រៅពីលេខក្នុង toast មួយភ្លែត។ **ការកែ** ៖ `finishCancelledScan()` ហៅ `returnCancelledScan()` ដែលធៀបលេខ operation ➜ ជួរទុកកញ្ចប់ ឬយកវាមកវិញ ពេលការឆ្លើយយឺត ឬការស្តារផ្ទៀងចប់ (លេខដែលមានក្នុងប្រវត្តិរួច · ការស្កេនផ្ទាល់ · លេខស្ទួន ➜ មិនចូលជួរ)។ អ្នកយាម `scan-queue.test.tsx` ៖ ៥ ករណីធ្លាក់លើកូដមុនកែ · បំបែកការកែ ១១ កន្លែង ➜ ក្រហមទាំង ១១។
+- **A828 · ប្រអប់ស្វែងរក ៥ ប្រើច្បាប់លេខទូរស័ព្ទ ៣ ផ្សេងគ្នា (Low · App · គ្មានលុយខុស)**៖ ទំព័រដើមបំប្លែង «855…» ទៅ «0…» មុនរក ➜ កន្ទុយ «8554321» នៃ 0978554321 ក្លាយជា «04321» ➜ បញ្ជីទទេ ខណៈលេខស្នើខាងក្រោមបង្ហាញភ្ញៀវនោះ · «855» បង្ហាញគ្រប់កញ្ចប់ (ទំព័រដើម · ធុងសំរាម)។ លេខស្នើ «បានបញ្ចូលថ្ងៃនេះ» និងបញ្ជីទីតាំង មិនស្គាល់ «+855 …» (A821 កែតែធុងសំរាម)។ គ្មានតេស្តណាផ្ទៀងលេខ លំដាប់ ឬប្រាក់ដែលបញ្ជីទាំង ២ នោះបង្ហាញ។ **ការកែ** ៖ ច្បាប់តែមួយ ៖ «+855…» = លេខខ្មែរ · «855…» គ្មានសញ្ញា + = កន្ទុយលេខ ឬលេខខ្មែរ។ អ្នកយាម `phone-search-boxes.test.ts` (ប្រអប់ ៥ × ១៤ សំណួរ) ៖ ២៤ ករណីធ្លាក់លើកូដមុនកែ · `entry-list-rows.test.ts` ផ្ទៀងជួរ លំដាប់ និងប្រាក់។
+- **A829 · checker ប្លង់វាស់ដោយ font ដែលអតិថិជនមិនដែលឃើញ (ឧបករណ៍)**៖ App ទាញ Kantumruy Pro និង Inter ពី Google Fonts តែ checker browser កាត់បណ្តាញទាំងអស់ ➜ CI វាស់ដោយ Khmer Unifont ហើយ screenshot ពី session ក៏ខុស font (ម្ចាស់គម្រោងរាយការណ៍)។ វាស់អត្ថបទ ៣៥៤ កន្លែង ៖ ២ ភាគ ៣ ខុសទទឹងលើស ៥% (៣២០px ៖ ២៣៤ · ៣៩០px ៖ ២៣៨ · ១២៨០px ៖ ២៥៦) · ៣៧–៦៩ ខុសកម្ពស់។ ប្លង់ App ជាប់លើ font ពិត (គ្មានអ្វីលើសអេក្រង់) តែ checker ៣ មានសន្មតខុស ៖ `keygen-modal-scroll-test` (ទំព័រវែងជាងពិត) · `modal-keyboard-test` · `modal-keyboard-device-test` (ផ្ទាំងវែងលើស iPad · iPad គ្មានរបារខាងលើ)។ **ការកែ** ៖ `prepare-audit-cache.sh fonts` ដំឡើង font តាម link របស់ `ZoeW/index.html` (CI · session · runner ផ្ទាល់ខ្លួន) · `layout-check` ធ្លាក់ពេល STRICT បើ font ពិតខ្វះ · `repository-contract-test` រក្សាជំហាន CI នោះ។
+- **A830 · ហាង Supabase ៖ ចម្លើយយឺតថា «មិនបានរក្សាទុក» បាត់ស្ងាត់ (Medium · App · Supabase · គ្មានលុយខុស)**៖ ផ្ទាំងស្កេនរង់ចាំ ១៥ វិនាទី រួចបិទដោយ «⏳ កំពុងរក្សាទុក … សូមកុំស្កេនម្ដងទៀត»។ Server ឆ្លើយក្រោយនោះថា ស្ទួន · បដិសេធ · ជួររវល់ · មិនដឹង ➜ App ស្ងាត់ ➜ បុគ្គលិកគិតថាកញ្ចប់រក្សាទុករួច · រក្សាទុកបានយឺត ➜ ខ្វះការព្រមានពេលប្រាក់ ZTO ខុសពីតម្លៃបានបញ្ចូល (ហាង Firebase មានទាំងពីរ)។ ជួរ «📥» មិនដែលអានចម្លើយក្រោយ ៣០ វិនាទី ➜ កញ្ចប់ដែល Server បដិសេធបាត់ពីជួរ ហើយភស្តុតាងនៅ HOLD រហូត (គ្មាន operation លើ Server ឲ្យការស្តារផ្ទៀង)។ **ការកែ** ៖ លទ្ធផលប្រាប់តាមសារតែមួយ ទាំងឆ្លើយទាន់ និងយឺត · ចម្លើយយឺតរបស់ដុំបិទភស្តុតាងដែលមិនបានសរសេរ ហើយដាក់កញ្ចប់ត្រឡប់មកជួរ (ស្ទួន ➜ ប្រាប់ មិនចូលជួរ · បានសរសេរ ឬមិនដឹង ➜ ការស្តារដដែល)។ អ្នកយាម `lookup-late-answer-busy.test.ts` · `scan-queue.test.tsx` ៖ ៩ ករណីធ្លាក់លើកូដមុនកែ · បំបែកការកែ ១១ កន្លែង ➜ ក្រហមទាំង ១១។ ការទាញបញ្ជី ZTO មានចន្លោះដដែល ➜ A841។
+- **A831 · checker ចលនាផ្ទាំងធ្លាក់ពេល runner គាំង (ឧបករណ៍ · ក្រហមក្លែងក្លាយ)**៖ `modal-keyboard-device-test` លើ CI ៖ ចន្លោះស៊ុមមួយ 467ms គ្របចលនា 250ms ទាំងមូល ➜ គ្មានស៊ុមកណ្តាល ➜ ធ្លាក់ ទោះ App រអិលត្រឹមត្រូវ (១ ដងក្នុង ៦០ run ដែលធ្លាក់ចុងក្រោយ)។ **ការកែ** ៖ កាតផ្លាស់ទីក្នុងចន្លោះស៊ុម ≥ ពាក់កណ្តាល `MODAL_GLIDE_MS` ➜ វាស់ផ្ទាំងនោះម្តងទៀត ≤ ៣ ដង។ សាកពិត ៖ គាំងម្តង ➜ checker ចាស់ធ្លាក់ ថ្មីជាប់ · គាំងគ្រប់លើក ➜ ធ្លាក់ · App គ្មានចលនា (លោតភ្លាម) ➜ ធ្លាក់គ្រប់ផ្ទាំង។
+- **A832 · «យក» ដែល Server បដិសេធយឺត ➜ ការស្តារបិទកញ្ចប់ដោយខ្លួនឯង (Medium · App · Firebase និង Supabase · ចំនួន «យករួច»)**៖ ចុច «យក» ➜ App រង់ចាំ ១៥ វិនាទី រួចប្រាប់ «⏳ បណ្តាញឆ្លើយមិនចេញ»។ ចម្លើយ `committed: false` ដែលមកក្រោយនោះ ត្រូវអានជា «បរាជ័យមិនដឹងមូលហេតុ» ៖ ជួរក្នុង App ត្រឡប់ដើម ហើយសារថា «ត្រឡប់ដើមវិញ» តែបំណងនៅ `started` ក្នុង journal ➜ ការស្តារបន្ទាប់ (ភ្ជាប់វិញ · បើក App) បិទកញ្ចប់ ហើយបូក «យករួច» ទោះបុគ្គលិកជឿថាមិនទាន់យក · «បើកវិញ» ដូចគ្នា (កញ្ចប់បើកដោយខ្លួនឯង) · កញ្ចប់ដែលឧបករណ៍ផ្សេងដក ឬលុប ➜ បំណងជាប់ `recovery-pending` រហូត។ ចម្លើយទាន់ពេលត្រឹមត្រូវរួចហើយ ដូច្នេះ **ការកែ** ៖ ចម្លើយយឺតរត់ `settleBarcodeClose()` / `settleClose()` ដដែល។ ការដក · លុប · កែលេខ · សម្អាត អានចម្លើយយឺតត្រឹមត្រូវពីមុន។ អ្នកយាម `close-late-answer.test.ts` (៤២ ករណី ៖ ២ ប៊ូតុង × យក/បើកវិញ × ៤ ការប្តូរលើ Server × ទាន់ពេល/យឺត · មិនដឹង · ចុះយឺត) ៖ ១៨ ធ្លាក់លើកូដមុនកែ។ រកឃើញពេលសរសេរតេស្តសម្រាប់ callback ពីរដែលគ្មានតេស្តណាធ្លាប់រត់។
+- **A833 · runner ពីរដំឡើង font ព្រមគ្នា ➜ មួយធ្លាក់ (ឧបករណ៍ · ក្រហមក្លែងក្លាយ)**៖ `prepare-audit-cache.sh fonts` (A829) ដំឡើងក្រៅសោ `flock` ដែលជំហាន cache ផ្សេងប្រើ ➜ runner ច្រើនលើម៉ាស៊ីនតែមួយប្តូរឯកសារដដែលព្រមគ្នា ៖ ១ runner ក្នុង ២៤០ ធ្លាក់។ **ការកែ** ៖ ការដំឡើងរត់ក្នុងសោដដែល ➜ ០ ក្នុង ៤៨០។ `repository-contract-test` ធ្លាក់បើជំហាននោះចេញពីសោ។
+- **A834 · គណនី Supabase មិនទាន់បញ្ជាក់ ➜ App ថា «ពាក្យសម្ងាត់មិនត្រឹមត្រូវ» (Low · App · Supabase)**៖ Server ឆ្លើយ `email_not_confirmed` ជាមួយស្ថានភាព 400 ហើយ `authErrorMessage()` ពិនិត្យ 400 មុន ➜ សាររបស់គណនីមិនទាន់បញ្ជាក់មិនដែលចេញ ➜ បុគ្គលិកប្តូរពាក្យសម្ងាត់ដោយឥតប្រយោជន៍។ គណនីដែលហាងបង្កើតតាមកូដអញ្ជើញបញ្ជាក់រួចជានិច្ច ➜ ប៉ះតែគណនីដែលបង្កើតដោយដៃក្នុងផ្ទាំង Supabase។ **ការកែ** ៖ ពិនិត្យលេខកូដមុនស្ថានភាព។ អ្នកយាម `supabase-sdk-edges.test.ts` (សារនៃកំហុសចូលគណនី) ធ្លាក់លើកូដមុនកែ។
+- **A835 · vitest ប្រើកូដចាស់ពី cache ➜ តេស្តបៃតងលើកូដខូច (ឧបករណ៍)**៖ vitest រក្សាកូដដែលបម្លែងរួចទុកឆ្លងការរត់ (`fsModuleCache` បើកតាមលំនាំដើម)។ ឯកសារដែលរក្សាទុកពេល vitest កំពុងចាប់ផ្តើម ➜ កូដចាស់ស្ថិតក្រោមសោរបស់ឯកសារថ្មីរហូត ➜ ការរត់បន្ទាប់វាស់កូដខុស។ សាកពិត ៖ បើក cache ➜ ខុស 2 ក្នុង 3 ជុំ (កូដខូចចេញបៃតង 1 · កូដល្អនៅក្រហម 1) · បិទ ➜ ខុស 0 ក្នុង 12 ជុំ។ **ការកែ** ៖ `fsModuleCache: false` ក្នុង `vitest.config.mts` (ការរត់មួយឯកសារ 1.5 ➜ 3.2 វិនាទី) · `zoew-suite-diagnostics.test.ts` ធ្លាក់បើ cache ត្រូវបើកវិញ។ CI ដំឡើងថ្មីរាល់ run ➜ សាលក្រម CI ចាស់មិនប៉ះ។
+- **A836 · «✏️ បំពេញ» ពីជួរ «📥» ៖ Server មិនបានរក្សាទុក ➜ កញ្ចប់បាត់ពីជួរ (Medium · App · Firebase និង Supabase · គ្មានលុយខុស)**៖ A827 និង A830 កែតែប៊ូតុង «📥 បញ្ចូល»។ ផ្លូវបំពេញដោយដៃ (`fillScanQueueRow()` ➜ `confirmPhone()`) រាយការណ៍ `'pending'` ទាំងលទ្ធផលមិនដឹង និងលទ្ធផលដែលផ្ទៀងថាមិនបានរក្សាទុក ហើយភស្តុតាងរបស់វាមាន mode `'interactive'` ➜ ជួរលុបកញ្ចប់ ហើយគ្មានផ្លូវណាដាក់វាមកវិញ ៖ Supabase «busy» · «held» ទាន់ពេល · «busy» · «held» · «failed» · «bad_request» ក្រោយ ១៥ វិនាទី · Firebase បដិសេធការសរសេរប្រវត្តិ · ផ្ទៀង Barcode ស្ទួនមិនបាន · ការអានដំបូងបរាជ័យ។ រកឃើញពេលពិនិត្យ diff ទាំងមូលធៀប main ដូចវាខុស។ **ការកែ** ៖ ការបំពេញពីជួរប្រើ `SCAN_QUEUE_MODE` ដូច «📥 បញ្ចូល» · រាល់កន្លែងដែលបិទភស្តុតាងជា «មិនបានរក្សាទុក» ហៅ `returnCancelledScan()` · បិទទាន់ពេល ➜ `'unsaved'` ហើយជួរទុកកញ្ចប់តាមសភាពដើម (គ្មានលេខទូរស័ព្ទ ➜ នៅ «⚠️» មិនក្លាយជា «រកឃើញ»)។ ផ្ទាំងស្កេនធម្មតា និង «📋 បញ្ចូលច្រើន» មិនប្រែ។ អ្នកយាម `scan-queue-fill-refused.test.tsx` ៖ ១៣ ក្នុង ២០ ធ្លាក់លើកូដមុនកែ · បំបែកការកែ ១២ កន្លែង ➜ ក្រហមទាំង ១២។ តេស្តដដែលបំពេញចន្លោះ A830 ៖ ដុំ «📥 បញ្ចូល» ឆ្លើយយឺត «bad_request» · ការត្រឡប់មកជួរក្រោយបិទបើក App។ លំដាប់លេខស្នើ (A828) ទទួលតេស្តក្នុង `phone-search-boxes.test.ts`។
+- **A837 · Supabase ៖ សំណើរក្សាទុកដាច់មុនដល់ Server ➜ ភស្តុតាងជាប់រហូត កញ្ចប់បាត់ពីជួរ (Medium · App · Supabase · គ្មានលុយខុស)**៖ Supabase រក្សាទុកដោយសំណើតែមួយ (`zoe_scan_commit_v3`) ដែលគ្មាន journal មុន ➜ បណ្តាញដាច់ = គ្មានអ្វីលើ Server ➜ ការស្តារអានឃើញ «គ្មាន» ហើយរក្សាភស្តុតាងទុករហូត · បុគ្គលិកត្រូវបានហាមស្កេនម្តងទៀត។ កំណត់ត្រា «គ្មាន» តែម្នាក់ឯងមិនមែនភស្តុតាងទេ (សំណើអាចនៅតាមផ្លូវ) ➜ **ការកែ** ៖ ការស្តារសរសេរ `admitted` រួច `cancelled` (ជំហានដែល rules អនុញ្ញាតរួច) ➜ សំណើដដែលដែលមកយឺតលែងអាចបូកប្រាក់ · សំណើដែលមកចន្លោះជំហានទាំងពីរ ➜ រក្សាទុកម្តងគត់ ហើយការបោះបង់ត្រូវបដិសេធ (`supabase-scan-commit.pg.test.ts` លើ PostgreSQL ពិត)។ កូដ និងតេស្តដូចការកែដដែលក្នុង PR #510 ➜ ចូលរួមគ្នាដោយមិនខុសន័យ។ អ្នកយាម `supabase-scan-lost-request.test.ts` ៖ ១១ ក្នុង ១៤ ធ្លាក់លើកូដមុនកែ · បំបែកការកែ ៧ កន្លែង ➜ ក្រហមទាំង ៧។
+- **A838 · «ស្ទួន» ព្រោះការងារចាស់របស់ខ្លួនឯង ➜ កញ្ចប់បាត់ពីជួរ «📥» (Low · App · Firebase · បណ្តាញដាច់ៗ · គ្មានលុយខុស)**៖ បណ្តាញដាច់ពេលដោះស្រាយសោ Barcode ➜ ការងារទី ១ កាន់សោលើ Server ដោយលទ្ធផលមិនដឹង ហើយកញ្ចប់នៅក្នុងជួរ។ ចុច «📥 បញ្ចូល» ម្តងទៀត (ឬចុចពេលផ្ទាំង «✏️» កំពុងរក្សាទុកកញ្ចប់ដដែល) ➜ ការងារទី ២ ទទួល «ស្ទួន» ពីសោរបស់ការងារទី ១។ បើការងារទី ១ ត្រូវបោះបង់នៅចន្លោះនោះ `returnCancelledScan()` មិនប៉ះជួរ (លេខ operation ខុស) ហើយ «ស្ទួន» លុបកញ្ចប់ ➜ គ្មានអ្នកណារក្សាទុក។ រកឃើញដោយសាកលំដាប់ចៃដន្យលើបណ្តាញខូច ៖ ៧ ក្នុង ៧៥០ លើ Firebase · ០ ក្នុង ៧៥០ លើ Supabase។ **ការកែ** ៖ ជួរកត់ថាការងារចាស់ត្រូវបោះបង់ ➜ «ស្ទួន» នោះរាប់ជា «បរាជ័យ» ហើយកញ្ចប់នៅក្នុងជួរ · ឧបករណ៍ផ្សេងកាន់សោពិត ➜ ចេញពីជួរដដែល។ អ្នកយាម `scan-queue-fill-refused.test.tsx` (៣ ករណី ៖ ២ ធ្លាក់លើកូដមុនកែ · បំបែកការកែ ៤ កន្លែង ➜ ក្រហមទាំង ៤) · `scan-queue-fault-fuzz.test.ts` (ថ្មី ៖ ១២០ លំដាប់ចៃដន្យ × ២ backend ៖ កញ្ចប់នៅកន្លែងតែមួយ · ប្រាក់ស្មើប្រវត្តិ · គ្មានភស្តុតាងជាប់) ធ្លាក់លើ c309c91។
+- **A839 · លេខ និង COD ដែលបុគ្គលិកវាយ បាត់ ពេលរក្សាទុកមិនបាន ➜ «📥 បញ្ចូល» រក្សាទុកតម្លៃចាស់ពី Lookup (Medium · App · Firebase និង Supabase · ប្រាក់អាចខុស តែរបៀប Sheet ដែលកែ COD បាន)**៖ (១) ចុច «✏️» លើកញ្ចប់ដែលរកឃើញ ($2) ➜ វាយ $7 និងលេខថ្មី ➜ Server មិនបានរក្សាទុក ➜ ជួរបង្ហាញ $2 និងលេខចាស់វិញ ➜ «📥 បញ្ចូល» រក្សាទុក $2 (កើតពេល A836 ទុកកញ្ចប់ក្នុងជួរ · មុននោះកញ្ចប់បាត់ទាំងមូល)។ (២) Firebase ៖ ផ្ទាំង «✏️» បិទក្រោយយកសោ Barcode ហើយការរក្សាទុកបន្តនៅខាងក្រោយ តែជួរនៅ «រកឃើញ» ➜ ចុច «📥 បញ្ចូល» ពេលនោះ យកកញ្ចប់ដដែលដោយតម្លៃចាស់ (មានក្នុង main ដែរ)។ **ការកែ** ៖ ចុច «យល់ព្រម» ➜ ជួរទទួលតម្លៃដែលវាយភ្លាម ហើយកញ្ចប់ជា «⏳ កំពុងរក្សាទុក» រហូតចប់ · មិនបានរក្សាទុក ➜ «រកឃើញ» ដោយតម្លៃដែលវាយ (គ្មានលេខ ➜ «⚠️») · កញ្ចប់ត្រឡប់មកជួរពីការស្តារ ➜ តម្លៃដែលវាយដដែល · ស្កេនថ្មី ឬចេញពីគណនី ➜ ភ្លេចតម្លៃនោះ · ការបញ្ចូលកញ្ចប់ផ្សេងចប់ មិនប៉ះកញ្ចប់ដែល «✏️» កំពុងរក្សាទុក។ បិទបើក App ➜ ជួររក្សាតែលេខ Barcode ដូចមុន ➜ Lookup រកម្តងទៀត ហើយបុគ្គលិកឃើញតម្លៃនោះមុនបញ្ចូល។ អ្នកយាម `scan-queue-fill-refused.test.tsx` (១៣ ករណី ៖ ៩ ធ្លាក់លើកូដមុនកែ · បំបែកការកែ ១៥ កន្លែង ➜ ក្រហមទាំង ១៥) · `scan-queue-fault-fuzz.test.ts` (COD ដែលវាយចៃដន្យ ៖ តម្លៃចុងក្រោយត្រូវជាតម្លៃដែលវាយ ៖ ២៩ ក្នុង ១២០ លំដាប់លើ Firebase ខុសមុនកែ · ០ ក្នុង ៤,០០០ ក្រោយកែ)។
+- **A840 · ចូលគណនីដដែលវិញ ពេល «📥 បញ្ចូល» កំពុងរង់ចាំ Supabase ➜ «មិនទាន់មានភស្តុតាងបញ្ចប់» ជាប់រហូតបិទបើក App (Low · App · Supabase · មានក្នុង main ដែរ · គ្មានលុយខុស)**៖ session ប្តូរ ➜ `importScanQueue()` ឈប់ដោយមិនលែងភស្តុតាង និងសោ `navigator.locks` ➜ ការស្តារក្នុង session ថ្មីរំលងវា។ បើ session ប្តូរពេលកំពុងរៀបចំ កញ្ចប់បន្ទាប់យកភស្តុតាងក្នុង session ថ្មី តែគ្មានអ្នកណាបិទវា។ **ការកែ** ៖ session ប្តូរ ➜ ឈប់រៀបចំ ហើយលែងភស្តុតាងភ្លាម (សំណើដែលផ្ញើរួច ➜ លែងពេលសំណើនោះចប់) ➜ ការស្តារផ្ទៀងជាមួយ Server ៖ បានរក្សាទុក ➜ ប្រវត្តិ · មិនបាន ➜ កញ្ចប់នៅក្នុងជួរ។ អ្នកយាម `scan-queue-fill-refused.test.tsx` (៣ ករណី ធ្លាក់ទាំង ៣ លើកូដមុនកែ · បំបែកការកែ ៤ កន្លែង ➜ ក្រហមទាំង ៤) · `scan-queue-fault-fuzz.test.ts` (ចូលគណនីវិញចៃដន្យលើ Supabase)។ ការទាញបញ្ជី ZTO ➜ A841 · Firebase ➜ A842។
+- **A841 · ទាញបញ្ជី ZTO លើ Supabase ៖ ចម្លើយយឺតគ្មានអ្នកអាន · ចូលគណនីវិញ ➜ «មិនទាន់មានភស្តុតាងបញ្ចប់» ជាប់ (Low · App · Supabase · មានក្នុង main ដែរ · គ្មានលុយខុស)**៖ សំណើម្ចាស់គម្រោង (2026-12-24) ៖ «កែចន្លោះ 2 សិន» ក្រោយសួរថាអនុញ្ញាតឲ្យកែ `zto-list-sync.ts` (LOCK)។ លំនាំដដែលនឹង A830 និង A840 ៖ (១) ក្រោយ ៣០ វិនាទី គ្មានអ្នកអានចម្លើយ ➜ ដុំដែល Server បដិសេធ ឬស្ទួន នៅ HOLD ហើយបុគ្គលិកមិនដឹង; (២) session ប្តូរ ➜ ការបញ្ចូលឈប់ដោយមិនលែងសោ `navigator.locks` ➜ ការស្តាររំលងភស្តុតាងដរាបផ្ទាំងបើក។ **ការកែ** ៖ ចម្លើយយឺតចូល `settleLateScanAnswer()` តែមួយជាមួយជួរ «📥» (សារប្រាប់ឲ្យទាញបញ្ជីម្ដងទៀត) · session ប្តូរមុនផ្ញើ ➜ បិទ ឬលែងភស្តុតាងភ្លាម · ក្រោយផ្ញើ ➜ លែងពេលសំណើចប់។ អ្នកយាម `zto-list-late-answer.test.tsx` (១៨ ករណី ៖ ១៣ ធ្លាក់លើកូដមុនកែ · ៥ ទិសផ្ទុយ) · បំបែកការកែ ១០ កន្លែង ➜ ក្រហម ៩ (មួយទៀត ៖ លែងសោពេលសំណើចប់ក្នុង session ដដែល ដែលផ្លូវធម្មតាលែងដែរ)។ sha256 ថ្មីក្នុង `zto-lock.test.ts`។
+- **A842 · Firebase ៖ ចូលគណនីវិញមុន App ផ្ញើអ្វី ➜ «មិនទាន់មានភស្តុតាងបញ្ចប់» ជាប់រហូតម្ចាស់ប្រើ PIN (Low · App · Firebase · មានក្នុង main ដែរ · គ្មានលុយខុស)**៖ `claimScanOperation()` ដឹងថាវាមិនបានផ្ញើអ្វី (ការអានដំបូងមិនចប់ · A820) តែបិទភស្តុតាងមិនបាន ព្រោះ session ប្តូររួច ➜ ការស្តារក្នុង session ថ្មីឃើញ Server គ្មាន operation ➜ HOLD តាមច្បាប់ (គ្មានកំណត់ត្រា = មិនមែនភស្តុតាង)។ **ការកែ** ៖ id នៃការស្កេននោះនៅក្នុង `unsentScans` (អង្គចងចាំ · រស់ឆ្លងការចាកចេញ) ➜ ការស្តាររបស់គណនី និងហាងដដែលបិទវា ហើយប្រាប់ «មិនបានរក្សាទុក» · គណនីផ្សេងមិនប៉ះ · កញ្ចប់ពីជួរ «📥» នៅក្នុងជួរតែមួយ។ បិទ App ពេលនោះ ➜ គ្មានភស្តុតាងក្នុងអង្គចងចាំ ➜ នៅ HOLD ដូចមុន ➜ ☰ «បញ្ចប់ភស្តុតាងស្កេនរង់ចាំ»។ អ្នកយាម `scan-queue-fill-refused.test.tsx` (៩ ករណី ៖ ៦ ធ្លាក់លើកូដមុនកែ · ៣ ទិសផ្ទុយ) · `scan-queue-fault-fuzz.test.ts` (ចូលគណនីវិញចៃដន្យលើ Firebase ដែរ) · បំបែកការកែ ៧ កន្លែង ➜ ក្រហមទាំង ៧ · លំដាប់ចៃដន្យ ៩ ៦០០ ស្អាត។
+- **A843 · កញ្ចប់កំពុងរក្សាទុក លេចក្នុងជួរ «📥» វិញ ➜ COD ដែលវាយក្រោយនោះមិនចូល (Low · App · Firebase · តែក្នុង branch នេះ ចាប់ពី A827 · គ្មានលុយខុសរវាងប្រវត្តិ និងស្ថិតិ)**៖ រកឃើញពេលជុំទី ១ លើ `4b2f1d1e` (លំដាប់ចៃដន្យ ១ ក្នុងចំនួនរាប់ម៉ឺន)។ ការព្យាយាមទី ១ មិនដឹងលទ្ធផល ➜ «📥 បញ្ចូល» ម្ដងទៀត ➜ ទី ២ កំពុងរក្សាទុក (លើស ១៥ វិនាទី) ➜ ការស្តារបោះបង់ទី ១ ➜ `returnCancelledScan()` ដាក់កញ្ចប់ត្រឡប់មកជួរ ខណៈទី ២ នៅលើផ្លូវ។ បុគ្គលិកបំពេញ COD ថ្មី ➜ ទី ២ ចប់មុន ➜ ប្រវត្តិមានតម្លៃទី ២ ហើយ App ប្រាប់តែ «បានបញ្ចូលរួចហើយ»។ **ការកែ** ៖ `sameScanIsLive()` ៖ ការស្កេនពីជួរនៃ Barcode ដដែល កំពុងរក្សាទុក ➜ មិនដាក់កញ្ចប់ត្រឡប់មកជួរ; ទី ២ ចប់ដោយមិនបានរក្សាទុក ➜ វាដាក់មកវិញដោយខ្លួនឯង។ អ្នកយាម `scan-queue-fill-refused.test.tsx` (៤ ករណី ៖ ១ ធ្លាក់លើកូដមុនកែ · ៣ ទិសផ្ទុយ) · បំបែកការកែ ៤ កន្លែង ➜ ក្រហមទាំង ៤។ **នៅដដែល** ៖ ចូលគណនីវិញកណ្ដាលការរក្សាទុក ហើយវាយ COD ថ្មីភ្លាម ➜ សំណើដែលផ្ញើរួចអាចឈ្នះ (App ប្រាប់ «បានបញ្ចូលរួចហើយ»)។
+- **A844 · ☰ «បញ្ចប់ភស្តុតាងស្កេនរង់ចាំ» ៖ បណ្តាញដាច់ពាក់កណ្តាល ➜ ភស្តុតាងត្រូវលុប ទោះ Server អាចបញ្ចប់ការស្កេន (Medium · App · Firebase និង Supabase · មានក្នុង main ដែរ)**៖ រកឃើញពេលសរសេរតេស្តឲ្យលក្ខខណ្ឌស្កេននីមួយៗ (A825)។ ផ្លូវចេញរបស់ម្ចាស់ត្រូវលុបតែភស្តុតាងដែលការស្តារពេញលេញបញ្ជាក់ថាបញ្ចប់មិនបាន ហើយសាកម្ដងទៀតពេលបណ្តាញដាច់។ តែមានតែការអានដំបូងប៉ុណ្ណោះដែលរាប់ការដាច់ជា «មិនទាន់ដឹង»; ការអានទី ២ ឡើងទៅ និងការសរសេរ (បោះបង់ · បញ្ចប់ · បញ្ជាក់លើ Supabase) រាប់វាជា «ជាប់ពិត» ➜ ភស្តុតាងបាត់ពីម៉ាស៊ីន ខណៈ operation នៅ `admitted` ឬ `prepared` លើ Server ៖ Barcode ជាប់សោ ឬជួរមានសញ្ញារង់ចាំ ហើយប្រាក់នៃកញ្ចប់នោះមិនចូលស្ថិតិ គ្មានអ្វីនៅសល់មកបញ្ចប់វា។ Supabase ៖ នាឡិកា Server មិនទាន់ប្រាកដ (ទូរស័ព្ទទើបភ្ញាក់) ក៏ដូចគ្នា។ **ការកែ** ៖ ការដាច់ ឬនាឡិកាមិនប្រាកដ = «មិនទាន់ដឹង» ➜ សាកម្តងទៀត រួចទុក; Server បដិសេធ (`permission_denied`) ឬឆ្លើយច្បាស់ = «ជាប់ពិត» ➜ ម្ចាស់លុបបានដូចមុន។ អ្នកយាម `scan-operation-recovery.test.ts` ៖ កាត់បណ្តាញម្តងមួយជំហាន ក្នុង ៥ ស្ថានភាព (៥ ធ្លាក់លើកូដមុនកែ) · នាឡិកា (២ ធ្លាក់) · ទិសផ្ទុយ ៦ (បដិសេធ ៥ · Firebase គ្មាន operation) · បំបែកការកែ ៨ កន្លែង ➜ ក្រហមទាំង ៨។
+- **A845 · ការស្តារសរសេរ operation ឲ្យការស្កេនដែលបិទរួច ➜ កំណត់ត្រា `admitted` នៅចោលលើ Server (Low · App · Supabase · តែក្នុង branch នេះ ចាប់ពី A837 · ប្រាក់ និង Barcode មិនប៉ះ)**៖ រកឃើញពេលជុំទី ១ លើ `08e8907b` ដោយលំដាប់ចៃដន្យ (ស្កេន · ការស្តារ · ផ្លូវចេញម្ចាស់ · ចូលគណនីវិញ · បណ្តាញដាច់)។ `resumePendingScanOperations()` អានបញ្ជីភស្តុតាងម្តងពីដើម ហើយស្តារម្តងមួយ; ការស្កេនដែលនៅរស់ពេលនោះ បិទភស្តុតាងខ្លួនឯង (`not-started`) មុនដល់វេន ➜ ការស្តារឃើញ Server គ្មាន operation ➜ សរសេរ `admitted` រួច `cancelled` (A837); បណ្តាញដាច់ចន្លោះទាំងពីរ ➜ គ្មានភស្តុតាងនៅសល់មកបញ្ចប់វា។ **ការកែ** ៖ `recoverScanRecord()` ពិនិត្យ `holds()` ក្នុងសោ មុនអានអ្វី។
+- **A846 · ជួរភ្ញៀវកំពុងរង់ចាំការស្កេនផ្សេង ➜ ម្ចាស់ចុច «បញ្ចប់ភស្តុតាងស្កេនរង់ចាំ» ➜ Barcode ជាប់សោរហូត (Medium · App · Firebase · មានក្នុង main ដែរ · គ្មានលុយខុស)**៖ រកឃើញដោយលំដាប់ចៃដន្យដដែល។ operation `prepared` មិនទាន់ដាក់ជួរ ហើយជួរគោលដៅកាន់ `scanPending` របស់ការស្កេនផ្សេង ➜ ការស្តាររាប់ជា «ជាប់ពិត» ➜ ម្ចាស់ចេញ ➜ ភស្តុតាងលុប តែ operation នៅ `prepared` ហើយសោ Barcode នៅ ➜ ស្កេនម្តងទៀត = «ស្ទួន» រហូត។ rules អនុញ្ញាតឲ្យបោះបង់ operation ដែលជួរមិនកាន់សញ្ញារបស់វា ➜ **ការកែ** ៖ បោះបង់ភ្លាម (ដោះសោ · កញ្ចប់ត្រឡប់មកជួរ «📥»); HOLD តែពេលកញ្ចប់នោះមានក្នុងជួររួច។ អ្នកយាមទាំងពីរ ៖ `scan-operation-recovery.test.ts` (៤ ករណី ធ្លាក់លើកូដមុនកែ) · `scan-operation-fault-fuzz.test.ts` (២០០ លំដាប់ក្នុង CI ៖ គ្មាន operation ជាប់ · គ្មានសោចោល · ប្រាក់ = កញ្ចប់) · រត់បន្ថែម ១០ ៣០០ លំដាប់ ស្អាត។
+- **A847 · ចូលគណនីវិញមុនផ្ញើ (Supabase) ៖ សំណើបោះបង់ដែលមើលទៅដាច់ អាចមកដល់យឺត ➜ កំណត់ត្រា `admitted` នៅចោលលើ Server (Low · App · Supabase · តែក្នុង branch នេះ ៖ A837 ជួប A842 · ប្រាក់ និង Barcode មិនប៉ះ)**៖ រកឃើញពេលជុំទី ២ លើ `274e96dc` ដោយលំដាប់ចៃដន្យប្រភេទថ្មី ៖ App ឃើញថាដាច់ តែ Server ទទួលសំណើនោះពេលក្រោយ។ ការស្តារសរសេរ `admitted` ដើម្បីបោះបង់ (A837); ការសរសេរនោះមើលទៅដាច់ ➜ `unsentScans` (A842) បិទភស្តុតាងភ្លាម ព្រោះការស្កេនដើមមិនបានផ្ញើអ្វី — តែការស្តារខ្លួនឯងបានផ្ញើរួច ➜ វាមកដល់ក្រោយ ហើយគ្មានអ្វីនៅសល់មកបិទវា។ កើតតែពេល Supabase រត់ផ្លូវចាស់ (Server មិនទាន់មាន `zoe_scan_commit_v3`) ហើយចូលគណនីវិញមុនចម្លើយដំបូង។ **ការកែ** ៖ ផ្លូវកាត់ `unsentScans` សម្រាប់តែកន្លែងដែលការស្តារមិនសរសេរ (Firebase); Supabase ទុកភស្តុតាង រហូត Server កត់ `cancelled` ឬ `committed`។ អ្នកយាម `scan-operation-recovery.test.ts` (១ ករណី) · `scan-operation-fault-fuzz.test.ts` (លំដាប់ «យឺត» ១២០ · លេខ 3638 · 3666 · 6185 · 12101) ៖ ធ្លាក់ទាំង ២ លើកូដមុនកែ · បំបែកការកែ ៤ កន្លែង ➜ ក្រហមទាំង ៤។ រត់បន្ថែម ៖ សំណើយឺត ១ ២០០ · ពីរឧបករណ៍ និងបិទ App កណ្តាលការរក្សាទុក ៥២០ លំដាប់ ស្អាត។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់» (A815–A822 · ZoeW 2.50.298)
 
@@ -658,6 +727,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A820 · Firebase ៖ ស្កេនពេលគ្មានបណ្ដាញ ទុក «ការស្កេនមិនទាន់ចប់» រហូត (High)**៖ ការអានដំបូងបរាជ័យ ➜ គ្មានអ្វីផ្ញើ តែភស្តុតាងនៅ ➜ ស្កេនលេខដដែលត្រូវបដិសេធ ហើយត្រូវការ PIN ម្ចាស់ហាង។ A593 បានកែផ្លូវ Supabase រួច។ កំណែដំបូងនៃការកែលុបភស្តុតាងពេលម៉ោងមិនត្រឹមត្រូវដែរ ➜ `scan-clock-fence` ធ្លាក់ ➜ បង្រួមមកត្រឹម «ការអានដំបូង»។
 - **A821 · ធុងសំរាមរក +855 មិនឃើញ (Low)** · **A822 · កែលេខទូរស័ព្ទនៃជួរដែលបាត់ ➜ ផ្ទាំងបិទស្ងាត់ (Low)**៖ អ្នកប្រើគិតថាកែរួច។
 - ⛔ រកឃើញ ប៉ុន្តែមិនកែ (ការសម្រេចម្ចាស់) ៖ «012345678» · «012 345 678» · «012-345-678» រាប់ជាអតិថិជនផ្សេងគ្នា (ក្បួន «inner separators stay») · ប៊ូតុងតូចលើទូរស័ព្ទ (⋮ · 📅 · 💵) · ចំនួន Locker ក្រៅ 1–200 ប្តូរស្ងាត់ៗ។
+
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «Test មើល» ➜ «កែ» (A814 · ZoeW 2.50.297)
 
 - **A814 · ស្កេនពេលផ្ទាំងសួរ `confirm()` បើក ➜ Enter របស់ម៉ាស៊ីនយល់ព្រម (High · ម៉ាស៊ីនស្កេនបញ្ចប់ដោយ Enter)**៖ វាស់លើ App ពិតក្នុង Chromium និង Firefox (បើកជាបង្អួចពិត + `xdotool`) ៖ «✅ បិទ» ➜ ស្កេន ➜ ជួរបិទ (១ ➜ ២) · «🗑️ លុប» ➜ ស្កេន ➜ ជួរទៅធុងសំរាម (១៦ ➜ ១៥)។ Tab ឬគ្មាន Enter ➜ ផ្ទាំងនៅបើក។ មូលហេតុ ៖ `confirm()` ជាផ្ទាំងរបស់ browser · គ្រាប់ចុចមិនឆ្លង `noteScannerKeyDown()` · OK ជាប៊ូតុងលំនាំដើម។ តេស្តធម្មតារកមិនឃើញ ព្រោះ `page.on('dialog')` ឆ្លើយជំនួសគ្រាប់ចុច។
@@ -998,7 +1068,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `auth-recovery-test` | — | ផ្នែក ៣ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `barcode-shape-test` | — | ផ្នែក ២ |
 | `biometric-unlock-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `boot-animation-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `boot-animation-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `boot-runtime` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `camera-resume-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៩ |
 | `checker-coverage` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
@@ -1010,7 +1080,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `clock-basis-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `clock-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `code-duplication-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `collected-mirror-fuzz-test` | — | ផ្នែក ១ · ផ្នែក ៩ |
+| `collected-mirror-fuzz-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៩ |
 | `collected-mirror-lifecycle-test` | — | ផ្នែក ១ · ផ្នែក ៩ |
 | `collected-value-fuzz-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `comments` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1024,10 +1094,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `css-media-override` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
 | `css-var-test` | — | ផ្នែក ១ · ផ្នែក ២ |
 | `daily-collected-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `db-stall-guard-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
+| `db-stall-guard-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `dependency-security-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `doc-scope-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `dom-hygiene` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `dom-hygiene` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `duplicate-money-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
 | `duplicate-scan-test` | — | ផ្នែក ១ · ផ្នែក ៤ |
 | `empty-state-truth-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1049,14 +1119,14 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `emu/supabase-rules-parity-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `emu/tx-disconnect-emu-test` | — | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `exit-code-integrity` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
-| `export-cells-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
+| `export-cells-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ |
 | `field-shape-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `firebase-backup-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `firebase-config-paste-test` | ផ្នែក ២ | ផ្នែក ៣ · ផ្នែក ៧ |
 | `firebase-provision-test` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
 | `fluid-type-focus-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `function-surface-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `gesture-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `gesture-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `google-sheets-cache-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `hang-guard` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `health-check-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1069,13 +1139,13 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `ios-panel-glide-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `item-money-integrity-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `keygen-biometric-test` | — | ផ្នែក ៧ · ផ្នែក ៨ |
-| `keygen-modal-scroll-test` | ផ្នែក ១ | ផ្នែក ៨ |
+| `keygen-modal-scroll-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `keygen-notice-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `keygen-pin-flow-test` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `keygen-session-security-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `keygen-supabase-admin-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `keylist-consistency-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `khmer-timezone-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ |
+| `khmer-timezone-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ |
 | `late-commit-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `layout-check` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `layout-thrash` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1102,7 +1172,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `lookup-prefetch-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `loop-termination-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `modal-keyboard-device-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
-| `modal-keyboard-test` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `modal-keyboard-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `module-runtime-scope-test` | — | ផ្នែក ៩ |
 | `money-checker-truthfulness-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-cookie-blob` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1114,10 +1184,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `money-reality-test` | — | ផ្នែក ២ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `monotonic-gate-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `monthly-ledger-agreement-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
-| `monthly-report-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
+| `monthly-report-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៩ |
 | `netlify-config-scope-test` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `network-pressure-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
-| `network-timeout-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `network-timeout-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `offline-shell-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `owned-rtdb-command` | — | ផ្នែក ៩ |
 | `page-nav-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1155,13 +1225,13 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `scan-engine-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `scan-month-fixture-date-test` | — | ផ្នែក ៩ |
 | `scan-month-orchestration-test` | ផ្នែក ២ | ផ្នែក ៩ |
-| `scan-remove-mode-test` | — | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `scan-remove-mode-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `sdk-offline-boot-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `sdk-surface` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
+| `sdk-surface` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `secret-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `security-guard-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `semantic-ui-color-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
-| `sentry-load-race-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `sentry-load-race-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-browser-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-logout-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `setup-link-roundtrip-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1170,7 +1240,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `slow-write-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ |
 | `source-locator` | ផ្នែក ២ | — |
 | `stale-clear-claim-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
-| `stale-write` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
+| `stale-write` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `stall-guard-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ |
 | `stall-lock-release-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៩ |
 | `state-hygiene` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1187,7 +1257,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `supabase-docs-cache-test` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `supabase-fake-server` | — | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-functions-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `supabase-money-multishop-test` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `supabase-money-multishop-test` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-pg` | ផ្នែក ២ | ផ្នែក ៧ |
 | `supabase-rls-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `supabase-scan-rules-test` | ផ្នែក ២ | — |
@@ -1200,7 +1270,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `sw-revalidate-pressure-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ |
 | `sw-shell-latency-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `test-placement-test` | — | ផ្នែក ៩ |
-| `toast-action-truth-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `toast-action-truth-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `toast-truth-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `trash-modal-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `ts-comments` | — | ផ្នែក ៦ · ផ្នែក ៩ |
@@ -1276,13 +1346,14 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/close-late-answer.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/close-restamp-idempotent.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/closer-per-device.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/code128-parity.test.tsx` | — | ផ្នែក ៦ |
 | `tools/audit-tools/zoew/tests/collected-deduction-landed.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/collected-measurable-shape.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/collected-price-day-scope.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/collected-sync-pending.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/compat-paths-gone.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1307,6 +1378,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/discard-pending-writes.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/durable-connection-write.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/edit-pin-gates.test.tsx` | ផ្នែក ១ | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/entry-list-rows.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/evidence-retention.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/exchange-rate-backend-switch.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/exchange-rate-completion-race.test.ts` | — | ផ្នែក ៨ |
@@ -1388,10 +1460,11 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/login-autofill.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/login-over-drawer.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/login-routing.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/logout-state-sentinel.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/lookup-freshness-vm.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-import-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-key-restore-idb.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/lookup-late-answer-busy.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/lookup-late-answer-busy.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-list-lifecycle.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-modes-money.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/lookup-modes.test.tsx` | — | ផ្នែក ៨ |
@@ -1463,6 +1536,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/password-save-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/payload-local-cache.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/phone-pickup-stale-view.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/phone-suggest-idle-scroll.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/phone-view-scan.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-cleanup-batch.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1477,6 +1551,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-repair-truth-contract.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-reset-definite-outcome.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/pickup-reset-pending.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-resume-owner.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1491,7 +1566,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/price-edit-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/price-operation-lock.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/print-relayout.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-deduction-pending.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1540,8 +1615,16 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scan-late-claim-evidence.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-modal-bad-input.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-month-coordination.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scan-operation-fault-fuzz.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-operation-import.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-operation-parts.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-operation-recovery.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-operation-save.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-price-admission.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/scan-protocol-shape.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-qr.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scan-queue-fault-fuzz.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/scan-queue-fill-refused.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
@@ -1559,7 +1642,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/seller-notices.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/session-listener-scope.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/session-switch-fuzz.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/session-switch-fuzz.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/session-wake-clock.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/setup-link-checker-wiring.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/setup-link-dsn-pin.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1626,9 +1709,11 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/supabase-realtime-ws.test.ts` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/supabase-rpc-callers.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-rule-nodes.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-scan-lost-request.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/supabase-scan-refusal-evidence.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/supabase-server-session.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-session-revoked.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-signout-offline.test.ts` | — | ផ្នែក ៧ |
@@ -1663,7 +1748,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/tx-outcome-unknown-wiring.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/tx-updater-throw.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/uncollected-restore-window.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/zoew-suite-diagnostics.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/zoew-suite-diagnostics.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zone-format-cache.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-abandon-blocked-sweep.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-abandon-signed-gate.test.tsx` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1686,6 +1771,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/zto-list-batch-clock-stop.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-list-close-restore-basis.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-list-identity.test.ts` | — | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/zto-list-late-answer.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zto-list-money-cents.pg.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-list-money-cents.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zto-list-origin-import.test.tsx` | — | ផ្នែក ៨ |

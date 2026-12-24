@@ -85,7 +85,7 @@ are evidence about that session; resolve today's authorization from the active c
 
 | App | Role | Current version | Sentry tag |
 |---|---|---|---|
-| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.300` (`zoew-v564`) | `zoew` |
+| **ZoeW** | Business app — parcels, COD/DOD, Locker positions, stats, Export, Excel import · also an **Android app** (Capacitor) · backend **Firebase or Supabase** per Config | `2.50.301` (`zoew-v565`) | `zoew` |
 | **ZoeKeyGen** | Seller tool — create/Revoke/Extend Activation Keys, Setup Link/QR · tab "🏪 ហាង" (Supabase shops · invite codes · password-reset codes · devices per shop) · **separate Firebase project** | `2.25.4` (`zoekeygen-v176`) | `zoekeygen` |
 
 - ZoeW code lives in `ZoeW/src/**` (the single hand-edited source; same function names and storage keys as vanilla ZoeW)
@@ -287,6 +287,7 @@ prepend its `bin` to `PATH` for every npm, Vitest and checker command ⛔ never 
 npm ci --prefix ZoeW          # ZoeW React: vite · acorn · playwright-core · firebase (real SDK for emu/tx-disconnect · emu/app-network-e2e)
 npm ci --prefix supabase      # Supabase guards: real Postgres (@embedded-postgres) · pg · supabase-js · typescript
 npm ci --prefix tools/firebase-provision --ignore-scripts   # real firebase-tools for firebase-provision-test
+bash tools/actions-runners/prepare-audit-cache.sh fonts     # the app's real fonts for layout checkers and every screenshot sent to the user
 ```
 
 If the managed host makes the default npm cache read-only, pass `--cache /tmp/zoe-audit-npm-cache` to these install commands; keep the home environment unchanged.

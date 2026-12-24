@@ -15,11 +15,11 @@ for (const node of ast.body) {
 function fixture() {
   const clock = { wall: 1794139200000, mono: 1000 };
   class FakeDate extends Date { static now() { return clock.wall; } }
-  const calls = [];
+  const calls = [], toasts: string[] = [];
   const c = vm.createContext({ Date: FakeDate, performance: { now: () => clock.mono },
     invalidateSensitiveSession() {}, updateSigningKeyBadge() {}, requestSessionSigningKeyRestoreIfEligible() {}, isPinFlowPending: () => false,
     hasUncopiedKeypair: () => false, lockKeygenSession() {}, logoutApp: () => calls.push('logout'),
-    sbAdminReset() {}, sbAdminRevoke: () => calls.push('revoke'), showToast() {} });
+    sbAdminReset() {}, sbAdminRevoke: () => calls.push('revoke'), showToast: text => toasts.push(text) });
   const names = ['elapsedSince', 'keygenIdleStamp', 'keygenIdleElapsed', 'SIGNING_KEY_IDLE_MS', 'KEYGEN_IDLE_LOGOUT_MS', 'SB_ADMIN_IDLE_MS',
     'expireIdleSigningKey', 'expireIdleKeygenSession', 'expireIdleSbAdmin', 'noteSigningKeyActivity', 'noteKeygenActivity', 'sbAdminActivity', 'khmerMinutes'];
   vm.runInContext(names.filter(name => declarations.has(name)).map(name => declarations.get(name)).join('\n') + `
@@ -28,7 +28,7 @@ function fixture() {
     var signingKeyLastUseAt = typeof keygenIdleStamp === 'function' ? keygenIdleStamp() : Date.now();
     var keygenLastActivityAt = typeof keygenIdleStamp === 'function' ? keygenIdleStamp() : Date.now();
     var sbAdminLastUseAt = typeof keygenIdleStamp === 'function' ? keygenIdleStamp() : Date.now();`, c);
-  return { c, calls, clock, advance(ms) { clock.wall += ms; clock.mono += ms; } };
+  return { c, calls, toasts, clock, advance(ms) { clock.wall += ms; clock.mono += ms; } };
 }
 for (const fn of ['expireIdleSigningKey', 'expireIdleKeygenSession', 'expireIdleSbAdmin']) {
   it(fn + '៖ partial rollback ក្រោយ ៣៥ នាទីត្រូវផុតកំណត់', () => {
@@ -53,4 +53,10 @@ it('keygenIdleElapsed៖ malformed stamp មិន throw និងផុតក�
   const h = fixture();
   expect(typeof h.c.keygenIdleElapsed).toBe('function');
   for (const value of [undefined, null, NaN, 0, {}, [], {wall: NaN, mono: 1}, {wall: h.clock.wall, mono: Infinity}]) expect(h.c.keygenIdleElapsed(value)).toBe(Infinity);
+});
+it('ចាកចេញដោយស្វ័យប្រវត្តិ ៖ សារប្រាប់ចំនួននាទីពិតជាលេខខ្មែរ', () => {
+  const h = fixture(); h.advance(35*60000);
+  expect(h.c.expireIdleKeygenSession()).toBe(true);
+  expect(h.toasts.join('\n')).toContain('ក្រោយមិនប្រើ ៣០ នាទី');
+  expect([60000, 20*60000, 95*60000].map(ms => h.c.khmerMinutes(ms))).toEqual(['១', '២០', '៩៥']);
 });

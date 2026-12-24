@@ -469,3 +469,7 @@ it.each(['signal', 'verification'] as const)('zoew-suite៖ cleanup %s មិន
     expect(result.cleanupFailed).toBe(true);
     expect(result.error.code).toBe('ECLEANUP');
 });
+
+it('⛔ vitest មិនប្រើកូដដែល transform ទុកពីការរត់មុន ៖ ឯកសារដែលប្តូរពេលវាកំពុងចាប់ផ្តើម ធ្វើឲ្យ cache ផ្តល់កូដចាស់ជារៀងរហូត ➜ កូដខូចនៅបៃតង', () => {
+    expect((globalThis as unknown as { __vitest_worker__: { config: { fsModuleCache?: boolean } } }).__vitest_worker__.config.fsModuleCache).toBe(false);
+});

@@ -14,11 +14,12 @@ import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import { cleanupInFlight, cleanupJournalLive, cleanupPartialTrashId, runAutomaticCleanupRules } from '../../../../ZoeW/src/domain/cleanup';
-import { PICKUP_CLEANUP_BATCH_MAX, PICKUP_CLEANUP_RETRY_MS, pickupCleanupBatch } from '../../../../ZoeW/src/domain/pickup-cleanup-batch';
+import { PICKUP_CLEANUP_BATCH_MAX, PICKUP_CLEANUP_RETRY_MS, pickupCleanupBatch, pickupCleanupPlan } from '../../../../ZoeW/src/domain/pickup-cleanup-batch';
 import { canonicalBarcodeRegistryKey } from '../../../../ZoeW/src/domain/barcode-key';
 import { collectedMarkValueOf } from '../../../../ZoeW/src/domain/collected';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { getZtoTrashMode } from '../../../../ZoeW/src/features/lookup-config';
+import { deleteSingleItem } from '../../../../ZoeW/src/features/entry-ops';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';
@@ -320,6 +321,37 @@ describe('ហាង Supabase ៖ សម្អាត «យករួច» ជា�
         await settle();
         expect([...pickupCleanupBatch.retryAt.keys()]).toEqual(['id_recent']);
         expect(getAt(HISTORY)).toBeNull();
+    });
+
+    it('RPC កំពុងហោះ ➜ ជួរទាំងនោះជាប់សោ (លុបដោយដៃត្រូវរង់ចាំ) · ចម្លើយមក ➜ ដោះសោ', async () => {
+        const rows = many(2);
+        install(rows, true);
+        setMode('cookie');
+        let open = () => {};
+        lab.gate = new Promise<void>((resolve) => { open = resolve; });
+        runAutomaticCleanupRules();
+        await flush(10);
+        expect(lab.batches).toHaveLength(1);
+        expect([...cleanupInFlight].sort()).toEqual(rows.map((r) => r.id).sort());
+        expect(await deleteSingleItem(rows[0].id, { confirmed: true, quiet: true })).toBe('blocked');
+        expect(lab.tx).toEqual([]);
+        open();
+        await settle();
+        expect(cleanupInFlight.size).toBe(0);
+        expect(getAt(HISTORY)).toBeNull();
+        expect(Object.keys(getAt(TRASH)).sort()).toEqual(rows.map((r) => r.id).sort());
+    });
+
+    it('barcode បិទដែលគ្មានលេខកូដ ➜ គ្មានផែនការ (មិនផ្ញើ codes ទទេទៅ server)', () => {
+        install([], true);
+        setMode('cookie');
+        const made = () => row('id_1758000000001_g', [barcode('G1'), barcode('G2')]);
+        expect(pickupCleanupPlan(made(), getServerNow(), 'cookie')).toEqual({ codes: ['G1', 'G2'], trashId: 'id_1758000000001_g' });
+        for (const code of ['', undefined, 5]) {
+            const broken = made();
+            broken.barcodes[1].code = code;
+            expect(pickupCleanupPlan(broken, getServerNow(), 'cookie'), String(code)).toBeNull();
+        }
     });
 
     it('ប្តូរហាងពេល RPC កំពុងហោះ ➜ គ្មានផ្លូវចាស់ ឬការសរសេរបន្ត', async () => {

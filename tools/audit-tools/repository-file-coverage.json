@@ -1507,16 +1507,22 @@
       "policy": "guard-21"
     },
     "ZoeW/public/vendor/roboto-palm-latin-700.woff2": {
-      "policy": "zoew-self-verification"
+      "policy": "zoew-self-verification",
+      "sha256": "b9d66d1708156f765ada51939bc24ed259dafa69eb631b36e443680fe9e15879"
     },
     "ZoeW/public/vendor/xlsx.full.min.js": {
-      "policy": "guard-29"
+      "policy": "guard-29",
+      "encoding": "lf-text",
+      "sha256": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
     },
     "ZoeW/public/vendor/zxing-wasm.js": {
-      "policy": "guard-30"
+      "policy": "guard-30",
+      "encoding": "lf-text",
+      "sha256": "456a27a109cfc6019695f19de634e8aac9e92b0b984757036de467a3c4f31057"
     },
     "ZoeW/public/vendor/zxing_reader.wasm": {
-      "policy": "guard-31"
+      "policy": "guard-31",
+      "sha256": "98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1"
     },
     "ZoeW/resources/icon.svg": {
       "policy": "zoew-self-verification"
@@ -2580,6 +2586,12 @@
     "tools/audit-tools/zoew/tests/biometric-no-device-mode.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/boot-flags.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/boot-periodic-tasks.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/born-closed-public-baseline.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2628,6 +2640,57 @@
     "tools/audit-tools/zoew/tests/daily-window.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/entry-list-rows.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/entry-panel-swipe.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/error-reporting-loader.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/field-focus-retry.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/file-output.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/firebase-sdk-recovery.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/gesture-arbiter.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/main-entry.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/native-biometric.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/native/safe-area-probe.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/phone-search-boxes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/palm-sign-dialog-states.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/dialog-return-path.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/app-shell-state.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/view-refresh.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/sheet-import-session.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/close-late-answer.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/tx-outcome-daily-hold.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2635,6 +2698,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/restore-cycle-money.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/core-contracts.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts": {
@@ -2832,6 +2898,9 @@
     "tools/audit-tools/zoew/tests/helpers/scan-memory-sdk.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/scan-operation-bench.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/sealed-lookup.ts": {
       "policy": "zoew-self-verification"
     },
@@ -2911,6 +2980,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/late-commit-stale-session.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/late-refusal-release.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/ledger-native-retry-identity.test.ts": {
@@ -3076,6 +3148,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/native/native-back.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/native/native-shell-events.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/native/platform.test.ts": {
@@ -3303,6 +3378,9 @@
     "tools/audit-tools/zoew/tests/push-client.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/push-entry.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/push-identity-ownership-fixes.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3435,10 +3513,28 @@
     "tools/audit-tools/zoew/tests/scan-month-coordination.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-operation-fault-fuzz.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-operation-import.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-operation-parts.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-operation-recovery.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-operation-save.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scan-pending.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-price-admission.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-protocol-shape.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-protocol.test.ts": {
@@ -3451,6 +3547,12 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-queue.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-queue-fault-fuzz.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-queue-fill-refused.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-reboot-closure.test.ts": {
@@ -3672,6 +3774,9 @@
     "tools/audit-tools/zoew/tests/supabase-registry-purge.pg.test.ts": {
       "policy": "supabase-registry-purge"
     },
+    "tools/audit-tools/zoew/tests/supabase-scan-lost-request.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-scan-month-token.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3694,6 +3799,18 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-startup-recovery.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-app-env.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/lookup-key-store-hang.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/supabase-sync-owner.test.ts": {
@@ -3804,6 +3921,9 @@
     "tools/audit-tools/zoew/tests/zto-born-closed-merge.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/zto-branch-retry.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-certs-waiter-deadline.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3850,6 +3970,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-list-identity.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/zto-list-late-answer.test.tsx": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/zto-list-origin-import.test.tsx": {
@@ -5335,7 +5458,7 @@
     "tools/audit-tools/zoew/scripts/tests/zto-ci-evidence.test.mjs": {
       "policy": "zto-ci-evidence-integrity",
       "encoding": "lf-text",
-      "sha256": "2bc306d4baff38f012a9c4958eea8505ea0ce18a951ee31da44d1efcf89e8af0"
+      "sha256": "4c2532954ee3ae7b14100d12eabbbc948d03d759448c4c53d898b858137a8202"
     },
     ".github/workflows/registration-auth.yml": {
       "policy": "registration-auth-reviewed-fixture",
@@ -5564,6 +5687,30 @@
     "tools/audit-tools/zoew/tests/keygen-secure-inventory.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/keygen-signout-clears-page.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/helpers/keygen-page.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/keygen-key-list.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/keygen-home-page.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/keygen-connection-recovery.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/keygen-pin-session.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/keygen-supabase-tab.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/store-bindings.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/license-invitations-seller.test.ts": {
       "policy": "license-seat-protocol"
     },
@@ -5625,6 +5772,12 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/logout-reload-probe.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/customer-table-view.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/logout-state-sentinel.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/logout-supabase-reload.test.ts": {

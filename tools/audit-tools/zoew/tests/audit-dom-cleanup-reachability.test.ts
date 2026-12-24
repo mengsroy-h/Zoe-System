@@ -19,10 +19,9 @@ function replaceFunction(text: string, name: string, transform: (body: string) =
 function check(text: string) {
     const directory = mkdtempSync(path.join(tmpdir(), 'zoe-dom-cleanup-'));
     try {
-        for (const app of ['ZoeW', 'ZoeKeyGen']) mkdirSync(path.join(directory, app));
-        writeFileSync(path.join(directory, 'ZoeW/app.js'), '');
+        mkdirSync(path.join(directory, 'ZoeKeyGen'));
         writeFileSync(path.join(directory, 'ZoeKeyGen/app.js'), text);
-        const result = spawnSync(process.execPath, [checker], {
+        const result = spawnSync(process.execPath, [checker, 'ZoeKeyGen'], {
             cwd: root, encoding: 'utf8', timeout: 10000,
             env: { ...process.env, DOMHYG_APP_DIR: directory, NODE_PATH: path.join(root, 'ZoeW/node_modules') }
         });

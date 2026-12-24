@@ -16,14 +16,29 @@ export function normalizePhoneDigits(value) {
     return latinDigits(value === null || value === undefined ? '' : value).replace(/[^0-9]/g, '');
 }
 
+export const PHONE_QUERY_PATTERN = /^[0-9+().\s-]+$/;
+
+export function phoneQueryDigits(query) {
+    const typed = normalizePhoneDigits(query);
+    const local = typed.replace(/^8550?/, '0');
+    if (/^\s*\+/.test(query || '')) return local ? [local] : [];
+    if (!typed) return [];
+    return local === typed || local === '0' ? [typed] : [typed, local];
+}
+
+export function phoneHasDigits(phone, wanted) {
+    const digits = normalizePhoneDigits(phone);
+    return wanted.some((part) => digits.indexOf(part) !== -1);
+}
+
 export function collectPhoneSuggestions(rawQuery, limit?) {
-    const queryDigits = normalizePhoneDigits(rawQuery);
+    const wanted = phoneQueryDigits(rawQuery);
     const byPhone = new Map();
     dataState.scanHistory.forEach((item) => {
         if (!item || !item.phone || item.phone === "គ្មានលេខ") return;
         const digits = normalizePhoneDigits(item.phone);
         if (!digits) return;
-        if (queryDigits && digits.indexOf(queryDigits) === -1) return;
+        if (wanted.length && !phoneHasDigits(digits, wanted)) return;
         const stamp = item.createdAt || parseTimestampFromId(item.id) || 0;
         const packages = (item.barcodes && item.barcodes.length) ? item.barcodes.length : 1;
         const found = byPhone.get(item.phone);
@@ -35,9 +50,9 @@ export function collectPhoneSuggestions(rawQuery, limit?) {
         }
     });
     const rankOf = (digits) => {
-        if (!queryDigits) return 1;
-        if (digits.endsWith(queryDigits)) return 0;
-        if (digits.startsWith(queryDigits)) return 1;
+        if (!wanted.length) return 1;
+        if (wanted.some((part) => digits.endsWith(part))) return 0;
+        if (wanted.some((part) => digits.startsWith(part))) return 1;
         return 2;
     };
     return Array.from(byPhone.values()).sort((a, b) => {
@@ -91,18 +106,19 @@ export function applyPhoneSuggestion(phone) {
 }
 
 export function searchByPhone() {
-    let phoneQuery = sanitizePhoneNumber(fieldValue('searchPhoneInput'));
+    const typed = fieldValue('searchPhoneInput');
+    const phoneQuery = sanitizePhoneNumber(typed);
     if (!phoneQuery) {
         applyCurrentFilter();
         return;
     }
-    const queryDigits = normalizePhoneDigits(phoneQuery);
+    const wanted = phoneQueryDigits(typed);
     let searched = dataState.scanHistory.filter(item => {
         if (!item.phone) return false;
-        if (!queryDigits) return item.phone.includes(phoneQuery);
-        return normalizePhoneDigits(item.phone).indexOf(queryDigits) !== -1;
+        if (!wanted.length) return item.phone.includes(phoneQuery);
+        return phoneHasDigits(item.phone, wanted);
     });
-    renderHistory(searched, 'search|' + (queryDigits || phoneQuery));
+    renderHistory(searched, 'search|' + (wanted.join('|') || phoneQuery));
     updateDailyScheduleStats(searched, true);
 }
 

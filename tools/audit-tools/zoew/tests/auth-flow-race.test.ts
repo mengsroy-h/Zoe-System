@@ -301,6 +301,19 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
     expect(deleted).not.toHaveBeenCalled();
     expect(window.location.reload).not.toHaveBeenCalled();
   });
+  it.each(['onsuccess', 'onerror', 'onblocked'])('stuck auth ➜ only the Firebase databases are deleted and an %s answer still ends in one reload · the second time asks for the login', async (event) => {
+    const removed: string[] = [];
+    vi.stubGlobal('indexedDB', { databases: vi.fn(async () => [{ name: 'firebaseLocalStorageDb' }, { name: 'zoew-photos' }, { name: 'Firebase-heartbeat-database' }]),
+      deleteDatabase: vi.fn((name: string) => { removed.push(name); const req: any = {}; Promise.resolve().then(() => req[event]?.()); return req; }) });
+    vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+    firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(8000); await turn(); await turn();
+    expect(removed).toEqual(['firebaseLocalStorageDb', 'Firebase-heartbeat-database']);
+    expect(window.location.reload).toHaveBeenCalledOnce();
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(8000); await turn(); await turn();
+    expect(removed).toHaveLength(2);
+    expect(window.location.reload, 'no reload loop').toHaveBeenCalledOnce();
+  });
   it('a hidden tab never deletes the shared auth storage ➜ the stuck-auth recovery waits until the tab is visible', async () => {
     const deleted = vi.fn(() => { const req: any = {}; Promise.resolve().then(() => req.onsuccess?.()); return req; });
     vi.stubGlobal('indexedDB', { databases: vi.fn(async () => [{ name: 'firebaseLocalStorageDb' }]), deleteDatabase: deleted });
@@ -314,6 +327,7 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
       document.dispatchEvent(new Event('visibilitychange'));
       await turn(); await turn();
       expect(deleted).toHaveBeenCalled();
+      expect(window.location.reload, 'a finished deletion ends in one reload ➜ the login is not stuck forever').toHaveBeenCalledOnce();
     } finally {
       hidden.mockRestore();
     }

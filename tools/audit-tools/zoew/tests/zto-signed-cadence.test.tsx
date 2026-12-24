@@ -17,7 +17,7 @@ import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/custo
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import {
     ZTO_SIGNED_SWEEP_ACTIVE_MS, ZTO_SIGNED_SWEEP_FAIL_MAX_MS, ZTO_SIGNED_SWEEP_GAP_MS, ZTO_SIGNED_SWEEP_LOOKBACK_DAYS, ZTO_SIGNED_SWEEP_VISIBLE_MS,
-    clearZtoPickupStatusStore, noteZtoUserActivity, runZtoStatusSweep, scheduleZtoStatusSweep, setZtoPickupVerdict, ztoAbandonCleanupIsHeld,
+    clearZtoPickupStatusStore, noteZtoUserActivity, resumeZtoStatusSweep, runZtoStatusSweep, scheduleZtoStatusSweep, setZtoPickupVerdict, ztoAbandonCleanupIsHeld,
     ztoStatusPendingCodes, ztoStatusUnmeasuredCount
 } from '../../../../ZoeW/src/features/zto-status';
 
@@ -192,6 +192,19 @@ describe('ល្បឿន «បិទតាម ZTO» ៖ ពេលស្កេ�
         const gaps = signedCalls.slice(1).map((t, i) => t - signedCalls[i]);
         expect(signedCalls.length).toBeGreaterThanOrEqual(2);
         expect(Math.min(...gaps)).toBeGreaterThanOrEqual(ZTO_SIGNED_SWEEP_GAP_MS);
+    });
+
+    it('បណ្តាញត្រឡប់មកវិញ ➜ ការបោសដែលពន្យារយូរ រត់ភ្លាម · គ្មានការបោសរង់ចាំ ➜ មិនបង្កើតថ្មី', async () => {
+        dataState.scanHistory = [openItem('a', 'ZTC0000001')];
+        install({ signedAt: {} });
+        resumeZtoStatusSweep();
+        expect(ztoState.ztoStatusSweepTimer).toBeNull();
+        scheduleZtoStatusSweep(20 * MIN);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(signedCalls).toEqual([]);
+        resumeZtoStatusSweep();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(signedCalls).toHaveLength(1);
     });
 
     it('ទិសផ្ទុយ ៖ គ្មានកញ្ចប់បើក ➜ មិនសួរបញ្ជីចុះហត្ថលេខាសោះ (ទោះកំពុងប្រើ)', async () => {

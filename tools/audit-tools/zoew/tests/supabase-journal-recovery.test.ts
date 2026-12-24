@@ -91,6 +91,16 @@ it('one malformed journal entry never poisons the whole scope', () => {
   expect(journal.list('s', 't').map(r => r.opId)).toEqual(['operation_abcdefghijkl']);
 });
 
+it('the journal lists its rows in the order they were queued (then by operation ID), so a replay never reorders two writes', () => {
+  const area = new Map<string, string>();
+  const storage: any = { get length() { return area.size; }, key: (i: number) => [...area.keys()][i] ?? null,
+    getItem: (k: string) => area.get(k) ?? null, setItem: (k: string, v: string) => { area.set(k, v); }, removeItem: (k: string) => { area.delete(k); } };
+  const journal = createLocalWriteJournal(storage);
+  const queued: Array<[string, number]> = [['operation_ccccccccccc', 30], ['operation_bbbbbbbbbbb', 10], ['operation_eeeeeeeeeee', 20], ['operation_ddddddddddd', 20], ['operation_aaaaaaaaaaa', 40]];
+  for (const [opId, queuedAt] of queued) journal.put({ v: 1, scope: 's', topic: 't', opId, queuedAt, sentAfter: 0, ops: [{ k: 'set', p: ['a'], v: queuedAt }] });
+  expect(journal.list('s', 't').map(r => [r.opId.at(-1), r.queuedAt])).toEqual([['b', 10], ['d', 20], ['e', 20], ['c', 30], ['a', 40]]);
+});
+
 describe('advisory transactions (`txAdvisory`) ៖ never journaled · a refusal or a close after a lost reply never blocks the next session', () => {
   const MARK = 'zoew_settings/zto_trash_mode/palm/abcdefgh12345678';
   async function lostThen(after: 'refused' | 'close' | 'late-conflict', advisory: boolean, witness?: () => string, value: () => any = () => Date.now(), path = MARK) {

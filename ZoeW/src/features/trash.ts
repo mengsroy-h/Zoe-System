@@ -2,10 +2,10 @@ import { setModalDisplay } from '../core/modals';
 import { buildTrashRowModel, buildTrashSummaryModel } from '../app/components/trash/model';
 import { fieldValue, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
-import { DB_LISTENER_KEY_DELETED, latinDigits, sanitizePhoneNumber } from '../core/text';
+import { DB_LISTENER_KEY_DELETED, latinDigits } from '../core/text';
 import { barcodeEntriesOf } from '../domain/barcode';
 import { DELETED_LIST_MAX_ROWS, expandedTrashGroups } from './locker';
-import { normalizePhoneDigits } from './phone-suggest';
+import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from './phone-suggest';
 import { emptyViewMessage } from '../services/db-listeners';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { explainZtoRestoreBlock, trashItemMisplaced, trashItemSentOut, trashRestoreBlockOf } from './zto-final-marks';
@@ -114,13 +114,10 @@ export function buildTrashGroups(items) {
     return groups.sort((a, b) => b.deletedAt - a.deletedAt);
 }
 
-const PHONE_QUERY_PATTERN = /^[0-9+().\s-]+$/;
-
 export function trashGroupMatchesQuery(group, query) {
     if (!query) return true;
     if (String(group.phone).toLowerCase().indexOf(query) !== -1) return true;
-    const digits = PHONE_QUERY_PATTERN.test(latinDigits(query)) ? normalizePhoneDigits(sanitizePhoneNumber(query)) : '';
-    if (digits && normalizePhoneDigits(group.phone).indexOf(digits) !== -1) return true;
+    if (PHONE_QUERY_PATTERN.test(latinDigits(query)) && phoneHasDigits(group.phone, phoneQueryDigits(query))) return true;
     return group.codes.some((code) => String(code).toLowerCase().indexOf(query) !== -1);
 }
 

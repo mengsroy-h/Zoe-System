@@ -37,7 +37,7 @@ import { uiState } from '../../../../ZoeW/src/core/state';
 import { APP_VERSION } from '../../../../ZoeW/src/core/version';
 import { ACTION_REGISTRY } from '../../../../ZoeW/src/core/action-registry';
 import { ACTION_ALLOWLIST } from '../../../../ZoeW/src/core/runtime';
-import { checkForAppUpdate } from '../../../../ZoeW/src/features/notifications';
+import { checkForAppUpdate, dismissNotifyFeed, openNotifyDrawer } from '../../../../ZoeW/src/features/notifications';
 import { NotifyDrawer } from '../../../../ZoeW/src/app/components/NotifyDrawer';
 import { mount, step, unmount } from './native/react-harness';
 
@@ -114,6 +114,33 @@ describe('🔔 «🔄 ពិនិត្យកំណែថ្មី»', () => {
         await flush();
         expect(calls('probe')).toEqual([['probe', { version: NEWER }]]);
         expect(document.getElementById('notifyApkBtn')).not.toBe(null);
+    });
+
+    it('⛔ APK ៖ បើក 🔔 លើកដំបូង (feed មិនទាន់ដឹងកំណែថ្មី) ➜ feed មកដល់ ➜ សួរ GitHub ភ្លាម ➜ ប៊ូតុងទាញយក APK លេចដោយមិនបាច់ចុច «ពិនិត្យកំណែថ្មី»', async () => {
+        asApk();
+        feed = feedBody(NEWER);
+        h.state.probe = async () => ({ available: true });
+        mount(<NotifyDrawer />);
+        step(() => { openNotifyDrawer(); });
+        expect(calls('probe'), 'មុន feed មកដល់ ៖ គ្មានកំណែថ្មីឲ្យសួរ').toEqual([]);
+        await vi.waitFor(() => { expect(calls('probe')).toEqual([['probe', { version: NEWER }]]); }, { timeout: 5000 });
+        await vi.waitFor(() => { step(() => {}); expect(document.getElementById('notifyApkBtn')).not.toBe(null); }, { timeout: 5000 });
+    });
+
+    it.each([['បើក 🔔', () => { openNotifyDrawer(); }], ['សម្អាតដំណឹង', () => { dismissNotifyFeed(); }]])('%s ➜ លុបសញ្ញាលើ icon របស់ App · browser គ្មាន API ឬបដិសេធ ➜ មិនធ្លាក់', async (_label, act) => {
+        const clear = vi.fn(async () => undefined);
+        try {
+            Object.defineProperty(navigator, 'clearAppBadge', { configurable: true, value: clear });
+            step(act);
+            expect(clear).toHaveBeenCalledTimes(1);
+            Object.defineProperty(navigator, 'clearAppBadge', { configurable: true, value: vi.fn(() => { throw new Error('NotAllowedError'); }) });
+            expect(() => step(act)).not.toThrow();
+            Object.defineProperty(navigator, 'clearAppBadge', { configurable: true, value: undefined });
+            expect(() => step(act)).not.toThrow();
+        } finally {
+            delete (navigator as any).clearAppBadge;
+        }
+        await flush();
     });
 
     it('⛔ PWA ៖ ចុច ➜ registration.update() + ទាញ feed · ចប់ ➜ ប៊ូតុងបើកវិញ', async () => {

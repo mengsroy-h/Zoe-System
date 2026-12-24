@@ -332,13 +332,10 @@ function runScenario2b() {
         // ស្កេនបើក item តែ **មិនប្តូរស្ថានភាព barcode ណាមួយ** ដូច្នេះតាមការ
         // រាប់តាម barcode (មូលដ្ឋានតែមួយ) ledger **មិនត្រូវប្រែសោះ**។
         // អះអាងចាស់ចាក់សោការឃ្លាតគ្នាទុកជាឥរិយាបថត្រឹមត្រូវ — វាខុស។
-        ok(ctx.pickup.every((e) => e.cust === e.pkg),
-            '⛔ រាល់ការកែស្ថិតិយក ៖ delta អតិថិជន === delta កញ្ចប់ (មូលដ្ឋានតែមួយ)',
+        // `pickup` ជាបញ្ជីនៃការហៅ `markPickupBarcodes()` (`{ d, marks, seed }`) ➜ ការហៅណាមួយ = ស្ថិតិយកប្រែ។
+        ok(ctx.pickup.length === 0,
+            '⛔ ការ merge ស្កេនមិនប្តូរ barcode ណាមួយ ➜ ស្ថិតិយកមិនប្រែ',
             JSON.stringify(ctx.pickup));
-        const pickupNet = ctx.pickup.reduce((a, e) => ({ cust: a.cust + e.cust, pkg: a.pkg + e.pkg }), { cust: 0, pkg: 0 });
-        ok(pickupNet.cust === 0 && pickupNet.pkg === 0,
-            'ការ merge ស្កេនមិនប្តូរ barcode ណាមួយ ➜ ស្ថិតិយកមិនប្រែ',
-            JSON.stringify(pickupNet));
         ok(it.barcodes[0].isClosed === true, 'barcode ដែលយកហើយ នៅតែបិទដដែល');
         runScenario3();
     });

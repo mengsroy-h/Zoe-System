@@ -9,7 +9,8 @@ import { fieldValue, refTo, setFieldChecked, setFieldValue } from '../../../../Z
 import { scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { attemptAutoLookup, cancelPendingLookupUnlock } from '../../../../ZoeW/src/features/auto-lookup';
+import { attemptAutoLookup, cancelPendingLookupUnlock, lookupIsWorkingOn } from '../../../../ZoeW/src/features/auto-lookup';
+import { cancelPinEntryFlow, cancelPinSetupFlow } from '../../../../ZoeW/src/features/config';
 import { clearCustomerDataTableCache, fetchCustomerDataTableRows } from '../../../../ZoeW/src/features/customer-table';
 import { openLookupApiConfigModal, saveLookupApiConfig, selectLookupMode, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { decryptLookupSecret, deriveLookupSecretKey, encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
@@ -112,6 +113,28 @@ describe('X4 ៖ key Apps Script អ៊ិនគ្រីបក្រោម PIN'
         await vi.waitFor(() => expect(String(viewState.lookupStatus && viewState.lookupStatus.text)).toContain('🔒'));
         await fetchCustomerDataTableRows(true);
         expect(viewState.customerTableStatus).toContain('🔒');
+        expect(urls()).toEqual([]);
+    });
+
+    // មុខងារ `cancelPendingLookupUnlock()` ខូច ➜ ការរង់ចាំព្យួររហូត (`armLookupFocus()` មិនដឹងថាចប់) ហើយស្កេនបន្ទាប់មិនប្រាប់ថាជាប់សោ
+    it.each([['ប្រអប់វាយ PIN', cancelPinEntryFlow], ['ប្រអប់បង្កើត PIN', cancelPinSetupFlow]])('បោះបង់%s ➜ ការរង់ចាំ Lookup ចប់ · ស្កេនបន្ទាប់ប្រាប់ឲ្យវាយ PIN ម្តងទៀត', async (_label, cancel) => {
+        const urls = stubFetch();
+        await storeSealed();
+        securityState.lookupSecretKey = null;
+        uiState.isModalOpen = true;
+        const notices = () => uiState.toasts.filter((t: any) => String(t.msg).includes('🔒 សូមវាយ PIN ម្តង')).length;
+        uiState.toasts = [];
+        const done: string[] = [];
+        for (const code of ['B4', 'B5']) {
+            scanState.pendingBarcode = code;
+            void attemptAutoLookup(code).then(() => { done.push(code); });
+            await vi.waitFor(() => expect(lookupIsWorkingOn(code)).toBe(true));
+            expect(done).not.toContain(code);
+            cancel();
+            await vi.waitFor(() => expect(done).toContain(code));
+            expect(lookupIsWorkingOn(code)).toBe(false);
+        }
+        expect(notices(), 'កញ្ចប់នីមួយៗប្រាប់ថាជាប់សោ').toBe(2);
         expect(urls()).toEqual([]);
     });
 

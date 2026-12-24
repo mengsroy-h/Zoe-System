@@ -1264,7 +1264,7 @@ function auditCacheWiring(audit, compose, preparation, runner, owner) {
     const active = text => text.replace(/^\s*#.*$/gm, '');
     const workflow = active(audit), shell = active(preparation), runall = active(runner);
     const command = mode => new RegExp('^\\s*(?:run:\\s*)?bash tools/actions-runners/prepare-audit-cache\\.sh ' + mode + '(?:\\s+#.*)?\\s*$', 'm').exec(workflow);
-    const init = command('init'), chromium = command('chromium'), database = command('database');
+    const init = command('init'), chromium = command('chromium'), database = command('database'), fonts = command('fonts');
     const download = /^\s*PW_VERSION=/m.exec(workflow), execute = /^\s*bash tools\/audit-tools\/run-all\.sh(?: 2>&1 \| tee "\$AUDIT_LOG")?\s*$/m.exec(workflow);
     const mode = name => { const start = shell.indexOf('\n  ' + name + ')'); const end = shell.indexOf('\n    ;;', start); return start >= 0 && end > start ? shell.slice(start, end) : ''; };
     const locked = name => name === 'chromium'
@@ -1294,6 +1294,7 @@ function auditCacheWiring(audit, compose, preparation, runner, owner) {
     } catch (_) { return false; }
     return (compose.match(/audit-binaries:\/opt\/zoe-cache/g) || []).length === 4
         && !!init && !!download && init.index < download.index && !!chromium && !!database && !!execute && database.index < execute.index
+        && !!fonts && fonts.index < execute.index && locked('fonts')
         && locked('chromium') && locked('database') && preparedJar && consumedJar
         && /^\s*RUNALL_COMMAND=\(node tools\/audit-tools\/owned-rtdb-command\.js --state "\$RUNALL_OWNED_DIR" -- "\$@"\)\s*$/m.test(runall)
         && !/\bjava\s+-jar\b/.test(workflow);
@@ -1316,7 +1317,10 @@ scenario('audit cache ៖ ទាញម្ដង · ផ្ទៀង checksum · �
         ['global JVM មិនជំនួស owned lifecycle', audit + '\nrun: java -jar existing.jar --port 9000\n', compose, preparation, runner, owner],
         ['database download lock ខ្វះត្រូវបដិសេធ', audit, compose, preparation.replace(/flock 9/g, 'echo unlocked'), runner, owner],
         ['chromium download lock ខ្វះត្រូវបដិសេធ', audit, compose, preparation.replace('flock "$CACHE/.chromium.lock" npx', 'npx'), runner, owner],
-        ['chromium lock ផ្សេងមិនជំនួស shared lock', audit, compose, preparation.replace('flock "$CACHE/.chromium.lock" npx', 'flock "$CACHE/foreign.lock" npx'), runner, owner]
+        ['chromium lock ផ្សេងមិនជំនួស shared lock', audit, compose, preparation.replace('flock "$CACHE/.chromium.lock" npx', 'flock "$CACHE/foreign.lock" npx'), runner, owner],
+        ['font ពិតរបស់ App ខ្វះត្រូវបដិសេធ', audit.replace('run: bash tools/actions-runners/prepare-audit-cache.sh fonts', 'run: echo fonts'), compose, preparation, runner, owner],
+        ['font ក្រោយ run-all មិនត្រឹមត្រូវ', audit.replace('run: bash tools/actions-runners/prepare-audit-cache.sh fonts', 'run: echo fonts') + '\nrun: bash tools/actions-runners/prepare-audit-cache.sh fonts\n', compose, preparation, runner, owner],
+        ['font download lock ខ្វះត្រូវបដិសេធ', audit, compose, preparation.replace(/(\n  fonts\)[\s\S]*?)flock 9/, '$1echo unlocked'), runner, owner]
     ];
     for (const [label, ...inputs] of mutations) check(label, !auditCacheWiring(...inputs));
     check('មាន helper សម្រាប់វាស់ការទាញពិតជាមួយ fixture', fs.existsSync(script));
@@ -1416,6 +1420,39 @@ scenario('audit cache ៖ ទាញម្ដង · ផ្ទៀង checksum · �
         check('RTDB ៖ checksum ខុសទោះទំហំដូចគ្នា និង download fail ត្រូវធ្លាក់', result.status === 17,
             result.stdout + result.stderr);
         check('Chromium ៖ install fail ត្រូវធ្លាក់', run('chromium', { CACHE_FIXTURE_FAIL: '1' }).status === 17);
+        const fontLink = 'https://fonts.googleapis.com/css2?family=Inter:wght@400&amp;family=Kantumruy+Pro:wght@400&amp;display=swap';
+        const appPage = path.join(temp, 'ZoeW/index.html');
+        fs.mkdirSync(path.dirname(appPage), { recursive: true });
+        fs.writeFileSync(appPage, '<head>\n    <link id="webFontCss" media="print" href="' + fontLink + '" rel="stylesheet">\n</head>');
+        executable(path.join(bin, 'curl'), 'const fs=require("fs"),args=process.argv.slice(2),url=args[args.length-1];'
+            + 'fs.appendFileSync(process.env.CACHE_FIXTURE_LOG,JSON.stringify({event:"font-get",url})+"\\n");'
+            + 'if(process.env.CACHE_FIXTURE_FAIL&&/\\.ttf$/.test(url))process.exit(22);'
+            + 'const kind=process.env.CACHE_FIXTURE_WOFF?"woff2":"ttf";'
+            + 'fs.writeFileSync(args[args.indexOf("-o")+1],/css2/.test(url)?["inter","khmer"].map((n)=>"src: url(https://fonts.gstatic.com/s/"+n+"."+kind+") format(x);").join("\\n"):"font "+url);');
+        executable(path.join(bin, 'fc-cache'), 'const fs=require("fs"),note=(event)=>fs.appendFileSync(process.env.CACHE_FIXTURE_LOG,JSON.stringify({event,dir:process.argv[process.argv.length-1]})+"\\n");'
+            + 'note("font-cache");Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,80);note("font-cache-end");');
+        delete env.XDG_DATA_HOME;
+        const fontDir = path.join(home, '.local/share/fonts/zoe-app'), fontGets = () => events().filter(e => e.event === 'font-get').map(e => e.url);
+        check('font ៖ ទាញមិនបាន ឬ CSS គ្មាន ttf ត្រូវធ្លាក់ ហើយមិនទុក cache ពាក់កណ្ដាល', run('fonts', { CACHE_FIXTURE_FAIL: '1' }).status === 22
+            && run('fonts', { CACHE_FIXTURE_WOFF: '1' }).status === 1 && !fs.existsSync(fontDir)
+            && !fs.readdirSync(path.join(cache, 'fonts')).length);
+        const before = fontGets().length;
+        fs.mkdirSync(fontDir, { recursive: true }); fs.writeFileSync(path.join(fontDir, 'ចាស់.ttf'), '');
+        result = parallel('fonts');
+        check('font ៖ runner ៤ទាញម្ដងតាម link របស់ ZoeW/index.html ហើយដំឡើងគ្រប់ឯកសារ', result.status === 0
+            && fontGets().slice(before).join() === [fontLink.replace(/&amp;/g, '&'), 'https://fonts.gstatic.com/s/inter.ttf', 'https://fonts.gstatic.com/s/khmer.ttf'].join(),
+            JSON.stringify(fontGets().slice(before)));
+        active = 0; peak = 0;
+        for (const e of events()) { if (e.event === 'font-cache') peak = Math.max(peak, ++active); if (e.event === 'font-cache-end') active--; }
+        check('font ៖ runner ៤ដែលប្រើ home ដដែល ដំឡើងម្ដងមួយ (មិនលុបឯកសារដែល runner ផ្សេងកំពុងចម្លង)', peak === 1 && active === 0
+            && events().filter(e => e.event === 'font-cache').length === 4, JSON.stringify({ peak, active }));
+        result = run('fonts');
+        check('font ៖ cache រួច ➜ មិនទាញម្ដងទៀត · ថតក្នុងម៉ាស៊ីនមានតែ font បច្ចុប្បន្ន · fc-cache ស្គាល់វា', result.status === 0
+            && fontGets().length === before + 3 && events().some(e => e.event === 'font-cache' && e.dir === fontDir)
+            && fs.readdirSync(fontDir).map(f => fs.readFileSync(path.join(fontDir, f), 'utf8')).sort().join() === 'font https://fonts.gstatic.com/s/inter.ttf,font https://fonts.gstatic.com/s/khmer.ttf',
+            result.stdout + result.stderr);
+        fs.writeFileSync(appPage, '<head></head>');
+        check('font ៖ index.html គ្មាន webFontCss ត្រូវធ្លាក់', run('fonts').status === 1);
         fs.writeFileSync(oldJar, payload);
         result = run('database', { ZOE_AUDIT_CACHE: '', FIREBASE_EMULATORS_PATH: '' });
         check('GitHub mode ប្រើ home cache និង JAR ពិត ដោយមិនទាមទារ Docker volume', result.status === 0

@@ -70,3 +70,21 @@ it('a write refused before it is sent carries a definitive not-applied verdict, 
   const refused = await sdk.runTransaction(sdk.ref(db, 'zoew_daily_revenue_cod_dod/day'), (v: any) => v).catch((e: any) => e);
   expect({ code: refused.code, outcome: refused.txOutcome, sent: raw.runTransaction.mock.calls.length }).toEqual({ code: 'CONNECTION_SCOPE_CHANGED', outcome: 'not-applied', sent: 0 });
 });
+it('server បដិសេធ listener ➜ App ដឹងម្តង ហើយ listener នោះត្រូវដោះ ៖ ទិន្នន័យ ឬកំហុសដែលមកក្រោយមិនចូល App', () => {
+  const app = { options: { databaseURL: 'https://shop.firebaseio.com' } }; const auth = { app, currentUser: { uid: 'A' } }; const db = { app };
+  let deliver!: (snapshot: any) => void, refuse!: (error: any) => void;
+  const off = vi.fn();
+  const raw: any = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ path }),
+    onValue: (_ref: any, next: any, failed: any) => { deliver = next; refuse = failed; return off; } };
+  const sdk = withConnectionOwnership(raw); sdk.getAuth(app); sdk.getDatabase(app);
+  Object.assign(firebaseState, { firebaseConfig: app.options, fb: sdk, auth, db, sessionExpiryCheck: 'live' });
+  configureFixtureBackend('refused-listener'); acceptFixtureSession();
+  const seen: unknown[] = [], errors: string[] = [];
+  sdk.onValue(sdk.ref(db, '.info/serverTimeOffset'), (snap: any) => seen.push(snap.val()), (error: any) => errors.push(error.code));
+  deliver({ val: () => 1 });
+  refuse({ code: 'PERMISSION_DENIED' });
+  expect(off).toHaveBeenCalledOnce();
+  refuse({ code: 'PERMISSION_DENIED' });
+  deliver({ val: () => 2 });
+  expect([seen, errors]).toEqual([[1], ['PERMISSION_DENIED']]);
+});

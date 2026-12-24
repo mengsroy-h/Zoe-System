@@ -124,6 +124,10 @@ describe('ឧបករណ៍ស្កេន (Bluetooth/USB) ៖ គ្រាប�
         expect(scannerKeyChar(ev({ key: ' ', code: 'Space' }))).toBe('');
         expect(scannerKeyChar(ev({ key: 'Enter', code: 'Enter' }))).toBe('');
         expect(scannerKeyChar(ev({ key: 'Unidentified', code: '' }))).toBe('');
+        // ឈ្មោះគ្រាប់ (ASCII ច្រើនតួ) មិនមែនអក្សរវាយទេ ទោះ `code` ជាលេខ ឬអក្សរ ៖ NumLock បិទ ➜ Numpad7 = Home · dead key · IME
+        for (const [name, code] of [['Home', 'Numpad7'], ['ArrowLeft', 'Numpad4'], ['Delete', 'NumpadDecimal'], ['Dead', 'Quote'], ['Process', 'KeyA'], ['Unidentified', 'Digit1']]) {
+            expect(scannerKeyChar(ev({ key: name, code })), name + ' · ' + code).toBe('');
+        }
         expect(scannerKeyChar(ev({ key: 'a', code: 'KeyA', isComposing: true }))).toBe('');
         expect(scannerKeyChar(null as any)).toBe('');
         expect(scannerKeyChar({ key: undefined, code: 5 } as any)).toBe('');

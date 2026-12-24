@@ -608,7 +608,7 @@ it.each(['exact', 'reset', 'missing-final', 'wrong-final-token', 'wrong-final-ta
 });
 
 
-it.each(['exact', 'reordered', 'reset', 'missing-final', 'final-token', 'final-target', 'final-at', 'missing-consumption', 'consumption-generation', 'consumption-time', 'consumption-birth', 'consumption-scope', 'consumption-uid', 'consumption-token', 'consumption-target', 'identity-birth', 'identity-restored', 'identity-intent', 'identity-closedAt', 'identity-open', 'identity-phone', 'identity-date', 'identity-duplicate', 'legacy-v2', 'plan-version', 'plan-extra', 'protocol-unknown', 'session-db', 'session-sdk', 'session-uid', 'session-scope', 'session-generation'] as const)('Restore origin restart ៖ %s exact durable proof តែម្ដង · UNKNOWN មិនសន្មត pickup', async fault => {
+it.each(['exact', 'reordered', 'reset', 'missing-final', 'final-token', 'final-target', 'final-at', 'missing-consumption', 'consumption-generation', 'consumption-time', 'consumption-birth', 'consumption-scope', 'consumption-uid', 'consumption-token', 'consumption-target', 'identity-birth', 'identity-restored', 'identity-intent', 'identity-closedAt', 'identity-open', 'identity-phone', 'identity-date', 'identity-duplicate', 'legacy-v2', 'plan-version', 'plan-extra', 'plan-entry-field', 'plan-entry-key', 'plan-entry-allowed', 'protocol-unknown', 'session-db', 'session-sdk', 'session-uid', 'session-scope', 'session-generation'] as const)('Restore origin restart ៖ %s exact durable proof តែម្ដង · UNKNOWN មិនសន្មត pickup', async fault => {
     seedItem('origin', ['ORIGIN01', 'ORIGIN02'], ['ORIGIN01']); loadViewsFromServer();
     expect(await removeSingleBarcode('origin', 'ORIGIN01')).toBe('done'); await sleep(20);
     const trash = trashItems()[0], sdk: any = firebaseState.fb, originalUpdate = sdk.update, originalGet = sdk.get;
@@ -653,6 +653,9 @@ it.each(['exact', 'reordered', 'reset', 'missing-final', 'final-token', 'final-t
     if (fault === 'legacy-v2') { edited.protocol = 2; delete edited.kind; delete edited.restorePlan; }
     if (fault === 'plan-version') edited.restorePlan.v = 2;
     if (fault === 'plan-extra') edited.restorePlan.extra = true;
+    if (fault === 'plan-entry-field') edited.unknownField = true;
+    if (fault === 'plan-entry-key') edited.keys = [...edited.keys, 5];
+    if (fault === 'plan-entry-allowed') edited.allowedAddKeys = ['FOREIGN'];
     if (fault === 'protocol-unknown') edited.protocol = 4;
     if (fault === 'legacy-v2' || fault.startsWith('plan-') || fault === 'protocol-unknown') appLocalStore.setItem(journalKey, JSON.stringify(edited));
     const rawBefore = appLocalStore.getItem(journalKey), stableMoney = [getAt(DAILY), getAt(MONTHLY)];
@@ -679,6 +682,40 @@ it.each(['exact', 'reordered', 'reset', 'missing-final', 'final-token', 'final-t
     else { expect(appLocalStore.getItem(journalKey)).not.toBeNull(); if (fault.startsWith('plan-') || fault === 'protocol-unknown' || fault.startsWith('session-')) expect(appLocalStore.getItem(journalKey)).toBe(rawBefore); }
     if (fault.startsWith('session-')) expect(switched).toBe(true);
     if (!fault.startsWith('plan-') && fault !== 'protocol-unknown' && fault !== 'legacy-v2') expect(resumeProofReads).toBeGreaterThan(0);
+});
+
+it.each(['phone', 'open', 'foreign-key', 'exact'] as const)('Restore origin restart ៖ mark %s ខុសពីភស្តុតាង ➜ គ្មាន transaction លើស្ថិតិយក · mark ត្រូវ ➜ ចុះម្ដង', async kind => {
+    seedItem('origin', ['ORIGIN01', 'ORIGIN02'], ['ORIGIN01']); loadViewsFromServer();
+    expect(await removeSingleBarcode('origin', 'ORIGIN01')).toBe('done'); await sleep(20);
+    const trash = trashItems()[0], sdk: any = firebaseState.fb, originalUpdate = sdk.update, originalGet = sdk.get;
+    let blocked = true, finalized = false;
+    sdk.update = async (ref: any, patch: any) => {
+        await originalUpdate(ref, patch);
+        if (!patch['zoew_restore_finalizations/' + trash.id]) return;
+        finalized = true;
+        throw Object.assign(new Error('financial commit ACK unavailable'), { txOutcome: 'unknown' });
+    };
+    sdk.get = async (ref: any) => {
+        if (finalized && blocked && (ref.path === 'zoew_restore_finalizations/' + trash.id || ref.path === 'zoew_trash_consumptions/' + trash.id)) throw new Error('financial proof unread until restart');
+        return originalGet(ref);
+    };
+    await restore(trash.id);
+    expect(finalized).toBe(true);
+    const entry = pickupJournal()[0];
+    expect(entry).toMatchObject({ protocol: 3, stage: 'started' }); expect(pickupKeys()).toEqual([]);
+    blocked = false; crashAndReload();
+    expect(pickup.patchPickupJournalEntry(entry.id, { transitionKnown: true, allowedAddKeys: [key('ORIGIN01')] })).toBe(true);
+    const owner = { ...await pickup.capturePickupContext(DAY), intent: entry.id };
+    const phoneKey = entry.restorePlan.phoneKey, before = getAt(PICKUP + '/' + DAY), money = [getAt(DAILY), getAt(MONTHLY)];
+    const mark = { exact: { key: key('ORIGIN01'), phoneKey, closed: true }, phone: { key: key('ORIGIN01'), phoneKey: '012000999', closed: true },
+        open: { key: key('ORIGIN01'), phoneKey, closed: false }, 'foreign-key': { key: key('ORIGIN02'), phoneKey, closed: true } }[kind];
+    const transaction = sdk.runTransaction; let pickupWrites = 0;
+    sdk.runTransaction = (ref: any, updater: any, options: any) => { if (ref.path === PICKUP + '/' + DAY) pickupWrites++; return transaction(ref, updater, options); };
+    const committed = await pickup.commitPickupMarks(DAY, [mark], false, true, undefined, owner);
+    sdk.runTransaction = transaction;
+    if (kind === 'exact') { expect(committed).toBe(true); expect(pickupWrites).toBe(1); expect(pickupKeys()).toEqual([key('ORIGIN01')]); }
+    else { expect(committed).toBeNull(); expect(pickupWrites).toBe(0); expect(getAt(PICKUP + '/' + DAY)).toEqual(before); expect(pickupJournal().map((e: any) => e.id)).toEqual([entry.id]); }
+    expect([getAt(DAILY), getAt(MONTHLY)]).toEqual(money);
 });
 
 it.each(['admission', 'ready'] as const)('Restore v3 journal persistence %s បរាជ័យ មិនបញ្ចប់ហិរញ្ញវត្ថុ', async stage => {

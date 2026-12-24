@@ -798,7 +798,7 @@ describe('ក្រដាសរុញដល់ចន្លោះមុនកា�
     });
 });
 
-describe('A898 ៖ សារកំហុសម៉ាស៊ីនព្រីនជាភាសាខ្មែរ ប្រាប់អ្វីត្រូវធ្វើ', () => {
+describe('A908 ៖ សារកំហុសម៉ាស៊ីនព្រីនជាភាសាខ្មែរ ប្រាប់អ្វីត្រូវធ្វើ', () => {
     const failWith = async (error: Error) => {
         await connectLabelPrinter();
         clients[0].taskType = 'B1';

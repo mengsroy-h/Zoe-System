@@ -1,10 +1,10 @@
 /**
- * ⛔ A892–A895 ៖ ផ្ទាំង «🔑 ត្រូវការ Activation Key» (វាស់ដោយ License server ពិតក្នុងបន្ទប់ពិសោធន៍)
- *    A892 ៖ ភ្ជាប់ Server មិនបាន ➜ App ប្រាប់ឲ្យសាកម្តងទៀត តែលុប Key វែងចេញពីប្រអប់
- *    A893 ៖ ឧបករណ៍មិនបានផ្ទៀងផ្ទាត់លើស ៣ ថ្ងៃ ហើយ License database មិនឆ្លើយ ➜ ផ្ទាំងនៅជាប់ ទោះ Server ត្រឡប់មកវិញ (ត្រូវបិទបើក App) ·
+ * ⛔ A902–A905 ៖ ផ្ទាំង «🔑 ត្រូវការ Activation Key» (វាស់ដោយ License server ពិតក្នុងបន្ទប់ពិសោធន៍)
+ *    A902 ៖ ភ្ជាប់ Server មិនបាន ➜ App ប្រាប់ឲ្យសាកម្តងទៀត តែលុប Key វែងចេញពីប្រអប់
+ *    A903 ៖ ឧបករណ៍មិនបានផ្ទៀងផ្ទាត់លើស ៣ ថ្ងៃ ហើយ License database មិនឆ្លើយ ➜ ផ្ទាំងនៅជាប់ ទោះ Server ត្រឡប់មកវិញ (ត្រូវបិទបើក App) ·
  *           ប្រអប់ទទេ + «ដាក់ Active» ➜ សុំ Key ដែលឧបករណ៍មានរួច
- *    A894 ៖ ផ្ទាំងដែលបើកពី ☰ «🔐 ចុះឈ្មោះឧបករណ៍» ➜ Back ចេញពី App (ឬបង្រួម) · Escape មិនបិទ
- *    A895 ៖ ផ្ទាំងលោតខណៈហាងកំពុងស្កេន ➜ cursor ចូលប្រអប់ Key ហើយកញ្ចប់ដែលស្កេនចូលប្រអប់នោះស្ងាត់ៗ ·
+ *    A904 ៖ ផ្ទាំងដែលបើកពី ☰ «🔐 ចុះឈ្មោះឧបករណ៍» ➜ Back ចេញពី App (ឬបង្រួម) · Escape មិនបិទ
+ *    A905 ៖ ផ្ទាំងលោតខណៈហាងកំពុងស្កេន ➜ cursor ចូលប្រអប់ Key ហើយកញ្ចប់ដែលស្កេនចូលប្រអប់នោះស្ងាត់ៗ ·
  *           ឧបករណ៍ថ្មីលើកុំព្យូទ័រ ➜ cursor មិនទៅដល់ប្រអប់ ព្រោះផ្ទាំងនៅក្រោមគម្របផ្ទៀងផ្ទាត់វគ្គ
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -135,7 +135,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe('⛔ A892 ៖ Key ក្នុងប្រអប់', () => {
+describe('⛔ A902 ៖ Key ក្នុងប្រអប់', () => {
     beforeEach(async () => { await run(() => license.proceedAfterLogin(user(), firebaseState.authGeneration)); h.toasts.length = 0; });
 
     it.each(['network', 'not-configured', 'clock-unverified', 'verify-unavailable', 'seat-unavailable', 'device-unverified'])('⛔ ផ្ទៀងផ្ទាត់មិនបាន (%s) ➜ Key នៅក្នុងប្រអប់ ហើយចុចម្តងទៀតបាន', async (reason) => {
@@ -160,7 +160,7 @@ describe('⛔ A892 ៖ Key ក្នុងប្រអប់', () => {
     });
 });
 
-describe('⛔ A893 ៖ លើស ៣ ថ្ងៃមិនបានផ្ទៀងផ្ទាត់', () => {
+describe('⛔ A903 ៖ លើស ៣ ថ្ងៃមិនបានផ្ទៀងផ្ទាត់', () => {
     it('⛔ បើក App ៖ License database ឆ្លើយវិញ ➜ App បើកដោយខ្លួនឯង មិនបាច់ដាក់ Key ឬបិទបើក', async () => {
         status = CEILING;
         await run(() => license.proceedAfterLogin(user(), firebaseState.authGeneration));
@@ -234,7 +234,7 @@ describe('⛔ A893 ៖ លើស ៣ ថ្ងៃមិនបានផ្ទៀ�
     });
 });
 
-describe('⛔ A894 ៖ ផ្ទាំងដែលមនុស្សបើកពី ☰ «🔐 ចុះឈ្មោះឧបករណ៍» បិទដូចផ្ទាំងដទៃ', () => {
+describe('⛔ A904 ៖ ផ្ទាំងដែលមនុស្សបើកពី ☰ «🔐 ចុះឈ្មោះឧបករណ៍» បិទដូចផ្ទាំងដទៃ', () => {
     const enroll = () => step(() => { viewState.seatEnrollmentOnly = true; openModalHelper('activationModal'); });
     const demand = () => step(() => { viewState.seatEnrollmentOnly = false; openModalHelper('activationModal'); });
     const escape = () => step(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
@@ -280,7 +280,7 @@ describe('⛔ A894 ៖ ផ្ទាំងដែលមនុស្សបើកព
     });
 });
 
-describe('⛔ A895 ៖ cursor និងការស្កេន', () => {
+describe('⛔ A905 ៖ cursor និងការស្កេន', () => {
     it('⛔ Key ត្រូវដកហូតសិទ្ធិខណៈកំពុងស្កេន ➜ App ប្រាប់លេខដែលមិនបានបញ្ចូល · លេខមិនចូលប្រអប់ Key', async () => {
         h.listening = true; firebaseState.isDatabaseInitialized = true;
         status = { state: 'required', reason: 'revoked' };

@@ -80,7 +80,7 @@ const endable = () => {
     return { getTracks: () => [track], getVideoTracks: () => [track], stop: track.stop, taken: () => { track.stop(); track.dispatchEvent(new Event('ended')); } } as any;
 };
 it.each([['App ផ្សេងយកកាមេរ៉ារបស់ផ្ទាំង Sign', false, 'taken'], ['App ផ្សេងយកកាមេរ៉ាខ្ចីពីទំព័រស្កេន', true, 'taken'], ['ទំព័រលាក់ ➜ App បិទកាមេរ៉ាទំព័រស្កេនដែលផ្ទាំង Sign កំពុងខ្ចី (គ្មាន event)', true, 'stop']])(
-    '⛔ A877 · %s ➜ កញ្ចប់បន្ទាប់មិនយករូបកករបស់កញ្ចប់មុន · ផ្ទាំងដោះរូប ហើយប្រាប់តែម្តង · បិទផ្ទាំងហើយ ➜ ស្ងាត់', async (_name, borrowed, how) => {
+    '⛔ A887 · %s ➜ កញ្ចប់បន្ទាប់មិនយករូបកករបស់កញ្ចប់មុន · ផ្ទាំងដោះរូប ហើយប្រាប់តែម្តង · បិទផ្ទាំងហើយ ➜ ស្ងាត់', async (_name, borrowed, how) => {
         const live = endable(), late = endable(), onError = vi.fn(), quiet = vi.fn();
         const open = async (camera: any, error: typeof onError) => {
             if (borrowed) scanState.currentStream = camera; else vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValue(camera);

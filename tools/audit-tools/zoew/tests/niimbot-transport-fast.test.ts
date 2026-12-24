@@ -342,7 +342,7 @@ describe('APK ៖ ផ្ញើតាម BleClient ពិត (NiimBlue ពិត)
     });
 });
 
-describe('A898 ៖ Bluetooth របស់ទូរស័ព្ទបិទ', () => {
+describe('A908 ៖ Bluetooth របស់ទូរស័ព្ទបិទ', () => {
     it('បិទ ➜ មិនបើកបញ្ជីរកម៉ាស៊ីនទទេ · ប្រាប់មូលហេតុ', async () => {
         const client = await createNiimbotClient();
         bluetoothOn = false;
@@ -360,7 +360,7 @@ describe('A898 ៖ Bluetooth របស់ទូរស័ព្ទបិទ', () 
     });
 });
 
-describe('A900 ៖ សោ App ពេលភ្ជាប់ម៉ាស៊ីនព្រីន', () => {
+describe('A910 ៖ សោ App ពេលភ្ជាប់ម៉ាស៊ីនព្រីន', () => {
     const unlocked = () => Object.assign(securityState, { appIsLocked: false, appLockVeiled: false, appLockAwayNoted: false });
     const leaveAndReturn = () => {
         noteAppLockAway();

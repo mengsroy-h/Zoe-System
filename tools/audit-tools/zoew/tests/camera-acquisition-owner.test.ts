@@ -127,7 +127,7 @@ it('សំណើបច្ចុប្បន្នបដិសេធ ៖ ប្�
     expect(alert).toHaveBeenCalledOnce();
 });
 
-it('⛔ A877 · កាមេរ៉ាដាច់ដោយខ្លួនឯង (App ផ្សេងយក · ដកខ្សែ) ➜ មិនទុករូបកកធ្វើដូចកំពុងស្កេន ៖ បិទ ប្រាប់ ហើយបើកម្តងទៀតបាន · កាមេរ៉ាចាស់មិនប៉ះកាមេរ៉ាថ្មី', async () => {
+it('⛔ A887 · កាមេរ៉ាដាច់ដោយខ្លួនឯង (App ផ្សេងយក · ដកខ្សែ) ➜ មិនទុករូបកកធ្វើដូចកំពុងស្កេន ៖ បិទ ប្រាប់ ហើយបើកម្តងទៀតបាន · កាមេរ៉ាចាស់មិនប៉ះកាមេរ៉ាថ្មី', async () => {
     const endable = () => { const track = Object.assign(new EventTarget(), { stop: vi.fn(), enabled: true }); return { getTracks: () => [track], getVideoTracks: () => [track], end: () => track.dispatchEvent(new Event('ended')) }; };
     const lost = endable(), fresh = endable();
     uiState.toasts = [];

@@ -169,7 +169,7 @@ describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង
         expect(states().B[0]).toBe('⏳ កំពុងពិនិត្យ ZTO…');
     });
 
-    it('អក្សរធម្មតា ឬវាលទទេ + Enter ➜ មិនថតរូប · កំពុងថត ➜ មិនថតស្ទួន ហើយវាលទទួលកញ្ចប់បន្ទាប់បាន (A852)', async () => {
+    it('អក្សរធម្មតា ឬវាលទទេ + Enter ➜ មិនថតរូប · កំពុងថត ➜ មិនថតស្ទួន ហើយវាលទទួលកញ្ចប់បន្ទាប់បាន (A862)', async () => {
         let ready!: (photo: string) => void;
         vi.mocked(capturePalmSignPhoto).mockImplementation(() => new Promise((resolve) => { ready = resolve; }));
         show({ A: {}, B: {} });

@@ -339,7 +339,7 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
       hidden.mockRestore();
     }
   });
-  it('⛔ A884 ៖ Server ចូលគណនីមិនឆ្លើយ ខណៈ storage ក្នុង browser នៅធម្មតា ➜ មិនលុបការចូលគណនី មិន reload ប្រាប់បុគ្គលិក ហើយបន្តពេល Server ឆ្លើយ', async () => {
+  it('⛔ A894 ៖ Server ចូលគណនីមិនឆ្លើយ ខណៈ storage ក្នុង browser នៅធម្មតា ➜ មិនលុបការចូលគណនី មិន reload ប្រាប់បុគ្គលិក ហើយបន្តពេល Server ឆ្លើយ', async () => {
     const storage = authStorage(() => true);
     let callback: any;
     firebaseState.fb = { onAuthStateChanged: (_: any, cb: any) => { callback = cb; return vi.fn(); } } as any;
@@ -352,7 +352,7 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
     await vi.advanceTimersByTimeAsync(120000); await turn();
     expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length }).toEqual({ deleted: 0, reloaded: 0 });
   });
-  it('⛔ A884 ៖ storage ឆ្លើយមកជាកំហុស (មិនគាំង) ➜ នៅតែមិនលុបការចូលគណនី មិន reload', async () => {
+  it('⛔ A894 ៖ storage ឆ្លើយមកជាកំហុស (មិនគាំង) ➜ នៅតែមិនលុបការចូលគណនី មិន reload', async () => {
     const storage = authStorage(() => true);
     const count = () => { const req: any = {}; Promise.resolve().then(() => req.onerror?.({ preventDefault() {} })); return req; };
     const db = { close: vi.fn(), transaction: () => ({ objectStore: () => ({ count }) }) };
@@ -362,7 +362,7 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
     expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length }).toEqual({ deleted: 0, reloaded: 0 });
     expect(db.close, 'ការតភ្ជាប់ដែលបើកសួរ ត្រូវបិទវិញ').toHaveBeenCalled();
   });
-  it('A884 ៖ SDK មិនឆ្លើយសូម្បីក្រោយពិដានរបស់វាចប់ ➜ reload ១ ដងដោយមិនលុបការចូលគណនី · នៅមិនឆ្លើយទៀត ➜ ផ្ទាំងចូលគណនី', async () => {
+  it('A894 ៖ SDK មិនឆ្លើយសូម្បីក្រោយពិដានរបស់វាចប់ ➜ reload ១ ដងដោយមិនលុបការចូលគណនី · នៅមិនឆ្លើយទៀត ➜ ផ្ទាំងចូលគណនី', async () => {
     const storage = authStorage(() => true);
     firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;
     setupAuthListener(); await vi.advanceTimersByTimeAsync(90000); await turn();
@@ -372,7 +372,7 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
     expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length, login: (showLoginModalWithPrefill as any).mock.calls.length })
       .toEqual({ deleted: 0, reloaded: 1, login: 1 });
   });
-  it('A884 ៖ storage គាំងទាំងស្រុង (សូម្បី `databases()` ឬ `deleteDatabase()` ក៏មិនឆ្លើយ) ➜ App នៅ reload បាន មិនជាប់រហូត', async () => {
+  it('A894 ៖ storage គាំងទាំងស្រុង (សូម្បី `databases()` ឬ `deleteDatabase()` ក៏មិនឆ្លើយ) ➜ App នៅ reload បាន មិនជាប់រហូត', async () => {
     const storage = authStorage(() => false, () => new Promise<any[]>(() => {}));
     firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;
     setupAuthListener(); await vi.advanceTimersByTimeAsync(14000); await turn();
@@ -385,7 +385,7 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
     expect(window.location.reload).toHaveBeenCalledOnce();
   });
 
-  it('A884 ៖ លាក់ App ខណៈកំពុងពិនិត្យ storage ដែលគាំង ➜ មិនលុប មិន reload រហូតបើកមើលវិញ', async () => {
+  it('A894 ៖ លាក់ App ខណៈកំពុងពិនិត្យ storage ដែលគាំង ➜ មិនលុប មិន reload រហូតបើកមើលវិញ', async () => {
     const storage = authStorage(() => false);
     let away = false;
     const hidden = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => away);

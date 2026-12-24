@@ -300,7 +300,7 @@ describe('📊 តារាងអតិថិជន និង «📥 ទាញ�
     });
 });
 
-// A907 ៖ វាយ PIN ដដែលខណៈសោនៅក្នុង memory ➜ សោដដែល (object ដដែល) ដើម្បីកុំឲ្យចម្លើយដែលកំពុងមកត្រូវបោះបង់
+// A917 ៖ វាយ PIN ដដែលខណៈសោនៅក្នុង memory ➜ សោដដែល (object ដដែល) ដើម្បីកុំឲ្យចម្លើយដែលកំពុងមកត្រូវបោះបង់
 describe('🔑 PIN ដដែល ➜ សោដដែល · ចម្លើយ ZTO ដែលកំពុងមកនៅប្រើបាន', () => {
     const lockApp = () => { appLocalStore.setItem('zoew_app_lock_v1', '1'); noteAppLockAway(); relockAppAfterAway(); expect(securityState.appIsLocked).toBe(true); };
     const appPin = async (pin = PIN) => { setFieldValue('appLockPinInput', pin); await verifyAppLockPin(); };

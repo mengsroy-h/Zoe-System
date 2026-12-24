@@ -276,10 +276,10 @@ describe('ឧបករណ៍ស្កេន ៖ ការស្កេនមិ�
 });
 
 /**
- * ⛔ A853 ៖ បញ្ជីទំព័រស្កេនត្រូវអូសឡើងពេញអេក្រង់ (ទូរស័ព្ទ · tablet បញ្ឈរ) ➜ CSS លាក់ប្រអប់ Barcode (`.page-side.collapsed` = `visibility:hidden`)
+ * ⛔ A863 ៖ បញ្ជីទំព័រស្កេនត្រូវអូសឡើងពេញអេក្រង់ (ទូរស័ព្ទ · tablet បញ្ឈរ) ➜ CSS លាក់ប្រអប់ Barcode (`.page-side.collapsed` = `visibility:hidden`)
  *    ➜ `focus()` បរាជ័យ ➜ ការស្កេនបាត់ដោយស្ងាត់។ ឥឡូវ ៖ គ្រាប់ទី ១ បើកផ្ទាំងស្កេនវិញ រួច focus ធម្មតា។
  */
-describe('⛔ A853 ៖ បញ្ជីអូសឡើងពេញអេក្រង់ ➜ ការស្កេនមិនបាត់', () => {
+describe('⛔ A863 ៖ បញ្ជីអូសឡើងពេញអេក្រង់ ➜ ការស្កេនមិនបាត់', () => {
     const pullUp = () => {
         const field = byId('hwScannerInput') as HTMLInputElement;
         const visible = field.focus;

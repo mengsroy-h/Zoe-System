@@ -17,6 +17,11 @@ on:
       - '.github/workflows/android-build-check.yml'
       - 'tools/audit-tools/android-launch-check.sh'
   workflow_dispatch:
+    inputs:
+      reopens:
+        description: 'ចំនួនដងដែលបើក App ឡើងវិញលើ emulator នីមួយៗ (រកកំហុសដែលមិនទៀង)'
+        type: number
+        default: 5
 
 permissions:
   contents: read
@@ -125,6 +130,7 @@ jobs:
       - name: បើក emulator ➜ ដំឡើង ➜ បើក App
         env:
           SYSTEM_IMAGE: ${{ matrix.image }}
+          REOPENS: ${{ inputs.reopens || 5 }}
         run: bash tools/audit-tools/android-launch-check.sh apk/app-release-unsigned.apk shots
 
       - uses: actions/upload-artifact@v7

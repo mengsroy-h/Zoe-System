@@ -73,7 +73,7 @@ const deployment = devDoc.match(/### Deploy preview[^\n]*\n([\s\S]*?)(?=\n### |$
 const deployContracts = [
     ['preview isolation', /backend សាកល្បងដាច់ដោយឡែក/.test(deployment)
         && /មិនអនុញ្ញាត[^\n]*កំណែខុសគ្នា/.test(deployment)
-        && !/ស្របគ្នាបានដោយសុវត្ថិភាព/.test(deployment)],
+        && !/កំណែខុសគ្នា[^។\n]*(?:អាចសរសេរ|មានសុវត្ថិភាព)/.test(deployment)],
     ['rollback compatibility', /មុន rollback[^\n]*client[^\n]*rules[^\n]*migrations/.test(deployment)
         && /pending\/unknown/.test(deployment)
         && /មិនត្រូវ[^\n]*migration/.test(deployment)],

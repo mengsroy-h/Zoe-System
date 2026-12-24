@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
 import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { nativeWriteRecoveryState } from '../../../../ZoeW/src/services/native-write-recovery';
+import { nativeWriteRecoveryState, NATIVE_WRITE_RECEIPTS } from '../../../../ZoeW/src/services/native-write-recovery';
 import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 
 const host = 'https://shop.firebaseio.com';
@@ -54,6 +54,33 @@ it('a ledger transaction loses its reply (disconnect) but landed ➜ decided fro
   await vi.waitFor(() => expect(records()).toEqual([]));
   const later = await verdictOf(l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4300));
   expect({ outcome, blocked: nativeWriteRecoveryState(l.db).blocked, later }).toEqual({ outcome: 'applied', blocked: 0, later: 'sent' });
+});
+
+it('a lost reply whose receipt cannot be read yet ➜ kept as unknown, then decided by itself (no other write, no reload) · nothing stays pending · the connection status hears the end', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const second = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); await vi.advanceTimersByTimeAsync(1000); };
+  try {
+    let receipt: any = null, readable = false;
+    const l = lab(vi.fn(), async (_ref: any, updates: any) => {
+      receipt = Object.entries(updates).find(([path]) => path.startsWith(NATIVE_WRITE_RECEIPTS + '/'))?.[1];
+      throw new Error('disconnect');
+    });
+    vi.stubGlobal('fetch', async () => { if (!readable) throw new TypeError('Failed to fetch'); return Response.json({ ...receipt, at: Date.now() }); });
+    const write = l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.txOutcome || e.code || e.message);
+    let outcome: any = null; void write.then((value: any) => { outcome = value; });
+    for (let i = 0; i < 60 && outcome === null; i++) await second();
+    expect(receipt).toMatchObject({ uid: 'A' });
+    expect(outcome).not.toBe('sent');
+    expect([records().length, nativeWriteRecoveryState(l.db).pending]).toEqual([1, 0]);
+    const phases: boolean[] = [];
+    l.sdk.setConnectionFlowReporter(() => phases.push(nativeWriteRecoveryState(l.db).recovering));
+    readable = true;
+    for (let i = 0; i < 90 && records().length; i++) await second();
+    expect(records()).toEqual([]);
+    for (let i = 0; i < 5 && phases.at(-1) !== false; i++) await second();
+    expect(phases.at(-1)).toBe(false);
+    expect(nativeWriteRecoveryState(l.db)).toMatchObject({ blocked: 0, pending: 0, recovering: false, deferred: false });
+  } finally { vi.useRealTimers(); }
 });
 
 it('a write refused while recovery is blocked says so (`write_recovery_pending`) — never the session-switch code', async () => {

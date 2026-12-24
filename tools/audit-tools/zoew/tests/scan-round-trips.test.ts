@@ -40,6 +40,8 @@ let applications: { sdk: any; db: any; app: any }[] = [];
 let trace: { kind: string; path: string; depth: number }[] = [];
 let doneDepth = 0;
 let failRead: (path: string) => boolean = () => false;
+/** server ទទួលការសរសេរហើយ តែចម្លើយបាត់ ៖ ត្រឡប់មុខងារ = អ្វីដែលឧបករណ៍ផ្សេងធ្វើបន្ទាប់ */
+let loseReply: (path: string) => (() => void) | null = () => null;
 async function traced<T>(kind: string, path: string, run: () => Promise<T>): Promise<T> {
     const depth = doneDepth + 1;
     trace.push({ kind, path, depth });
@@ -118,6 +120,8 @@ function makeNative() {
                 const count = churnAfterStage; churnAfterStage = 0;
                 churnMonthRing(count);
             }
+            const others = loseReply(ref.path);
+            if (others) { others(); throw new Error('disconnect'); }
             return { committed: true, snapshot: snapshot(ref, get(ref.path)) };
         },
         onValue: () => () => {},
@@ -164,7 +168,7 @@ beforeEach(() => {
     viewState.phoneModalBusy = false; uiState.modalDisplay = {}; uiState.isModalOpen = false; uiState.toasts = [];
     ztoState.ztoListSyncInFlight = false; ztoState.ztoListSyncResult = null;
     firebaseState.authGeneration++;
-    resetTrace(); failRead = () => false;
+    resetTrace(); failRead = () => false; loseReply = () => null;
     vi.stubGlobal('fetch', vi.fn(async (url: any) => {
         const path = decodeURIComponent(new URL(String(url)).pathname).replace(/^\//, '').replace(/\.json$/, '');
         return traced('rest', path, async () => failRead(path)
@@ -330,4 +334,43 @@ it('[speed-scan] operation ក្លាយជា committed (ផ្លូវផ�
     expect(money(), 'commit ដោយផ្លូវផ្សេងតែម្ដង').toEqual([[15, 0, 2], [15, 0, 2]]);
     expect(evidence(), 'receipt committed បញ្ចប់ភស្តុតាង ទោះអាន registry បរាជ័យ').toEqual([]);
     expect(finalizeAttempts, 'finalize មិនផ្ញើ commit ម្ដងទៀត').toBe(attempts);
+});
+
+it('ចម្លើយនៃការកត់ខែបាត់ ហើយឧបករណ៍ផ្សេងបូកប្រាក់ខែដដែលបន្ត ➜ App ស្គាល់ token របស់ខ្លួន ➜ កញ្ចប់ចូលភ្លាម · ប្រាក់គ្រប់ និងមិនស្ទួន', async () => {
+    makeNative();
+    let lost = 0;
+    loseReply = (path) => path !== M || lost ? null : () => {
+        lost++;
+        churnMonthRing(1);
+        const bucket = get(M + '/' + month());
+        put(M + '/' + month(), { ...bucket, codDollar: bucket.codDollar + 7, totalCount: bucket.totalCount + 1 });
+    };
+    expect(await addOrUpdateEntry(CODE, '012345678', 5, 0, 'A', NOW, 0)).toBe(true);
+    expect(lost).toBe(1);
+    expect(operation().phase).toBe('committed');
+    expect(money()).toEqual([[15, 0, 2], [22, 0, 3]]);
+    expect([holders().length, holders()[0].scanPending, evidence()]).toEqual([1, undefined, []]);
+});
+
+it('ការសរសេរទាំង ៤ នៃការស្កេន ៖ សាក្សីស្គាល់តែស្នាដៃរបស់ខ្លួន ៖ ទទេ ឬរបស់ឧបករណ៍ផ្សេង ➜ មិនអះអាងថាបានសរសេរ', async () => {
+    const { sdk } = makeNative();
+    const asked: Record<string, [string, unknown, unknown, unknown]> = {};
+    const other = (value: any) => JSON.parse(JSON.stringify(value).replace(/scan_[a-f0-9]{32}/g, 'scan_' + 'f'.repeat(32)).replace(/op_m[a-f0-9]{32}/g, 'op_m' + 'f'.repeat(32)));
+    firebaseState.fb = new Proxy(sdk, {
+        get(target: any, name) {
+            if (name !== 'runTransaction') return target[name];
+            return async (ref: any, update: any, options: any) => {
+                const before = get(ref.path);
+                const result = await target.runTransaction(ref, update, options);
+                const root = parts(ref.path)[0];
+                if (typeof update.txOutcomeWitness === 'function' && result.committed && !asked[root]) {
+                    const now = get(ref.path);
+                    asked[root] = [update.txOutcomeWitness(copy(now), before), update.txOutcomeWitness(null, before), update.txOutcomeWitness(copy(before), before), update.txOutcomeWitness(other(now), before)];
+                }
+                return result;
+            };
+        }
+    }) as any;
+    expect(await addOrUpdateEntry(CODE, '012345678', 5, 0, 'A', NOW, 0)).toBe(true);
+    for (const root of [R, OPS, M, H]) expect(asked[root], root).toEqual(['applied', null, null, null]);
 });

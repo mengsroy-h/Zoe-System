@@ -132,10 +132,12 @@ describe('បញ្ជី ZTO មិនទាន់បិទ ៖ គូរជា
         expect(document.querySelectorAll('#ztoSyncList .zto-sync-bc').length).toBe(ZTO_SYNC_PAGE_ROWS);
         step(() => { (document.querySelector('.zto-sync-more-btn') as HTMLButtonElement).click(); });
         expect(items()).toHaveLength(2 * ZTO_SYNC_PAGE_ROWS);
+        expect(observers, 'ទំព័រថ្មី ➜ អ្នកតាមដានចាស់ត្រូវឈប់').toHaveLength(1);
         step(() => { observers[observers.length - 1]([{ isIntersecting: true }]); });
         expect(items()).toHaveLength(45);
         const codes = items().map((el) => el.querySelector('.zto-sync-code')!.textContent);
         expect(new Set(codes).size).toBe(45);
+        expect(observers).toHaveLength(0);
         expect(document.querySelector('.zto-sync-more-btn')).toBeNull();
     });
 

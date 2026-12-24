@@ -191,6 +191,16 @@ equal('រាយ apiKey ថាខ្វះ', missingKey.missing, ['apiKey']);
 check('សារ EMPTY ខុសពីសារ NO_OBJECT',
     api.firebaseConfigErrorMessage(new Error('EMPTY')) !== api.firebaseConfigErrorMessage(new Error('NO_OBJECT')));
 
+// ⛔ សារកំហុសវាស់លើ App **ទាំង ២** ៖ ZoeKeyGen មានច្បាប់ផ្ទាល់ខ្លួន (EXPECTED_DIVERGENT) ➜ វាស់តែ ZoeW = សារទទេក្នុង ZoeKeyGen នៅបៃតង
+APPS.forEach((app) => {
+    const say = apps[app].firebaseConfigErrorMessage;
+    const missingText = (names) => say(Object.assign(new Error('MISSING'), { missing: names }));
+    const texts = ['EMPTY', 'NO_OBJECT', 'BAD_SYNTAX', 'UNKNOWN'].map((code) => say(new Error(code))).concat([missingText(['databaseURL']), missingText(['apiKey'])]);
+    check(app + ' ៖ កំហុសនីមួយៗមានសារផ្ទាល់ខ្លួន',
+        texts.every((text) => typeof text === 'string' && text.trim().length > 10) && new Set(texts).size === texts.length, JSON.stringify(texts));
+    check(app + ' ៖ ខ្វះ databaseURL ➜ ប្រាប់ពី Realtime Database', /Realtime Database/.test(String(missingText(['databaseURL']))));
+});
+
 const SAMPLES = [CONSOLE_SNIPPET, JSON.stringify(EXPECTED),
     "{ apiKey: 'k', databaseURL: 'https://x.firebaseio.com' }"];
 SAMPLES.forEach((sample, index) => {

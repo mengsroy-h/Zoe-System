@@ -6,7 +6,7 @@ import { pickupBarcodeKey } from '../../../../ZoeW/src/domain/pickup';
 import { removeReturnedZtoBarcodes } from '../../../../ZoeW/src/features/zto-returned';
 import { ZTO_FINAL_RETURNED_TTL_MS, applyZtoFinalMarks, collectZtoFinalTargets, noteZtoReturnedEvidence, pruneZtoReturnedEvidence, resetZtoFinalMarks,
     trashRestoreBlockOf, ztoReturnedEvidence } from '../../../../ZoeW/src/features/zto-final-marks';
-import { clearZtoPickupStatusStore, runZtoStatusSweep, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
+import { ZTO_OPEN_RECHECK_MS, clearZtoPickupStatusStore, runZtoStatusSweep, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
 
 // A ZTO return (-710) removes the barcode at once (scenario 8b, money deducted) and its trash copy becomes 🔒 «ត្រឡប់» only
 // through the `ztoReturnedAt` stamp written from the device's return evidence. The evidence lives ZTO_FINAL_RETURNED_TTL_MS
@@ -141,6 +141,18 @@ describe('Palm ៖ ធាតុធុងសំរាម «ត្រឡប់» (
             await runZtoStatusSweep(false);
         }
         expect(asked.length, 'bounded: once per hour').toBe(1);
+    });
+
+    it('ZTO មិនទាន់ឆ្លើយថាត្រឡប់ ➜ ធាតុនៅតែសួរ តែម្តងក្នុងមួយម៉ោង (មិនមែនរាល់ជុំ)', async () => {
+        const code = 'ZTRP800002';
+        palmSetup(code);
+        reply = { success: true, found: true, barcode: code, provider: 'zto-palm', ztoClosed: false, ztoArrivalAt: '2026-10-04 09:00:00' };
+        const sweepAt = async (ms: number) => { vi.setSystemTime(new Date(NOW + ms)); ztoState.ztoStatusLastSweepAt = 0; await runZtoStatusSweep(false); };
+        for (let m = 0; m <= 50; m++) await sweepAt(m * 61000);
+        expect(ztoReturnedEvidence.size).toBe(0);
+        expect(asked, 'ក្នុងមួយម៉ោង').toEqual([code]);
+        await sweepAt(ZTO_OPEN_RECHECK_MS + 61000);
+        expect(asked, 'ក្រោយមួយម៉ោង').toEqual([code, code]);
     });
 
     function terminalPalmSetup(code: string, onStatus?: () => void) {

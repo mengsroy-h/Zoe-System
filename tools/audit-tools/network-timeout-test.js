@@ -123,6 +123,22 @@ ok('ជាន់អប្បបរមា ៖ មាន fetch( យ៉ាងតិ
 ok('រាល់ការហៅ fetch() ទៅ endpoint ខាងក្រៅឆ្លងកាត់ fetchWithTimeout',
     fwtAt !== -1 && rawFetch(outsideFetch) === 0,
     'fetch ឆៅក្រៅ helper៖ ' + (outsideFetch.match(/^.*(?<![\w.])fetch\(.*$/gm) || []).join(' | '));
+// ⛔ ផ្លូវដដែលក្រោមឈ្មោះផ្សេង (`window.fetch` · `globalThis.fetch` · `XMLHttpRequest` · `sendBeacon`) ក៏គ្មានពេលកំណត់ដែរ។ ការលើកលែងមួយគត់ ៖
+//    `fetchImpl` របស់ `createSupabaseTransport()` ដែលហុចទៅ `sbFetchWithCeiling()`/`sbFetchWithTimeout()` (មាន timer ផ្ទាល់) ជានិច្ច
+const otherNetwork = (text) => text.split('\n').filter((line) =>
+    /(?<![\w$.])(?:window|self|globalThis)\s*(?:\?\.|\.)\s*fetch\b|\bXMLHttpRequest\b|\.sendBeacon\s*\(/.test(line)).map((line) => line.trim());
+const fetchImplLine = 'const fetchImpl = (deps && deps.fetch) || ((...args) => globalThis.fetch(...args));';
+const componentsPath = path.join(ROOT, 'ZoeW', 'components.js');
+const strangerNetwork = otherNetwork(src).filter((line) => line !== fetchImplLine)
+    .concat(fs.existsSync(componentsPath) ? otherNetwork(fs.readFileSync(componentsPath, 'utf8')) : []);
+ok('reverse probe ៖ window.fetch · globalThis.fetch · XMLHttpRequest · sendBeacon ត្រូវបានស្គាល់',
+    otherNetwork("window.fetch(url)\nglobalThis.fetch(url)\nnew XMLHttpRequest()\nnavigator.sendBeacon('/x')\nfetchWithTimeout(url)\nctx.fetch(url)").length === 4);
+ok('⛔ គ្មានការហៅបណ្តាញក្រោមឈ្មោះផ្សេង ដែលរំលង fetchWithTimeout', strangerNetwork.length === 0, strangerNetwork.join(' | '));
+const transportFrom = src.indexOf('function createSupabaseTransport(');
+const transportText = transportFrom === -1 ? '' : src.slice(transportFrom, (src.indexOf('\n    function ', transportFrom + 10) + 1 || src.length + 1) - 1);
+const fetchImplUses = (transportText.match(/\bfetchImpl\b(?! =)/g) || []).length;
+ok('⛔ `fetchImpl` របស់ Supabase ហុចទៅតែអ្នកហៅដែលមានពេលកំណត់ (sbFetchWithCeiling · sbFetchWithTimeout) ៖ >= 4 កន្លែង',
+    fetchImplUses >= 4 && fetchImplUses === (transportText.match(/\bsbFetchWith(?:Ceiling|Timeout)\(fetchImpl,/g) || []).length, 'uses=' + fetchImplUses);
 ok('timer ត្រូវរស់រហូតដល់អានតួចប់ (readBody ស្ថិតក្នុងបង្អួច timeout)',
     /readBody\(res\)/.test(src) && /clearTimeout\(timer\)/.test(src));
 ok('ការ abort ប្រើ .then(ok, fail) ២ អាគុយម៉ង់ តាមច្បាប់គម្រោង',
@@ -170,6 +186,7 @@ ok('ZoeKeyGen គ្មាន fetch() ឆៅក្រៅ helper (រួមទា
     (kgSrc.match(/(?<!function )\bfetch\(/g) || []).length ===
     (kgSrc.match(/fetch\(url, opts\)/g) || []).length,
     'fetch ឆៅ៖ ' + (kgSrc.match(/^.*(?<!function )\bfetch\(.*$/gm) || []).map((l) => l.trim()).join(' | '));
+ok('ZoeKeyGen គ្មានការហៅបណ្តាញក្រោមឈ្មោះផ្សេង (window.fetch · XMLHttpRequest · sendBeacon)', otherNetwork(kgSrc).length === 0, otherNetwork(kgSrc).join(' | '));
 ok('ZoeKeyGen គ្មាន `withTimeout(fetch(` នៅសល់',
     !/withTimeout\(\s*fetch\(/.test(kgSrc));
 ok('ZoeKeyGen អានតួឆ្លងកាត់ readBody ក្នុងបង្អួច timeout មិនមែន `await res.json()` ឆៅ',

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { refTo } from '../../../../ZoeW/src/app/refs';
-import { saveExchangeRate } from '../../../../ZoeW/src/features/exchange-rate';
+import { captureAuthDatabaseGuard, saveExchangeRate } from '../../../../ZoeW/src/features/exchange-rate';
 import { initFirebase } from '../../../../ZoeW/src/services/firebase-init';
 import { DB_OP_TIMEOUT_MS } from '../../../../ZoeW/src/services/network';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
@@ -92,4 +92,18 @@ describe('exchange-rate mutex ↔ backend teardown', () => {
         expect(await saveExchangeRate()).toBe('pending');
         expect(old.sets.length).toBe(1);
     });
+});
+
+it('គ្មានអ្នកចូលប្រព័ន្ធ ➜ ការងារដែលមិនត្រូវការគណនីនៅតែបន្ត · ប្តូរ database ឬ session ➜ ឈប់', () => {
+    const app = { name: 'signed-out', options: configureFixtureBackend('exchange-rate-signed-out') };
+    Object.assign(firebaseState, { auth: { app, currentUser: null }, db: { app } });
+    const current = captureAuthDatabaseGuard();
+    expect(current()).toBe(true);
+    const db = firebaseState.db;
+    firebaseState.db = { app } as any;
+    expect(current()).toBe(false);
+    firebaseState.db = db;
+    expect(current()).toBe(true);
+    firebaseState.authGeneration++;
+    expect(current()).toBe(false);
 });

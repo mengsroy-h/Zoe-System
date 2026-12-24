@@ -14,11 +14,12 @@ vi.mock('../../../../ZoeW/src/features/lookup-api', async (importOriginal) => ({
     ...await importOriginal<typeof import('../../../../ZoeW/src/features/lookup-api')>(), warmZtoLookupProxyNow: warm
 }));
 
-import { scanState } from '../../../../ZoeW/src/core/state';
+import { scanState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { closeCameraManually, stopCurrentStream } from '../../../../ZoeW/src/features/daily-stats';
 import { setupVisibilityHandling } from '../../../../ZoeW/src/app/behaviors/scanner-input';
-import { requestCameraPermission, toggleTorch } from '../../../../ZoeW/src/services/camera';
+import { applyCameraZoomFromSlider, requestCameraPermission, toggleTorch } from '../../../../ZoeW/src/services/camera';
+import { cleanupResources } from '../../../../ZoeW/src/ui/modal';
 
 function deferred<T>() {
     let resolve!: (value: T) => void, reject!: (error: Error) => void;
@@ -223,4 +224,39 @@ it('ភ្លើងកាមេរ៉ា៖ ជំនាន់និង track �
     track.applyConstraints.mockRejectedValueOnce(new Error('unsupported'));
     toggleTorch(); await flush();
     expect(scanState.torchOn).toBe(false);
+});
+
+it('វីដេអូមិនទាន់រួច ➜ ការអានចាប់ផ្តើមពេល metadata មកដល់ (មិនមែនមុន)', async () => {
+    const current = stream();
+    camera(vi.fn().mockResolvedValue(current));
+    video.readyState = 0;
+    try {
+        requestCameraPermission(); await flush();
+        const ready = video.addEventListener.mock.calls.filter(([name]) => name === 'loadedmetadata');
+        expect([ready.length, video.play.mock.calls.length]).toEqual([1, 0]);
+        ready[0][1]();
+        expect([video.play.mock.calls.length, scanState.pendingLoadedMetadataHandler]).toEqual([1, null]);
+    } finally { video.readyState = 4; }
+});
+
+it('🔎 រុញពង្រីក ➜ កាមេរ៉ាទទួលតម្លៃពង្រីក · គ្មានកាមេរ៉ា ➜ មិនធ្វើអ្វី', async () => {
+    scanState.currentVideoTrack = null;
+    expect(() => applyCameraZoomFromSlider('3')).not.toThrow();
+    const track = { applyConstraints: vi.fn().mockRejectedValue(new Error('unsupported')) };
+    scanState.currentVideoTrack = track as any;
+    applyCameraZoomFromSlider('2.5'); await flush();
+    expect(track.applyConstraints.mock.calls).toEqual([[{ advanced: [{ zoom: 2.5 }] }]]);
+});
+
+it('បិទទំព័រ ➜ កាមេរ៉ា អ្នកអាន និងសំឡេងត្រូវលែងទាំងអស់', async () => {
+    const current = stream(), reset = vi.fn(() => { throw new Error('already closed'); }), close = vi.fn();
+    camera(vi.fn().mockResolvedValue(current));
+    requestCameraPermission(); await flush();
+    const reader = scanState.codeReader;
+    scanState.codeReader = { reset } as any;
+    uiState.globalAudioCtx = { state: 'running', close } as any;
+    try {
+        cleanupResources();
+        expect([current.track.stop.mock.calls.length, reset.mock.calls.length > 0, close.mock.calls.length, scanState.currentStream, uiState.globalAudioCtx]).toEqual([1, true, 1, null, null]);
+    } finally { scanState.codeReader = reader; }
 });

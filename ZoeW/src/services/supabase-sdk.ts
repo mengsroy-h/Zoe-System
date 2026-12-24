@@ -55,8 +55,8 @@ export function authErrorMessage(error) {
     if (error instanceof SbNetworkError || /fetch|network|timeout/i.test(String(error && error.message))) {
         return 'ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត';
     }
-    if (code === 'invalid_credentials' || status === 400) return 'ឈ្មោះគណនី ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ';
     if (code === 'email_not_confirmed') return 'គណនីនេះមិនទាន់បានបញ្ជាក់ — សូមទាក់ទងអ្នកលក់';
+    if (code === 'invalid_credentials' || status === 400) return 'ឈ្មោះគណនី ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ';
     if (code === 'over_request_rate_limit' || status === 429) return 'ព្យាយាមញឹកពេក — សូមរង់ចាំបន្តិច ហើយសាកម្តងទៀត';
     return 'ចូលប្រព័ន្ធមិនបានទេ (' + (code || status || 'unknown') + ')';
 }

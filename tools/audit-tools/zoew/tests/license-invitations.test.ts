@@ -66,6 +66,18 @@ describe('ការអញ្ជើញឧបករណ៍អតិថិជន', (
         expect(settled).toBe(true);
         expect(viewState.invitationBusy).toBe(false);
     });
+    it('វាយលេខកូដថ្មីពេលកំពុងរង់ចាំ ➜ ឈប់រង់ចាំលេខចាស់ · លេខថ្មីនៅក្នុងប្រអប់ (មិនលើស ៦៤ តួ)', async () => {
+        vi.useFakeTimers();
+        await invitation.submitLicenseInvitation();
+        expect([requests.length > 0, viewState.invitationMessage !== '']).toEqual([true, true]);
+        const asked = requests.length;
+        invitation.editLicenseInvitation({ value: 'NEW-' + 'X'.repeat(80) });
+        expect([viewState.invitationCode, viewState.invitationMessage, viewState.invitationBusy]).toEqual(['NEW-' + 'X'.repeat(60), '', false]);
+        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+        expect(requests.length, 'លេខចាស់មិនត្រូវសួរទៀត').toBe(asked);
+        invitation.editLicenseInvitation({});
+        expect(viewState.invitationCode).toBe('');
+    });
     it('បើកតំណមិនបង្កើតកូនសោ ឬភ្ជាប់បណ្ដាញ', () => {
         window.location.hash = '#license-invite=' + code;
         invitation.routeLicenseInvitation();
@@ -88,6 +100,17 @@ describe('ការអញ្ជើញឧបករណ៍អតិថិជន', (
         expect(invitation.restoreLicenseInvitationIntent()).toBe(true);
         expect(viewState.invitationCode).toBe(code);
         expect(fetch).not.toHaveBeenCalled(); expect(seat.createIdentity).not.toHaveBeenCalled();
+    });
+    it('ប្រអប់ផ្សេងកំពុងបើក ➜ តំណមិនជ្រៀតចូល ហើយរក្សាទុករហូតប្រអប់នោះបិទ', () => {
+        firebaseState.auth = null; uiState.modalDisplay = {};
+        window.location.hash = '#license-invite=' + code; invitation.routeLicenseInvitation();
+        firebaseState.auth = { currentUser: { uid: 'signed-in' } } as any; viewState.invitationCode = '';
+        uiState.modalDisplay = { loginModal: 'flex', exchangeRateModal: 'flex' };
+        expect(invitation.restoreLicenseInvitationIntent()).toBe(false);
+        expect(viewState.invitationCode).toBe('');
+        uiState.modalDisplay = { loginModal: 'flex' };
+        expect(invitation.restoreLicenseInvitationIntent()).toBe(true);
+        expect(viewState.invitationCode).toBe(code);
     });
     it('ចាកចេញលុបចេតនាតំណដែលមិនទាន់ប្រើ', () => {
         firebaseState.auth = null; uiState.modalDisplay = {};
@@ -204,6 +227,36 @@ describe('ការអញ្ជើញឧបករណ៍អតិថិជន', (
         invitation.cancelLicenseInvitation(); const count = requests.length;
         await vi.advanceTimersByTimeAsync(120000); expect(requests).toHaveLength(count);
         await invitation.resumeLicenseInvitation(); expect(requests).toHaveLength(count);
+    });
+    it('រង់ចាំការយល់ព្រម ➜ សួរស្ថានភាពម្តងទៀតដោយខ្លួនឯង ៣ វិ. ក្រោយ ហើយបើកភ្លាមពេលអ្នកលក់យល់ព្រម', async () => {
+        vi.useFakeTimers();
+        await invitation.submitLicenseInvitation();
+        expect(requests.map(r => r.action)).toEqual(['open', 'submit']);
+        await vi.advanceTimersByTimeAsync(2999);
+        expect(requests).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(requests.map(r => r.action)).toEqual(['open', 'submit', 'status']);
+        response = () => ({ status: 'approved', requestId, verificationCode, keyString: 'ZOEKEY-synthetic' });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(ZoeLicense.activate).toHaveBeenCalledWith('ZOEKEY-synthetic', 'ZOE', expect.any(Function), 2);
+    });
+    it.each(['key', 'activate'])('⏱ ជំហានក្នុងឧបករណ៍ (%s) ព្យួរ ➜ ៤៥ វិ. ក្រោយ ប៊ូតុងប្រើបានវិញ និងប្រាប់អ្នកប្រើ', async step => {
+        vi.useFakeTimers();
+        if (step === 'key') seat.createIdentity.mockImplementation(() => new Promise(() => {}));
+        else {
+            await invitation.submitLicenseInvitation();
+            invitation.cancelLicenseInvitation();
+            response = () => ({ status: 'approved', requestId, verificationCode, keyString: 'ZOEKEY-synthetic' });
+            vi.mocked(ZoeLicense.activate).mockImplementation(() => new Promise(() => {}));
+        }
+        void invitation.submitLicenseInvitation();
+        await vi.advanceTimersByTimeAsync(44999);
+        expect(viewState.invitationBusy).toBe(true);
+        expect(viewState.activationBusy).toBe(step === 'activate');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(viewState.invitationBusy).toBe(false);
+        expect(viewState.activationBusy).toBe(false);
+        expect(viewState.invitationMessage).toContain('ការរង់ចាំយូរពេក');
     });
     it('ចម្លើយ submit បាត់ ហើយអ្នកលក់អនុម័តមុន retry ត្រូវសួរ status មុន Active', async () => {
         response = body => {

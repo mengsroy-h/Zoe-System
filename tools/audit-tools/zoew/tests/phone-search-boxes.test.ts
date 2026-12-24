@@ -1,0 +1,106 @@
+// A828 · ប្រអប់ស្វែងរកលេខទូរស័ព្ទទាំង ៥ (ទំព័រដើម · លេខស្នើ · បានបញ្ចូលថ្ងៃនេះ · ទីតាំង · ធុងសំរាម) ប្រើច្បាប់តែមួយ។
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { refTo } from '../../../../ZoeW/src/app/refs';
+import { phoneSearchKeyDown, pickPhoneSuggestion } from '../../../../ZoeW/src/app/behaviors/phone-search';
+import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
+import { collectPhoneSuggestions, renderPhoneSuggestions, searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
+import { trashGroupMatchesQuery } from '../../../../ZoeW/src/features/trash';
+import { renderEntryList, renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
+
+const FIELDS = ['searchPhoneInput', 'entryListSearchInput', 'lockerListSearchInput'] as const;
+const NOW = Date.parse('2026-12-24T15:00:00+07:00');
+const TAIL = '0978554321', OTHER = '022000002', TWO = '012345678/0968550007';
+const khmer = (digits: string) => digits.replace(/[0-9]/g, (d) => String.fromCharCode(0x17E0 + Number(d)));
+const type = (name: typeof FIELDS[number], text: string) => { (document.getElementById(name) as HTMLInputElement).value = text; };
+const phones = (rows: any[] | undefined) => (rows || []).map((row: any) => row.phone).sort();
+const BOXES: Record<string, (query: string) => string[]> = {
+    'ទំព័រដើម': (query) => { type('searchPhoneInput', query); searchByPhone(); return phones(uiState.historyView); },
+    'លេខស្នើ': (query) => phones(collectPhoneSuggestions(query)),
+    'បានបញ្ចូលថ្ងៃនេះ': (query) => { type('entryListSearchInput', query); renderEntryList(); return phones(uiState.entryListView); },
+    'ទីតាំង': (query) => { type('lockerListSearchInput', query); renderLockerList(); return phones(uiState.lockerListView?.rows); },
+    'ធុងសំរាម': (query) => phones(dataState.scanHistory.filter((item) => trashGroupMatchesQuery({ phone: item.phone, codes: item.barcodes.map((b: any) => b.code) }, query.trim().toLowerCase())))
+};
+
+beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    Object.assign(firebaseState, { serverClockTrusted: true, serverTimeOffsetMs: 0 });
+    Object.assign(uiState, { currentFilterMode: 'today', lockerFilterValue: '', entryListView: null, lockerListView: null });
+    for (const name of FIELDS) { const field = document.createElement('input'); field.id = name; document.body.append(field); refTo(name)(field); }
+    dataState.scanHistory = [TAIL, OTHER, TWO].map((phone, i) => ({ id: 'r' + i, phone, scanDate: '2026-12-24', time: '10:00:00', createdAt: NOW - i, cod: 0, dod: 0,
+        barcodes: [{ code: 'ZTX' + i, cod: 0, dod: 0, locker: 'A-' + i }] })) as any;
+});
+
+afterEach(() => {
+    for (const name of FIELDS) { refTo(name)(null); document.getElementById(name)?.remove(); }
+    dataState.scanHistory = [];
+    vi.useRealTimers();
+});
+
+describe.each(Object.entries(BOXES))('%s', (_name, search) => {
+    it.each([
+        ['កន្ទុយលេខចាប់ផ្តើមដោយ 855', '8554321', [TAIL]],
+        ['កន្ទុយ ៤ ខ្ទង់', '8554', [TAIL]],
+        ['កន្ទុយ ៣ ខ្ទង់ 855 ➜ តែលេខដែលមាន 855 មិនមែនទាំងអស់', '855', [TWO, TAIL]],
+        ['+855 មានដកឃ្លា', '+855 22 000 002', [OTHER]],
+        ['855 គ្មានសញ្ញា +', '85522000002', [OTHER]],
+        ['+855 (0)', '+855 (0)22-000-002', [OTHER]],
+        ['+855 កំពុងវាយ', '+855 2', [OTHER]],
+        ['+855 មិនទាន់មានលេខបន្ទាប់ ➜ បញ្ជីនៅដដែល', '+855', [TAIL, OTHER, TWO]],
+        ['+855 លេខទី ២ ក្នុងជួរតែមួយ', '+855 968 550 007', [TWO]],
+        ['លេខខ្មែរ', khmer('022 000'), [OTHER]],
+        ['លេខខ្មែរ +855', '+' + khmer('855 22'), [OTHER]],
+        ['លេខពេញ', TAIL, [TAIL]],
+        ['គ្មានលេខនេះ', '099999999', []],
+        ['+855 គ្មានលេខនេះ', '+855 99 999 999', []]
+    ])('%s ៖ «%s»', (_case, query, expected) => {
+        expect(search(query)).toEqual([...expected].sort());
+    });
+});
+
+it('អត្ថបទដែលមិនមែនលេខទូរស័ព្ទ ➜ រកតាម Barcode តែប៉ុណ្ណោះ (បញ្ជីថ្ងៃនេះ · ធុងសំរាម)', () => {
+    expect(BOXES['បានបញ្ចូលថ្ងៃនេះ']('ztx1')).toEqual([OTHER]);
+    expect(BOXES['ធុងសំរាម']('ztx1')).toEqual([OTHER]);
+    expect(BOXES['បានបញ្ចូលថ្ងៃនេះ']('zz022')).toEqual([]);
+    expect(BOXES['ធុងសំរាម']('zz022')).toEqual([]);
+});
+
+it.each(['+855 4321', '8554321', '4321'])('លេខស្នើ «%s» ៖ កន្ទុយត្រូវ ➜ មុន · ផ្តើមត្រូវ ➜ បន្ទាប់ · នៅកណ្តាល ➜ ក្រោយ ទោះកញ្ចប់ទាំងនោះថ្មីជាង', (query) => {
+    const [tail, head, middle] = query === '4321' ? ['0978554321', '4321000111', '0104321055'] : query === '8554321' ? ['0978554321', '8554321001', '0185543219'] : ['0970004321', '0432100011', '0170432109'];
+    dataState.scanHistory = [middle, head, tail].map((phone, i) => ({ id: 's' + i, phone, createdAt: NOW - i * 1000, barcodes: [{ code: 'ZTS' + i }] })) as any;
+    expect(collectPhoneSuggestions(query).map((row: any) => row.phone)).toEqual([tail, head, middle]);
+});
+
+describe('ជ្រើសលេខស្នើក្រោមប្រអប់ស្វែងរក', () => {
+    const press = (key: string) => { const prevented = vi.fn(); phoneSearchKeyDown({ key, preventDefault: prevented }); return prevented.mock.calls.length === 1; };
+    const box = () => (document.getElementById('searchPhoneInput') as HTMLInputElement).value;
+    const offer = (query: string) => { type('searchPhoneInput', query); uiState.historyView = null as any; renderPhoneSuggestions(collectPhoneSuggestions(query)); uiState.phoneSuggestOpen = true; };
+
+    it('⬇️⬆️ រំកិលជាវង់ · Enter យកលេខដែលជ្រើស ➜ ប្រអប់ពេញលេខ បញ្ជីនៅតែលេខនោះ ហើយការស្នើបិទ', () => {
+        offer('0');
+        const offered = uiState.phoneSuggestItems.map((row: any) => row.phone);
+        expect([...offered].sort()).toEqual([OTHER, TAIL, TWO].sort());
+        const seen = ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp'].map((key) => [press(key), uiState.phoneSuggestActiveIndex]);
+        expect(seen).toEqual([[true, 0], [true, 1], [true, 2], [true, 0], [true, 2], [true, 1]]);
+        expect(press('Enter')).toBe(true);
+        expect([box(), phones(uiState.historyView), uiState.phoneSuggestOpen, uiState.phoneSuggestItems]).toEqual([offered[1], [offered[1]], false, []]);
+    });
+
+    it('ចុចលើលេខស្នើ ➜ យកលេខនោះ · លេខរៀងក្រៅបញ្ជី ➜ មិនធ្វើអ្វី', () => {
+        offer('0');
+        const second = uiState.phoneSuggestItems[1].phone;
+        pickPhoneSuggestion(9);
+        expect([box(), uiState.phoneSuggestOpen]).toEqual(['0', true]);
+        pickPhoneSuggestion(1);
+        expect([box(), phones(uiState.historyView), uiState.phoneSuggestOpen]).toEqual([second, [second], false]);
+    });
+
+    it('Enter ដោយមិនជ្រើស ➜ ស្វែងរកតាមអ្វីដែលវាយ · Escape ➜ បិទការស្នើ មិនស្វែងរក', () => {
+        offer('022');
+        press('Escape');
+        expect([uiState.phoneSuggestOpen, uiState.phoneSuggestItems, uiState.historyView]).toEqual([false, [], null]);
+        offer('022');
+        expect(press('Enter')).toBe(false);
+        expect([box(), phones(uiState.historyView), uiState.phoneSuggestOpen]).toEqual(['022', [OTHER], false]);
+        expect(press('ArrowDown'), 'គ្មានលេខស្នើ ➜ គ្រាប់ព្រួញដំណើរការធម្មតា').toBe(false);
+    });
+});

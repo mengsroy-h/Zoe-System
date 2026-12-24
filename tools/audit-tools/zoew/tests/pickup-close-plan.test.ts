@@ -976,6 +976,50 @@ it.each([[true], [false]])('A565 ៖ whole close ដាច់ក្រោយ cra
     expect(clone({ history: tree[HISTORY], pickup: tree[PICKUP], money: tree.zoew_daily_revenue_cod_dod, registry: tree.zoew_barcode_registry })).toEqual(before);
 });
 
+it('បិទ Barcode ពេលដាច់បណ្តាញ · ឧបករណ៍ផ្សេងបិទវា ហើយការសម្អាតផ្លាស់ទៅធុងសំរាម ➜ មិនសន្និដ្ឋានថាចប់ពី copy (HOLD) · ចំនួន និងលុយនៅដដែល', async () => {
+    seed(['ONE', 'TWO']);
+    const { entry } = await offlineClose('barcode');
+    const row = tree[HISTORY].target, one = row.barcodes[0];
+    foreignReceipt(one, 'pk_foreign_one', true, NOW + 1000);
+    tree.zoew_recently_deleted_cod_dod = { copy: { ...clone(row), id: 'copy', isFromDeletion: true, trashReason: 'pickup', trashMode: 'cookie', deletedAt: NOW + 5000, trashGeneration: 1,
+        barcodes: [{ ...clone(one), isFromDeletion: true }], count: 1 } };
+    tree[HISTORY].target = { ...row, barcodes: [row.barcodes[1]], count: 1, cod: 12.5, price: 12.5, barcode: 'TWO' };
+    tree[PICKUP][DAY] = { pickupRevision: 5, pickupResetEpoch: 0, packagesPickedUp: 1, pickedUpBarcodes: { ONE: '012345678' }, pickedUpPhones: { '012345678': 1 } };
+    load();
+    const roots = [HISTORY, PICKUP, 'zoew_recently_deleted_cod_dod', 'zoew_daily_revenue_cod_dod', 'zoew_monthly_revenue_cod_dod', 'zoew_barcode_registry'];
+    const before = clone(roots.map((root) => tree[root]));
+    for (let i = 0; i < 2; i++) await resumePickupIntents();
+    expect(roots.map((root) => tree[root])).toEqual(before);
+    expect(readPickupJournal().map((e: any) => [e.id, e.hold])).toEqual([[entry.id, 'recovery-pending']]);
+    expect(tree.zoew_daily_collected_cod_dod[DAY]).toEqual({ ONE: { c: 12.5, d: 0 } });
+});
+
+it('A565 ៖ receipt របស់បំណងនេះលេចក្នុង copy ធុងសំរាម ពេល replay ➜ មិនសន្និដ្ឋានថា CAS មិនដែលចុះ (HOLD)', async () => {
+    seed(['ONE', 'TWO']);
+    const { entry } = await offlineClose('whole');
+    foreignReceipt(tree[HISTORY].target.barcodes.find((b: any) => b.code === 'TWO'), 'pk_foreign_two', true, NOW + 1000);
+    tree[PICKUP][DAY] = { ...tree[PICKUP][DAY], pickedUpBarcodes: { TWO: '012345678' }, pickedUpPhones: { '012345678': 1 }, packagesPickedUp: 1 };
+    load();
+    const api = firebaseState.fb as any, transact = api.runTransaction;
+    let landed = 0;
+    api.runTransaction = async (ref: any, updater: any) => {
+        const result = await transact(ref, updater);
+        if (ref.path === HISTORY + '/target' && !landed++) {
+            const own: any = { code: 'THREE', cod: 1, dod: 0, createdAt: NOW - 3600000, isDeducted: false, locker: 'A1' };
+            foreignReceipt(own, entry.id, true, NOW);
+            own.pickupTransition.actorUid = 'proof-user';
+            tree.zoew_recently_deleted_cod_dod = { copy: { id: 'copy', phone: '012345678', scanDate: DAY, createdAt: NOW - 3600000, deletedAt: NOW - 1000, trashReason: 'delete',
+                isFromDeletion: true, trashGeneration: 1, isClosed: true, closedAt: NOW, barcodes: [own], count: 1, cod: 1, dod: 0, price: 1, barcode: 'THREE', time: 't' } };
+        }
+        return result;
+    };
+    const before = clone({ history: tree[HISTORY], pickup: tree[PICKUP] });
+    await resumePickupIntents();
+    expect(landed).toBeGreaterThan(0);
+    expect(readPickupJournal().map((e: any) => [e.id, e.hold])).toEqual([[entry.id, 'recovery-pending']]);
+    expect(clone({ history: tree[HISTORY], pickup: tree[PICKUP] })).toEqual(before);
+});
+
 function moveTargetToDeleteTrash(mutate?: (barcode: any) => void, reason = 'delete') {
     const row = clone(tree[HISTORY].target); delete tree[HISTORY].target;
     const copy = { ...row, id: 'target_del', isFromDeletion: true, trashReason: reason, deletedAt: NOW - 1000, trashGeneration: 1,

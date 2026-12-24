@@ -138,6 +138,19 @@ it('ជ្រើសរូប QR ថ្មី៖ FileReader ចាស់មកយ
 });
 
 
+it.each([[true, 1], [false, 0]])('រូប QR ដែលឧបករណ៍អានមិនបាន (ផ្ទាំងនៅបើក %s) ➜ ប្រាប់បុគ្គលិក %i ដង ហើយមិនភ្ជាប់អ្វី', async (open, told) => {
+    const readers: any[] = [];
+    vi.stubGlobal('FileReader', class { onload: any; onerror: any; readAsDataURL() { readers.push(this); } });
+    uiState.modalDisplay = { configModal: 'flex' };
+    decodeConfigQrImage({ target: { files: [new Blob(['broken'])] } });
+    if (!open) uiState.modalDisplay = {};
+    readers[0].onerror(); await turn();
+    expect(toast).toHaveBeenCalledTimes(told);
+    if (told) expect(toast.mock.calls[0][0]).toContain('មិនអាចអានរូបភាពនេះបាន');
+    expect(decode).not.toHaveBeenCalled(); expect(connect).not.toHaveBeenCalled();
+    uiState.modalDisplay = {};
+});
+
 it.each(['current', 'closed', 'stale-error'] as const)('រូប QR៖ %s រក្សាម្ចាស់សំណើអានឯកសារ', async mode => {
     const readers: any[] = [];
     vi.stubGlobal('FileReader', class { onload: any; onerror: any; readAsDataURL() { readers.push(this); } });
@@ -157,4 +170,30 @@ it.each(['current', 'closed', 'stale-error'] as const)('រូប QR៖ %s រ�
     expect(connect).toHaveBeenCalledTimes(mode === 'closed' ? 0 : 1);
     if (mode === 'closed') expect(decode).not.toHaveBeenCalled();
     uiState.modalDisplay = {};
+});
+
+it.each([
+    ['NotAllowedError', /អនុញ្ញាត/], ['NotFoundError', /រកមិនឃើញកាមេរ៉ា/], ['NotReadableError', /កម្មវិធីផ្សេង/],
+    ['OverconstrainedError', /មិនគាំទ្រ/], ['SecurityError', /HTTPS/], ['AbortError', /មិនអាចបើក Camera/]
+])('កាមេរ៉ា QR បើកមិនបាន (%s) ➜ ប្រាប់មូលហេតុពិត ហើយប្រអប់បិទ', async (name, message) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    camera(vi.fn().mockRejectedValue(Object.assign(new Error('camera'), { name })));
+    await openConfigQrScanner();
+    expect(toast.mock.calls.map(([text]) => text)).toEqual([expect.stringMatching(message)]);
+    expect(securityState.configQrScanActive).toBe(false);
+});
+it.each([
+    ['Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 [FBAN/FBIOS;FBAV/450.0]', true], ['Mozilla/5.0 (Linux; Android 14) Line/13.1.0', true],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Safari/604.1', false]
+])('បើកកាមេរ៉ា QR ក្នុង %s ➜ ណែនាំឲ្យបើកក្នុង Browser ធម្មតា = %s', async (userAgent, warned) => {
+    vi.stubGlobal('navigator', { userAgent, mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream()) } });
+    await openConfigQrScanner();
+    expect(toast.mock.calls.some(([text]) => /Browser ធម្មតា/.test(text))).toBe(warned);
+});
+it('អាន frame មួយធ្លាក់ ➜ frame បន្ទាប់នៅតែអាន ហើយ QR ភ្ជាប់បាន', async () => {
+    decode.mockReset().mockRejectedValueOnce(new Error('decoder crashed')).mockResolvedValueOnce('setup-link');
+    camera(vi.fn().mockResolvedValue(stream()));
+    await openConfigQrScanner();
+    for (let i = 0; i < 3; i++) { frames.shift()?.(); await turn(); }
+    expect([decode.mock.calls.length, connect.mock.calls.length, securityState.configQrScanActive]).toEqual([2, 1, false]);
 });

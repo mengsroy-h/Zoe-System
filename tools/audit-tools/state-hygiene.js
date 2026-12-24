@@ -1,7 +1,6 @@
 const { modulePrograms } = require('./audit-module-ast');
 const fs = require('fs');
 const path = require('path');
-const acorn = require('acorn');
 
 // ថត app អាច override បាន ដើម្បីឲ្យ `run-all.sh <baseline>` និង
 // `checker-coverage.js` បញ្ជាក់បានថា checker នេះពិតជាអានកូដមែន។
@@ -13,9 +12,12 @@ const ROOT = process.env.STATEHYG_APP_DIR ? path.resolve(process.env.STATEHYG_AP
 // `siApiPasswordInput` ក្នុង DOM ឥឡូវរស់នៅក្នុង `ZoeW/src/**` ➜ ការស្កេន
 // ZoeW គ្របពួកវារួចហើយ។ ⛔ កុំបន្ថយវិសាលភាពនៃឯកសារដែលស្កេន — នោះជាថ្នាក់
 // «checker ស្កេនឯកសារណាខ្លះ» ដដែលនឹង 2.12.1 · 2.16.0 · 2.19.1។
+//
+// `reset` = មុខងារពិតដែលរត់ពេលចាកចេញ។ ⛔ កុំដាក់ `setupAuthListener`/`initFirebase` ៖ ពីរនោះដើរដល់ផ្លូវ «ចូល»
+// ទាំងមូល ➜ អថេរដែលសរសេរតែពេលចូល ត្រូវបានរាប់ថា «សម្អាតពេលចេញ» (បៃតងក្លែងក្លាយ)។
 const APPS = {
-    ZoeW: { reset: ['showLoginModalWithPrefill', 'clearSensitiveModalFields'] },
-    ZoeKeyGen: { reset: ['showLoginModalWithPrefill', 'clearSigningKey'] }
+    ZoeW: { reset: ['logoutApp', 'clearSignedInView', 'updateAuthButton', 'showLoginModalWithPrefill', 'clearSensitiveModalFields'], vars: 300, containers: 80 },
+    ZoeKeyGen: { reset: ['logoutApp', 'showLoginModalWithPrefill', 'clearSigningKey'], vars: 80, containers: 1 }
 };
 
 const ACCEPTED = {
@@ -41,8 +43,6 @@ const ACCEPTED = {
         authUnsubscribe: 'the listener must survive logout to see the next login',
         connectionRecoveryCleanup: 'page lifecycle cleanup, contains only online/offline/visibility handlers and no user data; survives logout for the next login and runs on app scope disposal; connection-flow-contract.test.ts checks replacement and disposal',
         authRecoveryTimeout: 'cleared in the auth callback itself',
-        authGeneration: 'monotonic counter, resetting it would break generation guards',
-        appLockUnlockGeneration: 'លំដាប់ unlock កើនជានិច្ច; reset អាចឱ្យ derive/remember callback ចាស់ផ្គូផ្គងសំណើថ្មី។ មិនផ្ទុកទិន្នន័យឬ credentials; app-lock-ownership-fixes និង pin-flow-race ផ្ទៀង stale callbacks និង post-await fences។',
         appLockLogoutOwner: 'ម្ចាស់ signOut កំពុងរង់ចាំក្នុង memory រក្សា auth/SDK references, UID និង authGeneration ដើម; មិនមែន object ទទេ។ Session ដដែលទប់សំណើស្ទួន; session ថ្មីអាចជំនួស ហើយ callback ចាស់ផ្ទៀង owner/UID/epoch មុនប៉ះ UI។ ដោះពេល settle ឬជំនួស និងមិន persist; promise ព្យួរអាចរក្សា references រហូតដល់ settle/reload។ Actual owner/refresh/late-result controls នៅ app-lock-ownership-fixes។',
         pushBusyOwner: 'លំដាប់ម្ចាស់ busy របស់ Push កើនជានិច្ច · គ្មានទិន្នន័យ ឬ credentials ៖ reset នឹងឲ្យ flow ចាស់ដែលបោះបង់មានលេខដូច flow ថ្មី ហើយដោះ busy របស់វា (control ក្នុង tools/audit-tools/zoew/tests/push-client.test.tsx)',
         lookupSaveGeneration: 'លំដាប់សំណើកើនជានិច្ច; reset អាចឱ្យ promise ចាស់មានលេខដូចសំណើថ្មី · គ្មានទិន្នន័យឬសោ',
@@ -58,7 +58,6 @@ const ACCEPTED = {
         pickupResumeOwner: 'ម្ចាស់ការស្តារ journal រក្សា database/SDK/authGeneration/scope/uid ដើម; resumePickupIntents បោះម្ចាស់ចាស់ពេល pickupContextIsCurrent មិនត្រូវ ហើយ finally ដោះតែម្ចាស់របស់ខ្លួន។ មិនផ្ទុកកញ្ចប់ ឬ credentials ហើយមិនអាចដោះ busy របស់ session ថ្មី។',
         scanEvidenceNotice: 'memo ព្រមានមាន authGeneration និង scope+pending IDs; មិនមែនភស្តុតាងបញ្ចប់ ឬសិទ្ធិ replay។ Session ថ្មីត្រូវព្រមានម្ដងទៀត ទោះ shop/UID និង pending ដដែល (scan-pending tests); session ដដែលទប់ toast ស្ទួនប៉ុណ្ណោះ។',
         pickupResetOwner: 'សញ្ញាម្ចាស់ Reset ជា object ទទេតែមួយ គ្មានទិន្នន័យអតិថិជនឬ credentials; រក្សាទុកក្រោយបញ្ចប់ ហើយជំនួសរាល់ Reset ថ្មី។ Logout បង្កើន authGeneration ភ្លាមៗ; updater/ACK/finally ចាស់ត្រូវផ្គូផ្គងទាំង owner, database និង authGeneration មុនសរសេរឬដោះ busy flag (tools/audit-tools/zoew/tests/pickup-reset-session.test.ts)។',
-        sessionExpiryCheck: 'the 4-hour session verdict for the CURRENT user; forceExpireSession sets it to "expired" and showLoginModalWithPrefill runs inside that path, so resetting it there would erase the very fact the login toast must report. proceedAfterLogin re-arms it to "pending" on the next sign-in',
         exchangeRateRiel: 'business config, not user data; mirrored in localStorage',
         exchangeRateObservedVersion: 'លេខជំនាន់ snapshot អត្រាប្រាក់ គ្មានទិន្នន័យគណនី; ការបរាជ័យយឺតស្តារបានតែពេលជំនាន់មិនប្រែ និង session ដើមនៅដដែល (tools/audit-tools/zoew/tests/exchange-rate-listener-race.test.ts)។',
         serverTimeOffsetMs: 'clock offset, not user data',
@@ -93,21 +92,9 @@ const ACCEPTED = {
         ownCaptureCtx: 'scratch canvas context',
         searchTimer: 'debounce timer, no user data',
         isVerifyingPin: 'reset by the PIN flow itself',
-        configQrReader: 'torn down by closeConfigQrScanner',
         libLoad: 'Promise ផ្ទុកបណ្ណាល័យ NiimBlue (`import()` ម្តង) សម្រាប់ព្រីនស្លាក — កូដ មិនមែនទិន្នន័យអ្នកប្រើ ៖ ការរស់រានក្រោយចាកចេញគ្រាន់តែជៀសការផ្ទុកម្តងទៀត · ស្លាករង់ចាំព្រីនទម្លាក់ដោយ `resetLabelPrinterSession()` (វគ្គ)',
         phoneViewSeq: 'លេខសម្គាល់ការស្កេន «🔎 មើលលេខ» — លេខរាប់ឡើងសុទ្ធ (គ្មានទិន្នន័យ) ៖ ការរស់រានក្រោយចាកចេញធ្វើឲ្យចម្លើយ Lookup យឺតរបស់ Session ចាស់ (ដែលទម្លាក់ធាតុតាម seq) **មិនអាច** ទម្លាក់ធាតុថ្មីដែលមាន seq ដូចគ្នា (ការ reset វិញនឹងបើកការប៉ះគ្នា) · បញ្ជីលេខសម្អាតដោយ `resetPhoneView()`',
         configQrImageSeq: 'ជំនាន់នៃការឌិកូដ QR ពីរូបភាព — លេខរាប់ឡើងសុទ្ធ (គ្មានទិន្នន័យ) ៖ ការរស់រានក្រោយចាកចេញធ្វើឲ្យការឌិកូដចាស់ដែលកំពុងហោះ **មិនត្រូវ** បំពេញប្រអប់ (ការ reset វិញនឹងបើកវាឡើងវិញ)',
-        configQrScanActive: 'reset by closeConfigQrScanner',
-        sheetFileGeneration: 'ជំនាន់ការអានឯកសារ Excel (នាំចូលទៅ Sheet) — លេខរាប់ឡើងសុទ្ធ គ្មានទិន្នន័យ ៖ ការរស់រានក្រោយចាកចេញធ្វើឲ្យការអានចាស់ដែលកំពុងហោះ **មិនត្រូវ** បំពេញផ្ទាំង (reset វិញនឹងបើកវាឡើងវិញ)',
-        sheetPrepareGeneration: 'ជំនាន់ចម្លើយ `prepare` (ផ្គូផ្គង Column) — លេខរាប់ឡើងសុទ្ធ គ្មានទិន្នន័យ ៖ ចម្លើយយឺតរបស់ header ចាស់មិនជាន់ header ថ្មី (reset វិញនឹងបើកវាឡើងវិញ)',
-        lookupLockedNoticeShown: 'one-shot notice flag, no user data',
-        autoLookupLastFailedAt: 'cooldown timestamp, no user data',
-        customerDataTableFetchedAt: 'cleared via clearCustomerDataTableCache',
-        customerDataTableRows: 'cleared via clearCustomerDataTableCache',
-        customerDataTableFetchPromise: 'cleared via clearCustomerDataTableCache',
-        customerDataTableSessionGeneration: 'monotonic guard counter',
-        customerDataTableLastFailedAt: 'cooldown timestamp, no user data',
-        isModalOpen: 'recomputed from the DOM on every closeModal',
         isCameraScanning: 'reset by stopCurrentStream',
         isCameraStarting: 'reset by stopCurrentStream',
         cameraRequestId: 'monotonic guard counter',
@@ -121,30 +108,15 @@ const ACCEPTED = {
         perfSamplePending: 'frame-pace sampler mutex, clears itself when the sample finishes',
         displayHz: 'measured display refresh rate, a device property not user data',
         displayHzMeasured: 'flag saying the refresh rate has been measured; a device property',
-        displayHzPeak: 'highest refresh rate seen while the user scrolls, remembered per device (zoew_display_hz_peak_v1); a device property not user data',
-        themePref: 'appearance choice (system · light · dark) kept per device in zoew_theme_v1; a device setting not user data, survives logout on purpose',
-        themeDark: 'effective dark mode derived from themePref and the system color scheme; a device property not user data',
-        keyboardOpen: 'soft keyboard currently shown (APK resize), a live device state that clears on the next resize back; not user data',
         moreMenuInputAt: 'performance.now() stamp of the last user input outside the (...) menu; a timing guard, not user data',
         moreMenuWheelAt: 'performance.now() stamp of the last wheel event (wheel-stream gap); a timing guard, not user data',
         torchOn: 'reset by stopCurrentStream',
         autoLoginAttempted: 'dead variable, never read',
         isDatabaseConnected: 'live connection state, not user data',
-        isDatabaseInitialized: 'reset in the sign-out branch itself',
-        pdfExportOriginalTitle: 'reset by restoreAfterPdfExport',
         lastRecallSignature: 'only suppresses a redundant re-render; login always does a full render anyway',
         pendingHistoryViewRefresh: 'a 0ms setTimeout handle that always fires and nulls itself',
         activeEditingBarcode: 'barcode label only; modal field blanked on logout',
-        editingItemId: 'cleared by closeModal when editPhoneModal itself closes, and whenever the modal stack empties; the logout path closes every modal in a loop so the last close clears it (locked by lookup-prefetch-test scenario "chakchenh")',
-        markingItemId: 'cleared by closeModal when callMarkModal itself closes, and whenever the modal stack empties; same logout loop as editingItemId',
-        pendingBarcode: 'cleared by closeModal when phoneModal itself closes, and whenever the modal stack empties; same logout loop as editingItemId',
-        scanHistory: 'cleared in the sign-out branch itself',
-        deletedItems: 'cleared in the sign-out branch itself',
-        dailyRevenueData: 'cleared in the sign-out branch itself',
-        monthlyRevenueData: 'cleared in the sign-out branch itself',
-        dailyPickupData: 'cleared in the sign-out branch itself',
         activeLocker: 'operator convenience, persisted in localStorage by design',
-        entryScanMode: 'view preference, persisted in localStorage by design',
         currentAppPage: 'view preference, no customer data',
         lockerAssignGeneration: 'monotonic guard counter',
         pluginLoad: 'cached load of the in-app APK update plugin (a promise of a plugin handle, no user or customer data)',
@@ -215,55 +187,128 @@ const ACCEPTED = {
         pullDownTouchSeen: 'per-pull-down flag that a finger touched the page before the late scroll check (a boolean about input, no customer data); reset by settleIOSSearchPullDown() and listenIOSKeyboard()',
         phoneSearchGlide: 'handle of the phone search card glide (an animation reference, no customer data); suggestions stay closed only while running() and drop in once it settles — a glide ends within PANEL_SEARCH_GLIDE_MS + PANEL_GLIDE_HOLD_MAX_MS and a settle for another glide or an unfocused field does nothing, so a stale handle after logout is ignored',
         entrySearchCollapsed: 'flag that a scan-tab search field collapsed the scan panel on focus (a boolean about the layout, no customer data); cleared when the empty field blurs and the panel opens again, whenever the scan panel opens through any other door (listenEntrySearchPanel store subscription), and on every page load',
-        appIsLocked: 'app-lock screen state, recomputed from scratch by initAppLock() on every page load; it guards a screen shown BEFORE sign-in, so it holds no customer data. Resetting it on logout would visually unlock a locked screen',
-        appLockBusy: 'reentrancy guard for the unlock button; cleared by setAppLockBusy(false) in the finally of every unlock path',
         // ⛔ React ៖ ស្រទាប់ឃ្លាំង (`core/store.ts`) — មិនមែនទិន្នន័យអតិថិជន
         deletedCleanupCursor: 'Single ephemeral cleanup fairness cursor {owner,id}; retains only last attempted trash id plus session handles, not parcel/money evidence. Revalidated on every sweep against DB/SDK/auth generation/UID/shop scope, advances synchronously only for current owner. Retention across same-context completion prevents stalled head starving later rows; purge-restore-registry-race covers context changes, removed/new candidates and stale-owner callbacks.',
         recoveryOwner: 'In-flight scan recovery mutex holding SDK/database handles, auth generation and UID/shop scope only; every read is bounded by readRestoreServerNode (REST timeout or dbOp), session-fenced before and after await. New context replaces owner; finally clears only identity-matching owner. scan-reboot-closure.test verifies old read cannot mutate or unlock replacement recovery; resetting on logout would permit overlap.',
         immediateCommit: 'React store plumbing: the commitNow() hook registered once by the React layer (a function, no customer data)',
         immediateDepth: 'React store plumbing: reentrancy depth of commitImmediately(), always back to 0 in its finally (a number, no customer data)',
-        pendingInvite: 'Supabase invite code from the Setup Link (device provisioning, like firebaseConfig): showLoginModalWithPrefill() — the logout path itself — reads it to open the register form, so clearing it there would break registration; cleared by clearPendingInvite() once registration succeeds'
+        dbRefDailyCollected: 'ref ប៉ុណ្ណោះ គ្មានទិន្នន័យ ៖ listener ផ្ដាច់ដោយ detachDatabaseListeners',
+        dbRefZtoSignedSweep: 'ref ប៉ុណ្ណោះ គ្មានទិន្នន័យ ៖ listener ផ្ដាច់ដោយ detachDatabaseListeners',
+        dbRefZtoTrashMode: 'ref ប៉ុណ្ណោះ គ្មានទិន្នន័យ ៖ listener ផ្ដាច់ដោយ detachDatabaseListeners',
+        dbRefZtoSweepLane: 'ref ប៉ុណ្ណោះ គ្មានទិន្នន័យ ៖ listener ផ្ដាច់ដោយ detachDatabaseListeners',
+        hasEverConnectedToDatabase: 'boolean ថាទំព័រនេះធ្លាប់ភ្ជាប់ ៖ បែងចែក «កំពុងភ្ជាប់» ពី «ដាច់»',
+        infoListenerGeneration: 'លេខជំនាន់ listener បណ្ដាញ កើនជានិច្ច ៖ reset ធ្វើឱ្យ callback ចាស់មានសុពលភាពវិញ',
+        listenersAuthGeneration: 'ចម្លង authGeneration ដែល listener បានភ្ជាប់ ៖ ការចាកចេញបង្កើន authGeneration ➜ តម្លៃនេះលែងត្រូវគ្នាឯង',
+        firebaseSdkRetryTimer: 'timer ផ្ទុក SDK របស់ទំព័រ មិនមែនរបស់ session',
+        firebaseSdkRetryAttempt: 'ចំនួនសាកផ្ទុក SDK របស់ទំព័រ',
+        lastFirebaseSdkAttemptAt: 'ម៉ោងសាកផ្ទុក SDK ចុងក្រោយ',
+        lastFirebaseSdkReloadAt: 'ម៉ោងផ្ទុក SDK ឡើងវិញចុងក្រោយ',
+        firebaseSdkProbeInFlight: 'សោសាក SDK ដោះពេលចម្លើយមក ឬអស់ម៉ោង',
+        lateFirebaseSdkListenerArmed: 'boolean ថាបានរង់ចាំ SDK ដែលមកយឺត',
+        firebaseSdkUnavailable: 'boolean ថា SDK ផ្ទុកមិនបាន ៖ អ្នកប្រើបន្ទាប់ជួបបញ្ហាដដែល',
+        supabaseSdkPromise: 'ម៉ូឌុល SDK Supabase ដែលផ្ទុករួច គ្មាន session ក្នុងវា',
+        serverClockRefresh: 'callback ដែល SDK ដាក់សម្រាប់សួរម៉ោងម៉ាស៊ីនមេ',
+        deletedCleanupInFlight: 'សោ purge ៖ ម្ចាស់ផ្ទៀង db · SDK · generation · uid · scope ហើយជុំបន្ទាប់ដោះសោរបស់ម្ចាស់ចាស់',
+        deletedCleanupOwner: 'ម្ចាស់ purge ៖ deletedCleanupCurrent() បដិសេធម្ចាស់នៃ session ចាស់',
+        biometricUnlockInFlight: 'សោប៊ូតុងក្រយៅដៃ ដោះក្នុង finally',
+        ztoWarmupAt: 'ម៉ោងដាស់ Function ZTO ចុងក្រោយ',
+        ztoWarmupInFlight: 'សោដាស់ Function ZTO ដោះក្នុង finally',
+        sessionExpiryArm: 'ម្ចាស់ពិនិត្យអាយុ session ៖ ផ្ទៀង user និង generation មុនប្រើ',
+        closerKey: 'លេខសម្គាល់ឧបករណ៍សម្រាប់ស្ថិតិ «អ្នកបិទ» មិនមែនគណនី',
+        priceResumeOwner: 'ម្ចាស់ការបន្តកែតម្លៃ ៖ priceOwnerCurrent() បដិសេធ session ចាស់',
+        recoveryCursor: 'ទីតាំងការស្តារស្កេន ៖ sameContext() ចាប់ផ្ដើមថ្មីពេល session ប្ដូរ',
+        ztoTrashModeWithdrawing: 'ភ្ជាប់នឹង db និង generation ៖ session ថ្មីបង្កើតថ្មី',
+        ztoTrashModeRefused: 'ភ្ជាប់នឹង db និង generation',
+        ztoTrashModeRefusal: 'ភ្ជាប់នឹង db ៖ ម៉ោងដែល rules បដិសេធចុងក្រោយ',
+        ztoTrashModeIntentMemory: 'ច្បាប់បម្រុងនៃ intent ពេល Storage ពេញ ៖ ជួរនីមួយៗមានឈ្មោះហាង ហើយ sameShop() ត្រងមុនប្រើ',
+        pendingActivation: 'Activation របស់ឧបករណ៍ ៖ isCurrent() និង generation ផ្ទៀងមុនប្រើ',
+        activationRecoveryInFlight: 'ការស្តារ Activation ៖ isCurrent() ផ្ទៀងមុនប្រើ',
+        seatEnrollmentOperation: 'ការចុះឈ្មោះ Seat របស់ឧបករណ៍ ៖ isCurrent() ផ្ទៀងមុនប្រើ',
+        activationRetry: 'timer សាក Activation ៖ generation ផ្សេងបោះបង់វា',
+        stopWaiting: 'callback ឈប់រង់ចាំ ៖ ការរង់ចាំបន្ទាប់ហៅវាមុន'
     }
 };
-ACCEPTED.ZoeKeyGen = Object.assign({}, ACCEPTED.ZoeW, {
-    isGeneratingKey: 'reset by generateLicenseKey itself',
-    generateAlreadyTimedOut: 'reset by generateLicenseKey itself',
-    keyListSessionGeneration: 'monotonic guard counter',
+// អថេរដែល ZoeKeyGen មានឈ្មោះ និងតួនាទីដូច ZoeW ប្រើហេតុផលរបស់ ZoeW (`reasonOf`)
+ACCEPTED.ZoeKeyGen = {
     sbPalmRouteSets: 'លំដាប់ការប្តូរផ្លូវ ZTO Palm កើនជានិច្ច (A708); reset អាចឱ្យ Refresh ចាស់មានលេខដូចការប្តូរថ្មី ហើយសរសេរផ្លូវចាស់ជាន់ · ជាលេខ គ្មានទិន្នន័យឬសោ',
     extendTargetId: 'key id only, modal blanked on logout',
-    isSignedInUiActive: 'reset in showLoginModalWithPrefill itself',
-    keypairPrivateCopied: 'reset in showLoginModalWithPrefill itself',
-    serverTimeSyncedAt: 'clock sync timestamp, not user data',
     serverTimeSyncWaiters: 'each waiter has its own timeout and an idempotent finish(); never blocks',
     serverTimeSynced: 'clock sync flag, not user data',
-    lastGeneratedKey: 'reset in showLoginModalWithPrefill itself',
-    lastGeneratedSetupLink: 'reset in showLoginModalWithPrefill itself',
-    keyListCache: 'reset in showLoginModalWithPrefill itself'
-});
+    isDatabaseInitialized: 'boolean ថា SDK ចាប់ផ្ដើមរួច ៖ ZoeKeyGen ប្រើការភ្ជាប់ដដែលរហូតបិទទំព័រ ចូលម្ដងទៀតមិនចាប់ផ្ដើមវាឡើងវិញ',
+    networkJustReturned: 'boolean ស្ថានភាពបណ្ដាញរបស់ទំព័រ',
+    reconnectWatchdogTimer: 'timer ភ្ជាប់បណ្ដាញឡើងវិញរបស់ទំព័រ',
+    reconnectWatchdogAttempt: 'ចំនួនសាកភ្ជាប់បណ្ដាញ',
+    lastForcedReconnectAt: 'ម៉ោងបង្ខំភ្ជាប់ចុងក្រោយ',
+    lastRoleRestOutcome: 'ពាក្យខ្លី (`ok` · `http 403` …) សម្រាប់របាយការណ៍កំហុស ៖ ការសួរ role បន្ទាប់សរសេរជាន់',
+    infoListenersFailed: 'boolean ស្ថានភាព listener បណ្ដាញ',
+    infoListenerRecoveryTimer: 'timer ភ្ជាប់ listener បណ្ដាញឡើងវិញ',
+    infoListenerRecoveryAttempt: 'ចំនួនសាកភ្ជាប់ listener បណ្ដាញ',
+    sdkUnavailableNoticeShown: 'boolean ថាបានប្រាប់ម្ដងអំពី SDK ដែលផ្ទុកមិនបាន',
+    seatReadFailed: 'boolean ថាអាន Seat មិនបាន ៖ ការអានបញ្ជី Key បន្ទាប់សរសេរជាន់ ហើយបញ្ជីត្រូវបានសម្អាតពេលចេញ'
+};
+const reasonOf = (app, name) => ACCEPTED[app][name] || app === 'ZoeKeyGen' && ACCEPTED.ZoeW[name] || '';
 
-function parse(src) {
-    return acorn.parse(src, { ecmaVersion: 2022, sourceType: 'script' });
+// `const X = new Map() · new Set() · [] · {}` កម្រិតម៉ូឌុលក៏ចងចាំទិន្នន័យដែរ ៖ ឈ្មោះដែលគ្មាន `.clear()` ក្នុងផ្លូវ
+// ចាកចេញ ត្រូវការហេតុផល។ `WeakMap`/`WeakSet` ភ្ជាប់នឹង object ហើយលែងនៅពេល object នោះលែងនៅ ➜ មិនរាប់។
+const CONTAINERS = {
+    ZoeW: [
+        ['គ្រឿងរបស់ទំព័រ (store · DOM · binder · script ដែលផ្ទុក) គ្មានទិន្នន័យអតិថិជន', 'registry ranThisPage elements binders nativeBinders loadedScriptPromises'],
+        ['សោការងារតាម id ឬ token ៖ ការងារនីមួយៗដោះសោរបស់ខ្លួនក្នុង finally ឬពេលចប់ ⛔ សម្អាតពេលចេញ = ការងារចាស់ និងថ្មីជាន់គ្នា',
+            'cleanupInFlight cleanupOperationOwners cleanupJournalLive staleRestoreMarkerSweeps cleanupKeySweepInFlight staleClearClaimSweeps liveTrashClaims restoreInFlight restoreCancellationInFlight '
+            + 'livePriceTokens activeScans recoveryAttempts attemptOutcomes scanEvidenceLive scanEvidenceLocks pickupIntentsLive pickupLocks pickupOwners activeJobs busyActions exporting nativePaths connectionLeases txResolvingPaths'],
+        ['id ចៃដន្យនៃការស្កេនដែល App ដឹងថាមិនបានផ្ញើ (A842) ៖ ត្រូវរស់ឆ្លងការចាកចេញ ទើបការស្តាររបស់គណនីនោះបិទភស្តុតាងបាន · គ្មាន Barcode ឬប្រាក់', 'unsentScans'],
+        ['Promise ឬសោនៃជុំដែលកំពុងរត់ ៖ ម្ចាស់ផ្ទៀង db និង generation', 'cleanupResumeBarrier pickupCleanupBatch palmSignCameraStart shopDeviceLabelSaving'],
+        ['ម៉ោងឃើញលើកដំបូងតាម token/id ចៃដន្យ ៖ គ្មានលេខទូរស័ព្ទ ឬប្រាក់', 'purgeDeductionWaits priceOperationSeen receiptConfirmedAt'],
+        ['path ដែលបានរាយការណ៍ម្ដង មានពិដាន ២០០', 'txOutcomeUnknownReported'],
+        ['លំដាប់បន្ថែម key «យករួច» មានពិដាន ៖ ប្រៀបធៀបតែលើលំដាប់កើន', 'pickupKeyLastAdd'],
+        ['key មានឈ្មោះហាង និង authGeneration ៖ session ថ្មីមិនប៉ះតម្លៃចាស់', 'sightings reported'],
+        ['timer និងកូនសោរបស់ toast ដែលបិទខ្លួនឯង', 'toastTimers expiredLiveKeys'],
+        ['callback ដែលរង់ចាំ ៖ អ្នកដាក់ដកចេញវិញ', 'dailyArchiveWatchers palmSignLocationListeners signOutboxActivity'],
+        ['ត្រូវបានដាក់ថ្មីពេល db · generation ឬម្ចាស់ប្ដូរ', 'dailyWindow originProbeState evidenceSweep shopDeviceState shopDeviceDirectory'],
+        ['`resetPushScheduleSession` · `resetShopExpiry` កំណត់វាលរបស់ session ក្នុងផ្លូវចាកចេញ', 'pushRuntime shopExpiryRuntime'],
+        ['ម៉ាស៊ីនបោះពុម្ពរបស់ឧបករណ៍ ៖ ស្លាកក្នុងជួរមានលេខ session', 'printerRuntime'],
+        ['ទីតាំង GPS របស់ឧបករណ៍សម្រាប់ស្លាករូប Sign', 'palmSignLocation'],
+        ['កាយវិការ · ទំហំផ្ទាំង · អត្រារូបក្នុងវិនាទី', 'moreMenuOpening iosTouchArbiter scrollHzSampler keyboardViewport']
+    ],
+    ZoeKeyGen: [['path បណ្ដាញដែល listener បរាជ័យ', 'infoListenerFailedPaths']]
+};
+
+// តេស្ត `logout-state-sentinel` អានហេតុផលដដែលនេះ ➜ គ្មានបញ្ជីពីរ
+module.exports = { ACCEPTED };
+if (require.main !== module) return;
+
+const MUTATORS = new Set(['set', 'add', 'push', 'unshift', 'splice']);
+function containerKind(init) {
+    if (!init) return '';
+    if (init.type === 'NewExpression' && init.callee.type === 'Identifier' && ['Map', 'Set'].includes(init.callee.name)) return init.callee.name;
+    return init.type === 'ArrayExpression' ? 'Array' : init.type === 'ObjectExpression' ? 'Object' : '';
 }
 
-function collectModuleStateVars(ast) {
-    const names = new Map();
-    const scan = (body) => {
-        body.forEach((node) => {
-            if (node.type === 'VariableDeclaration' && node.kind !== 'const') {
-                node.declarations.forEach((d) => {
-                    if (d.id.type === 'Identifier') names.set(d.id.name, node.start);
-                });
-            }
-            if (node.type === 'ExpressionStatement' &&
-                node.expression.type === 'CallExpression' &&
-                (node.expression.callee.type === 'FunctionExpression' ||
-                 (node.expression.callee.type === 'ParenthesizedExpression'))) {
-                // top-level IIFE: skip, its vars are private
-            }
-        });
-    };
-    scan(ast.body);
-    return names;
+function walkAll(node, visit) {
+    if (!node || typeof node.type !== 'string') return;
+    visit(node);
+    for (const key of Object.keys(node)) {
+        const value = node[key];
+        if (Array.isArray(value)) value.forEach((child) => child && typeof child.type === 'string' && walkAll(child, visit));
+        else if (value && typeof value.type === 'string') walkAll(value, visit);
+    }
+}
+
+function collectModuleState(programs) {
+    const vars = new Set(), containers = new Set(), mutated = new Set();
+    for (const ast of programs) for (const node of ast.body) if (node.type === 'VariableDeclaration') for (const d of node.declarations) {
+        if (d.id.type !== 'Identifier') continue;
+        if (node.kind !== 'const') vars.add(d.id.name);
+        else if (containerKind(d.init)) containers.add(d.id.name);
+    }
+    for (const ast of programs) walkAll(ast, (node) => {
+        const target = node.type === 'CallExpression' && node.callee.type === 'MemberExpression'
+            ? (node.callee.object.name === 'Object' && node.callee.property.name === 'assign' ? node.arguments[0]
+                : !node.callee.computed && MUTATORS.has(node.callee.property.name) ? node.callee.object : null)
+            : node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' ? node.left.object : null;
+        if (target && target.type === 'Identifier') mutated.add(target.name);
+    });
+    return { vars, containers: new Set([...containers].filter((name) => mutated.has(name))) };
 }
 
 function indexFunctions(ast) {
@@ -271,67 +316,57 @@ function indexFunctions(ast) {
         .map(node => [node.id.name, node]));
 }
 
-function collectAssignedAndCalled(node, assigned, called) {
-    const walk = (n) => {
-        if (!n || typeof n.type !== 'string') return;
-        if (n.type === 'AssignmentExpression' && n.left.type === 'Identifier') assigned.add(n.left.name);
-        if (n.type === 'UpdateExpression' && n.argument.type === 'Identifier') assigned.add(n.argument.name);
-        if (n.type === 'CallExpression' && n.callee.type === 'Identifier') called.add(n.callee.name);
-        for (const k of Object.keys(n)) {
-            const v = n[k];
-            if (Array.isArray(v)) v.forEach((c) => c && typeof c.type === 'string' && walk(c));
-            else if (v && typeof v.type === 'string') walk(v);
-        }
-    };
-    walk(node);
+/** ឈ្មោះដែលផ្លូវចាកចេញកំណត់ថ្មី ៖ `x = …` · `x++` · `x.clear()` · `x.length = 0` */
+function collectResetAndCalled(body, reset, called) {
+    walkAll(body, (node) => {
+        if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') reset.add(node.left.name);
+        if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && node.left.object.type === 'Identifier' && node.left.property.name === 'length') reset.add(node.left.object.name);
+        if (node.type === 'UpdateExpression' && node.argument.type === 'Identifier') reset.add(node.argument.name);
+        if (node.type !== 'CallExpression') return;
+        if (node.callee.type === 'Identifier') called.add(node.callee.name);
+        if (node.callee.type === 'MemberExpression' && node.callee.object.type === 'Identifier' && node.callee.property.name === 'clear') reset.add(node.callee.object.name);
+    });
 }
 
 let failed = 0;
+const fail = (message) => { failed++; console.log('   ⚠️  ' + message); };
 for (const [appName, cfg] of Object.entries(APPS)) {
     const file = path.join(ROOT, appName, 'app.js');
-    const src = fs.readFileSync(file, 'utf8');
-    const programs = modulePrograms(src, file, { ecmaVersion: 2022, sourceType: 'script' });
-    const stateVars = new Map(programs.flatMap(ast => [...collectModuleStateVars(ast)]));
+    const programs = modulePrograms(fs.readFileSync(file, 'utf8'), file, { ecmaVersion: 2022, sourceType: 'script' });
+    const { vars, containers } = collectModuleState(programs);
     const fns = new Map();
     for (const ast of programs) for (const [name, node] of indexFunctions(ast)) {
         if (fns.has(name)) throw new Error('ambiguous function across modules: ' + name);
         fns.set(name, node);
     }
 
-    const assigned = new Set();
+    const reset = new Set();
     const seen = new Set();
     const queue = [...cfg.reset];
-    // also treat the sign-out branch of the auth listener as reset code
-    const signOutMarkers = ['setupAuthListener', 'initFirebase'];
-    signOutMarkers.forEach((m) => queue.push(m));
     while (queue.length) {
         const name = queue.shift();
-        if (seen.has(name)) continue;
+        if (seen.has(name) || !fns.has(name)) continue;
         seen.add(name);
-        const fn = fns.get(name);
-        if (!fn) continue;
         const called = new Set();
-        collectAssignedAndCalled(fn.body, assigned, called);
-        called.forEach((c) => { if (fns.has(c) && !seen.has(c)) queue.push(c); });
+        collectResetAndCalled(fns.get(name).body, reset, called);
+        called.forEach((c) => { if (fns.has(c)) queue.push(c); });
     }
 
-    const accepted = ACCEPTED[appName] || {};
-    const missing = [];
-    for (const name of stateVars.keys()) {
-        if (assigned.has(name)) continue;
-        if (accepted[name]) continue;
-        missing.push(name);
-    }
-    console.log(`--- ${appName} --- module state vars: ${stateVars.size}   reset somewhere in the logout path: ${[...stateVars.keys()].filter((n) => assigned.has(n)).length}   documented-accepted: ${[...stateVars.keys()].filter((n) => !assigned.has(n) && accepted[n]).length}`);
-    if (missing.length) {
-        failed += missing.length;
-        missing.forEach((m) => console.log(`   ⚠️  ${m}  — neither reset on logout nor documented in ACCEPTED`));
-    }
+    const kept = new Map(CONTAINERS[appName].flatMap(([reason, names]) => names.split(' ').map((name) => [name, reason])));
+    console.log(`--- ${appName} --- module state vars: ${vars.size} (reset on logout: ${[...vars].filter((n) => reset.has(n)).length})`
+        + `   mutated containers: ${containers.size} (cleared on logout: ${[...containers].filter((n) => reset.has(n)).length})`);
+    cfg.reset.filter((name) => !fns.has(name)).forEach((name) => fail(`${name}  — មុខងារចាកចេញលែងមាន ➜ ការវាស់បាត់ផ្លូវពិត`));
+    if (vars.size < cfg.vars || containers.size < cfg.containers) fail(`ការវាស់ទទេ ៖ ${vars.size} អថេរ · ${containers.size} container (ត្រូវការ ≥ ${cfg.vars} · ${cfg.containers})`);
+    vars.forEach((name) => { if (!reset.has(name) && !reasonOf(appName, name)) fail(`${name}  — neither reset on logout nor documented in ACCEPTED`); });
+    containers.forEach((name) => { if (!reset.has(name) && !kept.has(name)) fail(`${name}  — Map/Set/Array/Object ដែលគ្មានការសម្អាតពេលចាកចេញ ហើយគ្មានហេតុផលក្នុង CONTAINERS`); });
+    // ហេតុផលលើឈ្មោះដែលត្រូវបានសម្អាតរួច លាក់ថ្ងៃដែលការសម្អាតនោះបាត់
+    Object.keys(ACCEPTED[appName]).filter((name) => !vars.has(name) || reset.has(name)).forEach((name) => fail(`${name}  — ហេតុផលក្នុង ACCEPTED លែងត្រូវការ (អថេរលែងមាន ឬត្រូវបានសម្អាតរួច)`));
+    kept.forEach((_, name) => { if (!containers.has(name) || reset.has(name)) fail(`${name}  — ហេតុផលក្នុង CONTAINERS លែងត្រូវការ (container លែងមាន ឬត្រូវបានសម្អាតរួច)`); });
 }
 
 if (failed) {
-    console.log(`\n❌ ${failed} state variable(s) survive logout with no documented reason.`);
+    console.log(`\n❌ ${failed} state variable(s) survive logout with no documented reason, or a reason is stale.`);
     process.exit(1);
 }
-console.log('\n✅ គ្មានអថេរ state ណាដែលរស់រានក្រោយចាកចេញ ដោយគ្មានហេតុផលកត់ត្រាទេ');
+console.log('\n✅ គ្មានអថេរ ឬ container ណាដែលរស់រានក្រោយចាកចេញ ដោយគ្មានហេតុផលកត់ត្រាទេ');
 process.exitCode = 0;

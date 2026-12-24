@@ -101,6 +101,28 @@ it('terminal marker is durable before cleanup; crash during deletion cannot resu
     expect(rows.size).toBe(0);
 });
 
+it('a browser that silently keeps a record ➜ the terminal marker stays, so the finished scan never comes back as unresolved', () => {
+    const { storage, rows } = memory(); const journal = createScanEvidenceJournal(storage); const handle = journal.prepare(scope, payload);
+    journal.appendPhase(handle, { phase: 'pending' });
+    const stuck = vi.spyOn(storage, 'removeItem').mockImplementation((key) => { if (!key.endsWith(':pending')) rows.delete(key); });
+    journal.finish(handle, 'saved-and-ledger-confirmed');
+    expect([...rows.keys()].map((key) => key.slice(key.lastIndexOf(':') + 1)).sort()).toEqual(['pending', 'terminal']);
+    expect(createScanEvidenceJournal(storage).list(scope)).toEqual([]);
+    stuck.mockRestore();
+    journal.finish(handle, 'saved-and-ledger-confirmed');
+    expect(rows.size).toBe(0);
+});
+
+it('holds() agrees with list(): only an unresolved record of its own scope, version and id is still recoverable (A845)', () => {
+    const { storage, rows } = memory(); const journal = createScanEvidenceJournal(storage, 2); const handle = journal.prepare(scope, payload); const other = journal.prepare(scope, { ...payload, barcode: 'ZTO100002' });
+    const agrees = () => { const listed = journal.list(scope).some((row) => row.id === handle.id); expect(journal.holds(handle)).toBe(listed); return listed; };
+    expect([agrees(), journal.holds({ ...handle, scope: scope + 'x' }), createScanEvidenceJournal(storage, 1).holds(handle)]).toEqual([true, false, false]);
+    journal.appendPhase(handle, { phase: 'hold' }); expect(agrees()).toBe(true);
+    const remove = storage.removeItem; storage.removeItem = () => {}; journal.finish(handle, 'compensated-and-release-confirmed');
+    expect([agrees(), [...rows.keys()].some((key) => key.endsWith(handle.id + ':prepared'))]).toEqual([false, true]);
+    storage.removeItem = remove; journal.finish(handle, 'compensated-and-release-confirmed'); expect([agrees(), journal.holds(other)]).toEqual([false, true]);
+});
+
 it('a failed terminal persist leaves all unresolved evidence intact', () => {
     const { storage, rows } = memory(); const journal = createScanEvidenceJournal(storage); const handle = journal.prepare(scope, payload);
     journal.appendPhase(handle, { phase: 'pending' }); const before = [...rows];
@@ -203,6 +225,18 @@ it('the owner exit discards one unresolved record of its own scope and nothing e
     expect(journal.list(other).map((row) => row.id)).toEqual([foreign.id]);
     expect(() => journal.discard({ ...foreign, scope })).not.toThrow();
     expect(journal.list(other).map((row) => row.id)).toEqual([foreign.id]);
+});
+
+it('the owner exit reports failure while the browser refuses to remove the record, so it stays unresolved', () => {
+    const { storage, rows } = memory(); const journal = createScanEvidenceJournal(storage, 2);
+    const handle = journal.prepare(scope, payload);
+    const removeItem = storage.removeItem;
+    storage.removeItem = () => { throw new Error('storage blocked'); };
+    expect(journal.discard(handle)).toBe(false);
+    expect([...rows.keys()].some((key) => key.includes(handle.id))).toBe(true);
+    storage.removeItem = removeItem;
+    expect(journal.discard(handle)).toBe(true);
+    expect(journal.list(scope)).toEqual([]);
 });
 
 it('stored payload includes only business evidence, never extra phone/cookie/config fields', () => {

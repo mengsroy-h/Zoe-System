@@ -463,6 +463,20 @@ describe('ង. កុំព្យូទ័រ ៖ keyboard និង mouse', () 
         text.remove();
     });
 
+    it('⛔ ចុចប៊ូតុងលើទំព័រស្កេន ➜ focus ត្រឡប់ទៅប្រអប់ Barcode · កំពុងវាយក្នុងប្រអប់ផ្សេង ➜ មិនទាញ focus', () => {
+        device(WINDOWS, 0);
+        const clicks = { n: 0 };
+        const button = pageButton(clicks);
+        step(() => button.click());
+        expect([clicks.n, document.activeElement === box()]).toEqual([1, true]);
+        const other = document.createElement('input');
+        document.body.append(other);
+        extra.push(other);
+        other.focus();
+        step(() => button.click());
+        expect(document.activeElement).toBe(other);
+    });
+
     it('⛔ Escape បិទម៉ឺនុយ «⋮» មុន · ☰ ក្រោយ', () => {
         step(() => { uiState.drawerOpen = true; uiState.moreMenuOpen = true; });
         step(() => { press('Escape'); });

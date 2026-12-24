@@ -113,6 +113,16 @@ describe('កូដអញ្ជើញ ➜ ចូលប្រព័ន្ធ ឬ 
         expect(toastTexts()).toContain(INVITE_USED_TOAST);
     });
 
+    it('ការចងចាំកូដច្រើន ៖ កូដថ្មីមិនបំភ្លេចកូដចាស់ · កត់កូដដដែលម្តងទៀតមិនស្ទួន', async () => {
+        const other = 'zxcv-2345-bnmk-6789-qwer';
+        await noteInviteUsed(INVITE, SB_URL);
+        await noteInviteUsed(other, SB_URL);
+        await noteInviteUsed(INVITE, SB_URL);
+        expect(await inviteKnownUsed(INVITE, SB_URL)).toBe(true);
+        expect(await inviteKnownUsed(other, SB_URL)).toBe(true);
+        expect(readUsedInvites()).toHaveLength(2);
+    });
+
     it('ទិសផ្ទុយ ៖ កូដនៅប្រើបាន ➜ ចុះឈ្មោះ (បំពេញកូដស្រាប់)', async () => {
         const { fb } = fakeSupabaseFb('invite-usable');
         useBackend('supabase', fb);

@@ -94,3 +94,50 @@ describe('SCALE-6 ៖ flush registry គណនាសំណុំ key មាន�
         expect(pendingRegistryReleases.size).toBe(0);
     });
 });
+
+describe('flush registry ៖ ជុំមួយចប់ ➜ ជុំបន្ទាប់ដំណើរការ · ការដោះដែលបរាជ័យត្រឡប់ចូលជួរ', () => {
+    const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+    const released = () => updates.flatMap((u) => Object.keys(u));
+
+    it('ជុំទី ១ ចប់ ➜ key ដែលមកក្រោយត្រូវដោះក្នុងជុំទី ២', async () => {
+        pendingRegistryReleases.set('Z1', { attempts: 0 });
+        flushPendingRegistryReleases();
+        expect(dataState.registryReleaseFlushInFlight).toBe(true);
+        pendingRegistryReleases.set('Z2', { attempts: 0 });
+        flushPendingRegistryReleases();
+        expect(pendingRegistryReleases.has('Z2')).toBe(true);
+        await settle();
+        expect(dataState.registryReleaseFlushInFlight).toBe(false);
+        flushPendingRegistryReleases();
+        await settle();
+        expect(released()).toEqual(['Z1', 'Z2']);
+        expect(pendingRegistryReleases.size).toBe(0);
+    });
+
+    it('ការដោះបរាជ័យ ➜ key ត្រឡប់ចូលជួរជាមួយចំនួនសាក +១ ហើយជុំបន្ទាប់ដោះបាន', async () => {
+        const live = firebaseState.fb.runTransaction;
+        firebaseState.fb.runTransaction = vi.fn(async () => { throw new Error('disconnect'); }) as any;
+        pendingRegistryReleases.set('Z1', { attempts: 1 });
+        flushPendingRegistryReleases();
+        await settle();
+        expect([...pendingRegistryReleases]).toEqual([['Z1', { attempts: 2 }]]);
+        expect(dataState.registryReleaseFlushInFlight).toBe(false);
+        firebaseState.fb.runTransaction = live;
+        flushPendingRegistryReleases();
+        await settle();
+        expect(released()).toEqual(['Z1']);
+        expect(pendingRegistryReleases.size).toBe(0);
+    });
+
+    it('session ប្តូរកណ្ដាលការដោះ ➜ ចម្លើយចាស់មិនប៉ះជួរ ឬសញ្ញារបស់ session ថ្មី', async () => {
+        let fail!: (error: Error) => void;
+        firebaseState.fb.runTransaction = vi.fn(() => new Promise((_resolve, reject) => { fail = reject; })) as any;
+        pendingRegistryReleases.set('Z1', { attempts: 0 });
+        flushPendingRegistryReleases();
+        firebaseState.db = { name: 'next-shop' } as any;
+        fail(new Error('late'));
+        await settle();
+        expect(pendingRegistryReleases.size).toBe(0);
+        expect(dataState.registryReleaseFlushInFlight).toBe(true);
+    });
+});

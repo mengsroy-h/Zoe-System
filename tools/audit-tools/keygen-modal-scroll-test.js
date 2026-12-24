@@ -116,6 +116,9 @@ async function scenario(browser, origin, size, reducedMotion) {
         check(label + '៖ បិទប្រអប់ខាងលើ នៅរក្សាការចាក់សោរំកិល', Math.abs(stackBefore.top - stackAfter.top) < 1, { stackBefore, stackAfter });
         await page.evaluate(() => window.closeModal('configModal'));
         await settled(page);
+        // ⛔ វាស់ពីលើបង្អស់ ៖ ជាមួយ font ពិត ទំព័រលើថេប្លេតនៅសល់កន្លែងរំកិលតែ ៩px ពីទីតាំង ១០០
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await settled(page);
         const unlocked = await position(page);
         await backdropWheel(page);
         const moved = await position(page);

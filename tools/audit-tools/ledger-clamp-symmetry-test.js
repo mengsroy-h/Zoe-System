@@ -322,7 +322,7 @@ const memRev = (page) => page.evaluate((k) => (typeof dailyRevenueData !== 'unde
         await page.waitForTimeout(900);
         const after = await rev(page);
         ok('ទិសផ្ទុយ ៖ ការដកលើសតម្លៃដើម នៅតែ clamp ត្រឹម 0 (មិនអវិជ្ជមាន)',
-            after && after.codDollar === 0 && after.totalCount >= 0, after);
+            after && after.codDollar === 0 && after.dodDollar === 0 && after.totalCount === 1, after);
         await ctx.close();
     }
 

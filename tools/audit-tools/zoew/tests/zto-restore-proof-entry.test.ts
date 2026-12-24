@@ -9,10 +9,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const ENTRY = require.resolve('../../../../ZoeW/netlify/functions/zto-restore-proof.mjs');
-const hooks = vi.hoisted(() => ({ captured: null as any, seen: [] as any[], seenBlobs: null as any }));
+const hooks = vi.hoisted(() => ({ captured: null as any, requests: [] as any[], seen: [] as any[], seenBlobs: null as any }));
 
 vi.mock('../../../../ZoeW/netlify/functions/_shared/zto-restore-proof.cjs', () => ({ default: {
-    createRestoreProofHandler: (opts: any) => { hooks.captured = opts; return async () => ({ statusCode: 204 }); }
+    createRestoreProofHandler: (opts: any) => { hooks.captured = opts; return async (request: any) => { hooks.requests.push(request); return { statusCode: 204 }; }; }
 } }));
 vi.mock('../../../../ZoeW/netlify/functions/_shared/zto-restore-firebase.cjs', () => ({ default: { createFirebaseBackend: () => ({}) } }));
 vi.mock('../../../../ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs', () => ({ default: {
@@ -24,6 +24,12 @@ vi.mock('@netlify/blobs', () => ({ getStore: () => ({ get: async () => 'netlify-
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe('zto-restore-proof.mjs', () => {
+    it('សំណើពិតដែល Netlify ប្រគល់ ទៅដល់ handler ស្តារ ហើយចម្លើយត្រឡប់ទៅអ្នកហៅ', async () => {
+        const entry = await import(pathToFileURL(ENTRY).href);
+        const request = new Request('https://zoew.netlify.app/.netlify/functions/zto-restore-proof', { method: 'POST' });
+        expect(await entry.default(request)).toEqual({ statusCode: 204 });
+        expect(hooks.requests).toEqual([request]);
+    });
     it('lookup បញ្ជូន event និង identity ទាំងពីរទៅ handler ស្តារ ហើយប្រើឃ្លាំងរួមពេលមាន secret', async () => {
         await import(pathToFileURL(ENTRY).href);
         const { captured, seen } = hooks;

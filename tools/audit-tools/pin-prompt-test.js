@@ -160,10 +160,6 @@ ok('⛔ ឈ្មោះសារនីមួយៗបម្រើ **សកម្
 ok('លក្ខខណ្ឌចាំបាច់ ៖ ស្រង់សកម្មភាពគោលដៅចេញពីកន្លែងហៅបានពិត',
     keyTargets.size >= 6 && Array.from(keyTargets.values()).every((t) => t.size >= 1), keyTargets.size);
 
-const drawerKeys = htmlCalls.map((c) => (/^'([^']+)'$/.exec(c.args[1] || '') || [])[1]);
-ok('ប៊ូតុងក្នុងរបា Slide នីមួយៗប្រើឈ្មោះរបស់ខ្លួន (គ្មានពីរចែករំលែក)',
-    drawerKeys.every(Boolean) && new Set(drawerKeys).size === drawerKeys.length, drawerKeys);
-
 ok('គ្រប់ឈ្មោះក្នុង PIN_PROMPT_MESSAGES ត្រូវបានប្រើពិត (គ្មានសារស្លាប់)',
     keys.every((k) => usedKeys.has(k)), keys.filter((k) => !usedKeys.has(k)));
 

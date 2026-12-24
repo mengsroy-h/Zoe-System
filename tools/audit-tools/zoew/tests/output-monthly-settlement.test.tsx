@@ -9,7 +9,8 @@ vi.mock('../../../../ZoeW/src/platform/file-output', async (original) => ({
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { buildMonthlyReport, monthlyReportRows, renderMonthlyReport } from '../../../../ZoeW/src/features/monthly-report';
-import { restoreAfterPdfExport } from '../../../../ZoeW/src/features/export';
+import { exportDataAsPDF, restoreAfterPdfExport } from '../../../../ZoeW/src/features/export';
+import { PdfPrintArea } from '../../../../ZoeW/src/app/components/PdfPrintArea';
 import { MonthlyReportModal } from '../../../../ZoeW/src/app/components/modals/MonthlyReportModal';
 import { mount, step, unmount } from './native/react-harness';
 
@@ -35,7 +36,7 @@ beforeEach(() => {
     dataState.dailyPickupData = { [DAY]: { packagesPickedUp: 1, pickedUpBarcodes: { OUTPUT1: '012000001' }, pickedUpPhones: { '012000001': 1 } } };
     dataState.exchangeRateRiel = 4100;
     h.prints.length = 0;
-    mount(<MonthlyReportModal />);
+    mount(<><MonthlyReportModal /><div id="printed"><PdfPrintArea /></div></>);
     step(() => { uiState.modalDisplay.monthlyReportModal = 'flex'; });
 });
 
@@ -65,6 +66,31 @@ it('PDF · screen · Excel បង្ហាញចំនួន និងប្រ�
     const view = clickPdf();
     expect(view.rows[0]).toEqual([DAY, '1', '$5.00', '$2.00', '$7.00', '$0.00', '7.00', '1', '1']);
     expect(view.totalRow.cells.slice(1)).toEqual(view.rows[0].slice(1));
+});
+
+function printed() {
+    const cells = (tr: Element) => Array.from(tr.children).map((cell) => cell.textContent);
+    const area = document.getElementById('printed')!;
+    return { title: area.querySelector('h2')!.textContent, head: cells(area.querySelector('thead tr')!), body: Array.from(area.querySelectorAll('tbody tr'), cells),
+        columns: Array.from(area.querySelectorAll('tr'), (tr) => Array.from(tr.children).reduce((sum, cell) => sum + (cell as HTMLTableCellElement).colSpan, 0)),
+        footer: area.querySelector('.export-footer')!.textContent };
+}
+
+it('តារាងក្នុងក្រដាស PDF ស្មើទិន្នន័យ ៖ ចំណងជើង · ក្បាលតារាង · គ្រប់ជួរ · ជួរសរុប (របាយការណ៍ខែ និងប្រវត្តិ)', () => {
+    const monthly = clickPdf();
+    expect(monthly.rows.length).toBeGreaterThan(0);
+    expect(printed()).toEqual({ title: monthly.title, head: monthly.headers, body: [...monthly.rows, monthly.totalRow.cells],
+        columns: Array(monthly.rows.length + 2).fill(monthly.headers.length), footer: monthly.footer });
+    step(() => restoreAfterPdfExport());
+    expect(document.getElementById('printed')!.textContent).toBe('');
+    uiState.currentFilterMode = 'all';
+    dataState.scanHistory = [{ id: 'two', phone: '012000002', scanDate: DAY, time: '08:00:00', barcodes: [{ code: 'P1', cod: 0.1, dod: 0 }, { code: 'P2', cod: 0.2, dod: 3, locker: 'A1', isClosed: true }] }] as any;
+    step(() => exportDataAsPDF());
+    const history = printed();
+    expect(history.head).toHaveLength(10);
+    expect(history.body).toEqual([['1', '012000002', 'P1', 'N/A', '0.10', '0.00', '0.10', 'នៅសល់', DAY, '08:00:00'],
+        ['2', '012000002', 'P2', 'A1', '0.20', '3.00', '3.20', 'យកហើយ', DAY, '08:00:00'], ['សរុប (2 កញ្ចប់)', '0.30', '3.00', '3.30', '']]);
+    expect(history.columns).toEqual([10, 10, 10, 10]);
 });
 
 it.each(['pending', 'failed'])('pickup %s រក្សា — ក្នុង PDF រាល់ថ្ងៃ និងសរុប ដូច screen/Excel', (kind) => {

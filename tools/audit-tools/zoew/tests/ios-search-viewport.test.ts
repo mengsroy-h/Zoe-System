@@ -13,6 +13,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import * as iosViewport from '../../../../ZoeW/src/app/behaviors/ios-viewport';
+import { createLifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { refTo } from '../../../../ZoeW/src/app/refs';
 
 let scrollY = 0;
 let scrollCalls: any[] = [];
@@ -109,5 +111,46 @@ describe('iOS PWA ៖ keyboard រំកិល document ខណៈស្វែង
         inner.dispatchEvent(new Event('scroll'));
         expect(scrollCalls).toEqual([]);
         inner.remove();
+    });
+});
+
+describe('iOS PWA ៖ ទំព័រ · navbar · របា Tab ប្តូរទំហំ ➜ វាស់ម្តងទៀត', () => {
+    const watched = new Map<Element, unknown>();
+    let resized!: () => void;
+    const part = (name: 'navbar' | 'pageTabBar', height: () => number) => {
+        const el = document.createElement('div');
+        Object.defineProperty(el, 'offsetHeight', { configurable: true, get: height });
+        refTo(name)(el);
+        return el;
+    };
+    beforeEach(() => {
+        watched.clear();
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(cb: () => void) { resized = cb; }
+            observe(el: Element, options?: unknown) { watched.set(el, options); }
+            disconnect() { watched.clear(); }
+        });
+    });
+    afterEach(() => { vi.unstubAllGlobals(); refTo('navbar')(null); refTo('pageTabBar')(null); });
+
+    it('⛔ iPhone ៖ កម្ពស់របាប្តូរក្រោយ boot ➜ គម្លាតទំព័រប្រើកម្ពស់ថ្មី · ដក ➜ ឈប់តាមដាន', () => {
+        let top = 50, bottom = 60;
+        const navbar = part('navbar', () => top), tabbar = part('pageTabBar', () => bottom);
+        const life = createLifecycleScope();
+        iosViewport.listenIOSPageSize(life);
+        expect([...watched]).toEqual([[document.body, undefined], [navbar, { box: 'border-box' }], [tabbar, { box: 'border-box' }]]);
+        resized();
+        expect([uiState.chromeTopVar, uiState.tabbarHeightVar]).toEqual(['50px', '60px']);
+        [top, bottom] = [72, 94];
+        resized();
+        expect([uiState.chromeTopVar, uiState.tabbarHeightVar]).toEqual(['72px', '94px']);
+        life.dispose();
+        expect(watched.size).toBe(0);
+    });
+
+    it('ទិសផ្ទុយ ៖ Android · web ➜ មិនតាមដាន (ប្រើ resize របស់ window)', () => {
+        setIOSStandalone(false);
+        iosViewport.listenIOSPageSize(createLifecycleScope());
+        expect(watched.size).toBe(0);
     });
 });

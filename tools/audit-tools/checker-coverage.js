@@ -212,6 +212,59 @@ console.log('\n=== ១ខ. checker `emu/*` ៖ បញ្ជីដេរីវេ
     else ok('បញ្ជី helper/កូន emu/ ពិតទាំងអស់ (គ្មានធាតុងាប់)');
 }
 
+console.log('\n=== ១គ. តេស្ត `.cjs` · `.mjs` ៖ ឯកសារនីមួយៗមានអ្នករត់ពិត ===');
+// ⛔ ផ្នែក ១ និង ១ខ អានតែ `.js`/`.mjs` ក្នុងថតកំពូល និង `.js` ក្នុង `emu/` ➜ តេស្ត `.cjs` ដែលគ្មានអ្នកហៅ មិនដែលរត់ ហើយគ្មានអ្នកណាប្រាប់។
+// អ្នករត់ = workflow · `run-all.sh` · script របស់ package · checker ឬតេស្តផ្សេងដែលដាក់ឈ្មោះវាក្នុង string (មិនមែនក្នុង comment)។
+{
+    const MANUAL_PROOFS = new Map([
+        ['emu/firebase-business-audit-rules-test.cjs', 'ភស្តុតាងដាច់ដោយឡែករបស់ candidate audit Firebase ដែលមិន deploy (ជួររបស់វាក្នុង README) · runtime របស់ candidate មាន job CI ផ្ទាល់']
+    ]);
+    const isModuleTest = (rel) => /(?:test|check|controls)\.[cm]js$/.test(rel);
+    const callsIt = (rel, text) => {
+        const name = rel.split('/').pop().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const code = text.replace(/^\s*(?:\/\/|#|\*|\/\*).*$/gm, '');
+        return new RegExp('[\'"`/ ]' + name + '(?=[\'"`\\s\\\\]|$)', 'm').test(code);
+    };
+    const orphans = (tests, runners) => tests.filter((rel) => !runners.some(([name, text]) => !name.endsWith(rel) && callsIt(rel, text)));
+    const at = 'tools/audit-tools/';
+    const probe = orphans(['a-test.cjs', 'b.test.mjs', 'emu/c-controls.cjs', 'd-test.cjs'], [
+        ['tools/audit-tools/run-all.sh', 'run "a" node ' + at + 'a-test.cjs\n# node ' + at + 'd-test.cjs\n'],
+        ['tools/audit-tools/x-test.js', "spawn('node', [path.join(__dirname, 'emu/c-controls.cjs')]);\n// 'd-test.cjs'\n"],
+        ['tools/audit-tools/d-test.cjs', "require('./d-test.cjs');\n"]
+    ]);
+    if (probe.join() !== 'b.test.mjs,d-test.cjs') bad('⛔ reverse probe ៖ រកតេស្តគ្មានអ្នករត់ខុស', probe.join(', '));
+    else ok('reverse probe ៖ តេស្តគ្មានអ្នករត់ ២ ត្រូវបានរាយ (comment និងការហៅខ្លួនឯងមិនរាប់)');
+
+    const repo = [path.resolve(TOOLS, '../..'), process.env.ZOE_REPO_ROOT ? path.resolve(process.env.ZOE_REPO_ROOT) : null]
+        .filter(Boolean).reverse().find((dir) => fs.existsSync(path.join(dir, 'tools/audit-tools/zoew/tests'))) || path.resolve(TOOLS, '../..');
+    const tools = path.join(repo, 'tools/audit-tools');
+    const files = [];
+    const collect = (dir) => {
+        let entries = [];
+        try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+        for (const entry of entries) {
+            if (entry.name === 'node_modules' || entry.name.startsWith('.tmp-poison-')) continue;
+            const file = path.join(dir, entry.name);
+            if (entry.isDirectory()) collect(file); else if (/\.(?:[cm]?js|tsx?|sh)$/.test(entry.name)) files.push(file);
+        }
+    };
+    collect(tools);
+    const runners = files.filter((file) => path.basename(file) !== 'checker-coverage.js');
+    try { for (const name of fs.readdirSync(path.join(repo, '.github/workflows'))) runners.push(path.join(repo, '.github/workflows', name)); } catch (e) {}
+    for (const name of ['ZoeW/package.json', 'supabase/package.json']) if (fs.existsSync(path.join(repo, name))) runners.push(path.join(repo, name));
+    const tests = files.map((file) => path.relative(tools, file).split(path.sep).join('/')).filter(isModuleTest).sort();
+    const texts = runners.map((file) => [path.relative(repo, file).split(path.sep).join('/'), fs.readFileSync(file, 'utf8')]);
+    const lonely = orphans(tests, texts);
+    const strangers = lonely.filter((rel) => !MANUAL_PROOFS.has(rel));
+    const dead = [...MANUAL_PROOFS.keys()].filter((rel) => tests.length && !lonely.includes(rel));
+    if (tests.length < 15 || texts.length < 100) bad('ជាន់អប្បបរមា ៖ តេស្ត .cjs/.mjs >= 15 · អ្នករត់ >= 100', { tests: tests.length, runners: texts.length });
+    else ok('ជាន់អប្បបរមា ៖ តេស្ត .cjs/.mjs ' + tests.length + ' · ឯកសារដែលអាចហៅវា ' + texts.length);
+    if (strangers.length) bad('⛔ តេស្ត .cjs/.mjs ' + strangers.length + ' គ្មានអ្នករត់ ➜ វាមិនដែលវាស់អ្វីទេ', strangers.join(', '));
+    else ok('រាល់តេស្ត .cjs/.mjs មានអ្នករត់ (លើកលែងដោយហេតុផល ' + MANUAL_PROOFS.size + ')');
+    if (dead.length) bad('⛔ ការលើកលែងនៃភស្តុតាងដាច់ដោយឡែក លែងចាំបាច់', dead.join(', '));
+    else ok('ការលើកលែងនីមួយៗនៅមានឯកសារ ហើយគ្មានអ្នករត់ពិត');
+}
+
 console.log('\n=== ២. រាល់ checker ត្រូវរត់ធម្មតា និងមាន baseline override ===');
 const wiredEntries = new Map([...envOf].filter(([f]) => !(isEmu(f) && EMU_CHILDREN.has(f.slice(4)))));
 const sourceRooted = new Set([...wiredEntries.keys()].filter((f) => /process\.env\.ZOE_REPO_ROOT\b/.test(fs.readFileSync(path.join(TOOLS, f), 'utf8'))));
@@ -1252,6 +1305,129 @@ console.log('\n=== ៦គ. ថេរ sandbox អានពីកូដដែល�
         } else {
             ok('គ្មាន fallback `|| \'const X = …\'` ចម្លងដោយដៃក្នុង checker');
         }
+    }
+}
+
+console.log('\n=== ៦ឃ. ការអះអាង «គ្មានពាក្យ X» ៖ ពាក្យខ្មែរ X ត្រូវនៅមានអ្នកសរសេរវា ===');
+// ⛔ `!/អត្ថបទ/.test(x)` · `!x.includes('អត្ថបទ')` · `.not.toContain('អត្ថបទ')` បៃតងជានិច្ច ពេល App ប្តូរពាក្យ ៖
+// checker ដេញរកប្រយោគដែលគ្មានអ្នកណាសរសេរទៀត ហើយកំហុសដដែលជាមួយពាក្យថ្មីរអិលកាត់។ ដូច្នេះពាក្យខ្មែរនីមួយៗក្នុង
+// ការអះអាងអវត្តមាន ត្រូវមាន (១) ក្នុង App/ឧបករណ៍/ឯកសារ ឬ (២) ក្នុងទិន្នន័យតេស្តដែលឯកសារដដែលចាក់ចូលនៅកន្លែងផ្សេង។
+// ⛔ ស្លាករបស់ការអះអាងខ្លួនវា (statement ដដែល) និង comment មិនរាប់ — វាចម្លងពាក្យចាស់តាមទម្លាប់។
+{
+    let ts = null;
+    try { ts = require('typescript'); } catch (e) {}
+    if (!ts) {
+        bad('⛔ ការត្រួតពិនិត្យនេះត្រូវការ typescript — វាស់មិនបាន ≠ ត្រឹមត្រូវ', 'npm ci --prefix ZoeW');
+    } else {
+        const KHMER = /[\u1780-\u17FF]/;
+        const listFiles = (dir, skip, want) => {
+            const out = [];
+            const walkDir = (d) => {
+                let entries = [];
+                try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; }
+                for (const entry of entries) {
+                    const file = path.join(d, entry.name);
+                    if (skip.test(file.slice(dir.length))) continue;
+                    if (entry.isDirectory()) walkDir(file); else if (want.test(entry.name)) out.push(file);
+                }
+            };
+            walkDir(dir);
+            return out;
+        };
+        const khmerParts = (text) => text.replace(/\\[bBdDsSwWnrt]/g, '\u0001').replace(/[\\^$]/g, '')
+            .split(/[^\u1780-\u17FF\u200b ]+/).map((part) => part.trim())
+            .filter((part) => [...part].length >= 3 && KHMER.test(part));
+        const staleNeedles = (name, src, corpus) => {
+            const sf = ts.createSourceFile(name, src, ts.ScriptTarget.Latest, true,
+                /x$/.test(name) ? ts.ScriptKind.TSX : /ts$/.test(name) ? ts.ScriptKind.TS : ts.ScriptKind.JSX);
+            const literals = [], needles = [];
+            const negated = (node) => {
+                let up = node.parent;
+                while (up && ts.isParenthesizedExpression(up)) up = up.parent;
+                return !!up && ts.isPrefixUnaryExpression(up) && up.operator === ts.SyntaxKind.ExclamationToken;
+            };
+            const equals = (node, value) => !!node && ts.isBinaryExpression(node) && /^={2,3}$/.test(node.operatorToken.getText(sf))
+                && node.right.getText(sf) === value;
+            const inEmptyList = (node) => {
+                let up = node.parent;
+                while (up && !ts.isArrowFunction(up) && !ts.isFunctionExpression(up) && !ts.isStatement(up)) up = up.parent;
+                const call = up && !ts.isStatement(up) ? up.parent : null;
+                if (!call || !ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) return false;
+                if (call.expression.name.text === 'some') return negated(call);
+                const length = call.parent;
+                return call.expression.name.text === 'filter' && !!length && ts.isPropertyAccessExpression(length)
+                    && length.name.text === 'length' && equals(length.parent, '0');
+            };
+            const visit = (node) => {
+                if ((ts.isStringLiteralLike(node) || ts.isRegularExpressionLiteral(node) || ts.isTemplateHead(node)
+                    || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) && KHMER.test(node.text)) literals.push(node);
+                if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+                    const method = node.expression.name.text, receiver = node.expression.expression, arg = node.arguments[0];
+                    const text = arg && ts.isStringLiteralLike(arg);
+                    if (method === 'test' && ts.isRegularExpressionLiteral(receiver) && negated(node) !== inEmptyList(node)) needles.push(receiver);
+                    else if (method === 'includes' && text && negated(node) !== inEmptyList(node)) needles.push(arg);
+                    else if (method === 'indexOf' && text && equals(node.parent, '-1') && !inEmptyList(node)) needles.push(arg);
+                    else if ((method === 'toContain' || method === 'toMatch') && ts.isPropertyAccessExpression(receiver)
+                        && receiver.name.text === 'not' && arg && (text || ts.isRegularExpressionLiteral(arg))) needles.push(arg);
+                }
+                ts.forEachChild(node, visit);
+            };
+            visit(sf);
+            const stale = [];
+            const khmer = needles.filter((node) => KHMER.test(node.text));
+            for (const node of khmer) {
+                let statement = node;
+                while (statement.parent && !ts.isStatement(statement)) statement = statement.parent;
+                const planted = (part) => literals.some((other) => (other.end <= statement.getStart(sf) || other.getStart(sf) >= statement.end)
+                    && other.text.includes(part));
+                for (const part of khmerParts(node.text)) {
+                    if (corpus.includes(part) || planted(part)) continue;
+                    stale.push(name + ':' + (sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1) + ' «' + part + '»');
+                }
+            }
+            return { count: khmer.length, stale };
+        };
+
+        const probes = [
+            ['ពាក្យដែលគ្មានអ្នកសរសេរ (regex)', "ok('គ្មាន «ពាក្យចាស់ងាប់»', !/ពាក្យចាស់ងាប់/.test(out));", '', 1],
+            ['ពាក្យដែលគ្មានអ្នកសរសេរ (includes · indexOf)', "ok('a', !out.includes('ពាក្យចាស់ងាប់') && out.indexOf('ពាក្យងាប់ទី២') === -1);", '', 2],
+            ['ពាក្យដែលគ្មានអ្នកសរសេរ (not.toContain · filter ទទេ)', "expect(x).not.toContain('ពាក្យចាស់ងាប់'); ok('b', list.filter((t) => /ពាក្យងាប់/.test(t)).length === 0);", '', 2],
+            ['ស្លាក និង comment ដែលចម្លងពាក្យចាស់ មិនរាប់', "// ពាក្យចាស់ងាប់\nok('ពាក្យចាស់ងាប់', !/ពាក្យចាស់ងាប់/.test(out));", '', 1],
+            ['App នៅសរសេរពាក្យនោះ ➜ ត្រូវឆ្លង', "ok('a', !/ពាក្យចាស់ងាប់/.test(out));", 'showToast("⚠️ ពាក្យចាស់ងាប់!")', 0],
+            ['ទិន្នន័យតេស្តចាក់ពាក្យនោះ ➜ ត្រូវឆ្លង', "const row = { name: 'ពាក្យចាស់ងាប់' };\nok('a', !render(row).includes('ពាក្យចាស់ងាប់'));", '', 0],
+            ['ការអះអាងវិជ្ជមាន មិនមែនជាវិសាលភាព', "ok('a', /ពាក្យចាស់ងាប់/.test(out) && out.includes('ពាក្យចាស់ងាប់'));", '', 0],
+            ['ពាក្យនៅមាន តែភ្ជាប់នឹងលេខ/អក្សរឡាតាំង ➜ ត្រូវឆ្លង', "ok('a', !/នៅសល់ 12 ថ្ងៃទៀត/.test(out));", "'នៅសល់ ' + n + ' ថ្ងៃទៀត'", 0]
+        ];
+        const wrong = probes.filter(([, src, corpus, expected]) => staleNeedles('probe.test.tsx', src, corpus).stale.length !== expected)
+            .map(([label, src, corpus]) => label + ' ➜ ' + JSON.stringify(staleNeedles('probe.test.tsx', src, corpus).stale));
+        if (wrong.length) bad('⛔ reverse probe ៖ ឧបករណ៍រកពាក្យងាប់អានខុស', wrong.join('\n         '));
+        else ok('reverse probe ៖ ពាក្យងាប់ ៤ ទម្រង់ត្រូវបានចាប់ · App/ទិន្នន័យតេស្តនៅមានពាក្យ ➜ ឆ្លង');
+
+        const repo = path.resolve(TOOLS, '../..');
+        const trees = [...new Set([repo, process.env.ZOE_REPO_ROOT ? path.resolve(process.env.ZOE_REPO_ROOT) : repo])];
+        const SKIP_APP = /\/(?:node_modules|dist|dist-audit|\.git|vendor|LICENSES)(?:\/|$)|\/tools\/audit-tools(?:\/|$)|\/docs\/HISTORY|_zoe_rules\.sql$/;
+        const TEXT = /\.(?:js|cjs|mjs|ts|tsx|html|css|json|md|java|xml|sql|toml|yml|gs|cmd|ps1|sh|py|txt)$/;
+        const unescape = (text) => text.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+        let corpus = '';
+        for (const tree of trees) for (const file of listFiles(tree, SKIP_APP, TEXT)) corpus += '\n' + unescape(fs.readFileSync(file, 'utf8'));
+        for (const file of ['run-all.sh', 'runall-report.cjs', 'runall-exit-guard.cjs', ...[...NOT_CHECKERS].filter((name) => name !== 'checker-coverage.js')]) {
+            try { corpus += '\n' + fs.readFileSync(path.join(TOOLS, file), 'utf8'); } catch (e) {}
+        }
+        const testRoot = trees.map((tree) => path.join(tree, 'tools/audit-tools')).reverse().find((dir) => fs.existsSync(path.join(dir, 'zoew/tests'))) || TOOLS;
+        const ABSENCE = /![^\n]*[\u1780-\u17FF]|={2,3}\s*-1|\.not\.to(?:Contain|Match)|\.length\s*={2,3}\s*0/;
+        let measured = 0;
+        const stale = [];
+        for (const file of listFiles(testRoot, /\/node_modules(?:\/|$)|\.tmp-poison-|\/checker-coverage\.js$/, /\.(?:js|cjs|mjs|ts|tsx)$/)) {
+            const src = fs.readFileSync(file, 'utf8');
+            if (!KHMER.test(src) || !ABSENCE.test(src)) continue;
+            const result = staleNeedles(path.relative(testRoot, file), src, corpus);
+            measured += result.count;
+            stale.push(...result.stale);
+        }
+        if (measured < 100) bad('ជាន់អប្បបរមា ៖ ការអះអាងអវត្តមានដែលមានពាក្យខ្មែរ >= 100', measured);
+        else ok('ជាន់អប្បបរមា ៖ ការអះអាងអវត្តមានដែលមានពាក្យខ្មែរ មាន ' + measured);
+        if (stale.length) bad('⛔ ការអះអាងដេញរកពាក្យដែល App លែងសរសេរ ➜ មិនអាចធ្លាក់បាន (សរសេរវាឡើងវិញតាមពាក្យបច្ចុប្បន្ន)', stale.join('\n         '));
+        else ok('រាល់ពាក្យខ្មែរក្នុងការអះអាងអវត្តមាន នៅមានអ្នកសរសេរវា');
     }
 }
 

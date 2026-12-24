@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
-import { firebaseState, securityState } from '../../../../ZoeW/src/core/state';
+import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { forceExpireSession, runSessionExpiryCheck, FOUR_HOURS_MS } from '../../../../ZoeW/src/features/session';
+import { forceExpireSession, runSessionExpiryCheck, FOUR_HOURS_MS, SESSION_EXPIRED_TOAST } from '../../../../ZoeW/src/features/session';
 
 const turn = async () => { for (let i = 0; i < 15; i++) await Promise.resolve(); };
 beforeEach(() => { appLocalStore.clear(); });
@@ -40,6 +40,19 @@ for (const reject of [false, true]) {
     expect(appLocalStore.getItem('zoew_login_time')).toBe('new-session');
   });
 }
+it.each(['confirmed', 'refused'])('៤ ម៉ោងផុត ហើយ Server %s ការចាកចេញ ➜ វគ្គបិទ · លុបវគ្គចងចាំ · ប្រាប់អ្នកប្រើឲ្យចូលម្ដងទៀត', async (answer) => {
+    firebaseState.auth = { currentUser: { uid: 'expired-user' } } as any;
+    firebaseState.fb = { signOut: async () => { if (answer === 'refused') throw new Error('offline'); } } as any;
+    firebaseState.firebaseConfig = { databaseURL: 'https://shop-A.firebaseio.com' };
+    firebaseState.authLoginOperation = null; firebaseState.sessionExpiryCheck = 'live'; uiState.toasts = [];
+    appLocalStore.setItem('zoew_login_time', 'old-session');
+    forceExpireSession();
+    expect(firebaseState.sessionExpiryCheck).toBe('expired');
+    await turn();
+    expect(firebaseState.sessionExpiryCheck).toBe('signed-out');
+    expect(appLocalStore.getItem('zoew_login_time')).toBeNull();
+    expect(uiState.toasts.map((toast: any) => toast.msg)).toEqual([SESSION_EXPIRED_TOAST]);
+});
 it('a periodic expiry result for an old token cannot expire a fresh same-UID login', async () => {
   let resolve!: (v: any) => void;
   const reply = new Promise(r => { resolve = r; });

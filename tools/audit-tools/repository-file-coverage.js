@@ -114,6 +114,10 @@ check('mapping ៖ ប្រភេទនិងផ្លូវត្រឹមត�
 check('ភស្តុតាងអ្នកយាមយោងឯកសារពិតដែល suite ហៅ', !badPolicies.length, badPolicies.join(' · '));
 check('ឯកសារត្រូវមានទិន្នន័យ និងមិនមែន symlink', !empty.length, empty.join(' · '));
 check('integrity/manual ៖ SHA-256 ត្រូវនឹង bytes ដែលបានកត់ត្រា; កែដោយចេតនាត្រូវ review hash', !badHashes.length, badHashes.join(' · '));
+// library ខាងក្រៅ (`vendor/`) រួចពីច្បាប់ comment និងការស្កេនកូដ ➜ ការប្តូរ byte ក្នុងវាមើលឃើញតែតាម hash (ផ្ទៀងនឹង package ដែលបោះពុម្ព)
+const vendored = files.filter((rel) => /(?:^|\/)vendor\//.test(rel));
+const unlocked = vendored.filter((rel) => !(entries[rel] && entries[rel].sha256));
+check('library ខាងក្រៅ (vendor/) នីមួយៗចាក់សោដោយ SHA-256', vendored.length > 0 && !unlocked.length, unlocked.join(' · ') || 'រកមិនឃើញ vendor/');
 
 const brokenLinks = [];
 let documents = 0, links = 0;

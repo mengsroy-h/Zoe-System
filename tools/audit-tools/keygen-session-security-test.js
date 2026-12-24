@@ -632,6 +632,11 @@ async function verifyReleaseOverRest() {
     ok('R6 ៖ កៅអីទំនេរ តែ releasedAt ចាស់ជាងម៉ោងផ្ញើ (ការដោះមុន · ការផ្ញើនេះមិនដល់) ➜ ⏳ មិនមែន ✅',
         patches(f).length === 1 && pending(f), detail(f));
 
+    f = await runRelease({ patch: ['down'], seats: null, releasedAt: RELEASE_STAMP_AT,
+        prepare: (x) => { vm.runInContext('keyListCache', x.ctx).find((row) => row.id === 'AAAAAAAAAAAAAAAA').perApp.ADM.releasedAt = RELEASE_STAMP_AT; } });
+    ok('R6 ៖ releasedAt លើ Server គឺការដោះមុនដែលបញ្ជីបង្ហាញរួច (ម៉ោង Server លឿនជាងម៉ោងផ្ញើ) ➜ មិនមែនភស្តុតាងរបស់ការផ្ញើនេះ ➜ ⏳',
+        patches(f).length === 1 && reads(f).length >= 2 && pending(f), detail(f));
+
     f = await runRelease({ patch: ['lost'], synced: false });
     ok('R7 ៖ ម៉ោង Server មិនទាន់ផ្ទៀងផ្ទាត់ ➜ ប្រៀប releasedAt នឹងម៉ោងផ្ញើមិនបាន ➜ ⏳', patches(f).length === 1 && pending(f), detail(f));
 

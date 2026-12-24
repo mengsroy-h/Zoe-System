@@ -198,6 +198,31 @@ describe('អត្តសញ្ញាណឧបករណ៍ License', () => {
             await vi.advanceTimersByTimeAsync(5000); await pending;
         } finally { vi.useRealTimers(); }
     });
+    it('⛔ browser បដិសេធឃ្លាំងកូនសោ ឬ tab ចាស់កាន់វា ➜ ប្រាប់ភ្លាម មិនរង់ចាំ ៥ វិនាទី', async () => {
+        for (const [event, reason] of [['onerror', 'identity-storage-unavailable'], ['onblocked', 'identity-storage-blocked']]) {
+            const db = database(), started = Date.now();
+            db.indexedDB.open = () => { const request: any = {}; setTimeout(() => request[event](), 0); return request; };
+            await expect(client(db).api.loadIdentity(app, keyId)).rejects.toThrow(reason);
+            expect(Date.now() - started).toBeLessThan(2000);
+        }
+    });
+    it('⛔ ឃ្លាំងបើកបានតែ transaction ព្យួរ ➜ បញ្ចប់ក្នុង ៥ វិនាទី ហើយបោះបង់ transaction · ការជួសជុលដែលបោះបង់មិនចប់ ➜ មិនអះអាងថារក្សាទុក', async () => {
+        const db = transactionalDatabase(), seed = client(db);
+        db.data.set(app + '/' + keyId, { corrupt: true });
+        const token = await seed.api.inspectCorruptIdentity(app, keyId);
+        const aborted = vi.fn(), hung = { transaction: () => ({ abort: aborted, objectStore: () => ({ get: () => ({}), add: () => ({}), put: () => ({}) }) }), close: vi.fn() };
+        db.indexedDB.open = () => { const request: any = {}; queueMicrotask(() => { request.result = hung; request.onsuccess(); }); return request; };
+        vi.useFakeTimers();
+        try {
+            const reading = expect(seed.api.loadIdentity(app, keyId)).rejects.toThrow('identity-storage-timeout');
+            await vi.advanceTimersByTimeAsync(5000); await reading;
+            expect([aborted.mock.calls.length, hung.close.mock.calls.length]).toEqual([1, 1]);
+            vi.useRealTimers();
+            const pending = expect(seed.api.repairIdentity(token, () => true)).rejects.toThrow('identity-storage-unverified');
+            await pending;
+        } finally { vi.useRealTimers(); }
+        expect(aborted).toHaveBeenCalledTimes(2);
+    }, 20000);
     it('ការពិនិត្យជួសជុលបដិសេធកូនសោល្អ ហើយចេញ token តែសម្រាប់កូនសោខូច', async () => {
         const c = client(); await c.api.createIdentity(app, keyId);
         await expect(c.api.inspectCorruptIdentity(app, keyId)).rejects.toThrow('identity-healthy');
@@ -343,4 +368,78 @@ it('ព័ត៌មានបង្ហាញមានតែក្នុងសា�
     }
     const state = await c.api.signCommand(app, keyId, { ...base, action: 'device-state' });
     expect(JSON.parse(Buffer.from(state.payload, 'base64url').toString()).display).toBeUndefined();
+});
+
+describe('⛔ Key អាជ្ញាប័ណ្ណ ៖ មុខងារពិតរបស់ license-verify.js', () => {
+    const DAY = 86400000;
+    async function licensed(entry: any = null) {
+        const db = database(), stored = new Map<string, string>(), requests: string[] = [];
+        const c = client(db);
+        const source = readFileSync('public/license-verify.js', 'utf8');
+        Object.assign(c.ctx, {
+            localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); }, removeItem: (key: string) => { stored.delete(key); } },
+            performance, navigator: { onLine: true }, AbortController, URL,
+            fetch: async (url: string) => { requests.push(String(url)); return new Response(JSON.stringify(entry), { headers: { Date: new Date().toUTCString() } }); }
+        });
+        vm.runInNewContext(source, c.ctx);
+        const pair = await c.ctx.ZoeLicense.generateKeyPair();
+        vm.runInNewContext(source.replace(/const PUBLIC_KEYS_JWK = \[[\s\S]*?\];/, 'const PUBLIC_KEYS_JWK = [' + JSON.stringify(pair.publicKeyJwk) + '];'), c.ctx);
+        const issue = async (days: number, issuedAt = Date.now(), appCode = app) => (await c.ctx.ZoeLicense.signNewKey(pair.privateKeyJwk, { appCode, days, issuedAt })).keyString as string;
+        return { ...c, license: c.ctx.ZoeLicense, issue, stored, requests };
+    }
+
+    it('គូកូនសោថ្មីរបស់អ្នកលក់ចុះហត្ថលេខា Key ➜ App ទទួល · ផុតកំណត់ · កែអក្សរ · App ផ្សេង · ខូចទម្រង់ ➜ បដិសេធតាមមូលហេតុ', async () => {
+        const { license, issue } = await licensed();
+        const key = await issue(30);
+        const good = await license.verifyKeyString('  ' + key + '\n', app);
+        expect([good.valid, good.payload.a, good.payload.exp - good.payload.iat]).toEqual([true, app, 30 * 86400]);
+        const expired = await license.verifyKeyString(await issue(30, Date.now() - 31 * DAY), app);
+        expect([expired.valid, expired.reason, expired.payload.a]).toEqual([false, 'expired', app]);
+        const [head, signature] = key.split('.');
+        const forged = Buffer.from(JSON.stringify({ ...good.payload, exp: good.payload.exp + 999999 })).toString('base64url');
+        expect((await license.verifyKeyString('ZOEKEY-' + forged + '.' + signature, app)).reason).toBe('signature');
+        expect((await license.verifyKeyString(await issue(30, Date.now(), 'OTHER'), app)).reason).toBe('app-mismatch');
+        expect((await license.verifyKeyString(await issue(30, Date.now(), 'ALL'), app)).valid).toBe(true);
+        for (const bad of ['', head, 'ZOEKEY-x.y', null]) expect((await license.verifyKeyString(bad, app)).reason).toBe('format');
+    });
+
+    it('Key ដែលឧបករណ៍ទុក ➜ អានវិញដដែល · គ្មាន ឬខូច ➜ ទទេ', async () => {
+        const { license, stored } = await licensed();
+        expect(license.activationKeyString(app)).toBe('');
+        stored.set('zoe_license_activation_' + app, JSON.stringify({ keyString: 'ZOEKEY-a.b' }));
+        expect([license.activationKeyString(app), license.activationKeyString('OTHER')]).toEqual(['ZOEKEY-a.b', '']);
+        for (const broken of ['{', '{"keyString":5}', 'null']) {
+            stored.set('zoe_license_activation_' + app, broken);
+            expect(license.activationKeyString(app)).toBe('');
+        }
+    });
+
+    it('ឧបករណ៍ចុះឈ្មោះ ➜ សំណើចុះហត្ថលេខាដោយកូនសោឧបករណ៍នោះ · Key ក្លែង ➜ មិនបង្កើតកូនសោ · គ្មានឃ្លាំងកូនសោ ➜ ប្រាប់ថាផ្ទៀងមិនបាន', async () => {
+        const { license, issue, data, state, api, ctx } = await licensed();
+        const key = await issue(30), id = (await license.verifyKeyString(key, app)).payload.id;
+        const forged = key.slice(0, -4) + (key.endsWith('AAAA') ? 'BBBB' : 'AAAA');
+        expect([(await license.createSeatEnrollment(forged, app)).valid, data.size]).toEqual([false, 0]);
+        const made = await license.createSeatEnrollment(key, app);
+        const payload = JSON.parse(Buffer.from(made.enrollment.payload, 'base64url').toString());
+        expect([made.valid, payload.app, payload.keyId, data.size]).toEqual([true, app, id, 1]);
+        expect(payload.publicKey).toEqual((await api.loadIdentity(app, id)).publicKey);
+        state.unavailable = true;
+        expect(await license.createSeatEnrollment(key, app)).toEqual({ valid: false, reason: 'device-unverified' });
+        ctx.ZoeSeatClient = undefined;
+        expect(await license.createSeatEnrollment(key, app)).toEqual({ valid: false, reason: 'device-unverified' });
+    });
+
+    it('⛔ ពិនិត្យកន្លែងឧបករណ៍មិនបាន ➜ «មិនទាន់ដឹង» ជាមួយមូលហេតុ ⛔ មិនមែនអនុញ្ញាត ឬបដិសេធ', async () => {
+        const { license, ctx, api, requests } = await licensed({ seatProtocol: 2 });
+        const check = () => license.checkOnline(app, keyId, { priority: true });
+        const unknown = (reason: string) => ({ ok: null, protocol: 2, reason });
+        expect(await check()).toEqual(unknown('seat-unavailable'));
+        ctx.ZoeSeatConfig = { audience: 'https://zoew.netlify.app', receiptPublicKeys: [{}] };
+        expect(await check(), 'ឧបករណ៍គ្មានកូនសោ').toEqual(unknown('device-unverified'));
+        await api.createIdentity(app, keyId);
+        expect(await check(), 'server មិនបញ្ជាក់').toEqual(unknown('verify-unavailable'));
+        ctx.ZoeSeatClient = undefined;
+        expect(await check()).toEqual(unknown('device-unverified'));
+        expect(requests.length).toBeGreaterThanOrEqual(5);
+    });
 });

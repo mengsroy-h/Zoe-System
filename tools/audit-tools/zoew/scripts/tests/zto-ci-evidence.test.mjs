@@ -36,26 +36,35 @@ test('មិនខកខាន Palm Sign និងអ្នកយាមម្ច
 test('ទទួលតែរបាយការណ៍ពេញ និងបៃតង', () => {
     assert.deepEqual(validateReport(report(), files, process.cwd()), { files: 2, tests: 2, pending: 0, todo: 0 });
 });
-for (const [label, mutate] of [
-    ['failed', r => { r.success = false; }],
-    ['pending', r => { r.numPendingTests = 1; }],
-    ['todo', r => { r.numTodoTests = 1; }],
-    ['empty', r => { r.testResults = []; }],
-    ['missing', r => { r.testResults.pop(); }],
-    ['duplicate', r => { r.testResults[1].name = r.testResults[0].name; }],
-    ['unexpected', r => { r.testResults[1].name = '../tools/audit-tools/zoew/tests/zto-lock.test.ts'; }],
-    ['skipped assertion', r => { r.testResults[0].assertionResults[0].status = 'pending'; }],
-    ['empty suite', r => { r.testResults[0].assertionResults = []; }],
-    ['failed suite', r => { r.testResults[0].status = 'failed'; }],
-    ['wrong count', r => { r.numTotalTests = 3; }],
-    ['missing count', r => { delete r.numTodoTests; }]
+// សារនៃការបដិសេធបញ្ជាក់ថាការពិនិត្យនោះឯងជាអ្នកទប់ មិនមែនការពិនិត្យផ្សេងដែលធ្លាក់ដោយចៃដន្យ។
+for (const [label, reason, mutate] of [
+    ['failed', /Vitest success/, r => { r.success = false; }],
+    ['failed count', /numFailedTests/, r => { r.numFailedTests = 1; }],
+    ['pending', /numPendingTests/, r => { r.numPendingTests = 1; }],
+    ['todo', /numTodoTests/, r => { r.numTodoTests = 1; }],
+    ['no results', /ខ្វះ testResults/, r => { delete r.testResults; }],
+    ['empty', /គ្រប់ឯកសារ/, r => { r.testResults = []; }],
+    ['missing', /គ្រប់ឯកសារ/, r => { r.testResults.pop(); }],
+    ['duplicate', /គ្រប់ឯកសារ/, r => { r.testResults[1].name = r.testResults[0].name; }],
+    ['unexpected', /គ្រប់ឯកសារ/, r => { r.testResults[1].name = '../tools/audit-tools/zoew/tests/zto-lock.test.ts'; }],
+    ['skipped assertion', /zto-cors/, r => { r.testResults[0].assertionResults[0].status = 'pending'; }],
+    ['empty suite', /តេស្តទទេ/, r => { r.testResults[0].assertionResults = []; }],
+    ['failed suite', /zto-cors/, r => { r.testResults[0].status = 'failed'; }],
+    ['wrong count', /numTotalTests/, r => { r.numTotalTests = 3; }],
+    ['wrong passed count', /numPassedTests/, r => { r.numPassedTests = 1; }],
+    ['missing count', /numTodoTests/, r => { delete r.numTodoTests; }]
 ]) test(`បដិសេធ ${label}`, () => {
     const r = report(); mutate(r);
-    assert.throws(() => validateReport(r, files, process.cwd()));
+    assert.throws(() => validateReport(r, files, process.cwd()), (error) => reason.test(error.message));
+});
+test('បញ្ជីតេស្តទទេ ឬខ្វះ zto-signed-sync មិនមែនជាភស្តុតាង ទោះរបាយការណ៍ស៊ីគ្នា', () => {
+    const only = (list) => ({ ...report(), numTotalTests: list.length, numPassedTests: list.length, testResults: report().testResults.filter(suite => list.includes(suite.name)) });
+    assert.throws(() => validateReport(only([]), [], process.cwd()), /បញ្ជីតេស្តទទេ/);
+    assert.throws(() => validateReport(only([files[0]]), [files[0]], process.cwd()), /ខ្វះ zto-signed-sync/);
 });
 test('របាយការណ៍បៃតងមិនអាចលាក់ exit ខុស ឬ signal', () => {
     assert.doesNotThrow(() => requireSuccessfulRun({ status: 0, signal: null }));
-    for (const result of [{ status: 1 }, { status: null, signal: 'SIGTERM' }, { status: 0, error: new Error('spawn') }]) {
+    for (const result of [{ status: 1 }, { status: null, signal: 'SIGTERM' }, { status: 0, signal: 'SIGTERM' }, { status: 0, error: new Error('spawn') }]) {
         assert.throws(() => requireSuccessfulRun(result));
     }
 });

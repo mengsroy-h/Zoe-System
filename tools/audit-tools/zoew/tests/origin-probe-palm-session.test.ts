@@ -13,7 +13,7 @@ vi.mock('../../../../ZoeW/src/features/zto-palm-login', async (importOriginal) =
 import { firebaseState } from '../../../../ZoeW/src/core/state';
 import { getServerNow } from '../../../../ZoeW/src/core/clock';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
-import { originProbeHolds } from '../../../../ZoeW/src/features/origin-probe';
+import { barcodeOrigin, noteKnownOrigins, originProbeHolds } from '../../../../ZoeW/src/features/origin-probe';
 
 const FIREBASE_HOST = 'https://shop.firebaseio.com';
 const asked: string[] = [];
@@ -39,6 +39,13 @@ beforeEach(() => {
 afterEach(() => {
     firebaseState.db = null;
     vi.unstubAllGlobals();
+});
+
+it('ប្រភពដែលហាងមុនបានដឹង មិនត្រូវប្រើក្នុង Database ហាងផ្សេង (រយៈពេលទុកខុសគ្នាតាមប្រទេស)', () => {
+    noteKnownOrigins([{ code: 'UN0000000777', from: 'China' }]);
+    expect(barcodeOrigin({ id: 'a' }, 'UN0000000777')).not.toBe('');
+    firebaseState.db = { name: 'palm-db-next', app: { options: { databaseURL: FIREBASE_HOST } } } as any;
+    expect(barcodeOrigin({ id: 'a' }, 'UN0000000777')).toBe('');
 });
 
 describe('A746 ៖ ការសួរប្រភព ZTO Palm session ផុត', () => {
@@ -68,3 +75,19 @@ describe('A746 ៖ ការសួរប្រភព ZTO Palm session ផុត'
         expect(rejected.calls).toHaveLength(0);
     }, 30000);
 });
+
+it('ប្តូរហាងពេលកំពុងសួរប្រភពកញ្ចប់ហាងមុន ➜ កញ្ចប់ហាងថ្មីនៅតែត្រូវសួរ (មិនជាប់រង់ចាំរហូត)', async () => {
+    const now = getServerNow(), createdAt = now - ABANDON_AGE_MS - 3600000;
+    const row = (code: string) => ({ id: 'id_' + code, isClosed: false, createdAt, barcodes: [{ code, isClosed: false, createdAt }] });
+    vi.stubGlobal('fetch', vi.fn((input: any) => {
+        asked.push(String(input));
+        return String(input).includes('UN0000000601') ? new Promise<Response>(() => {}) : Promise.resolve(new Response(JSON.stringify({ success: true, found: true, barcode: 'UN0000000602', from: 'China' }), { status: 200 }));
+    }));
+    expect(originProbeHolds(row('UN0000000601'), createdAt, now, true).has('UN0000000601')).toBe(true);
+    for (let i = 0; i < 50 && !asked.length; i++) await flush(10);
+    expect(asked.filter((u) => u.includes('UN0000000601'))).toHaveLength(1);
+    firebaseState.db = { name: 'palm-db-next', app: { options: { databaseURL: FIREBASE_HOST } } } as any;
+    expect(originProbeHolds(row('UN0000000602'), createdAt, now, true).has('UN0000000602')).toBe(true);
+    for (let i = 0; i < 50 && !asked.some((u) => u.includes('UN0000000602')); i++) await flush(10);
+    expect(asked.filter((u) => u.includes('UN0000000602'))).toHaveLength(1);
+}, 30000);

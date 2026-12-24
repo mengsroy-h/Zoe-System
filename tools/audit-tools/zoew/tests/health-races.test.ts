@@ -401,6 +401,21 @@ it('logout cleanup ដកជុំពិនិត្យដែលកាន់ con
     expect(viewState.healthRecheckBusy).toBe(false);
 });
 
+it('ប្តូរការភ្ជាប់កណ្តាលជុំ ➜ សំណើដែលកំពុងរត់ត្រូវបោះបង់ភ្លាម ហើយជុំចប់ដោយមិនចាំ Server ឬ Database ដែលព្យួរ', async () => {
+    const databaseRead = vi.fn(() => new Promise(() => {}));
+    firebaseState.fb = { ref: () => ({}), getForHealth: databaseRead } as any;
+    const run = start(), before = uiState.healthRows; let ended = false;
+    void run.then(() => { ended = true; }, () => { ended = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect([databaseRead.mock.calls.length, ended]).toEqual([1, false]);
+    expect(requests.map(request => request.signal?.aborted)).toEqual([false]);
+    firebaseState.authGeneration++; firebaseState.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(requests.map(request => request.signal?.aborted)).toEqual([true]);
+    expect(ended).toBe(true);
+    expect(uiState.healthRows).toBe(before);
+});
+
 it('clock ពី probe មិនបដិសេធចម្លើយជុំដដែល ឬបង្កជុំ network ថ្មី', async () => {
     firebaseState.serverClockTrusted = true;
     firebaseState.serverTimeOffsetMs = 0;

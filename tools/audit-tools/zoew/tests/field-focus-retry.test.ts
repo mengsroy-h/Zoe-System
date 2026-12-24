@@ -1,0 +1,51 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { focusField, refTo } from '../../../../ZoeW/src/app/refs';
+
+// Browser មិន focus ប្រអប់វាយដែលនៅលាក់ (`display: none` ➜ `offsetParent` = null)។ ផ្ទាំងដែលទើបបើក
+// បង្ហាញក្រោយមួយស៊ុម ➜ App ត្រូវ focus ម្តងទៀត បើមិនដូច្នេះ ម៉ាស៊ីនស្កេន ឬការវាយបាត់គ្រាប់ដំបូង។
+let field: HTMLInputElement;
+let hidden: boolean;
+let focused: Array<FocusOptions | undefined>;
+
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    hidden = true;
+    focused = [];
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    field = document.createElement('input');
+    modal.append(field);
+    document.body.append(modal);
+    const real = field.focus.bind(field);
+    Object.defineProperty(field, 'offsetParent', { configurable: true, get: () => (hidden ? null : modal) });
+    field.focus = (options?: FocusOptions) => { focused.push(options); if (!hidden) real(options); };
+    refTo('securityPinInput')(field);
+});
+afterEach(() => {
+    refTo('securityPinInput')(null);
+    document.querySelectorAll('.modal').forEach((el) => el.remove());
+    vi.useRealTimers();
+});
+
+it('⛔ ផ្ទាំងមិនទាន់បង្ហាញ ➜ focus ម្តងទៀតក្រោយបង្ហាញ (មិនរំកិលទំព័រ)', () => {
+    focusField('securityPinInput');
+    expect(document.activeElement).not.toBe(field);
+    hidden = false;
+    vi.advanceTimersByTime(0);
+    expect(document.activeElement).toBe(field);
+    expect(focused).toEqual([{ preventScroll: true }, { preventScroll: true }]);
+});
+
+it('ទិសផ្ទុយ ៖ បង្ហាញរួច ➜ focus តែម្តង · ផ្ទាំងបិទមុន ➜ មិន focus ធាតុដែលដកចេញ', () => {
+    hidden = false;
+    focusField('securityPinInput');
+    vi.advanceTimersByTime(0);
+    expect(focused).toHaveLength(1);
+    field.blur();
+    hidden = true;
+    focusField('securityPinInput');
+    field.parentElement!.remove();
+    hidden = false;
+    vi.advanceTimersByTime(0);
+    expect(focused).toHaveLength(2);
+});

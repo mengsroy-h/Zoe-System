@@ -1,11 +1,11 @@
 {
   "items": [
     {
-      "id": "2.50.301",
+      "id": "2.50.300",
       "kind": "update",
-      "version": "2.50.301",
+      "version": "2.50.300",
       "date": "2026-12-24",
-      "title": "កំណែ 2.50.301៖ App Android ប្រើស្នូល Capacitor 9 និងបណ្ណាល័យថ្មី",
+      "title": "កំណែ 2.50.300៖ App Android ប្រើស្នូល Capacitor 9 និងបណ្ណាល័យថ្មី",
       "body": "App ប្រើបណ្ណាល័យថ្មីដែលបានសាក។ រូបរាងនៅដដែល។",
       "points": [
         "App Android ៖ សូមដំឡើង APK ថ្មី (Android 8 ដល់ 17) · ទូរស័ព្ទ Android 7 ៖ សូមប្រើ ZoeW តាម Chrome",

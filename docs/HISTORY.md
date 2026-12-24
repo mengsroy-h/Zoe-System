@@ -109,36 +109,25 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.301] — 2026-12-24 · 🤖 App Android ៖ Capacitor 9 · Android 8 ដល់ 17 (A855–A856)
+### ZoeW [2.50.300] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ទៅកំណែចុងក្រោយ ៖ App Android Capacitor 9 (Android 8 ដល់ 17) · ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Sentry (A848–A857)
 
-**ZoeW** (`zoew-v564` ➜ `zoew-v565`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · **Android native ប្រែ** · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (ទូរស័ព្ទ Android 7 ដំឡើង APK ថ្មីមិនបាន)។
+**ZoeW** (`zoew-v563` ➜ `zoew-v564`) · **ZoeKeyGen** (`zoekeygen-v175` ➜ `zoekeygen-v176`) ៖ Firebase SDK · Sentry · `logoutApp()` (A848)។ គ្មាន SQL · rules · env · **Android native ប្រែ** (Capacitor 9 · plugin · Gradle · SDK 37) · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» · «ឡើង Capacitor 9» (ទូរស័ព្ទ Android 7 ដំឡើង APK ថ្មីមិនបាន) · «ដាក់ PR511 និង PR512 ចូលរួមគ្នា ពេល merge តែមួយដងចូលទាំងអស់»។
 
-- **ស្នូល** ៖ `@capacitor/core` · `android` · `cli` 9.2.1 · `app` 9.0.3 · `filesystem` 9.0.0 · `haptics` 9.0.0 · `push-notifications` 9.0.3 · `share` 9.0.3 · `splash-screen` 9.0.3 · `bluetooth-le` 9.0.0 · `capacitor-native-biometric` 9.0.2 · `capacitor-printer` 9.0.2។
+- **ក្នុង App** ៖ `@mmote/niimbluelib` 0.50.1 (អ្នកបង្កើតឈប់ឲ្យប្រើ 0.50.0 ព្រោះការព្រីនមិនសូវនឹង) · Firebase SDK 13.5.1 (A848) · Sentry 11.29.0 (A851) · `@supabase/supabase-js` 2.121.0 (App · Edge Function `register` · `reset-password`) · `react` · `react-dom` 19.3.1 · `@tanstack/react-virtual` 3.15.4 · `zxing-wasm` 3.1.9 (JS និង wasm ជាគូ)។
+- **ស្នូល App Android (Capacitor 9)** ៖ `@capacitor/core` · `android` · `cli` 9.2.1 · `app` 9.0.3 · `filesystem` 9.0.0 · `haptics` 9.0.0 · `push-notifications` 9.0.3 · `share` 9.0.3 · `splash-screen` 9.0.3 · `bluetooth-le` 9.0.0 · `capacitor-native-biometric` 9.0.2 · `capacitor-printer` 9.0.2។
 - **Build Android** ៖ `minSdk` 24 ➜ 26 · `compileSdk` · `targetSdk` 36 ➜ 37 · AGP 9.4.1 · Gradle 9.8.2 (hash wrapper ត្រូវនឹង gradle.org) · google-services 4.5.0 · AndroidX តាម template · build-tools 36.0.0 · project Cordova ទទេត្រូវដកចេញ។
 - **របាស្ថានភាព** ៖ `MainActivity` ហៅ `EdgeToEdge.enable` ➜ Android 8–14 ប្រើការគណនាចន្លោះដូច Android 15+ (A855)។ Splash រលាយ 200 ms ដូចដើម (លំនាំដើមថ្មី = 0)។
 - **R8 បិទដដែល** (`minifyEnabled false`) ៖ App ចែកតាម GitHub មិនមែន Google Play ហើយ plugin ហៅតាម reflection ➜ បើកវាត្រូវសាក APK លើទូរស័ព្ទពិតគ្រប់មុខងារសិន។
-
-#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
-
-- web · iPhone ៖ មិនប្រែ។ Android 8+ ៖ មុខងារដដែល។ Android 7 ៖ App ដែលមានស្រាប់នៅដើរ តែ «📥 ទាញយក និងដំឡើង APK» កំណែថ្មីដំឡើងមិនបាន ➜ ប្រើតាម Chrome។
-- អ្នកយាម ៖ `android:check` (ស្មើ template 9.2.1 · `EdgeToEdge`) · workflow `Android build check` (Gradle ពិត + emulator Android 8 · 14 · 16 · 17) · `repository-contract-test` · `notice:check`។
-- **សកម្មភាពដោយដៃ (មុន merge)** ៖ APK សាកពី branch នេះ (Actions ➜ Android APK ➜ Run workflow) លើទូរស័ព្ទពិត ៖ បើក App · របាស្ថានភាព · keyboard ក្នុងទំព័រស្កេន · កាមេរ៉ា · ក្រយៅដៃ · ព្រីនស្លាក Niimbot · ព្រីន PDF · Share Excel · ជូនដំណឹង · Sign រួចចុច Home។
-
-### ZoeW [2.50.300] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ដែលមានសុវត្ថិភាព ៖ ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Capacitor · Sentry (A848–A854 · A857)
-
-**ZoeW** (`zoew-v563` ➜ `zoew-v564`) · **ZoeKeyGen** (`zoekeygen-v175` ➜ `zoekeygen-v176`) ៖ Firebase SDK · Sentry · `logoutApp()` (A848)។ គ្មាន SQL · rules · env · Android native ប្រែ (Capacitor · plugin · Gradle wrapper) · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ»។
-
-- **ក្នុង App** ៖ `@mmote/niimbluelib` 0.50.1 (អ្នកបង្កើតឈប់ឲ្យប្រើ 0.50.0 ព្រោះការព្រីនមិនសូវនឹង) · Firebase SDK 13.5.1 (A848) · Sentry 11.29.0 (A851) · `@supabase/supabase-js` 2.121.0 (App · Edge Function `register` · `reset-password`) · `react` · `react-dom` 19.3.1 · `@tanstack/react-virtual` 3.15.4 · `zxing-wasm` 3.1.9 (JS និង wasm ជាគូ)។
-- **APK** ៖ Capacitor 8.7.2 · `app` 8.1.3 · `filesystem` 8.1.7 · `haptics` 8.0.3 · `push-notifications` 8.1.4 · `share` 8.0.4 · `splash-screen` 8.0.3 · `capacitor-native-biometric` 8.9.3 · `capacitor-printer` 8.1.11 · Gradle wrapper 8.14.9។
 - **Netlify Function** ៖ `@netlify/blobs` 11.1.15 (A849) · `@netlify/aws-lambda-compat` 3.0.1។
 - **Build និងតេស្ត** ៖ `vite` 8.4.6 · `vitest` 5.1.2 · `@vitejs/plugin-react` 6.4.0 · `eslint` 10.17.0 · `typescript-eslint` 8.77.0 · `playwright-core` 1.66.1 · `@netlify/zip-it-and-ship-it` 16.9.2 · `firebase-tools` 16.0.1 និង Java 25 ក្នុង CI (A852) · `firebase-admin` 14.7.0 · `firebase-functions` 7.4.1 · Postgres តេស្ត 17.12 · runner 2.339.1 · action `setup-android` 4.0.4 · `checkout` 7 · `overrides` (`tar` · `glob` · `minimatch`) ៖ `npm audit` ០ គ្រប់ lockfile (A850)។
-- **ទុកដដែល (update មិនទាន់បាន)** ៖ Capacitor 9 និង AGP · Gradle 9 · SDK 37 · AndroidX ដែលមកជាមួយ (ម្ចាស់ជ្រើសឡើង ➜ PR ដាច់ A855 · A856 ព្រោះទូរស័ព្ទ Android 7 ដំឡើង APK ថ្មីមិនបានទៀត) · TypeScript 7 (គ្មាន compiler API ដែល `typescript-eslint` និង checker ប្រើ) · Node 26 (Netlify មិនទាន់ប្រកាសគាំទ្រ Function; មិនគាំទ្រ ➜ ត្រឡប់ទៅ 24) · Node 22 របស់ Firebase Function (Firebase រាយ 22 ជាកំណែខ្ពស់បំផុត) · Postgres 19 (ត្រូវ upgrade server Supabase ពិត មិនមែនក្នុង repo ➜ តេស្តនៅ 17 ដូច server) · action `opencode` (2.6.7 លែងមាន action ក្នុង repo វា; ឧបករណ៍ខាងក្នុងទាញកំណែចុងក្រោយពេលរត់រួច) · Drive API v2 ក្នុង Apps Script (ប្តូរតែក្នុង editor របស់ម្ចាស់)។
+- **ទុកដដែល (update មិនទាន់បាន)** ៖ TypeScript 7 (គ្មាន compiler API ដែល `typescript-eslint` និង checker ប្រើ) · Node 26 (Netlify មិនទាន់ប្រកាសគាំទ្រ Function; មិនគាំទ្រ ➜ ត្រឡប់ទៅ 24) · Node 22 របស់ Firebase Function (Firebase រាយ 22 ជាកំណែខ្ពស់បំផុត) · Postgres 19 (ត្រូវ upgrade server Supabase ពិត មិនមែនក្នុង repo ➜ តេស្តនៅ 17 ដូច server) · action `opencode` (2.6.7 លែងមាន action ក្នុង repo វា; ឧបករណ៍ខាងក្នុងទាញកំណែចុងក្រោយពេលរត់រួច) · Drive API v2 ក្នុង Apps Script (ប្តូរតែក្នុង editor របស់ម្ចាស់)។
 
 #### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
 
 - គ្រប់ឧបករណ៍ ៖ មុខងារ និងរូបរាងដដែល (CSS ដូចគ្នាគ្រប់ byte · chunk ដដែល)។ ព្រីនស្លាក ៖ ចម្លើយចាស់ពីម៉ាស៊ីនត្រូវបោះចោលមុនសំណួរថ្មី។ Firebase ៖ transaction ដែលត្រូវបោះបង់លែងជាប់គាំងជួរ។ របាយការណ៍កំហុស ៖ query ក្នុង URL · Referer · IP លែងចេញពីឧបករណ៍; iPhone iOS 14 ឬ Chrome ក្រោម 80 ➜ គ្មានរបាយការណ៍កំហុស តែ App ដំណើរការ។
-- អ្នកយាម ៖ `dependency-security-test` (កម្រិតទាបបំផុតថ្មី) · `zto-function-artifact` · `push-server` (A849) · `logout-reload-probe` · `keygen-logout-reload` (A848) · `secret-hygiene` · `sentry-load-race-test` (A851) · `native:check` (A854) · `notice:check` · workflow `Android build check` (A853 ៖ Gradle ពិត + emulator)។
-- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ Supabase integration deploy `register` និង `reset-password` ឡើងវិញពេល merge។ ផ្ទៀងលើឧបករណ៍ពិត ៖ (១) APK ថ្មី ➜ ព្រីនស្លាក Niimbot ២–៣ សន្លឹកជាប់គ្នា (២) iPhone PWA និង APK ➜ ស្កេនដោយកាមេរ៉ា (៣) APK ➜ ក្រយៅដៃ · ជូនដំណឹង · ចែករំលែកឯកសារ (៤) ហាង Firebase ➜ ចូល · ចាកចេញ · ចូលវិញ។
+- Android 7 ៖ App ដែលមានស្រាប់នៅដើរ តែ «📥 ទាញយក និងដំឡើង APK» កំណែថ្មីដំឡើងមិនបាន ➜ ប្រើតាម Chrome។
+- អ្នកយាម ៖ `dependency-security-test` (កម្រិតទាបបំផុតថ្មី) · `zto-function-artifact` · `push-server` (A849) · `logout-reload-probe` · `keygen-logout-reload` (A848) · `secret-hygiene` · `sentry-load-race-test` (A851) · `native:check` (A854) · `notice:check` · `android:check` (ស្មើ template 9.2.1 · `EdgeToEdge` · A855) · `repository-contract-test` · workflow `Android build check` (A853 ៖ Gradle ពិត + emulator Android 8 · 14 · 16 · 17)។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ Supabase integration deploy `register` និង `reset-password` ឡើងវិញពេល merge។ ផ្ទៀងលើឧបករណ៍ពិត ៖ (១) APK សាកពី branch នេះ មុន merge (Actions ➜ Android APK ➜ Run workflow) ➜ បើក App · របាស្ថានភាព · keyboard ក្នុងទំព័រស្កេន · ក្រយៅដៃ · ព្រីនស្លាក Niimbot ២–៣ សន្លឹកជាប់គ្នា · ព្រីន PDF · Share Excel · ជូនដំណឹង · Sign រួចចុច Home (២) iPhone PWA និង APK ➜ ស្កេនដោយកាមេរ៉ា (៣) ហាង Firebase ➜ ចូល · ចាកចេញ · ចូលវិញ។
 
 ### ZoeW [2.50.299] — 2026-12-23 · 📥 កញ្ចប់ដែលមិនបានរក្សាទុក ត្រឡប់មកជួរវិញ · 💵 ការកែតម្លៃដែលនៅរង់ចាំ បន្តតាមលំដាប់ · 🔎 ស្វែងរកលេខដែលមាន 855 · ⏳ Server ឆ្លើយយឺត ➜ ប្រាប់លទ្ធផលពិត · ✅ «យក» ដែល Server បដិសេធយឺត មិនបិទកញ្ចប់ដោយខ្លួនឯង (A823 · A826–A828 · A830 · A832 · A834 · A836–A847)
 
@@ -668,7 +657,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-24 · ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (A855–A856 · ZoeW 2.50.301)
+### 2026-12-24 · ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (A855–A856 · ZoeW 2.50.300)
 
 - **A855 · របាស្ថានភាពលើ Android 8–14 (Medium · Android)**៖ `insetsHandling: 'native'` របស់ SystemBars ពឹងលើ edge-to-edge ដែល Android 15+ បង្ខំ តែ Android 8–14 ត្រូវ App ហៅ `EdgeToEdge.enable`។ `android:check` ចាក់សោវានៅភ្លាមក្រោយ `super.onCreate`។
 - **A856 · ឈ្មោះ package SDK 37 (Low · CI)**៖ Google ដាក់ឈ្មោះ `platforms;android-37.0` (មិនមែន `android-37`) ហើយ AGP 9.4 ទាមទារ build-tools ចាប់ពី 36.0.0 ➜ `android-release.yml` ប្រើឈ្មោះទាំងនោះ និង `apksigner` ពី 36.0.0។

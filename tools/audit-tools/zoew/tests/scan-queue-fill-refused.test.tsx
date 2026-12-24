@@ -459,14 +459,14 @@ describe('ជួរ «📥» ៖ កញ្ចប់បំពេញដោយដ�
             await pressed;
         });
 
-        it('ចាកចេញពីគណនី ➜ អ្វីដែលវាយមិននៅសល់សម្រាប់គណនីបន្ទាប់', async () => {
+        it.each([['ចាកចេញពីគណនី', () => { resetScanQueue(); }], ['ប្តូរគណនីដោយមិនទាន់ចាកចេញ', () => { signInAs('next-owner'); }]])('%s ➜ អ្វីដែលវាយមិននៅសល់សម្រាប់គណនីបន្ទាប់', async (_name, leave) => {
             await edit('081000999', '7');
             firebaseState.fb = server(() => 'in_progress');
             await confirmPhone(false);
             await settle();
             expect(codes()).toEqual([]);
             const [record] = heldEvidence();
-            resetScanQueue();
+            leave();
             returnCancelledScan(record);
             await settle();
             expect(row(A2)).toMatchObject({ state: 'found', phone: '081000101', cod: 2 });

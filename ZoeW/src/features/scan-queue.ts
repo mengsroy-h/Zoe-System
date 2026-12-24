@@ -196,6 +196,7 @@ export function restoreScanQueue() {
 
 export function resetScanQueue() {
     stopPumpTimer();
+    filledRows.clear();
     entries = [];
     owner = null;
     importRun = null;

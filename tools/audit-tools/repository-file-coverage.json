@@ -3948,6 +3948,9 @@
     "tools/audit-tools/zoew/tests/zto-list-identity.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/zto-list-late-answer.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/zto-list-origin-import.test.tsx": {
       "policy": "zoew-self-verification"
     },

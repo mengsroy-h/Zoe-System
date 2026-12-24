@@ -32,6 +32,7 @@ const freshScanAdmissions = new WeakSet<PendingScanHandle>();
 const claimedScanHandles = new WeakSet<PendingScanHandle>();
 const liveImportCollected = new WeakMap<PendingScanHandle, ScanOperation>();
 const originalScanHandles = new WeakSet<PendingScanHandle>();
+const unsentScans = new Set<string>();
 let recoveryOwner: any = null;
 export const SCAN_IMPORT_PICKUP_TRIES_MAX = 8;
 export const SCAN_EVIDENCE_DROP_CODES_MAX = 20;
@@ -340,7 +341,13 @@ export async function claimScanOperation(handle: PendingScanHandle, code: string
         return 'unknown';
     } finally {
         if (activeScans.get(original.id) === handle) activeScans.delete(original.id);
-        if (admission.untouched && finishPendingScan(handle, 'not-started')) returnCancelledScan(handle.record);
+        if (admission.untouched) {
+            if (finishPendingScan(handle, 'not-started')) returnCancelledScan(handle.record);
+            else {
+                unsentScans.add(original.id);
+                resumeScansSoon();
+            }
+        }
     }
 }
 
@@ -610,6 +617,10 @@ async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation)
     try {
         let operation = await readOperationNode(handle, base, SCAN_OPERATIONS_ROOT + '/' + base.id);
         if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, { untouched: false });
+        if (operation === null && unsentScans.has(base.id)) {
+            if (finishCancelledScan(handle)) unsentScans.delete(base.id);
+            return;
+        }
         if (!scanOperationSame(operation, base, false)) { scanHeld(handle); return; }
         if (operation.phase === 'committed') await finishCommittedScan(handle, operation);
         else if (operation.phase === 'cancelled') finishCancelledScan(handle);

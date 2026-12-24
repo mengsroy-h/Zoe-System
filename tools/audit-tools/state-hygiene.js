@@ -256,6 +256,7 @@ const CONTAINERS = {
         ['សោការងារតាម id ឬ token ៖ ការងារនីមួយៗដោះសោរបស់ខ្លួនក្នុង finally ឬពេលចប់ ⛔ សម្អាតពេលចេញ = ការងារចាស់ និងថ្មីជាន់គ្នា',
             'cleanupInFlight cleanupOperationOwners cleanupJournalLive staleRestoreMarkerSweeps cleanupKeySweepInFlight staleClearClaimSweeps liveTrashClaims restoreInFlight restoreCancellationInFlight '
             + 'livePriceTokens activeScans recoveryAttempts attemptOutcomes scanEvidenceLive scanEvidenceLocks pickupIntentsLive pickupLocks pickupOwners activeJobs busyActions exporting nativePaths connectionLeases txResolvingPaths'],
+        ['id ចៃដន្យនៃការស្កេនដែល App ដឹងថាមិនបានផ្ញើ (A842) ៖ ត្រូវរស់ឆ្លងការចាកចេញ ទើបការស្តាររបស់គណនីនោះបិទភស្តុតាងបាន · គ្មាន Barcode ឬប្រាក់', 'unsentScans'],
         ['Promise ឬសោនៃជុំដែលកំពុងរត់ ៖ ម្ចាស់ផ្ទៀង db និង generation', 'cleanupResumeBarrier pickupCleanupBatch palmSignCameraStart shopDeviceLabelSaving'],
         ['ម៉ោងឃើញលើកដំបូងតាម token/id ចៃដន្យ ៖ គ្មានលេខទូរស័ព្ទ ឬប្រាក់', 'purgeDeductionWaits priceOperationSeen receiptConfirmedAt'],
         ['path ដែលបានរាយការណ៍ម្ដង មានពិដាន ២០០', 'txOutcomeUnknownReported'],

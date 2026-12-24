@@ -20,9 +20,10 @@ import { resetBatchScan } from '../../../../ZoeW/src/features/batch-scan';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { confirmPhone, triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
 import { SCAN_QUEUE_MODE, enqueueScannedBarcodes, fillScanQueueRow, importScanQueue, removeScanQueueRow, resetScanQueue, returnCancelledScan, restoreScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
+import { endScanFlow } from '../../../../ZoeW/src/features/session';
 import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-evidence';
 import { claimScanOperation, resumePendingScanOperations } from '../../../../ZoeW/src/services/scan-operation';
-import { pendingScanScope, preparePendingScan } from '../../../../ZoeW/src/services/scan-pending';
+import { notePendingScan, pendingScanScope, preparePendingScan } from '../../../../ZoeW/src/services/scan-pending';
 import * as toast from '../../../../ZoeW/src/ui/toast';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -690,5 +691,150 @@ describe('ជួរ «📥» ៖ session ប្តូរពេល Supabase ក�
         await recover();
         expect(heldEvidence()).toEqual([]);
         expect(codes()).toEqual([A2, A3]);
+    });
+});
+
+/**
+ * ⛔ Firebase ៖ ចូលគណនីវិញពេលការអានដំបូងមិនទាន់ឆ្លើយ ➜ ការងារចាស់មិនបានផ្ញើអ្វីទាល់តែសោះ ➜ ការស្តាររបស់គណនីនោះបិទភស្តុតាង (A842)។
+ *    មុនកែ ៖ operation គ្មានលើ Server ➜ HOLD រហូត ➜ «មិនទាន់មានភស្តុតាងបញ្ចប់» មិនចប់ ហើយស៊ីកន្លែងក្នុងពិដានភស្តុតាង។
+ *    operation ដែលគ្មានលើ Server តែមួយមុខ មិនមែនភស្តុតាងទេ ៖ បិទតែពេល App ដឹងថា handle នោះមិនបានផ្ញើ។
+ */
+describe('Firebase ៖ ចូលគណនីវិញមុនផ្ញើ (A842)', () => {
+    const OPS = 'zoew_scan_operations/';
+    let writes = 0;
+    const slowRead = () => {
+        let open!: (v?: any) => void;
+        const wait = new Promise((resolve) => { open = resolve; });
+        let reads = 0;
+        writes = 0;
+        firebaseState.fb = new Proxy(memory.sdk as any, { get(target, key) {
+            const real: any = Reflect.get(target, key);
+            if (key === 'update' || key === 'runTransaction' || key === 'set') return (...args: any[]) => { writes++; return real(...args); };
+            if (key !== 'get') return real;
+            return async (ref: any) => { if (String(ref.path).startsWith(OPS) && ++reads === 1) await wait; return real(ref); };
+        } }) as any;
+        return { open, started: () => vi.waitFor(() => expect(reads, 'លក្ខខណ្ឌដើម ៖ ការអានដំបូងកំពុងរង់ចាំ').toBe(1)) };
+    };
+    const switchTo = (uid: string) => { endScanFlow(); signInAs(uid); restoreScanQueue(); };
+    const relogin = () => { endScanFlow(); firebaseState.authGeneration++; acceptFixtureSession(); restoreScanQueue(); };
+    const readingFill = async () => {
+        await openFill();
+        const read = slowRead();
+        const pressed = confirmPhone(false);
+        await read.started();
+        return { finish: async () => { read.open(); await pressed; await settle(); } };
+    };
+
+    it.each([false, true])('បំពេញដោយដៃ រួចចូលវិញ (ការស្តាររត់មុនការអានចប់ = %s) ➜ ភស្តុតាងបិទ · កញ្ចប់នៅក្នុងជួរ', async (early) => {
+        const fill = await readingFill();
+        relogin();
+        if (early) {
+            await recover();
+            expect(heldEvidence().map((entry) => entry.phase), 'មិនទាន់ដឹង ➜ រក្សាភស្តុតាង').toEqual(['hold']);
+        }
+        await fill.finish();
+        await recover();
+        expect(writes, 'មិនផ្ញើអ្វីទៅ Server').toBe(0);
+        expect(heldEvidence()).toEqual([]);
+        expect(codes()).toEqual([A3]);
+        expect(storedCodes()).toEqual([A3]);
+        expect(toasts.join(' | ')).toContain('(' + A3 + ') មិនបានរក្សាទុក');
+    });
+
+    it('ការអានចប់ ➜ ការស្តាររត់ដោយខ្លួនឯង មិនចាំការភ្ជាប់ថ្មី', async () => {
+        const fill = await readingFill();
+        relogin();
+        await fill.finish();
+        expect(heldEvidence()).toHaveLength(1);
+        await vi.waitFor(() => expect(heldEvidence()).toEqual([]), { timeout: 3000 });
+    });
+
+    it('ការស្កេនធម្មតា (គ្មានជួរ) ➜ ភស្តុតាងបិទ · មិនដាក់កញ្ចប់ចូលជួរ', async () => {
+        const read = slowRead();
+        const handle = preparePendingScan(A3, 2, 0, 0, 'interactive', 2);
+        notePendingScan(handle, 'claim-pending');
+        const claim = claimScanOperation(handle, A3);
+        await read.started();
+        relogin();
+        read.open();
+        expect(await claim).toBe('unknown');
+        await recover();
+        expect(writes).toBe(0);
+        expect(heldEvidence()).toEqual([]);
+        expect(codes()).toEqual([]);
+        expect(toasts.join(' | ')).toContain('(' + A3 + ') មិនបានរក្សាទុក');
+    });
+
+    it('«📥 បញ្ចូល» ហើយចូលវិញមុនផ្ញើ ➜ ភស្តុតាងបិទ · កញ្ចប់នៅក្នុងជួរតែមួយ · បញ្ចូលម្ដងទៀតបាន', async () => {
+        upstream = { [A3]: { billCode: A3, consigneeMobile: '081000103', agentAmount: 2, recSite: 'Shenzhen' } };
+        triggerScanAction(A3);
+        await settle();
+        const read = slowRead();
+        const importing = importScanQueue();
+        await read.started();
+        relogin();
+        read.open();
+        await importing;
+        await settle();
+        await recover();
+        expect(writes).toBe(0);
+        expect(heldEvidence()).toEqual([]);
+        expect(codes()).toEqual([A3]);
+        await importScanQueue();
+        await settle();
+        expect(historyOwning(A3)).toBeTruthy();
+        expect(codes()).toEqual([]);
+        expect(heldEvidence()).toEqual([]);
+    });
+
+    it('ចាកចេញ ហើយគណនីផ្សេងចូល ➜ មិនប៉ះជួររបស់គណនីនោះ · ម្ចាស់ដើមចូលវិញ ➜ ភស្តុតាងបិទ', async () => {
+        const fill = await readingFill();
+        switchTo('other-owner');
+        await fill.finish();
+        await recover();
+        expect(codes(), 'ជួររបស់គណនីផ្សេងទទេ').toEqual([]);
+        expect(heldEvidence()).toEqual([]);
+        switchTo('queue-owner');
+        expect(heldEvidence().map((entry) => entry.barcode), 'ភស្តុតាងរបស់ម្ចាស់ដើមនៅដដែល').toEqual([A3]);
+        await recover();
+        expect(heldEvidence()).toEqual([]);
+        expect(codes()).toEqual([A3]);
+    });
+
+    it('ទិសផ្ទុយ ៖ operation មានលើ Server ➜ ការស្តារតាម Server មិនបិទភស្តុតាងដោយមិនបោះបង់វា', async () => {
+        const read = slowRead();
+        const handle = preparePendingScan(A3, 2, 0, 0, SCAN_QUEUE_MODE, 2);
+        const claim = claimScanOperation(handle, A3);
+        await read.started();
+        relogin();
+        read.open();
+        await claim;
+        const { id, barcode, createdAt, scanDate, cod, dod } = handle.record as any;
+        memory.put(OPS + id, { v: 2, id, actorUid: 'queue-owner', scope: JSON.parse(handle.record.scope)[0], code: barcode, registryKey: barcode, birth: createdAt,
+            scanDate, month: scanDate.slice(0, 7), cod, dod, count: 1, monthToken: 'op_m' + id.slice(5), phase: 'admitted' });
+        await recover();
+        expect(memory.get(OPS + id).phase).toBe('cancelled');
+        expect(heldEvidence()).toEqual([]);
+    });
+
+    it('ទិសផ្ទុយ ៖ គ្មាន operation លើ Server តែ App មិនដឹងថាបានផ្ញើឬអត់ (បិទបើក App) ➜ នៅ HOLD', async () => {
+        const handle = preparePendingScan(A3, 2, 0, 0, SCAN_QUEUE_MODE, 2);
+        notePendingScan(handle, 'claim-pending');
+        relogin();
+        await recover();
+        expect(heldEvidence().map((entry) => entry.phase)).toEqual(['hold']);
+        expect(codes()).toEqual([]);
+    });
+
+    it('ទិសផ្ទុយ ៖ ចូលវិញក្រោយបានផ្ញើ «admitted» ➜ ការស្តារបោះបង់ operation លើ Server សិន ទើបបិទ', async () => {
+        const handle = preparePendingScan(A3, 2, 0, 0, SCAN_QUEUE_MODE, 2);
+        const real = memory.sdk.update;
+        memory.sdk.update = async (ref: any, patch: any) => { memory.sdk.update = real; await real(ref, patch); relogin(); };
+        expect(await claimScanOperation(handle, A3)).toBe('unknown');
+        expect(heldEvidence()).toHaveLength(1);
+        await recover();
+        expect(memory.get(OPS + handle.record.id).phase).toBe('cancelled');
+        expect(heldEvidence()).toEqual([]);
+        expect(codes()).toEqual([A3]);
     });
 });

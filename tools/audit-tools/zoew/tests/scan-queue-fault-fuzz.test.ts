@@ -1,6 +1,6 @@
 // ជួរ «📥» ក្រោមបណ្តាញខូចដោយចៃដន្យ (Firebase · Supabase) ៖ បុគ្គលិកចុច «✏️ បំពេញ» · «📥 បញ្ចូល» · រង់ចាំ · ការស្តាររត់ ក្នុងលំដាប់ចៃដន្យ ខណៈសំណើនីមួយៗអាច
 // ដាច់មុនដល់ Server · ដាច់ក្រោយ Server រក្សាទុក · យឺតលើសពេលរង់ចាំ · ត្រូវបដិសេធ។ បណ្តាញល្អវិញ ហើយការផ្ទៀងចប់ ➜
-// បុគ្គលិកចូលគណនីដដែលវិញកណ្តាលការងារ (Supabase · A840) ៖ សំណើដែលផ្ញើរួចមុននោះ អាចឈ្នះតម្លៃដែលវាយក្រោយ។
+// បុគ្គលិកចូលគណនីដដែលវិញកណ្តាលការងារ (A840 · A842) ៖ សំណើដែលផ្ញើរួចមុននោះ អាចឈ្នះតម្លៃដែលវាយក្រោយ។
 //   ១. កញ្ចប់នីមួយៗនៅកន្លែងតែមួយ ៖ ក្នុងជួរ ឬក្នុងប្រវត្តិ (មិនបាត់ មិនស្ទួន) · ២. ចំនួន និងប្រាក់ក្នុង ledger ស្មើប្រវត្តិ · ៣. គ្មានភស្តុតាងស្កេនជាប់ · ៤. តម្លៃចុងក្រោយ = តម្លៃដែលវាយ (A839)។
 // រកឃើញ A838; លើកូដមុន A836 លំដាប់ចៃដន្យភាគច្រើនបាត់កញ្ចប់។ Server ក្លែងរក្សាជំហាន phase របស់ rules (`phaseAllowed()` ៖ បញ្ចប់លើកទី ២ ឬសរសេរក្រោយបោះបង់ ➜ បដិសេធ) និងចម្លើយរបស់ `zoe_scan_commit_v3`; ការសរសេរ Firebase ដំបូង
 // ដែលបាត់ ត្រូវផ្ញើឡើងវិញដូច journal ពិត (`native-write-recovery.ts`)។ rules ពិត និង PostgreSQL ពិត វាស់ដោយឡែក (`emu/` · `supabase-scan-commit.pg.test.ts`)។
@@ -169,7 +169,7 @@ function openShop(shop: Shop) {
 }
 
 async function shopDay(backend: string, seed: number) {
-    const next = random(seed * 7919 + (backend === 'firebase' ? 1 : 0));
+    const next = random(seed * 7919 + (backend === 'firebase' ? 1 : 0)), relogins = random(seed * 104729);
     const shop = backend === 'firebase' ? firebaseShop(next) : supabaseShop(next);
     openShop(shop);
     const steps: string[] = [];
@@ -181,7 +181,7 @@ async function shopDay(backend: string, seed: number) {
     await flush();
     await pass(1000);
     for (let step = 0; step < 14; step++) {
-        if (backend === 'supabase' && next() < 0.08) {
+        if ((backend === 'supabase' ? next() : relogins()) < 0.08) {
             steps.push('🔑');
             evidence().forEach((entry) => { (sent[entry.barcode] ||= []).push(entry.cod); });
             firebaseState.authGeneration++;

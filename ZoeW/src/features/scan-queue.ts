@@ -325,7 +325,7 @@ export function returnCancelledScan(record: { id: string; barcode?: string; mode
     pumpScanQueueLookups();
 }
 
-function settleLateScanAnswer(handles, answer) {
+export function settleLateScanAnswer(handles, answer, unsavedNext = 'បានត្រឡប់មកជួរ «📥» វិញ ៖ សូមចុច «បញ្ចូល» ម្ដងទៀត') {
     let returned = 0;
     let taken = 0;
     handles.forEach((handle, i) => {
@@ -336,7 +336,7 @@ function settleLateScanAnswer(handles, answer) {
         returned++;
         returnCancelledScan(handle.record);
     });
-    if (returned) showToast(`⚠️ មិនបានរក្សាទុក ${returned} កញ្ចប់ — បានត្រឡប់មកជួរ «📥» វិញ ៖ សូមចុច «បញ្ចូល» ម្ដងទៀត`);
+    if (returned) showToast(`⚠️ មិនបានរក្សាទុក ${returned} កញ្ចប់ — ${unsavedNext}`);
     if (taken) showToast(`ℹ️ ស្ទួន ${taken} កញ្ចប់ — មានក្នុងប្រព័ន្ធរួចហើយ`);
 }
 

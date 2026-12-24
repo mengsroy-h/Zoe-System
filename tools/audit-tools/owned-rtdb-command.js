@@ -47,9 +47,13 @@ function heapForCommand(args, env, cwd) {
         && path.resolve(cwd, script) === path.join(cwd, 'tools/audit-tools/emu/registry-purge-atomic-sdk-test.js');
     return f03 && env.GITHUB_ACTIONS === 'true' && env.RUNNER_ENVIRONMENT === 'github-hosted' ? 1024 : 512;
 }
+// The emulator checks the rules of every write of one batch in parallel threads that share one unguarded list
+// (`PrefetchQueue.primeWrite()` ➜ `RequestContext.addRuleResult()`). Compiled by a newer JVM the race throws and the emulator closes
+// the namespace for a while. One dispatcher worker leaves nothing to race; writes of a namespace are serial anyway.
+const ONE_WORKER = '-Dakka.actor.default-dispatcher.fork-join-executor.parallelism-factor=0.01';
 function javaArguments(jar, maxHeapMiB = 512) {
     if (![512, 1024].includes(maxHeapMiB)) throw new Error('Unsupported owned JVM heap');
-    return ['-Xmx' + maxHeapMiB + 'm', '-jar', jar, '--port', String(PORT), '--host', '127.0.0.1'];
+    return ['-Xmx' + maxHeapMiB + 'm', ONE_WORKER, '-jar', jar, '--port', String(PORT), '--host', '127.0.0.1'];
 }
 function javaEnvironment(env) {
     const clean = { ...env }; for (const key of ['JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS']) delete clean[key]; return clean;
@@ -350,5 +354,5 @@ async function main() {
         process.exitCode = result.code;
     } finally { for (const event of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.removeListener(event, stop); }
 }
-module.exports = { runOwnedCommand, identityMatches, listenerMatches, listenerTables, heapForCommand, javaArguments, javaEnvironment, childEnvironment, verifyJar, waitReady, productionAdapters, strictResult, validateSource };
+module.exports = { runOwnedCommand, identityMatches, listenerMatches, listenerTables, heapForCommand, ONE_WORKER, javaArguments, javaEnvironment, childEnvironment, verifyJar, waitReady, productionAdapters, strictResult, validateSource };
 if (require.main === module) main().catch(error => { console.error('FAIL owned RTDB command: ' + String(error.message || error)); process.exitCode = 1; });

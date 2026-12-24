@@ -735,9 +735,9 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
-### 2026-12-24 · CI ក្រហមលើ `954b5f1` ៖ Firebase emulator បិទហាង ៣០ វិនាទី (A931 · ឧបករណ៍តែប៉ុណ្ណោះ)
+### 2026-12-24 · CI ក្រហមលើ `954b5f1` និង `02968c8` ៖ Firebase emulator បិទហាង ៣០ វិនាទី (A931 · ឧបករណ៍តែប៉ុណ្ណោះ)
 
-- **A931 · តេស្តលុយធ្លាក់ តែរបាយការណ៍មិនប្រាប់ថា emulator ជាអ្នកឈប់ (Low · ឧបករណ៍ · កូដ App មិនប្រែ)**៖ `emu/money-multidevice` run 0 ៖ ឧបករណ៍ទាំង ៣ នៅ `recovering` លើសកម្រិត ៣០ វិនាទី។ Trace ៖ ពេល ៣ ឧបករណ៍ប្រជែង transaction លើកញ្ចប់តែមួយ emulator ឆ្លើយ `ok` ដល់ឧបករណ៍ទី ១ រួច ៩ms ក្រោយមកវាបដិសេធឧបករណ៍ទី ២ និងទី ៣ ហើយឆ្លើយ HTTP 503 ដល់ការអានគ្រប់យ៉ាងរបស់ឧបករណ៍ទាំង ៣។ App ធ្វើត្រូវ ៖ សួរម្តងទៀតរៀងរាល់ 4 · 8 · 16 វិនាទី ហើយមិនទាយលទ្ធផល។ ប្រាក់ និងចំនួនកញ្ចប់លើ server ត្រូវទាំងអស់ (ថ្ងៃ COD 731.07 · DOD 138 · 70 កញ្ចប់)។ មូលហេតុ (អានពី bytecode របស់ emulator 4.11.2) ៖ កំហុសខាងក្នុងណាមួយ ➜ `NamespaceFailure` ➜ ហាងបិទ ៣០ វិនាទីគត់ រួចបើកវិញដោយទិន្នន័យដដែល ➜ ស្មើកម្រិតរង់ចាំរបស់ checker។ កំហុសដើមរបស់ emulator **មិនទាន់ដឹង** ៖ `emulator.log` នៅលើ runner ហើយបាត់ពេល job ចប់។ មិនកើតឡើងវិញក្នុង session ៖ run 0 ពេញ ៣ ដង · ប្រជែង transaction 1 936 ជុំ (៣ ឧបករណ៍) · 1 208 ជុំ (៨) · 5 606 ជុំ (៦ · Java 25 ដូច CI) · heap ប្រើត្រឹម 62 MiB ក្នុង 512 ➜ មិនប្តូរ heap ឬកម្រិតរង់ចាំ។ កែ ៖ `owned-rtdb-command.js` ដាក់បន្ទាត់ WARN និង ERROR របស់ emulator ក្នុងរបាយការណ៍ពេលធ្លាក់ (`engineLog` · មានកម្រិត) · `money-operation-trace.js` ទុកពាក្យ `unavailable` និង `too_big` ដដែល (មុន ៖ `other`)។ អ្នកយាម ៖ `owned-rtdb-command.test.ts` · `money-operation-trace.test.ts` (ថ្មី ៣ · ក្រហមមុនកែ)។
+- **A931 · តេស្តលុយធ្លាក់ ព្រោះ emulator គាំងលើ Java 25 ហើយរបាយការណ៍មិនប្រាប់ (Medium · ឧបករណ៍ · កូដ App មិនប្រែ · `main` ប្រើ Java និង emulator ដដែល)**៖ `emu/money-multidevice` run 0 ៖ ឧបករណ៍ទាំង ៣ នៅ `recovering` លើសកម្រិត ៣០ វិនាទី។ Trace ៖ ពេល ៣ ឧបករណ៍ប្រជែង transaction លើកញ្ចប់តែមួយ emulator ឆ្លើយ `ok` ដល់ឧបករណ៍ទី ១ រួច ៩ms ក្រោយមកវាបដិសេធឧបករណ៍ទី ២ និងទី ៣ ហើយឆ្លើយ HTTP 503 ដល់ការអានគ្រប់យ៉ាងរបស់ឧបករណ៍ទាំង ៣។ App ធ្វើត្រូវ ៖ សួរម្តងទៀតរៀងរាល់ 4 · 8 · 16 វិនាទី ហើយមិនទាយលទ្ធផល។ ប្រាក់ និងចំនួនកញ្ចប់លើ server ត្រូវទាំងអស់ (ថ្ងៃ COD 731.07 · DOD 138 · 70 កញ្ចប់)។ មូលហេតុ (bytecode របស់ emulator 4.11.2 · log លើ `02968c8` · ការសាកផ្ទាល់) ៖ `PrefetchQueue.primeWrite()` ពិនិត្យ rules នៃការសរសេរក្នុងបាច់តែមួយដោយ thread ច្រើនព្រមគ្នា លើបញ្ជីរួមដែលគ្មានសោ (`RequestContext.addRuleResult()`) ➜ `NullPointerException` ➜ `NamespaceFailure` ➜ ហាងបិទ ៣០ វិនាទីគត់ រួចបើកវិញដោយទិន្នន័យដដែល ➜ ស្មើកម្រិតរង់ចាំរបស់ checker។ វាស់ដោយការសរសេរជាន់គ្នាលើ emulator តែឯង ៖ Java 21 ៖ 418 003 ដង គ្មានគាំង · Java 25 (CI ប្រើតាំងពី A852) ៖ គាំងក្រោយ 56 960 និង 277 417 ដង · Java 25 ដោយ worker តែ ១ ៖ 1 614 005 ដង គ្មានគាំង។ កែ ៖ `owned-rtdb-command.js` និង `f03-native-diagnostic.yml` បើក emulator ដោយ `parallelism-factor=0.01` (= worker ១ · `parallelism-min` និង `parallelism-max` គ្មានប្រសិទ្ធភាព ព្រោះ config របស់ emulator ឈ្នះ) · ពេលធ្លាក់ របាយការណ៍ដាក់បន្ទាត់ WARN និង ERROR របស់ emulator (`engineLog` · មានកម្រិត) · `money-operation-trace.js` ទុកពាក្យ `unavailable` និង `too_big` ដដែល (មុន ៖ `other`)។ ⛔ មិនប្តូរ heap · កម្រិតរង់ចាំ ឬ Java។ ការពិនិត្យដែលប្រើ emulator ទាំង 22 ឆ្លងលើ Java 25 (គ្មាន SKIP)។ អ្នកយាម ៖ `owned-rtdb-command.test.ts` · `f03-heap-diagnostic.test.ts` · `money-operation-trace.test.ts` (ក្រហមមុនកែ)។
 
 ### 2026-12-24 · QA ម្តងទៀតលើ browser ពិត ៖ តារាងអតិថិជន · Google Sheet · «🔌 API» · Config · ឈ្មោះទូរស័ព្ទ (A922–A923 · ZoeW 2.50.301)
 
@@ -1564,7 +1564,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/export-request-snapshot.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/export-share-cancel.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/f03-admission-quiescence.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/f03-heap-diagnostic.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/f03-heap-diagnostic.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/field-focus-retry.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/firebase-auth-write-ownership.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/firebase-business-audit.test.ts` | — | ផ្នែក ៩ |

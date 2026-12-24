@@ -1,3 +1,11 @@
+function dropSignedOutUser(auth, user) {
+    if (!user || auth.currentUser !== user) return;
+    try {
+        if (typeof user._stopProactiveRefresh === 'function') user._stopProactiveRefresh();
+        auth.currentUser = null;
+    } catch (e) {}
+}
+
 export function withFirebaseAuthOwnership(sdk) {
     if (!sdk || typeof sdk.beforeAuthStateChanged !== 'function' || sdk.__authOwnershipResolved) return sdk;
     const owners = new WeakMap();
@@ -28,7 +36,10 @@ export function withFirebaseAuthOwnership(sdk) {
         },
         signOut(auth) {
             ownerFor(auth).generation++;
-            return sdk.signOut(auth);
+            const user = auth.currentUser;
+            const task = sdk.signOut(auth);
+            dropSignedOutUser(auth, user);
+            return task;
         }
     });
 }

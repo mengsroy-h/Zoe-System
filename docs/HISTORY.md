@@ -109,6 +109,22 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.299] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ដែលមានសុវត្ថិភាព ៖ ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Capacitor · Sentry (A823–A827)
+
+**ZoeW** (`zoew-v562` ➜ `zoew-v563`) · **ZoeKeyGen** (`zoekeygen-v175` ➜ `zoekeygen-v176`) ៖ Firebase SDK · Sentry · `logoutApp()` (A823)។ គ្មាន SQL · rules · env · Android native ប្រែ (Capacitor · plugin · Gradle wrapper) · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ»។
+
+- **ក្នុង App** ៖ `@mmote/niimbluelib` 0.50.1 (អ្នកបង្កើតឈប់ឲ្យប្រើ 0.50.0 ព្រោះការព្រីនមិនសូវនឹង) · Firebase SDK 13.5.1 (A823) · Sentry 11.29.0 (A826) · `@supabase/supabase-js` 2.121.0 (App · Edge Function `register` · `reset-password`) · `react` · `react-dom` 19.3.1 · `@tanstack/react-virtual` 3.15.4 · `zxing-wasm` 3.1.9 (JS និង wasm ជាគូ)។
+- **APK** ៖ Capacitor 8.7.2 · `app` 8.1.3 · `filesystem` 8.1.7 · `haptics` 8.0.3 · `push-notifications` 8.1.4 · `share` 8.0.4 · `splash-screen` 8.0.3 · `capacitor-native-biometric` 8.9.3 · `capacitor-printer` 8.1.11 · Gradle wrapper 8.14.9។
+- **Netlify Function** ៖ `@netlify/blobs` 11.1.15 (A824) · `@netlify/aws-lambda-compat` 3.0.1។
+- **Build និងតេស្ត** ៖ `vite` 8.4.5 · `vitest` 5.1.2 · `@vitejs/plugin-react` 6.4.0 · `eslint` 10.17.0 · `typescript-eslint` 8.77.0 · `playwright-core` 1.66.1 · `@netlify/zip-it-and-ship-it` 16.9.2 · `firebase-tools` 16.0.1 និង Java 25 ក្នុង CI (A827) · `firebase-admin` 14.7.0 · `firebase-functions` 7.4.1 · Postgres តេស្ត 17.12 · runner 2.339.1 · action `setup-android` 4.0.4 · `checkout` 7 · `overrides` (`tar` · `glob` · `minimatch`) ៖ `npm audit` ០ គ្រប់ lockfile (A825)។
+- **ទុកដដែល (update មិនទាន់បាន)** ៖ Capacitor 9 និង AGP · Gradle 9 · SDK 37 · AndroidX ដែលមកជាមួយ (ទូរស័ព្ទ Android 7 ដំឡើងមិនបានទៀត ➜ ការសម្រេចម្ចាស់) · TypeScript 7 (គ្មាន compiler API ដែល `typescript-eslint` និង checker ប្រើ) · Node 26 (Netlify មិនទាន់ប្រកាសគាំទ្រ Function; មិនគាំទ្រ ➜ ត្រឡប់ទៅ 24) · Node 22 របស់ Firebase Function (Firebase រាយ 22 ជាកំណែខ្ពស់បំផុត) · Postgres 19 (ត្រូវ upgrade server Supabase ពិត មិនមែនក្នុង repo ➜ តេស្តនៅ 17 ដូច server) · action `opencode` (2.6.7 លែងមាន action ក្នុង repo វា; ឧបករណ៍ខាងក្នុងទាញកំណែចុងក្រោយពេលរត់រួច) · Drive API v2 ក្នុង Apps Script (ប្តូរតែក្នុង editor របស់ម្ចាស់)។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- គ្រប់ឧបករណ៍ ៖ មុខងារ និងរូបរាងដដែល (CSS ដូចគ្នាគ្រប់ byte · chunk ដដែល)។ ព្រីនស្លាក ៖ ចម្លើយចាស់ពីម៉ាស៊ីនត្រូវបោះចោលមុនសំណួរថ្មី។ Firebase ៖ transaction ដែលត្រូវបោះបង់លែងជាប់គាំងជួរ។ របាយការណ៍កំហុស ៖ query ក្នុង URL · Referer · IP លែងចេញពីឧបករណ៍; iPhone iOS 14 ឬ Chrome ក្រោម 80 ➜ គ្មានរបាយការណ៍កំហុស តែ App ដំណើរការ។
+- អ្នកយាម ៖ `dependency-security-test` (កម្រិតទាបបំផុតថ្មី) · `zto-function-artifact` · `push-server` (A824) · `logout-reload-probe` · `keygen-logout-reload` (A823) · `secret-hygiene` · `sentry-load-race-test` (A826) · `notice:check`។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ Supabase integration deploy `register` និង `reset-password` ឡើងវិញពេល merge។ ផ្ទៀងលើឧបករណ៍ពិត ៖ (១) APK ថ្មី ➜ ព្រីនស្លាក Niimbot ២–៣ សន្លឹកជាប់គ្នា (២) iPhone PWA និង APK ➜ ស្កេនដោយកាមេរ៉ា (៣) APK ➜ ក្រយៅដៃ · ជូនដំណឹង · ចែករំលែកឯកសារ (៤) ហាង Firebase ➜ ចូល · ចាកចេញ · ចូលវិញ។
+
 ### ZoeW [2.50.298] — 2026-12-23 · 🧪 QA គ្រប់មុខងារហាង ៖ ថ្ងៃអនាគត · អត្រាប្រាក់ · ថ្ងៃថ្មី · លេខខ្មែរ · ស្កេនគ្មានបណ្ដាញ · ធុងសំរាម (A815–A822)
 
 **ZoeW** (`zoew-v561` ➜ `zoew-v562`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់»។
@@ -595,6 +611,16 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-24 · សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» (A823–A827 · ZoeW 2.50.299 · ZoeKeyGen 2.25.4)
+
+> វាស់ ៖ ៧៣ មុខ (npm ៤៣ · ក្រៅ npm ៣០) ៖ ១៧ ចុងក្រោយ · ៥៦ មានថ្មីជាង។ ដំឡើង និង build លើ `main` ជាគោលធៀប ➜ update ➜ វាស់ម្តងទៀត ៖ CSS ដូចគ្នាគ្រប់ byte · ក្រាហ្វ chunk ដដែល · `index` 1 404 ➜ 1 412 kB · `supabase-backend` 290 ➜ 295 kB។
+
+- **A823 · Firebase SDK 13.5 ៖ `signOut()` ដែលលុប session មិនបាន ទុក user នៅ login (High · រកឃើញមុន ship)**៖ `@firebase/auth` 1.13.12 ឡើងទៅ លុបពី storage មុន ទើបដាក់ `currentUser = null` ➜ storage បដិសេធ ៖ `auth.currentUser` នៅជា user ចាស់។ `logout-reload-probe` និង `keygen-logout-reload` ធ្លាក់លើ 13.5.1 · ឆ្លងលើ 13.4.0។ ការកែ ៖ `dropSignedOutUser()` ដាក់ `currentUser = null` ខ្លួនឯង ៖ ZoeW ក្នុង `withFirebaseAuthOwnership().signOut` · ZoeKeyGen ក្នុង `logoutApp()` ពេលបរាជ័យ ឬហួសពេល។ តេស្ត ZoeW ហៅតាម wrapper ពិតរបស់ App; ដកការកែ ➜ ធ្លាក់វិញ។
+- **A824 · `@netlify/blobs` 11.1.15 ៖ ការសរសេរមានលក្ខខណ្ឌដែលជួប 5xx ឥឡូវ throw (Medium · Push)**៖ 11.1.3 ត្រឡប់ `modified:true` · `etag` ទទេ។ `updateIndex()` ក្នុង `push-core.mjs` គ្មានការចាប់ ➜ `subscribe()` ឆ្លើយ 500 ហើយទុក subscription ក្រៅ index។ ឥឡូវ throw = មិនបានកត់ ➜ 503 `index:busy` ហើយដក subscription នោះដូចដើម។ ផ្លូវផ្សេង (ZTO Cookie · Palm · journal Sign · license) ចាប់ throw រួច។ តេស្តថ្មីក្នុង `push-server` ៖ ធ្លាក់មុនកែ · ឆ្លងក្រោយកែ។
+- **A825 · `npm audit` ក្នុងឧបករណ៍ build និងបង្កើតហាង (Medium · មិនមែនក្នុង App)**៖ ZoeW ៧ (ធ្ងន់បំផុត ២) · `firebase-provision` ៧ (ធ្ងន់បំផុត ១) ➜ ០។ `dependency-security-test` ឡើងកម្រិតទាបបំផុត ៖ `vite` · `vitest` · `cross-spawn` · `tar` · `ws` · `hono` · `glob` · `minimatch`; `@types/<ឈ្មោះ>` មិនរាប់ជា module នោះ។
+- **A826 · Sentry 11 ៖ `dataCollection` ដែលមិនកំណត់ ប្រមូលទាំងអស់ (High · ឯកជនភាព · រកឃើញមុន ship)**៖ `sendDefaultPii` និង `enableLogs` ត្រូវដកចេញពី SDK ➜ option ចាស់លែងការពារ ៖ IP · cookie · header · query ចេញតាមលំនាំដើម និង `Sentry.logger` ផ្ញើភ្លាម។ `guardedOptions()` បិទគ្រប់វាលលើកលែង `User-Agent` · `beforeSendLog` · `beforeSendMetric` ត្រឡប់ `null` · `attachStacktrace: false`។ វាស់លើ SDK 11.29.0 ពិត ៖ សម្ងាត់ ៨ ប្រភេទ (Setup Link · hash · Referer · cookie · breadcrumb · log · សារកំហុស · password) ចេញ ០។ hash SRI ៖ តម្លៃ `integrity` ផ្លូវការរបស់ docs.sentry.io (CDN បិទក្នុង session នេះ)។
+- **A827 · `firebase-tools` 16 ត្រូវ Java 25 (Low · ឧបករណ៍)**៖ `audit.yml` · `f03-native-diagnostic.yml` · image runner ➜ Java 25; RTDB emulator 4.11.2 សរសេរ និងអានបានលើ Java 25។ `android-release.yml` នៅ Java 21 (Gradle 8.14)។ ម៉ាស៊ីន runner ផ្ទាល់ខ្លួន ៖ rebuild image មុនប្រើ។ `engines` និង `.cmd` ទទួល Node 26 ដែរ។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA មុខងារផ្សេងៗផង ក្រែងខ្ញុំរៀបរាប់មិនអស់ សូមយកចិត្តទុកដាក់» (A815–A822 · ZoeW 2.50.298)
 

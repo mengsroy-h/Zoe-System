@@ -88,7 +88,7 @@ ok('⛔ ម៉ូឌុល Blobs ត្រូវចាក់សោកំណែ�
         && /^\d+\.\d+\.\d+$/.test(String(packageJson.dependencies['@netlify/blobs']))),
     packageJson && packageJson.dependencies);
 ok('⛔ adapter Lambda ផ្លូវការត្រូវចាក់សោកំណែ',
-    packageJson && packageJson.dependencies && packageJson.dependencies['@netlify/aws-lambda-compat'] === '2.0.3');
+    packageJson && packageJson.dependencies && packageJson.dependencies['@netlify/aws-lambda-compat'] === '3.0.1');
 ok('⛔ netlify.toml គ្មាន `external_node_modules`', TOML_SRC.indexOf('external_node_modules') === -1);
 ok('⛔ netlify.toml គ្មាន memory 2gb សម្រាប់ Chromium', TOML_SRC.indexOf('2gb') === -1);
 

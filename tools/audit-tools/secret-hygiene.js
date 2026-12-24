@@ -775,6 +775,15 @@ console.log('\n=== ការលាក់ secret មុនផ្ញើទៅ Sent
         await win.ZoeErrors.init('zoew', 'test');
         if (!captured) { ok('ចាប់ options របស់ Sentry.init() បាន', false); return; }
         ok('ចាប់ options របស់ Sentry.init() បាន', true);
+        // Sentry 11 ៖ `dataCollection` ដែលមិនកំណត់ = ប្រមូលទាំងអស់ (IP · cookie · header · query) ➜ គ្រប់វាលត្រូវបិទច្បាស់
+        const off = { inputs: false, outputs: false };
+        const wantCollection = { userInfo: false, cookies: false, httpHeaders: { request: { allow: ['user-agent'] }, response: false }, httpBodies: [],
+            urlQueryParams: false, graphQL: { document: false, variables: false }, genAI: off, mcp: off, databaseQueryData: false, queues: false,
+            stackFrameVariables: false };
+        ok('⛔ Sentry dataCollection បិទគ្រប់វាល (នៅសល់តែ User-Agent)', JSON.stringify(captured.dataCollection) === JSON.stringify(wantCollection),
+            captured.dataCollection);
+        ok('⛔ Sentry beforeSendLog · beforeSendMetric ទម្លាក់គ្រប់ធាតុ', typeof captured.beforeSendLog === 'function' && captured.beforeSendLog({}) === null
+            && typeof captured.beforeSendMetric === 'function' && captured.beforeSendMetric({}) === null);
 
         const SECRET = 'https://api.example.com/lookup?apikey=SUPERSECRET123&id=5';
         const SETUP = 'https://zoew.app/?setup=BASE64CONFIGPAYLOAD';
@@ -901,7 +910,6 @@ console.log('\n=== ការលាក់ secret មុនផ្ញើទៅ Sent
     ok('beforeSend ត្រូវបានភ្ជាប់ (មិនត្រឹមតែ beforeBreadcrumb)', /beforeSend:\s*redactEvent/.test(src));
     ok('Sentry.init ទទួល guardedOptions តែមួយផ្លូវ (គ្មាន Loader · DSN តែ APP_DSN)',
         /const options = guardedOptions\(appName, release\);/.test(src) && /options\.dsn = APP_DSN;/.test(src) && /const APP_DSN = 'https:\/\/[0-9a-f]{32}@/.test(src) && !/\.onLoad\(/.test(src));
-    ok('sendDefaultPii បិទ', /sendDefaultPii:\s*false/.test(src));
 })();
 
 Promise.resolve(deepRedactionDone).then(() => {

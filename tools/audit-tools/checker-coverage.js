@@ -368,7 +368,7 @@ function firebaseAuditCandidateContract(source, pkg, lock) {
     if (JSON.stringify(lines) !== JSON.stringify(expected)) return false;
     if (!pkg || pkg.name !== 'zoe-business-audit-functions' || pkg.private !== true || pkg.main !== 'index.cjs' || pkg.engines?.node !== '22'
         || !lock || lock.lockfileVersion !== 3 || lock.packages?.['']?.engines?.node !== '22') return false;
-    const versions = { 'firebase-admin': '14.5.1', 'firebase-functions': '7.4.0' };
+    const versions = { 'firebase-admin': '14.7.0', 'firebase-functions': '7.4.1' };
     if (Object.keys(pkg.dependencies || {}).length !== 2 || Object.keys(lock.packages[''].dependencies || {}).length !== 2) return false;
     return Object.entries(versions).every(([name, version]) => pkg.dependencies[name] === version
         && lock.packages[''].dependencies[name] === version && lock.packages['node_modules/' + name]?.version === version

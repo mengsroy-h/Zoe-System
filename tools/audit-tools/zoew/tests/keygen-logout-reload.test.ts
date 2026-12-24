@@ -79,7 +79,7 @@ function page(auth: any, sdk: any, local: any, session: any, roleRead?: () => Pr
     const names = ['LOCAL_LOGOUT_INTENT_PREFIX', 'createLocalLogoutIntentStore', 'localLogoutIntent', 'acceptedLogoutIntents', 'initialAuthLogoutIntents', 'captureInitialAuthLogoutIntent', 'keygenLogoutOwner',
         'FIREBASE_CONFIG_KEYS', 'withTimeout', 'keygenAuthScope', 'keygenLoginBackendIsReady', 'enforceSessionOnlyAuthPersistence',
         'keygenSessionIntentCurrent', 'captureSensitiveSession', 'isSensitiveSessionCurrent', 'adminOwnerIsCurrent', 'adminOperationIsCurrent',
-        'setupAuthListener', 'logoutApp', 'doLogin'];
+        'setupAuthListener', 'dropSignedOutUser', 'logoutApp', 'doLogin'];
     vm.runInContext(names.filter(name => declarations.has(name)).map(name => declarations.get(name)).join('\n'), ctx);
     if (roleRead) vm.runInContext(declarations.get('verifyAdminRoleThenProceed')!, ctx);
     return { ctx, calls, elements, dispose: () => { ctx.authUnsubscribe?.(); }, roles: () => calls.roles.length,
@@ -258,7 +258,7 @@ it('KeyGen ៖ Firebase SDK persistence._remove បរាជ័យ → reload �
     await auth.authStateReady(); expect(auth.currentUser?.uid).toBe(uid);
     fresh = page(auth, native, local, session);
     fresh.ctx.setupAuthListener(); await turn();
-    const evidence = { sdk: 'Firebase Auth 12.19.0', persistedAfterFailedSignOut: true, restoredUid: auth.currentUser?.uid,
+    const evidence = { sdk: 'Firebase Auth 13.5.1', persistedAfterFailedSignOut: true, restoredUid: auth.currentUser?.uid,
         automaticAdminRoleChecks: fresh.roles(), signedIn: fresh.calls.signedIn, loginRequests };
     fs.writeFileSync(process.env.KEYGEN_LOGOUT_EVIDENCE || path.join(os.tmpdir(), 'keygen-logout-reload-evidence.json'), JSON.stringify(evidence, null, 2));
     expect(fresh.roles()).toBe(0); expect(fresh.calls.signedIn).toBe(false);

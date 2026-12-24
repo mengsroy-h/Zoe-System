@@ -408,7 +408,10 @@ export function createPushService(deps) {
             const list = cur && cur.data && Array.isArray(cur.data.subs) ? cur.data.subs.filter((s) => typeof s === 'string') : [];
             const next = await mutate(list.slice());
             const opts = cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true };
-            const res = await store.setJSON('bykey/' + keyId, { subs: next, revision: crypto.randomUUID() }, opts);
+            let res;
+            try {
+                res = await store.setJSON('bykey/' + keyId, { subs: next, revision: crypto.randomUUID() }, opts);
+            } catch (_) { return null; }
             if (writeConfirmed(res)) return next;
             if (res && res.modified !== false) return null;
         }

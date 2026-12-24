@@ -761,7 +761,7 @@ function auditShardRuntimeContract(workflow, image, apk) {
                 && cacheLocks.every((file) => fs.existsSync(path.join(ROOT, file))),
             offline: installLocks.length >= (shard ? 3 : 1) && installs.length > 0 && installs.every(line => line.includes('--prefer-offline')),
             runtime: setupRuntime.length === 2 && setupRuntime.every((step) => step.includes("if: vars.ZOE_RUNNER_MODE == 'github'"))
-                && image.includes('FROM node:24-') && image.includes('openjdk-21-jdk-headless')
+                && image.includes('FROM node:24-') && image.includes('openjdk-25-jdk-headless')
                 && (!shard || steps.some((step) => step.includes("if: vars.ZOE_RUNNER_MODE != 'github'")
                     && step.includes('java -version') && step.includes('process.versions.node') && step.includes('$GITHUB_ENV'))),
             chromium: image.includes('install-deps chromium') && privileged.length === 1
@@ -1229,7 +1229,7 @@ scenario('runtime ក្នុង Linux image៖ កំណែខុសឬ Java �
         write('node', 'require("vm").runInNewContext(process.argv[3],{process:{versions:{node:process.env.ZOE_FIXTURE_NODE+".0.0"},exit:code=>process.exit(code)}});');
         write('java', 'if(process.env.ZOE_FIXTURE_JAVA==="missing")process.exit(127);console.error("openjdk version \\\""+process.env.ZOE_FIXTURE_JAVA+".0.0\\\"");');
         write('javac', 'console.log("javac "+process.env.ZOE_FIXTURE_JAVA+".0.0");');
-        const run = (node = '24', java = '21') => {
+        const run = (node = '24', java = '25') => {
             fs.writeFileSync(envFile, '');
             return cp.spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
                 cwd: ROOT, encoding: 'utf8', timeout: 10000,
@@ -1238,10 +1238,10 @@ scenario('runtime ក្នុង Linux image៖ កំណែខុសឬ Java �
             });
         };
         const valid = run();
-        check('Node 24 + Java/Javac 21 ឆ្លង និង JAVA_HOME ផ្ដល់ឱ្យ step បន្ទាប់',
+        check('Node 24 + Java/Javac 25 ឆ្លង និង JAVA_HOME ផ្ដល់ឱ្យ step បន្ទាប់',
             valid.status === 0 && fs.readFileSync(envFile, 'utf8').includes('JAVA_HOME=' + temp), valid.stdout + valid.stderr);
         check('Node 22 ត្រូវបដិសេធ', run('22').status !== 0);
-        check('Java 17 ត្រូវបដិសេធ', run('24', '17').status !== 0);
+        check('Java 21 ត្រូវបដិសេធ (firebase-tools 16 ត្រូវ Java 25)', run('24', '21').status !== 0);
         check('Java រកមិនឃើញ ត្រូវបដិសេធ', run('24', 'missing').status !== 0);
     } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });

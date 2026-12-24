@@ -37,10 +37,10 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
    អត្ថបទអាជ្ញាប័ណ្ណ : LICENSES/Apache-2.0.txt
 
 -------------------------------------------------------------------------------
-២. zxing-wasm — កំណែ 3.1.4 (កូដភ្ជាប់ JavaScript)
+២. zxing-wasm — កំណែ 3.1.9 (កូដភ្ជាប់ JavaScript)
 -------------------------------------------------------------------------------
    ឯកសារដែល ship  : ZoeW/public/vendor/zxing-wasm.js
-   កញ្ចប់ (កំណែ)    : `zxing-wasm@3.1.4`
+   កញ្ចប់ (កំណែ)    : `zxing-wasm@3.1.9`
    តួនាទី          : កូដភ្ជាប់ (glue) រវាង JavaScript និងម៉ូឌុល WebAssembly
    អាជ្ញាប័ណ្ណ      : MIT License
    កម្មសិទ្ធិ       : Copyright (c) Sec-ant
@@ -74,28 +74,28 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
    DENSO WAVE INCORPORATED — https://www.denso-wave.com/qrcode/
 
 -------------------------------------------------------------------------------
-៥. React · React DOM · Scheduler — កំណែ 19.3.0 · 19.3.0 · 0.28.0
+៥. React · React DOM · Scheduler — កំណែ 19.3.1 · 19.3.1 · 0.28.0
 -------------------------------------------------------------------------------
    ឯកសារដែល ship  : bundle របស់ ZoeW ក្នុង dist/assets/ (build ភ្ជាប់ចូល
                      ពី npm ➜ វាមិនរស់ក្នុង repo ទេ តែវាត្រូវ ship)
    តួនាទី          : គូរ UI របស់ ZoeW
-   កញ្ចប់ npm      : `react@19.3.0` · `react-dom@19.3.0` · `scheduler@0.28.0`
+   កញ្ចប់ npm      : `react@19.3.1` · `react-dom@19.3.1` · `scheduler@0.28.0`
    អាជ្ញាប័ណ្ណ      : MIT License
    កម្មសិទ្ធិ       : Copyright (c) Meta Platforms, Inc. and affiliates.
    គេហទំព័រ        : https://react.dev/
    អត្ថបទអាជ្ញាប័ណ្ណ : មើលផ្នែក «អត្ថបទ MIT License» ខាងក្រោម
 
 -------------------------------------------------------------------------------
-៦. Supabase JavaScript Client — កំណែ 2.117.2 · Phoenix (Supabase) — កំណែ 0.4.5
+៦. Supabase JavaScript Client — កំណែ 2.121.0 · Phoenix (Supabase) — កំណែ 0.4.5
 -------------------------------------------------------------------------------
    ឯកសារដែល ship  : chunk `supabase-backend` ក្នុង dist/assets/ របស់ ZoeW
                      (build ភ្ជាប់ចូលពី npm ៖ @supabase/supabase-js និងកញ្ចប់រង
                      auth-js · realtime-js · postgrest-js · functions-js ·
                      storage-js · @supabase/phoenix)
    តួនាទី          : ភ្ជាប់ហាង Supabase (ចូលប្រព័ន្ធ · realtime)
-   កញ្ចប់ npm      : `@supabase/supabase-js@2.117.2` · `@supabase/auth-js@2.117.2` ·
-                     `@supabase/functions-js@2.117.2` · `@supabase/postgrest-js@2.117.2` ·
-                     `@supabase/realtime-js@2.117.2` · `@supabase/storage-js@2.117.2` ·
+   កញ្ចប់ npm      : `@supabase/supabase-js@2.121.0` · `@supabase/auth-js@2.121.0` ·
+                     `@supabase/functions-js@2.121.0` · `@supabase/postgrest-js@2.121.0` ·
+                     `@supabase/realtime-js@2.121.0` · `@supabase/storage-js@2.121.0` ·
                      `@supabase/phoenix@0.4.5` · `iceberg-js@0.8.1` (storage-js ប្រើ) ·
                      `tslib@2.8.1` (0BSD — Copyright (c) Microsoft Corporation · គ្មានលក្ខខណ្ឌ attribution)
    អាជ្ញាប័ណ្ណ      : MIT License (tslib ៖ 0BSD)
@@ -114,10 +114,10 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
                      ឯកសារ template Android ក្នុង ZoeW/android/ ដែល Capacitor
                      បង្កើត
    តួនាទី          : App Android (WebView · Back · ចែករំលែក · ការជូនដំណឹង)
-   កញ្ចប់ npm      : `@capacitor/core@8.5.2` · `@capacitor/app@8.1.2` · `@capacitor/filesystem@8.1.4` ·
-                     `@capacitor/haptics@8.0.2` · `@capacitor/push-notifications@8.1.3` ·
-                     `@capacitor/share@8.0.3` · `@capacitor/synapse@1.0.4` (plugin ប្រើ) ·
-                     App Android តែប៉ុណ្ណោះ ៖ `@capacitor/android@8.5.2` · `@capacitor/splash-screen@8.0.2`
+   កញ្ចប់ npm      : `@capacitor/core@8.7.2` · `@capacitor/app@8.1.3` · `@capacitor/filesystem@8.1.7` ·
+                     `@capacitor/haptics@8.0.3` · `@capacitor/push-notifications@8.1.4` ·
+                     `@capacitor/share@8.0.4` · `@capacitor/synapse@1.0.4` (plugin ប្រើ) ·
+                     App Android តែប៉ុណ្ណោះ ៖ `@capacitor/android@8.7.2` · `@capacitor/splash-screen@8.0.3`
    អាជ្ញាប័ណ្ណ      : MIT License
    កម្មសិទ្ធិ       : Copyright (c) 2025 Ionic (synapse) · Copyright (c) 2017-present Drifty Co. ·
                      Copyright 2020-present Ionic
@@ -126,11 +126,11 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
    អត្ថបទអាជ្ញាប័ណ្ណ : មើលផ្នែក «អត្ថបទ MIT License» ខាងក្រោម
 
 -------------------------------------------------------------------------------
-៨. Capgo plugins — @capgo/capacitor-native-biometric 8.7.0 ·
-   @capgo/capacitor-printer 8.1.4
+៨. Capgo plugins — @capgo/capacitor-native-biometric 8.9.3 ·
+   @capgo/capacitor-printer 8.1.11
 -------------------------------------------------------------------------------
    ឯកសារដែល ship  : chunk `native-plugins` ក្នុង dist/assets/ · App Android (APK)
-   កញ្ចប់ npm      : `@capgo/capacitor-native-biometric@8.7.0` · `@capgo/capacitor-printer@8.1.4`
+   កញ្ចប់ npm      : `@capgo/capacitor-native-biometric@8.9.3` · `@capgo/capacitor-printer@8.1.11`
    តួនាទី          : ចូលដោយក្រយៅដៃ/មុខ · បោះពុម្ព លើ App Android
    អាជ្ញាប័ណ្ណ      : Mozilla Public License 2.0 (MPL-2.0)
    កម្មសិទ្ធិ       : Capgo (Cap-go)
@@ -147,7 +147,7 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
 ៩. TanStack Virtual — React adapter និង core
 -------------------------------------------------------------------------------
    ឯកសារដែល ship  : bundle របស់ ZoeW ក្នុង dist/assets/
-   កញ្ចប់ npm      : `@tanstack/react-virtual@3.14.13` · `@tanstack/virtual-core@3.17.11`
+   កញ្ចប់ npm      : `@tanstack/react-virtual@3.15.4` · `@tanstack/virtual-core@3.22.2`
    តួនាទី          : បង្ហាញជួរប្រវត្តិតាមទីតាំងរមូរ និងកម្ពស់ពិតលើ App Android
    អាជ្ញាប័ណ្ណ      : MIT License
    កម្មសិទ្ធិ       : Copyright (c) 2021-present Tanner Linsley
@@ -155,10 +155,10 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
    អត្ថបទអាជ្ញាប័ណ្ណ : មើលផ្នែក «អត្ថបទ MIT License» ខាងក្រោម
 
 -------------------------------------------------------------------------------
-១០. NiimBlueLib — កំណែ 0.50.0 (ពិធីការម៉ាស៊ីនព្រីនស្លាក Niimbot) និងកញ្ចប់រង
+១០. NiimBlueLib — កំណែ 0.50.1 (ពិធីការម៉ាស៊ីនព្រីនស្លាក Niimbot) និងកញ្ចប់រង
 -------------------------------------------------------------------------------
    ឯកសារដែល ship  : bundle របស់ ZoeW ក្នុង dist/assets/ (ផ្ទុកតាម import() ពេលភ្ជាប់ម៉ាស៊ីន)
-   កញ្ចប់ npm      : `@mmote/niimbluelib@0.50.0` · `async-mutex@0.5.0` · `eventemitter3@5.0.4` ·
+   កញ្ចប់ npm      : `@mmote/niimbluelib@0.50.1` · `async-mutex@0.5.0` · `eventemitter3@5.0.4` ·
                      `crc-32@1.2.2` (Apache License 2.0)
    តួនាទី          : ភ្ជាប់ និងព្រីនស្លាកលើម៉ាស៊ីន Niimbot ពីរបៀប «🔎 មើលលេខ»
    អាជ្ញាប័ណ្ណ      : MIT License (niimbluelib · async-mutex · eventemitter3) ·
@@ -234,10 +234,10 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
 មិនត្រូវបានចែកចាយក្នុង repository នេះទេ ហើយមិនត្រូវការ attribution ត្រង់
 នេះឡើយ។ ពួកវារាយទុកជាព័ត៌មានតែប៉ុណ្ណោះ ៖
 
-   @netlify/blobs 11.1.3  — ZoeW/package.json (npm · Function ខាង server)
+   @netlify/blobs 11.1.15 — ZoeW/package.json (npm · Function ខាង server)
    Vite · TypeScript · ESLint · Vitest · esbuild — ZoeW/package.json
                             (devDependencies ៖ ឧបករណ៍ build/តេស្ត មិន ship)
-   playwright-core 1.63.0 — tools/zto-cookie-sync-windows/package.json (npm)
+   playwright-core 1.66.1 — tools/zto-cookie-sync-windows/package.json (npm)
    firebase-tools         — tools/firebase-provision/package.json (npm)
    Firebase JavaScript SDK — ផ្ទុកពី CDN របស់ Google ពេលដំណើរការ
                             (firebase-loader.js ៖ ហាង Firebase តែប៉ុណ្ណោះ)

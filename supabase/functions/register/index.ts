@@ -1,5 +1,5 @@
-import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
-import { corsHeaders } from 'npm:@supabase/supabase-js@2.117.2/cors';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { corsHeaders } from 'npm:@supabase/supabase-js@2.121.0/cors';
 import { handleRegister } from '../_shared/account-core.ts';
 import { ADMIN_CALL_TIMEOUT_MS, adminDeps } from '../_shared/admin-deps.ts';
 import { handleHttp, readConfig } from '../_shared/http.ts';

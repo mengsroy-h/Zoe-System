@@ -41,7 +41,8 @@ window.__log = { init: [], releases: [], sent: [], scopes: [], opts: [] };
         init: function (o) {
             window.__log.init.push(o && o.dsn); window.__log.releases.push(o && o.release); bound = true;
             window.__log.opts.push({ traces: o && o.tracesSampleRate, replaySession: o && o.replaysSessionSampleRate, replayError: o && o.replaysOnErrorSampleRate,
-                logs: o && o.enableLogs, pii: o && o.sendDefaultPii, beforeSend: typeof (o && o.beforeSend), beforeBreadcrumb: typeof (o && o.beforeBreadcrumb) });
+                logs: !(o && typeof o.beforeSendLog === 'function' && o.beforeSendLog({}) === null && typeof o.beforeSendMetric === 'function' && o.beforeSendMetric({}) === null),
+                pii: (function (d) { return !(d && d.userInfo === false && d.cookies === false && d.urlQueryParams === false && d.httpHeaders && d.httpHeaders.response === false); })(o && o.dataCollection), beforeSend: typeof (o && o.beforeSend), beforeBreadcrumb: typeof (o && o.beforeBreadcrumb) });
         },
         captureException: function (e, s) { if (!bound) return; window.__log.sent.push(String(e && e.message || e)); window.__log.scopes.push({ msg: String(e && e.message || e), tags: (s && s.tags) || null, hasExtra: !!(s && s.extra), extra: (s && s.extra) || null }); },
         setTag: function () {}
@@ -52,8 +53,8 @@ window.__log = { init: [], releases: [], sent: [], scopes: [], opts: [] };
 // SDK ផ្ទុកជាមួយ SRI (`SENTRY_SDK_INTEGRITY`) ➜ browser បិទ SDK ក្លែង ➜ ម៉ាស៊ីនបម្រើតេស្តប្តូរតែតម្លៃ hash ក្នុងច្បាប់ចម្លងដែលវាផ្ញើ
 // ទៅជា sha384 របស់ SDK ក្លែង (ផ្លូវកូដ `script.integrity` ដដែល ហើយ browser ផ្ទៀងពិត)។ ទិសផ្ទុយ (`serveShippedSri`) ៖ hash ដើម ➜ SDK ក្លែងត្រូវបិទ។
 const SDK_SRI_RE = /const SENTRY_SDK_INTEGRITY = '(sha384-[A-Za-z0-9+/]{64})';/;
-// កំណែ SDK ➜ sha384 របស់ឯកសារពិតលើ CDN (វាស់ពេលដំឡើងកំណែ ៖ `curl … | openssl dgst -sha384 -binary | openssl base64 -A`) ➜ ប្តូរ URL ដោយគ្មាន hash ថ្មី ➜ ក្រហម
-const SDK_SRI_PINS = { '10.75.3': 'sha384-jS9CKUOSAB+VN9i8uqR3dDKFThyW/VFLVW7VU8FJIEA6hwAy3aY71i329xbTIxaN' };
+// កំណែ SDK ➜ sha384 របស់ឯកសារពិតលើ CDN (វាស់ពេលដំឡើងកំណែ ៖ `curl … | openssl dgst -sha384 -binary | openssl base64 -A` ឬតម្លៃ `integrity` ផ្លូវការក្នុង docs.sentry.io) ➜ ប្តូរ URL ដោយគ្មាន hash ថ្មី ➜ ក្រហម
+const SDK_SRI_PINS = { '11.29.0': 'sha384-frLXAvCvwNIL0frtKTpL0aS6sK+t3J613xMrP+e7Az1+QpnjZBuwHwxYmB+lIpfu' };
 const FAKE_SDK_SRI = 'sha384-' + require('crypto').createHash('sha384').update(FAKE_SDK, 'utf8').digest('base64');
 let serveShippedSri = false;
 

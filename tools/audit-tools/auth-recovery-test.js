@@ -58,8 +58,8 @@ function buildContext(app) {
         if (t) t.cleared = true;
     };
 
-    // Mirrors AuthImpl.notifyAuthListeners in @firebase/auth@1.13.6 (the version
-    // inside firebase@12.19.0, which these apps load from gstatic):
+    // Mirrors AuthImpl.notifyAuthListeners in @firebase/auth@1.13.13 (the version
+    // inside firebase@13.5.1, which these apps load from gstatic):
     //   const currentUid = this.currentUser?.uid ?? null;
     //   if (this.lastNotifiedUid !== currentUid) { ...authStateSubscription.next(...) }
     const auth = { app: { options: JSON.parse(configJson) }, currentUser: null, lastNotifiedUid: undefined, listeners: [] };

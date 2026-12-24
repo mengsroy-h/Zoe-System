@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { withFirebaseAuthOwnership } from '../../../../ZoeW/src/services/firebase-auth-owner';
 const require = createRequire(import.meta.url);
 const Buffer = require('node:buffer').Buffer;
 
@@ -69,7 +70,7 @@ it('Firebase Auth ពិត៖ persistence បរាជ័យរក្សា loc
     const state = (await import('../../../../ZoeW/src/core/state')).firebaseState;
     const firstAuth = await import('../../../../ZoeW/src/features/auth');
     const { logoutApp } = firstAuth;
-    Object.assign(state, { auth, fb: native, db: {}, firebaseConfig: config,
+    Object.assign(state, { auth, fb: withFirebaseAuthOwnership(native), db: {}, firebaseConfig: config,
         isInitializingFirebase: false, authLoginOperation: null, isDatabaseConnected: true, isDatabaseInitialized: true, dbListenersFailed: false });
     const firstClock = await import('../../../../ZoeW/src/core/clock');
     expect(firstClock.acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(),
@@ -103,12 +104,12 @@ it('Firebase Auth ពិត៖ persistence បរាជ័យរក្សា loc
     const { acceptServerClockOffset } = await import('../../../../ZoeW/src/core/clock');
     const { proceedAfterLogin } = await import('../../../../ZoeW/src/features/license');
     const defaultState = reloaded.sessionExpiryCheck;
-    Object.assign(reloaded, { auth, fb: native, db: {}, firebaseConfig: config, isInitializingFirebase: false,
+    Object.assign(reloaded, { auth, fb: withFirebaseAuthOwnership(native), db: {}, firebaseConfig: config, isInitializingFirebase: false,
         isDatabaseConnected: true, isDatabaseInitialized: true, dbListenersFailed: false });
     expect(acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(),
         wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }), true)).toBe(true);
     setupAuthListener(); await turn();
-    const evidence = { sdk: 'Firebase Auth 12.19.0', samePageState, persistedAfterFailure, sdkUserAfterFailedLogout: null,
+    const evidence = { sdk: 'Firebase Auth 13.5.1', samePageState, persistedAfterFailure, sdkUserAfterFailedLogout: null,
         restoredUid: auth.currentUser?.uid ?? null, defaultState, stateAfterAuthListener: reloaded.sessionExpiryCheck,
         loginRequests, automaticallyProceeded: vi.mocked(proceedAfterLogin).mock.calls.length,
         canWriteAfterReload: connectionFlowSnapshot().canWrite };

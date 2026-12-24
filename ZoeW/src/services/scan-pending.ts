@@ -63,6 +63,10 @@ export function pendingScanIsLive(id: string, handle?: PendingScanHandle) {
     return (!handle || owner === handle) && pendingScanIsCurrent(owner);
 }
 
+export function sameScanIsLive({ barcode, mode }: { barcode?: string; mode?: string }) {
+    return Array.from(scanEvidenceLive.values()).some((handle) => handle.record.barcode === barcode && handle.record.mode === mode && pendingScanIsCurrent(handle));
+}
+
 export function pendingScanIsCurrent(handle) {
     return !!handle && handle.db === firebaseState.db && handle.auth === firebaseState.authGeneration && handle.record.scope === pendingScanScope()
         && (handle.record.v !== 2 || handle.sdk === firebaseState.fb);

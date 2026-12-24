@@ -23,7 +23,7 @@ import { SCAN_QUEUE_MODE, enqueueScannedBarcodes, fillScanQueueRow, importScanQu
 import { endScanFlow } from '../../../../ZoeW/src/features/session';
 import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-evidence';
 import { claimScanOperation, resumePendingScanOperations } from '../../../../ZoeW/src/services/scan-operation';
-import { notePendingScan, pendingScanScope, preparePendingScan } from '../../../../ZoeW/src/services/scan-pending';
+import { notePendingScan, pendingScanScope, preparePendingScan, releasePendingScan } from '../../../../ZoeW/src/services/scan-pending';
 import * as toast from '../../../../ZoeW/src/ui/toast';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -836,5 +836,69 @@ describe('Firebase ៖ ចូលគណនីវិញមុនផ្ញើ (A842
         expect(memory.get(OPS + handle.record.id).phase).toBe('cancelled');
         expect(heldEvidence()).toEqual([]);
         expect(codes()).toEqual([A3]);
+    });
+});
+
+/**
+ * ⛔ Firebase ៖ ការព្យាយាមទី ១ មិនដឹងលទ្ធផល ➜ «📥 បញ្ចូល» ម្ដងទៀត ៖ ការព្យាយាមទី ២ កំពុងរក្សាទុក (លើស ១៥ វិនាទី) ➜ ការស្តារបោះបង់ទី ១ ➜
+ *    កញ្ចប់មិនត្រូវត្រឡប់មកជួរទេ ដរាបទី ២ មិនទាន់ចប់ (A843)។ មុនកែ ៖ កញ្ចប់បង្ហាញជា «រកឃើញ» ខណៈកំពុងរក្សាទុក ➜ COD ដែលបុគ្គលិកវាយក្រោយនោះ ចាញ់តម្លៃទី ២
+ *    ហើយ App ប្រាប់តែថា «បានបញ្ចូលរួចហើយ»។ ទី ២ ចប់ដោយមិនបានរក្សាទុក ➜ វាដាក់កញ្ចប់ត្រឡប់មកជួរដោយខ្លួនឯង។
+ */
+describe('ជួរ «📥» ៖ ការព្យាយាមចាស់ត្រូវបោះបង់ ខណៈការព្យាយាមថ្មីកំពុងរក្សាទុក (A843)', () => {
+    const secondStillSaving = async () => {
+        upstream = { [A3]: { billCode: A3, consigneeMobile: '081000103', agentAmount: 2, recSite: 'Shenzhen' } };
+        triggerScanAction(A3);
+        await settle();
+        let mode = 'lostAdmit', open!: (v?: any) => void, refuse = false;
+        const gate = new Promise((resolve) => { open = resolve; });
+        firebaseState.fb = new Proxy(memory.sdk as any, { get(target, key) {
+            const real: any = Reflect.get(target, key);
+            if (key === 'get') return async (ref: any) => { if (mode === 'down') throw new Error('disconnect'); return real(ref); };
+            if (key === 'update') return async (ref: any, patch: any) => { await real(ref, patch); if (mode === 'lostAdmit') { mode = 'down'; throw new Error('disconnect'); } };
+            if (key === 'runTransaction') return async (ref: any, ...rest: any[]) => {
+                if (mode === 'slow' && String(ref.path).startsWith(H + '/')) { await gate; if (refuse) throw Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' }); }
+                return real(ref, ...rest);
+            };
+            return real;
+        } }) as any;
+        await importScanQueue();
+        expect(codes(), 'ការព្យាយាមទី ១ មិនដឹងលទ្ធផល ➜ នៅក្នុងជួរ').toEqual([A3]);
+        mode = 'slow';
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const second = importScanQueue();
+        for (let i = 0; i < 40; i++) { await vi.advanceTimersByTimeAsync(500); await new Promise<void>((resolve) => { setImmediate(resolve); }); }
+        await second;
+        vi.useRealTimers();
+        expect(codes(), 'ការព្យាយាមទី ២ កំពុងរក្សាទុក ➜ ចេញពីជួរ').toEqual([]);
+        await resumePendingScanOperations();
+        await settle();
+        expect(heldEvidence().map((entry) => memory.get('zoew_scan_operations/' + entry.id).phase), 'លក្ខខណ្ឌដើម ៖ ទី ១ ត្រូវបោះបង់ · ទី ២ នៅលើផ្លូវ').toEqual(['prepared']);
+        return async (saved: boolean) => { refuse = !saved; open(); await settle(); await recover(); };
+    };
+
+    it('ទី ២ រក្សាទុកបាន ➜ កញ្ចប់មិនលេចក្នុងជួរសោះ', async () => {
+        const finish = await secondStillSaving();
+        expect(codes(), 'កំពុងរក្សាទុក ➜ មិនត្រឡប់មកជួរ').toEqual([]);
+        await finish(true);
+        expect(historyOwning(A3)).toBeTruthy();
+        expect(codes()).toEqual([]);
+        expect(heldEvidence()).toEqual([]);
+    });
+
+    it('ទី ២ មិនបានរក្សាទុក ➜ កញ្ចប់ត្រឡប់មកជួរ', async () => {
+        const finish = await secondStillSaving();
+        await finish(false);
+        expect(historyOwning(A3)).toBeFalsy();
+        expect(codes()).toEqual([A3]);
+        expect(heldEvidence()).toEqual([]);
+    });
+
+    it.each([['ជាការស្កេនធម្មតា (មិនដាក់កញ្ចប់ត្រឡប់មកជួរដោយខ្លួនឯង)', 'interactive', false], ['ជារបស់ session ចាស់ (អាចមិនចប់សោះ)', SCAN_QUEUE_MODE, true]])('ទិសផ្ទុយ ៖ អ្វីដែលកំពុងរក្សាទុក %s ➜ កញ្ចប់ត្រឡប់មកជួរធម្មតា', async (_name, mode, relogin) => {
+        const handle = preparePendingScan(A3, 2, 0, 0, mode, 2);
+        if (relogin) { firebaseState.authGeneration++; acceptFixtureSession(); }
+        restoreScanQueue();
+        returnCancelledScan({ id: 'scan_old', barcode: A3, mode: SCAN_QUEUE_MODE });
+        expect(codes()).toEqual([A3]);
+        releasePendingScan(handle);
     });
 });

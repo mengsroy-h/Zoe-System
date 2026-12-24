@@ -14,32 +14,21 @@ jobs:
     timeout-minutes: 24
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: 12
       matrix:
         include:
-          - { lab: fxlock, engine: firefox, set: 'LAB_X=1' }
-          - { lab: fxlock, engine: webkit, set: 'LAB_X=1' }
-          - { lab: qrpic, engine: webkit, set: 'LAB_DEVICES=iphone' }
-          - { lab: qrpic, engine: webkit, set: 'LAB_DEVICES=pc-safari' }
-          - { lab: qrpic, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
-          - { lab: linkout, engine: webkit, set: 'LAB_DEVICES=iphone,LAB_NEED=firebase' }
-          - { lab: linkout, engine: webkit, set: 'LAB_DEVICES=ipad,LAB_NEED=firebase' }
-          - { lab: linkout, engine: webkit, set: 'LAB_DEVICES=pc-safari,LAB_NEED=firebase' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_X=2' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=iphone' }
-          - { lab: race, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=621,LAB_STEPS=40' }
-          - { lab: race, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=622,LAB_STEPS=40' }
-          - { lab: race, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=623,LAB_STEPS=40' }
-          - { lab: race, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=625,LAB_STEPS=40' }
-          - { lab: race, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=603,LAB_STEPS=40,LAB_X=2' }
-          - { lab: race, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=603,LAB_STEPS=40,LAB_X=3' }
-          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=631,LAB_STEPS=16' }
-          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=632,LAB_STEPS=16' }
-          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=633,LAB_STEPS=16' }
-          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=634,LAB_STEPS=16' }
-          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_SEED=635,LAB_STEPS=16' }
           - { lab: storm, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=636,LAB_STEPS=16' }
+          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=637,LAB_STEPS=16' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=638,LAB_STEPS=16' }
+          - { lab: fxlock, engine: firefox, set: 'LAB_X=1' }
+          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_X=1' }
+          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_X=2' }
+          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_X=3' }
+          - { lab: camera, engine: webkit, set: 'LAB_DEV=iphone,LAB_ONLY=entry_window,LAB_X=4' }
+          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_PUSH=1,LAB_X=1' }
+          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_PUSH=1,LAB_X=2' }
+          - { lab: camera, engine: webkit, set: 'LAB_DEV=iphone,LAB_ONLY=entry_window,LAB_PUSH=1,LAB_X=3' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=634,LAB_STEPS=6' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

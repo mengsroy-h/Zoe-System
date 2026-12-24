@@ -735,6 +735,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-24 · CI ក្រហមលើ `954b5f1` ៖ Firebase emulator បិទហាង ៣០ វិនាទី (A931 · ឧបករណ៍តែប៉ុណ្ណោះ)
+
+- **A931 · តេស្តលុយធ្លាក់ តែរបាយការណ៍មិនប្រាប់ថា emulator ជាអ្នកឈប់ (Low · ឧបករណ៍ · កូដ App មិនប្រែ)**៖ `emu/money-multidevice` run 0 ៖ ឧបករណ៍ទាំង ៣ នៅ `recovering` លើសកម្រិត ៣០ វិនាទី។ Trace ៖ ពេល ៣ ឧបករណ៍ប្រជែង transaction លើកញ្ចប់តែមួយ emulator ឆ្លើយ `ok` ដល់ឧបករណ៍ទី ១ រួច ៩ms ក្រោយមកវាបដិសេធឧបករណ៍ទី ២ និងទី ៣ ហើយឆ្លើយ HTTP 503 ដល់ការអានគ្រប់យ៉ាងរបស់ឧបករណ៍ទាំង ៣។ App ធ្វើត្រូវ ៖ សួរម្តងទៀតរៀងរាល់ 4 · 8 · 16 វិនាទី ហើយមិនទាយលទ្ធផល។ ប្រាក់ និងចំនួនកញ្ចប់លើ server ត្រូវទាំងអស់ (ថ្ងៃ COD 731.07 · DOD 138 · 70 កញ្ចប់)។ មូលហេតុ (អានពី bytecode របស់ emulator 4.11.2) ៖ កំហុសខាងក្នុងណាមួយ ➜ `NamespaceFailure` ➜ ហាងបិទ ៣០ វិនាទីគត់ រួចបើកវិញដោយទិន្នន័យដដែល ➜ ស្មើកម្រិតរង់ចាំរបស់ checker។ កំហុសដើមរបស់ emulator **មិនទាន់ដឹង** ៖ `emulator.log` នៅលើ runner ហើយបាត់ពេល job ចប់។ មិនកើតឡើងវិញក្នុង session ៖ run 0 ពេញ ៣ ដង · ប្រជែង transaction 1 936 ជុំ (៣ ឧបករណ៍) · 1 208 ជុំ (៨) · 5 606 ជុំ (៦ · Java 25 ដូច CI) · heap ប្រើត្រឹម 62 MiB ក្នុង 512 ➜ មិនប្តូរ heap ឬកម្រិតរង់ចាំ។ កែ ៖ `owned-rtdb-command.js` ដាក់បន្ទាត់ WARN និង ERROR របស់ emulator ក្នុងរបាយការណ៍ពេលធ្លាក់ (`engineLog` · មានកម្រិត) · `money-operation-trace.js` ទុកពាក្យ `unavailable` និង `too_big` ដដែល (មុន ៖ `other`)។ អ្នកយាម ៖ `owned-rtdb-command.test.ts` · `money-operation-trace.test.ts` (ថ្មី ៣ · ក្រហមមុនកែ)។
+
 ### 2026-12-24 · QA ម្តងទៀតលើ browser ពិត ៖ តារាងអតិថិជន · Google Sheet · «🔌 API» · Config · ឈ្មោះទូរស័ព្ទ (A922–A923 · ZoeW 2.50.301)
 
 > សាកលើ App ពិត + Apps Script ពិតទាំង ២ (`Code.gs`) ក្នុង Chromium ៖ ការកំណត់ URL និង Key ខុស · តារាង ៦២០ ជួរ · ស្វែងរកដោយ Barcode · +855 · លេខខ្មែរ · ដាច់អ៊ីនធឺណិត · ទាញបញ្ជីចូលជួរ (COD/DOD ស្មើ Sheet និងបញ្ជីលុយ · លើកទី ២ មិនស្ទួន) · នាំចូល ៣ របៀប · ចម្លើយបាត់ហើយផ្ញើម្តងទៀត ➜ ១ ជួរ · Config ខុសទម្រង់ ➜ បដិសេធ ហាងនៅភ្ជាប់។
@@ -1345,7 +1349,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `money-core` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-guardian-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-multidevice-core` | ផ្នែក ២ | ផ្នែក ៩ |
-| `money-operation-trace` | — | ផ្នែក ៩ |
+| `money-operation-trace` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-reality-check` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-reality-test` | — | ផ្នែក ២ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `monotonic-gate-test` | — | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
@@ -1355,7 +1359,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `network-pressure-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៧ |
 | `network-timeout-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៩ |
 | `offline-shell-test` | — | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៩ |
-| `owned-rtdb-command` | — | ផ្នែក ៩ |
+| `owned-rtdb-command` | ផ្នែក ២ | ផ្នែក ៩ |
 | `page-nav-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `panel-motion-test` | — | ផ្នែក ១ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `panel-snap-ownership-test` | — | ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1664,6 +1668,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/money-cookie-network-gate.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/money-cookie-readiness.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/money-multidevice-oracle.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/money-operation-trace.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/monthly-report-live-view.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/more-menu-follow.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/more-menu-keyboard-close.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1700,6 +1705,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/orientation-lock.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/origin-hold-rule.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/origin-probe-palm-session.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/owned-rtdb-command.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |

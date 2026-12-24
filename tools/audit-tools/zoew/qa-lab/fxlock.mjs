@@ -4,7 +4,7 @@ import { pw } from './kit.mjs';
 const E = process.env.LAB_ENGINE || 'chromium'; const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<!doctype html><title>x</title>'); }); await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 const b = await pw[E].launch(); const p = await b.newPage(); const heard = []; p.on('pageerror', (e) => heard.push(String(e.message || e))); await p.goto('http://127.0.0.1:' + srv.address().port + '/');
 const out = await p.evaluate(async () => {
-    const events = []; window.addEventListener('unhandledrejection', (e) => events.push(e.reason && e.reason.message)); const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const res = {};
+    const events = []; window.addEventListener('unhandledrejection', (e) => events.push(e.reason && e.reason.message)); window.addEventListener('error', (e) => events.push('error event: ' + (e.message || (e.error && e.error.message)))); const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const res = {};
     const run = async (name, fn) => { let caught = null; try { await fn(name); } catch (e) { caught = e.message; } await wait(250); res[name] = { caught, unhandled: events.splice(0) }; };
     const bad = (n) => async () => { await wait(10); throw new Error(n); };
     await run('plain', (n) => bad(n)()); await run('lock', (n) => navigator.locks.request('a', bad(n))); await run('lock ifAvailable', (n) => navigator.locks.request('a', { ifAvailable: true }, bad(n)));

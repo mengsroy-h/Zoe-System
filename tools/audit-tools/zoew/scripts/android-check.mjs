@@ -84,6 +84,9 @@ const javaMethodBody = (src, signature) => {
     return '';
 };
 ok('MainActivity ៖ onCreate ស្នើល្បឿនអេក្រង់ខ្ពស់បំផុត', /preferHighestRefreshRate\(\)/.test(javaMethodBody(mainActivity, 'void onCreate(')));
+/* ⛔ `insetsHandling: 'native'` របស់ SystemBars ដាក់ចន្លោះរបាស្ថានភាពបានតែពេល Activity បើក edge-to-edge (Android 15+ បង្ខំវា · 8–14 ត្រូវហៅ) */
+ok('MainActivity ៖ EdgeToEdge.enable ភ្លាមក្រោយ super.onCreate (របាស្ថានភាពដូចគ្នាលើ Android 8–14 និង 15+)',
+    /super\.onCreate\(savedInstanceState\);\s*EdgeToEdge\.enable\(this\);/.test(javaMethodBody(mainActivity, 'void onCreate(')));
 ok('MainActivity ៖ onResume ស្នើម្តងទៀត (ត្រឡប់ពី App ផ្សេង)', /preferHighestRefreshRate\(\)/.test(javaMethodBody(mainActivity, 'void onResume(')));
 const refreshBody = javaMethodBody(mainActivity, 'void preferHighestRefreshRate(');
 ok('MainActivity ៖ កំណត់ preferredDisplayModeId តាម mode ដែលជ្រើស', /preferredDisplayModeId\s*=\s*best\.getModeId\(\)/.test(refreshBody) && /setAttributes\(/.test(refreshBody));
@@ -422,8 +425,8 @@ if (exists('dist/index.html')) {
 
 /* ── ៧. config build Android ↔ template របស់ Capacitor ─────────────────
  * ⛔ plugin Capacitor ទាំងអស់ត្រូវបានសាកជាមួយ AGP · Gradle · SDK · AndroidX ដែល template របស់
- *    Capacitor កំណែនោះប្រកាស។ ការឡើងលើសខ្សែនោះ (ឧ. AGP 9 · compileSdk 37 · androidx.core 1.19 ដែល
- *    ទាមទារ AGP 9.1) ធ្លាក់តែពេល **build ក្នុង Android Studio** — ម៉ាស៊ីននេះគ្មាន Android SDK ➜ វាស់មិនបាន។
+ *    Capacitor កំណែនោះប្រកាស។ ការឡើងលើសខ្សែនោះ (AGP · compileSdk · AndroidX ថ្មីជាង template) ធ្លាក់តែពេល
+ *    **Gradle build ពិត** (`.github/workflows/android-build-check.yml`) — ម៉ាស៊ីននេះគ្មាន Android SDK ➜ វាស់មិនបាន។
  *    ទិសផ្ទុយ ៖ ឡើង Capacitor major តែភ្លេច config Android ➜ ក៏ធ្លាក់ដែរ (template ប្រែ)។ */
 function readTarGz(rel) {
     const out = new Map();

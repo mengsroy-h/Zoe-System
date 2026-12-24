@@ -7,7 +7,7 @@
  *    មើលទៅជាផលិតផលតែមួយ។ ការប្តូរ logo ៖ កែ `resources/icon.svg` រួចរត់ឡើងវិញ។
  * ⛔ Adaptive icon (Android 8+) ៖ ផ្ទៃក្រោយ = gradient ក្រហម (vector) ·
  *    ផ្ទៃមុខ = គូបតែឯង ក្នុងតំបន់សុវត្ថិភាព 66dp · themed icon (Android 13+) =
- *    ស្រមោលគូបពណ៌តែមួយ។ Android 7 (API 24–25) ប្រើ PNG legacy ។
+ *    ស្រមោលគូបពណ៌តែមួយ។ PNG legacy = បម្រុងសម្រាប់ launcher ដែលមិនអាន adaptive icon ។
  * ⛔ Icon ពេលបើក (splash) = vector `drawable/splash_icon.xml` (`android-splash-vector.mjs`) — មិនមែន PNG។
  * ⛔ ត្រូវការ Chromium ៖ `CHROMIUM_PATH` · `/opt/pw-browsers/chromium` ·
  *    ឬ Chrome/Edge ដែលដំឡើងរួច (Windows)។

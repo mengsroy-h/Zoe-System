@@ -109,6 +109,21 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
+### ZoeW [2.50.300] — 2026-12-24 · 🤖 App Android ៖ Capacitor 9 · Android 8 ដល់ 17 (A828–A830)
+
+**ZoeW** (`zoew-v563` ➜ `zoew-v564`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · **Android native ប្រែ** · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (ទូរស័ព្ទ Android 7 ដំឡើង APK ថ្មីមិនបាន)។
+
+- **ស្នូល** ៖ `@capacitor/core` · `android` · `cli` 9.2.1 · `app` 9.0.3 · `filesystem` 9.0.0 · `haptics` 9.0.0 · `push-notifications` 9.0.3 · `share` 9.0.3 · `splash-screen` 9.0.3 · `bluetooth-le` 9.0.0 · `capacitor-native-biometric` 9.0.2 · `capacitor-printer` 9.0.2។
+- **Build Android** ៖ `minSdk` 24 ➜ 26 · `compileSdk` · `targetSdk` 36 ➜ 37 · AGP 9.4.1 · Gradle 9.8.2 (hash wrapper ត្រូវនឹង gradle.org) · google-services 4.5.0 · AndroidX តាម template · build-tools 36.0.0 · project Cordova ទទេត្រូវដកចេញ។
+- **របាស្ថានភាព** ៖ `MainActivity` ហៅ `EdgeToEdge.enable` ➜ Android 8–14 ប្រើការគណនាចន្លោះដូច Android 15+ (A829)។ Splash រលាយ 200 ms ដូចដើម (លំនាំដើមថ្មី = 0)។
+- **R8 បិទដដែល** (`minifyEnabled false`) ៖ App ចែកតាម GitHub មិនមែន Google Play ហើយ plugin ហៅតាម reflection ➜ បើកវាត្រូវសាក APK លើទូរស័ព្ទពិតគ្រប់មុខងារសិន។
+
+#### អ្វីដែលខុសពីមុន · អ្នកយាម · សកម្មភាពដែលត្រូវធ្វើដោយដៃ
+
+- web · iPhone ៖ មិនប្រែ។ Android 8+ ៖ មុខងារដដែល។ Android 7 ៖ App ដែលមានស្រាប់នៅដើរ តែ «📥 ទាញយក និងដំឡើង APK» កំណែថ្មីដំឡើងមិនបាន ➜ ប្រើតាម Chrome។
+- អ្នកយាម ៖ `android:check` (ស្មើ template 9.2.1 · `EdgeToEdge`) · workflow ថ្មី `Android build check` (Gradle ពិត + emulator Android 8 · 14 · 16) · `repository-contract-test` · `notice:check`។
+- **សកម្មភាពដោយដៃ (មុន merge)** ៖ APK សាកពី branch នេះ (Actions ➜ Android APK ➜ Run workflow) លើទូរស័ព្ទពិត ៖ បើក App · របាស្ថានភាព · keyboard ក្នុងទំព័រស្កេន · កាមេរ៉ា · ក្រយៅដៃ · ព្រីនស្លាក Niimbot · ព្រីន PDF · Share Excel · ជូនដំណឹង · Sign រួចចុច Home។
+
 ### ZoeW [2.50.299] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ដែលមានសុវត្ថិភាព ៖ ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Capacitor · Sentry (A823–A827)
 
 **ZoeW** (`zoew-v562` ➜ `zoew-v563`) · **ZoeKeyGen** (`zoekeygen-v175` ➜ `zoekeygen-v176`) ៖ Firebase SDK · Sentry · `logoutApp()` (A823)។ គ្មាន SQL · rules · env · Android native ប្រែ (Capacitor · plugin · Gradle wrapper) · ឯកសារជាប់សោ (ZTO LOCK · forbidden-zone LOCK · `app.css`) មិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ»។
@@ -611,6 +626,12 @@ iPhone ៖ ផ្ទាំង Sign លេចមកដោយរលាយ (មិ�
 App បិទ ឬបណ្តាញដាច់ពេលការសម្អាតស្វ័យប្រវត្តិទើបចាប់ផ្តើមលើថ្ងៃ ឬខែដែលគ្មាន ring ➜ បើកវិញ ការស្កេន និងការរក្សាទុកដំណើរការធម្មតា (មុននេះ ៖ ហាង Firebase ពេលឧបករណ៍ផ្សេងស្កេនថ្ងៃនោះមុនបើកវិញ ឬឧបករណ៍គ្មាន Web Locks ➜ រាល់ការសរសេរ «រង់ចាំផ្ទៀងផ្ទាត់» រហូតម្ចាស់ចុច ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» · ហាង Supabase ៖ ការផ្ញើម្តងទៀតត្រូវបដិសេធ ឬបើកវិញក្រោយ ២៤ ម៉ោងហើយថ្ងៃនោះប្រែ ➜ ដូចគ្នា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/cleanup-anchor-recovery.test.ts` (ថ្មី ១៣ ករណី · `cleanupLedgerPrior()` · `commitDailyRevenueDelta()` ពិត · Firebase `withTransactionOutcomeResolution` + native write recovery · Supabase adapter ពិត) ៖ `main` `d91ae18` FAIL ៦ · វិធី `txAdvisory` (`ad6b0cb`) FAIL ៧ លើ ១១ ករណីដំបូង · ក្រោយកែ 13/13។ សកម្មភាពដោយដៃ ៖ គ្មាន។ ជួរ anchor ដែល 2.50.264 កត់រួចលើឧបករណ៍សាកល្បង មានរាងដូចគ្នា ➜ បើក 2.50.265 ម្តង ➜ recovery ដោះស្រាយដោយខ្លួនឯង។ ករណីដែលនៅសល់ (ការសរសេរ ledger ផ្សេងគណនាលើ anchor ហើយ anchor មិនដែលចុះ ហើយឧបករណ៍ផ្សេងប្តូរថ្ងៃនោះមុនបើកវិញ) នៅ HOLD ដូចមុន ➜ «លុបការសរសេររង់ចាំ»។
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
+
+### 2026-12-24 · ការសម្រេចម្ចាស់គម្រោង ៖ «ឡើង Capacitor 9» (A828–A830 · ZoeW 2.50.300)
+
+- **A828 · ការ build APK ធ្លាក់ ឃើញតែក្រោយ merge (Medium · CI)**៖ PR គ្មាន job ណា compile Android ៖ `android:check` ប្រៀបតែ config ហើយ `android-release.yml` រត់តែលើ `main`។ workflow ថ្មី `android-build-check.yml` ៖ Gradle `assembleRelease` លើ Windows ដូច Release (package SDK អានពី `android-release.yml`) ➜ ផ្ទៀង package · កំណែ · `minSdk` · `targetSdk` ក្នុង APK ➜ បើក App លើ emulator Android 8 · 14 · 16។ គ្មាន secret · គ្មាន Release។
+- **A829 · របាស្ថានភាពលើ Android 8–14 (Medium · Android)**៖ `insetsHandling: 'native'` របស់ SystemBars ពឹងលើ edge-to-edge ដែល Android 15+ បង្ខំ តែ Android 8–14 ត្រូវ App ហៅ `EdgeToEdge.enable`។ `android:check` ចាក់សោវានៅភ្លាមក្រោយ `super.onCreate`។
+- **A830 · ឈ្មោះ package SDK 37 (Low · CI)**៖ Google ដាក់ឈ្មោះ `platforms;android-37.0` (មិនមែន `android-37`) ហើយ AGP 9.4 ទាមទារ build-tools ចាប់ពី 36.0.0 ➜ `android-release.yml` ប្រើឈ្មោះទាំងនោះ និង `apksigner` ពី 36.0.0។
 
 ### 2026-12-24 · សំណើម្ចាស់គម្រោង ៖ «សូម update ទៅ version ចុងក្រោយទាំងអស់ ទុកតែអ្វីដែល update មិនបានទៅបានហើយ» (A823–A827 · ZoeW 2.50.299 · ZoeKeyGen 2.25.4)
 

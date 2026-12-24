@@ -30,7 +30,8 @@ App Android ជា **សំបក native** ជុំវិញ build របស់
 
 ## ២. Build APK
 
-ត្រូវការ ៖ **Node.js** (ដូច web) · **Android Studio** (រួម Android SDK · JDK 21)។
+ត្រូវការ ៖ **Node.js 24** ឡើងទៅ (Capacitor CLI) · **Android Studio 2026.1.4** ឡើងទៅ (រួម Android SDK 37 · JDK 21)។
+ទូរស័ព្ទ ៖ **Android 8** (API 26) ឡើងទៅ។
 
 ```bash
 cd ZoeW
@@ -139,9 +140,12 @@ major.minor ដដែល។ `npm run android:check` ចាក់សោវា។
 
 ⛔ ហេតុផល ៖ plugin Capacitor ទាំងអស់ត្រូវបានសាកជាមួយខ្សែនោះ ហើយការឡើងលើស (AGP major ថ្មី ·
 `compileSdk` ថ្មី · AndroidX ដែលទាមទារ AGP ថ្មី) **ធ្លាក់តែពេល build ក្នុង Android Studio**
-— Audit job វាស់ config/bridge តែប៉ុណ្ណោះ; workflow `Android APK` សាង APK ពិតពេលមាន SDK, secret និងកូតា។
+— Audit job វាស់ config/bridge តែប៉ុណ្ណោះ។ PR ដែលប៉ះ `ZoeW/android/` · `package.json` · `capacitor.config.ts` ➜ workflow
+`Android build check` build APK ដោយ Gradle ពិត (គ្មាន secret · គ្មាន Release) រួចបើក App លើ emulator Android 8 · 14 · 16
+(`tools/audit-tools/android-launch-check.sh` ៖ ដំឡើង · `MainActivity` នៅមុខ · គ្មាន crash · រូបអេក្រង់ជា artifact)។ workflow `Android APK` សាង APK
+ដែល sign រួច ពេលមាន secret។
 
-⛔ **Android Studio ស្នើ «Upgrade Android Gradle Plugin / Gradle ទៅ 9.x»** (AGP Upgrade Assistant) ពេល Sync ៖ វាជា
+⛔ **Android Studio ស្នើ «Upgrade Android Gradle Plugin / Gradle»** (AGP Upgrade Assistant) ពេល Sync ៖ វាជា
 **ការណែនាំ** មិនមែនតម្រូវការទេ ➜ ចុច **Remind me tomorrow** ឬ **Don't ask for this project** ⛔ កុំចុច Upgrade។ Sync និង build
 ដើរដោយកំណែក្នុង repo (JDK 21)។ ការទទួលវាប្តូរ `build.gradle` · `gradle-wrapper.properties` ចេញពីខ្សែ template ➜
 `npm run android:check` ធ្លាក់ ហើយ plugin Capacitor អាច build មិនកើត។ បើ Sync **ធ្លាក់ពិត** (មិនមែនត្រឹមការស្នើ) សូមថតសារកំហុសទាំងមូល។
@@ -181,7 +185,7 @@ npm run android:icons    # ➜ android/app/src/main/res (legacy · round · adap
 - **Adaptive icon** (Android 8+) ៖ ផ្ទៃក្រោយ gradient ក្រហម (vector) · ផ្ទៃមុខ =
   គូបក្នុងតំបន់សុវត្ថិភាព
 - **Themed icon** (Android 13+) ៖ ស្រមោលគូបពណ៌តែមួយ (បន្ទាត់កណ្តាលកាត់ចេញ)
-- **Legacy** (Android 7) ៖ PNG រាងប្រអប់មូល និងរង្វង់
+- **Legacy** ៖ PNG រាងប្រអប់មូល និងរង្វង់ (បម្រុងសម្រាប់ launcher ដែលមិនអាន adaptive icon)
 - **Splash ពេលបើក** (`AppTheme.NoActionBarLaunch` ក្នុង `values/styles.xml`) ៖ ផ្ទៃ `@color/splash_background` (ស្មើ
   `SplashScreen.backgroundColor` ក្នុង `capacitor.config.ts`) + icon vector `drawable/splash_icon.xml` (ដេរីវេពីរូបមេ ដោយ
   `npm run android:icons` · ប្រអប់ជ្រុងមូលក្នុងរង្វង់ 192dp ➜ ច្បាស់គ្រប់ទំហំ ទោះ ROM បិទជ្រុងឬអត់) · គ្មាន title/ActionBar · `postSplashScreenTheme` = `AppTheme.NoActionBar`។ ⛔ កុំដាក់ `android:background` ក្នុង
@@ -230,7 +234,7 @@ npm run android:icons    # ➜ android/app/src/main/res (legacy · round · adap
 | ១០ | ខលទៅអតិថិជន ➜ ត្រឡប់មក | មិនសុំ PIN (ការលើកលែង) |
 | ១១ | ចាកចេញពី App ធម្មតា ➜ ត្រឡប់មក | សុំ PIN · task switcher មិនឃើញទិន្នន័យ |
 | ១២ | ZTO Lookup · 🩺 ពិនិត្យសុខភាព | ដូច PWA · ជួរ «របៀបក្រៅបណ្ដាញ» ✅ |
-| ១៣ | ទូរស័ព្ទ WebView ចាស់ ធៀបនឹងថ្មី · បើក/បិទប្រអប់ | របាស្ថានភាព (ម៉ោង · ថ្ម) មើលឃើញជានិច្ច ៖ រូបតំណាង **ខ្មៅ** លើ navbar ស · **ស** ពេលប្រអប់ (ផ្ទៃងងឹត) បើក · ខ្មៅវិញពេលបិទ |
+| ១៣ | ទូរស័ព្ទ WebView ចាស់ ធៀបនឹងថ្មី · បើក/បិទប្រអប់ | របាស្ថានភាព (ម៉ោង · ថ្ម) មើលឃើញជានិច្ច ៖ រូបតំណាង **ខ្មៅ** លើ navbar ស · **ស** ពេលប្រអប់ (ផ្ទៃងងឹត) បើក · ខ្មៅវិញពេលបិទ · Android 8–14 ៖ ក្បាលទំព័រ និងរបាខាងក្រោមមិនស្ថិតក្រោមម៉ោង ឬប៊ូតុង Back |
 | ១៤ | តម្រង «ទាំងអស់» ➜ រមូរដល់ចុងបញ្ជីច្រើន ➜ បើក/បិទធុងសំរាម · បញ្ជី ZTO · ☰ · 🔔 ➜ រមូរឡើងវិញ · កែជួរ · ប្តូរតម្រង | មើលបានគ្រប់កញ្ចប់ · ប្រអប់រលូន · ទីតាំងនៅដដែលពេលបិទ · លេខ/ប៊ូតុងត្រូវតាមជួរ · តម្រងថ្មីចាប់ផ្តើមនៅកំពូល |
 | ១៥ | 🔔 ពេល Release កំណែថ្មីមិនទាន់ចេញ ➜ ចេញរួច ➜ «📥 ទាញយក និងដំឡើង APK» | មិនទាន់ចេញ ➜ «មិនទាន់មាន» គ្មានប៊ូតុង · ចេញរួច ➜ របារីក ➜ ផ្ទាំងដំឡើង ➜ App ថ្មីបើក · ទិន្នន័យ · PIN · Activation នៅដដែល |
 | ១៦ | ZTO Login ៖ ស្កេន ៣ កញ្ចប់ ➜ ចុច Sign ➜ ចុច Home ឬបិទអេក្រង់ក្នុង ១ វិនាទី | ការជូនដំណឹង «កំពុងផ្ញើ Sign ទៅ ZTO» · ក្នុង ៣ នាទី ZTO បង្ហាញ Sign រួច ហើយការជូនដំណឹងបាត់ · បើក App វិញ ➜ បញ្ជី ✍️ ទទេ |

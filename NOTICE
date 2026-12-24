@@ -106,7 +106,7 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
    អត្ថបទអាជ្ញាប័ណ្ណ : មើលផ្នែក «អត្ថបទ MIT License» ខាងក្រោម
 
 -------------------------------------------------------------------------------
-៧. Capacitor — កំណែ 8.x (@capacitor/core · @capacitor/android និង plugin
+៧. Capacitor — កំណែ 9.x (@capacitor/core · @capacitor/android និង plugin
    ផ្លូវការ ៖ app · filesystem · haptics · push-notifications · share ·
    splash-screen)
 -------------------------------------------------------------------------------
@@ -114,10 +114,10 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
                      ឯកសារ template Android ក្នុង ZoeW/android/ ដែល Capacitor
                      បង្កើត
    តួនាទី          : App Android (WebView · Back · ចែករំលែក · ការជូនដំណឹង)
-   កញ្ចប់ npm      : `@capacitor/core@8.7.2` · `@capacitor/app@8.1.3` · `@capacitor/filesystem@8.1.7` ·
-                     `@capacitor/haptics@8.0.3` · `@capacitor/push-notifications@8.1.4` ·
-                     `@capacitor/share@8.0.4` · `@capacitor/synapse@1.0.4` (plugin ប្រើ) ·
-                     App Android តែប៉ុណ្ណោះ ៖ `@capacitor/android@8.7.2` · `@capacitor/splash-screen@8.0.3`
+   កញ្ចប់ npm      : `@capacitor/core@9.2.1` · `@capacitor/app@9.0.3` · `@capacitor/filesystem@9.0.0` ·
+                     `@capacitor/haptics@9.0.0` · `@capacitor/push-notifications@9.0.3` ·
+                     `@capacitor/share@9.0.3` · `@capacitor/synapse@1.0.4` (plugin ប្រើ) ·
+                     App Android តែប៉ុណ្ណោះ ៖ `@capacitor/android@9.2.1` · `@capacitor/splash-screen@9.0.3`
    អាជ្ញាប័ណ្ណ      : MIT License
    កម្មសិទ្ធិ       : Copyright (c) 2025 Ionic (synapse) · Copyright (c) 2017-present Drifty Co. ·
                      Copyright 2020-present Ionic
@@ -126,11 +126,11 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
    អត្ថបទអាជ្ញាប័ណ្ណ : មើលផ្នែក «អត្ថបទ MIT License» ខាងក្រោម
 
 -------------------------------------------------------------------------------
-៨. Capgo plugins — @capgo/capacitor-native-biometric 8.9.3 ·
-   @capgo/capacitor-printer 8.1.11
+៨. Capgo plugins — @capgo/capacitor-native-biometric 9.0.2 ·
+   @capgo/capacitor-printer 9.0.2
 -------------------------------------------------------------------------------
    ឯកសារដែល ship  : chunk `native-plugins` ក្នុង dist/assets/ · App Android (APK)
-   កញ្ចប់ npm      : `@capgo/capacitor-native-biometric@8.9.3` · `@capgo/capacitor-printer@8.1.11`
+   កញ្ចប់ npm      : `@capgo/capacitor-native-biometric@9.0.2` · `@capgo/capacitor-printer@9.0.2`
    តួនាទី          : ចូលដោយក្រយៅដៃ/មុខ · បោះពុម្ព លើ App Android
    អាជ្ញាប័ណ្ណ      : Mozilla Public License 2.0 (MPL-2.0)
    កម្មសិទ្ធិ       : Capgo (Cap-go)
@@ -174,10 +174,10 @@ Zoe-System ចែកចាយ (ship) កូដភាគីទីបីមួយ�
    អត្ថបទអាជ្ញាប័ណ្ណ : មើលផ្នែក «អត្ថបទ MIT License» និង «អត្ថបទ Apache License 2.0» ខាងក្រោម
 
 -------------------------------------------------------------------------------
-១១. Capacitor Bluetooth LE — @capacitor-community/bluetooth-le 8.4.0
+១១. Capacitor Bluetooth LE — @capacitor-community/bluetooth-le 9.0.0
 -------------------------------------------------------------------------------
    ឯកសារដែល ship  : bundle របស់ ZoeW ក្នុង dist/assets/ · App Android (APK)
-   កញ្ចប់ npm      : `@capacitor-community/bluetooth-le@8.4.0`
+   កញ្ចប់ npm      : `@capacitor-community/bluetooth-le@9.0.0`
    តួនាទី          : App Android ភ្ជាប់ម៉ាស៊ីនព្រីនស្លាកតាម Bluetooth
    អាជ្ញាប័ណ្ណ      : MIT License
    កម្មសិទ្ធិ       : Copyright (c) 2021 Capacitor plugin for Bluetooth Low Energy

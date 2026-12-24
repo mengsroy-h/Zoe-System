@@ -998,6 +998,9 @@
     ".gitattributes": {
       "policy": "guard-2"
     },
+    ".github/workflows/android-build-check.yml": {
+      "policy": "guard-2"
+    },
     ".github/workflows/android-release.yml": {
       "policy": "android-release"
     },
@@ -1055,7 +1058,7 @@
     "NOTICE": {
       "policy": "guard-7",
       "encoding": "lf-text",
-      "sha256": "f154db8cef6c73ff8a769e13155f0dba69fda0a0e85bdbcbb48d793c029ccc8d"
+      "sha256": "d7d58433c185edc2794864379405131e2bd474adac8088b798bea158390e2455"
     },
     "README.md": {
       "policy": "guard-13"
@@ -1352,7 +1355,7 @@
     },
     "ZoeW/android/gradle/wrapper/gradle-wrapper.jar": {
       "policy": "guard-8",
-      "sha256": "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172"
+      "sha256": "3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98"
     },
     "ZoeW/android/gradle/wrapper/gradle-wrapper.properties": {
       "policy": "zoew-android"
@@ -5840,6 +5843,9 @@
     },
     "tools/audit-tools/android-signing-environments.json": {
       "policy": "android-release"
+    },
+    "tools/audit-tools/android-launch-check.sh": {
+      "policy": "guard-2"
     },
     "tools/audit-tools/android-signing-preflight.cjs": {
       "policy": "android-release"

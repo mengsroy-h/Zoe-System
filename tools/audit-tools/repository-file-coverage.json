@@ -3525,6 +3525,9 @@
     "tools/audit-tools/zoew/tests/scan-queue.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-queue-fault-fuzz.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/scan-queue-fill-refused.test.tsx": {
       "policy": "zoew-self-verification"
     },

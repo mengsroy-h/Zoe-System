@@ -67,7 +67,8 @@ async function commitScanOnServer(handle, phone, locker, closedAt, current: () =
     try { notePendingScan(handle, 'hold'); } catch (e) {}
     return result.status === 'busy' || result.status === 'held' || result.status === 'in_progress' ? 'held' : 'pending';
 }
-const scanConfirmationReports = new WeakMap<object, (outcome: ScanConfirmationOutcome) => void>();
+type ScanReport = (outcome: ScanConfirmationOutcome, typed?: { phone: string; cod: number; dod: number }) => void;
+const scanConfirmationReports = new WeakMap<object, ScanReport>();
 const queueFillSessions = new WeakSet<object>();
 
 export interface ManualScanFill {
@@ -77,7 +78,7 @@ export interface ManualScanFill {
     src?: 'zto' | 'sheet';
 }
 
-export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOutcome) => void, manual?: ManualScanFill) {
+export function triggerScanAction(barcode, report?: ScanReport, manual?: ManualScanFill) {
     if (!sessionUserActionAllowed('scan')) return;
     if (uiState.isModalOpen) return;
 
@@ -281,7 +282,8 @@ export async function confirmPhone(isSkip = false) {
 
     const report = opened ? scanConfirmationReports.get(opened) : undefined;
     let reportedOutcome: ScanConfirmationOutcome = 'pending';
-    report?.('saving');
+    const typed = { phone: phone === "គ្មានលេខ" ? '' : phone, cod, dod };
+    report?.('saving', typed);
     viewState.phoneModalBusy = true;
     lookupAnswersHeldWhileSaving.clear();
     let scanEvidence = null;
@@ -442,7 +444,7 @@ export async function confirmPhone(isSkip = false) {
     } finally {
         releasePendingScanAfter(scanEvidence, lateSave);
         releaseScanModal();
-        if (current()) report?.(reportedOutcome === 'pending' && scanEvidence?.unsaved ? 'unsaved' : reportedOutcome);
+        if (current()) report?.(reportedOutcome === 'pending' && scanEvidence?.unsaved ? 'unsaved' : reportedOutcome, typed);
     }
 }
 

@@ -886,6 +886,28 @@ describe('ការស្តារដែល App ត្រូវបិទពា�
         expect(told()).toEqual([]);
     });
 
+    it('⛔ មានការស្តារពាក់កណ្តាលថ្មីមួយទៀត ➜ ប្រាប់ម្តងទៀតជាមួយចំនួនថ្មី · បញ្ជីគ្រាន់តែប្តូរលំដាប់ ➜ ស្ងាត់', async () => {
+        halfRestored();
+        await sync();
+        expect(told()).toHaveLength(1);
+        const first: any = dataState.deletedItems[0];
+        const half = (id: string) => {
+            saveRestoreClaim(id, { token: id + '_token', targetId: 'neighbor' });
+            return { ...clone(first), id, restoreClaim: { ...first.restoreClaim, token: id + '_token' } };
+        };
+        const second = half('source2');
+        dataState.deletedItems = [second, first];
+        await sync();
+        expect(told()).toHaveLength(2);
+        expect(told()[1]).toContain('ការស្តារ 2 មិនទាន់ចប់');
+        dataState.deletedItems = [first, second];
+        await sync();
+        expect(told(), 'លំដាប់ប្តូរ មិនមែនជារឿងថ្មី').toHaveLength(2);
+        dataState.deletedItems = [first, half('source3')];
+        await sync();
+        expect(told(), 'មួយចប់ មួយថ្មីមកជំនួស ➜ ចំនួនដដែល តែជារឿងថ្មី').toHaveLength(3);
+    });
+
     it('ស្ងាត់ពេលមិនមែនជារឿងរបស់ឧបករណ៍នេះ ៖ ឧបករណ៍ផ្សេងកំពុងស្តារ · ហាងផ្សេង · កំពុងស្តារនៅទីនេះ · ប្រភពជាប់សោ', async () => {
         halfRestored(); localStorage.removeItem('zoew_restore_intents_v1'); await sync(); expect(told(), 'ឧបករណ៍ផ្សេង').toEqual([]);
         halfRestored(); dataState.deletedItems[0].restoreClaim.token = 'taken_over'; await sync(); expect(told(), 'ឧបករណ៍ផ្សេងបន្តជំនួស').toEqual([]);

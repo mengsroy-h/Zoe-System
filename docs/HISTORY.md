@@ -707,6 +707,12 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 
 ## 🐛 ផ្នែក ២ — ប្រវត្តិកំហុស និងលេខដែលវាស់បាន (សម័យ React)
 
+### 2026-12-24 · សំណើម្ចាស់គម្រោង ៖ «Commit ថ្មី … វាស់ checker ចាប់បានទាំងអស់ … សូមមើលការងារអ្នកក្រែងប៉ះពាល់» (A911 · តេស្តតែប៉ុណ្ណោះ)
+
+> ផ្ទៀងលើកូដរួម (A823–A847 របស់ 2.50.299 + A848–A910) ៖ បន្ទាត់ដែល 2.50.299 បន្ថែមក្នុងកូដ App នៅគ្រប់ ហើយបន្ទាត់ដែលវាលុបមិនត្រឡប់មកវិញ។ តេស្តរបស់ 2.50.299 រត់ដោយមិនកែលើកូដរួម ៖ ឯកសារ 731 = 707 ឆ្លងកាត់ + 24 ដែលធ្លាក់ត្រង់ឥរិយាបថដែល A848–A908 ប្តូរដោយចេតនា (ពិនិត្យម្តងមួយឯកសារ)។
+
+- **A911 · មុខងារ ១៥ ដែលឈប់ធ្វើការហើយ តេស្តនៅតែបៃតង (ឧបករណ៍ · កូដ App មិនប្រែ)**៖ វិធី A825 លើមុខងារដែល A848–A910 ប៉ះ ៖ 410 ក្នុង 74 ឯកសារ = 376 ក្រហមដោយ Vitest + 10 ក្រហមដោយតេស្ត browser ពិត + 9 សមមូល (`() => {}` ឬតម្លៃលំនាំដើមដែលគ្មានអ្នកហៅ) + 15 ចន្លោះ។ ចន្លោះទាំង ១៥ ទទួលតេស្តដែលក្រហមពេលបិទមុខងារនោះ ៖ ចុច ២ ដង (ផ្ទាំងបើកយឺត · ប្រអប់វាយខាងក្រោយ · ប៊ូតុងតូចជាប់គ្នា) → `second-tap-browser.test.ts` · «រក្សាទុក» បិទខណៈកំពុងរក្សាទុក → `dialog-return-path.test.tsx` · cursor រង់ចាំក្រោមអេក្រង់ PIN → `activation-window.test.tsx` · ចុចប្រអប់ស្វែងរកចំពេលម៉ាស៊ីនស្កេនបញ្ជូន → `scanner-every-page.test.tsx` · «ដក» ដែល Server បដិសេធយឺត (សារ · claim · journal) → `late-commit-test` · ផ្ទាំងសួរ ៣ (Sign អានមិនបាន · ការកែតម្លៃ · ភស្តុតាងស្កេន) ដែលលក្ខខណ្ឌប្តូរពេលបើក → `palm-sign-outbox.test.tsx` · `price-operation-resume.test.ts` · `scan-evidence-owner-exit.test.tsx` · ផ្ទុក plugin ការជូនដំណឹងម្តងទៀត → `push-client.test.tsx` · ការស្តារពាក់កណ្តាលមួយចប់ មួយថ្មី → `restore-terminal-cancel.test.ts` · storage ឆ្លើយជាកំហុស → `auth-flow-race.test.ts`។ កូដសារ A909 · A910 ខូចម្តងមួយ ៖ ក្រហមគ្រប់កន្លែង លើកលែងសារ `auth/session-ended` ដែលឥឡូវមានតេស្ត → `staff-error-language.test.tsx`។
+
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ និងគ្រប់ជ្រុងជ្រោយ» (A854–A910 · ZoeW 2.50.300)
 
 > វាស់លើ App ពិតក្នុង Chromium · WebKit · Firefox ដោយម្រាមពិត (CDP · Chromium) · mouse · ក្តារចុច · ម៉ាស៊ីនស្កេនក្លែង ៖ ផ្ទាំង ៣៨ × ទំហំ ៦ × ភ្លឺ/ងងឹត · អូសបញ្ជីគ្រប់ផ្ទាំងដល់ចុង · ស្កេនក្នុងគ្រប់ផ្ទាំង និងគ្រប់ប្រអប់ដែល focus · Tab ជុំវិញគ្រប់ផ្ទាំង · ចុច ២ ដងលើគ្រប់ប៊ូតុង · បង្វិលអេក្រង់ពេលផ្ទាំងនីមួយៗបើក · ចុចឲ្យជាប់ · ម្រាម ២ · អក្សរជាន់គ្នាលើ ១០ ទំហំ × អក្សរ ១០០% និង ១៣០% · ថ្ងៃលក់ចៃដន្យដោយប៊ូតុងពិតលើទូរស័ព្ទ ២ គ្រឿង ជាមួយ Firebase emulator (rules ពិត) និង PostgreSQL ពិត ៖ ក្រោយជំហាននីមួយៗ ledger ថ្ងៃ/ខែ · registry · «យករួច» · អេក្រង់ទាំង ២ ផ្ទៀងជាមួយគំរូដាច់ដោយឡែក · ទូរស័ព្ទ ២ គ្រឿងចុចព្រមគ្នាលើកញ្ចប់ដដែល ឬម្នាក់បើកផ្ទាំងម្នាក់កែ · បណ្តាញយឺត 300 និង 1200ms (រក្សាទុកពីជួរស្កេន ៖ Firebase នៅ 300ms ≈ 5.2 · 11 · 16.6 វិនាទី សម្រាប់ ១ · ២ · ៣ Barcode ហើយនៅ 1200ms ≈ 20 វិនាទីក្នុងមួយ Barcode · Supabase 0.5–1.2 វិនាទី) · App បើកក្នុងផ្ទាំង browser ២ លើឧបករណ៍តែមួយ (ចូល · ចាកចេញ · Refresh · ផុតវគ្គ · លុយ និង Barcode ព្រមគ្នា) · បើក App ពេល Server ចូលគណនីយឺត ឬគាំង · Setup Link · ចុះឈ្មោះ · ភ្លេចពាក្យសម្ងាត់ (កូដ Edge Function ពិត) លើឧបករណ៍ថ្មី និងឧបករណ៍ដែលមិនទាន់ចូលគណនី។ បញ្ហាខាងក្រោមទាំងអស់ត្រូវបង្កើតឡើងវិញមុនកែ។
@@ -1239,7 +1245,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `keygen-supabase-admin-test` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `keylist-consistency-test` | ផ្នែក ១ | ផ្នែក ១ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `khmer-timezone-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ៤ · ផ្នែក ៨ |
-| `late-commit-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
+| `late-commit-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៩ |
 | `layout-check` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `layout-thrash` | ផ្នែក ២ | ផ្នែក ២ · ផ្នែក ៣ · ផ្នែក ៤ · ផ្នែក ៦ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `ledger-clamp-symmetry-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៤ · ផ្នែក ៧ · ផ្នែក ៩ |
@@ -1389,7 +1395,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `zto-sync-banner-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/account-session-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/activation-retry.test.ts` | — | ផ្នែក ៧ |
-| `tools/audit-tools/zoew/tests/activation-window.test.tsx` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/activation-window.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/adaptive-refresh.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/android-page-field-raise.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/android-signing-preflight.test.ts` | — | ផ្នែក ៩ |
@@ -1408,7 +1414,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/audit-lifecycle.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/audit-module-runtime-scope.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/audit-poison-reachability.test.ts` | — | ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/auth-flow-race.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/auth-flow-race.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/backend-modal-ownership.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/backend-switch-detach.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/backend-switch-late-sdk.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1472,6 +1478,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/deep-audit-wave4-zto-push-sign.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/deep-audit-wave5-platform-qa.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/device-info.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/dialog-return-path.test.tsx` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/discard-pending-writes.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/durable-connection-write.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/edit-pin-gates.test.tsx` | ផ្នែក ១ | ផ្នែក ៩ |
@@ -1634,7 +1641,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-idb.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-status-requestid.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-outbox-store-unit.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-report.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/palm-sign-reservation.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-restart.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1702,7 +1709,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/restore-merge-origin.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/restore-prepared-retry.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/restore-resync-read-gate.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/restore-terminal-cancel.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/restore-terminal-cancel.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/retry-shared-contract.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/revenue-rules-parity.pg.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/row-closed-at-stamp.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1714,7 +1721,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scan-evidence-live-lock.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-evidence-owner-exit-budget.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-evidence-owner-exit-provable.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/scan-evidence-owner-exit.test.tsx` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/scan-evidence-owner-exit.test.tsx` | ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-evidence.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-finalize-month-ring.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/scan-image-qr.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1744,7 +1751,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | ផ្នែក ១ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sdk-audit-clock-fixture.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/search-glide-hold.test.ts` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/secret-pem-redaction.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/seller-notices.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |
@@ -1768,7 +1775,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/shop-function-qa.test.tsx` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/shop-pending-cleanup.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/shop-refusal-report.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/static-checker-contracts.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-account-transport.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/supabase-account.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |

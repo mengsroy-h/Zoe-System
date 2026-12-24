@@ -468,6 +468,14 @@ async function scenarioRemoveLateAbort(mode) {
     check(world.daily().codDollar === 100 && world.daily().totalCount === 5, '⛔ លុយមិនប្រែ ពេល transaction មិន commit', world.daily());
     const live = world.getPath('zoew_scan_history_cod_dod/id_rm');
     check(!!live && live.barcodes.length === 2, 'barcode ទាំង ២ នៅដដែលក្នុងប្រវត្តិ', live && live.barcodes.length);
+    // ⛔ ផ្លូវបរាជ័យយឺត ៖ បុគ្គលិកត្រូវដឹង · សោត្រូវដោះ · server ឆ្លើយថា «មិន commit» ➜ journal លុប · ដាច់ (មិនដឹងលទ្ធផល) ➜ journal នៅជាភស្តុតាង
+    check(world.toasts.filter((t) => t.startsWith('⚠️ ដកកញ្ចប់ (AAA111) មិនបានជោគជ័យ!')).length === 1,
+        '⛔ បុគ្គលិកត្រូវបានប្រាប់ម្តងថា ការដកមិនបានជោគជ័យ', world.toasts);
+    check(!world.context.cleanupInFlight.has('id_rm') && world.context.liveTrashClaims.size === 0,
+        '⛔ សោការដកត្រូវបានដោះ (ដកម្តងទៀតបាន)', [Array.from(world.context.cleanupInFlight), world.context.liveTrashClaims.size]);
+    const kept = world.context.readCleanupJournal().length;
+    check(kept === (mode === 'lateAbort' ? 0 : 1),
+        mode === 'lateAbort' ? '⛔ server ឆ្លើយ «មិន commit» ➜ journal ត្រូវលុប' : '⛔ ដាច់ (មិនដឹងលទ្ធផល) ➜ journal ត្រូវនៅ', kept);
 }
 
 async function scenarioDelete(mode) {

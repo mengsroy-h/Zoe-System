@@ -1163,7 +1163,7 @@ describe('ឌ. A882 ៖ ចុចអេក្រង់ចំពេលម៉ា�
             search.value = '012';
             type(CODE.slice(0, cut), 8);
             search.focus();
-            tap(search);
+            expect([cut, tap(search).defaultPrevented], 'ការចុចចូលប្រអប់វាយ មិនត្រូវលុបចោល').toEqual([cut, false]);
             scan(CODE.slice(cut), 'Enter', 8);
             expect(['to search', cut, scanned.slice(), box().value, search.value]).toEqual(['to search', cut, [CODE], '', '012']);
             wait(5000);

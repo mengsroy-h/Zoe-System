@@ -31,6 +31,7 @@ import { setZtoPickupVerdict, ztoPickupStatus } from '../../../../ZoeW/src/featu
 import { act } from 'react';
 import { mount, step, unmount } from './native/react-harness';
 import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
+import { ASK_CHANGED_TEXT } from '../../../../ZoeW/src/ui/ask';
 import { LookupApiConfigModal } from '../../../../ZoeW/src/app/components/modals/LookupApiConfigModal';
 import { ZtoPalmSignModal } from '../../../../ZoeW/src/app/components/modals/ZtoPalmSignModal';
 import { openLookupApiConfigModal, saveLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
@@ -268,6 +269,31 @@ it('⛔ A848 លុបការងារ Sign អចិន្ត្រៃយ៍ 
     expect(disk.rows.size).toBe(2);
     expect(disk.rows.has(target.row.id)).toBe(false);
     expect(native).not.toHaveBeenCalled();
+    act(() => { unmount(); });
+});
+it('⛔ លុបការងារ Sign ដែលអានមិនបាន ៖ សួរក្នុង App · ត្រឡប់ក្រោយ ឬ PIN ប្តូរពេលផ្ទាំងសួរបើក ➜ នៅដដែល · យល់ព្រម ➜ លុប', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await ready(); await submitZtoPalmSign(); await settleOutbox();
+    const oldKey = await webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) as CryptoKey;
+    for (const { row } of await jobs()) {
+        const stored = disk.rows.get(row.id);
+        const old = await sealSignJob(stored.owner, oldKey, await openSignJob(stored, key));
+        stored.cipher = old.cipher; stored.iv = old.iv;
+    }
+    act(() => { mount(<AskModal />); });
+    const answer = async (id: string, meanwhile = () => {}) => {
+        uiState.toasts = [];
+        const run = discardUnreadablePalmSignJobs();
+        await vi.waitFor(() => expect(modalIsOpen('askModal')).toBe(true));
+        expect(uiState.askQuestion?.text).toContain('លុបការងារ Sign ៣ ');
+        meanwhile();
+        await act(async () => { document.getElementById(id)!.click(); await run; });
+        return [disk.rows.size, uiState.toasts.map((t: any) => t.msg).join('|')];
+    };
+    expect(await answer('askCancelBtn')).toEqual([3, '']);
+    expect(await answer('askYesBtn', () => { securityState.lookupSecretKey = oldKey; })).toEqual([3, ASK_CHANGED_TEXT]);
+    securityState.lookupSecretKey = key;
+    expect(await answer('askYesBtn')).toEqual([0, '✅ បានលុបការងារ Sign ៣ ដែលអានមិនបាន។']);
     act(() => { unmount(); });
 });
 it('លុបការងារ Sign ដែលអានមិនបាន ៖ សួរ PIN មុន · ការងារដែលប្រែក្នុងពេលសួរ មិនត្រូវលុប ហើយប្រាប់ចំនួនដែលលុបបាន', async () => {

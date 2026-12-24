@@ -47,7 +47,9 @@ beforeAll(async () => {
                     dataState.scanHistory = [{ id: 'L1', phone: '012345678', cod: 5, dod: 1, price: 6, count, isClosed: false, scanDate: day, createdAt: Date.now(),
                         barcodes: Array.from({ length: count }, (_, i) => ({ code: 'SPXKH0277100' + (10000 + i), cod: 5, dod: 1, locker: 'A1', isClosed: false, isDeducted: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')' })) }];
                     const page = createElement('button', { id: 'under', style: { position: 'fixed', inset: 0, width: '100%', height: '100%' }, onClick: () => window.under.push('row') }, '');
-                    flushSync(() => createRoot(document.getElementById('root')).render(createElement('div', null, page, createElement(ViewListModal), createElement(AskModal), createElement(CallMarkModal), createElement(ScanQueueModal))));
+                    const near = ['near1', 'near2'].map((id, i) => createElement('button', { id, key: id, style: { position: 'fixed', left: 20 + 32 * i, top: 20, width: 30, height: 30 }, onClick: () => window.under.push(id) }));
+                    const field = createElement('input', { id: 'field', style: { position: 'fixed', left: -500, top: 0, width: 80, height: 40 } });
+                    flushSync(() => createRoot(document.getElementById('root')).render(createElement('div', null, page, near, field, createElement(ViewListModal), createElement(AskModal), createElement(CallMarkModal), createElement(ScanQueueModal))));
                     startGlobalDismissals(createLifecycleScope());
                 }
                 export const openList = () => openViewListModal('L1');
@@ -187,6 +189,45 @@ for (const kind of ['finger', 'mouse'] as const) {
             await lab.press(at.x, at.y);
             await settle(lab);
             expect({ shown: await lab.shown(), under: await lab.under() }).toEqual({ shown: [], under: 2 });
+        }), 60000);
+
+        it('⛔ ផ្ទាំងបើកយឺត (300ms ក្រោយការចុច) ➜ ការចុចទី ២ ដែលមកភ្លាមក្រោយផ្ទាំងបើក មិនបិទវាទេ', () => withLab(kind, async (lab) => {
+            await lab.call('openMark');
+            await settle(lab);
+            const at = await lab.centre('#callMarkModal .btn-cancel');
+            await lab.call('close', 'callMarkModal');
+            await lab.page.waitForTimeout(520);
+            await lab.press(at.x, at.y);
+            await lab.page.waitForTimeout(300);
+            const opened = await lab.page.evaluate(() => { (window as any).lab.openMark(); return performance.now(); });
+            await lab.page.waitForTimeout(120);
+            await lab.press(at.x, at.y);
+            const downs: number[] = await lab.page.evaluate(() => (window as any).downs.slice(-2));
+            expect(downs[1] - downs[0], 'ការចុចទី ២ ត្រូវហួសពេលរបស់ការចុចទី ១ ទើបការវាស់មានន័យ').toBeGreaterThan(400);
+            if (downs[1] - opened > FAST_GAP_MS) throw new TooSlow('ការចុចទី ២ មកក្រោយផ្ទាំងបើក ' + Math.round(downs[1] - opened) + 'ms');
+            await settle(lab);
+            expect({ shown: await lab.shown(), under: await lab.under() }).toEqual({ shown: ['callMarkModal'], under: 1 });
+        }), 60000);
+
+        it('⛔ ការចុចទី ២ ធ្លាក់លើប្រអប់វាយខាងក្រោយ ➜ មិន focus (ក្តារចុចមិនលោតឡើង) · ចុចក្រោយឃើញ ➜ focus', () => withLab(kind, async (lab) => {
+            const focused = () => lab.page.evaluate(() => (document.activeElement as HTMLElement | null)?.id || '');
+            await lab.call('openMark');
+            await settle(lab);
+            const at = await lab.centre('#callMarkModal .btn-cancel');
+            await lab.page.evaluate(({ x, y }) => { Object.assign(document.getElementById('field')!.style, { left: x - 40 + 'px', top: y - 20 + 'px' }); }, at);
+            await lab.twice(at);
+            await settle(lab);
+            expect({ shown: await lab.shown(), focused: await focused() === 'field' }).toEqual({ shown: [], focused: false });
+            await lab.page.waitForTimeout(200);
+            await lab.press(at.x, at.y);
+            await settle(lab);
+            expect(await focused()).toBe('field');
+        }), 60000);
+
+        it('ខ្សែបញ្ច្រាស ៖ ប៊ូតុងតូច ២ ជាប់គ្នា ចុចលឿនមួយម្តង ➜ បានទាំង ២ (គ្មានអ្វីរំកិលក្រោមម្រាម)', () => withLab(kind, async (lab) => {
+            await lab.twice({ x: 35, y: 35 }, { x: 67, y: 35 });
+            await settle(lab);
+            expect(await lab.page.evaluate(() => (window as any).under)).toEqual(['near1', 'near2']);
         }), 60000);
 
         it('ខ្សែបញ្ច្រាស ៖ ក្រោយការចុចទី ២ ត្រូវរំលង ➜ ក្តារចុច និងការចុចបន្ទាប់ដើរធម្មតា', () => withLab(kind, async (lab) => {

@@ -36,16 +36,18 @@ const pn = vi.hoisted(() => {
  *    mock ជា object ធម្មតា (គ្មាន `then`) បាំងថ្នាក់នេះទាំងស្រុង ➜ mock ត្រូវចម្លងឥរិយាបថនោះ ហើយតេស្ត
  *    «Capacitor ពិតជា thenable» ផ្ទៀងថា mock នៅស្មោះនឹង `@capacitor/core` ដែលដំឡើង។
  */
-vi.mock('@capacitor/push-notifications', () => ({
-    PushNotifications: new Proxy(pn, {
+const pluginLoad = vi.hoisted(() => ({ fails: false }));
+vi.mock('@capacitor/push-notifications', () => {
+    const plugin = new Proxy(pn, {
         get(target, prop) {
             if (prop === '$$typeof') return undefined;
             if (prop === 'toJSON') return () => ({});
             if (typeof prop === 'string' && prop in target) return (target as any)[prop];
             return () => Promise.reject(new Error('"PushNotifications.' + String(prop) + '()" is not implemented on android'));
         }
-    })
-}));
+    });
+    return { get PushNotifications() { if (pluginLoad.fails) throw new Error('plugin chunk did not load'); return plugin; } };
+});
 
 import { dataState, firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
@@ -611,6 +613,22 @@ describe('APK (FCM)', () => {
         const cleared = await Promise.race([clearNotifications().then(() => 'settled'), new Promise((r) => setTimeout(() => r('hang'), 1000))]);
         expect(cleared).toBe('settled');
         expect(pn.removeAllDeliveredNotifications).toHaveBeenCalled();
+    });
+
+    it('⛔ ផ្ទុក plugin មិនបានម្តង ➜ ប្រាប់ថាមានកំហុស · ចុច «បើក» ម្តងទៀត ➜ បើកបាន (មិនជាប់កំហុសចាស់រហូតបិទ App)', async () => {
+        stubServer();
+        pushRuntime.nativeModule = null;
+        pluginLoad.fails = true;
+        try {
+            expect(await enablePush()).toBe(false);
+            expect([uiState.pushStatus, pn.requestPermissions.mock.calls.length, pn.register.mock.calls.length]).toEqual(['error', 0, 0]);
+        } finally {
+            pluginLoad.fails = false;
+        }
+        expect(await enablePush()).toBe(true);
+        expect(pn.register).toHaveBeenCalledTimes(1);
+        await pn.listeners.registration({ value: 'fcmToken:' + 'r'.repeat(40) });
+        await vi.waitFor(() => expect(uiState.pushStatus).toBe('on'));
     });
 
     it('⛔ NATIVE-1 ៖ ប្រអប់សុំសិទ្ធិ Android (Activity pause ➜ resume) មិនចាក់សោ App · សិទ្ធិមានរួច (គ្មានប្រអប់) ➜ មិនបើកការលើកលែង', async () => {

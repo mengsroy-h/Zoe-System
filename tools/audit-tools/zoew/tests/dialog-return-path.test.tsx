@@ -1,6 +1,7 @@
 // បោះបង់ក្នុងផ្ទាំងកូន ➜ ត្រឡប់ទៅបញ្ជីដែលបើកវា ហើយមិនទុកគោលដៅចាស់ឲ្យការបញ្ជាក់លើកក្រោយ
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { EditBarcodePriceModal } from '../../../../ZoeW/src/app/components/modals/EditBarcodePriceModal';
+import { EditPhoneModal } from '../../../../ZoeW/src/app/components/modals/EditPhoneModal';
 import { PermanentDeleteWarningModal } from '../../../../ZoeW/src/app/components/modals/PermanentDeleteWarningModal';
 import { RecentlyDeletedModal } from '../../../../ZoeW/src/app/components/modals/RecentlyDeletedModal';
 import { RestoreWarningModal } from '../../../../ZoeW/src/app/components/modals/RestoreWarningModal';
@@ -8,6 +9,7 @@ import { ViewListModal } from '../../../../ZoeW/src/app/components/modals/ViewLi
 import { fieldValue } from '../../../../ZoeW/src/app/refs';
 import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { closeEditBarcodeModal, openEditBarcodePriceModal, openViewListModal } from '../../../../ZoeW/src/features/barcode-ops';
 import { cancelPermanentDelete, executePermanentDelete, executeRestoreItem, promptPermanentDelete } from '../../../../ZoeW/src/features/restore';
 import { cancelRestoreItem, openRecentlyDeletedModal, promptRestoreDeletedItem } from '../../../../ZoeW/src/features/trash';
@@ -24,7 +26,7 @@ beforeEach(() => {
     Object.assign(uiState, { modalDisplay: {}, modalStack: [], isModalOpen: false, activeParentItemId: null, activeEditingBarcode: null, pendingPermanentDeleteId: null });
     localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/TEST/exec?code={barcode}' }));
     Object.assign(dataState, { scanHistory: [parcel('row1')], deletedItems: [{ ...parcel('gone1'), deletedAt: 2, trashReason: 'delete' }] });
-    mount(<><ViewListModal /><EditBarcodePriceModal /><RecentlyDeletedModal /><RestoreWarningModal /><PermanentDeleteWarningModal /></>);
+    mount(<><ViewListModal /><EditBarcodePriceModal /><EditPhoneModal /><RecentlyDeletedModal /><RestoreWarningModal /><PermanentDeleteWarningModal /></>);
 });
 afterEach(() => { unmount(); localStorage.clear(); Object.assign(dataState, { scanHistory: [], deletedItems: [] }); Object.assign(uiState, { modalDisplay: {}, modalStack: [], isModalOpen: false }); });
 
@@ -37,6 +39,17 @@ it('កែតម្លៃ ➜ បោះបង់ ➜ ត្រឡប់ទៅប
     expect(open()).toEqual(['viewListModal']);
     expect(document.getElementById('viewListModal')!.textContent).toContain(CODE);
 });
+
+it.each([['កែតម្លៃ', 'editPriceBusy', 'editBcSaveBtn'], ['កែលេខទូរស័ព្ទ', 'editPhoneBusy', 'editPhoneSaveBtn']] as const)(
+    '%s ៖ កំពុងរក្សាទុក ➜ «រក្សាទុក» ចុចមិនបាន · ចប់ ➜ ចុចបានវិញ · ផ្ទាំងម្ខាងទៀតមិនប៉ះពាល់', (_name, field, button) => {
+        const off = (id: string) => (document.getElementById(id) as HTMLButtonElement).disabled;
+        const other = button === 'editBcSaveBtn' ? 'editPhoneSaveBtn' : 'editBcSaveBtn';
+        expect([off(button), off(other)]).toEqual([false, false]);
+        step(() => { viewState[field] = {}; });
+        expect([off(button), off(other)]).toEqual([true, false]);
+        step(() => { viewState[field] = null; });
+        expect([off(button), off(other)]).toEqual([false, false]);
+    });
 
 it('លុបជាអចិន្ត្រៃយ៍ ➜ បោះបង់ ➜ ត្រឡប់ទៅធុងសំរាម · ការបញ្ជាក់យឺតមិនលុបកញ្ចប់ដែលបានបោះបង់', async () => {
     step(openRecentlyDeletedModal);

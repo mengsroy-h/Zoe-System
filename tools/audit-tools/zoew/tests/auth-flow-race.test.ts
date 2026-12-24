@@ -352,6 +352,16 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
     await vi.advanceTimersByTimeAsync(120000); await turn();
     expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length }).toEqual({ deleted: 0, reloaded: 0 });
   });
+  it('⛔ A884 ៖ storage ឆ្លើយមកជាកំហុស (មិនគាំង) ➜ នៅតែមិនលុបការចូលគណនី មិន reload', async () => {
+    const storage = authStorage(() => true);
+    const count = () => { const req: any = {}; Promise.resolve().then(() => req.onerror?.({ preventDefault() {} })); return req; };
+    const db = { close: vi.fn(), transaction: () => ({ objectStore: () => ({ count }) }) };
+    storage.open.mockImplementation(() => { const req: any = { result: db }; Promise.resolve().then(() => req.onsuccess?.({ preventDefault() {} })); return req; });
+    firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(58000); await turn();
+    expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length }).toEqual({ deleted: 0, reloaded: 0 });
+    expect(db.close, 'ការតភ្ជាប់ដែលបើកសួរ ត្រូវបិទវិញ').toHaveBeenCalled();
+  });
   it('A884 ៖ SDK មិនឆ្លើយសូម្បីក្រោយពិដានរបស់វាចប់ ➜ reload ១ ដងដោយមិនលុបការចូលគណនី · នៅមិនឆ្លើយទៀត ➜ ផ្ទាំងចូលគណនី', async () => {
     const storage = authStorage(() => true);
     firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;

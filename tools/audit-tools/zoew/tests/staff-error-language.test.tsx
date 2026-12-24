@@ -62,6 +62,14 @@ describe('ចូលគណនីលើហាង Firebase', () => {
         expect(refused.code).toBe(code);
     });
 
+    it('ចូលម្តងទៀតមុនលើកមុនចប់ ➜ លើកមុនបញ្ចប់ដោយសារខ្មែរ (កូដ auth/session-ended នៅដដែល)', async () => {
+        const auth = {}, owned = sdk({ signIn: refusal('auth/invalid-credential') });
+        const earlier = owned.signInWithEmailAndPassword(auth, 'a@example.test', 'x').catch((e: any) => e);
+        const later = owned.signInWithEmailAndPassword(auth, 'b@example.test', 'x').catch((e: any) => e);
+        expect([(await earlier).code, (await later).code]).toEqual(['auth/session-ended', 'auth/invalid-credential']);
+        forStaff((await earlier).message);
+    });
+
     it('កំហុសគ្មានកូដ ➜ នៅតែប្រាប់ជាខ្មែរ', async () => {
         const refused = await sdk({ signIn: new Error('Cannot read properties of undefined') }).signInWithEmailAndPassword({}, 'a@example.test', 'x').catch((e: any) => e);
         forStaff(refused.message);

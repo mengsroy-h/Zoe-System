@@ -309,6 +309,15 @@ describe('⛔ A895 ៖ cursor និងការស្កេន', () => {
         expect(document.activeElement).toBe(box());
     });
 
+    it('⛔ App ចាក់សោ ➜ cursor មិនចូលប្រអប់ Key ក្រោមអេក្រង់ PIN · ដោះសោ ➜ ចូល', async () => {
+        step(() => { securityState.appIsLocked = true; });
+        await run(() => license.proceedAfterLogin(user(), firebaseState.authGeneration));
+        expect(isOpen()).toBe(true);
+        expect(document.activeElement).not.toBe(box());
+        step(() => { securityState.appIsLocked = false; });
+        expect(document.activeElement).toBe(box());
+    });
+
     it('⛔ ទូរស័ព្ទ ➜ មិនលោត keyboard ពីលើផ្ទាំងដោយខ្លួនឯង', async () => {
         agent = ANDROID;
         await run(() => license.proceedAfterLogin(user(), firebaseState.authGeneration));

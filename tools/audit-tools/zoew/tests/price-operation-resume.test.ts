@@ -2,7 +2,11 @@
 // ➜ ការផ្ទុកឡើងវិញ · ចម្លើយបាត់ · ឧបករណ៍ផ្សេងនៃគណនីដដែល បញ្ចប់វាម្តងគត់ · marker ចាស់ (protocol មុន) មានផ្លូវចេញម្ចាស់ដោយមិនកែប្រាក់។
 import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
 import { refTo } from '../../../../ZoeW/src/app/refs';
+import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
+import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
+import { ASK_CHANGED_TEXT } from '../../../../ZoeW/src/ui/ask';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
@@ -14,6 +18,7 @@ import * as priceOperation from '../../../../ZoeW/src/services/price-operation';
 import { withConnectionOwnership } from '../../../../ZoeW/src/services/connection-flow';
 import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
 import { acceptFixtureSession } from './helpers/accepted-session';
+import { mount, step, unmount } from './native/react-harness';
 
 const H = 'zoew_scan_history_cod_dod', D = 'zoew_daily_revenue_cod_dod', M = 'zoew_monthly_revenue_cod_dod';
 const HOST = 'https://price-resume.firebaseio.com';
@@ -186,6 +191,34 @@ describe('ការកែតម្លៃដែលត្រូវរំខាន 
             .toEqual({ cod: 10, phase: 'settled', outcome: 'compensated', money: [[20, 0, 1], [20, 0, 1]] });
         expect((window as any).ZoeErrors.capture.mock.calls.map((call: any[]) => [call[1].zone, call[1].context, call[1].protocol, call[1].choice]))
             .toEqual([['money', 'settleStuckPriceOperations', 'legacy', 'compensated']]);
+    });
+
+    it('⛔ ☰ ផ្លូវចេញម្ចាស់ សួរក្នុង App ៖ ត្រឡប់ក្រោយ ➜ មិនប៉ះ · ឧបករណ៍ផ្សេងបញ្ចប់រួចពេលផ្ទាំងសួរបើក ➜ ប្រាប់ថាទិន្នន័យប្តូរ · យល់ព្រម ➜ បញ្ចប់', async () => {
+        seed(row(10, marker(legacyToken, 'admitted')), 20);
+        await afterGrace();
+        resetServerClock(); acceptServerClockOffset(0, null, false);
+        firebaseState.sessionExpiryCheck = 'live';
+        const native = vi.fn(() => true);
+        vi.stubGlobal('confirm', native);
+        mount(createElement(AskModal));
+        const answer = async (id: string, meanwhile = () => {}) => {
+            uiState.toasts = [];
+            const run = resolvePriceOperations();
+            await vi.waitFor(() => expect(modalIsOpen('askModal')).toBe(true));
+            step(() => {});
+            expect(uiState.askQuestion?.text).toContain('បញ្ចប់ការកែតម្លៃដែលជាប់ 1?');
+            meanwhile();
+            step(() => document.getElementById(id)!.click());
+            return [await run, serverRow().pricePending.phase];
+        };
+        try {
+            expect(await answer('askCancelBtn')).toEqual([false, 'admitted']);
+            expect(await answer('askYesBtn', () => { dataState.scanHistory = [{ ...row(10), id: 'itemI' }] as any; })).toEqual([false, 'admitted']);
+            expect(uiState.toasts.map((t: any) => t.msg)).toEqual([ASK_CHANGED_TEXT]);
+            syncView();
+            expect(await answer('askYesBtn')).toEqual([true, 'settled']);
+            expect(native).not.toHaveBeenCalled();
+        } finally { unmount(); resetServerClock(); }
     });
 
     it('marker ចាស់ history ➜ ផ្លូវចេញ settle committed (rules មិនឲ្យត្រឡប់) មិនកែប្រាក់', async () => {

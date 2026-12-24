@@ -398,6 +398,37 @@ describe('របា Tab ↔ ការរមូររបស់អ្នកប្�
         expect(uiState.chromeHidden).toBe(false);
     });
 
+    for (const [where, standalone] of [['Android · PC', false], ['iOS Home Screen + trackpad', true]] as const) it(`⛔ mouse (${where}) ៖ របាលាក់ · បញ្ជីនៅកំពូលរួច (បញ្ជីខ្លី គ្មានអ្វីរមូរ) ➜ កង់ឡើង ➜ លេច · កង់ចុះ · ផ្តេក · បញ្ជីមិននៅកំពូល · ក្នុងផ្ទាំង · អេក្រង់ ≥ 992px ➜ នៅលាក់ (A929)`, async () => {
+        const wheel = (el: Element, deltaY: number) => {
+            el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY }));
+            uiState.flush();
+            return uiState.chromeHidden;
+        };
+        const modal = document.createElement('div');
+        modal.className = 'modal';
+        modal.innerHTML = '<p></p>';
+        setStandalone(standalone);
+        try {
+            await settleAt(500);
+            await hideBar();
+            expect(wheel(list, -120)).toBe(true);
+            await settleAt(0);
+            await hideBar();
+            pagesEl.appendChild(modal);
+            expect(wheel(list, 120)).toBe(true);
+            expect(wheel(list, 0)).toBe(true);
+            expect(wheel(modal.firstElementChild!, -120)).toBe(true);
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: 992 });
+            expect(wheel(list, -120)).toBe(true);
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: 412 });
+            expect(wheel(list, -120)).toBe(false);
+        } finally {
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: 412 });
+            modal.remove();
+            setStandalone(false);
+        }
+    });
+
     it('⛔ iOS ៖ scroller ពីរឆ្លាស់គ្នាក្នុងការអូសតែមួយ ➜ ចម្ងាយបញ្ជីមិនត្រូវលុប ➜ លាក់', async () => {
         const other = fakeScroller(pagesEl);
         await settle(other, 3000);

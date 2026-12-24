@@ -25,7 +25,7 @@ import { byId, mount, step, unmount } from './native/react-harness';
 
 const KHMER = /[\u1780-\u17FF]/;
 // ឈ្មោះដែលបុគ្គលិកឃើញលើអេក្រង់ ឬកូដកំហុសសម្រាប់អ្នកជំនួយ មិនមែនប្រយោគអង់គ្លេស
-const NAMES = /Google Sheet|Apps Script|API_KEY|README|Customers|invalid-money|\(auth\/[a-z-]+\)|\b(?:API|URL|HTTP|PIN|COD|DOD|Sheet|Server|Barcode|Timeout|tab)\b/g;
+const NAMES = /Google Sheet|Apps Script|API_KEY|README|Customers|invalid-money|Deploy|Web app|Who has access|Anyone|\(auth\/[a-z-]+\)|\b(?:API|URL|HTTP|PIN|COD|DOD|Sheet|Server|Barcode|Timeout|tab)\b/g;
 const english = (text: string) => String(text).replace(NAMES, '').match(/[A-Za-z]{3,}/g) || [];
 const forStaff = (text: string) => {
     expect(text).toMatch(KHMER);
@@ -124,6 +124,12 @@ describe('Google Sheet', () => {
         const shown = await pullTable(answer({ error, scriptVersion: 3 }));
         forStaff(shown);
         expect(shown).toMatch(says);
+    });
+
+    it('តារាងអតិថិជន ៖ Google ឆ្លើយជាទំព័រ «ចូលគណនី» ជំនួសទិន្នន័យ ➜ ប្រាប់ឲ្យពិនិត្យ Deploy', async () => {
+        const says = await pullTable(vi.fn(async () => new Response('<!DOCTYPE html><html><title>Sign in - Google Accounts</title></html>')));
+        forStaff(says);
+        expect(says).toMatch(/«Who has access» ជា Anyone/);
     });
 
     it.each(OFFLINE)('«🔌 API» សាកល្បង ៖ ភ្ជាប់មិនបាន (%s) ➜ ប្រាប់ជាខ្មែរ', async (_browser, text) => {

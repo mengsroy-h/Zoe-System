@@ -14,6 +14,7 @@ import { applyCurrentFilter } from './monthly-report';
 import { forgetRememberedLogin, loginBackendScope, rememberLogin } from './login-memory';
 import { forgetLoginPassword, rememberLoginPassword, rememberPasswordPrefIsOff, setRememberPasswordPref } from './password-memory';
 import { LOCAL_LOGOUT_UNPERSISTED_TOAST, armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, showLoginModalWithPrefill } from './session';
+import { noteShopDevice } from './shop-device';
 import { renderRecentlyDeleted } from './trash';
 import { detachDatabaseListeners, resetDbListenerHealthState, updateRecentPhonesList } from '../services/db-listeners';
 import { showLiveToast, showToast } from '../ui/toast';
@@ -261,6 +262,7 @@ export function performLogin(email, password, rememberMe, rememberPassword = !re
             acceptedLogoutIntents.set(loginAuth, { user: userCredential.user, scope: scopeAtLogin,
                 current: localLogoutIntent.witness(scopeAtLogin, userCredential.user.uid, logoutIntentAtLogin) });
             if (typeof loginFb.resumeAcceptedSession === 'function') loginFb.resumeAcceptedSession(loginAuth);
+            noteShopDevice().then((noted) => noted || noteShopDevice());
             firebaseState.autoLoginAttempted = false;
 
             if (rememberMe) {

@@ -28,6 +28,7 @@ const SCRIPT_REFUSAL_TEXT = {
 
 export function customerTableFailureText(error) {
     if (error && error.message === 'Customer table fetch timed out') return 'អស់ពេល (Timeout)';
+    if (error && error.name === 'SyntaxError') return 'ចម្លើយមិនមែនជាទិន្នន័យ — សូមពិនិត្យ URL (Google Sheet ៖ Deploy ជា Web app ហើយ «Who has access» ជា Anyone)';
     const said = fetchFailureText(error);
     const known = Object.keys(SCRIPT_REFUSAL_TEXT).find((code) => said.indexOf(code) === 0);
     return known ? SCRIPT_REFUSAL_TEXT[known] : said;

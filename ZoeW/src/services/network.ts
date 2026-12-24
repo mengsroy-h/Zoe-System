@@ -271,6 +271,11 @@ export function fetchWithTimeout(url, options, ms, timeoutMsg, readBody?): Promi
     });
 }
 
+export function fetchFailureText(error) {
+    if (error && error.name === 'TypeError') return 'ភ្ជាប់មិនបាន — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត (បើអ៊ីនធឺណិតល្អ សូមពិនិត្យ URL)';
+    return String((error && error.message) || error || '');
+}
+
 export function retryAsync(fn, attempts, delayMs, lease = null) {
     const run = (remaining, delay) => {
         if (lease && !lease.current()) return Promise.reject(Object.assign(new Error('Connection session changed'), { code: 'CONNECTION_SCOPE_CHANGED', noRetry: true }));

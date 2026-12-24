@@ -45,6 +45,25 @@ it.each([['KH0000000002', 1], ['  kh0000000001 ', 0], ['98765', 1], ['12.5', 0],
     expect(shown(query)).toEqual([all[index]]);
 });
 
+// A910 · លេខទូរស័ព្ទក្នុងប្រអប់នេះ ប្រើច្បាប់ដូចប្រអប់ ៥ ផ្សេងទៀត (phone-search-boxes.test.ts) ហើយការស្វែងរកតាមតម្លៃនៅដដែល
+it.each([
+    ['Sheet បានបាត់លេខ 0 ខាងមុខ (ក្រឡាជាចំនួន)', 12345678, '012345678'],
+    ['Sheet បានបាត់លេខ 0 ខាងមុខ · +855', 12345678, '+855 12 345 678'],
+    ['Sheet រក្សា +855', '+855 12 345 678', '012345678'],
+    ['មានដកឃ្លាទាំង ២ ខាង', '012 345 678', '012-345-678'],
+    ['ចំណុច', '012345678', '012.345.678'],
+    ['លេខខ្មែរ', '012345678', '០១២ ៣៤៥'],
+    ['ក្រឡា Sheet ជាលេខខ្មែរ', '០១២៣៤៥៦៧៨', '012345']
+])('%s ➜ រកឃើញលេខនោះ', (_case, phone, query) => {
+    lookupState.customerDataTableRows = [{ barcode: 'KH1', phone, cod: 0, dod: 0 }, { barcode: 'KH2', phone: '098765432', cod: 0, dod: 0 }] as any;
+    expect(shown(query).map((row) => row[0])).toEqual(['KH1']);
+});
+
+it.each([['12.5', ['KH1']], ['12.', ['KH1']], ['១២.៥', ['KH1']], ['kh២', ['KH2']], ['គ្មាន', ['KH3']]])('ស្វែងរក «%s» ➜ មិនយកលេខទូរស័ព្ទដែលមានលេខដូចតម្លៃ', (query, codes) => {
+    lookupState.customerDataTableRows = [{ barcode: 'KH1', phone: '098000000', cod: 12.5, dod: 0 }, { barcode: 'KH2', phone: '0881250000', cod: 0, dod: 0 }, { barcode: 'KH3', phone: 'គ្មានលេខ', cod: 0, dod: 0 }] as any;
+    expect(shown(query).map((row) => row[0])).toEqual(codes);
+});
+
 it('គ្មានទិន្នន័យ ខុសពី រកមិនឃើញ', () => {
     expect(shown('ZZZ')).toEqual([['រកមិនឃើញ']]);
     lookupState.customerDataTableRows = null;

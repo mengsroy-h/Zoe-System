@@ -5747,6 +5747,9 @@
     "tools/audit-tools/zoew/tests/keygen-supabase-tab.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/staff-error-language.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/store-bindings.test.tsx": {
       "policy": "zoew-self-verification"
     },

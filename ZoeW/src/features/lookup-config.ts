@@ -13,7 +13,7 @@ import { refreshZtoListSyncUi } from './zto-list-sync';
 import { restoreScanQueue } from './scan-queue';
 import { clearZtoPickupStatusStore, refreshZtoAutoCloseUi } from './zto-status';
 import { decryptLookupSecret, encryptLookupSecret } from '../services/crypto';
-import { fetchWithTimeout } from '../services/network';
+import { fetchFailureText, fetchWithTimeout } from '../services/network';
 import { resolveNativeApiUrl } from '../platform/native';
 import { lookupUrlSecretParams, lookupUrlSplitKey, lookupUrlWithKey } from '../services/setup-lookup';
 import { effectiveZtoTrashMode, lastSeenShopZtoTrashMode, markZtoTrashMode, pruneZtoTrashMode, withdrawLeftZtoTrashModes, withdrawZtoTrashMode } from '../services/zto-trash-mode';
@@ -315,7 +315,7 @@ export async function testLookupApiConfig(btnEl?) {
         const slowNote = testIsZto
             ? "អស់ពេល (Timeout) — មិនទាន់ទទួលបានចម្លើយពី ZTO។ សូមពិនិត្យបណ្ដាញ ហើយសាកល្បងម្ដងទៀត"
             : "អស់ពេល (Timeout) — Google Apps Script ដំបូងអាចយឺត (cold start), សូមសាកល្បងម្តងទៀត ឬពិនិត្យ URL/ការតភ្ជាប់អ៊ីនធឺណិត";
-        alert("❌ បរាជ័យក្នុងការភ្ជាប់៖ " + (timedOut ? slowNote : e.message));
+        alert("❌ បរាជ័យក្នុងការភ្ជាប់៖ " + (timedOut ? slowNote : fetchFailureText(e)));
     } finally {
         progressTimers.forEach((timer) => clearTimeout(timer));
         if (generation === lookupTestGeneration) viewState.lookupTestBusy = false;

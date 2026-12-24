@@ -714,9 +714,10 @@ scenario('ការទាញតារាង API ធម្មតាក៏ retry H
         withReact(ctx);
         ['lookupApiIsZto', 'lookupApiIsPalm', 'lookupApiIsAppsScript', 'lookupApiSendsHeader',
             'lookupApiSupportsList', 'buildCustomerListApiUrl',
-            'retryTransientLookupResponse', 'noteSheetScriptVersion', 'retryAsync'].forEach((name) => {
+            'retryTransientLookupResponse', 'noteSheetScriptVersion', 'retryAsync', 'fetchFailureText', 'customerTableFailureText'].forEach((name) => {
             vm.runInContext(sliceFn(name), ctx);
         });
+        vm.runInContext(/const SCRIPT_REFUSAL_TEXT = \{[^}]*\};/.exec(SRC)[0], ctx);
         ['lookupSecretLocked', 'lookupKeyedUrl', 'lookupUrlWithKey'].forEach((n) => { const helper = sliceFn(n); if (helper) vm.runInContext(helper, ctx); });
         vm.runInContext(listSrc, ctx);
         return ctx;

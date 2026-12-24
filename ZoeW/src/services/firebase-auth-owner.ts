@@ -7,6 +7,26 @@ const AUTH_STORAGE_TRIAL_KEY = '__sak';
 
 export const AUTH_STORAGE_CEILING_MS = 2000;
 
+const CREDENTIAL_TEXT = 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ';
+const UNREACHABLE_TEXT = 'ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត';
+const SESSION_MOVED_TEXT = 'វគ្គក្នុងឧបករណ៍នេះបានប្រែប្រួល — សូមចូលប្រព័ន្ធម្ដងទៀត។';
+const SIGN_IN_FAILURE_TEXT: Record<string, string> = {
+    'auth/invalid-credential': CREDENTIAL_TEXT,
+    'auth/wrong-password': CREDENTIAL_TEXT,
+    'auth/user-not-found': CREDENTIAL_TEXT,
+    'auth/invalid-email': 'អ៊ីមែលសរសេរមិនត្រឹមត្រូវ — សូមពិនិត្យអក្សរ ហើយសាកម្តងទៀត',
+    'auth/user-disabled': 'គណនីនេះត្រូវបានបិទ — សូមទាក់ទងអ្នកលក់',
+    'auth/too-many-requests': 'ព្យាយាមញឹកពេក — សូមរង់ចាំបន្តិច ហើយសាកម្តងទៀត',
+    'auth/network-request-failed': UNREACHABLE_TEXT,
+    'auth/timeout': UNREACHABLE_TEXT,
+    'auth/login-blocked': SESSION_MOVED_TEXT
+};
+
+function signInFailure(error) {
+    const code = String((error && error.code) || '');
+    return Object.assign(new Error(SIGN_IN_FAILURE_TEXT[code] || 'សូមសាកម្តងទៀត' + (code ? ' (' + code + ')' : '')), { code });
+}
+
 function askAuthStorage(mode: IDBTransactionMode): Promise<'works' | 'refused' | 'silent'> {
     return new Promise((resolve) => {
         setTimeout(() => resolve('silent'), AUTH_STORAGE_CEILING_MS);
@@ -49,7 +69,7 @@ export function withFirebaseAuthOwnership(sdk) {
         if (!owner) { owner = { generation: 0, tail: Promise.resolve(), tabOnly: safeStoreGet(appSessionStore, LOGIN_TAB_ONLY_KEY) !== null }; owners.set(auth, owner); }
         return owner as { generation: number; tail: Promise<void>; tabOnly: boolean };
     };
-    const ended = () => Object.assign(new Error('Authentication operation ended'), { code: 'auth/session-ended' });
+    const ended = () => Object.assign(new Error(SESSION_MOVED_TEXT), { code: 'auth/session-ended' });
     return Object.assign({}, sdk, {
         __authOwnershipResolved: true,
         async setPersistence(auth, persistence) {
@@ -57,7 +77,8 @@ export function withFirebaseAuthOwnership(sdk) {
             const tabOnly = persistence === sdk.browserSessionPersistence;
             if (!tabOnly && !owner.tabOnly) return;
             const shared = !tabOnly && sdk.indexedDBLocalPersistence && await askAuthStorage('readwrite') === 'works';
-            await sdk.setPersistence(auth, shared ? sdk.indexedDBLocalPersistence : persistence);
+            try { await sdk.setPersistence(auth, shared ? sdk.indexedDBLocalPersistence : persistence); }
+            catch (error) { throw signInFailure(error); }
             owner.tabOnly = tabOnly;
             if (tabOnly) safeStoreSet(appSessionStore, LOGIN_TAB_ONLY_KEY, '1');
             else safeStoreRemove(appSessionStore, LOGIN_TAB_ONLY_KEY);
@@ -72,6 +93,8 @@ export function withFirebaseAuthOwnership(sdk) {
                 });
                 try {
                     return await sdk.signInWithEmailAndPassword(auth, email, password);
+                } catch (error) {
+                    throw signInFailure(error);
                 } finally {
                     off();
                 }

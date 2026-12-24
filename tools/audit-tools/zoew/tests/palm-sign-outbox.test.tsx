@@ -73,10 +73,10 @@ const sentReceipts = new Set<string>();
 const warningReceipts = new Set<string>();
 let network: (body: any) => Promise<Response>;
 let key: CryptoKey;
-let keyBytes: Uint8Array;
+let keyBytes: Uint8Array<ArrayBuffer>;
 let config: any;
 // ដោះសោដោយ PIN ដដែល ៖ កូនសោដដែល តែជា object ថ្មី (`unlockLookupSecretForPin()` ទាញយកពី PIN ឡើងវិញ)
-const samePinKey = () => webcrypto.subtle.importKey('raw', keyBytes as BufferSource, 'AES-GCM', false, ['encrypt', 'decrypt']) as Promise<CryptoKey>;
+const samePinKey = () => webcrypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt', 'decrypt']) as Promise<CryptoKey>;
 async function ready(count = 3) {
     openZtoPalmSign('item1');
     await vi.waitFor(() => expect(palmSignState.checking).toBe(false));

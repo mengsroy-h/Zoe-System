@@ -3,19 +3,35 @@ import { fieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { lookupState } from '../core/state';
 import { elapsedSince } from '../core/elapsed';
+import { latinDigits, normalizeStoredPhone } from '../core/text';
 import { getFormattedClockTime } from '../core/timezone';
 import { autoLookupFailureAt, autoLookupInFlight, clearAutoLookupQueueRetries, lookupFastCache } from './auto-lookup';
 import { CUSTOMER_TABLE_CACHE_MS, CUSTOMER_TABLE_FAIL_COOLDOWN_MS, CUSTOMER_TABLE_TICK_SLACK_MS, CUSTOMER_TABLE_TRUST_MS, clearCustomerTableRetry, clearCustomerTableSoonRefresh, customerTablePrefetchAllowed, scheduleCustomerTableRetry, scheduleCustomerTableSoonRefresh, warmZtoLookupProxyIfConfigured } from './customer-table-prefetch';
 import { buildCustomerListApiUrl, clearZtoWarmSoon, lookupApiSendsHeader, lookupApiSupportsList, scheduleZtoWarmSoon } from './lookup-api';
 import { isPinFlowPending } from './config';
 import { getLookupApiConfig, lookupKeyedUrl, lookupSecretLocked } from './lookup-config';
+import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from './phone-suggest';
 import { requestPinBeforeConfig, resumeInSameSession } from './pin';
 import { sheetImportCellToText, sheetImportToMoney } from './sheet-import';
 import { captureLookupOperation } from '../services/lookup-operation';
 import { decryptLookupSecret } from '../services/crypto';
-import { fetchWithTimeout, preconnectToLookupHost, retryAsync, retryTransientLookupResponse } from '../services/network';
+import { fetchFailureText, fetchWithTimeout, preconnectToLookupHost, retryAsync, retryTransientLookupResponse } from '../services/network';
 
 export const lookupsSupersededByImport = new Map();
+
+const SCRIPT_REFUSAL_TEXT = {
+    'unauthorized': 'API_KEY មិនត្រឹមត្រូវ — សូមវាយវាម្តងទៀតក្នុង «🔌 API ស្វែងរកអតិថិជន»',
+    'invalid-money': 'Google Sheet មានប្រាក់ COD/DOD ដែលអានមិនច្បាស់ (invalid-money) — សូមកែក្នុង Sheet ហើយសាកម្តងទៀត',
+    'sheet-missing': 'រកមិនឃើញ tab «Customers» ក្នុង Google Sheet',
+    'API_KEY script property': 'Apps Script មិនទាន់កំណត់ API_KEY — សូមមើលជំហាន 2.3 ក្នុង README'
+};
+
+export function customerTableFailureText(error) {
+    if (error && error.message === 'Customer table fetch timed out') return 'អស់ពេល (Timeout)';
+    const said = fetchFailureText(error);
+    const known = Object.keys(SCRIPT_REFUSAL_TEXT).find((code) => said.indexOf(code) === 0);
+    return known ? SCRIPT_REFUSAL_TEXT[known] : said;
+}
 
 export async function fetchCustomerDataTableRows(force?, wantFresh?) {
     getLookupApiConfig();
@@ -92,7 +108,7 @@ export async function fetchCustomerDataTableRows(force?, wantFresh?) {
             lookupState.customerDataTableLastFailedAt = Date.now();
             scheduleCustomerTableRetry();
             if (window.ZoeErrors) ZoeErrors.capture(e, { zone: 'lookup', context: 'fetchCustomerDataTableRows' });
-            viewState.customerTableStatus = "❌ ទាញយកទិន្នន័យបរាជ័យ៖ " + (e && e.message === 'Customer table fetch timed out' ? "អស់ពេល (Timeout)" : (e && e.message ? e.message : ''));
+            viewState.customerTableStatus = "❌ ទាញយកទិន្នន័យបរាជ័យ៖ " + customerTableFailureText(e);
             if (lookupState.customerDataTableRows) filterCustomerDataTable();
         } finally {
             if (lookupState.customerDataTableFetchPromise === running) {
@@ -117,11 +133,13 @@ export function renderCustomerDataTableStatus(rows) {
 
 export function filterCustomerDataTable() {
     const rows = lookupState.customerDataTableRows || [];
-    const q = fieldValue('customerDataTableSearchInput').trim().toLowerCase();
+    const q = latinDigits(fieldValue('customerDataTableSearchInput')).trim().toLowerCase();
+    const phoneDigits = PHONE_QUERY_PATTERN.test(q) && !/^\d+\.\d*$/.test(q) ? phoneQueryDigits(q) : [];
 
     const filtered = q ? rows.filter((r) =>
         String(r.barcode || '').toLowerCase().indexOf(q) !== -1 ||
         String(r.phone || '').toLowerCase().indexOf(q) !== -1 ||
+        (phoneDigits.length > 0 && phoneHasDigits(normalizeStoredPhone(r.phone), phoneDigits)) ||
         String(r.cod || '').indexOf(q) !== -1 ||
         String(r.dod || '').indexOf(q) !== -1
     ) : rows;

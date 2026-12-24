@@ -304,7 +304,7 @@ describe('📊 តារាងអតិថិជន និង «📥 ទាញ�
 describe('🔑 PIN ដដែល ➜ សោដដែល · ចម្លើយ ZTO ដែលកំពុងមកនៅប្រើបាន', () => {
     const lockApp = () => { appLocalStore.setItem('zoew_app_lock_v1', '1'); noteAppLockAway(); relockAppAfterAway(); expect(securityState.appIsLocked).toBe(true); };
     const appPin = async (pin = PIN) => { setFieldValue('appLockPinInput', pin); await verifyAppLockPin(); };
-    const configPin = async (pin = PIN) => { requestPinBeforeConfig(() => {}); expect(modalIsOpen('pinModal')).toBe(true); await enterPin(pin); expect(modalIsOpen('pinModal')).toBe(false); };
+    const configPin = async (pin = PIN) => { requestPinBeforeConfig(() => {}, 'config'); expect(modalIsOpen('pinModal')).toBe(true); await enterPin(pin); expect(modalIsOpen('pinModal')).toBe(false); };
     const DOORS: [string, () => void, (pin?: string) => Promise<void>][] = [['ចាក់សោពេលបើក App', lockApp, appPin], ['ផ្ទាំង PIN មុន Config', () => {}, configPin]];
     const lookup = async () => {
         await palm({ phoneField: 'phone', codField: 'cod', dodField: 'dod' }); let answer = (_: Response) => {}; const said: string[] = []; const filled: unknown[] = [];

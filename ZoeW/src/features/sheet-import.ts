@@ -19,7 +19,7 @@ import { clearCustomerDataTableCache, seedCustomerTableFromImport } from './cust
 import { scheduleCustomerTableSoonRefresh } from './customer-table-prefetch';
 import { loadScriptOnce } from './export';
 import { requestPinBeforeConfig } from './pin';
-import { fetchWithTimeout } from '../services/network';
+import { fetchFailureText, fetchWithTimeout } from '../services/network';
 import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
@@ -384,7 +384,7 @@ export async function callSheetImportApi(action, extra, url?, password?) {
             redirect: 'follow'
         }, SHEET_IMPORT_TIMEOUT_MS, 'សំណើអស់ពេល — សូមពិនិត្យបណ្តាញ', (r) => r.text());
     } catch (e) {
-        const err: any = e instanceof Error ? e : new Error(String(e));
+        const err: any = e instanceof Error && e.name !== 'TypeError' ? e : new Error(fetchFailureText(e));
         err.outcomeUnknown = true;
         throw err;
     }

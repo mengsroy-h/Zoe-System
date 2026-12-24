@@ -437,6 +437,30 @@ it('ម៉ាស៊ីនស្កេន Enter/Tab ក្នុងផ្ទា�
     expect(bodies().map((body) => [body.stage, body.barcode])).toEqual([['dispatch', CODE]]);
 });
 
+it('⛔ cursor នៅប្រអប់ឈ្មោះអ្នកទទួល ➜ ម៉ាស៊ីនស្កេនជ្រើសកញ្ចប់ · លេខមិនចូលក្នុងឈ្មោះ', async () => {
+    verifiedUiSession();
+    const { noteScannerKeyDown } = await import('../../../../ZoeW/src/app/behaviors/scanner-input');
+    mount(<ZtoPalmSignModal />);
+    await act(async () => { await openDispatch(); });
+    act(() => { palmSignState.selectedCodes = []; setPalmSignName('សុខា'); });
+    const name = document.getElementById('palmSignName') as HTMLInputElement;
+    act(() => name.focus());
+    expect(document.activeElement).toBe(name);
+    const blocked: boolean[] = [];
+    let stamp = 10000;
+    await act(async () => {
+        for (const key of [...CODE, 'Enter']) {
+            const event = new KeyboardEvent('keydown', { key, code: /^[0-9]$/.test(key) ? 'Digit' + key : key, cancelable: true });
+            Object.defineProperty(event, 'timeStamp', { value: stamp += 8 });
+            noteScannerKeyDown(event);
+            blocked.push(event.defaultPrevented);
+        }
+        await vi.waitFor(() => expect(palmSignState.selectedCodes).toEqual([CODE]));
+    });
+    expect(blocked).toEqual(blocked.map(() => true));
+    expect([name.value, palmSignState.signMan]).toEqual(['សុខា', 'សុខា']);
+});
+
 it('⚡ ស្កេនម្តង ➜ ចែកចាយ 04 ស្វ័យប្រវត្តិ (មិនបិទ) ➜ វាយឈ្មោះ ➜ Sign 05 ទើបបិទ', async () => {
     await openDispatch([CODE]);
     await submit();

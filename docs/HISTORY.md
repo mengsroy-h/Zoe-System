@@ -721,6 +721,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 > ផ្ទៀងលើកូដរួម (A823–A847 របស់ 2.50.299 + A848–A910) ៖ បន្ទាត់ដែល 2.50.299 បន្ថែមក្នុងកូដ App នៅគ្រប់ ហើយបន្ទាត់ដែលវាលុបមិនត្រឡប់មកវិញ។ តេស្តរបស់ 2.50.299 រត់ដោយមិនកែលើកូដរួម ៖ ឯកសារ 731 = 707 ឆ្លងកាត់ + 24 ដែលធ្លាក់ត្រង់ឥរិយាបថដែល A848–A908 ប្តូរដោយចេតនា (ពិនិត្យម្តងមួយឯកសារ)។
 
 - **A911 · មុខងារ ១៥ ដែលឈប់ធ្វើការហើយ តេស្តនៅតែបៃតង (ឧបករណ៍ · កូដ App មិនប្រែ)**៖ វិធី A825 លើមុខងារដែល A848–A910 ប៉ះ ៖ 410 ក្នុង 74 ឯកសារ = 376 ក្រហមដោយ Vitest + 10 ក្រហមដោយតេស្ត browser ពិត + 9 សមមូល (`() => {}` ឬតម្លៃលំនាំដើមដែលគ្មានអ្នកហៅ) + 15 ចន្លោះ។ ចន្លោះទាំង ១៥ ទទួលតេស្តដែលក្រហមពេលបិទមុខងារនោះ ៖ ចុច ២ ដង (ផ្ទាំងបើកយឺត · ប្រអប់វាយខាងក្រោយ · ប៊ូតុងតូចជាប់គ្នា) → `second-tap-browser.test.ts` · «រក្សាទុក» បិទខណៈកំពុងរក្សាទុក → `dialog-return-path.test.tsx` · cursor រង់ចាំក្រោមអេក្រង់ PIN → `activation-window.test.tsx` · ចុចប្រអប់ស្វែងរកចំពេលម៉ាស៊ីនស្កេនបញ្ជូន → `scanner-every-page.test.tsx` · «ដក» ដែល Server បដិសេធយឺត (សារ · claim · journal) → `late-commit-test` · ផ្ទាំងសួរ ៣ (Sign អានមិនបាន · ការកែតម្លៃ · ភស្តុតាងស្កេន) ដែលលក្ខខណ្ឌប្តូរពេលបើក → `palm-sign-outbox.test.tsx` · `price-operation-resume.test.ts` · `scan-evidence-owner-exit.test.tsx` · ផ្ទុក plugin ការជូនដំណឹងម្តងទៀត → `push-client.test.tsx` · ការស្តារពាក់កណ្តាលមួយចប់ មួយថ្មី → `restore-terminal-cancel.test.ts` · storage ឆ្លើយជាកំហុស → `auth-flow-race.test.ts`។ កូដសារ A909 · A910 ខូចម្តងមួយ ៖ ក្រហមគ្រប់កន្លែង លើកលែងសារ `auth/session-ended` ដែលឥឡូវមានតេស្ត → `staff-error-language.test.tsx`។
+- **A914 · លក្ខខណ្ឌម៉ាស៊ីនស្កេនដែលបង្ខំខុស ហើយតេស្តនៅតែបៃតង (ឧបករណ៍ · កូដ App មិនប្រែ)**៖ បង្ខំលក្ខខណ្ឌនីមួយៗ (`if` · `&&` · `||` · `?:`) របស់ `scanner-input.ts` ឲ្យពិត ឬមិនពិត ៖ 360 = 250 ក្រហម + 110 មិនក្រហម។ រកករណីដោយលេងស្ថានភាពស្កេនចៃដន្យរាប់ពាន់លើកូដពិត និងកូដបង្ខំ ➜ បង្រួមខ្លីបំផុត ➜ អានលទ្ធផលម្តងមួយ។ 92 ទទួលតេស្ត ៖ តារាង ៥២ ស្ថានភាព (ផ្អាក · ផ្ទាំងបើក ឬបិទកណ្តាល · ចុច · ចាក់សោ · ប្តូរកញ្ចប់ · ប្រអប់ថ្ងៃ · មនុស្សវាយ) → `scanner-modal-queue.test.tsx` · cursor នៅប្រអប់ឈ្មោះអ្នកទទួលក្នុងផ្ទាំង Sign → `zto-palm-sign.test.tsx`។ 18 សមមូល ៖ ការការពារតម្លៃទទេ ឬលក្ខខណ្ឌដែលជំហានមុនធានារួច។ រកមិនឃើញកំហុសក្នុង App។
 
 ### 2026-12-23 · សំណើម្ចាស់គម្រោង ៖ «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ និងគ្រប់ជ្រុងជ្រោយ» (A854–A910 · ZoeW 2.50.300)
 
@@ -1755,7 +1756,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scan-save-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scanner-every-page.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` | — | ផ្នែក ៨ |
-| `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scheduled-session-admission.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scroll-thumb.test.tsx` | ផ្នែក ១ | ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/sdk-audit-clock-fixture.test.ts` | — | ផ្នែក ៩ |

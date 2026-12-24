@@ -92,6 +92,10 @@ function press(k: string, extra: Partial<KeyboardEventInit> = {}) {
     Object.defineProperty(ev, 'timeStamp', { value: clock });
     target.dispatchEvent(ev);
     if (ev.defaultPrevented) return ev;
+    if (target instanceof HTMLInputElement && target.type === 'date') {
+        if (/^[0-9]$/.test(k)) { target.value = '2026-11-0' + (Number(k) || 9); target.dispatchEvent(new Event('input', { bubbles: true })); }
+        return ev;
+    }
     if ((target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && k.length === 1) {
         target.value += k;
         target.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1162,5 +1166,178 @@ describe('A878 ៖ ម៉ាស៊ីនស្កេនផ្អាកកណ្�
         expect(fieldValue('modalCodInput')).toBe('15');
         expect(document.activeElement!.id).toBe('modalDodInput');
         expect([noSuffixMessages(), cutMessages()]).toEqual([1, 0]);
+    });
+});
+
+describe('A914 · តារាងស្ថានភាពម៉ាស៊ីនស្កេន ៖ ផ្អាក · ផ្ទាំងបើក/បិទ · ចុច · ចាក់សោ · មនុស្សវាយ នៅគ្រប់កន្លែង', () => {
+    // «7710» = គ្រាប់ចុច 15ms ម្តង · «@100» = 100ms ម្តង · «~400» = ផ្អាកមុនជំហានបន្ទាប់ · អក្សរតូច = សកម្មភាព។
+    // លទ្ធផល = តែអ្វីដែលប្រែ ៖ blocked (■ ទប់ · · ឲ្យឆ្លង) · ប្រអប់ដែលប្តូរ · clicks (ប៊ូតុងត្រូវចុច) · says (សារ)។
+    const FIELDS = { phone: 'modalPhoneInput', locker: 'modalLockerInput', cod: 'modalCodInput', dod: 'modalDodInput', box: 'hwScannerInput', search: 'entryListSearchInput', list: 'batchBarcodeInput', date: 'customDateInput' } as const;
+    type Field = keyof typeof FIELDS;
+    const OPEN = 'KH5550001239', NEXT_PARCEL = 'KH5550009999', DAY = '2026-12-01', SCANNER_GAP = 15;
+    let clicks = 0;
+    let extra: HTMLElement | null = null;
+
+    const blurAll = () => (document.activeElement as HTMLElement | null)?.blur();
+    const showPage = (page: string) => step(() => { uiState.currentAppPage = page as any; });
+    const closeAll = () => step(() => { for (const id of (uiState.modalStack || []).slice()) closeModal(id); });
+    const openBatch = () => step(() => openModalHelper('batchScanModal'));
+    function button(host: Element = document.body) {
+        extra = document.createElement('button');
+        extra.id = 'button';
+        extra.addEventListener('click', () => { clicks++; });
+        host.append(extra);
+        extra.focus();
+    }
+    async function parcelWindow(field?: Field) {
+        openScan(OPEN);
+        await settle(300);
+        wait(5000);
+        step(() => { setFieldValue('modalPhoneInput', '012345678'); setFieldValue('modalCodInput', '5'); });
+        blurAll();
+        if (field) focus(FIELDS[field]);
+    }
+    const places = {
+        page: () => focus(FIELDS.box),
+        pageNo: blurAll,
+        pageSearch: () => focus(FIELDS.search),
+        pageButton: () => button(),
+        cod: () => parcelWindow('cod'),
+        phone: () => parcelWindow('phone'),
+        parcelNo: () => parcelWindow(),
+        parcelButton: async () => { await parcelWindow(); button(byId('phoneModal')); },
+        window: () => { step(() => openModalHelper('viewListModal')); button(); },
+        batch: () => { openBatch(); focus(FIELDS.list); },
+        batchNo: () => { openBatch(); blurAll(); },
+        batchData: () => { showPage('data'); openBatch(); blurAll(); },
+        data: () => { showPage('data'); button(); },
+        date: () => {
+            showPage('data');
+            const field = byId(FIELDS.date) as HTMLInputElement;
+            field.getClientRects = () => [{ width: 10, height: 10 }] as any;
+            field.value = DAY;
+            field.focus();
+        },
+        drawer: () => { step(() => { uiState.drawerOpen = true; }); button(); }
+    };
+
+    function said(text: string): string {
+        const code = /\(([^)]*)\)/.exec(text)?.[1] || '';
+        if (text.includes('កាត់ដោយផ្ទាំង')) return 'កាត់ដោយផ្ទាំង';
+        if (text.includes('កាត់ដោយការផ្អាក')) return 'កាត់ដោយការផ្អាក' + (code && ' · ដក ' + code);
+        if (text.includes('អក្សរចាស់')) return 'មិនយកអក្សរចាស់ ' + code;
+        if (!text.includes('គ្មាន Enter/Tab')) return text;
+        return code + ' គ្មាន Enter' + (text.includes('ក្នុងផ្ទាំងទេ') ? '' : text.includes('«បញ្ជូន»') ? ' · ចុច «បញ្ជូន»' : ' · ម្តងមួយបន្ទាត់');
+    }
+
+    function tap(field?: Field) {
+        const target = field ? byId(FIELDS[field]) : uiState.isModalOpen ? byId(uiState.modalStack[uiState.modalStack.length - 1]) : byId('pageEntry');
+        if (field) target.focus(); else blurAll();
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'timeStamp', { value: clock });
+        step(() => { target.dispatchEvent(event); });
+    }
+
+    const state = () => ({
+        ...Object.fromEntries(Object.entries(FIELDS).map(([name, id]) => [name, (byId(id) as HTMLInputElement).value])),
+        focus: document.activeElement?.id || '', parcel: scanState.pendingBarcode, clicks
+    }) as Record<string, unknown>;
+
+    async function play(place: keyof typeof places, keys: string) {
+        await places[place]();
+        await settle(10);
+        wait(3000);
+        if (/No$|Data$/.test(place)) blurAll();
+        h.toasts.length = 0;
+        const before = state();
+        let blocked = '', gap = 0;
+        const type = (key: string, init: KeyboardEventInit = {}) => { blocked += press(key, init).defaultPrevented ? '■' : '·'; };
+        for (const token of keys.split(' ')) {
+            if (token.startsWith('~')) { gap = Number(token.slice(1)); continue; }
+            wait(gap);
+            gap = SCANNER_GAP;
+            const [what, arg = ''] = token.split(':');
+            if (/^[0-9A-Z]+(@\d+)?$/.test(token)) {
+                const [text, slow = SCANNER_GAP] = token.split('@');
+                [...text].forEach((key, i) => { if (i) wait(Number(slow)); type(key, { shiftKey: /[A-Z]/.test(key) }); });
+            } else if (what === 'hold') for (let i = 0; i < 5; i++) { type(arg, { repeat: true }); wait(33); }
+            else if (what === 'tap') tap(arg as Field);
+            else if (what === 'focus') focus(FIELDS[arg as Field]);
+            else if (what === 'open') { openScan(OPEN); await settle(5); }
+            else if (what === 'close') { closeAll(); await settle(5); }
+            else if (what === 'next') step(() => { scanState.pendingBarcode = NEXT_PARCEL; });
+            else if (what === 'drawer') step(() => { uiState.drawerOpen = !uiState.drawerOpen; });
+            else if (what === 'lock') step(() => { securityState.appIsLocked = true; });
+            else if (what === 'session') firebaseState.sessionExpiryCheck = 'expired';
+            else if (what === 'set') { const [name, value] = arg.split('='); step(() => setFieldValue(FIELDS[name as Field], value)); }
+            else { type(token.replace('Shift+', ''), { shiftKey: token.startsWith('Shift+') }); step(() => {}); await settle(1); }
+        }
+        await settle(20);
+        wait(2600);
+        await settle(20);
+        const after = state();
+        const seen: Record<string, unknown> = { blocked };
+        for (const name of Object.keys(after)) if (after[name] !== before[name]) seen[name] = after[name];
+        if (h.toasts.length) seen.says = h.toasts.map(said);
+        return seen;
+    }
+
+    afterEach(() => { extra?.remove(); extra = null; clicks = 0; });
+
+    it.each<[keyof typeof places, string, string, Record<string, unknown>]>([
+        ['pageNo', '7710 ~400 open 045', 'ផ្ទាំងកញ្ចប់បើកកណ្តាលការស្កេន ➜ លេខកាត់មិននៅក្នុងប្រអប់ណា', { blocked: '■···■■■', focus: 'modalPhoneInput', parcel: 'KH5550001239', says: ['កាត់ដោយផ្ទាំង'] }],
+        ['pageButton', '7 ~2500 710 open 0', 'ដូចខាងលើ ដោយមានអក្សរចាស់ក្នុងប្រអប់ Barcode ➜ ប្រអប់ទទេ', { blocked: '■···■', focus: 'modalPhoneInput', parcel: 'KH5550001239', says: ['កាត់ដោយផ្ទាំង'] }],
+        ['drawer', '7 ~400 open 71 ~400 0 Enter', '☰ បើក ៖ ផ្ទាំងបើកកណ្តាល · ម៉ាស៊ីនផ្អាក ➜ Enter មិនបញ្ជូនផ្ទាំង', { blocked: '·■■■■', focus: 'modalPhoneInput', parcel: 'KH5550001239', says: ['កាត់ដោយផ្ទាំង'] }],
+        ['pageSearch', '7 open 710', 'តួទី ១ ក្នុងប្រអប់ស្វែងរក ផ្ទាំងបើក ➜ លេខទូរស័ព្ទមិនទទួលលេខសល់', { blocked: '·■■■', focus: 'modalPhoneInput', parcel: 'KH5550001239', says: ['កាត់ដោយផ្ទាំង'] }],
+        ['pageSearch', '7 open ~55 7 1', 'វាយក្នុងប្រអប់ស្វែងរក ផ្ទាំងបើក ➜ តួបន្ទាប់នៅប្រអប់ស្វែងរក', { blocked: '·■·', search: '771', focus: 'modalPhoneInput', parcel: 'KH5550001239' }],
+        ['pageNo', '7710 open ~1200 Enter', '៤ តួក្នុងប្រអប់ Barcode រួចផ្ទាំងបើក · Enter របស់មនុស្ស ➜ គ្មានសារក្លែង', { blocked: '■···■', box: '7710', focus: 'modalLockerInput', parcel: 'KH5550001239' }],
+        ['batchData', '7 close 7 ~400 1004', 'ផ្ទាំងបិទកណ្តាលការស្កេន · ផ្អាក ➜ ដកតួដែលវាយចូល', { blocked: '■■■■■■', focus: 'hwScannerInput', says: ['កាត់ដោយការផ្អាក · ដក 7'] }],
+        ['parcelButton', '7710 ~400 0 ~400 Enter', 'ផ្អាកមុនតួចុងក្រោយ និងមុន Enter ➜ ប៊ូតុងមិនត្រូវចុច · ប្រាប់មូលហេតុត្រូវ', { blocked: '■■■■■■', says: ['កាត់ដោយការផ្អាក'] }],
+        ['parcelButton', '7710 ~400 0 ~400 Shift+Enter', 'ម៉ាស៊ីនស្កេនផ្ញើ Shift+Enter ➜ ដូច Enter', { blocked: '■■■■■■', says: ['កាត់ដោយការផ្អាក'] }],
+        ['window', 'ArrowLeft ~300 7 ~400 71 ~400 0 Enter', 'លេខខ្លី ផ្អាក ២ ដង ក្រោយចុចព្រួញ ➜ ប៊ូតុងមិនត្រូវចុច', { blocked: '·■■■■■', says: ['កាត់ដោយការផ្អាក'] }],
+        ['window', '7710 ~1500 Enter', 'Enter 1.5 វិ. ក្រោយ ➜ Enter របស់មនុស្ស ៖ ប៊ូតុងដំណើរការ', { blocked: '■■■■·', clicks: 1, says: ['7710 គ្មាន Enter'] }],
+        ['window', '7710@400 Tab', 'មនុស្សវាយយឺត ➜ Tab ដំណើរការ', { blocked: '■■■■·' }],
+        ['parcelNo', '7710 Shift+Tab', 'Shift+Tab ➜ របស់មនុស្ស · ការស្កេនគ្មាន Enter ត្រូវប្រាប់', { blocked: '■■■■·', says: ['7710 គ្មាន Enter'] }],
+        ['parcelNo', '7 ~400 hold:ArrowLeft', 'សង្កត់ព្រួញក្រោយវាយ ➜ មិនទប់', { blocked: '■·····' }],
+        ['window', '7 lock ~400 7', 'App ចាក់សោកណ្តាលការស្កេន ➜ លេខសល់មិនចុចអ្វី', { blocked: '■■' }],
+        ['parcelButton', 'session ~100 7', 'គណនីមិនទាន់ផ្ទៀង ➜ មិនប៉ះគ្រាប់ចុច', { blocked: '·' }],
+        ['parcelButton', '77100458 ~400 tap', 'ចុចផ្ទាំងក្រោយការស្កេនផ្អាក ➜ ប្រាប់ម្តង', { blocked: '■■■■■■■■', focus: '', says: ['77100458 គ្មាន Enter'] }],
+        ['cod', 'KH77 ~400 10 ~1500 0 Tab', 'លុយ ៖ លេខពាក់កណ្តាល ២ ដុំ ➜ COD នៅដដែល', { blocked: '■■■■■■■■', says: ['KH77 គ្មាន Enter', 'កាត់ដោយការផ្អាក · ដក 10'] }],
+        ['phone', '7710 ~400 04 ~100 5 83', 'ផ្អាកច្រើនដង គ្មាន Enter ➜ លេខទូរស័ព្ទនៅដដែល · ដកតួដែលចូល', { blocked: '■■■■■■■■■', says: ['កាត់ដោយការផ្អាក · ដក 04'] }],
+        ['phone', '7710 ~400 0 ~400 45 Tab', 'ផ្អាក ២ ដង + Tab ➜ លេខទូរស័ព្ទនៅដដែល', { blocked: '■■■■■■■■', says: ['7710 គ្មាន Enter', 'កាត់ដោយការផ្អាក · ដក 0'] }],
+        ['cod', '7710 Shift', 'Shift ក្រោយលេខ ➜ នៅតែប្រាប់ថាគ្មាន Enter', { blocked: '■■■■·', says: ['7710 គ្មាន Enter'] }],
+        ['phone', '7710 ~600 close ~400 04', 'បិទផ្ទាំងក្រោយការស្កេន ➜ លេខដែលវាយបន្ត ចូលប្រអប់ Barcode', { blocked: '■■■■■■', box: '04', focus: 'hwScannerInput', parcel: '', says: ['7710 គ្មាន Enter'] }],
+        ['cod', 'set:cod= set:dod=4 4 ~100 focus:dod ~100 8 ~100 5 791', 'លុយ ៖ ប្តូរពី COD ទៅ DOD កណ្តាលការស្កេន ➜ DOD ត្រឡប់ដូចដើម', { blocked: '■■■■■■', cod: '4', dod: '4', focus: 'modalDodInput', says: ['កាត់ដោយការផ្អាក · ដក 8'] }],
+        ['phone', '9 ~90 next set:phone= ~100 8 ~100 5 791', 'កញ្ចប់ប្តូរកណ្តាលការស្កេន ➜ លេខទូរស័ព្ទកញ្ចប់មុនមិនចូលកញ្ចប់ថ្មី', { blocked: '■■■■■■', phone: '', parcel: 'KH5550009999', says: ['កាត់ដោយការផ្អាក · ដក 8'] }],
+        ['cod', '7 next 7', 'លុយ ៖ លេខដែលវាយឲ្យកញ្ចប់មុន មិនចូល COD កញ្ចប់ថ្មី', { blocked: '■■', cod: '57', parcel: 'KH5550009999' }],
+        ['cod', '77 ~100 1 close', 'ផ្ទាំងបិទពេលតួកំពុងរង់ចាំ ➜ គ្មានអ្វីប្រែ', { blocked: '■■■', focus: 'hwScannerInput', parcel: '' }],
+        ['phone', '77 tap 1', 'វាយ ២ តួ រួចចុចក្រៅប្រអប់ ➜ ២ តួនោះនៅ', { blocked: '■■■', phone: '01234567877', focus: '' }],
+        ['phone', 'set:phone= 012345678901@100 ~100 Enter', 'មនុស្សវាយលេខទូរស័ព្ទលឿន + Enter ➜ លេខគ្រប់ · ទៅប្រអប់បន្ទាប់', { blocked: '■■■■■■■■■■■■■', phone: '012345678901', focus: 'modalLockerInput' }],
+        ['phone', '771 ~300 ArrowLeft ~300 0 ~50 Enter', 'មនុស្សវាយ ៣ តួ ព្រួញ ១ តួ Enter ➜ លេខគ្រប់ · Enter ដំណើរការ', { blocked: '■■■·■■', phone: '0123456787710', focus: 'modalLockerInput' }],
+        ['phone', '7 session', 'គណនីត្រូវផ្ទៀងភ្លាមក្រោយវាយ ➜ តួមិនចូល', { blocked: '■' }],
+        ['date', 'KH ~400 771004583@100 ~100 Enter', 'ថ្ងៃ ៖ ម៉ាស៊ីនយឺត 100ms + ផ្អាក ➜ ថ្ងៃនៅដដែល', { blocked: '···········■', says: ['កាត់ដោយការផ្អាក'] }],
+        ['date', '7710 ~1500 0 ~100 Enter', 'ថ្ងៃ ៖ ផ្អាក 1.5 វិ. មុនតួចុងក្រោយ ➜ Enter ត្រូវទប់', { blocked: '···■■■', says: ['កាត់ដោយការផ្អាក'] }],
+        ['date', '7710 ~1600 0 ~600 45@600', 'ថ្ងៃ ៖ ២ វិ. ក្រោយស្កេនគ្មាន Enter ➜ តួដែលមនុស្សវាយចូលវិញ', { blocked: '···■■··', date: '2026-11-05' }],
+        ['date', 'ArrowLeft ~400 3 ~400 7100', 'ថ្ងៃ ៖ មនុស្សវាយ ១ តួ រួចស្កេន ➜ តួដែលមនុស្សវាយនៅ · លេខស្កេនមិនចូល', { blocked: '·····■', date: '2026-11-03' }],
+        ['date', '771004583926@100 ~400 Enter', 'ថ្ងៃ ៖ មនុស្សវាយលឿន ១២ តួ រួច Enter យឺត ➜ មិនទប់', { blocked: '·············', date: '2026-11-06' }],
+        ['data', 'KH77 ~400 1004', 'ទំព័រទិន្នន័យ ៖ ផ្អាក គ្មាន Enter ➜ ប្រាប់ថាត្រូវកាត់', { blocked: '········', says: ['កាត់ដោយការផ្អាក'] }],
+        ['data', '77100458392@400 ~100 6 ~100 Enter', 'ទំព័រទិន្នន័យ ៖ មនុស្សវាយយឺត + Enter ➜ ប៊ូតុងដំណើរការ', { blocked: '·············', clicks: 1 }],
+        ['drawer', '7 ~100 drawer ~100 Shift+Tab', '☰ បិទ ➜ Shift+Tab ដំណើរការ', { blocked: '··' }],
+        ['batch', 'KH77 ~400 tap 1 ~400 00 ~400 4', '«បញ្ចូលច្រើន» ៖ ចុចក្រៅកណ្តាលការស្កេន ➜ Barcode ពេញក្នុងបញ្ជី', { blocked: '····■■■■', list: 'KH771004', focus: '' }],
+        ['batch', '7 ~400 7 ~1500 100458', '«បញ្ចូលច្រើន» ៖ វាយ រួចស្កេនគ្មាន Enter ➜ ប្រាប់', { blocked: '········', list: '77100458', says: ['77100458 គ្មាន Enter · ម្តងមួយបន្ទាត់'] }],
+        ['batch', '77 ~400 close 1', '«បញ្ចូលច្រើន» បិទ ➜ តួបន្ទាប់ចូលប្រអប់ Barcode', { blocked: '··■', box: '1', list: '77', focus: 'hwScannerInput' }],
+        ['batchNo', '77100458', '«បញ្ចូលច្រើន» គ្មាន focus · គ្មាន Enter ➜ បញ្ជី + ប្រាប់', { blocked: '■·······', list: '77100458', focus: 'batchBarcodeInput', says: ['77100458 គ្មាន Enter · ម្តងមួយបន្ទាត់'] }],
+        ['batchNo', '77100458 session', 'គណនីត្រូវផ្ទៀងមុនសារ ➜ គ្មានសារ', { blocked: '■·······', list: '77100458', focus: 'batchBarcodeInput' }],
+        ['batchNo', '7 close ~100 7', '«បញ្ចូលច្រើន» បិទក្រោយតួទី ១ · តួបន្ទាប់យឺត ➜ ចូលប្រអប់ Barcode', { blocked: '■·', box: '7', list: '7', focus: 'hwScannerInput' }],
+        ['batchNo', 'KH7 lock 7 Tab Enter', 'App ចាក់សោកណ្តាលការស្កេន ➜ Tab មិនបញ្ជូន', { blocked: '■·····', list: 'KH77', focus: 'batchBarcodeInput' }],
+        ['page', '7 ~2500 KH771004 ~1500 5 ~2 tap 8', 'អក្សរចាស់ + ស្កេនផ្អាក + ចុច ➜ Barcode ពេញ មិនជាប់អក្សរចាស់', { blocked: '··········■', box: 'KH77100458', focus: '', says: ['មិនយកអក្សរចាស់ 7', 'KH771004 គ្មាន Enter · ចុច «បញ្ជូន»', 'KH77100458 គ្មាន Enter · ចុច «បញ្ជូន»'] }],
+        ['page', '7 ~400 ArrowLeft ~300 71004583 Enter', 'ព្រំដែនដែលកត់ទុក ៖ អក្សរវាយដៃមុនស្កេនតិចជាង ២ វិ. នៅជាប់', { blocked: '···········', focus: 'modalPhoneInput', parcel: '771004583' }],
+        ['page', '7710 ~400 tap:search 0 ~400 4', 'ចុចប្រអប់ស្វែងរកកណ្តាលការស្កេន ➜ លេខសល់នៅប្រអប់ Barcode', { blocked: '····■■', box: '771004', focus: 'entryListSearchInput' }],
+        ['page', 'KH77100458 ~200 set:box= ~100 Tab', 'ប្រអប់ត្រូវសម្អាតមុន Tab ➜ មិនបញ្ជូនទទេ', { blocked: '···········' }],
+        ['pageNo', '7 tap ~100 7', 'ចុចទំព័រក្រោយតួទី ១ ➜ តួបន្ទាប់នៅប្រអប់ Barcode', { blocked: '■■', box: '77' }],
+        ['pageNo', '7 ~400 hold:5', 'សង្កត់លេខដែលមិនមែនតួចុងក្រោយ ➜ របស់មនុស្ស ៖ ចូលទាំងអស់', { blocked: '■·····', box: '755555', focus: 'hwScannerInput' }],
+        ['pageSearch', '7710 ~400 0 tap Enter', 'ចុចទំព័រពេលស្កេនក្នុងប្រអប់ស្វែងរក ➜ លេខនៅប្រអប់ស្វែងរក', { blocked: '·····■', search: '77100', focus: '' }]
+    ])('%s · %s · %s', async (place, keys, _why, expected) => {
+        expect(await play(place, keys)).toEqual(expected);
     });
 });

@@ -22,6 +22,10 @@ on:
         description: 'ចំនួនដងដែលបើក App ឡើងវិញលើ emulator នីមួយៗ (រកកំហុសដែលមិនទៀង)'
         type: number
         default: 5
+      cold_starts:
+        description: 'ចំនួនដងដែលលុបទិន្នន័យ App ហើយបើកពីដំបូង លើ emulator នីមួយៗ'
+        type: number
+        default: 0
 
 permissions:
   contents: read
@@ -131,6 +135,7 @@ jobs:
         env:
           SYSTEM_IMAGE: ${{ matrix.image }}
           REOPENS: ${{ inputs.reopens || 5 }}
+          COLD_STARTS: ${{ inputs.cold_starts || 0 }}
         run: bash tools/audit-tools/android-launch-check.sh apk/app-release-unsigned.apk shots
 
       - uses: actions/upload-artifact@v7

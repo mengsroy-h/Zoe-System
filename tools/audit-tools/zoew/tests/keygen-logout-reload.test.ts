@@ -140,6 +140,17 @@ it('KeyGen ៖ signOut ដែលព្យួរមានពិដាន ហើ�
     expect(f.calls.toasts.some(t => t.startsWith('✅'))).toBe(false);
 });
 
+it('KeyGen ៖ signOut ព្យួរ ហើយ Admin ផ្សេងចូលរួច ➜ ពិដានអស់មិនដក Admin ថ្មី', async () => {
+    vi.useFakeTimers();
+    const f = fake(() => new Promise(() => {}));
+    const replacement = { uid: 'synthetic-other-admin', _stopProactiveRefresh: vi.fn() };
+    const work = f.ctx.logoutApp(); await turn();
+    f.auth.currentUser = replacement;
+    await vi.advanceTimersByTimeAsync(15001); await work;
+    expect(f.auth.currentUser).toBe(replacement);
+    expect(replacement._stopProactiveRefresh).not.toHaveBeenCalled();
+});
+
 it('KeyGen ៖ sessionStorage តែឯងមិនអះអាងសុវត្ថិភាពក្រោយបិទ tab ឬបើក tab ថ្មី', async () => {
     const f = fake();
     f.local.setItem = () => { throw new Error('Synthetic persistent storage quota'); };
@@ -243,11 +254,15 @@ it('KeyGen ៖ Firebase SDK persistence._remove បរាជ័យ → reload �
     await native.signInWithEmailAndPassword(auth, 'synthetic-admin@example.invalid', 'synthetic-password');
     expect(auth.currentUser?.uid).toBe(uid);
     const old = page(auth, native, local, session);
+    (auth as any)._startProactiveRefresh();
+    const signedOut = auth.currentUser as any;
+    expect(signedOut.proactiveRefresh.isRunning).toBe(true);
     refuseRemoval = true;
     await old.ctx.logoutApp(); await turn();
     expect(old.calls.signedIn).toBe(false);
     expect([...disk.entries()].some(([key, value]) => key.includes('authUser') && value.uid === uid)).toBe(true);
     expect(auth.currentUser).toBeNull();
+    expect(signedOut.proactiveRefresh.isRunning, 'គណនីដែលចាកចេញហើយ មិនបន្តសុំ token').toBe(false);
     old.dispose(); await apps.deleteApp(app);
     refuseRemoval = false; vi.resetModules();
     apps = await import('firebase/app'); native = await import('firebase/auth');

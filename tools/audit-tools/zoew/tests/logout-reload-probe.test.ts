@@ -42,6 +42,15 @@ function token() {
 let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => { if (cleanup) await cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+it('signOut ៖ SDK ប្តូរទៅគណនីផ្សេងរួច ➜ គណនីថ្មីនៅដដែល ហើយបន្តសុំ token', async () => {
+    const first = { uid: 'synthetic-first', _stopProactiveRefresh: vi.fn() }, second = { uid: 'synthetic-second', _stopProactiveRefresh: vi.fn() };
+    const auth = { currentUser: first };
+    const sdk = withFirebaseAuthOwnership({ beforeAuthStateChanged: () => () => {}, signOut: async (owner: any) => { owner.currentUser = second; } });
+    await sdk.signOut(auth);
+    expect(auth.currentUser).toBe(second);
+    expect(second._stopProactiveRefresh).not.toHaveBeenCalled();
+});
+
 it('Firebase Auth ពិត៖ persistence បរាជ័យរក្សា local logout ពេលបើក App ឡើងវិញ', async () => {
     vi.stubGlobal('fetch', async (url: any) => {
         if (String(url).includes('signInWithPassword')) {
@@ -81,6 +90,9 @@ it('Firebase Auth ពិត៖ persistence បរាជ័យរក្សា loc
     expect(firstLicense.proceedAfterLogin).toHaveBeenCalledOnce();
     expect((await import('../../../../ZoeW/src/services/connection-flow')).connectionFlowSnapshot().canWrite).toBe(true);
     vi.mocked(firstLicense.proceedAfterLogin).mockClear();
+    (auth as any)._startProactiveRefresh();
+    const signedOut = auth.currentUser as any;
+    expect(signedOut.proactiveRefresh.isRunning).toBe(true);
     refuseRemoval = true;
     await logoutApp();
     const samePageState = state.sessionExpiryCheck;
@@ -88,6 +100,7 @@ it('Firebase Auth ពិត៖ persistence បរាជ័យរក្សា loc
     expect(samePageState).toBe('signed-out');
     expect(persistedAfterFailure).toBe(true);
     expect(auth.currentUser).toBeNull();
+    expect(signedOut.proactiveRefresh.isRunning, 'គណនីដែលចាកចេញហើយ មិនបន្តសុំ token').toBe(false);
     state.authUnsubscribe?.();
     await apps.deleteApp(app);
     refuseRemoval = false;

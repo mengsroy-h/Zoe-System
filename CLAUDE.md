@@ -110,7 +110,7 @@ are evidence about that session; resolve today's authorization from the active c
   (migrations · Edge Functions · rules generator; not Netlify) · `tools/money-check-windows/` (money check on Windows) ·
   `tools/supabase-migrate/` (optional Firebase ➜ Supabase move per customer) · `tools/actions-runners/` (self-hosted runner kit ·
   [`docs/SELF-HOSTED-RUNNERS.md`](docs/SELF-HOSTED-RUNNERS.md)) · `.github/workflows/` (`audit.yml` · `backup.yml` · `android-release.yml` ·
-  `android-shell-check.yml` · `f03-native-diagnostic.yml` · `opencode.yml` · `registration-auth.yml`; repo variable `ZOE_RUNNER_MODE` = `github` ➜ GitHub-hosted runners; anything else ➜ self-hosted labels
+  `android-shell-check.yml` · `android-build-check.yml` · `f03-native-diagnostic.yml` · `opencode.yml` · `registration-auth.yml`; repo variable `ZOE_RUNNER_MODE` = `github` ➜ GitHub-hosted runners; anything else ➜ self-hosted labels
   `wsl-zoe-audit` · `windows-zoe-android` while the repo is private; a public repo requires `github`, otherwise a `ci-config` preflight fails
   instead of skipping silently (no false-green CI evidence) · `backup.yml`, `opencode.yml`
   and `registration-auth.yml` always run on `ubuntu-latest`).

@@ -803,6 +803,14 @@ scenario('runner ៖ Linux audit និង Windows APK មាន mode ទាំ�
         && shellCheck.includes('legacy-encoding-mutation-survived')
         && shellCheck.includes('missing-Git-Bash-must-fail-with-path')
         && !/secrets\.|gh\s+release\s+create|assembleRelease/.test(shellCheck));
+    const buildCheck = read('.github/workflows/android-build-check.yml');
+    check('Android build check ៖ Gradle ពិត + emulator លើ PR · SDK ដូច Release · គ្មាន secrets ឬ Release',
+        /^  contents: read$/m.test(buildCheck) && !/:\s*write\b|secrets\.|gh\s+release|ZOEW_KEYSTORE/.test(buildCheck)
+        && ['ZoeW/android/**', 'ZoeW/package-lock.json', 'ZoeW/capacitor.config.ts'].every((p) => buildCheck.includes("      - '" + p + "'"))
+        && buildCheck.includes('gradlew.bat') && buildCheck.includes('assembleRelease')
+        && buildCheck.includes('.github/workflows/android-release.yml') && /packages: \$\{\{ steps\.sdk\.outputs\.packages \}\}/.test(buildCheck)
+        && buildCheck.includes('bash tools/audit-tools/android-launch-check.sh')
+        && buildCheck.includes('github.event.pull_request.head.repo.full_name == github.repository'));
     const compose = read('tools/actions-runners/compose.yml');
     const image = read('tools/actions-runners/Dockerfile');
     const labels = (source, mode) => {
@@ -866,6 +874,7 @@ scenario('runner ៖ Linux audit និង Windows APK មាន mode ទាំ�
         'audit.yml': ['zto-native-evidence', 'audit-shard'],
         'android-release.yml': ['apk'],
         'android-shell-check.yml': ['shell'],
+        'android-build-check.yml': ['build'],
         'f03-native-diagnostic.yml': ['native-order']
     };
     const preflight = Object.entries(gated).map(([file, names]) => {

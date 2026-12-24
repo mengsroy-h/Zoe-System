@@ -998,6 +998,9 @@
     ".gitattributes": {
       "policy": "guard-2"
     },
+    ".github/workflows/android-build-check.yml": {
+      "policy": "guard-2"
+    },
     ".github/workflows/android-release.yml": {
       "policy": "android-release"
     },
@@ -5840,6 +5843,9 @@
     },
     "tools/audit-tools/android-signing-environments.json": {
       "policy": "android-release"
+    },
+    "tools/audit-tools/android-launch-check.sh": {
+      "policy": "guard-2"
     },
     "tools/audit-tools/android-signing-preflight.cjs": {
       "policy": "android-release"

@@ -1,0 +1,157 @@
+# Build APK ពិតដោយ Gradle និងបើកវាលើ emulator មុន merge ៖ `android:check` វាស់តែ config
+# (AGP · AndroidX · Java មិនស៊ីគ្នា ធ្លាក់តែពេល Gradle compile · App គាំងពេលបើក ឃើញតែលើ Android ពិត)។
+#
+# ⛔ គ្មាន secret · គ្មាន keystore របស់ Release · មិនបង្កើត Release ៖ APK នេះ sign ដោយ key ដែលបង្កើតថ្មីក្នុង job
+#    ហើយបាត់ពេល job ចប់ ➜ ដំឡើងជាន់ App ពិតមិនបាន។ APK សាកលើទូរស័ព្ទពិត ៖ `android-release.yml` «Run workflow»។
+
+name: Android build check
+
+on:
+  pull_request:
+    paths:
+      - 'ZoeW/android/**'
+      - 'ZoeW/capacitor.config.ts'
+      - 'ZoeW/package.json'
+      - 'ZoeW/package-lock.json'
+      - '.github/workflows/android-release.yml'
+      - '.github/workflows/android-build-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build-check-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build APK ដោយ Gradle (គ្មាន Release)
+    needs: ci-config
+    if: (vars.ZOE_RUNNER_MODE == 'github' || github.event.repository.private == true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJSON(vars.ZOE_RUNNER_MODE == 'github' && '["windows-latest"]' || '["self-hosted","Windows","X64","windows-zoe-android"]') }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: អាន package Android SDK ដែល Release ប្រើ
+        id: sdk
+        run: |
+          PACKAGES=$(sed -n "s/^ *packages: '\(.*\)'\r\{0,1\}$/\1/p" .github/workflows/android-release.yml)
+          test -n "$PACKAGES" || { echo "::error::រក packages របស់ setup-android ក្នុង android-release.yml មិនឃើញ"; exit 1; }
+          echo "packages=${PACKAGES}" >> "$GITHUB_OUTPUT"
+
+      - name: ដំឡើង Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: ${{ steps.sdk.outputs.packages }}
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Build web (--mode android) ➜ cap sync
+        run: |
+          npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
+          npm run android:check --prefix ZoeW
+          npm run android:sync --prefix ZoeW
+          git diff --exit-code -- ZoeW/android || { echo "::error::cap sync ប្តូរឯកសារ Android ➜ រត់ npm run android:sync ហើយ commit"; exit 1; }
+
+      - name: Build APK (release · គ្មាន keystore)
+        run: |
+          cd ZoeW/android
+          powershell.exe -NoProfile -Command '& .\gradlew.bat --no-daemon --max-workers=2 "-Dorg.gradle.parallel=false" assembleRelease; exit $LASTEXITCODE'
+
+      - name: ផ្ទៀង package · កំណែ · SDK ក្នុង APK
+        run: |
+          APK="ZoeW/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK" || { echo "::error::រក APK មិនឃើញ (${APK})"; exit 1; }
+          AAPT=$(ls -d "$(cygpath -u "$ANDROID_HOME")"/build-tools/*/aapt2.exe | tail -1)
+          "$AAPT" dump badging "$APK" | tr -d '\r' > badging.txt
+          grep -E "^package:|^sdkVersion|^minSdkVersion|^targetSdkVersion|^launchable-activity" badging.txt
+          VERSION=$(node -p "require('./ZoeW/package.json').version")
+          MIN=$(sed -n 's/^ *minSdkVersion = \([0-9]*\).*/\1/p' ZoeW/android/variables.gradle)
+          TARGET=$(sed -n 's/^ *targetSdkVersion = \([0-9]*\).*/\1/p' ZoeW/android/variables.gradle)
+          grep -qE "^package: name='com\.zoesystem\.zoew' .*versionName='${VERSION}'" badging.txt
+          grep -qE "^(min)?[sS]dkVersion:'${MIN}'" badging.txt
+          grep -qE "^targetSdkVersion:'${TARGET}'" badging.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zoew-unsigned-apk
+          path: ZoeW/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  launch:
+    name: បើក App លើ Android ${{ matrix.android }}
+    needs: build
+    if: vars.ZOE_RUNNER_MODE == 'github'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: '8', image: 'system-images;android-26;google_apis;x86_64' }
+          - { android: '14', image: 'system-images;android-34;google_apis;x86_64' }
+          - { android: '16', image: 'system-images;android-36;google_apis;x86_64' }
+          - { android: '17', image: 'system-images;android-37.0;google_apis_ps16k;x86_64' }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: zoew-unsigned-apk
+          path: apk
+
+      - name: បើក emulator ➜ ដំឡើង ➜ បើក App
+        env:
+          SYSTEM_IMAGE: ${{ matrix.image }}
+        run: bash tools/audit-tools/android-launch-check.sh apk/app-release-unsigned.apk shots
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: zoew-launch-android-${{ matrix.android }}
+          path: shots
+          if-no-files-found: warn
+          retention-days: 3
+
+  # ⛔ Public + mode មិនមែន github ➜ build skip ហើយ workflow បង្ហាញបៃតងដោយគ្មានភស្តុតាង (ដូច android-shell-check.yml)។
+  ci-config:
+    name: ផ្ទៀងរបៀប runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: ផ្ទៀង ZOE_RUNNER_MODE ជាមួយភាពមើលឃើញរបស់ repo
+        env:
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+          RUNNER_MODE: ${{ vars.ZOE_RUNNER_MODE }}
+        run: |
+          set -euo pipefail
+          if [ "$REPO_PRIVATE" = 'true' ]; then
+            echo "repo ឯកជន ➜ ZOE_RUNNER_MODE='${RUNNER_MODE}' (ទទេ = self-hosted) ត្រូវបានអនុញ្ញាត"
+            exit 0
+          fi
+          if [ "$RUNNER_MODE" != 'github' ]; then
+            echo "::error::repo នេះ public តែ ZOE_RUNNER_MODE='${RUNNER_MODE}'។ កំណត់ Repository variable ZOE_RUNNER_MODE=github នៅ Settings → Secrets and variables → Actions → Variables ឬប្តូរ repo ទៅ private មុនរត់ CI។"
+            exit 1
+          fi
+          echo "repo public ➜ ZOE_RUNNER_MODE=github"

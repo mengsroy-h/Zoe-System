@@ -97,7 +97,8 @@ const status = inset('statusBars');
 const nav = inset('navigationBars');
 const top = status ? status[3] : stable && stable[1];
 const bottom = nav ? nav[1] : stable && stable[3];
-const nodes = [...ui.matchAll(/<node\b[^>]*>/g)].map((m) => m[0]).filter((n) => n.includes('package="' + app + '"')).map((n) => {
+// ⛔ node របស់ WebView ខ្លួនឯង (អត្ថបទ = title) ពេញអេក្រង់លើ WebView 140+ ៖ ទំព័រទុកចន្លោះដោយ safe-area ➜ វាស់តែធាតុក្នុងទំព័រ
+const nodes = [...ui.matchAll(/<node\b[^>]*>/g)].map((m) => m[0]).filter((n) => n.includes('package="' + app + '"') && !n.includes('class="android.webkit.WebView"')).map((n) => {
     const text = (/ text="([^"]*)"/.exec(n) || [])[1] || (/content-desc="([^"]*)"/.exec(n) || [])[1] || '';
     const b = box(/bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/.exec(n));
     return { text, b };

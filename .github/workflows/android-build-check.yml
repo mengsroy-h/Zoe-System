@@ -15,6 +15,7 @@ on:
       - 'ZoeW/package-lock.json'
       - '.github/workflows/android-release.yml'
       - '.github/workflows/android-build-check.yml'
+      - 'tools/audit-tools/android-launch-check.sh'
   workflow_dispatch:
 
 permissions:

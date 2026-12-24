@@ -62,7 +62,7 @@ CLI បច្ចុប្បន្នប្រើ `chokidar` ដែលទទួ�
 
 ### ជំហានទី ១ — ដំឡើង (ម្តងគត់)
 
-1. ដំឡើង **Node.js 22 LTS** (យ៉ាងតិច `22.22.2`) · **24 LTS** (យ៉ាងតិច `24.15.0` · CI ប្រើ 24) ឬ **26 LTS** ពី <https://nodejs.org/>។ `setup.cmd` និង package engines ផ្ទៀងខ្សែកំណែទាំងពីរតាម dependency ក្នុង lockfile; Node 26 មិនទាន់ទទួលស្គាល់។
+1. ដំឡើង **Node.js 22 LTS** (យ៉ាងតិច `22.22.2`) · **24 LTS** (យ៉ាងតិច `24.15.0` · CI ប្រើ 24) ឬ **26 LTS** ពី <https://nodejs.org/>។ `setup.cmd` និង package engines ផ្ទៀងខ្សែកំណែទាំងបីតាម dependency ក្នុង lockfile។
 2. បើក <https://console.firebase.google.com/> ដោយគណនី Google ដែលអ្នកប្រើបង្កើតអតិថិជន ហើយយល់ព្រម
    **Terms of Service** របស់ Firebase ម្តង (បើមិនទាន់)។
 3. ចុចពីរដងលើ **`setup.cmd`** ➜ browser បើក ➜ Login គណនី Google ដដែល ➜ ត្រឡប់មកវិញ ➜

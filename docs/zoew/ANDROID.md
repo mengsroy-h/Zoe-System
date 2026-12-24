@@ -30,7 +30,7 @@ App Android ជា **សំបក native** ជុំវិញ build របស់
 
 ## ២. Build APK
 
-ត្រូវការ ៖ **Node.js 24** ឡើងទៅ (Capacitor CLI) · **Android Studio 2026.1.4** ឡើងទៅ (រួម Android SDK 37 · JDK 21)។
+ត្រូវការ ៖ **Node.js 24.12** ឡើងទៅ · **Android Studio 2026.1.4** ឡើងទៅ (រួម Android SDK 37 · JDK 21)។
 ទូរស័ព្ទ ៖ **Android 8** (API 26) ឡើងទៅ។
 
 ```bash

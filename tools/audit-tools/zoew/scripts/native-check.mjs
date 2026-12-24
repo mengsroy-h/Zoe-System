@@ -502,6 +502,18 @@ await scenario('៤ឃ២. ពណ៌រូបតំណាងរបា navigation
     await closeSession(s, 'របា navigation');
 });
 
+/* ⛔ ចលនា (ផ្ទាំងរំកិល 220 ms · ប្រអប់លេច) រត់តាមម៉ោងពិតរបស់ browser មិនមែន `page.clock` ➜ ម៉ាស៊ីនលឿនវាស់មុនចលនាចប់
+   ហើយធៀបខ្សែនឹងគែមដែលផ្លាស់រួច ➜ រង់ចាំចលនាចប់ពិត (`finished`) មុនរមូរ។ */
+const motionEnds = (page, id) => page.evaluate(async (id) => {
+    for (let round = 0; round < 20; round++) {
+        const running = document.getElementById(id).getAnimations({ subtree: true })
+            .filter((a) => a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime));
+        if (!running.length) return true;
+        await Promise.all(running.map((a) => a.finished.catch(() => {})));
+    }
+    return false;
+}, id);
+
 /**
  * ⛔ ខ្សែ scrollbar របស់ APK នៅក្នុងស៊ុមតារាងដែលមើលឃើញ (សំណើម្ចាស់គម្រោង ៖ «Scrollbar ធ្លាក់ផុតស៊ុម
  *    ក្នុង tab ស្កេន»)។ បញ្ជីក្នុង `.page-main` រមូរក្រោមរបា Tab (padding-bottom = កន្លែងរបា) ហើយកាត
@@ -535,10 +547,7 @@ await scenario('៤ឆ. ខ្សែ scrollbar នៅក្នុងស៊ុម
         }, tab);
         await settle(1500);
         await settle(1500);
-        // ⛔ ផ្ទាំងរំកិលតាមម៉ោងពិតរបស់ browser (220 ms) មិនមែន `page.clock` ➜ ម៉ាស៊ីនលឿនរមូរមុនផ្ទាំងឈប់ ហើយធៀបខ្សែនឹងគែមដែលផ្លាស់រួច
-        await page.evaluate(() => Promise.all(document.getElementById('appPages').getAnimations({ subtree: true })
-            .filter((a) => a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime))
-            .map((a) => a.finished.catch(() => {}))).then(() => true));
+        ok(`(លក្ខខណ្ឌចាំបាច់) ${label} ៖ ផ្ទាំងឈប់រំកិលពិត មុនរមូរ`, await motionEnds(page, 'appPages'));
         for (const pos of ['end', 'top']) {
             await page.evaluate(([tab, pos]) => {
                 const w = window;
@@ -571,8 +580,7 @@ await scenario('៤ឆ. ខ្សែ scrollbar នៅក្នុងស៊ុម
                 const sr = sc.getBoundingClientRect();
                 const shows = window.__thumbShows.slice();
                 return {
-                    collapsed: side.classList.contains('collapsed'), gliding: document.getElementById('appPages').classList.contains('panel-gliding')
-                        || document.getElementById('appPages').getAnimations({ subtree: true }).some((a) => a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime)),
+                    collapsed: side.classList.contains('collapsed'), gliding: document.getElementById('appPages').classList.contains('panel-gliding'),
                     scrollable: sc.scrollHeight - sc.clientHeight, shows: shows.length,
                     maxX: Math.max(...shows.map((v) => v.x)), minTop: Math.min(...shows.map((v) => v.top)), maxBottom: Math.max(...shows.map((v) => v.bottom)),
                     scrollerTop: sr.top, scrollerBottom: sr.bottom, scrollerRight: sr.right,
@@ -616,6 +624,7 @@ await scenario('៤ឆ២. ខ្សែ scrollbar បញ្ជីក្នុង
     });
     ok('(លក្ខខណ្ឌចាំបាច់) មាន #ztoPalmSignModal ពិតក្នុង DOM', built);
     await settle(400);
+    ok('(លក្ខខណ្ឌចាំបាច់) ផ្ទាំង Sign លេចចប់ពិត មុនរមូរ', await motionEnds(page, 'ztoPalmSignModal'));
     for (const pos of ['end', 'top']) {
         await page.evaluate((pos) => {
             const w = window;

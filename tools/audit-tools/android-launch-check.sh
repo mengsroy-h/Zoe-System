@@ -58,7 +58,8 @@ for _ in $(seq 1 120); do
     sleep 2
 done
 [ "$booted" = 1 ] || { tail -20 "$WORK/emulator.txt"; fail 'emulator boot មិនចប់'; }
-"$ADB" shell input keyevent 82 || true
+# ⛔ កុំប្រើ `input keyevent` ពេល launcher មិនទាន់មាន window ៖ Android រង់ចាំ 5 វិនាទី ➜ ផ្ទាំង «Pixel Launcher isn't responding» បាំង App (A853)
+"$ADB" shell wm dismiss-keyguard || true
 echo "Android $("$ADB" shell getprop ro.build.version.release | tr -d '\r') (API $("$ADB" shell getprop ro.build.version.sdk | tr -d '\r'))"
 memory() { "$ADB" shell cat /proc/meminfo 2> /dev/null | tr -d '\r' | grep -E '^(MemTotal|MemAvailable|SwapTotal):' | tr -s ' ' | paste -sd' ' || true; }
 echo "RAM ៖ $(memory)"

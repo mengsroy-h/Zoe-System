@@ -313,14 +313,13 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
   });
   it.each(['onsuccess', 'onerror', 'onblocked'])('stuck auth ➜ only the Firebase databases are deleted and an %s answer still ends in one reload · the second time asks for the login', async (event) => {
     const removed: string[] = [];
-    vi.stubGlobal('indexedDB', { databases: vi.fn(async () => [{ name: 'firebaseLocalStorageDb' }, { name: 'zoew-photos' }, { name: 'Firebase-heartbeat-database' }]),
-      deleteDatabase: vi.fn((name: string) => { removed.push(name); const req: any = {}; Promise.resolve().then(() => req[event]?.()); return req; }) });
-    vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+    const storage = authStorage(() => false, async () => [{ name: 'firebaseLocalStorageDb' }, { name: 'zoew-photos' }, { name: 'Firebase-heartbeat-database' }]);
+    storage.deleteDatabase.mockImplementation(((name: string) => { removed.push(name); const req: any = {}; Promise.resolve().then(() => req[event]?.()); return req; }) as any);
     firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;
-    setupAuthListener(); await vi.advanceTimersByTimeAsync(8000); await turn(); await turn();
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(10000); await turn(); await turn();
     expect(removed).toEqual(['firebaseLocalStorageDb', 'Firebase-heartbeat-database']);
     expect(window.location.reload).toHaveBeenCalledOnce();
-    setupAuthListener(); await vi.advanceTimersByTimeAsync(8000); await turn(); await turn();
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(10000); await turn(); await turn();
     expect(removed).toHaveLength(2);
     expect(window.location.reload, 'no reload loop').toHaveBeenCalledOnce();
   });

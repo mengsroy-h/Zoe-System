@@ -5,6 +5,7 @@ import { ZtoPalmSignModal } from '../../../../ZoeW/src/app/components/modals/Zto
 import { attachPalmSignStream, refTo } from '../../../../ZoeW/src/app/refs';
 import { palmSignState } from '../../../../ZoeW/src/core/palm-sign-state';
 import { dataState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { palmSignOutboxState } from '../../../../ZoeW/src/features/palm-sign-outbox';
 import { acceptPalmSignBarcode, cancelPalmSignConfirmation, checkZtoPalmSignStages, confirmPalmSignWarning, palmSignReadyCodes, recheckZtoPalmSign, removePalmSignScan, submitZtoPalmSign } from '../../../../ZoeW/src/features/zto-palm-sign';
 import { capturePalmSignPhoto, palmSignLocation } from '../../../../ZoeW/src/services/palm-sign-camera';
@@ -19,6 +20,7 @@ vi.mock('../../../../ZoeW/src/features/zto-palm-sign', async (original) => ({ ..
     confirmPalmSignWarning: vi.fn(async () => {}), cancelPalmSignConfirmation: vi.fn(), submitZtoPalmSign: vi.fn(async () => {}) }));
 
 const PHOTO = '/9j/AAECAwQF/9k=';
+const PALM = { enabled: true, url: 'https://zoew.test/.netlify/functions/zto-order-detail?palm=1&billCode={code}' };
 const blank = () => ({ codes: [], selectedCodes: [], photos: {}, checked: {}, checking: false, dispatching: {}, dispatchResults: [], results: [], warnings: {}, problemScans: {}, confirmation: null,
     busy: false, message: '', signMan: 'អ្នកទទួល', itemId: 'r1', itemOf: {}, dayOf: {}, signWaiting: [] });
 type Row = { photo?: boolean; checked?: boolean; dispatch?: [string, string?]; dispatching?: boolean; result?: [string, string, boolean?]; item?: string; day?: string };
@@ -42,12 +44,13 @@ beforeEach(() => {
     Object.assign(palmSignState, blank());
     Object.assign(dataState, { scanHistory: [], exchangeRateRiel: 4100 });
     palmSignLocation.status = 'idle';
+    appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify(PALM));
     uiState.modalDisplay = { ...uiState.modalDisplay, ztoPalmSignModal: 'flex' };
     mount(<ZtoPalmSignModal />);
 });
-afterEach(() => { unmount(); uiState.modalDisplay = { ...uiState.modalDisplay, ztoPalmSignModal: 'none' }; Object.assign(palmSignState, blank()); vi.clearAllMocks(); vi.restoreAllMocks(); });
+afterEach(() => { unmount(); appLocalStore.removeItem('zoew_lookup_api_config'); uiState.modalDisplay = { ...uiState.modalDisplay, ztoPalmSignModal: 'none' }; Object.assign(palmSignState, blank()); vi.clearAllMocks(); vi.restoreAllMocks(); });
 
-it('កញ្ចប់នីមួយៗបង្ហាញស្ថានភាពរបស់ខ្លួន · រូបដែល Sign រួចដកមិនបាន · រាប់តែកញ្ចប់ដែលអាច Sign', () => {
+it('កញ្ចប់នីមួយៗបង្ហាញស្ថានភាពរបស់ខ្លួន · រូបដែល Sign រួច ក្នុងជួរ ឬមិនដឹងលទ្ធផល ដកមិនបាន ➜ គ្មានប៊ូតុង «✕» · រាប់តែកញ្ចប់ដែលអាច Sign', () => {
     show({
         W1: {}, W2: { dispatch: ['dispatched'] }, W3: { photo: true }, W4: { photo: true, checked: true }, OK1: READY, D1: { photo: true, checked: true, dispatching: true },
         D2: { photo: true, checked: true, dispatch: ['failed', 'ZTO បដិសេធ'] }, D3: { photo: true, checked: true, dispatch: ['unknown', 'មិនទាន់ដឹង'] },
@@ -57,7 +60,7 @@ it('កញ្ចប់នីមួយៗបង្ហាញស្ថានភា�
     expect(states()).toEqual({
         W1: ['⏳ រង់ចាំស្កេន', 'is-wait', false], W2: ['🚚 ចែកចាយរួច · ⏳ រង់ចាំស្កេន', 'is-wait', false],
         W3: ['⏳ កំពុងពិនិត្យ ZTO…', 'is-ready', true], W4: ['✅ បានស្កេន', 'is-ready', true], OK1: ['✅ រួចរាល់ Sign', 'is-ok', true], D1: ['⏳ កំពុងចែកចាយក្នុង ZTO…', 'is-ready', true],
-        D2: ['ZTO បដិសេធ', 'is-error', true], D3: ['មិនទាន់ដឹង', 'is-warn', true], Q1: ['ក្នុងជួរ', 'is-warn', true], U1: ['មិនដឹងលទ្ធផល', 'is-warn', true],
+        D2: ['ZTO បដិសេធ', 'is-error', true], D3: ['មិនទាន់ដឹង', 'is-warn', true], Q1: ['ក្នុងជួរ', 'is-warn', false], U1: ['មិនដឹងលទ្ធផល', 'is-warn', false],
         S1: ['Sign រួច', 'is-ok', false], S2: ['មិនទាន់កត់', 'is-warn', false], S3: ['Sign នៅ ZTO', 'is-ok', false], F1: ['រក្សាទុកមិនបាន', 'is-error', true]
     });
     expect(all('.palm-sign-list-head')[0].textContent).toBe('📦 កញ្ចប់ 14 📷 បានស្កេន 12/14');
@@ -166,7 +169,7 @@ describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង
         expect(states().B[0]).toBe('⏳ កំពុងពិនិត្យ ZTO…');
     });
 
-    it('អក្សរធម្មតា ឬវាលទទេ + Enter ➜ មិនថតរូប · កំពុងថត ➜ មិនថតស្ទួន', async () => {
+    it('អក្សរធម្មតា ឬវាលទទេ + Enter ➜ មិនថតរូប · កំពុងថត ➜ មិនថតស្ទួន ហើយវាលទទួលកញ្ចប់បន្ទាប់បាន (A852)', async () => {
         let ready!: (photo: string) => void;
         vi.mocked(capturePalmSignPhoto).mockImplementation(() => new Promise((resolve) => { ready = resolve; }));
         show({ A: {}, B: {} });
@@ -176,12 +179,19 @@ describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង
         expect(capturePalmSignPhoto).not.toHaveBeenCalled();
         step(() => { key('Enter')(); });
         await flushed();
-        expect(all('.palm-sign-status')[0].textContent).toContain('កំពុងអានរូបភាព');
+        const box = byId('palmSignBarcode') as HTMLInputElement;
+        expect([box.value, box.disabled, all('.palm-sign-camera-idle').length], 'កាមេរ៉ានៅបើក · វាលទទេរង់ចាំកញ្ចប់បន្ទាប់').toEqual(['', false, 0]);
+        const readyB = ready;
+        typeInto('palmSignBarcode', 'B');
         step(() => { submit(); });
-        expect(capturePalmSignPhoto).toHaveBeenCalledTimes(1);
-        ready(PHOTO);
+        expect(capturePalmSignPhoto, 'កញ្ចប់ដដែលកំពុងថត').toHaveBeenCalledTimes(1);
+        typeInto('palmSignBarcode', 'A');
+        step(() => { submit(); });
+        expect(capturePalmSignPhoto).toHaveBeenCalledTimes(2);
+        ready('/9j/A');
+        readyB(PHOTO);
         await flushed();
-        expect(Object.keys(palmSignState.photos)).toEqual(['B']);
+        expect(palmSignState.photos, 'រូបនីមួយៗចូលកញ្ចប់របស់វា').toEqual({ A: '/9j/A', B: PHOTO });
     });
 
     it('បិទផ្ទាំងពេលកំពុងថត ➜ រូបមិនចូលការងារ Sign ថ្មី', async () => {

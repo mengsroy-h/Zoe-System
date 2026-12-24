@@ -15,9 +15,11 @@ const ROOT = process.env.STATEHYG_APP_DIR ? path.resolve(process.env.STATEHYG_AP
 //
 // `reset` = មុខងារពិតដែលរត់ពេលចាកចេញ។ ⛔ កុំដាក់ `setupAuthListener`/`initFirebase` ៖ ពីរនោះដើរដល់ផ្លូវ «ចូល»
 // ទាំងមូល ➜ អថេរដែលសរសេរតែពេលចូល ត្រូវបានរាប់ថា «សម្អាតពេលចេញ» (បៃតងក្លែងក្លាយ)។
+// `opens` = មុខងារដែលផ្លូវចាកចេញហៅ ដើម្បីបើកការងារបន្ទាប់ (ផ្ទាំង PIN របស់ Setup Link ដែលនៅរង់ចាំ) ៖ អ្វីដែលវាសរសេរ
+// ក៏មិនមែនជាការសម្អាតដែរ ➜ ការដើរឈប់ត្រឹមវា។
 const APPS = {
-    ZoeW: { reset: ['logoutApp', 'clearSignedInView', 'updateAuthButton', 'showLoginModalWithPrefill', 'clearSensitiveModalFields'], vars: 300, containers: 80 },
-    ZoeKeyGen: { reset: ['logoutApp', 'showLoginModalWithPrefill', 'clearSigningKey'], vars: 80, containers: 1 }
+    ZoeW: { reset: ['logoutApp', 'clearSignedInView', 'updateAuthButton', 'showLoginModalWithPrefill', 'clearSensitiveModalFields'], opens: ['continueSetupLink'], vars: 300, containers: 80 },
+    ZoeKeyGen: { reset: ['logoutApp', 'showLoginModalWithPrefill', 'clearSigningKey'], opens: [], vars: 80, containers: 1 }
 };
 
 const ACCEPTED = {
@@ -259,11 +261,12 @@ const CONTAINERS = {
     ZoeW: [
         ['គ្រឿងរបស់ទំព័រ (store · DOM · binder · script ដែលផ្ទុក) គ្មានទិន្នន័យអតិថិជន', 'registry ranThisPage elements binders nativeBinders loadedScriptPromises'],
         ['សោការងារតាម id ឬ token ៖ ការងារនីមួយៗដោះសោរបស់ខ្លួនក្នុង finally ឬពេលចប់ ⛔ សម្អាតពេលចេញ = ការងារចាស់ និងថ្មីជាន់គ្នា',
-            'cleanupInFlight cleanupOperationOwners cleanupJournalLive staleRestoreMarkerSweeps cleanupKeySweepInFlight staleClearClaimSweeps liveTrashClaims restoreInFlight restoreCancellationInFlight '
+            'cleanupInFlight cleanupOperationOwners cleanupJournalLive staleRestoreMarkerSweeps cleanupKeySweepInFlight staleClearClaimSweeps liveTrashClaims restoreInFlight purgeInFlight restoreCancellationInFlight '
             + 'livePriceTokens activeScans recoveryAttempts attemptOutcomes scanEvidenceLive scanEvidenceLocks pickupIntentsLive pickupLocks pickupOwners activeJobs busyActions exporting nativePaths connectionLeases txResolvingPaths'],
         ['id ចៃដន្យនៃការស្កេនដែល App ដឹងថាមិនបានផ្ញើ (A842) ៖ ត្រូវរស់ឆ្លងការចាកចេញ ទើបការស្តាររបស់គណនីនោះបិទភស្តុតាងបាន · គ្មាន Barcode ឬប្រាក់', 'unsentScans'],
         ['Promise ឬសោនៃជុំដែលកំពុងរត់ ៖ ម្ចាស់ផ្ទៀង db និង generation', 'cleanupResumeBarrier pickupCleanupBatch palmSignCameraStart shopDeviceLabelSaving'],
         ['ម៉ោងឃើញលើកដំបូងតាម token/id ចៃដន្យ ៖ គ្មានលេខទូរស័ព្ទ ឬប្រាក់', 'purgeDeductionWaits priceOperationSeen receiptConfirmedAt'],
+        ['ម៉ោងជួលនៃការងារ Sign ដែលការចាក់សោ App បានកាត់ ៖ key ជា hash ហើយប្រើតែពេលម៉ោងជួលលើថាសដូចគ្នា · គ្មាន Barcode ឬប្រាក់', 'endedLeases'],
         ['path ដែលបានរាយការណ៍ម្ដង មានពិដាន ២០០', 'txOutcomeUnknownReported'],
         ['លំដាប់បន្ថែម key «យករួច» មានពិដាន ៖ ប្រៀបធៀបតែលើលំដាប់កើន', 'pickupKeyLastAdd'],
         ['key មានឈ្មោះហាង និង authGeneration ៖ session ថ្មីមិនប៉ះតម្លៃចាស់', 'sightings reported'],
@@ -346,7 +349,7 @@ for (const [appName, cfg] of Object.entries(APPS)) {
     }
 
     const reset = new Set();
-    const seen = new Set();
+    const seen = new Set(cfg.opens);
     const queue = [...cfg.reset];
     while (queue.length) {
         const name = queue.shift();
@@ -360,7 +363,7 @@ for (const [appName, cfg] of Object.entries(APPS)) {
     const kept = new Map(CONTAINERS[appName].flatMap(([reason, names]) => names.split(' ').map((name) => [name, reason])));
     console.log(`--- ${appName} --- module state vars: ${vars.size} (reset on logout: ${[...vars].filter((n) => reset.has(n)).length})`
         + `   mutated containers: ${containers.size} (cleared on logout: ${[...containers].filter((n) => reset.has(n)).length})`);
-    cfg.reset.filter((name) => !fns.has(name)).forEach((name) => fail(`${name}  — មុខងារចាកចេញលែងមាន ➜ ការវាស់បាត់ផ្លូវពិត`));
+    [...cfg.reset, ...cfg.opens].filter((name) => !fns.has(name)).forEach((name) => fail(`${name}  — មុខងារចាកចេញលែងមាន ➜ ការវាស់បាត់ផ្លូវពិត`));
     if (vars.size < cfg.vars || containers.size < cfg.containers) fail(`ការវាស់ទទេ ៖ ${vars.size} អថេរ · ${containers.size} container (ត្រូវការ ≥ ${cfg.vars} · ${cfg.containers})`);
     vars.forEach((name) => { if (!reset.has(name) && !reasonOf(appName, name)) fail(`${name}  — neither reset on logout nor documented in ACCEPTED`); });
     containers.forEach((name) => { if (!reset.has(name) && !kept.has(name)) fail(`${name}  — Map/Set/Array/Object ដែលគ្មានការសម្អាតពេលចាកចេញ ហើយគ្មានហេតុផលក្នុង CONTAINERS`); });

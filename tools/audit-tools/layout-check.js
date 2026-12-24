@@ -967,8 +967,8 @@ async function palmSignLayout(browser, port) {
             const list = box.querySelector('.palm-sign-codes');
             const firstRow = box.querySelector('.palm-sign-code');
             const listAt = list ? list.getBoundingClientRect().top - br.top + box.scrollTop : 0;
-            const covered = fr && innerHeight < 600 ? fr.height : 0; // អេក្រង់ទាប ៖ របាជាប់បាតគ្របបញ្ជីពេលបើក (font ពិត Kantumruy Pro) ➜ រមូរសិន
-            if (list && listAt + 32 > box.clientHeight - covered) box.scrollTop = listAt - 8;
+            // របាបាតនៅជាប់អេក្រង់ ➜ បញ្ជីដែលនៅក្រោមវា ក៏ត្រូវរមូរទៅរកដែរ
+            if (list && listAt + 48 > box.clientHeight - (fr ? fr.height : 0)) box.scrollTop = listAt - 8;
             const lr = list ? list.getBoundingClientRect() : null;
             const rr = firstRow ? firstRow.getBoundingClientRect() : null;
             const fr2 = foot ? foot.getBoundingClientRect() : null;

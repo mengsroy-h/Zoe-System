@@ -24,6 +24,7 @@ const SURVIVES: [reason: string, fields: string][] = [
     ['អក្សរថេរនៃប៊ូតុង · វាល · PIN និងក្រុម drawer ដែលបើក ៖ គ្មានទិន្នន័យអតិថិជន',
         'viewState.appLockToggleText viewState.biometricToggleText viewState.drawerGroupsOpen viewState.drawerGroupsHidden viewState.ztoAutoCloseText viewState.ztoListSyncText viewState.exportFilterLabel '
         + 'viewState.lookupHeaderValuePlaceholder viewState.lookupUrlKeyNote viewState.lookupMode viewState.sheetKeyPlaceholder viewState.pinPromptVerifyText viewState.pinPromptSetupText viewState.pinSetupError'],
+    ['ពាក្យថេរនៃបញ្ជីទទេ ៖ ការគូសបញ្ជីនីមួយៗសរសេរជាន់ ហើយអេក្រង់ប្រើវាតែក្រោយ database ត្រៀម', 'viewState.entryListEmptyText viewState.lockerListEmptyText'],
     ['ទូដែលជ្រើសចុងក្រោយ និងឈ្មោះទូតាមការកំណត់ ៖ រក្សាតាមឧបករណ៍ដោយចេតនា', 'viewState.activeLockerLabel uiState.lockerGridView'],
     ['រូបរាងកាមេរ៉ា និង canvas បន្ទាប់បន្សំ ៖ សរសេរជាន់ពេលបើកកាមេរ៉ា',
         'viewState.cameraView viewState.cameraZoomDisplay viewState.cameraTorchDisplay viewState.cameraOverlayDisplay viewState.cameraZoomRange scanState.ownQrCanvas scanState.ownQrCtx scanState.scanEngineRetryTimer'],

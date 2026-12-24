@@ -92,6 +92,11 @@ screen() {
     echo '--- ANR'; grep -E 'am_anr|am_crash' "$SHOTS/events.txt" | cut -c1-240 | tail -8 || true
     echo '--- console របស់ WebView'; grep -E 'Capacitor|chromium|cr_|Zoe' "$SHOTS/logcat.txt" | tail -40 | cut -c1-260 || true
 }
+# អ្វីនៅពីលើ App ៖ Activity ដែលនៅមុខ និងលំដាប់ដែលប្រព័ន្ធប្តូរវា
+front() {
+    echo '--- Activity នៅមុខ'; grep -E 'ResumedActivity|mFocusedApp|topActivity=' "$SHOTS/activities.txt" | sort -u | head -12 | cut -c1-200 || true
+    echo '--- លំដាប់ Activity'; grep -E 'wm_(set_resumed_activity|on_resume_called|on_paused_called|on_stop_called|task_to_front|create_activity|restart_activity|finish_activity|new_intent|pause_activity)|am_(anr|crash|kill)' "$SHOTS/events.txt" | tail -40 | cut -c1-220 || true
+}
 why() {
     echo '--- មូលហេតុដែល Android កត់ (exit-info)'; grep -E 'reason=|description=' "$SHOTS/exit-info.txt" | head -20 || true
     echo '--- ព្រឹត្តិការណ៍ process'; grep -E "am_(proc_died|proc_start|kill|crash|anr|low_memory)" "$SHOTS/events.txt" | grep -E "$APP|webview|low_memory" | tail -20 || true
@@ -145,9 +150,9 @@ fi
 [ -n "$alive" ] || { why; fail 'App មិនរត់ក្រោយបើក'; }
 if grep -qE 'reason=[4-7] ' "$SHOTS/exit-info.txt"; then why; fail 'App គាំង ហើយ Android បើកវាឡើងវិញ'; fi
 "$ADB" shell dumpsys activity activities | tr -d '\r' > "$SHOTS/activities.txt"
-grep -E "(mResumedActivity|topResumedActivity|ResumedActivity).*${APP}/\.MainActivity" "$SHOTS/activities.txt" > /dev/null || fail 'MainActivity មិននៅមុខ'
+grep -E "(mResumedActivity|topResumedActivity|ResumedActivity).*${APP}/\.MainActivity" "$SHOTS/activities.txt" > /dev/null || { front; dump_ui now; "$ADB" shell dumpsys window > "$SHOTS/window.txt" || true; screen now; fail 'MainActivity មិននៅមុខ'; }
 grep -E "Error loading plugins|PluginLoadException|InvalidPluginException" "$SHOTS/logcat.txt" && fail 'plugin Capacitor ផ្ទុកមិនបាន'
-node - "$SHOTS" "$APP" "${WEBVIEW:-0}" <<'NODE' || { screen ui; exit 1; }
+node - "$SHOTS" "$APP" "${WEBVIEW:-0}" <<'NODE' || { front; screen ui; exit 1; }
 const fs = require('fs');
 const [dir, app, webview] = process.argv.slice(2);
 const ui = fs.readFileSync(dir + '/ui.xml', 'utf8');

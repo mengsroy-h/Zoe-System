@@ -260,6 +260,7 @@ export function forgetAppLockPin() {
         && appLockLogoutOwner.uid === firebaseState.auth?.currentUser?.uid && appLockLogoutOwner.authGeneration === firebaseState.authGeneration) return;
     if (!confirm('លុប Security PIN នៃឧបករណ៍នេះ រួចចាកចេញពីប្រព័ន្ធ?\n\n· ទិន្នន័យអាជីវកម្មមិនរងផលទេ\n· អ្នកនឹងត្រូវចូលប្រព័ន្ធដោយអ៊ីមែល និងពាក្យសម្ងាត់ម្តងទៀត\n· ការតភ្ជាប់ដែលអ៊ិនគ្រីបដោយ PIN ចាស់ ត្រូវកំណត់ថ្មី')) return;
     const signedInUid = firebaseState.auth?.currentUser?.uid;
+    if (signedInUid) clearRememberedSession(false);
     const intentDurable = !signedInUid || localLogoutIntent.note(loginBackendScope(), signedInUid);
     let pinRemoved = false;
     if (intentDurable) {

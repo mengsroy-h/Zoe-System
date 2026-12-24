@@ -9,6 +9,8 @@ import { parseParcelNumber } from '../domain/parcel-number';
 import { ENTRY_LIST_MAX_ROWS, LOCKER_LIST_MAX_ROWS, buildLockerBarcodeIndex } from '../features/locker';
 import { normalizePhoneDigits } from '../features/phone-suggest';
 
+const LIST_NO_MATCH_TEXT = 'រកមិនឃើញកញ្ចប់ដែលត្រូវនឹងការស្វែងរកនេះទេ';
+
 export function entryPageIsVisible() {
     return uiState.currentAppPage === 'entry';
 }
@@ -45,6 +47,7 @@ export function renderEntryList() {
     if (!rows.length) {
         uiState.entryListView = [];
         uiState.touch();
+        viewState.entryListEmptyText = search ? LIST_NO_MATCH_TEXT : 'មិនទាន់មានកញ្ចប់បញ្ចូលថ្ងៃនេះទេ';
         viewState.entryListEmpty = true;
         return;
     }
@@ -116,6 +119,7 @@ export function renderLockerList() {
     if (!assigned.length) {
         uiState.lockerListView = { rows: [], overflow: 0 };
         uiState.touch();
+        viewState.lockerListEmptyText = search || lockerFilter ? LIST_NO_MATCH_TEXT : 'មិនទាន់មានទិន្នន័យកំណត់ទីតាំងនៅឡើយទេ';
         viewState.lockerListEmpty = true;
         return;
     }

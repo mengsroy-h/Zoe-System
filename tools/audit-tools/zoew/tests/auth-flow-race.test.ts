@@ -10,6 +10,7 @@ import { setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { showLoginModalWithPrefill, clearRememberedSession } from '../../../../ZoeW/src/features/session';
 import { loginBackendScope } from '../../../../ZoeW/src/features/login-memory';
 import { createLocalLogoutIntentStore, localAuthSessionCurrent, localLogoutIntent } from '../../../../ZoeW/src/services/local-logout-intent';
+import { showLiveToast } from '../../../../ZoeW/src/ui/toast';
 
 vi.mock('../../../../ZoeW/src/features/license', () => ({ proceedAfterLogin: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/license-invitations', () => ({
@@ -32,7 +33,7 @@ vi.mock('../../../../ZoeW/src/features/customer-table', () => ({ clearCustomerDa
 vi.mock('../../../../ZoeW/src/features/monthly-report', () => ({ applyCurrentFilter: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/trash', () => ({ renderRecentlyDeleted: vi.fn() }));
 vi.mock('../../../../ZoeW/src/services/db-listeners', () => ({ detachDatabaseListeners: vi.fn(), resetDbListenerHealthState: vi.fn(), updateRecentPhonesList: vi.fn() }));
-vi.mock('../../../../ZoeW/src/ui/toast', () => ({ showToast: vi.fn() }));
+vi.mock('../../../../ZoeW/src/ui/toast', () => ({ showToast: vi.fn(), showLiveToast: vi.fn(), refreshLiveToasts: vi.fn() }));
 vi.mock('../../../../ZoeW/src/app/refs', () => ({ setFieldValue: vi.fn() }));
 vi.mock('../../../../ZoeW/src/core/action-registry', () => ({ lookupAction: vi.fn() }));
 
@@ -42,6 +43,19 @@ const deferred = <T>() => {
   const promise = new Promise<T>((a, b) => { resolve = a; reject = b; });
   return { promise, resolve, reject };
 };
+function authStorage(answers: () => boolean, databases: () => Promise<any[]> = async () => [{ name: 'firebaseLocalStorageDb' }]) {
+  const reply = (extra: any = {}) => {
+    const req: any = extra;
+    if (answers()) Promise.resolve().then(() => req.onsuccess?.({ preventDefault() {} }));
+    return req;
+  };
+  const count = () => reply();
+  const db = { close: vi.fn(), transaction: () => ({ objectStore: () => ({ count }) }) };
+  const double = { open: vi.fn(() => reply({ result: db })), databases: vi.fn(databases), deleteDatabase: vi.fn(() => { const req: any = {}; Promise.resolve().then(() => req.onsuccess?.()); return req; }) };
+  vi.stubGlobal('indexedDB', double);
+  vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+  return double;
+}
 function attach(name: string) {
   firebaseState.firebaseConfig = { databaseURL: 'https://shop-' + name + '.firebaseio.com' };
   firebaseState.auth = { currentUser: null } as any;
@@ -286,37 +300,82 @@ describe('login/logout callbacks own their actual App auth and backend', () => {
     expect(proceedAfterLogin).not.toHaveBeenCalled();
   });
   it('a storage recovery already awaiting IndexedDB stops when auth becomes ready', async () => {
-    const databases = deferred<any[]>(); const deleted = vi.fn(() => {
-      const req: any = {}; Promise.resolve().then(() => req.onsuccess?.()); return req;
-    });
-    const enumerate = vi.fn(() => databases.promise);
-    vi.stubGlobal('indexedDB', { databases: enumerate, deleteDatabase: deleted });
-    vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+    const databases = deferred<any[]>();
+    const storage = authStorage(() => false, () => databases.promise);
     let callback: any;
     firebaseState.fb = { onAuthStateChanged: (_: any, cb: any) => { callback = cb; return vi.fn(); } } as any;
-    setupAuthListener(); await vi.advanceTimersByTimeAsync(8000);
-    expect(enumerate).toHaveBeenCalledOnce();
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(10000);
+    expect(storage.databases).toHaveBeenCalledOnce();
     const user = { uid: 'ready-user' }; firebaseState.auth.currentUser = user as any; callback(user);
     databases.resolve([{ name: 'firebaseLocalStorageDb' }]); await turn();
-    expect(deleted).not.toHaveBeenCalled();
+    expect(storage.deleteDatabase).not.toHaveBeenCalled();
     expect(window.location.reload).not.toHaveBeenCalled();
   });
   it('a hidden tab never deletes the shared auth storage ➜ the stuck-auth recovery waits until the tab is visible', async () => {
-    const deleted = vi.fn(() => { const req: any = {}; Promise.resolve().then(() => req.onsuccess?.()); return req; });
-    vi.stubGlobal('indexedDB', { databases: vi.fn(async () => [{ name: 'firebaseLocalStorageDb' }]), deleteDatabase: deleted });
-    vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+    const storage = authStorage(() => false);
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     try {
       firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;
-      setupAuthListener(); await vi.advanceTimersByTimeAsync(8000); await turn();
-      expect({ deleted: deleted.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length }).toEqual({ deleted: 0, reloaded: 0 });
+      setupAuthListener(); await vi.advanceTimersByTimeAsync(60000); await turn();
+      expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length }).toEqual({ deleted: 0, reloaded: 0 });
       hidden.mockReturnValue(false);
       document.dispatchEvent(new Event('visibilitychange'));
-      await turn(); await turn();
-      expect(deleted).toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2000); await turn();
+      expect(storage.deleteDatabase).toHaveBeenCalled();
     } finally {
       hidden.mockRestore();
     }
+  });
+  it('⛔ A859 ៖ Server ចូលគណនីមិនឆ្លើយ ខណៈ storage ក្នុង browser នៅធម្មតា ➜ មិនលុបការចូលគណនី មិន reload ប្រាប់បុគ្គលិក ហើយបន្តពេល Server ឆ្លើយ', async () => {
+    const storage = authStorage(() => true);
+    let callback: any;
+    firebaseState.fb = { onAuthStateChanged: (_: any, cb: any) => { callback = cb; return vi.fn(); } } as any;
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(58000); await turn();
+    expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length, login: (showLoginModalWithPrefill as any).mock.calls.length })
+      .toEqual({ deleted: 0, reloaded: 0, login: 0 });
+    expect(showLiveToast).toHaveBeenCalledWith('start');
+    const user = { uid: 'slow-line-user' }; firebaseState.auth.currentUser = user as any; callback(user);
+    expect(proceedAfterLogin).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(120000); await turn();
+    expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length }).toEqual({ deleted: 0, reloaded: 0 });
+  });
+  it('A859 ៖ SDK មិនឆ្លើយសូម្បីក្រោយពិដានរបស់វាចប់ ➜ reload ១ ដងដោយមិនលុបការចូលគណនី · នៅមិនឆ្លើយទៀត ➜ ផ្ទាំងចូលគណនី', async () => {
+    const storage = authStorage(() => true);
+    firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(90000); await turn();
+    expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length, login: (showLoginModalWithPrefill as any).mock.calls.length })
+      .toEqual({ deleted: 0, reloaded: 1, login: 0 });
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(90000); await turn();
+    expect({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length, login: (showLoginModalWithPrefill as any).mock.calls.length })
+      .toEqual({ deleted: 0, reloaded: 1, login: 1 });
+  });
+  it('A859 ៖ storage គាំងទាំងស្រុង (សូម្បី `databases()` ឬ `deleteDatabase()` ក៏មិនឆ្លើយ) ➜ App នៅ reload បាន មិនជាប់រហូត', async () => {
+    const storage = authStorage(() => false, () => new Promise<any[]>(() => {}));
+    firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(14000); await turn();
+    expect(storage.databases).toHaveBeenCalledOnce();
+    expect(window.location.reload).toHaveBeenCalledOnce();
+    appSessionStore.clear(); (window.location.reload as any).mockClear();
+    const blocked = authStorage(() => false); blocked.deleteDatabase.mockImplementation(() => ({}));
+    setupAuthListener(); await vi.advanceTimersByTimeAsync(14000); await turn();
+    expect(blocked.deleteDatabase).toHaveBeenCalledOnce();
+    expect(window.location.reload).toHaveBeenCalledOnce();
+  });
+
+  it('A859 ៖ លាក់ App ខណៈកំពុងពិនិត្យ storage ដែលគាំង ➜ មិនលុប មិន reload រហូតបើកមើលវិញ', async () => {
+    const storage = authStorage(() => false);
+    let away = false;
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => away);
+    const seen = () => ({ deleted: storage.deleteDatabase.mock.calls.length, reloaded: (window.location.reload as any).mock.calls.length });
+    firebaseState.fb = { onAuthStateChanged: () => vi.fn() } as any;
+    try {
+      setupAuthListener(); await vi.advanceTimersByTimeAsync(8500); away = true;
+      await vi.advanceTimersByTimeAsync(60000); await turn();
+      expect(seen()).toEqual({ deleted: 0, reloaded: 0 });
+      away = false; document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(3000); await turn();
+      expect(seen()).toEqual({ deleted: 1, reloaded: 1 });
+    } finally { firebaseState.authUnsubscribe?.(); hidden.mockRestore(); }
   });
 
   it('ការរង់ចាំ auth ក្នុងផ្ទាំងលាក់ ដក visibility listener ពេល auth រួច ឬបិទវគ្គ រាល់ 30 cycles', async () => {

@@ -197,14 +197,17 @@ export function insertFieldText(name: RefName, text: string): boolean {
     return typeIntoElement(elementOf(name), text);
 }
 
+function caretToEnd(el: HTMLInputElement): void {
+    if (typeof el.setSelectionRange !== 'function' || typeof el.value !== 'string') return;
+    try { el.setSelectionRange(el.value.length, el.value.length); } catch {}
+}
+
 export function replaceFieldText(name: RefName, text: string): void {
     const el = elementOf<HTMLInputElement>(name);
     if (!el) return;
     const changed = el.value !== text;
-    if (changed) el.value = text;
-    if (document.activeElement === el && el.selectionStart !== text.length) {
-        try { el.setSelectionRange(text.length, text.length); } catch {}
-    }
+    if (changed) setFieldValue(name, text);
+    if (document.activeElement === el && el.selectionStart !== text.length) caretToEnd(el);
     if (!changed) return;
     try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch {}
 }
@@ -231,10 +234,7 @@ export function focusField(name: RefName, options?: FocusOptions): void {
 }
 
 export function focusElementWithoutScroll(el: HTMLElement): boolean {
-    const field = el as HTMLInputElement;
-    if (document.activeElement !== el && typeof field.setSelectionRange === 'function' && typeof field.value === 'string') {
-        try { field.setSelectionRange(field.value.length, field.value.length); } catch {}
-    }
+    if (document.activeElement !== el) caretToEnd(el as HTMLInputElement);
     el.focus({ preventScroll: true });
     return document.activeElement === el;
 }

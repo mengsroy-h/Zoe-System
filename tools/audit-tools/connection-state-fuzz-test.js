@@ -89,6 +89,7 @@ function makeWorld() {
         var dbListenerFailedPaths = new Set();
         var dbListenerReportedFailures = new Set();
         var dbListenersFailed = false;
+        var isDatabaseInitialized = false;
         var dbListenerOutageNoticeShown = false;
         var dbListenerProgressAt = 0;
         var dbListenerPendingSeen = 0;
@@ -116,6 +117,7 @@ function attachAll(ctx) {
         DB_LISTENER_KEYS_FUZZ.forEach((k) => dbListenerPendingPaths.add(k));
         dbListenerPendingSeen = dbListenerPendingPaths.size;
         dbListenerProgressAt = 0;
+        isDatabaseInitialized = true;
     `, ctx);
 }
 
@@ -130,6 +132,12 @@ function snapshot(ctx) {
         failed: Array.from(dbListenerFailedPaths),
         failedFlag: dbListenersFailed
     })`, ctx);
+}
+
+{
+    const w = makeWorld();
+    ok('⛔ មុនបើកទិន្នន័យ (គណនីមិនទាន់បើក · គ្មាន listener) ➜ មិនអះអាង «គ្មានទិន្នន័យ»',
+        vm.runInContext("emptyViewMessage(['history'], 'គ្មានទិន្នន័យ')", w.ctx) !== 'គ្មានទិន្នន័យ');
 }
 
 for (const key of ['history', 'deleted']) {

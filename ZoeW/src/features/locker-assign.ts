@@ -23,7 +23,7 @@ export function handleLockerScan(code) {
         openLockerPicker();
         return;
     }
-    if (dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)) {
+    if (!firebaseState.isDatabaseInitialized || dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)) {
         lockerErrorFeedback();
         showToast(`⚠️ ទិន្នន័យកញ្ចប់មិនទាន់ Sync គ្រប់ — មិនអាចបញ្ជាក់ទីតាំង Barcode "${key}" បានទេ។ សូមរង់ចាំ ហើយស្កេនម្តងទៀត។`);
         safeFocusScanner();

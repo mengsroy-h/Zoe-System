@@ -111,7 +111,7 @@ export function triggerScanAction(barcode, report?: (outcome: ScanConfirmationOu
     if (navigator.vibrate) navigator.vibrate(150);
 
     scanState.pendingBarcode = cleanBarcode;
-    scanState.pendingScanSession = { db: firebaseState.db, auth: firebaseState.authGeneration };
+    scanState.pendingScanSession = { db: firebaseState.db, auth: firebaseState.authGeneration, ...(firebaseState.auth?.currentUser ? {} : { early: true }) };
     if (report) scanConfirmationReports.set(scanState.pendingScanSession, report);
     scanState.phoneModalTyped = false;
     scanState.pendingScanSource = currentScanSource();
@@ -199,6 +199,12 @@ export async function confirmPhone(isSkip = false) {
         const code = scanState.pendingBarcode;
         scanState.pendingBarcode = '';
         scanState.pendingScanSession = null;
+        if (opened?.early && scanQueueActive()) {
+            closeModal('phoneModal');
+            if (enqueueScannedBarcode(code)) showToast(`ℹ️ កញ្ចប់ (${code}) បានដាក់ចូលជួរ «📥» ដើម្បីរកលេខទូរស័ព្ទ និងតម្លៃ`);
+            safeFocusScanner();
+            return;
+        }
         rejectScanAndRefocus(`⚠️ ការភ្ជាប់ Lookup បានប្តូរ (ZTO ↔ Sheet) — កញ្ចប់ (${code}) មិនត្រូវបានរក្សាទុកទេ។ សូមស្កេនម្ដងទៀត។`);
         return;
     }

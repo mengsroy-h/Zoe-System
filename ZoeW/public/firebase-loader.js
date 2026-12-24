@@ -27,6 +27,7 @@
                 setPersistence: authMod.setPersistence,
                 browserLocalPersistence: authMod.browserLocalPersistence,
                 browserSessionPersistence: authMod.browserSessionPersistence,
+                indexedDBLocalPersistence: authMod.indexedDBLocalPersistence,
                 getIdTokenResult: authMod.getIdTokenResult,
 
                 getDatabase: dbMod.getDatabase,

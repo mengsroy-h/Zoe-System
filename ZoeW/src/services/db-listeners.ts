@@ -193,7 +193,7 @@ export function anyDbListenerViewIsStale(pathKeys) {
 }
 
 export function emptyViewMessage(pathKeys, emptyText) {
-    return anyDbListenerViewIsStale(pathKeys) ? VIEW_NOT_MEASURABLE_NOTICE : emptyText;
+    return !firebaseState.isDatabaseInitialized || anyDbListenerViewIsStale(pathKeys) ? VIEW_NOT_MEASURABLE_NOTICE : emptyText;
 }
 
 export function noteDbListenerAlive(pathKey) {

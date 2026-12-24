@@ -214,7 +214,7 @@ export interface ScanState {
     currentVideoTrack: any;
     torchOn: boolean;
     pendingBarcode: string;
-    pendingScanSession: { db: BackendDatabase; auth: number } | null;
+    pendingScanSession: { db: BackendDatabase; auth: number; early?: boolean } | null;
     pendingScanSource: 'zto' | 'sheet' | '';
     pendingZtoAnswered: boolean;
     phoneModalTyped: boolean;

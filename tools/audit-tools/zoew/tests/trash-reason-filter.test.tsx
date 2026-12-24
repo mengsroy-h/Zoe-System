@@ -17,7 +17,7 @@ vi.mock('../../../../ZoeW/src/core/action-registry', () => ({
 }));
 
 import { RecentlyDeletedModal } from '../../../../ZoeW/src/app/components/modals/RecentlyDeletedModal';
-import { dataState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { TRASH_REASON_META, closeRecentlyDeletedModal, filterRecentlyDeleted, openRecentlyDeletedModal, showMoreTrashRows,
     toggleTrashReasonFilter } from '../../../../ZoeW/src/features/trash';
@@ -53,6 +53,7 @@ const cardMoney = (cls: string) => (card(cls).querySelector('.trash-sum-money') 
 
 beforeEach(() => {
     vi.stubGlobal('IntersectionObserver', FakeIo);
+    firebaseState.isDatabaseInitialized = true;
     uiState.deletedSearchQuery = '';
     uiState.trashReasonFilter = '';
     dataState.exchangeRateRiel = 4000;

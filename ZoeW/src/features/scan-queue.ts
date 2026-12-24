@@ -82,6 +82,7 @@ export const scanQueueState = createStore('scanQueue', {
 });
 
 let entries: QueueEntry[] = [];
+let savedKeys = new Set<string>();
 let owner: QueueOwner | null = null;
 let lookupsRunning = 0;
 let pumpTimer: ReturnType<typeof setTimeout> | null = null;
@@ -121,8 +122,12 @@ function persistScanQueue() {
     const o = owner;
     if (!o || !o.shop || !o.uid) return;
     const others = savedQueues().filter((q) => !(q.uid === o.uid && sameShop(q.shop, o.shop)));
-    const queues = entries.length ? [{ shop: o.shop, uid: o.uid, codes: entries.map((e) => e.code) }, ...others] : others;
+    const mine = new Set(entries.map((e) => e.key));
+    const otherTabs = storedCodes(o).filter((code) => !mine.has(code.toUpperCase()) && !savedKeys.has(code.toUpperCase()));
+    const codes = [...entries.map((e) => e.code), ...otherTabs];
+    const queues = codes.length ? [{ shop: o.shop, uid: o.uid, codes }, ...others] : others;
     safeStoreSet(appLocalStore, SCAN_QUEUE_KEY, JSON.stringify({ v: 2, queues: queues.slice(0, SCAN_QUEUE_OWNERS_MAX) }));
+    savedKeys = mine;
 }
 
 function publishScanQueue(save = true) {
@@ -146,7 +151,6 @@ function storedCodes(o: QueueOwner): string[] {
         if (!code || code.length > 64 || seen.has(code.toUpperCase())) continue;
         seen.add(code.toUpperCase());
         codes.push(code);
-        if (codes.length >= SCAN_QUEUE_MAX) break;
     }
     return codes;
 }
@@ -169,7 +173,8 @@ function adoptOwner() {
         pinAsked = false;
         const kept = !owner || !owner.shop || !owner.uid ? entries.map((e) => e.code) : [];
         owner = next;
-        const codes = storedCodes(next);
+        savedKeys = new Set();
+        const codes = storedCodes(next).slice(0, SCAN_QUEUE_MAX);
         kept.forEach((code) => { if (codes.length < SCAN_QUEUE_MAX && !codes.some((c) => c.toUpperCase() === code.toUpperCase())) codes.push(code); });
         entries = codes.map(newEntry);
     } else {
@@ -189,6 +194,7 @@ export function restoreScanQueue() {
 export function resetScanQueue() {
     stopPumpTimer();
     entries = [];
+    savedKeys = new Set();
     owner = null;
     importRun = null;
     lookupsRunning = 0;

@@ -1197,6 +1197,48 @@ describe('ឌ. A857 ៖ ចុចអេក្រង់ចំពេលម៉ា�
         expect(search.value).toBe('0123');
     });
 
+    for (const typed of ['0961', '77100000308751']) it('⛔ ស្វែងរក «' + typed + '» គ្មាន Enter/Tab ➜ ផ្ទាំងប្តូរ ➜ ការស្កេនបន្ទាប់ចូលកន្លែងថ្មីពេញ · ប្រអប់ស្វែងរកមិនប្រែ', () => {
+        const search = byId('entryListSearchInput') as HTMLInputElement;
+        search.focus();
+        type(typed, 8);
+        wait(640);
+        openBatch('');
+        blur();
+        for (const code of [CODE, '7710']) scan(code, 'Tab', 2);
+        expect([fieldValue('batchBarcodeInput'), count(), search.value, toasts]).toEqual([CODE + '\n7710\n', '2 Barcode', typed, []]);
+        closeBatch();
+        for (const [id, modal] of [['deletedSearchInput', 'recentlyDeletedModal'], ['customerDataTableSearchInput', 'customerDataTableModal']]) {
+            wait(5000);
+            scanned.length = 0;
+            step(() => openModalHelper(modal));
+            const field = byId(id) as HTMLInputElement;
+            field.value = '';
+            field.focus();
+            type(typed, 8);
+            wait(640);
+            step(() => closeModal(modal));
+            blur();
+            scan(NEXT, 'Tab', 2);
+            expect([id, scanned.slice(), field.value, toasts]).toEqual([id, [NEXT], typed, []]);
+        }
+    });
+
+    it('ទិសផ្ទុយ ៖ ផ្ទាំងបើកចំពេលម៉ាស៊ីនស្កេនកំពុងបញ្ជូនលេខទៅប្រអប់ស្វែងរក ➜ លេខដែលនៅសល់មិនក្លាយជា Barcode', () => {
+        for (const cut of [2, 4, 9]) {
+            toasts.length = 0;
+            const search = byId('entryListSearchInput') as HTMLInputElement;
+            search.value = '';
+            search.focus();
+            type(CODE.slice(0, cut), 8);
+            openBatch('');
+            blur();
+            scan(CODE.slice(cut), 'Tab', 8);
+            expect([cut, fieldValue('batchBarcodeInput'), scanned, toasts.length]).toEqual([cut, '', [], 1]);
+            closeBatch();
+            wait(5000);
+        }
+    });
+
     it('ទិសផ្ទុយ ៖ មនុស្សវាយ រួចចុចប៊ូតុង · ចុច រួចស្កេន ➜ ការចុចដំណើរការ ហើយការស្កេនពេញ', () => {
         box().focus();
         type('7710', 120);

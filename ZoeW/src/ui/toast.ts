@@ -294,6 +294,11 @@ export function liveToastState(key) {
         }
         return liveWritePhaseState('ភ្ជាប់ Server វិញ') || { msg: '✅ ភ្ជាប់ Server វិញ — ទិន្នន័យទាន់សម័យ', kind: 'success', settled: true };
     }
+    if (key === 'start') {
+        return firebaseState.authRecoveryTimeout
+            ? { msg: '🔄 អ៊ីនធឺណិតយឺត — កំពុងបើកគណនីរបស់អ្នក មិនបាច់ចូលឡើងវិញទេ...', kind: 'info', settled: false }
+            : null;
+    }
     if (key !== 'signin' && key !== 'config') return null;
     if (key === 'signin' && firebaseState.sessionExpiryCheck === 'signed-out' && firebaseState.auth?.currentUser) {
         return { msg: '⚠️ វគ្គក្នុង App បានបិទ — សូមចូលប្រព័ន្ធម្ដងទៀត', kind: 'warn', settled: true };

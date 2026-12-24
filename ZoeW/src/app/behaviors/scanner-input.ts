@@ -406,15 +406,20 @@ function burstStaysIn(path: BurstPath, at: number): boolean {
     return scanBurst.sure || at - scanBurst.at < SCANNER_UNSENT_NOTICE_MS;
 }
 
+function leftWindowOf(field: RefName): boolean {
+    return (uiState.isModalOpen ? topModal() : '') !== (FIELD_WINDOWS[field] || '');
+}
+
 function burstField(at: number): RefName | null {
     const { path, field, count, sure, at: last } = scanBurst;
     if (path !== 'page' || !field || securityState.appIsLocked || !burstGoesOn(at)) return null;
+    if (SEARCH_FIELDS.includes(field) && !withinSuffixGap(at - last) && leftWindowOf(field)) return null;
     return count > 1 || sure || at - last <= SCANNER_KEY_GAP_MS || isFieldFocused(field) || !activeElementTakesText() ? field : null;
 }
 
 function burstLostItsField(at: number): boolean {
     const field = burstField(at);
-    return !!field && (uiState.isModalOpen ? topModal() : '') !== (FIELD_WINDOWS[field] || '');
+    return !!field && leftWindowOf(field);
 }
 
 export function noteScannerKeyDown(e: KeyboardEvent): void {

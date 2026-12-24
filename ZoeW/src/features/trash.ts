@@ -196,9 +196,9 @@ export function renderRecentlyDeleted() {
 
     if (groups.length === 0) {
         uiState.trashView = {
-            empty: query
+            empty: emptyViewMessage([DB_LISTENER_KEY_DELETED], query
                 ? 'រកមិនឃើញលេខ ឬ Barcode នេះក្នុងធុងសំរាមទេ' + (filter && found.length ? ' (' + TRASH_FILTER_META[filter].note + ')' : '')
-                : emptyViewMessage([DB_LISTENER_KEY_DELETED], filter ? TRASH_FILTER_META[filter].empty : 'គ្មានទិន្នន័យដែលបានលុបទេ'),
+                : filter ? TRASH_FILTER_META[filter].empty : 'គ្មានទិន្នន័យដែលបានលុបទេ'),
             rows: [],
             more: 0,
             overflow: 0

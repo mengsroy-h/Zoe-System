@@ -44,7 +44,7 @@ export function withIdleScanEvidence<T>(id: string, run: () => Promise<T>): Prom
 
 export function preparePendingScan(barcode, cod, dod, stampMs = 0, mode = 'direct', version: 1 | 2 = 1, importProof?: ScanImportProof, pickupEpoch?: number, clock = captureClockOperation(), source?: 'zto' | 'sheet'): PendingScanHandle {
     const scope = pendingScanScope();
-    if (!scope || !firebaseState.db || !firebaseState.fb) throw Object.assign(new Error('Scan evidence scope unavailable'), { code: 'scan_evidence_unavailable' });
+    if (!scope || !firebaseState.db || !firebaseState.fb) throw Object.assign(new Error('Scan evidence scope unavailable'), { code: 'scan_evidence_unavailable', reason: 'account' });
     if (!clock.current()) throw Object.assign(new Error('Scan clock uncertain'), { code: 'clock_uncertain', noRetry: true });
     const createdAt = Number(stampMs) > 0 ? Number(stampMs) : getServerNow();
     const record = createScanEvidenceJournal(appLocalStore, version).prepare(scope, {
@@ -149,6 +149,7 @@ export function scanEvidenceRefusalText(error, importing = false) {
     const after = importing ? ' ការបញ្ចូលត្រូវបានផ្អាក មុនប៉ះប្រាក់។' : '';
     if (error?.code === 'clock_uncertain') return '⏳ នាឡិកាមិនទាន់ផ្ទៀងផ្ទាត់បាន។ សូមភ្ជាប់បណ្តាញ ហើយសាកម្ដងទៀត។' + after;
     if (error?.code === 'pickup_epoch_unavailable') return '⏳ មិនអាចផ្ទៀងផ្ទាត់ស្ថិតិយកពី server បាន —' + (after || ' មិនទាន់រក្សាទុក។') + ' សូមភ្ជាប់បណ្តាញ រួចសាកម្តងទៀត។';
+    if (error?.reason === 'account') return '⏳ គណនីកំពុងបើក —' + (after || ' មិនទាន់រក្សាទុក។') + ' សូមរង់ចាំបន្តិច ហើយសាកម្ដងទៀត។';
     if (error?.reason === 'unresolved') return '⚠️ ឧបករណ៍នេះមានការស្កេនមិនទាន់បញ្ចប់ច្រើនពេកសម្រាប់ហាង និងគណនីនេះ — មិនទាន់ទទួលការស្កេនថ្មី។' + after
         + ' App ផ្ទៀងវាម្ដងទៀតពេលភ្ជាប់ Server; ' + SCAN_EVIDENCE_EXIT_HINT;
     return '⚠️ មិនអាចរក្សាទុកភស្តុតាងស្កេនក្នុងឧបករណ៍បាន។' + (after || ' សូមពិនិត្យទំហំផ្ទុក មុនសាកម្ដងទៀត។');

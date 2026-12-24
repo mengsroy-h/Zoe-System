@@ -64,7 +64,7 @@ const ALLOWED = {
     'services/camera.ts:.srcObject =': [1, 'media playback ៖ React គ្មាន prop `srcObject` (stream កាមេរ៉ា) — ធាតុតាម `videoElement()`'],
     'features/config-qr.ts:.srcObject =': [2, 'media playback ៖ ភ្ជាប់/ផ្តាច់ stream កាមេរ៉ា QR (React គ្មាន prop `srcObject`)'],
     'features/daily-stats.ts:.srcObject =': [1, 'media playback ៖ ផ្តាច់ stream ពេលបិទកាមេរ៉ា (React គ្មាន prop `srcObject`)'],
-    'services/camera.ts:element.addEventListener()': [2, 'media playback ៖ `pause` · `loadedmetadata` របស់ stream កាមេរ៉ា (`{ once }` · ដកវិញដោយកូដកាមេរ៉ា)'],
+    'services/camera.ts:element.addEventListener()': [3, 'media playback ៖ `pause` · `loadedmetadata` របស់ stream កាមេរ៉ា (`{ once }` · ដកវិញដោយកូដកាមេរ៉ា) · `ended` របស់ MediaStreamTrack (មិនមែនធាតុ DOM ៖ កាមេរ៉ាដាច់ខណៈបើក)'],
     'services/network.ts:element.addEventListener()': [1, '`AbortSignal` (មិនមែនធាតុ DOM) ៖ បញ្ជូនការបោះបង់បន្ត'],
     'services/supabase-transport.ts:element.addEventListener()': [2, '`AbortSignal` ដែល supabase-js ប្រគល់ (មិនមែនធាតុ DOM) ៖ បញ្ជូនការបោះបង់បន្តទៅ fetch ដែលមានពិដាន (`sbFetchWithCeiling`) · `storage` លើ `window` (ឬ `deps.eventTarget` ក្នុង test) ៖ ព្រឹត្តិការណ៍ browser ពី tab ផ្សេងដែលចាកចេញ/ប្តូរគណនី (មិនមែនធាតុ DOM · ដកវិញក្នុង `close()`)'],
 };
@@ -80,7 +80,7 @@ const DOC_FX = 'app/components/shell/DocumentEffects.tsx';
 const APP_ALLOWED = {
     [REFS + ':.srcObject =']: [1, REFS_WHY + 'ភ្ជាប់ និងដោះ MediaStream របស់វីដេអូ Sign តាម ref (`attachPalmSignStream`)'],
     [REFS + ':.focus()']: [4, REFS_WHY + 'focus (`focusField` · ការសាកម្តងទៀតក្រោយការគូរ · `focusFieldAsIs` · `focusElementWithoutScroll` ៖ ប្រអប់វាយក្នុងប្រអប់លើ iPhone)'],
-    [REFS + ':.setSelectionRange()']: [2, REFS_WHY + 'caret នៅចុងអត្ថបទ មុន focus ដោយកូដ (`focusElementWithoutScroll` ៖ WebKit ជ្រើសអត្ថបទទាំងអស់ពេល focus ដោយកូដ បើគ្មាន selection ចាំទុក) · ដាក់ selection ដដែលឡើងវិញ ឲ្យ iPhone គូរ caret នៅទីតាំងប្រអប់ក្រោយ `#appPages` រអិលចប់ (`refreshFieldCaret`)'],
+    [REFS + ':.setSelectionRange()']: [2, REFS_WHY + 'caret នៅចុងអត្ថបទ មុន focus ដោយកូដ និងក្រោយ Barcode ស្កេនជំនួសអត្ថបទ (`caretToEnd` ៖ `replaceFieldText` · `focusElementWithoutScroll` ៖ WebKit ជ្រើសអត្ថបទទាំងអស់ពេល focus ដោយកូដ បើគ្មាន selection ចាំទុក) · ដាក់ selection ដដែលឡើងវិញ ឲ្យ iPhone គូរ caret នៅទីតាំងប្រអប់ក្រោយ `#appPages` រអិលចប់ (`refreshFieldCaret`)'],
     [REFS + ':.blur()']: [1, REFS_WHY + 'blur (`blurActiveElement`)'],
     [REFS + ':.click()']: [1, REFS_WHY + 'ការចុចដោយកូដ (`pressElement` ៖ បើកផ្ទាំងជ្រើសឯកសាររបស់ `<input type=file>` (`openFilePicker`) · ប៊ូតុងក្នុងផ្ទាំងដែលចុចពេល keyboard iOS បើក (`tapModalButtonKeepingKeyboard`))'],
     [REFS + ':.value =']: [3, 'input **uncontrolled** (`defaultValue`) — React ណែនាំ ref សម្រាប់វា (`setFieldValue` · `typeIntoElement` ៖ ប្រអប់ `type=number` ដែលមិនទទួល `setRangeText` ពេលវាលែង focus · `untypeFromElement` ៖ ដកអក្សរក្បាលការស្កេនដែលម៉ាស៊ីនស្កេនផ្អាកកណ្តាល បានវាយចូលប្រអប់)'],

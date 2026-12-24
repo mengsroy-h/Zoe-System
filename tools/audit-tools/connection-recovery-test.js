@@ -2188,7 +2188,7 @@ testToastAdmissionFixture();
         for (let i = 0; i < 8; i++) { await Promise.resolve(); signedOut.release(); }
         ok("Initialization signedOut ៖ គ្មានកំហុសដែល catch បាំង", signedOut.log.errors.length === 0, signedOut.log.errors);
         authRuntime.install(signedOut.ctx, JSON.parse(signedOut.ctx.__store.zoew_firebase_config), false);
-        vm.runInContext(moduleRuntime(appRoot, SRC, [{ path: 'src/features/auth.ts', expose: ['initialAuthLogoutIntents'] }]).code, signedOut.ctx);
+        vm.runInContext(moduleRuntime(appRoot, SRC, [{ path: 'src/features/auth.ts', expose: ['initialAuthLogoutIntents', 'AUTH_SLOW_START_MS', 'AUTH_SLOW_LINE_STEP_MS'] }]).code, signedOut.ctx);
         vm.runInContext([
             'authUnsubscribe = null; authRecoveryTimeout = null; let autoLoginAttempted = false;',
             'function attemptAuthStorageRecovery() {}',

@@ -27,6 +27,7 @@ function seed(history: any[]) {
 
 beforeEach(() => {
     firebaseState.serverClockTrusted = true;
+    firebaseState.isDatabaseInitialized = true;
     dbListenerPendingPaths.clear();
     dbListenerFailedPaths.clear();
     uiState.toasts = [];

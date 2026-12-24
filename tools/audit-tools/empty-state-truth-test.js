@@ -179,6 +179,7 @@ function buildSandbox(state) {
         DB_LISTENER_KEY_DAILY_COLLECTED: readConst('DB_LISTENER_KEY_DAILY_COLLECTED', 'dailyCollected'),
         VIEW_NOT_MEASURABLE_TEXT: NOT_MEASURABLE,
         VIEW_NOT_MEASURABLE_NOTICE: '⏳ ' + NOT_MEASURABLE,
+        isDatabaseInitialized: state.opened !== false,
         dbListenerPendingPaths: new Set(state.pending || []),
         dbListenerFailedPaths: new Set(state.failed || []), dbListenerReportedFailures: new Set(),
         monthlyReportMonth: state.month || '2026-09',
@@ -298,6 +299,20 @@ scenario('⛔ listener មិនទាន់មកដល់ (pending) ➜ ត្
                 text.indexOf(NOT_MEASURABLE) !== -1, text);
         });
     });
+});
+
+// ------------------------------------------------------------------
+// ថ្នាក់កំហុសពិត (A860) ៖ គណនីមិនទាន់បើករួច ➜ គ្មាន listener ណាភ្ជាប់ ដូច្នេះគ្មាន pending គ្មាន failed
+// ក៏នៅតែមិនទាន់ដឹងអ្វីទាំងអស់ — រួមទាំងការស្វែងរកក្នុងធុងសំរាម
+scenario('⛔ ទិន្នន័យមិនទាន់បើក (គណនីកំពុងមក) ➜ ត្រូវរាយ «វាស់មិនបាន»', () => {
+    SCREENS.forEach((screen) => {
+        const text = screenText(screen, { opened: false, pending: [], failed: [], scanHistory: [] });
+        ok(screen.name + ' · មុនទិន្នន័យបើក ➜ មិនអះអាង «គ្មានទិន្នន័យ»', text.indexOf(NOT_MEASURABLE) !== -1, text);
+    });
+    const searched = screenText(SCREENS[3], { opened: false, pending: [], failed: [], query: 'zzz' });
+    ok('🗑️ ស្វែងរកក្នុងធុងសំរាម មុនទិន្នន័យបើក ➜ មិនអះអាង «រកមិនឃើញ»', searched.indexOf(NOT_MEASURABLE) !== -1, searched);
+    const waiting = screenText(SCREENS[3], { pending: ['deleted'], failed: [], query: 'zzz' });
+    ok('🗑️ ស្វែងរកក្នុងធុងសំរាម ពេលធុងសំរាមកំពុងទាញ ➜ មិនអះអាង «រកមិនឃើញ»', waiting.indexOf(NOT_MEASURABLE) !== -1, waiting);
 });
 
 // ------------------------------------------------------------------

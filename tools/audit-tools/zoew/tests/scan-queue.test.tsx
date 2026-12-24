@@ -567,6 +567,63 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
         expect(scanQueueState.rows.map((r) => r.code)).toEqual([A1]);
     });
 
+    describe('A862 ៖ App បើកក្នុងផ្ទាំង browser ២ (ជួររួមគ្នាក្នុងឧបករណ៍)', () => {
+        const B1 = '7711B00000001', B2 = '7711B00000002';
+        const saved = (): string[] => (JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY) || '{"queues":[]}').queues.find((q: any) => q.uid === 'queue-owner') || { codes: [] }).codes;
+        /** អ្វីដែលផ្ទាំងផ្សេងសរសេរ បន្ទាប់ពីស្កេន · ដកចេញ ឬបញ្ចូលរួចក្នុងផ្ទាំងនោះ */
+        function otherTabSaves(codes: string[]) {
+            const all = JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY) || '{"v":2,"queues":[]}');
+            const mine = all.queues.find((q: any) => q.uid === 'queue-owner');
+            if (mine) mine.codes = codes; else all.queues.push({ shop: 'https://scan-queue-fixture.firebaseio.com', uid: 'queue-owner', codes });
+            appLocalStore.setItem(SCAN_QUEUE_KEY, JSON.stringify(all));
+        }
+
+        it('⛔ ផ្ទាំងផ្សេងស្កេន ➜ ការស្កេន ដកចេញ និងបញ្ចូលក្នុងផ្ទាំងនេះ មិនលុបលេខរបស់ផ្ទាំងនោះ · បើកឡើងវិញ ➜ នៅគ្រប់', async () => {
+            upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 1 }, [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 2 } };
+            enqueueScannedBarcode(A1);
+            expect(saved()).toEqual([A1]);
+            otherTabSaves([A1, B1]);
+            enqueueScannedBarcode(A2);
+            expect([...saved()].sort()).toEqual([A1, A2, B1].sort());
+            otherTabSaves([A1, A2, B1, B2]);
+            removeScanQueueRow(A1);
+            expect([...saved()].sort()).toEqual([A2, B1, B2].sort());
+            await settle();
+            await importScanQueue();
+            await settle();
+            expect(historyOwning(A2), 'លក្ខខណ្ឌមុន ៖ A2 ចូលប្រវត្តិ').toBeTruthy();
+            expect([...saved()].sort(), 'ជួរផ្ទាំងនេះទទេ ➜ លេខផ្ទាំងផ្សេងនៅ').toEqual([B1, B2].sort());
+            resetScanQueue();
+            restoreScanQueue();
+            expect(scanQueueState.rows.map((r) => r.code).sort()).toEqual([B1, B2].sort());
+        });
+
+        it('លេខដែលផ្ទាំងនេះបានដក ឬបញ្ចូលរួច មិនត្រឡប់មកវិញ · «លុបជួរ» លុបតែជួររបស់ផ្ទាំងនេះ', () => {
+            enqueueScannedBarcodes([A1, A2]);
+            removeScanQueueRow(A1);
+            expect(saved()).toEqual([A2]);
+            enqueueScannedBarcode(B1);
+            expect(saved()).toEqual([A2, B1]);
+            removeScanQueueRow(A2); removeScanQueueRow(B1);
+            expect(saved()).toEqual([]);
+        });
+
+        it('ជួរ ២ ផ្ទាំងរួមគ្នាលើសពី SCAN_QUEUE_MAX ➜ គ្មានលេខណាបាត់ពីឧបករណ៍', () => {
+            const many = (prefix: string) => Array.from({ length: SCAN_QUEUE_MAX - 1 }, (_, i) => prefix + String(i).padStart(8, '0'));
+            const mine = many('7711C'), theirs = many('7711D');
+            enqueueScannedBarcodes(mine);
+            otherTabSaves([...theirs]);
+            enqueueScannedBarcode(A1);
+            expect(new Set(saved())).toEqual(new Set([...mine, A1, ...theirs]));
+            resetScanQueue();
+            restoreScanQueue();
+            expect(scanQueueState.rows).toHaveLength(SCAN_QUEUE_MAX);
+            const shown = scanQueueState.rows[0].code;
+            removeScanQueueRow(shown);
+            expect(new Set(saved())).toEqual(new Set([...mine, A1, ...theirs].filter((code) => code !== shown)));
+        });
+    });
+
     it('A749 ៖ session ថ្មីពេល Lookup ២ កំពុងរត់ ➜ ជួរមិនគាំង 🔎 រហូត · Lookup ចាស់ចប់យឺតមិនស៊ីកន្លែង', async () => {
         upstream = {
             [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 1 },

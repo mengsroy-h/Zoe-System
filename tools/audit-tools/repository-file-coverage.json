@@ -2724,6 +2724,15 @@
     "tools/audit-tools/zoew/tests/cross-tab-shop-scope.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scan-before-account.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/two-tabs-login-browser.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/two-tabs-signout-memory.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/daily-stats-mixed-pickup.test.ts": {
       "policy": "zoew-self-verification"
     },

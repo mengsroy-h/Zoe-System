@@ -85,7 +85,9 @@ export interface ViewState {
     scanRemoveTexts: Record<ScanRemoveTextId, string>;
     entryListCountText: string;
     entryListEmpty: boolean;
+    entryListEmptyText: string;
     lockerListEmpty: boolean;
+    lockerListEmptyText: string;
     activeLockerLabel: string;
 
     modalBarcodeText: string;
@@ -230,7 +232,9 @@ export const viewState = createStore<ViewState>('viewState', {
     },
     entryListCountText: '0',
     entryListEmpty: false,
+    entryListEmptyText: '',
     lockerListEmpty: false,
+    lockerListEmptyText: '',
     activeLockerLabel: '-',
 
     modalBarcodeText: '',

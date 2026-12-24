@@ -69,6 +69,7 @@ beforeEach(() => {
     firebaseState.fb = fakeFb as any;
     firebaseState.db = { name: 'db-A' } as any;
     firebaseState.authGeneration = 7;
+    firebaseState.isDatabaseInitialized = true;
     uiState.entryScanMode = 'phone';
     uiState.isModalOpen = false;
 });

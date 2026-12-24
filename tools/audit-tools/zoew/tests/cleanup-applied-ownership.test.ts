@@ -165,7 +165,6 @@ function install(reason: 'abandon' | 'close', scheme: 'firebase' | 'supabase') {
 }
 const flush = async (n = 30) => { for (let i = 0; i < n; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 const captures = () => ((window as any).ZoeErrors.capture as any).mock.calls.map((c: any[]) => ({ message: String(c[0] && c[0].message), ...(c[1] || {}) }));
-const unverifiedCaptures = () => captures().filter((c: any) => /ownership unverified/.test(c.message));
 const fetchSpy = vi.fn(cleanupServerRead(getAt));
 
 beforeEach(() => {
@@ -231,7 +230,7 @@ describe('automatic cleanup whose claim reply was lost (txOutcome applied) decid
         firebaseState.authGeneration++; releaseCleanupOperation(ID, nextOperation);
     });
 
-    it('1. Supabase · abandon whole item · applied ➜ trash written once · ledger deducted once · journal cleared · no «ownership unverified»', async () => {
+    it('1. Supabase · abandon whole item · applied ➜ trash written once · ledger deducted once · journal cleared · no error report', async () => {
         install('abandon', 'supabase');
         lab.hook = appliedAfterLostReply;
         await claimAndCleanupItem(ID, 'abandon');
@@ -246,7 +245,7 @@ describe('automatic cleanup whose claim reply was lost (txOutcome applied) decid
         expect(getAt(MONTHLY + '/' + MONTH).codDollar).toBe(90);
         expect(readCleanupJournal().length).toBe(0);
         expect(dataState.deletedItems.filter((t) => t && t.id === ID).length).toBe(1);
-        expect(unverifiedCaptures().length).toBe(0);
+        expect(captures()).toEqual([]);
         expect(fetchSpy).not.toHaveBeenCalled();
     }, 20000);
 
@@ -262,7 +261,7 @@ describe('automatic cleanup whose claim reply was lost (txOutcome applied) decid
         expect(trash.isFromDeletion).toBe(true);
         expect(getAt(DAILY + '/' + DAY).codDollar).toBe(100);
         expect(readCleanupJournal().length).toBe(0);
-        expect(unverifiedCaptures().length).toBe(0);
+        expect(captures()).toEqual([]);
     }, 20000);
 
     it('3. reverse ៖ another device already holds trash/<id> · applied ➜ nothing overwritten · no deduction · journal cleared · no duplicate local copy', async () => {
@@ -278,7 +277,7 @@ describe('automatic cleanup whose claim reply was lost (txOutcome applied) decid
         expect(getAt(MONTHLY + '/' + MONTH).codDollar).toBe(100);
         expect(readCleanupJournal().length).toBe(0);
         expect(dataState.deletedItems.filter((t) => t && t.id === ID).length).toBe(0);
-        expect(unverifiedCaptures().length).toBe(0);
+        expect(captures()).toEqual([]);
         expect(lab.updates.filter((p) => p === TRASH + '/' + ID).length).toBe(0);
     }, 20000);
 
@@ -294,7 +293,7 @@ describe('automatic cleanup whose claim reply was lost (txOutcome applied) decid
         expect(getAt(DAILY + '/' + DAY).codDollar).toBe(100);
         expect(readCleanupJournal()).toEqual([]);
         expect(fetchSpy.mock.calls.some(([url]) => /zoew_recently_deleted_cod_dod/.test(String(url)))).toBe(true);
-        expect(unverifiedCaptures().length).toBe(0);
+        expect(captures()).toEqual([]);
     }, 20000);
 
     it('5. applied · the trash transaction rejects once (network) then commits ➜ trash once · ledger deducted once', async () => {

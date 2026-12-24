@@ -357,10 +357,19 @@ it('atomic purge ៖ auto completion ចាស់មិនដោះ inFlight រ
 
 it('atomic purge ៖ manual HOLD refresh ប្រើ id ផ្លូវ និង normalize barcode map', async () => {
     const visible = source(); store[T].source.id = 'wrong-id'; store[T].source.barcodes = { 9: clone(visible.barcodes[0]) };
-    store[T].source.restoreClaim = { token: 'held', targetId: 'history', claimedAt: NOW };
+    store[T].source.restoreClaim = { token: 'held', targetId: 'history', claimedAt: NOW }; store[T].source.phone = '099777666';
     dataState.deletedItems = [visible]; uiState.pendingPermanentDeleteId = 'source'; await executePermanentDelete();
     expect(dataState.deletedItems).toHaveLength(1); expect(dataState.deletedItems[0].id).toBe('source');
+    expect([visible.phone, dataState.deletedItems[0].phone]).toEqual(['012345678', '099777666']);
     expect(Array.isArray(dataState.deletedItems[0].barcodes)).toBe(true); expect(dataState.deletedItems[0].barcodes[0].code).toBe(CODE); expect(batches).toEqual([]);
+});
+
+it.each(['this device', 'another device'])('atomic purge ៖ manual ៖ ធាតុដែល %s លុបរួចចេញពីបញ្ជីភ្លាម ហើយធាតុផ្សេងនៅ', async (by) => {
+    const other = { ...source(), id: 'other' };
+    dataState.deletedItems = [source(), other]; if (by === 'another device') delete store[T].source;
+    uiState.pendingPermanentDeleteId = 'source'; await executePermanentDelete();
+    expect(at(T + '/source')).toBeNull(); expect(batches).toHaveLength(by === 'this device' ? 1 : 0);
+    expect(dataState.deletedItems.map((item) => item.id)).toEqual(['other']);
 });
 
 it('atomic purge ៖ manual unknown read រក្សា source ដែលបង្ហាញ និងសាររង់ចាំ', async () => {
@@ -763,6 +772,30 @@ it('Sentry JAVASCRIPT-REACT-1N ៖ cleanup ស្វ័យប្រវត្ត�
     await runAutomaticDeletedCleanup();
     expect({ view: dataState.deletedItems.map(item => item.id), toasts: uiState.toasts.map((toast: any) => String(toast.msg)).filter(msg => msg.includes('ធុងសំរាម')) })
         .toEqual({ view: [], toasts: [] });
+});
+
+// RTDB ឆ្លើយ object ដែល key ជាលេខរៀងគ្នា ជា array ហើយដាក់ null កន្លែងដែលខ្វះ ➜ បញ្ជីសមាជិកក្នុងវិញ្ញាបនបត្រត្រូវអានបានទាំង ២ ទម្រង់
+it.each([['array ពេញ', ['0', '1']], ['array មានចន្លោះ null', ['0', '2']]] as const)('ឧបករណ៍ផ្សេង purge រួច ៖ វិញ្ញាបនបត្រមក server ជា %s ➜ បញ្ចប់ គ្មាន hold', async (_name, slots) => {
+    const OTHER_CODE = 'PURGE000002', SECOND = 'release_' + 'b'.repeat(32);
+    const first = store[T].source.barcodes[0];
+    const barcodes: any[] = [];
+    barcodes[Number(slots[0])] = first; barcodes[Number(slots[1])] = { ...clone(first), code: OTHER_CODE };
+    Object.assign(store[T].source, { count: 2, barcodes: clone(barcodes) });
+    store[R][OTHER_CODE] = true;
+    const captured = source();
+    purgedByOtherDevice();
+    const certificate = purgeCertificateOf([{ slot: slots[0], id: OTHER_RELEASE, registryKey: CODE }, { slot: slots[1], id: SECOND, registryKey: OTHER_CODE }]);
+    const asArray: any[] = [];
+    Object.entries(certificate.members).forEach(([slot, member]) => { asArray[Number(slot)] = member; });
+    Object.assign(store[TRASH_CONSUMPTIONS_ROOT].source, certificate, { members: clone(asArray) });
+    store.zoew_registry_releases[SECOND] = { ...store.zoew_registry_releases[OTHER_RELEASE], id: SECOND, code: OTHER_CODE, registryKey: OTHER_CODE, slot: slots[1] };
+    delete store[R][OTHER_CODE];
+    expect(at(TRASH_CONSUMPTIONS_ROOT + '/source').members).toHaveLength(Number(slots[1]) + 1);
+    const before = money();
+    expect(await purgeTrashWithRegistry(captured)).toBe(true);
+    expect({ batches, money: money() }).toEqual({ batches: [], money: before });
+    delete store.zoew_registry_releases[SECOND];
+    expect(await purgeTrashWithRegistry(captured), 'ខ្វះបង្កាន់ដៃមួយ ➜ មិនទាន់បញ្ចប់').toBe(false);
 });
 
 it.each([['restore', {}], ['purge', { generation: 1 }], ['purge', { deletedAt: 1 }], ['purge', { receiptBirth: 1 }]] as const)('control ៖ consumption %s %j មិនមែន purge ដូចគ្នា ➜ HOLD ដដែល', async (kind, shift) => {

@@ -124,6 +124,19 @@ describe('ការអាន ZTO ចែករំលែកតែសំណើក�
         expect(JSON.parse((await call(listQuery)).body).reason).toBe('idtoken:signature'); expect(rpc).toHaveBeenCalledTimes(4);
     });
 
+    it('ស្កេនទី ២ ចូលរួមសំណើ ZTO ដែលកំពុងព្យួរ ➜ ឆ្លើយក្នុងថវិកាខ្លួនឯង មិនរង់ចាំសំណើទី ១', async () => {
+        vi.useFakeTimers(); useStore(vi.fn(async () => entry()));
+        const fetch = vi.fn(() => new Promise<Response>(() => {})); vi.stubGlobal('fetch', fetch);
+        Object.assign(process.env, { ZTO_REQUEST_BUDGET_MS: '9000', ZTO_UPSTREAM_TIMEOUT_MS: '8000' });
+        let firstDone = false; const first = call().then((r) => { firstDone = true; return r; }); await ticks();
+        Object.assign(process.env, { ZTO_REQUEST_BUDGET_MS: '4000', ZTO_UPSTREAM_TIMEOUT_MS: '2000' });
+        let answer: any = null; void call().then((r) => { answer = r; }); await ticks();
+        expect(fetch, 'សំណើតែមួយទៅ ZTO').toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(3900);
+        expect({ status: answer?.statusCode, code: answer && JSON.parse(answer.body).code, firstDone }).toEqual({ status: 504, code: 'ZTO_TIMEOUT', firstDone: false });
+        await vi.advanceTimersByTimeAsync(5000); expect((await first).statusCode).toBe(504);
+    });
+
     it('ការអាន Cookie ព្យួរ ត្រូវដកចេញនៅពិដានពេល ហើយ Cookie ចាស់មកយឺតមិនជាន់លទ្ធផលថ្មី', async () => {
         vi.useFakeTimers(); const hung = deferred(); const get = vi.fn().mockImplementationOnce(() => hung.promise).mockResolvedValue(entry(NEW_COOKIE));
         useStore(get); const cookies: string[] = []; vi.stubGlobal('fetch', vi.fn(async (_url, init) => { cookies.push(init.headers.Cookie); return order(); }));

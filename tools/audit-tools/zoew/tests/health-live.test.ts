@@ -49,6 +49,16 @@ it('បិទ watcher ➜ គ្មាន request ឬ timer នៅសល់', as
     expect(mocks.run).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
 });
+it('បិទ watcher ➜ ការប្តូរគណនី · Lookup · ផ្ទាំងសុខភាព លែងប៉ះលទ្ធផល (គ្មានអ្នកស្តាប់នៅសល់)', () => {
+    stop = live.watchHealthCheck(); stop(); stop = undefined;
+    const seq = uiState.healthRunSeq;
+    uiState.healthRows = [{ state: 'ok' }] as any;
+    mocks.clock.mockClear();
+    firebaseState.authGeneration++; firebaseState.flush();
+    viewState.healthRecheckBusy = true; viewState.flush();
+    viewState.healthRecheckBusy = false; viewState.flush();
+    expect([uiState.healthRunSeq, uiState.healthRows[0].state, mocks.clock.mock.calls.length, vi.getTimerCount()]).toEqual([seq, 'ok', 0, 0]);
+});
 it('modal បើក ➜ ពិនិត្យជុំថ្មីក្នុង 30 វិនាទី ដោយមិនធ្វើ polling លឿន', async () => {
     stop = live.watchHealthCheck();
     await vi.advanceTimersByTimeAsync(29999);

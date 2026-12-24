@@ -540,6 +540,32 @@ describe('7-day cleanup ៖ the trash flag follows the money (isDeducted:true on
         expect(readCleanupJournal().length).toBe(generation === 0 ? 1 : 0);
     }, 20000);
 
+    it('8a. journal «moved» គ្មាន trash ហើយការសរសេរ trash ត្រូវបដិសេធ ➜ មិនកាត់ប្រាក់ · journal នៅ ➜ សាកម្តងទៀតពេលសរសេរបាន', async () => {
+        const item = returnedItem();
+        seed([]);
+        const trashItem = { ...clone(item), trashGeneration: 1, deletedAt: getServerNow(), isFromDeletion: false, trashReason: 'returned', barcodes: item.barcodes.map((b) => ({ ...b, isDeducted: false })) };
+        noteCleanupJournalEntry({ id: ID, reason: 'abandon', journalAt: getServerNow(), stage: 'moved', trashItem, revenue: { scanDate: DAY, cod: 10, dod: 0, count: 1 } });
+        syncLocalViewsFromServer();
+        const api = firebaseState.fb as any, update = api.update;
+        let refused = 0;
+        api.update = async (ref: any, updates: any) => {
+            if (ref.path === TRASH && updates[ID]) { refused++; throw Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED', noRetry: true }); }
+            return update(ref, updates);
+        };
+        expect(await resumeCleanupJournalEntry(ID)).toBe('');
+        await flush();
+        expect(refused).toBe(1);
+        expect(getAt(TRASH + '/' + ID)).toBeNull();
+        expect([ledger().codDollar, month().codDollar]).toEqual([100, 100]);
+        expect(readCleanupJournal().length).toBe(1);
+        api.update = update;
+        expect(await resumeCleanupJournalEntry(ID)).toBe('restored');
+        await flush();
+        expect(getAt(TRASH + '/' + ID).barcodes[0].isDeducted).toBe(true);
+        expect([ledger().codDollar, month().codDollar]).toEqual([90, 90]);
+        expect(readCleanupJournal().length).toBe(0);
+    }, 20000);
+
     it.each([0, 1])('8b. journal ជំនាន់%s គ្មាន source និង local history ចាស់៖ legacy HOLD ហើយថ្មីសរសេរ trash', async generation => {
         const item = returnedItem();
         seed([]);

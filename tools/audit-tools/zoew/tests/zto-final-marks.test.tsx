@@ -500,6 +500,19 @@ describe('ប៊ូតុង និងការបើកវិញ', () => {
         expect(html(plain)).toContain('❌ បើក');
     });
 
+    it('ចុច «🔒 Sign រួច» ➜ ប្រាប់ហេតុ · នៅសល់ barcode បិទដែលមិនទាន់ Sign ➜ ប្រាប់ថាបើកវាដាច់ដោយឡែកបាន', () => {
+        const explain = (barcodes: any[]) => {
+            uiState.toasts.splice(0);
+            seedHistory([item('lock', barcodes), item('other', [bc('OPEN', { isClosed: true, closedAt: 5 })])]);
+            finalMarksModule.explainZtoReopenLock('lock');
+            return toasts();
+        };
+        const signed = (code: string) => bc(code, { isClosed: true, closedAt: 5, ztoSignedAt: 9 });
+        expect(explain([signed('S1'), signed('S2')])).toEqual([ZTO_SIGNED_REOPEN_TEXT]);
+        expect(explain([signed('S1'), bc('S2', { isClosed: false })])).toEqual([ZTO_SIGNED_REOPEN_TEXT]);
+        expect(explain([signed('S1'), bc('S2', { isClosed: true, closedAt: 5 })])).toEqual([ZTO_SIGNED_REOPEN_TEXT + finalMarksModule.ZTO_SIGNED_REOPEN_PART_TEXT]);
+    });
+
     it('បើក barcode ដែលមាន ztoSignedAt ➜ បដិសេធមុនសរសេរ (គ្មាន transaction)', async () => {
         seedHistory([item('b1', [bc('K1', { isClosed: true, closedAt: 5, ztoSignedAt: 9 })])]);
         expect(await applyBarcodeCloseChange('b1', 'K1', false, {})).toBe(false);

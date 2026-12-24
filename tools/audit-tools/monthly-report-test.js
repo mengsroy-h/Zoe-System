@@ -188,7 +188,8 @@ scenario('មូលដ្ឋានតែមួយ ៖ ខែចាស់ជា�
     });
     const months = vm.runInContext('monthlyReportAvailableMonths()', sandbox);
     ok('⛔ ខែ 2026-01 (គ្មានក្នុង node ខែ) នៅតែជ្រើសបាន', months.indexOf('2026-01') !== -1, JSON.stringify(months));
-    ok('បញ្ជីខែតម្រៀបថ្មីមុនគេ', months[0] === '2026-09', JSON.stringify(months));
+    ok('⛔ ខែ 2026-07 · 2026-08 (មានតែក្នុង node ខែ គ្មានទិន្នន័យថ្ងៃ) ក៏ជ្រើសបាន ហើយបញ្ជីពេញលេញតម្រៀបថ្មីមុនគេ',
+        JSON.stringify(months) === JSON.stringify(['2026-09', '2026-08', '2026-07', '2026-01']), JSON.stringify(months));
     const r = build('2026-01');
     ok('ខែចាស់មាន ២ ថ្ងៃ', r.days.length === 2, r.days.length);
     ok('ចំណូល COD ខែចាស់ = 22.5', r.totals.cod === 22.5, r.totals.cod);
@@ -705,6 +706,11 @@ scenario('Excel ៖ ជួរឈរថ្ងៃត្រូវជា TEXT ក្
         ok('កោសិកា ' + ref + ' ជា TEXT (t="s") មិនមែនកាលបរិច្ឆេទ', !!attrs && /t="s"/.test(attrs), String(attrs));
     });
     ok('⛔ ជួរសរុបក៏ជា TEXT ដែរ', /t="s"/.test(String(cellA('A4'))), String(cellA('A4')));
+    const stylesXml = unzipEntry(buf, 'xl/styles.xml') || '';
+    const formats = ((/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(stylesXml) || [])[1] || '').match(/<xf [^>]*>/g) || [];
+    const formatOf = (ref) => (/numFmtId="(\d+)"/.exec(formats[Number((/\bs="(\d+)"/.exec(String(cellA(ref))) || [0, 0])[1])] || '') || [])[1];
+    ok('⛔ ជួរឈរថ្ងៃមានទ្រង់ទ្រាយ «Text» (កែក្នុង Excel មិនក្លាយជាកាលបរិច្ឆេទ) · ជួរឈរលេខគ្មាន',
+        ['A2', 'A3', 'A4'].every((ref) => formatOf(ref) === '49') && formatOf('B2') !== '49', ['A2', 'A3', 'A4', 'B2'].map((ref) => ref + '=' + formatOf(ref)).join(' '));
     // SheetJS មិនដាក់ attribute `t` លើកោសិកាលេខសោះ ➜ attrs ជាខ្សែអក្សរទទេ
     // (មិនមែន null) ➜ ត្រូវប្រៀបធៀបនឹង `null` មិនមែនតម្លៃពិត/មិនពិត
     const b2 = cellA('B2');

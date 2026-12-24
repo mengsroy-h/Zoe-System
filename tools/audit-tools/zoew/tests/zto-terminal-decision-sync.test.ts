@@ -11,7 +11,7 @@ import { barcodeEntriesOf, normalizeBarcodesOf } from '../../../../ZoeW/src/doma
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
 import { resetZtoFinalMarks, syncZtoFinalMarks } from '../../../../ZoeW/src/features/zto-final-marks';
 import { removeReturnedZtoBarcodes } from '../../../../ZoeW/src/features/zto-returned';
-import { clearZtoPickupStatusStore, runZtoStatusSweep, ztoPickupStatus } from '../../../../ZoeW/src/features/zto-status';
+import { clearZtoPickupStatusStore, runZtoStatusSweep, ztoPickupStatus, ztoSignedLivePollWanted } from '../../../../ZoeW/src/features/zto-status';
 import { buildTrashGroups, trashGroupInFilter } from '../../../../ZoeW/src/features/trash';
 
 // Real application sweep/list/final-mark paths with SDK data semantics only.
@@ -142,13 +142,17 @@ function world(mode: Mode, source: any, outcome: 'signed' | 'returned' | 'unsign
         if (url.searchParams.has('list')) {
             const body: any = { success: true, list: true, enabled: true, maxPages: 100, rows: [], page: 1, pages: 1, pagesUnknown: false,
                 total: 0, site: '881859', siteName: 'Fixture branch', otherScans: 0, signedScans: 0 };
+            // The real list only holds scans of the days it was asked for.
+            const asked = (text?: string) => !!text && text.slice(0, 10) >= String(url.searchParams.get('from'))
+                && text.slice(0, 10) <= String(url.searchParams.get('to'));
+            const signedInRange = asked(provider.signedListAt), returnedInRange = outcome === 'returned' && asked(returnedText);
             if (url.searchParams.has('signed')) Object.assign(body, { kind: 'signed', signedOk: true, signedMismatch: 0,
-                signed: provider.signedListAt ? ['TERM123456'] : [], signedScans: provider.signedListAt ? 1 : 0,
-                total: provider.signedListAt ? 1 : 0,
-                signedRows: provider.signedListAt ? [{ barcode: 'TERM123456', at: provider.signedListAt }] : [] });
+                signed: signedInRange ? ['TERM123456'] : [], signedScans: signedInRange ? 1 : 0,
+                total: signedInRange ? 1 : 0,
+                signedRows: signedInRange ? [{ barcode: 'TERM123456', at: provider.signedListAt }] : [] });
             else if (url.searchParams.has('returned')) Object.assign(body, { kind: 'returned', returnedOk: true,
-                returnedScans: outcome === 'returned' ? 1 : 0, total: outcome === 'returned' ? 1 : 0,
-                returned: outcome === 'returned' ? [{ barcode: 'TERM123456', at: returnedText }] : [] });
+                returnedScans: returnedInRange ? 1 : 0, total: returnedInRange ? 1 : 0,
+                returned: returnedInRange ? [{ barcode: 'TERM123456', at: returnedText }] : [] });
             else if (url.searchParams.has('sent')) Object.assign(body, { kind: 'sent', sentOk: true, sentScans: 0, sent: [] });
             else if (url.searchParams.has('problem')) Object.assign(body, { kind: 'problem', problemOk: true, problemScans: 0, problem: [] });
             else throw new Error('Unexpected list projection ' + url);
@@ -263,6 +267,23 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
+for (const decision of ['signed', 'returned'] as const) {
+    it(`cookie ${decision} decision ៖ កញ្ចប់មកដល់ ៩ ថ្ងៃមុន ➜ បញ្ជី ZTO ត្រូវសួរតាំងពីថ្ងៃមកដល់ មិនមែនតែពីម្សិលមិញ`, async () => {
+        const source: any = row('cookie', 'delete', false, decision);
+        source.scanDate = '2026-11-05';
+        source.createdAt = NOW - 9 * 24 * 60 * 60 * 1000;
+        source.barcodes[0].createdAt = source.createdAt;
+        const eventText = '2026-11-09 15:20:00';
+        const w = world('cookie', source, decision === 'signed' ? 'boolean-only' : 'returned', eventText, decision === 'signed' ? { signedListAt: eventText } : {});
+        await w.sweep();
+        const asked = w.requests.filter(url => url.searchParams.has(decision));
+        expect(asked.length).toBeGreaterThan(0);
+        expect(new Set(asked.map(url => url.searchParams.get('from') + ' ' + url.searchParams.get('to')))).toEqual(new Set(['2026-11-05 2026-11-14']));
+        expect(w.mem.get(T + '/' + source.id).barcodes[0][decision === 'signed' ? 'ztoSignedAt' : 'ztoReturnedAt']).toBe(ztoScanStampMillis(eventText));
+        w.assertBusinessUntouched();
+    });
+}
+
 it('control: existing closed pickup trash still persists an actual Sign time', async () => {
     const source = row('cookie', 'pickup', true), w = world('cookie', source, 'signed');
     await w.sweep();
@@ -306,6 +327,13 @@ for (const mode of ['cookie', 'palm'] as const) {
         expect(w.mem.get(T + '/' + source.id).barcodes[0].ztoSignedAt).toBeUndefined();
         expect(w.mem.get(T + '/' + source.id).barcodes[0].ztoReturnedAt).toBeUndefined();
         w.assertBusinessUntouched();
+    });
+    it(`${mode}: only terminal trash without its Sign stamp keeps the live Sign poll running`, () => {
+        const source = row(mode, 'remove', false, 'signed');
+        world(mode, source);
+        expect(ztoSignedLivePollWanted(dataState.scanHistory, dataState.deletedItems)).toBe(true);
+        dataState.deletedItems[0].barcodes[0].ztoSignedAt = STAMP;
+        expect(ztoSignedLivePollWanted(dataState.scanHistory, dataState.deletedItems)).toBe(false);
     });
     it(`${mode}: no status answer does not turn a decision into a provider stamp`, async () => {
         const source = row(mode, 'delete', false, 'returned'), w = world(mode, source, 'unsigned');

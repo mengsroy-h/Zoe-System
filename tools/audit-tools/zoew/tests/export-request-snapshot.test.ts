@@ -14,8 +14,9 @@ vi.mock('../../../../ZoeW/src/ui/toast', async (importOriginal) => ({
 
 import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { dataState, uiState } from '../../../../ZoeW/src/core/state';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
-import { buildExportRows, exportDataAsExcel, exportDataAsPDF, exportDataAsCsvForSheets, getExportFilenameBase, loadedScriptPromises } from '../../../../ZoeW/src/features/export';
+import { buildExportRows, exportDataAsExcel, exportDataAsPDF, exportDataAsCsvForSheets, getExportFilenameBase, loadedScriptPromises, openExportDataModal } from '../../../../ZoeW/src/features/export';
 import { exportMonthlyReportAsExcel, monthlyReportFilenameBase } from '../../../../ZoeW/src/features/monthly-report';
 
 const xlsx = createRequire(import.meta.url)('../../../../ZoeW/public/vendor/xlsx.full.min.js');
@@ -49,6 +50,19 @@ const flows = [
         clear: () => { dataState.dailyRevenueData = {}; dataState.dailyPickupData = {}; dataState.monthlyRevenueData = {}; }
     }
 ];
+
+it('ស្លាកថ្ងៃក្នុងប្រអប់ Export និងម៉ឺនុយ «Reset ចំនួនយករួច» ត្រូវតាមតម្រងដែលកំពុងជ្រើស', () => {
+    const label = (mode: string, date = '') => {
+        uiState.currentFilterMode = mode; uiState.customFilterDate = date;
+        openExportDataModal();
+        return viewState.exportFilterLabel;
+    };
+    expect(label('today')).toBe('ថ្ងៃនេះ');
+    expect(label('yesterday')).toBe('ម្សិលមិញ');
+    expect(label('dayBefore')).toBe('ម្សិលម្ងៃ');
+    expect(label('custom', '2026-08-15')).toBe('2026-08-15');
+    expect(label('all')).toBe('ទាំងអស់');
+});
 
 beforeEach(() => {
     registerModalMeta('exportDataModal', {});
@@ -142,6 +156,35 @@ for (const [format, run] of [['PDF', exportDataAsPDF], ['CSV', exportDataAsCsvFo
         }
     });
 }
+
+it('CSV លើទូរស័ព្ទ Android ៖ ប្រាប់ «ជោគជ័យ» តែក្រោយឯកសារចុះពិត · រក្សាទុកមិនបាន ➜ ប្រាប់មូលហេតុ', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    uiState.currentFilterMode = 'all';
+    for (const fails of [false, true]) {
+        const write = deferred();
+        toasts.mockReset();
+        textSaves.mockReturnValueOnce(write.promise);
+        exportDataAsCsvForSheets();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(toasts, 'ឯកសារមិនទាន់ចុះ').not.toHaveBeenCalled();
+        if (fails) write.reject(new Error('disk full')); else write.resolve();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(toasts).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(fails ? /^❌.*disk full/ : /^✅/));
+    }
+});
+
+it('PDF ៖ ប្រាក់ក្នុងជួរនីមួយៗ និងជួរសរុប ស្មើទិន្នន័យ (COD · DOD · សរុប គិតដល់សេន)', () => {
+    uiState.currentFilterMode = 'all';
+    uiState.pdfExportView = null;
+    dataState.scanHistory = [{ id: 'cents', phone: '012345678', scanDate: dates[0], isClosed: false, barcodes: [
+        { code: 'CENT-1', cod: 0.1, dod: 1.25, isClosed: false }, { code: 'CENT-2', cod: 0.2, dod: 0, isClosed: false }, { code: 'CENT-3', cod: 12.35, dod: 0.05, isClosed: true }] }];
+    exportDataAsPDF();
+    const view = uiState.pdfExportView as any;
+    expect(view.rows.map((row: string[]) => [row[2], row[4], row[5], row[6]]).sort()).toEqual([
+        ['CENT-1', '0.10', '1.25', '1.35'], ['CENT-2', '0.20', '0.00', '0.20'], ['CENT-3', '12.35', '0.05', '12.40']]);
+    expect(view.totalRow.cells).toEqual(['សរុប (3 កញ្ចប់)', '12.65', '1.30', '13.95', '']);
+    expect(view.totalRow.spans.reduce((sum: number, span: number | undefined) => sum + (span ?? 1), 0)).toBe(view.headers.length);
+});
 
 for (const flow of flows) {
     describe('Excel ' + flow.name + ' ៖ ឈ្មោះឯកសារតាមសំណើដែលបានចុច', () => {

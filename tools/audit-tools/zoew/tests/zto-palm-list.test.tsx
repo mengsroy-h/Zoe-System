@@ -8,10 +8,12 @@ import { refTo } from '../../../../ZoeW/src/app/refs';
 import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { dataState, firebaseState, lookupState, securityState, uiState, ztoState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { shopScope } from '../../../../ZoeW/src/core/shop-scope';
 import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/customer-table';
-import { buildZtoListApiUrl, drawerZtoListSyncFlow, openZtoListSyncModal, refreshZtoListSyncUi, runZtoListSyncPreview, ztoListSyncEnabled } from '../../../../ZoeW/src/features/zto-list-sync';
+import { ZTO_PALM_LIST_RETRY_MS, buildZtoListApiUrl, drawerZtoListSyncFlow, openZtoListSyncModal, refreshZtoListSyncUi, runZtoListSyncPreview, ztoListSyncEnabled } from '../../../../ZoeW/src/features/zto-list-sync';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { checkZtoStatusForBarcode, clearZtoPickupStatusStore, runZtoStatusSweep, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoPickupStatus, setZtoPickupVerdict, ZTO_STATUS_SWEEP_BATCH, ZTO_STATUS_SWEEP_GAP_MS } from '../../../../ZoeW/src/features/zto-status';
+import { checkZtoStatusForBarcode, clearZtoPickupStatusStore, getZtoPickupVerdict, runZtoStatusSweep, ztoAutoCloseEnabled, ztoFastModeIsOn, ztoStatusFeatureConfig, ztoPickupStatus, setZtoPickupVerdict, ZTO_STATUS_MAX, ZTO_STATUS_SWEEP_BATCH, ZTO_STATUS_SWEEP_GAP_MS } from '../../../../ZoeW/src/features/zto-status';
+import { barcodeSignIdentity } from '../../../../ZoeW/src/domain/barcode';
 import { encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 import { warmZtoLookupProxyIfConfigured } from '../../../../ZoeW/src/features/customer-table-prefetch';
 import { getLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
@@ -192,7 +194,8 @@ describe('ZTO Palm ៖ ចុះហត្ថលេខា · បិទស្វ�
             return json({ found: true, ztoClosed: null });
         });
         vi.stubGlobal('fetch', fetch);
-        await runZtoStatusSweep(true, [openItem('a1', 'KH0000000401'), openItem('a2', 'KH0000000402')], []);
+        const listed = openItem('a1', 'KH0000000401');
+        await runZtoStatusSweep(true, [listed, openItem('a2', 'KH0000000402')], []);
         const urls = fetch.mock.calls.map((c) => new URL(String(c[0])));
         expect(urls.length).toBeGreaterThan(0);
         for (const u of urls) {
@@ -204,6 +207,58 @@ describe('ZTO Palm ៖ ចុះហត្ថលេខា · បិទស្វ�
         expect(headers).toMatchObject({ 'X-Zoe-Palm-Token': SESSION, 'X-Zoe-Proxy-Key': PROXY, 'X-Zoe-Id-Token': 'audit-token' });
         expect(h.calls.map((c) => c.code)).toEqual(['KH0000000401']);
         expect(h.calls[0]).toMatchObject({ itemId: 'a1', closed: true });
+        expect(h.calls[0].opts.expectedSignIdentity, 'ការបិទត្រូវដឹងថាកញ្ចប់ណា ➜ កញ្ចប់ថ្មីដែលប្រើលេខដដែល មិនត្រូវបានបិទ')
+            .toBe(barcodeSignIdentity(listed, listed.barcodes[0]));
+    });
+
+    it('ជួរមួយមាន Barcode ចាស់ និង Barcode ថ្ងៃនេះ ៖ បញ្ជី Sign គ្មានម៉ោង ➜ សួរម៉ោងតែ Barcode ចាស់ · ថ្ងៃនេះបិទភ្លាម', async () => {
+        const old = NOW - 2 * 86400000;
+        const parcel = { ...openItem('mixed', 'KH0000000411'), scanDate: '2026-10-04', createdAt: old, barcodes: [
+            { code: 'KH0000000411', isClosed: false, cod: 1, dod: 0, createdAt: NOW - 3600000 },
+            { code: 'KH0000000412', isClosed: false, cod: 1, dod: 0, createdAt: old }] };
+        const asked: string[] = [];
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+            const u = new URL(url);
+            if (u.searchParams.get('list') === '1') {
+                return json({ success: true, list: true, enabled: true, kind: 'signed', rows: [], pages: 1, total: 2,
+                    signed: ['KH0000000411', 'KH0000000412'], signedOk: true, signedRows: [] });
+            }
+            asked.push(String(u.searchParams.get('barcode')));
+            return json({ found: true, ztoClosed: true, ztoSignedAt: '2026-10-05 14:30:00' });
+        }));
+        await runZtoStatusSweep(true, [parcel], []);
+        expect(asked).toEqual(['KH0000000412']);
+        expect(h.calls.map((c) => [c.code, c.opts.closedAt])).toEqual([
+            ['KH0000000411', undefined], ['KH0000000412', Date.parse('2026-10-05T07:30:00Z')]]);
+    });
+
+    it('កញ្ចប់ចេញពីបញ្ជី ហើយស្កេនចូលវិញ ➜ សួរ ZTO ម្តងទៀត ទោះចម្លើយចាស់ត្រូវបោះចោលពេលពេញឃ្លាំង · កញ្ចប់ដែលនៅដដែលមិនសួរស្ទួន', async () => {
+        const closed = (id: string, code: string) => {
+            const item = openItem(id, code);
+            item.isClosed = true;
+            item.barcodes[0].isClosed = true;
+            return item;
+        };
+        const back = 'KH0000000421', stay = 'KH0000000422';
+        const asked: string[] = [];
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+            asked.push(String(new URL(url).searchParams.get('barcode')));
+            return json({ found: true, ztoClosed: null });
+        }));
+        let turn = 0;
+        const sweep = async (items: any[]) => {
+            asked.length = 0;
+            vi.setSystemTime(new Date(NOW + turn++ * (ZTO_STATUS_SWEEP_GAP_MS + 1)));
+            dataState.scanHistory = items;
+            await runZtoStatusSweep(false);
+            return asked.slice().sort();
+        };
+        expect(await sweep([closed('first', back), closed('stay', stay)])).toEqual([back, stay]);
+        for (let i = 0; i < ZTO_STATUS_MAX; i++) setZtoPickupVerdict('KH0000' + String(100000 + i), true, undefined, true);
+        expect([getZtoPickupVerdict(back), getZtoPickupVerdict(stay)], 'ឃ្លាំងពេញ ➜ ចម្លើយចាស់ទាំងពីរបាត់').toEqual([undefined, undefined]);
+        expect(await sweep([closed('first', back), closed('stay', stay)]), 'សួររួច ➜ មិនសួរវិលជុំ').toEqual([]);
+        expect(await sweep([closed('stay', stay)])).toEqual([]);
+        expect(await sweep([closed('again', back), closed('stay', stay)])).toEqual([back]);
     });
 
 });
@@ -272,6 +327,86 @@ describe('Palm ៖ ទាញបញ្ជី ZTO ដូច Cookie ដោយ track
         expect(urls.filter((u) => u.searchParams.get('tracks'))).toHaveLength(1);
         expect(ztoState.ztoListSyncResult).toMatchObject({ total: 1, truncated: false });
         expect(ztoState.ztoListSyncResult.rows.map((r: any) => r.barcode)).toEqual(['KH0000000501']);
+    });
+
+    it('ពេលកំពុងទាញ ៖ បង្ហាញជំហាន និងចំនួនកញ្ចប់ដែលផ្ទៀងរួច · ប្តូរ session ➜ ការទាញចាស់មិនសរសេរលើសារថ្មី', async () => {
+        const codes = ['KH0000000511', 'KH0000000512'];
+        const pull = async (during?: () => void) => {
+            let openList!: () => void;
+            const list = new Promise<void>((resolve) => { openList = resolve; });
+            const tracks = new Map<string, () => void>();
+            vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+                const u = new URL(url);
+                if (u.searchParams.get('candidates') === '1') {
+                    await list;
+                    return json({ success: true, list: true, enabled: true, kind: 'candidates', page: 1, pages: 1, tabPages: { '3': 1 }, site: 'KH001', rows: [],
+                        candidates: codes.map((barcode) => ({ barcode, phone: '0960007345', cod: 1, dod: 0, from: '' })), otherScans: 0 });
+                }
+                const code = String(u.searchParams.get('tracks'));
+                await new Promise<void>((resolve) => { tracks.set(code, resolve); });
+                return json({ success: true, list: true, enabled: true, kind: 'tracks', rows: [], unverified: [], unverifiedReasons: [],
+                    evidence: [{ barcode: code, arrivals: ['2026-10-05 09:00:00'], ztoClosed: false, signedAt: '', from: '' }] });
+            }));
+            const pulling = runZtoListSyncPreview();
+            const seen: string[] = [];
+            const note = () => { seen.push(String(viewState.ztoListSyncNote)); };
+            await vi.waitFor(() => expect(String(viewState.ztoListSyncNote)).toContain('អានបញ្ជីកញ្ចប់'));
+            note();
+            openList();
+            await vi.waitFor(() => expect([...tracks.keys()].sort()).toEqual(codes));
+            note();
+            during?.();
+            tracks.get(codes[0])!();
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            note();
+            tracks.get(codes[1])!();
+            await pulling;
+            return seen;
+        };
+        expect(await pull()).toEqual([
+            '⏳ កំពុងទាញបញ្ជីពី ZTO ៖ អានបញ្ជីកញ្ចប់...',
+            '⏳ កំពុងទាញបញ្ជីពី ZTO ៖ ផ្ទៀង track 0/2 កញ្ចប់...',
+            '⏳ កំពុងទាញបញ្ជីពី ZTO ៖ ផ្ទៀង track 1/2 កញ្ចប់...'
+        ]);
+        expect(ztoState.ztoListSyncResult.rows).toHaveLength(2);
+        ztoState.ztoListSyncResult = null;
+        const seen = await pull(() => { firebaseState.authGeneration++; viewState.ztoListSyncNote = 'សារថ្មី'; });
+        expect(seen[2]).toBe('សារថ្មី');
+        expect(viewState.ztoListSyncNote).toBe('សារថ្មី');
+        expect(ztoState.ztoListSyncResult).toBeNull();
+    });
+
+    it('ទំព័របញ្ជី Palm បរាជ័យបណ្ដោះអាសន្ន ➜ រង់ចាំ ZTO_PALM_LIST_RETRY_MS មុនសាក (មិនបាញ់ជាប់ៗ)', async () => {
+        const asked: number[] = [];
+        vi.stubGlobal('fetch', vi.fn(async () => {
+            asked.push(performance.now());
+            return asked.length === 1 ? json({ code: 'ZTO_UPSTREAM_UNAVAILABLE' }, 503)
+                : json({ success: true, list: true, enabled: true, kind: 'candidates', page: 1, pages: 1, tabPages: { '3': 1, '5': 1 }, site: 'KH001', rows: [], candidates: [], otherScans: 0 });
+        }));
+        await runZtoListSyncPreview();
+        expect(asked).toHaveLength(2);
+        expect(asked[1] - asked[0]).toBeGreaterThanOrEqual(ZTO_PALM_LIST_RETRY_MS - 5);
+        expect(ztoState.ztoListSyncResult).toMatchObject({ failedPages: [], total: 0 });
+    });
+
+    it('ចំនួនទំព័រដែលចាំពីមុន ៖ tab មួយខ្លីជាងមុន ➜ ដកតែ tab នោះ · tab ផ្សេងអានភ្លាម ហើយមិនសួរស្ទួន', async () => {
+        const pages = 10;
+        appLocalStore.setItem('zoew_zto_palm_pages_v1', JSON.stringify({ shop: shopScope(), site: 'KH001', pages: { '3': pages, '5': pages } }));
+        let openFirst!: () => void;
+        const first = new Promise<void>((resolve) => { openFirst = resolve; });
+        const asked: string[] = [];
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+            const u = new URL(url), page = Number(u.searchParams.get('page'));
+            asked.push(page + ':' + (u.searchParams.get('tabs') || 'all'));
+            if (page === 1) await first;
+            return json({ success: true, list: true, enabled: true, kind: 'candidates', page, pages, tabPages: { '3': pages, '5': 1 }, site: 'KH001', rows: [], candidates: [], otherScans: 0 });
+        }));
+        const pulling = runZtoListSyncPreview();
+        try {
+            await vi.waitFor(() => expect(asked).toEqual(expect.arrayContaining(['9:3', '10:3'])));
+        } finally { openFirst(); await pulling; }
+        expect(asked.map((key) => Number(key.split(':')[0])).sort((a, b) => a - b), 'ទំព័រនីមួយៗសួរតែម្តង').toEqual(Array.from({ length: pages }, (_, i) => i + 1));
+        expect(ztoState.ztoListSyncResult.failedPages).toEqual([]);
     });
 
     it('បើកប្រអប់បញ្ជី Palm ➜ ដំណើរការដូច Cookie', () => {

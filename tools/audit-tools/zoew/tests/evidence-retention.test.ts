@@ -209,6 +209,16 @@ function seedRegistry(id: Record<string, string>) {
     return { ZTLIVE: { v: 2, intent: id.b, actorUid: 'u', birth: OLD }, ZTREL2: { v: 2, intent: id.h, actorUid: 'u', birth: OLD } };
 }
 
+it.each(['scanHistory', 'deletedItems'] as const)('ទិដ្ឋភាព %s នៅបង្ហាញធាតុដែល Server អានថាគ្មាន ➜ ភស្តុតាងរបស់វានៅរក្សាទុក', async view => {
+    const id = seed();
+    if (view === 'scanHistory') dataState.scanHistory = [...dataState.scanHistory, { id: 'row_gone' }] as any;
+    else dataState.deletedItems = [...dataState.deletedItems, { id: 'row_gone' }, { id: 'trash_gone' }] as any;
+    expect(await runEvidenceRetentionSweep()).toBe(view === 'scanHistory' ? 3 : 2);
+    expect(keys('zoew_trash_consumptions')).toContain('row_gone');
+    expect(keys('zoew_registry_releases').includes(id.g)).toBe(view === 'deletedItems');
+    expect(lab.deletes.sort()).toEqual([...view === 'scanHistory' ? ['zoew_registry_releases/' + id.g] : [], 'zoew_scan_operations/' + id.a, 'zoew_scan_operations/' + id.e].sort());
+});
+
 it('ច្រកទ្វារ ៖ នាឡិកា server មិនទុកចិត្ត · ទិដ្ឋភាពធុងសំរាមចាស់ · ចន្លោះពេល ➜ មិនលុប', async () => {
     seed();
     firebaseState.serverClockTrusted = false;
@@ -579,6 +589,24 @@ it('an unavailable Supabase paging capability never falls back to full-tree read
     expect(lab.deletes).toEqual([]);
 });
 
+
+it.each(['another root', 'invalid key', 'empty row', 'oversized page'])('a malformed Supabase page (%s) deletes nothing, publishes no cursor and leaves the other roots live', async problem => {
+    const { root } = heldHead(true); useSupabase();
+    const other = scanId('z'), sdk = firebaseState.fb as any, list = sdk.evidenceCandidates;
+    lab.store.zoew_registry_releases = { [other]: release(other, OLD, 'gone', 'ZOTHER') };
+    sdk.evidenceCandidates = vi.fn(async (auth: any, at: string, ...rest: any[]) => {
+        const page = await list(auth, at, ...rest);
+        if (at !== root) return page;
+        const row = { r: root, k: scanId('y'), v: op(scanId('y'), 'committed', OLD, 'ZUNHELD') };
+        setAt(root + '/' + row.k, row.v);
+        if (problem === 'oversized page') return Array.from({ length: EVIDENCE_SWEEP_BATCH + 1 }, () => row);
+        return [row, problem === 'another root' ? { ...row, r: 'zoew_settings' } : problem === 'invalid key' ? { ...row, k: 'a/b' } : null];
+    });
+    expect(await runEvidenceRetentionSweep()).toBe(1);
+    expect(lab.deletes).toEqual(['zoew_registry_releases/' + other]);
+    expect(getAt(root + '/' + scanId('y'))).not.toBeNull();
+    expect(JSON.stringify(savedCursors() ?? null)).not.toContain(root);
+});
 
 it.each(['unsent', 'landed'] as const)('unknown delete outcome (%s) preserves its cursor and never starts individual retries', async outcome => {
     const { root, held } = heldHead(true);

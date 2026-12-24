@@ -46,6 +46,25 @@ it('រក្សាប្រវត្តិស្តារដែលបានរ�
 it('អនុញ្ញាត token ដដែល និងរក្សាពេលបច្ចុប្បន្ន', async () => {
     restore(NOW + 50); await claimDeletedItemForRestore('source', 'foreign', 'target'); expect(server.restoreClaim.claimedAt).toBe(NOW);
 });
+// ⛔ ជួរធុងសំរាមដែលអ្នកប្រើចុច «ស្តារ» អាចត្រូវឧបករណ៍ផ្សេងស្តារ រួចលុបចូលម្តងទៀតក្រោម id ដដែល ➜ ចាប់យកបានតែពេលជួរនៅ Server ជា «ជីវិត» ដដែលនឹងអ្វីដែលអ្នកប្រើឃើញ។
+const seenRow = () => ({ id: 'source', trashGeneration: 4, deletedAt: 900, createdAt: 100, scanDate: '2026-09-20', barcodes: [
+    { code: 'C', createdAt: 100, scanIntent: 'scan-c', cod: 7 }, { code: 'A', createdAt: 120, restoredAt: 300, cod: 2 }] as any[] });
+it.each<[string, (row: any) => void]>([
+    ['ជំនាន់', row => { row.trashGeneration = 5; }], ['ម៉ោងលុប', row => { row.deletedAt = 901; }], ['ម៉ោងកើតរបស់ជួរ', row => { row.createdAt = 101; }], ['ថ្ងៃស្កេន', row => { row.scanDate = '2026-09-21'; }],
+    ['លេខ barcode', row => { row.barcodes[0].code = 'B'; }], ['ចំនួន barcode', row => { row.barcodes.pop(); }], ['ម៉ោងកើតរបស់ barcode', row => { row.barcodes[0].createdAt = 101; }],
+    ['សំណើស្កេន', row => { row.barcodes[0].scanIntent = 'scan-z'; }], ['ម៉ោងស្តារមុន', row => { row.barcodes[1].restoredAt = 301; }]
+])('ជួរនៅ Server ខុស «%s» ពីជួរដែលអ្នកប្រើឃើញ ➜ មិនចាប់យក', async (_label, change) => {
+    server = seenRow(); change(server);
+    const before = copy(server);
+    await expect(claimDeletedItemForRestore('source', 'mine', 'target', seenRow())).rejects.toThrow('RESTORE_GENERATION_HOLD');
+    expect([writes, server]).toEqual([0, before]);
+});
+it('លំដាប់ barcode និងលុយមិនមែនជាអត្តសញ្ញាណនៃជួរ ➜ ចាប់យកបាន', async () => {
+    server = seenRow(); server.barcodes.reverse(); server.barcodes[0].cod = 99;
+    const claimed = await claimDeletedItemForRestore('source', 'mine', 'target', seenRow());
+    expect([writes, server.restoreClaim]).toEqual([1, { token: 'mine', claimedAt: NOW, targetId: 'target' }]);
+    expect(claimed).toMatchObject({ targetId: 'target', replacedClaim: null, item: { id: 'source', trashGeneration: 4 } });
+});
 it.each([NOW - 120000 - 50, NOW + 50])('រក្សាសិទ្ធិ clear នៅព្រំដែន %s', async at => {
     clear(at); await expect(claimHistoryItemForClear('source', 'mine')).rejects.toThrow('CLEAR_HISTORY_IN_PROGRESS'); expect(writes).toBe(0);
 });
@@ -73,6 +92,35 @@ it.each(['unknown', 'generation', 'owner', 'renewed', 'uncertain'])('មិន�
 });
 it('មិនយក trash ពីសិទ្ធិមិនទាន់ផុតពិត', async () => {
     trash(NOW - trashClaimPolicy().staleMs - 50); expect((await claimTrashBarcodes('source', 'mine', () => ['A'])).state).toBe('busy'); expect(writes).toBe(0);
+});
+// ⛔ ចម្លើយរបស់ claim ធុងសំរាមបាត់ ➜ `txOutcomeWitness` អានជួរនៅ Server ៖ «applied» តែពេល barcode ដែលបោះត្រាទាំងអស់កាន់ token យើង។
+//    សាក្សីដែលតែងឆ្លើយ «not-applied» ធ្វើឱ្យឧបករណ៍ឈប់ ហើយទុក barcode ជាប់ claim · «applied» ខុស ធ្វើឱ្យវាដក barcode ដែលអ្នកដទៃកាន់។
+it('claim ធុងសំរាម ៖ លេខដែលចាប់បាន = តែ barcode របស់យើង · សាក្សីចែក ទាំងអស់ · ខ្លះ · គ្មាន · របស់អ្នកដទៃ', async () => {
+    const theirs = { trashClaim: 'theirs', trashClaimAt: NOW - 1000 };
+    server = { id: 'source', barcodes: [{ code: 'A' }, { code: 'B' }, { code: 'HELD', ...theirs }] };
+    let witness: any = null;
+    const api = firebaseState.fb as any, run = api.runTransaction;
+    api.runTransaction = (ref: any, updater: any) => { witness = updater.txOutcomeWitness; return run(ref, updater); };
+    const claimed: any = await claimTrashBarcodes('source', 'mine', () => ['A', 'B', 'HELD']);
+    expect([claimed.state, claimed.codes, claimed.blocked, claimed.reason]).toEqual(['claimed', ['A', 'B'], true, 'claim']);
+    expect(server.barcodes.map((barcode: any) => barcode.trashClaim)).toEqual(['mine', 'mine', 'theirs']);
+    const seen = (change: (row: any) => void) => { const row = copy(server); change(row); return witness(row); };
+    expect(seen(() => {})).toBe('applied');
+    expect(seen(row => { delete row.barcodes[1].trashClaim; })).toBe('unknown');
+    expect(seen(row => { row.barcodes[0].trashClaim = 'theirs'; })).toBe('unknown');
+    expect(seen(row => { row.barcodes.forEach((barcode: any) => { delete barcode.trashClaim; }); })).toBe('not-applied');
+    expect(seen(row => { row.barcodes.forEach((barcode: any) => { barcode.trashClaim = 'theirs'; }); })).toBe('not-applied');
+    expect(witness(null)).toBe('not-applied');
+});
+it('ដោះ claim ធុងសំរាម ៖ សាក្សីឆ្លើយ «applied» តែពេលគ្មាន barcode ណាកាន់ token យើង', async () => {
+    server = { id: 'source', barcodes: [{ code: 'A', trashClaim: 'mine', trashClaimAt: NOW - 1000 }, { code: 'B', trashClaim: 'theirs', trashClaimAt: NOW - 1000 }] };
+    let witness: any = null;
+    const api = firebaseState.fb as any, run = api.runTransaction;
+    api.runTransaction = (ref: any, updater: any) => { witness = updater.txOutcomeWitness; return run(ref, updater); };
+    const before = copy(server);
+    expect(await releaseTrashClaims('source', 'mine')).toBe(true);
+    expect(server.barcodes.map((barcode: any) => barcode.trashClaim)).toEqual([undefined, 'theirs']);
+    expect([witness(before), witness(server), witness(null)]).toEqual(['not-applied', 'applied', 'applied']);
 });
 it('មិនដោះ trash មិនទាន់ផុតពិត', async () => {
     trash(NOW - trashClaimPolicy().staleMs - 50); expect(await releaseTrashClaims('source', 'foreign', undefined, true)).toBe(false); expect(writes).toBe(0);

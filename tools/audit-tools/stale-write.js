@@ -17,12 +17,20 @@ const HISTORY_SINKS = ['saveSingleHistoryItemToFirebase', 'saveSingleDeletedItem
 
 const WRITE_PATHS = ['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'];
 
+// ⛔ ផ្លូវដដែលក្រោម ref ដែលទុកក្នុងអថេរ (`dbRefHistory = fb.ref(db, 'zoew_scan_history_cod_dod')`) ៖ ដេរីវេពីកូដ
+function storeRefNames(src) {
+    const names = new Set();
+    for (const m of src.matchAll(/\b(dbRef\w+)\s*=\s*[\w.]+\.ref\([^,()]+,\s*['"`]([\w-]+)['"`]\)/g)) if (WRITE_PATHS.includes(m[2])) names.add(m[1]);
+    return names;
+}
+
 // function ដែលអានច្បាប់ចម្លងរបស់ server (fb.get) មុនសរសេរ ត្រូវបានទទួលយក —
 // នោះជាលំនាំដែលជុំ ១៣ និង ១៥ បានតម្រូវឲ្យប្រើសម្រាប់ការសរសេរ item ទាំងមូល។
 const ACCEPTED = {};
 
 let problems = 0;
 let checked = 0;
+let refsSeen = 0;
 const serverBacked = [];
 
 function walk(node, visit, parent) {
@@ -77,11 +85,14 @@ function collectMemoryVars(fnNode) {
     return memoryVars;
 }
 
-APPS.forEach((app) => {
-    const file = path.join(ROOT, app, 'app.js');
-    if (!fs.existsSync(file)) return;
-    const src = fs.readFileSync(file, 'utf8');
-    const programs = modulePrograms(src, file, { ecmaVersion: 2022, locations: true });
+// ការសរសេរ item ពីសតិក្នុង tree មួយ ៖ `{ checked, serverBacked, bad: [{ key, line, parts }] }`
+function staleWrites(app, src, programs) {
+    const result = { checked: 0, serverBacked: [], bad: [] };
+    const sites = new Set();
+    const storeRefs = storeRefNames(src);
+    result.refs = storeRefs.size;
+    const targetsStore = (text) => WRITE_PATHS.some((p) => text.indexOf(p) !== -1)
+        || [...storeRefs].some((name) => new RegExp('\\b' + name + '\\b').test(text));
 
     const functions = [];
     programs.forEach(ast => walk(ast, (n, parent) => {
@@ -101,7 +112,6 @@ APPS.forEach((app) => {
         if (!fn.__name && !(fn.id && fn.id.name)) return;
         const fnName = fn.__name || fn.id.name;
         const memoryVars = collectMemoryVars(fn);
-        if (!memoryVars.size) return;
 
         // ការអានច្បាប់ចម្លងរបស់ server សម្រាប់ *node ជាក់លាក់* (មិនមែនការ resync ទាំងមូល)
         // ដែលកើតឡើង *មុន* ការសរសេរ ទើបធ្វើឲ្យការសរសេរនោះទុកចិត្តបាន។
@@ -116,24 +126,31 @@ APPS.forEach((app) => {
         });
 
         walk(fn, (n) => {
-            if (n.type !== 'CallExpression') return;
-            const callee = n.callee;
             let isWrite = false;
             let payloads = [];
+            // ការសរសេរច្រើនផ្លូវ ៖ `updates['zoew_scan_history_cod_dod/' + id] = item` ➜ `update(root, updates)`
+            if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && n.left.computed
+                && targetsStore(src.slice(n.left.property.start, n.left.property.end))) {
+                isWrite = true;
+                payloads = [n.right];
+            }
+            if (!isWrite && n.type !== 'CallExpression') return;
+            const callee = n.callee || {};
 
-            if (callee.type === 'Identifier' && HISTORY_SINKS.includes(callee.name)) {
+            if (isWrite) {
+                // ខាងលើ
+            } else if (callee.type === 'Identifier' && HISTORY_SINKS.includes(callee.name)) {
                 isWrite = true;
                 payloads = n.arguments.slice(0, 1);
             } else if (callee.type === 'MemberExpression' && callee.property.type === 'Identifier'
                 && ['update', 'set'].includes(callee.property.name)) {
-                const argSrc = n.arguments.map((a) => src.slice(a.start, a.end)).join(' ');
-                if (WRITE_PATHS.some((p) => argSrc.indexOf(p) !== -1)) {
+                if (targetsStore(n.arguments.map((a) => src.slice(a.start, a.end)).join(' '))) {
                     isWrite = true;
                     payloads = n.arguments.slice(1);
                 }
             }
             if (!isWrite) return;
-            checked++;
+            sites.add(n.start);
 
             payloads.forEach((p) => {
                 const bad = [];
@@ -149,13 +166,42 @@ APPS.forEach((app) => {
                 if (!bad.length) return;
                 const key = app + '/' + fnName;
                 if (ACCEPTED[key]) return;
-                if (serverReadStarts.some((st) => st < n.start)) { serverBacked.push(key); return; }
-                problems++;
-                console.log('  FAIL  ' + key + ' នៅ ' + at('app.js', n.loc.start.line, app)
-                    + '\n        សរសេរ object ដែលអានពីសតិ (scanHistory/deletedItems) ទៅ Firebase ដោយផ្ទាល់៖'
-                    + '\n        ' + bad.join('\n        '));
+                if (serverReadStarts.some((st) => st < n.start)) { result.serverBacked.push(key); return; }
+                result.bad.push({ key, line: n.loc.start.line, parts: bad });
             });
         });
+    });
+    result.checked = sites.size;
+    return result;
+}
+
+const PARSE = { ecmaVersion: 2022, locations: true };
+for (const [text, count] of [
+    ["function f(id) { const item = scanHistory.find(x => x.id === id); fb.update(fb.ref(db, 'zoew_scan_history_cod_dod'), { [id]: item }); }", 1],
+    ["function f(id) { const item = scanHistory.find(x => x.id === id); fb.update(dbRefHistory, { [id]: { ...item, note: 1 } }); }", 1],
+    ["function f(id) { const item = deletedItems.find(x => x.id === id); const updates = {}; updates['zoew_recently_deleted_cod_dod/' + id] = item; fb.update(fb.ref(db), updates); }", 1],
+    ["function f(id) { const item = scanHistory.find(x => x.id === id); fb.update(dbRefDaily, { [id]: item }); }", 0],
+    ["function f(item) { return fb.update(dbRefHistory, { [item.id]: item }); }", 0]
+]) {
+    const src = "dbRefHistory = fb.ref(db, 'zoew_scan_history_cod_dod'); dbRefDaily = fb.ref(db, 'zoew_daily_revenue_cod_dod');\n" + text;
+    const found = staleWrites('probe', src, modulePrograms(src, 'probe.js', PARSE)).bad.length;
+    if (found === count) console.log('  ok    reverse probe ៖ ' + text.slice(16, 120) + '… ➜ ' + count);
+    else { problems++; console.log('  FAIL  reverse probe ៖ រំពឹង ' + count + ' ឃើញ ' + found + ' ៖ ' + text); }
+}
+
+APPS.forEach((app) => {
+    const file = path.join(ROOT, app, 'app.js');
+    if (!fs.existsSync(file)) return;
+    const src = fs.readFileSync(file, 'utf8');
+    const result = staleWrites(app, src, modulePrograms(src, file, PARSE));
+    checked += result.checked;
+    refsSeen += result.refs;
+    serverBacked.push(...result.serverBacked);
+    result.bad.forEach(({ key, line, parts }) => {
+        problems++;
+        console.log('  FAIL  ' + key + ' នៅ ' + at('app.js', line, app)
+            + '\n        សរសេរ object ដែលអានពីសតិ (scanHistory/deletedItems) ទៅ Firebase ដោយផ្ទាល់៖'
+            + '\n        ' + parts.join('\n        '));
     });
 });
 
@@ -165,9 +211,9 @@ APPS.forEach((app) => {
 // ប្តូរឈ្មោះឯកសារ · ការផ្លាស់កូដទៅឯកសារថ្មី · ឬ override ថត ដែលខុស នឹង
 // ធ្វើឲ្យវាបៃតង **ខណៈវាមិនបានពិនិត្យអ្វីសោះ**។
 // មើល `checker-coverage.js` — វាភ្ជាប់ថតទទេចូល checker នេះ រួចអះអាងថាវាធ្លាក់។
-const MIN_WRITE_SITES = 2;
-if (checked < MIN_WRITE_SITES) {
-    console.log('  FAIL  ជាន់អប្បបរមា៖ រំពឹង >= ' + MIN_WRITE_SITES + ' កន្លែងសរសេរ តែឃើញ ' + checked
+const MIN_WRITE_SITES = 8;
+if (checked < MIN_WRITE_SITES || refsSeen < WRITE_PATHS.length) {
+    console.log('  FAIL  ជាន់អប្បបរមា៖ រំពឹង >= ' + MIN_WRITE_SITES + ' កន្លែងសរសេរ និង ref ' + WRITE_PATHS.length + ' តែឃើញ ' + checked + ' និង ' + refsSeen
         + ' — checker នេះមិនបានឃើញកូដទេ (ឯកសារបាត់ ឬឈ្មោះ function ប្តូរ)');
     process.exit(1);
 }

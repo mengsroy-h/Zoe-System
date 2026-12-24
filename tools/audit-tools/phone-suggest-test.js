@@ -123,7 +123,7 @@ function makeContext(app) {
     const names = ['latinDigits', 'sanitizePhoneNumber', 'updateRecentPhonesList', 'searchByPhone', 'openModalHelper', 'showAppChrome'];
     // ⛔ `phoneSearchFocused`/`phoneSearchBlurred` ៖ handler `onFocus`/`onBlur` ពិតរបស់ប្រអប់ស្វែងរក (JSX)
     //    — App React មិនចាក់ listener តាម `addEventListener` ទៀតទេ
-    const optional = ['cssPx', 'normalizePhoneDigits', 'collectPhoneSuggestions', 'renderPhoneSuggestions', 'positionPhoneSuggestBox', 'showPhoneSuggestions', 'hidePhoneSuggestions', 'setupPhoneSuggestions',
+    const optional = ['cssPx', 'normalizePhoneDigits', 'phoneQueryDigits', 'phoneHasDigits', 'collectPhoneSuggestions', 'renderPhoneSuggestions', 'positionPhoneSuggestBox', 'showPhoneSuggestions', 'hidePhoneSuggestions', 'setupPhoneSuggestions',
         'phoneSearchGlideRunning',
         'phoneSearchFocused', 'phoneSearchBlurred'];
     const src = fs.readFileSync(path.join(appRoot, app + '/app.js'), 'utf8');

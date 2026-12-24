@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, '../../../..');
 const corePath = resolve(root, 'ZoeW/netlify/functions/_shared/zto-order-detail-core.cjs');
 const require = createRequire(import.meta.url);
 const { createRestoreProofHandler, parseRequest, sourceCodes, supabaseBackend } = require(resolve(root, 'ZoeW/netlify/functions/_shared/zto-restore-proof.cjs'));
-const { deadlineBudget, fetchJson, configuredOrigin } = require(resolve(root, 'ZoeW/netlify/functions/_shared/zto-restore-http.cjs'));
+const { deadlineBudget, fetchJson, configuredOrigin, requestJson } = require(resolve(root, 'ZoeW/netlify/functions/_shared/zto-restore-http.cjs'));
 
 it('trusted restore authentication retains the verified Firebase actor and original login expiry', async () => {
     const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -156,6 +156,17 @@ it.each([
     expect(world.applies).toHaveLength(1);
     expect(world.applies[0].envelope.verdict).toBe('unconfirmed');
     expect(world.reads).toHaveLength(2);
+});
+it.each(['TEST0001', 'TEST0002', 'TEST0003'])('one unverified barcode holds the whole restore wherever it stands in the row (%s)', async failing => {
+    const source = { id: input.sourceId, deletedAt: Date.now() - 500, createdAt: Date.now() - 10000, trashMode: 'palm',
+        barcodes: ['TEST0001', 'TEST0002', 'TEST0003'].map(code => ({ code })) };
+    const world = fixture({ source }, { lookupBody: code => ({ success: true, found: true, barcode: code, cached: false,
+        verifiedForRestore: code !== failing, ztoClosed: false, restoreTransitionsVerified: true }) });
+    const response = await world.handler(world.request());
+    expect(world.reads).toHaveLength(3);
+    expect(world.applies.map((row: any) => row.envelope.verdict)).toEqual(['unconfirmed']);
+    expect(response.status).toBe(503);
+    expect((await response.json()).code).toBe('ZTO_RESTORE_UNCONFIRMED');
 });
 it.each(['signed', 'returned'])('persists a %s denial before returning its terminal response', async verdict => {
     const world = fixture({}, { lookupBody: code => ({ success: true, found: true, barcode: code, cached: false, verifiedForRestore: true,
@@ -307,7 +318,8 @@ it.each(['signed', 'returned'])('reuses only a trusted generation terminal %s de
     expect(world.applies[0].envelope.verdict).toBe(verdict);
 });
 
-it.each([{ restoreBlocked: true }, { ztoTerminalDecision: 'signed' }])('a current Signed source outranks a private Returned denial (%j)', async sourceMark => {
+it.each([{ restoreBlocked: true }, { ztoTerminalDecision: 'signed' }, { trashMode: 'palm', trashReason: 'pickup' },
+    { barcodes: [{ code: 'TEST0001' }, { code: 'TEST0002', ztoSignedAt: 1700000000000 }] }])('a current Signed source outranks a private Returned denial (%j)', async sourceMark => {
     const world = fixture({ attestation: { status: 'deny', verdict: 'returned', generation: 0 } });
     Object.assign(world.context.source, sourceMark);
     const response = await world.handler(world.request());
@@ -333,6 +345,17 @@ it.each(['unknown', 'Signed', null, false, 0, {}, []])('malformed terminal decis
     expect(response.status).toBe(503);
     expect(world.reads).toHaveLength(0);
     expect(world.applies).toHaveLength(0);
+});
+it.each([['signature', (token: string) => token + '!'], ['payload', (token: string) => token.replace('.', '.=')], ['segments', (token: string) => token + '.extra'], ['length', (token: string) => token + 'a'.repeat(16384)]] as const)('refuses an identity token with a malformed %s before any backend or provider work', async (_part, spoil) => {
+    const world = fixture();
+    const original = world.request();
+    const headers = new Headers(original.headers);
+    headers.set('x-zoe-id-token', spoil(String(headers.get('x-zoe-id-token'))));
+    const response = await world.handler(new Request(original, { headers }));
+    expect(response.status).toBe(401);
+    expect((await response.json()).code).toBe('ZTO_RESTORE_AUTH_REQUIRED');
+    expect(world.rpcCalls).toHaveLength(0);
+    expect(world.reads).toHaveLength(0);
 });
 it('cancelling the request settles started lookups and publishes no private grant', async () => {
     const abort = new AbortController();
@@ -374,6 +397,15 @@ it('native preflight is read only and never loads credentials/source or refreshe
     expect(world.reads).toHaveLength(0);
     expect(world.rpcCalls).toHaveLength(0);
 });
+it.each([['x-foreign-header', 'POST'], ['content-type,x-zoe-id-token,authorization', 'POST'], ['content-type', 'PUT']])(
+    'native preflight refuses a header or method outside the allowlist (%s · %s)', async (names, method) => {
+        const world = fixture();
+        const response = await world.handler(new Request('https://app.invalid/.netlify/functions/zto-restore-proof', { method: 'OPTIONS',
+            headers: { origin: 'https://localhost', 'access-control-request-method': method, 'access-control-request-headers': names } }));
+        expect(response.status).toBe(403);
+        expect((await response.json()).code).toBe('ZTO_RESTORE_ORIGIN_DENIED');
+        expect(response.headers.get('access-control-allow-headers')).toBeNull();
+    });
 it('rejects foreign browser origins before any business read', async () => {
     const world = fixture();
     const original = world.request();
@@ -396,6 +428,37 @@ it('bounds a response body that stalls after headers and cancels its reader', as
         fetchImpl: async () => new Response(new ReadableStream({ cancel() { cancelled++; } }), { headers: { 'Content-Type': 'application/json' } })
     })).rejects.toMatchObject({ code: 'ZTO_RESTORE_TIMEOUT' });
     expect(cancelled).toBe(1);
+});
+it('answers a caller whose request body stalls within its own budget and cancels the reader', async () => {
+    let cancelled = 0;
+    const request = { headers: new Headers({ 'Content-Type': 'application/json' }), signal: new AbortController().signal, body: new ReadableStream({ cancel() { cancelled++; } }) };
+    const verdict = await Promise.race([requestJson(request, 8192, deadlineBudget(request.signal, 20)).then(() => 'parsed', (error: any) => [error.code, error.status]),
+        new Promise((done) => setTimeout(() => done('held'), 1000))]);
+    expect(verdict).toEqual(['ZTO_RESTORE_TIMEOUT', 504]);
+    expect(cancelled).toBe(1);
+});
+it('អ្នកហៅចាកចេញ ➜ ការអាន backend និង body ឈប់ភ្លាម មិនរង់ចាំដល់ពិដាន', async () => {
+    const outcome = (work: Promise<unknown>) => Promise.race([work.then(() => 'done', (error: any) => [error.code, error.status]),
+        new Promise((done) => setTimeout(() => done('held'), 1000))]);
+    const caller = new AbortController();
+    let stopped = 0;
+    const hanging = (_url: string, init: any) => new Promise((_, reject) => init.signal.addEventListener('abort', () => { stopped++; reject(new Error('aborted')); }));
+    const read = outcome(fetchJson('https://restore-fixture.invalid/rpc', {}, deadlineBudget(caller.signal), { fetchImpl: hanging }));
+    let cancelled = 0;
+    const body = outcome(requestJson({ headers: new Headers({ 'Content-Type': 'application/json' }), signal: caller.signal, body: new ReadableStream({ cancel() { cancelled++; } }) }));
+    caller.abort();
+    expect(await read).toEqual(['ZTO_RESTORE_CANCELLED', 499]);
+    expect(await body).toEqual(['ZTO_RESTORE_INVALID_REQUEST', 400]);
+    expect([stopped, cancelled]).toEqual([1, 1]);
+});
+it('token Firebase ពេល server គ្មានផ្លូវ Firebase ➜ ប្រាប់ថាមិនទាន់កំណត់ មិនស្តារ', async () => {
+    const lookup = vi.fn();
+    const handler = createRestoreProofHandler({ env: {}, lookup });
+    const token = makeToken({ iss: 'https://securetoken.google.com/restore-proof-test', aud: 'restore-proof-test', sub: 'owned-actor' });
+    const response = await handler(new Request('https://zoew.netlify.app/.netlify/functions/zto-restore-proof', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-zoe-id-token': token }, body: JSON.stringify(input) }));
+    expect((await response.json()).code).toBe('ZTO_RESTORE_NOT_CONFIGURED');
+    expect(lookup).not.toHaveBeenCalled();
 });
 it('never forwards an actor token across a real HTTP redirect', async () => {
     let foreignRequests = 0;

@@ -316,11 +316,8 @@ scenario('⛔ ជួរត្រូវបោះបង់ក្រោយពិដ
 });
 
 // ── ៧. ស្តាទិច ៖ ជួរត្រូវសម្អាតពេលចាកចេញ / ប្តូរ Config ────────────────
-// ⛔ `autoLookupQueueRetries` ជា **`const` Map** ➜ វាស្ថិត **ក្រៅវិសាលភាព**
-//   របស់ `state-hygiene.js` (ដែលស្កេនតែអថេរ `let` កម្រិត module) ដូច
-//   `autoLookupInFlight` និង `lookupFastCache` ដែរ។ ដូច្នេះការចងភ្ជាប់នេះ
-//   ត្រូវអះអាងនៅទីនេះ បើមិនដូច្នេះ **គ្មានឧបករណ៍ណាឃើញវាទេ** — វាស់រួច ៖
-//   mutation ដែលដក `clearAutoLookupQueueRetries()` ចេញ **រស់រាន**។
+// ⛔ `autoLookupQueueRetries` ជា `const` Map ៖ `state-hygiene.js` វាស់ផ្លូវចាកចេញរបស់វា (តារាង `CONTAINERS`) ·
+//   នៅទីនេះចងផ្លូវប្តូរ Config/តារាងអតិថិជន ដែលហៅ `clearCustomerDataTableCache()` ដោយផ្ទាល់។
 scenario('⛔ ស្តាទិច ៖ ការសម្អាត cache ត្រូវសម្អាតជួរដែរ', () => {
     const cleaner = sliceFn('clearCustomerDataTableCache');
     ok('រកឃើញ clearCustomerDataTableCache()', !!cleaner);

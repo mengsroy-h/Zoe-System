@@ -427,7 +427,8 @@ export async function toggleCloseStatus(id?) {
         return settleClose(await dbOp(closeTx), false);
     } catch (error) {
         if (!closeIsCurrent()) { releaseSettle(); pickupJournal.finish(); return false; }
-        if (dbOpStalled(error) && armLateCommit(closeTx, (lateResult) => settleClose(lateResult, true), (lateErr) => {
+        if (dbOpStalled(error) && armLateCommit(closeTx, (lateResult) => settleClose(lateResult, true), (lateErr, lateResult) => {
+            if (lateResult) return settleClose(lateResult, true);
             if (!closeIsCurrent()) { releaseSettle(); pickupJournal.finish(); return; }
             revertCloseLocally();
             if (lateErr?.txOutcome === 'not-applied') pickupJournal.cancel();

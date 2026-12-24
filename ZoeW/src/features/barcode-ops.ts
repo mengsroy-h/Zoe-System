@@ -643,7 +643,8 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
         return settleBarcodeClose(await dbOp(closeTx), false);
     } catch (error) {
         if (!closeIsCurrent()) { releaseSettle(); pickupJournal.finish(); return false; }
-        if (dbOpStalled(error) && armLateCommit(closeTx, (lateResult) => settleBarcodeClose(lateResult, true), (lateErr) => {
+        if (dbOpStalled(error) && armLateCommit(closeTx, (lateResult) => settleBarcodeClose(lateResult, true), (lateErr, lateResult) => {
+            if (lateResult) return settleBarcodeClose(lateResult, true);
             if (!closeIsCurrent()) { releaseSettle(); pickupJournal.finish(); return; }
             revertBarcodeCloseLocally();
             if (lateErr?.txOutcome === 'not-applied') pickupJournal.cancel();

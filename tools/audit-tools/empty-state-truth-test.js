@@ -68,7 +68,7 @@ function readNumConst(name, fallback) {
 }
 
 // ⛔ រកឈ្មោះមិនឃើញ ➜ **stub** មិនមែន exit (បើអត់ ការអះអាងខាងក្រោមត្រូវបិទបាំង)។
-const WANT = ['latinDigits', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
+const WANT = ['latinDigits', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneQueryDigits', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
     'statsCount', 'countPickedUpCustomers', 'uncollectedBarcodeValue', 'uncollectedItemValue',
     'uncollectedValueByDate', 'collectedValueOf', 'collectedMoneyText',
     'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem', 'buildMonthlyReport', 'buildMonthlyReportView',

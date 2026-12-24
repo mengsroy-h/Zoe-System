@@ -79,6 +79,19 @@ describe('License ដែលរក្សាទុកសង្គ្រោះក�
         await license.proceedAfterLogin(user, 71); net.clockReady = true; await license.runPeriodicLicenseCheck();
         expect(effects.init).toHaveBeenCalledOnce(); expect(modalIsOpen('activationModal')).toBe(false);
     });
+    it('ការពិនិត្យតាមកាលកំណត់មិនឆ្លើយ ➜ រាយការណ៍កំហុស ហើយជុំក្រោយនៅតែរត់', async () => {
+        const capture = vi.fn(); vi.stubGlobal('ZoeErrors', { capture });
+        firebaseState.isDatabaseInitialized = true; net.clockReady = true;
+        const getStatus = vi.fn(() => new Promise(() => {})); vi.stubGlobal('ZoeLicense', { ...api, getStatus });
+        const first = license.runPeriodicLicenseCheck();
+        await drain();
+        expect(await license.runPeriodicLicenseCheck(), 'កំពុងពិនិត្យ ➜ មិនពិនិត្យស្ទួន').toBe(false);
+        await vi.advanceTimersByTimeAsync(20000);
+        expect(await first).toBe(false);
+        expect(capture.mock.calls.map(([error, extra]) => [error.message, extra.context])).toEqual([['Periodic activation check timed out', 'periodic ensureAppActivated']]);
+        void license.runPeriodicLicenseCheck(); await drain();
+        expect(getStatus).toHaveBeenCalledTimes(2);
+    });
     it('ពេលថ្មីអាចសង្គ្រោះបន្ទាប់ពីជណ្តើរសាកអស់', async () => {
         await license.proceedAfterLogin(user, 71);
         for (const step of license.ACTIVATION_RETRY_STEPS_MS) { await vi.advanceTimersByTimeAsync(step); await drain(); }

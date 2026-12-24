@@ -136,6 +136,10 @@ it('F09 ordered All32 batch hash remains supported without sorting or a new date
     expect(await pickupResetBatchHash('tenant', 'scope', 'actor', 'batch', days)).toMatch(/^[a-f0-9]{64}$/);
     expect(await pickupResetBatchHash('tenant', 'scope', 'actor', 'batch', days.slice().reverse())).not.toBe(await pickupResetBatchHash('tenant', 'scope', 'actor', 'batch', days));
     expect(pickupResetBatchPreimage('tenant', 'scope', 'actor', 'batch', [days[0], days[0]])).toBeNull();
+    for (const malformed of [null, 20261001, '', '2026-10-1', '2026-10-01 ', '2026/10/01', ['2026-10-01']]) {
+        expect(pickupResetBatchPreimage('tenant', 'scope', 'actor', 'batch', [days[0], malformed]), JSON.stringify(malformed)).toBeNull();
+        expect(await pickupResetBatchHash('tenant', 'scope', 'actor', 'batch', [malformed])).toBeNull();
+    }
 });
 
 it('F09 codec does not introduce scope/nonce/legacy-basis length policies', async () => {

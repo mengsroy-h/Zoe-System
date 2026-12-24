@@ -21,7 +21,7 @@ import {
     NOTIFY_EMPTY_EXPIRY_TEXT, NOTIFY_EMPTY_REMOVED_TEXT, NOTIFY_FEED_CACHE_KEY, NOTIFY_HOUR_MS, NOTIFY_EXPIRY_HOURS_MAX,
     NOTIFY_REMOVED_SEEN_KEY, NOTIFY_SEEN_KEY, compareVersions, expiryScheduleTimes, fetchNotifyFeed, hoursUntilAbandon, nearExpiryView,
     newerAppVersion, notifyBadgeCount, openNotifyDrawer, refreshNotifyRemovedView, refreshNotifyView, removedParcelsView,
-    sanitizeFeed
+    combinedNotifyFeed, dismissNotifyFeed, initNotifications, markNotifyFeedSeen, NOTIFY_DISMISSED_KEY, NOTIFY_FEED_MIN_GAP_MS, notifyPeriodicTick, sanitizeFeed
 } from '../../../../ZoeW/src/features/notifications';
 import { clearDbListenerRecovery, handleDbListenerError, initDatabaseListeners } from '../../../../ZoeW/src/services/db-listeners';
 import { closeSideDrawer, isSideDrawerOpen, openSideDrawer } from '../../../../ZoeW/src/ui/page-nav';
@@ -229,6 +229,85 @@ describe('ការទាញសារ ៖ network-only តាម fetch ពិត
     });
 });
 
+it('អានដំណឹងថ្មី ➜ ដំណឹងដែលបានអានពីមុន (ទោះមិននៅក្នុង feed ពេលនេះ) មិនត្រឡប់ជា «ថ្មី»', () => {
+    const item = (id: string) => ({ id, kind: 'maintenance', title: id, body: '', date: '2026-12-01', points: [] }) as any;
+    uiState.notifySeenIds = ['seller-old', 'feed-old'];
+    uiState.notifyFeed = [item('feed-old'), item('feed-new')];
+    uiState.notifySellerFeed = [];
+    markNotifyFeedSeen();
+    expect([...uiState.notifySeenIds].sort()).toEqual(['feed-new', 'feed-old', 'seller-old']);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SEEN_KEY)!).sort()).toEqual(['feed-new', 'feed-old', 'seller-old']);
+    expect(notifyBadgeCount(null, combinedNotifyFeed(uiState.notifyFeed, [item('seller-old')]), uiState.notifySeenIds)).toBe(0);
+});
+
+describe('🔔 ក្រោយបិទ ហើយបើក App ឡើងវិញ', () => {
+    const news = (id: string) => ({ id, kind: 'maintenance', title: id, body: '', date: '2026-12-01', points: [], version: '' });
+    const store = (key: string, value: unknown) => localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    let calls: string[] = [];
+    beforeEach(() => {
+        calls = [];
+        uiState.notifySellerFeed = [];
+        uiState.notifyDismissedIds = [];
+        vi.stubGlobal('fetch', vi.fn((url: string) => { calls.push(String(url)); return Promise.reject(new TypeError('offline')); }));
+    });
+
+    it('អ្វីដែលបានអាន បានលុប និងដំណឹងចុងក្រោយ នៅចាំ ➜ មិនរាប់ជា «ថ្មី» ម្តងទៀត · ទាញដំណឹងថ្មីភ្លាម', async () => {
+        store(NOTIFY_SEEN_KEY, ['read', 7, null]);
+        store(NOTIFY_REMOVED_SEEN_KEY, ['parcel-1', {}, 'parcel-2']);
+        store(NOTIFY_DISMISSED_KEY, ['gone']);
+        store(NOTIFY_FEED_CACHE_KEY, { items: [news('read'), news('fresh'), news('gone')] });
+        initNotifications();
+        expect([uiState.notifySeenIds, uiState.notifyRemovedSeenIds, uiState.notifyDismissedIds, uiState.notifyFeed.map((it) => it.id)])
+            .toEqual([['read'], ['parcel-1', 'parcel-2'], ['gone'], ['read', 'fresh', 'gone']]);
+        expect(calls).toHaveLength(1);
+        await vi.waitFor(() => expect(uiState.notifyFeedInFlight).toBe(false));
+        expect(dismissNotifyFeed()).toBe(2);
+        expect(uiState.notifySeenIds).toEqual(['read', 'fresh', 'gone']);
+    });
+
+    it('អ្វីដែលចាំខូចទម្រង់ ➜ ចាប់ផ្តើមទទេ មិនបោះ · ដំណឹងដែលទាញរួចមិនត្រូវ cache ជាន់', async () => {
+        for (const broken of ['{', '"text"', '{"a":1}']) {
+            for (const key of [NOTIFY_SEEN_KEY, NOTIFY_REMOVED_SEEN_KEY, NOTIFY_DISMISSED_KEY, NOTIFY_FEED_CACHE_KEY]) store(key, broken);
+            Object.assign(uiState, { notifySeenIds: ['x'], notifyRemovedSeenIds: ['x'], notifyDismissedIds: ['x'], notifyFeed: [] });
+            initNotifications();
+            expect([uiState.notifySeenIds, uiState.notifyRemovedSeenIds, uiState.notifyDismissedIds, uiState.notifyFeed]).toEqual([[], [], [], []]);
+            await vi.waitFor(() => expect(uiState.notifyFeedInFlight).toBe(false));
+        }
+        store(NOTIFY_FEED_CACHE_KEY, { items: [news('old')] });
+        uiState.notifyFeed = [news('newer')] as any;
+        initNotifications();
+        expect(uiState.notifyFeed.map((it) => it.id)).toEqual(['newer']);
+    });
+
+    it('អានដំណឹងដដែលម្តងទៀត ➜ មិនសរសេរទូរស័ព្ទម្តងទៀត', () => {
+        uiState.notifyFeed = [news('a'), news('b')] as any;
+        markNotifyFeedSeen();
+        store(NOTIFY_SEEN_KEY, 'untouched');
+        markNotifyFeedSeen();
+        expect(localStorage.getItem(NOTIFY_SEEN_KEY)).toBe('untouched');
+        uiState.notifyFeed = [news('a'), news('c')] as any;
+        markNotifyFeedSeen();
+        expect(JSON.parse(localStorage.getItem(NOTIFY_SEEN_KEY)!)).toEqual(['b', 'a', 'c']);
+    });
+
+    it('App បើកចោល ➜ ចំនួនកញ្ចប់ជិតដល់ពេលត្រឡប់ធ្វើបច្ចុប្បន្នភាពខ្លួនឯង · ទាញដំណឹងមិនញឹកជាងមួយនាទី', async () => {
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW);
+        dataState.scanHistory = [item('T1', NOW - ABANDON_AGE_MS + 3 * NOTIFY_HOUR_MS, [{ code: 'T1' }])] as any;
+        initNotifications();
+        expect((uiState.notifyView as any).packages).toBe(1);
+        expect(calls).toHaveLength(1);
+        await vi.waitFor(() => expect(uiState.notifyFeedInFlight).toBe(false));
+        dataState.scanHistory = [...dataState.scanHistory, item('T2', NOW - ABANDON_AGE_MS + 4 * NOTIFY_HOUR_MS, [{ code: 'T2' }])] as any;
+        clock.mockReturnValue(NOW + NOTIFY_FEED_MIN_GAP_MS - 1000);
+        notifyPeriodicTick();
+        expect([(uiState.notifyView as any).packages, calls.length]).toEqual([2, 1]);
+        clock.mockReturnValue(NOW + NOTIFY_FEED_MIN_GAP_MS + 1000);
+        notifyPeriodicTick();
+        expect(calls).toHaveLength(2);
+        await vi.waitFor(() => expect(uiState.notifyFeedInFlight).toBe(false));
+    });
+});
+
 describe('ផ្ទាំង 🔔 ក្នុង UI ពិត', () => {
     function stubFeed() {
         vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ items: [] }), { status: 200 }))));
@@ -398,6 +477,9 @@ describe('📤 កញ្ចប់ដែលដករួច ៖ ធុងសំរ
         expect(document.getElementById('navNotifyBadge')).toBeNull();
         step(() => { openNotifyDrawer(); });
         expect(document.getElementById('notifyRemovedList')!.querySelector('.notify-new-tag')).toBeNull();
+        const row = { phone: '0961234567', locker: '', count: 1, isNew: false };
+        step(() => { uiState.notifyRemovedView = { measurable: true, packages: 3, customers: 1, unseen: 0, emptyText: '', rows: [{ ...row, key: 'a', hoursAgo: 0 }, { ...row, key: 'b', hoursAgo: 5 }, { ...row, key: 'c', hoursAgo: -1 }] } as any; });
+        expect(Array.from(document.querySelectorAll('#notifyRemovedList .notify-expiry-left'), (el) => el.textContent)).toEqual(['ទើបដក', 'ដកមុន 5 ម៉ោង', '']);
     });
 
     it('⛔ ចាកចេញ ➜ លេខទូរស័ព្ទក្នុងបញ្ជីកញ្ចប់ដករួចមិនសល់ក្នុង DOM', () => {

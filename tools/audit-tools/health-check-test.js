@@ -396,7 +396,7 @@ const state = (html) => (/health-bad/.test(html) ? 'bad' : /health-warn/.test(ht
         ok('Blob មានត្រា ➜ «Sync ចូល Blob 3 ម៉ោងមុន» + «បន្តអាយុចុងក្រោយ 25 នាទីមុន»',
             /Sync ចូល Blob 3 ម៉ោងមុន/.test(agedHtml) && /បន្តអាយុចុងក្រោយ 25 នាទីមុន/.test(agedHtml), agedHtml.slice(0, 400));
         ok('⛔ អាយុ cache ក្នុង container មិនរាយជា «អាយុ» Cookie ទៀត (ស្លាក «Server អានចុងក្រោយ»)',
-            /Server អានចុងក្រោយ 2 នាទីមុន/.test(agedHtml) && !/អាយុ 2 នាទី/.test(agedHtml), agedHtml.slice(0, 400));
+            /Server អានចុងក្រោយ 2 នាទីមុន/.test(agedHtml) && (agedHtml.match(/(?<!\d)2 នាទី/g) || []).length === 1, agedHtml.slice(0, 400));
         ok('ការបន្ថែមមិនប្តូរសាលក្រម auth (នៅ ℹ️)', state(agedHtml) === 'info', state(agedHtml));
 
         // ⛔ ម្ចាស់គម្រោង ៖ Lookup Palm យឺតជាង Cookie ➜ 🩺 ត្រូវបង្ហាញពេល ZTO ឆ្លើយ **នៃរបៀបរបស់ខ្លួន** (Cookie = `detail` · មិនមែន `palm.detail`)

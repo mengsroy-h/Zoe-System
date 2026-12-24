@@ -70,6 +70,16 @@ describe('toast បណ្តាញរស់', () => {
         expect(uiState.toasts[0].live).toBe(null);
     });
 
+    it('បណ្តាញដាច់ម្តងទៀត ពេល toast នៅលើអេក្រង់ ➜ toast ដដែលប្តូរសារ មិនលេចពីរ', () => {
+        setNet({ online: false, db: false });
+        const id = live()[0].id;
+        setNet({ online: true });
+        setNet({ online: false });
+        expect(uiState.toasts.map((t: any) => [t.id, /ក្រៅបណ្ដាញ/.test(t.msg)])).toEqual([[id, true]]);
+        setNet({ online: true, db: true, pending: false });
+        expect(uiState.toasts.map((t: any) => [t.id, /^✅/.test(t.msg)])).toEqual([[id, true]]);
+    });
+
     it('listener ងាប់ក្រោយភ្ជាប់វិញ ➜ មិនរាយ ✅', () => {
         setNet({ online: false, db: false });
         setNet({ online: true, db: true, failed: true });

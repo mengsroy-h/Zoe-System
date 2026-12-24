@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as health from '../../../../ZoeW/src/features/health-check';
 
@@ -67,6 +69,13 @@ describe('ផ្ទៀងបណ្ដាញដោយចម្លើយថ្ម�
     it('Server ឆ្លើយ challenge ត្រូវ ➜ បៃតង', async () => {
         vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify({ nonce: new URL(url, 'https://example.invalid').searchParams.get('nonce') }))));
         expect((await health.healthNetworkLiveRow()).state).toBe('ok');
+    });
+    it('challenge ថ្មីរាល់ដង ហើយ Function ពិត (health.mjs) ទទួលយក ➜ បៃតង', async () => {
+        const { default: server } = await import(/* @vite-ignore */ pathToFileURL(resolve(import.meta.dirname, '../../../../ZoeW/netlify/functions/health.mjs')).href);
+        const asked: string[] = [];
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => { asked.push(String(url)); return server(new Request(new URL(url, 'https://example.invalid'))); }));
+        for (let i = 0; i < 2; i++) expect((await health.healthNetworkLiveRow()).state).toBe('ok');
+        expect(new Set(asked).size).toBe(2);
     });
     it.each(['stale', 'redirect', 'error', 'reject'])('ចម្លើយ %s ➜ មិនបៃតង', async (mode) => {
         vi.stubGlobal('fetch', vi.fn(async () => {

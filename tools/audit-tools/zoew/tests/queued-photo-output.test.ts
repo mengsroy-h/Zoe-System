@@ -1,4 +1,4 @@
-import { webcrypto } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { saveOriginalQueuedPhoto } from '../../../../ZoeW/src/platform/queued-photo-output';
 const mocks = vi.hoisted(() => ({ native: false, download: vi.fn(), excuse: vi.fn(), excuseEnd: vi.fn(), write: vi.fn(), remove: vi.fn(), share: vi.fn(), stat: vi.fn(), uri: vi.fn(), read: vi.fn() }));
@@ -38,7 +38,8 @@ it('បដិសេធម្ចាស់ផ្លាស់ប្តូរ និ
 it('Android បើកតែផ្ទាំងជ្រើសរើសដោយអ្នកប្រើ រូបដើម និងទុកច្បាប់ចម្លងឱ្យកម្មវិធីទទួលអាន', async () => {
     mocks.native = true;
     expect(await saveOriginalQueuedPhoto(photo, 'queue-SYNTHETIC-B.jpg', () => true)).toBe('shared');
-    expect(mocks.write).toHaveBeenCalledWith(expect.objectContaining({ data: photo, directory: 'CACHE' }));
+    expect(mocks.write).toHaveBeenCalledWith(expect.objectContaining({ data: photo, directory: 'CACHE',
+        path: 'queue-photo/' + createHash('sha256').update(bytes).digest('hex') + '/queue-SYNTHETIC-B.jpg' }));
     expect(mocks.share).toHaveBeenCalledWith({ title: 'queue-SYNTHETIC-B.jpg', files: ['file:///synthetic/cache/photo.jpg'], dialogTitle: 'រក្សាទុករូបដើម · ជ្រើសរើសទីតាំងដោយខ្លួនឯង' });
     expect(mocks.remove).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();

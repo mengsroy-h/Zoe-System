@@ -226,5 +226,88 @@ if (!probeFailed && Object.keys(results).length === ZONES.length) {
         entry.slice(0, 240));
 }
 
+// ── ៣. ស្តាទិច ៖ គ្រប់កូដដែលដឹក — គ្មាន function ណាអានប្រតិទិនរបស់ឧបករណ៍ ────────
+// ផ្នែក ២ មើលតែ function ៤ ដែលស្គាល់ឈ្មោះ ➜ function ថ្មីដែលសរសេរ `new Date().getDate()` ឬ `toLocaleDateString('km-KH')`
+// (គ្មាន `timeZone`) នៅបៃតង។ នៅទីនេះអាន AST នៃ ZoeW (`app.js` · `components.js`) · ZoeKeyGen · Netlify (ម៉ាស៊ីនមេ = UTC)។
+const { modulePrograms } = require('./audit-module-ast');
+const { appCodeLabel } = require('./react-view');
+const DEVICE_CALENDAR = new Map([
+    ['submitManualAdjustment', 'ពិនិត្យតែថាថ្ងៃដែលបុគ្គលិកវាយមានពិត ៖ សាង និងអានក្នុងតំបន់ម៉ោងដដែល ➜ លទ្ធផលមិនអាស្រ័យតំបន់ម៉ោង']
+]);
+const DEVICE_READ = /^(?:get|set)(?:FullYear|Month|Date|Day|Hours|Minutes)$|^to(?:Date|Time)String$/;
+
+function deviceCalendarReads(programs) {
+    const found = [];
+    const zoned = (options) => !!options && options.type === 'ObjectExpression' && options.properties.some((prop) => prop.type === 'Property'
+        && !prop.computed && (prop.key.name || prop.key.value) === 'timeZone'
+        && ((prop.value.type === 'Literal' && prop.value.value === ZONE) || (prop.value.type === 'Identifier' && prop.value.name === 'APP_TIME_ZONE')));
+    const isNewDate = (node) => node.type === 'NewExpression' && node.callee.type === 'Identifier' && node.callee.name === 'Date';
+    const visit = (node, owner) => {
+        if (!node || typeof node.type !== 'string') return;
+        const name = node.type === 'FunctionDeclaration' && node.id ? node.id.name
+            : node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init && /Function/.test(node.init.type) ? node.id.name : owner;
+        const callee = node.callee;
+        const method = callee && callee.type === 'MemberExpression' && !callee.computed ? callee.property.name : '';
+        if (isNewDate(node) && node.arguments.length > 1) found.push({ name, what: 'new Date(ឆ្នាំ, ខែ, …)', at: node.start });
+        else if (node.type === 'CallExpression' && DEVICE_READ.test(method)) found.push({ name, what: '.' + method + '()', at: node.start });
+        else if (node.type === 'CallExpression' && (/^toLocale(?:Date|Time)String$/.test(method) || (method === 'toLocaleString' && isNewDate(callee.object)))
+            && !zoned(node.arguments[1])) found.push({ name, what: '.' + method + '() គ្មាន timeZone ' + ZONE, at: node.start });
+        else if (method === 'DateTimeFormat' && !zoned(node.arguments[1])) found.push({ name, what: 'Intl.DateTimeFormat គ្មាន timeZone ' + ZONE, at: node.start });
+        for (const key of Object.keys(node)) {
+            if (key === 'type' || key === 'start' || key === 'end' || key === 'loc') continue;
+            const value = node[key];
+            if (Array.isArray(value)) value.forEach((child) => visit(child, name)); else if (value && typeof value === 'object') visit(value, name);
+        }
+    };
+    programs.forEach((program) => visit(program, ''));
+    return found;
+}
+
+{
+    const PARSE = { ecmaVersion: 'latest', sourceType: 'module', allowReturnOutsideFunction: true };
+    const probes = [
+        ['function a() { return new Date().§getDate(); }', 1],
+        ["function a(ms) { return new Date(ms).toLocaleDateString('km-KH'); }", 1],
+        ["function a(ms) { return new Date(ms).toLocaleString('km-KH', { timeZone: 'UTC' }); }", 1],
+        ["const f = new Intl.§DateTimeFormat('en-GB', { hour12: false });", 1],
+        ['const day = new Date(2026, 0, 31);', 1],
+        ["function a(ms, n) { return new Date(ms).toLocaleString('km-KH', { timeZone: 'Asia/Phnom_Penh' }) + n.toLocaleString() + new Date(ms).getUTCDate(); }", 0],
+        ["const f = new Intl.DateTimeFormat('en-GB', { timeZone: APP_TIME_ZONE });", 0]
+    ];
+    // `§` ត្រូវដកចេញមុនវាស់ ៖ money-checker-truthfulness ស្កេនអត្ថបទ checker ទាំងអស់រកប្រតិទិនម៉ាស៊ីន
+    const wrong = probes.filter(([text, count]) => deviceCalendarReads(modulePrograms(text.replace(/§/g, ''), 'probe.js', PARSE)).length !== count).map(([text]) => text);
+    ok('reverse probe ៖ ការអានប្រតិទិនឧបករណ៍ ៥ ទម្រង់ត្រូវបានចាប់ · តំបន់ម៉ោងកម្ពុជា/UTC មិនត្រូវរាយ', wrong.length === 0, wrong);
+
+    const files = ['ZoeW/app.js', 'ZoeW/components.js', 'ZoeW/sw.js', 'ZoeKeyGen/app.js'].map((file) => path.join(ROOT, file)).filter((file) => fs.existsSync(file));
+    const addFunctions = (dir) => {
+        if (!fs.existsSync(dir)) return;
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const file = path.join(dir, entry.name);
+            if (entry.isDirectory()) { if (entry.name !== 'node_modules') addFunctions(file); } else if (/\.[cm]?js$/.test(entry.name)) files.push(file);
+        }
+    };
+    ['ZoeW/netlify', 'ZoeKeyGen/netlify'].forEach((dir) => addFunctions(path.join(ROOT, dir)));
+    const reads = [], unparsed = [];
+    let zonedCalls = 0;
+    for (const file of files) {
+        const text = fs.readFileSync(file, 'utf8');
+        zonedCalls += (text.match(/timeZone:\s*(?:APP_TIME_ZONE|["']Asia\/Phnom_Penh["'])/g) || []).length;
+        try {
+            const parts = path.basename(file) === 'components.js' ? text.split(/^\/\/ === .+$/m) : null;
+            const programs = parts ? parts.flatMap((part) => modulePrograms(part, 'part.js', PARSE)) : modulePrograms(text, file, PARSE);
+            for (const read of deviceCalendarReads(programs)) {
+                reads.push({ name: read.name, text: path.relative(ROOT, file) + (parts ? '' : ':' + text.slice(0, read.at).split('\n').length)
+                    + ' ' + (read.name || '(កម្រិត module)') + ' ➜ ' + read.what });
+            }
+        } catch (e) { unparsed.push(path.relative(ROOT, file) + ' ៖ ' + e.message); }
+    }
+    ok('ជាន់អប្បបរមា ៖ អានកូដដែលដឹក >= 20 ឯកសារ · គ្មានឯកសារ parse មិនបាន · ការហៅដែលមាន timeZone កម្ពុជា >= 10',
+        files.length >= 20 && unparsed.length === 0 && zonedCalls >= 10, { files: files.length, unparsed, zonedCalls });
+    const strangers = reads.filter((read) => !DEVICE_CALENDAR.has(read.name)).map((read) => read.text);
+    ok('⛔ គ្មាន function ណាក្នុង ' + appCodeLabel(ROOT, 'ZoeW') + ' · ZoeKeyGen · Netlify អានថ្ងៃ/ម៉ោងតាមតំបន់ម៉ោងឧបករណ៍', strangers.length === 0, strangers);
+    const unused = [...DEVICE_CALENDAR.keys()].filter((name) => files.length && !reads.some((read) => read.name === name));
+    ok('បញ្ជីលើកលែងគ្មានធាតុងាប់', unused.length === 0, unused);
+}
+
 console.log('\n' + pass + ' ok, ' + fail + ' FAIL');
 process.exit(fail ? 1 : 0);

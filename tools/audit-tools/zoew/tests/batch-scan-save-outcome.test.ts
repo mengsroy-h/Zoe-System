@@ -113,3 +113,28 @@ it('claim failure followed by retry reports one item, not two outcomes', async (
     resolveSave(true); await retry; await Promise.resolve(); flush();
     expect(messages.at(-1)).toBe('✅ បញ្ចូលច្រើនចប់ ៖ បញ្ចូល 1');
 });
+it('រក្សាទុកធ្លាក់ក្រោយចាប់ Barcode ➜ បោះបង់ប្រតិបត្តិការនោះម្តង (Barcode មិនជាប់) ហើយប្រាប់ឲ្យស្កេនម្តងទៀត', async () => {
+    startBatchScan(); const confirming = confirmPhone(true);
+    await vi.waitFor(() => expect(operation.saveScanOperation).toHaveBeenCalled());
+    vi.mocked(operation.cancelScanOperation).mockClear();
+    vi.mocked(operation.saveScanOperation).mockClear();
+    resolveSave(Promise.reject(new Error('clock changed'))); await confirming; flush();
+    expect(operation.cancelScanOperation).toHaveBeenCalledOnce();
+    expect(vi.mocked(operation.cancelScanOperation).mock.calls[0][0]).toMatchObject({ record: { barcode: 'A1' } });
+    expect(messages.some(s => s.includes('រក្សាទុកបរាជ័យ'))).toBe(true);
+    expect(messages.some(s => s.includes('រក្សាទុកបានជោគជ័យ'))).toBe(false);
+});
+it.each([[true, 1, 0], ['unknown', 0, 0], ['throw', 0, 1]])('server ឆ្លើយយឺតលើស ១៥ វិ. ➜ ចម្លើយក្រោយ «%s» ប្រាប់ត្រឹមត្រូវ', async (late, success, cancelled) => {
+    const original = network.withTimeout;
+    vi.spyOn(network, 'withTimeout').mockImplementation((promise, ms, label) => label === 'Save timed out' ? Promise.reject(new Error(label)) : original(promise, ms, label));
+    vi.mocked(operation.cancelScanOperation).mockClear();
+    startBatchScan(); await confirmPhone(true); await Promise.resolve(); flush();
+    const saidSaved = () => messages.filter(s => s === '✅ (A1) រក្សាទុកបានជោគជ័យ!').length;
+    expect(messages.some(s => s.includes('កំពុងរក្សាទុក (A1)'))).toBe(true);
+    expect([saidSaved(), vi.mocked(operation.cancelScanOperation).mock.calls.length]).toEqual([0, 0]);
+    resolveSave(late === 'throw' ? Promise.reject(new Error('clock changed')) : late);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    flush();
+    expect([saidSaved(), vi.mocked(operation.cancelScanOperation).mock.calls.length]).toEqual([success, cancelled]);
+    expect(messages.some(s => s.includes('សូមស្កេនម្ដងទៀត'))).toBe(late === 'throw');
+});

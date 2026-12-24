@@ -97,6 +97,17 @@ it('អានឡើងវិញ៖ រូបអ៊ិនគ្រីបនៅដ
     expect(await replaceSignJob(latest, null, () => true)).toBe(true);
     expect(await listSignJobs(owner)).toHaveLength(0);
 });
+it('ការងារដែលអានបាន តែទម្រង់ខូច ➜ បដិសេធ (outbox:shape) មិនយកទៅ Sign', async () => {
+    const good = await openSignJob(await envelope(1), key);
+    const read = async (patch: object) => openSignJob(await sealSignJob(owner, key, { ...good, ...patch } as SignJob), key).then(() => 'ok', (error) => error.message);
+    const attempt = { requestId: 'r1', at: 1700000000000 };
+    expect(await read({ restartHistory: [attempt] }), 'control').toBe('ok');
+    const broken: object[] = [{ photo: '' }, { requestId: '' }, { itemId: '' }, { phase: 'sent' }, { attempts: null }, { originalSHA256: 'x' }, { originalFingerprint: 'x' }, { reservationProtocol: 'old' },
+        { signQueuedAt: 0 }, { signQueuedAt: 'now' }, { signedCleanupConfirmed: 'yes' }, { restartIntent: { requestId: good.requestId, originalFingerprint: 'f'.repeat(64), pending: true } },
+        { restartHistory: {} }, { restartHistory: Array(6).fill(attempt) }, { restartHistory: [null] }, { restartHistory: [attempt, { ...attempt, requestId: '' }] }, { restartHistory: [{ ...attempt, at: 0 }] },
+        { recovery: { archivedAt: 0, previousPhase: 'queued', previousMessage: '' } }, { recovery: { archivedAt: 1, previousPhase: 'sent', previousMessage: '' } }];
+    for (const patch of broken) expect(await read(patch), JSON.stringify(patch).slice(0, 90)).toBe('outbox:shape');
+});
 it('CAS ABA៖ ការងារ barcode ដដែលបង្កើតថ្មី មិនអាចត្រូវលុបដោយ proof របស់ការងារចាស់', async () => {
     const first = await envelope(1); await addSignJob(first, () => true);
     await replaceSignJob(first, { ...first, due: 1 }, () => true);
@@ -158,4 +169,46 @@ it('ការងារ Sign ដែលបញ្ជាក់រួចពេញព�
     db.committed.delete(seeded[0]);
     expect(await addSignJob(await envelope(5001), () => true, key)).toBe(true);
     expect(await listSignJobs(owner)).toHaveLength(SIGN_OUTBOX_SIGNED_MAX);
+});
+
+// ឃ្លាំងដែលមិនឆ្លើយ ឬបើកមិនបាន ៖ ជួរ Sign ត្រូវដឹងភ្លាមថា «អានមិនបាន» — មិនមែន «គ្មានការងារ» ហើយមិនព្យួរ
+const broken = (fail: 'hang' | 'open' | 'blocked' | 'write') => {
+    let closed = 0;
+    let answer: (() => void) | undefined;
+    const db = { close: () => { closed++; }, transaction: () => {
+        const tx: any = { abort: () => {}, objectStore: () => ({ index: () => ({ getAll: () => { queueMicrotask(() => tx.onerror()); return {}; } }) }) };
+        return tx;
+    } };
+    vi.stubGlobal('indexedDB', { open: () => {
+        const request: any = { result: db };
+        answer = () => request.onsuccess();
+        queueMicrotask(() => {
+            if (fail === 'open') request.onerror();
+            else if (fail === 'blocked') request.onblocked();
+            else if (fail === 'write') answer!();
+        });
+        return request;
+    } });
+    return { closed: () => closed, late: () => answer!() };
+};
+it.each(['open', 'blocked', 'write'] as const)('ឃ្លាំងជួរ Sign ធ្លាក់ (%s) ➜ ប្រាប់មូលហេតុភ្លាម មិនរង់ចាំពិដាន', async (fail) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const store = broken(fail);
+    await expect(listSignJobs(owner)).rejects.toThrow('outbox:' + fail);
+    expect([store.closed(), vi.getTimerCount()]).toEqual([fail === 'write' ? 1 : 0, 0]);
+    vi.useRealTimers();
+});
+it('ឃ្លាំងជួរ Sign មិនឆ្លើយ ➜ ប្រាប់ថាអានមិនបានត្រឹម ៥ វិនាទី · ចម្លើយយឺតត្រូវបិទចោល', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const store = broken('hang');
+    let said = '';
+    const read = listSignJobs(owner).then(() => { said = 'អានបាន'; }, (error) => { said = error.message; });
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(said).toBe('');
+    await vi.advanceTimersByTimeAsync(1);
+    await read;
+    expect([said, store.closed()]).toEqual(['outbox:timeout', 0]);
+    store.late();
+    expect(store.closed()).toBe(1);
+    vi.useRealTimers();
 });

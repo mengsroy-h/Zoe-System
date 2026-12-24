@@ -107,6 +107,67 @@ function unmarkedStaticToasts(source) {
     return rows;
 }
 
+// ⛔ «✅ មុនការសរសេរ» ៖ ការសរសេរ DB ដែលនៅ **ក្រោយ** toast ✅ ក្នុង function ដដែល (ឡើងតាម block រហូតដល់ `return`/`throw`)
+//    មានន័យថា App ប្រកាសជោគជ័យមុនដឹងលទ្ធផល ➜ អានតាម AST · មិនពឹងលើអត្ថបទសារ
+const FUNCTION_NODE = /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/;
+const DB_WRITE_METHODS = new Set(['set', 'update', 'remove', 'push', 'runTransaction']);
+function childNodes(node) {
+    return Object.keys(node).filter((key) => !['type', 'start', 'end', 'loc'].includes(key))
+        .flatMap((key) => (Array.isArray(node[key]) ? node[key] : [node[key]]))
+        .filter((child) => child && typeof child.type === 'string');
+}
+function isSuccessToast(node) {
+    return node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'showToast'
+        && staticToastHeads(node.arguments[0]).some((head) => head.startsWith('✅'));
+}
+function isDbWrite(node) {
+    if (node.type !== 'CallExpression') return false;
+    if (node.callee.type === 'Identifier') return /^(?:dbOp|patchHistoryItemFields|saveSingle\w+ToFirebase|run\w*Transaction)$/.test(node.callee.name);
+    if (node.callee.type !== 'MemberExpression' || node.callee.computed || !DB_WRITE_METHODS.has(node.callee.property.name)) return false;
+    const owner = node.callee.object;
+    const name = owner.type === 'Identifier' ? owner.name : owner.type === 'MemberExpression' && !owner.computed ? owner.property.name : '';
+    return /(?:^|[a-z])(?:fb|Fb|sdk|Sdk)$/.test(name);
+}
+function runsDbWrite(node) {
+    return !FUNCTION_NODE.test(node.type) && (isDbWrite(node) || childNodes(node).some(runsDbWrite));
+}
+function successBeforeWrite(programs, place) {
+    const found = { toasts: 0, early: [] };
+    function walk(node, trail) {
+        if (isSuccessToast(node)) {
+            found.toasts++;
+            for (let i = trail.length - 1; i > 0 && !FUNCTION_NODE.test(trail[i - 1].type); i--) {
+                const list = trail[i - 1].type === 'SwitchCase' ? trail[i - 1].consequent : trail[i - 1].body;
+                if (!Array.isArray(list)) continue;
+                const rest = list.slice(list.indexOf(trail[i]) + 1);
+                const stop = rest.findIndex((statement) => /^(?:Return|Throw|Break|Continue)Statement$/.test(statement.type));
+                if ((stop === -1 ? rest : rest.slice(0, stop + 1)).some(runsDbWrite)) {
+                    found.early.push(place(node.loc.start.line) + ': ' + staticToastHeads(node.arguments[0]).join(' | ').slice(0, 80));
+                }
+                if (stop !== -1) break;
+            }
+        }
+        childNodes(node).forEach((child) => walk(child, trail.concat(child)));
+    }
+    programs.forEach((program) => walk(program, [program]));
+    return found;
+}
+// toast ✅ ទាំងអស់របស់ function ត្រូវនៅក្នុងអ្នកបញ្ចប់ (`const settle… = …`) ដែលហៅតែពេល Server ឆ្លើយ
+function successOutsideSettle(fnSource) {
+    const found = { toasts: 0, outside: [] };
+    if (!fnSource) return found;
+    (function walk(node, settled) {
+        if (isSuccessToast(node)) {
+            found.toasts++;
+            if (!settled) found.outside.push(staticToastHeads(node.arguments[0]).join(' | ').slice(0, 80));
+        }
+        const owns = node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && /^settle/.test(node.id.name)
+            && node.init && FUNCTION_NODE.test(node.init.type);
+        childNodes(node).forEach((child) => walk(child, settled || owns));
+    })(acorn.parse(fnSource, { ecmaVersion: 'latest' }), false);
+    return found;
+}
+
 ok('អាន App ទាំងពីរបាន និង parse JavaScript ពិត', APP.length > 100000 && KEYGEN.length > 10000);
 const appToastCalls = countToastCalls(APP);
 const keygenToastCalls = countToastCalls(KEYGEN);
@@ -116,6 +177,20 @@ const appUnmarkedToasts = unmarkedStaticToasts(APP);
 const keygenUnmarkedToasts = unmarkedStaticToasts(KEYGEN);
 ok('ZoeW static toast ទាំងអស់កំណត់ន័យ success/warning/pending/error/info ច្បាស់', appUnmarkedToasts.length === 0, appUnmarkedToasts);
 ok('ZoeKeyGen static toast ទាំងអស់កំណត់ន័យ success/warning/pending/error/info ច្បាស់', keygenUnmarkedToasts.length === 0, keygenUnmarkedToasts);
+{
+    const parse = (source) => [acorn.parse(source, { ecmaVersion: 'latest', locations: true })];
+    const probe = (body) => successBeforeWrite(parse('async function p(){' + body + '}'), String).early.length;
+    ok('ឧបករណ៍វាស់ «✅ មុនការសរសេរ» ចាប់រាងខុស និងមិនចាប់រាងត្រូវ',
+        probe("showToast('✅ x'); await dbOp(1);") === 1 && probe("if (a) { showToast(`✅ ${n}`); } return fb.update(r, v);") === 1
+        && probe("showToast(late ? '✅ x' : '⏳ y'); await firebaseState.fb.runTransaction(r, f);") === 1
+        && probe("await dbOp(1); showToast('✅ x');") === 0 && probe("if (a) { showToast('✅ x'); return; } await dbOp(1);") === 0
+        && probe("fb.update(r, v).then(() => { showToast('✅ x'); }); await fb.set(r, v);") === 0);
+    const app = APP ? successBeforeWrite(modulePrograms(APP, APP_FILE, { ecmaVersion: 'latest', sourceType: 'script', locations: true }),
+        (line) => at('app.js', line)) : { toasts: 0, early: [] };
+    const keygen = KEYGEN ? successBeforeWrite(parse(KEYGEN), (line) => 'ZoeKeyGen/app.js:' + line) : { toasts: 0, early: [] };
+    ok('⛔ ZoeW ៖ គ្មាន toast ✅ ណាលោតមុនការសរសេរ DB ក្នុង function ដដែល', app.toasts >= 40 && app.early.length === 0, app);
+    ok('⛔ ZoeKeyGen ៖ គ្មាន toast ✅ ណាលោតមុនការសរសេរ DB ក្នុង function ដដែល', keygen.toasts >= 20 && keygen.early.length === 0, keygen);
+}
 ok('ZTO auto-fill មិនប្រើ success toast ខណៈកំពុងរក្សាទុក',
     !/showToast\(["'`]✅[^"'`]*កំពុងរក្សាទុក/.test(APP));
 
@@ -144,19 +219,19 @@ ok('Locker lookup៖ មិនអះអាង not-found/already-there ពេល 
     /dbListenerViewIsStale\(DB_LISTENER_KEY_HISTORY\)/.test(lockerScanFn));
 ok('បិទ/បើក Barcode៖ success នៅក្នុង settle ក្រោយ committed ពិត',
     /const settleBarcodeClose[\s\S]*committed[\s\S]*showToast/.test(closeCoreFn) &&
-    !/refreshCurrentHistoryView\(\);\s*}\s*showToast\(`បាន\$\{actionText}/.test(closeCoreFn));
+    successOutsideSettle(closeCoreFn).toasts >= 1 && successOutsideSettle(closeCoreFn).outside.length === 0, successOutsideSettle(closeCoreFn));
 ok('បិទ/បើកបញ្ជី៖ success នៅក្នុង settle ក្រោយ committed ពិត',
     /const settleClose[\s\S]*committed[\s\S]*showToast/.test(allCloseFn) &&
-    !/refreshCurrentHistoryView\(\);\s*}\s*showToast\(`បាន\$\{actionText}/.test(allCloseFn));
+    successOutsideSettle(allCloseFn).toasts >= 1 && successOutsideSettle(allCloseFn).outside.length === 0, successOutsideSettle(allCloseFn));
 ok('សម្គាល់ការខល៖ success ពិនិត្យ saved outcome មិនប្រកាសភ្លាម',
     /patchHistoryItemFields[\s\S]*\.then\([\s\S]*if\s*\(saved/.test(markFn));
 ok('កែលេខទូរស័ព្ទ៖ success ស្ថិតក្នុង saved branch (ផ្ទាល់ក្នុង `.then` ឬក្នុង settle ដែល `.then` ហៅ ពេលមិន `pending`)',
     (/\.then\((?:async )?\(saved\)[\s\S]*if\s*\(saved\)[\s\S]*showToast/.test(phoneFn)
         || (/const (\w+) = (?:async )?\(saved\) => \{[\s\S]*?if\s*\(saved\)\s*\{[\s\S]*?showToast/.test(phoneFn)
             && new RegExp('\\.then\\((?:async )?\\(saved\\)[\\s\\S]*if\\s*\\(saved !== \'pending\'\\)\\s*(?:await )?' + /const (\w+) = (?:async )?\(saved\) => \{/.exec(phoneFn)[1] + '\\(saved\\)').test(phoneFn))) &&
-    !/applyCurrentFilter\(\);\s*showToast\("កែប្រែលេខទូរស័ព្ទរួចរាល់!"\)/.test(phoneFn));
-ok('signOut បរាជ័យ៖ មិនអះអាងថាបានចាកចេញលើឧបករណ៍',
-    !/បានចាកចេញលើឧបករណ៍នេះ/.test(logoutFn));
+    successOutsideSettle(phoneFn).toasts >= 1 && successOutsideSettle(phoneFn).outside.length === 0, successOutsideSettle(phoneFn));
+ok('signOut បរាជ័យ៖ សាខា `.catch` ព្រមានអ្នកប្រើ និងមិនប្រកាស success',
+    /\.catch\([\s\S]*showToast\([\s\S]*⚠️/.test(logoutFn) && !/✅/.test(logoutFn.slice(logoutFn.lastIndexOf('.catch('))));
 ok('បិទ biometric៖ storage failure ត្រូវរក្សាស្ថានភាពចាស់ និងមិនប្រកាស success',
     /return true/.test(clearBiometricFn) && /return false/.test(clearBiometricFn) &&
     /if\s*\(!clearBiometricRecord\(\)\)[\s\S]*return/.test(toggleBiometricFn));
@@ -431,7 +506,7 @@ async function runBrowser() {
         await page.evaluate(() => { window.__toastTruthControl.holdHistory('id_close'); window.__truthAction = window.toggleCloseStatus('id_close'); });
         await page.waitForTimeout(80);
         let before = await toastText();
-        ok('browser៖ បិទបញ្ជីកំពុងរង់ចាំ transaction មិនប្រកាស success មុន', !/ជោគជ័យ|រួចរាល់/.test(before), before);
+        ok('browser៖ បិទបញ្ជីកំពុងរង់ចាំ transaction មិនប្រកាស success មុន', !/✅|ជោគជ័យ|រួចរាល់/.test(before), before);
         await settleHistory('id_close', true);
         await page.waitForTimeout(80);
         let after = await toastText();
@@ -450,7 +525,7 @@ async function runBrowser() {
         await page.evaluate(() => { window.openCallMarkModal('id_mark'); window.__toastTruthControl.holdHistory('id_mark'); window.__truthAction = window.setCallMark('no-answer'); });
         await page.waitForTimeout(80);
         before = await toastText();
-        ok('browser៖ សម្គាល់ការខល មិនប្រកាសរួចរាល់មុន commit', !/សម្គាល់រួចរាល់/.test(before), before);
+        ok('browser៖ សម្គាល់ការខល មិនប្រកាសរួចរាល់មុន commit', !/✅/.test(before), before);
         await settleHistory('id_mark', true);
         await page.waitForTimeout(100);
         after = await toastText();
@@ -469,7 +544,7 @@ async function runBrowser() {
         await page.evaluate(() => { window.openEditModal('id_phone'); document.getElementById('editPhoneInput').value = '012345678'; window.__toastTruthControl.holdHistory('id_phone'); window.__truthAction = window.saveEditedPhone(); });
         await page.waitForTimeout(80);
         before = await toastText();
-        ok('browser៖ កែលេខទូរស័ព្ទ មិនប្រកាសរួចរាល់មុន commit', !/កែប្រែលេខទូរស័ព្ទរួចរាល់/.test(before), before);
+        ok('browser៖ កែលេខទូរស័ព្ទ មិនប្រកាសរួចរាល់មុន commit', !/✅/.test(before), before);
         await settleHistory('id_phone', true);
         await page.waitForTimeout(100);
         after = await toastText();
@@ -488,7 +563,7 @@ async function runBrowser() {
         await page.evaluate(() => { window.openExchangeRateModal(); document.getElementById('exchangeRateInput').value = '4200'; window.__toastTruthControl.holdExchange(); window.__truthAction = window.saveExchangeRate(); });
         await page.waitForTimeout(80);
         before = await toastText();
-        ok('browser៖ អត្រាប្រាក់ មិនប្រកាសរក្សាទុកមុន Firebase', !/បានរក្សាទុកអត្រាប្រាក់/.test(before), before);
+        ok('browser៖ អត្រាប្រាក់ មិនប្រកាសរក្សាទុកមុន Firebase', !/✅/.test(before), before);
         await page.evaluate(() => window.__toastTruthControl.resolveExchange(true));
         await page.evaluate(async () => { if (window.__truthAction) await window.__truthAction; });
         await page.waitForTimeout(80);

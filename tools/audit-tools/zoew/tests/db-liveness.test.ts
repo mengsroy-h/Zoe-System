@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { firebaseState } from '../../../../ZoeW/src/core/state';
+import { firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import {
     DB_LIVENESS_CYCLE_MIN_GAP_MS, DB_LIVENESS_IDLE_MS, DB_LIVENESS_PROBE_PATH, DB_LIVENESS_PROBE_TIMEOUT_MS, DB_LISTENER_PROGRESS_GRACE_MS,
@@ -7,6 +7,7 @@ import {
 } from '../../../../ZoeW/src/services/connection';
 
 import { withConnectionOwnership } from '../../../../ZoeW/src/services/connection-flow';
+import { DB_OP_TIMEOUT_MS, dbOp, notifyIfSlow } from '../../../../ZoeW/src/services/network';
 
 type Calls = { get: string[]; goOffline: number; goOnline: number; captures: any[] };
 
@@ -198,6 +199,34 @@ describe('ការវាស់ភាពរស់របស់ការតភ្�
     });
 });
 
+
+describe('ការងារ Database យឺត', () => {
+    it('dbOp ជាប់គាំងដល់ពិដាន ➜ វាស់ភាពរស់ភ្លាម · ការបដិសេធធម្មតា ➜ មិនវាស់', async () => {
+        const calls = install(() => Promise.resolve({ val: () => null }));
+        await expect(dbOp(Promise.reject(new Error('permission_denied')))).rejects.toThrow('permission_denied');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(calls.get).toEqual([]);
+        const stalled = expect(dbOp(never())).rejects.toThrow('stalled');
+        await vi.advanceTimersByTimeAsync(DB_OP_TIMEOUT_MS - 1);
+        expect(calls.get).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        await stalled;
+        expect(calls.get).toEqual([DB_LIVENESS_PROBE_PATH]);
+    });
+
+    it('notifyIfSlow ៖ ការងារចប់មុនពេល (ជោគជ័យ ឬបរាជ័យ) ➜ មិនប្រាប់ថាយឺត · នៅរង់ចាំ ➜ ប្រាប់ម្តង', async () => {
+        const slow = () => uiState.toasts.filter((toast: any) => toast.msg === 'នៅរង់ចាំ Server').length;
+        uiState.toasts = [];
+        await notifyIfSlow(Promise.resolve(), 1000, 'នៅរង់ចាំ Server');
+        await notifyIfSlow(Promise.reject(new Error('refused')), 1000, 'នៅរង់ចាំ Server').catch(() => {});
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(slow()).toBe(0);
+        void notifyIfSlow(never(), 1000, 'នៅរង់ចាំ Server');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(slow()).toBe(1);
+        uiState.toasts = [];
+    });
+});
 
 describe('ការវាស់ភាពរស់តាមជំនាន់ transport និងការទាញទិន្នន័យ', () => {
     it('listener ចាប់ផ្តើមទាញក្រោយ probe ➜ timeout មិនផ្តាច់ការទាញថ្មី', async () => {

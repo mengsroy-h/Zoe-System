@@ -29,6 +29,18 @@ describe('Return evidence projection respects parcel lifecycle like the stamp wr
         dataState.deletedItems = [trash({ restoredAt: 300 })];
         expect(collectZtoFinalTargets()).toEqual([]);
     });
+    it.each(['remove', 'delete', 'pickup'])('ត្រា «ត្រឡប់» របស់ ZTO លើធាតុ «%s» ហាមស្តារ ទោះឧបករណ៍នេះមិនទាន់អានភស្តុតាង', (trashReason) => {
+        const stamped = (extra = {}, trashMode = 'cookie') => trashRestoreBlockOf({ ...trash({ ztoReturnedAt: 200, ...extra }), trashReason, trashMode }, true);
+        expect(ztoReturnedEvidence.size).toBe(0);
+        expect(stamped()).toBe('returned');
+        if (trashReason !== 'pickup') expect(stamped({}, 'palm')).toBe('returned');
+        expect(stamped({}, 'local')).toBe('');
+        expect(stamped({ ztoReturnedAt: 99 }), 'ត្រាមុនជីវិតនេះ').toBe('');
+        expect(stamped({ restoredAt: 300 }), 'ស្តាររួចក្រោយត្រា').toBe('');
+        expect(stamped({ ztoSentOutAt: 300 }), 'បញ្ជូនចេញក្រោយត្រឡប់').toBe('');
+        expect(stamped({ ztoMisplacedAt: 300 }), 'ខុសទីតាំងក្រោយត្រឡប់').toBe('');
+        expect(stamped({ ztoReturnedAt: '200' })).toBe('');
+    });
     it.each([undefined, null, NaN, {}, []])('projection safely accepts %j', (value) => {
         expect(barcodeZtoLeftKind(value)).toBe('');
         expect(trashRestoreBlockOf(value, true)).toBe('');

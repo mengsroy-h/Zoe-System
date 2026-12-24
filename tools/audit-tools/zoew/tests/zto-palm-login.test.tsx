@@ -257,6 +257,28 @@ describe('Palm login UI and existing lookup flow', () => {
         if (change !== 'close') expect(viewState.palmLoginStatus).toContain('ការកំណត់បានប្តូរ');
     });
 
+    it('បិទប្រអប់ពេល Login កំពុងរត់ រួចបើកវិញ ➜ ប៊ូតុងប្រើបាន · លេខសម្ងាត់មិននៅសល់ · ចម្លើយចាស់មិនភ្ជាប់ដោយស្ងាត់', async () => {
+        let complete!: (res: Response) => void;
+        vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { complete = resolve; })));
+        credentials();
+        setFieldValue('ztoPalmProxyKeyInput', PROXY_KEY);
+        const task = submitZtoPalmLogin();
+        await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+        expect(viewState.palmLoginBusy).toBe(true);
+        act(() => { closeModal('lookupApiConfigModal'); });
+        expect([fieldValue('ztoPalmPasswordInput'), fieldValue('ztoPalmProxyKeyInput')]).toEqual(['', '']);
+        act(() => openLookupApiConfigModal());
+        expect(viewState.palmLoginBusy).toBe(false);
+        const before = appLocalStore.getItem('zoew_lookup_api_config');
+        const status = viewState.palmLoginStatus;
+        setFieldValue('ztoPalmPasswordInput', 'typed-after-reopening');
+        complete(success());
+        await act(async () => { await task; });
+        expect(appLocalStore.getItem('zoew_lookup_api_config')).toBe(before);
+        expect(viewState.palmLoginConnected).toBe(false);
+        expect(viewState.palmLoginStatus).toBe(status);
+    });
+
     it('keeps the old configuration after login failure', async () => {
         credentials();
         vi.stubGlobal('fetch', vi.fn(async () => response({ code: 'ZTO_PALM_LOGIN_REJECTED' }, 401)));

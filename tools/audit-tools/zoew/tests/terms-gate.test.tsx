@@ -25,6 +25,9 @@ import { TERMS_SECTIONS, TERMS_VERSION, TERMS_VERSION_LABEL, termsAccepted } fro
 import { TERMS_ACCEPT_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { byId, mount, step, unmount } from './native/react-harness';
 
+const native = vi.hoisted(() => ({ minimizeApp: vi.fn(async () => {}) }));
+vi.mock('@capacitor/app', () => ({ App: native }));
+
 let layout = { scrollHeight: 1200, clientHeight: 400 };
 const saved: Record<string, PropertyDescriptor | undefined> = {};
 
@@ -133,6 +136,21 @@ describe('ផ្ទាំងលក្ខខណ្ឌប្រើប្រាស�
         expect((byId('termsAgreeBtn') as HTMLButtonElement).disabled).toBe(true);
         expect(onAccept).not.toHaveBeenCalled();
         expect(localStorage.getItem(TERMS_ACCEPT_KEY)).toBe(null);
+    });
+
+    it.each([['android', 1], ['web', 0]] as const)('«ចាកចេញ» លើ %s ➜ បង្រួម App %i ដង', async (platform, times) => {
+        native.minimizeApp.mockClear();
+        (window as any).Capacitor = { isNativePlatform: () => platform === 'android', getPlatform: () => platform };
+        try {
+            mount(<TermsGate onAccept={() => {}} />);
+            click('termsDeclineBtn');
+            expect(native.minimizeApp).not.toHaveBeenCalled();
+            click('termsLeaveBtn');
+            if (times) await vi.waitFor(() => expect(native.minimizeApp).toHaveBeenCalled());
+            else await new Promise((resolve) => setTimeout(resolve, 20));
+            expect(native.minimizeApp).toHaveBeenCalledTimes(times);
+            expect(byId('termsGate').getAttribute('data-terms-stage')).toBe('left');
+        } finally { delete (window as any).Capacitor; }
     });
 
     it('កំណែផ្សេង ឬ key ខូច ➜ មិនរាប់ថាយល់ព្រម', () => {

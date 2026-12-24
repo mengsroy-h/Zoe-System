@@ -329,6 +329,30 @@ describe('⛔ ជម្រើស ឃ ៖ ឧបករណ៍ក្នុងសា
         }
     });
 
+    it('rules ត្រូវ Publish ខណៈ App បើក ➜ ភ្ជាប់វេនឡើងវិញដោយខ្លួនឯង ក្រោយ ZTO_SWEEP_LANE_RETRY_MS (មិនបាច់បើក App ឡើងវិញ)', async () => {
+        lanePolicy.deny = true;
+        world.history.push(openItem('never', 'ZTC9999999'));
+        const a = await boot('a');
+        const b = await boot('b');
+        await run(MIN);
+        for (const d of [a, b]) expect(d.state.ztoState.ztoSweepLane.state).toBe('denied');
+        expect(getPath(LANES)).toBeNull();
+        const bootTick = (now: number) => { if (now % MIN === 0) for (const d of [a, b]) d.lane.retryZtoSweepLaneListener(); };
+        const attached = () => listeners.filter((l) => l.path === LANES).length;
+        await run(2 * MIN, bootTick);
+        expect(attached(), 'rules នៅបដិសេធ ➜ មិនសាកញឹក').toBe(0);
+        lanePolicy.deny = false;
+        await run(a.lane.ZTO_SWEEP_LANE_RETRY_MS + MIN, bootTick);
+        expect(attached(), 'ឧបករណ៍នីមួយៗភ្ជាប់តែម្តង').toBe(2);
+        for (const d of [a, b]) expect(d.state.ztoState.ztoSweepLane.state).toBe('ok');
+        expect(Object.keys(getPath(LANES) || {})).toHaveLength(1);
+        const from = Date.now();
+        await run(3 * MIN);
+        const shared = signedCalls.filter((c) => c.at >= from).map((c) => c.at);
+        expect(shared.length).toBeGreaterThanOrEqual(8);
+        expect(Math.min(...gaps(shared)), 'ផ្លាស់វេនគ្នា').toBeGreaterThanOrEqual(FLOOR_MS);
+    });
+
     it('fail-open ៖ ការកក់វេនជាប់ (DB មិនឆ្លើយ) ➜ អានដោយខ្លួនឯងក្រោយពិដាន មិនជាប់គាំង', async () => {
         signEvery(T0 + MIN, 37 * SEC, 6);
         await boot('a');

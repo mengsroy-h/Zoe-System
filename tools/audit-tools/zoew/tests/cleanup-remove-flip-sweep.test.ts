@@ -157,4 +157,40 @@ describe('deduction landed · flip lost · journal lost ➜ the day-key sweep re
         expect({ flag: getAt(T + '/' + trash.id).barcodes[0].isDeducted, shown: shownCollected() })
             .toEqual({ flag: true, shown: { cod: 100, dod: 20, total: 120 } });
     });
+
+    it('remove: an item whose cleanup journal still exists belongs to that recovery ➜ the sweep leaves it alone', async () => {
+        const id = seed();
+        lab.refuseFlip = true;
+        expect(await settleScheduled(removeSingleBarcode(id, CODE))).toBe('pending'); sync();
+        const trash = dataState.deletedItems[0];
+        for (const live of cleanupJournalLive.keys()) releaseCleanupJournalLive(live);
+        expect(readCleanupJournal().map((entry) => entry.trashItem.id)).toEqual([trash.id]);
+        lab.refuseFlip = false;
+        const writes = vi.spyOn(firebaseState.fb as any, 'runTransaction');
+        vi.setSystemTime(NOW + 11 * 60000); sync();
+        runCleanupLedgerKeySweep();
+        const swept = writes.mock.calls.length;
+        loseJournalOnRestart();
+        runCleanupLedgerKeySweep();
+        expect({ swept, afterJournalIsGone: writes.mock.calls.length }).toEqual({ swept: 0, afterJournalIsGone: 1 });
+        await vi.advanceTimersByTimeAsync(20);
+        expect(getAt(T + '/' + trash.id).barcodes[0].isDeducted).toBe(true);
+    });
+
+    it('remove: a sweep whose flip is refused releases the item ➜ the next sweep of the same session flips it', async () => {
+        const id = seed();
+        lab.refuseFlip = true;
+        expect(await settleScheduled(removeSingleBarcode(id, CODE))).toBe('pending'); sync();
+        const trash = dataState.deletedItems[0];
+        loseJournalOnRestart();
+        vi.setSystemTime(NOW + 11 * 60000); sync();
+        const refused = lab.refusedFlips;
+        runCleanupLedgerKeySweep(); await vi.advanceTimersByTimeAsync(20); sync();
+        expect(lab.refusedFlips, 'precondition: the first sweep tried and was refused').toBeGreaterThan(refused);
+        expect(getAt(T + '/' + trash.id).barcodes[0].isDeducted).toBe(false);
+        lab.refuseFlip = false;
+        runCleanupLedgerKeySweep(); await vi.advanceTimersByTimeAsync(20); sync();
+        expect({ flag: getAt(T + '/' + trash.id).barcodes[0].isDeducted, shown: shownCollected() })
+            .toEqual({ flag: true, shown: { cod: 100, dod: 20, total: 120 } });
+    });
 });

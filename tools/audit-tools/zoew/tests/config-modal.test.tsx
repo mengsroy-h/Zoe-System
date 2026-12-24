@@ -21,17 +21,21 @@ import * as scanEngine from '../../../../ZoeW/src/services/scan-engine';
 import { ConfigModal } from '../../../../ZoeW/src/app/components/modals/ConfigModal';
 import { ConfigQrScanModal } from '../../../../ZoeW/src/app/components/modals/ConfigQrScanModal';
 import { LoginModal } from '../../../../ZoeW/src/app/components/modals/LoginModal';
+import { PinModal } from '../../../../ZoeW/src/app/components/modals/PinModal';
+import { PinSetupModal } from '../../../../ZoeW/src/app/components/modals/PinSetupModal';
 import { ActivationModal } from '../../../../ZoeW/src/app/components/modals/ActivationModal';
 import { APP_LOCK_EXCUSE_SELECTOR } from '../../../../ZoeW/src/features/app-lock';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
-import { securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { modalIsOpen } from '../../../../ZoeW/src/core/modals';
 import { fieldValue } from '../../../../ZoeW/src/app/refs';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { applySetupLinkFromUrl, applySetupLinkText, openConfigModal, parseSetupLinkText, saveFirebaseConfig, selectConfigBackend, toggleConfigManual } from '../../../../ZoeW/src/features/config';
+import { applySetupLinkFromInput, applySetupLinkFromUrl, applySetupLinkText, openConfigModal, parseSetupLinkText, saveFirebaseConfig, selectConfigBackend, toggleConfigManual } from '../../../../ZoeW/src/features/config';
 import { decodeConfigQrDataUrl, handleConfigQrResult } from '../../../../ZoeW/src/features/config-qr';
 import { clearPendingInvite, hasPendingInvite } from '../../../../ZoeW/src/features/account';
 import { openModalHelper } from '../../../../ZoeW/src/ui/modal';
 import { initFirebase } from '../../../../ZoeW/src/services/firebase-init';
+import { loginWithFirebase } from '../../../../ZoeW/src/features/auth';
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { byId, mount, step, unmount } from './native/react-harness';
@@ -109,6 +113,23 @@ describe('ប្រអប់ Config ៖ ជ្រើស Firebase / Supabase', ()
         step(() => { (byId('firebaseConfigInput') as HTMLTextAreaElement).value = 'const firebaseConfig = ' + JSON.stringify(FB) + ';'; });
         step(() => saveFirebaseConfig());
         expect(JSON.parse(appLocalStore!.getItem('zoew_firebase_config')!)).toEqual(FB);
+    });
+});
+
+describe('ឧបករណ៍ថ្មី ៖ ចូលប្រព័ន្ធមុនភ្ជាប់ Server', () => {
+    it.each([['គ្មាន PIN', null, ['pinSetupModal']], ['មាន PIN', 'saved-hash', ['pinModal']]] as const)('%s ➜ ប្រាប់ឲ្យភ្ជាប់ប្រព័ន្ធ ហើយបើកផ្ទាំង PIN ត្រឹមត្រូវ', (_name, pin, opened) => {
+        unmount();
+        const auth = firebaseState.auth;
+        try {
+            firebaseState.auth = null as any;
+            uiState.modalDisplay = {}; uiState.isModalOpen = false; securityState.pinTargetAction = null;
+            if (pin) appLocalStore!.setItem('zoew_security_pin_hash', pin);
+            mount(<><LoginModal /><PinModal /><PinSetupModal /></>);
+            step(() => loginWithFirebase());
+            expect(vi.mocked(window.alert).mock.calls.map(([text]) => text)).toEqual([expect.stringContaining('ភ្ជាប់ប្រព័ន្ធជាមុនសិន')]);
+            expect(['pinModal', 'pinSetupModal', 'configModal'].filter((id) => modalIsOpen(id as any))).toEqual(opened);
+            step(() => { closeModal('pinModal'); closeModal('pinSetupModal'); });
+        } finally { firebaseState.auth = auth; securityState.pinTargetAction = null; uiState.modalDisplay = {}; uiState.isModalOpen = false; }
     });
 });
 
@@ -252,6 +273,16 @@ describe('Setup Link ៖ បិទភ្ជាប់ · កាមេរ៉ា ·
         expect(toastTexts()).toContain('✅ Setup Link ត្រឹមត្រូវ ➜ បានរក្សាទុក Config ៖ abcd1234.supabase.co');
     });
 
+    it('ប៊ូតុង «ប្រើ Link» ៖ Link ក្នុងប្រអប់ ➜ ភ្ជាប់ · ប្រអប់ Config បិទរួច ➜ មិនធ្វើអ្វី', () => {
+        step(() => openConfigModal());
+        step(() => { (byId('setupLinkInput') as HTMLInputElement).value = link(SB); });
+        step(() => byId('setupLinkApplyBtn').click());
+        expect([stored(), vi.mocked(initFirebase).mock.calls.length, uiState.modalDisplay.configModal]).toEqual([SB, 1, 'none']);
+        step(() => { (byId('setupLinkInput') as HTMLInputElement).value = link(FB); });
+        step(() => applySetupLinkFromInput());
+        expect([stored(), vi.mocked(initFirebase).mock.calls.length]).toEqual([SB, 1]);
+    });
+
     it('⛔ កាមេរ៉ា ៖ ភ្ជាប់ភ្លាម · invite មិនត្រូវបាត់ (មិនដាក់ក្នុង textarea)', () => {
         step(() => { openConfigModal(); securityState.configQrScanActive = true; });
         step(() => handleConfigQrResult(link(Object.assign({ invite: 'INV-CODE-2' }, SB))));
@@ -331,7 +362,9 @@ describe('Setup Link ៖ បិទភ្ជាប់ · កាមេរ៉ា ·
             expect(window.location.search).toBe('');
             expect(typeof securityState.pinTargetAction).toBe('function');
             expect(document.getElementById('configLinkCard')).toBe(null);
+            expect(toastTexts()).toEqual([]);
             step(() => (securityState.pinTargetAction as any)());
+            expect(toastTexts().join('\n')).toContain('ពិនិត្យ Server ខាងក្រោម ហើយចុច «✅ ភ្ជាប់»');
             expect(stored()).toBe(null);
             expect(initFirebase).not.toHaveBeenCalled();
             const card = byId('configLinkCard');

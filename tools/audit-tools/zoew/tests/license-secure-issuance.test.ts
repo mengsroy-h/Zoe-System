@@ -168,7 +168,11 @@ describe('ការអនុម័តសំណើដែលមានហត្ថ�
     it.each(['revoked', 'expired'])('បើកឡើងវិញមិនលុបស្ថានភាព %s នៅ Server', async reason => {
         const h = await harness(); await h.ctx.openSecureKeySetup(id);
         const saved = { ...h.state(), revision: 4, revoked: reason === 'revoked', licenseExpiresAt: reason === 'expired' ? now - 1000 : now + 50000 };
-        h.setState(saved); await h.ctx.refreshSecureKeySetup(); await h.inspect(); await h.ctx.approveSecureKeyEnrollment();
+        const told = reason === 'revoked' ? 'Key ត្រូវបានបិទ' : 'Key ផុតកំណត់';
+        expect(h.element('secureKeySetupStatus').textContent).not.toContain(told);
+        h.setState(saved); await h.ctx.refreshSecureKeySetup();
+        expect(h.element('secureKeySetupStatus').textContent).toContain(told);
+        await h.inspect(); await h.ctx.approveSecureKeyEnrollment();
         expect(h.state()).toEqual(saved); expect(h.store.setJSON).toHaveBeenCalledOnce();
         expect(h.commands.filter(command => command.action === 'configure')).toHaveLength(1);
     });

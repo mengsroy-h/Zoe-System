@@ -312,7 +312,7 @@ describe('ជួរ «📥» ៖ កញ្ចប់ដែល Server បញ្ជ
         expect(states()).toEqual([CODES[1] + ' found']);
     });
 
-    it('Lookup ត្រូវបិទចន្លោះនោះ ➜ ប្រាប់តាមសារ · មិនដាក់ជួរដែលមើលមិនឃើញ', async () => {
+    it('Lookup ត្រូវបិទចន្លោះនោះ ➜ ប្រាប់តាមសារ · កញ្ចប់នៅតែត្រឡប់មកជួរ (បន្ទាត់ជួរបង្ហាញពេលមានកញ្ចប់)', async () => {
         await ready();
         line = 'down';
         await importScanQueue();
@@ -322,7 +322,7 @@ describe('ជួរ «📥» ៖ កញ្ចប់ដែល Server បញ្ជ
         await resumePendingScanOperations();
         await settle();
         expect(evidence()).toEqual([]);
-        expect(scanQueueState.rows).toEqual([]);
+        expect(scanQueueState.rows.map((row) => row.code)).toEqual(CODES);
         CODES.forEach((code) => expect(notSaved(code)).toHaveLength(1));
     });
 });

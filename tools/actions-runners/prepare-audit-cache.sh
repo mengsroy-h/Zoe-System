@@ -104,8 +104,40 @@ fs.appendFileSync(process.env.GITHUB_ENV, 'ZOE_RTDB_JAR=' + jar + '\n');
 NODE
     ) 9> "$CACHE/.database.lock"
     ;;
+  fonts)
+    # App ទាញ font ពី Google Fonts តែ checker កាត់បណ្តាញ ➜ ម៉ាស៊ីនត្រូវមាន font នោះ ទើបទំហំដែលវាស់ដូចអ្វីដែលអតិថិជនឃើញ។
+    url=$(sed -n 's/.*<link id="webFontCss"[^>]* href="\(https:[^"]*\)".*/\1/p' ZoeW/index.html | sed 's/&amp;/\&/g')
+    if [ -z "$url" ]; then echo '::error::រក link webFontCss ក្នុង ZoeW/index.html មិនឃើញ' >&2; exit 1; fi
+    store="$CACHE/fonts/$(printf '%s' "$url" | sha256sum | cut -c1-16)"
+    target=${XDG_DATA_HOME:-"$HOME/.local/share"}/fonts/zoe-app
+    mkdir -p "$CACHE/fonts"
+    # Lock គ្របទាំងការដំឡើង ៖ runner ដែលប្រើ home ដដែលមិនលុប ឬចម្លងជាន់គ្នា។
+    (
+      flock 9
+      if [ ! -f "$store/INSTALLATION_COMPLETE" ]; then
+        staging=$(mktemp -d "$CACHE/.fonts-seed.XXXXXX")
+        curl -fsSL --retry 5 --retry-all-errors --max-time 60 -o "$staging/fonts.css" "$url"
+        if ! grep -oE 'https://[^)]+\.(ttf|otf)' "$staging/fonts.css" | sort -u > "$staging/files.txt"; then
+          echo '::error::CSS របស់ Google Fonts គ្មានឯកសារ ttf/otf' >&2; exit 1
+        fi
+        count=0
+        while IFS= read -r file; do
+          count=$((count + 1))
+          curl -fsSL --retry 5 --retry-all-errors --max-time 120 -o "$staging/$count.${file##*.}" "$file"
+        done < "$staging/files.txt"
+        touch "$staging/INSTALLATION_COMPLETE"
+        rm -rf "$store"
+        mv "$staging" "$store"
+      fi
+      rm -rf "$target"
+      mkdir -p "$target"
+      find "$store" -name '*.[ot]tf' -exec cp {} "$target/" \;
+      if command -v fc-cache > /dev/null; then fc-cache -f "$target"; fi
+    ) 9> "$CACHE/.fonts.lock"
+    echo "font របស់ App ៖ $(find "$target" -name '*.[ot]tf' | wc -l) ឯកសារ ➜ $target"
+    ;;
   *)
-    echo 'ប្រើ: prepare-audit-cache.sh init|chromium|database' >&2
+    echo 'ប្រើ: prepare-audit-cache.sh init|chromium|database|fonts' >&2
     exit 2
     ;;
 esac

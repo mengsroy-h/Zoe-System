@@ -57,6 +57,16 @@ it('Remove ៖ barcode ដែលបញ្ចូលវិញក្នុងជួ
     expect(other.trashClaim, 'claim រស់របស់ប្រតិបត្តិការផ្សេងមិនត្រូវប៉ះ').toBe(live.trashClaim);
 });
 
+it('Barcode ដែលជួរបច្ចុប្បន្នមានរួច មិនត្រូវបញ្ចូលស្ទួន ➜ ចំនួន និងប្រាក់រាប់ម្តង', async () => {
+    const live = { code: 'REMOVE0001', cod: 5, dod: 0, createdAt: NOW - 60000, isClosed: false };
+    store[HISTORY] = { row: { id: 'row', phone: '012000111', scanDate: '2026-11-03', createdAt: NOW - 60000, count: 1, cod: 5, dod: 0, barcodes: [live] } };
+    const parent = { id: 'row', phone: '012000111', scanDate: '2026-11-03', createdAt: NOW - 60000, barcodes: [] };
+    await restoreClaimedItemToScanHistory('row', null, { ...parent, barcodes: [consumed('REMOVE0001'), { ...consumed('REMOVE0002'), cod: 2.5, dod: 0.5 }] });
+    const row = store[HISTORY].row;
+    expect(row.barcodes.map((barcode: any) => barcode.code)).toEqual(['REMOVE0001', 'REMOVE0002']);
+    expect(row).toMatchObject({ count: 2, cod: 7.5, dod: 0.5 });
+});
+
 it('Delete ៖ ជួរទាំងមូលដែលបង្កើតវិញ លែងជាប់ claim ចាស់ ➜ ប្រតិបត្តិការបន្ទាប់មិនឃើញ «កំពុងដំណើរការ»', async () => {
     store[HISTORY] = {};
     const whole = { id: 'gone', phone: '012000222', scanDate: '2026-11-03', createdAt: NOW - 60000, count: 2,

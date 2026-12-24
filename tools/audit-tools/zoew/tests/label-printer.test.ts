@@ -3,6 +3,7 @@
  * ស្លាកលំនាំដើម 48×30 mm នៅ 203 dpi = 384×240 ចំណុច · ម៉ាស៊ីន 300 dpi គូរតាម dpi របស់វា · ទទឹងមិនលើសក្បាលព្រីន ·
  * ព្រីនភ្លាមតែពេលភ្ជាប់រួច ហើយបើក «ព្រីនភ្លាម» · ផ្តាច់ ➜ ស្ថានភាព off · UUID សេវា Niimbot មុនសេវា SIG។
  */
+import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as niimbotMock from '@mmote/niimbluelib';
 
@@ -141,6 +142,8 @@ import {
 import { niimbotServiceRank, NIIMBOT_BLE_SERVICES } from '../../../../ZoeW/src/platform/niimbot-transport';
 import { LABEL_AUTO_PRINT_KEY, LABEL_FAST_SEND_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import { dataState } from '../../../../ZoeW/src/core/state';
+import { LabelPrinterBar } from '../../../../ZoeW/src/app/components/entry/LabelPrinterBar';
+import { byId, mount, unmount } from './native/react-harness';
 
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); };
 const historyItem = (code: string, phone: string, cod: number, scanDate = '2026-12-13') => ({
@@ -435,6 +438,51 @@ describe('ស្កេន ➜ ព្រីនភ្លាម', () => {
         await connectLabelPrinter();
         expect(labelPrinterState.status).toBe('error');
         expect(labelPrinterState.note).toContain('Android');
+    });
+
+    it.each([
+        ['User cancelled the requestDevice() chooser.', 'off', 'បោះបង់ការជ្រើសម៉ាស៊ីន'],
+        ['Permission denied', 'error', 'អនុញ្ញាតក្នុងការកំណត់ទូរស័ព្ទ'],
+        ['BLE is disabled', 'error', 'សូមបើក Bluetooth'],
+        ['GATT Server is disconnected', 'error', 'GATT Server is disconnected']
+    ])('ភ្ជាប់មិនបាន «%s» ➜ ស្ថានភាព %s · ប្រាប់ហេតុ និងអ្វីត្រូវធ្វើ · ភ្ជាប់ម្តងទៀតបាន', async (message, status, hint) => {
+        nextOnConnect = () => { throw new Error(message); };
+        await connectLabelPrinter();
+        expect(labelPrinterState.status).toBe(status);
+        expect(labelPrinterState.note).toContain(hint);
+        expect(clients[0].connected, 'មិនទុកការភ្ជាប់ពាក់កណ្តាល').toBe(false);
+        await connectLabelPrinter();
+        expect([labelPrinterState.status, labelPrinterState.note]).toEqual(['ready', '']);
+    });
+
+    it.each([['none', false], ['web', true], ['native', true]] as const)('ផ្ទាំងស្កេន ៖ Bluetooth «%s» ➜ ប៊ូតុង «ភ្ជាប់ម៉ាស៊ីន» %s', (kind, button) => {
+        support = kind;
+        mount(createElement(LabelPrinterBar, { canPrint: true }));
+        try {
+            expect(!!document.getElementById('labelPrinterConnectBtn')).toBe(button);
+            expect(byId('labelPrinterBar').textContent!.includes('App Android ឬ Chrome លើ Android')).toBe(!button);
+        } finally { unmount(); }
+    });
+
+    it('ទាញកូដព្រីនមិនបានម្តង (បណ្តាញដាច់) ➜ ស្កេនបន្ទាប់ទាញម្តងទៀត ហើយព្រីនចេញ', async () => {
+        vi.resetModules();
+        let asked = 0;
+        vi.doMock('@mmote/niimbluelib', () => {
+            if (++asked === 1) throw new Error('Failed to fetch dynamically imported module');
+            return niimbotMock;
+        });
+        const printer = await import('../../../../ZoeW/src/features/label-printer');
+        const view = await import('../../../../ZoeW/src/features/phone-view');
+        const store = await import('../../../../ZoeW/src/core/state');
+        store.dataState.scanHistory = [historyItem('770000000031', '012345678', 5)] as any;
+        await printer.connectLabelPrinter();
+        await vi.waitFor(() => expect(asked).toBe(1));
+        await settle();
+        expect(printer.labelPrinterState.status).toBe('ready');
+        view.showScannedPhone('770000000031');
+        await vi.waitFor(() => expect(tasks).toHaveLength(1));
+        expect([asked, drawn.some((d) => d.text.replace(/\D/g, '') === '012345678')]).toEqual([2, true]);
+        await printer.disconnectLabelPrinter();
     });
 });
 

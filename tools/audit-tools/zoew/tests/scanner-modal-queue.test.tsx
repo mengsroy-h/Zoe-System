@@ -827,6 +827,27 @@ describe('U2 · U2b · U3 ៖ ម៉ាស៊ីនស្កេន Bluetooth ផ
         expect(h.saves.map((s) => [s.phone, s.cod, s.dod])).toEqual([['012345678', 0, 1]]);
     });
 
+    it('⛔ U2b លុយ ៖ ផ្អាកក្រោយតួទី ១ (តួនោះចូល COD រួច) ➜ COD ត្រឡប់ទៅលេខដែលមនុស្សវាយ · កន្ទុយមិនចូលជួរ · រក្សាទុកលុយត្រូវ', async () => {
+        const a = 'ZTQF' + seq + '0001';
+        const b = '7810' + seq + '055667788';
+        openScan(a);
+        await settle(200);
+        typedByPerson('012345678', '5', '1');
+        focus('modalCodInput');
+        press(b[0]);
+        wait(100);
+        expect(fieldValue('modalCodInput'), 'តួទី ១ មិនទាន់ដឹងថាមកពីម៉ាស៊ីនស្កេន').toBe('57');
+        scan(b.slice(1));
+        await settle();
+        expect(fieldValue('modalCodInput')).toBe('5');
+        expect(viewState.batchScanStatus).toBe('');
+        expect(h.toasts.some((t) => t.startsWith('⚠️') && t.includes('ស្កេនម្ដងទៀត'))).toBe(true);
+        await confirmPhone(false);
+        await settle(50);
+        await settle(50);
+        expect(h.saves.map((s) => [s.phone, s.cod, s.dod])).toEqual([['012345678', 5, 1]]);
+    });
+
     it('⛔ U3 ៖ គ្រាប់ដែលមនុស្សវាយក្នុងផ្ទាំង A ទប់នៅខណៈ A រក្សាទុក ហើយ B បើកពីជួរ ➜ មិនចូល COD របស់ B', async () => {
         const a = 'ZTQU' + seq + '0001';
         const b = 'ZTQU' + seq + '0002';

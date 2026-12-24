@@ -10,7 +10,7 @@
  *    បោះបង់ glide ចាស់ · glide អូស/handle (គ្មាន motion) មិនប្រែ · tab ស្កេន ៖ ការស្វែងរកពេលផ្ទាំងបង្រួម ➜ `entrySearchActive`។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
 import { refTo } from '../../../../ZoeW/src/app/refs';
 import {
@@ -18,6 +18,8 @@ import {
     endPanelGlideSnapPause, panelGlideFrom, stopPanelGlide
 } from '../../../../ZoeW/src/app/behaviors/panel-motion';
 import * as entrySearch from '../../../../ZoeW/src/app/behaviors/entry-search';
+import { PHONE_SUGGEST_DROP_EASING, PHONE_SUGGEST_DROP_MS, phoneSearchFocused, phoneSearchKeyDown, setupPhoneSuggestions } from '../../../../ZoeW/src/app/behaviors/phone-search';
+import { hidePhoneSuggestions, showPhoneSuggestions } from '../../../../ZoeW/src/features/phone-suggest';
 
 type FakeAnim = {
     keyframes: any[]; timing: any; playState: string; startTime: number | null; currentTime: number | null;
@@ -238,5 +240,81 @@ describe('tab ស្កេន ៖ ការស្វែងរកពេលផ្�
         vi.advanceTimersByTime(200);
         expect(uiState.entryPanelCollapsed).toBe(true);
         expect(uiState.entrySearchActive).toBe(true);
+    });
+});
+
+describe('ប្រអប់លេខស្នើ ៖ លេចក្រោយការរំកិលចប់ · តាមប្រអប់ស្វែងរក · ជួរដែលជ្រើសត្រូវឃើញ', () => {
+    const NAMES = ['dataSideSection', 'dataSearchCard', 'searchPhoneInput', 'phoneSuggestBox'] as const;
+    let made: HTMLElement[];
+    let inputTop: number;
+    let drop: ReturnType<typeof element>;
+
+    beforeEach(() => {
+        inputTop = 100;
+        made = [];
+        const input = document.createElement('input');
+        (input as any).getBoundingClientRect = () => ({ top: inputTop, bottom: inputTop + 40, left: 12, right: 312, width: 300, height: 40 });
+        (pages as any).getBoundingClientRect = () => ({ top: 0, bottom: 700, left: 0, right: 390, width: 390, height: 700 });
+        drop = element(0);
+        document.body.append(input, drop.el);
+        made.push(input, drop.el);
+        refTo('dataSideSection')(document.createElement('div'));
+        refTo('searchPhoneInput')(input);
+        refTo('phoneSuggestBox')(drop.el);
+        input.focus();
+        dataState.scanHistory = ['012000001', '012000002', '012000003'].map((phone, i) => ({ id: 'g' + i, phone, createdAt: 1000 - i, scanDate: '2026-12-24', time: '10:00:00', cod: 0, dod: 0, barcodes: [] })) as any;
+        Object.assign(uiState, { currentAppPage: 'data', dataPanelCollapsed: false, dataPanelSearchFocus: false });
+        hidePhoneSuggestions();
+    });
+    afterEach(() => {
+        hidePhoneSuggestions();
+        uiState.dataPanelSearchFocus = false;
+        dataState.scanHistory = [];
+        NAMES.forEach((name) => refTo(name)(null));
+        made.forEach((el) => el.remove());
+    });
+
+    it('⛔ វាយពេលប្រអប់ស្វែងរកកំពុងរំកិល ➜ លេខស្នើមិនទាន់លេច · រំកិលចប់ ➜ លេច និងធ្លាក់ចុះម្តង', async () => {
+        const card = element(0);
+        let top = 360;
+        (card.el as any).getBoundingClientRect = () => ({ top, bottom: top + 40, left: 0, right: 100, width: 100, height: 40 });
+        const pulled = uiState.subscribe(() => { if (uiState.dataPanelSearchFocus) top = 60; });
+        refTo('dataSearchCard')(card.el);
+        phoneSearchFocused();
+        uiState.flush();
+        pulled();
+        expect(card.anims).toHaveLength(1);
+        showPhoneSuggestions();
+        expect(uiState.phoneSuggestOpen).toBe(false);
+        card.anims[0].end();
+        await vi.waitFor(() => expect(uiState.phoneSuggestOpen).toBe(true));
+        expect(drop.anims.map((anim) => anim.timing)).toEqual([{ duration: PHONE_SUGGEST_DROP_MS, easing: PHONE_SUGGEST_DROP_EASING }]);
+    });
+
+    it('ទំព័រ ឬ keyboard រំកិល ➜ ប្រអប់លេខស្នើតាមប្រអប់ស្វែងរក ម្តងក្នុងមួយស៊ុម · បិទ ➜ មិនវាស់', () => {
+        setupPhoneSuggestions();
+        showPhoneSuggestions();
+        expect(uiState.phoneSuggestTop).toBe('144px');
+        frames.splice(0);
+        inputTop = 180;
+        for (const type of ['scroll', 'resize', 'scroll']) window.dispatchEvent(new Event(type));
+        expect(frames).toHaveLength(1);
+        runFrame(16);
+        expect(uiState.phoneSuggestTop).toBe('224px');
+        window.dispatchEvent(new Event('resize'));
+        expect(frames).toHaveLength(1);
+        runFrame(32);
+        hidePhoneSuggestions();
+        window.dispatchEvent(new Event('scroll'));
+        expect(frames).toHaveLength(0);
+    });
+
+    it('⬇️ ⬆️ ➜ ជួរដែលជ្រើសត្រូវរមូរឲ្យឃើញក្នុងប្រអប់', () => {
+        const seen: Array<[number, unknown]> = [];
+        for (let i = 0; i < 3; i++) { const row = document.createElement('div'); (row as any).scrollIntoView = (how: unknown) => { seen.push([i, how]); }; drop.el.append(row); }
+        showPhoneSuggestions();
+        expect(uiState.phoneSuggestItems).toHaveLength(3);
+        for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp']) phoneSearchKeyDown({ key, preventDefault() {} });
+        expect(seen).toEqual([0, 1, 0, 2].map((i) => [i, { block: 'nearest' }]));
     });
 });

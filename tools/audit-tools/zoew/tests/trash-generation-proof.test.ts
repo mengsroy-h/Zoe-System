@@ -1,7 +1,7 @@
 import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { firebaseState } from '../../../../ZoeW/src/core/state';
-import { TRASH_GENERATION_MAX, trashConsumptionOf, trashConsumptionSame, trashConsumptionValid, trashGenerationOf, trashSourceUnconsumed } from '../../../../ZoeW/src/domain/trash-generation';
+import { TRASH_GENERATION_MAX, purgeCertificateOf, trashConsumptionOf, trashConsumptionSame, trashConsumptionValid, trashGenerationOf, trashSourceUnconsumed } from '../../../../ZoeW/src/domain/trash-generation';
 import { allocateTrashGeneration, captureTrashGenerationOwner, readTrashConsumption } from '../../../../ZoeW/src/services/trash-generation';
 
 const HOST = 'https://generation-proof.firebaseio.com';
@@ -25,6 +25,16 @@ it('generation ៖ receipt restore10 និង purge8 ប្រៀបធៀប e
     expect(Object.keys(receipt())).toHaveLength(8); expect(trashConsumptionSame(restore, { ...restore })).toBe(true);
     for (const key of Object.keys(restore)) expect(trashConsumptionSame(restore, { ...restore, [key]: typeof restore[key] === 'number' ? restore[key] + 1 : 'other' })).toBe(false);
     expect(trashConsumptionValid({ ...receipt(), token: 'extra' })).toBe(false);
+});
+it('certificate នៃការលុបជាស្ថាពរ ៖ slot មកមិនតាមលំដាប់ ➜ រៀបតាមលេខ (2 មុន 10) · ខ្សែតភ្ជាប់ពេញ · receipt ត្រឹមត្រូវ', () => {
+    const release = (digit: string) => 'release_' + digit.repeat(32);
+    const certificate = purgeCertificateOf([
+        { slot: '10', id: release('a'), registryKey: 'KEY_A' }, { slot: '2', id: release('b'), registryKey: 'KEY_B' }, { slot: '0', id: release('c'), registryKey: 'KEY_C' }
+    ]);
+    expect(certificate).toEqual({ first: '0', keys: { KEY_A: release('a'), KEY_B: release('b'), KEY_C: release('c') },
+        members: { 0: { o: 0, id: release('c'), n: '2' }, 2: { o: 1, id: release('b'), p: '0', n: '10' }, 10: { o: 2, id: release('a'), p: '2' } } });
+    expect(trashConsumptionValid({ ...receipt(1), ...certificate })).toBe(true);
+    expect(purgeCertificateOf([])).toBeNull();
 });
 it.each(['sourceId', 'generation', 'actorUid', 'scope', 'deletedAt', 'rowBirth', 'v', 'kind'])('generation ៖ receipt field %s បាត់មិនជាភស្តុតាង', field => {
     const value: any = receipt(); delete value[field]; expect(trashConsumptionValid(value)).toBe(false); expect(trashSourceUnconsumed(source(1), value)).toBe(false);

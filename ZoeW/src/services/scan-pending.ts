@@ -9,7 +9,7 @@ import { createScanEvidenceJournal, type ScanEvidenceRecord } from './scan-evide
 import { showToast } from '../ui/toast';
 import { viewState } from '../core/view-state';
 
-export type PendingScanHandle = { record: ScanEvidenceRecord; clock?: ReturnType<typeof captureClockOperation>; db: typeof firebaseState.db; auth: number; sdk?: typeof firebaseState.fb; claimed?: boolean; settlement?: Promise<boolean> };
+export type PendingScanHandle = { record: ScanEvidenceRecord; clock?: ReturnType<typeof captureClockOperation>; db: typeof firebaseState.db; auth: number; sdk?: typeof firebaseState.fb; claimed?: boolean; unsaved?: boolean; settlement?: Promise<boolean> };
 
 const scanEvidenceLive = new Map<string, PendingScanHandle>();
 const scanEvidenceLocks = new Map<string, () => void>();
@@ -63,6 +63,10 @@ export function pendingScanIsLive(id: string, handle?: PendingScanHandle) {
     return (!handle || owner === handle) && pendingScanIsCurrent(owner);
 }
 
+export function sameScanIsLive({ barcode, mode }: { barcode?: string; mode?: string }) {
+    return Array.from(scanEvidenceLive.values()).some((handle) => handle.record.barcode === barcode && handle.record.mode === mode && pendingScanIsCurrent(handle));
+}
+
 export function pendingScanIsCurrent(handle) {
     return !!handle && handle.db === firebaseState.db && handle.auth === firebaseState.authGeneration && handle.record.scope === pendingScanScope()
         && (handle.record.v !== 2 || handle.sdk === firebaseState.fb);
@@ -92,6 +96,7 @@ export function finishPendingScan(handle, proof) {
     try {
         const finished = createScanEvidenceJournal(appLocalStore, handle.record.v === 2 ? 2 : 1).finish(handle.record, proof);
         releasePendingScan(handle);
+        if (finished === true && proof !== 'saved-and-ledger-confirmed') handle.unsaved = true;
         return finished === true;
     } catch (e) {
         releasePendingScan(handle);

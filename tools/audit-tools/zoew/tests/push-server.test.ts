@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     FCM_CHANNEL_ID as SERVER_FCM_CHANNEL, LICENSE_APP_CODE, LICENSE_DB_URL_DEFAULT, LICENSE_KEY_PREFIX, LICENSE_PUBLIC_KEYS_JWK,
     PUSH_EXPIRY_HOUR, PUSH_NOTICE_MAX_AGE_MS, PUSH_OPEN_URL, PUSH_SCHEDULE_MAX_AGE_MS, PUSH_SUBS_PER_KEY_MAX, PUSH_SUBS_TOTAL_MAX, PUSH_SUBS_TOTAL_CEILING,
-    PUSH_READ_TIMEOUT_MS, PUSH_SEND_TIMEOUT_MS, PUSH_SEND_CONCURRENCY, PUSH_RUN_BUDGET_MS,
+    PUSH_KICK_MIN_GAP_MS, PUSH_READ_TIMEOUT_MS, PUSH_SEND_TIMEOUT_MS, PUSH_SEND_CONCURRENCY, PUSH_RUN_BUDGET_MS,
     PUSH_SHOP_EXPIRY_DAYS, PUSH_SHOP_EXPIRY_HOUR, PUSH_SHOP_NOTE_GAP_MS, PUSH_SHOP_PAY_TEXT, PUSH_SHOP_RECORD_MAX_AGE_MS,
     b64urlDecode, b64urlEncode, createPushService, encryptWebPushPayload, handlePushRequest, readPushConfig,
     resetPushStateForTests, runPushCron, shopExpiryDaysLeft as serverShopExpiryDaysLeft, subscriptionKey, supabaseTenantKeyId, vapidAuthorization, webPushEndpointAllowed
@@ -752,6 +752,27 @@ describe('ការបញ្ជូនដំណឹងពីអ្នកលក់'
         expect(JSON.parse(h.store.data.get('bykey/' + KEY_ID)!.value).subs).toEqual(keys);
     });
 
+    it('FCM ៖ OAuth ដាច់ម្តង ➜ ដំណឹងបន្ទាប់សុំ token ថ្មី ហើយផ្ញើដល់ (container ដដែល)', async () => {
+        const h = harness({ notices: {} });
+        const token = 'tokA:' + 'x'.repeat(40);
+        await h.service.subscribe(GOOD, { kind: 'fcm', token });
+        await h.service.dispatchNotices();
+        const oauthCalls = () => h.calls.filter((c) => c.url === 'https://oauth2.googleapis.com/token').length;
+        const notice = (at: number) => { h.notices = { [noticeId(at)]: { kind: 'notice', title: 'សួស្តី', at } }; };
+        const signing = vi.spyOn(crypto, 'sign').mockImplementationOnce(() => { throw new Error('oauth unavailable'); });
+        h.push = () => ({ status: 200, body: {} });
+        notice(NOW - 2000);
+        expect(await h.service.dispatchNotices()).toMatchObject({ sent: 0 });
+        signing.mockRestore();
+        notice(NOW - 1000);
+        expect(await h.service.dispatchNotices()).toMatchObject({ sent: 1 });
+        expect(oauthCalls()).toBe(1);
+        h.clock.now += 2 * 3600e3;
+        notice(h.clock.now - 1000);
+        expect(await h.service.dispatchNotices()).toMatchObject({ sent: 1 });
+        expect(oauthCalls(), 'token ផុត ១ ម៉ោង ➜ សុំថ្មី').toBe(2);
+    });
+
     it('FCM ៖ OAuth តែម្តង · សារមាន channel/tag/url · UNREGISTERED ➜ លុប', async () => {
         const h = harness({ notices: {} });
         await h.service.subscribe(GOOD, { kind: 'fcm', token: 'tokA:' + 'x'.repeat(40) });
@@ -929,6 +950,20 @@ describe('⛔ cron ៖ ពិដាន ៣០ វិ. របស់ Netlify sched
 });
 
 describe('⛔ ហាងច្រើន ៖ ការរំលឹកម៉ោង ៨ ព្រឹកដល់គ្រប់ហាង (ចុងជួរមិនអត់)', () => {
+    it('run បន្ទាប់ក្នុងថ្ងៃដដែលចាប់ពីហាងបន្ទាប់ពីហាងចុងក្រោយដែលចប់ · ថ្ងៃថ្មីចាប់ពីដើម', async () => {
+        const at8 = Date.UTC(2026, 8, 29, PUSH_EXPIRY_HOUR - 7, 0, 30);
+        const h = harness(), shops = ['A', 'B', 'C', 'D'].map((s) => s.padStart(16, '0'));
+        for (const id of shops) h.store.data.set('sched/' + id, { value: JSON.stringify({ times: [], at: at8 }), etag: '"' + id + '"' });
+        const read: string[] = [], real = (h.store as any).getWithMetadata.bind(h.store);
+        (h.store as any).getWithMetadata = async (key: string, ...rest: any[]) => { if (key.startsWith('state/expiry/')) read.push(key.slice(-1)); return real(key, ...rest); };
+        const run = async (day: string, at: number) => {
+            h.store.data.set('state/expiry-cursor', { value: JSON.stringify({ day, after: 'sched/' + shops[1] }), etag: '"cursor"' });
+            read.length = 0; h.clock.now = at; await h.service.dispatchExpiry(); return read.join('');
+        };
+        expect(await run('2026-09-29', at8)).toBe('CDAB');
+        expect(await run('2026-09-29', at8 + 86400e3)).toBe('ABCD');
+    });
+
     const at8 = Date.UTC(2026, 8, 29, PUSH_EXPIRY_HOUR - 7, 0, 30);
     // នាឡិកាសាកល្បង ៖ Blobs ៤០ ms · Push ២០០ ms · Promise ត្រួតគ្នាពិត។ វាស់លំហូរបណ្ដាញដែលកំណត់ មិនមែនល្បឿន CPU របស់ម៉ាស៊ីនទេ។
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -1107,6 +1142,15 @@ describe('⛔ អត្តសញ្ញាណ ៖ គណនីហាង Supabase 
         expect(readPushConfig(Object.assign(sbEnv(), { SUPABASE_URL: 'http://evil.example.com' })).supabase).toBeNull();
     });
 
+    it('នាឡិកាពិតរបស់ Server (គ្មានការចាក់បញ្ចូល) ៖ session ផុត ➜ បដិសេធមុនហៅ Supabase', async () => {
+        const fetch = vi.fn(async () => ({ status: 200, ok: true, text: async () => JSON.stringify([SB_ACCOUNTS[SB_OWNER]]) }));
+        const service = createPushService({ env: sbEnv(), store: makeStore(), fetch });
+        const at = Math.floor(Date.now() / 1000);
+        expect(await service.verifySupabase(sbJwt('x', { exp: at - 60 }))).toMatchObject({ ok: false, reason: 'supabase:session' });
+        expect(fetch).not.toHaveBeenCalled();
+        expect(await service.verifySupabase(sbJwt('x', { exp: at + 3600 }))).toMatchObject({ ok: true });
+    });
+
     it('session ៖ token ដដែល ➜ ផ្ទៀង Supabase រាល់សំណើ · Activation Key នៅដើរដូចមុនលើ service ដដែល', async () => {
         const h = harness({ env: sbEnv() });
         await h.service.subscribe({ supabase: SB_OWNER }, webSub().sub);
@@ -1168,6 +1212,35 @@ describe('HTTP ៖ handlePushRequest', () => {
         expect((await handlePushRequest(req('POST', 'nope', '{}'), h.service)).status).toBe(404);
         expect((await handlePushRequest(req('POST', 'subscribe', 'not json'), h.service)).status).toBe(400);
         expect((await handlePushRequest(req('POST', 'subscribe', 'x'.repeat(70000)), h.service)).status).toBe(413);
+    });
+
+    it('⛔ cron ៖ ការផ្ញើមួយប្រភេទខូច ➜ ប្រភេទផ្សេងនៅតែរត់ ហើយលទ្ធផលប្រាប់ថាខូច · ប្រើម៉ោង server ពិត', async () => {
+        const kinds = ['expiry', 'shopExpiry', 'notices'] as const;
+        for (const broken of kinds) {
+            const startedAt: number[] = [];
+            const dispatch = (kind: string) => async (at: number) => { startedAt.push(at); if (kind === broken) throw new Error('blobs down'); return { ok: true, reason: kind }; };
+            const from = Date.now();
+            const out = await runPushCron({ dispatchExpiry: dispatch('expiry'), dispatchShopExpiry: dispatch('shopExpiry'), dispatchNotices: dispatch('notices') });
+            expect(out).toEqual(Object.fromEntries(kinds.map((kind) => [kind, kind === broken ? { ok: false, reason: 'error' } : { ok: true, reason: kind }])));
+            expect(new Set(startedAt).size).toBe(1);
+            expect(startedAt).toHaveLength(3);
+            expect(startedAt[0]).toBeGreaterThanOrEqual(from);
+            expect(startedAt[0]).toBeLessThanOrEqual(Date.now());
+        }
+    });
+
+    it('⛔ kick ៖ ការបញ្ជូនខូច ➜ ប្រាប់ថាខូច · ការដាស់បន្ទាប់រត់បាន (មិនជាប់ busy) · ម៉ោង server ពិតកំណត់ throttle', async () => {
+        let calls = 0;
+        const service = { dispatchNotices: async () => { calls++; if (calls === 1) throw new Error('blobs down'); return { ok: true, reason: 'sent', sent: 2 }; } };
+        vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+        try {
+            const kick = async () => (await handlePushRequest(req('POST', 'kick'), service)).json();
+            expect(await kick()).toEqual({ ok: false, reason: 'error', sent: 0 });
+            expect(await kick()).toEqual({ ok: true, reason: 'throttled' });
+            vi.setSystemTime(NOW + PUSH_KICK_MIN_GAP_MS);
+            expect(await kick()).toEqual({ ok: true, reason: 'sent', sent: 2 });
+            expect(calls).toBe(2);
+        } finally { vi.useRealTimers(); }
     });
 
     it('kick ៖ រត់ការបញ្ជូន · ដាស់ញឹកពេក ➜ throttle (គ្មានការអាន License បន្ថែម)', async () => {

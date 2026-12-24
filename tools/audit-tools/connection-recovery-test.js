@@ -1765,9 +1765,8 @@ testToastAdmissionFixture();
 // ── ១១. ZoeKeyGen ក៏ត្រូវមានយន្តការភ្ជាប់ឡើងវិញដដែល ─────────────────
 {
     const kg = fs.readFileSync(path.join(appRoot, 'ZoeKeyGen', 'app.js'), 'utf8');
-    ok('ZoeKeyGen មាន forceDatabaseReconnect', /function forceDatabaseReconnect\(/.test(kg));
-    ok('ZoeKeyGen មាន watchdog ភ្ជាប់ឡើងវិញ', /function scheduleReconnectWatchdog\(/.test(kg));
-    ok('ZoeKeyGen មាន setupConnectionRecovery', /function setupConnectionRecovery\(/.test(kg));
+    // ការភ្ជាប់ឡើងវិញពិត (watchdog · online/offline · SDK · អ្នកស្តាប់) វាស់លើទំព័រពិតក្នុង zoew/tests/keygen-connection-recovery.test.ts ៖
+    // ការរកតែឈ្មោះ function នៅទីនេះ នៅតែបៃតងទោះ function ទាំងនោះមិនធ្វើអ្វីសោះ។
     ok('ZoeKeyGen ហៅ setupConnectionRecovery ពេល boot', /\n\s*setupConnectionRecovery\(\);/.test(kg));
     ok('ZoeKeyGen រាប់បញ្ចូល navigator.onLine ក្នុងស្ថានភាពការតភ្ជាប់',
         /function connectionLooksOnline\(\)[\s\S]{0,160}navigator\.onLine !== false/.test(kg));

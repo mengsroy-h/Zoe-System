@@ -621,8 +621,10 @@ it.each([false,true])('public durable cancellation remove-denied=%s ទប់ ol
 });
 
 it.each(['scope','tenant'])('admitted queued setting មិនផ្ញើទៅ owner B បន្ទាប់ពី %s ផ្លាស់',async(mode)=>{
- loseFirst=false;rejectUncertain=false;const db=open();await turn();db.goOffline();const outcome=db.set(db.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);await turn();expect(journal.list(SCOPE,TOPIC)).toHaveLength(1);
- if(mode==='scope')db.setAuthed(true,'synthetic-project|other-user');else db.setTenantTopic('zoe:other-shop');db.goOnline();await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(await outcome).not.toBe('committed');expect(writes).toEqual([]);expect(server).toEqual({});
+ loseFirst=false;rejectUncertain=false;const db=open();await turn();db.goOffline();const outcome=db.set(db.ref('zoew_settings/exchange_rate'),4180).then(()=> 'committed',(e:any)=>e);await turn();expect(journal.list(SCOPE,TOPIC)).toHaveLength(1);expect(db.recoveryState().pending,'រង់ចាំ ១ របស់ម្ចាស់ដើម').toBe(1);
+ if(mode==='scope')db.setAuthed(true,'synthetic-project|other-user');else db.setTenantTopic('zoe:other-shop');expect(db.recoveryState().pending,'ម្ចាស់ B មិនឃើញការសរសេររបស់ A').toBe(0);db.goOnline();await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(await outcome).not.toBe('committed');expect(writes).toEqual([]);expect(server).toEqual({});
+ expect(journal.list(SCOPE,TOPIC),'ការសរសេរដែលបានប្រាប់ថាបរាជ័យ មិនទុកក្នុង journal').toEqual([]);
+ db.close('owner A returns');open();await turn();await vi.advanceTimersByTimeAsync(10);await turn();expect(writes,'ម្ចាស់ A ត្រឡប់វិញ មិនផ្ញើវាម្តងទៀត').toEqual([]);expect(server).toEqual({});
 });
 
 it.each([['unsent control', false], ['lost response remove', false], ['lost response tombstone', true]] as const)('C08 late transport callback ក្រោយ actual public durable cancellation %s',async(kind,removeDenied)=>{

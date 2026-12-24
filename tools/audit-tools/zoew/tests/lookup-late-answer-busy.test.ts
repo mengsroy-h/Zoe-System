@@ -65,6 +65,8 @@ import { clearCustomerDataTableCache } from '../../../../ZoeW/src/features/custo
 import { clearSensitiveModalFields } from '../../../../ZoeW/src/features/session';
 import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
+import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-evidence';
+import { pendingScanScope } from '../../../../ZoeW/src/services/scan-pending';
 import { acceptFixtureSession } from './helpers/accepted-session';
 
 function deferred<T>() {
@@ -592,5 +594,60 @@ describe('v2 public confirm៖ ចម្លើយ Lookup យឺត និង ato
         h.save.resolve(true); await saving; await duplicate; await flush();
         expect(h.saves).toHaveLength(1); expect(h.preparedVersions).toEqual([2]);
         expect(h.toasts.filter(isMoneyWarning)).toHaveLength(1);
+    });
+});
+
+// ផ្ទាំងបិទក្រោយ ១៥ វិនាទី ដោយប្រាប់ «កំពុងរក្សាទុក … កុំស្កេនម្ដងទៀត» ➜ ចម្លើយពិតដែលមកក្រោយត្រូវប្រាប់ជានិច្ច បើមិនដូច្នេះ កញ្ចប់ដែល server បដិសេធបាត់ស្ងាត់ៗ
+describe('Supabase ៖ server ឆ្លើយយឺតជាង ១៥ វិនាទី ➜ លទ្ធផលពិតប្រាប់បុគ្គលិកជានិច្ច', () => {
+    async function lateReply(status: string | null, change?: () => void) {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        fakeTimers = true;
+        h.protocol = 2;
+        let sent: any[] = [];
+        let reply!: (value: any) => void;
+        Object.assign(firebaseState.fb as any, { __supabase: true,
+            commitScanOperations: (_db: any, items: any[]) => { sent = items; return new Promise((resolve) => { reply = resolve; }); } });
+        const code = 'ZTSB' + String(100000 + (++seq));
+        triggerScanAction(code, batchRun);
+        setFieldValue('modalPhoneInput', '098765432');
+        const pressed = confirmPhone(false);
+        answer({ found: true, phone: '012345678', cod: 4, dod: 0 });
+        await vi.waitFor(() => expect(sent).toHaveLength(1));
+        await vi.advanceTimersByTimeAsync(15001);
+        await pressed;
+        expect(uiState.isModalOpen).toBe(false);
+        expect(h.toasts.at(-1)).toContain('⏳ កំពុងរក្សាទុក (' + code + ')');
+        h.toasts.length = 0;
+        change?.();
+        reply(status && { ok: true, seq: 1, startSeq: 1, now: Date.now(), docs: [], results: [{ opId: sent[0].opId, status }] });
+        await flush();
+        return { code, toasts: [...h.toasts] };
+    }
+
+    it('រក្សាទុកបាន ➜ ✅ និងព្រមានប្រាក់ ZTO ដែលខុសពីតម្លៃបានបញ្ចូល ដូចហាង Firebase', async () => {
+        const { code, toasts } = await lateReply('applied');
+        expect(toasts[0]).toBe('✅ (' + code + ') រក្សាទុកបានជោគជ័យ!');
+        expect(toasts.filter(isMoneyWarning)).toHaveLength(1);
+        expect(toasts[1]).toContain('COD 4');
+        expect(toasts).toHaveLength(2);
+    });
+
+    it.each([['taken', REJECT_TEXT], ['failed', 'រក្សាទុកបរាជ័យ'], ['bad_request', 'រក្សាទុកបរាជ័យ'], ['busy', 'មិនទាន់រក្សាទុក'], ['held', 'មិនទាន់រក្សាទុក'], ['conflict', 'មិនទាន់ដឹងថា']])(
+        'server ថា %s ➜ សារតែមួយប្រាប់ឈ្មោះកញ្ចប់ និងលទ្ធផល', async (status, text) => {
+            const { code, toasts } = await lateReply(status);
+            expect(toasts).toHaveLength(1);
+            expect(toasts[0]).toContain(code);
+            expect(toasts[0]).toContain(text);
+        });
+
+    it('server គ្មាន RPC ស្កេន ➜ គ្មានអ្វីផ្ញើ ៖ ប្រាប់ឲ្យស្កេនម្ដងទៀត ហើយភស្តុតាងបិទ', async () => {
+        const { code, toasts } = await lateReply(null);
+        expect(toasts).toEqual([expect.stringContaining('(' + code + ') ម្ដងទៀត')]);
+        expect(createScanEvidenceJournal(appLocalStore, 2).list(pendingScanScope())).toEqual([]);
+    });
+
+    it('ចម្លើយមកក្រោយប្តូរគណនី ➜ មិនបង្ហាញកញ្ចប់របស់គណនីមុន', async () => {
+        const { toasts } = await lateReply('failed', () => { firebaseState.authGeneration++; });
+        expect(toasts).toEqual([]);
     });
 });

@@ -142,6 +142,14 @@ it('② Cookie control ៖ an answer without any list on a page that should hold
     expect((await call({ list: '1', signed: '1', exact: '1', ...range, page: '2' }, ID())).statusCode).toBe(502);
 });
 
+it('?diag=1 counts the projects that have no branch, so an unbound shop shows up before its lists are refused', async () => {
+    zto(() => ({}));
+    for (const [ids, unbound] of [[TEST_PROJECT + ':12345', 0], [TEST_PROJECT + ':12345,other-shop-pp', 1], ['shop-a-pp,shop-b-pp', 2]] as const) {
+        vi.stubEnv('FIREBASE_PROJECT_IDS', ids);
+        expect(JSON.parse((await call({ diag: '1' })).body).access.branch.unboundProjects, ids).toBe(unbound);
+    }
+});
+
 it('③ returned · sent · problem list reads never count as scans (🩺 meter)', async () => {
     zto(() => ({}), () => ({ code: '0', data: { result: [], pages: 1, total: 0 } }));
     for (const kind of ['returned', 'sent', 'problem']) expect((await call({ list: '1', [kind]: '1', ...range, page: '1' }, ID())).statusCode).toBe(200);

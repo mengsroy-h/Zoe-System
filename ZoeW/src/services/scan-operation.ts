@@ -18,8 +18,8 @@ import { showToast } from '../ui/toast';
 import { createScanEvidenceJournal } from './scan-evidence';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, pendingScanIsLive, pendingScanScope, releasePendingScan, retainedPendingScans,
     SCAN_EVIDENCE_LOCK_PREFIX, warnPendingScans, withIdleScanEvidence, type PendingScanHandle } from './scan-pending';
+import { returnCancelledScan } from '../features/scan-queue';
 import { persistZtoImportVerdict } from '../features/zto-status';
-import { returnUnsavedScan } from '../features/scan-queue';
 import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-proof';
 import { rowOperationActive } from './row-operation-lock';
 import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';
@@ -32,6 +32,7 @@ const freshScanAdmissions = new WeakSet<PendingScanHandle>();
 const claimedScanHandles = new WeakSet<PendingScanHandle>();
 const liveImportCollected = new WeakMap<PendingScanHandle, ScanOperation>();
 const originalScanHandles = new WeakSet<PendingScanHandle>();
+const unsentScans = new Set<string>();
 let recoveryOwner: any = null;
 export const SCAN_IMPORT_PICKUP_TRIES_MAX = 8;
 export const SCAN_EVIDENCE_DROP_CODES_MAX = 20;
@@ -128,6 +129,10 @@ async function readOperationBarcodeRoots(handle: PendingScanHandle, operation: S
         if (Array.isArray(found) && found.length === 2) return found;
     }
     return await Promise.all(['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'].map(path => readOperationNode(handle, operation, path)));
+}
+
+function scanRefused(error) {
+    return /permission[_ ]denied/i.test(String(error?.code || error?.message));
 }
 
 function scanHeld(handle: PendingScanHandle, definitive = true) {
@@ -284,7 +289,7 @@ function heldByAnotherScan({ id, barcode: code }: PendingScanHandle['record']) {
 function finishCancelledScan(handle: PendingScanHandle) {
     const done = finishPendingScan(handle, 'compensated-and-release-confirmed');
     if (!done || heldByAnotherScan(handle.record)) return done;
-    returnUnsavedScan(handle.record);
+    returnCancelledScan(handle.record);
     showToast(`⚠️ (${handle.record.barcode}) មិនបានរក្សាទុក។ បានផ្ទៀងថាមិនបូកប្រាក់ និងចំនួនកញ្ចប់ — អាចពិនិត្យហើយសាកម្ដងទៀត។`);
     return done;
 }
@@ -294,13 +299,14 @@ function validLedgerBucket(value) {
         && Number.isSafeInteger(value.totalCount) && value.totalCount >= 0 && value.totalCount < 9007199254740990;
 }
 
-async function admittedOperation(handle: PendingScanHandle, operation: ScanOperation, admission: { untouched: boolean }) {
+async function admittedOperation(handle: PendingScanHandle, operation: ScanOperation, admission: { untouched: boolean; unsure?: boolean }) {
     const path = SCAN_OPERATIONS_ROOT + '/' + operation.id;
     let saved = await readOperationNode(handle, operation, path);
     admission.untouched = false;
-    if (saved === null && scanMayStartEffect(handle, operation)) {
+    if (saved === null && !scanMayStartEffect(handle, operation)) admission.unsure = true;
+    else if (saved === null) {
         const updates = { [path]: operation, [SCAN_PENDING_ROOT + '/' + operation.id]: operation.actorUid };
-        try { await handle.sdk.update(handle.sdk.ref(handle.db), updates); } catch (e) {}
+        try { await handle.sdk.update(handle.sdk.ref(handle.db), updates); } catch (e) { admission.unsure = !scanRefused(e); }
         saved = await readOperationNode(handle, operation, path);
     }
     return scanOperationSame(saved, operation, false) ? saved as ScanOperation : null;
@@ -340,7 +346,13 @@ export async function claimScanOperation(handle: PendingScanHandle, code: string
         return 'unknown';
     } finally {
         if (activeScans.get(original.id) === handle) activeScans.delete(original.id);
-        if (admission.untouched) finishPendingScan(handle, 'not-started');
+        if (admission.untouched) {
+            if (finishPendingScan(handle, 'not-started')) returnCancelledScan(handle.record);
+            else {
+                unsentScans.add(original.id);
+                resumeScansSoon();
+            }
+        }
     }
 }
 
@@ -363,12 +375,13 @@ export async function cancelScanOperation(handle: PendingScanHandle) {
             [SCAN_PENDING_ROOT + '/' + operation.id]: null
         };
         if (scanRegistryOwned(registry, operation)) updates[registryPath] = null;
-        try { await handle.sdk.update(handle.sdk.ref(handle.db), updates); } catch (e) {}
+        let answered = true;
+        try { await handle.sdk.update(handle.sdk.ref(handle.db), updates); } catch (e) { answered = scanRefused(e); }
         const saved = await readOperationNode(handle, operation, SCAN_OPERATIONS_ROOT + '/' + operation.id);
-        if (!scanOperationSame(saved, operation) || saved.phase !== 'cancelled') return scanHeld(handle);
+        if (!scanOperationSame(saved, operation) || saved.phase !== 'cancelled') return scanHeld(handle, answered);
         return finishCancelledScan(handle);
     } catch (e) {
-        return scanHeld(handle);
+        return scanHeld(handle, scanRefused(e));
     }
 }
 
@@ -459,14 +472,15 @@ export async function finalizeScanOperation(handle: PendingScanHandle, operation
             updates[root + '/dodDollar'] = handle.sdk.increment(operation.dod);
             updates[root + '/totalCount'] = handle.sdk.increment(1);
         }
-        try { await scanMonthMutation(handle, operation, () => handle.sdk.update(handle.sdk.ref(handle.db), updates)); } catch (e) {}
+        let answered = true;
+        try { await scanMonthMutation(handle, operation, () => handle.sdk.update(handle.sdk.ref(handle.db), updates)); } catch (e) { answered = scanRefused(e); }
         const receipt = await readOperationNode(handle, operation, SCAN_OPERATIONS_ROOT + '/' + operation.id);
-        if (!scanOperationSame(receipt, operation) || receipt.phase !== 'committed') return scanHeld(handle);
+        if (!scanOperationSame(receipt, operation) || receipt.phase !== 'committed') return scanHeld(handle, answered);
         const local = dataState.scanHistory.find(item => item.id === operation.targetId);
         if (local?.scanPending?.intent === operation.id) delete local.scanPending;
         return await finishCommittedScan(handle, receipt);
     } catch (e) {
-        return scanHeld(handle);
+        return scanHeld(handle, scanRefused(e));
     }
 }
 
@@ -569,7 +583,7 @@ export async function saveScanOperation(handle: PendingScanHandle, phone, locker
         catch (e) {
             const row = await readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
             if (!scanPendingMatches(row, operation)) {
-                if (e?.txOutcome === 'not-applied' || /permission[_ ]denied/i.test(String(e?.code || e?.message))) await cancelScanOperation(handle);
+                if (e?.txOutcome === 'not-applied' || scanRefused(e)) await cancelScanOperation(handle);
                 scanHeld(handle); return 'unknown';
             }
         }
@@ -603,21 +617,27 @@ export function scanImportCollectedOwned(handle: PendingScanHandle) {
 
 function absentScanCanBeFenced(handle: PendingScanHandle, base: ScanOperation) {
     const bounds = getServerClockBounds();
-    return typeof handle.sdk.commitScanOperations === 'function' && !!bounds && base.birth > bounds.upperMs - EVIDENCE_RETENTION_MS;
+    return typeof handle.sdk.commitScanOperations === 'function' && (!bounds || base.birth > bounds.upperMs - EVIDENCE_RETENTION_MS);
 }
 
 async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation) {
+    const admission: { untouched: boolean; unsure?: boolean } = { untouched: false };
     try {
+        if (!createScanEvidenceJournal(appLocalStore, 2).holds(handle.record)) return;
         let operation = await readOperationNode(handle, base, SCAN_OPERATIONS_ROOT + '/' + base.id);
-        if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, { untouched: false });
-        if (!scanOperationSame(operation, base, false)) { scanHeld(handle); return; }
+        if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, admission);
+        else if (operation === null && unsentScans.has(base.id)) {
+            if (finishCancelledScan(handle)) unsentScans.delete(base.id);
+            return;
+        }
+        if (!scanOperationSame(operation, base, false)) { scanHeld(handle, !admission.unsure); return; }
         if (operation.phase === 'committed') await finishCommittedScan(handle, operation);
         else if (operation.phase === 'cancelled') finishCancelledScan(handle);
         else if (operation.phase === 'prepared') {
             const row = await readOperationNode(handle, operation, 'zoew_scan_history_cod_dod/' + operation.targetId);
             if (scanPendingMatches(row, operation)) await finalizeScanOperation(handle, operation, row);
-            else if (!row?.scanPending) await cancelScanOperation(handle);
-            else scanHeld(handle);
+            else if (row?.scanPending && barcodeEntriesOf(row.barcodes).some(({ barcode }) => barcode?.scanIntent === operation.id)) scanHeld(handle);
+            else await cancelScanOperation(handle);
         } else await cancelScanOperation(handle);
     } catch (e) { scanHeld(handle, false); }
 }

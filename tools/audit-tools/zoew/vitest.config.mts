@@ -19,6 +19,7 @@ export default defineConfig({
         environment: 'happy-dom',
         include: ['../tools/audit-tools/zoew/tests/**/*.test.ts', '../tools/audit-tools/zoew/tests/**/*.test.tsx'],
         globals: true,
+        fsModuleCache: false,
         setupFiles: ['../tools/audit-tools/zoew/tests/setup.ts'],
         restoreMocks: true
     }

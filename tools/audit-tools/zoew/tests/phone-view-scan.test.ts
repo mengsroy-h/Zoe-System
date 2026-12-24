@@ -150,6 +150,7 @@ describe('លំដាប់ប្រភព ៖ ប្រវត្តិ ➜ ធ
         await flush();
         expect(entries()[0]).toMatchObject({ phone: '0961112222', cod: 12.51, dod: 1, state: 'ok', source: 'lookup' });
         expect(entries()[0].note).toContain(PHONE_VIEW_NOT_SAVED_TEXT);
+        expect(entries()[0].note, 'ប្រាប់ប្រភព និងរយៈពេលពី Lookup').toContain('✅ រកឃើញពី ZTO (0.8 វិ.)');
         expect(beeps).toHaveBeenCalledTimes(1);
     });
     it('ប្រវត្តិគ្មានលេខ + Lookup បើក ➜ Lookup · រក្សា Locker ពីប្រវត្តិ · គ្មាន «មិនទាន់បញ្ចូល»', async () => {
@@ -173,10 +174,35 @@ describe('លំដាប់ប្រភព ៖ ប្រវត្តិ ➜ ធ
         lookups[1].sink.fill('', 3, 0, '');
         lookups[1].resolve();
         await flush();
+        showScannedPhone('7710DOWN0003');
+        await flush();
+        lookups[2].sink.status('warn', '⚠️ ZTO មិនឆ្លើយ (អស់ពេល)');
+        lookups[2].resolve();
+        await flush();
         const byCode = Object.fromEntries(entries().map((e) => [e.code, e]));
+        expect(byCode['7710DOWN0003']).toMatchObject({ state: 'warn', note: '⚠️ ZTO មិនឆ្លើយ (អស់ពេល)' });
         expect(byCode['7710MISS0001']).toMatchObject({ state: 'warn', note: '❌ រកមិនឃើញក្នុង ZTO' });
         expect(byCode['7710FILL0002']).toMatchObject({ state: 'warn', phone: '' });
         expect(beeps).not.toHaveBeenCalled();
+    });
+
+    it('Lookup កំពុងរវល់ ➜ ប្រាប់ឲ្យស្កេនម្ដងទៀត · ការព្រមានធ្វើឲ្យទូរស័ព្ទញ័រ · រកឃើញ ➜ beep មិនញ័រព្រមាន', async () => {
+        const vibrate = vi.fn();
+        vi.stubGlobal('navigator', { ...navigator, onLine: true, vibrate });
+        try {
+            lookupActive = true;
+            showScannedPhone('7710BUSY0004');
+            await flush();
+            lookups[0].sink.busy();
+            lookups[0].resolve();
+            await flush();
+            expect(entries()[0]).toMatchObject({ code: '7710BUSY0004', state: 'warn', note: '⏳ Lookup កំពុងរវល់ — សូមស្កេនម្ដងទៀតបន្តិចទៀត' });
+            expect(vibrate.mock.calls).toEqual([[[100, 60, 100]]]);
+            vibrate.mockClear();
+            dataState.scanHistory = [historyItem('h1', '012345678', '7710HIST0005')];
+            showScannedPhone('7710HIST0005');
+            expect([beeps.mock.calls.length, vibrate.mock.calls.some(([pattern]) => Array.isArray(pattern))]).toEqual([1, false]);
+        } finally { vi.unstubAllGlobals(); }
     });
 });
 
@@ -251,6 +277,24 @@ describe('Session · PIN · បញ្ជី', () => {
         clearSensitiveModalFields();
         expect(entries()).toEqual([]);
     });
+});
+
+it('ជុំ Lookup ចាស់ចប់ក្រោយប្តូរ session ឬដោះសោ PIN ➜ ប៉ះតែធាតុរបស់វា មិនលុបលេខផ្សេងក្នុងបញ្ជី', async () => {
+    lookupActive = true;
+    localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://lookup.invalid/?code={barcode}' }));
+    showScannedPhone('ZTOLD0001');
+    await flush();
+    firebaseState.authGeneration++;
+    dataState.scanHistory = [historyItem('id_n', '0961234567', 'ZTNEW0001')] as any;
+    showScannedPhone('ZTNEW0001');
+    lookups[0].resolve(); await flush();
+    expect(entries().map((entry: any) => entry.code)).toEqual(['ZTNEW0001']);
+    showScannedPhone('ZTLOCK0001');
+    await flush();
+    lookups[1].sink.locked(); lookups[1].resolve(); await flush();
+    expect(pinRequests).toHaveLength(1);
+    pinRequests[0].target(); await flush();
+    expect(entries().map((entry: any) => entry.code).sort()).toEqual(['ZTLOCK0001', 'ZTNEW0001']);
 });
 
 describe('`triggerScanAction()` ក្នុងរបៀប «🔎 មើលលេខ»', () => {

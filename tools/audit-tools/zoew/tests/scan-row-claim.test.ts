@@ -7,6 +7,7 @@ import { pendingRegistryReleases } from '../../../../ZoeW/src/core/clock';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { ledgerOpRing } from '../../../../ZoeW/src/domain/ledger';
+import { runScheduledCleanup } from '../../../../ZoeW/src/domain/cleanup';
 import { addOrUpdateEntry } from '../../../../ZoeW/src/features/scan-action';
 import { clearZtoPickupStatusStore } from '../../../../ZoeW/src/features/zto-status';
 import { txResolvingPaths, withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
@@ -241,6 +242,20 @@ it('A756 ៖ claim ចាស់ចង្អុលជួរដែលចូលធ�
     expect(get(C + '/' + claimKey())).toBe(rows[0].id);
 });
 
+it('ជួរដែល claim ចង្អុល ចាកចេញម្តងមួយផ្នែក (ធុងសំរាមមាន id ផ្សេង · sourceId ដដែល) ➜ ស្គាល់ពីទិន្នន័យក្នុង App ៖ អានជួរនោះតែម្តង មិនរង់ចាំ', async () => {
+    makeNative();
+    put(C + '/' + claimKey(), 'id_moved_in_parts');
+    const part = { ...otherRow('id_part_copy'), sourceId: 'id_moved_in_parts', deletedAt: NOW - 1000, trashReason: 'pickup' };
+    put('zoew_recently_deleted_cod_dod/id_part_copy', part);
+    dataState.deletedItems = [copy(part)];
+    resetTrace();
+    await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.toBe(true);
+    expect(trace.filter(step => step.kind === 'rest' && step.path === H + '/id_moved_in_parts')).toHaveLength(1);
+    const rows = rowsOf();
+    expect(rows).toHaveLength(1);
+    expect(get(C + '/' + claimKey())).toBe(rows[0].id);
+}, 10000);
+
 it('A756 ៖ claim ចង្អុលជួរដែលបិទរួច ពេលស្កេនជួរបើក ➜ ជួរបើកថ្មី មិនលាយជួរបិទ', async () => {
     seedOtherDevice('id_closed_row', { isClosed: true, closedAt: NOW - 100, barcodes: [{ code: 'OTHERDEV0001', cod: 3, dod: 0, createdAt: NOW - 5000, isClosed: true, closedAt: NOW - 100, isDeducted: false, isFromDeletion: false }] });
     await expect(scan()).resolves.toBe(true);
@@ -250,6 +265,18 @@ it('A756 ៖ claim ចង្អុលជួរដែលបិទរួច ពេ
     expect(get(H + '/id_closed_row/barcodes')).toHaveLength(1);
     expect(get(C + '/' + claimKey())).toBe(open[0].id);
 });
+
+it.each([['កំពុងចូលធុងសំរាម', { barcodes: [{ code: 'OTHERDEV0001', cod: 3, dod: 0, createdAt: NOW - 5000, isClosed: false, isDeducted: false, isFromDeletion: false, trashClaim: 'other_device', trashClaimAt: NOW - 100 }] }],
+    ['កំពុងលុបទាំងអស់', { clearClaim: { token: 'clear_other', at: NOW - 100 } }], ['កំពុងស្តារ', { restoreClaimId: 'trash_other', restoreClaimToken: 'tok' }]] as [string, any][])(
+    'A756 ៖ ជួរដែល claim ចង្អុល %s ដោយឧបករណ៍ផ្សេង ➜ មិនបញ្ចូល barcode ថ្មីទៅជួរនោះ', async (_state, extra) => {
+    seedOtherDevice('id_leaving_row', extra);
+    const before = get(H + '/id_leaving_row');
+    await expect(scan()).resolves.toBe(true);
+    expect(get(H + '/id_leaving_row'), 'ជួរដែលកំពុងចាកចេញនៅដដែល').toEqual(before);
+    const rows = rowsOf().filter(row => row.id !== 'id_leaving_row');
+    expect(rows.map(codesOf)).toEqual([['CLAIMSCAN0001']]);
+    expect(get(C + '/' + claimKey())).toBe(rows[0].id);
+}, 15000);
 
 it('A756 ៖ claim គ្មានជួរ (App បិទកណ្តាលទី) ➜ រង់ចាំត្រឹមចំនួនជុំកំណត់ (មិនប្រើម៉ោងឧបករណ៍) ➜ ជួរថ្មី ហើយ claim ប្តូរទៅជួរថ្មី', async () => {
     put(C + '/' + claimKey(), 'id_' + (NOW + 86400000) + '_orphan');
@@ -303,6 +330,19 @@ it('A756 ៖ បណ្ដាញដាច់ពេល claim កំពុងរង
     expect(trace.some(step => step.kind === 'runTransaction' && step.path.startsWith(C + '/')), 'claim ចេញពិត').toBe(true);
 }, 20000);
 
+it('ការស្កេនឈប់មុនបង្កើតជួរ (អាន operation បរាជ័យ ក្រោយចាប់ claim បាន) ➜ ដោះលែង claim ➜ ឧបករណ៍ផ្សេងមិនរង់ចាំជួរដែលមិនដែលមាន', async () => {
+    makeNative();
+    let held: any = null;
+    failRead = path => {
+        held ||= get(C + '/' + claimKey());
+        return path.startsWith(OPS + '/') && trace.some(step => step.kind === 'runTransaction' && step.path.startsWith(R + '/'));
+    };
+    await expect(addOrUpdateEntry(CODE, PHONE, 5, 0, 'B', NOW, 0)).resolves.not.toBe(true);
+    await vi.waitFor(() => expect(trace.filter(step => step.kind === 'runTransaction' && step.path === C + '/' + claimKey())).toHaveLength(2));
+    await vi.waitFor(() => expect(get(C + '/' + claimKey())).toBeNull());
+    expect(rowsOf()).toHaveLength(0);
+}, 20000);
+
 it('A756 ៖ សម្អាត claim ចាស់ ៖ លុបតែ claim មុន ២ ថ្ងៃ ហើយរត់ម្ដងក្នុងមួយថ្ងៃ', async () => {
     const app = makeNative();
     const keys = ['2026-10-24_o_1', '2026-10-23_c_2', '2026-10-22_o_3', '2026-10-21_o_4', '2026-10-14_c_5', 'junk'];
@@ -314,6 +354,19 @@ it('A756 ៖ សម្អាត claim ចាស់ ៖ លុបតែ claim ម
     put(C + '/2026-10-01_o_9', 'id_x');
     expect(await sweepScanRowClaims(app.sdk, app.db, () => true, '2026-10-24'), 'ថ្ងៃដដែល ➜ មិនរត់ម្តងទៀត').toBe(0);
     expect(await sweepScanRowClaims(app.sdk, app.db, () => true, 'bad-date')).toBe(0);
+});
+
+it('A756 ៖ ការសម្អាតតាមកាលវិភាគរបស់ App លុប claim ចាស់ពិត · នាឡិកាមិនទាន់ទុកចិត្ត ➜ មិនលុប', async () => {
+    makeNative();
+    vi.setSystemTime(NOW + 24 * 60 * 60 * 1000);
+    put(C + '/2026-10-14_c_5', 'id_x');
+    firebaseState.serverClockTrusted = false;
+    runScheduledCleanup();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(Object.keys(get(C))).toEqual(['2026-10-14_c_5']);
+    firebaseState.serverClockTrusted = true;
+    runScheduledCleanup();
+    await vi.waitFor(() => expect(get(C + '/2026-10-14_c_5')).toBeNull());
 });
 
 it('A756 ៖ key claim ៖ តួអក្សរហាមក្នុង key ត្រូវ encode · លេខវែងពេក ឬ «គ្មានលេខ» ➜ គ្មាន claim · Supabase មិនប្រើ claim', () => {

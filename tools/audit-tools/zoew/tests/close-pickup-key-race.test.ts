@@ -365,6 +365,32 @@ it('M2 ៖ a newer close on this device adds the key while the heal deletes ➜ 
     expect(pickupKeys()).toEqual([K]);
 });
 
+it('M2 ៖ a newer close on this device has only marked its key (its history write is still on the way) ➜ the heal sends no delete and the App keeps showing it', async () => {
+    seedItem('h7', ['ZZT0301'], []);
+    loadViewsFromServer();
+    const K = key('ZZT0301');
+    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 1, pickedUpPhones: { [PHONE]: 1 }, pickedUpBarcodes: { [K]: PHONE } });
+    dataState.dailyPickupData = getAt(PICKUP);
+    const context = await pickup.capturePickupContext(DAY);
+    const adapter: any = firebaseState.fb;
+    const get = adapter.get;
+    let newer: any = null;
+    adapter.get = async (ref: any) => {
+        const snapshot = await get(ref);
+        if (ref.path === TRASH && !newer) {
+            newer = pickup.markPickupBarcodes(DAY, [{ key: K, phoneKey: PHONE, closed: true }]);
+            await newer.commit;
+        }
+        return snapshot;
+    };
+    const healed = healPickupKeysLeftRow('h7', { scanDate: DAY, marks: [{ key: K, phoneKey: PHONE, closed: true }], previous: [], changed: true,
+        commit: Promise.resolve(true), context });
+    expect(await healed.commit, 'គ្មានអ្វីត្រូវលុប ➜ ចប់ ⛔ មិនមែនរង់ចាំស្តារ').toBe(true);
+    expect(newer, 'លក្ខខណ្ឌមុន ៖ ការបិទថ្មីចូលពេល heal អាន').not.toBeNull();
+    expect(pickupKeys()).toEqual([K]);
+    expect(Object.keys((dataState.dailyPickupData as any)[DAY].pickedUpBarcodes)).toEqual([K]);
+});
+
 it('M2 ៖ another device closes the barcode again while the heal reads the shop ➜ the heal re-reads its row and keeps the key', async () => {
     seedItem('h4', ['ZZT0101'], []);
     loadViewsFromServer();
@@ -395,6 +421,73 @@ it('M2 ៖ another device closes the barcode again while the heal reads the shop
     expect(await healed.commit).toBe(true);
     expect(fired, 'លក្ខខណ្ឌមុន ៖ ឧបករណ៍ផ្សេងបិទម្តងទៀតពេល heal អាន').toBe(true);
     expect(pickupKeys()).toEqual([K]);
+});
+
+it.each(['a trash copy', 'another row'])('M2 ៖ the closed barcode lives in %s when the heal reads the shop ➜ its key stays', async (where) => {
+    seedItem('h5', ['ZZT0201'], ['ZZT0201']);
+    loadViewsFromServer();
+    const context = await pickup.capturePickupContext(DAY);
+    const row = getAt(HISTORY + '/h5');
+    setAt(HISTORY + '/h5', null);
+    if (where === 'a trash copy') setAt(TRASH + '/h5', { ...row, trashReason: 'pickup', trashMode: 'local', isFromDeletion: true, deletedAt: NOW });
+    else setAt(HISTORY + '/h6', { ...row, id: 'h6' });
+    const healed = healPickupKeysLeftRow('h5', { scanDate: DAY, marks: [{ key: key('ZZT0201'), phoneKey: PHONE, closed: true }], previous: [], changed: true,
+        commit: Promise.resolve(true), context });
+    expect(await healed.commit).toBe(true);
+    expect(pickupKeys()).toEqual([key('ZZT0201')]);
+    expect(pickupCount()).toBe(1);
+});
+
+it('whole-row close without a close plan ៖ the server row holds a barcode this device never saw ➜ its key is in the journal before the reply', async () => {
+    seedItem('c6', ['ZZS0201', 'ZZS0202'], []);
+    const row = getAt(HISTORY + '/c6');
+    delete row.barcodes[0].createdAt;
+    setAt(HISTORY + '/c6', { ...row, count: 1, barcodes: [row.barcodes[0]] });
+    loadViewsFromServer();
+    setAt(HISTORY + '/c6', row);
+    const adapter: any = firebaseState.fb;
+    const run = adapter.runTransaction;
+    adapter.runTransaction = (ref: any, updater: any) => run(ref, updater).then((result: any) => (ref.path === HISTORY + '/c6' ? new Promise(() => {}) : result));
+    void toggleCloseStatus('c6');
+    await sleep(60);
+    expect(serverBarcode('c6', 'ZZS0202')?.isClosed, 'លក្ខខណ្ឌមុន ៖ ការបិទដល់ server តែចម្លើយមិនមក').toBe(true);
+    expect(pickup.readPickupJournal().flatMap((entry: any) => entry.keys).sort()).toEqual([key('ZZS0201'), key('ZZS0202')].sort());
+});
+
+it('whole-row close without a close plan ៖ the reply names a barcode this device never saw ➜ its pickup key and its collected money are saved too', async () => {
+    seedItem('c7', ['ZZS0301', 'ZZS0302'], []);
+    const row = getAt(HISTORY + '/c7');
+    delete row.barcodes[0].createdAt;
+    setAt(HISTORY + '/c7', { ...row, count: 1, barcodes: [row.barcodes[0]] });
+    loadViewsFromServer();
+    setAt(HISTORY + '/c7', row);
+    expect(await toggleCloseStatus('c7')).toBe(true);
+    await sleep(60);
+    expect(row.barcodes.map((barcode: any) => serverBarcode('c7', barcode.code)?.isClosed)).toEqual([true, true]);
+    expect(pickupKeys()).toEqual([key('ZZS0301'), key('ZZS0302')].sort());
+    expect(Object.values(getAt(MIRROR) || {}).flatMap((entry: any) => Object.keys(entry)).sort()).toEqual([key('ZZS0301'), key('ZZS0302')].sort());
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it.each([[1, 'the first'], [2, 'the second']])('reopen ៖ write %i (%s of its two equal pickup writes) is lost ➜ the other one removed the key and recovery closes the journal', async (lost) => {
+    seedItem('r1', ['ZZR0301'], ['ZZR0301']);
+    await pickup.capturePickupContext(DAY);
+    loadViewsFromServer();
+    const adapter: any = firebaseState.fb;
+    const run = adapter.runTransaction;
+    let seen = 0;
+    adapter.runTransaction = (ref: any, updater: any) => (ref.path === PICKUP + '/' + DAY && ++seen === lost
+        ? Promise.reject(new Error('network request failed')) : run(ref, updater));
+    expect(await toggleCloseStatus('r1')).toBe(true);
+    await sleep(60);
+    expect(seen, 'លក្ខខណ្ឌមុន ៖ ការបើកវិញសរសេរ «យករួច» ពីរដង').toBeGreaterThanOrEqual(2);
+    expect(serverBarcode('r1', 'ZZR0301')?.isClosed).toBe(false);
+    expect(pickupKeys()).toEqual([]);
+    expect(pickupCount()).toBe(0);
+    await pickup.resumePickupIntents();
+    await sleep(30);
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(pickupKeys()).toEqual([]);
 });
 
 // Review of A679 ៖ a whole-row close re-writes the keys the server verdict names and, beside them, reverts from truth a key its own

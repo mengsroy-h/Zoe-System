@@ -25,6 +25,7 @@ import * as exportView from '../../../../ZoeW/src/features/export';
 import * as moreMenu from '../../../../ZoeW/src/ui/more-menu';
 import * as sessionRules from '../../../../ZoeW/src/core/session-verification';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
+import { TRASH_FINAL_CONFIRM_NOTE } from '../../../../ZoeW/src/core/text';
 import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
 import { clearHistory } from '../../../../ZoeW/src/features/clear-history';
@@ -227,6 +228,7 @@ describe('កន្លែងដែលសួរទាំង ៧', () => {
     const today = getFormattedDate();
     const row = () => ({ id: 'row_1', scanDate: today, phone: '081000101', isClosed: false, createdAt: 1, barcodes: [{ code: 'A1', isClosed: false, cod: 1, dod: 0 }, { code: 'A2', isClosed: false, cod: 0, dod: 2 }] }) as any;
     const joined = () => { const r = row(); r.barcodes.push({ code: 'A3', isClosed: false, cod: 9, dod: 0 }); return r; };
+    const signedRow = () => { const r = row(); r.barcodes[1].ztoSignedAt = Date.now(); return r; };
     const day = (n: number) => ({ packagesPickedUp: n, countedPickups: { A1: true } }) as any;
     let live: any;
 
@@ -256,9 +258,11 @@ describe('កន្លែងដែលសួរទាំង ៧', () => {
         { name: 'បិទ Barcode', go: () => toggleIndividualBarcodeClose('row_1', 'A1'), done: () => toasts.some((t) => t.includes('ស្ថានភាព Barcode (A1)')),
             changes: [['ឧបករណ៍ផ្សេងបិទហើយ', () => { const r = row(); r.barcodes[0].isClosed = true; dataState.scanHistory = [r]; }], ['Barcode ត្រូវដក', () => { const r = row(); r.barcodes.shift(); dataState.scanHistory = [r]; }]] },
         { name: 'លុបជួរ', go: () => deleteSingleItem('row_1'), done: () => toasts.some((t) => t.includes('ការលុបមិនបានបញ្ចប់ទេ')),
-            changes: [['ជួរត្រូវលុប', () => { dataState.scanHistory = []; }], ['លុបនេះលែងស្តារបាន', () => { dataState.scanHistory = [{ ...row(), restoreBlocked: true }]; }], ['កញ្ចប់ថ្មីចូលជួរនេះ', () => { dataState.scanHistory = [joined()]; }]] },
+            changes: [['ជួរត្រូវលុប', () => { dataState.scanHistory = []; }], ['លុបនេះលែងស្តារបាន', () => { dataState.scanHistory = [{ ...row(), restoreBlocked: true }]; }],
+                ['កញ្ចប់ថ្មីចូលជួរនេះ', () => { dataState.scanHistory = [joined()]; }], ['ZTO ប្រាប់ថា Sign រួច', () => { dataState.scanHistory = [signedRow()]; }]] },
         { name: 'លុបតាមតម្រង', go: () => clearHistory(), done: () => toasts.some((t) => t.includes('មិនអាចលុបប្រវត្តិបានទេ')),
-            changes: [['កំពុងលុបរួចហើយ', () => { dataState.clearHistoryInFlight = true; }], ['លុបនេះលែងស្តារបាន', () => { dataState.scanHistory = [{ ...row(), restoreBlocked: true }]; }], ['កញ្ចប់ថ្មីចូលជួរដែលសួរ', () => { dataState.scanHistory = [joined()]; }]] },
+            changes: [['កំពុងលុបរួចហើយ', () => { dataState.clearHistoryInFlight = true; }], ['លុបនេះលែងស្តារបាន', () => { dataState.scanHistory = [{ ...row(), restoreBlocked: true }]; }],
+                ['កញ្ចប់ថ្មីចូលជួរដែលសួរ', () => { dataState.scanHistory = [joined()]; }], ['ZTO ប្រាប់ថា Sign រួច', () => { dataState.scanHistory = [signedRow()]; }]] },
         { name: 'លុបជួរស្កេន', go: () => clearScanQueue(), done: () => scanQueueState.rows.length === 0,
             changes: [['ស្កេនថ្មីចូលជួរ', () => { enqueueScannedBarcodes(['Q1000000003']); }], ['ចំនួនដដែល តែលេខផ្សេង', () => { resetScanQueue(); enqueueScannedBarcodes(['Q1000000001', 'Q1000000004']); }]] },
         { name: 'Reset ចំនួនយករួច', go: () => resetPickupStats(), done: () => toasts.some((t) => t.includes('មិនអាច Reset បានទេ')),
@@ -335,6 +339,20 @@ describe('កន្លែងដែលសួរទាំង ៧', () => {
             await settle();
         }
     });
+
+    it.each([['លុបជួរ', () => deleteSingleItem('row_1')], ['លុបតាមតម្រង', () => clearHistory()]] as [string, () => unknown][])(
+        '⛔ %s ៖ មានកញ្ចប់ Sign រួច ➜ សំណួរប្រាប់មុនថាស្តារវិញមិនបាន · មិនទាន់ Sign ➜ មិនប្រាប់', async (_name, go) => {
+            for (const signed of [false, true, false]) {
+                step(() => { dataState.scanHistory = [signed ? signedRow() : row()]; });
+                step(() => { void go(); });
+                await settle();
+                expect(modalIsOpen('askModal')).toBe(true);
+                expect(byId('askModal').textContent!.includes(TRASH_FINAL_CONFIRM_NOTE.trim()), String(signed)).toBe(signed);
+                step(() => byId('askCancelBtn').click());
+                await settle();
+                expect(modalIsOpen('askModal')).toBe(false);
+            }
+        });
 
     it('focus នៅវាលអត្ថបទ ➜ «ត្រឡប់ក្រោយ» មិនបើក keyboard លើទូរសព្ទ/iPad', async () => {
         const input = document.createElement('input');

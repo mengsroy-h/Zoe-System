@@ -276,6 +276,38 @@ for (const kind of ['firebase', 'supabase']) {
             expect(collectedOf(b)[day][KEY]).toEqual({ c: 7.5, d: 0.5 });
             expect(holders(b)).toEqual([day]);
         });
+
+        it('ថ្ងៃនៃ closedAt ក្រៅបង្អួច ៧ ថ្ងៃ ហើយ memory មិនស្គាល់ ➜ នៅតែទទួលតម្លៃថ្មី', async () => {
+            const at = getServerNow() - 9 * 86400000;
+            const day = getZoneDateKey(at, 0);
+            expect(days()).not.toContain(day);
+            const closed = item(7.5, true);
+            closed.barcodes[0].closedAt = at;
+            const tree = { [HISTORY]: { item1: closed }, [COLLECTED]: { ...bigRoot({}), [day]: { [KEY]: { c: 5, d: 0 } } } };
+            const view = clone(tree[COLLECTED]);
+            delete view[day];
+            const b = await backendFor(kind, tree, view);
+            expect(await syncCollectedValueForBarcode('item1', CODE)).toBe(true);
+            expect(collectedOf(b)[day][KEY]).toEqual({ c: 7.5, d: 0.5 });
+            expect(holders(b)).toEqual([day]);
+        });
+
+        it('⛔ transaction មួយមិនបានចុះ (committed: false) ➜ មិនរាយការណ៍ថាបានរក្សាទុក', async () => {
+            const day = days()[0];
+            const tree = { [HISTORY]: { item1: item(9, true) }, [COLLECTED]: bigRoot({ [day]: { c: 5, d: 0 } }) };
+            const b = await backendFor(kind, tree, tree[COLLECTED]);
+            const run = (firebaseState.fb as any).runTransaction;
+            let refused = 0;
+            (firebaseState.fb as any).runTransaction = async (ref: any, fn: any, options: any) => {
+                if (!String(ref.path ?? ref).includes(day + '/' + KEY)) return run(ref, fn, options);
+                refused++;
+                return { committed: false, snapshot: { val: () => ({ c: 5, d: 0 }) } };
+            };
+            expect(await syncCollectedValueForBarcode('item1', CODE)).toBeNull();
+            expect(refused).toBeGreaterThan(0);
+            expect(collectedOf(b)[day][KEY]).toEqual({ c: 5, d: 0 });
+        });
+
         it('ឧបករណ៍ ២ ៖ បើក barcode វិញ (លុប key) មុន transaction យើងចុះ ➜ server សម្រេច ៖ មិនបង្កើតឡើងវិញ', async () => {
             const day = days()[0];
             const tree = { [HISTORY]: { item1: item(9, true) }, [COLLECTED]: bigRoot({ [day]: { c: 5, d: 0 } }) };

@@ -246,6 +246,7 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
     if (!isPinFlowPending()) securityState.pinTargetAction = null;
     uiState.pendingRestoreId = null;
     uiState.pendingPermanentDeleteId = null;
+    uiState.askQuestion = null;
     pendingHistoryPatches.clear();
     dataState.historyPatchFlushInFlight = false;
     pendingRegistryReleases.clear();

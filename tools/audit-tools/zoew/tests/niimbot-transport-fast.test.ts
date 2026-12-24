@@ -16,10 +16,19 @@ let bluetoothOn: boolean | Error = true;
 let asked = 0;
 let onInitialize: () => void = () => {};
 let chooserCancelled = false;
+const NIIMBOT = 'e7810a71-73ae-499d-8c15-faa9aef0c3f2';
+const CHANNEL = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
+const service = (uuid: string, characteristic: string, properties: Record<string, boolean> = { notify: true, writeWithoutResponse: true }) => ({ uuid, characteristics: [{ uuid: characteristic, properties }] });
+let services: ReturnType<typeof service>[] = [];
+let channel: string[] = [];
+let lost: (() => void) | null = null;
+let refusePriority = false;
+let android = true;
+const dropped: string[] = [];
 
 vi.mock('../../../../ZoeW/src/platform/native', async (orig) => ({
     ...(await orig<typeof import('../../../../ZoeW/src/platform/native')>()),
-    isNativeAndroid: () => true
+    isNativeAndroid: () => android
 }));
 
 vi.mock('@capacitor-community/bluetooth-le', () => ({
@@ -28,15 +37,12 @@ vi.mock('@capacitor-community/bluetooth-le', () => ({
         initialize: async () => { onInitialize(); },
         isEnabled: async () => { if (bluetoothOn instanceof Error) throw bluetoothOn; return bluetoothOn; },
         requestDevice: async () => { asked++; if (chooserCancelled) throw new Error('requestDevice cancelled'); return { deviceId: 'dev-1', name: 'B1-TEST' }; },
-        connect: async () => {},
-        disconnect: async () => {},
-        getServices: async () => [{
-            uuid: 'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-            characteristics: [{ uuid: 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f', properties: { notify: true, writeWithoutResponse: true } }]
-        }],
+        connect: async (_id: string, onLost: () => void) => { lost = onLost; },
+        disconnect: async (id: string) => { dropped.push(id); },
+        getServices: async () => services,
         getMtu: async () => { if (mtu instanceof Error) throw mtu; return mtu; },
-        requestConnectionPriority: async (_id: string, p: number) => { priorities.push(p); },
-        startNotifications: async (_d: string, _s: string, _c: string, cb: (v: DataView) => void) => { notify = cb; },
+        requestConnectionPriority: async (_id: string, p: number) => { priorities.push(p); if (refusePriority) throw new Error('not supported'); },
+        startNotifications: async (_d: string, s: string, c: string, cb: (v: DataView) => void) => { channel = [s, c]; notify = cb; },
         writeWithoutResponse: async (_d: string, _s: string, _c: string, v: DataView) => {
             if (writes.length === failWriteAt) { failWriteAt = -1; throw new Error('write failed'); }
             const bytes = new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength));
@@ -121,10 +127,29 @@ beforeEach(() => {
     asked = 0;
     onInitialize = () => {};
     chooserCancelled = false;
+    services = [service(NIIMBOT, CHANNEL)];
+    channel = [];
+    lost = null;
+    refusePriority = false;
+    android = true;
+    dropped.length = 0;
 });
 
 afterEach(() => {
     vi.useRealTimers();
+});
+
+describe('ផ្លូវភ្ជាប់តាមឧបករណ៍', () => {
+    it('APK ➜ Bluetooth របស់ទូរស័ព្ទ · browser ដែលមាន Web Bluetooth ➜ client web · គ្មានទាំងពីរ ➜ គ្មាន client', async () => {
+        const kind = async () => { const client = await createNiimbotClient(); return client && (client instanceof lib.NiimbotBluetoothClient ? 'web' : client.getType()); };
+        expect(await kind()).toBe('capacitor-ble');
+        android = false;
+        vi.stubGlobal('navigator', Object.create(window.navigator, { bluetooth: { value: { requestDevice: async () => {} } } }));
+        expect(await kind()).toBe('web');
+        vi.stubGlobal('navigator', Object.create(window.navigator, { bluetooth: { value: undefined } }));
+        expect(await kind()).toBeNull();
+        vi.unstubAllGlobals();
+    });
 });
 
 describe('ផ្នែកសុទ្ធ', () => {
@@ -251,6 +276,69 @@ describe('APK ៖ ផ្ញើតាម BleClient ពិត (NiimBlue ពិត)
         expect(priorities).toEqual([1, 0, 1]);
         vi.useRealTimers();
         await client.disconnect();
+    });
+
+    it('ទូរស័ព្ទមិនព្រម Bluetooth លឿន ➜ ព្រីនបន្តបាន ហើយសាកសុំម្តងទៀតពេលព្រីនបន្ទាប់', async () => {
+        refusePriority = true;
+        const { client, link } = await connected(true);
+        expect(priorities).toEqual([1]);
+        link!.linkBusy();
+        expect(priorities).toEqual([1, 1]);
+        await client.sendPacketWaitResponse(lib.PacketGenerator.pageEnd());
+        expect(writes).toHaveLength(1);
+        await client.disconnect();
+    });
+
+    it('ផ្តាច់ដោយដៃ ➜ ផ្តាច់ម៉ាស៊ីនតែម្តង ហើយលែងផ្ញើអ្វីទៅវា', async () => {
+        const { client } = await connected(true);
+        expect([client.isConnected(), dropped]).toEqual([true, []]);
+        await client.disconnect();
+        expect([client.isConnected(), dropped]).toEqual([false, ['dev-1']]);
+        await client.disconnect();
+        expect(dropped).toEqual(['dev-1']);
+        await expect(client.sendRaw(lib.PacketGenerator.pageEnd().toBytes())).rejects.toThrow('Channel is closed');
+        expect(writes).toEqual([]);
+    });
+
+    it('ម៉ាស៊ីនបិទខ្លួនឯង ➜ App ដឹងភ្លាមម្តង · សញ្ញាចាស់ក្រោយភ្ជាប់ថ្មីមិនផ្តាច់ការភ្ជាប់ថ្មី', async () => {
+        const { client } = await connected(true);
+        let told = 0;
+        client.on('disconnect', () => { told++; });
+        const drop = lost!;
+        drop();
+        expect([client.isConnected(), told]).toEqual([false, 1]);
+        drop();
+        expect(told).toBe(1);
+        await expect(client.sendRaw(lib.PacketGenerator.pageEnd().toBytes())).rejects.toThrow('Channel is closed');
+        await client.connect();
+        expect([client.isConnected(), told]).toEqual([true, 1]);
+        await client.disconnect();
+    });
+
+    it('ម៉ាស៊ីនមានសេវាច្រើន ➜ ជ្រើសសេវា Niimbot មុន · សេវាគ្មានផ្លូវសរសេរ ➜ ប្រាប់ និងផ្តាច់', async () => {
+        const other = '12345678-1111-2222-3333-444444444444';
+        services = [service('0000180a-0000-1000-8000-00805f9b34fb', 'sig'), service(other, 'other'), service(NIIMBOT, CHANNEL)];
+        const { client } = await connected(false);
+        expect(channel).toEqual([NIIMBOT, CHANNEL]);
+        await client.disconnect();
+        services = [service(NIIMBOT, CHANNEL, { notify: true }), service(other, 'other')];
+        await client.connect();
+        expect(channel).toEqual([other, 'other']);
+        await client.disconnect();
+        dropped.length = 0;
+        services = [service('0000180a-0000-1000-8000-00805f9b34fb', 'sig')];
+        await expect(client.connect()).rejects.toThrow('Suitable device characteristic not found');
+        expect([client.isConnected(), dropped]).toEqual([false, ['dev-1']]);
+    });
+
+    it('ម៉ាស៊ីនសុំផ្តាច់ពេលសួរព័ត៌មាន ➜ ការភ្ជាប់ត្រូវបិទ', async () => {
+        const { client } = await connected(false);
+        await client.disconnect();
+        dropped.length = 0;
+        vi.spyOn(lib.NiimbotAbstractClient.prototype, 'negotiateAndGetPrinterInfo').mockImplementation(async (refused?: () => void) => { refused?.(); });
+        await client.connect();
+        await vi.waitFor(() => expect(dropped).toEqual(['dev-1']));
+        expect(client.isConnected()).toBe(false);
     });
 });
 

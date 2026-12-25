@@ -1,0 +1,20 @@
+// Temporary QA lab: an old bin row that can never be purged (its barcode is also in the history) - how often does the app speak about it? Fake data only, never merged.
+import { scan } from './kit.mjs';
+import { call, device, sleep, startWorld, stopWorld, tap, until, visible, world } from './world.mjs';
+import { fire, fireDevice, startFire, stopFire } from './fire.mjs';
+const KIND = process.env.LAB_BACKEND || 'supabase'; const D = process.env.LAB_DEVICES || 'pc-chrome'; const MIN = Number(process.env.LAB_MIN || 3.3);
+const W = KIND === 'firebase' ? await startFire() : await startWorld(); const root = (x) => W.root(x); const DAY = 86400000;
+const write = async (r, id, v) => { if (KIND === 'firebase') { const x = await fire.owner(r + '/' + encodeURIComponent(id) + '.json', 'PUT', v); if (!x.ok) throw new Error('seed ' + x.status); } else await world.query('insert into public.zoe_docs (tenant_id, root, key, val) values ($1, $2, $3, $4)', [world.tenant, r, id, JSON.stringify(v)]); };
+const s = await (KIND === 'firebase' ? fireDevice(D) : device(D)); const p = s.page;
+await call(s, 'switchAppPage', 'entry'); await scan(p, '7716120000000'); await until(() => visible(s, 'phoneModal'), 6000); await p.fill('#modalPhoneInput', '0961000000'); await p.fill('#modalCodInput', '1'); await sleep(400); await tap(s, '#phoneModalConfirmBtn');
+await until(async () => Object.keys((await root('zoew_scan_history_cod_dod')) || {}).length === 1, 9000);
+const now = Date.now(); const at = now - 60 * DAY; const id = String(at) + '_1'; const b = { code: '7716120000000', createdAt: at, cod: 1, dod: 0, isDeducted: true, isClosed: false, locker: 'A5' };
+const one = Object.values(await root('zoew_scan_history_cod_dod'))[0]; const list = Array.isArray(one.barcodes);
+await p.evaluate(() => { window.__said = []; const seen = new Set(); const t0 = performance.now(); setInterval(() => { for (const x of (window.uiState.toasts || [])) { if (seen.has(x.id)) continue; seen.add(x.id); window.__said.push([Math.round((performance.now() - t0) / 1000), x.msg]); } }, 60); });
+await write('zoew_recently_deleted_cod_dod', id, { id, phone: '0961000001', time: '08:00:00 (2026-10-01)', scanDate: '2026-10-01', createdAt: at, deletedAt: now - 40 * DAY, deletedBy: 'user', trashReason: 'delete', count: 1, cod: 1, dod: 0, price: 1, isClosed: false, isCalled: false, isFromDeletion: true, barcode: b.code, barcodes: list ? [b] : { 0: b } });
+if (!await until(() => p.evaluate(() => (window.dataState.deletedItems || []).length === 1), 9000)) throw new Error('bin row not seen');
+await sleep(MIN * 60000);
+const said = await p.evaluate(() => window.__said); const about = said.filter((x) => /ធុងសំរាម/.test(x[1]));
+console.log('note  ' + KIND + ' ' + D + ' ' + MIN + ' min: bin rows left ' + await p.evaluate(() => window.dataState.deletedItems.length) + ' · messages about the bin ' + about.length + ' at ' + JSON.stringify(about.map((x) => x[0])) + ' ' + JSON.stringify([...new Set(about.map((x) => x[1]))]));
+console.log((about.length <= 1 ? 'PASS' : 'FAIL') + '  a row that waits is not announced every minute'); console.log('TOTAL pass=' + (about.length <= 1 ? 1 : 0) + ' fail=' + (about.length <= 1 ? 0 : 1));
+if (KIND === 'firebase') await stopFire(); else await stopWorld(); process.exit(0);

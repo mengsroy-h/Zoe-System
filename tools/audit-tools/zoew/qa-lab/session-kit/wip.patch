@@ -275,7 +275,7 @@ index 581b5c3..6cf2a03 100644
      let result;
      try {
 diff --git a/ZoeW/src/services/supabase-rtdb.ts b/ZoeW/src/services/supabase-rtdb.ts
-index d11064f..001675f 100644
+index d11064f..d673013 100644
 --- a/ZoeW/src/services/supabase-rtdb.ts
 +++ b/ZoeW/src/services/supabase-rtdb.ts
 @@ -129,13 +129,12 @@ export function toCanonical(value, where, depth?) {
@@ -305,7 +305,7 @@ index d11064f..001675f 100644
          numKeys++;
          if (allIntegerKeys && ARRAY_KEY_RE.test(key)) maxKey = Math.max(maxKey, Number(key));
          else allIntegerKeys = false;
-@@ -188,6 +189,14 @@ export function setAt(node, segs, value) {
+@@ -188,6 +189,13 @@ export function setAt(node, segs, value) {
      return Object.keys(base).length ? base : null;
  }
  
@@ -313,14 +313,13 @@ index d11064f..001675f 100644
 +    if (a === b) return true;
 +    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
 +    const keys = Object.keys(a);
-+    return keys.length === Object.keys(b).length
-+        && keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && sameNode(a[key], b[key]));
++    return keys.length === Object.keys(b).length && keys.every((key) => sameNode(a[key], b[key]));
 +}
 +
  function cloneCanonical(node) {
      return node === null || typeof node !== 'object' ? node : JSON.parse(JSON.stringify(node));
  }
-@@ -235,7 +244,7 @@ class SbSnapshot {
+@@ -235,7 +243,7 @@ class SbSnapshot {
          this._node = node === undefined ? null : node;
      }
      val() {
@@ -329,7 +328,7 @@ index d11064f..001675f 100644
      }
      exportVal() {
          return this.val();
-@@ -749,7 +758,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
+@@ -749,7 +757,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
          let docs = target.get(root);
          const entry = docs && docs.get(key);
          if (entry && seq < entry.s) return false;
@@ -338,7 +337,7 @@ index d11064f..001675f 100644
          if (!docs) { docs = new Map(); target.set(root, docs); }
          if (value === null) docs.set(key, { v: null, s: seq });
          else docs.set(key, { v: value, s: seq });
-@@ -819,11 +828,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
+@@ -819,11 +827,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
      const fireListener = (l, getDoc?) => {
          if (closed || !ready || l.cancelled || !listeners.has(l)) return;
          const node = sbRangeNode(valueAt(l.path, getDoc), l.range);
@@ -353,7 +352,7 @@ index d11064f..001675f 100644
      };
  
      const notify = () => {
-@@ -1043,6 +1051,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
+@@ -1043,6 +1050,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                          || !Object.prototype.hasOwnProperty.call(doc, 'v') || canonicalJson(doc.v) !== canonicalJson(expected.get(key))) return true;
                      seen.add(key); return false;
                  })) throw new SbRpcError('purge effects unreadable', 'bad_response', 0, '');
@@ -362,6 +361,21 @@ index d11064f..001675f 100644
              }
              if (!closed && epoch === sessionEpoch && row.scope === authScope && row.topic === tenantTopic) noteServerTime(data.now, t0, wallStarted);
          } catch (error) {
+diff --git a/tools/audit-tools/emu/supabase-adapter-parity-test.js b/tools/audit-tools/emu/supabase-adapter-parity-test.js
+index 227a546..5733f66 100644
+--- a/tools/audit-tools/emu/supabase-adapter-parity-test.js
++++ b/tools/audit-tools/emu/supabase-adapter-parity-test.js
+@@ -191,6 +191,10 @@ async function scenario(api) {
+         .then(() => api.get(api.ref('sbp_t1/o'))).then((snap) => { const keys = []; snap.forEach((c) => { keys.push(c.key); }); return keys; }));
+     await step('int keys with hole ➜ array', () => api.set(api.ref('sbp_t1/e'), { 0: 'x', 1: 'y', 3: 'z' }));
+     await step('delete array element', () => api.update(api.ref('sbp_t1'), { 'e/1': null }));
++    await step('tx on array with hole', () => api.tx(api.ref('sbp_t1/e'), (v) => { if (v) v.push('w'); return v; }).then(txOut), { immediate: false });
++    await step('set array with hole', () => { const list = ['p']; list[2] = 'q'; return api.set(api.ref('sbp_t1/e'), list); });
++    await step('array with undefined ➜ throw', () => api.set(api.ref('sbp_t1/e'), ['p', undefined]));
++    await step('get array with hole', () => api.get(api.ref('sbp_t1/e')).then(snapVal));
+     await step('empty object ➜ null', () => api.set(api.ref('sbp_t1/f'), {}));
+     await step('nested nulls/empties', () => api.set(api.ref('sbp_t1/g'), { x: null, y: {}, z: { w: null } }));
+     await step('increment new', () => api.set(api.ref('sbp_t1/h/count'), api.increment(2)));
 diff --git a/tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts b/tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts
 index 68d61b2..e87fe58 100644
 --- a/tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts
@@ -615,6 +629,20 @@ index 68d61b2..e87fe58 100644
          expect(uiState.toasts.map((t: any) => String(t.msg))).toEqual([expect.stringMatching(/PIN និងស្ថានភាពចូលប្រព័ន្ធនៅដដែល/)]);
          expect([vi.mocked(clearRememberedSession).mock.calls.length, firebaseState.authGeneration - generation, appLocalStore.getItem('zoew_security_pin_hash')]).toEqual([0, 0, 'pin:482915']);
      } finally { remove.mockRestore(); }
+diff --git a/tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts b/tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts
+index 57e4d5c..af6ece1 100644
+--- a/tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts
++++ b/tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts
+@@ -209,6 +209,9 @@ beforeEach(() => {
+         return read(input, init);
+     }));
+     vi.stubGlobal('confirm', () => true);
++    // ម៉ោងរង់ចាំខ្លី (ការសម្រាករបស់ `retryAsync()` និង `wait()` ក្នុងឯកសារនេះ) ដើរលឿន ១០០ ដងស្មើគ្នា ⛔ ពិដាន `dbOp` 15 វិ. នៅតាមម៉ោងពិត
++    const pause = globalThis.setTimeout;
++    vi.stubGlobal('setTimeout', (run: () => void, ms = 0, ...rest: unknown[]) => pause(run, ms > 0 && ms < 15000 ? ms / 100 : ms, ...rest as []));
+     firebaseState.authGeneration++;
+ });
+ 
 diff --git a/tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts b/tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts
 index d53a5ca..442e469 100644
 --- a/tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts
@@ -862,10 +890,10 @@ index ac565a0..c48a867 100644
 +});
 diff --git a/tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts b/tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts
 new file mode 100644
-index 0000000..e545c1f
+index 0000000..74ff374
 --- /dev/null
 +++ b/tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,155 @@
 +import { webcrypto } from 'node:crypto';
 +import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 +import * as purgeProof from '../../../../ZoeW/src/domain/registry-purge-proof';
@@ -908,13 +936,13 @@ index 0000000..e545c1f
 +    { r: TRASH, k: 'trash1', v: { id: 'trash1', phone: '011' }, s: 1 }, { r: TRASH, k: 'trash2', v: { id: 'trash2', phone: '012' }, s: 2 },
 +    { r: REGISTRY, k: 'PURGED0', v: { birth: 1000 }, s: 3 }, { r: REGISTRY, k: 'PURGED1', v: { birth: 1001 }, s: 4 }, { r: REGISTRY, k: 'KEPT', v: { birth: 7 }, s: 5 }];
 +
-+async function open(execute: (args: any, tries: number) => Promise<any>) {
++async function open(execute: (args: any, tries: number) => Promise<any>, status?: (args: any) => Promise<any>) {
 +    let pulls = 0, tries = 0, releasePull: null | (() => void) = null, hold = false;
 +    const later: any[] = [];
 +    const transport = { ping: async () => {}, subscribe: () => () => {}, rpc: async (fn: string, args: any) => {
 +        if (fn === 'zoe_now') return Date.now();
 +        if (fn === 'zoe_write_v2') return { ok: true, seq: 50, docs: args.p_ops.map((op: any) => ({ r: op.p[0], k: op.p[1], v: op.v, s: 50 })), now: Date.now() };
-+        if (fn === 'zoe_purge_status_v1') return { ok: true, seq: 5, docs: [], now: Date.now(), purge: await binding(args.p_ops, args.p_op_id, 'unknown', 'none') };
++        if (fn === 'zoe_purge_status_v1') return status ? status(args) : { ok: true, seq: 5, docs: [], now: Date.now(), purge: await binding(args.p_ops, args.p_op_id, 'unknown', 'none') };
 +        if (fn === 'zoe_purge_execute_v1') return execute(args, ++tries);
 +        if (fn === 'zoe_read') return { docs: [], now: Date.now() };
 +        pulls++;
@@ -975,8 +1003,12 @@ index 0000000..e545c1f
 +        } finally { lab.db.close('test'); }
 +    });
 +
-+    it('⛔ ចម្លើយ replayed (seq = ចុងក្រោយរបស់ហាង) ➜ មិនកត់ការលុប ៖ ជួរដែលកើតចន្លោះនោះមិនត្រូវបិទបាំង', async () => {
-+        const lab = await open((args) => applied(args, { seq: 30, replayed: true }));
++    it.each([
++        ['ចម្លើយ replayed', (args: any) => applied(args, { seq: 30, replayed: true }), undefined],
++        ['ប្រតិបត្តិការផ្សេងលុបមុន (release-set)', async (args: any) => applied(args, { seq: 30, purge: await binding(args.p_ops, args.p_op_id, 'applied', 'release-set') }), undefined],
++        ['ចម្លើយបាត់ ហើយ status ឆ្លើយថាបានធ្វើ', async () => { throw new SbNetworkError('Load failed'); }, (args: any) => applied(args, { seq: 30 })]
++    ])('⛔ %s (seq = ចុងក្រោយរបស់ហាង) ➜ មិនកត់ការលុប ៖ ជួរដែលកើតចន្លោះនោះមិនត្រូវបិទបាំង', async (_name, execute, status) => {
++        const lab = await open(execute, status);
 +        try {
 +            lab.holdPulls();
 +            await lab.db.update(lab.db.ref(), patch(operations()));

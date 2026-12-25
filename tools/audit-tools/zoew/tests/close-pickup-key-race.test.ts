@@ -14,7 +14,7 @@ import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import * as pickup from '../../../../ZoeW/src/domain/pickup';
-import { healPickupKeysLeftRow } from '../../../../ZoeW/src/domain/collected';
+import { healPickupKeysLeftRow, reconcileCollectedHistory } from '../../../../ZoeW/src/domain/collected';
 import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
@@ -36,7 +36,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const key = (code: string) => barcodeRegistryKey(code);
 
 const lab = { store: {} as Record<string, any>, hang: [] as string[], txGate: null as null | ((path: string) => Promise<void> | null),
-    getGate: null as null | ((path: string) => Promise<void> | null), getFail: false, getHang: false };
+    getGate: null as null | ((path: string) => Promise<void> | null), getFail: false, getHang: false,
+    updateGate: null as null | ((paths: string[]) => Promise<void> | null) };
 
 const clone = <T>(value: T): T => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 const split = (path: string) => String(path || '').split('/').filter(Boolean);
@@ -77,6 +78,8 @@ function makeFb() {
         update: async (ref: any, updates: any) => {
             const paths = Object.keys(updates).map((k) => [ref.path, k].filter(Boolean).join('/'));
             if (paths.some(hangs)) return new Promise(() => {});
+            const held = lab.updateGate ? lab.updateGate(paths) : null;
+            if (held) await held;
             await sleep(1);
             paths.forEach((path, i) => {
                 let value = updates[Object.keys(updates)[i]];
@@ -145,6 +148,7 @@ beforeEach(() => {
     lab.getGate = null;
     lab.getFail = false;
     lab.getHang = false;
+    lab.updateGate = null;
     appLocalStore.clear();
     appLocalStore.setItem('zoew_firebase_config', SHOP_CONFIG);
     dbListenerPendingPaths.clear();
@@ -565,4 +569,259 @@ it('A679 review ៖ whole-row close · the original optimistic write lands after
     expect(pickupKeys()).toEqual([key('ZZT0001'), key('ZZT0002')].sort());
     expect(pickupCount()).toBe(2);
     expect((getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones).toEqual({ [PHONE]: 2 });
+});
+
+// A932 ៖ the close writes the collected money of its barcode (`zoew_daily_collected_cod_dod/<day>/<key>`) after its history commit.
+// When that write reached the server after another device had Removed the barcode (a slow line, or a page that died and whose
+// unfinished write is sent again by the next one), the entry came back and stayed until the retention took the day away ➜
+// «💵 ចំណូលប្រចាំថ្ងៃ» counted money of a parcel that sits deducted in the bin. Every collected write is now followed by one look at where the barcode sits on the server.
+const mirrorLeaves = () => Object.entries(getAt(MIRROR) || {}).flatMap(([day, set]: [string, any]) =>
+    Object.entries(set || {}).map(([leaf, value]: [string, any]) => [day, leaf, value.c, value.d])).sort();
+const dropLeaf = (code: string) => Object.keys(getAt(MIRROR) || {}).forEach((day) => setAt(MIRROR + '/' + day + '/' + key(code), null));
+const toastTexts = () => uiState.toasts.map((toast: any) => String(toast.msg));
+const NOT_SYNCED = 'ចំណូលប្រចាំថ្ងៃមិនទាន់ Sync ពេញលេញ';
+
+/** Takes the barcode out of its row, as every device does before it writes the copy; returns what the row held. */
+function takeFromRow(id: string, code: string) {
+    const row = getAt(HISTORY + '/' + id), kept = row.barcodes.filter((b: any) => b.code !== code);
+    setAt(HISTORY + '/' + id, kept.length ? { ...row, barcodes: kept, count: kept.length } : null);
+    return { row, barcode: row.barcodes.find((b: any) => b.code === code) };
+}
+/** Where another device can have put the closed barcode while the collected write of this device was on its way. */
+const elsewhere: Record<string, (id: string, code: string) => void | Promise<void>> = {
+    'removed': async (id, code) => { await removeOnOtherDevice(id, code); dropLeaf(code); },
+    'deleted, copy under another id': (id, code) => {
+        const { row, barcode } = takeFromRow(id, code);
+        setAt(TRASH + '/copy_' + id, { ...row, id: 'copy_' + id, trashReason: 'delete', isFromDeletion: true, deletedAt: NOW, barcodes: [{ ...barcode, isFromDeletion: true }] });
+    },
+    'cleaned up, copy under another id': (id, code) => {
+        const { row, barcode } = takeFromRow(id, code);
+        setAt(TRASH + '/copy_' + id, { ...row, id: 'copy_' + id, trashReason: 'pickup', isFromDeletion: true, deletedAt: NOW, barcodes: [{ ...barcode, isFromDeletion: true }] });
+    },
+    'between its row and the bin': (id, code) => { takeFromRow(id, code); },
+    'in a bin copy that names no reason': (id, code) => {
+        const { row, barcode } = takeFromRow(id, code);
+        setAt(TRASH + '/copy_' + id, { ...row, id: 'copy_' + id, isFromDeletion: false, deletedAt: NOW, barcodes: [barcode] });
+    },
+    'removed, restored to another customer row': (id, code) => {
+        const { row, barcode } = takeFromRow(id, code);
+        dropLeaf(code);
+        setAt(HISTORY + '/back_' + id, { ...row, id: 'back_' + id, barcodes: [{ ...barcode, closedAt: NOW - 26 * H }], count: 1 });
+        setAt(MIRROR + '/' + getZoneDateKey(NOW - 26 * H, 0) + '/' + key(code), { c: barcode.cod, d: barcode.dod });
+    },
+    'removed, restored and opened again': (id, code) => {
+        const { row, barcode } = takeFromRow(id, code);
+        dropLeaf(code);
+        const { closedAt: _closedAt, ...open } = barcode;
+        setAt(HISTORY + '/back_' + id, { ...row, id: 'back_' + id, isClosed: false, barcodes: [{ ...open, isClosed: false }], count: 1 });
+    },
+    'removed, its restore not finished': (id, code) => {
+        const { row, barcode } = takeFromRow(id, code);
+        dropLeaf(code);
+        const claim = { restoreClaimId: 'rm_' + id, restoreClaimToken: 'restore-token', restoreAddedCodes: [code] };
+        setAt(HISTORY + '/back_' + id, { ...row, id: 'back_' + id, barcodes: [barcode], count: 1, ...claim });
+        setAt(TRASH + '/rm_' + id, { ...row, id: 'rm_' + id, trashReason: 'remove', isFromDeletion: false, deletedAt: NOW, barcodes: [{ ...barcode, isDeducted: true }],
+            restoreClaim: { token: 'restore-token', targetId: 'back_' + id, at: NOW } });
+    }
+};
+const today = getZoneDateKey(NOW, 0);
+const rightLeaf: Record<string, (code: string) => any[]> = {
+    'removed': () => [],
+    'deleted, copy under another id': (code) => [[today, key(code), 4, 1]],
+    'cleaned up, copy under another id': (code) => [[today, key(code), 4, 1]],
+    'between its row and the bin': (code) => [[today, key(code), 4, 1]],
+    'in a bin copy that names no reason': (code) => [[today, key(code), 4, 1]],
+    'removed, restored to another customer row': (code) => [[getZoneDateKey(NOW - 26 * H, 0), key(code), 4, 1]],
+    'removed, restored and opened again': () => [],
+    'removed, its restore not finished': () => []
+};
+
+/** Holds the first collected write of this device: the other device acts, then the write lands. */
+function duringCollectedWrite(act: () => void | Promise<void>) {
+    let seen = 0;
+    lab.updateGate = (paths: string[]) => (paths.some((path) => path.startsWith(MIRROR + '/')) && !seen++ ? Promise.resolve(act()) : null);
+    return () => seen;
+}
+async function restartAndResume() {
+    pickup.pickupIntentsLive.clear();
+    cleanup.cleanupJournalLive.clear();
+    dataState.pickupResumeInFlight = false;
+    uiState.toasts = [];
+    loadViewsFromServer();
+    await pickup.resumePickupIntents();
+    await sleep(40);
+}
+
+it.each(Object.keys(elsewhere).flatMap((place) => [[place, 'one'], [place, 'row']]))('A932 ៖ the barcode is %s while the close (%s) writes the collected money ➜ the entry follows the barcode', async (place, mode) => {
+    const id = 'w_' + mode, code = 'ZZW0001', stays = 'ZZW0002';
+    seedItem(id, [code, stays], []);
+    loadViewsFromServer();
+    const writes = duringCollectedWrite(() => elsewhere[place](id, code));
+    if (mode === 'one') await toggleIndividualBarcodeClose(id, code);
+    else await toggleCloseStatus(id);
+    await sleep(60);
+    expect(writes(), 'លក្ខខណ្ឌមុន ៖ ការសរសេរចំណូលត្រូវបានឃាត់').toBeGreaterThan(0);
+    expect(serverBarcode(id, code), 'លក្ខខណ្ឌមុន ៖ Barcode ចេញពីជួរ').toBeNull();
+    const kept = mode === 'row' ? [[today, key(stays), 5, 1]] : [];
+    expect(mirrorLeaves()).toEqual([...rightLeaf[place](code), ...kept].sort());
+    const told = toastTexts();
+    const unknown = place === 'between its row and the bin' || place === 'in a bin copy that names no reason';
+    expect(told.some((text) => text.includes(NOT_SYNCED)), JSON.stringify(told)).toBe(unknown);
+    expect(told.some((text) => text.startsWith('✅')), JSON.stringify(told)).toBe(!unknown);
+    expect(pickup.readPickupJournal().length, 'ចប់ ➜ journal ទទេ · មិនទាន់ដឹង ➜ journal នៅ').toBe(unknown ? 1 : 0);
+});
+
+it.each([['removed', []], ['deleted', [[today, key('ZZW0101'), 4, 1]]]])('A932 ៖ the barcode was between its row and the bin · its %s copy lands later ➜ the next resume settles the entry', async (end, leaves) => {
+    seedItem('w1', ['ZZW0101'], []);
+    loadViewsFromServer();
+    let moved: any = null;
+    duringCollectedWrite(() => { moved = takeFromRow('w1', 'ZZW0101'); });
+    await toggleIndividualBarcodeClose('w1', 'ZZW0101');
+    await sleep(60);
+    expect(pickup.readPickupJournal().length, 'លក្ខខណ្ឌមុន').toBe(1);
+    const copy = { ...moved.row, id: 'late_w1', deletedAt: NOW, trashReason: end === 'removed' ? 'remove' : 'delete', isFromDeletion: end !== 'removed',
+        barcodes: [{ ...moved.barcode, isDeducted: end === 'removed' }] };
+    setAt(TRASH + '/late_w1', copy);
+    await restartAndResume();
+    expect(mirrorLeaves()).toEqual(leaves);
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+/** The page dies while its collected write is on the wire: the write lands (or is sent again by the next page) after `act`. */
+async function dieDuringCollectedWrite(id: string, close: () => Promise<any>, act: () => void | Promise<void>) {
+    let land: () => void = () => {};
+    let seen = 0;
+    lab.updateGate = (paths: string[]) => (paths.some((path) => path.startsWith(MIRROR + '/')) && !seen++ ? new Promise<void>((resolve) => { land = resolve; }) : null);
+    void close();
+    await sleep(60);
+    expect(seen, 'លក្ខខណ្ឌមុន ៖ ការសរសេរចំណូលនៅតាមផ្លូវ').toBe(1);
+    expect(getAt(HISTORY + '/' + id).barcodes[0].isClosed, 'លក្ខខណ្ឌមុន ៖ ការបិទ commit').toBe(true);
+    await act();
+    firebaseState.authGeneration++;
+    land();
+    await sleep(20);
+}
+
+it.each([['one', 'removed', []], ['row', 'removed', [[today, key('ZZW0202'), 5, 1]]], ['one', 'nothing', [[today, key('ZZW0201'), 4, 1]]],
+    ['one', 'deleted, copy under another id', [[today, key('ZZW0201'), 4, 1]]]])('A932 restart (%s) ៖ the page died · the other device: %s · the write landed last ➜ the resumed App leaves the right entry', async (mode, place, leaves) => {
+    seedItem('w2', ['ZZW0201', 'ZZW0202'], []);
+    loadViewsFromServer();
+    await dieDuringCollectedWrite('w2', () => (mode === 'one' ? toggleIndividualBarcodeClose('w2', 'ZZW0201') : toggleCloseStatus('w2')),
+        () => (elsewhere[place] ? elsewhere[place]('w2', 'ZZW0201') : undefined));
+    expect(mirrorLeaves().some(([, leaf]) => leaf === key('ZZW0201')), 'លក្ខខណ្ឌមុន ៖ ការសរសេរយឺតដាក់លេខនោះចុះ').toBe(true);
+    expect(pickup.readPickupJournal().length, 'លក្ខខណ្ឌមុន ៖ journal នៅ').toBe(1);
+    await restartAndResume();
+    expect(mirrorLeaves()).toEqual(leaves);
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(toastTexts(), 'ការស្តារធ្វើដោយស្ងាត់').toEqual([]);
+});
+
+it('A932 restart ៖ the delete of the stale entry is refused ➜ the journal keeps it and the next resume finishes', async () => {
+    seedItem('w3', ['ZZW0301', 'ZZW0302'], []);
+    loadViewsFromServer();
+    await dieDuringCollectedWrite('w3', () => toggleIndividualBarcodeClose('w3', 'ZZW0301'), () => elsewhere.removed('w3', 'ZZW0301'));
+    lab.updateGate = (paths: string[]) => (paths.some((path) => path.startsWith(MIRROR + '/')) ? Promise.reject(new Error('PERMISSION_DENIED')) : null);
+    await restartAndResume();
+    expect(mirrorLeaves().length, 'លក្ខខណ្ឌមុន ៖ បដិសេធ ➜ លេខចាស់នៅ').toBe(1);
+    expect(pickup.readPickupJournal().map((e: any) => e.collectedTries)).toEqual([1]);
+    lab.updateGate = null;
+    await restartAndResume();
+    expect(mirrorLeaves()).toEqual([]);
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it.each(['another shop', 'another account'])('A932 ៖ %s opens while the App looks where the barcode went ➜ nothing is written there', async (kind) => {
+    seedItem('w4', ['ZZW0401', 'ZZW0402'], []);
+    loadViewsFromServer();
+    const adapter: any = firebaseState.fb, get = adapter.get, update = adapter.update;
+    let switched = false;
+    const late: string[][] = [];
+    adapter.update = async (ref: any, updates: any) => { if (switched) late.push(Object.keys(updates)); return update(ref, updates); };
+    adapter.get = async (ref: any) => {
+        const value = await get(ref);
+        if (!switched && ref.path === TRASH && trashItems().length) {
+            switched = true;
+            firebaseState.authGeneration++;
+            if (kind === 'another shop') firebaseState.db = { name: 'next-shop' } as any;
+        }
+        return value;
+    };
+    duringCollectedWrite(() => elsewhere.removed('w4', 'ZZW0401'));
+    await toggleIndividualBarcodeClose('w4', 'ZZW0401');
+    await sleep(60);
+    expect(switched, 'លក្ខខណ្ឌមុន ៖ App មើលធុងសំរាម').toBe(true);
+    expect(late).toEqual([]);
+    expect(toastTexts().filter((text) => text.includes(NOT_SYNCED))).toEqual([]);
+    expect(pickup.readPickupJournal().length, 'ការងារនៅរង់ចាំគណនីដើម').toBe(1);
+});
+
+it.each([['an open row, then a closed bin copy', false, true, today], ['a closed row, then an open bin copy', true, false, getZoneDateKey(NOW - 26 * H, 0)],
+    ['a closed row, then a closed bin copy', true, true, getZoneDateKey(NOW - 26 * H, 0)]])('A932 ៖ the shop holds the barcode twice (%s) ➜ the money follows the copy that the pickup count follows', async (_name, rowClosed, copyClosed, day) => {
+    const code = 'ZZW0601';
+    seedItem('w6', [code, 'ZZW0602'], []);
+    loadViewsFromServer();
+    duringCollectedWrite(() => {
+        const { row, barcode } = takeFromRow('w6', code);
+        dropLeaf(code);
+        const { closedAt: _closedAt, ...rest } = barcode, open = { ...rest, isClosed: false };
+        setAt(HISTORY + '/back_w6', { ...row, id: 'back_w6', isClosed: rowClosed, barcodes: [rowClosed ? { ...barcode, closedAt: NOW - 26 * H } : open], count: 1 });
+        setAt(TRASH + '/copy_w6', { ...row, id: 'copy_w6', trashReason: 'delete', isFromDeletion: true, deletedAt: NOW, barcodes: [copyClosed ? barcode : open], count: 1 });
+    });
+    await toggleIndividualBarcodeClose('w6', code);
+    await sleep(60);
+    expect(mirrorLeaves()).toEqual([[day, key(code), 4, 1]]);
+    loadViewsFromServer();
+    expect(pickup.pickupTruthMarks(DAY, [key(code)]).map((mark: any) => mark.closed)).toEqual([true]);
+});
+
+it('A932 ៖ a barcode still in its own row is judged by that row alone, not by an old copy in the bin', async () => {
+    seedItem('w8', ['ZZW0801', 'ZZW0802'], []);
+    loadViewsFromServer();
+    duringCollectedWrite(async () => {
+        await elsewhere.removed('w8', 'ZZW0802');
+        const row = getAt(HISTORY + '/w8'), { closedAt: _closedAt, ...rest } = row.barcodes[0];
+        setAt(TRASH + '/old_w8', { ...row, id: 'old_w8', trashReason: 'delete', isFromDeletion: true, deletedAt: NOW });
+        setAt(HISTORY + '/w8', { ...row, isClosed: false, barcodes: [{ ...rest, isClosed: false }] });
+    });
+    await toggleCloseStatus('w8');
+    await sleep(60);
+    expect(serverBarcode('w8', 'ZZW0801').isClosed, 'លក្ខខណ្ឌមុន ៖ ឧបករណ៍ផ្សេងបើកវិញ').toBe(false);
+    expect(mirrorLeaves()).toEqual([]);
+});
+
+it('A932 ៖ another row with a scan that nobody can prove yet does not stop the look', async () => {
+    seedItem('w7', ['ZZW0701'], []);
+    seedItem('busy', ['ZZW0799'], []);
+    setAt(HISTORY + '/busy/scanPending', { intent: 'invalid-proof' });
+    loadViewsFromServer();
+    duringCollectedWrite(() => elsewhere.removed('w7', 'ZZW0701'));
+    await toggleIndividualBarcodeClose('w7', 'ZZW0701');
+    await sleep(60);
+    expect(mirrorLeaves()).toEqual([]);
+    expect(toastTexts().filter((text) => text.includes(NOT_SYNCED))).toEqual([]);
+});
+
+it('A932 ៖ the cleaned-up copy answers for the barcode ➜ the whole shop is not read', async () => {
+    seedItem('w9', ['ZZW0901'], ['ZZW0901']);
+    const { row, barcode } = takeFromRow('w9', 'ZZW0901');
+    setAt(TRASH + '/cl_w9', { ...row, id: 'cl_w9', trashReason: 'pickup', isFromDeletion: true, deletedAt: NOW, barcodes: [barcode] });
+    loadViewsFromServer();
+    const before = mirrorLeaves(), read: string[] = [];
+    lab.getGate = (path: string) => { read.push(path); return null; };
+    await reconcileCollectedHistory('w9', [key('ZZW0901')]);
+    expect(read, 'លក្ខខណ្ឌមុន ៖ App មើលច្បាប់ចម្លង').toContain(TRASH + '/cl_w9');
+    expect(read.filter((path) => path === HISTORY || path === TRASH)).toEqual([]);
+    expect(mirrorLeaves()).toEqual(before);
+});
+
+it('A932 ៖ the resume asks for a barcode outside its row only when its own close is proven', () => {
+    const barcode = (code: string, isClosed: boolean) => ({ code, isClosed, createdAt: NOW });
+    const row = (id: string, codes: any[], extra = {}) => ({ id, phone: PHONE, scanDate: DAY, barcodes: codes, ...extra });
+    const keys = ['ZZW0501', 'ZZW0502', 'ZZW0503', 'ZZW0504'];
+    const history = [row('home', [barcode('ZZW0501', true)]), row('other', [barcode('ZZW0502', false)])];
+    const trash = [row('rm_home', [barcode('ZZW0503', true)], { trashReason: 'remove' })];
+    expect(pickup.pickupCollectedKeys('home', keys, history, trash)).toEqual(['ZZW0501']);
+    expect(pickup.pickupCollectedKeys('home', keys, history, trash, true), 'គ្មានទីណា ➜ មិនប៉ះ').toEqual(['ZZW0501', 'ZZW0502', 'ZZW0503']);
+    expect(pickup.pickupCollectedKeys('home', keys, undefined, undefined, true)).toEqual([]);
+    expect(pickup.pickupCollectedKeys('home', undefined, history, trash, true)).toEqual([]);
 });

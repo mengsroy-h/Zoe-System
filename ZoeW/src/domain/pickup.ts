@@ -8,7 +8,7 @@ import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { getFormattedDate } from '../core/timezone';
 import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorageKeys, readCleanupJournal } from './cleanup';
-import { reconcileCollectedHistory } from './collected';
+import { collectedDayHoldingKey, reconcileCollectedHistory } from './collected';
 import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf } from './barcode';
 import { barcodeRegistryKey } from './registry';
 import { clearRestoreFinalization, restorePendingCode } from '../features/restore';
@@ -1240,11 +1240,12 @@ export function pickupTruthMarks(dateKey, keys, historyItems = dataState.scanHis
     return Object.keys(found).map((k) => found[k]);
 }
 
-export function pickupCollectedKeys(itemId, keys, historyItems, trashItems) {
+export function pickupCollectedKeys(itemId, keys, historyItems, trashItems, moved = false) {
     const holds = (item, key, closedOnly) => !!item && collectPickupMarks(item).some((mark) => mark.key === key && (!closedOnly || mark.closed));
     const holder = (historyItems || []).find((item) => item && item.id === itemId) || (trashItems || []).find((item) => item && item.id === itemId);
     const copies = (trashItems || []).filter((item) => item && item.id !== itemId && item.trashReason === 'pickup');
-    return (keys || []).filter((key) => holds(holder, key, false) || copies.some((item) => holds(item, key, true)));
+    const anywhere = moved ? [...(historyItems || []), ...(trashItems || [])] : [];
+    return (keys || []).filter((key) => holds(holder, key, false) || copies.some((item) => holds(item, key, true)) || anywhere.some((item) => holds(item, key, false)));
 }
 
 export function notePickupCollectedRefused(entry) {
@@ -1365,7 +1366,13 @@ export async function resumePickupIntents() {
                 if (restore) {
                     const proven = await pickupRestoreProof(stored, context);
                     if (!resumeIsCurrent()) return;
-                    if (!proven) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
+                    if (!proven) {
+                        patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
+                        const uncounted = pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
+                            .filter((mark) => !mark.closed && collectedDayHoldingKey(mark.key)).map((mark) => mark.key);
+                        if (uncounted.length) await settlePickupCollected(stored, [[stored.item, uncounted]], resumeIsCurrent);
+                        return;
+                    }
                     truth = proven.truth;
                     if (!patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...proven.keys])] })) return;
                     stored = readPickupJournal().find(candidate => candidate.id === stored.id);
@@ -1428,7 +1435,7 @@ export async function resumePickupIntents() {
                     notePickupIntentDone(stored.id);
                 }
                 const itemId = pickupJournalItemId(stored.item);
-                const collectedKeys = itemId ? pickupCollectedKeys(itemId, stored.keys, truth.history, truth.trash) : [];
+                const collectedKeys = itemId ? pickupCollectedKeys(itemId, stored.keys, truth.history, truth.trash, !transitionUnknown) : [];
                 if (collectedKeys.length && !await settlePickupCollected(stored, [[itemId, collectedKeys]], resumeIsCurrent)) return;
                 if (!resumeIsCurrent()) return;
                 if (transitionUnknown) {

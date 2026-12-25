@@ -336,6 +336,7 @@ function buildWorld(seed, opts) {
         shippedDecl(extractConst('LEDGER_OP_RING_MAX'), 'LEDGER_OP_RING_MAX', 'const LEDGER_OP_RING_MAX = 12;'),
         shippedDecl(extractConst('PICKUP_PHONE_KEY_MAX'), 'PICKUP_PHONE_KEY_MAX', 'const PICKUP_PHONE_KEY_MAX = 64;'),
         shippedDecl(extractConst('PICKUP_KEY_ADD_MAX'), 'PICKUP_KEY_ADD_MAX', 'const PICKUP_KEY_ADD_MAX = 2000;'),
+        shippedDecl(extractConst('PICKUP_HEAL_TRIES'), 'PICKUP_HEAL_TRIES', 'const PICKUP_HEAL_TRIES = 4;'),
         (shippedDecl(src.match(/\blet pickupAddClock = [^;\n]+;/), 'pickupAddClock', ['let pickupAddClock = 0;']))[0],
         (shippedDecl(src.match(/\bconst pickupKeyLastAdd = new Map\(\);/), 'pickupKeyLastAdd', ['const pickupKeyLastAdd = new Map();']))[0],
         shippedDecl(extractConst('APP_TIME_ZONE'), 'APP_TIME_ZONE', "const APP_TIME_ZONE = 'Asia/Phnom_Penh';"),

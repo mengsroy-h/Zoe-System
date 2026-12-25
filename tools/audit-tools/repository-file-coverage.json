@@ -3612,6 +3612,9 @@
     "tools/audit-tools/zoew/tests/scanner-every-page.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/scanner-guarded-boxes.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/web-back.test.tsx": {
       "policy": "zoew-self-verification"
     },

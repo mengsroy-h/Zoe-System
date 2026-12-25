@@ -307,7 +307,7 @@ describe('⛔ A905 ៖ cursor និងការស្កេន', () => {
         expect(isOpen()).toBe(true);
         expect(document.activeElement).not.toBe(box());
         scan(CODE);
-        expect([h.toasts, box().value]).toEqual([[`⚠️ Barcode (${CODE}) មិនបានបញ្ចូល — បិទផ្ទាំងនេះ រួចស្កេនម្ដងទៀត។`], '']);
+        expect([h.toasts, box().value]).toEqual([[`⚠️ Barcode (${CODE}) មិនបានបញ្ចូល — សូមបញ្ចប់ផ្ទាំងនេះសិន រួចស្កេនម្ដងទៀត។`], '']);
     });
 
     it('⛔ ការសាកដោយស្វ័យប្រវត្តិមិនទាញ cursor ចេញពីប្រអប់ដែលមនុស្សកំពុងវាយ', async () => {

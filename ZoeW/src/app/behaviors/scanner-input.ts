@@ -1,14 +1,15 @@
 import { acceptPalmSignBarcode } from '../../features/zto-palm-sign';
 import { scanState, securityState, uiState } from '../../core/state';
-import { sessionUserActionAllowed } from '../../core/session-verification';
+import { sessionUserActionAllowed, sessionVerificationRequired } from '../../core/session-verification';
 import { latinDigits } from '../../core/text';
 import { scannerFieldKeepsFocus } from '../../core/timezone';
+import { setAppLockMsg } from '../../features/app-lock';
 import { queueScannedCode } from '../../features/batch-scan';
 import { closeConfigQrScanner } from '../../features/config-qr';
 import { showCameraClosedBox, stopCurrentStream, submitManualBarcode } from '../../features/daily-stats';
 import { restoreDateFilter } from '../../ui/more-menu';
 import { closeSideDrawer } from '../../ui/page-nav';
-import { showToast } from '../../ui/toast';
+import { reannounceOrShowToast, showToast } from '../../ui/toast';
 import { activeElementPicksValue, activeElementTakesText, elementOf, fieldValue, focusElementWithoutScroll, focusFieldAsIs, insertFieldText, isFieldFocused, pageTextIsSelected, pickedValue, replaceFieldText, restorePickedValue, setFieldValue, targetTakesText, typeIntoElement, untypeFromElement, type PickedValue, type RefName } from '../refs';
 import { isAndroidDevice } from '../../platform/native';
 import { glideEntryPanelCollapsed } from './entry-search';
@@ -21,6 +22,7 @@ export const SCANNER_SURE_CHARS = 8;
 export const SCANNER_LEFTOVER_MS = 2000;
 export const SCANNER_UNSENT_NOTICE_MS = 1000;
 export const PICKER_TYPED_MAX_CHARS = 10;
+export const SCANNER_CODE_CHARS = 11;
 
 const US_SHIFTED_DIGITS = ')!@#$%^&*(';
 const US_PUNCTUATION: Record<string, string> = {
@@ -33,8 +35,17 @@ const SCANNER_FIELDS: readonly RefName[] = ['hwScannerInput', 'batchBarcodeInput
 const SEARCH_FIELDS: readonly RefName[] = ['entryListSearchInput', 'deletedSearchInput', 'customerDataTableSearchInput'];
 const FIELD_WINDOWS: Partial<Record<RefName, string>> = { batchBarcodeInput: 'batchScanModal', deletedSearchInput: 'recentlyDeletedModal', customerDataTableSearchInput: 'customerDataTableModal' };
 const MODAL_HOLD_FIELDS: readonly RefName[] = ['hwScannerInput', 'modalPhoneInput', 'modalLockerInput', 'modalCodInput', 'modalDodInput'];
+export const GUARDED_FIELDS: Record<'pin' | 'account' | 'name' | 'value', readonly RefName[]> = {
+    pin: ['appLockPinInput', 'securityPinInput', 'newSecurityPinInput', 'confirmSecurityPinInput', 'changePinNewInput', 'changePinConfirmInput'],
+    account: ['loginEmailInput', 'loginPasswordInput', 'registerUsernameInput', 'registerPasswordInput', 'registerPasswordConfirmInput', 'resetUsernameInput', 'resetPasswordInput', 'resetPasswordConfirmInput',
+        'ztoPalmUsernameInput', 'ztoPalmPasswordInput', 'siApiPasswordInput'],
+    name: ['customLockerInput'],
+    value: ['editPhoneInput', 'editBcCodInput', 'editBcDodInput', 'exchangeRateInput', 'manualDateInput', 'manualCodChangeInput', 'manualDodChangeInput', 'manualCountChangeInput',
+        'lockerPrefixInput', 'lockerCountInput', 'siHeaderRowInput']
+};
 
 type BurstPath = 'page' | 'watch' | 'window';
+type GuardKind = keyof typeof GUARDED_FIELDS | 'cover';
 
 interface TypedKeys {
     el: Element | null;
@@ -68,6 +79,17 @@ interface ScanBurst {
     typed: TypedKeys | null;
 }
 
+interface GuardedRun {
+    kind: GuardKind;
+    el: HTMLInputElement | null;
+    before: string;
+    text: string;
+    at: number;
+    quick: number;
+    paused: boolean;
+    cut: ScanBurst | null;
+}
+
 interface PickedBefore extends PickedValue {
     filterMode: string;
     filterDate: string;
@@ -85,6 +107,7 @@ let lastKeyDownAt = -Infinity;
 let scanEndedAt = -Infinity;
 let unsentTimer: ReturnType<typeof setTimeout> | null = null;
 let heldKeys: HeldKeys | null = null;
+let guardedRun: GuardedRun | null = null;
 
 function topModal(): string {
     const stack = Array.isArray(uiState.modalStack) ? uiState.modalStack : [];
@@ -235,7 +258,107 @@ function scannerKeyIsStuck(e: KeyboardEvent, at: number): boolean {
 
 export function scannerEndsBurst(e: KeyboardEvent): boolean {
     const at = Number(e.timeStamp);
-    return repeatsScanSuffix(e, at) || scannerKeyIsStuck(e, at) || (!e.shiftKey && !e.repeat && suffixEndsScan(at));
+    return repeatsScanSuffix(e, at) || scannerKeyIsStuck(e, at) || (!e.shiftKey && !e.repeat && (suffixEndsScan(at) || guardedRunIsScan()));
+}
+
+function scannerIsCovered(): boolean {
+    return securityState.appIsLocked || !sessionUserActionAllowed('scan');
+}
+
+function guardKind(): GuardKind | null {
+    const active = document.activeElement;
+    for (const kind of Object.keys(GUARDED_FIELDS) as (keyof typeof GUARDED_FIELDS)[]) if (fieldAmong(GUARDED_FIELDS[kind], active)) return kind;
+    if (!scannerIsCovered()) return null;
+    return !activeElementTakesText() || fieldAmong([...SCANNER_FIELDS, ...SEARCH_FIELDS], active) ? 'cover' : null;
+}
+
+function focusedTextBox(): HTMLInputElement | null {
+    return activeElementTakesText() ? document.activeElement as HTMLInputElement : null;
+}
+
+function scanUnderWay(at: number): ScanBurst | null {
+    if (!burstGoesOn(at) || at - scanBurst.at >= SCANNER_UNSENT_NOTICE_MS) return null;
+    return scanBurst.sure || scanBurst.trust > 0 || !personMayType(scanBurst.path) ? scanBurst : null;
+}
+
+function guardedRunGoesOn(at: number): boolean {
+    if (!guardedRun) return false;
+    const { quick, paused, cut } = guardedRun;
+    const gap = at - guardedRun.at;
+    const pause = cut || quick >= SCANNER_MIN_CHARS - 1 ? SCANNER_UNSENT_NOTICE_MS : SCANNER_SUFFIX_GAP_MS;
+    return gap >= 0 && gap <= (cut || !paused ? pause : SCANNER_KEY_GAP_MS);
+}
+
+function guardedRunIsScan(): boolean {
+    if (!guardedRun) return false;
+    const { kind, text, quick, cut } = guardedRun;
+    if (cut) return true;
+    if (kind === 'account' || kind === 'name') return text.length >= SCANNER_CODE_CHARS && /^[0-9A-Z-]+$/.test(text) && text.replace(/[^0-9]/g, '').length >= SCANNER_SURE_CHARS;
+    return quick >= (kind === 'cover' || (kind === 'pin' && /[^0-9]/.test(text)) ? SCANNER_MIN_CHARS : SCANNER_SURE_CHARS) - 1;
+}
+
+function refuseGuardedScan(unsent: boolean): void {
+    const run = guardedRun;
+    guardedRun = null;
+    if (!run) return;
+    if (run.el) untypeFromElement(run.el, run.el.value, run.before);
+    if (run.cut && !scannerIsCovered()) {
+        tellCutScan({ ...run.cut, broken: true });
+        return;
+    }
+    if (run.cut) {
+        takeBackTyped(run.cut);
+        if (run.cut.field && fieldValue(run.cut.field)) replaceFieldText(run.cut.field, run.cut.field === 'hwScannerInput' ? '' : run.cut.before);
+    }
+    if (securityState.appIsLocked && !sessionVerificationRequired()) setAppLockMsg('⚠️ ម៉ាស៊ីនស្កេនបានវាយចូលទីនេះ — មិនរាប់ជា PIN ខុសទេ។ សូមដោះសោសិន រួចស្កេនម្ដងទៀត។');
+    else if (run.kind === 'pin') reannounceOrShowToast('⚠️ ម៉ាស៊ីនស្កេនបានវាយចូលប្រអប់ PIN — លេខនោះត្រូវបានដកចេញវិញ។ សូមវាយ PIN ឬបិទផ្ទាំងនេះ រួចស្កេនម្ដងទៀត។');
+    else if (run.kind === 'account') reannounceOrShowToast('⚠️ ម៉ាស៊ីនស្កេនបានវាយចូលប្រអប់នេះ — លេខនោះត្រូវបានដកចេញវិញ។ សូមបញ្ចប់ផ្ទាំងនេះសិន រួចស្កេនម្ដងទៀត។');
+    else if (run.kind === 'cover') reannounceOrShowToast('⚠️ ការស្កេនមិនបានបញ្ចូលទេ — សូមរង់ចាំការផ្ទៀងផ្ទាត់វគ្គ ឬចូលប្រព័ន្ធសិន រួចស្កេនម្ដងទៀត។');
+    else if (unsent) tellUnsentScan(run.text);
+    else queueScannedCode(run.text);
+}
+
+function guardScannerKey(e: KeyboardEvent, at: number, kind: GuardKind): void {
+    const keep = BURST_KEEP_KEYS.has(e.key);
+    const suffix = e.key === 'Enter' || e.key === 'Tab';
+    const again = repeatsScanSuffix(e, at) || (e.repeat && suffix && scannerKeyIsStuck(e, at));
+    const ch = scannerKeyChar(e);
+    const el = focusedTextBox();
+    const cut = again || !(ch || suffix) || guardedRunGoesOn(at) ? null : scanUnderWay(at);
+    if (cut) guardedRun = { kind, el: null, before: '', text: '', at, quick: 0, paused: false, cut };
+    const ended = !again && suffix && !(e.key === 'Tab' && e.shiftKey) && !e.repeat && guardedRunIsScan();
+    const stuck = e.repeat && !!ch && guardedRunIsScan();
+    if (!keep) {
+        dropUnsentNotice();
+        lastKeyDownAt = at;
+        scanEndedAt = again || ended ? at : -Infinity;
+    }
+    if (again || ended) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (ended) refuseGuardedScan(false);
+        return;
+    }
+    if (keep) return;
+    if (stuck) {
+        e.preventDefault();
+    } else if (!ch) {
+        if (!guardedRunIsScan()) guardedRun = null;
+    } else if (!e.repeat && guardedRunGoesOn(at)) {
+        const run = guardedRun!;
+        const quick = at - run.at <= SCANNER_KEY_GAP_MS;
+        if (run.cut || run.el !== el) e.preventDefault();
+        guardedRun = { ...run, text: run.text + ch, at, quick: run.quick + (quick ? 1 : 0), paused: run.paused || !quick };
+    } else if (!e.repeat) {
+        guardedRun = { kind, el, before: el ? el.value : '', text: ch, at, quick: 0, paused: false, cut: null };
+    }
+    dropHeldKeys();
+    forgetScanBurst();
+    if (guardedRun) unsentTimer = setTimeout(() => {
+        unsentTimer = null;
+        if (guardedRunIsScan()) refuseGuardedScan(true);
+        guardedRun = null;
+    }, SCANNER_UNSENT_NOTICE_MS);
 }
 
 function dropUnsentNotice(): void {
@@ -424,8 +547,14 @@ function burstLostItsField(at: number): boolean {
 
 export function noteScannerKeyDown(e: KeyboardEvent): void {
     if (!e || e.defaultPrevented) return;
-    if (!sessionUserActionAllowed('scan')) { dropUnsentNotice(); dropHeldKeys(); forgetScanBurst(); return; }
     const at = Number(e.timeStamp);
+    const guard = guardKind();
+    if ((e.key === 'Enter' || e.key === 'Tab' ? guardedRunIsScan() : guardedRunGoesOn(at)) || (guard && (scannerIsCovered() || !(burstStaysIn('window', at) || burstStaysIn('watch', at) || burstLostItsField(at))))) {
+        guardScannerKey(e, at, guard || 'cover');
+        return;
+    }
+    guardedRun = null;
+    if (!sessionUserActionAllowed('scan')) { dropUnsentNotice(); dropHeldKeys(); forgetScanBurst(); return; }
     if (scannerKeyIsStuck(e, at)) {
         lastKeyDownAt = at;
         if (e.key === 'Enter' || e.key === 'Tab') scanEndedAt = at;
@@ -507,6 +636,8 @@ export function noteScannerKeyDown(e: KeyboardEvent): void {
 }
 
 export function noteScannerClick(e: Event): void {
+    if (guardedRunIsScan()) refuseGuardedScan(true);
+    guardedRun = null;
     const { path, count, total, sure, at, field } = scanBurst;
     const gap = Math.abs(Number(e.timeStamp) - at);
     const sending = count > 0 && gap <= SCANNER_SUFFIX_GAP_MS;
@@ -525,6 +656,7 @@ export function setupHardwareScanner() {
     dropHeldKeys();
     dropUnsentNotice();
     forgetScanBurst();
+    guardedRun = null;
     lastKeyDownAt = -Infinity;
     scanEndedAt = -Infinity;
     document.addEventListener('keydown', noteScannerKeyDown, true);

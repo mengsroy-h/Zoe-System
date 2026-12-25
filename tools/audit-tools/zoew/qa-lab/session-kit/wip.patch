@@ -1,3 +1,23 @@
+diff --git a/ZoeW/src/app/actions.ts b/ZoeW/src/app/actions.ts
+index fe62678..f73f83e 100644
+--- a/ZoeW/src/app/actions.ts
++++ b/ZoeW/src/app/actions.ts
+@@ -1,6 +1,7 @@
+ import type { SyntheticEvent } from 'react';
+ import { lookupAction, ACTION_NAMES } from '../core/action-registry';
+ import { sessionUserActionAllowed } from '../core/session-verification';
++import { WRITE_ACTIONS, writeLocked } from '../services/write-lock';
+ 
+ export interface ActOptions {
+     args?: unknown[];
+@@ -15,6 +16,7 @@ export function act(name: string, ...args: unknown[]): void {
+         if (import.meta.env.DEV) console.warn('[zoew] សកម្មភាពមិនស្គាល់ ៖', name);
+         return;
+     }
++    if (WRITE_ACTIONS.has(name) && writeLocked()) return;
+     fn(...args);
+ }
+ 
 diff --git a/ZoeW/src/domain/ledger.ts b/ZoeW/src/domain/ledger.ts
 index 7800608..0ce14a2 100644
 --- a/ZoeW/src/domain/ledger.ts
@@ -131,6 +151,26 @@ index 0000000..4ace4c6
 +            || path.length === 5 && path[2] === 'barcodes' && ['cod', 'dod'].includes(path[4]) && amount(op.v))
 +            || revenue(path, op, ['codDollar', 'dodDollar'])) ? 'price' : '';
 +}
+diff --git a/ZoeW/src/features/batch-scan.ts b/ZoeW/src/features/batch-scan.ts
+index b5f2be8..a1aa134 100644
+--- a/ZoeW/src/features/batch-scan.ts
++++ b/ZoeW/src/features/batch-scan.ts
+@@ -7,6 +7,7 @@ import { viewState } from '../core/view-state';
+ import { isBarcodeAlreadyUsed } from '../domain/registry';
+ import { triggerScanAction, type ScanConfirmationOutcome } from './scan-action';
+ import { enqueueScannedBarcode, enqueueScannedBarcodes, scanQueueActive } from './scan-queue';
++import { writeLocked } from '../services/write-lock';
+ import { closeModal, openModalHelper } from '../ui/modal';
+ import { showToast } from '../ui/toast';
+ 
+@@ -249,6 +250,7 @@ export function startBatchScan() {
+         showToast('⚠️ បញ្ចូលបានយ៉ាងច្រើន ' + BATCH_SCAN_MAX + ' Barcode ក្នុងមួយលើក (មាន ' + codes.length + ')។');
+         return;
+     }
++    if (!scanQueueActive() && writeLocked()) return;
+     setFieldValue('batchBarcodeInput', '');
+     viewState.batchScanCountText = '';
+     closeModal('batchScanModal');
 diff --git a/ZoeW/src/features/exchange-rate.ts b/ZoeW/src/features/exchange-rate.ts
 index 2c671e1..85991cf 100644
 --- a/ZoeW/src/features/exchange-rate.ts
@@ -163,6 +203,69 @@ index 2c671e1..85991cf 100644
 +    if (!sessionIsCurrent() || saved === rate) return;
 +    showToast(`⚠️ អត្រាប្រាក់ 1$ = ${rate.toLocaleString()} ៛ ដែលបានកែលើកមុន មិនបានរក្សាទុកទេ — អត្រាបច្ចុប្បន្ន 1$ = ${saved.toLocaleString()} ៛។ សូមកែម្ដងទៀតបើនៅត្រូវការ។`);
 +}
+diff --git a/ZoeW/src/features/scan-action.ts b/ZoeW/src/features/scan-action.ts
+index c862b58..b319999 100644
+--- a/ZoeW/src/features/scan-action.ts
++++ b/ZoeW/src/features/scan-action.ts
+@@ -24,6 +24,7 @@ import { probeDatabaseLiveness } from '../services/connection';
+ import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, settlePendingScanRelease } from '../services/scan-pending';
+ import { cancelScanOperation, claimScanOperation, commitScanBatchOnServer, saveScanOperation, scanCommitItem, scanImportCollectedOwned } from '../services/scan-operation';
+ import { TX_OUTCOME_MAX_GAP_MS, TX_ROOT_READ_TIMEOUT_MS } from '../services/tx-outcome';
++import { writeLocked } from '../services/write-lock';
+ import { refreshCurrentHistoryView } from '../ui/history-refresh';
+ import { closeModal, openModalHelper } from '../ui/modal';
+ import { recalcItemMoneyFromBarcodes, rejectScanAndRefocus } from '../ui/modal-stack';
+@@ -91,6 +92,13 @@ export function triggerScanAction(barcode, report?: ScanReport, manual?: ManualS
+         return;
+     }
+ 
++    const toQueue = uiState.entryScanMode !== 'locker' && uiState.entryScanMode !== 'remove' && !manual && !report && scanQueueActive();
++    if (!toQueue && writeLocked(`Barcode (${cleanBarcode}) ៖ `)) {
++        if (navigator.vibrate) navigator.vibrate([100, 60, 100]);
++        safeFocusScanner();
++        return;
++    }
++
+     if (uiState.entryScanMode === 'locker') {
+         handleLockerScan(cleanBarcode);
+         return;
+@@ -108,7 +116,7 @@ export function triggerScanAction(barcode, report?: ScanReport, manual?: ManualS
+         return;
+     }
+ 
+-    if (!manual && !report && scanQueueActive()) {
++    if (toQueue) {
+         enqueueScannedBarcode(cleanBarcode);
+         safeFocusScanner();
+         return;
+diff --git a/ZoeW/src/features/scan-queue.ts b/ZoeW/src/features/scan-queue.ts
+index cd9d89d..8eb519d 100644
+--- a/ZoeW/src/features/scan-queue.ts
++++ b/ZoeW/src/features/scan-queue.ts
+@@ -21,6 +21,7 @@ import { playBeep } from '../services/history-write';
+ import { armLateWrite, withTimeout } from '../services/network';
+ import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, sameScanIsLive, scanEvidenceRefusalText, warnPendingScans } from '../services/scan-pending';
+ import { cancelScanOperation, commitScanBatchOnServer, scanCommitItem } from '../services/scan-operation';
++import { writeLocked } from '../services/write-lock';
+ import { refreshCurrentHistoryView } from '../ui/history-refresh';
+ import { askInApp } from '../ui/ask';
+ import { closeModal, openModalHelper } from '../ui/modal';
+@@ -502,6 +503,7 @@ export function fillScanQueueRow(code) {
+         showToast(ZTO_NOT_ANSWERED_TEXT);
+         return;
+     }
++    if (writeLocked()) return;
+     closeModal('scanQueueModal');
+     const runOwner = owner;
+     const origin = queuedRow.from;
+@@ -523,6 +525,7 @@ function rowsToImport() {
+ export async function importScanQueue() {
+     if (!sessionUserActionAllowed('scan')) return;
+     if (importRun) { showToast('⏳ កំពុងបញ្ចូលរួចហើយ...'); return; }
++    if (writeLocked()) return;
+     adoptOwner();
+     dropUsedEntries();
+     const source = currentScanSource();
 diff --git a/ZoeW/src/services/backend-types.ts b/ZoeW/src/services/backend-types.ts
 index ddd86b9..5e20500 100644
 --- a/ZoeW/src/services/backend-types.ts
@@ -257,7 +360,7 @@ index f9d81e9..71dbf71 100644
          const firebaseApp = firebaseState.fb.getApps().length ? firebaseState.fb.getApps()[0] : firebaseState.fb.initializeApp(firebaseState.firebaseConfig);
          firebaseState.auth = firebaseState.fb.getAuth(firebaseApp);
 diff --git a/ZoeW/src/services/native-write-recovery.ts b/ZoeW/src/services/native-write-recovery.ts
-index 06d5aa4..3ad35fc 100644
+index 06d5aa4..cc16f07 100644
 --- a/ZoeW/src/services/native-write-recovery.ts
 +++ b/ZoeW/src/services/native-write-recovery.ts
 @@ -8,6 +8,7 @@ import { elapsedSince } from '../core/elapsed';
@@ -335,7 +438,18 @@ index 06d5aa4..3ad35fc 100644
      };
      let recovery: Promise<void> = Promise.resolve();
      let rerun = false;
-@@ -401,7 +419,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+@@ -356,7 +374,9 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+     runRecovery();
+     const verified = async () => {
+         for (;;) {
+-            await recovery;
++            const round = recovery;
++            await round;
++            if (round !== recovery) continue;
+             if (!state.deferred || !current()) return;
+             await new Promise(resolve => setTimeout(resolve, NATIVE_RECOVERY_RETRY_GAP_MS));
+             if (!current()) return;
+@@ -401,7 +421,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
          state.pendingSince = pendingStarts[0];
          const running = operationLock(opId, false, async () => {
              await verified();
@@ -344,7 +458,7 @@ index 06d5aa4..3ad35fc 100644
              for (const external of externalRows) {
                  await operationLock(external.opId, false, async allowed => {
                      const row = journal.list(scope, topic).find(r => r.opId === external.opId);
-@@ -409,7 +427,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+@@ -409,7 +429,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                  });
              }
              state.external = 0;
@@ -540,6 +654,48 @@ index 6fd5330..57bc2bc 100644
                  const user = app._auth && app._auth.currentUser;
                  app._db.setAuthed(!!user, user ? docsCacheScope(app, user.uid) : null);
                  if (app._tenantTopic) app._db.setTenantTopic(app._tenantTopic);
+diff --git a/ZoeW/src/services/write-lock.ts b/ZoeW/src/services/write-lock.ts
+new file mode 100644
+index 0000000..8c46b2a
+--- /dev/null
++++ b/ZoeW/src/services/write-lock.ts
+@@ -0,0 +1,36 @@
++import { showToast } from '../ui/toast';
++import { connectionFlowSnapshot } from './connection-flow';
++
++export const WRITE_ACTIONS: ReadonlySet<string> = new Set([
++    'confirmLocationChange',
++    'confirmPhone',
++    'confirmScannedRemoval',
++    'drawerResolvePriceOperationsFlow',
++    'drawerResolveScanEvidenceFlow',
++    'executePermanentDelete',
++    'executeRestoreItem',
++    'importZtoListRows',
++    'moreMenuClearHistory',
++    'moreMenuDelete',
++    'moreMenuEditPhone',
++    'moreMenuExchangeRate',
++    'moreMenuManualAdjust',
++    'moreMenuResetPickup',
++    'promptPermanentDelete',
++    'promptRestoreDeletedItem',
++    'requestEditBarcodePrice',
++    'requestEditPhone',
++    'saveEditedBarcodePrice',
++    'saveEditedPhone',
++    'saveExchangeRate',
++    'setCallMark',
++    'submitManualAdjustment',
++    'toggleCloseStatus',
++    'toggleIndividualBarcodeClose'
++]);
++
++export function writeLocked(what = '') {
++    if (connectionFlowSnapshot().phase !== 'blocked') return false;
++    showToast('⚠️ ' + what + 'មិនបានធ្វើទេ — ការសរសេរចាស់ក្នុងឧបករណ៍នេះមិនទាន់ផ្ទៀងផ្ទាត់។ សូមពិនិត្យកញ្ចប់ និងចំណូល រួចបើក ☰ ➜ «ឧបករណ៍» ➜ «លុបការសរសេររង់ចាំ» (PIN)។');
++    return true;
++}
 diff --git a/ZoeW/src/services/write-recovery-note.ts b/ZoeW/src/services/write-recovery-note.ts
 new file mode 100644
 index 0000000..96419c1
@@ -830,7 +986,7 @@ index d6dba88..0175147 100644
          const item = expiredItem();
 diff --git a/tools/audit-tools/zoew/tests/helpers/unproven-writes.ts b/tools/audit-tools/zoew/tests/helpers/unproven-writes.ts
 new file mode 100644
-index 0000000..281eeda
+index 0000000..1c13729
 --- /dev/null
 +++ b/tools/audit-tools/zoew/tests/helpers/unproven-writes.ts
 @@ -0,0 +1,214 @@
@@ -966,7 +1122,7 @@ index 0000000..281eeda
 +    return out;
 +}
 +
-+export type Life = { rows: () => any[]; state: () => { blocked: number }; sent: any[]; notes: any[]; attempt: (write: RealWrite) => Promise<string>; settle: () => Promise<void>; close: () => void };
++export type Life = { db: any; rows: () => any[]; state: () => { blocked: number }; sent: any[]; notes: any[]; attempt: (write: RealWrite) => Promise<string>; settle: () => Promise<void>; close: () => void };
 +const verdictOf = (work: Promise<unknown>) => work.then(() => 'sent', (error: any) => String(error?.txOutcome || '') + ':' + String(error?.code || error?.message).toLowerCase());
 +const turns = async (count = 400) => { for (let i = 0; i < count; i++) await Promise.resolve(); };
 +/** រង់ចាំលក្ខខណ្ឌខ្លួនឯង មិនមែនរាប់វេន ៖ hash ពិត (crypto.subtle) យូរតាមល្បឿនម៉ាស៊ីន */
@@ -1002,7 +1158,7 @@ index 0000000..281eeda
 +    raw.set = raw.update;
 +    const native = createNativeWriteRecovery(raw, auth, db, () => open, (note: any) => { if (note) notes.push(note); }, () => { throw new Error('No Web Locks fixture'); });
 +    const journal = createLocalWriteJournal(), scope = HOST + '/|' + UID;
-+    return { rows: () => journal.list(scope, 'firebase'), state: () => nativeWriteRecoveryState(db) as any, sent, notes,
++    return { db, rows: () => journal.list(scope, 'firebase'), state: () => nativeWriteRecoveryState(db) as any, sent, notes,
 +        attempt: (write) => verdictOf(native.mutate(write.method, ref(db, write.path), write.value, undefined, write.path)),
 +        settle: () => until(() => !(nativeWriteRecoveryState(db) as any).recovering), close: () => { open = false; } };
 +}
@@ -1025,7 +1181,7 @@ index 0000000..281eeda
 +    { writeJournal: journal, pollFallbackMs: 10 ** 9, retryStepsMs: [1], rpcTimeoutMs: 1000, registryPurge: { intent: boundedRegistryPurgeIntent, hash: registryPurgeBindingHash }, ...(owned ? { unprovenWrite: unprovenWriteOwner } : {}) } as any);
 +    db.setTenantTopic(TOPIC);
 +    db.setAuthed(true, SCOPE);
-+    return { rows: () => journal.list(SCOPE, TOPIC), state: () => db.recoveryState(), sent, notes,
++    return { db, rows: () => journal.list(SCOPE, TOPIC), state: () => db.recoveryState(), sent, notes,
 +        attempt: (one) => verdictOf(one.method === 'runTransaction' ? db.runTransaction(db.ref(one.path), one.value)
 +            : one.method === 'set' ? db.set(db.ref(one.path), one.value) : db.update(one.path ? db.ref(one.path) : db.ref(), Object.fromEntries(Object.entries(one.value).map(([path, value]) => [path, forSupabase(value)])))),
 +        settle: () => until(() => notes.length > 0 && !(db.recoveryState() as any).recovering), close: () => { db.close('phone off'); } };
@@ -1232,6 +1388,162 @@ index 0000000..87f9ee1
 +        expect(held / (held + finished), 'HOLD ត្រូវកម្រ ៖ តែពេលកែស្ថិតិដោយដៃនៅ ring ហើយគ្មានបង្កាន់ដៃណាមួយ').toBeLessThan(0.05);
 +    });
 +});
+diff --git a/tools/audit-tools/zoew/tests/native-live-failure.test.ts b/tools/audit-tools/zoew/tests/native-live-failure.test.ts
+index ce7aa7c..b9f0792 100644
+--- a/tools/audit-tools/zoew/tests/native-live-failure.test.ts
++++ b/tools/audit-tools/zoew/tests/native-live-failure.test.ts
+@@ -97,3 +97,44 @@ it('a write refused while recovery is blocked says so (`write_recovery_pending`)
+   expect({ verdict, gated, blocked: nativeWriteRecoveryState(second.db).blocked > 0, sets: second.sets.length })
+     .toEqual({ verdict: 'write_recovery_pending', gated: 'write_recovery_pending', blocked: true, sets: 0 });
+ });
++
++it('A968 ៖ ការសរសេរចាស់ដែលបាត់ចម្លើយពេលជុំផ្ទៀងផ្ទាត់កំពុងរត់ ➜ ការកែថ្មីរង់ចាំជុំបន្ទាប់ចប់សិន · តម្លៃចាស់មិនដែលជាន់លើតម្លៃថ្មី', async () => {
++  const RATE = 'zoew_settings/exchange_rate', sent: number[] = [], replies: any[] = [];
++  const l = lab(vi.fn(), (_ref: any, updates: any) => new Promise((resolve, reject) => { sent.push(updates[RATE]); replies.push({ resolve, reject }); }));
++  const reply = async (at: number) => { await vi.waitFor(() => expect(replies.length).toBeGreaterThan(at)); return replies[at]; };
++  const slowRead = { hold: false, free: null as (() => void) | null };
++  const nextSlowRead = async () => { slowRead.free = null; slowRead.hold = true; await vi.waitFor(() => expect(slowRead.free).toBeTypeOf('function')); return slowRead.free!; };
++  vi.stubGlobal('fetch', async () => {
++    if (slowRead.hold) { slowRead.hold = false; await new Promise<void>((free) => { slowRead.free = free; }); }
++    return Response.json(null);
++  });
++  const digest = crypto.subtle.digest.bind(crypto.subtle);
++  let holdHash = false, freeHash: (() => void) | null = null;
++  vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (...args: any) => {
++    if (holdHash) { holdHash = false; await new Promise<void>((free) => { freeHash = free; }); }
++    return (digest as any)(...args);
++  });
++  const save = (rate: number) => verdictOf(l.sdk.set(l.sdk.ref(l.db, RATE), rate));
++
++  const first = save(4100);
++  const lost = await reply(0);
++  holdHash = true;
++  const second = save(4150);
++  await vi.waitFor(() => expect(freeHash).toBeTypeOf('function'));
++  lost.reject(new Error('internal_error'));
++  await first;
++  const endFirstRound = await nextSlowRead();
++  freeHash!();
++  (await reply(1)).reject(new Error('internal_error'));
++  await second;
++  const third = save(4200);
++  endFirstRound();
++  (await reply(2)).resolve();
++  const endSecondRound = await nextSlowRead();
++  for (let turn = 0; turn < 50; turn++) await new Promise((next) => setTimeout(next, 0));
++  endSecondRound();
++  for (let at = 3; at < 5; at++) (await reply(at)).resolve();
++  expect(await third).toBe('sent');
++  await vi.waitFor(() => expect(nativeWriteRecoveryState(l.db).recovering).toBe(false));
++  expect({ sent, rows: records().length, blocked: nativeWriteRecoveryState(l.db).blocked }).toEqual({ sent: [4100, 4150, 4100, 4150, 4200], rows: 0, blocked: 0 });
++});
+diff --git a/tools/audit-tools/zoew/tests/native-receipt-retention.test.ts b/tools/audit-tools/zoew/tests/native-receipt-retention.test.ts
+index 581d2ba..ed38b9a 100644
+--- a/tools/audit-tools/zoew/tests/native-receipt-retention.test.ts
++++ b/tools/audit-tools/zoew/tests/native-receipt-retention.test.ts
+@@ -61,18 +61,20 @@ it('after a clean recovery the device purges its own expired receipts once, neve
+   expect(NATIVE_RECEIPT_PURGE_MAX).toBeGreaterThan(0);
+ });
+ 
+-it('a journaled write older than the receipt window is never replayed (its receipt may already be purged) and blocks instead', async () => {
++it.each([['nobody else can decide it ➜ blocks instead', 'zoew_daily_revenue_cod_dod/2026-10-01/codDollar', 12.5], ['the person decides the rate ➜ dropped, the device goes on (A965)', 'zoew_settings/exchange_rate', 4200]])('a journaled write older than the receipt window is never replayed (its receipt may already be purged) ៖ %s', async (_name, path, value) => {
++  const held = value === 12.5;
+   let resolve!: (v: any) => void; const first = lab(() => new Promise(r => { resolve = r; }));
+-  const write = first.sdk.set(first.sdk.ref(first.db, 'zoew_settings/exchange_rate'), 4200);
++  const write = first.sdk.set(first.sdk.ref(first.db, path), value);
+   await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
+   const key = Object.keys(localStorage).find(k => k.startsWith('zoew_connection_writes_v1:'))!;
+   const row = JSON.parse(localStorage.getItem(key)!); row.queuedAt = Date.now() - NATIVE_RECEIPT_RETENTION_MS - 60000; localStorage.setItem(key, JSON.stringify(row));
+   await first.sdk.deleteApp(first.app);
+   const reads = vi.fn(async () => Response.json(null)); vi.stubGlobal('fetch', reads);
+-  const dispatched = vi.fn(async () => {}); const second = lab(dispatched);
++  const dispatched: any[] = []; const second = lab(async (_ref: any, patch: any) => { dispatched.push(Object.fromEntries(Object.entries(patch).filter(([key]) => !key.startsWith(NATIVE_WRITE_RECEIPTS)))); });
+   const verdict = await second.sdk.set(second.sdk.ref(second.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.code);
+   const left = records(); resolve(undefined); await write;
+-  expect({ verdict, dispatched: dispatched.mock.calls.length, rows: left.length, blocked: nativeWriteRecoveryState(second.db).blocked }).toEqual({ verdict: 'write_recovery_pending', dispatched: 0, rows: 1, blocked: 1 });
++  expect({ verdict, dispatched, rows: left.length, blocked: nativeWriteRecoveryState(second.db).blocked })
++    .toEqual(held ? { verdict: 'write_recovery_pending', dispatched: [], rows: 1, blocked: 1 } : { verdict: 'sent', dispatched: [{ 'zoew_settings/exchange_rate': 4300 }], rows: 0, blocked: 0 });
+ });
+ 
+ const quiet = (ms = 20) => new Promise(r => setTimeout(r, ms));
+diff --git a/tools/audit-tools/zoew/tests/registry-purge-large-group-native.test.ts b/tools/audit-tools/zoew/tests/registry-purge-large-group-native.test.ts
+index 7071671..0d0130a 100644
+--- a/tools/audit-tools/zoew/tests/registry-purge-large-group-native.test.ts
++++ b/tools/audit-tools/zoew/tests/registry-purge-large-group-native.test.ts
+@@ -7,7 +7,7 @@ import { registryPurgeIntent, REGISTRY_PURGE_MAX_BYTES } from '../../../../ZoeW/
+ import { createLocalWriteJournal, WRITE_JOURNAL_PREFIX } from '../../../../ZoeW/src/services/write-journal';
+ import { purgeCertificateOf } from '../../../../ZoeW/src/domain/trash-generation';
+ import { prunedPut, slotPurgeAdmitted } from './helpers/purge-slot-model';
+-const env=vi.hoisted(()=>({store:{} as Record<string,any>,current:true,releaseDenied:false,nativeReceiptDenied:false,loseAckThenClose:false,loseAckLive:false}));
++const env=vi.hoisted(()=>({store:{} as Record<string,any>,current:true,releaseDenied:false,nativeReceiptDenied:false,loseAckThenClose:false,loseAckLive:false,notes:[] as any[]}));
+ vi.mock('../../../../ZoeW/src/services/tx-outcome',()=>({TX_ROOT_READ_TIMEOUT_MS:1000,txRestUrl:(r:any)=>String(r),txReadServerValue:async(url:string)=>{
+  const p=new URL(url).pathname.split('/').filter(Boolean);if(env.releaseDenied&&p[0]==='zoew_registry_releases'||env.nativeReceiptDenied&&p[0]==='zoew_write_receipts')throw Object.assign(new Error('synthetic release READ permission denied'),{code:'PERMISSION_DENIED',readRefused:true});return JSON.parse(JSON.stringify(p.reduce((v:any,k)=>v?.[k],env.store)??null));
+ },txReadWasRefused:(error:any)=>error?.readRefused===true,txSameValue:(a:any,b:any)=>JSON.stringify(a)===JSON.stringify(b),transactionDisconnectPending:()=>false}));
+@@ -31,12 +31,12 @@ function rawSdk(){return{ref,get:async(r:any)=>({val:()=>at(r.path)}),update:vi.
+  for(const[,r]of rs){const b=s.barcodes[r.slot];if(!b||b.code!==r.code||r.releasedBy!==UID||r.scope!==HOST||r.rowCount!==s.count||r.deletedAt!==s.deletedAt||r.rowBirth!==s.createdAt||r.birth!==b.createdAt||patch[R+'/'+r.registryKey]!==null||at(R+'/'+r.registryKey)!==true||keys.has(r.registryKey)||slots.has(r.slot))throw Object.assign(new Error('PERMISSION_DENIED'),{code:'PERMISSION_DENIED'});keys.add(r.registryKey);slots.add(r.slot);}}
+  writes.push(copy(patch));for(const[p,v]of Object.entries(patch))put(p,p.startsWith(NATIVE_WRITE_RECEIPTS+'/')&&v?.at?.['.sv']==='timestamp'?{...v,at:NOW}:v);if(env.loseAckLive){env.loseAckLive=false;env.nativeReceiptDenied=true;env.releaseDenied=true;throw new Error('synthetic live lost network ACK');}if(env.loseAckThenClose){env.loseAckThenClose=false;env.current=false;throw new Error('synthetic commit with lost ACK at page end');}
+ }),runTransaction:vi.fn()};}
+-function prepare(n:number){const row=source(n);env.store={[T]:{source:copy(row)},[R]:Object.fromEntries(row.barcodes.map(b=>[b.code,true])),zoew_scan_history_cod_dod:{},money_sentinel:{unchanged:17}};raw=rawSdk();const native=createNativeWriteRecovery(raw,auth,db,()=>env.current,()=>{},()=>{throw new Error('No Web Locks fixture');});firebaseState.fb={...raw,update:(r:any,v:any)=>native.mutate('update',r,v)} as any;return{row,native};}
+-beforeEach(()=>{vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(NOW);localStorage.clear();vi.stubGlobal('crypto',webcrypto);vi.stubGlobal('navigator',{onLine:true});env.current=true;env.releaseDenied=false;env.nativeReceiptDenied=false;env.loseAckThenClose=false;env.loseAckLive=false;writes=[];db={app:{options:{databaseURL:HOST}}};auth={currentUser:{uid:UID}};Object.assign(firebaseState,{db,auth,firebaseConfig:db.app.options,authGeneration:firebaseState.authGeneration+1,serverClockTrusted:true,serverTimeOffsetMs:0,isInitializingFirebase:false,isDatabaseInitialized:true,isDatabaseConnected:true});});
++function prepare(n:number){const row=source(n);env.store={[T]:{source:copy(row)},[R]:Object.fromEntries(row.barcodes.map(b=>[b.code,true])),zoew_scan_history_cod_dod:{},money_sentinel:{unchanged:17}};raw=rawSdk();const native=createNativeWriteRecovery(raw,auth,db,()=>env.current,(note:any)=>{env.notes.push(note);},()=>{throw new Error('No Web Locks fixture');});firebaseState.fb={...raw,update:(r:any,v:any)=>native.mutate('update',r,v)} as any;return{row,native};}
++beforeEach(()=>{vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(NOW);localStorage.clear();vi.stubGlobal('crypto',webcrypto);vi.stubGlobal('navigator',{onLine:true});env.current=true;env.releaseDenied=false;env.nativeReceiptDenied=false;env.loseAckThenClose=false;env.loseAckLive=false;env.notes=[];writes=[];db={app:{options:{databaseURL:HOST}}};auth={currentUser:{uid:UID}};Object.assign(firebaseState,{db,auth,firebaseConfig:db.app.options,authGeneration:firebaseState.authGeneration+1,serverClockTrusted:true,serverTimeOffsetMs:0,isInitializingFirebase:false,isDatabaseInitialized:true,isDatabaseConnected:true});});
+ afterEach(()=>{env.current=false;vi.restoreAllMocks();vi.unstubAllGlobals();vi.useRealTimers();localStorage.clear();});
+ it.each([249,250,251])('F03 local-wrapper ៖ ក្រុម %s purge atomic ពេញលេញ',async n=>{const{row}=prepare(n);await turn();expect(await purgeTrashWithRegistry(row)).toBe(true);expect(writes).toHaveLength(1);expect(Object.keys(writes[0])).toHaveLength(2+3*n+Object.keys(row).filter(k=>k!=='barcodes').length);expect(Object.keys(writes[0]).filter(p=>p.startsWith(NATIVE_WRITE_RECEIPTS+'/'))).toHaveLength(1);expect(at(T+'/source')).toBeNull();expect(Object.keys(at(R))).toHaveLength(0);expect(Object.keys(at(P))).toHaveLength(n);expect(at(C+'/source')).toMatchObject({generation:1,kind:'purge',actorUid:UID});expect(at('money_sentinel')).toEqual({unchanged:17});expect(createLocalWriteJournal().list(HOST+'/|'+UID,'firebase')).toEqual([]);});
+ it.each([false,true])('F03 local-wrapper ៖ 3-day full proof missing=%s មិន replay new holder',async missing=>{const original=ops(250),journal=createLocalWriteJournal(),scope=HOST+'/|'+UID;const digest=await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(original))),hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');expect(journal.put({v:1,scope,topic:'firebase',opId:'native_original_purge_123456789',ops:original,hash,stage:'sent',sentAfter:NOW-3*86400000,queuedAt:NOW-3*86400000})).toBe(true);
+- const{native}=prepare(250);env.store[T]={};env.store[P]=Object.fromEntries(original.filter(o=>o.p[0]===P).map(o=>[o.p[1],copy(o.v)]));if(missing)delete env.store[P][Object.keys(env.store[P])[0]];env.store[C]={source:{v:1,sourceId:'source',generation:3,kind:'purge',actorUid:UID,scope:HOST,deletedAt:NOW+1000,rowBirth:NOW}};env.store[R]={SYNTH000000:{v:2,intent:'scan_'+'f'.repeat(32),actorUid:'future-user',birth:NOW}};const before=copy(env.store);await native.retry();await turn();expect(journal.list(scope,'firebase')).toHaveLength(missing?1:0);expect(nativeWriteRecoveryState(db).blocked).toBe(missing?1:0);expect(writes).toEqual([]);expect(env.store).toEqual(before);});
++ const{native}=prepare(250);env.store[T]={};env.store[P]=Object.fromEntries(original.filter(o=>o.p[0]===P).map(o=>[o.p[1],copy(o.v)]));if(missing)delete env.store[P][Object.keys(env.store[P])[0]];env.store[C]={source:{v:1,sourceId:'source',generation:3,kind:'purge',actorUid:UID,scope:HOST,deletedAt:NOW+1000,rowBirth:NOW}};env.store[R]={SYNTH000000:{v:2,intent:'scan_'+'f'.repeat(32),actorUid:'future-user',birth:NOW}};const before=copy(env.store);await native.retry();await turn();expect(journal.list(scope,'firebase')).toEqual([]);expect(nativeWriteRecoveryState(db).blocked).toBe(0);expect(env.notes.flatMap(note=>note?.retired||[]).map(row=>row.owner),'ខ្វះបង្កាន់ដៃមួយ = purge អាតូមមិនបានចុះ ➜ ជុំសម្អាតសម្រេច (A965)').toEqual(missing?['purge']:[]);expect(writes).toEqual([]);expect(env.store).toEqual(before);});
+ it('F03 local-wrapper ៖ storage unavailable មិន bypass journal',async()=>{const row=source(250);env.store={[T]:{source:row},[R]:Object.fromEntries(row.barcodes.map(b=>[b.code,true]))};raw=rawSdk();vi.stubGlobal('localStorage',undefined);const native=createNativeWriteRecovery(raw,auth,db,()=>env.current,()=>{},()=>{throw new Error('No Web Locks fixture');});const patch=Object.fromEntries(ops(250).map(o=>[o.p.join('/'),o.v]));const outcome=await Promise.resolve().then(()=>native.mutate('update',ref(db),patch)).then(()=>'sent',(e:any)=>e);expect(outcome).toMatchObject({code:'write_journal_unavailable',noRetry:true});expect(writes).toEqual([]);expect(at(T+'/source')).toEqual(row);});
+ it('F03 local-wrapper ៖ setItem denial មិន dispatch',async()=>{const{row}=prepare(250);await turn();const storage=localStorage;vi.stubGlobal('localStorage',{get length(){return storage.length;},key:(i:number)=>storage.key(i),getItem:(k:string)=>storage.getItem(k),removeItem:(k:string)=>storage.removeItem(k),clear:()=>storage.clear(),setItem:(k:string,v:string)=>{if(k.startsWith(WRITE_JOURNAL_PREFIX))throw new DOMException('synthetic quota','QuotaExceededError');storage.setItem(k,v);}});expect(await purgeTrashWithRegistry(row)).toBe(false);expect(writes).toEqual([]);expect(at(T+'/source')).toEqual(row);});
+ 
+diff --git a/tools/audit-tools/zoew/tests/registry-purge-transport.test.ts b/tools/audit-tools/zoew/tests/registry-purge-transport.test.ts
+index 748ee46..ed9cacf 100644
+--- a/tools/audit-tools/zoew/tests/registry-purge-transport.test.ts
++++ b/tools/audit-tools/zoew/tests/registry-purge-transport.test.ts
+@@ -31,6 +31,9 @@ const actualReceipt = (id: string, mode: string, version = 1) => {
+     if (mode === 'generation') receipt.generation = 2;
+     return receipt;
+ };
++/** ជួរដែលគ្មាននរណាអាចអានបានថាជា purge ពិត ➜ នៅចាក់សោ · ផ្សេងពីនេះ ៖ purge ជាអាតូម ហើយបង្កាន់ដៃកែមិនបាន ➜ ខ្វះ ឬខុសមួយ = មិនបានចុះ ➜ ជុំសម្អាតបន្ទាប់សម្រេច (A965) */
++const UNREADABLE = ['consumption', 'extra', 'hash'];
++const dispatched = (sent: any) => sent.mock.calls.map(([, patch]: any[]) => Object.keys(patch).filter(path => !path.startsWith('zoew_write_receipts/')));
+ beforeEach(() => { localStorage.clear(); firebaseState.authGeneration++; vi.stubGlobal('crypto', webcrypto); });
+ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+ 
+@@ -78,12 +81,11 @@ for (const version of [1, 2]) for (const mode of ['receipt', 'absent', 'partial'
+     acceptFixtureSession();
+     try {
+         const verdict = await sdk.set(sdk.ref(db, 'zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code);
+-        const proven = mode === 'receipt';
+-        expect(verdict).toBe(proven ? 'sent' : 'write_recovery_pending');
+-        expect(sent).toHaveBeenCalledTimes(proven ? 1 : 0);
+-        expect(journal.list(scope, 'firebase')).toHaveLength(proven ? 0 : 1);
+-        expect(nativeWriteRecoveryState(db).blocked).toBe(proven ? 0 : 1);
+-        if (proven) expect(Object.keys(sent.mock.calls[0][1])).not.toContain('zoew_barcode_registry/PURGE0');
++        const held = UNREADABLE.includes(mode);
++        expect(verdict).toBe(held ? 'write_recovery_pending' : 'sent');
++        expect(journal.list(scope, 'firebase')).toHaveLength(held ? 1 : 0);
++        expect(nativeWriteRecoveryState(db).blocked).toBe(held ? 1 : 0);
++        expect(dispatched(sent), 'purge ចាស់មិនដែលផ្ញើម្ដងទៀត').toEqual(held ? [] : [['zoew_settings/exchange_rate']]);
+     } finally { await sdk.deleteApp(app); }
+ });
+ 
+@@ -149,12 +151,9 @@ it('ការវាស់បញ្ច្រាស៖ នាឡិកាមិន
+         expect(sent).not.toHaveBeenCalled();
+         expect(journal.list(scope, 'firebase')).toHaveLength(1);
+         firebaseState.serverClockTrusted = true;
+-        const verdict = await pending;
+-        const proven = mode === 'receipt';
+-        expect(verdict).toBe(proven ? 'sent' : 'write_recovery_pending');
+-        expect(sent).toHaveBeenCalledTimes(proven ? 1 : 0);
+-        expect(journal.list(scope, 'firebase')).toHaveLength(proven ? 0 : 1);
+-        expect(nativeWriteRecoveryState(db).blocked).toBe(proven ? 0 : 1);
+-        if (proven) expect(Object.keys(sent.mock.calls[0][1])).not.toContain('zoew_barcode_registry/PURGE0');
++        expect(await pending).toBe('sent');
++        expect(journal.list(scope, 'firebase')).toEqual([]);
++        expect(nativeWriteRecoveryState(db).blocked).toBe(0);
++        expect(dispatched(sent), 'purge ចាស់មិនដែលផ្ញើម្ដងទៀត').toEqual([['zoew_settings/exchange_rate']]);
+     } finally { await sdk.deleteApp(app); }
+ }, 20000);
 diff --git a/tools/audit-tools/zoew/tests/scan-never-sent.test.ts b/tools/audit-tools/zoew/tests/scan-never-sent.test.ts
 new file mode 100644
 index 0000000..ddfcec5
@@ -1372,6 +1684,36 @@ index 0000000..ddfcec5
 +        expect(phase(id)).toBeUndefined();
 +    });
 +});
+diff --git a/tools/audit-tools/zoew/tests/scan-transport-proof.test.ts b/tools/audit-tools/zoew/tests/scan-transport-proof.test.ts
+index fa81c44..0d88a91 100644
+--- a/tools/audit-tools/zoew/tests/scan-transport-proof.test.ts
++++ b/tools/audit-tools/zoew/tests/scan-transport-proof.test.ts
+@@ -99,7 +99,7 @@ for (const mode of ['receipt', 'absent', 'foreign', 'extra']) it('native restart
+     vi.stubGlobal('fetch', async (url: any) => Response.json(String(url).includes(SCAN_OPERATIONS_ROOT) ? receipt : null));
+     const app = { options: { databaseURL: host } }; const db = { app };
+     const auth = { app, currentUser: { uid: 'user', getIdToken: async () => 'fixture' } };
+-    const sent = vi.fn(async () => {});
++    const sent = vi.fn(async (_ref: unknown, _patch: Record<string, unknown>) => {});
+     const raw = { getAuth: () => auth, getDatabase: () => db, ref: (_db: any, path = '') => ({ toString: () => host + '/' + path }),
+         update: sent, set: sent, runTransaction: vi.fn(), deleteApp: async () => {}, get: async () => ({ val: () => null }) };
+     const sdk = withTransactionOutcomeResolution(raw); sdk.getAuth(app); sdk.getDatabase(app);
+@@ -109,11 +109,11 @@ for (const mode of ['receipt', 'absent', 'foreign', 'extra']) it('native restart
+     acceptFixtureSession();
+     try {
+         const verdict = await sdk.set(sdk.ref(db, 'zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code);
+-        const proven = mode === 'receipt';
+-        expect(verdict).toBe(proven ? 'sent' : 'write_recovery_pending');
+-        expect(sent).toHaveBeenCalledTimes(proven ? 1 : 0);
+-        expect(journal.list(scope, 'firebase')).toHaveLength(proven ? 0 : 1);
+-        expect(nativeWriteRecoveryState(db).blocked).toBe(proven ? 0 : 1);
++        const held = mode === 'extra';
++        expect(verdict).toBe(held ? 'write_recovery_pending' : 'sent');
++        expect(sent.mock.calls.map(([, patch]) => Object.keys(patch).filter(path => !path.startsWith('zoew_write_receipts/'))), 'ប្រាក់មិនដែលបូកម្ដងទៀត').toEqual(held ? [] : [['zoew_settings/exchange_rate']]);
++        expect(journal.list(scope, 'firebase')).toHaveLength(held ? 1 : 0);
++        expect(nativeWriteRecoveryState(db).blocked).toBe(held ? 1 : 0);
+     } finally { await sdk.deleteApp(app); }
+ });
+ 
 diff --git a/tools/audit-tools/zoew/tests/unproven-write-owner.test.ts b/tools/audit-tools/zoew/tests/unproven-write-owner.test.ts
 new file mode 100644
 index 0000000..007c529
@@ -1683,5 +2025,231 @@ index 0000000..be03216
 +        const row = await left('supabase', writes.purge), life = supabaseLife({ write: fn => fn === 'zoe_purge_status_v1' ? purgeAnswer(row, 'applied') : { ok: true, docs: [], now: Date.now(), seq: 5 } });
 +        expect(await reopened(life)).toEqual(FREE);
 +        expect(retiredOf(life)).toEqual([]);
++    });
++});
+diff --git a/tools/audit-tools/zoew/tests/write-lock-gate.test.ts b/tools/audit-tools/zoew/tests/write-lock-gate.test.ts
+new file mode 100644
+index 0000000..75dab84
+--- /dev/null
++++ b/tools/audit-tools/zoew/tests/write-lock-gate.test.ts
+@@ -0,0 +1,220 @@
++import { readFileSync } from 'node:fs';
++import path from 'node:path';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { act } from '../../../../ZoeW/src/app/actions';
++import { fieldValue, refTo } from '../../../../ZoeW/src/app/refs';
++import { ACTION_REGISTRY } from '../../../../ZoeW/src/core/action-registry';
++import { dataState, firebaseState, scanState, uiState } from '../../../../ZoeW/src/core/state';
++import { appLocalStore } from '../../../../ZoeW/src/core/storage';
++import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
++import { resetBatchScan, startBatchScan } from '../../../../ZoeW/src/features/batch-scan';
++import { triggerScanAction } from '../../../../ZoeW/src/features/scan-action';
++import { enqueueScannedBarcodes, fillScanQueueRow, importScanQueue, resetScanQueue, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
++import { connectionFlowSnapshot } from '../../../../ZoeW/src/services/connection-flow';
++import { createScanEvidenceJournal } from '../../../../ZoeW/src/services/scan-evidence';
++import { pendingScanScope } from '../../../../ZoeW/src/services/scan-pending';
++import { WRITE_ACTIONS } from '../../../../ZoeW/src/services/write-lock';
++import * as modal from '../../../../ZoeW/src/ui/modal';
++import * as toast from '../../../../ZoeW/src/ui/toast';
++import { createScanMemorySdk } from './helpers/scan-memory-sdk';
++import { acceptFixtureSession } from './helpers/accepted-session';
++import { TOPIC, SCOPE, UID, HOST, firebaseLife, supabaseLife } from './helpers/unproven-writes';
++
++/**
++ * A966 ៖ ទូរស័ព្ទដែលមានការសរសេរចាស់មិនទាន់ផ្ទៀងផ្ទាត់ (`phase === 'blocked'`) បដិសេធការសរសេរថ្មីទាំងអស់។ មុននេះប៊ូតុងនីមួយៗនិយាយខុសៗគ្នា
++ * («បរាជ័យក្នុងការ Save» · «កំពុងរង់ចាំផ្ទៀងផ្ទាត់» · «កុំស្កេនម្ដងទៀត») គ្មានមួយណាប្រាប់ផ្លូវចេញទេ ហើយ «📥 បញ្ចូល» ដកកញ្ចប់ចេញពីជួរ
++ * ទាំងដែលមិនទាន់ផ្ញើអ្វីសោះ។ ឥឡូវទ្វារតែមួយឆ្លើយមុនចាប់ផ្ដើម ៖ មិនបានធ្វើ · មូលហេតុ · ផ្លូវចេញ។
++ */
++
++const calls = vi.hoisted(() => [] as string[]);
++vi.mock('../../../../ZoeW/src/core/action-registry', async (original) => {
++    const real: any = await original();
++    return { ...real, lookupAction: (name: string) => real.lookupAction(name) && (() => { calls.push(name); }) };
++});
++
++/** សកម្មភាពដែលមិនសរសេរទិន្នន័យហាង ➜ ទូរស័ព្ទជាប់សោនៅតែធ្វើបាន (ឈ្មោះថ្មីណាត្រូវចូលមួយក្នុងចំណោមបញ្ជីពីរ) */
++const FREE = `acceptAsk retrySessionVerification openZtoPalmSign connectSharedZtoPalm disconnectZtoPalm submitZtoPalmLogin applySetupLinkFromInput applySheetImportHeaderRow
++askForgetAppLockPin backToLoginForm cancelApkUpdate cancelLocationChange cancelLogout cancelPermanentDelete cancelPinEntryFlow cancelPinSetupFlow cancelChangePinFlow
++drawerChangePinFlow saveChangedSecurityPin cancelRestoreItem cancelScannedRemoval checkForAppUpdate clearNotifications closeCameraManually closeConfigQrScanner
++closeEditBarcodeModal closeModal closeRecentlyDeletedModal closeSheetImportModal closeSideDrawer closeZtoListSyncModal closeZtoSyncModal confirmLogout promptLogout
++connectPendingSetupLink debouncedSearchByPhone decodeConfigQrImage decodeImageFile dismissPhoneModal drawerAppLockFlow drawerAuthFlow drawerBiometricFlow drawerConfigFlow
++drawerCustomerTableFlow drawerDiscardPendingWritesFlow drawerLockerSettingsFlow drawerLookupApiFlow drawerSheetImportFlow drawerZtoAutoCloseFlow drawerZtoListSyncFlow
++editSheetImportConfig explainZtoReopenLock explainZtoRestoreBlock exportDataAsCsvForSheets exportDataAsExcel exportDataAsPDF exportMonthlyReportAsExcel exportMonthlyReportAsPDF
++filterCustomerDataTable filterDataByCustomDate filterDataByDate filterRecentlyDeleted forgetAppLockPin handleCallAction handleSheetImportFileInput loadSheetImportSelectedSheet
++logoutApp moreMenuExport moreMenuMonthlyReport moreMenuRecentlyDeleted moreMenuViewList openBatchScanModal openCallMarkModal pullSheetListToScanQueue reloadCustomerDataTable
++openCollectedStatsModal renameShopDevice openConfigQrScanner openDailyStatsModal openHealthCheck openLockerPicker openNotifyDrawer openRegisterForm openResetPasswordForm
++openSideDrawer openViewListModal openZtoListSyncModal openZtoSyncModal pickSheetImportFile recheckZtoPickupStatus renderEntryList renderLockerList renderMonthlyReport
++renderSheetImportPreview requestCameraPermission resetSheetImportFileSelection runAppLockBiometric runBiometricUnlock runHealthCheck runSheetImport runSheetImportClear
++runZtoListSyncPreview saveFirebaseConfig saveLockerSettings saveLookupApiConfig selectLookupMode saveNewSecurityPin saveSheetImportConfig searchByPhone selectConfigBackend
++selectCustomLocker setEntryScanMode setThemePreference startNextStepZto showMoreHistoryRows showMoreTrashRows startApkUpdate startBatchScan stopBatchScan
++submitLicenseInvitation cancelLicenseInvitation editLicenseInvitation submitActivationKey repairSeatEnrollmentIdentity prepareSeatEnrollment clearSeatEnrollment
++openSeatEnrollment closeSeatEnrollment submitAppLockForm submitLoginForm submitManualBarcode submitRegisterForm submitResetPasswordForm submitSecurityPinForm switchAppPage
++testLookupApiConfig toggleConfigManual toggleDrawerGroup toggleHeaderMoreDropdown toggleMoreDropdown toggleNotifyGroup togglePush toggleRememberPassword toggleTorch
++toggleTrashGroup toggleTrashReasonFilter updateBatchScanCount verifySecurityPin connectLabelPrinter disconnectLabelPrinter printLatestPhoneLabel toggleLabelAutoPrint
++toggleLabelFastSend`.split(/\s+/);
++
++const WAY_OUT = ['ឧបករណ៍', 'លុបការសរសេររង់ចាំ'];
++const LOCKED = expect.stringMatching(/^⚠️ .*មិនបានធ្វើទេ — ការសរសេរចាស់.*☰ ➜ «ឧបករណ៍» ➜ «លុបការសរសេររង់ចាំ» \(PIN\)។$/);
++let toasts: string[], opened: string[], memory: ReturnType<typeof createScanMemorySdk>;
++const phase = () => connectionFlowSnapshot().phase;
++
++/** ហាងមួយដែលភ្ជាប់រួច ៖ `blocked` = adapter រាយការណ៍ការសរសេរជាប់ */
++function shop(blocked: number) {
++    const options = { databaseURL: HOST };
++    memory = createScanMemorySdk();
++    Object.assign(firebaseState, { fb: memory.sdk, db: { app: { options }, recoveryState: () => ({ blocked, recovering: false, pending: 0 }) }, auth: { currentUser: { uid: UID }, app: { options } },
++        firebaseConfig: options, dbRefHistory: { path: 'zoew_scan_history_cod_dod' } });
++    appLocalStore.setItem('zoew_firebase_config', JSON.stringify(options));
++    firebaseState.authGeneration++;
++    acceptFixtureSession();
++}
++const evidence = () => createScanEvidenceJournal(appLocalStore, 2).list(pendingScanScope());
++
++beforeEach(() => {
++    localStorage.clear();
++    calls.length = 0;
++    toasts = []; opened = [];
++    dbListenerPendingPaths.clear();
++    Object.assign(firebaseState, { isInitializingFirebase: false, firebaseSdkUnavailable: false, isDatabaseConnected: true, isDatabaseInitialized: true, dbListenersFailed: false,
++        authLoginOperation: null, sessionExpiryCheck: 'live', serverClockTrusted: true });
++    appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: false }));
++    resetScanQueue(); resetBatchScan();
++    Object.assign(dataState, { scanHistory: [], deletedItems: [] });
++    Object.assign(uiState, { isModalOpen: false, modalStack: [], entryScanMode: 'parcel', activeLocker: 'A1' });
++    scanState.pendingBarcode = '';
++    vi.spyOn(toast, 'showToast').mockImplementation((message: any) => { toasts.push(String(message)); return 0; });
++    vi.spyOn(modal, 'openModalHelper').mockImplementation((id: any) => { opened.push(String(id)); });
++});
++afterEach(() => { resetScanQueue(); resetBatchScan(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
++
++describe('A966 ៖ ទ្វារតែមួយសម្រាប់ទូរស័ព្ទដែលមានការសរសេរចាស់ជាប់', () => {
++    it('សកម្មភាពនីមួយៗក្នុង registry ត្រូវបានបែងចែករួច ៖ សរសេរហាង ឬមិនសរសេរ', () => {
++        const names = Object.keys(ACTION_REGISTRY);
++        expect(names.filter(name => WRITE_ACTIONS.has(name) === FREE.includes(name))).toEqual([]);
++        expect([...WRITE_ACTIONS, ...FREE].filter(name => !names.includes(name))).toEqual([]);
++        expect(new Set(FREE).size).toBe(FREE.length);
++    });
++
++    it.each(['firebase', 'supabase'] as const)('%s ៖ ជួរជាប់ពិតក្នុង transport ពិត ➜ ការសរសេរនីមួយៗឆ្លើយផ្លូវចេញដដែល · អ្វីផ្សេងនៅដើរ', async (backend) => {
++        const op = { k: 'set', p: ['zoew_scan_history_cod_dod', 'row_1'], v: { id: 'row_1', phone: '012345678' } };
++        const row: any = { v: 1, opId: 'operation_stuck_row_0001', ops: [op], sentAfter: 0 };
++        let life: any;
++        if (backend === 'firebase') {
++            Object.assign(row, { scope: HOST + '/|' + UID, topic: 'firebase', stage: 'sent', queuedAt: 0, hash: 'f'.repeat(64) });
++            localStorage.setItem('zoew_connection_writes_v1:' + encodeURIComponent(row.scope) + ':' + encodeURIComponent(row.topic) + ':' + row.opId, JSON.stringify(row));
++            life = firebaseLife();
++            firebaseState.fb = memory?.sdk || createScanMemorySdk().sdk as any;
++        } else {
++            shop(0);
++            Object.assign(row, { scope: SCOPE, topic: TOPIC, writeProtocol: 2, stage: 'unresolved', awaitingRecovery: true, queuedAt: Date.now() });
++            localStorage.setItem('zoew_connection_writes_v1:' + encodeURIComponent(row.scope) + ':' + encodeURIComponent(row.topic) + ':' + row.opId, JSON.stringify(row));
++            life = supabaseLife();
++            firebaseState.db = life.db;
++        }
++        await life.settle();
++        expect([life.state().blocked, phase()]).toEqual([1, 'blocked']);
++        for (const name of WRITE_ACTIONS) { toasts.length = 0; act(name); expect([name, toasts]).toEqual([name, [LOCKED]]); }
++        expect(calls).toEqual([]);
++        toasts.length = 0;
++        for (const name of FREE) act(name);
++        expect(calls).toEqual(FREE);
++        expect(toasts).toEqual([]);
++        life.close();
++    });
++
++    it('គ្មានការសរសេរជាប់ ➜ គ្រប់សកម្មភាពដើរដូចធម្មតា គ្មានសារ', () => {
++        shop(0);
++        expect(phase()).toBe('ready');
++        for (const name of Object.keys(ACTION_REGISTRY)) act(name);
++        expect(calls).toEqual(Object.keys(ACTION_REGISTRY));
++        expect(toasts).toEqual([]);
++    });
++
++    it('ឈ្មោះប៊ូតុងក្នុងសារ មានពិតក្នុង ☰', () => {
++        shop(1);
++        act('toggleCloseStatus');
++        const drawer = readFileSync(path.resolve(__dirname, '../../../../ZoeW/src/app/components/SideDrawer.tsx'), 'utf8');
++        expect([...toasts[0].matchAll(/«([^»]+)»/g)].map(found => found[1])).toEqual(WAY_OUT);
++        for (const name of WAY_OUT) expect(drawer).toContain(name);
++    });
++});
++
++describe('A966 ៖ ការស្កេនលើទូរស័ព្ទជាប់សោ', () => {
++    const CODES = ['77130500000201', '77130500000202'];
++    const lookupOn = () => appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, fastMode: true, url: 'https://example.invalid/x?barcode={barcode}', phoneField: 'phone', codField: 'cod', dodField: 'dod' }));
++    const waitFound = async () => { for (let i = 0; i < 400 && scanQueueState.rows.some(row => row.state !== 'found'); i++) await new Promise(next => setTimeout(next, 5)); expect(scanQueueState.rows.map(row => row.state)).toEqual(CODES.map(() => 'found')); };
++    const queued = async (blocked: number) => {
++        lookupOn();
++        vi.stubGlobal('fetch', async () => Response.json({ phone: '012345678', cod: 5, dod: 1 }));
++        shop(0);
++        enqueueScannedBarcodes(CODES);
++        await waitFound();
++        (firebaseState.db as any).recoveryState = () => ({ blocked, recovering: false, pending: 0 });
++        toasts.length = 0; opened.length = 0;
++    };
++
++    it('«📥 បញ្ចូល» ➜ កញ្ចប់ទាំងអស់នៅក្នុងជួរដដែល · គ្មានភស្តុតាងស្កេន · គ្មានអ្វីផ្ញើទៅ Server', async () => {
++        await queued(1);
++        const before = JSON.stringify(memory.get(''));
++        await importScanQueue();
++        expect(toasts).toEqual([LOCKED]);
++        expect(scanQueueState.rows.map(row => [row.code, row.state])).toEqual(CODES.map(code => [code, 'found']));
++        expect([evidence().length, scanQueueState.importing, JSON.stringify(memory.get(''))]).toEqual([0, false, before]);
++    });
++
++    it('«✏️ បំពេញ» ➜ ផ្ទាំងជួរមិនបិទ · ផ្ទាំងបញ្ចូលមិនបើក', async () => {
++        await queued(1);
++        const closed = vi.spyOn(modal, 'closeModal');
++        fillScanQueueRow(CODES[0]);
++        expect([toasts, opened, closed.mock.calls.length, scanState.pendingBarcode]).toEqual([[LOCKED], [], 0, '']);
++    });
++
++    it('ស្កេនចូលជួរ «📥» នៅធ្វើបាន (ជួរនៅក្នុងទូរស័ព្ទ មិនសរសេរហាង)', async () => {
++        lookupOn();
++        vi.stubGlobal('fetch', async () => Response.json({ phone: '012345678', cod: 5, dod: 1 }));
++        shop(1);
++        triggerScanAction(CODES[0]);
++        expect(scanQueueState.rows.map(row => row.code)).toEqual([CODES[0]]);
++        expect(toasts.filter(text => text.includes('មិនបានធ្វើទេ'))).toEqual([]);
++        await vi.waitFor(() => expect(scanQueueState.rows[0].state).toBe('found'));
++    });
++
++    it.each(['parcel', 'locker', 'remove'])('ស្កេនផ្ទាល់ក្នុងរបៀប «%s» ➜ ប្រាប់លេខ Barcode និងផ្លូវចេញ · មិនបើកផ្ទាំងណា', (mode) => {
++        shop(1);
++        uiState.entryScanMode = mode as any;
++        triggerScanAction(CODES[0]);
++        expect([toasts, opened, scanState.pendingBarcode]).toEqual([[LOCKED], [], '']);
++        expect(toasts[0]).toContain('Barcode (' + CODES[0] + ')');
++    });
++
++    it('របៀប «មើលលេខ» គ្រាន់តែអាន ➜ នៅដើរ', () => {
++        shop(1);
++        uiState.entryScanMode = 'phone' as any;
++        triggerScanAction(CODES[0]);
++        expect(toasts.filter(text => text.includes('មិនបានធ្វើទេ'))).toEqual([]);
++    });
++
++    it('បញ្ចូលច្រើនដោយគ្មានជួរ «📥» ➜ អក្សរដែលវាយរួចនៅដដែល ហើយផ្ទាំងមិនបិទ', () => {
++        const box = document.createElement('textarea');
++        refTo('batchBarcodeInput')(box as any);
++        try {
++            shop(1);
++            box.value = CODES.join('\n');
++            const closed = vi.spyOn(modal, 'closeModal');
++            startBatchScan();
++            expect([toasts, fieldValue('batchBarcodeInput'), closed.mock.calls.length]).toEqual([[LOCKED], CODES.join('\n'), 0]);
++        } finally { refTo('batchBarcodeInput')(null); }
++    });
++
++    it('ដោះសោរួច ➜ «📥 បញ្ចូល» ដដែល រក្សាទុកកញ្ចប់ទាំងអស់', async () => {
++        await queued(1);
++        await importScanQueue();
++        (firebaseState.db as any).recoveryState = () => ({ blocked: 0, recovering: false, pending: 0 });
++        toasts.length = 0;
++        await importScanQueue();
++        expect(scanQueueState.rows).toEqual([]);
++        expect(toasts.join('\n')).toContain('2');
++        const saved = Object.values(memory.get('zoew_scan_history_cod_dod') || {}).flatMap((item: any) => (item.barcodes || []).map((barcode: any) => barcode.code));
++        expect(saved.sort()).toEqual(CODES);
 +    });
 +});

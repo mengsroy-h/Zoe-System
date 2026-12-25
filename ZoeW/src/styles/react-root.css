@@ -985,6 +985,10 @@ html.ios-scroll-edge .side-drawer {
     .scroll-thumb { transition: none; }
 }
 
+.remember-container {
+    text-align: start;
+}
+
 .remember-container.remember-password {
     margin-top: -4px;
 }

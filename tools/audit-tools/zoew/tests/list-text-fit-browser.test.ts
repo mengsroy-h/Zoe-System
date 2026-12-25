@@ -8,6 +8,7 @@
  * A963 · តួលេខទូលាយបំផុត («8000» · «9000» · «4444») លើទូរស័ព្ទតូច និងលេខ ៣–៤ ខ្ទង់លើថេប្លេត/កុំព្យូទ័រ (ជួរឈរ ៥% និង ៤%) ក៏បាក់ដែរ។
  *        ទទឹងតារាងក្នុង `WIDE` = App ពិតជាមួយរបារ scroll 15px របស់ Windows (ចង្អៀតបំផុត) · ក្រឡាទទឹងភីកសែលគត់ ៖ Safari កាត់កន្ទុយ
  *        (320px ➜ 16 មិនមែន 16.8) ហើយ Chromium ត្រឹមតេស្តនេះ ➜ ដាក់ទទឹង Safari ដោយផ្ទាល់។
+ * A964 · ផ្ទាំងចូលប្រព័ន្ធ ៖ អក្សរក្រោយប្រអប់ធីកដែលចុះ ២ បន្ទាត់ នៅកណ្តាល ➜ បន្ទាត់ទី ២ មិនត្រង់នឹងបន្ទាត់ទី ១ និងនឹងជួរខាងលើ។
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { chromium, type Browser } from 'playwright-core';
@@ -28,6 +29,8 @@ beforeAll(async () => {
                 import { flushSync } from 'react-dom';
                 import { PageData } from './src/app/components/PageData';
                 import { PageEntry } from './src/app/components/PageEntry';
+                import { LoginModal } from './src/app/components/modals/LoginModal';
+                import { openModalHelper } from './src/ui/modal';
                 import { dataState, uiState } from './src/core/state';
                 import { renderHistory } from './src/ui/history-render';
                 const day = '2026-12-23';
@@ -37,6 +40,10 @@ beforeAll(async () => {
                     id: 'r' + i, phone: '0961234567', cod: 5, dod: 1, count: 1, isClosed: false, isCalled: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')',
                     ...(i % 2 ? { callMark: marks[(i >> 1) % 3], callMarkTime: Date.now() } : {}), barcodes: [code('7710' + (100000 + i), 5)]
                 }));
+                export function signIn() {
+                    flushSync(() => createRoot(document.getElementById('root')).render(createElement(LoginModal)));
+                    flushSync(() => openModalHelper('loginModal'));
+                }
                 export function open(id, count = 0) {
                     dataState.exchangeRateRiel = 4100;
                     flushSync(() => createRoot(document.getElementById('root')).render(createElement('div', null, createElement(PageData), createElement(PageEntry))));
@@ -153,4 +160,27 @@ for (const [width, count, table] of [...PHONES, ...WIDE]) {
             expect(seen.cells.filter((c) => c.lines !== 1 || c.out)).toEqual([]);
         } finally { await context.close(); }
     }, 30000);
+}
+
+for (const width of [280, 320, 360, 412]) {
+    it(`⛔ A964 · ទទឹង ${width}px ➜ អក្សរក្រោយប្រអប់ធីកក្នុងផ្ទាំងចូលប្រព័ន្ធ ៖ គ្រប់បន្ទាត់ចាប់ពីគែមតែមួយ`, async () => {
+        const context = await browser.newContext({ viewport: { width, height: 760 }, hasTouch: true, isMobile: true });
+        try {
+            const page = await context.newPage();
+            await page.route('http://127.0.0.1:38139/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="km"><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="root"></div></body></html>' }));
+            await page.goto('http://127.0.0.1:38139/');
+            await page.addStyleTag({ content: css });
+            await page.addScriptTag({ content: bundle });
+            await page.evaluate(() => (window as any).lab.signIn());
+            await page.waitForTimeout(400);
+            const lines = await page.evaluate(() => [...document.querySelectorAll('#loginModal .remember-container span')].map((label) => {
+                const text = document.createRange();
+                text.selectNodeContents(label);
+                return [...text.getClientRects()].map((line) => Math.round(line.left));
+            }));
+            expect(lines.length, 'ប្រអប់ធីក ២').toBe(2);
+            expect(lines.some((starts) => starts.length > 1), 'អក្សរត្រូវចុះបន្ទាត់ ទើបការវាស់មានន័យ').toBe(true);
+            expect(new Set(lines.flat()).size, JSON.stringify(lines)).toBe(1);
+        } finally { await context.close(); }
+    }, 60000);
 }

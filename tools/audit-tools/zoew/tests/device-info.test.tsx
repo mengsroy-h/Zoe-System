@@ -21,6 +21,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
     info: null as null | (() => Promise<any>),
+    shown: null as null | ((options: any) => Promise<any>),
+    refuse: 0,
     calls: 0,
     registered: [] as string[]
 }));
@@ -28,8 +30,9 @@ const h = vi.hoisted(() => ({
 vi.mock('@capacitor/core', async (orig) => ({
     ...(await orig<any>()),
     registerPlugin: (name: string) => {
+        if (h.refuse > 0) { h.refuse--; throw new Error('chunk of the plugin did not load'); }
         h.registered.push(name);
-        const api: any = { info: async () => { h.calls++; return h.info ? h.info() : {}; } };
+        const api: any = { info: async () => { h.calls++; return h.info ? h.info() : {}; }, notifications: async (options: any) => (h.shown ? h.shown(options) : { shown: true }) };
         return new Proxy(api, {
             get(target, prop) {
                 if (prop === '$$typeof') return undefined;
@@ -96,6 +99,8 @@ async function freshLoad() {
 
 beforeEach(() => {
     h.info = null;
+    h.shown = null;
+    h.refuse = 0;
     h.calls = 0;
     h.registered.length = 0;
     metaCalls.length = 0;
@@ -143,6 +148,30 @@ describe('ស្គាល់ model · serial របស់ឧបករណ៍ (APK
         expect(info.model).toBe('');
         expect(info.serial).toBe(APP_SERIAL);
         expect(info.serialKind).toBe('app-id');
+    });
+
+    it('⛔ APK ៖ ព័ត៌មានឧបករណ៍ និងសំណួរ «ការជូនដំណឹងបង្ហាញឬទេ» ប្រើ plugin ដែលចុះឈ្មោះតែម្តង · channel ទៅដល់ Android · ចម្លើយពិត (A961)', async () => {
+        asApk();
+        h.info = async () => ({ manufacturer: 'samsung', model: 'SM-A546E', release: '12', sdk: 31, androidId: '1A2B3C4D5E6F7890' });
+        const asked: any[] = [];
+        let shown: any = { shown: false };
+        h.shown = async (options) => { asked.push(options); return shown; };
+        const { mod } = await freshLoad();
+        expect(await mod.phoneShowsNotifications('zoew_notify')).toBe(false);
+        shown = { shown: true };
+        expect(await mod.phoneShowsNotifications('zoew_notify')).toBe(true);
+        expect(asked).toEqual([{ channel: 'zoew_notify' }, { channel: 'zoew_notify' }]);
+        expect(h.registered, 'Capacitor ព្រមានពេលចុះឈ្មោះ plugin ដដែលម្តងទៀត').toEqual(['ZoeDevice']);
+    });
+
+    it('⛔ APK ៖ plugin ផ្ទុកមិនបានម្តង ➜ មិនចោទថាទូរស័ព្ទបិទ ហើយសួរម្តងទៀតពេលក្រោយ (មិនចាំការបរាជ័យ · A961)', async () => {
+        asApk();
+        vi.resetModules();
+        const mod = await import('../../../../ZoeW/src/features/device-info');
+        h.shown = async () => ({ shown: false });
+        h.refuse = 1;
+        expect(await mod.phoneShowsNotifications('zoew_notify')).toBe(true);
+        expect(await mod.phoneShowsNotifications('zoew_notify')).toBe(false);
     });
 
     it('⛔ PWA Android ៖ UA កាត់ (K) ➜ model ពី userAgentData · Android 14 · serial = ID App', async () => {

@@ -245,6 +245,18 @@ ok('info ៖ ផ្តល់ manufacturer · model · release · androidId ដ�
 ok('info ៖ Android ID តាម Settings.Secure.ANDROID_ID · ការបរាជ័យមិនគាំង', /Settings\.Secure\.ANDROID_ID/.test(infoBody) && /catch\s*\(\s*RuntimeException/.test(infoBody));
 ok('⛔ គ្មានសិទ្ធិទូរស័ព្ទ (READ_PHONE_STATE · READ_PRIVILEGED_PHONE_STATE) · គ្មាន Build.getSerial()',
     !manifestPermissions.has('android.permission.READ_PHONE_STATE') && !manifestPermissions.has('android.permission.READ_PRIVILEGED_PHONE_STATE') && !/getSerial\(/.test(devicePluginSrc));
+const deviceJsMethods = new Set([...deviceJsSrc.matchAll(/\bZD\.(\w+)\(/g)].map((m) => m[1]));
+const deviceJavaMethods = new Set([...devicePluginSrc.matchAll(/@PluginMethod\s+public void (\w+)\(PluginCall call\)/g)].map((m) => m[1]));
+ok('JS ហៅតែ method ZoeDevice ដែល Java មាន @PluginMethod', deviceJsMethods.size >= 2 && [...deviceJsMethods].every((m) => deviceJavaMethods.has(m)),
+    [...deviceJsMethods].join(',') + ' ➜ Java ' + [...deviceJavaMethods].join(','));
+/* ⛔ Android 12 ចុះ `checkPermissions()` ឆ្លើយ «granted» ជានិច្ច ហើយ channel ដែលត្រូវបិទ គ្មានកំណែណាប្រាប់ ➜ 🔔 សួរ Settings ពិតរបស់ទូរស័ព្ទ (App ទាំងមូល + channel) ·
+ *    អានមិនបាន ➜ `shown` នៅ true (មិនចោទថាបិទ)។ */
+const shownBody = javaMethodBody(devicePluginSrc, 'void notifications(');
+ok('notifications ៖ Settings របស់ App និង channel ដែល JS សួរ · អានមិនបាន ➜ មិនចោទថាបិទ',
+    /boolean shown = true;/.test(shownBody) && /catch\s*\(\s*RuntimeException/.test(shownBody) && /\.areNotificationsEnabled\(\)/.test(shownBody)
+    && /getNotificationChannel\(text\(call\.getString\("channel"\)\)\)/.test(shownBody) && /getImportance\(\) != NotificationManager\.IMPORTANCE_NONE/.test(shownBody)
+    && /out\.put\("shown", shown\)/.test(shownBody), shownBody.slice(0, 160));
+ok('JS ៖ 🔔 សួរ channel របស់ Push ហើយអាន shown', /ZD\.notifications\(\{ channel: channel \}\)/.test(deviceJsSrc) && deviceJsSrc.includes('answer.shown') && pushSrc.includes('phoneShowsNotifications(FCM_CHANNEL_ID)'));
 ok('Java DeviceInfoPlugin គ្មាន comment', !/\/\/|\/\*/.test(devicePluginSrc.replace(/"(?:[^"\\]|\\.)*"/g, '""')));
 
 /* ── ៣គ+. នាឡិកា boot (`ZoeBootClock`) ────────────────────────────────────

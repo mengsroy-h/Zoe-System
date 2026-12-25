@@ -2901,6 +2901,9 @@
     "tools/audit-tools/zoew/tests/health-no-backend.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/health-own-writes.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/health-races.test.ts": {
       "policy": "zoew-self-verification"
     },

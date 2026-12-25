@@ -2,7 +2,7 @@ import { healthDatabaseRead } from './health-database-read';
 import { healthLicenseStatus } from './health-license-status';
 import { loadDeviceInfo } from './device-info';
 import { modalIsOpen } from '../core/modals';
-import { healthPendingRow, healthRow } from '../app/components/health/model';
+import { healthPendingRow, healthRow, healthWaitingRow } from '../app/components/health/model';
 import { createLifecycleScope } from '../app/lifecycle/scope';
 import { documentIsHidden } from '../platform/document-io';
 import { viewState } from '../core/view-state';
@@ -96,10 +96,12 @@ export function healthDatabaseRow() {
     return healthRow('ok', databaseHealthLabel(), 'ភ្ជាប់ ហើយទិន្នន័យមកដល់គ្រប់ផ្នែក');
 }
 
+export const HEALTH_WRITE_SLOW_MS = 5000;
+
 export function healthDatabaseWriteRow() {
     const flow = connectionFlowSnapshot(); const phase = flow.phase;
     if (phase === 'blocked') return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរមិនទាន់ផ្ទៀងផ្ទាត់ — មិនទាន់អនុវត្តឡើងវិញ ដើម្បីការពារប្រាក់ស្ទួន។ សូមទាញចុះ Refresh ដើម្បីឲ្យ App ផ្ទៀងផ្ទាត់ម្តងទៀត · នៅតែជាប់ ➜ ពិនិត្យទិន្នន័យ រួចលុបវាតាម ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» (PIN)។');
-    if (flow.pendingWrites) return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរ ' + flow.pendingWrites + ' កំពុងដំណើរការ — សូមរង់ចាំលទ្ធផល។');
+    if (flow.pendingWrites && firebaseState.isDatabaseConnected && performance.now() - flow.pendingSince >= HEALTH_WRITE_SLOW_MS) return healthRow('warn', databaseHealthLabel(), 'មានការសរសេរ ' + flow.pendingWrites + ' កំពុងដំណើរការ — សូមរង់ចាំលទ្ធផល។');
     return null;
 }
 
@@ -107,14 +109,10 @@ export async function healthDatabaseLiveRow(signal?: AbortSignal) {
     const owner = captureConnectionOperation();
     const unverified = () => healthRow('warn', databaseHealthLabel(), 'មិនទាន់អាចផ្ទៀងផ្ទាត់ការតភ្ជាប់ Server ក្នុងគណនីនេះ — សូមពិនិត្យម្តងទៀត');
     if (!owner.current()) return unverified();
-    const writes = healthDatabaseWriteRow();
-    if (writes) return writes;
     const base = healthDatabaseRow();
     if (base.state !== 'ok') return base;
     const alive = await healthDatabaseRead(signal);
     if (!owner.current()) return unverified();
-    const pending = healthDatabaseWriteRow();
-    if (pending) return pending;
     const current = healthDatabaseRow();
     if (current.state !== 'ok') return current;
     if (alive === false) {
@@ -122,6 +120,19 @@ export async function healthDatabaseLiveRow(signal?: AbortSignal) {
             + ' វិនាទី — សូមពិនិត្យបណ្ដាញ ហើយសាកម្តងទៀត');
     }
     return alive === true ? current : unverified();
+}
+
+let healthDatabaseMeasured: ReturnType<typeof healthRow> | null = null;
+
+export function healthDatabaseShownRow() {
+    const writes = healthDatabaseWriteRow();
+    if (writes) return writes;
+    const current = healthDatabaseRow();
+    return current.state === 'ok' ? healthDatabaseMeasured || healthWaitingRow(current.label) : current;
+}
+
+export function forgetHealthDatabaseMeasure() {
+    healthDatabaseMeasured = null;
 }
 
 export function healthClockRow() {
@@ -618,6 +629,7 @@ let lastPalmHealthEvidence: { verifiedAt: number; current: () => boolean } | nul
 export function invalidateHealthCheck(clearPalm = false) {
     if (clearPalm || (lastPalmHealthEvidence && !lastPalmHealthEvidence.current())) lastPalmHealthEvidence = null;
     ++uiState.healthRunSeq;
+    healthDatabaseMeasured = null;
     healthCheckTask?.controller.abort();
 }
 
@@ -633,7 +645,8 @@ export function resetHealthCheck() {
 }
 
 export function healthCheckResultIsCurrent() {
-    return healthCompletedRun > 0 && healthCompletedRun === uiState.healthRunSeq && uiState.healthRows !== null;
+    return healthCompletedRun > 0 && healthCompletedRun === uiState.healthRunSeq && uiState.healthRows !== null
+        && (healthDatabaseMeasured !== null || healthDatabaseRow().state !== 'ok');
 }
 
 interface HealthCheckTask {
@@ -645,6 +658,7 @@ interface HealthCheckTask {
     tenant: string | undefined;
     branch: string | undefined;
     verifyPalm: boolean;
+    quiet: boolean;
     controller: AbortController;
     promise: Promise<void>;
 }
@@ -658,7 +672,12 @@ function healthTaskIsCurrent(task: HealthCheckTask) {
         && task.lookupSecret === securityState.lookupSecretKey && modalIsOpen('healthCheckModal') && !documentIsHidden();
 }
 
-export function runHealthCheck(force = false, verifyPalm = true): Promise<void> {
+function showHealthPending() {
+    uiState.healthRows = [healthPendingRow()];
+    uiState.healthAdvice = null;
+}
+
+export function runHealthCheck(force = false, verifyPalm = true, quiet = false): Promise<void> {
     const worker = navigator.serviceWorker?.controller;
     const lookupConfig = safeStoreGet(appLocalStore, 'zoew_lookup_api_config');
     const previous = healthCheckTask;
@@ -666,12 +685,19 @@ export function runHealthCheck(force = false, verifyPalm = true): Promise<void> 
     const palm = !!lookup?.enabled && lookupApiIsPalm(lookup);
     const needsPalm = verifyPalm && palm;
     if (force !== true && previous && healthTaskIsCurrent(previous) && previous.worker === worker
-        && (!needsPalm || previous.verifyPalm)) return previous.promise;
+        && (!needsPalm || previous.verifyPalm)) {
+        if (previous.quiet && !quiet) {
+            viewState.healthRecheckCanInterrupt = palm && !previous.verifyPalm;
+            showHealthPending();
+        }
+        return previous.promise;
+    }
     previous?.controller.abort();
     const task: HealthCheckTask = {
         run: ++uiState.healthRunSeq, owner: captureConnectionOperation(), worker, lookupConfig,
         lookupSecret: securityState.lookupSecretKey, tenant: firebaseState.auth?._account?.tenant_id,
-        branch: firebaseState.auth?._account?.branch_code, verifyPalm, controller: new AbortController(), promise: Promise.resolve()
+        branch: firebaseState.auth?._account?.branch_code, verifyPalm, quiet: quiet && (uiState.healthRows?.length ?? 0) > 1,
+        controller: new AbortController(), promise: Promise.resolve()
     };
     healthCheckTask = task;
     const stopOwner = task.owner.watch(() => task.controller.abort());
@@ -705,11 +731,11 @@ function settleHealthProbes<T>(probes: Promise<T>, signal?: AbortSignal, timeout
 async function runHealthCheckRound(task: HealthCheckTask, palm: boolean) {
     const { run, worker, verifyPalm, controller: { signal }, owner, lookupConfig, lookupSecret, tenant, branch } = task;
     const current = () => healthTaskIsCurrent(task);
+    const databaseAtStart = JSON.stringify(healthDatabaseRow());
     healthActiveRun = run;
-    viewState.healthRecheckCanInterrupt = palm && !verifyPalm;
+    viewState.healthRecheckCanInterrupt = task.quiet || palm && !verifyPalm;
     viewState.healthRecheckBusy = true;
-    uiState.healthRows = [healthPendingRow()];
-    uiState.healthAdvice = null;
+    if (!task.quiet) showHealthPending();
     uiState.touch();
     try {
         if (!current()) return;
@@ -722,8 +748,8 @@ async function runHealthCheckRound(task: HealthCheckTask, palm: boolean) {
         const [databaseRow, licenseRow, lookupRow, offlineRow, networkRow] = result;
         const rows = [healthNetworkRow(networkRow.state === 'ok'), healthClockRow(), healthStorageRow(), healthServiceWorkerRow(), healthCustomerTableRow(), healthSheetScriptRow()];
         rows[3] = worker === navigator.serviceWorker?.controller ? offlineRow : healthServiceWorkerRow();
-        const currentDatabase = healthDatabaseRow();
-        rows.splice(1, 0, healthDatabaseWriteRow() || (currentDatabase.state === 'ok' ? databaseRow : currentDatabase));
+        healthDatabaseMeasured = JSON.stringify(healthDatabaseRow()) === databaseAtStart ? databaseRow : null;
+        rows.splice(1, 0, healthDatabaseShownRow());
         rows.splice(3, 0, licenseRow);
         const online = (navigator.onLine as boolean) !== false;
         if (palm && verifyPalm && online && lookupRow.state === 'ok') {

@@ -21,7 +21,7 @@ export const NATIVE_RECEIPT_PURGE_STAMP_KEY = 'zoew_receipt_purge_v1:';
 const NATIVE_COPY_ROOTS = ['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod'];
 
 export function nativeWriteRecoveryState(db) {
-    return db && nativeRecoveryStates.get(db) || { blocked: 0, recovering: false, deferred: false, pending: 0 };
+    return db && nativeRecoveryStates.get(db) || { blocked: 0, recovering: false, deferred: false, pending: 0, pendingSince: null };
 }
 
 export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseFactory) {
@@ -48,7 +48,8 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
     } catch (e) { throw new Error('Database recovery scope unavailable'); }
     const scope = endpointScope + '|' + uid;
     const topic = 'firebase';
-    const state = { blocked: 0, recovering: true, deferred: false, external: 0, pending: 0, purged: false };
+    const state = { blocked: 0, recovering: true, deferred: false, external: 0, pending: 0, pendingSince: null as number | null, purged: false };
+    const pendingStarts: number[] = [];
     const externalRows = [];
     const journaled = journal.available();
     nativeRecoveryStates.set(db, state);
@@ -394,7 +395,10 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
         const opId = 'native_' + crypto.randomUUID().replace(/-/g, '');
         const source = { promise: null };
         let verifyAfter = false;
+        const startedAt = performance.now();
+        pendingStarts.push(startedAt);
         state.pending++;
+        state.pendingSince = pendingStarts[0];
         const running = operationLock(opId, false, async () => {
             await verified();
             if (!current() || state.blocked) throw Object.assign(new Error('Write outcome needs verification'), { code: 'write_recovery_pending', noRetry: true });
@@ -474,7 +478,9 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
             }
         });
         running.finally(() => {
+            pendingStarts.splice(pendingStarts.indexOf(startedAt), 1);
             state.pending = Math.max(0, state.pending - 1);
+            state.pendingSince = pendingStarts[0] ?? null;
             if (verifyAfter && current()) reverify();
         }).catch(() => {});
         txMutationSources.set(running, source);

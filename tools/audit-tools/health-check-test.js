@@ -53,7 +53,7 @@ function sliceFn(name) {
     return SRC.slice(start, i);
 }
 
-const NEEDED = ['healthAgeText', 'healthNetworkRow', 'healthNetworkLiveRow', 'healthServiceWorkerLiveRow', 'healthDatabaseRow', 'healthDatabaseLiveRow', 'healthDatabaseWriteRow', 'captureConnectionOperation', 'healthStorageWritable',
+const NEEDED = ['healthAgeText', 'healthNetworkRow', 'healthNetworkLiveRow', 'healthServiceWorkerLiveRow', 'healthDatabaseRow', 'healthDatabaseLiveRow', 'healthDatabaseWriteRow', 'healthDatabaseShownRow', 'showHealthPending', 'healthWaitingRow', 'captureConnectionOperation', 'healthStorageWritable',
     'healthClockRow', 'healthLicenseRow', 'healthCustomerTableRow', 'healthStorageRow',
     'healthServiceWorkerRow', 'healthLookupRow', 'ztoRenewalText', 'healthSheetScriptRow', 'clearCustomerDataTableCache', 'ztoDiagnosticsUrl', 'runHealthCheck', 'runHealthCheckRound', 'healthTaskIsCurrent', 'settleHealthProbes', 'createLifecycleScope', 'documentIsHidden',
     'openHealthCheck', 'safeLookupReason', 'lookupApiIsZto', 'lookupApiIsPalm', 'addPalmSessionHeader', 'healthPalmLookupRow', 'lookupApiIsAppsScript',
@@ -89,7 +89,7 @@ function sliceConst(name) {
     const m = new RegExp('\\n\\s*const ' + name + ' = ([^;]+);').exec(SRC);
     return m ? 'const ' + name + ' = ' + m[1] + ';' : '';
 }
-const NEEDED_CONSTS = ['LICENSE_NEAR_EXPIRY_DAYS', 'SHOP_EXPIRY_PAY_TEXT', 'LICENSE_DEFINITIVE_REASONS', 'ZTO_BARCODE_RE', 'ZTO_BARCODE_SHAPE_TEXT',
+const NEEDED_CONSTS = ['HEALTH_WRITE_SLOW_MS', 'LICENSE_NEAR_EXPIRY_DAYS', 'SHOP_EXPIRY_PAY_TEXT', 'LICENSE_DEFINITIVE_REASONS', 'ZTO_BARCODE_RE', 'ZTO_BARCODE_SHAPE_TEXT',
     'ZTO_ID_TOKEN_TIMEOUT_MS', 'ZTO_ID_TOKEN_LOOKUP_TIMEOUT_MS', 'ZTO_IDENTITY_RETRY_REASONS',
     'HEALTH_ADVICE_MAX_STEPS', 'HEALTH_ADVICE_LABELS', 'HEALED_BY_DATABASE', 'HEALTH_NO_BACKEND_TEXT', 'HEALTH_ROUND_TIMEOUT_MS',
     'HEALTH_LOOKUP_PREP_TIMEOUT_MS', 'HEALTH_LOOKUP_PREP_TIMEOUT_TEXT'];
@@ -194,6 +194,7 @@ function buildRuntime(over) {
         healthCompletedRun: 0,
         lastPalmHealthEvidence: null,
         healthCheckTask: null,
+        healthDatabaseMeasured: null,
         authGeneration: 0,
         lookupTestGeneration: 0,
         SHEET_SCRIPT_VERSION_EXPECTED: 1,

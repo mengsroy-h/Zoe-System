@@ -61,9 +61,11 @@ export function connectionFlowSnapshot() {
     else if (!firebaseState.isDatabaseConnected || firebaseState.dbListenersFailed) phase = 'recovering';
     else if (!firebaseState.isDatabaseInitialized || dbListenerPendingPaths.size) phase = 'syncing';
     else phase = 'ready';
+    const writers = [nativeWriteRecoveryState(firebaseState.db), firebaseState.db && typeof firebaseState.db.recoveryState === 'function' ? firebaseState.db.recoveryState() : null]
+        .filter((state) => state && state.pending);
     return { phase, epoch: firebaseState.authGeneration, pendingViews: dbListenerPendingPaths.size,
-        pendingWrites: (nativeWriteRecoveryState(firebaseState.db).pending || 0)
-            + (firebaseState.db && typeof firebaseState.db.recoveryState === 'function' ? firebaseState.db.recoveryState().pending || 0 : 0),
+        pendingWrites: writers.reduce((total, state) => total + state.pending, 0),
+        pendingSince: writers.length ? Math.min(...writers.map((state) => typeof state.pendingSince === 'number' ? state.pendingSince : -Infinity)) : null,
         canWrite: phase === 'ready' || phase === 'syncing' || phase === 'recovering' || phase === 'offline' };
 }
 

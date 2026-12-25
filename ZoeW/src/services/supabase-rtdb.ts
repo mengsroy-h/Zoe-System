@@ -1625,7 +1625,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
 
     let writeSeq = 0;
     const enqueueWrite = (ops, path, overlay, purge = false) => {
-        const w: any = { seq: ++writeSeq, ops, path, overlay, purge, keys: ops.flatMap(opDocKeys), opId: newOpId(), scope: authScope, topic: tenantTopic, epoch: sessionEpoch, lostAttempts: 0 };
+        const w: any = { seq: ++writeSeq, since: performance.now(), ops, path, overlay, purge, keys: ops.flatMap(opDocKeys), opId: newOpId(), scope: authScope, topic: tenantTopic, epoch: sessionEpoch, lostAttempts: 0 };
         if (purge && !writeJournal) return Promise.reject(journalUnavailable(path));
         let resolveDone;
         let rejectDone;
@@ -2131,7 +2131,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     db.executePickupReset = async (ref, raw, ownerCurrent?) => {
         const context = pickupResetRequest(ref, raw, ownerCurrent);
         const { path, scope, topic, current, sessionCurrent, request, cas, fail } = context;
-        const gate: any = { seq: ++writeSeq, keys: opDocKeys({ p: path }), ops: [], overlay: false, scope, topic };
+        const gate: any = { seq: ++writeSeq, since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope, topic };
         let release;
         gate.done = new Promise<void>(resolve => { release = resolve; });
         pending.push(gate);
@@ -2210,7 +2210,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             const txEpoch = sessionEpoch;
             const admitted = writeSessionWitness();
             const endedWrite = () => Object.assign(firebaseLikeError('permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
-            const gate: any = { seq: ++writeSeq, keys: opDocKeys({ p: path }), ops: [], overlay: false, scope: txScope, topic: txTopic };
+            const gate: any = { seq: ++writeSeq, since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope: txScope, topic: txTopic };
             let release;
             gate.done = new Promise<void>((res) => { release = res; });
             pending.push(gate);
@@ -2514,8 +2514,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     };
 
     db.isReady = () => ready;
-    db.recoveryState = () => ({ blocked: recoveryBlocked, recovering: !!recoveringWrites || Array.from(companionRecoveries.values()).some(current => current()),
-        pending: pending.filter(w => w.scope === authScope && w.topic === tenantTopic).length });
+    db.recoveryState = () => {
+        const own = pending.filter(w => w.scope === authScope && w.topic === tenantTopic);
+        return { blocked: recoveryBlocked, recovering: !!recoveringWrites || Array.from(companionRecoveries.values()).some(current => current()),
+            pending: own.length, pendingSince: own.length ? own[0].since : null };
+    };
     db.resumeAcceptedSession = () => {
         if (closed || !writeSessionCurrent()) return false;
         recoveredContext = null;

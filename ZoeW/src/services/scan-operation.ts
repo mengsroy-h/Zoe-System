@@ -23,8 +23,9 @@ import { persistZtoImportVerdict } from '../features/zto-status';
 import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-proof';
 import { rowOperationActive } from './row-operation-lock';
 import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';
-import { dbOp, DB_OP_TIMEOUT_MS } from './network';
+import { dbOp, DB_OP_TIMEOUT_MS, withTimeout } from './network';
 import { EVIDENCE_RETENTION_MS } from './evidence-retention';
+import { nativeRecoveryRound, nativeScanUnsent } from './native-write-recovery';
 import type { BackendScanCommitItem, BackendScanCommitResult } from './backend-types';
 
 const activeScans = new Map<string, PendingScanHandle>();
@@ -620,13 +621,19 @@ function absentScanCanBeFenced(handle: PendingScanHandle, base: ScanOperation) {
     return typeof handle.sdk.commitScanOperations === 'function' && (!bounds || base.birth > bounds.upperMs - EVIDENCE_RETENTION_MS);
 }
 
+function scanNeverSent(handle: PendingScanHandle, base: ScanOperation) {
+    const bounds = getServerClockBounds(), locks = typeof navigator !== 'undefined' && navigator.locks;
+    return !!locks && typeof locks.request === 'function' && !!bounds && base.birth > bounds.upperMs - EVIDENCE_RETENTION_MS && nativeScanUnsent(handle.db, base.id);
+}
+
 async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation) {
     const admission: { untouched: boolean; unsure?: boolean } = { untouched: false };
     try {
         if (!createScanEvidenceJournal(appLocalStore, 2).holds(handle.record)) return;
+        const unsent = unsentScans.has(base.id) || scanNeverSent(handle, base);
         let operation = await readOperationNode(handle, base, SCAN_OPERATIONS_ROOT + '/' + base.id);
         if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, admission);
-        else if (operation === null && unsentScans.has(base.id)) {
+        else if (operation === null && unsent) {
             if (finishCancelledScan(handle)) unsentScans.delete(base.id);
             return;
         }
@@ -656,6 +663,8 @@ export async function resumePendingScanOperations() {
     if (!sameContext(recoveryCursor)) recoveryCursor = { ...owner, id: null };
     const cursor = recoveryCursor;
     const current = () => owner.active && recoveryOwner === owner && sameContext(owner);
+    const handled = (record) => record.corrupt || pendingScanIsCurrent(activeScans.get(record.id)) || pendingScanIsLive(record.id)
+        || pendingScanIsCurrent(recoveryAttempts.get(record.id)?.handle);
     const run = async () => {
         const journal = createScanEvidenceJournal(appLocalStore, 2);
         const records = journal.list(scope);
@@ -663,8 +672,7 @@ export async function resumePendingScanOperations() {
         if (last >= 0) records.push(...records.splice(0, last + 1));
         for (const record of records) {
             if (!current()) return;
-            if (record.corrupt || pendingScanIsCurrent(activeScans.get(record.id)) || pendingScanIsLive(record.id)
-                || pendingScanIsCurrent(recoveryAttempts.get(record.id)?.handle)) continue;
+            if (handled(record)) continue;
             const handle: PendingScanHandle = { record, clock: captureClockOperation(), db: owner.db, sdk: owner.sdk, auth: owner.auth };
             const base = operationOf(handle);
             if (!base) continue;
@@ -680,7 +688,10 @@ export async function resumePendingScanOperations() {
             await attempt.promise;
         }
     };
-    try { await dbOp(run()); } catch (e) {}
+    try {
+        if (!createScanEvidenceJournal(appLocalStore, 2).list(scope).every(handled)) await withTimeout(nativeRecoveryRound(owner.db), DB_OP_TIMEOUT_MS, 'Write recovery still running').catch(() => {});
+        await dbOp(run());
+    } catch (e) {}
     finally {
         owner.active = false;
         if (recoveryOwner === owner) recoveryOwner = null;

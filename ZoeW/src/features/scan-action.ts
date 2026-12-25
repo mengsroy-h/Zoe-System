@@ -24,6 +24,7 @@ import { probeDatabaseLiveness } from '../services/connection';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, settlePendingScanRelease } from '../services/scan-pending';
 import { cancelScanOperation, claimScanOperation, commitScanBatchOnServer, saveScanOperation, scanCommitItem, scanImportCollectedOwned } from '../services/scan-operation';
 import { TX_OUTCOME_MAX_GAP_MS, TX_ROOT_READ_TIMEOUT_MS } from '../services/tx-outcome';
+import { writeLocked } from '../services/write-lock';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { recalcItemMoneyFromBarcodes, rejectScanAndRefocus } from '../ui/modal-stack';
@@ -91,6 +92,13 @@ export function triggerScanAction(barcode, report?: ScanReport, manual?: ManualS
         return;
     }
 
+    const toQueue = uiState.entryScanMode !== 'locker' && uiState.entryScanMode !== 'remove' && !manual && !report && scanQueueActive();
+    if (!toQueue && writeLocked(`Barcode (${cleanBarcode}) ៖ `)) {
+        if (navigator.vibrate) navigator.vibrate([100, 60, 100]);
+        safeFocusScanner();
+        return;
+    }
+
     if (uiState.entryScanMode === 'locker') {
         handleLockerScan(cleanBarcode);
         return;
@@ -108,7 +116,7 @@ export function triggerScanAction(barcode, report?: ScanReport, manual?: ManualS
         return;
     }
 
-    if (!manual && !report && scanQueueActive()) {
+    if (toQueue) {
         enqueueScannedBarcode(cleanBarcode);
         safeFocusScanner();
         return;

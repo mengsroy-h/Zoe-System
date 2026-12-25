@@ -21,6 +21,7 @@ import { playBeep } from '../services/history-write';
 import { armLateWrite, withTimeout } from '../services/network';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, sameScanIsLive, scanEvidenceRefusalText, warnPendingScans } from '../services/scan-pending';
 import { cancelScanOperation, commitScanBatchOnServer, scanCommitItem } from '../services/scan-operation';
+import { writeLocked } from '../services/write-lock';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -502,6 +503,7 @@ export function fillScanQueueRow(code) {
         showToast(ZTO_NOT_ANSWERED_TEXT);
         return;
     }
+    if (writeLocked()) return;
     closeModal('scanQueueModal');
     const runOwner = owner;
     const origin = queuedRow.from;
@@ -523,6 +525,7 @@ function rowsToImport() {
 export async function importScanQueue() {
     if (!sessionUserActionAllowed('scan')) return;
     if (importRun) { showToast('⏳ កំពុងបញ្ចូលរួចហើយ...'); return; }
+    if (writeLocked()) return;
     adoptOwner();
     dropUsedEntries();
     const source = currentScanSource();

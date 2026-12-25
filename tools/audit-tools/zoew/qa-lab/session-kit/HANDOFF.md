@@ -32,9 +32,9 @@
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | read it with `git log -3 origin/claude/qa-second-pass` (`ec53c7c` = A964; the commit after it = A965–A969) — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A969**; next free id **A970**. `session-kit/wip.patch` holds whatever is not committed |
+| PR 510 head (`claude/qa-second-pass`) | read it with `git log -3 origin/claude/qa-second-pass` (`88c7b27` = A965–A969) — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A969**; next free id **A970**. `session-kit/wip.patch` holds whatever is not committed |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
-| CI | `ec53c7c`: all four workflows green (Audit `51828347347`). `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow` and `static-checker-contracts.test.ts` by hand after every change of `domain/pickup.ts`. A new test file needs a line in `tools/audit-tools/repository-file-coverage.json` and in the index of `docs/HISTORY.md` |
+| CI | `88c7b27`: Audit `51865424421` started 23:38 UTC, 25 Dec (read its result first); `ec53c7c` was green in all four workflows. `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow`, `emu/registry-purge-atomic-sdk` and `bash $Q/textread.sh <tag>` (225 Vitest files that read the source as text: `related.sh` does not see them) by hand after every change of `domain/`, `services/` or `app/`. `money-guardian` has 20 mutations in 7 parts (at most 3 a part). A new test file needs a line in `tools/audit-tools/repository-file-coverage.json` and in the index of `docs/HISTORY.md` |
 | Clean rounds | **0 of 2** |
 | Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge. Save it with `bash $Q/savekit.sh` and then `bash $S/labwf/backup.sh "<Khmer message>"` |
 | Other work of the owner's account | two scheduled tasks belong to another session: leave them |
@@ -72,7 +72,7 @@ New labs: `forget` · `asktwo` · `lockkill` · `khfind` (`LAB_DEVICES=…`), `h
 
 ### What remains, in this order
 
-1. Read CI of the head and round l. Update the PR text (A933–A964 are missing there; `$S/pr-body-current.md`, `gh api -X PATCH repos/mengsroy-h/zoe-system/pulls/510 --input <json>`).
+1. Read CI of the head and round m (Actions, started from `88c7b27`; rows in `$S/labwf/round-m.txt`). Update the PR text (A933–A964 are missing there; `$S/pr-body-current.md`, `gh api -X PATCH repos/mengsroy-h/zoe-system/pulls/510 --input <json>`).
 2. Read the checkers and tests of the PR diff once more as if wrong (171 files; list with `git diff --stat origin/main...HEAD -- tools/audit-tools`).
 3. More storm seeds on both backends, storm 701 again on the final build. The former «owner decision» candidates are all measured: what stays is named in section 6 and in the final report.
 4. QA areas not finished: features the labs have not reached (`$Q/left-9b.txt`) · Android copy (`droid`) · two tabs · hardware scanner on three engines · many-day shop (`days` seeds 103, 107, 108, 111) · camera on Safari, with a control lab for the pretend camera that freezes · money and barcodes on both backends (`race`, `books`, `storm`, `live`, `slow`, `LAB_RTT=300`, `LAB_TABS=1`) · coverage on one build plus the table "tested / not yet" · pictures of every window (small, large, landscape, dark) read by eye · `turn`, `touch`, `pages`, `stack`, `overbell`, `circle`, `clicktab`, `twice`.

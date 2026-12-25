@@ -1,0 +1,95 @@
+name: QA lab (temporary)
+on:
+  push:
+    branches: ['claude/affectionate-archimedes-ifsvi4']
+permissions:
+  contents: read
+concurrency:
+  group: qa-lab-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  lab:
+    name: ${{ matrix.lab }} ${{ matrix.engine }} ${{ matrix.set }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        include:
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_RTT=200,LAB_PAIR=ipad;iphone' }
+          - { lab: tabedge, engine: webkit, set: 'LAB_DEV=iphone' }
+          - { lab: tabedge, engine: webkit, set: 'LAB_DEV=pc-safari' }
+          - { lab: tabedge, engine: firefox, set: 'LAB_DEV=pc-firefox' }
+          - { lab: headwrap, engine: webkit, set: 'LAB_DEVICES=iphone;ipad;pc-safari' }
+          - { lab: headwrap, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=close~cut~at~the~count;close~cut~at~the~list' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=close:~answer~lost;reopen~cut~at~the~count' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=reopen~cut~at~the~list;reopen:~answer~lost' }
+          - { lab: closetwo, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=close~cut~at~the~count;close~cut~at~the~list' }
+          - { lab: closetwo, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=close:~answer~lost;reopen~cut~at~the~count' }
+          - { lab: closetwo, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=reopen~cut~at~the~list;reopen:~answer~lost' }
+          - { lab: seldom, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=adjust;locker;rename;clearcut;password' }
+          - { lab: seldom, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=health;suggest;queuemore;month;handles;banner' }
+          - { lab: seldom, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=ipad;iphone,LAB_ONLY=adjust;locker;rename;clearcut;password' }
+          - { lab: seldom, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=ipad;iphone,LAB_ONLY=health;suggest;queuemore;month;handles;banner' }
+          - { lab: seldom, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=adjust;locker;rename;clearcut;password' }
+          - { lab: seldom, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=health;suggest;queuemore;month;handles;banner' }
+          - { lab: exits, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=crash;evidence;stuckprice;bell' }
+          - { lab: exits, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=ipad;iphone,LAB_ONLY=crash;evidence;stuckprice;bell' }
+          - { lab: exits, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=crash;evidence;stuckprice;bell;zto' }
+          - { lab: exits, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=zto' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_OPS=close;reopen;delete,LAB_N=1;2;3;4' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_OPS=remove;removeclosed,LAB_N=1;2;3;4;5;6' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_OPS=scan;rate;restore,LAB_N=1;2;3;4;5' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=ipad;iphone,LAB_OPS=close;reopen;delete,LAB_N=1;2;3;4' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=ipad;iphone,LAB_OPS=remove;removeclosed,LAB_N=1;2;3;4;5;6' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=ipad;iphone,LAB_OPS=scan;rate;restore,LAB_N=1;2;3;4;5' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=iphone;pc-safari,LAB_LOCKED=1' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_LOCKED=1' }
+          - { lab: restday, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_OPS=close;remove;scan;rate;restore;price,LAB_N=1;2;3' }
+          - { lab: restday, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_OPS=close;remove;scan;rate;restore;price,LAB_N=1;2;3' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_OPS=burst' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=iphone;pc-safari,LAB_OPS=scan,LAB_N=1;2;3,LAB_TOLD=20,LAB_RTT=250' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_OPS=scan,LAB_N=1;2;3,LAB_TOLD=20,LAB_RTT=250' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+          cache: npm
+          cache-dependency-path: ZoeW/package-lock.json
+      - run: npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
+      - run: npm ci --prefix supabase --prefer-offline --no-audit --no-fund
+      - uses: actions/setup-java@v6
+        if: contains(matrix.set, 'firebase')
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: database emulator
+        if: contains(matrix.set, 'firebase')
+        run: npm ci --prefix tools/firebase-provision --prefer-offline --ignore-scripts --no-audit --no-fund && bash tools/actions-runners/prepare-audit-cache.sh database
+      - run: for n in 1 2 3; do timeout 150 node ZoeW/node_modules/playwright-core/cli.js install --with-deps ${{ matrix.engine }} ${{ contains(fromJSON('["bell","account"]'), matrix.lab) && 'chromium' || '' }} > /tmp/pw.log 2>&1 && exit 0; sudo fuser -k -w /var/lib/dpkg/lock-frontend || true; sudo dpkg --configure -a || true; done; tail -40 /tmp/pw.log; exit 1
+      - run: cd ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --outDir lab-dist --logLevel error
+      - name: the live version
+        if: matrix.lab == 'upgrade'
+        run: |
+          git fetch -q --depth 1 origin main && git worktree add -q --detach /tmp/live FETCH_HEAD && ln -s "$PWD/ZoeW/node_modules" /tmp/live/ZoeW/node_modules
+          (cd /tmp/live/ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --outDir lab-old --logLevel error) && mv /tmp/live/ZoeW/lab-old ZoeW/lab-old
+          grep -o "zoew-v[0-9]*" ZoeW/lab-old/sw.js | sort -u | head -2; grep -o "zoew-v[0-9]*" ZoeW/lab-dist/sw.js | sort -u | head -2
+      - name: screen tools
+        if: matrix.lab == 'confirm'
+        run: sudo apt-get install -y -qq xvfb xdotool openbox > /tmp/apt.log 2>&1 || (tail -20 /tmp/apt.log; exit 1)
+      - name: a clock that can be moved
+        if: matrix.lab == 'days'
+        run: (sudo apt-get update -qq && sudo apt-get install -y -qq faketime) > /tmp/apt.log 2>&1 || (tail -20 /tmp/apt.log; exit 1)
+      - name: LAB
+        env: { LAB_DIST: lab-dist, LAB_TAG: new, LAB_ENGINE: '${{ matrix.engine }}', LAB: '${{ matrix.lab }}', SET: '${{ matrix.set }}' }
+        run: |
+          set +e
+          for one in ${SET//,/ }; do one="${one//;/,}"; export "${one//\~/ }"; done
+          if [ "$LAB" = confirm ]; then export LAB_HEADED=1; xvfb-run -a -s "-screen 0 1440x900x24" bash -c 'openbox & sleep 1; timeout 900 node tools/audit-tools/zoew/qa-lab/confirm.mjs' > /tmp/lab.log 2>&1; elif [ "$LAB" = days ]; then LAB_VERBOSE=1 bash tools/audit-tools/zoew/qa-lab/clockrun.sh timeout 1000 node tools/audit-tools/zoew/qa-lab/days.mjs > /tmp/lab.log 2>&1; else timeout 900 node tools/audit-tools/zoew/qa-lab/$LAB.mjs > /tmp/lab.log 2>&1; fi
+          code=$?; cut -c1-900 /tmp/lab.log; echo "exit $code"
+          grep -q TOTAL /tmp/lab.log || { echo 'NO TOTAL'; exit 3; }
+          ! grep -qE '^ *FAIL' /tmp/lab.log

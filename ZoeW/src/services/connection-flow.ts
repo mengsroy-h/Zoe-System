@@ -75,7 +75,7 @@ export function withConnectionOwnership(sdk) {
     const refs = new WeakMap<object, any>();
     const databases = new WeakMap<object, any>();
     const streams = new Set<any>();
-    let report = () => {};
+    let report = (_note?) => {};
     const entryFor = (app) => {
         if (!app || typeof app !== 'object') return null;
         let ownerScope = apps.get(app);
@@ -114,7 +114,7 @@ export function withConnectionOwnership(sdk) {
     const nativeRecovery = (ownerScope, ownedDb) => {
         if (sdk.__supabase || !ownerScope || !ownerScope.auth || ownerScope.auth !== firebaseState.auth || ownedDb !== firebaseState.db || !ownerScope.auth.currentUser) return null;
         const uid = ownerScope.auth.currentUser.uid;
-        if (!ownerScope.recovery || ownerScope.recovery.uid !== uid || !ownerScope.recovery.current()) ownerScope.recovery = createNativeWriteRecovery(sdk, ownerScope.auth, ownedDb, capture(ownerScope), () => report(), captureConnectionOperation);
+        if (!ownerScope.recovery || ownerScope.recovery.uid !== uid || !ownerScope.recovery.current()) ownerScope.recovery = createNativeWriteRecovery(sdk, ownerScope.auth, ownedDb, capture(ownerScope), (note) => report(note), captureConnectionOperation);
         return ownerScope.recovery;
     };
     const listen = (ownerScope, path, callback, start, bound = true, target = null) => {

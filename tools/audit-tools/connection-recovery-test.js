@@ -1904,6 +1904,7 @@ testToastAdmissionFixture();
             'function resetFirebaseSdkRetryHealth() {}',
             'function resetDbListenerHealthState() {}',
             'function renderConnectionStatus() {}',
+            'function noteWriteRecovery() {}',
             'function attachInfoListeners() { return true; }',
             'function detachDatabaseListeners() { __log.detachedData = (__log.detachedData || 0) + 1; }',
             'function detachInfoListeners() {}',

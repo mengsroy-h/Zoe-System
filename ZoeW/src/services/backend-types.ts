@@ -1,4 +1,5 @@
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
+import type { UnprovenWriteOwner } from '../domain/unproven-write';
 import type { CollectedDayView, LedgerBucketView, PickupDayView, PickupResetAppliedReceipt, PickupResetContext } from '../domain/statistics';
 
 export interface BackendConfig {
@@ -63,6 +64,11 @@ export interface BackendEvidenceAuth {
     currentUser: unknown;
     _account: unknown;
     _transport: BackendTransport;
+}
+
+export interface BackendRecoveryNote {
+    blocked: number;
+    retired?: Array<{ owner: UnprovenWriteOwner; ops: any[] }>;
 }
 
 export interface BackendRecoveryState {
@@ -315,7 +321,7 @@ export interface BackendSdk {
     evidenceCandidates?(auth: BackendAuth | BackendEvidenceAuth | null, root: string, before: number, limit: number, after?: string | null): Promise<unknown[] | null>;
     registerAccount?(app: BackendApp, body: unknown): Promise<BackendFunctionResponse>;
     resetPassword?(app: BackendApp, body: unknown): Promise<BackendFunctionResponse>;
-    setConnectionFlowReporter?(reporter: () => void): void;
+    setConnectionFlowReporter?(reporter: (note?: BackendRecoveryNote) => void): void;
     connectionEpoch?(reference: BackendReference): number | null;
     recoveryState?(database: BackendDatabase): BackendRecoveryState;
     retryWriteRecovery?(database: BackendDatabase): Promise<unknown>;

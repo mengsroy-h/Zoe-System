@@ -109,10 +109,12 @@ for (const app of ['ZoeW']) {
         ['deletedSearchQuery', 'expandedTrashGroups', 'pendingHistoryPatches', 'historyPatchFlushInFlight',
             'pendingRegistryReleases', 'registryReleaseFlushInFlight', 'ztoListSignedProbe',
             'ztoListSyncResult', 'ztoListSyncInFlight',
-         'appLockExcuseAt', 'appLockVeiled'].forEach((n) => {
+         'appLockExcuseAt', 'appLockVeiled', 'APP_LOCK_AWAY_KEY'].forEach((n) => {
             const decl = (src.match(new RegExp('^ *(?:let|const) ' + n + ' = .*$', 'm')) || [])[0];
             if (decl) vm.runInContext(decl, ctx);
         });
+        const absenceFn = sliceFn(src, 'forgetAppLockAbsence');
+        if (absenceFn) vm.runInContext(absenceFn, ctx);
         // ស្ថានភាពចលនាផ្ទាំង — ចាក់ **កូដពិត** មិនមែន stub ទទេ ដើម្បីឲ្យ
         // តេស្តពិតជាបញ្ជាក់ថាការចាកចេញដោះការផ្អាក snap។
         ['panelGlideTokens', 'panelGlideEpoch', 'panelGlideRelease'].forEach((n) => {

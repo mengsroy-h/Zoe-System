@@ -6337,6 +6337,9 @@
     "tools/audit-tools/zoew/tests/app-lock-excuse-end.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/app-lock-absence.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/src/domain/package-count-guard.ts": {
       "policy": "zoew-app"
     },

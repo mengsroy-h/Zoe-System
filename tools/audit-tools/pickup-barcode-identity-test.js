@@ -377,6 +377,7 @@ function makeDevice(shared, name) {
         }),
         shippedDecl(sliceConst('DB_OP_TIMEOUT_MS'), 'DB_OP_TIMEOUT_MS', 'const DB_OP_TIMEOUT_MS = 15000;'),
         shippedDecl(sliceConst('PICKUP_PHONE_KEY_MAX'), 'PICKUP_PHONE_KEY_MAX', 'const PICKUP_PHONE_KEY_MAX = 64;'),
+        shippedDecl(sliceConst('PICKUP_HEAL_TRIES'), 'PICKUP_HEAL_TRIES', 'const PICKUP_HEAL_TRIES = 4;'),
         shippedDecl(sliceConst('TWO_HOURS_MS'), 'TWO_HOURS_MS', 'const TWO_HOURS_MS = 7200000;'),
         shippedDecl(sliceConst('APP_TIME_ZONE'), 'APP_TIME_ZONE', "const APP_TIME_ZONE = 'Asia/Phnom_Penh';"),
         shippedDecl(sliceConst('APP_TIME_ZONE_OFFSET_MINUTES'), 'APP_TIME_ZONE_OFFSET_MINUTES', 'const APP_TIME_ZONE_OFFSET_MINUTES = 420;'),

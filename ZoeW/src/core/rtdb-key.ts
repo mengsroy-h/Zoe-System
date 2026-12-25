@@ -19,6 +19,8 @@ export function isValidKey(key) {
 }
 
 export function tryParseInt(str) {
+    const first = str.charCodeAt(0);
+    if (first > 57 || first < 45) return null;
     if (INTEGER_REGEXP.test(str)) {
         const n = Number(str);
         if (n >= -2147483648 && n <= 2147483647) return n;

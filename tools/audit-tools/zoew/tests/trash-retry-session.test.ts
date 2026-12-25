@@ -369,6 +369,11 @@ describe('ការសរសេរធុងសំរាមឡើងវិញក�
 
 describe('វាស់លុយតាមកញ្ចប់ដោយ seed ៖ លុប/ដក/ស្តារដដែល', () => {
     const seeds = [71027, 902113, 20261025];
+    // ការសម្រាករបស់ `retryAsync()` (1.5 · 3 · 6 វិ.) ដើរលឿន ១០០ ដង ➜ ៧២ ជុំមិនស៊ី ២ នាទីនៃ CI ⛔ ពិដាន (`dbOp` 15 វិ.) នៅតាមម៉ោងពិត
+    beforeEach(() => {
+        const wait = globalThis.setTimeout;
+        vi.stubGlobal('setTimeout', (run: () => void, ms = 0, ...rest: unknown[]) => wait(run, ms > 0 && ms <= 6000 ? ms / 100 : ms, ...rest as []));
+    });
     for (const seed of seeds) {
         for (const shape of ['array', 'map']) {
             it(`seed ${seed} · ${shape} · ប្រាក់កញ្ចប់ខ្លួនឯងតែម្តង`, async () => {

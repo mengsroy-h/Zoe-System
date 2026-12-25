@@ -266,7 +266,7 @@ const CONTAINERS = {
             + 'livePriceTokens activeScans recoveryAttempts attemptOutcomes scanEvidenceLive scanEvidenceLocks pickupIntentsLive pickupLocks pickupOwners activeJobs busyActions exporting nativePaths connectionLeases txResolvingPaths'],
         ['id ចៃដន្យនៃការស្កេនដែល App ដឹងថាមិនបានផ្ញើ (A842) ៖ ត្រូវរស់ឆ្លងការចាកចេញ ទើបការស្តាររបស់គណនីនោះបិទភស្តុតាងបាន · គ្មាន Barcode ឬប្រាក់', 'unsentScans'],
         ['Promise ឬសោនៃជុំដែលកំពុងរត់ ៖ ម្ចាស់ផ្ទៀង db និង generation', 'cleanupResumeBarrier pickupCleanupBatch palmSignCameraStart shopDeviceLabelSaving'],
-        ['ម៉ោងឃើញលើកដំបូងតាម token/id ចៃដន្យ ៖ គ្មានលេខទូរស័ព្ទ ឬប្រាក់', 'purgeDeductionWaits priceOperationSeen receiptConfirmedAt'],
+        ['ម៉ោងឃើញលើកដំបូងតាម token/id ចៃដន្យ ៖ គ្មានលេខទូរស័ព្ទ ឬប្រាក់', 'purgeDeductionWaits purgeHolds priceOperationSeen receiptConfirmedAt'],
         ['ម៉ោងជួលនៃការងារ Sign ដែលការចាក់សោ App បានកាត់ ៖ key ជា hash ហើយប្រើតែពេលម៉ោងជួលលើថាសដូចគ្នា · គ្មាន Barcode ឬប្រាក់', 'endedLeases'],
         ['path ដែលបានរាយការណ៍ម្ដង មានពិដាន ២០០', 'txOutcomeUnknownReported'],
         ['លំដាប់បន្ថែម key «យករួច» មានពិដាន ៖ ប្រៀបធៀបតែលើលំដាប់កើន', 'pickupKeyLastAdd'],

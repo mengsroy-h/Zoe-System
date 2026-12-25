@@ -106,7 +106,7 @@ const FNS = ['safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'barcodeEntriesO
     'generateUniqueId', 'retryAsync', 'cloneRestoreItem', 'isActiveRestoreClaim', 'cleanupJournalScope',
     'saveSingleDeletedItemToFirebase', 'restoreClaimedItemToScanHistory', 'clearStaleRestoreMarkers',
     'releaseStaleRestoreClaimForPurge', 'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult', 'resolveCleanupSlot', 'claimCleanupTrashSlot', 'ensureBarcodeArrayForItem', 'collectedSettleHolds', 'collectedSettleHeld', 'beginCleanupOperation', 'releaseCleanupOperation', 'claimAndCleanupItem', 'runAutomaticCleanupRules', 'memoBarcodeHold',
-    'collectItemBarcodes', 'trashRetentionMs', 'runAutomaticDeletedCleanup', 'ledgerNumber',
+    'collectItemBarcodes', 'trashRetentionMs', 'purgeDeductionWaitKey', 'samePurgeOwner', 'holdTrashPurge', 'runAutomaticDeletedCleanup', 'ledgerNumber',
     'getZtoTrashMode', 'ztoTrashModeOf', 'getShopZtoTrashMode', 'getManualZtoTrashMode', 'lastSeenShopZtoTrashMode', 'effectiveZtoTrashMode', 'shopZtoTrashMode', 'lookupApiIsZto', 'lookupApiIsPalm', 'stampTrashPolicy', 'barcodeZtoSigned'];
 // មានតែក្នុងកំណែថ្មី (2.18.0) ឬកំណែចាស់ — ស្រង់អ្វីដែលមាន
 const OPTIONAL_FNS = ['deleteMultipleDeletedItemsFromFirebase', 'cleanupPartialTrashId', 'trashSlotSharesClaim'];
@@ -176,7 +176,7 @@ function buildWorld(store, now) {
         })
     };
     const context = vm.createContext({ ztoState: { ztoTrashMode: { state: 'off', palmAt: 0, cookieAt: 0, failedAt: 0 }, ztoTrashModeWrote: { palmAt: 0, cookieAt: 0 } }, ZTO_TRASH_MODE_ACTIVE_MS: 7 * 24 * 60 * 60 * 1000, 
-        crypto: require('crypto').webcrypto, TextEncoder, console: auditConsole, queueMicrotask, setTimeout, clearTimeout, Promise, Math, Date: class extends Date { static now() { return world.now; } }, JSON, window: {},
+        crypto: require('crypto').webcrypto, TextEncoder, console: auditConsole, queueMicrotask, performance, setTimeout, clearTimeout, Promise, Math, Date: class extends Date { static now() { return world.now; } }, JSON, window: {},
         db: { app: { options: { databaseURL: 'https://marker-fixture.invalid' } } }, fb, authGeneration: 0, appLocalStore,
         auth: { currentUser: { uid: 'fixture-user' } }, isInitializingFirebase: false,
         dataState: { pickupPendingVersion: 0 }, dailyPickupData: {},
@@ -216,7 +216,7 @@ function buildWorld(store, now) {
         // ⛔ កូនសោដែលការការពារ marker សួរ — ត្រូវជាកូនសោ **ដដែល** ដែល
         // `initDatabaseListeners()` ដាក់ចូល Set (មើល `listener-pending-key-test.js`)។
         "const DB_LISTENER_KEY_DELETED = 'deleted';", 'const activeRestoreClaims = new Map();',
-        'let deletedCleanupInFlight = false;',
+        'let deletedCleanupInFlight = false;', ...['TRASH_PURGE_ROW_MAX_MS', 'PURGE_HOLD_NOTICE_MS', 'PURGE_DEDUCTION_RETRY_MS', 'PURGE_DEDUCTION_RETRY_MAX_MS', 'purgeHolds'].map((name) => extractConst(src, name)),
         ...FNS.map((n) => extractFn(src, n)),
         ...OPTIONAL_FNS.map((n) => extractFnOptional(src, n)).filter(Boolean),
         'globalThis.api = { runAutomaticCleanupRules, claimAndCleanupItem, clearStaleRestoreMarkers, releaseStaleRestoreClaimForPurge, stripHistoryOnlyMarkers, itemHasRestoreMarkers, runAutomaticDeletedCleanup };'

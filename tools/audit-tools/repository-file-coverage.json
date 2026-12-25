@@ -2706,6 +2706,12 @@
     "tools/audit-tools/zoew/tests/app-shell-state.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/view-refresh.test.tsx": {
       "policy": "zoew-self-verification"
     },

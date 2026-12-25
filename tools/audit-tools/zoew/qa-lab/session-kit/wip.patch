@@ -136,6 +136,129 @@ index 7e2ec7e..7e3a3f7 100644
      appLockMessage: '',
      appLockToggleText: 'បិទ',
      appLockToggleOn: false,
+diff --git a/ZoeW/src/domain/cleanup.ts b/ZoeW/src/domain/cleanup.ts
+index ed7596b..aeddc19 100644
+--- a/ZoeW/src/domain/cleanup.ts
++++ b/ZoeW/src/domain/cleanup.ts
+@@ -25,7 +25,7 @@ import { ZTO_STATUS_TTL_MS, loadZtoPickupStatusOnce, ztoAbandonCleanupIsHeld, zt
+ import { dbListenerViewIsStale } from '../services/db-listeners';
+ import { runEvidenceRetentionSweep } from '../services/evidence-retention';
+ import { saveSingleDeletedItemToFirebase } from '../services/history-write';
+-import { LOCK_STALL_RELEASE_MS, armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, settleLockWithin } from '../services/network';
++import { DB_OP_TIMEOUT_MS, LOCK_STALL_RELEASE_MS, armLateCommit, dbOp, dbOpStalled, notifyIfSlow, retryAsync, settleLockWithin, withTimeout } from '../services/network';
+ import { transactionOutcomeUnknown } from '../services/tx-outcome';
+ import { recalcItemMoneyFromBarcodes } from '../ui/modal-stack';
+ import { beginTrashClaim, claimTrashBarcodes, pendingTrashClaims, releaseLeftoverTrashClaims, trashClaimHeldByOther, trashClaimOwned } from './trash-claim';
+@@ -1801,6 +1801,8 @@ let deletedCleanupCursor = null;
+ export const PURGE_DEDUCTION_RETRY_MS = 10 * 60 * 1000;
+ export const PURGE_DEDUCTION_RETRY_MAX_MS = 6 * 60 * 60 * 1000;
+ export const purgeDeductionWaits = new Map();
++export const TRASH_PURGE_ROW_MAX_MS = 90000;
++const purgeHolds = new Map();
+ 
+ function purgeDeductionWaitKey(item) {
+     return item.id + '|' + item.deletedAt;
+@@ -1852,6 +1854,14 @@ export function notePurgeDeductionHeld(owner, item) {
+     notePurgeDeductionWait(owner, item, 'held');
+ }
+ 
++function holdTrashPurge(owner, item) {
++    const key = purgeDeductionWaitKey(item);
++    const prior = purgeHolds.get(key);
++    const tell = !!prior && ![...purgeHolds.values()].some(hold => hold.gap);
++    purgeHolds.set(key, { owner, at: Date.now(), gap: prior ? Math.min(prior.gap * 2 || PURGE_DEDUCTION_RETRY_MS, PURGE_DEDUCTION_RETRY_MAX_MS) : 0 });
++    if (tell) showToast('⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប។ ទិន្នន័យនៅរង់ចាំ Sync។');
++}
++
+ function deletedCleanupCurrent(owner) {
+     return !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb && owner.generation === firebaseState.authGeneration
+         && owner.uid === firebaseState.auth?.currentUser?.uid && owner.scope === liveShopScope();
+@@ -1884,48 +1894,51 @@ export async function runAutomaticDeletedCleanup() {
+ 
+     if (!candidates.length) return;
+ 
+-    dataState.deletedCleanupInFlight = true;
+     const owner = { db: firebaseState.db, sdk: firebaseState.fb, generation: firebaseState.authGeneration,
+         uid: firebaseState.auth?.currentUser?.uid, scope: liveShopScope() };
++    const keys = new Set(candidates.map(candidate => purgeDeductionWaitKey(candidate.source)));
++    [...purgeHolds].forEach(([key, hold]) => { if (!keys.has(key) || !samePurgeOwner(hold.owner, owner)) purgeHolds.delete(key); });
++    const due = candidates.filter(candidate => {
++        const hold = purgeHolds.get(purgeDeductionWaitKey(candidate.source));
++        return !hold || elapsedSince(hold.at) >= hold.gap;
++    });
++    if (!due.length) return;
++
++    dataState.deletedCleanupInFlight = true;
+     deletedCleanupOwner = owner;
+     const current = () => deletedCleanupOwner === owner && deletedCleanupCurrent(owner)
+         && clock.current() && cleanupClockIsTrustworthy() && getServerClockBounds() !== null;
+     if (!deletedCleanupCursor || !deletedCleanupCurrent(deletedCleanupCursor.owner)) deletedCleanupCursor = { owner, id: null };
+     const cursor = deletedCleanupCursor;
+-    const last = candidates.findIndex(candidate => candidate.id === cursor.id);
+-    if (last >= 0) candidates.push(...candidates.splice(0, last + 1));
+-    let held = false;
++    const last = due.findIndex(candidate => candidate.id === cursor.id);
++    if (last >= 0) due.push(...due.splice(0, last + 1));
++    const startedAt = performance.now();
+     try {
+-        await dbOp(Promise.resolve().then(async () => {
+-            for (const candidate of candidates) {
+-                if (!current() || sessionVerificationRequired()) return;
+-                cursor.id = candidate.id;
+-                const candidateCurrent = () => current() && (getServerClockBounds()?.lowerMs ?? NaN) - candidate.source.deletedAt > trashRetentionMs(candidate.source);
+-                if (!candidateCurrent()) continue;
+-                try {
+-                    if (candidate.staleClaim && !await releaseStaleRestoreClaimForPurge(candidate.id, candidateCurrent)) { held = true; continue; }
+-                    if (!current() || sessionVerificationRequired()) return;
+-                    let done = await purgeTrashWithRegistry(candidate.source, candidateCurrent);
+-                    if (!current()) return;
+-                    if (done === null) {
+-                        const day = await settlePurgeDeduction(candidate, owner, candidateCurrent);
+-                        if (!current()) return;
+-                        if (day) {
+-                            done = await purgeTrashWithRegistry(candidate.source, candidateCurrent);
+-                            if (!current()) return;
+-                            if (done === null) notePurgeDeductionHeld(owner, candidate.source);
+-                            else if (done) purgeDeductionWaits.delete(purgeDeductionWaitKey(candidate.source));
+-                        }
+-                    }
+-                    if (!done) { if (done !== null) held = true; continue; }
+-                    const captured = JSON.stringify(candidate.source);
+-                    dataState.deletedItems = dataState.deletedItems.filter(item => item.id !== candidate.id || JSON.stringify(item) !== captured);
+-                } catch (error) { held = true; }
+-            }
+-            if (held && current()) showToast('⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប។ ទិន្នន័យនៅរង់ចាំ Sync។');
+-        }));
+-    } catch (error) {
+-        if (current()) showToast('⏳ ការសម្អាតធុងសំរាមមិនទាន់បានផ្ទៀងបញ្ចប់។ ទិន្នន័យនៅរង់ចាំ Sync។');
++        for (const candidate of due) {
++            if (!current() || sessionVerificationRequired() || performance.now() - startedAt >= DB_OP_TIMEOUT_MS) return;
++            cursor.id = candidate.id;
++            const candidateCurrent = () => current() && (getServerClockBounds()?.lowerMs ?? NaN) - candidate.source.deletedAt > trashRetentionMs(candidate.source);
++            if (!candidateCurrent()) continue;
++            let done: any = false;
++            try {
++                done = await withTimeout(Promise.resolve().then(async () => {
++                    if (candidate.staleClaim && !await releaseStaleRestoreClaimForPurge(candidate.id, candidateCurrent)) return false;
++                    if (!current() || sessionVerificationRequired()) return null;
++                    const purged = await purgeTrashWithRegistry(candidate.source, candidateCurrent);
++                    if (purged !== null || !current() || !await settlePurgeDeduction(candidate, owner, candidateCurrent) || !current()) return purged;
++                    const settled = await purgeTrashWithRegistry(candidate.source, candidateCurrent);
++                    if (settled === null && current()) notePurgeDeductionHeld(owner, candidate.source);
++                    else if (settled) purgeDeductionWaits.delete(purgeDeductionWaitKey(candidate.source));
++                    return settled;
++                }), TRASH_PURGE_ROW_MAX_MS, 'Trash purge stalled');
++            } catch (error) {}
++            if (!current()) return;
++            if (done === false) holdTrashPurge(owner, candidate.source);
++            if (!done) continue;
++            purgeHolds.delete(purgeDeductionWaitKey(candidate.source));
++            const captured = JSON.stringify(candidate.source);
++            dataState.deletedItems = dataState.deletedItems.filter(item => item.id !== candidate.id || JSON.stringify(item) !== captured);
++        }
+     } finally {
+         if (deletedCleanupOwner === owner) { deletedCleanupOwner = null; dataState.deletedCleanupInFlight = false; }
+     }
 diff --git a/ZoeW/src/features/app-lock.ts b/ZoeW/src/features/app-lock.ts
 index 5775f52..1da5871 100644
 --- a/ZoeW/src/features/app-lock.ts
@@ -361,6 +484,21 @@ index d11064f..d673013 100644
              }
              if (!closed && epoch === sessionEpoch && row.scope === authScope && row.topic === tenantTopic) noteServerTime(data.now, t0, wallStarted);
          } catch (error) {
+diff --git a/tools/audit-tools/cleanup-purge-checker-contract.cjs b/tools/audit-tools/cleanup-purge-checker-contract.cjs
+index 6673ba7..9f5a0ee 100644
+--- a/tools/audit-tools/cleanup-purge-checker-contract.cjs
++++ b/tools/audit-tools/cleanup-purge-checker-contract.cjs
+@@ -25,7 +25,9 @@ async function cleanupPurgeOwnerContract(source, currentSource) {
+         trashRetentionMs: () => 1000,
+         liveShopScope: () => scope,
+         cleanupLedgerKeyOf: () => null,
+-        dbOp: promise => promise,
++        withTimeout: promise => promise, DB_OP_TIMEOUT_MS: 15000, TRASH_PURGE_ROW_MAX_MS: 90000, performance: { now: () => 0 },
++        purgeHolds: new Map(), samePurgeOwner: () => true, elapsedSince: () => Infinity,
++        holdTrashPurge: () => { valid = false; },
+         showToast() {},
+         purgeDeductionWaits: new Map(),
+         purgeDeductionWaitKey: () => 'checker-purge',
 diff --git a/tools/audit-tools/emu/supabase-adapter-parity-test.js b/tools/audit-tools/emu/supabase-adapter-parity-test.js
 index 227a546..5733f66 100644
 --- a/tools/audit-tools/emu/supabase-adapter-parity-test.js
@@ -629,6 +767,19 @@ index 68d61b2..e87fe58 100644
          expect(uiState.toasts.map((t: any) => String(t.msg))).toEqual([expect.stringMatching(/PIN និងស្ថានភាពចូលប្រព័ន្ធនៅដដែល/)]);
          expect([vi.mocked(clearRememberedSession).mock.calls.length, firebaseState.authGeneration - generation, appLocalStore.getItem('zoew_security_pin_hash')]).toEqual([0, 0, 'pin:482915']);
      } finally { remove.mockRestore(); }
+diff --git a/tools/audit-tools/zoew/tests/cleanup-purge-checker-contract.test.ts b/tools/audit-tools/zoew/tests/cleanup-purge-checker-contract.test.ts
+index f8a6aa7..b2fd75d 100644
+--- a/tools/audit-tools/zoew/tests/cleanup-purge-checker-contract.test.ts
++++ b/tools/audit-tools/zoew/tests/cleanup-purge-checker-contract.test.ts
+@@ -40,7 +40,7 @@ it.each([
+     ['ព្រំអាយុត្រូវបានរំលង', 'purgeTrashWithRegistry(candidate.source, candidateCurrent)', 'purgeTrashWithRegistry(candidate.source, current)'],
+     ['callback ត្រូវបានរំលង', 'purgeTrashWithRegistry(candidate.source, candidateCurrent)', 'purgeTrashWithRegistry(candidate.source)'],
+     ['source មិនមែនធាតុដើម', 'purgeTrashWithRegistry(candidate.source, candidateCurrent)', 'purgeTrashWithRegistry({}, candidateCurrent)'],
+-    ['ការហៅលើកទី២បាត់ callback', 'done = await purgeTrashWithRegistry(candidate.source, candidateCurrent)', 'done = await purgeTrashWithRegistry(candidate.source, () => true)'],
++    ['ការហៅលើកទី២បាត់ callback', 'settled = await purgeTrashWithRegistry(candidate.source, candidateCurrent)', 'settled = await purgeTrashWithRegistry(candidate.source, () => true)'],
+     ['ព្រំអាយុស្មើគ្នាត្រូវបានទទួល', '> trashRetentionMs(candidate.source)', '>= trashRetentionMs(candidate.source)']
+ ])('ទិសផ្ទុយ៖ %s', async (_label, before, after) => {
+     expect(purgeBody).toContain(before);
 diff --git a/tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts b/tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts
 index 57e4d5c..af6ece1 100644
 --- a/tools/audit-tools/zoew/tests/cleanup-trash-unreadable.test.ts
@@ -1047,6 +1198,201 @@ index 0000000..74ff374
 +            await expect(lab.db.update(lab.db.ref(), patch(operations()))).rejects.toBeTruthy();
 +            await vi.waitFor(() => expect(lab.bin.at(-1)).toEqual(['trash1', 'trash2']));
 +        } finally { lab.db.close('test'); }
++    });
++});
+diff --git a/tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts b/tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts
+new file mode 100644
+index 0000000..3f6ef6f
+--- /dev/null
++++ b/tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts
+@@ -0,0 +1,189 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
++import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
++import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
++import { TRASH_RETENTION_MS } from '../../../../ZoeW/src/features/session';
++import { runAutomaticDeletedCleanup } from '../../../../ZoeW/src/domain/cleanup';
++import * as connection from '../../../../ZoeW/src/services/connection';
++import * as toast from '../../../../ZoeW/src/ui/toast';
++import * as purge from '../../../../ZoeW/src/services/registry-purge';
++import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
++
++/**
++ * A937 · ការសម្អាតជួរចាស់ក្នុងធុងសំរាម ៖ ពិដាន ១៥ វិ. គ្របជុំទាំងមូល ➜ បណ្តាញល្អដែលមានជួរផុតកំណត់ច្រើន (≈ ០.៥ វិ. ក្នុងមួយជួរ)
++ *        ត្រូវកាត់ពាក់កណ្តាលជួរ · បង្ហាញ «មិនទាន់បានផ្ទៀងបញ្ចប់» ខុស · សង្ស័យថាបណ្តាញគាំង។ ជួរដែលត្រូវការលើស ១៥ វិ.
++ *        (បណ្តាញយឺត · ធុងសំរាមធំ) មិនដែលលុបបាន។ ជួរដែលលុបមិនបាន ➜ សារដដែលរៀងរាល់នាទី ហើយអាន server ឡើងវិញរៀងរាល់នាទី។
++ */
++const MINUTE = 60000;
++const row = (id: string, extra: any = {}) => ({ id, trashReason: 'delete', deletedAt: Date.now() - TRASH_RETENTION_MS - 5000, barcodes: [{ code: 'C' + id }], ...extra });
++let shown: string[] = [];
++const said = () => shown.splice(0);
++const ids = () => dataState.deletedItems.map((item: any) => item.id);
++let calls: string[] = [];
++const answers = new Map<string, (source: any, current: () => boolean) => Promise<boolean | null>>();
++const after = (ms: number, value: boolean | null) => () => new Promise<boolean | null>((done) => { setTimeout(() => done(value), ms); });
++const trust = () => {
++    resetServerClock();
++    acceptServerClockOffset(0, Object.freeze({ epochMs: Date.now(), estimateEpochMs: Date.now(), uncertaintyMs: 0, wallMs: Date.now(), monotonicMs: performance.now() }), false);
++    firebaseState.sessionExpiryCheck = 'live';
++};
++const tick = async () => { trust(); void runAutomaticDeletedCleanup(); await vi.advanceTimersByTimeAsync(MINUTE); };
++let probe: any;
++
++beforeEach(() => {
++    vi.useFakeTimers();
++    vi.setSystemTime(Date.UTC(2026, 11, 25, 3));
++    localStorage.clear();
++    configureFixtureBackend('trash-pace-fixture');
++    firebaseState.db = {} as any;
++    firebaseState.fb = { ref: vi.fn(() => ({})), get: vi.fn(async () => ({ val: () => null })) } as any;
++    firebaseState.auth = { currentUser: { uid: 'u' } } as any;
++    firebaseState.serverClockTrusted = true; firebaseState.isDatabaseConnected = true;
++    acceptFixtureSession(); firebaseState.sessionExpiryCheck = 'live';
++    firebaseState.authGeneration++;
++    dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear();
++    dataState.scanHistory = []; dataState.deletedItems = []; dataState.deletedCleanupInFlight = false;
++    shown = []; calls = []; answers.clear();
++    vi.spyOn(toast, 'showToast').mockImplementation((msg: any) => shown.push(String(msg)));
++    probe = vi.spyOn(connection, 'probeDatabaseLiveness').mockResolvedValue(true as any);
++    vi.spyOn(purge, 'purgeTrashWithRegistry').mockImplementation(async (source: any, current: any) => {
++        calls.push(source.id);
++        const answer = answers.get(source.id);
++        return answer ? answer(source, current) : (await after(500, true)()) as any;
++    });
++    trust();
++});
++afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); localStorage.clear(); });
++
++describe('A937 ៖ ការសម្អាតធុងសំរាមល្អមិនត្រូវចាត់ថាគាំង', () => {
++    it('⛔ ៤០ ជួរ (០.៥ វិ. ក្នុងមួយជួរ) ➜ ជួរដែលចាប់ផ្តើមត្រូវចប់ · គ្មានសារ · មិនសង្ស័យបណ្តាញ · នៅសល់បន្តនាទីក្រោយ', async () => {
++        dataState.deletedItems = Array.from({ length: 40 }, (_, i) => row('r' + i)) as any;
++        const finished: string[] = [];
++        for (let i = 0; i < 40; i++) answers.set('r' + i, async (source, current) => { await after(500, true)(); if (current()) finished.push(source.id); return current(); });
++        await tick();
++        expect(dataState.deletedCleanupInFlight).toBe(false);
++        expect(calls.length).toBe(30);
++        expect(finished).toEqual(calls);
++        expect(ids().length).toBe(10);
++        await tick();
++        expect(ids()).toEqual([]);
++        expect(calls.length).toBe(40);
++        expect(said()).toEqual([]);
++        expect(probe).not.toHaveBeenCalled();
++    });
++
++    it('⛔ បណ្តាញយឺត ៖ ជួរមួយត្រូវការ ៤០ វិ. ➜ លុបបាន ហើយគ្មានសារ', async () => {
++        dataState.deletedItems = [row('slow'), row('next')] as any;
++        answers.set('slow', after(40000, true));
++        await tick();
++        expect(ids()).toEqual(['next']);
++        expect(said()).toEqual([]);
++        await tick();
++        expect(ids()).toEqual([]);
++        expect(said()).toEqual([]);
++    });
++
++    it('⛔ ជួរដែលព្យួរជារៀងរហូត ➜ សោដោះក្នុងពេលកំណត់ · ជុំក្រោយទៅជួរបន្ទាប់ · ចម្លើយយឺតមិនប៉ះជុំថ្មី', async () => {
++        let late!: (value: boolean) => void;
++        dataState.deletedItems = [row('hang'), row('good')] as any;
++        answers.set('hang', () => new Promise((done) => { late = done; }));
++        void runAutomaticDeletedCleanup();
++        await vi.advanceTimersByTimeAsync(20000);
++        expect(dataState.deletedCleanupInFlight).toBe(true);
++        expect(calls).toEqual(['hang']);
++        await vi.advanceTimersByTimeAsync(80000);
++        expect(dataState.deletedCleanupInFlight).toBe(false);
++        trust();
++        answers.set('good', after(3000, true));
++        void runAutomaticDeletedCleanup();
++        await vi.advanceTimersByTimeAsync(1000);
++        expect(calls).toEqual(['hang', 'good']);
++        late(true);
++        await vi.advanceTimersByTimeAsync(100);
++        expect(dataState.deletedCleanupInFlight).toBe(true);
++        expect(ids()).toEqual(['hang', 'good']);
++        await vi.advanceTimersByTimeAsync(3000);
++        expect(ids()).toEqual(['hang']);
++    });
++});
++
++describe('A937 ៖ ជួរដែលមិនទាន់លុបបាន មិនរំខានរៀងរាល់នាទី', () => {
++    it('⛔ សាកម្តងទៀតនាទីក្រោយ · សារចេញតែម្តង · ចន្លោះសាកកាន់តែវែង (១០ · ២០ · ៤០ នាទី)', async () => {
++        dataState.deletedItems = [row('held')] as any;
++        answers.set('held', after(300, false));
++        const at: number[] = [], start = Date.now();
++        const told: number[] = [];
++        for (let minute = 0; minute < 90; minute++) {
++            const before = calls.length;
++            await tick();
++            if (calls.length > before) at.push((Date.now() - MINUTE - start) / MINUTE);
++            if (said().length) told.push(minute);
++        }
++        expect(at).toEqual([0, 1, 12, 33, 74]);
++        expect(told).toEqual([1]);
++        expect(ids()).toEqual(['held']);
++    });
++
++    it('⛔ ជួរដែលរង់ចាំមិនបង្អង់ជួរផ្សេង · ពេលវាលុបបាន ➜ ចេញពីបញ្ជី ហើយលើកក្រោយអាចប្រាប់ម្តងទៀត', async () => {
++        dataState.deletedItems = [row('held'), row('a'), row('b')] as any;
++        answers.set('held', after(300, false));
++        await tick();
++        expect(ids()).toEqual(['held']);
++        await tick();
++        expect(said()).toHaveLength(1);
++        answers.set('held', after(300, true));
++        dataState.deletedItems = [...dataState.deletedItems, row('c')] as any;
++        await tick();
++        expect(ids()).toEqual(['held']);
++        for (let minute = 0; minute < 11; minute++) await tick();
++        expect(ids()).toEqual([]);
++        said();
++        dataState.deletedItems = [row('other')] as any;
++        answers.set('other', after(300, false));
++        await tick();
++        expect(said()).toEqual([]);
++        await tick();
++        expect(said()).toHaveLength(1);
++    });
++
++    it('ជួរច្រើនលុបមិនបាន ➜ សារតែមួយ មិនមែនមួយជួរម្តង', async () => {
++        dataState.deletedItems = Array.from({ length: 40 }, (_, i) => row('h' + i)) as any;
++        for (let i = 0; i < 40; i++) answers.set('h' + i, after(900, false));
++        for (let minute = 0; minute < 12; minute++) await tick();
++        expect(new Set(calls).size).toBe(40);
++        expect(said()).toHaveLength(1);
++    });
++
++    it('⛔ ប្តូរហាង ឬវគ្គ ➜ ការរង់ចាំរបស់ហាងមុនមិនបង្អង់ជួរឈ្មោះដដែលរបស់ហាងថ្មី', async () => {
++        dataState.deletedItems = [row('same')] as any;
++        answers.set('same', after(300, false));
++        await tick(); await tick();
++        const before = calls.length;
++        await tick();
++        expect(calls.length).toBe(before);
++        firebaseState.authGeneration++;
++        answers.set('same', after(300, true));
++        await tick();
++        expect(calls.length).toBe(before + 1);
++        expect(ids()).toEqual([]);
++    });
++
++    it('រង់ចាំការដកលុយ (null) ➜ គ្មានសារ ហើយសាករៀងរាល់ជុំដូចមុន', async () => {
++        dataState.deletedItems = [row('owed', { trashReason: 'delete' })] as any;
++        answers.set('owed', after(300, null));
++        for (let minute = 0; minute < 4; minute++) await tick();
++        expect(calls).toEqual(['owed', 'owed', 'owed', 'owed']);
++        expect(said()).toEqual([]);
++    });
++
++    it('វគ្គប្តូរពាក់កណ្តាលជួរ ➜ មិនកត់ថាលុបមិនបាន · គ្មានសារ · វគ្គថ្មីសាកភ្លាម', async () => {
++        dataState.deletedItems = [row('x')] as any;
++        answers.set('x', async (_source, current) => { await after(300, true)(); firebaseState.authGeneration++; return current() as boolean; });
++        await tick();
++        expect(said()).toEqual([]);
++        answers.set('x', after(300, true));
++        await tick();
++        expect(calls).toEqual(['x', 'x']);
++        expect(ids()).toEqual([]);
 +    });
 +});
 diff --git a/tools/audit-tools/zoew/tests/trash-retry-session.test.ts b/tools/audit-tools/zoew/tests/trash-retry-session.test.ts

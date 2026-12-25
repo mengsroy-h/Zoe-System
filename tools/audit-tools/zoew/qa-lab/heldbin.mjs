@@ -4,7 +4,7 @@ import { call, device, sleep, startWorld, stopWorld, tap, until, visible, world 
 import { fire, fireDevice, startFire, stopFire } from './fire.mjs';
 const KIND = process.env.LAB_BACKEND || 'supabase'; const D = process.env.LAB_DEVICES || 'pc-chrome'; const MIN = Number(process.env.LAB_MIN || 3.3);
 const W = KIND === 'firebase' ? await startFire() : await startWorld(); const root = (x) => W.root(x); const DAY = 86400000;
-const write = async (r, id, v) => { if (KIND === 'firebase') { const x = await fire.owner(r + '/' + encodeURIComponent(id) + '.json', 'PUT', v); if (!x.ok) throw new Error('seed ' + x.status); } else await world.query('insert into public.zoe_docs (tenant_id, root, key, val) values ($1, $2, $3, $4)', [world.tenant, r, id, JSON.stringify(v)]); };
+const write = async (r, id, v) => { if (KIND === 'firebase') { const x = await fire.owner(r + '/' + encodeURIComponent(id) + '.json', 'PUT', v); if (!x.ok) throw new Error('seed ' + x.status); } else await world.query('insert into public.zoe_docs (tenant_id, root, key, value) values ($1, $2, $3, $4)', [world.tenant, r, id, JSON.stringify(v)]); };
 const s = await (KIND === 'firebase' ? fireDevice(D) : device(D)); const p = s.page;
 await call(s, 'switchAppPage', 'entry'); await scan(p, '7716120000000'); await until(() => visible(s, 'phoneModal'), 6000); await p.fill('#modalPhoneInput', '0961000000'); await p.fill('#modalCodInput', '1'); await sleep(400); await tap(s, '#phoneModalConfirmBtn');
 await until(async () => Object.keys((await root('zoew_scan_history_cod_dod')) || {}).length === 1, 9000);

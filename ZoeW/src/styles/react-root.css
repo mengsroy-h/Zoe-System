@@ -997,19 +997,19 @@ html.ios-scroll-edge .side-drawer {
 :root {
     --row-head-size: calc(10 * var(--fs-unit));
     --row-num-size: calc(11 * var(--fs-unit));
-    --row-num-long-size: calc(11 * var(--fs-unit));
+    --row-num-long-size: calc(10.5 * var(--fs-unit));
 }
 @media (max-width: 699px) {
     :root {
         --row-head-size: min(calc(10 * var(--fs-unit)), 3.1vw);
-        --row-num-size: min(calc(9.5 * var(--fs-unit)), 2.85vw);
-        --row-num-long-size: min(calc(8.5 * var(--fs-unit)), 2.15vw);
+        --row-num-size: min(calc(9.5 * var(--fs-unit)), 2.75vw);
+        --row-num-long-size: min(calc(8.5 * var(--fs-unit)), 2.07vw);
     }
 }
 @media (min-width: 992px) {
     :root {
-        --row-num-size: min(calc(11 * var(--fs-unit)), 1.24vw);
-        --row-num-long-size: min(calc(11 * var(--fs-unit)), 0.93vw);
+        --row-num-size: min(calc(11 * var(--fs-unit)), 1.22vw);
+        --row-num-long-size: min(calc(11 * var(--fs-unit)), 0.92vw);
     }
 }
 .history-table .col-num { padding-left: 0; padding-right: 0; font-size: var(--row-head-size); }

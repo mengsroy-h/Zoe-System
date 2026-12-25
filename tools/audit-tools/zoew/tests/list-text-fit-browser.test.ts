@@ -6,7 +6,8 @@
  * A962 · ជួរទី ១ របស់បញ្ជីកញ្ចប់ ៖ ក្បាល «ល.រ» បាក់ជា ២ បន្ទាត់លើទូរស័ព្ទគ្រប់ទំហំ · លេខរៀង ៣ ខ្ទង់ដែលទូលាយ («900») និង ៤ ខ្ទង់
  *        បាក់ពាក់កណ្តាល («90» លើ «0») ➜ បុគ្គលិកអានលេខរៀងខុស ➜ លេខ និងក្បាលនៅលើបន្ទាត់តែមួយ ក្នុងក្រឡារបស់វា។
  * A963 · តួលេខទូលាយបំផុត («8000» · «9000» · «4444») លើទូរស័ព្ទតូច និងលេខ ៣–៤ ខ្ទង់លើថេប្លេត/កុំព្យូទ័រ (ជួរឈរ ៥% និង ៤%) ក៏បាក់ដែរ។
- *        ទទឹងតារាងក្នុង `WIDE` = App ពិតជាមួយរបារ scroll 15px របស់ Windows (ចង្អៀតបំផុត)។
+ *        ទទឹងតារាងក្នុង `WIDE` = App ពិតជាមួយរបារ scroll 15px របស់ Windows (ចង្អៀតបំផុត) · ក្រឡាទទឹងភីកសែលគត់ ៖ Safari កាត់កន្ទុយ
+ *        (320px ➜ 16 មិនមែន 16.8) ហើយ Chromium ត្រឹមតេស្តនេះ ➜ ដាក់ទទឹង Safari ដោយផ្ទាល់។
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { chromium, type Browser } from 'playwright-core';
@@ -117,16 +118,18 @@ const PHONES = [[280, 909], [280, 8009], [320, 909], [320, 1900], [320, 8009], [
 const WIDE = [[700, 8009, 630], [768, 8009, 698], [820, 4449, 750], [992, 909, 559], [992, 8009, 559], [1024, 909, 591], [1024, 9009, 591], [1024, 4449, 591], [1180, 8009, 747], [1280, 8009, 841], [1366, 8009, 904], [1440, 4449, 958]];
 for (const [width, count, table] of [...PHONES, ...WIDE]) {
     it(`⛔ A962 · A963 · ទទឹង ${width}px · ${count} ជួរ ➜ ក្បាល «ល.រ» និងលេខរៀង (មាន ឬគ្មានសម្គាល់ការខល) នៅលើបន្ទាត់តែមួយ ក្នុងក្រឡារបស់វា`, async () => {
+        const cut = Math.floor(table * (width < 700 ? 0.06 : width < 992 ? 0.05 : 0.04));
         const context = await browser.newContext({ viewport: { width, height: 700 }, hasTouch: true, isMobile: true });
         try {
             const page = await context.newPage();
             await page.route('http://127.0.0.1:38139/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="km"><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="root"></div></body></html>' }));
             await page.goto('http://127.0.0.1:38139/');
-            await page.addStyleTag({ content: css + `\nbody{box-sizing:border-box;padding:0 8px !important}${width < 700 ? '' : `#pageData .table-responsive{width:${table + 2}px !important}`}` });
+            await page.addStyleTag({ content: css + `\nbody{box-sizing:border-box;padding:0 8px !important}${width < 700 ? '' : `#pageData .table-responsive{width:${table + 2}px !important}`}.history-table .col-num{width:${cut}px !important}.history-table .col-act{width:auto !important}` });
             await page.addScriptTag({ content: bundle });
             await page.evaluate((n) => (window as any).lab.open('data', n), count);
             await page.waitForFunction(() => document.querySelectorAll('#historyTableBody tr[data-id]').length >= 10, null, { timeout: 8000 });
             expect(await page.evaluate(() => Math.round(document.querySelector('.history-table')!.getBoundingClientRect().width)), 'ទទឹងតារាងដូច App ពិត').toBe(table);
+            expect(await page.evaluate(() => document.querySelector('#historyTableBody tr[data-id] > td')!.getBoundingClientRect().width), 'ទទឹងក្រឡាដូច Safari').toBe(cut);
             const seen = await page.evaluate(() => {
                 const look = (cell: Element) => {
                     const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);

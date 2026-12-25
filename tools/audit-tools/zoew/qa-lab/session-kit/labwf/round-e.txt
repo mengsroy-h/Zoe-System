@@ -1,0 +1,42 @@
+midtap webkit LAB_DEV=iphone
+midtap webkit LAB_DEV=ipad
+midtap webkit LAB_DEV=pc-safari
+midtap firefox LAB_DEV=pc-firefox
+hiccup webkit LAB_DEV=iphone,LAB_PAUSES=100;300;900,LAB_AT=1;2;4;8;11;12
+hiccup webkit LAB_DEV=ipad,LAB_PAUSES=100;300;900,LAB_AT=1;2;4;8;11;12
+hiccup webkit LAB_DEV=pc-safari,LAB_PAUSES=100;300;900,LAB_AT=1;2;4;8;11;12
+hiccup firefox LAB_DEV=pc-firefox,LAB_PAUSES=100;300;900,LAB_AT=1;2;4;8;11;12
+hiccup webkit LAB_DEV=iphone,LAB_PAUSES=300,LAB_STUCK=8,LAB_AT=1;4;8;12;13
+hiccup webkit LAB_DEV=pc-safari,LAB_PAUSES=300,LAB_STUCK=8,LAB_AT=1;4;8;12;13
+hiccup firefox LAB_DEV=pc-firefox,LAB_PAUSES=300,LAB_STUCK=8,LAB_AT=1;4;8;12;13
+batchbox webkit LAB_DEV=iphone
+batchbox webkit LAB_DEV=ipad
+batchbox webkit LAB_DEV=pc-safari
+batchbox firefox LAB_DEV=pc-firefox
+srch webkit LAB_DEV=iphone;ipad;pc-safari
+srch firefox LAB_DEV=pc-firefox
+camera webkit LAB_DEV=iphone
+camera webkit LAB_DEV=ipad
+camera webkit LAB_DEV=pc-safari
+camera firefox
+camera webkit LAB_DEV=iphone,LAB_LOST=1
+camera webkit LAB_DEV=pc-safari,LAB_LOST=1
+camera firefox LAB_LOST=1
+camera webkit LAB_DEV=iphone,LAB_HIDE=own
+camera webkit LAB_DEV=pc-safari,LAB_HIDE=borrowed
+camera firefox LAB_HIDE=borrowed
+hw webkit LAB_PART=0/4
+hw webkit LAB_PART=1/4
+hw webkit LAB_PART=2/4
+hw webkit LAB_PART=3/4
+hw firefox LAB_PART=0/3
+hw firefox LAB_PART=1/3
+hw firefox LAB_PART=2/3
+verify webkit
+verify firefox
+days chromium LAB_BACKEND=supabase,LAB_SEED=103,LAB_STEPS=44,LAB_JUMPS=2.2;26;49;90;170;175;740
+days chromium LAB_BACKEND=supabase,LAB_SEED=104,LAB_STEPS=44,LAB_START=22.2,LAB_JUMPS=0.4;1;2.2;5;22;170
+days webkit LAB_BACKEND=supabase,LAB_SEED=107,LAB_STEPS=44,LAB_JUMPS=2.2;26;49;90;170;175;740
+days webkit LAB_BACKEND=supabase,LAB_SEED=108,LAB_STEPS=44,LAB_START=22.2,LAB_JUMPS=0.4;1;2.2;5;22;170
+days firefox LAB_BACKEND=supabase,LAB_SEED=111,LAB_STEPS=44,LAB_JUMPS=2.2;26;49;90;170;175;740
+days firefox LAB_BACKEND=supabase,LAB_SEED=112,LAB_STEPS=44,LAB_JUMPS=2.2;14;26;75;170

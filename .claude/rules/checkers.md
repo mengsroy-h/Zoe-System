@@ -51,8 +51,10 @@ port is an ownership conflict, never permission to adopt or kill its listener. A
 scopes and must remain nonzero, including after BASE presentation pipelines. Original FAIL/UNKNOWN evidence is not
 completion or permission to replay. A failed scope reports the emulator's own WARN and ERROR lines (`engineLog`): read them
 before blaming the app, because an internal emulator error closes the namespace for a while and answers every device with
-HTTP 503 ⛔ never lengthen a checker's calm limit or raise the heap to hide it. Guards: `runall-runner-test` and
-`tools/audit-tools/zoew/tests/owned-rtdb-command.test.ts`.
+HTTP 503 ⛔ never lengthen a checker's calm limit or raise the heap to hide it. The emulator checks the rules of one write
+batch on parallel threads over an unguarded list, and a collision there is such an error ➜ every place that starts it (`owned-rtdb-command.js` ·
+`f03-native-diagnostic.yml`) passes `ONE_WORKER` before `-jar` ⛔ never drop it, never change the Java version instead. Guards:
+`runall-runner-test` and `tools/audit-tools/zoew/tests/owned-rtdb-command.test.ts`.
 
 Export `ZOE_RTDB_JAR` to the absolute path of an already prepared JAR matching the pinned firebase-tools emulator
 metadata. CI supplies it through its existing cache-preparation step. When the active request authorizes emulator checks

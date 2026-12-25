@@ -1,0 +1,117 @@
+shiftios webkit LAB_DEV=iphone;iphone-tab
+shiftios webkit LAB_DEV=ipad;pc-safari
+shiftios webkit LAB_DEV=iphone;ipad,OLD=1
+shiftios firefox
+hiccup webkit LAB_DEV=ipad,LAB_PAUSES=100,LAB_AT=1;2;3,LAB_VERBOSE=1
+hiccup webkit LAB_DEV=pc-safari,LAB_PAUSES=100;300;900,LAB_AT=1;2;4;8;11;12
+hiccup webkit LAB_DEV=iphone,LAB_PAUSES=100;300;900,LAB_AT=1;2;4;8;11;12
+hiccup firefox LAB_DEV=pc-firefox,LAB_PAUSES=100;300;900,LAB_AT=1;2;4;8;11;12
+camera webkit LAB_DEV=iphone
+camera webkit LAB_DEV=ipad
+camera webkit LAB_DEV=pc-safari
+camera firefox
+camera webkit LAB_DEV=iphone,LAB_LOST=1
+camera webkit LAB_DEV=iphone,LAB_HIDE=own
+camera webkit LAB_DEV=pc-safari,LAB_HIDE=borrowed
+days webkit LAB_BACKEND=supabase,LAB_SEED=103,LAB_STEPS=44,LAB_JUMPS=2.2;26;49;90;170;175;740
+days webkit LAB_BACKEND=supabase,LAB_SEED=107,LAB_STEPS=44,LAB_JUMPS=2.2;26;49;90;170;175;740
+days webkit LAB_BACKEND=supabase,LAB_SEED=108,LAB_STEPS=44,LAB_START=22.2,LAB_JUMPS=0.4;1;2.2;5;22;170
+days firefox LAB_BACKEND=supabase,LAB_SEED=111,LAB_STEPS=44,LAB_JUMPS=2.2;26;49;90;170;175;740
+desk webkit
+desk firefox
+export webkit LAB_DEVICES=pc-safari
+export webkit LAB_DEVICES=iphone
+export firefox LAB_DEVICES=pc-firefox
+overbell webkit
+overbell firefox
+bell webkit LAB_DEVICES=pc-safari;iphone
+bell firefox LAB_DEVICES=pc-firefox
+look webkit LAB_DEVICES=iphone;pc-safari
+look firefox LAB_DEVICES=pc-firefox
+health webkit LAB_DEVICES=iphone;pc-safari
+health firefox LAB_DEVICES=pc-firefox
+account webkit LAB_DEVICES=iphone;pc-safari
+account firefox LAB_DEVICES=pc-firefox
+linkout webkit LAB_DEVICES=iphone;pc-safari,LAB_NEED=firebase
+linkout firefox LAB_DEVICES=pc-firefox,LAB_NEED=firebase
+license webkit LAB_DEVICES=iphone,LAB_NEED=firebase
+license webkit LAB_DEVICES=pc-safari,LAB_NEED=firebase
+license firefox LAB_DEVICES=pc-firefox,LAB_NEED=firebase
+shopend webkit LAB_DEVICES=iphone;pc-safari
+shopend firefox LAB_DEVICES=pc-firefox
+twotabs webkit LAB_DEV=pc-safari,LAB_NEED=firebase
+twotabs firefox LAB_DEV=pc-firefox,LAB_NEED=firebase
+quickstart webkit LAB_DEV=iphone,LAB_NEED=firebase
+quickstart firefox LAB_DEV=pc-firefox,LAB_NEED=firebase
+keynew webkit LAB_DEVICES=iphone;pc-safari
+keynew firefox LAB_DEVICES=pc-firefox
+signlock webkit LAB_DEVICES=iphone;pc-safari
+signlock firefox LAB_DEVICES=pc-firefox
+signtwo webkit LAB_DEVICES=iphone;ipad
+signtwo firefox LAB_DEVICES=pc-firefox;pc-firefox
+acts webkit LAB_DEVICES=iphone
+acts webkit LAB_DEVICES=pc-safari
+acts firefox LAB_DEVICES=pc-firefox
+clicktab webkit
+clicktab firefox
+tabs webkit
+tabs firefox
+srch webkit LAB_DEV=iphone;ipad;pc-safari
+srch firefox LAB_DEV=pc-firefox
+batchbox webkit LAB_DEV=iphone;pc-safari
+batchbox firefox LAB_DEV=pc-firefox
+midtap webkit LAB_DEV=iphone;pc-safari
+midtap firefox LAB_DEV=pc-firefox
+scanline webkit LAB_BACKEND=supabase
+scanline firefox LAB_BACKEND=firebase
+relink webkit
+relink firefox
+hw webkit LAB_PART=0/4
+hw webkit LAB_PART=1/4
+hw webkit LAB_PART=2/4
+hw webkit LAB_PART=3/4
+hw firefox LAB_PART=0/3
+hw firefox LAB_PART=1/3
+hw firefox LAB_PART=2/3
+circle webkit LAB_PART=0/2
+circle webkit LAB_PART=1/2
+circle firefox LAB_PART=0/2
+circle firefox LAB_PART=1/2
+stack webkit LAB_DEVICES=pc-safari
+stack webkit LAB_DEVICES=iphone
+stack webkit LAB_DEVICES=ipad
+stack firefox LAB_DEVICES=pc-firefox
+live webkit LAB_BACKEND=supabase
+live webkit LAB_BACKEND=firebase
+live firefox LAB_BACKEND=supabase
+live firefox LAB_BACKEND=firebase
+slow webkit LAB_BACKEND=supabase
+slow webkit LAB_BACKEND=firebase,LAB_RTT=300
+slow firefox LAB_BACKEND=supabase
+race webkit LAB_BACKEND=supabase,LAB_SEED=601,LAB_STEPS=40
+race webkit LAB_BACKEND=firebase,LAB_SEED=602,LAB_STEPS=40
+race firefox LAB_BACKEND=supabase,LAB_SEED=603,LAB_STEPS=40
+race firefox LAB_BACKEND=firebase,LAB_SEED=604,LAB_STEPS=40
+books webkit LAB_BACKEND=supabase,LAB_SEED=601,LAB_STEPS=60
+books webkit LAB_BACKEND=firebase,LAB_SEED=602,LAB_STEPS=60
+books firefox LAB_BACKEND=supabase,LAB_SEED=603,LAB_STEPS=60
+storm webkit LAB_BACKEND=supabase,LAB_SEED=601,LAB_STEPS=15
+storm webkit LAB_BACKEND=firebase,LAB_SEED=602,LAB_STEPS=15
+storm firefox LAB_BACKEND=supabase,LAB_SEED=603,LAB_STEPS=15
+func webkit
+func firefox
+ask webkit
+ask firefox
+verify webkit
+verify firefox
+probe webkit
+probe firefox
+mix webkit
+mix firefox
+shop webkit LAB_SEED=1
+shop firefox LAB_SEED=2
+deep webkit
+deep firefox
+walk webkit LAB_SEED=21
+walk firefox LAB_SEED=22
+confirm firefox

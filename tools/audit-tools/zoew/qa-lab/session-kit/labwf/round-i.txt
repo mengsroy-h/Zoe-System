@@ -1,0 +1,12 @@
+storm webkit LAB_BACKEND=firebase,LAB_SEED=636,LAB_STEPS=16
+storm webkit LAB_BACKEND=firebase,LAB_SEED=637,LAB_STEPS=16
+storm firefox LAB_BACKEND=firebase,LAB_SEED=638,LAB_STEPS=16
+fxlock firefox LAB_X=1
+camera webkit LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_X=1
+camera webkit LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_X=2
+camera webkit LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_X=3
+camera webkit LAB_DEV=iphone,LAB_ONLY=entry_window,LAB_X=4
+camera webkit LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_PUSH=1,LAB_X=1
+camera webkit LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_PUSH=1,LAB_X=2
+camera webkit LAB_DEV=iphone,LAB_ONLY=entry_window,LAB_PUSH=1,LAB_X=3
+storm firefox LAB_BACKEND=firebase,LAB_SEED=634,LAB_STEPS=6

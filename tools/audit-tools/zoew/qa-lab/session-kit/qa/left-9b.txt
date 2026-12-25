@@ -1,0 +1,1883 @@
+src/app/App.tsx:16  });
+src/app/behaviors/android-web-keyboard.ts:15  
+src/app/behaviors/app-lock-guard.ts:22  
+src/app/behaviors/chrome-autohide.ts:31  export function scrollerOf(target) {
+src/app/behaviors/chrome-autohide.ts:71  function setKeyboardBase(width: number, height: number) {
+src/app/behaviors/chrome-autohide.ts:209  const noteWheel = (event) => {
+src/app/behaviors/chrome-autohide.ts:222  const clearTrackTimer = () => {
+src/app/behaviors/chrome-autohide.ts:226  const endTrack = (hide) => {
+src/app/behaviors/chrome-autohide.ts:237  const scheduleTrackSettle = () => {
+src/app/behaviors/chrome-autohide.ts:250  const trackScroller = (el, top, delta, now) => {
+src/app/behaviors/chrome-autohide.ts:371  
+src/app/behaviors/entry-search.ts:72  
+src/app/behaviors/health-live.ts:42  const invalidate = (clearPalm = false) => {
+src/app/behaviors/health-live.ts:47  const changed = (clearPalm = false) => {
+src/app/behaviors/health-live.ts:54  const tick = () => {
+src/app/behaviors/health-live.ts:74  if (available() && uiState.healthRows?.some((row) => row.label === clockRow.label)) {
+src/app/behaviors/health-live.ts:75  uiState.healthRows = uiState.healthRows.map((row) => row.label === clockRow.label ? clockRow : row);
+src/app/behaviors/health-live.ts:86  const externalChange = () => {
+src/app/behaviors/health-live.ts:92  const visibility = () => {
+src/app/behaviors/health-live.ts:101  const storage = (event: StorageEvent) => {
+src/app/behaviors/health-live.ts:137  
+src/app/behaviors/ios-viewport.ts:30  export function iosSearchDocumentLocked(): boolean {
+src/app/behaviors/ios-viewport.ts:34  function iosModalDocumentLocked(): boolean {
+src/app/behaviors/ios-viewport.ts:38  export function iosModalKeyboardLocked(): boolean {
+src/app/behaviors/ios-viewport.ts:42  function iosKeyboardPanLocked(): boolean {
+src/app/behaviors/ios-viewport.ts:46  export function restoreIOSDocumentScroll(): void {
+src/app/behaviors/ios-viewport.ts:59  const observer = new ResizeObserver(() => measureAppChromeSize());
+src/app/behaviors/ios-viewport.ts:64  scope.onDispose(() => observer.disconnect());
+src/app/behaviors/ios-viewport.ts:67  export function iosKeyboardInsetPx(): number {
+src/app/behaviors/ios-viewport.ts:74  function overflowsY(node: Element): boolean {
+src/app/behaviors/ios-viewport.ts:78  export function measureIOSKeyboardListRoom(): void {
+src/app/behaviors/ios-viewport.ts:87  function watchIOSKeyboardListRoom(on: boolean): void {
+src/app/behaviors/ios-viewport.ts:114  export function measureIOSKeyboardInset(): void {
+src/app/behaviors/ios-viewport.ts:121  function verticalRoom(node: Element, down: boolean): boolean {
+src/app/behaviors/ios-viewport.ts:128  function keyboardPanBlocked(target: EventTarget | null, down: boolean): boolean {
+src/app/behaviors/ios-viewport.ts:137  function iosSearchPulledUp(): boolean {
+src/app/behaviors/ios-viewport.ts:146  export function restIOSSearchPullDown(): void {
+src/app/behaviors/ios-viewport.ts:154  export function settleIOSSearchPullDown(): void {
+src/app/behaviors/ios-viewport.ts:170  function noteIOSSearchPullState(): void {
+src/app/behaviors/ios-viewport.ts:178  export function noteIOSKeyboardTouchStart(e: TouchEvent): void {
+src/app/behaviors/ios-viewport.ts:187  export function blockIOSKeyboardPan(e: TouchEvent): void {
+src/app/behaviors/ios-viewport.ts:204  export function forgetIOSKeyboardTouch(): void {
+src/app/behaviors/ios-viewport.ts:217  scope.onDispose(uiState.subscribe(() => {
+src/app/behaviors/ios-viewport.ts:223  scope.onDispose(() => { armIOSKeyboardPanBlock(false); clearPullDownSettle(); });
+src/app/behaviors/ios-viewport.ts:281  export function catchIOSSearchSyntheticTap(e: Event): boolean {
+src/app/behaviors/ios-viewport.ts:310  
+src/app/behaviors/modal-focus-trap.ts:85  
+src/app/behaviors/modal-keyboard.ts:185  function sessionInset(s: NonNullable<typeof keyboardSession>): number {
+src/app/behaviors/modal-keyboard.ts:189  function settleAndroidKeyboard(s: NonNullable<typeof keyboardSession>, inset: number): void {
+src/app/behaviors/modal-keyboard.ts:232  keyboardSettleTimer = setTimeout(() => settleAndroidKeyboard(session, inset), shrank ? KEYBOARD_SETTLE_MS : KEYBOARD_TRUST_MS);
+src/app/behaviors/modal-keyboard.ts:236  function learnedKeyboardView(view: { top: number; height: number }): { top: number; height: number } {
+src/app/behaviors/modal-keyboard.ts:259  function rememberKeyboardInset(screen: string, inset: number): void {
+src/app/behaviors/modal-keyboard.ts:284  export function modalKeyboardFitFor(box: ModalNaturalBox, view: { top: number; height: number }): Omit<ModalKeyboardFit, 'id'> | null {
+src/app/behaviors/modal-keyboard.ts:296  export function modalKeyboardHoldFitFor(box: ModalNaturalBox, view: { top: number; height: number }, layout: number): Omit<ModalKeyboardFit, 'id'> {
+src/app/behaviors/modal-keyboard.ts:355  function naturalBoxOf(modal: HTMLElement, content: HTMLElement): ModalNaturalBox {
+src/app/behaviors/modal-keyboard.ts:379  function fitModalToKeyboard(view: { top: number; height: number }): boolean {
+src/app/behaviors/modal-keyboard.ts:405  function androidFitStaysUp(next: { top: number }, view: { top: number; height: number }): boolean {
+src/app/behaviors/modal-keyboard.ts:431  function bezierPoint(p1: number, p2: number, s: number): number {
+src/app/behaviors/modal-keyboard.ts:436  function bezierSlope(p1: number, p2: number, s: number): number {
+src/app/behaviors/modal-keyboard.ts:441  function bezierParam(x1: number, x2: number, x: number): number {
+src/app/behaviors/modal-keyboard.ts:457  export function glideCurveAt(curve: GlideCurve, t: number): { progress: number; slope: number } {
+src/app/behaviors/modal-keyboard.ts:471  function glideMotion(glide: ModalGlide): { offset: number; velocity: number } {
+src/app/behaviors/modal-keyboard.ts:534  function layerGlideSupported(): boolean {
+src/app/behaviors/modal-keyboard.ts:557  if (glide) glide.anim.onfinish = () => {
+src/app/behaviors/modal-keyboard.ts:627  function settleIOSKeyboard(): void {
+src/app/behaviors/modal-keyboard.ts:638  function waitIOSKeyboard(ms: number): void {
+src/app/behaviors/modal-keyboard.ts:661  function viewForInset(inset: number, top: number): { top: number; height: number } {
+src/app/behaviors/modal-keyboard.ts:839  const parts = m[2].split(',').map((v) => parseFloat(v));
+src/app/behaviors/modal-keyboard.ts:891  function glidePageScroll(to: number): number {
+src/app/behaviors/modal-keyboard.ts:914  const running = pageGlides.filter((g) => g.running());
+src/app/behaviors/modal-keyboard.ts:919  if (anim.finished && typeof anim.finished.then === 'function') anim.finished.then(() => {}, () => {});
+src/app/behaviors/modal-keyboard.ts:919  if (anim.finished && typeof anim.finished.then === 'function') anim.finished.then(() => {}, () => {});
+src/app/behaviors/modal-keyboard.ts:922  const settle = () => {
+src/app/behaviors/modal-keyboard.ts:925  Promise.all(running.map((g) => g.settled())).then(settle, settle);
+src/app/behaviors/modal-keyboard.ts:928  function holdPageSnap(): () => void {
+src/app/behaviors/modal-keyboard.ts:932  function extendPageSnapHold(): void {
+src/app/behaviors/modal-keyboard.ts:963  function lowerPageField(): void {
+src/app/behaviors/modal-keyboard.ts:988  function pickerTakingFocus(e: FocusEvent): HTMLElement | null {
+src/app/behaviors/modal-keyboard.ts:994  function handOverRaiseToPicker(picker: HTMLElement): void {
+src/app/behaviors/modal-keyboard.ts:1001  function pageTapTarget(target: EventTarget | null): HTMLElement | null {
+src/app/behaviors/modal-keyboard.ts:1017  function pageRefocusTarget(target: EventTarget | null): HTMLElement | null {
+src/app/behaviors/modal-keyboard.ts:1068  function lowerUnlessRaiseFieldFocused(): void {
+src/app/behaviors/modal-keyboard.ts:1122  export function notePageViewportPan(): void {
+src/app/behaviors/modal-keyboard.ts:1135  function restorePageFieldDocumentScroll(): void {
+src/app/behaviors/modal-keyboard.ts:1147  function restorePageFieldDocumentScrollNow(): void {
+src/app/behaviors/modal-keyboard.ts:1208  function keyboardFocusStaysInView(field: HTMLElement, view: { top: number; height: number }): boolean {
+src/app/behaviors/modal-keyboard.ts:1232  function pageAccessoryRaise(field: HTMLElement, view: { top: number; height: number }): number | null {
+src/app/behaviors/modal-keyboard.ts:1278  function keyboardButtonOf(target: EventTarget | null): HTMLButtonElement | null {
+src/app/behaviors/modal-keyboard.ts:1320  export function noteComposition(e: Event): void {
+src/app/behaviors/modal-keyboard.ts:1335  function forgetIOSTapFocus(): void {
+src/app/behaviors/modal-keyboard.ts:1393  function caughtFieldTarget(target: Node, field: HTMLElement): boolean {
+src/app/behaviors/modal-keyboard.ts:1478  scope.onDispose(() => {
+src/app/behaviors/modal-keyboard.ts:1525  
+src/app/behaviors/panel-motion.ts:49  if (!pages) return () => {};
+src/app/behaviors/panel-motion.ts:163  blockCollapse: () => false
+src/app/behaviors/panel-motion.ts:175  export function beginIOSTouch(touch) {
+src/app/behaviors/panel-motion.ts:181  export function blockPanelForIOSTouch(phase) {
+src/app/behaviors/panel-motion.ts:186  export function resetIOSTouchArbiter() {
+src/app/behaviors/panel-motion.ts:310  const scrollerScroll = () => {
+src/app/behaviors/panel-motion.ts:375  export function togglePanelFromHandle(panel: PanelKey) {
+src/app/behaviors/panel-motion.ts:388  
+src/app/behaviors/panels.ts:19  export function panelHasSearchFocus(panel: PanelKey | null): boolean {
+src/app/behaviors/panels.ts:71  requestAnimationFrame(() => {
+src/app/behaviors/panels.ts:80  
+src/app/behaviors/phone-search.ts:9  export function scrollPhoneSuggestRowIntoView(index) {
+src/app/behaviors/phone-search.ts:139  export function pickPhoneSuggestion(index: number) {
+src/app/behaviors/phone-search.ts:162  
+src/app/behaviors/pull-to-refresh.ts:17  export function ptrStartZoneBottom(): number {
+src/app/behaviors/pull-to-refresh.ts:21  export function ptrBlockedByOverlay(): boolean {
+src/app/behaviors/pull-to-refresh.ts:26  export function ptrIndicatorElement(): any {
+src/app/behaviors/pull-to-refresh.ts:69  function showIndicator(patch: Partial<PtrView>) {
+src/app/behaviors/pull-to-refresh.ts:75  function scrollerForPull(target) {
+src/app/behaviors/pull-to-refresh.ts:82  function resetScrollerMemo() {
+src/app/behaviors/pull-to-refresh.ts:87  function dampen(raw) {
+src/app/behaviors/pull-to-refresh.ts:91  function paint(distance) {
+src/app/behaviors/pull-to-refresh.ts:107  function park(resetArbiter?) {
+src/app/behaviors/pull-to-refresh.ts:120  function atStartTop(value) {
+src/app/behaviors/pull-to-refresh.ts:124  function atPullTop(value) {
+src/app/behaviors/pull-to-refresh.ts:128  function pullTargetBlocked(target) {
+src/app/behaviors/pull-to-refresh.ts:136  function pullRefreshDisabledByPanelState() {
+src/app/behaviors/pull-to-refresh.ts:143  function capturePullContext(target) {
+src/app/behaviors/pull-to-refresh.ts:155  function pullContextStillValid(target) {
+src/app/behaviors/pull-to-refresh.ts:167  function claimsBeforeSlop(target) {
+src/app/behaviors/pull-to-refresh.ts:172  function attachPullMoveListener() {
+src/app/behaviors/pull-to-refresh.ts:178  function detachPullMoveListener() {
+src/app/behaviors/pull-to-refresh.ts:184  function syncPullMoveListener() {
+src/app/behaviors/pull-to-refresh.ts:189  function markReload() {
+src/app/behaviors/pull-to-refresh.ts:193  function hasReloadMarker() {
+src/app/behaviors/pull-to-refresh.ts:201  function clearReloadMarker() {
+src/app/behaviors/pull-to-refresh.ts:205  function rememberScrollRestoration() {
+src/app/behaviors/pull-to-refresh.ts:215  function restoreScrollRestoration() {
+src/app/behaviors/pull-to-refresh.ts:225  function resetScrollPosition() {
+src/app/behaviors/pull-to-refresh.ts:234  function settleScrollPosition() {
+src/app/behaviors/pull-to-refresh.ts:259  function cancelScrollSettling(clearMarker?) {
+src/app/behaviors/pull-to-refresh.ts:271  window.addEventListener('pointerdown', (e) => {
+src/app/behaviors/pull-to-refresh.ts:280  window.addEventListener('pageshow', () => {
+src/app/behaviors/pull-to-refresh.ts:285  document.addEventListener('touchstart', (e) => {
+src/app/behaviors/pull-to-refresh.ts:316  function onPullTouchMove(e) {
+src/app/behaviors/pull-to-refresh.ts:363  document.addEventListener('touchend', (e) => {
+src/app/behaviors/pull-to-refresh.ts:412  document.addEventListener('touchcancel', (e) => {
+src/app/behaviors/pull-to-refresh.ts:418  document.addEventListener('visibilitychange', () => {
+src/app/behaviors/pull-to-refresh.ts:422  document.addEventListener('click', (e) => {
+src/app/behaviors/pull-to-refresh.ts:428  window.addEventListener('beforeunload', () => {
+src/app/behaviors/pull-to-refresh.ts:441  
+src/app/behaviors/scanner-input.ts:102  function tellUnsentScan(code: string): void {
+src/app/behaviors/scanner-input.ts:124  export function usLayoutChar(code: string, shift: boolean, caps = false): string {
+src/app/behaviors/scanner-input.ts:246  function tellHeldScan(): void {
+src/app/behaviors/scanner-input.ts:553  showCameraClosedBox();
+src/app/behaviors/scroll-thumb.ts:12  function pxOf(value) {
+src/app/behaviors/scroll-thumb.ts:17  export function scrollThumbBand(rect, viewportHeight, overlayOpen, chromeTop, chromeBottom, hiddenBottom = 0) {
+src/app/behaviors/scroll-thumb.ts:32  export function scrollerVisibleRect(el, rect) {
+src/app/behaviors/scroll-thumb.ts:51  export function scrollThumbGeometry(rect, band, scrollTop, scrollHeight, clientHeight, pixelRatio = 1) {
+src/app/behaviors/scroll-thumb.ts:65  export function scrollerMoved(rect, now) {
+src/app/behaviors/scroll-thumb.ts:72  function verticalScroller(el) {
+src/app/behaviors/scroll-thumb.ts:89  const publish = (next) => {
+src/app/behaviors/scroll-thumb.ts:95  const hide = (cut?) => {
+src/app/behaviors/scroll-thumb.ts:105  const watch = () => {
+src/app/behaviors/scroll-thumb.ts:116  const process = () => {
+src/app/behaviors/scroll-thumb.ts:142  document.addEventListener('scroll', (event) => {
+src/app/behaviors/scroll-thumb.ts:152  
+src/app/behaviors/second-tap.ts:93  
+src/app/behaviors/sheet-drop.ts:5  export function sheetDropEnter(evt: DragEvent) {
+src/app/behaviors/sheet-drop.ts:10  export function sheetDropLeave(evt: DragEvent) {
+src/app/behaviors/sheet-drop.ts:15  export function sheetDropFile(evt: DragEvent) {
+src/app/behaviors/sheet-drop.ts:22  
+src/app/components/customer/CustomerTableBody.tsx:21  {view.rows.map((r, i) => (
+src/app/components/history/HistoryTableBody.tsx:48  const measure = () => setHeaderHeight(header.getBoundingClientRect().height);
+src/app/components/history/HistoryTableBody.tsx:51  observer.observe(header);
+src/app/components/modals/LoginModal.tsx:16  function RegisterForm({ busy }: { busy: boolean }) {
+src/app/components/modals/LoginModal.tsx:70  function ResetForm({ busy }: { busy: boolean }) {
+src/app/components/modals/PalmSignQueueModal.tsx:15  onClick={() => { openModalHelper('palmSignQueueModal'); void refreshPalmSignQueue(); }}>
+src/app/components/modals/PalmSignQueueModal.tsx:42  {v.recoveryRows.length > 0 ? <button type="button" aria-pressed={retainedView} onClick={() => setRetained(true)}>{'សង្គ្រោះ ' + v.recoveryRows.length}
+src/app/components/modals/PalmSignQueueModal.tsx:52  <div className="modal-btns sign-queue-close"><button type="button" className="btn-cancel" onClick={() => closeModal('palmSignQueueModal')}>បិទ</button
+src/app/components/modals/PalmSignQueueModal.tsx:80  {row.recovery ? <button type="button" className="sign-queue-secondary" disabled={row.busy} onClick={() => run('recover')}>ពិនិត្យ (មិនផ្ញើ Sign)</butt
+src/app/components/modals/PalmSignQueueModal.tsx:82  <button type="button" className="btn-confirm" disabled={row.busy} onClick={() => run('approve')}>បញ្ជាក់ និងបន្ត</button>
+src/app/components/modals/PalmSignQueueModal.tsx:83  <button type="button" className="sign-queue-secondary" disabled={row.busy} onClick={() => run('cancel')}>បោះបង់ការងារមិនទាន់ផ្ញើ និងលុបរូបដើម</button>
+src/app/components/modals/PalmSignQueueModal.tsx:85  {row.recoveryContinuation || !row.recovery && row.continuationAllowed && !row.warning ? <button type="button" className="btn-confirm" disabled={row.bu
+src/app/components/modals/ScanQueueModal.tsx:47  <button type="button" className="scan-queue-more" onClick={() => setShown(shown + PAGE_ROWS)}>{'បង្ហាញបន្ថែម (នៅសល់ ' + (rows.length - shown) + ')'}</
+src/app/components/modals/ScanQueueModal.tsx:87  <button type="button" className="scan-queue-btn" aria-label={'ដក ' + row.code + ' ចេញពីជួរ'} onClick={() => removeScanQueueRow(row.code)}>✕</button>
+src/app/components/modals/ScanQueueModal.tsx:106  <button type="button" className="btn-cancel" onClick={() => closeModal('scanQueueModal')}>បិទ</button>
+src/app/components/modals/SheetImportModal.tsx:21  const headerRowRef = refWithNative('siHeaderRowInput', 'change', () => act('applySheetImportHeaderRow'));
+src/app/components/modals/ZtoPalmSignModal.tsx:32  const photoInputRef = refWithNative('palmSignPhotoInput', 'cancel', () => { void releaseCameraCaptures(); });
+src/app/components/modals/ZtoPalmSignModal.tsx:86  const applyPhoto = async (file: File, source: 'camera' | 'gallery') => {
+src/app/components/modals/ZtoPalmSignModal.tsx:102  const takePhoto = (file: File, source: 'camera' | 'gallery') => source === 'camera' ? readCameraCapture(file, () => applyPhoto(file, source)) : applyP
+src/app/components/modals/ZtoPalmSignModal.tsx:137  <button type="button" className="btn-confirm" disabled={v.busy} onClick={() => void confirmPalmSignWarning()}>បញ្ជាក់ និងបន្ត</button>
+src/app/components/modals/ZtoPalmSignModal.tsx:166  onChange={(event) => { const file = event.target.files?.[0]; setFieldValue('palmSignPhotoInput', ''); if (file) void takePhoto(file, 'camera'); }} />
+src/app/components/modals/ZtoPalmSignModal.tsx:168  onClick={() => { noteAppLockExcuse(); openFilePicker('palmSignPhotoInput'); }}>📷</button>
+src/app/components/modals/ZtoPalmSignModal.tsx:170  onChange={(event) => { const file = event.target.files?.[0]; setFieldValue('palmSignGalleryInput', ''); if (file) void takePhoto(file, 'gallery'); }} 
+src/app/components/modals/ZtoPalmSignModal.tsx:172  onClick={() => { noteAppLockExcuse(); openFilePicker('palmSignGalleryInput'); }}>🖼</button>
+src/app/components/modals/ZtoPalmSignModal.tsx:174  <form className="palm-sign-manual" onSubmit={(event) => { event.preventDefault(); if (!disabled) addBarcode(barcode); }}>
+src/app/components/modals/ZtoPalmSignModal.tsx:185  ? <button type="button" className="palm-sign-soft" disabled={disabled} onClick={() => void checkZtoPalmSignStages()}>🔄 ពិនិត្យស្ថានភាព ZTO</button> :
+src/app/components/modals/ZtoPalmSignModal.tsx:187  ? <button type="button" className="palm-sign-soft" disabled={disabled} onClick={() => void recheckZtoPalmSign()}>🔄 ពិនិត្យ ZTO</button> : null}
+src/app/components/NotifyDrawer.tsx:23  function hoursText(h: number): string {
+src/app/components/NotifyDrawer.tsx:65  function NotifyPageMore({ remaining, onMore }: { remaining: number; onMore: () => void }) {
+src/app/components/NotifyDrawer.tsx:86  function NotifyPagedList<T extends { key: string }>({ id, rows, renderRow }: { id: string; rows: T[]; renderRow: (row: T) => ReactNode }) {
+src/app/components/NotifyDrawer.tsx:107  function expiryRow(row: NotifyExpiryRow) {
+src/app/components/NotifyDrawer.tsx:148  function removedAgoText(h: number): string {
+src/app/components/NotifyDrawer.tsx:153  function removedRow(row: NotifyRemovedRow) {
+src/app/components/NotifyDrawer.tsx:198  function megabytes(bytes: number) {
+src/app/components/NotifyDrawer.tsx:202  function ApkUpdateBlock({ version }: { version: string }) {
+src/app/components/NotifyDrawer.tsx:269  <button type="button" className="notify-refresh-btn" onClick={() => window.location.reload()}>Refresh ឥឡូវនេះ</button>
+src/app/components/PageData.tsx:149  <div className="drag-handle-bar" id="dragHandle" title="អូសឡើង/ចុះ ដើម្បីបង្រួម ឬពង្រីកប្រវត្តិ" onClick={() => togglePanelFromHandle('data')}></div>
+src/app/components/PageEntry.tsx:184  onClick={() => togglePanelFromHandle('entry')}
+src/app/components/PhoneSuggestBox.tsx:18  onMouseDown={(e) => { e.preventDefault(); }}
+src/app/components/reports/MonthlyReportMonthSelect.tsx:11  onChange={(e) => { uiState.monthlyReportMonth = e.target.value; act('renderMonthlyReport'); }}>
+src/app/components/sheet/SheetImportSelects.tsx:32  onChange={(e) => {
+src/app/components/shell/AppErrorBoundary.tsx:9  static getDerivedStateFromError(): State {
+src/app/components/shell/AppErrorBoundary.tsx:13  render(): ReactNode {
+src/app/components/shell/UpdateBanner.tsx:10  <button type="button" className="app-update-refresh" onClick={() => window.location.reload()}>Refresh ឥឡូវនេះ</button>
+src/app/components/shell/UpdateBanner.tsx:11  <button type="button" className="app-update-dismiss" aria-label="បិទ" onClick={() => { uiState.updateBannerOpen = false; }}>✕</button>
+src/app/components/suggest/PhoneSuggestList.tsx:13  data-index={String(index)} key={entry.phone} onClick={() => pickPhoneSuggestion(index)}>
+src/app/components/TermsGate.tsx:11  function reachedEnd(el: HTMLElement | null): boolean {
+src/app/components/TermsGate.tsx:15  function minimizeNativeApp(): void {
+src/app/components/TermsGate.tsx:20  export function TermsGate({ onAccept }: { onAccept: () => void }) {
+src/app/components/trash/model.ts:68  function returnScannedLabel(items) {
+src/app/components/trash/TrashTableBody.tsx:10  return badges.map(badge => <span key={badge.kind} data-zto-terminal={badge.kind} className={badge.cls}
+src/app/components/zto/Code128Svg.tsx:3  export function Code128Svg({ code }: { code: string }) {
+src/app/components/zto/ZtoSyncList.tsx:14  function ZtoSyncRow({ entry, no }: { entry: ZtoSyncEntry; no: number }) {
+src/app/components/zto/ZtoSyncList.tsx:33  const MemoZtoSyncRow = memo(ZtoSyncRow, (a, b) => a.no === b.no && a.entry.code === b.entry.code
+src/app/components/zto/ZtoSyncList.tsx:36  function ZtoSyncMore({ remaining, onMore }: { remaining: number; onMore: () => void }) {
+src/app/components/zto/ZtoSyncList.tsx:60  const more = useCallback(() => setLimit((n) => n + ZTO_SYNC_PAGE_ROWS), []);
+src/app/components/zto/ZtoSyncList.tsx:67  {shown.map((entry, idx) => <MemoZtoSyncRow key={entry.code} entry={entry} no={idx + 1} />)}
+src/app/flush.ts:4  export function renderNow(store: StoreMeta): void {
+src/app/flush.ts:16  
+src/app/hooks/useStore.ts:10  () => stores.reduce((sum, s) => sum + s.version(), 0),
+src/app/hooks/useStore.ts:36  },
+src/app/hooks/useStore.ts:67  },
+src/app/lifecycle/back-history.ts:11  export function screenOf(state: { currentAppPage?: unknown; entryScanMode?: unknown }): Screen {
+src/app/lifecycle/back-history.ts:19  export function sameScreen(a: Screen, b: Screen): boolean {
+src/app/lifecycle/back-history.ts:23  export function safeScreen(screen: Screen): Screen {
+src/app/lifecycle/back-history.ts:33  export function createBackHistory(read: () => Screen, limit = BACK_HISTORY_LIMIT): BackHistory {
+src/app/lifecycle/boot.ts:86  scope.listen(window, 'hashchange', () => {
+src/app/lifecycle/boot.ts:128  }, () => {});
+src/app/lifecycle/boot.ts:143  reg.update().catch(() => {});
+src/app/lifecycle/boot.ts:151  }).catch(() => {});
+src/app/lifecycle/boot.ts:153  scope.listen(navigator.serviceWorker, 'message', (event: MessageEvent) => handleServiceWorkerMessage(event.data));
+src/app/lifecycle/boot.ts:156  scope.listen(navigator.serviceWorker, 'controllerchange', () => {
+src/app/lifecycle/boot.ts:165  if (window.ZoeLicense) window.ZoeLicense.syncServerTime().catch(() => {});
+src/app/lifecycle/boot.ts:244  setTimeout(() => waitForZXingThenInitScanEngine(deadline), 300);
+src/app/lifecycle/layers.ts:89  function moreMenuFollowsLayout(): boolean {
+src/app/lifecycle/layers.ts:103  
+src/app/lifecycle/native-shell.ts:22  scope.onDispose(() => { setServerClockSuspensionProbe(null); });
+src/app/lifecycle/native-shell.ts:23  const history = createBackHistory(() => screenOf(uiState));
+src/app/lifecycle/native-shell.ts:25  Promise.all([import('@capacitor/app'), import('@capacitor/core')]).then(async ([{ App }, core]) => {
+src/app/lifecycle/native-shell.ts:25  Promise.all([import('@capacitor/app'), import('@capacitor/core')]).then(async ([{ App }, core]) => {
+src/app/lifecycle/native-shell.ts:25  Promise.all([import('@capacitor/app'), import('@capacitor/core')]).then(async ([{ App }, core]) => {
+src/app/lifecycle/native-shell.ts:79  }).catch((e) => {
+src/app/lifecycle/native-shell.ts:84  export function handleNativeBack(minimize: () => void, history?: BackHistory): void {
+src/app/lifecycle/native-shell.ts:99  function restoreScreen(target: Screen): void {
+src/app/lifecycle/native-shell.ts:104  export function statusBarLayerSignature(): string {
+src/app/lifecycle/native-shell.ts:111  export function statusBarInsetPx(): number {
+src/app/lifecycle/native-shell.ts:117  export function navigationBarInsetPx(): number {
+src/app/lifecycle/native-shell.ts:127  export function measureStatusBarTone(): StatusBarTone {
+src/app/lifecycle/native-shell.ts:132  export function measureNavigationBarTone(): StatusBarTone {
+src/app/lifecycle/native-shell.ts:137  function measureBarTone(inset: number, y: number, failure: string): StatusBarTone {
+src/app/lifecycle/scope.ts:15  get disposed() { return disposed; },
+src/app/lifecycle/scope.ts:16  listen(target, type, handler, options) {
+src/app/lifecycle/scope.ts:22  every(ms, fn) {
+src/app/lifecycle/scope.ts:27  onLoad(fn) {
+src/app/lifecycle/scope.ts:37  onDispose(fn) {
+src/app/lifecycle/scope.ts:41  dispose() {
+src/app/lifecycle/status-bar-tone.ts:7  export function parseCssColor(text: string): Rgba | null {
+src/app/lifecycle/status-bar-tone.ts:23  export function compositeBackdrop(layers: BackdropLayer[]): Rgba {
+src/app/lifecycle/status-bar-tone.ts:36  export function relativeLuminance(color: Rgba): number {
+src/app/lifecycle/status-bar-tone.ts:44  export function statusBarToneForLuminance(luminance: number): StatusBarTone {
+src/app/lifecycle/status-bar-tone.ts:51  export function statusBarToneFor(insetTopPx: number, samples: BackdropLayer[][]): StatusBarTone {
+src/app/refs.ts:128  const listener = (event: Event) => handler(event);
+src/app/refs.ts:242  export function refreshFieldCaret(el: HTMLElement): void {
+src/app/refs.ts:392  export function scrollChildIntoView(name: RefName, index: number): void {
+src/app/refs.ts:415  
+src/app/root-errors.ts:1  export function reportRenderError(error: unknown): void {
+src/core/action-registry.ts:244  
+src/core/actions.ts:111  
+src/core/clock.ts:35  export function setServerClockSuspensionProbe(probe) {
+src/core/clock.ts:44  function readServerClockSuspension(probe) {
+src/core/clock.ts:55  void readServerClockSuspension(probe).then((sleepMs) => {
+src/core/clock.ts:61  function bridgeServerClockSuspension(sample) {
+src/core/clock.ts:93  function invalidateServerClock() {
+src/core/clock.ts:192  export function serverClockOffsetIsFromServer(offsetMs) {
+src/core/clock.ts:200  
+src/core/elapsed.ts:7  
+src/core/idb-store.ts:23  req.onerror = () => done(null);
+src/core/idb-store.ts:24  req.onblocked = () => done(null);
+src/core/idb-store.ts:31  
+src/core/modals.ts:108  
+src/core/rtdb-key.ts:41  
+src/core/session-verification.ts:23  
+src/core/shop-scope.ts:79  
+src/core/state.ts:524  uiState.markQuiet(['chromeTrackShift'], () => { chromeTrackState.shift = uiState.chromeTrackShift; });
+src/core/storage.ts:17  
+src/core/store.ts:51  subscribe(fn: Listener) { listeners.add(fn); return () => { listeners.delete(fn); }; },
+src/core/store.ts:62  set(obj, prop, value) {
+src/core/store.ts:75  deleteProperty(obj, prop) {
+src/core/store.ts:91  
+src/core/terms.ts:25  export function termsAccepted(): boolean {
+src/core/terms.ts:29  export function recordTermsAccepted(): void {
+src/core/terms.ts:33  
+src/core/text.ts:70  export function ztoMismatchTexts(value: unknown, into: string[] = []): string[] {
+src/core/text.ts:81  export function ztoExpectedTexts(value: unknown): string[] {
+src/core/text.ts:85  export function ztoTextWithCodePoints(text: string): string {
+src/core/text.ts:91  
+src/core/theme-pref.ts:35  
+src/core/timezone.ts:118  
+src/core/view-state.ts:309  
+src/domain/barcode-key.ts:3  return normalized.replace(/[%.#$\[\]\/\x00-\x1F\x7F]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+src/domain/barcode-key.ts:6  
+src/domain/barcode.ts:33  .filter((k) => /^\d+$/.test(k))
+src/domain/barcode.ts:34  .sort((a, b) => Number(a) - Number(b))
+src/domain/barcode.ts:35  .map((k) => ({ barcode: value[k], index: Number(k) }))
+src/domain/barcode.ts:36  .filter((e) => e.barcode !== null && e.barcode !== undefined);
+src/domain/barcode.ts:115  export function claimBarcodeCloser(barcode, by) {
+src/domain/barcode.ts:161  export function barcodeReturnBasis(barcode, parentCreatedAt) {
+src/domain/barcode.ts:165  export function barcodeReturnCounts(barcode, parentCreatedAt, returnedAt) {
+src/domain/barcode.ts:210  export function itemAbandonRipeAt(item, parentCreatedAt, now, holdOf = (_barcode) => ABANDON_AGE_MS) {
+src/domain/barcode.ts:230  
+src/domain/cleanup.ts:68  const markerCurrent = () => firebaseState.db === markerDb && firebaseState.authGeneration === markerGeneration;
+src/domain/cleanup.ts:81  const release = () => { staleRestoreMarkerSweeps.delete(item.id); };
+src/domain/cleanup.ts:82  const sourceRead = Promise.resolve().then(() => markerCurrent() && typeof sourceId === 'string' && /^[a-zA-Z0-9_-]+$/.test(sourceId)
+src/domain/cleanup.ts:85  sourceRead.then((snapshot) => {
+src/domain/cleanup.ts:99  }).then(release, (error) => {
+src/domain/cleanup.ts:159  if (aged && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !signedHold.has(b.code)) && !ztoAbandonCleanupIs
+src/domain/cleanup.ts:159  if (aged && item.barcodes.some(b => barcodeAbandonIsRipe(b, itemTimestamp, currentTime, holdOf(b)) && !signedHold.has(b.code)) && !ztoAbandonCleanupIs
+src/domain/cleanup.ts:172  function memoBarcodeHold(item) {
+src/domain/cleanup.ts:185  export function abandonZtoSignedHolds(item, itemTimestamp, currentTime, holdOf?) {
+src/domain/cleanup.ts:199  export function scheduleCleanupSweepContinuation() {
+src/domain/cleanup.ts:322  export function noteCleanupLedgerTry(trashId, expectedTrash?, expectedScope?) {
+src/domain/cleanup.ts:367  export function cleanupBarcodesBackInHistory(trashItem, history = dataState.scanHistory) {
+src/domain/cleanup.ts:409  update.txOutcomeWitness = (server) => {
+src/domain/cleanup.ts:468  return cleanupReadFailureTransient(priorError) && readCleanupJournal().some(entry => entry.trashItem.id === trashItem.id && cleanupJournalClaimMatches
+src/domain/cleanup.ts:473  export async function undoCleanupLedgerKeyed(trashItem, rev, prior, uprior) {
+src/domain/cleanup.ts:495  export async function undoCleanupRevenue(entry) {
+src/domain/cleanup.ts:516  export function cleanupLedgerResult(trashId, state, expectedTrash?, expectedScope?) {
+src/domain/cleanup.ts:542  if (dataState.deletedItems.some((t) => t && t.id === trashItem.id)) return false;
+src/domain/cleanup.ts:565  try { journaled = readCleanupJournal().map((e) => e.trashItem.id); } catch (journalErr) {}
+src/domain/cleanup.ts:579  const done = () => { cleanupKeySweepInFlight.delete(item.id); };
+src/domain/cleanup.ts:580  dbOp(markCleanupTrashDeducted(item)).then(done, (flipErr) => {
+src/domain/cleanup.ts:599  return Object.entries(proof.history).map(([id, value]) => ({ ...(value as object), id }));
+src/domain/cleanup.ts:624  export async function resolveCleanupSlot(trashItem, sourceId?, owner = captureTrashGenerationOwner()) {
+src/domain/cleanup.ts:678  const keepsMark = (item, code) => {
+src/domain/cleanup.ts:690  closed.forEach((barcode) => { if (!kept.has(barcode.code) && keepsMark(fresh, barcode.code)) kept.set(barcode.code, { id: copy.id, trash: true, closed
+src/domain/cleanup.ts:698  export function holdCleanupPickup(entry, reason) {
+src/domain/cleanup.ts:730  export async function dropCleanupCollected(entry, isCurrent, db?, restoreReceipt?) {
+src/domain/cleanup.ts:761  found.kept.forEach((holder, code) => {
+src/domain/cleanup.ts:778  const counted = pickupCopyMarks(value, holder.trash).filter((mark) => mark.closed);
+src/domain/cleanup.ts:783  const mark = pickupDay ? counted.find((candidate) => candidate.key === key) : null;
+src/domain/cleanup.ts:793  const barcode = barcodeEntriesOf(value.barcodes).map((held) => held.barcode).find((candidate) => candidate && candidate.code === code);
+src/domain/cleanup.ts:793  const barcode = barcodeEntriesOf(value.barcodes).map((held) => held.barcode).find((candidate) => candidate && candidate.code === code);
+src/domain/cleanup.ts:821  const stored = readCleanupJournal().find(row => row.trashItem.id === entry.trashItem.id && cleanupJournalClaimMatches(row, entry.trashItem, entry.scop
+src/domain/cleanup.ts:827  export function cleanupStoredOutcome(entry) {
+src/domain/cleanup.ts:831  export async function finishCleanupCollected(entry, outcome, isCurrent, db?, restoreReceipt?) {
+src/domain/cleanup.ts:903  settled = Promise.resolve(granted).then(() => {}, () => {});
+src/domain/cleanup.ts:920  const entry = readCleanupJournal().find((candidate) => candidate.trashItem.id === trashId && candidate.scope === cleanupJournalScope() && candidate.ac
+src/domain/cleanup.ts:922  void Promise.resolve(owner.settled).then(async () => {
+src/domain/cleanup.ts:926  }).catch((error) => {
+src/domain/cleanup.ts:952  return settleLockWithin(live.settled, CLEANUP_OWNERSHIP_WAIT_MS, 'cleanup stale hold').then(() => withCleanupEntryOwnership(trashId, run));
+src/domain/cleanup.ts:955  if (!locks) return Promise.resolve().then(run).then(() => true);
+src/domain/cleanup.ts:956  return new Promise((resolve, reject) => {
+src/domain/cleanup.ts:990  export async function resumeCleanupJournalEntry(trashId, expectedTrash?) {
+src/domain/cleanup.ts:1119  let finishResume = () => {};
+src/domain/cleanup.ts:1130  const owned = await withCleanupEntryOwnership(trashId, async () => {
+src/domain/cleanup.ts:1155  export async function restoreClaimedItemToScanHistory(id, claimedWhole, claimedPartial) {
+src/domain/cleanup.ts:1235  const lost = (result) => (!result.ok && result.unreadable === true && trashGenerationOwnerCurrent(owner) ? 'unreadable' : 'held');
+src/domain/cleanup.ts:1245  && !rowOperationActive(source) && !['restoreClaim', 'restoreClaimId', 'restoreClaimToken'].some(key => source[key] !== undefined && source[key] !== nu
+src/domain/cleanup.ts:1252  export async function cleanupTrashUnconsumed(trashItem, owner = captureTrashGenerationOwner(), requireSource = false) {
+src/domain/cleanup.ts:1256  export async function cleanupTrashPurged(trashItem, owner = captureTrashGenerationOwner()) {
+src/domain/cleanup.ts:1264  export async function cleanupTrashRestored(trashItem, owner = captureTrashGenerationOwner()) {
+src/domain/cleanup.ts:1272  async function cleanupCollectedRestoreProven(trashItem, owner, expectedReceipt?, entry?) {
+src/domain/cleanup.ts:1360  claim: <T>(attempt: Promise<T>): Promise<T> => attempt.then((value) => { sent = true; return value; }, (error) => {
+src/domain/cleanup.ts:1364  holds: (error) => error?.message === 'TRASH_GENERATION_HOLD'
+src/domain/cleanup.ts:1418  function cleanupReadFailureTransient(error) {
+src/domain/cleanup.ts:1441  const noteCleanupSessionSwitch = (step, trashId) => {
+src/domain/cleanup.ts:1455  const collectedBasis = (item, barcode) => JSON.stringify([item?.scanDate, item?.createdAt ?? 0, barcode?.code, barcode?.createdAt ?? 0,
+src/domain/cleanup.ts:1477  const staleOpen = currentItem.barcodes.filter(b => (forced
+src/domain/cleanup.ts:1481  const stillActive = currentItem.barcodes.filter(b => !staleSet.has(b));
+src/domain/cleanup.ts:1545  const ours = kept ? barcodeEntriesOf(kept.barcodes).filter(({ barcode }) => barcode && barcode.trashClaim === claimToken) : [];
+src/domain/cleanup.ts:1547  ours.forEach(({ barcode }) => stripTrashClaim(barcode));
+src/domain/cleanup.ts:1552  durableCleanupUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
+src/domain/cleanup.ts:1572  trashItem.barcodes = trashItem.barcodes.map(b => partialIsPickup ? ({ ...b, isFromDeletion: true }) : ({ ...b,
+src/domain/cleanup.ts:1582  trashItem.closedAt = trashItem.barcodes.reduce((latest, b) => Math.max(latest, parseFloat(b.closedAt) || 0), 0) || getServerNow();
+src/domain/cleanup.ts:1603  trashItem.barcodes = trashItem.barcodes.map(b => ({ ...b,
+src/domain/cleanup.ts:1651  }).catch(async (trashErr) => {
+src/domain/cleanup.ts:1681  const dupIdx = dataState.deletedItems.findIndex(i => i.id === trashItem.id);
+src/domain/cleanup.ts:1724  await dbOp(Promise.all(barcodeEntriesOf(source.barcodes).map(async ({ barcode }) => {
+src/domain/cleanup.ts:1771  armLateCommit(cleanupTx, finishDurableCleanup, (lateErr, lateResult) => {
+src/domain/cleanup.ts:1805  function purgeDeductionWaitKey(item) {
+src/domain/cleanup.ts:1809  function samePurgeOwner(left, right) {
+src/domain/cleanup.ts:1813  function notePurgeDeductionWait(owner, item, state) {
+src/domain/cleanup.ts:1824  export async function settlePurgeDeduction(candidate, owner, current) {
+src/domain/cleanup.ts:1851  export function notePurgeDeductionHeld(owner, item) {
+src/domain/cleanup.ts:1945  void sweepScanRowClaims(firebaseState.fb, claimsDb, () => cleanupClockIsTrustworthy() && !shopScopePending() && firebaseState.db === claimsDb).catch((
+src/domain/cleanup.ts:1948  
+src/domain/collected.ts:81  return firebaseState.fb.update(firebaseState.dbRefDailyCollected, updates).then(() => true, () => {
+src/domain/collected.ts:125  holds.forEach((at, token) => { if (elapsedSince(at) < COLLECTED_SETTLE_HOLD_MS) held = true; else holds.delete(token); });
+src/domain/collected.ts:163  const copies = (dataState.deletedItems || []).filter((entry) => entry && typeof entry.id === 'string' && entry.id !== itemId && /^[a-zA-Z0-9_-]+$/.tes
+src/domain/collected.ts:170  readState(snapshot).forEach((entry, index) => { if (!state[index] && entry && entry.isClosed) state[index] = entry; });
+src/domain/collected.ts:204  const older = await Promise.all(heldDays.slice(1).map((day) => writeLeaf(day, key, (current) => reconcileCollectedPriceState(current, barcode, false))
+src/domain/collected.ts:205  return older.every((entry) => entry.committed);
+src/domain/collected.ts:239  latePending = armLateWrite(applied.server, () => {
+src/domain/collected.ts:323  const rank = (closer) => closer === COLLECTED_CLOSER_UNKNOWN ? 2 : closer === COLLECTED_CLOSER_ZTO ? 1 : 0;
+src/domain/collected.ts:328  }).sort((a, b) => rank(a.closer) - rank(b.closer) || b.count - a.count || (a.closer < b.closer ? -1 : a.closer > b.closer ? 1 : 0));
+src/domain/collected.ts:355  stale.forEach((day) => {
+src/domain/collected.ts:358  dbOp(firebaseState.fb.update(firebaseState.dbRefDailyCollected, payload), 'ការសម្អាតចំណូលប្រចាំថ្ងៃ').catch((error) => {
+src/domain/collected.ts:371  if ((excludedFromServer || excluded.some((p) => p.unknown === true)) && excluded.length) {
+src/domain/collected.ts:372  const requested = new Set(excluded.map((p) => p.key));
+src/domain/collected.ts:375  commit: Promise.all([applied && applied.commit, written && written.commit]), marks: ((applied && applied.marks) || []).filter((m) => m && requested.ha
+src/domain/collected.ts:376  const commit = Promise.all([resolved.commit, written ? written.commit : true]).then(([truth, saved]) => (truth === true && saved === true ? true : nul
+src/domain/collected.ts:379  const undo = excluded.map((p) => ({ key: p.key, phoneKey: p.phoneKey, closed: !!p.closed }));
+src/domain/collected.ts:413  const truth = new Set(truthMarks.filter((m) => m.closed).map((m) => m.key));
+src/domain/collected.ts:422  }).catch(() => null);
+src/domain/collected.ts:433  await dbOp(Promise.resolve(applied.commit)).catch(() => null);
+src/domain/collected.ts:440  }).catch(() => null);
+src/domain/collected.ts:555  
+src/domain/ledger.ts:33  export function revertLedgerRecordInMemory(recordRef, applied) {
+src/domain/ledger.ts:58  export function commitRevenueBucketDelta(scanDateStr, bucket, codToAdd, dodToAdd, countToAdd) {
+src/domain/ledger.ts:110  export function ledgerOpWitness(server, prior, op) {
+src/domain/ledger.ts:127  export function runLedgerTransaction(ref, update, notAppliedRetries = 3, recordOf = (value) => value, event?, connectionIntent?) {
+src/domain/ledger.ts:161  updater.txOutcomeWitness = event
+src/domain/ledger.ts:162  ? (server, prior) => event.witness(recordOf(server), recordOf(prior))
+src/domain/ledger.ts:164  return sdk.runTransaction(ref, updater).then((result) => replayed && result && result.committed ? { ...result, txAppliedDelta: lastDelta } : result).c
+src/domain/ledger.ts:176  export function ledgerJournalWitness(value, prior, intent) {
+src/domain/ledger.ts:185  export function ledgerJournalSuperseded(value, sent, intent) {
+src/domain/ledger.ts:191  export function ledgerJournalUpdate(value, intent) {
+src/domain/ledger.ts:243  export function ledgerPriorSeen(record, prior) {
+src/domain/ledger.ts:387  return runLedgerTransaction(ref, update, 3, recordOf, { token, witness, requireReceipt: true }, { kind: 'ledger-event', bucket, key: daily ? scanDateS
+src/domain/ledger.ts:394  }, (error) => {
+src/domain/ledger.ts:405  export function ledgerRejectionVerdict(error) {
+src/domain/ledger.ts:416  (error) => ledgerRejectionVerdict(error) || ledgerZeroDelta()
+src/domain/ledger.ts:420  export function ledgerMemoryCompensationClaimed(applied) {
+src/domain/ledger.ts:427  export function revertLedgerBucketOnServer(scanDateStr, bucket, serverPromise, operationCurrent?) {
+src/domain/ledger.ts:440  export function revertRevenueLedgerDelta(applied) {
+src/domain/ledger.ts:498  (error) => ({ ok: false, delta: ledgerRejectionVerdict(error) || ledgerZeroDelta() })
+src/domain/ledger.ts:502  (error) => ({ delta: ledgerRejectionVerdict(error) || ledgerZeroDelta() })
+src/domain/ledger.ts:540  export function correctDailyLedgerToActual(scanDateStr, actualCod, actualDod, actualCount) {
+src/domain/ledger.ts:575  return ledgerServerVerdict(commitMonthlyRevenueDelta(ymKey, cod, dod, count, null, true)).then((fix) => ledgerMarkUnknown({
+src/domain/ledger.ts:579  }, monthlyApplied.unknown || fix.unknown || !!operationCurrent && !operationCurrent()), () => monthlyApplied);
+src/domain/ledger.ts:580  }).catch(() => monthlyVerdict);
+src/domain/ledger.ts:583  export function ledgerDeltaCompanion(itemId, code, cod?, dod?, priorCod?, priorDod?, createdAt?) {
+src/domain/ledger.ts:594  export function ledgerCompanionCopyState(roots, companion) {
+src/domain/ledger.ts:610  export function ledgerCompanionState(item, companion) {
+src/domain/ledger.ts:631  return () => firebaseState.db === operationDb && firebaseState.authGeneration === operationAuth;
+src/domain/ledger.ts:638  const rollbackMemory = () => {
+src/domain/ledger.ts:667  }, (error) => {
+src/domain/ledger.ts:678  const rollbackMemory = () => {
+src/domain/ledger.ts:711  }, (error) => {
+src/domain/ledger.ts:720  
+src/domain/origin-hold.ts:28  return ORIGIN_COUNTRIES.find((c) => c.keywords.some((word) => compact.includes(word))) || null;
+src/domain/origin-hold.ts:43  
+src/domain/package-count-guard.ts:46  
+src/domain/parcel-number.ts:5  
+src/domain/pickup-cleanup-batch.ts:26  function pickupCollectedReady(barcode, cutoff, collected) {
+src/domain/pickup-cleanup-batch.ts:38  export function pickupCleanupPlan(item, now, mode) {
+src/domain/pickup-cleanup-batch.ts:51  function newPickupOpId() {
+src/domain/pickup-cleanup-batch.ts:68  export function runServerPickupCleanup(items): Promise<boolean> {
+src/domain/pickup-cleanup-batch.ts:106  async function settleServerPickupCleanup(call, plans, current) {
+src/domain/pickup-cleanup-batch.ts:124  
+src/domain/pickup-reset-proof.ts:174  
+src/domain/pickup.ts:100  const codes = barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode && barcode.code);
+src/domain/pickup.ts:101  const pending = new Set(codes.filter((code) => restorePendingCode(item, code)).map(pickupBarcodeKey));
+src/domain/pickup.ts:102  return marks.filter((mark) => !pending.has(mark.key));
+src/domain/pickup.ts:107  const unknown = (marks || []).filter((m) => m && m.key).map((m) => ({ key: m.key, phoneKey: null, closed: false, unknown: true }));
+src/domain/pickup.ts:107  const unknown = (marks || []).filter((m) => m && m.key).map((m) => ({ key: m.key, phoneKey: null, closed: false, unknown: true }));
+src/domain/pickup.ts:199  function pickupTransactionDenied(error) {
+src/domain/pickup.ts:227  const others = [...running].map((other) => other.done);
+src/domain/pickup.ts:228  const retry = join(() => Promise.allSettled([prior, ...others]).then(() => context.sdk.runTransaction(ref, updater)));
+src/domain/pickup.ts:229  const tail = retry.done.then(() => {}, () => {});
+src/domain/pickup.ts:229  const tail = retry.done.then(() => {}, () => {});
+src/domain/pickup.ts:231  void tail.then(() => { if (lane.get(date) === tail) lane.delete(date); });
+src/domain/pickup.ts:359  const refused = pickupWriteRefused(e) && readPickupJournal().find((entry) => entry.id === owner.intent);
+src/domain/pickup.ts:441  legacy += old.filter((entry) => entry && (!entry.scope || entry.scope === scope)).length;
+src/domain/pickup.ts:506  }, () => { releasePickupIntent(id); return false; });
+src/domain/pickup.ts:513  let release = () => {};
+src/domain/pickup.ts:778  function pickupCloseAddsNothingAdmitted(entry) {
+src/domain/pickup.ts:784  function pickupClosePlanNeverLanded(entry, historyItems, trashItems) {
+src/domain/pickup.ts:800  function pickupCloseTargetsStayOpen(entry, historyItems, trashItems) {
+src/domain/pickup.ts:822  function pickupReopenTargetsSettled(entry, historyItems, trashItems) {
+src/domain/pickup.ts:849  function pickupRetireOpenGroups(entry, historyItems, trashItems) {
+src/domain/pickup.ts:869  if (report.refused === true) notePickupCollectedRefused(readPickupJournal().find((e) => e.id === entry.id) || entry);
+src/domain/pickup.ts:914  if (group.some(({ key }) => records.filter((record) => record.key === key).length !== 1)
+src/domain/pickup.ts:915  || group.some(({ item, barcode }) => item.clearClaim || itemHasRestoreMarkers(item) || rowOperationActive(item) || barcode.trashClaim !== undefined
+src/domain/pickup.ts:917  const foreign = { ...entry, id: proof.intent, uid: proof.actorUid, keys: group.map((record) => record.key) };
+src/domain/pickup.ts:918  if (pickupTransitionProofKeys(foreign, [...new Set(group.map((record) => record.item))], []) === null) return null;
+src/domain/pickup.ts:927  function pickupDayMapsMalformed(day) {
+src/domain/pickup.ts:931  async function pickupForeignCloseSatisfied(entry, context) {
+src/domain/pickup.ts:975  if (state.kind === 'before' && entry.closePlan.targets.every((target) => target.closed === entry.closePlan.desiredClosed)) return [];
+src/domain/pickup.ts:1002  export function failPickupClose(journal, error, heal) {
+src/domain/pickup.ts:1024  Promise.resolve(first).then(onValue, () => onValue(null));
+src/domain/pickup.ts:1025  Promise.resolve(second).then(onValue, () => onValue(null));
+src/domain/pickup.ts:1039  context: () => context,
+src/domain/pickup.ts:1098  stampTransition: (item, previousBarcodes) => isCurrent() && !!context && stampPickupTransition(item, previousBarcodes, intent),
+src/domain/pickup.ts:1166  abort: () => {
+src/domain/pickup.ts:1245  const holder = (historyItems || []).find((item) => item && item.id === itemId) || (trashItems || []).find((item) => item && item.id === itemId);
+src/domain/pickup.ts:1247  return (keys || []).filter((key) => holds(holder, key, false) || copies.some((item) => holds(item, key, true)));
+src/domain/pickup.ts:1250  export function notePickupCollectedRefused(entry) {
+src/domain/pickup.ts:1262  function pickupWriteRefused(error) {
+src/domain/pickup.ts:1266  function notePickupCommitRefused(entry) {
+src/domain/pickup.ts:1293  function pickupInFlightHoldExpired(entry) {
+src/domain/pickup.ts:1303  function notePickupInFlightExpired(entry) {
+src/domain/pickup.ts:1312  && barcodeEntriesOf(item.barcodes).some(({ barcode }) => entry.keys.includes(pickupBarcodeKey(barcode?.code)))));
+src/domain/pickup.ts:1400  .filter((mark) => mark.closed ? stored.allowedAddKeys.includes(mark.key) && !present.includes(mark.key) : openKeys.includes(mark.key) && present.inclu
+src/domain/pickup.ts:1443  () => pickupContextIsCurrent(context)).catch(() => {});
+src/domain/pickup.ts:1459  
+src/domain/registry-purge-proof.ts:111  if (Array.isArray(value)) return 2 + value.reduce((sum, item) => sum + jsonbTextBytes(item), 0) + 2 * Math.max(0, value.length - 1);
+src/domain/registry-purge-proof.ts:156  
+src/domain/registry.ts:20  reader.onerror = function() {
+src/domain/registry.ts:79  const result = await firebaseState.fb.runTransaction(firebaseState.fb.ref(firebaseState.db, `zoew_barcode_registry/${key}`), (current) => {
+src/domain/registry.ts:96  export function queueRegistryReleaseRetry(keys, attempts) {
+src/domain/registry.ts:106  export function releaseRegistryKeys(keys) {
+src/domain/registry.ts:143  else settlePendingScanClaim(captured, lateClaim, () => releaseBarcodesInRegistry([code]));
+src/domain/registry.ts:146  }, () => {});
+src/domain/registry.ts:150  export function releaseBarcodesInRegistry(codes) {
+src/domain/registry.ts:178  export function registryKeyIsOwned(key, ownedKeys?) {
+src/domain/registry.ts:184  export function ownedRegistryKeys() {
+src/domain/registry.ts:192  export function registryReleaseVerdict(key, ownedKeys?) {
+src/domain/registry.ts:205  entries.forEach((pair) => {
+src/domain/registry.ts:214  const current = () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration;
+src/domain/registry.ts:215  const keys = releasable.map((pair) => pair[0]);
+src/domain/registry.ts:216  const releaseFlushDone = () => { if (current()) dataState.registryReleaseFlushInFlight = false; };
+src/domain/registry.ts:217  releaseRegistryKeys(keys).then((done) => {
+src/domain/registry.ts:220  }, () => {
+src/domain/registry.ts:226  
+src/domain/scan-protocol.ts:129  
+src/domain/scan-transport-proof.ts:5  function same(value, expected) {
+src/domain/scan-transport-proof.ts:16  if (!op || !Array.isArray(op.p) || !op.p.length || op.p.some(part => typeof part !== 'string' || !part || /[.#$\[\]\/]/.test(part))) return null;
+src/domain/scan-transport-proof.ts:23  const candidates = [...entries].filter(([path]) => path.startsWith(SCAN_OPERATIONS_ROOT + '/'));
+src/domain/scan-transport-proof.ts:58  export function scanTransportReceipt(intent: ScanTransportIntent | null, receipt, actorUid: string) {
+src/domain/scan-transport-proof.ts:67  
+src/domain/trash-claim.ts:25  function trashClaimMayBeLive(barcode) {
+src/domain/trash-claim.ts:35  export function ownLeftoverTrashClaim(claim) {
+src/domain/trash-claim.ts:67  const records = trashClaimRecords().filter((r) => r.token !== token);
+src/domain/trash-claim.ts:136  updater.txOutcomeWitness = (server) => {
+src/domain/trash-claim.ts:151  }, (error) => {
+src/domain/trash-claim.ts:168  if (staleOnly && barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcode?.trashClaim === token && trashClaimMayBeLive(barcode))) {
+src/domain/trash-claim.ts:179  updater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes).some(({ barcode }) => barcode && barcode.trashClaim === token) ? '
+src/domain/trash-claim.ts:185  return true;
+src/domain/trash-claim.ts:194  let releaseLock = () => {};
+src/domain/trash-claim.ts:197  async start() {
+src/domain/trash-claim.ts:221  settle(consumed) {
+src/domain/trash-claim.ts:258  
+src/domain/trash-generation.ts:19  ? Object.fromEntries(value.map((item, index) => [String(index), item]).filter(([, item]) => item !== null && item !== undefined)) : value;
+src/domain/trash-generation.ts:19  ? Object.fromEntries(value.map((item, index) => [String(index), item]).filter(([, item]) => item !== null && item !== undefined)) : value;
+src/domain/trash-generation.ts:102  
+src/features/account.ts:49  export function inviteScopeOf(url) {
+src/features/account.ts:69  export function normalizeInviteText(raw) {
+src/features/account.ts:75  export function currentSupabaseScope() {
+src/features/account.ts:80  export async function inviteFingerprint(code, scope) {
+src/features/account.ts:92  export function readUsedInvites() {
+src/features/account.ts:103  export async function noteInviteUsed(code, scope) {
+src/features/account.ts:110  export async function inviteKnownUsed(code, scope) {
+src/features/account.ts:115  export async function checkInviteWithServer(invite) {
+src/features/account.ts:130  export async function routePendingInvite() {
+src/features/account.ts:168  export function accountReplyText(code) {
+src/features/account.ts:174  export function normalizeAccountUsername(raw) {
+src/features/account.ts:179  function accountApp() {
+src/features/account.ts:184  function passwordProblem(password, confirm) {
+src/features/account.ts:191  async function callAccountFunction(kind, body) {
+src/features/account.ts:206  function unknownAccountOutcome(kind) {
+src/features/account.ts:210  function accountCallTimedOut(e) {
+src/features/account.ts:214  export function openRegisterForm() {
+src/features/account.ts:222  export function openResetPasswordForm() {
+src/features/account.ts:232  export function backToLoginForm() {
+src/features/account.ts:240  function beginAccountOperation() {
+src/features/account.ts:253  export async function submitRegisterForm(event?) {
+src/features/account.ts:296  export async function submitResetPasswordForm(event?) {
+src/features/account.ts:334  
+src/features/apk-update.ts:38  function loadApkPlugin(): Promise<{ AU: any }> {
+src/features/apk-update.ts:46  function setApkUpdate(patch: Partial<ApkUpdateState>) {
+src/features/apk-update.ts:50  function errorCodeOf(e: any): string {
+src/features/apk-update.ts:55  function finiteBytes(n: any): number {
+src/features/apk-update.ts:72  function probeApkRelease(version: string): Promise<void> {
+src/features/apk-update.ts:82  function markReleaseAbsent(version: string) {
+src/features/apk-update.ts:86  async function downloadWithStallGuard(AU: any, version: string, seq: number): Promise<any> {
+src/features/apk-update.ts:149  async function openInstaller(AU: any, version: string): Promise<'opened' | 'denied'> {
+src/features/apk-update.ts:160  export async function startApkUpdate(version?: string): Promise<void> {
+src/features/apk-update.ts:194  export function cancelApkUpdate(): Promise<void> {
+src/features/apk-update.ts:213  
+src/features/app-lock.ts:25  let appLockPinFocus: () => FocusOptions | undefined = () => undefined;
+src/features/app-lock.ts:53  export function setAppLockPref(enabled) {
+src/features/app-lock.ts:219  export async function runAppLockBiometric(silent?) {
+src/features/app-lock.ts:258  export function forgetAppLockPin() {
+src/features/app-lock.ts:350  export function drawerAppLockFlow() {
+src/features/app-lock.ts:360  export function armAppLockAfterPinSetup() {
+src/features/app-lock.ts:370  export function disableAppLockAfterPin() {
+src/features/app-lock.ts:391  
+src/features/auth.ts:27  export async function attemptAuthStorageRecovery(isCurrent = () => true) {
+src/features/auth.ts:101  const closeLocalSession = () => {
+src/features/auth.ts:113  const onLogoutStorage = (event) => {
+src/features/auth.ts:122  const recoverStuckAuth = () => {
+src/features/auth.ts:262  .catch((error) => {
+src/features/auth.ts:314  }).catch(() => {
+src/features/auth.ts:324  
+src/features/auto-lookup.ts:70  autoLookupQueueRetries.forEach((queued) => {
+src/features/auto-lookup.ts:83  export function scheduleAutoLookupQueueRetry(barcode) {
+src/features/auto-lookup.ts:128  export function setLookupStatus(barcode, kind, text) {
+src/features/auto-lookup.ts:170  export function fillEmptyLookupFields(phoneVal, codVal, dodVal) {
+src/features/auto-lookup.ts:192  function lookupMoneyText(value) {
+src/features/auto-lookup.ts:197  export function applyLookupFillToModal(barcode, phoneVal, codVal, dodVal, cfg) {
+src/features/auto-lookup.ts:218  export function retryPendingLookupAfterUnlock() {
+src/features/auto-lookup.ts:239  export function lookupIsWorkingOn(barcode) {
+src/features/auto-lookup.ts:247  export function armLookupFocus(phoneInputName, barcode, lookupPromise) {
+src/features/auto-lookup.ts:307  const status = sink ? (kind, text) => { sink.status(kind, text); return true; } : (kind, text) => setLookupStatus(barcode, kind, text);
+src/features/auto-lookup.ts:308  const miss = sink ? (text) => sink.miss(text) : (text) => { setLookupStatus(barcode, 'warn', text); };
+src/features/auto-lookup.ts:309  const fill = sink ? (phone, cod, dod, from) => sink.fill(phone, cod, dod, from) : (phone, cod, dod) => { applyLookupFillToModal(barcode, phone, cod, d
+src/features/auto-lookup.ts:341  return new Promise((resolve) => {
+src/features/auto-lookup.ts:389  const settleStaleLookup = () => {
+src/features/auto-lookup.ts:416  (r) => r.json().catch(() => unreadable))
+src/features/auto-lookup.ts:526  
+src/features/barcode-ops.ts:128  const noteRemoveSessionSwitch = (trashId) => {
+src/features/barcode-ops.ts:191  durableRemoveUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
+src/features/barcode-ops.ts:252  }).catch(async (trashErr) => {
+src/features/barcode-ops.ts:286  if (collectedServer) collectedServer.then((saved) => { collectedSaved = saved; }, () => { collectedSaved = null; });
+src/features/barcode-ops.ts:291  if (pickupServer) pickupServer.then((saved) => { pickupSaved = saved; }, () => { pickupSaved = null; });
+src/features/barcode-ops.ts:314  }, () => {});
+src/features/barcode-ops.ts:362  armLateCommit(removeTx, async (late) => {
+src/features/barcode-ops.ts:369  }, (lateErr, lateResult) => {
+src/features/barcode-ops.ts:431  function settleClaimedCloser(itemId, barcodeCode, committedItem, expectedSignIdentity) {
+src/features/barcode-ops.ts:515  const revertBarcodeCloseLocally = () => {
+src/features/barcode-ops.ts:562  const settledBarcode = barcodeEntriesOf(settledItem?.barcodes).find(entry => entry.barcode?.code === barcodeCode)?.barcode;
+src/features/barcode-ops.ts:573  const healCollectedAfterFailure = (error) => {
+src/features/barcode-ops.ts:610  const b = currentItem.barcodes.find(bc => bc.code === barcodeCode);
+src/features/barcode-ops.ts:628  if (!pickupJournal.add(pickupContext.date, serverPickupMarks.map((mark) => mark.key))) return;
+src/features/barcode-ops.ts:630  const allClosed = currentItem.barcodes.every(bc => bc.isClosed);
+src/features/barcode-ops.ts:646  if (dbOpStalled(error) && armLateCommit(closeTx, (lateResult) => settleBarcodeClose(lateResult, true), (lateErr) => {
+src/features/barcode-ops.ts:646  if (dbOpStalled(error) && armLateCommit(closeTx, (lateResult) => settleBarcodeClose(lateResult, true), (lateErr) => {
+src/features/barcode-ops.ts:747  const matches = barcodeEntriesOf(item.barcodes).filter(({ barcode }) => barcode?.code === uiState.activeEditingBarcode);
+src/features/barcode-ops.ts:749  .some((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && Math.round(value * 100) / 100 !== value);
+src/features/barcode-ops.ts:760  const hold = (error?, phase = 'pending') => {
+src/features/barcode-ops.ts:823  
+src/features/barcode-origin.ts:129  
+src/features/batch-scan.ts:282  
+src/features/biometric.ts:13  export function bytesToB64(buf) {
+src/features/biometric.ts:20  export function b64ToBytes(b64) {
+src/features/biometric.ts:41  export function writeBiometricRecord(rec) {
+src/features/biometric.ts:53  if (isNativeApp()) import('../platform/native-biometric').then((m) => m.nativeForgetPin(), () => {});
+src/features/biometric.ts:65  if (isNativeApp()) return import('../platform/native-biometric').then((m) => m.nativeBiometricAvailable(), () => false);
+src/features/biometric.ts:76  export async function wrapPinWithRawKey(pin, rawKey) {
+src/features/biometric.ts:83  export async function unwrapPinWithRawKey(wrapped, rawKey) {
+src/features/biometric.ts:97  export function biometricPrfFirst(results) {
+src/features/biometric.ts:102  export async function biometricPrfEval(credentialId) {
+src/features/biometric.ts:116  export async function biometricPrfBytes(credentialId) {
+src/features/biometric.ts:124  export async function enrollBiometricRecord(pin) {
+src/features/biometric.ts:165  export async function biometricUnlockPin() {
+src/features/biometric.ts:184  export function setBiometricLabel(target, busy) {
+src/features/biometric.ts:188  export function setBiometricBusy(busy) {
+src/features/biometric.ts:199  export async function runBiometricUnlock() {
+src/features/biometric.ts:286  
+src/features/clear-history.ts:50  export function isActiveClearHistoryClaim(claim) {
+src/features/clear-history.ts:59  export function releaseStaleClearHistoryClaim(item) {
+src/features/clear-history.ts:196  if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+src/features/clear-history.ts:202  export async function releaseOwnClearHistoryClaim(id, token, owner = captureTrashGenerationOwner()) {
+src/features/clear-history.ts:217  export async function deleteBesideTakenTrashSlot(id, token, mode = getManualZtoTrashMode(), owner = captureTrashGenerationOwner()) {
+src/features/clear-history.ts:290  await clearClearHistoryFinalization(id, token, clearOwner).catch(() => {});
+src/features/clear-history.ts:326  
+src/features/config-qr.ts:104  }, () => { busy = false; });
+src/features/config-qr.ts:129  export function decodeConfigQrImage(e?) {
+src/features/config-qr.ts:149  export function decodeConfigQrDataUrl(dataUrl, seq = ++configQrImageSeq) {
+src/features/config-qr.ts:178  
+src/features/config.ts:21  export function checkPinAndOpenConfig(isFirstTime = false) {
+src/features/config.ts:75  export function selectConfigBackend(kind) {
+src/features/config.ts:93  export function stripJsCommentsOutsideStrings(source) {
+src/features/config.ts:133  export function matchingBraceIndex(source, start) {
+src/features/config.ts:162  export function extractFirebaseConfigObject(source) {
+src/features/config.ts:181  export function firebaseObjectTextToJson(text) {
+src/features/config.ts:256  export function firebaseConfigErrorMessage(err) {
+src/features/config.ts:528  export function announceSetupApplied() {
+src/features/config.ts:559  requestPinBeforeConfig(() => {
+src/features/config.ts:577  export function cancelPinEntryFlow() {
+src/features/config.ts:589  
+src/features/customer-table-prefetch.ts:138  .catch(() => {})
+src/features/customer-table-prefetch.ts:143  
+src/features/customer-table.ts:113  export function renderCustomerDataTableStatus(rows) {
+src/features/customer-table.ts:122  const filtered = q ? rows.filter((r) =>
+src/features/customer-table.ts:138  rows: filtered.slice(0, maxRender).map((r) => ({
+src/features/customer-table.ts:170  export function customerTableIsTrusted() {
+src/features/customer-table.ts:216  else records.forEach((record) => lookupFastCache.delete(record.barcode.toUpperCase()));
+src/features/customer-table.ts:217  const importedKeys = new Set(records.map((record) => record.barcode.toUpperCase()));
+src/features/customer-table.ts:218  lookupsSupersededByImport.forEach((run, key) => { if (autoLookupInFlight.get(key) !== run) lookupsSupersededByImport.delete(key); });
+src/features/customer-table.ts:219  autoLookupInFlight.forEach((run, key) => { if (mode === 'replace' || importedKeys.has(key)) lookupsSupersededByImport.set(key, run); });
+src/features/customer-table.ts:260  table = merged.filter((row) => !added[String(row.barcode).toUpperCase()]);
+src/features/customer-table.ts:352  
+src/features/daily-stats.ts:171  
+src/features/data-source.ts:36  
+src/features/device-info.ts:37  function titleCase(word: string): string {
+src/features/device-info.ts:41  export function nativeModelName(manufacturer: unknown, model: unknown): string {
+src/features/device-info.ts:60  function applePlatform(ua: string, major: string, minor: string, engine26: boolean): string {
+src/features/device-info.ts:105  async function nativeDeviceInfo(): Promise<{ model: string; platform: string; serial: string }> {
+src/features/device-info.ts:128  export async function appSerialOf(appId: string): Promise<string> {
+src/features/device-info.ts:138  export async function closerKeyOf(serial: string): Promise<string> {
+src/features/device-info.ts:186  serial = await withTimeout(appSerialOf(appId), DEVICE_INFO_TIMEOUT_MS, 'Device serial timed out').catch(() => '');
+src/features/device-info.ts:189  const closer = serial ? await withTimeout(closerKeyOf(serial), DEVICE_INFO_TIMEOUT_MS, 'Device closer timed out').catch(() => '') : '';
+src/features/device-info.ts:201  
+src/features/entry-ops.ts:174  const revertPickupRefMove = () => {
+src/features/entry-ops.ts:212  }, async () => { revertPickupRefMove(); await phonePickupJournal.finish(); return false; }).catch((postErr) => {
+src/features/entry-ops.ts:212  }, async () => { revertPickupRefMove(); await phonePickupJournal.finish(); return false; }).catch((postErr) => {
+src/features/entry-ops.ts:373  const healCollectedAfterFailure = (error) => {
+src/features/entry-ops.ts:417  const previousBarcodes = barcodeEntriesOf(currentItem.barcodes).map(({ barcode }) => ({ ...barcode }));
+src/features/entry-ops.ts:420  if (!pickupJournal.add(pickupContext.date, serverPickupMarks.map((mark) => mark.key))) return;
+src/features/entry-ops.ts:430  if (dbOpStalled(error) && armLateCommit(closeTx, (lateResult) => settleClose(lateResult, true), (lateErr) => {
+src/features/entry-ops.ts:430  if (dbOpStalled(error) && armLateCommit(closeTx, (lateResult) => settleClose(lateResult, true), (lateErr) => {
+src/features/entry-ops.ts:483  const noteDeleteSessionSwitch = () => {
+src/features/entry-ops.ts:527  deleteUpdater.txOutcomeWitness = (server) => (barcodeEntriesOf(server && server.barcodes)
+src/features/entry-ops.ts:568  }).catch(async (trashErr) => {
+src/features/entry-ops.ts:650  armLateCommit(deleteTx, async (late) => {
+src/features/entry-ops.ts:652  }, (lateErr, lateResult) => {
+src/features/entry-ops.ts:698  
+src/features/exchange-rate.ts:26  const logoutCurrent = user?.uid ? localLogoutIntent.witness(scope, user.uid) : () => true;
+src/features/exchange-rate.ts:43  const restorePreviousRate = () => {
+src/features/exchange-rate.ts:49  const reportUnknownRate = () => {
+src/features/exchange-rate.ts:86  lateArmed = armLateWrite(exchangeRateWrite, () => {
+src/features/exchange-rate.ts:90  }, (lateError) => {
+src/features/exchange-rate.ts:113  
+src/features/export.ts:28  export function exportFailureMessage(e) {
+src/features/export.ts:53  const failWith = (code, message) => {
+src/features/export.ts:69  timer = setTimeout(() => failWith('SCRIPT_LOAD_TIMEOUT', 'Script load timed out: ' + lib.url), SCRIPT_LOAD_TIMEOUT_MS);
+src/features/export.ts:70  injectScript({ url: lib.url, integrity: lib.integrity, onLoad: onLoad, onError: onError });
+src/features/export.ts:87  return Object.keys(dataState.dailyPickupData).filter((d) => PICKUP_DATE_KEY_PATTERN.test(d)).sort();
+src/features/export.ts:151  export function forceSheetTextCells(ws, rowCount, columnIndexes) {
+src/features/export.ts:169  export function forceExportTextCells(ws, rowCount) {
+src/features/export.ts:178  export async function exportDataAsExcel() {
+src/features/export.ts:278  function failPdfPrint(e, owner) {
+src/features/export.ts:288  printed.catch((e) => failPdfPrint(e, owner));
+src/features/export.ts:317  saved.then(() => showToast(doneMessage), (e) => {
+src/features/export.ts:317  saved.then(() => showToast(doneMessage), (e) => {
+src/features/export.ts:360  restoring.set(source.id, new Set((Array.isArray(source.barcodes) ? source.barcodes : []).filter(Boolean).map((b) => barcodeRegistryKey(b.code))));
+src/features/export.ts:413  
+src/features/health-advice.ts:61  function lookupStep(row) {
+src/features/health-advice.ts:95  function healedByNetwork(row, kind) {
+src/features/health-advice.ts:135  
+src/features/health-check.ts:49  export function healthAgeText(mark) {
+src/features/health-check.ts:166  export function healthKeyValidityText(status) {
+src/features/health-check.ts:282  return await new Promise<ReturnType<typeof healthRow>>((resolve) => {
+src/features/health-check.ts:314  export function ztoDiagnosticsUrl(cfg) {
+src/features/health-check.ts:321  export function durationText(ms) {
+src/features/health-check.ts:331  export function ztoBlobAgeText(cookie) {
+src/features/health-check.ts:339  function lifeDurationText(ms) {
+src/features/health-check.ts:347  export function ztoCookieLifeText(body) {
+src/features/health-check.ts:363  function upstreamMs(value) {
+src/features/health-check.ts:367  function upstreamSeconds(ms) {
+src/features/health-check.ts:371  export function ztoUpstreamTimingText(body, palm) {
+src/features/health-check.ts:391  function upstreamCount(value) {
+src/features/health-check.ts:395  function ztoScanConnectionText(side) {
+src/features/health-check.ts:410  function ztoRuntimeText(runtime) {
+src/features/health-check.ts:415  function ztoAccessText(body) {
+src/features/health-check.ts:423  export function ztoRenewalText(body) {
+src/features/health-check.ts:436  export function ztoSignedMismatchText(body) {
+src/features/health-check.ts:452  export async function healthLookupRow(verifyPalm = true, signal?: AbortSignal, current = () => !signal?.aborted) {
+src/features/health-check.ts:497  (r) => (r.ok ? r.json() : null));
+src/features/health-check.ts:541  async function healthPalmLookupRow(cfg, headers, signal: AbortSignal | undefined, current: () => boolean, unverified: () => ReturnType<typeof healthRo
+src/features/health-check.ts:631  export function healthCheckResultIsCurrent() {
+src/features/health-check.ts:673  const stopOwner = task.owner.watch(() => task.controller.abort());
+src/features/health-check.ts:690  const aborted = () => { clean(); resolve(null); };
+src/features/health-check.ts:691  const timer = setTimeout(() => {
+src/features/health-check.ts:696  probes.then(value => { clean(); resolve(value); }, error => { clean(); reject(error); });
+src/features/health-check.ts:726  lastPalmHealthEvidence = { verifiedAt: performance.now(), current: () => owner.current()
+src/features/health-check.ts:756  
+src/features/health-database-read.ts:35  
+src/features/health-license-status.ts:11  export async function healthLicenseStatus(signal?: AbortSignal): Promise<HealthLicenseStatus> {
+src/features/health-license-status.ts:70  
+src/features/label-printer.ts:91  const fits = (v: number, max: number) => Number.isFinite(v) && v >= LABEL_PAPER_MIN_MM && v <= max;
+src/features/label-printer.ts:207  libLoad.catch(() => { libLoad = null; });
+src/features/label-printer.ts:271  own.disconnect().catch(() => {});
+src/features/label-printer.ts:284  void niimbotLib().catch(() => {});
+src/features/label-printer.ts:288  if (client) client.disconnect().catch(() => {});
+src/features/label-printer.ts:297  export async function disconnectLabelPrinter(): Promise<void> {
+src/features/label-printer.ts:310  export function toggleLabelAutoPrint(): void {
+src/features/label-printer.ts:316  export function toggleLabelFastSend(): void {
+src/features/label-printer.ts:350  }, () => {});
+src/features/label-printer.ts:397  await task.printEnd().catch(() => false);
+src/features/label-printer.ts:519  
+src/features/license-invitations.ts:24  export function invitationTarget(): 'apk' | 'pwa' | null {
+src/features/license-invitations.ts:30  export function parseInvitationCode(value: unknown): string | null {
+src/features/license-invitations.ts:57  export function editLicenseInvitation(input: { value?: string }) {
+src/features/license-invitations.ts:70  if (viewState.backendKind !== 'firebase' || !firebaseState.auth?.currentUser || securityState.appIsLocked || securityState.pinTargetAction || openModa
+src/features/license-invitations.ts:93  async function storageKey(inviteId: string, target: string) {
+src/features/license-invitations.ts:99  function readPending(key: string): Pending | null {
+src/features/license-invitations.ts:108  async function post(body: unknown, signal: AbortSignal) {
+src/features/license-invitations.ts:124  function trustedNow() {
+src/features/license-invitations.ts:130  async function enrollmentBinding(enrollment: Enrollment) {
+src/features/license-invitations.ts:136  function client() { return (window as any).ZoeSeatClient; }
+src/features/license-invitations.ts:138  export async function requestLicenseInvitation(resumeOnly = false) {
+src/features/license-invitations.ts:293  export function submitLicenseInvitation() {
+src/features/license-invitations.ts:319  
+src/features/license.ts:26  export function licenseFailureMessage(reason) {
+src/features/license.ts:85  if (!pending.user || viewState.activationBusy || openModalIds().some((id) => id !== 'activationModal' && id !== 'loginModal')) return Promise.resolve(
+src/features/license.ts:88  const recovery = proceedAfterLogin(pending.user, pending.generation).finally(() => {
+src/features/license.ts:95  export function runPeriodicLicenseCheck() {
+src/features/license.ts:126  requestPinBeforeConfig(() => {
+src/features/license.ts:136  export function closeSeatEnrollment() {
+src/features/license.ts:143  function captureSeatEnrollmentScope(requireOpen: boolean) {
+src/features/license.ts:155  export async function prepareSeatEnrollment() {
+src/features/license.ts:189  export async function repairSeatEnrollmentIdentity() {
+src/features/license.ts:219  export async function submitActivationKey() {
+src/features/license.ts:274  export function scheduleActivationRetry(user, myAuthGeneration) {
+src/features/license.ts:337  
+src/features/locker-assign.ts:171  const reportFailure = (err) => {
+src/features/locker-assign.ts:195  writePromise.then((result) => reportResult(result, true), reportFailure);
+src/features/locker-assign.ts:203  
+src/features/locker.ts:73  export function isEntryBarcodeClosed(entry) {
+src/features/locker.ts:80  export function findLockerOccupant(locker, excludeCode, excludeItemId) {
+src/features/locker.ts:171  
+src/features/login-memory.ts:16  export function rememberedLoginKind(value) {
+src/features/login-memory.ts:49  
+src/features/lookup-api.ts:20  export function scheduleZtoWarmSoon() {
+src/features/lookup-api.ts:32  export function runZtoWarmSoon() {
+src/features/lookup-api.ts:116  export function ztoAccountSignedIn() {
+src/features/lookup-api.ts:132  export function ztoIdentityRefusalIsTransient(reason, identity) {
+src/features/lookup-api.ts:171  
+src/features/lookup-config.ts:137  export function lookupFormUrl() {
+src/features/lookup-config.ts:161  export async function saveLookupApiConfig() {
+src/features/lookup-config.ts:256  export async function testLookupApiConfig(btnEl?) {
+src/features/lookup-config.ts:325  
+src/features/monthly-report.ts:156  export function monthlyReportFilenameBase() {
+src/features/monthly-report.ts:160  export function monthlyReportRows(report) {
+src/features/monthly-report.ts:255  export async function exportMonthlyReportAsExcel() {
+src/features/monthly-report.ts:288  const pickText = (n) => (totals.pickupMeasurable ? n.toLocaleString() : MONTHLY_REPORT_UNKNOWN);
+src/features/monthly-report.ts:292  rows: report.days.map((d) => [d.date, d.count.toLocaleString(),
+src/features/monthly-report.ts:325  
+src/features/next-step.ts:59  const poll = () => {
+src/features/next-step.ts:78  
+src/features/notifications.ts:114  export function abandonAtOf(barcode, parentAt, now, horizonMs, holdMs?) {
+src/features/notifications.ts:140  function keepEarliestExpiry(times: number[], at: number) {
+src/features/notifications.ts:165  export function expiryScheduleTimes(history, now): number[] {
+src/features/notifications.ts:213  rows.sort((a, b) => a.hoursLeft - b.hoursLeft || b.count - a.count);
+src/features/notifications.ts:326  export function sanitizeSellerNotices(raw): NotifyFeedItem[] | null {
+src/features/notifications.ts:357  .sort((a, b) => String(b.it.date || '').localeCompare(String(a.it.date || '')) || a.i - b.i)
+src/features/notifications.ts:395  uiState.notifyDismissedIds = Array.isArray(list) ? list.filter((x) => typeof x === 'string').slice(-NOTIFY_DISMISSED_MAX) : [];
+src/features/notifications.ts:408  const merged = uiState.notifyDismissedIds.filter((id) => ids.indexOf(id) === -1).concat(ids).slice(-NOTIFY_DISMISSED_MAX);
+src/features/notifications.ts:416  uiState.notifyRemovedSeenIds = Array.isArray(raw) ? raw.filter((id) => typeof id === 'string').slice(0, NOTIFY_REMOVED_SEEN_MAX) : [];
+src/features/notifications.ts:431  const fresh = view.rows.filter((row) => row.isNew).map((row) => row.key);
+src/features/notifications.ts:431  const fresh = view.rows.filter((row) => row.isNew).map((row) => row.key);
+src/features/notifications.ts:434  const live = new Set(view.rows.map((row) => row.key));
+src/features/notifications.ts:435  const older = uiState.notifyRemovedSeenIds.filter((id) => !freshIds.has(id));
+src/features/notifications.ts:436  const liveSeen = fresh.concat(older.filter((id) => live.has(id)));
+src/features/notifications.ts:437  const merged = liveSeen.concat(older.filter((id) => !live.has(id)).slice(0, Math.max(0, NOTIFY_REMOVED_SEEN_MAX - liveSeen.length)));
+src/features/notifications.ts:457  uiState.notifySellerFeed = items.filter((it) => it.id.indexOf(NOTIFY_SELLER_ID_PREFIX) === 0 && !it.version
+src/features/notifications.ts:507  (res) => (res && res.ok ? res.json().then((data) => ({ data: data })) : null))
+src/features/notifications.ts:508  .then((out) => {
+src/features/notifications.ts:514  }, () => false);
+src/features/notifications.ts:529  .then((results) => (versionFeedOnly ? results[0] : results[0] || results[1]), () => false)
+src/features/notifications.ts:539  if (nav && typeof nav.clearAppBadge === 'function') Promise.resolve(nav.clearAppBadge()).catch(() => {});
+src/features/notifications.ts:563  .then((reg: any) => (reg && typeof reg.update === 'function' ? Promise.resolve(reg.update()).then(() => true) : false))
+src/features/notifications.ts:564  .catch(() => false);
+src/features/notifications.ts:573  const sw = withTimeout(requestServiceWorkerUpdate(), NOTIFY_FEED_TIMEOUT_MS, 'Service worker update timed out').catch(() => false);
+src/features/notifications.ts:575  await new Promise((resolve) => setTimeout(resolve, APP_UPDATE_CHECK_WAIT_MS));
+src/features/notifications.ts:599  
+src/features/origin-probe.ts:122  function originSettling(state, key, ripe, ripeAt) {
+src/features/origin-probe.ts:137  function originSettleRunning(mark) {
+src/features/origin-probe.ts:142  function resaveOrigin(state, key, code, from) {
+src/features/origin-probe.ts:152  function flushOriginResave() {
+src/features/origin-probe.ts:159  function enqueueProbe(key, code) {
+src/features/origin-probe.ts:167  async function probeOrigin(code) {
+src/features/origin-probe.ts:190  export async function pumpOriginProbes() {
+src/features/origin-probe.ts:229  
+src/features/package-count-guard.ts:25  readCleanupJournal().forEach((entry) => { if (entry && entry.scope === scope && entry.trashItem && typeof entry.trashItem.scanDate === 'string') days.
+src/features/package-count-guard.ts:74  Array.from(reported.entries()).forEach(([key, day]) => { if (!seen.has(key) && !busy.has(day)) reported.delete(key); });
+src/features/package-count-guard.ts:78  
+src/features/palm-sign-outbox.ts:60  function photoPoll(job: SignJob) {
+src/features/palm-sign-outbox.ts:75  async function holdUnverifiedPhoto(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob) {
+src/features/palm-sign-outbox.ts:80  async function waitForPhoto(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, message: string) {
+src/features/palm-sign-outbox.ts:206  45000, 'Palm sign timed out', (r) => r.json().catch(() => null));
+src/features/palm-sign-outbox.ts:238  function manualReviewMessage(reason: string) {
+src/features/palm-sign-outbox.ts:255  return dataState.deletedItems.find(item => trashMatches(job, item));
+src/features/palm-sign-outbox.ts:258  function trashMatches(job: SignJob, item) {
+src/features/palm-sign-outbox.ts:272  function recoveryMessage(check: SignRecoveryCheck) {
+src/features/palm-sign-outbox.ts:281  function freshSignStatus(out, job: SignJob): boolean | undefined {
+src/features/palm-sign-outbox.ts:287  function freshSignedStatus(out, job: SignJob) {
+src/features/palm-sign-outbox.ts:291  function previousSignCheck(job: SignJob): SignRecoveryCheck {
+src/features/palm-sign-outbox.ts:297  function applyFreshSignStatus(check: SignRecoveryCheck, out, job: SignJob) {
+src/features/palm-sign-outbox.ts:312  function originalParcelIsOpen(job: SignJob) {
+src/features/palm-sign-outbox.ts:332  async function reconcileHeldSign(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob) {
+src/features/palm-sign-outbox.ts:344  async function checkTrashedParent(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob) {
+src/features/palm-sign-outbox.ts:400  function warningOf(out, code: string) {
+src/features/palm-sign-outbox.ts:407  function signedStatusTime(out, job: SignJob) {
+src/features/palm-sign-outbox.ts:444  async function cancelJob(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob) {
+src/features/palm-sign-outbox.ts:475  async function refreshBeforeWrite(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, stage: 'receipt-warning-refresh' | 'receipt-prewr
+src/features/palm-sign-outbox.ts:514  async function applyRefreshDecision(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, out: Awaited<ReturnType<typeof request>>) {
+src/features/palm-sign-outbox.ts:546  function freshDispatchProof(out, job: SignJob) {
+src/features/palm-sign-outbox.ts:553  async function refreshDispatchProof(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, current: () => boolean) {
+src/features/palm-sign-outbox.ts:665  ? await requestPalmSignWithConfirmation((input) => request(op, input, current), body, parcelCurrent, async (confirmation) => {
+src/features/palm-sign-outbox.ts:671  const refused = (code: unknown, reason?: unknown) => reportPalmSignRefusal({ stage: 'receipt', code, reason, status: out.res?.status, attempts: value.
+src/features/palm-sign-outbox.ts:721  function signJobShapeError(error) {
+src/features/palm-sign-outbox.ts:748  palmSignOutboxState.message = (malformed ? '⚠️ ការងារ Sign ' + String(malformed).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]) + ' បង្ហាញមិនប
+src/features/palm-sign-outbox.ts:748  palmSignOutboxState.message = (malformed ? '⚠️ ការងារ Sign ' + String(malformed).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]) + ' បង្ហាញមិនប
+src/features/palm-sign-outbox.ts:777  function queuedStatusDue(job: SignJob, now: number) {
+src/features/palm-sign-outbox.ts:787  running = palmSignConnectionKey(getLookupApiConfig()).catch(() => '').then(() => { running = null; return runPalmSignOutbox(true); });
+src/features/palm-sign-outbox.ts:795  return (async () => { await maintainQueueLifecycle(local, (await readJobs(local)).jobs); await refreshPalmSignQueue(); })().catch(() => {});
+src/features/palm-sign-outbox.ts:813  const work = (observedSign ? reconcileHeldSign(op, value) : processJob(op, value)).catch(() => {}).finally(() => {
+src/features/palm-sign-outbox.ts:845  const ageCurrent = (since: number, age: number) => {
+src/features/palm-sign-outbox.ts:853  await replaceSignJob(value.row, null, () => ageCurrent(job.signedVerifiedAt!, SIGN_CLEANUP_MS));
+src/features/palm-sign-outbox.ts:868  await updateJob({ ...op, current: () => ageCurrent(since, SIGN_QUEUE_WAIT_MS) }, value, { recovery: { archivedAt: now, previousPhase: job.phase, previ
+src/features/palm-sign-outbox.ts:881  const value = (await readJobs(op)).jobs.find(entry => entry.row.id === id);
+src/features/palm-sign-outbox.ts:884  if (!await askInApp('លុបការងារ Sign ' + value.job.code + ' អចិន្ត្រៃយ៍?\nរូបដើម និងប្រវត្តិការងារក្នុងឧបករណ៍នេះនឹងបាត់ គ្មាន Undo។ កំណត់ត្រាកញ្ចប់ លុយ
+src/features/palm-sign-outbox.ts:915  if (await replaceSignJob(value.row, null, () => op.current() && !activeJobs.has(id))) {
+src/features/palm-sign-outbox.ts:923  if (local.current()) await connectionView(local).then(publish).catch(() => {});
+src/features/palm-sign-outbox.ts:927  async function archiveQueuedSign(id: string) {
+src/features/palm-sign-outbox.ts:953  async function inspectRecovery(op: NonNullable<ReturnType<typeof context>>, value: StoredSignJob, seen?: { signedAt?: string }) {
+src/features/palm-sign-outbox.ts:993  async function recoverQueuedSign(id: string, resume: boolean) {
+src/features/palm-sign-outbox.ts:1046  function restartBinding(body, job: SignJob) {
+src/features/palm-sign-outbox.ts:1059  value = (await readJobs(session)).jobs.find(entry => entry.row.id === id);
+src/features/palm-sign-outbox.ts:1063  const op = { ...session, current: () => session.current() && recoveryParentCurrent(original) && !signedEvidence(original) };
+src/features/palm-sign-outbox.ts:1127  if (session.current()) await publish(session).catch(() => {});
+src/features/palm-sign-outbox.ts:1131  async function setRetainedVisibility(id: string, dismissed: boolean) {
+src/features/palm-sign-outbox.ts:1157  const value = (await readJobs(op)).jobs.find((v) => v.row.id === id);
+src/features/palm-sign-outbox.ts:1184  if (op.current()) await publish(op).catch(() => {});
+src/features/palm-sign-outbox.ts:1191  function palmSignOutboxIdle() {
+src/features/palm-sign-outbox.ts:1202  export async function discardUnreadablePalmSignJobs() {
+src/features/palm-sign-outbox.ts:1249  
+src/features/parcel-windows.ts:21  
+src/features/password-memory.ts:38  return lookupKeyDbRun('readwrite', (store) => seq === memorySeq ? store.delete(REMEMBERED_PASSWORD_ID) : null).then((r) => seq === memorySeq && r !== 
+src/features/password-memory.ts:93  return true;
+src/features/password-memory.ts:106  
+src/features/pending-writes.ts:17  export function drawerDiscardPendingWritesFlow() {
+src/features/pending-writes.ts:21  export async function discardPendingWrites() {
+src/features/pending-writes.ts:54  export function drawerResolveScanEvidenceFlow() {
+src/features/pending-writes.ts:58  export function drawerResolvePriceOperationsFlow() {
+src/features/pending-writes.ts:62  export async function resolvePriceOperations() {
+src/features/pending-writes.ts:86  export async function resolveScanEvidence() {
+src/features/pending-writes.ts:120  
+src/features/phone-suggest.ts:77  export function setPhoneSuggestActive(index) {
+src/features/phone-suggest.ts:87  export function applyPhoneSuggestion(phone) {
+src/features/phone-suggest.ts:116  
+src/features/phone-view.ts:116  function captureSession() {
+src/features/phone-view.ts:122  function resumePhoneViewAfterUnlock() {
+src/features/phone-view.ts:131  function lookupPhone(seq: number, code: string, partial: PhoneViewHit | null) {
+src/features/phone-view.ts:199  const queued = (Array.isArray(scanQueueState.rows) ? scanQueueState.rows : []).find((r) => r && phoneOf(r.phone) && String(r.code).toUpperCase() === k
+src/features/phone-view.ts:221  
+src/features/pin-change.ts:51  export function drawerChangePinFlow() {
+src/features/pin-change.ts:73  function endChangePin() {
+src/features/pin-change.ts:78  export function cancelChangePinFlow() {
+src/features/pin-change.ts:83  function changeProblem(text: string, field: 'changePinNewInput' | 'changePinConfirmInput') {
+src/features/pin-change.ts:88  async function resealFields(raw: string | null, fields: string[], oldKey: CryptoKey, newKey: CryptoKey): Promise<string | null> {
+src/features/pin-change.ts:108  function writeRaw(key: string, value: string | null) {
+src/features/pin-change.ts:113  async function revertSignJobs(pairs: SignReseal[]) {
+src/features/pin-change.ts:117  async function changeSecurityPin(session: ChangeSession, newPin: string, isCurrent: () => boolean): Promise<ChangeOutcome> {
+src/features/pin-change.ts:192  async function catchUpSignJobs(oldKey: CryptoKey, newKey: CryptoKey) {
+src/features/pin-change.ts:199  export async function saveChangedSecurityPin(event?) {
+src/features/pin-change.ts:265  scope.listen(window, 'storage', (event: StorageEvent) => {
+src/features/pin-change.ts:277  
+src/features/pin.ts:155  export function resumeInSameSession(run: () => unknown) {
+src/features/pin.ts:305  
+src/features/protected-edits.ts:24  export function requestEditExchangeRate() {
+src/features/protected-edits.ts:31  
+src/features/push.ts:110  function writeSaved(patch: Partial<PushSaved>) {
+src/features/push.ts:122  function beginBusy(): number {
+src/features/push.ts:127  function endAbandonedBusy(owner: number) {
+src/features/push.ts:133  function pushStep<T>(value: T | Promise<T>, label: string): Promise<T> {
+src/features/push.ts:137  function armNativeRegisterWatchdog() {
+src/features/push.ts:174  export function pushIdentityMissing(): PushStatus | '' {
+src/features/push.ts:192  return () => pushSessionGeneration === session
+src/features/push.ts:199  export async function pushCredential(current = capturePushIdentity()): Promise<{ license: string } | { supabase: string } | null> {
+src/features/push.ts:215  export function pushShopMoved(saved: PushSaved): boolean {
+src/features/push.ts:220  function missingIdentityStatus(): PushStatus {
+src/features/push.ts:224  export function b64urlToBytes(text: string): Uint8Array {
+src/features/push.ts:233  function bytesToB64url(buf: ArrayBuffer | null): string {
+src/features/push.ts:241  function readReply(res: Response) {
+src/features/push.ts:245  export function postPush(op: string, payload: unknown): Promise<{ status: number; body: any }> {
+src/features/push.ts:253  export function fetchPushConfig(): Promise<{ vapidPublicKey: string; web: boolean; fcm: boolean } | null> {
+src/features/push.ts:262  function replyOk(reply: { status: number; body: any }) {
+src/features/push.ts:266  function statusFromReply(reply: { status: number; body: any }): PushStatus {
+src/features/push.ts:298  function settlePushUnsubscribe(token: string, op: number, reply: { status: number; body: any } | null): boolean {
+src/features/push.ts:309  function sendPushUnsubscribe(token: string, op: number): Promise<boolean> {
+src/features/push.ts:316  function notePushUnsubscribeNeeded(token: string, patch: Partial<PushSaved> = {}): number {
+src/features/push.ts:329  async function subscribeWeb(current: () => boolean): Promise<PushStatus | null> {
+src/features/push.ts:365  function loadNativePush(): Promise<{ PN: any }> {
+src/features/push.ts:369  function unsubscribeNativeToken(token: string) {
+src/features/push.ts:373  async function onNativeToken(token: string) {
+src/features/push.ts:411  added.push(await plugin.addListener('registration', (t: any) => { if (t && typeof t.value === 'string') onNativeToken(t.value); }));
+src/features/push.ts:412  added.push(await plugin.addListener('registrationError', () => {
+src/features/push.ts:415  added.push(await plugin.addListener('pushNotificationActionPerformed', () => { openNotifyDrawer(); }));
+src/features/push.ts:416  added.push(await plugin.addListener('pushNotificationReceived', () => { fetchNotifyFeed(true); }));
+src/features/push.ts:419  for (const handle of added) Promise.resolve().then(() => handle?.remove?.()).catch(() => {});
+src/features/push.ts:419  for (const handle of added) Promise.resolve().then(() => handle?.remove?.()).catch(() => {});
+src/features/push.ts:423  async function enableNative(): Promise<boolean> {
+src/features/push.ts:467  export function enablePush(): Promise<boolean> {
+src/features/push.ts:500  export async function disablePush(): Promise<boolean> {
+src/features/push.ts:509  async function disablePushFlow(): Promise<boolean> {
+src/features/push.ts:547  return loadNativePush().then(({ PN }) => PN.removeAllDeliveredNotifications()).then(() => 1, () => 0);
+src/features/push.ts:547  return loadNativePush().then(({ PN }) => PN.removeAllDeliveredNotifications()).then(() => 1, () => 0);
+src/features/push.ts:547  return loadNativePush().then(({ PN }) => PN.removeAllDeliveredNotifications()).then(() => 1, () => 0);
+src/features/push.ts:553  .then((reg: any) => (reg && typeof reg.getNotifications === 'function' ? reg.getNotifications() : []))
+src/features/push.ts:554  .then((list: any[]) => {
+src/features/push.ts:565  return clearDeliveredNotifications().then(() => hidden, () => hidden);
+src/features/push.ts:568  export function togglePush(): Promise<boolean> {
+src/features/push.ts:578  return onNativeToken(token).then(() => true, () => false);
+src/features/push.ts:578  return onNativeToken(token).then(() => true, () => false);
+src/features/push.ts:590  async function webSubscriptionForServerKey(reg: any, sub: any, due: boolean, current: () => boolean): Promise<any> {
+src/features/push.ts:605  function pushResyncDue(saved: PushSaved, moved: boolean): boolean {
+src/features/push.ts:625  return loadNativePush().then(({ PN }) => {
+src/features/push.ts:628  }).then(() => current(), () => false);
+src/features/push.ts:628  }).then(() => current(), () => false);
+src/features/push.ts:633  .then((reg: any) => { if (!current()) return null; swReg = reg; return pushStep(reg.pushManager.getSubscription(), 'Push getSubscription timed out'); 
+src/features/push.ts:634  .then((found: any) => (current() && found ? webSubscriptionForServerKey(swReg, found, due, current) : null)).then((sub: any) => {
+src/features/push.ts:634  .then((found: any) => (current() && found ? webSubscriptionForServerKey(swReg, found, due, current) : null)).then((sub: any) => {
+src/features/push.ts:658  }).catch(() => false);
+src/features/push.ts:661  export function scheduleSignature(times: number[]): string {
+src/features/push.ts:685  const owner = { current: () => clock.current() && identityCurrent() && firebaseState.db === scheduleDb && firebaseState.authGeneration === generation
+src/features/push.ts:688  const current = () => pushScheduleRun === owner && owner.current();
+src/features/push.ts:692  return pushCredential(current).then((credential) => (credential && current() ? postPush('schedule', Object.assign({}, credential, { times: times })) :
+src/features/push.ts:692  return pushCredential(current).then((credential) => (credential && current() ? postPush('schedule', Object.assign({}, credential, { times: times })) :
+src/features/push.ts:695  return true;
+src/features/push.ts:696  }, () => false).finally(() => {
+src/features/push.ts:719  export function handleServiceWorkerMessage(data: any) {
+src/features/push.ts:726  
+src/features/queued-sign-photo.ts:27  const current = () => !invalid && owns();
+src/features/queued-sign-photo.ts:28  const observe = () => { if (!owns()) invalid = true; };
+src/features/queued-sign-photo.ts:35  const row = rows.find((value) => value.id === id && value.owner === owner);
+src/features/queued-sign-photo.ts:51  
+src/features/restore.ts:130  export function restoreAddedCodesOf(item) {
+src/features/restore.ts:139  export function restorePendingCode(item, code) {
+src/features/restore.ts:153  export function restoreLostCodesText(codes) {
+src/features/restore.ts:158  export async function cancelBlockedRestore(id, expectedToken?, opts?: { evidenceOnly?: boolean }) {
+src/features/restore.ts:249  export function restoreRowWithout(item, drop) {
+src/features/restore.ts:277  const current = () => firebaseState.db === recoveryDb && firebaseState.authGeneration === generation && shopScope() === scope;
+src/features/restore.ts:283  const ids = new Set(rows.map(item => item.id));
+src/features/restore.ts:287  if (!restoreAwaitsCancellation(dataState.deletedItems.find(entry => entry?.id === item.id))) continue;
+src/features/restore.ts:305  const signature = mine.length ? [firebaseState.authGeneration, scope, ...mine.map((item) => item.id).sort()].join('|') : '';
+src/features/restore.ts:309  const codes = mine.flatMap((item) => barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode?.code)).filter(Boolean);
+src/features/restore.ts:382  export async function bindRestoreClaimTarget(id, token, targetId, isCurrent?: () => boolean) {
+src/features/restore.ts:530  const pending = listed.length > 0 && !listed.some(({ barcode }) => barcode?.isDeducted) && entries.every(entry => !entry);
+src/features/restore.ts:543  fallback.forEach(delta => revenueDeltas.push({ ...delta, bucket }));
+src/features/restore.ts:591  const proof = await requestRestoreAuthorization(proofSource, { token, targetId, current: () => {
+src/features/restore.ts:623  && Object.keys(finalization).every(key => receipt[key] === finalization[key])
+src/features/restore.ts:632  if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+src/features/restore.ts:844  ? Promise.resolve(pickupApplied?.commit).catch(() => null).then(() => reconcileCollectedHistory(targetId, restoredCollectedKeys).catch(() => null))
+src/features/restore.ts:844  ? Promise.resolve(pickupApplied?.commit).catch(() => null).then(() => reconcileCollectedHistory(targetId, restoredCollectedKeys).catch(() => null))
+src/features/restore.ts:850  if (!pickupJournal || pickupSaved) await clearRestoreFinalization(restoredId, token, restoreIsCurrent).catch(() => {});
+src/features/restore.ts:973  export async function releaseStaleRestoreClaimForPurge(id, isCurrent = () => true) {
+src/features/restore.ts:990  token: claim.token, targetId: claim.targetId, current: () => current() && clockOperation.current(), action: 'release'
+src/features/restore.ts:991  }).catch(() => null);
+src/features/restore.ts:995  await dbOp(api.runTransaction(api.ref<DeletedParcelRow>(purgeDb, `zoew_recently_deleted_cod_dod/${id}`), (currentItem) => {
+src/features/restore.ts:1057  
+src/features/scan-action.ts:133  setTimeout(() => {
+src/features/scan-action.ts:154  export function dropOptimisticBarcode(code) {
+src/features/scan-action.ts:169  function heldLookupMoneyOf(value) {
+src/features/scan-action.ts:181  const shown = (v) => (v === null ? '—' : String(v));
+src/features/scan-action.ts:307  serverSave.then((late) => {
+src/features/scan-action.ts:312  }, () => {});
+src/features/scan-action.ts:372  const rollbackFailedSave = (error?) => {
+src/features/scan-action.ts:400  savePromise.then((lateStatus) => {
+src/features/scan-action.ts:405  }, (lateErr) => {
+src/features/scan-action.ts:449  const tail = result.then(() => {}, () => {});
+src/features/scan-action.ts:472  const server = await commitScanOnServer(handle, phone, locker, closedAtMs, () => pendingScanIsCurrent(handle));
+src/features/scan-action.ts:500  existingIndex = dataState.scanHistory.findIndex(item => item.phone === phone && item.scanDate === dateString && (bornClosed ? item.isClosed === true :
+src/features/scan-action.ts:516  failure.scanSettlement = settlePendingScanRelease(scanEvidence, Promise.resolve(true), () => releaseBarcodesInRegistry([barcode]));
+src/features/scan-action.ts:524  const scanIsCurrent = () => typeof scanRevenueApplied.isCurrent !== 'function' || scanRevenueApplied.isCurrent();
+src/features/scan-action.ts:525  const reconcileSavedScanRevenue = () => {
+src/features/scan-action.ts:544  const revertRevenueOnSaveFailure = (err) => {
+src/features/scan-action.ts:551  const settleRejectedSave = (err, undoView) => {
+src/features/scan-action.ts:621  const itemSnapshot = { ...item, barcodes: Array.isArray(item.barcodes) ? item.barcodes.map(b => ({ ...b })) : item.barcodes };
+src/features/scan-action.ts:624  const mergeScannedBarcodeInto = (target) => {
+src/features/scan-action.ts:664  .then((committedItem) => {
+src/features/scan-action.ts:675  }, (err) => settleRejectedSave(err, () => {
+src/features/scan-action.ts:699  savePromise = saveSingleHistoryItemToFirebase(newItem).then(() => reconcileSavedScanRevenue(), (err) => settleRejectedSave(err, () => {}));
+src/features/scan-action.ts:699  savePromise = saveSingleHistoryItemToFirebase(newItem).then(() => reconcileSavedScanRevenue(), (err) => settleRejectedSave(err, () => {}));
+src/features/scan-action.ts:703  return savePromise.finally(() => releasePendingScan(scanEvidence));
+src/features/scan-action.ts:706  
+src/features/scan-queue.ts:170  const kept = !owner || !owner.shop || !owner.uid ? entries.map((e) => e.code) : [];
+src/features/scan-queue.ts:173  kept.forEach((code) => { if (codes.length < SCAN_QUEUE_MAX && !codes.some((c) => c.toUpperCase() === code.toUpperCase())) codes.push(code); });
+src/features/scan-queue.ts:177  entries.forEach((e) => { if (e.state === 'looking' || e.state === 'saving') e.state = 'wait'; });
+src/features/scan-queue.ts:240  export function enqueueScannedBarcodes(codes: string[]) {
+src/features/scan-queue.ts:282  function moneyIssueText(label: string, value) {
+src/features/scan-queue.ts:298  function askPinOnce() {
+src/features/scan-queue.ts:304  function resumeScanQueueAfterUnlock() {
+src/features/scan-queue.ts:311  export function unlockScanQueueLookups() {
+src/features/scan-queue.ts:329  status(kind: string, text: string) { if (live()) queuedRow.note = text; },
+src/features/scan-queue.ts:330  miss(text: string) {
+src/features/scan-queue.ts:336  fill(phoneVal, codVal, dodVal, from: string) {
+src/features/scan-queue.ts:347  busy() { if (live()) outcome = 'busy'; },
+src/features/scan-queue.ts:348  locked() { if (live()) outcome = 'locked'; }
+src/features/scan-queue.ts:350  Promise.resolve().then(() => attemptAutoLookup(queuedRow.code, sink)).catch(() => {}).then(() => {
+src/features/scan-queue.ts:387  if (entries.some((e) => e.state === 'wait' || e.state === 'retry')) pumpTimer = setTimeout(pumpScanQueueLookups, SCAN_QUEUE_OFFLINE_RECHECK_MS);
+src/features/scan-queue.ts:436  const queuedCodes = () => entries.map((e) => e.code).join('\n');
+src/features/scan-queue.ts:439  '🗑️ លុបជួរ', () => !importRun && queuedCodes() === asked)) return;
+src/features/scan-queue.ts:455  entries = entries.filter((e) => e !== queuedRow);
+src/features/scan-queue.ts:467  triggerScanAction(queuedRow.code, (outcome) => {
+src/features/scan-queue.ts:491  stale.forEach((e) => { e.state = 'wait'; e.note = ''; e.tries = 0; });
+src/features/scan-queue.ts:511  const run = { unsaved: (queuedRow: QueueEntry) => {
+src/features/scan-queue.ts:578  items.forEach(({ handle }) => { finishPendingScan(handle, 'not-started'); releasePendingScan(handle); });
+src/features/scan-queue.ts:600  items.forEach(({ handle }) => { finishPendingScan(handle, 'not-started'); releasePendingScan(handle); });
+src/features/scan-queue.ts:601  legacy = queue.slice(at).filter((e) => !done.has(e));
+src/features/scan-queue.ts:675  const rollback = () => { if (sessionLive()) cancelScanOperation(handle); };
+src/features/scan-queue.ts:686  armLateWrite(savePromise, () => { if (sessionLive()) refreshCurrentHistoryView(); }, rollback, 'Scan queue import save');
+src/features/scan-queue.ts:759  
+src/features/scan-remove.ts:163  
+src/features/session.ts:78  const logoutCurrent = user?.uid ? localLogoutIntent.witness(scope, user.uid) : () => true;
+src/features/session.ts:111  export function retrySessionVerification() {
+src/features/session.ts:144  withTimeout(Promise.resolve().then(() => isCurrent() ? expiryFb.signOut(expiryAuth) : undefined), DB_OP_TIMEOUT_MS, 'Session sign out stalled').then((
+src/features/session.ts:164  getFirebaseSessionVerdict(user).then(settle, () => settle('unverified'));
+src/features/session.ts:172  if (settling) return settling.then(() => runSessionExpiryCheck());
+src/features/session.ts:178  if (!owner.current()) return false;
+src/features/session.ts:344  
+src/features/sheet-import-validation.ts:37  } else if (/^[0-9]{1,3}$/.test(parts[0]) && parts.slice(1).every(function (part) { return /^[0-9]{3}$/.test(part); })) {
+src/features/sheet-import-validation.ts:121  
+src/features/sheet-import.ts:79  export async function decryptSheetImportSecret(encObj) {
+src/features/sheet-import.ts:255  var current = env.current || function () { return true; };
+src/features/sheet-import.ts:257  var fail = function (code, unknown = false) { return Object.assign(new Error(code), { outcomeUnknown: !!unknown }); };
+src/features/sheet-import.ts:292  pending.sort(function (a, b) { return a.saved.intent.preparedAt - b.saved.intent.preparedAt || a.saved.intent.id.localeCompare(b.saved.intent.id); });
+src/features/sheet-import.ts:374  const unknownOutcome = (err) => {
+src/features/sheet-import.ts:421  export function sheetImportWriterVersion() {
+src/features/sheet-import.ts:448  function captureSheetImportAsk() {
+src/features/sheet-import.ts:459  export async function refreshSheetImportStatus() {
+src/features/sheet-import.ts:546  reader.onerror = () => reject(new Error('អានឯកសារមិនបានទេ'));
+src/features/sheet-import.ts:551  export function sheetImportLibFailureMessage(e) {
+src/features/sheet-import.ts:846  export async function runSheetImportClear() {
+src/features/sheet-import.ts:914  
+src/features/sheet-list-pull.ts:20  export function sheetListMissingCodes(rows, used: (code: string) => boolean = isBarcodeAlreadyUsed): string[] {
+src/features/sheet-list-pull.ts:36  export function sheetListPickNewest(codes: string[], room: number): string[] {
+src/features/sheet-list-pull.ts:54  const sameSession = () => ownerScope === liveShopScope() && !shopScopePending() && ownerGeneration === firebaseState.authGeneration;
+src/features/sheet-list-pull.ts:93  
+src/features/shop-device.ts:35  .then(() => sdk.noteDevice(account, { serial: info.serial, model: info.model, platform: info.platform }))
+src/features/shop-device.ts:36  .then((ok) => {
+src/features/shop-device.ts:41  return true;
+src/features/shop-device.ts:47  .finally(() => {
+src/features/shop-device.ts:62  function shopDeviceText(value: unknown, max: number): string {
+src/features/shop-device.ts:66  export function shopDeviceNameOf(closer: string): ShopDeviceName | null {
+src/features/shop-device.ts:89  rows.forEach((row) => {
+src/features/shop-device.ts:98  }, () => false)
+src/features/shop-device.ts:106  export function shopDeviceLabelText(value: unknown): string {
+src/features/shop-device.ts:110  export function shopDeviceCanLabel(closer: string): boolean {
+src/features/shop-device.ts:119  export async function setShopDeviceLabel(closer: string, value: unknown): Promise<ShopDeviceLabelResult> {
+src/features/shop-device.ts:150  
+src/features/shop-expiry.ts:61  export function shopExpiryTitle(daysLeft: number) {
+src/features/shop-expiry.ts:65  export function shopExpiryDetail(expiresAt: number) {
+src/features/shop-expiry.ts:81  function readShopExpirySaved(): ShopExpirySaved {
+src/features/shop-expiry.ts:94  function writeShopExpirySaved(next: ShopExpirySaved) {
+src/features/shop-expiry.ts:108  function licenseConfirmed(owner: string, maxAgeMs: number) {
+src/features/shop-expiry.ts:142  export function shopExpiryScheduleTag() {
+src/features/shop-expiry.ts:147  async function recheckAccountExpiry(owner: string, tenant: string) {
+src/features/shop-expiry.ts:175  function accountConfirmed(owner: string, maxAgeMs: number) {
+src/features/shop-expiry.ts:181  function maybeRecheckAccount(owner: string, wantFresh: boolean) {
+src/features/shop-expiry.ts:251  
+src/features/stats-modals.ts:96  { field: 'manualDodChangeInput', change: dodChange, stored: statsMoney(day.dodDollar), text: (value) => 'DOD $' + value.toFixed(2) },
+src/features/stats-modals.ts:97  { field: 'manualCountChangeInput', change: countChange, stored: statsCount(day.totalCount), text: (value) => value + ' កញ្ចប់' }
+src/features/stats-modals.ts:123  : { isCurrent: () => operationDb === firebaseState.db && operationAuth === firebaseState.authGeneration };
+src/features/stats-modals.ts:136  }, (ledgerErr) => {
+src/features/stats-modals.ts:206  export async function renameShopDevice(closer) {
+src/features/stats-modals.ts:263  
+src/features/trash.ts:238  
+src/features/zto-final-marks.ts:41  function permissionRefused(e) {
+src/features/zto-final-marks.ts:60  export function explainZtoReopenLock(itemId?) {
+src/features/zto-final-marks.ts:69  return decision === 'signed' || item.restoreBlocked === true || barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcodeZtoSigned(barcode))
+src/features/zto-final-marks.ts:143  export function explainZtoRestoreBlock(reason) {
+src/features/zto-final-marks.ts:150  ztoReturnedEvidence.forEach((entry, key) => {
+src/features/zto-final-marks.ts:166  export function noteZtoReturnedEvidence(code, at, kind = 'returned') {
+src/features/zto-final-marks.ts:184  const barcodes = statusSource ? barcodeEntriesOf(current.barcodes).map(({ barcode }) => barcode)
+src/features/zto-final-marks.ts:185  .filter((barcode) => barcode && typeof barcode === 'object') : current.barcodes;
+src/features/zto-final-marks.ts:337  syncZtoFinalMarks().catch(() => 0);
+src/features/zto-final-marks.ts:352  
+src/features/zto-list-sync.ts:90  export function ztoListReasonIsDefinitive(reason) {
+src/features/zto-list-sync.ts:115  export function drawerZtoListSyncFlow() {
+src/features/zto-list-sync.ts:164  export function ztoListRowNeedsSignedProbe(raw, now) {
+src/features/zto-list-sync.ts:172  export async function resolveZtoListSignedVerdicts(cfg, rows) {
+src/features/zto-list-sync.ts:426  ZTO_AUTO_LOOKUP_TIMEOUT_MS, 'ZTO list timed out', (r) => r.json().catch(() => null));
+src/features/zto-list-sync.ts:470  export function absorbZtoListSigned(out, body) {
+src/features/zto-list-sync.ts:484  export function ztoListRangeStart(start, to) {
+src/features/zto-list-sync.ts:491  export async function fetchZtoReturnedPages(cfg, from, to, problemFrom = from) {
+src/features/zto-list-sync.ts:509  export async function fetchZtoScanPages(cfg, from, to, kind: 'returned' | 'sent' | 'problem') {
+src/features/zto-list-sync.ts:568  const absorb = (body, arrival) => {
+src/features/zto-list-sync.ts:588  const settleReturned = async () => {
+src/features/zto-list-sync.ts:617  signedWork.push(fetchZtoListPage(cfg, from, to, page, 'signed').catch(() => null));
+src/features/zto-list-sync.ts:663  export function ztoPalmPageRetryable(e) {
+src/features/zto-list-sync.ts:670  function ztoPalmWait(ms) {
+src/features/zto-list-sync.ts:696  async function ztoPalmEach(items, limit, run) {
+src/features/zto-list-sync.ts:810  const tabs = ZTO_PALM_LIST_TABS.filter((tab) => (Number(counts[tab]) || 0) >= page && have.indexOf(tab) === -1);
+src/features/zto-list-sync.ts:819  const keep = pageTask.tabs.filter((tab) => (!known && !Object.prototype.hasOwnProperty.call(tabPages, tab)) || (Number(tabPages[tab]) || 0) >= pageTas
+src/features/zto-list-sync.ts:821  const dropped = pageTask.tabs.filter((tab) => !keep.includes(tab));
+src/features/zto-list-sync.ts:822  const have = (requested.get(pageTask.page) || []).filter((tab) => !dropped.includes(tab));
+src/features/zto-list-sync.ts:930  const missing = entry.tabs.some((tab) => (Number(tabPages[tab]) || 0) >= entry.page);
+src/features/zto-list-sync.ts:943  await ztoPalmEach(batches, ZTO_PALM_LIST_CONCURRENCY, async (batch) => {
+src/features/zto-list-sync.ts:950  pending = pending.filter((code) => !evidence.has(code.toUpperCase()));
+src/features/zto-list-sync.ts:972  out.failedPages.sort((a, b) => a - b);
+src/features/zto-list-sync.ts:1006  ztoReturnedTargets(result.returned, dataState.scanHistory, result.signed).forEach((target) => target.codes.forEach((code) => openReturned.add(pickupBa
+src/features/zto-list-sync.ts:1014  const misplacedCount = groups.returned.filter((row) => row.misplaced === true).length;
+src/features/zto-list-sync.ts:1015  const sentOutCount = groups.returned.filter((row) => row.sentOut === true).length;
+src/features/zto-list-sync.ts:1016  const removedLabels = ['ត្រឡប់', 'ខុសទីតាំង', 'បញ្ជូនចេញ'].filter((label) => groups.returned.some((row) => row.removeInZoew && ztoListTrashLabel(row) 
+src/features/zto-list-sync.ts:1045  export function ztoListTrashLabel(row) {
+src/features/zto-list-sync.ts:1237  export async function markZtoListRowPickedUp(code, signedAt?, createdAt?, settlementReport?) {
+src/features/zto-list-sync.ts:1493  const runRow = async (row) => {
+src/features/zto-list-sync.ts:1585  const worker = async () => {
+src/features/zto-list-sync.ts:1652  saveBarcodeOrigins(origins).catch(() => 0);
+src/features/zto-list-sync.ts:1739  const worker = async () => {
+src/features/zto-list-sync.ts:1787  for (let page = read + 1; page <= last; page++) work.push(fetchZtoListPage(cfg, from, to, page, 'signedExact').catch(() => null));
+src/features/zto-list-sync.ts:1808  
+src/features/zto-palm-login.ts:53  async function proxyKeyEvidence(sent) {
+src/features/zto-palm-login.ts:64  export function ztoBranchUnsetReason(body) {
+src/features/zto-palm-login.ts:70  async function palmLoginFailureText(body, status, sent?) {
+src/features/zto-palm-login.ts:101  export function palmIsShared(cfg) {
+src/features/zto-palm-login.ts:148  function addPalmSiteHeader(cfg, headers) {
+src/features/zto-palm-login.ts:196  const dropped = () => {
+src/features/zto-palm-login.ts:225  }, 15000, 'Palm login timed out', (response) => response.json().catch(() => null));
+src/features/zto-palm-login.ts:255  function disconnectZtoPalmLocally(cfg) {
+src/features/zto-palm-login.ts:286  (response) => response.json().catch(() => null));
+src/features/zto-palm-login.ts:324  export function disconnectZtoPalm() {
+src/features/zto-palm-login.ts:340  export function palmSessionLostText(cfg, reason) {
+src/features/zto-palm-login.ts:350  function palmHoldSignature(cfg) {
+src/features/zto-palm-login.ts:354  export function palmRefreshHeld(cfg?) {
+src/features/zto-palm-login.ts:359  export function noteZtoPalmSessionRejected(cfg) {
+src/features/zto-palm-login.ts:374  function storedLookupConfigWith(stored, changes, drop) {
+src/features/zto-palm-login.ts:401  const current = () => shopScope() === shop && firebaseState.authGeneration === auth && securityState.lookupSecretKey === key
+src/features/zto-palm-login.ts:420  PALM_REFRESH_TIMEOUT_MS, 'Palm refresh timed out', (response) => response.json().catch(() => null));
+src/features/zto-palm-login.ts:492  
+src/features/zto-palm-sign.ts:59  .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || String(b.scanDate || '').localeCompare(String(a.scanDate || '')));
+src/features/zto-palm-sign.ts:63  return new Set([...palmSignOutboxState.rows, ...palmSignOutboxState.recoveryRows].map((row) => row?.code).filter((code) => typeof code === 'string'));
+src/features/zto-palm-sign.ts:63  return new Set([...palmSignOutboxState.rows, ...palmSignOutboxState.recoveryRows].map((row) => row?.code).filter((code) => typeof code === 'string'));
+src/features/zto-palm-sign.ts:109  if (!isPinFlowPending()) requestPinBeforeConfig(resumeInSameSession(() => openZtoPalmSign(itemId, barcode)), 'palmSignUnlock');
+src/features/zto-palm-sign.ts:190  && !palmSignState.results.some((row) => row.code === code && ['unknown', 'queued'].includes(row.state));
+src/features/zto-palm-sign.ts:203  palmSignState.selectedCodes = palmSignState.selectedCodes.filter((value) => value !== code);
+src/features/zto-palm-sign.ts:214  function tellMissedPalmSignScan(code: string, reason: string) {
+src/features/zto-palm-sign.ts:226  return [...pendingPalmSignPhotos.values()].some((op) => op.current());
+src/features/zto-palm-sign.ts:235  const unknown = palmSignState.results.find((row) => row.code === code && row.state === 'unknown');
+src/features/zto-palm-sign.ts:238  if (palmSignState.results.some((row) => row.code === code && row.state === 'queued')) return answerPalmSignScan('⏳ ' + code + ' កំពុងរង់ចាំ ZTO', alou
+src/features/zto-palm-sign.ts:250  }).catch(() => {
+src/features/zto-palm-sign.ts:303  export function cancelPalmSignConfirmation() {
+src/features/zto-palm-sign.ts:313  export async function confirmPalmSignWarning() {
+src/features/zto-palm-sign.ts:330  function palmSignInFlight(code: string) {
+src/features/zto-palm-sign.ts:339  palmSignState.signWaiting = palmSignState.signWaiting.filter((value) => value !== code);
+src/features/zto-palm-sign.ts:345  if (palmSignReady(code)) { queueMicrotask(() => { void flushSignWaiting(); }); return; }
+src/features/zto-palm-sign.ts:347  const handled = palmSignSigned(code) || palmSignState.results.some((row) => row.code === code && row.state !== 'failed');
+src/features/zto-palm-sign.ts:348  const dispatch = palmSignState.dispatchResults.find((row) => row.code === code);
+src/features/zto-palm-sign.ts:353  async function flushSignWaiting() {
+src/features/zto-palm-sign.ts:388  || palmSignState.results.some((row) => row.code === code && ['unknown', 'queued'].includes(row.state))
+src/features/zto-palm-sign.ts:401  body: JSON.stringify(body) }, 45000, 'Palm dispatch timed out', (r) => r.json().catch(() => null));
+src/features/zto-palm-sign.ts:452  const chosen = [...new Set(codes)].filter((code) => palmSignReady(code) && !palmSignState.results.some((row) => row.code === code && row.state !== 'fa
+src/features/zto-palm-sign.ts:490  function signWaitingMessage() {
+src/features/zto-palm-sign.ts:503  async function renewPalmSignSession(op: ReturnType<typeof operation>) {
+src/features/zto-palm-sign.ts:531  const current = () => parcelCurrent() && !palmSignState.results.some((row) => row.code === code && ['unknown', 'queued'].includes(row.state));
+src/features/zto-palm-sign.ts:536  20000, 'Palm stage status timed out', (r) => r.json().catch(() => null));
+src/features/zto-palm-sign.ts:557  if (palmSignState.results.some((row) => row.code === code && row.state === 'failed')) return;
+src/features/zto-palm-sign.ts:587  if (op.current() && !palmSignState.busy && !palmSignState.confirmation && !finishPalmSign(op.current)) palmSignState.selectedCodes.forEach((code) => {
+src/features/zto-palm-sign.ts:593  export async function recheckZtoPalmSign() {
+src/features/zto-palm-sign.ts:623  
+src/features/zto-restore-status.ts:21  function runtimeRestoreTerminal(item): boolean {
+src/features/zto-restore-status.ts:32  export async function readRestorePolicy(isCurrent: () => boolean = () => true): Promise<RestorePolicy> {
+src/features/zto-restore-status.ts:52  export async function requestRestoreAuthorization(item, operation: RestoreProofOperation, policy?: RestorePolicy): Promise<RestoreAuthorization> {
+src/features/zto-restore-status.ts:137  
+src/features/zto-returned.ts:11  export function ztoReturnedKindOf(entry) {
+src/features/zto-returned.ts:49  const counts = (stamp) => decisionRow ? Number.isSafeInteger(stamp) && stamp > 0 && stamp <= getServerNow() && stamp <= 9007199254740990 && stamp >= b
+src/features/zto-returned.ts:70  targets[i].returnedAt.forEach((at, code) => noteZtoReturnedEvidence(code, at, targets[i].kinds.get(code)));
+src/features/zto-returned.ts:76  .filter((item) => item && (item.trashReason === 'returned' || trashZtoTerminalDecision(item) || trashZtoStatusEnrichment(item)) && !item.restoreClaim)
+src/features/zto-returned.ts:77  removedEarlier.forEach((target) => target.returnedAt.forEach((at, code) => noteZtoReturnedEvidence(code, at, target.kinds.get(code))));
+src/features/zto-returned.ts:82  
+src/features/zto-status.ts:97  function ztoImportLegacyValid(entry) {
+src/features/zto-status.ts:103  function readDurableZtoImportLegacy(code) {
+src/features/zto-status.ts:131  export function persistZtoImportVerdict(binding, proof) {
+src/features/zto-status.ts:170  Object.keys(parsed).forEach((key) => {
+src/features/zto-status.ts:244  export function evictOneZtoPickupVerdict(protectedKey) {
+src/features/zto-status.ts:414  export function drawerZtoAutoCloseFlow() {
+src/features/zto-status.ts:535  || collectTerminalTrashBarcodesForZtoStatus(trashToScan).some((entry) => !entry.signed)
+src/features/zto-status.ts:573  function ztoLocalSweepGuards() {
+src/features/zto-status.ts:577  export function ztoAbandonCleanupIsHeld(ripeAt?) {
+src/features/zto-status.ts:605  export function ztoSignedCloseRetryIsHeld(key) {
+src/features/zto-status.ts:610  function ztoSignedBarcodeStillOpen(entry, dataToScan) {
+src/features/zto-status.ts:617  function ztoSignedEntryAbandonRipe(entry, dataToScan) {
+src/features/zto-status.ts:626  export function ztoSignedCloseIsHeld(key, force, candidate?) {
+src/features/zto-status.ts:632  function ztoSignMayPrecedeToday(entry, dataToScan) {
+src/features/zto-status.ts:741  const probe = await checkZtoStatusForBarcode(cfg, entries[i].code).catch(() => null);
+src/features/zto-status.ts:920  + entries.map((entry) => entry.code + '~' + entry.phone + '~' + entry.locker).join(',');
+src/features/zto-status.ts:941  export function openZtoSyncModal(dataToScan = dataState.scanHistory, trashToScan = dataState.deletedItems) {
+src/features/zto-status.ts:979  export function ztoStatusBlockIsTransient() {
+src/features/zto-status.ts:1013  'ZTO status timed out', (r) => r.json().catch(() => null));
+src/features/zto-status.ts:1036  ztoSignedTimeProbeAt.forEach((_at, key) => { if (!keep.has(key)) ztoSignedTimeProbeAt.delete(key); });
+src/features/zto-status.ts:1040  function ztoStatusLastAskedAt(entry) {
+src/features/zto-status.ts:1068  const terminalKeys = new Set(entries.filter((entry) => entry.terminalDecision).map((entry) => entry.key));
+src/features/zto-status.ts:1098  current: (key) => {
+src/features/zto-status.ts:1106  identity: (key) => captured.get(key)?.open[0]?.signIdentity
+src/features/zto-status.ts:1147  const terminalWork = terminalAll.filter((entry) => {
+src/features/zto-status.ts:1154  const keep = new Set(returnedTrashAll.map((entry) => entry.key));
+src/features/zto-status.ts:1155  ztoReturnedTrashAskedAt.forEach((_at, key) => { if (!keep.has(key)) ztoReturnedTrashAskedAt.delete(key); });
+src/features/zto-status.ts:1159  .filter((entry) => !statusKeys.has(entry.key)
+src/features/zto-status.ts:1161  .map((entry) => ({ ...entry, returnedTrash: true }));
+src/features/zto-status.ts:1162  const barKeys = force && detailDue ? new Set(ztoStatusPendingList(dataToScan, trashToScan).map((entry) => entry.key)) : null;
+src/features/zto-status.ts:1164  const barWork = barKeys ? closedWork.filter((entry) => barKeys.has(entry.key))
+src/features/zto-status.ts:1165  .sort((a, b) => ztoStatusLastAskedAt(a) - ztoStatusLastAskedAt(b))
+src/features/zto-status.ts:1171  let signedPending = signedDue ? ztoStatusPendingList(dataToScan, trashToScan).concat(terminalAll.filter((entry) => !entry.signed)) : [];
+src/features/zto-status.ts:1201  .reduce((oldest, entry) => !oldest || entry.since < oldest ? entry.since : oldest, 0);
+src/features/zto-status.ts:1222  const currentCandidates = signed.signedRange ? ztoReturnedTrashCandidates(dataState.deletedItems).filter((entry) =>
+src/features/zto-status.ts:1225  const covered = new Set(currentCandidates.map((entry) => entry.key));
+src/features/zto-status.ts:1226  const held = new Set((Array.isArray(dataState.deletedItems) ? dataState.deletedItems : []).flatMap((item) =>
+src/features/zto-status.ts:1229  removeReturnedZtoBarcodes(back.returned.filter((entry) => covered.has(pickupBarcodeKey(entry.barcode)) && !held.has(pickupBarcodeKey(entry.barcode))),
+src/features/zto-status.ts:1243  }).catch(() => null);
+src/features/zto-status.ts:1344  const unchecked = pendingLeft.filter((entry) => !(getZtoPickupVerdict(entry.code, entry.candidate)?.at >= ztoBarWalkFrom)).length;
+src/features/zto-status.ts:1355  
+src/main.tsx:22  return accepted ? <App /> : <TermsGate onAccept={() => setAccepted(true)} />;
+src/platform/boot-clock.ts:10  export async function readNativeSleptMs(): Promise<number | null> {
+src/platform/capture-cleanup.ts:10  export async function releaseCameraCaptures(name = ''): Promise<number> {
+src/platform/capture-cleanup.ts:23  export async function readCameraCapture<T>(file: File, read: () => Promise<T>): Promise<T> {
+src/platform/document-io.ts:18  export function resetDocumentScroll(inner?: () => void): void {
+src/platform/file-output.ts:5  export function saveWorkbook(wb: any, filename: string): Promise<void> | void {
+src/platform/file-output.ts:27  export function printCurrentView(jobName: string, isCurrent: () => boolean = () => true): Promise<void> | void {
+src/platform/file-output.ts:33  return Promise.all([import('@capgo/capacitor-printer'), import('@capacitor/app')])
+src/platform/file-output.ts:33  return Promise.all([import('@capgo/capacitor-printer'), import('@capacitor/app')])
+src/platform/file-output.ts:34  .then(async ([{ Printer }, { App }]) => {
+src/platform/file-output.ts:58  function utf8ToBase64(text: string): string {
+src/platform/file-output.ts:68  async function shareNativeFile(filename: string, base64: string): Promise<void> {
+src/platform/haptics.ts:9  import('@capacitor/haptics')
+src/platform/haptics.ts:10  .then(({ Haptics, ImpactStyle }) => Haptics.impact({ style: strong ? ImpactStyle.Heavy : ImpactStyle.Light }))
+src/platform/haptics.ts:11  .catch(() => {});
+src/platform/haptics.ts:20  export function hapticTick(): void {
+src/platform/native-biometric.ts:10  export async function nativeBiometricAvailable(): Promise<boolean> {
+src/platform/native-biometric.ts:19  export async function nativeStorePin(pin: string): Promise<boolean> {
+src/platform/native-biometric.ts:31  export async function nativeUnlockPin(): Promise<NativeUnlockResult> {
+src/platform/native-biometric.ts:46  export function nativeUnlockFailure(e: unknown): NativeUnlockResult {
+src/platform/native-biometric.ts:54  export function nativeForgetPin(): void {
+src/platform/native.ts:81  function queryToHeader(target: string, options: any): { url: string; options: any } | null {
+src/platform/native.ts:95  export function nativeWebOrigin(): string {
+src/platform/niimbot-transport.ts:21  export function niimbotServiceRank(uuid: string, preferred: readonly string[]): number {
+src/platform/niimbot-transport.ts:33  export function niimbotRowFrame(data: Uint8Array): boolean {
+src/platform/niimbot-transport.ts:38  export function niimbotPackLimit(mtu: number): number {
+src/platform/niimbot-transport.ts:49  constructor(limit: number) {
+src/platform/niimbot-transport.ts:53  add(frame: Uint8Array): Uint8Array | null {
+src/platform/niimbot-transport.ts:61  flush(): Uint8Array | null {
+src/platform/niimbot-transport.ts:73  clear(): void {
+src/platform/niimbot-transport.ts:78  pending(): number {
+src/platform/niimbot-transport.ts:97  async function nativeClient(): Promise<NiimbotAbstractClient> {
+src/platform/orientation.ts:34  Promise.resolve(orientation.lock(wanted)).catch(() => {});
+src/platform/queued-photo-output.ts:9  export async function saveOriginalQueuedPhoto(base64: string, filename: string, isCurrent: () => boolean): Promise<QueuedPhotoOutputResult> {
+src/platform/scan-beep.ts:7  export async function playNativeScanBeep(): Promise<boolean> {
+src/platform/sign-keep-alive.ts:16  chain = chain.then(async () => {
+src/platform/zto-palm-route.ts:46  if (cached && elapsedSince(cached.at) >= ZTO_PALM_ROUTE_TTL_MS) refreshZtoPalmRoute().catch(() => {});
+src/platform/zto-palm-route.ts:70  function ztoPalmRouteStamp(): number {
+src/platform/zto-palm-route.ts:74  function rememberZtoPalmRoute(route: string): void {
+src/platform/zto-palm-route.ts:80  function routeOfReply(body: any, fromEdge: boolean): string {
+src/platform/zto-palm-route.ts:87  async function readRouteFrom(source: string, fromEdge: boolean): Promise<string> {
+src/platform/zto-palm-route.ts:98  export function refreshZtoPalmRoute(): Promise<string> {
+src/platform/zto-palm-route.ts:123  function currentRouteValue(): string {
+src/platform/zto-palm-route.ts:128  export function currentZtoPalmRoute(): string {
+src/services/camera.ts:67  videoElement.play().catch(() => {});
+src/services/camera.ts:115  scanState.currentVideoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+src/services/camera.ts:138  scanState.currentVideoTrack.applyConstraints({ advanced: [{ zoom: parseFloat(value) }] }).catch(() => {});
+src/services/camera.ts:214  
+src/services/connection-flow.ts:16  const logoutCurrent = uid ? localLogoutIntent.witness(scope, uid) : () => true;
+src/services/connection-flow.ts:25  watch(onEnd) {
+src/services/connection-flow.ts:76  let report = () => {};
+src/services/connection-flow.ts:83  const ended = () => Object.assign(new Error('Connection session changed'), { code: 'CONNECTION_SCOPE_CHANGED', noRetry: true, txOutcome: 'not-applied'
+src/services/connection-flow.ts:84  const refused = () => (connectionFlowSnapshot().phase === 'blocked'
+src/services/connection-flow.ts:98  const logoutCurrent = appEpoch !== null && uid ? localLogoutIntent.witness(scope, uid) : () => true;
+src/services/connection-flow.ts:123  try { row.off = start((...args) => { if (row.active && current()) callback(...args); }, () => row.active && current(), () => stop(row)); }
+src/services/connection-flow.ts:129  get(target, prop) {
+src/services/connection-flow.ts:131  if (prop === 'setConnectionFlowReporter') return (callback) => { report = typeof callback === 'function' ? callback : () => {}; };
+src/services/connection-flow.ts:169  (e) => { if (!current()) return; cancel(); if (errCb) errCb(e); else console.error(e); }), !meta.path.startsWith('.info/'), ref);
+src/services/connection-flow.ts:207  const tokenRealm = async () => {
+src/services/connection-flow.ts:266  
+src/services/connection.ts:182  || [...dbListenerPendingPaths].some(key => !pendingAtStart.has(key))) return null;
+src/services/connection.ts:210  ZoeLicense.syncServerTime().catch(() => {});
+src/services/connection.ts:218  const onStorage = (event) => {
+src/services/connection.ts:239  const cleanup = () => {
+src/services/connection.ts:252  export function scheduleInfoListenerRecovery() {
+src/services/connection.ts:281  export function handleInfoListenerError(err, pathKey) {
+src/services/connection.ts:326  const syncVerifiedTime = async () => {
+src/services/connection.ts:369  }, (err) => {
+src/services/connection.ts:383  }, (err) => {
+src/services/connection.ts:392  
+src/services/crypto.ts:80  tx.onabort = () => finish(null);
+src/services/crypto.ts:81  tx.onerror = () => finish(null);
+src/services/crypto.ts:82  if (!req) { tx.oncomplete = () => finish(true); return; }
+src/services/crypto.ts:84  req.onerror = () => finish(null);
+src/services/crypto.ts:88  }, () => done(null));
+src/services/crypto.ts:95  return lookupKeyDbRun('readwrite', (store) => store.put(key, LOOKUP_KEY_ID)).then((r) => r !== null, () => false);
+src/services/crypto.ts:104  return lookupKeyDbRun('readwrite', (store) => store.delete(LOOKUP_KEY_ID)).then(() => true, () => false);
+src/services/crypto.ts:136  return false;
+src/services/crypto.ts:172  
+src/services/daily-window.ts:44  dailyArchiveWatchers.add(watcher);
+src/services/daily-window.ts:48  export function waitDailyArchive(timeoutMs = DAILY_ARCHIVE_WAIT_MS) {
+src/services/daily-window.ts:71  
+src/services/db-listeners.ts:65  function failDailyArchive(error) {
+src/services/db-listeners.ts:104  }, (error) => {
+src/services/db-listeners.ts:220  export function dbListenerResyncIsProgressing() {
+src/services/db-listeners.ts:225  export function attemptDbListenerRecovery() {
+src/services/db-listeners.ts:242  export function scheduleDbListenerRecovery() {
+src/services/db-listeners.ts:270  export function handleDbListenerError(err, pathKey) {
+src/services/db-listeners.ts:331  }, (err) => {
+src/services/db-listeners.ts:350  }, (err) => {
+src/services/db-listeners.ts:362  }, (err) => {
+src/services/db-listeners.ts:375  }, (err) => {
+src/services/db-listeners.ts:387  }, (err) => {
+src/services/db-listeners.ts:437  }, (err) => {
+src/services/db-listeners.ts:461  }, (err) => {
+src/services/db-listeners.ts:472  if (firebaseState.auth?.currentUser?.uid) void resumePickupResetOutcomes().catch(() => undefined);
+src/services/db-listeners.ts:485  
+src/services/evidence-retention.ts:71  async function readEvidenceNode(owner: EvidenceOwner, path: string) {
+src/services/evidence-retention.ts:84  if (!Array.isArray(docs) || docs.length > EVIDENCE_SWEEP_BATCH || docs.some(doc => !doc || doc.r !== root || !isValidKey(doc.k))) throw new Error('evi
+src/services/evidence-retention.ts:85  entries = docs.map(doc => [doc.k, doc.v]);
+src/services/evidence-retention.ts:104  function viewHolds(list, id: string) {
+src/services/evidence-retention.ts:108  async function registryHeldBy(owner: EvidenceOwner, registryKey, intent: string) {
+src/services/evidence-retention.ts:114  export async function evidenceRetirable(owner: EvidenceOwner, root: string, key: string, value, before: number) {
+src/services/evidence-retention.ts:139  return candidates.filter(candidate => candidate.at < before).map(candidate => candidate.key);
+src/services/evidence-retention.ts:139  return candidates.filter(candidate => candidate.at < before).map(candidate => candidate.key);
+src/services/evidence-retention.ts:145  await dbOp(owner.sdk.update(owner.sdk.ref(owner.db), Object.fromEntries(keys.map(key => [root + '/' + key, null]))));
+src/services/evidence-retention.ts:166  function evidenceDeleteRefused(error) {
+src/services/evidence-retention.ts:212  
+src/services/firebase-auth-owner.ts:9  if (!owner) { owner = { generation: 0, tail: Promise.resolve(), tabOnly: safeStoreGet(appSessionStore, LOGIN_TAB_ONLY_KEY) !== null }; owners.set(auth
+src/services/firebase-auth-owner.ts:12  const ended = () => Object.assign(new Error('Authentication operation ended'), { code: 'auth/session-ended' });
+src/services/firebase-auth-owner.ts:29  const off = sdk.beforeAuthStateChanged(auth, (user) => {
+src/services/firebase-auth-owner.ts:36  }
+src/services/firebase-init.ts:34  onListenerError: (e) => {
+src/services/firebase-init.ts:38  onAccountBlocked: (message) => {
+src/services/firebase-init.ts:65  onSessionEnded: (message) => {
+src/services/firebase-init.ts:68  onClockSkew: (message) => {
+src/services/firebase-init.ts:71  onTxOutcomeUnknown: (segs, scope) => {
+src/services/firebase-init.ts:83  supabaseSdkPromise = import('./supabase-backend').then((m) => m.createZoeSupabaseSdk(supabaseEnv()), (e) => {
+src/services/firebase-init.ts:132  await Promise.all(existingApps.map(([owner, a]) => (typeof owner.deleteApp === 'function' ? owner.deleteApp(a).catch(() => {}) : null)));
+src/services/firebase-init.ts:165  const staleApps = nextFb.getApps().map((a) => [nextFb, a]);
+src/services/firebase-init.ts:218  
+src/services/firebase-sdk.ts:38  export function anyModalIsOpen() {
+src/services/firebase-sdk.ts:42  export function firebaseSdkReloadCount() {
+src/services/firebase-sdk.ts:51  export function probeFirebaseSdkHost() {
+src/services/firebase-sdk.ts:60  export function firebaseSdkReloadAllowed() {
+src/services/firebase-sdk.ts:75  export function reloadForFirebaseSdk() {
+src/services/firebase-sdk.ts:92  export function armLateFirebaseSdkListener() {
+src/services/firebase-sdk.ts:103  export function followStoredFirebaseConfig(event) {
+src/services/firebase-sdk.ts:110  export function recoverFirebaseSdk() {
+src/services/firebase-sdk.ts:116  export function scheduleFirebaseSdkRetry() {
+src/services/firebase-sdk.ts:136  firebaseState.firebaseSdkRetryTimer = setTimeout(() => {
+src/services/firebase-sdk.ts:148  
+src/services/firebase-websocket-observation.ts:77  
+src/services/history-write.ts:13  export function freshHistoryItemShell(item) {
+src/services/history-write.ts:22  export function freshHistoryItemFrom(item, mergeFn) {
+src/services/history-write.ts:31  export function mergeBarcodeIntoHistoryItem(id, mergeFn, fallbackItem) {
+src/services/history-write.ts:60  export function saveSingleHistoryItemToFirebase(item) {
+src/services/history-write.ts:78  export function historyPatchErrorIsDisconnect(error) {
+src/services/history-write.ts:84  export function queueHistoryPatchRetry(itemId, fields, previousFields, successToast, preserveQueuedFields) {
+src/services/history-write.ts:115  const flushIsCurrent = () => flushAuthGeneration === firebaseState.authGeneration && flushDatabase === firebaseState.db;
+src/services/history-write.ts:120  const done = () => {
+src/services/history-write.ts:127  const noteAttempt = (itemId, attempts) => {
+src/services/history-write.ts:132  entries.forEach((pair) => {
+src/services/history-write.ts:184  const revertUnchangedFields = () => {
+src/services/history-write.ts:198  const settleLatePatch = (saved) => {
+src/services/history-write.ts:201  const handlePatchFailure = (error) => {
+src/services/history-write.ts:280  export function saveSingleDeletedItemToFirebase(item) {
+src/services/history-write.ts:310  function resumeBeepContext(ctx: AudioContext) {
+src/services/history-write.ts:322  if (ctx && ctx.state === 'suspended') resumeBeepContext(ctx).catch(() => {});
+src/services/history-write.ts:328  void playNativeScanBeep().then((played) => { if (!played) playWebBeep(); });
+src/services/history-write.ts:340  resumeBeepContext(ctx).then(() => {
+src/services/history-write.ts:342  }).catch(() => {});
+src/services/history-write.ts:376  
+src/services/local-logout-intent.ts:65  fence(scope, uid) {
+src/services/local-logout-intent.ts:72  witness(scope, uid, captured = undefined, initial = false) {
+src/services/local-logout-intent.ts:93  affects(scope, uid, key) { return identity(scope, uid) && key === keyFor(scope, uid); },
+src/services/local-logout-intent.ts:94  note(scope, uid) {
+src/services/local-logout-intent.ts:105  acknowledge(scope, uid, captured) {
+src/services/local-logout-intent.ts:149  
+src/services/lookup-operation.ts:13  assertCurrent() {
+src/services/lookup-operation.ts:19  
+src/services/native-write-recovery.ts:71  const purgeRefused = (code) => Object.assign(new Error('Purge requires complete durable evidence'), { code, txOutcome: 'not-applied', noRetry: true, n
+src/services/native-write-recovery.ts:80  if (!legacy || legacy.receipts.some(receipt => receipt.v !== 1)) {
+src/services/native-write-recovery.ts:127  const ended = new Promise((_, reject) => { endScope = () => reject(Object.assign(new Error('Connection session changed'), { code: 'CONNECTION_SCOPE_CH
+src/services/native-write-recovery.ts:128  const stop = lease.watch(() => { controller.abort(); endScope(); });
+src/services/native-write-recovery.ts:130  running.finally(stop).catch(() => {});
+src/services/native-write-recovery.ts:131  ended.catch(() => {});
+src/services/native-write-recovery.ts:197  return () => roots || (roots = Promise.all(NATIVE_COPY_ROOTS.map((path) => read(path, TX_ROOT_READ_TIMEOUT_MS))));
+src/services/native-write-recovery.ts:199  const companionState = async (companion, copyRoots) => {
+src/services/native-write-recovery.ts:204  const undoAppliedDelta = async (op, intent) => {
+src/services/native-write-recovery.ts:225  if (purge && purge.receipts.every(receipt => receipt.releasedBy === uid)) {
+src/services/native-write-recovery.ts:226  const receipts = await Promise.all(purge.receipts.map(receipt => read(REGISTRY_RELEASES_ROOT + '/' + receipt.id)));
+src/services/native-write-recovery.ts:228  if (receipts.every((receipt, index) => registryPurgeReceiptMatches(purge.receipts[index], receipt))) {
+src/services/native-write-recovery.ts:272  const updater = Object.assign(latest => {
+src/services/native-write-recovery.ts:282  }, { txOutcomeWitness: (server, prior) => ledgerJournalWitness(server, prior, intent) });
+src/services/native-write-recovery.ts:291  const result = await sdk.runTransaction(sdk.ref(db, op.p.join('/')), latest => {
+src/services/native-write-recovery.ts:314  const reverify = () => {
+src/services/native-write-recovery.ts:337  await operationLock(external.opId, false, async allowed => {
+src/services/native-write-recovery.ts:350  else if (journaled && !state.blocked && current()) purgeReceipts().catch(() => {});
+src/services/native-write-recovery.ts:389  const ops = Object.keys(value).map(key => ({ k: 'set', p: path.concat(key.split('/')), v: value[key] }));
+src/services/native-write-recovery.ts:402  await operationLock(external.opId, false, async allowed => {
+src/services/native-write-recovery.ts:479  }).catch(() => {});
+src/services/native-write-recovery.ts:483  return { uid, retry, discard, mutate, current };
+src/services/native-write-recovery.ts:483  return { uid, retry, discard, mutate, current };
+src/services/native-write-recovery.ts:486  
+src/services/network.ts:51  return new Promise((resolve, reject) => {
+src/services/network.ts:113  export function dbOpStalled(error) {
+src/services/network.ts:117  export function armLateCommit(promise, onCommitted, onFailed, label) {
+src/services/network.ts:129  export function armLateWrite(promise, onDone, onFailed, label) {
+src/services/network.ts:145  timer = setTimeout(() => { timer = null; resolve(undefined); }, ms);
+src/services/network.ts:149  }, (error) => {
+src/services/network.ts:159  let timer = setTimeout(() => {
+src/services/network.ts:206  const abortFromSource = () => {
+src/services/network.ts:215  const abortFromScope = () => {
+src/services/network.ts:293  export function markLookupTimeoutNoRetry(error) {
+src/services/network.ts:339  
+src/services/palm-sign-camera.ts:47  palmSignFontLoad = withTimeout(loading, 2000, 'Palm stamp font timeout').catch(() => { palmSignFontLoad = null; });
+src/services/palm-sign-camera.ts:104  new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), PALM_SIGN_PERMISSION_WAIT_MS); })
+src/services/palm-sign-camera.ts:210  export function readPhotoExif(buffer): PalmSignExif {
+src/services/palm-sign-camera.ts:218  function readJpegExif(view: DataView, out: PalmSignExif) {
+src/services/palm-sign-camera.ts:235  function readTiffExif(view: DataView, start: number, end: number, out: PalmSignExif) {
+src/services/palm-sign-camera.ts:298  export function palmSignExifShot(exif: PalmSignExif) {
+src/services/palm-sign-camera.ts:316  export async function palmSignFileStampLines(file: File, source: 'camera' | 'gallery') {
+src/services/palm-sign-camera.ts:418  export async function palmSignDecodeImage(img: HTMLImageElement, match: PalmSignMatch) {
+src/services/palm-sign-camera.ts:435  export async function palmSignPhotoFromFile(file: File, match: PalmSignMatch, source: 'camera' | 'gallery' = 'camera') {
+src/services/palm-sign-camera.ts:448  export function startPalmSignCamera(onScan: (code: string, photo: string) => void, onError: (lost?: boolean) => void, wants: (code: string) => boolean
+src/services/palm-sign-camera.ts:449  match: PalmSignMatch = (text) => text) {
+src/services/palm-sign-camera.ts:467  timer = setTimeout(() => void scan(), PALM_SIGN_LIVE_GAP_MS);
+src/services/palm-sign-camera.ts:489  let settle: () => void = () => {};
+src/services/palm-sign-camera.ts:495  if (existing?.getVideoTracks().some((track) => track.readyState === 'live')) stream = existing;
+src/services/palm-sign-camera.ts:505  } catch { settle(); if (owned) stream?.getTracks().forEach((track) => track.stop()); if (active()) onError(); }
+src/services/palm-sign-camera.ts:517  
+src/services/palm-sign-outbox-store.ts:23  export const signOutboxActivity: { idle: () => boolean; refresh: () => Promise<void> } = { idle: () => false, refresh: async () => {} };
+src/services/palm-sign-outbox-store.ts:23  export const signOutboxActivity: { idle: () => boolean; refresh: () => Promise<void> } = { idle: () => false, refresh: async () => {} };
+src/services/palm-sign-outbox-store.ts:47  const timer = setTimeout(() => finish(new Error('outbox:timeout')), deadline);
+src/services/palm-sign-outbox-store.ts:54  req.onerror = () => finish(req.error || new Error('outbox:open'));
+src/services/palm-sign-outbox-store.ts:55  req.onblocked = () => finish(new Error('outbox:blocked'));
+src/services/palm-sign-outbox-store.ts:62  tx.onabort = () => finish(tx.error || new Error('outbox:aborted'));
+src/services/palm-sign-outbox-store.ts:63  tx.onerror = () => finish(tx.error || new Error('outbox:write'));
+src/services/palm-sign-outbox-store.ts:91  || job.restartHistory.some(entry => !entry || typeof entry.requestId !== 'string' || !entry.requestId || !Number.isFinite(entry.at) || entry.at <= 0))
+src/services/palm-sign-outbox-store.ts:114  async function classifySignJobs(owner: string, key: CryptoKey) {
+src/services/palm-sign-outbox-store.ts:150  }).catch((err) => {
+src/services/palm-sign-outbox-store.ts:189  function listAllSignJobs(): Promise<SignEnvelope[]> {
+src/services/palm-sign-outbox-store.ts:196  export async function prepareSignJobReseal(oldKey: CryptoKey, newKey: CryptoKey, now: number): Promise<SignReseal[] | 'busy'> {
+src/services/palm-sign-outbox-store.ts:212  export function commitSignJobReseal(pairs: SignReseal[], forward: boolean): Promise<boolean> {
+src/services/palm-sign-outbox-store.ts:236  
+src/services/palm-sign-report.ts:8  function minutesBucket(ms: number | undefined) {
+src/services/palm-sign-report.ts:14  export function reportPalmSignRefusal(refusal: PalmSignRefusal) {
+src/services/palm-sign-report.ts:28  
+src/services/palm-sign-transport.ts:13  export function failureMessage(code: string, reason = '', cfg?) {
+src/services/palm-sign-transport.ts:88  void rememberConnectionSecret(slot, secret).catch(() => {});
+src/services/palm-sign-transport.ts:156  owner.tail = result.then(() => {}, () => {});
+src/services/palm-sign-transport.ts:188  
+src/services/pickup-reset.ts:116  function refusalStatus(owner) {
+src/services/pickup-reset.ts:153  function definiteRejection(error) {
+src/services/pickup-reset.ts:158  async function annotateLate(owner, key, token, request, result) {
+src/services/pickup-reset.ts:176  export async function runPickupResetBatch(dates, isCurrent = () => true, onApplied = (_day, _result) => {}) {
+src/services/pickup-reset.ts:176  export async function runPickupResetBatch(dates, isCurrent = () => true, onApplied = (_day, _result) => {}) {
+src/services/pickup-reset.ts:252  if (write && dbOpStalled(error)) Promise.resolve(write).then(saved => annotateLate(owner, key, token, request, saved), () => {}).catch(() => {});
+src/services/pickup-reset.ts:252  if (write && dbOpStalled(error)) Promise.resolve(write).then(saved => annotateLate(owner, key, token, request, saved), () => {}).catch(() => {});
+src/services/pickup-reset.ts:252  if (write && dbOpStalled(error)) Promise.resolve(write).then(saved => annotateLate(owner, key, token, request, saved), () => {}).catch(() => {});
+src/services/pickup-reset.ts:307  const current = () => {
+src/services/pickup-reset.ts:323  value.complete = value.days.every(entry => last(entry)?.outcome === 'applied');
+src/services/pickup-reset.ts:339  
+src/services/price-operation.ts:105  async function phaseOf(handle: PriceOperationHandle, current: () => boolean) {
+src/services/price-operation.ts:161  function priceOwnerCurrent(owner) {
+src/services/price-operation.ts:195  const current = () => priceOwnerCurrent(owner);
+src/services/price-operation.ts:199  const verdict = await withPriceOperationLock(operation.marker.token, async () => {
+src/services/price-operation.ts:204  }, true).catch(() => null);
+src/services/price-operation.ts:215  export async function settleStuckPriceOperations() {
+src/services/price-operation.ts:252  
+src/services/registry-purge.ts:59  const landed = record => { const entry = ledgerDedOf(record, sourceId); return !!entry && entry.at === source.deletedAt && !entry.back; };
+src/services/registry-purge.ts:83  const purgedElsewhere = async (expected) => {
+src/services/registry-purge.ts:167  
+src/services/row-operation-lock.ts:89  export function priceOperationFromRow(itemId: string, row): PriceOperationHandle | null {
+src/services/row-operation-lock.ts:166  update.txOutcomeWitness = (row) => priceAdmissionOwned(row, handle) ? 'applied' : null;
+src/services/row-operation-lock.ts:191  update.txOutcomeWitness = (row) => (to === 'settled' ? priceMarkerOwned(row, handle, to, outcome) : priceOperationOwned(row, handle, to, outcome)) ? '
+src/services/row-operation-lock.ts:197  
+src/services/scan-engine.ts:128  }).catch(() => scanState.nativeDetector);
+src/services/scan-engine.ts:173  export function noteScanEngineLoadFailed(e) {
+src/services/scan-engine.ts:221  return ZXingWASM.readBarcodes(imageData, options).then((results) => results || [], () => []);
+src/services/scan-engine.ts:323  
+src/services/scan-evidence.ts:28  const failure = (message: string, reason?: 'unresolved') => Object.assign(new Error(message), { code: 'scan_evidence_unavailable', noRetry: true, ...(
+src/services/scan-evidence.ts:29  const epochOf = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 9007199254740990;
+src/services/scan-evidence.ts:135  prepare(scope: string, payload: ScanEvidencePayload): ScanEvidenceRecord {
+src/services/scan-evidence.ts:156  appendPhase(handle: ScanEvidenceHandle, event: { phase: Exclude<ScanEvidencePhase, 'prepared'>; itemId?: string }) {
+src/services/scan-evidence.ts:166  list(scope: string): ScanEvidenceRecord[] {
+src/services/scan-evidence.ts:180  finish(handle: ScanEvidenceHandle, proof: ScanEvidenceProof) {
+src/services/scan-evidence.ts:191  discard(handle: ScanEvidenceHandle) {
+src/services/scan-evidence.ts:200  
+src/services/scan-formats.ts:42  
+src/services/scan-import-proof.ts:23  const provider = (value: unknown) => value === 'palm' || value === 'cookie';
+src/services/scan-import-proof.ts:33  export function scanImportProofValid(value: unknown): value is ScanImportProof {
+src/services/scan-import-proof.ts:39  export function scanImportBindingValid(value: unknown): value is ScanImportBinding {
+src/services/scan-import-proof.ts:46  export function scanImportBindingMatches(left: unknown, right: unknown): boolean {
+src/services/scan-import-proof.ts:51  export function scanImportCacheEntryValid(value: unknown): value is ScanImportCacheEntry {
+src/services/scan-import-proof.ts:63  const ageOf = (at: number, now: number) => stamp(now) && now >= at ? now - at : null;
+src/services/scan-import-proof.ts:79  const parse = (raw: string | null) => {
+src/services/scan-import-proof.ts:83  const validStored = (key: string, entry: unknown): entry is ScanImportCacheEntry => scanImportCacheEntryValid(entry) && keyOf(entry.binding) === key;
+src/services/scan-import-proof.ts:84  const count = (now: number) => {
+src/services/scan-import-proof.ts:107  if (!Object.keys(candidate).every(field => candidate[field] === entry.binding[field])) return { status: 'absent' };
+src/services/scan-import-proof.ts:115  publish(binding: ScanImportBinding, proof: ScanImportProof, now = Date.now()): 'stored' | 'expired' | 'hold' {
+src/services/scan-import-proof.ts:139  lookup(candidate: ScanImportCandidate, now = Date.now()): ScanImportCacheEntry | null {
+src/services/scan-import-proof.ts:143  clear(): boolean {
+src/services/scan-import-proof.ts:152  
+src/services/scan-operation.ts:74  }).catch(error => next.reject(error)).finally(() => {
+src/services/scan-operation.ts:82  waiter.timer = setTimeout(() => {
+src/services/scan-operation.ts:123  async function readOperationBarcodeRoots(handle: PendingScanHandle, operation: ScanOperation) {
+src/services/scan-operation.ts:139  function retainCommittedImportCollected(handle: PendingScanHandle, operation: ScanOperation) {
+src/services/scan-operation.ts:146  export async function importPickupEpoch(date: string) {
+src/services/scan-operation.ts:151  async function settleImportPickup(handle: PendingScanHandle, operation: ScanOperation, readHolder: () => Promise<any>) {
+src/services/scan-operation.ts:168  async function completeImportCollected(handle: PendingScanHandle, operation: ScanOperation, live: boolean, report?) {
+src/services/scan-operation.ts:239  export async function finishScanImportCollected(handle: PendingScanHandle, report) {
+src/services/scan-operation.ts:244  async function retainOrCompleteImport(handle: PendingScanHandle, operation: ScanOperation) {
+src/services/scan-operation.ts:253  const durable = createScanEvidenceJournal(appLocalStore, 2).list(handle.record.scope).find(row => row.id === handle.record.id);
+src/services/scan-operation.ts:264  const holders = roots.flatMap(root => Object.values(root || {}).flatMap((item: any) => barcodeEntriesOf(item?.barcodes)
+src/services/scan-operation.ts:268  if (rowOperationActive(item) || ['clearClaim', 'restoreClaim', 'restoreClaimId', 'restoreClaimToken'].some(key => item[key] !== undefined && item[key]
+src/services/scan-operation.ts:269  || ['trashClaim', 'trashClaimAt'].some(key => barcode[key] !== undefined && barcode[key] !== null)
+src/services/scan-operation.ts:326  updater.txOutcomeWitness = (value) => scanRegistryOwned(value, operation) ? 'applied' : null;
+src/services/scan-operation.ts:388  update.txOutcomeWitness = (value) => ledgerTokenSeen(value?.[operation.month], operation.monthToken) ? 'applied' : null;
+src/services/scan-operation.ts:400  && !barcodeEntriesOf(row.barcodes).some(({ barcode }) => barcode?.trashClaim || barcode?.trashClaimAt);
+src/services/scan-operation.ts:417  if (row.isClosed) row.closedAt = row.barcodes.reduce((stamp, barcode) => Math.max(stamp, Number(barcode?.closedAt) || 0), 0);
+src/services/scan-operation.ts:428  const settle = (read: Promise<any>): Promise<{ value?: any, error?: any }> => read.then(value => ({ value }), error => ({ error }));
+src/services/scan-operation.ts:515  const releaseCurrent = () => operationCurrent(handle, original);
+src/services/scan-operation.ts:526  if (claiming) void claiming.then(claim => releaseScanRowClaim(handle.sdk, handle.db, claim, releaseCurrent), () => {});
+src/services/scan-operation.ts:526  if (claiming) void claiming.then(claim => releaseScanRowClaim(handle.sdk, handle.db, claim, releaseCurrent), () => {});
+src/services/scan-operation.ts:550  update.txOutcomeWitness = value => scanOperationSame(value, prepared) && value.phase === 'prepared' ? 'applied' : null;
+src/services/scan-operation.ts:566  stage.txOutcomeWitness = value => scanPendingMatches(value, operation) ? 'applied' : null;
+src/services/scan-operation.ts:674  export async function resolveRetainedScanEvidence() {
+src/services/scan-operation.ts:740  
+src/services/scan-pending.ts:33  }))).catch(() => {});
+src/services/scan-pending.ts:102  export function settlePendingScanRelease(handle, compensation, releaseRegistry) {
+src/services/scan-pending.ts:119  export function settlePendingScanClaim(handle, claim, releaseRegistry) {
+src/services/scan-pending.ts:148  export function scanEvidenceRefusalText(error, importing = false) {
+src/services/scan-pending.ts:171  if (collected.length) showToast(`⏳ កញ្ចប់ ${collected.length} បានរក្សាទុក និងផ្ទៀងប្រាក់រួច ប៉ុន្តែចំណូលយករួចនៅរង់ចាំផ្ទៀង៖ ${collected.slice(0, 3).ma
+src/services/scan-pending.ts:176  
+src/services/scan-row-claim.ts:37  update.txOutcomeWitness = (value) => (to === null ? value === null || value === undefined : value === to) ? 'applied' : null;
+src/services/scan-row-claim.ts:55  export async function releaseScanRowClaim(sdk, db, claim: ScanRowClaim | null, current: () => boolean) {
+src/services/scan-row-claim.ts:123  const keys = value && typeof value === 'object' ? Object.keys(value).filter((key) => key < cutoff && /^\d{4}-\d{2}-\d{2}_[oc]_/.test(key)) : [];
+src/services/scan-row-claim.ts:124  if (keys.length) await dbOp(sdk.update(sdk.ref(db), Object.fromEntries(keys.map((key) => [SCAN_ROW_CLAIMS_ROOT + '/' + key, null]))));
+src/services/scan-row-claim.ts:129  
+src/services/setup-lookup.ts:46  .replace(/[\u17E0-\u17E9]/g, (digit) => String(digit.charCodeAt(0) - 0x17E0))
+src/services/setup-lookup.ts:76  export function lookupUrlWithKey(url, key) {
+src/services/setup-lookup.ts:83  export function lookupUrlSecretParams(url) {
+src/services/setup-lookup.ts:94  export function lookupUrlSplitKey(url) {
+src/services/setup-lookup.ts:105  
+src/services/supabase-backend.ts:8  
+src/services/supabase-config.ts:79  export function supabaseConfigErrorMessage(code) {
+src/services/supabase-config.ts:86  
+src/services/supabase-docs-cache.ts:42  timer = setTimeout(() => done(null), SB_DOCS_CACHE_TIMEOUT_MS);
+src/services/supabase-docs-cache.ts:80  tx.onabort = () => finish(null);
+src/services/supabase-docs-cache.ts:81  tx.onerror = () => finish(null);
+src/services/supabase-docs-cache.ts:87  }, () => done(null));
+src/services/supabase-docs-cache.ts:94  .then((rec) => (docsCacheRecordIsValid(rec, scope) ? rec : null), () => null),
+src/services/supabase-docs-cache.ts:98  }).then((r) => r !== null, () => false),
+src/services/supabase-docs-cache.ts:99  clear: () => runDocsCache('readwrite', (store) => store.clear()).then((r) => r !== null, () => false)
+src/services/supabase-docs-cache.ts:109  req.onerror = () => done(false);
+src/services/supabase-docs-cache.ts:111  }).then((r) => r === true, () => false);
+src/services/supabase-docs-cache.ts:114  
+src/services/supabase-rtdb.ts:47  export function sbReplayRefusalProvesUnsent(error) {
+src/services/supabase-rtdb.ts:56  export function sbPurgeRefusalProvesUnsent(error) {
+src/services/supabase-rtdb.ts:60  const sbLedgerTagged = (value) => !!value && typeof value === 'object' && !Array.isArray(value) && typeof value.op === 'string';
+src/services/supabase-rtdb.ts:64  const sbLedgerBody = (record) => {
+src/services/supabase-rtdb.ts:72  const sbMonthMoved = (base, next) => canonicalJson(sbLedgerBody(next))
+src/services/supabase-rtdb.ts:75  export function sbPlainCasRow(row) {
+src/services/supabase-rtdb.ts:85  constructor(message, unsent = false) {
+src/services/supabase-rtdb.ts:96  constructor(message, code, status, detail) {
+src/services/supabase-rtdb.ts:107  constructor(delta) {
+src/services/supabase-rtdb.ts:195  export function firebaseLikeError(code, path, reason?) {
+src/services/supabase-rtdb.ts:232  constructor(ref, node) {
+src/services/supabase-rtdb.ts:237  val() {
+src/services/supabase-rtdb.ts:240  exportVal() {
+src/services/supabase-rtdb.ts:243  toJSON() {
+src/services/supabase-rtdb.ts:246  exists() {
+src/services/supabase-rtdb.ts:249  child(path) {
+src/services/supabase-rtdb.ts:253  hasChild(path) {
+src/services/supabase-rtdb.ts:256  hasChildren() {
+src/services/supabase-rtdb.ts:259  numChildren() {
+src/services/supabase-rtdb.ts:262  size() {
+src/services/supabase-rtdb.ts:265  forEach(cb) {
+src/services/supabase-rtdb.ts:277  constructor(type, value) {
+src/services/supabase-rtdb.ts:301  constructor(ref, start, endBefore) {
+src/services/supabase-rtdb.ts:308  get key() {
+src/services/supabase-rtdb.ts:311  toString() {
+src/services/supabase-rtdb.ts:363  constructor(db, path) {
+src/services/supabase-rtdb.ts:368  get parent() {
+src/services/supabase-rtdb.ts:371  get root() {
+src/services/supabase-rtdb.ts:374  child(path) {
+src/services/supabase-rtdb.ts:378  toString() {
+src/services/supabase-rtdb.ts:381  isEqual(other) {
+src/services/supabase-rtdb.ts:441  if (typeof hooks.writeSessionWitness !== 'function') return () => true;
+src/services/supabase-rtdb.ts:445  } catch (error) { return () => false; }
+src/services/supabase-rtdb.ts:475  }).catch(() => {
+src/services/supabase-rtdb.ts:500  .then(() => {}, (error) => { reject(error); });
+src/services/supabase-rtdb.ts:514  const cancelJournalRow = (row) => {
+src/services/supabase-rtdb.ts:666  cancel: () => reject(new SbNetworkError('local session closed', true))
+src/services/supabase-rtdb.ts:733  roots.forEach((root) => {
+src/services/supabase-rtdb.ts:776  timer = setTimeout(() => finish(null), cacheLoadMaxMs);
+src/services/supabase-rtdb.ts:778  Promise.resolve(docsCache.load(scope)).then(finish, () => finish(null));
+src/services/supabase-rtdb.ts:792  try { Promise.resolve(docsCache.clear()).catch(() => {}); } catch (e) {}
+src/services/supabase-rtdb.ts:806  }, () => {});
+src/services/supabase-rtdb.ts:1038  const expected = new Map(rowOps.map(op => [op.p.join('/'), op.v]));
+src/services/supabase-rtdb.ts:1040  if (data.docs.length !== expected.size || data.docs.some(doc => {
+src/services/supabase-rtdb.ts:1050  const retained = writeJournal.list(row.scope, row.topic).find(item => item.opId === row.opId);
+src/services/supabase-rtdb.ts:1061  const companionDecision = (row) => {
+src/services/supabase-rtdb.ts:1083  const ledgerFollowUp = async (intent, current) => {
+src/services/supabase-rtdb.ts:1184  const receipt = Array.isArray(answer?.docs) ? answer.docs.find(doc => doc.k === scan.operation.id)?.v : null;
+src/services/supabase-rtdb.ts:1193  if (purge && topic === 'zoe:' + serverTenant && purge.receipts.every(receipt => receipt.releasedBy === releasingUid)) {
+src/services/supabase-rtdb.ts:1194  const receipts = await Promise.all(purge.receipts.map(async receipt => {
+src/services/supabase-rtdb.ts:1199  if (receipts.every((receipt, index) => registryPurgeReceiptMatches(purge.receipts[index], receipt))) {
+src/services/supabase-rtdb.ts:1217  if (writeJournal.list(scope, topic).some((x) => x.opId === row.opId)) {
+src/services/supabase-rtdb.ts:1274  }).catch(() => {});
+src/services/supabase-rtdb.ts:1305  const waitForSessionView = () => new Promise<void>((resolve) => {
+src/services/supabase-rtdb.ts:1310  const cancelListenersWith = (error) => {
+src/services/supabase-rtdb.ts:1373  pollTimer = setTimeout(() => {
+src/services/supabase-rtdb.ts:1518  const syncFresh = () => new Promise<void>((resolve, reject) => {
+src/services/supabase-rtdb.ts:1610  const journalUnavailable = (path) => Object.assign(firebaseLikeError('write_journal_unavailable', path), { txOutcome: 'not-applied', noRetry: true });
+src/services/supabase-rtdb.ts:1612  const rpcFailureToError = (e, path) => {
+src/services/supabase-rtdb.ts:1623  await Promise.all(deps.map((d) => d.done.catch(() => {})));
+src/services/supabase-rtdb.ts:1633  const refuseQueued = (error) => {
+src/services/supabase-rtdb.ts:1643  const stopUnverifiedWrite = () => {
+src/services/supabase-rtdb.ts:1647  const holdUnknown = () => {
+src/services/supabase-rtdb.ts:1746  const row = writeJournal.list(w.scope, w.topic).find((x) => x.opId === w.opId);
+src/services/supabase-rtdb.ts:1872  const sameRange = (l) => !range || (!!l.range && l.range.start === range.start && l.range.endBefore === range.endBefore);
+src/services/supabase-rtdb.ts:1877  db.getForHealth = async (ref, timeoutMs, ownerCurrent = () => true, signal?: AbortSignal) => {
+src/services/supabase-rtdb.ts:1898  if (res.docs.length > 1 || res.docs.some(d => !d || d.r !== path[0] || d.k !== path[1] || d.v === undefined)) {
+src/services/supabase-rtdb.ts:1904  db.findBarcodeHolders = async (code: string) => {
+src/services/supabase-rtdb.ts:1992  db.cleanupPickupBatch = (items, ownerCurrent?) => batchCommit('zoe_pickup_cleanup_v1', items, ownerCurrent);
+src/services/supabase-rtdb.ts:2033  db.set = (ref, value) => {
+src/services/supabase-rtdb.ts:2067  if (ops.length > SB_OPS_PER_WRITE && ops.some((op) => op.k === 'inc')) {
+src/services/supabase-rtdb.ts:2078  const fail = () => Object.assign(firebaseLikeError('pickup_reset_context', path), { txOutcome: 'not-applied', noRetry: true });
+src/services/supabase-rtdb.ts:2184  db.pickupResetStatus = async (ref, raw, ownerCurrent?) => {
+src/services/supabase-rtdb.ts:2212  const endedWrite = () => Object.assign(firebaseLikeError('permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
+src/services/supabase-rtdb.ts:2245  const giveUp = () => {
+src/services/supabase-rtdb.ts:2259  const unsentRow = writeJournal.list(txScope, txTopic).find((row) => row.opId === opId);
+src/services/supabase-rtdb.ts:2458  listeners.forEach((l: any) => { l.fired = false; l.last = null; });
+src/services/supabase-rtdb.ts:2492  db.start = () => {
+src/services/supabase-rtdb.ts:2516  db.isReady = () => ready;
+src/services/supabase-rtdb.ts:2517  db.recoveryState = () => ({ blocked: recoveryBlocked, recovering: !!recoveringWrites || Array.from(companionRecoveries.values()).some(current => curre
+src/services/supabase-rtdb.ts:2526  db.retryWriteRecovery = () => {
+src/services/supabase-rtdb.ts:2531  db.discardPendingWrites = async () => {
+src/services/supabase-rtdb.ts:2569  db.cursor = () => cursor;
+src/services/supabase-rtdb.ts:2570  db.snapshotState = () => {
+src/services/supabase-rtdb.ts:2579  
+src/services/supabase-sdk.ts:18  export function sbClockSkewText(offsetMs) {
+src/services/supabase-sdk.ts:52  export function authErrorMessage(error) {
+src/services/supabase-sdk.ts:94  const ended = () => new Error(SB_SESSION_ENDED_TEXT);
+src/services/supabase-sdk.ts:182  if (closed) return () => {};
+src/services/supabase-sdk.ts:184  if (auth._ready) Promise.resolve().then(() => { if (!closed && auth._listeners.has(cb)) cb(auth.currentUser); });
+src/services/supabase-sdk.ts:204  await ownSignOut().catch(() => {});
+src/services/supabase-sdk.ts:210  await ownSignOut().catch(() => {});
+src/services/supabase-sdk.ts:262  cleanups.push(transport.onForeignSession(() => {
+src/services/supabase-sdk.ts:283  }, () => {
+src/services/supabase-sdk.ts:325  initializeApp(config: BackendConfig) {
+src/services/supabase-sdk.ts:330  getApps() {
+src/services/supabase-sdk.ts:333  async deleteApp(app) {
+src/services/supabase-sdk.ts:341  getAuth(app) {
+src/services/supabase-sdk.ts:345  onAuthStateChanged(auth, cb) {
+src/services/supabase-sdk.ts:348  signInWithEmailAndPassword(auth, email, password) {
+src/services/supabase-sdk.ts:351  signOut(auth) {
+src/services/supabase-sdk.ts:354  setPersistence(auth, persistence) {
+src/services/supabase-sdk.ts:357  resumeAcceptedSession(auth) {
+src/services/supabase-sdk.ts:362  tenantScope(auth) {
+src/services/supabase-sdk.ts:365  accountOf(auth) {
+src/services/supabase-sdk.ts:368  async evidenceCandidates(auth, root, before, limit, after = null) {
+src/services/supabase-sdk.ts:373  async noteDevice(auth, meta) {
+src/services/supabase-sdk.ts:379  async listShopDevices(auth) {
+src/services/supabase-sdk.ts:384  async setShopDeviceLabel(auth, closer, label) {
+src/services/supabase-sdk.ts:390  async getIdTokenResult(user) {
+src/services/supabase-sdk.ts:421  getDatabase(app) {
+src/services/supabase-sdk.ts:458  ref(db, path) {
+src/services/supabase-sdk.ts:461  onValue(ref, cb, errCb) {
+src/services/supabase-sdk.ts:464  off(ref) {
+src/services/supabase-sdk.ts:467  query(ref, ...constraints) {
+src/services/supabase-sdk.ts:470  orderByKey() {
+src/services/supabase-sdk.ts:473  startAt(value) {
+src/services/supabase-sdk.ts:476  endBefore(value) {
+src/services/supabase-sdk.ts:479  getForHealth(ref, timeoutMs, current, signal?: AbortSignal) {
+src/services/supabase-sdk.ts:482  findBarcodeHolders(db, code) {
+src/services/supabase-sdk.ts:485  get(ref) {
+src/services/supabase-sdk.ts:488  set(ref, value) {
+src/services/supabase-sdk.ts:491  update(ref, values) {
+src/services/supabase-sdk.ts:494  runTransaction(ref, updateFn) {
+src/services/supabase-sdk.ts:497  executePickupReset(ref, request, current?) {
+src/services/supabase-sdk.ts:500  pickupResetStatus(ref, request, current?) {
+src/services/supabase-sdk.ts:503  commitScanOperations(db, items, current?) {
+src/services/supabase-sdk.ts:506  cleanupPickupBatch(db, items, current?) {
+src/services/supabase-sdk.ts:509  increment(delta) {
+src/services/supabase-sdk.ts:512  goOnline(db) {
+src/services/supabase-sdk.ts:515  goOffline(db) {
+src/services/supabase-sdk.ts:518  async registerAccount(app, body) {
+src/services/supabase-sdk.ts:521  async resetPassword(app, body) {
+src/services/supabase-sdk.ts:530  
+src/services/supabase-transport.ts:23  SB_AUTH_KEY_SUFFIXES.forEach((suffix) => storage.removeItem(SB_AUTH_STORAGE_KEY + suffix));
+src/services/supabase-transport.ts:53  setMode(next) { mode = next === 'session' ? 'session' : 'local'; modeExplicit = true; },
+src/services/supabase-transport.ts:54  getMode() { return mode; },
+src/services/supabase-transport.ts:55  getItem(key) {
+src/services/supabase-transport.ts:60  setItem(key, value) {
+src/services/supabase-transport.ts:71  removeItem(key) {
+src/services/supabase-transport.ts:76  close() { closed = true; }
+src/services/supabase-transport.ts:89  scope?.listen(source, 'abort', () => {
+src/services/supabase-transport.ts:126  const abort = () => { try { if (controller) controller.abort(); } catch (e) {} };
+src/services/supabase-transport.ts:133  timer = setTimeout(() => {
+src/services/supabase-transport.ts:158  return res.text().then((body) => new Response(body, { status: 503, statusText: 'Service Unavailable', headers: res.headers }));
+src/services/supabase-transport.ts:164  timer = setTimeout(() => reject(new SbNetworkError('timeout')), timeoutMs);
+src/services/supabase-transport.ts:169  export function sbStatusIsGateway(status) {
+src/services/supabase-transport.ts:173  export function rpcErrorFrom(status, text) {
+src/services/supabase-transport.ts:182  export function sbSessionRevokedReply(res) {
+src/services/supabase-transport.ts:188  export function sbRefreshRefused(refreshed) {
+src/services/supabase-transport.ts:224  client.auth.initialize().then(() => { if (closed) return client.auth.dispose(); }).catch(() => {});
+src/services/supabase-transport.ts:229  const noteForeignSession = (next) => {
+src/services/supabase-transport.ts:236  const onStorage = (e) => {
+src/services/supabase-transport.ts:268  const storedSession = () => toSession(readStoredSession());
+src/services/supabase-transport.ts:269  const unsentWithin = (promise, timeoutMs) => sbWithin(promise, timeoutMs).catch((e) => { throw new SbNetworkError(String((e && e.message) || 'timeout'
+src/services/supabase-transport.ts:270  const sessionEndedElsewhere = () => new SbRpcError('session ended in another tab', 'session-ended', 401, '');
+src/services/supabase-transport.ts:281  const current = observation ? readStoredSession() : await unsentWithin(currentSession().catch(() => null), timeoutMs);
+src/services/supabase-transport.ts:302  const refreshed = await unsentWithin(client.auth.refreshSession().catch(() => null), timeoutMs);
+src/services/supabase-transport.ts:338  async restoreSession(ceilingMs = SB_RESTORE_CEILING_MS) {
+src/services/supabase-transport.ts:342  const ceiling = new Promise((resolve) => { timer = setTimeout(() => resolve(null), ceilingMs); });
+src/services/supabase-transport.ts:353  async signIn(email, password) {
+src/services/supabase-transport.ts:374  async signOut() {
+src/services/supabase-transport.ts:399  onSession(cb) {
+src/services/supabase-transport.ts:402  try { Promise.resolve(client.realtime.setAuth(session.access_token)).catch(() => {}); } catch (e) {}
+src/services/supabase-transport.ts:408  onForeignSession(cb) {
+src/services/supabase-transport.ts:412  setPersistence(mode) {
+src/services/supabase-transport.ts:417  readAccount() {
+src/services/supabase-transport.ts:427  writeAccount(entry) {
+src/services/supabase-transport.ts:432  async ping(timeoutMs) {
+src/services/supabase-transport.ts:437  subscribe(topic, onEvent, onStatus) {
+src/services/supabase-transport.ts:459  if (channel) { try { Promise.resolve(client.removeChannel(channel)).catch(() => {}); } catch (e) {} }
+src/services/supabase-transport.ts:462  async callFunction(name, body) {
+src/services/supabase-transport.ts:479  close() {
+src/services/supabase-transport.ts:493  
+src/services/trash-generation.ts:43  
+src/services/tx-outcome.ts:28  export function transactionDisconnectPending(promise) {
+src/services/tx-outcome.ts:36  export function transactionOutcomeUnknown(error) {
+src/services/tx-outcome.ts:118  export function txDelay(ms) {
+src/services/tx-outcome.ts:129  export async function txResolveOutcome(restUrl, sentValue, priorValue, onStuck?, witness?) {
+src/services/tx-outcome.ts:184  txResolvingPaths.forEach((entry, other) => {
+src/services/tx-outcome.ts:192  export function txSnapshotOf(ref, value) {
+src/services/tx-outcome.ts:202  export function reportTxOutcomeUnknown(restUrl, context = 'runTransactionResolved') {
+src/services/tx-outcome.ts:213  export function noteTxOutcomeUnknown(scope, path, context) {
+src/services/tx-outcome.ts:221  export function txTrackResolving(key, error) {
+src/services/tx-outcome.ts:258  return new Promise<() => void>((resolve, reject) => {
+src/services/tx-outcome.ts:297  const held = hold.then((release) => {
+src/services/tx-outcome.ts:317  const waited = Promise.all(blockers.map((b) => b.released)).then(() => runTransactionResolved(sdk, ref, updater, options));
+src/services/tx-outcome.ts:317  const waited = Promise.all(blockers.map((b) => b.released)).then(() => runTransactionResolved(sdk, ref, updater, options));
+src/services/tx-outcome.ts:319  waited.then(() => txDisconnectResolving.delete(waited), () => txDisconnectResolving.delete(waited));
+src/services/tx-outcome.ts:319  waited.then(() => txDisconnectResolving.delete(waited), () => txDisconnectResolving.delete(waited));
+src/services/tx-outcome.ts:354  return settled.catch((error) => {
+src/services/tx-outcome.ts:361  const outcome = settled.catch((error) => {
+src/services/tx-outcome.ts:396  get(target, prop) {
+src/services/tx-outcome.ts:410  const resetUnsent = () => Object.assign(new Error('Pickup reset request is unavailable'), { code: 'pickup_reset_invalid', txOutcome: 'not-applied', no
+src/services/tx-outcome.ts:411  const resetUnknown = (cause?) => Object.assign(new Error('Pickup reset outcome needs verification'), { code: 'pickup_reset_pending', txOutcome: 'unkno
+src/services/tx-outcome.ts:412  const resetRefused = (cause?) => Object.assign(new Error('Pickup reset was refused'), { code: 'pickup_reset_refused', txOutcome: 'not-applied', noRetr
+src/services/tx-outcome.ts:414  async function nativePickupResetBinding(request, current, owner) {
+src/services/tx-outcome.ts:426  async function nativePickupResetRead(ref, request, current, owner) {
+src/services/tx-outcome.ts:441  export async function nativePickupResetStatus(ref, request, current, owner) {
+src/services/tx-outcome.ts:446  export async function executeNativePickupReset(sdk, ref, request, current, owner) {
+src/services/tx-outcome.ts:484  
+src/services/write-journal.ts:8  available() { return !!store(); },
+src/services/write-journal.ts:9  list(scope, topic) {
+src/services/write-journal.ts:25  put(row) {
+src/services/write-journal.ts:33  remove(scope, topic, id) {
+src/services/write-journal.ts:39  
+src/services/zto-shop-sweep.ts:39  export function noteZtoShopSweepError(err) {
+src/services/zto-shop-sweep.ts:52  }, (err) => {
+src/services/zto-shop-sweep.ts:71  export function ztoShopSweepHolds(ripeAt) {
+src/services/zto-shop-sweep.ts:109  }).catch(() => {});
+src/services/zto-shop-sweep.ts:113  
+src/services/zto-sweep-lane.ts:23  function ztoSweepLaneEntry(value) {
+src/services/zto-sweep-lane.ts:74  seen.forEach((at, device) => { if (now - at > ZTO_SWEEP_LANE_FORGET_MS) seen.delete(device); });
+src/services/zto-sweep-lane.ts:82  export function noteZtoSweepLaneError(err) {
+src/services/zto-sweep-lane.ts:95  }, (err) => {
+src/services/zto-sweep-lane.ts:123  function ztoSweepLaneFresh(entry, me, spacing, now) {
+src/services/zto-sweep-lane.ts:137  if (seen) seen.forEach((at, device) => { if (device !== me && now - at <= ZTO_SWEEP_LANE_PEER_SPAN * cadenceMs) peers++; });
+src/services/zto-sweep-lane.ts:146  export async function claimZtoSweepLane(turn) {
+src/services/zto-sweep-lane.ts:166  
+src/services/zto-trash-mode.ts:141  export function noteZtoTrashModeError(err) {
+src/services/zto-trash-mode.ts:154  }, (err) => {
+src/services/zto-trash-mode.ts:189  export function lastSeenShopZtoTrashMode() {
+src/services/zto-trash-mode.ts:230  function noteZtoTrashModeRefused(err, markDb, generation, account, op) {
+src/services/zto-trash-mode.ts:250  }, { txOutcomeWitness: () => 'not-applied', txAdvisory: true });
+src/services/zto-trash-mode.ts:252  .catch((err) => {
+src/services/zto-trash-mode.ts:263  return (Array.isArray(list) ? list : []).filter((row) => row && typeof row.shop === 'string' && row.shop
+src/services/zto-trash-mode.ts:267  function keepZtoTrashModeIntents(list) {
+src/services/zto-trash-mode.ts:274  function dropZtoTrashModeIntent(shop, path) {
+src/services/zto-trash-mode.ts:280  function addZtoTrashModeIntent(shop, path) {
+src/services/zto-trash-mode.ts:297  sendZtoTrashModeWrite(path, () => now, 'stamp', clockOperation).catch(() => {});
+src/services/zto-trash-mode.ts:301  function ztoTrashModeWithdrawingHere() {
+src/services/zto-trash-mode.ts:310  function sendZtoTrashModeWithdrawal(shop, path) {
+src/services/zto-trash-mode.ts:370  sendZtoTrashModeWrite(path, (current) => {
+src/services/zto-trash-mode.ts:375  }, 'prune', clockOperation).catch(() => {});
+src/services/zto-trash-mode.ts:380  
+src/ui/ask.ts:45  
+src/ui/boot-splash.ts:25  setTimeout(() => { viewState.bootSplashPhase = 'gone'; }, 700);
+src/ui/boot-splash.ts:38  export function showUpdateAvailableBanner() {
+src/ui/boot-splash.ts:44  
+src/ui/chrome-autohide.ts:17  
+src/ui/entry-list.ts:137  
+src/ui/history-refresh.ts:49  
+src/ui/history-render.ts:45  
+src/ui/modal-stack.ts:64  export function rejectScanAndRefocus(message) {
+src/ui/modal-stack.ts:77  const total = Array.isArray(data) ? data.filter((item) => item !== null && item !== undefined).length : Object.keys(data).length;
+src/ui/modal-stack.ts:94  
+src/ui/modal.ts:26  if (playing && typeof playing.catch === 'function') playing.catch(() => {});
+src/ui/modal.ts:72  export function cleanupResources() {
+src/ui/modal.ts:87  
+src/ui/more-menu.ts:30  export function moreMenuOpenedAt(): number {
+src/ui/more-menu.ts:43  export function moreMenuOpenedViewport(): string {
+src/ui/more-menu.ts:47  export function moreMenuExport() { openExportDataModal(); closeGlobalMoreMenu(); }
+src/ui/more-menu.ts:49  export function moreMenuMonthlyReport() { openMonthlyReportModal(); closeGlobalMoreMenu(); }
+src/ui/more-menu.ts:58  export function moreMenuExchangeRate() { requestEditExchangeRate(); closeGlobalMoreMenu(); }
+src/ui/more-menu.ts:211  
+src/ui/page-nav.ts:68  
+src/ui/perf.ts:123  
+src/ui/theme.ts:22  scope.listen(query, 'change', () => { applyThemePref(uiState.themePref); });
+src/ui/theme.ts:24  scope.listen(window, 'storage', (event: StorageEvent) => {
+src/ui/theme.ts:30  
+src/ui/toast.ts:198  export function liveSuccessCount() {
+src/ui/toast.ts:265  if (id !== null && !uiState.toasts.some((t) => t.live === 'network')) networkToastEpisode = false;
+src/ui/toast.ts:334  

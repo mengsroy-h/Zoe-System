@@ -1,0 +1,19 @@
+[
+["reads the server although the day is kept (price mode)", "if (preserveCollectedDay || state.every(Boolean)) return state;", "if (state.every(Boolean)) return state;"],
+["never looks elsewhere", "if (preserveCollectedDay || state.every(Boolean)) return state;", "if (preserveCollectedDay || state.length) return state;"],
+["always looks elsewhere", "if (preserveCollectedDay || state.every(Boolean)) return state;", "if (preserveCollectedDay) return state;"],
+["no session check after the look", "        const truth = await readPickupTruthViews();\n        if (!isCurrent()) return [];", "        const truth = await readPickupTruthViews();"],
+["a bin copy without a reason counts", "if (inTrash && !item?.trashReason) return;", ""],
+["no bin copy counts", "if (inTrash && !item?.trashReason) return;", "if (inTrash) return;"],
+["a row without a reason does not count", "if (inTrash && !item?.trashReason) return;", "if (!item?.trashReason) return;"],
+["reads the state of every row", "            if (!held.length) return;\n            const entries = stateOf(item);", "            const entries = stateOf(item);"],
+["every mark instead of the missing ones", "pickupCopyMarks(item, inTrash).filter((mark) => missing.has(mark.key))", "pickupCopyMarks(item, inTrash).filter((mark) => targetKeys.includes(mark.key))"],
+["last place wins", "if (state[index] && (state[index].isClosed || !mark.closed)) return;", ""],
+["first place wins", "if (state[index] && (state[index].isClosed || !mark.closed)) return;", "if (state[index]) return;"],
+["an open mark replaces a closed one", "if (state[index] && (state[index].isClosed || !mark.closed)) return;", "if (state[index] && !mark.closed) return;"],
+["a deducted copy counts as closed", "state[index] = { ...entries[index], isClosed: mark.closed };", "state[index] = entries[index];"],
+["rows are not looked at", "        truth.history.forEach((item) => place(item, false));\n", ""],
+["the bin is not looked at", "        truth.trash.forEach((item) => place(item, true));\n", ""],
+["the bin is read as a row", "truth.trash.forEach((item) => place(item, true));", "truth.trash.forEach((item) => place(item, false));"],
+["rows are read as the bin", "truth.history.forEach((item) => place(item, false));", "truth.history.forEach((item) => place(item, true));"]
+]

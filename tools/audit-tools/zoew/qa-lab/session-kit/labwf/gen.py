@@ -1,4 +1,7 @@
-name: QA lab (temporary)
+# gen.py <out.yml> <rows file> : the lab workflow from a list "lab engine ENV=val,ENV=val" (one job per line)
+import sys
+rows=[l.split() for l in open(sys.argv[2],encoding='utf-8') if l.strip() and not l.startswith('#')]
+head='''name: QA lab (temporary)
 on:
   push:
     branches: ['claude/affectionate-archimedes-ifsvi4']
@@ -14,21 +17,10 @@ jobs:
     timeout-minutes: 24
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: %(par)s
       matrix:
         include:
-          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=636,LAB_STEPS=16' }
-          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=637,LAB_STEPS=16' }
-          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=638,LAB_STEPS=16' }
-          - { lab: fxlock, engine: firefox, set: 'LAB_X=1' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_X=1' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_X=2' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_X=3' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=iphone,LAB_ONLY=entry_window,LAB_X=4' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_PUSH=1,LAB_X=1' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_ONLY=entry_window,LAB_PUSH=1,LAB_X=2' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=iphone,LAB_ONLY=entry_window,LAB_PUSH=1,LAB_X=3' }
-          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=634,LAB_STEPS=6' }
+%(rows)s
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -70,3 +62,10 @@ jobs:
           code=$?; cut -c1-900 /tmp/lab.log; echo "exit $code"
           grep -q TOTAL /tmp/lab.log || { echo 'NO TOTAL'; exit 3; }
           ! grep -qE '^ *FAIL' /tmp/lab.log
+'''
+out=[]
+for r in rows:
+    out.append("          - { lab: %s, engine: %s, set: '%s' }"%(r[0],r[1],r[2] if len(r)>2 else ''))
+par=sys.argv[3] if len(sys.argv)>3 else '20'
+open(sys.argv[1],'w',encoding='utf-8').write(head.replace('%(rows)s','\n'.join(out)).replace('%(par)s',par))
+print(len(rows),'jobs')

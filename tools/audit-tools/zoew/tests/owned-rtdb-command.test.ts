@@ -118,6 +118,16 @@ it('conflicting external origin cannot bypass owned runtime in CI', async () => 
 it('readiness HTTP response alone cannot adopt a foreign listener', async () => {
     const x = await execute({ listener: false }); expect(x.result.code).toBe(1); expect(x.events.filter(x => x[0] === 'command')).toEqual([]); expect(x.active()).toBe(0);
 });
+// A931 ៖ the emulator checks the writes of one batch in parallel threads that share one unguarded list ➜ on the JVM of CI an internal
+// error closed the shop for half a minute and a money check failed although the App was right.
+const oneWorker = '-Dakka.actor.default-dispatcher.fork-join-executor.parallelism-factor=0.01';
+it.each([512, 1024])('A931 ៖ the emulator (heap %s) checks rules with one worker, set before the JAR so the JVM reads it', heap => {
+    const args = helper.javaArguments('/verified/jar', heap);
+    expect(args).toContain(oneWorker);
+    expect(args.indexOf(oneWorker)).toBeLessThan(args.indexOf('-jar'));
+    const workflow = fs.readFileSync(path.join(repo, '.github/workflows/f03-native-diagnostic.yml'), 'utf8');
+    expect(workflow, 'workflow វាស់ F03 បើក emulator ដោយការកំណត់ដដែល').toContain(`'${oneWorker}'`);
+});
 it('exact identity binds start, executable and every Java argument', () => {
     const owner = { pid: 2, start: '3', exe: '/java', args: ['java', '-Xmx512m'] }; expect(helper.identityMatches(owner, { ...owner })).toBe(true);
     for (const mutant of [{ ...owner, pid: 9 }, { ...owner, start: '9' }, { ...owner, exe: '/foreign' }, { ...owner, args: ['java', '-Xmx1g'] }]) expect(helper.identityMatches(owner, mutant)).toBe(false);
@@ -139,7 +149,7 @@ it('listener tables: a host without IPv6 has no tcp6 table, yet the tcp table st
     expect(helper.listenerMatches(helper.listenerTables(none.exists, none.read), ['socket:[777]'])).toBe(false);
 });
 it('per-JVM heap remains512 and inherited Java option injection is removed only for owned Java', () => {
-    expect(helper.javaArguments('/verified/jar')).toEqual(['-Xmx512m', '-jar', '/verified/jar', '--port', '9000', '--host', '127.0.0.1']);
+    expect(helper.javaArguments('/verified/jar')).toEqual(['-Xmx512m', oneWorker, '-jar', '/verified/jar', '--port', '9000', '--host', '127.0.0.1']);
     const env = { JAVA_TOOL_OPTIONS: '-Xmx1g', JDK_JAVA_OPTIONS: 'x', _JAVA_OPTIONS: 'x', KEEP: 'yes' }; expect(helper.javaEnvironment(env)).toEqual({ KEEP: 'yes' }); expect(env.JAVA_TOOL_OPTIONS).toBe('-Xmx1g');
 });
 it('helper import is require-safe and unknown CLI arguments fail without starting a runtime', () => {
@@ -289,7 +299,7 @@ it.each([512, 1024])('launch ពិតផ្ញើ heap%s ទៅ spawn ដោយ
         await handle.spawned; expect(await handle.exit).toEqual({ code: 0, signal: null });
         expect(calls).toHaveLength(1);
         expect(calls[0].command).toBe('java');
-        expect(calls[0].args).toEqual(['-Xmx' + heap + 'm', '-jar', '/verified/emulator.jar', '--port', '9000', '--host', '127.0.0.1']);
+        expect(calls[0].args).toEqual(['-Xmx' + heap + 'm', oneWorker, '-jar', '/verified/emulator.jar', '--port', '9000', '--host', '127.0.0.1']);
         expect(calls[0].options.env).toEqual({ KEEP: 'yes' });
         expect(calls[0].options.shell).toBe(false); expect(calls[0].options.detached).toBe(false);
         expect(calls[0].options.stdio[0]).toBe('ignore');

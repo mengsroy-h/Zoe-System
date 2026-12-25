@@ -1,0 +1,36 @@
+dbgwk webkit LAB_DEVICES=iphone,iphone-se,ipad
+dbgwk2 webkit
+dbgwk2 firefox
+circle webkit LAB_PART=0/2
+circle webkit LAB_PART=1/2
+circle firefox LAB_PART=0/2
+circle firefox LAB_PART=1/2
+hw webkit LAB_PART=0/4
+hw webkit LAB_PART=1/4
+hw webkit LAB_PART=2/4
+hw webkit LAB_PART=3/4
+hw firefox LAB_PART=0/3
+hw firefox LAB_PART=1/3
+hw firefox LAB_PART=2/3
+upgrade webkit LAB_SEED=1
+slow webkit LAB_BACKEND=supabase
+slow webkit LAB_BACKEND=firebase,LAB_RTT=300
+slow firefox LAB_BACKEND=supabase
+race webkit LAB_BACKEND=firebase,LAB_SEED=202,LAB_STEPS=40
+race webkit LAB_BACKEND=firebase,LAB_SEED=204,LAB_STEPS=40
+race webkit LAB_BACKEND=firebase,LAB_SEED=206,LAB_STEPS=40
+race webkit LAB_BACKEND=supabase,LAB_SEED=208,LAB_STEPS=40
+race webkit LAB_BACKEND=supabase,LAB_SEED=210,LAB_STEPS=40
+race webkit LAB_BACKEND=firebase,LAB_SEED=203,LAB_STEPS=40
+books webkit LAB_BACKEND=firebase,LAB_SEED=202,LAB_STEPS=60
+books webkit LAB_BACKEND=firebase,LAB_SEED=204,LAB_STEPS=60
+books webkit LAB_BACKEND=supabase,LAB_SEED=201,LAB_STEPS=60
+books webkit LAB_BACKEND=supabase,LAB_SEED=203,LAB_STEPS=60
+storm webkit LAB_BACKEND=supabase,LAB_SEED=202,LAB_STEPS=15
+storm webkit LAB_BACKEND=firebase,LAB_SEED=203,LAB_STEPS=15
+storm firefox LAB_BACKEND=supabase,LAB_SEED=204,LAB_STEPS=15
+storm firefox LAB_BACKEND=firebase,LAB_SEED=205,LAB_STEPS=15
+storm webkit LAB_BACKEND=supabase,LAB_SEED=301,LAB_STEPS=8,LAB_OPS=restore,LAB_RELOAD=1
+storm webkit LAB_BACKEND=firebase,LAB_SEED=302,LAB_STEPS=8,LAB_OPS=restore,LAB_RELOAD=1
+storm webkit LAB_BACKEND=supabase,LAB_SEED=201,LAB_STEPS=14,LAB_OPS=scan
+storm webkit LAB_BACKEND=firebase,LAB_SEED=202,LAB_STEPS=14,LAB_OPS=scan

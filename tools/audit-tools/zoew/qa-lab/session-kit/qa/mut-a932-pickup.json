@@ -1,0 +1,15 @@
+[
+["moved barcodes are not asked", "const anywhere = moved ? [...(historyItems || []), ...(trashItems || [])] : [];", "const anywhere = [];"],
+["moved barcodes are always asked", "const anywhere = moved ? [...(historyItems || []), ...(trashItems || [])] : [];", "const anywhere = [...(historyItems || []), ...(trashItems || [])];"],
+["only rows", "const anywhere = moved ? [...(historyItems || []), ...(trashItems || [])] : [];", "const anywhere = moved ? [...(historyItems || [])] : [];"],
+["only the bin", "const anywhere = moved ? [...(historyItems || []), ...(trashItems || [])] : [];", "const anywhere = moved ? [...(trashItems || [])] : [];"],
+["no guard for missing views", "const anywhere = moved ? [...(historyItems || []), ...(trashItems || [])] : [];", "const anywhere = moved ? [...historyItems, ...trashItems] : [];"],
+["only closed ones elsewhere", "anywhere.some((item) => holds(item, key, false))", "anywhere.some((item) => holds(item, key, true))"],
+["an unknown transition asks elsewhere", "truth.history, truth.trash, !transitionUnknown) : [];", "truth.history, truth.trash, true) : [];"],
+["a proven transition does not ask elsewhere", "truth.history, truth.trash, !transitionUnknown) : [];", "truth.history, truth.trash, false) : [];"],
+["closed marks are settled too", ".filter((mark) => !mark.closed && collectedDayHoldingKey(mark.key)).map((mark) => mark.key);", ".filter((mark) => collectedDayHoldingKey(mark.key)).map((mark) => mark.key);"],
+["also without a visible entry", ".filter((mark) => !mark.closed && collectedDayHoldingKey(mark.key)).map((mark) => mark.key);", ".filter((mark) => !mark.closed).map((mark) => mark.key);"],
+["the unproven restore settles nothing", "if (uncounted.length) await settlePickupCollected(stored, [[stored.item, uncounted]], resumeIsCurrent);", ""],
+["the unproven restore always settles", "if (uncounted.length) await settlePickupCollected(stored, [[stored.item, uncounted]], resumeIsCurrent);", "await settlePickupCollected(stored, [[stored.item, uncounted]], resumeIsCurrent);"],
+["the unproven restore forgets the hold", "                    if (!proven) {\n                        patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });\n                        const uncounted", "                    if (!proven) {\n                        const uncounted"]
+]

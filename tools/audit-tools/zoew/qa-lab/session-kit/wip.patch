@@ -137,7 +137,7 @@ index 7e2ec7e..7e3a3f7 100644
      appLockToggleText: 'បិទ',
      appLockToggleOn: false,
 diff --git a/ZoeW/src/domain/cleanup.ts b/ZoeW/src/domain/cleanup.ts
-index ed7596b..aeddc19 100644
+index ed7596b..7292788 100644
 --- a/ZoeW/src/domain/cleanup.ts
 +++ b/ZoeW/src/domain/cleanup.ts
 @@ -25,7 +25,7 @@ import { ZTO_STATUS_TTL_MS, loadZtoPickupStatusOnce, ztoAbandonCleanupIsHeld, zt
@@ -149,31 +149,35 @@ index ed7596b..aeddc19 100644
  import { transactionOutcomeUnknown } from '../services/tx-outcome';
  import { recalcItemMoneyFromBarcodes } from '../ui/modal-stack';
  import { beginTrashClaim, claimTrashBarcodes, pendingTrashClaims, releaseLeftoverTrashClaims, trashClaimHeldByOther, trashClaimOwned } from './trash-claim';
-@@ -1801,6 +1801,8 @@ let deletedCleanupCursor = null;
+@@ -1801,6 +1801,9 @@ let deletedCleanupCursor = null;
  export const PURGE_DEDUCTION_RETRY_MS = 10 * 60 * 1000;
  export const PURGE_DEDUCTION_RETRY_MAX_MS = 6 * 60 * 60 * 1000;
  export const purgeDeductionWaits = new Map();
-+export const TRASH_PURGE_ROW_MAX_MS = 90000;
++const TRASH_PURGE_ROW_MAX_MS = 90000;
++const PURGE_HOLD_NOTICE_MS = 30000;
 +const purgeHolds = new Map();
  
  function purgeDeductionWaitKey(item) {
      return item.id + '|' + item.deletedAt;
-@@ -1852,6 +1854,14 @@ export function notePurgeDeductionHeld(owner, item) {
+@@ -1852,6 +1855,17 @@ export function notePurgeDeductionHeld(owner, item) {
      notePurgeDeductionWait(owner, item, 'held');
  }
  
 +function holdTrashPurge(owner, item) {
 +    const key = purgeDeductionWaitKey(item);
-+    const prior = purgeHolds.get(key);
-+    const tell = !!prior && ![...purgeHolds.values()].some(hold => hold.gap);
-+    purgeHolds.set(key, { owner, at: Date.now(), gap: prior ? Math.min(prior.gap * 2 || PURGE_DEDUCTION_RETRY_MS, PURGE_DEDUCTION_RETRY_MAX_MS) : 0 });
-+    if (tell) showToast('⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប។ ទិន្នន័យនៅរង់ចាំ Sync។');
++    if (!purgeHolds.has(key)) purgeHolds.set(key, { owner, since: Date.now(), at: 0, gap: 0 });
++    const hold = purgeHolds.get(key);
++    if (elapsedSince(hold.since) < PURGE_HOLD_NOTICE_MS) return;
++    const told = [...purgeHolds.values()].some(other => other.gap);
++    hold.at = Date.now();
++    hold.gap = Math.min(hold.gap * 2 || PURGE_DEDUCTION_RETRY_MS, PURGE_DEDUCTION_RETRY_MAX_MS);
++    if (!told) showToast('⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប។ ទិន្នន័យនៅរង់ចាំ Sync។');
 +}
 +
  function deletedCleanupCurrent(owner) {
      return !!owner && owner.db === firebaseState.db && owner.sdk === firebaseState.fb && owner.generation === firebaseState.authGeneration
          && owner.uid === firebaseState.auth?.currentUser?.uid && owner.scope === liveShopScope();
-@@ -1884,48 +1894,51 @@ export async function runAutomaticDeletedCleanup() {
+@@ -1884,48 +1898,50 @@ export async function runAutomaticDeletedCleanup() {
  
      if (!candidates.length) return;
  
@@ -252,7 +256,6 @@ index ed7596b..aeddc19 100644
 +            if (!current()) return;
 +            if (done === false) holdTrashPurge(owner, candidate.source);
 +            if (!done) continue;
-+            purgeHolds.delete(purgeDeductionWaitKey(candidate.source));
 +            const captured = JSON.stringify(candidate.source);
 +            dataState.deletedItems = dataState.deletedItems.filter(item => item.id !== candidate.id || JSON.stringify(item) !== captured);
 +        }
@@ -398,7 +401,7 @@ index 581b5c3..6cf2a03 100644
      let result;
      try {
 diff --git a/ZoeW/src/services/supabase-rtdb.ts b/ZoeW/src/services/supabase-rtdb.ts
-index d11064f..d673013 100644
+index d11064f..7d4c9ec 100644
 --- a/ZoeW/src/services/supabase-rtdb.ts
 +++ b/ZoeW/src/services/supabase-rtdb.ts
 @@ -129,13 +129,12 @@ export function toCanonical(value, where, depth?) {
@@ -432,11 +435,11 @@ index d11064f..d673013 100644
      return Object.keys(base).length ? base : null;
  }
  
-+function sameNode(a, b) {
++function sameDocNode(a, b) {
 +    if (a === b) return true;
 +    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
 +    const keys = Object.keys(a);
-+    return keys.length === Object.keys(b).length && keys.every((key) => sameNode(a[key], b[key]));
++    return keys.length === Object.keys(b).length && keys.every((key) => sameDocNode(a[key], b[key]));
 +}
 +
  function cloneCanonical(node) {
@@ -456,7 +459,7 @@ index d11064f..d673013 100644
          const entry = docs && docs.get(key);
          if (entry && seq < entry.s) return false;
 -        if (entry && seq === entry.s && seq > 0 && canonicalJson(entry.v) === canonicalJson(value)) return false;
-+        if (entry && seq === entry.s && seq > 0 && sameNode(entry.v, value)) return false;
++        if (entry && seq === entry.s && seq > 0 && sameDocNode(entry.v, value)) return false;
          if (!docs) { docs = new Map(); target.set(root, docs); }
          if (value === null) docs.set(key, { v: null, s: seq });
          else docs.set(key, { v: value, s: seq });
@@ -466,7 +469,7 @@ index d11064f..d673013 100644
          const node = sbRangeNode(valueAt(l.path, getDoc), l.range);
 -        const json = canonicalJson(node);
 -        if (l.fired && json === l.last) return;
-+        if (l.fired && sameNode(node, l.last)) return;
++        if (l.fired && sameDocNode(node, l.last)) return;
          l.fired = true;
 -        l.last = json;
 -        try { l.cb(new SbSnapshot(l.ref, cloneCanonical(node))); } catch (e) { hooks.onListenerError(e); }
@@ -484,6 +487,19 @@ index d11064f..d673013 100644
              }
              if (!closed && epoch === sessionEpoch && row.scope === authScope && row.topic === tenantTopic) noteServerTime(data.now, t0, wallStarted);
          } catch (error) {
+diff --git a/tools/audit-tools/cleanup-clock-guard-test.js b/tools/audit-tools/cleanup-clock-guard-test.js
+index c14c9ec..82e8555 100644
+--- a/tools/audit-tools/cleanup-clock-guard-test.js
++++ b/tools/audit-tools/cleanup-clock-guard-test.js
+@@ -217,6 +217,8 @@ function buildWorld(opts) {
+         extractFn(src, 'barcodeAbandonBasis'),
+         extractFn(src, 'itemAbandonRipeAt'),
+         extractFn(src, 'trashRetentionMs'),
++        ...['TRASH_PURGE_ROW_MAX_MS', 'PURGE_HOLD_NOTICE_MS', 'PURGE_DEDUCTION_RETRY_MS', 'PURGE_DEDUCTION_RETRY_MAX_MS', 'purgeHolds'].map((name) => extractConst(src, name)),
++        ...['elapsedSince', 'purgeDeductionWaitKey', 'samePurgeOwner', 'holdTrashPurge'].map((name) => extractFn(src, name)),
+         extractFn(src, 'runAutomaticDeletedCleanup'),
+         'globalThis.__seed = (h, t) => { scanHistory = h; deletedItems = t; };',
+         'globalThis.__handshake = (offset) => {',
 diff --git a/tools/audit-tools/cleanup-purge-checker-contract.cjs b/tools/audit-tools/cleanup-purge-checker-contract.cjs
 index 6673ba7..9f5a0ee 100644
 --- a/tools/audit-tools/cleanup-purge-checker-contract.cjs
@@ -499,6 +515,18 @@ index 6673ba7..9f5a0ee 100644
          showToast() {},
          purgeDeductionWaits: new Map(),
          purgeDeductionWaitKey: () => 'checker-purge',
+diff --git a/tools/audit-tools/clock-hygiene.js b/tools/audit-tools/clock-hygiene.js
+index 307081e..24734e8 100644
+--- a/tools/audit-tools/clock-hygiene.js
++++ b/tools/audit-tools/clock-hygiene.js
+@@ -126,6 +126,7 @@ const LOCAL_CLOCK_OK = {
+         pruneZtoTrashMode: 'ត្រាពេលនៃជុំសម្អាតត្រារបៀបធុងសំរាមហាងដែលចាស់ជាង `ZTO_TRASH_MODE_ACTIVE_MS` (`ztoTrashModePrunedAt`) — ពិដានល្បឿន local សុទ្ធសាធ (≤ `ZTO_TRASH_MODE_PRUNE_MAX` សោ / `ZTO_TRASH_MODE_RETRY_MS`) វាស់តាម elapsedSince() · ការសម្រេចថាត្រាចាស់ប្រើ getServerNow() ដែលទុកចិត្តបាន (`cleanupClockIsTrustworthy()`) ➜ មិនប៉ះ retention ឬលុយ',
+         runZtoStatusSweep: 'ត្រាពេលនៃជុំបោស ZTO ចុងក្រោយ — ពិដានល្បឿន local សុទ្ធសាធ (មិនប៉ះ retention ឬលុយ) ហើយវាស់តាម elapsedSince() ➜ ⛔ វា **ត្រូវតែ** ជា Date.now() មិនមែន getServerNow(): មូលដ្ឋានលាយគ្នាធ្វើឲ្យ elapsedSince() ត្រឡប់ Infinity ➜ ពិដានរលាយ (`clock-basis-test.js`)',
+         notePickupCommitRefused: 'ត្រាពេលការសរសេរ «យករួច» ដែល rules បដិសេធដល់ពិដាន (A657 · `commitRefusedAt` ក្នុង journal លើឧបករណ៍) — គម្លាតសាកម្តងទៀត local (`PICKUP_COMMIT_REFUSED_RETRY_MS` ១០ នាទី) វាស់តាម `elapsedSince()` (ថយក្រោយ ➜ Infinity ➜ សាកម្តងទៀត) · មិនសរសេរទៅ server · មិនប៉ះ retention ឬលុយ',
++        holdTrashPurge: 'ត្រាពេលនៃជួរធុងសំរាមដែល purge មិនទាន់លុបបាន (A942 · `purgeHolds`) ៖ `since` = លើកដំបូង (ប្រាប់ក្រោយ `PURGE_HOLD_NOTICE_MS`) · `at` = លើកចុងក្រោយ (គម្លាត `PURGE_DEDUCTION_RETRY_MS` កើនទ្វេ) — ពិដានល្បឿន local ក្នុង memory សុទ្ធសាធ មិនប៉ះ retention ឬលុយ ហើយវាស់តាម elapsedSince() ➜ ថយក្រោយ = Infinity = សាកភ្លាម',
+         notePurgeDeductionWait: 'ត្រាពេលនៃការដកដែល purge ធ្វើជំនួស (A522 · `purgeDeductionWaits`) មិនចុះ — ពិដានល្បឿនព្យាយាមម្តងទៀត local សុទ្ធសាធ (`PURGE_DEDUCTION_RETRY_MS` កើនទ្វេ) វាស់តាម elapsedSince() ➜ ថយក្រោយ = Infinity = ព្យាយាមភ្លាម · មិនប៉ះ retention ឬប្រាក់ (rules + keyed event សម្រេច)',
+         notePriceOperationsStuck: 'ត្រាពេលដែលឧបករណ៍នេះឃើញ marker ការកែតម្លៃនីមួយៗលើកដំបូង (`priceOperationSeen`) — grace មុន resume (`PRICE_RESUME_GRACE_MS`) និងមុនបង្ហាញផ្លូវចេញម្ចាស់ (`PRICE_EXIT_GRACE_MS`) local សុទ្ធសាធ វាស់តាម elapsedSince() ➜ ថយក្រោយ = Infinity = មិនរង់ចាំ · មិនប៉ះប្រាក់ (rules + commit atomic សម្រេចម្តងគត់ · A526)',
+         attemptDbListenerRecovery: 'ពិដានល្បឿននៃការស្តារ listener — local',
 diff --git a/tools/audit-tools/emu/supabase-adapter-parity-test.js b/tools/audit-tools/emu/supabase-adapter-parity-test.js
 index 227a546..5733f66 100644
 --- a/tools/audit-tools/emu/supabase-adapter-parity-test.js
@@ -514,6 +542,108 @@ index 227a546..5733f66 100644
      await step('empty object ➜ null', () => api.set(api.ref('sbp_t1/f'), {}));
      await step('nested nulls/empties', () => api.set(api.ref('sbp_t1/g'), { x: null, y: {}, z: { w: null } }));
      await step('increment new', () => api.set(api.ref('sbp_t1/h/count'), api.increment(2)));
+diff --git a/tools/audit-tools/restore-marker-hygiene-test.js b/tools/audit-tools/restore-marker-hygiene-test.js
+index 02d81b4..1d9171e 100644
+--- a/tools/audit-tools/restore-marker-hygiene-test.js
++++ b/tools/audit-tools/restore-marker-hygiene-test.js
+@@ -106,7 +106,7 @@ const FNS = ['safeStoreGet', 'safeStoreSet', 'safeStoreRemove', 'barcodeEntriesO
+     'generateUniqueId', 'retryAsync', 'cloneRestoreItem', 'isActiveRestoreClaim', 'cleanupJournalScope',
+     'saveSingleDeletedItemToFirebase', 'restoreClaimedItemToScanHistory', 'clearStaleRestoreMarkers',
+     'releaseStaleRestoreClaimForPurge', 'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerDedOf', 'ledgerDedValue', 'ledgerCarryDed', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'txRestUrl', 'txReadServerValue', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult', 'resolveCleanupSlot', 'claimCleanupTrashSlot', 'ensureBarcodeArrayForItem', 'collectedSettleHolds', 'collectedSettleHeld', 'beginCleanupOperation', 'releaseCleanupOperation', 'claimAndCleanupItem', 'runAutomaticCleanupRules', 'memoBarcodeHold',
+-    'collectItemBarcodes', 'trashRetentionMs', 'runAutomaticDeletedCleanup', 'ledgerNumber',
++    'collectItemBarcodes', 'trashRetentionMs', 'purgeDeductionWaitKey', 'samePurgeOwner', 'holdTrashPurge', 'runAutomaticDeletedCleanup', 'ledgerNumber',
+     'getZtoTrashMode', 'ztoTrashModeOf', 'getShopZtoTrashMode', 'getManualZtoTrashMode', 'lastSeenShopZtoTrashMode', 'effectiveZtoTrashMode', 'shopZtoTrashMode', 'lookupApiIsZto', 'lookupApiIsPalm', 'stampTrashPolicy', 'barcodeZtoSigned'];
+ // មានតែក្នុងកំណែថ្មី (2.18.0) ឬកំណែចាស់ — ស្រង់អ្វីដែលមាន
+ const OPTIONAL_FNS = ['deleteMultipleDeletedItemsFromFirebase', 'cleanupPartialTrashId', 'trashSlotSharesClaim'];
+@@ -176,7 +176,7 @@ function buildWorld(store, now) {
+         })
+     };
+     const context = vm.createContext({ ztoState: { ztoTrashMode: { state: 'off', palmAt: 0, cookieAt: 0, failedAt: 0 }, ztoTrashModeWrote: { palmAt: 0, cookieAt: 0 } }, ZTO_TRASH_MODE_ACTIVE_MS: 7 * 24 * 60 * 60 * 1000, 
+-        crypto: require('crypto').webcrypto, TextEncoder, console: auditConsole, queueMicrotask, setTimeout, clearTimeout, Promise, Math, Date: class extends Date { static now() { return world.now; } }, JSON, window: {},
++        crypto: require('crypto').webcrypto, TextEncoder, console: auditConsole, queueMicrotask, performance, setTimeout, clearTimeout, Promise, Math, Date: class extends Date { static now() { return world.now; } }, JSON, window: {},
+         db: { app: { options: { databaseURL: 'https://marker-fixture.invalid' } } }, fb, authGeneration: 0, appLocalStore,
+         auth: { currentUser: { uid: 'fixture-user' } }, isInitializingFirebase: false,
+         dataState: { pickupPendingVersion: 0 }, dailyPickupData: {},
+@@ -216,7 +216,7 @@ function buildWorld(store, now) {
+         // ⛔ កូនសោដែលការការពារ marker សួរ — ត្រូវជាកូនសោ **ដដែល** ដែល
+         // `initDatabaseListeners()` ដាក់ចូល Set (មើល `listener-pending-key-test.js`)។
+         "const DB_LISTENER_KEY_DELETED = 'deleted';", 'const activeRestoreClaims = new Map();',
+-        'let deletedCleanupInFlight = false;',
++        'let deletedCleanupInFlight = false;', ...['TRASH_PURGE_ROW_MAX_MS', 'PURGE_HOLD_NOTICE_MS', 'PURGE_DEDUCTION_RETRY_MS', 'PURGE_DEDUCTION_RETRY_MAX_MS', 'purgeHolds'].map((name) => extractConst(src, name)),
+         ...FNS.map((n) => extractFn(src, n)),
+         ...OPTIONAL_FNS.map((n) => extractFnOptional(src, n)).filter(Boolean),
+         'globalThis.api = { runAutomaticCleanupRules, claimAndCleanupItem, clearStaleRestoreMarkers, releaseStaleRestoreClaimForPurge, stripHistoryOnlyMarkers, itemHasRestoreMarkers, runAutomaticDeletedCleanup };'
+diff --git a/tools/audit-tools/returned-trash-retention-test.js b/tools/audit-tools/returned-trash-retention-test.js
+index 3ea0fb8..fe944a2 100644
+--- a/tools/audit-tools/returned-trash-retention-test.js
++++ b/tools/audit-tools/returned-trash-retention-test.js
+@@ -113,6 +113,7 @@ function build(items, ledgerDays, ledgerMonths, exitState = 'failed') {
+         Map,
+         setTimeout,
+         clearTimeout,
++        performance,
+         window: {},
+         deletedItems: JSON.parse(JSON.stringify(items)),
+         deletedCleanupInFlight: false,
+@@ -173,7 +174,10 @@ function build(items, ledgerDays, ledgerMonths, exitState = 'failed') {
+         constant('PURGE_DEDUCTION_RETRY_MS'),
+         constant('PURGE_DEDUCTION_RETRY_MAX_MS'),
+         constant('purgeDeductionWaits'),
+-        ...['purgeDeductionWaitKey', 'samePurgeOwner', 'notePurgeDeductionWait', 'settlePurgeDeduction', 'notePurgeDeductionHeld'].map(balancedFunction),
++        constant('TRASH_PURGE_ROW_MAX_MS'),
++        constant('PURGE_HOLD_NOTICE_MS'),
++        constant('purgeHolds'),
++        ...['purgeDeductionWaitKey', 'samePurgeOwner', 'holdTrashPurge', 'notePurgeDeductionWait', 'settlePurgeDeduction', 'notePurgeDeductionHeld'].map(balancedFunction),
+         balancedFunction('runAutomaticDeletedCleanup'),
+         'globalThis.__run = runAutomaticDeletedCleanup;',
+         'globalThis.__items = () => deletedItems;',
+diff --git a/tools/audit-tools/state-hygiene.js b/tools/audit-tools/state-hygiene.js
+index 6d53148..619356a 100644
+--- a/tools/audit-tools/state-hygiene.js
++++ b/tools/audit-tools/state-hygiene.js
+@@ -266,7 +266,7 @@ const CONTAINERS = {
+             + 'livePriceTokens activeScans recoveryAttempts attemptOutcomes scanEvidenceLive scanEvidenceLocks pickupIntentsLive pickupLocks pickupOwners activeJobs busyActions exporting nativePaths connectionLeases txResolvingPaths'],
+         ['id ចៃដន្យនៃការស្កេនដែល App ដឹងថាមិនបានផ្ញើ (A842) ៖ ត្រូវរស់ឆ្លងការចាកចេញ ទើបការស្តាររបស់គណនីនោះបិទភស្តុតាងបាន · គ្មាន Barcode ឬប្រាក់', 'unsentScans'],
+         ['Promise ឬសោនៃជុំដែលកំពុងរត់ ៖ ម្ចាស់ផ្ទៀង db និង generation', 'cleanupResumeBarrier pickupCleanupBatch palmSignCameraStart shopDeviceLabelSaving'],
+-        ['ម៉ោងឃើញលើកដំបូងតាម token/id ចៃដន្យ ៖ គ្មានលេខទូរស័ព្ទ ឬប្រាក់', 'purgeDeductionWaits priceOperationSeen receiptConfirmedAt'],
++        ['ម៉ោងឃើញលើកដំបូងតាម token/id ចៃដន្យ ៖ គ្មានលេខទូរស័ព្ទ ឬប្រាក់', 'purgeDeductionWaits purgeHolds priceOperationSeen receiptConfirmedAt'],
+         ['ម៉ោងជួលនៃការងារ Sign ដែលការចាក់សោ App បានកាត់ ៖ key ជា hash ហើយប្រើតែពេលម៉ោងជួលលើថាសដូចគ្នា · គ្មាន Barcode ឬប្រាក់', 'endedLeases'],
+         ['path ដែលបានរាយការណ៍ម្ដង មានពិដាន ២០០', 'txOutcomeUnknownReported'],
+         ['លំដាប់បន្ថែម key «យករួច» មានពិដាន ៖ ប្រៀបធៀបតែលើលំដាប់កើន', 'pickupKeyLastAdd'],
+diff --git a/tools/audit-tools/write-stall-guard-test.js b/tools/audit-tools/write-stall-guard-test.js
+index 8c05410..5b8b342 100644
+--- a/tools/audit-tools/write-stall-guard-test.js
++++ b/tools/audit-tools/write-stall-guard-test.js
+@@ -91,7 +91,8 @@ const missing = NEEDED.filter((n) => !extractFn(src, n));
+ ok('រកឃើញ function ដែលត្រូវវាស់ ' + NEEDED.length, missing.length === 0, { missing: missing });
+ 
+ const NEEDED_CONSTS = ['DB_OP_TIMEOUT_MS', 'TRASH_RETENTION_MS', 'RETURNED_TRASH_RETENTION_MS',
+-    'REGISTRY_RELEASE_RETRY_MAX', 'REGISTRY_RELEASE_QUEUE_MAX', 'TRASH_WRITE_SLOW_NOTICE_MS'];
++    'REGISTRY_RELEASE_RETRY_MAX', 'REGISTRY_RELEASE_QUEUE_MAX', 'TRASH_WRITE_SLOW_NOTICE_MS',
++    'TRASH_PURGE_ROW_MAX_MS', 'PURGE_HOLD_NOTICE_MS', 'PURGE_DEDUCTION_RETRY_MS', 'PURGE_DEDUCTION_RETRY_MAX_MS', 'purgeHolds'];
+ const cmissing = NEEDED_CONSTS.filter((n) => !extractConst(src, n));
+ ok('រកឃើញថេរដែលត្រូវវាស់ ' + NEEDED_CONSTS.length, cmissing.length === 0, { missing: cmissing });
+ 
+@@ -160,7 +161,7 @@ function refreshCurrentHistoryView() {}
+            'releaseBarcodesInRegistry', 'trashRetentionMs', 'isActiveRestoreClaim',
+            'releaseStaleRestoreClaimForPurge', 'itemHasRestoreMarkers', 'dbListenerViewIsStale',
+            'runAutomaticDeletedCleanup', 'clearStaleRestoreMarkers',
+-           'safeStoreGet', 'shopScope', 'liveShopScope', 'deletedCleanupCurrent', 'txRestUrl', 'ledgerNumber', 'ledgerDedOf', 'cleanupEventAt', 'cleanupScanDateOf']
++           'safeStoreGet', 'shopScope', 'liveShopScope', 'deletedCleanupCurrent', 'purgeDeductionWaitKey', 'samePurgeOwner', 'holdTrashPurge', 'txRestUrl', 'ledgerNumber', 'ledgerDedOf', 'cleanupEventAt', 'cleanupScanDateOf']
+             .map(fnSource).join('\n')
+         + `
+ globalThis.__setFb = (impl) => { fb = impl; };
+@@ -481,7 +482,9 @@ async function testClockAdmissionFixture() {
+             const purgeCurrentBody = extractFn(src, 'deletedCleanupCurrent') || '';
+             const transport = extractFn(src, 'purgeTrashWithRegistry') || '';
+             ok('សម្អាតស្វ័យប្រវត្តិប្រើ atomic purge ជាមួយម្ចាស់ដដែល', await cleanupPurgeOwnerContract(purgeBody, purgeCurrentBody));
+-            ok('ពិដានត្រូវចាប់មុនសំណើក្នុងជុំ', /await dbOp\(Promise\.resolve\(\)\.then\(async/.test(purgeBody));
++            ok('ពិដានត្រូវចាប់មុនសំណើនៃជួរនីមួយៗ', /await withTimeout\(Promise\.resolve\(\)\.then\(async/.test(purgeBody)
++                && /\}\), TRASH_PURGE_ROW_MAX_MS, 'Trash purge stalled'\);/.test(purgeBody) && (purgeBody.match(/await purgeTrashWithRegistry\(/g) || []).length === 2);
++            ok('ជុំមួយលែងចាប់ផ្តើមជួរថ្មីក្រោយពិដាន DB_OP_TIMEOUT_MS', /for \(const candidate of due\) \{\s*if \([^\n]*performance\.now\(\) - startedAt >= DB_OP_TIMEOUT_MS\) return;/.test(purgeBody));
+             ok('ចម្លើយចាស់មិនដោះសោម្ចាស់ថ្មី', /finally[\s\S]*deletedCleanupOwner === owner/.test(purgeBody));
+             ok('សំណើ atomic purge ឆ្លងពិដាន និងត្រូវផ្ទៀង receipt ក្រោយសរសេរ',
+                 /await dbOp\(owner\.sdk\.update/.test(transport) && /const settled = await receiptState\(\)/.test(transport));
 diff --git a/tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts b/tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts
 index 68d61b2..e87fe58 100644
 --- a/tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts
@@ -1202,10 +1332,10 @@ index 0000000..74ff374
 +});
 diff --git a/tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts b/tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts
 new file mode 100644
-index 0000000..3f6ef6f
+index 0000000..cb2c8bc
 --- /dev/null
 +++ b/tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,246 @@
 +import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 +import { dataState, firebaseState } from '../../../../ZoeW/src/core/state';
 +import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
@@ -1330,6 +1460,30 @@ index 0000000..3f6ef6f
 +        expect(at).toEqual([0, 1, 12, 33, 74]);
 +        expect(told).toEqual([1]);
 +        expect(ids()).toEqual(['held']);
++        const hours: number[] = [];
++        for (let quarter = 0; quarter < 4 * 48; quarter++) {
++            const before = calls.length;
++            await tick();
++            if (calls.length > before) hours.push(quarter / 4);
++            await vi.advanceTimersByTimeAsync(14 * MINUTE);
++        }
++        const gaps = hours.slice(1).map((hour, i) => hour - hours[i]!);
++        expect(Math.max(...gaps)).toBeLessThanOrEqual(6.25);
++        expect(gaps.slice(-3).every((gap) => gap >= 6)).toBe(true);
++        expect(said()).toEqual([]);
++    });
++
++    it.each(['REST បរាជ័យ', 'server ឆ្លើយថាសោនៅរារាំង'])('⛔ សោស្តារចាស់ដែលដោះមិនបាន (%s) ➜ រង់ចាំដូចជួរលុបមិនបាន (មិនហៅ purge)', async (kind) => {
++        const claim = { token: 't', claimedAt: 1, targetId: 'x' };
++        const stuck = vi.spyOn(firebaseState.fb as any, 'get').mockImplementation(async () => {
++            if (kind === 'REST បរាជ័យ') throw new Error('REST');
++            return { val: () => ({ restoreClaim: claim, restoreBlocked: true }) };
++        });
++        dataState.deletedItems = [row('claimed', { restoreClaim: claim })] as any;
++        for (let minute = 0; minute < 6; minute++) await tick();
++        expect(calls).toEqual([]);
++        expect(said()).toHaveLength(1);
++        expect(stuck.mock.calls.length).toBe(2);
 +    });
 +
 +    it('⛔ ជួរដែលរង់ចាំមិនបង្អង់ជួរផ្សេង · ពេលវាលុបបាន ➜ ចេញពីបញ្ជី ហើយលើកក្រោយអាចប្រាប់ម្តងទៀត', async () => {
@@ -1352,6 +1506,18 @@ index 0000000..3f6ef6f
 +        expect(said()).toEqual([]);
 +        await tick();
 +        expect(said()).toHaveLength(1);
++    });
++
++    it('⛔ បញ្ជីធុងសំរាមប្តូរញឹក (ជុំថ្មីរាល់វិនាទី) ➜ បញ្ហាបណ្តោះអាសន្ន ១០ វិ. គ្មានសារ ហើយលុបបានភ្លាម មិនរង់ចាំ ១០ នាទី', async () => {
++        dataState.deletedItems = [row('brief')] as any;
++        answers.set('brief', after(300, false));
++        for (let second = 0; second < 10; second++) { trust(); void runAutomaticDeletedCleanup(); await vi.advanceTimersByTimeAsync(1000); }
++        expect(calls).toHaveLength(10);
++        expect(said()).toEqual([]);
++        answers.set('brief', after(300, true));
++        trust(); void runAutomaticDeletedCleanup(); await vi.advanceTimersByTimeAsync(1000);
++        expect(ids()).toEqual([]);
++        expect(said()).toEqual([]);
 +    });
 +
 +    it('ជួរច្រើនលុបមិនបាន ➜ សារតែមួយ មិនមែនមួយជួរម្តង', async () => {
@@ -1393,6 +1559,27 @@ index 0000000..3f6ef6f
 +        await tick();
 +        expect(calls).toEqual(['x', 'x']);
 +        expect(ids()).toEqual([]);
++    });
++
++    it('⛔ វគ្គត្រូវផ្ទៀងម្តងទៀតនៅពាក់កណ្តាលជុំ ➜ ជួរបន្ទាប់មិនចាប់ផ្តើម សូម្បីការដោះសោស្តារចាស់', async () => {
++        const reads = vi.spyOn(firebaseState.fb as any, 'get');
++        dataState.deletedItems = [row('first'), row('claimed', { restoreClaim: { token: 't', claimedAt: 1, targetId: 'x' } })] as any;
++        answers.set('first', async () => { await after(300, true)(); firebaseState.sessionExpiryCheck = 'pending'; return true; });
++        await tick();
++        expect(calls).toEqual(['first']);
++        expect(reads).not.toHaveBeenCalled();
++        expect(said()).toEqual([]);
++        expect(dataState.deletedCleanupInFlight).toBe(false);
++    });
++
++    it('⛔ វគ្គប្តូរពេលសាកលើកទី ២ ➜ សាររបស់វគ្គមុនមិនបង្ហាញលើវគ្គថ្មី', async () => {
++        dataState.deletedItems = [row('x')] as any;
++        answers.set('x', after(300, false));
++        await tick();
++        answers.set('x', async () => { await after(300, true)(); firebaseState.authGeneration++; return false; });
++        await tick();
++        expect(calls).toEqual(['x', 'x']);
++        expect(said()).toEqual([]);
 +    });
 +});
 diff --git a/tools/audit-tools/zoew/tests/trash-retry-session.test.ts b/tools/audit-tools/zoew/tests/trash-retry-session.test.ts

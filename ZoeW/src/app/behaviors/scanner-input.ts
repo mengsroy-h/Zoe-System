@@ -235,6 +235,10 @@ function nextBurst(path: BurstPath, ch: string, at: number, alone: boolean): Sca
     };
 }
 
+function runIsCode({ sure, total }: ScanBurst): boolean {
+    return sure && total >= SCANNER_SURE_CHARS;
+}
+
 function suffixEndsScan(at: number): boolean {
     const { path, count, total, trust, sure } = scanBurst;
     const gap = at - scanBurst.at;
@@ -616,20 +620,21 @@ export function noteScannerKeyDown(e: KeyboardEvent): void {
         return;
     }
     const ch = scannerKeyChar(e);
-    if (!ch || (ch !== e.key && SEARCH_FIELDS.includes(target))) {
+    if (!ch) {
         if (!BURST_KEEP_KEYS.has(e.key)) forgetScanBurst();
         return;
     }
+    const ownLetter = ch !== e.key && SEARCH_FIELDS.includes(target);
     const before = own ? scanBurst.before : field.value;
-    const leftover = own ? scanBurst.leftover : idle > SCANNER_LEFTOVER_MS && !!before;
+    const leftover = own ? scanBurst.leftover || (ownLetter && !runIsCode(scanBurst)) : ownLetter || (idle > SCANNER_LEFTOVER_MS && !!before);
     scanBurst = { ...nextBurst('page', ch, at, alone), until: at + SCANNER_LEFTOVER_MS, field: target, before, leftover };
-    if (leftover && scanBurst.sure && scanBurst.total >= SCANNER_SURE_CHARS) {
+    if (leftover && runIsCode(scanBurst)) {
         placeScan(scanBurst, scanBurst.text.slice(0, -1));
         scanBurst = { ...scanBurst, leftover: false };
     }
     watchUnsentBurst();
     if (focused === target) {
-        if (ch !== e.key && insertFieldText(target, ch)) e.preventDefault();
+        if (ch !== e.key && (!ownLetter || runIsCode(scanBurst)) && insertFieldText(target, ch)) e.preventDefault();
         return;
     }
     if ((own || focusScannerField(target, field)) && insertFieldText(target, ch)) e.preventDefault();

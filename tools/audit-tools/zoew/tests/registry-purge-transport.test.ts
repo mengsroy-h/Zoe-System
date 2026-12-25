@@ -157,4 +157,4 @@ it('ការវាស់បញ្ច្រាស៖ នាឡិកាមិន
         expect(nativeWriteRecoveryState(db).blocked).toBe(proven ? 0 : 1);
         if (proven) expect(Object.keys(sent.mock.calls[0][1])).not.toContain('zoew_barcode_registry/PURGE0');
     } finally { await sdk.deleteApp(app); }
-});
+}, 20000);

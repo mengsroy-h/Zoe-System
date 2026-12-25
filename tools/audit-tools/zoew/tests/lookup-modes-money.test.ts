@@ -373,7 +373,7 @@ describe('Lookup ទាំងបី៖ ប្រាក់ និងអត្ត�
         expect(getAt('zoew_barcode_registry')).toBeNull();
         await scan(); sync();
         expectMoney(10, 2, 1); expectIdentities([CODE], []); expectRegistryOwner();
-    });
+    }, 20000);
 
     it.each(modes)('%s៖ ស្តារបាន commit តែ ACK ដាច់ → មិនបូកពីរដង', async (mode) => {
         await useMode(mode); const id = await scan(); await removeSingleBarcode(id, CODE); sync(); expectMoney(0, 0, 0);

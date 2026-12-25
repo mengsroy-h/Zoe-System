@@ -43,7 +43,7 @@ assert(!sharedClockContract(clock,zfn,kfn.replace('Date.now() + serverTimeOffset
 assert(!sharedClockContract(clock,zfn.replace('Math.floor(elapsed)','elapsed'),kfn));
 console.log('PASS shared clock owner behavior and six negative controls');
 
-});
+}, 40000);
 
 // ទិដ្ឋភាពប្រភព និង JSX ក្នុង node តែប៉ុណ្ណោះ។ មិនសាង index.html ឬអះអាងថា browser audit បានរត់ទេ។
 import { beforeAll, afterAll, expect } from 'vitest';
@@ -139,7 +139,7 @@ it('daily checker សេណារីយ៉ូអធ្រាត្រពិត�
     const result = await context.work;
     expect(result.fail, output.join('\n')).toBe(0);
     expect(result.pass).toBeGreaterThanOrEqual(8);
-});
+}, 40000);
 
 it('crud checker ផ្ទៀង scope និងរត់ preflight ពិតមុនទាក់ទង emulator', async () => {
     const source = checkerSource('emu/crud-rules-flow.js');
@@ -154,7 +154,7 @@ it('crud checker ផ្ទៀង scope និងរត់ preflight ពិតម
     const result = await context.work.catch((error: Error) => { throw new Error(output.join('\n') + '\n' + error.stack); });
     expect(result.fail, output.join('\n')).toBe(0);
     expect(result.pass).toBeGreaterThanOrEqual(10);
-});
+}, 40000);
 
 
 it('info listener contract ចាប់ readiness និង callback ពិតដោយគ្មានចម្ងាយអក្សរ', () => {

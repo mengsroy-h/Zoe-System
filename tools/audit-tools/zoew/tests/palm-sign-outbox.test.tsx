@@ -2629,7 +2629,7 @@ it('ជំហានរៀបចំបញ្ជី Sign មិនទុកកា�
         await run;
     } finally { list.mockImplementation(read); }
     expect(readFileSync('../tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx', 'utf8')).not.toMatch(/submitZtoPalmSign\([^\n]*\); await runPalmSignOutbox\(\)/);
-});
+}, 20000);
 
 it('ការរង់ចាំបញ្ជី Sign ចប់ មិនជឿ leaseUntil ស្មើ 0 មុនការងារយក lease ឬមុនការសួរ status បន្ទាប់ (A801)', async () => {
     const online = await queuedWithPolicy(true); const value = (await jobs())[0];

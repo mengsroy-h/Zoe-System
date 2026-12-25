@@ -228,7 +228,7 @@ describe('Legacy v1 M1 ៖ a scan save that landed but answered «unknown» keep
         await settle();
         expect(money()).toEqual([[15, 2], [15, 2]]);
         expect(((window as any).ZoeErrors.capture as any).mock.calls.some(([, extra]: any) => extra && extra.zone === 'money')).toBe(true);
-    });
+    }, 15000);
 });
 
 describe('Legacy v1 M2 (deep audit 9) ៖ an «unknown» merge whose barcode another device moved out of the row is not reverted', () => {

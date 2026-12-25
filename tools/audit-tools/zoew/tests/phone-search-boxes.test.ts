@@ -5,7 +5,7 @@ import { phoneSearchKeyDown, pickPhoneSuggestion } from '../../../../ZoeW/src/ap
 import { dataState, firebaseState, lookupState, uiState } from '../../../../ZoeW/src/core/state';
 import { filterCustomerDataTable } from '../../../../ZoeW/src/features/customer-table';
 import { collectPhoneSuggestions, renderPhoneSuggestions, searchByPhone } from '../../../../ZoeW/src/features/phone-suggest';
-import { trashGroupMatchesQuery } from '../../../../ZoeW/src/features/trash';
+import { renderRecentlyDeleted, trashGroupMatchesQuery } from '../../../../ZoeW/src/features/trash';
 import { renderEntryList, renderLockerList } from '../../../../ZoeW/src/ui/entry-list';
 
 const FIELDS = ['searchPhoneInput', 'entryListSearchInput', 'lockerListSearchInput', 'customerDataTableSearchInput'] as const;
@@ -70,6 +70,32 @@ it('អត្ថបទដែលមិនមែនលេខទូរស័ព្�
     expect(BOXES['ធុងសំរាម']('ztx1')).toEqual([OTHER]);
     expect(BOXES['បានបញ្ចូលថ្ងៃនេះ']('zz022')).toEqual([]);
     expect(BOXES['ធុងសំរាម']('zz022')).toEqual([]);
+});
+
+describe('A945 ៖ Barcode វាយជាលេខខ្មែរ (keyboard ខ្មែរលើទូរស័ព្ទ ឬកុំព្យូទ័រ)', () => {
+    const CODES = ['77161234567890', '77169999888877', 'SPXKH0277100555'];
+    const trash = (query: string) => { uiState.deletedSearchQuery = query; renderRecentlyDeleted(); return phones(uiState.trashView?.rows?.map((row: any) => ({ phone: row.phone ?? row.group?.phone }))); };
+    beforeEach(() => {
+        dataState.scanHistory.forEach((item: any, i) => { item.barcodes[0].code = CODES[i]; });
+        dataState.deletedItems = dataState.scanHistory.map((item: any, i) => ({ ...item, id: 'd' + i, trashReason: 'delete', isFromDeletion: true, deletedAt: NOW - i })) as any;
+        uiState.trashReasonFilter = '';
+    });
+    afterEach(() => { dataState.deletedItems = []; uiState.deletedSearchQuery = ''; });
+
+    it.each([['បានបញ្ចូលថ្ងៃនេះ', BOXES['បានបញ្ចូលថ្ងៃនេះ']], ['ធុងសំរាម', trash], ['តារាងអតិថិជន', BOXES['តារាងអតិថិជន']]] as Array<[string, (query: string) => string[]]>)('⛔ %s ៖ លេខពេញ · កន្ទុយ · អក្សរលាយលេខ ➜ រកឃើញដូចលេខឡាតាំង', (_name, search) => {
+        const seen = (query: string) => [search(query), search(khmer(query))];
+        expect(seen('77161234567890')).toEqual([[TAIL], [TAIL]]);
+        expect(seen('99888877')).toEqual([[OTHER], [OTHER]]);
+        expect(seen(' 7716')).toEqual([[OTHER, TAIL].sort(), [OTHER, TAIL].sort()]);
+        expect(seen('spxkh02771')).toEqual([[TWO], [TWO]]);
+        expect(seen('5550000')).toEqual([[], []]);
+    });
+
+    it('Barcode ចាស់ដែលរក្សាទុកជាលេខខ្មែរ ➜ នៅរកឃើញតាមលេខទាំង ២', () => {
+        (dataState.scanHistory[0] as any).barcodes[0].code = khmer(CODES[0]);
+        (dataState.deletedItems[0] as any).barcodes = [{ code: khmer(CODES[0]) }];
+        for (const query of [CODES[0], khmer(CODES[0])]) expect([BOXES['បានបញ្ចូលថ្ងៃនេះ'](query), trash(query)]).toEqual([[TAIL], [TAIL]]);
+    });
 });
 
 it.each(['+855 4321', '8554321', '4321'])('លេខស្នើ «%s» ៖ កន្ទុយត្រូវ ➜ មុន · ផ្តើមត្រូវ ➜ បន្ទាប់ · នៅកណ្តាល ➜ ក្រោយ ទោះកញ្ចប់ទាំងនោះថ្មីជាង', (query) => {

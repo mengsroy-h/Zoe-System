@@ -2,7 +2,7 @@ import { setModalDisplay } from '../core/modals';
 import { buildTrashRowModel, buildTrashSummaryModel } from '../app/components/trash/model';
 import { fieldValue, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
-import { DB_LISTENER_KEY_DELETED, latinDigits } from '../core/text';
+import { DB_LISTENER_KEY_DELETED, latinDigits, searchText } from '../core/text';
 import { barcodeEntriesOf } from '../domain/barcode';
 import { DELETED_LIST_MAX_ROWS, expandedTrashGroups } from './locker';
 import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from './phone-suggest';
@@ -122,7 +122,7 @@ export function trashGroupMatchesQuery(group, query) {
 }
 
 function trashCodeMatchesQuery(code, query) {
-    return String(code).toLowerCase().indexOf(query) !== -1;
+    return searchText(code).indexOf(query) !== -1;
 }
 
 function trashCodesFoundFirst(codes, query) {
@@ -181,7 +181,7 @@ export function renderTrashSummary(groups, query, filter = '') {
 }
 
 export function renderRecentlyDeleted() {
-    const query = String(uiState.deletedSearchQuery || '').trim().toLowerCase();
+    const query = searchText(uiState.deletedSearchQuery || '');
     const filter = trashFilterOf(uiState.trashReasonFilter);
     const allGroups = buildTrashGroups(dataState.deletedItems);
     const found = query ? allGroups.filter((group) => trashGroupMatchesQuery(group, query)) : allGroups;

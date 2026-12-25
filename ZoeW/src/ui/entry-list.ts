@@ -2,7 +2,7 @@ import { fieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, uiState } from '../core/state';
 import { getServerNow } from '../core/clock';
-import { latinDigits, sanitizePhoneNumber } from '../core/text';
+import { sanitizePhoneNumber, searchText } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
@@ -26,8 +26,8 @@ export function refreshEntryPagePanels() {
 }
 
 export function renderEntryList() {
-    const search = fieldValue('entryListSearchInput').trim().toLowerCase();
-    const searchDigits = PHONE_QUERY_PATTERN.test(latinDigits(search)) ? phoneQueryDigits(search) : [];
+    const search = searchText(fieldValue('entryListSearchInput'));
+    const searchDigits = PHONE_QUERY_PATTERN.test(search) ? phoneQueryDigits(search) : [];
     const todayStr = getFormattedDate(new Date(getServerNow()));
 
     let rows = dataState.scanHistory.filter((it) => it && it.scanDate === todayStr);
@@ -36,7 +36,7 @@ export function renderEntryList() {
             const phone = sanitizePhoneNumber(it.phone || '');
             if (phoneHasDigits(phone, searchDigits)) return true;
             const codes = (Array.isArray(it.barcodes) ? it.barcodes : []).map((b) => String((b && b.code) || ''));
-            return codes.some((c) => c.toLowerCase().includes(search));
+            return codes.some((c) => searchText(c).includes(search));
         });
     }
     rows = rows.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));

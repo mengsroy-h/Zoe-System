@@ -7,13 +7,13 @@
 ## 0. Start here
 
 1. Read `CLAUDE.md` whole, then this file whole. Open the matching `.claude/rules/*.md` before touching an area.
-2. Take only this lab folder out of the lab branch and rebuild the working place (about 10 minutes, repeatable, pushes nothing):
+2. Take only this lab folder out of the lab branch and rebuild the working place (a few minutes, repeatable, pushes nothing):
    ```bash
    cd <the clone>; git fetch origin claude/affectionate-archimedes-ifsvi4 claude/qa-second-pass main
    mkdir -p <scratch>/hand && git archive origin/claude/affectionate-archimedes-ifsvi4 tools/audit-tools/zoew/qa-lab | tar -x -C <scratch>/hand
    bash <scratch>/hand/tools/audit-tools/zoew/qa-lab/session-kit/bootstrap.sh <scratch>
    ```
-   `bootstrap.sh` copies the scripts to `$S/qa` and `$S/labwf` and rewrites their paths, makes the worktrees `pr510` · `mt` · `chk`, installs packages, the real fonts, Postgres, the database emulator and Java 25, and builds the app for the labs. It was written at hand-over and only syntax-checked: read its output and repair a step that fails.
+   `bootstrap.sh` copies the scripts to `$S/qa` and `$S/labwf` and rewrites their paths, makes the worktrees `pr510` · `mt` · `chk`, installs packages, the real fonts, Postgres, the database emulator and Java 25, and builds the app for the labs. It was tried at hand-over in a fresh clone: every step worked (51 s with a warm npm cache; the Node, emulator and Java downloads were tried too), and a lab and an emulator check ran from that copy. Read its output all the same.
 3. Verify the state yourself: `git ls-remote origin claude/qa-second-pass main`, the check runs of the PR head, `gh api repos/mengsroy-h/zoe-system/pulls/510`.
 4. If `main` moved: merge it into the PR branch (never rebase or force-push), renumber version, cache and `A<n>` ids after main's, and start the clean rounds again from 0.
 
@@ -32,14 +32,14 @@
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | `412a99c6b6e54359feaa306b2fd62edf0734c2d3` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A932**, next free id **A933** |
+| PR 510 head (`claude/qa-second-pass`) | `18210bd3595725cf57fad92ba676b5dbc1e1b04b` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A932**, next free id **A933** |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
-| CI | `80235bf` (A858–A931) green in every job. `412a99c6b6e54359feaa306b2fd62edf0734c2d3`: read it yourself (`gh api "repos/mengsroy-h/zoe-system/commits/<sha>/check-runs?per_page=100"`) |
+| CI | `80235bf` (A858–A931) green in every job. `18210bd3595725cf57fad92ba676b5dbc1e1b04b`: read it yourself (`gh api "repos/mengsroy-h/zoe-system/commits/<sha>/check-runs?per_page=100"`) |
 | Clean rounds | **0 of 2** |
 | Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge |
 | Other work of the owner's account | nothing scheduled by this work; two scheduled tasks belong to another session: leave them |
 
-**A932 was finished in the last window** (collected-money mirror). Checks on the committed code: typecheck, lint, comments, purity, doc-scope, version checks, 9 money checkers, 24 Vitest files, and on the database emulator under Java 25 `money-multidevice`, `restore-mutation`, `crud-rules-flow`, `restore-deadlock` all pass; 31 conditions switched off one by one: 29 caught, 2 change nothing (a second session check that the caller repeats; a guard before an empty list).
+**A932 was finished in the last window** (collected-money mirror). Checks: typecheck, lint, comments, purity, doc-scope, version checks, 9 money checkers, 24 Vitest files, and on the database emulator under Java 25 `money-multidevice`, `restore-mutation`, `crud-rules-flow`, `restore-deadlock` all pass; 30 conditions switched off one by one: 28 caught, 2 change nothing (a session check that the caller repeats; a guard before an empty list).
 Not yet done for A932: the targeted lab on the real app (phone A closes or restores on a slow line, phone B removes, deletes or reopens at many offsets, with and without a restart of A, on Firebase and Supabase) and `storm firefox firebase 634` with 6 steps again. `storm.mjs` got a new book-keeping rule (a refused scan that waited in the queue and was saved later counts as saved) that has not run yet.
 
 ### What remains, in this order
@@ -58,6 +58,7 @@ Not yet done for A932: the targeted lab on the real app (phone A closes or resto
 - `python3 -u mut.py … | cut` shows nothing until it ends (`cut` holds its output). Never edit a tree while a checker or `mut.py` works on it: use `mt` or `chk`.
 - `grep FAIL` in Actions logs also finds the workflow's own lines: use `$Q/labpart.sh`.
 - `doc-scope-test` wants the index of `docs/HISTORY.md` exact: run `python3 $Q/histindex.py --write` after every edit of that file.
+- The old cloud environment allowed two hosts beyond the default list, `dl.google.com` and `maven.google.com` (Android builds on the machine itself). This work did not need them.
 - This repository is public: no e-mail, token or shop data in any file, commit or comment. The environment of the old account held Android signing values; this work never needs them (GitHub Actions builds the APK with its own secrets).
 
 ## 2. Rules this work kept

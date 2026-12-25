@@ -814,6 +814,19 @@ it('A932 ៖ the cleaned-up copy answers for the barcode ➜ the whole shop is n
     expect(mirrorLeaves()).toEqual(before);
 });
 
+it('A932 ៖ a price edit judges only what its own row holds ➜ a barcode that left the row is not looked for elsewhere', async () => {
+    seedItem('w10', ['ZZW1001', 'ZZW1002'], ['ZZW1001', 'ZZW1002']);
+    const { row, barcode } = takeFromRow('w10', 'ZZW1001');
+    setAt(HISTORY + '/back_w10', { ...row, id: 'back_w10', barcodes: [{ ...barcode, cod: 9 }], count: 1 });
+    loadViewsFromServer();
+    const before = mirrorLeaves(), read: string[] = [];
+    lab.getGate = (path: string) => { read.push(path); return null; };
+    await reconcileCollectedHistory('w10', [key('ZZW1001')], undefined, true);
+    expect(read, 'លក្ខខណ្ឌមុន ៖ App មើលជួរខ្លួន').toContain(HISTORY + '/w10');
+    expect(read.filter((path) => path === HISTORY || path === TRASH)).toEqual([]);
+    expect(mirrorLeaves()).toEqual(before);
+});
+
 it('A932 ៖ the resume asks for a barcode outside its row only when its own close is proven', () => {
     const barcode = (code: string, isClosed: boolean) => ({ code, isClosed, createdAt: NOW });
     const row = (id: string, codes: any[], extra = {}) => ({ id, phone: PHONE, scanDate: DAY, barcodes: codes, ...extra });

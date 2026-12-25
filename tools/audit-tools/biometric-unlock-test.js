@@ -53,7 +53,7 @@ const src = fs.readFileSync(path.join(ROOT, 'ZoeW', 'app.js'), 'utf8');
 function makeEnv(opts) {
     const o = opts || {};
     const store = Object.assign({}, o.storage || {});
-    const log = { toasts: [], alerts: [], target: [], modalsClosed: [], webauthn: [] };
+    const log = { toasts: [], alerts: [], target: [], modalsClosed: [], webauthn: [], asked: [] };
     const els = {
         pinModal: { id: 'pinModal', style: { display: 'flex' } },
         pinBiometricBtn: { id: 'pinBiometricBtn', style: {}, disabled: false, textContent: '' },
@@ -93,7 +93,8 @@ function makeEnv(opts) {
         window: { isSecureContext: o.secure !== false, location: { hostname: 'app.example.com' } },
         showToast: (t) => log.toasts.push(t),
         alert: (t) => log.alerts.push(t),
-        confirm: () => o.confirmAnswer !== false,
+        // ⛔ A935 ៖ សំណួរបិទជីវមាត្រជាផ្ទាំងរបស់ App (`askInApp()`) ➜ គ្មាន `confirm` ក្នុង sandbox ៖ ការហៅវាវិញ = ធ្លាក់
+        askInApp: async (text, yes, holds) => { log.asked.push(String(text)); return o.askAnswer !== false && holds(); },
         closeModal: (id) => {
             log.modalsClosed.push(id);
             if (els[id]) els[id].style.display = 'none';
@@ -293,15 +294,23 @@ const PIN_HASH = 'pbkdf2:' + crypto.createHash('sha256').update('v2' + PIN).dige
     {
         const e = makeEnv({ prf: true, storage: { zoew_security_pin_hash: PIN_HASH } });
         await e.sandbox.startBiometricEnrollment(PIN);
-        e.sandbox.toggleBiometricUnlock();
+        await e.sandbox.toggleBiometricUnlock();
+        ok('បិទ ➜ សួរម្តងក្នុងផ្ទាំងរបស់ App', e.log.asked.length === 1, e.log.asked);
         ok('បិទ ➜ លុបការចង', !('zoew_biometric_unlock_v1' in e.store));
         ok('UI ត្រឡប់ទៅ «បិទ»', view(e).biometricToggleText === 'បិទ', view(e).biometricToggleText);
         ok('កុងតាក់ក្នុងម៉ឺនុយលែង «បើក»', view(e).biometricToggleOn === false);
         ok('ប៊ូតុងក្នុងប្រអប់ PIN លាក់វិញ', view(e).pinBiometricVisible === false);
     }
     {
+        const e = makeEnv({ prf: true, askAnswer: false, storage: { zoew_security_pin_hash: PIN_HASH } });
+        await e.sandbox.startBiometricEnrollment(PIN);
+        await e.sandbox.toggleBiometricUnlock();
+        ok('⛔ «ត្រឡប់ក្រោយ» ➜ ការចង និងកុងតាក់នៅដដែល', e.log.asked.length === 1 && 'zoew_biometric_unlock_v1' in e.store && view(e).biometricToggleOn === true, e.log.asked);
+    }
+    {
         const e = makeEnv({ prf: true, storage: { zoew_security_pin_hash: PIN_HASH } });
-        e.sandbox.toggleBiometricUnlock();
+        await e.sandbox.toggleBiometricUnlock();
+        ok('បើក ➜ គ្មានសំណួរបិទ', e.log.asked.length === 0, e.log.asked);
         ok('បើកពីម៉ឺនុយ ➜ សុំ PIN មុនជានិច្ច', e.log.target.indexOf('requestPin:biometric') !== -1, e.log.target);
         ok('ហើយគោលដៅក្រោយ PIN គឺការចងជីវមាត្រ',
             e.log.pendingTarget === vm.runInContext('startBiometricEnrollment', e.ctx));

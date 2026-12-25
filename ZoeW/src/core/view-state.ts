@@ -40,6 +40,7 @@ export interface ViewState {
     loginMode: 'login' | 'register' | 'reset';
 
     appLockOpen: boolean;
+    appLockForgetAsked: boolean;
     appLockMessage: string;
     appLockToggleText: string;
     appLockToggleOn: boolean;
@@ -170,6 +171,7 @@ export const viewState = createStore<ViewState>('viewState', {
     loginMode: 'login',
 
     appLockOpen: false,
+    appLockForgetAsked: false,
     appLockMessage: '',
     appLockToggleText: 'បិទ',
     appLockToggleOn: false,

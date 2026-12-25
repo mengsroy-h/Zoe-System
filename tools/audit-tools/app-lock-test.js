@@ -197,7 +197,7 @@ check(pinInputs.length === 4, 'រកឃើញវាល PIN ទាំង ៤ ក
 check(pinInputs.every((t) => /autocomplete="off"/.test(t)),
     '⛔ គ្រប់វាល PIN ប្រកាស `autocomplete="off"` (កុំឲ្យ password manager យក PIN)',
     pinInputs.filter((t) => !/autocomplete="off"/.test(t)).join(' | '));
-check(/data-act="forgetAppLockPin"/.test(html), 'មានផ្លូវចេញ «ភ្លេច PIN?» — សោមិនត្រូវក្លាយជាអន្ទាក់');
+check(/data-act="askForgetAppLockPin"/.test(html), 'មានផ្លូវចេញ «ភ្លេច PIN?» — សោមិនត្រូវក្លាយជាអន្ទាក់ (លំហូរពេញ ៖ ក្រុម ២៣)');
 
 const initFn = sliceFn(appJs, 'initAppLock');
 check(initFn !== '', 'មាន initAppLock() ក្នុង ZoeW/src/**');
@@ -516,7 +516,9 @@ async function withTimeout(promise, ms, label) {
     const browser = await chromium.launch({ executablePath: CHROME });
     const ctx = await browser.newContext({ viewport: { width: 412, height: 880 }, serviceWorkers: 'block' });
     const page = await ctx.newPage();
-    page.on('dialog', (d) => d.accept().catch(() => {}));
+    // ⛔ A935 ៖ គ្មានប្រអប់ `confirm()` របស់ browser លើអេក្រង់ចាក់សោ (Enter របស់ម៉ាស៊ីនស្កេនឆ្លើយវា «យល់ព្រម»)
+    const nativeDialogs = [];
+    page.on('dialog', (d) => { if (d.type() !== 'alert') nativeDialogs.push(d.type() + ' ៖ ' + d.message()); d.accept().catch(() => {}); });
     // ⛔ ការធ្លាក់ត្រូវមានឈ្មោះ ៖ កំហុស runtime ក្នុងទំព័រ ធ្វើឲ្យជំហានបន្ទាប់
     // ធ្លាក់ដោយហេតុផលមើលទៅមិនពាក់ព័ន្ធ។ ត្រូវរាយវាជាមួយការធ្លាក់នោះ។
     const pageErrors = [];
@@ -1372,6 +1374,32 @@ async function withTimeout(promise, ms, label) {
             const fresh = await freshSession();
             check(fresh.bodyLocked && fresh.lockShown,
                 'ទិសផ្ទុយ ៖ បើករួច ➜ វគ្គថ្មី **ចាក់សោពិត**', fresh);
+        });
+
+        // ⛔ A935 ៖ «ភ្លេច PIN?» លុប PIN ហើយចាកចេញ ➜ សំណួរជាផ្នែកនៃផ្ទាំងចាក់សោ (ប្រអប់ផ្សេងលាក់ពេលចាក់សោ) ៖ focus លើ «ត្រឡប់ក្រោយ» ·
+        //    Enter = ត្រឡប់ · ចុចប៊ូតុងទី ២ ទើបធ្វើ។ `confirm()` របស់ browser ទទួល Enter ពីម៉ាស៊ីនស្កេនជា «យល់ព្រម» ➜ មិនប្រើ។
+        await group('២៣. ⛔⛔ «ភ្លេច PIN?» ➜ សំណួរក្នុងផ្ទាំងចាក់សោ', async () => {
+            const card = () => page.evaluate(() => {
+                const shown = (el) => !!el && el.getClientRects().length > 0;
+                return { asked: shown(document.querySelector('[data-forgot-pin]')), pin: shown(document.getElementById('appLockPinInput')), focus: (document.activeElement || {}).id || '',
+                    pinHash: !!localStorage.getItem('zoew_security_pin_hash'), signOuts: window.__signOutCalls };
+            });
+            const ask = async () => { await page.click('.app-lock-forgot', { timeout: 6000 }); await page.waitForTimeout(500); return card(); };
+            check((await state()).lockShown === true, 'ចាប់ផ្តើមពីអេក្រង់ចាក់សោ');
+            const asked = await ask();
+            check(asked.asked && !asked.pin && asked.focus === 'appLockForgetBackBtn' && asked.pinHash && asked.signOuts === 0,
+                '⛔ ចុចម្តង ➜ សួរ · focus លើ «ត្រឡប់ក្រោយ» · មិនទាន់ធ្វើអ្វី', asked);
+            await page.keyboard.press('Enter');
+            await page.waitForTimeout(500);
+            const back = await card();
+            check(!back.asked && back.pin && back.pinHash && back.signOuts === 0, '⛔ Enter ➜ ត្រឡប់ទៅប្រអប់ PIN · PIN និងគណនីនៅដដែល', back);
+            await ask();
+            await page.click('#appLockForgetYesBtn', { timeout: 6000 });
+            await page.waitForTimeout(1500);
+            const done = await card();
+            const after = await state();
+            check(!done.asked && !done.pinHash && done.signOuts === 1 && !after.lockShown, 'ចុច «លុប PIN ហើយចាកចេញ» ➜ លុប PIN · ចាកចេញម្តង · សោបើក', { done, after });
+            check(nativeDialogs.length === 0, '⛔⛔ គ្មានប្រអប់ `confirm()` · `prompt()` របស់ browser ក្នុងដំណើរការទាំងអស់', nativeDialogs);
         });
     } catch (e) {
         bad('ផ្នែក browser បោះកំហុស', String(e && e.message ? e.message : e));

@@ -6,8 +6,12 @@
  *    គ. ទិន្នន័យ ឬហាងប្តូរពេលផ្ទាំងបើក ➜ មិនធ្វើ ហើយប្រាប់ (`confirm()` ចាស់បង្អាក់ JavaScript ➜ ករណីនេះថ្មី)
  *    ង. កន្លែងដែលសួរទាំង ៧ ៖ ធ្វើតែពេលយល់ព្រម ហើយទិន្នន័យនៅដដែល
  *    ច. A870 ៖ សំណួរបិទ/លុបជួរ ប្រាប់លេខទូរស័ព្ទ និងចំនួនកញ្ចប់ · កញ្ចប់ដែលឧបករណ៍ផ្សេងស្កេនចូលជួរពេលផ្ទាំងបើក មិនត្រូវបិទ/លុបជាមួយ (អតិថិជនយក ៣ ➜ កញ្ចប់ទី ៤ ដែលទើបចូលនៅក្នុងហាង)
- *    ឃ. ផ្ទាំងមិនទាន់ mount ➜ `confirm()` ដដែល (សកម្មភាពមិនគាំង)
+ *    ឃ. ផ្ទាំងមិនទាន់ mount ➜ `confirm()` ដដែល (សកម្មភាពមិនគាំង) · ទិន្នន័យនៅតែផ្ទៀងម្តងទៀតក្រោយយល់ព្រម
+ *    ឆ. A935 ៖ បិទការចូលដោយក្រយៅដៃ · ជំនួសកូនសោឧបករណ៍ · កែស្ថិតិខែចាស់ · លុបឈ្មោះទូរស័ព្ទ សួរក្នុង App ដូចគ្នា ·
+ *       កូដ App គ្មាន `confirm()` ថ្មី (បញ្ជីកន្លែងដែលអនុញ្ញាតជាប់សោ)
  */
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as toast from '../../../../ZoeW/src/ui/toast';
 import { dataState, firebaseState, scanState, securityState, sheetImportState, uiState } from '../../../../ZoeW/src/core/state';
@@ -16,7 +20,9 @@ import { SCANNER_SUFFIX_GAP_MS, setupHardwareScanner, noteScannerKeyDown } from 
 import { listenModalFocusTrap } from '../../../../ZoeW/src/app/behaviors/modal-focus-trap';
 import { startGlobalDismissals } from '../../../../ZoeW/src/app/lifecycle/boot';
 import { createLifecycleScope, type LifecycleScope } from '../../../../ZoeW/src/app/lifecycle/scope';
+import { ActivationModal } from '../../../../ZoeW/src/app/components/modals/ActivationModal';
 import { AskModal } from '../../../../ZoeW/src/app/components/modals/AskModal';
+import { ManualAdjustModal } from '../../../../ZoeW/src/app/components/modals/ManualAdjustModal';
 import { PhoneModal } from '../../../../ZoeW/src/app/components/modals/PhoneModal';
 import { ASK_CHANGED_TEXT, askInApp } from '../../../../ZoeW/src/ui/ask';
 import { closeModal, dismissPhoneModal, openModalHelper } from '../../../../ZoeW/src/ui/modal';
@@ -26,6 +32,14 @@ import * as moreMenu from '../../../../ZoeW/src/ui/more-menu';
 import * as sessionRules from '../../../../ZoeW/src/core/session-verification';
 import { getFormattedDate } from '../../../../ZoeW/src/core/timezone';
 import { TRASH_FINAL_CONFIRM_NOTE } from '../../../../ZoeW/src/core/text';
+import { viewState } from '../../../../ZoeW/src/core/view-state';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+import { BIOMETRIC_STORAGE_KEY } from '../../../../ZoeW/src/core/storage-keys';
+import { toggleBiometricUnlock } from '../../../../ZoeW/src/features/biometric';
+import { clearSeatEnrollment, repairSeatEnrollmentIdentity } from '../../../../ZoeW/src/features/license';
+import * as shopDevice from '../../../../ZoeW/src/features/shop-device';
+import { openManualAdjustModal, renameShopDevice, submitManualAdjustment } from '../../../../ZoeW/src/features/stats-modals';
+import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
 import { clearHistory } from '../../../../ZoeW/src/features/clear-history';
@@ -218,8 +232,11 @@ it('ផ្ទាំងមិនទាន់ mount ➜ ប្រើ `confirm()` �
     unmount();
     native.mockReturnValueOnce(false);
     await expect(askInApp('?', 'បាទ', () => true)).resolves.toBe(false);
-    await expect(askInApp('?', 'បាទ', () => false)).resolves.toBe(true);
-    expect(native).toHaveBeenCalledTimes(2);
+    await expect(askInApp('?', 'បាទ', () => true)).resolves.toBe(true);
+    expect(toasts).toEqual([]);
+    await expect(askInApp('?', 'បាទ', () => false), 'ទិន្នន័យប្តូរ ➜ មិនធ្វើ').resolves.toBe(false);
+    expect(toasts).toEqual([ASK_CHANGED_TEXT]);
+    expect(native).toHaveBeenCalledTimes(3);
     mount(<><PhoneModal /><AskModal /></>);
 });
 
@@ -439,4 +456,154 @@ describe('កន្លែងដែលលុបអចិន្ត្រៃយ៍'
             });
         }
     }
+});
+
+/** ⛔ A935 ៖ សំណួរដែលនៅប្រើ `confirm()` របស់ browser ➜ Enter របស់ម៉ាស៊ីនស្កេនឆ្លើយ «យល់ព្រម» ជំនួសមនុស្ស ៖ សោក្រយៅដៃបិទ ·
+ *  កូនសោឧបករណ៍ត្រូវជំនួស (ត្រូវសុំអ្នកលក់ឡើងវិញ) · លុយខែចាស់ត្រូវកែ · ឈ្មោះទូរស័ព្ទបាត់ */
+describe('សំណួរនៃការកំណត់ និងស្ថិតិចាស់', () => {
+    const CLOSER = 'dev_ab12cd34ee12';
+    let writes: string[];
+    let repaired: number;
+    let labels: string[];
+    let label: string;
+
+    beforeEach(() => {
+        writes = []; repaired = 0; labels = []; label = 'បញ្ជរ ១';
+        unmount();
+        mount(<><PhoneModal /><AskModal /><ManualAdjustModal /><ActivationModal /></>);
+        document.querySelectorAll<HTMLElement>('input, button').forEach((el) => { el.getClientRects = () => [{ width: 10, height: 10 }] as unknown as DOMRectList; });
+        appLocalStore.setItem(BIOMETRIC_STORAGE_KEY, JSON.stringify({ mode: 'prf', credentialId: 'AQID', wrapped: { iv: 'a', data: 'b' } }));
+        appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/TEST/exec?code={barcode}' }));
+        configureFixtureBackend('ask-dialog-settings');
+        vi.stubGlobal('alert', vi.fn());
+        vi.stubGlobal('prompt', vi.fn(() => ''));
+        vi.stubGlobal('ZoeLicense', {
+            inspectSeatIdentity: vi.fn(async () => ({ valid: true, repairToken: {}, keyId: 'license-lab' })),
+            repairSeatIdentity: vi.fn(async () => { repaired++; return { valid: true }; }), activationKeyString: () => ''
+        });
+        vi.spyOn(sessionRules, 'sessionUserActionAllowed').mockReturnValue(true);
+        vi.spyOn(shopDevice, 'shopDeviceCanLabel').mockReturnValue(true);
+        vi.spyOn(shopDevice, 'shopDeviceNameOf').mockImplementation(() => ({ model: 'SM-A546E', platform: 'Android 14', label }) as never);
+        vi.spyOn(shopDevice, 'setShopDeviceLabel').mockImplementation(async (_closer, value) => { labels.push(String(value)); return 'saved'; });
+        vi.spyOn(shopDevice, 'refreshShopDeviceDirectory').mockResolvedValue(false);
+        step(() => {
+            firebaseState.authGeneration++;
+            firebaseState.auth = { currentUser: { uid: 'ask-user' } } as never;
+            firebaseState.db = { name: 'ask-dialog-settings' } as never;
+            firebaseState.dbRefDailyRevenue = { path: 'zoew_daily_revenue_cod_dod' } as never;
+            firebaseState.dbRefMonthlyRevenue = { path: 'zoew_monthly_revenue_cod_dod' } as never;
+            firebaseState.fb = { ref: (_db: unknown, at: string) => ({ path: at }), runTransaction: async (ref: { path: string }, update: (v: unknown) => unknown) => {
+                writes.push(ref.path);
+                const next = update({ codDollar: 10, dodDollar: 2, totalCount: 2 });
+                return { committed: next !== undefined, snapshot: { val: () => next } };
+            } } as never;
+            acceptFixtureSession();
+            viewState.backendKind = 'firebase'; viewState.manualAdjustBusy = false; viewState.activationBusy = false; viewState.seatEnrollmentBusy = false;
+            clearSeatEnrollment();
+            dataState.dailyRevenueData = { '2020-01-15': { codDollar: 10, dodDollar: 2, totalCount: 2 } } as never;
+            dataState.monthlyRevenueData = Object.fromEntries(['2020-08', '2020-09', '2020-10'].map((m) => [m, { codDollar: 1, dodDollar: 0, totalCount: 1 }])) as never;
+        });
+        toasts.length = 0;
+    });
+    afterEach(() => { step(() => {
+        closeModal('askModal'); closeModal('manualAdjustModal'); closeModal('activationModal'); clearSeatEnrollment(); viewState.manualAdjustBusy = false;
+        dataState.dailyRevenueData = {}; dataState.monthlyRevenueData = {}; firebaseState.auth = null as never; firebaseState.db = null as never; firebaseState.fb = null as never;
+        firebaseState.dbRefDailyRevenue = null as never; firebaseState.dbRefMonthlyRevenue = null as never;
+        appLocalStore.removeItem(BIOMETRIC_STORAGE_KEY); appLocalStore.removeItem('zoew_lookup_api_config');
+    }); });
+
+    const oldMonth = () => {
+        step(() => openManualAdjustModal());
+        step(() => { setFieldValue('manualDateInput', '2020-01-15'); setFieldValue('manualCodChangeInput', '5'); setFieldValue('manualDodChangeInput', '0'); setFieldValue('manualCountChangeInput', '1'); });
+        return submitManualAdjustment();
+    };
+    const repair = () => {
+        step(() => { setFieldValue('activationKeyInput', 'ZOEKEY-lab'); openModalHelper('activationModal'); });
+        return repairSeatEnrollmentIdentity();
+    };
+    const sites: { name: string; go: () => unknown; done: () => boolean; changes: [string, () => void][] }[] = [
+        { name: 'បិទការចូលដោយក្រយៅដៃ', go: () => toggleBiometricUnlock(), done: () => toasts.some((t) => t.includes('✅ បានបិទ')),
+            changes: [['ផ្ទាំង browser ផ្សេងបិទហើយ', () => { appLocalStore.removeItem(BIOMETRIC_STORAGE_KEY); }]] },
+        { name: 'ជំនួសកូនសោឧបករណ៍', go: repair, done: () => repaired > 0,
+            changes: [['Key ផ្សេងត្រូវវាយចូល', () => { setFieldValue('activationKeyInput', 'ZOEKEY-other'); }], ['ផ្ទាំង Key ត្រូវបិទ', () => { closeModal('activationModal'); }]] },
+        { name: 'កែស្ថិតិខែចាស់', go: oldMonth, done: () => writes.length > 0,
+            changes: [['ចំនួនក្នុងប្រអប់ប្តូរ', () => { setFieldValue('manualCodChangeInput', '50'); }], ['ផ្ទាំងកែត្រូវបិទ', () => { closeModal('manualAdjustModal'); }]] },
+        { name: 'លុបឈ្មោះទូរស័ព្ទ', go: () => renameShopDevice(CLOSER), done: () => labels.length > 0,
+            changes: [['ទូរស័ព្ទផ្សេងទើបដាក់ឈ្មោះថ្មី', () => { label = 'បញ្ជរ ២'; }]] }
+    ];
+    const start = async (site: (typeof sites)[number]) => { step(() => { void Promise.resolve(site.go()).catch((e) => { toasts.push('threw ' + e); }); }); await settle(); await settle(); };
+
+    for (const site of sites) {
+        it(site.name + ' ➜ ចុចយល់ព្រម ➜ ធ្វើម្តង', async () => {
+            await start(site);
+            expect(modalIsOpen('askModal')).toBe(true);
+            expect(uiState.modalStack[uiState.modalStack.length - 1], 'ផ្ទាំងសួរនៅលើគេ').toBe('askModal');
+            expect(site.done()).toBe(false);
+            step(() => byId('askYesBtn').click());
+            await settle(); await settle();
+            expect(toasts).not.toContain(ASK_CHANGED_TEXT);
+            expect(site.done(), JSON.stringify(toasts)).toBe(true);
+            expect(modalIsOpen('askModal'), 'មិនសួរម្តងទៀត').toBe(false);
+            expect([repaired, labels.length].every((n) => n <= 1)).toBe(true);
+            expect(native).not.toHaveBeenCalled();
+        });
+        it('⛔ ' + site.name + ' ➜ ស្កេន · Enter ពីរដង · ត្រឡប់ក្រោយ ➜ មិនធ្វើ', async () => {
+            await start(site);
+            scan('Enter'); wait(4); press('Enter');
+            await settle();
+            if (modalIsOpen('askModal')) step(() => byId('askCancelBtn').click());
+            await settle();
+            expect(modalIsOpen('askModal')).toBe(false);
+            expect(site.done()).toBe(false);
+            expect(native).not.toHaveBeenCalled();
+        });
+        for (const [why, change] of site.changes) {
+            it('⛔ ' + site.name + ' ៖ ' + why + ' ពេលផ្ទាំងបើក ➜ មិនធ្វើ', async () => {
+                await start(site);
+                step(change);
+                step(() => byId('askYesBtn').click());
+                await settle(); await settle();
+                expect(toasts).toEqual([ASK_CHANGED_TEXT]);
+                expect(site.done()).toBe(false);
+            });
+        }
+    }
+
+    it('⛔ កែស្ថិតិខែចាស់ ៖ ការយល់ព្រមលើចំនួនផ្សេង មិនរាប់ ➜ សួរម្តងទៀត', async () => {
+        step(() => openManualAdjustModal());
+        step(() => { setFieldValue('manualDateInput', '2020-01-15'); setFieldValue('manualCodChangeInput', '50'); setFieldValue('manualDodChangeInput', '0'); setFieldValue('manualCountChangeInput', '1'); });
+        step(() => { void submitManualAdjustment(['2020-01-15', '5', '0', '1'].join('\n')); });
+        await settle(); await settle();
+        expect(modalIsOpen('askModal')).toBe(true);
+        expect(writes).toEqual([]);
+    });
+
+    it('កែស្ថិតិខែចាស់ ៖ សំណួរប្រាប់ខែ និងថ្ងៃ · យល់ព្រម ➜ សរសេរតែស្ថិតិថ្ងៃនោះ', async () => {
+        await start(sites[2]);
+        expect(byId('askModal').textContent).toContain('2020-01');
+        expect(byId('askModal').textContent).toContain('2020-01-15');
+        step(() => byId('askYesBtn').click());
+        await settle(); await settle();
+        expect(new Set(writes)).toEqual(new Set(['zoew_daily_revenue_cod_dod/2020-01-15']));
+    });
+});
+
+describe('កូដ App', () => {
+    const SRC = path.resolve(__dirname, '../../../../ZoeW/src');
+    const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.d.ts')).map((f) => f.replace(/\\/g, '/'));
+    /** `x.confirm(` (ឧ. journal) មិនមែនប្រអប់របស់ browser · `window.confirm(` មែន */
+    const calls = (word: string) => files.filter((f) => new RegExp('(^|[^.\\w$])(?:window\\.|globalThis\\.|self\\.)?' + word + '\\(', 'm').test(readFileSync(path.join(SRC, f), 'utf8').replace(/^\s*(?:export\s+)?(?:async\s+)?function\s+\w+/gm, '')));
+
+    it('⛔ `confirm()` របស់ browser នៅតែ ៖ ផ្លូវបម្រុងរបស់ `askInApp()` និងការដកដែលមិនមែនមកពីប្រអប់ស្កេន', () => {
+        expect(files.length).toBeGreaterThan(200);
+        expect(calls('confirm').sort()).toEqual(['features/barcode-ops.ts', 'ui/ask.ts']);
+    });
+    it('⛔ `prompt()` នៅតែ ៖ Barcode សាកល្បងរបស់ Lookup និងឈ្មោះទូរស័ព្ទ', () => {
+        expect(calls('prompt').sort()).toEqual(['features/lookup-config.ts', 'features/stats-modals.ts']);
+    });
+    it('ផ្លូវតែមួយដែលដក Barcode ពីអេក្រង់ ៖ បានបញ្ជាក់ដោយការស្កេន ➜ `confirm()` ក្នុង `removeSingleBarcode()` មិនលេច', () => {
+        const callers = files.filter((f) => f !== 'features/barcode-ops.ts' && /removeSingleBarcode\(/.test(readFileSync(path.join(SRC, f), 'utf8')));
+        expect(callers).toEqual(['features/scan-remove.ts']);
+        expect(readFileSync(path.join(SRC, callers[0]), 'utf8')).toMatch(/removeSingleBarcode\(job\.itemId, job\.barcodeCode, 'scan-confirmed'\)/);
+    });
 });

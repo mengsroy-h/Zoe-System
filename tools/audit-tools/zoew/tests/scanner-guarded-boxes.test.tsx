@@ -245,6 +245,46 @@ describe('ក. អេក្រង់ចាក់សោ', () => {
         expect(byId('appLockMsg').textContent).toMatch(/ម៉ាស៊ីនស្កេន/);
     });
 
+    /** A935 ៖ សំណួរ «ភ្លេច PIN?» ធ្លាប់ជា `confirm()` របស់ browser ➜ Enter របស់ម៉ាស៊ីនស្កេនឆ្លើយ «យល់ព្រម» ➜ PIN ត្រូវលុប ហើយឧបករណ៍ចាកចេញ */
+    describe('សំណួរ «ភ្លេច PIN?» ក្នុងកាត', () => {
+        const back = () => byId('appLockForgetBackBtn');
+        beforeEach(() => {
+            step(() => { viewState.appLockForgetAsked = true; });
+            document.querySelectorAll<HTMLElement>('[data-forgot-pin] button').forEach((el) => { el.getClientRects = () => [{ width: 10, height: 10 }] as unknown as DOMRectList; });
+            back().focus();
+            expect(document.activeElement).toBe(back());
+        });
+        afterEach(() => { step(() => { viewState.appLockForgetAsked = false; }); });
+
+        for (const [name, run] of [
+            ['Enter', () => scan(CODE)], ['Tab', () => scan(CODE, 'Tab')], ['Enter ២ ដង', () => { scan(CODE); wait(20); press('Enter'); }], ['Tab រួច Enter', () => { scan(CODE, 'Tab'); wait(8); press('Enter'); }],
+            ['ផ្អាកកណ្តាលកូដ', () => { type('7713991', 10); wait(90); scan('400003'); }], ['ស្កេន ៣ កញ្ចប់ជាប់គ្នា', () => { for (let i = 0; i < 3; i++) { scan(CODE); wait(700); } }],
+            ['Enter ជាប់', () => { scan(CODE); wait(500); for (let i = 0; i < 10; i++) { press('Enter', { repeat: true }); wait(33); } }]
+        ] as [string, () => void][]) {
+            it('⛔ ស្កេន (' + name + ') ➜ គ្មានប៊ូតុងណាត្រូវចុច · សំណួរនៅដដែល · កាតប្រាប់', () => {
+                run();
+                wait(20);
+                expect(ran()).toEqual([]);
+                expect(document.querySelector('[data-forgot-pin] .app-lock-msg')!.textContent).toMatch(/ម៉ាស៊ីនស្កេន/);
+                expect(back()).toBeTruthy();
+            });
+        }
+
+        it('⛔ ស្កេនពេល focus លើ «លុប PIN ហើយចាកចេញ» ក៏មិនចុចវា', () => {
+            byId('appLockForgetYesBtn').focus();
+            scan(CODE); wait(20); press('Enter');
+            expect(ran()).toEqual([]);
+        });
+
+        it('មនុស្សចុច Enter លើប៊ូតុងដែល focus ➜ ត្រឡប់ក្រោយ · ចុចប៊ូតុងទី ២ ➜ លុប PIN', () => {
+            wait(1500);
+            press('Enter');
+            expect(ran()).toEqual(['askForgetAppLockPin']);
+            step(() => byId('appLockForgetYesBtn').click());
+            expect(ran()).toEqual(['askForgetAppLockPin', 'forgetAppLockPin']);
+        });
+    });
+
     it('⛔ ម៉ាស៊ីនស្កេនគ្មាន Enter/Tab ➜ លេខកូដមិននៅលាក់ក្នុងប្រអប់ PIN', () => {
         type(CODE);
         wait(SCANNER_UNSENT_NOTICE_MS + 50);

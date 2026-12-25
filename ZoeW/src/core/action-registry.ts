@@ -1,7 +1,7 @@
 import { openZtoPalmSign } from '../features/zto-palm-sign';
 import { explainZtoReopenLock, explainZtoRestoreBlock } from '../features/zto-final-marks';
 import { cancelLogout, confirmLogout, promptLogout, drawerAuthFlow, drawerBiometricFlow, drawerConfigFlow, drawerCustomerTableFlow, drawerLockerSettingsFlow, drawerLookupApiFlow, submitLoginForm, toggleDrawerGroup } from './actions';
-import { drawerAppLockFlow, forgetAppLockPin, runAppLockBiometric, submitAppLockForm } from '../features/app-lock';
+import { askForgetAppLockPin, drawerAppLockFlow, forgetAppLockPin, runAppLockBiometric, submitAppLockForm } from '../features/app-lock';
 import { logoutApp } from '../features/auth';
 import { retrySessionVerification } from '../features/session';
 import { backToLoginForm, openRegisterForm, openResetPasswordForm, submitRegisterForm, submitResetPasswordForm } from '../features/account';
@@ -62,6 +62,7 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
     submitZtoPalmLogin,
     applySetupLinkFromInput,
     applySheetImportHeaderRow,
+    askForgetAppLockPin,
     backToLoginForm,
     cancelApkUpdate,
     cancelLocationChange,

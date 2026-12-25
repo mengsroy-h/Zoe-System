@@ -1250,6 +1250,7 @@ html.ios-scroll-edge .side-drawer {
 #activationModal .activation-options-body label { margin: 0; line-height: 1.65; }
 #activationModal .activation-options-body input { margin-bottom: 0; min-width: 0; }
 #activationModal .activation-options-body [role="status"]:empty { display: none; }
+#activationModal section > [role="status"]:not(:empty) { margin-top: 12px; }
 #activationModal .modal-btns .activation-primary { background: var(--action-primary); color: #fff; border: 1px solid var(--action-primary); }
 #activationModal .modal-btns .activation-confirm { background: var(--action-success); color: #fff; border: 1px solid var(--action-success); box-shadow: none; }
 #activationModal .modal-btns .activation-warning { background: #fffbeb; color: var(--action-warning); border: 1px solid var(--action-warning); }

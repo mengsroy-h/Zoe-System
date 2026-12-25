@@ -7,16 +7,22 @@ const sh = (c) => { try { return adb('shell', c); } catch (e) { return String(e.
 const API = Number(sh('getprop ro.build.version.sdk').trim()); console.log('Android ' + sh('getprop ro.build.version.release').trim() + ' (API ' + API + ')');
 let pass = 0, fail = 0; const check = (ok, name, detail) => { if (ok) pass++; else fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + ' :: ' + JSON.stringify(detail)); };
 const shot = (name) => { try { fs.writeFileSync(`${SHOTS}/${name}.png`, execFileSync(ADB, ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 27 })); } catch {} };
+function look(why) {
+    console.log('--- ' + why); console.log('pid ' + sh(`pidof ${APP}`).trim() + ' · sockets ' + sh('cat /proc/net/unix').split('\n').filter((x) => /devtools/.test(x)).map((x) => x.trim().split(/\s+/).pop()).join(' '));
+    console.log(sh('dumpsys activity activities').split('\n').filter((x) => /ResumedActivity|topResumed|zoesystem/.test(x)).slice(0, 12).map((x) => x.trim().slice(0, 200)).join('\n'));
+    console.log(sh('logcat -d -t 4000').split('\n').filter((x) => /zoesystem|AndroidRuntime|WebViewFactory|chromium|ActivityTaskManager|lowmemorykiller|am_kill|permissions revoked/i.test(x)).slice(-60).map((x) => x.slice(0, 260)).join('\n'));
+    console.log('text on the screen: ' + [...dump().matchAll(/ text="([^"]+)"/g)].map((m) => m[1]).slice(0, 40).join(' | ')); console.log('---');
+}
 async function ask(script) {
-    sh(`am start -W -n ${APP}/.MainActivity`); await sleep(5000);
-    for (let i = 0; i < 12; i++) {
+    const t0 = Date.now(); console.log('  start: ' + sh(`am start -W -n ${APP}/.MainActivity`).split('\n').filter((x) => /Status|LaunchState|TotalTime|Warning|Error/.test(x)).join(' · ')); await sleep(5000);
+    for (let i = 0; i < 40; i++) {
         try {
             const pid = sh(`pidof ${APP}`).trim().split(/\s+/)[0]; if (!pid) throw new Error('no process'); try { adb('forward', '--remove', 'tcp:9333'); } catch {} adb('forward', 'tcp:9333', 'localabstract:webview_devtools_remote_' + pid);
             const pages = await (await fetch('http://127.0.0.1:9333/json/list', { signal: AbortSignal.timeout(5000) })).json(); const page = pages.find((x) => x.type === 'page' && x.webSocketDebuggerUrl); if (!page) throw new Error('no page');
             const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('socket')); setTimeout(() => j(new Error('socket slow')), 6000); });
             const answer = await new Promise((r, j) => { setTimeout(() => j(new Error('no answer')), 15000); ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === 1) r(d); }; ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: script, awaitPromise: true, returnByValue: true } })); }); ws.close();
-            if (answer.result?.exceptionDetails) throw new Error(JSON.stringify(answer.result.exceptionDetails).slice(0, 300)); return answer.result.result.value;
-        } catch (e) { if (i === 11) throw e; await sleep(2500); }
+            if (answer.result?.exceptionDetails) throw new Error(JSON.stringify(answer.result.exceptionDetails).slice(0, 300)); if (i > 2) console.log('  answered after ' + Math.round((Date.now() - t0) / 1000) + ' s'); return answer.result.result.value;
+        } catch (e) { if (i === 6) look('no answer after ' + Math.round((Date.now() - t0) / 1000) + ' s: ' + e.message); if (i === 20) { sh('input keyevent KEYCODE_HOME'); await sleep(1500); sh(`am start -W -n ${APP}/.MainActivity`); } if (i === 39) { look('gave up'); throw e; } await sleep(2500); }
     }
 }
 const N = (p, m, o) => `Capacitor.nativePromise(${JSON.stringify(p)}, ${JSON.stringify(m)}, ${JSON.stringify(o || {})})`;

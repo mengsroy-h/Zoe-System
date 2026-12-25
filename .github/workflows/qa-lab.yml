@@ -39,10 +39,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { android: '11', image: 'system-images;android-30;google_apis;x86_64' }
-          - { android: '12', image: 'system-images;android-31;google_apis;x86_64' }
+          - { android: '10', image: 'system-images;android-29;google_apis;x86_64' }
+          - { android: '13', image: 'system-images;android-33;google_apis;x86_64' }
           - { android: '14', image: 'system-images;android-34;google_apis;x86_64' }
-          - { android: '16', image: 'system-images;android-36;google_apis;x86_64' }
+          - { android: '14 again', image: 'system-images;android-34;google_apis;x86_64' }
+          - { android: '15', image: 'system-images;android-35;google_apis;x86_64' }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -55,4 +56,4 @@ jobs:
         run: bash tools/audit-tools/zoew/qa-lab/notif-emu.sh apk/app-debug.apk shots
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: 'notif-emu-${{ matrix.android }}', path: shots, if-no-files-found: warn, retention-days: 2 }
+        with: { name: 'notif-emu-${{ strategy.job-index }}', path: shots, if-no-files-found: warn, retention-days: 2 }

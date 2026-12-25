@@ -1793,6 +1793,25 @@ describe('busy ជាសោរបស់ flow ៖ identity ប្តូរកណ�
         expect(pushRuntime.nativeEnabling).toBe(false);
     });
 
+    it.each([true, false])('APK ៖ identity ប្តូរខណៈសួរ Settings របស់ទូរស័ព្ទ (បង្ហាញ = %s) ➜ ចម្លើយនោះមិនបង្កើត channel · មិន register · មិនប្រកាស «បដិសេធ» (A961)', async (shown) => {
+        (window as any).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' };
+        stubServer();
+        pn.register.mockClear();
+        pn.createChannel.mockClear();
+        pn.checkPermissions.mockResolvedValueOnce({ receive: 'granted' });
+        let answer: (v: any) => void = () => {};
+        phone.shown = () => new Promise((resolve) => { answer = resolve; });
+        const p = enablePush();
+        await vi.waitFor(() => expect(phone.asked).toHaveLength(1));
+        firebaseState.authGeneration++;
+        answer({ shown });
+        expect(await p).toBe(false);
+        expect(uiState.pushStatus).toBe('off');
+        expect(pushRuntime.nativePermission).toBe('');
+        expect(pn.createChannel).not.toHaveBeenCalled();
+        expect(pn.register).not.toHaveBeenCalled();
+    });
+
     it('control ៖ flow ចាស់ដែលបោះបង់ មិនដោះ busy របស់ flow ថ្មីជាង', async () => {
         const w = stubWebPush('granted');
         stubServer();

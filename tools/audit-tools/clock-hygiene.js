@@ -68,6 +68,7 @@ const LOCAL_CLOCK_OK = {
         appLockLockoutSecondsLeft: 'ការអានវិនាទីដែលនៅសល់នៃការជាប់សោ PIN — local ដោយចេតនា (ការប្រៀបធៀបថ្ងៃឈប់ មិនស្ថិតក្នុងច្បាប់ `elapsedSince`)',
         registerAppLockFailure: 'ការជាប់សោ PIN នៃអេក្រង់ចាក់សោ App — local ដោយចេតនា ដូច `verifySecurityPin`; ការថយក្រោយធ្វើឲ្យ lockout **យូរជាង** ដែលជាទិសសុវត្ថិភាព',
         noteAppLockExcuse: 'ត្រាពេលនៃសកម្មភាពដែលនាំអ្នកប្រើចេញពី App ដោយចេតនា (ខល · រើសឯកសារ · ស្កេនជីវមាត្រ) — local សុទ្ធសាធ ហើយអ្នកអានវា (`noteAppLockAway`) ឆ្លងកាត់ `elapsedSince()` ➜ នាឡិកាថយក្រោយ ➜ Infinity ➜ **ចាក់សោ** ដែលជាទិសសុវត្ថិភាព',
+        noteAppLockAway: 'ត្រាពេលចេញពី App ក្នុង `sessionStorage` (`zoew_app_away_v1` ៖ ម៉ោងចេញ + រយៈពេលដែលអនុញ្ញាត) — local សុទ្ធសាធ ហើយអ្នកអានវា (`appLockAbsenceNeedsPin`) ឆ្លងកាត់ `elapsedSince()` ➜ នាឡិកាថយក្រោយ ➜ Infinity ➜ **ចាក់សោ** ដែលជាទិសសុវត្ថិភាព',
         runBiometricUnlock: 'ការជាប់សោ PIN ដដែល',
         fetchCustomerDataTableRows: 'TTL cache និង cooldown ក្រោយបរាជ័យ — local',
         noteTxOutcomeUnknown: 'បង្អួច dedup Sentry «Transaction outcome unknown» ១០ នាទីក្នុង key (database ឬ Project + tenant របស់ adapter + path) — local សុទ្ធសាធ (Firebase និង Supabase ឆ្លងកាត់ function នេះ) · នាឡិកាលោត ➜ key ថ្មី ➜ រាយការណ៍ម្តងទៀតតែប៉ុណ្ណោះ · មិនប៉ះទិន្នន័យ ឬលុយ',

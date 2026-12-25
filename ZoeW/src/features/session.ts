@@ -39,7 +39,7 @@ import { closeModal, openModalHelper } from '../ui/modal';
 import { endPanelGlideSnapPause } from '../app/behaviors/panel-motion';
 import { reannounceOrShowToast, refreshLiveToasts } from '../ui/toast';
 import { detachDatabaseListeners } from '../services/db-listeners';
-import { hideAppLockScreen } from './app-lock';
+import { forgetAppLockAbsence, hideAppLockScreen } from './app-lock';
 import { localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
 
 export const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
@@ -256,7 +256,7 @@ export function clearSensitiveModalFields(preserveInvitationLink = false) {
     uiState.entryScanMode = 'parcel';
     safeStoreSet(appLocalStore, ENTRY_SCAN_MODE_KEY, 'parcel');
     securityState.appLockExcuseAt = 0;
-    securityState.appLockVeiled = false;
+    forgetAppLockAbsence();
     uiState.deletedSearchQuery = '';
     uiState.trashReasonFilter = '';
     expandedTrashGroups.clear();

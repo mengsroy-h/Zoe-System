@@ -266,8 +266,10 @@ check(awayFn !== '' && backFn !== '' && guardFn !== '',
     'មានផ្លូវចាក់សោពេលចាកចេញ/ត្រឡប់មក (noteAppLockAway · relockAppAfterAway · setupAppLockAwayGuard)');
 check(/visibilitychange/.test(guardFn),
     'ការចាកចេញត្រូវរកឃើញតាម `visibilitychange`', guardFn);
-check(!/addEventListener\('(blur|focus|pagehide)'/.test(guardFn),
+check(!/addEventListener\('(blur|focus)'/.test(guardFn),
     "⛔ **មិនប្រើ `blur`/`focus`** — ពួកវាបាញ់ពេលបើកប្រអប់ native ➜ សោក្លែងក្លាយ", guardFn);
+check((guardFn.match(/addEventListener\('pagehide'[^;]*;?/g) || []).join('|').replace(/\s+/g, ' ') === "addEventListener('pagehide', () => noteAppLockAway(true));",
+    '⛔ `pagehide` ប្រាប់តែ «ទំព័រកំពុងផ្ទុកឡើងវិញ» (`noteAppLockAway(true)`) ➜ វាមិនលុបទង់វគ្គ ហើយ PTR មិនសុំ PIN', guardFn);
 check(/setupAppLockAwayGuard\(\)/.test(initFn),
     'ការចុះឈ្មោះកើតឡើងក្នុង initAppLock() ➜ ដំណើរការទោះគ្មាន PIN (ការកំណត់ PIN ពាក់កណ្តាលវគ្គក៏គ្រប)', initFn);
 
@@ -901,16 +903,39 @@ async function withTimeout(promise, ms, label) {
             check(s.bodyLocked && s.pages === 'hidden', '⛔ ការផ្ទុកឡើងវិញខណៈចាក់សោ ➜ នៅចាក់សោដដែល', s);
         });
 
-        await group('១៥. ⛔ ការទាញចុះ Refresh (PTR) ក្រោយបាំង ➜ **មិនចាក់សោ**', async () => {
+        await group('១៥. ⛔ ការទាញចុះ Refresh (PTR) ➜ **មិនចាក់សោ**', async () => {
+            await unlockFresh();
+            // ទំព័រដែលត្រូវដោះចេញពិត បាញ់ `pagehide` មុន `visibilitychange` ➜ App ដឹងថាវាជាការផ្ទុកឡើងវិញ មិនមែនការចាកចេញ
+            await page.evaluate(() => {
+                const note = (name) => sessionStorage.setItem('__order', (sessionStorage.getItem('__order') || '') + name + ' ');
+                sessionStorage.removeItem('__order');
+                window.addEventListener('pagehide', () => note('pagehide'));
+                document.addEventListener('visibilitychange', () => note(document.hidden ? 'hidden' : 'visible'));
+            });
+            await withTimeout(load(), 30000, 'ptr-reload');
+            await settle();
+            const order = await page.evaluate(() => sessionStorage.getItem('__order'));
+            check(/^pagehide( hidden)? $/.test(String(order)), 'browser ពិត ៖ ការផ្ទុកឡើងវិញបាញ់ `pagehide` មុនគេ', order);
+            const s = await state();
+            check(!s.bodyLocked && s.pages === 'visible' && s.unlockedFlag === '1',
+                '⛔ PTR/reload ➜ **មិនសុំ PIN** (បើអត់ ➜ រាល់ការទាញចុះក្លាយជាទោស)', s);
+        });
+
+        await group('១៥ខ. ⛔ ចេញពី App ហើយទូរស័ព្ទបិទទំព័រនៅពីក្រោយ ➜ បើកវិញ **ត្រូវចាក់សោ**', async () => {
             await unlockFresh();
             await leaveApp();
             const away = await state();
             check(away.bodyLocked && away.unlockedFlag === '1', 'បាំងរួច ហើយទង់វគ្គនៅដដែល', away);
-            await withTimeout(load(), 30000, 'ptr-reload-after-veil');
+            await withTimeout(load(), 30000, 'reopened-after-kill');
             await settle();
             const s = await state();
-            check(!s.bodyLocked && s.pages === 'visible',
-                '⛔ PTR/reload ក្រោយព្រឹត្តិការណ៍ `hidden` ➜ **មិនសុំ PIN** (បើអត់ ➜ រាល់ការទាញចុះក្លាយជាទោស)', s);
+            check(s.bodyLocked && s.pages === 'hidden' && s.unlockedFlag === null,
+                '⛔ ទំព័រស្លាប់ខណៈអ្នកប្រើនៅក្រៅ ➜ App បើកមកវិញ **សុំ PIN**', s);
+            await typePin(PIN);
+            await withTimeout(load(), 30000, 'ptr-after-unlock');
+            await settle();
+            const again = await state();
+            check(!again.bodyLocked, 'ទិសផ្ទុយ ៖ ដោះសោរួច ➜ ការទាញចុះមិនសុំ PIN ម្តងទៀត', again);
         });
 
         await group('១៦. ⛔ «📞 ខល» (`tel:`) ➜ ចាកចេញ ➜ ត្រឡប់មក ➜ **មិនចាក់សោ**', async () => {

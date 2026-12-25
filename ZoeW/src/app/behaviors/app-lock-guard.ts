@@ -22,4 +22,6 @@ export function setupAppLockAwayGuard() {
         if (document.hidden) noteAppLockAway();
         else relockAppAfterAway();
     });
+    window.addEventListener('pagehide', () => noteAppLockAway(true));
+    window.addEventListener('pageshow', (e) => { if (e.persisted) relockAppAfterAway(); });
 }

@@ -109,6 +109,10 @@ REST-only with its own helpers ➜ apply every network rule separately (`network
   input reports `change`/`cancel` ⛔ never leave the stamp behind an operation that did not hide the app; an older stamp never ends a newer excuse
   (`tools/audit-tools/zoew/tests/app-lock-excuse-end.test.ts`). The APK share sheet and print screen end theirs with their answer (`tools/audit-tools/zoew/tests/export-share-cancel.test.ts` · `tools/audit-tools/zoew/tests/queued-photo-output.test.ts`);
   calls, links, downloads, web print and the APK installer keep the whole window.
+- Every absence leaves `zoew_app_away_v1` in `sessionStorage` (time left + milliseconds allowed) because the phone may kill the page in the background without any
+  event: 0 for a plain exit, `APP_LOCK_EXCUSE_AWAY_MS` for an excused one, `APP_LOCK_RELOAD_WINDOW_MS` for a page being unloaded (`pagehide` comes before
+  `hidden` there ➜ `noteAppLockAway(true)`). `initAppLock()` and the return ask for the PIN once that time is over; the return, an unlock and the end of a session
+  drop the mark ⛔ never let a pull to refresh, a crash while in use or a short call ask for it (`tools/audit-tools/zoew/tests/app-lock-absence.test.ts`).
 - Every operation that waits for ZTO holds the `lookupSecretKey` object as its PIN identity ➜ an unlock with the same PIN keeps the object already in memory (`keepLookupKeyInUse()`:
   what the held key encrypts, the new key must decrypt) ⛔ never assume equality from the PIN hash alone; another key, or none in memory, is replaced and the answers of the old one are refused
   (`tools/audit-tools/zoew/tests/pin-unlock-continues.test.tsx`).

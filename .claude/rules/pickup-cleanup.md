@@ -112,6 +112,11 @@ pickedUpPhones   = count per value        ← derived mirror
   purge may have cleared it). A close/reopen's revert of an excluded key passes its original optimistic write and its re-write as `commit` (`reapplyPickupMarks()`), so it waits for both. Reset governs
   counts, not desired history: an exact plan may finish history using its captured timestamp after Reset, but cannot re-add
   older pickup keys. Preserve ambiguous combined history/pickup evidence across Reset instead of deleting it as count-only cancellation.
+- A restore cut off by a closed page (protocol 3) settles from server evidence, read after the lists (`readPickupRestoreEvidence()` ➜ `finishPickupRestore()`; owner decision A625). Receipts absent and
+  the finalize unable to arrive any more (no plan bound: `bindRestore()` is saved before that write · the trash row lost this claim · older than `NATIVE_RECEIPT_RETENTION_MS` on the trusted clock) ➜ it retires, unless a key of it is closed in
+  the truth but absent from the day. Receipts present but the row moved on ➜ each target still alive must rest once (`pickupTargetsAtRest()`), the keys owed are written from the truth with a compare on `pickupRevision` ⛔ never without it, the collected
+  mirror answers, then it retires; a Reset adds nothing. A target owes nothing only when its lifecycle ended: found nowhere **and** `zoew_barcode_registry/<key>` null, or found once with a later birth ⛔ never "found nowhere" alone. Two copies,
+  a busy row, a malformed day or a failed read keep holding · ⛔ never add a field to a protocol 3 entry: an older tab then refuses its whole journal.
 - «យករួច» follows money (owner decision): a closed copy in trash that deducted money (`remove` · `returned`: `trashReasonDeducted()`) and a
   code an unfinished restore inserted (`restorePendingCode()`) do not count ➜ `pickupCopyMarks()` is the one truth for `pickupTruthMarks()`. Remove deletes a closed barcode's key: live beside its mirror drop, durably in cleanup stage
   `collected` (`dropCleanupCollected()`; the entry clears only when both answer `true`); `remarkCleanupCollectedKept()` re-adds the key of a

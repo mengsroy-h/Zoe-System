@@ -2,12 +2,13 @@ import { fieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, uiState } from '../core/state';
 import { getServerNow } from '../core/clock';
-import { sanitizePhoneNumber, searchText } from '../core/text';
+import { DB_LISTENER_KEY_HISTORY, sanitizePhoneNumber, searchText } from '../core/text';
 import { getFormattedDate } from '../core/timezone';
 import { parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { ENTRY_LIST_MAX_ROWS, LOCKER_LIST_MAX_ROWS, buildLockerBarcodeIndex } from '../features/locker';
 import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from '../features/phone-suggest';
+import { viewCountText } from '../services/db-listeners';
 
 const LIST_NO_MATCH_TEXT = 'រកមិនឃើញកញ្ចប់ដែលត្រូវនឹងការស្វែងរកនេះទេ';
 
@@ -41,7 +42,7 @@ export function renderEntryList() {
     }
     rows = rows.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-    viewState.entryListCountText = String(rows.reduce((sum, it) => sum + (Array.isArray(it.barcodes) ? it.barcodes.length : 0), 0));
+    viewState.entryListCountText = viewCountText(rows.reduce((sum, it) => sum + (Array.isArray(it.barcodes) ? it.barcodes.length : 0), 0), [DB_LISTENER_KEY_HISTORY]);
 
     if (!rows.length) {
         uiState.entryListView = [];

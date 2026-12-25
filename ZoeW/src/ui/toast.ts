@@ -35,6 +35,8 @@ export const TOAST_LIFETIME_MS = 3000;
 
 export const TOAST_LIVE_LIMIT_MS = 20000;
 
+export const JOB_TOAST_DELAY_MS = 700;
+
 export const TOAST_STALLED_MS = 5000;
 
 export const TOAST_STALLED_SUFFIX = ' — យូរជាងធម្មតា App នៅព្យាយាមបន្ត';
@@ -133,7 +135,7 @@ export function dropOldestToast(_container?) {
     let victim = null;
     for (let k = 0; k < order.length && !victim; k++) {
         for (let i = 0; i < list.length; i++) {
-            if (list[i].live !== null || list[i].kind !== order[k]) continue;
+            if (list[i].live !== null || list[i].job || list[i].kind !== order[k]) continue;
             victim = list[i];
             break;
         }
@@ -191,6 +193,35 @@ export function reannounceOrShowToast(msg) {
         return list[i].id;
     }
     return showToast(msg);
+}
+
+export function startJobToast(text) {
+    let id = null;
+    let ended = false;
+    const draw = () => {
+        if (toastItem(id)) { paintToast(id, text, 'info'); return; }
+        id = showToast(text, 'info');
+        toastItem(id).job = true;
+        clearToastTimer(id);
+        heldToastDelays.delete(id);
+    };
+    const delay = setTimeout(draw, JOB_TOAST_DELAY_MS);
+    return {
+        step(next) {
+            text = next;
+            if (id !== null && !ended) draw();
+        },
+        end() {
+            if (ended) return;
+            ended = true;
+            clearTimeout(delay);
+            const item = toastItem(id);
+            if (!item) return;
+            item.show = false;
+            uiState.touch();
+            setTimeout(() => removeToastItem(id), 300);
+        }
+    };
 }
 
 let liveSuccessAnnounced = 0;

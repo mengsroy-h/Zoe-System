@@ -78,7 +78,7 @@ class FakeClient {
             tasks.push(task);
             return {
                 printInit: async () => { task.calls.push('init'); this.hbDuring.push(this.hb); },
-                printPage: async (_img: any, qty: number) => { task.calls.push('page:' + qty); if (failNextPrint) { failNextPrint = false; throw new Error('paper jam'); } if (this.holdPage) await this.holdPage; },
+                printPage: async (_img: any, qty: number) => { task.calls.push('page:' + qty); if (failNextPrint) { failNextPrint = false; throw new Error('paper jam'); } const bad = this.failPages.indexOf(++this.pages); if (bad >= 0) throw this.pageError; if (this.holdPage && this.pages >= this.holdFrom) await this.holdPage; },
                 waitForPageFinished: async () => { task.calls.push('pagewait'); },
                 waitForFinished: async () => { task.calls.push('wait'); },
                 printEnd: async () => { task.calls.push('end'); return true; }
@@ -99,6 +99,10 @@ class FakeClient {
     hb = true;
     hbDuring: boolean[] = [];
     holdPage: Promise<void> | null = null;
+    pages = 0;
+    holdFrom = 0;
+    failPages: number[] = [];
+    pageError: Error = new Error('paper jam');
     setFetchRfidOnPrintEnd(v: boolean) { this.rfidOnEnd = v; }
     getRfidInfo() { return this.rfid; }
     isHeartbeatStarted() { return this.hb; }
@@ -622,6 +626,163 @@ describe('ព្រីនលឿន ៖ ជួរស្លាក · heartbeat · 
         expect(tasks.map((t) => t.options.totalPages)).toEqual([1, 2, 1, 1]);
         expect(drawn.filter((d) => /^01300000/.test(d.text)).map((d) => d.text)).toEqual(['013000001', '013000002', '013000003', '013000002', '013000003']);
         expect(labelPrinterState.note).toContain('ព្រីនរួច 013000003');
+    });
+});
+
+describe('A947 · ការងារច្រើនស្លាកដាច់កណ្តាលទី ➜ ស្លាកដែលចេញហើយរាប់ថាព្រីនរួច', () => {
+    // ស្កេន n កញ្ចប់ខណៈស្លាកទី ១ កំពុងព្រីន ➜ កញ្ចប់ទី ២ ដល់ n រង់ចាំចូលការងារបន្ទាប់
+    const queueUp = async (prefix: string, phone: string | ((i: number) => string), n: number, before: (c: FakeClient) => void = () => {}, taskType = 'B1') => {
+        await connectLabelPrinter();
+        const printer = clients[clients.length - 1];
+        printer.taskType = taskType;
+        let release: () => void = () => {};
+        printer.holdPage = new Promise<void>((r) => { release = r; });
+        dataState.scanHistory = Array.from({ length: n }, (_, i) => historyItem(prefix + (i + 1), typeof phone === 'string' ? phone + String(i + 1).padStart(2, '0') : phone(i + 1), 1)) as any;
+        showScannedPhone(prefix + 1);
+        await settle();
+        for (let i = 2; i <= n; i++) showScannedPhone(prefix + i);
+        printer.holdPage = null;
+        before(printer);
+        release();
+        for (let i = 0; i < 6; i++) await settle();
+    };
+    const scanAgain = async (prefix: string, list: number[]) => {
+        for (const i of list) { showScannedPhone(prefix + i); for (let k = 0; k < 3; k++) await settle(); }
+    };
+    const sizes = () => tasks.map((t) => t.options.totalPages);
+    const printedPhones = (start: string) => drawn.filter((d) => d.text.startsWith(start)).map((d) => d.text.slice(start.length));
+
+    it('⛔ ស្លាក ៤ ដាច់នៅស្លាកទី ៣ ➜ សារប្រាប់ចំនួនដែលចេញ និងលេខដំបូងដែលមិនចេញ · ស្កេនទាំងអស់វិញ ➜ ព្រីនតែស្លាកដែលខ្វះ', async () => {
+        await queueUp('ZT', '0171000', 5, (c) => { c.failPages = [4]; });
+        expect(sizes()).toEqual([1, 4]);
+        expect(labelPrinterState.note).toMatch(/^✅ ព្រីនរួច 2 ស្លាក · ⚠️ ព្រីនមិនចេញ 2 ស្លាក \(ចាប់ពី 017100004\) — /);
+        expect(printedPhones('0171000')).toEqual(['01', '02', '03', '04', '05']);
+        await scanAgain('ZT', [2, 3, 4, 5]);
+        expect(sizes()).toEqual([1, 4, 1, 1]);
+        expect(printedPhones('0171000')).toEqual(['01', '02', '03', '04', '05', '04', '05']);
+    });
+
+    it('⛔ ស្លាកដំបូងដាច់ ➜ គ្មានស្លាកណារាប់ថាព្រីនរួច · ស្លាកចុងក្រោយដាច់ ➜ ខ្វះតែមួយ', async () => {
+        await queueUp('ZU', '0181000', 4, (c) => { c.failPages = [2]; });
+        expect(labelPrinterState.note).toMatch(/^⚠️ ព្រីនមិនចេញ 3 ស្លាក \(ចាប់ពី 018100002\) — /);
+        await scanAgain('ZU', [2, 3, 4]);
+        expect(sizes()).toEqual([1, 3, 1, 1, 1]);
+        await disconnectLabelPrinter();
+        tasks.length = 0;
+        resetPhoneView();
+        await queueUp('ZV', '0191000', 3, (c) => { c.failPages = [3]; });
+        expect(labelPrinterState.note).toMatch(/^✅ ព្រីនរួច 1 ស្លាក · ⚠️ ព្រីនមិនចេញ 019100003 — /);
+    });
+
+    it('⛔ ការងារមុនដាច់ ការងារបន្ទាប់ចេញ ➜ សារនៅប្រាប់ស្លាកដែលខ្វះ មិនបាំងដោយ «✅»', async () => {
+        await queueUp('ZW', '0201000', LABEL_BATCH_MAX + 4, (c) => { c.failPages = [9]; });
+        expect(sizes()).toEqual([1, LABEL_BATCH_MAX, 3]);
+        expect(labelPrinterState.note).toMatch(/^✅ ព្រីនរួច 3 ស្លាក \(ចុងក្រោយ 020100014\) · [\d.]+ វិនាទី · ⚠️ ព្រីនមិនចេញ 3 ស្លាក \(ចាប់ពី 020100009\) — /);
+    });
+
+    it('⛔ អស់ក្រដាស ៖ ការងារបន្ទាប់ក៏ដាច់ ➜ សាររាប់ស្លាកទាំងអស់ដែលខ្វះ', async () => {
+        const { PrintError } = await import('@mmote/niimbluelib');
+        await queueUp('ZX', '0211000', LABEL_BATCH_MAX + 4, (c) => { c.pageError = new PrintError('no paper', 2); c.failPages = [5, 6]; });
+        expect(sizes()).toEqual([1, LABEL_BATCH_MAX, 3]);
+        expect(labelPrinterState.note).toMatch(/ព្រីនមិនចេញ 10 ស្លាក \(ចាប់ពី 021100005\) — អស់ក្រដាស/);
+        clients[0].failPages = [];
+        await scanAgain('ZX', Array.from({ length: LABEL_BATCH_MAX + 3 }, (_, i) => i + 2));
+        expect(sizes().slice(3)).toEqual(Array.from({ length: 10 }, () => 1));
+    });
+
+    it('⛔ ស្លាកដែលខ្វះត្រូវស្កេនវិញ ហើយចេញមុនជួរចប់ ➜ សារលែងរាប់វា', async () => {
+        let open: () => void = () => {};
+        await queueUp('ZQA', '0231000', LABEL_BATCH_MAX + 2, (c) => {
+            c.failPages = [2];
+            c.holdFrom = 3;
+            c.holdPage = new Promise<void>((r) => { open = r; });
+        });
+        expect(sizes()).toEqual([1, LABEL_BATCH_MAX, 1]);
+        expect(labelPrinterState.note).toContain('ព្រីនមិនចេញ 10 ស្លាក (ចាប់ពី 023100002)');
+        showScannedPhone('ZQA2');
+        await settle();
+        open();
+        for (let i = 0; i < 6; i++) await settle();
+        expect(sizes()).toEqual([1, LABEL_BATCH_MAX, 1, 1]);
+        expect(labelPrinterState.note).toMatch(/^✅ ព្រីនរួច 023100002 · [\d.]+ វិនាទី · ⚠️ ព្រីនមិនចេញ 9 ស្លាក \(ចាប់ពី 023100003\) — /);
+    });
+
+    it('⛔ ស្លាកដែលខ្វះ ស្កេនវិញចេញក្នុងការងារដែលដាច់ម្តងទៀត ➜ សាររាប់តែស្លាកដែលនៅខ្វះ', async () => {
+        let open: () => void = () => {};
+        await queueUp('ZQG', '0291000', LABEL_BATCH_MAX + 2, (c) => {
+            c.failPages = [2, 5];
+            c.holdFrom = 3;
+            c.holdPage = new Promise<void>((r) => { open = r; });
+        });
+        for (const i of [2, 3, 4]) showScannedPhone('ZQG' + i);
+        await settle();
+        open();
+        for (let i = 0; i < 6; i++) await settle();
+        expect(sizes()).toEqual([1, LABEL_BATCH_MAX, 1, 3]);
+        expect(labelPrinterState.note).toMatch(/^✅ ព្រីនរួច 1 ស្លាក · ⚠️ ព្រីនមិនចេញ 9 ស្លាក \(ចាប់ពី 02910000/);
+        expect(labelPrinterState.note).not.toContain('029100002');
+    });
+
+    it('⛔ កញ្ចប់ ២ លេខទូរស័ព្ទដដែល ៖ ស្លាកមួយខ្វះ ស្លាកមួយចេញ ➜ សារនៅប្រាប់ស្លាកដែលខ្វះ', async () => {
+        await queueUp('ZQH', (i) => (i > LABEL_BATCH_MAX ? '032199999' : '0321000' + String(i).padStart(2, '0')), LABEL_BATCH_MAX + 2, (c) => { c.failPages = [LABEL_BATCH_MAX + 1]; });
+        expect(sizes()).toEqual([1, LABEL_BATCH_MAX, 1]);
+        expect(labelPrinterState.note).toMatch(/^✅ ព្រីនរួច 032199999 · [\d.]+ វិនាទី · ⚠️ ព្រីនមិនចេញ 032199999 — /);
+    });
+
+    it('⛔ B1 ៖ ម៉ាស៊ីនប្រាប់អស់ក្រដាសពេលរុញស្លាកទី ២ ➜ តែស្លាកទី ១ រាប់ថាចេញ', async () => {
+        const { PrintError } = await import('@mmote/niimbluelib');
+        const st = (page: number, print: number, feed: number) => ({ page, pagePrintProgress: print, pageFeedProgress: feed, error: 0 });
+        await queueUp('ZY', '0221000', 4, (c) => { c.statuses = [st(1, 100, 100), st(1, 100, 100), new PrintError('no paper', 8)]; });
+        expect(sizes()).toEqual([1, 3]);
+        expect(labelPrinterState.note).toMatch(/^✅ ព្រីនរួច 1 ស្លាក · ⚠️ ព្រីនមិនចេញ 2 ស្លាក \(ចាប់ពី 022100003\) — អស់ក្រដាស/);
+    });
+
+    it.each(['B21_V1', 'D11_V1'])('⛔ %s មិនប្រាប់ថាស្លាកចេញ ➜ មិនអះអាងថាចេញ ឬមិនចេញ ៖ ប្រាប់ឱ្យមើលស្លាក · ស្កេនវិញព្រីនបានទាំងអស់', async (taskType) => {
+        await queueUp('ZQD', '0261000', 5, (c) => { c.failPages = [4]; }, taskType);
+        expect(labelPrinterState.note).toMatch(/^⚠️ ព្រីនមិនចេញ 4 ស្លាក \(ចាប់ពី 026100002\) · ក្នុងនោះ 2 ប្រហែលចេញហើយ ៖ សូមមើលស្លាកមុនស្កេនម្តងទៀត — /);
+        await scanAgain('ZQD', [2, 3, 4, 5]);
+        expect(sizes()).toEqual([1, 4, 1, 1, 1, 1]);
+    });
+
+    it.each(['D110', 'B21_L2B'])('%s ៖ ការរង់ចាំទំព័ររបស់ម៉ាស៊ីនខ្លួនឯងជាភស្តុតាង ទោះស្ថានភាពមិនដល់ 100', async (taskType) => {
+        await queueUp('ZQE', '0271000', 4, (c) => { c.statuses = [new Error('no answer')]; c.failPages = [3]; }, taskType);
+        expect(labelPrinterState.note).toMatch(/^✅ ព្រីនរួច 1 ស្លាក · ⚠️ ព្រីនមិនចេញ 2 ស្លាក \(ចាប់ពី 027100003\) — /);
+    });
+
+    it('⛔ B1 ៖ បណ្តាញដាច់ពេលសួរស្ថានភាព ➜ ស្លាកនោះមិនរាប់ថាព្រីនរួច តែប្រាប់ថាប្រហែលចេញហើយ', async () => {
+        await queueUp('ZQF', '0281000', 4, (c) => { c.statuses = [{ page: 1, pagePrintProgress: 100, pageFeedProgress: 100, error: 0 }, new Error('GATT disconnected')]; c.failPages = [3]; });
+        expect(labelPrinterState.note).toMatch(/^⚠️ ព្រីនមិនចេញ 3 ស្លាក \(ចាប់ពី 028100002\) · ក្នុងនោះ 1 ប្រហែលចេញហើយ ៖ /);
+    });
+
+    it.each([['ពេលកំណត់ដល់', 500], ['ចំនួនសួរអស់', 0]])('⛔ B1 ៖ ក្រដាសមិនរុញដល់ 100 (%s) ➜ ព្រីនបន្ត តែស្លាកនោះមិនរាប់ថាព្រីនរួច', async (_name, step) => {
+        let t = 0;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => (t += step));
+        try {
+            const st = (feed: number) => ({ page: 9, pagePrintProgress: 100, pageFeedProgress: feed, error: 0 });
+            await queueUp('ZQI', '0331000', 4, (c) => { c.statuses = [st(100), st(40)]; c.failPages = [3]; });
+            for (let i = 0; i < 6; i++) await settle();
+            expect(tasks[1].calls.filter((c) => c === 'status').length).toBeGreaterThan(1);
+            expect(tasks[1].calls.filter((c) => c === 'page:1')).toHaveLength(2);
+            expect(labelPrinterState.note).toMatch(/^⚠️ ព្រីនមិនចេញ 3 ស្លាក \(ចាប់ពី 033100002\) · ក្នុងនោះ 1 ប្រហែលចេញហើយ ៖ /);
+        } finally { clock.mockRestore(); }
+    });
+
+    it('ចាកចេញខណៈជួរកំពុងព្រីន ➜ សារវគ្គថ្មីមិនបង្ហាញលេខដែលខ្វះរបស់វគ្គចាស់', async () => {
+        let open: () => void = () => {};
+        await queueUp('ZQB', '0241000', LABEL_BATCH_MAX + 2, (c) => {
+            c.failPages = [2];
+            c.holdFrom = 3;
+            c.holdPage = new Promise<void>((r) => { open = r; });
+        });
+        expect(labelPrinterState.note).toContain('024100002');
+        resetPhoneView();
+        dataState.scanHistory = [historyItem('ZQC1', '025100001', 1)] as any;
+        showScannedPhone('ZQC1');
+        await settle();
+        open();
+        for (let i = 0; i < 6; i++) await settle();
+        expect(sizes()).toEqual([1, LABEL_BATCH_MAX, 1, 1]);
+        expect(labelPrinterState.note).toMatch(/^✅ ព្រីនរួច 025100001 · [\d.]+ វិនាទី$/);
     });
 });
 

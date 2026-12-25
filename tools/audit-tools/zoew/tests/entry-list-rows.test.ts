@@ -17,7 +17,7 @@ const locker = () => { renderLockerList(); return (uiState.lockerListView?.rows 
 
 beforeEach(() => {
     vi.useFakeTimers({ now: at(TODAY, '15:00:00') });
-    Object.assign(firebaseState, { serverClockTrusted: true, serverTimeOffsetMs: 0 });
+    Object.assign(firebaseState, { serverClockTrusted: true, serverTimeOffsetMs: 0, isDatabaseInitialized: true });
     Object.assign(uiState, { currentFilterMode: 'today', customFilterDate: '', lockerFilterValue: '', entryListView: null, lockerListView: null });
     for (const name of FIELDS) { const field = document.createElement('input'); field.id = name; document.body.append(field); refTo(name)(field); }
 });

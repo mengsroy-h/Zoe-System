@@ -79,7 +79,7 @@ ok('JSX (ZoeW/src/app) មិនទទេ (>= 400 បន្ទាត់)', HTML.
 
 const REQUIRED_FNS = [
     'getFilterTargetDateKey', 'getPickupResetTargetDates', 'getCurrentFilterLabel',
-    'countPickedUpCustomers', 'resetPickupStats', 'requestPinBeforeResetPickup',
+    'countPickedUpCustomers', 'toldPickupResetRuns', 'resetPickupStats', 'requestPinBeforeResetPickup',
     'moreMenuResetPickup', 'collectPickupMarks',
     'pickupBarcodeKey', 'barcodeRegistryKey', 'pickupSetSize', 'ledgerNumber',
     'getPickupPhoneKey', 'updateDailyScheduleStats', 'pickupStatsAreMeasurable', 'dbListenerViewIsStale'
@@ -210,6 +210,7 @@ function makeCtx(opts) {
         clearTimeout,
         askInApp: async () => (opts.confirmResult !== false),
         showToast: (m) => toasts.push(m),
+        startJobToast: () => ({ step() {}, end() {} }),
         refreshCurrentHistoryView: () => { sandbox.__refreshed = (sandbox.__refreshed || 0) + 1; },
         getServerNow: () => NOW,
         getServerClockBounds: () => ({ estimateMs: NOW, lowerMs: NOW, upperMs: NOW }),

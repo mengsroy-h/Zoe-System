@@ -16,7 +16,7 @@ import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { askInApp } from '../ui/ask';
-import { showToast } from '../ui/toast';
+import { showToast, startJobToast } from '../ui/toast';
 import { parseParcelNumber } from './parcel-number';
 import type { CollectedAmount, CollectedMark, CollectedMarkBatch } from './statistics';
 import { PICKUP_RESET_PENDING_TEXT, PICKUP_RESET_UNAVAILABLE_TEXT, pickupResetPendingState, runPickupResetBatch } from '../services/pickup-reset';
@@ -487,7 +487,13 @@ export function revertPickupMarks(applied, truthMarks?, refreshFromServer = fals
     return Object.assign({}, applied, { commit: commit, pickupCommit: undefined, marks: undefined, reverted: true });
 }
 
+function toldPickupResetRuns() {
+    if (dataState.pickupResetInFlight) showToast('⏳ Reset មុនកំពុងដំណើរការ — សូមរង់ចាំវាចប់សិន។');
+    return dataState.pickupResetInFlight;
+}
+
 export function requestPinBeforeResetPickup() {
+    if (toldPickupResetRuns()) return;
     requestPinBeforeConfig(resetPickupStats, 'resetPickup');
 }
 
@@ -502,7 +508,7 @@ function applyPickupResetSnapshot(dateKey, result) {
 }
 
 export async function resetPickupStats() {
-    if (dataState.pickupResetInFlight) return;
+    if (toldPickupResetRuns()) return;
     const resetScope = liveShopScope();
     const resetUid = firebaseState.auth?.currentUser?.uid;
     const pendingState = resetScope && resetUid ? pickupResetPendingState(resetScope, resetUid) : '';
@@ -557,11 +563,18 @@ export async function resetPickupStats() {
         && resetAuthGeneration === firebaseState.authGeneration && resetScope === liveShopScope() && resetUid === firebaseState.auth?.currentUser?.uid;
     dataState.pickupResetInFlight = true;
     let result;
+    let resetDays = 0;
+    const progress = () => `⏳ កំពុង Reset ${resetDays}/${targetDates.length} ថ្ងៃ...`;
+    const job = startJobToast(progress());
     try {
         result = await runPickupResetBatch(targetDates, resetIsCurrent, (dateKey, saved) => {
-            if (resetIsCurrent()) applyPickupResetSnapshot(dateKey, saved);
+            if (!resetIsCurrent()) return;
+            applyPickupResetSnapshot(dateKey, saved);
+            resetDays++;
+            job.step(progress());
         });
     } finally {
+        job.end();
         if (resetIsCurrent()) dataState.pickupResetInFlight = false;
     }
     if (!resetIsCurrent()) return;

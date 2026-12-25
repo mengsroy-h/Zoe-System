@@ -287,6 +287,7 @@ vm.runInContext(reactRuntime(src, { context: ctx }), ctx);
  sliceFn(src, 'trashDisplayReasonOf'),
  sliceFn(src, 'buildTrashGroups'),
  sliceFn(src, 'latinDigits'),
+ sliceFn(src, 'searchText'),
  sliceFn(src, 'sanitizePhoneNumber'),
  sliceFn(src, 'normalizePhoneDigits'),
  sliceFn(src, 'phoneQueryDigits'),

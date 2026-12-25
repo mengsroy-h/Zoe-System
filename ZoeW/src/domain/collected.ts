@@ -7,7 +7,7 @@ import { elapsedSince } from '../core/elapsed';
 import { liveShopScope } from '../core/shop-scope';
 import { scanConfirmedBarcodes, scanPendingSlot } from './scan-protocol';
 import { barcodeEntriesOf } from './barcode';
-import { applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, countPickedUpCustomers, markPickupBarcodes, pickupAddClockNow, pickupBarcodeKey, pickupCopyMarks, pickupKeyAddedSince, pickupTruthMarks, readPickupTruthViews } from './pickup';
+import { admitPickupKeysClosedAgain, applyPickupMarksInMemory, capturePickupContext, commitPickupMarks, countPickedUpCustomers, markPickupBarcodes, pickupAddClockNow, pickupBarcodeKey, pickupCopyMarks, pickupKeyAddedSince, pickupTruthMarks, readPickupTruthViews } from './pickup';
 import { getCurrentFilterLabel, getPickupResetTargetDates, pickupStatsAreMeasurable, pickupStatsScope } from '../features/export';
 import { statsMoney } from '../features/monthly-report';
 import { requestPinBeforeConfig } from '../features/pin';
@@ -395,48 +395,59 @@ export function reapplyPickupMarks(applied, marks, scanDateStr, existingOnly = f
     const undo = excluded.map((p) => ({ key: p.key, phoneKey: p.phoneKey, closed: !!p.closed }));
     const all = undo.concat(next);
     if (!all.length) return null;
-    return markPickupBarcodes(day, all, onlyExisting, applied?.context);
+    return { ...markPickupBarcodes(day, all, onlyExisting, applied?.context), earlier: applied?.commit };
 }
 
+export const PICKUP_HEAL_TRIES = 4;
+
 export function healPickupKeysLeftRow(itemId, applied) {
-    const written = ((applied && applied.marks) || []).filter((m) => m && m.key && m.closed);
+    const written = ((applied && applied.marks) || []).filter((m) => m && m.key);
     if (!written.length || !applied.commit || !/^[a-zA-Z0-9_-]+$/.test(String(itemId || ''))) return applied;
     const healDb = firebaseState.db;
     const healSdk = firebaseState.fb;
     const healGeneration = firebaseState.authGeneration;
     const since = pickupAddClockNow();
+    const existingOnly = applied.existingOnly === true;
     const current = () => healDb === firebaseState.db && healGeneration === firebaseState.authGeneration;
-    const keep = (key) => !pickupKeyAddedSince(key, since);
-    const heldInRow = async () => {
+    const readRow = async () => {
         const ref = healSdk.ref(healDb, 'zoew_scan_history_cod_dod/' + itemId);
         const url = txRestUrl(ref);
         const row = url ? await txReadServerValue(url) : (await dbOp(healSdk.get(ref))).val();
-        return new Set(pickupCopyMarks(row, false).filter((m) => m.closed).map((m) => m.key));
+        return row ? [{ ...row, id: itemId, scanDate: applied.scanDate }] : [];
     };
+    const marksIn = (history, trash) => new Map<string, any>(pickupTruthMarks(applied.scanDate, written.map((m) => m.key), history, trash).map((m) => [m.key, m]));
     const commit = Promise.resolve(applied.commit).then(async (saved) => {
         if (saved !== true || !current() || !healSdk) return saved;
+        if (applied.earlier) await dbOp(Promise.resolve(applied.earlier)).catch(() => null);
         const owner = await applied.context;
         if (!owner) return null;
-        const fence = await capturePickupContext(applied.scanDate, owner);
-        const held = await heldInRow();
-        if (!current()) return null;
-        const left = written.filter((m) => !held.has(m.key));
-        if (!left.length) return true;
-        const views = await readPickupTruthViews();
-        if (!current()) return null;
-        const truthMarks = pickupTruthMarks(applied.scanDate, left.map((m) => m.key), views.history, views.trash);
-        const found = new Set(truthMarks.map((m) => m.key));
-        const truth = new Set(truthMarks.filter((m) => m.closed).map((m) => m.key));
-        const decided = left.filter((m) => found.has(m.key) && !truth.has(m.key));
-        if (!decided.length) return true;
-        const heldNow = await heldInRow();
-        if (!current()) return null;
-        const drop = decided.filter((m) => !heldNow.has(m.key) && keep(m.key)).map((m) => ({ key: m.key, phoneKey: m.phoneKey, closed: false }));
-        if (!drop.length) return true;
-        applyPickupMarksInMemory(applied.scanDate, drop, applied.existingOnly === true);
-        return commitPickupMarks(applied.scanDate, drop, applied.existingOnly === true, true, keep, fence, true);
+        let seen = null;
+        for (let attempt = 0; attempt < PICKUP_HEAL_TRIES; attempt++) {
+            const fence = await capturePickupContext(applied.scanDate, owner);
+            if (fence.revision === seen) return null;
+            seen = fence.revision;
+            const counted = (key) => Object.prototype.hasOwnProperty.call(fence.present, key);
+            const fits = (mark) => mark.closed ? (counted(mark.key) ? fence.present[mark.key] === mark.phoneKey : existingOnly) : existingOnly || !counted(mark.key);
+            const own = marksIn(await readRow(), []);
+            if (!current()) return null;
+            const differs = written.filter((m) => !own.has(m.key) || !fits(own.get(m.key)));
+            if (!differs.length) return true;
+            const views = await readPickupTruthViews();
+            const history = views.history.filter((item) => item.id !== itemId).concat(await readRow());
+            if (!current()) return null;
+            const truth = marksIn(history, views.trash);
+            const keep = (key) => truth.get(key)?.closed === true || !pickupKeyAddedSince(key, since);
+            const repair = differs.map((m) => truth.get(m.key)).filter((m) => m && !fits(m) && keep(m.key));
+            const settled = differs.every((m) => m.closed || truth.has(m.key)) ? true : null;
+            if (!repair.length) return settled;
+            const back = repair.filter((m) => m.closed), drop = repair.filter((m) => !m.closed);
+            if (back.length) admitPickupKeysClosedAgain(fence.intent, back.map((m) => m.key), history, views.trash);
+            if (drop.length) applyPickupMarksInMemory(applied.scanDate, drop, existingOnly);
+            if (await commitPickupMarks(applied.scanDate, repair, existingOnly, true, keep, fence, true) === true) return settled;
+        }
+        return null;
     }).catch(() => null);
-    return { ...applied, commit, pickupCommit: applied.commit };
+    return { ...applied, commit, pickupCommit: written.some((m) => m.closed) ? applied.commit : commit };
 }
 
 export function revertPickupMarks(applied, truthMarks?, refreshFromServer = false) {

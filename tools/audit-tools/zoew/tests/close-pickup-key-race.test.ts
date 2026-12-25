@@ -14,9 +14,11 @@ import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { barcodeRegistryKey } from '../../../../ZoeW/src/domain/registry';
 import * as cleanup from '../../../../ZoeW/src/domain/cleanup';
 import * as pickup from '../../../../ZoeW/src/domain/pickup';
-import { healPickupKeysLeftRow, reconcileCollectedHistory } from '../../../../ZoeW/src/domain/collected';
+import { healPickupKeysLeftRow, PICKUP_HEAL_TRIES, reconcileCollectedHistory } from '../../../../ZoeW/src/domain/collected';
 import { toggleIndividualBarcodeClose } from '../../../../ZoeW/src/features/barcode-ops';
-import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
+import { saveEditedPhone, toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
+import { refTo, setFieldValue } from '../../../../ZoeW/src/app/refs';
+import { liveShopScope } from '../../../../ZoeW/src/core/shop-scope';
 import { activeRestoreClaims, restoreInFlight } from '../../../../ZoeW/src/features/restore';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
@@ -364,7 +366,7 @@ it('M2 ៖ a newer close on this device adds the key while the heal deletes ➜ 
     };
     const healed = healPickupKeysLeftRow('h3', { scanDate: DAY, marks: [{ key: K, phoneKey: PHONE, closed: true }], previous: [], changed: true,
         commit: Promise.resolve(true), context });
-    expect(await healed.commit, 'newer revision keeps this stale heal pending').toBeNull();
+    expect(await healed.commit, 'a moved day is read again ៖ the row and the day agree').toBe(true);
     expect(seen, 'លក្ខខណ្ឌមុន ៖ heal បានព្យាយាមលុប').toBeGreaterThanOrEqual(2);
     expect(pickupKeys()).toEqual([K]);
 });
@@ -837,4 +839,409 @@ it('A932 ៖ the resume asks for a barcode outside its row only when its own clo
     expect(pickup.pickupCollectedKeys('home', keys, history, trash, true), 'គ្មានទីណា ➜ មិនប៉ះ').toEqual(['ZZW0501', 'ZZW0502', 'ZZW0503']);
     expect(pickup.pickupCollectedKeys('home', keys, undefined, undefined, true)).toEqual([]);
     expect(pickup.pickupCollectedKeys('home', undefined, history, trash, true)).toEqual([]);
+});
+
+// A933 ៖ the other direction. A reopen deletes the keys of its barcodes, and like a close it writes the day again after its history commit. When that
+// write reached the server late (a slow line) after another device had closed the same barcodes again, it deleted the key of the newer close: the row
+// was closed and «យករួច» one parcel short for good. Every pickup write of a close, a reopen and a phone edit is now followed by one look at its row,
+// and a day that does not say what the row says is set from fresh server truth.
+const dayOf = () => getAt(PICKUP + '/' + DAY) || {};
+const ownersOf = () => dayOf().pickedUpBarcodes || {};
+let foreign = 0;
+
+/** Another device closes barcodes of a row again: its history commit with the stamp the App writes, then its key in the day. */
+function closeOnOtherDevice(id: string, codes: string[], options: { phone?: string; stamped?: boolean; counted?: boolean; epoch?: number } = {}) {
+    const row = getAt(HISTORY + '/' + id), day = dayOf(), metadata = pickup.pickupMetadata(day);
+    const changing = row.barcodes.filter((b: any) => codes.includes(b.code) && !b.isClosed);
+    const intent = 'pk-other-' + (++foreign);
+    if (options.phone) row.phone = options.phone;
+    changing.forEach((b: any) => {
+        b.isClosed = true;
+        b.closedAt = NOW;
+        delete b.pickupTransition;
+        if (options.stamped !== false) b.pickupTransition = { intent, actorUid: 'other-device', scope: liveShopScope(), scanDate: DAY, itemId: id, code: b.code,
+            epoch: options.epoch ?? metadata.epoch, birth: b.createdAt, restored: b.restoredAt ?? 0, closed: true, closedAt: NOW, changes: changing.length };
+    });
+    row.isClosed = row.barcodes.every((b: any) => b.isClosed);
+    if (row.isClosed) row.closedAt = NOW;
+    setAt(HISTORY + '/' + id, row);
+    if (options.counted === false) return;
+    const set = { ...(day.pickedUpBarcodes || {}) };
+    changing.forEach((b: any) => { set[key(b.code)] = pickup.getPickupPhoneKey(row); });
+    setAt(PICKUP + '/' + DAY, pickup.buildPickupRecordFromSet(set, { revision: metadata.revision + 1, epoch: metadata.epoch }, day));
+}
+/** A device that is gone: its old write to the day lands now (blind, as a reopen or a phone edit sends it). */
+function staleWriteLands(marks: any[], existingOnly = false) {
+    const day = dayOf(), metadata = pickup.pickupMetadata(day);
+    const set = pickup.applyPickupMarksToSet({ ...(day.pickedUpBarcodes || {}) }, marks, existingOnly);
+    setAt(PICKUP + '/' + DAY, pickup.buildPickupRecordFromSet(set, { revision: metadata.revision + 1, epoch: metadata.epoch }, day));
+}
+const resetOnOtherDevice = () => setAt(PICKUP + '/' + DAY, pickup.pickupResetRecord(dayOf()));
+const reopen = (mode: string, id: string, code: string) => (mode === 'row' ? toggleCloseStatus(id) : toggleIndividualBarcodeClose(id, code));
+const consistentDay = () => {
+    const owners = ownersOf(), phones: Record<string, number> = {};
+    Object.values(owners).forEach((phone: any) => { phones[phone] = (phones[phone] || 0) + 1; });
+    expect(dayOf().packagesPickedUp).toBe(Object.keys(owners).length);
+    expect(dayOf().pickedUpPhones || {}).toEqual(phones);
+};
+/** Counts the pickup writes and the reads of the whole shop that an action needs. */
+function watchCost() {
+    const adapter: any = firebaseState.fb, run = adapter.runTransaction, get = adapter.get;
+    const cost = { writes: 0, shop: 0 };
+    adapter.runTransaction = (ref: any, updater: any) => { if (ref.path === PICKUP + '/' + DAY) cost.writes++; return run(ref, updater); };
+    adapter.get = (ref: any) => { if (ref.path === HISTORY || ref.path === TRASH) cost.shop++; return get(ref); };
+    return cost;
+}
+
+it.each(['row', 'one'])('A933 (%s) ៖ another device closes the barcode again before the second write of the reopen lands ➜ its key stays', async (mode) => {
+    seedItem('v1', ['ZZV0001', 'ZZV0002'], ['ZZV0001', 'ZZV0002']);
+    loadViewsFromServer();
+    await holdPickupWrite(2, async () => closeOnOtherDevice('v1', ['ZZV0001']));
+    expect(await reopen(mode, 'v1', 'ZZV0001')).toBe(true);
+    await sleep(40);
+    expect(serverBarcode('v1', 'ZZV0001')?.isClosed, 'លក្ខខណ្ឌមុន ៖ ឧបករណ៍ផ្សេងបិទម្ដងទៀត').toBe(true);
+    expect(ownersOf()).toEqual(mode === 'row' ? { [key('ZZV0001')]: PHONE } : { [key('ZZV0001')]: PHONE, [key('ZZV0002')]: PHONE });
+    consistentDay();
+    expect(pickup.readPickupJournal()).toEqual([]);
+    expect(Object.keys((dataState.dailyPickupData as any)[DAY].pickedUpBarcodes)).toContain(key('ZZV0001'));
+});
+
+it('A933 ៖ the first write of the reopen is the one that lands last, while its money is still being written ➜ the key of the newer close stays', async () => {
+    seedItem('v2', ['ZZV0101'], ['ZZV0101']);
+    loadViewsFromServer();
+    await pickup.capturePickupContext(DAY);
+    let land!: () => void, landMoney!: () => void;
+    const firstLands = new Promise<void>((resolve) => { land = resolve; }), moneyLands = new Promise<void>((resolve) => { landMoney = resolve; });
+    let seen = 0;
+    lab.txGate = (path: string) => (path === PICKUP + '/' + DAY && ++seen === 1 ? firstLands : null);
+    lab.updateGate = (paths: string[]) => (paths.some((path) => path.startsWith(MIRROR + '/')) ? moneyLands : null);
+    const done = toggleCloseStatus('v2');
+    await sleep(40);
+    expect(seen, 'លក្ខខណ្ឌមុន ៖ ការសរសេរទី ២ ទៅដល់មុន').toBeGreaterThanOrEqual(2);
+    expect(serverBarcode('v2', 'ZZV0101')?.isClosed, 'លក្ខខណ្ឌមុន ៖ ការបើកវិញ commit').toBe(false);
+    closeOnOtherDevice('v2', ['ZZV0101']);
+    land();
+    await sleep(20);
+    landMoney();
+    expect(await done).toBe(true);
+    await sleep(40);
+    expect(ownersOf()).toEqual({ [key('ZZV0101')]: PHONE });
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it.each(['the read fails', 'the page dies'])('A933 ៖ %s after the late write ➜ the journal stays open and the resumed App puts the key back', async (how) => {
+    seedItem('v3', ['ZZV0201'], ['ZZV0201']);
+    loadViewsFromServer();
+    await holdPickupWrite(2, async () => { closeOnOtherDevice('v3', ['ZZV0201']); if (how === 'the page dies') lab.getHang = true; else lab.getFail = true; });
+    void toggleCloseStatus('v3');
+    await sleep(60);
+    expect(ownersOf(), 'លក្ខខណ្ឌមុន ៖ ការសរសេរយឺតលុប key').toEqual({});
+    expect(pickup.readPickupJournal().map((entry: any) => entry.pickupDone === true)).toEqual([false]);
+    lab.getHang = false;
+    lab.getFail = false;
+    await restartAndResume();
+    expect(ownersOf()).toEqual({ [key('ZZV0201')]: PHONE });
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it.each(['live', 'after a restart'])('A933 (%s) ៖ a Reset after the newer close ➜ the late reopen never brings a key back', async (when) => {
+    seedItem('v4', ['ZZV0301'], ['ZZV0301']);
+    loadViewsFromServer();
+    await holdPickupWrite(2, async () => {
+        closeOnOtherDevice('v4', ['ZZV0301']);
+        if (when === 'live') resetOnOtherDevice();
+        else lab.getFail = true;
+    });
+    await toggleCloseStatus('v4');
+    await sleep(40);
+    if (when !== 'live') resetOnOtherDevice();
+    lab.getFail = false;
+    await restartAndResume();
+    expect(ownersOf()).toEqual({});
+    expect(pickupCount()).toBe(0);
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it.each(['live', 'after a restart'])('A933 (%s) ៖ the barcode was not counted when the reopen began (a Reset) and the newer close counted it ➜ its key comes back', async (when) => {
+    seedItem('v5', ['ZZV0401'], ['ZZV0401']);
+    await pickup.capturePickupContext(DAY);
+    resetOnOtherDevice();
+    loadViewsFromServer();
+    let seen = 0;
+    lab.txGate = (path: string) => {
+        if (path !== PICKUP + '/' + DAY || ++seen !== 2) return null;
+        closeOnOtherDevice('v5', ['ZZV0401']);
+        if (when !== 'live') lab.getFail = true;
+        return Promise.resolve();
+    };
+    await toggleCloseStatus('v5');
+    await sleep(40);
+    expect(seen, 'លក្ខខណ្ឌមុន').toBeGreaterThanOrEqual(2);
+    lab.getFail = false;
+    if (when !== 'live') await restartAndResume();
+    expect(ownersOf()).toEqual({ [key('ZZV0401')]: PHONE });
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it.each([['no receipt', { stamped: false }], ['the receipt of a close begun before the Reset', { epoch: 0 }]])('A933 ៖ the barcode was not counted when the reopen began and the closed state carries %s ➜ no key is invented', async (_what, proof) => {
+    seedItem('v6', ['ZZV0501'], ['ZZV0501']);
+    await pickup.capturePickupContext(DAY);
+    resetOnOtherDevice();
+    loadViewsFromServer();
+    let seen = 0;
+    lab.txGate = (path: string) => {
+        if (path === PICKUP + '/' + DAY && ++seen === 2) closeOnOtherDevice('v6', ['ZZV0501'], { ...proof, counted: false });
+        return null;
+    };
+    await toggleCloseStatus('v6');
+    await sleep(40);
+    await restartAndResume();
+    expect(ownersOf()).toEqual({});
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+const afterNewerClose: Record<string, (id: string, code: string) => void | Promise<void>> = {
+    'deleted the row': (id) => { const { row, barcode } = takeFromRow(id, getAt(HISTORY + '/' + id).barcodes[0].code);
+        setAt(TRASH + '/' + id, { ...row, trashReason: 'delete', isFromDeletion: true, deletedAt: NOW, barcodes: [{ ...barcode, isFromDeletion: true }] }); },
+    'moved it to the bin as picked up': (id) => { const { row, barcode } = takeFromRow(id, getAt(HISTORY + '/' + id).barcodes[0].code);
+        setAt(TRASH + '/' + id, { ...row, trashReason: 'pickup', isFromDeletion: true, deletedAt: NOW, barcodes: [{ ...barcode, isFromDeletion: true }] }); },
+    'removed the barcode': (id, code) => removeOnOtherDevice(id, code)
+};
+it.each([['deleted the row', true], ['moved it to the bin as picked up', true], ['removed the barcode', false]])('A933 ៖ the other device closed it again and %s ➜ the count follows the copy in the bin', async (then, counted) => {
+    seedItem('v7', ['ZZV0601'], ['ZZV0601']);
+    loadViewsFromServer();
+    await holdPickupWrite(2, async () => { closeOnOtherDevice('v7', ['ZZV0601']); await afterNewerClose[then as string]('v7', 'ZZV0601'); });
+    await toggleCloseStatus('v7');
+    await sleep(40);
+    expect(getAt(HISTORY + '/v7')?.barcodes?.length || 0, 'លក្ខខណ្ឌមុន ៖ Barcode ចេញពីជួរ').toBe(0);
+    expect(ownersOf()).toEqual(counted ? { [key('ZZV0601')]: PHONE } : {});
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('A933 ៖ the row is between history and the bin when the App looks ➜ the journal waits and the resumed App decides from the copy', async () => {
+    seedItem('v8', ['ZZV0701'], ['ZZV0701']);
+    loadViewsFromServer();
+    let landTrash: () => void = () => {};
+    await holdPickupWrite(2, async () => { closeOnOtherDevice('v8', ['ZZV0701']); landTrash = deleteInTransitOnOtherDevice('v8'); });
+    await toggleCloseStatus('v8');
+    await sleep(40);
+    expect(pickup.readPickupJournal().length, 'មិនទាន់ដឹង ➜ journal នៅ').toBe(1);
+    await restartAndResume();
+    expect(pickup.readPickupJournal().length, 'App បើកវិញ ខណៈកញ្ចប់នៅចន្លោះ ➜ journal នៅរង់ចាំ').toBe(1);
+    landTrash();
+    await restartAndResume();
+    expect(ownersOf()).toEqual({ [key('ZZV0701')]: PHONE });
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it.each(['once', 'every time the App tries'])('A933 ៖ another write moves the day (%s) while the key is put back ➜ the App reads again, and the resumed App finishes what is left', async (when) => {
+    const others = Array.from({ length: 12 }, (_, i) => 'ZZV08' + (50 + i));
+    seedItem('v9', ['ZZV0801'], ['ZZV0801']);
+    seedItem('v9b', others, []);
+    loadViewsFromServer();
+    await pickup.capturePickupContext(DAY);
+    let seen = 0;
+    const counted: string[] = [];
+    lab.txGate = (path: string) => {
+        if (path !== PICKUP + '/' + DAY) return null;
+        seen++;
+        if (seen === 2) closeOnOtherDevice('v9', ['ZZV0801']);
+        if (seen === 3 || seen > 3 && when !== 'once') { counted.push(others[counted.length]); closeOnOtherDevice('v9b', counted.slice(-1)); }
+        return null;
+    };
+    await toggleCloseStatus('v9');
+    await sleep(60);
+    const all = () => Object.fromEntries(['ZZV0801', ...counted].map((code) => [key(code), PHONE]));
+    if (when === 'once') {
+        expect(seen, 'លក្ខខណ្ឌមុន ៖ បដិសេធម្តង រួចសាកម្តងទៀត').toBe(4);
+        expect(ownersOf()).toEqual(all());
+        expect(pickup.readPickupJournal()).toEqual([]);
+    } else {
+        expect(seen, 'ការសាកមានកម្រិត').toBe(2 + PICKUP_HEAL_TRIES);
+        expect(ownersOf()[key('ZZV0801')], 'លក្ខខណ្ឌមុន ៖ key មិនទាន់ត្រឡប់').toBeUndefined();
+        expect(pickup.readPickupJournal().length, 'មិនទាន់ត្រូវ ➜ journal នៅ').toBe(1);
+    }
+    lab.txGate = null;
+    await restartAndResume();
+    expect(ownersOf()).toEqual(all());
+    consistentDay();
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('A933 ៖ the look that finds a wrong day and cannot write it for another reason than a moved day does not try again', async () => {
+    seedItem('v18', ['ZZV1701'], ['ZZV1701']);
+    loadViewsFromServer();
+    await holdPickupWrite(2, async () => closeOnOtherDevice('v18', ['ZZV1701']));
+    const adapter: any = firebaseState.fb, run = adapter.runTransaction;
+    let seen = 0;
+    adapter.runTransaction = (ref: any, updater: any) => (ref.path === PICKUP + '/' + DAY && ++seen > 2
+        ? Promise.reject(Object.assign(new Error('permission_denied'), { code: 'PERMISSION_DENIED' })) : run(ref, updater));
+    await toggleCloseStatus('v18');
+    await sleep(60);
+    expect(seen).toBe(3);
+    expect(pickup.readPickupJournal().length).toBe(1);
+    adapter.runTransaction = run;
+    vi.setSystemTime(new Date(NOW + H));
+    await restartAndResume();
+    expect(ownersOf()).toEqual({ [key('ZZV1701')]: PHONE });
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('A933 ៖ the answer of the reopen is lost after a Reset · another device closed the parcel again · the old write then deletes its key ➜ the resumed App puts it back', async () => {
+    seedItem('v17', ['ZZV1601'], ['ZZV1601']);
+    await pickup.capturePickupContext(DAY);
+    resetOnOtherDevice();
+    loadViewsFromServer();
+    const adapter: any = firebaseState.fb, run = adapter.runTransaction;
+    let land!: () => void;
+    const lands = new Promise<void>((resolve) => { land = resolve; });
+    adapter.runTransaction = (ref: any, updater: any) => {
+        if (ref.path === HISTORY + '/v17') return run(ref, updater).then(() => new Promise(() => {}));
+        return ref.path === PICKUP + '/' + DAY ? lands.then(() => run(ref, updater)) : run(ref, updater);
+    };
+    void toggleCloseStatus('v17');
+    await sleep(60);
+    expect(serverBarcode('v17', 'ZZV1601')?.isClosed, 'លក្ខខណ្ឌមុន ៖ ការបើកវិញ commit').toBe(false);
+    closeOnOtherDevice('v17', ['ZZV1601']);
+    land();
+    await sleep(40);
+    expect(ownersOf(), 'លក្ខខណ្ឌមុន ៖ ការសរសេរយឺតលុប key').toEqual({});
+    adapter.runTransaction = run;
+    await restartAndResume();
+    expect(ownersOf()).toEqual({ [key('ZZV1601')]: PHONE });
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('A933 ៖ the same person closes the parcel again while the reopen is still writing ➜ the parcel counts', async () => {
+    seedItem('v10', ['ZZV0901'], ['ZZV0901']);
+    loadViewsFromServer();
+    await pickup.capturePickupContext(DAY);
+    let land!: () => void;
+    const secondLands = new Promise<void>((resolve) => { land = resolve; });
+    let seen = 0;
+    lab.txGate = (path: string) => (path === PICKUP + '/' + DAY && ++seen === 2 ? secondLands : null);
+    const reopening = toggleCloseStatus('v10');
+    await sleep(40);
+    expect(serverBarcode('v10', 'ZZV0901')?.isClosed, 'លក្ខខណ្ឌមុន ៖ ការបើកវិញ commit').toBe(false);
+    loadViewsFromServer();
+    expect(await toggleCloseStatus('v10')).toBe(true);
+    land();
+    expect(await reopening).toBe(true);
+    await sleep(40);
+    expect(serverBarcode('v10', 'ZZV0901')?.isClosed).toBe(true);
+    expect(ownersOf()).toEqual({ [key('ZZV0901')]: PHONE });
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('A933 ៖ a close whose key an old write of a lost device deletes before the App looks ➜ the key is written again', async () => {
+    seedItem('v11', ['ZZV1001'], []);
+    loadViewsFromServer();
+    await pickup.capturePickupContext(DAY);
+    const adapter: any = firebaseState.fb, run = adapter.runTransaction;
+    let seen = 0;
+    adapter.runTransaction = async (ref: any, updater: any) => {
+        const result = await run(ref, updater);
+        if (ref.path === PICKUP + '/' + DAY && ++seen === 2) staleWriteLands([{ key: key('ZZV1001'), closed: false }]);
+        return result;
+    };
+    expect(await toggleCloseStatus('v11')).toBe(true);
+    await sleep(40);
+    expect(seen, 'លក្ខខណ្ឌមុន').toBeGreaterThanOrEqual(2);
+    expect(ownersOf()).toEqual({ [key('ZZV1001')]: PHONE });
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+const OTHER_PHONE = '0960007999';
+async function editPhone(id: string, phone: string) {
+    uiState.editingItemId = id;
+    uiState.editingPhoneShown = dataState.scanHistory.find((row: any) => row.id === id)?.phone;
+    const input = document.createElement('input');
+    refTo('editPhoneInput')(input);
+    setFieldValue('editPhoneInput', phone);
+    const saved = await saveEditedPhone();
+    refTo('editPhoneInput')(null);
+    return saved;
+}
+function phoneOnOtherDevice(id: string, phone: string) {
+    const row = getAt(HISTORY + '/' + id);
+    setAt(HISTORY + '/' + id, { ...row, phone });
+    staleWriteLands(row.barcodes.filter((b: any) => b.isClosed).map((b: any) => ({ key: key(b.code), phoneKey: pickup.getPickupPhoneKey({ ...row, phone }), closed: true })), true);
+}
+
+it.each(['row', 'one'])('A933 (%s) ៖ another device changes the phone while the close writes the day ➜ the parcel counts for the phone of its row', async (mode) => {
+    seedItem('v12', ['ZZV1101'], []);
+    loadViewsFromServer();
+    await holdPickupWrite(2, async () => phoneOnOtherDevice('v12', OTHER_PHONE));
+    expect(await reopen(mode, 'v12', 'ZZV1101')).toBe(true);
+    await sleep(40);
+    expect(getAt(HISTORY + '/v12').phone, 'លក្ខខណ្ឌមុន').toBe(OTHER_PHONE);
+    expect(ownersOf()).toEqual({ [key('ZZV1101')]: OTHER_PHONE });
+    consistentDay();
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('A933 ៖ two devices change the phone of a picked up parcel · the older write lands last ➜ the day names the phone of the row', async () => {
+    seedItem('v13', ['ZZV1201'], ['ZZV1201']);
+    loadViewsFromServer();
+    await holdPickupWrite(2, async () => phoneOnOtherDevice('v13', OTHER_PHONE));
+    await editPhone('v13', '0960007111');
+    await sleep(60);
+    expect(getAt(HISTORY + '/v13').phone, 'លក្ខខណ្ឌមុន').toBe(OTHER_PHONE);
+    expect(ownersOf()).toEqual({ [key('ZZV1201')]: OTHER_PHONE });
+    consistentDay();
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it('A933 ៖ a phone edit after a Reset still brings no key back', async () => {
+    seedItem('v14', ['ZZV1301'], ['ZZV1301']);
+    await pickup.capturePickupContext(DAY);
+    resetOnOtherDevice();
+    loadViewsFromServer();
+    const cost = watchCost();
+    await editPhone('v14', '0960007111');
+    await sleep(60);
+    expect(getAt(HISTORY + '/v14').phone).toBe('0960007111');
+    expect(ownersOf()).toEqual({});
+    expect(cost.shop, 'មិនអានហាងទាំងមូល').toBe(0);
+    expect(toastTexts().filter((text) => !text.startsWith('✅')), 'គ្មានអ្វីរង់ចាំ ➜ មិនប្រាប់ឱ្យរង់ចាំ').toEqual([]);
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it.each(['live', 'after a restart'])('A933 (%s) ៖ another device picks the parcel up just before a phone edit lands ➜ the parcel counts for the new phone and nothing else is added', async (when) => {
+    seedItem('v16', ['ZZV1501', 'ZZV1502'], []);
+    loadViewsFromServer();
+    await pickup.capturePickupContext(DAY);
+    let closed = false;
+    lab.txGate = (path: string) => {
+        if (path === HISTORY + '/v16' && !closed) { closed = true; closeOnOtherDevice('v16', ['ZZV1501']); }
+        return path === PICKUP + '/' + DAY && when !== 'live' ? new Promise<void>(() => {}) : null;
+    };
+    void editPhone('v16', OTHER_PHONE);
+    await sleep(60);
+    expect([closed, getAt(HISTORY + '/v16').phone], 'លក្ខខណ្ឌមុន').toEqual([true, OTHER_PHONE]);
+    if (when !== 'live') {
+        expect(ownersOf(), 'លក្ខខណ្ឌមុន ៖ នៅរាប់ក្រោមលេខចាស់').toEqual({ [key('ZZV1501')]: PHONE });
+        lab.txGate = null;
+        await restartAndResume();
+    }
+    expect(ownersOf()).toEqual({ [key('ZZV1501')]: OTHER_PHONE });
+    consistentDay();
+    expect(pickup.readPickupJournal()).toEqual([]);
+});
+
+it.each([['row', true, PHONE], ['one', true, PHONE], ['row', false, PHONE], ['one', false, PHONE], ['row', true, 'គ្មានលេខ'], ['one', false, 'គ្មានលេខ']])('A933 cost (%s · closed before: %s · %s) ៖ nobody else touches the parcel ➜ two pickup writes and no read of the whole shop', async (mode, closed, phone) => {
+    seedItem('v15', ['ZZV1401', 'ZZV1402'], closed ? ['ZZV1401', 'ZZV1402'] : []);
+    if (phone !== PHONE) {
+        const row = { ...getAt(HISTORY + '/v15'), phone };
+        setAt(HISTORY + '/v15', row);
+        if (closed) setAt(PICKUP + '/' + DAY, pickup.buildPickupRecordFromSet({ [key('ZZV1401')]: pickup.getPickupPhoneKey(row), [key('ZZV1402')]: pickup.getPickupPhoneKey(row) }));
+    }
+    loadViewsFromServer();
+    await pickup.capturePickupContext(DAY);
+    const cost = watchCost();
+    expect(await reopen(mode as string, 'v15', 'ZZV1401')).toBe(true);
+    await sleep(40);
+    expect(cost).toEqual({ writes: 2, shop: 0 });
+    consistentDay();
+    expect(pickup.readPickupJournal()).toEqual([]);
 });

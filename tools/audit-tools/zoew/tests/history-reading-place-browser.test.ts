@@ -141,6 +141,13 @@ const watchWrites = (page: Page) => page.evaluate(() => {
     Object.defineProperty(list, 'scrollTop', { configurable: true, get() { return own.get!.call(this); }, set(top) { (window as any).writes_.push(Math.round(top)); own.set!.call(this, top); } });
 });
 const writes = (page: Page): Promise<number[]> => page.evaluate(() => (window as any).writes_);
+/** កញ្ចប់ថ្មីមកក្នុង event `scroll` បន្ទាប់របស់បញ្ជីផ្ទាល់ ⛔ មិនមែន «បន្ទាប់ពីកង់» ៖ ម៉ាស៊ីនដែលផ្អាកលើស 150ms ធ្វើឱ្យបញ្ជីឈប់ពិត ហើយ App ទប់ជួរ (ត្រឹមត្រូវ) ➜ តេស្តក្រហមដោយគ្មានកំហុស */
+const arriveWhileRolling = (page: Page) => page.evaluate(() => { document.getElementById('tableResponsive')!.addEventListener('scroll', () => (window as any).lab.arrive(1), { once: true }); });
+/** បញ្ជីឈប់ពិត ៖ ទីតាំងដដែលក្រោយ 260ms និង ២ frame (ចលនារលូនពីកង់ចុងក្រោយនៅរត់បន្ត) */
+const untilStill = (page: Page) => page.evaluate(async () => {
+    const list = document.getElementById('tableResponsive')!, frame = () => new Promise((done) => requestAnimationFrame(done));
+    for (let at = -1; at !== list.scrollTop;) { at = list.scrollTop; await new Promise((done) => setTimeout(done, 260)); await frame(); await frame(); }
+});
 
 for (const [name, agent] of [['Android', ANDROID], ['PC', PC], ['Safari ចាស់', OLD_SAFARI]] as const) {
     describe.concurrent(name + ' ៖ បញ្ជីប្តូរពីទូរស័ព្ទផ្សេង ខណៈបុគ្គលិកកំពុងមើលជួរមួយ', { timeout: 30000 }, () => {
@@ -465,13 +472,13 @@ for (const [name, agent] of [['Android', ANDROID], ['PC', PC], ['Safari ចា�
                     await page.mouse.move(200, 400);
                     await watchWrites(page);
                     for (let i = 0; i < 12; i++) {
+                        if (i === 6) await arriveWhileRolling(page);
                         await page.mouse.wheel(0, 20);
                         await waitFrames(page, 2);
-                        if (i === 6) { await arrive(page); await waitFrames(page, 1); }
                     }
                     expect(await topOf(page, 'new60-0')).not.toBeNull();
                     expect(await writes(page)).toEqual([]);
-                    await page.waitForTimeout(260);
+                    await untilStill(page);
                     const [first] = await seen(page);
                     await arrive(page);
                     await settle(page);

@@ -10,6 +10,24 @@
     initial-value: 0px;
 }
 
+@property --row-head-size {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 10px;
+}
+
+@property --row-num-size {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 9.5px;
+}
+
+@property --row-num-long-size {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 7px;
+}
+
 #root {
     display: contents;
 }
@@ -976,15 +994,28 @@ html.ios-scroll-edge .side-drawer {
 .origin-chip-icon { flex: none; line-height: 1; }
 .origin-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .origin-chip-more { flex: none; }
-.history-table .col-num { padding-left: 0; padding-right: 0; }
-.history-table tr[data-id] > td:first-child { padding-left: 2px; padding-right: 2px; white-space: normal; overflow-wrap: anywhere; }
-.history-table .row-num-mark { min-width: 0; max-width: 100%; box-sizing: border-box; padding: 0 1px; overflow-wrap: anywhere; }
-@media (max-width: 699px) {
-    .history-table .col-num { font-size: min(calc(10 * var(--fs-unit)), 3.1vw); }
-    .history-table tr[data-id] > td:first-child { padding-left: 0; padding-right: 0; font-size: min(calc(9.5 * var(--fs-unit)), 2.85vw); }
-    .history-table tr[data-id] > td.row-num-long { font-size: min(calc(8.5 * var(--fs-unit)), 2.42vw); }
-    .history-table .row-num-mark { padding: 0; font-size: 0.92em; }
+:root {
+    --row-head-size: calc(10 * var(--fs-unit));
+    --row-num-size: calc(11 * var(--fs-unit));
+    --row-num-long-size: calc(11 * var(--fs-unit));
 }
+@media (max-width: 699px) {
+    :root {
+        --row-head-size: min(calc(10 * var(--fs-unit)), 3.1vw);
+        --row-num-size: min(calc(9.5 * var(--fs-unit)), 2.85vw);
+        --row-num-long-size: min(calc(8.5 * var(--fs-unit)), 2.15vw);
+    }
+}
+@media (min-width: 992px) {
+    :root {
+        --row-num-size: min(calc(11 * var(--fs-unit)), 1.24vw);
+        --row-num-long-size: min(calc(11 * var(--fs-unit)), 0.93vw);
+    }
+}
+.history-table .col-num { padding-left: 0; padding-right: 0; font-size: var(--row-head-size); }
+.history-table tr[data-id] > td:first-child { padding-left: 0; padding-right: 0; font-size: var(--row-num-size); white-space: normal; overflow-wrap: anywhere; }
+.history-table tr[data-id] > td.row-num-long { font-size: var(--row-num-long-size); }
+.history-table .row-num-mark { min-width: 0; max-width: 100%; box-sizing: border-box; padding: 0; font-size: 0.92em; overflow-wrap: anywhere; }
 .history-table .action-group { flex-wrap: wrap; min-width: 0; }
 .history-table .action-group > .btn-sm { padding-left: 10px; padding-right: 10px; }
 .history-table .action-cell { padding-left: 2px; padding-right: 2px; }

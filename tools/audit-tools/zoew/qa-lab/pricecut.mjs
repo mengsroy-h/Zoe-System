@@ -19,7 +19,7 @@ const yes = async (s) => { if (!await until(() => visible(s, 'askModal'), 7000))
 const shut = async (s) => { for (let i = 0; i < 6 && (await modals(s.page)).length; i++) { await s.page.keyboard.press('Escape'); await sleep(250); } };
 const press = async (s, l) => { await l.scrollIntoViewIfNeeded(); if (s.dev.touch) await l.tap({ timeout: 7000 }); else await l.click({ timeout: 7000 }); };
 const go = async (s, which) => { const id = which === 'entry' ? '#pageTabEntry' : '#pageTabData'; if (await s.page.locator(id).isVisible()) await tap(s, id); else await call(s, 'switchAppPage', which); await sleep(300); };
-const search = async (s, t) => { await go(s, 'data'); await s.page.fill('#searchPhoneInput', t); await sleep(450); };
+const search = async (s, t) => { await go(s, 'data'); await s.page.fill('#searchPhoneInput', t); await sleep(450); await s.page.evaluate(() => document.activeElement && document.activeElement.blur()); await sleep(450); };   /* a person who goes on elsewhere leaves the search box: its list of numbers closes */
 const rowOf = async (s, id, phone) => { await search(s, phone); const l = s.page.locator(`#historyTableBody tr[data-id="${id}"]`); await l.waitFor({ timeout: 9000 }); return l; };
 const list = async (s, id, phone) => { await press(s, (await rowOf(s, id, phone)).locator('.count-badge-btn')); await until(() => visible(s, 'viewListModal'), 6000); await sleep(420); };
 const inList = (s, code) => s.page.locator('#viewListModal .barcode-list-item', { hasText: code }).first();

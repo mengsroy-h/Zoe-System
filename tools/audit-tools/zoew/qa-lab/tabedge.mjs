@@ -1,7 +1,7 @@
 // Temporary QA lab: Tab / Shift+Tab over the edge of the visible part of the parcel list, from every start offset. Never merged.
 import { closeAll, open } from './kit.mjs';
 import { heavySeed } from './recipes.mjs';
-const DEV = process.env.LAB_DEV || 'pc-chrome'; const s = await open(DEV, { seed: heavySeed() }); const p = s.page;
+let pass = 0, fail = 0; const DEV = process.env.LAB_DEV || 'pc-chrome'; const s = await open(DEV, { seed: heavySeed() }); const p = s.page;
 await p.evaluate(() => window.switchAppPage('data')); await p.waitForTimeout(700); if (process.env.LAB_ADD) await p.addStyleTag({ content: process.env.LAB_ADD });
 for (const key of (process.env.LAB_KEYS || 'Shift+Tab,Tab').split(',')) {
     let tried = 0, covered = 0, worst = 0; const say = [];
@@ -18,6 +18,7 @@ for (const key of (process.env.LAB_KEYS || 'Shift+Tab,Tab').split(',')) {
             if (!q) break; tried++; if (process.env.TRAIL && d <= 12 && i < 3) console.log(`   +${d} press ${i} was ${was}: ${trail} · ${JSON.stringify(q)}`); const by = Math.min(q.h, Math.max(q.over, q.under)); if (by > 1) { covered++; if (by > worst) worst = by; if (say.length < 4) say.push(`+${d}:${q.w} ${by}/${q.h}`); }
         }
     }
-    console.log(`${DEV} ${key}: ${tried} stops, covered ${covered}, worst ${worst}px · ${say.join(' · ')}`);
+    console.log(`${DEV} ${key}: ${tried} stops, covered ${covered}, worst ${worst}px · ${say.join(' · ')}`); if (!tried || worst > 12) fail++; else pass++;   /* Firefox itself leaves a control that is partly visible where it is */
 }
-await Promise.race([closeAll(), new Promise((r) => setTimeout(r, 2000))]); process.exit(0);
+console.log(`TOTAL tabedge pass=${pass} fail=${fail}`);
+await Promise.race([closeAll(), new Promise((r) => setTimeout(r, 2000))]); process.exit(fail ? 1 : 0);

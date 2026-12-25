@@ -41,7 +41,8 @@ const MONTH = DAY.substring(0, 7);
 const PHONE = '0960007345';
 const DB = { name: 'rd-shop' };
 const SHOP_CONFIG = JSON.stringify({ apiKey: 'k', databaseURL: 'https://rd-pickup-default-rtdb.firebaseio.com', projectId: 'p' });
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** រាប់ជុំនៃ timer (១ ជុំ ≥ 1ms) មិនមែននាឡិកា ៖ Server ក្លែងឆ្លើយក្នុង ១ ជុំ ➜ ម៉ាស៊ីនដែលផ្អាក 300ms មិនធ្វើឱ្យការរង់ចាំចប់មុនការងាររបស់ App */
+const sleep = async (turns: number) => { for (let i = 0; i < turns; i++) await new Promise((r) => setTimeout(r, 1)); };
 const key = (code: string) => barcodeRegistryKey(code);
 
 const lab = { store: {} as Record<string, any>, hang: [] as string[], ackLost: [] as string[], txGate: null as null | ((path: string) => Promise<void> | null),

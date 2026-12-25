@@ -283,8 +283,8 @@ export async function tap(s, sel, opt = {}) {
 }
 export async function pinIfAsked(s) {
     for (let i = 0; i < 30; i++) {
-        if (await visible(s, 'pinSetupModal')) { await s.page.fill('#newSecurityPinInput', PIN); await s.page.fill('#confirmSecurityPinInput', PIN); await tap(s, '#pinSetupSaveBtn'); await until(async () => !(await visible(s, 'pinSetupModal')), 15000); return 'setup'; }
-        if (await visible(s, 'pinModal')) { await s.page.fill('#securityPinInput', PIN); await tap(s, '#pinConfirmBtn'); await until(async () => !(await visible(s, 'pinModal')), 15000); return 'verify'; }
+        if (await visible(s, 'pinSetupModal')) { await s.page.fill('#newSecurityPinInput', PIN); await s.page.fill('#confirmSecurityPinInput', PIN); await sleep(600); await tap(s, '#pinSetupSaveBtn'); await until(async () => !(await visible(s, 'pinSetupModal')), 15000); return 'setup'; }
+        if (await visible(s, 'pinModal')) { await s.page.fill('#securityPinInput', PIN); await sleep(600); await tap(s, '#pinConfirmBtn'); await until(async () => !(await visible(s, 'pinModal')), 15000); return 'verify'; }
         await sleep(100);
     }
     return '';

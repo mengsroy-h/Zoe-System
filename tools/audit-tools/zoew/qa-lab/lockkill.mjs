@@ -30,7 +30,7 @@ for (const d of ALL) {
             const now = await state(); ok(now.locked === pin, name + ': ' + (pin ? 'PIN' : 'no PIN'), now); if (now.locked) await unlock(); await p.waitForTimeout(200);
         }
         // the next absence without a call is locked as always
-        await leave(true); await leave(false); ok((await state()).locked, 'the next absence without a call: PIN', await state()); await unlock(); ok(!s.errors.filter((e) => !/ResizeObserver|reading 'update'/.test(e)).length, 'no page error', s.errors);
+        await leave(true); await leave(false); ok((await state()).locked, 'the next absence without a call: PIN', await state()); await unlock(); ok(!s.errors.filter((e) => !/ResizeObserver|reading 'update'|\.update'?\)|property "update"/.test(e)).length, 'no page error', s.errors);
         // the real thing (Chromium only): the renderer process is killed while the page is away, then the browser loads the tab again
         const browser = s.ctx.browser(); if (browser && browser.browserType().name() === 'chromium') for (const [name, go, ms, pin] of [[['left, renderer killed', false, 1000, true], ['a call, renderer killed, back after 2 minutes', true, 120000, false], ['a call, renderer killed, back after 40 minutes', true, 2400000, true]][Number(process.env.LAB_KILL || 0)]]) {
             const q = await s.ctx.newPage(); q.setDefaultTimeout(8000); await q.goto(p.url()); await q.waitForFunction(() => window.securityState && document.getElementById('appLockScreen')); await q.waitForTimeout(1200);

@@ -23,12 +23,15 @@
  *    ម្រាមដៃគ្មាន touch event CHROME_TOUCH_STALE_MS ➜ ចាត់ទុកថាលើក · បត់ទិសក្នុងការប៉ះមួយ ➜ របាប្តូរទិសក្រោយលើស CHROME_TRACK_REVERSE_PX
  *    (ម្ចាស់គម្រោង ៖ «scroll ចុះហើយ scroll ឡើងភ្លាម … ម្តងលាក់ម្តងឃើញ») · `showAppChrome()` ពីកន្លែងផ្សេងបញ្ចប់ការរំកិល។
  */
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { uiState } from '../../../../ZoeW/src/core/state';
 import { refTo, setElementScrollTop } from '../../../../ZoeW/src/app/refs';
 import { CHROME_FINGER_FRESH_MS, CHROME_FLIP_SETTLE_MS, CHROME_SCROLL_INTENT_MS, CHROME_TOUCH_STALE_MS, CHROME_TRACK_CHAIN_MS, CHROME_TRACK_MIN_PX, CHROME_TRACK_SETTLE_MS, FINGER_DIRECTION_SLOP_PX, chromeTracksScroll, setupChromeAutoHide } from '../../../../ZoeW/src/app/behaviors/chrome-autohide';
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** ម៉ោងក្លែង (setTimeout · rAF · performance.now) ៖ App វាស់ចន្លោះ 40–500ms រវាងការរមូរ ➜ ម៉ាស៊ីនដែលផ្អាក 200ms ធ្វើឱ្យ «បញ្ជីឈប់» ពិត ហើយតេស្តក្រហមដោយគ្មានកំហុស */
+beforeAll(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] }); });
+afterAll(() => { vi.useRealTimers(); });
+const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 function fakeScroller(parent: HTMLElement) {
     // scrollTop ក្លែងមិន clamp ➜ តំណាង WebKit iOS ពេលលោតលើសចុង (rubber band) · Android មិនដែលចេញក្រៅចន្លោះ

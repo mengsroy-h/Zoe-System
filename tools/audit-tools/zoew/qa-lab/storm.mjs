@@ -102,7 +102,7 @@ async function finishHalf(s, k, label, restarted) {
 const HIST = ['close', 'one', 'price', 'phone', 'remove', 'delete', 'close', 'remove', 'delete', 'price'], BIN = ['restore', 'restore', 'purge'];
 const fill = async (s, n) => { const l = []; for (let i = 0; i < n; i++) { const c = newCode(); const p = { phone: pick(PHONES), cod: cents(60), dod: rnd() < 0.5 ? 0 : cents(8) }; sheet.set(c, p); codes.set(c, p); l.push(c); } await go(s, 'entry'); for (const c of l) { await scan(s.page, c); await sleep(120); } if (!await until(async () => { const q = await s.page.evaluate(() => (window.scanQueueState.rows || []).map((r) => [r.code, r.state])); return l.every((c) => q.some((x) => x[0] === c && x[1] === 'found')); }, 12000)) throw new Error('fill: not found in the Sheet'); await tap(s, '#scanQueueStrip .scan-queue-go'); };
 await fill(a, 5); await agree('start'); let t = { all: await where() }; const table = {};
-const BADSAY = /មិនបាន|មិនទាន់|បរាជ័យ|❌|⚠️/, GOODSAY = /^✅/, OWN = /Security PIN|ភ្ជាប់|ស្វាគមន៍|ចូលប្រើ/;
+const BADSAY = /មិនបាន|មិនទាន់|បរាជ័យ|❌|⚠️/, GOODSAY = /^✅/, OWN = /Security PIN|ភ្ជាប់|ស្វាគមន៍|ចូលប្រើ|ចូលប្រព័ន្ធជោគជ័យ/;
 const signedIn = (s) => until(() => s.page.evaluate(() => window.firebaseState && window.firebaseState.isDatabaseConnected && window.firebaseState.isDatabaseInitialized && Array.isArray(window.scanHistory)), 90000, 300);
 // LAB_PLAN: scripted steps instead of the dice: [{"s":"a","op":"close","k":0,"mode":"losthang","n":1,"ms":9500,"hit":"zoew_daily_collected","reload":-1,"second":"close","late":1200}] (k = number of the parcel in the order it was scanned; no mode = a good line)
 const PLAN = process.env.LAB_PLAN ? JSON.parse(process.env.LAB_PLAN) : null;

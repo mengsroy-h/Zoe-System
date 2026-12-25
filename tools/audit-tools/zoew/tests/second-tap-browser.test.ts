@@ -119,7 +119,9 @@ async function runLab(kind: 'finger' | 'mouse', run: (lab: Lab) => Promise<void>
     } finally { await context.close(); }
 }
 
-async function settle(lab: Lab): Promise<void> { await lab.page.waitForTimeout(320); }
+/** រង់ចាំដោយនាឡិការបស់ទំព័រ រាប់ពីពេលដែលការងារនៃការចុចមុនចប់ ➜ ម៉ាស៊ីនដែលផ្អាកមិនធ្វើឱ្យ «ចុចក្រោយឃើញ» ក្លាយជា «ចុចភ្លាម» */
+async function rest(lab: Lab, ms: number): Promise<void> { await lab.page.evaluate((wait) => new Promise<void>((done) => { setTimeout(() => setTimeout(done, wait), 0); }), ms); }
+async function settle(lab: Lab): Promise<void> { await rest(lab, 320); }
 
 for (const kind of ['finger', 'mouse'] as const) {
     describe(`A869 · ចុច ២ ដងដោយ ${kind === 'finger' ? 'ម្រាម' : 'mouse'}`, () => {
@@ -168,8 +170,8 @@ for (const kind of ['finger', 'mouse'] as const) {
             expect(await lab.call('queued')).toEqual(CODES);
             const at = await lab.centre('#scanQueueModal .scan-queue-row .scan-queue-actions button:last-child');
             await lab.twice(at, at, async () => {
-                const replaced = await lab.page.evaluate(([x, y]) => { const hit = document.elementFromPoint(x, y); const button = hit && hit.closest('.scan-queue-btn'); return button ? button.getAttribute('aria-label') : null; }, [at.x, at.y] as const);
-                expect(replaced, 'ជួរបន្ទាប់ត្រូវរំកិលមកក្រោមម្រាម ទើបការវាស់មានន័យ').toContain(CODES[1]);
+                const replaced = await lab.page.waitForFunction(([x, y, next]) => { const button = document.elementFromPoint(Number(x), Number(y))?.closest('.scan-queue-btn'); return !!button && String(button.getAttribute('aria-label')).includes(String(next)); }, [at.x, at.y, CODES[1]] as const, { timeout: 5000 }).then(() => true, () => false);
+                expect(replaced, 'ជួរបន្ទាប់ត្រូវរំកិលមកក្រោមម្រាម ទើបការវាស់មានន័យ').toBe(true);
             });
             await settle(lab);
             expect(await lab.call('queued')).toEqual(CODES.slice(1));
@@ -193,7 +195,7 @@ for (const kind of ['finger', 'mouse'] as const) {
             await lab.call('openMark');
             await settle(lab);
             await lab.press(at.x, at.y);
-            await lab.page.waitForTimeout(520);
+            await rest(lab, 520);
             await lab.press(at.x, at.y);
             await settle(lab);
             expect({ shown: await lab.shown(), under: await lab.under() }).toEqual({ shown: [], under: 2 });
@@ -204,7 +206,7 @@ for (const kind of ['finger', 'mouse'] as const) {
             await settle(lab);
             const at = await lab.centre('#callMarkModal .btn-cancel');
             await lab.call('close', 'callMarkModal');
-            await lab.page.waitForTimeout(520);
+            await rest(lab, 520);
             await lab.press(at.x, at.y);
             await lab.page.waitForTimeout(300);
             const opened = await lab.page.evaluate(() => { (window as any).lab.openMark(); return performance.now(); });
@@ -226,7 +228,7 @@ for (const kind of ['finger', 'mouse'] as const) {
             await lab.twice(at);
             await settle(lab);
             expect({ shown: await lab.shown(), focused: await focused() === 'field' }).toEqual({ shown: [], focused: false });
-            await lab.page.waitForTimeout(200);
+            await rest(lab, 200);
             await lab.press(at.x, at.y);
             await settle(lab);
             expect(await focused()).toBe('field');
@@ -250,7 +252,7 @@ for (const kind of ['finger', 'mouse'] as const) {
             await settle(lab);
             const at = await lab.centre('#callMarkModal .btn-cancel');
             await lab.press(at.x, at.y);
-            await lab.page.waitForTimeout(420);
+            await rest(lab, 420);
             await lab.call('otherChange', '2026-12-21');
             await lab.page.waitForTimeout(60);
             await lab.press(at.x, at.y);

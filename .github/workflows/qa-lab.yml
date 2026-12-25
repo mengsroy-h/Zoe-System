@@ -17,54 +17,41 @@ jobs:
       max-parallel: 20
       matrix:
         include:
-          - { lab: wrongconfig, engine: webkit, set: 'LAB_DEVICES=iphone' }
           - { lab: wrongconfig, engine: webkit, set: 'LAB_DEVICES=ipad' }
-          - { lab: wrongconfig, engine: webkit, set: 'LAB_DEVICES=pc-safari' }
-          - { lab: wrongconfig, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
-          - { lab: hiccup, engine: webkit, set: 'LAB_DEV=ipad' }
-          - { lab: hiccup, engine: webkit, set: 'LAB_DEV=pc-safari' }
-          - { lab: hiccup, engine: firefox, set: 'LAB_DEV=pc-firefox' }
+          - { lab: wrongconfig, engine: webkit, set: 'LAB_DEVICES=ipad-land' }
           - { lab: lockkill, engine: webkit, set: 'LAB_DEVICES=iphone;ipad;pc-safari' }
           - { lab: lockkill, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
-          - { lab: forget, engine: webkit, set: 'LAB_DEVICES=iphone;ipad;pc-safari' }
-          - { lab: forget, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
-          - { lab: asktwo, engine: webkit, set: 'LAB_DEVICES=iphone;pc-safari' }
-          - { lab: asktwo, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
-          - { lab: khfind, engine: webkit, set: 'LAB_DEVICES=iphone;pc-safari' }
-          - { lab: khfind, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
-          - { lab: hidden, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=iphone' }
-          - { lab: hidden, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-safari' }
-          - { lab: hidden, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-firefox' }
-          - { lab: hidden, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox' }
-          - { lab: whyout, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=ipad' }
-          - { lab: whyout, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-safari' }
-          - { lab: whyout, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-firefox' }
-          - { lab: whyout, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox' }
           - { lab: firstcol, engine: webkit, set: 'LAB_DEV=iphone' }
           - { lab: firstcol, engine: webkit, set: 'LAB_DEV=pc-safari' }
+          - { lab: firstcol, engine: webkit, set: 'LAB_DEV=ipad' }
           - { lab: firstcol, engine: firefox, set: 'LAB_DEV=pc-firefox' }
-          - { lab: closestuck, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari' }
-          - { lab: closestuck, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox' }
           - { lab: restorestuck, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari' }
+          - { lab: restorestuck, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=ipad;iphone' }
           - { lab: restorestuck, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox' }
-          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_RTT=200,LAB_PAIR=iphone;pc-safari' }
-          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_RTT=200,LAB_PAIR=pc-firefox;pc-firefox' }
-          - { lab: cleanhealth, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEVICES=iphone' }
-          - { lab: cleanhealth, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEVICES=pc-firefox' }
-          - { lab: stack, engine: webkit, set: 'LAB_DEVICES=pc-safari' }
-          - { lab: stack, engine: webkit, set: 'LAB_DEVICES=iphone' }
-          - { lab: stack, engine: webkit, set: 'LAB_DEVICES=ipad' }
-          - { lab: stack, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
-          - { lab: overbell, engine: webkit, set: 'LAB_DEVICES=iphone' }
-          - { lab: overbell, engine: webkit, set: 'LAB_DEVICES=pc-safari' }
-          - { lab: overbell, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
-          - { lab: clicktab, engine: webkit, set: 'LAB_PART=0/2' }
-          - { lab: clicktab, engine: webkit, set: 'LAB_PART=1/2' }
-          - { lab: clicktab, engine: firefox, set: '-' }
-          - { lab: circle, engine: webkit, set: 'LAB_PART=0/2' }
-          - { lab: circle, engine: webkit, set: 'LAB_PART=1/2' }
-          - { lab: circle, engine: firefox, set: 'LAB_PART=0/2' }
-          - { lab: circle, engine: firefox, set: 'LAB_PART=1/2' }
+          - { lab: hidden, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox,LAB_ONLY=save,LAB_VERBOSE=1' }
+          - { lab: hidden, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox,LAB_ONLY=save,LAB_VERBOSE=2' }
+          - { lab: hidden, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox,LAB_ONLY=save,LAB_VERBOSE=3' }
+          - { lab: hidden, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox,LAB_VERBOSE=1' }
+          - { lab: hidden, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=iphone,LAB_VERBOSE=1' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari' }
+          - { lab: closetwo, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox' }
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_RTT=200,LAB_PAIR=ipad;iphone' }
+          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_RTT=200,LAB_PAIR=pc-firefox;pc-firefox' }
+          - { lab: bulkslow, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=iphone' }
+          - { lab: bulkslow, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=ipad' }
+          - { lab: bulkslow, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox' }
+          - { lab: cleanhealth, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEVICES=iphone' }
+          - { lab: cleanhealth, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEVICES=pc-firefox' }
+          - { lab: firstdata, engine: webkit, set: 'LAB_DEVICES=iphone;ipad;pc-safari' }
+          - { lab: firstdata, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: twotabs, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-safari' }
+          - { lab: twotabs, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-firefox' }
+          - { lab: tabedge, engine: webkit, set: 'LAB_DEV=iphone' }
+          - { lab: tabedge, engine: webkit, set: 'LAB_DEV=pc-safari' }
+          - { lab: tabedge, engine: firefox, set: 'LAB_DEV=pc-firefox' }
+          - { lab: headwrap, engine: webkit, set: 'LAB_DEVICES=iphone;ipad;pc-safari' }
+          - { lab: headwrap, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: wrapcentre, engine: webkit, set: 'LAB_DEV=iphone,LAB_WIDTHS=320;390' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

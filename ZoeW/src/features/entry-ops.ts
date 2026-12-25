@@ -265,7 +265,8 @@ export async function toggleCloseStatus(id?) {
     let restoreHeld = false;
     let basisHeld = false;
     const pickupJournal = pickupIntentTracker(closeIsCurrent, id);
-    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), closeKeys, false);
+    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), closeKeys, false,
+        desiredClosed ? collectPickupMarks(freshItem).filter((mark) => !mark.closed).map((mark) => mark.key) : []);
     if (!pickupContext || !closeIsCurrent() || !pickupJournal.startClose(freshItem, desiredClosed, true)) { pickupJournal.release(); return false; }
     const reconcilePickupDeltaWithServer = () => {
         if (!serverPickupMarks) return;

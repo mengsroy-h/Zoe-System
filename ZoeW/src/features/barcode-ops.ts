@@ -476,7 +476,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
     let restoreHeld = false;
     let basisHeld = false;
     const pickupJournal = pickupIntentTracker(closeIsCurrent, itemId);
-    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), [pickupBarcodeKey(barcodeCode)], false);
+    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), [pickupBarcodeKey(barcodeCode)], false, desiredClosed && !freshB?.isClosed ? [pickupBarcodeKey(barcodeCode)] : []);
     if (!pickupContext || !closeIsCurrent() || !pickupJournal.startClose(freshItem, desiredClosed, false, pinnedCloseAt)) { pickupJournal.release(); return false; }
     const reconcilePickupDeltaWithServer = () => {
         if (!serverPickupMarks) return;

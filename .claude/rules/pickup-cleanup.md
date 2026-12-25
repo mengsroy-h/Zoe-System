@@ -75,37 +75,39 @@ pickedUpPhones   = count per value        ← derived mirror
 - Store the transition timestamp as `serverTransitionAt`; accept an old plan's `at` only through strict v1 shape validation
   with exactly one timestamp field. Preserve that saved server time across offset changes; reject both/neither/invalid fields,
   never substitute the current clock or the outer journal timestamp.
-- Before business effects, reject a new valid desired-close plan whose OPEN target is already in captured pickup membership.
-  Report Sync/Refresh and remove only its owned, current, prepared entry. Preserve unchanged closed siblings, reopen and clean
+- A new desired-close plan whose OPEN target is already in captured pickup membership (another device's reopen landed without its count) first
+  drops that key: the server lists, read after the captured day, must hold the barcode open; one day write compares `pickupRevision`; the day is
+  captured again (`prepare()` · `closing` keys; an ordinary close reads no whole list). Still a member (closed on the server · lists unreadable · write refused) ➜ reject the plan before
+  business effects, report Sync/Refresh and remove only its owned, current, prepared entry. Preserve unchanged closed siblings, reopen and clean
   retries; this admission gate does not establish safety for already-issued packets or no-plan legacy live compatibility.
 - Retire a losing intent on foreign completion only with complete modern receipt groups, globally unique keys, exact lifecycle,
   Sign/membership and current-phone proof, internally consistent counts, and a stable revision within the original Reset epoch.
   Refuse changed targets already admitted; bind the latest journal context and `allowedAddKeys`, acknowledge the collected
   mirror and re-read an unchanged full proof fingerprint before removal. Retirement must not write history/pickup, grant
-  additions or set transition permission. Legacy, partial, claimed, reset-changed or drifting evidence remains HOLD.
+  additions or set transition permission. Legacy, partial, claimed, reset-changed or drifting evidence never takes this path.
 - Only the live original operation may cancel from its own actual `committed:false` (in time, or a late answer after the App stopped
   waiting ➜ both take the same path), with the current session and owned started journal intact. After a prior updater proposal, require a valid desired-close plan whose changing targets were not admitted
   pickup additions; authoritative pickup rollback must settle before journal removal. A replay abort, unknown outcome,
-  reopen, malformed/legacy plan or previously admitted changing target supplies no such cancellation proof. Three exceptions (owner
+  reopen, malformed/legacy plan or previously admitted changing target supplies no such cancellation proof. Two exceptions (owner
   decisions). First: a fresh recovery replay of a valid close plan that meets a basis conflict, while a changing target is still at its
   exact plan basis (prior receipt included), no barcode carries this intent's receipt and no changing target holds an admitted key, proves the
   atomic history CAS never landed ➜ the entry retires with no history or pickup write once the collected mirror of each changing target now open answers `true` (A745) (`pickupClosePlanNeverLanded()`);
-  a plan whose targets all keep their basis stays replayable. Second, in recovery after its replay failed: a valid reopen plan (not the restore
-  protocol 3, `transitionKnown` not true, a closed target) that its own row can no longer take (row gone, or not in its plan's `before` state),
-  whose intent left no receipt, and whose every changing target sits once in its planned lifecycle (same birth · same `scanDate`), unclaimed,
-  in a history row or a trash copy (`delete` · `remove` · `returned` · `pickup`) without `clearClaim`, restore marker or live operation, settles
-  from what the server holds (owner decisions A625 · A742; `pickupReopenTargetsSettled()`): it writes back the key of a target still closed in
-  history or a `delete` · `pickup` copy that was present before the reopen (proven prior membership), deletes the present key of a target now open,
-  writes nothing after a Reset, then retires once every open changing target reads `true` in its collected mirror (A745); a malformed day record keeps it holding. Third, at the same recovery point: a close plan (same
-  gates as the first; the present key of a target it does not change never gates it) whose every changing target sits once, open, in its planned
-  lifecycle (same birth · same `scanDate`), unclaimed, in a history row or an open trash copy (`delete` · `remove` · `returned`) without
-  `clearClaim`, restore marker or live operation, and without this intent's receipt anywhere, owes no pickup key whether or not its CAS landed
-  ➜ it retires with no history or pickup write once their collected mirror answers `true` (A745: a refused mirror write keeps the entry and counts `collectedTries`) (`pickupCloseTargetsStayOpen()`, owner decision A740: an offline close lost to a reload while another device Deleted,
-  Removed, restored, or closed and reopened the parcel); a changing target still at its exact basis in its own row is replayed (a network failure
-  never retires it), and the lifecycle found nowhere (Delete gap · purge · rescan) · a duplicate copy · a closed target keep holding. Any other shape stays HOLD.
-  The live rollback of a refused close/reopen takes its revision fence only after its own optimistic pickup write settles (≤ `DB_OP_TIMEOUT_MS`) ⛔ never
-  before it (its own write would refuse the rollback). A `not-applied` intent whose recovery finds a key it may re-add (in `allowedAddKeys`, absent from the
-  day) in neither history nor trash holds `recovery-pending` (`pickupKeyInFlight()`: a Delete or cleanup move may sit between its history write and its
+  a plan whose targets all keep their basis stays replayable (a network failure never retires it).
+- Second, in recovery when no complete own receipt group and no replay settles a valid close or reopen plan (`transitionKnown` not true; a close whose changing targets hold no admitted
+  key) and its own row is not in the plan's `before` state: every changing target is settled by itself from what the server holds (`pickupPlanSettled()`; owner decisions A625 · A740 · A742).
+  - Each one is either ended (`pickupEndedKeys()`: found nowhere **and** `zoew_barcode_registry/<key>` null, or found once with a later birth ⛔ never "found nowhere" alone, a Delete gap looks the same)
+    or rests once in its planned lifecycle (`pickupTargetsAtRest()`: same birth · same `scanDate`, unclaimed, in a history row, a `delete` · `remove` · `returned` copy or a closed `pickup` copy, without
+    `clearClaim`, restore marker or live operation).
+  - One sound receipt of the intent proves its whole CAS landed (a row changes in one CAS); an unsound one, or one that names another number of changes, keeps holding.
+  - Open ➜ its present key and its collected leaf go. Closed with a sound receipt of this Reset epoch, or a key the reopen had captured ➜ its missing key is written with a compare on `pickupRevision`. Closed, counted under its
+    own phone and without receipt (a restore drops it) ➜ nothing. Ended after a close ➜ nothing is counted from memory. After a Reset ➜ no pickup write.
+  - Ended after a reopen ➜ its count follows its collected leaf, read on the server for each day the mirror still keeps (`pickupEndedMarks()` · only keys the intent captured): counted by this unfinished intent and no leaf ➜ the key goes; dropped by an intent whose landing nobody can prove and the leaf still there ➜ the key comes back; landing proven ➜ the leaf goes instead (`dropEndedCollected()`) ⛔ never on an untrusted clock, for a code scanned again and picked up, or for a day the mirror already dropped.
+  - The verdict is one journal write (`transitionKnown`, the admitted keys, `outcome: 'settled'` when no receipt proved the landing) before any effect ⛔ never the admitted keys alone: a refused day write must find a verdict to resume.
+  - Keep holding: two copies · another day · an earlier birth · a claim · a closed target neither proven nor counted · a key under another phone · a day record malformed or in contradiction with itself · a `pickupRevision` that moved
+    since the capture (`tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` · `pickup-close-plan.test.ts`). Any other shape stays HOLD.
+- The live rollback of a refused close/reopen takes its revision fence only after its own optimistic pickup write settles (≤ `DB_OP_TIMEOUT_MS`) ⛔ never
+  before it (its own write would refuse the rollback). A `not-applied` intent, or any close/reopen plan, that finds a key it may add (in `allowedAddKeys`, absent from the
+  day, its target not ended) in neither history nor trash holds `recovery-pending` (`pickupKeyInFlight()`: a Delete or cleanup move may sit between its history write and its
   trash copy) ⛔ never retire it without that key while its journal entry is younger than `PICKUP_KEY_INFLIGHT_HOLD_MS` on the trusted server
   clock (`serverAt`, stamped at creation, re-stamped when missing or ahead; untrusted clock ➜ keep holding); past it the entry retires from truth
   without re-adding the missing key, with one Sentry `zone: 'data'` (`inFlightExpired`) ⛔ never re-add a key after the bound (a Remove, Reset or
@@ -115,7 +117,7 @@ pickedUpPhones   = count per value        ← derived mirror
 - A restore cut off by a closed page (protocol 3) settles from server evidence, read after the lists (`readPickupRestoreEvidence()` ➜ `finishPickupRestore()`; owner decision A625). Receipts absent and
   the finalize unable to arrive any more (no plan bound: `bindRestore()` is saved before that write · the trash row lost this claim · older than `NATIVE_RECEIPT_RETENTION_MS` on the trusted clock) ➜ it retires, unless a key of it is closed in
   the truth but absent from the day. Receipts present but the row moved on ➜ each target still alive must rest once (`pickupTargetsAtRest()`), the keys owed are written from the truth with a compare on `pickupRevision` ⛔ never without it, the collected
-  mirror answers, then it retires; a Reset adds nothing. A target owes nothing only when its lifecycle ended: found nowhere **and** `zoew_barcode_registry/<key>` null, or found once with a later birth ⛔ never "found nowhere" alone. Two copies,
+  mirror answers, then it retires; a Reset adds nothing. An ended target (`pickupEndedKeys()`) owes nothing. Two copies,
   a busy row, a malformed day or a failed read keep holding · ⛔ never add a field to a protocol 3 entry: an older tab then refuses its whole journal.
 - «យករួច» follows money (owner decision): a closed copy in trash that deducted money (`remove` · `returned`: `trashReasonDeducted()`) and a
   code an unfinished restore inserted (`restorePendingCode()`) do not count ➜ `pickupCopyMarks()` is the one truth for `pickupTruthMarks()`. Remove deletes a closed barcode's key: live beside its mirror drop, durably in cleanup stage

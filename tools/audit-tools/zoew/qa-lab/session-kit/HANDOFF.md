@@ -32,9 +32,9 @@
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | `7fdc582` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A951**; **A952–A956 are coded, tested and written down** but not committed yet (`session-kit/wip.patch` = code, tests, rules, history text), next free id **A957** |
+| PR 510 head (`claude/qa-second-pass`) | `f4a95a3` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A956** all pushed. In work: **A957** (not committed; `session-kit/wip.patch` holds whatever is not committed), next free id **A958** |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
-| CI | `7fdc582`: green except `run-all.sh` 1/5 and 2/5. One cause, a checker only: the sandbox of `emu/crud-rules-flow.js` lacked the constant `NATIVE_RECEIPT_RETENTION_MS` (used by `pickupRestoreCannotLand()` since A951) ➜ fixed in the A952–A954 change. `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow` and `static-checker-contracts.test.ts` by hand after every change of `domain/pickup.ts` |
+| CI | `f4a95a3`: Audit run `51791048513` started 13:17 UTC (read it with `$Q/actlogs.sh` or `gh api`). `7fdc582` was red in 1/5 and 2/5 for one cause, a checker only: the sandbox of `emu/crud-rules-flow.js` lacked `NATIVE_RECEIPT_RETENTION_MS` ➜ fixed in `f4a95a3`. `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow` and `static-checker-contracts.test.ts` by hand after every change of `domain/pickup.ts` |
 | Clean rounds | **0 of 2** |
 | Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge. Save it with `bash $Q/savekit.sh` and then `bash $S/labwf/backup.sh "<Khmer message>"` |
 | Other work of the owner's account | two scheduled tasks belong to another session: leave them |
@@ -45,12 +45,9 @@
 
 New labs: `forget` · `asktwo` · `lockkill` · `khfind` (`LAB_DEVICES=…`), `heldbin` · `cleantime` · `cleanhealth`; `bio.mjs` needs `LAB_HOST=localhost`. New tools in `$Q`: `sync.sh <chk|mt|mt2>` (copies the PR tree into a helper tree), `pre3.sh [extra,checkers]` (structural checks in three trees at once), `shard.sh`, `limits.sh` + `slowtests.py` (time limit of every slow test), `cleanread.py`. ⛔ A changed function that starts to call a new one breaks the checkers which cut functions out of the source (`connection-recovery-test`, `setup-link-logout-test` …): `rg -l '<function>' tools/audit-tools` and run every checker found.
 
-**In work: A952–A956 (coded and tested, last checks running, commit comes next)**
+**A952–A956 are finished and pushed (`f4a95a3`)**: unfinished close/reopen whose parcels moved on · another phone blocked by an unfinished «បើកវិញ» · recovery inside another device's Delete gap · way to Config from the sign-in window · light theme text ≥ 4.5. Labs: `closestuck` 68/68, `closetwo` 216/216 on both backends, `wrongconfig` 170/170 on five Chromium devices (iPhone rows only through Actions, not run yet), `lightlook`/`contrast`/`contrastbar`. Before the commit: 10701 related Vitest tests, six emulator checks, affected checkers, all green.
 
-- A952 = unfinished close/reopen journal whose parcels moved on (purged, restored, closed again elsewhere, Reset) ➜ note for ever, missing «យករួច», wrong collected money. A953 = another phone cannot close a parcel whose «បើកវិញ» on phone A is unfinished. A954 = a known-landed close/reopen recovered inside another device's Delete gap retired without its key or its money ➜ now waits. A955 = a signed-out device with a wrong or old Config had no way to Config ➜ button in the sign-in window. A956 = text below 4.5:1 in the light theme (75 weak places in 30 looks) ➜ light tokens re-declared in the `:root` of `theme-dark.css`, overrides in `react-root.css` (`app.css` is locked and untouched).
-- Labs on the final money code: `closestuck` 68/68 and `closetwo` 216/216 on **both** backends; `wrongconfig` 170/170 on five Chromium devices (iPhone rows only through Actions, not run yet); `lightlook`, `contrast`, `contrastbar` after A956: only «មិនគាំទ្រ» (a feature the device lacks) and the faded closed row stay below 4.5.
-- Mutations: A952–A954 96/96, A955 7/7, A956 20/20.
-- Still to do before the commit: affected checkers (`pre3.sh`), six emulator checks (`emu25.sh`, log `$Q/emu25-a952.log`), `TREE=mt bash $Q/related.sh a956 7fdc582` · then commit with `git add -u`, push, watch CI.
+**In work: A957** (candidate 9). `qa-lab/pricecut.mjs`: a phone that stops in the middle of a price change blanks all ten totals of the front card on every other phone (for 1 s on every normal price change; for minutes, or until that ACCOUNT signs in again, when the change was cut). The v2 price operation moves the row and the ledger in one atomic update, so the row's own value is right in every phase ➜ count such rows, export them, keep «—» only for a marker that is not v2 or not valid. No database rule changes in this PR: another account still cannot finish or unlock that one parcel (rule: `pricePending/actorUid` = `auth.uid`) ➜ stays, name it in the final report.
 
 ### What remains, in this order
 

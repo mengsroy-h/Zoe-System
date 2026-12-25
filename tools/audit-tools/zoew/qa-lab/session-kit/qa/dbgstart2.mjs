@@ -1,0 +1,9 @@
+import fs from 'node:fs';
+import { device, sleep, startWorld, stopWorld, until, world } from '/tmp/claude-0/s/055719161725/scratchpad/pr510/tools/audit-tools/zoew/qa-lab/world.mjs';
+import { fireDevice, startFire, stopFire } from '/tmp/claude-0/s/055719161725/scratchpad/pr510/tools/audit-tools/zoew/qa-lab/fire.mjs';
+const KIND = process.env.LAB_BACKEND || 'firebase'; if (KIND === 'firebase') await startFire(); else await startWorld(); const RTT = Number(process.env.LAB_RTT || 1200); let slow = false;
+const prepare = async (ctx) => { await ctx.route('**', async (r) => { if (slow && !/fonts/.test(r.request().url())) await sleep(RTT); await r.fallback(); }); };
+const a = await (KIND === 'firebase' ? fireDevice : device)('android', { prepare }); const live = () => until(() => a.page.evaluate(() => !!window.firebaseState.isDatabaseInitialized && window.firebaseState.isDatabaseConnected && !window.uiState.modalStack.includes('loginModal')), 25000);
+await live(); await sleep(1500); slow = true; const out = '/tmp/claude-0/s/055719161725/scratchpad/pics/start-' + KIND; fs.mkdirSync(out, { recursive: true }); const t0 = Date.now(); a.page.reload().catch(() => {}); await sleep(700);
+for (let i = 0; i < 14; i++) { const t = Date.now() - t0; await a.page.screenshot({ path: out + '/' + String(i).padStart(2, '0') + '.png' }).catch((e) => console.log(e.message.slice(0, 80))); console.log(KIND, i, t, await a.page.evaluate(() => { const v = window.uiState; return JSON.stringify([v && v.toasts.map((x) => x.msg), v && v.modalStack, document.body.className, window.firebaseState && window.firebaseState.sessionExpiryCheck, window.firebaseState && window.firebaseState.isDatabaseConnected]); }).catch((e) => String(e.message).slice(0, 60))); await sleep(450); }
+if (KIND === 'firebase') await stopFire(); else await Promise.race([stopWorld(), sleep(8000)]); process.exit(0);

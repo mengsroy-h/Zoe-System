@@ -11,6 +11,76 @@ index 0a271de..ab9e172 100644
  | **Empty list ↔ measurability** | "No data" and "not found" need a fresh view: `emptyViewMessage(pathKeys, emptyText)` (from `dbListenerViewIsStale()`; before the account is open — `isDatabaseInitialized` false, no listener attached — nothing is measurable) covers the list, statistics, report and trash screens · 5 exports · «🔎 មើលលេខ» and the Locker scan (same test) · the ZTO not-closed bar/dialog (`ZTO_SYNC_VIEW_KEYS` = `history` + `deleted`) · incompleteness enters the signature · a list emptied by its search or filter says so, never "no parcels yet" · a number from a view that cannot be measured yet is «—» (`VIEW_UNKNOWN_VALUE` · `viewIsMeasurable()` · `viewCountText()`; `viewState` starts with it) ⛔ never `0` or `$0.00` before the first data | `empty-state-truth-test` · `connection-state-fuzz-test` · `tools/audit-tools/zoew/tests/scan-before-account.test.tsx` · `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` |
  | **Daily collected (by pickup day)** | `zoew_daily_collected_cod_dod` counts barcode sets by closing day. Close goes through the history transaction first, then reconciles from server values · reopening deducts from the entry's day · day moves = one multipath update · price edits decided in server transactions on `<day>/<barcodeKey>` leaves only (`reconcileCollectedHistory(…, true)`: every day of the view + the retention window + the closing day, an absent leaf answers `null` so the server decides, older duplicates deleted after) ⛔ never a transaction on the whole root or a whole day (it re-sends and re-downloads every kept day on every device) · keep the newest day · never recreate cleaned keys: a reconcile writes no mark on a day before `collectedRetentionCutoffKey(getServerNow())` (a resumed or kept-stamp close of an old barcode only deletes) · Native SDK rejections retry within a ceiling. The memory mirror reads one listener only · never touches, decides or blocks `isDeducted`/ledger/`packagesPickedUp` · 7-day cleanup needs server clock + fresh view · drift is measurable only on a real dump (`money-reality-check.js` part 5ខ) · a hung mirror write (`dbOp` ceiling) makes `reconcileCollectedHistory()` return `'pending'` with «⏳ … Sync ដោយស្វ័យប្រវត្តិ» and the late write re-reconciles ➜ «✅ … បាន Sync» (callers show their own ✅ only on `true`, never on `'pending'`) · a close on this device holds the pickup cleanup of its row until its reconcile ends (`holdCollectedSettle()` · `collectedSettleHeld()` in `claimAndCleanupItem('close')`, ≤ `COLLECTED_SETTLE_HOLD_MS`, Map kept on `collectedSettleHolds` itself) · a barcode another device already moved out of `history/<id>` is read from its pickup trash copy (`trashReason: 'pickup'` from the deleted view, re-read on the server), else from the place that holds it on the server now (`readPickupTruthViews()` + `pickupCopyMarks()`): another row ➜ its state and closing day · a `pickup`/`delete` copy ➜ the entry stays · a `remove`/`returned` copy ➜ the entry goes, also when a late or resent write brought it back after that Remove ⛔ found nowhere (between its row and the bin) or only in a copy without `trashReason` decides nothing: `null`, and the journal waits · the resume asks for a barcode outside its row only once its own transition is proven (`pickupCollectedKeys(…, moved)`); a restore entry that can no longer be proven stays held and only drops the visible entry of a barcode nothing counts · a close or reopen rejected with any `txOutcome` except `'not-applied'` (at once or late) reconciles the mirror from the server (`healCollectedAfterFailure`) ⛔ never leaves a landed close without its record · crash-durable: the pickup journal entry carries its item (`item`) and stays until the pickup commit **and** the mirror reconcile answer `true` (`pickupIntentTracker(isCurrent, itemId)` · `finish(collected)`); `resumePickupIntents()` reconciles with `quiet` (no mirror toast on any path, `commitCollectedMarks(…, quiet)` included) · a Remove's mirror delete never gates money: the cleanup journal deducts and flips `isDeducted` first, then moves to stage `collected` (`finishCleanupCollected()`, pending outcome stored) and clears only when `dropCleanupCollected()` answers `true` — until then it is not counted as finished; a definitive refusal retries ≤ `CLEANUP_LEDGER_RETRY_MAX` rounds (`collectedTries`), then the entry is dropped with Sentry `zone: 'data'` ⛔ never a mirror-stuck entry filling `CLEANUP_JOURNAL_MAX` · the live Remove shows ✅ at once and keeps its journal entry (stage `collected`, live marker held) until its own mirror delete answers `true` · `dropCleanupCollected()` keeps the mark of a barcode found in fresh history or closed and not deducted in a `pickup`/`delete` trash copy (view candidates re-read on the server; stale views ➜ wait) ⛔ never deletes the mark of another lifecycle · the journal records revenue only for barcodes the live path deducts (Remove skips `isDeducted`) ⛔ never a resume that deducts what the live path skipped; its mirror drop still covers every closed barcode it moved (`cleanupDropsMirror()`: revenue · reason `remove` · `abandon`) · a Remove whose mirror delete lands after the live phase re-runs the keep check (`cleanupCollectedKept()`, shared with `dropCleanupCollected()`) and re-marks kept barcodes through `reconcileCollectedHistory(…, quiet)` (`remarkCleanupCollectedKept()`) before clearing the entry · mirror recovery re-marks a kept, closed, not-deducted barcode only when its leaf is missing and its day is inside retention; a history holder with restore markers skips that restore's added codes (every code without valid provenance) ⛔ never re-mark or keep what an unfinished restore inserted · read failures retry uncounted, refusals count toward `CLEANUP_LEDGER_RETRY_MAX` · a mirror step that returns into another session writes nothing and answers `false` · the pickup journal `item` reaches a path only through `pickupJournalItemId()` | `daily-collected-test` · `emu/restore-mutation-emu-test` · `money-reality-check` · `tools/audit-tools/zoew/tests/collected-sync-pending.test.ts` · `tools/audit-tools/zoew/tests/collected-price-day-scope.test.ts` · `tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts` · `tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts` · `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` · `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` |
  | **Collected mirror ↔ ledger** | Remove (row 4) deletes the mirror entry · Restore (row 9) rebuilds it on the new `closedAt` day (`reconcileCollectedHistory()`, no second formula) · ⛔ Delete (row 5) never touches the mirror | `collected-mirror-lifecycle-test` · `collected-mirror-fuzz-test` |
+diff --git a/.claude/rules/ui.md b/.claude/rules/ui.md
+index dbec101..8228146 100644
+--- a/.claude/rules/ui.md
++++ b/.claude/rules/ui.md
+@@ -32,7 +32,7 @@ paths:
+ | Layout | Assert both sides (no overflow and no squeeze) · modals: width in `--fs-unit` text units on tablet/desktop ≥ the phone width (or fills the screen), measured transform-free (`offsetWidth`: `.modal-content` pops in with a scale) · type scale: phone `<700` · tablet `700–991` · desktop `>=992` · history rows are measured **with data** (6 and 120 rows, 320–1280): nothing covers «កញ្ចប់សរុប» or an action button (`elementFromPoint`) · phone action buttons stay inside their cell · 3-digit row numbers never overlap the customer cell · the 3 stat-card labels wrap (⛔ never `nowrap`/ellipsis: `react-root.css` overrides the locked `app.css`) · the daily summary riel amounts (`#summary*Riel`) never break before «៛» · the ✖ close buttons (☰ and 🔔 drawers · scan modal) keep their look and take taps on 44×44 (`::after`) without covering a neighbour ⛔ never enlarge the navbar ☰ · 🔔 hit area (Chromium touch adjustment hands a touch just below the navbar to the button ➜ PTR never starts; `npm run native:check`) · «📁 យក Barcode ពីរូបភាព» and «📋 បញ្ចូលច្រើន» equal in width and height · a phone in landscape (< 992px · landscape · ≤ 500px tall) reaches every scan-page control (4 modes) at rest above the tab bar: the scan panel splits into 2 columns (mode buttons + remove banner + camera · the Barcode box at the top right, above a landscape keyboard) and the tab bar goes compact (icon beside label · tap ≥ 32px), `react-root.css` only; data-page filters likewise from 336px tall ⛔ never by changing snap (a drag under its proximity snaps back to 0) · `--tabbar-height` follows the bar after rotation · portrait keeps one column and stacked tab labels | `layout-check` · `fluid-type-focus-test` |
+ | **Undeclared CSS variables** | `var(--x)` without `--x` kills the whole declaration | `css-var-test` |
+ | **Error text shown to staff** | Browsers, the Firebase SDK and Apps Script word their failures in English ➜ translate at the entry: `signInFailure()` in the Firebase auth adapter (the error keeps its `code`) · `fetchFailureText()` for a request that never got an answer (a `TypeError`; every browser words it differently ⛔ never match that wording) · `customerTableFailureText()` for the lookup script's refusals ⛔ never hand a caught error's `.message` to a toast, `alert()` or status line: the guard lists each allowed place with its reason | `staff-error-language.test.tsx` |
+-| Toasts tell the truth | "connected" ≠ "data arrived" ≠ "signed in"; success only after a durable commit. The Config and sign-in live toasts stay 🔄 while `initFirebase()` runs (`isInitializingFirebase`: the connected flag still belongs to the old shop) ⛔ never ✅ for a shop that has not connected. The live network toast (`noteConnectionTransition`) is one self-updating element · ✅ only when every listener is fresh **and** the connection phase (`connectionFlowSnapshot()`, read as `viewState.connectionPhase`) is past `syncing` · `recovering` · `blocked` — write recovery in flight (Firebase journal · Supabase replay, `db.recoveryState().recovering` enters `recovering` like the native state) ➜ «🔄 … កំពុងផ្ទៀងផ្ទាត់ការសរសេររង់ចាំ» · blocked ➜ settled ⚠️ naming ☰ ឧបករណ៍ (`liveWritePhaseState()`; the toast and the navbar never contradict each other) · past its 20s ceiling it turns into "⚠️ longer than usual" (never vanishes silently) and a late success shows ✅ once (`expireLiveToast()`) · one recovery ➜ one ✅ (`noteDbListenerAlive()` checks `liveSuccessCount()`) · the cap of 4 evicts ✅ ➜ ℹ️/⏳ ➜ ⚠️ ➜ ❌ (oldest per kind · live toasts last; `dropOldestToast()`) so a warning never vanishes under a burst of successes · a job over many rows or days shows one n/N toast from `startJobToast()` (after `JOB_TOAST_DELAY_MS`, ended in its `finally`, never evicted) and another press names the running job before any PIN or question · toasts shown while the app is locked: section «App lock» · a ledger reconcile that ends after an auth/database switch is `stale` (`correctRevenueLedgerToActual()`) ➜ callers never message or send Sentry money for it | `toast-truth-test` · `toast-action-truth-test` · `tools/audit-tools/zoew/tests/network-toast.test.tsx` · `tools/audit-tools/zoew/tests/toast-live-expiry.test.tsx` · `tools/audit-tools/zoew/tests/recovery-toast-dedup.test.tsx` · `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` · `tools/audit-tools/zoew/tests/ledger-stale-session.test.tsx` · `tools/audit-tools/zoew/tests/remove-stale-session.test.ts` · `tools/audit-tools/zoew/tests/network-toast-phase.test.tsx` · `tools/audit-tools/zoew/tests/backend-switch-late-sdk.test.ts` |
++| Toasts tell the truth | "connected" ≠ "data arrived" ≠ "signed in"; success only after a durable commit. The Config and sign-in live toasts stay 🔄 while `initFirebase()` runs (`isInitializingFirebase`: the connected flag still belongs to the old shop) ⛔ never ✅ for a shop that has not connected. The live network toast (`noteConnectionTransition`) is one self-updating element · ✅ only when every listener is fresh **and** the connection phase (`connectionFlowSnapshot()`, read as `viewState.connectionPhase`) is past `syncing` · `recovering` · `blocked` — write recovery in flight (Firebase journal · Supabase replay, `db.recoveryState().recovering` enters `recovering` like the native state) ➜ «🔄 … កំពុងផ្ទៀងផ្ទាត់ការសរសេររង់ចាំ» · blocked ➜ settled ⚠️ naming ☰ ឧបករណ៍ (`liveWritePhaseState()`; the toast and the navbar never contradict each other) · past its 20s ceiling it turns into "⚠️ longer than usual" (never vanishes silently) and a late success shows ✅ once (`expireLiveToast()`) · one recovery ➜ one ✅ (`noteDbListenerAlive()` checks `liveSuccessCount()`) · the cap of 4 evicts ✅ ➜ ℹ️/⏳ ➜ ⚠️ ➜ ❌ (oldest per kind · live toasts last; `dropOldestToast()`) so a warning never vanishes under a burst of successes · a job over many rows or days shows one n/N toast from `startJobToast()` (after `JOB_TOAST_DELAY_MS`, ended in its `finally`, never evicted) and another press names the running job before any PIN or question · toasts shown while the app is locked: section «App lock» · a result that arrives while nobody can see the page (another tab or app, a call) waits and starts its lifetime on return (`toastsUnseen()` · `ToastList` releases on `visibilitychange`) ⛔ news about the connection right now (`momentary`: back · lost · slow) never waits, else a pile of outdated lines greets the person · a session ended by anything but this tab's own sign-out or the four hours tells its cause exactly once, the backend's own words first (`closeOpenSession()` ➜ `explainSessionEnd()`), on both backends · a ledger reconcile that ends after an auth/database switch is `stale` (`correctRevenueLedgerToActual()`) ➜ callers never message or send Sentry money for it | `toast-truth-test` · `toast-action-truth-test` · `tools/audit-tools/zoew/tests/network-toast.test.tsx` · `tools/audit-tools/zoew/tests/toast-live-expiry.test.tsx` · `tools/audit-tools/zoew/tests/recovery-toast-dedup.test.tsx` · `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` · `tools/audit-tools/zoew/tests/session-end-reason.test.ts` · `tools/audit-tools/zoew/tests/ledger-stale-session.test.tsx` · `tools/audit-tools/zoew/tests/remove-stale-session.test.ts` · `tools/audit-tools/zoew/tests/network-toast-phase.test.tsx` · `tools/audit-tools/zoew/tests/backend-switch-late-sdk.test.ts` |
+ | **PDF print view** | PDF export (`exportDataAsPDF()`) ➜ `uiState.pdfExportView` ➜ `#pdfExportPrintArea` + `beginPdfPrint()` (web print dialog · APK printer plugin) · iOS and the Android WebView lay the page out again on every paper-size/orientation change and dispatch `beforeprint`/`afterprint` around each layout while the print sheet stays open ➜ `afterprint` only arms the restore (`armPdfExportRestore()`); the print view stays until the next `pointerdown`/`keydown` (`restoreAfterPdfExport()` · a new print disarms first · logout clears at once · APK: returning from the print UI (`resume` ➜ `PRINT_RETURNED_EVENT`) clears at once) ⛔ never clear the print view on `afterprint` (the next layout prints blank pages; measured with real `page.pdf()` re-layouts, 7 papers) | `tools/audit-tools/zoew/tests/print-relayout.test.tsx` · `layout-check` · `npm run native:check` |
+ | **React single DOM owner** | Feature code never touches DOM (`uiState.modalDisplay` · `viewState` · `src/app/refs.ts` · exceptions in `platform/document-io.ts`) · the React layer writes DOM only via JSX or `APP_ALLOWED` exits · PTR indicator from `ptrState` · `boot-flags.js` never touches React elements · every ref has a real `ref={…}` · `commitNow()` before measuring/focus · inputs uncontrolled · class-writing checkers translated only in `tools/audit-tools/zoew/runtime/audit-compat.ts` | `npm run purity:check` |
+ | **Big lists ↔ re-render** | List bodies subscribe only to their own fields (`useStoreFields`) · drag-heavy parents use `Memo…` versions · `HistoryRow` compares by value (`sameHistoryRowModel()`) · in-place edits + `renderHistory()` must render (`historyRenderSeq`) · producers assign new objects · big dialogs page by 20 with totals/search over all · history table pages by 50 (`HISTORY_PAGE_ROWS`, sentinel on `.table-responsive`); Android (APK and browser/PWA — `historyRowsWindowed()` is the single decider) mounts only the measured viewport rows plus overscan (`@tanstack/react-virtual`, spacers owned by JSX, scroll writes through `app/refs.ts`); iOS and desktop keep cumulative rows; a new view key (filter · search) returns the list to the top on every platform (no cascade of page loads); `renderHistory(data, viewKey)` keeps position on same-key syncs · on Android the row under the eye stays put when parcels arrive or leave above it, and while a finger drags; a visit to the scan page keeps the scroll offset ➜ key anchor only while scrolled down (⛔ not at the very top: the newest parcel must show), new rows measured in the frame that mounts them, `overflow-anchor: none` on the «⬇️» row, neither the zero heights nor the zero offset of a hidden page recorded (the real offset is read again when the page shows) · a browser without `overflow-anchor` keeps the row through `ReadingPlace`, only while the list rests and no finger is down (a scroll write cuts iOS momentum) · a row button reached by Tab · Shift+Tab stays clear of the sticky head and the bottom bar through `scroll-margin` on the button ⛔ never `scroll-padding` on the scroller (it moves the browser's scroll anchor) · APK status-bar measurement only when `statusBarLayerSignature()` changes and only **after** the frame (rAF ➜ task; ⛔ never inside rAF: it forces a whole-page layout mid-animation — APK only, grows with rows) · the navigation bar uses the same measurement on the bottom inset (`navigationBarInsetPx()` · `measureNavigationBarTone()`) and sets its icon tone only when it changes (`appliedNav`; `npm run native:check` 4ឃ2) · a paging sentinel observes the element that really scrolls (`.modal-content` · `.table-responsive` · `.trash-table-wrap`) ⛔ never a root that does not scroll (it sees the sentinel at once ➜ every page renders on open) | `tools/audit-tools/zoew/tests/list-render-scope.test.tsx` · `tools/audit-tools/zoew/tests/list-paging.test.tsx` · `layout-check` · `tools/audit-tools/zoew/tests/history-paging.test.tsx` · `tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts` · `tools/audit-tools/zoew/scripts/history-window-check.mjs` · `perf-check` · `npm run native:check` 4ឃ |
+diff --git a/ZoeW/src/app/components/toast/ToastList.tsx b/ZoeW/src/app/components/toast/ToastList.tsx
+index 0af71cf..2ae462f 100644
+--- a/ZoeW/src/app/components/toast/ToastList.tsx
++++ b/ZoeW/src/app/components/toast/ToastList.tsx
+@@ -1,9 +1,14 @@
++import { useEffect } from 'react';
+ import { uiState } from '../../../core/state';
++import { documentIsHidden, onDocumentVisibilityChange } from '../../../platform/document-io';
+ import { useStore } from '../../hooks/useStore';
+-import { TOAST_CLASSES } from '../../../ui/toast';
++import { TOAST_CLASSES, releaseHeldToasts } from '../../../ui/toast';
+ 
+ export function ToastList() {
+     useStore(uiState);
++    useEffect(() => onDocumentVisibilityChange(() => {
++        if (!documentIsHidden()) releaseHeldToasts();
++    }), []);
+     return (
+         <>
+             {uiState.toasts.map((t: any) => (
+diff --git a/ZoeW/src/features/auth.ts b/ZoeW/src/features/auth.ts
+index 8b78f66..07f45b4 100644
+--- a/ZoeW/src/features/auth.ts
++++ b/ZoeW/src/features/auth.ts
+@@ -13,7 +13,7 @@ import { proceedAfterLogin } from './license';
+ import { applyCurrentFilter } from './monthly-report';
+ import { forgetRememberedLogin, loginBackendScope, rememberLogin } from './login-memory';
+ import { forgetLoginPassword, rememberLoginPassword, rememberPasswordPrefIsOff, setRememberPasswordPref } from './password-memory';
+-import { LOCAL_LOGOUT_UNPERSISTED_TOAST, armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, showLoginModalWithPrefill } from './session';
++import { LOCAL_LOGOUT_UNPERSISTED_TOAST, armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, closeOpenSession, showLoginModalWithPrefill } from './session';
+ import { noteShopDevice } from './shop-device';
+ import { renderRecentlyDeleted } from './trash';
+ import { detachDatabaseListeners, resetDbListenerHealthState, updateRecentPhonesList } from '../services/db-listeners';
+@@ -106,6 +106,7 @@ export function setupAuthListener() {
+     };
+     const isCurrent = () => active && firebaseState.auth === listenerAuth && firebaseState.fb === listenerFb && loginBackendScope() === listenerScope;
+     const closeLocalSession = () => {
++        closeOpenSession();
+         if (listenerAuth.currentUser?.uid) localLogoutIntent.fence(listenerScope, listenerAuth.currentUser.uid);
+         if (firebaseState.sessionExpiryCheck !== 'signed-out' || firebaseState.authLoginOperation) firebaseState.authGeneration++;
+         firebaseState.sessionExpiryCheck = 'signed-out';
+@@ -184,6 +185,7 @@ export function setupAuthListener() {
+             proceedAfterLogin(user, myAuthGeneration);
+         } else {
+             sessionUid = '';
++            closeOpenSession();
+             clearSignedInView();
+             updateAuthButton(false);
+ 
+@@ -320,6 +322,7 @@ export function logoutApp() {
+     const logoutGeneration = ++firebaseState.authGeneration;
+     firebaseState.authLoginOperation = null;
+     firebaseState.sessionExpiryCheck = 'signed-out';
++    closeOpenSession();
+     viewState.loginBusy = false;
+     clearAppUnlockedForSession();
+     clearSignedInView();
 diff --git a/ZoeW/src/features/daily-stats.ts b/ZoeW/src/features/daily-stats.ts
 index 05bb3dc..c73a10d 100644
 --- a/ZoeW/src/features/daily-stats.ts
@@ -77,6 +147,148 @@ index e83b5ce..38ecdf2 100644
      });
      (dataState.deletedItems || []).forEach((item) => {
          if (item && (item.restoreClaim || item.restoreClaimToken || rowOperationActive(item))) days.add(item.scanDate || '*');
+diff --git a/ZoeW/src/features/session.ts b/ZoeW/src/features/session.ts
+index 0295ec8..1340d02 100644
+--- a/ZoeW/src/features/session.ts
++++ b/ZoeW/src/features/session.ts
+@@ -37,10 +37,10 @@ import { invalidateLookupKeyRestore } from '../services/crypto';
+ import { showAppChrome } from '../ui/chrome-autohide';
+ import { closeModal, openModalHelper } from '../ui/modal';
+ import { endPanelGlideSnapPause } from '../app/behaviors/panel-motion';
+-import { reannounceOrShowToast, refreshLiveToasts } from '../ui/toast';
++import { paintToast, reannounceOrShowToast, refreshLiveToasts, settleLiveToast } from '../ui/toast';
+ import { detachDatabaseListeners } from '../services/db-listeners';
+ import { forgetAppLockAbsence, hideAppLockScreen } from './app-lock';
+-import { localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
++import { SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
+ 
+ export const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+ 
+@@ -120,6 +120,27 @@ export const SESSION_SIGNED_OUT_TOAST = '⚠️ បានចាកចេញព
+ 
+ export const LOCAL_LOGOUT_UNPERSISTED_TOAST = '⚠️ មិនទាន់អាចចាកចេញ ឬរក្សាស្ថានភាពចាកចេញបានទេ។ កុំបិទ ឬ Refresh App និងកុំបើក tab ថ្មី; សូមអនុញ្ញាត Storage រួចសាកចាកចេញម្ដងទៀត។';
+ 
++let openSession = null;
++
++export function explainSessionEnd(reason) {
++    if (openSession) openSession.explained = true;
++    const msg = '⚠️ ' + reason;
++    const starting = uiState.toasts.find((toast) => toast.live === 'signin');
++    if (!starting) {
++        reannounceOrShowToast(msg);
++        return;
++    }
++    paintToast(starting.id, msg, 'warn');
++    settleLiveToast(starting.id);
++}
++
++export function closeOpenSession() {
++    const ended = openSession;
++    openSession = null;
++    const ownEnd = firebaseState.sessionExpiryCheck === 'signed-out' || firebaseState.sessionExpiryCheck === 'expired';
++    if (ended && ended.auth === firebaseState.auth && !ended.explained && !ownEnd) explainSessionEnd(SESSION_ENDED_TEXT);
++}
++
+ export function forceExpireSession() {
+     const expiryGeneration = ++firebaseState.authGeneration;
+     const expiryAuth = firebaseState.auth;
+@@ -146,6 +167,7 @@ export function forceExpireSession() {
+ 
+ export function armSessionExpiryCheck(user, generation) {
+     if (!localAuthSessionCurrent(firebaseState.auth, loginBackendScope(), user)) return false;
++    if (openSession?.uid !== user.uid || openSession.auth !== firebaseState.auth) openSession = { auth: firebaseState.auth, uid: user.uid, explained: false };
+     if (sessionExpiryArm?.current() && sessionExpiryArm.user === user && sessionExpiryArm.generation === generation) return true;
+     const owner = sessionExpiryOwner(user);
+     if (generation !== owner.generation || !owner.current()) return false;
+diff --git a/ZoeW/src/services/db-listeners.ts b/ZoeW/src/services/db-listeners.ts
+index 61d4571..4cd981a 100644
+--- a/ZoeW/src/services/db-listeners.ts
++++ b/ZoeW/src/services/db-listeners.ts
+@@ -222,7 +222,7 @@ export function noteDbListenerAlive(pathKey) {
+     clearDbListenerRecovery();
+     const announced = liveSuccessCount();
+     renderConnectionStatus();
+-    if (liveSuccessCount() === announced) showToast('✅ ទិន្នន័យភ្ជាប់មកវិញហើយ — តារាងទាន់សម័យវិញហើយ');
++    if (liveSuccessCount() === announced) showToast('✅ ទិន្នន័យភ្ជាប់មកវិញហើយ — តារាងទាន់សម័យវិញហើយ', 'success', true);
+ }
+ 
+ export function dbListenerResyncIsProgressing() {
+@@ -291,7 +291,7 @@ export function handleDbListenerError(err, pathKey) {
+     renderConnectionStatus();
+     if (!firebaseState.dbListenerOutageNoticeShown) {
+         firebaseState.dbListenerOutageNoticeShown = true;
+-        showToast('⚠️ ដាច់ការទាញយកទិន្នន័យពី Server — តារាងអាចមិនទាន់សម័យ។ កំពុងព្យាយាមភ្ជាប់ឡើងវិញ...');
++        showToast('⚠️ ដាច់ការទាញយកទិន្នន័យពី Server — តារាងអាចមិនទាន់សម័យ។ កំពុងព្យាយាមភ្ជាប់ឡើងវិញ...', 'warn', true);
+     }
+     scheduleDbListenerRecovery();
+ }
+diff --git a/ZoeW/src/services/firebase-init.ts b/ZoeW/src/services/firebase-init.ts
+index 77669de..f9d81e9 100644
+--- a/ZoeW/src/services/firebase-init.ts
++++ b/ZoeW/src/services/firebase-init.ts
+@@ -12,7 +12,7 @@ import { ZTO_SHOP_SWEEP_PATH } from './zto-shop-sweep';
+ import { ZTO_TRASH_MODE_PATH } from './zto-trash-mode';
+ import { ZTO_SWEEP_LANE_PATH } from './zto-sweep-lane';
+ import { checkPinAndOpenConfig } from '../features/config';
+-import { endSessionUi } from '../features/session';
++import { endSessionUi, explainSessionEnd } from '../features/session';
+ import { applyCurrentFilter } from '../features/monthly-report';
+ import { renderRecentlyDeleted } from '../features/trash';
+ import { attachInfoListeners, detachInfoListeners, renderConnectionStatus } from './connection';
+@@ -36,7 +36,7 @@ function supabaseEnv() {
+             if (window.ZoeErrors) ZoeErrors.capture(e, { context: 'Supabase listener callback' });
+         },
+         onAccountBlocked: (message) => {
+-            showToast('⚠️ ' + message);
++            explainSessionEnd(message);
+         },
+         onTenantChanged: (before, after) => {
+             if (before && after && before !== after) {
+@@ -63,7 +63,7 @@ function supabaseEnv() {
+             noteShopDevice();
+         },
+         onSessionEnded: (message) => {
+-            showToast('⚠️ ' + message);
++            explainSessionEnd(message);
+         },
+         onClockSkew: (message) => {
+             showToast('⚠️ ' + message);
+@@ -198,7 +198,8 @@ export async function initFirebase() {
+             renderConnectionStatus();
+             if (!firebaseState.sdkUnavailableNoticeShown) {
+                 firebaseState.sdkUnavailableNoticeShown = true;
+-                showToast(firebaseSdkNeedsRefresh() ? FIREBASE_SDK_REFRESH_TEXT : '⚠️ ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យបណ្តាញ។ កំពុងព្យាយាមម្តងទៀត...');
++                if (firebaseSdkNeedsRefresh()) showToast(FIREBASE_SDK_REFRESH_TEXT);
++                else showToast('⚠️ ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យបណ្តាញ។ កំពុងព្យាយាមម្តងទៀត...', 'warn', true);
+             }
+             scheduleFirebaseSdkRetry();
+             return false;
+diff --git a/ZoeW/src/services/local-logout-intent.ts b/ZoeW/src/services/local-logout-intent.ts
+index 3063eb1..9a3323d 100644
+--- a/ZoeW/src/services/local-logout-intent.ts
++++ b/ZoeW/src/services/local-logout-intent.ts
+@@ -2,6 +2,8 @@ import { appLocalStore, appSessionStore, safeStoreGet } from '../core/storage';
+ 
+ export const LOCAL_LOGOUT_INTENT_PREFIX = 'zoew_local_logout_v1:';
+ 
++export const SESSION_ENDED_TEXT = 'សម័យចូលប្រព័ន្ធលើឧបករណ៍នេះបានបញ្ចប់ (ចាកចេញពីផ្ទាំងផ្សេង ឬ Server លែងទទួលស្គាល់) — សូមចូលប្រព័ន្ធម្តងទៀត';
++
+ export function createLocalLogoutIntentStore(local, session) {
+     const stores = [local, session];
+     const memory = new Map();
+diff --git a/ZoeW/src/services/network.ts b/ZoeW/src/services/network.ts
+index cbdb563..fa9c5c5 100644
+--- a/ZoeW/src/services/network.ts
++++ b/ZoeW/src/services/network.ts
+@@ -164,7 +164,7 @@ export function notifyIfSlow(promise, ms, message, gapMs = 0) {
+             if (elapsedSince(memo.shownAt.get(message)) < gapMs) return;
+             memo.shownAt.set(message, Date.now());
+         }
+-        showToast(message);
++        showToast(message, undefined, true);
+     }, ms);
+     const stop = () => {
+         if (timer === null) return;
 diff --git a/ZoeW/src/services/row-operation-lock.ts b/ZoeW/src/services/row-operation-lock.ts
 index bbc9984..da17ca9 100644
 --- a/ZoeW/src/services/row-operation-lock.ts
@@ -94,8 +306,153 @@ index bbc9984..da17ca9 100644
  export function priceOperationFromRow(itemId: string, row): PriceOperationHandle | null {
      const marker = row?.pricePending;
      const sdk = firebaseState.fb;
+diff --git a/ZoeW/src/services/supabase-sdk.ts b/ZoeW/src/services/supabase-sdk.ts
+index 21fb38e..6fd5330 100644
+--- a/ZoeW/src/services/supabase-sdk.ts
++++ b/ZoeW/src/services/supabase-sdk.ts
+@@ -3,11 +3,11 @@ import { createIdbDocsCache } from './supabase-docs-cache';
+ import { createLocalWriteJournal } from './write-journal';
+ import { SB_LOGIN_DOMAIN_DEFAULT, isSupabaseConfig } from './supabase-config';
+ import { documentIsHidden, onDocumentVisibilityChange } from '../platform/document-io';
+-import { localAuthSessionCurrent, localLogoutIntent } from './local-logout-intent';
++import { SESSION_ENDED_TEXT as SB_SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from './local-logout-intent';
+ import type { BackendConfig } from './backend-types';
+ import type { SupabaseApp, SupabaseAuth, SupabaseSdk, SupabaseSession, SupabaseUser } from './supabase-types';
+ 
+-export { SB_LOGIN_DOMAIN_DEFAULT, isSupabaseConfig };
++export { SB_LOGIN_DOMAIN_DEFAULT, SB_SESSION_ENDED_TEXT, isSupabaseConfig };
+ 
+ export const SB_ACCOUNT_BLOCKED_TEXT = {
+     none: 'គណនីនេះមិនទាន់ចងនឹងហាងណាមួយទេ — សូមចុះឈ្មោះដោយកូដអញ្ជើញពីអ្នកលក់',
+@@ -21,8 +21,6 @@ export function sbClockSkewText(offsetMs) {
+         + ' នាទី — សូមបើក «កំណត់ម៉ោងស្វ័យប្រវត្តិ» ក្នុង Settings (ម៉ោងខុសធ្វើឲ្យការចូលប្រព័ន្ធ និងការភ្ជាប់ Server ដាច់ញឹក)';
+ }
+ 
+-export const SB_SESSION_ENDED_TEXT = 'សម័យចូលប្រព័ន្ធលើឧបករណ៍នេះបានបញ្ចប់ (ចាកចេញពីផ្ទាំងផ្សេង ឬ Server លែងទទួលស្គាល់) — សូមចូលប្រព័ន្ធម្តងទៀត';
+-
+ export function loginEmailFor(input, domain) {
+     const text = String(input === null || input === undefined ? '' : input).trim().toLowerCase();
+     if (!text) return '';
+diff --git a/ZoeW/src/ui/toast.ts b/ZoeW/src/ui/toast.ts
+index 53605bd..0052f94 100644
+--- a/ZoeW/src/ui/toast.ts
++++ b/ZoeW/src/ui/toast.ts
+@@ -1,6 +1,7 @@
+ import { securityState, uiState } from '../core/state';
+ import { sessionVerificationRequired } from '../core/session-verification';
+ import { viewState } from '../core/view-state';
++import { documentIsHidden } from '../platform/document-io';
+ 
+ let toastSeq = 0;
+ const toastTimers = new Map();
+@@ -61,6 +62,7 @@ export function expireLiveToast(toast) {
+     toast.msg = toastBackendText(stalled);
+     toast.kind = 'warn';
+     toast.show = true;
++    toast.momentary = true;
+     uiState.touch();
+     armToastDismiss(toast.id, TOAST_STALLED_MS);
+     return true;
+@@ -94,11 +96,15 @@ export function paintToast(el, msg, kind) {
+     uiState.touch();
+ }
+ 
++function toastsUnseen(item?) {
++    return securityState.appIsLocked || sessionVerificationRequired() || documentIsHidden() && !item?.momentary;
++}
++
+ export function armToastDismiss(el, delay) {
+     const item = toastItem(el);
+     if (!item) return;
+     clearToastTimer(item.id);
+-    if (securityState.appIsLocked || sessionVerificationRequired()) {
++    if (toastsUnseen(item)) {
+         heldToastDelays.set(item.id, delay);
+         return;
+     }
+@@ -107,7 +113,7 @@ export function armToastDismiss(el, delay) {
+         toastTimers.delete(item.id);
+         const live = toastItem(item.id);
+         if (!live) return;
+-        if (securityState.appIsLocked || sessionVerificationRequired()) {
++        if (toastsUnseen(live)) {
+             heldToastDelays.set(item.id, delay);
+             return;
+         }
+@@ -153,7 +159,7 @@ export function toastBackendText(msg) {
+     return msg.replace(TOAST_BACKEND_WORD, 'Supabase');
+ }
+ 
+-export function showToast(msg, kind?) {
++export function showToast(msg, kind?, momentary = false) {
+     msg = toastBackendText(msg);
+     while (uiState.toasts.length >= 4) dropOldestToast();
+     const id = ++toastSeq;
+@@ -162,7 +168,8 @@ export function showToast(msg, kind?) {
+         msg: msg,
+         kind: TOAST_CLASSES[kind] ? kind : toastKindOf(msg),
+         show: false,
+-        live: null
++        live: null,
++        momentary: momentary
+     }]);
+     requestAnimationFrame(() => {
+         const item = toastItem(id);
+@@ -174,10 +181,11 @@ export function showToast(msg, kind?) {
+     return id;
+ }
+ 
+-export function settleLiveToast(el) {
++export function settleLiveToast(el, momentary = false) {
+     const item = toastItem(el);
+     if (!item) return;
+     item.live = null;
++    item.momentary = momentary || item.kind === 'success';
+     uiState.touch();
+     armToastDismiss(item.id, TOAST_LIFETIME_MS);
+ }
+@@ -234,7 +242,7 @@ export function showLiveToast(key) {
+     expiredLiveKeys.delete(key);
+     const state = liveToastState(key);
+     if (!state) return null;
+-    const id = showToast(state.msg, state.kind);
++    const id = showToast(state.msg, state.kind, state.settled && state.kind === 'success');
+     if (id !== null && state.settled && state.kind === 'success') liveSuccessAnnounced++;
+     if (id === null || state.settled) return id;
+     const item = toastItem(id);
+@@ -248,7 +256,7 @@ export function refreshLiveToasts() {
+     for (let i = 0; i < live.length; i++) {
+         const el = live[i];
+         const state = liveToastState(el.live);
+-        if (!state) { settleLiveToast(el.id); continue; }
++        if (!state) { settleLiveToast(el.id, true); continue; }
+         paintToast(el.id, state.msg, state.kind);
+         if (state.settled) {
+             if (el.live === 'network') networkToastEpisode = false;
+@@ -260,9 +268,9 @@ export function refreshLiveToasts() {
+         const state = liveToastState(key);
+         if (state && !state.settled) return;
+         expiredLiveKeys.delete(key);
+-        if (state && state.kind === 'success' && showToast(state.msg, 'success') !== null) liveSuccessAnnounced++;
++        if (state && state.kind === 'success' && showToast(state.msg, 'success', true) !== null) liveSuccessAnnounced++;
+     });
+-    if (!securityState.appIsLocked && !sessionVerificationRequired()) releaseHeldToasts(false);
++    if (!toastsUnseen()) releaseHeldToasts(false);
+ }
+ 
+ let networkToastEpisode = false;
+diff --git a/ZoeW/src/ui/view-types.ts b/ZoeW/src/ui/view-types.ts
+index a435e77..9026d99 100644
+--- a/ZoeW/src/ui/view-types.ts
++++ b/ZoeW/src/ui/view-types.ts
+@@ -48,4 +48,5 @@ export interface ToastView {
+     show: boolean;
+     live: string | null;
+     job?: boolean;
++    momentary?: boolean;
+ }
 diff --git a/docs/HISTORY.md b/docs/HISTORY.md
-index e9326f0..c0348e9 100644
+index e9326f0..6217532 100644
 --- a/docs/HISTORY.md
 +++ b/docs/HISTORY.md
 @@ -108,7 +108,7 @@
@@ -103,41 +460,50 @@ index e9326f0..c0348e9 100644
  ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
  
 -### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ (A858–A956)
-+### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ · តួលេខសរុបពេលកែតម្លៃ (A858–A958)
++### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ · តួលេខសរុបពេលកែតម្លៃ · មូលហេតុពេលវគ្គចប់ · សារពេលអេក្រង់លាក់ (A858–A960)
  
  **ZoeW** (`zoew-v564` ➜ `zoew-v565`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោដែលប្រែ (ម្ចាស់គម្រោងអនុញ្ញាត) ៖ `zto-list-sync.ts` (A926) · `chrome-autohide.ts` (A929) · ការរមូរបញ្ជី ៖ `HistoryTableBody.tsx` (A927 · Android) · `ReadingPlace.tsx` (A930 · Safari ចាស់) · Tab ក្នុងបញ្ជី ៖ `react-root.css` (A928) · ឯកសារជាប់សោផ្សេងទៀតមិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» · «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ»។
  
-@@ -120,6 +120,7 @@
+@@ -120,6 +120,8 @@
  - **`src/domain/pickup.ts`** `readPickupRestoreEvidence()` · `finishPickupRestore()` · `pickupRestoreCannotLand()` · `pickupRestoreMovedKeys()` ៖ ការស្តារដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមអ្វីដែល server កាន់ ទោះឧបករណ៍ផ្សេងបានបើក លុប ឬដកកញ្ចប់នោះ (A951)។
  - **`src/domain/pickup.ts`** `pickupPlanSettled()` · `pickupEndedKeys()` · `pickupEndedMarks()` · `pickupOwnReceipts()` · `pickupTargetsAtRest()` · `dropEndedCollected()` · `pickupKeyInFlight()` ៖ ការបិទ ឬបើកវិញដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមកញ្ចប់នីមួយៗ (A952) ហើយរង់ចាំពេលកញ្ចប់កំពុងឆ្លងទៅធុងសំរាម (A954) · `pickupIntentTracker().prepare()` · **`src/features/barcode-ops.ts`** `applyBarcodeCloseChange()` · **`src/features/entry-ops.ts`** `toggleCloseStatus()` ៖ ដក key ដែលសល់ពីការបើកវិញរបស់ឧបករណ៍ផ្សេងមុនបិទ (A953)។
  - **`src/app/components/modals/LoginModal.tsx`** `LoginLinks()` · **`src/core/session-verification.ts`** `SIGNED_OUT_ACTIONS` ៖ ប៊ូតុង Config ក្នុងផ្ទាំងចូលប្រព័ន្ធ (A955) · **`src/styles/theme-dark.css`** `:root` · **`src/styles/react-root.css`** · `HistoryRow.tsx` · `HistoryTableBody.tsx` · `StatsCards.tsx` · `TrashTableBody.tsx` · ផ្ទាំងព្រមាន ៣ ៖ អក្សរពណ៌ភ្លឺ ≥ 4.5 (A956 · `app.css` មិនប៉ះ)។
 +- **`src/services/row-operation-lock.ts`** `priceValueUnproven()` · **`src/features/daily-stats.ts`** `updateDailyScheduleStats()` · **`src/features/export.ts`** `collectedValueIsMeasurable()` · `buildExportRows()` ៖ ជួរដែលការកែតម្លៃមិនទាន់ចប់ រាប់តាមតម្លៃលើជួរ (A957) · **`src/features/package-count-guard.ts`** `busyDays()` (A958)។
++- **`src/features/session.ts`** `closeOpenSession()` · `explainSessionEnd()` · **`src/features/auth.ts`** `setupAuthListener()` · `logoutApp()` · **`src/services/firebase-init.ts`** `supabaseEnv()` · **`src/services/local-logout-intent.ts`** `SESSION_ENDED_TEXT` ៖ វគ្គដែលចប់ដោយបុគ្គលិកមិនបានចុច ប្រាប់មូលហេតុម្តង (A959) · **`src/ui/toast.ts`** `toastsUnseen()` · `momentary` · **`src/app/components/toast/ToastList.tsx`** · **`src/services/db-listeners.ts`** · **`src/services/network.ts`** `notifyIfSlow()` ៖ សារលទ្ធផលរង់ចាំពេលទំព័រលាក់ (A960)។
  - **`src/features/label-printer.ts`** `waitPageFed()` · `printBatch()` · `missingLabelsText()` ៖ បាច់ដែលដាច់កណ្តាល រាប់តែស្លាកដែលម៉ាស៊ីនបញ្ជាក់ (A947) · **`src/services/db-listeners.ts`** `viewIsMeasurable()` · `viewCountText()` · **`src/core/view-state.ts`** · **`src/features/daily-stats.ts`** ៖ «—» ពេលមិនទាន់មានទិន្នន័យ (A948)។
  - **`src/ui/toast.ts`** `startJobToast()` · **`src/features/clear-history.ts`** `clearHistory()` · **`src/domain/collected.ts`** `resetPickupStats()` ៖ សារ n/N ដែលនៅដដែលរហូតចប់ · ចុចម្តងទៀត ➜ ប្រាប់ថាការងារមុនកំពុងដំណើរការ (A950)។
  - **`src/app/behaviors/scanner-input.ts`** `GUARDED_FIELDS` · `guardScannerKey()` · `refuseGuardedScan()` ៖ គ្រាប់ចុចចូលប្រអប់តាមធម្មតា ហើយពេលការវាយនោះជាការស្កេន ➜ តម្លៃមុនត្រឡប់មកវិញ · Enter/Tab មិនបញ្ជូន · **`src/features/batch-scan.ts`** `queueScannedCode()` ៖ ផ្ទាំងដែលបិទដោយដៃមិនបាន ➜ «សូមបញ្ចប់ផ្ទាំងនេះសិន» (A934)។
-@@ -150,6 +151,7 @@
+@@ -150,6 +152,9 @@
  - «🔒 ចាក់សោពេលបើក App» ៖ ទូរស័ព្ទបិទ App នៅពីក្រោយ ➜ បើកវិញ App សុំ PIN (មុន ៖ បើកដោយគ្មាន PIN) · ខល រើសរូប ឬ Print ហើយនៅក្រៅលើស ៥ នាទី ➜ សុំ PIN (មុន ៖ មិនសុំទោះប៉ុន្មានម៉ោង) · Refresh និងការខលខ្លី ➜ មិនសុំ ដូចមុន។
  - ចុច ២ ដងលឿន ៖ ការចុចទី ២ លែងធ្លាក់លើអ្វីដែលមកជំនួស (មុន ៖ «បិទ» ផ្ទាំង ➜ ហៅទូរស័ព្ទអតិថិជនផ្សេង · «✅ បិទ» ក្នុងបញ្ជី Barcode ➜ ផ្ទាំងសួរបើកហើយបិទភ្លាម · «✕» ក្នុងជួរស្កេន ➜ Barcode ២ បាត់)។
  - ស្កេនពេលប្រអប់ថ្ងៃ ខែ ឬបញ្ជីជ្រើសកំពុង focus ៖ តម្លៃនៅដដែល ហើយ App ប្រាប់ឲ្យស្កេនម្តងទៀត · ម៉ាស៊ីនគ្មាន Enter/Tab លើទំព័រទិន្នន័យ ឬរបា Slide ៖ App ប្រាប់។
 +- កែតម្លៃកញ្ចប់ ៖ ទូរស័ព្ទផ្សេងនៅឃើញតួលេខសរុប ចំណូល និង Export ដដែល ទោះទូរស័ព្ទដែលកំពុងកែដាច់កណ្តាលទី (មុន ៖ «—» គ្រប់ប្រអប់ ១–២ វិនាទីរាល់ការកែម្តង ហើយបើដាច់ ➜ រហូតគណនីនោះបើក App វិញ)។
++- ចាកចេញពីផ្ទាំង browser ផ្សេង ឬ Server លែងទទួលគណនី ➜ ផ្ទាំងចូលប្រព័ន្ធប្រាប់មូលហេតុ (មុន ហាង Firebase ៖ ផ្ទាំងចូលលេចដោយគ្មានពាក្យ · ហាង Supabase ដែលផុតកំណត់ ឬបិទ ៖ សារ ២ ដែលផ្ទុយគ្នា)។
++- សារលទ្ធផល (រក្សាទុក · បិទ · លុប · មិនបានសម្រេច · ត្រូវចាកចេញ) ដែលមកពេលអ្នកនៅ App ផ្សេង ផ្ទាំងផ្សេង ឬកំពុងនិយាយទូរស័ព្ទ ➜ រង់ចាំ ហើយបង្ហាញ ៣ វិនាទីពេលអ្នកត្រឡប់មកវិញ (មុន ៖ លេចហើយបាត់ដោយគ្មានអ្នកឃើញ)។
  - «កែទឹកប្រាក់ និងចំនួន» ៖ លើស $100000 ឬ 100000 កញ្ចប់ ➜ បដិសេធ ប្រអប់នៅបើក · ដកលើសចំនួនដែលថ្ងៃនោះមាន ➜ App ប្រាប់ចំនួនដែលមាន ហើយមិនសរសេរអ្វីទេ (មុន ៖ ចំនួនកញ្ចប់រក្សាទុក តែលុយមិនបាន ហើយសារថា «មិនទាន់រក្សាទុកពេញលេញ») · Sign ៖ ការស្កេនពេលកំពុងបញ្ជាក់ ➜ App ប្រាប់ Barcode ដែលមិនបានចូល ហើយផ្ទាំងរង់ចាំរូបដែលកំពុងថត។
  - «✅ បិទ» · «❌ បើក» · «🗑️ លុប» លើជួរ ៖ ផ្ទាំងសួរប្រាប់លេខទូរស័ព្ទ និងចំនួនកញ្ចប់ (មុន ៖ «បញ្ជីនេះ» · «ទិន្នន័យនេះ») · កញ្ចប់ដែលឧបករណ៍ផ្សេងស្កេនចូលជួរពេលផ្ទាំងបើក ➜ App មិនធ្វើ ហើយប្រាប់ឲ្យពិនិត្យម្តងទៀត។
  - ទូរស័ព្ទតូច ឬអក្សរធំក្នុង Android ៖ Barcode និងលេខទូរស័ព្ទវែងចុះបន្ទាត់ក្នុងក្រឡារបស់វា (មុន ៖ បាំងតម្លៃ)។
-@@ -779,6 +781,13 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -779,6 +784,19 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  
  - **ទំហំទាញពេលសម្អាត (រាយការណ៍តែប៉ុណ្ណោះ)**៖ ជួរនីមួយៗអានប្រវត្តិ និងធុងសំរាមទាំងមូលមុនលុប (ភស្តុតាងថាគ្មានអ្នកកាន់ Barcode នោះទៀត) ➜ 2.4 MB លើ Firebase · 1.9 MB លើ Supabase ពេលធុងសំរាម ៣០០០ ជួរ ➜ ហាង ១០០ កញ្ចប់/ថ្ងៃ ≈ 240 MB/ថ្ងៃ។ ⛔ មិនកែ ៖ ម្ចាស់គម្រោងសម្រេចថា «គ្មានការប្ដូរកូដដើម្បីសន្សំ egress»។
  
++### 2026-12-25 · វគ្គចប់ដោយគ្មានពាក្យ · សារដែលមកពេលទំព័រលាក់ (A959–A960 · ZoeW 2.50.301)
++
++- **A959 · ត្រូវចាកចេញដោយផ្ទាំងផ្សេង ឬដោយ Server ➜ ហាង Firebase មិនប្រាប់អ្វីសោះ (Low · UX · គ្មានផលលើទិន្នន័យ · `main` ក៏មាន)**៖ lab `whyout` លើ App ពិត ៖ ចាកចេញក្នុងផ្ទាំង browser ផ្សេង ឬគណនីត្រូវបិទនៅ Server (`auth/user-disabled`) ➜ ផ្ទាំងចូលប្រព័ន្ធលេចភ្លាមដោយគ្មានសារ។ ហាង Supabase ដែលផុតកំណត់ ឬបិទ មុនទំព័របើក ➜ សារ ២ ផ្ទុយគ្នា («ទាក់ទងអ្នកលក់» និង «សូមចូលប្រព័ន្ធម្តងទៀត»)។ មូលហេតុ ៖ មានតែ adapter Supabase ដែលប្រាប់មូលហេតុ ហើយវាប្រាប់ពីរផ្លូវដាច់គ្នា។ កែ ៖ `armSessionExpiryCheck()` ចាំវគ្គដែលកំពុងបើក (auth + uid · ក្នុង memory) · ពេលវគ្គចប់ដោយមិនមែន «ចាកចេញ» របស់ផ្ទាំងនេះ ឬ ៤ ម៉ោង ➜ `closeOpenSession()` ប្រាប់ម្តង · មូលហេតុពី backend ឈ្នះ ហើយ toast ចូលប្រព័ន្ធដែលកំពុងរស់ក្លាយជាមូលហេតុនោះ។ ក្រោយកែ ៖ `whyout` Firebase 11/11 · Supabase 23/23 · `shopend` 16/16។ នៅសល់ (Firebase) ៖ គណនីដែលបិទមុនទំព័របើក ➜ SDK ឆ្លើយ `null` តែម្តង ➜ គ្មានសារ តែការចូលប្រព័ន្ធឆ្លើយ «គណនីនេះត្រូវបានបិទ»។
++- **A960 · សារដែលមកពេលទំព័រលាក់ (ផ្ទាំងផ្សេង · App ផ្សេង · ការហៅទូរស័ព្ទ) ផុត ៣ វិនាទីដោយគ្មានអ្នកឃើញ (Medium · UX · ទិន្នន័យត្រូវ · `main` ក៏មាន)**៖ lab `hidden` លើ App ពិត (លាក់ទំព័រ ៩ វិនាទី) ៖ ត្រូវចាកចេញដោយផ្ទាំងផ្សេង · ផុត ៤ ម៉ោង · រក្សាទុកកញ្ចប់លើបណ្តាញយឺត · បិទកញ្ចប់ ➜ ពេលត្រឡប់មកវិញគ្មានសារ (Supabase ៣ ករណី · Firebase ៤ ករណី)។ toast មានការរង់ចាំតែពេលអេក្រង់ជាប់សោ ឬវគ្គមិនទាន់ផ្ទៀង។ ការស្រាវជ្រាវ ៖ react-toastify · Radix Toast · Sonner · MUI Snackbar សុទ្ធតែផ្អាកម៉ោង toast ពេលទំព័រលាក់ ឬបាត់ focus។ កែ ៖ `toastsUnseen()` រាប់ទំព័រលាក់ដែរ · `ToastList` ដោះពេលមើលឃើញវិញ (បើជាប់សោ ➜ រង់ចាំ PIN បន្ត)។ ⛔ សារអំពីបណ្តាញពេលនេះ (`momentary` ៖ «✅ ភ្ជាប់ Server វិញ» · «ដាច់ការទាញយក…» · «⏳ បណ្តាញឆ្លើយមិនចេញ…» · «យូរជាងធម្មតា») មិនរង់ចាំ ៖ កំណែដំបូងនៃការកែទុក «✅ ភ្ជាប់ Server វិញ» គរគ្នាដល់ ៤ បន្ទាត់ក្រោយបណ្តាញរអាក់រអួលពេលគ្មានអ្នកមើល។ ក្រោយកែ ៖ `hidden` 14/14 លើ backend ទាំង ២ (រួមទាំងបណ្តាញដាច់ ២ ដងពេលលាក់ ➜ គ្មានសារចាស់)។
++- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/session-end-reason.test.ts` (ថ្មី ១៨ ៖ ៧ ធ្លាក់លើកូដមុន) · `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` (+១២ ៖ ៨ ធ្លាក់លើកូដមុន) · `connection-recovery-test` (toast រង់ចាំពេលទំព័រលាក់)។ mutation ៖ A957 ១១/១១ · A958 ៣/៣ · A959 ២០/២១ (មួយដែលនៅ គ្មានផលលើឥរិយាបថ ៖ ការបិទវគ្គក្នុង `logoutApp()` · `state-hygiene` យាម) · A960 ២៦/២៧ (មួយដែលនៅ សមមូល ៖ ការដោះពេលមិនទាន់មើលឃើញ ត្រូវទុកវិញភ្លាម)។
++
 +### 2026-12-25 · តួលេខសរុបក្លាយជា «—» ពេលកែតម្លៃ (A957–A958 · ZoeW 2.50.301)
 +
 +- **A957 · ការកែតម្លៃកញ្ចប់មួយ ➜ តួលេខសរុបទាំង ១០ ក្លាយជា «—» លើគ្រប់ទូរស័ព្ទ (Medium · ការមើលលុយ · ទិន្នន័យត្រូវ · `main` ក៏មាន)**៖ lab `pricecut` លើ App ពិត (បណ្តាញ 200 ms) ៖ ការកែធម្មតាម្តង ➜ «—» 1.7 វិនាទី រួមទាំងចំនួនកញ្ចប់ និង «យករួច» ដែលតម្លៃមិនប៉ះ · ទូរស័ព្ទដាច់កណ្តាលទី ➜ «—» រហូតគណនីដដែលបើក App វិញ ហើយបូក ១–២ នាទី · Export និងរបាយការណ៍ខែបដិសេធ។ ដូចគ្នាពេលស្កេនកញ្ចប់ថ្មីចូលជួរដែលធ្លាប់កែតម្លៃ។ ការពិត ៖ protocol v2 ផ្លាស់ជួរ និងកំណត់ត្រាប្រាក់ (ថ្ងៃ · ខែ) ក្នុង update តែមួយ ➜ តម្លៃលើជួរត្រូវគ្រប់ phase។ កែ ៖ `priceValueUnproven()` ទុក «—» តែសម្រាប់ marker ខូច ឬ protocol មុន v2។ ក្រោយកែ ៖ 0 ក្នុង ១០ លើ Supabase និង Firebase ៖ ពេលកែធម្មតា និងពេលដាច់ត្រង់ការអនុញ្ញាត ត្រង់ការសរសេរ និងត្រង់ការបញ្ចប់។
 +- **A958 · អ្នកយាមចំនួនកញ្ចប់រំលងថ្ងៃដែលធ្លាប់កែតម្លៃម្តង (Low · សំណាញ់សុវត្ថិភាព)**៖ marker ដែលចប់ហើយនៅលើជួររហូតជួរចេញពីប្រវត្តិ ➜ `busyDays()` ចាត់ទុកថ្ងៃនោះថារវល់ជានិច្ច ➜ ចន្លោះចំនួនមិនដែលរាយការណ៍។ កែ ៖ រវល់តែពេលប្រតិបត្តិការនៅសកម្ម។
 +- **នៅដដែលដោយចេតនា** ៖ កញ្ចប់ដែលការកែតម្លៃដាច់កណ្តាលទី នៅចាក់សោរហូតគណនីដែលបានកែបើក App វិញ (rules ៖ `pricePending/actorUid` = `auth.uid`)។ ការដោះដោយគណនីផ្សេងត្រូវការ Publish rules ➜ មិនរួមក្នុងកំណែនេះ។
-+- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/price-pending-totals.test.ts` (២០ ៖ ១០ ធ្លាក់មុនកែ · ១០ រក្សា «—» លើ marker គ្មានភស្តុតាង) · `tools/audit-tools/zoew/tests/package-count-guard.test.ts` (+២) · `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` (ការរំពឹង «—» លើ v2 ➜ «វាស់បាន»)។
++- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/price-pending-totals.test.ts` (២១ ៖ ១១ ធ្លាក់មុនកែ · ១០ រក្សា «—» លើ marker គ្មានភស្តុតាង) · `tools/audit-tools/zoew/tests/package-count-guard.test.ts` (+២) · `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` (ការរំពឹង «—» លើ v2 ➜ «វាស់បាន»)។
 +
  ### 2026-12-25 · ផ្លូវទៅ Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរស្រាលក្នុងពណ៌ភ្លឺ (A955–A956 · ZoeW 2.50.301)
  
  - **A955 · ឧបករណ៍ភ្ជាប់ Server ខុស ឬហាងចាស់ ហើយវគ្គផុត ➜ គ្មានផ្លូវទៅ Config (Medium · ការចូលប្រើ · `main` ក៏មាន)**៖ lab `wrongconfig` (App ពិត · Config ចង្អុល Server ដែលមិនឆ្លើយ ឬហាងដែលគ្មានគណនីនេះ) ៖ ផ្ទាំងចូលបាំង ☰ ទាំងមូល ហើយបិទមិនបាន ➜ ប៉ះបានតែឈ្មោះ ពាក្យសម្ងាត់ និងតំណសៀវភៅ ➜ បុគ្គលិកត្រូវរង់ចាំ Setup Link ថ្មី ឬលុប App ចោល។ កែ ៖ ប៊ូតុង `loginConfigBtn` លើ backend ទាំង ២ ប្រើផ្លូវដដែលនឹង ☰ (`drawerConfigFlow()` ➜ PIN ➜ Config ពីលើផ្ទាំងចូល) · បោះបង់ ➜ ឈ្មោះដែលវាយនៅដដែល · ចុចបានទោះការចូលកំពុងរង់ចាំ Server ដែលស្លាប់ · អនុញ្ញាតពេល SDK នៅកាន់គណនីចាស់ · តំណក្នុងផ្ទាំងចូលខ្ពស់ 44 px (មុន 40)។ ក្រោយកែ ៖ 170/170 លើ Android ៣ ទំហំ · tablet · Chrome កុំព្យូទ័រ ៖ PIN ខុសមិនបើក · ចុចពីរដង ➜ ផ្ទាំងតែមួយ · Link ហាងត្រឹមត្រូវ ➜ ចូលបាន។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx` (+៦) · `tools/audit-tools/zoew/tests/supabase-account.test.tsx` · 7/7 mutation។
-@@ -1802,7 +1811,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -1802,7 +1820,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  | `tools/audit-tools/zoew/tests/origin-hold-rule.test.ts` | ផ្នែក ១ | — |
  | `tools/audit-tools/zoew/tests/origin-probe-palm-session.test.ts` | ផ្នែក ១ | — |
  | `tools/audit-tools/zoew/tests/owned-rtdb-command.test.ts` | ផ្នែក ២ | — |
@@ -146,7 +512,7 @@ index e9326f0..c0348e9 100644
  | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | — | ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | — | ផ្នែក ៨ |
-@@ -1851,6 +1860,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -1851,6 +1869,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  | `tools/audit-tools/zoew/tests/price-edit-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/price-operation-lock.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
  | `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -154,6 +520,131 @@ index e9326f0..c0348e9 100644
  | `tools/audit-tools/zoew/tests/print-relayout.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/purge-deduction-pending.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+@@ -1927,6 +1946,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+ | `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+ | `tools/audit-tools/zoew/tests/secret-pem-redaction.test.ts` | — | ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/seller-notices.test.tsx` | — | ផ្នែក ៧ |
++| `tools/audit-tools/zoew/tests/session-end-reason.test.ts` | ផ្នែក ២ | — |
+ | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |
+ | `tools/audit-tools/zoew/tests/session-listener-scope.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/session-switch-fuzz.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+@@ -2028,7 +2048,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+ | `tools/audit-tools/zoew/tests/toast-backend.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/toast-live-expiry.test.tsx` | — | ផ្នែក ៧ |
+ | `tools/audit-tools/zoew/tests/toast-parity.test.tsx` | — | ផ្នែក ៦ |
+-| `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ |
++| `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+ | `tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+ | `tools/audit-tools/zoew/tests/trash-reason-filter.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+ | `tools/audit-tools/zoew/tests/trash-retry-session.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+diff --git a/tools/audit-tools/connection-recovery-test.js b/tools/audit-tools/connection-recovery-test.js
+index 03d6c19..9593ad9 100644
+--- a/tools/audit-tools/connection-recovery-test.js
++++ b/tools/audit-tools/connection-recovery-test.js
+@@ -180,7 +180,7 @@ const ELAPSED_HELPER = sliceFn('elapsedSince') ||
+         try {
+             vm.runInContext(clockRuntime.withoutBindings(src), core);
+             vm.runInContext(clockRuntime.code, core);
+-            vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts'] }]).code, core);
++            vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts', 'toastsUnseen'] }]).code, core);
+             core.__err(new Error('permission_denied'));
+             ok('ក្រោយ listener ត្រូវបោះបង់ ៖ App មិនត្រូវអះអាងថាភ្ជាប់ Server រួចរាល់',
+                 core.__online() === false, core.__online());
+@@ -438,7 +438,7 @@ function buildContext(backend = 'supabase') {
+         { path: 'src/services/pickup-reset.ts', expose: ['resumePickupResetOutcomes'] }
+     ]);
+     vm.runInContext(pickupResetRecovery.code, ctx);
+-    vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts'] }]).code, ctx);
++    vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts', 'toastsUnseen'] }]).code, ctx);
+     // ⛔ រយៈថ្ងៃ (A695) ៖ `detachDatabaseListeners()`/`initDatabaseListeners()` ពិតហៅ helper បង្អួចថ្ងៃ ➜ កូដពិត
+     //    (SDK ក្លែងនេះគ្មាន `query` ➜ listener ថ្ងៃទាញឫសទាំងមូលដូចមុន · `firebaseState.dailyWindowFrom` = '')
+     vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: REQUIRED_FNS, context: ctx }), ctx);
+@@ -456,12 +456,13 @@ function testToastAdmissionFixture() {
+     const w = buildContext();
+     let released = 0;
+     w.ctx.releaseHeldToasts = () => { released++; };
+-    for (const mode of ['locked', 'pending', 'untrusted', 'live']) {
++    for (const mode of ['locked', 'pending', 'untrusted', 'hidden', 'live']) {
++        w.ctx.document.hidden = mode === 'hidden';
+         w.ctx.appIsLocked = mode === 'locked';
+         w.ctx.sessionExpiryCheck = mode === 'pending' ? 'pending' : 'live';
+         vm.runInContext('serverClockTrusted = ' + (mode !== 'untrusted') + ';', w.ctx);
+         w.ctx.refreshLiveToasts();
+-        ok('toast ដែលរង់ចាំចេញតែពេលដោះសោ និងវគ្គផ្ទៀងរួច — ' + mode, released === (mode === 'live' ? 1 : 0), released);
++        ok('toast ដែលរង់ចាំចេញតែពេលដោះសោ វគ្គផ្ទៀងរួច និងទំព័រមើលឃើញ — ' + mode, released === (mode === 'live' ? 1 : 0), released);
+     }
+ }
+ testToastAdmissionFixture();
+@@ -2201,6 +2202,7 @@ testToastAdmissionFixture();
+             'function updateRecentPhonesList() {}',
+             'function updateAuthButton(value) { __log.authButton = value; }',
+             'function showLoginModalWithPrefill() {}',
++            'function closeOpenSession() {}',
+             sliceFn('clearSignedInView') || '',
+             sliceFn('setupAuthListener') || 'function setupAuthListener() {}',
+             'setupAuthListener();'
+diff --git a/tools/audit-tools/periodic-network-guard-test.js b/tools/audit-tools/periodic-network-guard-test.js
+index b3a5625..8bbbf52 100644
+--- a/tools/audit-tools/periodic-network-guard-test.js
++++ b/tools/audit-tools/periodic-network-guard-test.js
+@@ -170,7 +170,7 @@ const SEAT_ENROLLMENT_DECL = (source.match(/(?:^|\n)[ \t]*(let seatEnrollmentOpe
+             authRuntime.seed(armCtx, fixtureConfig);
+             // ⛔ ទង់ចាប់ផ្តើមជា `'pending'` — **តម្លៃដើមពិតរបស់ `ZoeW/src/**`**
+             vm.runInContext('let sessionExpiryCheckInFlight = false; let isDatabaseInitialized = false;'
+-                + ' let sessionExpiryCheck = "pending"; let listenersAuthGeneration = -1; let sessionAuthTime = { authTimeMs: 0 }; let sessionExpiryArm = null;\n'
++                + ' let sessionExpiryCheck = "pending"; let listenersAuthGeneration = -1; let sessionAuthTime = { authTimeMs: 0 }; let sessionExpiryArm = null; let openSession = null;\n'
+                 + sessionHelpers + '\n' + sessionFn + '\n' + activateFn + '\n'
+                 + (sliceFn('dbListenersBelongToSession') || '') + '\n'
+                 + (sliceFn('armSessionExpiryCheck') || '')
+diff --git a/tools/audit-tools/repository-file-coverage.json b/tools/audit-tools/repository-file-coverage.json
+index 3035e8c..cacc65b 100644
+--- a/tools/audit-tools/repository-file-coverage.json
++++ b/tools/audit-tools/repository-file-coverage.json
+@@ -3408,6 +3408,9 @@
+     "tools/audit-tools/zoew/tests/price-operation-lock.test.ts": {
+       "policy": "zoew-self-verification"
+     },
++    "tools/audit-tools/zoew/tests/price-pending-totals.test.ts": {
++      "policy": "zoew-self-verification"
++    },
+     "tools/audit-tools/zoew/tests/price-operation-resume.test.ts": {
+       "policy": "zoew-self-verification"
+     },
+@@ -3672,6 +3675,9 @@
+     "tools/audit-tools/zoew/tests/server-time-artifact.test.ts": {
+       "policy": "zoew-self-verification"
+     },
++    "tools/audit-tools/zoew/tests/session-end-reason.test.ts": {
++      "policy": "zoew-self-verification"
++    },
+     "tools/audit-tools/zoew/tests/session-expiry-race.test.ts": {
+       "policy": "zoew-self-verification"
+     },
+diff --git a/tools/audit-tools/toast-truth-test.js b/tools/audit-tools/toast-truth-test.js
+index 13c6299..19599c7 100644
+--- a/tools/audit-tools/toast-truth-test.js
++++ b/tools/audit-tools/toast-truth-test.js
+@@ -118,7 +118,7 @@ for (const app of APPS) {
+     const js = read(app + '/app.js');
+     const css = read(app + '/style.css');
+ 
+-    ok(app + ' ៖ showToast ទទួល kind', /function showToast\(msg, kind\)/.test(js));
++    ok(app + ' ៖ showToast ទទួល kind', /function showToast\(msg, kind[,)]/.test(js));
+     ok(app + ' ៖ មាន toastKindOf អានសញ្ញាចេញពីសារ', /function toastKindOf\(/.test(js));
+     ok(app + ' ៖ paintToast សរសេរឈ្មោះ class ពេញ (មិនផ្គុំតាម string)',
+         KINDS.every((kind) => js.indexOf("'toast-" + kind + "'") !== -1));
+diff --git a/tools/audit-tools/zoew/tests/auth-flow-race.test.ts b/tools/audit-tools/zoew/tests/auth-flow-race.test.ts
+index 8129d53..e7029fb 100644
+--- a/tools/audit-tools/zoew/tests/auth-flow-race.test.ts
++++ b/tools/audit-tools/zoew/tests/auth-flow-race.test.ts
+@@ -18,6 +18,7 @@ vi.mock('../../../../ZoeW/src/features/license-invitations', () => ({
+ }));
+ vi.mock('../../../../ZoeW/src/features/session', () => ({
+   armSessionExpiryCheck: vi.fn(() => true),
++  closeOpenSession: vi.fn(),
+   showLoginModalWithPrefill: vi.fn(),
+   clearRememberedSession: vi.fn(() => appLocalStore.removeItem('remembered_email'))
+ }));
 diff --git a/tools/audit-tools/zoew/tests/package-count-guard.test.ts b/tools/audit-tools/zoew/tests/package-count-guard.test.ts
 index be5fe70..c52aff9 100644
 --- a/tools/audit-tools/zoew/tests/package-count-guard.test.ts
@@ -196,10 +687,10 @@ index 0eb53ce..72c1ccb 100644
          await afterGrace();
 diff --git a/tools/audit-tools/zoew/tests/price-pending-totals.test.ts b/tools/audit-tools/zoew/tests/price-pending-totals.test.ts
 new file mode 100644
-index 0000000..f635cdd
+index 0000000..e992635
 --- /dev/null
 +++ b/tools/audit-tools/zoew/tests/price-pending-totals.test.ts
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,97 @@
 +// A957 ៖ ការកែតម្លៃ protocol v2 ផ្លាស់ជួរ និងកំណត់ត្រាប្រាក់ក្នុង update atomic តែមួយ ➜ តម្លៃលើជួរត្រូវនឹងកំណត់ត្រាប្រាក់គ្រប់ phase។
 +// ទូរស័ព្ទដែលដាច់កណ្តាលទីកែតម្លៃ (ឬការកែធម្មតាម្តង) ⛔ មិនធ្វើឲ្យតួលេខសរុបរបស់ហាងក្លាយជា «—» ហើយ ⛔ មិនបិទ Export។
 +// marker ចាស់ (មុន v2) ឬខូច ➜ «—» ដដែល ព្រោះគ្មានភស្តុតាងថាជួរ និងកំណត់ត្រាប្រាក់ត្រូវគ្នា។
@@ -210,7 +701,7 @@ index 0000000..f635cdd
 +import { buildExportRows, collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } from '../../../../ZoeW/src/features/export';
 +import { updateDailyScheduleStats } from '../../../../ZoeW/src/features/daily-stats';
 +import { MONTHLY_REPORT_UNKNOWN } from '../../../../ZoeW/src/features/monthly-report';
-+import { PRICE_PROTOCOL_V2_TAG, priceOperationMarkerValid, priceOperationProtocol, rowOperationActive } from '../../../../ZoeW/src/services/row-operation-lock';
++import { PRICE_PROTOCOL_V2_TAG, priceOperationMarkerValid, priceOperationProtocol, priceValueUnproven, rowOperationActive } from '../../../../ZoeW/src/services/row-operation-lock';
 +
 +const DAY = '2026-10-24', OTHER = '2026-10-23', NEXT_MONTH = '2026-11';
 +const V2 = 'price_' + PRICE_PROTOCOL_V2_TAG + '0011223344556677', LEGACY = 'price_' + '9'.repeat(32);
@@ -272,6 +763,11 @@ index 0000000..f635cdd
 +});
 +
 +describe('marker ដែលគ្មានភស្តុតាង ➜ «—» ដដែល', () => {
++    it('ជួរគ្មាន marker (ទទេ · null · គ្មានជួរ) ➜ តម្លៃមានភស្តុតាងធម្មតា', () => {
++        for (const row of [{}, { pricePending: null }, { pricePending: undefined }, null, undefined]) expect(priceValueUnproven(row)).toBe(false);
++        expect(priceValueUnproven({ pricePending: '' })).toBe(true);
++    });
++
 +    const unproven: [string, any][] = [
 +        ['protocol ចាស់ · admitted', marker(LEGACY, 'admitted')], ['protocol ចាស់ · history', marker(LEGACY, 'history')], ['protocol ចាស់ · cancelling', marker(LEGACY, 'cancelling')],
 +        ['v2 តែ phase មិនស្គាល់', marker(V2, 'paused')], ['v2 តែមាន field លើស', marker(V2, 'admitted', { note: 1 })], ['v2 តែតម្លៃមិនមែនសេន', marker(V2, 'history', { wantCod: 44.444 })],
@@ -292,3 +788,389 @@ index 0000000..f635cdd
 +        }
 +    });
 +});
+diff --git a/tools/audit-tools/zoew/tests/session-end-reason.test.ts b/tools/audit-tools/zoew/tests/session-end-reason.test.ts
+new file mode 100644
+index 0000000..0acd7fb
+--- /dev/null
++++ b/tools/audit-tools/zoew/tests/session-end-reason.test.ts
+@@ -0,0 +1,200 @@
++import { setPartialBackendFixtureValue } from './helpers/backend-fixture';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { appLocalStore, appSessionStore } from '../../../../ZoeW/src/core/storage';
++import { firebaseState, uiState } from '../../../../ZoeW/src/core/state';
++import { viewState } from '../../../../ZoeW/src/core/view-state';
++import { acceptServerClockOffset, resetServerClock } from '../../../../ZoeW/src/core/clock';
++import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
++import { logoutApp, setupAuthListener } from '../../../../ZoeW/src/features/auth';
++import { SESSION_EXPIRED_TOAST, armSessionExpiryCheck, forceExpireSession } from '../../../../ZoeW/src/features/session';
++import { loadSupabaseFb } from '../../../../ZoeW/src/services/firebase-init';
++import { createLocalLogoutIntentStore, LOCAL_LOGOUT_INTENT_PREFIX } from '../../../../ZoeW/src/services/local-logout-intent';
++import { SB_ACCOUNT_BLOCKED_TEXT, SB_SESSION_ENDED_TEXT } from '../../../../ZoeW/src/services/supabase-sdk';
++import { showLiveToast } from '../../../../ZoeW/src/ui/toast';
++
++/**
++ * A959 ៖ វគ្គដែលបញ្ចប់ដោយបុគ្គលិកមិនបានចុច (ផ្ទាំង browser ផ្សេងចាកចេញ · Server លែងទទួលគណនី) ត្រូវប្រាប់មូលហេតុម្ដង លើ backend ទាំងពីរ។
++ * ហាង Firebase បើកផ្ទាំងចូលប្រព័ន្ធដោយស្ងាត់ · ហាង Supabase ដែលផុតកំណត់ប្រាប់ ២ សារដែលផ្ទុយគ្នា («ទាក់ទងអ្នកលក់» និង «សូមចូលប្រព័ន្ធម្ដងទៀត»)។
++ */
++const app = vi.hoisted(() => ({ env: null as any }));
++vi.mock('../../../../ZoeW/src/services/supabase-backend', () => ({ createZoeSupabaseSdk: (env: any) => { app.env = env; return { __supabase: true }; } }));
++vi.mock('../../../../ZoeW/src/features/license', async (original) => ({ ...await original<any>(), proceedAfterLogin: vi.fn(async () => false) }));
++
++const config = { databaseURL: 'https://end-reason.firebaseio.com' };
++const scope = 'fb:' + config.databaseURL;
++const ENDED = '⚠️ ' + SB_SESSION_ENDED_TEXT;
++let uid = '', scenario = 0, publish: (user: any) => void;
++const said = () => uiState.toasts.map((toast: any) => toast.msg);
++const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
++const ownSession = () => { const values = new Map<string, string>(); return { get length() { return values.size; }, key: (i: number) => [...values.keys()][i] ?? null,
++    getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } }; };
++const intentKey = () => LOCAL_LOGOUT_INTENT_PREFIX + JSON.stringify(scope) + ':' + JSON.stringify(uid);
++function otherTabSignsOut() {
++    expect(createLocalLogoutIntentStore(appLocalStore, ownSession()).note(scope, uid)).toBe(true);
++    window.dispatchEvent(new StorageEvent('storage', { key: intentKey(), oldValue: null, newValue: appLocalStore.getItem(intentKey()), storageArea: appLocalStore }));
++}
++const event = (user: any) => { setPartialBackendFixtureValue(firebaseState.auth, 'currentUser', user); publish(user); };
++async function signedIn() {
++    const user = { uid };
++    event(user);
++    await settle();
++    expect(firebaseState.sessionExpiryCheck).toBe('live');
++    uiState.toasts = [];
++    return user;
++}
++
++beforeEach(() => {
++    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
++    uid = 'end-reason-' + (++scenario);
++    appLocalStore.clear(); appSessionStore.clear(); resetServerClock();
++    registerModalMeta('loginModal', { noDismiss: true });
++    Object.assign(uiState, { modalDisplay: {}, modalStack: [], isModalOpen: false, toasts: [] });
++    viewState.backendKind = 'firebase';
++    Object.assign(firebaseState, { firebaseConfig: config, db: {}, auth: { currentUser: null }, sessionExpiryCheck: 'live', authLoginOperation: null, isInitializingFirebase: false,
++        firebaseSdkUnavailable: false, isDatabaseConnected: true, isDatabaseInitialized: true, dbListenersFailed: false });
++    setPartialBackendFixtureValue(firebaseState, 'fb', { onAuthStateChanged: (_auth: any, listener: any) => { publish = listener; return () => {}; },
++        getIdTokenResult: async () => ({ authTime: new Date().toISOString() }), signOut: async () => { event(null); } });
++    acceptServerClockOffset(0, Object.freeze({ source: 'nonce', generation: 1, monotonicMs: performance.now(), wallMs: Date.now(), epochMs: Date.now(), uncertaintyMs: 0 }), true);
++    setupAuthListener();
++});
++afterEach(() => { firebaseState.authUnsubscribe?.(); firebaseState.authUnsubscribe = null; unregisterModalMeta('loginModal'); vi.clearAllTimers(); vi.useRealTimers(); });
++
++describe('A959 ៖ វគ្គដែលបញ្ចប់ដោយបុគ្គលិកមិនបានចុច ➜ ប្រាប់មូលហេតុម្ដង', () => {
++    it('Server លែងទទួលគណនី (SDK ចាកចេញខ្លួនឯង) ➜ ប្រាប់ថាវគ្គបានបញ្ចប់', async () => {
++        await signedIn();
++        event(null);
++        expect(uiState.modalStack).toEqual(['loginModal']);
++        expect(said()).toEqual([ENDED]);
++    });
++
++    it('ផ្ទាំងផ្សេងចាកចេញ ➜ ប្រាប់ភ្លាម ហើយការជូនដំណឹងរបស់ SDK ដែលមកក្រោយមិនប្រាប់ម្ដងទៀត', async () => {
++        await signedIn();
++        otherTabSignsOut();
++        expect(uiState.modalStack).toEqual(['loginModal']);
++        expect(said()).toEqual([ENDED]);
++        event(null);
++        expect(said()).toEqual([ENDED]);
++    });
++
++    it.each([['គណនីផ្សេង', '-again'], ['គណនីដដែល', '']])('ការចូលថ្មី (%s) រួចបញ្ចប់ម្ដងទៀត ➜ ប្រាប់ម្ដងទៀត', async (_label, suffix) => {
++        await signedIn();
++        event(null);
++        uid += suffix;
++        await signedIn();
++        event(null);
++        expect(said()).toEqual([ENDED]);
++    });
++
++    it('App ភ្ជាប់ហាងដដែលម្ដងទៀត (auth ថ្មី គណនីដដែល) ➜ វគ្គថ្មីនោះបញ្ចប់ ក៏ប្រាប់', async () => {
++        await signedIn();
++        firebaseState.authUnsubscribe?.();
++        setPartialBackendFixtureValue(firebaseState, 'auth', { currentUser: null });
++        setupAuthListener();
++        await signedIn();
++        event(null);
++        expect(said()).toEqual([ENDED]);
++    });
++
++    it('សារចូលប្រព័ន្ធដែលកំពុងរត់ ក្លាយជាមូលហេតុ មិនបន្ថែមសារទី ២', async () => {
++        const user = { uid };
++        event(user);
++        await settle();
++        uiState.toasts = [];
++        firebaseState.isDatabaseConnected = false;
++        showLiveToast('signin');
++        expect(said()).toEqual(['🔄 កំពុងតភ្ជាប់ទៅ Server...']);
++        event(null);
++        expect(said()).toEqual([ENDED]);
++        expect(uiState.toasts[0]).toMatchObject({ kind: 'warn', live: null });
++    });
++});
++
++describe('A959 ៖ ការបញ្ចប់ដែលមានសារផ្ទាល់ខ្លួន ឬគ្មានវគ្គ ➜ មិនបន្ថែមសារនេះ', () => {
++    it('បុគ្គលិកចុចចាកចេញខ្លួនឯង', async () => {
++        await signedIn();
++        await logoutApp();
++        expect(said()).toEqual(['✅ បានចាកចេញពីប្រព័ន្ធ!']);
++    });
++
++    it('ផុត ៤ ម៉ោង', async () => {
++        await signedIn();
++        forceExpireSession();
++        await settle();
++        expect(said()).toEqual([SESSION_EXPIRED_TOAST]);
++    });
++
++    it('App បើកដំបូងដោយគ្មានគណនី', () => {
++        event(null);
++        expect(uiState.modalStack).toEqual(['loginModal']);
++        expect(said()).toEqual([]);
++    });
++
++    it('ប្តូរ Config ទៅហាងផ្សេង ➜ ហាងថ្មីមិនទាន់មានគណនី មិនមែនវគ្គបញ្ចប់', async () => {
++        await signedIn();
++        Object.assign(firebaseState, { firebaseConfig: { databaseURL: 'https://other-shop.firebaseio.com' }, auth: { currentUser: null } });
++        setupAuthListener();
++        event(null);
++        expect(uiState.modalStack).toEqual(['loginModal']);
++        expect(said()).toEqual([]);
++    });
++
++    it('ផ្ទាំងដែលនៅផ្ទាំងចូលប្រព័ន្ធស្រាប់ ➜ ផ្ទាំងផ្សេងចូលហើយចាកចេញម្ដងទៀត មិនរំខាន', async () => {
++        const user = await signedIn();
++        otherTabSignsOut();
++        event(null);
++        uiState.toasts = [];
++        event({ ...user });
++        otherTabSignsOut();
++        event(null);
++        expect(said()).toEqual([]);
++    });
++
++    it('វគ្គចាស់ដែលផ្ទាំងនេះមិនទទួល (បានចាកចេញរួចហើយ) ទោះ SDK បាត់គណនីនៅពេលក្រោយ', () => {
++        createLocalLogoutIntentStore(appLocalStore, ownSession()).note(scope, uid);
++        event({ uid });
++        expect(uiState.modalStack).toEqual(['loginModal']);
++        event(null);
++        expect(said()).toEqual([]);
++    });
++});
++
++describe('A959 ៖ ហាង Supabase ប្រាប់មូលហេតុតែមួយ', () => {
++    it.each(['expired', 'revoked', 'none'] as const)('គណនីត្រូវទប់ (%s) ➜ មានតែសារឱ្យទាក់ទងអ្នកលក់ មិនប្រាប់ឱ្យចូលម្ដងទៀត', async (reason) => {
++        await loadSupabaseFb();
++        await signedIn();
++        app.env.onAccountBlocked(SB_ACCOUNT_BLOCKED_TEXT[reason]);
++        event(null);
++        expect(said()).toEqual(['⚠️ ' + SB_ACCOUNT_BLOCKED_TEXT[reason]]);
++    });
++
++    it('គណនីត្រូវទប់ពេល App កំពុងបើក (សារចូលប្រព័ន្ធកំពុងរត់) ➜ សារនោះក្លាយជាមូលហេតុ', async () => {
++        await loadSupabaseFb();
++        const user = { uid };
++        event(user);
++        await settle();
++        uiState.toasts = [];
++        firebaseState.isDatabaseConnected = false;
++        showLiveToast('signin');
++        app.env.onAccountBlocked(SB_ACCOUNT_BLOCKED_TEXT.expired);
++        event(null);
++        expect(said()).toEqual(['⚠️ ' + SB_ACCOUNT_BLOCKED_TEXT.expired]);
++        expect(uiState.toasts[0]).toMatchObject({ kind: 'warn', live: null });
++    });
++
++    it('App ផ្ទៀងវគ្គដដែលម្ដងទៀតមុនការជូនដំណឹងរបស់ SDK ➜ មូលហេតុដែលប្រាប់រួចនៅតែមួយ', async () => {
++        await loadSupabaseFb();
++        const user = await signedIn();
++        app.env.onAccountBlocked(SB_ACCOUNT_BLOCKED_TEXT.expired);
++        armSessionExpiryCheck(user, firebaseState.authGeneration);
++        event(null);
++        expect(said()).toEqual(['⚠️ ' + SB_ACCOUNT_BLOCKED_TEXT.expired]);
++    });
++
++    it('Server ដកវគ្គ ➜ សារពី App និងពី adapter បង្ហាញតែម្ដង', async () => {
++        await loadSupabaseFb();
++        await signedIn();
++        event(null);
++        app.env.onSessionEnded(SB_SESSION_ENDED_TEXT);
++        expect(said()).toEqual([ENDED]);
++    });
++});
+diff --git a/tools/audit-tools/zoew/tests/toast-visibility.test.tsx b/tools/audit-tools/zoew/tests/toast-visibility.test.tsx
+index 7f92829..c63c675 100644
+--- a/tools/audit-tools/zoew/tests/toast-visibility.test.tsx
++++ b/tools/audit-tools/zoew/tests/toast-visibility.test.tsx
+@@ -12,6 +12,7 @@ import { ToastList } from '../../../../ZoeW/src/app/components/toast/ToastList';
+ import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+ import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
+ import { hideAppLockScreen, showAppLockScreen } from '../../../../ZoeW/src/features/app-lock';
++import { renderConnectionStatus } from '../../../../ZoeW/src/services/connection';
+ import { JOB_TOAST_DELAY_MS, TOAST_LIFETIME_MS, TOAST_LIVE_LIMIT_MS, refreshLiveToasts, showLiveToast, showToast, startJobToast } from '../../../../ZoeW/src/ui/toast';
+ import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
+ 
+@@ -202,6 +203,167 @@ describe('សោ App ៖ toast រង់ចាំដោះសោ', () => {
+     });
+ });
+ 
++describe('A960 · ទំព័រមិនឃើញ (ផ្ទាំងផ្សេង · App ផ្សេង · ការហៅទូរស័ព្ទ) ៖ toast រង់ចាំដល់គេមើលឃើញ', () => {
++    let hidden = false;
++    const look = (away: boolean) => step(() => { hidden = away; document.dispatchEvent(new Event('visibilitychange')); });
++    beforeEach(() => { hidden = false; vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden); });
++    afterEach(() => { hidden = false; vi.restoreAllMocks(); });
++
++    it('លទ្ធផលមកពេលគេមើល App ផ្សេង ➜ នៅរង់ចាំ ➜ ត្រឡប់មកវិញ ➜ អាយុ ៣ វិ. ចាប់ផ្តើម', () => {
++        look(true);
++        step(() => { showToast('✅ (ZT1) រក្សាទុកបានជោគជ័យ!'); vi.advanceTimersByTime(60000); refreshLiveToasts(); vi.advanceTimersByTime(60000); });
++        expect(texts()).toEqual(['✅ (ZT1) រក្សាទុកបានជោគជ័យ!']);
++        look(false);
++        step(() => { vi.advanceTimersByTime(TOAST_LIFETIME_MS - 1); });
++        expect(texts()).toEqual(['✅ (ZT1) រក្សាទុកបានជោគជ័យ!']);
++        step(() => { vi.advanceTimersByTime(1 + 300); });
++        expect(texts()).toEqual([]);
++    });
++
++    it('លេចមុនគេចេញពី App ➜ ពេលអាយុដល់ក្នុងពេលអវត្តមាន មិនបាត់ស្ងាត់', () => {
++        step(() => { showToast('⚠️ ដកកញ្ចប់ (ZT1) មិនបានជោគជ័យ!'); vi.advanceTimersByTime(1000); });
++        look(true);
++        step(() => { vi.advanceTimersByTime(60000); });
++        expect(texts()).toEqual(['⚠️ ដកកញ្ចប់ (ZT1) មិនបានជោគជ័យ!']);
++        look(false);
++        step(() => { vi.advanceTimersByTime(TOAST_LIFETIME_MS + 300); });
++        expect(texts()).toEqual([]);
++    });
++
++    it('toast បណ្តាញរស់ ➜ មិនក្លាយជា «យូរជាងធម្មតា» ស្ងាត់ ➜ ត្រឡប់មកវិញអានស្ថានភាពពិត', () => {
++        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => true);
++        authenticatedUser('u');
++        firebaseState.sessionExpiryCheck = 'live' as any;
++        firebaseState.isDatabaseConnected = false;
++        firebaseState.dbListenersFailed = false;
++        dbListenerPendingPaths.clear();
++        look(true);
++        step(() => { showLiveToast('network'); vi.advanceTimersByTime(TOAST_LIVE_LIMIT_MS + 10000); });
++        expect(texts()).toEqual(['🔄 កំពុងភ្ជាប់ Server ឡើងវិញ...']);
++        firebaseState.isDatabaseConnected = true;
++        look(false);
++        expect(texts()).toEqual(['✅ ភ្ជាប់ Server វិញ — ទិន្នន័យទាន់សម័យ']);
++        step(() => { vi.advanceTimersByTime(TOAST_LIFETIME_MS + 300); });
++        expect(texts()).toEqual([]);
++    });
++
++    it('សារអំពីបណ្តាញពេលនេះ (ដាច់ · ភ្ជាប់វិញ · យឺត) មិនគរគ្នារង់ចាំ ➜ ត្រឡប់មកវិញក្រោយច្រើនម៉ោង គ្មានសារចាស់ដែលផ្ទុយពីការពិត', async () => {
++        const { handleDbListenerError, noteDbListenerAlive } = await import('../../../../ZoeW/src/services/db-listeners');
++        const { notifyIfSlow } = await import('../../../../ZoeW/src/services/network');
++        vi.spyOn(console, 'error').mockImplementation(() => {});
++        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => true);
++        authenticatedUser('u');
++        Object.assign(firebaseState, { sessionExpiryCheck: 'live', isDatabaseConnected: true, dbListenersFailed: false, dbListenerOutageNoticeShown: false, reconnectWatchdogAttempt: 99 });
++        dbListenerPendingPaths.clear();
++        const db = (on: boolean) => step(() => { firebaseState.isDatabaseConnected = on; renderConnectionStatus(); vi.advanceTimersByTime(4000); });
++        db(true);
++        look(true);
++        for (let i = 0; i < 3; i++) { db(false); expect(texts()).toEqual(['🔄 កំពុងភ្ជាប់ Server ឡើងវិញ...']); db(true); expect(texts()).toEqual([]); }
++        step(() => { handleDbListenerError(new Error('network'), 'history'); vi.advanceTimersByTime(4000); });
++        expect(texts()).toEqual([]);
++        step(() => { noteDbListenerAlive('history'); vi.advanceTimersByTime(4000); });
++        expect(texts()).toEqual([]);
++        step(() => { void notifyIfSlow(new Promise(() => {}), 1000, '⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងរក្សាទុកការលុប… សូមកុំបិទ App។'); vi.advanceTimersByTime(1000); });
++        expect(texts()).toHaveLength(1);
++        step(() => { vi.advanceTimersByTime(4000); });
++        expect(texts()).toEqual([]);
++        step(() => { showLiveToast('signin'); vi.advanceTimersByTime(4000); });
++        expect(texts()).toEqual([]);
++        step(() => { showToast('⚠️ លុប (ZT1) មិនបានជោគជ័យ!'); vi.advanceTimersByTime(4 * 3600000); });
++        look(false);
++        expect(texts()).toEqual(['⚠️ លុប (ZT1) មិនបានជោគជ័យ!']);
++    });
++
++    it('«🔄 … យូរជាងធម្មតា» លេចមុនគេចេញ ➜ ត្រឡប់មកវិញពេលបណ្តាញល្អ គ្មានសារចាស់', () => {
++        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => true);
++        authenticatedUser('u');
++        Object.assign(firebaseState, { sessionExpiryCheck: 'live', isDatabaseConnected: false, dbListenersFailed: false });
++        dbListenerPendingPaths.clear();
++        step(() => { showLiveToast('network'); vi.advanceTimersByTime(TOAST_LIVE_LIMIT_MS); });
++        expect(texts()).toEqual(['⚠️ កំពុងភ្ជាប់ Server ឡើងវិញ — យូរជាងធម្មតា App នៅព្យាយាមបន្ត']);
++        look(true);
++        step(() => { vi.advanceTimersByTime(60000); });
++        look(false);
++        expect(texts()).toEqual([]);
++    });
++
++    it('វគ្គចប់ពេលគេមិនមើល ➜ toast ចូលប្រព័ន្ធដែលកំពុងរស់ ប្រាប់មូលហេតុ ហើយនៅរង់ចាំ', () => {
++        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => true);
++        authenticatedUser('u');
++        Object.assign(firebaseState, { sessionExpiryCheck: 'live', isDatabaseConnected: false, dbListenersFailed: false });
++        dbListenerPendingPaths.clear();
++        step(() => { showLiveToast('signin'); });
++        look(true);
++        step(() => { firebaseState.sessionExpiryCheck = 'expired'; firebaseState.auth = { currentUser: null } as any; refreshLiveToasts(); vi.advanceTimersByTime(4 * 3600000); });
++        look(false);
++        expect(texts()).toHaveLength(1);
++        expect(texts()[0]).toMatch(/^⏱️ ផុតកំណត់/);
++    });
++
++    it('toast ចូលប្រព័ន្ធដែលលេចពេលគេមិនមើល ហើយវគ្គចប់រួច ➜ នៅរង់ចាំ', () => {
++        look(true);
++        step(() => { firebaseState.sessionExpiryCheck = 'expired'; firebaseState.auth = { currentUser: null } as any; showLiveToast('signin'); vi.advanceTimersByTime(4 * 3600000); });
++        look(false);
++        expect(texts()).toHaveLength(1);
++        expect(texts()[0]).toMatch(/^⏱️ ផុតកំណត់/);
++    });
++
++    it('លេចពេលគេមិនមើល ហើយគេត្រឡប់មកវិញភ្លាម ➜ នៅបាន ៣ វិ. ពេញក្រោយត្រឡប់មក', () => {
++        look(true);
++        step(() => { showToast('⚠️ លុប (ZT1) មិនបានជោគជ័យ!'); vi.advanceTimersByTime(TOAST_LIFETIME_MS - 500); });
++        look(false);
++        step(() => { vi.advanceTimersByTime(TOAST_LIFETIME_MS - 1); });
++        expect(texts()).toEqual(['⚠️ លុប (ZT1) មិនបានជោគជ័យ!']);
++        step(() => { vi.advanceTimersByTime(301); });
++        expect(texts()).toEqual([]);
++    });
++
++    it('«✅ ចូលប្រព័ន្ធ» យឺតដែលមកពេលគេមិនមើល ➜ មិនរង់ចាំ', () => {
++        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => true);
++        authenticatedUser('u');
++        Object.assign(firebaseState, { sessionExpiryCheck: 'live', isDatabaseConnected: false, dbListenersFailed: false });
++        dbListenerPendingPaths.clear();
++        step(() => { showLiveToast('signin'); vi.advanceTimersByTime(TOAST_LIVE_LIMIT_MS + 6000); });
++        expect(texts()).toEqual([]);
++        look(true);
++        step(() => { firebaseState.isDatabaseConnected = true; refreshLiveToasts(); });
++        expect(texts()).toEqual(['✅ ចូលប្រព័ន្ធជោគជ័យ — ទិន្នន័យទាន់សម័យ']);
++        step(() => { vi.advanceTimersByTime(60000); });
++        look(false);
++        expect(texts()).toEqual([]);
++    });
++
++    it('toast បណ្តាញរស់ពេលគេចាកចេញ ➜ លែងមានន័យ ➜ មិនរង់ចាំ', () => {
++        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => false);
++        authenticatedUser('u');
++        Object.assign(firebaseState, { sessionExpiryCheck: 'live', isDatabaseConnected: false, dbListenersFailed: false });
++        step(() => { showLiveToast('network'); });
++        expect(texts()).toEqual(['⚠️ ឧបករណ៍ក្រៅបណ្ដាញ — លេខដែលអ្នកឃើញអាចមិនទាន់សម័យ']);
++        look(true);
++        step(() => { firebaseState.auth = null; refreshLiveToasts(); vi.advanceTimersByTime(60000); });
++        look(false);
++        expect(texts()).toEqual([]);
++    });
++
++    it('ត្រឡប់មកវិញតែ App ជាប់សោ ➜ នៅរង់ចាំ PIN', () => {
++        look(true);
++        step(() => { showToast('⚠️ សារដែលត្រូវអាន'); });
++        showAppLockScreen(true);
++        look(false);
++        step(() => { vi.advanceTimersByTime(60000); });
++        expect(texts()).toEqual(['⚠️ សារដែលត្រូវអាន']);
++        step(() => { hideAppLockScreen(); vi.advanceTimersByTime(TOAST_LIFETIME_MS + 300); });
++        expect(texts()).toEqual([]);
++    });
++
++    it('ផ្ទាំងបិទរួច (unmount) ➜ លែងស្តាប់', () => {
++        const off = vi.spyOn(document, 'removeEventListener');
++        reactAct(() => { root.unmount(); });
++        expect(off.mock.calls.map(([event]) => event)).toContain('visibilitychange');
++        reactAct(() => { root = createRoot(host); root.render(<ToastList />); });
++    });
++});
++
+ describe('ការងារវែង (startJobToast) ៖ សញ្ញានៅរហូតចប់', () => {
+     it('លេចក្រោយ 0.7 វិ. · តាមជំហាន · មិនផុតពេលដោយខ្លួនឯង · បាត់ពេលចប់', () => {
+         const job = startJobToast('⏳ កំពុងលុប 0/3 ធាតុ...');

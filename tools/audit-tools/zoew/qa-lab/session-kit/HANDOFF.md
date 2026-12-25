@@ -32,9 +32,9 @@
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | `f4a95a3` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A956** all pushed. **A957 + A958** coded and tested, not committed yet (`session-kit/wip.patch` holds whatever is not committed); in work: **A959**, next free id **A960** |
+| PR 510 head (`claude/qa-second-pass`) | the commit «A957–A960» on top of `f4a95a3` (read it with `git log -3 origin/claude/qa-second-pass`) — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A960**; next free id **A961**. `session-kit/wip.patch` holds whatever is not committed |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
-| CI | `f4a95a3`: Audit run `51791048513` started 13:17 UTC (read it with `$Q/actlogs.sh` or `gh api`). `7fdc582` was red in 1/5 and 2/5 for one cause, a checker only: the sandbox of `emu/crud-rules-flow.js` lacked `NATIVE_RECEIPT_RETENTION_MS` ➜ fixed in `f4a95a3`. `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow` and `static-checker-contracts.test.ts` by hand after every change of `domain/pickup.ts` |
+| CI | `f4a95a3`: all four workflows green (Audit `51791048513`). `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow` and `static-checker-contracts.test.ts` by hand after every change of `domain/pickup.ts`. A new test file needs a line in `tools/audit-tools/repository-file-coverage.json` and in the index of `docs/HISTORY.md` |
 | Clean rounds | **0 of 2** |
 | Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge. Save it with `bash $Q/savekit.sh` and then `bash $S/labwf/backup.sh "<Khmer message>"` |
 | Other work of the owner's account | two scheduled tasks belong to another session: leave them |
@@ -47,9 +47,10 @@ New labs: `forget` · `asktwo` · `lockkill` · `khfind` (`LAB_DEVICES=…`), `h
 
 **A952–A956 are finished and pushed (`f4a95a3`)**: unfinished close/reopen whose parcels moved on · another phone blocked by an unfinished «បើកវិញ» · recovery inside another device's Delete gap · way to Config from the sign-in window · light theme text ≥ 4.5. Labs: `closestuck` 68/68, `closetwo` 216/216 on both backends, `wrongconfig` 170/170 on five Chromium devices (iPhone rows only through Actions, not run yet), `lightlook`/`contrast`/`contrastbar`. Before the commit: 10701 related Vitest tests, six emulator checks, affected checkers, all green.
 
-**A957 + A958 are coded** (candidate 9). `qa-lab/pricecut.mjs`: a phone that stops in the middle of a price change blanked all ten totals of the front card on every other phone (for 1 s on every normal price change; for minutes, or until that ACCOUNT signed in again, when the change was cut). The v2 price operation moves the row and the ledger in one atomic update, so the row's own value is right in every phase ➜ such rows are counted and exported; «—» only for a marker that is not v2 or not valid (`priceValueUnproven()` in `row-operation-lock.ts`). A958: the parcel-count guard skipped every day on which a price was ever edited. Lab after the fix: normal, commit lost, admit lost = 13/13 on both backends. No database rule changes in this PR: another account still cannot finish or unlock that one parcel (rule: `pricePending/actorUid` = `auth.uid`) ➜ stays, name it in the final report.
-
-**In work: A959** (candidates 12 and 14). `qa-lab/whyout.mjs`: on a Firebase shop a tab that is signed out by another tab, or by the server (account closed), goes to the sign-in window without a word; Supabase says why. Plan: one text for both backends, shown once by `features/auth.ts`.
+**A957–A960 are finished** (candidates 9, 12, 14 and one found on the way).
+- A957/A958: a price change (or one cut in the middle) blanked all ten front totals on every phone ➜ a row in an unfinished v2 price operation counts with its own value (`priceValueUnproven()`); the parcel-count guard skipped each day with an edited price. Lab `pricecut.mjs`: 13/13 and 24/24 on both backends. Another account still cannot finish or unlock that one parcel (database rule; no rule changes in this PR) ➜ name it in the final report.
+- A959: a session ended by another tab or by the server said nothing on a Firebase shop and two contradictory things for an expired or closed Supabase shop ➜ `closeOpenSession()` ➜ `explainSessionEnd()` in `features/session.ts`, once. Lab `whyout.mjs` firebase 11/11, supabase 23/23. Residual: a Firebase account closed before the page starts gives no message (the next sign-in does).
+- A960: messages that came while the page was hidden were gone unread after 3 s ➜ `toastsUnseen()` in `ui/toast.ts`; news about the connection of this moment (`momentary`) never waits. Lab `hidden.mjs` 14/14 on both backends.
 
 ### What remains, in this order
 

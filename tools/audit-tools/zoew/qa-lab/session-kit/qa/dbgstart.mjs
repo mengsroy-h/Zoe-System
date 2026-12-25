@@ -1,0 +1,8 @@
+import { device, sleep, startWorld, stopWorld, until, world } from '/tmp/claude-0/s/055719161725/scratchpad/pr510/tools/audit-tools/zoew/qa-lab/world.mjs';
+import { fireDevice, startFire, stopFire } from '/tmp/claude-0/s/055719161725/scratchpad/pr510/tools/audit-tools/zoew/qa-lab/fire.mjs';
+const KIND = process.env.LAB_BACKEND || 'firebase'; if (KIND === 'firebase') await startFire(); else await startWorld(); const RTT = Number(process.env.LAB_RTT || 0);
+const init = `(() => { window.__log = []; const t0 = performance.now(); let last = ''; const f = () => { try { const u = window.uiState, fs = window.firebaseState; if (u && fs) { const t = JSON.stringify([(u.toasts || []).map((x) => x.msg), u.modalStack, fs.sessionExpiryCheck, !!(fs.auth && fs.auth.currentUser), !!fs.isDatabaseConnected, !!fs.isDatabaseInitialized]); if (t !== last) { last = t; window.__log.push([Math.round(performance.now() - t0), t]); } } } catch (e) {} setTimeout(f, 10); }; f(); })();`;
+const prepare = async (ctx) => { if (RTT) await ctx.route('**', async (r) => { await sleep(RTT); await r.fallback(); }); };
+const a = await (KIND === 'firebase' ? fireDevice : device)('atab', { init, prepare }); const live = () => until(() => a.page.evaluate(() => !!window.firebaseState.isDatabaseInitialized && !window.uiState.modalStack.includes('loginModal')), 25000);
+await live(); await sleep(1500); for (let i = 0; i < 2; i++) { await a.page.reload(); await live(); await sleep(5000); console.log('== ' + KIND + ' refresh ' + (i + 1) + ' rtt ' + RTT); for (const l of await a.page.evaluate(() => window.__log)) console.log('  ' + l[0] + ' ' + l[1].slice(0, 420)); }
+if (KIND === 'firebase') await stopFire(); else await Promise.race([stopWorld(), sleep(8000)]); process.exit(0);

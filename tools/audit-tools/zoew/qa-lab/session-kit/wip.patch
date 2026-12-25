@@ -1,0 +1,294 @@
+diff --git a/.claude/rules/money.md b/.claude/rules/money.md
+index 0a271de..ab9e172 100644
+--- a/.claude/rules/money.md
++++ b/.claude/rules/money.md
+@@ -40,7 +40,7 @@ paths:
+ | **Dates and times** | Business calendar `Asia/Phnom_Penh` on every device · `appZoneParts()` builds its `Intl.DateTimeFormat` once and keeps it on the function itself (`appZoneParts.zoneFormat`, keyed by the `Intl.DateTimeFormat` constructor ➜ a swapped or throwing `Intl` rebuilds or falls back to UTC+7) ⛔ never a module-level cache (checkers extract the function alone) | `khmer-timezone-test` · `tools/audit-tools/zoew/tests/zone-format-cache.test.ts` |
+ | **Monthly report** | Derived from **days** · read-only · same basis as the original screen · every exported column carries the field its header promises (assertions derived from headers, values differ, cents) | `monthly-report-test` |
+ | **Monthly ↔ daily ledger** | `monthly[M]` = sum of `daily[d ∈ M]` on the server; `alignMonthlyLedgerToDaily()` is the single aligner (normal path writes nothing extra) · restore adds back every field into both buckets (`appendRestoreRevenueIncrements`) · month verdicts read what the server really stores (trimmed month ➜ `0`) · a keyed ledger step, the restore ledger key and the purge proof treat a month the root no longer keeps (`ledgerMonthTrimmed()` over `ledgerLatestMonths()`) as settled ⛔ never recreate a trimmed month · a manual stats edit on a day of such a month asks first, then corrects the daily bucket alone against the server verdict (`correctDailyLedgerToActual()`); a stale monthly view refuses it with ⏳ | `monthly-ledger-agreement-test` · `tools/audit-tools/zoew/tests/lookup-modes-money.test.ts` · `tools/audit-tools/zoew/tests/manual-adjust-old-month.test.ts` |
+-| **Revenue ↔ uncollected parcels** | Revenue = ledger minus barcode values `!isDeducted && !isClosed` · clamp per currency · unmeasurable ➜ `—` · **2** stats screens use the same helper · month revenue = sum of daily revenues (`buildMonthlyReport()` sums `collectedValueOf()` per day; `buildStatCardItem()` takes computed revenue) · measurability covers the ledger side · a scan or price row still pending makes only its own day and month unmeasurable (`collectedValueIsMeasurable(scope)`), a pending row without a valid `scanDate` makes every scope unmeasurable · random-order fuzz on the display path · a barcode whose trash source holds `restoreClaim` counts once, from that trash copy (the history row naming the source in `restoreClaimId` skips it) · a `remove`/`returned` trash copy whose own keyed deduction already landed on its day (`trashDeductionLanded()`: `ded/<trashId>` with `at` = its `deletedAt`, no `back`) is not open while its `isDeducted` flip is pending ⛔ never subtract that value twice | `monthly-report-test` · `stats-collected-truth-test` · `stats-screen-agreement-test` · `stats-measurable-gate-test` · `collected-value-fuzz-test` · `tools/audit-tools/zoew/tests/uncollected-restore-window.test.ts` · `tools/audit-tools/zoew/tests/collected-deduction-landed.test.ts` |
++| **Revenue ↔ uncollected parcels** | Revenue = ledger minus barcode values `!isDeducted && !isClosed` · clamp per currency · unmeasurable ➜ `—` · **2** stats screens use the same helper · month revenue = sum of daily revenues (`buildMonthlyReport()` sums `collectedValueOf()` per day; `buildStatCardItem()` takes computed revenue) · measurability covers the ledger side · a scan row with broken evidence, or a price row whose value is unproven (`priceValueUnproven()`: its marker is invalid or not v2), makes only its own day and month unmeasurable (`collectedValueIsMeasurable(scope)`); without a valid `scanDate` it makes every scope unmeasurable · an unfinished v2 price change moved row and ledger together ➜ the row's own value counts in the front summary, the revenue and the Export ⛔ never blank a shop's totals for it · random-order fuzz on the display path · a barcode whose trash source holds `restoreClaim` counts once, from that trash copy (the history row naming the source in `restoreClaimId` skips it) · a `remove`/`returned` trash copy whose own keyed deduction already landed on its day (`trashDeductionLanded()`: `ded/<trashId>` with `at` = its `deletedAt`, no `back`) is not open while its `isDeducted` flip is pending ⛔ never subtract that value twice | `monthly-report-test` · `stats-collected-truth-test` · `stats-screen-agreement-test` · `stats-measurable-gate-test` · `collected-value-fuzz-test` · `tools/audit-tools/zoew/tests/price-pending-totals.test.ts` · `tools/audit-tools/zoew/tests/uncollected-restore-window.test.ts` · `tools/audit-tools/zoew/tests/collected-deduction-landed.test.ts` |
+ | **Empty list ↔ measurability** | "No data" and "not found" need a fresh view: `emptyViewMessage(pathKeys, emptyText)` (from `dbListenerViewIsStale()`; before the account is open — `isDatabaseInitialized` false, no listener attached — nothing is measurable) covers the list, statistics, report and trash screens · 5 exports · «🔎 មើលលេខ» and the Locker scan (same test) · the ZTO not-closed bar/dialog (`ZTO_SYNC_VIEW_KEYS` = `history` + `deleted`) · incompleteness enters the signature · a list emptied by its search or filter says so, never "no parcels yet" · a number from a view that cannot be measured yet is «—» (`VIEW_UNKNOWN_VALUE` · `viewIsMeasurable()` · `viewCountText()`; `viewState` starts with it) ⛔ never `0` or `$0.00` before the first data | `empty-state-truth-test` · `connection-state-fuzz-test` · `tools/audit-tools/zoew/tests/scan-before-account.test.tsx` · `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` |
+ | **Daily collected (by pickup day)** | `zoew_daily_collected_cod_dod` counts barcode sets by closing day. Close goes through the history transaction first, then reconciles from server values · reopening deducts from the entry's day · day moves = one multipath update · price edits decided in server transactions on `<day>/<barcodeKey>` leaves only (`reconcileCollectedHistory(…, true)`: every day of the view + the retention window + the closing day, an absent leaf answers `null` so the server decides, older duplicates deleted after) ⛔ never a transaction on the whole root or a whole day (it re-sends and re-downloads every kept day on every device) · keep the newest day · never recreate cleaned keys: a reconcile writes no mark on a day before `collectedRetentionCutoffKey(getServerNow())` (a resumed or kept-stamp close of an old barcode only deletes) · Native SDK rejections retry within a ceiling. The memory mirror reads one listener only · never touches, decides or blocks `isDeducted`/ledger/`packagesPickedUp` · 7-day cleanup needs server clock + fresh view · drift is measurable only on a real dump (`money-reality-check.js` part 5ខ) · a hung mirror write (`dbOp` ceiling) makes `reconcileCollectedHistory()` return `'pending'` with «⏳ … Sync ដោយស្វ័យប្រវត្តិ» and the late write re-reconciles ➜ «✅ … បាន Sync» (callers show their own ✅ only on `true`, never on `'pending'`) · a close on this device holds the pickup cleanup of its row until its reconcile ends (`holdCollectedSettle()` · `collectedSettleHeld()` in `claimAndCleanupItem('close')`, ≤ `COLLECTED_SETTLE_HOLD_MS`, Map kept on `collectedSettleHolds` itself) · a barcode another device already moved out of `history/<id>` is read from its pickup trash copy (`trashReason: 'pickup'` from the deleted view, re-read on the server), else from the place that holds it on the server now (`readPickupTruthViews()` + `pickupCopyMarks()`): another row ➜ its state and closing day · a `pickup`/`delete` copy ➜ the entry stays · a `remove`/`returned` copy ➜ the entry goes, also when a late or resent write brought it back after that Remove ⛔ found nowhere (between its row and the bin) or only in a copy without `trashReason` decides nothing: `null`, and the journal waits · the resume asks for a barcode outside its row only once its own transition is proven (`pickupCollectedKeys(…, moved)`); a restore entry that can no longer be proven stays held and only drops the visible entry of a barcode nothing counts · a close or reopen rejected with any `txOutcome` except `'not-applied'` (at once or late) reconciles the mirror from the server (`healCollectedAfterFailure`) ⛔ never leaves a landed close without its record · crash-durable: the pickup journal entry carries its item (`item`) and stays until the pickup commit **and** the mirror reconcile answer `true` (`pickupIntentTracker(isCurrent, itemId)` · `finish(collected)`); `resumePickupIntents()` reconciles with `quiet` (no mirror toast on any path, `commitCollectedMarks(…, quiet)` included) · a Remove's mirror delete never gates money: the cleanup journal deducts and flips `isDeducted` first, then moves to stage `collected` (`finishCleanupCollected()`, pending outcome stored) and clears only when `dropCleanupCollected()` answers `true` — until then it is not counted as finished; a definitive refusal retries ≤ `CLEANUP_LEDGER_RETRY_MAX` rounds (`collectedTries`), then the entry is dropped with Sentry `zone: 'data'` ⛔ never a mirror-stuck entry filling `CLEANUP_JOURNAL_MAX` · the live Remove shows ✅ at once and keeps its journal entry (stage `collected`, live marker held) until its own mirror delete answers `true` · `dropCleanupCollected()` keeps the mark of a barcode found in fresh history or closed and not deducted in a `pickup`/`delete` trash copy (view candidates re-read on the server; stale views ➜ wait) ⛔ never deletes the mark of another lifecycle · the journal records revenue only for barcodes the live path deducts (Remove skips `isDeducted`) ⛔ never a resume that deducts what the live path skipped; its mirror drop still covers every closed barcode it moved (`cleanupDropsMirror()`: revenue · reason `remove` · `abandon`) · a Remove whose mirror delete lands after the live phase re-runs the keep check (`cleanupCollectedKept()`, shared with `dropCleanupCollected()`) and re-marks kept barcodes through `reconcileCollectedHistory(…, quiet)` (`remarkCleanupCollectedKept()`) before clearing the entry · mirror recovery re-marks a kept, closed, not-deducted barcode only when its leaf is missing and its day is inside retention; a history holder with restore markers skips that restore's added codes (every code without valid provenance) ⛔ never re-mark or keep what an unfinished restore inserted · read failures retry uncounted, refusals count toward `CLEANUP_LEDGER_RETRY_MAX` · a mirror step that returns into another session writes nothing and answers `false` · the pickup journal `item` reaches a path only through `pickupJournalItemId()` | `daily-collected-test` · `emu/restore-mutation-emu-test` · `money-reality-check` · `tools/audit-tools/zoew/tests/collected-sync-pending.test.ts` · `tools/audit-tools/zoew/tests/collected-price-day-scope.test.ts` · `tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts` · `tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts` · `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` · `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` |
+ | **Collected mirror ↔ ledger** | Remove (row 4) deletes the mirror entry · Restore (row 9) rebuilds it on the new `closedAt` day (`reconcileCollectedHistory()`, no second formula) · ⛔ Delete (row 5) never touches the mirror | `collected-mirror-lifecycle-test` · `collected-mirror-fuzz-test` |
+diff --git a/ZoeW/src/features/daily-stats.ts b/ZoeW/src/features/daily-stats.ts
+index 05bb3dc..c73a10d 100644
+--- a/ZoeW/src/features/daily-stats.ts
++++ b/ZoeW/src/features/daily-stats.ts
+@@ -5,7 +5,7 @@ import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENE
+ import { countPickedUpCustomers, getPickupPhoneKey } from '../domain/pickup';
+ import { scanConfirmedBarcodes } from '../domain/scan-protocol';
+ import { parseParcelNumber } from '../domain/parcel-number';
+-import { rowOperationActive } from '../services/row-operation-lock';
++import { priceValueUnproven } from '../services/row-operation-lock';
+ import { getFilterTargetDateKey, pickupStatsAreMeasurable, pickupStatsScope } from './export';
+ import { dailyScopeLoaded } from '../services/daily-window';
+ import { requestDailyArchive, viewIsMeasurable } from '../services/db-listeners';
+@@ -18,7 +18,7 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
+     let projectionUnknown = false;
+     filteredList = filteredList.flatMap(item => {
+         const barcodes = scanConfirmedBarcodes(item);
+-        if (barcodes === null || item.pricePending && rowOperationActive(item)) { projectionUnknown = true; return []; }
++        if (barcodes === null || item.pricePending && priceValueUnproven(item)) { projectionUnknown = true; return []; }
+         return item.scanPending ? [{ ...item, barcodes, count: barcodes.length }] : [item];
+     });
+     let selectedAllPackages = 0;
+diff --git a/ZoeW/src/features/export.ts b/ZoeW/src/features/export.ts
+index f867b16..12940b4 100644
+--- a/ZoeW/src/features/export.ts
++++ b/ZoeW/src/features/export.ts
+@@ -15,7 +15,7 @@ import { ledgerDedOf } from '../domain/ledger';
+ import { closeModal, openModalHelper } from '../ui/modal';
+ import { getFilteredDataByDate } from '../ui/more-menu';
+ import { scanConfirmedBarcodes, scanPendingSlot } from '../domain/scan-protocol';
+-import { rowOperationActive } from '../services/row-operation-lock';
++import { priceValueUnproven } from '../services/row-operation-lock';
+ import { showToast } from '../ui/toast';
+ import { PRINT_RETURNED_EVENT, SHARE_CLOSED_NOTICE, printCurrentView, saveTextFile, saveWorkbook } from '../platform/file-output';
+ 
+@@ -112,7 +112,7 @@ export function buildExportRows() {
+     const rows = [];
+     let rowNum = 0;
+     filteredData.forEach(item => {
+-        if (item.pricePending && rowOperationActive(item)) throw new Error('ការកែតម្លៃមិនទាន់ផ្ទៀងបញ្ចប់ — សូមរង់ចាំមុន Export');
++        if (item.pricePending && priceValueUnproven(item)) throw new Error('ការកែតម្លៃមិនទាន់ផ្ទៀងបញ្ចប់ — សូមរង់ចាំមុន Export');
+         const barcodes = scanConfirmedBarcodes(item);
+         if (barcodes === null) throw new Error('ភស្តុតាងស្កេនមិនទាន់អាចផ្ទៀងបាន — មិនអាច Export ជាទិន្នន័យរួចរាល់ទេ');
+         barcodes.forEach(b => {
+@@ -388,7 +388,7 @@ export function collectedValueIsMeasurable(scope = '') {
+     if (![dataState.scanHistory, dataState.deletedItems].every(list =>
+         Array.isArray(list) && list.every(item => item !== null && typeof item === 'object' && !Array.isArray(item)))) return false;
+     const prefix = String(scope);
+-    return !dataState.scanHistory.some(item => (scanPendingSlot(item) === null || item.pricePending && rowOperationActive(item))
++    return !dataState.scanHistory.some(item => (scanPendingSlot(item) === null || item.pricePending && priceValueUnproven(item))
+             && !(typeof item.scanDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.scanDate) && !item.scanDate.startsWith(prefix)))
+         && !dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)
+         && !dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)
+diff --git a/ZoeW/src/features/package-count-guard.ts b/ZoeW/src/features/package-count-guard.ts
+index e83b5ce..38ecdf2 100644
+--- a/ZoeW/src/features/package-count-guard.ts
++++ b/ZoeW/src/features/package-count-guard.ts
+@@ -25,7 +25,7 @@ function busyDays(): Set<string> {
+         readCleanupJournal().forEach((entry) => { if (entry && entry.scope === scope && entry.trashItem && typeof entry.trashItem.scanDate === 'string') days.add(entry.trashItem.scanDate); });
+     } catch (error) { days.add('*'); }
+     (dataState.scanHistory || []).forEach((item) => {
+-        if (item && (item.scanPending || item.pricePending || item.clearClaim || rowOperationActive(item))) days.add(item.scanDate || '*');
++        if (item && (item.clearClaim || rowOperationActive(item))) days.add(item.scanDate || '*');
+     });
+     (dataState.deletedItems || []).forEach((item) => {
+         if (item && (item.restoreClaim || item.restoreClaimToken || rowOperationActive(item))) days.add(item.scanDate || '*');
+diff --git a/ZoeW/src/services/row-operation-lock.ts b/ZoeW/src/services/row-operation-lock.ts
+index bbc9984..da17ca9 100644
+--- a/ZoeW/src/services/row-operation-lock.ts
++++ b/ZoeW/src/services/row-operation-lock.ts
+@@ -86,6 +86,12 @@ export function priceOperationProtocol(marker) {
+     return priceOperationMarkerValid(marker) && marker.token.slice(6, 6 + PRICE_PROTOCOL_V2_TAG.length) === PRICE_PROTOCOL_V2_TAG ? 'v2' : 'legacy';
+ }
+ 
++export function priceValueUnproven(row) {
++    const marker = row?.pricePending;
++    return marker !== undefined && marker !== null
++        && (!priceOperationMarkerValid(marker) || marker.phase !== 'settled' && priceOperationProtocol(marker) !== 'v2');
++}
++
+ export function priceOperationFromRow(itemId: string, row): PriceOperationHandle | null {
+     const marker = row?.pricePending;
+     const sdk = firebaseState.fb;
+diff --git a/docs/HISTORY.md b/docs/HISTORY.md
+index e9326f0..c0348e9 100644
+--- a/docs/HISTORY.md
++++ b/docs/HISTORY.md
+@@ -108,7 +108,7 @@
+ 
+ ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+ 
+-### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ (A858–A956)
++### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ · តួលេខសរុបពេលកែតម្លៃ (A858–A958)
+ 
+ **ZoeW** (`zoew-v564` ➜ `zoew-v565`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោដែលប្រែ (ម្ចាស់គម្រោងអនុញ្ញាត) ៖ `zto-list-sync.ts` (A926) · `chrome-autohide.ts` (A929) · ការរមូរបញ្ជី ៖ `HistoryTableBody.tsx` (A927 · Android) · `ReadingPlace.tsx` (A930 · Safari ចាស់) · Tab ក្នុងបញ្ជី ៖ `react-root.css` (A928) · ឯកសារជាប់សោផ្សេងទៀតមិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» · «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ»។
+ 
+@@ -120,6 +120,7 @@
+ - **`src/domain/pickup.ts`** `readPickupRestoreEvidence()` · `finishPickupRestore()` · `pickupRestoreCannotLand()` · `pickupRestoreMovedKeys()` ៖ ការស្តារដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមអ្វីដែល server កាន់ ទោះឧបករណ៍ផ្សេងបានបើក លុប ឬដកកញ្ចប់នោះ (A951)។
+ - **`src/domain/pickup.ts`** `pickupPlanSettled()` · `pickupEndedKeys()` · `pickupEndedMarks()` · `pickupOwnReceipts()` · `pickupTargetsAtRest()` · `dropEndedCollected()` · `pickupKeyInFlight()` ៖ ការបិទ ឬបើកវិញដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមកញ្ចប់នីមួយៗ (A952) ហើយរង់ចាំពេលកញ្ចប់កំពុងឆ្លងទៅធុងសំរាម (A954) · `pickupIntentTracker().prepare()` · **`src/features/barcode-ops.ts`** `applyBarcodeCloseChange()` · **`src/features/entry-ops.ts`** `toggleCloseStatus()` ៖ ដក key ដែលសល់ពីការបើកវិញរបស់ឧបករណ៍ផ្សេងមុនបិទ (A953)។
+ - **`src/app/components/modals/LoginModal.tsx`** `LoginLinks()` · **`src/core/session-verification.ts`** `SIGNED_OUT_ACTIONS` ៖ ប៊ូតុង Config ក្នុងផ្ទាំងចូលប្រព័ន្ធ (A955) · **`src/styles/theme-dark.css`** `:root` · **`src/styles/react-root.css`** · `HistoryRow.tsx` · `HistoryTableBody.tsx` · `StatsCards.tsx` · `TrashTableBody.tsx` · ផ្ទាំងព្រមាន ៣ ៖ អក្សរពណ៌ភ្លឺ ≥ 4.5 (A956 · `app.css` មិនប៉ះ)។
++- **`src/services/row-operation-lock.ts`** `priceValueUnproven()` · **`src/features/daily-stats.ts`** `updateDailyScheduleStats()` · **`src/features/export.ts`** `collectedValueIsMeasurable()` · `buildExportRows()` ៖ ជួរដែលការកែតម្លៃមិនទាន់ចប់ រាប់តាមតម្លៃលើជួរ (A957) · **`src/features/package-count-guard.ts`** `busyDays()` (A958)។
+ - **`src/features/label-printer.ts`** `waitPageFed()` · `printBatch()` · `missingLabelsText()` ៖ បាច់ដែលដាច់កណ្តាល រាប់តែស្លាកដែលម៉ាស៊ីនបញ្ជាក់ (A947) · **`src/services/db-listeners.ts`** `viewIsMeasurable()` · `viewCountText()` · **`src/core/view-state.ts`** · **`src/features/daily-stats.ts`** ៖ «—» ពេលមិនទាន់មានទិន្នន័យ (A948)។
+ - **`src/ui/toast.ts`** `startJobToast()` · **`src/features/clear-history.ts`** `clearHistory()` · **`src/domain/collected.ts`** `resetPickupStats()` ៖ សារ n/N ដែលនៅដដែលរហូតចប់ · ចុចម្តងទៀត ➜ ប្រាប់ថាការងារមុនកំពុងដំណើរការ (A950)។
+ - **`src/app/behaviors/scanner-input.ts`** `GUARDED_FIELDS` · `guardScannerKey()` · `refuseGuardedScan()` ៖ គ្រាប់ចុចចូលប្រអប់តាមធម្មតា ហើយពេលការវាយនោះជាការស្កេន ➜ តម្លៃមុនត្រឡប់មកវិញ · Enter/Tab មិនបញ្ជូន · **`src/features/batch-scan.ts`** `queueScannedCode()` ៖ ផ្ទាំងដែលបិទដោយដៃមិនបាន ➜ «សូមបញ្ចប់ផ្ទាំងនេះសិន» (A934)។
+@@ -150,6 +151,7 @@
+ - «🔒 ចាក់សោពេលបើក App» ៖ ទូរស័ព្ទបិទ App នៅពីក្រោយ ➜ បើកវិញ App សុំ PIN (មុន ៖ បើកដោយគ្មាន PIN) · ខល រើសរូប ឬ Print ហើយនៅក្រៅលើស ៥ នាទី ➜ សុំ PIN (មុន ៖ មិនសុំទោះប៉ុន្មានម៉ោង) · Refresh និងការខលខ្លី ➜ មិនសុំ ដូចមុន។
+ - ចុច ២ ដងលឿន ៖ ការចុចទី ២ លែងធ្លាក់លើអ្វីដែលមកជំនួស (មុន ៖ «បិទ» ផ្ទាំង ➜ ហៅទូរស័ព្ទអតិថិជនផ្សេង · «✅ បិទ» ក្នុងបញ្ជី Barcode ➜ ផ្ទាំងសួរបើកហើយបិទភ្លាម · «✕» ក្នុងជួរស្កេន ➜ Barcode ២ បាត់)។
+ - ស្កេនពេលប្រអប់ថ្ងៃ ខែ ឬបញ្ជីជ្រើសកំពុង focus ៖ តម្លៃនៅដដែល ហើយ App ប្រាប់ឲ្យស្កេនម្តងទៀត · ម៉ាស៊ីនគ្មាន Enter/Tab លើទំព័រទិន្នន័យ ឬរបា Slide ៖ App ប្រាប់។
++- កែតម្លៃកញ្ចប់ ៖ ទូរស័ព្ទផ្សេងនៅឃើញតួលេខសរុប ចំណូល និង Export ដដែល ទោះទូរស័ព្ទដែលកំពុងកែដាច់កណ្តាលទី (មុន ៖ «—» គ្រប់ប្រអប់ ១–២ វិនាទីរាល់ការកែម្តង ហើយបើដាច់ ➜ រហូតគណនីនោះបើក App វិញ)។
+ - «កែទឹកប្រាក់ និងចំនួន» ៖ លើស $100000 ឬ 100000 កញ្ចប់ ➜ បដិសេធ ប្រអប់នៅបើក · ដកលើសចំនួនដែលថ្ងៃនោះមាន ➜ App ប្រាប់ចំនួនដែលមាន ហើយមិនសរសេរអ្វីទេ (មុន ៖ ចំនួនកញ្ចប់រក្សាទុក តែលុយមិនបាន ហើយសារថា «មិនទាន់រក្សាទុកពេញលេញ») · Sign ៖ ការស្កេនពេលកំពុងបញ្ជាក់ ➜ App ប្រាប់ Barcode ដែលមិនបានចូល ហើយផ្ទាំងរង់ចាំរូបដែលកំពុងថត។
+ - «✅ បិទ» · «❌ បើក» · «🗑️ លុប» លើជួរ ៖ ផ្ទាំងសួរប្រាប់លេខទូរស័ព្ទ និងចំនួនកញ្ចប់ (មុន ៖ «បញ្ជីនេះ» · «ទិន្នន័យនេះ») · កញ្ចប់ដែលឧបករណ៍ផ្សេងស្កេនចូលជួរពេលផ្ទាំងបើក ➜ App មិនធ្វើ ហើយប្រាប់ឲ្យពិនិត្យម្តងទៀត។
+ - ទូរស័ព្ទតូច ឬអក្សរធំក្នុង Android ៖ Barcode និងលេខទូរស័ព្ទវែងចុះបន្ទាត់ក្នុងក្រឡារបស់វា (មុន ៖ បាំងតម្លៃ)។
+@@ -779,6 +781,13 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+ 
+ - **ទំហំទាញពេលសម្អាត (រាយការណ៍តែប៉ុណ្ណោះ)**៖ ជួរនីមួយៗអានប្រវត្តិ និងធុងសំរាមទាំងមូលមុនលុប (ភស្តុតាងថាគ្មានអ្នកកាន់ Barcode នោះទៀត) ➜ 2.4 MB លើ Firebase · 1.9 MB លើ Supabase ពេលធុងសំរាម ៣០០០ ជួរ ➜ ហាង ១០០ កញ្ចប់/ថ្ងៃ ≈ 240 MB/ថ្ងៃ។ ⛔ មិនកែ ៖ ម្ចាស់គម្រោងសម្រេចថា «គ្មានការប្ដូរកូដដើម្បីសន្សំ egress»។
+ 
++### 2026-12-25 · តួលេខសរុបក្លាយជា «—» ពេលកែតម្លៃ (A957–A958 · ZoeW 2.50.301)
++
++- **A957 · ការកែតម្លៃកញ្ចប់មួយ ➜ តួលេខសរុបទាំង ១០ ក្លាយជា «—» លើគ្រប់ទូរស័ព្ទ (Medium · ការមើលលុយ · ទិន្នន័យត្រូវ · `main` ក៏មាន)**៖ lab `pricecut` លើ App ពិត (បណ្តាញ 200 ms) ៖ ការកែធម្មតាម្តង ➜ «—» 1.7 វិនាទី រួមទាំងចំនួនកញ្ចប់ និង «យករួច» ដែលតម្លៃមិនប៉ះ · ទូរស័ព្ទដាច់កណ្តាលទី ➜ «—» រហូតគណនីដដែលបើក App វិញ ហើយបូក ១–២ នាទី · Export និងរបាយការណ៍ខែបដិសេធ។ ដូចគ្នាពេលស្កេនកញ្ចប់ថ្មីចូលជួរដែលធ្លាប់កែតម្លៃ។ ការពិត ៖ protocol v2 ផ្លាស់ជួរ និងកំណត់ត្រាប្រាក់ (ថ្ងៃ · ខែ) ក្នុង update តែមួយ ➜ តម្លៃលើជួរត្រូវគ្រប់ phase។ កែ ៖ `priceValueUnproven()` ទុក «—» តែសម្រាប់ marker ខូច ឬ protocol មុន v2។ ក្រោយកែ ៖ 0 ក្នុង ១០ លើ Supabase និង Firebase ៖ ពេលកែធម្មតា និងពេលដាច់ត្រង់ការអនុញ្ញាត ត្រង់ការសរសេរ និងត្រង់ការបញ្ចប់។
++- **A958 · អ្នកយាមចំនួនកញ្ចប់រំលងថ្ងៃដែលធ្លាប់កែតម្លៃម្តង (Low · សំណាញ់សុវត្ថិភាព)**៖ marker ដែលចប់ហើយនៅលើជួររហូតជួរចេញពីប្រវត្តិ ➜ `busyDays()` ចាត់ទុកថ្ងៃនោះថារវល់ជានិច្ច ➜ ចន្លោះចំនួនមិនដែលរាយការណ៍។ កែ ៖ រវល់តែពេលប្រតិបត្តិការនៅសកម្ម។
++- **នៅដដែលដោយចេតនា** ៖ កញ្ចប់ដែលការកែតម្លៃដាច់កណ្តាលទី នៅចាក់សោរហូតគណនីដែលបានកែបើក App វិញ (rules ៖ `pricePending/actorUid` = `auth.uid`)។ ការដោះដោយគណនីផ្សេងត្រូវការ Publish rules ➜ មិនរួមក្នុងកំណែនេះ។
++- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/price-pending-totals.test.ts` (២០ ៖ ១០ ធ្លាក់មុនកែ · ១០ រក្សា «—» លើ marker គ្មានភស្តុតាង) · `tools/audit-tools/zoew/tests/package-count-guard.test.ts` (+២) · `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` (ការរំពឹង «—» លើ v2 ➜ «វាស់បាន»)។
++
+ ### 2026-12-25 · ផ្លូវទៅ Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរស្រាលក្នុងពណ៌ភ្លឺ (A955–A956 · ZoeW 2.50.301)
+ 
+ - **A955 · ឧបករណ៍ភ្ជាប់ Server ខុស ឬហាងចាស់ ហើយវគ្គផុត ➜ គ្មានផ្លូវទៅ Config (Medium · ការចូលប្រើ · `main` ក៏មាន)**៖ lab `wrongconfig` (App ពិត · Config ចង្អុល Server ដែលមិនឆ្លើយ ឬហាងដែលគ្មានគណនីនេះ) ៖ ផ្ទាំងចូលបាំង ☰ ទាំងមូល ហើយបិទមិនបាន ➜ ប៉ះបានតែឈ្មោះ ពាក្យសម្ងាត់ និងតំណសៀវភៅ ➜ បុគ្គលិកត្រូវរង់ចាំ Setup Link ថ្មី ឬលុប App ចោល។ កែ ៖ ប៊ូតុង `loginConfigBtn` លើ backend ទាំង ២ ប្រើផ្លូវដដែលនឹង ☰ (`drawerConfigFlow()` ➜ PIN ➜ Config ពីលើផ្ទាំងចូល) · បោះបង់ ➜ ឈ្មោះដែលវាយនៅដដែល · ចុចបានទោះការចូលកំពុងរង់ចាំ Server ដែលស្លាប់ · អនុញ្ញាតពេល SDK នៅកាន់គណនីចាស់ · តំណក្នុងផ្ទាំងចូលខ្ពស់ 44 px (មុន 40)។ ក្រោយកែ ៖ 170/170 លើ Android ៣ ទំហំ · tablet · Chrome កុំព្យូទ័រ ៖ PIN ខុសមិនបើក · ចុចពីរដង ➜ ផ្ទាំងតែមួយ · Link ហាងត្រឹមត្រូវ ➜ ចូលបាន។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx` (+៦) · `tools/audit-tools/zoew/tests/supabase-account.test.tsx` · 7/7 mutation។
+@@ -1802,7 +1811,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+ | `tools/audit-tools/zoew/tests/origin-hold-rule.test.ts` | ផ្នែក ១ | — |
+ | `tools/audit-tools/zoew/tests/origin-probe-palm-session.test.ts` | ផ្នែក ១ | — |
+ | `tools/audit-tools/zoew/tests/owned-rtdb-command.test.ts` | ផ្នែក ២ | — |
+-| `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
++| `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | — | ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | — | ផ្នែក ៨ |
+@@ -1851,6 +1860,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+ | `tools/audit-tools/zoew/tests/price-edit-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/price-operation-lock.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
+ | `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
++| `tools/audit-tools/zoew/tests/price-pending-totals.test.ts` | ផ្នែក ២ | — |
+ | `tools/audit-tools/zoew/tests/print-relayout.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/purge-deduction-pending.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+diff --git a/tools/audit-tools/zoew/tests/package-count-guard.test.ts b/tools/audit-tools/zoew/tests/package-count-guard.test.ts
+index be5fe70..c52aff9 100644
+--- a/tools/audit-tools/zoew/tests/package-count-guard.test.ts
++++ b/tools/audit-tools/zoew/tests/package-count-guard.test.ts
+@@ -131,6 +131,18 @@ describe('checkPackageCountGuard (runtime, read-only)', () => {
+         expect(checkPackageCountGuard(now + 4 * PACKAGE_GUARD_CONFIRM_MS)).toHaveLength(1);
+     });
+ 
++    it.each(['committed', 'compensated'])('A958 ៖ ថ្ងៃដែលធ្លាប់កែតម្លៃកញ្ចប់មួយ (marker settled · %s នៅលើជួររហូតជួរចេញ) ➜ នៅតែពិនិត្យចន្លោះ', (outcome) => {
++        const pricePending = { token: 'price_' + 'c0de5eed00000002' + '0011223344556677', actorUid: 'u', code: 'A', slot: '0', birth: 1, rowBirth: 1, scanDate: '2026-12-01',
++            priorCod: 1, priorDod: 0, wantCod: 2, wantDod: 0, phase: 'settled', outcome };
++        dataState.dailyRevenueData = { '2026-12-01': { totalCount: 30 } } as any;
++        dataState.scanHistory = [row('p1', '2026-12-01', [b('A', { cod: 2 })], { pricePending })] as any;
++        expect(checkPackageCountGuard(now)).toEqual([]);
++        expect(checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS).map((gap) => [gap.day, gap.gap])).toEqual([['2026-12-01', 1]]);
++        dataState.scanHistory = [row('p1', '2026-12-01', [b('A', { cod: 2 })], { pricePending: { ...pricePending, phase: 'admitted', outcome: undefined } })] as any;
++        checkPackageCountGuard(now + 2 * PACKAGE_GUARD_CONFIRM_MS);
++        expect((window as any).ZoeErrors.capture).toHaveBeenCalledTimes(1);
++    });
++
+     it('A641 ៖ ចន្លោះដែលរាយការណ៍រួច ហើយថ្ងៃនោះជាប់រវល់មួយជុំ (ស្កេនកំពុងរក្សាទុក) ➜ មិនរាយការណ៍ម្តងទៀតក្នុងវគ្គដដែល', () => {
+         checkPackageCountGuard(now);
+         checkPackageCountGuard(now + PACKAGE_GUARD_CONFIRM_MS);
+diff --git a/tools/audit-tools/zoew/tests/price-operation-resume.test.ts b/tools/audit-tools/zoew/tests/price-operation-resume.test.ts
+index 0eb53ce..72c1ccb 100644
+--- a/tools/audit-tools/zoew/tests/price-operation-resume.test.ts
++++ b/tools/audit-tools/zoew/tests/price-operation-resume.test.ts
+@@ -143,11 +143,7 @@ const afterGrace = async () => { await resume(); await settle(); vi.setSystemTim
+ describe('ការកែតម្លៃដែលត្រូវរំខាន បញ្ចប់ដោយស្វ័យប្រវត្តិ ម្តងគត់ (A526)', () => {
+     it('reload ក្រោយ admission (v2 · admitted) ➜ ក្រោយ grace App commit ៖ ប្រាក់ +10 ម្តង · settled · ចំណូលយករួចវាស់បាន', async () => {
+         seed(row(10, marker(v2Token, 'admitted')));
+-        expect(collectedValueIsMeasurable()).toBe(false);
+-        expect(collectedValueIsMeasurable(DAY()), 'ថ្ងៃដែលការកែតម្លៃនៅជាប់ ➜ —').toBe(false);
+-        expect(collectedValueIsMeasurable(DAY().slice(0, 7)), 'ខែដែលការកែតម្លៃនៅជាប់ ➜ —').toBe(false);
+-        expect(collectedValueIsMeasurable('2001-01-01'), 'ថ្ងៃផ្សេងមិនប៉ះពាល់ ➜ វាស់បាន').toBe(true);
+-        expect(collectedValueIsMeasurable('2001-01'), 'ខែផ្សេងមិនប៉ះពាល់ ➜ វាស់បាន').toBe(true);
++        for (const scope of ['', DAY(), DAY().slice(0, 7), '2001-01-01']) expect(collectedValueIsMeasurable(scope), 'A957 ៖ marker v2 មិនទាន់ចប់ ➜ ជួរនិងកំណត់ត្រាប្រាក់នៅត្រូវគ្នា ' + scope).toBe(true);
+         await resume(); await settle();
+         expect(serverRow().pricePending.phase, 'ក្នុង grace មិនទាន់ប៉ះ').toBe('admitted');
+         await afterGrace();
+diff --git a/tools/audit-tools/zoew/tests/price-pending-totals.test.ts b/tools/audit-tools/zoew/tests/price-pending-totals.test.ts
+new file mode 100644
+index 0000000..f635cdd
+--- /dev/null
++++ b/tools/audit-tools/zoew/tests/price-pending-totals.test.ts
+@@ -0,0 +1,92 @@
++// A957 ៖ ការកែតម្លៃ protocol v2 ផ្លាស់ជួរ និងកំណត់ត្រាប្រាក់ក្នុង update atomic តែមួយ ➜ តម្លៃលើជួរត្រូវនឹងកំណត់ត្រាប្រាក់គ្រប់ phase។
++// ទូរស័ព្ទដែលដាច់កណ្តាលទីកែតម្លៃ (ឬការកែធម្មតាម្តង) ⛔ មិនធ្វើឲ្យតួលេខសរុបរបស់ហាងក្លាយជា «—» ហើយ ⛔ មិនបិទ Export។
++// marker ចាស់ (មុន v2) ឬខូច ➜ «—» ដដែល ព្រោះគ្មានភស្តុតាងថាជួរ និងកំណត់ត្រាប្រាក់ត្រូវគ្នា។
++import { beforeEach, describe, expect, it } from 'vitest';
++import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
++import { viewState } from '../../../../ZoeW/src/core/view-state';
++import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
++import { buildExportRows, collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } from '../../../../ZoeW/src/features/export';
++import { updateDailyScheduleStats } from '../../../../ZoeW/src/features/daily-stats';
++import { MONTHLY_REPORT_UNKNOWN } from '../../../../ZoeW/src/features/monthly-report';
++import { PRICE_PROTOCOL_V2_TAG, priceOperationMarkerValid, priceOperationProtocol, rowOperationActive } from '../../../../ZoeW/src/services/row-operation-lock';
++
++const DAY = '2026-10-24', OTHER = '2026-10-23', NEXT_MONTH = '2026-11';
++const V2 = 'price_' + PRICE_PROTOCOL_V2_TAG + '0011223344556677', LEGACY = 'price_' + '9'.repeat(32);
++const marker = (token: string, phase: string, extra: any = {}) => ({ token, actorUid: 'another-account', code: 'EDITED', slot: '0', birth: 100, rowBirth: 100,
++    scanDate: DAY, priorCod: 10, priorDod: 1, wantCod: 44.4, wantDod: 2, phase, ...extra });
++const edited = (cod: number, dod: number, pricePending?: any) => ({ id: 'row1', scanDate: DAY, phone: '012345678', createdAt: 100, cod: cod + 5, dod, price: cod + dod + 5, count: 2, isClosed: false,
++    barcodes: [{ code: 'EDITED', createdAt: 100, cod, dod, isClosed: false }, { code: 'OPEN', createdAt: 120, cod: 5, dod: 0, isClosed: false }], ...(pricePending ? { pricePending } : {}) });
++const other = () => ({ id: 'row2', scanDate: DAY, phone: '098765432', createdAt: 90, cod: 7, dod: 0, price: 7, count: 1, isClosed: true, closedAt: 130,
++    barcodes: [{ code: 'TAKEN', createdAt: 90, cod: 7, dod: 0, isClosed: true, closedAt: 130 }] });
++function shop(row: any, ledgerCod: number, ledgerDod: number) {
++    dataState.scanHistory = [row, other()] as any;
++    dataState.dailyRevenueData = { [DAY]: { codDollar: ledgerCod, dodDollar: ledgerDod, totalCount: 3 }, [OTHER]: { codDollar: 9, dodDollar: 0, totalCount: 1 } } as any;
++    dataState.dailyPickupData = { [DAY]: { packagesPickedUp: 1, pickedUpPhones: { p098765432: true }, pickedUpBarcodes: { TAKEN: 'p098765432' } } } as any;
++}
++const totals = (searched = false) => { updateDailyScheduleStats(dataState.scanHistory, searched); return { ...viewState.dataSummary } as any; };
++const PHASES = [['admitted', 10, 1], ['cancelling', 10, 1], ['history', 44.4, 2]] as const;
++
++beforeEach(() => {
++    dataState.deletedItems = []; dataState.exchangeRateRiel = 4100; firebaseState.isDatabaseInitialized = true;
++    uiState.currentFilterMode = 'custom'; uiState.customFilterDate = DAY; dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear();
++});
++
++describe('A957 ៖ ការកែតម្លៃ v2 មិនទាន់ចប់ ➜ តួលេខសរុបនៅមើលឃើញ', () => {
++    it.each(PHASES)('phase %s ៖ ផ្ទាំងសរុប ១០ ប្រអប់ស្មើនឹងតម្លៃលើជួរ (ថ្ងៃ និងការស្វែងរក)', (phase, cod, dod) => {
++        const pending = edited(cod, dod, marker(V2, phase));
++        expect(rowOperationActive(pending)).toBe(true);
++        for (const searched of [false, true]) {
++            shop(edited(cod, dod), cod + 12, dod); const plain = totals(searched);
++            shop(pending, cod + 12, dod); const shown = totals(searched);
++            expect(Object.values(shown)).not.toContain(MONTHLY_REPORT_UNKNOWN);
++            expect(shown).toEqual(plain);
++            expect(shown).toMatchObject({ grandTotalCount: '2', summaryCodDollar: '$' + (cod + 5).toFixed(2), summaryDodDollar: '$' + dod.toFixed(2), todayPackagesPickedUpCount: '1', todayTotalCount: '3' });
++        }
++    });
++
++    it.each(PHASES)('phase %s ៖ «ចំណូល (យករួច)» វាស់បាន ហើយស្មើតម្លៃកញ្ចប់ដែលយករួច', (phase, cod, dod) => {
++        shop(edited(cod, dod, marker(V2, phase)), cod + 12, dod);
++        for (const scope of ['', DAY, DAY.slice(0, 7), OTHER]) expect(collectedValueIsMeasurable(scope), scope || 'ទាំងអស់').toBe(true);
++        const open = (uncollectedValueByDate() as any)[DAY];
++        expect(collectedValueOf(cod + 12, dod, open)).toEqual({ cod: 7, dod: 0, total: 7 });
++    });
++
++    it.each(PHASES)('phase %s ៖ Export រាយតម្លៃលើជួរ មិនបដិសេធ', (phase, cod, dod) => {
++        shop(edited(cod, dod, marker(V2, phase)), cod + 12, dod);
++        expect(buildExportRows().map((r: any) => [r.barcode, r.cod, r.dod])).toEqual([['EDITED', cod, dod], ['OPEN', 5, 0], ['TAKEN', 7, 0]]);
++    });
++
++    it('កញ្ចប់ថ្មីកំពុងស្កេនចូលជួរដែលធ្លាប់កែតម្លៃ (marker settled) ➜ តួលេខនៅមើលឃើញ · កញ្ចប់កំពុងស្កេនមិនទាន់រាប់', () => {
++        for (const token of [V2, LEGACY]) {
++            const row: any = edited(44.4, 2, marker(token, 'settled', { outcome: 'committed' }));
++            row.barcodes.push({ code: 'NEW', createdAt: 200, cod: 3, dod: 0, isClosed: false, scanIntent: 'scan_' + 'a'.repeat(32) });
++            row.scanPending = { intent: 'scan_' + 'a'.repeat(32), actorUid: 'u', code: 'NEW', birth: 200, slot: '2', payloadHash: 'b'.repeat(64) };
++            shop(row, 56.4, 2);
++            expect(totals()).toMatchObject({ grandTotalCount: '2', summaryCodDollar: '$49.40', summaryDodDollar: '$2.00' });
++            expect(collectedValueIsMeasurable(DAY)).toBe(true);
++            expect(buildExportRows().map((r: any) => r.barcode)).toEqual(['EDITED', 'OPEN', 'TAKEN']);
++        }
++    });
++});
++
++describe('marker ដែលគ្មានភស្តុតាង ➜ «—» ដដែល', () => {
++    const unproven: [string, any][] = [
++        ['protocol ចាស់ · admitted', marker(LEGACY, 'admitted')], ['protocol ចាស់ · history', marker(LEGACY, 'history')], ['protocol ចាស់ · cancelling', marker(LEGACY, 'cancelling')],
++        ['v2 តែ phase មិនស្គាល់', marker(V2, 'paused')], ['v2 តែមាន field លើស', marker(V2, 'admitted', { note: 1 })], ['v2 តែតម្លៃមិនមែនសេន', marker(V2, 'history', { wantCod: 44.444 })],
++        ['v2 settled គ្មានលទ្ធផល', marker(V2, 'settled')], ['v2 មានលទ្ធផលមុន settled', marker(V2, 'admitted', { outcome: 'committed' })], ['មិនមែន marker', { phase: 'admitted' }]
++    ];
++    it.each(unproven)('%s ➜ ផ្ទាំងសរុប «—» · ថ្ងៃនិងខែនោះវាស់មិនបាន · Export បដិសេធ · ថ្ងៃផ្សេងវាស់បាន', (_label, pricePending) => {
++        shop(edited(10, 1, pricePending), 22, 1);
++        expect(new Set(Object.values(totals()))).toEqual(new Set([MONTHLY_REPORT_UNKNOWN]));
++        for (const scope of ['', DAY, DAY.slice(0, 7)]) expect(collectedValueIsMeasurable(scope), scope || 'ទាំងអស់').toBe(false);
++        for (const scope of [OTHER, NEXT_MONTH]) expect(collectedValueIsMeasurable(scope), scope).toBe(true);
++        expect(() => buildExportRows()).toThrow('មិនទាន់ផ្ទៀងបញ្ចប់');
++    });
++
++    it('fixture ពិត ៖ marker v2 ត្រឹមត្រូវតាមអ្នកផ្ទៀងរបស់ App', () => {
++        for (const [phase] of PHASES) {
++            expect(priceOperationMarkerValid(marker(V2, phase))).toBe(true); expect(priceOperationProtocol(marker(V2, phase))).toBe('v2');
++            expect(priceOperationMarkerValid(marker(LEGACY, phase))).toBe(true); expect(priceOperationProtocol(marker(LEGACY, phase))).toBe('legacy');
++        }
++    });
++});

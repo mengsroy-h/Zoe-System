@@ -1,5 +1,77 @@
+diff --git a/.claude/rules/pickup-cleanup.md b/.claude/rules/pickup-cleanup.md
+index e0b2134..3b130ba 100644
+--- a/.claude/rules/pickup-cleanup.md
++++ b/.claude/rules/pickup-cleanup.md
+@@ -75,37 +75,38 @@ pickedUpPhones   = count per value        ← derived mirror
+ - Store the transition timestamp as `serverTransitionAt`; accept an old plan's `at` only through strict v1 shape validation
+   with exactly one timestamp field. Preserve that saved server time across offset changes; reject both/neither/invalid fields,
+   never substitute the current clock or the outer journal timestamp.
+-- Before business effects, reject a new valid desired-close plan whose OPEN target is already in captured pickup membership.
+-  Report Sync/Refresh and remove only its owned, current, prepared entry. Preserve unchanged closed siblings, reopen and clean
++- A new desired-close plan whose OPEN target is already in captured pickup membership (another device's reopen landed without its count) first
++  drops that key: the server lists, read after the captured day, must hold the barcode open; one day write compares `pickupRevision`; the day is
++  captured again (`prepare()` · `closing` keys; an ordinary close reads no whole list). Still a member (closed on the server · lists unreadable · write refused) ➜ reject the plan before
++  business effects, report Sync/Refresh and remove only its owned, current, prepared entry. Preserve unchanged closed siblings, reopen and clean
+   retries; this admission gate does not establish safety for already-issued packets or no-plan legacy live compatibility.
+ - Retire a losing intent on foreign completion only with complete modern receipt groups, globally unique keys, exact lifecycle,
+   Sign/membership and current-phone proof, internally consistent counts, and a stable revision within the original Reset epoch.
+   Refuse changed targets already admitted; bind the latest journal context and `allowedAddKeys`, acknowledge the collected
+   mirror and re-read an unchanged full proof fingerprint before removal. Retirement must not write history/pickup, grant
+-  additions or set transition permission. Legacy, partial, claimed, reset-changed or drifting evidence remains HOLD.
++  additions or set transition permission. Legacy, partial, claimed, reset-changed or drifting evidence never takes this path.
+ - Only the live original operation may cancel from its own actual `committed:false` (in time, or a late answer after the App stopped
+   waiting ➜ both take the same path), with the current session and owned started journal intact. After a prior updater proposal, require a valid desired-close plan whose changing targets were not admitted
+   pickup additions; authoritative pickup rollback must settle before journal removal. A replay abort, unknown outcome,
+-  reopen, malformed/legacy plan or previously admitted changing target supplies no such cancellation proof. Three exceptions (owner
++  reopen, malformed/legacy plan or previously admitted changing target supplies no such cancellation proof. Two exceptions (owner
+   decisions). First: a fresh recovery replay of a valid close plan that meets a basis conflict, while a changing target is still at its
+   exact plan basis (prior receipt included), no barcode carries this intent's receipt and no changing target holds an admitted key, proves the
+   atomic history CAS never landed ➜ the entry retires with no history or pickup write once the collected mirror of each changing target now open answers `true` (A745) (`pickupClosePlanNeverLanded()`);
+-  a plan whose targets all keep their basis stays replayable. Second, in recovery after its replay failed: a valid reopen plan (not the restore
+-  protocol 3, `transitionKnown` not true, a closed target) that its own row can no longer take (row gone, or not in its plan's `before` state),
+-  whose intent left no receipt, and whose every changing target sits once in its planned lifecycle (same birth · same `scanDate`), unclaimed,
+-  in a history row or a trash copy (`delete` · `remove` · `returned` · `pickup`) without `clearClaim`, restore marker or live operation, settles
+-  from what the server holds (owner decisions A625 · A742; `pickupReopenTargetsSettled()`): it writes back the key of a target still closed in
+-  history or a `delete` · `pickup` copy that was present before the reopen (proven prior membership), deletes the present key of a target now open,
+-  writes nothing after a Reset, then retires once every open changing target reads `true` in its collected mirror (A745); a malformed day record keeps it holding. Third, at the same recovery point: a close plan (same
+-  gates as the first; the present key of a target it does not change never gates it) whose every changing target sits once, open, in its planned
+-  lifecycle (same birth · same `scanDate`), unclaimed, in a history row or an open trash copy (`delete` · `remove` · `returned`) without
+-  `clearClaim`, restore marker or live operation, and without this intent's receipt anywhere, owes no pickup key whether or not its CAS landed
+-  ➜ it retires with no history or pickup write once their collected mirror answers `true` (A745: a refused mirror write keeps the entry and counts `collectedTries`) (`pickupCloseTargetsStayOpen()`, owner decision A740: an offline close lost to a reload while another device Deleted,
+-  Removed, restored, or closed and reopened the parcel); a changing target still at its exact basis in its own row is replayed (a network failure
+-  never retires it), and the lifecycle found nowhere (Delete gap · purge · rescan) · a duplicate copy · a closed target keep holding. Any other shape stays HOLD.
+-  The live rollback of a refused close/reopen takes its revision fence only after its own optimistic pickup write settles (≤ `DB_OP_TIMEOUT_MS`) ⛔ never
+-  before it (its own write would refuse the rollback). A `not-applied` intent whose recovery finds a key it may re-add (in `allowedAddKeys`, absent from the
+-  day) in neither history nor trash holds `recovery-pending` (`pickupKeyInFlight()`: a Delete or cleanup move may sit between its history write and its
++  a plan whose targets all keep their basis stays replayable (a network failure never retires it).
++- Second, in recovery when no complete own receipt group and no replay settles a valid close or reopen plan (`transitionKnown` not true; a close whose changing targets hold no admitted
++  key) and its own row is not in the plan's `before` state: every changing target is settled by itself from what the server holds (`pickupPlanSettled()`; owner decisions A625 · A740 · A742).
++  - Each one is either ended (`pickupEndedKeys()`: found nowhere **and** `zoew_barcode_registry/<key>` null, or found once with a later birth ⛔ never "found nowhere" alone, a Delete gap looks the same)
++    or rests once in its planned lifecycle (`pickupTargetsAtRest()`: same birth · same `scanDate`, unclaimed, in a history row, a `delete` · `remove` · `returned` copy or a closed `pickup` copy, without
++    `clearClaim`, restore marker or live operation).
++  - One sound receipt of the intent proves its whole CAS landed (a row changes in one CAS); an unsound one, or one that names another number of changes, keeps holding.
++  - Open ➜ its present key and its collected leaf go. Closed with a sound receipt of this Reset epoch, or a key the reopen had captured ➜ its missing key is written with a compare on `pickupRevision`. Closed, counted under its
++    own phone and without receipt (a restore drops it) ➜ nothing. Ended ➜ nothing is counted from memory; only a reopen proven to have landed drops the leaf of a parcel no list holds and no day counts (`dropEndedCollected()`). After a Reset ➜ no pickup write.
++  - The verdict is one journal write (`transitionKnown`, the admitted keys, `outcome: 'settled'` when no receipt proved the landing) before any effect ⛔ never the admitted keys alone: a refused day write must find a verdict to resume.
++  - Keep holding: two copies · another day · an earlier birth · a claim · a closed target neither proven nor counted · a key under another phone · a day record malformed or in contradiction with itself · a `pickupRevision` that moved
++    since the capture (`tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` · `pickup-close-plan.test.ts`). Any other shape stays HOLD.
++- The live rollback of a refused close/reopen takes its revision fence only after its own optimistic pickup write settles (≤ `DB_OP_TIMEOUT_MS`) ⛔ never
++  before it (its own write would refuse the rollback). A `not-applied` intent, or any close/reopen plan, that finds a key it may add (in `allowedAddKeys`, absent from the
++  day, its target not ended) in neither history nor trash holds `recovery-pending` (`pickupKeyInFlight()`: a Delete or cleanup move may sit between its history write and its
+   trash copy) ⛔ never retire it without that key while its journal entry is younger than `PICKUP_KEY_INFLIGHT_HOLD_MS` on the trusted server
+   clock (`serverAt`, stamped at creation, re-stamped when missing or ahead; untrusted clock ➜ keep holding); past it the entry retires from truth
+   without re-adding the missing key, with one Sentry `zone: 'data'` (`inFlightExpired`) ⛔ never re-add a key after the bound (a Remove, Reset or
+@@ -115,7 +116,7 @@ pickedUpPhones   = count per value        ← derived mirror
+ - A restore cut off by a closed page (protocol 3) settles from server evidence, read after the lists (`readPickupRestoreEvidence()` ➜ `finishPickupRestore()`; owner decision A625). Receipts absent and
+   the finalize unable to arrive any more (no plan bound: `bindRestore()` is saved before that write · the trash row lost this claim · older than `NATIVE_RECEIPT_RETENTION_MS` on the trusted clock) ➜ it retires, unless a key of it is closed in
+   the truth but absent from the day. Receipts present but the row moved on ➜ each target still alive must rest once (`pickupTargetsAtRest()`), the keys owed are written from the truth with a compare on `pickupRevision` ⛔ never without it, the collected
+-  mirror answers, then it retires; a Reset adds nothing. A target owes nothing only when its lifecycle ended: found nowhere **and** `zoew_barcode_registry/<key>` null, or found once with a later birth ⛔ never "found nowhere" alone. Two copies,
++  mirror answers, then it retires; a Reset adds nothing. An ended target (`pickupEndedKeys()`) owes nothing. Two copies,
+   a busy row, a malformed day or a failed read keep holding · ⛔ never add a field to a protocol 3 entry: an older tab then refuses its whole journal.
+ - «យករួច» follows money (owner decision): a closed copy in trash that deducted money (`remove` · `returned`: `trashReasonDeducted()`) and a
+   code an unfinished restore inserted (`restorePendingCode()`) do not count ➜ `pickupCopyMarks()` is the one truth for `pickupTruthMarks()`. Remove deletes a closed barcode's key: live beside its mirror drop, durably in cleanup stage
 diff --git a/ZoeW/src/domain/pickup.ts b/ZoeW/src/domain/pickup.ts
-index 241b478..0f7999f 100644
+index 241b478..8c8a381 100644
 --- a/ZoeW/src/domain/pickup.ts
 +++ b/ZoeW/src/domain/pickup.ts
 @@ -8,7 +8,7 @@ import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
@@ -247,9 +319,10 @@ index 241b478..0f7999f 100644
 -function pickupKeyInFlight(entry, truth, presentKeys) {
 +function pickupKeyInFlight(entry, truth, presentKeys, ended) {
      const seen = new Set(pickupTruthMarks(entry.date, entry.keys, truth.history, truth.trash).map((mark) => mark.key));
-     const present = new Set(presentKeys || []);
+-    const present = new Set(presentKeys || []);
 -    return entry.keys.some((key) => entry.allowedAddKeys.includes(key) && !seen.has(key) && !present.has(key));
-+    return entry.keys.some((key) => entry.allowedAddKeys.includes(key) && !seen.has(key) && !present.has(key) && !ended.includes(key));
++    const present = new Set(presentKeys || []), landed = entry.outcome === undefined;
++    return entry.keys.some((key) => !seen.has(key) && !ended.includes(key) && (landed || entry.allowedAddKeys.includes(key) && !present.has(key)));
  }
  
  export const PICKUP_KEY_INFLIGHT_HOLD_MS = 30 * 60 * 1000;
@@ -288,7 +361,7 @@ index 241b478..0f7999f 100644
 +                const settled = planned && stored.transitionKnown !== true ? await pickupPlanSettled(stored, context, truth, resetChanged, ended) : null;
 +                if (!resumeIsCurrent()) return;
 +                if (settled) {
-+                    const owed = resetChanged ? [] : pickupClosedReceiptKeys(stored, truth.history, truth.trash).filter((key) => stored.keys.includes(key));
++                    const owed = pickupClosedReceiptKeys(stored, truth.history, truth.trash).filter((key) => stored.keys.includes(key));
 +                    if (!patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...owed])], ...(landed ? {} : { outcome: 'settled' }) })) return;
 +                    stored = readPickupJournal().find((e) => e.id === entry.id);
 +                    if (!stored) return;
@@ -296,7 +369,7 @@ index 241b478..0f7999f 100644
                  const transitionUnknown = stored.transitionKnown !== true && (!resetChanged || stored.closePlan !== undefined);
                  if (transitionUnknown) patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
                  else if (!restore && !resetChanged && stored.outcome !== 'not-applied' && stored.closePlan?.desiredClosed === false) {
-@@ -1486,24 +1502,29 @@ export async function resumePickupIntents() {
+@@ -1486,24 +1502,30 @@ export async function resumePickupIntents() {
                  }
                  const marks = pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
                      .filter((mark) => (!restore || stored.restorePlan.targets.some(target => target.key === mark.key))
@@ -304,7 +377,7 @@ index 241b478..0f7999f 100644
 -                if (!restore && !resetChanged && !transitionUnknown && (stored.outcome === 'not-applied' || stored.closePlan?.desiredClosed === false && stored.pickupDone !== true)
 -                    && pickupKeyInFlight(stored, truth, day.presentKeys)) {
 +                        && (mark.closed ? stored.existingOnly === true || stored.allowedAddKeys.includes(mark.key) : !settled || settled.includes(mark.key)) && (stored.pickupDone !== true || !mark.closed && !pickupKeyAddedSince(mark.key, since)));
-+                if (!restore && !resetChanged && !transitionUnknown && (stored.outcome === 'not-applied' || stored.closePlan !== undefined && stored.pickupDone !== true)
++                if (!restore && !resetChanged && !transitionUnknown && (stored.outcome === 'not-applied' || stored.closePlan !== undefined)
 +                    && pickupKeyInFlight(stored, truth, day.presentKeys, ended)) {
                      if (!pickupInFlightHoldExpired(stored)) {
                          patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
@@ -323,12 +396,13 @@ index 241b478..0f7999f 100644
                  const itemId = pickupJournalItemId(stored.item);
 -                const collectedKeys = itemId ? pickupCollectedKeys(itemId, stored.keys, truth.history, truth.trash, !transitionUnknown) : [];
 -                if (collectedKeys.length && !await settlePickupCollected(stored, [[itemId, collectedKeys]], resumeIsCurrent)) return;
++                const held = itemId ? pickupCollectedKeys(itemId, stored.keys, truth.history, truth.trash, !transitionUnknown) : [];
 +                const groups: any[] = settled && !stored.closePlan.desiredClosed
 +                    ? [...pickupRetireOpenGroups(stored, truth.history, truth.trash), [itemId, marks.filter((mark) => mark.closed && !counted(mark.key)).map((mark) => mark.key)]]
-+                    : [[itemId, itemId ? pickupCollectedKeys(itemId, stored.keys, truth.history, truth.trash, !transitionUnknown) : []]];
++                    : [[itemId, held]];
 +                if (!await settlePickupCollected(stored, groups.filter(([, keys]) => keys.length), resumeIsCurrent)) return;
-+                if (planned && landed && !resetChanged && !stored.closePlan.desiredClosed && !await dropEndedCollected(stored, stored.closePlan.targets.filter((target) => target.closed
-+                    && ended.includes(target.key) && stored.allowedAddKeys.includes(target.key) && !counted(target.key) && !marks.some((mark) => mark.key === target.key)), resumeIsCurrent)) return;
++                if (planned && landed && !resetChanged && !stored.closePlan.desiredClosed && !await dropEndedCollected(stored,
++                    stored.closePlan.targets.filter((target) => ended.includes(target.key) && !held.includes(target.key) && !counted(target.key)), resumeIsCurrent)) return;
                  if (!resumeIsCurrent()) return;
                  if (transitionUnknown) {
                      if (foreignSatisfied) {
@@ -359,6 +433,66 @@ index 9ba716a..1582637 100644
      if (!pickupContext || !closeIsCurrent() || !pickupJournal.startClose(freshItem, desiredClosed, true)) { pickupJournal.release(); return false; }
      const reconcilePickupDeltaWithServer = () => {
          if (!serverPickupMarks) return;
+diff --git a/docs/HISTORY.md b/docs/HISTORY.md
+index 12db05f..9ac922a 100644
+--- a/docs/HISTORY.md
++++ b/docs/HISTORY.md
+@@ -109,7 +109,7 @@
+ 
+ ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+ 
+-### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset (A858–A951)
++### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី (A858–A954)
+ 
+ **ZoeW** (`zoew-v564` ➜ `zoew-v565`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោដែលប្រែ (ម្ចាស់គម្រោងអនុញ្ញាត) ៖ `zto-list-sync.ts` (A926) · `chrome-autohide.ts` (A929) · ការរមូរបញ្ជី ៖ `HistoryTableBody.tsx` (A927 · Android) · `ReadingPlace.tsx` (A930 · Safari ចាស់) · Tab ក្នុងបញ្ជី ៖ `react-root.css` (A928) · ឯកសារជាប់សោផ្សេងទៀតមិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» · «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ»។
+ 
+@@ -119,6 +119,7 @@
+ - **`src/domain/collected.ts`** `reconcileCollectedHistory()` · **`src/domain/pickup.ts`** `resumePickupIntents()` · `pickupCollectedKeys()` ៖ កញ្ចប់ដែលចេញពីជួរ ➜ សួរ server ថាវានៅឯណាឥឡូវ មុនសម្រេចលើ «💵 ចំណូលប្រចាំថ្ងៃ» (A932)។
+ - **`src/domain/collected.ts`** `healPickupKeysLeftRow()` · **`src/domain/pickup.ts`** `admitPickupKeysClosedAgain()` · `resumePickupIntents()` · **`src/features/entry-ops.ts`** `saveEditedPhone()` ៖ ក្រោយបិទ បើកវិញ ឬកែលេខទូរស័ព្ទ App មើលស្ថិតិថ្ងៃ និងជួរនោះម្តង ➜ «យករួច» និងចំនួនអតិថិជនត្រូវនឹងស្ថានភាពពិត (A933)។
+ - **`src/domain/pickup.ts`** `readPickupRestoreEvidence()` · `finishPickupRestore()` · `pickupRestoreCannotLand()` · `pickupRestoreMovedKeys()` ៖ ការស្តារដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមអ្វីដែល server កាន់ ទោះឧបករណ៍ផ្សេងបានបើក លុប ឬដកកញ្ចប់នោះ (A951)។
++- **`src/domain/pickup.ts`** `pickupPlanSettled()` · `pickupEndedKeys()` · `pickupOwnReceipts()` · `pickupTargetsAtRest()` · `dropEndedCollected()` · `pickupKeyInFlight()` ៖ ការបិទ ឬបើកវិញដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមកញ្ចប់នីមួយៗ (A952) ហើយរង់ចាំពេលកញ្ចប់កំពុងឆ្លងទៅធុងសំរាម (A954) · `pickupIntentTracker().prepare()` · **`src/features/barcode-ops.ts`** `applyBarcodeCloseChange()` · **`src/features/entry-ops.ts`** `toggleCloseStatus()` ៖ ដក key ដែលសល់ពីការបើកវិញរបស់ឧបករណ៍ផ្សេងមុនបិទ (A953)។
+ - **`src/features/label-printer.ts`** `waitPageFed()` · `printBatch()` · `missingLabelsText()` ៖ បាច់ដែលដាច់កណ្តាល រាប់តែស្លាកដែលម៉ាស៊ីនបញ្ជាក់ (A947) · **`src/services/db-listeners.ts`** `viewIsMeasurable()` · `viewCountText()` · **`src/core/view-state.ts`** · **`src/features/daily-stats.ts`** ៖ «—» ពេលមិនទាន់មានទិន្នន័យ (A948)។
+ - **`src/ui/toast.ts`** `startJobToast()` · **`src/features/clear-history.ts`** `clearHistory()` · **`src/domain/collected.ts`** `resetPickupStats()` ៖ សារ n/N ដែលនៅដដែលរហូតចប់ · ចុចម្តងទៀត ➜ ប្រាប់ថាការងារមុនកំពុងដំណើរការ (A950)។
+ - **`src/app/behaviors/scanner-input.ts`** `GUARDED_FIELDS` · `guardScannerKey()` · `refuseGuardedScan()` ៖ គ្រាប់ចុចចូលប្រអប់តាមធម្មតា ហើយពេលការវាយនោះជាការស្កេន ➜ តម្លៃមុនត្រឡប់មកវិញ · Enter/Tab មិនបញ្ជូន · **`src/features/batch-scan.ts`** `queueScannedCode()` ៖ ផ្ទាំងដែលបិទដោយដៃមិនបាន ➜ «សូមបញ្ចប់ផ្ទាំងនេះសិន» (A934)។
+@@ -196,11 +197,13 @@
+ - «💵 ចំណូលប្រចាំថ្ងៃ» ៖ ឧបករណ៍មួយបិទ ឬស្តារកញ្ចប់លើអ៊ីនធឺណិតយឺត (ឬ App បិទកណ្តាលទី) ហើយឧបករណ៍ផ្សេងដកកញ្ចប់នោះភ្លាម ➜ លុយកញ្ចប់នោះចេញពីចំណូលថ្ងៃនោះ (មុន ៖ នៅរាប់ដល់ ៧ ថ្ងៃ) · កញ្ចប់ដែលឧបករណ៍ផ្សេងលុប ឬស្តារទៅជួរផ្សេង ➜ គ្មានសារ «⚠️ … មិនទាន់ Sync ពេញលេញទេ!» ខុស (A932)។
+ - «យករួច» ៖ ឧបករណ៍មួយបើកកញ្ចប់វិញ បិទ ឬកែលេខទូរស័ព្ទលើអ៊ីនធឺណិតយឺត ហើយឧបករណ៍ផ្សេងបិទកញ្ចប់នោះម្តងទៀត ឬកែលេខទូរស័ព្ទភ្លាម ➜ ចំនួនកញ្ចប់ និងអតិថិជនត្រូវ (មុន ៖ ខ្វះមួយកញ្ចប់ ឬរាប់ក្រោមលេខទូរស័ព្ទចាស់ជារៀងរហូត) · កែលេខទូរស័ព្ទក្រោយ Reset ➜ «✅» (មុន ៖ «⏳ … រង់ចាំផ្ទៀងផ្ទាត់» ខណៈគ្មានអ្វីរង់ចាំ) (A933)។
+ - «🔄 ស្តារ» កញ្ចប់ដែលយករួច ហើយបណ្តាញដាច់ និង App បិទមុនពេលចប់ ៖ បើកវិញ ➜ «⏳ ការផ្ទៀងទិន្នន័យ» បាត់ដោយខ្លួនឯង ហើយ «យករួច» និងលុយត្រូវ ទោះឧបករណ៍ផ្សេងបានបើកវិញ លុប ឬដកកញ្ចប់នោះនៅចន្លោះ (មុន ៖ សារនៅជាប់ជារៀងរហូតលើទូរស័ព្ទនោះ · កញ្ចប់ដែលឧបករណ៍ផ្សេងលុប ➜ «យករួច» ខ្វះមួយ) (A951)។
++- «✅ បិទ» ឬ «បើកវិញ» ហើយបណ្តាញដាច់ និង App បិទមុនពេលចប់ ៖ បើកវិញ ➜ «⏳ ការផ្ទៀងទិន្នន័យ» បាត់ដោយខ្លួនឯង ហើយ «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ត្រូវ ទោះឧបករណ៍ផ្សេងបានបើក បិទ ដក ឬលុបកញ្ចប់ណាមួយក្នុងជួរនោះ (មុន ៖ សារនៅជាប់ជារៀងរហូត · កញ្ចប់ដែលនៅបិទមិនរាប់ · លុយរបស់កញ្ចប់ដែលបើកវិញនៅរាប់) (A952 · A954)។
++- កញ្ចប់ដែលទូរស័ព្ទមួយបាន «បើកវិញ» តែបណ្តាញដាច់មុនពេលចប់ ៖ ទូរស័ព្ទផ្សេងចុច «✅ បិទ» បានភ្លាម (មុន ៖ «⏳ ស្ថានភាព និងស្ថិតិយកមិនទាន់ត្រូវគ្នា» រហូតទូរស័ព្ទដំបូងត្រឡប់មកវិញ ➜ អតិថិជនរង់ចាំ) (A953)។
+ - ម៉ាស៊ីនស្កេន ៖ ស្កេនពេលអេក្រង់ចាក់សោ ប្រអប់ PIN ផ្ទាំងចូលប្រព័ន្ធ ឬប្រអប់តម្លៃ · លេខទូរស័ព្ទ · ការកំណត់កំពុងបើក ➜ ប្រអប់នៅដដែល គ្មានអ្វីត្រូវបញ្ជូន ហើយ App ប្រាប់ឲ្យស្កេនម្ដងទៀត (មុន ៖ រាប់ជា PIN ខុស ហើយ ៥ ដង ➜ រង់ចាំ ១ នាទី · លេខកូដជាប់ក្នុងតម្លៃ ឬពាក្យសម្ងាត់) · កាត «កំពុងផ្ទៀងផ្ទាត់វគ្គ» ៖ ការស្កេនមិនចុច «ចាកចេញពីប្រព័ន្ធ» ហើយ App ប្រាប់ (មុន ៖ អាចចាកចេញភ្លាម ឬបាត់ស្ងាត់) (A934)។
+ - ប្រអប់ស្វែងរក «បានបញ្ចូលថ្ងៃនេះ» · 🗑️ ធុងសំរាម · «តារាងអតិថិជន» ពេលក្តារចុចកុំព្យូទ័រនៅជាខ្មែរ ៖ ស្កេន ➜ ប្រអប់មាន Barcode ដូចលើកញ្ចប់ ហើយរកឃើញ · វាយ Barcode ជាលេខខ្មែរ ➜ រកឃើញ (មុន ៖ `៧៧១…` ឬ `ៃភឃគះ…` ➜ «រកមិនឃើញ»)។ អក្សរខ្មែរដែលបុគ្គលិកវាយនៅដដែល (A945)។
+ - 🩺 «ពិនិត្យសុខភាពប្រព័ន្ធ» ៖ បើកពេលធុងសំរាមកំពុងសម្អាត ឬពេល App កំពុងរក្សាទុក ➜ លទ្ធផលមកម្តង ហើយនៅដដែល (មុន ៖ ពិនិត្យឡើងវិញរាល់ការសរសេរ ➜ «⏳ កំពុងពិនិត្យ…» រហូតការសម្អាតចប់) · ការពិនិត្យស្វ័យប្រវត្តិរាល់ ៣០ វិនាទី ➜ បញ្ជី និង 💡 នៅលើអេក្រង់រហូតលទ្ធផលថ្មីមកដល់ (មុន ៖ បាត់ម្តងៗ) · ការតភ្ជាប់ដាច់ ឬត្រឡប់មកវិញ ➜ ប្តូរតែជួររបស់វា (A936)។
+ - ធុងសំរាម ៖ ពេល App លុបកញ្ចប់ចាស់ (៣០ ថ្ងៃ · «ត្រឡប់» ២ ថ្ងៃ) ➜ គ្មានសារ «⏳ ការសម្អាតធុងសំរាមមិនទាន់បានផ្ទៀងបញ្ចប់…» ខុស ហើយអ៊ីនធឺណិតយឺតក៏លុបចប់ (មុន ៖ កាត់នៅវិនាទីទី ១៥ ➜ សារខុសរៀងរាល់ជុំ · ជួរដែលត្រូវការលើស ១៥ វិនាទី មិនដែលចេញ) (A937) · កញ្ចប់ចាស់ដែលមិនទាន់លុបបាន ➜ App ប្រាប់ម្តង (មុន ៖ រៀងរាល់នាទី) (A942) · ហាង Supabase ៖ ជួរដែលលុបហើយមិនលោតត្រឡប់មកវិញ (A938) និងទូរស័ព្ទមិនគាំងម្តងៗពេលធុងសំរាមធំ (A939) · ជួរដែលបញ្ជី Barcode ខ្វះលេខលំដាប់ (កែដោយដៃក្នុង Dashboard) ➜ «ស្តារ» បាន (A940)។
+-- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/app-lock-absence.test.ts` (ថ្មី ២១) · `app-lock-test` (ក្រុម ១៥ · ១៥ខ) · `connection-recovery-test` (ប្តូរ Config ➜ ដកសញ្ញាសោ) · `tools/audit-tools/zoew/tests/scanner-every-page.test.tsx` (+១៥) · `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` (+៤) (A945) · `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` (+១៩ · បញ្ជីកន្លែងដែលអនុញ្ញាត `confirm()` និង `prompt()` ជាប់សោ) · `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` (+៥) · `biometric-unlock-test` · `tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts` (ថ្មី ១៤) · `tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts` (ថ្មី ៩) · `tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts` (+៦) · `tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts` (+១) · `emu/supabase-adapter-parity` (+៤ ជំហាន) · `tools/audit-tools/zoew/tests/health-own-writes.test.ts` (ថ្មី ២០) · `tools/audit-tools/zoew/tests/scanner-guarded-boxes.test.tsx` (ថ្មី ៩៩) · `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` (+៦៦) · `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` (+៤០) · `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` (+៥) · `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` (+៤) · `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` (+២) · `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` (+១) · `tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts` (ថ្មី ៩៣ · Chromium ពិត) · `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` (+២ កង់ mouse) · `tools/audit-tools/zoew/tests/zto-list-import-question.test.tsx` (ថ្មី ១៨) · `zto-list-sync-test` (+១) · `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` (+ប្រអប់ទី ៦) · `tools/audit-tools/zoew/tests/customer-table-view.test.tsx` (+១២) · `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` (ថ្មី ២៩) · `tools/audit-tools/zoew/tests/shop-device-note.test.ts` (+១ វាយពាក្យសម្ងាត់ពិតលើ adapter ពិត) · `tools/audit-tools/zoew/tests/app-lock-excuse-end.test.ts` (ថ្មី ១៥) · `app-lock-test` (+៧ · បញ្ជីរើសរូបក្លែងនៅបើកខណៈ App នៅពីក្រោយ ដូចទូរស័ព្ទពិត) · `tools/audit-tools/zoew/tests/export-share-cancel.test.ts` (ថ្មី ១៦) · `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` (+៤៤) · `tools/audit-tools/zoew/tests/pin-unlock-continues.test.tsx` (+៧) · `tools/audit-tools/zoew/tests/zto-palm-refresh.test.tsx` (+៤) · `tools/audit-tools/zoew/tests/zto-palm-login.test.tsx` (+១) · `tools/audit-tools/zoew/tests/terms-gate.test.tsx` (+៥) · `tools/audit-tools/zoew/tests/queued-photo-output.test.ts` (+១) · `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` (+៥) · `tools/audit-tools/zoew/tests/label-printer.test.ts` (+៤១) · `tools/audit-tools/zoew/tests/niimbot-transport-fast.test.ts` (+៥) · `tools/audit-tools/zoew/tests/health-truthful-rows.test.ts` (+៣) · `tools/audit-tools/zoew/tests/health-live.test.ts` (+២) · `health-check-test` (+៥) · `tools/audit-tools/zoew/tests/native-server-clock-bridge.test.ts` (+៦) · `tools/audit-tools/zoew/tests/activation-window.test.tsx` (ថ្មី ៣១) · `tools/audit-tools/zoew/tests/bell-over-window.test.tsx` (ថ្មី ១១) · `push-client.test.tsx` · `tools/audit-tools/zoew/tests/phone-view-scan.test.ts` · `tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx` (ថ្មី ១១) · `tools/audit-tools/zoew/tests/two-tabs-login-browser.test.ts` (ថ្មី ៩ · SDK Auth ពិត) · `tools/audit-tools/zoew/tests/scan-before-account.test.tsx` (ថ្មី ១៩) · `tools/audit-tools/zoew/tests/two-tabs-signout-memory.test.tsx` (ថ្មី ៤) · `auth-flow-race.test.ts` · `supabase-scan-lost-request.test.ts` · `restore-terminal-cancel.test.ts` · `scan-queue.test.tsx` · `tools/audit-tools/zoew/tests/late-answer-view.test.ts` (ថ្មី ៣៥) · `tools/audit-tools/zoew/tests/web-back.test.tsx` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` (ថ្មី ២) · `tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx` (ថ្មី ៣) · `tools/audit-tools/zoew/tests/list-text-fit-browser.test.ts` (ថ្មី ៧) · `more-menu-keyboard-close.test.ts` · `history-menu-dismiss-test.js` · `ask-dialog-scanner.test.tsx` · `scanner-every-page.test.tsx` · `modal-focus-trap.test.ts` · `manual-adjust-single-flight.test.ts` · `trash-reason-filter.test.tsx` · `sheet-list-pull-flow.test.ts` · `zto-palm-sign.test.tsx` · `hardware-scanner.test.tsx` · `native/sign-camera-cleanup.test.tsx` · `palm-sign-outbox.test.tsx` · `label-printer.test.ts` · `palm-sign-camera.test.ts` · `camera-acquisition-owner.test.ts` · `config-modal.test.tsx` · `doc-scope-test.js`។
++- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/app-lock-absence.test.ts` (ថ្មី ២១) · `app-lock-test` (ក្រុម ១៥ · ១៥ខ) · `connection-recovery-test` (ប្តូរ Config ➜ ដកសញ្ញាសោ) · `tools/audit-tools/zoew/tests/scanner-every-page.test.tsx` (+១៥) · `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` (+៤) (A945) · `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` (+១៩ · បញ្ជីកន្លែងដែលអនុញ្ញាត `confirm()` និង `prompt()` ជាប់សោ) · `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` (+៥) · `biometric-unlock-test` · `tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts` (ថ្មី ១៤) · `tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts` (ថ្មី ៩) · `tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts` (+៦) · `tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts` (+១) · `emu/supabase-adapter-parity` (+៤ ជំហាន) · `tools/audit-tools/zoew/tests/health-own-writes.test.ts` (ថ្មី ២០) · `tools/audit-tools/zoew/tests/scanner-guarded-boxes.test.tsx` (ថ្មី ៩៩) · `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` (+៦៦) · `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` (+៤០) · `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (+៦៩) · `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` · `tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts` · `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` (+៥) · `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` (+៤) · `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` (+២) · `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` (+១) · `tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts` (ថ្មី ៩៣ · Chromium ពិត) · `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` (+២ កង់ mouse) · `tools/audit-tools/zoew/tests/zto-list-import-question.test.tsx` (ថ្មី ១៨) · `zto-list-sync-test` (+១) · `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` (+ប្រអប់ទី ៦) · `tools/audit-tools/zoew/tests/customer-table-view.test.tsx` (+១២) · `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` (ថ្មី ២៩) · `tools/audit-tools/zoew/tests/shop-device-note.test.ts` (+១ វាយពាក្យសម្ងាត់ពិតលើ adapter ពិត) · `tools/audit-tools/zoew/tests/app-lock-excuse-end.test.ts` (ថ្មី ១៥) · `app-lock-test` (+៧ · បញ្ជីរើសរូបក្លែងនៅបើកខណៈ App នៅពីក្រោយ ដូចទូរស័ព្ទពិត) · `tools/audit-tools/zoew/tests/export-share-cancel.test.ts` (ថ្មី ១៦) · `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` (+៤៤) · `tools/audit-tools/zoew/tests/pin-unlock-continues.test.tsx` (+៧) · `tools/audit-tools/zoew/tests/zto-palm-refresh.test.tsx` (+៤) · `tools/audit-tools/zoew/tests/zto-palm-login.test.tsx` (+១) · `tools/audit-tools/zoew/tests/terms-gate.test.tsx` (+៥) · `tools/audit-tools/zoew/tests/queued-photo-output.test.ts` (+១) · `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` (+៥) · `tools/audit-tools/zoew/tests/label-printer.test.ts` (+៤១) · `tools/audit-tools/zoew/tests/niimbot-transport-fast.test.ts` (+៥) · `tools/audit-tools/zoew/tests/health-truthful-rows.test.ts` (+៣) · `tools/audit-tools/zoew/tests/health-live.test.ts` (+២) · `health-check-test` (+៥) · `tools/audit-tools/zoew/tests/native-server-clock-bridge.test.ts` (+៦) · `tools/audit-tools/zoew/tests/activation-window.test.tsx` (ថ្មី ៣១) · `tools/audit-tools/zoew/tests/bell-over-window.test.tsx` (ថ្មី ១១) · `push-client.test.tsx` · `tools/audit-tools/zoew/tests/phone-view-scan.test.ts` · `tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx` (ថ្មី ១១) · `tools/audit-tools/zoew/tests/two-tabs-login-browser.test.ts` (ថ្មី ៩ · SDK Auth ពិត) · `tools/audit-tools/zoew/tests/scan-before-account.test.tsx` (ថ្មី ១៩) · `tools/audit-tools/zoew/tests/two-tabs-signout-memory.test.tsx` (ថ្មី ៤) · `auth-flow-race.test.ts` · `supabase-scan-lost-request.test.ts` · `restore-terminal-cancel.test.ts` · `scan-queue.test.tsx` · `tools/audit-tools/zoew/tests/late-answer-view.test.ts` (ថ្មី ៣៥) · `tools/audit-tools/zoew/tests/web-back.test.tsx` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` (ថ្មី ២) · `tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx` (ថ្មី ៣) · `tools/audit-tools/zoew/tests/list-text-fit-browser.test.ts` (ថ្មី ៧) · `more-menu-keyboard-close.test.ts` · `history-menu-dismiss-test.js` · `ask-dialog-scanner.test.tsx` · `scanner-every-page.test.tsx` · `modal-focus-trap.test.ts` · `manual-adjust-single-flight.test.ts` · `trash-reason-filter.test.tsx` · `sheet-list-pull-flow.test.ts` · `zto-palm-sign.test.tsx` · `hardware-scanner.test.tsx` · `native/sign-camera-cleanup.test.tsx` · `palm-sign-outbox.test.tsx` · `label-printer.test.ts` · `palm-sign-camera.test.ts` · `camera-acquisition-owner.test.ts` · `config-modal.test.tsx` · `doc-scope-test.js`។
+ - ☰ «📥 បញ្ជី ZTO» ➜ «➕ បញ្ចូលកញ្ចប់ថ្មី» ៖ សំណួរជាផ្ទាំងរបស់ App ➜ ការស្កេនមិនអាចឆ្លើយជំនួស · បញ្ជី ហាង ឬនាឡិកាប្តូរពេលផ្ទាំងសួរបើក ➜ មិនបញ្ចូល ហើយ App ប្រាប់ · សារបញ្ចប់ «✅» តែពេលមានកញ្ចប់ចូល ឬបិទ បើមិនដូច្នោះ ⚠️ · ⏳ · ℹ️ (A926)។
+ - ទូរស័ព្ទ និង tablet Android ៖ បុគ្គលិកអូសបញ្ជីចុះ ហើយឧបករណ៍ផ្សេងស្កេន ឬលុបកញ្ចប់ ➜ ជួរក្រោមភ្នែកនៅកន្លែងដដែល (មុន ៖ រំកិលចុះ ១ ជួរ ➜ «✅ បិទ» អាចធ្លាក់លើកញ្ចប់ផ្សេង) · ទៅទំព័រស្កេន រួចត្រឡប់មកវិញ ➜ បញ្ជីនៅកន្លែងដដែល ទោះប្តូរទំព័រខណៈបញ្ជីនៅរអិល (មុន ៖ កញ្ចប់ថ្មីបំផុតបាត់ពីអេក្រង់ ឬបញ្ជីលោតទៅកំពូល) · លោតដល់បាត ➜ ផ្ទុកម្តង ៥០ ជួរ (A927)។
+ - កុំព្យូទ័រ និង tablet ផ្តេកដែលមានក្តារចុច ៖ Shift+Tab ក្នុងបញ្ជី «ទិន្នន័យ» ➜ ប៊ូតុងដែល focus ឃើញពេញ (មុន ៖ ក្បាលតារាងបាំង 32px ក្នុង 38px) (A928)។
+@@ -774,6 +777,14 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+ 
+ - **ទំហំទាញពេលសម្អាត (រាយការណ៍តែប៉ុណ្ណោះ)**៖ ជួរនីមួយៗអានប្រវត្តិ និងធុងសំរាមទាំងមូលមុនលុប (ភស្តុតាងថាគ្មានអ្នកកាន់ Barcode នោះទៀត) ➜ 2.4 MB លើ Firebase · 1.9 MB លើ Supabase ពេលធុងសំរាម ៣០០០ ជួរ ➜ ហាង ១០០ កញ្ចប់/ថ្ងៃ ≈ 240 MB/ថ្ងៃ។ ⛔ មិនកែ ៖ ម្ចាស់គម្រោងសម្រេចថា «គ្មានការប្ដូរកូដដើម្បីសន្សំ egress»។
+ 
++### 2026-12-25 · «✅ បិទ» និង «បើកវិញ» ដែល App បិទកណ្តាលទី ខណៈឧបករណ៍ផ្សេងប៉ះកញ្ចប់នោះ (A952–A954 · ZoeW 2.50.301)
++
++- **A952 · «⏳ ការផ្ទៀងទិន្នន័យ» ជាប់ជារៀងរហូត ហើយកញ្ចប់ដែលនៅបិទមិនរាប់ (Medium · «យករួច» និងលុយយករួច · ledger ថ្ងៃត្រូវ · `main` ក៏មាន)**៖ lab `closestuck` (ជួរមួយកញ្ចប់) និង `closetwo` (ជួរ ២ កញ្ចប់) លើ App ពិត ៖ ទូរស័ព្ទ A បិទ ឬបើកវិញ ហើយបណ្តាញដាច់ត្រង់បញ្ជី ត្រង់ការរាប់ ឬត្រង់ចម្លើយ រួចទំព័របិទ · ទូរស័ព្ទ B បើក បិទ ដក ឬលុបជាអចិន្ត្រៃយ៍កញ្ចប់មួយ · A ត្រឡប់មក។ មុនកែ ៖ ក្នុង `closetwo` លើ Supabase «បិទ · ចម្លើយបាត់» ធ្លាក់ ៩ ក្នុង ៣៦ · «បើកវិញ · ចម្លើយបាត់» ធ្លាក់គ្រប់សកម្មភាពរបស់ B។ មូលហេតុ ៖ ការស្តារទាមទារឲ្យកញ្ចប់ទាំងអស់ក្នុងផែនការស្ថិតក្នុងស្ថានភាពតែមួយ។ កែ ៖ កញ្ចប់នីមួយៗសម្រេចដោយខ្លួនវា តាមអ្វីដែល server កាន់ ៖ ចប់ជីវិត (រកមិនឃើញ ហើយ registry ទទេ · ឬស្កេនជាកញ្ចប់ថ្មី) ➜ មិនជំពាក់ · បើក ➜ គ្មាន key · បិទដោយមាន receipt ត្រឹមត្រូវក្នុងវគ្គ Reset ដដែល ➜ key ត្រូវមាន។ Receipt ត្រឹមត្រូវតែមួយបញ្ជាក់ថាការសរសេរទាំងមូលបានចុះ ព្រោះជួរមួយសរសេរក្នុង CAS តែមួយ។ លុយយករួចរបស់កញ្ចប់ដែលបើកវិញ ហើយលុបជាអចិន្ត្រៃយ៍ ➜ ចេញពីថ្ងៃនោះ។ នៅរង់ចាំដដែល ៖ មានពីរច្បាប់ · ថ្ងៃផ្សេង · កំពុងមានប្រតិបត្តិការលើជួរ · កញ្ចប់បិទដែលគ្មានអ្វីបញ្ជាក់ ហើយមិនរាប់ · key ក្រោមលេខទូរស័ព្ទផ្សេង · ថ្ងៃខូចទម្រង់។
++- **A954 · លុយយករួចលើស ឬខ្វះ ពេលការស្តារអានក្នុងចន្លោះលុបរបស់ឧបករណ៍ផ្សេង (Low · រកឃើញដោយ mutation លើ A952 · `main` ក៏មាន)**៖ ការបិទ ឬបើកវិញដែលដឹងថាបានចុះ តែការរាប់ ឬលុយមិនទាន់សរសេរ ហើយ A ត្រឡប់មកចំពេលជួរចេញពីបញ្ជី តែមិនទាន់ដល់ធុងសំរាម ➜ journal ចប់ដោយមិនឃើញកញ្ចប់ ➜ key ខ្វះ ឬលុយនៅសល់ជារៀងរហូត។ កែ ៖ រង់ចាំរហូតឃើញកញ្ចប់វិញ ឬវាចប់ជីវិត (ពិដាន ៣០ នាទី `PICKUP_KEY_INFLIGHT_HOLD_MS` ដដែល)។
++- **A953 · កញ្ចប់ដែលឧបករណ៍មួយបើកវិញមិនទាន់ចប់ ➜ គ្មានឧបករណ៍ណាបិទបាន (Medium · អតិថិជនរង់ចាំ · `main` ក៏មាន)**៖ lab `closestuck` លើ backend ទាំង ២ ៖ A បើកវិញ (ជួរបើក) តែការលុប key មិនបានចេញ ហើយទំព័របិទ ➜ B ចុច «✅ បិទ» បាន «⏳ ស្ថានភាព និងស្ថិតិយកមិនទាន់ត្រូវគ្នា» រហូត A ត្រឡប់មក។ កែ ៖ key ដែលរាប់កញ្ចប់ដែល server ថាបើក មិនមែនជារបស់អ្នកណា ➜ ការបិទដកវាចេញមុន (ផ្ទៀង `pickupRevision` · អានបញ្ជីក្រោយថ្ងៃ) រួចបិទធម្មតា។ នៅបដិសេធដដែល ៖ server ថាកញ្ចប់បិទ · អានមិនបាន · ការដកត្រូវបដិសេធ។ ការបិទធម្មតាមិនអានបញ្ជីទាំងមូលទេ។
++- **លទ្ធផលក្រោយកែ** ៖ @LABS@
++- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (+៦៩) · `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` · `tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts` · `tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts` (ការរំពឹង «រង់ចាំ» លើ receipt ត្រឹមត្រូវរបស់ឧបករណ៍ផ្សេង ➜ «រាប់ ហើយចប់») ៖ ៧៣ តេស្តធ្លាក់លើកូដមុនកែ · @MUT@។ `emu/crud-rules-flow` ខ្វះថេរ `NATIVE_RECEIPT_RETENTION_MS` តាំងពី A951 (CI របស់ `7fdc582` ក្រហម ២ ផ្នែក) ➜ បំពេញក្នុង sandbox របស់ checker។
++
+ ### 2026-12-25 · ស្លាកព្រីនដាច់កណ្តាលបាច់ · លេខមុនទិន្នន័យដំបូង · ការងារវែងគ្មានសញ្ញា · ការស្តារដាច់កណ្តាលទី (A947–A951 · ZoeW 2.50.301)
+ 
+ - **A951 · ការស្តារកញ្ចប់យករួចដែល App បិទកណ្តាលទី ➜ «⏳ ការផ្ទៀងទិន្នន័យ» ជាប់ជារៀងរហូត ហើយ «យករួច» អាចខ្វះ (Medium · «យករួច» និងលុយយករួច · ledger ថ្ងៃត្រូវ · `main` ក៏មាន)**៖ lab `restorestuck` លើ App ពិត (ទូរស័ព្ទ A ដាច់បណ្តាញត្រង់ការសរសេរ «យករួច» · ការបញ្ចប់ · ឬ claim ហើយទំព័របិទ · ទូរស័ព្ទ B ធ្វើការលើកញ្ចប់នោះ · A ត្រឡប់មក) ៖ B លុប ➜ «យករួច» និងលុយយករួចខ្វះមួយកញ្ចប់ · B បើកវិញ · បិទវិញ · ដក · ឬដាច់ត្រង់ claim ➜ សារជាប់ជារៀងរហូត ហើយរាល់ការប្តូរក្នុងហាងអានប្រវត្តិ និងធុងសំរាមទាំងមូល ៣ ដង។ ក្រោយកែ ៖ 40/40 លើ Supabase និង 40/40 លើ Firebase។ មូលហេតុ ៖ ច្បាប់ចាស់ទាមទារឲ្យជួរនៅដូចពេលស្តារបេះបិទ បើមិនដូច ➜ រង់ចាំ។ កែ ៖ អានបង្កាន់ដៃនៃការស្តារមុន ➜ (ក) មិនបានចុះ ហើយមិនអាចចុះទៀត ➜ បិទ journal · (ខ) ចុះហើយ តែជួរប្តូរ ➜ សរសេរ «យករួច» ពីស្ថានភាពពិតនៅលើ server ដោយផ្ទៀងលេខកំណែនៃថ្ងៃ (`pickupRevision`) · (គ) កញ្ចប់ដែលលុបជាអចិន្ត្រៃយ៍ ឬស្កេនជាកញ្ចប់ថ្មី ➜ មិនជំពាក់អ្វី (ត្រូវការ registry ទទេ ឬថ្ងៃកំណើតថ្មីជាង)។ នៅរង់ចាំដដែល ៖ រកមិនឃើញតែនៅក្នុង registry · មានពីរច្បាប់ · កំពុងមានប្រតិបត្តិការលើជួរ · ថ្ងៃខូចទម្រង់ · ការបញ្ចប់ដែលនៅអាចមកដល់ (≤ ២ ថ្ងៃ)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` (+៣៥) និង `tools/audit-tools/zoew/tests/restore-terminal-cancel.test.ts` ៖ ៣៨ ធ្លាក់លើកូដមុនកែ · 39 mutation ចាប់បានទាំងអស់។
+@@ -1821,7 +1832,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+ | `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/pickup-resume-owner.test.ts` | — | ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
+-| `tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts` | — | ផ្នែក ៩ |
++| `tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/pickup-transition-rules.test.ts` | — | ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/pin-change-outbox-idb.test.ts` | — | ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/pin-change.test.tsx` | — | ផ្នែក ៩ |
 diff --git a/tools/audit-tools/emu/crud-rules-flow.js b/tools/audit-tools/emu/crud-rules-flow.js
 index fb76820..0e8b935 100644
 --- a/tools/audit-tools/emu/crud-rules-flow.js
@@ -372,6 +506,19 @@ index fb76820..0e8b935 100644
          'const pendingRegistryReleases = new Map();',
          extractConst(src, 'RESTORE_INTENTS_KEY'), extractConst(src, 'restoreCancellationInFlight'), extractConst(src, 'restoreRecoveryHolds'), extractConst(src, 'RESTORE_RECOVERY_REQUIRED_TEXT'),
          extractConst(src, 'ZTO_STATUS_STORE_KEY'), extractConst(src, 'ZTO_STATUS_TTL_MS'),
+diff --git a/tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts b/tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts
+index 88ea1b1..27a6d3c 100644
+--- a/tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts
++++ b/tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts
+@@ -939,7 +939,7 @@ it.each(['barcode', 'whole'].flatMap(kind => ['present', 'missing', 'overwritten
+     await resumeDoors();
+     expect(actualMirror()).toEqual({ [DAY + '/MX1F0011']: { c: 4, d: 1 } });
+     expect(actualMirror()).toEqual(expectedMirror());
+-    if (proof === 'present') {
++    if (proof !== 'missing') {
+         expect(getPath(PICKUP + '/' + DAY)).toEqual({ pickupRevision: pickupBefore.pickupRevision + 1, pickupResetEpoch: 0, packagesPickedUp: 1,
+             pickedUpPhones: { [PHONE]: 1 }, pickedUpBarcodes: { MX1F0011: PHONE } });
+         expect(pickupJournal()).toEqual([]);
 diff --git a/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts b/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts
 index 1241101..eae8ea3 100644
 --- a/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts
@@ -626,10 +773,32 @@ index 1241101..eae8ea3 100644
  });
  
 diff --git a/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts b/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
-index 2176b12..3503151 100644
+index 2176b12..40bcf72 100644
 --- a/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
 +++ b/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
-@@ -710,7 +710,7 @@ it('A737 control ៖ the close landed (pickup write hung) · another device Dele
+@@ -345,6 +345,21 @@ it('reopen aborted by a concurrent Delete · the rollback is refused by a third
+     expect(pickup.readPickupJournal()).toEqual([]);
+ });
+ 
++it('the same with a journal entry that carries no plan (older protocol) ➜ it waits as well, then restores the keys', async () => {
++    const landTrash = await reopenDuringDelete({ refuseRollback: true });
++    const [entry] = pickup.readPickupJournal(), slot = pickup.PICKUP_JOURNAL_V2_PREFIX + entry.id;
++    const stored = JSON.parse(appLocalStore.getItem(slot)!);
++    expect([entry.outcome, stored.closePlan?.desiredClosed], 'លក្ខខណ្ឌមុន').toEqual(['not-applied', false]);
++    delete stored.closePlan;
++    appLocalStore.setItem(slot, JSON.stringify(stored));
++    await resumeNow();
++    expect(pickup.readPickupJournal().map((e) => [e.hold, e.closePlan])).toEqual([['recovery-pending', undefined]]);
++    landTrash();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expectKeysKept();
++});
++
+ it('control ៖ the rollback is refused, then a Reset clears the day ➜ the recovery never brings the keys back', async () => {
+     const landTrash = await reopenDuringDelete({ refuseRollback: true });
+     landTrash();
+@@ -710,7 +725,7 @@ it('A737 control ៖ the close landed (pickup write hung) · another device Dele
  /*
   * A737 review ៖ a changing target found once, open, in its planned lifecycle retires the entry without a write. A replay that fails on the
   * network while the target sits at its exact basis in its own row is kept and lands later; a restore of that trash copy in flight does not
@@ -638,7 +807,7 @@ index 2176b12..3503151 100644
   */
  function restoreRowFromTrash(trashId: string) {
      const source = getAt(TRASH + '/' + trashId);
-@@ -750,15 +750,18 @@ it('A737 control ៖ another device restoring that trash copy (`restoreClaim` in
+@@ -750,15 +765,18 @@ it('A737 control ៖ another device restoring that trash copy (`restoreClaim` in
      expect(pickupKeys()).toEqual([]);
  });
  
@@ -659,7 +828,7 @@ index 2176b12..3503151 100644
      expect(pickupKeys()).toEqual([]);
  });
  
-@@ -773,7 +776,7 @@ it('A740 ៖ Delete ➜ restore ➜ Delete again (the trash copy is open, its ba
+@@ -773,7 +791,7 @@ it('A740 ៖ Delete ➜ restore ➜ Delete again (the trash copy is open, its ba
      expect(lab.store).toEqual(before);
  });
  
@@ -668,7 +837,7 @@ index 2176b12..3503151 100644
      await closeThenPageDies(CODES[0]);
      deleteRowLeavingGap(ID, 'delete')();
      restoreRowFromTrash(ID);
-@@ -786,7 +789,7 @@ it('A737 control ៖ the target came back restored and another device closed it
+@@ -786,7 +804,7 @@ it('A737 control ៖ the target came back restored and another device closed it
      }) });
      setAt(PICKUP + '/' + DAY, { packagesPickedUp: 1, pickedUpPhones: { [PHONE]: 1 }, pickedUpBarcodes: { [key(CODES[0])]: PHONE } });
      await resumeNow();
@@ -677,7 +846,7 @@ index 2176b12..3503151 100644
      expect(pickupKeys()).toEqual([key(CODES[0])]);
  });
  
-@@ -794,7 +797,7 @@ it('A737 control ៖ the target came back restored and another device closed it
+@@ -794,7 +812,7 @@ it('A737 control ៖ the target came back restored and another device closed it
   * A740 (owner decision ក) ៖ a device closes an open barcode offline and its page dies; before it comes back another device Deletes or
   * Removes that barcode and restores it, or closes and reopens it in place. Every changing target is open, found once, in its planned
   * lifecycle (same birth · same day) ➜ no pickup key is owed whether or not the close ever landed ➜ the entry retires without a write.
@@ -686,7 +855,7 @@ index 2176b12..3503151 100644
   * yet finished (two copies · restore markers), another operation's claim, another day, an open copy in a pickup-cleanup trash item.
   */
  function foreignReopenReceipt(barcode: any, intent = 'pk_foreign_reopen') {
-@@ -1141,7 +1144,7 @@ it('A742 ៖ the reopen landed, its reply and its pickup write were lost · page
+@@ -1141,7 +1159,7 @@ it('A742 ៖ the reopen landed, its reply and its pickup write were lost · page
      expect(pickupKeys()).toEqual([]);
  });
  
@@ -695,7 +864,7 @@ index 2176b12..3503151 100644
      await reopenOfflinePageDies(CODES[0]);
      deleteRowLeavingGap(ID, 'delete')();
      setAt(TRASH + '/' + ID, null);
-@@ -1150,7 +1153,8 @@ it('A742 control ៖ the planned lifecycle was purged and the code scanned again
+@@ -1150,7 +1168,8 @@ it('A742 control ៖ the planned lifecycle was purged and the code scanned again
          barcode: CODES[0], time: '15:30:00 (' + DAY + ')', barcodes: [again] });
      const before = clone(lab.store);
      await resumeNow();
@@ -705,7 +874,7 @@ index 2176b12..3503151 100644
      expect(getAt(PICKUP)).toEqual(before[PICKUP]);
  });
  
-@@ -1342,3 +1346,497 @@ it('A745 ៖ whole-row close never landed · another device closes one barcode 
+@@ -1342,3 +1361,651 @@ it('A745 ៖ whole-row close never landed · another device closes one barcode 
      expect(pickupKeys()).toEqual([]);
      expect(CODES.map(mirrorHolds), 'កញ្ចប់ដែលឧបករណ៍ផ្សេងបិទរក្សា mirror · កញ្ចប់បើកគ្មាន').toEqual([false, true, false]);
  });
@@ -769,6 +938,7 @@ index 2176b12..3503151 100644
 +    setAt(HISTORY + '/' + ID, row);
 +}
 +const keysOf = (...codes: string[]) => codes.map(key).sort();
++const dropMoney = (code: string) => Object.keys(getAt(MIRROR) || {}).forEach((day) => setAt(MIRROR + '/' + day + '/' + key(code), null));
 +
 +it.each<[string, () => void, string[]]>([
 +    ['Removes one', () => removeBarcodeElsewhere(CODES[0]), [CODES[1], CODES[2]]],
@@ -836,15 +1006,16 @@ index 2176b12..3503151 100644
 +    lab.ackLost = [];
 +    firebaseState.authGeneration++;
 +}
-+async function changeLandsKnown(closing: boolean, hang: string[]) {
++async function changeLandsKnown(closing: boolean, hang: string[], before: () => Promise<void> = async () => {}) {
 +    seedItem(ID, CODES, closing ? [] : CODES);
++    await before();
 +    await pickup.capturePickupContext(DAY);
 +    loadViewsFromServer();
 +    lab.hang = hang;
 +    void toggleCloseStatus(ID);
 +    await sleep(60);
 +    expect(rowState().every(([, closed]: any) => closed === closing), 'លក្ខខណ្ឌមុន ៖ ចុះ server').toBe(true);
-+    expect(pickup.readPickupJournal().map((e) => [e.transitionKnown, e.pickupDone === true]), 'លក្ខខណ្ឌមុន ៖ ដឹងថាចុះ').toEqual([[true, !closing]]);
++    expect(pickup.readPickupJournal().map((e) => [e.transitionKnown, e.pickupDone === true]), 'លក្ខខណ្ឌមុន ៖ ដឹងថាចុះ').toEqual([[true, !hang.includes(PICKUP + '/')]]);
 +    lab.hang = [];
 +    firebaseState.authGeneration++;
 +}
@@ -856,6 +1027,7 @@ index 2176b12..3503151 100644
 +    ['Removes one for good', () => { removeBarcodeElsewhere(CODES[0]); purgeForGood(CODES[0]); }, []],
 +    ['closes one again', () => closeElsewhere(CODES[0]), [CODES[0]]],
 +    ['closes one again, its key is still on the way', () => closeElsewhere(CODES[0], false), [CODES[0]]],
++    ['closes one again, its key and its money are still on the way', () => { closeElsewhere(CODES[0], false); dropMoney(CODES[0]); }, [CODES[0]]],
 +    ['Removes one and closes another again', () => { removeBarcodeElsewhere(CODES[0]); closeElsewhere(CODES[1]); }, [CODES[1]]],
 +    ['Removes one for good and closes another again', () => { removeBarcodeElsewhere(CODES[0]); purgeForGood(CODES[0]); closeElsewhere(CODES[1]); }, [CODES[1]]],
 +    ['scans a new parcel into the row', () => scanNewParcelIntoRow(), []],
@@ -931,6 +1103,141 @@ index 2176b12..3503151 100644
 +    expect(mirrorKeys()).toEqual([]);
 +});
 +
++it('A952 ៖ parcels picked up before a Reset, then reopened (known to have landed, its money write lost) and deleted for good ➜ their collected money goes', async () => {
++    await changeLandsKnown(false, [MIRROR + '/'], resetPickupDay);
++    expect([pickupKeys(), mirrorKeys(), pickup.readPickupJournal()[0].allowedAddKeys], 'លក្ខខណ្ឌមុន ៖ មិនរាប់ពេលចាប់ផ្តើម').toEqual([[], CODES, []]);
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([[], []]);
++});
++
++it('A952 ៖ a reopen known to have landed, its money write lost · another device closed one again, its key is still on the way ➜ the money of that parcel stays, its key is left to that device', async () => {
++    await changeLandsKnown(false, [MIRROR + '/']);
++    closeElsewhere(CODES[1], false);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([[], [CODES[1]]]);
++});
++
++it('A952 ៖ the same, but the parcels were deleted for good and one was scanned again and picked up (no receipt, its key is still on the way) ➜ the money of the new parcel stays', async () => {
++    await changeLandsKnown(false, [MIRROR + '/']);
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    const again = { code: CODES[0], isClosed: true, closedAt: NOW - H / 2, cod: 9, dod: 2, isDeducted: false, isFromDeletion: false, createdAt: NOW - H, time: '15:30:00', locker: 'N/A' };
++    setAt(HISTORY + '/r2', { id: 'r2', phone: PHONE, scanDate: DAY, isClosed: true, closedAt: again.closedAt, createdAt: NOW - H, cod: 9, dod: 2, price: 11, count: 1,
++        barcode: CODES[0], time: '15:30:00 (' + DAY + ')', barcodes: [again] });
++    setAt('zoew_barcode_registry/' + key(CODES[0]), true);
++    setAt(MIRROR + '/' + getZoneDateKey(again.closedAt, 0) + '/' + key(CODES[0]), { c: 9, d: 2 });
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(mirrorKeys()).toEqual([CODES[0]]);
++    expect(getAt(MIRROR + '/' + getZoneDateKey(again.closedAt, 0) + '/' + key(CODES[0]))).toEqual({ c: 9, d: 2 });
++});
++
++it('A952 control ៖ a reopen known to have landed, its money write lost · another device closed one again, a Reset cleared the count, the row was deleted for good ➜ nobody can tell any more: the journal retires, the money stays', async () => {
++    await changeLandsKnown(false, [MIRROR + '/']);
++    closeElsewhere(CODES[1]);
++    await resetPickupDay();
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([[], CODES]);
++});
++
++it('A952 control ៖ a whole close landed beside a parcel picked up earlier · another device reopened that parcel and deleted it for good, its money write still to come ➜ this journal leaves that money alone', async () => {
++    seedItem(ID, CODES, [CODES[0]]);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.ackLost = [HISTORY + '/' + ID];
++    void toggleCloseStatus(ID);
++    await sleep(40);
++    lab.ackLost = [];
++    firebaseState.authGeneration++;
++    expect(rowState(), 'លក្ខខណ្ឌមុន ៖ ការបិទចុះ server').toEqual(CODES.map((c) => [c, true]));
++    reopenElsewhere(CODES[0]);
++    removeBarcodeElsewhere(CODES[0]);
++    purgeForGood(CODES[0]);
++    const day = getAt(PICKUP + '/' + DAY), metadata = pickup.pickupMetadata(day);
++    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 0, pickupRevision: metadata.revision + 1, pickupResetEpoch: metadata.epoch });
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[1], CODES[2]));
++    expect(mirrorKeys()).toEqual(CODES);
++});
++
++it.each<[string, () => Promise<void>]>([
++    ['counted when it began', async () => {}],
++    ['picked up before a Reset', () => resetPickupDay()]
++])('A954 ៖ a reopen known to have landed, its money write lost (parcels %s) · the recovery reads inside another device\'s Delete ➜ it waits for the trash copy, then the money of the reopened parcels goes', async (_name, before) => {
++    await changeLandsKnown(false, [MIRROR + '/'], before);
++    const landTrash = deleteRowLeavingGap(ID, 'delete');
++    await resumeNow();
++    expect(journalHoldList(), 'ចន្លោះ Delete ➜ រង់ចាំ').toEqual(['recovery-pending']);
++    expect(mirrorKeys()).toEqual(CODES);
++    landTrash();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([[], []]);
++});
++
++it('A954 control ៖ the trash copy never appears ➜ past the bound the journal retires with one report, the money is left alone', async () => {
++    const capture = captureSpy();
++    await changeLandsKnown(false, [MIRROR + '/']);
++    deleteRowLeavingGap(ID, 'delete');
++    await resumeNow();
++    expect(journalHoldList()).toEqual(['recovery-pending']);
++    vi.setSystemTime(new Date(NOW + BOUND + MIN));
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([[], CODES]);
++    expect(dataReports(capture)).toHaveLength(1);
++});
++
++it('A954 control ៖ a close the server refused (nothing admitted) · the row is inside another device\'s Delete ➜ nothing owed, no wait', async () => {
++    await closeThenPageDies(CODES[0]);
++    const [entry] = pickup.readPickupJournal();
++    expect([entry.allowedAddKeys, pickup.patchPickupJournalEntry(entry.id, { transitionKnown: true, outcome: 'not-applied' })], 'លក្ខខណ្ឌមុន').toEqual([[], true]);
++    deleteRowLeavingGap(ID, 'delete');
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual([]);
++});
++
++it('A954 control ៖ a settled close whose count write was refused · its counted neighbour is inside another device\'s Remove ➜ no wait for the neighbour, the owed parcel is counted', async () => {
++    seedItem(ID, CODES, [CODES[0]]);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.txGate = (path: string) => (path === HISTORY + '/' + ID ? new Promise<void>(() => {}) : null);
++    void toggleCloseStatus(ID);
++    await sleep(40);
++    firebaseState.authGeneration++;
++    removeBarcodeElsewhere(CODES[2]);
++    closeElsewhere(CODES[1], false);
++    lab.txGate = (path: string) => (path === PICKUP + '/' + DAY ? Promise.reject(new Error('network')) : null);
++    await resumeNow();
++    expect(pickup.readPickupJournal().map((e: any) => [e.transitionKnown, e.outcome]), 'លក្ខខណ្ឌមុន').toEqual([[true, 'settled']]);
++    lab.txGate = null;
++    editRow((row) => { row.barcodes = row.barcodes.filter((b: any) => b.code !== CODES[0]); });
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[0], CODES[1]));
++});
++
++it('A954 ៖ a close known to have landed and counted, its money write lost · the recovery reads inside another device\'s Delete ➜ it waits for the trash copy, then the money of the parcels is there', async () => {
++    await changeLandsKnown(true, [MIRROR + '/']);
++    expect([pickupKeys(), mirrorKeys()], 'លក្ខខណ្ឌមុន ៖ រាប់រួច គ្មានលុយ').toEqual([KEYS, []]);
++    const landTrash = deleteRowLeavingGap(ID, 'delete');
++    await resumeNow();
++    expect(journalHoldList(), 'ចន្លោះ Delete ➜ រង់ចាំ').toEqual(['recovery-pending']);
++    landTrash();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([KEYS, CODES]);
++});
++
 +it('A954 ៖ a close known to have landed, its count was never written · the recovery reads inside another device\'s Delete ➜ it waits for the trash copy, then counts the parcels', async () => {
 +    await changeLandsKnown(true, [PICKUP + '/']);
 +    expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ មិនទាន់រាប់').toEqual([]);
@@ -978,6 +1285,21 @@ index 2176b12..3503151 100644
 +    expect(pickup.readPickupJournal()).toEqual([]);
 +    expect(pickupKeys()).toEqual(keysOf(CODES[2]));
 +    expect(mirrorKeys()).toEqual([CODES[2]]);
++});
++
++it('A952 control ៖ another device closed another row, its key is still on the way ➜ this journal admits and counts only its own parcels', async () => {
++    await closeLandsAnswerLost();
++    removeBarcodeElsewhere(CODES[0]);
++    const other: any = { ...getAt(HISTORY + '/' + ID).barcodes[0], code: 'ZZW0009' };
++    other.pickupTransition = { ...other.pickupTransition, intent: 'pk_foreign_close', itemId: 'r9', code: other.code, changes: 1 };
++    setAt(HISTORY + '/r9', { ...getAt(HISTORY + '/' + ID), id: 'r9', barcode: other.code, count: 1, barcodes: [other] });
++    lab.txGate = (path: string) => (path === PICKUP + '/' + DAY ? Promise.reject(new Error('network')) : null);
++    await resumeNow();
++    expect(pickup.readPickupJournal().map((e: any) => [...e.allowedAddKeys].sort())).toEqual([KEYS]);
++    lab.txGate = null;
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[1], CODES[2]));
 +});
 +
 +it('A952 ៖ the count write of a close that never landed is refused once (another device closed the parcel, its key was on the way) ➜ the next pass counts and retires', async () => {
@@ -1057,6 +1379,7 @@ index 2176b12..3503151 100644
 +    ['landed · its own receipt names another moment', true, () => { removeBarcodeElsewhere(CODES[0]); editRow((row) => { row.barcodes[0].closedAt += 1; }); }],
 +    ['landed · its own receipts name another number of parcels', true, () => { removeBarcodeElsewhere(CODES[0]); editRow((row) => { row.barcodes.forEach((b: any) => { b.pickupTransition.changes = 2; }); row.barcodes.push(row.barcodes.pop()); }); setAt(TRASH + '/id_remove_' + key(CODES[0]) + '/barcodes/0/pickupTransition/changes', 2); }],
 +    ['never landed · the parcel is closed, uncounted and without a receipt', false, () => { closeElsewhere(CODES[0], false); editRow((row) => { delete row.barcodes[0].pickupTransition; }); }],
++    ['never landed · the parcel is closed and uncounted, its receipt names another moment', false, () => { closeElsewhere(CODES[0], false); editRow((row) => { row.barcodes[0].closedAt += 1; }); }],
 +    ['never landed · the parcel is closed and counted under another phone', false, () => { closeElsewhere(CODES[0]); setAt(PICKUP + '/' + DAY + '/pickedUpBarcodes/' + key(CODES[0]), '0999'); setAt(PICKUP + '/' + DAY + '/pickedUpPhones', { '0999': 1 }); }],
 +    ['never landed · the parcel is on another day', false, () => { editRow((row) => { row.scanDate = getZoneDateKey(NOW - 40 * H, 0); }); }]
 +])('A952 control ៖ a close %s ➜ the journal keeps waiting and writes nothing', async (_name, landed, act) => {
@@ -1203,3 +1526,75 @@ index 2176b12..3503151 100644
 +    expect(roots).toEqual([]);
 +    expect(pickupKeys()).toEqual(KEYS);
 +});
+diff --git a/tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts b/tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts
+index d27ba9e..96a2ed6 100644
+--- a/tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts
++++ b/tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts
+@@ -5,7 +5,7 @@ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/
+ import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
+ import { executeRestoreItem, restoreInFlight, activeRestoreClaims } from '../../../../ZoeW/src/features/restore';
+ import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
+-import { pickupIntentsLive, pickupResetRecord, patchPickupJournalEntry, preparePickupClose, readPickupJournal, resumePickupIntents, stampPickupTransition } from '../../../../ZoeW/src/domain/pickup';
++import { pickupIntentsLive, pickupResetRecord, pickupTransitionProofKeys, patchPickupJournalEntry, preparePickupClose, readPickupJournal, resumePickupIntents, stampPickupTransition } from '../../../../ZoeW/src/domain/pickup';
+ 
+ const NOW = Date.UTC(2026, 9, 30, 9), DAY = '2026-10-30';
+ const HISTORY = 'zoew_scan_history_cod_dod', PICKUP = 'zoew_daily_pickup_cod_dod';
+@@ -86,7 +86,7 @@ it.each(['whole', 'barcode'])('history commit មុន local permission៖ %s 
+     expect(tree.zoew_barcode_registry).toEqual({ ONE: true });
+ });
+ 
+-it.each(['intent', 'actorUid', 'scope', 'scanDate', 'itemId', 'code', 'epoch', 'birth', 'restored', 'closed', 'closedAt', 'changes'])('មិនទទួល receipt ផ្ទុយនឹង %s', async field => {
++it.each(['actorUid', 'scope', 'scanDate', 'itemId', 'code', 'epoch', 'birth', 'restored', 'closed', 'closedAt', 'changes'])('មិនទទួល receipt ផ្ទុយនឹង %s', async field => {
+     await interrupted();
+     const proof = tree[HISTORY].target.barcodes[0].pickupTransition;
+     proof[field] = typeof proof[field] === 'number' ? proof[field] + 1 : typeof proof[field] === 'boolean' ? !proof[field] : 'other';
+@@ -95,6 +95,15 @@ it.each(['intent', 'actorUid', 'scope', 'scanDate', 'itemId', 'code', 'epoch', '
+     expect(readPickupJournal()[0].hold).toBe('recovery-pending');
+ });
+ 
++it('A952 ៖ receipt ពេញលេញរបស់ប្រតិបត្តិការផ្សេងក្នុង epoch ដដែល ➜ កញ្ចប់បិទត្រូវរាប់ម្ដង ហើយ journal ចប់', async () => {
++    await interrupted();
++    tree[HISTORY].target.barcodes[0].pickupTransition.intent = 'other';
++    await resumePickupIntents(); await resumePickupIntents();
++    expect(tree[PICKUP][DAY].packagesPickedUp).toBe(1);
++    expect(tree[PICKUP][DAY].pickedUpBarcodes).toEqual({ ONE: '012345678' });
++    expect(readPickupJournal()).toEqual([]);
++});
++
+ it('whole close គ្រាន់តែអនុញ្ញាត barcode ដែលប្ដូរពិត មិនរស់ឡើងវិញក្រោយ Reset', async () => {
+     seed(['ONE', 'TWO', 'ALREADY']);
+     const prior = tree[HISTORY].target.barcodes[2]; prior.isClosed = true; prior.closedAt = NOW - 1000;
+@@ -107,15 +116,31 @@ it('whole close គ្រាន់តែអនុញ្ញាត barcode ដែ
+     expect(readPickupJournal()).toEqual([]);
+ });
+ 
+-it.each(['missing', 'overwritten', 'duplicate'])('proof គ្រប់ changed keys ត្រូវមាន មិនទាយពេល %s', async kind => {
++it('receipt មិនគ្រប់ចំនួនដែលប្រតិបត្តិការបានប្ដូរ ➜ មិនមែនភស្តុតាងពេញ', async () => {
++    seed(['ONE', 'TWO']); await interrupted();
++    const entry = readPickupJournal()[0], rows = () => [{ ...clone(tree[HISTORY].target), id: 'target' }];
++    expect(pickupTransitionProofKeys(entry, rows(), [])).toEqual(['ONE', 'TWO']);
++    delete tree[HISTORY].target.barcodes[1].pickupTransition;
++    expect(pickupTransitionProofKeys(entry, rows(), [])).toBeNull();
++});
++
++it.each(['missing', 'duplicate'])('proof គ្រប់ changed keys ត្រូវមាន មិនទាយពេល %s', async kind => {
+     seed(['ONE', 'TWO']); await interrupted();
+     if (kind === 'missing') delete tree[HISTORY].target.barcodes[1].pickupTransition;
+-    if (kind === 'overwritten') tree[HISTORY].target.barcodes[1].pickupTransition.intent = 'different-operation';
+     if (kind === 'duplicate') tree.zoew_recently_deleted_cod_dod = { copy: { ...clone(tree[HISTORY].target), id: 'copy', trashReason: 'pickup' } };
+     await resumePickupIntents();
+     expect(tree[PICKUP][DAY].packagesPickedUp).toBe(0); expect(readPickupJournal()).toHaveLength(1);
+ });
+ 
++it('A952 ៖ receipt មួយរបស់ខ្លួន មួយទៀតរបស់ប្រតិបត្តិការផ្សេង ➜ កញ្ចប់បិទទាំង ២ រាប់តាម receipt រៀងខ្លួន', async () => {
++    seed(['ONE', 'TWO']); await interrupted();
++    tree[HISTORY].target.barcodes[1].pickupTransition.intent = 'different-operation';
++    await resumePickupIntents();
++    expect(tree[PICKUP][DAY].packagesPickedUp).toBe(2);
++    expect(tree[PICKUP][DAY].pickedUpBarcodes).toEqual({ ONE: '012345678', TWO: '012345678' });
++    expect(readPickupJournal()).toEqual([]);
++});
++
+ it('history→trash pickup រក្សាភស្តុតាង និងគណនាម្ដង', async () => {
+     await interrupted();
+     tree.zoew_recently_deleted_cod_dod = { moved: { ...tree[HISTORY].target, id: 'moved', trashReason: 'pickup', deletedAt: NOW + 1 } };

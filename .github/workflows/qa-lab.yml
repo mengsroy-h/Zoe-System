@@ -31,7 +31,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: lab-apk, path: ZoeW/android/app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error, retention-days: 2 }
   settings:
-    name: notif-emu Android ${{ matrix.android }}
+    name: appstay Android ${{ matrix.android }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -39,11 +39,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { android: '10', image: 'system-images;android-29;google_apis;x86_64' }
           - { android: '13', image: 'system-images;android-33;google_apis;x86_64' }
+          - { android: '13 again', image: 'system-images;android-33;google_apis;x86_64' }
           - { android: '14', image: 'system-images;android-34;google_apis;x86_64' }
           - { android: '14 again', image: 'system-images;android-34;google_apis;x86_64' }
-          - { android: '15', image: 'system-images;android-35;google_apis;x86_64' }
+          - { android: '16', image: 'system-images;android-36;google_apis;x86_64' }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: lab-apk, path: apk }
       - name: LAB
-        env: { SYSTEM_IMAGE: '${{ matrix.image }}' }
+        env: { SYSTEM_IMAGE: '${{ matrix.image }}', EMU_LAB: appstay.mjs, LAB_MIN: '6' }
         run: bash tools/audit-tools/zoew/qa-lab/notif-emu.sh apk/app-debug.apk shots
       - uses: actions/upload-artifact@v7
         if: always()

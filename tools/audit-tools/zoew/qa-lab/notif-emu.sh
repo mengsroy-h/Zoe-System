@@ -15,6 +15,6 @@ timeout 120 "$ADB" wait-for-device || { tail -20 "$WORK/emulator.txt"; exit 1; }
 for _ in $(seq 1 120); do [ "$("$ADB" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r' || true)" = 1 ] && break; sleep 2; done
 sleep 12; "$ADB" shell wm dismiss-keyguard || true
 for try in 1 2 3 4 5; do "$ADB" install -r "$APK" && break; [ "$try" = 5 ] && exit 1; sleep 6; done
-code=0; node "$(dirname "$0")/notif-emu.mjs" || code=$?
+code=0; node "$(dirname "$0")/${EMU_LAB:-notif-emu.mjs}" || code=$?
 timeout 20 "$ADB" emu kill > /dev/null 2>&1 || true; sleep 3; kill -9 "$EMU" 2> /dev/null || true
 exit "$code"

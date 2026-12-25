@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
+import { requestPinBeforeResetPickup, resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { logoutApp } from '../../../../ZoeW/src/features/auth';
 import { pickupResetAppliedReceipt } from '../../../../ZoeW/src/domain/pickup-reset-proof';
@@ -136,6 +136,24 @@ describe('Reset ច្រើនថ្ងៃ៖ រក្សាម្ចាស់
         await oldRun; expect(dataState.pickupResetInFlight).toBe(true); expect(uiState.toasts).toEqual([]);
         paused = false; commit(fresh); await newRun;
         expect(dataState.pickupResetInFlight).toBe(false); expect(stores.get(B)).toEqual(Object.fromEntries(DAYS.map((day) => [day, resetRecord(B, day)])));
+    });
+
+    it('Reset ច្រើនថ្ងៃលើខ្សែយឺត ៖ រាប់ថ្ងៃដែលរួច · ចុចម្តងទៀត ➜ ប្រាប់ មិនសួរ PIN ឡើងវិញ · ចប់ ➜ សល់តែលទ្ធផល', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const texts = () => uiState.toasts.map((toast) => toast.msg);
+            paused = true; const running = resetPickupStats(); await flush();
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(texts()).toEqual(['⏳ កំពុង Reset 0/2 ថ្ងៃ...']);
+            requestPinBeforeResetPickup(); await resetPickupStats();
+            expect(uiState.modalStack).toEqual([]);
+            expect(texts().filter((text) => text.startsWith('⏳ Reset មុនកំពុងដំណើរការ'))).toHaveLength(2);
+            commit(pending.shift()!); await flush();
+            expect(texts()[0]).toBe('⏳ កំពុង Reset 1/2 ថ្ងៃ...');
+            commit(pending.shift()!); await running; await vi.advanceTimersByTimeAsync(300);
+            expect(texts().filter((text) => text.startsWith('⏳ កំពុង Reset'))).toEqual([]);
+            expect(texts().at(-1)).toMatch(/^✅ Reset/);
+        } finally { vi.useRealTimers(); }
     });
 
     it('សម្អាត UI state មិនអនុញ្ញាត Reset ថ្មីជាន់ operation រង់ចាំក្នុង session ដដែល', async () => {

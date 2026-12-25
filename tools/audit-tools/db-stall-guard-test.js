@@ -348,6 +348,7 @@ function runResetPickup(mode, opts) {
         firebaseConfig: config, crypto: webcrypto, TextEncoder, URL, txRestUrl: () => '',
         confirm: () => true, askInApp: async () => true,
         showToast: (m) => toasts.push(String(m)),
+        startJobToast: () => ({ step() {}, end() {} }),
         refreshCurrentHistoryView: () => {},
         getCurrentFilterLabel: () => 'ថ្ងៃនេះ',
         countPickedUpCustomers: (b) => (b && b.pickedUpPhones) ? Object.keys(b.pickedUpPhones).length : 0,

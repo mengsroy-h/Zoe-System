@@ -17,7 +17,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { CLEAR_HISTORY_CLAIM_LEASE_MS, activeClearHistoryClaims } from '../ui/history-render';
 import { getFilteredDataByDate } from '../ui/more-menu';
 import { askInApp } from '../ui/ask';
-import { showToast } from '../ui/toast';
+import { showToast, startJobToast } from '../ui/toast';
 import { itemHasLiveTrashClaim } from '../domain/trash-claim';
 import type { ParcelRow } from '../domain/parcel';
 import type { BackendFinalization } from '../services/backend-types';
@@ -227,12 +227,18 @@ export async function deleteBesideTakenTrashSlot(id, token, mode = getManualZtoT
     throw new Error('CLEAR_HISTORY_DELETE_FAILED');
 }
 
+function toldClearHistoryRuns() {
+    if (dataState.clearHistoryInFlight) showToast('⏳ ការលុបមុនកំពុងដំណើរការ — សូមរង់ចាំវាចប់សិន។');
+    return dataState.clearHistoryInFlight;
+}
+
 export function requestPinBeforeClearHistory() {
+    if (toldClearHistoryRuns()) return;
     requestPinBeforeConfig(clearHistory, 'clearHistory');
 }
 
 export async function clearHistory() {
-    if (dataState.clearHistoryInFlight) return;
+    if (toldClearHistoryRuns()) return;
     const filterLabel = getCurrentFilterLabel();
     const clearedItems = getFilteredDataByDate();
     const clearedIds = clearedItems.map(item => item.id).filter(Boolean);
@@ -266,9 +272,12 @@ export async function clearHistory() {
     let blockedCount = 0;
     let failedCount = 0;
     let stalled = false;
+    const progress = () => `⏳ កំពុងលុប ${clearedCount + blockedCount + failedCount}/${clearedIds.length} ធាតុ...`;
+    const job = startJobToast(progress());
     try {
         for (const id of clearedIds) {
             if (!clearIsCurrent()) return;
+            job.step(progress());
             const previous = activeClearHistoryClaims.get(id);
             const retained = clearTokenOwners.get(id);
             const token = previous && retained?.token === previous && trashGenerationOwnerCurrent(retained.owner) ? previous : generateClearHistoryClaimToken();
@@ -319,6 +328,7 @@ export async function clearHistory() {
             showToast(`⚠️ លុបទិន្នន័យក្នុងតម្រង «${filterLabel}» មិនបានជោគជ័យ! ទិន្នន័យនៅរក្សាទុកដោយសុវត្ថិភាព ហើយអាចសាកល្បងម្តងទៀតបាន។`);
         }
     } finally {
+        job.end();
         if (clearHistoryRun === clearOwner) { clearHistoryRun = null; dataState.clearHistoryInFlight = false; }
     }
 }

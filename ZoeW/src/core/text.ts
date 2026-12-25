@@ -17,6 +17,8 @@ export const VIEW_NOT_MEASURABLE_TEXT = 'ទិន្នន័យមិនទា
 
 export const VIEW_NOT_MEASURABLE_NOTICE = '⏳ ' + VIEW_NOT_MEASURABLE_TEXT;
 
+export const VIEW_UNKNOWN_VALUE = '—';
+
 export const ZTO_SIGNED_REOPEN_TEXT = '🔒 កញ្ចប់នេះ Sign ក្នុង ZTO រួច — មិនអាចបើកវិញក្នុង ZoeW បានទេ។';
 
 export const ZTO_RESTORE_FINAL_TEXT = '🔒 កញ្ចប់នេះមិនអាចស្តារបានតាមគោលការណ៍ ZTO និងធុងសំរាម។';

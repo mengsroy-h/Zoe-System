@@ -32,9 +32,9 @@
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | `d89b6bb` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A946**, next free id **A947** |
+| PR 510 head (`claude/qa-second-pass`) | `7fdc582` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A951**; **A952 · A953 are being worked on** (draft in `session-kit/wip.patch`, tests still red), next free id **A954** |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
-| CI | `006c60a` green in every job · `0010aff` red only in part 2/5 (three tests at the default 5 s limit on a slow runner: A946) · read `d89b6bb` yourself |
+| CI | `7fdc582`: everything green except `run-all.sh` 1/5 and 2/5 (3/5 was still running). One cause, a checker only: the sandbox of `emu/crud-rules-flow.js` lacks the constant `NATIVE_RECEIPT_RETENTION_MS` (used by `pickupRestoreCannotLand()` since A951); 2/5 is the test that runs the same preflight (`static-checker-contracts.test.ts` «crud checker …»). Fix = add `optionalConst(src, 'NATIVE_RECEIPT_RETENTION_MS', …)` to the sandbox source and commit it with A952. `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow` by hand after every change of `domain/pickup.ts` |
 | Clean rounds | **0 of 2** |
 | Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge. Save it with `bash $Q/savekit.sh` and then `bash $S/labwf/backup.sh "<Khmer message>"` |
 | Other work of the owner's account | two scheduled tasks belong to another session: leave them |
@@ -44,6 +44,14 @@
 **Finished in the third session (2026-12-25)**: A934–A935 (scans typed into PIN, password, price and phone boxes; last five `confirm()` questions) · A936–A942 (owner report: 🩺 restarts while the trash cleanup runs; cleanup no longer cut after 15 s; Supabase adapter no longer copies the whole bin) · A943–A944 (app lock after the phone closed the page in the background; an excused absence ends after 5 minutes) · A945 (Khmer keyboard in the barcode search boxes) · A946 (tests near the 5 s limit).
 
 New labs: `forget` · `asktwo` · `lockkill` · `khfind` (`LAB_DEVICES=…`), `heldbin` · `cleantime` · `cleanhealth`; `bio.mjs` needs `LAB_HOST=localhost`. New tools in `$Q`: `sync.sh <chk|mt|mt2>` (copies the PR tree into a helper tree), `pre3.sh [extra,checkers]` (structural checks in three trees at once), `shard.sh`, `limits.sh` + `slowtests.py` (time limit of every slow test), `cleanread.py`. ⛔ A changed function that starts to call a new one breaks the checkers which cut functions out of the source (`connection-recovery-test`, `setup-link-logout-test` …): `rg -l '<function>' tools/audit-tools` and run every checker found.
+
+**In work: A952 · A953 (third session, not finished)**
+
+- Labs: `closestuck.mjs` (one parcel) and `closetwo.mjs` (rows with two parcels). Measured on `7fdc582`: phone A closes a row, its line dies, phone B then removes, reopens or deletes for good ONE parcel ➜ note «⏳ ការផ្ទៀងទិន្នន័យ» for ever; when the close had landed (answer lost) the parcel that stays closed is missing from «យករួច» for ever. A953: phone B cannot close a parcel while phone A's «បើកវិញ» is unfinished (its old key is still counted).
+- **A952 design (decided).** `settlePickupPlan()` in `domain/pickup.ts` settles each changed parcel by itself, for close and reopen: *ended* (nowhere and registry null, or one holder with a later birth) ➜ nothing owed · open ➜ key deleted if present · closed and key present ➜ nothing owed · closed, key absent ➜ added only with a sound closed receipt of this Reset epoch (own or foreign) · after a Reset nothing is owed. Every day write compares the revision. Money mirror follows from the server rows. An ended parcel of a reopen: key present ➜ leave key and money as they are (nobody can prove whether it was closed again).
+- **Still to do in the draft:** 35 older expectations are red. Most are HOLDs on states that daily use can reach (close cut, another phone closes the parcel, the clean-up moves it to the bin; Reset; a restored parcel has no receipt because `restore.ts` deletes it; a sibling reopened later) ➜ change them to «retires without any write». Keep these holding by checks in the settle step: day maps malformed or its own numbers disagree (`wrong-count`, `wrong-phone-count`) · key present with another phone (`wrong-phone`) · day revision moved since the context was read · a closed parcel with a contradictory receipt, or without a receipt and not restored since (`receipt-missing/epoch/birth/scope`) · copies, claims, busy rows, an EARLIER birth. The path `pickupForeignClose*` stays as it is.
+- **A953 design (decided).** Close only, before `startClose()`: a captured key of a parcel that is open in the row ➜ read the server rows, delete those stale keys with `commitPickupMarks(…, compareRevision = true)` and the captured context without `intent`, capture again, go on. Not provable ➜ today's refusal message stays.
+- After that: mutations, `affected.py` + `pre3.sh`, `emu/crud-rules-flow`, build, both labs on both backends, emulator list, `related.sh`, docs (HISTORY, `.claude/rules/pickup-cleanup.md` lines about the admission gate and «Three exceptions»), commit, push.
 
 ### What remains, in this order
 

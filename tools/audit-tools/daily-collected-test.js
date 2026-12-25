@@ -101,7 +101,7 @@ const WANT = ['collectedSetFromRecord', 'collectedMarkValueOf', 'collectedDayOfS
     'collectedTotalsOfDay', 'collectedRetentionCutoffKey', 'staleCollectedDays',
     'runAutomaticCollectedCleanup', 'openCollectedStatsModal', 'buildCollectedCardItem',
     'statsMoney', 'statsPositive', 'ledgerNumber', 'pickupBarcodeKey', 'barcodeRegistryKey', 'getZoneDateKey',
-    'appZoneParts', 'appZoneWallClockToMillis', 'sanitizeInput', 'emptyViewMessage',
+    'appZoneParts', 'appZoneWallClockToMillis', 'sanitizeInput', 'viewIsMeasurable', 'emptyViewMessage',
     'dbListenerViewIsStale', 'anyDbListenerViewIsStale',
     'renderCollectedStatsView', 'collectedCloserLabel', 'collectedClosersOfDay', 'collectedCloserOf', 'deviceCloserKey', 'barcodeEntriesOf'];
 const missing = WANT.filter((n) => !sliceFn(SRC, n));

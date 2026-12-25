@@ -514,7 +514,7 @@ describe('pickup protocol restore admission', () => {
         expect(pickup.readPickupJournal()[0].allowedAddKeys).toEqual([]);
         expect(pickup.readPickupJournal()[0].transitionKnown).not.toBe(true);
         await pickup.resumePickupIntents();
-        expect(pickup.readPickupJournal()[0].hold).toBe('recovery-pending');
+        expect(pickup.readPickupJournal(), 'A951 ៖ it never got as far as its final write ➜ it owes nothing ➜ nothing waits').toEqual([]);
         expect(at('zoew_daily_pickup_cod_dod/' + DAY)).toMatchObject({ packagesPickedUp: 0, pickupResetEpoch: 1 });
         expect(money()).toEqual(before); expect(at(H + '/neighbor')).toEqual(neighbor); expect(at(F)).toBeNull();
     });

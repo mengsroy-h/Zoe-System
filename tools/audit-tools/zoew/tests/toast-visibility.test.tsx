@@ -12,7 +12,7 @@ import { ToastList } from '../../../../ZoeW/src/app/components/toast/ToastList';
 import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { hideAppLockScreen, showAppLockScreen } from '../../../../ZoeW/src/features/app-lock';
-import { TOAST_LIFETIME_MS, TOAST_LIVE_LIMIT_MS, refreshLiveToasts, showLiveToast, showToast } from '../../../../ZoeW/src/ui/toast';
+import { JOB_TOAST_DELAY_MS, TOAST_LIFETIME_MS, TOAST_LIVE_LIMIT_MS, refreshLiveToasts, showLiveToast, showToast, startJobToast } from '../../../../ZoeW/src/ui/toast';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 
 let host: HTMLElement;
@@ -199,5 +199,56 @@ describe('សោ App ៖ toast រង់ចាំដោះសោ', () => {
         step(() => { vi.advanceTimersByTime(TOAST_LIFETIME_MS + 300); });
         expect(texts().length).toBe(0);
         firebaseState.auth = null as any;
+    });
+});
+
+describe('ការងារវែង (startJobToast) ៖ សញ្ញានៅរហូតចប់', () => {
+    it('លេចក្រោយ 0.7 វិ. · តាមជំហាន · មិនផុតពេលដោយខ្លួនឯង · បាត់ពេលចប់', () => {
+        const job = startJobToast('⏳ កំពុងលុប 0/3 ធាតុ...');
+        step(() => { vi.advanceTimersByTime(JOB_TOAST_DELAY_MS - 1); });
+        expect(texts()).toEqual([]);
+        step(() => { vi.advanceTimersByTime(1); });
+        expect(texts()).toEqual(['⏳ កំពុងលុប 0/3 ធាតុ...']);
+        step(() => { vi.advanceTimersByTime(TOAST_LIVE_LIMIT_MS * 5); refreshLiveToasts(); });
+        expect(texts()).toEqual(['⏳ កំពុងលុប 0/3 ធាតុ...']);
+        step(() => { job.step('⏳ កំពុងលុប 1/3 ធាតុ...'); });
+        expect(texts()).toEqual(['⏳ កំពុងលុប 1/3 ធាតុ...']);
+        step(() => { showToast('✅ ចប់'); job.end(); vi.advanceTimersByTime(300); });
+        expect(texts()).toEqual(['✅ ចប់']);
+        step(() => { job.step('⏳ កំពុងលុប 2/3 ធាតុ...'); vi.advanceTimersByTime(JOB_TOAST_DELAY_MS); });
+        expect(texts()).toEqual(['✅ ចប់']);
+    });
+
+    it('ការងារខ្លី ➜ គ្មានសញ្ញាលេចភ្លែត · ជំហានមុនលេច ➜ អត្ថបទថ្មីបំផុត', () => {
+        const quick = startJobToast('⏳ កំពុង Reset 0/1 ថ្ងៃ...');
+        step(() => { vi.advanceTimersByTime(JOB_TOAST_DELAY_MS - 1); quick.end(); vi.advanceTimersByTime(60000); });
+        expect(texts()).toEqual([]);
+        const job = startJobToast('⏳ កំពុង Reset 0/9 ថ្ងៃ...');
+        step(() => { job.step('⏳ កំពុង Reset 1/9 ថ្ងៃ...'); });
+        expect(texts()).toEqual([]);
+        step(() => { vi.advanceTimersByTime(JOB_TOAST_DELAY_MS); });
+        expect(texts()).toEqual(['⏳ កំពុង Reset 1/9 ថ្ងៃ...']);
+        step(() => { job.end(); job.end(); vi.advanceTimersByTime(300); });
+        expect(texts()).toEqual([]);
+    });
+
+    it('សារ ៤ ផ្សេង ➜ សញ្ញាមិនត្រូវបានរុញចេញ · បណ្តាញដាច់នៅតែប្រាប់ដោយសារផ្ទាល់ខ្លួន', () => {
+        const job = startJobToast('⏳ កំពុងលុប 4/9 ធាតុ...');
+        step(() => { vi.advanceTimersByTime(JOB_TOAST_DELAY_MS); ['✅ ១', '❌ ២', '⚠️ ៣', '❌ ៤', '❌ ៥'].forEach((m) => showToast(m)); });
+        expect(texts()).toEqual(['⏳ កំពុងលុប 4/9 ធាតុ...', '❌ ២', '❌ ៤', '❌ ៥']);
+        step(() => { job.end(); vi.advanceTimersByTime(300); });
+        expect(texts()).toEqual(['❌ ២', '❌ ៤', '❌ ៥']);
+    });
+
+    it('លេចពេលអេក្រង់ជាប់សោ ➜ ដោះសោហើយនៅដដែលរហូតការងារចប់', () => {
+        authenticatedUser('held');
+        firebaseState.sessionExpiryCheck = 'live';
+        showAppLockScreen(true);
+        const job = startJobToast('⏳ កំពុងលុប 2/9 ធាតុ...');
+        step(() => { vi.advanceTimersByTime(JOB_TOAST_DELAY_MS); });
+        step(() => { hideAppLockScreen(); vi.advanceTimersByTime(TOAST_LIFETIME_MS * 4); });
+        expect(texts()).toEqual(['⏳ កំពុងលុប 2/9 ធាតុ...']);
+        step(() => { job.end(); vi.advanceTimersByTime(300); });
+        expect(texts()).toEqual([]);
     });
 });

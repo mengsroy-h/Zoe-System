@@ -9,7 +9,8 @@ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/
 import { getZoneDateKey } from '../../../../ZoeW/src/core/timezone';
 import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
 import { updateDailyScheduleStats } from '../../../../ZoeW/src/features/daily-stats';
-import { buildMonthlyReport, monthlyReportRows, renderMonthlyReport } from '../../../../ZoeW/src/features/monthly-report';
+import { applyCurrentFilter, buildMonthlyReport, monthlyReportRows, renderMonthlyReport } from '../../../../ZoeW/src/features/monthly-report';
+import { renderEntryList } from '../../../../ZoeW/src/ui/entry-list';
 
 const NOW = Date.UTC(2026, 9, 20, 5, 0, 0);
 const TODAY = getZoneDateKey(NOW, 0);
@@ -19,6 +20,7 @@ beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
     firebaseState.serverClockTrusted = true;
+    firebaseState.isDatabaseInitialized = true;
     firebaseState.serverTimeOffsetMs = 0;
     dbListenerPendingPaths.clear();
     dbListenerFailedPaths.clear();
@@ -76,5 +78,64 @@ describe('M4 ៖ ចំនួនយករួច វាស់បានតែព�
         dbListenerPendingPaths.clear();
         await resetPickupStats();
         expect(confirm).toHaveBeenCalledTimes(1);
+    });
+});
+
+// A948: before the first data arrived the data page said «0 · $0.00 · (0 នាក់)» beside «120» parcels scanned today, while the table below it said
+// that the data is not there yet. A number that cannot be measured is «—», the same rule as the empty text of the lists.
+describe('A948 ៖ ទិន្នន័យដំបូងមិនទាន់មកដល់ ➜ លេខសង្ខេប និងចំនួនក្នុងបញ្ជីបង្ហាញ «—» មិនមែន 0', () => {
+    const MONEY = ['summaryCodDollar', 'summaryCodRiel', 'summaryDodDollar', 'summaryDodRiel', 'summaryTotalDollar', 'summaryTotalRiel'] as const;
+    const row = (id: string, scanDate = TODAY) => ({ id, phone: '012345678', scanDate, cod: 2, dod: 1, price: 3, count: 1, createdAt: NOW, barcodes: [{ code: 'M4-' + id, cod: 2, dod: 1, isClosed: false, isDeducted: false, createdAt: NOW }] });
+    const shown = () => { applyCurrentFilter(); renderEntryList(); const d = viewState.dataSummary; return { left: d.grandTotalCount, today: d.todayTotalCount, closed: d.todayClosedCount, packs: d.todayPackagesPickedUpCount, money: MONEY.map((k) => d[k]), list: viewState.historyCountText, entry: viewState.entryListCountText }; };
+    const DASH = MONEY.map(() => '—');
+    const ZERO = ['$0.00', '0 ៛', '$0.00', '0 ៛', '$0.00', '0 ៛'];
+    const nothing = () => { dataState.scanHistory = []; dataState.dailyRevenueData = {}; dataState.dailyPickupData = {}; };
+
+    it('មុនភ្ជាប់ listener (ទើបចូល) ➜ គ្រប់លេខ «—» ក្នុងគ្រប់តម្រង និងការស្វែងរក', () => {
+        nothing();
+        firebaseState.isDatabaseInitialized = false;
+        for (const mode of ['today', 'yesterday', 'all']) {
+            uiState.currentFilterMode = mode;
+            expect([mode, shown()]).toEqual([mode, { left: '—', today: '—', closed: '—', packs: '—', money: DASH, list: '—', entry: '—' }]);
+        }
+        updateDailyScheduleStats([], true);
+        expect(Object.values(viewState.dataSummary)).toEqual(Object.values(viewState.dataSummary).map(() => '—'));
+    });
+
+    it('⛔ លេខប្រចាំថ្ងៃមកមុន បញ្ជីមិនទាន់ ➜ «4 · 2 · 3» ពិត តែចំនួន និងទឹកប្រាក់ដែលនៅសល់ «—»', () => {
+        dbListenerPendingPaths.add('history');
+        expect(shown()).toEqual({ left: '—', today: '4', closed: '2', packs: '3', money: DASH, list: '—', entry: '—' });
+        dbListenerPendingPaths.clear();
+        dbListenerFailedPaths.add('history');
+        expect(shown().money).toEqual(DASH);
+    });
+
+    it('⛔ បញ្ជីមកមុន លេខប្រចាំថ្ងៃមិនទាន់ ➜ ចំនួន និងទឹកប្រាក់ពិត · «ស្កេនតាមថ្ងៃ» «—»', () => {
+        nothing();
+        dataState.scanHistory = [row('a')] as any;
+        dbListenerPendingPaths.add('dailyRevenue');
+        dbListenerPendingPaths.add('dailyPickup');
+        expect(shown()).toMatchObject({ left: '1', today: '—', closed: '—', packs: '—', list: '1', entry: '1' });
+        uiState.currentFilterMode = 'all';
+        expect(shown()).toMatchObject({ left: '1', today: '—', closed: '—', packs: '—' });
+        expect(viewState.dataSummary.summaryTotalDollar).toBe('$3.00');
+    });
+
+    it('ទិន្នន័យមកគ្រប់ ហើយគ្មានកញ្ចប់ពិត ➜ 0 ធម្មតា', () => {
+        nothing();
+        for (const mode of ['today', 'yesterday', 'all']) {
+            uiState.currentFilterMode = mode;
+            expect([mode, shown()]).toEqual([mode, { left: '0', today: '0', closed: '0', packs: '0', money: ZERO, list: '0', entry: '0' }]);
+        }
+    });
+
+    it('ភ្ជាប់ឡើងវិញ (បញ្ជីមានជួររួច តែកំពុងរង់ចាំ) ➜ លេខនៅបង្ហាញដដែល · ថ្ងៃដែលគ្មានជួរ «—»', () => {
+        dataState.scanHistory = [row('a'), row('b')] as any;
+        dbListenerPendingPaths.add('history');
+        dbListenerPendingPaths.add('dailyRevenue');
+        expect(shown()).toMatchObject({ left: '2', today: '4', list: '2', entry: '2' });
+        expect(viewState.dataSummary.summaryTotalDollar).toBe('$6.00');
+        uiState.currentFilterMode = 'yesterday';
+        expect(shown()).toMatchObject({ left: '—', today: '—', money: DASH, list: '—', entry: '2' });
     });
 });

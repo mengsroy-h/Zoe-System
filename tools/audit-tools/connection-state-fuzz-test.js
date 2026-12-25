@@ -65,7 +65,7 @@ const KEYS_DECL = (SRC.match(/const DB_LISTENER_KEYS = \[[^\]]*\];/) || [])[0];
 if (!KEYS_DECL) missing.push('DB_LISTENER_KEYS');
 const KEYS = KEYS_DECL ? vm.runInNewContext(KEYS_DECL + '\nDB_LISTENER_KEYS') : ['history'];
 
-const FNS = ['dbListenerViewIsStale', 'anyDbListenerViewIsStale', 'emptyViewMessage',
+const FNS = ['dbListenerViewIsStale', 'anyDbListenerViewIsStale', 'viewIsMeasurable', 'emptyViewMessage',
     'invalidateStaleNotifyViews', 'noteDbListenerAlive', 'handleDbListenerError', 'dbListenerResyncIsProgressing'];
 
 function makeWorld() {

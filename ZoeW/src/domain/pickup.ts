@@ -8,13 +8,14 @@ import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { getFormattedDate } from '../core/timezone';
 import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorageKeys, readCleanupJournal } from './cleanup';
-import { collectedDayHoldingKey, reconcileCollectedHistory } from './collected';
+import { reconcileCollectedHistory } from './collected';
 import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf } from './barcode';
 import { barcodeRegistryKey } from './registry';
 import { clearRestoreFinalization, restorePendingCode } from '../features/restore';
 import { trashReasonDeducted } from '../features/trash';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { dailyScopeLoaded } from '../services/daily-window';
+import { NATIVE_RECEIPT_RETENTION_MS } from '../services/native-write-recovery';
 import { LOCK_STALL_RELEASE_MS, dbOp, settleLockWithin } from '../services/network';
 import { TX_ROOT_READ_TIMEOUT_MS, txDelay, txReadServerValue, txRestUrl, txSameValue } from '../services/tx-outcome';
 import { showToast } from '../ui/toast';
@@ -283,7 +284,7 @@ function pickupOwnMapSame(left: unknown, right: unknown) {
     return keys.length === Object.keys(second).length && keys.every(key => Object.prototype.hasOwnProperty.call(second, key) && Reflect.get(first, key) === Reflect.get(second, key));
 }
 
-export async function commitPickupMarks(scanDateStr, marks, existingOnly = false, quiet = false, keep?: (key: string) => boolean, context?, compareRevision = false) {
+export async function commitPickupMarks(scanDateStr, marks, existingOnly = false, quiet = false, keep?: (key: string) => boolean, context?, compareRevision = false, restoreMoved = false) {
     notePickupKeyAdds(marks);
     const startDb = firebaseState.db;
     const startGeneration = firebaseState.authGeneration;
@@ -293,8 +294,8 @@ export async function commitPickupMarks(scanDateStr, marks, existingOnly = false
         if (!pickupContextIsCurrent(owner) || owner.date !== scanDateStr) return null;
         const entry = owner.intent ? readPickupJournal().find(entry => entry.id === owner.intent) : null;
         if (owner.intent && !pickupJournalStarted(entry)) return null;
-        const restore = entry?.protocol === 3;
-        const proven = restore ? await pickupRestoreProof(entry, owner) : null;
+        const restore = entry?.protocol === 3 && !restoreMoved;
+        const proven = restore ? (await readPickupRestoreEvidence(entry, owner, await readPickupTruthViews()))?.proof : null;
         if (restore && (!proven || owner.epoch !== entry.pickupResetEpoch)) {
             if (pickupContextIsCurrent(owner)) patchPickupJournalEntry(owner.intent, { hold: 'recovery-pending' });
             return null;
@@ -698,19 +699,25 @@ function pickupJournalStarted(entry) {
         || entry.protocol === 3 && pickupRestorePlanValid(entry));
 }
 
-async function pickupRestoreProof(entry, context) {
+async function readPickupNode(context, path) {
+    const ref = context.sdk.ref(context.db, path), url = txRestUrl(ref);
+    const value = url ? await txReadServerValue(url, TX_ROOT_READ_TIMEOUT_MS) : (await dbOp(context.sdk.get(ref))).val();
+    if (!pickupContextIsCurrent(context)) throw new Error('PICKUP_CONTEXT_CHANGED');
+    return value;
+}
+
+async function readPickupRestoreEvidence(entry, context, truth) {
     if (!pickupContextIsCurrent(context) || !pickupRestorePlanValid(entry) || entry.uid !== context.uid || entry.scope !== context.scope || entry.date !== context.date) return null;
     const plan = entry.restorePlan;
-    const read = async path => {
-        const ref = context.sdk.ref(context.db, path), url = txRestUrl(ref);
-        const value = url ? await txReadServerValue(url, TX_ROOT_READ_TIMEOUT_MS) : (await dbOp(context.sdk.get(ref))).val();
-        if (!pickupContextIsCurrent(context)) throw new Error('PICKUP_CONTEXT_CHANGED');
-        return value;
-    };
-    const [finalization, consumption] = await Promise.all([read('zoew_restore_finalizations/' + plan.consumption.sourceId), read('zoew_trash_consumptions/' + plan.consumption.sourceId)]);
-    if (!pickupContextIsCurrent(context) || !txSameValue(plan.finalization, finalization) || !trashConsumptionSame(plan.consumption, consumption)) return null;
-    const truth = await readPickupTruthViews();
+    const [finalization, consumption] = await Promise.all([readPickupNode(context, 'zoew_restore_finalizations/' + plan.consumption.sourceId),
+        readPickupNode(context, 'zoew_trash_consumptions/' + plan.consumption.sourceId)]);
+    const landed = txSameValue(plan.finalization, finalization) && trashConsumptionSame(plan.consumption, consumption);
+    return { landed, proof: landed ? pickupRestoreProof(entry, context, truth) : null };
+}
+
+function pickupRestoreProof(entry, context, truth) {
     if (!pickupContextIsCurrent(context) || pickupRecoveryRowBusy(entry, truth)) return null;
+    const plan = entry.restorePlan;
     const item = truth.history.find(item => item.id === entry.item);
     if (plan.targets.length && (!item || item.scanDate !== entry.date || itemHasRestoreMarkers(item) || item.phone !== plan.phone || getPickupPhoneKey(item) !== plan.phoneKey)) return null;
     const records = [...truth.history, ...truth.trash].flatMap(item => barcodeEntriesOf(item?.barcodes).map(({ barcode, index }) => ({ item, barcode, index })));
@@ -731,7 +738,7 @@ async function pickupRestoreProof(entry, context) {
     const current = readPickupJournal().find(candidate => candidate.id === entry.id);
     if (!pickupContextIsCurrent(context) || !current || !['id', 'protocol', 'kind', 'stage', 'uid', 'scope', 'date', 'item', 'pickupResetEpoch', 'keys', 'restorePlan']
         .every(key => txSameValue(current[key], entry[key]))) return null;
-    return { keys: plan.targets.map(target => target.key), truth, guards };
+    return { keys: plan.targets.map(target => target.key), guards };
 }
 
 function pickupCloseTimestamp(plan) {
@@ -836,12 +843,8 @@ function pickupCloseTargetsStayOpen(entry, historyItems, trashItems) {
     });
 }
 
-function pickupReopenTargetsSettled(entry, historyItems, trashItems) {
-    if (!pickupClosePlanValid(entry) || entry.protocol === 3 || entry.closePlan.desiredClosed !== false || entry.transitionKnown === true) return null;
-    const changed = entry.closePlan.targets.filter((target) => target.closed);
-    const own = historyItems.find((item) => item?.id === entry.item);
-    if (!changed.length || own && pickupClosePlanState(entry, own).kind === 'before') return null;
-    const found = new Map<string, Array<{ item: any; barcode: any }>>(changed.map((target) => [target.key, []]));
+function pickupTargetsAtRest(entry, targets, historyItems, trashItems) {
+    const found = new Map<string, Array<{ item: any; barcode: any }>>(targets.map((target) => [target.key, []]));
     for (const item of [...historyItems, ...trashItems]) {
         for (const { barcode } of barcodeEntriesOf(item?.barcodes)) {
             if (barcode?.pickupTransition?.intent === entry.id) return null;
@@ -849,7 +852,7 @@ function pickupReopenTargetsSettled(entry, historyItems, trashItems) {
         }
     }
     const open = [];
-    return changed.every((target) => {
+    return targets.every((target) => {
         const matches = found.get(target.key);
         if (matches.length !== 1) return false;
         const { item, barcode } = matches[0];
@@ -861,6 +864,35 @@ function pickupReopenTargetsSettled(entry, historyItems, trashItems) {
         if (!basis.closed) open.push(target.key);
         return true;
     }) ? open : null;
+}
+
+function pickupReopenTargetsSettled(entry, historyItems, trashItems) {
+    if (!pickupClosePlanValid(entry) || entry.protocol === 3 || entry.closePlan.desiredClosed !== false || entry.transitionKnown === true) return null;
+    const changed = entry.closePlan.targets.filter((target) => target.closed);
+    const own = historyItems.find((item) => item?.id === entry.item);
+    if (!changed.length || own && pickupClosePlanState(entry, own).kind === 'before') return null;
+    return pickupTargetsAtRest(entry, changed, historyItems, trashItems);
+}
+
+function pickupRestoreCannotLand(entry, truth) {
+    const plan = entry.restorePlan;
+    if (!plan) return true;
+    const claim = truth.trash.find((item) => item.id === plan.consumption.sourceId)?.restoreClaim, bounds = getServerClockBounds();
+    return claim?.token !== plan.consumption.token || claim.targetId !== plan.consumption.targetId
+        || !!bounds && bounds.lowerMs - plan.finalization.finalizedAt > NATIVE_RECEIPT_RETENTION_MS;
+}
+
+async function pickupRestoreMovedKeys(entry, context, truth) {
+    const records = [...truth.history, ...truth.trash].flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => barcode));
+    const alive = [];
+    for (const target of entry.restorePlan.targets) {
+        const matches = records.filter((barcode) => pickupBarcodeKey(barcode?.code) === target.key);
+        if (matches.some((barcode) => (barcode.scanIntent ?? null) !== target.scanIntent && !(barcode.createdAt > target.birth))) return null;
+        const ended = matches.length ? matches.length === 1 && matches[0].createdAt > target.birth
+            : await readPickupNode(context, 'zoew_barcode_registry/' + target.key) === null;
+        if (!ended) alive.push(target);
+    }
+    return pickupTargetsAtRest(entry, alive, truth.history, truth.trash) && alive.map((target) => target.key);
 }
 
 function pickupRetireOpenGroups(entry, historyItems, trashItems) {
@@ -1330,6 +1362,23 @@ function pickupRecoveryRowBusy(entry, truth) {
             && barcodeEntriesOf(item.barcodes).some(({ barcode }) => entry.keys.includes(pickupBarcodeKey(barcode?.code)))));
 }
 
+async function finishPickupRestore(entry, context, truth, landed, resetChanged, isCurrent) {
+    const keys = landed ? await pickupRestoreMovedKeys(entry, context, truth) : pickupRestoreCannotLand(entry, truth) ? entry.keys : null;
+    const day = keys && await readPickupDay(context), present = pickupSetFromRecord(day);
+    const owed = resetChanged || entry.pickupDone === true ? [] : pickupTruthMarks(entry.date, keys, truth.history, truth.trash)
+        .filter((mark) => mark.closed && !Object.prototype.hasOwnProperty.call(present, mark.key));
+    if (!keys || pickupDayMapsMalformed(day) || !landed && owed.length) { patchPickupJournalEntry(entry.id, { hold: 'recovery-pending' }); return; }
+    if (owed.length) {
+        if (pickupCommitWaits(entry) || !patchPickupJournalEntry(entry.id, { transitionKnown: true, allowedAddKeys: [...new Set([...entry.allowedAddKeys, ...owed.map((mark) => mark.key)])] })
+            || await commitPickupMarks(entry.date, owed, false, true, undefined, context, true, true) !== true) return;
+        notePickupIntentDone(entry.id);
+    }
+    const collected = landed ? pickupCollectedKeys(entry.item, entry.keys, truth.history, truth.trash, true) : [];
+    if (collected.length && !await settlePickupCollected(entry, [[entry.item, collected]], isCurrent)) return;
+    if (removePickupJournalEntry(entry.id) && landed) await clearRestoreFinalization(entry.restorePlan.consumption.sourceId, entry.restorePlan.consumption.token,
+        () => pickupContextIsCurrent(context)).catch(() => {});
+}
+
 export async function resumePickupIntents() {
     for (const [id, owner] of pickupOwners) {
         if (!pickupContextIsCurrent(owner)) releasePickupIntent(id);
@@ -1363,7 +1412,8 @@ export async function resumePickupIntents() {
             const pending = withPickupIntentOwnership(entry, async () => {
                 if (!resumeIsCurrent() || !readPickupJournal().some((e) => e.id === entry.id)) return;
                 if (entry.stage === 'prepared') { removePickupJournalEntry(entry.id); return; }
-                if (!pickupJournalStarted(entry) || !Array.isArray(entry.allowedAddKeys) || !Number.isSafeInteger(entry.pickupResetEpoch)) {
+                const unbound = entry.protocol === 3 && entry.restorePlan === undefined;
+                if (!unbound && !pickupJournalStarted(entry) || !Array.isArray(entry.allowedAddKeys) || !Number.isSafeInteger(entry.pickupResetEpoch)) {
                     patchPickupJournalEntry(entry.id, { hold: entry.protocol === 3 ? 'recovery-pending' : 'legacy-proof' });
                     return;
                 }
@@ -1381,16 +1431,11 @@ export async function resumePickupIntents() {
                 if (pickupRecoveryRowBusy(stored, truth)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
                 const restore = stored.protocol === 3;
                 if (restore) {
-                    const proven = await pickupRestoreProof(stored, context);
+                    const evidence = unbound ? { landed: false, proof: null } : await readPickupRestoreEvidence(stored, context, truth);
                     if (!resumeIsCurrent()) return;
-                    if (!proven) {
-                        patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
-                        const uncounted = pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
-                            .filter((mark) => !mark.closed && collectedDayHoldingKey(mark.key)).map((mark) => mark.key);
-                        if (uncounted.length) await settlePickupCollected(stored, [[stored.item, uncounted]], resumeIsCurrent);
-                        return;
-                    }
-                    truth = proven.truth;
+                    if (!evidence) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
+                    const proven = evidence.proof;
+                    if (!proven) { await finishPickupRestore(stored, context, truth, evidence.landed, resetChanged, resumeIsCurrent); return; }
                     if (!patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...proven.keys])] })) return;
                     stored = readPickupJournal().find(candidate => candidate.id === stored.id);
                     if (!stored) return;

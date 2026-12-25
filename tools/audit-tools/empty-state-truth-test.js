@@ -68,7 +68,7 @@ function readNumConst(name, fallback) {
 }
 
 // ⛔ រកឈ្មោះមិនឃើញ ➜ **stub** មិនមែន exit (បើអត់ ការអះអាងខាងក្រោមត្រូវបិទបាំង)។
-const WANT = ['latinDigits', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneQueryDigits', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
+const WANT = ['latinDigits', 'searchText', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'phoneQueryDigits', 'phoneHasDigits', 'sanitizeInput', 'ledgerNumber', 'statsMonthOf', 'statsPositive', 'statsMoney',
     'statsCount', 'countPickedUpCustomers', 'uncollectedBarcodeValue', 'uncollectedItemValue',
     'uncollectedValueByDate', 'collectedValueOf', 'collectedMoneyText',
     'collectedRielText', 'monthlyReportRiel', 'buildStatCardItem', 'buildMonthlyReport', 'buildMonthlyReportView',
@@ -82,7 +82,7 @@ const WANT = ['latinDigits', 'sanitizePhoneNumber', 'normalizePhoneDigits', 'pho
     // ⛔ React ៖ ធុងសំរាមផលិត view model (`trashSummary` · `trashView`) ជំនួស HTML
     'buildTrashSummaryModel', 'buildTrashRowModel',
     'collectedValueIsMeasurable', 'pickupStatsAreMeasurable', 'dbListenerViewIsStale',
-    'anyDbListenerViewIsStale', 'emptyViewMessage',
+    'anyDbListenerViewIsStale', 'viewIsMeasurable', 'emptyViewMessage', 'viewCountText',
     // ⛔ អេក្រង់ទី ៦ និងទី ៧ ៖ របា និងប្រអប់ «ZTO មិនទាន់បិទ» — ពួកវាកើតក្រោយ
     // ច្បាប់នេះ ហើយជុំមុន **stub ពួកវាចោល** ➜ ស្នាមភ្ជាប់គ្មានតេស្តសោះ។
     'barcodeRegistryKey', 'pickupBarcodeKey', 'loadZtoPickupStatusOnce',
@@ -179,6 +179,7 @@ function buildSandbox(state) {
         DB_LISTENER_KEY_DAILY_COLLECTED: readConst('DB_LISTENER_KEY_DAILY_COLLECTED', 'dailyCollected'),
         VIEW_NOT_MEASURABLE_TEXT: NOT_MEASURABLE,
         VIEW_NOT_MEASURABLE_NOTICE: '⏳ ' + NOT_MEASURABLE,
+        VIEW_UNKNOWN_VALUE: readConst('VIEW_UNKNOWN_VALUE', '\u0001NO-SUCH-CONST\u0001'),
         isDatabaseInitialized: state.opened !== false,
         dbListenerPendingPaths: new Set(state.pending || []),
         dbListenerFailedPaths: new Set(state.failed || []), dbListenerReportedFailures: new Set(),

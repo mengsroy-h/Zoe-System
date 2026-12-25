@@ -3,7 +3,7 @@ import { modalIsOpen } from '../core/modals';
 import { getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { appLocalStore } from '../core/storage';
-import { DB_LISTENER_KEYS, DB_LISTENER_KEY_DAILY_COLLECTED, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_MONTHLY_REVENUE, VIEW_NOT_MEASURABLE_NOTICE, dbListenerFailedPaths, dbListenerPendingPaths } from '../core/text';
+import { DB_LISTENER_KEYS, DB_LISTENER_KEY_DAILY_COLLECTED, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY, DB_LISTENER_KEY_MONTHLY_REVENUE, VIEW_NOT_MEASURABLE_NOTICE, VIEW_UNKNOWN_VALUE, dbListenerFailedPaths, dbListenerPendingPaths } from '../core/text';
 import { generateUniqueId, normalizeBarcodesOf, parseTimestampFromId } from '../domain/barcode';
 import { parseParcelNumber } from '../domain/parcel-number';
 import { runAutomaticDeletedCleanup } from '../domain/cleanup';
@@ -192,8 +192,16 @@ export function anyDbListenerViewIsStale(pathKeys) {
     return false;
 }
 
+export function viewIsMeasurable(pathKeys) {
+    return firebaseState.isDatabaseInitialized && !anyDbListenerViewIsStale(pathKeys);
+}
+
 export function emptyViewMessage(pathKeys, emptyText) {
-    return !firebaseState.isDatabaseInitialized || anyDbListenerViewIsStale(pathKeys) ? VIEW_NOT_MEASURABLE_NOTICE : emptyText;
+    return viewIsMeasurable(pathKeys) ? emptyText : VIEW_NOT_MEASURABLE_NOTICE;
+}
+
+export function viewCountText(count, pathKeys) {
+    return count || viewIsMeasurable(pathKeys) ? String(count) : VIEW_UNKNOWN_VALUE;
 }
 
 export function noteDbListenerAlive(pathKey) {

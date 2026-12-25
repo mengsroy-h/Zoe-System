@@ -19,6 +19,7 @@ export const LABEL_BATCH_MAX = 10;
 export const LABEL_FEED_WAIT_MAX_MS = 1500;
 export const LABEL_FEED_POLLS_MAX = Math.ceil(LABEL_FEED_WAIT_MAX_MS / LABEL_STATUS_POLL_MS) + 1;
 export const LABEL_FEED_STATUS_TASKS: readonly string[] = ['B1', 'D110', 'D110M_V4', 'H1S'];
+export const LABEL_PAGE_PROOF_TASKS: readonly string[] = ['D110', 'B21_L2B'];
 
 export type LabelPrinterStatus = 'off' | 'connecting' | 'ready' | 'printing' | 'error';
 
@@ -374,8 +375,9 @@ function prepareAhead(job: LabelJob) {
     }, 0);
 }
 
-async function waitPageFed(lib: typeof import('@mmote/niimbluelib'), client: NiimbotAbstractClient, taskType: string, page: number): Promise<void> {
-    if (!LABEL_FEED_STATUS_TASKS.includes(taskType)) return;
+async function waitPageFed(lib: typeof import('@mmote/niimbluelib'), client: NiimbotAbstractClient, taskType: string, page: number): Promise<boolean> {
+    const proven = LABEL_PAGE_PROOF_TASKS.includes(taskType);
+    if (!LABEL_FEED_STATUS_TASKS.includes(taskType)) return proven;
     const deadline = nowMs() + LABEL_FEED_WAIT_MAX_MS;
     for (let i = 0; i < LABEL_FEED_POLLS_MAX; i++) {
         let status: { page: number; pagePrintProgress: number; pageFeedProgress: number };
@@ -383,15 +385,22 @@ async function waitPageFed(lib: typeof import('@mmote/niimbluelib'), client: Nii
             status = await client.protocol.getPrintStatus();
         } catch (e) {
             if (e instanceof lib.PrintError) throw e;
-            return;
+            return proven;
         }
-        if (status.page >= page && status.pagePrintProgress >= 100 && status.pageFeedProgress >= 100) return;
-        if (nowMs() >= deadline) return;
+        if (status.page >= page && status.pagePrintProgress >= 100 && status.pageFeedProgress >= 100) return true;
+        if (nowMs() >= deadline) return proven;
         await lib.Utils.sleep(LABEL_STATUS_POLL_MS);
     }
+    return proven;
 }
 
-async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[], progress: { sent: boolean }): Promise<boolean> {
+interface PrintProgress {
+    sent: boolean;
+    passed: number;
+    done: number;
+}
+
+async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[], progress: PrintProgress): Promise<boolean> {
     const lib = await niimbotLib();
     if (jobs[0].session !== printerRuntime.session) return false;
     if (printerRuntime.client !== client || !client.isConnected()) throw new Error('ម៉ាស៊ីនព្រីនបានផ្តាច់');
@@ -411,7 +420,9 @@ async function printBatch(client: NiimbotAbstractClient, jobs: LabelJob[], progr
             await task.printPage(images[i], 1);
             if (i < images.length - 1) {
                 await task.waitForPageFinished();
-                await waitPageFed(lib, client, taskType, i + 1);
+                const proven = await waitPageFed(lib, client, taskType, i + 1);
+                progress.passed = i + 1;
+                if (proven) progress.done = i + 1;
             }
         }
         await task.waitForFinished();
@@ -442,21 +453,44 @@ function takeBatch(): LabelJob[] {
     return batch;
 }
 
+interface MissingLabels {
+    session: number;
+    labels: Map<string, { phone: string; unsure: boolean }>;
+    fault: string;
+}
+
+function printedLabelsText(jobs: LabelJob[]): string {
+    const last = jobs[jobs.length - 1].text.phone;
+    return '✅ ព្រីនរួច ' + (jobs.length > 1 ? jobs.length + ' ស្លាក (ចុងក្រោយ ' + last + ')' : last);
+}
+
+function labelKey(job: LabelJob): string {
+    return job.text.code + '|' + job.text.phone;
+}
+
+function missingLabelsText(missing: MissingLabels): string {
+    const labels = [...missing.labels.values()];
+    const unsure = labels.filter((label) => label.unsure).length;
+    return '⚠️ ព្រីនមិនចេញ ' + (labels.length > 1 ? labels.length + ' ស្លាក (ចាប់ពី ' + labels[0].phone + ')' : labels[0].phone)
+        + (unsure ? ' · ក្នុងនោះ ' + unsure + ' ប្រហែលចេញហើយ ៖ សូមមើលស្លាកមុនស្កេនម្តងទៀត' : '') + ' — ' + missing.fault;
+}
+
 async function runQueue(): Promise<void> {
     if (printerRuntime.running) return;
     printerRuntime.running = true;
+    let missing: MissingLabels = { session: printerRuntime.session, labels: new Map(), fault: '' };
     try {
         while (printerRuntime.jobs.length) {
             const batch = takeBatch();
             if (!batch.length) continue;
             const client = batch[0].client;
             const session = batch[0].session;
-            const last = batch[batch.length - 1].text.phone;
+            if (missing.session !== session) missing = { session, labels: new Map(), fault: '' };
             const link = niimbotFastLink(client);
             const packed = !!link && link.rowPacking();
             const started = nowMs();
             let heartbeat = false;
-            const progress = { sent: false };
+            const progress: PrintProgress = { sent: false, passed: 0, done: 0 };
             try {
                 if (printerRuntime.client !== client || !client.isConnected()) throw new Error('ម៉ាស៊ីនព្រីនបានផ្តាច់');
                 if (link) link.linkBusy();
@@ -465,10 +499,12 @@ async function runQueue(): Promise<void> {
                 const printed = await printBatch(client, batch, progress);
                 if (printed && printerRuntime.session === session) {
                     const took = secondsText(nowMs() - started);
-                    setPrinter({ note: batch.length > 1 ? '✅ ព្រីនរួច ' + batch.length + ' ស្លាក (ចុងក្រោយ ' + last + ') · ' + took : '✅ ព្រីនរួច ' + last + ' · ' + took });
+                    for (const job of batch) missing.labels.delete(labelKey(job));
+                    setPrinter({ note: printedLabelsText(batch) + ' · ' + took + (missing.labels.size ? ' · ' + missingLabelsText(missing) : '') });
                 }
             } catch (e) {
-                if (printerRuntime.session === session) for (const job of batch) if (job.autoKey) printerRuntime.printed.delete(job.autoKey);
+                const left = batch.slice(progress.done);
+                if (printerRuntime.session === session) for (const job of left) if (job.autoKey) printerRuntime.printed.delete(job.autoKey);
                 const physical = PRINTER_PHYSICAL_FAULTS.includes(Number((e as any)?.reasonId));
                 const slow = packed && progress.sent && !physical && printerRuntime.client === client && client.isConnected();
                 if (slow && link) {
@@ -476,8 +512,12 @@ async function runQueue(): Promise<void> {
                     applyFastSend(client);
                 }
                 if (printerRuntime.session === session) {
-                    const what = batch.length > 1 ? batch.length + ' ស្លាក (ចុងក្រោយ ' + last + ')' : last;
-                    setPrinter({ note: '⚠️ ព្រីនមិនចេញ ' + what + ' — ' + printFaultText(e) + (slow ? ' · ⚡ បិទសម្រាប់ការភ្ជាប់នេះ ➜ ផ្ញើម្តងមួយជួរ' : '') });
+                    batch.forEach((job, i) => {
+                        missing.labels.delete(labelKey(job));
+                        if (i >= progress.done) missing.labels.set(labelKey(job), { phone: job.text.phone, unsure: i < progress.passed });
+                    });
+                    missing.fault = printFaultText(e) + (slow ? ' · ⚡ បិទសម្រាប់ការភ្ជាប់នេះ ➜ ផ្ញើម្តងមួយជួរ' : '');
+                    setPrinter({ note: (progress.done ? '✅ ព្រីនរួច ' + progress.done + ' ស្លាក · ' : '') + missingLabelsText(missing) });
                 }
             } finally {
                 if (link) link.linkBusy();

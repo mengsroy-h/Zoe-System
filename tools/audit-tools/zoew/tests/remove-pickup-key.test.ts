@@ -869,3 +869,81 @@ it('Restore targets ទទេក្រោយ lost codes ៖ exact F/K បញ្�
     expect(pickupWrites).toBe(0); expect(getAt(PICKUP + '/' + DAY)).toEqual(counter); expect([getAt(DAILY), getAt(MONTHLY)]).toEqual(money); expect(financial).toBe(1);
     expect(pickupJournal()).toEqual([]); expect(getAt('zoew_restore_finalizations/' + trash.id)).toBeNull();
 });
+
+// A932 ៖ a restore writes the collected money of its closed barcodes last. A page that dies with that write unanswered leaves it to the
+// next one, which sends it again: when another device has meanwhile Removed the barcode or opened it again, the money came back for good
+// (the restore can no longer be proven, so its journal entry holds). The held entry now takes back the money of a barcode that nothing counts.
+const collectedLeaves = () => Object.entries(getAt(MIRROR) || {}).flatMap(([day, set]: [string, any]) =>
+    Object.entries(set || {}).map(([leaf, value]: [string, any]) => [day, leaf, value.c, value.d])).sort();
+const RC = 'M5RC001';
+const rcLeaf = () => [[DAY, key(RC), 4, 1]];
+const afterRestore: Record<string, (rowId: string) => void> = {
+    'nothing': () => {},
+    'removed it again': (rowId) => {
+        const row = getAt(HISTORY + '/' + rowId), barcode = row.barcodes.find((b: any) => b.code === RC);
+        setAt(HISTORY + '/' + rowId, { ...row, barcodes: row.barcodes.filter((b: any) => b.code !== RC), count: row.count - 1 });
+        setAt(TRASH + '/again', { ...row, id: 'again', trashReason: 'remove', isFromDeletion: false, deletedAt: NOW, barcodes: [{ ...barcode, isDeducted: true }] });
+    },
+    'opened it again': (rowId) => {
+        const row = getAt(HISTORY + '/' + rowId);
+        row.barcodes.forEach((b: any) => { if (b.code === RC) { b.isClosed = false; delete b.closedAt; } });
+        setAt(HISTORY + '/' + rowId, row);
+    },
+    'deleted the row': (rowId) => {
+        const row = getAt(HISTORY + '/' + rowId);
+        setAt(HISTORY + '/' + rowId, null);
+        setAt(TRASH + '/' + rowId, { ...row, trashReason: 'delete', isFromDeletion: true, deletedAt: NOW, barcodes: row.barcodes.map((b: any) => ({ ...b, isFromDeletion: true })) });
+    }
+};
+/** Restores a closed barcode, kills the page while the collected write is on the wire, lets `act` happen and the write land last. */
+async function restoreDiesAtCollected(act: (rowId: string) => void) {
+    seedItem('rc', [RC, 'M5RC002'], [RC]);
+    loadViewsFromServer();
+    expect(await removeSingleBarcode('rc', RC)).toBe('done');
+    await sleep(20);
+    expect(collectedLeaves(), 'លក្ខខណ្ឌមុន ៖ ការដកលុបចំណូល').toEqual([]);
+    const sdk: any = firebaseState.fb, update = sdk.update;
+    let land: null | (() => void) = null;
+    sdk.update = async (ref: any, patch: any) => {
+        const paths = Object.keys(patch).filter((path) => patch[path] !== null).map((path) => (ref.path ? ref.path + '/' : '') + path);
+        if (!land && paths.some((path) => path.startsWith(MIRROR + '/'))) await new Promise<void>((resolve) => { land = resolve; });
+        return update(ref, patch);
+    };
+    void restore(trashItems()[0].id);
+    await waitForState(() => expect(land, 'លក្ខខណ្ឌមុន ៖ ការសរសេរចំណូលនៅតាមផ្លូវ').not.toBeNull(), { timeout: 3000 });
+    const [entry] = pickupJournal();
+    expect(entry).toMatchObject({ protocol: 3, stage: 'started', item: 'rc' });
+    expect(serverBarcode('rc', RC).isClosed, 'លក្ខខណ្ឌមុន ៖ ស្តាររួច').toBe(true);
+    act('rc');
+    firebaseState.authGeneration++;
+    land!();
+    await sleep(20);
+    sdk.update = update;
+    expect(collectedLeaves(), 'លក្ខខណ្ឌមុន ៖ ការសរសេរយឺតដាក់ចំណូលចុះ').toEqual(rcLeaf());
+    return { entry, sdk, update };
+}
+
+it.each([['nothing', rcLeaf(), 0], ['removed it again', [], 1], ['opened it again', [], 1], ['deleted the row', rcLeaf(), 1]] as const)('A932 restore restart ៖ another device: %s · the collected write landed last ➜ the money follows the barcode', async (what, leaves, held) => {
+    const { sdk, update } = await restoreDiesAtCollected(afterRestore[what]);
+    crashAndReload();
+    await resumeDoors();
+    expect(collectedLeaves()).toEqual(leaves);
+    expect(pickupJournal().map((e: any) => e.hold), 'ការស្តារដែលបញ្ជាក់មិនបាន ➜ នៅរង់ចាំដដែល').toEqual(held ? ['recovery-pending'] : []);
+    let writes = 0;
+    sdk.update = async (ref: any, patch: any) => { if (JSON.stringify([ref.path, Object.keys(patch)]).includes(MIRROR)) writes++; return update(ref, patch); };
+    crashAndReload();
+    await resumeDoors();
+    expect(writes, 'ជុំក្រោយ ⛔ មិនសរសេរម្តងទៀត').toBe(0);
+    expect(collectedLeaves()).toEqual(leaves);
+});
+
+it('A932 restore restart ៖ the first resume runs before this device sees the late entry ➜ the next one takes it back', async () => {
+    await restoreDiesAtCollected(afterRestore['removed it again']);
+    crashAndReload();
+    dataState.dailyCollectedData = {};
+    await resumeDoors();
+    expect(collectedLeaves(), 'លក្ខខណ្ឌមុន ៖ មិនទាន់ឃើញ ➜ មិនទាន់ប៉ះ').toEqual(rcLeaf());
+    crashAndReload();
+    await resumeDoors();
+    expect(collectedLeaves()).toEqual([]);
+});

@@ -143,8 +143,7 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
         if (barcodes === null) throw new Error('Pending scan proof unavailable');
         return barcodes;
     };
-    const readState = (snapshot) => {
-        const item = snapshot && snapshot.val();
+    const stateOf = (item) => {
         if (scanPendingSlot(item) !== undefined && targetKeys.includes(pickupBarcodeKey(item?.scanPending?.code))) throw new Error('Pending scan not finalized');
         const barcodes = barcodesOf(item);
         return targetKeys.map((key) => {
@@ -152,6 +151,7 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
             return barcode ? { code: barcode.code, cod: statsMoney(barcode.cod), dod: statsMoney(barcode.dod), isClosed: !!barcode.isClosed, closedAt: barcode.closedAt || null } : null;
         });
     };
+    const readState = (snapshot) => stateOf(snapshot && snapshot.val());
     const readCurrentState = async () => {
         const history = await dbOp(collectedSdk.get(historyRef));
         if (!isCurrent()) return [];
@@ -170,6 +170,22 @@ export async function reconcileCollectedHistory(itemId, keys, attemptsLeft?, pre
             readState(snapshot).forEach((entry, index) => { if (!state[index] && entry && entry.isClosed) state[index] = entry; });
             if (state.every(Boolean)) break;
         }
+        if (preserveCollectedDay || state.every(Boolean)) return state;
+        const truth = await readPickupTruthViews();
+        if (!isCurrent()) return [];
+        const place = (item, inTrash) => {
+            if (inTrash && !item?.trashReason) return;
+            const held = pickupCopyMarks(item, inTrash).filter((mark) => missing.has(mark.key));
+            if (!held.length) return;
+            const entries = stateOf(item);
+            held.forEach((mark) => {
+                const index = targetKeys.indexOf(mark.key);
+                if (state[index] && (state[index].isClosed || !mark.closed)) return;
+                state[index] = { ...entries[index], isClosed: mark.closed };
+            });
+        };
+        truth.history.forEach((item) => place(item, false));
+        truth.trash.forEach((item) => place(item, true));
         return state;
     };
     const failedText = "⚠️ ស្ថានភាពបានរក្សាទុក ប៉ុន្តែចំណូលប្រចាំថ្ងៃមិនទាន់ Sync ពេញលេញទេ!";

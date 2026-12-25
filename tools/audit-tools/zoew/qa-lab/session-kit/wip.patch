@@ -1,5 +1,5 @@
 diff --git a/ZoeW/src/domain/pickup.ts b/ZoeW/src/domain/pickup.ts
-index 241b478..283ef93 100644
+index 241b478..0f7999f 100644
 --- a/ZoeW/src/domain/pickup.ts
 +++ b/ZoeW/src/domain/pickup.ts
 @@ -8,7 +8,7 @@ import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
@@ -216,7 +216,31 @@ index 241b478..283ef93 100644
      if (!targets.every((target) => target.closed
          ? (!target.required && !Object.prototype.hasOwnProperty.call(set, target.key) || set[target.key] === target.phoneKey)
          : !Object.prototype.hasOwnProperty.call(set, target.key))) return false;
-@@ -1323,10 +1334,10 @@ function pickupCommitWaits(entry) {
+@@ -1145,14 +1156,21 @@ export function pickupIntentTracker(isCurrent, itemId?, kind?) {
+             return pickupClosePlanState(entry, item).marks;
+         },
+         stampTransition: (item, previousBarcodes) => isCurrent() && !!context && stampPickupTransition(item, previousBarcodes, intent),
+-        prepare: async (date, keys, existingOnly = false) => {
++        prepare: async (date, keys, existingOnly = false, closing: string[] = []) => {
+             const id = 'pk' + generateUniqueId().slice(3);
+             try {
+                 const locked = await acquirePickupIntent(id);
+                 if (!isCurrent()) { releasePickupIntent(id); return null; }
+                 intent = beginPickupIntent(date, keys, itemId, { id, locked, kind });
+                 if (!intent) { releasePickupIntent(id); return null; }
+-                const captured = await capturePickupContext(date);
++                let captured = await capturePickupContext(date);
++                const stale = closing.filter((key) => captured.presentKeys.includes(key));
++                if (stale.length) {
++                    const truth = await readPickupTruthViews();
++                    const open = pickupTruthMarks(date, stale, truth.history, truth.trash).filter((mark) => !mark.closed);
++                    if (open.length && isCurrent()) await commitPickupMarks(date, open, false, true, undefined, captured, true);
++                    captured = await capturePickupContext(date);
++                }
+                 if (!isCurrent() || !patchPickupJournalEntry(intent, { pickupResetEpoch: captured.epoch, allowedAddKeys: captured.presentKeys.filter((key) => keys.includes(key)), ...(existingOnly ? { existingOnly: true } : {}) })) { removePickupJournalEntry(intent); releasePickupIntent(intent); return null; }
+                 context = { ...captured, intent };
+                 return context;
+@@ -1323,10 +1341,10 @@ function pickupCommitWaits(entry) {
      return entry.commitTries >= CLEANUP_LEDGER_RETRY_MAX && elapsedSince(entry.commitRefusedAt) < PICKUP_COMMIT_REFUSED_RETRY_MS;
  }
  
@@ -229,7 +253,7 @@ index 241b478..283ef93 100644
  }
  
  export const PICKUP_KEY_INFLIGHT_HOLD_MS = 30 * 60 * 1000;
-@@ -1455,23 +1466,10 @@ export async function resumePickupIntents() {
+@@ -1455,23 +1473,10 @@ export async function resumePickupIntents() {
                          truth = await readPickupTruthViews();
                          if (!resumeIsCurrent()) return;
                          if (pickupRecoveryRowBusy(stored, truth)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
@@ -254,7 +278,7 @@ index 241b478..283ef93 100644
                      }
                      if (proven && patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...proven])],
                          ...(proven.some((key) => !stored.allowedAddKeys.includes(key)) ? { pickupDone: false } : {}) })) {
-@@ -1479,6 +1477,17 @@ export async function resumePickupIntents() {
+@@ -1479,6 +1484,17 @@ export async function resumePickupIntents() {
                      }
                  }
                  if (!resumeIsCurrent() || !stored) return;
@@ -272,7 +296,7 @@ index 241b478..283ef93 100644
                  const transitionUnknown = stored.transitionKnown !== true && (!resetChanged || stored.closePlan !== undefined);
                  if (transitionUnknown) patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
                  else if (!restore && !resetChanged && stored.outcome !== 'not-applied' && stored.closePlan?.desiredClosed === false) {
-@@ -1486,24 +1495,29 @@ export async function resumePickupIntents() {
+@@ -1486,24 +1502,29 @@ export async function resumePickupIntents() {
                  }
                  const marks = pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
                      .filter((mark) => (!restore || stored.restorePlan.targets.some(target => target.key === mark.key))
@@ -308,8 +332,48 @@ index 241b478..283ef93 100644
                  if (!resumeIsCurrent()) return;
                  if (transitionUnknown) {
                      if (foreignSatisfied) {
+diff --git a/ZoeW/src/features/barcode-ops.ts b/ZoeW/src/features/barcode-ops.ts
+index 9da2d6e..27a35fa 100644
+--- a/ZoeW/src/features/barcode-ops.ts
++++ b/ZoeW/src/features/barcode-ops.ts
+@@ -476,7 +476,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
+     let restoreHeld = false;
+     let basisHeld = false;
+     const pickupJournal = pickupIntentTracker(closeIsCurrent, itemId);
+-    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), [pickupBarcodeKey(barcodeCode)], false);
++    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), [pickupBarcodeKey(barcodeCode)], false, desiredClosed && !freshB?.isClosed ? [pickupBarcodeKey(barcodeCode)] : []);
+     if (!pickupContext || !closeIsCurrent() || !pickupJournal.startClose(freshItem, desiredClosed, false, pinnedCloseAt)) { pickupJournal.release(); return false; }
+     const reconcilePickupDeltaWithServer = () => {
+         if (!serverPickupMarks) return;
+diff --git a/ZoeW/src/features/entry-ops.ts b/ZoeW/src/features/entry-ops.ts
+index 9ba716a..1582637 100644
+--- a/ZoeW/src/features/entry-ops.ts
++++ b/ZoeW/src/features/entry-ops.ts
+@@ -265,7 +265,8 @@ export async function toggleCloseStatus(id?) {
+     let restoreHeld = false;
+     let basisHeld = false;
+     const pickupJournal = pickupIntentTracker(closeIsCurrent, id);
+-    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), closeKeys, false);
++    const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), closeKeys, false,
++        desiredClosed ? collectPickupMarks(freshItem).filter((mark) => !mark.closed).map((mark) => mark.key) : []);
+     if (!pickupContext || !closeIsCurrent() || !pickupJournal.startClose(freshItem, desiredClosed, true)) { pickupJournal.release(); return false; }
+     const reconcilePickupDeltaWithServer = () => {
+         if (!serverPickupMarks) return;
+diff --git a/tools/audit-tools/emu/crud-rules-flow.js b/tools/audit-tools/emu/crud-rules-flow.js
+index fb76820..0e8b935 100644
+--- a/tools/audit-tools/emu/crud-rules-flow.js
++++ b/tools/audit-tools/emu/crud-rules-flow.js
+@@ -259,7 +259,7 @@ function makeSandbox(store, now) {
+         }
+     });
+     const assembled = [
+-        ...['TX_ROOT_READ_TIMEOUT_MS', 'RETURNED_TRASH_RETENTION_MS', 'TRASH_RETENTION_MS', 'DB_LISTENER_KEY_DAILY_REVENUE', 'DB_LISTENER_KEY_DAILY_COLLECTED', 'REGISTRY_RELEASE_RETRY_MAX', 'REGISTRY_RELEASE_QUEUE_MAX', 'DAILY_COLLECTED_DAY_PATTERN', 'PICKUP_HEAL_TRIES'].map(name => extractConst(src, name)),
++        ...['TX_ROOT_READ_TIMEOUT_MS', 'NATIVE_RECEIPT_RETENTION_MS', 'RETURNED_TRASH_RETENTION_MS', 'TRASH_RETENTION_MS', 'DB_LISTENER_KEY_DAILY_REVENUE', 'DB_LISTENER_KEY_DAILY_COLLECTED', 'REGISTRY_RELEASE_RETRY_MAX', 'REGISTRY_RELEASE_QUEUE_MAX', 'DAILY_COLLECTED_DAY_PATTERN', 'PICKUP_HEAL_TRIES'].map(name => extractConst(src, name)),
+         'const pendingRegistryReleases = new Map();',
+         extractConst(src, 'RESTORE_INTENTS_KEY'), extractConst(src, 'restoreCancellationInFlight'), extractConst(src, 'restoreRecoveryHolds'), extractConst(src, 'RESTORE_RECOVERY_REQUIRED_TEXT'),
+         extractConst(src, 'ZTO_STATUS_STORE_KEY'), extractConst(src, 'ZTO_STATUS_TTL_MS'),
 diff --git a/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts b/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts
-index 1241101..c6b1767 100644
+index 1241101..eae8ea3 100644
 --- a/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts
 +++ b/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts
 @@ -125,7 +125,7 @@ it.each(['birth', 'restore', 'membership-add', 'membership-remove', 'duplicate',
@@ -416,7 +480,84 @@ index 1241101..c6b1767 100644
  });
  
  it.each(['barcodes-true', 'phones-false', 'barcodes-array', 'phones-array'])('foreign reopen ជាមួយ malformed map %s ត្រូវ HOLD មិនយកជាសំណុំទទេ', async kind => {
-@@ -712,7 +716,7 @@ it.each(['scan', 'price', 'malformed-scan', 'malformed-price', 'settled'])('fore
+@@ -607,15 +611,29 @@ it('foreign completion មិនលុប journal បើ add admission ប្រ
+     expect(readPickupJournal()[0].allowedAddKeys).toEqual(['ONE']); expect(readPickupJournal()[0].transitionKnown).not.toBe(true);
+ });
+ 
+-it.each(['whole', 'barcode'])('new close %s បដិសេធ OPEN key ដែល pickup server នៅមាន មុន effects រួចអាច retry ក្រោយ prior state settle', async kind => {
++const closeAction = (kind: string) => () => kind === 'whole' ? toggleCloseStatus('target') : applyBarcodeCloseChange('target', 'ONE', true, { silent: true, showModal: false });
++const syncToast = () => uiState.toasts.some((toast: any) => /Sync.*Refresh/.test(toast.msg));
++// A953 ៖ key ដែលនៅរាប់លើ barcode ដែល server កាន់ថាបើក គ្មាននរណាជំពាក់ (ការបើកវិញរបស់ឧបករណ៍ផ្សេងមិនទាន់សរសេរចំនួន) ➜ ដក key នោះសិន រួចបិទដូចធម្មតា
++it.each(['whole', 'barcode'])('new close %s លើ OPEN key ដែល pickup server នៅរាប់ ➜ ដក key ចាស់ រួចបិទ ហើយរាប់ម្តងគត់', async kind => {
++    tree[PICKUP] = { [DAY]: { pickupRevision: 1, pickupResetEpoch: 0, packagesPickedUp: 1,
++        pickedUpBarcodes: { ONE: '012345678' }, pickedUpPhones: { '012345678': 1 } } }; load();
++    const before = clone(tree);
++    expect(await closeAction(kind)()).toBe(true); expect(readPickupJournal()).toEqual([]); expect(syncToast()).toBe(false);
++    expect(tree[HISTORY].target.barcodes[0].isClosed).toBe(true);
++    expect(tree[PICKUP][DAY]).toMatchObject({ packagesPickedUp: 1, pickedUpBarcodes: { ONE: '012345678' }, pickedUpPhones: { '012345678': 1 } });
++    expect(tree.zoew_daily_revenue_cod_dod).toEqual(before.zoew_daily_revenue_cod_dod); expect(tree.zoew_barcode_registry).toEqual(before.zoew_barcode_registry);
++});
++
++it.each(['whole', 'barcode'])('new close %s បដិសេធ OPEN key បើ server កាន់ barcode នោះបិទរួច (view ចាស់) មុន effects រួចអាច retry ក្រោយ prior state settle', async kind => {
+     tree[PICKUP] = { [DAY]: { pickupRevision: 1, pickupResetEpoch: 0, packagesPickedUp: 1,
+         pickedUpBarcodes: { ONE: '012345678' }, pickedUpPhones: { '012345678': 1 } } }; load();
++    Object.assign(tree[HISTORY].target.barcodes[0], { isClosed: true, closedAt: NOW - 1000 });
+     const before = clone(tree), memory = clone(dataState.scanHistory);
+-    const action = () => kind === 'whole' ? toggleCloseStatus('target') : applyBarcodeCloseChange('target', 'ONE', true, { silent: true, showModal: false });
+-    expect(await action()).toBe(false); expect(tree).toEqual(before); expect(dataState.scanHistory).toEqual(memory); expect(writes).toEqual([]);
+-    expect(readPickupJournal()).toEqual([]); expect(uiState.toasts.some((toast: any) => /Sync.*Refresh/.test(toast.msg))).toBe(true);
++    expect(await closeAction(kind)()).toBe(false); expect(tree).toEqual(before); expect(dataState.scanHistory).toEqual(memory); expect(writes).toEqual([]);
++    expect(readPickupJournal()).toEqual([]); expect(syncToast()).toBe(true);
++    tree[HISTORY].target.barcodes[0].isClosed = false; delete tree[HISTORY].target.barcodes[0].closedAt;
+     tree[PICKUP][DAY] = { pickupRevision: 2, pickupResetEpoch: 0, packagesPickedUp: 0 }; load();
+-    expect(await action()).toBe(true); expect(readPickupJournal()).toEqual([]); expect(tree[PICKUP][DAY].pickedUpBarcodes).toEqual({ ONE: '012345678' });
++    expect(await closeAction(kind)()).toBe(true); expect(readPickupJournal()).toEqual([]); expect(tree[PICKUP][DAY].pickedUpBarcodes).toEqual({ ONE: '012345678' });
+     expect(tree.zoew_daily_revenue_cod_dod).toEqual(before.zoew_daily_revenue_cod_dod); expect(tree.zoew_barcode_registry).toEqual(before.zoew_barcode_registry);
+ });
+ 
+@@ -628,11 +646,24 @@ it('new whole close មិនបដិសេធ unchanged CLOSED sibling ដែ
+     expect(tree[HISTORY].target.barcodes[0].pickupTransition.changes).toBe(1);
+ });
+ 
+-it('new mixed whole close បដិសេធទាំង row បើ OPEN target មួយនៅមាន pickup រួច retry ក្រោយវាបាត់', async () => {
++it('new mixed whole close ៖ OPEN target មួយនៅរាប់ ➜ ដក key នោះតែមួយ រួចបិទទាំង row · sibling បិទនៅរាប់ដដែល', async () => {
+     seed(['ONE', 'TWO']); tree[HISTORY].target.barcodes[1].isClosed = true; tree[HISTORY].target.barcodes[1].closedAt = NOW - 1000;
+     tree[PICKUP] = { [DAY]: { pickupRevision: 1, pickupResetEpoch: 0, packagesPickedUp: 2,
+         pickedUpBarcodes: { ONE: '012345678', TWO: '012345678' }, pickedUpPhones: { '012345678': 2 } } }; load();
++    const days: any[] = [], api = firebaseState.fb as any, transaction = api.runTransaction;
++    api.runTransaction = async (ref: any, updater: any, options: any) => { const result = await transaction(ref, updater, options); if (ref.path === PICKUP + '/' + DAY) days.push(Object.keys(tree[PICKUP][DAY].pickedUpBarcodes || {})); return result; };
++    expect(await toggleCloseStatus('target')).toBe(true); expect(readPickupJournal()).toEqual([]);
++    expect(days[0]).toEqual(['TWO']); expect(tree[PICKUP][DAY].packagesPickedUp).toBe(2);
++    expect(tree[HISTORY].target.barcodes.every((barcode: any) => barcode.isClosed)).toBe(true); expect(tree[HISTORY].target.barcodes[0].pickupTransition.changes).toBe(1);
++});
++
++it('new mixed whole close បដិសេធទាំង row បើ server កាន់ target មួយបិទរួច (view ចាស់) រួច retry ក្រោយវាបាត់', async () => {
++    seed(['ONE', 'TWO']); tree[HISTORY].target.barcodes[1].isClosed = true; tree[HISTORY].target.barcodes[1].closedAt = NOW - 1000;
++    tree[PICKUP] = { [DAY]: { pickupRevision: 1, pickupResetEpoch: 0, packagesPickedUp: 2,
++        pickedUpBarcodes: { ONE: '012345678', TWO: '012345678' }, pickedUpPhones: { '012345678': 2 } } }; load();
++    Object.assign(tree[HISTORY].target.barcodes[0], { isClosed: true, closedAt: NOW - 1000 });
+     const before = clone(tree); expect(await toggleCloseStatus('target')).toBe(false); expect(tree).toEqual(before); expect(writes).toEqual([]); expect(readPickupJournal()).toEqual([]);
++    tree[HISTORY].target.barcodes[0].isClosed = false; delete tree[HISTORY].target.barcodes[0].closedAt;
+     tree[PICKUP][DAY] = { pickupRevision: 2, pickupResetEpoch: 0, packagesPickedUp: 1, pickedUpBarcodes: { TWO: '012345678' }, pickedUpPhones: { '012345678': 1 } }; load();
+     expect(await toggleCloseStatus('target')).toBe(true); expect(tree[PICKUP][DAY].packagesPickedUp).toBe(2); expect(readPickupJournal()).toEqual([]);
+ });
+@@ -649,6 +680,7 @@ it('new admission gate មិនរារាំង reopen ឬ close ថ្មី
+ 
+ it('unpromoted pickup អាចបន្ថែមតែ metadata មុន new admission refusal មិនប្ដូរអាជីវកម្ម', async () => {
+     tree[PICKUP] = { [DAY]: { packagesPickedUp: 1, pickedUpBarcodes: { ONE: '012345678' }, pickedUpPhones: { '012345678': 1 } } }; load();
++    Object.assign(tree[HISTORY].target.barcodes[0], { isClosed: true, closedAt: NOW - 1000 });
+     const before = clone(tree); expect(await toggleCloseStatus('target')).toBe(false);
+     before[PICKUP][DAY].pickupRevision = 1; before[PICKUP][DAY].pickupResetEpoch = 0;
+     expect(tree).toEqual(before); expect(writes).toEqual([PICKUP + '/' + DAY]); expect(readPickupJournal()).toEqual([]);
+@@ -673,6 +705,7 @@ it('new admission refusal មិនលុប started unknown journal ចាស
+ it('new admission refusal រក្សា prepared journal បើ local remove បរាជ័យ និងមិនចាប់ផ្ដើម effects', async () => {
+     tree[PICKUP] = { [DAY]: { pickupRevision: 1, pickupResetEpoch: 0, packagesPickedUp: 1,
+         pickedUpBarcodes: { ONE: '012345678' }, pickedUpPhones: { '012345678': 1 } } }; load();
++    Object.assign(tree[HISTORY].target.barcodes[0], { isClosed: true, closedAt: NOW - 1000 });
+     const before = clone(tree), remove = vi.spyOn(appLocalStore, 'removeItem').mockImplementation(() => { throw new Error('storage unavailable'); });
+     try {
+         expect(await toggleCloseStatus('target')).toBe(false); expect(tree).toEqual(before); expect(writes).toEqual([]);
+@@ -712,7 +745,7 @@ it.each(['scan', 'price', 'malformed-scan', 'malformed-price', 'settled'])('fore
      expect(tree.zoew_daily_revenue_cod_dod).toEqual(money); expect(tree.zoew_barcode_registry).toEqual(registry);
  });
  
@@ -425,7 +566,7 @@ index 1241101..c6b1767 100644
      seed(['ONE', 'TWO']); await offlineClose('barcode');
      firebaseState.auth.currentUser = { uid: 'foreign-user' } as any; firebaseState.authGeneration++; load();
      expect(await toggleCloseStatus('target')).toBe(true);
-@@ -727,14 +731,13 @@ it.each(['price', 'malformed-price', 'settled'])('foreign group merge ៖ siblin
+@@ -727,14 +760,13 @@ it.each(['price', 'malformed-price', 'settled'])('foreign group merge ៖ siblin
      const updates: any[] = [], api = firebaseState.fb as any, originalUpdate = api.update;
      api.update = (ref: any, patch: any) => { updates.push({ path: ref.path, patch: clone(patch) }); return originalUpdate(ref, patch); };
      const before = clone(tree); await resumePickupIntents();
@@ -441,7 +582,7 @@ index 1241101..c6b1767 100644
  });
  
  it.each(['unknown', 'applied', 'reopen', 'legacy', 'malformed-plan', 'malformed-admission', 'admitted', 'owner', 'uid', 'scope', 'stage'])('original abort %s មិនផ្ដល់សិទ្ធិលុប journal', async kind => {
-@@ -951,9 +954,9 @@ function foreignReceipt(barcode: any, intent: string, closed: boolean, at: numbe
+@@ -951,9 +983,9 @@ function foreignReceipt(barcode: any, intent: string, closed: boolean, at: numbe
          closed, closedAt: closed ? at : 0, epoch: 0, changes: 1, scanDate: DAY, scope: 'https://proof-test.firebaseio.com' };
  }
  
@@ -453,7 +594,7 @@ index 1241101..c6b1767 100644
      const target = tree[HISTORY].target;
      foreignReceipt(target.barcodes.find((b: any) => b.code === 'TWO'), 'pk_foreign_two', true, NOW + 1000);
      if (!proof) {
-@@ -968,17 +971,16 @@ it.each([[true], [false]])('A565 ៖ whole close ដាច់ក្រោយ cra
+@@ -968,17 +1000,16 @@ it.each([[true], [false]])('A565 ៖ whole close ដាច់ក្រោយ cra
      api.get = async (ref: any) => { if (ref.path === HISTORY || ref.path === 'zoew_recently_deleted_cod_dod') rootReads++; return get0(ref); };
      await resumePickupIntents();
      expect(clone({ history: tree[HISTORY], pickup: tree[PICKUP], money: tree.zoew_daily_revenue_cod_dod, registry: tree.zoew_barcode_registry })).toEqual(before);
@@ -475,7 +616,7 @@ index 1241101..c6b1767 100644
      const row = tree[HISTORY].target, one = row.barcodes[0];
      foreignReceipt(one, 'pk_foreign_one', true, NOW + 1000);
      tree.zoew_recently_deleted_cod_dod = { copy: { ...clone(row), id: 'copy', isFromDeletion: true, trashReason: 'pickup', trashMode: 'cookie', deletedAt: NOW + 5000, trashGeneration: 1,
-@@ -990,7 +992,7 @@ it('បិទ Barcode ពេលដាច់បណ្តាញ · ឧបករណ
+@@ -990,7 +1021,7 @@ it('បិទ Barcode ពេលដាច់បណ្តាញ · ឧបករណ
      const before = clone(roots.map((root) => tree[root]));
      for (let i = 0; i < 2; i++) await resumePickupIntents();
      expect(roots.map((root) => tree[root])).toEqual(before);
@@ -485,7 +626,7 @@ index 1241101..c6b1767 100644
  });
  
 diff --git a/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts b/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
-index 2176b12..1e54aef 100644
+index 2176b12..3503151 100644
 --- a/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
 +++ b/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
 @@ -710,7 +710,7 @@ it('A737 control ៖ the close landed (pickup write hung) · another device Dele
@@ -564,7 +705,7 @@ index 2176b12..1e54aef 100644
      expect(getAt(PICKUP)).toEqual(before[PICKUP]);
  });
  
-@@ -1342,3 +1346,377 @@ it('A745 ៖ whole-row close never landed · another device closes one barcode 
+@@ -1342,3 +1346,497 @@ it('A745 ៖ whole-row close never landed · another device closes one barcode 
      expect(pickupKeys()).toEqual([]);
      expect(CODES.map(mirrorHolds), 'កញ្ចប់ដែលឧបករណ៍ផ្សេងបិទរក្សា mirror · កញ្ចប់បើកគ្មាន').toEqual([false, true, false]);
  });
@@ -941,4 +1082,124 @@ index 2176b12..1e54aef 100644
 +    await resumeNow();
 +    expect(pickup.readPickupJournal()).toEqual([]);
 +    expect(pickupKeys()).toEqual(keysOf(CODES[1], CODES[2]));
++});
++
++/*
++ * A953 (lab closestuck on the real app, both backends) ៖ phone A reopened a parcel; the row changed but the count write never went out and
++ * its page died. Until phone A came back, every other phone was refused when the customer took that parcel («⏳ ស្ថានភាព និងស្ថិតិយក …»):
++ * the parcel is open while its key is still counted. A key counted for a parcel the server holds open is owed by nobody ➜ the closing
++ * phone removes it first (revision compared, lists read after the day) and then closes as usual. The refusal stays when the server says
++ * the parcel is closed, when it cannot be read, or when the removal is refused.
++ */
++const setAside = () => {
++    const kept = pickup.readPickupJournal();
++    kept.forEach((entry) => appLocalStore.removeItem(pickup.PICKUP_JOURNAL_V2_PREFIX + entry.id));
++    pickup.pickupIntentsLive.clear();
++    return kept;
++};
++async function reopenLandsCountLost(code: string | null) {
++    seedItem(ID, CODES, CODES);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.hang = [PICKUP + '/'];
++    lab.ackLost = [HISTORY + '/' + ID];
++    if (code) void applyBarcodeCloseChange(ID, code, false, {});
++    else void toggleCloseStatus(ID);
++    await sleep(60);
++    expect(rowState(), 'លក្ខខណ្ឌមុន ៖ ការបើកវិញចុះ server').toEqual(CODES.map((c) => [c, code !== null && c !== code]));
++    expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ key នៅរាប់').toEqual(KEYS);
++    lab.hang = [];
++    lab.ackLost = [];
++    firebaseState.authGeneration++;
++    const phoneA = setAside();
++    expect(phoneA).toHaveLength(1);
++    loadViewsFromServer();
++    return phoneA;
++}
++const refusedText = () => uiState.toasts.some((toast: any) => /មិនទាន់ត្រូវគ្នា/.test(toast.msg));
++
++it.each<[string, string | null, () => Promise<any>]>([
++    ['one parcel', CODES[0], () => applyBarcodeCloseChange(ID, CODES[0], true, {})],
++    ['one parcel of a row reopened as a whole', null, () => applyBarcodeCloseChange(ID, CODES[1], true, {})],
++    ['the whole row', null, () => toggleCloseStatus(ID)],
++    ['the rest of the row', CODES[2], () => toggleCloseStatus(ID)]
++])('A953 ៖ phone A reopened and lost its count write · phone B closes %s ➜ closed and counted once, the money follows; phone A comes back ➜ nothing moves', async (_name, reopened, close) => {
++    const phoneA = await reopenLandsCountLost(reopened);
++    expect(await close()).toBe(true);
++    await sleep(30);
++    const closed = CODES.filter((_c, i) => rowState()[i][1]);
++    expect(closed.length).toBeGreaterThan(0);
++    expect(refusedText()).toBe(false);
++    expect(pickup.readPickupJournal()).toEqual([]);
++    closed.forEach((code) => expect(pickupKeys()).toContain(key(code)));
++    pickup.writePickupJournal(phoneA);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(...closed));
++    expect(pickupCount()).toBe(closed.length);
++    expect((getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones).toEqual({ [PHONE]: closed.length });
++    expect(mirrorKeys()).toEqual(closed);
++});
++
++it('A953 control ៖ this phone still shows the parcel open, the server holds it closed ➜ refused as before, nothing is written', async () => {
++    const phoneA = await reopenLandsCountLost(CODES[0]);
++    closeElsewhere(CODES[0]);
++    const before = clone(lab.store);
++    expect(await applyBarcodeCloseChange(ID, CODES[0], true, {})).toBe(false);
++    expect(refusedText()).toBe(true);
++    expect(lab.store).toEqual(before);
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(phoneA).toHaveLength(1);
++});
++
++it('A953 control ៖ the lists cannot be read ➜ refused, nothing is written, no journal stays', async () => {
++    await reopenLandsCountLost(CODES[0]);
++    lab.getGate = (path: string) => (path === HISTORY || path === TRASH ? Promise.reject(new Error('network')) : null);
++    const before = clone(lab.store);
++    expect(await applyBarcodeCloseChange(ID, CODES[0], true, {})).toBe(false);
++    expect(lab.store).toEqual(before);
++    expect(pickup.readPickupJournal()).toEqual([]);
++});
++
++it('A953 control ៖ the removal of the stale key is refused ➜ refused as before, the row stays open', async () => {
++    await reopenLandsCountLost(CODES[0]);
++    lab.txGate = (path: string) => (path === PICKUP + '/' + DAY ? Promise.reject(new Error('network')) : null);
++    const before = clone(lab.store);
++    expect(await applyBarcodeCloseChange(ID, CODES[0], true, {})).toBe(false);
++    expect(refusedText()).toBe(true);
++    expect(lab.store).toEqual(before);
++    expect(pickup.readPickupJournal()).toEqual([]);
++});
++
++it('A953 ៖ the count write of phone A arrives while phone B looks ➜ phone B closes all the same', async () => {
++    await reopenLandsCountLost(CODES[0]);
++    let landed = false;
++    lab.getGate = (path: string) => {
++        if (path !== TRASH || landed) return null;
++        landed = true;
++        const day = getAt(PICKUP + '/' + DAY), metadata = pickup.pickupMetadata(day), set = { ...day.pickedUpBarcodes };
++        delete set[key(CODES[0])];
++        setAt(PICKUP + '/' + DAY, { ...day, pickedUpBarcodes: set, packagesPickedUp: 2, pickedUpPhones: { [PHONE]: 2 }, pickupRevision: metadata.revision + 1, pickupResetEpoch: metadata.epoch });
++        return null;
++    };
++    expect(await applyBarcodeCloseChange(ID, CODES[0], true, {})).toBe(true);
++    await sleep(30);
++    expect(landed, 'លក្ខខណ្ឌមុន').toBe(true);
++    expect(pickupKeys()).toEqual(KEYS);
++    expect(pickupCount()).toBe(KEYS.length);
++});
++
++it('A953 cost ៖ an ordinary close, and a whole close beside a counted closed parcel, read no whole list', async () => {
++    seedItem(ID, CODES, [CODES[2]]);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    const roots: string[] = [];
++    lab.getGate = (path: string) => { if (path === HISTORY || path === TRASH) roots.push(path); return null; };
++    expect(await applyBarcodeCloseChange(ID, CODES[0], true, {})).toBe(true);
++    await sleep(30);
++    loadViewsFromServer();
++    expect(await toggleCloseStatus(ID)).toBe(true);
++    await sleep(30);
++    expect(roots).toEqual([]);
++    expect(pickupKeys()).toEqual(KEYS);
 +});

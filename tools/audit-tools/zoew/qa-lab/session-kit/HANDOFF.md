@@ -32,9 +32,9 @@
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | the commit «A957–A960» on top of `f4a95a3` (read it with `git log -3 origin/claude/qa-second-pass`) — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A960**; next free id **A961**. `session-kit/wip.patch` holds whatever is not committed |
+| PR 510 head (`claude/qa-second-pass`) | `ec53c7c` or newer (read it with `git log -3 origin/claude/qa-second-pass`) — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A964**; next free id **A965**. `session-kit/wip.patch` holds whatever is not committed |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
-| CI | `f4a95a3`: all four workflows green (Audit `51791048513`). `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow` and `static-checker-contracts.test.ts` by hand after every change of `domain/pickup.ts`. A new test file needs a line in `tools/audit-tools/repository-file-coverage.json` and in the index of `docs/HISTORY.md` |
+| CI | `90ba8f3`: all four workflows green (Audit `51821351131`); `ec53c7c`: Audit `51828347347`, F03 `51828347477`, Registration `51828347464`, Android build `51828347392`. `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow` and `static-checker-contracts.test.ts` by hand after every change of `domain/pickup.ts`. A new test file needs a line in `tools/audit-tools/repository-file-coverage.json` and in the index of `docs/HISTORY.md` |
 | Clean rounds | **0 of 2** |
 | Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge. Save it with `bash $Q/savekit.sh` and then `bash $S/labwf/backup.sh "<Khmer message>"` |
 | Other work of the owner's account | two scheduled tasks belong to another session: leave them |
@@ -52,11 +52,19 @@ New labs: `forget` · `asktwo` · `lockkill` · `khfind` (`LAB_DEVICES=…`), `h
 - A959: a session ended by another tab or by the server said nothing on a Firebase shop and two contradictory things for an expired or closed Supabase shop ➜ `closeOpenSession()` ➜ `explainSessionEnd()` in `features/session.ts`, once. Lab `whyout.mjs` firebase 11/11, supabase 23/23. Residual: a Firebase account closed before the page starts gives no message (the next sign-in does).
 - A960: messages that came while the page was hidden were gone unread after 3 s ➜ `toastsUnseen()` in `ui/toast.ts`; news about the connection of this moment (`momentary`) never waits. Lab `hidden.mjs` 14/14 on both backends.
 
+**A961–A964 are finished and pushed.**
+- A961: the APK's «🔔» said «✅ on» while the phone blocked the app's notifications ➜ `DeviceInfoPlugin.notifications()` (Java: a new APK must be installed); proven on real Android 10–16 through Actions (`notif-emu.sh`).
+- A962/A963: first column of the parcel list (head «ល.រ» and wide 3–4-digit numbers broke into two lines). Sizes are registered lengths at `:root` (⛔ never `vw` on the rows: a keyboard resize then restyles every row; `perf-check` caught it). Safari cuts a table cell to whole pixels ➜ limits a little lower and the guard uses whole-pixel cells. Lab `firstcol.mjs` (all engines), `LAB_BARS=1` = classic scroll bars.
+- A964: the wrapped line of «ចងចាំពាក្យសម្ងាត់…» was centred. Lab `wrapcentre.mjs` (172 looks): only place.
+- Tests that depended on machine speed: `history-reading-place-browser`, `chrome-autohide-intent` (virtual clock), `pickup-reopen-delete-race` (counts timer turns), `second-tap-browser` (waits in the page's clock). Tool: `python3 $Q/freeze.py <tree> <pause ms> <every ms> <test files…>` stops all processes of its own Vitest run again and again; `$Q/changed-tests.txt` = the 132 changed test files; last round 4838 green.
+- Actions round k (48 jobs) and l (35 jobs, run `51828346643`): `$S/labwf/round-{k,l}.txt`. Open question: `hidden firefox supabase` once missed the message of a closed parcel (locally never) ➜ round l repeats it with notes.
+- Android WebView 109/113 + Play services restart kills the app's process («dependency died»): not ZoeW, in HISTORY part 2.
+
 ### What remains, in this order
 
-1. Read CI of the head. Tick the CI line in the PR text (`$Q/body-new.md` ➜ `.json`, `gh api -X PATCH repos/mengsroy-h/zoe-system/pulls/510 --input $Q/body-new.json`).
-2. A932 lab (above). Rebuild the lab copies after every change of the app (`bash $Q/build.sh`).
-3. The list «Candidates formerly marked "owner decision"» in section 6: the owner no longer wants to be asked. Take them one by one: measure, research the effect on daily use, then fix what is a fault, or write down why it stays. Money business rules and the automatic clean-up times are not faults: leave them. Strongest candidates: a restore entry that can never be proven keeps the navbar «⏳ …» for good on that device · text colours below 4.5:1 · a signed-out device cannot reach Config · no progress sign on Clear-all and Reset · five scans on the PIN box use up the five PIN tries.
+1. Read CI of the head and round l. Update the PR text (A933–A964 are missing there; `$S/pr-body-current.md`, `gh api -X PATCH repos/mengsroy-h/zoe-system/pulls/510 --input <json>`).
+2. Read the checkers and tests of the PR diff once more as if wrong (171 files; list with `git diff --stat origin/main...HEAD -- tools/audit-tools`).
+3. More storm seeds on both backends, storm 701 again on the final build. The former «owner decision» candidates are all measured: what stays is named in section 6 and in the final report.
 4. QA areas not finished: features the labs have not reached (`$Q/left-9b.txt`) · Android copy (`droid`) · two tabs · hardware scanner on three engines · many-day shop (`days` seeds 103, 107, 108, 111) · camera on Safari, with a control lab for the pretend camera that freezes · money and barcodes on both backends (`race`, `books`, `storm`, `live`, `slow`, `LAB_RTT=300`, `LAB_TABS=1`) · coverage on one build plus the table "tested / not yet" · pictures of every window (small, large, landscape, dark) read by eye · `turn`, `touch`, `pages`, `stack`, `overbell`, `circle`, `clicktab`, `twice`.
 5. `bash $Q/related.sh final` = every Vitest file related to the whole PR (not redone since A925).
 6. **Two consecutive clean rounds on one unchanged head**: whole diff reread as if wrong · money and barcode flows on Firebase and Supabase · labs on Chrome, Safari, Firefox (GitHub Actions: `$S/labwf`, lists `round-f.txt` + `round-g/h/i.txt`) and the APK copy · every CI job green. Any fix ➜ back to 0.

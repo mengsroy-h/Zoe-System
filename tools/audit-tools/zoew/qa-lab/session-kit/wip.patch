@@ -83,6 +83,116 @@ index 7e3a3f7..030671f 100644
      entryListEmpty: false,
      entryListEmptyText: '',
      lockerListEmpty: false,
+diff --git a/ZoeW/src/domain/collected.ts b/ZoeW/src/domain/collected.ts
+index df76395..658c3d0 100644
+--- a/ZoeW/src/domain/collected.ts
++++ b/ZoeW/src/domain/collected.ts
+@@ -16,7 +16,7 @@ import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
+ import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
+ import { refreshCurrentHistoryView } from '../ui/history-refresh';
+ import { askInApp } from '../ui/ask';
+-import { showToast } from '../ui/toast';
++import { showToast, startJobToast } from '../ui/toast';
+ import { parseParcelNumber } from './parcel-number';
+ import type { CollectedAmount, CollectedMark, CollectedMarkBatch } from './statistics';
+ import { PICKUP_RESET_PENDING_TEXT, PICKUP_RESET_UNAVAILABLE_TEXT, pickupResetPendingState, runPickupResetBatch } from '../services/pickup-reset';
+@@ -487,7 +487,13 @@ export function revertPickupMarks(applied, truthMarks?, refreshFromServer = fals
+     return Object.assign({}, applied, { commit: commit, pickupCommit: undefined, marks: undefined, reverted: true });
+ }
+ 
++function toldPickupResetRuns() {
++    if (dataState.pickupResetInFlight) showToast('⏳ Reset មុនកំពុងដំណើរការ — សូមរង់ចាំវាចប់សិន។');
++    return dataState.pickupResetInFlight;
++}
++
+ export function requestPinBeforeResetPickup() {
++    if (toldPickupResetRuns()) return;
+     requestPinBeforeConfig(resetPickupStats, 'resetPickup');
+ }
+ 
+@@ -502,7 +508,7 @@ function applyPickupResetSnapshot(dateKey, result) {
+ }
+ 
+ export async function resetPickupStats() {
+-    if (dataState.pickupResetInFlight) return;
++    if (toldPickupResetRuns()) return;
+     const resetScope = liveShopScope();
+     const resetUid = firebaseState.auth?.currentUser?.uid;
+     const pendingState = resetScope && resetUid ? pickupResetPendingState(resetScope, resetUid) : '';
+@@ -557,11 +563,18 @@ export async function resetPickupStats() {
+         && resetAuthGeneration === firebaseState.authGeneration && resetScope === liveShopScope() && resetUid === firebaseState.auth?.currentUser?.uid;
+     dataState.pickupResetInFlight = true;
+     let result;
++    let resetDays = 0;
++    const progress = () => `⏳ កំពុង Reset ${resetDays}/${targetDates.length} ថ្ងៃ...`;
++    const job = startJobToast(progress());
+     try {
+         result = await runPickupResetBatch(targetDates, resetIsCurrent, (dateKey, saved) => {
+-            if (resetIsCurrent()) applyPickupResetSnapshot(dateKey, saved);
++            if (!resetIsCurrent()) return;
++            applyPickupResetSnapshot(dateKey, saved);
++            resetDays++;
++            job.step(progress());
+         });
+     } finally {
++        job.end();
+         if (resetIsCurrent()) dataState.pickupResetInFlight = false;
+     }
+     if (!resetIsCurrent()) return;
+diff --git a/ZoeW/src/features/clear-history.ts b/ZoeW/src/features/clear-history.ts
+index 044d4ae..507591f 100644
+--- a/ZoeW/src/features/clear-history.ts
++++ b/ZoeW/src/features/clear-history.ts
+@@ -17,7 +17,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
+ import { CLEAR_HISTORY_CLAIM_LEASE_MS, activeClearHistoryClaims } from '../ui/history-render';
+ import { getFilteredDataByDate } from '../ui/more-menu';
+ import { askInApp } from '../ui/ask';
+-import { showToast } from '../ui/toast';
++import { showToast, startJobToast } from '../ui/toast';
+ import { itemHasLiveTrashClaim } from '../domain/trash-claim';
+ import type { ParcelRow } from '../domain/parcel';
+ import type { BackendFinalization } from '../services/backend-types';
+@@ -227,12 +227,18 @@ export async function deleteBesideTakenTrashSlot(id, token, mode = getManualZtoT
+     throw new Error('CLEAR_HISTORY_DELETE_FAILED');
+ }
+ 
++function toldClearHistoryRuns() {
++    if (dataState.clearHistoryInFlight) showToast('⏳ ការលុបមុនកំពុងដំណើរការ — សូមរង់ចាំវាចប់សិន។');
++    return dataState.clearHistoryInFlight;
++}
++
+ export function requestPinBeforeClearHistory() {
++    if (toldClearHistoryRuns()) return;
+     requestPinBeforeConfig(clearHistory, 'clearHistory');
+ }
+ 
+ export async function clearHistory() {
+-    if (dataState.clearHistoryInFlight) return;
++    if (toldClearHistoryRuns()) return;
+     const filterLabel = getCurrentFilterLabel();
+     const clearedItems = getFilteredDataByDate();
+     const clearedIds = clearedItems.map(item => item.id).filter(Boolean);
+@@ -266,9 +272,12 @@ export async function clearHistory() {
+     let blockedCount = 0;
+     let failedCount = 0;
+     let stalled = false;
++    const progress = () => `⏳ កំពុងលុប ${clearedCount + blockedCount + failedCount}/${clearedIds.length} ធាតុ...`;
++    const job = startJobToast(progress());
+     try {
+         for (const id of clearedIds) {
+             if (!clearIsCurrent()) return;
++            job.step(progress());
+             const previous = activeClearHistoryClaims.get(id);
+             const retained = clearTokenOwners.get(id);
+             const token = previous && retained?.token === previous && trashGenerationOwnerCurrent(retained.owner) ? previous : generateClearHistoryClaimToken();
+@@ -319,6 +328,7 @@ export async function clearHistory() {
+             showToast(`⚠️ លុបទិន្នន័យក្នុងតម្រង «${filterLabel}» មិនបានជោគជ័យ! ទិន្នន័យនៅរក្សាទុកដោយសុវត្ថិភាព ហើយអាចសាកល្បងម្តងទៀតបាន។`);
+         }
+     } finally {
++        job.end();
+         if (clearHistoryRun === clearOwner) { clearHistoryRun = null; dataState.clearHistoryInFlight = false; }
+     }
+ }
 diff --git a/ZoeW/src/features/daily-stats.ts b/ZoeW/src/features/daily-stats.ts
 index 13f3f6e..05bb3dc 100644
 --- a/ZoeW/src/features/daily-stats.ts
@@ -363,6 +473,74 @@ index e02f736..81c64f7 100644
  
      uiState.historyView = dataToRender;
      uiState.historyRenderSeq = uiState.historyRenderSeq + 1;
+diff --git a/ZoeW/src/ui/toast.ts b/ZoeW/src/ui/toast.ts
+index 2a48d85..53605bd 100644
+--- a/ZoeW/src/ui/toast.ts
++++ b/ZoeW/src/ui/toast.ts
+@@ -35,6 +35,8 @@ export const TOAST_LIFETIME_MS = 3000;
+ 
+ export const TOAST_LIVE_LIMIT_MS = 20000;
+ 
++export const JOB_TOAST_DELAY_MS = 700;
++
+ export const TOAST_STALLED_MS = 5000;
+ 
+ export const TOAST_STALLED_SUFFIX = ' — យូរជាងធម្មតា App នៅព្យាយាមបន្ត';
+@@ -133,7 +135,7 @@ export function dropOldestToast(_container?) {
+     let victim = null;
+     for (let k = 0; k < order.length && !victim; k++) {
+         for (let i = 0; i < list.length; i++) {
+-            if (list[i].live !== null || list[i].kind !== order[k]) continue;
++            if (list[i].live !== null || list[i].job || list[i].kind !== order[k]) continue;
+             victim = list[i];
+             break;
+         }
+@@ -193,6 +195,35 @@ export function reannounceOrShowToast(msg) {
+     return showToast(msg);
+ }
+ 
++export function startJobToast(text) {
++    let id = null;
++    let ended = false;
++    const draw = () => {
++        if (toastItem(id)) { paintToast(id, text, 'info'); return; }
++        id = showToast(text, 'info');
++        toastItem(id).job = true;
++        clearToastTimer(id);
++        heldToastDelays.delete(id);
++    };
++    const delay = setTimeout(draw, JOB_TOAST_DELAY_MS);
++    return {
++        step(next) {
++            text = next;
++            if (id !== null && !ended) draw();
++        },
++        end() {
++            if (ended) return;
++            ended = true;
++            clearTimeout(delay);
++            const item = toastItem(id);
++            if (!item) return;
++            item.show = false;
++            uiState.touch();
++            setTimeout(() => removeToastItem(id), 300);
++        }
++    };
++}
++
+ let liveSuccessAnnounced = 0;
+ 
+ export function liveSuccessCount() {
+diff --git a/ZoeW/src/ui/view-types.ts b/ZoeW/src/ui/view-types.ts
+index 7b5409f..a435e77 100644
+--- a/ZoeW/src/ui/view-types.ts
++++ b/ZoeW/src/ui/view-types.ts
+@@ -47,4 +47,5 @@ export interface ToastView {
+     kind: ToastKind;
+     show: boolean;
+     live: string | null;
++    job?: boolean;
+ }
 diff --git a/tools/audit-tools/connection-state-fuzz-test.js b/tools/audit-tools/connection-state-fuzz-test.js
 index c67a738..c272e94 100644
 --- a/tools/audit-tools/connection-state-fuzz-test.js
@@ -389,6 +567,18 @@ index 03791ab..97a9281 100644
      'dbListenerViewIsStale', 'anyDbListenerViewIsStale',
      'renderCollectedStatsView', 'collectedCloserLabel', 'collectedClosersOfDay', 'collectedCloserOf', 'deviceCloserKey', 'barcodeEntriesOf'];
  const missing = WANT.filter((n) => !sliceFn(SRC, n));
+diff --git a/tools/audit-tools/db-stall-guard-test.js b/tools/audit-tools/db-stall-guard-test.js
+index cf9cdfb..69a7da7 100644
+--- a/tools/audit-tools/db-stall-guard-test.js
++++ b/tools/audit-tools/db-stall-guard-test.js
+@@ -348,6 +348,7 @@ function runResetPickup(mode, opts) {
+         firebaseConfig: config, crypto: webcrypto, TextEncoder, URL, txRestUrl: () => '',
+         confirm: () => true, askInApp: async () => true,
+         showToast: (m) => toasts.push(String(m)),
++        startJobToast: () => ({ step() {}, end() {} }),
+         refreshCurrentHistoryView: () => {},
+         getCurrentFilterLabel: () => 'ថ្ងៃនេះ',
+         countPickedUpCustomers: (b) => (b && b.pickedUpPhones) ? Object.keys(b.pickedUpPhones).length : 0,
 diff --git a/tools/audit-tools/empty-state-truth-test.js b/tools/audit-tools/empty-state-truth-test.js
 index f880af1..5905b41 100644
 --- a/tools/audit-tools/empty-state-truth-test.js
@@ -419,6 +609,27 @@ index f880af1..5905b41 100644
          isDatabaseInitialized: state.opened !== false,
          dbListenerPendingPaths: new Set(state.pending || []),
          dbListenerFailedPaths: new Set(state.failed || []), dbListenerReportedFailures: new Set(),
+diff --git a/tools/audit-tools/pickup-reset-test.js b/tools/audit-tools/pickup-reset-test.js
+index a0ad389..88a63eb 100644
+--- a/tools/audit-tools/pickup-reset-test.js
++++ b/tools/audit-tools/pickup-reset-test.js
+@@ -79,7 +79,7 @@ ok('JSX (ZoeW/src/app) មិនទទេ (>= 400 បន្ទាត់)', HTML.
+ 
+ const REQUIRED_FNS = [
+     'getFilterTargetDateKey', 'getPickupResetTargetDates', 'getCurrentFilterLabel',
+-    'countPickedUpCustomers', 'resetPickupStats', 'requestPinBeforeResetPickup',
++    'countPickedUpCustomers', 'toldPickupResetRuns', 'resetPickupStats', 'requestPinBeforeResetPickup',
+     'moreMenuResetPickup', 'collectPickupMarks',
+     'pickupBarcodeKey', 'barcodeRegistryKey', 'pickupSetSize', 'ledgerNumber',
+     'getPickupPhoneKey', 'updateDailyScheduleStats', 'pickupStatsAreMeasurable', 'dbListenerViewIsStale'
+@@ -210,6 +210,7 @@ function makeCtx(opts) {
+         clearTimeout,
+         askInApp: async () => (opts.confirmResult !== false),
+         showToast: (m) => toasts.push(m),
++        startJobToast: () => ({ step() {}, end() {} }),
+         refreshCurrentHistoryView: () => { sandbox.__refreshed = (sandbox.__refreshed || 0) + 1; },
+         getServerNow: () => NOW,
+         getServerClockBounds: () => ({ estimateMs: NOW, lowerMs: NOW, upperMs: NOW }),
 diff --git a/tools/audit-tools/stats-screen-agreement-test.js b/tools/audit-tools/stats-screen-agreement-test.js
 index 16485a5..9006899 100644
 --- a/tools/audit-tools/stats-screen-agreement-test.js
@@ -444,6 +655,65 @@ index 06f22bf..8339027 100644
   sliceFn(src, 'sanitizePhoneNumber'),
   sliceFn(src, 'normalizePhoneDigits'),
   sliceFn(src, 'phoneQueryDigits'),
+diff --git a/tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts b/tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts
+index 75473b0..4dca8ea 100644
+--- a/tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts
++++ b/tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts
+@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
+ import { getServerNow, resetServerClock } from '../../../../ZoeW/src/core/clock';
+ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
+-import { clearHistory, claimHistoryItemForClear } from '../../../../ZoeW/src/features/clear-history';
++import { clearHistory, claimHistoryItemForClear, requestPinBeforeClearHistory, resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
+ import { getZtoTrashMode } from '../../../../ZoeW/src/features/lookup-config';
+ import { activeClearHistoryClaims } from '../../../../ZoeW/src/ui/history-render';
+ 
+@@ -258,6 +258,45 @@ describe('«លុបទាំងអស់» ៖ slot ធុងសំរាម
+     }, 30000);
+ });
+ 
++describe('«លុបទាំងអស់» ជាច្រើនធាតុ ៖ អ្នកប្រើឃើញថាការងារកំពុងដើរ', () => {
++    const slow = (ms: number) => {
++        const sdk = firebaseState.fb as any;
++        for (const name of ['runTransaction', 'update']) { const run = sdk[name]; sdk[name] = async (...args: any[]) => { await new Promise((resolve) => setTimeout(resolve, ms)); return run(...args); }; }
++    };
++    beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
++    afterEach(() => { vi.useRealTimers(); });
++    const wait = async (ms: number) => { for (let i = 0; i < ms; i += 50) { await vi.advanceTimersByTimeAsync(50); await new Promise((resolve) => setImmediate(resolve)); } };
++    const running = () => toastTexts().filter((t) => t.startsWith('⏳ កំពុងលុប'));
++
++    it('រាប់ធាតុដែលរួច · ចុចម្តងទៀត ➜ ប្រាប់ថាកំពុងដើរ មិនសួរ PIN ឡើងវិញ · ចប់ ➜ សល់តែលទ្ធផល', async () => {
++        install([itemOf(ID, 'C', 7), itemOf(ID2, 'E', 4)], {}); slow(900);
++        const run = clearHistory();
++        await wait(1000);
++        expect(dataState.clearHistoryInFlight).toBe(true);
++        expect(running()).toEqual(['⏳ កំពុងលុប 0/2 ធាតុ...']);
++        requestPinBeforeClearHistory();
++        expect(uiState.modalStack).toEqual([]);
++        expect(toastTexts().filter((t) => t.startsWith('⏳ ការលុបមុនកំពុងដំណើរការ'))).toHaveLength(1);
++        await clearHistory();
++        expect(toastTexts().filter((t) => t.startsWith('⏳ ការលុបមុនកំពុងដំណើរការ'))).toHaveLength(2);
++        for (let i = 0; i < 40 && !running().includes('⏳ កំពុងលុប 1/2 ធាតុ...'); i++) await wait(100);
++        expect(running()).toEqual(['⏳ កំពុងលុប 1/2 ធាតុ...']);
++        await wait(9000); await run;
++        expect(Object.keys(getAt(HISTORY) || {})).toEqual([]);
++        await wait(300);
++        expect(running()).toEqual([]);
++    });
++
++    it('គណនីប្តូរកណ្តាលការងារ ➜ សញ្ញាមិនជាប់លើគណនីថ្មី', async () => {
++        install([itemOf(ID, 'C', 7), itemOf(ID2, 'E', 4)], {}); slow(900);
++        const run = clearHistory(); await wait(1000);
++        expect(running()).toHaveLength(1);
++        firebaseState.authGeneration++; resetClearHistoryOperationState();
++        await wait(6000); await run; await wait(300);
++        expect(running()).toEqual([]);
++    });
++});
++
+ it('clear claim ថ្មីមិនសរសេរក្រោយនាឡិកា Sync ឡើងវិញក្នុង updater', async () => {
+     install([itemOf(ID, 'C', 7)], {});
+     const execute = firebaseState.fb.runTransaction;
 diff --git a/tools/audit-tools/zoew/tests/daily-stats-mixed-pickup.test.ts b/tools/audit-tools/zoew/tests/daily-stats-mixed-pickup.test.ts
 index b3787f8..6540821 100644
 --- a/tools/audit-tools/zoew/tests/daily-stats-mixed-pickup.test.ts
@@ -664,6 +934,44 @@ index 9dcc447..7d8868d 100644
  describe('⚡ ផ្ញើលឿន (ច្រើនជួរក្នុងមួយដង)', () => {
      it('APK មាន MTU ធំ ➜ បើក ⚡ តាមលំនាំដើម · ព្រីនសុំ Bluetooth លឿន (linkBusy)', async () => {
          nextFast = { limit: 240 };
+diff --git a/tools/audit-tools/zoew/tests/pickup-reset-session.test.ts b/tools/audit-tools/zoew/tests/pickup-reset-session.test.ts
+index 6040c2f..6615809 100644
+--- a/tools/audit-tools/zoew/tests/pickup-reset-session.test.ts
++++ b/tools/audit-tools/zoew/tests/pickup-reset-session.test.ts
+@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
+ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+ import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
+ import { appLocalStore } from '../../../../ZoeW/src/core/storage';
+-import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
++import { requestPinBeforeResetPickup, resetPickupStats } from '../../../../ZoeW/src/domain/collected';
+ import { resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
+ import { logoutApp } from '../../../../ZoeW/src/features/auth';
+ import { pickupResetAppliedReceipt } from '../../../../ZoeW/src/domain/pickup-reset-proof';
+@@ -138,6 +138,24 @@ describe('Reset ច្រើនថ្ងៃ៖ រក្សាម្ចាស់
+         expect(dataState.pickupResetInFlight).toBe(false); expect(stores.get(B)).toEqual(Object.fromEntries(DAYS.map((day) => [day, resetRecord(B, day)])));
+     });
+ 
++    it('Reset ច្រើនថ្ងៃលើខ្សែយឺត ៖ រាប់ថ្ងៃដែលរួច · ចុចម្តងទៀត ➜ ប្រាប់ មិនសួរ PIN ឡើងវិញ · ចប់ ➜ សល់តែលទ្ធផល', async () => {
++        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
++        try {
++            const texts = () => uiState.toasts.map((toast) => toast.msg);
++            paused = true; const running = resetPickupStats(); await flush();
++            await vi.advanceTimersByTimeAsync(1000);
++            expect(texts()).toEqual(['⏳ កំពុង Reset 0/2 ថ្ងៃ...']);
++            requestPinBeforeResetPickup(); await resetPickupStats();
++            expect(uiState.modalStack).toEqual([]);
++            expect(texts().filter((text) => text.startsWith('⏳ Reset មុនកំពុងដំណើរការ'))).toHaveLength(2);
++            commit(pending.shift()!); await flush();
++            expect(texts()[0]).toBe('⏳ កំពុង Reset 1/2 ថ្ងៃ...');
++            commit(pending.shift()!); await running; await vi.advanceTimersByTimeAsync(300);
++            expect(texts().filter((text) => text.startsWith('⏳ កំពុង Reset'))).toEqual([]);
++            expect(texts().at(-1)).toMatch(/^✅ Reset/);
++        } finally { vi.useRealTimers(); }
++    });
++
+     it('សម្អាត UI state មិនអនុញ្ញាត Reset ថ្មីជាន់ operation រង់ចាំក្នុង session ដដែល', async () => {
+         paused = true; const oldRun = resetPickupStats(); await flush(); const old = pending.shift()!;
+         resetClearHistoryOperationState(); await resetPickupStats(); expect(pending).toEqual([]); expect(calls).toHaveLength(1);
 diff --git a/tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts b/tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts
 index c906f47..c3828b6 100644
 --- a/tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts
@@ -769,6 +1077,74 @@ index 046290e..99a2be7 100644
      uiState.currentFilterMode = 'all'; dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear();
  });
  
+diff --git a/tools/audit-tools/zoew/tests/toast-visibility.test.tsx b/tools/audit-tools/zoew/tests/toast-visibility.test.tsx
+index 87485cf..7f92829 100644
+--- a/tools/audit-tools/zoew/tests/toast-visibility.test.tsx
++++ b/tools/audit-tools/zoew/tests/toast-visibility.test.tsx
+@@ -12,7 +12,7 @@ import { ToastList } from '../../../../ZoeW/src/app/components/toast/ToastList';
+ import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+ import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
+ import { hideAppLockScreen, showAppLockScreen } from '../../../../ZoeW/src/features/app-lock';
+-import { TOAST_LIFETIME_MS, TOAST_LIVE_LIMIT_MS, refreshLiveToasts, showLiveToast, showToast } from '../../../../ZoeW/src/ui/toast';
++import { JOB_TOAST_DELAY_MS, TOAST_LIFETIME_MS, TOAST_LIVE_LIMIT_MS, refreshLiveToasts, showLiveToast, showToast, startJobToast } from '../../../../ZoeW/src/ui/toast';
+ import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
+ 
+ let host: HTMLElement;
+@@ -201,3 +201,54 @@ describe('សោ App ៖ toast រង់ចាំដោះសោ', () => {
+         firebaseState.auth = null as any;
+     });
+ });
++
++describe('ការងារវែង (startJobToast) ៖ សញ្ញានៅរហូតចប់', () => {
++    it('លេចក្រោយ 0.7 វិ. · តាមជំហាន · មិនផុតពេលដោយខ្លួនឯង · បាត់ពេលចប់', () => {
++        const job = startJobToast('⏳ កំពុងលុប 0/3 ធាតុ...');
++        step(() => { vi.advanceTimersByTime(JOB_TOAST_DELAY_MS - 1); });
++        expect(texts()).toEqual([]);
++        step(() => { vi.advanceTimersByTime(1); });
++        expect(texts()).toEqual(['⏳ កំពុងលុប 0/3 ធាតុ...']);
++        step(() => { vi.advanceTimersByTime(TOAST_LIVE_LIMIT_MS * 5); refreshLiveToasts(); });
++        expect(texts()).toEqual(['⏳ កំពុងលុប 0/3 ធាតុ...']);
++        step(() => { job.step('⏳ កំពុងលុប 1/3 ធាតុ...'); });
++        expect(texts()).toEqual(['⏳ កំពុងលុប 1/3 ធាតុ...']);
++        step(() => { showToast('✅ ចប់'); job.end(); vi.advanceTimersByTime(300); });
++        expect(texts()).toEqual(['✅ ចប់']);
++        step(() => { job.step('⏳ កំពុងលុប 2/3 ធាតុ...'); vi.advanceTimersByTime(JOB_TOAST_DELAY_MS); });
++        expect(texts()).toEqual(['✅ ចប់']);
++    });
++
++    it('ការងារខ្លី ➜ គ្មានសញ្ញាលេចភ្លែត · ជំហានមុនលេច ➜ អត្ថបទថ្មីបំផុត', () => {
++        const quick = startJobToast('⏳ កំពុង Reset 0/1 ថ្ងៃ...');
++        step(() => { vi.advanceTimersByTime(JOB_TOAST_DELAY_MS - 1); quick.end(); vi.advanceTimersByTime(60000); });
++        expect(texts()).toEqual([]);
++        const job = startJobToast('⏳ កំពុង Reset 0/9 ថ្ងៃ...');
++        step(() => { job.step('⏳ កំពុង Reset 1/9 ថ្ងៃ...'); });
++        expect(texts()).toEqual([]);
++        step(() => { vi.advanceTimersByTime(JOB_TOAST_DELAY_MS); });
++        expect(texts()).toEqual(['⏳ កំពុង Reset 1/9 ថ្ងៃ...']);
++        step(() => { job.end(); job.end(); vi.advanceTimersByTime(300); });
++        expect(texts()).toEqual([]);
++    });
++
++    it('សារ ៤ ផ្សេង ➜ សញ្ញាមិនត្រូវបានរុញចេញ · បណ្តាញដាច់នៅតែប្រាប់ដោយសារផ្ទាល់ខ្លួន', () => {
++        const job = startJobToast('⏳ កំពុងលុប 4/9 ធាតុ...');
++        step(() => { vi.advanceTimersByTime(JOB_TOAST_DELAY_MS); ['✅ ១', '❌ ២', '⚠️ ៣', '❌ ៤', '❌ ៥'].forEach((m) => showToast(m)); });
++        expect(texts()).toEqual(['⏳ កំពុងលុប 4/9 ធាតុ...', '❌ ២', '❌ ៤', '❌ ៥']);
++        step(() => { job.end(); vi.advanceTimersByTime(300); });
++        expect(texts()).toEqual(['❌ ២', '❌ ៤', '❌ ៥']);
++    });
++
++    it('លេចពេលអេក្រង់ជាប់សោ ➜ ដោះសោហើយនៅដដែលរហូតការងារចប់', () => {
++        authenticatedUser('held');
++        firebaseState.sessionExpiryCheck = 'live';
++        showAppLockScreen(true);
++        const job = startJobToast('⏳ កំពុងលុប 2/9 ធាតុ...');
++        step(() => { vi.advanceTimersByTime(JOB_TOAST_DELAY_MS); });
++        step(() => { hideAppLockScreen(); vi.advanceTimersByTime(TOAST_LIFETIME_MS * 4); });
++        expect(texts()).toEqual(['⏳ កំពុងលុប 2/9 ធាតុ...']);
++        step(() => { job.end(); vi.advanceTimersByTime(300); });
++        expect(texts()).toEqual([]);
++    });
++});
 diff --git a/tools/audit-tools/zoew/tests/view-refresh.test.tsx b/tools/audit-tools/zoew/tests/view-refresh.test.tsx
 index dfae74f..265a3dc 100644
 --- a/tools/audit-tools/zoew/tests/view-refresh.test.tsx

@@ -3,6 +3,7 @@ import { commitNow } from './flush';
 export const REF_NAMES = [
     'activationKeyInput',
     'appLockPinInput',
+    'appLockForgetBackBtn',
     'askCancelBtn',
     'appPages',
     'batchBarcodeInput',

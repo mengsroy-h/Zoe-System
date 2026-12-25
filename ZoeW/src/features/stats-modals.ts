@@ -13,6 +13,7 @@ import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate } 
 import { statsCount, statsMoney } from './monthly-report';
 import { dbListenerViewIsStale, emptyViewMessage, requestDailyArchive } from '../services/db-listeners';
 import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
+import { askInApp } from '../ui/ask';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { buildCollectedCardItem, buildStatCardItem } from '../ui/modal-stack';
@@ -37,7 +38,11 @@ export function openManualAdjustModal() {
     openModalHelper('manualAdjustModal');
 }
 
-export function submitManualAdjustment() {
+function manualAdjustTyped() {
+    return [fieldValue('manualDateInput'), fieldValue('manualCodChangeInput'), fieldValue('manualDodChangeInput'), fieldValue('manualCountChangeInput')].join('\n');
+}
+
+export async function submitManualAdjustment(oldMonthAgreed = '') {
     if (viewState.manualAdjustBusy) return;
     const blocked = moneyEditBlockText();
     if (blocked) { showToast(blocked); return; }
@@ -110,7 +115,10 @@ export function submitManualAdjustment() {
             showToast("⏳ ស្ថិតិប្រចាំខែមិនទាន់ Sync — សូមរង់ចាំបន្តិច ហើយកែម្ដងទៀត។");
             return;
         }
-        if (!confirm("⚠️ ខែ " + adjYmKey + " ចាស់ជាង ៣ ខែដែលសរុបប្រចាំខែរក្សាទុក ➜ ការកែប្រែរក្សាទុកតែក្នុងស្ថិតិថ្ងៃ " + dateVal + " (របាយការណ៍ប្រចាំខែគណនាពីថ្ងៃ)។ តើអ្នកចង់បន្តទេ?")) {
+        const typed = manualAdjustTyped();
+        if (oldMonthAgreed !== typed) {
+            if (await askInApp("ខែ " + adjYmKey + " ចាស់ជាង ៣ ខែដែលសរុបប្រចាំខែរក្សាទុក ➜ ការកែប្រែរក្សាទុកតែក្នុងស្ថិតិថ្ងៃ " + dateVal + " (របាយការណ៍ប្រចាំខែគណនាពីថ្ងៃ)។ តើអ្នកចង់បន្តទេ?", '✅ បន្ត',
+                () => modalIsOpen('manualAdjustModal') && manualAdjustTyped() === typed)) await submitManualAdjustment(typed);
             return;
         }
     }
@@ -210,7 +218,8 @@ export async function renameShopDevice(closer) {
     const named = shopDeviceNameOf(key);
     const typed = prompt('ឈ្មោះទូរស័ព្ទ «' + current.name + '» (យ៉ាងច្រើន ' + SHOP_DEVICE_LABEL_MAX + ' តួ · ទុកទទេ ➜ បង្ហាញម៉ូដែល)៖', named ? named.label : '');
     if (typed === null) return;
-    if (!shopDeviceLabelText(typed) && named && named.label && !confirm('លុបឈ្មោះ «' + named.label + '» ហើយបង្ហាញម៉ូដែលវិញ?')) return;
+    if (!shopDeviceLabelText(typed) && named && named.label
+        && !await askInApp('លុបឈ្មោះ «' + named.label + '» ហើយបង្ហាញម៉ូដែលវិញ?', '🗑️ លុបឈ្មោះ', () => shopDeviceNameOf(key)?.label === named.label)) return;
     shopDeviceLabelSaving.closer = key;
     let result;
     try {

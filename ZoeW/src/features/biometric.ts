@@ -5,6 +5,7 @@ import { BIOMETRIC_STORAGE_KEY } from '../core/storage-keys';
 import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
 import { capturePinFlow, completePinUnlock, requestPinBeforeConfig } from './pin';
 import { verifyStoredPin } from '../services/crypto';
+import { askInApp } from '../ui/ask';
 import { showToast } from '../ui/toast';
 import { isNativeApp } from '../platform/native';
 
@@ -267,9 +268,9 @@ export async function startBiometricEnrollment(verifiedPin) {
     }
 }
 
-export function toggleBiometricUnlock() {
+export async function toggleBiometricUnlock() {
     if (isBiometricEnabled()) {
-        if (!confirm('បិទការចូលដោយក្រយៅដៃ ឬមុខ? អ្នកនឹងត្រូវវាយលេខកូដ PIN ដូចមុនវិញ។')) return;
+        if (!await askInApp('បិទការចូលដោយក្រយៅដៃ ឬមុខ?\n\nអ្នកនឹងត្រូវវាយលេខកូដ PIN ដូចមុនវិញ។', '🔒 បិទ', isBiometricEnabled)) return;
         if (!clearBiometricRecord()) {
             showToast('❌ មិនអាចបិទការចូលដោយក្រយៅដៃ ឬមុខបានទេ — ការកំណត់នៅដដែល។');
             return;

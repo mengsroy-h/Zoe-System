@@ -5,7 +5,7 @@ import { loginBackendScope } from '../features/login-memory';
 
 const SIGNED_OUT_ACTIONS = [
     'submitLoginForm', 'toggleRememberPassword', 'openRegisterForm', 'openResetPasswordForm', 'submitRegisterForm', 'submitResetPasswordForm', 'backToLoginForm',
-    'logoutApp', 'promptLogout', 'confirmLogout', 'cancelLogout', 'forgetAppLockPin',
+    'logoutApp', 'promptLogout', 'confirmLogout', 'cancelLogout', 'askForgetAppLockPin', 'forgetAppLockPin',
     'submitSecurityPinForm', 'verifySecurityPin', 'runBiometricUnlock', 'cancelPinEntryFlow', 'saveNewSecurityPin', 'cancelPinSetupFlow',
     'connectPendingSetupLink', 'applySetupLinkFromInput', 'openConfigQrScanner', 'closeConfigQrScanner', 'decodeConfigQrImage',
     'toggleConfigManual', 'selectConfigBackend', 'saveFirebaseConfig', 'closeModal'

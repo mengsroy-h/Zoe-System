@@ -14,6 +14,7 @@ import { noteLicenseExpiry, refreshShopExpiryView, shopExpiryWantsLicenseCheck }
 import { armSessionExpiryCheck } from './session';
 import { dbListenersBelongToSession, initDatabaseListeners } from '../services/db-listeners';
 import { withTimeout } from '../services/network';
+import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showLiveToast, showToast } from '../ui/toast';
 
@@ -214,8 +215,7 @@ export async function repairSeatEnrollmentIdentity() {
         const inspection = await withTimeout(ZoeLicense.inspectSeatIdentity(keyString, LICENSE_APP_CODE), 20000, 'Identity inspection timed out');
         if (!current()) return;
         if (!inspection?.valid || !inspection.repairToken || typeof inspection.keyId !== 'string') throw new Error('repair-unverified');
-        const approved = confirm('ជំនួសកូនសោដែលខូចសម្រាប់អាជ្ញាប័ណ្ណ ' + inspection.keyId + ' នៅលើឧបករណ៍នេះ?\nកូនសោថ្មីត្រូវចុះឈ្មោះឡើងវិញ និងទទួលការយល់ព្រមពីអ្នកលក់។ អ្នកលក់ត្រូវដោះកៅអីចាស់បើចាំបាច់។ ការជួសជុលនេះមិនផ្ដល់សិទ្ធិប្រើប្រាស់ទេ ហើយមិនប៉ះពាល់ទិន្នន័យអាជីវកម្មឡើយ។');
-        if (!current() || !approved) return;
+        if (!await askInApp('ជំនួសកូនសោដែលខូចសម្រាប់អាជ្ញាប័ណ្ណ ' + inspection.keyId + ' នៅលើឧបករណ៍នេះ?\n\nកូនសោថ្មីត្រូវចុះឈ្មោះឡើងវិញ និងទទួលការយល់ព្រមពីអ្នកលក់។ អ្នកលក់ត្រូវដោះកៅអីចាស់បើចាំបាច់។ ការជួសជុលនេះមិនផ្ដល់សិទ្ធិប្រើប្រាស់ទេ ហើយមិនប៉ះពាល់ទិន្នន័យអាជីវកម្មឡើយ។', '🔧 ជំនួសកូនសោ', current)) return;
         const result = await withTimeout(ZoeLicense.repairSeatIdentity(inspection.repairToken, current), 20000, 'Identity repair timed out');
         if (!current()) return;
         if (!result?.valid) throw new Error('repair-refused');

@@ -115,7 +115,7 @@ REST-only with its own helpers ➜ apply every network rule separately (`network
 - `body.app-locked` hides `.modal` · `.more-menu` · `.phone-suggest` · `.toast-container` and the rest, with
   `visibility: hidden` + opaque `var(--body-bg)`.
 - `safeFocusScanner()` returns when `appIsLocked`; `pullTargetBlocked()` counts `appIsLocked`.
-- Locks only when `zoew_security_pin_hash` exists and the switch is on (default off) ⛔ never force PIN setup at boot; "ភ្លេច PIN?" exit required.
+- Locks only when `zoew_security_pin_hash` exists and the switch is on (default off) ⛔ never force PIN setup at boot; "ភ្លេច PIN?" exit required: the card asks first, and only its second button deletes the PIN and signs out.
 - `initAppLock()` runs in boot (`src/app/lifecycle/boot.ts`, `oncePerPage`) before data rendering.
 - Toasts shown while locked (`.toast-container` is hidden) keep their lifetime: `armToastDismiss()` holds the timer and `hideAppLockScreen()` ➜
   `releaseHeldToasts()` starts it (live toasts re-read the truth first) ⛔ never let them expire unseen.

@@ -127,6 +127,7 @@ export function showAppLockScreen(keepSessionFlag?) {
     securityState.appIsLocked = true;
     if (keepSessionFlag !== true) clearAppUnlockedForSession();
     viewState.appLockOpen = true;
+    viewState.appLockForgetAsked = false;
     setAppLockMsg('');
     setAppLockBusy(false);
     refreshAppLockUi();
@@ -142,6 +143,7 @@ export function hideAppLockScreen() {
     securityState.appIsLocked = false;
     securityState.appLockVeiled = false;
     viewState.appLockOpen = false;
+    viewState.appLockForgetAsked = false;
     setFieldValue('appLockPinInput', '');
     setAppLockMsg('');
     setAppLockBusy(false);
@@ -260,10 +262,21 @@ export async function runAppLockBiometric(silent?) {
 
 export const APP_LOCK_SIGN_OUT_MS = 15000;
 
+function appLockLogoutUnderWay() {
+    return !!appLockLogoutOwner && !appLockLogoutOwner.late && appLockLogoutOwner.auth === firebaseState.auth && appLockLogoutOwner.sdk === firebaseState.fb
+        && appLockLogoutOwner.uid === firebaseState.auth?.currentUser?.uid && appLockLogoutOwner.authGeneration === firebaseState.authGeneration;
+}
+
+export function askForgetAppLockPin(asked = true) {
+    if (asked && appLockLogoutUnderWay()) return;
+    viewState.appLockForgetAsked = asked;
+    if (asked) focusField('appLockForgetBackBtn');
+    else focusField('appLockPinInput', appLockPinFocus());
+}
+
 export function forgetAppLockPin() {
-    if (appLockLogoutOwner && !appLockLogoutOwner.late && appLockLogoutOwner.auth === firebaseState.auth && appLockLogoutOwner.sdk === firebaseState.fb
-        && appLockLogoutOwner.uid === firebaseState.auth?.currentUser?.uid && appLockLogoutOwner.authGeneration === firebaseState.authGeneration) return;
-    if (!confirm('លុប Security PIN នៃឧបករណ៍នេះ រួចចាកចេញពីប្រព័ន្ធ?\n\n· ទិន្នន័យអាជីវកម្មមិនរងផលទេ\n· អ្នកនឹងត្រូវចូលប្រព័ន្ធដោយអ៊ីមែល និងពាក្យសម្ងាត់ម្តងទៀត\n· ការតភ្ជាប់ដែលអ៊ិនគ្រីបដោយ PIN ចាស់ ត្រូវកំណត់ថ្មី')) return;
+    viewState.appLockForgetAsked = false;
+    if (appLockLogoutUnderWay()) return;
     const signedInUid = firebaseState.auth?.currentUser?.uid;
     if (signedInUid) clearRememberedSession(false);
     const intentDurable = !signedInUid || localLogoutIntent.note(loginBackendScope(), signedInUid);

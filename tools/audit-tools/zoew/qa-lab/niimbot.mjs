@@ -1,6 +1,6 @@
 // Temporary QA lab: a pretend Bluetooth label printer that answers like a Niimbot and keeps the picture it was told to print. Never merged.
 export function fakePrinter({ model = 4096, name = 'B1-H123456' } = {}) {
-    const P = window.__printer = { labels: [], dots: [], log: [], drop: 0, fail: 0, connects: 0, cancel: false, page: 0, started: 0, busy: 0 };
+    const P = window.__printer = { labels: [], dots: [], log: [], drop: 0, fail: 0, connects: 0, cancel: false, page: 0, started: 0, busy: 0, paper: 1e9, out: 0 };
     const listeners = new Set(); const gone = new Set();
     let cur = null;
     const reply = (cmd, data) => {
@@ -33,13 +33,15 @@ export function fakePrinter({ model = 4096, name = 'B1-H123456' } = {}) {
         if (cmd === 0x85) { const b = []; for (let i = 6; i < d.length; i++) for (let k = 0; k < 8; k++) if (d[i] & (128 >> k)) b.push((i - 6) * 8 + k); return row(d[0] * 256 + d[1], d[5], b); }
         if (cmd === 0x83) { const b = []; for (let i = 6; i + 1 < d.length; i += 2) b.push(d[i] * 256 + d[i + 1]); return row(d[0] * 256 + d[1], d[5], b); }
         if (cmd === 0xe3) {
+            if (P.labels.length >= P.paper) { P.out = 1; return reply(model === 4096 ? 0xe4 : 0xdb, [model === 4096 ? 1 : 8]); }
             if (P.drop && --P.drop === 0) { setTimeout(() => gatt.drop(), 5); return undefined; }
             const c = document.createElement('canvas'); c.width = cur.w; c.height = cur.h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000';
             let dots = 0; cur.rows.forEach((r, y) => r.forEach((px) => { x.fillRect(px, y, 1, 1); dots++; }));
             P.labels.push(c.toDataURL('image/png')); P.dots.push([cur.w, cur.h, dots, Math.max(0, ...cur.rows.map((r) => (r.length ? r[r.length - 1] : 0)))]);
             P.page++; return reply(0xe4, [1]);
         }
-        if (cmd === 0xa3) { if (P.fail) { P.fail--; return reply(0xb3, [0, 0, 0, 0, 0, 0, P.code || 1, 0, 0, 0]); } return reply(0xb3, [P.page >> 8, P.page & 255, 100, 100]); }
+        if (cmd === 0xa3) { if (P.out) return reply(0xb3, [0, 0, 0, 0, 0, 0, 8, 0, 0, 0]); if (P.fail) { P.fail--; return reply(0xb3, [0, 0, 0, 0, 0, 0, P.code || 1, 0, 0, 0]); } return reply(0xb3, [P.page >> 8, P.page & 255, 100, 100]); }
+        if (cmd === 0x86) return reply(0xd3, [1]);
         if (cmd === 0xf3) return reply(0xf4, [1]);
         if (cmd === 0xda) return reply(0xea, [1]);
         if (cmd === 0x58) return reply(0x68, [d[0] || 0, d[1] || 0, 1]);

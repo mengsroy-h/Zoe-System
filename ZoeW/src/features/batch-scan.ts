@@ -1,5 +1,5 @@
 import { fieldValue, focusField, setFieldValue } from '../app/refs';
-import { modalIsOpen } from '../core/modals';
+import { isRootScreen, modalIsOpen } from '../core/modals';
 import { latinDigits } from '../core/text';
 import { firebaseState, scanState, uiState } from '../core/state';
 import { sessionUserActionAllowed } from '../core/session-verification';
@@ -193,6 +193,12 @@ export function queueScannedCode(raw: string): boolean {
     const code = latinDigits(String(raw || '')).trim();
     if (!code) return false;
     const key = code.toUpperCase();
+    const open = Array.isArray(uiState.modalStack) ? uiState.modalStack : [];
+    const top = open[open.length - 1];
+    if (isRootScreen(top || null)) {
+        showToast(`⚠️ Barcode (${code}) មិនបានបញ្ចូល — សូមបញ្ចប់ផ្ទាំងនេះសិន រួចស្កេនម្ដងទៀត។`);
+        return false;
+    }
     if (uiState.currentAppPage !== 'entry') {
         showToast(`⚠️ Barcode (${code}) មិនបានបញ្ចូល — សូមស្កេននៅទំព័រស្កេន។`);
         return false;
@@ -203,9 +209,8 @@ export function queueScannedCode(raw: string): boolean {
         return false;
     }
     const run = batchRun;
-    const open = Array.isArray(uiState.modalStack) ? uiState.modalStack : [];
     if (!run && uiState.entryScanMode === 'parcel' && scanQueueActive()
-        && (!open.length || SCAN_FLOW_MODALS.indexOf(open[open.length - 1]) !== -1 || open[open.length - 1] === 'scanQueueModal')) {
+        && (!top || SCAN_FLOW_MODALS.indexOf(top) !== -1 || top === 'scanQueueModal')) {
         return enqueueScannedBarcode(code);
     }
     if (!run && open.length && !open.some((id) => SCAN_FLOW_MODALS.indexOf(id) !== -1)) {

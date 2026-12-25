@@ -647,7 +647,7 @@ describe('ឆ. ប្រអប់ថ្ងៃខែ · បញ្ជីជ្រ�
         expect(toasts).toEqual([]);
     });
 
-    it('ទិសផ្ទុយ ៖ App ចាក់សោ ➜ មិនប៉ះ · បញ្ជីជ្រើសលើទំព័រស្កេន focus ➜ ការស្កេនបញ្ជូនធម្មតា', () => {
+    it('App ចាក់សោ ➜ Enter របស់ម៉ាស៊ីនស្កេនមិនចុចអ្វី · លេខកូដមិនបង្ហាញ · បញ្ជីជ្រើសលើទំព័រស្កេន focus ➜ ការស្កេនបញ្ជូនធម្មតា', () => {
         step(() => { uiState.entryScanMode = 'locker'; });
         const filter = byId('lockerListFilter') as HTMLSelectElement;
         filter.getClientRects = () => [{ width: 10, height: 10 }] as unknown as DOMRectList;
@@ -658,7 +658,7 @@ describe('ឆ. ប្រអប់ថ្ងៃខែ · បញ្ជីជ្រ�
         step(() => { uiState.currentAppPage = 'data'; securityState.appIsLocked = true; });
         const date = byId('customDateInput') as HTMLInputElement;
         date.focus();
-        expect(scan(NEXT).defaultPrevented).toBe(false);
+        expect(scan(NEXT).defaultPrevented).toBe(true);
         expect(shown(NEXT)).toBe(false);
     });
 });

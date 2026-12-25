@@ -1,5 +1,5 @@
 diff --git a/ZoeW/src/domain/pickup.ts b/ZoeW/src/domain/pickup.ts
-index 241b478..c84cadf 100644
+index 241b478..283ef93 100644
 --- a/ZoeW/src/domain/pickup.ts
 +++ b/ZoeW/src/domain/pickup.ts
 @@ -8,7 +8,7 @@ import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
@@ -137,11 +137,11 @@ index 241b478..c84cadf 100644
 +    if (!resting || resetChanged) return open || null;
 +    const day = await readPickupDay(context), set = pickupSetFromRecord(day), proven = pickupClosedReceiptKeys(entry, truth.history, truth.trash);
 +    if (pickupMetadata(day).revision !== context.revision || !pickupDayAgrees(day)) return null;
-+    return !closing || resting.every(({ target, barcode, mark }) => {
++    return !closing || resting.every(({ target, barcode: { pickupTransition: receipt }, mark }) => {
 +        if (!mark?.closed) return true;
-+        const counted = Object.prototype.hasOwnProperty.call(set, target.key), receipt = barcode.pickupTransition;
++        const counted = Object.prototype.hasOwnProperty.call(set, target.key);
 +        if (counted && set[target.key] !== mark.phoneKey || target.prior !== null && receipt?.intent === JSON.parse(target.prior)[0]) return false;
-+        return proven.includes(target.key) || counted && receipt === undefined && (barcode.restoredAt ?? 0) !== target.restored;
++        return proven.includes(target.key) || counted && receipt === undefined;
      }) ? open : null;
  }
  
@@ -254,7 +254,7 @@ index 241b478..c84cadf 100644
                      }
                      if (proven && patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...proven])],
                          ...(proven.some((key) => !stored.allowedAddKeys.includes(key)) ? { pickupDone: false } : {}) })) {
-@@ -1479,31 +1477,44 @@ export async function resumePickupIntents() {
+@@ -1479,6 +1477,17 @@ export async function resumePickupIntents() {
                      }
                  }
                  if (!resumeIsCurrent() || !stored) return;
@@ -263,13 +263,16 @@ index 241b478..c84cadf 100644
 +                const ended = planned ? await pickupEndedKeys(stored.closePlan.targets, context, truth) : [];
 +                const settled = planned && stored.transitionKnown !== true ? await pickupPlanSettled(stored, context, truth, resetChanged, ended) : null;
 +                if (!resumeIsCurrent()) return;
-+                if (settled && patchPickupJournalEntry(stored.id, { transitionKnown: true, ...(landed ? {} : { outcome: 'settled' }) })) stored = readPickupJournal().find((e) => e.id === entry.id);
-+                if (!stored) return;
++                if (settled) {
++                    const owed = resetChanged ? [] : pickupClosedReceiptKeys(stored, truth.history, truth.trash).filter((key) => stored.keys.includes(key));
++                    if (!patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...owed])], ...(landed ? {} : { outcome: 'settled' }) })) return;
++                    stored = readPickupJournal().find((e) => e.id === entry.id);
++                    if (!stored) return;
++                }
                  const transitionUnknown = stored.transitionKnown !== true && (!resetChanged || stored.closePlan !== undefined);
                  if (transitionUnknown) patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
--                else if (!restore && !resetChanged && stored.outcome !== 'not-applied' && stored.closePlan?.desiredClosed === false) {
-+                else if (!restore && !resetChanged && stored.outcome !== 'not-applied' && (settled || stored.closePlan?.desiredClosed === false)) {
-                     stored = admitPickupKeysClosedAgain(stored.id, stored.keys, truth.history, truth.trash) || stored;
+                 else if (!restore && !resetChanged && stored.outcome !== 'not-applied' && stored.closePlan?.desiredClosed === false) {
+@@ -1486,24 +1495,29 @@ export async function resumePickupIntents() {
                  }
                  const marks = pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
                      .filter((mark) => (!restore || stored.restorePlan.targets.some(target => target.key === mark.key))
@@ -296,18 +299,17 @@ index 241b478..c84cadf 100644
                  const itemId = pickupJournalItemId(stored.item);
 -                const collectedKeys = itemId ? pickupCollectedKeys(itemId, stored.keys, truth.history, truth.trash, !transitionUnknown) : [];
 -                if (collectedKeys.length && !await settlePickupCollected(stored, [[itemId, collectedKeys]], resumeIsCurrent)) return;
-+                const reopened = settled && !stored.closePlan.desiredClosed;
-+                const collectedKeys = !itemId ? [] : reopened ? marks.filter((mark) => mark.closed && !counted(mark.key)).map((mark) => mark.key)
-+                    : pickupCollectedKeys(itemId, stored.keys, truth.history, truth.trash, !transitionUnknown);
-+                const groups: any[] = [...(reopened ? pickupRetireOpenGroups(stored, truth.history, truth.trash) : []), ...(collectedKeys.length ? [[itemId, collectedKeys]] : [])];
-+                if (!await settlePickupCollected(stored, groups, resumeIsCurrent)) return;
-+                if (!resetChanged && landed && planned && !stored.closePlan.desiredClosed && !await dropEndedCollected(stored, stored.closePlan.targets
-+                    .filter((target) => target.closed && ended.includes(target.key) && stored.allowedAddKeys.includes(target.key) && !counted(target.key) && !marks.some((mark) => mark.key === target.key)), resumeIsCurrent)) return;
++                const groups: any[] = settled && !stored.closePlan.desiredClosed
++                    ? [...pickupRetireOpenGroups(stored, truth.history, truth.trash), [itemId, marks.filter((mark) => mark.closed && !counted(mark.key)).map((mark) => mark.key)]]
++                    : [[itemId, itemId ? pickupCollectedKeys(itemId, stored.keys, truth.history, truth.trash, !transitionUnknown) : []]];
++                if (!await settlePickupCollected(stored, groups.filter(([, keys]) => keys.length), resumeIsCurrent)) return;
++                if (planned && landed && !resetChanged && !stored.closePlan.desiredClosed && !await dropEndedCollected(stored, stored.closePlan.targets.filter((target) => target.closed
++                    && ended.includes(target.key) && stored.allowedAddKeys.includes(target.key) && !counted(target.key) && !marks.some((mark) => mark.key === target.key)), resumeIsCurrent)) return;
                  if (!resumeIsCurrent()) return;
                  if (transitionUnknown) {
                      if (foreignSatisfied) {
 diff --git a/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts b/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts
-index 1241101..1dff177 100644
+index 1241101..c6b1767 100644
 --- a/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts
 +++ b/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts
 @@ -125,7 +125,7 @@ it.each(['birth', 'restore', 'membership-add', 'membership-remove', 'duplicate',
@@ -319,27 +321,29 @@ index 1241101..1dff177 100644
      else expect(readPickupJournal()).toEqual([]);
  });
  
-@@ -170,9 +170,9 @@ it.each(['before', 'during'])('Reset %s replay មិនលុប history intent
+@@ -170,10 +170,10 @@ it.each(['before', 'during'])('Reset %s replay មិនលុប history intent
      expect(tree.zoew_daily_collected_cod_dod[DAY].ONE).toEqual({ c: 12.5, d: 0 }); expect(readPickupJournal()).toEqual([]);
  });
  
 -it('Reset មិនលុបផែនការដែល basis មិនច្បាស់', async () => {
 -    await offlineClose(); tree[PICKUP][DAY] = pickupResetRecord(tree[PICKUP][DAY]); tree[HISTORY].target.barcodes[0].createdAt++;
 -    await resumePickupIntents(); expect(tree[PICKUP][DAY].packagesPickedUp).toBe(0); expect(readPickupJournal()).toHaveLength(1);
+-    expect(readPickupJournal()[0].transitionKnown).not.toBe(true); expect(tree[HISTORY].target.barcodes[0].isClosed).toBe(false);
 +it.each([['ខុសវដ្ត (កំណើតមុនផែនការ) ➜ HOLD', -1, 1], ['ស្កេនថ្មី (កំណើតក្រោយផែនការ) ➜ វដ្តចាស់ចប់ ➜ ចូលនិវត្តន៍ (A952)', 1, 0]])('Reset មិនលុបផែនការដែល basis មិនច្បាស់ ៖ %s', async (_kind, step, left) => {
 +    await offlineClose(); tree[PICKUP][DAY] = pickupResetRecord(tree[PICKUP][DAY]); tree[HISTORY].target.barcodes[0].createdAt += step;
 +    await resumePickupIntents(); expect(tree[PICKUP][DAY].packagesPickedUp).toBe(0); expect(readPickupJournal()).toHaveLength(left);
-     expect(readPickupJournal()[0].transitionKnown).not.toBe(true); expect(tree[HISTORY].target.barcodes[0].isClosed).toBe(false);
++    expect(readPickupJournal()[0]?.transitionKnown).not.toBe(true); expect(tree[HISTORY].target.barcodes[0].isClosed).toBe(false);
  });
  
+ it('កែ phone/price ពេល offline ប្រើតម្លៃថ្មីពី ACK មិនជាន់ metadata', async () => {
 @@ -418,8 +418,13 @@ it.each(['whole', 'barcode'])('ប្រកួត close %s៖ foreign receipt 
      expect(tree[PICKUP][DAY].pickedUpBarcodes).toEqual({ ONE: '012345678' });
  });
  
 -it.each(['receipt-missing', 'receipt-epoch', 'receipt-birth', 'receipt-partial', 'receipt-scope', 'duplicate-copy', 'wrong-phone', 'wrong-count', 'wrong-phone-count', 'reset', 'birth', 'restored', 'membership', 'claim', 'legacy-plan'])('foreign completion %s មិនអាចលុប unknown journal ឬផ្ដល់ pickup permission', async kind => {
-+const FOREIGN_UNPROVEN = ['receipt-missing', 'receipt-epoch', 'receipt-birth', 'receipt-scope', 'duplicate-copy', 'wrong-phone', 'wrong-count', 'wrong-phone-count', 'earlier-birth', 'restored', 'claim', 'legacy-plan'];
-+// A952 ៖ barcode ដែលការបិទនេះប្តូរ ឥឡូវបិទដោយឧបករណ៍ផ្សេងដោយមានបង្កាន់ដៃត្រឹមត្រូវ ហើយ key មាន (ឬ Reset បានសម្អាត · វដ្តជីវិតចប់) ➜ ការបិទនេះមិនជំពាក់អ្វី ➜ ចូលនិវត្តន៍ដោយមិនសរសេរ
-+const FOREIGN_SETTLED = ['receipt-partial', 'reset', 'birth', 'membership'];
++const FOREIGN_UNPROVEN = ['receipt-epoch', 'receipt-birth', 'receipt-scope', 'duplicate-copy', 'wrong-phone', 'wrong-count', 'wrong-phone-count', 'earlier-birth', 'restored', 'claim', 'legacy-plan'];
++// A952 ៖ barcode ដែលការបិទនេះប្តូរ ឥឡូវបិទ ហើយ key មាន (បង្កាន់ដៃត្រឹមត្រូវ ឬគ្មាន ៖ ការស្តារលុបបង្កាន់ដៃ) · Reset បានសម្អាត · វដ្តជីវិតចប់ ➜ មិនជំពាក់អ្វី ➜ ចូលនិវត្តន៍ដោយមិនសរសេរ
++const FOREIGN_SETTLED = ['receipt-missing', 'receipt-partial', 'reset', 'birth', 'membership'];
 +it.each([...FOREIGN_UNPROVEN.map(kind => [kind, 1]), ...['receipt-missing', 'receipt-epoch', 'receipt-birth', 'receipt-scope', 'restored'].map(kind => [kind + ' · key បាត់', 1]), ...FOREIGN_SETTLED.map(kind => [kind, 0])] as Array<[string, number]>)('foreign completion %s ➜ journal នៅ %s · មិនសរសេរ history/pickup/លុយ · មិនផ្ដល់ pickup permission', async (name, left) => {
 +    const kind = name.split(' ')[0];
      const entry = await foreignCloseWins(); const item = tree[HISTORY].target, barcode = item.barcodes[0], day = tree[PICKUP][DAY];
@@ -481,7 +485,7 @@ index 1241101..1dff177 100644
  });
  
 diff --git a/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts b/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
-index 2176b12..da6ef60 100644
+index 2176b12..1e54aef 100644
 --- a/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
 +++ b/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
 @@ -710,7 +710,7 @@ it('A737 control ៖ the close landed (pickup write hung) · another device Dele
@@ -514,6 +518,24 @@ index 2176b12..da6ef60 100644
      expect(pickupKeys()).toEqual([]);
  });
  
+@@ -773,7 +776,7 @@ it('A740 ៖ Delete ➜ restore ➜ Delete again (the trash copy is open, its ba
+     expect(lab.store).toEqual(before);
+ });
+ 
+-it('A737 control ៖ the target came back restored and another device closed it ➜ the journal keeps holding and the other device\'s key stays', async () => {
++it('A952 ៖ the target came back restored and another device closed it, its key is counted ➜ nothing is owed, the journal retires and that key stays', async () => {
+     await closeThenPageDies(CODES[0]);
+     deleteRowLeavingGap(ID, 'delete')();
+     restoreRowFromTrash(ID);
+@@ -786,7 +789,7 @@ it('A737 control ៖ the target came back restored and another device closed it
+     }) });
+     setAt(PICKUP + '/' + DAY, { packagesPickedUp: 1, pickedUpPhones: { [PHONE]: 1 }, pickedUpBarcodes: { [key(CODES[0])]: PHONE } });
+     await resumeNow();
+-    expect(journalHoldList()).toEqual(['recovery-pending']);
++    expect(pickup.readPickupJournal()).toEqual([]);
+     expect(pickupKeys()).toEqual([key(CODES[0])]);
+ });
+ 
 @@ -794,7 +797,7 @@ it('A737 control ៖ the target came back restored and another device closed it
   * A740 (owner decision ក) ៖ a device closes an open barcode offline and its page dies; before it comes back another device Deletes or
   * Removes that barcode and restores it, or closes and reopens it in place. Every changing target is open, found once, in its planned
@@ -542,7 +564,7 @@ index 2176b12..da6ef60 100644
      expect(getAt(PICKUP)).toEqual(before[PICKUP]);
  });
  
-@@ -1342,3 +1346,113 @@ it('A745 ៖ whole-row close never landed · another device closes one barcode 
+@@ -1342,3 +1346,377 @@ it('A745 ៖ whole-row close never landed · another device closes one barcode 
      expect(pickupKeys()).toEqual([]);
      expect(CODES.map(mirrorHolds), 'កញ្ចប់ដែលឧបករណ៍ផ្សេងបិទរក្សា mirror · កញ្ចប់បើកគ្មាន').toEqual([false, true, false]);
  });
@@ -652,6 +674,270 @@ index 2176b12..da6ef60 100644
 +    removeBarcodeElsewhere(CODES[0]);
 +    closeElsewhere(CODES[1], false);
 +    closeElsewhere(CODES[2]);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[1], CODES[2]));
++});
++
++async function reopenLandsAnswerLost(code: string | null = null) {
++    seedItem(ID, CODES, CODES);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.ackLost = [HISTORY + '/' + ID];
++    if (code) void applyBarcodeCloseChange(ID, code, false, {});
++    else void toggleCloseStatus(ID);
++    await sleep(40);
++    const changed = code ? [code] : CODES;
++    expect(rowState(), 'លក្ខខណ្ឌមុន ៖ ការបើកវិញចុះ server').toEqual(CODES.map((c) => [c, !changed.includes(c)]));
++    expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ key ត្រូវលុប').toEqual(keysOf(...CODES.filter((c) => !changed.includes(c))));
++    expect(mirrorKeys(), 'លក្ខខណ្ឌមុន ៖ លុយយករួចនៅ').toEqual(CODES);
++    expect(pickup.readPickupJournal().map((e) => e.transitionKnown === true), 'លក្ខខណ្ឌមុន ៖ មិនទាន់ដឹង').toEqual([false]);
++    lab.ackLost = [];
++    firebaseState.authGeneration++;
++}
++async function changeLandsKnown(closing: boolean, hang: string[]) {
++    seedItem(ID, CODES, closing ? [] : CODES);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.hang = hang;
++    void toggleCloseStatus(ID);
++    await sleep(60);
++    expect(rowState().every(([, closed]: any) => closed === closing), 'លក្ខខណ្ឌមុន ៖ ចុះ server').toBe(true);
++    expect(pickup.readPickupJournal().map((e) => [e.transitionKnown, e.pickupDone === true]), 'លក្ខខណ្ឌមុន ៖ ដឹងថាចុះ').toEqual([[true, !closing]]);
++    lab.hang = [];
++    firebaseState.authGeneration++;
++}
++const ZOE_ROOTS = [HISTORY, TRASH, PICKUP, DAILY, MONTHLY, 'zoew_barcode_registry'];
++const books = () => ZOE_ROOTS.map((root) => getAt(root));
++
++it.each<[string, () => void, string[]]>([
++    ['Removes one', () => removeBarcodeElsewhere(CODES[0]), []],
++    ['Removes one for good', () => { removeBarcodeElsewhere(CODES[0]); purgeForGood(CODES[0]); }, []],
++    ['closes one again', () => closeElsewhere(CODES[0]), [CODES[0]]],
++    ['closes one again, its key is still on the way', () => closeElsewhere(CODES[0], false), [CODES[0]]],
++    ['Removes one and closes another again', () => { removeBarcodeElsewhere(CODES[0]); closeElsewhere(CODES[1]); }, [CODES[1]]],
++    ['Removes one for good and closes another again', () => { removeBarcodeElsewhere(CODES[0]); purgeForGood(CODES[0]); closeElsewhere(CODES[1]); }, [CODES[1]]],
++    ['scans a new parcel into the row', () => scanNewParcelIntoRow(), []],
++    ['Deletes the row', () => deleteRowLeavingGap(ID, 'delete')(), []]
++])('A952 ៖ a whole reopen landed, its answer was lost · page dies · another device %s ➜ only the parcels closed again count, the money of the reopened ones goes, the journal retires', async (_name, act, counted) => {
++    await reopenLandsAnswerLost();
++    act();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(...counted));
++    expect(pickupCount() || 0).toBe(counted.length);
++    expect(mirrorKeys(), 'លុយយករួចតាម key').toEqual(counted);
++});
++
++it('A952 ៖ a reopen whose landing nobody can prove any more (the row was deleted for good) ➜ the journal retires and writes nothing', async () => {
++    await reopenLandsAnswerLost();
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    const before = clone(lab.store);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(lab.store).toEqual(before);
++});
++
++it('A952 ៖ a reopen that never landed · the parcels were deleted for good with their keys counted ➜ the journal retires, keys and money stay (picked up before)', async () => {
++    seedItem(ID, CODES, CODES);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.hang = [PICKUP + '/', HISTORY + '/'];
++    void toggleCloseStatus(ID);
++    await sleep(40);
++    lab.hang = [];
++    firebaseState.authGeneration++;
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    const before = clone(lab.store);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(lab.store).toEqual(before);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([KEYS, CODES]);
++});
++
++it('A952 ៖ a reopen known to have landed, its money write lost · the parcels were deleted for good ➜ the collected money of the reopened parcels goes', async () => {
++    await changeLandsKnown(false, [MIRROR + '/']);
++    expect([pickupKeys(), mirrorKeys()], 'លក្ខខណ្ឌមុន').toEqual([[], CODES]);
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([[], []]);
++});
++
++it('A952 ៖ the same, but another device had closed one again before the row was deleted for good (its key is counted) ➜ that key and its money stay', async () => {
++    await changeLandsKnown(false, [MIRROR + '/']);
++    closeElsewhere(CODES[1]);
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([keysOf(CODES[1]), [CODES[1]]]);
++});
++
++it('A952 ៖ the money write of an ended reopen is refused ➜ the journal stays, the next pass finishes', async () => {
++    await changeLandsKnown(false, [MIRROR + '/']);
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    lab.refuseMirror = true;
++    await resumeNow();
++    expect(pickup.readPickupJournal().map((e: any) => e.collectedTries)).toEqual([1]);
++    lab.refuseMirror = false;
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(mirrorKeys()).toEqual([]);
++});
++
++it('A954 ៖ a close known to have landed, its count was never written · the recovery reads inside another device\'s Delete ➜ it waits for the trash copy, then counts the parcels', async () => {
++    await changeLandsKnown(true, [PICKUP + '/']);
++    expect(pickupKeys(), 'លក្ខខណ្ឌមុន ៖ មិនទាន់រាប់').toEqual([]);
++    const landTrash = deleteRowLeavingGap(ID, 'delete');
++    await resumeNow();
++    expect(journalHoldList(), 'ចន្លោះ Delete ➜ រង់ចាំ').toEqual(['recovery-pending']);
++    expect(pickupKeys()).toEqual([]);
++    landTrash();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(KEYS);
++    expect(pickupCount()).toBe(KEYS.length);
++});
++
++it('A954 control ៖ the row was deleted for good instead ➜ no wait, the journal retires, nothing is counted from memory', async () => {
++    const capture = captureSpy();
++    await changeLandsKnown(true, [PICKUP + '/']);
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual([]);
++    expect(dataReports(capture)).toEqual([]);
++});
++
++it('A954 ៖ a whole close known to have landed · one parcel was deleted for good ➜ the others are counted at once, no wait', async () => {
++    await changeLandsKnown(true, [PICKUP + '/']);
++    removeBarcodeElsewhere(CODES[2]);
++    purgeForGood(CODES[2]);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[0], CODES[1]));
++});
++
++it('A952 ៖ the count write of a settled close is refused once ➜ the journal stays, the next pass counts and retires', async () => {
++    await closeLandsAnswerLost();
++    removeBarcodeElsewhere(CODES[0]);
++    lab.txGate = (path: string) => (path === PICKUP + '/' + DAY ? Promise.reject(new Error('network')) : null);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toHaveLength(1);
++    expect(pickupKeys()).toEqual([]);
++    lab.txGate = null;
++    removeBarcodeElsewhere(CODES[1]);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[2]));
++    expect(mirrorKeys()).toEqual([CODES[2]]);
++});
++
++it('A952 ៖ the count write of a close that never landed is refused once (another device closed the parcel, its key was on the way) ➜ the next pass counts and retires', async () => {
++    await closeThenPageDies(null);
++    removeBarcodeElsewhere(CODES[0]);
++    closeElsewhere(CODES[1], false);
++    removeBarcodeElsewhere(CODES[2]);
++    lab.txGate = (path: string) => (path === PICKUP + '/' + DAY ? Promise.reject(new Error('network')) : null);
++    await resumeNow();
++    expect(pickup.readPickupJournal().map((e: any) => [e.transitionKnown, e.outcome])).toEqual([[true, 'settled']]);
++    lab.txGate = null;
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[1]));
++});
++
++it('A952 ៖ close never landed · another device closed the parcel, deleted the row and restored it (a restore drops the receipt) ➜ counted: the journal retires without a write to rows or counts', async () => {
++    await closeThenPageDies(CODES[0]);
++    closeElsewhere(CODES[0]);
++    deleteRowLeavingGap(ID, 'delete')();
++    restoreRowFromTrash(ID);
++    expect(getAt(HISTORY + '/' + ID).barcodes[0].pickupTransition, 'លក្ខខណ្ឌមុន ៖ គ្មានបង្កាន់ដៃ').toBeUndefined();
++    const before = books();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(books()).toEqual(before);
++    expect(pickupKeys()).toEqual(keysOf(CODES[0]));
++});
++
++it('A952 control ៖ the same, but the key is not there (the restoring device has not finished) ➜ the journal waits, then retires when the key lands', async () => {
++    await closeThenPageDies(CODES[0]);
++    closeElsewhere(CODES[0], false);
++    deleteRowLeavingGap(ID, 'delete')();
++    restoreRowFromTrash(ID);
++    const before = books();
++    await resumeNow();
++    expect(journalHoldList()).toEqual(['recovery-pending']);
++    expect(books()).toEqual(before);
++    const day = getAt(PICKUP + '/' + DAY), metadata = pickup.pickupMetadata(day);
++    setAt(PICKUP + '/' + DAY, { ...day, pickedUpBarcodes: { [key(CODES[0])]: PHONE }, packagesPickedUp: 1, pickedUpPhones: { [PHONE]: 1 }, pickupRevision: metadata.revision + 1, pickupResetEpoch: metadata.epoch });
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[0]));
++});
++
++it('A952 ៖ close never landed · a Reset · another device closed the parcel after it ➜ the journal retires, the new count stays', async () => {
++    await closeThenPageDies(CODES[0]);
++    await resetPickupDay();
++    closeElsewhere(CODES[0]);
++    const row = getAt(HISTORY + '/' + ID);
++    row.barcodes[0].pickupTransition.epoch = 1;
++    setAt(HISTORY + '/' + ID, row);
++    const before = books();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(books()).toEqual(before);
++    expect(pickupKeys()).toEqual(keysOf(CODES[0]));
++});
++
++it('A952 ៖ a whole close landed, its answer was lost · another device changed the phone of the row ➜ the parcels are counted under the new phone', async () => {
++    await closeLandsAnswerLost();
++    const row = getAt(HISTORY + '/' + ID);
++    setAt(HISTORY + '/' + ID, { ...row, phone: '0123456789' });
++    removeBarcodeElsewhere(CODES[0]);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect((getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones).toEqual({ '0123456789': 2 });
++});
++
++const editRow = (change: (row: any) => void) => { const row = getAt(HISTORY + '/' + ID); change(row); setAt(HISTORY + '/' + ID, row); };
++it.each<[string, boolean, () => void]>([
++    ['landed · the row is inside another device\'s Delete (registered, found nowhere)', true, () => { deleteRowLeavingGap(ID, 'delete'); }],
++    ['landed · one parcel is inside another device\'s Remove', true, () => { removeBarcodeElsewhere(CODES[0]); setAt(TRASH, null); }],
++    ['landed · one parcel is claimed by another device', true, () => { removeBarcodeElsewhere(CODES[0]); editRow((row) => Object.assign(row.barcodes[0], { trashClaim: 'tc_other', trashClaimAt: NOW })); }],
++    ['landed · two copies of one parcel exist (a restore in flight)', true, () => { removeBarcodeElsewhere(CODES[0]); setAt(TRASH + '/copy', { ...getAt(HISTORY + '/' + ID), id: 'copy', trashReason: 'delete', isFromDeletion: true, deletedAt: NOW }); }],
++    ['landed · the day record contradicts itself', true, () => { removeBarcodeElsewhere(CODES[0]); setAt(PICKUP + '/' + DAY + '/packagesPickedUp', 5); }],
++    ['landed · its own receipt names another moment', true, () => { removeBarcodeElsewhere(CODES[0]); editRow((row) => { row.barcodes[0].closedAt += 1; }); }],
++    ['landed · its own receipts name another number of parcels', true, () => { removeBarcodeElsewhere(CODES[0]); editRow((row) => { row.barcodes.forEach((b: any) => { b.pickupTransition.changes = 2; }); row.barcodes.push(row.barcodes.pop()); }); setAt(TRASH + '/id_remove_' + key(CODES[0]) + '/barcodes/0/pickupTransition/changes', 2); }],
++    ['never landed · the parcel is closed, uncounted and without a receipt', false, () => { closeElsewhere(CODES[0], false); editRow((row) => { delete row.barcodes[0].pickupTransition; }); }],
++    ['never landed · the parcel is closed and counted under another phone', false, () => { closeElsewhere(CODES[0]); setAt(PICKUP + '/' + DAY + '/pickedUpBarcodes/' + key(CODES[0]), '0999'); setAt(PICKUP + '/' + DAY + '/pickedUpPhones', { '0999': 1 }); }],
++    ['never landed · the parcel is on another day', false, () => { editRow((row) => { row.scanDate = getZoneDateKey(NOW - 40 * H, 0); }); }]
++])('A952 control ៖ a close %s ➜ the journal keeps waiting and writes nothing', async (_name, landed, act) => {
++    if (landed) await closeLandsAnswerLost();
++    else await closeThenPageDies(CODES[0]);
++    act();
++    const before = books();
++    await resumeNow();
++    expect(journalHoldList()).toEqual(['recovery-pending']);
++    expect(books()).toEqual(before);
++});
++
++it('A952 control ៖ the day changed between the capture and the decision ➜ nothing is written this round, the next one finishes', async () => {
++    await closeLandsAnswerLost();
++    removeBarcodeElsewhere(CODES[0]);
++    let reads = 0;
++    lab.getGate = (path: string) => { if (path === PICKUP + '/' + DAY && ++reads === 2) bumpPickupRevisionElsewhere(); return null; };
++    await resumeNow();
++    lab.getGate = null;
++    expect(reads, 'លក្ខខណ្ឌមុន').toBeGreaterThan(1);
++    expect(pickup.readPickupJournal()).toHaveLength(1);
++    expect(pickupKeys()).toEqual([]);
 +    await resumeNow();
 +    expect(pickup.readPickupJournal()).toEqual([]);
 +    expect(pickupKeys()).toEqual(keysOf(CODES[1], CODES[2]));

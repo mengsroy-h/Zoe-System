@@ -32,14 +32,18 @@
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | `72878e8` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A933**, next free id **A934** (scans typed into PIN, password, price and phone boxes) |
+| PR 510 head (`claude/qa-second-pass`) | `d89b6bb` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A946**, next free id **A947** |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
-| CI | `18210bd` green in every job; read `72878e8` yourself |
+| CI | `006c60a` green in every job · `0010aff` red only in part 2/5 (three tests at the default 5 s limit on a slow runner: A946) · read `d89b6bb` yourself |
 | Clean rounds | **0 of 2** |
 | Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge. Save it with `bash $Q/savekit.sh` and then `bash $S/labwf/backup.sh "<Khmer message>"` |
 | Other work of the owner's account | two scheduled tasks belong to another session: leave them |
 
 **A933 is finished** («picked up» counts: a reopen that travels slowly wiped the key that another device's newer close had written; the same with a phone edit). `collected.ts` `healPickupKeysLeftRow()` looks at the day and the row once after the last pickup write of close, reopen and phone edit; at most `PICKUP_HEAL_TRIES` rounds, each repair compares the revision. Tests: `close-pickup-key-race.test.ts` (+33 for A933, 23 fail on the older code), 20 conditions switched off one by one: 19 caught, the last one («open receipt») changes nothing because a reopened barcode never enters the list. Real-app plans: `bash $Q/plans-3.sh <dist> <backend> <phones|closephone|onereopen>` and `$Q/plans.sh`; the control `lab-main` fails `closephone` on Supabase, so production has the fault too.
+
+**Finished in the third session (2026-12-25)**: A934–A935 (scans typed into PIN, password, price and phone boxes; last five `confirm()` questions) · A936–A942 (owner report: 🩺 restarts while the trash cleanup runs; cleanup no longer cut after 15 s; Supabase adapter no longer copies the whole bin) · A943–A944 (app lock after the phone closed the page in the background; an excused absence ends after 5 minutes) · A945 (Khmer keyboard in the barcode search boxes) · A946 (tests near the 5 s limit).
+
+New labs: `forget` · `asktwo` · `lockkill` · `khfind` (`LAB_DEVICES=…`), `heldbin` · `cleantime` · `cleanhealth`; `bio.mjs` needs `LAB_HOST=localhost`. New tools in `$Q`: `sync.sh <chk|mt|mt2>` (copies the PR tree into a helper tree), `pre3.sh [extra,checkers]` (structural checks in three trees at once), `shard.sh`, `limits.sh` + `slowtests.py` (time limit of every slow test), `cleanread.py`. ⛔ A changed function that starts to call a new one breaks the checkers which cut functions out of the source (`connection-recovery-test`, `setup-link-logout-test` …): `rg -l '<function>' tools/audit-tools` and run every checker found.
 
 ### What remains, in this order
 

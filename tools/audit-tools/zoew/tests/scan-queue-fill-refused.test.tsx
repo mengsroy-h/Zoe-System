@@ -294,7 +294,7 @@ describe('ជួរ «📥» ៖ កញ្ចប់បំពេញដោយដ�
         expect(historyOwning(A3)).toMatchObject({ phone: '081000103', count: 1 });
         const ledger = Object.values(memory.get('zoew_daily_revenue_cod_dod') || {}) as any[];
         expect(ledger.map((day) => [day.codDollar, day.totalCount])).toEqual([[2, 1]]);
-    });
+    }, 20000);
 
     it('«📥 បញ្ចូល» ៖ Supabase ឆ្លើយក្រោយ ៣០ វិនាទី «bad_request» ➜ ត្រឡប់មកជួរ ដូច «busy»', async () => {
         upstream = { [A2]: { billCode: A2, consigneeMobile: '081000102', agentAmount: 2, recSite: 'Shenzhen' } };
@@ -412,7 +412,7 @@ describe('ជួរ «📥» ៖ កញ្ចប់បំពេញដោយដ�
             await pressed;
             await settle();
             await importTyped([[9, 2]]);
-        });
+        }, 20000);
 
         it('បំពេញ ➜ មិនបានរក្សាទុក ➜ «📥 បញ្ចូល» អស់ពេល ➜ ត្រឡប់មកជួរ ➜ តម្លៃដែលវាយនៅដដែល', async () => {
             await edit('081000999', '7');

@@ -39,6 +39,10 @@ export function latinDigits(text: string): string {
     return String(text).replace(/[\u17E0-\u17E9]/g, (d) => String(d.charCodeAt(0) - 0x17E0));
 }
 
+export function searchText(text: string): string {
+    return latinDigits(text).trim().toLowerCase();
+}
+
 export function sanitizePhoneNumber(phoneStr) {
     if (!phoneStr) return '';
     let trimmed = latinDigits(phoneStr).trim();

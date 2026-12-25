@@ -228,7 +228,7 @@ describe('signed-only list row of a parcel ZoeW already picked up, after its pic
         expect(numberAfter('✅ បញ្ចូល')).toBe(0);
         expect(listOf(getPath(HISTORY)).length).toBe(0);
         expect(getPath('zoew_daily_revenue_cod_dod/' + dayKey).codDollar).toBe(10);
-    });
+    }, 20000);
 
     it('2. control ៖ 29 days (pickup trash still there) ➜ existing, nothing imported', async () => {
         await scanCloseAndClean(D + 29 * DAY);
@@ -237,7 +237,7 @@ describe('signed-only list row of a parcel ZoeW already picked up, after its pic
         const groups = classifyZtoListRows([], dataState.scanHistory, dataState.deletedItems, signedRowsFor(CODE), range, dataState.dailyPickupData);
         expect(groups.fresh.length).toBe(0);
         expect(groups.existing.length).toBe(1);
-    });
+    }, 20000);
 
     it('3. reverse ៖ an unseen signed-only parcel still within retention is imported born closed', async () => {
         at(PULL);

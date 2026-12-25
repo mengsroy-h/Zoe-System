@@ -404,7 +404,7 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         await settle();
         expect(historyOwning(A1)?.barcodes.map((b: any) => [b.code, b.cod])).toEqual([[A1, 2.5]]);
         expect(scanQueueState.rows).toEqual([]);
-    });
+    }, 20000);
 
     it('បញ្ចូលម្ដងមួយៗ ៖ កញ្ចប់ភ្ញៀវដដែលកំពុងជាប់ការងារឧបករណ៍ផ្សេង ➜ កញ្ចប់នៅក្នុងជួរ ➜ សាកម្ដងទៀតចូលកញ្ចប់ដដែល', async () => {
         upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 2.5, recSite: 'Shenzhen' } };
@@ -489,7 +489,7 @@ describe('ជួរ «📥» ៖ Lookup បើក ➜ ស្កេនចូល�
         await until(() => expect(scanQueueState.importing).toBe(false));
         expect(historyOwning(A1)?.barcodes.map((b: any) => [b.code, b.cod])).toEqual([[A1, 2.5]]);
         expect(scanQueueState.rows).toEqual([]);
-    });
+    }, 20000);
 
     it('កញ្ចប់ទី ១ អស់ពេល ហើយបញ្ជាក់ថាមិនចុះ មុនកញ្ចប់ទី ២ ចប់ ➜ ជួរនៅកញ្ចប់ទី ១ · សារសរុបរាប់ជាបរាជ័យ', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

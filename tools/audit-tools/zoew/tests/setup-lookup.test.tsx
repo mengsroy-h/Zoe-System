@@ -15,6 +15,8 @@ import { ConfigModal } from '../../../../ZoeW/src/app/components/modals/ConfigMo
 import { byId, mount, step, unmount } from './native/react-harness';
 import { deriveLookupSecretKey, decryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
 
+vi.setConfig({ testTimeout: 20000 });
+
 vi.mock('../../../../ZoeW/src/services/firebase-init', () => ({ initFirebase: vi.fn() }));
 vi.mock('../../../../ZoeW/src/features/customer-table', async (original) => ({ ...await original() as any, clearCustomerDataTableCache: vi.fn(), prefetchCustomerDataTableRowsIfConfigured: vi.fn() }));
 const source = readFileSync(resolve(__dirname, '../../../../ZoeKeyGen/app.js'), 'utf8');

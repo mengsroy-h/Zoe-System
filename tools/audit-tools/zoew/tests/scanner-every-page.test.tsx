@@ -1016,6 +1016,85 @@ describe('ឋ. A891 ៖ ស្កេនក្នុងប្រអប់ស្�
         });
     }
 
+    // ក្តារចុច Windows «ខ្មែរ» ៖ ម៉ាស៊ីនស្កេនផ្ញើគ្រាប់ US ➜ ប្រព័ន្ធប្រែវាជាអក្សរខ្មែរ
+    const KHMER: Record<string, string> = { S: 'ៃ', P: 'ភ', X: 'ឃ', K: 'គ', H: 'ះ', Z: 'ឍ', T: 'ទ', A: 'ាំ', k: 'ក', a: 'ា' };
+    const khmerKey = (c: string): [string, any] => /[0-9]/.test(c) ? [String.fromCharCode(0x17E0 + Number(c)), { code: 'Digit' + c }] : [KHMER[c], { code: 'Key' + c.toUpperCase(), shiftKey: /[A-Z]/.test(c) }];
+    const khmerRun = (code: string, gap = 10) => { for (const c of code) { if (/[A-Z]/.test(c)) press('Shift', { shiftKey: true }); press(...khmerKey(c)); wait(gap); } };
+    const native = (code: string) => Array.from(code).map((c) => khmerKey(c)[0]).join('');
+
+    for (const [id, open] of places) {
+        const field = () => byId(id) as HTMLInputElement;
+
+        for (const suffix of ['Enter', 'Tab']) it('⛔ A945 · #' + id + ' ៖ ក្តារចុចខ្មែរ + ស្កេន + ' + suffix + ' ➜ ប្រអប់មានលេខដែលបោះពុម្ពលើកញ្ចប់', () => {
+            open();
+            field().focus();
+            for (const [code, rest] of [['SPXKH0277100555', 400], [CODE, 6000], ['ZTA7710003087', 100], [NEXT, 1500]] as Array<[string, number]>) {
+                khmerRun(code);
+                press(suffix);
+                step(() => {});
+                expect([code, field().value, document.activeElement === field()]).toEqual([code, code, true]);
+                wait(rest);
+            }
+            expect([scanned, toasts]).toEqual([[], []]);
+        });
+
+        it('⛔ A945 · #' + id + ' ៖ អក្សរខ្មែរដែលបុគ្គលិកទើបវាយ នៅក្នុងប្រអប់ (ឬទើបចុចប្រអប់) ➜ ស្កេន ➜ មានតែ Barcode · Bluetooth ផ្អាកពាក់កណ្តាល ក៏ពេញលេខ', () => {
+            open();
+            field().focus();
+            khmerRun('kak', 140);
+            expect(field().value).toBe(native('kak'));
+            wait(SCANNER_LEFTOVER_MS + 500);
+            khmerRun(CODE);
+            press('Enter');
+            expect(field().value).toBe(CODE);
+            wait(1000);
+            step(() => field().click());
+            khmerRun(NEXT);
+            wait(5000);
+            expect([field().value, toasts]).toEqual([NEXT, []]);
+            khmerRun(CODE.slice(0, 9));
+            wait(400);
+            khmerRun(CODE.slice(9));
+            press('Enter');
+            expect([field().value, toasts]).toEqual([CODE, []]);
+        });
+
+        it('⛔ A945 · #' + id + ' ៖ ម៉ាស៊ីនស្កេនផ្ញើលេខតាម keypad (key «7» · Numpad7) ហើយអក្សរចេញជាខ្មែរ ➜ ប្រអប់មាន Barcode ពេញ', () => {
+            open();
+            field().focus();
+            for (const code of ['771SPXKH0277', 'SPXKH0277100555', '77100030SPXKH']) {
+                for (const c of code) {
+                    if (/[0-9]/.test(c)) press(c, { code: 'Numpad' + c });
+                    else press(...khmerKey(c));
+                    wait(10);
+                }
+                press('Enter');
+                expect(field().value).toBe(code);
+                wait(700);
+            }
+            expect([scanned, toasts]).toEqual([[], []]);
+        });
+
+        it('ទិសផ្ទុយ ៖ A945 · #' + id + ' ៖ មនុស្សវាយខ្មែរ (យឺត · លឿន · សង្កត់គ្រាប់) ឬលេខកាត់ខ្លី ➜ អក្សរនៅដូចដែលវាយ', () => {
+            open();
+            field().focus();
+            for (const gap of [150, 95, 70]) {
+                field().value = '';
+                khmerRun('kakSaka7716555', gap);
+                expect([gap, field().value]).toEqual([gap, native('kakSaka7716555')]);
+                wait(5000);
+            }
+            field().value = '';
+            for (let i = 0; i < 5; i++) { khmerRun('kaS', 15); wait(150); }
+            expect(field().value).toBe(native('kaS'.repeat(5)));
+            wait(5000);
+            field().value = '';
+            khmerRun('7716', 20);
+            press('Enter');
+            expect([field().value, toasts]).toEqual([native('7716'), []]);
+        });
+    }
+
     it('ទិសផ្ទុយ ៖ ក្តារចុចខ្មែរ ➜ អក្សរដែលមនុស្សវាយក្នុងប្រអប់ស្វែងរកមិនត្រូវបម្លែង', () => {
         const field = byId('entryListSearchInput') as HTMLInputElement;
         field.focus();

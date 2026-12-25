@@ -582,7 +582,7 @@ describe('A876 · ចម្លើយយឺតមិនបើក ឬបិទផ�
             expect((uiState.trashView as any).rows.map((r: any) => [r.singleId, r.singleBusy])).toEqual([[id, false]]);
             expect(window.alert).not.toHaveBeenCalled();
             expect(texts().some((t) => /^(❌|⚠️|⏳)/.test(t))).toBe(true);
-        });
+        }, 20000);
     });
 });
 

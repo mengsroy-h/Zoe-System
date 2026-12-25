@@ -116,7 +116,7 @@ describe('?diag=1 measures how long ZTO Palm takes to answer, apart from Argus (
         const timing = await argusTiming();
         expect(timing.palm.detail).toMatchObject({ count: 1, timeouts: 1 });
         expect(timing.palm.detail.lastMs).toBeGreaterThanOrEqual(900);
-    });
+    }, 20000);
 
     it('counts each new connection (TCP + TLS) to the Palm and Argus hosts with its handshake time; other hosts are not counted', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => upstream({ data: { phone: '012345678', cod: 1 } })));

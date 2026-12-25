@@ -216,5 +216,5 @@ describe('កន្លែងដែលបង្ហាញ `.message` របស់�
             visit(file, '');
         }
         expect([...found].sort()).toEqual(Object.keys(ALLOWED).sort());
-    });
+    }, 20000);
 });

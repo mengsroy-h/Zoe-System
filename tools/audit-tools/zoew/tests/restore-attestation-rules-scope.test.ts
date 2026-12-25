@@ -1,7 +1,9 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+
+vi.setConfig({ testTimeout: 20000 });
 const root = path.resolve(__dirname, '../../../..');
 const require = createRequire(import.meta.url);
 const { restoreAttestationRulesProjection, restoreCloserRulesProjection, restoreRowClaimRulesProjection, restorePublicationRulesProjection, restoreTerminalDecisionRulesProjection, restorePurgeAllowRulesProjection, restoreSourceLockRulesProjection } = require(root + '/tools/audit-tools/restore-attestation-rules-scope.cjs');

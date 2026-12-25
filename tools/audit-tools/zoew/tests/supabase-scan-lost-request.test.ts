@@ -189,7 +189,7 @@ describe('Supabase ៖ សំណើរក្សាទុកការស្កេ
         await soon();
         expect(evidence()).toEqual([]);
         expect(notSaved('ZT000000000208')).toHaveLength(1);
-    });
+    }, 20000);
 
     it('គណនីប្តូរក្នុង ១ វិនាទីនោះ ➜ ការផ្ទៀងដែលកំណត់ម៉ោងដោយ session ចាស់មិនរត់ក្នុង session ថ្មី', async () => {
         await scan('ZT000000000209');

@@ -255,3 +255,76 @@ describe('A898 ៖ ការចាកចេញមិនទាន់ចប់ក�
         expect(click.defaultPrevented).toBe(false);
     });
 });
+
+// A955 (lab wrongconfig) ៖ Config ចាស់ ឬខុសហាង ហើយវគ្គផុត ➜ ផ្ទាំងចូលប្រព័ន្ធបិទគ្រប់អ្វីទាំងអស់ (គ្មានរបា ☰) ➜ បុគ្គលិកគ្មានផ្លូវទៅ Config ទេ
+// លុះត្រាតែអ្នកលក់ផ្ញើ Setup Link ថ្មី ឬលុប App ចោល។ ផ្ទាំងចូលត្រូវមានប៊ូតុង Config ដែលសួរ PIN ដូចក្នុងរបា ☰។
+describe('A955 ៖ ផ្លូវទៅ Config ពីផ្ទាំងចូលប្រព័ន្ធ', () => {
+    const configButton = () => byId('loginConfigBtn') as HTMLButtonElement;
+    const press = (el: HTMLElement) => step(() => el.click());
+    const said = vi.fn();
+    beforeEach(() => { said.mockReset(); vi.stubGlobal('alert', said); });
+    afterEach(() => { vi.unstubAllGlobals(); });
+    async function typePin(digits: string) {
+        const box = byId('securityPinInput') as HTMLInputElement;
+        box.value = digits;
+        step(() => { box.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+        await turns();
+    }
+    it.each(['supabase', 'firebase'] as const)('⛔ %s ៖ ប៊ូតុង ➜ PIN ➜ Config ពីលើផ្ទាំងចូល ➜ បោះបង់ ➜ ផ្ទាំងចូល និងឈ្មោះដែលវាយនៅដដែល', async (kind) => {
+        step(() => { viewState.backendKind = kind; });
+        step(() => showLoginModalWithPrefill());
+        (byId('loginEmailInput') as HTMLInputElement).value = 'sokha';
+        press(configButton());
+        expect(stack()).toEqual(['loginModal', 'pinModal']);
+        press(byId('pinModal').querySelector<HTMLButtonElement>('.btn-cancel')!);
+        expect(stack()).toEqual(['loginModal']);
+        press(configButton());
+        await typePin('000000');
+        expect(stack(), 'PIN ខុស ➜ មិនបើក Config').toEqual(['loginModal', 'pinModal']);
+        expect(said).toHaveBeenCalledTimes(1);
+        await typePin('482915');
+        expect(stack()).toEqual(['loginModal', 'configModal']);
+        press(byId('configModal').querySelector<HTMLButtonElement>('.btn-cancel')!);
+        expect(stack()).toEqual(['loginModal']);
+        expect((byId('loginEmailInput') as HTMLInputElement).value).toBe('sokha');
+        expect(stored()).toEqual(OLD);
+        expect(initFirebase).not.toHaveBeenCalled();
+    });
+    it('⛔ ឧបករណ៍មិនទាន់មាន PIN ➜ កំណត់ PIN មុន', () => {
+        appLocalStore!.removeItem('zoew_security_pin_hash');
+        step(() => showLoginModalWithPrefill());
+        press(configButton());
+        expect(stack()).toEqual(['loginModal', 'pinSetupModal']);
+    });
+    it('⛔ ការចូលកំពុងរង់ចាំ Server ដែលមិនឆ្លើយ ➜ ប៊ូតុង Config នៅចុចបាន · ចុចពីរដង ➜ ផ្ទាំង PIN តែមួយ', () => {
+        step(() => showLoginModalWithPrefill());
+        step(() => { viewState.loginBusy = true; });
+        expect((byId('loginBtn') as HTMLButtonElement).disabled).toBe(true);
+        press(configButton());
+        press(configButton());
+        expect(stack()).toEqual(['loginModal', 'pinModal']);
+        step(() => { viewState.loginBusy = false; });
+    });
+    it('⛔ SDK នៅកាន់គណនីចាស់ (ការចាកចេញមិនទាន់ចប់) ➜ ប៊ូតុងដើរ ➜ ភ្ជាប់ហាងថ្មីបាន', async () => {
+        sdkStillHoldsUser();
+        step(() => showLoginModalWithPrefill());
+        press(configButton());
+        await typePin('482915');
+        expect(stack()).toEqual(['loginModal', 'configModal']);
+        (byId('setupLinkInput') as HTMLInputElement).value = 'https://zoew.example/#setup=' + encodeURIComponent(btoa(JSON.stringify(NEW)));
+        press(byId('setupLinkApplyBtn'));
+        await turns();
+        expect(stored()).toEqual(NEW);
+        expect(initFirebase).toHaveBeenCalledTimes(1);
+        expect(stack()).toEqual([]);
+    });
+    it('ទម្រង់ចុះឈ្មោះ និងប្តូរពាក្យសម្ងាត់ ➜ «ត្រឡប់» ជាផ្លូវតែមួយ (គ្មានប៊ូតុង Config ពីរកន្លែង)', () => {
+        step(() => showLoginModalWithPrefill());
+        for (const mode of ['register', 'reset'] as const) {
+            step(() => { viewState.loginMode = mode; });
+            expect(document.querySelectorAll('#loginConfigBtn')).toHaveLength(0);
+        }
+        step(() => { viewState.loginMode = 'login'; });
+        expect(document.querySelectorAll('#loginConfigBtn')).toHaveLength(1);
+    });
+});

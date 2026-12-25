@@ -43,7 +43,7 @@ export function DailyStatsCards() {
     const view = uiState.dailyStatsView as CardsView<DailyStatCard> | null;
     if (!view) return null;
     if (view.empty !== null) {
-        return <p style={{ textAlign: 'center', color: '#888', padding: '12px' }}>{view.empty}</p>;
+        return <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '12px' }}>{view.empty}</p>;
     }
     return (
         <>
@@ -63,7 +63,7 @@ export function DailyStatsCards() {
                     </div>
                 </div>
             ))}
-            {view.note ? <p style={{ textAlign: 'center', color: '#888', padding: '12px' }}>{view.note}</p> : null}
+            {view.note ? <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '12px' }}>{view.note}</p> : null}
         </>
     );
 }
@@ -73,7 +73,7 @@ export function CollectedStatsCards() {
     const view = uiState.collectedStatsView as CardsView<CollectedStatCard> | null;
     if (!view) return null;
     if (view.empty !== null) {
-        return <p style={{ textAlign: 'center', color: '#888', padding: '12px' }}>{view.empty}</p>;
+        return <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '12px' }}>{view.empty}</p>;
     }
     return (
         <>

@@ -5,7 +5,7 @@ import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/
 import { toggleCloseStatus } from '../../../../ZoeW/src/features/entry-ops';
 import { executeRestoreItem, restoreInFlight, activeRestoreClaims } from '../../../../ZoeW/src/features/restore';
 import { applyBarcodeCloseChange } from '../../../../ZoeW/src/features/barcode-ops';
-import { pickupIntentsLive, pickupResetRecord, patchPickupJournalEntry, preparePickupClose, readPickupJournal, resumePickupIntents, stampPickupTransition } from '../../../../ZoeW/src/domain/pickup';
+import { pickupIntentsLive, pickupResetRecord, pickupTransitionProofKeys, patchPickupJournalEntry, preparePickupClose, readPickupJournal, resumePickupIntents, stampPickupTransition } from '../../../../ZoeW/src/domain/pickup';
 
 const NOW = Date.UTC(2026, 9, 30, 9), DAY = '2026-10-30';
 const HISTORY = 'zoew_scan_history_cod_dod', PICKUP = 'zoew_daily_pickup_cod_dod';
@@ -86,13 +86,22 @@ it.each(['whole', 'barcode'])('history commit មុន local permission៖ %s �
     expect(tree.zoew_barcode_registry).toEqual({ ONE: true });
 });
 
-it.each(['intent', 'actorUid', 'scope', 'scanDate', 'itemId', 'code', 'epoch', 'birth', 'restored', 'closed', 'closedAt', 'changes'])('មិនទទួល receipt ផ្ទុយនឹង %s', async field => {
+it.each(['actorUid', 'scope', 'scanDate', 'itemId', 'code', 'epoch', 'birth', 'restored', 'closed', 'closedAt', 'changes'])('មិនទទួល receipt ផ្ទុយនឹង %s', async field => {
     await interrupted();
     const proof = tree[HISTORY].target.barcodes[0].pickupTransition;
     proof[field] = typeof proof[field] === 'number' ? proof[field] + 1 : typeof proof[field] === 'boolean' ? !proof[field] : 'other';
     await resumePickupIntents();
     expect(tree[PICKUP][DAY].packagesPickedUp).toBe(0); expect(readPickupJournal()).toHaveLength(1);
     expect(readPickupJournal()[0].hold).toBe('recovery-pending');
+});
+
+it('A952 ៖ receipt ពេញលេញរបស់ប្រតិបត្តិការផ្សេងក្នុង epoch ដដែល ➜ កញ្ចប់បិទត្រូវរាប់ម្ដង ហើយ journal ចប់', async () => {
+    await interrupted();
+    tree[HISTORY].target.barcodes[0].pickupTransition.intent = 'other';
+    await resumePickupIntents(); await resumePickupIntents();
+    expect(tree[PICKUP][DAY].packagesPickedUp).toBe(1);
+    expect(tree[PICKUP][DAY].pickedUpBarcodes).toEqual({ ONE: '012345678' });
+    expect(readPickupJournal()).toEqual([]);
 });
 
 it('whole close គ្រាន់តែអនុញ្ញាត barcode ដែលប្ដូរពិត មិនរស់ឡើងវិញក្រោយ Reset', async () => {
@@ -107,13 +116,29 @@ it('whole close គ្រាន់តែអនុញ្ញាត barcode ដែ�
     expect(readPickupJournal()).toEqual([]);
 });
 
-it.each(['missing', 'overwritten', 'duplicate'])('proof គ្រប់ changed keys ត្រូវមាន មិនទាយពេល %s', async kind => {
+it('receipt មិនគ្រប់ចំនួនដែលប្រតិបត្តិការបានប្ដូរ ➜ មិនមែនភស្តុតាងពេញ', async () => {
+    seed(['ONE', 'TWO']); await interrupted();
+    const entry = readPickupJournal()[0], rows = () => [{ ...clone(tree[HISTORY].target), id: 'target' }];
+    expect(pickupTransitionProofKeys(entry, rows(), [])).toEqual(['ONE', 'TWO']);
+    delete tree[HISTORY].target.barcodes[1].pickupTransition;
+    expect(pickupTransitionProofKeys(entry, rows(), [])).toBeNull();
+});
+
+it.each(['missing', 'duplicate'])('proof គ្រប់ changed keys ត្រូវមាន មិនទាយពេល %s', async kind => {
     seed(['ONE', 'TWO']); await interrupted();
     if (kind === 'missing') delete tree[HISTORY].target.barcodes[1].pickupTransition;
-    if (kind === 'overwritten') tree[HISTORY].target.barcodes[1].pickupTransition.intent = 'different-operation';
     if (kind === 'duplicate') tree.zoew_recently_deleted_cod_dod = { copy: { ...clone(tree[HISTORY].target), id: 'copy', trashReason: 'pickup' } };
     await resumePickupIntents();
     expect(tree[PICKUP][DAY].packagesPickedUp).toBe(0); expect(readPickupJournal()).toHaveLength(1);
+});
+
+it('A952 ៖ receipt មួយរបស់ខ្លួន មួយទៀតរបស់ប្រតិបត្តិការផ្សេង ➜ កញ្ចប់បិទទាំង ២ រាប់តាម receipt រៀងខ្លួន', async () => {
+    seed(['ONE', 'TWO']); await interrupted();
+    tree[HISTORY].target.barcodes[1].pickupTransition.intent = 'different-operation';
+    await resumePickupIntents();
+    expect(tree[PICKUP][DAY].packagesPickedUp).toBe(2);
+    expect(tree[PICKUP][DAY].pickedUpBarcodes).toEqual({ ONE: '012345678', TWO: '012345678' });
+    expect(readPickupJournal()).toEqual([]);
 });
 
 it('history→trash pickup រក្សាភស្តុតាង និងគណនាម្ដង', async () => {

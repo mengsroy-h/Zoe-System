@@ -100,7 +100,7 @@ export function HistoryTableBody() {
     if (view.length === 0) {
         return (
             <tr>
-                <td colSpan={4} style={{ textAlign: 'center', color: '#888', padding: '16px' }}>
+                <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '16px' }}>
                     {emptyViewMessage([DB_LISTENER_KEY_HISTORY], '📦 គ្មានទិន្នន័យបង្ហាញទេ')}
                 </td>
             </tr>

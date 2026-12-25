@@ -60,7 +60,7 @@ export function TrashTableBody() {
 
     if (view.empty !== null) {
         return (
-            <tr><td colSpan={3} style={{ textAlign: 'center', color: '#888', padding: '14px' }}>{view.empty}</td></tr>
+            <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '14px' }}>{view.empty}</td></tr>
         );
     }
 

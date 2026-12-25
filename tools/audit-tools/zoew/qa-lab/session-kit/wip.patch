@@ -1,5 +1,5 @@
 diff --git a/.claude/rules/backend-supabase.md b/.claude/rules/backend-supabase.md
-index 02d2c34..9c85f01 100644
+index 02d2c34..a024789 100644
 --- a/.claude/rules/backend-supabase.md
 +++ b/.claude/rules/backend-supabase.md
 @@ -54,7 +54,7 @@ paths:
@@ -7,7 +7,7 @@ index 02d2c34..9c85f01 100644
  - `zoe_pull_delta` keeps the canonical daily pickup/collected document format and ordinary `zoe_pull` API. Existing objects receive a delta baseline at migration; clients without a baseline, with a full-reset barrier or at seq zero receive full documents. Apply validated patches in seq/path order only on the original tenant/session view; missing RPC falls back only on PGRST202. RLS and write validation remain the same as canonical RTDB rules. Guards: `supabase-datastore-test` and `tools/audit-tools/zoew/tests/supabase-daily-delta.test.ts`.
  - A write answer moves the delta cursor to its `seq` only when the engine's `startSeq` (head before the batch, A747) equals the cursor and `seq` is above it ⛔ never infer "my commit" from `seq === cursor + 1`: a no-op batch answers `seq` = head, which can be another device's commit, and skipping it hides that commit until a reset. A reply without `startSeq` (old server · replayed `zoe_ops`) pulls the delta. Guards: `tools/audit-tools/zoew/tests/supabase-noop-write-seq.pg.test.ts` · `tools/audit-tools/zoew/tests/supabase-noop-write-cursor.test.ts`.
 -- Scan evidence recovery (`resumePendingScanOperations()` · `resolveRetainedScanEvidence()`) runs a record only inside `withIdleScanEvidence()`: the Web Lock `zoew-scan-live:<id>` taken with `ifAvailable` and held while recovering ⛔ never recover a record whose lock another tab holds (A748: it cancels a scan that tab is saving). No Web Locks ➜ the old per-tab checks. Guard: `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` (A748). `claimScanOperation()` closes the evidence as `not-started` only when its very first server read fails, before this handle sent anything (A820); after any answered read the evidence stays, an invalid clock included. When the session changed before that read answered, the evidence is no longer this session's to close ➜ the scan id waits in `unsentScans` (memory only · kept through logout) and the owner's next recovery closes it while the server has no operation (A842) ⛔ only where that recovery writes nothing (Firebase): on Supabase it fences first, a fence that looks lost may still land, so the evidence stays until the server record is `cancelled` or `committed` (A847). An operation absent on the server is no proof by itself: the one-request save (`commitScanOperations`) keeps no journal there and may still be on its way ➜ recovery first writes it as `admitted`, then `cancelled` (`absentScanCanBeFenced()`: only with that request door, a trusted clock and a birth inside `EVIDENCE_RETENTION_MS`), so a late copy can no longer write and one landing in between is found `committed` ⛔ never close evidence on an absent record without that proof, never fence on Firebase. The owner's exit drops only what a finished recovery called `held`: a lost connection on any read or write of the recovery, or a server clock not known yet, is `retry` ➜ tried once more, then kept; a server refusal (`scanRefused()`) or a clear answer is `held` (A844) ⛔ never pass a caught error to `scanHeld()` as final without `scanRefused()`. A record is recovered only while the journal still `holds()` it, checked inside the lock: the pass reads its list once, and a scan may close its own evidence before its turn (A845) ⛔ never write for a closed record. A `prepared` operation whose row lacks its barcode is cancelled even while that row carries another scan's `scanPending` (the rules refuse a cancel only for the row's own marker) ➜ the barcode lock never outlives the evidence (A846). Guards: `tools/audit-tools/zoew/tests/scan-operation-recovery.test.ts` · `tools/audit-tools/zoew/tests/scan-operation-fault-fuzz.test.ts`. A failed request, or a call during a running pass, starts one more pass after `SCAN_RECOVERY_AFTER_FAILURE_MS` (`resumeScansSoon()`) ⛔ never in another session. Guards: `tools/audit-tools/zoew/tests/supabase-scan-lost-request.test.ts` · `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` · `tools/audit-tools/zoew/tests/shop-function-qa.test.tsx` · `tools/audit-tools/zoew/tests/scan-clock-fence.test.ts`.
-+- Scan evidence recovery (`resumePendingScanOperations()` · `resolveRetainedScanEvidence()`) runs a record only inside `withIdleScanEvidence()`: the Web Lock `zoew-scan-live:<id>` taken with `ifAvailable` and held while recovering ⛔ never recover a record whose lock another tab holds (A748: it cancels a scan that tab is saving). No Web Locks ➜ the old per-tab checks. Guard: `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` (A748). `claimScanOperation()` closes the evidence as `not-started` only when its very first server read fails, before this handle sent anything (A820); after any answered read the evidence stays, an invalid clock included. When the session changed before that read answered, the evidence is no longer this session's to close ➜ the scan id waits in `unsentScans` (memory only · kept through logout) and the owner's next recovery closes it while the server has no operation (A842) ⛔ only where that recovery writes nothing (Firebase): on Supabase it fences first, a fence that looks lost may still land, so the evidence stays until the server record is `cancelled` or `committed` (A847). After a restart the write journal gives Firebase the same proof: each write is journaled before its send, so an operation the server lacks while no journal row names it never left the phone (`nativeScanUnsent()`: recovery finished · nothing pending or held by another tab · judged before the read, only with Web Locks, a trusted clock and a birth inside the retention) ➜ the record closes and a queue parcel returns to «📥». An operation absent on the server is no proof by itself: the one-request save (`commitScanOperations`) keeps no journal there and may still be on its way ➜ recovery first writes it as `admitted`, then `cancelled` (`absentScanCanBeFenced()`: only with that request door, a trusted clock and a birth inside `EVIDENCE_RETENTION_MS`), so a late copy can no longer write and one landing in between is found `committed` ⛔ never close evidence on an absent record without that proof, never fence on Firebase. The owner's exit drops only what a finished recovery called `held`: a lost connection on any read or write of the recovery, or a server clock not known yet, is `retry` ➜ tried once more, then kept; a server refusal (`scanRefused()`) or a clear answer is `held` (A844) ⛔ never pass a caught error to `scanHeld()` as final without `scanRefused()`. A record is recovered only while the journal still `holds()` it, checked inside the lock: the pass reads its list once, and a scan may close its own evidence before its turn (A845) ⛔ never write for a closed record. A `prepared` operation whose row lacks its barcode is cancelled even while that row carries another scan's `scanPending` (the rules refuse a cancel only for the row's own marker) ➜ the barcode lock never outlives the evidence (A846). Guards: `tools/audit-tools/zoew/tests/scan-operation-recovery.test.ts` · `tools/audit-tools/zoew/tests/scan-operation-fault-fuzz.test.ts`. A failed request, or a call during a running pass, starts one more pass after `SCAN_RECOVERY_AFTER_FAILURE_MS` (`resumeScansSoon()`) ⛔ never in another session. Guards: `tools/audit-tools/zoew/tests/supabase-scan-lost-request.test.ts` · `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` · `tools/audit-tools/zoew/tests/shop-function-qa.test.tsx` · `tools/audit-tools/zoew/tests/scan-clock-fence.test.ts` · `tools/audit-tools/zoew/tests/scan-never-sent.test.ts`.
++- Scan evidence recovery (`resumePendingScanOperations()` · `resolveRetainedScanEvidence()`) runs a record only inside `withIdleScanEvidence()`: the Web Lock `zoew-scan-live:<id>` taken with `ifAvailable` and held while recovering ⛔ never recover a record whose lock another tab holds (A748: it cancels a scan that tab is saving). No Web Locks ➜ the old per-tab checks. Guard: `tools/audit-tools/zoew/tests/scan-recovery-fairness.test.ts` (A748). `claimScanOperation()` closes the evidence as `not-started` only when its very first server read fails, before this handle sent anything (A820); after any answered read the evidence stays, an invalid clock included. When the session changed before that read answered, the evidence is no longer this session's to close ➜ the scan id waits in `unsentScans` (memory only · kept through logout) and the owner's next recovery closes it while the server has no operation (A842) ⛔ only where that recovery writes nothing (Firebase): on Supabase it fences first, a fence that looks lost may still land, so the evidence stays until the server record is `cancelled` or `committed` (A847). After a restart the write journal gives Firebase the same proof: each write is journaled before its send, so an operation the server lacks while no journal row names it never left the phone (`nativeScanUnsent()`: recovery finished · nothing pending or held by another tab · judged before the read, only with Web Locks, a trusted clock and a birth inside the retention) ➜ the record closes and a queue parcel returns to «📥». An operation absent on the server is no proof by itself: the one-request save (`commitScanOperations`) keeps no journal there and may still be on its way ➜ recovery first writes it as `admitted`, then `cancelled` (`absentScanCanBeFenced()`: only with that request door, a trusted clock and a birth inside `EVIDENCE_RETENTION_MS`), so a late copy can no longer write and one landing in between is found `committed` ⛔ never close evidence on an absent record without that proof, never fence on Firebase. The owner's exit drops only what a finished recovery called `held`: a lost connection on any read or write of the recovery, or a server clock not known yet, is `retry` ➜ tried once more, then kept; a server refusal (`scanRefused()`) or a clear answer is `held` (A844) ⛔ never pass a caught error to `scanHeld()` as final without `scanRefused()`. A record is recovered only while the journal still `holds()` it, checked inside the lock: the pass reads its list once, and a scan may close its own evidence before its turn (A845) ⛔ never write for a closed record. A `prepared` operation whose row lacks its barcode is cancelled even while that row carries another scan's `scanPending` (the rules refuse a cancel only for the row's own marker) ➜ the barcode lock never outlives the evidence (A846). Guards: `tools/audit-tools/zoew/tests/scan-operation-recovery.test.ts` · `tools/audit-tools/zoew/tests/scan-operation-fault-fuzz.test.ts`. A failed request, or a call during a running pass, starts one more pass after `SCAN_RECOVERY_AFTER_FAILURE_MS` (`resumeScansSoon()`) ⛔ never in another session. A pass with a record to judge first waits (bounded) for the native write recovery that is running (`nativeRecoveryRound()`), and the warning «don't scan again» belongs to the end of a pass: a history sync that starts one stays silent ⛔ never warn while the verdict is still coming. Guards: `tools/audit-tools/zoew/tests/supabase-scan-lost-request.test.ts` · `tools/audit-tools/zoew/tests/supabase-scan-commit.pg.test.ts` · `tools/audit-tools/zoew/tests/shop-function-qa.test.tsx` · `tools/audit-tools/zoew/tests/scan-clock-fence.test.ts` · `tools/audit-tools/zoew/tests/scan-never-sent.test.ts`.
  - The 📥 queue's running-lookup count restarts at 0 whenever `adoptOwner()` takes a new owner (lookups of the old owner never decrement it, A749) · `ensureNativePushListeners()` removes the handles it added when a later `addListener` fails, so a retry never attaches a second set (A750). Guards: `tools/audit-tools/zoew/tests/scan-queue.test.tsx` · `tools/audit-tools/zoew/tests/push-client.test.tsx`.
  - Native receipt retention queries the signed-in UID using the root `.indexOn` entries `uid` and `at`. Existing age/ownership filters and bounded batch continuation remain mandatory.
  
@@ -123,7 +123,7 @@ index 7800608..0ce14a2 100644
  
 diff --git a/ZoeW/src/domain/unproven-write.ts b/ZoeW/src/domain/unproven-write.ts
 new file mode 100644
-index 0000000..4ace4c6
+index 0000000..ec00b5e
 --- /dev/null
 +++ b/ZoeW/src/domain/unproven-write.ts
 @@ -0,0 +1,76 @@
@@ -170,7 +170,7 @@ index 0000000..4ace4c6
 +    if (registryPurgeIntent(ops) || boundedRegistryPurgeIntent(ops)) return 'purge';
 +    const rows = [...entries.values()];
 +    const all = (test: (path: string[], op: any) => boolean) => rows.every((op) => test(op.p, op));
-+    const put = (path) => { const op = entries.get(path); return op && op.k === 'set' && incrementOf(op) === undefined ? op.v : undefined; };
++    const put = (path) => entries.get(path)?.v;
 +    const revenue = (path, op, fields) => path.length === 3 && (path[0] === DAILY_ROOT || path[0] === MONTHLY_ROOT)
 +        && fields.includes(path[2]) && amount(incrementOf(op));
 +    if (all((path, op) => path[0] === COLLECTED_ROOT && (path.length === 3 || path.length === 2 && op.v === null) && op.k === 'set')) return 'collected';
@@ -182,8 +182,8 @@ index 0000000..4ace4c6
 +    if (consumption) {
 +        const { sourceId, targetId, token } = consumption;
 +        const finalization = put('zoew_restore_finalizations/' + sourceId);
-+        return trashConsumptionValid(consumption) && consumption.kind === 'restore' && put(TRASH_CONSUMPTIONS_ROOT + '/' + sourceId) === consumption
-+            && plain(finalization) && finalization.token === token && finalization.targetId === targetId && put(TRASH_ROOT + '/' + sourceId) === null
++        return trashConsumptionValid(consumption) && consumption.kind === 'restore' && plain(finalization)
++            && finalization.token === token && finalization.targetId === targetId && put(TRASH_ROOT + '/' + sourceId) === null
 +            && all((path, op) => ['zoew_restore_finalizations', TRASH_ROOT, TRASH_CONSUMPTIONS_ROOT].includes(path[0]) && path.length === 2 && path[1] === sourceId
 +                || path[0] === HISTORY_ROOT && path[1] === targetId && op.k === 'set' && (path.length === 2 && op.v === null
 +                    || path.length === 3 && (CLAIM_FIELDS.includes(path[2]) && op.v === null || CALL_FIELDS.includes(path[2])))
@@ -412,7 +412,7 @@ index f9d81e9..71dbf71 100644
          const firebaseApp = firebaseState.fb.getApps().length ? firebaseState.fb.getApps()[0] : firebaseState.fb.initializeApp(firebaseState.firebaseConfig);
          firebaseState.auth = firebaseState.fb.getAuth(firebaseApp);
 diff --git a/ZoeW/src/services/native-write-recovery.ts b/ZoeW/src/services/native-write-recovery.ts
-index 06d5aa4..cc16f07 100644
+index 06d5aa4..c1e34b2 100644
 --- a/ZoeW/src/services/native-write-recovery.ts
 +++ b/ZoeW/src/services/native-write-recovery.ts
 @@ -8,6 +8,7 @@ import { elapsedSince } from '../core/elapsed';
@@ -423,20 +423,24 @@ index 06d5aa4..cc16f07 100644
  
  const nativeRecoveryStates = new WeakMap<object, any>();
  export const NATIVE_WRITE_RECEIPTS = 'zoew_write_receipts';
-@@ -24,6 +25,12 @@ export function nativeWriteRecoveryState(db) {
+@@ -24,6 +25,16 @@ export function nativeWriteRecoveryState(db) {
      return db && nativeRecoveryStates.get(db) || { blocked: 0, recovering: false, deferred: false, pending: 0, pendingSince: null };
  }
  
++export async function nativeRecoveryRound(db) {
++    const state = db && nativeRecoveryStates.get(db);
++    if (state) await state.round();
++}
++
 +export function nativeScanUnsent(db, id) {
 +    const state = db && nativeRecoveryStates.get(db);
-+    return !!state && !state.recovering && !state.deferred && !state.external && !state.pending
-+        && !state.owes((op) => op?.p?.[0] === SCAN_OPERATIONS_ROOT && op.p[1] === id);
++    return !!state && !state.pending && !state.owes((op) => op?.p?.[0] === SCAN_OPERATIONS_ROOT && op.p[1] === id);
 +}
 +
  export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseFactory) {
      const journal = createLocalWriteJournal();
      const uid = auth.currentUser && auth.currentUser.uid;
-@@ -48,13 +55,20 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+@@ -48,13 +59,20 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
      } catch (e) { throw new Error('Database recovery scope unavailable'); }
      const scope = endpointScope + '|' + uid;
      const topic = 'firebase';
@@ -445,7 +449,7 @@ index 06d5aa4..cc16f07 100644
      const externalRows = [];
      const journaled = journal.available();
 +    const state = { blocked: 0, recovering: true, deferred: false, external: 0, pending: 0, pendingSince: null as number | null, purged: false,
-+        owes: (test) => !journaled || journal.list(scope, topic).some((row) => row.ops.some(test)) };
++        round: () => recovery, owes: (test) => journal.list(scope, topic).some((row) => row.ops.some(test)) };
      nativeRecoveryStates.set(db, state);
 -    const changed = () => { if (current()) report(); };
 +    const retired = [];
@@ -459,16 +463,12 @@ index 06d5aa4..cc16f07 100644
      const payloadHash = async (ops) => {
          const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(ops)));
          return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('');
-@@ -142,7 +156,11 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+@@ -142,7 +160,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
              if (!current() || e.code === 'CONNECTION_SCOPE_CHANGED') throw e;
              if (purgeLike(row.ops) && txReadWasRefused(e)) { state.blocked++; return; }
              if (e.receiptRefused || (row.hash || plainCasRow(row)) && txReadWasRefused(e)) { remove(row.opId); return; }
 -            if (txReadWasRefused(e) || e.noRetry || /permission[_ ]denied/i.test(String(e.code || e.message))) { state.blocked++; return; }
-+            if (txReadWasRefused(e) || e.noRetry || /permission[_ ]denied/i.test(String(e.code || e.message))) {
-+                if (row.intent) holdRow(row);
-+                else state.blocked++;
-+                return;
-+            }
++            if (txReadWasRefused(e) || e.noRetry || /permission[_ ]denied/i.test(String(e.code || e.message))) { holdRow(row); return; }
              throw e;
          }
      };
@@ -519,15 +519,32 @@ index 06d5aa4..cc16f07 100644
              const path = ownedPath === undefined ? new URL(String(ref)).pathname.split('/').filter(Boolean).map(decodeURIComponent)
                  : String(ownedPath).split('/').filter(Boolean);
              const clockOperation = captureClockOperation();
+diff --git a/ZoeW/src/services/network.ts b/ZoeW/src/services/network.ts
+index fa9c5c5..1c3df5b 100644
+--- a/ZoeW/src/services/network.ts
++++ b/ZoeW/src/services/network.ts
+@@ -80,8 +80,7 @@ export const debouncedRenderAfterHistorySync = debounce(() => {
+         resumePickupIntents();
+         resumePendingScanOperations();
+         resumePriceOperations();
+-    }
+-    warnPendingScans();
++    } else warnPendingScans();
+     warnUnfinishedRestores();
+     refreshCurrentHistoryView();
+     updateRecentPhonesList();
 diff --git a/ZoeW/src/services/scan-operation.ts b/ZoeW/src/services/scan-operation.ts
-index 7f32080..09d4819 100644
+index 7f32080..0b6c0a5 100644
 --- a/ZoeW/src/services/scan-operation.ts
 +++ b/ZoeW/src/services/scan-operation.ts
-@@ -25,6 +25,7 @@ import { rowOperationActive } from './row-operation-lock';
+@@ -23,8 +23,9 @@ import { persistZtoImportVerdict } from '../features/zto-status';
+ import { scanImportProofValid, SCAN_IMPORT_CACHE_TTL_MS } from './scan-import-proof';
+ import { rowOperationActive } from './row-operation-lock';
  import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';
- import { dbOp, DB_OP_TIMEOUT_MS } from './network';
+-import { dbOp, DB_OP_TIMEOUT_MS } from './network';
++import { dbOp, DB_OP_TIMEOUT_MS, withTimeout } from './network';
  import { EVIDENCE_RETENTION_MS } from './evidence-retention';
-+import { nativeScanUnsent } from './native-write-recovery';
++import { nativeRecoveryRound, nativeScanUnsent } from './native-write-recovery';
  import type { BackendScanCommitItem, BackendScanCommitResult } from './backend-types';
  
  const activeScans = new Map<string, PendingScanHandle>();
@@ -552,8 +569,39 @@ index 7f32080..09d4819 100644
              if (finishCancelledScan(handle)) unsentScans.delete(base.id);
              return;
          }
+@@ -656,6 +663,8 @@ export async function resumePendingScanOperations() {
+     if (!sameContext(recoveryCursor)) recoveryCursor = { ...owner, id: null };
+     const cursor = recoveryCursor;
+     const current = () => owner.active && recoveryOwner === owner && sameContext(owner);
++    const handled = (record) => record.corrupt || pendingScanIsCurrent(activeScans.get(record.id)) || pendingScanIsLive(record.id)
++        || pendingScanIsCurrent(recoveryAttempts.get(record.id)?.handle);
+     const run = async () => {
+         const journal = createScanEvidenceJournal(appLocalStore, 2);
+         const records = journal.list(scope);
+@@ -663,8 +672,7 @@ export async function resumePendingScanOperations() {
+         if (last >= 0) records.push(...records.splice(0, last + 1));
+         for (const record of records) {
+             if (!current()) return;
+-            if (record.corrupt || pendingScanIsCurrent(activeScans.get(record.id)) || pendingScanIsLive(record.id)
+-                || pendingScanIsCurrent(recoveryAttempts.get(record.id)?.handle)) continue;
++            if (handled(record)) continue;
+             const handle: PendingScanHandle = { record, clock: captureClockOperation(), db: owner.db, sdk: owner.sdk, auth: owner.auth };
+             const base = operationOf(handle);
+             if (!base) continue;
+@@ -680,7 +688,10 @@ export async function resumePendingScanOperations() {
+             await attempt.promise;
+         }
+     };
+-    try { await dbOp(run()); } catch (e) {}
++    try {
++        if (!createScanEvidenceJournal(appLocalStore, 2).list(scope).every(handled)) await withTimeout(nativeRecoveryRound(owner.db), DB_OP_TIMEOUT_MS, 'Write recovery still running').catch(() => {});
++        await dbOp(run());
++    } catch (e) {}
+     finally {
+         owner.active = false;
+         if (recoveryOwner === owner) recoveryOwner = null;
 diff --git a/ZoeW/src/services/supabase-rtdb.ts b/ZoeW/src/services/supabase-rtdb.ts
-index 7d4c9ec..b1f6b37 100644
+index 7d4c9ec..c4ff7ac 100644
 --- a/ZoeW/src/services/supabase-rtdb.ts
 +++ b/ZoeW/src/services/supabase-rtdb.ts
 @@ -519,6 +519,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
@@ -613,7 +661,7 @@ index 7d4c9ec..b1f6b37 100644
                                  requestSync();
 -                            } else if (current()) { recoveryBlocked++; hooks.onListenerError(error); }
 +                            } else if (current()) {
-+                                if (error.code === 'purge_context' || error.code === 'write_journal') recoveryBlocked++;
++                                if (error.code === 'purge_context') recoveryBlocked++;
 +                                else holdRow(row);
 +                                hooks.onListenerError(error);
 +                            }
@@ -765,14 +813,23 @@ index 0000000..96419c1
 +    });
 +}
 diff --git a/docs/HISTORY.md b/docs/HISTORY.md
-index a0a4319..f8e8f2b 100644
+index a0a4319..604e1e8 100644
 --- a/docs/HISTORY.md
 +++ b/docs/HISTORY.md
+@@ -108,7 +108,7 @@
+ 
+ ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
+ 
+-### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ · តួលេខសរុបពេលកែតម្លៃ · មូលហេតុពេលវគ្គចប់ · សារពេលអេក្រង់លាក់ · 🔔 ពេលទូរស័ព្ទបិទការជូនដំណឹង · លេខរៀងក្នុងបញ្ជី (A858–A964)
++### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ · តួលេខសរុបពេលកែតម្លៃ · មូលហេតុពេលវគ្គចប់ · សារពេលអេក្រង់លាក់ · 🔔 ពេលទូរស័ព្ទបិទការជូនដំណឹង · លេខរៀងក្នុងបញ្ជី · ទូរស័ព្ទបិទកណ្តាលការរក្សាទុក (A858–A969)
+ 
+ **ZoeW** (`zoew-v564` ➜ `zoew-v565`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native ៖ `DeviceInfoPlugin.java` (A961 ➜ ត្រូវដំឡើង APK ថ្មី) · ឯកសារជាប់សោដែលប្រែ (ម្ចាស់គម្រោងអនុញ្ញាត) ៖ `zto-list-sync.ts` (A926) · `chrome-autohide.ts` (A929) · ការរមូរបញ្ជី ៖ `HistoryTableBody.tsx` (A927 · Android) · `ReadingPlace.tsx` (A930 · Safari ចាស់) · Tab ក្នុងបញ្ជី ៖ `react-root.css` (A928) · ឯកសារជាប់សោផ្សេងទៀតមិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» · «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ»។
+ 
 @@ -123,6 +123,8 @@
  - **`src/services/row-operation-lock.ts`** `priceValueUnproven()` · **`src/features/daily-stats.ts`** `updateDailyScheduleStats()` · **`src/features/export.ts`** `collectedValueIsMeasurable()` · `buildExportRows()` ៖ ជួរដែលការកែតម្លៃមិនទាន់ចប់ រាប់តាមតម្លៃលើជួរ (A957) · **`src/features/package-count-guard.ts`** `busyDays()` (A958)។
  - **`src/features/session.ts`** `closeOpenSession()` · `explainSessionEnd()` · **`src/features/auth.ts`** `setupAuthListener()` · `logoutApp()` · **`src/services/firebase-init.ts`** `supabaseEnv()` · **`src/services/local-logout-intent.ts`** `SESSION_ENDED_TEXT` ៖ វគ្គដែលចប់ដោយបុគ្គលិកមិនបានចុច ប្រាប់មូលហេតុម្តង (A959) · **`src/ui/toast.ts`** `toastsUnseen()` · `momentary` · **`src/app/components/toast/ToastList.tsx`** · **`src/services/db-listeners.ts`** · **`src/services/network.ts`** `notifyIfSlow()` ៖ សារលទ្ធផលរង់ចាំពេលទំព័រលាក់ (A960)។
  - **`DeviceInfoPlugin.java`** `notifications()` · **`src/features/device-info.ts`** `phoneShowsNotifications()` · `loadDevicePlugin()` · **`src/features/push.ts`** `withPhoneSetting()` ៖ «🔔» សួរកុងតាក់ក្នុង Settings របស់ទូរស័ព្ទ (App និងប្រភេទការជូនដំណឹង) (A961) · **`HistoryRow.tsx`** `row-num-long` · **`src/styles/react-root.css`** `.col-num` · `.row-num-mark` ៖ ល.រ លើបន្ទាត់តែមួយ លើគ្រប់ទទឹងអេក្រង់ (A962 · A963)។
-+- **`src/domain/unproven-write.ts`** (ថ្មី) `unprovenWriteOwner()` · **`src/services/native-write-recovery.ts`** `holdRow()` · `nativeScanUnsent()` · **`src/services/supabase-rtdb.ts`** `retireUnproven()` · **`src/services/scan-operation.ts`** `scanNeverSent()` · **`src/services/write-recovery-note.ts`** (ថ្មី) · **`src/features/exchange-rate.ts`** `reportUnsavedRate()` ៖ ការសរសេរចាស់ដែលលែងផ្ទៀងបាន ហើយមានកំណត់ត្រាផ្សេងសម្រេចជំនួស ➜ ដកចេញ មិនចាក់សោឧបករណ៍ (A965) · `verified()` ៖ ការសរសេរថ្មីរង់ចាំជុំផ្ទៀងចុងក្រោយ (A968)។
++- **`src/domain/unproven-write.ts`** (ថ្មី) `unprovenWriteOwner()` · **`src/services/native-write-recovery.ts`** `holdRow()` · `nativeScanUnsent()` · **`src/services/supabase-rtdb.ts`** `retireUnproven()` · **`src/services/scan-operation.ts`** `scanNeverSent()` · **`src/services/write-recovery-note.ts`** (ថ្មី) · **`src/features/exchange-rate.ts`** `reportUnsavedRate()` ៖ ការសរសេរចាស់ដែលលែងផ្ទៀងបាន ហើយមានកំណត់ត្រាផ្សេងសម្រេចជំនួស ➜ ដកចេញ មិនចាក់សោឧបករណ៍ (A965) · `verified()` ៖ ការសរសេរថ្មីរង់ចាំជុំផ្ទៀងចុងក្រោយ (A968) · **`src/services/network.ts`** `debouncedRenderAfterHistorySync()` · `resumePendingScanOperations()` · `nativeRecoveryRound()` ៖ សារអំពីការស្កេនចាស់ចេញក្រោយផ្ទៀងចប់ (A969)។
 +- **`src/services/write-lock.ts`** (ថ្មី) `writeLocked()` · **`src/app/actions.ts`** `act()` · **`src/features/scan-action.ts`** `triggerScanAction()` · **`src/features/scan-queue.ts`** `importScanQueue()` · `fillScanQueueRow()` · **`src/features/batch-scan.ts`** `startBatchScan()` ៖ ឧបករណ៍ដែលជាប់ការសរសេរចាស់ ប្រាប់មុនចាប់ផ្តើមសកម្មភាព (A966) · **`src/domain/ledger.ts`** `ledgerReceiptsStand()` · `ledgerEventDecision()` ៖ បង្កាន់ដៃ `ded` គ្រប់ ➜ ភស្តុតាងថាការដកមិនទាន់ចុះ (A967)។
  - **`src/features/label-printer.ts`** `waitPageFed()` · `printBatch()` · `missingLabelsText()` ៖ បាច់ដែលដាច់កណ្តាល រាប់តែស្លាកដែលម៉ាស៊ីនបញ្ជាក់ (A947) · **`src/services/db-listeners.ts`** `viewIsMeasurable()` · `viewCountText()` · **`src/core/view-state.ts`** · **`src/features/daily-stats.ts`** ៖ «—» ពេលមិនទាន់មានទិន្នន័យ (A948)។
  - **`src/ui/toast.ts`** `startJobToast()` · **`src/features/clear-history.ts`** `clearHistory()` · **`src/domain/collected.ts`** `resetPickupStats()` ៖ សារ n/N ដែលនៅដដែលរហូតចប់ · ចុចម្តងទៀត ➜ ប្រាប់ថាការងារមុនកំពុងដំណើរការ (A950)។
@@ -781,18 +838,27 @@ index a0a4319..f8e8f2b 100644
  - «🗑️ លុបទាំងអស់» និង Reset «យករួច» ៖ សារ «⏳ កំពុងលុប 12/25 ធាតុ...» នៅលើអេក្រង់រហូតចប់ · ចុចម្តងទៀត ➜ «⏳ ការលុបមុនកំពុងដំណើរការ…» (មុន ៖ ស្ងាត់រហូតដល់ ៤០ វិនាទី ហើយចុចម្តងទៀតគ្មានចម្លើយ) (A950)។
  - 🔒 «ចាក់សោពេលបើក App» ៖ ចេញពី App រួចត្រឡប់មកវិញ ➜ App សុំ PIN ទោះទើបបើកកាមេរ៉ា ស្កេនក្រយៅដៃ/មុខ រើសរូប ឬភ្ជាប់ម៉ាស៊ីនព្រីន (មុន ៖ ចេញក្នុង ១ នាទីក្រោយសកម្មភាពទាំងនោះ ➜ ត្រឡប់មកវិញពេលណាក៏ App បើកភ្លាម គ្មានសោ)។ ប្រអប់សុំសិទ្ធិ និងការខល នៅមិនចាក់សោដដែល។
  - App Android ៖ ទូរស័ព្ទបិទការជូនដំណឹងរបស់ ZoeW ក្នុង Settings (ទាំងមូល ឬតែប្រភេទ «ការជូនដំណឹង ZoeW» · គ្រប់ Android រួមទាំង ៨ ដល់ ១២) ➜ «🔔» ប្រាប់ថាបិទ និងវិធីបើកវិញ (មុន ៖ នៅបង្ហាញ «✅ បើករួច») (A909 · A961)។ បិទផ្ទាំងចែករំលែកពេល Export Excel/CSV ➜ App ប្រាប់ថាបិទផ្ទាំង មិនប្រកាសជោគជ័យ។ ម៉ាស៊ីនព្រីនអស់ក្រដាស គម្របបើក ឬថ្មខ្សោយ ➜ «⚡ ផ្ញើលឿន» នៅបើក។
-+- ទូរស័ព្ទអស់ថ្ម បិទ ឬ App បិទកណ្តាលការរក្សាទុក ➜ បើកវិញ (ភ្លាម ឬពីរបីថ្ងៃក្រោយ) ធ្វើការបានភ្លាម ៖ «✅ បិទ» · «បើកវិញ» · «ដក» · កែតម្លៃ · លុប និងការសម្អាត បញ្ចប់ដោយខ្លួនឯង · «🔄 ស្តារ» ដែលមិនទាន់ចប់ App ប្រាប់ឲ្យចុចម្តងទៀត · កញ្ចប់ដែលមិនបានរក្សាទុកត្រឡប់មក «📥» · អត្រាប្តូរប្រាក់ដែលមិនបានរក្សាទុក App ប្រាប់ (មុន ៖ ឧបករណ៍ទាំងមូលបដិសេធការរក្សាទុក រហូតម្ចាស់ប្រើ PIN «លុបការសរសេររង់ចាំ») (A965)។
++- ទូរស័ព្ទអស់ថ្ម បិទ ឬ App បិទកណ្តាលការរក្សាទុក ➜ បើកវិញ (ភ្លាម ឬពីរបីថ្ងៃក្រោយ) ធ្វើការបានភ្លាម ៖ «✅ បិទ» · «បើកវិញ» · «ដក» · កែតម្លៃ · លុប និងការសម្អាត បញ្ចប់ដោយខ្លួនឯង · «🔄 ស្តារ» ដែលមិនទាន់ចប់ App ប្រាប់ឲ្យចុចម្តងទៀត · កញ្ចប់ដែលមិនបានរក្សាទុកត្រឡប់មក «📥» · អត្រាប្តូរប្រាក់ដែលមិនបានរក្សាទុក App ប្រាប់ (មុន ៖ ឧបករណ៍ទាំងមូលបដិសេធការរក្សាទុក រហូតម្ចាស់ប្រើ PIN «លុបការសរសេររង់ចាំ») (A965) · កញ្ចប់ដែលកំពុងស្កេនពេលនោះ ៖ App និយាយតែម្តង ក្រោយដឹងលទ្ធផល (មុន ៖ «កុំស្កេនម្ដងទៀត» ហើយភ្លាមៗ «មិនបានរក្សាទុក — អាចសាកម្ដងទៀត») (A969)។
 +- ឧបករណ៍ដែលបង្ហាញ «មានការសរសេរមិនទាន់ផ្ទៀងផ្ទាត់» ៖ ប៊ូតុងដែលត្រូវរក្សាទុក ប្រាប់ថាមិនបានធ្វើ មូលហេតុ និងផ្លូវចេញ (☰ ➜ «ឧបករណ៍» ➜ «លុបការសរសេររង់ចាំ») · កញ្ចប់ដែលស្កេននៅក្នុង «📥» ដដែល (មុន ៖ `Write outcome needs verification` ជាអង់គ្លេស ឬ «កុំស្កេនម្ដងទៀត» ហើយកញ្ចប់បាត់ពីជួរ) (A966)។
 +- ហាងមមាញឹក ៖ «ដក» ឬការ «ត្រឡប់» ស្វ័យប្រវត្តិ ដែលដាច់កណ្តាលទី ➜ «ចំណូលថ្ងៃនេះ» និងប្រចាំខែត្រូវវិញដោយខ្លួនឯង ទោះឧបករណ៍ផ្សេងបានស្កេន ឬដកជាង ១២ កញ្ចប់នៅចន្លោះ (មុន ៖ លុយកញ្ចប់នោះនៅរាប់ជារៀងរហូត ហើយសារប្រាប់ឲ្យទាក់ទង Admin) (A967)។
 +- ហាង Firebase លើអ៊ីនធឺណិតដាច់ៗ ៖ កែអ្វីដដែលពីរដងជាប់គ្នា ➜ តម្លៃចុងក្រោយនៅជានិច្ច (មុន ៖ តម្លៃចាស់អាចត្រឡប់មកជាន់លើ) (A968)។
  - App Android + «🔒 ចាក់សោពេលបើក App» ៖ ចុច Sign រួចចេញពី App ភ្លាម ➜ App ផ្ញើបន្តប្រហែល ៣ នាទី ហើយសុំ PIN ពេលបើកវិញ (មុន ៖ Sign ឈប់រហូតដល់វាយ PIN)។ ទំព័រ «លក្ខខណ្ឌប្រើប្រាស់» ៖ Back បិទផ្ទាំងសួរ ឬបង្រួម App · ម៉ោង និងថ្មមើលឃើញក្នុងរបៀបងងឹត (មុន ៖ Back គ្មានប្រសិទ្ធភាព)។
  - Web និង iPhone + «🔒 ចាក់សោពេលបើក App» ៖ App ចាក់សោខណៈផ្ទាំង Sign រង់ចាំ ZTO ➜ ក្រោយវាយ PIN កញ្ចប់នោះចូលជួរ Sign ដោយខ្លួនឯង (មុន ៖ «រក្សារូប និងការងារ Sign មិនបាន» ហើយត្រូវចុច Sign ម្តងទៀត) · Sign កំពុងផ្ញើ ➜ បន្តភ្លាមក្រោយវាយ PIN (មុន ៖ រង់ចាំរហូតដល់ ៩០ វិនាទី)។
  - App ចាក់សោខណៈ ZTO កំពុងឆ្លើយ ➜ ក្រោយវាយ PIN ដដែល ចម្លើយនោះប្រើបាន ៖ ជួរ «📥» · «🔎 មើលលេខ» · Login ZTO (មុន ៖ «ZTO ត្រូវបានកំណត់ឡើងវិញ — សូមស្កេនម្ដងទៀត» ទាំងគ្មានអ្វីប្តូរ)។
-@@ -787,6 +793,17 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -219,7 +225,7 @@
+ - កុំព្យូទ័រ និង tablet ផ្តេកដែលមានក្តារចុច ៖ Shift+Tab ក្នុងបញ្ជី «ទិន្នន័យ» ➜ ប៊ូតុងដែល focus ឃើញពេញ (មុន ៖ ក្បាលតារាងបាំង 32px ក្នុង 38px) (A928)។
+ - PC ដែលបើក App ក្នុងបង្អួចតូចជាង 992px (ឧ. កន្លះអេក្រង់) ៖ របាក្រោមលាក់ ហើយបញ្ជីខ្លីមកវិញ ➜ បង្វិលកង់ mouse ឡើង ➜ របាលេចវិញ (មុន ៖ គ្មានវិធីយកវាមកវិញដោយ mouse ក្រៅពីពង្រីកបង្អួច ឬបើក App ឡើងវិញ) (A929)។
+ - iPhone និង iPad ដែលប្រើ iOS ២៦ ឬចាស់ជាង (និង Mac ដែល Safari មិនទាន់ដល់ ២៧) ៖ បុគ្គលិកអូសបញ្ជីចុះ ហើយឧបករណ៍ផ្សេងស្កេន ឬលុបកញ្ចប់ ➜ ជួរក្រោមភ្នែកនៅកន្លែងដដែល (មុន ៖ កញ្ចប់ថ្មីនីមួយៗរុញជួរចុះ 77–82px)។ ខណៈម្រាមនៅលើអេក្រង់ ឬបញ្ជីកំពុងរមូរ App មិនប៉ះទីតាំងបញ្ជី (A930)។
+-- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ដំឡើង APK ថ្មី (A961) ៖ ទូរស័ព្ទ Android ១២ ឬចាស់ជាង បើ «🔔» បើករួច ➜ Settings ➜ Apps ➜ ZoeW ➜ Notifications ➜ បិទ ➜ ត្រឡប់ទៅ App ➜ «🔔» ប្រាប់ថាបិទ · បើកវិញ ➜ «✅» ដោយខ្លួនឯង។ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (APK និង Chrome) ៖ «ទិន្នន័យ» ➜ អូសបញ្ជីចុះបន្តិច ➜ ទូរស័ព្ទផ្សេងស្កេនកញ្ចប់ថ្មី ➜ ជួរដែលកំពុងមើលមិនរំកិល · នៅកំពូលបញ្ជី ➜ កញ្ចប់ថ្មីលេចជួរទី ១ · ទៅទំព័រស្កេន ហើយត្រឡប់មកវិញ ➜ បញ្ជីមិនលោត (បើស្កេនថ្មី ជួររុញចុះតាមចំនួនកញ្ចប់ថ្មី ដូច iPhone) · អូសលឿនដល់បាត ➜ រលូន មិនលោតរំលង · បោះបញ្ជីឲ្យរអិល រួចចុច Back ឬទំព័រស្កេនភ្លាម ហើយត្រឡប់មកវិញ ➜ បញ្ជីនៅកន្លែងដដែល (A927)។ iPhone ឬ iPad ដែលប្រើ iOS ២៦ ឬចាស់ជាង (បើហាងមាន) ៖ អូសបញ្ជីចុះ ➜ ទូរស័ព្ទផ្សេងស្កេនកញ្ចប់ថ្មី ➜ ជួរមិនរំកិល · អូស និងបោះបញ្ជីខណៈកញ្ចប់ថ្មីចូល ➜ រលូន មិនឈប់កណ្តាលទី (A930)។ PC ដែលបើក App ក្នុងបង្អួចតូចជាង 992px ៖ បង្វិលកង់ mouse ចុះ ➜ របាក្រោមលាក់ · បង្វិលឡើង ➜ របាលេចវិញ (A929)។ PWA ៖ បើកប្រអប់ ➜ អូស ឬចុច Back ➜ ប្រអប់បិទ App នៅបើក · ចុច Back ម្តងទៀត ➜ App បង្រួម · ចុចការជូនដំណឹងពេលប្រអប់កញ្ចប់បើក ➜ Back ➜ «🔔» បិទ ប្រអប់នៅដដែល · ម៉ាស៊ីនស្កេនពិត ៖ អូសបញ្ជីឡើងលើទំព័រស្កេន ➜ ស្កេន ➜ ប្រអប់កញ្ចប់បើក · «📋 បញ្ចូលច្រើន» ➜ ចុចកណ្តាលបញ្ជី ➜ ស្កេន ➜ លេខថ្មីនៅបន្ទាត់ចុងក្រោយ · ស្កេន ២ ដងក្នុងប្រអប់ស្វែងរក ➜ នៅតែលេខទី ២។
++- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ទូរស័ព្ទពិត (A965) ៖ ចុច «✅ បិទ» រួចបិទម៉ាស៊ីនភ្លាម មុនឃើញសារ ➜ បើកវិញថ្ងៃក្រោយ ➜ ស្កេន និងបិទកញ្ចប់បានធម្មតា ហើយកញ្ចប់នោះបិទដោយខ្លួនឯង ឬនៅបើកឲ្យចុចម្តងទៀត។ ដំឡើង APK ថ្មី (A961) ៖ ទូរស័ព្ទ Android ១២ ឬចាស់ជាង បើ «🔔» បើករួច ➜ Settings ➜ Apps ➜ ZoeW ➜ Notifications ➜ បិទ ➜ ត្រឡប់ទៅ App ➜ «🔔» ប្រាប់ថាបិទ · បើកវិញ ➜ «✅» ដោយខ្លួនឯង។ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (APK និង Chrome) ៖ «ទិន្នន័យ» ➜ អូសបញ្ជីចុះបន្តិច ➜ ទូរស័ព្ទផ្សេងស្កេនកញ្ចប់ថ្មី ➜ ជួរដែលកំពុងមើលមិនរំកិល · នៅកំពូលបញ្ជី ➜ កញ្ចប់ថ្មីលេចជួរទី ១ · ទៅទំព័រស្កេន ហើយត្រឡប់មកវិញ ➜ បញ្ជីមិនលោត (បើស្កេនថ្មី ជួររុញចុះតាមចំនួនកញ្ចប់ថ្មី ដូច iPhone) · អូសលឿនដល់បាត ➜ រលូន មិនលោតរំលង · បោះបញ្ជីឲ្យរអិល រួចចុច Back ឬទំព័រស្កេនភ្លាម ហើយត្រឡប់មកវិញ ➜ បញ្ជីនៅកន្លែងដដែល (A927)។ iPhone ឬ iPad ដែលប្រើ iOS ២៦ ឬចាស់ជាង (បើហាងមាន) ៖ អូសបញ្ជីចុះ ➜ ទូរស័ព្ទផ្សេងស្កេនកញ្ចប់ថ្មី ➜ ជួរមិនរំកិល · អូស និងបោះបញ្ជីខណៈកញ្ចប់ថ្មីចូល ➜ រលូន មិនឈប់កណ្តាលទី (A930)។ PC ដែលបើក App ក្នុងបង្អួចតូចជាង 992px ៖ បង្វិលកង់ mouse ចុះ ➜ របាក្រោមលាក់ · បង្វិលឡើង ➜ របាលេចវិញ (A929)។ PWA ៖ បើកប្រអប់ ➜ អូស ឬចុច Back ➜ ប្រអប់បិទ App នៅបើក · ចុច Back ម្តងទៀត ➜ App បង្រួម · ចុចការជូនដំណឹងពេលប្រអប់កញ្ចប់បើក ➜ Back ➜ «🔔» បិទ ប្រអប់នៅដដែល · ម៉ាស៊ីនស្កេនពិត ៖ អូសបញ្ជីឡើងលើទំព័រស្កេន ➜ ស្កេន ➜ ប្រអប់កញ្ចប់បើក · «📋 បញ្ចូលច្រើន» ➜ ចុចកណ្តាលបញ្ជី ➜ ស្កេន ➜ លេខថ្មីនៅបន្ទាត់ចុងក្រោយ · ស្កេន ២ ដងក្នុងប្រអប់ស្វែងរក ➜ នៅតែលេខទី ២។
+ 
+ ### ZoeW [2.50.300] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ទៅកំណែចុងក្រោយ ៖ App Android Capacitor 9 (Android 8 ដល់ 17) · ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Sentry (A848–A857)
+ 
+@@ -787,6 +793,19 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  
  - **ទំហំទាញពេលសម្អាត (រាយការណ៍តែប៉ុណ្ណោះ)**៖ ជួរនីមួយៗអានប្រវត្តិ និងធុងសំរាមទាំងមូលមុនលុប (ភស្តុតាងថាគ្មានអ្នកកាន់ Barcode នោះទៀត) ➜ 2.4 MB លើ Firebase · 1.9 MB លើ Supabase ពេលធុងសំរាម ៣០០០ ជួរ ➜ ហាង ១០០ កញ្ចប់/ថ្ងៃ ≈ 240 MB/ថ្ងៃ។ ⛔ មិនកែ ៖ ម្ចាស់គម្រោងសម្រេចថា «គ្មានការប្ដូរកូដដើម្បីសន្សំ egress»។
  
-+### 2026-12-25 · ទូរស័ព្ទបិទកណ្តាលការរក្សាទុក ➜ ឧបករណ៍ទាំងមូលជាប់ · ការដកដែល token ត្រូវរុញចេញ (A965–A968 · ZoeW 2.50.301)
++### 2026-12-25 · ទូរស័ព្ទបិទកណ្តាលការរក្សាទុក ➜ ឧបករណ៍ទាំងមូលជាប់ · ការដកដែល token ត្រូវរុញចេញ (A965–A969 · ZoeW 2.50.301)
 +
 +- **A965 · ការសរសេរមួយដែលដាច់កណ្តាល ហើយលែងផ្ទៀងបាន ➜ ឧបករណ៍បដិសេធការរក្សាទុកទាំងអស់ រហូតម្ចាស់ប្រើ PIN (High · ការងារហាងឈប់លើឧបករណ៍នោះ · backend ទាំង ២ · `main` ក៏មាន)**៖ lab `restday` បិទទូរស័ព្ទនៅការសរសេរទី n នៃសកម្មភាពនីមួយៗ ទុកវា ៣ ថ្ងៃ (បង្កាន់ដៃរបស់ server ត្រូវសម្អាតក្រោយ ២ ថ្ងៃ) រួចបើកវិញ ➜ `blocked` ៖ Supabase ៖ បិទ ៣ · បើកវិញ ៣ · ដក ៤ និង ៥ · កែតម្លៃ ២ · ស្តារ ៣ និង ៥ · លុបអចិន្ត្រៃយ៍ ១ · លុបទាំងអស់ ២ និង ៥ · អត្រាប្រាក់ ១ ។ Firebase ដូចគ្នា បូកស្កេន ១។ Supabase មិនត្រូវការថ្ងៃសម្រាកទេ ៖ បិទ ៤ កញ្ចប់ជាប់គ្នាលើអ៊ីនធឺណិតយឺត ហើយបិទ App ខណៈការសរសេរទី ៤ រង់ចាំទី ៣ (`awaitingRecovery` = មិនដែលផ្ញើ) ➜ បើកវិញភ្លាម ក៏ `blocked`។ ក្រោយ «លុបការសរសេររង់ចាំ» App បញ្ចប់គ្រប់ករណីដោយខ្លួនឯង ព្រោះ journal សម្អាត · journal «យករួច» · សញ្ញាកែតម្លៃ · ភស្តុតាងស្កេន នៅដឹងការងារនោះ ➜ សោមិនការពារអ្វីទេ។
 +  - **កែ** ៖ `unprovenWriteOwner(ops, intent)` ប្រាប់ថានរណានៅសម្រេចការងារនោះ។ មានអ្នកសម្រេច ➜ ជួរត្រូវដកចេញ (⛔ មិនផ្ញើឡើងវិញ) ហើយរាយការណ៍ `{ blocked, retired }`។ គ្មានអ្នកសម្រេច ➜ HOLD ដដែល ៖ ការកែស្ថិតិដោយដៃ · ជួរប្រវត្តិទាំងមូល (ផ្លូវចាស់) · ទម្រង់មិនស្គាល់ · ជួររបស់ហាងផ្សេង · hash មិនត្រូវ · បង្កាន់ដៃផ្ទុយ។ បុគ្គលិកដឹងលទ្ធផល ៖ អត្រាប្រាក់ (`reportUnsavedRate()`) · ការស្តារ (⏳🔄) · កញ្ចប់ស្កេន (ត្រឡប់មក «📥»)។
@@ -800,13 +866,15 @@ index a0a4319..f8e8f2b 100644
 +  - ⚖️ **កែសម្រួលសេចក្តីសម្រេចមុន** ៖ A546 (C04 «ជួរដែលសម្រេចមិនបាន ➜ HOLD») និង A842/A847 (ភស្តុតាងស្កេនបិទតែពេលដឹងថាមិនបានផ្ញើ) នៅត្រឹមត្រូវសម្រាប់ជួរគ្មានអ្នកសម្រេច ៖ អ្វីដែលប្តូរគឺជួរដែល journal ផ្សេងកាន់រួច។
 +- **A966 · ឧបករណ៍ជាប់សោ ➜ គ្មានប៊ូតុងណាប្រាប់ផ្លូវចេញ ហើយកញ្ចប់ដែលស្កេនបាត់ពីជួរ (Medium · UX · `main` ក៏មាន)**៖ lab ១០ សកម្មភាពលើឧបករណ៍ជាប់ ៖ គ្មានអ្វីប្តូរលើ server (ត្រឹមត្រូវ) តែសារនិយាយអំពី «បណ្តាញ» · `Write outcome needs verification` · ឬស្កេន ➜ «កុំស្កេនម្ដងទៀត» ហើយជួរ «📥» ទទេ ទាំងមិនបានផ្ញើអ្វី។ កែ ៖ `writeLocked()` សួរមុនចាប់ផ្តើម ➜ សារតែមួយ ៖ មិនបានធ្វើ · មូលហេតុ · ផ្លូវចេញ។ ការស្កេនចូលជួរ «📥» · ការខល · Sign · ការមើល នៅដើរ។
 +- **A967 · «ដក» ឬ «ត្រឡប់» ដែលដាច់កណ្តាល ហើយ ledger មាន token ថ្មី ១២ ➜ មិនដែលកាត់ចំណូល (High · លុយលើសពិតជារៀងរហូត · backend ទាំង ២ · `main` ក៏មាន)**៖ ការបន្តត្រូវរក token «មុនការដក» ក្នុង ring ១២ កន្លែង។ ការស្កេននីមួយៗបន្ថែម token ក្នុងខែ ➜ ហាងមមាញឹករុញវាចេញក្នុងប៉ុន្មាននាទី ➜ `unknown` ➜ «ស្ថិតិប្រាក់មិនអាចផ្ទៀងផ្ទាត់បានទេ! សូមប្រាប់ Admin ពិនិត្យ» រៀងរាល់ការបើក App ហើយលុយនៅរាប់។ lab ៖ ដកកញ្ចប់ បិទទូរស័ព្ទមុនកាត់ខែ · ឧបករណ៍ផ្សេងធ្វើ ១២ ដង · បើកវិញ ➜ មិនកាត់។ កែ ៖ `ledgerReceiptsStand()` ៖ ring ពេញ ហើយការដកមានសោគ្រប់ token នៅមានបង្កាន់ដៃក្នុង `ded` (ឬ ring មានតែ token ស្កេន) ➜ `ded` មិនដែលបាត់ ➜ គ្មានបង្កាន់ដៃរបស់យើង = មិនទាន់ចុះ ➜ កាត់ម្តង។ HOLD ដដែល ៖ `prior` ទទេ · record បាត់ · token មិនស្គាល់ដោយគ្មាន `ded` · ព្រឹត្តិការណ៍ក្រោយនៃ id ដដែល។ បំពេញបន្ថែម A606/A647។ ដែនកំណត់ ៖ App ២.៥០.៤៨ ឬចាស់ជាង ដែលសរសេរ record ដោយលុប `ded` ហើយមានស្កេន ១២ បន្ទាប់ អាចបោកភស្តុតាងនេះ ➜ កុំឲ្យឧបករណ៍ណានៅប្រើកំណែនោះ។
-+- **A968 · Firebase ៖ តម្លៃចាស់ជាន់លើតម្លៃថ្មី ពេលបណ្តាញត្រឡប់មកវិញ (Medium · Firebase · `main` ក៏មាន)**៖ ការសរសេរ ១ បាត់ចម្លើយ · ការសរសេរ ២ បាត់ចម្លើយខណៈជុំផ្ទៀងទី ១ កំពុងរត់ ➜ ជុំទី ២ ត្រូវរត់ ប៉ុន្តែការសរសេរ ៣ រង់ចាំតែជុំទី ១ ➜ លំដាប់ផ្ញើ `4100, 4150, 4100, 4200, 4150` ➜ server នៅ 4150។ កែ ៖ `verified()` រង់ចាំរហូតគ្មានជុំថ្មី ➜ `4100, 4150, 4100, 4150, 4200`។ Supabase គ្មានចន្លោះនេះ (`waitDeps()`)។
-+- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/unproven-write-owner.test.ts` (ថ្មី ៩៨ · រកគ្រប់កន្លែងសរសេរពីកូដ) · `tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts` (ថ្មី ១៩៧ · ធ្លាក់ ១៩១ លើកូដមុន) · `tools/audit-tools/zoew/tests/scan-never-sent.test.ts` (ថ្មី ៩) · `tools/audit-tools/zoew/tests/exchange-rate-unsaved.test.ts` (ថ្មី ៦ · ពីការបើក App ដល់សារ) · `tools/audit-tools/zoew/tests/write-lock-gate.test.ts` (ថ្មី ១៤ · ធ្លាក់ ១០) · `tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts` (ថ្មី ១០ · ធ្លាក់ ៧) · `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` (+៥ · ធ្លាក់ ៤) · `tools/audit-tools/zoew/tests/native-live-failure.test.ts` (+១) · `money-guardian-test` (+២ mutation)។
++- **A968 · Firebase ៖ តម្លៃចាស់ជាន់លើតម្លៃថ្មី ពេលបណ្តាញត្រឡប់មកវិញ (Medium · Firebase · `main` ក៏មាន)**៖ ការសរសេរ ១ បាត់ចម្លើយ · ការសរសេរ ២ បាត់ចម្លើយខណៈជុំផ្ទៀងទី ១ កំពុងរត់ ➜ ជុំទី ២ ត្រូវរត់ ប៉ុន្តែការសរសេរ ៣ រង់ចាំតែជុំទី ១ ➜ លំដាប់ផ្ញើ `4100, 4150, 4100, 4200, 4150` ➜ server នៅ 4150។ កែ ៖ `verified()` រង់ចាំរហូតគ្មានជុំថ្មី ➜ `4100, 4150, 4100, 4150, 4200`។ Supabase គ្មានចន្លោះនេះ (`waitDeps()`)។ ដែនកំណត់ ៖ ការសរសេរ ២ ដែលផ្ញើរួចទាំងពីរ ហើយទី ១ បរាជ័យដោយមិនដឹងលទ្ធផលក្រោយទី ២ ចុះ ➜ ទី ១ នៅអាចផ្ញើក្រោយ (SDK Firebase ផ្ញើតាមលំដាប់ ហើយបដិសេធតែពេល server ឆ្លើយច្បាស់ ➜ មិនទាន់ឃើញកើតពិត)។
++- **A969 · បើកវិញ ➜ សារ ២ ផ្ទុយគ្នា (Low · UX · backend ទាំង ២ · `main` ក៏មាន)**៖ lab `restday` កត់ពេលនៃសារនីមួយៗ ៖ Firebase ៦៣៤ ms «⏳ … កុំស្កេនម្ដងទៀត … (PIN)» រួច ៨៧៦ ms «⚠️ … មិនបានរក្សាទុក … អាចពិនិត្យហើយសាកម្ដងទៀត» · Supabase (បណ្តាញ ២៥០ ms) ៩៨៣ ms រួច ៣០៧៥ ms ➜ បុគ្គលិកអានសារទី ១ ហើយលែងស្កេនកញ្ចប់នោះ។ មូលហេតុ ៖ ប្រវត្តិមកដល់ ➜ App ចាប់ផ្តើមផ្ទៀង ហើយប្រាប់ភ្លាមមុនផ្ទៀងចប់ · លើ Firebase ការផ្ទៀងស្កេនសម្រេចមុនការស្តារការសរសេរចប់ ➜ `hold` រហូតជុំក្រោយ (៦០ វិនាទី)។ កែ ៖ សារចេញពីចុងជុំផ្ទៀងតែមួយកន្លែង · ជុំដែលមានការស្កេនត្រូវសម្រេច រង់ចាំ `nativeRecoveryRound()` (≤ ១៥ វិនាទី)។ វាស់ម្ដងទៀតលើបណ្តាញ ២៥០ ms ៖ សារពិតតែមួយ (Firebase ៩២៥–១៨៧៦ ms · Supabase ៣០៥៥ ms)។
++- **lab ក្រោយកែ (`restday` · សម្រាក ៣ ថ្ងៃ)** ៖ Supabase ១៧២/០ · Firebase ១៩២/០ (បិទ · បើកវិញ · ដក · ស្កេន · កែតម្លៃ · លុប · ស្តារ · លុបអចិន្ត្រៃយ៍ · លុបទាំងអស់ · អត្រាប្រាក់) ➜ គ្មានឧបករណ៍ជាប់ ហើយ server ត្រូវគ្នាគ្រប់ករណី · បិទ App ខណៈការសរសេររង់ចាំគ្នា (Supabase · គ្មានថ្ងៃសម្រាក) ៣/០ · ឧបករណ៍ដែលជាប់ពិត (ជួរគ្មានអ្នកសម្រេច) ៖ Firebase ៣០/០ ៖ រាល់សកម្មភាពប្រាប់ផ្លូវចេញ ហើយគ្មានអ្វីប្តូរលើ server។
++- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/unproven-write-owner.test.ts` (ថ្មី ១៣៦ · រកគ្រប់កន្លែងសរសេរពីកូដ) · `tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts` (ថ្មី ២០៥ · កំណែដំបូង ១៩៧ ធ្លាក់ ១៩១ លើកូដមុន) · `tools/audit-tools/zoew/tests/scan-never-sent.test.ts` (ថ្មី ១៨ · A969 ធ្លាក់ ៤) · `tools/audit-tools/zoew/tests/exchange-rate-unsaved.test.ts` (ថ្មី ៦ · ពីការបើក App ដល់សារ) · `tools/audit-tools/zoew/tests/write-lock-gate.test.ts` (ថ្មី ១៥ · ធ្លាក់ ១០) · `tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts` (ថ្មី ១០ · ធ្លាក់ ៧) · `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` (+៥ · ធ្លាក់ ៤) · `tools/audit-tools/zoew/tests/native-live-failure.test.ts` (+១) · `tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts` (+២) · `money-guardian-test` (+២ mutation) · mutation លើកូដថ្មី ១៨៣/១៨៣ ត្រូវចាប់។
 +
  ### 2026-12-25 · «🔔» ថាបើកទាំងទូរស័ព្ទបិទ · លេខរៀងបែកជា ២ បន្ទាត់ (A961–A964 · ZoeW 2.50.301)
  
  - **A961 · App Android បង្ហាញ «✅ បើករួច» ទាំងទូរស័ព្ទបិទការជូនដំណឹងរបស់ ZoeW (Medium · APK · ការរំលឹកកញ្ចប់ជិតត្រឡប់ និងហាងជិតផុតមិនមកដល់ដោយគ្មាននរណាដឹង · `main` ក៏មាន)**៖ បន្តពីដែនកំណត់របស់ A909។ plugin `@capacitor/push-notifications` ឆ្លើយ `granted` ជានិច្ចលើ Android ចាស់ជាង ១៣ (ឯកសារ Capacitor ប្រាប់ដូចគ្នា) ហើយលើគ្រប់កំណែ មិនប្រាប់ពេលបុគ្គលិកបិទតែប្រភេទការជូនដំណឹង «ការជូនដំណឹង ZoeW»។ វាស់លើ Android ពិត ៧ កំណែ (emulator ក្នុង GitHub Actions · ចុចកុងតាក់ក្នុងអេក្រង់ Settings ពិត) ៖ ១០ · ១១ · ១២ បិទ App ➜ plugin ថា `granted` · ១៣ · ១៤ · ១៥ · ១៦ បិទ App ➜ `prompt` (App បង្ហាញថាបិទ ត្រូវរួចហើយ) · ទាំង ៧ បិទតែ channel ➜ plugin ថា `granted`។ កែ ៖ `ZoeDevice.notifications()` សួរ `NotificationManager.areNotificationsEnabled()` និង `getImportance()` របស់ channel ➜ «granted» រាប់តែពេលកុងតាក់ទាំង ២ បើក ទាំងពេលបង្ហាញស្ថានភាព និងពេលចុច «បើក»។ សួរមិនបាន (កំហុស · ព្យួរ · ចម្លើយទទេ) ➜ មិនចោទ។ ក្រោយកែ ៖ ៧ កំណែឆ្លើយត្រូវគ្រប់ជំហាន (បិទ · បើក · channel បិទ · channel បើក) · lab `droid` លើច្បាប់ចម្លង APK 46/46។
-@@ -1471,7 +1488,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -1471,7 +1490,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  | `money-checker-truthfulness-test` | ផ្នែក ២ | ផ្នែក ៩ |
  | `money-cookie-blob` | — | ផ្នែក ៨ · ផ្នែក ៩ |
  | `money-core` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -815,7 +883,7 @@ index a0a4319..f8e8f2b 100644
  | `money-multidevice-core` | ផ្នែក ២ | ផ្នែក ៩ |
  | `money-operation-trace` | ផ្នែក ២ | ផ្នែក ៩ |
  | `money-reality-check` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-@@ -1638,7 +1655,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -1638,7 +1657,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  | `tools/audit-tools/zoew/tests/cleanup-journal-cap.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/cleanup-journal-claim-race.test.ts` | — | ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts` | ផ្នែក ២ | — |
@@ -824,7 +892,7 @@ index a0a4319..f8e8f2b 100644
  | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | — | ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/cleanup-resume-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-@@ -1684,6 +1701,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -1684,6 +1703,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  | `tools/audit-tools/zoew/tests/exchange-rate-completion-race.test.ts` | — | ផ្នែក ៨ |
  | `tools/audit-tools/zoew/tests/exchange-rate-listener-race.test.ts` | — | ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/exchange-rate-shop-switch.test.ts` | — | ផ្នែក ៨ |
@@ -832,7 +900,7 @@ index a0a4319..f8e8f2b 100644
  | `tools/audit-tools/zoew/tests/expiry-return-policy.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/expiry-schedule-cap.test.ts` | — | ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/export-request-snapshot.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-@@ -1746,6 +1764,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -1746,6 +1766,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  | `tools/audit-tools/zoew/tests/ledger-not-applied-retry.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ |
  | `tools/audit-tools/zoew/tests/ledger-op-ring.test.ts` | — | ផ្នែក ៨ |
  | `tools/audit-tools/zoew/tests/ledger-replay-companion.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -840,7 +908,7 @@ index a0a4319..f8e8f2b 100644
  | `tools/audit-tools/zoew/tests/ledger-stale-session.test.tsx` | — | ផ្នែក ៨ |
  | `tools/audit-tools/zoew/tests/ledger-unknown-no-retry.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/ledger-writer-contract.test.ts` | — | ផ្នែក ៩ |
-@@ -1801,7 +1820,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -1801,7 +1822,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  | `tools/audit-tools/zoew/tests/more-menu-keyboard-close.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/more-menu-scroll.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/native-durable-write.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -849,7 +917,7 @@ index a0a4319..f8e8f2b 100644
  | `tools/audit-tools/zoew/tests/native-lost-ack-resend.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/native-receipt-retention.test.ts` | — | ផ្នែក ៨ |
  | `tools/audit-tools/zoew/tests/native-recovery-plain-cas.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-@@ -1932,6 +1951,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -1932,6 +1953,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  | `tools/audit-tools/zoew/tests/scan-late-claim-evidence.test.ts` | — | ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/scan-modal-bad-input.test.ts` | ផ្នែក ២ | — |
  | `tools/audit-tools/zoew/tests/scan-month-coordination.test.ts` | — | ផ្នែក ៩ |
@@ -857,7 +925,7 @@ index a0a4319..f8e8f2b 100644
  | `tools/audit-tools/zoew/tests/scan-operation-fault-fuzz.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
  | `tools/audit-tools/zoew/tests/scan-operation-import.test.ts` | ផ្នែក ២ | — |
  | `tools/audit-tools/zoew/tests/scan-operation-parts.test.ts` | ផ្នែក ២ | — |
-@@ -2075,7 +2095,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -2075,7 +2097,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  | `tools/audit-tools/zoew/tests/tx-outcome-unknown-wiring.test.ts` | — | ផ្នែក ៨ |
  | `tools/audit-tools/zoew/tests/tx-updater-throw.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/uncollected-restore-window.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1318,10 +1386,10 @@ index 0000000..a46d01a
 +});
 diff --git a/tools/audit-tools/zoew/tests/helpers/unproven-writes.ts b/tools/audit-tools/zoew/tests/helpers/unproven-writes.ts
 new file mode 100644
-index 0000000..1c13729
+index 0000000..fd83261
 --- /dev/null
 +++ b/tools/audit-tools/zoew/tests/helpers/unproven-writes.ts
-@@ -0,0 +1,214 @@
+@@ -0,0 +1,220 @@
 +import { vi } from 'vitest';
 +import { dataState, firebaseState, ztoState } from '../../../../../ZoeW/src/core/state';
 +import { liveShopScope } from '../../../../../ZoeW/src/core/shop-scope';
@@ -1440,6 +1508,12 @@ index 0000000..1c13729
 +        memory.put(R + '/G1', true); memory.put(R + '/G2', true);
 +        await take('purge', () => purgeTrashWithRegistry(source), updates);
 +
++        const many = Array.from({ length: 180 }, (_, index) => 'L' + index);
++        const { id: _large, ...largeBin } = binRow('row_large', { barcodes: many.map(code => barcode(code)), count: many.length }) as any;
++        memory.put(T + '/row_large', largeBin);
++        for (const code of many) memory.put(R + '/' + code, true);
++        await take('purgeLarge', () => purgeTrashWithRegistry({ id: 'row_large', ...largeBin }), updates);
++
 +        const old = 'scan_' + 'e'.repeat(32), claim = '2026-12-01_o_012345678', rest = { ...bench.sdk, ref: (at: any, path = '') => ({ db: at, path, key: path.split('/').pop(), toString: () => state.firebaseConfig.databaseURL + '/' + path }) };
 +        memory.put(OPS, { [old]: { v: 2, id: old, phase: 'committed', birth: BIRTH - 70 * 86400000, registryKey: 'E1' } });
 +        memory.put(CLAIMS, { [claim]: 'row_x' });
@@ -1454,7 +1528,7 @@ index 0000000..1c13729
 +    return out;
 +}
 +
-+export type Life = { db: any; rows: () => any[]; state: () => { blocked: number }; sent: any[]; notes: any[]; attempt: (write: RealWrite) => Promise<string>; settle: () => Promise<void>; close: () => void };
++export type Life = { db: any; rows: () => any[]; state: () => { blocked: number }; sent: any[]; notes: any[]; attempt: (write: RealWrite) => Promise<string>; settle: () => Promise<void>; again: () => Promise<void>; close: () => void };
 +const verdictOf = (work: Promise<unknown>) => work.then(() => 'sent', (error: any) => String(error?.txOutcome || '') + ':' + String(error?.code || error?.message).toLowerCase());
 +const turns = async (count = 400) => { for (let i = 0; i < count; i++) await Promise.resolve(); };
 +/** រង់ចាំលក្ខខណ្ឌខ្លួនឯង មិនមែនរាប់វេន ៖ hash ពិត (crypto.subtle) យូរតាមល្បឿនម៉ាស៊ីន */
@@ -1465,7 +1539,7 @@ index 0000000..1c13729
 +};
 +
 +/** ទូរស័ព្ទ Firebase មួយជាតិ ៖ ផ្លូវសរសេរពិត + journal ពិត · `hang` = Server មិនឆ្លើយសោះ (ទូរស័ព្ទរលត់មុនទទួលចម្លើយ) */
-+export function firebaseLife({ hang = false, server = () => null as any, clock = true }: { hang?: boolean; server?: (path: string) => any; clock?: boolean } = {}): Life {
++export function firebaseLife({ hang = false, server = () => null as any, clock = true, reply }: { hang?: boolean; server?: (path: string) => any; clock?: boolean; reply?: () => void } = {}): Life {
 +    const app = { options: { databaseURL: HOST } }, db: any = { app }, auth: any = { app, currentUser: { uid: UID, getIdToken: async () => 'fixture' } };
 +    const never = () => new Promise<any>(() => {});
 +    const sent: any[] = [], notes: any[] = [];
@@ -1480,7 +1554,7 @@ index 0000000..1c13729
 +    });
 +    const ref = (_db: any, path = '') => ({ path, toString: () => HOST + '/' + path });
 +    const raw: any = { ref, get: async (at: any) => ({ val: () => server(at.path) ?? null }),
-+        update: async (at: any, value: any) => { sent.push({ path: at.path, value }); if (hang) await never(); },
++        update: async (at: any, value: any) => { sent.push({ path: at.path, value }); if (hang) await never(); reply?.(); },
 +        runTransaction: async (at: any, updater: any) => {
 +            const next = updater(copy(server(at.path) ?? null));
 +            if (next !== undefined) sent.push({ path: at.path, value: next });
@@ -1492,7 +1566,7 @@ index 0000000..1c13729
 +    const journal = createLocalWriteJournal(), scope = HOST + '/|' + UID;
 +    return { db, rows: () => journal.list(scope, 'firebase'), state: () => nativeWriteRecoveryState(db) as any, sent, notes,
 +        attempt: (write) => verdictOf(native.mutate(write.method, ref(db, write.path), write.value, undefined, write.path)),
-+        settle: () => until(() => !(nativeWriteRecoveryState(db) as any).recovering), close: () => { open = false; } };
++        settle: () => until(() => !(nativeWriteRecoveryState(db) as any).recovering), again: () => native.retry(), close: () => { open = false; } };
 +}
 +
 +const forSupabase = (value: any): any => typeof value?.['.sv']?.increment === 'number' ? new SbIncrement(value['.sv'].increment)
@@ -1516,7 +1590,7 @@ index 0000000..1c13729
 +    return { db, rows: () => journal.list(SCOPE, TOPIC), state: () => db.recoveryState(), sent, notes,
 +        attempt: (one) => verdictOf(one.method === 'runTransaction' ? db.runTransaction(db.ref(one.path), one.value)
 +            : one.method === 'set' ? db.set(db.ref(one.path), one.value) : db.update(one.path ? db.ref(one.path) : db.ref(), Object.fromEntries(Object.entries(one.value).map(([path, value]) => [path, forSupabase(value)])))),
-+        settle: () => until(() => notes.length > 0 && !(db.recoveryState() as any).recovering), close: () => { db.close('phone off'); } };
++        settle: () => until(() => notes.length > 0 && !(db.recoveryState() as any).recovering), again: () => db.retryWriteRecovery(), close: () => { db.close('phone off'); } };
 +}
 +
 +/** ឯកសារដែល Supabase ផ្ញើមកទូរស័ព្ទ សម្រាប់ប្រតិបត្តិការ ledger (ត្រូវការតម្លៃមុន) */
@@ -1538,7 +1612,7 @@ index 0000000..1c13729
 +}
 diff --git a/tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts b/tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts
 new file mode 100644
-index 0000000..87f9ee1
+index 0000000..7b94a89
 --- /dev/null
 +++ b/tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts
 @@ -0,0 +1,178 @@
@@ -1651,10 +1725,10 @@ index 0000000..87f9ee1
 +            delete dropped.ded[gone];
 +            expect(deduct('daily', dropped, prior).state, gone).toBe('unknown');
 +        }
-+        const undone: any = keyed('daily', record, 'id_other3', AT + 4, 'undo');
-+        expect(Object.keys(ledgerOpRingOf(undone))).toContain(ledgerEventToken('id_other3', AT + 4, 'u'));
++        const undone: any = keyed('daily', record, 'id_other0', AT + 1, 'undo');
++        expect([ledgerEventToken('id_other0', AT + 1, 'd'), ledgerEventToken('id_other0', AT + 1, 'u')].map((token) => Object.keys(ledgerOpRingOf(undone)).includes(token))).toEqual([false, true]);
 +        expect(deduct('daily', undone, prior).state, 'token បូកវិញដែលមានបង្កាន់ដៃ').toBe('apply');
-+        delete undone.ded.id_other3;
++        delete undone.ded.id_other0;
 +        expect(deduct('daily', undone, prior).state, 'token បូកវិញគ្មានបង្កាន់ដៃ').toBe('unknown');
 +    });
 +
@@ -1721,10 +1795,21 @@ index 0000000..87f9ee1
 +    });
 +});
 diff --git a/tools/audit-tools/zoew/tests/native-live-failure.test.ts b/tools/audit-tools/zoew/tests/native-live-failure.test.ts
-index ce7aa7c..b9f0792 100644
+index ce7aa7c..72d40d2 100644
 --- a/tools/audit-tools/zoew/tests/native-live-failure.test.ts
 +++ b/tools/audit-tools/zoew/tests/native-live-failure.test.ts
-@@ -97,3 +97,44 @@ it('a write refused while recovery is blocked says so (`write_recovery_pending`)
+@@ -68,8 +68,9 @@ it('a lost reply whose receipt cannot be read yet ➜ kept as unknown, then deci
+     vi.stubGlobal('fetch', async () => { if (!readable) throw new TypeError('Failed to fetch'); return Response.json({ ...receipt, at: Date.now() }); });
+     const write = l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.txOutcome || e.code || e.message);
+     let outcome: any = null; void write.then((value: any) => { outcome = value; });
+-    for (let i = 0; i < 60 && outcome === null; i++) await second();
++    for (let i = 0; i < 5000 && !receipt; i++) await new Promise((resolve) => setImmediate(resolve));
+     expect(receipt).toMatchObject({ uid: 'A' });
++    for (let i = 0; i < 60 && outcome === null; i++) await second();
+     expect(outcome).not.toBe('sent');
+     expect([records().length, nativeWriteRecoveryState(l.db).pending]).toEqual([1, 0]);
+     const phases: boolean[] = [];
+@@ -97,3 +98,44 @@ it('a write refused while recovery is blocked says so (`write_recovery_pending`)
    expect({ verdict, gated, blocked: nativeWriteRecoveryState(second.db).blocked > 0, sets: second.sets.length })
      .toEqual({ verdict: 'write_recovery_pending', gated: 'write_recovery_pending', blocked: true, sets: 0 });
  });
@@ -1878,18 +1963,19 @@ index 748ee46..ed9cacf 100644
  }, 20000);
 diff --git a/tools/audit-tools/zoew/tests/scan-never-sent.test.ts b/tools/audit-tools/zoew/tests/scan-never-sent.test.ts
 new file mode 100644
-index 0000000..ddfcec5
+index 0000000..b524844
 --- /dev/null
 +++ b/tools/audit-tools/zoew/tests/scan-never-sent.test.ts
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,223 @@
 +import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 +import * as clock from '../../../../ZoeW/src/core/clock';
-+import { firebaseState } from '../../../../ZoeW/src/core/state';
++import { firebaseState, ztoState } from '../../../../ZoeW/src/core/state';
 +import { SCAN_QUEUE_MODE, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
 +import { EVIDENCE_RETENTION_MS } from '../../../../ZoeW/src/services/evidence-retention';
 +import { nativeWriteRecoveryState } from '../../../../ZoeW/src/services/native-write-recovery';
++import { debouncedRenderAfterHistorySync } from '../../../../ZoeW/src/services/network';
 +import { claimScanOperation, resumePendingScanOperations } from '../../../../ZoeW/src/services/scan-operation';
-+import { releasePendingScan } from '../../../../ZoeW/src/services/scan-pending';
++import { pendingScanScope, releasePendingScan } from '../../../../ZoeW/src/services/scan-pending';
 +import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
 +import { BIRTH, CODE, OPS, PENDING, R, closeBench, createBench, type Bench } from './helpers/scan-operation-bench';
 +
@@ -1899,19 +1985,20 @@ index 0000000..ddfcec5
 + * ការសរសេររាល់អ្វីលើ Firebase ចូល journal **មុន** ផ្ញើ ➜ journal ស្ងាត់ ហើយ Server គ្មាន = មិនធ្លាប់បានចុះ។
 + */
 +const HOST = 'https://scan-bench.firebaseio.com', DAY_MS = 86400000;
-+let bench: Bench, held: Set<string>;
++let bench: Bench, held: Map<string, object>;
 +const journalKeys = () => Object.keys(localStorage).filter(key => key.startsWith('zoew_connection_writes_v1:'));
 +const phase = (id: string) => bench.evidence(id)?.phase;
 +const told = (text: string) => bench.toasts.filter(message => message.includes(text)).length;
 +
 +/** Web Locks ពិតតាមន័យ ៖ សោមួយមានម្ចាស់តែមួយ · `ifAvailable` មិនរង់ចាំ */
 +function webLocks() {
-+    held = new Set();
++    held = new Map();
 +    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: async (name: string, options: any, action?: any) => {
 +        const run = action || options;
 +        if (held.has(name)) { if (options.ifAvailable) return run(null); while (held.has(name)) await new Promise(resolve => setTimeout(resolve, 1)); }
-+        held.add(name);
-+        try { return await run({ name }); } finally { held.delete(name); }
++        const owner = {};
++        held.set(name, owner);
++        try { return await run({ name }); } finally { if (held.get(name) === owner) held.delete(name); }
 +    } } });
 +}
 +
@@ -1976,11 +2063,37 @@ index 0000000..ddfcec5
 +    });
 +});
 +
++it('ជួរ journal របស់ការស្កេនផ្សេង (បង្កាន់ដៃលើ Server ផ្ទុយ) មិនរារាំងការស្កេនដែលមិនធ្លាប់ផ្ញើ', async () => {
++    const other = await cut('write'), [key] = journalKeys();
++    bench.memory.put('zoew_write_receipts/' + JSON.parse(localStorage.getItem(key)!).opId, { uid: 'bench-owner', hash: 'f'.repeat(64), at: BIRTH });
++    const id = await cut('read'); later(60000);
++    await open(); await resumePendingScanOperations();
++    expect([phase(other), phase(id), journalKeys()]).toEqual(['hold', undefined, [key]]);
++});
++
 +describe('គ្មានភស្តុតាងគ្រប់គ្រាន់ ➜ នៅ «hold»', () => {
 +    const stays = async (id: string) => { await resumePendingScanOperations(); expect([phase(id), scanQueueState.rows, told('មិនបានរក្សាទុក')]).toEqual(['hold', [], 0]); };
 +
-+    it('Browser គ្មាន Web Locks ➜ មិនដឹងថាផ្ទាំងផ្សេងកំពុងស្កេនឬទេ', async () => {
-+        const id = await cut('read'); later(60000); await open(); delete (navigator as any).locks; await stays(id);
++    it.each([['គ្មាន', undefined], ['មាន តែប្រើមិនបាន', {}]])('Browser %s Web Locks ➜ មិនដឹងថាផ្ទាំងផ្សេងកំពុងស្កេនឬទេ', async (_name, locks) => {
++        const id = await cut('read'); later(60000); await open();
++        Object.defineProperty(navigator, 'locks', { configurable: true, value: locks }); await stays(id);
++    });
++    it('ការសរសេរដែលផ្ញើម្ដងទៀតចុះនៅចន្លោះការអាន និងចម្លើយ ➜ ការអានចាស់មិនមែនភស្តុតាង', async () => {
++        const id = await cut('write'); later(60000);
++        let offline = true;
++        stubServer(path => { if (offline && path.startsWith('zoew_write_receipts/')) throw new Error('offline'); });
++        const life = await open(false), server = globalThis.fetch;
++        void life.sdk.retryWriteRecovery(life.db);
++        await vi.waitFor(() => expect(nativeWriteRecoveryState(life.db)).toMatchObject({ recovering: false, deferred: true }));
++        vi.stubGlobal('fetch', async (url: any) => {
++            const answer = await server(url);
++            if (offline && String(url).includes(OPS + '/' + id)) { offline = false; await life.sdk.retryWriteRecovery(life.db); }
++            return answer;
++        });
++        await stays(id);
++        expect([bench.memory.get(OPS + '/' + id).phase, journalKeys().length]).toEqual(['admitted', 0]);
++        await resumePendingScanOperations();
++        expect([phase(id), bench.memory.get(OPS + '/' + id).phase, told('មិនបានរក្សាទុក')]).toEqual([undefined, 'cancelled', 1]);
 +    });
 +    it('នាឡិកាមិនទាន់ផ្ទៀង', async () => {
 +        const id = await cut('read'); later(60000); await open(); clock.resetServerClock(); await stays(id);
@@ -2016,6 +2129,67 @@ index 0000000..ddfcec5
 +        expect(phase(id)).toBeUndefined();
 +    });
 +});
++
++/**
++ * A969 ៖ បើកវិញ ➜ សារ «កុំស្កេនម្ដងទៀត … (PIN)» លោតមុនការផ្ទៀងចប់ ហើយមួយភ្លែតក្រោយមក «មិនបានរក្សាទុក — អាចសាកម្ដងទៀត»។
++ * សារ «កុំស្កេន» និយាយបានតែក្រោយការផ្ទៀងចប់ ហើយនៅមានការស្កេនដែលមិនដឹងលទ្ធផល។
++ */
++describe('A969 ៖ សារអំពីការស្កេនចេញក្រោយដឹងលទ្ធផល', () => {
++    const messages = () => [told('មិនបានរក្សាទុក'), told('កុំស្កេនម្ដងទៀត')];
++    afterEach(() => { ztoState.ztoListSyncInFlight = false; });
++
++    it.each([['ទើបដាច់', 0], ['សម្រាក 3 ថ្ងៃ', 3 * DAY_MS]])('ការស្តារការសរសេរនៅកំពុងរត់ (%s) ➜ ការស្កេនរង់ចាំវា រួចប្រាប់លទ្ធផលតែម្ដង', async (_name, rest) => {
++        const id = await cut('write'); later(60000 + rest); age(rest);
++        const life = await open(false);
++        void life.sdk.retryWriteRecovery(life.db);
++        expect(nativeWriteRecoveryState(life.db).recovering).toBe(true);
++        await resumePendingScanOperations();
++        expect([phase(id), ...messages()]).toEqual([undefined, 1, 0]);
++    });
++
++    it('ផ្ទាំងផ្សេងកំពុងផ្ញើការសរសេរយូរ ➜ ការស្កេនរង់ចាំតែ 15 វិនាទី · គ្មានការស្កេនត្រូវផ្ទៀង ➜ មិនរង់ចាំ', async () => {
++        const id = await cut('read'), other = await open();
++        bench.hooks.update = () => new Promise<any>(() => {});
++        void other.sdk.set(other.sdk.ref(other.db, 'zoew_settings/exchange_rate'), 4300).catch(() => {});
++        await vi.waitFor(() => expect(journalKeys()).toHaveLength(1));
++        const { opId } = JSON.parse(localStorage.getItem(journalKeys()[0])!);
++        await off(other); bench.hooks.update = undefined; held.set('zoew-write:' + opId, {});
++        later(60000);
++        const life = await open(false);
++        void life.sdk.retryWriteRecovery(life.db);
++        vi.useFakeTimers({ now: Date.now(), toFake: ['setTimeout', 'clearTimeout', 'Date'] });
++        const pass = resumePendingScanOperations();
++        await vi.advanceTimersByTimeAsync(14000);
++        expect([phase(id), nativeWriteRecoveryState(life.db).recovering]).toEqual(['claim-pending', true]);
++        await vi.advanceTimersByTimeAsync(2000); await pass;
++        expect([phase(id), nativeWriteRecoveryState(life.db).recovering, ...messages()]).toEqual([undefined, true, 1, 0]);
++        localStorage.setItem('zoew_scan_evidence_v2:' + encodeURIComponent(pendingScanScope()!) + ':scan_ខូច:claimed', '{');
++        let ended = false;
++        void resumePendingScanOperations().then(() => { ended = true; });
++        await vi.advanceTimersByTimeAsync(0);
++        expect(ended).toBe(true);
++    });
++
++    it('ប្រវត្តិមកដល់ខណៈកំពុងផ្ទៀង ➜ មានតែសារលទ្ធផល', async () => {
++        const id = await cut('read'); later(60000); await open();
++        debouncedRenderAfterHistorySync();
++        await vi.waitFor(() => expect(phase(id)).toBeUndefined());
++        expect(messages()).toEqual([1, 0]);
++    });
++
++    it('ផ្ទៀងចប់ហើយនៅមិនដឹង ➜ ប្រាប់ «កុំស្កេន» ម្ដង', async () => {
++        const id = await cut('read'); later(60000); await open(); clock.resetServerClock();
++        debouncedRenderAfterHistorySync();
++        await vi.waitFor(() => expect(messages()).toEqual([0, 1]));
++        expect(phase(id)).toBe('hold');
++    });
++
++    it('កំពុងទាញបញ្ជី ZTO (គ្មានជុំផ្ទៀង) ➜ ប្រាប់ពីការស្កេនមុនដដែល', async () => {
++        await cut('read'); later(60000); await open(); ztoState.ztoListSyncInFlight = true;
++        debouncedRenderAfterHistorySync();
++        await vi.waitFor(() => expect(messages()).toEqual([0, 1]));
++    });
++});
 diff --git a/tools/audit-tools/zoew/tests/scan-transport-proof.test.ts b/tools/audit-tools/zoew/tests/scan-transport-proof.test.ts
 index fa81c44..0d88a91 100644
 --- a/tools/audit-tools/zoew/tests/scan-transport-proof.test.ts
@@ -2046,12 +2220,61 @@ index fa81c44..0d88a91 100644
      } finally { await sdk.deleteApp(app); }
  });
  
+diff --git a/tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts b/tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts
+index 698387d..309f2b9 100644
+--- a/tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts
++++ b/tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts
+@@ -4,6 +4,7 @@ import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_STORAGE_KEY, createModeStorage, createS
+ import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
+ import { createZoeSupabaseSdk } from '../../../../ZoeW/src/services/supabase-backend';
+ import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
++import { unprovenWriteOwner } from '../../../../ZoeW/src/domain/unproven-write';
+ 
+ /** គែមរបស់ SDK Supabase ដែលគ្មានតេស្តណាចាប់ពេលកូដត្រូវដកចេញ ៖ «មិនចងចាំ» · ហាងបិទពេលកំពុងប្រើ · journal ដើមនៅលើឧបករណ៍ · រក token យឺត = មិនបានផ្ញើ។ */
+ const BASE = 'https://abcdefghijklmnopqrst.supabase.co';
+@@ -20,7 +21,7 @@ const cleanups: Array<() => any> = [];
+ beforeEach(() => { vi.stubGlobal('BroadcastChannel', undefined); localStorage.clear(); });
+ afterEach(async () => { for (const off of cleanups.splice(0)) await off(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
+ 
+-function boot(rpcs: Record<string, (body?: any) => any>, config: any = {}) {
++function boot(rpcs: Record<string, (body?: any) => any>, config: any = {}, env: any = {}) {
+     const local = memStore(), temp = memStore(), blocked: string[] = [], logins: string[] = [];
+     const fetch = async (input: any, init?: any) => {
+         const url = String(input?.url || input);
+@@ -34,7 +35,7 @@ function boot(rpcs: Record<string, (body?: any) => any>, config: any = {}) {
+         return json({ seq: 1, more: false, reset: true, tenant: 't1', now: Date.now(), rows: [] });
+     };
+     const sdk = createSupabaseSdk((config: any) => createSupabaseTransport(config, { fetch, localStorage: local, sessionStorage: temp, fetchTimeoutMs: 5000 }), {
+-        onListenerError: () => {}, onAccountBlocked: (text: string) => { blocked.push(text); }, onSessionEnded: () => {}, onTxOutcomeUnknown: () => {}, docsCache: null
++        onListenerError: () => {}, onAccountBlocked: (text: string) => { blocked.push(text); }, onSessionEnded: () => {}, onTxOutcomeUnknown: () => {}, docsCache: null, ...env
+     });
+     const app = sdk.initializeApp({ supabaseUrl: BASE, supabaseKey: 'sb_publishable_test', ...config } as any);
+     const auth = sdk.getAuth(app);
+@@ -63,6 +64,18 @@ it('ហាងត្រូវបិទពេលកំពុងប្រើ ➜ 
+     await vi.waitFor(() => expect(auth.currentUser).toBeNull());
+ });
+ 
++it.each([['App ប្រាប់ថានរណាសម្រេចជំនួស', unprovenWriteOwner, [0, ['rate']]], ['គ្មានការចាត់ថ្នាក់', undefined, [1, []]]] as const)('ការសរសេរចាស់ដែលលែងផ្ទៀងបាន · %s', async (_name, unprovenWrite, expected) => {
++    const told: any[] = [];
++    createLocalWriteJournal().put({ v: 1, scope: BASE + '|u1', topic: 'zoe:t1', opId: 'operation_old_rate_00001', stage: 'unresolved', writeProtocol: 2, sentAfter: 0,
++        queuedAt: Date.now() - 3 * 86400000, ops: [{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: 4200 }] });
++    const { sdk, app, auth } = boot({}, {}, { unprovenWrite, onWriteRecovery: (note: any) => { told.push(note); } });
++    await sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456');
++    acceptLocalAuthSession(auth, 'sb:' + BASE, auth.currentUser);
++    const db: any = sdk.getDatabase(app);
++    await vi.waitFor(() => expect(told).toHaveLength(1));
++    expect([db.recoveryState().blocked, told[0].retired.map((row: any) => row.owner)]).toEqual(expected);
++});
++
+ it('ការសរសេរដែល server មិនទាន់ឆ្លើយ ➜ មានភស្តុតាងក្នុង storage របស់ឧបករណ៍ · ចម្លើយមកដល់ទើបលុប', async () => {
+     let answer!: () => void;
+     const { sdk, app, auth } = boot({ zoe_write_v2: () => new Promise((resolve) => { answer = () => resolve(json({ ok: true, docs: [], now: Date.now() })); }) });
 diff --git a/tools/audit-tools/zoew/tests/unproven-write-owner.test.ts b/tools/audit-tools/zoew/tests/unproven-write-owner.test.ts
 new file mode 100644
-index 0000000..007c529
+index 0000000..40a6806
 --- /dev/null
 +++ b/tools/audit-tools/zoew/tests/unproven-write-owner.test.ts
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,169 @@
 +import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 +import { webcrypto } from 'node:crypto';
 +import fs from 'node:fs';
@@ -2068,7 +2291,7 @@ index 0000000..007c529
 +const OWNERS: Record<string, string> = {
 +    collected: 'collected', collectedDays: 'collected', rate: 'rate', sweep: 'sweep', evidence: 'evidence', rowClaims: 'evidence',
 +    binRow: 'cleanup', cleanupMonth: 'cleanup', cleanupDay: 'cleanup', cleanupDayUndo: 'cleanup', cleanupMonthUndo: 'cleanup',
-+    purge: 'purge', scanAdmit: 'scan', scanCancel: 'scan', scanFinal: 'scan', price: 'price', restore: 'restore', restoreDrop: 'restore', clear: 'clear',
++    purge: 'purge', purgeLarge: 'purge', scanAdmit: 'scan', scanCancel: 'scan', scanFinal: 'scan', price: 'price', restore: 'restore', restoreDrop: 'restore', clear: 'clear',
 +    historyRow: '', statsAdjust: ''
 +};
 +let writes: Record<string, RealWrite>;
@@ -2102,6 +2325,70 @@ index 0000000..007c529
 +    });
 +});
 +
++const HIST = 'zoew_scan_history_cod_dod', BIN = 'zoew_recently_deleted_cod_dod', DAYS = 'zoew_daily_revenue_cod_dod', EATEN = 'zoew_trash_consumptions', DONE = 'zoew_restore_finalizations', DAY = '2026-12-24';
++const op = (rows: any[], ...parts: string[]) => { const found = rows.find(row => row.p.join('/') === parts.join('/')); if (!found) throw new Error('គ្មានផ្លូវ ' + parts.join('/')); return found; };
++const drop = (rows: any[], test: (row: any) => boolean) => { const kept = rows.filter(row => !test(row)); rows.splice(0, rows.length, ...kept); };
++const set = (parts: string[], v: any) => (rows: any[]) => rows.push({ k: 'set', p: parts, v });
++const inc = (parts: string[], d: number) => (rows: any[]) => rows.push({ k: 'inc', p: parts, d });
++/** ខុសតែមួយចំណុចពីការសរសេរពិត ➜ គ្មាននរណាសម្រេចវាទេ ➜ រក្សាការចាក់សោ */
++const NEAR: [string, string, (rows: any[]) => unknown][] = [
++    ['collectedDays', 'ថ្ងៃទាំងមូលមានតម្លៃ', rows => { rows[0].v = { C1: { c: 1, d: 0 } }; }],
++    ['collected', 'ជម្រៅលើស', rows => rows[0].p.push('c')],
++    ['evidence', 'មិនមែនការលុប', rows => { rows[0].v = { phase: 'committed' }; }],
++    ['evidence', 'លុបតែ field មួយ', rows => rows[0].p.push('phase')],
++    ['sweep', 'field ផ្សេង', rows => { rows[0].p[2] = 'note'; }],
++    ['sweep', 'តម្លៃមិនមែនលេខ', rows => { rows[0].v = 'now'; }],
++    ['sweep', 'ការកំណត់ផ្សេង', rows => { rows[0].p[1] = 'zto_trash_mode'; }],
++    ['rate', 'តម្លៃមិនមែនលេខ', rows => { rows[0].v = '4200'; }],
++    ['binRow', 'ជួរឈ្មោះផ្សេង', rows => { rows[0].v.id = 'other'; }],
++    ['clear', 'គ្មាន token', rows => { delete op(rows, 'zoew_clear_history_finalizations', 'row_c').v.token; }],
++    ['price', 'ជួរផ្សេង', set([HIST, 'other', 'cod'], 5)],
++    ['price', 'field ផ្សេងនៃជួរ', set([HIST, 'row_p', 'count'], 5)],
++    ['price', 'field ផ្សេងនៃ barcode', set([HIST, 'row_p', 'barcodes', '0', 'createdAt'], 5)],
++    ['price', 'field ផ្សេងនៃសញ្ញា', set([HIST, 'row_p', 'pricePending', 'token'], 'x')],
++    ['price', 'ចំនួនកញ្ចប់ប្រចាំថ្ងៃ', inc([DAYS, DAY, 'totalCount'], 1)],
++    ['price', 'ដំណាក់មិនមែន history', rows => { op(rows, HIST, 'row_p', 'pricePending', 'phase').v = 'admitted'; }],
++    ['price', 'តម្លៃជួរមិនមែនលេខ', rows => { op(rows, HIST, 'row_p', 'cod').v = '20'; }],
++    ['price', 'តម្លៃ barcode មិនមែនលេខ', rows => { op(rows, HIST, 'row_p', 'barcodes', '0', 'cod').v = null; }],
++    ['restore', 'ការប្រើជួរធុងមិនពេញលេញ', rows => { delete op(rows, EATEN, 'row_r').v.rowBirth; }],
++    ['restore', 'ការប្រើជួរធុងជាការលុប', rows => {
++        const eaten = op(rows, EATEN, 'row_r').v, done = op(rows, DONE, 'row_r').v;
++        eaten.kind = 'purge'; delete eaten.token; delete eaten.targetId; delete done.token; delete done.targetId;
++        drop(rows, row => row.p[0] === HIST);
++    }],
++    ['restore', 'token បញ្ចប់ផ្សេង', rows => { op(rows, DONE, 'row_r').v.token = 'x'; }],
++    ['restore', 'គោលដៅបញ្ចប់ផ្សេង', rows => { op(rows, DONE, 'row_r').v.targetId = 'x'; }],
++    ['restore', 'ជួរធុងនៅដដែល', rows => drop(rows, row => row.p[0] === BIN)],
++    ['restore', 'ជួរធុងផ្សេង', set([BIN, 'other'], null)],
++    ['restore', 'root ផ្សេងដែលមាន id ដដែល', set(['zoew_clear_history_finalizations', 'row_r'], null)],
++    ['restore', 'ជួរប្រវត្តិផ្សេង', set([HIST, 'other', 'restoreClaimId'], null)],
++    ['restoreDrop', 'សរសេរជួរប្រវត្តិទាំងមូល', rows => { op(rows, HIST, 'row_e_t').v = { id: 'row_e_t' }; }],
++    ['restore', 'សញ្ញាស្តារនៅមានតម្លៃ', rows => { op(rows, HIST, 'row_r_t', 'restoreClaimId').v = 'x'; }],
++    ['restore', 'field ផ្សេងនៃជួរ', set([HIST, 'row_r_t', 'phone'], '012')],
++    ['restore', 'បង្កាន់ដៃនៃជួរផ្សេង', set([DAYS, DAY, 'ded', 'other'], { at: 1, cod: 5, dod: 1, count: 1, back: true })],
++    ['restore', 'បង្កាន់ដៃមិនទាន់សងវិញ', rows => { op(rows, DAYS, DAY, 'ded', 'row_r').v.back = false; }],
++    ['restore', 'ចំណូល field ផ្សេង', inc([DAYS, DAY, 'closedCount'], 1)],
++    ['restore', 'ចំណូលជម្រៅលើស', inc([DAYS, DAY, 'codDollar', 'x'], 1)]
++];
++it.each(NEAR)('%s ៖ %s ➜ គ្មានអ្នកសម្រេច', async (name, _what, edit) => {
++    for (const backend of ['firebase', 'supabase'] as const) {
++        const [{ ops, intent }] = await journaled(backend, writes[name]);
++        const rows = JSON.parse(JSON.stringify(ops));
++        expect(unprovenWriteOwner(rows, intent), backend).toBe(OWNERS[name]);
++        edit(rows);
++        expect(unprovenWriteOwner(rows, intent), backend).toBe('');
++    }
++});
++
++it('ការលុបចេញពីធុងសំរាម ៖ ក្រុមធំជាង 500 ផ្លូវ និងទម្រង់ចាស់គ្មានការប្រើជួរធុង ➜ ជុំសម្អាតបន្ទាប់សម្រេចដូចគ្នា', async () => {
++    const [{ ops }] = await journaled('firebase', writes.purgeLarge);
++    expect(ops.length).toBeGreaterThan(500);
++    expect(unprovenWriteOwner(ops)).toBe('purge');
++    const old = (await journaled('firebase', writes.purge))[0].ops.filter((row: any) => row.p[0] === 'zoew_barcode_registry' || row.p[0] === 'zoew_registry_releases');
++    for (const row of old) if (row.v) { row.v.v = 1; delete row.v.generation; }
++    expect(unprovenWriteOwner([{ k: 'set', p: [BIN, 'row_g'], v: null }, ...old])).toBe('purge');
++});
++
 +it('ប្រតិបត្តិការ ledger ៖ មានអ្នកសម្រេចតែពេលឈ្មោះព្រឹត្តិការណ៍ ធុង និង token ត្រូវគ្នាទាំងអស់', async () => {
 +    for (const name of ['cleanupMonth', 'cleanupDay', 'cleanupDayUndo', 'cleanupMonthUndo']) {
 +        const [{ ops, intent }] = await journaled('firebase', writes[name]);
@@ -2131,7 +2418,7 @@ index 0000000..007c529
 +    'features/restore.ts#finalizeClaimedRestore': ['restore', 'restoreDrop'],
 +    'services/evidence-retention.ts#retireEvidence': ['evidence'], 'services/history-write.ts#saveSingleDeletedItemToFirebase': ['binRow'],
 +    'services/history-write.ts#saveSingleHistoryItemToFirebase': ['historyRow'], 'services/native-write-recovery.ts#createNativeWriteRecovery': ['transport'],
-+    'services/price-operation.ts#commitPriceOperation': ['price'], 'services/registry-purge.ts#purgeTrashWithRegistry': ['purge'],
++    'services/price-operation.ts#commitPriceOperation': ['price'], 'services/registry-purge.ts#purgeTrashWithRegistry': ['purge', 'purgeLarge'],
 +    'services/scan-operation.ts#admittedOperation': ['scanAdmit'], 'services/scan-operation.ts#cancelScanOperation': ['scanCancel'],
 +    'services/scan-operation.ts#finalizeScanOperation': ['scanFinal'], 'services/scan-row-claim.ts#sweepScanRowClaims': ['rowClaims'],
 +    'services/zto-shop-sweep.ts#markZtoShopSweep': ['sweep']
@@ -2159,17 +2446,17 @@ index 0000000..007c529
 +});
 diff --git a/tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts b/tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts
 new file mode 100644
-index 0000000..be03216
+index 0000000..20c78bf
 --- /dev/null
 +++ b/tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,266 @@
 +import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 +import { webcrypto } from 'node:crypto';
 +import { boundedRegistryPurgeIntent } from '../../../../ZoeW/src/domain/registry-purge-proof';
 +import { NATIVE_RECEIPT_RETENTION_MS } from '../../../../ZoeW/src/services/native-write-recovery';
 +import { SB_OP_REPLAY_SAFE_MS, SbNetworkError, SbRpcError } from '../../../../ZoeW/src/services/supabase-rtdb';
 +import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
-+import { docsOf, firebaseLife, journaled, realWrites, supabaseLife, UID, until, type Life, type RealWrite } from './helpers/unproven-writes';
++import { docsOf, firebaseLife, journaled, realWrites, SCOPE, supabaseLife, UID, until, type Life, type RealWrite } from './helpers/unproven-writes';
 +import { BIRTH } from './helpers/scan-operation-bench';
 +
 +/**
@@ -2230,6 +2517,14 @@ index 0000000..be03216
 +        expect(await reopened(firebaseLife({ server: path => path.startsWith('zoew_write_receipts/') ? receipt : null }))).toEqual(LOCKED);
 +    });
 +
++    it('purge ដែលផ្ញើម្ដងទៀតមិនដឹងលទ្ធផល ហើយអានបង្កាន់ដៃមិនបាន ➜ ជុំសម្អាតបន្ទាប់សម្រេច មិនចាក់សោ', async () => {
++        const row = await left('firebase', writes.purge);
++        let lost = false;
++        const life = firebaseLife({ reply: () => { if (!lost) { lost = true; throw new Error('internal'); } }, server: path => lost && path.startsWith('zoew_write_receipts/') ? new Response('{}', { status: 503 }) : null });
++        expect(await reopened(life)).toEqual({ ...FREE, sent: 1 });
++        expect(retiredOf(life)).toEqual([{ owner: 'purge', ops: row.ops }]);
++    });
++
 +    it('នៅក្នុងបង្អួច ➜ ផ្ញើម្ដងទៀតដូចធម្មតា (មិនដកចេញ)', async () => {
 +        await left('firebase', writes.rate);
 +        const life = firebaseLife();
@@ -2258,6 +2553,35 @@ index 0000000..be03216
 +        localStorage.clear();
 +        await left('firebase', writes.statsAdjust);
 +        expect(await reopened(firebaseLife({ server: path => path === writes.statsAdjust.path ? new Response('{}', { status: 401 }) : null }))).toEqual(LOCKED);
++    });
++});
++
++describe.each(['firebase', 'supabase'] as const)('%s ៖ ការដកចេញ និងការរាយការណ៍', (backend) => {
++    const old = (row: any) => backend === 'firebase' ? { ...row, queuedAt: row.queuedAt - NATIVE_RECEIPT_RETENTION_MS - HOUR } : { ...row, stage: 'unresolved', awaitingRecovery: true, sentAfter: 0 };
++    const life = () => backend === 'firebase' ? firebaseLife() : supabaseLife();
++
++    it('ទូរស័ព្ទមិនអនុញ្ញាតឱ្យលុបពី storage ➜ ជួរនៅដដែល ➜ នៅចាក់សោ ហើយមិនប្រាប់ថាដកចេញ', async () => {
++        await left(backend, writes.rate, old);
++        const refused = vi.spyOn(window.localStorage, 'removeItem').mockImplementation(() => { throw new Error('storage refused'); });
++        try {
++            const phone = life();
++            expect(await reopened(phone)).toEqual(LOCKED);
++            expect(retiredOf(phone)).toEqual([]);
++            expect(phone.notes[phone.notes.length - 1].blocked).toBe(1);
++        } finally { refused.mockRestore(); }
++    });
++
++    it('ផ្ទៀងម្ដងទៀត ➜ ប្រាប់តែម្ដង · ចំនួនជាប់សោដែលរាយការណ៍ត្រូវនឹងការពិត', async () => {
++        const row = await left(backend, writes.rate, old), kept = { ...old((await journaled(backend, writes.historyRow))[0]), opId: 'operation_history_row_0001' };
++        localStorage.clear();
++        for (const one of [row, kept]) createLocalWriteJournal().put(one);
++        const phone = life();
++        await phone.settle();
++        expect([phone.notes[phone.notes.length - 1].blocked, phone.state().blocked, phone.rows().map(one => one.opId)]).toEqual([1, 1, [kept.opId]]);
++        await phone.again().catch(() => {}); await phone.settle();
++        expect(retiredOf(phone)).toEqual([{ owner: 'rate', ops: row.ops, ...(backend === 'supabase' ? { context: expect.anything() } : {}) }]);
++        expect(phone.notes[phone.notes.length - 1].blocked).toBe(1);
++        phone.close();
 +    });
 +});
 +
@@ -2305,6 +2629,39 @@ index 0000000..be03216
 +        const life = supabaseLife({ rows: docsOf(writes.cleanupDay), write: () => ({ conflict: true, docs: [], now: Date.now(), seq: 4 }) });
 +        await life.settle();
 +        expect([life.state().blocked, life.rows().length, retiredOf(life).length]).toEqual([0, 0, 0]);
++        life.close();
++    });
++
++    it('purge ៖ storage ពេញ ➜ កត់មុនផ្ញើមិនបាន ➜ មិនផ្ញើអ្វី ហើយជុំសម្អាតបន្ទាប់សម្រេច', async () => {
++        const row = await left('supabase', writes.purge), life = supabaseLife({ write: answers(row) });
++        const full = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
++        try { await life.settle(); } finally { full.mockRestore(); }
++        expect(await reopened(life)).toEqual(FREE);
++        expect(retiredOf(life).map(({ owner }) => owner)).toEqual(['purge']);
++    });
++
++    /** ជួរចាស់ (អត្រា) ដកចេញមុន រួចជួរទីពីរកំពុងរង់ចាំចម្លើយ Server */
++    async function half(answer: (call: number) => any) {
++        const rate = await left('supabase', writes.rate, states[0][1]), sweep = (await journaled('supabase', writes.sweep))[0];
++        localStorage.clear();
++        for (const row of [{ ...rate, opId: 'operation_a_rate_00001' }, { ...sweep, opId: 'operation_b_sweep_0001' }]) createLocalWriteJournal().put(row);
++        let calls = 0;
++        return supabaseLife({ write: () => answer(++calls) });
++    }
++    it('បណ្ដាញដាច់កណ្ដាលការផ្ទៀង ➜ ជុំបន្ទាប់នៅប្រាប់ជួរដែលបានដករួច (ម្ដង)', async () => {
++        const life = await half(call => { if (call === 1) throw new SbNetworkError('offline'); return { ok: true, docs: [], now: Date.now(), seq: 5 }; });
++        await life.settle();
++        expect([life.sent.length, life.rows().length, retiredOf(life).map(({ owner }) => owner)]).toEqual([2, 0, ['rate']]);
++        life.close();
++    });
++    it('គណនីប្ដូរកណ្ដាលការផ្ទៀង ➜ មិនប្រាប់រឿងអ្នកមុនឲ្យអ្នកថ្មី', async () => {
++        let reply!: () => void;
++        const life = await half(call => call > 1 ? { ok: true, docs: [], now: Date.now(), seq: 5 } : new Promise(resolve => { reply = () => resolve({ ok: true, docs: [], now: Date.now(), seq: 5 }); }));
++        await until(() => !!reply);
++        expect(life.rows().map(row => row.opId)).toEqual(['operation_b_sweep_0001']);
++        life.db.setAuthed(true, SCOPE + '-other'); reply();
++        await life.settle();
++        expect([life.notes.length, retiredOf(life)]).toEqual([1, []]);
 +        life.close();
 +    });
 +
@@ -2361,10 +2718,10 @@ index 0000000..be03216
 +});
 diff --git a/tools/audit-tools/zoew/tests/write-lock-gate.test.ts b/tools/audit-tools/zoew/tests/write-lock-gate.test.ts
 new file mode 100644
-index 0000000..75dab84
+index 0000000..d03da60
 --- /dev/null
 +++ b/tools/audit-tools/zoew/tests/write-lock-gate.test.ts
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,234 @@
 +import { readFileSync } from 'node:fs';
 +import path from 'node:path';
 +import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -2570,6 +2927,20 @@ index 0000000..75dab84
 +            const closed = vi.spyOn(modal, 'closeModal');
 +            startBatchScan();
 +            expect([toasts, fieldValue('batchBarcodeInput'), closed.mock.calls.length]).toEqual([[LOCKED], CODES.join('\n'), 0]);
++        } finally { refTo('batchBarcodeInput')(null); }
++    });
++
++    it('បញ្ចូលច្រើនពេលមានជួរ «📥» ➜ កញ្ចប់ចូលជួរធម្មតា (ជួរនៅក្នុងទូរស័ព្ទ)', () => {
++        const box = document.createElement('textarea');
++        refTo('batchBarcodeInput')(box as any);
++        try {
++            lookupOn();
++            vi.stubGlobal('fetch', () => new Promise(() => {}));
++            shop(1);
++            box.value = CODES.join('\n');
++            startBatchScan();
++            expect(scanQueueState.rows.map(row => row.code)).toEqual(CODES);
++            expect([fieldValue('batchBarcodeInput'), toasts.filter(text => text.includes('មិនបានធ្វើទេ'))]).toEqual(['', []]);
 +        } finally { refTo('batchBarcodeInput')(null); }
 +    });
 +

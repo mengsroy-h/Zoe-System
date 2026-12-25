@@ -5,7 +5,7 @@ import { call, dayOf, device, pinIfAsked, rows, sleep, startWorld, stopWorld, ta
 import { fire, fireDevice, startFire, stopFire } from './fire.mjs';
 const KIND = process.env.LAB_BACKEND || 'supabase'; const E = process.env.LAB_ENGINE || 'chromium'; const SEED = Number(process.env.LAB_SEED || 1);
 const PAIR = (process.env.LAB_PAIR || ({ chromium: 'android,pc-chrome', webkit: 'iphone,pc-safari', firefox: 'pc-firefox,pc-firefox' })[E]).split(',');
-let pass = 0, fail = 0; const ok = (c, n, i) => { if (c) { pass++; if (process.env.LAB_VERBOSE) console.log('ok    ' + n); } else { fail++; console.log('FAIL  ' + n + ' :: ' + (typeof i === 'string' ? i : JSON.stringify(i)).slice(0, 900)); } return c; };
+let pass = 0, fail = 0; const ok = (c, n, i) => { if (c) { pass++; if (process.env.LAB_VERBOSE) console.log('ok    ' + n); } else { fail++; console.log('FAIL  ' + n + ' :: ' + String(typeof i === 'string' ? i : JSON.stringify(i)).slice(0, 900)); } return c; };
 const sheet = new Map(); const EXEC = 'https://script.google.com/macros/s/AKfycbLABLABLABLABLABLABLAB/exec';
 const routes = async (r, u) => { if (!u.startsWith('https://script.google.com/')) return false; const c = new URL(u).searchParams.get('code'); const p = sheet.get(c); await r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(p ? { found: true, phone: p.phone, cod: p.cod, dod: p.dod } : { found: false, error: 'not found' }) }); return true; };
 const storage = { zoew_lookup_api_config: JSON.stringify({ enabled: true, url: EXEC + '?code={barcode}', phoneField: 'phone', codField: 'cod', dodField: 'dod' }) };

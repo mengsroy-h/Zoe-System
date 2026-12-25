@@ -32,9 +32,9 @@
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | `ec53c7c` or newer (read it with `git log -3 origin/claude/qa-second-pass`) — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A964**; next free id **A965**. `session-kit/wip.patch` holds whatever is not committed |
+| PR 510 head (`claude/qa-second-pass`) | read it with `git log -3 origin/claude/qa-second-pass` (`ec53c7c` = A964; the commit after it = A965–A969) — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A969**; next free id **A970**. `session-kit/wip.patch` holds whatever is not committed |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
-| CI | `90ba8f3`: all four workflows green (Audit `51821351131`); `ec53c7c`: Audit `51828347347`, F03 `51828347477`, Registration `51828347464`, Android build `51828347392`. `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow` and `static-checker-contracts.test.ts` by hand after every change of `domain/pickup.ts`. A new test file needs a line in `tools/audit-tools/repository-file-coverage.json` and in the index of `docs/HISTORY.md` |
+| CI | `ec53c7c`: all four workflows green (Audit `51828347347`). `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow` and `static-checker-contracts.test.ts` by hand after every change of `domain/pickup.ts`. A new test file needs a line in `tools/audit-tools/repository-file-coverage.json` and in the index of `docs/HISTORY.md` |
 | Clean rounds | **0 of 2** |
 | Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge. Save it with `bash $Q/savekit.sh` and then `bash $S/labwf/backup.sh "<Khmer message>"` |
 | Other work of the owner's account | two scheduled tasks belong to another session: leave them |
@@ -57,7 +57,17 @@ New labs: `forget` · `asktwo` · `lockkill` · `khfind` (`LAB_DEVICES=…`), `h
 - A962/A963: first column of the parcel list (head «ល.រ» and wide 3–4-digit numbers broke into two lines). Sizes are registered lengths at `:root` (⛔ never `vw` on the rows: a keyboard resize then restyles every row; `perf-check` caught it). Safari cuts a table cell to whole pixels ➜ limits a little lower and the guard uses whole-pixel cells. Lab `firstcol.mjs` (all engines), `LAB_BARS=1` = classic scroll bars.
 - A964: the wrapped line of «ចងចាំពាក្យសម្ងាត់…» was centred. Lab `wrapcentre.mjs` (172 looks): only place.
 - Tests that depended on machine speed: `history-reading-place-browser`, `chrome-autohide-intent` (virtual clock), `pickup-reopen-delete-race` (counts timer turns), `second-tap-browser` (waits in the page's clock). Tool: `python3 $Q/freeze.py <tree> <pause ms> <every ms> <test files…>` stops all processes of its own Vitest run again and again; `$Q/changed-tests.txt` = the 132 changed test files; last round 4838 green.
-- Actions round k (48 jobs) and l (35 jobs, run `51828346643`): `$S/labwf/round-{k,l}.txt`. Open question: `hidden firefox supabase` once missed the message of a closed parcel (locally never) ➜ round l repeats it with notes.
+- Actions round k (48 jobs) and l (35 jobs, run `51828346643`): `$S/labwf/round-{k,l}.txt`; both read completely, no app fault left (the red rows were lab artefacts, fixed). Next = round m (list in `$S/labwf/round-m.txt`).
+
+**A965–A969 are finished** (found by the lab `restday.mjs`: a phone switched off at the n-th write of an action, rested 3 days, opened again).
+- A965: a journal row past its proof locked the whole device until the owner's PIN way out. Now `domain/unproven-write.ts` `unprovenWriteOwner()` names the record that decides the work instead (cleanup, purge, scan, price, restore, clear, collected, evidence, sweep, rate) ➜ the row is removed, **never replayed**; no owner ➜ HOLD as before (manual stats, whole history rows of old paths, unknown shapes, other shop, hash mismatch, contradicting receipt). Firebase scans: `scanNeverSent()` (journal proof, needs Web Locks and a server clock). Lost exchange rate ➜ `reportUnsavedRate()`.
+- A966: on a really locked device every action that must write says why and the way out before it starts (`services/write-lock.ts`), scanned parcels stay in «📥».
+- A967: an interrupted deduction whose ledger tokens rolled out of the ring of 12 was never finished ➜ `ledgerReceiptsStand()` (keyed receipts in `ded` prove absence).
+- A968: Firebase, a newer write overtook the second recovery round ➜ `verified()` waits until no round is left.
+- A969: after opening again the person read «don't scan again» and a moment later «not saved, try again» ➜ only the end of a scan recovery pass speaks; a pass with a scan to judge first waits (≤ 15 s) for the native recovery round.
+- These refine the owner's earlier decisions A546 (C04), A842/A847 and A606/A647 ➜ name them in the final report.
+- Labs: `restday.mjs` (`LAB_OPS=close,reopen,remove,removeclosed,scan,price,priceclosed,delete,restore,forgood,clear,rate,twohours,start` or `burst`; `LAB_N`, `LAB_HOW=down|lost`, `LAB_DAYS`, `LAB_LOCKED=1`, `LAB_BUSY=1|plain|scans`, `LAB_TOLD=<s>`), `exits.mjs` (`LAB_ONLY=blocked,evidence,stuckprice,bell,crash,zto`), `seldom.mjs`. Results after the fix: Supabase 172/0, Firebase 192/0, `burst` 3/0, locked Firebase 30/0.
+- Mutations: `$Q/mut965/*.json` with `bash $Q/mutqueue.sh <name>…`: 183/183 caught.
 - Android WebView 109/113 + Play services restart kills the app's process («dependency died»): not ZoeW, in HISTORY part 2.
 
 ### What remains, in this order

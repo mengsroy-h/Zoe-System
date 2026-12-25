@@ -1,5 +1,7 @@
 package com.zoesystem.zoew;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.os.Build;
 import android.provider.Settings;
 import com.getcapacitor.JSObject;
@@ -29,6 +31,21 @@ public class DeviceInfoPlugin extends Plugin {
         } catch (RuntimeException ignored) {
         }
         out.put("androidId", androidId);
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void notifications(PluginCall call) {
+        boolean shown = true;
+        try {
+            NotificationManager manager = getContext().getSystemService(NotificationManager.class);
+            NotificationChannel channel = manager.getNotificationChannel(text(call.getString("channel")));
+            shown = manager.areNotificationsEnabled()
+                    && (channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE);
+        } catch (RuntimeException ignored) {
+        }
+        JSObject out = new JSObject();
+        out.put("shown", shown);
         call.resolve(out);
     }
 }

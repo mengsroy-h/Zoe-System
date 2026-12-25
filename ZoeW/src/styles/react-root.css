@@ -976,10 +976,14 @@ html.ios-scroll-edge .side-drawer {
 .origin-chip-icon { flex: none; line-height: 1; }
 .origin-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .origin-chip-more { flex: none; }
+.history-table .col-num { padding-left: 0; padding-right: 0; }
 .history-table tr[data-id] > td:first-child { padding-left: 2px; padding-right: 2px; white-space: normal; overflow-wrap: anywhere; }
 .history-table .row-num-mark { min-width: 0; max-width: 100%; box-sizing: border-box; padding: 0 1px; overflow-wrap: anywhere; }
 @media (max-width: 699px) {
-    .history-table tr[data-id] > td:first-child { font-size: calc(9.5 * var(--fs-unit)); }
+    .history-table .col-num { font-size: min(calc(10 * var(--fs-unit)), 3.1vw); }
+    .history-table tr[data-id] > td:first-child { padding-left: 0; padding-right: 0; font-size: min(calc(9.5 * var(--fs-unit)), 2.85vw); }
+    .history-table tr[data-id] > td.row-num-long { font-size: min(calc(8.5 * var(--fs-unit)), 2.42vw); }
+    .history-table .row-num-mark { padding: 0; font-size: 0.92em; }
 }
 .history-table .action-group { flex-wrap: wrap; min-width: 0; }
 .history-table .action-group > .btn-sm { padding-left: 10px; padding-right: 10px; }

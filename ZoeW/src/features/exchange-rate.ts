@@ -1,6 +1,7 @@
 import { fieldHasBadInput, fieldValue, focusField, setFieldValue } from '../app/refs';
 import { dataState, firebaseState } from '../core/state';
 import { appLocalStore, safeStoreSet } from '../core/storage';
+import { parseParcelNumber } from '../domain/parcel-number';
 import { armLateWrite, dbOp, dbOpStalled } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
@@ -47,7 +48,7 @@ export async function saveExchangeRate() {
         refreshCurrentHistoryView();
     };
     const reportUnknownRate = () => {
-        if (sessionIsCurrent()) showToast('⏳ មិនទាន់ដឹងលទ្ធផលរក្សាទុកអត្រាប្រាក់ — រក្សាភស្តុតាង និងកុំកែម្ដងទៀតរហូតផ្ទៀងផ្ទាត់។');
+        if (sessionIsCurrent()) showToast('⏳ មិនទាន់ដឹងលទ្ធផលរក្សាទុកអត្រាប្រាក់ — សូមមើលអត្រាដែលបង្ហាញពេលភ្ជាប់វិញ ហើយកែម្ដងទៀតបើនៅខុស។');
     };
     if (!safeStoreSet(appLocalStore, 'zoew_exchange_rate', val)) {
         showToast('❌ មិនអាចរក្សាទុកអត្រាប្រាក់ក្នុងឧបករណ៍នេះបានទេ — គ្មានអ្វីត្រូវបានផ្លាស់ប្តូរ។');
@@ -108,4 +109,11 @@ export async function saveExchangeRate() {
     } finally {
         if (!lateArmed) releaseWrite();
     }
+}
+
+export async function reportUnsavedRate(rate) {
+    const sessionIsCurrent = captureAuthDatabaseGuard();
+    const saved = await dbOp(firebaseState.fb.get(firebaseState.dbRefExchangeRate)).then((snapshot) => parseParcelNumber(snapshot.val()) || 4100, () => dataState.exchangeRateRiel);
+    if (!sessionIsCurrent() || saved === rate) return;
+    showToast(`⚠️ អត្រាប្រាក់ 1$ = ${rate.toLocaleString()} ៛ ដែលបានកែលើកមុន មិនបានរក្សាទុកទេ — អត្រាបច្ចុប្បន្ន 1$ = ${saved.toLocaleString()} ៛។ សូមកែម្ដងទៀតបើនៅត្រូវការ។`);
 }

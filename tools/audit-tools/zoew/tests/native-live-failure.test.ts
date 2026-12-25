@@ -68,8 +68,9 @@ it('a lost reply whose receipt cannot be read yet ➜ kept as unknown, then deci
     vi.stubGlobal('fetch', async () => { if (!readable) throw new TypeError('Failed to fetch'); return Response.json({ ...receipt, at: Date.now() }); });
     const write = l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.txOutcome || e.code || e.message);
     let outcome: any = null; void write.then((value: any) => { outcome = value; });
-    for (let i = 0; i < 60 && outcome === null; i++) await second();
+    for (let i = 0; i < 5000 && !receipt; i++) await new Promise((resolve) => setImmediate(resolve));
     expect(receipt).toMatchObject({ uid: 'A' });
+    for (let i = 0; i < 60 && outcome === null; i++) await second();
     expect(outcome).not.toBe('sent');
     expect([records().length, nativeWriteRecoveryState(l.db).pending]).toEqual([1, 0]);
     const phases: boolean[] = [];
@@ -96,4 +97,45 @@ it('a write refused while recovery is blocked says so (`write_recovery_pending`)
   resolve(undefined); await write.catch(() => {});
   expect({ verdict, gated, blocked: nativeWriteRecoveryState(second.db).blocked > 0, sets: second.sets.length })
     .toEqual({ verdict: 'write_recovery_pending', gated: 'write_recovery_pending', blocked: true, sets: 0 });
+});
+
+it('A968 ៖ ការសរសេរចាស់ដែលបាត់ចម្លើយពេលជុំផ្ទៀងផ្ទាត់កំពុងរត់ ➜ ការកែថ្មីរង់ចាំជុំបន្ទាប់ចប់សិន · តម្លៃចាស់មិនដែលជាន់លើតម្លៃថ្មី', async () => {
+  const RATE = 'zoew_settings/exchange_rate', sent: number[] = [], replies: any[] = [];
+  const l = lab(vi.fn(), (_ref: any, updates: any) => new Promise((resolve, reject) => { sent.push(updates[RATE]); replies.push({ resolve, reject }); }));
+  const reply = async (at: number) => { await vi.waitFor(() => expect(replies.length).toBeGreaterThan(at)); return replies[at]; };
+  const slowRead = { hold: false, free: null as (() => void) | null };
+  const nextSlowRead = async () => { slowRead.free = null; slowRead.hold = true; await vi.waitFor(() => expect(slowRead.free).toBeTypeOf('function')); return slowRead.free!; };
+  vi.stubGlobal('fetch', async () => {
+    if (slowRead.hold) { slowRead.hold = false; await new Promise<void>((free) => { slowRead.free = free; }); }
+    return Response.json(null);
+  });
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  let holdHash = false, freeHash: (() => void) | null = null;
+  vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (...args: any) => {
+    if (holdHash) { holdHash = false; await new Promise<void>((free) => { freeHash = free; }); }
+    return (digest as any)(...args);
+  });
+  const save = (rate: number) => verdictOf(l.sdk.set(l.sdk.ref(l.db, RATE), rate));
+
+  const first = save(4100);
+  const lost = await reply(0);
+  holdHash = true;
+  const second = save(4150);
+  await vi.waitFor(() => expect(freeHash).toBeTypeOf('function'));
+  lost.reject(new Error('internal_error'));
+  await first;
+  const endFirstRound = await nextSlowRead();
+  freeHash!();
+  (await reply(1)).reject(new Error('internal_error'));
+  await second;
+  const third = save(4200);
+  endFirstRound();
+  (await reply(2)).resolve();
+  const endSecondRound = await nextSlowRead();
+  for (let turn = 0; turn < 50; turn++) await new Promise((next) => setTimeout(next, 0));
+  endSecondRound();
+  for (let at = 3; at < 5; at++) (await reply(at)).resolve();
+  expect(await third).toBe('sent');
+  await vi.waitFor(() => expect(nativeWriteRecoveryState(l.db).recovering).toBe(false));
+  expect({ sent, rows: records().length, blocked: nativeWriteRecoveryState(l.db).blocked }).toEqual({ sent: [4100, 4150, 4100, 4150, 4200], rows: 0, blocked: 0 });
 });

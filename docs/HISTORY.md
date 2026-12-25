@@ -108,7 +108,7 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ · តួលេខសរុបពេលកែតម្លៃ · មូលហេតុពេលវគ្គចប់ · សារពេលអេក្រង់លាក់ · 🔔 ពេលទូរស័ព្ទបិទការជូនដំណឹង · លេខរៀងក្នុងបញ្ជី (A858–A964)
+### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ · តួលេខសរុបពេលកែតម្លៃ · មូលហេតុពេលវគ្គចប់ · សារពេលអេក្រង់លាក់ · 🔔 ពេលទូរស័ព្ទបិទការជូនដំណឹង · លេខរៀងក្នុងបញ្ជី · ទូរស័ព្ទបិទកណ្តាលការរក្សាទុក (A858–A969)
 
 **ZoeW** (`zoew-v564` ➜ `zoew-v565`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native ៖ `DeviceInfoPlugin.java` (A961 ➜ ត្រូវដំឡើង APK ថ្មី) · ឯកសារជាប់សោដែលប្រែ (ម្ចាស់គម្រោងអនុញ្ញាត) ៖ `zto-list-sync.ts` (A926) · `chrome-autohide.ts` (A929) · ការរមូរបញ្ជី ៖ `HistoryTableBody.tsx` (A927 · Android) · `ReadingPlace.tsx` (A930 · Safari ចាស់) · Tab ក្នុងបញ្ជី ៖ `react-root.css` (A928) · ឯកសារជាប់សោផ្សេងទៀតមិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» · «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ»។
 
@@ -123,6 +123,8 @@
 - **`src/services/row-operation-lock.ts`** `priceValueUnproven()` · **`src/features/daily-stats.ts`** `updateDailyScheduleStats()` · **`src/features/export.ts`** `collectedValueIsMeasurable()` · `buildExportRows()` ៖ ជួរដែលការកែតម្លៃមិនទាន់ចប់ រាប់តាមតម្លៃលើជួរ (A957) · **`src/features/package-count-guard.ts`** `busyDays()` (A958)។
 - **`src/features/session.ts`** `closeOpenSession()` · `explainSessionEnd()` · **`src/features/auth.ts`** `setupAuthListener()` · `logoutApp()` · **`src/services/firebase-init.ts`** `supabaseEnv()` · **`src/services/local-logout-intent.ts`** `SESSION_ENDED_TEXT` ៖ វគ្គដែលចប់ដោយបុគ្គលិកមិនបានចុច ប្រាប់មូលហេតុម្តង (A959) · **`src/ui/toast.ts`** `toastsUnseen()` · `momentary` · **`src/app/components/toast/ToastList.tsx`** · **`src/services/db-listeners.ts`** · **`src/services/network.ts`** `notifyIfSlow()` ៖ សារលទ្ធផលរង់ចាំពេលទំព័រលាក់ (A960)។
 - **`DeviceInfoPlugin.java`** `notifications()` · **`src/features/device-info.ts`** `phoneShowsNotifications()` · `loadDevicePlugin()` · **`src/features/push.ts`** `withPhoneSetting()` ៖ «🔔» សួរកុងតាក់ក្នុង Settings របស់ទូរស័ព្ទ (App និងប្រភេទការជូនដំណឹង) (A961) · **`HistoryRow.tsx`** `row-num-long` · **`src/styles/react-root.css`** `.col-num` · `.row-num-mark` ៖ ល.រ លើបន្ទាត់តែមួយ លើគ្រប់ទទឹងអេក្រង់ (A962 · A963)។
+- **`src/domain/unproven-write.ts`** (ថ្មី) `unprovenWriteOwner()` · **`src/services/native-write-recovery.ts`** `holdRow()` · `nativeScanUnsent()` · **`src/services/supabase-rtdb.ts`** `retireUnproven()` · **`src/services/scan-operation.ts`** `scanNeverSent()` · **`src/services/write-recovery-note.ts`** (ថ្មី) · **`src/features/exchange-rate.ts`** `reportUnsavedRate()` ៖ ការសរសេរចាស់ដែលលែងផ្ទៀងបាន ហើយមានកំណត់ត្រាផ្សេងសម្រេចជំនួស ➜ ដកចេញ មិនចាក់សោឧបករណ៍ (A965) · `verified()` ៖ ការសរសេរថ្មីរង់ចាំជុំផ្ទៀងចុងក្រោយ (A968) · **`src/services/network.ts`** `debouncedRenderAfterHistorySync()` · `resumePendingScanOperations()` · `nativeRecoveryRound()` ៖ សារអំពីការស្កេនចាស់ចេញក្រោយផ្ទៀងចប់ (A969)។
+- **`src/services/write-lock.ts`** (ថ្មី) `writeLocked()` · **`src/app/actions.ts`** `act()` · **`src/features/scan-action.ts`** `triggerScanAction()` · **`src/features/scan-queue.ts`** `importScanQueue()` · `fillScanQueueRow()` · **`src/features/batch-scan.ts`** `startBatchScan()` ៖ ឧបករណ៍ដែលជាប់ការសរសេរចាស់ ប្រាប់មុនចាប់ផ្តើមសកម្មភាព (A966) · **`src/domain/ledger.ts`** `ledgerReceiptsStand()` · `ledgerEventDecision()` ៖ បង្កាន់ដៃ `ded` គ្រប់ ➜ ភស្តុតាងថាការដកមិនទាន់ចុះ (A967)។
 - **`src/features/label-printer.ts`** `waitPageFed()` · `printBatch()` · `missingLabelsText()` ៖ បាច់ដែលដាច់កណ្តាល រាប់តែស្លាកដែលម៉ាស៊ីនបញ្ជាក់ (A947) · **`src/services/db-listeners.ts`** `viewIsMeasurable()` · `viewCountText()` · **`src/core/view-state.ts`** · **`src/features/daily-stats.ts`** ៖ «—» ពេលមិនទាន់មានទិន្នន័យ (A948)។
 - **`src/ui/toast.ts`** `startJobToast()` · **`src/features/clear-history.ts`** `clearHistory()` · **`src/domain/collected.ts`** `resetPickupStats()` ៖ សារ n/N ដែលនៅដដែលរហូតចប់ · ចុចម្តងទៀត ➜ ប្រាប់ថាការងារមុនកំពុងដំណើរការ (A950)។
 - **`src/app/behaviors/scanner-input.ts`** `GUARDED_FIELDS` · `guardScannerKey()` · `refuseGuardedScan()` ៖ គ្រាប់ចុចចូលប្រអប់តាមធម្មតា ហើយពេលការវាយនោះជាការស្កេន ➜ តម្លៃមុនត្រឡប់មកវិញ · Enter/Tab មិនបញ្ជូន · **`src/features/batch-scan.ts`** `queueScannedCode()` ៖ ផ្ទាំងដែលបិទដោយដៃមិនបាន ➜ «សូមបញ្ចប់ផ្ទាំងនេះសិន» (A934)។
@@ -192,6 +194,10 @@
 - «🗑️ លុបទាំងអស់» និង Reset «យករួច» ៖ សារ «⏳ កំពុងលុប 12/25 ធាតុ...» នៅលើអេក្រង់រហូតចប់ · ចុចម្តងទៀត ➜ «⏳ ការលុបមុនកំពុងដំណើរការ…» (មុន ៖ ស្ងាត់រហូតដល់ ៤០ វិនាទី ហើយចុចម្តងទៀតគ្មានចម្លើយ) (A950)។
 - 🔒 «ចាក់សោពេលបើក App» ៖ ចេញពី App រួចត្រឡប់មកវិញ ➜ App សុំ PIN ទោះទើបបើកកាមេរ៉ា ស្កេនក្រយៅដៃ/មុខ រើសរូប ឬភ្ជាប់ម៉ាស៊ីនព្រីន (មុន ៖ ចេញក្នុង ១ នាទីក្រោយសកម្មភាពទាំងនោះ ➜ ត្រឡប់មកវិញពេលណាក៏ App បើកភ្លាម គ្មានសោ)។ ប្រអប់សុំសិទ្ធិ និងការខល នៅមិនចាក់សោដដែល។
 - App Android ៖ ទូរស័ព្ទបិទការជូនដំណឹងរបស់ ZoeW ក្នុង Settings (ទាំងមូល ឬតែប្រភេទ «ការជូនដំណឹង ZoeW» · គ្រប់ Android រួមទាំង ៨ ដល់ ១២) ➜ «🔔» ប្រាប់ថាបិទ និងវិធីបើកវិញ (មុន ៖ នៅបង្ហាញ «✅ បើករួច») (A909 · A961)។ បិទផ្ទាំងចែករំលែកពេល Export Excel/CSV ➜ App ប្រាប់ថាបិទផ្ទាំង មិនប្រកាសជោគជ័យ។ ម៉ាស៊ីនព្រីនអស់ក្រដាស គម្របបើក ឬថ្មខ្សោយ ➜ «⚡ ផ្ញើលឿន» នៅបើក។
+- ទូរស័ព្ទអស់ថ្ម បិទ ឬ App បិទកណ្តាលការរក្សាទុក ➜ បើកវិញ (ភ្លាម ឬពីរបីថ្ងៃក្រោយ) ធ្វើការបានភ្លាម ៖ «✅ បិទ» · «បើកវិញ» · «ដក» · កែតម្លៃ · លុប និងការសម្អាត បញ្ចប់ដោយខ្លួនឯង · «🔄 ស្តារ» ដែលមិនទាន់ចប់ App ប្រាប់ឲ្យចុចម្តងទៀត · កញ្ចប់ដែលមិនបានរក្សាទុកត្រឡប់មក «📥» · អត្រាប្តូរប្រាក់ដែលមិនបានរក្សាទុក App ប្រាប់ (មុន ៖ ឧបករណ៍ទាំងមូលបដិសេធការរក្សាទុក រហូតម្ចាស់ប្រើ PIN «លុបការសរសេររង់ចាំ») (A965) · កញ្ចប់ដែលកំពុងស្កេនពេលនោះ ៖ App និយាយតែម្តង ក្រោយដឹងលទ្ធផល (មុន ៖ «កុំស្កេនម្ដងទៀត» ហើយភ្លាមៗ «មិនបានរក្សាទុក — អាចសាកម្ដងទៀត») (A969)។
+- ឧបករណ៍ដែលបង្ហាញ «មានការសរសេរមិនទាន់ផ្ទៀងផ្ទាត់» ៖ ប៊ូតុងដែលត្រូវរក្សាទុក ប្រាប់ថាមិនបានធ្វើ មូលហេតុ និងផ្លូវចេញ (☰ ➜ «ឧបករណ៍» ➜ «លុបការសរសេររង់ចាំ») · កញ្ចប់ដែលស្កេននៅក្នុង «📥» ដដែល (មុន ៖ `Write outcome needs verification` ជាអង់គ្លេស ឬ «កុំស្កេនម្ដងទៀត» ហើយកញ្ចប់បាត់ពីជួរ) (A966)។
+- ហាងមមាញឹក ៖ «ដក» ឬការ «ត្រឡប់» ស្វ័យប្រវត្តិ ដែលដាច់កណ្តាលទី ➜ «ចំណូលថ្ងៃនេះ» និងប្រចាំខែត្រូវវិញដោយខ្លួនឯង ទោះឧបករណ៍ផ្សេងបានស្កេន ឬដកជាង ១២ កញ្ចប់នៅចន្លោះ (មុន ៖ លុយកញ្ចប់នោះនៅរាប់ជារៀងរហូត ហើយសារប្រាប់ឲ្យទាក់ទង Admin) (A967)។
+- ហាង Firebase លើអ៊ីនធឺណិតដាច់ៗ ៖ កែអ្វីដដែលពីរដងជាប់គ្នា ➜ តម្លៃចុងក្រោយនៅជានិច្ច (មុន ៖ តម្លៃចាស់អាចត្រឡប់មកជាន់លើ) (A968)។
 - App Android + «🔒 ចាក់សោពេលបើក App» ៖ ចុច Sign រួចចេញពី App ភ្លាម ➜ App ផ្ញើបន្តប្រហែល ៣ នាទី ហើយសុំ PIN ពេលបើកវិញ (មុន ៖ Sign ឈប់រហូតដល់វាយ PIN)។ ទំព័រ «លក្ខខណ្ឌប្រើប្រាស់» ៖ Back បិទផ្ទាំងសួរ ឬបង្រួម App · ម៉ោង និងថ្មមើលឃើញក្នុងរបៀបងងឹត (មុន ៖ Back គ្មានប្រសិទ្ធភាព)។
 - Web និង iPhone + «🔒 ចាក់សោពេលបើក App» ៖ App ចាក់សោខណៈផ្ទាំង Sign រង់ចាំ ZTO ➜ ក្រោយវាយ PIN កញ្ចប់នោះចូលជួរ Sign ដោយខ្លួនឯង (មុន ៖ «រក្សារូប និងការងារ Sign មិនបាន» ហើយត្រូវចុច Sign ម្តងទៀត) · Sign កំពុងផ្ញើ ➜ បន្តភ្លាមក្រោយវាយ PIN (មុន ៖ រង់ចាំរហូតដល់ ៩០ វិនាទី)។
 - App ចាក់សោខណៈ ZTO កំពុងឆ្លើយ ➜ ក្រោយវាយ PIN ដដែល ចម្លើយនោះប្រើបាន ៖ ជួរ «📥» · «🔎 មើលលេខ» · Login ZTO (មុន ៖ «ZTO ត្រូវបានកំណត់ឡើងវិញ — សូមស្កេនម្ដងទៀត» ទាំងគ្មានអ្វីប្តូរ)។
@@ -219,7 +225,7 @@
 - កុំព្យូទ័រ និង tablet ផ្តេកដែលមានក្តារចុច ៖ Shift+Tab ក្នុងបញ្ជី «ទិន្នន័យ» ➜ ប៊ូតុងដែល focus ឃើញពេញ (មុន ៖ ក្បាលតារាងបាំង 32px ក្នុង 38px) (A928)។
 - PC ដែលបើក App ក្នុងបង្អួចតូចជាង 992px (ឧ. កន្លះអេក្រង់) ៖ របាក្រោមលាក់ ហើយបញ្ជីខ្លីមកវិញ ➜ បង្វិលកង់ mouse ឡើង ➜ របាលេចវិញ (មុន ៖ គ្មានវិធីយកវាមកវិញដោយ mouse ក្រៅពីពង្រីកបង្អួច ឬបើក App ឡើងវិញ) (A929)។
 - iPhone និង iPad ដែលប្រើ iOS ២៦ ឬចាស់ជាង (និង Mac ដែល Safari មិនទាន់ដល់ ២៧) ៖ បុគ្គលិកអូសបញ្ជីចុះ ហើយឧបករណ៍ផ្សេងស្កេន ឬលុបកញ្ចប់ ➜ ជួរក្រោមភ្នែកនៅកន្លែងដដែល (មុន ៖ កញ្ចប់ថ្មីនីមួយៗរុញជួរចុះ 77–82px)។ ខណៈម្រាមនៅលើអេក្រង់ ឬបញ្ជីកំពុងរមូរ App មិនប៉ះទីតាំងបញ្ជី (A930)។
-- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ដំឡើង APK ថ្មី (A961) ៖ ទូរស័ព្ទ Android ១២ ឬចាស់ជាង បើ «🔔» បើករួច ➜ Settings ➜ Apps ➜ ZoeW ➜ Notifications ➜ បិទ ➜ ត្រឡប់ទៅ App ➜ «🔔» ប្រាប់ថាបិទ · បើកវិញ ➜ «✅» ដោយខ្លួនឯង។ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (APK និង Chrome) ៖ «ទិន្នន័យ» ➜ អូសបញ្ជីចុះបន្តិច ➜ ទូរស័ព្ទផ្សេងស្កេនកញ្ចប់ថ្មី ➜ ជួរដែលកំពុងមើលមិនរំកិល · នៅកំពូលបញ្ជី ➜ កញ្ចប់ថ្មីលេចជួរទី ១ · ទៅទំព័រស្កេន ហើយត្រឡប់មកវិញ ➜ បញ្ជីមិនលោត (បើស្កេនថ្មី ជួររុញចុះតាមចំនួនកញ្ចប់ថ្មី ដូច iPhone) · អូសលឿនដល់បាត ➜ រលូន មិនលោតរំលង · បោះបញ្ជីឲ្យរអិល រួចចុច Back ឬទំព័រស្កេនភ្លាម ហើយត្រឡប់មកវិញ ➜ បញ្ជីនៅកន្លែងដដែល (A927)។ iPhone ឬ iPad ដែលប្រើ iOS ២៦ ឬចាស់ជាង (បើហាងមាន) ៖ អូសបញ្ជីចុះ ➜ ទូរស័ព្ទផ្សេងស្កេនកញ្ចប់ថ្មី ➜ ជួរមិនរំកិល · អូស និងបោះបញ្ជីខណៈកញ្ចប់ថ្មីចូល ➜ រលូន មិនឈប់កណ្តាលទី (A930)។ PC ដែលបើក App ក្នុងបង្អួចតូចជាង 992px ៖ បង្វិលកង់ mouse ចុះ ➜ របាក្រោមលាក់ · បង្វិលឡើង ➜ របាលេចវិញ (A929)។ PWA ៖ បើកប្រអប់ ➜ អូស ឬចុច Back ➜ ប្រអប់បិទ App នៅបើក · ចុច Back ម្តងទៀត ➜ App បង្រួម · ចុចការជូនដំណឹងពេលប្រអប់កញ្ចប់បើក ➜ Back ➜ «🔔» បិទ ប្រអប់នៅដដែល · ម៉ាស៊ីនស្កេនពិត ៖ អូសបញ្ជីឡើងលើទំព័រស្កេន ➜ ស្កេន ➜ ប្រអប់កញ្ចប់បើក · «📋 បញ្ចូលច្រើន» ➜ ចុចកណ្តាលបញ្ជី ➜ ស្កេន ➜ លេខថ្មីនៅបន្ទាត់ចុងក្រោយ · ស្កេន ២ ដងក្នុងប្រអប់ស្វែងរក ➜ នៅតែលេខទី ២។
+- **សកម្មភាពដោយដៃ** ៖ គ្មាន SQL · rules។ ទូរស័ព្ទពិត (A965) ៖ ចុច «✅ បិទ» រួចបិទម៉ាស៊ីនភ្លាម មុនឃើញសារ ➜ បើកវិញថ្ងៃក្រោយ ➜ ស្កេន និងបិទកញ្ចប់បានធម្មតា ហើយកញ្ចប់នោះបិទដោយខ្លួនឯង ឬនៅបើកឲ្យចុចម្តងទៀត។ ដំឡើង APK ថ្មី (A961) ៖ ទូរស័ព្ទ Android ១២ ឬចាស់ជាង បើ «🔔» បើករួច ➜ Settings ➜ Apps ➜ ZoeW ➜ Notifications ➜ បិទ ➜ ត្រឡប់ទៅ App ➜ «🔔» ប្រាប់ថាបិទ · បើកវិញ ➜ «✅» ដោយខ្លួនឯង។ ផ្ទៀងលើទូរស័ព្ទ Android ពិត (APK និង Chrome) ៖ «ទិន្នន័យ» ➜ អូសបញ្ជីចុះបន្តិច ➜ ទូរស័ព្ទផ្សេងស្កេនកញ្ចប់ថ្មី ➜ ជួរដែលកំពុងមើលមិនរំកិល · នៅកំពូលបញ្ជី ➜ កញ្ចប់ថ្មីលេចជួរទី ១ · ទៅទំព័រស្កេន ហើយត្រឡប់មកវិញ ➜ បញ្ជីមិនលោត (បើស្កេនថ្មី ជួររុញចុះតាមចំនួនកញ្ចប់ថ្មី ដូច iPhone) · អូសលឿនដល់បាត ➜ រលូន មិនលោតរំលង · បោះបញ្ជីឲ្យរអិល រួចចុច Back ឬទំព័រស្កេនភ្លាម ហើយត្រឡប់មកវិញ ➜ បញ្ជីនៅកន្លែងដដែល (A927)។ iPhone ឬ iPad ដែលប្រើ iOS ២៦ ឬចាស់ជាង (បើហាងមាន) ៖ អូសបញ្ជីចុះ ➜ ទូរស័ព្ទផ្សេងស្កេនកញ្ចប់ថ្មី ➜ ជួរមិនរំកិល · អូស និងបោះបញ្ជីខណៈកញ្ចប់ថ្មីចូល ➜ រលូន មិនឈប់កណ្តាលទី (A930)។ PC ដែលបើក App ក្នុងបង្អួចតូចជាង 992px ៖ បង្វិលកង់ mouse ចុះ ➜ របាក្រោមលាក់ · បង្វិលឡើង ➜ របាលេចវិញ (A929)។ PWA ៖ បើកប្រអប់ ➜ អូស ឬចុច Back ➜ ប្រអប់បិទ App នៅបើក · ចុច Back ម្តងទៀត ➜ App បង្រួម · ចុចការជូនដំណឹងពេលប្រអប់កញ្ចប់បើក ➜ Back ➜ «🔔» បិទ ប្រអប់នៅដដែល · ម៉ាស៊ីនស្កេនពិត ៖ អូសបញ្ជីឡើងលើទំព័រស្កេន ➜ ស្កេន ➜ ប្រអប់កញ្ចប់បើក · «📋 បញ្ចូលច្រើន» ➜ ចុចកណ្តាលបញ្ជី ➜ ស្កេន ➜ លេខថ្មីនៅបន្ទាត់ចុងក្រោយ · ស្កេន ២ ដងក្នុងប្រអប់ស្វែងរក ➜ នៅតែលេខទី ២។
 
 ### ZoeW [2.50.300] · ZoeKeyGen [2.25.4] — 2026-12-24 · 📦 Update module ទៅកំណែចុងក្រោយ ៖ App Android Capacitor 9 (Android 8 ដល់ 17) · ព្រីនស្លាក Niimbot · Firebase SDK · Supabase · React · Sentry (A848–A857)
 
@@ -786,6 +792,19 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A942 · ជួរចាស់ដែលលុបមិនបាន ➜ សារដដែលរៀងរាល់នាទី ជារៀងរហូត (Medium · សារ និងបណ្តាញ · `main` ក៏មាន)**៖ lab `heldbin` (ជួរក្នុងធុងសំរាមដែល Barcode របស់វាមាននៅក្នុងប្រវត្តិដែរ) ➜ «⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប…» នៅវិនាទីទី 0 · 58 · 118 · 178 លើ backend ទាំង ២ ហើយរាល់ដងទាញប្រវត្តិ និងធុងសំរាមទាំងមូលម្តងទៀត។ កែ ៖ នៅតែលុបមិនបានក្រោយ 30 វិនាទី ➜ ប្រាប់ម្តងសម្រាប់ជួរបែបនេះទាំងអស់ · សាកម្តងទៀតក្រោយ ១០ · ២០ · ៤០ នាទី … មិនលើស ៦ ម៉ោង · មិនបង្អង់ជួរ ហាង ឬវគ្គផ្សេង។ ក្រោយកែ ៖ ១ សារ។ អ្នកយាមដូច A937។
 
 - **ទំហំទាញពេលសម្អាត (រាយការណ៍តែប៉ុណ្ណោះ)**៖ ជួរនីមួយៗអានប្រវត្តិ និងធុងសំរាមទាំងមូលមុនលុប (ភស្តុតាងថាគ្មានអ្នកកាន់ Barcode នោះទៀត) ➜ 2.4 MB លើ Firebase · 1.9 MB លើ Supabase ពេលធុងសំរាម ៣០០០ ជួរ ➜ ហាង ១០០ កញ្ចប់/ថ្ងៃ ≈ 240 MB/ថ្ងៃ។ ⛔ មិនកែ ៖ ម្ចាស់គម្រោងសម្រេចថា «គ្មានការប្ដូរកូដដើម្បីសន្សំ egress»។
+
+### 2026-12-25 · ទូរស័ព្ទបិទកណ្តាលការរក្សាទុក ➜ ឧបករណ៍ទាំងមូលជាប់ · ការដកដែល token ត្រូវរុញចេញ (A965–A969 · ZoeW 2.50.301)
+
+- **A965 · ការសរសេរមួយដែលដាច់កណ្តាល ហើយលែងផ្ទៀងបាន ➜ ឧបករណ៍បដិសេធការរក្សាទុកទាំងអស់ រហូតម្ចាស់ប្រើ PIN (High · ការងារហាងឈប់លើឧបករណ៍នោះ · backend ទាំង ២ · `main` ក៏មាន)**៖ lab `restday` បិទទូរស័ព្ទនៅការសរសេរទី n នៃសកម្មភាពនីមួយៗ ទុកវា ៣ ថ្ងៃ (បង្កាន់ដៃរបស់ server ត្រូវសម្អាតក្រោយ ២ ថ្ងៃ) រួចបើកវិញ ➜ `blocked` ៖ Supabase ៖ បិទ ៣ · បើកវិញ ៣ · ដក ៤ និង ៥ · កែតម្លៃ ២ · ស្តារ ៣ និង ៥ · លុបអចិន្ត្រៃយ៍ ១ · លុបទាំងអស់ ២ និង ៥ · អត្រាប្រាក់ ១ ។ Firebase ដូចគ្នា បូកស្កេន ១។ Supabase មិនត្រូវការថ្ងៃសម្រាកទេ ៖ បិទ ៤ កញ្ចប់ជាប់គ្នាលើអ៊ីនធឺណិតយឺត ហើយបិទ App ខណៈការសរសេរទី ៤ រង់ចាំទី ៣ (`awaitingRecovery` = មិនដែលផ្ញើ) ➜ បើកវិញភ្លាម ក៏ `blocked`។ ក្រោយ «លុបការសរសេររង់ចាំ» App បញ្ចប់គ្រប់ករណីដោយខ្លួនឯង ព្រោះ journal សម្អាត · journal «យករួច» · សញ្ញាកែតម្លៃ · ភស្តុតាងស្កេន នៅដឹងការងារនោះ ➜ សោមិនការពារអ្វីទេ។
+  - **កែ** ៖ `unprovenWriteOwner(ops, intent)` ប្រាប់ថានរណានៅសម្រេចការងារនោះ។ មានអ្នកសម្រេច ➜ ជួរត្រូវដកចេញ (⛔ មិនផ្ញើឡើងវិញ) ហើយរាយការណ៍ `{ blocked, retired }`។ គ្មានអ្នកសម្រេច ➜ HOLD ដដែល ៖ ការកែស្ថិតិដោយដៃ · ជួរប្រវត្តិទាំងមូល (ផ្លូវចាស់) · ទម្រង់មិនស្គាល់ · ជួររបស់ហាងផ្សេង · hash មិនត្រូវ · បង្កាន់ដៃផ្ទុយ។ បុគ្គលិកដឹងលទ្ធផល ៖ អត្រាប្រាក់ (`reportUnsavedRate()`) · ការស្តារ (⏳🔄) · កញ្ចប់ស្កេន (ត្រឡប់មក «📥»)។
+  - **Firebase · ស្កេន** ៖ ការចូលសុំ (admission) កត់ក្នុង journal មុនផ្ញើ ➜ server គ្មាន ហើយ journal គ្មានជួរណារបស់វា = មិនដែលចេញពីទូរស័ព្ទ ➜ ភស្តុតាងបិទ (`scanNeverSent()` · ត្រូវមាន Web Locks និងនាឡិកា server)។ គ្មាន Web Locks ➜ HOLD ដដែល។
+  - ⚖️ **កែសម្រួលសេចក្តីសម្រេចមុន** ៖ A546 (C04 «ជួរដែលសម្រេចមិនបាន ➜ HOLD») និង A842/A847 (ភស្តុតាងស្កេនបិទតែពេលដឹងថាមិនបានផ្ញើ) នៅត្រឹមត្រូវសម្រាប់ជួរគ្មានអ្នកសម្រេច ៖ អ្វីដែលប្តូរគឺជួរដែល journal ផ្សេងកាន់រួច។
+- **A966 · ឧបករណ៍ជាប់សោ ➜ គ្មានប៊ូតុងណាប្រាប់ផ្លូវចេញ ហើយកញ្ចប់ដែលស្កេនបាត់ពីជួរ (Medium · UX · `main` ក៏មាន)**៖ lab ១០ សកម្មភាពលើឧបករណ៍ជាប់ ៖ គ្មានអ្វីប្តូរលើ server (ត្រឹមត្រូវ) តែសារនិយាយអំពី «បណ្តាញ» · `Write outcome needs verification` · ឬស្កេន ➜ «កុំស្កេនម្ដងទៀត» ហើយជួរ «📥» ទទេ ទាំងមិនបានផ្ញើអ្វី។ កែ ៖ `writeLocked()` សួរមុនចាប់ផ្តើម ➜ សារតែមួយ ៖ មិនបានធ្វើ · មូលហេតុ · ផ្លូវចេញ។ ការស្កេនចូលជួរ «📥» · ការខល · Sign · ការមើល នៅដើរ។
+- **A967 · «ដក» ឬ «ត្រឡប់» ដែលដាច់កណ្តាល ហើយ ledger មាន token ថ្មី ១២ ➜ មិនដែលកាត់ចំណូល (High · លុយលើសពិតជារៀងរហូត · backend ទាំង ២ · `main` ក៏មាន)**៖ ការបន្តត្រូវរក token «មុនការដក» ក្នុង ring ១២ កន្លែង។ ការស្កេននីមួយៗបន្ថែម token ក្នុងខែ ➜ ហាងមមាញឹករុញវាចេញក្នុងប៉ុន្មាននាទី ➜ `unknown` ➜ «ស្ថិតិប្រាក់មិនអាចផ្ទៀងផ្ទាត់បានទេ! សូមប្រាប់ Admin ពិនិត្យ» រៀងរាល់ការបើក App ហើយលុយនៅរាប់។ lab ៖ ដកកញ្ចប់ បិទទូរស័ព្ទមុនកាត់ខែ · ឧបករណ៍ផ្សេងធ្វើ ១២ ដង · បើកវិញ ➜ មិនកាត់។ កែ ៖ `ledgerReceiptsStand()` ៖ ring ពេញ ហើយការដកមានសោគ្រប់ token នៅមានបង្កាន់ដៃក្នុង `ded` (ឬ ring មានតែ token ស្កេន) ➜ `ded` មិនដែលបាត់ ➜ គ្មានបង្កាន់ដៃរបស់យើង = មិនទាន់ចុះ ➜ កាត់ម្តង។ HOLD ដដែល ៖ `prior` ទទេ · record បាត់ · token មិនស្គាល់ដោយគ្មាន `ded` · ព្រឹត្តិការណ៍ក្រោយនៃ id ដដែល។ បំពេញបន្ថែម A606/A647។ ដែនកំណត់ ៖ App ២.៥០.៤៨ ឬចាស់ជាង ដែលសរសេរ record ដោយលុប `ded` ហើយមានស្កេន ១២ បន្ទាប់ អាចបោកភស្តុតាងនេះ ➜ កុំឲ្យឧបករណ៍ណានៅប្រើកំណែនោះ។
+- **A968 · Firebase ៖ តម្លៃចាស់ជាន់លើតម្លៃថ្មី ពេលបណ្តាញត្រឡប់មកវិញ (Medium · Firebase · `main` ក៏មាន)**៖ ការសរសេរ ១ បាត់ចម្លើយ · ការសរសេរ ២ បាត់ចម្លើយខណៈជុំផ្ទៀងទី ១ កំពុងរត់ ➜ ជុំទី ២ ត្រូវរត់ ប៉ុន្តែការសរសេរ ៣ រង់ចាំតែជុំទី ១ ➜ លំដាប់ផ្ញើ `4100, 4150, 4100, 4200, 4150` ➜ server នៅ 4150។ កែ ៖ `verified()` រង់ចាំរហូតគ្មានជុំថ្មី ➜ `4100, 4150, 4100, 4150, 4200`។ Supabase គ្មានចន្លោះនេះ (`waitDeps()`)។ ដែនកំណត់ ៖ ការសរសេរ ២ ដែលផ្ញើរួចទាំងពីរ ហើយទី ១ បរាជ័យដោយមិនដឹងលទ្ធផលក្រោយទី ២ ចុះ ➜ ទី ១ នៅអាចផ្ញើក្រោយ (SDK Firebase ផ្ញើតាមលំដាប់ ហើយបដិសេធតែពេល server ឆ្លើយច្បាស់ ➜ មិនទាន់ឃើញកើតពិត)។
+- **A969 · បើកវិញ ➜ សារ ២ ផ្ទុយគ្នា (Low · UX · backend ទាំង ២ · `main` ក៏មាន)**៖ lab `restday` កត់ពេលនៃសារនីមួយៗ ៖ Firebase ៦៣៤ ms «⏳ … កុំស្កេនម្ដងទៀត … (PIN)» រួច ៨៧៦ ms «⚠️ … មិនបានរក្សាទុក … អាចពិនិត្យហើយសាកម្ដងទៀត» · Supabase (បណ្តាញ ២៥០ ms) ៩៨៣ ms រួច ៣០៧៥ ms ➜ បុគ្គលិកអានសារទី ១ ហើយលែងស្កេនកញ្ចប់នោះ។ មូលហេតុ ៖ ប្រវត្តិមកដល់ ➜ App ចាប់ផ្តើមផ្ទៀង ហើយប្រាប់ភ្លាមមុនផ្ទៀងចប់ · លើ Firebase ការផ្ទៀងស្កេនសម្រេចមុនការស្តារការសរសេរចប់ ➜ `hold` រហូតជុំក្រោយ (៦០ វិនាទី)។ កែ ៖ សារចេញពីចុងជុំផ្ទៀងតែមួយកន្លែង · ជុំដែលមានការស្កេនត្រូវសម្រេច រង់ចាំ `nativeRecoveryRound()` (≤ ១៥ វិនាទី)។ វាស់ម្ដងទៀតលើបណ្តាញ ២៥០ ms ៖ សារពិតតែមួយ (Firebase ៩២៥–១៨៧៦ ms · Supabase ៣០៥៥ ms)។
+- **lab ក្រោយកែ (`restday` · សម្រាក ៣ ថ្ងៃ)** ៖ Supabase ១៧២/០ · Firebase ១៩២/០ (បិទ · បើកវិញ · ដក · ស្កេន · កែតម្លៃ · លុប · ស្តារ · លុបអចិន្ត្រៃយ៍ · លុបទាំងអស់ · អត្រាប្រាក់) ➜ គ្មានឧបករណ៍ជាប់ ហើយ server ត្រូវគ្នាគ្រប់ករណី · បិទ App ខណៈការសរសេររង់ចាំគ្នា (Supabase · គ្មានថ្ងៃសម្រាក) ៣/០ · ឧបករណ៍ដែលជាប់ពិត (ជួរគ្មានអ្នកសម្រេច) ៖ Firebase ៣០/០ ៖ រាល់សកម្មភាពប្រាប់ផ្លូវចេញ ហើយគ្មានអ្វីប្តូរលើ server។
+- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/unproven-write-owner.test.ts` (ថ្មី ១៣៦ · រកគ្រប់កន្លែងសរសេរពីកូដ) · `tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts` (ថ្មី ២០៥ · កំណែដំបូង ១៩៧ ធ្លាក់ ១៩១ លើកូដមុន) · `tools/audit-tools/zoew/tests/scan-never-sent.test.ts` (ថ្មី ១៨ · A969 ធ្លាក់ ៤) · `tools/audit-tools/zoew/tests/exchange-rate-unsaved.test.ts` (ថ្មី ៦ · ពីការបើក App ដល់សារ) · `tools/audit-tools/zoew/tests/write-lock-gate.test.ts` (ថ្មី ១៥ · ធ្លាក់ ១០) · `tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts` (ថ្មី ១០ · ធ្លាក់ ៧) · `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` (+៥ · ធ្លាក់ ៤) · `tools/audit-tools/zoew/tests/native-live-failure.test.ts` (+១) · `tools/audit-tools/zoew/tests/supabase-sdk-edges.test.ts` (+២) · `money-guardian-test` (+២ mutation ➜ ៧ ផ្នែក) · `emu/registry-purge-atomic-sdk` (RTDB និង Postgres ពិត ៖ ការលុបអចិន្ត្រៃយ៍ដែលលែងផ្ទៀងបាន ៣ ករណី ➜ មិនផ្ញើឡើងវិញ · ឧបករណ៍មិនជាប់) · `csp-enforced` (កិច្ចសន្យា dispatcher រួមទ្វារសោ) · mutation លើកូដថ្មី ១៨៣/១៨៣ ត្រូវចាប់។
 
 ### 2026-12-25 · «🔔» ថាបើកទាំងទូរស័ព្ទបិទ · លេខរៀងបែកជា ២ បន្ទាត់ (A961–A964 · ZoeW 2.50.301)
 
@@ -1471,7 +1490,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `money-checker-truthfulness-test` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-cookie-blob` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-core` | ផ្នែក ២ | ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
-| `money-guardian-test` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
+| `money-guardian-test` | ផ្នែក ២ | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
 | `money-multidevice-core` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-operation-trace` | ផ្នែក ២ | ផ្នែក ៩ |
 | `money-reality-check` | — | ផ្នែក ១ · ផ្នែក ២ · ផ្នែក ៥ · ផ្នែក ៦ · ផ្នែក ៧ · ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1638,7 +1657,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/cleanup-journal-cap.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-claim-race.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-remove-flip-sweep.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-resume-session.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/cleanup-sweep-batch.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1684,6 +1703,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/exchange-rate-completion-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/exchange-rate-listener-race.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/exchange-rate-shop-switch.test.ts` | — | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/exchange-rate-unsaved.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/expiry-return-policy.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/expiry-schedule-cap.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/export-request-snapshot.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1746,6 +1766,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/ledger-not-applied-retry.test.ts` | — | ផ្នែក ៧ · ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ledger-op-ring.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ledger-replay-companion.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/ledger-stale-session.test.tsx` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/ledger-unknown-no-retry.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/ledger-writer-contract.test.ts` | — | ផ្នែក ៩ |
@@ -1801,7 +1822,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/more-menu-keyboard-close.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/more-menu-scroll.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/native-durable-write.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
-| `tools/audit-tools/zoew/tests/native-live-failure.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/native-live-failure.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/native-lost-ack-resend.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/native-receipt-retention.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/native-recovery-plain-cas.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1932,6 +1953,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/scan-late-claim-evidence.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/scan-modal-bad-input.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-month-coordination.test.ts` | — | ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/scan-never-sent.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-operation-fault-fuzz.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-operation-import.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/scan-operation-parts.test.ts` | ផ្នែក ២ | — |
@@ -2075,7 +2097,10 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/tx-outcome-unknown-wiring.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/tx-updater-throw.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/uncollected-restore-window.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/unproven-write-owner.test.ts` | ផ្នែក ២ | — |
+| `tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/web-back.test.tsx` | ផ្នែក ១ | — |
+| `tools/audit-tools/zoew/tests/write-lock-gate.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/zoew-suite-diagnostics.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/zone-format-cache.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/zto-abandon-blocked-sweep.test.tsx` | — | ផ្នែក ៨ |

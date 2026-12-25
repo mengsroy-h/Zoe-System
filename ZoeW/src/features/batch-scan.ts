@@ -7,6 +7,7 @@ import { viewState } from '../core/view-state';
 import { isBarcodeAlreadyUsed } from '../domain/registry';
 import { triggerScanAction, type ScanConfirmationOutcome } from './scan-action';
 import { enqueueScannedBarcode, enqueueScannedBarcodes, scanQueueActive } from './scan-queue';
+import { writeLocked } from '../services/write-lock';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { showToast } from '../ui/toast';
 
@@ -249,6 +250,7 @@ export function startBatchScan() {
         showToast('⚠️ បញ្ចូលបានយ៉ាងច្រើន ' + BATCH_SCAN_MAX + ' Barcode ក្នុងមួយលើក (មាន ' + codes.length + ')។');
         return;
     }
+    if (!scanQueueActive() && writeLocked()) return;
     setFieldValue('batchBarcodeInput', '');
     viewState.batchScanCountText = '';
     closeModal('batchScanModal');

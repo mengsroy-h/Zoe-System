@@ -80,8 +80,7 @@ export const debouncedRenderAfterHistorySync = debounce(() => {
         resumePickupIntents();
         resumePendingScanOperations();
         resumePriceOperations();
-    }
-    warnPendingScans();
+    } else warnPendingScans();
     warnUnfinishedRestores();
     refreshCurrentHistoryView();
     updateRecentPhonesList();

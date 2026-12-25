@@ -1,6 +1,7 @@
 import type { SyntheticEvent } from 'react';
 import { lookupAction, ACTION_NAMES } from '../core/action-registry';
 import { sessionUserActionAllowed } from '../core/session-verification';
+import { WRITE_ACTIONS, writeLocked } from '../services/write-lock';
 
 export interface ActOptions {
     args?: unknown[];
@@ -15,6 +16,7 @@ export function act(name: string, ...args: unknown[]): void {
         if (import.meta.env.DEV) console.warn('[zoew] សកម្មភាពមិនស្គាល់ ៖', name);
         return;
     }
+    if (WRITE_ACTIONS.has(name) && writeLocked()) return;
     fn(...args);
 }
 

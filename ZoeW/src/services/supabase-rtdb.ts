@@ -519,6 +519,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     let recoveryBlocked = 0;
     let recoveredContext = null;
     let recoveringWrites = null;
+    let retiredWrites = [];
     const cancelJournalRow = (row) => {
         if (!writeJournal || !row || row.discarded === true) return true;
         try { if (writeJournal.remove(row.scope, row.topic, row.opId)) return true; }
@@ -979,6 +980,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         ? opt.registryPurge : null;
     const pickupResetRules = opt.pickupReset && typeof opt.pickupReset.boundReceipt === 'function'
         && typeof opt.pickupReset.receiptMatches === 'function' && typeof opt.pickupReset.cas === 'function' ? opt.pickupReset : null;
+    const unprovenOwner = typeof opt.unprovenWrite === 'function' ? opt.unprovenWrite : () => '';
+    const retireUnproven = (row) => {
+        const owner = row.topic === 'zoe:' + serverTenant ? unprovenOwner(row.ops, row.intent) : '';
+        return owner && writeJournal.remove(row.scope, row.topic, row.opId) === true ? owner : '';
+    };
     const purgeLikeOps = (ops) => ops.some(op => op?.p?.[0] === REGISTRY_RELEASES_ROOT && op.v !== null
         || op?.p?.[0] === 'zoew_trash_consumptions' && op.v?.kind === 'purge')
         || ops.some(op => op?.p?.[0] === 'zoew_recently_deleted_cod_dod' && op.v === null)
@@ -1109,6 +1115,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         const scope = authScope; const topic = tenantTopic; const epoch = sessionEpoch;
         const current = () => !closed && authed && scope === authScope && topic === tenantTopic && epoch === sessionEpoch && admitted();
         const followUps = [];
+        const holdRow = (row) => {
+            const owner = retireUnproven(row);
+            if (owner) retiredWrites.push({ owner, ops: row.ops, context });
+            else recoveryBlocked++;
+        };
         const running = (async () => {
             recoveryBlocked = 0;
             companionRetryRequired = false;
@@ -1145,7 +1156,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         continue;
                     }
                     if (row.awaitingRecovery === true) {
-                        recoveryBlocked++;
+                        holdRow(row);
                         dropWrite(row.opId);
                         continue;
                     }
@@ -1165,15 +1176,19 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                                     if (applied.purge.outcome === 'applied') {
                                         if (!writeJournal.remove(scope, topic, row.opId)) recoveryBlocked++;
                                         requestSync();
-                                    } else recoveryBlocked++;
-                                } else recoveryBlocked++;
+                                    } else holdRow(row);
+                                } else holdRow(row);
                             }
                         } catch (error) {
                             if (error instanceof SbNetworkError) throw error;
                             if (sbPurgeRefusalProvesUnsent(error)) {
                                 if (!writeJournal.remove(scope, topic, row.opId) && current()) recoveryBlocked++;
                                 requestSync();
-                            } else if (current()) { recoveryBlocked++; hooks.onListenerError(error); }
+                            } else if (current()) {
+                                if (error.code === 'purge_context') recoveryBlocked++;
+                                else holdRow(row);
+                                hooks.onListenerError(error);
+                            }
                         }
                         finally { dropWrite(row.opId); }
                         continue;
@@ -1215,7 +1230,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         if (topic !== 'zoe:' + serverTenant || row.stage === 'unresolved' || (row.stage !== 'queued' || row.uncertain === true)
                             && (!(row.sentAfter > 0) || !(age >= 0 && age <= SB_OP_REPLAY_SAFE_MS))) {
                             if (topic === 'zoe:' + serverTenant && sbPlainCasRow(row)) writeJournal.remove(scope, topic, row.opId);
-                            else recoveryBlocked++;
+                            else holdRow(row);
                             continue;
                         }
                         let res;
@@ -1225,7 +1240,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                             if (!current()) return;
                             if (writeJournal.list(scope, topic).some((x) => x.opId === row.opId)) {
                                 if (sbReplayRefusalProvesUnsent(error)) writeJournal.remove(scope, topic, row.opId);
-                                else recoveryBlocked++;
+                                else holdRow(row);
                             }
                             hooks.onListenerError(error);
                             continue;
@@ -1235,7 +1250,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         else if (res && res.conflict && (sbPlainCasRow(row) || row.sentAfter > 0 && Number.isFinite(res.now)
                             && res.now - row.sentAfter >= 0 && res.now - row.sentAfter <= SB_OP_REPLAY_SAFE_MS)) {
                             writeJournal.remove(scope, topic, row.opId);
-                        } else recoveryBlocked++;
+                        } else holdRow(row);
                     } finally { dropWrite(row.opId); }
                 }
                 for (const row of companions) {
@@ -1253,7 +1268,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             }
             if (current()) {
                 recoveredContext = context;
-                if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked });
+                const retired = retiredWrites.filter((row) => row.context === context);
+                retiredWrites = [];
+                if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked, retired });
             }
         })();
         recoveringWrites = running;
@@ -1292,7 +1309,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 wait();
             });
         }
-        if (recoveryBlocked) throw firebaseLikeError('write_recovery_pending', []);
+        if (recoveryBlocked) throw Object.assign(firebaseLikeError('write_recovery_pending', []), { txOutcome: 'not-applied', noRetry: true });
     };
 
     const wakeWaiters = () => {
@@ -1654,17 +1671,21 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             settleWrite(w); notify(); rejectDone(error);
         };
         const holdUnknown = () => {
+            let owned = '';
             if (writeJournal) {
                 try {
                     const row = writeJournal.list(w.scope, w.topic).find((x) => x.opId === w.opId);
-                    if (row) writeJournal.put(Object.assign({}, row, { stage: 'unresolved', uncertain: true }));
+                    owned = row ? retireUnproven(row) : '';
+                    if (row && !owned) writeJournal.put(Object.assign({}, row, { stage: 'unresolved', uncertain: true }));
                 } catch (e) { hooks.onListenerError(e); }
             }
             settleWrite(w);
             if (authScope === w.scope && tenantTopic === w.topic) {
-                recoveryBlocked++;
-                recoveredContext = null;
-                if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked });
+                if (!owned) {
+                    recoveryBlocked++;
+                    recoveredContext = null;
+                    if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked });
+                }
                 if (typeof hooks.onTxOutcomeUnknown === 'function') hooks.onTxOutcomeUnknown(path, w.topic);
             }
             const error = firebaseLikeError('write_recovery_pending', path);

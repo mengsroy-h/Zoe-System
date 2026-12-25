@@ -17,6 +17,7 @@ import { removeSingleBarcode } from '../../../../ZoeW/src/features/barcode-ops';
 import { trashZtoFinalBlock } from '../../../../ZoeW/src/domain/barcode';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
 import { trashDisplayReasonOf } from '../../../../ZoeW/src/features/trash';
+import { LEDGER_OP_RING_MAX, ledgerEventToken, ledgerJournalUpdate, ledgerOpRing, ledgerRecordTokens } from '../../../../ZoeW/src/domain/ledger';
 
 const HISTORY = 'zoew_scan_history_cod_dod';
 const TRASH = 'zoew_recently_deleted_cod_dod';
@@ -858,6 +859,103 @@ describe('M4 ៖ ដកកញ្ចប់បិទ · App បិទកណ្ត�
         expect(getAt('zoew_trash_consumptions/' + trashId)?.kind).toBe('restore');
         expect(cleanupStorageSnapshot()).toEqual({});
     }, 30000);
+});
+
+// A967 ៖ ring ខែទទួល token ពីរាល់ការស្កេន ➜ ក្រោយស្កេន ១២ ដង token មុនការដកបាត់ ➜ ការដកដែលដាច់កណ្តាលជាប់ «មិនអាចផ្ទៀងផ្ទាត់»
+//        រហូតដល់ពេលលុបចេញពីធុងសំរាម ហើយប្រាក់ថ្ងៃ/ខែនៅខ្ពស់ជាងកញ្ចប់។ បង្កាន់ដៃ `ded` ជាអ្នកសម្រេច (`ledger-rolled-ring.test.ts`)។
+describe('A967 ៖ ហាងរវល់ ៖ ការដកដាច់កណ្តាល ហើយ ring រុញ token មុនការដកចេញអស់', () => {
+    const otherAt = 1790000000000;
+    function scansAfterwards(count = LEDGER_OP_RING_MAX) {
+        for (let i = 0; i < count; i++) {
+            const bucket = month();
+            const token = 'op_m' + (i + 1).toString(16).padStart(32, '0');
+            setAt(MONTHLY + '/' + MONTH, { ...bucket, op: token, ops: ledgerOpRing(bucket, token) });
+        }
+    }
+    function removalsAfterwards(count = LEDGER_OP_RING_MAX) {
+        for (let i = 0; i < count; i++) for (const bucket of ['daily', 'monthly'] as const) {
+            const value = bucket === 'daily' ? ledger() : getAt(MONTHLY);
+            const next = ledgerJournalUpdate(value, { kind: 'ledger-event', keyed: true, bucket, key: bucket === 'daily' ? DAY : MONTH, trashId: 'id_o' + i,
+                at: otherAt + i, mode: 'deduct', token: ledgerEventToken('id_o' + i, otherAt + i, 'd'), amounts: { cod: 0, dod: 0, count: 0 }, prior: null });
+            setAt(bucket === 'daily' ? DAILY + '/' + DAY : MONTHLY, next);
+        }
+    }
+    const nothingLeft = () => {
+        expect(trashFlags()).toEqual([true]);
+        expect(readCleanupJournal()).toEqual([]);
+        expect(uiState.toasts.filter((t: any) => /មិនអាចផ្ទៀងផ្ទាត់/.test(t.msg))).toEqual([]);
+    };
+
+    it('ស្កេន ១២ ក្រោយការដាច់ ➜ ការបើក App វិញដកតែម្តង (ខែ · ថ្ងៃ) ហើយ journal ចប់', async () => {
+        await cutAtLedger({ monthly: 'hang' });
+        scansAfterwards();
+        expect(ledgerRecordTokens(month())).not.toContain('op_seedmonth01');
+        syncLocalViewsFromServer();
+        for (let round = 0; round < 3; round++) { await resumeInterruptedCleanups(); await flush(); }
+        expect(money()).toEqual({ day: [90, 9], month: [90, 9] });
+        nothingLeft();
+    }, 20000);
+
+    it('ខែចុះ ថ្ងៃមិនដល់ · អ្នកដទៃដក ១២ កញ្ចប់ក្នុងថ្ងៃដដែល ➜ ថ្ងៃដកតែម្តង · ខែមិនដកលើកទី ២', async () => {
+        await cutAtLedger({ monthly: 'applyHang' });
+        removalsAfterwards();
+        expect(money()).toEqual({ day: [100, 10], month: [90, 9] });
+        syncLocalViewsFromServer();
+        for (let round = 0; round < 3; round++) { await resumeInterruptedCleanups(); await flush(); }
+        expect(money()).toEqual({ day: [90, 9], month: [90, 9] });
+        nothingLeft();
+    }, 20000);
+
+    it('ការដកចុះទាំងពីរ (ចម្លើយបាត់) · ring រុញអស់ ➜ មិនដកលើកទី ២', async () => {
+        await cutAtLedger({ daily: 'applyHang' });
+        removalsAfterwards(); scansAfterwards();
+        syncLocalViewsFromServer();
+        for (let round = 0; round < 3; round++) { await resumeInterruptedCleanups(); await flush(); }
+        expect(money()).toEqual({ day: [90, 9], month: [90, 9] });
+        nothingLeft();
+    }, 20000);
+
+    it('journal ដែលបានប្រកាស «មិនអាចផ្ទៀងផ្ទាត់» រួច (App មុន ឬ token មិនស្គាល់) ➜ ពេលភស្តុតាងគ្រប់ បញ្ចប់ដោយខ្លួនឯង', async () => {
+        await cutAtLedger({ monthly: 'hang' });
+        const known = getAt(MONTHLY + '/' + MONTH);
+        const strange: Record<string, number> = {};
+        for (let i = 0; i < LEDGER_OP_RING_MAX; i++) strange['op_strange' + String(i).padStart(4, '0')] = 10 + i;
+        setAt(MONTHLY + '/' + MONTH, { ...known, op: 'op_strange0011', ops: strange });
+        syncLocalViewsFromServer();
+        expect(await resumeCleanupJournalEntry(ID)).toBe('unverified');
+        expect(readCleanupJournal()[0].unverifiedReported).toBe(true);
+        expect(money()).toEqual({ day: [100, 10], month: [100, 10] });
+        scansAfterwards();
+        reloadPage();
+        await resumeInterruptedCleanups(); await flush();
+        expect(money()).toEqual({ day: [90, 9], month: [90, 9] });
+        nothingLeft();
+    }, 20000);
+
+    it('កញ្ចប់ត្រឡប់ក្នុងប្រវត្តិ · ការដកមិនដែលចុះ · ring រុញអស់ ➜ journal ចប់ដោយមិនប៉ះលុយ', async () => {
+        await cutAtLedger({ monthly: 'hang' });
+        const back: any = clone(expiredItem());
+        back.barcodes[0].restoredAt = getServerNow();
+        removalsAfterwards(); scansAfterwards();
+        syncLocalViewsFromServer();
+        const fb: any = firebaseState.fb;
+        const realGet = fb.get;
+        let returned = 0;
+        fb.get = async (ref: any) => {
+            if (ref.path === TRASH + '/' + ID && getAt(ref.path)) {
+                returned++;
+                setAt(TRASH + '/' + ID, null);
+                setAt(HISTORY + '/' + ID, back);
+                syncLocalViewsFromServer();
+            }
+            return realGet(ref);
+        };
+        expect(await resumeCleanupJournalEntry(ID)).toBe(''); await flush();
+        expect(returned).toBe(1);
+        expect(money()).toEqual({ day: [100, 10], month: [100, 10] });
+        expect(readCleanupJournal()).toEqual([]);
+        expect(uiState.toasts.filter((t: any) => /មិនអាចផ្ទៀងផ្ទាត់/.test(t.msg))).toEqual([]);
+    }, 20000);
 });
 
 describe('ការវាស់បញ្ច្រាស៖ ច្រកអនុញ្ញាតការសម្អាត', () => {

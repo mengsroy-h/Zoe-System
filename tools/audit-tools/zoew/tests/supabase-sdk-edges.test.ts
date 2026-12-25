@@ -4,6 +4,7 @@ import { SB_ACCOUNT_STORAGE_KEY, SB_AUTH_STORAGE_KEY, createModeStorage, createS
 import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
 import { createZoeSupabaseSdk } from '../../../../ZoeW/src/services/supabase-backend';
 import { acceptLocalAuthSession } from '../../../../ZoeW/src/services/local-logout-intent';
+import { unprovenWriteOwner } from '../../../../ZoeW/src/domain/unproven-write';
 
 /** គែមរបស់ SDK Supabase ដែលគ្មានតេស្តណាចាប់ពេលកូដត្រូវដកចេញ ៖ «មិនចងចាំ» · ហាងបិទពេលកំពុងប្រើ · journal ដើមនៅលើឧបករណ៍ · រក token យឺត = មិនបានផ្ញើ។ */
 const BASE = 'https://abcdefghijklmnopqrst.supabase.co';
@@ -20,7 +21,7 @@ const cleanups: Array<() => any> = [];
 beforeEach(() => { vi.stubGlobal('BroadcastChannel', undefined); localStorage.clear(); });
 afterEach(async () => { for (const off of cleanups.splice(0)) await off(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
 
-function boot(rpcs: Record<string, (body?: any) => any>, config: any = {}) {
+function boot(rpcs: Record<string, (body?: any) => any>, config: any = {}, env: any = {}) {
     const local = memStore(), temp = memStore(), blocked: string[] = [], logins: string[] = [];
     const fetch = async (input: any, init?: any) => {
         const url = String(input?.url || input);
@@ -34,7 +35,7 @@ function boot(rpcs: Record<string, (body?: any) => any>, config: any = {}) {
         return json({ seq: 1, more: false, reset: true, tenant: 't1', now: Date.now(), rows: [] });
     };
     const sdk = createSupabaseSdk((config: any) => createSupabaseTransport(config, { fetch, localStorage: local, sessionStorage: temp, fetchTimeoutMs: 5000 }), {
-        onListenerError: () => {}, onAccountBlocked: (text: string) => { blocked.push(text); }, onSessionEnded: () => {}, onTxOutcomeUnknown: () => {}, docsCache: null
+        onListenerError: () => {}, onAccountBlocked: (text: string) => { blocked.push(text); }, onSessionEnded: () => {}, onTxOutcomeUnknown: () => {}, docsCache: null, ...env
     });
     const app = sdk.initializeApp({ supabaseUrl: BASE, supabaseKey: 'sb_publishable_test', ...config } as any);
     const auth = sdk.getAuth(app);
@@ -61,6 +62,18 @@ it('ហាងត្រូវបិទពេលកំពុងប្រើ ➜ �
     sdk.getDatabase(app);
     await vi.waitFor(() => expect(blocked).toEqual([(SB_ACCOUNT_BLOCKED_TEXT as any).revoked]));
     await vi.waitFor(() => expect(auth.currentUser).toBeNull());
+});
+
+it.each([['App ប្រាប់ថានរណាសម្រេចជំនួស', unprovenWriteOwner, [0, ['rate']]], ['គ្មានការចាត់ថ្នាក់', undefined, [1, []]]] as const)('ការសរសេរចាស់ដែលលែងផ្ទៀងបាន · %s', async (_name, unprovenWrite, expected) => {
+    const told: any[] = [];
+    createLocalWriteJournal().put({ v: 1, scope: BASE + '|u1', topic: 'zoe:t1', opId: 'operation_old_rate_00001', stage: 'unresolved', writeProtocol: 2, sentAfter: 0,
+        queuedAt: Date.now() - 3 * 86400000, ops: [{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: 4200 }] });
+    const { sdk, app, auth } = boot({}, {}, { unprovenWrite, onWriteRecovery: (note: any) => { told.push(note); } });
+    await sdk.signInWithEmailAndPassword(auth, 'a', 'pw-123456');
+    acceptLocalAuthSession(auth, 'sb:' + BASE, auth.currentUser);
+    const db: any = sdk.getDatabase(app);
+    await vi.waitFor(() => expect(told).toHaveLength(1));
+    expect([db.recoveryState().blocked, told[0].retired.map((row: any) => row.owner)]).toEqual(expected);
 });
 
 it('ការសរសេរដែល server មិនទាន់ឆ្លើយ ➜ មានភស្តុតាងក្នុង storage របស់ឧបករណ៍ · ចម្លើយមកដល់ទើបលុប', async () => {

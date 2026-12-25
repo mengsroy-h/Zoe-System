@@ -157,8 +157,18 @@ const MUTATIONS = [
     },
     {
         name: 'ការដកមានសោ ៖ ការរត់ម្តងទៀតមិនទាមទារ token មុនការដក (គ្មានភស្តុតាង ➜ ដកលើកទី ២)',
-        from: "            if (prior && !ledgerPriorSeen(record, prior)) return { state: 'unknown' };",
+        from: "            if (prior && !untouchedSince(prior)) return { state: 'unknown' };",
         to: ''
+    },
+    {
+        name: 'ការដកមានសោ ៖ ring មិនទាន់ពេញ ក៏រាប់ថា token មុនការដកត្រូវរុញចេញហើយ (A967 ៖ ដកលើកទី ២)',
+        from: '        if (tokens.length < LEDGER_OP_RING_MAX) return false;',
+        to: ''
+    },
+    {
+        name: 'ការដកមានសោ ៖ token មានសោដែលគ្មានបង្កាន់ដៃក្នុង `ded` លែងរារាំងការដកម្តងទៀត (A967)',
+        from: '!/^op_k[du][0-9a-z]{14}$/.test(token) || receipts.includes(token))',
+        to: 'true)'
     },
     {
         name: 'ការដកវិញត្រូវដកចេញទាំងស្រុង',

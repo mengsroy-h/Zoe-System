@@ -2103,6 +2103,9 @@
     "ZoeW/src/domain/trash-generation.ts": {
       "policy": "zoew-self-verification"
     },
+    "ZoeW/src/domain/unproven-write.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/runtime/expose-globals.ts": {
       "policy": "zoew-audit-bridge"
     },
@@ -2439,6 +2442,12 @@
     "ZoeW/src/services/write-journal.ts": {
       "policy": "zoew-self-verification"
     },
+    "ZoeW/src/services/write-lock.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "ZoeW/src/services/write-recovery-note.ts": {
+      "policy": "zoew-self-verification"
+    },
     "ZoeW/src/services/zto-shop-sweep.ts": {
       "policy": "zoew-app"
     },
@@ -2644,6 +2653,12 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/cleanup-ledger-key.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/exchange-rate-unsaved.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/cleanup-journal-restored-retire.test.ts": {
@@ -2940,6 +2955,9 @@
     "tools/audit-tools/zoew/tests/helpers/scan-memory-sdk.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/helpers/unproven-writes.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/helpers/scan-operation-bench.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3163,6 +3181,15 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/native-live-failure.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/unproven-write-owner.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/write-lock-gate.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/native-lost-ack-resend.test.ts": {
@@ -3556,6 +3583,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-late-claim-evidence.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/scan-never-sent.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/scan-month-coordination.test.ts": {

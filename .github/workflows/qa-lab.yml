@@ -9,9 +9,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    name: APK for the lab (WebView can be asked)
+    name: APK ${{ matrix.variant }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      matrix:
+        variant: [asis, noemoji]
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -27,22 +30,39 @@ jobs:
       - run: npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
       - run: sed -i 's/webContentsDebuggingEnabled:.false/webContentsDebuggingEnabled:\ true/' ZoeW/capacitor.config.ts && grep -n webContentsDebugging ZoeW/capacitor.config.ts
       - run: npm run android:sync --prefix ZoeW
+      - if: matrix.variant == 'noemoji'
+        run: |
+          python3 - <<'PY'
+          p='ZoeW/android/app/src/main/AndroidManifest.xml'; s=open(p,encoding='utf-8').read()
+          a='        <provider\n            android:name="androidx.core.content.FileProvider"'
+          assert s.count(a)==1
+          s=s.replace(a,'        <provider\n            android:name="androidx.startup.InitializationProvider"\n            android:authorities="${applicationId}.androidx-startup"\n            android:exported="false"\n            tools:node="merge">\n            <meta-data\n                android:name="androidx.emoji2.text.EmojiCompatInitializer"\n                tools:node="remove" />\n        </provider>\n\n'+a)
+          open(p,'w',encoding='utf-8').write(s)
+          PY
       - run: cd ZoeW/android && chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+      - name: LAB sources
+        run: |
+          set +e; cd ZoeW/android; echo "== startup in the merged manifest"; find app/build/intermediates -name AndroidManifest.xml -path '*merged_manifest*' | head -2 | while read -r f; do grep -n -A12 'androidx.startup.InitializationProvider' "$f"; done
+          ./gradlew --no-daemon -q :app:dependencies --configuration debugRuntimeClasspath 2>/dev/null | grep -E 'emoji2|androidx.core:core:|appcompat:' | sort -u | head -20
+          V=$(ls ~/.gradle/caches/modules-2/files-2.1/androidx.emoji2/emoji2 | tail -1); C=$(ls ~/.gradle/caches/modules-2/files-2.1/androidx.core/core | tail -1); echo "emoji2 $V core $C"; mkdir -p /tmp/src; cd /tmp/src; curl -sSfL -o e.jar "https://maven.google.com/androidx/emoji2/emoji2/$V/emoji2-$V-sources.jar"; curl -sSfL -o c.jar "https://maven.google.com/androidx/core/core/$C/core-$C-sources.jar"; unzip -qo e.jar; unzip -qo c.jar
+          for f in $(find . -name FontProvider.java -o -name FontProvider.kt); do echo "== $f"; grep -n -E 'Unstable|acquire|\.close\(|openFileDescriptor|query\(' "$f" | head -40; done
+          for f in $(find . -name 'EmojiCompatInitializer.*' -o -name 'TypefaceCompatUtil.*'); do echo "== $f"; grep -n -E 'openFileDescriptor|mmap|postDelayed|STARTUP|close|try \(' "$f" | head -40; done
       - uses: actions/upload-artifact@v7
-        with: { name: lab-apk, path: ZoeW/android/app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error, retention-days: 2 }
+        with: { name: 'lab-apk-${{ matrix.variant }}', path: ZoeW/android/app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error, retention-days: 2 }
   settings:
-    name: appstay Android ${{ matrix.android }}
+    name: gmsfont ${{ matrix.variant }} Android ${{ matrix.android }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        variant: [asis, noemoji]
+        android: ['11', '13', '14', '16']
         include:
+          - { android: '11', image: 'system-images;android-30;google_apis;x86_64' }
           - { android: '13', image: 'system-images;android-33;google_apis;x86_64' }
-          - { android: '13 again', image: 'system-images;android-33;google_apis;x86_64' }
           - { android: '14', image: 'system-images;android-34;google_apis;x86_64' }
-          - { android: '14 again', image: 'system-images;android-34;google_apis;x86_64' }
           - { android: '16', image: 'system-images;android-36;google_apis;x86_64' }
     steps:
       - uses: actions/checkout@v7
@@ -50,10 +70,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: '24', package-manager-cache: false }
       - uses: actions/download-artifact@v8
-        with: { name: lab-apk, path: apk }
+        with: { name: 'lab-apk-${{ matrix.variant }}', path: apk }
       - name: LAB
-        env: { SYSTEM_IMAGE: '${{ matrix.image }}', EMU_LAB: appstay.mjs, LAB_MIN: '6' }
+        env: { SYSTEM_IMAGE: '${{ matrix.image }}', EMU_LAB: gmsfont.mjs, VARIANT: '${{ matrix.variant }}' }
         run: bash tools/audit-tools/zoew/qa-lab/notif-emu.sh apk/app-debug.apk shots
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: 'notif-emu-${{ strategy.job-index }}', path: shots, if-no-files-found: warn, retention-days: 2 }

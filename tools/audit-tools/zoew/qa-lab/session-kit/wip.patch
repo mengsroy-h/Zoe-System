@@ -51,7 +51,7 @@ index 7800608..0ce14a2 100644
  
 diff --git a/ZoeW/src/domain/unproven-write.ts b/ZoeW/src/domain/unproven-write.ts
 new file mode 100644
-index 0000000..af6cee4
+index 0000000..4ace4c6
 --- /dev/null
 +++ b/ZoeW/src/domain/unproven-write.ts
 @@ -0,0 +1,76 @@
@@ -74,13 +74,13 @@ index 0000000..af6cee4
 +
 +const plain = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 +const amount = (value) => typeof value === 'number' && Number.isFinite(value);
++const pathOf = (op) => plain(op) && Array.isArray(op.p) && op.p.length && op.p.every((part) => typeof part === 'string' && part && !part.includes('/')) ? op.p.join('/') : '';
 +const incrementOf = (op) => op.k === 'inc' ? op.d : plain(op.v) && plain(op.v['.sv']) ? op.v['.sv'].increment : undefined;
 +
 +function ledgerEventOwner(ops, intent): UnprovenWriteOwner {
 +    const op = ops.length === 1 ? ops[0] : null;
 +    const daily = intent.bucket === 'daily';
-+    return plain(op) && op.k === 'cas' && Array.isArray(op.p) && intent.kind === 'ledger-event' && (daily || intent.bucket === 'monthly')
-+        && op.p.join('/') === (daily ? DAILY_ROOT + '/' + intent.key : MONTHLY_ROOT)
++    return pathOf(op) === (daily ? DAILY_ROOT + '/' + intent.key : MONTHLY_ROOT) && op.k === 'cas' && intent.kind === 'ledger-event' && (daily || intent.bucket === 'monthly')
 +        && intent.token === ledgerEventToken(intent.trashId, intent.at, intent.mode === 'undo' ? 'u' : 'd')
 +        && ledgerJournalRecord(op.v, intent)?.op === intent.token ? 'cleanup' : '';
 +}
@@ -90,9 +90,9 @@ index 0000000..af6cee4
 +    if (intent) return plain(intent) ? ledgerEventOwner(ops, intent) : '';
 +    const entries = new Map<string, any>();
 +    for (const op of ops) {
-+        if (!plain(op) || op.k !== 'set' && op.k !== 'inc' || !Array.isArray(op.p) || !op.p.length
-+            || op.p.some((part) => typeof part !== 'string' || !part) || entries.has(op.p.join('/'))) return '';
-+        entries.set(op.p.join('/'), op);
++        const path = pathOf(op);
++        if (!path || op.k !== 'set' && op.k !== 'inc' || entries.has(path)) return '';
++        entries.set(path, op);
 +    }
 +    if (scanTransportIntent(ops)) return 'scan';
 +    if (registryPurgeIntent(ops) || boundedRegistryPurgeIntent(ops)) return 'purge';
@@ -257,7 +257,7 @@ index f9d81e9..71dbf71 100644
          const firebaseApp = firebaseState.fb.getApps().length ? firebaseState.fb.getApps()[0] : firebaseState.fb.initializeApp(firebaseState.firebaseConfig);
          firebaseState.auth = firebaseState.fb.getAuth(firebaseApp);
 diff --git a/ZoeW/src/services/native-write-recovery.ts b/ZoeW/src/services/native-write-recovery.ts
-index 06d5aa4..b7fcdd0 100644
+index 06d5aa4..3ad35fc 100644
 --- a/ZoeW/src/services/native-write-recovery.ts
 +++ b/ZoeW/src/services/native-write-recovery.ts
 @@ -8,6 +8,7 @@ import { elapsedSince } from '../core/elapsed';
@@ -268,9 +268,29 @@ index 06d5aa4..b7fcdd0 100644
  
  const nativeRecoveryStates = new WeakMap<object, any>();
  export const NATIVE_WRITE_RECEIPTS = 'zoew_write_receipts';
-@@ -53,8 +54,14 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+@@ -24,6 +25,12 @@ export function nativeWriteRecoveryState(db) {
+     return db && nativeRecoveryStates.get(db) || { blocked: 0, recovering: false, deferred: false, pending: 0, pendingSince: null };
+ }
+ 
++export function nativeScanUnsent(db, id) {
++    const state = db && nativeRecoveryStates.get(db);
++    return !!state && !state.recovering && !state.deferred && !state.external && !state.pending
++        && !state.owes((op) => op?.p?.[0] === SCAN_OPERATIONS_ROOT && op.p[1] === id);
++}
++
+ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseFactory) {
+     const journal = createLocalWriteJournal();
+     const uid = auth.currentUser && auth.currentUser.uid;
+@@ -48,13 +55,20 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+     } catch (e) { throw new Error('Database recovery scope unavailable'); }
+     const scope = endpointScope + '|' + uid;
+     const topic = 'firebase';
+-    const state = { blocked: 0, recovering: true, deferred: false, external: 0, pending: 0, pendingSince: null as number | null, purged: false };
+     const pendingStarts: number[] = [];
      const externalRows = [];
      const journaled = journal.available();
++    const state = { blocked: 0, recovering: true, deferred: false, external: 0, pending: 0, pendingSince: null as number | null, purged: false,
++        owes: (test) => !journaled || journal.list(scope, topic).some((row) => row.ops.some(test)) };
      nativeRecoveryStates.set(db, state);
 -    const changed = () => { if (current()) report(); };
 +    const retired = [];
@@ -284,7 +304,7 @@ index 06d5aa4..b7fcdd0 100644
      const payloadHash = async (ops) => {
          const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(ops)));
          return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('');
-@@ -142,7 +149,11 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+@@ -142,7 +156,11 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
              if (!current() || e.code === 'CONNECTION_SCOPE_CHANGED') throw e;
              if (purgeLike(row.ops) && txReadWasRefused(e)) { state.blocked++; return; }
              if (e.receiptRefused || (row.hash || plainCasRow(row)) && txReadWasRefused(e)) { remove(row.opId); return; }
@@ -297,7 +317,7 @@ index 06d5aa4..b7fcdd0 100644
              throw e;
          }
      };
-@@ -241,7 +252,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+@@ -241,7 +259,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                  if (!bounds) { state.deferred = true; return; }
                  const youngestAge = bounds.lowerMs - row.queuedAt, oldestAge = bounds.upperMs - row.queuedAt;
                  if (!(row.queuedAt > 0) || !Number.isFinite(youngestAge) || !Number.isFinite(oldestAge)
@@ -306,7 +326,7 @@ index 06d5aa4..b7fcdd0 100644
                  if (youngestAge < 0 || oldestAge > NATIVE_RECEIPT_RETENTION_MS) { state.deferred = true; return; }
                  if (await sendAtomic(row, clockOperation) === false) return;
              }
-@@ -298,7 +309,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+@@ -298,7 +316,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
              }
              if (token && !identityOnlyCas(op)) resolved = false;
          }
@@ -315,7 +335,7 @@ index 06d5aa4..b7fcdd0 100644
      };
      let recovery: Promise<void> = Promise.resolve();
      let rerun = false;
-@@ -401,7 +412,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+@@ -401,7 +419,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
          state.pendingSince = pendingStarts[0];
          const running = operationLock(opId, false, async () => {
              await verified();
@@ -324,7 +344,7 @@ index 06d5aa4..b7fcdd0 100644
              for (const external of externalRows) {
                  await operationLock(external.opId, false, async allowed => {
                      const row = journal.list(scope, topic).find(r => r.opId === external.opId);
-@@ -409,7 +420,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
+@@ -409,7 +427,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                  });
              }
              state.external = 0;
@@ -334,21 +354,38 @@ index 06d5aa4..b7fcdd0 100644
                  : String(ownedPath).split('/').filter(Boolean);
              const clockOperation = captureClockOperation();
 diff --git a/ZoeW/src/services/scan-operation.ts b/ZoeW/src/services/scan-operation.ts
-index 7f32080..03ddb4f 100644
+index 7f32080..09d4819 100644
 --- a/ZoeW/src/services/scan-operation.ts
 +++ b/ZoeW/src/services/scan-operation.ts
-@@ -504,6 +504,11 @@ export async function scanCommitItem(handle: PendingScanHandle, phone, locker, c
-     };
+@@ -25,6 +25,7 @@ import { rowOperationActive } from './row-operation-lock';
+ import { releaseScanRowClaim, resolveScanRowTarget, scanRowClaimKey, takeScanRowClaim, type ScanRowClaim } from './scan-row-claim';
+ import { dbOp, DB_OP_TIMEOUT_MS } from './network';
+ import { EVIDENCE_RETENTION_MS } from './evidence-retention';
++import { nativeScanUnsent } from './native-write-recovery';
+ import type { BackendScanCommitItem, BackendScanCommitResult } from './backend-types';
+ 
+ const activeScans = new Map<string, PendingScanHandle>();
+@@ -620,13 +621,19 @@ function absentScanCanBeFenced(handle: PendingScanHandle, base: ScanOperation) {
+     return typeof handle.sdk.commitScanOperations === 'function' && (!bounds || base.birth > bounds.upperMs - EVIDENCE_RETENTION_MS);
  }
  
-+export function noteScanNeverSaved(id: string) {
-+    unsentScans.add(id);
-+    resumeScansSoon();
++function scanNeverSent(handle: PendingScanHandle, base: ScanOperation) {
++    const bounds = getServerClockBounds(), locks = typeof navigator !== 'undefined' && navigator.locks;
++    return !!locks && typeof locks.request === 'function' && !!bounds && base.birth > bounds.upperMs - EVIDENCE_RETENTION_MS && nativeScanUnsent(handle.db, base.id);
 +}
 +
- function resumeScansSoon() {
-     const { db, fb, authGeneration } = firebaseState;
-     setTimeout(() => {
+ async function recoverScanRecord(handle: PendingScanHandle, base: ScanOperation) {
+     const admission: { untouched: boolean; unsure?: boolean } = { untouched: false };
+     try {
+         if (!createScanEvidenceJournal(appLocalStore, 2).holds(handle.record)) return;
++        const unsent = unsentScans.has(base.id) || scanNeverSent(handle, base);
+         let operation = await readOperationNode(handle, base, SCAN_OPERATIONS_ROOT + '/' + base.id);
+         if (operation === null && absentScanCanBeFenced(handle, base)) operation = await admittedOperation(handle, base, admission);
+-        else if (operation === null && unsentScans.has(base.id)) {
++        else if (operation === null && unsent) {
+             if (finishCancelledScan(handle)) unsentScans.delete(base.id);
+             return;
+         }
 diff --git a/ZoeW/src/services/supabase-rtdb.ts b/ZoeW/src/services/supabase-rtdb.ts
 index 7d4c9ec..b1f6b37 100644
 --- a/ZoeW/src/services/supabase-rtdb.ts
@@ -505,22 +542,18 @@ index 6fd5330..57bc2bc 100644
                  if (app._tenantTopic) app._db.setTenantTopic(app._tenantTopic);
 diff --git a/ZoeW/src/services/write-recovery-note.ts b/ZoeW/src/services/write-recovery-note.ts
 new file mode 100644
-index 0000000..2b20b09
+index 0000000..96419c1
 --- /dev/null
 +++ b/ZoeW/src/services/write-recovery-note.ts
-@@ -0,0 +1,14 @@
-+import { scanTransportIntent } from '../domain/scan-transport-proof';
+@@ -0,0 +1,10 @@
 +import { reportUnsavedRate } from '../features/exchange-rate';
 +import type { BackendRecoveryNote } from './backend-types';
 +import { renderConnectionStatus } from './connection';
-+import { noteScanNeverSaved } from './scan-operation';
 +
 +export function noteWriteRecovery(note?: BackendRecoveryNote) {
 +    renderConnectionStatus();
 +    ((note && note.retired) || []).forEach(({ owner, ops }) => {
 +        if (owner === 'rate') void reportUnsavedRate(ops[0].v);
-+        const scan = owner === 'scan' ? scanTransportIntent(ops) : null;
-+        if (scan && scan.kind === 'admit') noteScanNeverSaved(scan.operation.id);
 +    });
 +}
 diff --git a/tools/audit-tools/cleanup-interrupt-atomicity-test.js b/tools/audit-tools/cleanup-interrupt-atomicity-test.js
@@ -795,6 +828,226 @@ index d6dba88..0175147 100644
  describe('ការវាស់បញ្ច្រាស៖ ច្រកអនុញ្ញាតការសម្អាត', () => {
      for (const gate of ['pending-session', 'untrusted-clock']) it('មិនប៉ះប្រវត្តិឬប្រាក់នៅពេល ' + gate, async () => {
          const item = expiredItem();
+diff --git a/tools/audit-tools/zoew/tests/helpers/unproven-writes.ts b/tools/audit-tools/zoew/tests/helpers/unproven-writes.ts
+new file mode 100644
+index 0000000..281eeda
+--- /dev/null
++++ b/tools/audit-tools/zoew/tests/helpers/unproven-writes.ts
+@@ -0,0 +1,214 @@
++import { vi } from 'vitest';
++import { dataState, firebaseState, ztoState } from '../../../../../ZoeW/src/core/state';
++import { liveShopScope } from '../../../../../ZoeW/src/core/shop-scope';
++import { acceptServerClockOffset } from '../../../../../ZoeW/src/core/clock';
++import { refTo } from '../../../../../ZoeW/src/app/refs';
++import { commitCollectedMarks, runAutomaticCollectedCleanup } from '../../../../../ZoeW/src/domain/collected';
++import { commitDailyRevenueDelta, commitLedgerEventStep } from '../../../../../ZoeW/src/domain/ledger';
++import { boundedRegistryPurgeIntent, registryPurgeBindingHash } from '../../../../../ZoeW/src/domain/registry-purge-proof';
++import { trashConsumptionOf } from '../../../../../ZoeW/src/domain/trash-generation';
++import * as unprovenWrite from '../../../../../ZoeW/src/domain/unproven-write';
++import { finalizeClaimedHistoryClear } from '../../../../../ZoeW/src/features/clear-history';
++import { saveExchangeRate } from '../../../../../ZoeW/src/features/exchange-rate';
++import { finalizeClaimedRestore } from '../../../../../ZoeW/src/features/restore';
++import { runEvidenceRetentionSweep, evidenceSweep } from '../../../../../ZoeW/src/services/evidence-retention';
++import { saveSingleDeletedItemToFirebase, saveSingleHistoryItemToFirebase } from '../../../../../ZoeW/src/services/history-write';
++import { createNativeWriteRecovery, nativeWriteRecoveryState } from '../../../../../ZoeW/src/services/native-write-recovery';
++import { commitPriceOperation } from '../../../../../ZoeW/src/services/price-operation';
++import { PRICE_PROTOCOL_V2_TAG, priceOperationFromRow } from '../../../../../ZoeW/src/services/row-operation-lock';
++import { purgeTrashWithRegistry } from '../../../../../ZoeW/src/services/registry-purge';
++import { cancelScanOperation, claimScanOperation, finalizeScanOperation } from '../../../../../ZoeW/src/services/scan-operation';
++import { sweepScanRowClaims } from '../../../../../ZoeW/src/services/scan-row-claim';
++import { captureTrashGenerationOwner } from '../../../../../ZoeW/src/services/trash-generation';
++import { SbIncrement, createSupabaseDatabase } from '../../../../../ZoeW/src/services/supabase-rtdb';
++import { createLocalWriteJournal } from '../../../../../ZoeW/src/services/write-journal';
++import { markZtoShopSweep } from '../../../../../ZoeW/src/services/zto-shop-sweep';
++import { acceptFixtureSession } from './accepted-session';
++import { BIRTH, CLAIMS, CODE, D, DAY, H, M, MONTH, OPS, R, T, closeBench, createBench } from './scan-operation-bench';
++
++/** ការសរសេរពិតមួយរបស់កម្មវិធី ដែលមុខងារពិតបានផ្ញើទៅ SDK */
++export type RealWrite = { method: 'update' | 'set' | 'runTransaction'; path: string; value: any; prior?: any };
++export const UID = 'bench-owner', HOST = 'https://unproven-write.firebaseio.com', TOPIC = 'zoe:shop', SCOPE = 'project|' + UID;
++export const unprovenWriteOwner: (ops: any, intent?: any) => string = (unprovenWrite as any).unprovenWriteOwner;
++const copy = <V,>(value: V): V => value === undefined ? value : JSON.parse(JSON.stringify(value));
++
++const barcode = (code: string, extra: any = {}) => ({ code, cod: 5, dod: 1, createdAt: BIRTH - 9000, isClosed: false, isDeducted: false, isFromDeletion: false, ...extra });
++const parcel = (id: string, extra: any = {}) => ({ id, phone: '012345678', locker: 'A', scanDate: DAY, time: '10:00:00 (' + DAY + ')', createdAt: BIRTH - 9000, count: 1, cod: 5, dod: 1, price: 6,
++    barcode: 'C1', isClosed: false, isCalled: false, barcodes: [barcode('C1')], ...extra });
++const binRow = (id: string, extra: any = {}) => parcel(id, { deletedAt: BIRTH - 5000, trashGeneration: 1, trashReason: 'delete', isFromDeletion: true, ...extra });
++
++/**
++ * រត់មុខងារសរសេរពិតម្ដងមួយលើ SDK ក្នុងអង្គចងចាំ ហើយប្រមូលអ្វីដែលវាផ្ញើពិត ➜ បើទម្រង់របស់អ្នកសរសេរណាប្ដូរ តេស្តឃើញភ្លាម
++ * (គ្មានទម្រង់ចម្លងដោយដៃ)។
++ */
++export async function realWrites(): Promise<Record<string, RealWrite>> {
++    const out: Record<string, RealWrite> = {};
++    let calls: RealWrite[] = [];
++    const bench = createBench({ set: async (ref: any, value: any) => { calls.push({ method: 'set', path: ref.path, value }); await bench.memory.sdk.set(ref, value); } });
++    bench.hooks.update = (path, value) => { calls.push({ method: 'update', path, value: copy(value) }); };
++    bench.hooks.tx = (path, updater) => { calls.push({ method: 'runTransaction', path, value: updater, prior: bench.memory.get(path) }); };
++    const { memory } = bench;
++    const state: any = firebaseState;
++    Object.assign(state, { dbRefDeleted: { path: T }, dbRefExchangeRate: { path: 'zoew_settings/exchange_rate' }, dbRefZtoSignedSweep: { path: 'zoew_settings/zto_signed_sweep' },
++        isDatabaseInitialized: true, dbListenersFailed: false });
++    acceptServerClockOffset(0, null, false);
++    const take = async (name: string, action: () => unknown, pick: (call: RealWrite) => boolean = () => true) => {
++        calls = [];
++        await action();
++        await bench.flush(4);
++        const found = calls.filter(pick);
++        if (found.length !== 1) throw new Error(name + ' ៖ រំពឹងការសរសេរ ១ តែឃើញ ' + found.length + ' ' + JSON.stringify(calls.map(call => [call.method, call.path])));
++        out[name] = found[0];
++    };
++    const updates = (call: RealWrite) => call.method === 'update';
++    try {
++        await take('collected', () => commitCollectedMarks([{ key: 'C1', day: DAY, value: { c: 5, d: 1 } }, { key: 'C2', day: DAY, value: null }]));
++        dataState.dailyCollectedData = { '2026-12-01': { C9: { c: 1, d: 0 } }, [DAY]: { C1: { c: 5, d: 1 } } } as any;
++        await take('collectedDays', () => runAutomaticCollectedCleanup());
++
++        const input = document.createElement('input');
++        input.value = '4200';
++        refTo('exchangeRateInput')(input);
++        await take('rate', () => saveExchangeRate());
++        refTo('exchangeRateInput')(null);
++
++        ztoState.ztoShopSweep = { ...ztoState.ztoShopSweep, state: 'ok', activeAt: 0, completeAt: 0 } as any;
++        ztoState.ztoShopSweepWrote = { activeAt: 0, completeAt: 0 } as any;
++        await take('sweep', () => markZtoShopSweep(BIRTH));
++
++        await take('historyRow', () => saveSingleHistoryItemToFirebase(parcel('row_h')));
++        await take('binRow', () => saveSingleDeletedItemToFirebase(binRow('row_b')));
++
++        const handle = bench.start();
++        await take('scanAdmit', () => claimScanOperation(handle, CODE), updates);
++        await take('scanCancel', () => cancelScanOperation(handle), updates);
++        const second = bench.start({ code: 'BENCH0002' });
++        const { wanted } = await bench.staged(second);
++        await take('scanFinal', () => finalizeScanOperation(second, wanted), updates);
++
++        const marker = { token: 'price_' + PRICE_PROTOCOL_V2_TAG + '0011223344556677', actorUid: UID, code: 'C1', slot: '0', birth: BIRTH - 9000, rowBirth: BIRTH - 9000, scanDate: DAY,
++            priorCod: 5, priorDod: 1, wantCod: 20, wantDod: 2, phase: 'admitted' };
++        memory.put(D + '/' + DAY, { codDollar: 100, dodDollar: 40, totalCount: 9 });
++        memory.put(M + '/' + MONTH, { codDollar: 100, dodDollar: 40, totalCount: 9 });
++        const { id: _id, ...stored } = parcel('row_p', { pricePending: marker });
++        memory.put(H + '/row_p', stored);
++        const price = priceOperationFromRow('row_p', memory.get(H + '/row_p'));
++        await take('price', () => commitPriceOperation(price!, () => true), updates);
++
++        await take('clear', () => finalizeClaimedHistoryClear('row_c', 'clear-token', binRow('row_c')), updates);
++
++        const receipt = (id: string) => trashConsumptionOf(binRow(id), 'restore', captureTrashGenerationOwner() as any, 'restore-token', id + '_t');
++        const deducted = (path: string) => ({ path: path + '/ded/row_r', value: { at: BIRTH - 5000, cod: 5, dod: 1, count: 1, back: true } });
++        await take('restore', () => finalizeClaimedRestore('row_r', 'restore-token', 'row_r_t', ['daily', 'monthly'].map(bucket => ({ scanDate: DAY, bucket, cod: 5, dod: 1, count: 1 })),
++            [deducted(D + '/' + DAY), deducted(M + '/' + MONTH)], { isCalled: true, callMark: 'called', callMarkTime: '10:00' }, false, receipt('row_r')), updates);
++        await take('restoreDrop', () => finalizeClaimedRestore('row_e', 'restore-token', 'row_e_t', [], null, null, true, receipt('row_e')), updates);
++
++        const amounts = { cod: 5, dod: 1, count: 1 }, at = BIRTH - 5000;
++        await take('cleanupMonth', () => commitLedgerEventStep('monthly', DAY, 'row_l', at, 'deduct', amounts, null));
++        await take('cleanupDay', () => commitLedgerEventStep('daily', DAY, 'row_l', at, 'deduct', amounts, null));
++        await take('cleanupDayUndo', () => commitLedgerEventStep('daily', DAY, 'row_l', at, 'undo', null, []));
++        await take('cleanupMonthUndo', () => commitLedgerEventStep('monthly', DAY, 'row_l', at, 'undo', amounts, null));
++        await take('statsAdjust', () => commitDailyRevenueDelta(DAY, 3, 0, 1, null));
++
++        const source: any = binRow('row_g', { barcodes: [barcode('G1'), barcode('G2')], count: 2, cod: 10, dod: 2 });
++        const { id: _g, ...bin } = source;
++        memory.put(T + '/row_g', bin);
++        memory.put(R + '/G1', true); memory.put(R + '/G2', true);
++        await take('purge', () => purgeTrashWithRegistry(source), updates);
++
++        const old = 'scan_' + 'e'.repeat(32), claim = '2026-12-01_o_012345678', rest = { ...bench.sdk, ref: (at: any, path = '') => ({ db: at, path, key: path.split('/').pop(), toString: () => state.firebaseConfig.databaseURL + '/' + path }) };
++        memory.put(OPS, { [old]: { v: 2, id: old, phase: 'committed', birth: BIRTH - 70 * 86400000, registryKey: 'E1' } });
++        memory.put(CLAIMS, { [claim]: 'row_x' });
++        vi.stubGlobal('fetch', async (url: any) => Response.json(memory.get(decodeURIComponent(new URL(String(url)).pathname).replace(/\.json$/, ''))));
++        state.fb = rest;
++        state.auth.currentUser.getIdToken = async () => 'fixture';
++        Object.assign(evidenceSweep, { at: 0, running: false, owner: null, cursors: {} });
++        await take('evidence', () => runEvidenceRetentionSweep(), updates);
++        await take('rowClaims', () => sweepScanRowClaims(rest, state.db, () => true, DAY), updates);
++        if (!liveShopScope()) throw new Error('scope');
++    } finally { closeBench(); }
++    return out;
++}
++
++export type Life = { rows: () => any[]; state: () => { blocked: number }; sent: any[]; notes: any[]; attempt: (write: RealWrite) => Promise<string>; settle: () => Promise<void>; close: () => void };
++const verdictOf = (work: Promise<unknown>) => work.then(() => 'sent', (error: any) => String(error?.txOutcome || '') + ':' + String(error?.code || error?.message).toLowerCase());
++const turns = async (count = 400) => { for (let i = 0; i < count; i++) await Promise.resolve(); };
++/** រង់ចាំលក្ខខណ្ឌខ្លួនឯង មិនមែនរាប់វេន ៖ hash ពិត (crypto.subtle) យូរតាមល្បឿនម៉ាស៊ីន */
++export const until = async (ready: () => boolean) => {
++    for (let i = 0; i < 4000 && !ready(); i++) await new Promise(resolve => setTimeout(resolve, 1));
++    if (!ready()) throw new Error('The phone never got there');
++    await turns();
++};
++
++/** ទូរស័ព្ទ Firebase មួយជាតិ ៖ ផ្លូវសរសេរពិត + journal ពិត · `hang` = Server មិនឆ្លើយសោះ (ទូរស័ព្ទរលត់មុនទទួលចម្លើយ) */
++export function firebaseLife({ hang = false, server = () => null as any, clock = true }: { hang?: boolean; server?: (path: string) => any; clock?: boolean } = {}): Life {
++    const app = { options: { databaseURL: HOST } }, db: any = { app }, auth: any = { app, currentUser: { uid: UID, getIdToken: async () => 'fixture' } };
++    const never = () => new Promise<any>(() => {});
++    const sent: any[] = [], notes: any[] = [];
++    let open = true;
++    Object.assign(firebaseState, { db, auth, firebaseConfig: app.options, serverClockTrusted: clock, serverTimeOffsetMs: 0 });
++    if (clock) acceptServerClockOffset(0, null, false);
++    localStorage.setItem('zoew_firebase_config', JSON.stringify(app.options));
++    acceptFixtureSession();
++    vi.stubGlobal('fetch', async (url: any) => {
++        const answer = server(decodeURIComponent(new URL(String(url)).pathname).replace(/^\//, '').replace(/\.json$/, ''));
++        return answer instanceof Response ? answer : Response.json(answer ?? null);
++    });
++    const ref = (_db: any, path = '') => ({ path, toString: () => HOST + '/' + path });
++    const raw: any = { ref, get: async (at: any) => ({ val: () => server(at.path) ?? null }),
++        update: async (at: any, value: any) => { sent.push({ path: at.path, value }); if (hang) await never(); },
++        runTransaction: async (at: any, updater: any) => {
++            const next = updater(copy(server(at.path) ?? null));
++            if (next !== undefined) sent.push({ path: at.path, value: next });
++            if (hang) await never();
++            return { committed: next !== undefined, snapshot: { val: () => next === undefined ? server(at.path) ?? null : next } };
++        } };
++    raw.set = raw.update;
++    const native = createNativeWriteRecovery(raw, auth, db, () => open, (note: any) => { if (note) notes.push(note); }, () => { throw new Error('No Web Locks fixture'); });
++    const journal = createLocalWriteJournal(), scope = HOST + '/|' + UID;
++    return { rows: () => journal.list(scope, 'firebase'), state: () => nativeWriteRecoveryState(db) as any, sent, notes,
++        attempt: (write) => verdictOf(native.mutate(write.method, ref(db, write.path), write.value, undefined, write.path)),
++        settle: () => until(() => !(nativeWriteRecoveryState(db) as any).recovering), close: () => { open = false; } };
++}
++
++const forSupabase = (value: any): any => typeof value?.['.sv']?.increment === 'number' ? new SbIncrement(value['.sv'].increment)
++    : typeof value?.scope === 'string' ? { ...value, scope: 'project#shop' } : value;
++
++/** ទូរស័ព្ទ Supabase មួយជាតិ ៖ adapter ពិត + journal ពិត ដូចកម្មវិធីភ្ជាប់វា (`supabaseEnv()`) */
++export function supabaseLife({ hang = false, read = () => [] as any[], write, rows = [], owned = true, tenant = 'shop' }: { hang?: boolean; read?: (root: string, key: string | null) => any[]; write?: (fn: string, args: any) => any; rows?: any[]; owned?: boolean; tenant?: string } = {}): Life {
++    const sent: any[] = [], notes: any[] = [], never = () => new Promise<any>(() => {}), now = () => Date.now();
++    const journal = createLocalWriteJournal();
++    const db: any = createSupabaseDatabase({ subscribe: () => () => {}, ping: async () => true, rpc: async (fn: string, args: any) => {
++        if (fn === 'zoe_now') return now();
++        if (fn === 'zoe_read') return { docs: read(args.p_root, args.p_key), now: now() };
++        if (fn === 'zoe_pull') return { seq: 1, more: false, reset: true, tenant, head: 1, now: now(), rows: copy(rows) };
++        sent.push({ fn, ...copy(args) });
++        if (hang) await never();
++        return write ? write(fn, args) : { ok: true, docs: [], now: now(), seq: 1 + sent.length };
++    } }, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {}, onWriteRecovery: (note: any) => { notes.push(note); } },
++    { writeJournal: journal, pollFallbackMs: 10 ** 9, retryStepsMs: [1], rpcTimeoutMs: 1000, registryPurge: { intent: boundedRegistryPurgeIntent, hash: registryPurgeBindingHash }, ...(owned ? { unprovenWrite: unprovenWriteOwner } : {}) } as any);
++    db.setTenantTopic(TOPIC);
++    db.setAuthed(true, SCOPE);
++    return { rows: () => journal.list(SCOPE, TOPIC), state: () => db.recoveryState(), sent, notes,
++        attempt: (one) => verdictOf(one.method === 'runTransaction' ? db.runTransaction(db.ref(one.path), one.value)
++            : one.method === 'set' ? db.set(db.ref(one.path), one.value) : db.update(one.path ? db.ref(one.path) : db.ref(), Object.fromEntries(Object.entries(one.value).map(([path, value]) => [path, forSupabase(value)])))),
++        settle: () => until(() => notes.length > 0 && !(db.recoveryState() as any).recovering), close: () => { db.close('phone off'); } };
++}
++
++/** ឯកសារដែល Supabase ផ្ញើមកទូរស័ព្ទ សម្រាប់ប្រតិបត្តិការ ledger (ត្រូវការតម្លៃមុន) */
++export function docsOf(write: RealWrite) {
++    if (!write.prior || write.method !== 'runTransaction') return [];
++    const [root, key] = write.path.split('/');
++    return key ? [{ r: root, k: key, v: write.prior, s: 1 }] : Object.entries(write.prior).map(([k, v]) => ({ r: root, k, v, s: 1 }));
++}
++
++/** ជួរ journal ដែលទូរស័ព្ទនៅសល់ ពេលវារលត់កណ្ដាលការសរសេរ */
++export async function journaled(backend: 'firebase' | 'supabase', write: RealWrite): Promise<any[]> {
++    localStorage.clear();
++    const life = backend === 'firebase' ? firebaseLife({ hang: true, server: path => path === write.path ? write.prior : null }) : supabaseLife({ hang: true, rows: docsOf(write) });
++    await life.settle();
++    void life.attempt(write);
++    await until(() => life.rows().length > 0 && (backend === 'firebase' || life.sent.length > 0));
++    life.close();
++    return copy(life.rows());
++}
 diff --git a/tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts b/tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts
 new file mode 100644
 index 0000000..87f9ee1
@@ -977,5 +1230,458 @@ index 0000000..87f9ee1
 +        expect(landedRuns).toBeGreaterThan(500);
 +        expect(finished).toBeGreaterThan(500);
 +        expect(held / (held + finished), 'HOLD ត្រូវកម្រ ៖ តែពេលកែស្ថិតិដោយដៃនៅ ring ហើយគ្មានបង្កាន់ដៃណាមួយ').toBeLessThan(0.05);
++    });
++});
+diff --git a/tools/audit-tools/zoew/tests/scan-never-sent.test.ts b/tools/audit-tools/zoew/tests/scan-never-sent.test.ts
+new file mode 100644
+index 0000000..ddfcec5
+--- /dev/null
++++ b/tools/audit-tools/zoew/tests/scan-never-sent.test.ts
+@@ -0,0 +1,134 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import * as clock from '../../../../ZoeW/src/core/clock';
++import { firebaseState } from '../../../../ZoeW/src/core/state';
++import { SCAN_QUEUE_MODE, scanQueueState } from '../../../../ZoeW/src/features/scan-queue';
++import { EVIDENCE_RETENTION_MS } from '../../../../ZoeW/src/services/evidence-retention';
++import { nativeWriteRecoveryState } from '../../../../ZoeW/src/services/native-write-recovery';
++import { claimScanOperation, resumePendingScanOperations } from '../../../../ZoeW/src/services/scan-operation';
++import { releasePendingScan } from '../../../../ZoeW/src/services/scan-pending';
++import { withTransactionOutcomeResolution } from '../../../../ZoeW/src/services/tx-outcome';
++import { BIRTH, CODE, OPS, PENDING, R, closeBench, createBench, type Bench } from './helpers/scan-operation-bench';
++
++/**
++ * A965 ៖ ហាង Firebase · ទូរស័ព្ទរលត់ (ឬកម្មវិធីបិទ) ពេលស្កេនទើបចាប់ផ្តើម ➜ បើកវិញ operation គ្មានលើ Server។
++ * មុនកែ ៖ ភស្តុតាងស្កេននៅ «hold» រហូតម្ចាស់ហាងប្រើ PIN ហើយសារប្រាប់បុគ្គលិកថា «កុំស្កេនម្ដងទៀត»។
++ * ការសរសេររាល់អ្វីលើ Firebase ចូល journal **មុន** ផ្ញើ ➜ journal ស្ងាត់ ហើយ Server គ្មាន = មិនធ្លាប់បានចុះ។
++ */
++const HOST = 'https://scan-bench.firebaseio.com', DAY_MS = 86400000;
++let bench: Bench, held: Set<string>;
++const journalKeys = () => Object.keys(localStorage).filter(key => key.startsWith('zoew_connection_writes_v1:'));
++const phase = (id: string) => bench.evidence(id)?.phase;
++const told = (text: string) => bench.toasts.filter(message => message.includes(text)).length;
++
++/** Web Locks ពិតតាមន័យ ៖ សោមួយមានម្ចាស់តែមួយ · `ifAvailable` មិនរង់ចាំ */
++function webLocks() {
++    held = new Set();
++    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: async (name: string, options: any, action?: any) => {
++        const run = action || options;
++        if (held.has(name)) { if (options.ifAvailable) return run(null); while (held.has(name)) await new Promise(resolve => setTimeout(resolve, 1)); }
++        held.add(name);
++        try { return await run({ name }); } finally { held.delete(name); }
++    } } });
++}
++
++/** កម្មវិធីបើកមួយលើក ៖ ផ្លូវសរសេរពិត (journal · receipt) លើ Server ក្នុងអង្គចងចាំដដែល */
++async function open(settle = true) {
++    bench.signIn('bench-owner', HOST);
++    const auth: any = firebaseState.auth, db: any = firebaseState.db, app = db.app;
++    auth.currentUser.getIdToken = async () => 'fixture';
++    const sdk: any = withTransactionOutcomeResolution({ ...bench.sdk, getAuth: () => auth, getDatabase: () => db, deleteApp: async () => {},
++        ref: (at: any, path = '') => ({ db: at, path, key: path.split('/').pop() || null, toString: () => HOST + '/' + path }) } as any);
++    sdk.getAuth(app); sdk.getDatabase(app);
++    firebaseState.fb = sdk;
++    if (settle) await sdk.retryWriteRecovery(db);
++    return { sdk, db, app };
++}
++/** ទូរស័ព្ទរលត់ ៖ គ្មានអ្វីបន្តទៀត ហើយសោរបស់ផ្ទាំងបាត់ */
++async function off(life: { sdk: any; app: any }) { await life.sdk.deleteApp(life.app); firebaseState.authGeneration++; held?.clear(); }
++const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
++/** ពេលនេះ `queuedAt` ចាស់ជាងរយៈដែលបង្កាន់ដៃលើ Server នៅមាន */
++const age = (ms: number) => journalKeys().forEach(key => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), queuedAt: JSON.parse(localStorage.getItem(key)!).queuedAt - ms })));
++
++/** ស្កេនមួយដែលទូរស័ព្ទរលត់ ៖ `read` = ភស្តុតាងកត់រួច តែមិនទាន់ផ្ញើអ្វី · `write` = ការសរសេរដំបូង (admission) កំពុងផ្ញើ */
++async function cut(at: 'read' | 'write') {
++    const life = await open(), handle = bench.start({ mode: SCAN_QUEUE_MODE });
++    if (at === 'write') {
++        const reached = new Promise<void>(resolve => { bench.hooks.update = () => { resolve(); return new Promise<any>(() => {}); }; });
++        void claimScanOperation(handle, CODE);
++        await reached;
++    }
++    await off(life); releasePendingScan(handle);
++    bench.hooks.update = undefined;
++    return handle.record.id;
++}
++function stubServer(hook: (path: string) => any = () => undefined) {
++    vi.stubGlobal('fetch', async (url: any) => {
++        const path = decodeURIComponent(new URL(String(url)).pathname).replace(/^\//, '').replace(/\.json$/, '');
++        await hook(path);
++        return Response.json(bench.memory.get(path));
++    });
++}
++
++beforeEach(() => { bench = createBench(); webLocks(); stubServer(); });
++afterEach(() => { closeBench(); localStorage.clear(); });
++
++describe('បើកវិញ ៖ ការស្កេនដែលមិនធ្លាប់ដល់ Server', () => {
++    it.each([['read', 'មុនផ្ញើអ្វី', 0], ['write', 'ការសរសេរដំបូងបាត់ ហើយឈប់ 3 ថ្ងៃ', 3 * DAY_MS]] as const)('ដាច់ពេល %s (%s) ➜ ភស្តុតាងចប់ខ្លួនឯង កញ្ចប់ត្រឡប់មកជួរ', async (at, _name, rest) => {
++        const id = await cut(at); later(60000 + rest); age(rest);
++        expect([phase(id), journalKeys().length]).toEqual(['claim-pending', at === 'write' ? 1 : 0]);
++        const life = await open(); await resumePendingScanOperations();
++        expect({ evidence: phase(id), rows: journalKeys().length, blocked: nativeWriteRecoveryState(life.db).blocked, writes: bench.writes, queue: scanQueueState.rows.map((row: any) => row.code) })
++            .toEqual({ evidence: undefined, rows: 0, blocked: 0, writes: [], queue: [CODE] });
++        expect([told('មិនបានរក្សាទុក'), told('កុំស្កេនម្ដងទៀត')]).toEqual([1, 0]);
++        const again = bench.start({ mode: SCAN_QUEUE_MODE });
++        expect(await claimScanOperation(again, CODE), 'ស្កេនម្ដងទៀតបានភ្លាម').toBe('claimed');
++    });
++
++    it('ការសរសេរដំបូងបាត់ ហើយបើកវិញភ្លាម ➜ journal ផ្ញើម្ដងទៀត រួចបោះបង់តាម Server', async () => {
++        const id = await cut('write'); later(60000);
++        await open(); await resumePendingScanOperations();
++        expect([phase(id), bench.memory.get(OPS + '/' + id).phase, bench.memory.get(PENDING + '/' + id), bench.memory.get(R + '/' + CODE), journalKeys().length]).toEqual([undefined, 'cancelled', null, null, 0]);
++        expect(told('មិនបានរក្សាទុក')).toBe(1);
++    });
++});
++
++describe('គ្មានភស្តុតាងគ្រប់គ្រាន់ ➜ នៅ «hold»', () => {
++    const stays = async (id: string) => { await resumePendingScanOperations(); expect([phase(id), scanQueueState.rows, told('មិនបានរក្សាទុក')]).toEqual(['hold', [], 0]); };
++
++    it('Browser គ្មាន Web Locks ➜ មិនដឹងថាផ្ទាំងផ្សេងកំពុងស្កេនឬទេ', async () => {
++        const id = await cut('read'); later(60000); await open(); delete (navigator as any).locks; await stays(id);
++    });
++    it('នាឡិកាមិនទាន់ផ្ទៀង', async () => {
++        const id = await cut('read'); later(60000); await open(); clock.resetServerClock(); await stays(id);
++    });
++    it('ស្កេនចាស់ជាងរយៈដែល Server រក្សាទុក operation ➜ «គ្មាន» មិនមែនភស្តុតាង', async () => {
++        const id = await cut('read'); vi.setSystemTime(BIRTH + EVIDENCE_RETENTION_MS); await open(); await stays(id);
++        vi.setSystemTime(BIRTH + EVIDENCE_RETENTION_MS - 60000); await open(); await resumePendingScanOperations();
++        expect(phase(id)).toBeUndefined();
++    });
++    it('journal នៅមានជួររបស់ការស្កេននេះ (បង្កាន់ដៃលើ Server ផ្ទុយ) ➜ មិនសន្និដ្ឋាន', async () => {
++        const id = await cut('write'), [key] = journalKeys(); later(60000);
++        bench.memory.put('zoew_write_receipts/' + JSON.parse(localStorage.getItem(key)!).opId, { uid: 'bench-owner', hash: 'f'.repeat(64), at: BIRTH });
++        const life = await open();
++        expect([nativeWriteRecoveryState(life.db).blocked, journalKeys()]).toEqual([1, [key]]);
++        await stays(id);
++    });
++    it('ការស្តារការសរសេរមិនទាន់ចប់ (អាន Server មិនបាន) ➜ រង់ចាំ ហើយចប់ពេលអានបាន', async () => {
++        const id = await cut('write'); later(60000);
++        let offline = true;
++        stubServer(path => { if (offline && path.startsWith('zoew_write_receipts/')) throw new Error('offline'); });
++        const life = await open(false); await bench.flush(5); await stays(id);
++        expect(journalKeys()).toHaveLength(1);
++        offline = false; await life.sdk.retryWriteRecovery(life.db); await resumePendingScanOperations();
++        expect([phase(id), bench.memory.get(OPS + '/' + id).phase, journalKeys().length]).toEqual([undefined, 'cancelled', 0]);
++    });
++    it('ការសរសេរផ្សេងនៅមិនទាន់ចូល journal ពេលពិនិត្យ ➜ រង់ចាំវេនបន្ទាប់', async () => {
++        const id = await cut('read'); later(60000); const life = await open();
++        let answer!: () => void; bench.hooks.update = () => new Promise<any>(resolve => { answer = () => resolve(undefined); });
++        const busy = life.sdk.set(life.sdk.ref(life.db, 'zoew_settings/exchange_rate'), 4200);
++        await stays(id);
++        await vi.waitFor(() => expect(answer).toBeTypeOf('function')); bench.hooks.update = undefined; answer(); await busy;
++        await resumePendingScanOperations();
++        expect(phase(id)).toBeUndefined();
++    });
++});
+diff --git a/tools/audit-tools/zoew/tests/unproven-write-owner.test.ts b/tools/audit-tools/zoew/tests/unproven-write-owner.test.ts
+new file mode 100644
+index 0000000..007c529
+--- /dev/null
++++ b/tools/audit-tools/zoew/tests/unproven-write-owner.test.ts
+@@ -0,0 +1,105 @@
++import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
++import { webcrypto } from 'node:crypto';
++import fs from 'node:fs';
++import path from 'node:path';
++import { journaled, realWrites, unprovenWriteOwner, type RealWrite } from './helpers/unproven-writes';
++import { BIRTH } from './helpers/scan-operation-bench';
++
++/**
++ * A965 ៖ ជួរ journal ដែលគ្មានភស្តុតាងថាបានចុះ ឬមិនបានចុះ ធ្លាប់ចាក់សោទូរស័ព្ទទាំងមូល (គ្មានអ្វីរក្សាទុកបាន រហូតមាន PIN)។
++ * វាត្រូវចាក់សោ **តែពេលគ្មាននរណាផ្សេងអាចសម្រេចលុយបាន**។ `unprovenWriteOwner()` ប្រាប់ថានរណាសម្រេច ៖
++ * journal របស់មុខងារនោះផ្ទាល់ · ដំណាក់លើ Server · ជុំសម្អាតបន្ទាប់ · '' = គ្មាននរណា ➜ រក្សាការចាក់សោ។
++ * តេស្តនេះរត់មុខងារសរសេរ **ពិតៗទាំងអស់** តាម transport ពិតទាំងពីរ ហើយមើលជួរ journal ពិតដែលវាទុក។
++ */
++const OWNERS: Record<string, string> = {
++    collected: 'collected', collectedDays: 'collected', rate: 'rate', sweep: 'sweep', evidence: 'evidence', rowClaims: 'evidence',
++    binRow: 'cleanup', cleanupMonth: 'cleanup', cleanupDay: 'cleanup', cleanupDayUndo: 'cleanup', cleanupMonthUndo: 'cleanup',
++    purge: 'purge', scanAdmit: 'scan', scanCancel: 'scan', scanFinal: 'scan', price: 'price', restore: 'restore', restoreDrop: 'restore', clear: 'clear',
++    historyRow: '', statsAdjust: ''
++};
++let writes: Record<string, RealWrite>;
++beforeAll(async () => { writes = await realWrites(); });
++beforeEach(() => { vi.stubGlobal('crypto', webcrypto); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(BIRTH + 1000); });
++afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear(); });
++
++it('ជាន់អប្បបរមា ៖ មុខងារសរសេរពិតគ្រប់ប្រភេទបានរត់', () => {
++    expect(Object.keys(writes).sort()).toEqual(Object.keys(OWNERS).sort());
++});
++
++describe.each(['firebase', 'supabase'] as const)('%s ៖ ជួរ journal ពិត ➜ អ្នកសម្រេច', (backend) => {
++    it.each(Object.entries(OWNERS))('%s ➜ «%s»', async (name, owner) => {
++        const rows = await journaled(backend, writes[name]);
++        expect(rows).toHaveLength(1);
++        expect(unprovenWriteOwner(rows[0].ops, rows[0].intent)).toBe(owner);
++    });
++
++    it.each(Object.keys(OWNERS).filter(name => OWNERS[name]))('%s ៖ ផ្លូវលើសមួយ · ផ្លូវស្ទួន · ផ្លូវដែលបិទបាំង «/» · ប្រភេទ op ចម្លែក ➜ គ្មានអ្នកសម្រេច', async (name) => {
++        const [{ ops, intent }] = await journaled(backend, writes[name]);
++        const change = (edit: (rows: any[]) => unknown) => { const rows = JSON.parse(JSON.stringify(ops)); edit(rows); return unprovenWriteOwner(rows, intent); };
++        expect(change(rows => rows.push({ k: 'set', p: ['zoew_settings', 'app_pin'], v: 1 }))).toBe('');
++        if (name !== 'restoreDrop') expect(change(rows => rows.push({ k: 'inc', p: ['zoew_daily_revenue_cod_dod', '2026-12-24', 'codDollar'], d: 5 }))).toBe('');
++        expect(change(rows => rows.push({ k: 'set', p: ['zoew_daily_revenue_cod_dod', '2026-12-24', 'codDollar'], v: 5 }))).toBe('');
++        expect(change(rows => rows.push(rows[0]))).toBe('');
++        for (let index = 0; index < ops.length; index++) {
++            if (ops[index].p.length > 1) expect(change(rows => { rows[index].p = [rows[index].p.join('/')]; }), 'ផ្លូវបិទបាំង ' + index).toBe('');
++            expect(change(rows => { rows[index].p[0] = 'zoew_unknown_root'; }), 'root ផ្សេង ' + index).toBe('');
++            expect(change(rows => { rows[index].k = 'merge'; }), 'ប្រភេទ op ' + index).toBe('');
++        }
++    });
++});
++
++it('ប្រតិបត្តិការ ledger ៖ មានអ្នកសម្រេចតែពេលឈ្មោះព្រឹត្តិការណ៍ ធុង និង token ត្រូវគ្នាទាំងអស់', async () => {
++    for (const name of ['cleanupMonth', 'cleanupDay', 'cleanupDayUndo', 'cleanupMonthUndo']) {
++        const [{ ops, intent }] = await journaled('firebase', writes[name]);
++        const token = (value: any) => { const next = JSON.parse(JSON.stringify(ops)); const record = intent.bucket === 'daily' ? next[0].v : next[0].v[intent.key]; record.op = value; return next; };
++        expect(unprovenWriteOwner(ops, intent), name).toBe('cleanup');
++        expect(unprovenWriteOwner(ops), name + ' គ្មាន intent').toBe('');
++        for (const change of [{ trashId: 'other' }, { at: intent.at + 1 }, { kind: 'revenue-delta' }, { mode: intent.mode === 'undo' ? 'deduct' : 'undo' }, { token: 'op_kd00000000000000' }, { bucket: intent.bucket === 'daily' ? 'monthly' : 'daily' }, { bucket: 'yearly' }])
++            expect(unprovenWriteOwner(ops, { ...intent, ...change }), name + ' ' + JSON.stringify(change)).toBe('');
++        expect(unprovenWriteOwner(token('op_kd00000000000000'), intent), name + ' token ក្នុងកំណត់ត្រា').toBe('');
++        expect(unprovenWriteOwner([...ops, ...ops], intent), name + ' op ២').toBe('');
++    }
++});
++
++it.each([[null], [undefined], [''], [NaN], [{}], [[]], [[null]], [[{}]], [[{ k: 'set' }]], [[{ k: 'set', p: [], v: 1 }]], [[{ k: 'set', p: ['a', 1], v: 1 }]], [[{ k: 'set', p: 'zoew_settings/exchange_rate', v: 4000 }]],
++    [[{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: null }]], [[{ k: 'set', p: ['zoew_settings', 'exchange_rate'], v: NaN }]], [[{ k: 'inc', p: ['zoew_settings', 'exchange_rate'], d: 5 }]]])('តម្លៃចម្លែក %j ➜ គ្មានអ្នកសម្រេច និងមិន throw', (ops) => {
++    expect(unprovenWriteOwner(ops)).toBe('');
++    expect(unprovenWriteOwner(ops, {})).toBe('');
++    expect(unprovenWriteOwner(ops, 'x')).toBe('');
++});
++
++const SRC = path.join(__dirname, '../../../../ZoeW', 'src');
++/** កន្លែងសរសេរគ្រប់កន្លែងដែលមិនមែន transaction ➜ ឈ្មោះគំរូពិតខាងលើ (`transport` = ផ្លូវដឹកជញ្ជូនផ្ទាល់ · `legacy` = គ្មានអ្នកសម្រេច ➜ ចាក់សោដដែល) */
++const SITES: Record<string, string[]> = {
++    'domain/collected.ts#commitCollectedMarks': ['collected'], 'domain/collected.ts#runAutomaticCollectedCleanup': ['collectedDays'],
++    'domain/registry.ts#releaseRegistryKeys': ['legacy'],
++    'features/clear-history.ts#finalizeClaimedHistoryClear': ['clear'], 'features/exchange-rate.ts#saveExchangeRate': ['rate'],
++    'features/restore.ts#finalizeClaimedRestore': ['restore', 'restoreDrop'],
++    'services/evidence-retention.ts#retireEvidence': ['evidence'], 'services/history-write.ts#saveSingleDeletedItemToFirebase': ['binRow'],
++    'services/history-write.ts#saveSingleHistoryItemToFirebase': ['historyRow'], 'services/native-write-recovery.ts#createNativeWriteRecovery': ['transport'],
++    'services/price-operation.ts#commitPriceOperation': ['price'], 'services/registry-purge.ts#purgeTrashWithRegistry': ['purge'],
++    'services/scan-operation.ts#admittedOperation': ['scanAdmit'], 'services/scan-operation.ts#cancelScanOperation': ['scanCancel'],
++    'services/scan-operation.ts#finalizeScanOperation': ['scanFinal'], 'services/scan-row-claim.ts#sweepScanRowClaims': ['rowClaims'],
++    'services/zto-shop-sweep.ts#markZtoShopSweep': ['sweep']
++};
++
++it('កន្លែងសរសេរគ្រប់កន្លែងក្នុង src/ ត្រូវមានគំរូពិត និងអ្នកសម្រេចដែលបានកំណត់ (ដេរីវេទាំងពីរទិស)', () => {
++    const found = new Set<string>();
++    const walk = (dir: string) => {
++        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
++            const full = path.join(dir, entry.name);
++            if (entry.isDirectory()) { walk(full); continue; }
++            if (!/\.tsx?$/.test(entry.name) || /supabase-/.test(entry.name)) continue;
++            const text = fs.readFileSync(full, 'utf8');
++            for (const match of text.matchAll(/(?:\b(?:fb|sdk|api)|[a-z](?:Fb|Sdk|Api))\.(?:update|set)\(/g)) {
++                const names = [...text.slice(0, match.index).matchAll(/(?:^|\n)(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/g)];
++                found.add(path.relative(SRC, full).replace(/\\/g, '/') + '#' + (names.length ? names[names.length - 1][1] : '?'));
++            }
++        }
++    };
++    walk(SRC);
++    expect([...found].sort()).toEqual(Object.keys(SITES).sort());
++    const samples = Object.values(SITES).flat().filter(name => name !== 'transport' && name !== 'legacy');
++    expect(samples.every(name => name in OWNERS)).toBe(true);
++    expect(Object.keys(OWNERS).filter(name => !samples.includes(name)).sort()).toEqual(['cleanupDay', 'cleanupDayUndo', 'cleanupMonth', 'cleanupMonthUndo', 'statsAdjust']);
++});
+diff --git a/tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts b/tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts
+new file mode 100644
+index 0000000..be03216
+--- /dev/null
++++ b/tools/audit-tools/zoew/tests/unproven-write-recovery.test.ts
+@@ -0,0 +1,196 @@
++import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
++import { webcrypto } from 'node:crypto';
++import { boundedRegistryPurgeIntent } from '../../../../ZoeW/src/domain/registry-purge-proof';
++import { NATIVE_RECEIPT_RETENTION_MS } from '../../../../ZoeW/src/services/native-write-recovery';
++import { SB_OP_REPLAY_SAFE_MS, SbNetworkError, SbRpcError } from '../../../../ZoeW/src/services/supabase-rtdb';
++import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
++import { docsOf, firebaseLife, journaled, realWrites, supabaseLife, UID, until, type Life, type RealWrite } from './helpers/unproven-writes';
++import { BIRTH } from './helpers/scan-operation-bench';
++
++/**
++ * A965 ៖ ទូរស័ព្ទរលត់ (ឬកម្មវិធីបិទ) កណ្ដាលការសរសេរ ➜ ជួរ journal នៅសល់ដោយគ្មានភស្តុតាង ➜ ពេលបើកវិញ
++ * ទូរស័ព្ទទាំងមូលបដិសេធរាល់ការសរសេរ រហូតម្ចាស់ហាងប្រើ PIN។ ឥឡូវ ៖ ជួរដែលមានអ្នកសម្រេចផ្សេង
++ * (journal របស់មុខងារ · ដំណាក់លើ Server · ជុំសម្អាតបន្ទាប់) ត្រូវដកចេញ **ដោយមិនផ្ញើម្ដងទៀតឡើយ**។
++ * ជួរដែលគ្មាននរណាសម្រេច (ជួរប្រវត្តិទាំងមូល · ការកែស្ថិតិដោយដៃ) នៅតែរក្សាការចាក់សោ។
++ */
++const MINUTE = 60000, HOUR = 3600000, PLAIN = ['collected', 'collectedDays', 'rate', 'sweep', 'evidence', 'rowClaims', 'binRow', 'purge', 'scanAdmit', 'scanCancel', 'scanFinal', 'price', 'restore', 'restoreDrop', 'clear'];
++const HELD = ['historyRow', 'statsAdjust'];
++const LEDGER = ['cleanupMonth', 'cleanupDay', 'cleanupDayUndo', 'cleanupMonthUndo'];
++const next: RealWrite = { method: 'set', path: 'zoew_settings/zto_trash_mode', value: 'auto' }, REFUSED = 'not-applied:write_recovery_pending';
++let writes: Record<string, RealWrite>;
++beforeAll(async () => { writes = await realWrites(); });
++beforeEach(() => { vi.stubGlobal('crypto', webcrypto); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(BIRTH + 1000); });
++afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear(); });
++
++/** ទូរស័ព្ទរលត់កណ្ដាលការសរសេរនេះ ហើយជួរដែលនៅសល់ត្រូវកែដូចពេលវេលាបានកន្លងផុត */
++async function left(backend: 'firebase' | 'supabase', write: RealWrite, change: (row: any) => any = row => row) {
++    const [row] = await journaled(backend, write), kept = change(row);
++    vi.setSystemTime(Date.now() + MINUTE);
++    localStorage.clear();
++    createLocalWriteJournal().put(kept);
++    return kept;
++}
++/** បើកកម្មវិធីវិញ ➜ អ្វីដែលអ្នកប្រើជួប ៖ នៅជាប់សោឬទេ · ជួរនៅសល់ · អ្វីដែលបានផ្ញើ · ការសរសេរបន្ទាប់ */
++async function reopened(life: Life) {
++    await life.settle();
++    const seen = { blocked: life.state().blocked, rows: life.rows().length, sent: life.sent.filter(call => call.fn !== 'zoe_purge_status_v1' && call.fn !== 'zoe_now').length };
++    const work = life.attempt(next);
++    await life.settle();
++    const verdict = await work;
++    life.close();
++    return { ...seen, next: verdict };
++}
++const FREE = { blocked: 0, rows: 0, sent: 0, next: 'sent' }, LOCKED = { blocked: 1, rows: 1, sent: 0, next: REFUSED };
++const retiredOf = (life: Life) => life.notes.flatMap(note => note.retired || []);
++
++describe('Firebase ៖ បើកវិញក្រោយផុតពេលដែលបង្កាន់ដៃលើ Server នៅមាន', () => {
++    const ages: [string, (row: any) => any][] = [['ចាស់ជាងរយៈរក្សាបង្កាន់ដៃ', row => ({ ...row, queuedAt: row.queuedAt - NATIVE_RECEIPT_RETENTION_MS - HOUR })], ['ម៉ោងមិនដឹងពេលសរសេរ', row => ({ ...row, queuedAt: 0 })]];
++    describe.each(ages)('%s', (_age, change) => {
++        it.each(PLAIN)('%s ➜ ដកចេញ ប្រាប់ម្ចាស់ការងារ មិនផ្ញើម្ដងទៀត ហើយទូរស័ព្ទសរសេរបាន', async (name) => {
++            const row = await left('firebase', writes[name], change), life = firebaseLife();
++            expect(await reopened(life)).toEqual(FREE);
++            expect(retiredOf(life).map(({ ops }) => ops)).toEqual([row.ops]);
++        });
++        it('historyRow ➜ គ្មាននរណាសម្រេច ➜ នៅចាក់សោ', async () => {
++            await left('firebase', writes.historyRow, change);
++            const life = firebaseLife();
++            expect(await reopened(life)).toEqual(LOCKED);
++            expect(retiredOf(life)).toEqual([]);
++        });
++    });
++
++    it.each([['ខ្លឹមសារខូច (hash មិនត្រូវ)', (row: any) => ({ ...row, ops: [{ ...row.ops[0], v: 9999 }] }), null],
++        ['បង្កាន់ដៃផ្ទុយ', (row: any) => row, { uid: UID, hash: 'f'.repeat(64), at: BIRTH }]])('%s ➜ នៅចាក់សោ ទោះជួរនោះមានអ្នកសម្រេច', async (_name, change, receipt) => {
++        await left('firebase', writes.rate, row => ({ ...change(row), queuedAt: row.queuedAt - NATIVE_RECEIPT_RETENTION_MS - HOUR }));
++        expect(await reopened(firebaseLife({ server: path => path.startsWith('zoew_write_receipts/') ? receipt : null }))).toEqual(LOCKED);
++    });
++
++    it('នៅក្នុងបង្អួច ➜ ផ្ញើម្ដងទៀតដូចធម្មតា (មិនដកចេញ)', async () => {
++        await left('firebase', writes.rate);
++        const life = firebaseLife();
++        expect(await reopened(life)).toEqual({ ...FREE, sent: 1 });
++        expect(retiredOf(life)).toEqual([]);
++    });
++});
++
++describe('Firebase ៖ ប្រតិបត្តិការ ledger ដែលភស្តុតាងបាត់ពីកំណត់ត្រា', () => {
++    const churned = { codDollar: 777, dodDollar: 66, totalCount: 55, op: 'op_other00000012', ops: Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['op_other000000' + String(i + 1).padStart(2, '0'), i + 1])) };
++    const serverOf = (write: RealWrite) => (path: string) => path === write.path ? write.path.split('/').length > 1 ? churned : { '2026-12': churned } : null;
++    it.each(LEDGER)('%s ➜ journal សម្អាតសម្រេច ➜ ដកចេញ មិនកាត់ប្រាក់ម្ដងទៀត', async (name) => {
++        const row = await left('firebase', writes[name]), life = firebaseLife({ server: serverOf(writes[name]) });
++        expect(await reopened(life)).toEqual(FREE);
++        expect(retiredOf(life)).toEqual([{ owner: 'cleanup', ops: row.ops }]);
++    });
++    it.each(LEDGER)('%s ៖ Server បដិសេធការអាន ➜ ដកចេញដូចគ្នា', async (name) => {
++        await left('firebase', writes[name]);
++        const life = firebaseLife({ server: path => path === writes[name].path ? new Response('{}', { status: 401 }) : null });
++        expect(await reopened(life)).toEqual(FREE);
++        expect(retiredOf(life).map(({ owner }) => owner)).toEqual(['cleanup']);
++    });
++    it('ការកែស្ថិតិដោយដៃ ➜ គ្មាននរណាសម្រេច ➜ នៅចាក់សោ', async () => {
++        await left('firebase', writes.statsAdjust);
++        expect(await reopened(firebaseLife({ server: serverOf(writes.statsAdjust) }))).toEqual(LOCKED);
++        localStorage.clear();
++        await left('firebase', writes.statsAdjust);
++        expect(await reopened(firebaseLife({ server: path => path === writes.statsAdjust.path ? new Response('{}', { status: 401 }) : null }))).toEqual(LOCKED);
++    });
++});
++
++const purgeAnswer = (row: any, outcome: string) => {
++    const [first] = boundedRegistryPurgeIntent(row.ops)!.receipts as any[];
++    return { ok: true, seq: 1, now: Date.now(), docs: [], purge: { v: 1, tenant: 'shop', actorUid: UID, opId: row.opId, hash: row.purgeHash, sourceId: boundedRegistryPurgeIntent(row.ops)!.sourceId,
++        generation: first.generation, deletedAt: first.deletedAt, rowBirth: first.rowBirth, rowCount: first.rowCount, outcome, proof: outcome === 'applied' ? 'operation' : 'none' } };
++};
++
++describe('Supabase', () => {
++    const answers = (row: any, reply?: (fn: string) => any) => (fn: string) => fn === 'zoe_purge_status_v1' ? purgeAnswer(row, 'unknown') : reply ? reply(fn) : { ok: true, docs: [], now: Date.now(), seq: 5 };
++    const states: [string, (row: any) => any][] = [
++        ['រង់ចាំវេនពេលកម្មវិធីបិទ (មិនធ្លាប់ផ្ញើ)', row => ({ ...row, stage: row.writeProtocol === 3 ? 'purge-queued' : 'unresolved', awaitingRecovery: true, sentAfter: 0 })],
++        ['ផ្ញើហើយ ចាស់ជាងបង្អួចឆ្លើយឡើងវិញ', row => ({ ...row, stage: 'sent', sentAfter: row.sentAfter - SB_OP_REPLAY_SAFE_MS - HOUR })],
++        ['ផ្ញើហើយ គ្មានពេលផ្ញើ', row => ({ ...row, stage: 'sent', sentAfter: 0 })],
++        ['មិនដឹងលទ្ធផលតាំងពីវគ្គមុន', row => row.writeProtocol === 3 ? { ...row, stage: 'sent', sentAfter: row.sentAfter - SB_OP_REPLAY_SAFE_MS - HOUR } : { ...row, stage: 'unresolved', uncertain: true }]
++    ];
++    describe.each(states)('%s', (_state, change) => {
++        it.each([...PLAIN, ...LEDGER])('%s ➜ ដកចេញ ប្រាប់ម្ចាស់ការងារ មិនផ្ញើម្ដងទៀត ហើយទូរស័ព្ទសរសេរបាន', async (name) => {
++            const row = await left('supabase', writes[name], change), life = supabaseLife({ rows: docsOf(writes[name]), write: answers(row) });
++            expect(await reopened(life)).toEqual(FREE);
++            expect(retiredOf(life).map(({ ops }) => ops)).toEqual([row.ops]);
++        });
++        it.each(HELD)('%s ➜ គ្មាននរណាសម្រេច ➜ នៅចាក់សោ', async (name) => {
++            await left('supabase', writes[name], change);
++            const life = supabaseLife({ rows: docsOf(writes[name]) });
++            expect(await reopened(life)).toEqual(LOCKED);
++            expect(retiredOf(life)).toEqual([]);
++        });
++    });
++
++    const late = (row: any) => row.writeProtocol === 3 ? purgeAnswer(row, 'unknown') : { conflict: true, docs: [], now: Date.now() + 2 * SB_OP_REPLAY_SAFE_MS, seq: 4 };
++    const refusals: [string, (row: any) => any][] = [['បដិសេធដោយមូលហេតុមិនស្គាល់', () => { throw new SbRpcError('statement timeout', '57014', 500, ''); }], ['ឆ្លើយថាប៉ះទង្គិច តែផុតបង្អួច', late]];
++    describe.each(refusals)('ផ្ញើម្ដងទៀតក្នុងបង្អួច ➜ Server %s', (_name, refuse) => {
++        it.each([...PLAIN, ...LEDGER, 'historyRow', 'statsAdjust'])('%s ➜ សាកម្ដង រួចដកចេញ · គ្មាននរណាសម្រេច ➜ ចាក់សោ', async (name) => {
++            const held = HELD.includes(name), row = await left('supabase', writes[name]);
++            let first = true;
++            const life = supabaseLife({ rows: docsOf(writes[name]), write: answers(row, () => { if (first) { first = false; return refuse(row); } return { ok: true, docs: [], now: Date.now(), seq: 5 }; }) });
++            expect(await reopened(life)).toEqual({ ...(held ? LOCKED : FREE), sent: 1 });
++            expect(retiredOf(life)).toHaveLength(held ? 0 : 1);
++        });
++    });
++    it('ប៉ះទង្គិចក្នុងបង្អួច = ភស្តុតាងថាមិនបានចុះ ➜ បិទធម្មតា មិនរាប់ជាដកចេញ', async () => {
++        await left('supabase', writes.cleanupDay);
++        const life = supabaseLife({ rows: docsOf(writes.cleanupDay), write: () => ({ conflict: true, docs: [], now: Date.now(), seq: 4 }) });
++        await life.settle();
++        expect([life.state().blocked, life.rows().length, retiredOf(life).length]).toEqual([0, 0, 0]);
++        life.close();
++    });
++
++    /** ចម្លើយដំបូងបាត់តាមផ្លូវ ហើយការសាកម្ដងទៀតត្រូវបដិសេធដោយមូលហេតុដែលមិនបញ្ជាក់អ្វី */
++    async function unclear(name: string) {
++        let calls = 0;
++        const life = supabaseLife({ rows: docsOf(writes[name]), write: fn => {
++            if (fn === 'zoe_purge_status_v1') throw new SbRpcError('statement timeout', '57014', 500, '');
++            if (++calls === 1) throw new SbNetworkError('reply lost');
++            if (calls === 2) throw new SbRpcError('statement timeout', '57014', 500, '');
++            return { ok: true, docs: [], now: Date.now(), seq: 5 };
++        } });
++        await life.settle();
++        let verdict = '';
++        void life.attempt(writes[name]).then(answer => { verdict = answer; });
++        await until(() => verdict !== '');
++        calls = 2;
++        const seen = [verdict, life.state().blocked, life.rows().length], later = life.attempt(next);
++        await life.settle();
++        return { life, seen: [...seen, await later] };
++    }
++    it.each([...PLAIN, 'historyRow'])('%s ៖ កំពុងប្រើ · មិនដឹងលទ្ធផល ➜ អ្នកហៅដឹង ហើយមានតែជួរគ្មានអ្នកសម្រេចទេ ដែលចាក់សោ', async (name) => {
++        const { life, seen } = await unclear(name);
++        expect(seen).toEqual(['unknown:write_recovery_pending', ...(HELD.includes(name) ? [1, 1, REFUSED] : [0, 0, 'sent'])]);
++        expect(retiredOf(life)).toEqual([]);
++        life.close();
++    });
++    it.each([...LEDGER, 'statsAdjust'])('%s ៖ កំពុងប្រើ · មិនដឹងលទ្ធផល ➜ អ្នកហៅដឹង ហើយបើកលើកក្រោយ ជួរមានអ្នកសម្រេចមិនចាក់សោ', async (name) => {
++        const { life, seen } = await unclear(name);
++        expect(seen).toEqual(['unknown:disconnect', 0, 1, 'sent']);
++        life.close();
++        expect(await reopened(supabaseLife({ rows: docsOf(writes[name]) }))).toEqual(HELD.includes(name) ? LOCKED : FREE);
++    });
++
++    it.each([['adapter គ្មានច្បាប់អ្នកសម្រេច', (row: any) => ({ ...row, stage: 'unresolved', awaitingRecovery: true, sentAfter: 0 }), { owned: false }],
++        ['ជួរជំនាន់ចាស់ (គ្មាន writeProtocol)', (row: any) => { const { writeProtocol: _old, ...rest } = row; return { ...rest, stage: 'sent' }; }, {}],
++        ['ហាងផ្សេងលើ Server', (row: any) => ({ ...row, stage: 'unresolved', awaitingRecovery: true, sentAfter: 0 }), { tenant: 'other' }]])('%s ➜ នៅចាក់សោ', async (_name, change, options) => {
++        await left('supabase', writes.rate, change);
++        const life = supabaseLife(options);
++        await life.settle();
++        expect([life.state().blocked, life.rows().length, life.sent.length, retiredOf(life).length]).toEqual([1, 1, 0, 0]);
++        life.close();
++    });
++
++    it('purge ៖ បរិបទខុស (hash) ➜ នៅចាក់សោ', async () => {
++        await left('supabase', writes.purge, row => ({ ...row, purgeHash: 'f'.repeat(64) }));
++        expect(await reopened(supabaseLife())).toEqual(LOCKED);
++    });
++    it('purge ៖ Server បញ្ជាក់ថាចប់ ➜ បិទធម្មតា មិនរាប់ជាដកចេញ', async () => {
++        const row = await left('supabase', writes.purge), life = supabaseLife({ write: fn => fn === 'zoe_purge_status_v1' ? purgeAnswer(row, 'applied') : { ok: true, docs: [], now: Date.now(), seq: 5 } });
++        expect(await reopened(life)).toEqual(FREE);
++        expect(retiredOf(life)).toEqual([]);
 +    });
 +});

@@ -17,9 +17,10 @@ export function healthPendingRow(): HealthRow {
     return { state: 'info', icon: '⏳', cls: 'health-row health-info', label: 'កំពុងពិនិត្យ…', detail: null };
 }
 
-export function healthWaitingRow(): HealthRow {
+export function healthWaitingRow(server = ''): HealthRow {
     return {
-        state: 'info', icon: '⏳', cls: 'health-row health-info', label: 'ស្ថានភាពទើបប្តូរ',
-        detail: 'App ពិនិត្យឡើងវិញដោយខ្លួនឯងក្នុង 30 វិនាទី — ចង់ដឹងភ្លាម ចុច «ពិនិត្យម្តងទៀត»'
+        state: 'info', icon: '⏳', cls: 'health-row health-info', label: server || 'ស្ថានភាពទើបប្តូរ',
+        detail: (server ? 'ភ្ជាប់ហើយ តែមិនទាន់ផ្ទៀងផ្ទាត់ · ' : '')
+            + 'App ពិនិត្យឡើងវិញដោយខ្លួនឯងក្នុង 30 វិនាទី — ចង់ដឹងភ្លាម ចុច «ពិនិត្យម្តងទៀត»'
     };
 }

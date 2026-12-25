@@ -1,0 +1,1035 @@
+diff --git a/ZoeW/src/app/components/AppLockScreen.tsx b/ZoeW/src/app/components/AppLockScreen.tsx
+index 2a53419..5b40bd3 100644
+--- a/ZoeW/src/app/components/AppLockScreen.tsx
++++ b/ZoeW/src/app/components/AppLockScreen.tsx
+@@ -30,6 +30,19 @@ function SessionVerificationCard({ expired }: { expired: boolean }) {
+     );
+ }
+ 
++function ForgotPinCard({ message }: { message: string }) {
++    return (
++        <div className="app-lock-card" data-forgot-pin>
++            <div className="app-lock-icon">🔑</div>
++            <h2 className="app-lock-title">លុប PIN ហើយចាកចេញ?</h2>
++            <p className="app-lock-note" style={{ whiteSpace: 'pre-line', textAlign: 'left' }}>{'· ទិន្នន័យអាជីវកម្មមិនរងផលទេ\n· ត្រូវចូលប្រព័ន្ធម្តងទៀតដោយគណនី និងពាក្យសម្ងាត់\n· Login ZTO និង API ដែលរក្សាទុកដោយ PIN នេះ ត្រូវកំណត់ម្តងទៀត\n· ការងារ Sign ដែលមិនទាន់ផ្ញើ អានបានតែដោយ PIN ចាស់'}</p>
++            <button type="button" className="app-lock-submit" id="appLockForgetBackBtn" ref={refTo('appLockForgetBackBtn')} onClick={onAct('askForgetAppLockPin', { args: [false] })}>ត្រឡប់ក្រោយ</button>
++            <div className="app-lock-msg">{message}</div>
++            <button type="button" className="app-lock-forgot" id="appLockForgetYesBtn" onClick={onAct("forgetAppLockPin")}>លុប PIN ហើយចាកចេញ</button>
++        </div>
++    );
++}
++
+ export function AppLockScreen() {
+     const pinOpen = useStoreValue(viewState, (s) => s.appLockOpen);
+     const verifying = useStoreValue(firebaseState, sessionVerificationRequired);
+@@ -38,10 +51,12 @@ export function AppLockScreen() {
+     const message = useStoreValue(viewState, (s) => s.appLockMessage);
+     const biometricVisible = useStoreValue(viewState, (s) => s.appLockBiometricVisible);
+     const busy = useStoreValue(securityState, (s) => s.appLockBusy);
++    const forgetAsked = useStoreValue(viewState, (s) => s.appLockForgetAsked) && !verifying;
+     return (
+         <div className={open ? 'app-lock is-open' : 'app-lock'} id="appLockScreen" aria-hidden={open ? 'false' : 'true'}>
+             {verifying && <SessionVerificationCard expired={expired} />}
+-            <div className={verifying ? 'app-lock-card hidden' : 'app-lock-card'}>
++            {forgetAsked && <ForgotPinCard message={message} />}
++            <div className={verifying || forgetAsked ? 'app-lock-card hidden' : 'app-lock-card'}>
+                 <div className="app-lock-icon">🔒</div>
+                 <h2 className="app-lock-title">ZoeW ត្រូវបានចាក់សោ</h2>
+                 <p className="app-lock-note">សូមវាយលេខកូដ PIN ឬស្កេនក្រយៅដៃ/មុខ ដើម្បីបន្តប្រើប្រាស់។ ការចងចាំការចូលប្រព័ន្ធ ៤ ម៉ោង នៅដដែល។</p>
+@@ -67,7 +82,7 @@ export function AppLockScreen() {
+                     <BiometricLabel busy={busy} />
+                 </button>
+                 <div className="app-lock-msg" id="appLockMsg">{message}</div>
+-                <button type="button" className="app-lock-forgot" onClick={onAct("forgetAppLockPin")}>ភ្លេច PIN? — ចាកចេញ រួចចូលប្រព័ន្ធសាជាថ្មី</button>
++                <button type="button" className="app-lock-forgot" onClick={onAct("askForgetAppLockPin")}>ភ្លេច PIN? — ចាកចេញ រួចចូលប្រព័ន្ធសាជាថ្មី</button>
+             </div>
+         </div>
+     );
+diff --git a/ZoeW/src/app/refs.ts b/ZoeW/src/app/refs.ts
+index 98b19d5..0642bf6 100644
+--- a/ZoeW/src/app/refs.ts
++++ b/ZoeW/src/app/refs.ts
+@@ -3,6 +3,7 @@ import { commitNow } from './flush';
+ export const REF_NAMES = [
+     'activationKeyInput',
+     'appLockPinInput',
++    'appLockForgetBackBtn',
+     'askCancelBtn',
+     'appPages',
+     'batchBarcodeInput',
+diff --git a/ZoeW/src/core/action-registry.ts b/ZoeW/src/core/action-registry.ts
+index 8b1d907..665adc0 100644
+--- a/ZoeW/src/core/action-registry.ts
++++ b/ZoeW/src/core/action-registry.ts
+@@ -1,7 +1,7 @@
+ import { openZtoPalmSign } from '../features/zto-palm-sign';
+ import { explainZtoReopenLock, explainZtoRestoreBlock } from '../features/zto-final-marks';
+ import { cancelLogout, confirmLogout, promptLogout, drawerAuthFlow, drawerBiometricFlow, drawerConfigFlow, drawerCustomerTableFlow, drawerLockerSettingsFlow, drawerLookupApiFlow, submitLoginForm, toggleDrawerGroup } from './actions';
+-import { drawerAppLockFlow, forgetAppLockPin, runAppLockBiometric, submitAppLockForm } from '../features/app-lock';
++import { askForgetAppLockPin, drawerAppLockFlow, forgetAppLockPin, runAppLockBiometric, submitAppLockForm } from '../features/app-lock';
+ import { logoutApp } from '../features/auth';
+ import { retrySessionVerification } from '../features/session';
+ import { backToLoginForm, openRegisterForm, openResetPasswordForm, submitRegisterForm, submitResetPasswordForm } from '../features/account';
+@@ -62,6 +62,7 @@ export const ACTION_REGISTRY: Record<string, (...args: any[]) => any> = Object.f
+     submitZtoPalmLogin,
+     applySetupLinkFromInput,
+     applySheetImportHeaderRow,
++    askForgetAppLockPin,
+     backToLoginForm,
+     cancelApkUpdate,
+     cancelLocationChange,
+diff --git a/ZoeW/src/core/rtdb-key.ts b/ZoeW/src/core/rtdb-key.ts
+index 74214df..4951db5 100644
+--- a/ZoeW/src/core/rtdb-key.ts
++++ b/ZoeW/src/core/rtdb-key.ts
+@@ -19,6 +19,8 @@ export function isValidKey(key) {
+ }
+ 
+ export function tryParseInt(str) {
++    const first = str.charCodeAt(0);
++    if (first > 57 || first < 45) return null;
+     if (INTEGER_REGEXP.test(str)) {
+         const n = Number(str);
+         if (n >= -2147483648 && n <= 2147483647) return n;
+diff --git a/ZoeW/src/core/runtime.ts b/ZoeW/src/core/runtime.ts
+index 4f3ef73..d1a7dcc 100644
+--- a/ZoeW/src/core/runtime.ts
++++ b/ZoeW/src/core/runtime.ts
+@@ -6,6 +6,7 @@ export const ACTION_ALLOWLIST = [
+     "submitZtoPalmLogin",
+     "applySetupLinkFromInput",
+     "applySheetImportHeaderRow",
++    "askForgetAppLockPin",
+     "backToLoginForm",
+     "cancelApkUpdate",
+     "cancelLocationChange",
+diff --git a/ZoeW/src/core/session-verification.ts b/ZoeW/src/core/session-verification.ts
+index 7f02624..bd74af6 100644
+--- a/ZoeW/src/core/session-verification.ts
++++ b/ZoeW/src/core/session-verification.ts
+@@ -5,7 +5,7 @@ import { loginBackendScope } from '../features/login-memory';
+ 
+ const SIGNED_OUT_ACTIONS = [
+     'submitLoginForm', 'toggleRememberPassword', 'openRegisterForm', 'openResetPasswordForm', 'submitRegisterForm', 'submitResetPasswordForm', 'backToLoginForm',
+-    'logoutApp', 'promptLogout', 'confirmLogout', 'cancelLogout', 'forgetAppLockPin',
++    'logoutApp', 'promptLogout', 'confirmLogout', 'cancelLogout', 'askForgetAppLockPin', 'forgetAppLockPin',
+     'submitSecurityPinForm', 'verifySecurityPin', 'runBiometricUnlock', 'cancelPinEntryFlow', 'saveNewSecurityPin', 'cancelPinSetupFlow',
+     'connectPendingSetupLink', 'applySetupLinkFromInput', 'openConfigQrScanner', 'closeConfigQrScanner', 'decodeConfigQrImage',
+     'toggleConfigManual', 'selectConfigBackend', 'saveFirebaseConfig', 'closeModal'
+diff --git a/ZoeW/src/core/view-state.ts b/ZoeW/src/core/view-state.ts
+index 7e2ec7e..7e3a3f7 100644
+--- a/ZoeW/src/core/view-state.ts
++++ b/ZoeW/src/core/view-state.ts
+@@ -40,6 +40,7 @@ export interface ViewState {
+     loginMode: 'login' | 'register' | 'reset';
+ 
+     appLockOpen: boolean;
++    appLockForgetAsked: boolean;
+     appLockMessage: string;
+     appLockToggleText: string;
+     appLockToggleOn: boolean;
+@@ -170,6 +171,7 @@ export const viewState = createStore<ViewState>('viewState', {
+     loginMode: 'login',
+ 
+     appLockOpen: false,
++    appLockForgetAsked: false,
+     appLockMessage: '',
+     appLockToggleText: 'បិទ',
+     appLockToggleOn: false,
+diff --git a/ZoeW/src/features/app-lock.ts b/ZoeW/src/features/app-lock.ts
+index 5775f52..1da5871 100644
+--- a/ZoeW/src/features/app-lock.ts
++++ b/ZoeW/src/features/app-lock.ts
+@@ -127,6 +127,7 @@ export function showAppLockScreen(keepSessionFlag?) {
+     securityState.appIsLocked = true;
+     if (keepSessionFlag !== true) clearAppUnlockedForSession();
+     viewState.appLockOpen = true;
++    viewState.appLockForgetAsked = false;
+     setAppLockMsg('');
+     setAppLockBusy(false);
+     refreshAppLockUi();
+@@ -142,6 +143,7 @@ export function hideAppLockScreen() {
+     securityState.appIsLocked = false;
+     securityState.appLockVeiled = false;
+     viewState.appLockOpen = false;
++    viewState.appLockForgetAsked = false;
+     setFieldValue('appLockPinInput', '');
+     setAppLockMsg('');
+     setAppLockBusy(false);
+@@ -260,10 +262,21 @@ export async function runAppLockBiometric(silent?) {
+ 
+ export const APP_LOCK_SIGN_OUT_MS = 15000;
+ 
++function appLockLogoutUnderWay() {
++    return !!appLockLogoutOwner && !appLockLogoutOwner.late && appLockLogoutOwner.auth === firebaseState.auth && appLockLogoutOwner.sdk === firebaseState.fb
++        && appLockLogoutOwner.uid === firebaseState.auth?.currentUser?.uid && appLockLogoutOwner.authGeneration === firebaseState.authGeneration;
++}
++
++export function askForgetAppLockPin(asked = true) {
++    if (asked && appLockLogoutUnderWay()) return;
++    viewState.appLockForgetAsked = asked;
++    if (asked) focusField('appLockForgetBackBtn');
++    else focusField('appLockPinInput', appLockPinFocus());
++}
++
+ export function forgetAppLockPin() {
+-    if (appLockLogoutOwner && !appLockLogoutOwner.late && appLockLogoutOwner.auth === firebaseState.auth && appLockLogoutOwner.sdk === firebaseState.fb
+-        && appLockLogoutOwner.uid === firebaseState.auth?.currentUser?.uid && appLockLogoutOwner.authGeneration === firebaseState.authGeneration) return;
+-    if (!confirm('លុប Security PIN នៃឧបករណ៍នេះ រួចចាកចេញពីប្រព័ន្ធ?\n\n· ទិន្នន័យអាជីវកម្មមិនរងផលទេ\n· អ្នកនឹងត្រូវចូលប្រព័ន្ធដោយអ៊ីមែល និងពាក្យសម្ងាត់ម្តងទៀត\n· ការតភ្ជាប់ដែលអ៊ិនគ្រីបដោយ PIN ចាស់ ត្រូវកំណត់ថ្មី')) return;
++    viewState.appLockForgetAsked = false;
++    if (appLockLogoutUnderWay()) return;
+     const signedInUid = firebaseState.auth?.currentUser?.uid;
+     if (signedInUid) clearRememberedSession(false);
+     const intentDurable = !signedInUid || localLogoutIntent.note(loginBackendScope(), signedInUid);
+diff --git a/ZoeW/src/features/biometric.ts b/ZoeW/src/features/biometric.ts
+index c61c3c4..b98fbf1 100644
+--- a/ZoeW/src/features/biometric.ts
++++ b/ZoeW/src/features/biometric.ts
+@@ -5,6 +5,7 @@ import { BIOMETRIC_STORAGE_KEY } from '../core/storage-keys';
+ import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
+ import { capturePinFlow, completePinUnlock, requestPinBeforeConfig } from './pin';
+ import { verifyStoredPin } from '../services/crypto';
++import { askInApp } from '../ui/ask';
+ import { showToast } from '../ui/toast';
+ import { isNativeApp } from '../platform/native';
+ 
+@@ -267,9 +268,9 @@ export async function startBiometricEnrollment(verifiedPin) {
+     }
+ }
+ 
+-export function toggleBiometricUnlock() {
++export async function toggleBiometricUnlock() {
+     if (isBiometricEnabled()) {
+-        if (!confirm('បិទការចូលដោយក្រយៅដៃ ឬមុខ? អ្នកនឹងត្រូវវាយលេខកូដ PIN ដូចមុនវិញ។')) return;
++        if (!await askInApp('បិទការចូលដោយក្រយៅដៃ ឬមុខ?\n\nអ្នកនឹងត្រូវវាយលេខកូដ PIN ដូចមុនវិញ។', '🔒 បិទ', isBiometricEnabled)) return;
+         if (!clearBiometricRecord()) {
+             showToast('❌ មិនអាចបិទការចូលដោយក្រយៅដៃ ឬមុខបានទេ — ការកំណត់នៅដដែល។');
+             return;
+diff --git a/ZoeW/src/features/license.ts b/ZoeW/src/features/license.ts
+index ba40403..46a146e 100644
+--- a/ZoeW/src/features/license.ts
++++ b/ZoeW/src/features/license.ts
+@@ -14,6 +14,7 @@ import { noteLicenseExpiry, refreshShopExpiryView, shopExpiryWantsLicenseCheck }
+ import { armSessionExpiryCheck } from './session';
+ import { dbListenersBelongToSession, initDatabaseListeners } from '../services/db-listeners';
+ import { withTimeout } from '../services/network';
++import { askInApp } from '../ui/ask';
+ import { closeModal, openModalHelper } from '../ui/modal';
+ import { showLiveToast, showToast } from '../ui/toast';
+ 
+@@ -214,8 +215,7 @@ export async function repairSeatEnrollmentIdentity() {
+         const inspection = await withTimeout(ZoeLicense.inspectSeatIdentity(keyString, LICENSE_APP_CODE), 20000, 'Identity inspection timed out');
+         if (!current()) return;
+         if (!inspection?.valid || !inspection.repairToken || typeof inspection.keyId !== 'string') throw new Error('repair-unverified');
+-        const approved = confirm('ជំនួសកូនសោដែលខូចសម្រាប់អាជ្ញាប័ណ្ណ ' + inspection.keyId + ' នៅលើឧបករណ៍នេះ?\nកូនសោថ្មីត្រូវចុះឈ្មោះឡើងវិញ និងទទួលការយល់ព្រមពីអ្នកលក់។ អ្នកលក់ត្រូវដោះកៅអីចាស់បើចាំបាច់។ ការជួសជុលនេះមិនផ្ដល់សិទ្ធិប្រើប្រាស់ទេ ហើយមិនប៉ះពាល់ទិន្នន័យអាជីវកម្មឡើយ។');
+-        if (!current() || !approved) return;
++        if (!await askInApp('ជំនួសកូនសោដែលខូចសម្រាប់អាជ្ញាប័ណ្ណ ' + inspection.keyId + ' នៅលើឧបករណ៍នេះ?\n\nកូនសោថ្មីត្រូវចុះឈ្មោះឡើងវិញ និងទទួលការយល់ព្រមពីអ្នកលក់។ អ្នកលក់ត្រូវដោះកៅអីចាស់បើចាំបាច់។ ការជួសជុលនេះមិនផ្ដល់សិទ្ធិប្រើប្រាស់ទេ ហើយមិនប៉ះពាល់ទិន្នន័យអាជីវកម្មឡើយ។', '🔧 ជំនួសកូនសោ', current)) return;
+         const result = await withTimeout(ZoeLicense.repairSeatIdentity(inspection.repairToken, current), 20000, 'Identity repair timed out');
+         if (!current()) return;
+         if (!result?.valid) throw new Error('repair-refused');
+diff --git a/ZoeW/src/features/stats-modals.ts b/ZoeW/src/features/stats-modals.ts
+index 581b5c3..6cf2a03 100644
+--- a/ZoeW/src/features/stats-modals.ts
++++ b/ZoeW/src/features/stats-modals.ts
+@@ -13,6 +13,7 @@ import { collectedValueIsMeasurable, collectedValueOf, uncollectedValueByDate }
+ import { statsCount, statsMoney } from './monthly-report';
+ import { dbListenerViewIsStale, emptyViewMessage, requestDailyArchive } from '../services/db-listeners';
+ import { dailyArchiveNote, dailyScopeLoaded, watchDailyArchive } from '../services/daily-window';
++import { askInApp } from '../ui/ask';
+ import { refreshCurrentHistoryView } from '../ui/history-refresh';
+ import { closeModal, openModalHelper } from '../ui/modal';
+ import { buildCollectedCardItem, buildStatCardItem } from '../ui/modal-stack';
+@@ -37,7 +38,11 @@ export function openManualAdjustModal() {
+     openModalHelper('manualAdjustModal');
+ }
+ 
+-export function submitManualAdjustment() {
++function manualAdjustTyped() {
++    return [fieldValue('manualDateInput'), fieldValue('manualCodChangeInput'), fieldValue('manualDodChangeInput'), fieldValue('manualCountChangeInput')].join('\n');
++}
++
++export async function submitManualAdjustment(oldMonthAgreed = '') {
+     if (viewState.manualAdjustBusy) return;
+     const blocked = moneyEditBlockText();
+     if (blocked) { showToast(blocked); return; }
+@@ -110,7 +115,10 @@ export function submitManualAdjustment() {
+             showToast("⏳ ស្ថិតិប្រចាំខែមិនទាន់ Sync — សូមរង់ចាំបន្តិច ហើយកែម្ដងទៀត។");
+             return;
+         }
+-        if (!confirm("⚠️ ខែ " + adjYmKey + " ចាស់ជាង ៣ ខែដែលសរុបប្រចាំខែរក្សាទុក ➜ ការកែប្រែរក្សាទុកតែក្នុងស្ថិតិថ្ងៃ " + dateVal + " (របាយការណ៍ប្រចាំខែគណនាពីថ្ងៃ)។ តើអ្នកចង់បន្តទេ?")) {
++        const typed = manualAdjustTyped();
++        if (oldMonthAgreed !== typed) {
++            if (await askInApp("ខែ " + adjYmKey + " ចាស់ជាង ៣ ខែដែលសរុបប្រចាំខែរក្សាទុក ➜ ការកែប្រែរក្សាទុកតែក្នុងស្ថិតិថ្ងៃ " + dateVal + " (របាយការណ៍ប្រចាំខែគណនាពីថ្ងៃ)។ តើអ្នកចង់បន្តទេ?", '✅ បន្ត',
++                () => modalIsOpen('manualAdjustModal') && manualAdjustTyped() === typed)) await submitManualAdjustment(typed);
+             return;
+         }
+     }
+@@ -210,7 +218,8 @@ export async function renameShopDevice(closer) {
+     const named = shopDeviceNameOf(key);
+     const typed = prompt('ឈ្មោះទូរស័ព្ទ «' + current.name + '» (យ៉ាងច្រើន ' + SHOP_DEVICE_LABEL_MAX + ' តួ · ទុកទទេ ➜ បង្ហាញម៉ូដែល)៖', named ? named.label : '');
+     if (typed === null) return;
+-    if (!shopDeviceLabelText(typed) && named && named.label && !confirm('លុបឈ្មោះ «' + named.label + '» ហើយបង្ហាញម៉ូដែលវិញ?')) return;
++    if (!shopDeviceLabelText(typed) && named && named.label
++        && !await askInApp('លុបឈ្មោះ «' + named.label + '» ហើយបង្ហាញម៉ូដែលវិញ?', '🗑️ លុបឈ្មោះ', () => shopDeviceNameOf(key)?.label === named.label)) return;
+     shopDeviceLabelSaving.closer = key;
+     let result;
+     try {
+diff --git a/ZoeW/src/services/supabase-rtdb.ts b/ZoeW/src/services/supabase-rtdb.ts
+index d11064f..001675f 100644
+--- a/ZoeW/src/services/supabase-rtdb.ts
++++ b/ZoeW/src/services/supabase-rtdb.ts
+@@ -129,13 +129,12 @@ export function toCanonical(value, where, depth?) {
+     const kind = typeof value;
+     if (kind === 'number') {
+         if (!Number.isFinite(value)) throw new Error('Value contains NaN or Infinity in property \'' + where + '\'');
+-        return value;
++        return value || 0;
+     }
+     if (kind === 'string' || kind === 'boolean') return value;
+     if (kind !== 'object') throw new Error('Value contains a ' + kind + ' in property \'' + where + '\'');
+     const out = Object.create(null);
+-    const keys = Array.isArray(value) ? value.map((_, i) => String(i)) : Object.keys(value);
+-    for (const key of keys) {
++    for (const key of Object.keys(value)) {
+         if (!isValidKey(key)) throw new Error('Invalid key "' + key + '" in property \'' + where + '\'');
+         const child = toCanonical(value[key], where + '/' + key, level + 1);
+         if (child !== null) out[key] = child;
+@@ -151,7 +150,9 @@ export function exportVal(node) {
+     let maxKey = 0;
+     let allIntegerKeys = true;
+     for (const key of keys) {
+-        Object.defineProperty(obj, key, { value: exportVal(node[key]), enumerable: true, writable: true, configurable: true });
++        const child = exportVal(node[key]);
++        if (key === '__proto__') Object.defineProperty(obj, key, { value: child, enumerable: true, writable: true, configurable: true });
++        else obj[key] = child;
+         numKeys++;
+         if (allIntegerKeys && ARRAY_KEY_RE.test(key)) maxKey = Math.max(maxKey, Number(key));
+         else allIntegerKeys = false;
+@@ -188,6 +189,14 @@ export function setAt(node, segs, value) {
+     return Object.keys(base).length ? base : null;
+ }
+ 
++function sameNode(a, b) {
++    if (a === b) return true;
++    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
++    const keys = Object.keys(a);
++    return keys.length === Object.keys(b).length
++        && keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && sameNode(a[key], b[key]));
++}
++
+ function cloneCanonical(node) {
+     return node === null || typeof node !== 'object' ? node : JSON.parse(JSON.stringify(node));
+ }
+@@ -235,7 +244,7 @@ class SbSnapshot {
+         this._node = node === undefined ? null : node;
+     }
+     val() {
+-        return exportVal(cloneCanonical(this._node));
++        return exportVal(this._node);
+     }
+     exportVal() {
+         return this.val();
+@@ -749,7 +758,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
+         let docs = target.get(root);
+         const entry = docs && docs.get(key);
+         if (entry && seq < entry.s) return false;
+-        if (entry && seq === entry.s && seq > 0 && canonicalJson(entry.v) === canonicalJson(value)) return false;
++        if (entry && seq === entry.s && seq > 0 && sameNode(entry.v, value)) return false;
+         if (!docs) { docs = new Map(); target.set(root, docs); }
+         if (value === null) docs.set(key, { v: null, s: seq });
+         else docs.set(key, { v: value, s: seq });
+@@ -819,11 +828,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
+     const fireListener = (l, getDoc?) => {
+         if (closed || !ready || l.cancelled || !listeners.has(l)) return;
+         const node = sbRangeNode(valueAt(l.path, getDoc), l.range);
+-        const json = canonicalJson(node);
+-        if (l.fired && json === l.last) return;
++        if (l.fired && sameNode(node, l.last)) return;
+         l.fired = true;
+-        l.last = json;
+-        try { l.cb(new SbSnapshot(l.ref, cloneCanonical(node))); } catch (e) { hooks.onListenerError(e); }
++        l.last = node;
++        try { l.cb(new SbSnapshot(l.ref, node)); } catch (e) { hooks.onListenerError(e); }
+     };
+ 
+     const notify = () => {
+@@ -1043,6 +1051,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
+                         || !Object.prototype.hasOwnProperty.call(doc, 'v') || canonicalJson(doc.v) !== canonicalJson(expected.get(key))) return true;
+                     seen.add(key); return false;
+                 })) throw new SbRpcError('purge effects unreadable', 'bad_response', 0, '');
++            } else if (!readOnly && proof.proof === 'operation' && data.replayed !== true) {
++                data.docs = rowOps.filter(op => op.v === null).map(op => ({ r: op.p[0], k: op.p[1], v: null, s: data.seq }));
+             }
+             if (!closed && epoch === sessionEpoch && row.scope === authScope && row.topic === tenantTopic) noteServerTime(data.now, t0, wallStarted);
+         } catch (error) {
+diff --git a/tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts b/tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts
+index 68d61b2..e87fe58 100644
+--- a/tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts
++++ b/tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts
+@@ -26,7 +26,7 @@ const loginCalls = vi.hoisted(() => ({ count: 0 }));
+ vi.mock('../../../../ZoeW/src/features/session', async original => ({ ...await original<any>(),
+     clearRememberedSession: vi.fn(), showLoginModalWithPrefill: () => { loginCalls.count++; setModalDisplay('loginModal', 'flex'); }
+ }));
+-import { APP_LOCK_SIGN_OUT_MS, completeAppUnlock, forgetAppLockPin, noteAppLockAway, noteAppLockExcuse, relockAppAfterAway, showAppLockScreen, verifyAppLockPin } from '../../../../ZoeW/src/features/app-lock';
++import { APP_LOCK_SIGN_OUT_MS, askForgetAppLockPin, completeAppUnlock, forgetAppLockPin, noteAppLockAway, noteAppLockExcuse, relockAppAfterAway, showAppLockScreen, verifyAppLockPin } from '../../../../ZoeW/src/features/app-lock';
+ 
+ function deferred<T>() { let resolve!: (v: T) => void; let reject!: (e: Error) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
+ const turns = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+@@ -46,13 +46,24 @@ beforeEach(() => {
+     firebaseState.sessionExpiryCheck = 'live';
+     refTo('appLockPinInput')(document.createElement('input')); registerModalMeta('loginModal', {}); setModalDisplay('loginModal', 'none');
+     cryptoCalls.derive.mockReset().mockResolvedValue({ type: 'secret' });
+-    cryptoCalls.remember.mockReset().mockResolvedValue(true); vi.stubGlobal('confirm', () => true);
++    cryptoCalls.remember.mockReset().mockResolvedValue(true); questions = 0;
++    vi.stubGlobal('confirm', () => { throw new Error('browser question'); });
+ });
+ afterEach(() => { unmount(); refTo('appLockPinInput')(null); setModalDisplay('loginModal', 'none'); unregisterModalMeta('loginModal'); vi.unstubAllGlobals(); });
+ 
++let questions = 0;
++/** ដូចមនុស្សចុច ៖ «ភ្លេច PIN?» ➜ «លុប PIN ហើយចាកចេញ» · រាប់ថាសំណួរបើកប៉ុន្មានដង */
++function pressForget() {
++    askForgetAppLockPin();
++    if (!viewState.appLockForgetAsked) return;
++    questions++;
++    forgetAppLockPin();
++    expect(viewState.appLockForgetAsked).toBe(false);
++}
++
+ it.each(['success', 'failure'])('F01៖ ភ្លេច PIN រក្សាស្រទាប់គ្រប រហូត logout %s', async outcome => {
+     const pending = deferred<void>(); firebaseState.fb.signOut = vi.fn(() => pending.promise);
+-    showAppLockScreen(); forgetAppLockPin(); await turns();
++    showAppLockScreen(); pressForget(); await turns();
+     expect(securityState.appIsLocked || modalIsOpen('loginModal')).toBe(true);
+     expect(viewState.appLockOpen || modalIsOpen('loginModal')).toBe(true);
+     if (outcome === 'success') { firebaseState.auth.currentUser = null; pending.resolve(); } else pending.reject(new Error('synthetic logout failure'));
+@@ -63,7 +74,7 @@ it.each(['success', 'failure'])('F01៖ ភ្លេច PIN រក្សាស
+ });
+ it('F01៖ callback ចាស់មិនបិទសោថ្មី ក្រោយ auth ផ្លាស់', async () => {
+     const pending = deferred<void>(); firebaseState.fb.signOut = vi.fn(() => pending.promise);
+-    showAppLockScreen(); forgetAppLockPin();
++    showAppLockScreen(); pressForget();
+     firebaseState.authGeneration++; firebaseState.auth = { currentUser: { uid: 'shop-b' } } as any;
+     appLocalStore.setItem('zoew_security_pin_hash', 'pin:current'); showAppLockScreen();
+     pending.resolve(); await turns(); expect(securityState.appIsLocked).toBe(true); expect(modalIsOpen('loginModal')).toBe(false);
+@@ -73,57 +84,55 @@ it.each([
+     { session: 'generation', outcome: 'success' }, { session: 'generation', outcome: 'failure' }
+ ])('F01 integration៖ $session / old $outcome មិនទប់ logout ថ្មី ឬបិទសោរបស់វា', async ({ session, outcome }) => {
+     const old = deferred<void>(), next = deferred<void>();
+-    const confirmPinRemoval = vi.fn(() => true); vi.stubGlobal('confirm', confirmPinRemoval);
+     const oldSignOut = vi.fn().mockImplementationOnce(() => old.promise).mockImplementation(() => next.promise); firebaseState.fb.signOut = oldSignOut;
+     const nextAuth = session === 'replacement' ? { currentUser: { uid: 'shop-b' } as any } : firebaseState.auth;
+     const nextSignOut = session === 'replacement' ? vi.fn(() => next.promise) : oldSignOut;
+     try {
+-        showAppLockScreen(); forgetAppLockPin(); await turns(); forgetAppLockPin(); await turns();
+-        expect(oldSignOut).toHaveBeenCalledOnce(); expect(confirmPinRemoval).toHaveBeenCalledOnce();
++        showAppLockScreen(); pressForget(); await turns(); pressForget(); await turns();
++        expect(oldSignOut).toHaveBeenCalledOnce(); expect(questions).toBe(1);
+         firebaseState.authGeneration++;
+         if (session === 'replacement') { firebaseState.auth = nextAuth as any; firebaseState.fb = { signOut: nextSignOut } as any; }
+-        appLocalStore.setItem('zoew_security_pin_hash', 'pin:replacement'); showAppLockScreen(); forgetAppLockPin(); await turns();
++        appLocalStore.setItem('zoew_security_pin_hash', 'pin:replacement'); showAppLockScreen(); pressForget(); await turns();
+         const expectedCalls = session === 'replacement' ? 1 : 2;
+-        expect(nextSignOut).toHaveBeenCalledTimes(expectedCalls); expect(nextSignOut).toHaveBeenLastCalledWith(nextAuth); expect(confirmPinRemoval).toHaveBeenCalledTimes(2);
++        expect(nextSignOut).toHaveBeenCalledTimes(expectedCalls); expect(nextSignOut).toHaveBeenLastCalledWith(nextAuth); expect(questions).toBe(2);
+         expect(appLocalStore.getItem('zoew_security_pin_hash')).toBeNull(); expect(securityState.appLockBusy).toBe(true);
+         if (outcome === 'success') old.resolve(); else old.reject(new Error('synthetic old-session signout failure'));
+         await turns();
+         expect(securityState.appIsLocked).toBe(true); expect(viewState.appLockOpen).toBe(true); expect(modalIsOpen('loginModal')).toBe(false);
+-        expect(securityState.appLockBusy).toBe(true); forgetAppLockPin(); await turns(); expect(nextSignOut).toHaveBeenCalledTimes(expectedCalls);
++        expect(securityState.appLockBusy).toBe(true); pressForget(); await turns(); expect(nextSignOut).toHaveBeenCalledTimes(expectedCalls);
+         nextAuth.currentUser = null; next.resolve(); await turns();
+         expect(modalIsOpen('loginModal')).toBe(true); expect(securityState.appIsLocked).toBe(false); expect(securityState.appLockBusy).toBe(false);
+     } finally { old.resolve(); next.resolve(); await turns(); }
+ });
+ it('F01 integration control៖ same UID/user object ថ្មី នៅ epoch ដដែល មិនបង្កើត logout ស្ទួន', async () => {
+     const pending = deferred<void>(), signOut = vi.fn(() => pending.promise); firebaseState.fb.signOut = signOut;
+-    const confirmPinRemoval = vi.fn(() => true); vi.stubGlobal('confirm', confirmPinRemoval);
+     try {
+-        showAppLockScreen(); forgetAppLockPin(); await turns();
++        showAppLockScreen(); pressForget(); await turns();
+         setPartialBackendFixtureValue(firebaseState.auth, "currentUser", { uid: firebaseState.auth.currentUser.uid });
+-        forgetAppLockPin(); await turns(); expect(signOut).toHaveBeenCalledOnce(); expect(confirmPinRemoval).toHaveBeenCalledOnce();
++        pressForget(); await turns(); expect(signOut).toHaveBeenCalledOnce(); expect(questions).toBe(1);
+         firebaseState.auth.currentUser = null; pending.resolve(); await turns(); expect(modalIsOpen('loginModal')).toBe(true);
+     } finally { pending.resolve(); await turns(); }
+ });
+ it.each(['success', 'failure'])('F01 integration៖ same UID/user object ថ្មី នៅ epoch ដដែល បញ្ចប់ $0 រួចអាច retry ក្រោម veil', async outcome => {
+     const pending = deferred<void>(), signOut = vi.fn(() => pending.promise); firebaseState.fb.signOut = signOut;
+     try {
+-        showAppLockScreen(); forgetAppLockPin(); await turns();
++        showAppLockScreen(); pressForget(); await turns();
+         setPartialBackendFixtureValue(firebaseState.auth, "currentUser", { uid: firebaseState.auth.currentUser.uid });
+-        forgetAppLockPin(); await turns(); expect(signOut).toHaveBeenCalledOnce();
++        pressForget(); await turns(); expect(signOut).toHaveBeenCalledOnce();
+         if (outcome === 'success') pending.resolve(); else pending.reject(new Error('synthetic same-session signout failure'));
+         await turns();
+         expect(securityState.appLockBusy).toBe(false); expect(securityState.appIsLocked).toBe(true);
+         expect(viewState.appLockOpen).toBe(true); expect(viewState.appLockMessage).not.toBe(''); expect(modalIsOpen('loginModal')).toBe(false);
+         const retry = deferred<void>(); firebaseState.fb.signOut = vi.fn(() => retry.promise);
+         try {
+-            forgetAppLockPin(); await turns(); expect(firebaseState.fb.signOut).toHaveBeenCalledOnce(); expect(securityState.appLockBusy).toBe(true);
++            pressForget(); await turns(); expect(firebaseState.fb.signOut).toHaveBeenCalledOnce(); expect(securityState.appLockBusy).toBe(true);
+         } finally { retry.resolve(); await turns(); }
+     } finally { pending.resolve(); await turns(); }
+ });
+ it('F01 integration control៖ signed-out null និង epoch ថ្មី អនុញ្ញាត safe login handoff', async () => {
+     const pending = deferred<void>(); firebaseState.fb.signOut = vi.fn(() => pending.promise);
+     try {
+-        showAppLockScreen(); forgetAppLockPin(); await turns();
++        showAppLockScreen(); pressForget(); await turns();
+         firebaseState.authGeneration++; firebaseState.auth.currentUser = null; pending.resolve(); await turns();
+         expect(modalIsOpen('loginModal')).toBe(true); expect(securityState.appIsLocked).toBe(false); expect(securityState.appLockBusy).toBe(false);
+     } finally { pending.resolve(); await turns(); }
+@@ -131,7 +140,7 @@ it('F01 integration control៖ signed-out null និង epoch ថ្មី អ
+ it.each(['uid', 'generation'])('F01 integration control៖ active session %s ថ្មី មិនទទួលសារបរាជ័យរបស់ logout ចាស់', async change => {
+     const pending = deferred<void>(); firebaseState.fb.signOut = vi.fn(() => pending.promise);
+     try {
+-        showAppLockScreen(); forgetAppLockPin(); await turns();
++        showAppLockScreen(); pressForget(); await turns();
+         if (change === 'uid') setPartialBackendFixtureValue(firebaseState.auth, "currentUser", { uid: 'replacement-account' }); else firebaseState.authGeneration++;
+         showAppLockScreen(true); expect(viewState.appLockMessage).toBe('');
+         pending.reject(new Error('synthetic old-session logout failure')); await turns();
+@@ -193,7 +202,8 @@ it.each(['success','failure'])('F01៖ ភ្លេច PIN → ចាកចេ
+     mount(createElement(Fragment,null,createElement(DocumentEffects),createElement(AppLockScreen),createElement(LoginModal),createElement('div',{id:'privateBusiness'},'synthetic cached customer')));
+     step(()=>showAppLockScreen());
+     const forgotten=document.querySelector('.app-lock-forgot') as HTMLButtonElement;
+-    step(()=>forgotten.click());step(()=>noteAppLockAway());
++    const pressYes=()=>step(()=>(document.getElementById('appLockForgetYesBtn') as HTMLButtonElement).click());
++    step(()=>forgotten.click());pressYes();step(()=>noteAppLockAway());
+     expect(appLocalStore.getItem('zoew_security_pin_hash')).toBeNull();expect(document.body.classList.contains('app-locked')).toBe(true);
+     await reactAct(async()=>{
+         if(outcome==='success'){firebaseState.auth.currentUser=null;pending.resolve();}else pending.reject(new Error('synthetic retained local session'));
+@@ -203,7 +213,7 @@ it.each(['success','failure'])('F01៖ ភ្លេច PIN → ចាកចេ
+         expect(document.getElementById('privateBusiness')?.textContent).toBe('synthetic cached customer');
+         expect(document.body.classList.contains('app-locked')).toBe(true);expect(document.querySelector('#appLockScreen.is-open')).not.toBeNull();
+         expect(securityState.appLockBusy).toBe(false);expect(forgotten.disabled).toBe(false);
+-        firebaseState.fb.signOut=vi.fn(async()=>{firebaseState.auth.currentUser=null;});await reactAct(async()=>{forgotten.click();await turns();});
++        firebaseState.fb.signOut=vi.fn(async()=>{firebaseState.auth.currentUser=null;});step(()=>(document.querySelector('.app-lock-forgot') as HTMLButtonElement).click());await reactAct(async()=>{pressYes();await turns();});
+     }
+     expect(modalIsOpen('loginModal')).toBe(true);expect(modalMeta('loginModal')?.noDismiss).toBe(true);
+     const backdrop=modalBackdropTarget(document.getElementById('loginModal'));step(()=>dismissModal(backdrop));expect(modalIsOpen('loginModal')).toBe(true);step(()=>dismissModal('loginModal'));expect(modalIsOpen('loginModal')).toBe(true);
+@@ -219,18 +229,17 @@ it('Forgot PIN ៖ a sign-out that never settles ends within APP_LOCK_SIGN_OUT_M
+         firebaseState.authGeneration++; firebaseState.auth = { currentUser: { uid: 'hang-user' } } as any;
+         const signOut = vi.fn(() => new Promise<void>(() => {}));
+         firebaseState.fb = { signOut } as any;
+-        const confirmSpy = vi.fn(() => true); vi.stubGlobal('confirm', confirmSpy);
+         showAppLockScreen();
+-        forgetAppLockPin();
++        pressForget();
+         for (let i = 0; i < 50; i++) await Promise.resolve();
+         expect(securityState.appLockBusy).toBe(true);
+         await vi.advanceTimersByTimeAsync(APP_LOCK_SIGN_OUT_MS + 10);
+         expect(securityState.appLockBusy).toBe(false);
+         expect(viewState.appLockMessage).toContain('មិនទាន់អាចបញ្ជាក់ថាបានចាកចេញ');
+         expect(appLocalStore.getItem('zoew_security_pin_hash')).toBeNull();
+-        forgetAppLockPin();
++        pressForget();
+         for (let i = 0; i < 50; i++) await Promise.resolve();
+-        expect(confirmSpy).toHaveBeenCalledTimes(2);
++        expect(questions).toBe(2);
+         expect(signOut).toHaveBeenCalledTimes(2);
+     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+ });
+@@ -240,11 +249,9 @@ const UNCONFIRMED_TOAST = '⚠️ បានលុប PIN ក្នុងឧប
+ const toastCount = (msg: string) => uiState.toasts.filter(t => t.msg === msg).length;
+ async function forgetPastCeiling(signOut: () => Promise<void>) {
+     firebaseState.fb = { signOut: vi.fn(signOut) } as any;
+-    const confirmSpy = vi.fn(() => true); vi.stubGlobal('confirm', confirmSpy);
+-    showAppLockScreen(); forgetAppLockPin(); await turns();
++    showAppLockScreen(); pressForget(); await turns();
+     expect(securityState.appLockBusy).toBe(true);
+     await vi.advanceTimersByTimeAsync(APP_LOCK_SIGN_OUT_MS + 10);
+-    return confirmSpy;
+ }
+ 
+ it.each(['auth-event', 'same-generation'])('Forgot PIN ៖ a sign-out that succeeds after APP_LOCK_SIGN_OUT_MS (%s) ends at the login dialog exactly once, no stale message', async mode => {
+@@ -270,10 +277,10 @@ it('Forgot PIN control ៖ a late success of an older attempt after Forgot was p
+     try {
+         uiState.toasts = []; loginCalls.count = 0;
+         const first = deferred<void>(), second = deferred<void>();
+-        const confirmSpy = await forgetPastCeiling(() => first.promise);
++        await forgetPastCeiling(() => first.promise);
+         firebaseState.fb.signOut = vi.fn(() => second.promise);
+-        forgetAppLockPin(); await turns();
+-        expect(confirmSpy).toHaveBeenCalledTimes(2); expect(securityState.appLockBusy).toBe(true);
++        pressForget(); await turns();
++        expect(questions).toBe(2); expect(securityState.appLockBusy).toBe(true);
+         firebaseState.auth.currentUser = null; first.resolve(); await turns();
+         expect(loginCalls.count).toBe(0); expect(securityState.appIsLocked).toBe(true); expect(securityState.appLockBusy).toBe(true);
+         second.resolve(); await turns();
+@@ -301,15 +308,15 @@ it('Forgot PIN control ៖ a late failure after APP_LOCK_SIGN_OUT_MS keeps the s
+     try {
+         uiState.toasts = []; loginCalls.count = 0;
+         const pending = deferred<void>();
+-        const confirmSpy = await forgetPastCeiling(() => pending.promise);
++        await forgetPastCeiling(() => pending.promise);
+         const message = viewState.appLockMessage;
+         pending.reject(new Error('synthetic late sign-out failure')); await turns();
+         expect(viewState.appLockMessage).toBe(message); expect(securityState.appLockBusy).toBe(false);
+         expect(securityState.appIsLocked).toBe(true); expect(viewState.appLockOpen).toBe(true);
+         expect(loginCalls.count).toBe(0); expect(uiState.toasts.length).toBe(0);
+         firebaseState.fb.signOut = vi.fn(async () => { firebaseState.auth.currentUser = null; });
+-        forgetAppLockPin(); await turns();
+-        expect(confirmSpy).toHaveBeenCalledTimes(2); expect(loginCalls.count).toBe(1); expect(securityState.appIsLocked).toBe(false);
++        pressForget(); await turns();
++        expect(questions).toBe(2); expect(loginCalls.count).toBe(1); expect(securityState.appIsLocked).toBe(false);
+     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+ });
+ it('Forgot PIN control ៖ signed out already at the ceiling ➜ one login dialog, the late answer adds nothing', async () => {
+@@ -318,7 +325,7 @@ it('Forgot PIN control ៖ signed out already at the ceiling ➜ one login dialo
+         uiState.toasts = []; loginCalls.count = 0;
+         const pending = deferred<void>();
+         firebaseState.fb = { signOut: vi.fn(() => { firebaseState.auth.currentUser = null; return pending.promise; }) } as any;
+-        showAppLockScreen(); forgetAppLockPin(); await turns();
++        showAppLockScreen(); pressForget(); await turns();
+         await vi.advanceTimersByTimeAsync(APP_LOCK_SIGN_OUT_MS + 10);
+         expect(loginCalls.count).toBe(1); expect(securityState.appIsLocked).toBe(false); expect(toastCount(UNCONFIRMED_TOAST)).toBe(1);
+         pending.resolve(); await turns();
+@@ -331,8 +338,7 @@ it.each(['same-user', 'other-user'])('Forgot PIN ៖ a session change (%s) while
+         uiState.toasts = []; loginCalls.count = 0;
+         const pending = deferred<void>();
+         firebaseState.fb = { signOut: vi.fn(() => pending.promise) } as any;
+-        const confirmSpy = vi.fn(() => true); vi.stubGlobal('confirm', confirmSpy);
+-        showAppLockScreen(); forgetAppLockPin(); await turns();
++        showAppLockScreen(); pressForget(); await turns();
+         expect(securityState.appLockBusy).toBe(true);
+         firebaseState.authGeneration++;
+         setPartialBackendFixtureValue(firebaseState.auth, "currentUser", { uid: change === 'same-user' ? 'shop-a' : 'shop-b' });
+@@ -344,8 +350,8 @@ it.each(['same-user', 'other-user'])('Forgot PIN ៖ a session change (%s) while
+         expect(loginCalls.count).toBe(0); expect(toastCount(SIGNED_OUT_TOAST)).toBe(0);
+         firebaseState.fb.signOut = vi.fn(async () => { firebaseState.auth.currentUser = null; });
+         setPartialBackendFixtureValue(firebaseState.auth, "currentUser", { uid: 'shop-a' });
+-        forgetAppLockPin(); await turns();
+-        expect(confirmSpy).toHaveBeenCalledTimes(2); expect(loginCalls.count).toBe(1); expect(securityState.appIsLocked).toBe(false);
++        pressForget(); await turns();
++        expect(questions).toBe(2); expect(loginCalls.count).toBe(1); expect(securityState.appIsLocked).toBe(false);
+     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+ });
+ it('Forgot PIN ៖ គ្មានគណនីចូល ហើយ browser មិនឲ្យលុប PIN ➜ PIN និងការចងចាំគណនីនៅដដែល ដូចសារប្រាប់', () => {
+@@ -355,7 +361,7 @@ it('Forgot PIN ៖ គ្មានគណនីចូល ហើយ browser មិ
+     try {
+         uiState.toasts = [];
+         const generation = firebaseState.authGeneration;
+-        forgetAppLockPin();
++        pressForget();
+         expect(uiState.toasts.map((t: any) => String(t.msg))).toEqual([expect.stringMatching(/PIN និងស្ថានភាពចូលប្រព័ន្ធនៅដដែល/)]);
+         expect([vi.mocked(clearRememberedSession).mock.calls.length, firebaseState.authGeneration - generation, appLocalStore.getItem('zoew_security_pin_hash')]).toEqual([0, 0, 'pin:482915']);
+     } finally { remove.mockRestore(); }
+diff --git a/tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts b/tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts
+index d53a5ca..442e469 100644
+--- a/tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts
++++ b/tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts
+@@ -143,7 +143,7 @@ const watchWrites = (page: Page) => page.evaluate(() => {
+ const writes = (page: Page): Promise<number[]> => page.evaluate(() => (window as any).writes_);
+ 
+ for (const [name, agent] of [['Android', ANDROID], ['PC', PC], ['Safari ចាស់', OLD_SAFARI]] as const) {
+-    describe(name + ' ៖ បញ្ជីប្តូរពីទូរស័ព្ទផ្សេង ខណៈបុគ្គលិកកំពុងមើលជួរមួយ', { timeout: 30000 }, () => {
++    describe.concurrent(name + ' ៖ បញ្ជីប្តូរពីទូរស័ព្ទផ្សេង ខណៈបុគ្គលិកកំពុងមើលជួរមួយ', { timeout: 30000 }, () => {
+         for (const [what, tops, change] of [
+             ['កញ្ចប់ថ្មី ១', [40, 400, 900, 1500, 2600], (page: Page) => page.evaluate(() => (window as any).lab.arrive(1))],
+             ['កញ្ចប់ថ្មី ៥ ម្តង', [40, 900, 2600], (page: Page) => page.evaluate(() => (window as any).lab.arrive(5))],
+diff --git a/tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts b/tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts
+index 71b55e5..f0a3e48 100644
+--- a/tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts
++++ b/tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts
+@@ -262,3 +262,33 @@ it('សិទ្ធិសរសេររបស់វគ្គចប់ពេល
+         expect([await outcome, sent()]).toEqual([['PERMISSION_DENIED', 'not-applied', true], 0]);
+     } finally { db.close('test'); }
+ });
++
++/** A940 · `val()` ផ្តល់ array មានរន្ធ ពេល Barcode ខ្វះលេខលំដាប់កណ្តាល ({0, 2}) ដូច Firebase ➜ App សរសេរជួរនោះត្រឡប់ទៅវិញ (ឧ. «ស្តារ»)
++ *  ត្រូវបានទទួល ⛔ មុន ៖ adapter បោះ `Invalid key "undefined"` មុនផ្ញើ ខណៈ SDK Firebase រំលងរន្ធ។ */
++it('⛔ ជួរដែលខ្វះលេខលំដាប់ Barcode ➜ អាន រួចសរសេរត្រឡប់បាន (transaction · set · update) ហើយលេខលំដាប់នៅដដែល', async () => {
++    const sent: any[] = [];
++    let row: any = { id: 'r1', barcodes: { 0: { code: 'A' }, 2: { code: 'C' } } };
++    let seq = 1;
++    const db: any = createSupabaseDatabase({ subscribe: () => () => {}, ping: async () => true, rpc: async (fn: string, args: any) => {
++        if (fn === 'zoe_now') return Date.now();
++        if (fn === 'zoe_write_v2') {
++            sent.push(structuredClone(args.p_ops[0].v));
++            row = args.p_ops[0].v; seq++;
++            return { ok: true, seq, docs: [{ r: 'zoew_recently_deleted_cod_dod', k: 'r1', v: row, s: seq }], now: Date.now() };
++        }
++        return { seq, more: false, reset: true, head: seq, tenant: 'A', now: Date.now(), rows: [{ r: 'zoew_recently_deleted_cod_dod', k: 'r1', v: row, s: seq }] };
++    } } as any, hooks() as any, { retryStepsMs: [5], pollFallbackMs: 86400000 } as any);
++    db.setTenantTopic('zoe:A'); db.setAuthed(true, 'project|user');
++    try {
++        await vi.waitFor(() => expect(db.isReady()).toBe(true));
++        const ref = db.ref('zoew_recently_deleted_cod_dod/r1');
++        const claimed = await db.runTransaction(ref, (current: any) => { expect(Object.keys(current.barcodes)).toEqual(['0', '2']); current.restoreClaim = { token: 't' }; return current; });
++        expect(claimed.committed).toBe(true);
++        const list: any[] = [{ code: 'A' }]; list[2] = { code: 'C' };
++        await db.set(ref, { id: 'r1', barcodes: list });
++        await db.update(db.ref('zoew_recently_deleted_cod_dod'), { r1: { id: 'r1', barcodes: list } });
++        expect(sent.map((value) => JSON.stringify(value.barcodes))).toEqual(Array(3).fill('{"0":{"code":"A"},"2":{"code":"C"}}'));
++        expect(() => db.set(ref, { barcodes: [{ code: 'A' }, undefined] })).toThrow(/undefined in property/);
++        expect(sent.length).toBe(3);
++    } finally { db.close('test'); }
++});
+diff --git a/tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts b/tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts
+index ac565a0..c48a867 100644
+--- a/tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts
++++ b/tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts
+@@ -3,8 +3,11 @@
+  *    (រាល់ pull · poll ទទេ · ការសរសេរ · `get()`) ➜ root ធំ (ធុងសំរាម ៣០ ថ្ងៃ · ប្រវត្តិ) ត្រូវ serialize ឡើងវិញ ទោះគ្មានអ្វីប្រែក្នុងវា។
+  * ⛔ listener ត្រូវគណនាឡើងវិញតែពេល root របស់វាប្រែពិត (doc server · overlay ការសរសេរកំពុងរង់ចាំ · ការប្តូរ scope/សម័យ) — វាស់តាម
+  *    **ចំនួនការអាន** តម្លៃ doc (getter រាប់) មិនមែនតាមម៉ោង · ទិសផ្ទុយ ៖ ការប្រែក្នុង root ធំនៅតែទៅដល់ listener របស់វា។
++ * ⛔ A939 ៖ root ដែលប្រែ ១ ជួរ ក៏ adapter បំប្លែងជួរទាំងអស់ជាអក្សរ ៣ ដង (ប្រៀបធៀប · ចម្លង · `val()`) ➜ ទូរស័ព្ទ (CPU ÷4) ដែលធុងសំរាមមាន
++ *    3000 ជួរ គាំង 0.9 វិនាទីរាល់ជួរដែលសម្អាត (Firebase 0.04)។ ជួរក្នុង adapter មិនដែលត្រូវកែក្នុងកន្លែង ➜ ប្រៀបធៀបតាម reference
++ *    ហើយ `val()` បង្កើត object ថ្មីម្តងគត់ ⛔ អ្នកអាននៅត្រូវបានតម្លៃដាច់ពីគ្នា (កែ `val()` មិនប៉ះអ្វីផ្សេង)។
+  */
+-import { describe, expect, it } from 'vitest';
++import { afterEach, describe, expect, it, vi } from 'vitest';
+ import * as rtdb from '../../../../ZoeW/src/services/supabase-rtdb';
+ 
+ const BIG = 60;
+@@ -20,6 +23,7 @@ function fakeTransport() {
+     const queue: any[] = [];
+     const writeMode = { value: 'ok' as 'ok' | 'reject' | 'hang' };
+     const holdFull = { value: null as null | Promise<void> };
++    const answers = { value: (_args: any): any[] => [] };
+     let tenant = 't1';
+     let pulls = 0;
+     const full = () => {
+@@ -52,11 +56,11 @@ function fakeTransport() {
+                 const docs = args.p_ops.map((op: any) => ({ r: op.p[0], k: op.p[1], v: op.v, s: ++seq }));
+                 return { ok: true, seq, docs, now: Date.now() };
+             }
+-            if (fn === 'zoe_read') return { docs: [], now: Date.now() };
++            if (fn === 'zoe_read') return { docs: answers.value(args), now: Date.now() };
+             throw new Error('Unexpected RPC: ' + fn);
+         },
+     };
+-    return { transport, queue, writeMode, holdFull, nextSeq: () => ++seq, pulls: () => pulls };
++    return { transport, queue, writeMode, holdFull, answers, nextSeq: () => ++seq, pulls: () => pulls };
+ }
+ 
+ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+@@ -67,7 +71,8 @@ async function until(fn: () => boolean) {
+ 
+ async function open() {
+     const fake = fakeTransport();
+-    const db = rtdb.createSupabaseDatabase(fake.transport, { onListenerError: () => {}, onSynced: () => {}, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
++    let rounds = 0;
++    const db = rtdb.createSupabaseDatabase(fake.transport, { onListenerError: () => {}, onSynced: () => { rounds++; }, onForbidden: () => {}, onTxOutcomeUnknown: () => {} },
+         { retryStepsMs: [5, 10, 20], pollFallbackMs: 600000, rpcTimeoutMs: 1000 });
+     db.setTenantTopic('zoe:t1');
+     db.setAuthed(true, 'scope');
+@@ -76,7 +81,7 @@ async function open() {
+     db.onValue(db.ref('small'), (s: any) => seen.small.push(s.val()));
+     await until(() => seen.big.length === 1 && seen.small.length === 1);
+     await sleep(20);
+-    return { db, fake, seen };
++    return { db, fake, seen, synced: () => rounds };
+ }
+ 
+ async function pullOnce(db: any, fake: any) {
+@@ -202,3 +207,135 @@ describe('SCALE-3 ៖ notify() គណនាឡើងវិញតែ root ដែ
+         expect(seen.small[1]).toEqual({ s1: { n: 1 } });
+     });
+ });
++
++describe('A939 ៖ root ធំប្រែ ១ ជួរ ➜ ជួរដែលមិនប្រែមិនត្រូវបំប្លែងឡើងវិញ', () => {
++    afterEach(() => { vi.restoreAllMocks(); });
++    const quiet = async () => {
++        const lab = await open();
++        const heard: any[] = [];
++        lab.db.onValue(lab.db.ref('big'), (snap: any) => heard.push(snap));
++        await until(() => heard.length === 1);
++        return { ...lab, heard };
++    };
++
++    it('⛔ ជួរថ្មីមួយមកដល់ ➜ ការប្រៀបធៀបមិនអានជួរដែលមិនប្រែ (រាប់តាម getter)', async () => {
++        const { db, fake } = await open();
++        db.off(db.ref('big'));
++        const heard: any[] = [];
++        db.onValue(db.ref('big'), (snap: any) => heard.push(snap));
++        await until(() => heard.length === 1);
++        reads = 0;
++        fake.queue.push([{ r: 'big', k: 'fresh', v: { x: 1 }, s: fake.nextSeq() }]);
++        await pullOnce(db, fake);
++        expect(heard.length).toBe(2);
++        expect(reads).toBe(0);
++        fake.queue.push([{ r: 'big', k: 'd7', v: { x: 'moved' }, s: fake.nextSeq() }]);
++        await pullOnce(db, fake);
++        expect(heard.length).toBe(3);
++        expect(reads).toBeLessThanOrEqual(2);
++        expect(heard[2].val().d7).toEqual({ x: 'moved' });
++        expect(heard[1].val().d7).toEqual({ x: 7 });
++    });
++
++    it('⛔ `get()` លើ root ធំដែលជួរដូចដើម (seq ដដែល) ➜ គ្មានការបំប្លែងជាអក្សរ ហើយ listener មិនបាញ់', async () => {
++        const { db, fake, heard } = await quiet();
++        const rows = Array.from({ length: BIG }, (_, i) => ({ r: 'big', k: 'd' + i, v: { x: i }, s: 1 + i }));
++        fake.answers.value = () => rows;
++        const spy = vi.spyOn(JSON, 'stringify');
++        const snap = await db.get(db.ref('big'));
++        expect(spy.mock.calls.length).toBeLessThan(BIG / 4);
++        expect(heard.length).toBe(1);
++        expect(Object.keys(snap.val()).length).toBe(BIG);
++    });
++
++    it('⛔ មាតិកាដដែល (លំដាប់ key ផ្សេង · array ឬ map) ➜ មិនបាញ់ · ប្រែជ្រៅមួយកន្លែង ថែម ឬដក key ➜ បាញ់ម្តង', async () => {
++        const { db, fake, seen } = await open();
++        const put = async (v: any) => { fake.queue.push([{ r: 'small', k: 's1', v, s: fake.nextSeq() }]); await pullOnce(db, fake); return seen.small.length; };
++        const start = await put({ a: 1, b: { c: [1, 2], d: 'x' } });
++        expect(await put({ b: { d: 'x', c: [1, 2] }, a: 1 })).toBe(start);
++        expect(await put({ b: { d: 'x', c: { 0: 1, 1: 2 } }, a: 1 })).toBe(start);
++        expect(await put({ a: 1, b: { c: [1, 3], d: 'x' } })).toBe(start + 1);
++        expect(await put({ a: 1, b: { c: [1, 3] } })).toBe(start + 2);
++        expect(await put({ a: 1, b: { c: [1, 3], e: 'x' } })).toBe(start + 3);
++        expect(await put({ a: '1', b: { c: [1, 3], e: 'x' } })).toBe(start + 4);
++        expect(await put(null)).toBe(start + 5);
++        expect(await put({ a: '1', b: { c: [1, 3], e: 'x' } })).toBe(start + 6);
++        expect(seen.small.at(-1)).toEqual({ s1: { a: '1', b: { c: [1, 3], e: 'x' } } });
++    });
++
++    it('⛔ អ្នកអានកែតម្លៃពី `val()` ➜ អ្នកអានផ្សេង ការអានបន្ទាប់ transaction និងឯកសារក្នុង adapter នៅដដែល', async () => {
++        const { db, fake } = await open();
++        fake.queue.push([{ r: 'small', k: 's1', v: { n: 1, deep: { list: { 0: { code: 'A' }, 1: { code: 'B' } } } }, s: fake.nextSeq() }]);
++        await pullOnce(db, fake);
++        const spoil = (value: any) => { value.s1.n = 99; value.s1.deep.list[0].code = 'BAD'; delete value.s1.deep.list[1]; value.extra = 1; };
++        const others: any[] = [], snaps: any[] = [];
++        db.onValue(db.ref('small'), (snap: any) => { snaps.push(snap); spoil(snap.val()); });
++        db.onValue(db.ref('small'), (snap: any) => others.push(snap.val()));
++        db.onValue(db.ref('small/s1/deep'), (snap: any) => { const value = snap.val(); value.list.length = 0; others.push(snap.val()); });
++        await until(() => others.length === 2);
++        const good = { s1: { n: 1, deep: { list: [{ code: 'A' }, { code: 'B' }] } } };
++        expect(others).toEqual([good, good.s1.deep]);
++        expect(snaps[0].val()).toEqual(good);
++        expect(snaps[0].child('s1/deep').val()).toEqual(good.s1.deep);
++        const proposals: any[] = [];
++        await db.runTransaction(db.ref('small/s1'), (current: any) => { proposals.push(JSON.parse(JSON.stringify(current))); current.deep.list.push({ code: 'C' }); return undefined; });
++        expect(proposals).toEqual([good.s1]);
++        let held: any = null;
++        db.onValue(db.ref('small'), (snap: any) => { held ??= snap; });
++        await until(() => held !== null);
++        await db.set(db.ref('small/s1'), { ...good.s1, n: 2 });
++        expect(held.val()).toEqual(good);
++        expect(others.at(-1)).toEqual({ s1: { ...good.s1, n: 2 } });
++    });
++
++    it('⛔ លេខ -0 ក្នុងការសរសេររង់ចាំ ➜ `val()` = 0 (មិនបង្ហាញ «-0»)', async () => {
++        const { db, seen } = await open();
++        const write = db.set(db.ref('small/s1'), { n: -0, cents: { x: -0 } });
++        expect([seen.small.at(-1).s1.n, seen.small.at(-1).s1.cents.x].map((n) => Object.is(n, 0))).toEqual([true, true]);
++        await write;
++        expect([seen.small.at(-1).s1.n, seen.small.at(-1).s1.cents.x].map((n) => Object.is(n, 0))).toEqual([true, true]);
++    });
++
++    it('⛔ ការប្តូរចៃដន្យ ២០០ ជំហាន ➜ listener បាញ់តែពេលមាតិកាប្រែពិត (ធៀបនឹង `canonicalJson`)', async () => {
++        const { db, fake, synced } = await open();
++        let state = 20261225;
++        const next = (n: number) => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state % n; };
++        const value = (depth: number): any => {
++            const kind = next(depth > 2 ? 4 : 7);
++            if (kind < 4) return [next(3), 'x' + next(3), next(2) === 0, String(next(3))][kind];
++            const keys = kind === 4 ? ['0', '1', '2'] : ['a', '__proto__', 'c', '10', '2'];
++            const out: any = Object.create(null);
++            for (const key of keys) if (next(3)) Object.defineProperty(out, key, { value: value(depth + 1), enumerable: true, writable: true, configurable: true });
++            return Object.keys(out).length ? out : 1;
++        };
++        const shuffled = (node: any): any => {
++            if (node === null || typeof node !== 'object') return node;
++            const out: any = Object.create(null);
++            for (const key of Object.keys(node).sort(() => next(3) - 1)) Object.defineProperty(out, key, { value: shuffled(node[key]), enumerable: true, writable: true, configurable: true });
++            return out;
++        };
++        const docs = new Map<string, any>();
++        const view = () => { const out: any = Object.create(null); docs.forEach((v, k) => { out[k] = v; }); return rtdb.canonicalJson(docs.size ? out : null); };
++        const heard: string[] = [], texts: string[] = [];
++        db.onValue(db.ref('wild'), (snap: any) => { heard.push(rtdb.canonicalJson(rtdb.toCanonical(snap.val(), 'wild'))); texts.push(JSON.stringify(snap.val())); });
++        await until(() => heard.length === 1);
++        const expected = ['null'];
++        for (let step = 0; step < 200; step++) {
++            const rows: any[] = [];
++            for (let i = 0; i <= next(3); i++) {
++                const key = 'k' + next(5);
++                const turn = next(4);
++                const v = turn === 0 ? null : turn === 1 && docs.has(key) ? shuffled(docs.get(key)) : value(0);
++                if (v === null) docs.delete(key); else docs.set(key, v);
++                rows.push({ r: 'wild', k: key, v, s: fake.nextSeq() });
++            }
++            fake.queue.push(rows);
++            const before = synced();
++            db.goOnline();
++            for (let i = 0; i < 400 && (synced() === before || fake.queue.length); i++) await sleep(1);
++            if (view() !== expected.at(-1)) expected.push(view());
++        }
++        expect(expected.length).toBeGreaterThan(80);
++        expect(heard).toEqual(expected);
++    }, 20000);
++});
+diff --git a/tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts b/tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts
+new file mode 100644
+index 0000000..e545c1f
+--- /dev/null
++++ b/tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts
+@@ -0,0 +1,151 @@
++import { webcrypto } from 'node:crypto';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import * as purgeProof from '../../../../ZoeW/src/domain/registry-purge-proof';
++import { createSupabaseDatabase, SbNetworkError } from '../../../../ZoeW/src/services/supabase-rtdb';
++import { createLocalWriteJournal } from '../../../../ZoeW/src/services/write-journal';
++
++/**
++ * A938 · server ឆ្លើយការលុបអចិន្ត្រៃយ៍ថា «បានធ្វើ» ដោយ `docs: []` (`zoe_purge_execute_v1`) ➜ adapter ដកការសរសេររង់ចាំ
++ *        មុនការទាញបន្ទាប់ ➜ ជួរដែលលុបរួចលេចមកវិញ 70–250ms លើអេក្រង់ (៣៩ លើ ៤០ ជួរ · Firebase ០)។
++ *        លេខ seq ក្នុងចម្លើយ = seq ដែល server បោះលើការលុបនោះ ➜ adapter កត់ការលុបភ្លាម
++ *        ⛔ តែចម្លើយដំបូងនៃប្រតិបត្តិការ ៖ ចម្លើយ `replayed` ដាក់ seq ចុងក្រោយរបស់ហាង ➜ អាចបិទបាំងជួរដែលកើតក្រោយ។
++ */
++const url = 'https://purged-row.supabase.co';
++const scope = url + '|user';
++const topic = 'zoe:A';
++const TRASH = 'zoew_recently_deleted_cod_dod';
++const REGISTRY = 'zoew_barcode_registry';
++const helpers = { intent: (ops: any) => (purgeProof as any).boundedRegistryPurgeIntent(ops),
++    hash: (ops: any) => (purgeProof as any).registryPurgeBindingHash(ops) };
++const operations = (count = 2) => {
++    const entries: any[] = [{ k: 'set', p: [TRASH, 'trash1'], v: null },
++        { k: 'set', p: ['zoew_trash_consumptions', 'trash1'], v: { v: 1, sourceId: 'trash1', generation: 2,
++            kind: 'purge', actorUid: 'user', scope: url + '#A', deletedAt: 2000, rowBirth: 900 } }];
++    for (let i = 0; i < count; i++) {
++        const code = 'PURGED' + i, id = 'scan_' + (i + 1).toString(16).padStart(32, '0');
++        entries.push({ k: 'set', p: ['zoew_registry_releases', id], v: { v: 2, id, kind: 'scan', actorUid: 'scanner',
++            releasedBy: 'user', scope: url + '#A', code, registryKey: code, birth: 1000 + i, trashId: 'trash1',
++            slot: String(i), deletedAt: 2000, rowBirth: 900, rowCount: count, generation: 2 } },
++        { k: 'set', p: [REGISTRY, code], v: null });
++    }
++    return entries;
++};
++const patch = (ops: any[]) => Object.fromEntries(ops.map((op) => [op.p.join('/'), JSON.parse(JSON.stringify(op.v))]));
++const binding = async (ops: any[], opId: string, outcome: string, proof: string) => {
++    const intent = helpers.intent(ops), first = intent.receipts[0];
++    return { v: 1, outcome, tenant: 'A', actorUid: 'user', opId, hash: await helpers.hash(ops), sourceId: intent.sourceId,
++        generation: first.generation, deletedAt: first.deletedAt, rowBirth: first.rowBirth, rowCount: first.rowCount, proof };
++};
++const rowsAtStart = () => [
++    { r: TRASH, k: 'trash1', v: { id: 'trash1', phone: '011' }, s: 1 }, { r: TRASH, k: 'trash2', v: { id: 'trash2', phone: '012' }, s: 2 },
++    { r: REGISTRY, k: 'PURGED0', v: { birth: 1000 }, s: 3 }, { r: REGISTRY, k: 'PURGED1', v: { birth: 1001 }, s: 4 }, { r: REGISTRY, k: 'KEPT', v: { birth: 7 }, s: 5 }];
++
++async function open(execute: (args: any, tries: number) => Promise<any>) {
++    let pulls = 0, tries = 0, releasePull: null | (() => void) = null, hold = false;
++    const later: any[] = [];
++    const transport = { ping: async () => {}, subscribe: () => () => {}, rpc: async (fn: string, args: any) => {
++        if (fn === 'zoe_now') return Date.now();
++        if (fn === 'zoe_write_v2') return { ok: true, seq: 50, docs: args.p_ops.map((op: any) => ({ r: op.p[0], k: op.p[1], v: op.v, s: 50 })), now: Date.now() };
++        if (fn === 'zoe_purge_status_v1') return { ok: true, seq: 5, docs: [], now: Date.now(), purge: await binding(args.p_ops, args.p_op_id, 'unknown', 'none') };
++        if (fn === 'zoe_purge_execute_v1') return execute(args, ++tries);
++        if (fn === 'zoe_read') return { docs: [], now: Date.now() };
++        pulls++;
++        if (hold) await new Promise<void>((done) => { releasePull = done; });
++        if (!args.p_since) return { seq: 5, head: 5, more: false, reset: true, tenant: 'A', now: Date.now(), rows: rowsAtStart() };
++        const rows = later.splice(0);
++        return { seq: Math.max(args.p_since, ...rows.map((row) => row.s)), more: false, reset: false, tenant: 'A', now: Date.now(), rows };
++    } };
++    const hooks = { onListenerError: vi.fn(), onSynced: vi.fn(), onForbidden: vi.fn(), onTxOutcomeUnknown: vi.fn(), onWriteRecovery: vi.fn() };
++    const db: any = createSupabaseDatabase(transport, hooks, { writeJournal: createLocalWriteJournal(), registryPurge: helpers, retryStepsMs: [1], pollFallbackMs: 600000 });
++    db.setTenantTopic(topic); db.setAuthed(true, scope);
++    const bin: string[][] = [], registry: string[][] = [];
++    db.onValue(db.ref(TRASH), (snap: any) => bin.push(Object.keys(snap.val() || {})));
++    db.onValue(db.ref(REGISTRY), (snap: any) => registry.push(Object.keys(snap.val() || {})));
++    await vi.waitFor(() => expect([bin.length, registry.length]).toEqual([1, 1]), { timeout: 3000, interval: 5 });
++    return { db, hooks, bin, registry, later, pulls: () => pulls, holdPulls: () => { hold = true; },
++        letPull: async () => { hold = false; const before = pulls; releasePull?.(); await vi.waitFor(() => expect(db.recoveryState().pending).toBe(0)); await new Promise((done) => setTimeout(done, 20)); return pulls - before; } };
++}
++const applied = async (args: any, extra: any = {}) => ({ ok: true, seq: 9, docs: [], now: Date.now(), purge: await binding(args.p_ops, args.p_op_id, 'applied', 'operation'), ...extra });
++
++beforeEach(() => { localStorage.clear(); vi.stubGlobal('crypto', webcrypto); });
++afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
++
++describe('A938 ៖ ជួរដែលលុបអចិន្ត្រៃយ៍រួច មិនលេចមកវិញមុនការទាញបន្ទាប់', () => {
++    it('⛔ server ឆ្លើយ docs ទទេ ហើយការទាញនៅរង់ចាំ ➜ ជួរ និង Barcode នៅបាត់ · listener បាញ់តែម្តង', async () => {
++        const lab = await open((args) => applied(args));
++        try {
++            lab.holdPulls();
++            await lab.db.update(lab.db.ref(), patch(operations()));
++            await new Promise((done) => setTimeout(done, 30));
++            expect(lab.bin).toEqual([['trash1', 'trash2'], ['trash2']]);
++            expect(lab.registry).toEqual([['KEPT', 'PURGED0', 'PURGED1'], ['KEPT']]);
++            lab.later.push({ r: TRASH, k: 'trash1', v: null, s: 9 }, { r: REGISTRY, k: 'PURGED0', v: null, s: 9 }, { r: REGISTRY, k: 'PURGED1', v: null, s: 9 });
++            await lab.letPull();
++            expect(lab.bin).toEqual([['trash1', 'trash2'], ['trash2']]);
++            expect(lab.registry.length).toBe(2);
++        } finally { lab.db.close('test'); }
++    });
++
++    it('ការលុបនៅតែទាញពី server ក្រោយបានធ្វើ (បង្កាន់ដៃមិនមានក្នុងចម្លើយ)', async () => {
++        const lab = await open((args) => applied(args));
++        try {
++            const before = lab.pulls();
++            await lab.db.update(lab.db.ref(), patch(operations()));
++            await vi.waitFor(() => expect(lab.pulls()).toBeGreaterThan(before));
++        } finally { lab.db.close('test'); }
++    });
++
++    it('⛔ ជួរ ឬ Barcode ដែលកើតថ្មីក្រោយការលុប (seq ធំជាង) ➜ លេចតាមធម្មតា', async () => {
++        const lab = await open((args) => applied(args));
++        try {
++            lab.holdPulls();
++            await lab.db.update(lab.db.ref(), patch(operations()));
++            lab.later.push({ r: TRASH, k: 'trash1', v: { id: 'trash1', phone: '099' }, s: 10 }, { r: REGISTRY, k: 'PURGED0', v: null, s: 9 }, { r: REGISTRY, k: 'PURGED1', v: { birth: 2000 }, s: 11 });
++            await lab.letPull();
++            expect(lab.bin.at(-1)).toEqual(['trash1', 'trash2']);
++            expect(lab.registry.at(-1)).toEqual(['KEPT', 'PURGED1']);
++        } finally { lab.db.close('test'); }
++    });
++
++    it('⛔ ចម្លើយ replayed (seq = ចុងក្រោយរបស់ហាង) ➜ មិនកត់ការលុប ៖ ជួរដែលកើតចន្លោះនោះមិនត្រូវបិទបាំង', async () => {
++        const lab = await open((args) => applied(args, { seq: 30, replayed: true }));
++        try {
++            lab.holdPulls();
++            await lab.db.update(lab.db.ref(), patch(operations()));
++            lab.later.push({ r: TRASH, k: 'trash1', v: { id: 'trash1', phone: '099' }, s: 20 }, { r: REGISTRY, k: 'PURGED0', v: null, s: 9 }, { r: REGISTRY, k: 'PURGED1', v: null, s: 9 });
++            await lab.letPull();
++            expect(lab.bin.at(-1)).toEqual(['trash1', 'trash2']);
++            expect(lab.registry.at(-1)).toEqual(['KEPT']);
++        } finally { lab.db.close('test'); }
++    });
++
++    it('ចម្លើយបាត់ ➜ status មិនដឹង ➜ ផ្ញើម្តងទៀត ហើយ server ធ្វើលើកដំបូង ➜ ជួរនៅបាត់ដូចគ្នា', async () => {
++        const lab = await open(async (args, tries) => { if (tries === 1) throw new SbNetworkError('Load failed'); return applied(args); });
++        try {
++            const purge = lab.db.update(lab.db.ref(), patch(operations()));
++            await purge;
++            await new Promise((done) => setTimeout(done, 30));
++            expect(lab.bin).toEqual([['trash1', 'trash2'], ['trash2']]);
++        } finally { lab.db.close('test'); }
++    });
++
++    it('server ដែលឆ្លើយ docs ពេញ (កំណែមុន) ➜ ប្រើ docs នោះដដែល', async () => {
++        const lab = await open((args) => applied(args, { docs: args.p_ops.map((op: any) => ({ r: op.p[0], k: op.p[1], v: op.v, s: 9 })) }));
++        try {
++            lab.holdPulls();
++            await lab.db.update(lab.db.ref(), patch(operations()));
++            await new Promise((done) => setTimeout(done, 30));
++            expect(lab.bin).toEqual([['trash1', 'trash2'], ['trash2']]);
++            expect(lab.registry).toEqual([['KEPT', 'PURGED0', 'PURGED1'], ['KEPT']]);
++        } finally { lab.db.close('test'); }
++    });
++
++    it('server បដិសេធ ➜ ជួរត្រឡប់មកវិញ (គ្មានការលុបក្លែង)', async () => {
++        const { SbRpcError } = await import('../../../../ZoeW/src/services/supabase-rtdb');
++        const lab = await open(async () => { throw new SbRpcError('forbidden', '42501', 403, ''); });
++        try {
++            await expect(lab.db.update(lab.db.ref(), patch(operations()))).rejects.toBeTruthy();
++            await vi.waitFor(() => expect(lab.bin.at(-1)).toEqual(['trash1', 'trash2']));
++        } finally { lab.db.close('test'); }
++    });
++});
+diff --git a/tools/audit-tools/zoew/tests/trash-retry-session.test.ts b/tools/audit-tools/zoew/tests/trash-retry-session.test.ts
+index fea561c..688ba70 100644
+--- a/tools/audit-tools/zoew/tests/trash-retry-session.test.ts
++++ b/tools/audit-tools/zoew/tests/trash-retry-session.test.ts
+@@ -369,6 +369,11 @@ describe('ការសរសេរធុងសំរាមឡើងវិញក
+ 
+ describe('វាស់លុយតាមកញ្ចប់ដោយ seed ៖ លុប/ដក/ស្តារដដែល', () => {
+     const seeds = [71027, 902113, 20261025];
++    // ការសម្រាករបស់ `retryAsync()` (1.5 · 3 · 6 វិ.) ដើរលឿន ១០០ ដង ➜ ៧២ ជុំមិនស៊ី ២ នាទីនៃ CI ⛔ ពិដាន (`dbOp` 15 វិ.) នៅតាមម៉ោងពិត
++    beforeEach(() => {
++        const wait = globalThis.setTimeout;
++        vi.stubGlobal('setTimeout', (run: () => void, ms = 0, ...rest: unknown[]) => wait(run, ms > 0 && ms <= 6000 ? ms / 100 : ms, ...rest as []));
++    });
+     for (const seed of seeds) {
+         for (const shape of ['array', 'map']) {
+             it(`seed ${seed} · ${shape} · ប្រាក់កញ្ចប់ខ្លួនឯងតែម្តង`, async () => {

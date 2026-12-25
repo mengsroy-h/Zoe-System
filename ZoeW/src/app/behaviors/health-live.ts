@@ -6,10 +6,12 @@ import { appLocalStore, safeStoreGet } from '../../core/storage';
 import { modalIsOpen } from '../../core/modals';
 import { buildHealthAdvice } from '../../features/health-advice';
 import { healthPendingRow, healthWaitingRow } from '../components/health/model';
-import { healthCheckResultIsCurrent, healthClockRow, healthDatabaseRow, healthDatabaseWriteRow, healthNetworkRow, invalidateHealthCheck, runHealthCheck } from '../../features/health-check';
+import type { HealthRow } from '../components/health/model';
+import { forgetHealthDatabaseMeasure, healthCheckResultIsCurrent, healthClockRow, healthCustomerTableRow, healthDatabaseRow, healthDatabaseShownRow, healthNetworkRow, healthSheetScriptRow, invalidateHealthCheck, runHealthCheck } from '../../features/health-check';
 
 const HEALTH_POLL_INTERVAL_MS = 30000;
 const HEALTH_CHANGE_DEBOUNCE_MS = 250;
+const HEALTH_REFRESH_MS = 1000;
 
 export function watchHealthCheck() {
     const scope = createLifecycleScope();
@@ -19,19 +21,27 @@ export function watchHealthCheck() {
     let recovering = false;
     let nextRecoveryAt = 0;
     let wasBusy = viewState.healthRecheckBusy;
-    let previousClock = JSON.stringify(healthClockRow());
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     const signature = () => JSON.stringify([
         firebaseState.authGeneration, firebaseState.auth?.currentUser?.uid,
         firebaseState.auth?._account, firebaseState.auth?._accountUnverified,
-        healthDatabaseRow(), healthDatabaseWriteRow(),
-        lookupState.customerDataTableFetchedAt, lookupState.customerTableIsPartial,
-        lookupState.customerDataTableRows?.length, lookupState.sheetScriptVersionSeen,
         !!securityState.lookupSecretKey, safeStoreGet(appLocalStore, 'zoew_lookup_api_config')
     ]);
+    const databaseMark = () => JSON.stringify(healthDatabaseRow());
+    const tableMark = () => JSON.stringify([lookupState.customerDataTableFetchedAt, lookupState.customerTableIsPartial, lookupState.customerDataTableRows?.length]);
     let previous = signature();
     let previousSecret = securityState.lookupSecretKey;
     let owner = captureConnectionOperation();
+    let database = databaseMark();
+    let table = tableMark();
+    const noteContext = () => {
+        previous = signature();
+        previousSecret = securityState.lookupSecretKey;
+        owner = captureConnectionOperation();
+        database = databaseMark();
+        table = tableMark();
+    };
     const available = () => !stopped && modalIsOpen('healthCheckModal') && !document.hidden;
     const clear = () => { if (timer !== null) clearTimeout(timer); timer = null; };
     const untilAllowed = () => (dirty && recovering ? Math.min(nextAutomaticAt, nextRecoveryAt) : nextAutomaticAt) - performance.now();
@@ -62,32 +72,46 @@ export function watchHealthCheck() {
         if (recovering) nextRecoveryAt = performance.now() + HEALTH_POLL_INTERVAL_MS;
         recovering = false;
         nextAutomaticAt = performance.now() + HEALTH_POLL_INTERVAL_MS;
-        void runHealthCheck(false, false).finally(() => {
+        void runHealthCheck(false, false, true).finally(() => {
             nextAutomaticAt = performance.now() + HEALTH_POLL_INTERVAL_MS;
             if (available()) schedule(dirty ? HEALTH_CHANGE_DEBOUNCE_MS : HEALTH_POLL_INTERVAL_MS);
         });
     };
-    const stateChanged = () => {
-        const clockRow = healthClockRow();
-        const clock = JSON.stringify(clockRow);
-        if (clock !== previousClock) {
-            previousClock = clock;
-            if (available() && uiState.healthRows?.some((row) => row.label === clockRow.label)) {
-                uiState.healthRows = uiState.healthRows.map((row) => row.label === clockRow.label ? clockRow : row);
-                uiState.healthAdvice = buildHealthAdvice(uiState.healthRows);
-            }
+    const put = (row: HealthRow) => {
+        const next = JSON.stringify(row);
+        if (!uiState.healthRows?.some((shown) => shown.label === row.label && JSON.stringify(shown) !== next)) return;
+        uiState.healthRows = uiState.healthRows.map((shown) => shown.label === row.label ? row : shown);
+        uiState.healthAdvice = buildHealthAdvice(uiState.healthRows);
+    };
+    const refresh = () => {
+        if (!available()) return;
+        put(healthClockRow());
+        put(healthSheetScriptRow());
+        const nextTable = tableMark();
+        if (nextTable !== table) {
+            table = nextTable;
+            put(healthCustomerTableRow());
         }
-        const current = signature();
-        if (current === previous && previousSecret === securityState.lookupSecretKey && owner.current()) return;
-        previous = current;
-        previousSecret = securityState.lookupSecretKey;
-        owner = captureConnectionOperation();
+        const nextDatabase = databaseMark();
+        if (nextDatabase !== database) {
+            database = nextDatabase;
+            forgetHealthDatabaseMeasure();
+            if (healthDatabaseRow().state === 'bad') put(healthNetworkRow());
+        }
+        put(healthDatabaseShownRow());
+        if (dirty || viewState.healthRecheckBusy || !((uiState.healthRows?.length ?? 0) > 1) || healthCheckResultIsCurrent()) return;
+        dirty = true;
+        recovering = true;
+        schedule(HEALTH_CHANGE_DEBOUNCE_MS);
+    };
+    const stateChanged = () => {
+        if (signature() === previous && previousSecret === securityState.lookupSecretKey && owner.current()) { refresh(); return; }
+        noteContext();
         changed();
     };
+    const keepFresh = () => { refreshTimer = setTimeout(() => { keepFresh(); stateChanged(); }, HEALTH_REFRESH_MS); };
     const externalChange = () => {
-        previous = signature();
-        previousSecret = securityState.lookupSecretKey;
-        owner = captureConnectionOperation();
+        noteContext();
         changed(true);
     };
     const visibility = () => {
@@ -122,9 +146,11 @@ export function watchHealthCheck() {
     const workers = navigator.serviceWorker;
     if (typeof workers?.addEventListener === 'function') scope.listen(workers, 'controllerchange', externalChange);
     schedule(HEALTH_POLL_INTERVAL_MS);
+    keepFresh();
     return () => {
         stopped = true;
         clear();
+        if (refreshTimer !== null) clearTimeout(refreshTimer);
         invalidateHealthCheck(true);
         offs.forEach((off) => off());
         window.removeEventListener('online', externalChange);

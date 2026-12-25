@@ -69,6 +69,7 @@ export interface BackendRecoveryState {
     blocked: number;
     recovering: boolean;
     pending: number;
+    pendingSince?: number | null;
 }
 
 export interface BackendDatabaseFeatures {

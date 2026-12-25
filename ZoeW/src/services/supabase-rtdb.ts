@@ -129,13 +129,12 @@ export function toCanonical(value, where, depth?) {
     const kind = typeof value;
     if (kind === 'number') {
         if (!Number.isFinite(value)) throw new Error('Value contains NaN or Infinity in property \'' + where + '\'');
-        return value;
+        return value || 0;
     }
     if (kind === 'string' || kind === 'boolean') return value;
     if (kind !== 'object') throw new Error('Value contains a ' + kind + ' in property \'' + where + '\'');
     const out = Object.create(null);
-    const keys = Array.isArray(value) ? value.map((_, i) => String(i)) : Object.keys(value);
-    for (const key of keys) {
+    for (const key of Object.keys(value)) {
         if (!isValidKey(key)) throw new Error('Invalid key "' + key + '" in property \'' + where + '\'');
         const child = toCanonical(value[key], where + '/' + key, level + 1);
         if (child !== null) out[key] = child;
@@ -151,7 +150,9 @@ export function exportVal(node) {
     let maxKey = 0;
     let allIntegerKeys = true;
     for (const key of keys) {
-        Object.defineProperty(obj, key, { value: exportVal(node[key]), enumerable: true, writable: true, configurable: true });
+        const child = exportVal(node[key]);
+        if (key === '__proto__') Object.defineProperty(obj, key, { value: child, enumerable: true, writable: true, configurable: true });
+        else obj[key] = child;
         numKeys++;
         if (allIntegerKeys && ARRAY_KEY_RE.test(key)) maxKey = Math.max(maxKey, Number(key));
         else allIntegerKeys = false;
@@ -186,6 +187,13 @@ export function setAt(node, segs, value) {
     if (child === null) delete base[segs[0]];
     else base[segs[0]] = child;
     return Object.keys(base).length ? base : null;
+}
+
+function sameDocNode(a, b) {
+    if (a === b) return true;
+    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((key) => sameDocNode(a[key], b[key]));
 }
 
 function cloneCanonical(node) {
@@ -235,7 +243,7 @@ class SbSnapshot {
         this._node = node === undefined ? null : node;
     }
     val() {
-        return exportVal(cloneCanonical(this._node));
+        return exportVal(this._node);
     }
     exportVal() {
         return this.val();
@@ -749,7 +757,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         let docs = target.get(root);
         const entry = docs && docs.get(key);
         if (entry && seq < entry.s) return false;
-        if (entry && seq === entry.s && seq > 0 && canonicalJson(entry.v) === canonicalJson(value)) return false;
+        if (entry && seq === entry.s && seq > 0 && sameDocNode(entry.v, value)) return false;
         if (!docs) { docs = new Map(); target.set(root, docs); }
         if (value === null) docs.set(key, { v: null, s: seq });
         else docs.set(key, { v: value, s: seq });
@@ -819,11 +827,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const fireListener = (l, getDoc?) => {
         if (closed || !ready || l.cancelled || !listeners.has(l)) return;
         const node = sbRangeNode(valueAt(l.path, getDoc), l.range);
-        const json = canonicalJson(node);
-        if (l.fired && json === l.last) return;
+        if (l.fired && sameDocNode(node, l.last)) return;
         l.fired = true;
-        l.last = json;
-        try { l.cb(new SbSnapshot(l.ref, cloneCanonical(node))); } catch (e) { hooks.onListenerError(e); }
+        l.last = node;
+        try { l.cb(new SbSnapshot(l.ref, node)); } catch (e) { hooks.onListenerError(e); }
     };
 
     const notify = () => {
@@ -1043,6 +1050,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         || !Object.prototype.hasOwnProperty.call(doc, 'v') || canonicalJson(doc.v) !== canonicalJson(expected.get(key))) return true;
                     seen.add(key); return false;
                 })) throw new SbRpcError('purge effects unreadable', 'bad_response', 0, '');
+            } else if (!readOnly && proof.proof === 'operation' && data.replayed !== true) {
+                data.docs = rowOps.filter(op => op.v === null).map(op => ({ r: op.p[0], k: op.p[1], v: null, s: data.seq }));
             }
             if (!closed && epoch === sessionEpoch && row.scope === authScope && row.topic === tenantTopic) noteServerTime(data.now, t0, wallStarted);
         } catch (error) {

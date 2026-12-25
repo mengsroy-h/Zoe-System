@@ -143,7 +143,7 @@ const watchWrites = (page: Page) => page.evaluate(() => {
 const writes = (page: Page): Promise<number[]> => page.evaluate(() => (window as any).writes_);
 
 for (const [name, agent] of [['Android', ANDROID], ['PC', PC], ['Safari ចាស់', OLD_SAFARI]] as const) {
-    describe(name + ' ៖ បញ្ជីប្តូរពីទូរស័ព្ទផ្សេង ខណៈបុគ្គលិកកំពុងមើលជួរមួយ', { timeout: 30000 }, () => {
+    describe.concurrent(name + ' ៖ បញ្ជីប្តូរពីទូរស័ព្ទផ្សេង ខណៈបុគ្គលិកកំពុងមើលជួរមួយ', { timeout: 30000 }, () => {
         for (const [what, tops, change] of [
             ['កញ្ចប់ថ្មី ១', [40, 400, 900, 1500, 2600], (page: Page) => page.evaluate(() => (window as any).lab.arrive(1))],
             ['កញ្ចប់ថ្មី ៥ ម្តង', [40, 900, 2600], (page: Page) => page.evaluate(() => (window as any).lab.arrive(5))],

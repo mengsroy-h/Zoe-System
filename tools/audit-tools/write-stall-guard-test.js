@@ -91,7 +91,8 @@ const missing = NEEDED.filter((n) => !extractFn(src, n));
 ok('រកឃើញ function ដែលត្រូវវាស់ ' + NEEDED.length, missing.length === 0, { missing: missing });
 
 const NEEDED_CONSTS = ['DB_OP_TIMEOUT_MS', 'TRASH_RETENTION_MS', 'RETURNED_TRASH_RETENTION_MS',
-    'REGISTRY_RELEASE_RETRY_MAX', 'REGISTRY_RELEASE_QUEUE_MAX', 'TRASH_WRITE_SLOW_NOTICE_MS'];
+    'REGISTRY_RELEASE_RETRY_MAX', 'REGISTRY_RELEASE_QUEUE_MAX', 'TRASH_WRITE_SLOW_NOTICE_MS',
+    'TRASH_PURGE_ROW_MAX_MS', 'PURGE_HOLD_NOTICE_MS', 'PURGE_DEDUCTION_RETRY_MS', 'PURGE_DEDUCTION_RETRY_MAX_MS', 'purgeHolds'];
 const cmissing = NEEDED_CONSTS.filter((n) => !extractConst(src, n));
 ok('រកឃើញថេរដែលត្រូវវាស់ ' + NEEDED_CONSTS.length, cmissing.length === 0, { missing: cmissing });
 
@@ -160,7 +161,7 @@ function refreshCurrentHistoryView() {}
            'releaseBarcodesInRegistry', 'trashRetentionMs', 'isActiveRestoreClaim',
            'releaseStaleRestoreClaimForPurge', 'itemHasRestoreMarkers', 'dbListenerViewIsStale',
            'runAutomaticDeletedCleanup', 'clearStaleRestoreMarkers',
-           'safeStoreGet', 'shopScope', 'liveShopScope', 'deletedCleanupCurrent', 'txRestUrl', 'ledgerNumber', 'ledgerDedOf', 'cleanupEventAt', 'cleanupScanDateOf']
+           'safeStoreGet', 'shopScope', 'liveShopScope', 'deletedCleanupCurrent', 'purgeDeductionWaitKey', 'samePurgeOwner', 'holdTrashPurge', 'txRestUrl', 'ledgerNumber', 'ledgerDedOf', 'cleanupEventAt', 'cleanupScanDateOf']
             .map(fnSource).join('\n')
         + `
 globalThis.__setFb = (impl) => { fb = impl; };
@@ -481,7 +482,9 @@ async function testClockAdmissionFixture() {
             const purgeCurrentBody = extractFn(src, 'deletedCleanupCurrent') || '';
             const transport = extractFn(src, 'purgeTrashWithRegistry') || '';
             ok('សម្អាតស្វ័យប្រវត្តិប្រើ atomic purge ជាមួយម្ចាស់ដដែល', await cleanupPurgeOwnerContract(purgeBody, purgeCurrentBody));
-            ok('ពិដានត្រូវចាប់មុនសំណើក្នុងជុំ', /await dbOp\(Promise\.resolve\(\)\.then\(async/.test(purgeBody));
+            ok('ពិដានត្រូវចាប់មុនសំណើនៃជួរនីមួយៗ', /await withTimeout\(Promise\.resolve\(\)\.then\(async/.test(purgeBody)
+                && /\}\), TRASH_PURGE_ROW_MAX_MS, 'Trash purge stalled'\);/.test(purgeBody) && (purgeBody.match(/await purgeTrashWithRegistry\(/g) || []).length === 2);
+            ok('ជុំមួយលែងចាប់ផ្តើមជួរថ្មីក្រោយពិដាន DB_OP_TIMEOUT_MS', /for \(const candidate of due\) \{\s*if \([^\n]*performance\.now\(\) - startedAt >= DB_OP_TIMEOUT_MS\) return;/.test(purgeBody));
             ok('ចម្លើយចាស់មិនដោះសោម្ចាស់ថ្មី', /finally[\s\S]*deletedCleanupOwner === owner/.test(purgeBody));
             ok('សំណើ atomic purge ឆ្លងពិដាន និងត្រូវផ្ទៀង receipt ក្រោយសរសេរ',
                 /await dbOp\(owner\.sdk\.update/.test(transport) && /const settled = await receiptState\(\)/.test(transport));

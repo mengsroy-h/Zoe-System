@@ -64,7 +64,7 @@ export const HistoryRow = memo(function HistoryRow({ row }: { row: HistoryRowMod
     const palmMode = useStoreValue(palmSignState, (state) => state.mode);
     return (
         <>
-            <td style={{ textAlign: 'center' }}>
+            <td className={row.rowNum > 999 ? 'row-num-long' : undefined} style={{ textAlign: 'center' }}>
                 {row.rowNumClass
                     ? <span className={`row-num-mark ${row.rowNumClass}`} title={row.rowNumLabel}>{row.rowNum}</span>
                     : row.rowNum}

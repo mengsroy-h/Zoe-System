@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -34,7 +35,16 @@ export function allFunctions(dist = DIST) {
     }
     return all;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// one bit per function of the source, in an order every machine agrees on: small enough for a log line
+export function keysOf(all) { return [...new Set(all.map((f) => f.src + ':' + f.line + ':' + f.column))].sort(); }
+export function bitsOf(from, dist = DIST) {
+    const all = allFunctions(dist); const keys = keysOf(all); const at = new Map(keys.map((k, i) => [k, i])); const bits = Buffer.alloc(Math.ceil(keys.length / 8)); const ran = {};
+    for (const f of fs.existsSync(from) ? fs.readdirSync(from).filter((x) => x.endsWith('.json')) : []) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(from, f), 'utf8')))) { const set = (ran[k] = ran[k] || new Set()); v.forEach((o) => set.add(o)); }
+    let n = 0; for (const f of all) if (ran[f.file] && ran[f.file].has(f.start)) { const i = at.get(f.src + ':' + f.line + ':' + f.column); if (!(bits[i >> 3] & (1 << (i & 7)))) n++; bits[i >> 3] |= 1 << (i & 7); }
+    return { n, total: keys.length, hash: crypto.createHash('sha1').update(keys.join('\n')).digest('hex').slice(0, 12), bits };
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[3] === '--bits') { const b = bitsOf(process.argv[2]); console.log('COVBITS ' + b.hash + ' ' + b.n + '/' + b.total + ' ' + zlib.gzipSync(b.bits, { level: 9 }).toString('base64')); }
+else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const from = process.argv[2]; const ran = {}; const by = {};
     for (const f of fs.readdirSync(from).filter((x) => x.endsWith('.json'))) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(from, f), 'utf8')))) { const set = (ran[k] = ran[k] || new Set()); const lab = f.split('-')[0]; for (const o of v) { set.add(o); (by[lab] = by[lab] || new Set()).add(k + ':' + o); } }
     const all = allFunctions(); const text = {}; const lineOf = (src, n) => { const t = (text[src] = text[src] || fs.readFileSync(path.join(APP, src), 'utf8').split('\n')); return (t[n - 1] || '').trim(); };

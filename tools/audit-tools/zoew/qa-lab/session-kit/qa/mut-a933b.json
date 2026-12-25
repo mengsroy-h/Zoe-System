@@ -1,0 +1,8 @@
+[["admit: any epoch", "&& proof.epoch === entry.pickupResetEpoch && proof.code === barcode.code", "&& proof.code === barcode.code"],
+["admit: own receipt too", "proof.closed && proof.intent !== entry.id && proof.scope", "proof.closed && proof.scope"],
+["note: either for a reopen", " && !(applied.marks || []).some((m) => m && !m.closed)\n", "\n"],
+["resume: phone edit needs a counted key", "(!mark.closed || stored.existingOnly === true || stored.allowedAddKeys.includes(mark.key))", "(!mark.closed || stored.allowedAddKeys.includes(mark.key))"],
+["resume: reopened parcel in transit is given up", "(stored.outcome === 'not-applied' || stored.closePlan?.desiredClosed === false && stored.pickupDone !== true)", "stored.outcome === 'not-applied'"],
+["resume: no admission", "else if (!restore && !resetChanged && stored.outcome !== 'not-applied' && stored.closePlan?.desiredClosed === false) {", "else if (false) {"],
+["resume: no admission on an unknown answer", "if (!resetChanged) stored = admitPickupKeysClosedAgain(stored.id, stored.keys, truth.history, truth.trash) || stored;", ""],
+["commit: phone edit filtered by counted keys", "!mark.closed || existingOnly || !proof || proof.allowedAddKeys?.includes(mark.key)", "!mark.closed || !proof || proof.allowedAddKeys?.includes(mark.key)"]]

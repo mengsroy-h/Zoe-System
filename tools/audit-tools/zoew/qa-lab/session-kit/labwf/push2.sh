@@ -11,7 +11,7 @@ commit=$(git commit-tree $tree $parents -F - <<MSG
 QA lab បណ្តោះអាសន្ន ៖ សាក ZoeW លើ Safari និង Firefox (⛔ មិន merge) [skip netlify]
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01SoAF9YsqzkMLeismZENNLj
+Claude-Session: https://claude.ai/code/session_012woBW9fzq6wx6Q3z8Yfv7f
 MSG
 )
 unset GIT_INDEX_FILE

@@ -262,7 +262,8 @@ export async function capturePickupContext(date, original?) {
         if (original.intent) patchPickupJournalEntry(original.intent, { hold: 'reset-conflict' });
         throw new Error('PICKUP_RESET_CHANGED');
     }
-    return { ...context, ...metadata, presentKeys: Object.keys(pickupSetFromRecord(raw)) };
+    const present = pickupSetFromRecord(raw);
+    return { ...context, ...metadata, present, presentKeys: Object.keys(present) };
 }
 
 export function pickupResetRecord(current): PickupDayView | undefined {
@@ -322,7 +323,7 @@ export async function commitPickupMarks(scanDateStr, marks, existingOnly = false
                     refusal = 'recovery-pending';
                     return;
                 }
-                const allowed = requested.filter(mark => !mark.closed || !proof || proof.allowedAddKeys?.includes(mark.key));
+                const allowed = requested.filter(mark => !mark.closed || existingOnly || !proof || proof.allowedAddKeys?.includes(mark.key));
                 droppedClosed = proof?.outcome !== 'not-applied' && requested.some(mark => mark.closed && !allowed.includes(mark));
                 applyPickupMarksToSet(set, allowed, existingOnly);
                 if (!currentOwner.sdk.__supabase && Object.keys(set).some(key => pickupNativeKeyUnsupported(key) || pickupNativeKeyUnsupported(set[key]))) {
@@ -603,6 +604,22 @@ export function pickupTransitionProofKeys(entry, historyItems, trashItems) {
         }
     }
     return changes && found.size === changes ? [...found].filter(([, proof]) => proof.closed).map(([key]) => key) : null;
+}
+
+export function admitPickupKeysClosedAgain(id, keys, historyItems, trashItems) {
+    const entry = readPickupJournal().find((candidate) => candidate.id === id);
+    if (!entry || !Array.isArray(entry.allowedAddKeys)) return entry;
+    const proven = [...(historyItems || []), ...(trashItems || [])].filter((item) => item && item.scanDate === entry.date && !itemHasRestoreMarkers(item))
+        .flatMap((item) => barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode))
+        .filter((barcode) => {
+            const proof = barcode?.pickupTransition;
+            return pickupTransitionShape(proof) && proof.closed && proof.scope === entry.scope && proof.scanDate === entry.date
+                && proof.epoch === entry.pickupResetEpoch && proof.code === barcode.code && proof.birth === barcode.createdAt
+                && proof.restored === (barcode.restoredAt ?? 0) && barcode.isClosed === true && proof.closedAt === barcode.closedAt;
+        }).map((barcode) => pickupBarcodeKey(barcode.code)).filter((key) => keys.includes(key) && !entry.allowedAddKeys.includes(key));
+    if (!proven.length) return entry;
+    const admitted = { ...entry, allowedAddKeys: [...new Set([...entry.allowedAddKeys, ...proven])] };
+    return patchPickupJournalEntry(id, { allowedAddKeys: admitted.allowedAddKeys }) ? admitted : entry;
 }
 
 const PICKUP_TRANSITION_FIELDS = ['intent', 'actorUid', 'scope', 'scanDate', 'itemId', 'code', 'epoch', 'birth', 'restored', 'closed', 'closedAt', 'changes'];
@@ -1155,7 +1172,7 @@ export function pickupIntentTracker(isCurrent, itemId?, kind?) {
             if (!pickupCommit) {
                 pickupCommit = nextCommit;
                 pickupCommitKeys = nextKeys;
-            } else if (applied.reverted !== true && applied.excludedReverted !== true
+            } else if (applied.reverted !== true && applied.excludedReverted !== true && !(applied.marks || []).some((m) => m && !m.closed)
                 && nextKeys.size === pickupCommitKeys.size && [...nextKeys].every((k) => pickupCommitKeys.has(k))) {
                 pickupCommit = eitherPickupTrue(pickupCommit, nextCommit);
             } else {
@@ -1403,6 +1420,7 @@ export async function resumePickupIntents() {
                             if (!resumeIsCurrent()) return;
                             if (pickupDayMapsMalformed(raw)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
                             const present = Object.keys(pickupSetFromRecord(raw));
+                            if (!resetChanged) stored = admitPickupKeysClosedAgain(stored.id, stored.keys, truth.history, truth.trash) || stored;
                             const repair = resetChanged ? [] : pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
                                 .filter((mark) => mark.closed ? stored.allowedAddKeys.includes(mark.key) && !present.includes(mark.key) : openKeys.includes(mark.key) && present.includes(mark.key));
                             if (repair.length && await commitPickupMarks(stored.date, repair, false, true, undefined, context, true) !== true) return;
@@ -1418,10 +1436,14 @@ export async function resumePickupIntents() {
                 if (!resumeIsCurrent() || !stored) return;
                 const transitionUnknown = stored.transitionKnown !== true && (!resetChanged || stored.closePlan !== undefined);
                 if (transitionUnknown) patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
+                else if (!restore && !resetChanged && stored.outcome !== 'not-applied' && stored.closePlan?.desiredClosed === false) {
+                    stored = admitPickupKeysClosedAgain(stored.id, stored.keys, truth.history, truth.trash) || stored;
+                }
                 const marks = pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
                     .filter((mark) => (!restore || stored.restorePlan.targets.some(target => target.key === mark.key))
-                        && (!mark.closed || stored.allowedAddKeys.includes(mark.key)) && (stored.pickupDone !== true || !mark.closed && !pickupKeyAddedSince(mark.key, since)));
-                if (!restore && !resetChanged && !transitionUnknown && stored.outcome === 'not-applied' && pickupKeyInFlight(stored, truth, day.presentKeys)) {
+                        && (!mark.closed || stored.existingOnly === true || stored.allowedAddKeys.includes(mark.key)) && (stored.pickupDone !== true || !mark.closed && !pickupKeyAddedSince(mark.key, since)));
+                if (!restore && !resetChanged && !transitionUnknown && (stored.outcome === 'not-applied' || stored.closePlan?.desiredClosed === false && stored.pickupDone !== true)
+                    && pickupKeyInFlight(stored, truth, day.presentKeys)) {
                     if (!pickupInFlightHoldExpired(stored)) {
                         patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
                         return;

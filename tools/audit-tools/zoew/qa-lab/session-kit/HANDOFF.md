@@ -28,19 +28,18 @@
 
 **Merging is not covered by that:** the PR body and CLAUDE.md rule 1 say no merge until the owner writes «Merge» for this PR, after two consecutive clean rounds on one unchanged head (whole diff reread as if wrong · money and barcode flows on both backends · every CI job green · labs on Chrome, Safari, Firefox and the APK copy). Any fix restarts the count. After «Merge»: squash to one commit on main, delete the branch, check Netlify version = 2.50.301 / `zoew-v565`, the APK Release `zoew-android-v2.50.301` and CI on `main`.
 
-## 1. State at hand-over (2026-12-25)
+## 1. State (2026-12-25, second session)
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | `18210bd3595725cf57fad92ba676b5dbc1e1b04b` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A932**, next free id **A933** |
+| PR 510 head (`claude/qa-second-pass`) | `72878e8` — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A933**, next free id **A934** (scans typed into PIN, password, price and phone boxes) |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
-| CI | `80235bf` (A858–A931) green in every job. `18210bd3595725cf57fad92ba676b5dbc1e1b04b`: read it yourself (`gh api "repos/mengsroy-h/zoe-system/commits/<sha>/check-runs?per_page=100"`) |
+| CI | `18210bd` green in every job; read `72878e8` yourself |
 | Clean rounds | **0 of 2** |
-| Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge |
-| Other work of the owner's account | nothing scheduled by this work; two scheduled tasks belong to another session: leave them |
+| Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge. Save it with `bash $Q/savekit.sh` and then `bash $S/labwf/backup.sh "<Khmer message>"` |
+| Other work of the owner's account | two scheduled tasks belong to another session: leave them |
 
-**A932 was finished in the last window** (collected-money mirror). Checks: typecheck, lint, comments, purity, doc-scope, version checks, 9 money checkers, 24 Vitest files, and on the database emulator under Java 25 `money-multidevice`, `restore-mutation`, `crud-rules-flow`, `restore-deadlock` all pass; 30 conditions switched off one by one: 28 caught, 2 change nothing (a session check that the caller repeats; a guard before an empty list).
-Not yet done for A932: the targeted lab on the real app (phone A closes or restores on a slow line, phone B removes, deletes or reopens at many offsets, with and without a restart of A, on Firebase and Supabase) and `storm firefox firebase 634` with 6 steps again. `storm.mjs` got a new book-keeping rule (a refused scan that waited in the queue and was saved later counts as saved) that has not run yet.
+**A933 is finished** («picked up» counts: a reopen that travels slowly wiped the key that another device's newer close had written; the same with a phone edit). `collected.ts` `healPickupKeysLeftRow()` looks at the day and the row once after the last pickup write of close, reopen and phone edit; at most `PICKUP_HEAL_TRIES` rounds, each repair compares the revision. Tests: `close-pickup-key-race.test.ts` (+33 for A933, 23 fail on the older code), 20 conditions switched off one by one: 19 caught, the last one («open receipt») changes nothing because a reopened barcode never enters the list. Real-app plans: `bash $Q/plans-3.sh <dist> <backend> <phones|closephone|onereopen>` and `$Q/plans.sh`; the control `lab-main` fails `closephone` on Supabase, so production has the fault too.
 
 ### What remains, in this order
 

@@ -1,0 +1,10 @@
+[["heal: only closes look", "if (!written.length || !applied.commit || !/^[a-zA-Z0-9_-]+$/.test(String(itemId || ''))) return applied;", "if (!written.some((m) => m.closed) || !applied.commit || !/^[a-zA-Z0-9_-]+$/.test(String(itemId || ''))) return applied;"],
+["heal: does not wait for the first write", "if (applied.earlier) await dbOp(Promise.resolve(applied.earlier)).catch(() => null);", ""],
+["heal: phone is not compared", "(counted(mark.key) ? fence.present[mark.key] === mark.phoneKey : existingOnly)", "(counted(mark.key) || existingOnly)"],
+["heal: a phone edit may add", "(counted(mark.key) ? fence.present[mark.key] === mark.phoneKey : existingOnly)", "(counted(mark.key) ? fence.present[mark.key] === mark.phoneKey : false)"],
+["heal: one try only", "export const PICKUP_HEAL_TRIES = 4;", "export const PICKUP_HEAL_TRIES = 1;"],
+["heal: tries again for any reason", "if (fence.revision === seen) return null;", ""],
+["heal: found nowhere counts as done", "const settled = differs.every((m) => m.closed || truth.has(m.key)) ? true : null;", "const settled = true;"],
+["heal: no proof asked", "if (back.length) admitPickupKeysClosedAgain(fence.intent, back.map((m) => m.key), history, views.trash);", ""],
+["heal: compares no revision", "existingOnly, true, keep, fence, true) === true) return settled;", "existingOnly, true, keep, fence, false) === true) return settled;"],
+["heal: journal does not wait for the look", "pickupCommit: written.some((m) => m.closed) ? applied.commit : commit };", "pickupCommit: applied.commit };"]]

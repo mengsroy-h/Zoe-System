@@ -1,0 +1,2 @@
+[["admit: any epoch", "&& proof.epoch === entry.pickupResetEpoch && proof.code === barcode.code", "&& proof.code === barcode.code"],
+["admit: open receipt", "pickupTransitionShape(proof) && proof.closed && proof.scope === entry.scope", "pickupTransitionShape(proof) && proof.scope === entry.scope"]]

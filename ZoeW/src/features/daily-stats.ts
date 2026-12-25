@@ -5,7 +5,7 @@ import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENE
 import { countPickedUpCustomers, getPickupPhoneKey } from '../domain/pickup';
 import { scanConfirmedBarcodes } from '../domain/scan-protocol';
 import { parseParcelNumber } from '../domain/parcel-number';
-import { rowOperationActive } from '../services/row-operation-lock';
+import { priceValueUnproven } from '../services/row-operation-lock';
 import { getFilterTargetDateKey, pickupStatsAreMeasurable, pickupStatsScope } from './export';
 import { dailyScopeLoaded } from '../services/daily-window';
 import { requestDailyArchive, viewIsMeasurable } from '../services/db-listeners';
@@ -18,7 +18,7 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
     let projectionUnknown = false;
     filteredList = filteredList.flatMap(item => {
         const barcodes = scanConfirmedBarcodes(item);
-        if (barcodes === null || item.pricePending && rowOperationActive(item)) { projectionUnknown = true; return []; }
+        if (barcodes === null || item.pricePending && priceValueUnproven(item)) { projectionUnknown = true; return []; }
         return item.scanPending ? [{ ...item, barcodes, count: barcodes.length }] : [item];
     });
     let selectedAllPackages = 0;

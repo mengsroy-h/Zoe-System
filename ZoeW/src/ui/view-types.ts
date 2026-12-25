@@ -48,4 +48,5 @@ export interface ToastView {
     show: boolean;
     live: string | null;
     job?: boolean;
+    momentary?: boolean;
 }

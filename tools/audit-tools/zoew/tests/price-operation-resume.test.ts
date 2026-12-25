@@ -143,11 +143,7 @@ const afterGrace = async () => { await resume(); await settle(); vi.setSystemTim
 describe('ការកែតម្លៃដែលត្រូវរំខាន បញ្ចប់ដោយស្វ័យប្រវត្តិ ម្តងគត់ (A526)', () => {
     it('reload ក្រោយ admission (v2 · admitted) ➜ ក្រោយ grace App commit ៖ ប្រាក់ +10 ម្តង · settled · ចំណូលយករួចវាស់បាន', async () => {
         seed(row(10, marker(v2Token, 'admitted')));
-        expect(collectedValueIsMeasurable()).toBe(false);
-        expect(collectedValueIsMeasurable(DAY()), 'ថ្ងៃដែលការកែតម្លៃនៅជាប់ ➜ —').toBe(false);
-        expect(collectedValueIsMeasurable(DAY().slice(0, 7)), 'ខែដែលការកែតម្លៃនៅជាប់ ➜ —').toBe(false);
-        expect(collectedValueIsMeasurable('2001-01-01'), 'ថ្ងៃផ្សេងមិនប៉ះពាល់ ➜ វាស់បាន').toBe(true);
-        expect(collectedValueIsMeasurable('2001-01'), 'ខែផ្សេងមិនប៉ះពាល់ ➜ វាស់បាន').toBe(true);
+        for (const scope of ['', DAY(), DAY().slice(0, 7), '2001-01-01']) expect(collectedValueIsMeasurable(scope), 'A957 ៖ marker v2 មិនទាន់ចប់ ➜ ជួរនិងកំណត់ត្រាប្រាក់នៅត្រូវគ្នា ' + scope).toBe(true);
         await resume(); await settle();
         expect(serverRow().pricePending.phase, 'ក្នុង grace មិនទាន់ប៉ះ').toBe('admitted');
         await afterGrace();

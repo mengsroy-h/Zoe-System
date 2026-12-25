@@ -86,6 +86,12 @@ export function priceOperationProtocol(marker) {
     return priceOperationMarkerValid(marker) && marker.token.slice(6, 6 + PRICE_PROTOCOL_V2_TAG.length) === PRICE_PROTOCOL_V2_TAG ? 'v2' : 'legacy';
 }
 
+export function priceValueUnproven(row) {
+    const marker = row?.pricePending;
+    return marker !== undefined && marker !== null
+        && (!priceOperationMarkerValid(marker) || marker.phase !== 'settled' && priceOperationProtocol(marker) !== 'v2');
+}
+
 export function priceOperationFromRow(itemId: string, row): PriceOperationHandle | null {
     const marker = row?.pricePending;
     const sdk = firebaseState.fb;

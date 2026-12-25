@@ -12,6 +12,7 @@ import { ToastList } from '../../../../ZoeW/src/app/components/toast/ToastList';
 import { firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
 import { dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { hideAppLockScreen, showAppLockScreen } from '../../../../ZoeW/src/features/app-lock';
+import { renderConnectionStatus } from '../../../../ZoeW/src/services/connection';
 import { JOB_TOAST_DELAY_MS, TOAST_LIFETIME_MS, TOAST_LIVE_LIMIT_MS, refreshLiveToasts, showLiveToast, showToast, startJobToast } from '../../../../ZoeW/src/ui/toast';
 import { acceptFixtureSession, configureFixtureBackend } from './helpers/accepted-session';
 
@@ -199,6 +200,167 @@ describe('សោ App ៖ toast រង់ចាំដោះសោ', () => {
         step(() => { vi.advanceTimersByTime(TOAST_LIFETIME_MS + 300); });
         expect(texts().length).toBe(0);
         firebaseState.auth = null as any;
+    });
+});
+
+describe('A960 · ទំព័រមិនឃើញ (ផ្ទាំងផ្សេង · App ផ្សេង · ការហៅទូរស័ព្ទ) ៖ toast រង់ចាំដល់គេមើលឃើញ', () => {
+    let hidden = false;
+    const look = (away: boolean) => step(() => { hidden = away; document.dispatchEvent(new Event('visibilitychange')); });
+    beforeEach(() => { hidden = false; vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden); });
+    afterEach(() => { hidden = false; vi.restoreAllMocks(); });
+
+    it('លទ្ធផលមកពេលគេមើល App ផ្សេង ➜ នៅរង់ចាំ ➜ ត្រឡប់មកវិញ ➜ អាយុ ៣ វិ. ចាប់ផ្តើម', () => {
+        look(true);
+        step(() => { showToast('✅ (ZT1) រក្សាទុកបានជោគជ័យ!'); vi.advanceTimersByTime(60000); refreshLiveToasts(); vi.advanceTimersByTime(60000); });
+        expect(texts()).toEqual(['✅ (ZT1) រក្សាទុកបានជោគជ័យ!']);
+        look(false);
+        step(() => { vi.advanceTimersByTime(TOAST_LIFETIME_MS - 1); });
+        expect(texts()).toEqual(['✅ (ZT1) រក្សាទុកបានជោគជ័យ!']);
+        step(() => { vi.advanceTimersByTime(1 + 300); });
+        expect(texts()).toEqual([]);
+    });
+
+    it('លេចមុនគេចេញពី App ➜ ពេលអាយុដល់ក្នុងពេលអវត្តមាន មិនបាត់ស្ងាត់', () => {
+        step(() => { showToast('⚠️ ដកកញ្ចប់ (ZT1) មិនបានជោគជ័យ!'); vi.advanceTimersByTime(1000); });
+        look(true);
+        step(() => { vi.advanceTimersByTime(60000); });
+        expect(texts()).toEqual(['⚠️ ដកកញ្ចប់ (ZT1) មិនបានជោគជ័យ!']);
+        look(false);
+        step(() => { vi.advanceTimersByTime(TOAST_LIFETIME_MS + 300); });
+        expect(texts()).toEqual([]);
+    });
+
+    it('toast បណ្តាញរស់ ➜ មិនក្លាយជា «យូរជាងធម្មតា» ស្ងាត់ ➜ ត្រឡប់មកវិញអានស្ថានភាពពិត', () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => true);
+        authenticatedUser('u');
+        firebaseState.sessionExpiryCheck = 'live' as any;
+        firebaseState.isDatabaseConnected = false;
+        firebaseState.dbListenersFailed = false;
+        dbListenerPendingPaths.clear();
+        look(true);
+        step(() => { showLiveToast('network'); vi.advanceTimersByTime(TOAST_LIVE_LIMIT_MS + 10000); });
+        expect(texts()).toEqual(['🔄 កំពុងភ្ជាប់ Server ឡើងវិញ...']);
+        firebaseState.isDatabaseConnected = true;
+        look(false);
+        expect(texts()).toEqual(['✅ ភ្ជាប់ Server វិញ — ទិន្នន័យទាន់សម័យ']);
+        step(() => { vi.advanceTimersByTime(TOAST_LIFETIME_MS + 300); });
+        expect(texts()).toEqual([]);
+    });
+
+    it('សារអំពីបណ្តាញពេលនេះ (ដាច់ · ភ្ជាប់វិញ · យឺត) មិនគរគ្នារង់ចាំ ➜ ត្រឡប់មកវិញក្រោយច្រើនម៉ោង គ្មានសារចាស់ដែលផ្ទុយពីការពិត', async () => {
+        const { handleDbListenerError, noteDbListenerAlive } = await import('../../../../ZoeW/src/services/db-listeners');
+        const { notifyIfSlow } = await import('../../../../ZoeW/src/services/network');
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => true);
+        authenticatedUser('u');
+        Object.assign(firebaseState, { sessionExpiryCheck: 'live', isDatabaseConnected: true, dbListenersFailed: false, dbListenerOutageNoticeShown: false, reconnectWatchdogAttempt: 99 });
+        dbListenerPendingPaths.clear();
+        const db = (on: boolean) => step(() => { firebaseState.isDatabaseConnected = on; renderConnectionStatus(); vi.advanceTimersByTime(4000); });
+        db(true);
+        look(true);
+        for (let i = 0; i < 3; i++) { db(false); expect(texts()).toEqual(['🔄 កំពុងភ្ជាប់ Server ឡើងវិញ...']); db(true); expect(texts()).toEqual([]); }
+        step(() => { handleDbListenerError(new Error('network'), 'history'); vi.advanceTimersByTime(4000); });
+        expect(texts()).toEqual([]);
+        step(() => { noteDbListenerAlive('history'); vi.advanceTimersByTime(4000); });
+        expect(texts()).toEqual([]);
+        step(() => { void notifyIfSlow(new Promise(() => {}), 1000, '⏳ បណ្តាញឆ្លើយមិនចេញ — កំពុងរក្សាទុកការលុប… សូមកុំបិទ App។'); vi.advanceTimersByTime(1000); });
+        expect(texts()).toHaveLength(1);
+        step(() => { vi.advanceTimersByTime(4000); });
+        expect(texts()).toEqual([]);
+        step(() => { showLiveToast('signin'); vi.advanceTimersByTime(4000); });
+        expect(texts()).toEqual([]);
+        step(() => { showToast('⚠️ លុប (ZT1) មិនបានជោគជ័យ!'); vi.advanceTimersByTime(4 * 3600000); });
+        look(false);
+        expect(texts()).toEqual(['⚠️ លុប (ZT1) មិនបានជោគជ័យ!']);
+    });
+
+    it('«🔄 … យូរជាងធម្មតា» លេចមុនគេចេញ ➜ ត្រឡប់មកវិញពេលបណ្តាញល្អ គ្មានសារចាស់', () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => true);
+        authenticatedUser('u');
+        Object.assign(firebaseState, { sessionExpiryCheck: 'live', isDatabaseConnected: false, dbListenersFailed: false });
+        dbListenerPendingPaths.clear();
+        step(() => { showLiveToast('network'); vi.advanceTimersByTime(TOAST_LIVE_LIMIT_MS); });
+        expect(texts()).toEqual(['⚠️ កំពុងភ្ជាប់ Server ឡើងវិញ — យូរជាងធម្មតា App នៅព្យាយាមបន្ត']);
+        look(true);
+        step(() => { vi.advanceTimersByTime(60000); });
+        look(false);
+        expect(texts()).toEqual([]);
+    });
+
+    it('វគ្គចប់ពេលគេមិនមើល ➜ toast ចូលប្រព័ន្ធដែលកំពុងរស់ ប្រាប់មូលហេតុ ហើយនៅរង់ចាំ', () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => true);
+        authenticatedUser('u');
+        Object.assign(firebaseState, { sessionExpiryCheck: 'live', isDatabaseConnected: false, dbListenersFailed: false });
+        dbListenerPendingPaths.clear();
+        step(() => { showLiveToast('signin'); });
+        look(true);
+        step(() => { firebaseState.sessionExpiryCheck = 'expired'; firebaseState.auth = { currentUser: null } as any; refreshLiveToasts(); vi.advanceTimersByTime(4 * 3600000); });
+        look(false);
+        expect(texts()).toHaveLength(1);
+        expect(texts()[0]).toMatch(/^⏱️ ផុតកំណត់/);
+    });
+
+    it('toast ចូលប្រព័ន្ធដែលលេចពេលគេមិនមើល ហើយវគ្គចប់រួច ➜ នៅរង់ចាំ', () => {
+        look(true);
+        step(() => { firebaseState.sessionExpiryCheck = 'expired'; firebaseState.auth = { currentUser: null } as any; showLiveToast('signin'); vi.advanceTimersByTime(4 * 3600000); });
+        look(false);
+        expect(texts()).toHaveLength(1);
+        expect(texts()[0]).toMatch(/^⏱️ ផុតកំណត់/);
+    });
+
+    it('លេចពេលគេមិនមើល ហើយគេត្រឡប់មកវិញភ្លាម ➜ នៅបាន ៣ វិ. ពេញក្រោយត្រឡប់មក', () => {
+        look(true);
+        step(() => { showToast('⚠️ លុប (ZT1) មិនបានជោគជ័យ!'); vi.advanceTimersByTime(TOAST_LIFETIME_MS - 500); });
+        look(false);
+        step(() => { vi.advanceTimersByTime(TOAST_LIFETIME_MS - 1); });
+        expect(texts()).toEqual(['⚠️ លុប (ZT1) មិនបានជោគជ័យ!']);
+        step(() => { vi.advanceTimersByTime(301); });
+        expect(texts()).toEqual([]);
+    });
+
+    it('«✅ ចូលប្រព័ន្ធ» យឺតដែលមកពេលគេមិនមើល ➜ មិនរង់ចាំ', () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => true);
+        authenticatedUser('u');
+        Object.assign(firebaseState, { sessionExpiryCheck: 'live', isDatabaseConnected: false, dbListenersFailed: false });
+        dbListenerPendingPaths.clear();
+        step(() => { showLiveToast('signin'); vi.advanceTimersByTime(TOAST_LIVE_LIMIT_MS + 6000); });
+        expect(texts()).toEqual([]);
+        look(true);
+        step(() => { firebaseState.isDatabaseConnected = true; refreshLiveToasts(); });
+        expect(texts()).toEqual(['✅ ចូលប្រព័ន្ធជោគជ័យ — ទិន្នន័យទាន់សម័យ']);
+        step(() => { vi.advanceTimersByTime(60000); });
+        look(false);
+        expect(texts()).toEqual([]);
+    });
+
+    it('toast បណ្តាញរស់ពេលគេចាកចេញ ➜ លែងមានន័យ ➜ មិនរង់ចាំ', () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => false);
+        authenticatedUser('u');
+        Object.assign(firebaseState, { sessionExpiryCheck: 'live', isDatabaseConnected: false, dbListenersFailed: false });
+        step(() => { showLiveToast('network'); });
+        expect(texts()).toEqual(['⚠️ ឧបករណ៍ក្រៅបណ្ដាញ — លេខដែលអ្នកឃើញអាចមិនទាន់សម័យ']);
+        look(true);
+        step(() => { firebaseState.auth = null; refreshLiveToasts(); vi.advanceTimersByTime(60000); });
+        look(false);
+        expect(texts()).toEqual([]);
+    });
+
+    it('ត្រឡប់មកវិញតែ App ជាប់សោ ➜ នៅរង់ចាំ PIN', () => {
+        look(true);
+        step(() => { showToast('⚠️ សារដែលត្រូវអាន'); });
+        showAppLockScreen(true);
+        look(false);
+        step(() => { vi.advanceTimersByTime(60000); });
+        expect(texts()).toEqual(['⚠️ សារដែលត្រូវអាន']);
+        step(() => { hideAppLockScreen(); vi.advanceTimersByTime(TOAST_LIFETIME_MS + 300); });
+        expect(texts()).toEqual([]);
+    });
+
+    it('ផ្ទាំងបិទរួច (unmount) ➜ លែងស្តាប់', () => {
+        const off = vi.spyOn(document, 'removeEventListener');
+        reactAct(() => { root.unmount(); });
+        expect(off.mock.calls.map(([event]) => event)).toContain('visibilitychange');
+        reactAct(() => { root = createRoot(host); root.render(<ToastList />); });
     });
 });
 

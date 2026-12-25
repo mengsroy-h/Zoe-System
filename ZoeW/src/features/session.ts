@@ -37,10 +37,10 @@ import { invalidateLookupKeyRestore } from '../services/crypto';
 import { showAppChrome } from '../ui/chrome-autohide';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { endPanelGlideSnapPause } from '../app/behaviors/panel-motion';
-import { reannounceOrShowToast, refreshLiveToasts } from '../ui/toast';
+import { paintToast, reannounceOrShowToast, refreshLiveToasts, settleLiveToast } from '../ui/toast';
 import { detachDatabaseListeners } from '../services/db-listeners';
 import { forgetAppLockAbsence, hideAppLockScreen } from './app-lock';
-import { localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
+import { SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from '../services/local-logout-intent';
 
 export const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
 
@@ -120,6 +120,27 @@ export const SESSION_SIGNED_OUT_TOAST = '⚠️ បានចាកចេញព�
 
 export const LOCAL_LOGOUT_UNPERSISTED_TOAST = '⚠️ មិនទាន់អាចចាកចេញ ឬរក្សាស្ថានភាពចាកចេញបានទេ។ កុំបិទ ឬ Refresh App និងកុំបើក tab ថ្មី; សូមអនុញ្ញាត Storage រួចសាកចាកចេញម្ដងទៀត។';
 
+let openSession = null;
+
+export function explainSessionEnd(reason) {
+    if (openSession) openSession.explained = true;
+    const msg = '⚠️ ' + reason;
+    const starting = uiState.toasts.find((toast) => toast.live === 'signin');
+    if (!starting) {
+        reannounceOrShowToast(msg);
+        return;
+    }
+    paintToast(starting.id, msg, 'warn');
+    settleLiveToast(starting.id);
+}
+
+export function closeOpenSession() {
+    const ended = openSession;
+    openSession = null;
+    const ownEnd = firebaseState.sessionExpiryCheck === 'signed-out' || firebaseState.sessionExpiryCheck === 'expired';
+    if (ended && ended.auth === firebaseState.auth && !ended.explained && !ownEnd) explainSessionEnd(SESSION_ENDED_TEXT);
+}
+
 export function forceExpireSession() {
     const expiryGeneration = ++firebaseState.authGeneration;
     const expiryAuth = firebaseState.auth;
@@ -146,6 +167,7 @@ export function forceExpireSession() {
 
 export function armSessionExpiryCheck(user, generation) {
     if (!localAuthSessionCurrent(firebaseState.auth, loginBackendScope(), user)) return false;
+    if (openSession?.uid !== user.uid || openSession.auth !== firebaseState.auth) openSession = { auth: firebaseState.auth, uid: user.uid, explained: false };
     if (sessionExpiryArm?.current() && sessionExpiryArm.user === user && sessionExpiryArm.generation === generation) return true;
     const owner = sessionExpiryOwner(user);
     if (generation !== owner.generation || !owner.current()) return false;

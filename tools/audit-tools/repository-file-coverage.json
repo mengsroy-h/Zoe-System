@@ -3408,6 +3408,9 @@
     "tools/audit-tools/zoew/tests/price-operation-lock.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/price-pending-totals.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/price-operation-resume.test.ts": {
       "policy": "zoew-self-verification"
     },
@@ -3670,6 +3673,9 @@
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/server-time-artifact.test.ts": {
+      "policy": "zoew-self-verification"
+    },
+    "tools/audit-tools/zoew/tests/session-end-reason.test.ts": {
       "policy": "zoew-self-verification"
     },
     "tools/audit-tools/zoew/tests/session-expiry-race.test.ts": {

@@ -25,7 +25,7 @@ function busyDays(): Set<string> {
         readCleanupJournal().forEach((entry) => { if (entry && entry.scope === scope && entry.trashItem && typeof entry.trashItem.scanDate === 'string') days.add(entry.trashItem.scanDate); });
     } catch (error) { days.add('*'); }
     (dataState.scanHistory || []).forEach((item) => {
-        if (item && (item.scanPending || item.pricePending || item.clearClaim || rowOperationActive(item))) days.add(item.scanDate || '*');
+        if (item && (item.clearClaim || rowOperationActive(item))) days.add(item.scanDate || '*');
     });
     (dataState.deletedItems || []).forEach((item) => {
         if (item && (item.restoreClaim || item.restoreClaimToken || rowOperationActive(item))) days.add(item.scanDate || '*');

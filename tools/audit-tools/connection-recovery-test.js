@@ -180,7 +180,7 @@ const ELAPSED_HELPER = sliceFn('elapsedSince') ||
         try {
             vm.runInContext(clockRuntime.withoutBindings(src), core);
             vm.runInContext(clockRuntime.code, core);
-            vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts'] }]).code, core);
+            vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts', 'toastsUnseen'] }]).code, core);
             core.__err(new Error('permission_denied'));
             ok('ក្រោយ listener ត្រូវបោះបង់ ៖ App មិនត្រូវអះអាងថាភ្ជាប់ Server រួចរាល់',
                 core.__online() === false, core.__online());
@@ -438,7 +438,7 @@ function buildContext(backend = 'supabase') {
         { path: 'src/services/pickup-reset.ts', expose: ['resumePickupResetOutcomes'] }
     ]);
     vm.runInContext(pickupResetRecovery.code, ctx);
-    vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts'] }]).code, ctx);
+    vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts', 'toastsUnseen'] }]).code, ctx);
     // ⛔ រយៈថ្ងៃ (A695) ៖ `detachDatabaseListeners()`/`initDatabaseListeners()` ពិតហៅ helper បង្អួចថ្ងៃ ➜ កូដពិត
     //    (SDK ក្លែងនេះគ្មាន `query` ➜ listener ថ្ងៃទាញឫសទាំងមូលដូចមុន · `firebaseState.dailyWindowFrom` = '')
     vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: REQUIRED_FNS, context: ctx }), ctx);
@@ -456,12 +456,13 @@ function testToastAdmissionFixture() {
     const w = buildContext();
     let released = 0;
     w.ctx.releaseHeldToasts = () => { released++; };
-    for (const mode of ['locked', 'pending', 'untrusted', 'live']) {
+    for (const mode of ['locked', 'pending', 'untrusted', 'hidden', 'live']) {
+        w.ctx.document.hidden = mode === 'hidden';
         w.ctx.appIsLocked = mode === 'locked';
         w.ctx.sessionExpiryCheck = mode === 'pending' ? 'pending' : 'live';
         vm.runInContext('serverClockTrusted = ' + (mode !== 'untrusted') + ';', w.ctx);
         w.ctx.refreshLiveToasts();
-        ok('toast ដែលរង់ចាំចេញតែពេលដោះសោ និងវគ្គផ្ទៀងរួច — ' + mode, released === (mode === 'live' ? 1 : 0), released);
+        ok('toast ដែលរង់ចាំចេញតែពេលដោះសោ វគ្គផ្ទៀងរួច និងទំព័រមើលឃើញ — ' + mode, released === (mode === 'live' ? 1 : 0), released);
     }
 }
 testToastAdmissionFixture();
@@ -2201,6 +2202,7 @@ testToastAdmissionFixture();
             'function updateRecentPhonesList() {}',
             'function updateAuthButton(value) { __log.authButton = value; }',
             'function showLoginModalWithPrefill() {}',
+            'function closeOpenSession() {}',
             sliceFn('clearSignedInView') || '',
             sliceFn('setupAuthListener') || 'function setupAuthListener() {}',
             'setupAuthListener();'

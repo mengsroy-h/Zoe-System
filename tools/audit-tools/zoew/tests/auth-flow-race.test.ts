@@ -18,6 +18,7 @@ vi.mock('../../../../ZoeW/src/features/license-invitations', () => ({
 }));
 vi.mock('../../../../ZoeW/src/features/session', () => ({
   armSessionExpiryCheck: vi.fn(() => true),
+  closeOpenSession: vi.fn(),
   showLoginModalWithPrefill: vi.fn(),
   clearRememberedSession: vi.fn(() => appLocalStore.removeItem('remembered_email'))
 }));

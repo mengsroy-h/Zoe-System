@@ -222,7 +222,7 @@ export function noteDbListenerAlive(pathKey) {
     clearDbListenerRecovery();
     const announced = liveSuccessCount();
     renderConnectionStatus();
-    if (liveSuccessCount() === announced) showToast('✅ ទិន្នន័យភ្ជាប់មកវិញហើយ — តារាងទាន់សម័យវិញហើយ');
+    if (liveSuccessCount() === announced) showToast('✅ ទិន្នន័យភ្ជាប់មកវិញហើយ — តារាងទាន់សម័យវិញហើយ', 'success', true);
 }
 
 export function dbListenerResyncIsProgressing() {
@@ -291,7 +291,7 @@ export function handleDbListenerError(err, pathKey) {
     renderConnectionStatus();
     if (!firebaseState.dbListenerOutageNoticeShown) {
         firebaseState.dbListenerOutageNoticeShown = true;
-        showToast('⚠️ ដាច់ការទាញយកទិន្នន័យពី Server — តារាងអាចមិនទាន់សម័យ។ កំពុងព្យាយាមភ្ជាប់ឡើងវិញ...');
+        showToast('⚠️ ដាច់ការទាញយកទិន្នន័យពី Server — តារាងអាចមិនទាន់សម័យ។ កំពុងព្យាយាមភ្ជាប់ឡើងវិញ...', 'warn', true);
     }
     scheduleDbListenerRecovery();
 }

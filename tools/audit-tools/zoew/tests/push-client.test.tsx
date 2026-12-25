@@ -49,7 +49,27 @@ vi.mock('@capacitor/push-notifications', () => {
     return { get PushNotifications() { if (pluginLoad.fails) throw new Error('plugin chunk did not load'); return plugin; } };
 });
 
+/** ការជូនដំណឹងរបស់ App ក្នុង Settings ទូរស័ព្ទ ៖ plugin ក្នុង App `ZoeDevice.notifications()` (Proxy thenable ដូច plugin ពិត) */
+const phone = vi.hoisted(() => {
+    const api = { shown: async (): Promise<any> => ({ shown: true }), asked: [] as any[] };
+    return api;
+});
+vi.mock('@capacitor/core', async (orig) => ({
+    ...(await orig<any>()),
+    registerPlugin: (name: string) => new Proxy({ notifications: async (options: any) => { phone.asked.push(options); return phone.shown(); } } as any, {
+        get(target, prop) {
+            if (prop === '$$typeof') return undefined;
+            if (prop === 'toJSON') return () => ({});
+            if (name === 'ZoeDevice' && typeof prop === 'string' && prop in target) return target[prop];
+            return () => Promise.reject(new Error('"' + name + '.' + String(prop) + '()" is not implemented on android'));
+        }
+    })
+}));
+
+/** ⛔ ផ្ទុកមុនគេ ៖ `@capacitor/core` ពិតសរសេរ `window.Capacitor` ឡើងវិញពេលផ្ទុកលើកដំបូង (គ្មាន bridge ➜ web) ➜ ផ្ទុកកណ្តាល test នឹងលុប Capacitor ក្លែងក្លាយ */
+import '@capacitor/core';
 import { dataState, firebaseState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { DEVICE_INFO_TIMEOUT_MS } from '../../../../ZoeW/src/features/device-info';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { noteAppLockAway, relockAppAfterAway } from '../../../../ZoeW/src/features/app-lock';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
@@ -128,6 +148,7 @@ beforeEach(() => {
     uiState.pushStatus = 'unknown';
     Object.assign(pushRuntime, { nativeListeners: false, nativeEnabling: false, nativeWanted: false, nativePermission: '', scheduleAttemptAt: 0, scheduleInFlight: false, nativePendingToken: '', webKeyChecked: false, offSends: new Set() });
     pushNativeBuild.fcm = true;
+    phone.shown = async () => ({ shown: true }); phone.asked.length = 0;
     setLicense(LICENSE);
     delete (window as any).Capacitor;
     Object.keys(pn.listeners).forEach((k) => delete pn.listeners[k]);
@@ -584,6 +605,96 @@ describe('APK (FCM)', () => {
         } finally {
             pn.checkPermissions.mockImplementation(pn.phonePermission);
         }
+    });
+
+    describe('A961 ៖ Android 12 ចុះឆ្លើយ «granted» ជានិច្ច · channel ត្រូវបិទ ➜ សួរ Settings របស់ទូរស័ព្ទពិត', () => {
+        const saved = () => localStorage.setItem(PUSH_STATE_KEY, JSON.stringify({ on: true, kind: 'fcm', token: 'fcmToken:' + 'n'.repeat(40), syncedAt: Date.now(), shop: '' }));
+        const tick = () => new Promise((r) => setTimeout(r, 0));
+        const answered = async (times: number) => { await vi.waitFor(() => expect(phone.asked).toHaveLength(times)); await tick(); };
+
+        it('⛔ ការជូនដំណឹងបិទក្នុង Settings ➜ មិនមែន «បើករួច» · បើកវិញ ➜ on · សួរ channel របស់ App', async () => {
+            stubServer(); saved();
+            let shown = true, times = 0;
+            phone.shown = async () => ({ shown });
+            for (const [now, status] of [[true, 'on'], [false, 'denied'], [false, 'denied'], [true, 'on']] as const) {
+                shown = now;
+                refreshPushStatus();
+                await answered(++times);
+                expect(uiState.pushStatus, String(now)).toBe(status);
+            }
+            expect(phone.asked.every((x) => x.channel === FCM_CHANNEL_ID)).toBe(true);
+            expect(JSON.parse(localStorage.getItem(PUSH_STATE_KEY)!).on, 'អ្នកប្រើនៅចង់បើក').toBe(true);
+        });
+
+        it('⛔ ចុច «បើក» ពេល Settings បិទ ➜ ប្រាប់ឲ្យបើកក្នុង Settings មិន register · បើកក្នុង Settings រួចចុចម្តងទៀត ➜ register', async () => {
+            stubServer();
+            phone.shown = async () => ({ shown: false });
+            for (const receive of ['granted', 'prompt']) {
+                pn.checkPermissions.mockResolvedValueOnce({ receive });
+                expect(await enablePush(), receive).toBe(false);
+                expect(uiState.pushStatus, receive).toBe('denied');
+            }
+            expect(pn.requestPermissions).toHaveBeenCalledTimes(1);
+            expect(pn.register).not.toHaveBeenCalled();
+            expect(posts.filter((x) => x.op === 'subscribe')).toHaveLength(0);
+            phone.shown = async () => ({ shown: true });
+            pn.checkPermissions.mockResolvedValueOnce({ receive: 'granted' });
+            expect(await enablePush()).toBe(true);
+            expect(pn.register).toHaveBeenCalledTimes(1);
+        });
+
+        it('ទូរស័ព្ទបដិសេធរួច ឬមិនទាន់អនុញ្ញាត ➜ មិនបាច់សួរ Settings', async () => {
+            stubServer(); saved();
+            for (const [receive, status] of [['denied', 'denied'], ['prompt', 'off']]) {
+                pn.checkPermissions.mockClear();
+                pn.checkPermissions.mockResolvedValueOnce({ receive });
+                refreshPushStatus();
+                await vi.waitFor(() => expect(pn.checkPermissions).toHaveBeenCalledTimes(1));
+                await tick();
+                expect(uiState.pushStatus, receive).toBe(status);
+            }
+            expect(phone.asked).toHaveLength(0);
+        });
+
+        it('⛔ សួរ Settings មិនបាន (កំហុស · ចម្លើយទទេ · ព្យួរ) ➜ មិនចោទថាបិទ', async () => {
+            stubServer(); saved();
+            const failures = [() => Promise.reject(new Error('"ZoeDevice.notifications()" is not implemented on android')), async () => null, async () => ({})];
+            let times = 0;
+            for (const fail of failures) {
+                phone.shown = fail as any;
+                pushRuntime.nativePermission = '';
+                refreshPushStatus();
+                await answered(++times);
+                await vi.waitFor(() => expect(pushRuntime.nativePermission).toBe('granted'));
+                expect(uiState.pushStatus).toBe('on');
+            }
+            phone.shown = () => new Promise(() => {});
+            pushRuntime.nativePermission = 'denied';
+            uiState.pushStatus = 'denied';
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            try {
+                refreshPushStatus();
+                await vi.waitFor(() => expect(phone.asked).toHaveLength(times + 1));
+                await vi.advanceTimersByTimeAsync(DEVICE_INFO_TIMEOUT_MS + 50);
+            } finally { vi.useRealTimers(); }
+            await vi.waitFor(() => expect(uiState.pushStatus).toBe('on'));
+        });
+
+        it('⛔ ចម្លើយ Settings ដែលមកយឺត មិនជាន់លើចម្លើយថ្មី', async () => {
+            stubServer(); saved();
+            const answers: ((x: any) => void)[] = [];
+            phone.shown = () => new Promise((r) => { answers.push(r); });
+            refreshPushStatus();
+            await answered(1);
+            refreshPushStatus();
+            await answered(2);
+            answers[1]({ shown: true });
+            await tick(); await tick();
+            answers[0]({ shown: false });
+            await tick(); await tick();
+            expect(uiState.pushStatus).toBe('on');
+            expect(pushRuntime.nativePermission).toBe('granted');
+        });
     });
 
     it('⛔ មិនដែលបើក ➜ token ពី FCM auto-init ពេល boot មិនចុះឈ្មោះ server ហើយមិនប្រកាស «បើករួច»', async () => {

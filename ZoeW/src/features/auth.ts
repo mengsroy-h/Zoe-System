@@ -13,7 +13,7 @@ import { proceedAfterLogin } from './license';
 import { applyCurrentFilter } from './monthly-report';
 import { forgetRememberedLogin, loginBackendScope, rememberLogin } from './login-memory';
 import { forgetLoginPassword, rememberLoginPassword, rememberPasswordPrefIsOff, setRememberPasswordPref } from './password-memory';
-import { LOCAL_LOGOUT_UNPERSISTED_TOAST, armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, showLoginModalWithPrefill } from './session';
+import { LOCAL_LOGOUT_UNPERSISTED_TOAST, armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, closeOpenSession, showLoginModalWithPrefill } from './session';
 import { noteShopDevice } from './shop-device';
 import { renderRecentlyDeleted } from './trash';
 import { detachDatabaseListeners, resetDbListenerHealthState, updateRecentPhonesList } from '../services/db-listeners';
@@ -106,6 +106,7 @@ export function setupAuthListener() {
     };
     const isCurrent = () => active && firebaseState.auth === listenerAuth && firebaseState.fb === listenerFb && loginBackendScope() === listenerScope;
     const closeLocalSession = () => {
+        closeOpenSession();
         if (listenerAuth.currentUser?.uid) localLogoutIntent.fence(listenerScope, listenerAuth.currentUser.uid);
         if (firebaseState.sessionExpiryCheck !== 'signed-out' || firebaseState.authLoginOperation) firebaseState.authGeneration++;
         firebaseState.sessionExpiryCheck = 'signed-out';
@@ -184,6 +185,7 @@ export function setupAuthListener() {
             proceedAfterLogin(user, myAuthGeneration);
         } else {
             sessionUid = '';
+            closeOpenSession();
             clearSignedInView();
             updateAuthButton(false);
 
@@ -320,6 +322,7 @@ export function logoutApp() {
     const logoutGeneration = ++firebaseState.authGeneration;
     firebaseState.authLoginOperation = null;
     firebaseState.sessionExpiryCheck = 'signed-out';
+    closeOpenSession();
     viewState.loginBusy = false;
     clearAppUnlockedForSession();
     clearSignedInView();

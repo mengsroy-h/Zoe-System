@@ -2,6 +2,8 @@ import { appLocalStore, appSessionStore, safeStoreGet } from '../core/storage';
 
 export const LOCAL_LOGOUT_INTENT_PREFIX = 'zoew_local_logout_v1:';
 
+export const SESSION_ENDED_TEXT = 'សម័យចូលប្រព័ន្ធលើឧបករណ៍នេះបានបញ្ចប់ (ចាកចេញពីផ្ទាំងផ្សេង ឬ Server លែងទទួលស្គាល់) — សូមចូលប្រព័ន្ធម្តងទៀត';
+
 export function createLocalLogoutIntentStore(local, session) {
     const stores = [local, session];
     const memory = new Map();

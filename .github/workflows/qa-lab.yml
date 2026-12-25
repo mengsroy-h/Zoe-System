@@ -1,0 +1,58 @@
+name: QA lab (temporary)
+on:
+  push:
+    branches: ['claude/affectionate-archimedes-ifsvi4']
+permissions:
+  contents: read
+concurrency:
+  group: qa-lab-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: APK for the lab (WebView can be asked)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: '24', package-manager-cache: false }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+      - run: npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
+      - run: sed -i 's/webContentsDebuggingEnabled:.false/webContentsDebuggingEnabled:\ true/' ZoeW/capacitor.config.ts && grep -n webContentsDebugging ZoeW/capacitor.config.ts
+      - run: npm run android:sync --prefix ZoeW
+      - run: cd ZoeW/android && chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v7
+        with: { name: lab-apk, path: ZoeW/android/app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error, retention-days: 2 }
+  settings:
+    name: notif-emu Android ${{ matrix.android }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: '11', image: 'system-images;android-30;google_apis;x86_64' }
+          - { android: '12', image: 'system-images;android-31;google_apis;x86_64' }
+          - { android: '14', image: 'system-images;android-34;google_apis;x86_64' }
+          - { android: '16', image: 'system-images;android-36;google_apis;x86_64' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: '24', package-manager-cache: false }
+      - uses: actions/download-artifact@v8
+        with: { name: lab-apk, path: apk }
+      - name: LAB
+        env: { SYSTEM_IMAGE: '${{ matrix.image }}' }
+        run: bash tools/audit-tools/zoew/qa-lab/notif-emu.sh apk/app-debug.apk shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'notif-emu-${{ matrix.android }}', path: shots, if-no-files-found: warn, retention-days: 2 }

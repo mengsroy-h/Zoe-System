@@ -164,7 +164,7 @@ export function notifyIfSlow(promise, ms, message, gapMs = 0) {
             if (elapsedSince(memo.shownAt.get(message)) < gapMs) return;
             memo.shownAt.set(message, Date.now());
         }
-        showToast(message);
+        showToast(message, undefined, true);
     }, ms);
     const stop = () => {
         if (timer === null) return;

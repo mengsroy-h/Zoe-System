@@ -75,7 +75,7 @@ const hex = (v) => [...new Uint8Array(v.buffer, v.byteOffset, v.byteLength)].map
 export class Java {
     constructor(headers) {
         this.headers = headers; this.page = null; this.listeners = []; this.retained = []; this.log = []; this.minimized = 0; this.front = true; this.unknown = []; this.sent = 0; this.dialogs = [];
-        this.push = { state: 'prompt', answer: 'granted', token: 'fcm-token-lab-1:APA91bExampleExampleExample', error: '', silent: false, asked: 0, channels: [], registered: 0 };
+        this.push = { state: 'prompt', answer: 'granted', token: 'fcm-token-lab-1:APA91bExampleExampleExample', error: '', silent: false, asked: 0, channels: [], registered: 0, shown: true, settings: [] };
         this.share = { answer: 'ok', shown: [], delay: 60 }; this.files = new Map(); this.fileFail = ''; this.print = { answer: 'ok', jobs: [], delay: 60 };
         this.bio = { available: true, answer: 'ok', stored: null, delay: 60, asked: 0 }; this.apk = { available: true, probeError: '', bytes: 6_000_000, step: 400_000, every: 60, error: '', stall: 0, permission: true, askPermission: 'granted', installs: 0, downloads: 0, cancels: 0, probes: 0, cancelled: false, running: false };
         this.ble = { on: true, permission: true, supported: true, mtu: 247, ...printerInNode(), dev: null, writes: 0 }; this.slept = 0; this.beeps = 0; this.beepFail = false; this.haptics = 0; this.bars = []; this.hold = []; this.released = []; this.device = { manufacturer: 'samsung', brand: 'samsung', model: 'SM-A155F', release: '14', sdk: 34, androidId: 'a1b2c3d4e5f60718' };
@@ -125,6 +125,7 @@ export class Java {
             case 'NativeBiometric.getSecureCredentials': this.bio.asked++; if (!this.bio.stored) throw this.no('No protected credentials found', '21'); await this.over('finger', this.bio.delay); if (this.bio.answer === 'changed') throw this.no('Biometric enrollment changed', '0'); if (this.bio.answer !== 'ok') throw this.no('Verification error: Cancelled', '16'); return this.bio.stored;
             case 'NativeBiometric.deleteCredentials': this.bio.stored = null; return undefined;
             case 'ZoeDevice.info': return this.device;
+            case 'ZoeDevice.notifications': this.push.settings.push(o.channel); return { shown: this.push.shown };
             case 'ZoeBootClock.read': return { sleptMs: this.slept };
             case 'ZoeScanBeep.play': if (this.beepFail === 'throws') throw this.no('failed', 'failed'); if (this.beepFail) return { played: false }; this.beeps++; return { played: true };
             case 'ZoeSignKeepAlive.hold': this.hold.push(o.pending); return { held: o.pending === true };

@@ -108,7 +108,7 @@
 
 ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
 
-### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ (A858–A956)
+### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ · តួលេខសរុបពេលកែតម្លៃ · មូលហេតុពេលវគ្គចប់ · សារពេលអេក្រង់លាក់ (A858–A960)
 
 **ZoeW** (`zoew-v564` ➜ `zoew-v565`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោដែលប្រែ (ម្ចាស់គម្រោងអនុញ្ញាត) ៖ `zto-list-sync.ts` (A926) · `chrome-autohide.ts` (A929) · ការរមូរបញ្ជី ៖ `HistoryTableBody.tsx` (A927 · Android) · `ReadingPlace.tsx` (A930 · Safari ចាស់) · Tab ក្នុងបញ្ជី ៖ `react-root.css` (A928) · ឯកសារជាប់សោផ្សេងទៀតមិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» · «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ»។
 
@@ -120,6 +120,8 @@
 - **`src/domain/pickup.ts`** `readPickupRestoreEvidence()` · `finishPickupRestore()` · `pickupRestoreCannotLand()` · `pickupRestoreMovedKeys()` ៖ ការស្តារដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមអ្វីដែល server កាន់ ទោះឧបករណ៍ផ្សេងបានបើក លុប ឬដកកញ្ចប់នោះ (A951)។
 - **`src/domain/pickup.ts`** `pickupPlanSettled()` · `pickupEndedKeys()` · `pickupEndedMarks()` · `pickupOwnReceipts()` · `pickupTargetsAtRest()` · `dropEndedCollected()` · `pickupKeyInFlight()` ៖ ការបិទ ឬបើកវិញដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមកញ្ចប់នីមួយៗ (A952) ហើយរង់ចាំពេលកញ្ចប់កំពុងឆ្លងទៅធុងសំរាម (A954) · `pickupIntentTracker().prepare()` · **`src/features/barcode-ops.ts`** `applyBarcodeCloseChange()` · **`src/features/entry-ops.ts`** `toggleCloseStatus()` ៖ ដក key ដែលសល់ពីការបើកវិញរបស់ឧបករណ៍ផ្សេងមុនបិទ (A953)។
 - **`src/app/components/modals/LoginModal.tsx`** `LoginLinks()` · **`src/core/session-verification.ts`** `SIGNED_OUT_ACTIONS` ៖ ប៊ូតុង Config ក្នុងផ្ទាំងចូលប្រព័ន្ធ (A955) · **`src/styles/theme-dark.css`** `:root` · **`src/styles/react-root.css`** · `HistoryRow.tsx` · `HistoryTableBody.tsx` · `StatsCards.tsx` · `TrashTableBody.tsx` · ផ្ទាំងព្រមាន ៣ ៖ អក្សរពណ៌ភ្លឺ ≥ 4.5 (A956 · `app.css` មិនប៉ះ)។
+- **`src/services/row-operation-lock.ts`** `priceValueUnproven()` · **`src/features/daily-stats.ts`** `updateDailyScheduleStats()` · **`src/features/export.ts`** `collectedValueIsMeasurable()` · `buildExportRows()` ៖ ជួរដែលការកែតម្លៃមិនទាន់ចប់ រាប់តាមតម្លៃលើជួរ (A957) · **`src/features/package-count-guard.ts`** `busyDays()` (A958)។
+- **`src/features/session.ts`** `closeOpenSession()` · `explainSessionEnd()` · **`src/features/auth.ts`** `setupAuthListener()` · `logoutApp()` · **`src/services/firebase-init.ts`** `supabaseEnv()` · **`src/services/local-logout-intent.ts`** `SESSION_ENDED_TEXT` ៖ វគ្គដែលចប់ដោយបុគ្គលិកមិនបានចុច ប្រាប់មូលហេតុម្តង (A959) · **`src/ui/toast.ts`** `toastsUnseen()` · `momentary` · **`src/app/components/toast/ToastList.tsx`** · **`src/services/db-listeners.ts`** · **`src/services/network.ts`** `notifyIfSlow()` ៖ សារលទ្ធផលរង់ចាំពេលទំព័រលាក់ (A960)។
 - **`src/features/label-printer.ts`** `waitPageFed()` · `printBatch()` · `missingLabelsText()` ៖ បាច់ដែលដាច់កណ្តាល រាប់តែស្លាកដែលម៉ាស៊ីនបញ្ជាក់ (A947) · **`src/services/db-listeners.ts`** `viewIsMeasurable()` · `viewCountText()` · **`src/core/view-state.ts`** · **`src/features/daily-stats.ts`** ៖ «—» ពេលមិនទាន់មានទិន្នន័យ (A948)។
 - **`src/ui/toast.ts`** `startJobToast()` · **`src/features/clear-history.ts`** `clearHistory()` · **`src/domain/collected.ts`** `resetPickupStats()` ៖ សារ n/N ដែលនៅដដែលរហូតចប់ · ចុចម្តងទៀត ➜ ប្រាប់ថាការងារមុនកំពុងដំណើរការ (A950)។
 - **`src/app/behaviors/scanner-input.ts`** `GUARDED_FIELDS` · `guardScannerKey()` · `refuseGuardedScan()` ៖ គ្រាប់ចុចចូលប្រអប់តាមធម្មតា ហើយពេលការវាយនោះជាការស្កេន ➜ តម្លៃមុនត្រឡប់មកវិញ · Enter/Tab មិនបញ្ជូន · **`src/features/batch-scan.ts`** `queueScannedCode()` ៖ ផ្ទាំងដែលបិទដោយដៃមិនបាន ➜ «សូមបញ្ចប់ផ្ទាំងនេះសិន» (A934)។
@@ -150,6 +152,9 @@
 - «🔒 ចាក់សោពេលបើក App» ៖ ទូរស័ព្ទបិទ App នៅពីក្រោយ ➜ បើកវិញ App សុំ PIN (មុន ៖ បើកដោយគ្មាន PIN) · ខល រើសរូប ឬ Print ហើយនៅក្រៅលើស ៥ នាទី ➜ សុំ PIN (មុន ៖ មិនសុំទោះប៉ុន្មានម៉ោង) · Refresh និងការខលខ្លី ➜ មិនសុំ ដូចមុន។
 - ចុច ២ ដងលឿន ៖ ការចុចទី ២ លែងធ្លាក់លើអ្វីដែលមកជំនួស (មុន ៖ «បិទ» ផ្ទាំង ➜ ហៅទូរស័ព្ទអតិថិជនផ្សេង · «✅ បិទ» ក្នុងបញ្ជី Barcode ➜ ផ្ទាំងសួរបើកហើយបិទភ្លាម · «✕» ក្នុងជួរស្កេន ➜ Barcode ២ បាត់)។
 - ស្កេនពេលប្រអប់ថ្ងៃ ខែ ឬបញ្ជីជ្រើសកំពុង focus ៖ តម្លៃនៅដដែល ហើយ App ប្រាប់ឲ្យស្កេនម្តងទៀត · ម៉ាស៊ីនគ្មាន Enter/Tab លើទំព័រទិន្នន័យ ឬរបា Slide ៖ App ប្រាប់។
+- កែតម្លៃកញ្ចប់ ៖ ទូរស័ព្ទផ្សេងនៅឃើញតួលេខសរុប ចំណូល និង Export ដដែល ទោះទូរស័ព្ទដែលកំពុងកែដាច់កណ្តាលទី (មុន ៖ «—» គ្រប់ប្រអប់ ១–២ វិនាទីរាល់ការកែម្តង ហើយបើដាច់ ➜ រហូតគណនីនោះបើក App វិញ)។
+- ចាកចេញពីផ្ទាំង browser ផ្សេង ឬ Server លែងទទួលគណនី ➜ ផ្ទាំងចូលប្រព័ន្ធប្រាប់មូលហេតុ (មុន ហាង Firebase ៖ ផ្ទាំងចូលលេចដោយគ្មានពាក្យ · ហាង Supabase ដែលផុតកំណត់ ឬបិទ ៖ សារ ២ ដែលផ្ទុយគ្នា)។
+- សារលទ្ធផល (រក្សាទុក · បិទ · លុប · មិនបានសម្រេច · ត្រូវចាកចេញ) ដែលមកពេលអ្នកនៅ App ផ្សេង ផ្ទាំងផ្សេង ឬកំពុងនិយាយទូរស័ព្ទ ➜ រង់ចាំ ហើយបង្ហាញ ៣ វិនាទីពេលអ្នកត្រឡប់មកវិញ (មុន ៖ លេចហើយបាត់ដោយគ្មានអ្នកឃើញ)។
 - «កែទឹកប្រាក់ និងចំនួន» ៖ លើស $100000 ឬ 100000 កញ្ចប់ ➜ បដិសេធ ប្រអប់នៅបើក · ដកលើសចំនួនដែលថ្ងៃនោះមាន ➜ App ប្រាប់ចំនួនដែលមាន ហើយមិនសរសេរអ្វីទេ (មុន ៖ ចំនួនកញ្ចប់រក្សាទុក តែលុយមិនបាន ហើយសារថា «មិនទាន់រក្សាទុកពេញលេញ») · Sign ៖ ការស្កេនពេលកំពុងបញ្ជាក់ ➜ App ប្រាប់ Barcode ដែលមិនបានចូល ហើយផ្ទាំងរង់ចាំរូបដែលកំពុងថត។
 - «✅ បិទ» · «❌ បើក» · «🗑️ លុប» លើជួរ ៖ ផ្ទាំងសួរប្រាប់លេខទូរស័ព្ទ និងចំនួនកញ្ចប់ (មុន ៖ «បញ្ជីនេះ» · «ទិន្នន័យនេះ») · កញ្ចប់ដែលឧបករណ៍ផ្សេងស្កេនចូលជួរពេលផ្ទាំងបើក ➜ App មិនធ្វើ ហើយប្រាប់ឲ្យពិនិត្យម្តងទៀត។
 - ទូរស័ព្ទតូច ឬអក្សរធំក្នុង Android ៖ Barcode និងលេខទូរស័ព្ទវែងចុះបន្ទាត់ក្នុងក្រឡារបស់វា (មុន ៖ បាំងតម្លៃ)។
@@ -778,6 +783,19 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 - **A942 · ជួរចាស់ដែលលុបមិនបាន ➜ សារដដែលរៀងរាល់នាទី ជារៀងរហូត (Medium · សារ និងបណ្តាញ · `main` ក៏មាន)**៖ lab `heldbin` (ជួរក្នុងធុងសំរាមដែល Barcode របស់វាមាននៅក្នុងប្រវត្តិដែរ) ➜ «⏳ ធុងសំរាមចាស់ខ្លះមិនទាន់បានផ្ទៀងការលុប…» នៅវិនាទីទី 0 · 58 · 118 · 178 លើ backend ទាំង ២ ហើយរាល់ដងទាញប្រវត្តិ និងធុងសំរាមទាំងមូលម្តងទៀត។ កែ ៖ នៅតែលុបមិនបានក្រោយ 30 វិនាទី ➜ ប្រាប់ម្តងសម្រាប់ជួរបែបនេះទាំងអស់ · សាកម្តងទៀតក្រោយ ១០ · ២០ · ៤០ នាទី … មិនលើស ៦ ម៉ោង · មិនបង្អង់ជួរ ហាង ឬវគ្គផ្សេង។ ក្រោយកែ ៖ ១ សារ។ អ្នកយាមដូច A937។
 
 - **ទំហំទាញពេលសម្អាត (រាយការណ៍តែប៉ុណ្ណោះ)**៖ ជួរនីមួយៗអានប្រវត្តិ និងធុងសំរាមទាំងមូលមុនលុប (ភស្តុតាងថាគ្មានអ្នកកាន់ Barcode នោះទៀត) ➜ 2.4 MB លើ Firebase · 1.9 MB លើ Supabase ពេលធុងសំរាម ៣០០០ ជួរ ➜ ហាង ១០០ កញ្ចប់/ថ្ងៃ ≈ 240 MB/ថ្ងៃ។ ⛔ មិនកែ ៖ ម្ចាស់គម្រោងសម្រេចថា «គ្មានការប្ដូរកូដដើម្បីសន្សំ egress»។
+
+### 2026-12-25 · វគ្គចប់ដោយគ្មានពាក្យ · សារដែលមកពេលទំព័រលាក់ (A959–A960 · ZoeW 2.50.301)
+
+- **A959 · ត្រូវចាកចេញដោយផ្ទាំងផ្សេង ឬដោយ Server ➜ ហាង Firebase មិនប្រាប់អ្វីសោះ (Low · UX · គ្មានផលលើទិន្នន័យ · `main` ក៏មាន)**៖ lab `whyout` លើ App ពិត ៖ ចាកចេញក្នុងផ្ទាំង browser ផ្សេង ឬគណនីត្រូវបិទនៅ Server (`auth/user-disabled`) ➜ ផ្ទាំងចូលប្រព័ន្ធលេចភ្លាមដោយគ្មានសារ។ ហាង Supabase ដែលផុតកំណត់ ឬបិទ មុនទំព័របើក ➜ សារ ២ ផ្ទុយគ្នា («ទាក់ទងអ្នកលក់» និង «សូមចូលប្រព័ន្ធម្តងទៀត»)។ មូលហេតុ ៖ មានតែ adapter Supabase ដែលប្រាប់មូលហេតុ ហើយវាប្រាប់ពីរផ្លូវដាច់គ្នា។ កែ ៖ `armSessionExpiryCheck()` ចាំវគ្គដែលកំពុងបើក (auth + uid · ក្នុង memory) · ពេលវគ្គចប់ដោយមិនមែន «ចាកចេញ» របស់ផ្ទាំងនេះ ឬ ៤ ម៉ោង ➜ `closeOpenSession()` ប្រាប់ម្តង · មូលហេតុពី backend ឈ្នះ ហើយ toast ចូលប្រព័ន្ធដែលកំពុងរស់ក្លាយជាមូលហេតុនោះ។ ក្រោយកែ ៖ `whyout` Firebase 11/11 · Supabase 23/23 · `shopend` 16/16។ នៅសល់ (Firebase) ៖ គណនីដែលបិទមុនទំព័របើក ➜ SDK ឆ្លើយ `null` តែម្តង ➜ គ្មានសារ តែការចូលប្រព័ន្ធឆ្លើយ «គណនីនេះត្រូវបានបិទ»។
+- **A960 · សារដែលមកពេលទំព័រលាក់ (ផ្ទាំងផ្សេង · App ផ្សេង · ការហៅទូរស័ព្ទ) ផុត ៣ វិនាទីដោយគ្មានអ្នកឃើញ (Medium · UX · ទិន្នន័យត្រូវ · `main` ក៏មាន)**៖ lab `hidden` លើ App ពិត (លាក់ទំព័រ ៩ វិនាទី) ៖ ត្រូវចាកចេញដោយផ្ទាំងផ្សេង · ផុត ៤ ម៉ោង · រក្សាទុកកញ្ចប់លើបណ្តាញយឺត · បិទកញ្ចប់ ➜ ពេលត្រឡប់មកវិញគ្មានសារ (Supabase ៣ ករណី · Firebase ៤ ករណី)។ toast មានការរង់ចាំតែពេលអេក្រង់ជាប់សោ ឬវគ្គមិនទាន់ផ្ទៀង។ ការស្រាវជ្រាវ ៖ react-toastify · Radix Toast · Sonner · MUI Snackbar សុទ្ធតែផ្អាកម៉ោង toast ពេលទំព័រលាក់ ឬបាត់ focus។ កែ ៖ `toastsUnseen()` រាប់ទំព័រលាក់ដែរ · `ToastList` ដោះពេលមើលឃើញវិញ (បើជាប់សោ ➜ រង់ចាំ PIN បន្ត)។ ⛔ សារអំពីបណ្តាញពេលនេះ (`momentary` ៖ «✅ ភ្ជាប់ Server វិញ» · «ដាច់ការទាញយក…» · «⏳ បណ្តាញឆ្លើយមិនចេញ…» · «យូរជាងធម្មតា») មិនរង់ចាំ ៖ កំណែដំបូងនៃការកែទុក «✅ ភ្ជាប់ Server វិញ» គរគ្នាដល់ ៤ បន្ទាត់ក្រោយបណ្តាញរអាក់រអួលពេលគ្មានអ្នកមើល។ ក្រោយកែ ៖ `hidden` 14/14 លើ backend ទាំង ២ (រួមទាំងបណ្តាញដាច់ ២ ដងពេលលាក់ ➜ គ្មានសារចាស់)។
+- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/session-end-reason.test.ts` (ថ្មី ១៨ ៖ ៧ ធ្លាក់លើកូដមុន) · `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` (+១២ ៖ ៨ ធ្លាក់លើកូដមុន) · `connection-recovery-test` (toast រង់ចាំពេលទំព័រលាក់)។ mutation ៖ A957 ១១/១១ · A958 ៣/៣ · A959 ២០/២១ (មួយដែលនៅ គ្មានផលលើឥរិយាបថ ៖ ការបិទវគ្គក្នុង `logoutApp()` · `state-hygiene` យាម) · A960 ២៦/២៧ (មួយដែលនៅ សមមូល ៖ ការដោះពេលមិនទាន់មើលឃើញ ត្រូវទុកវិញភ្លាម)។
+
+### 2026-12-25 · តួលេខសរុបក្លាយជា «—» ពេលកែតម្លៃ (A957–A958 · ZoeW 2.50.301)
+
+- **A957 · ការកែតម្លៃកញ្ចប់មួយ ➜ តួលេខសរុបទាំង ១០ ក្លាយជា «—» លើគ្រប់ទូរស័ព្ទ (Medium · ការមើលលុយ · ទិន្នន័យត្រូវ · `main` ក៏មាន)**៖ lab `pricecut` លើ App ពិត (បណ្តាញ 200 ms) ៖ ការកែធម្មតាម្តង ➜ «—» 1.7 វិនាទី រួមទាំងចំនួនកញ្ចប់ និង «យករួច» ដែលតម្លៃមិនប៉ះ · ទូរស័ព្ទដាច់កណ្តាលទី ➜ «—» រហូតគណនីដដែលបើក App វិញ ហើយបូក ១–២ នាទី · Export និងរបាយការណ៍ខែបដិសេធ។ ដូចគ្នាពេលស្កេនកញ្ចប់ថ្មីចូលជួរដែលធ្លាប់កែតម្លៃ។ ការពិត ៖ protocol v2 ផ្លាស់ជួរ និងកំណត់ត្រាប្រាក់ (ថ្ងៃ · ខែ) ក្នុង update តែមួយ ➜ តម្លៃលើជួរត្រូវគ្រប់ phase។ កែ ៖ `priceValueUnproven()` ទុក «—» តែសម្រាប់ marker ខូច ឬ protocol មុន v2។ ក្រោយកែ ៖ 0 ក្នុង ១០ លើ Supabase និង Firebase ៖ ពេលកែធម្មតា និងពេលដាច់ត្រង់ការអនុញ្ញាត ត្រង់ការសរសេរ និងត្រង់ការបញ្ចប់។
+- **A958 · អ្នកយាមចំនួនកញ្ចប់រំលងថ្ងៃដែលធ្លាប់កែតម្លៃម្តង (Low · សំណាញ់សុវត្ថិភាព)**៖ marker ដែលចប់ហើយនៅលើជួររហូតជួរចេញពីប្រវត្តិ ➜ `busyDays()` ចាត់ទុកថ្ងៃនោះថារវល់ជានិច្ច ➜ ចន្លោះចំនួនមិនដែលរាយការណ៍។ កែ ៖ រវល់តែពេលប្រតិបត្តិការនៅសកម្ម។
+- **នៅដដែលដោយចេតនា** ៖ កញ្ចប់ដែលការកែតម្លៃដាច់កណ្តាលទី នៅចាក់សោរហូតគណនីដែលបានកែបើក App វិញ (rules ៖ `pricePending/actorUid` = `auth.uid`)។ ការដោះដោយគណនីផ្សេងត្រូវការ Publish rules ➜ មិនរួមក្នុងកំណែនេះ។
+- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/price-pending-totals.test.ts` (២១ ៖ ១១ ធ្លាក់មុនកែ · ១០ រក្សា «—» លើ marker គ្មានភស្តុតាង) · `tools/audit-tools/zoew/tests/package-count-guard.test.ts` (+២) · `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` (ការរំពឹង «—» លើ v2 ➜ «វាស់បាន»)។
 
 ### 2026-12-25 · ផ្លូវទៅ Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរស្រាលក្នុងពណ៌ភ្លឺ (A955–A956 · ZoeW 2.50.301)
 
@@ -1802,7 +1820,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/origin-hold-rule.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/origin-probe-palm-session.test.ts` | ផ្នែក ១ | — |
 | `tools/audit-tools/zoew/tests/owned-rtdb-command.test.ts` | ផ្នែក ២ | — |
-| `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/package-count-guard.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-calendar-boundaries.test.tsx` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/palm-sign-close-day.test.ts` | — | ផ្នែក ៨ |
@@ -1851,6 +1869,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/price-edit-unknown.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/price-operation-lock.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/price-operation-resume.test.ts` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+| `tools/audit-tools/zoew/tests/price-pending-totals.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/print-relayout.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-deduction-pending.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/purge-restore-registry-race.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -1927,6 +1946,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/secret-pem-redaction.test.ts` | — | ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/seller-notices.test.tsx` | — | ផ្នែក ៧ |
+| `tools/audit-tools/zoew/tests/session-end-reason.test.ts` | ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/session-expiry-race.test.ts` | — | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/session-listener-scope.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/session-switch-fuzz.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -2028,7 +2048,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
 | `tools/audit-tools/zoew/tests/toast-backend.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
 | `tools/audit-tools/zoew/tests/toast-live-expiry.test.tsx` | — | ផ្នែក ៧ |
 | `tools/audit-tools/zoew/tests/toast-parity.test.tsx` | — | ផ្នែក ៦ |
-| `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ |
+| `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 | `tools/audit-tools/zoew/tests/trash-reason-filter.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ |
 | `tools/audit-tools/zoew/tests/trash-retry-session.test.ts` | ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |

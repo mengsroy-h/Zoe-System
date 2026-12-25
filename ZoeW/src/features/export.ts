@@ -15,7 +15,7 @@ import { ledgerDedOf } from '../domain/ledger';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { getFilteredDataByDate } from '../ui/more-menu';
 import { scanConfirmedBarcodes, scanPendingSlot } from '../domain/scan-protocol';
-import { rowOperationActive } from '../services/row-operation-lock';
+import { priceValueUnproven } from '../services/row-operation-lock';
 import { showToast } from '../ui/toast';
 import { PRINT_RETURNED_EVENT, SHARE_CLOSED_NOTICE, printCurrentView, saveTextFile, saveWorkbook } from '../platform/file-output';
 
@@ -112,7 +112,7 @@ export function buildExportRows() {
     const rows = [];
     let rowNum = 0;
     filteredData.forEach(item => {
-        if (item.pricePending && rowOperationActive(item)) throw new Error('ការកែតម្លៃមិនទាន់ផ្ទៀងបញ្ចប់ — សូមរង់ចាំមុន Export');
+        if (item.pricePending && priceValueUnproven(item)) throw new Error('ការកែតម្លៃមិនទាន់ផ្ទៀងបញ្ចប់ — សូមរង់ចាំមុន Export');
         const barcodes = scanConfirmedBarcodes(item);
         if (barcodes === null) throw new Error('ភស្តុតាងស្កេនមិនទាន់អាចផ្ទៀងបាន — មិនអាច Export ជាទិន្នន័យរួចរាល់ទេ');
         barcodes.forEach(b => {
@@ -388,7 +388,7 @@ export function collectedValueIsMeasurable(scope = '') {
     if (![dataState.scanHistory, dataState.deletedItems].every(list =>
         Array.isArray(list) && list.every(item => item !== null && typeof item === 'object' && !Array.isArray(item)))) return false;
     const prefix = String(scope);
-    return !dataState.scanHistory.some(item => (scanPendingSlot(item) === null || item.pricePending && rowOperationActive(item))
+    return !dataState.scanHistory.some(item => (scanPendingSlot(item) === null || item.pricePending && priceValueUnproven(item))
             && !(typeof item.scanDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.scanDate) && !item.scanDate.startsWith(prefix)))
         && !dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)
         && !dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)

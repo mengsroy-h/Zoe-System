@@ -12,7 +12,7 @@ import { ZTO_SHOP_SWEEP_PATH } from './zto-shop-sweep';
 import { ZTO_TRASH_MODE_PATH } from './zto-trash-mode';
 import { ZTO_SWEEP_LANE_PATH } from './zto-sweep-lane';
 import { checkPinAndOpenConfig } from '../features/config';
-import { endSessionUi } from '../features/session';
+import { endSessionUi, explainSessionEnd } from '../features/session';
 import { applyCurrentFilter } from '../features/monthly-report';
 import { renderRecentlyDeleted } from '../features/trash';
 import { attachInfoListeners, detachInfoListeners, renderConnectionStatus } from './connection';
@@ -36,7 +36,7 @@ function supabaseEnv() {
             if (window.ZoeErrors) ZoeErrors.capture(e, { context: 'Supabase listener callback' });
         },
         onAccountBlocked: (message) => {
-            showToast('⚠️ ' + message);
+            explainSessionEnd(message);
         },
         onTenantChanged: (before, after) => {
             if (before && after && before !== after) {
@@ -63,7 +63,7 @@ function supabaseEnv() {
             noteShopDevice();
         },
         onSessionEnded: (message) => {
-            showToast('⚠️ ' + message);
+            explainSessionEnd(message);
         },
         onClockSkew: (message) => {
             showToast('⚠️ ' + message);
@@ -198,7 +198,8 @@ export async function initFirebase() {
             renderConnectionStatus();
             if (!firebaseState.sdkUnavailableNoticeShown) {
                 firebaseState.sdkUnavailableNoticeShown = true;
-                showToast(firebaseSdkNeedsRefresh() ? FIREBASE_SDK_REFRESH_TEXT : '⚠️ ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យបណ្តាញ។ កំពុងព្យាយាមម្តងទៀត...');
+                if (firebaseSdkNeedsRefresh()) showToast(FIREBASE_SDK_REFRESH_TEXT);
+                else showToast('⚠️ ភ្ជាប់ Server មិនបានទេ — សូមពិនិត្យបណ្តាញ។ កំពុងព្យាយាមម្តងទៀត...', 'warn', true);
             }
             scheduleFirebaseSdkRetry();
             return false;

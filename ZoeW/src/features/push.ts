@@ -12,6 +12,7 @@ import { LICENSE_APP_CODE } from './license';
 import { dismissNotifyFeed, expiryScheduleTimes, fetchNotifyFeed, openNotifyDrawer } from './notifications';
 import { shopExpiryScheduleTag } from './shop-expiry';
 import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
+import { phoneShowsNotifications } from './device-info';
 
 export type PushStatus = 'unknown' | 'unsupported' | 'needs-install' | 'native-unconfigured' | 'no-license'
     | 'no-account' | 'shop-inactive' | 'off' | 'off-pending' | 'busy' | 'on' | 'denied' | 'server-off' | 'error';
@@ -310,9 +311,14 @@ function noteNativePermission(perm: any) {
     pushRuntime.nativePermission = perm && typeof perm.receive === 'string' ? perm.receive : '';
 }
 
+async function withPhoneSetting(perm: any): Promise<any> {
+    if (!perm || perm.receive !== 'granted') return perm;
+    return await phoneShowsNotifications(FCM_CHANNEL_ID) ? perm : { receive: 'denied' };
+}
+
 function checkNativePermission() {
     const seq = ++pushRuntime.nativePermissionSeq;
-    loadNativePush().then(({ PN }) => pushStep(PN.checkPermissions(), 'Push checkPermissions timed out')).then((perm) => {
+    loadNativePush().then(({ PN }) => pushStep(PN.checkPermissions(), 'Push checkPermissions timed out')).then(withPhoneSetting).then((perm) => {
         if (seq !== pushRuntime.nativePermissionSeq) return;
         noteNativePermission(perm);
         const saved = readSaved();
@@ -465,6 +471,8 @@ async function enableNative(): Promise<boolean> {
             try { perm = await PN.requestPermissions(); } finally { endAppLockExcuse(excuse); }
             if (!current()) return false;
         }
+        perm = await withPhoneSetting(perm);
+        if (!current()) return false;
         noteNativePermission(perm);
         if (perm.receive !== 'granted') { setStatus('denied'); return false; }
         await pushStep(PN.createChannel({

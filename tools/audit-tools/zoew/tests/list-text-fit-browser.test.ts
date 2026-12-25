@@ -3,6 +3,8 @@
  * A871 · បញ្ជីលើទូរស័ព្ទតូច ឬអក្សរធំ (Android «ទំហំអក្សរ») ៖ Barcode វែងគ្មានដកឃ្លា (`SPXVN…` ១៧ តួ) មិនបំបែកជួរ
  *        ➜ វាហៀរចេញពីក្រឡា ហើយបាំងតម្លៃ · លេខទូរស័ព្ទវែងបាំង COD/DOD ក្នុងប្រវត្តិ។
  *        តេស្តវាស់អក្សរពិតក្នុង Chromium លើ component និង CSS ពិត ៖ អក្សរក្រឡាមួយមិនជាន់អក្សរក្រឡាបន្ទាប់។
+ * A962 · ជួរទី ១ របស់បញ្ជីកញ្ចប់ ៖ ក្បាល «ល.រ» បាក់ជា ២ បន្ទាត់លើទូរស័ព្ទគ្រប់ទំហំ · លេខរៀង ៣ ខ្ទង់ដែលទូលាយ («900») និង ៤ ខ្ទង់
+ *        បាក់ពាក់កណ្តាល («90» លើ «0») ➜ បុគ្គលិកអានលេខរៀងខុស ➜ លេខ និងក្បាលនៅលើបន្ទាត់តែមួយ ក្នុងក្រឡារបស់វា។
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { chromium, type Browser } from 'playwright-core';
@@ -27,7 +29,12 @@ beforeAll(async () => {
                 import { renderHistory } from './src/ui/history-render';
                 const day = '2026-12-23';
                 const code = (name, cod) => ({ code: name, cod, dod: 0, locker: 'A1', isClosed: false, isDeducted: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')' });
-                export function open(id) {
+                const marks = ['no-answer', 'no-connect', 'wrong-number'];
+                const many = (count) => Array.from({ length: count }, (_, i) => ({
+                    id: 'r' + i, phone: '0961234567', cod: 5, dod: 1, count: 1, isClosed: false, isCalled: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')',
+                    ...(i % 2 ? { callMark: marks[(i >> 1) % 3], callMarkTime: Date.now() } : {}), barcodes: [code('7710' + (100000 + i), 5)]
+                }));
+                export function open(id, count = 0) {
                     dataState.exchangeRateRiel = 4100;
                     flushSync(() => createRoot(document.getElementById('root')).render(createElement('div', null, createElement(PageData), createElement(PageEntry))));
                     flushSync(() => {
@@ -36,7 +43,7 @@ beforeAll(async () => {
                             { n: 1, phone: '0961234567', time: '09:10:00 (' + day + ')', codeText: 'SPXVN051234567890 +29', total: '12345.60' },
                             { n: 2, phone: '+855961234567', time: '09:10:00 (' + day + ')', codeText: '771000099001', total: '99999.99' }
                         ];
-                        renderHistory([
+                        renderHistory(count ? many(count) : [
                             { id: 'a', phone: '+85596123456789', cod: 99999.99, dod: 9999.99, count: 1, isClosed: false, isCalled: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')', barcodes: [code('SPXVN051234567890', 99999.99)] },
                             { id: 'c', phone: 'គ្មានលេខ', cod: 99999.99, dod: 9999.99, count: 1, isClosed: false, isCalled: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')', barcodes: [code('771000099002', 99999.99)] },
                             { id: 'b', phone: '0961234567', cod: 5, dod: 1, count: 1, isClosed: false, isCalled: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')', barcodes: [code('771000099001', 5)] }
@@ -100,6 +107,43 @@ for (const [width, zoom] of [[280, 100], [280, 130], [320, 100], [344, 100], [36
                 expect({ id, over }).toEqual({ id, over: [] });
                 await page.close();
             }
+        } finally { await context.close(); }
+    }, 30000);
+}
+
+for (const [width, count] of [[280, 909], [320, 909], [320, 1900], [344, 909], [360, 909], [360, 1900], [393, 1900], [412, 909], [412, 2909]] as const) {
+    it(`⛔ A962 · ទទឹង ${width}px · ${count} ជួរ ➜ ក្បាល «ល.រ» និងលេខរៀង (មាន ឬគ្មានសម្គាល់ការខល) នៅលើបន្ទាត់តែមួយ ក្នុងក្រឡារបស់វា`, async () => {
+        const context = await browser.newContext({ viewport: { width, height: 700 }, hasTouch: true, isMobile: true });
+        try {
+            const page = await context.newPage();
+            await page.route('http://127.0.0.1:38139/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="km"><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="root"></div></body></html>' }));
+            await page.goto('http://127.0.0.1:38139/');
+            await page.addStyleTag({ content: css + '\nbody{box-sizing:border-box;padding:0 8px !important}' });
+            await page.addScriptTag({ content: bundle });
+            await page.evaluate((n) => (window as any).lab.open('data', n), count);
+            await page.waitForFunction(() => document.querySelectorAll('#historyTableBody tr[data-id]').length >= 10, null, { timeout: 8000 });
+            expect(await page.evaluate(() => Math.round(document.querySelector('.history-table')!.getBoundingClientRect().width)), 'ទទឹងតារាងដូច App ពិត').toBe(width - 40);
+            const seen = await page.evaluate(() => {
+                const look = (cell: Element) => {
+                    const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+                    const range = document.createRange();
+                    range.selectNodeContents(walk.nextNode()!);
+                    const box = cell.getBoundingClientRect();
+                    const tops: number[] = [];
+                    let out = 0;
+                    for (const r of range.getClientRects()) {
+                        if (r.width <= 0) continue;
+                        out = Math.max(out, box.left - r.left, r.right - box.right);
+                        if (!tops.some((t) => Math.abs(t - r.top) < 5)) tops.push(r.top);
+                    }
+                    return { text: cell.textContent!.trim(), lines: tops.length, out: out > 0.6, marked: !!cell.querySelector('.row-num-mark') };
+                };
+                return { head: look(document.querySelector('.history-table th')!), cells: [...document.querySelectorAll('#historyTableBody tr[data-id] > td:first-child')].slice(0, 10).map(look) };
+            });
+            expect(seen.head).toEqual({ text: 'ល.រ', lines: 1, out: false, marked: false });
+            expect(seen.cells.map((c) => c.text)).toEqual(Array.from({ length: 10 }, (_, i) => String(count - i)));
+            expect(seen.cells.filter((c) => c.marked)).toHaveLength(5);
+            expect(seen.cells.filter((c) => c.lines !== 1 || c.out)).toEqual([]);
         } finally { await context.close(); }
     }, 30000);
 }

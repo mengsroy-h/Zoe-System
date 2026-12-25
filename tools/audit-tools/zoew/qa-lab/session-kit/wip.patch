@@ -1,8 +1,20 @@
+diff --git a/.claude/rules/imports-tools.md b/.claude/rules/imports-tools.md
+index fd5e7e6..5cbf570 100644
+--- a/.claude/rules/imports-tools.md
++++ b/.claude/rules/imports-tools.md
+@@ -54,6 +54,7 @@ paths:
+   `connectSetupPayload()` (a rejected config ➜ not saved, manual section opens); ZoeKeyGen emits the payload in the fragment
+   (`#setup=` ➜ never in server logs, `Referer` or Service Worker requests) and ZoeW reads `#setup=` first, still accepts `?setup=`
+   (provisioning tool · printed QR) and removes both via `history.replaceState`; a link opened in a tab that already runs ZoeW changes only the fragment ➜ the same read runs on `hashchange` (`listenSetupLinkNavigation()`); a link in use (its PIN window with the digits already typed, or its server card) stays on top of the sign-in window when nobody is signed in or the session ends (`setupLinkInUse()`; the card asks the PIN again, its key died with the session), an abandoned link or another PIN flow closes (`tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx`); clearing the session's fields forgets `pinTargetAction` only while no PIN window is open (`isPinFlowPending()`).
++- Signed out, the sign-in window covers ☰ ➜ it has its own way to Config on both backends (`loginConfigBtn` ➜ `drawerConfigFlow()` ➜ PIN ➜ Config above it; cancel returns to what was typed), usable while a sign-in still waits for a dead server ⛔ else a wrong or old Config locks the device out. Each action reachable from that window is listed in `SIGNED_OUT_ACTIONS` (the SDK may still hold the old user) · same test file.
+   Lookup-only links require an existing shop; combined links accept Firebase/Supabase. Lookup metadata (including HTTPS URL and optional Supabase project/tenant `shop` target)
+   is authenticated with AES-GCM; `keyEnc` (`v: 2`, AAD prefix `zoe-setup-lookup-v2`) uses PBKDF2-SHA256 and a separately delivered
+   cryptographically random 16-character Crockford code (80 bits, `XXXX-XXXX-XXXX-XXXX`; `lookupSetupCodeText()` in both apps
 diff --git a/.claude/rules/pickup-cleanup.md b/.claude/rules/pickup-cleanup.md
-index e0b2134..3b130ba 100644
+index e0b2134..cfa533d 100644
 --- a/.claude/rules/pickup-cleanup.md
 +++ b/.claude/rules/pickup-cleanup.md
-@@ -75,37 +75,38 @@ pickedUpPhones   = count per value        ← derived mirror
+@@ -75,37 +75,39 @@ pickedUpPhones   = count per value        ← derived mirror
  - Store the transition timestamp as `serverTransitionAt`; accept an old plan's `at` only through strict v1 shape validation
    with exactly one timestamp field. Preserve that saved server time across offset changes; reject both/neither/invalid fields,
    never substitute the current clock or the outer journal timestamp.
@@ -51,7 +63,8 @@ index e0b2134..3b130ba 100644
 +    `clearClaim`, restore marker or live operation).
 +  - One sound receipt of the intent proves its whole CAS landed (a row changes in one CAS); an unsound one, or one that names another number of changes, keeps holding.
 +  - Open ➜ its present key and its collected leaf go. Closed with a sound receipt of this Reset epoch, or a key the reopen had captured ➜ its missing key is written with a compare on `pickupRevision`. Closed, counted under its
-+    own phone and without receipt (a restore drops it) ➜ nothing. Ended ➜ nothing is counted from memory; only a reopen proven to have landed drops the leaf of a parcel no list holds and no day counts (`dropEndedCollected()`). After a Reset ➜ no pickup write.
++    own phone and without receipt (a restore drops it) ➜ nothing. Ended after a close ➜ nothing is counted from memory. After a Reset ➜ no pickup write.
++  - Ended after a reopen ➜ its count follows its collected leaf, read on the server for each day the mirror still keeps (`pickupEndedMarks()` · only keys the intent captured): counted by this unfinished intent and no leaf ➜ the key goes; dropped by an intent whose landing nobody can prove and the leaf still there ➜ the key comes back; landing proven ➜ the leaf goes instead (`dropEndedCollected()`) ⛔ never on an untrusted clock, for a code scanned again and picked up, or for a day the mirror already dropped.
 +  - The verdict is one journal write (`transitionKnown`, the admitted keys, `outcome: 'settled'` when no receipt proved the landing) before any effect ⛔ never the admitted keys alone: a refused day write must find a verdict to resume.
 +  - Keep holding: two copies · another day · an earlier birth · a claim · a closed target neither proven nor counted · a key under another phone · a day record malformed or in contradiction with itself · a `pickupRevision` that moved
 +    since the capture (`tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` · `pickup-close-plan.test.ts`). Any other shape stays HOLD.
@@ -61,7 +74,7 @@ index e0b2134..3b130ba 100644
    trash copy) ⛔ never retire it without that key while its journal entry is younger than `PICKUP_KEY_INFLIGHT_HOLD_MS` on the trusted server
    clock (`serverAt`, stamped at creation, re-stamped when missing or ahead; untrusted clock ➜ keep holding); past it the entry retires from truth
    without re-adding the missing key, with one Sentry `zone: 'data'` (`inFlightExpired`) ⛔ never re-add a key after the bound (a Remove, Reset or
-@@ -115,7 +116,7 @@ pickedUpPhones   = count per value        ← derived mirror
+@@ -115,7 +117,7 @@ pickedUpPhones   = count per value        ← derived mirror
  - A restore cut off by a closed page (protocol 3) settles from server evidence, read after the lists (`readPickupRestoreEvidence()` ➜ `finishPickupRestore()`; owner decision A625). Receipts absent and
    the finalize unable to arrive any more (no plan bound: `bindRestore()` is saved before that write · the trash row lost this claim · older than `NATIVE_RECEIPT_RETENTION_MS` on the trusted clock) ➜ it retires, unless a key of it is closed in
    the truth but absent from the day. Receipts present but the row moved on ➜ each target still alive must rest once (`pickupTargetsAtRest()`), the keys owed are written from the truth with a compare on `pickupRevision` ⛔ never without it, the collected
@@ -70,16 +83,220 @@ index e0b2134..3b130ba 100644
    a busy row, a malformed day or a failed read keep holding · ⛔ never add a field to a protocol 3 entry: an older tab then refuses its whole journal.
  - «យករួច» follows money (owner decision): a closed copy in trash that deducted money (`remove` · `returned`: `trashReasonDeducted()`) and a
    code an unfinished restore inserted (`restorePendingCode()`) do not count ➜ `pickupCopyMarks()` is the one truth for `pickupTruthMarks()`. Remove deletes a closed barcode's key: live beside its mirror drop, durably in cleanup stage
+diff --git a/.claude/rules/ui.md b/.claude/rules/ui.md
+index 9f910e7..dbec101 100644
+--- a/.claude/rules/ui.md
++++ b/.claude/rules/ui.md
+@@ -20,7 +20,7 @@ paths:
+ | Area | Short rule | Tool |
+ |---|---|---|
+ | **Colors COD vs DOD** | COD and DOD in one row look different: COD keeps `money-collected`/`money-pending`; DOD adds `kind-dod` (`--money-dod-collected` / `--money-dod-pending`). Measure **computed color** in a real browser; draw sites derived from `app.js`; reverse: pure COD lines never carry `kind-dod` | `semantic-ui-color-test` · `page-nav-test` |
+-| **Dark mode** | Owner request: ☰ ➜ ឧបករណ៍ ➜ «🎨 រូបរាង (ពណ៌ App)» = system (default) · light · dark, device setting `zoew_theme_v1` (absent or unknown ➜ system · no PIN · kept across logout · `normalizeThemePref()`/`themeIsDark()` the single deciders) · system follows `prefers-color-scheme` live and other tabs follow `storage` (`listenThemeChanges()`; a lost storage write keeps the in-memory choice) · `boot-flags.js` sets `<html data-theme>` before the stylesheet with the same decision, `DocumentEffects` keeps it from `uiState.themeDark` · the theme enters `statusBarLayerSignature()` (APK bar icon tone) · `guide.html` (⛔ no JavaScript) follows the phone: its own `@media screen and (prefers-color-scheme: dark)` (every color rule decided or reasoned `GUIDE_KEEP`) · dark colors live only in `src/styles/theme-dark.css`, imported last, inside `@media screen` (print · PDF · labels stay light) ⛔ never touch locked `app.css` for it · every color rule of `app.css`/`react-root.css` (literal color, or a fill token used as text) has a dark override or a reasoned `KEEP` entry; an override of a base selector re-declares the state variants it would beat (`.x.active` · `.parent.is-on .x`) ⛔ never inline a fill token as text color in JSX (`--primary-text` · classes) · fill tokens stay fills (white text ≥ 4.5) and text uses `--ink-*` · measured in a real browser on 9 surfaces: strongly colored fills/text keep their hue family and visible text meets WCAG 4.5 (large 3) in dark | `tools/audit-tools/zoew/tests/dark-theme.test.tsx` · `npm run theme:check` |
++| **Dark mode** | Owner request: ☰ ➜ ឧបករណ៍ ➜ «🎨 រូបរាង (ពណ៌ App)» = system (default) · light · dark, device setting `zoew_theme_v1` (absent or unknown ➜ system · no PIN · kept across logout · `normalizeThemePref()`/`themeIsDark()` the single deciders) · system follows `prefers-color-scheme` live and other tabs follow `storage` (`listenThemeChanges()`; a lost storage write keeps the in-memory choice) · `boot-flags.js` sets `<html data-theme>` before the stylesheet with the same decision, `DocumentEffects` keeps it from `uiState.themeDark` · the theme enters `statusBarLayerSignature()` (APK bar icon tone) · `guide.html` (⛔ no JavaScript) follows the phone: its own `@media screen and (prefers-color-scheme: dark)` (every color rule decided or reasoned `GUIDE_KEEP`) · dark colors live only in `src/styles/theme-dark.css`, imported last, inside `@media screen` (print · PDF · labels stay light) ⛔ never touch locked `app.css` for it · every color rule of `app.css`/`react-root.css` (literal color, or a fill token used as text) has a dark override or a reasoned `KEEP` entry; an override of a base selector re-declares the state variants it would beat (`.x.active` · `.parent.is-on .x`) ⛔ never inline a fill token as text color in JSX (`--primary-text` · classes) · fill tokens stay fills (white text ≥ 4.5) and text uses `--ink-*` · measured in a real browser on 9 surfaces: strongly colored fills/text keep their hue family and visible text meets WCAG 4.5 (large 3) in dark · light text meets 4.5 as well (phones are read in daylight): the light `:root` of `theme-dark.css` re-declares the weak text tokens of the locked sheet, `react-root.css` overrides its weak pairs ⛔ no literal text color in JSX, no faded text (`opacity` below 0.85) except on a disabled control; a closed row stays apart by its grey band | `tools/audit-tools/zoew/tests/dark-theme.test.tsx` · `npm run theme:check` |
+ | **Drawer categories** | `.drawer-group` collapsed by default · state `zoew_drawer_groups_v1` · independent. A category whose items are all hidden hides its header (`refreshDrawerGroups()` single choke point). Measure with `getBoundingClientRect()` (computed `display` resolves under a hidden parent) | `page-nav-test` · `zto-sync-banner-test` |
+ | **Modals** | `closeModal()` clears only that modal's state (or when the stack is empty) · the last opened is on top (ZoeKeyGen `openModalHelper()` reorders z-index · ZoeW `uiState.modalStack` ➜ `Modal.tsx`) ⛔ never order by fixed z-index or DOM order · a backdrop tap closes every modal except `noDismiss` ones and `BACKDROP_KEEP_MODALS` (Config · lookup API · Excel import — owner decision: long forms · «🗑️ ផ្ទៀងផ្ទាត់មុនដកកញ្ចប់» · «📋 បញ្ចូលច្រើន» · «📥 បញ្ជីកញ្ចប់ពី ZTO» — owner decision: a stray tap never drops a check, a scan run or a pulled list; «✍️ Sign · ZTO Palm» follows it: closing drops its photos, name and stage · the key window: closing drops a prepared device request), which still close by their buttons · Back · Escape · keyboard focus stays in the topmost layer (`listenModalFocusTrap()` · `focusTrapLayer()`: the app lock screen while locked, else the open ☰ or 🔔 drawer, else the topmost modal; a drawer is drawn above every modal and a pressed push opens 🔔 over the window in use ➜ `closeTopmostLayer()` · `backLayerOpen()` · `handleNativeBack()` · the scanner keep the same order and that window stays as it was ⛔ never a modal before an open drawer): a `focusin` outside it (Tab · Shift+Tab · a Bluetooth keyboard or scanner sending Tab) moves to its first focusable element (Shift+Tab ➜ the last) with `preventScroll`, toasts excepted · Tab wraps at the real ends only (document order, parts folded inside a closed `<details>` skipped) and every control it reaches is scrolled fully into view a frame later (`finishTabMove()`: Safari reveals only the caret, Firefox leaves a half-hidden button); a browser that keeps the focus on the same button is moved on ⛔ never for an input (a date box moves inside itself) · a scrolling list that holds no control is itself a Tab stop (`tabIndex={0}` + `aria-label`) ⛔ never let Tab reach the page behind a modal (☰ · 🔔 · filters answered Enter behind the PIN and Activation modals while the backdrop blocked every tap) · a list inside a dialog hands the finger on at its end (`.modal .table-responsive`: `overscroll-behavior-y: auto`) ⛔ never `contain` there — on a low screen its last row and «បិទ» could not be reached · ⛔ every question goes through `askInApp()` (`askModal`), never `confirm()`: a scanner's Enter accepts the browser's own dialog unseen by `noteScannerKeyDown()` (the guard lists the only calls left: its fallback before mount and the unreachable branch of `removeSingleBarcode()`); on the lock screen, where windows are hidden, the question is part of the card (`askForgetAppLockPin()`); «ត្រឡប់ក្រោយ» holds focus, and after a yes the shop, session and row are checked again (`stillHolds`), because a modal does not stop JavaScript · a question about a row names its phone and parcel count, and a parcel another device adds to that row meanwhile voids the answer (`rowCodes()`) · closing the last modal refocuses the hardware scanner on desktop even when the caret sat in that modal's field (`safeFocusScanner()` ignores a focused text field inside `.modal` once no modal is open — `activeElementIsInModal()`; a field outside modals keeps its focus) · the scan phone modal: Enter moves phone ➜ Locker ➜ COD ➜ DOD (`enterKeyHint` next · done) and Enter on DOD only blurs ⛔ Enter never saves (a scanner's trailing Enter must not turn a stray scan into a phone or money) · ⛔ the scan dialog never saves COD or DOD above `SCAN_MONEY_MAX` (`confirmPhone()`: lookup auto-save · «រំលង» · «យល់ព្រម» alike), and neither does the price edit (`saveEditedBarcodePrice()`) ➜ toast naming the field and amount, the dialog stays open with the field focused, nothing claimed or written · a money box whose `validity.badInput` is set (typed `5-` · `1e`: the browser reports `''`) is refused the same way in both dialogs ⛔ never parsed as `0` (`tools/audit-tools/zoew/tests/price-edit-input-guard.test.ts` · `tools/audit-tools/zoew/tests/scan-modal-bad-input.test.ts`); `guide.html` states the number (derived) | `lookup-prefetch-test` · `ui-flow-test` · `layout-check` · `tools/audit-tools/zoew/tests/modal-backdrop-keep.test.tsx` · `tools/audit-tools/zoew/tests/modal-focus-trap.test.ts` · `tools/audit-tools/zoew/tests/bell-over-window.test.tsx` · `tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx` · `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` · `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` · `modal-keyboard-test` · `tools/audit-tools/zoew/tests/scanner-focus-after-close.test.tsx` · `tools/audit-tools/zoew/tests/scanner-modal-queue.test.tsx` · `modal-keyboard-device-test` (ង) · `user-guide-test` |
+ | **Second tap** | `listenSecondTap()` (window capture, ahead of every other click listener): a tap at the place of the previous one whose target is no longer under the finger does nothing within `SECOND_TAP_MS` of that tap's work or of the latest layer change (dialog · drawer · ⋮ menu · lock screen) ⛔ it answered questions, pressed the row behind a closed dialog and dropped a second barcode from the scan queue · the pressed control still there ➜ every tap counts · another place, a later tap, a key press ➜ normal | `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` |
+diff --git a/ZoeW/README.md b/ZoeW/README.md
+index 5969b3f..250660e 100644
+--- a/ZoeW/README.md
++++ b/ZoeW/README.md
+@@ -203,7 +203,7 @@ Console ➜ **Publish** ដោយដៃ។ ⛔ វាមិន deploy ស្វ
+ 1. ⛔ **លើ iPhone ៖ ដំឡើងជា PWA (Add to Home Screen) ជាមុនសិន** រួចបើក App
+    ពីអេក្រង់ដើម ទើប Activate — App ដែលដំឡើងរួច និង Safari ប្រើ Storage
+    **ដាច់ពីគ្នា** ➜ ការ Activate ក្នុង Safari មិនឆ្លងទៅវាទេ។
+-2. បើក URL ➜ **ភ្ជាប់ប្រព័ន្ធ** ៖ ⚙️ របា Slide ➜ Config ➜ ប្រអប់ «⚙️ ភ្ជាប់ប្រព័ន្ធ» ៖ **📷 ស្កេន QR** · **🖼️ QR ពីរូបភាព** (រូបថតអេក្រង់) ·
++2. បើក URL ➜ **ភ្ជាប់ប្រព័ន្ធ** ៖ ⚙️ របា Slide ➜ Config (មិនទាន់ចូលគណនី ➜ «⚙️ ភ្ជាប់ហាងផ្សេង (Config)» ក្នុងប្រអប់ចូល) ➜ ប្រអប់ «⚙️ ភ្ជាប់ប្រព័ន្ធ» ៖ **📷 ស្កេន QR** · **🖼️ QR ពីរូបភាព** (រូបថតអេក្រង់) ·
+    ឬបិទភ្ជាប់ **Setup Link** ដែលចេញពី ZoeKeyGen ➜ ភ្ជាប់ភ្លាម — ឬបើក switch **✍️ បំពេញ Config ដោយដៃ** ហើយជ្រើស
+    **Firebase** (បិទភ្ជាប់ Config) / **Supabase** (Project URL + Publishable key) រួចចុច «រក្សាទុក និងភ្ជាប់»។ មិនទាន់មានគណនី ឬ Setup Link ➜ ចុចតំណ **@mengsroyhun** ក្នុងប្រអប់នោះ
+    ដើម្បីទាក់ទងបង្កើតគណនីតាម Telegram។
+diff --git a/ZoeW/public/guide.html b/ZoeW/public/guide.html
+index a0d8ccd..dd686c0 100644
+--- a/ZoeW/public/guide.html
++++ b/ZoeW/public/guide.html
+@@ -323,7 +323,7 @@
+                 <h3>Setup Link/QR</h3>
+                 <ol>
+                     <li>ទទួល Setup Link ឬ QR ពី ZoeKeyGen ដែលទុកចិត្តបាន។ មិនទាន់មានគណនី ឬ Setup Link ➜ ចុចតំណ <strong>@mengsroyhun</strong> ក្នុងប្រអប់ <strong>⚙️ ភ្ជាប់ប្រព័ន្ធ</strong> ដើម្បីទាក់ទងបង្កើតគណនីតាម Telegram។</li>
+-                    <li>បើក link នោះ ឬនៅ ZoeW ចូលរបា Slide → <strong>Config / Reconfig</strong> → ប្រអប់ <strong>⚙️ ភ្ជាប់ប្រព័ន្ធ</strong> ហើយជ្រើសមួយ ៖ <strong>📷 ស្កេន QR (Setup Link)</strong> ដោយកាមេរ៉ា · <strong>🖼️ QR ពីរូបភាព</strong> (រូបថតអេក្រង់ QR ដែលទទួលតាម chat) · ឬបិទភ្ជាប់ Link ក្នុងវាល <strong>Setup Link</strong> រួចចុច <strong>ប្រើ Link</strong>។</li>
++                    <li>បើក link នោះ ឬនៅ ZoeW ចូលរបា Slide → <strong>Config / Reconfig</strong> (មិនទាន់ចូលគណនី ➜ ប៊ូតុង <strong>⚙️ ភ្ជាប់ហាងផ្សេង (Config)</strong> ក្នុងប្រអប់ចូលប្រព័ន្ធ) → ប្រអប់ <strong>⚙️ ភ្ជាប់ប្រព័ន្ធ</strong> ហើយជ្រើសមួយ ៖ <strong>📷 ស្កេន QR (Setup Link)</strong> ដោយកាមេរ៉ា · <strong>🖼️ QR ពីរូបភាព</strong> (រូបថតអេក្រង់ QR ដែលទទួលតាម chat) · ឬបិទភ្ជាប់ Link ក្នុងវាល <strong>Setup Link</strong> រួចចុច <strong>ប្រើ Link</strong>។</li>
+                     <li>វាយ Security PIN — មិនទាន់មាន PIN ➜ App ឲ្យបង្កើត PIN ថ្មីមុន ៖ លេខយ៉ាងតិច ៦ ខ្ទង់ (ក្តារលេខ) វាយ ២ ដងដើម្បីបញ្ជាក់ ហើយចងចាំឲ្យបាន។</li>
+                     <li>ស្កេន QR ឬបិទភ្ជាប់ Link ត្រឹមត្រូវ ➜ App រក្សាទុក ហើយភ្ជាប់ Server ភ្លាម។ បើក Link ពីសារ ➜ ប្រអប់បង្ហាញ Server ដែលនឹងភ្ជាប់ ➜ ពិនិត្យ ហើយចុច <strong>✅ ភ្ជាប់</strong>។</li>
+                     <li>Link មាន API ស្វែងរក ឬ ZTO ផង ➜ កាតមានប្រអប់ <strong>🔐 កូដ ១៦ តួ</strong> ➜ វាយកូដដែលអ្នកលក់ប្រាប់ដាច់ពី Link (អក្សរតូច ឬដកឃ្លាក៏បាន) រួចចុច <strong>✅ ភ្ជាប់</strong>។ កូដខុស ➜ កាតប្រាប់ភ្លាម ហើយមិនរក្សាទុកអ្វីទេ។</li>
+@@ -829,6 +829,10 @@
+                     <summary>App បង្ហាញ Offline ឬទិន្នន័យមិនមក</summary>
+                     <ol><li>ពិនិត្យអ៊ីនធឺណិត និងស្ថានភាព Server នៅក្បាល App។</li><li>បើក Health Check ដើម្បីមើល listener ណាដែលមិនទាន់មក។</li><li>រង់ចាំការតភ្ជាប់ឡើងវិញ មុនចុចសកម្មភាពស្ទួន។</li></ol>
+                 </details>
++                <details>
++                    <summary>ចូលប្រព័ន្ធមិនបាន ព្រោះឧបករណ៍ភ្ជាប់ Server ខុស ឬហាងផ្សេង</summary>
++                    <ol><li>ក្នុងប្រអប់ចូលប្រព័ន្ធ ចុច <strong>⚙️ ភ្ជាប់ហាងផ្សេង (Config)</strong> ➜ វាយ Security PIN។</li><li>ស្កេន QR ឬបិទភ្ជាប់ <a href="#setup">Setup Link</a> របស់ហាងត្រឹមត្រូវ ➜ App ភ្ជាប់ ហើយបើកប្រអប់ចូលប្រព័ន្ធរបស់ហាងនោះ។</li><li>ចុច <strong>បោះបង់</strong> ➜ ត្រឡប់ទៅប្រអប់ចូលប្រព័ន្ធដដែល ដោយមិនប្តូរអ្វី។</li></ol>
++                </details>
+                 <details>
+                     <summary>កាមេរ៉ាមិនបើក ឬស្កេនមិនចូល</summary>
+                     <ol><li>អនុញ្ញាត Camera permission ក្នុង browser/system settings។</li><li>ប្រើពន្លឺល្អ និងរក្សា Barcode ឲ្យត្រង់/ច្បាស់។</li><li>សាកល្បង hardware scanner, រូបភាព ឬវាយដោយដៃ។</li><li>ផ្ទៀងផ្ទាត់ថា Barcode ជា CODE-128 ត្រឹមត្រូវ។</li></ol>
+diff --git a/ZoeW/src/app/components/history/HistoryRow.tsx b/ZoeW/src/app/components/history/HistoryRow.tsx
+index dabb6cc..d0c7dba 100644
+--- a/ZoeW/src/app/components/history/HistoryRow.tsx
++++ b/ZoeW/src/app/components/history/HistoryRow.tsx
+@@ -83,7 +83,7 @@ export const HistoryRow = memo(function HistoryRow({ row }: { row: HistoryRowMod
+                     <div className="phone-title">
+                         {row.hasPhone
+                             ? <span key="phone" className="phone-clickable" title="ចុចដើម្បីសម្គាល់ការខល" onClick={row.operationBusy ? undefined : onAct('openCallMarkModal', { args: [row.id] })}>{row.phone}</span>
+-                            : <span key="nophone" style={{ color: '#ef4444', fontStyle: 'italic' }}>គ្មានលេខ</span>}
++                            : <span key="nophone" style={{ color: 'var(--primary-text)', fontStyle: 'italic' }}>គ្មានលេខ</span>}
+                     </div>
+                     {row.origin
+                         ? <div className="origin-line">
+diff --git a/ZoeW/src/app/components/history/HistoryTableBody.tsx b/ZoeW/src/app/components/history/HistoryTableBody.tsx
+index dd40298..9fbb72b 100644
+--- a/ZoeW/src/app/components/history/HistoryTableBody.tsx
++++ b/ZoeW/src/app/components/history/HistoryTableBody.tsx
+@@ -100,7 +100,7 @@ export function HistoryTableBody() {
+     if (view.length === 0) {
+         return (
+             <tr>
+-                <td colSpan={4} style={{ textAlign: 'center', color: '#888', padding: '16px' }}>
++                <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '16px' }}>
+                     {emptyViewMessage([DB_LISTENER_KEY_HISTORY], '📦 គ្មានទិន្នន័យបង្ហាញទេ')}
+                 </td>
+             </tr>
+diff --git a/ZoeW/src/app/components/modals/LocationWarningModal.tsx b/ZoeW/src/app/components/modals/LocationWarningModal.tsx
+index 0797e96..a95803e 100644
+--- a/ZoeW/src/app/components/modals/LocationWarningModal.tsx
++++ b/ZoeW/src/app/components/modals/LocationWarningModal.tsx
+@@ -12,7 +12,7 @@ export function LocationWarningModal() {
+             close="cancelLocationChange"
+         >
+             <div className="modal-content">
+-                <h3 style={{ color: "var(--warning)" }}>⚠️ កញ្ចប់នេះមានទីតាំងស្រាប់</h3>
++                <h3 style={{ color: "var(--warning-text)" }}>⚠️ កញ្ចប់នេះមានទីតាំងស្រាប់</h3>
+                 <p id="locationWarningText">{v.locationWarningText}</p>
+                 <div className="modal-btns" style={{ marginTop: "10px" }}>
+                     <div className="modal-btns-row">
+diff --git a/ZoeW/src/app/components/modals/LoginModal.tsx b/ZoeW/src/app/components/modals/LoginModal.tsx
+index 69208c1..00ae5b3 100644
+--- a/ZoeW/src/app/components/modals/LoginModal.tsx
++++ b/ZoeW/src/app/components/modals/LoginModal.tsx
+@@ -4,11 +4,12 @@ import { onAct } from '../../actions';
+ import { useStoreFields } from '../../hooks/useStore';
+ import { refTo } from '../../refs';
+ 
+-function AccountLinks({ busy }: { busy: boolean }) {
++function LoginLinks({ busy, account }: { busy: boolean; account: boolean }) {
+     return (
+         <div className="login-alt-links">
+-            <button type="button" className="login-alt-btn" onClick={onAct("openRegisterForm")} disabled={busy}>📝 ចុះឈ្មោះដោយកូដអញ្ជើញ</button>
+-            <button type="button" className="login-alt-btn" onClick={onAct("openResetPasswordForm")} disabled={busy}>🔑 ភ្លេចពាក្យសម្ងាត់?</button>
++            {account ? <button type="button" className="login-alt-btn" onClick={onAct("openRegisterForm")} disabled={busy}>📝 ចុះឈ្មោះដោយកូដអញ្ជើញ</button> : null}
++            {account ? <button type="button" className="login-alt-btn" onClick={onAct("openResetPasswordForm")} disabled={busy}>🔑 ភ្លេចពាក្យសម្ងាត់?</button> : null}
++            <button type="button" id="loginConfigBtn" className="login-alt-btn" onClick={onAct("drawerConfigFlow")}>⚙️ ភ្ជាប់ហាងផ្សេង (Config)</button>
+         </div>
+     );
+ }
+@@ -172,7 +173,7 @@ export function LoginModal() {
+                                 <button type="submit" className="btn-confirm" id="loginBtn" disabled={v.loginBusy}>{v.loginBusy ? 'កំពុងចូល...' : 'ចូលប្រព័ន្ធ'}</button>
+                             </div>
+                         </form>
+-                        {supabase ? <AccountLinks busy={v.loginBusy} /> : null}
++                        <LoginLinks busy={v.loginBusy} account={supabase} />
+                     </>
+                 )}
+                 <a
+diff --git a/ZoeW/src/app/components/modals/PermanentDeleteWarningModal.tsx b/ZoeW/src/app/components/modals/PermanentDeleteWarningModal.tsx
+index 1483b2b..0dbeb02 100644
+--- a/ZoeW/src/app/components/modals/PermanentDeleteWarningModal.tsx
++++ b/ZoeW/src/app/components/modals/PermanentDeleteWarningModal.tsx
+@@ -9,7 +9,7 @@ export function PermanentDeleteWarningModal() {
+             close="cancelPermanentDelete"
+         >
+             <div className="modal-content">
+-                <h3 style={{ color: "#ef4444" }}>🗑️ លុបជាអចិន្ត្រៃយ៍</h3>
++                <h3 style={{ color: "var(--primary-text)" }}>🗑️ លុបជាអចិន្ត្រៃយ៍</h3>
+                 <p>
+                     ទិន្នន័យនេះនឹងបាត់អស់អចិន្ត្រៃយ៍{' '}
+                     <strong>មិនអាចស្តារមកវិញបានទៀតទេ!</strong>
+diff --git a/ZoeW/src/app/components/modals/RestoreWarningModal.tsx b/ZoeW/src/app/components/modals/RestoreWarningModal.tsx
+index a918928..7c577f0 100644
+--- a/ZoeW/src/app/components/modals/RestoreWarningModal.tsx
++++ b/ZoeW/src/app/components/modals/RestoreWarningModal.tsx
+@@ -9,7 +9,7 @@ export function RestoreWarningModal() {
+             close="cancelRestoreItem"
+         >
+             <div className="modal-content">
+-                <h3 style={{ color: "var(--warning)" }}>⚠️ បញ្ជាក់ការស្តារទិន្នន័យ</h3>
++                <h3 style={{ color: "var(--warning-text)" }}>⚠️ បញ្ជាក់ការស្តារទិន្នន័យ</h3>
+                 <p>តើអ្នកពិតជាចង់ស្តារទិន្នន័យកញ្ចប់អីវ៉ាន់នេះពីធុងសំរាមមែនទេ?</p>
+                 <div className="modal-btns" style={{ marginTop: "10px" }}>
+                     <div className="modal-btns-row">
+diff --git a/ZoeW/src/app/components/stats/StatsCards.tsx b/ZoeW/src/app/components/stats/StatsCards.tsx
+index 03609fc..8b029d1 100644
+--- a/ZoeW/src/app/components/stats/StatsCards.tsx
++++ b/ZoeW/src/app/components/stats/StatsCards.tsx
+@@ -43,7 +43,7 @@ export function DailyStatsCards() {
+     const view = uiState.dailyStatsView as CardsView<DailyStatCard> | null;
+     if (!view) return null;
+     if (view.empty !== null) {
+-        return <p style={{ textAlign: 'center', color: '#888', padding: '12px' }}>{view.empty}</p>;
++        return <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '12px' }}>{view.empty}</p>;
+     }
+     return (
+         <>
+@@ -63,7 +63,7 @@ export function DailyStatsCards() {
+                     </div>
+                 </div>
+             ))}
+-            {view.note ? <p style={{ textAlign: 'center', color: '#888', padding: '12px' }}>{view.note}</p> : null}
++            {view.note ? <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '12px' }}>{view.note}</p> : null}
+         </>
+     );
+ }
+@@ -73,7 +73,7 @@ export function CollectedStatsCards() {
+     const view = uiState.collectedStatsView as CardsView<CollectedStatCard> | null;
+     if (!view) return null;
+     if (view.empty !== null) {
+-        return <p style={{ textAlign: 'center', color: '#888', padding: '12px' }}>{view.empty}</p>;
++        return <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '12px' }}>{view.empty}</p>;
+     }
+     return (
+         <>
+diff --git a/ZoeW/src/app/components/trash/TrashTableBody.tsx b/ZoeW/src/app/components/trash/TrashTableBody.tsx
+index 0aaebbb..1338eb0 100644
+--- a/ZoeW/src/app/components/trash/TrashTableBody.tsx
++++ b/ZoeW/src/app/components/trash/TrashTableBody.tsx
+@@ -60,7 +60,7 @@ export function TrashTableBody() {
+ 
+     if (view.empty !== null) {
+         return (
+-            <tr><td colSpan={3} style={{ textAlign: 'center', color: '#888', padding: '14px' }}>{view.empty}</td></tr>
++            <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '14px' }}>{view.empty}</td></tr>
+         );
+     }
+ 
+diff --git a/ZoeW/src/core/session-verification.ts b/ZoeW/src/core/session-verification.ts
+index bd74af6..813f956 100644
+--- a/ZoeW/src/core/session-verification.ts
++++ b/ZoeW/src/core/session-verification.ts
+@@ -7,7 +7,7 @@ const SIGNED_OUT_ACTIONS = [
+     'submitLoginForm', 'toggleRememberPassword', 'openRegisterForm', 'openResetPasswordForm', 'submitRegisterForm', 'submitResetPasswordForm', 'backToLoginForm',
+     'logoutApp', 'promptLogout', 'confirmLogout', 'cancelLogout', 'askForgetAppLockPin', 'forgetAppLockPin',
+     'submitSecurityPinForm', 'verifySecurityPin', 'runBiometricUnlock', 'cancelPinEntryFlow', 'saveNewSecurityPin', 'cancelPinSetupFlow',
+-    'connectPendingSetupLink', 'applySetupLinkFromInput', 'openConfigQrScanner', 'closeConfigQrScanner', 'decodeConfigQrImage',
++    'drawerConfigFlow', 'connectPendingSetupLink', 'applySetupLinkFromInput', 'openConfigQrScanner', 'closeConfigQrScanner', 'decodeConfigQrImage',
+     'toggleConfigManual', 'selectConfigBackend', 'saveFirebaseConfig', 'closeModal'
+ ];
+ 
 diff --git a/ZoeW/src/domain/pickup.ts b/ZoeW/src/domain/pickup.ts
-index 241b478..8c8a381 100644
+index 241b478..a5a0487 100644
 --- a/ZoeW/src/domain/pickup.ts
 +++ b/ZoeW/src/domain/pickup.ts
-@@ -8,7 +8,7 @@ import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
+@@ -6,9 +6,9 @@ import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../c
+ import { CLEANUP_JOURNAL_KEY, CLEANUP_LEGACY_JOURNAL_KEY, PICKUP_JOURNAL_KEY } from '../core/storage-keys';
+ import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
  import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
- import { getFormattedDate } from '../core/timezone';
+-import { getFormattedDate } from '../core/timezone';
++import { getFormattedDate, getZoneDateKey } from '../core/timezone';
  import { CLEANUP_LEDGER_RETRY_MAX, cleanupJournalEntryKey, cleanupJournalStorageKeys, readCleanupJournal } from './cleanup';
 -import { reconcileCollectedHistory } from './collected';
-+import { collectedDayOfStamp, commitCollectedMarks, reconcileCollectedHistory } from './collected';
++import { DAILY_COLLECTED_KEEP_DAYS, collectedDayOfStamp, collectedRetentionCutoffKey, commitCollectedMarks, reconcileCollectedHistory } from './collected';
  import { applyBarcodeCloseState, barcodeEntriesOf, barcodeSignIdentity, barcodeZtoSigned, dropStaleRestoreMarkers, generateUniqueId, itemHasRestoreMarkers, latestBarcodeCloseStamp, normalizeBarcodesOf } from './barcode';
  import { barcodeRegistryKey } from './registry';
  import { clearRestoreFinalization, restorePendingCode } from '../features/restore';
@@ -248,7 +465,7 @@ index 241b478..8c8a381 100644
      return pickupTargetsAtRest(entry, alive, truth.history, truth.trash) && alive.map((target) => target.key);
  }
  
-@@ -922,6 +920,14 @@ async function settlePickupCollected(entry, groups, isCurrent) {
+@@ -922,6 +920,31 @@ async function settlePickupCollected(entry, groups, isCurrent) {
      return true;
  }
  
@@ -260,10 +477,27 @@ index 241b478..8c8a381 100644
 +    return saved === true;
 +}
 +
++async function pickupEndedMarks(entry, context, truth, ended, landed) {
++    const targets = entry.closePlan.targets.filter((target) => ended.includes(target.key) && entry.allowedAddKeys.includes(target.key));
++    if (!targets.length) return [];
++    const bounds = getServerClockBounds();
++    if (!bounds) return null;
++    const known = new Set([...truth.history, ...truth.trash].flatMap((item) => barcodeEntriesOf(item?.barcodes).map(({ barcode }) => pickupBarcodeKey(barcode?.code))));
++    const days = Array.from({ length: DAILY_COLLECTED_KEEP_DAYS }, (_, index) => getZoneDateKey(bounds.upperMs, -index)), marks: PickupMark[] = [];
++    for (const { key, closedAt } of targets) {
++        const closedDay = collectedDayOfStamp(closedAt), counted = Object.prototype.hasOwnProperty.call(context.present, key);
++        if (closedDay < collectedRetentionCutoffKey(bounds.upperMs) || (counted ? entry.pickupDone === true : landed || known.has(key))) continue;
++        const leaves = await Promise.all([closedDay, ...days.filter((day) => day > closedDay)].map((day) => readPickupNode(context, `zoew_daily_collected_cod_dod/${day}/${key}`)));
++        const paid = leaves.some((leaf) => leaf !== null);
++        if (paid !== counted) marks.push({ key, phoneKey: '__item_' + entry.item, closed: paid });
++    }
++    return marks;
++}
++
  function pickupForeignCloseTargets(entry, historyItems, trashItems) {
      if (!pickupClosePlanValid(entry) || !entry.closePlan.targets.some((target) => target.closed !== entry.closePlan.desiredClosed)) return null;
      const item = historyItems.find((item) => item?.id === entry.item);
-@@ -977,6 +983,12 @@ function pickupDayMapsMalformed(day) {
+@@ -977,6 +1000,12 @@ function pickupDayMapsMalformed(day) {
      return [day?.pickedUpBarcodes, day?.pickedUpPhones].some((map) => map != null && (typeof map !== 'object' || Array.isArray(map)));
  }
  
@@ -276,7 +510,7 @@ index 241b478..8c8a381 100644
  async function pickupForeignCloseSatisfied(entry, context) {
      if (!pickupContextIsCurrent(context) || !pickupClosePlanValid(entry)) return false;
      const before = await readPickupDay(context), metadata = pickupMetadata(before);
-@@ -986,9 +998,8 @@ async function pickupForeignCloseSatisfied(entry, context) {
+@@ -986,9 +1015,8 @@ async function pickupForeignCloseSatisfied(entry, context) {
      if (!txSameValue(before, after)) return false;
      const targets = pickupForeignCloseTargets(entry, truth.history, truth.trash);
      if (!targets) return false;
@@ -288,7 +522,7 @@ index 241b478..8c8a381 100644
      if (!targets.every((target) => target.closed
          ? (!target.required && !Object.prototype.hasOwnProperty.call(set, target.key) || set[target.key] === target.phoneKey)
          : !Object.prototype.hasOwnProperty.call(set, target.key))) return false;
-@@ -1145,14 +1156,21 @@ export function pickupIntentTracker(isCurrent, itemId?, kind?) {
+@@ -1145,14 +1173,21 @@ export function pickupIntentTracker(isCurrent, itemId?, kind?) {
              return pickupClosePlanState(entry, item).marks;
          },
          stampTransition: (item, previousBarcodes) => isCurrent() && !!context && stampPickupTransition(item, previousBarcodes, intent),
@@ -312,7 +546,7 @@ index 241b478..8c8a381 100644
                  if (!isCurrent() || !patchPickupJournalEntry(intent, { pickupResetEpoch: captured.epoch, allowedAddKeys: captured.presentKeys.filter((key) => keys.includes(key)), ...(existingOnly ? { existingOnly: true } : {}) })) { removePickupJournalEntry(intent); releasePickupIntent(intent); return null; }
                  context = { ...captured, intent };
                  return context;
-@@ -1323,10 +1341,10 @@ function pickupCommitWaits(entry) {
+@@ -1323,10 +1358,10 @@ function pickupCommitWaits(entry) {
      return entry.commitTries >= CLEANUP_LEDGER_RETRY_MAX && elapsedSince(entry.commitRefusedAt) < PICKUP_COMMIT_REFUSED_RETRY_MS;
  }
  
@@ -326,7 +560,7 @@ index 241b478..8c8a381 100644
  }
  
  export const PICKUP_KEY_INFLIGHT_HOLD_MS = 30 * 60 * 1000;
-@@ -1455,23 +1473,10 @@ export async function resumePickupIntents() {
+@@ -1455,23 +1490,10 @@ export async function resumePickupIntents() {
                          truth = await readPickupTruthViews();
                          if (!resumeIsCurrent()) return;
                          if (pickupRecoveryRowBusy(stored, truth)) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
@@ -351,7 +585,7 @@ index 241b478..8c8a381 100644
                      }
                      if (proven && patchPickupJournalEntry(stored.id, { transitionKnown: true, allowedAddKeys: [...new Set([...stored.allowedAddKeys, ...proven])],
                          ...(proven.some((key) => !stored.allowedAddKeys.includes(key)) ? { pickupDone: false } : {}) })) {
-@@ -1479,6 +1484,17 @@ export async function resumePickupIntents() {
+@@ -1479,6 +1501,17 @@ export async function resumePickupIntents() {
                      }
                  }
                  if (!resumeIsCurrent() || !stored) return;
@@ -369,7 +603,7 @@ index 241b478..8c8a381 100644
                  const transitionUnknown = stored.transitionKnown !== true && (!resetChanged || stored.closePlan !== undefined);
                  if (transitionUnknown) patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' });
                  else if (!restore && !resetChanged && stored.outcome !== 'not-applied' && stored.closePlan?.desiredClosed === false) {
-@@ -1486,24 +1502,30 @@ export async function resumePickupIntents() {
+@@ -1486,24 +1519,35 @@ export async function resumePickupIntents() {
                  }
                  const marks = pickupTruthMarks(stored.date, stored.keys, truth.history, truth.trash)
                      .filter((mark) => (!restore || stored.restorePlan.targets.some(target => target.key === mark.key))
@@ -385,13 +619,21 @@ index 241b478..8c8a381 100644
                      }
                      notePickupInFlightExpired(stored);
                  }
--                if (!resetChanged && !transitionUnknown) {
 +                const counted = (key) => Object.prototype.hasOwnProperty.call(day.present, key);
-+                if (!resetChanged && !transitionUnknown && (!settled || marks.some((mark) => mark.closed !== counted(mark.key)))) {
-                     if (pickupCommitWaits(stored)) return;
-                     const result = await commitPickupMarks(stored.date, marks, stored.existingOnly === true, true, undefined, context, true);
-                     if (!resumeIsCurrent() || result !== true) return;
-                     notePickupIntentDone(stored.id);
+                 if (!resetChanged && !transitionUnknown) {
+-                    if (pickupCommitWaits(stored)) return;
+-                    const result = await commitPickupMarks(stored.date, marks, stored.existingOnly === true, true, undefined, context, true);
+-                    if (!resumeIsCurrent() || result !== true) return;
+-                    notePickupIntentDone(stored.id);
++                    const endedMarks = planned && !stored.closePlan.desiredClosed
++                        ? await pickupEndedMarks(stored, context, truth, ended.filter((key) => !marks.some((mark) => mark.key === key)), landed) : [];
++                    if (!endedMarks) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }
++                    if (!settled || endedMarks.length || marks.some((mark) => mark.closed !== counted(mark.key))) {
++                        if (pickupCommitWaits(stored)) return;
++                        const result = await commitPickupMarks(stored.date, [...marks, ...endedMarks], stored.existingOnly === true, true, undefined, context, true);
++                        if (!resumeIsCurrent() || result !== true) return;
++                        notePickupIntentDone(stored.id);
++                    }
                  }
                  const itemId = pickupJournalItemId(stored.item);
 -                const collectedKeys = itemId ? pickupCollectedKeys(itemId, stored.keys, truth.history, truth.trash, !transitionUnknown) : [];
@@ -433,58 +675,160 @@ index 9ba716a..1582637 100644
      if (!pickupContext || !closeIsCurrent() || !pickupJournal.startClose(freshItem, desiredClosed, true)) { pickupJournal.release(); return false; }
      const reconcilePickupDeltaWithServer = () => {
          if (!serverPickupMarks) return;
+diff --git a/ZoeW/src/styles/react-root.css b/ZoeW/src/styles/react-root.css
+index de6a452..3df251a 100644
+--- a/ZoeW/src/styles/react-root.css
++++ b/ZoeW/src/styles/react-root.css
+@@ -59,6 +59,17 @@
+     cursor: pointer;
+ }
+ 
++.count-badge,
++.trash-sum-total,
++.page-tab.active,
++.nav-menu-btn:active,
++.drawer-item:active { color: var(--primary-text); }
++.called-btn { background-color: #64748b; }
++.closed-badge { background: #475569; }
++.closed-row { background-color: #f1f5f9 !important; opacity: 0.85; }
++.app-copyright-line,
++.app-copyright-en { opacity: 1; }
++
+ .modal-content .login-alt-links {
+     display: flex;
+     flex-wrap: wrap;
+@@ -73,7 +84,7 @@
+     color: var(--primary);
+     font-size: calc(11.5 * var(--fs-unit));
+     font-weight: 600;
+-    min-height: 40px;
++    min-height: 44px;
+     padding: 8px 12px;
+     cursor: pointer;
+ }
+@@ -1144,7 +1155,7 @@ html.ios-scroll-edge .side-drawer {
+ #ztoPalmSignModal .palm-sign-thumb-empty { display: flex; align-items: center; justify-content: center; border: 1px dashed #cbd5e1; background: #f8fafc; color: #94a3b8; font-size: calc(14 * var(--fs-unit)); }
+ #ztoPalmSignModal .palm-sign-tools { display: flex; gap: 8px; margin-bottom: 8px; }
+ #ztoPalmSignModal .palm-sign-icon { width: 52px; min-height: 40px; padding: 4px 0; font-size: calc(18 * var(--fs-unit)); line-height: 1; }
+-#ztoPalmSignModal .palm-sign-soft { min-height: 44px; padding: 9px 12px; border: 1px solid #bfdbfe; border-radius: var(--radius-md); background: #eff6ff; color: var(--action-primary); font: inherit; font-size: calc(11 * var(--fs-unit)); font-weight: 700; line-height: 1.4; cursor: pointer; }
++#ztoPalmSignModal .palm-sign-soft { min-height: 44px; padding: 9px 12px; border: 1px solid #bfdbfe; border-radius: var(--radius-md); background: #f5f9ff; color: var(--action-primary); font: inherit; font-size: calc(11 * var(--fs-unit)); font-weight: 700; line-height: 1.4; cursor: pointer; }
+ #ztoPalmSignModal .palm-sign-soft:disabled { opacity: 0.55; cursor: not-allowed; }
+ #ztoPalmSignModal .palm-sign-scan { display: flex; align-items: stretch; gap: 8px; margin-bottom: 10px; }
+ #ztoPalmSignModal .palm-sign-scan input { flex: 1; min-width: 0; margin-bottom: 0; }
+diff --git a/ZoeW/src/styles/theme-dark.css b/ZoeW/src/styles/theme-dark.css
+index 3b4e171..5db57aa 100644
+--- a/ZoeW/src/styles/theme-dark.css
++++ b/ZoeW/src/styles/theme-dark.css
+@@ -1,7 +1,11 @@
+ :root {
+     --badge-old-bg: #fef3c7;
+     --badge-old-text: #b45309;
+-    --primary-text: var(--primary);
++    --text-muted: #55637a;
++    --success: #047857;
++    --accent-blue: #0369a1;
++    --primary-text: var(--primary-hover);
++    --warning-text: #b45309;
+     --tabbar-glass-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.44));
+     --tabbar-glass-edge: rgba(255, 255, 255, 0.75);
+     --tabbar-glass-shadow: 0 8px 22px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -1px 2px rgba(15, 23, 42, 0.06);
+@@ -62,6 +66,7 @@
+         --badge-old-bg: rgba(251, 191, 36, 0.14);
+         --badge-old-text: #fbbf24;
+         --primary-text: var(--ink-red);
++        --warning-text: var(--ink-amber);
+         --modal-scrim: rgba(2, 6, 23, 0.72);
+         --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+         --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
 diff --git a/docs/HISTORY.md b/docs/HISTORY.md
-index 12db05f..9ac922a 100644
+index 12db05f..e9326f0 100644
 --- a/docs/HISTORY.md
 +++ b/docs/HISTORY.md
-@@ -109,7 +109,7 @@
+@@ -65,7 +65,6 @@
+ ### 🔍 Recovery និងចន្លោះការផ្ទៀង
+ 
+ - **📤 Publish rules Firebase 2.50.285 (ផ្នែក ២ A756)**៖ ម្ចាស់ Publish `firebase-database.rules.min.json` (២៥២ ០២១ byte) ក្នុង Console រាល់ project Firebase ➜ ផ្ទៀងថា Console ទទួល (ដែនថ្មី ២៥២ ១៦០) ➜ សាកទូរស័ព្ទពីរស្កេនលេខថ្មីដដែល ➜ ជួរតែមួយ។
+-- **📱 ពណ៌ងងឹតពេលបើក App 2.50.286 (ផ្នែក ២ A757)**៖ ដំឡើង APK ថ្មី ➜ បើក Dark mode ទូរស័ព្ទ ➜ បិទ App ពេញ ហើយបើកវិញ ➜ splash និងផ្ទៃមុនទំព័រ App ងងឹត មិនភ្លឹបស ➜ ☰ ➜ សៀវភៅណែនាំ ងងឹតដែរ។
+ - **📧 Sentry ពេល ZTO បដិសេធ Sign 2.50.287 (ផ្នែក ២ A760)**៖ ព្រឹត្តិការណ៍ `zone: palm-sign` ទៅ Sentry រួច · alert rule ផ្ញើ mail សម្រាប់ tag នេះ រង់ចាំពាក្យម្ចាស់គម្រោង។
+ - **🔓 PIN បន្តឯង 2.50.295 (A787)**៖ iPhone · Android ពិត ៖ ក្រោយ ៤ ម៉ោង ចុច Sign ➜ PIN ➜ ផ្ទាំង Sign និងកាមេរ៉ាបើក។
+ - **⚡ Supabase 2.50.295 (A772–A776)**៖ ក្រោយ merge វាស់ `zoe_write_v2` · `zoe_scan_commit_v3` ធៀបនឹង p50 ៤០២ · ១ ៦៨៧ ms។ ម្ចាស់សម្រេច ៖ `zoe_business_audit` (~៤០ MB/ខែ/ហាង) រក្សារហូត ឬកំណត់រយៈពេល។
+@@ -93,9 +92,9 @@
+ - **🔑 PIN · 🔒 ចាក់សោ · 📥 បញ្ជី ZTO តាមលំនាំដើម (2.50.245 · A609 · A611 · A612)**៖ (១) iPhone PWA និង Android APK ដែលមាន Login ZTO · នាំចូល Excel · ការងារ Sign ៖ ☰ ➜ ចាក់សោ និងសុវត្ថិភាព ➜ «🔑 ប្តូរ PIN» ➜ PIN បច្ចុប្បន្ន (ឬក្រយៅដៃ) ➜ PIN ថ្មី ២ ដង ➜ ស្កេន (Lookup នៅដំណើរការ មិនសុំ Login ZTO) · នាំចូល Excel ដោយ PIN ថ្មី · បញ្ជី Sign នៅអានបាន · PIN ចាស់ត្រូវបដិសេធ · ក្រយៅដៃត្រូវបើកឡើងវិញ (២) ទូរស័ព្ទដែលមិនដែលចុច «🔒 ចាក់សោពេលបើក App» ➜ មិនសុំ PIN · ☰ «បិទ» · បើកដោយ PIN ➜ បិទពី App Switcher ហើយបើកវិញ ➜ សុំ PIN · Config · API ស្វែងរក · លុបទាំងអស់ នៅសុំ PIN (៣) ZTO Lookup + Fast Mode ដែលមិនដែលបិទកុងតាក់ ➜ ☰ ZTO «ទាញបញ្ជីកញ្ចប់ពី ZTO» «បើក» · ប៊ូតុង «📥 បញ្ជី ZTO» លេច · បិទវា ➜ នៅបិទក្រោយបើក App ឡើងវិញ។
+ - **🧭 ភ្ជាប់ហាង · API ស្វែងរក · «🔎 មើលលេខ» · ជួរ «📥» (2.50.236 ➜ 2.50.243 · ZoeKeyGen 2.24.59 · A583 · A589)**៖ (១) ZoeKeyGen បង្កើតកូដអញ្ជើញ ➜ «➕ ភ្ជាប់ ZTO ក្នុង Link ដដែល» ➜ ទូរស័ព្ទថ្មីបើក Link · វាយកូដ ១៦ តួ · PIN ២ ដង · ចុះឈ្មោះ ➜ ZTO Palm ភ្ជាប់ (ឬកាត «ជំហានបន្ទាប់») · ប្រអប់ API ៣ ផ្ទាំង (Login ZTO · Sheet · API ផ្សេង) (២) «🔎 មើលលេខ» ៖ ស្កេនកញ្ចប់ Shopee (ZTO) ➜ លេខធំ ៤ ខ្ទង់ចុងក្រហម · កញ្ចប់មិនទាន់ចូលប្រវត្តិ (Login ZTO · Cookie) · ទូរស័ព្ទផ្តេក ៖ កាតលេខនៅជួរឈរស្តាំ (៣) ZTO Login · Cookie · Sheet ៖ ស្កេនកាមេរ៉ា/ម៉ាស៊ីនស្កេន/«📋 បញ្ចូលច្រើន» ១០–២០ កញ្ចប់ ➜ «📥 បញ្ចូល» ➜ ប្រវត្តិ · ចំណូល · ប្រភព VN/CN (Cookie ៖ Argus `/detail` មាន `recSite`) · ⚠️ រកមិនឃើញ ➜ ✏️ · ហាង Supabase និង Firebase។
+ - **🔎 Sentry ក្រោយ deploy (2.50.234 · 2.50.238 · A576–A578 · A586 · A587)**៖ គ្មាន «Transaction outcome unknown» `path: /` (`supabaseTransaction`) · «Automatic cleanup transaction failed for» ដែលជាការអានបរាជ័យ · `JAVASCRIPT-REACT-1N` · `1Q` ថ្មី ពេលឧបករណ៍ច្រើនក្នុងហាង Supabase បើកព្រមគ្នា; ឧបករណ៍ដែលនៅ ⚠️ ការសរសេររង់ចាំពីកំណែចាស់ ➜ ☰ ឧបករណ៍ ➜ «លុបការសរសេររង់ចាំ» ម្ដង។ advisory dev/CLI ដែលនៅសល់ (`tar` 8 · `firebase-tools`) ➜ ការសម្រេចម្ចាស់។
+-- **🌙 Dark mode (2.50.233)**៖ iPhone និង Android ពិត ៖ ☰ ➜ ឧបករណ៍ ➜ «រូបរាង» ៣ ជម្រើស · ប្តូរ Dark mode ទូរស័ព្ទពេល App បើក · ពណ៌ icon status/navigation bar (APK) · keyboard iPhone · ផ្ទាំង Config · Sign ZTO · PIN · login · បោះពុម្ព PDF/ស្លាកពេល App ងងឹត។
++- **🎨 ពណ៌ App (2.50.233 · 2.50.286 · 2.50.301 · A757 · A956)**៖ iPhone និង Android ពិត ៖ ☰ ➜ ឧបករណ៍ ➜ «រូបរាង» ៣ ជម្រើស · ប្តូរ Dark mode ទូរស័ព្ទពេល App បើក · icon status/navigation bar និង splash ងងឹត (APK) · keyboard iPhone · Config · Sign ZTO · PIN · login · បោះពុម្ព PDF/ស្លាកពេល App ងងឹត · ពណ៌ភ្លឺក្រោមពន្លឺថ្ងៃ ៖ សារបៃតង · ស្លាក Barcode · ជួរយកហើយ អានបាន។
+ - **ទូរស័ព្ទពិត**៖ history loading ក្រោយ session verification និងម៉ោងលើ iPhone/Android; PIN/logout cancel/confirm; UI/អក្សរខ្មែរ; ស្កេនជាប់ៗគ្នា និងបិទ App ភ្លាម ➜ បើកវិញបន្តការរក្សាទុក; beep ជាមួយកាស/Bluetooth; កាមេរ៉ា Sign លើ Android 11+។
+-- **វគ្គ និង Setup Link**៖ ប្ដូរពាក្យសម្ងាត់ ➜ ឧបករណ៍ប្រើពាក្យសម្ងាត់ចាស់ចាកចេញ; កែ/លុបតាម Table Editor ➜ ឧបករណ៍ឃើញ; Link `#setup=` ក្នុង tab បើកស្រាប់/កូដ ១៦ តួ; ដោះឧបករណ៍ពី Key; tab ២ ប្ដូរគណនី/Config មិនសរសេរឆ្លងហាង; ប្ដូរ backend លើបណ្ដាញយឺត និងពិនិត្យ ZTO លើស ១០ កញ្ចប់។
++- **វគ្គ និង Setup Link**៖ ផ្ទាំងចូល ➜ «⚙️ ភ្ជាប់ហាងផ្សេង» ➜ PIN ➜ Link ហាងផ្សេង (A955); ប្ដូរពាក្យសម្ងាត់ ➜ ឧបករណ៍ប្រើពាក្យសម្ងាត់ចាស់ចាកចេញ; កែ/លុបតាម Table Editor ➜ ឧបករណ៍ឃើញ; Link `#setup=` ក្នុង tab បើកស្រាប់/កូដ ១៦ តួ; ដោះឧបករណ៍ពី Key; tab ២ ប្ដូរគណនី/Config មិនសរសេរឆ្លងហាង; ប្ដូរ backend លើបណ្ដាញយឺត និងពិនិត្យ ZTO លើស ១០ កញ្ចប់។
+ - **បន្ទុក និងសេវាពិត**៖ sustained hosted parcel workload, live ZTO Sign/Return mutations, Push delivery និងរាប់រយឧបករណ៍នៅមិនទាន់ផ្ទៀង។ Local load/matrix និង CI មិនជំនួស hosted capacity ឬទូរស័ព្ទពិត។
+ - **Backup ស្វ័យប្រវត្តិ — ម្ចាស់ស្នើទុកសិន**៖ ម្ចាស់រៀបចំ secrets/Run workflow/restore rehearsal ដោយខ្លួនឯង។ Full DB/private-state backup និង drain នៅជាលក្ខខណ្ឌមុន hosted authority/migration cutover។
+ - **Repo Private — ម្ចាស់ធ្វើដោយខ្លួនឯង**៖ ប្ដូរក្រោយគម្រោងកែសម្រួលរួច (ឥឡូវ Public)។ Secret scanning/Push protection ត្រូវផ្ទៀងដោយ GitHub admin។
+@@ -109,7 +108,7 @@
  
  ## 📗 ផ្នែក ១ — កំណត់ត្រាតាមកំណែ (សម័យ React · អ្នកប្រើឃើញអ្វីខុសពីមុន)
  
 -### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset (A858–A951)
-+### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី (A858–A954)
++### ZoeW [2.50.301] — 2026-12-24 · 🔫 ស្កេនពេលបញ្ជីអូសឡើង · 🔙 Back លើ Android web/PWA · Sign ជាប់ៗគ្នា · សំណួរលុបអចិន្ត្រៃយ៍ · ចុច ២ ដង · ពិដាន និងបាតកែទឹកប្រាក់ · សំណួរបិទ/លុបប្រាប់លេខទូរស័ព្ទ · អក្សរវែងលើទូរស័ព្ទតូច · រកក្នុងធុងសំរាម · បណ្តាញយឺត និងឧបករណ៍ ២ · ម៉ឺនុយ «⋯» លើ iPhone · ការស្តារដែលដាច់ពាក់កណ្តាល · ផ្ទាំង browser ២ · បើក App ពេលអ៊ីនធឺណិតយឺត · Setup Link មុនចូលគណនី · «🔎 មើលលេខ» ពេល ZTO យឺត · «🔔» ពីលើផ្ទាំងដែលកំពុងប្រើ · ផ្ទាំង Activation Key · 🔒 ចាក់សោពេលបើក App និង Sign · «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ពេលឧបករណ៍ ២ ប៉ះកញ្ចប់តែមួយ · ស្កេនលើអេក្រង់ចាក់សោ PIN និងប្រអប់តម្លៃ · 🩺 និងធុងសំរាមពេលសម្អាត · ស្លាកព្រីនដាច់កណ្តាលទី · លេខមុនទិន្នន័យដំបូង · ដំណើរការ «លុបទាំងអស់» និង Reset · «✅ បិទ» និង «បើកវិញ» ដែលដាច់កណ្តាលទី · Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរពណ៌ភ្លឺ (A858–A956)
  
  **ZoeW** (`zoew-v564` ➜ `zoew-v565`)។ ⛔ **ZoeKeyGen មិនប្រែ**។ គ្មាន SQL · rules · Function · env · package ថ្មី · Android native មិនប្រែ · ឯកសារជាប់សោដែលប្រែ (ម្ចាស់គម្រោងអនុញ្ញាត) ៖ `zto-list-sync.ts` (A926) · `chrome-autohide.ts` (A929) · ការរមូរបញ្ជី ៖ `HistoryTableBody.tsx` (A927 · Android) · `ReadingPlace.tsx` (A930 · Safari ចាស់) · Tab ក្នុងបញ្ជី ៖ `react-root.css` (A928) · ឯកសារជាប់សោផ្សេងទៀតមិនប៉ះ។ សំណើម្ចាស់គម្រោង ៖ «រួច QA ឡើងទាំងអស់ម្តងទៀត» · «QA UI/UX, touch, scroll, modal, focus, hardware scanner … ឱ្យជ្រៅ»។
  
-@@ -119,6 +119,7 @@
+@@ -119,6 +118,8 @@
  - **`src/domain/collected.ts`** `reconcileCollectedHistory()` · **`src/domain/pickup.ts`** `resumePickupIntents()` · `pickupCollectedKeys()` ៖ កញ្ចប់ដែលចេញពីជួរ ➜ សួរ server ថាវានៅឯណាឥឡូវ មុនសម្រេចលើ «💵 ចំណូលប្រចាំថ្ងៃ» (A932)។
  - **`src/domain/collected.ts`** `healPickupKeysLeftRow()` · **`src/domain/pickup.ts`** `admitPickupKeysClosedAgain()` · `resumePickupIntents()` · **`src/features/entry-ops.ts`** `saveEditedPhone()` ៖ ក្រោយបិទ បើកវិញ ឬកែលេខទូរស័ព្ទ App មើលស្ថិតិថ្ងៃ និងជួរនោះម្តង ➜ «យករួច» និងចំនួនអតិថិជនត្រូវនឹងស្ថានភាពពិត (A933)។
  - **`src/domain/pickup.ts`** `readPickupRestoreEvidence()` · `finishPickupRestore()` · `pickupRestoreCannotLand()` · `pickupRestoreMovedKeys()` ៖ ការស្តារដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមអ្វីដែល server កាន់ ទោះឧបករណ៍ផ្សេងបានបើក លុប ឬដកកញ្ចប់នោះ (A951)។
-+- **`src/domain/pickup.ts`** `pickupPlanSettled()` · `pickupEndedKeys()` · `pickupOwnReceipts()` · `pickupTargetsAtRest()` · `dropEndedCollected()` · `pickupKeyInFlight()` ៖ ការបិទ ឬបើកវិញដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមកញ្ចប់នីមួយៗ (A952) ហើយរង់ចាំពេលកញ្ចប់កំពុងឆ្លងទៅធុងសំរាម (A954) · `pickupIntentTracker().prepare()` · **`src/features/barcode-ops.ts`** `applyBarcodeCloseChange()` · **`src/features/entry-ops.ts`** `toggleCloseStatus()` ៖ ដក key ដែលសល់ពីការបើកវិញរបស់ឧបករណ៍ផ្សេងមុនបិទ (A953)។
++- **`src/domain/pickup.ts`** `pickupPlanSettled()` · `pickupEndedKeys()` · `pickupEndedMarks()` · `pickupOwnReceipts()` · `pickupTargetsAtRest()` · `dropEndedCollected()` · `pickupKeyInFlight()` ៖ ការបិទ ឬបើកវិញដែល App បិទកណ្តាលទី បញ្ចប់ការផ្ទៀងតាមកញ្ចប់នីមួយៗ (A952) ហើយរង់ចាំពេលកញ្ចប់កំពុងឆ្លងទៅធុងសំរាម (A954) · `pickupIntentTracker().prepare()` · **`src/features/barcode-ops.ts`** `applyBarcodeCloseChange()` · **`src/features/entry-ops.ts`** `toggleCloseStatus()` ៖ ដក key ដែលសល់ពីការបើកវិញរបស់ឧបករណ៍ផ្សេងមុនបិទ (A953)។
++- **`src/app/components/modals/LoginModal.tsx`** `LoginLinks()` · **`src/core/session-verification.ts`** `SIGNED_OUT_ACTIONS` ៖ ប៊ូតុង Config ក្នុងផ្ទាំងចូលប្រព័ន្ធ (A955) · **`src/styles/theme-dark.css`** `:root` · **`src/styles/react-root.css`** · `HistoryRow.tsx` · `HistoryTableBody.tsx` · `StatsCards.tsx` · `TrashTableBody.tsx` · ផ្ទាំងព្រមាន ៣ ៖ អក្សរពណ៌ភ្លឺ ≥ 4.5 (A956 · `app.css` មិនប៉ះ)។
  - **`src/features/label-printer.ts`** `waitPageFed()` · `printBatch()` · `missingLabelsText()` ៖ បាច់ដែលដាច់កណ្តាល រាប់តែស្លាកដែលម៉ាស៊ីនបញ្ជាក់ (A947) · **`src/services/db-listeners.ts`** `viewIsMeasurable()` · `viewCountText()` · **`src/core/view-state.ts`** · **`src/features/daily-stats.ts`** ៖ «—» ពេលមិនទាន់មានទិន្នន័យ (A948)។
  - **`src/ui/toast.ts`** `startJobToast()` · **`src/features/clear-history.ts`** `clearHistory()` · **`src/domain/collected.ts`** `resetPickupStats()` ៖ សារ n/N ដែលនៅដដែលរហូតចប់ · ចុចម្តងទៀត ➜ ប្រាប់ថាការងារមុនកំពុងដំណើរការ (A950)។
  - **`src/app/behaviors/scanner-input.ts`** `GUARDED_FIELDS` · `guardScannerKey()` · `refuseGuardedScan()` ៖ គ្រាប់ចុចចូលប្រអប់តាមធម្មតា ហើយពេលការវាយនោះជាការស្កេន ➜ តម្លៃមុនត្រឡប់មកវិញ · Enter/Tab មិនបញ្ជូន · **`src/features/batch-scan.ts`** `queueScannedCode()` ៖ ផ្ទាំងដែលបិទដោយដៃមិនបាន ➜ «សូមបញ្ចប់ផ្ទាំងនេះសិន» (A934)។
-@@ -196,11 +197,13 @@
+@@ -196,11 +197,15 @@
  - «💵 ចំណូលប្រចាំថ្ងៃ» ៖ ឧបករណ៍មួយបិទ ឬស្តារកញ្ចប់លើអ៊ីនធឺណិតយឺត (ឬ App បិទកណ្តាលទី) ហើយឧបករណ៍ផ្សេងដកកញ្ចប់នោះភ្លាម ➜ លុយកញ្ចប់នោះចេញពីចំណូលថ្ងៃនោះ (មុន ៖ នៅរាប់ដល់ ៧ ថ្ងៃ) · កញ្ចប់ដែលឧបករណ៍ផ្សេងលុប ឬស្តារទៅជួរផ្សេង ➜ គ្មានសារ «⚠️ … មិនទាន់ Sync ពេញលេញទេ!» ខុស (A932)។
  - «យករួច» ៖ ឧបករណ៍មួយបើកកញ្ចប់វិញ បិទ ឬកែលេខទូរស័ព្ទលើអ៊ីនធឺណិតយឺត ហើយឧបករណ៍ផ្សេងបិទកញ្ចប់នោះម្តងទៀត ឬកែលេខទូរស័ព្ទភ្លាម ➜ ចំនួនកញ្ចប់ និងអតិថិជនត្រូវ (មុន ៖ ខ្វះមួយកញ្ចប់ ឬរាប់ក្រោមលេខទូរស័ព្ទចាស់ជារៀងរហូត) · កែលេខទូរស័ព្ទក្រោយ Reset ➜ «✅» (មុន ៖ «⏳ … រង់ចាំផ្ទៀងផ្ទាត់» ខណៈគ្មានអ្វីរង់ចាំ) (A933)។
  - «🔄 ស្តារ» កញ្ចប់ដែលយករួច ហើយបណ្តាញដាច់ និង App បិទមុនពេលចប់ ៖ បើកវិញ ➜ «⏳ ការផ្ទៀងទិន្នន័យ» បាត់ដោយខ្លួនឯង ហើយ «យករួច» និងលុយត្រូវ ទោះឧបករណ៍ផ្សេងបានបើកវិញ លុប ឬដកកញ្ចប់នោះនៅចន្លោះ (មុន ៖ សារនៅជាប់ជារៀងរហូតលើទូរស័ព្ទនោះ · កញ្ចប់ដែលឧបករណ៍ផ្សេងលុប ➜ «យករួច» ខ្វះមួយ) (A951)។
 +- «✅ បិទ» ឬ «បើកវិញ» ហើយបណ្តាញដាច់ និង App បិទមុនពេលចប់ ៖ បើកវិញ ➜ «⏳ ការផ្ទៀងទិន្នន័យ» បាត់ដោយខ្លួនឯង ហើយ «យករួច» និង «💵 ចំណូលប្រចាំថ្ងៃ» ត្រូវ ទោះឧបករណ៍ផ្សេងបានបើក បិទ ដក ឬលុបកញ្ចប់ណាមួយក្នុងជួរនោះ (មុន ៖ សារនៅជាប់ជារៀងរហូត · កញ្ចប់ដែលនៅបិទមិនរាប់ · លុយរបស់កញ្ចប់ដែលបើកវិញនៅរាប់) (A952 · A954)។
 +- កញ្ចប់ដែលទូរស័ព្ទមួយបាន «បើកវិញ» តែបណ្តាញដាច់មុនពេលចប់ ៖ ទូរស័ព្ទផ្សេងចុច «✅ បិទ» បានភ្លាម (មុន ៖ «⏳ ស្ថានភាព និងស្ថិតិយកមិនទាន់ត្រូវគ្នា» រហូតទូរស័ព្ទដំបូងត្រឡប់មកវិញ ➜ អតិថិជនរង់ចាំ) (A953)។
++- ផ្ទាំងចូលប្រព័ន្ធ ៖ ប៊ូតុង «⚙️ ភ្ជាប់ហាងផ្សេង (Config)» ➜ PIN ➜ ស្កេន QR ឬបិទភ្ជាប់ Setup Link ➜ ចូលហាងត្រឹមត្រូវ (មុន ៖ ឧបករណ៍ដែលភ្ជាប់ Server ខុស ឬហាងចាស់ ហើយវគ្គផុត គ្មានផ្លូវទៅ Config ព្រោះផ្ទាំងចូលបាំង ☰) (A955)។
++- ពណ៌ភ្លឺ ៖ សារជោគជ័យ · «ភ្ជាប់ Server រួចរាល់» · ស្លាក Barcode · «ថ្មី» · «កញ្ចប់សរុប» · ប៊ូតុង «✔️ ខល» · អក្សរប្រផេះ និងជួរយកហើយ ច្បាស់ជាងមុនក្រោមពន្លឺថ្ងៃ។ ពណ៌ COD/DOD និងប៊ូតុងសំខាន់ៗនៅដដែល (A956)។
  - ម៉ាស៊ីនស្កេន ៖ ស្កេនពេលអេក្រង់ចាក់សោ ប្រអប់ PIN ផ្ទាំងចូលប្រព័ន្ធ ឬប្រអប់តម្លៃ · លេខទូរស័ព្ទ · ការកំណត់កំពុងបើក ➜ ប្រអប់នៅដដែល គ្មានអ្វីត្រូវបញ្ជូន ហើយ App ប្រាប់ឲ្យស្កេនម្ដងទៀត (មុន ៖ រាប់ជា PIN ខុស ហើយ ៥ ដង ➜ រង់ចាំ ១ នាទី · លេខកូដជាប់ក្នុងតម្លៃ ឬពាក្យសម្ងាត់) · កាត «កំពុងផ្ទៀងផ្ទាត់វគ្គ» ៖ ការស្កេនមិនចុច «ចាកចេញពីប្រព័ន្ធ» ហើយ App ប្រាប់ (មុន ៖ អាចចាកចេញភ្លាម ឬបាត់ស្ងាត់) (A934)។
  - ប្រអប់ស្វែងរក «បានបញ្ចូលថ្ងៃនេះ» · 🗑️ ធុងសំរាម · «តារាងអតិថិជន» ពេលក្តារចុចកុំព្យូទ័រនៅជាខ្មែរ ៖ ស្កេន ➜ ប្រអប់មាន Barcode ដូចលើកញ្ចប់ ហើយរកឃើញ · វាយ Barcode ជាលេខខ្មែរ ➜ រកឃើញ (មុន ៖ `៧៧១…` ឬ `ៃភឃគះ…` ➜ «រកមិនឃើញ»)។ អក្សរខ្មែរដែលបុគ្គលិកវាយនៅដដែល (A945)។
  - 🩺 «ពិនិត្យសុខភាពប្រព័ន្ធ» ៖ បើកពេលធុងសំរាមកំពុងសម្អាត ឬពេល App កំពុងរក្សាទុក ➜ លទ្ធផលមកម្តង ហើយនៅដដែល (មុន ៖ ពិនិត្យឡើងវិញរាល់ការសរសេរ ➜ «⏳ កំពុងពិនិត្យ…» រហូតការសម្អាតចប់) · ការពិនិត្យស្វ័យប្រវត្តិរាល់ ៣០ វិនាទី ➜ បញ្ជី និង 💡 នៅលើអេក្រង់រហូតលទ្ធផលថ្មីមកដល់ (មុន ៖ បាត់ម្តងៗ) · ការតភ្ជាប់ដាច់ ឬត្រឡប់មកវិញ ➜ ប្តូរតែជួររបស់វា (A936)។
  - ធុងសំរាម ៖ ពេល App លុបកញ្ចប់ចាស់ (៣០ ថ្ងៃ · «ត្រឡប់» ២ ថ្ងៃ) ➜ គ្មានសារ «⏳ ការសម្អាតធុងសំរាមមិនទាន់បានផ្ទៀងបញ្ចប់…» ខុស ហើយអ៊ីនធឺណិតយឺតក៏លុបចប់ (មុន ៖ កាត់នៅវិនាទីទី ១៥ ➜ សារខុសរៀងរាល់ជុំ · ជួរដែលត្រូវការលើស ១៥ វិនាទី មិនដែលចេញ) (A937) · កញ្ចប់ចាស់ដែលមិនទាន់លុបបាន ➜ App ប្រាប់ម្តង (មុន ៖ រៀងរាល់នាទី) (A942) · ហាង Supabase ៖ ជួរដែលលុបហើយមិនលោតត្រឡប់មកវិញ (A938) និងទូរស័ព្ទមិនគាំងម្តងៗពេលធុងសំរាមធំ (A939) · ជួរដែលបញ្ជី Barcode ខ្វះលេខលំដាប់ (កែដោយដៃក្នុង Dashboard) ➜ «ស្តារ» បាន (A940)។
 -- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/app-lock-absence.test.ts` (ថ្មី ២១) · `app-lock-test` (ក្រុម ១៥ · ១៥ខ) · `connection-recovery-test` (ប្តូរ Config ➜ ដកសញ្ញាសោ) · `tools/audit-tools/zoew/tests/scanner-every-page.test.tsx` (+១៥) · `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` (+៤) (A945) · `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` (+១៩ · បញ្ជីកន្លែងដែលអនុញ្ញាត `confirm()` និង `prompt()` ជាប់សោ) · `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` (+៥) · `biometric-unlock-test` · `tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts` (ថ្មី ១៤) · `tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts` (ថ្មី ៩) · `tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts` (+៦) · `tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts` (+១) · `emu/supabase-adapter-parity` (+៤ ជំហាន) · `tools/audit-tools/zoew/tests/health-own-writes.test.ts` (ថ្មី ២០) · `tools/audit-tools/zoew/tests/scanner-guarded-boxes.test.tsx` (ថ្មី ៩៩) · `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` (+៦៦) · `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` (+៤០) · `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` (+៥) · `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` (+៤) · `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` (+២) · `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` (+១) · `tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts` (ថ្មី ៩៣ · Chromium ពិត) · `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` (+២ កង់ mouse) · `tools/audit-tools/zoew/tests/zto-list-import-question.test.tsx` (ថ្មី ១៨) · `zto-list-sync-test` (+១) · `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` (+ប្រអប់ទី ៦) · `tools/audit-tools/zoew/tests/customer-table-view.test.tsx` (+១២) · `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` (ថ្មី ២៩) · `tools/audit-tools/zoew/tests/shop-device-note.test.ts` (+១ វាយពាក្យសម្ងាត់ពិតលើ adapter ពិត) · `tools/audit-tools/zoew/tests/app-lock-excuse-end.test.ts` (ថ្មី ១៥) · `app-lock-test` (+៧ · បញ្ជីរើសរូបក្លែងនៅបើកខណៈ App នៅពីក្រោយ ដូចទូរស័ព្ទពិត) · `tools/audit-tools/zoew/tests/export-share-cancel.test.ts` (ថ្មី ១៦) · `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` (+៤៤) · `tools/audit-tools/zoew/tests/pin-unlock-continues.test.tsx` (+៧) · `tools/audit-tools/zoew/tests/zto-palm-refresh.test.tsx` (+៤) · `tools/audit-tools/zoew/tests/zto-palm-login.test.tsx` (+១) · `tools/audit-tools/zoew/tests/terms-gate.test.tsx` (+៥) · `tools/audit-tools/zoew/tests/queued-photo-output.test.ts` (+១) · `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` (+៥) · `tools/audit-tools/zoew/tests/label-printer.test.ts` (+៤១) · `tools/audit-tools/zoew/tests/niimbot-transport-fast.test.ts` (+៥) · `tools/audit-tools/zoew/tests/health-truthful-rows.test.ts` (+៣) · `tools/audit-tools/zoew/tests/health-live.test.ts` (+២) · `health-check-test` (+៥) · `tools/audit-tools/zoew/tests/native-server-clock-bridge.test.ts` (+៦) · `tools/audit-tools/zoew/tests/activation-window.test.tsx` (ថ្មី ៣១) · `tools/audit-tools/zoew/tests/bell-over-window.test.tsx` (ថ្មី ១១) · `push-client.test.tsx` · `tools/audit-tools/zoew/tests/phone-view-scan.test.ts` · `tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx` (ថ្មី ១១) · `tools/audit-tools/zoew/tests/two-tabs-login-browser.test.ts` (ថ្មី ៩ · SDK Auth ពិត) · `tools/audit-tools/zoew/tests/scan-before-account.test.tsx` (ថ្មី ១៩) · `tools/audit-tools/zoew/tests/two-tabs-signout-memory.test.tsx` (ថ្មី ៤) · `auth-flow-race.test.ts` · `supabase-scan-lost-request.test.ts` · `restore-terminal-cancel.test.ts` · `scan-queue.test.tsx` · `tools/audit-tools/zoew/tests/late-answer-view.test.ts` (ថ្មី ៣៥) · `tools/audit-tools/zoew/tests/web-back.test.tsx` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` (ថ្មី ២) · `tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx` (ថ្មី ៣) · `tools/audit-tools/zoew/tests/list-text-fit-browser.test.ts` (ថ្មី ៧) · `more-menu-keyboard-close.test.ts` · `history-menu-dismiss-test.js` · `ask-dialog-scanner.test.tsx` · `scanner-every-page.test.tsx` · `modal-focus-trap.test.ts` · `manual-adjust-single-flight.test.ts` · `trash-reason-filter.test.tsx` · `sheet-list-pull-flow.test.ts` · `zto-palm-sign.test.tsx` · `hardware-scanner.test.tsx` · `native/sign-camera-cleanup.test.tsx` · `palm-sign-outbox.test.tsx` · `label-printer.test.ts` · `palm-sign-camera.test.ts` · `camera-acquisition-owner.test.ts` · `config-modal.test.tsx` · `doc-scope-test.js`។
-+- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/app-lock-absence.test.ts` (ថ្មី ២១) · `app-lock-test` (ក្រុម ១៥ · ១៥ខ) · `connection-recovery-test` (ប្តូរ Config ➜ ដកសញ្ញាសោ) · `tools/audit-tools/zoew/tests/scanner-every-page.test.tsx` (+១៥) · `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` (+៤) (A945) · `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` (+១៩ · បញ្ជីកន្លែងដែលអនុញ្ញាត `confirm()` និង `prompt()` ជាប់សោ) · `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` (+៥) · `biometric-unlock-test` · `tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts` (ថ្មី ១៤) · `tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts` (ថ្មី ៩) · `tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts` (+៦) · `tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts` (+១) · `emu/supabase-adapter-parity` (+៤ ជំហាន) · `tools/audit-tools/zoew/tests/health-own-writes.test.ts` (ថ្មី ២០) · `tools/audit-tools/zoew/tests/scanner-guarded-boxes.test.tsx` (ថ្មី ៩៩) · `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` (+៦៦) · `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` (+៤០) · `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (+៦៩) · `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` · `tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts` · `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` (+៥) · `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` (+៤) · `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` (+២) · `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` (+១) · `tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts` (ថ្មី ៩៣ · Chromium ពិត) · `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` (+២ កង់ mouse) · `tools/audit-tools/zoew/tests/zto-list-import-question.test.tsx` (ថ្មី ១៨) · `zto-list-sync-test` (+១) · `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` (+ប្រអប់ទី ៦) · `tools/audit-tools/zoew/tests/customer-table-view.test.tsx` (+១២) · `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` (ថ្មី ២៩) · `tools/audit-tools/zoew/tests/shop-device-note.test.ts` (+១ វាយពាក្យសម្ងាត់ពិតលើ adapter ពិត) · `tools/audit-tools/zoew/tests/app-lock-excuse-end.test.ts` (ថ្មី ១៥) · `app-lock-test` (+៧ · បញ្ជីរើសរូបក្លែងនៅបើកខណៈ App នៅពីក្រោយ ដូចទូរស័ព្ទពិត) · `tools/audit-tools/zoew/tests/export-share-cancel.test.ts` (ថ្មី ១៦) · `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` (+៤៤) · `tools/audit-tools/zoew/tests/pin-unlock-continues.test.tsx` (+៧) · `tools/audit-tools/zoew/tests/zto-palm-refresh.test.tsx` (+៤) · `tools/audit-tools/zoew/tests/zto-palm-login.test.tsx` (+១) · `tools/audit-tools/zoew/tests/terms-gate.test.tsx` (+៥) · `tools/audit-tools/zoew/tests/queued-photo-output.test.ts` (+១) · `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` (+៥) · `tools/audit-tools/zoew/tests/label-printer.test.ts` (+៤១) · `tools/audit-tools/zoew/tests/niimbot-transport-fast.test.ts` (+៥) · `tools/audit-tools/zoew/tests/health-truthful-rows.test.ts` (+៣) · `tools/audit-tools/zoew/tests/health-live.test.ts` (+២) · `health-check-test` (+៥) · `tools/audit-tools/zoew/tests/native-server-clock-bridge.test.ts` (+៦) · `tools/audit-tools/zoew/tests/activation-window.test.tsx` (ថ្មី ៣១) · `tools/audit-tools/zoew/tests/bell-over-window.test.tsx` (ថ្មី ១១) · `push-client.test.tsx` · `tools/audit-tools/zoew/tests/phone-view-scan.test.ts` · `tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx` (ថ្មី ១១) · `tools/audit-tools/zoew/tests/two-tabs-login-browser.test.ts` (ថ្មី ៩ · SDK Auth ពិត) · `tools/audit-tools/zoew/tests/scan-before-account.test.tsx` (ថ្មី ១៩) · `tools/audit-tools/zoew/tests/two-tabs-signout-memory.test.tsx` (ថ្មី ៤) · `auth-flow-race.test.ts` · `supabase-scan-lost-request.test.ts` · `restore-terminal-cancel.test.ts` · `scan-queue.test.tsx` · `tools/audit-tools/zoew/tests/late-answer-view.test.ts` (ថ្មី ៣៥) · `tools/audit-tools/zoew/tests/web-back.test.tsx` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` (ថ្មី ២) · `tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx` (ថ្មី ៣) · `tools/audit-tools/zoew/tests/list-text-fit-browser.test.ts` (ថ្មី ៧) · `more-menu-keyboard-close.test.ts` · `history-menu-dismiss-test.js` · `ask-dialog-scanner.test.tsx` · `scanner-every-page.test.tsx` · `modal-focus-trap.test.ts` · `manual-adjust-single-flight.test.ts` · `trash-reason-filter.test.tsx` · `sheet-list-pull-flow.test.ts` · `zto-palm-sign.test.tsx` · `hardware-scanner.test.tsx` · `native/sign-camera-cleanup.test.tsx` · `palm-sign-outbox.test.tsx` · `label-printer.test.ts` · `palm-sign-camera.test.ts` · `camera-acquisition-owner.test.ts` · `config-modal.test.tsx` · `doc-scope-test.js`។
++- អ្នកយាម ៖ `tools/audit-tools/zoew/tests/app-lock-absence.test.ts` (ថ្មី ២១) · `app-lock-test` (ក្រុម ១៥ · ១៥ខ) · `connection-recovery-test` (ប្តូរ Config ➜ ដកសញ្ញាសោ) · `tools/audit-tools/zoew/tests/scanner-every-page.test.tsx` (+១៥) · `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` (+៤) (A945) · `tools/audit-tools/zoew/tests/ask-dialog-scanner.test.tsx` (+១៩ · បញ្ជីកន្លែងដែលអនុញ្ញាត `confirm()` និង `prompt()` ជាប់សោ) · `tools/audit-tools/zoew/tests/app-lock-ownership-fixes.test.ts` (+៥) · `biometric-unlock-test` · `tools/audit-tools/zoew/tests/trash-cleanup-pace.test.ts` (ថ្មី ១៤) · `tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts` (ថ្មី ៩) · `tools/audit-tools/zoew/tests/supabase-notify-dirty.test.ts` (+៦) · `tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts` (+១) · `emu/supabase-adapter-parity` (+៤ ជំហាន) · `tools/audit-tools/zoew/tests/health-own-writes.test.ts` (ថ្មី ២០) · `tools/audit-tools/zoew/tests/scanner-guarded-boxes.test.tsx` (ថ្មី ៩៩) · `tools/audit-tools/zoew/tests/close-pickup-key-race.test.ts` (+៦៦) · `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` (+៤០) · `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (+១០៤) · `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` · `tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts` · `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` (+៥) · `tools/audit-tools/zoew/tests/toast-visibility.test.tsx` (+៤) · `tools/audit-tools/zoew/tests/clear-history-foreign-slot.test.ts` (+២) · `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` (+១) · `tools/audit-tools/zoew/tests/history-reading-place-browser.test.ts` (ថ្មី ៩៣ · Chromium ពិត) · `tools/audit-tools/zoew/tests/chrome-autohide-intent.test.tsx` (+២ កង់ mouse) · `tools/audit-tools/zoew/tests/zto-list-import-question.test.tsx` (ថ្មី ១៨) · `zto-list-sync-test` (+១) · `tools/audit-tools/zoew/tests/phone-search-boxes.test.ts` (+ប្រអប់ទី ៦) · `tools/audit-tools/zoew/tests/customer-table-view.test.tsx` (+១២) · `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` (ថ្មី ២៩) · `tools/audit-tools/zoew/tests/shop-device-note.test.ts` (+១ វាយពាក្យសម្ងាត់ពិតលើ adapter ពិត) · `tools/audit-tools/zoew/tests/app-lock-excuse-end.test.ts` (ថ្មី ១៥) · `app-lock-test` (+៧ · បញ្ជីរើសរូបក្លែងនៅបើកខណៈ App នៅពីក្រោយ ដូចទូរស័ព្ទពិត) · `tools/audit-tools/zoew/tests/export-share-cancel.test.ts` (ថ្មី ១៦) · `tools/audit-tools/zoew/tests/palm-sign-outbox.test.tsx` (+៤៤) · `tools/audit-tools/zoew/tests/pin-unlock-continues.test.tsx` (+៧) · `tools/audit-tools/zoew/tests/zto-palm-refresh.test.tsx` (+៤) · `tools/audit-tools/zoew/tests/zto-palm-login.test.tsx` (+១) · `tools/audit-tools/zoew/tests/terms-gate.test.tsx` (+៥) · `tools/audit-tools/zoew/tests/queued-photo-output.test.ts` (+១) · `tools/audit-tools/zoew/tests/palm-sign-camera.test.ts` (+៥) · `tools/audit-tools/zoew/tests/label-printer.test.ts` (+៤១) · `tools/audit-tools/zoew/tests/niimbot-transport-fast.test.ts` (+៥) · `tools/audit-tools/zoew/tests/health-truthful-rows.test.ts` (+៣) · `tools/audit-tools/zoew/tests/health-live.test.ts` (+២) · `health-check-test` (+៥) · `tools/audit-tools/zoew/tests/native-server-clock-bridge.test.ts` (+៦) · `tools/audit-tools/zoew/tests/activation-window.test.tsx` (ថ្មី ៣១) · `tools/audit-tools/zoew/tests/bell-over-window.test.tsx` (ថ្មី ១១) · `push-client.test.tsx` · `tools/audit-tools/zoew/tests/phone-view-scan.test.ts` · `tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx` (ថ្មី ១១) · `tools/audit-tools/zoew/tests/two-tabs-login-browser.test.ts` (ថ្មី ៩ · SDK Auth ពិត) · `tools/audit-tools/zoew/tests/scan-before-account.test.tsx` (ថ្មី ១៩) · `tools/audit-tools/zoew/tests/two-tabs-signout-memory.test.tsx` (ថ្មី ៤) · `auth-flow-race.test.ts` · `supabase-scan-lost-request.test.ts` · `restore-terminal-cancel.test.ts` · `scan-queue.test.tsx` · `tools/audit-tools/zoew/tests/late-answer-view.test.ts` (ថ្មី ៣៥) · `tools/audit-tools/zoew/tests/web-back.test.tsx` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/second-tap-browser.test.ts` (ថ្មី ១២) · `tools/audit-tools/zoew/tests/modal-nested-scroll-browser.test.ts` (ថ្មី ២) · `tools/audit-tools/zoew/tests/modal-list-keyboard.test.tsx` (ថ្មី ៣) · `tools/audit-tools/zoew/tests/list-text-fit-browser.test.ts` (ថ្មី ៧) · `more-menu-keyboard-close.test.ts` · `history-menu-dismiss-test.js` · `ask-dialog-scanner.test.tsx` · `scanner-every-page.test.tsx` · `modal-focus-trap.test.ts` · `manual-adjust-single-flight.test.ts` · `trash-reason-filter.test.tsx` · `sheet-list-pull-flow.test.ts` · `zto-palm-sign.test.tsx` · `hardware-scanner.test.tsx` · `native/sign-camera-cleanup.test.tsx` · `palm-sign-outbox.test.tsx` · `label-printer.test.ts` · `palm-sign-camera.test.ts` · `camera-acquisition-owner.test.ts` · `config-modal.test.tsx` · `doc-scope-test.js`។
  - ☰ «📥 បញ្ជី ZTO» ➜ «➕ បញ្ចូលកញ្ចប់ថ្មី» ៖ សំណួរជាផ្ទាំងរបស់ App ➜ ការស្កេនមិនអាចឆ្លើយជំនួស · បញ្ជី ហាង ឬនាឡិកាប្តូរពេលផ្ទាំងសួរបើក ➜ មិនបញ្ចូល ហើយ App ប្រាប់ · សារបញ្ចប់ «✅» តែពេលមានកញ្ចប់ចូល ឬបិទ បើមិនដូច្នោះ ⚠️ · ⏳ · ℹ️ (A926)។
  - ទូរស័ព្ទ និង tablet Android ៖ បុគ្គលិកអូសបញ្ជីចុះ ហើយឧបករណ៍ផ្សេងស្កេន ឬលុបកញ្ចប់ ➜ ជួរក្រោមភ្នែកនៅកន្លែងដដែល (មុន ៖ រំកិលចុះ ១ ជួរ ➜ «✅ បិទ» អាចធ្លាក់លើកញ្ចប់ផ្សេង) · ទៅទំព័រស្កេន រួចត្រឡប់មកវិញ ➜ បញ្ជីនៅកន្លែងដដែល ទោះប្តូរទំព័រខណៈបញ្ជីនៅរអិល (មុន ៖ កញ្ចប់ថ្មីបំផុតបាត់ពីអេក្រង់ ឬបញ្ជីលោតទៅកំពូល) · លោតដល់បាត ➜ ផ្ទុកម្តង ៥០ ជួរ (A927)។
  - កុំព្យូទ័រ និង tablet ផ្តេកដែលមានក្តារចុច ៖ Shift+Tab ក្នុងបញ្ជី «ទិន្នន័យ» ➜ ប៊ូតុងដែល focus ឃើញពេញ (មុន ៖ ក្បាលតារាងបាំង 32px ក្នុង 38px) (A928)។
-@@ -774,6 +777,14 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -774,6 +779,19 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  
  - **ទំហំទាញពេលសម្អាត (រាយការណ៍តែប៉ុណ្ណោះ)**៖ ជួរនីមួយៗអានប្រវត្តិ និងធុងសំរាមទាំងមូលមុនលុប (ភស្តុតាងថាគ្មានអ្នកកាន់ Barcode នោះទៀត) ➜ 2.4 MB លើ Firebase · 1.9 MB លើ Supabase ពេលធុងសំរាម ៣០០០ ជួរ ➜ ហាង ១០០ កញ្ចប់/ថ្ងៃ ≈ 240 MB/ថ្ងៃ។ ⛔ មិនកែ ៖ ម្ចាស់គម្រោងសម្រេចថា «គ្មានការប្ដូរកូដដើម្បីសន្សំ egress»។
  
++### 2026-12-25 · ផ្លូវទៅ Config ពីផ្ទាំងចូលប្រព័ន្ធ · អក្សរស្រាលក្នុងពណ៌ភ្លឺ (A955–A956 · ZoeW 2.50.301)
++
++- **A955 · ឧបករណ៍ភ្ជាប់ Server ខុស ឬហាងចាស់ ហើយវគ្គផុត ➜ គ្មានផ្លូវទៅ Config (Medium · ការចូលប្រើ · `main` ក៏មាន)**៖ lab `wrongconfig` (App ពិត · Config ចង្អុល Server ដែលមិនឆ្លើយ ឬហាងដែលគ្មានគណនីនេះ) ៖ ផ្ទាំងចូលបាំង ☰ ទាំងមូល ហើយបិទមិនបាន ➜ ប៉ះបានតែឈ្មោះ ពាក្យសម្ងាត់ និងតំណសៀវភៅ ➜ បុគ្គលិកត្រូវរង់ចាំ Setup Link ថ្មី ឬលុប App ចោល។ កែ ៖ ប៊ូតុង `loginConfigBtn` លើ backend ទាំង ២ ប្រើផ្លូវដដែលនឹង ☰ (`drawerConfigFlow()` ➜ PIN ➜ Config ពីលើផ្ទាំងចូល) · បោះបង់ ➜ ឈ្មោះដែលវាយនៅដដែល · ចុចបានទោះការចូលកំពុងរង់ចាំ Server ដែលស្លាប់ · អនុញ្ញាតពេល SDK នៅកាន់គណនីចាស់ · តំណក្នុងផ្ទាំងចូលខ្ពស់ 44 px (មុន 40)។ ក្រោយកែ ៖ 170/170 លើ Android ៣ ទំហំ · tablet · Chrome កុំព្យូទ័រ ៖ PIN ខុសមិនបើក · ចុចពីរដង ➜ ផ្ទាំងតែមួយ · Link ហាងត្រឹមត្រូវ ➜ ចូលបាន។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx` (+៦) · `tools/audit-tools/zoew/tests/supabase-account.test.tsx` · 7/7 mutation។
++- **A956 · អក្សរស្រាលជាងកម្រិត 4.5 ក្នុងពណ៌ភ្លឺ (Low · UI · `main` ក៏មាន)**៖ lab `lightlook` (axe លើ App ពិត · 30 ទិដ្ឋភាព) រកឃើញ 75 កន្លែង ៖ សារជោគជ័យ និង «ភ្ជាប់ Server រួចរាល់» 2.5 · «✔️ ខល» 2.6 · ជួរយកហើយ 2.6 · «ថ្មី» 2.2 · ស្លាក Barcode 3.4 · «កញ្ចប់សរុប» 3.9។ ច្បាប់ Dark mode ទាមទារ 4.5 រួចហើយ តែពណ៌ភ្លឺគ្មានអ្នកយាម។ កែ ៖ token អក្សរភ្លឺប្រកាសម្តងទៀតក្នុង `theme-dark.css` `:root` និងច្បាប់ជាន់ក្នុង `react-root.css` (`app.css` ជាប់សោ មិនប៉ះ · ពណ៌ COD/DOD មិនប្តូរ) · ជួរយកហើយស្រអាប់ 0.85 (មុន 0.7) លើផ្ទៃប្រផេះច្បាស់ជាងមុន។ ក្រោយកែ ៖ គ្រប់ផ្ទាំង 86 ទិដ្ឋភាពលើទូរស័ព្ទ និង 86 លើកុំព្យូទ័រ ➜ នៅសល់តែ «មិនគាំទ្រ» របស់មុខងារដែលឧបករណ៍គ្មាន ហើយអក្សរក្នុងជួរយកហើយ 3.7–4.5 (ស្រអាប់ដោយចេតនា)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/dark-theme.test.tsx` (+៤ ៖ token លើផ្ទៃភ្លឺ និងងងឹត · រាល់ច្បាប់ដែលដាក់ទាំងអក្សរ និងផ្ទៃ · ការស្រអាប់ · ពណ៌ផ្ទាល់ក្នុង JSX) ធ្លាក់លើពណ៌មុន · 20/20 mutation។
++
 +### 2026-12-25 · «✅ បិទ» និង «បើកវិញ» ដែល App បិទកណ្តាលទី ខណៈឧបករណ៍ផ្សេងប៉ះកញ្ចប់នោះ (A952–A954 · ZoeW 2.50.301)
 +
-+- **A952 · «⏳ ការផ្ទៀងទិន្នន័យ» ជាប់ជារៀងរហូត ហើយកញ្ចប់ដែលនៅបិទមិនរាប់ (Medium · «យករួច» និងលុយយករួច · ledger ថ្ងៃត្រូវ · `main` ក៏មាន)**៖ lab `closestuck` (ជួរមួយកញ្ចប់) និង `closetwo` (ជួរ ២ កញ្ចប់) លើ App ពិត ៖ ទូរស័ព្ទ A បិទ ឬបើកវិញ ហើយបណ្តាញដាច់ត្រង់បញ្ជី ត្រង់ការរាប់ ឬត្រង់ចម្លើយ រួចទំព័របិទ · ទូរស័ព្ទ B បើក បិទ ដក ឬលុបជាអចិន្ត្រៃយ៍កញ្ចប់មួយ · A ត្រឡប់មក។ មុនកែ ៖ ក្នុង `closetwo` លើ Supabase «បិទ · ចម្លើយបាត់» ធ្លាក់ ៩ ក្នុង ៣៦ · «បើកវិញ · ចម្លើយបាត់» ធ្លាក់គ្រប់សកម្មភាពរបស់ B។ មូលហេតុ ៖ ការស្តារទាមទារឲ្យកញ្ចប់ទាំងអស់ក្នុងផែនការស្ថិតក្នុងស្ថានភាពតែមួយ។ កែ ៖ កញ្ចប់នីមួយៗសម្រេចដោយខ្លួនវា តាមអ្វីដែល server កាន់ ៖ ចប់ជីវិត (រកមិនឃើញ ហើយ registry ទទេ · ឬស្កេនជាកញ្ចប់ថ្មី) ➜ មិនជំពាក់ · បើក ➜ គ្មាន key · បិទដោយមាន receipt ត្រឹមត្រូវក្នុងវគ្គ Reset ដដែល ➜ key ត្រូវមាន។ Receipt ត្រឹមត្រូវតែមួយបញ្ជាក់ថាការសរសេរទាំងមូលបានចុះ ព្រោះជួរមួយសរសេរក្នុង CAS តែមួយ។ លុយយករួចរបស់កញ្ចប់ដែលបើកវិញ ហើយលុបជាអចិន្ត្រៃយ៍ ➜ ចេញពីថ្ងៃនោះ។ នៅរង់ចាំដដែល ៖ មានពីរច្បាប់ · ថ្ងៃផ្សេង · កំពុងមានប្រតិបត្តិការលើជួរ · កញ្ចប់បិទដែលគ្មានអ្វីបញ្ជាក់ ហើយមិនរាប់ · key ក្រោមលេខទូរស័ព្ទផ្សេង · ថ្ងៃខូចទម្រង់។
++- **A952 · «⏳ ការផ្ទៀងទិន្នន័យ» ជាប់ជារៀងរហូត ហើយកញ្ចប់ដែលនៅបិទមិនរាប់ (Medium · «យករួច» និងលុយយករួច · ledger ថ្ងៃត្រូវ · `main` ក៏មាន)**៖ lab `closestuck` (ជួរមួយកញ្ចប់) និង `closetwo` (ជួរ ២ កញ្ចប់) លើ App ពិត ៖ ទូរស័ព្ទ A បិទ ឬបើកវិញ ហើយបណ្តាញដាច់ត្រង់បញ្ជី ត្រង់ការរាប់ ឬត្រង់ចម្លើយ រួចទំព័របិទ · ទូរស័ព្ទ B បើក បិទ ដក ឬលុបជាអចិន្ត្រៃយ៍កញ្ចប់មួយ · A ត្រឡប់មក។ មុនកែ ៖ ក្នុង `closetwo` លើ Supabase «បិទ · ចម្លើយបាត់» ធ្លាក់ ៩ ក្នុង ៣៦ · «បើកវិញ · ចម្លើយបាត់» ធ្លាក់គ្រប់សកម្មភាពរបស់ B។ មូលហេតុ ៖ ការស្តារទាមទារឲ្យកញ្ចប់ទាំងអស់ក្នុងផែនការស្ថិតក្នុងស្ថានភាពតែមួយ។ កែ ៖ កញ្ចប់នីមួយៗសម្រេចដោយខ្លួនវា តាមអ្វីដែល server កាន់ ៖ ចប់ជីវិត (រកមិនឃើញ ហើយ registry ទទេ · ឬស្កេនជាកញ្ចប់ថ្មី) ➜ មិនជំពាក់ · បើក ➜ គ្មាន key · បិទដោយមាន receipt ត្រឹមត្រូវក្នុងវគ្គ Reset ដដែល ➜ key ត្រូវមាន។ Receipt ត្រឹមត្រូវតែមួយបញ្ជាក់ថាការសរសេរទាំងមូលបានចុះ ព្រោះជួរមួយសរសេរក្នុង CAS តែមួយ។ លុយយករួចរបស់កញ្ចប់ដែលបើកវិញ ហើយលុបជាអចិន្ត្រៃយ៍ ➜ ចេញពីថ្ងៃនោះ។ ជុំទី ២ នៃ `closetwo` លើ `បើកវិញ` រកឃើញទៀត ៖ (ក) A បើកវិញ (ការរាប់ដាច់) · B ដក ហើយលុបជាអចិន្ត្រៃយ៍ ➜ key នៅរាប់ដោយគ្មានលុយ · (ខ) ការលុប key របស់ A មកដល់យឺត ក្រោយ B លុបជួរបិទជាអចិន្ត្រៃយ៍ ➜ «យករួច» ខ្វះ ខណៈលុយនៅ។ កែ ៖ សម្រាប់កញ្ចប់ដែលចប់ជីវិត «យករួច» ដើរតាមលុយដែល server នៅកាន់ (`pickupEndedMarks()`) លុះត្រាតែដឹងថាការបើកវិញបានចុះ។ លេខទូរស័ព្ទរបស់ជួរដែលលែងមាន មិនអាចដឹងវិញទេ ➜ រាប់ជាអតិថិជនគ្មានលេខ (`__item_<id>`)។ នៅរង់ចាំដដែល ៖ មានពីរច្បាប់ · ថ្ងៃផ្សេង · កំពុងមានប្រតិបត្តិការលើជួរ · កញ្ចប់បិទដែលគ្មានអ្វីបញ្ជាក់ ហើយមិនរាប់ · key ក្រោមលេខទូរស័ព្ទផ្សេង · ថ្ងៃខូចទម្រង់។
 +- **A954 · លុយយករួចលើស ឬខ្វះ ពេលការស្តារអានក្នុងចន្លោះលុបរបស់ឧបករណ៍ផ្សេង (Low · រកឃើញដោយ mutation លើ A952 · `main` ក៏មាន)**៖ ការបិទ ឬបើកវិញដែលដឹងថាបានចុះ តែការរាប់ ឬលុយមិនទាន់សរសេរ ហើយ A ត្រឡប់មកចំពេលជួរចេញពីបញ្ជី តែមិនទាន់ដល់ធុងសំរាម ➜ journal ចប់ដោយមិនឃើញកញ្ចប់ ➜ key ខ្វះ ឬលុយនៅសល់ជារៀងរហូត។ កែ ៖ រង់ចាំរហូតឃើញកញ្ចប់វិញ ឬវាចប់ជីវិត (ពិដាន ៣០ នាទី `PICKUP_KEY_INFLIGHT_HOLD_MS` ដដែល)។
 +- **A953 · កញ្ចប់ដែលឧបករណ៍មួយបើកវិញមិនទាន់ចប់ ➜ គ្មានឧបករណ៍ណាបិទបាន (Medium · អតិថិជនរង់ចាំ · `main` ក៏មាន)**៖ lab `closestuck` លើ backend ទាំង ២ ៖ A បើកវិញ (ជួរបើក) តែការលុប key មិនបានចេញ ហើយទំព័របិទ ➜ B ចុច «✅ បិទ» បាន «⏳ ស្ថានភាព និងស្ថិតិយកមិនទាន់ត្រូវគ្នា» រហូត A ត្រឡប់មក។ កែ ៖ key ដែលរាប់កញ្ចប់ដែល server ថាបើក មិនមែនជារបស់អ្នកណា ➜ ការបិទដកវាចេញមុន (ផ្ទៀង `pickupRevision` · អានបញ្ជីក្រោយថ្ងៃ) រួចបិទធម្មតា។ នៅបដិសេធដដែល ៖ server ថាកញ្ចប់បិទ · អានមិនបាន · ការដកត្រូវបដិសេធ។ ការបិទធម្មតាមិនអានបញ្ជីទាំងមូលទេ។
-+- **លទ្ធផលក្រោយកែ** ៖ @LABS@
-+- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (+៦៩) · `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` · `tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts` · `tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts` (ការរំពឹង «រង់ចាំ» លើ receipt ត្រឹមត្រូវរបស់ឧបករណ៍ផ្សេង ➜ «រាប់ ហើយចប់») ៖ ៧៣ តេស្តធ្លាក់លើកូដមុនកែ · @MUT@។ `emu/crud-rules-flow` ខ្វះថេរ `NATIVE_RECEIPT_RETENTION_MS` តាំងពី A951 (CI របស់ `7fdc582` ក្រហម ២ ផ្នែក) ➜ បំពេញក្នុង sandbox របស់ checker។
++- **លទ្ធផលក្រោយកែ** ៖ `closestuck` 68/68 និង `closetwo` 216/216 លើ Supabase និងលើ Firebase (App build ពិត · server ពិតក្នុងម៉ាស៊ីន · ទូរស័ព្ទ ២) ៖ ក្នុងគ្រប់ករណី «យករួច» · លុយយករួច · ledger ថ្ងៃ និងជួរ ត្រូវគ្នា ហើយគ្មាន «⏳ ការផ្ទៀងទិន្នន័យ» នៅសល់។
++- **អ្នកយាម** ៖ `tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts` (+១០៤) · `tools/audit-tools/zoew/tests/pickup-close-plan.test.ts` · `tools/audit-tools/zoew/tests/pickup-transition-proof.test.ts` · `tools/audit-tools/zoew/tests/collected-mirror-durable.test.ts` (ការរំពឹង «រង់ចាំ» លើ receipt ត្រឹមត្រូវរបស់ឧបករណ៍ផ្សេង ➜ «រាប់ ហើយចប់») ៖ ៩៨ តេស្តធ្លាក់លើកូដមុនកែ · 96 mutation ចាប់បានទាំងអស់។ `emu/crud-rules-flow` ខ្វះថេរ `NATIVE_RECEIPT_RETENTION_MS` តាំងពី A951 (CI របស់ `7fdc582` ក្រហម ២ ផ្នែក) ➜ បំពេញក្នុង sandbox របស់ checker។
 +
  ### 2026-12-25 · ស្លាកព្រីនដាច់កណ្តាលបាច់ · លេខមុនទិន្នន័យដំបូង · ការងារវែងគ្មានសញ្ញា · ការស្តារដាច់កណ្តាលទី (A947–A951 · ZoeW 2.50.301)
  
  - **A951 · ការស្តារកញ្ចប់យករួចដែល App បិទកណ្តាលទី ➜ «⏳ ការផ្ទៀងទិន្នន័យ» ជាប់ជារៀងរហូត ហើយ «យករួច» អាចខ្វះ (Medium · «យករួច» និងលុយយករួច · ledger ថ្ងៃត្រូវ · `main` ក៏មាន)**៖ lab `restorestuck` លើ App ពិត (ទូរស័ព្ទ A ដាច់បណ្តាញត្រង់ការសរសេរ «យករួច» · ការបញ្ចប់ · ឬ claim ហើយទំព័របិទ · ទូរស័ព្ទ B ធ្វើការលើកញ្ចប់នោះ · A ត្រឡប់មក) ៖ B លុប ➜ «យករួច» និងលុយយករួចខ្វះមួយកញ្ចប់ · B បើកវិញ · បិទវិញ · ដក · ឬដាច់ត្រង់ claim ➜ សារជាប់ជារៀងរហូត ហើយរាល់ការប្តូរក្នុងហាងអានប្រវត្តិ និងធុងសំរាមទាំងមូល ៣ ដង។ ក្រោយកែ ៖ 40/40 លើ Supabase និង 40/40 លើ Firebase។ មូលហេតុ ៖ ច្បាប់ចាស់ទាមទារឲ្យជួរនៅដូចពេលស្តារបេះបិទ បើមិនដូច ➜ រង់ចាំ។ កែ ៖ អានបង្កាន់ដៃនៃការស្តារមុន ➜ (ក) មិនបានចុះ ហើយមិនអាចចុះទៀត ➜ បិទ journal · (ខ) ចុះហើយ តែជួរប្តូរ ➜ សរសេរ «យករួច» ពីស្ថានភាពពិតនៅលើ server ដោយផ្ទៀងលេខកំណែនៃថ្ងៃ (`pickupRevision`) · (គ) កញ្ចប់ដែលលុបជាអចិន្ត្រៃយ៍ ឬស្កេនជាកញ្ចប់ថ្មី ➜ មិនជំពាក់អ្វី (ត្រូវការ registry ទទេ ឬថ្ងៃកំណើតថ្មីជាង)។ នៅរង់ចាំដដែល ៖ រកមិនឃើញតែនៅក្នុង registry · មានពីរច្បាប់ · កំពុងមានប្រតិបត្តិការលើជួរ · ថ្ងៃខូចទម្រង់ · ការបញ្ចប់ដែលនៅអាចមកដល់ (≤ ២ ថ្ងៃ)។ អ្នកយាម ៖ `tools/audit-tools/zoew/tests/remove-pickup-key.test.ts` (+៣៥) និង `tools/audit-tools/zoew/tests/restore-terminal-cancel.test.ts` ៖ ៣៨ ធ្លាក់លើកូដមុនកែ · 39 mutation ចាប់បានទាំងអស់។
-@@ -1821,7 +1832,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+@@ -1616,7 +1634,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+ | `tools/audit-tools/zoew/tests/customer-table-view.test.tsx` | ផ្នែក ១ | — |
+ | `tools/audit-tools/zoew/tests/daily-stats-mixed-pickup.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/daily-window.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+-| `tools/audit-tools/zoew/tests/dark-theme.test.tsx` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
++| `tools/audit-tools/zoew/tests/dark-theme.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/db-liveness.test.ts` | — | ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/deep-audit-matrix-and-scale.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/deep-audit-wave1-money-restore.test.ts` | — | ផ្នែក ៩ |
+@@ -1821,7 +1839,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
  | `tools/audit-tools/zoew/tests/pickup-reset-session.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/pickup-resume-owner.test.ts` | — | ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/pickup-stats-measurable.test.ts` | ផ្នែក ១ | ផ្នែក ៨ · ផ្នែក ៩ |
@@ -493,6 +837,24 @@ index 12db05f..9ac922a 100644
  | `tools/audit-tools/zoew/tests/pickup-transition-rules.test.ts` | — | ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/pin-change-outbox-idb.test.ts` | — | ផ្នែក ៩ |
  | `tools/audit-tools/zoew/tests/pin-change.test.tsx` | — | ផ្នែក ៩ |
+@@ -1916,7 +1934,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+ | `tools/audit-tools/zoew/tests/setup-link-checker-wiring.test.ts` | — | ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/setup-link-dsn-pin.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/setup-link-hashchange.test.tsx` | — | ផ្នែក ៨ |
+-| `tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx` | ផ្នែក ១ | — |
++| `tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
+ | `tools/audit-tools/zoew/tests/setup-lookup.test.tsx` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/sheet-import-input-validation.test.ts` | — | ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/sheet-import-protocol.test.ts` | — | ផ្នែក ៩ |
+@@ -1933,7 +1951,7 @@ App បិទ ឬបណ្តាញដាច់ពេលការសម្អា
+ | `tools/audit-tools/zoew/tests/staff-error-language.test.tsx` | ផ្នែក ១ · ផ្នែក ២ | — |
+ | `tools/audit-tools/zoew/tests/static-checker-contracts.test.ts` | ផ្នែក ២ | ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/supabase-account-transport.test.ts` | — | ផ្នែក ៩ |
+-| `tools/audit-tools/zoew/tests/supabase-account.test.tsx` | — | ផ្នែក ៧ · ផ្នែក ៩ |
++| `tools/audit-tools/zoew/tests/supabase-account.test.tsx` | ផ្នែក ២ | ផ្នែក ៧ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/supabase-adapter-edges.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
+ | `tools/audit-tools/zoew/tests/supabase-admin-restore-policy.pg.test.ts` | — | ផ្នែក ៨ · ផ្នែក ៩ |
+ | `tools/audit-tools/zoew/tests/supabase-audit-archive-order.pg.test.ts` | ផ្នែក ១ · ផ្នែក ២ | — |
 diff --git a/tools/audit-tools/emu/crud-rules-flow.js b/tools/audit-tools/emu/crud-rules-flow.js
 index fb76820..0e8b935 100644
 --- a/tools/audit-tools/emu/crud-rules-flow.js
@@ -519,6 +881,115 @@ index 88ea1b1..27a6d3c 100644
          expect(getPath(PICKUP + '/' + DAY)).toEqual({ pickupRevision: pickupBefore.pickupRevision + 1, pickupResetEpoch: 0, packagesPickedUp: 1,
              pickedUpPhones: { [PHONE]: 1 }, pickedUpBarcodes: { MX1F0011: PHONE } });
          expect(pickupJournal()).toEqual([]);
+diff --git a/tools/audit-tools/zoew/tests/dark-theme.test.tsx b/tools/audit-tools/zoew/tests/dark-theme.test.tsx
+index 386894e..6c61190 100644
+--- a/tools/audit-tools/zoew/tests/dark-theme.test.tsx
++++ b/tools/audit-tools/zoew/tests/dark-theme.test.tsx
+@@ -196,7 +196,7 @@ function splitSelectors(prelude: string): string[] {
+ 
+ const COLOR_PROPS = /^(color|background|background-color|background-image|border|border-(top|right|bottom|left)|border(-(top|right|bottom|left))?-color|box-shadow|outline|outline-color|fill|stroke|text-decoration-color|caret-color|accent-color)$/;
+ const LITERAL_COLOR = /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b/i;
+-const FILL_TOKEN_AS_TEXT = /var\(--(action-primary|action-danger|action-success|action-warning|primary|danger)\)/;
++const FILL_TOKEN_AS_TEXT = /var\(--(action-primary|action-danger|action-success|action-warning|primary|danger|warning)\)/;
+ 
+ function needsDarkDecision(rule: CssRule): boolean {
+     if (rule.media.some((m) => /\bprint\b/.test(m) && !/\bscreen\b/.test(m))) return false;
+@@ -371,6 +371,95 @@ it('⛔ style inline ក្នុង JSX មិនប្រើពណ៌ប៊ូ
+     expect(bad).toEqual([]);
+ });
+ 
++/* ---------- កម្រិតពន្លឺក្នុងពណ៌ភ្លឺ (A956) ---------- */
++// lab `lightlook` (axe លើ App ពិត) ៖ ៧៥ កន្លែងក្រោម 4.5 ក្នុងពណ៌ភ្លឺ (សារជោគជ័យ 2.5 · «ភ្ជាប់ Server រួចរាល់» 2.5 · «✔️ ខល» 2.6 · ជួរយកហើយ 2.6 · ស្លាក Barcode 3.4)
++// ➜ ពិបាកអានក្រោមពន្លឺថ្ងៃ។ `app.css` ជាប់សោ ➜ token និងច្បាប់ជាន់រស់ក្នុង `theme-dark.css` `:root` និង `react-root.css`។
++
++type LightRule = { color?: string; bg?: string; opacity?: string };
++function lightTheme(dark: Record<string, string> = {}) {
++    const rules = ['app.css', 'react-root.css', 'theme-dark.css'].flatMap((file) => parseCss(read(file)))
++        .filter((rule) => !rule.media.some((m) => /\bprint\b/.test(m) && !/\bscreen\b/.test(m)) && !rule.selectors.some((sel) => sel.includes('data-theme')));
++    const tokens = Object.fromEntries(rules.filter((rule) => !rule.media.length && rule.selectors.includes(':root')).flatMap((rule) => rule.decls.filter(([p]) => p.startsWith('--'))));
++    Object.assign(tokens, dark);
++    const color = (value?: string): Rgba | null => {
++        let v = String(value || '').replace(/!important/, '').trim();
++        for (let m = v.match(/^var\((--[\w-]+)\)$/); m; m = v.match(/^var\((--[\w-]+)\)$/)) v = tokens[m[1]] || '';
++        const short = v.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);
++        if (short) v = '#' + short.slice(1).map((c) => c + c).join('');
++        return /^#[0-9a-f]{6}$|^rgba?\(|^white$/i.test(v) ? parseColor(v) : null;
++    };
++    const read1 = (rule: CssRule): LightRule => Object.fromEntries(rule.decls.flatMap(([p, v]) => p === 'color' ? [['color', v]] : /^background(-color)?$/.test(p) ? [['bg', v]] : p === 'opacity' ? [['opacity', v]] : []));
++    const base = new Map<string, LightRule>(), looks = new Map<string, LightRule>();
++    for (const rule of rules) for (const sel of rule.selectors) {
++        const at = rule.media.join(' ');
++        if (!at) base.set(sel, { ...base.get(sel), ...read1(rule) });
++        else looks.set(at + ' ' + sel, { ...base.get(sel), ...looks.get(at + ' ' + sel), ...read1(rule) });
++    }
++    for (const [sel, look] of base) looks.set(sel, look);
++    return { color, looks: [...looks].map(([at, look]) => ({ sel: at.replace(/^@.*\) /, ''), look })) };
++}
++const LIGHT_KEEP: [RegExp, string][] = [
++    [/^\.locker-cell:active$/, 'ពណ៌ពេលម្រាមដៃកំពុងចុច ៖ លេខទូនៅអានបានមុន និងក្រោយ'],
++    [/^\.drawer-toggle\.is-unsupported$/, 'មុខងារដែលឧបករណ៍គ្មាន ៖ ជួរស្រអាប់ដោយចេតនា (ធាតុអសកម្ម)'],
++    [/^body\.perf-lite \.scan-line$/, 'បន្ទាត់ស្កេន ៖ មិនមែនអក្សរ'],
++    [/^#ztoPalmSignModal \.palm-sign-thumb-empty$/, 'រូបតំណាង 📷 (aria-hidden) ៖ មិនមែនអក្សរ']
++];
++
++it('⛔ token អក្សរដែលមានពណ៌ពីរ (`--primary-text` · `--warning-text` …) ≥ 4.5 លើផ្ទៃងងឹតដែរ', () => {
++    const { color } = lightTheme(Object.fromEntries(parseCss(read('theme-dark.css')).find((r) => r.selectors.includes(DARK_PREFIX))!.decls.filter(([p]) => p.startsWith('--'))));
++    const low = ['--text-muted', '--accent-blue', '--success', '--primary-text', '--warning-text'].flatMap((ink) => ['--body-bg', '--card-bg', '--surface-2', '--surface-3'].flatMap((surface) => {
++        const r = ratio(color('var(' + ink + ')')!, color('var(' + surface + ')')!);
++        return r < 4.5 ? [ink + ' / ' + surface + ' = ' + r.toFixed(2)] : [];
++    }));
++    expect(low).toEqual([]);
++});
++
++it('⛔ ពណ៌ភ្លឺ ៖ token អក្សរ ≥ 4.5 លើផ្ទៃភ្លឺគ្រប់កន្លែងដែល App ដាក់វា', () => {
++    const { color } = lightTheme();
++    const tints = ['#ffffff', 'var(--body-bg)', '#f1f5f9', '#eef2f7', 'var(--border-color)', 'var(--accent-blue-light)', '#eff6ff', '#fff7ed', 'var(--primary-light)'];
++    const low: string[] = [];
++    for (const [ink, surfaces] of Object.entries({
++        '--text-muted': tints,
++        '--accent-blue': ['#ffffff', 'var(--body-bg)', 'var(--accent-blue-light)', '#eff6ff'],
++        '--success': ['#ffffff', 'var(--body-bg)', 'var(--success-light)'],
++        '--primary-text': ['#ffffff', 'var(--body-bg)', 'var(--primary-light)'],
++        '--warning-text': ['#ffffff', 'var(--body-bg)']
++    })) for (const surface of surfaces) {
++        const ink4 = color('var(' + ink + ')'), under = color(surface);
++        const r = ink4 && under ? ratio(ink4, under) : 0;
++        if (r < 4.5) low.push(ink + ' / ' + surface + ' = ' + r.toFixed(2));
++    }
++    expect(low).toEqual([]);
++});
++
++it('⛔ ពណ៌ភ្លឺ ៖ រាល់ច្បាប់ដែលដាក់ទាំងអក្សរ និងផ្ទៃ ≥ 4.5 · គ្មានអក្សរស្រអាប់ (opacity < 0.85) ក្រៅពីប៊ូតុងដែលចុចមិនបាន · KEEP គ្មានធាតុងាប់', () => {
++    const { color, looks } = lightTheme();
++    const low: string[] = [], keepUsed = new Set<number>();
++    let pairs = 0;
++    for (const { sel, look } of looks) {
++        const ink = color(look.color), under = color(look.bg);
++        const solid = ink && under && under[3] === 1;
++        if (solid) pairs++;
++        const why = [
++            solid && !/:disabled\b/.test(sel) && ratio(over(ink, under), under) < 4.5 ? ratio(over(ink, under), under).toFixed(2) : '',
++            look.opacity && +look.opacity > 0 && +look.opacity < 0.85 && !/:disabled\b/.test(sel) ? 'opacity ' + look.opacity : ''
++        ].filter(Boolean).join(' · ');
++        if (!why) continue;
++        const k = LIGHT_KEEP.findIndex(([re]) => re.test(sel));
++        if (k !== -1) keepUsed.add(k); else low.push(sel + ' = ' + why);
++    }
++    expect(pairs).toBeGreaterThan(80);
++    expect(low).toEqual([]);
++    expect(LIGHT_KEEP.filter((_, i) => !keepUsed.has(i)).map(([, why]) => why)).toEqual([]);
++});
++
++it('⛔ style inline ក្នុង JSX ៖ ពណ៌អក្សរជា token ជានិច្ច (លេខពណ៌ផ្ទាល់មិនដើរតាម theme និងមិនត្រូវវាស់)', () => {
++    const SRC = path.resolve(__dirname, '../../../../ZoeW/src');
++    const literal = (fs.readdirSync(SRC, { recursive: true }) as string[]).filter((file) => file.endsWith('.tsx')).flatMap((file) =>
++        [...fs.readFileSync(path.join(SRC, file), 'utf8').matchAll(/\bcolor\s*:\s*['"](?!var\(|inherit|currentColor)([^'"]+)['"]/g)].map((m) => file + ' ' + m[1]));
++    expect(literal).toEqual([]);
++});
++
+ /* ---------- សៀវភៅណែនាំ (guide.html) ---------- */
+ 
+ const GUIDE = fs.readFileSync(path.join(PUBLIC, 'guide.html'), 'utf8');
 diff --git a/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts b/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts
 index 1241101..eae8ea3 100644
 --- a/tools/audit-tools/zoew/tests/pickup-close-plan.test.ts
@@ -773,7 +1244,7 @@ index 1241101..eae8ea3 100644
  });
  
 diff --git a/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts b/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
-index 2176b12..40bcf72 100644
+index 2176b12..bbeff4e 100644
 --- a/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
 +++ b/tools/audit-tools/zoew/tests/pickup-reopen-delete-race.test.ts
 @@ -345,6 +345,21 @@ it('reopen aborted by a concurrent Delete · the rollback is refused by a third
@@ -798,6 +1269,15 @@ index 2176b12..40bcf72 100644
  it('control ៖ the rollback is refused, then a Reset clears the day ➜ the recovery never brings the keys back', async () => {
      const landTrash = await reopenDuringDelete({ refuseRollback: true });
      landTrash();
+@@ -634,7 +649,7 @@ function removeBarcodeElsewhere(code: string, reason: 'remove' | 'returned' = 'r
+     const row = getAt(HISTORY + '/' + ID);
+     const moved = row.barcodes.find((b: any) => b.code === code);
+     const rest = row.barcodes.filter((b: any) => b.code !== code);
+-    setAt(HISTORY + '/' + ID, { ...row, barcodes: rest, count: rest.length, barcode: rest[0].code });
++    setAt(HISTORY + '/' + ID, rest.length ? { ...row, barcodes: rest, count: rest.length, barcode: rest[0].code } : null);
+     setAt(TRASH + '/id_remove_' + key(code), { ...row, id: 'id_remove_' + key(code), barcodes: [{ ...moved, isDeducted: true, isFromDeletion: false }],
+         count: 1, barcode: code, trashReason: reason, isFromDeletion: false, deletedAt: NOW });
+ }
 @@ -710,7 +725,7 @@ it('A737 control ៖ the close landed (pickup write hung) · another device Dele
  /*
   * A737 review ៖ a changing target found once, open, in its planned lifecycle retires the entry without a write. A replay that fails on the
@@ -874,7 +1354,7 @@ index 2176b12..40bcf72 100644
      expect(getAt(PICKUP)).toEqual(before[PICKUP]);
  });
  
-@@ -1342,3 +1361,651 @@ it('A745 ៖ whole-row close never landed · another device closes one barcode 
+@@ -1342,3 +1361,918 @@ it('A745 ៖ whole-row close never landed · another device closes one barcode 
      expect(pickupKeys()).toEqual([]);
      expect(CODES.map(mirrorHolds), 'កញ្ចប់ដែលឧបករណ៍ផ្សេងបិទរក្សា mirror · កញ្ចប់បើកគ្មាន').toEqual([false, true, false]);
  });
@@ -896,6 +1376,12 @@ index 2176b12..40bcf72 100644
 +    codes.forEach((code) => setAt('zoew_barcode_registry/' + key(code), null));
 +}
 +const mirrorKeys = () => CODES.filter(mirrorHolds);
++function scanAgain(code: string, closed: boolean, day = DAY) {
++    const again: any = { code, isClosed: closed, cod: 9, dod: 2, isDeducted: false, isFromDeletion: false, createdAt: NOW - H, time: '15:30:00', locker: 'N/A', ...(closed ? { closedAt: NOW - H / 2 } : {}) };
++    setAt(HISTORY + '/r2', { id: 'r2', phone: PHONE, scanDate: day, isClosed: closed, ...(closed ? { closedAt: again.closedAt } : {}), createdAt: NOW - H, cod: 9, dod: 2, price: 11, count: 1,
++        barcode: code, time: '15:30:00 (' + DAY + ')', barcodes: [again] });
++    setAt('zoew_barcode_registry/' + key(code), true);
++}
 +async function closeLandsAnswerLost(code: string | null = null) {
 +    seedItem(ID, CODES, []);
 +    await pickup.capturePickupContext(DAY);
@@ -1006,6 +1492,19 @@ index 2176b12..40bcf72 100644
 +    lab.ackLost = [];
 +    firebaseState.authGeneration++;
 +}
++async function reopenCutAtList(refused: boolean) {
++    seedItem(ID, CODES, CODES);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.hang = [HISTORY + '/'];
++    void toggleCloseStatus(ID);
++    await sleep(40);
++    expect(rowState(), 'លក្ខខណ្ឌមុន ៖ ជួរមិនទាន់ប្តូរ').toEqual(CODES.map((c) => [c, true]));
++    expect(pickup.readPickupJournal().map((e) => e.transitionKnown === true), 'លក្ខខណ្ឌមុន ៖ មិនទាន់ដឹង').toEqual([false]);
++    if (refused) expect(pickup.patchPickupJournalEntry(pickup.readPickupJournal()[0].id, { transitionKnown: true, outcome: 'not-applied' })).toBe(true);
++    lab.hang = [];
++    firebaseState.authGeneration++;
++}
 +async function changeLandsKnown(closing: boolean, hang: string[], before: () => Promise<void> = async () => {}) {
 +    seedItem(ID, CODES, closing ? [] : CODES);
 +    await before();
@@ -1042,14 +1541,49 @@ index 2176b12..40bcf72 100644
 +    expect(mirrorKeys(), 'លុយយករួចតាម key').toEqual(counted);
 +});
 +
-+it('A952 ៖ a reopen whose landing nobody can prove any more (the row was deleted for good) ➜ the journal retires and writes nothing', async () => {
-+    await reopenLandsAnswerLost();
++it.each<[string, () => Promise<void>]>([
++    ['its answer was lost', async () => { await reopenLandsAnswerLost(); }],
++    ['it was still on its way when the row went (the count write arrived late)', async () => { await reopenCutAtList(false); }],
++    ['the server refused it, the rollback of its count write was cut', async () => { await reopenCutAtList(true); }]
++])('A952 ៖ a reopen nobody can prove landed (%s), the row was deleted for good ➜ the count follows the money that stayed: the parcels are counted as before, the journal retires', async (_name, begin) => {
++    await begin();
++    expect([pickupKeys(), mirrorKeys()], 'លក្ខខណ្ឌមុន ៖ key ត្រូវលុប លុយនៅ').toEqual([[], CODES]);
 +    deleteRowLeavingGap(ID, 'delete')();
 +    purgeForGood(...CODES);
-+    const before = clone(lab.store);
 +    await resumeNow();
 +    expect(pickup.readPickupJournal()).toEqual([]);
-+    expect(lab.store).toEqual(before);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([KEYS, CODES]);
++    expect([pickupCount(), (getAt(PICKUP + '/' + DAY) || {}).pickedUpPhones]).toEqual([3, { ['__item_' + ID]: 3 }]);
++});
++it.each<[string, () => Promise<void> | void, string[]]>([
++    ['a Reset came after it', async () => { deleteRowLeavingGap(ID, 'delete')(); purgeForGood(...CODES); await resetPickupDay(); }, []],
++    ['they were Removed for good (their money went)', () => { CODES.forEach(removeOneForGood); }, []],
++    ['one was Removed for good, the rest deleted for good', () => { removeOneForGood(CODES[0]); deleteRowLeavingGap(ID, 'delete')(); purgeForGood(...CODES); }, [CODES[1], CODES[2]]],
++    ['one is a new parcel on another day now, picked up there', () => { deleteRowLeavingGap(ID, 'delete')(); purgeForGood(...CODES); dropMoney(CODES[1]); dropMoney(CODES[2]); scanAgain(CODES[0], true, getZoneDateKey(NOW + 24 * H, 0)); }, []],
++    ['the mirror no longer keeps that day', () => { deleteRowLeavingGap(ID, 'delete')(); purgeForGood(...CODES); vi.setSystemTime(new Date(NOW + 7 * 24 * H)); }, []]
++])('A952 control ៖ a reopen nobody can prove landed · %s ➜ only a parcel whose money stayed is counted again', async (_name, act, counted) => {
++    await reopenCutAtList(false);
++    await act();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(...counted));
++});
++it('A952 control ៖ picked up before a Reset, then a reopen nobody can prove landed · deleted for good ➜ not counted at the start, not counted now', async () => {
++    seedItem(ID, CODES, CODES);
++    await resetPickupDay();
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.hang = [HISTORY + '/'];
++    void toggleCloseStatus(ID);
++    await sleep(40);
++    lab.hang = [];
++    firebaseState.authGeneration++;
++    expect(pickup.readPickupJournal().map((e) => [e.transitionKnown === true, e.allowedAddKeys]), 'លក្ខខណ្ឌមុន').toEqual([[false, []]]);
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([[], CODES]);
 +});
 +
 +it('A952 ៖ a reopen that never landed · the parcels were deleted for good with their keys counted ➜ the journal retires, keys and money stay (picked up before)', async () => {
@@ -1166,6 +1700,203 @@ index 2176b12..40bcf72 100644
 +    expect(pickup.readPickupJournal()).toEqual([]);
 +    expect(pickupKeys()).toEqual(keysOf(CODES[1], CODES[2]));
 +    expect(mirrorKeys()).toEqual(CODES);
++});
++
++/*
++ * A952 (lab closetwo, both backends) ៖ the reopen landed and the line went before its count was written; another phone then Removes one of the
++ * open parcels (its money leaf goes, the key it cannot know about stays) and deletes it for good. Nothing on the server names that parcel any
++ * more, so its key stayed in «យករួច» for ever without its money. Every close writes a leaf in the collected mirror (`{ c: 0, d: 0 }` too) ➜
++ * counted, gone for good and no leaf since it was closed = the key this reopen still owes. With a leaf it was picked up again ➜ it stays.
++ */
++const removeOneForGood = (code: string) => { removeBarcodeElsewhere(code); dropMoney(code); purgeForGood(code); };
++const REOPEN_CUT_AT_COUNT = [PICKUP + '/', MIRROR + '/'];
++async function reopenCutAtCount(known: boolean) {
++    if (known) { await changeLandsKnown(false, REOPEN_CUT_AT_COUNT); return; }
++    seedItem(ID, CODES, CODES);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.ackLost = [HISTORY + '/' + ID];
++    lab.hang = REOPEN_CUT_AT_COUNT;
++    void toggleCloseStatus(ID);
++    await sleep(60);
++    expect(pickup.readPickupJournal().map((e) => e.transitionKnown === true), 'លក្ខខណ្ឌមុន ៖ មិនទាន់ដឹង').toEqual([false]);
++    lab.ackLost = [];
++    lab.hang = [];
++    firebaseState.authGeneration++;
++}
++it.each<[string, boolean, () => void, string[]]>([
++    ['known to have landed · Removes one for good', true, () => removeOneForGood(CODES[0]), []],
++    ['known to have landed · Removes one for good, closes another again', true, () => { removeOneForGood(CODES[0]); closeElsewhere(CODES[1]); }, [CODES[1]]],
++    ['known to have landed · Removes them all for good, one by one', true, () => CODES.forEach(removeOneForGood), []],
++    ['known to have landed · Removes one for good, its code is scanned again (open)', true, () => { removeOneForGood(CODES[0]); scanAgain(CODES[0], false); }, []],
++    ['answer lost · Removes one for good', false, () => removeOneForGood(CODES[0]), []],
++    ['answer lost · Removes one for good, closes another again', false, () => { removeOneForGood(CODES[0]); closeElsewhere(CODES[1]); }, [CODES[1]]],
++    ['answer lost · Removes them all for good, one by one', false, () => CODES.forEach(removeOneForGood), []],
++    ['answer lost · Removes one for good, its code is scanned again (open)', false, () => { removeOneForGood(CODES[0]); scanAgain(CODES[0], false); }, []]
++])('A952 ៖ a whole reopen cut before its count · %s ➜ the key of the parcel that is gone goes too, count and money agree, the journal retires', async (_name, known, act, counted) => {
++    await reopenCutAtCount(known);
++    expect([pickupKeys(), mirrorKeys()], 'លក្ខខណ្ឌមុន ៖ key និងលុយនៅគ្រប់').toEqual([KEYS, CODES]);
++    act();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(...counted));
++    expect(pickupCount() || 0).toBe(counted.length);
++    expect(mirrorKeys(), 'លុយយករួចតាម key').toEqual(counted);
++});
++it.each<[string, () => void, string[]]>([
++    ['was closed again the same day before it was deleted for good (its money is there)', () => { removeOneForGood(CODES[1]); removeOneForGood(CODES[2]); closeElsewhere(CODES[0]); deleteRowLeavingGap(ID, 'delete')(); purgeForGood(CODES[0]); }, [CODES[0]]],
++    ['was closed again the next day before it was deleted for good (its money sits on that day)', () => {
++        CODES.forEach(removeOneForGood);
++        vi.setSystemTime(new Date(NOW + 26 * H));
++        setAt(MIRROR + '/' + getZoneDateKey(NOW + 25 * H, 0) + '/' + key(CODES[0]), { c: 0, d: 0 });
++    }, [CODES[0]]],
++    ['was scanned again and closed, the money of the new parcel is still on the way', () => { CODES.forEach(removeOneForGood); scanAgain(CODES[0], true); }, [CODES[0]]],
++    ['was reopened longer ago than the mirror keeps its days (nobody can tell any more)', () => { CODES.forEach(removeOneForGood); vi.setSystemTime(new Date(NOW + 8 * 24 * H)); }, CODES]
++])('A952 control ៖ a whole reopen cut before its count · a parcel that is gone %s ➜ its key stays, the journal retires', async (_name, act, counted) => {
++    await reopenCutAtCount(true);
++    act();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(...counted));
++});
++it('A952 control ៖ a whole reopen counted, its money write lost · another device picked one up again and deleted it for good, its money is still on the way ➜ its key stays', async () => {
++    await changeLandsKnown(false, [MIRROR + '/']);
++    closeElsewhere(CODES[0]);
++    dropMoney(CODES[0]);
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[0]));
++});
++it('A952 control ៖ a Reset came after a whole reopen cut before its count · one is Removed for good, another device counts a parcel after the Reset ➜ this journal writes no count', async () => {
++    await reopenCutAtCount(true);
++    CODES.forEach(removeOneForGood);
++    await resetPickupDay();
++    const day = getAt(PICKUP + '/' + DAY), metadata = pickup.pickupMetadata(day);
++    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 1, pickedUpPhones: { [PHONE]: 1 }, pickedUpBarcodes: { [key(CODES[0])]: PHONE }, pickupRevision: metadata.revision + 1, pickupResetEpoch: metadata.epoch });
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[0]));
++});
++it('A952 control ៖ parcels picked up before a Reset, then reopened (cut before the count) · another device picked one up again and deleted it for good, its money is still on the way ➜ that key is not this journal\'s', async () => {
++    await changeLandsKnown(false, REOPEN_CUT_AT_COUNT, resetPickupDay);
++    expect([pickupKeys(), pickup.readPickupJournal()[0].allowedAddKeys], 'លក្ខខណ្ឌមុន ៖ មិនរាប់ពេលចាប់ផ្តើម').toEqual([[], []]);
++    closeElsewhere(CODES[0]);
++    dropMoney(CODES[0]);
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[0]));
++});
++it.each<[string, string, () => void, () => void]>([
++    ['the collected mirror cannot be read', '', () => { lab.getGate = (path: string) => { if (path.startsWith(MIRROR + '/')) throw new Error('network'); return null; }; }, () => { lab.getGate = null; }],
++    ['the server clock is not trusted', 'recovery-pending', () => { firebaseState.serverClockTrusted = false; }, () => { firebaseState.serverClockTrusted = true; }]
++])('A952 control ៖ %s ➜ no key goes on a guess, the journal waits; the next pass finishes', async (_name, hold, breakIt, heal) => {
++    await reopenCutAtCount(true);
++    CODES.forEach(removeOneForGood);
++    breakIt();
++    await resumeNow();
++    expect(journalHoldList()).toEqual([hold]);
++    expect(pickupKeys()).toEqual(KEYS);
++    heal();
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual([]);
++});
++it.each<[string, number, string[]]>([['the last day the mirror still keeps', 6, []], ['one day later', 7, CODES]])(
++    'A952 ៖ a whole reopen cut before its count · Removed for good · the phone comes back on %s ➜ decided only while the mirror can tell', async (_name, days, counted) => {
++    await reopenCutAtCount(true);
++    CODES.forEach(removeOneForGood);
++    vi.setSystemTime(new Date(NOW + days * 24 * H));
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(...counted));
++});
++it('A952 control ៖ the clock may already be past midnight · another device picked one up again on the new day and deleted it for good ➜ its money of that day is found, its key stays', async () => {
++    await reopenCutAtCount(true);
++    CODES.forEach(removeOneForGood);
++    const midnight = Date.parse(DAY + 'T17:00:00Z');
++    expect([getZoneDateKey(midnight - 1, 0), getZoneDateKey(midnight, 0)], 'លក្ខខណ្ឌមុន ៖ ពាក់កណ្តាលអធ្រាត្រនៅហាង').toEqual([DAY, getZoneDateKey(NOW + 24 * H, 0)]);
++    setAt(MIRROR + '/' + getZoneDateKey(midnight, 0) + '/' + key(CODES[0]), { c: 4, d: 1 });
++    vi.setSystemTime(new Date(midnight - 60000));
++    clockLab.widenMs = 5 * 60000;
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(keysOf(CODES[0]));
++});
++it('A952 control ៖ a whole close known to have landed, the answer of its count write and its money write were lost · the parcels were deleted for good ➜ they were picked up: the count stays', async () => {
++    seedItem(ID, CODES, []);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.ackLost = [PICKUP + '/' + DAY];
++    lab.hang = [MIRROR + '/'];
++    void toggleCloseStatus(ID);
++    await sleep(60);
++    expect([pickupKeys(), mirrorKeys(), pickup.readPickupJournal().map((e) => [e.transitionKnown, e.pickupDone === true])], 'លក្ខខណ្ឌមុន').toEqual([KEYS, [], [[true, false]]]);
++    lab.ackLost = [];
++    lab.hang = [];
++    firebaseState.authGeneration++;
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(KEYS);
++});
++it('A952 control ៖ the closing stamp is a little ahead of this clock, on the next day ➜ the day of the stamp is read all the same: the money is there, the keys stay', async () => {
++    await reopenCutAtCount(true);
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    vi.setSystemTime(new Date(Date.parse(DAY + 'T00:00:00Z') - 7 * H - 60000));
++    expect(getZoneDateKey(Date.now(), 0) < DAY, 'លក្ខខណ្ឌមុន').toBe(true);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect([pickupKeys(), mirrorKeys()]).toEqual([KEYS, CODES]);
++});
++it('A952 control ៖ the clock may already be on the day the mirror drops ➜ nobody can tell: the keys stay', async () => {
++    await reopenCutAtCount(true);
++    CODES.forEach(removeOneForGood);
++    vi.setSystemTime(new Date(Date.parse(DAY + 'T17:00:00Z') + 6 * 24 * H - 60000));
++    clockLab.widenMs = 5 * 60000;
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual(KEYS);
++});
++it('A952 control ៖ the clock is not trusted but no parcel is gone for good ➜ the count of the reopened parcels goes at once, only their money waits for the clock', async () => {
++    await reopenCutAtCount(true);
++    firebaseState.serverClockTrusted = false;
++    await resumeNow();
++    expect([pickupKeys(), mirrorKeys(), pickup.readPickupJournal().length]).toEqual([[], CODES, 1]);
++    firebaseState.serverClockTrusted = true;
++    await resumeNow();
++    expect([pickupKeys(), mirrorKeys(), pickup.readPickupJournal().length]).toEqual([[], [], 0]);
++});
++it('A952 control ៖ a whole close nobody can prove landed, beside a parcel picked up earlier · another device reopened that parcel (its money write still to come) and the row was deleted for good ➜ this close counts nothing', async () => {
++    seedItem(ID, CODES, [CODES[0]]);
++    await pickup.capturePickupContext(DAY);
++    loadViewsFromServer();
++    lab.hang = [HISTORY + '/'];
++    void toggleCloseStatus(ID);
++    await sleep(40);
++    lab.hang = [];
++    firebaseState.authGeneration++;
++    expect(pickup.readPickupJournal().map((e) => [e.closePlan.desiredClosed, e.transitionKnown === true, e.allowedAddKeys]), 'លក្ខខណ្ឌមុន').toEqual([[true, false, keysOf(CODES[0])]]);
++    const day = getAt(PICKUP + '/' + DAY), metadata = pickup.pickupMetadata(day);
++    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 0, pickupRevision: metadata.revision + 1, pickupResetEpoch: metadata.epoch });
++    deleteRowLeavingGap(ID, 'delete')();
++    purgeForGood(...CODES);
++    await resumeNow();
++    expect(pickup.readPickupJournal()).toEqual([]);
++    expect(pickupKeys()).toEqual([]);
++});
++it('A952 cost ៖ parcels closed today cost one small read each in the collected mirror, never a whole day', async () => {
++    await reopenCutAtCount(true);
++    CODES.forEach(removeOneForGood);
++    const reads: string[] = [];
++    lab.getGate = (path: string) => { if (path.startsWith(MIRROR)) reads.push(path); return null; };
++    await resumeNow();
++    expect(reads.sort()).toEqual(CODES.map((code) => MIRROR + '/' + DAY + '/' + key(code)).sort());
 +});
 +
 +it.each<[string, () => Promise<void>]>([
@@ -1512,6 +2243,22 @@ index 2176b12..40bcf72 100644
 +    expect(pickupCount()).toBe(KEYS.length);
 +});
 +
++it('A953 control ៖ a third phone picks the parcel up right after phone B read the lists ➜ its count stays, phone B is refused', async () => {
++    await reopenLandsCountLost(CODES[0]);
++    let picked = false;
++    lab.getGate = (path: string) => {
++        if (path !== TRASH || picked) return null;
++        picked = true;
++        return sleep(15).then(() => closeElsewhere(CODES[0]));
++    };
++    expect(await applyBarcodeCloseChange(ID, CODES[0], true, {})).toBe(false);
++    await sleep(30);
++    expect(picked, 'លក្ខខណ្ឌមុន').toBe(true);
++    expect([pickupKeys(), pickupCount()]).toEqual([KEYS, KEYS.length]);
++    expect(rowState().map(([, closed]: any) => closed)).toEqual([true, true, true]);
++    expect(pickup.readPickupJournal()).toEqual([]);
++});
++
 +it('A953 cost ៖ an ordinary close, and a whole close beside a counted closed parcel, read no whole list', async () => {
 +    seedItem(ID, CODES, [CODES[2]]);
 +    await pickup.capturePickupContext(DAY);
@@ -1598,3 +2345,106 @@ index d27ba9e..96a2ed6 100644
  it('history→trash pickup រក្សាភស្តុតាង និងគណនាម្ដង', async () => {
      await interrupted();
      tree.zoew_recently_deleted_cod_dod = { moved: { ...tree[HISTORY].target, id: 'moved', trashReason: 'pickup', deletedAt: NOW + 1 } };
+diff --git a/tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx b/tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx
+index 8a7c44f..f470762 100644
+--- a/tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx
++++ b/tools/audit-tools/zoew/tests/setup-link-signed-out.test.tsx
+@@ -255,3 +255,76 @@ describe('A898 ៖ ការចាកចេញមិនទាន់ចប់ក
+         expect(click.defaultPrevented).toBe(false);
+     });
+ });
++
++// A955 (lab wrongconfig) ៖ Config ចាស់ ឬខុសហាង ហើយវគ្គផុត ➜ ផ្ទាំងចូលប្រព័ន្ធបិទគ្រប់អ្វីទាំងអស់ (គ្មានរបា ☰) ➜ បុគ្គលិកគ្មានផ្លូវទៅ Config ទេ
++// លុះត្រាតែអ្នកលក់ផ្ញើ Setup Link ថ្មី ឬលុប App ចោល។ ផ្ទាំងចូលត្រូវមានប៊ូតុង Config ដែលសួរ PIN ដូចក្នុងរបា ☰។
++describe('A955 ៖ ផ្លូវទៅ Config ពីផ្ទាំងចូលប្រព័ន្ធ', () => {
++    const configButton = () => byId('loginConfigBtn') as HTMLButtonElement;
++    const press = (el: HTMLElement) => step(() => el.click());
++    const said = vi.fn();
++    beforeEach(() => { said.mockReset(); vi.stubGlobal('alert', said); });
++    afterEach(() => { vi.unstubAllGlobals(); });
++    async function typePin(digits: string) {
++        const box = byId('securityPinInput') as HTMLInputElement;
++        box.value = digits;
++        step(() => { box.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
++        await turns();
++    }
++    it.each(['supabase', 'firebase'] as const)('⛔ %s ៖ ប៊ូតុង ➜ PIN ➜ Config ពីលើផ្ទាំងចូល ➜ បោះបង់ ➜ ផ្ទាំងចូល និងឈ្មោះដែលវាយនៅដដែល', async (kind) => {
++        step(() => { viewState.backendKind = kind; });
++        step(() => showLoginModalWithPrefill());
++        (byId('loginEmailInput') as HTMLInputElement).value = 'sokha';
++        press(configButton());
++        expect(stack()).toEqual(['loginModal', 'pinModal']);
++        press(byId('pinModal').querySelector<HTMLButtonElement>('.btn-cancel')!);
++        expect(stack()).toEqual(['loginModal']);
++        press(configButton());
++        await typePin('000000');
++        expect(stack(), 'PIN ខុស ➜ មិនបើក Config').toEqual(['loginModal', 'pinModal']);
++        expect(said).toHaveBeenCalledTimes(1);
++        await typePin('482915');
++        expect(stack()).toEqual(['loginModal', 'configModal']);
++        press(byId('configModal').querySelector<HTMLButtonElement>('.btn-cancel')!);
++        expect(stack()).toEqual(['loginModal']);
++        expect((byId('loginEmailInput') as HTMLInputElement).value).toBe('sokha');
++        expect(stored()).toEqual(OLD);
++        expect(initFirebase).not.toHaveBeenCalled();
++    });
++    it('⛔ ឧបករណ៍មិនទាន់មាន PIN ➜ កំណត់ PIN មុន', () => {
++        appLocalStore!.removeItem('zoew_security_pin_hash');
++        step(() => showLoginModalWithPrefill());
++        press(configButton());
++        expect(stack()).toEqual(['loginModal', 'pinSetupModal']);
++    });
++    it('⛔ ការចូលកំពុងរង់ចាំ Server ដែលមិនឆ្លើយ ➜ ប៊ូតុង Config នៅចុចបាន · ចុចពីរដង ➜ ផ្ទាំង PIN តែមួយ', () => {
++        step(() => showLoginModalWithPrefill());
++        step(() => { viewState.loginBusy = true; });
++        expect((byId('loginBtn') as HTMLButtonElement).disabled).toBe(true);
++        press(configButton());
++        press(configButton());
++        expect(stack()).toEqual(['loginModal', 'pinModal']);
++        step(() => { viewState.loginBusy = false; });
++    });
++    it('⛔ SDK នៅកាន់គណនីចាស់ (ការចាកចេញមិនទាន់ចប់) ➜ ប៊ូតុងដើរ ➜ ភ្ជាប់ហាងថ្មីបាន', async () => {
++        sdkStillHoldsUser();
++        step(() => showLoginModalWithPrefill());
++        press(configButton());
++        await typePin('482915');
++        expect(stack()).toEqual(['loginModal', 'configModal']);
++        (byId('setupLinkInput') as HTMLInputElement).value = 'https://zoew.example/#setup=' + encodeURIComponent(btoa(JSON.stringify(NEW)));
++        press(byId('setupLinkApplyBtn'));
++        await turns();
++        expect(stored()).toEqual(NEW);
++        expect(initFirebase).toHaveBeenCalledTimes(1);
++        expect(stack()).toEqual([]);
++    });
++    it('ទម្រង់ចុះឈ្មោះ និងប្តូរពាក្យសម្ងាត់ ➜ «ត្រឡប់» ជាផ្លូវតែមួយ (គ្មានប៊ូតុង Config ពីរកន្លែង)', () => {
++        step(() => showLoginModalWithPrefill());
++        for (const mode of ['register', 'reset'] as const) {
++            step(() => { viewState.loginMode = mode; });
++            expect(document.querySelectorAll('#loginConfigBtn')).toHaveLength(0);
++        }
++        step(() => { viewState.loginMode = 'login'; });
++        expect(document.querySelectorAll('#loginConfigBtn')).toHaveLength(1);
++    });
++});
+diff --git a/tools/audit-tools/zoew/tests/supabase-account.test.tsx b/tools/audit-tools/zoew/tests/supabase-account.test.tsx
+index 86b3100..d7353ee 100644
+--- a/tools/audit-tools/zoew/tests/supabase-account.test.tsx
++++ b/tools/audit-tools/zoew/tests/supabase-account.test.tsx
+@@ -120,7 +120,7 @@ describe('Modal ចូល/ចុះឈ្មោះ/ប្តូរពាក្
+     it('ទិសផ្ទុយ ៖ Firebase mode ➜ type=email · គ្មានតំណចុះឈ្មោះ', () => {
+         mount(<LoginModal />);
+         expect(byId('loginEmailInput').getAttribute('type')).toBe('email');
+-        expect(document.querySelector('.login-alt-links')).toBeNull();
++        expect([...document.querySelectorAll('.login-alt-btn')].map((link) => link.textContent)).toEqual(['⚙️ ភ្ជាប់ហាងផ្សេង (Config)']);
+         step(() => { viewState.loginMode = 'register'; });
+         expect(document.getElementById('registerInviteInput')).toBeNull();
+     });
+@@ -132,7 +132,7 @@ describe('Modal ចូល/ចុះឈ្មោះ/ប្តូរពាក្
+         mount(<LoginModal />);
+         step(() => { viewState.backendKind = 'supabase'; });
+         expect(byId('loginEmailInput').getAttribute('type')).toBe('text');
+-        expect(document.querySelectorAll('.login-alt-btn').length).toBe(2);
++        expect([...document.querySelectorAll('.login-alt-btn')].map((link) => link.textContent)).toEqual(['📝 ចុះឈ្មោះដោយកូដអញ្ជើញ', '🔑 ភ្លេចពាក្យសម្ងាត់?', '⚙️ ភ្ជាប់ហាងផ្សេង (Config)']);
+         rememberSetupInvite('abcd-efgh-jkmn-pqrs-tvwx');
+         step(() => { openRegisterForm(); });
+         expect(fieldValue('registerInviteInput')).toBe('abcd-efgh-jkmn-pqrs-tvwx');

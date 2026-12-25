@@ -1,0 +1,1 @@
+[["A953: reads always", "const stale = closing.filter((key) => captured.presentKeys.includes(key));", "const stale = closing;"]]

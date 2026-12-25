@@ -1,0 +1,122 @@
+[
+[
+"A953: no revision compare",
+"if (open.length && isCurrent()) await commitPickupMarks(date, open, false, true, undefined, captured, true);",
+"if (open.length && isCurrent()) await commitPickupMarks(date, open, false, true, undefined, captured, false);"
+],
+[
+"ended: never counted before",
+" && entry.allowedAddKeys.includes(target.key));\n    if (!targets.length) return [];",
+");\n    if (!targets.length) return [];"
+],
+[
+"ended: every target",
+"entry.closePlan.targets.filter((target) => ended.includes(target.key) && entry.allowedAddKeys",
+"entry.closePlan.targets.filter((target) => entry.allowedAddKeys"
+],
+[
+"ended: nothing to do still asks the clock",
+"    if (!targets.length) return [];\n    const bounds",
+"    const bounds"
+],
+[
+"ended: untrusted clock = nothing owed",
+"    if (!bounds) return null;\n    const known",
+"    if (!bounds) return [];\n    const known"
+],
+[
+"ended: lower bound days",
+"getZoneDateKey(bounds.upperMs, -index)",
+"getZoneDateKey(bounds.lowerMs, -index)"
+],
+[
+"ended: lower bound cutoff",
+"closedDay < collectedRetentionCutoffKey(bounds.upperMs) ||",
+"closedDay < collectedRetentionCutoffKey(bounds.lowerMs) ||"
+],
+[
+"ended: cutoff off",
+"closedDay < collectedRetentionCutoffKey(bounds.upperMs) || (counted",
+"(counted"
+],
+[
+"ended: cutoff one day early",
+"closedDay < collectedRetentionCutoffKey(bounds.upperMs) ||",
+"closedDay <= collectedRetentionCutoffKey(bounds.upperMs) ||"
+],
+[
+"ended: count known written ignored",
+"(counted ? entry.pickupDone === true : landed",
+"(counted ? false : landed"
+],
+[
+"ended: landing ignored",
+": landed || known.has(key)",
+": known.has(key)"
+],
+[
+"ended: new parcel ignored",
+": landed || known.has(key)",
+": landed"
+],
+[
+"ended: never put back",
+": landed || known.has(key)",
+": true"
+],
+[
+"ended: never dropped",
+"(counted ? entry.pickupDone === true : landed",
+"(counted ? true : landed"
+],
+[
+"ended: only the closing day",
+"days.filter((day) => day >= closedDay)",
+"days.filter((day) => day === closedDay)"
+],
+[
+"ended: every kept day",
+"days.filter((day) => day >= closedDay).map",
+"days.map"
+],
+[
+"ended: money must sit on every day",
+"leaves.some((leaf) => leaf !== null)",
+"leaves.every((leaf) => leaf !== null)"
+],
+[
+"ended: always writes",
+"if (paid !== counted) marks.push",
+"marks.push"
+],
+[
+"ended: no customer",
+"phoneKey: '__item_' + entry.item, closed: paid",
+"phoneKey: null, closed: paid"
+],
+[
+"ended: closes too",
+"const endedMarks = planned && !stored.closePlan.desiredClosed\n",
+"const endedMarks = planned\n"
+],
+[
+"ended: rescanned the same day too",
+"ended.filter((key) => !marks.some((mark) => mark.key === key)), landed)",
+"ended, landed)"
+],
+[
+"ended: hold dropped",
+"if (!endedMarks) { patchPickupJournalEntry(stored.id, { hold: 'recovery-pending' }); return; }",
+"if (!endedMarks) return;"
+],
+[
+"ended: marks not sent",
+"[...marks, ...endedMarks]",
+"marks"
+],
+[
+"ended: settled plan does not write",
+"if (!settled || endedMarks.length || marks.some",
+"if (!settled || marks.some"
+]
+]

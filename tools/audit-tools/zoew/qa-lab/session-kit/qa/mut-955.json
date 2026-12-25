@@ -1,0 +1,9 @@
+[
+ {"name":"no button","file":"ZoeW/src/app/components/modals/LoginModal.tsx","old":"            <button type=\"button\" id=\"loginConfigBtn\" className=\"login-alt-btn\" onClick={onAct(\"drawerConfigFlow\")}>⚙️ ភ្ជាប់ហាងផ្សេង (Config)</button>\n","new":""},
+ {"name":"button off while signing in","file":"ZoeW/src/app/components/modals/LoginModal.tsx","old":"id=\"loginConfigBtn\" className=\"login-alt-btn\"","new":"id=\"loginConfigBtn\" disabled={busy} className=\"login-alt-btn\""},
+ {"name":"only on Supabase","file":"ZoeW/src/app/components/modals/LoginModal.tsx","old":"<LoginLinks busy={v.loginBusy} account={supabase} />","new":"{supabase ? <LoginLinks busy={v.loginBusy} account={supabase} /> : null}"},
+ {"name":"account links on Firebase","file":"ZoeW/src/app/components/modals/LoginModal.tsx","old":"account={supabase} />","new":"account={true} />"},
+ {"name":"not allowed while the SDK holds the old user","file":"ZoeW/src/core/session-verification.ts","old":"'drawerConfigFlow', 'connectPendingSetupLink'","new":"'connectPendingSetupLink'"},
+ {"name":"Config without PIN","file":"ZoeW/src/core/actions.ts","old":"drawerAction(function () { requestPinBeforeConfig(null, 'config'); });","new":"drawerAction(function () { requestPinBeforeConfig.length; import('../features/config').then((m) => m.openConfigModal()); });"},
+ {"name":"goes to another window","file":"ZoeW/src/app/components/modals/LoginModal.tsx","old":"onClick={onAct(\"drawerConfigFlow\")}","new":"onClick={onAct(\"drawerLockerSettingsFlow\")}"}
+]

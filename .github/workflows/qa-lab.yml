@@ -8,69 +8,101 @@ concurrency:
   group: qa-lab-${{ github.sha }}
   cancel-in-progress: true
 jobs:
-  build:
-    name: APK ${{ matrix.variant }}
+  lab:
+    name: ${{ matrix.lab }} ${{ matrix.engine }} ${{ matrix.set }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
-    strategy:
-      matrix:
-        variant: [asis, noemoji]
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: '24', package-manager-cache: false }
-      - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: '21' }
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
-        with:
-          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
-          accept-android-sdk-licenses: true
-          log-accepted-android-sdk-licenses: false
-      - run: npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
-      - run: sed -i 's/webContentsDebuggingEnabled:.false/webContentsDebuggingEnabled:\ true/' ZoeW/capacitor.config.ts && grep -n webContentsDebugging ZoeW/capacitor.config.ts
-      - run: npm run android:sync --prefix ZoeW
-      - if: matrix.variant == 'noemoji'
-        run: |
-          python3 - <<'PY'
-          p='ZoeW/android/app/src/main/AndroidManifest.xml'; s=open(p,encoding='utf-8').read()
-          a='        <provider\n            android:name="androidx.core.content.FileProvider"'
-          assert s.count(a)==1
-          s=s.replace(a,'        <provider\n            android:name="androidx.startup.InitializationProvider"\n            android:authorities="${applicationId}.androidx-startup"\n            android:exported="false"\n            tools:node="merge">\n            <meta-data\n                android:name="androidx.emoji2.text.EmojiCompatInitializer"\n                tools:node="remove" />\n        </provider>\n\n'+a)
-          open(p,'w',encoding='utf-8').write(s)
-          PY
-      - run: cd ZoeW/android && chmod +x gradlew && ./gradlew --no-daemon assembleDebug
-      - name: LAB sources
-        run: |
-          set +e; cd ZoeW/android; echo "== startup in the merged manifest"; find app/build/intermediates -name AndroidManifest.xml -path '*merged_manifest*' | head -2 | while read -r f; do grep -n -A12 'androidx.startup.InitializationProvider' "$f"; done
-          ./gradlew --no-daemon -q :app:dependencies --configuration debugRuntimeClasspath 2>/dev/null | grep -E 'emoji2|androidx.core:core:|appcompat:' | sort -u | head -20
-          V=$(ls ~/.gradle/caches/modules-2/files-2.1/androidx.emoji2/emoji2 | tail -1); C=$(ls ~/.gradle/caches/modules-2/files-2.1/androidx.core/core | tail -1); echo "emoji2 $V core $C"; mkdir -p /tmp/src; cd /tmp/src; curl -sSfL -o e.jar "https://maven.google.com/androidx/emoji2/emoji2/$V/emoji2-$V-sources.jar"; curl -sSfL -o c.jar "https://maven.google.com/androidx/core/core/$C/core-$C-sources.jar"; unzip -qo e.jar; unzip -qo c.jar
-          for f in $(find . -name FontProvider.java -o -name FontProvider.kt); do echo "== $f"; grep -n -E 'Unstable|acquire|\.close\(|openFileDescriptor|query\(' "$f" | head -40; done
-          for f in $(find . -name 'EmojiCompatInitializer.*' -o -name 'TypefaceCompatUtil.*'); do echo "== $f"; grep -n -E 'openFileDescriptor|mmap|postDelayed|STARTUP|close|try \(' "$f" | head -40; done
-      - uses: actions/upload-artifact@v7
-        with: { name: 'lab-apk-${{ matrix.variant }}', path: ZoeW/android/app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error, retention-days: 2 }
-  settings:
-    name: gmsfont ${{ matrix.variant }} Android ${{ matrix.android }}
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 24
     strategy:
       fail-fast: false
+      max-parallel: 20
       matrix:
-        variant: [asis, noemoji]
-        android: ['11', '13', '14', '16']
         include:
-          - { android: '11', image: 'system-images;android-30;google_apis;x86_64' }
-          - { android: '13', image: 'system-images;android-33;google_apis;x86_64' }
-          - { android: '14', image: 'system-images;android-34;google_apis;x86_64' }
-          - { android: '16', image: 'system-images;android-36;google_apis;x86_64' }
+          - { lab: wrongconfig, engine: webkit, set: 'LAB_DEVICES=iphone' }
+          - { lab: wrongconfig, engine: webkit, set: 'LAB_DEVICES=ipad' }
+          - { lab: wrongconfig, engine: webkit, set: 'LAB_DEVICES=pc-safari' }
+          - { lab: wrongconfig, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: hiccup, engine: webkit, set: 'LAB_DEV=ipad' }
+          - { lab: hiccup, engine: webkit, set: 'LAB_DEV=pc-safari' }
+          - { lab: hiccup, engine: firefox, set: 'LAB_DEV=pc-firefox' }
+          - { lab: lockkill, engine: webkit, set: 'LAB_DEVICES=iphone;ipad;pc-safari' }
+          - { lab: lockkill, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: forget, engine: webkit, set: 'LAB_DEVICES=iphone;ipad;pc-safari' }
+          - { lab: forget, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: asktwo, engine: webkit, set: 'LAB_DEVICES=iphone;pc-safari' }
+          - { lab: asktwo, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: khfind, engine: webkit, set: 'LAB_DEVICES=iphone;pc-safari' }
+          - { lab: khfind, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: hidden, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=iphone' }
+          - { lab: hidden, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-safari' }
+          - { lab: hidden, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-firefox' }
+          - { lab: hidden, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox' }
+          - { lab: whyout, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=ipad' }
+          - { lab: whyout, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-safari' }
+          - { lab: whyout, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-firefox' }
+          - { lab: whyout, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox' }
+          - { lab: firstcol, engine: webkit, set: 'LAB_DEV=iphone' }
+          - { lab: firstcol, engine: webkit, set: 'LAB_DEV=pc-safari' }
+          - { lab: firstcol, engine: firefox, set: 'LAB_DEV=pc-firefox' }
+          - { lab: closestuck, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari' }
+          - { lab: closestuck, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox' }
+          - { lab: restorestuck, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari' }
+          - { lab: restorestuck, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox' }
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_RTT=200,LAB_PAIR=iphone;pc-safari' }
+          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_RTT=200,LAB_PAIR=pc-firefox;pc-firefox' }
+          - { lab: cleanhealth, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEVICES=iphone' }
+          - { lab: cleanhealth, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEVICES=pc-firefox' }
+          - { lab: stack, engine: webkit, set: 'LAB_DEVICES=pc-safari' }
+          - { lab: stack, engine: webkit, set: 'LAB_DEVICES=iphone' }
+          - { lab: stack, engine: webkit, set: 'LAB_DEVICES=ipad' }
+          - { lab: stack, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: overbell, engine: webkit, set: 'LAB_DEVICES=iphone' }
+          - { lab: overbell, engine: webkit, set: 'LAB_DEVICES=pc-safari' }
+          - { lab: overbell, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: clicktab, engine: webkit, set: 'LAB_PART=0/2' }
+          - { lab: clicktab, engine: webkit, set: 'LAB_PART=1/2' }
+          - { lab: clicktab, engine: firefox, set: '-' }
+          - { lab: circle, engine: webkit, set: 'LAB_PART=0/2' }
+          - { lab: circle, engine: webkit, set: 'LAB_PART=1/2' }
+          - { lab: circle, engine: firefox, set: 'LAB_PART=0/2' }
+          - { lab: circle, engine: firefox, set: 'LAB_PART=1/2' }
     steps:
       - uses: actions/checkout@v7
-        with: { persist-credentials: false }
       - uses: actions/setup-node@v7
-        with: { node-version: '24', package-manager-cache: false }
-      - uses: actions/download-artifact@v8
-        with: { name: 'lab-apk-${{ matrix.variant }}', path: apk }
+        with:
+          node-version: '24'
+          package-manager-cache: false
+          cache: npm
+          cache-dependency-path: ZoeW/package-lock.json
+      - run: npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
+      - run: npm ci --prefix supabase --prefer-offline --no-audit --no-fund
+      - uses: actions/setup-java@v6
+        if: contains(matrix.set, 'firebase')
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: database emulator
+        if: contains(matrix.set, 'firebase')
+        run: npm ci --prefix tools/firebase-provision --prefer-offline --ignore-scripts --no-audit --no-fund && bash tools/actions-runners/prepare-audit-cache.sh database
+      - run: for n in 1 2 3; do timeout 150 node ZoeW/node_modules/playwright-core/cli.js install --with-deps ${{ matrix.engine }} ${{ contains(fromJSON('["bell","account"]'), matrix.lab) && 'chromium' || '' }} > /tmp/pw.log 2>&1 && exit 0; sudo fuser -k -w /var/lib/dpkg/lock-frontend || true; sudo dpkg --configure -a || true; done; tail -40 /tmp/pw.log; exit 1
+      - run: cd ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --outDir lab-dist --logLevel error
+      - name: the live version
+        if: matrix.lab == 'upgrade'
+        run: |
+          git fetch -q --depth 1 origin main && git worktree add -q --detach /tmp/live FETCH_HEAD && ln -s "$PWD/ZoeW/node_modules" /tmp/live/ZoeW/node_modules
+          (cd /tmp/live/ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --outDir lab-old --logLevel error) && mv /tmp/live/ZoeW/lab-old ZoeW/lab-old
+          grep -o "zoew-v[0-9]*" ZoeW/lab-old/sw.js | sort -u | head -2; grep -o "zoew-v[0-9]*" ZoeW/lab-dist/sw.js | sort -u | head -2
+      - name: screen tools
+        if: matrix.lab == 'confirm'
+        run: sudo apt-get install -y -qq xvfb xdotool openbox > /tmp/apt.log 2>&1 || (tail -20 /tmp/apt.log; exit 1)
+      - name: a clock that can be moved
+        if: matrix.lab == 'days'
+        run: (sudo apt-get update -qq && sudo apt-get install -y -qq faketime) > /tmp/apt.log 2>&1 || (tail -20 /tmp/apt.log; exit 1)
       - name: LAB
-        env: { SYSTEM_IMAGE: '${{ matrix.image }}', EMU_LAB: gmsfont.mjs, VARIANT: '${{ matrix.variant }}' }
-        run: bash tools/audit-tools/zoew/qa-lab/notif-emu.sh apk/app-debug.apk shots
+        env: { LAB_DIST: lab-dist, LAB_TAG: new, LAB_ENGINE: '${{ matrix.engine }}', LAB: '${{ matrix.lab }}', SET: '${{ matrix.set }}' }
+        run: |
+          set +e
+          for one in ${SET//,/ }; do export "${one//;/,}"; done
+          if [ "$LAB" = confirm ]; then export LAB_HEADED=1; xvfb-run -a -s "-screen 0 1440x900x24" bash -c 'openbox & sleep 1; timeout 900 node tools/audit-tools/zoew/qa-lab/confirm.mjs' > /tmp/lab.log 2>&1; elif [ "$LAB" = days ]; then LAB_VERBOSE=1 bash tools/audit-tools/zoew/qa-lab/clockrun.sh timeout 1000 node tools/audit-tools/zoew/qa-lab/days.mjs > /tmp/lab.log 2>&1; else timeout 900 node tools/audit-tools/zoew/qa-lab/$LAB.mjs > /tmp/lab.log 2>&1; fi
+          code=$?; cut -c1-900 /tmp/lab.log; echo "exit $code"
+          grep -q TOTAL /tmp/lab.log || { echo 'NO TOTAL'; exit 3; }
+          ! grep -qE '^ *FAIL' /tmp/lab.log

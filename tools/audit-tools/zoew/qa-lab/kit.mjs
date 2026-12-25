@@ -61,7 +61,7 @@ export function bigSeed(rows = 60) {
 }
 const live = new Map();
 export async function browserOf(name) {
-    if (!live.has(name)) live.set(name, await pw[name].launch(Object.assign({ headless: process.env.LAB_HEADED !== '1' }, name === 'chromium' ? { args: ['--no-sandbox'] } : {})));
+    if (!live.has(name)) live.set(name, await pw[name].launch(Object.assign({ headless: process.env.LAB_HEADED !== '1' }, name === 'chromium' ? { args: ['--no-sandbox'], ...(process.env.LAB_BARS === '1' ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}) } : {})));
     return live.get(name);
 }
 export async function closeAll() { await saveAllFunctions(); for (const b of live.values()) await b.close(); srv.server.close(); }

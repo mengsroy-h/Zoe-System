@@ -45,6 +45,7 @@ export const SIGN_BACKGROUND_MAX_MS = 170000;
 let hiddenSince = 0;
 let persisting = 0;
 const UNVERIFIED_OPEN_SIGN_TEXT = '⚠️ ZTO បង្ហាញថា Sign រួច តែរូបដើមមិនទាន់ផ្ទៀងត្រូវ។ កញ្ចប់ក្នុង ZoeW មិនទាន់បិទ។ រូប និងសំណើដើមនៅរក្សាទុក; សូមពិនិត្យស្ថានភាព មិនផ្ញើ Sign ស្ទួន។';
+const SIGNED_RETAINED_TEXT = '✅ ZTO បញ្ជាក់ Sign រួច។ ការងារ រូបដើម និងប្រវត្តិក្នុងឧបករណ៍នឹងលុបអចិន្ត្រៃយ៍ក្រោយ 24 ម៉ោង។';
 
 function pendingDeadline(deadline: number, now: number, maximum: number) {
     return Number.isFinite(deadline) && deadline > now && deadline - now <= maximum;
@@ -259,10 +260,14 @@ function matchingTrash(job: SignJob) {
     return dataState.deletedItems.find(item => trashMatches(job, item));
 }
 
+function partialTrashReason(item) {
+    return item.trashReason === 'pickup' ? 'close' : item.trashReason === 'returned' ? 'abandon' : item.trashReason === 'remove' ? 'remove' : '';
+}
+
 function trashMatches(job: SignJob, item) {
     return item && typeof item.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(item.id)
         && Number.isFinite(item.deletedAt) && item.deletedAt > 0 && Array.isArray(item.barcodes)
-        && (item.id === job.itemId || item.trashReason === 'pickup' && item.id === cleanupPartialTrashId(job.itemId, 'close', item))
+        && (item.id === job.itemId || !!partialTrashReason(item) && item.id === cleanupPartialTrashId(job.itemId, partialTrashReason(item), item))
         && item.barcodes.some(barcode => barcode?.code === job.code && barcodeSignIdentity(item, barcode) === job.parcelIdentity);
 }
 
@@ -329,7 +334,7 @@ async function retainSignedJob(op: NonNullable<ReturnType<typeof context>>, valu
         && (existing || verifiedAt === undefined || clock.current() && cleanupClockIsTrustworthy()) }, value, { recovery: { ...(value.job.recovery || { archivedAt: Date.now(), previousPhase: value.job.phase, previousMessage: value.job.message }), dismissed: !unverifiedOpen },
         phase: 'action', readOnlyProbe: true, continueRequested: false, continuationAllowed: false,
         recoveryCheck: { ...check, continuation: undefined }, signedCleanupConfirmed: true, signedVerifiedAt: verifiedAt,
-        signedCleanupAt: verifiedAt ? verifiedAt + SIGN_CLEANUP_MS : undefined, message: unverifiedOpen ? UNVERIFIED_OPEN_SIGN_TEXT : '✅ ZTO បញ្ជាក់ Sign រួច។ ការងារ រូបដើម និងប្រវត្តិក្នុងឧបករណ៍នឹងលុបអចិន្ត្រៃយ៍ក្រោយ 24 ម៉ោង។' });
+        signedCleanupAt: verifiedAt ? verifiedAt + SIGN_CLEANUP_MS : undefined, message: unverifiedOpen ? UNVERIFIED_OPEN_SIGN_TEXT : SIGNED_RETAINED_TEXT });
     return true;
 }
 
@@ -367,7 +372,7 @@ async function checkTrashedParent(op: NonNullable<ReturnType<typeof context>>, v
             out = await request(op, { ...body, photo: job.photo, signMan: job.signMan }, current);
         }
         verified = current() && palmPhotoConfirmed(out, job);
-        signed = signed || current() && out.body?.barcode === job.code && out.body?.ztoClosed === true;
+        if (current() && out.body?.barcode === job.code && out.body?.ztoClosed === true) signed = true;
         if (!verified && signed && current()) {
             statusChecked = true;
             statusUnavailable = true;
@@ -757,8 +762,9 @@ async function publish(op: ConnectionView, loaded?: Awaited<ReturnType<typeof re
 
 function signQueueView(op: ConnectionView, row: StoredSignJob['row'], job: SignJob): SignQueueView {
     const unverifiedOpen = signedEvidence(job) && !(job.recoveryCheck?.photoVerified ?? job.photoVerified === true) && originalParcelIsOpen(job);
+    const settled = !unverifiedOpen && job.signedCleanupConfirmed === true && retainedParcelCurrent(job);
     return ({ id: row.id, code: job.code, signMan: job.signMan, phase: job.phase, recovery: !!job.recovery,
-        cleanupAt: job.signedCleanupAt, dismissed: !unverifiedOpen && job.recovery?.dismissed === true, signed: job.recoveryCheck?.signed ?? (signedEvidence(job) ? true : undefined),
+        cleanupAt: job.signedCleanupAt, dismissed: settled || !unverifiedOpen && job.recovery?.dismissed === true, signed: job.recoveryCheck?.signed ?? (signedEvidence(job) ? true : undefined),
         statusUnavailable: job.recoveryCheck?.statusUnavailable === true || job.recoveryCheck?.statusChecked === true && job.recoveryCheck.signed === undefined,
         photoVerified: job.recoveryCheck?.photoVerified ?? job.photoVerified === true,
         restartAllowed: sameConnection(job, op) && restartEligible(job), restartPending: job.restartIntent?.pending === true,
@@ -767,7 +773,7 @@ function signQueueView(op: ConnectionView, row: StoredSignJob['row'], job: SignJ
         recoveryContinuation: !job.restartIntent?.pending && !!job.recovery && !!job.recoveryCheck?.continuation && !signedEvidence(job),
         continuationAllowed: job.continuationAllowed === true && !job.refreshStage,
         verificationRequired: job.verificationRequired, manualReviewReason: job.manualReviewReason,
-        message: sameConnection(job, op) ? unverifiedOpen ? UNVERIFIED_OPEN_SIGN_TEXT : job.message : '⚠️ ការភ្ជាប់ ZTO ប្រែ។ សូមស្តារការភ្ជាប់ដើមដើម្បីបន្ត Sign។',
+        message: sameConnection(job, op) ? unverifiedOpen ? UNVERIFIED_OPEN_SIGN_TEXT : settled && job.message === UNVERIFIED_OPEN_SIGN_TEXT ? SIGNED_RETAINED_TEXT : job.message : '⚠️ ការភ្ជាប់ ZTO ប្រែ។ សូមស្តារការភ្ជាប់ដើមដើម្បីបន្ត Sign។',
         warning: job.recovery && unverifiedOpen ? UNVERIFIED_OPEN_SIGN_TEXT : !job.recovery && job.warningToken && job.manualReviewReason !== 'parent_in_trash' ? job.message : '', busy: pendingDeadline(row.leaseUntil, Date.now(), SIGN_OUTBOX_LEASE_MS) || busyActions.has(row.id) || activeJobs.has(row.id) });
 }
 

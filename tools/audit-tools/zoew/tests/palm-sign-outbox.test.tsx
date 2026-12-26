@@ -552,10 +552,54 @@ it.each(['queued', 'confirmed', 'cancelling'])('ធុងសំរាម៖ %s �
     expect((await jobs())[0].job.photo).toBe(job.photo);
 });
 
-it.each(['unloaded', 'other-id', 'other-life', 'no-deleted-at'])('ធុងសំរាម៖ %s មិនត្រូវចាត់ជាកញ្ចប់មេដែលបានលុប', async kind => {
+it.each([['remove', true], ['remove', false], ['returned', true], ['returned', false]] as const)('ធុងសំរាម៖ ទូរស័ព្ទផ្សេងយក barcode មួយចេញ (%s) · ZTO Sign រួច %s ➜ ជួរ Sign សួរ ZTO ហើយប្រាប់កន្លែងកញ្ចប់ មិនផ្ញើ Sign', async (reason, signed) => {
+    const online = await queuedWithPolicy(true); const old = (await jobs())[0];
+    const parent = structuredClone(dataState.scanHistory[0]);
+    const taken = { ...structuredClone(parent), barcodes: structuredClone(parent.barcodes.slice(0, 1)) };
+    taken.id = cleanupPartialTrashId(old.job.itemId, reason === 'remove' ? 'remove' : 'abandon', taken);
+    dataState.deletedItems = [{ ...taken, deletedAt: Date.now(), trashReason: reason, isFromDeletion: false }];
+    dataState.scanHistory = [{ ...parent, barcodes: [{ ...structuredClone(parent.barcodes[0]), code: 'SYNTHETIC-LEFT-BEHIND' }] }];
+    reservationFixtures = false;
+    network = async body => body.stage === 'status' ? reply({ success: true, stage: 'status', barcode: body.barcode, ztoClosed: signed })
+        : signed ? receipt(body, { photoProof: null }) : resume(body);
+    online.mockReturnValue(true); await runPalmSignOutbox();
+    await vi.waitFor(async () => expect((await jobs())[0].job.phase).toBe('action'));
+    await outboxFinished(); await refreshPalmSignQueue();
+    const shown = [...palmSignOutboxState.rows, ...palmSignOutboxState.recoveryRows];
+    expect(shown).toHaveLength(1);
+    if (signed) expect(shown[0]).toMatchObject({ signed: true, dismissed: true });
+    else {
+        expect(shown[0].signed, 'គ្មានចម្លើយពី ZTO ➜ មិនអះអាងថា «មិនទាន់ Sign»').toBeUndefined();
+        const html = await openedQueueMarkup();
+        expect(html).toContain('មិនទាន់ដឹងស្ថានភាព Sign'); expect(html).not.toContain('ZTO មិនទាន់ Sign');
+    }
+    expect(shown[0].message).toContain(signed ? '✅ ZTO បញ្ជាក់ Sign រួច' : 'បង្ហាញក្នុងធុងសំរាម ZoeW');
+    expect(requests.map(body => body.stage)).toEqual(signed ? ['receipt-status', 'status'] : ['receipt-status']);
+    expect(closes()).toEqual([]); expect((await jobs())[0].job.photo).toBe(old.job.photo);
+    await runPalmSignOutbox(); expect(bodies('receipt')).toEqual([]);
+});
+
+it.each(['other-barcode', 'restore-began'] as const)('ធុងសំរាម៖ ចម្លើយ Sign រួច %s មិនមែនជាភស្តុតាងសម្រាប់កញ្ចប់នេះ', async kind => {
+    const online = await queuedWithPolicy(true);
+    dataState.deletedItems = [{ ...structuredClone(dataState.scanHistory[0]), deletedAt: Date.now(), trashReason: 'delete' }];
+    dataState.scanHistory = []; reservationFixtures = false;
+    network = async body => {
+        if (kind === 'restore-began') dataState.deletedItems[0].restoreClaim = 'synthetic-restore';
+        return receipt({ ...body, barcode: kind === 'other-barcode' ? codes[1] : body.barcode }, { photoProof: null });
+    };
+    online.mockReturnValue(true); await runPalmSignOutbox();
+    await vi.waitFor(async () => expect((await jobs())[0].job.phase).toBe('action'));
+    await outboxFinished(); await refreshPalmSignQueue();
+    expect((await jobs())[0].job.recoveryCheck?.signed).toBeUndefined();
+    expect(requests.map(body => body.stage)).toEqual(['receipt-status']); expect(closes()).toEqual([]);
+});
+
+it.each(['unloaded', 'other-id', 'other-id-removed', 'other-reason', 'other-life', 'no-deleted-at'])('ធុងសំរាម៖ %s មិនត្រូវចាត់ជាកញ្ចប់មេដែលបានលុប', async kind => {
     const online = await queuedWithPolicy(true);
     const trash = { ...structuredClone(dataState.scanHistory[0]), deletedAt: Date.now() };
     if (kind === 'other-id') trash.id = 'other-item';
+    if (kind === 'other-id-removed') Object.assign(trash, { id: 'other-item', trashReason: 'remove' });
+    if (kind === 'other-reason') Object.assign(trash, { id: cleanupPartialTrashId(trash.id, 'close', trash), trashReason: 'remove' });
     if (kind === 'other-life') trash.barcodes[0].restoredAt = Date.now();
     if (kind === 'no-deleted-at') delete trash.deletedAt;
     dataState.deletedItems = kind === 'unloaded' ? [] : [trash]; dataState.scanHistory = [];
@@ -2037,6 +2081,44 @@ it.each(['same', 'closed', 'changed'] as const)('05 រួចរូបមិន�
         expect(renderToStaticMarkup(createElement(PalmSignQueueButton))).toContain('nav-bell-badge');
     }
     expect([...disk.rows]).toEqual(before); expect(requests).toEqual([]); expect(closes()).toEqual([]);
+});
+
+it.each(['closed', 'cleaned', 'open', 'absent', 'changed'] as const)('05 រួចរូបមិនទាន់ផ្ទៀង៖ ការងាររក្សាទុកពេលកញ្ចប់នៅបើក ក្រោយមក %s ➜ លេខលើប៊ូតុង និងសារតាមកញ្ចប់ពិត', async later => {
+    const online = await queuedWithPolicy(false); reservationFixtures = false;
+    network = async body => body.stage === 'status'
+        ? reply({ success: true, stage: 'status', barcode: body.barcode, ztoClosed: true })
+        : receipt(body, { photoProof: undefined });
+    online.mockReturnValue(true); await runPalmSignOutbox();
+    await vi.waitFor(async () => expect((await jobs())[0]?.job.recovery?.dismissed).toBe(false));
+    await outboxFinished();
+    await refreshPalmSignQueue();
+    expect(palmSignOutboxState.recoveryRows).toMatchObject([{ dismissed: false, signed: true, photoVerified: false }]);
+    expect(palmSignOutboxState.recoveryRows[0].message).toContain('កញ្ចប់ក្នុង ZoeW មិនទាន់បិទ');
+    const item = dataState.scanHistory[0]; const before = structuredClone([...disk.rows]); const asked = requests.length; const sent = bodies('receipt').length;
+    if (later === 'closed') item.barcodes[0].isClosed = true;
+    if (later === 'cleaned') {
+        dataState.deletedItems = [{ ...structuredClone(item), deletedAt: Date.now(), trashReason: 'pickup' }];
+        dataState.deletedItems[0].barcodes[0].isClosed = true; dataState.scanHistory = [];
+    }
+    if (later === 'absent') dataState.scanHistory = [];
+    if (later === 'changed') item.barcodes[0].createdAt = Date.now() + 1;
+    await refreshPalmSignQueue();
+    const done = later === 'closed' || later === 'cleaned';
+    expect(palmSignOutboxState.recoveryRows[0].dismissed).toBe(done);
+    expect(palmSignOutboxState.recoveryRows[0].message.includes('មិនទាន់បិទ')).toBe(!done);
+    if (done) expect(palmSignOutboxState.recoveryRows[0].message).toContain('✅ ZTO បញ្ជាក់ Sign រួច');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { PalmSignQueueButton } = await import('../../../../ZoeW/src/app/components/modals/PalmSignQueueModal');
+    const button = renderToStaticMarkup(createElement(PalmSignQueueButton));
+    expect(button).toContain('🗂️'); expect(button.includes('nav-bell-badge')).toBe(!done);
+    expect([...disk.rows]).toEqual(before); expect(requests).toHaveLength(asked); expect(closes()).toEqual([]);
+    if (!done) return;
+    network = async () => new Response('', { status: 503 });
+    await actOnQueuedSign(before[0][0], 'recover'); await outboxFinished(); await refreshPalmSignQueue();
+    expect(palmSignOutboxState.recoveryRows).toMatchObject([{ dismissed: true, signed: true, statusUnavailable: true }]);
+    expect(palmSignOutboxState.recoveryRows[0].message, 'ចម្លើយនៃការចុច «ពិនិត្យ» មិនត្រូវបាំង').toContain('ពិនិត្យ ZTO ថ្មីមិនបាន');
+    expect(bodies('receipt')).toHaveLength(sent); expect(closes()).toEqual([]);
 });
 
 it.each(['applied', 'failed', 'optimistic'] as const)('05 រួចរូបមិនត្រូវ៖ បើក App វិញ ហើយផ្ទៀងរូបក្រោយ · local ACK %s ដោយមិនផ្ញើ Sign', async localAck => {

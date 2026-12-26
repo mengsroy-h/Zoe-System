@@ -2658,6 +2658,9 @@
     "tools/audit-tools/zoew/tests/exchange-rate-unsaved.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/focus-sign-browser.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/ledger-rolled-ring.test.ts": {
       "policy": "zoew-self-verification"
     },

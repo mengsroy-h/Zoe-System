@@ -197,7 +197,7 @@ for (const d of DEVS) {
     });
     const ztoLogin = async () => {
         await drawer(s, 'API ស្វែងរកអតិថិជន'); await pinIfAsked(s); if (!await until(() => visible(s, 'lookupApiConfigModal'), 8000)) throw new Error('no ZTO settings ' + JSON.stringify([await layers(s), await msgs()]));
-        await p.fill('#ztoPalmUsernameInput', 'lab-operator'); await p.fill('#ztoPalmPasswordInput', 'lab-pass'); if (!await p.locator('#ztoPalmProxyKeyInput').isVisible()) await p.locator('details.lkp-proxy-key summary').tap(); await p.fill('#ztoPalmProxyKeyInput', PROXY_KEY); await tap(s, '.lkp-login-form button[type=submit]');
+        await p.fill('#ztoPalmUsernameInput', 'lab-operator'); await p.fill('#ztoPalmPasswordInput', 'lab-pass'); if (!await p.locator('#ztoPalmProxyKeyInput').isVisible()) { await p.locator('details.lkp-proxy-key summary').tap(); await sleep(500); } await p.fill('#ztoPalmProxyKeyInput', PROXY_KEY); await tap(s, '.lkp-login-form button[type=submit]');
         const text = await until(async () => { const t = await p.locator('.lookup-status').first().textContent(); return /✅|⚠️|មិន(?!បាច់)/.test(t) && !/កំពុង/.test(t) ? t : false; }, 20000); check(/✅/.test(String(text)), n('signed in to ZTO from the app'), [text, await msgs(), web.calls.slice(-4)]); await call(s, 'closeModal', 'lookupApiConfigModal'); await sleep(400);
     };
     const health = async () => { await call(s, 'openHealthCheck'); await until(() => visible(s, 'healthCheckModal'), 6000); await until(() => p.evaluate(() => { const b = document.getElementById('healthRecheckBtn'); return !!b && !b.disabled; }), 40000); await sleep(200); return p.evaluate(() => [...document.querySelectorAll('#healthCheckList > *')].map((x) => x.innerText.replace(/\s+/g, ' ').trim())); };

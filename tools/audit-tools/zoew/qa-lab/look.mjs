@@ -40,7 +40,7 @@ for (const d of ONLY) {
         await drawer(s, 'API ស្វែងរកអតិថិជន'); await pinIfAsked(s);
         if (!await until(() => visible(s, 'lookupApiConfigModal'), 8000)) throw new Error('no lookup window');
         await p.fill('#ztoPalmUsernameInput', 'lab-operator'); await p.fill('#ztoPalmPasswordInput', 'lab-pass');
-        if (!await p.locator('#ztoPalmProxyKeyInput').isVisible()) await p.locator('details.lkp-proxy-key summary').click(); await p.fill('#ztoPalmProxyKeyInput', PROXY_KEY); await tap(s, '.lkp-login-form button[type=submit]');
+        if (!await p.locator('#ztoPalmProxyKeyInput').isVisible()) { await p.locator('details.lkp-proxy-key summary').click(); await sleep(500); } await p.fill('#ztoPalmProxyKeyInput', PROXY_KEY); await tap(s, '.lkp-login-form button[type=submit]');
         check(await until(async () => /✅/.test(await p.locator('.lookup-status').first().textContent()), 15000), n('signed in to ZTO'), await p.locator('.lookup-status').first().textContent()); await call(s, 'closeModal', 'lookupApiConfigModal'); await sleep(300);
     });
     await step('show number with ZTO', async () => {

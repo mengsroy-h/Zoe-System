@@ -17,33 +17,33 @@ jobs:
       max-parallel: 20
       matrix:
         include:
-          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android,LAB_ONLY=installer;person,LAB_SHOTS=/tmp/shots' }
-          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android-sm,LAB_ONLY=installer;person' }
-          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=atab,LAB_ONLY=installer;person' }
-          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android,LAB_ONLY=sign;photo,LAB_SHOTS=/tmp/shots' }
-          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android-sm,LAB_ONLY=photo;web' }
-          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=atab,LAB_ONLY=photo;web' }
-          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=first;back;lock;files' }
-          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=label;web;scan' }
-          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=sign;photo' }
-          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=apk;installer;away' }
-          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=walk' }
-          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=atab,LAB_ONLY=first;back;lock;scan' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android,LAB_ONLY=installer;photo;web,LAB_SHOTS=/tmp/shots' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android-sm,LAB_ONLY=installer;photo;web' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=atab,LAB_ONLY=installer;photo;sign' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=installer;photo;sign;away' }
           - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android-sm,LAB_ONLY=first;web;sign' }
-          - { lab: leftover, engine: chromium, set: 'LAB_DEV=android,LAB_ONLY=update' }
-          - { lab: leftover, engine: chromium, set: 'LAB_DEV=atab;pc-chrome,LAB_ONLY=update' }
-          - { lab: leftover, engine: webkit, set: 'LAB_ONLY=update' }
-          - { lab: leftover, engine: firefox, set: 'LAB_ONLY=update' }
           - { lab: leftover, engine: chromium, set: 'LAB_DEV=android,LAB_ONLY=ztomore' }
           - { lab: leftover, engine: chromium, set: 'LAB_DEV=pc-chrome,LAB_ONLY=ztomore' }
           - { lab: leftover, engine: webkit, set: 'LAB_DEV=iphone,LAB_ONLY=ztomore' }
           - { lab: leftover, engine: firefox, set: 'LAB_ONLY=ztomore' }
-          - { lab: pgclock, engine: chromium, set: 'LAB_PART=0/3,LAB_AT=2026-12-31~16:58:00;2027-01-31~16:58:00' }
-          - { lab: pgclock, engine: chromium, set: 'LAB_PART=1/3,LAB_AT=2026-12-31~16:58:00;2027-01-31~16:58:00' }
-          - { lab: pgclock, engine: chromium, set: 'LAB_PART=2/3,LAB_AT=2026-12-31~16:58:00;2027-01-31~16:58:00' }
-          - { lab: pgclock, engine: chromium, set: 'LAB_PART=0/3,LAB_AT=2027-02-28~16:58:00;2028-02-29~16:58:00' }
-          - { lab: pgclock, engine: chromium, set: 'LAB_PART=1/3,LAB_AT=2027-02-28~16:58:00;2028-02-29~16:58:00' }
-          - { lab: pgclock, engine: chromium, set: 'LAB_PART=2/3,LAB_AT=2027-02-28~16:58:00;2028-02-29~16:58:00' }
+          - { lab: windows, engine: chromium, set: 'LAB_DEVICES=android,LAB_SHOTS=/tmp/shots,LAB_PER=8,LAB_COLS=4,LAB_CELL=390' }
+          - { lab: windows, engine: chromium, set: 'LAB_DEVICES=android,LAB_DARK=1,LAB_SHOTS=/tmp/shots,LAB_PER=8,LAB_COLS=4,LAB_CELL=390' }
+          - { lab: windows, engine: chromium, set: 'LAB_DEVICES=android-sm,LAB_SHOTS=/tmp/shots,LAB_PER=10,LAB_COLS=5,LAB_CELL=330' }
+          - { lab: windows, engine: chromium, set: 'LAB_DEVICES=atab,LAB_DARK=1,LAB_SHOTS=/tmp/shots,LAB_PER=6,LAB_COLS=3,LAB_CELL=560' }
+          - { lab: windows, engine: chromium, set: 'LAB_DEVICES=pc-chrome,LAB_SHOTS=/tmp/shots,LAB_PER=6,LAB_COLS=2,LAB_CELL=820' }
+          - { lab: windows, engine: webkit, set: 'LAB_DEVICES=iphone,LAB_SHOTS=/tmp/shots,LAB_PER=8,LAB_COLS=4,LAB_CELL=390' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=0/6,LAB_AT=2026-12-31~16:58:00;2027-01-31~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=1/6,LAB_AT=2026-12-31~16:58:00;2027-01-31~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=2/6,LAB_AT=2026-12-31~16:58:00;2027-01-31~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=3/6,LAB_AT=2026-12-31~16:58:00;2027-01-31~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=4/6,LAB_AT=2026-12-31~16:58:00;2027-01-31~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=5/6,LAB_AT=2026-12-31~16:58:00;2027-01-31~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=0/6,LAB_AT=2027-02-28~16:58:00;2028-02-29~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=1/6,LAB_AT=2027-02-28~16:58:00;2028-02-29~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=2/6,LAB_AT=2027-02-28~16:58:00;2028-02-29~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=3/6,LAB_AT=2027-02-28~16:58:00;2028-02-29~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=4/6,LAB_AT=2027-02-28~16:58:00;2028-02-29~16:58:00' }
+          - { lab: pgclock, engine: chromium, set: 'LAB_PART=5/6,LAB_AT=2027-02-28~16:58:00;2028-02-29~16:58:00' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

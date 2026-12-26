@@ -11,7 +11,7 @@ export function appLockClickIsExcusable(target) {
 
 export function setupAppLockAwayGuard() {
     document.addEventListener('click', (e) => {
-        if (appLockClickIsExcusable(e.target)) noteAppLockExcuse();
+        if (appLockClickIsExcusable(e.target)) noteAppLockExcuse((e.target as Element).matches('input[type="file"][capture]') ? 2 : 1);
     }, true);
     const filesChosen = (e: Event) => {
         if (e.target instanceof HTMLInputElement && e.target.type === 'file') endAppLockExcuse();

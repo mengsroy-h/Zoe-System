@@ -70,7 +70,7 @@ await step('the other device uses the shared ZTO sign-in', async () => {
     await call(b, 'switchAppPage', 'entry'); await sleep(400);
     zto.add('771300000104', { phone: '0777123123', cod: 4.75 });
     await drawer(b, 'API ស្វែងរកអតិថិជន'); console.log('  pin ' + await pinIfAsked(b)); await until(() => visible(b, 'lookupApiConfigModal'), 8000);
-    if (!await b.page.locator('#ztoPalmProxyKeyInput').isVisible()) await b.page.locator('details.lkp-proxy-key summary').click(); await b.page.fill('#ztoPalmProxyKeyInput', PROXY_KEY);
+    if (!await b.page.locator('#ztoPalmProxyKeyInput').isVisible()) { await b.page.locator('details.lkp-proxy-key summary').click(); await sleep(500); } await b.page.fill('#ztoPalmProxyKeyInput', PROXY_KEY);
     await tap(b, 'button:has-text("ប្រើ Login ZTO")'); const st = await until(async () => { const x = await b.page.locator('.lookup-status').first().textContent(); return !/កំពុង/.test(x) && x; }, 15000); ok(/✅/.test(String(st)), 'second device joins the sign-in of the shop', st); await pic('b shared', b);
     await call(b, 'closeModal', 'lookupApiConfigModal'); await sleep(400);
     await scan(b.page, '771300000104'); ok(await until(async () => (await queue(b)).some((r) => r[1] === 'found'), 15000), 'second device: phone and money found', [await queue(b), await modals(b.page)]); await importQueue(b);

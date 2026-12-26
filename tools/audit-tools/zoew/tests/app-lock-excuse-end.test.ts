@@ -3,6 +3,7 @@
  *    ផ្ទាំងស្កេនក្រយៅដៃ · ផ្ទាំងរើសឯកសារ។ សកម្មភាពដែលចប់ដោយគ្មានផ្ទាំងប្រព័ន្ធ (សិទ្ធិមានរួច) មុនកែ ទុកការលើកលែងដដែលដល់
  *    ៦០ វិនាទី ➜ បុគ្គលិកដាក់ App ចុះក្នុងពេលនោះ ហើយត្រឡប់មកវិញប៉ុន្មានម៉ោងក្រោយ App បើកដោយមិនសុំ PIN។
  *    ទិសផ្ទុយ ៖ ការចាកចេញ **ក្នុងពេល** សកម្មភាពកំពុងរង់ចាំ និងការខលដែលចុចខណៈកាមេរ៉ាកំពុងបើក នៅតែមិនចាក់សោ។
+ *    អេក្រង់ PIN បញ្ចប់ការលើកលែងទាំងអស់មុនវា (A985) · ការចុចថតរូបតែម្តងអាចចេញ ២ ដង ៖ សំណួរសិទ្ធិ រួច App កាមេរ៉ា (A986)។
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,7 +22,7 @@ vi.mock('../../../../ZoeW/src/services/scan-engine', async (orig) => ({ ...(awai
 import { setupAppLockAwayGuard } from '../../../../ZoeW/src/app/behaviors/app-lock-guard';
 import { scanState, securityState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
-import { noteAppLockAway, noteAppLockExcuse, relockAppAfterAway } from '../../../../ZoeW/src/features/app-lock';
+import { endAppLockExcuse, noteAppLockAway, noteAppLockExcuse, relockAppAfterAway } from '../../../../ZoeW/src/features/app-lock';
 import { biometricUnlockPin, isBiometricEnabled, startBiometricEnrollment } from '../../../../ZoeW/src/features/biometric';
 import { closeConfigQrScanner, openConfigQrScanner } from '../../../../ZoeW/src/features/config-qr';
 import { stopCurrentStream } from '../../../../ZoeW/src/features/daily-stats';
@@ -91,6 +92,24 @@ it('គ្មានសកម្មភាពពិសេស ➜ ចាក់ស�
     noteAppLockExcuse();
     expect(leaveAndReturn()).toBe(false);
     expect(leaveAndReturn()).toBe(true);
+});
+
+it('⛔ ការលើកលែងដែលកើតខណៈ App នៅពីក្រោយ (ទាញ APK ចប់) ➜ វាយ PIN រួច ចុច Home វិញ ➜ ចាក់សោ', () => {
+    noteAppLockAway();
+    noteAppLockExcuse();
+    relockAppAfterAway();
+    expect(securityState.appIsLocked).toBe(true);
+    unlocked();
+    expect(leaveAndReturn()).toBe(true);
+});
+
+it('ការលើកលែងដែលកើតមុនសញ្ញា «ត្រឡប់មក» របស់ការចេញដែលលើកលែងរួច (សិទ្ធិដំឡើង APK ➜ ផ្ទាំងដំឡើង) ➜ នៅដដែល', () => {
+    noteAppLockExcuse();
+    noteAppLockAway();
+    noteAppLockExcuse();
+    relockAppAfterAway();
+    expect(securityState.appIsLocked).toBe(false);
+    expect(leaveAndReturn()).toBe(false);
 });
 
 describe('កាមេរ៉ាទំព័រស្កេន', () => {
@@ -206,6 +225,59 @@ describe('រើសឯកសារ ឬរូប', () => {
             expect(leaveAndReturn()).toBe(true);
         });
     }
+
+    describe('ថតរូប (`capture`) ៖ សំណួរសិទ្ធិកាមេរ៉ា រួច App កាមេរ៉ា = ចេញ ២ ដងក្នុងការចុចតែម្តង', () => {
+        beforeEach(() => { input.setAttribute('capture', 'environment'); });
+
+        it('ទាំង ២ ដង ➜ មិនចាក់សោ · ដងទី ៣ ➜ ចាក់សោ', () => {
+            input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            expect([leaveAndReturn(), leaveAndReturn(), leaveAndReturn()]).toEqual([false, false, true]);
+        });
+
+        for (const end of ['change', 'cancel']) {
+            for (const trips of [1, 2]) {
+                it('⛔ ' + (end === 'change' ? 'ថតរួច' : 'បោះបង់') + ' ក្រោយចេញ ' + trips + ' ដង ➜ ការចាកចេញបន្ទាប់ចាក់សោ', () => {
+                    input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+                    for (let i = 0; i < trips; i++) expect(leaveAndReturn()).toBe(false);
+                    input.dispatchEvent(new Event(end, { bubbles: true }));
+                    expect(leaveAndReturn()).toBe(true);
+                });
+            }
+        }
+
+        it('⛔ នៅលើសំណួរសិទ្ធិយូរហួស ➜ ចាក់សោ ហើយការចាកចេញក្រោយ PIN ក៏ចាក់សោ', () => {
+            const clock = vi.spyOn(Date, 'now');
+            const start = 1_800_000_000_000;
+            clock.mockReturnValue(start);
+            input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            noteAppLockAway();
+            clock.mockReturnValue(start + 6 * 60000);
+            relockAppAfterAway();
+            expect(securityState.appIsLocked).toBe(true);
+            unlocked();
+            expect(leaveAndReturn()).toBe(true);
+        });
+
+        it('ទីតាំងថ្មីមកដល់ខណៈសំណួរសិទ្ធិកំពុងបើក (គ្មានត្រារបស់ខ្លួន) ➜ App កាមេរ៉ានៅតែមិនចាក់សោ', () => {
+            input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            noteAppLockAway();
+            endAppLockExcuse(0);
+            relockAppAfterAway();
+            expect(securityState.appIsLocked).toBe(false);
+            expect(leaveAndReturn()).toBe(false);
+        });
+
+        it('⛔ ការខលក្រោយនោះ ➜ លើកលែងតែម្តងដដែល', () => {
+            input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            noteAppLockExcuse();
+            expect([leaveAndReturn(), leaveAndReturn()]).toEqual([false, true]);
+        });
+    });
+
+    it('⛔ រើសពី Gallery (គ្មាន `capture`) ➜ លើកលែងតែម្តង', () => {
+        input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect([leaveAndReturn(), leaveAndReturn()]).toEqual([false, true]);
+    });
 
     it('ប្រអប់អក្សរធម្មតាផ្លាស់ប្តូរ ➜ មិនប៉ះការលើកលែងរបស់ការខល', () => {
         const text = document.body.appendChild(document.createElement('input'));

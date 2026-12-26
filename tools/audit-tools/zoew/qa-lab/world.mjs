@@ -38,8 +38,10 @@ export const zto = {
         if (arrivedAt) scans.push({ action: '3', siteCode: SITE, time: stamp(arrivedAt) });
         this.parcels.set(code, { phone, cod, dod, tab, isSign: 0, scans });
     },
-    sign(code, at = Date.now()) { const p = this.parcels.get(code); p.isSign = 1; p.tab = '5'; p.scans.push({ action: '5', siteCode: SITE, time: stamp(at) }); }
+    sign(code, at = Date.now()) { const p = this.parcels.get(code); p.isSign = 1; p.tab = '5'; p.scans.push({ action: '5', siteCode: SITE, time: stamp(at) }); },
+    scan(code, action, at = Date.now(), more = {}) { this.parcels.get(code).scans.push({ action, siteCode: SITE, time: stamp(at), ...more }); }   /* '-710' return · '2' sent out · '-582' problem with problemReason */
 };
+const SCAN_ACTION = { '03': '3', '05': '5', '02': '2', '-710': '-710', '30': '-582' };
 const ok = (result) => new Response(JSON.stringify({ status: true, statusCode: 'SYS000', result }), { headers: { 'Content-Type': 'application/json' } });
 async function fakeZto(href, init) {
     const url = new URL(href); const p = url.pathname;
@@ -58,6 +60,7 @@ async function fakeZto(href, init) {
         zto.tokens.set(token, SITE);
         return ok({ token, countryCode: 'KH', siteCode: SITE, siteName: 'សាខាសាក' });
     }
+    if (p === '/scan/get/order/detail') { const r = zto.parcels.get(String(body.billCode || '')); return new Response(JSON.stringify({ success: true, data: r ? { billCode: body.billCode, consigneePhone: r.phone, agentAmount: r.cod, fcAmount: r.dod, billStatus: r.tab, dispatchSiteCode: SITE } : null }), { headers: { 'Content-Type': 'application/json;charset=UTF-8' } }); }
     if (p === '/getUserInfo') return new Response(JSON.stringify({ success: true, data: { siteCode: SITE } }));
     if (p === '/zto/basic/v1/billInfoQuery') {
         const code = String(body.billCode || body.barcode || Object.values(body)[0] || '');
@@ -65,14 +68,15 @@ async function fakeZto(href, init) {
         return ok(row ? { billCode: code, consigneeMobile: row.phone, cod: String(row.cod), dod: String(row.dod) } : null);
     }
     if (p === '/scan/page/scan') {
-        const c = body.condition || {};
-        const codes = [...zto.parcels.keys()].filter((k) => zto.parcels.get(k).scans.some((s) => s.action === '3' && s.siteCode === c.scanSiteCode && s.time >= c.scanStartTime && s.time <= c.scanEndTime));
+        const c = body.condition || {}; const type = String(c.scanTypeCode || '03'); const only = Array.isArray(c.mailNos) && c.mailNos.length ? new Set(c.mailNos) : null; const found = [];
+        if (zto.listDown && zto.listDown.includes(type)) return new Response('<html>502</html>', { status: 502 });
+        for (const [k, r] of zto.parcels) { if (only && !only.has(k)) continue; for (const s of r.scans) if (s.action === SCAN_ACTION[type] && s.siteCode === c.scanSiteCode && s.time >= c.scanStartTime && s.time <= c.scanEndTime) { found.push([k, r, s]); if (type === '03') break; } }
         const size = Number(body.pageSize) || 20;
-        const result = codes.slice((body.pageNum - 1) * size, body.pageNum * size).map((k) => { const r = zto.parcels.get(k); return { scanBillCode: k, consigneeMobile: r.phone, agentAmount: r.cod, fcAmount: r.dod, scanTypeCode: '03', scanSiteCode: c.scanSiteCode, scanTime: r.scans.find((s) => s.action === '3').time }; });
-        return new Response(JSON.stringify({ success: true, data: { result, pageNum: body.pageNum, pageSize: size, pages: Math.ceil(codes.length / size), total: codes.length } }));
+        const result = found.slice((body.pageNum - 1) * size, body.pageNum * size).map(([k, r, s]) => ({ scanBillCode: k, consigneeMobile: r.phone, agentAmount: r.cod, fcAmount: r.dod, scanTypeCode: type, scanSiteCode: c.scanSiteCode, scanTime: s.time, ...(s.problemReason ? { problemReason: s.problemReason } : {}) }));
+        return new Response(JSON.stringify({ success: true, data: { result, pageNum: body.pageNum, pageSize: size, pages: Math.ceil(found.length / size), total: found.length } }), { headers: { 'Content-Type': 'application/json;charset=UTF-8' } });
     }
     if (p === '/zto/dispatch/v1/queryDispatchList') {
-        const tab = String(body.billStatus);
+        const tab = String(body.billStatus); if (zto.listDown && zto.listDown.includes('tab' + tab)) return new Response('<html>502</html>', { status: 502 });
         let codes = [...zto.parcels.keys()].filter((k) => zto.parcels.get(k).tab === tab);
         if (tab === '5') codes = codes.filter((k) => zto.parcels.get(k).scans.some((s) => s.action === '5' && s.time >= body.signSiteDateFrom && s.time <= body.signSiteDateTo));
         const size = Number(body.pageSize) || 20;
@@ -80,7 +84,7 @@ async function fakeZto(href, init) {
         return ok({ list, pageNum: body.pageNum, pageSize: size, pages: Math.ceil(codes.length / size), total: codes.length });
     }
     if (p === '/zto/locus/v1/queryTrackInfo') {
-        const code = String(body.mailNos); const r = zto.parcels.get(code);
+        const code = String(body.mailNos); const r = zto.parcels.get(code); if (zto.listDown && zto.listDown.includes('tracks') && (!zto.trackDown || zto.trackDown.includes(code))) return new Response('<html>502</html>', { status: 502 });
         return ok(r ? [{ mail: { mailNo: code, isSign: r.isSign }, tracks: r.scans.map((s) => ({ mailNo: code, actionName: 'scan', ...s })).sort((a, b) => b.time.localeCompare(a.time)) }] : []);
     }
     if (p === '/zto/basic/v2/newBusinessCheck') { const m = zto.warnings[String(body.scanType)]; return ok(m ? { message: m, whetherForce: false } : null); }
@@ -103,7 +107,7 @@ async function fakeZto(href, init) {
 
 // ── server store for the shared ZTO sign-in ──
 const blobs = new Map(); let etag = 0;
-const store = {
+export const blobStore = {
     async getWithMetadata(k) { const e = blobs.get(k); return e ? { data: e.value, etag: e.etag, metadata: {} } : null; },
     async get(k) { const e = blobs.get(k); return e ? e.value : null; },
     async set(k, value, o) { const e = blobs.get(k); if (o && o.onlyIfMatch && (!e || e.etag !== o.onlyIfMatch)) return { modified: false }; if (o && o.onlyIfNew && e) return { modified: false }; const t = '"e' + (++etag) + '"'; blobs.set(k, { value, etag: t }); return { modified: true, etag: t }; },
@@ -113,6 +117,23 @@ const BLOB_CONTEXT = Buffer.from(JSON.stringify({ url: 'https://blobs.netlify.te
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 export const world = { functionCalls: [], extra: new Map() };
+// the real ZTO Function on the simulated ZTO: the same for a Supabase shop and a Firebase shop. cookie: the shop's Argus Cookie lies in the server store; certs: what Google answers for the keys of the Firebase sign-in
+export function useZto(env = {}, { cookie = false, certs = null } = {}) {
+    Object.assign(process.env, { ZTO_PROXY_KEY: PROXY_KEY, ZTO_PALM_SESSION_SECRET: 'synthetic-lab-session-secret-at-least-32-characters', ZTO_PALM_SIGN_KEY: 'synthetic-palm-sign-key', ZTO_PALM_PASSWORD_KEY: 'zoew-test-aes-16' }, env);
+    if (cookie) Object.assign(process.env, { ZTO_FIELD_SIGNED: 'billStatus', ZTO_SIGNED_VALUES: '5', ZTO_DETAIL_BRANCH_PATHS: 'dispatchSiteCode' });   /* as docs/zoew/ZTO-SETUP-KH.md says */
+    if (cookie) blobs.set('cookie', { value: 'BOS-MAN-SESSION=labsessionlabsession; lang=km', etag: '"c1"' });
+    globalThis.fetch = (u, init) => { const href = String(u && u.url ? u.url : u); if (certs && /\/x509\/securetoken@system/.test(href)) return Promise.resolve(new Response(JSON.stringify(certs), { headers: { 'Content-Type': 'application/json' } })); return /ztoglobal\.(com|net)|aliyuncs\.com/.test(href) ? fakeZto(href, init) : realFetch(u, init); };
+    fn.setBlobsModuleForTests({ connectLambda() {}, getStore: () => blobStore });
+    if (fn.resetCachesForTests) fn.resetCachesForTests();
+}
+export async function ztoHandle(req, res, u, body) {
+    const q = Object.fromEntries(u.searchParams); const headers = world.injectKey ? { ...req.headers, 'x-zoe-proxy-key': PROXY_KEY } : req.headers;
+    world.functionCalls.push({ q, method: req.method, at: Date.now() });
+    try {
+        const r = await fn.handler({ httpMethod: req.method, headers, queryStringParameters: q, body: body || null, blobs: BLOB_CONTEXT });
+        res.writeHead(r.statusCode, r.headers); res.end(r.body); world.functionCalls[world.functionCalls.length - 1].status = r.statusCode; if (world.keepAnswers) world.keepAnswers.push([q, r.statusCode, String(r.body).slice(0, 1500)]);
+    } catch (e) { console.log('!! function threw ' + e.stack); res.writeHead(500); res.end('{}'); }
+}
 
 async function liveUpdates(rest, fake, listener) {
     const { WebSocketServer } = createRequire(path.join(APP, 'package.json'))('ws'); const wss = new WebSocketServer({ noServer: true }); const open = new Set(); let down = false;
@@ -150,13 +171,8 @@ export async function startWorld({ identity = 'optional' } = {}) {
         fake.addUser(u + '@users.zoew.invalid', 'pass-' + u + '-1', uid);
     }
     const SB_KEY = 'sb_publishable_' + 'lab'.repeat(10);
-    Object.assign(process.env, { ZTO_PROXY_KEY: PROXY_KEY, ZTO_PALM_SESSION_SECRET: 'synthetic-lab-session-secret-at-least-32-characters', ZTO_PALM_SIGN_KEY: 'synthetic-palm-sign-key',
-        ZTO_PALM_PASSWORD_KEY: 'zoew-test-aes-16', SUPABASE_URL: fake.url, SUPABASE_PUBLISHABLE_KEY: SB_KEY });
+    useZto({ SUPABASE_URL: fake.url, SUPABASE_PUBLISHABLE_KEY: SB_KEY }, { cookie: world.cookie === true });
     if (identity === 'off') delete process.env.ZTO_DETAIL_IDENTITY; else process.env.ZTO_DETAIL_IDENTITY = identity;
-    globalThis.fetch = (u, init) => { const href = String(u && u.url ? u.url : u); return /ztoglobal\.(com|net)|aliyuncs\.com/.test(href) ? fakeZto(href, init) : realFetch(u, init); };
-    fn.setBlobsModuleForTests({ connectLambda() {}, getStore: () => store });
-    if (fn.resetCachesForTests) fn.resetCachesForTests();
-
     const server = http.createServer(async (req, res) => {
         if (world.offline) { req.socket.destroy(); return; }
         const u = new URL(req.url, 'http://127.0.0.1');
@@ -164,14 +180,10 @@ export async function startWorld({ identity = 'optional' } = {}) {
         const body = Buffer.concat(chunks).toString('utf8');
         if (u.search.includes('zoe-route=1')) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ v: 1, route: 'netlify' })); return; }
         if (u.pathname === '/.netlify/functions/zto-order-detail') {
-            const q = Object.fromEntries(u.searchParams);
-            world.functionCalls.push({ q, method: req.method, at: Date.now() });
-            try {
-                const r = await fn.handler({ httpMethod: req.method, headers: req.headers, queryStringParameters: q, body: body || null, blobs: BLOB_CONTEXT });
-                res.writeHead(r.statusCode, r.headers); res.end(r.body);
-            } catch (e) { console.log('!! function threw ' + e.stack); res.writeHead(500); res.end('{}'); }
+            await ztoHandle(req, res, u, body);
             return;
         }
+        if (world.restoreProof && u.pathname === '/.netlify/functions/zto-restore-proof') { await world.restoreProof(req, res, u, body); return; }
         if (u.pathname.startsWith('/.netlify/')) { res.writeHead(404); res.end('{}'); return; }
         if (u.pathname === '/license-verify.js') { res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-cache' }); res.end(LICENSE_STUB); return; }
         const base = world.dist || DIST;

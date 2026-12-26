@@ -38,6 +38,7 @@ export async function startFire() {
     const server = http.createServer((req, res) => {
         const u = new URL(req.url, 'http://127.0.0.1');
         if (u.pathname === '/license-verify.js') { res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-cache' }); res.end(LICENSE_STUB); return; }
+        const special = u.pathname === '/.netlify/functions/zto-order-detail' ? fire.netlify : u.pathname === '/.netlify/functions/zto-restore-proof' ? fire.restoreProof : null; if (special) { const chunks = []; req.on('data', (x) => chunks.push(x)); req.on('end', () => special(req, res, u, Buffer.concat(chunks).toString('utf8'))); return; }
         if (u.pathname.startsWith('/.netlify/')) { res.writeHead(404); res.end('{}'); return; }
         let f = path.join(DIST, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
         if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(DIST, 'index.html');
@@ -53,7 +54,8 @@ export async function stopFire() { await saveAllFunctions(); fire.server.close()
 
 function token(uid, email) {
     const b = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'); const now = Math.floor(Date.now() / 1000);
-    return b({ alg: 'none', typ: 'JWT' }) + '.' + b({ iss: 'https://securetoken.google.com/' + fire.PROJECT, aud: fire.PROJECT, auth_time: now, user_id: uid, sub: uid, iat: now, exp: now + 3600, email, email_verified: false, firebase: { identities: { email: [email] }, sign_in_provider: 'password' } }) + '.';
+    const text = b(fire.key ? { alg: 'RS256', typ: 'JWT', kid: fire.kid || 'lab-kid' } : { alg: 'none', typ: 'JWT' }) + '.' + b({ iss: 'https://securetoken.google.com/' + fire.PROJECT, aud: fire.PROJECT, auth_time: now, user_id: uid, sub: uid, iat: now, exp: now + 3600, email, email_verified: false, firebase: { identities: { email: [email] }, sign_in_provider: 'password' } });
+    return text + '.' + (fire.key ? crypto.sign('RSA-SHA256', Buffer.from(text), fire.key).toString('base64url') : '');
 }
 export async function fireDevice(devName, { user = 'sokha', dark = false, storage = {}, init, login = true, routes, prepare, sw = 'block' } = {}) {
     const d = DEV[devName]; const br = await browserOf(d.b);
@@ -65,7 +67,7 @@ export async function fireDevice(devName, { user = 'sokha', dark = false, storag
     page.on('console', (m) => { if (m.type() === 'error') s.logs.push(m.text().slice(0, 300)); });
     page.on('dialog', async (x) => { s.dialogs.push(x.type() + ':' + x.message()); try { if (s.accept) await x.accept(); else await x.dismiss(); } catch {} });
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS' };
-    const uid = 'lab-' + user, email = user + '@zoew1.com';
+    const uid = 'lab-' + user, email = user + '@' + (fire.domain || 'zoew1.com');
     await ctx.route('**', async (r) => {
         const u = r.request().url();
         if (await serveFont(r, u)) return;

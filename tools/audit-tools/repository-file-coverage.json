@@ -2736,6 +2736,9 @@
     "tools/audit-tools/zoew/tests/view-refresh.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/sheet-import-drop.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/sheet-import-session.test.tsx": {
       "policy": "zoew-self-verification"
     },

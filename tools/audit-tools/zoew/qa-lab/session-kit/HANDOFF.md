@@ -28,8 +28,8 @@ It rebuilds scripts, worktrees `pr510` · `mt` · `chk` · `mt2`, packages, font
 
 | What | Value |
 |---|---|
-| PR 510 head | **`@@HEAD@@`** = A984 (the commit before it, `0290503`, was green in all 4 workflows: Audit 5/5 shards, Android build check, Registration Auth, F03) |
-| CI of `@@HEAD@@` | started at the push; **read it first** (≈ 25 min per run) |
+| PR 510 head | **`59ed447`** = A984 (the commit before it, `0290503`, was green in all 4 workflows: Audit 5/5 shards, Android build check, Registration Auth, F03) |
+| CI of `59ed447` | started at the push; **read it first** (≈ 25 min per run) |
 | Versions | ZoeW `2.50.301` / `zoew-v565` · ZoeKeyGen `2.25.5` / `zoekeygen-v177`. `main` = `fbd944f` (2.50.300 / `zoew-v564`, 2.25.4 / `zoekeygen-v176`), already inside the PR branch |
 | Findings | A858–A984 fixed, each in `docs/HISTORY.md`; **next free id A985** |
 | Manual steps of the PR | no database rules, no SQL. A977 and A982 change a Function (Netlify + Supabase Edge bundle), deployed automatically at the merge. A961 changes Java ➜ a **new APK** must be installed |

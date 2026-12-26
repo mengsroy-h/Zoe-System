@@ -183,11 +183,11 @@ it('a closed group shows ⏳🔄 on its ▼ button while a restore inside it is 
     const button = () => rows()[0].querySelector<HTMLButtonElement>('.trash-expand-btn')!;
     expect(rows()).toHaveLength(1);
     expect(button().textContent).toBe('⏳🔄 ▼ 2');
-    expect(button().classList.contains('is-half')).toBe(true);
+    expect(button().classList.contains('trash-half-group')).toBe(true);
     expect(button().title).toBe('មានការស្តារមិនទាន់ចប់ — ចុចដើម្បីបង្ហាញ');
     step(() => { button().click(); });
     expect(button().textContent).toBe('▲ 2');
-    expect(button().classList.contains('is-half')).toBe(false);
+    expect(button().classList.contains('trash-half-group')).toBe(false);
     const marks = Array.from(document.querySelectorAll('.trash-sub-row .trash-restore-btn')).map(node => node.textContent);
     expect(marks.sort()).toEqual(['⏳🔄', '🔄'].sort());
 });
@@ -195,7 +195,7 @@ it('a closed group shows ⏳🔄 on its ▼ button while a restore inside it is 
 it('a closed group without an unfinished restore, or whose claim is locked by ZTO, keeps a plain ▼ button', () => {
     show([source('remove', 'one'), source('remove', 'two')]);
     expect(rows()[0].querySelector('.trash-expand-btn')!.textContent).toBe('▼ 2');
-    expect(rows()[0].querySelector('.trash-expand-btn')!.classList.contains('is-half')).toBe(false);
+    expect(rows()[0].querySelector('.trash-expand-btn')!.classList.contains('trash-half-group')).toBe(false);
     show([{ ...source('remove', 'one'), ztoTerminalDecision: 'returned', restoreClaim: { token: 'attempt', targetId: 'target', claimedAt: NOW } }, source('remove', 'two')]);
     for (const node of Array.from(document.querySelectorAll('.trash-expand-btn'))) expect(node.textContent).not.toContain('⏳');
 });

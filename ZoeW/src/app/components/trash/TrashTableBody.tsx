@@ -47,7 +47,7 @@ function GroupRow({ row }: { row: TrashRowModel }) {
             <td style={{ textAlign: 'center' }}>
                 {row.singleId
                     ? <RowActions id={row.singleId} restoreBlock={row.singleBlock} restoreExplain={row.singleExplain} restoreHalf={row.singleHalf} busy={row.singleBusy} />
-                    : <button className={row.groupHalf && !row.expanded ? 'btn-sm trash-expand-btn is-half' : 'btn-sm trash-expand-btn'}
+                    : <button className={row.groupHalf && !row.expanded ? 'btn-sm trash-expand-btn trash-half-group' : 'btn-sm trash-expand-btn'}
                         title={row.groupHalf && !row.expanded ? 'មានការស្តារមិនទាន់ចប់ — ចុចដើម្បីបង្ហាញ' : 'បង្ហាញធាតុនីមួយៗ'}
                         onClick={onAct('toggleTrashGroup', { args: [row.key] })}>{row.groupHalf && !row.expanded ? '⏳🔄 ' : ''}{row.expanded ? '▲' : '▼'} {row.itemCount}</button>}
             </td>

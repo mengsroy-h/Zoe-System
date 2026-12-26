@@ -1262,7 +1262,7 @@ html.ios-scroll-edge .side-drawer {
 }
 
 .trash-restore-btn.is-half,
-.trash-expand-btn.is-half {
+.trash-half-group {
     outline: 2px solid var(--action-warning);
     outline-offset: 1px;
 }

@@ -1,0 +1,8 @@
+vt chromium LAB_FILES=modal-nested-scroll-browser.test.ts
+vt chromium LAB_FILES=modal-nested-scroll-browser.test.ts,LAB_OLD=ZoeW/src/app/components/modals/ConfigQrScanModal.tsx
+vt chromium LAB_FILES=connection-browser-boundaries.test.ts;focus-sign-browser.test.ts;history-reading-place-browser.test.ts;license-seat-idb.test.ts;list-text-fit-browser.test.ts;queued-sign-photo-layout.test.ts;second-tap-browser.test.ts
+droid chromium LAB_DEVICES=android-sm,LAB_ONLY=web
+droid chromium LAB_BACKEND=firebase,LAB_DEVICES=android-sm,LAB_ONLY=first;web;sign
+cookiehealth chromium LAB_DEVICES=android,LAB_SHOTS=/tmp/shots,LAB_PER=8,LAB_COLS=4,LAB_CELL=390
+windows chromium LAB_DEVICES=pc-chrome,LAB_DARK=1,LAB_SHOTS=/tmp/shots,LAB_PER=6,LAB_COLS=2,LAB_CELL=820
+camera chromium

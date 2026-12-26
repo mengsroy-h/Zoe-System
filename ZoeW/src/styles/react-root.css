@@ -1219,7 +1219,7 @@ html.ios-scroll-edge .side-drawer {
 #palmSignQueueModal p { white-space: pre-wrap; line-height: 1.6; }
 #palmSignQueueModal .modal-btns { flex-wrap: wrap; }
 #palmSignQueueModal h3 { margin-bottom: 16px; text-align: center; }
-#palmSignQueueModal .sign-queue-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: var(--radius-lg); background: var(--body-bg); }
+#palmSignQueueModal .sign-queue-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; padding: 4px; border-radius: var(--radius-lg); background: var(--body-bg); }
 #palmSignQueueModal .sign-queue-tabs button { min-height: 46px; padding: 8px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); font-size: calc(13 * var(--fs-unit)); font-weight: 700; cursor: pointer; }
 #palmSignQueueModal .sign-queue-tabs button[aria-pressed="true"] { background: var(--card-bg); color: var(--action-primary); border-color: var(--border-color); box-shadow: var(--shadow-sm); }
 #palmSignQueueModal .palm-sign-code,

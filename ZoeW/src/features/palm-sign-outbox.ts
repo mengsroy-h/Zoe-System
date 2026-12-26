@@ -11,7 +11,7 @@ import { getLookupApiConfig } from './lookup-config';
 import { lookupApiIsPalm } from './customer-table-prefetch';
 import { noteZtoPalmSessionRejected } from './zto-palm-login';
 import { dbOp, fetchWithTimeout } from '../services/network';
-import { endpoint, failureMessage, headersFor, palmSignConfigKey, palmSignConnectionKey, palmSignConnectionKeyNow, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
+import { PALM_KEY_REFUSED_TEXT, endpoint, failureMessage, headersFor, palmKeyRefused, palmSignConfigKey, palmSignConnectionKey, palmSignConnectionKeyNow, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
 import { addSignJob, listSignJobs, openSignJob, PALM_RESERVATION_PROTOCOL, replaceSignJob, sealSignJob, SIGN_OUTBOX_LEASE_MS, signOutboxActivity, type SignJob, type SignRecoveryCheck, type StoredSignJob } from '../services/palm-sign-outbox-store';
 import type { LifecycleScope } from '../app/lifecycle/scope';
 import { askInApp } from '../ui/ask';
@@ -250,6 +250,7 @@ function manualReviewMessage(reason: string) {
         different_request: 'Barcode នេះមានការងារសំណើផ្សេងដែលត្រូវផ្ទៀងជាមុន។',
         unsupported_photo: 'ទម្រង់ចម្លើយរូបពី ZTO មិនទាន់អាចផ្ទៀងដោយស្វ័យប្រវត្តិ។',
         server_unavailable: 'មិនទាន់អានស្ថានភាពសំណើដើមពី Server បាន។',
+        key_refused: PALM_KEY_REFUSED_TEXT,
         parent_unavailable: 'មិនមានកញ្ចប់សកម្មដែលត្រូវនឹងការងារដើមសម្រាប់បន្ត។'
     };
     return '⚠️ ' + (reasons[reason] || 'ត្រូវផ្ទៀងការងារ និងរូបដើមក្នុង ZTO ដោយដៃ។') + ' រូបដើមនៅរក្សាទុក; អាចចុចពិនិត្យស្ថានភាពឡើងវិញ។';
@@ -711,7 +712,7 @@ async function processJob(op: NonNullable<ReturnType<typeof context>>, value: St
         } else if (out.body?.code === 'ZTO_PALM_SIGN_RETRY_LATER' && out.body.barcode === job.code && out.body.retryable === true) {
             await updateJob(op, value, { phase: 'checking', message: '⏳ ZTO ឆ្លើយយឺត · Sign មិនទាន់ផ្ញើ · App ផ្ញើម្ដងទៀតដោយស្វ័យប្រវត្តិ; រូបនៅរក្សាទុក' }, Date.now() + 15000);
         } else if (out.body?.uncertain || !out.body?.code || out.res.status >= 500 && out.body?.code !== 'ZTO_PALM_SIGN_PHOTO_REJECTED') {
-            await waitForPhoto(op, value, value.job.scanCompleted ? '✅ Sign រួច · ⏳ មិនទាន់ផ្ទៀងរូបដើម; រូបនៅរក្សាទុក' : '⏳ រង់ចាំផ្ទៀង ZTO · មិនទាន់បញ្ជាក់ Sign');
+            await waitForPhoto(op, value, value.job.scanCompleted ? '✅ Sign រួច · ⏳ មិនទាន់ផ្ទៀងរូបដើម; រូបនៅរក្សាទុក' : palmKeyRefused(out) ? '⚠️ ' + PALM_KEY_REFUSED_TEXT : '⏳ រង់ចាំផ្ទៀង ZTO · មិនទាន់បញ្ជាក់ Sign');
         } else {
             const code = out.body.code;
             refused(code, out.body.reason);
@@ -755,7 +756,7 @@ async function publish(op: ConnectionView, loaded?: Awaited<ReturnType<typeof re
     }
     palmSignOutboxState.owner = op.owner;
     palmSignOutboxState.unreadable = unreadable;
-    palmSignOutboxState.message = (malformed ? '⚠️ ការងារ Sign ' + String(malformed).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]) + ' បង្ហាញមិនបាន (ទម្រង់មិនស្គាល់)។ ទិន្នន័យនៅរក្សាទុក។ ' : '') + (unreadable ? '⚠️ ការងារ Sign ' + String(unreadable).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]) + ' អានមិនបានដោយ PIN បច្ចុប្បន្ន (ឧ. ក្រោយប្តូរ PIN)។ ទិន្នន័យអ៊ិនគ្រីបនៅរក្សាទុក។ សូមប្រើ PIN ដើមដើម្បីអានរូប ហើយកុំលុបទិន្នន័យ App។' : '');
+    palmSignOutboxState.message = (malformed ? '⚠️ ការងារ Sign ' + String(malformed).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]) + ' បង្ហាញមិនបាន (ទម្រង់មិនស្គាល់)។ ទិន្នន័យនៅរក្សាទុក។ ' : '') + (unreadable ? '⚠️ ការងារ Sign ' + String(unreadable).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]) + ' អានមិនបានដោយ PIN បច្ចុប្បន្ន (ឧ. ក្រោយ «ភ្លេច PIN?»)។ ទិន្នន័យអ៊ិនគ្រីបនៅរក្សាទុក។ សូមប្រើ PIN ដើមដើម្បីអានរូប ហើយកុំលុបទិន្នន័យ App។' : '');
     palmSignOutboxState.rows = views.filter(row => !row.recovery);
     palmSignOutboxState.recoveryRows = views.filter(row => row.recovery);
 }
@@ -773,7 +774,7 @@ function signQueueView(op: ConnectionView, row: StoredSignJob['row'], job: SignJ
         recoveryContinuation: !job.restartIntent?.pending && !!job.recovery && !!job.recoveryCheck?.continuation && !signedEvidence(job),
         continuationAllowed: job.continuationAllowed === true && !job.refreshStage,
         verificationRequired: job.verificationRequired, manualReviewReason: job.manualReviewReason,
-        message: sameConnection(job, op) ? unverifiedOpen ? UNVERIFIED_OPEN_SIGN_TEXT : settled && job.message === UNVERIFIED_OPEN_SIGN_TEXT ? SIGNED_RETAINED_TEXT : job.message : '⚠️ ការភ្ជាប់ ZTO ប្រែ។ សូមស្តារការភ្ជាប់ដើមដើម្បីបន្ត Sign។',
+        message: sameConnection(job, op) ? unverifiedOpen ? UNVERIFIED_OPEN_SIGN_TEXT : settled && job.message === UNVERIFIED_OPEN_SIGN_TEXT ? SIGNED_RETAINED_TEXT : job.message : '⚠️ ការភ្ជាប់ ZTO ប្រែ (សោភ្ជាប់ ឬសាខាមិនដូចពេល Sign)។ ស្តារការភ្ជាប់ដើម ➜ Sign បន្តដោយខ្លួនឯង។ ស្តារមិនបាន ➜ លុបការងារនេះ រួច Sign ថ្មី។',
         warning: job.recovery && unverifiedOpen ? UNVERIFIED_OPEN_SIGN_TEXT : !job.recovery && job.warningToken && job.manualReviewReason !== 'parent_in_trash' ? job.message : '', busy: pendingDeadline(row.leaseUntil, Date.now(), SIGN_OUTBOX_LEASE_MS) || busyActions.has(row.id) || activeJobs.has(row.id) });
 }
 
@@ -991,7 +992,7 @@ async function inspectRecovery(op: NonNullable<ReturnType<typeof context>>, valu
     } catch {}
     if (!op.current()) return check;
     check.reason = manualReview(out, value.job) ? out.body.reason : out.body?.requestId && out.body.requestId !== job.requestId ? 'different_request'
-        : out.res.status >= 500 ? 'server_unavailable' : check.photoVerified ? undefined : 'photo_unverified';
+        : palmKeyRefused(out) ? 'key_refused' : out.res.status >= 500 || !out.res.ok && !out.body?.code ? 'server_unavailable' : check.photoVerified ? undefined : 'photo_unverified';
     const heldOwner = !job.everReserved || !!job.reservationOwner && !!job.reservationToken;
     const ready = reservationReady(out, value.job);
     const blocked = manualReview(out, value.job) && out.body.reason === 'blocked' && out.body.continuationAllowed === true && reservationBinding(out.body, value.job);
@@ -1224,11 +1225,17 @@ export async function discardUnreadablePalmSignJobs() {
         op = await connectionView(local);
         if (!op?.current()) return;
         const targets = [];
+        let inUse = false;
         for (const row of await listSignJobs(op.owner)) {
-            if (activeJobs.has(row.id) || busyActions.has(row.id) || pendingDeadline(row.leaseUntil, Date.now(), SIGN_OUTBOX_LEASE_MS)) continue;
-            try { await openSignJob(row, op.key); } catch (error) { if (!signJobShapeError(error)) targets.push(row); }
+            try { await openSignJob(row, op.key); continue; } catch (error) { if (signJobShapeError(error)) continue; }
+            if (activeJobs.has(row.id) || busyActions.has(row.id) || pendingDeadline(row.leaseUntil, Date.now(), SIGN_OUTBOX_LEASE_MS)) inUse = true;
+            else targets.push(row);
         }
-        if (!targets.length || !op.current()) return;
+        if (!op.current()) return;
+        if (!targets.length) {
+            if (inUse) showToast('⏳ ការងារ Sign នេះទើបប្រើហើយ។ សូមចុចម្ដងទៀតក្រោយ ២ នាទី។');
+            return;
+        }
         const count = String(targets.length).replace(/\d/g, (digit) => '០១២៣៤៥៦៧៨៩'[Number(digit)]);
         if (!await askInApp('លុបការងារ Sign ' + count + ' ដែល PIN បច្ចុប្បន្នអានមិនបាន អចិន្ត្រៃយ៍?\n\nរូប និងការងារទាំងនេះនឹងអានមិនបានទៀតទេ ទោះប្រើ PIN ដើមវិញ។ ការងារដែលអានបាន និងស្ថានភាពកញ្ចប់មិនប៉ះពាល់។', '🗑️ លុបអចិន្ត្រៃយ៍', () => !!op?.current())) return;
         let removed = 0;

@@ -59,10 +59,13 @@ it('កញ្ចប់នីមួយៗបង្ហាញស្ថានភា�
     });
     expect(states()).toEqual({
         W1: ['⏳ រង់ចាំស្កេន', 'is-wait', false], W2: ['🚚 ចែកចាយរួច · ⏳ រង់ចាំស្កេន', 'is-wait', false],
-        W3: ['⏳ កំពុងពិនិត្យ ZTO…', 'is-ready', true], W4: ['✅ បានស្កេន', 'is-ready', true], OK1: ['✅ រួចរាល់ Sign', 'is-ok', true], D1: ['⏳ កំពុងចែកចាយក្នុង ZTO…', 'is-ready', true],
+        W3: ['⚠️ មិនទាន់ពិនិត្យ ZTO — ចុច «🔄 ពិនិត្យស្ថានភាព ZTO»', 'is-warn', true], W4: ['✅ បានស្កេន', 'is-ready', true], OK1: ['✅ រួចរាល់ Sign', 'is-ok', true], D1: ['⏳ កំពុងចែកចាយក្នុង ZTO…', 'is-ready', true],
         D2: ['ZTO បដិសេធ', 'is-error', true], D3: ['មិនទាន់ដឹង', 'is-warn', true], Q1: ['ក្នុងជួរ', 'is-warn', false], U1: ['មិនដឹងលទ្ធផល', 'is-warn', false],
         S1: ['Sign រួច', 'is-ok', false], S2: ['មិនទាន់កត់', 'is-warn', false], S3: ['Sign នៅ ZTO', 'is-ok', false], F1: ['រក្សាទុកមិនបាន', 'is-error', true]
     });
+    step(() => { palmSignState.checking = true; });
+    expect(states().W3, 'កំពុងពិនិត្យពិត (A981)').toEqual(['⏳ កំពុងពិនិត្យ ZTO…', 'is-ready', true]);
+    step(() => { palmSignState.checking = false; });
     expect(all('.palm-sign-list-head')[0].textContent).toBe('📦 កញ្ចប់ 14 📷 បានស្កេន 12/14');
     expect([button('✍️ Sign')!.textContent, button('✍️ Sign')!.disabled]).toEqual(['✍️ Sign (2)', false]);
     expect(palmSignReadyCodes(), 'ច្បាប់ដែលផ្ញើពិត ដូចចំនួនលើប៊ូតុង').toEqual(['OK1', 'F1']);
@@ -166,7 +169,7 @@ describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង
         expect(prevented).toBe(true);
         expect([palmSignState.photos, palmSignState.selectedCodes]).toEqual([{ B: PHOTO }, ['B']]);
         expect((byId('palmSignBarcode') as HTMLInputElement).value, 'វាលទទេសម្រាប់កញ្ចប់បន្ទាប់').toBe('');
-        expect(states().B[0]).toBe('⏳ កំពុងពិនិត្យ ZTO…');
+        expect(states().B[0]).toBe('⚠️ មិនទាន់ពិនិត្យ ZTO — ចុច «🔄 ពិនិត្យស្ថានភាព ZTO»');
     });
 
     it('អក្សរធម្មតា ឬវាលទទេ + Enter ➜ មិនថតរូប · កំពុងថត ➜ មិនថតស្ទួន ហើយវាលទទួលកញ្ចប់បន្ទាប់បាន (A862)', async () => {
@@ -297,6 +300,25 @@ it('ផ្ទាំង «ការងារ Sign» ៖ ផ្ទាំង «រ�
         securityState.appIsLocked = false;
         Object.assign(palmSignOutboxState, { rows: [], recoveryRows: [] });
     }
+});
+
+it('ផ្ទាំង «ការងារ Sign» ៖ គ្មានកញ្ចប់ ➜ គ្មានឆ្នូតទទេ · មានតែការងារដែលអានមិនបាន ➜ មិនប្រាប់ថា «គ្មានការងារ»', () => {
+    unmount();
+    const job = { id: 'job-W1', code: 'W1', message: 'សារ W1', warning: false, phase: 'action' };
+    const seen = () => [document.querySelectorAll('#palmSignQueueModal .sign-queue-tabs').length, document.querySelectorAll('#palmSignQueueModal .sign-queue-tabs button').length,
+        document.querySelector('#palmSignQueueModal .sign-queue-empty')?.textContent || '', document.querySelector('#palmSignQueueModal [role="alert"]')?.textContent || ''];
+    Object.assign(palmSignOutboxState, { rows: [], recoveryRows: [], message: '', unreadable: 0 });
+    uiState.modalDisplay = { ...uiState.modalDisplay, palmSignQueueModal: 'flex' };
+    try {
+        mount(<PalmSignQueueModal />);
+        expect(seen()).toEqual([0, 0, 'គ្មានការងារ Sign រង់ចាំ។', '']);
+        step(() => Object.assign(palmSignOutboxState, { message: '⚠️ អានមិនបាន ២', unreadable: 2 }));
+        expect(seen()).toEqual([0, 0, '', '⚠️ អានមិនបាន ២']);
+        step(() => Object.assign(palmSignOutboxState, { rows: [job] }));
+        expect(seen()).toEqual([1, 1, '', '⚠️ អានមិនបាន ២']);
+        step(() => Object.assign(palmSignOutboxState, { rows: [], recoveryRows: [{ ...job, recovery: true }], message: '', unreadable: 0 }));
+        expect(seen()).toEqual([1, 1, '', '']);
+    } finally { Object.assign(palmSignOutboxState, { rows: [], recoveryRows: [], message: '', unreadable: 0 }); }
 });
 
 it('ជួរកំពុងសរសេរ ៖ កញ្ចប់ដែលចូលជួរ Sign រួច ➜ មិនប្រាប់ឲ្យរង់ចាំ · កញ្ចប់មិនទាន់ Sign ➜ ប្រាប់', () => {

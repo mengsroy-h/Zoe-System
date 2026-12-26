@@ -1,5 +1,6 @@
 import { refreshPalmSignMode } from './zto-palm-sign';
 import { fieldChecked, fieldValue, setFieldChecked, setFieldValue } from '../app/refs';
+import { modalIsOpen } from '../core/modals';
 import { viewState } from '../core/view-state';
 import { firebaseState, securityState } from '../core/state';
 import { sameShop, shopOwnsSetting, shopScope } from '../core/shop-scope';
@@ -8,7 +9,7 @@ import { LOOKUP_TEST_TIMEOUT_MS, ZTO_TEST_TIMEOUT_MS } from './auto-lookup';
 import { clearCustomerDataTableCache, prefetchCustomerDataTableRowsIfConfigured } from './customer-table';
 import { lookupApiIsPalm, lookupApiIsZto } from './customer-table-prefetch';
 import { addPalmSessionHeader, addZtoIdentityHeader, lookupApiIsAppsScript, lookupApiSendsHeader } from './lookup-api';
-import { PALM_CONFIG_FIELDS, refreshZtoPalmLogin } from './zto-palm-login';
+import { PALM_CONFIG_FIELDS, PALM_PROXY_KEY_ASK, refreshZtoPalmLogin } from './zto-palm-login';
 import { refreshZtoListSyncUi } from './zto-list-sync';
 import { restoreScanQueue } from './scan-queue';
 import { clearZtoPickupStatusStore, refreshZtoAutoCloseUi } from './zto-status';
@@ -94,29 +95,51 @@ export function lookupModeOf(cfg): LookupMode {
     return 'custom';
 }
 
+function fillLookupSecretHints(cfg) {
+    const readable = !viewState.lookupSecretUnreadable;
+    viewState.lookupUrlKeyNote = readable && cfg.urlKeyEnc ? LOOKUP_URL_KEY_NOTE : '';
+    viewState.lookupHeaderValuePlaceholder = readable && cfg.headerValueEnc ? '•••••••• (មានរួច — ទុកទទេប្រសិនបើមិនចង់ប្តូរ)' : 'ឧ. Bearer xxxxx ឬ Secret Key';
+    viewState.sheetKeyPlaceholder = readable && cfg.urlKeyEnc ? '•••••••• (មានរួច — ទុកទទេដើម្បីរក្សា)' : 'API_KEY ដែលដាក់ក្នុង Script Properties';
+}
+
 function fillLookupFields(cfg) {
     const setVal = (id, val) => { setFieldValue(id, val || ''); };
     setFieldChecked('lookupApiEnabledCheckbox', !!cfg.enabled);
     setFieldChecked('lookupApiFastModeCheckbox', !!cfg.fastMode);
     setVal('lookupApiUrlInput', cfg.url);
-    viewState.lookupUrlKeyNote = cfg.urlKeyEnc ? LOOKUP_URL_KEY_NOTE : '';
     setVal('lookupApiHeaderNameInput', cfg.headerName);
     setFieldValue('lookupApiHeaderValueInput', '');
     setFieldValue('sheetApiKeyInput', '');
-    viewState.lookupHeaderValuePlaceholder = cfg.headerValueEnc ? '•••••••• (មានរួច — ទុកទទេប្រសិនបើមិនចង់ប្តូរ)' : 'ឧ. Bearer xxxxx ឬ Secret Key';
-    viewState.sheetKeyPlaceholder = cfg.urlKeyEnc ? '•••••••• (មានរួច — ទុកទទេដើម្បីរក្សា)' : 'API_KEY ដែលដាក់ក្នុង Script Properties';
+    fillLookupSecretHints(cfg);
     setVal('lookupApiPhoneFieldInput', cfg.phoneField || 'phone');
     setVal('lookupApiCodFieldInput', cfg.codField || 'cod');
     setVal('lookupApiDodFieldInput', cfg.dodField || 'dod');
 }
 
+async function checkStoredLookupSecret() {
+    const cfg = getLookupApiConfig();
+    const key = securityState.lookupSecretKey;
+    const sealed = cfg && (lookupApiIsAppsScript(cfg) ? cfg.urlKeyEnc : lookupApiSendsHeader(cfg) ? cfg.headerValueEnc : null);
+    const lost = !!key && !!sealed && !await decryptLookupSecret(sealed);
+    if (securityState.lookupSecretKey !== key || !modalIsOpen('lookupApiConfigModal') || JSON.stringify(getLookupApiConfig()) !== JSON.stringify(cfg)) return;
+    viewState.lookupSecretUnreadable = lost ? lookupModeOf(cfg) : '';
+    fillLookupSecretHints(cfg || {});
+    if (!lost || String(cfg.headerName || '').toLowerCase() !== 'x-zoe-proxy-key') return;
+    viewState.palmProxyKeyOpen = true;
+    if (!lookupApiIsPalm(cfg) || viewState.palmLoginBusy) return;
+    viewState.palmLoginConnected = false;
+    viewState.palmLoginStatus = '⚠️ PIN នេះបើកសោភ្ជាប់ ZoeW ដែលរក្សាទុកមិនបាន (ឧ. ក្រោយលុប PIN ចាស់)។ ' + PALM_PROXY_KEY_ASK;
+}
+
 export function openLookupApiConfigModal() {
     viewState.lookupTestResult = '';
+    viewState.lookupSecretUnreadable = '';
     refreshZtoPalmLogin();
     const cfg = getLookupApiConfig() || {};
     viewState.lookupMode = lookupModeOf(cfg);
     fillLookupFields(cfg);
     openModalHelper('lookupApiConfigModal');
+    void checkStoredLookupSecret();
 }
 
 export function selectLookupMode(mode) {
@@ -132,6 +155,7 @@ export function selectLookupMode(mode) {
         setFieldValue('sheetApiKeyInput', '');
     }
     viewState.lookupMode = mode;
+    void checkStoredLookupSecret();
 }
 
 export function lookupFormUrl() {
@@ -195,6 +219,8 @@ export async function saveLookupApiConfig() {
         if (!appsScript) { alert('URL នេះមិនមែន Web App របស់ Google Apps Script ទេ (script.google.com/…/exec) — API ផ្សេង ➜ ជ្រើស «⚙️ API ផ្សេង»។'); return; }
         if (!typedKey.secret && !(existingCfg.urlKeyEnc && lookupApiIsAppsScript(existingCfg))) { alert('សូមវាយ API_KEY (ដូចក្នុង Script Properties របស់ Apps Script)។'); return; }
     }
+    if (enabled && viewState.lookupSecretUnreadable === 'sheet' && appsScript && !typedKey.secret) { alert('សូមវាយ API_KEY (ដូចក្នុង Script Properties របស់ Apps Script)។'); return; }
+    if (enabled && viewState.lookupSecretUnreadable === 'custom' && snapshot.headerName && !headerValueRaw) { alert('PIN នេះបើកតម្លៃ Header ដែលរក្សាទុកមិនបាន — សូមវាយវាម្តងទៀត។'); return; }
     const secretParams = lookupUrlSecretParams(typedKey.url);
     if (secretParams.length) {
         alert('មិនអាចរក្សាទុកបានទេ! URL API មានឈ្មោះ query ដែលជាសោសម្ងាត់ (' + secretParams.join(' · ') + ') — Secret មិនត្រូវនៅក្នុង URL ទេ ➜ សូមដាក់វាក្នុង «ឈ្មោះ Header» និង «កូនសោ Header សម្ងាត់» (អ៊ិនគ្រីបក្រោម PIN)។ Google Apps Script ៖ ដាក់តែ key=… ក្នុង URL (អ៊ិនគ្រីបដោយស្វ័យប្រវត្តិ)។');

@@ -134,6 +134,7 @@ export interface ViewState {
 
     lookupHeaderValuePlaceholder: string;
     lookupUrlKeyNote: string;
+    lookupSecretUnreadable: '' | 'zto' | 'sheet' | 'custom';
     lookupMode: 'zto' | 'sheet' | 'custom';
     sheetKeyPlaceholder: string;
     palmProxyKeyOpen: boolean;
@@ -289,6 +290,7 @@ export const viewState = createStore<ViewState>('viewState', {
     healthRecheckCanInterrupt: false,
     lookupHeaderValuePlaceholder: 'ឧ. Bearer xxxxx ឬ Secret Key',
     lookupUrlKeyNote: '',
+    lookupSecretUnreadable: '',
     lookupMode: 'zto',
     sheetKeyPlaceholder: 'API_KEY ដែលដាក់ក្នុង Script Properties',
     palmProxyKeyOpen: false,

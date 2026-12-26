@@ -28,6 +28,7 @@ function codeView(code: string, v, confirming: boolean): CodeView {
     if (dispatch && dispatch.state !== 'dispatched') return { tone: dispatch.state === 'unknown' ? 'is-warn' : 'is-error', text: dispatch.message };
     if (!photo) return { tone: 'is-wait', text: dispatch ? '🚚 ចែកចាយរួច · ⏳ រង់ចាំស្កេន' : '⏳ រង់ចាំស្កេន' };
     if (dispatch) return { tone: 'is-ok', text: '✅ រួចរាល់ Sign' };
+    if (!v.checked[code] && !v.checking) return { tone: 'is-warn', text: '⚠️ មិនទាន់ពិនិត្យ ZTO — ចុច «🔄 ពិនិត្យស្ថានភាព ZTO»' };
     return { tone: 'is-ready', text: v.checked[code] ? '✅ បានស្កេន' : '⏳ កំពុងពិនិត្យ ZTO…' };
 }
 

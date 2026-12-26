@@ -17,11 +17,19 @@ jobs:
       max-parallel: 20
       matrix:
         include:
-          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=close~cut~at~the~money,LAB_VERBOSE=1' }
-          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_PAIR=android;pc-chrome,LAB_ONLY=close~cut~at~the~money,LAB_VERBOSE=1,LAB_TRACE=1' }
-          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_PAIR=android;pc-chrome,LAB_ONLY=reopen~cut~at~the~money,LAB_VERBOSE=1' }
-          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_PAIR=android;pc-chrome,LAB_ONLY=close~cut~at~the~money,LAB_VERBOSE=1' }
-          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_PAIR=android;pc-chrome,LAB_ONLY=reopen~cut~at~the~money,LAB_VERBOSE=1' }
+          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_ONLY=close~cut~at~the~money' }
+          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_ONLY=reopen~cut~at~the~money' }
+          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_ONLY=close~cut~at~the~money' }
+          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_ONLY=reopen~cut~at~the~money' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=close~cut~at~the~money' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=reopen~cut~at~the~money' }
+          - { lab: closetwo, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=close~cut~at~the~money' }
+          - { lab: closetwo, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=reopen~cut~at~the~money' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=close~cut~at~the~count' }
+          - { lab: slow, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_ONLY=close;one;price;phone' }
+          - { lab: slow, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_ONLY=delete;restore;purge;remove' }
+          - { lab: closestuck, engine: chromium, set: 'LAB_BACKEND=firebase' }
+          - { lab: closestuck, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

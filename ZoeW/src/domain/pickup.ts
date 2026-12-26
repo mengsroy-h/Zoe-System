@@ -923,6 +923,10 @@ async function settlePickupCollected(entry, groups, isCurrent) {
     return true;
 }
 
+function pickupPlanMoney(plan) {
+    return plan.desiredClosed ? plan.targets.filter((target) => !target.closed).map((target) => ({ ...target, closedAt: pickupCloseTimestamp(plan) })) : plan.targets;
+}
+
 async function dropEndedCollected(entry, targets, isCurrent) {
     const marks = targets.map((target) => ({ key: target.key, day: collectedDayOfStamp(target.closedAt), value: null })).filter((mark) => mark.day);
     if (!marks.length) return true;
@@ -1413,6 +1417,8 @@ async function finishPickupRestore(entry, context, truth, landed, resetChanged, 
     }
     const collected = landed ? pickupCollectedKeys(entry.item, entry.keys, truth.history, truth.trash, true) : [];
     if (collected.length && !await settlePickupCollected(entry, [[entry.item, collected]], isCurrent)) return;
+    if (landed && !resetChanged && !await dropEndedCollected(entry, entry.restorePlan.targets.filter((target) => !collected.includes(target.key)
+        && !Object.prototype.hasOwnProperty.call(present, target.key)), isCurrent)) return;
     if (removePickupJournalEntry(entry.id) && landed) await clearRestoreFinalization(entry.restorePlan.consumption.sourceId, entry.restorePlan.consumption.token,
         () => pickupContextIsCurrent(context)).catch(() => {});
 }
@@ -1549,8 +1555,8 @@ export async function resumePickupIntents() {
                     ? [...pickupRetireOpenGroups(stored, truth.history, truth.trash), [itemId, marks.filter((mark) => mark.closed && !counted(mark.key)).map((mark) => mark.key)]]
                     : [[itemId, held]];
                 if (!await settlePickupCollected(stored, groups.filter(([, keys]) => keys.length), resumeIsCurrent)) return;
-                if (planned && landed && !resetChanged && !stored.closePlan.desiredClosed && !await dropEndedCollected(stored,
-                    stored.closePlan.targets.filter((target) => ended.includes(target.key) && !held.includes(target.key) && !counted(target.key)), resumeIsCurrent)) return;
+                if (planned && landed && !resetChanged && !await dropEndedCollected(stored,
+                    pickupPlanMoney(stored.closePlan).filter((target) => ended.includes(target.key) && !held.includes(target.key) && !counted(target.key)), resumeIsCurrent)) return;
                 if (!resumeIsCurrent()) return;
                 if (transitionUnknown) {
                     if (foreignSatisfied) {

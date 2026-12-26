@@ -6,7 +6,7 @@ export type OrientationLock = 'portrait-primary' | 'any';
 
 let orientationRequested: OrientationLock | '' = '';
 
-function installedDisplay(): boolean {
+export function installedDisplay(): boolean {
     try {
         if (typeof window.matchMedia !== 'function') return false;
         return window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches;

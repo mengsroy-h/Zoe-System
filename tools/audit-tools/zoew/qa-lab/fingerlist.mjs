@@ -25,5 +25,7 @@ for (const dir of [-1, 1]) for (const arrivals of [0, 6]) for (const start of di
     await p.waitForTimeout(300); const b = await top(); let back = 0; for (let i = 1; i < tops.length; i++) if ((tops[i] - tops[i - 1]) * dir > 2) back++;
     out.push(`fling ${dir < 0 ? 'down the list' : 'up the list'} start=${start} arrivals=${arrivals} finger=${lifted - a} glide=${b - lifted} steps against=${back} ms=${Date.now() - t0} row at 200px=${mark?.id}`);
 }
-console.log(out.join('\n')); console.log('errors ' + JSON.stringify(s.errors || []).slice(0, 300));
+console.log(out.join('\n')); let bad = 0; const say = (ok, what) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + what); };
+for (const l of out) { const d = /^drag (.*) under the finger by (gone|-?\d+)/.exec(l); if (d) { say(d[2] !== 'gone' && Math.abs(Number(d[2])) <= 3, 'the row stays under the finger: ' + d[1] + ' (' + d[2] + 'px)'); continue; } const f = /^fling (down|up).* arrivals=(\d) finger=(-?\d+) glide=(-?\d+) steps against=(\d+)/.exec(l); if (f && f[2] === '0') say(Number(f[5]) === 0 && Number(f[3]) * (f[1] === 'down' ? 1 : -1) > 100, 'a fling only goes on: ' + l); }
+say(!(s.errors || []).length, 'no program error'); console.log('TOTAL fingerlist pass=' + (out.filter((l) => /^drag|arrivals=0/.test(l)).length + 1 - bad) + ' fail=' + bad); console.log('errors ' + JSON.stringify(s.errors || []).slice(0, 300));
 await Promise.race([closeAll(), new Promise((r) => setTimeout(r, 2000))]); process.exit(0);

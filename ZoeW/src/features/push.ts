@@ -3,9 +3,11 @@ import { elapsedSince } from '../core/elapsed';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { viewState } from '../core/view-state';
 import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
+import { isMobileDevice } from '../core/timezone';
 import { sameShop, shopScope } from '../core/shop-scope';
 import { DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { isNativeAndroid } from '../platform/native';
+import { installedDisplay } from '../platform/orientation';
 import { dbListenerViewIsStale } from '../services/db-listeners';
 import { fetchWithTimeout, withTimeout } from '../services/network';
 import { LICENSE_APP_CODE } from './license';
@@ -45,6 +47,12 @@ export const PUSH_STATUS_TEXT: Record<PushStatus, string> = {
     'server-off': '⚠️ Server មិនទាន់កំណត់ការជូនដំណឹង (VAPID/FCM) — សូមទាក់ទងអ្នកលក់',
     error: '⚠️ បើកការជូនដំណឹងមិនបាន — ពិនិត្យអ៊ីនធឺណិត រួចសាកម្តងទៀត'
 };
+export const PUSH_DENIED_BROWSER_TEXT = '⛔ Browser បដិសេធការជូនដំណឹង — បើក Settings របស់ Browser ➜ Notifications ➜ អនុញ្ញាត ZoeW';
+
+export function pushStatusText(status: PushStatus): string {
+    if (status === 'denied' && !isNativeAndroid() && (navigator as any).standalone !== true && !(isMobileDevice() && installedDisplay())) return PUSH_DENIED_BROWSER_TEXT;
+    return PUSH_STATUS_TEXT[status] || PUSH_STATUS_TEXT.unknown;
+}
 
 interface PushSaved {
     on: boolean;

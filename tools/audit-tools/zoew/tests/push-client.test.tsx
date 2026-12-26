@@ -78,7 +78,7 @@ import { barcodeAbandonIsRipe } from '../../../../ZoeW/src/domain/barcode';
 import { ABANDON_AGE_MS } from '../../../../ZoeW/src/features/session';
 import { abandonAtOf, expiryScheduleTimes, loadNotifyDismissed, NOTIFY_DISMISSED_KEY, NOTIFY_DISMISSED_MAX, NOTIFY_SCHEDULE_HORIZON_MS, sanitizeSellerNotices } from '../../../../ZoeW/src/features/notifications';
 import {
-    FCM_CHANNEL_ID, PUSH_STATE_KEY, PUSH_STATUS_TEXT, clearNotifications, consumePushOpenRequest, disablePush, enablePush, handleServiceWorkerMessage,
+    FCM_CHANNEL_ID, PUSH_DENIED_BROWSER_TEXT, PUSH_STATE_KEY, PUSH_STATUS_TEXT, clearNotifications, consumePushOpenRequest, disablePush, enablePush, handleServiceWorkerMessage,
     pushNativeBuild, pushRuntime, pushSupport, refreshPushStatus, syncExpirySchedule, ensureNativePushListeners,
     togglePush, PUSH_TIMEOUT_MS, PUSH_NATIVE_REGISTER_TIMEOUT_MS, watchPushIdentity, resyncPush, b64urlToBytes,
     PUSH_RESYNC_MS, PUSH_RESYNC_RETRY_MS, resetPushScheduleSession
@@ -1370,6 +1370,29 @@ describe('ផ្ទាំង 🔔 ៖ ផ្នែក «ជូនដំណឹង
         expect(document.getElementById('notifyPushStatus')!.textContent).toContain('Add to Home Screen');
         const icon = (document.querySelector('#notifyPushSection .notify-section-title')!.textContent || '').trim().split(' ')[0];
         for (const text of Object.values(PUSH_STATUS_TEXT)) expect(text.startsWith(icon), text).toBe(false);
+    });
+
+    it.each([
+        ['កុំព្យូទ័រ (Chrome)', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36', undefined, false, false],
+        ['កុំព្យូទ័រ ៖ App ដំឡើងពី Chrome', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36', undefined, true, false],
+        ['Chrome លើ Android (មិនទាន់ដំឡើង)', 'Mozilla/5.0 (Linux; Android 14; Pixel 7) Chrome/140.0 Mobile Safari/537.36', undefined, false, false],
+        ['ZoeW ដំឡើងលើអេក្រង់ Android', 'Mozilla/5.0 (Linux; Android 14; Pixel 7) Chrome/140.0 Mobile Safari/537.36', undefined, true, true],
+        ['ZoeW លើអេក្រង់ iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile Safari/604.1', true, true, true]
+    ] as const)('A989 ៖ បដិសេធលើ %s ➜ ប្រាប់កន្លែងបើកវិញត្រូវ', (_name, ua, standalone, installed, phone) => {
+        vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ items: [] })));
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
+        vi.stubGlobal('matchMedia', (q: string) => ({ matches: installed && q === '(display-mode: standalone)', media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+        const before = Object.getOwnPropertyDescriptor(navigator, 'standalone');
+        Object.defineProperty(navigator, 'standalone', { configurable: true, value: standalone });
+        try {
+            uiState.pushStatus = 'denied';
+            mount(<NotifyDrawer />);
+            const text = document.getElementById('notifyPushStatus')!.textContent;
+            expect(text).toBe(phone ? PUSH_STATUS_TEXT.denied : PUSH_DENIED_BROWSER_TEXT);
+            expect(/ទូរស័ព្ទ/.test(text!)).toBe(phone);
+        } finally {
+            if (before) Object.defineProperty(navigator, 'standalone', before); else delete (navigator as any).standalone;
+        }
     });
 
     it('off-pending ➜ ការព្រមានថា Server មិនទាន់បញ្ជាក់ការបិទ (មិនមែនសារ «បិទ») · ប៊ូតុងបើកនៅចុចបាន', () => {

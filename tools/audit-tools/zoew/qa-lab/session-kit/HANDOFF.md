@@ -1,4 +1,4 @@
-# Hand-over of PR 510 (ZoeW 2.50.301) — for the Claude session that continues it
+# Hand-over of PR 510 (ZoeW 2.50.301 · ZoeKeyGen 2.25.5) — for the Claude session that continues it
 
 > Temporary file on the lab branch `claude/affectionate-archimedes-ifsvi4`; never merged. Written for Claude.
 > `$S` = your scratch directory · `$Q` = `$S/qa` · the PR worktree = `$S/pr510` (local branch `claude/qa-second-pass`).
@@ -26,15 +26,15 @@
 - «បើមានអីត្រូវកែក្នុង ឯកសារចាក់សោសូមកែចុះ និងយកចិត្តទុកដាក់បំផុត» ➜ real, measured errors in the locked files may be fixed with the locked-zone procedure (failing guard first, smallest fix, every guard green, new sha256 in `LOCK`, request recorded in HISTORY).
 - «បន្តការងារ ហើយមិនចាំសូមការសម្រេចចិត្តពីខ្ញុំអីទេ អោយតែវាស់ឃើញកំហុស ឬចន្លោះសូមកែអោយត្រឹមត្រូវទាំងអស់ចុះ តែសូមយកចិត្តទុកដាក់និងស្វែងយល់មុនកែមិនមែនគ្រាន់តែកែតាម checker red green ត្រូវ research ក្រែងមានផលប៉ះពាល់ដល់ការប្រើប្រាស់» ➜ do not stop to ask: fix every measured error or gap, but understand it first and check what the fix does to daily use, not only red/green.
 
-**Merging is not covered by that:** the PR body and CLAUDE.md rule 1 say no merge until the owner writes «Merge» for this PR, after two consecutive clean rounds on one unchanged head (whole diff reread as if wrong · money and barcode flows on both backends · every CI job green · labs on Chrome, Safari, Firefox and the APK copy). Any fix restarts the count. After «Merge»: squash to one commit on main, delete the branch, check Netlify version = 2.50.301 / `zoew-v565`, the APK Release `zoew-android-v2.50.301` and CI on `main`.
+**Merging is not covered by that:** the PR body and CLAUDE.md rule 1 say no merge until the owner writes «Merge» for this PR, after two consecutive clean rounds on one unchanged head (whole diff reread as if wrong · money and barcode flows on both backends · every CI job green · labs on Chrome, Safari, Firefox and the APK copy). Any fix restarts the count. After «Merge»: squash to one commit on main, delete the branch, check Netlify versions ZoeW = 2.50.301 / `zoew-v565` and ZoeKeyGen = 2.25.5 / `zoekeygen-v177`, the APK Release `zoew-android-v2.50.301` and CI on `main`.
 
-## 1. State (2026-12-25, second session)
+## 1. State (2026-12-26, fourth session)
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | read it with `git log -3 origin/claude/qa-second-pass` (`88c7b27` = A965–A969) — ZoeW **2.50.301**, cache **`zoew-v565`**, findings **A858–A969**; next free id **A970**. `session-kit/wip.patch` holds whatever is not committed |
+| PR 510 head (`claude/qa-second-pass`) | read it with `git log -5 origin/claude/qa-second-pass` (`6cb9ba9` = A970 · `86dd2c5` = A971/A972 · `d73981e` = A973/A974 · `956f494` = A975) — ZoeW **2.50.301**, cache **`zoew-v565`** · ZoeKeyGen **2.25.5**, cache **`zoekeygen-v177`** (the owner allowed the second release for the shared SDK function), findings **A858–A975**; next free id **A976**. `session-kit/wip.patch` holds whatever is not committed |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
-| CI | `88c7b27`: Audit `51865424421` started 23:38 UTC, 25 Dec (read its result first); `ec53c7c` was green in all four workflows. `affected.py` does not run `emu/` checkers: run `emu/crud-rules-flow`, `emu/registry-purge-atomic-sdk` and `bash $Q/textread.sh <tag>` (225 Vitest files that read the source as text: `related.sh` does not see them) by hand after every change of `domain/`, `services/` or `app/`. `money-guardian` has 20 mutations in 7 parts (at most 3 a part). A new test file needs a line in `tools/audit-tools/repository-file-coverage.json` and in the index of `docs/HISTORY.md` |
+| CI | `6cb9ba9` was green in all four workflows; read the result of the newest head first. `affected.py` does not run `emu/` checkers: run them all (`bash $Q/emu25.sh "emu/<name>,…" <tag>`, Java 25) and `bash $Q/textread.sh <tag>` (Vitest files that read the source as text: `related.sh` does not see them) by hand before a push. `money-guardian` has 21 mutations in 7 parts (at most 3 a part). A new test file needs a line in `tools/audit-tools/repository-file-coverage.json` and in the index of `docs/HISTORY.md`. A push cancels a running CI of the branch |
 | Clean rounds | **0 of 2** |
 | Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge. Save it with `bash $Q/savekit.sh` and then `bash $S/labwf/backup.sh "<Khmer message>"` |
 | Other work of the owner's account | two scheduled tasks belong to another session: leave them |
@@ -70,15 +70,25 @@ New labs: `forget` · `asktwo` · `lockkill` · `khfind` (`LAB_DEVICES=…`), `h
 - Mutations: `$Q/mut965/*.json` with `bash $Q/mutqueue.sh <name>…`: 183/183 caught.
 - Android WebView 109/113 + Play services restart kills the app's process («dependency died»): not ZoeW, in HISTORY part 2.
 
+**A970–A975 are finished** (fourth session).
+- A970: the focus sign of blue buttons and fields was hard to see in the dark theme. Labs `ringlook.mjs`, `focus.mjs`.
+- A971: with the phone's storage full, 🩺, the PIN window and the write gate said nothing or the wrong thing ➜ `storeHasRoom()`/`storageRefused()` in `core/storage.ts`, `services/write-lock.ts`; an action is refused with the reason before it starts, never half done. Lab `restday.mjs LAB_FULL=both LAB_REOPEN=1`.
+- A972: «📥 បញ្ចូល» did not count parcels another phone had already entered.
+- A973: the internet came back while the app waited for the Firebase SDK ➜ up to 60 s of nothing. `firebase-loader.js` now says that it failed (`firebaseSDKFailed` + `firebasesdkfailed`), `retryFirebaseSdkNow()` also works during the first wait; both apps (`shared-fns`). ⛔ never end the wait early (3 reloads per session would be spent in 15 s).
+- A974: ZoeKeyGen never started while the SDK host hung (module script without `async` held `DOMContentLoaded`).
+- A975: scans taken before anyone is signed in (Firebase shop, no internet, SDK not in the browser's cache) lived only in memory and vanished with the automatic page load ➜ stored under the shop without an account, taken over once by the next sign-in of that shop. Lab `nosdkscan.mjs` (`LAB_CLOSE=1`, `LAB_PRESS=1`).
+- New labs: `kgsdk.mjs` (real ZoeKeyGen page), `nosdkscan.mjs`, `longoff.mjs`, `slow.mjs`, `tapqueue.mjs`, `khbatch.mjs`, `camfreeze.mjs`. Rounds n (Safari + Firefox, 186 rows) and c (Chrome with coverage, 182 rows) ran on `6cb9ba9`: every red row explained; `round-n.txt` + `round-c.txt` are the lists of the two final rounds.
+
 ### What remains, in this order
 
-1. Read CI of the head and round m (Actions, started from `88c7b27`; rows in `$S/labwf/round-m.txt`). Update the PR text (A933–A964 are missing there; `$S/pr-body-current.md`, `gh api -X PATCH repos/mengsroy-h/zoe-system/pulls/510 --input <json>`).
-2. Read the checkers and tests of the PR diff once more as if wrong (171 files; list with `git diff --stat origin/main...HEAD -- tools/audit-tools`).
-3. More storm seeds on both backends, storm 701 again on the final build. The former «owner decision» candidates are all measured: what stays is named in section 6 and in the final report.
-4. QA areas not finished: features the labs have not reached (`$Q/left-9b.txt`) · Android copy (`droid`) · two tabs · hardware scanner on three engines · many-day shop (`days` seeds 103, 107, 108, 111) · camera on Safari, with a control lab for the pretend camera that freezes · money and barcodes on both backends (`race`, `books`, `storm`, `live`, `slow`, `LAB_RTT=300`, `LAB_TABS=1`) · coverage on one build plus the table "tested / not yet" · pictures of every window (small, large, landscape, dark) read by eye · `turn`, `touch`, `pages`, `stack`, `overbell`, `circle`, `clicktab`, `twice`.
-5. `bash $Q/related.sh final` = every Vitest file related to the whole PR (not redone since A925).
-6. **Two consecutive clean rounds on one unchanged head**: whole diff reread as if wrong · money and barcode flows on Firebase and Supabase · labs on Chrome, Safari, Firefox (GitHub Actions: `$S/labwf`, lists `round-f.txt` + `round-g/h/i.txt`) and the APK copy · every CI job green. Any fix ➜ back to 0.
-7. Final Khmer report to the owner: what changed, what they must try on real phones (section 6), what stays and why, accepted scanner limits, the result of the check against PR 513, which locked files changed (A926, A927–A930), CI reds that were only the test database (A931), A932 with its residuals. Then wait for «Merge».
+1. Read CI of the head; PR text up to date (A858–A975, both versions; `$S/pr-body-current.md`, `gh api -X PATCH repos/mengsroy-h/zoe-system/pulls/510 --input <json>`).
+2. Follow-up round on Actions (`$S/labwf/round-o.txt`): the rows that were red in rounds n/c only because of the lab, plus the new labs.
+3. Coverage: merge the `COVBITS` lines of round c, list functions no lab reached, write labs for the reachable ones, table "tested / not yet".
+4. Fuzz round on Actions with fresh seeds on both backends (storm, race, books, live, slow, restart, delete/reopen/restore), `LAB_RTT=300`, `LAB_TABS=1`.
+5. Android copy (`droid` full run, installer trip with app lock, push after sign-out, `capture` input), `terms` on the production build, `boothang*`, camera on Safari.
+6. `bash $Q/related.sh final` + `textread.sh final` + area checkers + all emulator checks under Java 25.
+7. **Two consecutive clean rounds on one unchanged head**: whole diff reread as if wrong · money and barcode flows on Firebase and Supabase · labs on Chrome, Safari, Firefox (Actions: `round-n.txt` + `round-c.txt`) and the APK copy (local `droid` + `terms`) · every CI job green. Any fix ➜ back to 0.
+8. Final Khmer report to the owner (what changed, what to try on real phones, what stays and why, accepted scanner limits, locked files changed A926–A930, refined owner decisions A546/A842/A847/A606/A647 by A965/A967, ZoeKeyGen 2.25.5, new APK needed for A961, purge traffic and Firebase save time on slow lines, lab branch to delete). Then wait for «Merge».
 
 ### Traps that cost time
 

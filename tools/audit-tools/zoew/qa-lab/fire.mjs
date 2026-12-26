@@ -10,7 +10,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEV } from './kit.mjs';
+import { DEV, slowCpu } from './kit.mjs';
 import { browserOf, signIn, sleep } from './world.mjs';
 import { LICENSE_STUB } from '../scripts/fake-firebase.mjs';
 import { termsSeed } from '../scripts/terms-seed.mjs';
@@ -55,11 +55,11 @@ function token(uid, email) {
     const b = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'); const now = Math.floor(Date.now() / 1000);
     return b({ alg: 'none', typ: 'JWT' }) + '.' + b({ iss: 'https://securetoken.google.com/' + fire.PROJECT, aud: fire.PROJECT, auth_time: now, user_id: uid, sub: uid, iat: now, exp: now + 3600, email, email_verified: false, firebase: { identities: { email: [email] }, sign_in_provider: 'password' } }) + '.';
 }
-export async function fireDevice(devName, { user = 'sokha', dark = false, storage = {}, init, login = true, routes, prepare } = {}) {
+export async function fireDevice(devName, { user = 'sokha', dark = false, storage = {}, init, login = true, routes, prepare, sw = 'block' } = {}) {
     const d = DEV[devName]; const br = await browserOf(d.b);
-    const o = { viewport: { width: d.w, height: d.h }, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light', locale: 'km-KH', timezoneId: 'Asia/Phnom_Penh', serviceWorkers: 'block', acceptDownloads: true };
+    const o = { viewport: { width: d.w, height: d.h }, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light', locale: 'km-KH', timezoneId: 'Asia/Phnom_Penh', serviceWorkers: sw, acceptDownloads: true };
     if (d.ua) o.userAgent = d.ua; if (d.touch) { o.hasTouch = true; if (d.b !== 'firefox') o.isMobile = true; }
-    const ctx = await br.newContext(o); const page = await ctx.newPage();
+    const ctx = await br.newContext(o); const page = await ctx.newPage(); await slowCpu(ctx, page, d.b);
     const s = { ctx, page, dev: d, name: devName, user, errors: [], dialogs: [], logs: [], failed: [], accept: false };
     page.on('pageerror', (e) => s.errors.push(String(e.message)));
     page.on('console', (m) => { if (m.type() === 'error') s.logs.push(m.text().slice(0, 300)); });
@@ -69,6 +69,7 @@ export async function fireDevice(devName, { user = 'sokha', dark = false, storag
     await ctx.route('**', async (r) => {
         const u = r.request().url();
         if (await serveFont(r, u)) return;
+        if (u === 'https://www.gstatic.com/generate_204') return r.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' });   // the app asks this address before it loads the page again for the SDK
         if (u.startsWith('https://www.gstatic.com/firebasejs/')) { const f = u.split('/').pop().split('?')[0]; const src = path.join(fire.sdkDir, f); return /^firebase-[a-z-]+\.js$/.test(f) && fs.existsSync(src) ? r.fulfill({ status: 200, contentType: 'application/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: fs.readFileSync(src) }) : r.abort(); }
         if (/^https:\/\/(identitytoolkit|securetoken)\.googleapis\.com\//.test(u)) {
             if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors, body: '' });

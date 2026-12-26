@@ -1,7 +1,7 @@
 // Temporary QA lab: a signed-out phone whose Config is wrong or old: can a person reach Config from the sign-in window, cancel, connect the right shop, sign in? Fake data only, never merged.
 import fs from 'node:fs';
 import { PIN, call, device, pinIfAsked, sleep, startWorld, stopWorld, tap, until, visible, world } from './world.mjs';
-const OUT = process.env.LAB_OUT || ''; const DEVS = (process.env.LAB_DEVICES || 'android;iphone').split(';'); let pass = 0, fail = 0; const LINK = '#loginConfigBtn';
+const OUT = process.env.LAB_OUT || ''; const DEVS = (process.env.LAB_DEVICES || 'android;iphone').split(/[;,]/); let pass = 0, fail = 0; const LINK = '#loginConfigBtn';
 await startWorld();
 const dead = 'http://127.0.0.1:9'; const good = world.config; const link = (c) => 'https://zoew.example/#setup=' + encodeURIComponent(Buffer.from(JSON.stringify(c), 'utf8').toString('base64'));
 const WRONG = { 'server that does not answer': { ...good, supabaseUrl: dead }, 'shop without this account': { ...good, loginDomain: 'other.zoew.invalid' } };

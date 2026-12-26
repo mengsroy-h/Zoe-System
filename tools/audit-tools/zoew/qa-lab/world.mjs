@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEV, pw } from './kit.mjs';
+import { DEV, pw, slowCpu } from './kit.mjs';
 import { LICENSE_STUB } from '../scripts/fake-firebase.mjs';
 import { termsSeed } from '../scripts/terms-seed.mjs';
 
@@ -212,7 +212,7 @@ export async function device(devName, { user = 'sokha', dark = false, storage = 
     if (d.touch) { o.hasTouch = true; if (d.b !== 'firefox') o.isMobile = true; }
     if (d.b !== 'webkit') o.geolocation = { latitude: 11.5564, longitude: 104.9282 };
     if (d.b === 'chromium') o.permissions = ['camera', 'geolocation', 'notifications'];
-    const ctx = await br.newContext(o); const page = await ctx.newPage();
+    const ctx = await br.newContext(o); const page = await ctx.newPage(); await slowCpu(ctx, page, d.b);
     const s = { ctx, page, dev: d, name: devName, user, errors: [], dialogs: [], logs: [], accept: false };
     s.stacks = []; page.on('pageerror', (e) => { s.errors.push(String(e.message)); s.stacks.push(String(e.stack || '').slice(0, 1200)); });
     s.failed = []; page.on('requestfailed', (r) => { if (r.url().includes('127.0.0.1')) s.failed.push(r.method() + ' ' + r.url().slice(0, 140) + ' ' + (r.failure() || {}).errorText); });
@@ -243,7 +243,7 @@ export async function device(devName, { user = 'sokha', dark = false, storage = 
 }
 // a second window (tab) of the same app in the same browser: same sign-in, same storage, same internet
 export async function tabOf(s, origin) {
-    const page = await s.ctx.newPage(); const t = { ctx: s.ctx, page, dev: s.dev, name: s.name + ' tab2', user: s.user, errors: [], dialogs: [], logs: [], failed: [], accept: false };
+    const page = await s.ctx.newPage(); await slowCpu(s.ctx, page, s.dev.b); const t = { ctx: s.ctx, page, dev: s.dev, name: s.name + ' tab2', user: s.user, errors: [], dialogs: [], logs: [], failed: [], accept: false };
     page.on('pageerror', (e) => t.errors.push(String(e.message))); page.on('console', (m) => { if (m.type() === 'error') t.logs.push(m.text().slice(0, 300)); });
     page.on('dialog', async (x) => { t.dialogs.push(x.type() + ':' + x.message()); try { if (t.accept) await x.accept(); else await x.dismiss(); } catch {} });
     await watchFunctions(page, s.dev.b); await page.goto(origin + '/', { waitUntil: 'load' });

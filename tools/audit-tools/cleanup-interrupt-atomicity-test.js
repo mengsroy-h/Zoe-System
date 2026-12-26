@@ -684,6 +684,48 @@ function packagePlaces(server) {
         ok('⛔ (៣ខ-ឃ) ... ហើយប្រាប់ការពិត (⚠️ មិនអាចផ្ទៀងផ្ទាត់)', next.toasts.some((t) => t.indexOf('មិនអាចផ្ទៀងផ្ទាត់') !== -1), next.toasts);
     }
 
+    // ── ៣គ. ⛔⛔ A967 ៖ ring ពេញដោយការស្កេនថ្មី ➜ token «មុនការដក» ត្រូវរុញចេញ ──
+    //    បង្កាន់ដៃ `ded` មិនដែលត្រូវរុញចេញ ➜ ring ពេញ ហើយការដកមានសោគ្រប់ token នៅមានបង្កាន់ដៃ = record នេះមិនបាត់អ្វី ➜
+    //    គ្មានបង្កាន់ដៃរបស់យើង = មិនទាន់ចុះ ➜ ដកតែម្តង។ ខ្វះលក្ខខណ្ឌណាមួយ ➜ «មិនស្គាល់» ➜ មិនប៉ះលុយ។
+    const scans = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['op_m' + String(i + 1).padStart(32, '0'), 100 + i]));
+    const other = { at: NOW - 5000, cod: 1, dod: 0, count: 1 };
+    const tokenOf = (run, id, at) => vm.runInContext('ledgerEventToken(' + JSON.stringify(id) + ', ' + at + ', "d")', run.ctx);
+    const ringOf = (record) => Object.keys(record.ops).length;
+    for (const [name, shape] of [
+        ['ការស្កេន ១២', () => ({ ops: scans(12) })],
+        ['ការស្កេន ១១ និងការដកផ្សេងដែលមានបង្កាន់ដៃ', (run) => ({ ops: Object.assign(scans(11), { [tokenOf(run, 'trash_other', other.at)]: 200 }), ded: { trash_other: other } })]
+    ]) {
+        const run = await cutKeyed({ stopBeforePath: 'zoew_monthly_revenue_cod_dod' });
+        const records = [run.server.monthly[MONTH], run.server.daily[DAY]];
+        for (const record of records) { delete record.op; Object.assign(record, shape(run)); }
+        ok('លក្ខខណ្ឌចាំបាច់ (៣គ · ' + name + ') ៖ មិនទាន់ដក · ring ពេញ · token មុនការដកលែងនៅ',
+            monthIs(run.server, START_COD, START_COUNT) && dayIs(run.server, START_COD, START_COUNT)
+                && records.every((record) => ringOf(record) === 12 && !Object.keys(record.ops).some((k) => k.indexOf('op_seed') === 0)), run.server);
+        const next = await replay(run);
+        ok('⛔⛔ (៣គ · ' + name + ') ការដកដែលដាច់កណ្តាល ត្រូវបញ្ចប់ **តែម្តង** (ខែ និងថ្ងៃ)',
+            monthIs(next.server, START_COD - TOTAL_COD, START_COUNT - 3) && dayIs(next.server, START_COD - TOTAL_COD, START_COUNT - 3), next.server);
+        ok('⛔ (៣គ · ' + name + ') ... ហើយធុងសំរាម flip · journal ចេញ · គ្មានសារ ⚠️',
+            flipped(next.server) && vm.runInContext('readCleanupJournal()', next.ctx).length === 0 && !next.toasts.some((t) => t.indexOf('⚠️') === 0), next.toasts);
+        const twice = await replay(next);
+        ok('⛔ (៣គ · ' + name + ') ... ហើយការស្តារម្តងទៀតមិនដកលើកទី ២',
+            monthIs(twice.server, START_COD - TOTAL_COD, START_COUNT - 3) && dayIs(twice.server, START_COD - TOTAL_COD, START_COUNT - 3), twice.server);
+    }
+    for (const [name, shape] of [
+        ['ring មិនទាន់ពេញ', () => ({ ops: scans(11) })],
+        ['ការដកផ្សេងមួយបាត់បង្កាន់ដៃ', (run) => ({ ops: Object.assign(scans(11), { [tokenOf(run, 'trash_lost', NOW - 9000)]: 200 }), ded: { trash_other: other } })]
+    ]) {
+        const run = await cutKeyed({ loseReplyAtPath: 'zoew_monthly_revenue_cod_dod' });
+        const record = run.server.monthly[MONTH];
+        delete record.op; delete record.ded; Object.assign(record, shape(run));
+        ok('លក្ខខណ្ឌចាំបាច់ (៣គ · ' + name + ') ៖ ខែចុះរួច (ចម្លើយបាត់) · បង្កាន់ដៃ និង token របស់យើងលែងនៅ',
+            monthIs(run.server, START_COD - TOTAL_COD, START_COUNT - 3) && dayIs(run.server, START_COD, START_COUNT)
+                && !(record.ded && record.ded[ITEM_ID]) && !Object.keys(record.ops).includes(tokenOf(run, ITEM_ID, NOW)), run.server);
+        const next = await replay(run);
+        ok('⛔⛔ (៣គ · ' + name + ') បង្កាន់ដៃមិនពេញលេញ ➜ **មិនដកខែលើកទី ២** ហើយមិនប៉ះថ្ងៃ',
+            monthIs(next.server, START_COD - TOTAL_COD, START_COUNT - 3) && dayIs(next.server, START_COD, START_COUNT), next.server);
+        ok('⛔ (៣គ · ' + name + ') ... ហើយប្រាប់ការពិត (⚠️ មិនអាចផ្ទៀងផ្ទាត់)', next.toasts.some((t) => t.indexOf('មិនអាចផ្ទៀងផ្ទាត់') !== -1), next.toasts);
+    }
+
     // ── ៤. ⛔ ទិសផ្ទុយ ៖ ការស្តារមិនត្រូវ *ដាស់* កញ្ចប់ដែល purge រួច ──────
     //    សាលក្រម `ledger` = ការសរសេរធុងសំរាមចុះរួចពិត ➜ បើវាបាត់ឥឡូវ នោះ
     //    ជាការសម្រេចរបស់អ្នកប្រើ (purge ឬស្តារ) មិនមែនការបាត់បង់ទេ។

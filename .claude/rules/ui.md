@@ -124,7 +124,7 @@ paths:
 | `.boot-splash` | `pointer-events: none` | never swallows taps |
 | `.boot-splash-bar > span` | moves inside the bar (`width: 40%`, `translateX(0 → 150%)`) | no overflow at 320px |
 | every `font-size` | `calc(N * var(--fs-unit))`, no fixed `px` (except `#pdfExportPrintArea`) | consistent scaling |
-| `:focus-visible` · text inputs | 2px outline ring; `outline: none` needs a `:focus` replacement | keyboard/hardware-scanner users |
+| `:focus-visible` · text inputs | 2px outline ring; `outline: none` needs a `:focus` replacement · the sign stands out ≥ 3:1 from every surface, light and dark (`focus-sign-browser.test.ts`) ⛔ a dark rule never outranks the `:focus` border without repeating it | keyboard/hardware-scanner users |
 | `.modal-content` · `.modal-btns button` | 46px tall; non-text controls reset `min-height: 0; padding: 0; flex: none` | tap targets without stretched checkboxes |
 | overrides of `.modal-content` and children | sit **after** the general rule (or raise specificity); guards compare `getComputedStyle()` with values derived from real CSS | equal specificity ➜ order decides ➜ silent death |
 | `.btn-biometric` · `.bio-ico` · `.bio-label` | white background, red border, `margin-bottom`; label in 2 spans | not mistaken for an error box; flex `gap` needs elements |

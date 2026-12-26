@@ -40,10 +40,12 @@ describe.each(['firebase', 'supabase'] as const)('%s ៖ ជួរ journal ព�
         if (name !== 'restoreDrop') expect(change(rows => rows.push({ k: 'inc', p: ['zoew_daily_revenue_cod_dod', '2026-12-24', 'codDollar'], d: 5 }))).toBe('');
         expect(change(rows => rows.push({ k: 'set', p: ['zoew_daily_revenue_cod_dod', '2026-12-24', 'codDollar'], v: 5 }))).toBe('');
         expect(change(rows => rows.push(rows[0]))).toBe('');
+        const swap = (index: number, row: any) => unprovenWriteOwner(ops.map((kept: any, at: number) => at === index ? row : kept), intent);
         for (let index = 0; index < ops.length; index++) {
-            if (ops[index].p.length > 1) expect(change(rows => { rows[index].p = [rows[index].p.join('/')]; }), 'ផ្លូវបិទបាំង ' + index).toBe('');
-            expect(change(rows => { rows[index].p[0] = 'zoew_unknown_root'; }), 'root ផ្សេង ' + index).toBe('');
-            expect(change(rows => { rows[index].k = 'merge'; }), 'ប្រភេទ op ' + index).toBe('');
+            const row = ops[index];
+            if (row.p.length > 1) expect(swap(index, { ...row, p: [row.p.join('/')] }), 'ផ្លូវបិទបាំង ' + index).toBe('');
+            expect(swap(index, { ...row, p: ['zoew_unknown_root', ...row.p.slice(1)] }), 'root ផ្សេង ' + index).toBe('');
+            expect(swap(index, { ...row, k: 'merge' }), 'ប្រភេទ op ' + index).toBe('');
         }
     });
 });

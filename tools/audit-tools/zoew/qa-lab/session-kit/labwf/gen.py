@@ -39,8 +39,9 @@ jobs:
       - name: database emulator
         if: contains(matrix.set, 'firebase')
         run: npm ci --prefix tools/firebase-provision --prefer-offline --ignore-scripts --no-audit --no-fund && bash tools/actions-runners/prepare-audit-cache.sh database
-      - run: for n in 1 2 3; do timeout 150 node ZoeW/node_modules/playwright-core/cli.js install --with-deps ${{ matrix.engine }} ${{ contains(fromJSON('["bell","account"]'), matrix.lab) && 'chromium' || '' }} > /tmp/pw.log 2>&1 && exit 0; sudo fuser -k -w /var/lib/dpkg/lock-frontend || true; sudo dpkg --configure -a || true; done; tail -40 /tmp/pw.log; exit 1
-      - run: cd ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --outDir lab-dist --logLevel error
+      - run: echo 'Acquire::Retries "6"; Acquire::http::Timeout "15"; Acquire::https::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99lab > /dev/null
+      - run: for n in 1 2 3 4; do timeout 200 node ZoeW/node_modules/playwright-core/cli.js install --with-deps ${{ matrix.engine }} ${{ contains(fromJSON('["bell","account"]'), matrix.lab) && 'chromium' || '' }} > /tmp/pw.log 2>&1 && exit 0; sudo fuser -k -w /var/lib/dpkg/lock-frontend || true; sudo dpkg --configure -a || true; done; tail -40 /tmp/pw.log; exit 1
+      - run: cd ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build ${{ matrix.engine == 'chromium' && '--sourcemap' || '' }} --outDir lab-dist --logLevel error
       - name: the live version
         if: matrix.lab == 'upgrade'
         run: |
@@ -53,13 +54,17 @@ jobs:
       - name: a clock that can be moved
         if: matrix.lab == 'days'
         run: (sudo apt-get update -qq && sudo apt-get install -y -qq faketime) > /tmp/apt.log 2>&1 || (tail -20 /tmp/apt.log; exit 1)
+      - name: axe
+        if: contains(fromJSON('["axeall","a11y","contrast","contrastbar","lightlook"]'), matrix.lab)
+        run: npm install --prefix /tmp/axe --no-audit --no-fund --ignore-scripts axe-core@4.14.1 && ls -la /tmp/axe/node_modules/axe-core/axe.min.js
       - name: LAB
-        env: { LAB_DIST: lab-dist, LAB_TAG: new, LAB_ENGINE: '${{ matrix.engine }}', LAB: '${{ matrix.lab }}', SET: '${{ matrix.set }}' }
+        env: { LAB_AXE: /tmp/axe/node_modules/axe-core/axe.min.js, LAB_OUT: /tmp/out, LAB_COV: "${{ matrix.engine == 'chromium' && '/tmp/cov' || '' }}", LAB_DIST: lab-dist, LAB_TAG: new, LAB_ENGINE: '${{ matrix.engine }}', LAB: '${{ matrix.lab }}', SET: '${{ matrix.set }}' }
         run: |
           set +e
-          for one in ${SET//,/ }; do one="${one//;/,}"; export "${one//\~/ }"; done
+          for one in ${SET//,/ }; do one="${one//;/,}"; export "${one//\\~/ }"; done
           if [ "$LAB" = confirm ]; then export LAB_HEADED=1; xvfb-run -a -s "-screen 0 1440x900x24" bash -c 'openbox & sleep 1; timeout 900 node tools/audit-tools/zoew/qa-lab/confirm.mjs' > /tmp/lab.log 2>&1; elif [ "$LAB" = days ]; then LAB_VERBOSE=1 bash tools/audit-tools/zoew/qa-lab/clockrun.sh timeout 1000 node tools/audit-tools/zoew/qa-lab/days.mjs > /tmp/lab.log 2>&1; else timeout 900 node tools/audit-tools/zoew/qa-lab/$LAB.mjs > /tmp/lab.log 2>&1; fi
           code=$?; cut -c1-900 /tmp/lab.log; echo "exit $code"
+          [ -d /tmp/cov ] && node tools/audit-tools/zoew/qa-lab/cov.mjs /tmp/cov --bits
           grep -q TOTAL /tmp/lab.log || { echo 'NO TOTAL'; exit 3; }
           ! grep -qE '^ *FAIL' /tmp/lab.log
 '''

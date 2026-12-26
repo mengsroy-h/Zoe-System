@@ -2,7 +2,7 @@ import { rowOperationActive } from '../services/row-operation-lock';
 import { elapsedSince } from '../core/elapsed';
 import { dataState, firebaseState } from '../core/state';
 import { liveShopScope, shopScope, shopScopePending } from '../core/shop-scope';
-import { appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
+import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { CLEANUP_JOURNAL_KEY, CLEANUP_LEGACY_JOURNAL_KEY, PICKUP_JOURNAL_KEY } from '../core/storage-keys';
 import { DB_LISTENER_KEY_DELETED, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
@@ -18,7 +18,7 @@ import { dailyScopeLoaded } from '../services/daily-window';
 import { NATIVE_RECEIPT_RETENTION_MS } from '../services/native-write-recovery';
 import { LOCK_STALL_RELEASE_MS, dbOp, settleLockWithin } from '../services/network';
 import { TX_ROOT_READ_TIMEOUT_MS, txDelay, txReadServerValue, txRestUrl, txSameValue } from '../services/tx-outcome';
-import { showToast } from '../ui/toast';
+import { reannounceOrShowToast, showToast } from '../ui/toast';
 import { assertPickupResetApplied, preservePickupResetApplied } from './pickup-reset-proof';
 import { trashConsumptionSame, trashConsumptionValid } from './trash-generation';
 import type { PickupDayView, PickupMark, PickupRestoreGuard } from './statistics';
@@ -469,7 +469,10 @@ export function beginPickupIntent(scanDateStr, keys, itemId?, ownership?) {
     const serverAt = entry.protocol === 2 ? pickupServerStampNow() : 0;
     if (pickupServerStampValid(serverAt)) entry.serverAt = serverAt;
     if (entry.protocol === 3 && !pickupRestoreEntryValid(entry)) return null;
-    if (!writePickupJournal([entry])) return null;
+    if (!writePickupJournal([entry])) {
+        reannounceOrShowToast('⚠️ ' + STORAGE_FULL_TEXT);
+        return null;
+    }
     pickupIntentsLive.add(id);
     pickupOwners.set(id, { db: firebaseState.db, sdk: firebaseState.fb, generation: firebaseState.authGeneration, scope, uid, date: scanDateStr });
     return id;

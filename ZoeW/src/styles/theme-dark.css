@@ -202,7 +202,7 @@
     :root[data-theme="dark"] .modal-content select:focus,
     :root[data-theme="dark"] .modal-content textarea:focus,
     :root[data-theme="dark"] .custom-date-row input[type="date"]:focus,
-    :root[data-theme="dark"] .trash-search-box:focus-within { background: #0e1729; }
+    :root[data-theme="dark"] .trash-search-box:focus-within { background: #0e1729; border-color: var(--accent-blue); }
 
     :root[data-theme="dark"] #phoneModal .modal-content input[readonly] { background: #182338; color: var(--text-muted); }
 

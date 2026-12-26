@@ -4,7 +4,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0;
 for (const dev of (process.env.LAB_DEV || 'android,pc-chrome').split(',')) {
     const s = await open(dev, { rows: 3 }); const p = s.page; const cdp = await s.ctx.newCDPSession(p);
     for (const khmer of [true, false]) for (const suffix of ['Tab', 'Enter']) for (const focus of [false, true]) for (const second of ['7710', '88200000419862']) {
-        await p.evaluate(() => { [...window.uiState.modalStack].forEach((id) => window.closeModal(id)); window.switchAppPage('entry'); window.openBatchScanModal(); }); await sleep(450);
+        await p.evaluate(() => { [...window.uiState.modalStack].forEach((id) => window.closeModal(id)); window.switchAppPage('entry'); window.openBatchScanModal(); }); await p.fill('#batchBarcodeInput', ''); await sleep(450);
         await p.evaluate((keep) => { if (!keep) document.activeElement.blur(); }, focus);
         const from = await p.evaluate(() => [document.activeElement.id || document.activeElement.tagName, document.getElementById('batchBarcodeInput').value]);
         const steps = [];

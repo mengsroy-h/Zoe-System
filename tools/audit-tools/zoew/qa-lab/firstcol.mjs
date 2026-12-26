@@ -2,7 +2,7 @@
 import { bigSeed, closeAll, open } from './kit.mjs';
 const DEV = process.env.LAB_DEV || 'android'; let pass = 0, fail = 0;
 for (const w of (process.env.LAB_WIDTHS || '280,320,344,360,375,390,393,402,412,430,440,480,600,768,820,1024').split(/[;,]/).map(Number)) {
-    const s = await open(DEV, { seed: bigSeed(8), w, h: 800 }); const p = s.page; p.setDefaultTimeout(9000); await p.addStyleTag({ content: '*{transition:none!important}' }); await p.evaluate(() => window.switchAppPage('data')); await p.waitForTimeout(700);
+    const s = await open(DEV, { seed: bigSeed(8), w, h: 800, dpr: w < 700 ? 3 : w < 1024 ? 2 : 1 }); const p = s.page; p.setDefaultTimeout(9000); await p.addStyleTag({ content: '*{transition:none!important}' }); await p.evaluate(() => window.switchAppPage('data')); await p.waitForTimeout(700);
     const r = await p.evaluate(() => {
         const cell = document.querySelector('#historyTableBody tr[data-id] td:first-child'); const inner = (e) => { const c = getComputedStyle(e); return e.getBoundingClientRect().width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - parseFloat(c.borderLeftWidth) - parseFloat(c.borderRightWidth); };
         const ruler = document.createElement('span'); ruler.style.cssText = 'position:absolute;white-space:nowrap;visibility:hidden'; document.body.append(ruler);

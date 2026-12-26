@@ -4,7 +4,7 @@ import { firebaseState, securityState } from '../core/state';
 import { shopScope } from '../core/shop-scope';
 import { modalIsOpen } from '../core/modals';
 import { isMobileDevice } from '../core/timezone';
-import { appLocalStore, safeStoreGet, safeStoreRemove } from '../core/storage';
+import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreRemove, safeStoreSet } from '../core/storage';
 import { markAppUnlockedForSession, refreshAppLockUi } from './app-lock';
 import { clearBiometricRecord, isBiometricEnabled, refreshBiometricUi, runBiometricUnlock } from './biometric';
 import { openConfigModal } from './config';
@@ -210,7 +210,10 @@ export async function saveNewSecurityPin(event?) {
         if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash')) return;
         const key = await deriveLookupSecretKey(pinVal);
         if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash')) return;
-        appLocalStore.setItem('zoew_security_pin_hash', pinHash);
+        if (!safeStoreSet(appLocalStore, 'zoew_security_pin_hash', pinHash)) {
+            pinSetupProblem('មិនបានកំណត់ PIN ទេ — ' + STORAGE_FULL_TEXT, 'newSecurityPinInput');
+            return;
+        }
         securityState.lookupSecretKey = key;
         await rememberLookupSecretKey(key);
         if (!isCurrent() || safeStoreGet(appLocalStore, 'zoew_security_pin_hash') !== pinHash) return;
@@ -262,13 +265,13 @@ export async function verifySecurityPin() {
         if (verified) {
             await completePinUnlock(enteredPin, isCurrent, savedPin);
         } else {
-            let failCount = (parseInt(appLocalStore.getItem('zoew_pin_fail_count') || '0') || 0) + 1;
+            let failCount = (parseInt(safeStoreGet(appLocalStore, 'zoew_pin_fail_count') || '0') || 0) + 1;
             if (failCount >= 5) {
-                appLocalStore.setItem('zoew_pin_lockout_until', (Date.now() + 60000).toString());
-                appLocalStore.setItem('zoew_pin_fail_count', '0');
+                safeStoreSet(appLocalStore, 'zoew_pin_lockout_until', (Date.now() + 60000).toString());
+                safeStoreSet(appLocalStore, 'zoew_pin_fail_count', '0');
                 alert("បញ្ចូល PIN ខុសច្រើនដងពេក! សូមរង់ចាំ ១ នាទី មុននឹងសាកល្បងម្តងទៀត។");
             } else {
-                appLocalStore.setItem('zoew_pin_fail_count', failCount.toString());
+                safeStoreSet(appLocalStore, 'zoew_pin_fail_count', failCount.toString());
                 alert("លេខ PIN មិនត្រឹមត្រូវទេ!");
             }
         }

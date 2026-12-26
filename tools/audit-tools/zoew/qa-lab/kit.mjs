@@ -65,15 +65,15 @@ export async function browserOf(name) {
     return live.get(name);
 }
 export async function closeAll() { await saveAllFunctions(); for (const b of live.values()) await b.close(); srv.server.close(); }
-export async function open(devName, { storage = {}, dark = false, rows = 60, seed, w, h, init } = {}) {
+export async function open(devName, { storage = {}, dark = false, rows = 60, seed, w, h, init, dpr = Number(process.env.LAB_DPR || 1) } = {}) {
     const d = DEV[devName];
     const br = await browserOf(d.b);
-    const o = { viewport: { width: w || d.w, height: h || d.h }, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light', locale: 'km-KH', timezoneId: 'Asia/Phnom_Penh', serviceWorkers: 'block' };
+    const o = { viewport: { width: w || d.w, height: h || d.h }, deviceScaleFactor: dpr, colorScheme: dark ? 'dark' : 'light', locale: 'km-KH', timezoneId: 'Asia/Phnom_Penh', serviceWorkers: 'block' };
     if (d.ua) o.userAgent = d.ua;
     if (d.touch) o.hasTouch = true;
     if (d.touch && d.b !== 'firefox') o.isMobile = true;
     const ctx = await br.newContext(o);
-    const page = await ctx.newPage();
+    const page = await ctx.newPage(); await slowCpu(ctx, page, d.b);
     const errors = [];
     const dialogs = [];
     page.on('pageerror', (e) => errors.push(String(e.message)));
@@ -105,6 +105,8 @@ export async function scan(page, code, { gap = 6, suffix = 'Enter' } = {}) {
     for (const c of code) { await page.keyboard.press(/[a-z]/.test(c) ? c : (/[A-Z]/.test(c) ? 'Shift+Key' + c : (/[0-9]/.test(c) ? 'Digit' + c : c))); if (gap) await page.waitForTimeout(gap); }
     if (suffix) await page.keyboard.press(suffix);
 }
+// LAB_CPU=4: a phone four times slower than this machine (Chromium only)
+export async function slowCpu(ctx, page, engine) { const rate = Number(process.env.LAB_CPU || 1); if (rate <= 1 || engine !== 'chromium') return; const c = await ctx.newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate }); }
 export const active = (page) => page.evaluate(() => { const e = document.activeElement; return e ? (e.id ? '#' + e.id : e.tagName + '.' + String(e.className || '').split(' ').join('.')) : null; });
 export const toasts = (page) => page.evaluate(() => [...document.querySelectorAll('.toast-container > *')].map((t) => t.textContent.trim().slice(0, 140)));
 export const modals = (page) => page.evaluate(() => [...document.querySelectorAll('.modal')].filter((m) => getComputedStyle(m).display !== 'none').map((m) => m.id));

@@ -1,5 +1,4 @@
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
-import type { UnprovenWriteOwner } from '../domain/unproven-write';
 import type { CollectedDayView, LedgerBucketView, PickupDayView, PickupResetAppliedReceipt, PickupResetContext } from '../domain/statistics';
 
 export interface BackendConfig {
@@ -68,7 +67,7 @@ export interface BackendEvidenceAuth {
 
 export interface BackendRecoveryNote {
     blocked: number;
-    retired?: Array<{ owner: UnprovenWriteOwner; ops: any[] }>;
+    retired?: Array<{ owner: string; ops: any[] }>;
 }
 
 export interface BackendRecoveryState {

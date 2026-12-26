@@ -3,12 +3,12 @@
  * SDK មកយឺត ➜ បន្តភ្លាម មិនរង់ចាំពិដាន · ការងារបន្តក្រោយចម្លើយយឺតដែលធ្លាក់ ត្រូវរាយការណ៍។
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { firebaseState } from '../../../../ZoeW/src/core/state';
+import { firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { appSessionStore } from '../../../../ZoeW/src/core/storage';
 import { FIREBASE_SDK_RELOAD_KEY } from '../../../../ZoeW/src/core/storage-keys';
 import {
     FIREBASE_SDK_PROBE_URL, FIREBASE_SDK_RELOAD_MAX, FIREBASE_SDK_RELOAD_MIN_GAP_MS, FIREBASE_SDK_RETRY_MIN_GAP_MS, FIREBASE_SDK_RETRY_STEPS_MS,
-    clearFirebaseSdkRetry, firebaseSdkNeedsRefresh, recoverFirebaseSdk, resetFirebaseSdkRetryHealth, retryFirebaseSdkNow
+    clearFirebaseSdkRetry, firebaseSdkNeedsRefresh, recoverFirebaseSdk, resetFirebaseSdkRetryHealth, retryFirebaseSdkNow, scheduleFirebaseSdkRetry
 } from '../../../../ZoeW/src/services/firebase-sdk';
 import { armLateCommit, armLateWrite, waitForFirebaseSDK } from '../../../../ZoeW/src/services/network';
 
@@ -63,6 +63,29 @@ it('host មិនឆ្លើយ ➜ មិន reload ទំព័រ · រង
     expect([reload.mock.calls.length, firebaseState.firebaseSdkProbeInFlight, !!firebaseState.firebaseSdkRetryTimer]).toEqual([0, false, true]);
     await vi.advanceTimersByTimeAsync(FIREBASE_SDK_RETRY_STEPS_MS[0]);
     expect([probes.length, reload.mock.calls.length]).toEqual([2, 1]);
+});
+
+it('អ៊ីនធឺណិតត្រឡប់មកវិញខណៈ App នៅរង់ចាំ SDK ➜ សាក host ហើយ reload ភ្លាម មិនរង់ចាំជណ្ដើរ (A973)', async () => {
+    Object.assign(firebaseState, { isInitializingFirebase: true, firebaseSdkRetryAttempt: FIREBASE_SDK_RETRY_STEPS_MS.length });
+    retryFirebaseSdkNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([probes.length, reload.mock.calls.length, firebaseState.firebaseSdkRetryAttempt]).toEqual([1, 1, 0]);
+});
+
+it.each(['មានផ្ទាំងបើក', 'host មិនទាន់ឆ្លើយ'])('ដូចគ្នា ប៉ុន្តែ%s ➜ មិន reload · ជណ្ដើរចាប់ពីជំហានដំបូង (A973)', async (why) => {
+    Object.assign(firebaseState, { isInitializingFirebase: true, firebaseSdkRetryAttempt: FIREBASE_SDK_RETRY_STEPS_MS.length });
+    const modal = why === 'មានផ្ទាំងបើក';
+    if (modal) uiState.modalDisplay = { configModal: 'flex' };
+    else answers = [() => Promise.reject(new TypeError('Failed to fetch'))];
+    try {
+        retryFirebaseSdkNow();
+        await vi.advanceTimersByTimeAsync(0);
+        expect([probes.length, reload.mock.calls.length]).toEqual([modal ? 0 : 1, 0]);
+        firebaseState.isInitializingFirebase = false; uiState.modalDisplay = {};
+        scheduleFirebaseSdkRetry();
+        await vi.advanceTimersByTimeAsync(FIREBASE_SDK_RETRY_STEPS_MS[0]);
+        expect(reload).toHaveBeenCalledTimes(1);
+    } finally { uiState.modalDisplay = {}; }
 });
 
 it('ការស្នើ «ឥឡូវនេះ» ញឹកពេក ➜ រង់ចាំចន្លោះអប្បបរមា ហើយសាកដោយខ្លួនឯងម្តង', async () => {

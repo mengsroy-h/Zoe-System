@@ -127,7 +127,7 @@ export { firebaseState, dataState, uiState } from './ZoeW/src/core/state';`, res
         api.dataState.dailyRevenueData = copy(tree[D]); api.dataState.monthlyRevenueData = copy(tree[M]);
         api.dataState.dailyPickupData = {}; api.dataState.dailyCollectedData = {};
         api.uiState.toasts = [];
-        let stageReached;
+        let stageReached, unsentFinal = null;
         const stage = new Promise(resolve => { stageReached = resolve; });
         let armed = true;
         if (wireMode) wireMonthGate = { namespace: ns, held: false, requests: 0, resolve: signal => { armed = false; stageReached(signal); } };
@@ -140,7 +140,7 @@ export { firebaseState, dataState, uiState } from './ZoeW/src/core/state';`, res
             const raw = { ...database, getAuth: () => auth, getDatabase: () => db, deleteApp,
                 update: async (ref, patch) => {
                     if (armed && ['final-lost-ack', 'final-before-send'].includes(fault) && Object.entries(patch).some(([path, value]) => path.startsWith('zoew_scan_operations/') && value?.phase === 'committed')) {
-                        if (fault === 'final-lost-ack') await database.update(ref, patch); armed = false; blockReads = true; stageReached();
+                        if (fault === 'final-lost-ack') await database.update(ref, patch); else unsentFinal = copy(patch); armed = false; blockReads = true; stageReached();
                         throw new Error('fixture final ACK unavailable');
                     }
                     return database.update(ref, patch);
@@ -270,21 +270,30 @@ export { firebaseState, dataState, uiState } from './ZoeW/src/core/state';`, res
         await bounded(second.sdk.retryWriteRecovery(second.db), 'transport recovery');
         api.dataState.scanHistory = Object.values(await owner(H) || {});
         await bounded(api.resumePendingScanOperations(), 'business recovery');
-        const after = await owner(); const committed = fault === 'lost-stage-ack' || fault === 'final-lost-ack' || fault === 'staged-month-evicted';
+        const after = await owner(); const committed = ['lost-stage-ack', 'final-lost-ack', 'final-before-send', 'staged-month-evicted'].includes(fault);
         for (const [root, key] of [[D, day], [M, month]]) {
             assert.equal(after[root][key].codDollar, committed ? 15 : 10);
             assert.equal(after[root][key].totalCount, committed ? 2 : 1);
         }
-        const held = fault === 'final-before-send';
-        if (held) assert.equal(after[R]?.NEWSCAN?.v, 2);
-        else if (committed) assert.deepEqual(after[R]?.NEWSCAN, { v: 2, intent: Object.values(after.zoew_scan_operations)[0].id, actorUid: uid, birth: stamp });
+        assert.equal(Object.values(after.zoew_scan_operations)[0].phase, committed ? 'committed' : 'cancelled');
+        assert.equal(Object.values(after[H]).flatMap(row => Object.values(row.barcodes || {})).filter(barcode => barcode.code === 'NEWSCAN').length, committed ? 1 : 0);
+        assert.ok(Object.values(after[H]).every(row => !row.scanPending));
+        if (committed) assert.deepEqual(after[R]?.NEWSCAN, { v: 2, intent: Object.values(after.zoew_scan_operations)[0].id, actorUid: uid, birth: stamp });
         else assert.equal(after[R]?.NEWSCAN ?? null, null);
-        assert.equal(api.createScanEvidenceJournal(localStorage, 2).list(api.pendingScanScope()).length, held ? 1 : 0);
+        assert.equal(api.createScanEvidenceJournal(localStorage, 2).list(api.pendingScanScope()).length, 0);
         const business = root => Object.fromEntries([H, D, M, R, 'zoew_scan_operations', 'zoew_scan_pending'].map(key => [key, root[key] ?? null]));
         await api.resumePendingScanOperations();
         assert.deepEqual(business(await owner()), business(after));
-        assert.equal(Object.keys(localStorage).filter(key => key.startsWith('zoew_connection_writes_v1:')).length, held ? 1 : 0, 'transport journal ត្រូវបញ្ចប់តែភស្តុតាងពិត');
-        results.push({ mode, fault, agedRows, money: after[D][day].codDollar, count: after[D][day].totalCount, pending: held ? 1 : 0, expectedHold: held });
+        assert.equal(Object.keys(localStorage).filter(key => key.startsWith('zoew_connection_writes_v1:')).length, 0, 'transport journal ត្រូវបញ្ចប់តែភស្តុតាងពិត');
+        assert.equal(!!unsentFinal, fault === 'final-before-send');
+        if (unsentFinal) {
+            const receipts = Object.keys(unsentFinal).filter(key => key.startsWith('zoew_write_receipts/'));
+            assert.equal(receipts.length, 1); assert.equal(Object.keys(await owner('zoew_write_receipts')).includes(receipts[0].split('/')[1]), false, 'ការសរសេរចាស់មិនដែលដល់ server');
+            const settled = await owner();
+            await assert.rejects(database.update(database.ref(second.db), unsentFinal), /permission[_ ]denied/i, 'ការសរសេរចាស់ដែលមកដល់យឺត មិនអាចរាប់លុយម្ដងទៀត');
+            assert.deepEqual(await owner(), settled);
+        }
+        results.push({ mode, fault, agedRows, money: after[D][day].codDollar, count: after[D][day].totalCount, pending: 0, lateFinalRefused: !!unsentFinal });
         await second.sdk.deleteApp(second.app); api.firebaseState.authGeneration++;
     }
     assert.equal(results.length, wireMode ? 2 : 12); assert.equal(negativeResults.length, 5);

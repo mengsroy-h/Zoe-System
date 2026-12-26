@@ -21,7 +21,7 @@ const show = (p, id) => p.evaluate((i) => window.openModalHelper(i), id);
 export const RECIPES = [
     ['pinSetupModal', (p) => p.evaluate(() => { window.localStorage.removeItem('zoew_security_pin_hash'); window.requestPinBeforeConfig(null, 'sheetImport'); })],
     ['pinModal', (p) => p.evaluate(() => { window.localStorage.setItem('zoew_security_pin_hash', 'pbkdf2$1$aa$bb'); window.requestPinBeforeConfig(null, 'sheetImport'); })],
-    ['changePinModal', (p) => p.evaluate(() => window.openChangePinModal('482951'))],
+    ['changePinModal', (p) => p.evaluate(() => { if (!window.localStorage.getItem('zoew_security_pin_hash')) window.localStorage.setItem('zoew_security_pin_hash', 'pbkdf2$1$aa$bb'); window.openChangePinModal('482951'); })],
     ['configModal', (p) => p.evaluate(() => window.openConfigModal())],
     ['configModal:manual', (p) => p.evaluate(() => { window.openConfigModal(); window.toggleConfigManual(); })],
     ['configQrScanModal', (p) => show(p, 'configQrScanModal')],

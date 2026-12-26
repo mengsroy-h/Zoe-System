@@ -4,7 +4,7 @@ import { SCAN_OPERATIONS_ROOT } from './scan-protocol';
 import { scanTransportIntent } from './scan-transport-proof';
 import { TRASH_CONSUMPTIONS_ROOT, trashConsumptionValid } from './trash-generation';
 
-export type UnprovenWriteOwner = '' | 'cleanup' | 'purge' | 'scan' | 'price' | 'restore' | 'clear' | 'collected' | 'evidence' | 'sweep' | 'rate';
+type UnprovenWriteOwner = '' | 'cleanup' | 'purge' | 'scan' | 'price' | 'restore' | 'clear' | 'collected' | 'evidence' | 'sweep' | 'rate';
 
 const HISTORY_ROOT = 'zoew_scan_history_cod_dod';
 const TRASH_ROOT = 'zoew_recently_deleted_cod_dod';

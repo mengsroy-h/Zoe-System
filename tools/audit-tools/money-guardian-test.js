@@ -171,6 +171,11 @@ const MUTATIONS = [
         to: 'true)'
     },
     {
+        name: 'ការដកមានសោ ៖ ring ពេញដោយការស្កេនថ្មី ➜ ការដកដែលដាច់កណ្តាលមិនដែលត្រូវបញ្ចប់ (A967 ៖ លុយលើសជារៀងរហូត)',
+        from: ' && !(entry && entry.at > at) && ledgerReceiptsStand(record);',
+        to: ' && false;'
+    },
+    {
         name: 'ការដកវិញត្រូវដកចេញទាំងស្រុង',
         from: '    function revertRevenueLedgerDelta(applied) {',
         to: '    function revertRevenueLedgerDelta(applied) { return applied; }\n    function revertRevenueLedgerDeltaDead(applied) {'

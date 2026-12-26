@@ -42,6 +42,9 @@ jobs:
       - run: echo 'Acquire::Retries "6"; Acquire::http::Timeout "15"; Acquire::https::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99lab > /dev/null
       - run: for n in 1 2 3 4; do timeout 200 node ZoeW/node_modules/playwright-core/cli.js install --with-deps ${{ matrix.engine }} ${{ contains(fromJSON('["bell","account"]'), matrix.lab) && 'chromium' || '' }} > /tmp/pw.log 2>&1 && exit 0; sudo fuser -k -w /var/lib/dpkg/lock-frontend || true; sudo dpkg --configure -a || true; done; tail -40 /tmp/pw.log; exit 1
       - run: cd ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build ${{ matrix.engine == 'chromium' && '--sourcemap' || '' }} --outDir lab-dist --logLevel error
+      - name: the Android copy
+        if: contains(fromJSON('["droid","droid2","terms"]'), matrix.lab)
+        run: cd ZoeW && test ! -e android/app/google-services.json && echo '{}' > android/app/google-services.json && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --mode android --outDir lab-apk --logLevel error && node node_modules/vite/bin/vite.js build --mode android --outDir lab-apk-prod --logLevel error && rm android/app/google-services.json
       - name: the live version
         if: matrix.lab == 'upgrade'
         run: |
@@ -60,10 +63,11 @@ jobs:
       - name: LAB
         env: { LAB_AXE: /tmp/axe/node_modules/axe-core/axe.min.js, LAB_OUT: /tmp/out, LAB_COV: "${{ matrix.engine == 'chromium' && '/tmp/cov' || '' }}", LAB_DIST: lab-dist, LAB_TAG: new, LAB_ENGINE: '${{ matrix.engine }}', LAB: '${{ matrix.lab }}', SET: '${{ matrix.set }}' }
         run: |
-          set +e; mkdir -p /tmp/out
+          set +e; mkdir -p /tmp/out /tmp/shots
           for one in ${SET//,/ }; do one="${one//;/,}"; export "${one//\\~/ }"; done
           if [ "$LAB" = confirm ]; then export LAB_HEADED=1; xvfb-run -a -s "-screen 0 1440x900x24" bash -c 'openbox & sleep 1; timeout 900 node tools/audit-tools/zoew/qa-lab/confirm.mjs' > /tmp/lab.log 2>&1; elif [ "$LAB" = days ]; then LAB_VERBOSE=1 bash tools/audit-tools/zoew/qa-lab/clockrun.sh timeout 1000 node tools/audit-tools/zoew/qa-lab/days.mjs > /tmp/lab.log 2>&1; else timeout 900 node tools/audit-tools/zoew/qa-lab/$LAB.mjs > /tmp/lab.log 2>&1; fi
           code=$?; cut -c1-900 /tmp/lab.log; echo "exit $code"
+          [ -n "$(ls /tmp/shots)" ] && LAB_COV= node tools/audit-tools/zoew/qa-lab/shotlog.mjs /tmp/shots
           [ -d /tmp/cov ] && node tools/audit-tools/zoew/qa-lab/cov.mjs /tmp/cov --bits
           grep -q TOTAL /tmp/lab.log || { echo 'NO TOTAL'; exit 3; }
           ! grep -qE '^ *FAIL' /tmp/lab.log

@@ -1,6 +1,6 @@
 #!/bin/bash
 # savekit.sh : copy the scripts of $S/qa and $S/labwf (own files, not logs) into session-kit with the path the bootstrap rewrites
-S=/tmp/claude-0/s/055719161725/scratchpad; OLD=/tmp/claude-0/s/055719161725/scratchpad; K=$S/pr510/tools/audit-tools/zoew/qa-lab/session-kit
+S=/tmp/claude-0/s/055719161725/scratchpad; OLD=/tmp/claude-0/s/0557""19161725/scratchpad; K=$S/pr510/tools/audit-tools/zoew/qa-lab/session-kit
 mkdir -p $K/qa $K/labwf; n=0
 for f in $S/qa/*.sh $S/qa/*.py $S/qa/*.mjs $S/qa/mut-*.json $S/qa/plans-*.cmd $S/qa/*.cjs $S/qa/*.in $S/qa/left-9b.txt $S/qa/left-now2.txt $S/qa/changed-tests.txt $S/qa/race8/run.sh $S/qa/mut965/*.json $S/labwf/*.sh $S/labwf/*.py $S/labwf/round-*.txt; do
   [ -f "$f" ] || continue; r=${f#$S/}; d=$K/$r; mkdir -p "$(dirname "$d")"; t=$(mktemp); sed "s#$S#$OLD#g" "$f" > "$t"

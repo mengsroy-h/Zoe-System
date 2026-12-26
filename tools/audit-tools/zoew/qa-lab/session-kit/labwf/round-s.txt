@@ -1,0 +1,27 @@
+droid chromium LAB_DEVICES=android,LAB_ONLY=first;back;lock;files,LAB_SHOTS=/tmp/shots
+droid chromium LAB_DEVICES=android,LAB_ONLY=apk;push,LAB_SHOTS=/tmp/shots
+droid chromium LAB_DEVICES=android,LAB_ONLY=label;web;scan;sign,LAB_SHOTS=/tmp/shots
+droid chromium LAB_DEVICES=android,LAB_ONLY=away;walk
+droid chromium LAB_DEVICES=android-sm,LAB_ONLY=first;back;lock;files
+droid chromium LAB_DEVICES=android-sm,LAB_ONLY=apk;push
+droid chromium LAB_DEVICES=android-sm,LAB_ONLY=label;web;scan;sign;away
+droid chromium LAB_DEVICES=atab,LAB_ONLY=first;back;lock;files
+droid chromium LAB_DEVICES=atab,LAB_ONLY=apk;push
+droid chromium LAB_DEVICES=atab,LAB_ONLY=label;web;scan;sign;away
+terms chromium LAB_APK=lab-apk-prod,LAB_DEVICES=android,LAB_SHOTS=/tmp/shots
+terms chromium LAB_APK=lab-apk-prod,LAB_DEVICES=android-sm
+terms chromium LAB_APK=lab-apk-prod,LAB_DEVICES=atab
+dropfile chromium LAB_DEVICES=pc-chrome;pc-1920
+upgrade chromium LAB_DEV=android
+upgrade chromium LAB_DEV=atab
+upgrade chromium LAB_DEV=pc-chrome
+upgrade webkit
+upgrade firefox
+windows chromium LAB_DEVICES=android,LAB_SHOTS=/tmp/shots,LAB_PER=8,LAB_COLS=4,LAB_CELL=390
+windows chromium LAB_DEVICES=android,LAB_DARK=1,LAB_SHOTS=/tmp/shots,LAB_PER=8,LAB_COLS=4,LAB_CELL=390
+windows chromium LAB_DEVICES=android-sm,LAB_SHOTS=/tmp/shots,LAB_PER=10,LAB_COLS=5,LAB_CELL=330
+windows chromium LAB_DEVICES=atab,LAB_DARK=1,LAB_SHOTS=/tmp/shots,LAB_PER=6,LAB_COLS=3,LAB_CELL=560
+windows chromium LAB_DEVICES=pc-chrome,LAB_SHOTS=/tmp/shots,LAB_PER=6,LAB_COLS=2,LAB_CELL=820
+windows chromium LAB_DEVICES=pc-chrome,LAB_DARK=1,LAB_SHOTS=/tmp/shots,LAB_PER=6,LAB_COLS=2,LAB_CELL=820
+windows webkit LAB_DEVICES=iphone,LAB_SHOTS=/tmp/shots,LAB_PER=8,LAB_COLS=4,LAB_CELL=390
+cookiehealth chromium LAB_DEVICES=android,LAB_SHOTS=/tmp/shots,LAB_PER=8,LAB_COLS=4,LAB_CELL=390

@@ -8,7 +8,6 @@ commit=$(git commit-tree $tree $parents -F - <<MSG
 $1 (⛔ មិន merge) [skip ci] [skip netlify]
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_012woBW9fzq6wx6Q3z8Yfv7f
 MSG
 )
 git diff --stat "$base" $commit | tail -1; git push origin $commit:refs/heads/$B 2>&1 | tail -1; echo "commit $commit"

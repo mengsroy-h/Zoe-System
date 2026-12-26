@@ -44,9 +44,9 @@ jobs:
       - run: cd ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build ${{ matrix.engine == 'chromium' && '--sourcemap' || '' }} --outDir lab-dist --logLevel error
       - name: the Android copy
         if: contains(fromJSON('["droid","droid2","terms"]'), matrix.lab)
-        run: cd ZoeW && test ! -e android/app/google-services.json && echo '{}' > android/app/google-services.json && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --mode android --outDir lab-apk --logLevel error && node node_modules/vite/bin/vite.js build --mode android --outDir lab-apk-prod --logLevel error && rm android/app/google-services.json
+        run: cd ZoeW && test ! -e android/app/google-services.json && echo '{}' > android/app/google-services.json && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --mode android --sourcemap --outDir lab-apk --logLevel error && node node_modules/vite/bin/vite.js build --mode android --outDir lab-apk-prod --logLevel error && rm android/app/google-services.json
       - name: the live version
-        if: matrix.lab == 'upgrade'
+        if: contains(fromJSON('["upgrade","leftover"]'), matrix.lab)
         run: |
           git fetch -q --depth 1 origin main && git worktree add -q --detach /tmp/live FETCH_HEAD && ln -s "$PWD/ZoeW/node_modules" /tmp/live/ZoeW/node_modules
           (cd /tmp/live/ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --outDir lab-old --logLevel error) && mv /tmp/live/ZoeW/lab-old ZoeW/lab-old
@@ -55,7 +55,7 @@ jobs:
         if: matrix.lab == 'confirm'
         run: sudo apt-get install -y -qq xvfb xdotool openbox > /tmp/apt.log 2>&1 || (tail -20 /tmp/apt.log; exit 1)
       - name: a clock that can be moved
-        if: matrix.lab == 'days'
+        if: contains(fromJSON('["days","pgclock"]'), matrix.lab)
         run: (sudo apt-get update -qq && sudo apt-get install -y -qq faketime) > /tmp/apt.log 2>&1 || (tail -20 /tmp/apt.log; exit 1)
       - name: axe
         if: contains(fromJSON('["axeall","a11y","contrast","contrastbar","lightlook"]'), matrix.lab)

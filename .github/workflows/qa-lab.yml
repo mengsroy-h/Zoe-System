@@ -17,8 +17,9 @@ jobs:
       max-parallel: 20
       matrix:
         include:
-          - { lab: midtap, engine: firefox, set: 'LAB_DEV=pc-firefox' }
-          - { lab: midtap, engine: firefox, set: 'LAB_DEV=pc-firefox,LAB_TRY=2' }
+          - { lab: pages, engine: chromium, set: 'LAB_DEV=android,LAB_PART=1/2' }
+          - { lab: pages, engine: chromium, set: 'LAB_DEV=android,LAB_PART=1/2,LAB_SHOW=1' }
+          - { lab: pages, engine: chromium, set: 'LAB_DEV=atab,LAB_PART=1/2,LAB_SHOW=1' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

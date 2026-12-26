@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { resetPickupStats } from '../../../../ZoeW/src/domain/collected';
+import { resetClearHistoryOperationState } from '../../../../ZoeW/src/features/clear-history';
 import { dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { executeNativePickupReset, nativePickupResetStatus } from '../../../../ZoeW/src/services/tx-outcome';
 import { PICKUP_RESET_CHECKED_TEXT, PICKUP_RESET_LANDING_MS, PICKUP_RESET_PENDING_TEXT, pickupResetPendingState, resumePickupResetOutcomes, runPickupResetBatch } from '../../../../ZoeW/src/services/pickup-reset';
@@ -223,5 +224,27 @@ describe('HOLD មានចុងបញ្ចប់ (A999)', () => {
         expect(server[DAY]).toEqual(record());
         await resetPickupStats(); expect(txCalls).toBe(calls + 1); expect(server[DAY].packagesPickedUp).toBe(0);
         expect(text().at(-1)).toContain('ជោគជ័យ');
+    });
+
+    it('⛔ ចាកចេញពេល App កំពុងពិនិត្យ Reset មុន (server មិនឆ្លើយ) ➜ គណនីបន្ទាប់ Reset បានភ្លាម · ការពិនិត្យចាស់ដែលចប់យឺត មិនដោះសោការងារថ្មី (A1001)', async () => {
+        vi.stubGlobal('confirm', () => true); dbListenerFailedPaths.clear(); dbListenerPendingPaths.clear();
+        Object.assign(firebaseState, { isDatabaseInitialized: true, isDatabaseConnected: true, dbListenersFailed: false, dbRefDailyPickup: { path: 'zoew_daily_pickup_cod_dod' } });
+        dataState.pickupResetInFlight = false; uiState.currentFilterMode = 'all';
+        await diedBeforeSend(); later = PICKUP_RESET_LANDING_MS; uiState.toasts = [];
+        const sdk = firebaseState.fb as any, status = sdk.pickupResetStatus; let answer: (value: any) => void = () => {};
+        sdk.pickupResetStatus = () => new Promise((resolve) => { answer = resolve; });
+        const old = resetPickupStats(); await vi.waitFor(() => expect(text().some((msg: string) => msg.includes('កំពុងពិនិត្យ Reset មុន'))).toBe(true));
+        await resetPickupStats(); expect(text().at(-1), 'control ៖ ចុចម្តងទៀតពេលកំពុងពិនិត្យ').toContain('Reset មុនកំពុងដំណើរការ');
+        resetClearHistoryOperationState(); firebaseState.authGeneration++; uiState.toasts = []; sdk.pickupResetStatus = status;
+        let finish: null | (() => void) = null; const run = raw.runTransaction;
+        raw.runTransaction = async (ref: any, updater: any) => { await new Promise<void>((resolve) => { finish = resolve; }); return run(ref, updater); };
+        (firebaseState.auth as any).currentUser = { uid: 'reset-next', getIdToken: async () => 'synthetic-token' }; acceptFixtureSession();
+        sdk.executePickupReset = (ref: any, request: any, current: any) => executeNativePickupReset(raw, ref, request, current, { tenant: TENANT, actorUid: 'reset-next', tokenRealm: async () => TENANT });
+        const next = resetPickupStats(); await vi.waitFor(() => expect(finish || text().some((msg: string) => msg.includes('Reset មុនកំពុងដំណើរការ'))).toBeTruthy());
+        expect(text().some((msg: string) => msg.includes('Reset មុនកំពុងដំណើរការ')), 'គណនីបន្ទាប់មិនត្រូវរង់ចាំការពិនិត្យរបស់គណនីមុន').toBe(false);
+        answer({ outcome: 'unknown', pickupReset: null }); await old; uiState.toasts = [];
+        await resetPickupStats(); expect(text().at(-1), 'ការពិនិត្យចាស់មិនដោះសោរបស់ Reset ថ្មី').toContain('Reset មុនកំពុងដំណើរការ');
+        finish!(); await next;
+        expect(server[DAY].packagesPickedUp).toBe(0); expect(dataState.pickupResetInFlight).toBe(false);
     });
 });

@@ -487,11 +487,9 @@ export function revertPickupMarks(applied, truthMarks?, refreshFromServer = fals
     return Object.assign({}, applied, { commit: commit, pickupCommit: undefined, marks: undefined, reverted: true });
 }
 
-let pickupResetChecking = false;
-
 function toldPickupResetRuns() {
-    if (dataState.pickupResetInFlight || pickupResetChecking) showToast('⏳ Reset មុនកំពុងដំណើរការ — សូមរង់ចាំវាចប់សិន។');
-    return dataState.pickupResetInFlight || pickupResetChecking;
+    if (dataState.pickupResetInFlight) showToast('⏳ Reset មុនកំពុងដំណើរការ — សូមរង់ចាំវាចប់សិន។');
+    return dataState.pickupResetInFlight;
 }
 
 export function requestPinBeforeResetPickup() {
@@ -510,10 +508,15 @@ function applyPickupResetSnapshot(dateKey, result) {
 }
 
 async function recheckPickupReset(scope, uid) {
-    pickupResetChecking = true;
+    const checkOwner = {};
+    pickupResetOwner = checkOwner;
+    dataState.pickupResetInFlight = true;
     const job = startJobToast('⏳ កំពុងពិនិត្យ Reset មុនជាមួយ Server...');
     try { await resumePickupResetOutcomes(); }
-    finally { job.end(); pickupResetChecking = false; }
+    finally {
+        job.end();
+        if (pickupResetOwner === checkOwner) dataState.pickupResetInFlight = false;
+    }
     if (scope !== liveShopScope() || uid !== firebaseState.auth?.currentUser?.uid) return;
     const state = pickupResetPendingState(scope, uid);
     showToast(state === 'unavailable' ? PICKUP_RESET_UNAVAILABLE_TEXT : state ? PICKUP_RESET_PENDING_TEXT : PICKUP_RESET_CHECKED_TEXT);

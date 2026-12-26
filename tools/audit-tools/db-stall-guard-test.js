@@ -146,7 +146,8 @@ const STALL_GUARD_EXEMPT = {
         // Reset ស្ថិតិយក ៖ `pickup-reset.ts` ដាក់ពិដាន ហើយទុក marker HOLD
         'executeNativePickupReset',
         // journal Firebase ៖ ការសរសេរថ្មីរង់ចាំ recovery ដោយចេតនា · ការសម្អាត receipt រត់ផ្ទៃខាងក្រោយ
-        'purgeReceipts', 'undoAppliedDelta', 'settleRow'
+        // `replay` = transaction តែមួយរបស់ `settleRow` និង `undoAppliedDelta` (A997) ៖ អានតម្លៃពី server សិន · វគ្គប្តូរ ➜ ឈប់ភ្លាម
+        'purgeReceipts', 'replay'
     ]
 };
 

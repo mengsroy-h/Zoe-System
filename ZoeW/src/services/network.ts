@@ -1,6 +1,6 @@
 import { modalIsOpen } from '../core/modals';
 import { addPreconnectHint } from '../platform/document-io';
-import { lookupState, uiState, ztoState } from '../core/state';
+import { firebaseState, lookupState, uiState, ztoState } from '../core/state';
 import { CLEANUP_SWEEP_BATCH, resumeInterruptedCleanups, runAutomaticCleanupRules } from '../domain/cleanup';
 import { resumePickupIntents } from '../domain/pickup';
 import { AUTO_LOOKUP_FAIL_COOLDOWN_MS, AUTO_LOOKUP_TRANSIENT_COOLDOWN_MS } from '../features/auto-lookup';
@@ -52,12 +52,17 @@ export function waitForFirebaseSDK(timeoutMs = 15000) {
         const notReadyErr: any = new Error('Firebase SDK failed to load (network/CDN issue)');
         notReadyErr.code = 'SDK_UNAVAILABLE';
         let timer = null;
+        const onFailed = () => { firebaseState.firebaseSdkUnavailable = true; };
         const onReady = () => {
             clearTimeout(timer);
+            window.removeEventListener('firebasesdkfailed', onFailed);
             resolve(window.firebaseSDK);
         };
+        if (window.firebaseSDKFailed) onFailed();
+        window.addEventListener('firebasesdkfailed', onFailed, { once: true });
         window.addEventListener('firebasesdkready', onReady, { once: true });
         timer = setTimeout(() => {
+            window.removeEventListener('firebasesdkfailed', onFailed);
             window.removeEventListener('firebasesdkready', onReady);
             if (window.firebaseSDK) resolve(window.firebaseSDK);
             else reject(notReadyErr);

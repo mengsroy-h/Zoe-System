@@ -48,6 +48,8 @@
             };
             window.dispatchEvent(new Event('firebasesdkready'));
         }).catch(function () {
+            window.firebaseSDKFailed = true;
+            window.dispatchEvent(new Event('firebasesdkfailed'));
         });
     }
     function configUsesSupabase() {

@@ -60,7 +60,10 @@ paths:
 - Progress is a timestamp (`dbListenerProgressAt`) written in `noteDbListenerAlive()` ⛔ never overwrite evidence in a
   poll.
 - `canCycleDatabaseConnection()`: cycling only when `hasEverConnectedToDatabase` or `networkJustReturned`.
-- `retryFirebaseSdkNow()` runs on `online` **and** `visibilitychange` in both apps (assert the events directly).
+- `retryFirebaseSdkNow()` runs on `online` **and** `visibilitychange` in both apps (assert the events directly), also while
+  `initFirebase()` still waits for the SDK: a failed import (`firebaseSDKFailed` · `firebasesdkfailed`) marks the SDK unavailable at
+  once, only inside `waitForFirebaseSDK()` ⛔ never drop that ask until the ladder's next step ⛔ never end the wait early (weak lines
+  would spend the reload cap in seconds). The loader never holds `DOMContentLoaded` (ZoeKeyGen: `async` on its module script).
 - `FIREBASE_SDK_RETRY_MIN_GAP_MS` (3s) < the ladder's first step (5s); `clearFirebaseSdkRetry()` never resets
   `lastFirebaseSdkAttemptAt`.
 - SDK recovery = page reload (`reloadForFirebaseSdk()`): `firebaseSdkUnavailable` · `navigator.onLine !== false` · no

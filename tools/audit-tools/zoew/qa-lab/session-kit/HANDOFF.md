@@ -22,14 +22,14 @@ cd <clone of the repository>; git fetch origin claude/affectionate-archimedes-if
 mkdir -p <scratch>/hand && git archive origin/claude/affectionate-archimedes-ifsvi4 tools/audit-tools/zoew/qa-lab | tar -x -C <scratch>/hand
 bash <scratch>/hand/tools/audit-tools/zoew/qa-lab/session-kit/bootstrap.sh <absolute scratch>
 ```
-It rebuilds scripts, worktrees `pr510` · `mt` · `chk` · `mt2`, packages, fonts, Postgres, database emulator, Java 25 and the lab builds. Read its output. Then check yourself: `git ls-remote origin claude/qa-second-pass main`, the workflow runs of the head, `gh api repos/mengsroy-h/zoe-system/pulls/510`. If `main` is no longer `fbd944f`: merge it into the PR branch, renumber version/cache/`A<n>` after main's, rounds back to 0.
+It rebuilds scripts, worktrees `pr510` · `mt` · `chk` · `mt2`, packages, fonts, Postgres, database emulator, Java 25 and the lab builds. Tried at the hand-over in a fresh clone: ready after about 45 s, all 19 checks of the lab `dropfile` passed from that copy. Read its output all the same. Then check yourself: `git ls-remote origin claude/qa-second-pass main`, the workflow runs of the head, `gh api repos/mengsroy-h/zoe-system/pulls/510`. If `main` is no longer `fbd944f`: merge it into the PR branch, renumber version/cache/`A<n>` after main's, rounds back to 0.
 
 ## 2. State on 2026-12-26
 
 | What | Value |
 |---|---|
 | PR 510 head | **`59ed447`** = A984 (the commit before it, `0290503`, was green in all 4 workflows: Audit 5/5 shards, Android build check, Registration Auth, F03) |
-| CI of `59ed447` | started at the push; **read it first** (≈ 25 min per run) |
+| CI of `59ed447` | Registration Auth green; Audit `51933451798`, Android build check `51933451777`, F03 `51933493595` were running at the hand-over: **read them first** (≈ 25 min per run) |
 | Versions | ZoeW `2.50.301` / `zoew-v565` · ZoeKeyGen `2.25.5` / `zoekeygen-v177`. `main` = `fbd944f` (2.50.300 / `zoew-v564`, 2.25.4 / `zoekeygen-v176`), already inside the PR branch |
 | Findings | A858–A984 fixed, each in `docs/HISTORY.md`; **next free id A985** |
 | Manual steps of the PR | no database rules, no SQL. A977 and A982 change a Function (Netlify + Supabase Edge bundle), deployed automatically at the merge. A961 changes Java ➜ a **new APK** must be installed |
@@ -44,7 +44,7 @@ It rebuilds scripts, worktrees `pr510` · `mt` · `chk` · `mt2`, packages, font
 **3.2 Measurements still open** (every one is small; a real fault ➜ section 4):
 1. Android copy: `T=900 W=300 LAB_DIST=lab-apk-prod bash $Q/lab1.sh terms LAB_APK=lab-apk-prod LAB_DEVICES=android,android-sm,atab`; the whole `droid` run on the head (`LAB_DIST=lab-apk … LAB_DEVICES=android` — last result 269/0 on the code of A982, `files` step again on A983). Not measured yet: APK installer trip with the app lock on · push after sign-out and with another person signed in · photo input when CAMERA permission is asked first · a Firebase shop on the APK copy.
 2. Database tests alone under a moved clock (`$Q/shifted.sh "<UTC time>" <tag>` without `NOPG=1`, no lab running). All other tests passed under New Year, 28 Feb 2027, 29 Feb 2028 and +430 days.
-3. `upgrade` lab (old version `lab-main` ➜ new version keeps queue, journals and settings) on the head, three engines.
+3. `upgrade` lab (the published version ➜ this one keeps queue, journals and settings) on the head, three engines. It reads the builds `ZoeW/lab-old` (= `main`: `bash $Q/build-main.sh`, then copy `lab-main` to `lab-old`) and `ZoeW/lab-dist` (= copy of `lab-new`).
 4. Pictures of every window read by eye on the head (phone, small phone, tablet, PC, dark and light); `cookiehealth` pictures only partly read.
 5. Functions no lab ever ran: `$Q/left-now2.txt` (577). Most are iOS keyboard, native push, installer or recovery code covered by unit tests; the counter loses what ran before a page reload (`watchFunctions()` in `cov.mjs` keeps only the last document) ➜ save before `goto`/`reload` first, then judge the list. No lab presses 🔔 «Refresh ឥឡូវនេះ», ZTO list «show more» (`ZtoSyncMore`), or drives a Service Worker `controllerchange`.
 
@@ -86,6 +86,7 @@ Playwright's Safari/Firefox are not installed locally ➜ Actions only · `shift
 
 - Container restart kills background work, files stay: `setsid nohup … &`, results to a file, save to GitHub after each step.
 - Never edit a tree while a checker works in it: sync a helper tree with `bash $Q/sync.sh <chk|mt|mt2>`. Only one emulator run or `money-guardian` at a time. Database labs and the shifted tests not together.
+- `backup.sh` and `push2.sh` write the commit trailers of the ended session: put your own session's lines there first.
 - A push cancels the running CI of the PR branch. Commit with `git add -u` or explicit paths in `pr510`, never `-A` (the labs lie inside).
 - Changed function that calls a new one ➜ checkers that cut functions out of the source break: `rg -l '<function>' tools/audit-tools` and run each.
 - `doc-scope-test`: no version or date in the rules, no comparison with older versions in app text, exact HISTORY index, «📌» ≤ 80 lines and 20 000 characters (it is nearly full).

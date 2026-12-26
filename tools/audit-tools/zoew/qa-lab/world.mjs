@@ -43,10 +43,12 @@ export const zto = {
 };
 const SCAN_ACTION = { '03': '3', '05': '5', '02': '2', '-710': '-710', '30': '-582' };
 const ok = (result) => new Response(JSON.stringify({ status: true, statusCode: 'SYS000', result }), { headers: { 'Content-Type': 'application/json' } });
-async function fakeZto(href, init) {
+async function fakeZto(href, init, again = false) {
     const url = new URL(href); const p = url.pathname;
     let body = {}; try { body = init && init.body ? JSON.parse(String(init.body)) : {}; } catch { body = {}; }
-    zto.calls.push({ path: p, body: p.endsWith('saveBillPic') ? { ...body, fileName: String(body.fileName || '').length } : body, at: Date.now() });
+    const how = !again && zto.fault ? zto.fault(p, body) : null;   /* 'before': ZTO answers 502 and did nothing · 'after': ZTO did the work, the answer is 502 · 'cut': the line is cut · 'cutafter': did the work, then the line is cut · a Response: that answer, nothing done */
+    if (!again) zto.calls.push({ path: p, body: p.endsWith('saveBillPic') ? { ...body, fileName: String(body.fileName || '').length } : body, at: Date.now(), how: how && typeof how !== 'string' ? 'answer' : how });
+    if (how === 'after' || how === 'cutafter') await fakeZto(href, init, true); if (how === 'before' || how === 'after') return new Response('<html>502</html>', { status: 502 }); if (how === 'cut' || how === 'cutafter') throw new TypeError('fetch failed'); if (how) return how;
     const slow = typeof zto.delay === 'function' ? zto.delay(JSON.stringify(body || {})) : zto.delay; if (slow) await sleep(slow);
     if (zto.down) throw new TypeError('fetch failed');
     if (url.hostname.endsWith('aliyuncs.com')) {
@@ -108,10 +110,12 @@ async function fakeZto(href, init) {
 // ── server store for the shared ZTO sign-in ──
 const blobs = new Map(); let etag = 0;
 export const blobStore = {
-    async getWithMetadata(k) { const e = blobs.get(k); return e ? { data: e.value, etag: e.etag, metadata: {} } : null; },
+    async getWithMetadata(k) { const e = blobs.get(k); return e ? { data: e.value, etag: e.etag, metadata: e.metadata || {} } : null; },
     async get(k) { const e = blobs.get(k); return e ? e.value : null; },
-    async set(k, value, o) { const e = blobs.get(k); if (o && o.onlyIfMatch && (!e || e.etag !== o.onlyIfMatch)) return { modified: false }; if (o && o.onlyIfNew && e) return { modified: false }; const t = '"e' + (++etag) + '"'; blobs.set(k, { value, etag: t }); return { modified: true, etag: t }; },
-    async delete(k) { blobs.delete(k); }
+    async set(k, value, o) { const e = blobs.get(k); if (o && o.onlyIfMatch && (!e || e.etag !== o.onlyIfMatch)) return { modified: false }; if (o && o.onlyIfNew && e) return { modified: false }; const t = '"e' + (++etag) + '"'; blobs.set(k, { value, etag: t, metadata: { ...((o && o.metadata) || {}) } }); return { modified: true, etag: t }; },
+    async delete(k) { blobs.delete(k); },
+    /* time goes by for what lies in the store (the Sign journal waits 15 minutes before a new start) */
+    age(ms, prefix = 'palm-sign-v1/') { let n = 0; for (const [k, e] of blobs) if (k.startsWith(prefix) && e.metadata && Number.isFinite(e.metadata.at)) { e.metadata.at -= ms; n++; } return n; }
 };
 const BLOB_CONTEXT = Buffer.from(JSON.stringify({ url: 'https://blobs.netlify.test', token: 't' })).toString('base64');
 

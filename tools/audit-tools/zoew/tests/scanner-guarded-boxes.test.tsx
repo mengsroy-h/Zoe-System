@@ -638,11 +638,22 @@ describe('ង. តម្លៃ · លេខទូរស័ព្ទ · ការ
         step(() => openModalHelper('editBarcodePriceModal'));
         const el = focusBox('editBcCodInput');
         let raw = '';
-        Object.defineProperty(el, 'value', { configurable: true, get: () => (/^-?[0-9]*\.?[0-9]+$/.test(raw) ? raw : ''), set: (v: string) => { raw = v; } });
-        wait(1500);
-        for (const c of LETTERS) { press(c, { shiftKey: /[A-Z]/.test(c) }); raw += raw.endsWith(c) && /[0-9]/.test(c) ? '' : c; wait(10); }
-        raw = LETTERS;
-        press('Enter');
+        const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+        const browserBox: PropertyDescriptor & ThisType<HTMLInputElement> = {
+            configurable: true,
+            get() { return this === el ? (/^-?[0-9]*\.?[0-9]+$/.test(raw) ? raw : '') : native.get!.call(this); },
+            set(v: string) { if (this === el) raw = v; else native.set!.call(this, v); },
+        };
+        Object.defineProperty(el, 'value', browserBox);
+        Object.defineProperty(HTMLInputElement.prototype, 'value', browserBox);
+        try {
+            wait(1500);
+            for (const c of LETTERS) { press(c, { shiftKey: /[A-Z]/.test(c) }); raw += raw.endsWith(c) && /[0-9]/.test(c) ? '' : c; wait(10); }
+            raw = LETTERS;
+            press('Enter');
+        } finally {
+            Object.defineProperty(HTMLInputElement.prototype, 'value', native);
+        }
         expect([raw, told('(' + LETTERS + ') មិនបានបញ្ចូល')]).toEqual(['', true]);
     });
 

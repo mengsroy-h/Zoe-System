@@ -548,6 +548,7 @@ function signWaitingMessage() {
 export function setPalmSignName(value: string) {
     if (palmSignState.busy || palmSignState.confirmation || palmSignState.signWaiting.length || palmSignState.results.some((row) => row.state === 'unknown')) return;
     palmSignState.signMan = value;
+    palmSignState.flush();
 }
 
 function palmSessionLapsed(cfg) {

@@ -186,10 +186,15 @@ export function typeIntoElement(target: Element | null, text: string): boolean {
     return true;
 }
 
+function putNativeValue(el: HTMLElement, value: string): void {
+    const owner = el.tagName === 'SELECT' ? HTMLSelectElement : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement;
+    Object.getOwnPropertyDescriptor(owner.prototype, 'value')!.set!.call(el, value);
+}
+
 export function untypeFromElement(target: Element | null, typedValue: string, previous: string): boolean {
     const el = target as HTMLInputElement | null;
     if (!el || !el.isConnected || !fieldTakesText(el) || el.value !== typedValue) return false;
-    try { el.value = previous; } catch { return false; }
+    try { putNativeValue(el, previous); } catch { return false; }
     try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch {}
     return true;
 }
@@ -338,8 +343,7 @@ export function pickedValue(): PickedValue | null {
 export function restorePickedValue({ el, value }: PickedValue): void {
     if (!el.isConnected) return;
     const changed = el.value !== value;
-    const owner = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(owner, 'value')!.set!.call(el, value);
+    putNativeValue(el, value);
     if (!changed) return;
     for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
 }

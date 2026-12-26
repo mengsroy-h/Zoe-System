@@ -78,13 +78,16 @@ export function appLockShouldArm() {
     return appLockIsEnabled() && !appLockUnlockedThisSession();
 }
 
-export function noteAppLockExcuse() {
+export function noteAppLockExcuse(trips = 1) {
     securityState.appLockExcuseAt = Date.now();
+    securityState.appLockExcuseTrips = trips;
     return securityState.appLockExcuseAt;
 }
 
-export function endAppLockExcuse(excuse = securityState.appLockExcuseAt) {
-    if (securityState.appLockExcuseAt === excuse) securityState.appLockExcuseAt = 0;
+export function endAppLockExcuse(excuse?: number) {
+    if (excuse !== undefined && (!excuse || securityState.appLockExcuseAt !== excuse)) return;
+    securityState.appLockExcuseAt = 0;
+    securityState.appLockExcuseTrips = 0;
 }
 
 function appLockAbsenceNeedsPin() {
@@ -104,6 +107,7 @@ export function noteAppLockAway(reloading = false) {
     securityState.appLockAwayNoted = true;
     const excused = elapsedSince(securityState.appLockExcuseAt) < APP_LOCK_EXCUSE_WINDOW_MS;
     securityState.appLockExcuseAt = 0;
+    securityState.appLockExcuseTrips = excused ? securityState.appLockExcuseTrips - 1 : 0;
     if (!appLockIsEnabled()) return;
     if (!securityState.appIsLocked) {
         const allowed = excused ? APP_LOCK_EXCUSE_AWAY_MS : reloading ? APP_LOCK_RELOAD_WINDOW_MS : 0;
@@ -123,7 +127,11 @@ export function relockAppAfterAway() {
     securityState.appLockAwayNoted = false;
     const locks = securityState.appLockVeiled || appLockAbsenceNeedsPin();
     forgetAppLockAbsence();
-    if (!locks) return;
+    if (!locks) {
+        if (!securityState.appLockExcuseAt && securityState.appLockExcuseTrips > 0) noteAppLockExcuse(securityState.appLockExcuseTrips);
+        return;
+    }
+    endAppLockExcuse();
     showAppLockScreen();
     if (isBiometricEnabled()) runAppLockBiometric(true);
 }

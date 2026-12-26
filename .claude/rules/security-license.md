@@ -108,7 +108,9 @@ REST-only with its own helpers ➜ apply every network rule separately (`network
   An excuse ends with its operation: `endAppLockExcuse(stamp)` once the camera, finger, Bluetooth, push or location request settles and when a file
   input reports `change`/`cancel` ⛔ never leave the stamp behind an operation that did not hide the app; an older stamp never ends a newer excuse
   (`tools/audit-tools/zoew/tests/app-lock-excuse-end.test.ts`). The APK share sheet and print screen end theirs with their answer (`tools/audit-tools/zoew/tests/export-share-cancel.test.ts` · `tools/audit-tools/zoew/tests/queued-photo-output.test.ts`);
-  calls, links, downloads, web print and the APK installer keep the whole window.
+  calls, links, downloads, web print and the APK installer keep the whole window. The PIN screen ends every excuse noted before it and the installer notes none while
+  the page is hidden (a download that ends behind another app). A press that may leave twice (`input[capture]` on Android: camera permission, then the camera app)
+  notes 2 trips (`appLockExcuseTrips`) ⛔ never more than one trip for a gallery pick, a call or a link.
 - Every absence leaves `zoew_app_away_v1` in `sessionStorage` (time left + milliseconds allowed) because the phone may kill the page in the background without any
   event: 0 for a plain exit, `APP_LOCK_EXCUSE_AWAY_MS` for an excused one, `APP_LOCK_RELOAD_WINDOW_MS` for a page being unloaded (`pagehide` comes before
   `hidden` there ➜ `noteAppLockAway(true)`). `initAppLock()` and the return ask for the PIN once that time is over; the return, an unlock and the end of a session

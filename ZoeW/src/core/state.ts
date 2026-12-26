@@ -562,6 +562,7 @@ export interface SecurityState {
     appIsLocked: boolean;
     appLockBusy: boolean;
     appLockExcuseAt: number;
+    appLockExcuseTrips: number;
     appLockVeiled: boolean;
     appLockAwayNoted: boolean;
     configQrReader: any;
@@ -578,6 +579,7 @@ export const securityState = createStore<SecurityState>('securityState', {
     appIsLocked: false,
     appLockBusy: false,
     appLockExcuseAt: 0,
+    appLockExcuseTrips: 0,
     appLockVeiled: false,
     appLockAwayNoted: false,
     configQrReader: null,

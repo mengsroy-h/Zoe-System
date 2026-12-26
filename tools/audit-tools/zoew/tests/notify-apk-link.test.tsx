@@ -255,6 +255,16 @@ describe('🔔 កំណែ App ៖ ទាញយក APK ក្នុង App · �
         expect(h.state.listeners.progress).toBe(undefined);
     });
 
+    it('⛔ ទាញចប់ខណៈ App នៅពីក្រោយ App ផ្សេង ➜ គ្មានការលើកលែង (App ចេញរួចហើយ) (A985)', async () => {
+        await startDownload();
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+        try {
+            h.state.download!.resolve({ size: 1 });
+            await flush();
+            expect(h.state.order).toEqual(['install']);
+        } finally { hidden.mockRestore(); }
+    });
+
     it('⛔ progress ទាញ APK (រាល់ ០,២៥ វិ.) ➜ re-render តែប្លុក APK មិនមែនក្រុម 📦/📤 របស់ផ្ទាំង 🔔', async () => {
         await startDownload();
         const before = renders.group;

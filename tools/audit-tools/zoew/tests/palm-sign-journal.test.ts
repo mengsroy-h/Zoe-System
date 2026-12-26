@@ -339,6 +339,14 @@ it.each(['claimed', 'photo', 'sending', 'signed', 'retry', 'rejected'])('journal
     }
     expect(f.request).not.toHaveBeenCalled(); expect(f.store.set).not.toHaveBeenCalled(); expect([...f.rows.entries()]).toEqual(before);
 });
+it.each(['receipt-status', 'receipt', 'receipt-cancel'])('journal បិទត្រាដោយសោផ្សេង (សោភ្ជាប់ ឬ secret ប្តូរ) ៖ %s ➜ «សំណើផ្សេង» មិនមែន 503 រហូត · មិនសរសេរ មិនផ្ញើរូប/05 (A982)', async stage => {
+    const f = fixture(); f.seedJournal('reservation-v1:sending');
+    const before = [...f.rows.entries()];
+    f.proof.open = (value: string) => value === before[0][1].data ? null : JSON.parse(value);
+    const result = await f.call(container(), stage === 'receipt' ? { reservationToken: 'own-token', reservationOwner: 'seed-owner' } : { stage, photo: undefined, signMan: undefined });
+    expect([result.statusCode, JSON.parse(result.body).code, JSON.parse(result.body).reason]).toEqual([409, 'ZTO_PALM_SIGN_MANUAL_REVIEW_REQUIRED', 'different_request']);
+    expect(f.request).not.toHaveBeenCalled(); expect(f.store.set).not.toHaveBeenCalled(); expect([...f.rows.entries()]).toEqual(before);
+});
 it('លុបការងារ៖ បោះបង់ការកក់មិនទាន់ផ្ញើ រួច request ថ្មីអាចកក់ដោយគ្មាន05ស្ទួន', async () => {
     const f = fixture(); const server = container();
     const reservation = JSON.parse((await f.call(server, { stage: 'receipt-status' })).body);

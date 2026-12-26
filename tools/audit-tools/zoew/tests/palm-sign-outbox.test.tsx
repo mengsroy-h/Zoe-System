@@ -248,6 +248,18 @@ it('ការងារ Sign អានមិនបាន ៖ ច្រកចេ�
     expect([...disk.rows.keys()].sort()).toEqual([ids[1], keepId].sort());
     expect((await openSignJob(disk.rows.get(keepId), key)).code).toBe(codes[2]);
     expect(palmSignOutboxState.unreadable).toBe(1);
+    uiState.toasts = [];
+    await discardUnreadablePalmSignJobs();
+    expect(confirmSpy, 'ការងារដែលទំព័រមុនទើបប្រើ (lease ៩០ វិនាទី) ៖ មិនទាន់សួរ').toHaveBeenCalledTimes(2);
+    expect(disk.rows.has(ids[1])).toBe(true);
+    expect(uiState.toasts.map((toast) => String(toast.msg)).join(' '), 'ចុចហើយមិនស្ងាត់').toContain('ក្រោយ ២ នាទី');
+    disk.rows.get(ids[1]).leaseUntil = 0;
+    await discardUnreadablePalmSignJobs();
+    expect([...disk.rows.keys()]).toEqual([keepId]);
+    expect(palmSignOutboxState.unreadable).toBe(0);
+    uiState.toasts = [];
+    await discardUnreadablePalmSignJobs();
+    expect(uiState.toasts, 'គ្មានការងារអានមិនបាន ➜ គ្មានសារ').toEqual([]);
 });
 it('⛔ A858 លុបការងារ Sign អចិន្ត្រៃយ៍ ៖ សួរក្នុង App (មិនមែន confirm របស់ browser) · ត្រឡប់ក្រោយ ➜ នៅដដែល · យល់ព្រម ➜ លុបតែការងារនោះ', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
@@ -2642,9 +2654,39 @@ it.each(['save', 'login', 'key', 'branch'] as const)('ការភ្ជាប�
         expect(bodies('receipt')).toHaveLength(1);
     } else {
         await vi.waitFor(() => expect(palmSignOutboxState.rows[0]?.message).toContain('ការភ្ជាប់ ZTO ប្រែ'));
+        expect(palmSignOutboxState.rows[0].message, 'សោចាស់អស់ប្រើ ➜ ផ្លូវចេញពិត (A981)').toMatch(/លុបការងារនេះ.*Sign ថ្មី/);
         expect(requests).toEqual([]); expect(closes()).toEqual([]);
         expect((await jobs())[0].job.photo).toBe(photos[0]);
     }
+});
+
+it('Server មិនទទួលសោភ្ជាប់ ZoeW (401 គ្មាន code) ➜ ការងារ និងរូបនៅរង់ចាំ ហើយប្រាប់កន្លែងដាក់សោ · Server ទទួលវិញ ➜ Sign តែម្តងដោយខ្លួនឯង (A981)', async () => {
+    await ready(1); const works = network; reservationFixtures = false;
+    network = async () => reply({ error: 'Invalid proxy key' }, 401);
+    await submitZtoPalmSign([codes[0]]); await settleOutbox();
+    await vi.waitFor(() => expect(palmSignOutboxState.rows[0]?.message).toContain('🔑 សោភ្ជាប់ ZoeW'));
+    expect(palmSignOutboxState.rows[0].message).toContain('API ស្វែងរកអតិថិជន');
+    expect((await jobs())[0].job).toMatchObject({ phase: 'checking', photo: photos[0] });
+    expect([bodies('receipt'), closes()]).toEqual([[], []]);
+    network = works; reservationFixtures = true;
+    for (const row of disk.rows.values()) row.due = 0;
+    await runPalmSignOutbox();
+    await vi.waitFor(() => expect(closes()).toEqual([codes[0]]));
+    expect(bodies('receipt')).toHaveLength(1);
+});
+
+it.each<[string, () => Response, string]>([
+    ['សោភ្ជាប់មិនត្រូវទទួល', () => reply({ error: 'Invalid proxy key' }, 401), '🔑 សោភ្ជាប់ ZoeW'],
+    ['ទំព័រ HTML ពី gateway', () => new Response('<html>Forbidden</html>', { status: 403 }), 'មិនទាន់អានស្ថានភាពសំណើដើមពី Server បាន'],
+    ['ចម្លើយពិតថាមិនទាន់ផ្ទៀងរូប', () => reply({ success: true, stage: 'receipt', ztoClosed: false }), 'មិនទាន់ផ្ទៀងរូបនៅ ZTO']
+])('«ពិនិត្យ» ការងារសង្គ្រោះ · %s ➜ ប្រាប់មូលហេតុពិត (A981)', async (_name, answer, text) => {
+    const old = await restartFixture();
+    await actOnQueuedSign(old.row.id, 'archive' as any);
+    network = async () => answer();
+    await actOnQueuedSign(old.row.id, 'recover');
+    expect(palmSignOutboxState.recoveryRows[0].message).toContain(text);
+    expect((await jobs())[0].job).toMatchObject({ phase: 'action', photo: photos[0] });
+    expect([bodies('receipt'), closes()]).toEqual([[], []]);
 });
 
 it('DISPATCH_REQUIRED ៖ អាន status យកភស្តុតាងថ្មីរាល់ពេល មិនផ្ញើភស្តុតាងដែលបដិសេធម្ដងទៀត · លើកទី ២ ក្នុង ៥ នាទីផ្ញើឡើងវិញក្រោយ ១៥ វិ. · គ្មានការចុចពីមនុស្ស', async () => {

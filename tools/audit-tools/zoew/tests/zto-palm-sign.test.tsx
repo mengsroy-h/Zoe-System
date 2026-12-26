@@ -231,6 +231,17 @@ it('ស្កេន ៤ កញ្ចប់ បញ្ជាក់បញ្ហា�
     for (const code of codes) expect(bodies().filter((body) => body.barcode === code && body.stage === 'dispatch').map((body) => body.confirmationToken)).toEqual([undefined, 'dispatch-' + code]);
     expect(closeCalls()).toEqual([]);
 });
+it('Server មិនទទួលសោភ្ជាប់ ZoeW (401 គ្មាន code) ➜ ប្រាប់កន្លែងដាក់សោ មិនបន្ទោសបណ្ដាញ · 502 ➜ សារបណ្ដាញ (A981)', async () => {
+    for (const [status, body, key, network] of [[401, { error: 'Invalid proxy key' }, true, false], [502, { error: 'Invalid proxy key' }, false, true], [401, { code: 'ZTO_AUTH_EXPIRED' }, false, false]] as const) {
+        installFetch(vi.fn(async () => json(body, status)));
+        openZtoPalmSign('item1', CODE);
+        await vi.waitFor(() => expect(palmSignState.checking).toBe(false));
+        expect([palmSignState.message.includes('🔑 សោភ្ជាប់ ZoeW'), palmSignState.message.includes('API ស្វែងរកអតិថិជន'), palmSignState.message.includes('បណ្ដាញ')], JSON.stringify([status, body])).toEqual([key, key, network]);
+        expect(closeCalls()).toEqual([]);
+        cancelZtoPalmSign();
+    }
+});
+
 it('ពិនិត្យស្ថានភាព ZTO អាន status ព្រមគ្នាមិនលើស ៤ ហើយមិនផ្ញើ Sign', async () => {
     const codes = Array.from({ length: 7 }, (_, i) => String(77130500000012 + i));
     dataState.scanHistory[0].barcodes = codes.map((code) => ({ code, isClosed: false }));

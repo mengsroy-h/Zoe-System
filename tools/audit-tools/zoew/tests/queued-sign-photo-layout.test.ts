@@ -182,6 +182,11 @@ it.each([[320,800], [360,800], [390,844], [430,932], [768,1024], [1024,768], [14
         const close = await page.getByRole('button', {name:'បិទ',exact:true}).boundingBox();
         expect(close!.y).toBeGreaterThanOrEqual(0); expect(close!.y + close!.height).toBeLessThanOrEqual(height);
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        const tabs = () => page.locator('.sign-queue-tabs').evaluate(bar => { const box = bar.getBoundingClientRect(), pad = parseFloat(getComputedStyle(bar).paddingLeft); return [...bar.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); return [r.left - box.left - pad, box.right - pad - r.right, r.width / (box.width - 2 * pad)].map(n => Math.round(n * 10) / 10); }); });
+        expect(await tabs()).toEqual([[0, 0, 1]]);
+        await page.evaluate(() => { const s = (window as any).queueState; s.rows = [{ ...s.recoveryRows[0], id: 'wait', recovery: false, signed: undefined, cleanupAt: undefined }]; });
+        const both = await tabs(); expect(both.map(t => t[2])).toEqual([0.5, 0.5]); expect([both[0][0], both[1][1]]).toEqual([0, 0]);
+        await noOverflow(); await page.evaluate(() => { (window as any).queueState.rows = []; });
         await page.evaluate(() => { (window as any).queueState.recoveryRows = []; });
         expect(await page.locator('section').count()).toBe(0); expect(await page.locator('[aria-pressed]').count()).toBe(0);
     } finally { await page.close(); }

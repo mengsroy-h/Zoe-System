@@ -1,5 +1,5 @@
 import { rowOperationActive } from '../services/row-operation-lock';
-import { endpoint, failureMessage, headersFor, palmSignConfigKey, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
+import { PALM_KEY_REFUSED_TEXT, endpoint, failureMessage, headersFor, palmKeyRefused, palmSignConfigKey, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
 import { canQueuePalmSign, palmSignOutboxState, persistPalmSignJob } from './palm-sign-outbox';
 import { capturePalmSignPhoto } from '../services/palm-sign-camera';
 import { dataState, firebaseState, securityState } from '../core/state';
@@ -598,7 +598,7 @@ export async function checkZtoPalmSignStages() {
             if (!out.res.ok || body?.success !== true || body.barcode !== code || body.stage !== 'status'
                 || typeof body.dispatched !== 'boolean' || typeof body.ztoClosed !== 'boolean'
                 || body.dispatched && !body.ztoClosed && !body.dispatchProof) {
-                statusFailure = failureMessage(body?.code, body?.reason, op.cfg);
+                statusFailure = palmKeyRefused(out) ? '⚠️ ' + PALM_KEY_REFUSED_TEXT : failureMessage(body?.code, body?.reason, op.cfg);
                 if (body?.code === 'ZTO_AUTH_EXPIRED') rejected.push(code);
                 return;
             }

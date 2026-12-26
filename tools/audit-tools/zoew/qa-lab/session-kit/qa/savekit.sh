@@ -8,5 +8,5 @@ for f in $S/qa/*.sh $S/qa/*.py $S/qa/*.mjs $S/qa/mut-*.json $S/qa/plans-*.cmd $S
 done; echo "$n changed"
 # work not yet committed (source, tests, docs) as one patch on the pushed head: git apply --index session-kit/wip.patch
 ( cd $S/pr510 && export GIT_INDEX_FILE=$S/labwf/index-wip && git read-tree HEAD && git -c advice.addIgnoredFile=false add -A -- ZoeW/src ZoeW/netlify ZoeW/public ZoeW/index.html ZoeW/README.md README.md ZoeKeyGen/README.md tools docs .claude CLAUDE.md supabase ':!tools/audit-tools/zoew/qa-lab' 2>/dev/null; git diff --cached --binary HEAD > $K/wip.patch; echo "wip.patch $(wc -c < $K/wip.patch) bytes on $(git rev-parse --short HEAD)" )
-for h in HANDOFF HANDOFF-REFERENCE HANDOFF-OLD; do sed "s#$S#\$S#g" $S/$h.md > $K/$h.md; done
+for h in HANDOFF HANDOFF-REFERENCE HANDOFF-OLD; do [ -s $S/$h.md ] || continue; sed "s#$S#\$S#g" $S/$h.md > $K/$h.md; done
 grep -rnIE 'gmail|outlook\.|gh[pousr]_[A-Za-z0-9]{20,}|eyJhbGciOi|-----BEGIN .*PRIVATE' $S/pr510/tools/audit-tools/zoew/qa-lab --include=* -l | grep -v node_modules | head

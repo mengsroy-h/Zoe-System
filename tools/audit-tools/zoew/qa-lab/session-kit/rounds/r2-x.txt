@@ -182,3 +182,12 @@ closetwo webkit LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=close~cu
 closetwo webkit LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=reopen~cut~at~the~money
 closetwo firefox LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=close~cut~at~the~money
 closetwo firefox LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=reopen~cut~at~the~money
+closetwo chromium LAB_BACKEND=supabase,LAB_ONLY=restore~kept
+closetwo chromium LAB_BACKEND=firebase,LAB_ONLY=restore~kept
+closetwo chromium LAB_BACKEND=supabase,LAB_ONLY=restore~open
+closetwo chromium LAB_BACKEND=firebase,LAB_ONLY=restore~open
+closetwo chromium LAB_BACKEND=supabase,LAB_ONLY=restore~removed~stopped~at~the~money
+closetwo chromium LAB_BACKEND=firebase,LAB_ONLY=restore~removed~stopped~at~the~money
+closetwo chromium LAB_BACKEND=supabase,LAB_ONLY=restore~removed~stopped~at~the~count
+closetwo webkit LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=restore~open
+closetwo webkit LAB_BACKEND=firebase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=restore~kept

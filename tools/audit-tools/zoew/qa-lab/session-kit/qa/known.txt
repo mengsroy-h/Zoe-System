@@ -1,1 +1,2 @@
-ZZZ-nothing-known
+touch chromium LAB_DEVICES=android-sm,LAB_PART=2/3
+monthlyReportModal | the finger cannot reach the right end of mrep-table-wrap

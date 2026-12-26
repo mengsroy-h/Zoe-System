@@ -191,7 +191,7 @@ describe('កន្លែងដែលបង្ហាញ `.message` របស់�
         'features/license.ts submitActivationKey': 'កំហុសក្នុងកូដដែលមិននឹកស្មាន ៖ ប្រយោគខ្មែរនៅមុខ · អត្ថបទដើមសម្រាប់អ្នកលក់',
         'features/restore.ts executeRestoreItem': 'ប្រយោគខ្មែរប្រាប់អ្វីត្រូវធ្វើ · «មូលហេតុ» ដើមសម្រាប់អ្នកជំនួយ',
         'features/sheet-import.ts applySheetImportHeaderRow': 'callSheetImportApi() បោះតែប្រយោគខ្មែរ',
-        'features/sheet-import.ts handleSheetImportFile': 'ប្រយោគខ្មែរនៅមុខ · មូលហេតុរបស់អ្នកអាន Excel',
+        'features/sheet-import.ts handleSheetImportFile': 'readSheetImportWorkbook() · validateSheetImportDelimitedBytes() បោះតែប្រយោគខ្មែរ',
         'features/sheet-import.ts refreshSheetImportStatus': 'callSheetImportApi() បោះតែប្រយោគខ្មែរ',
         'features/sheet-import.ts saveSheetImportConfig': 'callSheetImportApi() បោះតែប្រយោគខ្មែរ'
     };

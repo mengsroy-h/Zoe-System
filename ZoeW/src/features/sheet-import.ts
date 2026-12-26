@@ -560,6 +560,16 @@ export function sheetImportLibFailureMessage(e) {
     return e && e.message ? e.message : String(e);
 }
 
+function readSheetImportWorkbook(bytes, options) {
+    try {
+        return XLSX.read(bytes, options);
+    } catch (e) {
+        throw new Error(/password|encrypt/i.test(String(e?.message || e))
+            ? 'ឯកសារនេះចាក់សោដោយពាក្យសម្ងាត់ — សូមដោះពាក្យសម្ងាត់ក្នុង Excel រួចជ្រើសម្តងទៀត'
+            : 'ឯកសារនេះមិនមែនជា Excel ឬ CSV ឬឯកសារខូច — សូមជ្រើស .xlsx · .xls · .csv ម្តងទៀត', { cause: e });
+    }
+}
+
 let sheetFileGeneration = 0;
 
 export async function handleSheetImportFile(file) {
@@ -585,7 +595,7 @@ export async function handleSheetImportFile(file) {
         const delimiter = validateSheetImportDelimitedBytes(sheetImportBytes, file.name || '');
         const options = sheetImportReadOptions(sheetImportBytes);
         if (delimiter) options.FS = delimiter;
-        sheetImportState.sheetImportWorkbook = XLSX.read(sheetImportBytes, options);
+        sheetImportState.sheetImportWorkbook = readSheetImportWorkbook(sheetImportBytes, options);
         const names = sheetImportState.sheetImportWorkbook.SheetNames || [];
         if (!names.length) throw new Error('ឯកសារនេះគ្មាន tab ទេ');
         patchSheetImportView({ sheetNames: names, sheetValue: names[0] || '' });

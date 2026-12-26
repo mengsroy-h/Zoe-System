@@ -725,12 +725,17 @@ export async function executeRestoreItem() {
             await restoreLedgerKeyFor(previewItem, restoredId, []);
             stopIfSwitched();
         }
-        const previewPickupKeys = trashReasonDeducted(previewItem) ? barcodeEntriesOf(previewItem.barcodes)
-            .filter(({ barcode }) => barcode?.isClosed).map(({ barcode }) => pickupBarcodeKey(barcode.code)).filter(Boolean) : [];
+        const moneyKept = !trashReasonDeducted(previewItem);
+        const previewPickupKeys = barcodeEntriesOf(previewItem.barcodes)
+            .filter(({ barcode }) => barcode?.isClosed).map(({ barcode }) => pickupBarcodeKey(barcode.code)).filter(Boolean);
         if (previewPickupKeys.length) {
             pickupJournal = pickupIntentTracker(restoreIsCurrent, targetId, 'restore');
-            pickupContext = await pickupJournal.prepare(previewItem.scanDate || getFormattedDate(), previewPickupKeys, false);
-            if (!pickupContext || !pickupJournal.start()) throw new Error('PICKUP_ADMISSION_FAILED');
+            pickupContext = await pickupJournal.prepare(previewItem.scanDate || getFormattedDate(), previewPickupKeys, moneyKept);
+            if (!pickupContext || !pickupJournal.start()) {
+                if (!moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
+                pickupJournal.release();
+                pickupJournal = null;
+            }
             stopIfSwitched();
         }
         const restoreClock = captureClockOperation();
@@ -819,25 +824,26 @@ export async function executeRestoreItem() {
             ? { isCalled: itemToRestore.isCalled === true, callMark: itemToRestore.callMark || null, callMarkTime: itemToRestore.callMarkTime }
             : null;
         const lostCodes = new Set(prepared.lost || []);
-        const pickupMarks = trashReasonDeducted(claimedSource)
-            ? barcodeEntriesOf(itemToRestore.barcodes).map(({ barcode }) => barcode)
-                .filter((barcode) => barcode && barcode.isClosed && !lostCodes.has(barcode.code) && pickupBarcodeKey(barcode.code))
-                .map((barcode) => ({ key: pickupBarcodeKey(barcode.code), phoneKey: getPickupPhoneKey(prepared.item), closed: true }))
-            : [];
-        if (pickupJournal && !pickupJournal.setItem(targetId)) throw new Error('PICKUP_ADMISSION_FAILED');
-        if (pickupMarks.length && (!pickupJournal || !pickupJournal.add(revenueScanDate, pickupMarks.map((mark) => mark.key)))) throw new Error('PICKUP_ADMISSION_FAILED');
+        const closedMarks = barcodeEntriesOf(itemToRestore.barcodes).map(({ barcode }) => barcode)
+            .filter((barcode) => barcode && barcode.isClosed && !lostCodes.has(barcode.code) && pickupBarcodeKey(barcode.code))
+            .map((barcode) => ({ key: pickupBarcodeKey(barcode.code), phoneKey: getPickupPhoneKey(prepared.item), closed: true }));
+        const pickupMarks = trashReasonDeducted(claimedSource) ? closedMarks : [];
+        const journalKeys = (moneyKept ? closedMarks : pickupMarks).map((mark) => mark.key);
         const consumption = trashConsumptionOf(claimedSource, 'restore', restoreOwner, token, targetId);
         const finalization = { token, targetId, finalizedAt: getServerNow() };
-        if (pickupJournal && !pickupJournal.bindRestore(consumption, finalization, prepared.item, pickupMarks.map(mark => mark.key))) throw new Error('PICKUP_ADMISSION_FAILED');
+        if (pickupMarks.length && (moneyKept || !pickupJournal)) throw new Error('PICKUP_ADMISSION_FAILED');
+        if (pickupJournal && !(pickupJournal.setItem(targetId) && (!journalKeys.length || pickupJournal.add(revenueScanDate, journalKeys))
+            && pickupJournal.bindRestore(consumption, finalization, prepared.item, journalKeys))) {
+            if (!moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
+            pickupJournal.release();
+            pickupJournal = null;
+        }
         restoreBound = true;
         await finalizeClaimedRestore(restoredId, token, targetId, appliedRevenueDeltas, restoredLedgerKey, callPatch, lostCodes.size > 0 && !barcodeEntriesOf(prepared.item.barcodes).length,
             consumption, finalization, claimedSource);
         stopIfSwitched();
-        const restoredCollectedKeys = (Array.isArray(itemToRestore.barcodes) ? itemToRestore.barcodes : [])
-            .filter((restoredBc) => restoredBc && !lostCodes.has(restoredBc.code))
-            .map((restoredBc) => pickupBarcodeKey(restoredBc && restoredBc.code))
-            .filter(Boolean);
-        if (pickupJournal && !pickupJournal.confirm(pickupMarks.map((mark) => mark.key))) throw new Error('PICKUP_ADMISSION_FAILED');
+        const restoredCollectedKeys = closedMarks.map((mark) => mark.key);
+        if (pickupJournal && !pickupJournal.confirm(pickupMarks.map((mark) => mark.key)) && !moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
         const pickupApplied = pickupMarks.length ? markPickupBarcodes(revenueScanDate, pickupMarks, false, pickupContext) : null;
         if (pickupApplied) pickupJournal.note(pickupApplied);
         const collectedSync = restoredCollectedKeys.length

@@ -1299,3 +1299,288 @@ it('A992 restore restart ៖ the server refuses to take that money away ➜ the 
     expect([collectedLeaves(), pickupJournal()]).toEqual([[], []]);
     expect(getAt('zoew_restore_finalizations/' + id)).toBeNull();
 });
+
+// A993 ៖ a restore from the bin whose money had stayed counted (Deleted «លុប», or cleaned after the pick-up) kept no journal. It moves the money picked up to today;
+// that write can arrive after the page died, when another device already worked on the parcel ➜ the money of a parcel that is open, Removed or gone. The journal now
+// holds the parcel until its money agrees with the truth ⛔ and never counts it: whether «យករួច» has the parcel is not this restore's to decide.
+let barrenDay = false;
+afterEach(() => { barrenDay = false; });
+async function keptRestoreDiesAt(point: 'claim' | 'final' | 'money', reason: 'delete' | 'pickup' = 'delete') {
+    seedItem('rc', [RC, 'M5RC002'], [RC]);
+    if (barrenDay) setAt(PICKUP + '/' + DAY, { packagesPickedUp: 0, pickupRevision: 4, pickupResetEpoch: 1 });
+    loadViewsFromServer();
+    expect(await deleteSingleItem('rc', { confirmed: true })).toBe('deleted');
+    setAt(TRASH + '/rc', { ...getAt(TRASH + '/rc'), trashReason: reason });
+    expect([pickupKeys(), collectedLeaves()], 'លក្ខខណ្ឌមុន ៖ ការលុបរក្សាលុយ និងចំនួន').toEqual([barrenDay ? [] : [key(RC)], rcLeaf()]);
+    const sdk: any = firebaseState.fb, plain = { update: sdk.update, runTransaction: sdk.runTransaction };
+    let late: any = null, died = false;
+    const die = (patch?: any) => { died = true; late = patch; return new Promise(() => {}); };
+    sdk.update = (ref: any, patch: any) => point === 'final' && patch['zoew_restore_finalizations/rc']
+        || point === 'money' && ref.path === MIRROR && getAt('zoew_restore_finalizations/rc') ? die(patch) : plain.update(ref, patch);
+    sdk.runTransaction = (ref: any, updater: any, options: any) => point === 'claim' && ref.path === TRASH + '/rc' ? die() : plain.runTransaction(ref, updater, options);
+    void restore('rc');
+    await waitForState(() => expect(died, 'លក្ខខណ្ឌមុន ៖ ទំព័រស្លាប់ត្រង់ ' + point).toBe(true), { timeout: 3000 });
+    Object.assign(sdk, plain);
+    return { land: () => plain.update(point === 'final' ? {} : { path: MIRROR }, late) };
+}
+const nobodyCounts = () => {
+    const day = getAt(PICKUP + '/' + DAY);
+    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 0, pickupRevision: (day.pickupRevision || 0) + 1, pickupResetEpoch: day.pickupResetEpoch || 0 });
+};
+const resetDay = () => setAt(PICKUP + '/' + DAY, { packagesPickedUp: 0, pickupRevision: 9, pickupResetEpoch: 1 });
+const goneForGood = () => {
+    for (const root of [HISTORY, TRASH]) Object.entries(getAt(root) || {}).filter(([, item]: [string, any]) => item.barcodes.some((b: any) => b.code === RC)).forEach(([rowId]) => setAt(root + '/' + rowId, null));
+    setAt('zoew_barcode_registry/' + key(RC), null);
+};
+const keptThen: Record<string, { act: () => void; keys: string[]; leaves: any[] }> = {
+    'did nothing': { act: () => {}, keys: [key(RC)], leaves: rcLeaf() },
+    'opened it': { act: () => { afterRestore['opened it again']('rc'); nobodyCounts(); }, keys: [], leaves: [] },
+    'Removed it': { act: () => { afterRestore['removed it again']('rc'); nobodyCounts(); }, keys: [], leaves: [] },
+    'Removed it and deleted it for good': { act: () => { afterRestore['removed it again']('rc'); nobodyCounts(); goneForGood(); }, keys: [], leaves: [] },
+    'Deleted the row again': { act: () => movedToTrash('rc', 'delete'), keys: [key(RC)], leaves: rcLeaf() },
+    'Deleted the row again and for good (its money stays counted)': { act: () => { movedToTrash('rc', 'delete'); goneForGood(); }, keys: [key(RC)], leaves: rcLeaf() },
+    'did a Reset': { act: resetDay, keys: [], leaves: rcLeaf() },
+    'did a Reset, then opened it': { act: () => { resetDay(); afterRestore['opened it again']('rc'); }, keys: [], leaves: [] },
+    'did a Reset, then Deleted it for good': { act: () => { resetDay(); movedToTrash('rc', 'delete'); goneForGood(); }, keys: [], leaves: rcLeaf() }
+};
+it.each(['delete', 'pickup'].flatMap((reason) => Object.keys(keptThen).map((what) => [reason, what] as const)))('A993 restore from the bin (%s) ៖ the page died while the money was on its way, another device %s, the money lands last ➜ right, nothing waits', async (reason, what) => {
+    const { act, keys, leaves } = keptThen[what];
+    const { land } = await keptRestoreDiesAt('money', reason as any);
+    act();
+    setAt(MIRROR, null);
+    await land();
+    expect(collectedLeaves(), 'លក្ខខណ្ឌមុន ៖ លុយមកដល់ក្រោយគេ').toEqual(rcLeaf());
+    crashAndReload();
+    const money = [getAt(DAILY), getAt(MONTHLY)];
+    await resumeDoors();
+    expect([pickupKeys(), collectedLeaves(), pickupJournal()]).toEqual([keys, leaves, []]);
+    expect([getAt(DAILY), getAt(MONTHLY)], 'ប្រាក់ថ្ងៃ និងខែមិនប៉ះ').toEqual(money);
+    expect(getAt('zoew_restore_finalizations/rc')).toBeNull();
+});
+it.each([
+    ['all goes well', false],
+    ['the page dies at the money, another device Deletes the parcel for good', true]
+] as const)('⛔ A993 restore from the bin ៖ «យករួច» did not have the parcel (a Reset before), %s ➜ never counted by the restore, and its money is not taken by guess', async (_what, dies) => {
+    seedItem('rc', [RC, 'M5RC002'], [RC]);
+    setAt(PICKUP + '/' + DAY, { packagesPickedUp: 0, pickupRevision: 4, pickupResetEpoch: 1 });
+    loadViewsFromServer();
+    expect(await deleteSingleItem('rc', { confirmed: true })).toBe('deleted');
+    const sdk: any = firebaseState.fb, update = sdk.update;
+    let died = false;
+    sdk.update = (ref: any, patch: any) => dies && ref.path === MIRROR && getAt('zoew_restore_finalizations/rc') ? (died = true, new Promise(() => {})) : update(ref, patch);
+    const done = restore('rc');
+    if (dies) await waitForState(() => expect(died).toBe(true), { timeout: 3000 });
+    else await done;
+    sdk.update = update;
+    if (dies) { movedToTrash('rc', 'delete'); goneForGood(); }
+    crashAndReload();
+    await resumeDoors();
+    expect(getAt(PICKUP + '/' + DAY)).toEqual({ packagesPickedUp: 0, pickupRevision: 4, pickupResetEpoch: 1 });
+    expect([collectedLeaves(), pickupJournal()]).toEqual([rcLeaf(), []]);
+});
+it('A993 restore from the bin ៖ all goes well ➜ money on the day of the restore, count untouched, no journal and no receipt left', async () => {
+    seedItem('rc', [RC, 'M5RC002'], [RC]);
+    loadViewsFromServer();
+    expect(await deleteSingleItem('rc', { confirmed: true })).toBe('deleted');
+    await restore('rc');
+    expect([pickupKeys(), pickupCount(), collectedLeaves(), pickupJournal()]).toEqual([[key(RC)], 1, rcLeaf(), []]);
+    expect(serverBarcode('rc', RC)).toMatchObject({ isClosed: true, closedAt: NOW });
+    expect(getAt('zoew_restore_finalizations/rc')).toBeNull();
+    expect(uiState.toasts.at(-1)?.msg).toContain('✅');
+});
+it.each([false, true])('A993 restore from the bin ៖ the page died at the claim (a Reset after the pick-up: %s) ➜ nothing is owed, nothing waits, nothing is written', async (reset) => {
+    barrenDay = reset;
+    await keptRestoreDiesAt('claim');
+    expect(pickupJournal(), 'លក្ខខណ្ឌមុន').toHaveLength(1);
+    crashAndReload();
+    const before = [getAt(PICKUP), getAt(MIRROR), getAt(DAILY), getAt(MONTHLY)];
+    await resumeDoors();
+    expect(pickupJournal()).toEqual([]);
+    expect([getAt(PICKUP), getAt(MIRROR), getAt(DAILY), getAt(MONTHLY)]).toEqual(before);
+    expect(getAt(TRASH + '/rc'), 'កញ្ចប់នៅធុងសំរាម អាចស្តារម្តងទៀត').toBeTruthy();
+});
+const YESTERDAY = getZoneDateKey(NOW - 24 * H, 0);
+const pickedUpYesterday = () => setAt(MIRROR, { [YESTERDAY]: { [key(RC)]: { c: 4, d: 1 } } });
+it.each([false, true])('A993 restore from the bin ៖ the page died at the last write (a Reset after the pick-up: %s) ➜ it can still arrive, so the money waits · it arrives ➜ the money moves to the day of the restore, nothing waits', async (reset) => {
+    barrenDay = reset;
+    const { land } = await keptRestoreDiesAt('final');
+    pickedUpYesterday();
+    crashAndReload();
+    const day = getAt(PICKUP);
+    await resumeDoors();
+    expect([pickupJournal().map((e: any) => e.hold), collectedLeaves()]).toEqual([['recovery-pending'], [[YESTERDAY, key(RC), 4, 1]]]);
+    await land();
+    expect(serverBarcode('rc', RC)).toMatchObject({ isClosed: true, closedAt: NOW });
+    crashAndReload();
+    await resumeDoors();
+    expect([getAt(PICKUP), collectedLeaves(), pickupJournal()]).toEqual([day, rcLeaf(), []]);
+    expect(getAt('zoew_restore_finalizations/rc')).toBeNull();
+});
+it('A993 restore from the bin ៖ the last write never arrives, two days pass ➜ nothing waits, nothing is written', async () => {
+    barrenDay = true;
+    await keptRestoreDiesAt('final');
+    pickedUpYesterday();
+    crashAndReload();
+    const day = getAt(PICKUP);
+    vi.setSystemTime(new Date(NOW + NATIVE_RECEIPT_RETENTION_MS + 1000));
+    try {
+        await resumeDoors();
+        expect([getAt(PICKUP), collectedLeaves(), pickupJournal()]).toEqual([day, [[YESTERDAY, key(RC), 4, 1]], []]);
+    } finally { vi.setSystemTime(new Date(NOW)); }
+});
+it('A993 restore from the bin ៖ the page died at the last write, restored again by hand ➜ one parcel, its money once on the day of the restore, nothing waits', async () => {
+    await keptRestoreDiesAt('final');
+    pickedUpYesterday();
+    crashAndReload();
+    await resumeDoors();
+    await restore('rc');
+    crashAndReload();
+    await resumeDoors();
+    expect(serverBarcode('rc', RC)).toMatchObject({ isClosed: true });
+    expect([pickupKeys(), collectedLeaves(), pickupJournal()]).toEqual([[key(RC)], rcLeaf(), []]);
+});
+it.each([
+    ['the pick-up count cannot be read', () => { const sdk: any = firebaseState.fb, get = sdk.get; sdk.get = (ref: any) => ref.path === PICKUP + '/' + DAY ? Promise.reject(new Error('offline')) : get(ref); }],
+    ['the journal takes no more', () => { vi.spyOn(storageAdapter, 'safeStoreSet').mockImplementation((store: any, name: string, value: string) => { if (String(name).startsWith(pickup.PICKUP_JOURNAL_V2_PREFIX)) return false; store.setItem(name, value); return true; }); }],
+    ['the barcode has no birth (an old row)', () => { const row = getAt(TRASH + '/rc'); row.barcodes.forEach((b: any) => { delete b.createdAt; }); setAt(TRASH + '/rc', row); }]
+] as const)('⛔ A993 restore from the bin ៖ %s ➜ the parcel still comes back, as before the journal', async (_what, spoil) => {
+    seedItem('rc', [RC, 'M5RC002'], [RC]);
+    loadViewsFromServer();
+    expect(await deleteSingleItem('rc', { confirmed: true })).toBe('deleted');
+    spoil();
+    await restore('rc');
+    vi.restoreAllMocks();
+    expect(serverBarcode('rc', RC)).toMatchObject({ isClosed: true });
+    expect(uiState.toasts.map((toast: any) => toast.msg).filter((msg: string) => msg.includes('សាកម្តងទៀត')), 'ស្តារបានហើយ ⛔ មិនប្រាប់ឲ្យសាកម្តងទៀត').toEqual([]);
+    expect(uiState.toasts.at(-1)?.msg).toContain('✅');
+    expect(getAt(TRASH + '/rc')).toBeNull();
+    expect(collectedLeaves()).toEqual(rcLeaf());
+    expect(pickup.pickupIntentsLive.size, 'គ្មានការងារជាប់ដៃទំព័រ').toBe(0);
+    crashAndReload();
+    await resumeDoors();
+    expect(pickupJournal()).toEqual([]);
+});
+it.each(['delete', 'remove'] as const)('A993 restore of an open parcel (%s) ៖ never writes the money picked up ➜ a late write cannot take what another device just counted', async (how) => {
+    seedItem('rc', [RC, 'M5RC002'], []);
+    loadViewsFromServer();
+    if (how === 'delete') expect(await deleteSingleItem('rc', { confirmed: true })).toBe('deleted');
+    else expect(await removeSingleBarcode('rc', RC)).toBe('done');
+    await sleep(20);
+    const sdk: any = firebaseState.fb, update = sdk.update;
+    let writes = 0;
+    sdk.update = (ref: any, patch: any) => { if (JSON.stringify([ref.path, Object.keys(patch)]).includes(MIRROR)) writes++; return update(ref, patch); };
+    await restore(trashItems()[0].id);
+    expect(serverBarcode('rc', RC)).toMatchObject({ isClosed: false });
+    expect([writes, pickupJournal()]).toEqual([0, []]);
+});
+it('⛔ A993 restore restart ៖ another device is moving the parcel (found nowhere) ➜ the money waits · it comes back open ➜ taken back', async () => {
+    const { land } = await keptRestoreDiesAt('money');
+    const row = getAt(HISTORY + '/rc');
+    setAt(HISTORY + '/rc', null);
+    await land();
+    crashAndReload();
+    await resumeDoors();
+    expect([pickupJournal().map((e: any) => e.hold), collectedLeaves()]).toEqual([['recovery-pending'], rcLeaf()]);
+    row.barcodes.forEach((b: any) => { if (b.code === RC) { b.isClosed = false; delete b.closedAt; } });
+    setAt(HISTORY + '/rc', row);
+    nobodyCounts();
+    crashAndReload();
+    await resumeDoors();
+    expect([pickupKeys(), collectedLeaves(), pickupJournal()]).toEqual([[], [], []]);
+});
+it('A993 restore from the bin ៖ the money write is refused by the network ➜ said so, the restore waits for it and finishes by itself', async () => {
+    seedItem('rc', [RC, 'M5RC002'], [RC]);
+    loadViewsFromServer();
+    expect(await deleteSingleItem('rc', { confirmed: true })).toBe('deleted');
+    setAt(MIRROR, null);
+    const sdk: any = firebaseState.fb, plain = { update: sdk.update, runTransaction: sdk.runTransaction };
+    sdk.update = (ref: any, patch: any) => ref.path === MIRROR ? Promise.reject(new Error('disconnected')) : plain.update(ref, patch);
+    sdk.runTransaction = (ref: any, updater: any, options: any) => String(ref.path).startsWith(MIRROR) ? Promise.reject(new Error('disconnected')) : plain.runTransaction(ref, updater, options);
+    await restore('rc');
+    Object.assign(sdk, plain);
+    expect([uiState.toasts.at(-1)?.msg.slice(0, 1), pickupJournal().length, collectedLeaves()]).toEqual(['⏳', 1, []]);
+    crashAndReload();
+    await resumeDoors();
+    expect([pickupKeys(), collectedLeaves(), pickupJournal()]).toEqual([[key(RC)], rcLeaf(), []]);
+    expect(getAt('zoew_restore_finalizations/rc')).toBeNull();
+});
+const nextDayAgain = () => {
+    const row = getAt(HISTORY + '/rc'), next = getZoneDateKey(NOW + 20 * H, 0), source = Object.keys(getAt('zoew_trash_consumptions'))[0];
+    row.barcodes.forEach((b: any) => { if (b.code === RC) b.closedAt = NOW + 20 * H; });
+    setAt(HISTORY + '/rc', row);
+    setAt('zoew_restore_finalizations/' + source, null);
+    setAt('zoew_trash_consumptions/' + source, { ...getAt('zoew_trash_consumptions/' + source), token: 'restore_again' });
+    setAt(MIRROR, { [DAY]: { [key(RC)]: { c: 4, d: 1 } }, [next]: { [key(RC)]: { c: 4, d: 1 } } });
+    return next;
+};
+it.each([['Deleted', () => keptRestoreDiesAt('money')], ['Removed', () => restoreDiesAt('money')]] as const)('A993 restore restart ៖ another device %s and restored the parcel again the next day, the late money lands on the first day ➜ counted once', async (_what, dies) => {
+    await dies();
+    const next = nextDayAgain();
+    vi.setSystemTime(new Date(NOW + 21 * H));
+    try {
+        crashAndReload();
+        await resumeDoors();
+        expect([pickupKeys(), collectedLeaves(), pickupJournal()]).toEqual([[key(RC)], [[next, key(RC), 4, 1]], []]);
+    } finally { vi.setSystemTime(new Date(NOW)); }
+});
+it.each([['Deleted', () => keptRestoreDiesAt('money')], ['Removed', () => restoreDiesAt('money')]] as const)('A993 restore restart ៖ another device %s, restored, Removed and deleted the parcel for good, the late money lands ➜ taken back', async (_what, dies) => {
+    await dies();
+    nextDayAgain();
+    afterRestore['removed it again']('rc');
+    nobodyCounts();
+    goneForGood();
+    setAt(MIRROR, { [DAY]: { [key(RC)]: { c: 4, d: 1 } } });
+    crashAndReload();
+    await resumeDoors();
+    expect([pickupKeys(), collectedLeaves(), pickupJournal()]).toEqual([[], [], []]);
+});
+it('⛔ A993 restore restart ៖ another device restored the parcel again and is moving it (found nowhere) ➜ waits · it comes back open ➜ the late money is taken back', async () => {
+    await keptRestoreDiesAt('money');
+    nextDayAgain();
+    setAt(MIRROR, { [DAY]: { [key(RC)]: { c: 4, d: 1 } } });
+    const row = getAt(HISTORY + '/rc');
+    setAt(HISTORY + '/rc', null);
+    crashAndReload();
+    await resumeDoors();
+    expect([pickupJournal().map((e: any) => e.hold), collectedLeaves()]).toEqual([['recovery-pending'], rcLeaf()]);
+    row.barcodes.forEach((b: any) => { if (b.code === RC) { b.isClosed = false; delete b.closedAt; } });
+    setAt(HISTORY + '/rc', row);
+    nobodyCounts();
+    crashAndReload();
+    await resumeDoors();
+    expect([pickupKeys(), collectedLeaves(), pickupJournal()]).toEqual([[], [], []]);
+});
+it.each([
+    ['Deleted, its money stayed counted ➜ the money stops waiting, nothing is guessed', () => keptRestoreDiesAt('money'), 0],
+    ['Removed ➜ «យករួច» is still owed, so it keeps waiting', () => restoreDiesAt('money'), 1]
+] as const)('A993 restore restart ៖ the parcel is found nowhere for two days, it had been %s', async (_what, dies, held) => {
+    await dies();
+    setAt(HISTORY + '/rc', null);
+    setAt(MIRROR, { [DAY]: { [key(RC)]: { c: 4, d: 1 } } });
+    crashAndReload();
+    await resumeDoors();
+    expect(pickupJournal(), 'លក្ខខណ្ឌមុន').toHaveLength(1);
+    vi.setSystemTime(new Date(NOW + NATIVE_RECEIPT_RETENTION_MS + 1000));
+    try {
+        crashAndReload();
+        await resumeDoors();
+        expect([pickupKeys(), collectedLeaves(), pickupJournal().length]).toEqual([[key(RC)], rcLeaf(), held]);
+    } finally { vi.setSystemTime(new Date(NOW)); }
+});
+it('⛔ A993 restore restart ៖ after a Reset the money is refused once more, then another device Deletes the parcel for good ➜ its money is still not taken by guess', async () => {
+    barrenDay = true;
+    await keptRestoreDiesAt('money');
+    pickedUpYesterday();
+    crashAndReload();
+    const sdk: any = firebaseState.fb, plain = { update: sdk.update, runTransaction: sdk.runTransaction };
+    sdk.update = (ref: any, patch: any) => ref.path === MIRROR ? Promise.reject(new Error('disconnected')) : plain.update(ref, patch);
+    await resumeDoors();
+    Object.assign(sdk, plain);
+    expect(pickupJournal(), 'លក្ខខណ្ឌមុន').toHaveLength(1);
+    movedToTrash('rc', 'delete');
+    goneForGood();
+    setAt(MIRROR, { [DAY]: { [key(RC)]: { c: 4, d: 1 } } });
+    crashAndReload();
+    await resumeDoors();
+    expect([pickupKeys(), collectedLeaves(), pickupJournal()]).toEqual([[], rcLeaf(), []]);
+});

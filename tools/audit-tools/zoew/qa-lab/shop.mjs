@@ -33,7 +33,7 @@ await step('ZTO sign-in', async () => {
     if (!await a.page.locator('#ztoPalmProxyKeyInput').isVisible()) await a.page.locator('details.lkp-proxy-key summary').click();
     await a.page.fill('#ztoPalmProxyKeyInput', PROXY_KEY);
     await tap(a, '.lkp-login-form button[type=submit]');
-    const text = await until(async () => { const t = await a.page.locator('.lookup-status').first().textContent(); return /✅|⚠️|មិន/.test(t) && !/កំពុង/.test(t) ? t : false; }, 15000);
+    const text = await until(async () => { const t = await a.page.locator('.lookup-status').first().textContent(); return /✅|⚠️|មិន(?!បាច់)/.test(t) && !/កំពុង/.test(t) ? t : false; }, 15000);
     ok(/✅/.test(String(text)), 'signed in to ZTO', text);
     await pic('zto signed in', a);
     await call(a, 'closeModal', 'lookupApiConfigModal');

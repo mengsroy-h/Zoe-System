@@ -24,7 +24,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 export const TERMS = termsSeed(ROOT);
 
 // ── the web: https://localhost (inside the APK), the site of ZoeW and the font service, each on its own real name with real CORS ──
-export const web = { calls: [], down: false, delay: 0, feed: null, handlers: {}, license: null, port: 0, server: null };
+export const web = { calls: [], down: false, delay: 0, feed: null, handlers: {}, license: null, port: 0, server: null, google: null };
 export async function startWeb() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-phone-')); const key = path.join(dir, 'k.pem'); const cert = path.join(dir, 'c.pem');
     cp.execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,DNS:' + WEB, '-keyout', key, '-out', cert], { stdio: 'ignore' });
@@ -32,6 +32,7 @@ export async function startWeb() {
         const host = String(req.headers.host || '').split(':')[0]; const u = new URL(req.url, 'https://' + host); const chunks = []; for await (const x of req) chunks.push(x); const body = Buffer.concat(chunks);
         if (host === 'fonts.googleapis.com') { res.writeHead(200, { 'Content-Type': 'text/css', 'Access-Control-Allow-Origin': '*' }); res.end(fs.readFileSync(path.join(FONTS, 'fonts.css'))); return; }
         if (host === 'fonts.gstatic.com') { const f = path.join(FONTS, u.pathname.slice(1).replace(/\//g, '_')); if (!fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': 'font/woff2', 'Access-Control-Allow-Origin': '*' }); res.end(fs.readFileSync(f)); return; }
+        if (web.google) { const g = web.google(req.url.startsWith('http') ? req.url : 'https://' + host + req.url, req.method); if (g) { res.writeHead(g.status, { ...g.headers, ...(g.contentType ? { 'Content-Type': g.contentType } : {}) }); res.end(g.body); return; } }
         if (host === WEB) {
             web.calls.push({ m: req.method, p: u.pathname, q: u.search, h: req.headers, at: Date.now() }); if (web.delay) await sleep(web.delay); if (web.down) { req.socket.destroy(); return; }
             const fnName = (u.pathname.match(/^\/\.netlify\/functions\/([\w-]+)/) || [])[1]; const handler = web.handlers[fnName];
@@ -47,7 +48,7 @@ export async function startWeb() {
 }
 // every name of the internet goes through this small proxy: the names that the lab plays reach the server above, all others do not exist
 let gate = null;
-async function startGate() { gate = http.createServer((q, r) => { r.writeHead(502); r.end(); }); gate.on('connect', (req, sock, head) => { const host = req.url.split(':')[0]; web.asked = (web.asked || new Set()).add(host); sock.on('error', () => {}); if (!['localhost', WEB, 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(host) || web.offline) { sock.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); return; }
+async function startGate() { gate = http.createServer((q, r) => { r.writeHead(502); r.end(); }); gate.on('connect', (req, sock, head) => { const host = req.url.split(':')[0]; web.asked = (web.asked || new Set()).add(host); sock.on('error', () => {}); if (!['localhost', WEB, 'fonts.googleapis.com', 'fonts.gstatic.com', ...(web.google ? ['www.gstatic.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com'] : [])].includes(host) || web.offline) { sock.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); return; }
     const up = net.connect(web.port, '127.0.0.1', () => { sock.write('HTTP/1.1 200 OK\r\n\r\n'); if (head.length) up.write(head); up.pipe(sock); sock.pipe(up); }); up.on('error', () => sock.destroy()); }); await new Promise((r) => gate.listen(0, '127.0.0.1', r)); return 'http://127.0.0.1:' + gate.address().port; }
 let chrome = null;
 export async function stopWeb() { if (chrome) await chrome.close().catch(() => {}); chrome = null; gate?.closeAllConnections?.(); gate?.close(); web.server.closeAllConnections?.(); web.server.close(); }

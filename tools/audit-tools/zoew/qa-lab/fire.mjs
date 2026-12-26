@@ -57,6 +57,19 @@ function token(uid, email) {
     const text = b(fire.key ? { alg: 'RS256', typ: 'JWT', kid: fire.kid || 'lab-kid' } : { alg: 'none', typ: 'JWT' }) + '.' + b({ iss: 'https://securetoken.google.com/' + fire.PROJECT, aud: fire.PROJECT, auth_time: now, user_id: uid, sub: uid, iat: now, exp: now + 3600, email, email_verified: false, firebase: { identities: { email: [email] }, sign_in_provider: 'password' } });
     return text + '.' + (fire.key ? crypto.sign('RSA-SHA256', Buffer.from(text), fire.key).toString('base64url') : '');
 }
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS' };
+// what Google answers: the SDK files and the sign-in service (null: not a Google address of ours · 404: a file that the SDK does not have)
+export function googleAnswer(u, method, uid, email) {
+    if (u === 'https://www.gstatic.com/generate_204') return { status: 204, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' };   // the app asks this address before it loads the page again for the SDK
+    if (u.startsWith('https://www.gstatic.com/firebasejs/')) { const f = u.split('/').pop().split('?')[0]; const src = path.join(fire.sdkDir, f); return /^firebase-[a-z-]+\.js$/.test(f) && fs.existsSync(src) ? { status: 200, contentType: 'application/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: fs.readFileSync(src) } : { status: 404, headers: {}, body: '' }; }
+    if (!/^https:\/\/(identitytoolkit|securetoken)\.googleapis\.com\//.test(u)) return null;
+    if (method === 'OPTIONS') return { status: 204, headers: CORS, body: '' };
+    const t = String(Date.now()), id = token(uid, email);
+    const body = /signInWithPassword/.test(u) ? { kind: 'x', localId: uid, email, displayName: '', idToken: id, registered: true, refreshToken: 'refresh-' + uid, expiresIn: '3600' }
+        : /accounts:lookup/.test(u) ? { kind: 'x', users: [{ localId: uid, email, emailVerified: false, passwordHash: 'x', passwordUpdatedAt: Number(t), providerUserInfo: [{ providerId: 'password', federatedId: email, email, rawId: email }], validSince: String(Math.floor(Number(t) / 1000)), lastLoginAt: t, createdAt: t, lastRefreshAt: new Date().toISOString() }] }
+        : /securetoken/.test(u) ? { access_token: id, expires_in: '3600', token_type: 'Bearer', refresh_token: 'refresh-' + uid, id_token: id, user_id: uid, project_id: fire.PROJECT } : {};
+    return { status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) };
+}
 export async function fireDevice(devName, { user = 'sokha', dark = false, storage = {}, init, login = true, routes, prepare, sw = 'block' } = {}) {
     const d = DEV[devName]; const br = await browserOf(d.b);
     const o = { viewport: { width: d.w, height: d.h }, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light', locale: 'km-KH', timezoneId: 'Asia/Phnom_Penh', serviceWorkers: sw, acceptDownloads: true };
@@ -66,21 +79,11 @@ export async function fireDevice(devName, { user = 'sokha', dark = false, storag
     page.on('pageerror', (e) => s.errors.push(String(e.message)));
     page.on('console', (m) => { if (m.type() === 'error') s.logs.push(m.text().slice(0, 300)); });
     page.on('dialog', async (x) => { s.dialogs.push(x.type() + ':' + x.message()); try { if (s.accept) await x.accept(); else await x.dismiss(); } catch {} });
-    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS' };
     const uid = 'lab-' + user, email = user + '@' + (fire.domain || 'zoew1.com');
     await ctx.route('**', async (r) => {
         const u = r.request().url();
         if (await serveFont(r, u)) return;
-        if (u === 'https://www.gstatic.com/generate_204') return r.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' });   // the app asks this address before it loads the page again for the SDK
-        if (u.startsWith('https://www.gstatic.com/firebasejs/')) { const f = u.split('/').pop().split('?')[0]; const src = path.join(fire.sdkDir, f); return /^firebase-[a-z-]+\.js$/.test(f) && fs.existsSync(src) ? r.fulfill({ status: 200, contentType: 'application/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: fs.readFileSync(src) }) : r.abort(); }
-        if (/^https:\/\/(identitytoolkit|securetoken)\.googleapis\.com\//.test(u)) {
-            if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors, body: '' });
-            const t = String(Date.now()), id = token(uid, email);
-            const body = /signInWithPassword/.test(u) ? { kind: 'x', localId: uid, email, displayName: '', idToken: id, registered: true, refreshToken: 'refresh-' + uid, expiresIn: '3600' }
-                : /accounts:lookup/.test(u) ? { kind: 'x', users: [{ localId: uid, email, emailVerified: false, passwordHash: 'x', passwordUpdatedAt: Number(t), providerUserInfo: [{ providerId: 'password', federatedId: email, email, rawId: email }], validSince: String(Math.floor(Number(t) / 1000)), lastLoginAt: t, createdAt: t, lastRefreshAt: new Date().toISOString() }] }
-                : /securetoken/.test(u) ? { access_token: id, expires_in: '3600', token_type: 'Bearer', refresh_token: 'refresh-' + uid, id_token: id, user_id: uid, project_id: fire.PROJECT } : {};
-            return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
-        }
+        const google = googleAnswer(u, r.request().method(), uid, email); if (google) return google.status === 404 ? r.abort() : r.fulfill(google);
         if (u.includes('/license-verify.js')) return r.fulfill({ status: 200, contentType: 'application/javascript', body: LICENSE_STUB });
         if (routes) { const done = await routes(r, u); if (done) return; }
         return u.includes('127.0.0.1') || u.startsWith('blob:') || u.startsWith('data:') ? r.continue() : r.abort();

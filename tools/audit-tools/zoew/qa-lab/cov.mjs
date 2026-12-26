@@ -6,22 +6,21 @@ import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const DIR = process.env.LAB_COV || ''; const pages = new Set();
+const DIR = process.env.LAB_COV || ''; const pages = new Map();
 const HERE = path.dirname(fileURLToPath(import.meta.url)); const APP = path.resolve(HERE, '../../../../ZoeW'); const DIST = path.join(APP, process.env.LAB_DIST || 'lab-cov');
+// The counts are taken every few seconds and right before a reload that the lab makes, so that a page that is opened again does not take its functions with it.
 export async function watchFunctions(page, engine) {
     if (!DIR || engine !== 'chromium') return;
-    fs.mkdirSync(DIR, { recursive: true });
-    await page.coverage.startJSCoverage({ resetOnNavigation: false });
-    pages.add(page); const ctx = page.context(); const close = ctx.close.bind(ctx);
-    ctx.close = async (...a) => { await saveFunctions(page); return close(...a); };
+    fs.mkdirSync(DIR, { recursive: true }); const ctx = page.context(); const ran = {}; let off = false; let c;
+    try { c = await ctx.newCDPSession(page); await c.send('Profiler.enable'); await c.send('Profiler.startPreciseCoverage', { callCount: true, detailed: false, allowTriggeredUpdates: false }); } catch (e) { console.log('note  functions are not counted: ' + String(e.message).split('\n')[0]); return; }
+    const take = async () => { if (off) return; const r = await Promise.race([c.send('Profiler.takePreciseCoverage').catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 8000))]); for (const e of (r && r.result) || []) { let f; try { f = new URL(e.url).pathname; } catch { continue; } if (!/^\/assets\/.*\.js$/.test(f)) continue; const set = (ran[f.slice(1)] = ran[f.slice(1)] || new Set()); for (const fn of e.functions) if (fn.ranges[0].count > 0) set.add(fn.ranges[0].startOffset); } };
+    const every = setInterval(() => { take().catch(() => {}); }, 4000); every.unref();
+    pages.set(page, async () => { await take(); off = true; clearInterval(every); if (Object.keys(ran).length) fs.writeFileSync(path.join(DIR, path.basename(process.argv[1] || 'lab', '.mjs') + '-' + process.pid + '-' + crypto.randomBytes(3).toString('hex') + '.json'), JSON.stringify(Object.fromEntries(Object.entries(ran).map(([k, v]) => [k, [...v]])))); });
+    for (const name of ['goto', 'reload']) { const go = page[name].bind(page); page[name] = async (...a) => { await take().catch(() => {}); return go(...a); }; }
+    const close = ctx.close.bind(ctx); ctx.close = async (...a) => { await saveFunctions(page); return close(...a); }; const shut = page.close.bind(page); page.close = async (...a) => { await saveFunctions(page); return shut(...a); };
 }
-async function saveFunctions(page) {
-    if (!pages.delete(page)) return;
-    const list = await Promise.race([page.coverage.stopJSCoverage().catch(() => []), new Promise((r) => setTimeout(() => r([]), 8000))]); const out = {};
-    for (const e of list) { const f = new URL(e.url).pathname; if (!/^\/assets\/.*\.js$/.test(f)) continue; const ran = (out[f.slice(1)] = out[f.slice(1)] || new Set()); for (const fn of e.functions) if (fn.ranges[0].count > 0) ran.add(fn.ranges[0].startOffset); }
-    if (Object.keys(out).length) fs.writeFileSync(path.join(DIR, path.basename(process.argv[1] || 'lab', '.mjs') + '-' + process.pid + '-' + crypto.randomBytes(3).toString('hex') + '.json'), JSON.stringify(Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v]]))));
-}
-export async function saveAllFunctions() { await Promise.all([...pages].map(saveFunctions)); }
+async function saveFunctions(page) { const save = pages.get(page); if (!save) return; pages.delete(page); await save().catch(() => {}); }
+export async function saveAllFunctions() { await Promise.all([...pages.keys()].map(saveFunctions)); }
 
 export function allFunctions(dist = DIST) {
     const require = createRequire(path.join(APP, 'package.json')); const acorn = require('acorn'); const { TraceMap, originalPositionFor } = require('@jridgewell/trace-mapping'); const all = [];
@@ -38,9 +37,9 @@ export function allFunctions(dist = DIST) {
 // one bit per function of the source, in an order every machine agrees on: small enough for a log line
 export function keysOf(all) { return [...new Set(all.map((f) => f.src + ':' + f.line + ':' + f.column))].sort(); }
 export function bitsOf(from, dist = DIST) {
-    const all = allFunctions(dist); const keys = keysOf(all); const at = new Map(keys.map((k, i) => [k, i])); const bits = Buffer.alloc(Math.ceil(keys.length / 8)); const ran = {};
+    const all = allFunctions(dist); const keys = keysOf(all); const at = new Map(keys.map((k, i) => [k, i])); const apk = path.join(APP, 'lab-apk/assets'); if (fs.existsSync(apk) && fs.readdirSync(apk).some((f) => f.endsWith('.js.map'))) all.push(...allFunctions(path.join(APP, 'lab-apk'))); const bits = Buffer.alloc(Math.ceil(keys.length / 8)); const ran = {};
     for (const f of fs.existsSync(from) ? fs.readdirSync(from).filter((x) => x.endsWith('.json')) : []) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(from, f), 'utf8')))) { const set = (ran[k] = ran[k] || new Set()); v.forEach((o) => set.add(o)); }
-    let n = 0; for (const f of all) if (ran[f.file] && ran[f.file].has(f.start)) { const i = at.get(f.src + ':' + f.line + ':' + f.column); if (!(bits[i >> 3] & (1 << (i & 7)))) n++; bits[i >> 3] |= 1 << (i & 7); }
+    let n = 0; for (const f of all) if (ran[f.file] && ran[f.file].has(f.start)) { const i = at.get(f.src + ':' + f.line + ':' + f.column); if (i === undefined) continue; if (!(bits[i >> 3] & (1 << (i & 7)))) n++; bits[i >> 3] |= 1 << (i & 7); }
     return { n, total: keys.length, hash: crypto.createHash('sha1').update(keys.join('\n')).digest('hex').slice(0, 12), bits };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[3] === '--bits') { const b = bitsOf(process.argv[2]); console.log('COVBITS ' + b.hash + ' ' + b.n + '/' + b.total + ' ' + zlib.gzipSync(b.bits, { level: 9 }).toString('base64')); }

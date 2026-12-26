@@ -17,9 +17,12 @@ jobs:
       max-parallel: 20
       matrix:
         include:
-          - { lab: fingerlist, engine: chromium, set: 'LAB_DEV=android-sm' }
-          - { lab: fingerlist, engine: chromium, set: 'LAB_DEV=atab' }
-          - { lab: fingerlist, engine: chromium, set: 'LAB_DEV=atab,LAB_TIME=2' }
+          - { lab: flingtrace, engine: chromium, set: 'LAB_DEV=atab' }
+          - { lab: flingtrace, engine: chromium, set: 'LAB_DEV=android' }
+          - { lab: flingtrace, engine: chromium, set: 'LAB_DEV=android-sm' }
+          - { lab: flingtrace, engine: chromium, set: 'LAB_DEV=atab,LAB_DIST=lab-old' }
+          - { lab: flingtrace, engine: chromium, set: 'LAB_DEV=atab,LAB_FROM=3000' }
+          - { lab: fingerlist, engine: chromium, set: 'LAB_DEV=atab,LAB_DIST=lab-old' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -45,7 +48,7 @@ jobs:
         if: contains(fromJSON('["droid","droid2","terms"]'), matrix.lab)
         run: cd ZoeW && test ! -e android/app/google-services.json && echo '{}' > android/app/google-services.json && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --mode android --sourcemap --outDir lab-apk --logLevel error && node node_modules/vite/bin/vite.js build --mode android --outDir lab-apk-prod --logLevel error && rm android/app/google-services.json
       - name: the live version
-        if: contains(fromJSON('["upgrade","leftover"]'), matrix.lab)
+        if: contains(fromJSON('["upgrade","leftover","flingtrace","fingerlist"]'), matrix.lab)
         run: |
           git fetch -q --depth 1 origin main && git worktree add -q --detach /tmp/live FETCH_HEAD && ln -s "$PWD/ZoeW/node_modules" /tmp/live/ZoeW/node_modules
           (cd /tmp/live/ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --outDir lab-old --logLevel error) && mv /tmp/live/ZoeW/lab-old ZoeW/lab-old

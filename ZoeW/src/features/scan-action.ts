@@ -1,4 +1,4 @@
-import { fieldHasBadInput, fieldValue, focusField, setFieldValue } from '../app/refs';
+import { fieldHasBadInput, fieldValue, focusField, focusFieldSoon, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, firebaseState, scanState, uiState } from '../core/state';
 import { getServerNow } from '../core/clock';
@@ -145,19 +145,16 @@ export function triggerScanAction(barcode, report?: ScanReport, manual?: ManualS
 
     clearLookupStatus();
     openModalHelper('phoneModal');
+    const focusPhoneSoon = () => focusFieldSoon('modalPhoneInput', 150, () => scanState.pendingBarcode === cleanBarcode && !scanState.phoneModalTyped);
     if (filled) {
-        setTimeout(() => {
-            focusField('modalPhoneInput');
-        }, 150);
+        focusPhoneSoon();
         return;
     }
     const lookupPromise = attemptAutoLookup(cleanBarcode);
 
     const lookupCfg = getLookupApiConfig();
     if (!lookupCfg || !lookupCfg.enabled) {
-        setTimeout(() => {
-            focusField('modalPhoneInput');
-        }, 150);
+        focusPhoneSoon();
     } else {
         armLookupFocus('modalPhoneInput', cleanBarcode, lookupPromise);
     }

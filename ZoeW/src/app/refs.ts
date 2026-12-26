@@ -234,6 +234,14 @@ export function focusField(name: RefName, options?: FocusOptions): void {
     }
 }
 
+export function focusFieldSoon(name: RefName, delayMs: number, wanted: () => boolean): void {
+    const before = document.activeElement;
+    setTimeout(() => {
+        const chosenByPerson = document.activeElement !== before && activeElementIsTextField() && activeElementIsInModal();
+        if (!chosenByPerson && wanted()) focusField(name);
+    }, delayMs);
+}
+
 export function focusElementWithoutScroll(el: HTMLElement): boolean {
     if (document.activeElement !== el) caretToEnd(el as HTMLInputElement);
     el.focus({ preventScroll: true });

@@ -3360,6 +3360,9 @@
     "tools/audit-tools/zoew/tests/phone-view-scan.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/phone-window-focus.test.tsx": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/pickup-cleanup-collected-race.test.ts": {
       "policy": "zoew-self-verification"
     },

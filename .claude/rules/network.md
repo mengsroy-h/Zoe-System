@@ -149,7 +149,9 @@ raw `Date.now()` on purpose.
   after `CUSTOMER_TABLE_SOON_MAX_WAIT_MS`.
 - In the phone modal (Lookup off · a «📋 បញ្ចូលច្រើន» run opened without the queue) `armLookupFocus()`: focus after `LOOKUP_FOCUS_GRACE_MS` (250ms) once, unless the user typed (`scanState.phoneModalTyped`
   or the phone field holds text), a text field inside the modal has focus, the modal closed or `pendingBarcode` changed ⛔ never
-  pull the caret out of a field being typed (the next digit landed in the phone field). Lookup auto-save
+  pull the caret out of a field being typed (the next digit landed in the phone field). Lookup off and ✏️ of the scan queue:
+  `focusFieldSoon()` (150ms) under the same rule; a caret left in the previous parcel's field is no choice
+  (`tools/audit-tools/zoew/tests/phone-window-focus.test.tsx`). Lookup auto-save
   (`applyLookupFillToModal()` ➜ `confirmPhone(false)`) runs only while nobody typed in the scan dialog: `scanState.phoneModalTyped`
   = any `input` on its four fields (`notePhoneModalInput()`; reset by `triggerScanAction()`; lookup fills write without an
   event) ➜ typed: fill empty fields only + ℹ️ with the lookup COD/DOD, the person saves ⛔ never save a value mid-typing

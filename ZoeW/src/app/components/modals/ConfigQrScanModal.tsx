@@ -19,7 +19,7 @@ export function ConfigQrScanModal() {
                 <video
                     id="configQrVideo"
                     poster={BLANK_VIDEO_POSTER}
-                    style={{ width: "100%", borderRadius: "8px", background: "#000" }}
+                    style={{ width: "100%", maxHeight: "max(120px, calc(85vh - 190px))", objectFit: "cover", borderRadius: "8px", background: "#000" }}
                     playsInline
                     muted
                     autoPlay

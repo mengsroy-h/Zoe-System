@@ -1,6 +1,7 @@
 import { dataState } from '../../../core/state';
 import { TRASH_FILTER_META, TRASH_REASON_META, trashGroupInFilter, trashItemTotals, trashItemCodes } from '../../../features/trash';
 import { TRASH_CODES_PREVIEW } from '../../../features/locker';
+import { trashRestoreHalf, trashRowBusy } from '../../../features/restore';
 import { trashRestoreBlockOf, trashZtoTerminalDecision } from '../../../features/zto-final-marks';
 import { barcodeEntriesOf, barcodeReturnBasis, barcodeZtoSigned } from '../../../domain/barcode';
 
@@ -17,7 +18,7 @@ export interface TrashSummaryModel {
 }
 
 export interface TrashTerminalBadge { kind: 'signed' | 'returned'; label: string; cls: string }
-export interface TrashSubRow { id: string; codes: string[]; count: number; total: number; restoreBlock: string; restoreExplain?: string; restoreHalf: boolean; terminalBadges: TrashTerminalBadge[] }
+export interface TrashSubRow { id: string; codes: string[]; count: number; total: number; restoreBlock: string; restoreExplain?: string; restoreHalf: boolean; busy: boolean; terminalBadges: TrashTerminalBadge[] }
 
 export interface TrashRowModel {
     key: string;
@@ -35,7 +36,9 @@ export interface TrashRowModel {
     singleBlock: string;
     singleExplain?: string;
     singleHalf: boolean;
+    singleBusy: boolean;
     expanded: boolean;
+    groupHalf: boolean;
     itemCount: number;
     subRows: TrashSubRow[];
 }
@@ -47,9 +50,7 @@ export interface TrashView {
     overflow: number;
 }
 
-export function trashRestoreHalf(item) {
-    return !!item && item.restoreBlocked !== true && !trashZtoTerminalDecision(item) && !!item.restoreClaim;
-}
+export { trashRestoreHalf };
 
 function trashStoredSigned(item) {
     return barcodeEntriesOf(item.barcodes).some(({ barcode }) => barcodeZtoSigned(barcode));
@@ -142,7 +143,9 @@ export function buildTrashRowModel(group: any, expandedKeys: Set<any>): TrashRow
         singleBlock: group.items.length === 1 ? trashRestoreBlockOf(group.items[0]) : '',
         singleExplain: group.items.length === 1 ? restoreExplanation(group.items[0]) : '',
         singleHalf: group.items.length === 1 && trashRestoreHalf(group.items[0]),
+        singleBusy: group.items.length === 1 && trashRowBusy(group.items[0].id),
         expanded,
+        groupHalf: group.items.length > 1 && group.items.some(trashRestoreHalf),
         itemCount: group.items.length,
         subRows: expanded && group.items.length > 1
             ? group.items.map((item: any) => {
@@ -155,6 +158,7 @@ export function buildTrashRowModel(group: any, expandedKeys: Set<any>): TrashRow
                     restoreBlock: trashRestoreBlockOf(item),
                     restoreExplain: restoreExplanation(item),
                     restoreHalf: trashRestoreHalf(item),
+                    busy: trashRowBusy(item.id),
                     terminalBadges: terminalBadges([item])
                 };
             })

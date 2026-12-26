@@ -2,7 +2,7 @@ import { setModalDisplay } from '../core/modals';
 import { buildTrashRowModel, buildTrashSummaryModel } from '../app/components/trash/model';
 import { fieldValue, setFieldValue } from '../app/refs';
 import { dataState, uiState } from '../core/state';
-import { DB_LISTENER_KEY_DELETED, latinDigits } from '../core/text';
+import { DB_LISTENER_KEY_DELETED, latinDigits, searchText } from '../core/text';
 import { barcodeEntriesOf } from '../domain/barcode';
 import { DELETED_LIST_MAX_ROWS, expandedTrashGroups } from './locker';
 import { PHONE_QUERY_PATTERN, phoneHasDigits, phoneQueryDigits } from './phone-suggest';
@@ -118,7 +118,16 @@ export function trashGroupMatchesQuery(group, query) {
     if (!query) return true;
     if (String(group.phone).toLowerCase().indexOf(query) !== -1) return true;
     if (PHONE_QUERY_PATTERN.test(latinDigits(query)) && phoneHasDigits(group.phone, phoneQueryDigits(query))) return true;
-    return group.codes.some((code) => String(code).toLowerCase().indexOf(query) !== -1);
+    return group.codes.some((code) => trashCodeMatchesQuery(code, query));
+}
+
+function trashCodeMatchesQuery(code, query) {
+    return searchText(code).indexOf(query) !== -1;
+}
+
+function trashCodesFoundFirst(codes, query) {
+    if (!query) return codes;
+    return codes.filter((code) => trashCodeMatchesQuery(code, query)).concat(codes.filter((code) => !trashCodeMatchesQuery(code, query)));
 }
 
 export function filterRecentlyDeleted() {
@@ -172,7 +181,7 @@ export function renderTrashSummary(groups, query, filter = '') {
 }
 
 export function renderRecentlyDeleted() {
-    const query = String(uiState.deletedSearchQuery || '').trim().toLowerCase();
+    const query = searchText(uiState.deletedSearchQuery || '');
     const filter = trashFilterOf(uiState.trashReasonFilter);
     const allGroups = buildTrashGroups(dataState.deletedItems);
     const found = query ? allGroups.filter((group) => trashGroupMatchesQuery(group, query)) : allGroups;
@@ -184,9 +193,9 @@ export function renderRecentlyDeleted() {
 
     if (groups.length === 0) {
         uiState.trashView = {
-            empty: query
+            empty: emptyViewMessage([DB_LISTENER_KEY_DELETED], query
                 ? 'រកមិនឃើញលេខ ឬ Barcode នេះក្នុងធុងសំរាមទេ' + (filter && found.length ? ' (' + TRASH_FILTER_META[filter].note + ')' : '')
-                : emptyViewMessage([DB_LISTENER_KEY_DELETED], filter ? TRASH_FILTER_META[filter].empty : 'គ្មានទិន្នន័យដែលបានលុបទេ'),
+                : filter ? TRASH_FILTER_META[filter].empty : 'គ្មានទិន្នន័យដែលបានលុបទេ'),
             rows: [],
             more: 0,
             overflow: 0
@@ -199,7 +208,7 @@ export function renderRecentlyDeleted() {
     const listed = Math.min(groups.length, DELETED_LIST_MAX_ROWS);
     uiState.trashView = {
         empty: null,
-        rows: groups.slice(0, cap).map((group) => buildTrashRowModel(group, expandedTrashGroups)),
+        rows: groups.slice(0, cap).map((group) => buildTrashRowModel({ ...group, codes: trashCodesFoundFirst(group.codes, query) }, expandedTrashGroups)),
         more: Math.max(0, listed - cap),
         overflow: Math.max(0, groups.length - DELETED_LIST_MAX_ROWS)
     };

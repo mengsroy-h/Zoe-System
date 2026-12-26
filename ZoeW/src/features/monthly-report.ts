@@ -14,7 +14,7 @@ import { renderHistory } from '../ui/history-render';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { getFilteredDataByDate } from '../ui/more-menu';
 import { showToast } from '../ui/toast';
-import { saveWorkbook } from '../platform/file-output';
+import { SHARE_CLOSED_NOTICE, saveWorkbook } from '../platform/file-output';
 
 export const MONTHLY_REPORT_MONTH_PATTERN = /^\d{4}-\d{2}$/;
 
@@ -269,8 +269,8 @@ export async function exportMonthlyReportAsExcel() {
             { wch: 14 }, { wch: 14 }, { wch: 13 }, { wch: 12 }];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'របាយការណ៍ខែ');
-        await saveWorkbook(wb, filename);
-        showToast("✅ បាន Export របាយការណ៍ប្រចាំខែជា Excel ជោគជ័យ!");
+        const saved = await saveWorkbook(wb, filename);
+        showToast(saved === false ? SHARE_CLOSED_NOTICE : "✅ បាន Export របាយការណ៍ប្រចាំខែជា Excel ជោគជ័យ!");
     } catch (e) {
         console.error("Monthly report Excel export failed:", e);
         if (window.ZoeErrors) ZoeErrors.capture(e, { context: "Monthly report Excel export failed:" });

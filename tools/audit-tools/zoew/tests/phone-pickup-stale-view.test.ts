@@ -24,6 +24,8 @@ const metadata = { pickupRevision: 5, pickupResetEpoch: 2 };
 const resetRecord = () => ({ packagesPickedUp: 0, pickupRevision: (serverPickup?.pickupRevision || 0) + 1, pickupResetEpoch: (serverPickup?.pickupResetEpoch || 0) + 1 });
 const savedFb = firebaseState.fb;
 let serverHistory: any;
+let otherRows: any;
+let serverBin: any;
 let serverPickup: any;
 let pickupWrites: number;
 let pickupSnapshots: any[];
@@ -71,6 +73,8 @@ beforeEach(() => {
     dataState.scanHistory = [row('item1', 'PARCEL_A', PHONE_A), row('item2', 'PARCEL_B', PHONE_B)] as any;
     dataState.deletedItems = [];
     serverHistory = row('item1', 'PARCEL_A', PHONE_B);
+    otherRows = { item2: row('item2', 'PARCEL_B', PHONE_B) };
+    serverBin = null;
     serverPickup = { ...metadata, packagesPickedUp: 2, pickedUpPhones: { [PHONE_B]: 2 }, pickedUpBarcodes: { PARCEL_A: PHONE_B, PARCEL_B: PHONE_B } };
     dataState.dailyPickupData = { [DAY]: clone(serverPickup) };
     uiState.toasts = [];
@@ -79,7 +83,8 @@ beforeEach(() => {
         ref: (db: any, path: string) => ({ db, path }),
         get: async (ref: any) => ({ val: () => ref.path === 'zoew_daily_pickup_cod_dod/' + DAY ? clone(serverPickup)
             : ref.path === 'zoew_scan_history_cod_dod/item1' ? clone(serverHistory)
-                : ref.path === 'zoew_scan_history_cod_dod' ? { item1: clone(serverHistory), item2: row('item2', 'PARCEL_B', PHONE_B) } : null }),
+                : ref.path === 'zoew_scan_history_cod_dod' ? { item1: clone(serverHistory), ...clone(otherRows) }
+                    : ref.path === 'zoew_recently_deleted_cod_dod' ? clone(serverBin) : null }),
         executePickupReset: async (ref: any, request: any, current = () => true) => {
             const bound = clone(request);
             const proof = await pickupResetBoundReceipt(bound.tenant, bound.actorUid, bound.context, bound.attemptId, bound.casText, 'native-day');
@@ -188,6 +193,8 @@ describe('កែទូរស័ព្ទក្រោយ Reset៖ ផ្ទេរ
         form.phone = '0983333333';
         dataState.scanHistory = [{ ...row('item1', 'PARCEL_A', PHONE_A), count: 2, barcodes: [row('item1', 'PARCEL_A', PHONE_A).barcodes[0], row('item1', 'PARCEL_B', PHONE_A).barcodes[0]] }] as any;
         serverHistory = row('item1', 'PARCEL_A', PHONE_A);
+        otherRows = {};
+        serverBin = { moved1: { ...row('moved1', 'PARCEL_B', PHONE_A), trashReason: 'pickup', isFromDeletion: true, deletedAt: 2 } };
         serverPickup = { ...metadata, packagesPickedUp: 2, pickedUpPhones: { [PHONE_A]: 2 }, pickedUpBarcodes: { PARCEL_A: PHONE_A, PARCEL_B: PHONE_A } };
         dataState.dailyPickupData = { [DAY]: clone(serverPickup) };
         await saveEditedPhone(); await flush();

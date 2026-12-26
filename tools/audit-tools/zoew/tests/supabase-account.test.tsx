@@ -120,7 +120,7 @@ describe('Modal ចូល/ចុះឈ្មោះ/ប្តូរពាក្�
     it('ទិសផ្ទុយ ៖ Firebase mode ➜ type=email · គ្មានតំណចុះឈ្មោះ', () => {
         mount(<LoginModal />);
         expect(byId('loginEmailInput').getAttribute('type')).toBe('email');
-        expect(document.querySelector('.login-alt-links')).toBeNull();
+        expect([...document.querySelectorAll('.login-alt-btn')].map((link) => link.textContent)).toEqual(['⚙️ ភ្ជាប់ហាងផ្សេង (Config)']);
         step(() => { viewState.loginMode = 'register'; });
         expect(document.getElementById('registerInviteInput')).toBeNull();
     });
@@ -132,7 +132,7 @@ describe('Modal ចូល/ចុះឈ្មោះ/ប្តូរពាក្�
         mount(<LoginModal />);
         step(() => { viewState.backendKind = 'supabase'; });
         expect(byId('loginEmailInput').getAttribute('type')).toBe('text');
-        expect(document.querySelectorAll('.login-alt-btn').length).toBe(2);
+        expect([...document.querySelectorAll('.login-alt-btn')].map((link) => link.textContent)).toEqual(['📝 ចុះឈ្មោះដោយកូដអញ្ជើញ', '🔑 ភ្លេចពាក្យសម្ងាត់?', '⚙️ ភ្ជាប់ហាងផ្សេង (Config)']);
         rememberSetupInvite('abcd-efgh-jkmn-pqrs-tvwx');
         step(() => { openRegisterForm(); });
         expect(fieldValue('registerInviteInput')).toBe('abcd-efgh-jkmn-pqrs-tvwx');

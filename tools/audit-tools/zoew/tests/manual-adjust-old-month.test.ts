@@ -8,8 +8,10 @@ vi.mock('../../../../ZoeW/src/app/refs', async (original) => {
 
 import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { viewState } from '../../../../ZoeW/src/core/view-state';
+import { registerModalMeta, unregisterModalMeta } from '../../../../ZoeW/src/core/modals';
 import { DB_LISTENER_KEY_MONTHLY_REVENUE, dbListenerFailedPaths, dbListenerPendingPaths } from '../../../../ZoeW/src/core/text';
 import { openManualAdjustModal, submitManualAdjustment } from '../../../../ZoeW/src/features/stats-modals';
+import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { buildMonthlyReport } from '../../../../ZoeW/src/features/monthly-report';
 
 const OLD_DAY = '2026-07-15';
@@ -77,6 +79,7 @@ beforeEach(() => {
     dataState.monthlyRevenueData = clone(server[MONTHLY]);
     uiState.toasts = [];
     viewState.manualAdjustBusy = false;
+    registerModalMeta('manualAdjustModal', {});
     openManualAdjustModal();
     fill();
 });
@@ -88,6 +91,8 @@ afterEach(() => {
     savedPending.forEach((key) => dbListenerPendingPaths.add(key));
     savedFailed.forEach((key) => dbListenerFailedPaths.add(key));
     delete (window as any).ZoeErrors;
+    closeModal('manualAdjustModal');
+    unregisterModalMeta('manualAdjustModal');
     vi.clearAllTimers();
     vi.useRealTimers();
     vi.unstubAllGlobals();

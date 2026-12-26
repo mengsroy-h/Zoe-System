@@ -1,11 +1,12 @@
 import { rowOperationActive } from '../services/row-operation-lock';
-import { endpoint, failureMessage, headersFor, palmSignConfigKey, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
+import { PALM_KEY_REFUSED_TEXT, endpoint, failureMessage, headersFor, palmKeyRefused, palmSignConfigKey, recordPalmSignResult, requestPalmSignWithConfirmation } from '../services/palm-sign-transport';
 import { canQueuePalmSign, palmSignOutboxState, persistPalmSignJob } from './palm-sign-outbox';
 import { capturePalmSignPhoto } from '../services/palm-sign-camera';
 import { dataState, firebaseState, securityState } from '../core/state';
 import { palmSignState, type PalmSignResult, type PalmSignConfirmation } from '../core/palm-sign-state';
 import { modalIsOpen } from '../core/modals';
 import { shopScope } from '../core/shop-scope';
+import { appLocalStore, safeStoreGet } from '../core/storage';
 import { barcodeSignIdentity, itemHasRestoreMarkers } from '../domain/barcode';
 import { itemHasLiveTrashClaim } from '../domain/trash-claim';
 import { getServerNow } from '../core/clock';
@@ -14,6 +15,7 @@ import { getLookupApiConfig } from './lookup-config';
 import { requestPinBeforeConfig, resumeInSameSession } from './pin';
 import { lookupApiIsPalm } from './customer-table-prefetch';
 import { noteZtoPalmSessionRejected, refreshZtoPalmSession } from './zto-palm-login';
+import { barcodeSignedInZto } from './zto-final-marks';
 import { fetchWithTimeout } from '../services/network';
 import { playBeep, primeBeep } from '../services/history-write';
 import { hapticScan } from '../platform/haptics';
@@ -68,9 +70,8 @@ export function palmSignScannedMoney() {
     let dod = 0;
     let count = 0;
     for (const code of palmSignState.selectedCodes) {
-        if (!palmSignState.codes.includes(code)) continue;
-        const item = dataState.scanHistory.find((row) => row.id === palmSignState.itemOf[code]);
-        const barcode = Array.isArray(item?.barcodes) ? item.barcodes.find((b) => b && b.code === code) : null;
+        if (!palmSignState.codes.includes(code) || palmSignGone(code)) continue;
+        const { barcode } = palmSignParcel(code);
         count++;
         cod += Number(barcode?.cod) || 0;
         dod += Number(barcode?.dod) || 0;
@@ -185,9 +186,36 @@ export function palmSignProof(code: string) {
     return palmSignState.dispatchResults.find((row) => row.code === code && row.state === 'dispatched' && row.proof)?.proof || '';
 }
 
+function palmSignParcel(code: string) {
+    const item = dataState.scanHistory.find((row) => row.id === palmSignState.itemOf[code]);
+    return { item, barcode: Array.isArray(item?.barcodes) ? item.barcodes.find((b) => b && b.code === code) : undefined };
+}
+
+export function palmSignProvenInZto(code: string) {
+    const { item, barcode } = palmSignParcel(code);
+    return barcodeSignedInZto(barcode, item);
+}
+
+function palmSignHandled(code: string) {
+    return palmSignState.results.some((row) => row.code === code && row.state !== 'failed');
+}
+
+function palmSignGone(code: string) {
+    if (palmSignHandled(code)) return '';
+    const { barcode } = palmSignParcel(code);
+    if (barcode?.isClosed) return '⚠️ កញ្ចប់នេះបានបិទពីកន្លែងផ្សេងរួចហើយ — មិនអាច Sign ទេ។';
+    return barcode || !firebaseState.isDatabaseInitialized ? '' : '⚠️ កញ្ចប់នេះលែងមានក្នុងបញ្ជីហើយ — មិនអាច Sign ទេ។';
+}
+
+export function palmSignBlocked(code: string) {
+    const gone = palmSignGone(code);
+    if (gone || palmSignHandled(code)) return gone;
+    return rowOperationActive(palmSignParcel(code).item) ? '⏳ កញ្ចប់នេះកំពុងរង់ចាំផ្ទៀងប្រតិបត្តិការ។ សូមរង់ចាំសិន រួចសាកម្តងទៀត។' : '';
+}
+
 export function palmSignReady(code: string) {
     return !!palmSignState.checked[code] && !!palmSignState.photos[code] && !!palmSignProof(code) && !palmSignSigned(code)
-        && !palmSignState.results.some((row) => row.code === code && ['unknown', 'queued'].includes(row.state));
+        && !palmSignState.results.some((row) => row.code === code && ['unknown', 'queued'].includes(row.state)) && !palmSignBlocked(code);
 }
 
 export function palmSignReadyCodes() {
@@ -208,17 +236,36 @@ export function removePalmSignScan(code: string) {
 
 export function palmSignWantsFrame(code: string) {
     const known = palmSignCodeOf(code);
-    return !known || (!palmSignSigned(known) && !palmSignState.photos[known]);
+    return !known || (!palmSignSigned(known) && !palmSignState.photos[known] && !palmSignBlocked(known));
 }
 
-export function acceptPalmSignBarcode(raw: string, capturedPhoto?: string, replacePhoto = false) {
+function tellMissedPalmSignScan(code: string, reason: string) {
+    showToast('⚠️ Barcode (' + code + ') មិនបានបញ្ចូល — ' + reason + ' រួចស្កេនម្តងទៀត។');
+    return true;
+}
+
+function answerPalmSignScan(text: string, aloud: boolean) {
+    palmSignState.message = text;
+    if (aloud) showToast(text);
+    return true;
+}
+
+function palmSignPhotoPending() {
+    return [...pendingPalmSignPhotos.values()].some((op) => op.current());
+}
+
+export function acceptPalmSignBarcode(raw: string, capturedPhoto?: string, replacePhoto = false, aloud = capturedPhoto === undefined || replacePhoto) {
     if (!modalIsOpen('ztoPalmSignModal')) return false;
-    if (palmSignState.confirmation) return true;
+    if (palmSignState.confirmation) return tellMissedPalmSignScan(String(raw).trim(), 'សូមឆ្លើយការបញ្ជាក់កញ្ចប់ ' + palmSignState.confirmation.code + ' សិន');
     const code = palmSignCodeOf(raw);
-    if (!code) { palmSignState.message = 'Barcode នេះមិនមែនរបស់កញ្ចប់នេះទេ។'; return true; }
-    if (palmSignState.busy || palmSignState.results.some((row) => row.code === code && row.state === 'unknown')) return true;
-    if (palmSignSigned(code)) { palmSignState.message = '✅ ' + code + ' Sign រួចហើយ'; return true; }
-    if (palmSignState.results.some((row) => row.code === code && row.state === 'queued')) { palmSignState.message = '⏳ ' + code + ' កំពុងរង់ចាំ ZTO'; return true; }
+    if (!code) return answerPalmSignScan('⚠️ Barcode (' + String(raw).trim() + ') មិនមែនរបស់កញ្ចប់ក្នុងផ្ទាំងនេះទេ។', aloud);
+    if (palmSignState.busy) return tellMissedPalmSignScan(code, 'សូមរង់ចាំការងារ Sign មុនឲ្យរួចសិន');
+    const unknown = palmSignState.results.find((row) => row.code === code && row.state === 'unknown');
+    if (unknown) return answerPalmSignScan(code + ' ៖ ' + unknown.message, aloud);
+    if (palmSignSigned(code)) return answerPalmSignScan('✅ ' + code + ' Sign រួចហើយ', aloud);
+    if (palmSignState.results.some((row) => row.code === code && row.state === 'queued')) return answerPalmSignScan('⏳ ' + code + ' កំពុងរង់ចាំ ZTO', aloud);
+    const blocked = palmSignBlocked(code);
+    if (blocked) return answerPalmSignScan(code + ' ៖ ' + blocked, aloud);
     if (palmSignState.photos[code] && !replacePhoto) {
         if (!palmSignState.selectedCodes.includes(code)) palmSignState.selectedCodes = palmSignState.selectedCodes.concat(code);
         void dispatchPalmSignCode(code);
@@ -229,16 +276,16 @@ export function acceptPalmSignBarcode(raw: string, capturedPhoto?: string, repla
         const op = operation();
         pendingPalmSignPhotos.set(code, op);
         void capturePalmSignPhoto().then((photo) => {
-            if (op.current()) acceptPalmSignBarcode(code, photo);
+            if (op.current()) acceptPalmSignBarcode(code, photo, false, true);
         }).catch(() => {
-            if (op.current()) palmSignState.message = 'ចាប់រូបភាពមិនបាន។ សូមថតរូបកញ្ចប់នេះ ឬជ្រើសពី Gallery។';
+            if (op.current()) answerPalmSignScan('⚠️ ' + code + ' ៖ ចាប់រូបភាពមិនបាន។ សូមថតរូបកញ្ចប់នេះ ឬជ្រើសពី Gallery។', true);
         }).finally(() => {
             if (pendingPalmSignPhotos.get(code) === op) pendingPalmSignPhotos.delete(code);
         });
         return true;
     }
     const photo = capturedPhoto;
-    if (!photo) { palmSignState.message = 'សូមបើកកាមេរ៉ាដើម្បីចាប់រូបពេលស្កេន ឬថតរូបកញ្ចប់នេះ។'; return true; }
+    if (!photo) return answerPalmSignScan('⚠️ ' + code + ' ៖ សូមបើកកាមេរ៉ាដើម្បីចាប់រូបពេលស្កេន ឬថតរូបកញ្ចប់នេះ។', aloud);
     palmSignState.photos = { ...palmSignState.photos, [code]: photo };
     if (!palmSignState.selectedCodes.includes(code)) palmSignState.selectedCodes = palmSignState.selectedCodes.concat(code);
     palmSignState.message = '✅ បានស្កេន ' + code;
@@ -247,18 +294,22 @@ export function acceptPalmSignBarcode(raw: string, capturedPhoto?: string, repla
     return true;
 }
 
+function signPin() {
+    return securityState.lookupSecretKey || securityState.appIsLocked ? safeStoreGet(appLocalStore, 'zoew_security_pin_hash') || '' : null;
+}
+
 function operation() {
     const cfg = getLookupApiConfig();
     const shop = shopScope();
     const auth = firebaseState.authGeneration;
     const signDatabase = firebaseState.db;
-    const secret = securityState.lookupSecretKey;
+    const pin = signPin();
     const generation = palmSignState.generation;
     const itemOf = { ...palmSignState.itemOf };
     const itemFor = (code: string) => Object.prototype.hasOwnProperty.call(itemOf, code) ? itemOf[code] : '';
     const signature = palmSignConfigKey(cfg);
     const current = () => generation === palmSignState.generation && shopScope() === shop && auth === firebaseState.authGeneration
-        && firebaseState.db === signDatabase && securityState.lookupSecretKey === secret && modalIsOpen('ztoPalmSignModal')
+        && firebaseState.db === signDatabase && signPin() === pin && modalIsOpen('ztoPalmSignModal')
         && palmSignConfigKey(getLookupApiConfig()) === signature && palmSignMode();
     const ready = () => (!!op.cfg?.palmTokenEnc || !!op.cfg?.palmShared) && !!securityState.lookupSecretKey && !!shopScope();
     const op = { cfg, itemFor, current, ready, generation };
@@ -268,7 +319,7 @@ function operation() {
 function finishPalmSign(current: () => boolean) {
     const scanned = palmSignState.selectedCodes.filter((code) => palmSignState.codes.includes(code));
     const required = scanned.length ? scanned : palmSignState.codes;
-    if (!current() || !required.length || !required.every((code) =>
+    if (!current() || !required.length || palmSignPhotoPending() || !required.every((code) =>
         palmSignState.results.some((row) => row.code === code && (row.state === 'queued' || row.state === 'signed' && row.saved === true)))) return false;
     const count = required.length;
     const queued = palmSignState.results.some((row) => row.state === 'queued');
@@ -297,7 +348,11 @@ export async function confirmPalmSignWarning() {
     const pending = palmSignState.confirmation;
     if (!pending || palmSignState.busy) return;
     palmSignState.confirmation = null;
-    if (!pending.current()) return;
+    if (!pending.current()) {
+        dropSignWaiting(pending.code);
+        palmSignState.message = pending.code + ' ៖ ' + (palmSignBlocked(pending.code) || '⚠️ ព័ត៌មានកញ្ចប់ ឬការភ្ជាប់ ZTO បានប្តូរ — សូមស្កេនម្តងទៀត។');
+        return;
+    }
     if (pending.stage === 'dispatch') {
         palmSignState.message = '';
         return dispatchPalmSignCode(pending.code, pending);
@@ -314,7 +369,8 @@ function palmSignInFlight(code: string) {
     if (!palmSignState.selectedCodes.includes(code) || !palmSignState.photos[code] || palmSignSigned(code) || palmSignReady(code)
         || palmSignState.results.some((row) => row.code === code && ['unknown', 'queued'].includes(row.state))) return false;
     if (palmSignState.dispatching[code] || palmSignState.confirmation?.code === code && palmSignState.confirmation.stage === 'dispatch') return true;
-    return !palmSignState.dispatchResults.some((row) => row.code === code) && !palmSignState.checked[code] && palmSignState.checking;
+    if (palmSignState.dispatchResults.some((row) => row.code === code)) return false;
+    return palmSignState.checked[code] ? signHeldByLock() : palmSignState.checking;
 }
 
 function dropSignWaiting(code: string, reason = '') {
@@ -327,14 +383,23 @@ function settleSignWaiting(code: string) {
     if (!palmSignState.signWaiting.includes(code)) return;
     if (palmSignReady(code)) { queueMicrotask(() => { void flushSignWaiting(); }); return; }
     if (palmSignInFlight(code)) return;
-    const handled = palmSignSigned(code) || palmSignState.results.some((row) => row.code === code && row.state !== 'failed');
     const dispatch = palmSignState.dispatchResults.find((row) => row.code === code);
-    dropSignWaiting(code, handled ? '' : dispatch?.message || 'ការចែកចាយមិនទាន់រួច។ សូមស្កេនម្តងទៀត។');
+    dropSignWaiting(code, palmSignHandled(code) ? '' : palmSignBlocked(code) || dispatch?.message || 'ការចែកចាយមិនទាន់រួច។ សូមស្កេនម្តងទៀត។');
     if (!palmSignState.signWaiting.length && palmSignState.message.startsWith('⏳ កំពុងចែកចាយ')) palmSignState.message = '';
 }
 
+function signHeldByLock() {
+    return securityState.appIsLocked && !canQueuePalmSign();
+}
+
+export function resumeSignAfterLock() {
+    palmSignState.selectedCodes.filter((code) => !palmSignState.dispatchResults.some((row) => row.code === code)).forEach((code) => { void dispatchPalmSignCode(code); });
+    void flushSignWaiting();
+}
+
 async function flushSignWaiting() {
-    if (palmSignState.busy || palmSignState.confirmation || !palmSignState.signWaiting.length) return;
+    if (palmSignState.busy || palmSignState.confirmation || !palmSignState.signWaiting.length || signHeldByLock()) return;
+    palmSignState.signWaiting.filter(palmSignBlocked).forEach((code) => dropSignWaiting(code, palmSignBlocked(code)));
     const due = palmSignState.signWaiting.filter((code) => palmSignReady(code));
     if (!due.length) return;
     palmSignState.signWaiting = palmSignState.signWaiting.filter((code) => !due.includes(code));
@@ -371,7 +436,7 @@ export async function dispatchPalmSignCode(code: string, approval?: PalmSignConf
         || palmSignState.results.some((row) => row.code === code && ['unknown', 'queued'].includes(row.state))
         || palmSignState.dispatching[code] || !palmSignState.photos[code]) return;
     const op = operation();
-    if (!op.ready() || !itemHoldsOpen(op.itemFor(code), code)) return;
+    if (!op.ready() || !itemHoldsOpen(op.itemFor(code), code)) { settleSignWaiting(code); return; }
     const current = currentSignParcel(op, code);
     palmSignState.dispatching = { ...palmSignState.dispatching, [code]: true };
     let result: PalmSignResult | null = null;
@@ -436,9 +501,11 @@ async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation, wa
     const waiting = waited ? [] : palmSignState.selectedCodes.filter((code) => !chosen.includes(code) && palmSignInFlight(code));
     if (waiting.length) palmSignState.signWaiting = [...new Set(palmSignState.signWaiting.concat(waiting))];
     if (!chosen.length) {
-        palmSignState.message = palmSignState.signWaiting.length ? signWaitingMessage() : 'សូមស្កេន Barcode ដើម្បីចាប់រូបសិន។';
+        palmSignState.message = palmSignState.signWaiting.length ? signWaitingMessage()
+            : palmSignState.selectedCodes.map(palmSignBlocked).find(Boolean) || 'សូមស្កេន Barcode ដើម្បីចាប់រូបសិន។';
         return;
     }
+    const key = securityState.lookupSecretKey;
     palmSignState.busy = true;
     palmSignState.message = 'កំពុងរក្សារូប និងការងារ Sign…';
     try {
@@ -453,6 +520,10 @@ async function sendPalmSign(codes: string[], approval?: PalmSignConfirmation, wa
                 await persistPalmSignJob(job, () => current() && itemHoldsOpen(op.itemFor(job.code), job.code));
                 result = { code: job.code, state: 'queued', message: '⏳ បានរក្សាទុក · កំពុងផ្ញើរូប និង Sign ទៅ ZTO' };
             } catch (error) {
+                if (signHeldByLock() || securityState.lookupSecretKey !== key) {
+                    palmSignState.signWaiting = [...new Set(palmSignState.signWaiting.concat(job.code))];
+                    return;
+                }
                 result = { code: job.code, state: 'failed', message: error?.message === 'outbox:duplicate'
                     ? '⚠️ កញ្ចប់នេះមានការងារ Sign រង់ចាំ ឬត្រូវសង្គ្រោះរួច។ សូមពិនិត្យបញ្ជី Sign និងការងារត្រូវសង្គ្រោះក្នុងឧបករណ៍នេះ។'
                     : '⚠️ រក្សារូប និងការងារ Sign មិនបាន។ សូមពិនិត្យទំហំផ្ទុក និងបញ្ជី Sign រង់ចាំ។' };
@@ -527,7 +598,7 @@ export async function checkZtoPalmSignStages() {
             if (!out.res.ok || body?.success !== true || body.barcode !== code || body.stage !== 'status'
                 || typeof body.dispatched !== 'boolean' || typeof body.ztoClosed !== 'boolean'
                 || body.dispatched && !body.ztoClosed && !body.dispatchProof) {
-                statusFailure = failureMessage(body?.code, body?.reason, op.cfg);
+                statusFailure = palmKeyRefused(out) ? '⚠️ ' + PALM_KEY_REFUSED_TEXT : failureMessage(body?.code, body?.reason, op.cfg);
                 if (body?.code === 'ZTO_AUTH_EXPIRED') rejected.push(code);
                 return;
             }

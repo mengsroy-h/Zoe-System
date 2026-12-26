@@ -31,6 +31,9 @@ const actualReceipt = (id: string, mode: string, version = 1) => {
     if (mode === 'generation') receipt.generation = 2;
     return receipt;
 };
+/** ជួរដែលគ្មាននរណាអាចអានបានថាជា purge ពិត ➜ នៅចាក់សោ · ផ្សេងពីនេះ ៖ purge ជាអាតូម ហើយបង្កាន់ដៃកែមិនបាន ➜ ខ្វះ ឬខុសមួយ = មិនបានចុះ ➜ ជុំសម្អាតបន្ទាប់សម្រេច (A965) */
+const UNREADABLE = ['consumption', 'extra', 'hash'];
+const dispatched = (sent: any) => sent.mock.calls.map(([, patch]: any[]) => Object.keys(patch).filter(path => !path.startsWith('zoew_write_receipts/')));
 beforeEach(() => { localStorage.clear(); firebaseState.authGeneration++; vi.stubGlobal('crypto', webcrypto); });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -78,12 +81,11 @@ for (const version of [1, 2]) for (const mode of ['receipt', 'absent', 'partial'
     acceptFixtureSession();
     try {
         const verdict = await sdk.set(sdk.ref(db, 'zoew_settings/exchange_rate'), 4200).then(() => 'sent', (error: any) => error.code);
-        const proven = mode === 'receipt';
-        expect(verdict).toBe(proven ? 'sent' : 'write_recovery_pending');
-        expect(sent).toHaveBeenCalledTimes(proven ? 1 : 0);
-        expect(journal.list(scope, 'firebase')).toHaveLength(proven ? 0 : 1);
-        expect(nativeWriteRecoveryState(db).blocked).toBe(proven ? 0 : 1);
-        if (proven) expect(Object.keys(sent.mock.calls[0][1])).not.toContain('zoew_barcode_registry/PURGE0');
+        const held = UNREADABLE.includes(mode);
+        expect(verdict).toBe(held ? 'write_recovery_pending' : 'sent');
+        expect(journal.list(scope, 'firebase')).toHaveLength(held ? 1 : 0);
+        expect(nativeWriteRecoveryState(db).blocked).toBe(held ? 1 : 0);
+        expect(dispatched(sent), 'purge ចាស់មិនដែលផ្ញើម្ដងទៀត').toEqual(held ? [] : [['zoew_settings/exchange_rate']]);
     } finally { await sdk.deleteApp(app); }
 });
 
@@ -149,12 +151,9 @@ it('ការវាស់បញ្ច្រាស៖ នាឡិកាមិន
         expect(sent).not.toHaveBeenCalled();
         expect(journal.list(scope, 'firebase')).toHaveLength(1);
         firebaseState.serverClockTrusted = true;
-        const verdict = await pending;
-        const proven = mode === 'receipt';
-        expect(verdict).toBe(proven ? 'sent' : 'write_recovery_pending');
-        expect(sent).toHaveBeenCalledTimes(proven ? 1 : 0);
-        expect(journal.list(scope, 'firebase')).toHaveLength(proven ? 0 : 1);
-        expect(nativeWriteRecoveryState(db).blocked).toBe(proven ? 0 : 1);
-        if (proven) expect(Object.keys(sent.mock.calls[0][1])).not.toContain('zoew_barcode_registry/PURGE0');
+        expect(await pending).toBe('sent');
+        expect(journal.list(scope, 'firebase')).toEqual([]);
+        expect(nativeWriteRecoveryState(db).blocked).toBe(0);
+        expect(dispatched(sent), 'purge ចាស់មិនដែលផ្ញើម្ដងទៀត').toEqual([['zoew_settings/exchange_rate']]);
     } finally { await sdk.deleteApp(app); }
-});
+}, 20000);

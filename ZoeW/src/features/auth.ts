@@ -1,7 +1,7 @@
 import { cancelLicenseInvitation, clearLicenseInvitationIntent } from './license-invitations';
 import { fieldChecked, fieldValue, setFieldValue } from '../app/refs';
 import { viewState } from '../core/view-state';
-import { dataState, firebaseState, uiState } from '../core/state';
+import { dataState, firebaseState, scanState, uiState } from '../core/state';
 import { appLocalStore, appSessionStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { AUTH_STUCK_RECOVERY_FLAG } from '../core/storage-keys';
 import { clearPendingInvite } from './account';
@@ -13,18 +13,25 @@ import { proceedAfterLogin } from './license';
 import { applyCurrentFilter } from './monthly-report';
 import { forgetRememberedLogin, loginBackendScope, rememberLogin } from './login-memory';
 import { forgetLoginPassword, rememberLoginPassword, rememberPasswordPrefIsOff, setRememberPasswordPref } from './password-memory';
-import { LOCAL_LOGOUT_UNPERSISTED_TOAST, armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, showLoginModalWithPrefill } from './session';
+import { LOCAL_LOGOUT_UNPERSISTED_TOAST, armSessionExpiryCheck, clearRememberedSession, clearSensitiveModalFields, closeOpenSession, showLoginModalWithPrefill } from './session';
+import { noteShopDevice } from './shop-device';
 import { renderRecentlyDeleted } from './trash';
 import { detachDatabaseListeners, resetDbListenerHealthState, updateRecentPhonesList } from '../services/db-listeners';
-import { showToast } from '../ui/toast';
+import { showLiveToast, showToast } from '../ui/toast';
 import { documentIsHidden, onDocumentVisibilityChange } from '../platform/document-io';
+import { AUTH_STORAGE_CEILING_MS, authStorageAnswers } from '../services/firebase-auth-owner';
 import { DB_OP_TIMEOUT_MS, withTimeout } from '../services/network';
 import { acceptLocalAuthSession, LOCAL_LOGOUT_INTENT_PREFIX, localLogoutIntent } from '../services/local-logout-intent';
+
+const AUTH_SLOW_START_MS = 8000;
+const AUTH_SLOW_LINE_STEP_MS = 5000;
+const AUTH_SLOW_LINE_STEPS = 13;
+const AUTH_SLOW_LINE_NOTICE_EVERY = 5;
 
 const acceptedLogoutIntents = new WeakMap();
 const initialAuthLogoutIntents = new WeakMap<object, any>();
 
-export async function attemptAuthStorageRecovery(isCurrent = () => true) {
+export async function attemptAuthStorageRecovery(isCurrent = () => true, keepSignIn = false) {
     if (!isCurrent()) return;
     if (safeStoreGet(appSessionStore, AUTH_STUCK_RECOVERY_FLAG)) {
         showLoginModalWithPrefill();
@@ -32,10 +39,10 @@ export async function attemptAuthStorageRecovery(isCurrent = () => true) {
     }
     safeStoreSet(appSessionStore, AUTH_STUCK_RECOVERY_FLAG, '1');
     try {
-        if ('indexedDB' in window && typeof indexedDB.databases === 'function') {
-            const dbs = await indexedDB.databases();
+        if (!keepSignIn && 'indexedDB' in window && typeof indexedDB.databases === 'function') {
+            const dbs = await withTimeout(indexedDB.databases(), AUTH_STORAGE_CEILING_MS, 'Sign-in storage stalled');
             if (!isCurrent()) return;
-            await Promise.all(dbs
+            await withTimeout(Promise.all(dbs
                 .filter((d) => d.name && /firebase/i.test(d.name))
                 .map((d) => new Promise<void>((resolve) => {
                     const req = indexedDB.deleteDatabase(d.name);
@@ -43,7 +50,7 @@ export async function attemptAuthStorageRecovery(isCurrent = () => true) {
                     req.onerror = () => resolve();
                     req.onblocked = () => resolve();
                 }))
-            );
+            ), AUTH_STORAGE_CEILING_MS, 'Sign-in storage stalled');
         }
     } catch (e) {}
     if (isCurrent()) window.location.reload();
@@ -99,6 +106,7 @@ export function setupAuthListener() {
     };
     const isCurrent = () => active && firebaseState.auth === listenerAuth && firebaseState.fb === listenerFb && loginBackendScope() === listenerScope;
     const closeLocalSession = () => {
+        closeOpenSession();
         if (listenerAuth.currentUser?.uid) localLogoutIntent.fence(listenerScope, listenerAuth.currentUser.uid);
         if (firebaseState.sessionExpiryCheck !== 'signed-out' || firebaseState.authLoginOperation) firebaseState.authGeneration++;
         firebaseState.sessionExpiryCheck = 'signed-out';
@@ -107,7 +115,7 @@ export function setupAuthListener() {
         clearAppUnlockedForSession();
         clearSignedInView();
         hideAppLockScreen();
-        clearRememberedSession(false);
+        clearRememberedSession(true);
         showLoginModalWithPrefill();
     };
     const onLogoutStorage = (event) => {
@@ -119,21 +127,32 @@ export function setupAuthListener() {
         if (user && localLogoutIntent.affects(listenerScope, user.uid, event.key)
             && (event.oldValue !== event.newValue || localLogoutIntent.blocked(listenerScope, user.uid))) closeLocalSession();
     };
-    const recoverStuckAuth = () => {
-        if (!isCurrent() || firebaseState.authRecoveryTimeout !== recoveryTimer) return;
+    let recoveryTimer: ReturnType<typeof setTimeout>;
+    const armRecovery = (slowSteps, delay) => {
+        recoveryTimer = setTimeout(() => recoverStuckAuth(slowSteps), delay);
+        firebaseState.authRecoveryTimeout = recoveryTimer;
+    };
+    const stillWaiting = () => isCurrent() && firebaseState.authRecoveryTimeout === recoveryTimer;
+    const recoverStuckAuth = async (slowSteps) => {
+        if (!stillWaiting()) return;
         if (documentIsHidden()) {
             if (stopWaitingVisibility) return;
             stopWaitingVisibility = onDocumentVisibilityChange(() => {
                 if (documentIsHidden()) return;
                 clearHiddenRecovery();
-                recoverStuckAuth();
+                recoverStuckAuth(slowSteps);
             });
             return;
         }
-        attemptAuthStorageRecovery(() => isCurrent() && firebaseState.authRecoveryTimeout === recoveryTimer);
+        const slowLine = await authStorageAnswers();
+        if (!stillWaiting()) return;
+        if (slowLine && slowSteps < AUTH_SLOW_LINE_STEPS) {
+            if (slowSteps % AUTH_SLOW_LINE_NOTICE_EVERY === 0) showLiveToast('start');
+            armRecovery(slowSteps + 1, AUTH_SLOW_LINE_STEP_MS);
+        } else if (documentIsHidden()) recoverStuckAuth(slowSteps);
+        else attemptAuthStorageRecovery(stillWaiting, slowLine);
     };
-    const recoveryTimer = setTimeout(recoverStuckAuth, 8000);
-    firebaseState.authRecoveryTimeout = recoveryTimer;
+    armRecovery(0, AUTH_SLOW_START_MS);
 
     let sessionUid = '';
     const unsubscribe = listenerFb.onAuthStateChanged(listenerAuth, (user) => {
@@ -157,6 +176,8 @@ export function setupAuthListener() {
                 clearSignedInView();
                 clearSensitiveModalFields();
             }
+            const openScan = scanState.pendingScanSession;
+            if (openScan?.early && openScan.db === firebaseState.db && openScan.auth === myAuthGeneration - 1) openScan.auth = myAuthGeneration;
             sessionUid = user.uid;
             firebaseState.autoLoginAttempted = false;
             armSessionExpiryCheck(user, myAuthGeneration);
@@ -164,6 +185,7 @@ export function setupAuthListener() {
             proceedAfterLogin(user, myAuthGeneration);
         } else {
             sessionUid = '';
+            closeOpenSession();
             clearSignedInView();
             updateAuthButton(false);
 
@@ -242,6 +264,7 @@ export function performLogin(email, password, rememberMe, rememberPassword = !re
             acceptedLogoutIntents.set(loginAuth, { user: userCredential.user, scope: scopeAtLogin,
                 current: localLogoutIntent.witness(scopeAtLogin, userCredential.user.uid, logoutIntentAtLogin) });
             if (typeof loginFb.resumeAcceptedSession === 'function') loginFb.resumeAcceptedSession(loginAuth);
+            noteShopDevice().then((noted) => noted || noteShopDevice());
             firebaseState.autoLoginAttempted = false;
 
             if (rememberMe) {
@@ -291,10 +314,15 @@ export function updateAuthButton(isLoggedIn) {
 export function logoutApp() {
     cancelLicenseInvitation();
     clearLicenseInvitationIntent();
+    if (firebaseState.auth) {
+        forgetRememberedLogin();
+        forgetLoginPassword();
+    }
     const intentDurable = !firebaseState.auth?.currentUser?.uid || localLogoutIntent.note(loginBackendScope(), firebaseState.auth.currentUser.uid);
     const logoutGeneration = ++firebaseState.authGeneration;
     firebaseState.authLoginOperation = null;
     firebaseState.sessionExpiryCheck = 'signed-out';
+    closeOpenSession();
     viewState.loginBusy = false;
     clearAppUnlockedForSession();
     clearSignedInView();

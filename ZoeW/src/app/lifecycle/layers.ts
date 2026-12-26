@@ -24,13 +24,13 @@ export function closeTopmostLayer(options: { includeMoreMenu: boolean }): boolea
         closeGlobalMoreMenu();
         return true;
     }
+    if (isSideDrawerOpen()) {
+        closeSideDrawer();
+        return true;
+    }
     const top = topmostModal();
     if (top) {
         dismissModal(top);
-        return true;
-    }
-    if (isSideDrawerOpen()) {
-        closeSideDrawer();
         return true;
     }
     return false;

@@ -3,8 +3,8 @@ import { captureTrashGenerationOwner, readTrashConsumption, trashGenerationOwner
 import { rowOperationActive } from '../services/row-operation-lock';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendFinalization } from '../services/backend-types';
-import { setModalDisplay } from '../core/modals';
-import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
+import { modalIsOpen, setModalDisplay } from '../core/modals';
+import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreSet, storageRefused } from '../core/storage';
 import { liveShopScope, shopScope } from '../core/shop-scope';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerNow, getServerClockBounds } from '../core/clock';
@@ -24,7 +24,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { rawSnapshotToItemList, recalcItemMoneyFromBarcodes } from '../ui/modal-stack';
 import { showToast } from '../ui/toast';
-import { trashRestoreBlockOf } from './zto-final-marks';
+import { trashRestoreBlockOf, trashZtoTerminalDecision } from './zto-final-marks';
 import { requestRestoreAuthorization, verifyZtoRestoreStatus } from './zto-restore-status';
 import { txReadServerValue, txRestUrl } from '../services/tx-outcome';
 
@@ -33,6 +33,16 @@ export const RESTORE_CLAIM_FUTURE_MS = 10 * 60 * 1000;
 
 export const activeRestoreClaims = new Map();
 export const restoreInFlight = new Set();
+export const purgeInFlight = new Set();
+
+export function trashRowBusy(id) {
+    return restoreInFlight.has(id) || purgeInFlight.has(id);
+}
+
+export function trashRestoreHalf(item) {
+    return !!item && item.restoreBlocked !== true && !trashZtoTerminalDecision(item) && !!item.restoreClaim;
+}
+
 export const RESTORE_INTENTS_KEY = 'zoew_restore_intents_v1';
 
 export function storedRestoreClaims() {
@@ -283,6 +293,21 @@ export async function resumeBlockedRestoreCancellations() {
             showToast(RESTORE_RECOVERY_REQUIRED_TEXT);
         }
     }
+}
+
+let unfinishedRestoreNotice = '';
+
+export function warnUnfinishedRestores() {
+    if (dbListenerViewIsStale(DB_LISTENER_KEY_DELETED)) return;
+    const half = dataState.deletedItems.filter((item) => trashRestoreHalf(item) && !restoreInFlight.has(item.id) && !activeRestoreClaims.has(item.id));
+    const claims = half.length ? storedRestoreClaims() : {}, scope = liveShopScope();
+    const mine = half.filter((item) => claims[item.id]?.scope === scope && claims[item.id].token === item.restoreClaim.token);
+    const signature = mine.length ? [firebaseState.authGeneration, scope, ...mine.map((item) => item.id).sort()].join('|') : '';
+    if (signature === unfinishedRestoreNotice) return;
+    unfinishedRestoreNotice = signature;
+    if (!mine.length) return;
+    const codes = mine.flatMap((item) => barcodeEntriesOf(item.barcodes).map(({ barcode }) => barcode?.code)).filter(Boolean);
+    showToast(`⏳ ការស្តារ ${mine.length} មិនទាន់ចប់៖ ${codes.slice(0, 3).join(', ')}${codes.length > 3 ? ' …' : ''}។ សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️)។`);
 }
 
 export async function rejectBlockedRestore(item, expectedToken?, attestedTerminal = false) {
@@ -617,6 +642,7 @@ export async function executeRestoreItem() {
     restoreInFlight.add(restoredId);
     closeModal('restoreWarningModal');
     uiState.pendingRestoreId = null;
+    openRecentlyDeletedModal();
     const restoreDb = firebaseState.db;
     const restoreGeneration = firebaseState.authGeneration;
     const restoreOwner = captureTrashGenerationOwner();
@@ -699,12 +725,17 @@ export async function executeRestoreItem() {
             await restoreLedgerKeyFor(previewItem, restoredId, []);
             stopIfSwitched();
         }
-        const previewPickupKeys = trashReasonDeducted(previewItem) ? barcodeEntriesOf(previewItem.barcodes)
-            .filter(({ barcode }) => barcode?.isClosed).map(({ barcode }) => pickupBarcodeKey(barcode.code)).filter(Boolean) : [];
+        const moneyKept = !trashReasonDeducted(previewItem);
+        const previewPickupKeys = barcodeEntriesOf(previewItem.barcodes)
+            .filter(({ barcode }) => barcode?.isClosed).map(({ barcode }) => pickupBarcodeKey(barcode.code)).filter(Boolean);
         if (previewPickupKeys.length) {
             pickupJournal = pickupIntentTracker(restoreIsCurrent, targetId, 'restore');
-            pickupContext = await pickupJournal.prepare(previewItem.scanDate || getFormattedDate(), previewPickupKeys, false);
-            if (!pickupContext || !pickupJournal.start()) throw new Error('PICKUP_ADMISSION_FAILED');
+            pickupContext = await pickupJournal.prepare(previewItem.scanDate || getFormattedDate(), previewPickupKeys, moneyKept);
+            if (!pickupContext || !pickupJournal.start()) {
+                if (!moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
+                pickupJournal.release();
+                pickupJournal = null;
+            }
             stopIfSwitched();
         }
         const restoreClock = captureClockOperation();
@@ -793,25 +824,26 @@ export async function executeRestoreItem() {
             ? { isCalled: itemToRestore.isCalled === true, callMark: itemToRestore.callMark || null, callMarkTime: itemToRestore.callMarkTime }
             : null;
         const lostCodes = new Set(prepared.lost || []);
-        const pickupMarks = trashReasonDeducted(claimedSource)
-            ? barcodeEntriesOf(itemToRestore.barcodes).map(({ barcode }) => barcode)
-                .filter((barcode) => barcode && barcode.isClosed && !lostCodes.has(barcode.code) && pickupBarcodeKey(barcode.code))
-                .map((barcode) => ({ key: pickupBarcodeKey(barcode.code), phoneKey: getPickupPhoneKey(prepared.item), closed: true }))
-            : [];
-        if (pickupJournal && !pickupJournal.setItem(targetId)) throw new Error('PICKUP_ADMISSION_FAILED');
-        if (pickupMarks.length && (!pickupJournal || !pickupJournal.add(revenueScanDate, pickupMarks.map((mark) => mark.key)))) throw new Error('PICKUP_ADMISSION_FAILED');
+        const closedMarks = barcodeEntriesOf(itemToRestore.barcodes).map(({ barcode }) => barcode)
+            .filter((barcode) => barcode && barcode.isClosed && !lostCodes.has(barcode.code) && pickupBarcodeKey(barcode.code))
+            .map((barcode) => ({ key: pickupBarcodeKey(barcode.code), phoneKey: getPickupPhoneKey(prepared.item), closed: true }));
+        const pickupMarks = trashReasonDeducted(claimedSource) ? closedMarks : [];
+        const journalKeys = (moneyKept ? closedMarks : pickupMarks).map((mark) => mark.key);
         const consumption = trashConsumptionOf(claimedSource, 'restore', restoreOwner, token, targetId);
         const finalization = { token, targetId, finalizedAt: getServerNow() };
-        if (pickupJournal && !pickupJournal.bindRestore(consumption, finalization, prepared.item, pickupMarks.map(mark => mark.key))) throw new Error('PICKUP_ADMISSION_FAILED');
+        if (pickupMarks.length && (moneyKept || !pickupJournal)) throw new Error('PICKUP_ADMISSION_FAILED');
+        if (pickupJournal && !(pickupJournal.setItem(targetId) && (!journalKeys.length || pickupJournal.add(revenueScanDate, journalKeys))
+            && pickupJournal.bindRestore(consumption, finalization, prepared.item, journalKeys))) {
+            if (!moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
+            pickupJournal.release();
+            pickupJournal = null;
+        }
         restoreBound = true;
         await finalizeClaimedRestore(restoredId, token, targetId, appliedRevenueDeltas, restoredLedgerKey, callPatch, lostCodes.size > 0 && !barcodeEntriesOf(prepared.item.barcodes).length,
             consumption, finalization, claimedSource);
         stopIfSwitched();
-        const restoredCollectedKeys = (Array.isArray(itemToRestore.barcodes) ? itemToRestore.barcodes : [])
-            .filter((restoredBc) => restoredBc && !lostCodes.has(restoredBc.code))
-            .map((restoredBc) => pickupBarcodeKey(restoredBc && restoredBc.code))
-            .filter(Boolean);
-        if (pickupJournal && !pickupJournal.confirm(pickupMarks.map((mark) => mark.key))) throw new Error('PICKUP_ADMISSION_FAILED');
+        const restoredCollectedKeys = closedMarks.map((mark) => mark.key);
+        if (pickupJournal && !pickupJournal.confirm(pickupMarks.map((mark) => mark.key)) && !moneyKept) throw new Error('PICKUP_ADMISSION_FAILED');
         const pickupApplied = pickupMarks.length ? markPickupBarcodes(revenueScanDate, pickupMarks, false, pickupContext) : null;
         if (pickupApplied) pickupJournal.note(pickupApplied);
         const collectedSync = restoredCollectedKeys.length
@@ -823,7 +855,6 @@ export async function executeRestoreItem() {
         try { saveRestoreClaim(restoredId, null); } catch (e) {}
         if (!pickupJournal || pickupSaved) await clearRestoreFinalization(restoredId, token, restoreIsCurrent).catch(() => {});
         stopIfSwitched();
-        openRecentlyDeletedModal();
         refreshCurrentHistoryView();
         updateRecentPhonesList();
         if (lostCodes.size) {
@@ -839,87 +870,77 @@ export async function executeRestoreItem() {
         }
         if (error?.message === 'RESTORE_CLOCK_UNTRUSTED') {
             showToast('⏳ នាឡិកាមិនទាន់បានផ្ទៀងផ្ទាត់។ សូមរង់ចាំ Sync ហើយសាកស្តារម្ដងទៀត។');
-            openRecentlyDeletedModal();
             return;
         }
         if (error?.message === 'RESTORE_FINAL_UNKNOWN') {
             if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: 'executeRestoreItem final result unknown', itemId: restoredId });
             showToast('⏳ មិនទាន់អាចផ្ទៀងចម្លើយចុងក្រោយនៃការស្តារ។ សូមរង់ចាំ Sync — មិនបូកឬដកប្រាក់ម្ដងទៀតតាមការសន្មតទេ។');
-            openRecentlyDeletedModal();
             return;
         }
         if (error?.message === 'RESTORE_GENERATION_HOLD') {
             showToast('⏳ វដ្តធុងសំរាមនេះមិនទាន់បានផ្ទៀងផ្ទាត់។ ការស្តារត្រូវបានរក្សាទុករង់ចាំ Sync ដោយមិនសន្មតទិន្នន័យថ្មី។');
-            openRecentlyDeletedModal();
             return;
         }
         if (error && (error.message === 'RESTORE_RECOVERY_REQUIRED' || error.message === 'RESTORE_CANCEL_PENDING')) {
             if (error.message === 'RESTORE_RECOVERY_REQUIRED' && window.ZoeErrors) ZoeErrors.capture(new Error('Restore held: prepared row cannot be completed'), { zone: 'money', context: 'executeRestoreItem held', itemId: restoredId });
             showToast(error.message === 'RESTORE_RECOVERY_REQUIRED' ? RESTORE_RECOVERY_REQUIRED_TEXT : '⏳ កំពុងបញ្ចប់ការបោះបង់ស្តារ។ សូមរង់ចាំ Sync។');
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_ZTO_FINAL') {
             showToast(ZTO_RESTORE_FINAL_TEXT);
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_ZTO_UNVERIFIED') {
             showToast('⚠️ មិនទាន់អាចផ្ទៀងផ្ទាត់ស្ថានភាព ZTO បាន។ សូមភ្ជាប់បណ្តាញ ហើយសាកស្តារម្តងទៀត។');
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_ZTO_UNCONFIRMED') {
             showToast(RESTORE_ZTO_UNCONFIRMED_TEXT);
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_ZTO_NEEDS_LOOKUP') {
             showToast(RESTORE_ZTO_NEEDS_LOOKUP_TEXT);
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_SHOP_MODE_UNSYNCED') {
             showToast(RESTORE_SHOP_MODE_UNSYNCED_TEXT);
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_POLICY_UNSET') {
             showToast(RESTORE_POLICY_UNSET_TEXT);
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_AUTHORITY_UNSET') {
             showToast(RESTORE_AUTHORITY_UNSET_TEXT);
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_PROJECT_MISMATCH') {
             showToast(RESTORE_PROJECT_MISMATCH_TEXT);
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_LEDGER_PROOF_REQUIRED') {
             showToast('⚠️ មិនទាន់អាចស្តារបាន៖ ខ្វះភស្តុតាងប្រាក់ដែលបានដកតាមថ្ងៃ ឬខែ។ សូមឱ្យអ្នកថែទាំពិនិត្យទិន្នន័យ មិនបូកប្រាក់តាមការសន្មតទេ។');
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_LEDGER_PENDING') {
             showToast('⏳ ការដកប្រាក់នៃកញ្ចប់នេះមិនទាន់បញ្ចប់នៅឧបករណ៍ដែលដក ឬសម្អាត — បើកឧបករណ៍នោះពេលមានបណ្តាញ រួចស្តារម្តងទៀត');
-            openRecentlyDeletedModal();
             return;
         }
         if (error && error.message === 'RESTORE_LEDGER_UNSYNCED') {
             showToast('⏳ ស្ថិតិចំណូលមិនទាន់ Sync — សូមរង់ចាំបន្តិច ហើយស្តារម្តងទៀត');
-            openRecentlyDeletedModal();
             return;
         }
         const alreadyRestored = !!(error && (error.message === 'ALREADY_RESTORED' || error.message === 'RESTORE_CLAIM_LOST'));
+        const waitText = error && {
+            RESTORE_IN_PROGRESS: '⏳ ឧបករណ៍ផ្សេងកំពុងស្តារកញ្ចប់នេះ — សូមរង់ចាំ។ ក្រោយ 2 នាទីនៅមិនទាន់ចប់ ➜ សូមចុច ⏳🔄 ក្នុង 🗑️ ម្តងទៀត។',
+            ROW_OPERATION_BUSY: '⏳ បញ្ជីរបស់លេខទូរស័ព្ទនេះកំពុងបញ្ចូលកញ្ចប់ ឬផ្ទៀងប្រាក់ — សូមរង់ចាំបន្តិច រួចស្តារម្តងទៀត។',
+            RESTORE_TARGET_CHANGED: '⏳ បញ្ជីរបស់លេខទូរស័ព្ទនេះទើបប្តូរពីឧបករណ៍ផ្សេង — សូមស្តារម្តងទៀត។'
+        }[error.message];
         if (alreadyRestored || error && error.message === 'RESTORE_IN_PROGRESS') {
             activeRestoreClaims.delete(restoredId);
             try { saveRestoreClaim(restoredId, null); } catch (e) {}
         }
-        if (!alreadyRestored) {
+        if (!alreadyRestored && !waitText) {
             console.error("Restore failed: ", restoredId, error);
             if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Restore failed: " });
         }
@@ -936,15 +957,17 @@ export async function executeRestoreItem() {
             if (window.ZoeErrors) ZoeErrors.capture(resyncError, { zone: 'money', context: "Resync after failed restore also failed: " });
         }
         if (alreadyRestored) {
-            alert("⚠️ ទិន្នន័យនេះត្រូវបានស្តារ ឬលុបចោលរួចហើយពី device ផ្សេង! ស្ថានភាពត្រូវបានធ្វើបច្ចុប្បន្នភាពវិញ។");
+            showToast("⚠️ ទិន្នន័យនេះត្រូវបានស្តារ ឬលុបចោលរួចហើយពី device ផ្សេង! ស្ថានភាពត្រូវបានធ្វើបច្ចុប្បន្នភាពវិញ។");
+        } else if (waitText) {
+            showToast(waitText);
         } else {
-            alert("❌ ស្តារទិន្នន័យបរាជ័យ! ទិន្នន័យនៅរក្សាទុកដោយសុវត្ថិភាព ហើយអាចសាកល្បងម្តងទៀតបាន។\n\nមូលហេតុ: " + (error && error.message ? error.message : error));
+            showToast("❌ ស្តារទិន្នន័យបរាជ័យ! ទិន្នន័យនៅរក្សាទុកដោយសុវត្ថិភាព ហើយអាចសាកល្បងម្តងទៀតបាន។\n\nមូលហេតុ: " + (storageRefused(error) ? STORAGE_FULL_TEXT : error && error.message ? error.message : error));
         }
-        openRecentlyDeletedModal();
         refreshCurrentHistoryView();
     } finally {
         if (pickupJournal) pickupJournal.release();
         restoreInFlight.delete(restoredId);
+        if (restoreIsCurrent() && modalIsOpen('recentlyDeletedModal')) renderRecentlyDeleted();
     }
 }
 
@@ -1003,9 +1026,8 @@ export async function executePermanentDelete() {
     closeModal('permanentDeleteWarningModal');
     if (!id) { openRecentlyDeletedModal(); return; }
     const item = dataState.deletedItems.find(candidate => candidate.id === id);
-    if (!item) { openRecentlyDeletedModal(); return; }
+    if (!item || trashRowBusy(id)) { openRecentlyDeletedModal(); return; }
     const source = JSON.parse(JSON.stringify(item));
-    openRecentlyDeletedModal();
     const owner = { db: firebaseState.db, sdk: firebaseState.fb, generation: firebaseState.authGeneration,
         uid: firebaseState.auth?.currentUser?.uid, scope: liveShopScope() };
     const current = () => owner.db === firebaseState.db && owner.sdk === firebaseState.fb && owner.generation === firebaseState.authGeneration
@@ -1023,6 +1045,8 @@ export async function executePermanentDelete() {
         renderRecentlyDeleted();
     };
     try {
+        purgeInFlight.add(id);
+        openRecentlyDeletedModal();
         const released = await releaseStaleRestoreClaimForPurge(id, current);
         if (!current()) return;
         if (!released) throw new Error('REGISTRY_PURGE_HOLD');
@@ -1037,5 +1061,8 @@ export async function executePermanentDelete() {
         if (current()) showToast(error?.message === 'REGISTRY_PURGE_DEDUCTION_PENDING'
             ? '⏳ ការដកប្រាក់នៃកញ្ចប់នេះមិនទាន់បញ្ចប់នៅឧបករណ៍ដែលដក ឬសម្អាត — បើកឧបករណ៍នោះពេលមានបណ្តាញ ឬរង់ចាំ ៖ ពេលផុតរយៈរក្សាទុកក្នុងធុងសំរាម App ដកប្រាក់ និងលុបដោយខ្លួនឯង'
             : '⏳ ការលុបមិនទាន់បានផ្ទៀងបញ្ចប់។ សូមរង់ចាំ Sync ហើយពិនិត្យធុងសំរាមម្ដងទៀត។');
+    } finally {
+        purgeInFlight.delete(id);
+        if (current() && modalIsOpen('recentlyDeletedModal')) renderRecentlyDeleted();
     }
 }

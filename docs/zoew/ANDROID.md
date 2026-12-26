@@ -12,7 +12,7 @@ App Android ជា **សំបក native** ជុំវិញ build របស់
 |---|---|---|
 | ជីវមាត្រ (ក្រយៅដៃ/មុខ) | WebAuthn | **BiometricPrompt + Android Keystore** (`@capgo/capacitor-native-biometric`) — PIN ចងនឹង `BIOMETRY_CURRENT_SET` ➜ ចុះឈ្មោះក្រយៅដៃថ្មីក្នុងទូរស័ព្ទ ➜ ការចងចាស់លែងប្រើបាន ហើយ App ប្រាប់ឲ្យបើកវាឡើងវិញ |
 | Pull-to-refresh | Chrome មាន PTR ផ្ទាល់ · iOS PWA ប្រើ PTR របស់ App (ចាប់ផ្តើម ៤០% ខាងលើ · ស្រទាប់បើក ➜ គ្មាន PTR · ⛔ iPhone គ្មាន API ញ័រ) | PTR របស់ App (ដូច iOS) បូក **ការចាប់មុន slop** របស់ Chromium បូក **ញ័រម្តង** ពេលឆ្លងព្រំដែន (`@capacitor/haptics` · សិទ្ធិ `VIBRATE`) |
-| ប៊ូតុង/កាយវិការ Back | — | បិទម៉ឺនុយ/ប្រអប់/របា Slide ➜ **ប្រវត្តិថយក្រោយ** (ទំព័រ · របៀបស្កេន ម្តងមួយជំហាន · ⛔ មិនត្រឡប់ចូលរបៀប «ដក») ➜ បង្រួម App |
+| ប៊ូតុង/កាយវិការ Back | Android Chrome · PWA ៖ បិទម៉ឺនុយ/របា Slide/ប្រអប់ ម្តងមួយ (`CloseWatcher` · `web-back.ts`) ➜ គ្មានស្រទាប់ = របស់ browser · iPhone គ្មានប៊ូតុង Back | បិទម៉ឺនុយ/របា Slide/ប្រអប់ ➜ **ប្រវត្តិថយក្រោយ** (ទំព័រ · របៀបស្កេន ម្តងមួយជំហាន · ⛔ មិនត្រឡប់ចូលរបៀប «ដក») ➜ បង្រួម App |
 | Export Excel/CSV | ទាញយក | សរសេរចូល cache ➜ ផ្ទាំង **Share** របស់ Android (Drive · Telegram · Excel …) |
 | Export PDF · របាយការណ៍ខែ PDF | `window.print()` | **PrintManager** របស់ Android (Save as PDF) |
 | Service Worker | cache សំបក | មិនចុះឈ្មោះ (ឯកសារទាំងអស់ស្ថិតក្នុង APK រួច) |
@@ -23,7 +23,7 @@ App Android ជា **សំបក native** ជុំវិញ build របស់
 | Backup ទិន្នន័យ App | — | **បិទ** (`allowBackup=false` · `dataExtractionRules`) ៖ កៅអី License និង secret មិនត្រូវចម្លងទៅទូរស័ព្ទផ្សេង |
 | model · serial ឧបករណ៍ | model ពី `userAgentData` (Chrome Android) · iPhone ត្រឹម «iPhone» · serial = ID App ១៦ តួ (SHA-256 នៃ ID License) | plugin ក្នុង App `ZoeDevice` (`DeviceInfoPlugin.java`) ៖ `Build.MANUFACTURER` + `Build.MODEL` · កំណែ Android · serial = **Android ID** ([`Settings.Secure.ANDROID_ID`](https://developer.android.com/reference/android/provider/Settings.Secure#ANDROID_ID) ៖ ចងនឹង signing key + Android user + ឧបករណ៍; Factory reset ឬប្តូរ signing key អាចប្តូរ ID ហើយ Android user ផ្សេងមាន ID ផ្សេង) · គ្មានសិទ្ធិថ្មី (serial ពិតរបស់ hardware Android 10+ ហាម App ធម្មតា) |
 | រូប 📷 (ថតរូបកញ្ចប់) ក្នុង Sign | browser គ្រប់គ្រងឯកសាររូបដែលថតដោយខ្លួនឯង | Capacitor ថតចូលឯកសារបណ្ដោះអាសន្ន `JPEG_*.jpg` ក្នុង `Android/data/<appId>/files/Pictures` ➜ plugin ក្នុង App `ZoeCaptureCleanup` (`CaptureCleanupPlugin.java`) លុបឯកសារនោះក្រោយ App អានរូបចប់ និងក្រោយបោះបង់កាមេរ៉ា · ពេលបើក App លុបឯកសារកាមេរ៉ាដែលនៅសល់ និងច្បាប់ចម្លង «រក្សាទុករូបដើម» ក្នុង `cache/queue-photo` ដែលចាស់ជាង ២៤ ម៉ោង (`QUEUE_PHOTO_KEEP_MS` ៖ កម្មវិធីទទួល share មានពេលអាន) · រូបដែលត្រូវ Sign នៅក្នុង outbox អ៊ិនគ្រីបដដែល · ការលុបមិនមែនការលុបសុវត្ថិភាព (secure erase) ទេ |
-| Sign ពេលចេញពី App | ការងារ Sign ផ្ញើតែពេលទំព័របើកនៅមុខ | plugin ក្នុង App `ZoeSignKeepAlive` (`SignKeepAlivePlugin.java`) ចាប់ផ្តើម foreground service `shortService` (`SignKeepAliveService.java`) ពេល App ចេញពីមុខខណៈមានការងារ Sign ➜ ការជូនដំណឹងស្ងាត់ «កំពុងផ្ញើ Sign ទៅ ZTO» · ការងារដែលរក្សាទុកផ្ញើបន្តប្រហែល ៣ នាទី · ឈប់ពេលផ្ញើចប់ · បើក App វិញ · អស់ម៉ោង · អូសបិទ App · សិទ្ធិ `FOREGROUND_SERVICE` · App ចាក់សោពិត (សួរ PIN) មិនផ្ញើ |
+| Sign ពេលចេញពី App | ការងារ Sign ផ្ញើតែពេលទំព័របើកនៅមុខ | plugin ក្នុង App `ZoeSignKeepAlive` (`SignKeepAlivePlugin.java`) ចាប់ផ្តើម foreground service `shortService` (`SignKeepAliveService.java`) ពេល App ចេញពីមុខខណៈមានការងារ Sign ➜ ការជូនដំណឹងស្ងាត់ «កំពុងផ្ញើ Sign ទៅ ZTO» · ការងារដែលរក្សាទុកផ្ញើបន្តប្រហែល ៣ នាទី · ឈប់ពេលផ្ញើចប់ · បើក App វិញ · អស់ម៉ោង · អូសបិទ App · សិទ្ធិ `FOREGROUND_SERVICE` · «🔒 ចាក់សោពេលបើក App» បើក ➜ នៅផ្ញើក្រោយចេញពី App ហើយមិនផ្ញើពេលអេក្រង់ PIN កំពុងសួរ |
 | ធ្វើបច្ចុប្បន្នភាព App | Service Worker ទាញកំណែថ្មីដោយខ្លួនឯង | 🔔 «📱 កំណែ App» ៖ plugin ក្នុង App `ZoeApkUpdate` (`ApkUpdatePlugin.java`) សួរ repo Release public (`ZOE_RELEASES_REPO` ក្នុង workflow · មានតែ Release · មិនមាន source) ថា Release `zoew-android-v<កំណែ>` មាន `ZoeW-<កំណែ>.apk` ពិតឬនៅ (HEAD មិនតាម redirect ៖ 302 = មាន · 404 = គ្មាន) ➜ ប៊ូតុងតែពេលមាន ➜ ទាញចូល cache របស់ App (របារីកចម្រើន · ផ្ទៀង package និង versionName) ➜ ផ្ទាំងដំឡើងរបស់ Android (សិទ្ធិ `REQUEST_INSTALL_PACKAGES` · លើកដំបូង «អនុញ្ញាតពីប្រភពនេះ») · APK ចាស់ក្នុង cache លុបពេលបើក App ក្រោយដំឡើង |
 
 ---
@@ -227,7 +227,7 @@ npm run android:icons    # ➜ android/app/src/main/res (legacy · round · adap
 | ៣ | Config · Login · Activate | ដូច PWA |
 | ៤ | ស្កេនដោយកាមេរ៉ា (លើកដំបូងសុំសិទ្ធិ) | កាមេរ៉ាបើក · ស្កេនបាន |
 | ៥ | ទាញចុះពីផ្នែកខាងលើ (៤០%) នៅកំពូលបញ្ជី · ទាញពីផ្នែកខាងក្រោម · ទាញពេលប្រអប់/ម៉ឺនុយបើក | ខាងលើ ➜ សញ្ញា PTR លេច · **ញ័រម្តង** ពេលគ្រប់ ➜ ផ្ទុកឡើងវិញ · ខាងក្រោម ឬពេលស្រទាប់បើក ➜ មិនផ្ទុក · ⛔ កាយវិការអូសផ្ទាំងនៅដើរដូចមុន |
-| ៦ | Back ៖ ម៉ឺនុយ · ប្រអប់ · របា Slide · ទំព័រ/របៀបស្កេន | បិទម្តងមួយ ➜ ត្រឡប់ម្តងមួយជំហាន ➜ បង្រួម App |
+| ៦ | Back ៖ ម៉ឺនុយ · របា Slide · ប្រអប់ · ទំព័រ/របៀបស្កេន | បិទម្តងមួយ ➜ ត្រឡប់ម្តងមួយជំហាន ➜ បង្រួម App |
 | ៧ | បើកជីវមាត្រ ➜ បិទ App ➜ បើកវិញ | ផ្ទាំងក្រយៅដៃ ➜ ដោះសោ |
 | ៨ | បន្ថែមក្រយៅដៃថ្មីក្នុង Settings ➜ បើក App | សារ «ត្រូវបានប្តូរ» ➜ វាយ PIN |
 | ៩ | Export Excel · CSV · PDF | ផ្ទាំង Share / Print បើក · ត្រឡប់មកមិនសុំ PIN |

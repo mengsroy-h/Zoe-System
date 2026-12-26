@@ -180,7 +180,7 @@ const ELAPSED_HELPER = sliceFn('elapsedSince') ||
         try {
             vm.runInContext(clockRuntime.withoutBindings(src), core);
             vm.runInContext(clockRuntime.code, core);
-            vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts'] }]).code, core);
+            vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts', 'toastsUnseen'] }]).code, core);
             core.__err(new Error('permission_denied'));
             ok('ក្រោយ listener ត្រូវបោះបង់ ៖ App មិនត្រូវអះអាងថាភ្ជាប់ Server រួចរាល់',
                 core.__online() === false, core.__online());
@@ -438,7 +438,7 @@ function buildContext(backend = 'supabase') {
         { path: 'src/services/pickup-reset.ts', expose: ['resumePickupResetOutcomes'] }
     ]);
     vm.runInContext(pickupResetRecovery.code, ctx);
-    vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts'] }]).code, ctx);
+    vm.runInContext(moduleRuntime(appRoot, SRC, ['src/core/session-verification.ts', { path: 'src/ui/toast.ts', expose: ['releaseHeldToasts', 'toastsUnseen'] }]).code, ctx);
     // ⛔ រយៈថ្ងៃ (A695) ៖ `detachDatabaseListeners()`/`initDatabaseListeners()` ពិតហៅ helper បង្អួចថ្ងៃ ➜ កូដពិត
     //    (SDK ក្លែងនេះគ្មាន `query` ➜ listener ថ្ងៃទាញឫសទាំងមូលដូចមុន · `firebaseState.dailyWindowFrom` = '')
     vm.runInContext(require('./react-view').dailyWindowRuntime(SRC, { exclude: REQUIRED_FNS, context: ctx }), ctx);
@@ -456,12 +456,13 @@ function testToastAdmissionFixture() {
     const w = buildContext();
     let released = 0;
     w.ctx.releaseHeldToasts = () => { released++; };
-    for (const mode of ['locked', 'pending', 'untrusted', 'live']) {
+    for (const mode of ['locked', 'pending', 'untrusted', 'hidden', 'live']) {
+        w.ctx.document.hidden = mode === 'hidden';
         w.ctx.appIsLocked = mode === 'locked';
         w.ctx.sessionExpiryCheck = mode === 'pending' ? 'pending' : 'live';
         vm.runInContext('serverClockTrusted = ' + (mode !== 'untrusted') + ';', w.ctx);
         w.ctx.refreshLiveToasts();
-        ok('toast ដែលរង់ចាំចេញតែពេលដោះសោ និងវគ្គផ្ទៀងរួច — ' + mode, released === (mode === 'live' ? 1 : 0), released);
+        ok('toast ដែលរង់ចាំចេញតែពេលដោះសោ វគ្គផ្ទៀងរួច និងទំព័រមើលឃើញ — ' + mode, released === (mode === 'live' ? 1 : 0), released);
     }
 }
 testToastAdmissionFixture();
@@ -595,7 +596,7 @@ testToastAdmissionFixture();
     t.api.initDatabaseListeners();
     REAL_LISTENER_KEYS
         .forEach((p) => t.listenerCallbacks[p].errCb(new Error('permission_denied')));
-    const outage = t.log.toasts.filter((m) => m.indexOf('ដាចការទាញយកទិន្នន័យ') !== -1);
+    const outage = t.log.toasts.filter((m) => m.indexOf('ដាច់ការទាញយកទិន្នន័យ') !== -1);
     ok('សារដាច់ការតភ្ជាប់បង្ហាញតែ ១ ដង (មិនមែន ៦)', outage.length === 1, t.log.toasts);
 }
 
@@ -1903,6 +1904,7 @@ testToastAdmissionFixture();
             'function resetFirebaseSdkRetryHealth() {}',
             'function resetDbListenerHealthState() {}',
             'function renderConnectionStatus() {}',
+            'function noteWriteRecovery() {}',
             'function attachInfoListeners() { return true; }',
             'function detachDatabaseListeners() { __log.detachedData = (__log.detachedData || 0) + 1; }',
             'function detachInfoListeners() {}',
@@ -1922,7 +1924,7 @@ testToastAdmissionFixture();
             'let pendingBarcode = "OLD_SHOP_SCAN", editingItemId = "old-shop-row", pinTargetAction = () => {}; securityState.pinFlowGeneration = 7; scanState.pendingScanSession = { db: "old", auth: 0 };',
             'const expandedTrashGroups = new Set(), ztoListSignedProbe = new Map();',
             sliceConst('ENTRY_SCAN_MODE_KEY'),
-            ...['cancelLicenseInvitation', 'clearLicenseInvitationIntent', 'resetHealthCheck', 'hidePhoneSuggestions', 'setPhoneSearchPulledUp', 'resetPushScheduleSession', 'resetShopExpiry', 'restoreAfterPdfExport', 'resetBatchScan', 'resetScanQueue', 'resetZtoPalmRefresh', 'resetPhoneView', 'resetChangePin', 'invalidateLookupKeyRestore', 'cancelPendingLookupUnlock', 'clearLookupStatus', 'clearSheetImportSession', 'forgetSupabaseDocsCache', 'resetScanConfirm', 'endPanelGlideSnapPause', 'showAppChrome', 'closeConfigQrScanner', 'dropAsk', 'cancelZtoPalmSign', 'cancelZtoPalmLogin', 'safeFocusScanner', 'resumeScanVideo'].map(name => 'function ' + name + '() { (__log.leafCalls = __log.leafCalls || []).push("' + name + '"); }'),
+            ...['cancelLicenseInvitation', 'clearLicenseInvitationIntent', 'resetHealthCheck', 'hidePhoneSuggestions', 'setPhoneSearchPulledUp', 'resetPushScheduleSession', 'resetShopExpiry', 'restoreAfterPdfExport', 'resetBatchScan', 'resetScanQueue', 'resetZtoPalmRefresh', 'resetPhoneView', 'resetChangePin', 'invalidateLookupKeyRestore', 'cancelPendingLookupUnlock', 'clearLookupStatus', 'clearSheetImportSession', 'forgetSupabaseDocsCache', 'resetScanConfirm', 'endPanelGlideSnapPause', 'showAppChrome', 'closeConfigQrScanner', 'dropAsk', 'cancelZtoPalmSign', 'cancelZtoPalmLogin', 'safeFocusScanner', 'resumeScanVideo', 'forgetAppLockAbsence'].map(name => 'function ' + name + '() { (__log.leafCalls = __log.leafCalls || []).push("' + name + '"); }'),
             sliceFn('isPinFlowPending'),
             sliceFn('closeModal'),
             'const fixtureCloseModal = closeModal; closeModal = id => { (__log.closed = __log.closed || []).push(id); return fixtureCloseModal(id); };',
@@ -2158,6 +2160,8 @@ testToastAdmissionFixture();
             (reconfigured.log.leafCalls || []).includes('resetChangePin'), reconfigured.log.leafCalls);
         ok('ប្តូរ Config៖ សម្អាតការរំលឹកគណនីហាងជិតផុតកំណត់ (resetShopExpiry) ⛔ ថ្ងៃផុតរបស់ហាងចាស់មិនឆ្លង Backend',
             (reconfigured.log.leafCalls || []).includes('resetShopExpiry'), reconfigured.log.leafCalls);
+        ok('ប្តូរ Config៖ ដកសញ្ញា «ចេញពី App» របស់សោ (forgetAppLockAbsence) ⛔ ហាងថ្មីមិនទទួលពេលអវត្តមានរបស់ហាងចាស់',
+            (reconfigured.log.leafCalls || []).includes('forgetAppLockAbsence') && !(same.log.leafCalls || []).includes('forgetAppLockAbsence'), reconfigured.log.leafCalls);
         const noCleanup = runInit(false, true, true);
         for (let i = 0; i < 8; i++) { await Promise.resolve(); noCleanup.release(); }
         ok('Negative control: omitted session cleanup retains stale edit and PIN intent',
@@ -2187,7 +2191,7 @@ testToastAdmissionFixture();
         for (let i = 0; i < 8; i++) { await Promise.resolve(); signedOut.release(); }
         ok("Initialization signedOut ៖ គ្មានកំហុសដែល catch បាំង", signedOut.log.errors.length === 0, signedOut.log.errors);
         authRuntime.install(signedOut.ctx, JSON.parse(signedOut.ctx.__store.zoew_firebase_config), false);
-        vm.runInContext(moduleRuntime(appRoot, SRC, [{ path: 'src/features/auth.ts', expose: ['initialAuthLogoutIntents'] }]).code, signedOut.ctx);
+        vm.runInContext(moduleRuntime(appRoot, SRC, [{ path: 'src/features/auth.ts', expose: ['initialAuthLogoutIntents', 'AUTH_SLOW_START_MS', 'AUTH_SLOW_LINE_STEP_MS'] }]).code, signedOut.ctx);
         vm.runInContext([
             'authUnsubscribe = null; authRecoveryTimeout = null; let autoLoginAttempted = false;',
             'function attemptAuthStorageRecovery() {}',
@@ -2199,6 +2203,7 @@ testToastAdmissionFixture();
             'function updateRecentPhonesList() {}',
             'function updateAuthButton(value) { __log.authButton = value; }',
             'function showLoginModalWithPrefill() {}',
+            'function closeOpenSession() {}',
             sliceFn('clearSignedInView') || '',
             sliceFn('setupAuthListener') || 'function setupAuthListener() {}',
             'setupAuthListener();'

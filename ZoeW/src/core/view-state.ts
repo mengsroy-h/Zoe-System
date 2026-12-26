@@ -40,6 +40,7 @@ export interface ViewState {
     loginMode: 'login' | 'register' | 'reset';
 
     appLockOpen: boolean;
+    appLockForgetAsked: boolean;
     appLockMessage: string;
     appLockToggleText: string;
     appLockToggleOn: boolean;
@@ -85,7 +86,9 @@ export interface ViewState {
     scanRemoveTexts: Record<ScanRemoveTextId, string>;
     entryListCountText: string;
     entryListEmpty: boolean;
+    entryListEmptyText: string;
     lockerListEmpty: boolean;
+    lockerListEmptyText: string;
     activeLockerLabel: string;
 
     modalBarcodeText: string;
@@ -113,6 +116,7 @@ export interface ViewState {
     exportFilterLabel: string;
 
     activationMessage: string;
+    activationAsksKey: boolean;
     activationBusy: boolean;
     invitationCode: string;
     invitationMessage: string;
@@ -130,6 +134,7 @@ export interface ViewState {
 
     lookupHeaderValuePlaceholder: string;
     lookupUrlKeyNote: string;
+    lookupSecretUnreadable: '' | 'zto' | 'sheet' | 'custom';
     lookupMode: 'zto' | 'sheet' | 'custom';
     sheetKeyPlaceholder: string;
     palmProxyKeyOpen: boolean;
@@ -139,6 +144,8 @@ export interface ViewState {
     palmLoginConnected: boolean;
     palmLoginStatus: string;
     manualAdjustBusy: boolean;
+    editPriceBusy: object | null;
+    editPhoneBusy: object | null;
 
     customerTableStatus: string;
 
@@ -165,6 +172,7 @@ export const viewState = createStore<ViewState>('viewState', {
     loginMode: 'login',
 
     appLockOpen: false,
+    appLockForgetAsked: false,
     appLockMessage: '',
     appLockToggleText: 'បិទ',
     appLockToggleOn: false,
@@ -192,21 +200,21 @@ export const viewState = createStore<ViewState>('viewState', {
     ztoListSyncBtnVisible: false,
 
     selectedFilterTitle: 'ថ្ងៃនេះ',
-    historyCountText: '0',
+    historyCountText: '—',
     ztoSyncModalNote: '',
     ztoListSyncNote: '',
     ztoListSyncSite: '',
     dataSummary: {
-        grandTotalCount: '0',
-        todayTotalCount: '0',
-        todayClosedCount: '0',
-        todayPackagesPickedUpCount: '0',
-        summaryCodDollar: '$0.00',
-        summaryCodRiel: '0 ៛',
-        summaryDodDollar: '$0.00',
-        summaryDodRiel: '0 ៛',
-        summaryTotalDollar: '$0.00',
-        summaryTotalRiel: '0 ៛',
+        grandTotalCount: '—',
+        todayTotalCount: '—',
+        todayClosedCount: '—',
+        todayPackagesPickedUpCount: '—',
+        summaryCodDollar: '—',
+        summaryCodRiel: '—',
+        summaryDodDollar: '—',
+        summaryDodRiel: '—',
+        summaryTotalDollar: '—',
+        summaryTotalRiel: '—',
     },
 
     cameraView: 'initial',
@@ -226,9 +234,11 @@ export const viewState = createStore<ViewState>('viewState', {
         scanRemoveCodText: '',
         scanRemoveDodText: '',
     },
-    entryListCountText: '0',
+    entryListCountText: '—',
     entryListEmpty: false,
+    entryListEmptyText: '',
     lockerListEmpty: false,
+    lockerListEmptyText: '',
     activeLockerLabel: '-',
 
     modalBarcodeText: '',
@@ -264,6 +274,7 @@ export const viewState = createStore<ViewState>('viewState', {
 
     exportFilterLabel: 'ថ្ងៃនេះ',
     activationMessage: 'សូមបញ្ចូល Activation Key សម្រាប់ ZoeW ដើម្បីបន្ត។',
+    activationAsksKey: false,
     activationBusy: false,
     invitationCode: '',
     invitationMessage: '',
@@ -279,6 +290,7 @@ export const viewState = createStore<ViewState>('viewState', {
     healthRecheckCanInterrupt: false,
     lookupHeaderValuePlaceholder: 'ឧ. Bearer xxxxx ឬ Secret Key',
     lookupUrlKeyNote: '',
+    lookupSecretUnreadable: '',
     lookupMode: 'zto',
     sheetKeyPlaceholder: 'API_KEY ដែលដាក់ក្នុង Script Properties',
     palmProxyKeyOpen: false,
@@ -288,6 +300,8 @@ export const viewState = createStore<ViewState>('viewState', {
     palmLoginConnected: false,
     palmLoginStatus: 'ចូលគណនី ZTO ដើម្បីទាញលេខទូរស័ព្ទ និង COD/DOD ពេលស្កេន។',
     manualAdjustBusy: false,
+    editPriceBusy: null,
+    editPhoneBusy: null,
     customerTableStatus: '',
 
     pinPromptVerifyText: 'សូមវាយលេខកូដសុវត្ថិភាពដើម្បី Config ឬ Reconfig',

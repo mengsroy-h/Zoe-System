@@ -4,6 +4,7 @@
  *    ច្បាប់ ៖ key រក្សាទុកអ៊ិនគ្រីបក្រោម PIN (`urlKeyEnc`) · URL ដែលរក្សាទុក ឬបង្ហាញក្នុងប្រអប់គ្មាន key · សំណើ (ស្កេន · តារាង · 🧪 សាកល្បង)
  *    ភ្ជាប់ key ពេលផ្ញើ (`lookupKeyedUrl()`) · PIN មិនទាន់ដោះ ➜ មិនផ្ញើ (សុំ PIN)។
  */
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldValue, refTo, setFieldChecked, setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { scanState, securityState, uiState } from '../../../../ZoeW/src/core/state';
@@ -14,6 +15,7 @@ import { cancelPinEntryFlow, cancelPinSetupFlow } from '../../../../ZoeW/src/fea
 import { clearCustomerDataTableCache, fetchCustomerDataTableRows } from '../../../../ZoeW/src/features/customer-table';
 import { openLookupApiConfigModal, saveLookupApiConfig, selectLookupMode, testLookupApiConfig } from '../../../../ZoeW/src/features/lookup-config';
 import { decryptLookupSecret, deriveLookupSecretKey, encryptLookupSecret } from '../../../../ZoeW/src/services/crypto';
+import { closeModal } from '../../../../ZoeW/src/ui/modal';
 import { LookupApiConfigModal } from '../../../../ZoeW/src/app/components/modals/LookupApiConfigModal';
 import { byId, mount, step, unmount } from './native/react-harness';
 
@@ -145,6 +147,79 @@ describe('X4 ៖ key Apps Script អ៊ិនគ្រីបក្រោម PIN'
         step(() => openLookupApiConfigModal());
         await testLookupApiConfig();
         expect(urls()).toContain(KEYED('https://script.google.com/macros/s/AKfyX/exec?code=B3'));
+    });
+
+    // ភ្លេច PIN ➜ PIN ថ្មី ៖ សោដែលចាក់ដោយ PIN ចាស់ អានលែងបាន · «មានរួច» = មិនពិត ហើយរក្សាទុកម្តងទៀត = «✅ បានបើក» តែសំណើគ្មានសោ
+    const relocked = async () => { securityState.lookupSecretKey = await deriveLookupSecretKey('999111'); };
+    const settle = () => act(async () => { for (let i = 0; i < 20; i++) await new Promise((next) => setTimeout(next, 0)); });
+    const warned = () => document.getElementById('lookupSecretUnreadable')?.textContent || '';
+    const told = () => vi.mocked(globalThis.alert).mock.calls.map((call) => String(call[0]));
+
+    it('PIN ថ្មី ៖ Google Sheet ➜ ប្រាប់ថា API_KEY អានមិនបាន · រក្សាទុកដោយមិនវាយ ➜ មិនរក្សា · វាយ ➜ រក្សាទុក ហើយសារបាត់ (A981)', async () => {
+        stubFetch();
+        await storeSealed();
+        const before = appLocalStore.getItem('zoew_lookup_api_config');
+        step(() => openLookupApiConfigModal()); await settle();
+        expect([warned(), viewState.sheetKeyPlaceholder.includes('មានរួច')]).toEqual(['', true]);
+        await relocked();
+        step(() => openLookupApiConfigModal()); await settle();
+        for (const mode of ['', 'custom', 'sheet'] as const) {
+            if (mode) { step(() => selectLookupMode(mode)); await settle(); }
+            expect(viewState.sheetKeyPlaceholder, mode).not.toContain('មានរួច');
+            expect([warned().includes('PIN'), warned().includes('API_KEY'), warned().includes('Header')], mode).toEqual([true, true, false]);
+        }
+        await saveLookupApiConfig();
+        expect(told().at(-1)).toContain('API_KEY');
+        expect(appLocalStore.getItem('zoew_lookup_api_config')).toBe(before);
+        step(() => setFieldChecked('lookupApiEnabledCheckbox', false));
+        await saveLookupApiConfig();
+        expect(stored(), 'បិទ Lookup ➜ មិនទារសោ · សោចាស់នៅដដែល').toMatchObject({ enabled: false, urlKeyEnc: JSON.parse(before!).urlKeyEnc });
+        step(() => openLookupApiConfigModal());
+        expect(viewState.lookupSecretUnreadable, 'បើកម្តងទៀត ➜ សញ្ញាចាស់មិននៅ').toBe(''); await settle();
+        expect(warned()).toContain('PIN');
+        step(() => setFieldChecked('lookupApiEnabledCheckbox', true));
+        step(() => setFieldValue('sheetApiKeyInput', KEY));
+        await saveLookupApiConfig();
+        expect(await decryptLookupSecret(stored().urlKeyEnc)).toBe(KEY);
+        step(() => openLookupApiConfigModal()); await settle();
+        expect([warned(), viewState.sheetKeyPlaceholder.includes('មានរួច')]).toEqual(['', true]);
+    });
+
+    it('ចម្លើយយឺតមិនប្រាប់ខុស ៖ PIN ត្រឡប់មកវិញ · PIN ជាប់សោ · ការកំណត់ប្តូរ · ផ្ទាំងបិទ ខណៈកំពុងសាកបើកសោ (A981)', async () => {
+        const right = securityState.lookupSecretKey;
+        await storeSealed();
+        const sealed = appLocalStore.getItem('zoew_lookup_api_config')!;
+        const cases: [string, () => void][] = [['PIN ត្រឹមត្រូវវិញ', () => { securityState.lookupSecretKey = right; }], ['PIN ជាប់សោ', () => { securityState.lookupSecretKey = null; }],
+            ['ការកំណត់ថ្មី', () => { appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://api.example.test/lookup?code={barcode}' })); }], ['ផ្ទាំងបិទ', () => { closeModal('lookupApiConfigModal'); }]];
+        for (const [name, change] of cases) {
+            appLocalStore.setItem('zoew_lookup_api_config', sealed); await relocked();
+            step(() => { openLookupApiConfigModal(); change(); }); await settle();
+            expect([viewState.lookupSecretUnreadable, warned()], name).toEqual(['', '']);
+        }
+        appLocalStore.setItem('zoew_lookup_api_config', sealed); securityState.lookupSecretKey = null;
+        step(() => openLookupApiConfigModal()); await settle();
+        expect([warned(), viewState.sheetKeyPlaceholder.includes('មានរួច')], 'PIN មិនទាន់ដោះ ➜ មិនអះអាងថាបើកមិនបាន').toEqual(['', true]);
+    });
+
+    it('PIN ថ្មី ៖ API ផ្សេងដែលមាន Header ➜ ប្រាប់ · បើក Lookup ដោយមិនវាយ ➜ មិនរក្សា · បិទ Lookup ➜ រក្សាទុកបាន ហើយសោចាស់នៅដដែល (A981)', async () => {
+        stubFetch();
+        const config = { enabled: true, url: 'https://api.example.test/lookup?code={barcode}', headerName: 'X-API-Key', headerValueEnc: await encryptLookupSecret('HEADER-9'), phoneField: 'phone', codField: 'cod', dodField: 'dod' };
+        appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify(config));
+        await relocked();
+        step(() => openLookupApiConfigModal()); await settle();
+        expect([viewState.lookupMode, warned().includes('PIN'), warned().includes('តម្លៃ Header'), viewState.lookupHeaderValuePlaceholder.includes('មានរួច')]).toEqual(['custom', true, true, false]);
+        await saveLookupApiConfig();
+        expect(told().at(-1)).toContain('Header');
+        expect(stored()).toEqual(config);
+        step(() => setFieldChecked('lookupApiEnabledCheckbox', false));
+        await saveLookupApiConfig();
+        expect(stored()).toMatchObject({ enabled: false, headerValueEnc: config.headerValueEnc });
+        step(() => openLookupApiConfigModal()); await settle();
+        step(() => { setFieldChecked('lookupApiEnabledCheckbox', true); setFieldValue('lookupApiHeaderValueInput', 'HEADER-10'); });
+        await saveLookupApiConfig();
+        expect(await decryptLookupSecret(stored().headerValueEnc)).toBe('HEADER-10');
+        step(() => openLookupApiConfigModal()); await settle();
+        expect([warned(), viewState.lookupHeaderValuePlaceholder.includes('មានរួច')]).toEqual(['', true]);
     });
 
 });

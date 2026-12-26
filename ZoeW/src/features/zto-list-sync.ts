@@ -30,6 +30,7 @@ import { anyDbListenerViewIsStale, requestDailyArchive } from '../services/db-li
 import { dailyArchiveNote, dailyScopeLoaded, waitDailyArchive, watchDailyArchive } from '../services/daily-window';
 import { armLateWrite, debouncedRenderAfterHistorySync, fetchWithTimeout, withTimeout } from '../services/network';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
+import { askInApp } from '../ui/ask';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { drawerAction } from '../ui/page-nav';
 import { showToast } from '../ui/toast';
@@ -1348,9 +1349,14 @@ export async function importZtoListRows() {
             + '\n📅 កាលបរិច្ឆេទ និងម៉ោង យកតាមថ្ងៃស្កេនរបស់ ZTO ➜ លុយចុះលើថ្ងៃនោះ។'
             + noStampNote + pickedUpNote + signedOnlyNote + closeNote
         : 'បិទ ' + closeTargets.length + ' កញ្ចប់ក្នុង ZoeW ដែល ZTO បិទបញ្ជីរួច?' + closeNote;
-    if (!confirm(question) || !importClock.current()) {
-        return;
-    }
+    const askedStillHolds = () => {
+        if (!session.current() || !importClock.current() || ztoState.ztoListSyncInFlight || ztoState.ztoListSyncResult !== result
+            || anyDbListenerViewIsStale([...ZTO_SYNC_VIEW_KEYS, DB_LISTENER_KEY_DAILY_PICKUP]) || !dailyScopeLoaded('')) return false;
+        const live = classifyZtoListRows(result.rows, dataState.scanHistory, dataState.deletedItems, result.signedRows, result, dataState.dailyPickupData);
+        const present = new Set(live.fresh.concat(live.existing).map((row) => row.key));
+        return queue.every((row) => present.has(row.key));
+    };
+    if (!await askInApp(question, queue.length ? '➕ បញ្ចូល' : '🔒 បិទ', askedStillHolds)) return;
     for (let i = 0; i < queue.length; i++) noteKnownOrigins([originOf(queue[i])]);
     ztoState.ztoListSyncInFlight = true;
     let saved = 0;
@@ -1385,7 +1391,7 @@ export async function importZtoListRows() {
                 let failedAt = -1;
                 for (let i = 0; i < chunk.length; i++) {
                     const row = chunk[i];
-                    if (isBarcodeAlreadyUsed(row.barcode)) continue;
+                    if (isBarcodeAlreadyUsed(row.barcode)) { taken++; continue; }
                     let scanEvidence;
                     try {
                         const clock = captureClockOperation();
@@ -1501,7 +1507,7 @@ export async function importZtoListRows() {
         let laneNext = 0;
         const runRow = async (row) => {
             if (!session.current() || !importClock.current()) return 'lost';
-            if (isBarcodeAlreadyUsed(row.barcode)) return 'next';
+            if (isBarcodeAlreadyUsed(row.barcode)) { taken++; return 'next'; }
             let scanEvidence;
             let lateWork = null;
             try {
@@ -1644,7 +1650,8 @@ export async function importZtoListRows() {
         ztoListSignedEvidence.clear();
     }
     renderZtoListSyncPreview();
-    const parts = ['✅ បញ្ចូល ' + saved + ' កញ្ចប់'];
+    const mark = saved || closedInZoew ? '✅' : failed || notTried || closeNotTried ? '⚠️' : pending ? '⏳' : 'ℹ️';
+    const parts = [mark + ' បញ្ចូល ' + saved + ' កញ្ចប់'];
     if (takenOver) parts.push('🔒 យករួច ' + takenOver);
     if (closedInZoew) parts.push('🔒 បិទតាម ZTO ' + closedInZoew);
     if (closeNotTried) parts.push('⏸️ មិនទាន់បិទ ' + closeNotTried + ' (បណ្តាញមិនឆ្លើយ ➜ ឈប់)');

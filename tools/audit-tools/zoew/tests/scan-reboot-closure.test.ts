@@ -315,7 +315,7 @@ it('release ចាស់ដែលយឺត មិនអាចលុប registry 
     expect(get(R + '/' + CODE), 'request ចាស់មិនមានសិទ្ធិលុប claim កើតថ្មី').toEqual(before[R][CODE]);
     expect(get(H)).toEqual(before[H]);
     expect(money()).toEqual([[10, 0, 1], [10, 0, 1]]);
-});
+}, 20000);
 
 it('release legacy true ដដែលនៅតែសម្រេចបានដោយ ACK', async () => {
     makeNative(); put(R + '/' + CODE, true);

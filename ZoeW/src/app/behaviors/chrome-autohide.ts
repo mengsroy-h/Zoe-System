@@ -196,10 +196,10 @@ export function setupChromeAutoHide() {
         else if (y - fingerStart >= FINGER_DIRECTION_SLOP_PX) { fingerDir = -1; fingerExtreme = y; }
         if (fingerDir < 0 && y - fingerStart >= SHOW_AFTER) showAtScrollerTop();
     };
-    const showAtScrollerTop = () => {
+    const showAtScrollerTop = (from = fingerTarget) => {
         if (!uiState.chromeHidden || window.innerWidth >= 992) return;
         if (performance.now() - flipAt < CHROME_FLIP_SETTLE_MS) return;
-        const target = fingerTarget && fingerTarget.nodeType === 1 ? fingerTarget : null;
+        const target = from && from.nodeType === 1 ? from : null;
         if (!target || target.closest('.modal, .side-drawer')) return;
         for (let node = target; node && node !== document.body; node = node.parentElement) {
             if (node.scrollTop > 1) return;
@@ -209,6 +209,7 @@ export function setupChromeAutoHide() {
     const noteWheel = (event) => {
         noteInput();
         fingerDir = event.deltaY > 0 ? 1 : (event.deltaY < 0 ? -1 : 0);
+        if (fingerDir < 0) showAtScrollerTop(event.target);
     };
     const noteOtherInput = () => {
         noteInput();

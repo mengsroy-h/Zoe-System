@@ -129,13 +129,12 @@ export function toCanonical(value, where, depth?) {
     const kind = typeof value;
     if (kind === 'number') {
         if (!Number.isFinite(value)) throw new Error('Value contains NaN or Infinity in property \'' + where + '\'');
-        return value;
+        return value || 0;
     }
     if (kind === 'string' || kind === 'boolean') return value;
     if (kind !== 'object') throw new Error('Value contains a ' + kind + ' in property \'' + where + '\'');
     const out = Object.create(null);
-    const keys = Array.isArray(value) ? value.map((_, i) => String(i)) : Object.keys(value);
-    for (const key of keys) {
+    for (const key of Object.keys(value)) {
         if (!isValidKey(key)) throw new Error('Invalid key "' + key + '" in property \'' + where + '\'');
         const child = toCanonical(value[key], where + '/' + key, level + 1);
         if (child !== null) out[key] = child;
@@ -151,7 +150,9 @@ export function exportVal(node) {
     let maxKey = 0;
     let allIntegerKeys = true;
     for (const key of keys) {
-        Object.defineProperty(obj, key, { value: exportVal(node[key]), enumerable: true, writable: true, configurable: true });
+        const child = exportVal(node[key]);
+        if (key === '__proto__') Object.defineProperty(obj, key, { value: child, enumerable: true, writable: true, configurable: true });
+        else obj[key] = child;
         numKeys++;
         if (allIntegerKeys && ARRAY_KEY_RE.test(key)) maxKey = Math.max(maxKey, Number(key));
         else allIntegerKeys = false;
@@ -186,6 +187,13 @@ export function setAt(node, segs, value) {
     if (child === null) delete base[segs[0]];
     else base[segs[0]] = child;
     return Object.keys(base).length ? base : null;
+}
+
+function sameDocNode(a, b) {
+    if (a === b) return true;
+    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((key) => sameDocNode(a[key], b[key]));
 }
 
 function cloneCanonical(node) {
@@ -235,7 +243,7 @@ class SbSnapshot {
         this._node = node === undefined ? null : node;
     }
     val() {
-        return exportVal(cloneCanonical(this._node));
+        return exportVal(this._node);
     }
     exportVal() {
         return this.val();
@@ -511,6 +519,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     let recoveryBlocked = 0;
     let recoveredContext = null;
     let recoveringWrites = null;
+    let retiredWrites = [];
     const cancelJournalRow = (row) => {
         if (!writeJournal || !row || row.discarded === true) return true;
         try { if (writeJournal.remove(row.scope, row.topic, row.opId)) return true; }
@@ -749,7 +758,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         let docs = target.get(root);
         const entry = docs && docs.get(key);
         if (entry && seq < entry.s) return false;
-        if (entry && seq === entry.s && seq > 0 && canonicalJson(entry.v) === canonicalJson(value)) return false;
+        if (entry && seq === entry.s && seq > 0 && sameDocNode(entry.v, value)) return false;
         if (!docs) { docs = new Map(); target.set(root, docs); }
         if (value === null) docs.set(key, { v: null, s: seq });
         else docs.set(key, { v: value, s: seq });
@@ -819,11 +828,10 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const fireListener = (l, getDoc?) => {
         if (closed || !ready || l.cancelled || !listeners.has(l)) return;
         const node = sbRangeNode(valueAt(l.path, getDoc), l.range);
-        const json = canonicalJson(node);
-        if (l.fired && json === l.last) return;
+        if (l.fired && sameDocNode(node, l.last)) return;
         l.fired = true;
-        l.last = json;
-        try { l.cb(new SbSnapshot(l.ref, cloneCanonical(node))); } catch (e) { hooks.onListenerError(e); }
+        l.last = node;
+        try { l.cb(new SbSnapshot(l.ref, node)); } catch (e) { hooks.onListenerError(e); }
     };
 
     const notify = () => {
@@ -972,6 +980,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         ? opt.registryPurge : null;
     const pickupResetRules = opt.pickupReset && typeof opt.pickupReset.boundReceipt === 'function'
         && typeof opt.pickupReset.receiptMatches === 'function' && typeof opt.pickupReset.cas === 'function' ? opt.pickupReset : null;
+    const unprovenOwner = typeof opt.unprovenWrite === 'function' ? opt.unprovenWrite : () => '';
+    const retireUnproven = (row) => {
+        const owner = row.topic === 'zoe:' + serverTenant ? unprovenOwner(row.ops, row.intent) : '';
+        return owner && writeJournal.remove(row.scope, row.topic, row.opId) === true ? owner : '';
+    };
     const purgeLikeOps = (ops) => ops.some(op => op?.p?.[0] === REGISTRY_RELEASES_ROOT && op.v !== null
         || op?.p?.[0] === 'zoew_trash_consumptions' && op.v?.kind === 'purge')
         || ops.some(op => op?.p?.[0] === 'zoew_recently_deleted_cod_dod' && op.v === null)
@@ -1043,6 +1056,8 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         || !Object.prototype.hasOwnProperty.call(doc, 'v') || canonicalJson(doc.v) !== canonicalJson(expected.get(key))) return true;
                     seen.add(key); return false;
                 })) throw new SbRpcError('purge effects unreadable', 'bad_response', 0, '');
+            } else if (!readOnly && proof.proof === 'operation' && data.replayed !== true) {
+                data.docs = rowOps.filter(op => op.v === null).map(op => ({ r: op.p[0], k: op.p[1], v: null, s: data.seq }));
             }
             if (!closed && epoch === sessionEpoch && row.scope === authScope && row.topic === tenantTopic) noteServerTime(data.now, t0, wallStarted);
         } catch (error) {
@@ -1100,6 +1115,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
         const scope = authScope; const topic = tenantTopic; const epoch = sessionEpoch;
         const current = () => !closed && authed && scope === authScope && topic === tenantTopic && epoch === sessionEpoch && admitted();
         const followUps = [];
+        const holdRow = (row) => {
+            const owner = retireUnproven(row);
+            if (owner) retiredWrites.push({ owner, ops: row.ops, context });
+            else recoveryBlocked++;
+        };
         const running = (async () => {
             recoveryBlocked = 0;
             companionRetryRequired = false;
@@ -1136,7 +1156,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         continue;
                     }
                     if (row.awaitingRecovery === true) {
-                        recoveryBlocked++;
+                        holdRow(row);
                         dropWrite(row.opId);
                         continue;
                     }
@@ -1156,15 +1176,19 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                                     if (applied.purge.outcome === 'applied') {
                                         if (!writeJournal.remove(scope, topic, row.opId)) recoveryBlocked++;
                                         requestSync();
-                                    } else recoveryBlocked++;
-                                } else recoveryBlocked++;
+                                    } else holdRow(row);
+                                } else holdRow(row);
                             }
                         } catch (error) {
                             if (error instanceof SbNetworkError) throw error;
                             if (sbPurgeRefusalProvesUnsent(error)) {
                                 if (!writeJournal.remove(scope, topic, row.opId) && current()) recoveryBlocked++;
                                 requestSync();
-                            } else if (current()) { recoveryBlocked++; hooks.onListenerError(error); }
+                            } else if (current()) {
+                                if (error.code === 'purge_context') recoveryBlocked++;
+                                else holdRow(row);
+                                hooks.onListenerError(error);
+                            }
                         }
                         finally { dropWrite(row.opId); }
                         continue;
@@ -1206,7 +1230,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         if (topic !== 'zoe:' + serverTenant || row.stage === 'unresolved' || (row.stage !== 'queued' || row.uncertain === true)
                             && (!(row.sentAfter > 0) || !(age >= 0 && age <= SB_OP_REPLAY_SAFE_MS))) {
                             if (topic === 'zoe:' + serverTenant && sbPlainCasRow(row)) writeJournal.remove(scope, topic, row.opId);
-                            else recoveryBlocked++;
+                            else holdRow(row);
                             continue;
                         }
                         let res;
@@ -1216,7 +1240,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                             if (!current()) return;
                             if (writeJournal.list(scope, topic).some((x) => x.opId === row.opId)) {
                                 if (sbReplayRefusalProvesUnsent(error)) writeJournal.remove(scope, topic, row.opId);
-                                else recoveryBlocked++;
+                                else holdRow(row);
                             }
                             hooks.onListenerError(error);
                             continue;
@@ -1226,7 +1250,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         else if (res && res.conflict && (sbPlainCasRow(row) || row.sentAfter > 0 && Number.isFinite(res.now)
                             && res.now - row.sentAfter >= 0 && res.now - row.sentAfter <= SB_OP_REPLAY_SAFE_MS)) {
                             writeJournal.remove(scope, topic, row.opId);
-                        } else recoveryBlocked++;
+                        } else holdRow(row);
                     } finally { dropWrite(row.opId); }
                 }
                 for (const row of companions) {
@@ -1244,7 +1268,9 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             }
             if (current()) {
                 recoveredContext = context;
-                if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked });
+                const retired = retiredWrites.filter((row) => row.context === context);
+                retiredWrites = [];
+                if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked, retired });
             }
         })();
         recoveringWrites = running;
@@ -1283,7 +1309,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                 wait();
             });
         }
-        if (recoveryBlocked) throw firebaseLikeError('write_recovery_pending', []);
+        if (recoveryBlocked) throw Object.assign(firebaseLikeError('write_recovery_pending', []), { txOutcome: 'not-applied', noRetry: true });
     };
 
     const wakeWaiters = () => {
@@ -1625,7 +1651,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
 
     let writeSeq = 0;
     const enqueueWrite = (ops, path, overlay, purge = false) => {
-        const w: any = { seq: ++writeSeq, ops, path, overlay, purge, keys: ops.flatMap(opDocKeys), opId: newOpId(), scope: authScope, topic: tenantTopic, epoch: sessionEpoch, lostAttempts: 0 };
+        const w: any = { seq: ++writeSeq, since: performance.now(), ops, path, overlay, purge, keys: ops.flatMap(opDocKeys), opId: newOpId(), scope: authScope, topic: tenantTopic, epoch: sessionEpoch, lostAttempts: 0 };
         if (purge && !writeJournal) return Promise.reject(journalUnavailable(path));
         let resolveDone;
         let rejectDone;
@@ -1645,17 +1671,21 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             settleWrite(w); notify(); rejectDone(error);
         };
         const holdUnknown = () => {
+            let owned = '';
             if (writeJournal) {
                 try {
                     const row = writeJournal.list(w.scope, w.topic).find((x) => x.opId === w.opId);
-                    if (row) writeJournal.put(Object.assign({}, row, { stage: 'unresolved', uncertain: true }));
+                    owned = row ? retireUnproven(row) : '';
+                    if (row && !owned) writeJournal.put(Object.assign({}, row, { stage: 'unresolved', uncertain: true }));
                 } catch (e) { hooks.onListenerError(e); }
             }
             settleWrite(w);
             if (authScope === w.scope && tenantTopic === w.topic) {
-                recoveryBlocked++;
-                recoveredContext = null;
-                if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked });
+                if (!owned) {
+                    recoveryBlocked++;
+                    recoveredContext = null;
+                    if (typeof hooks.onWriteRecovery === 'function') hooks.onWriteRecovery({ blocked: recoveryBlocked });
+                }
                 if (typeof hooks.onTxOutcomeUnknown === 'function') hooks.onTxOutcomeUnknown(path, w.topic);
             }
             const error = firebaseLikeError('write_recovery_pending', path);
@@ -2131,7 +2161,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     db.executePickupReset = async (ref, raw, ownerCurrent?) => {
         const context = pickupResetRequest(ref, raw, ownerCurrent);
         const { path, scope, topic, current, sessionCurrent, request, cas, fail } = context;
-        const gate: any = { seq: ++writeSeq, keys: opDocKeys({ p: path }), ops: [], overlay: false, scope, topic };
+        const gate: any = { seq: ++writeSeq, since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope, topic };
         let release;
         gate.done = new Promise<void>(resolve => { release = resolve; });
         pending.push(gate);
@@ -2210,7 +2240,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
             const txEpoch = sessionEpoch;
             const admitted = writeSessionWitness();
             const endedWrite = () => Object.assign(firebaseLikeError('permission_denied', path), { txOutcome: 'not-applied', noRetry: true });
-            const gate: any = { seq: ++writeSeq, keys: opDocKeys({ p: path }), ops: [], overlay: false, scope: txScope, topic: txTopic };
+            const gate: any = { seq: ++writeSeq, since: performance.now(), keys: opDocKeys({ p: path }), ops: [], overlay: false, scope: txScope, topic: txTopic };
             let release;
             gate.done = new Promise<void>((res) => { release = res; });
             pending.push(gate);
@@ -2514,8 +2544,11 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     };
 
     db.isReady = () => ready;
-    db.recoveryState = () => ({ blocked: recoveryBlocked, recovering: !!recoveringWrites || Array.from(companionRecoveries.values()).some(current => current()),
-        pending: pending.filter(w => w.scope === authScope && w.topic === tenantTopic).length });
+    db.recoveryState = () => {
+        const own = pending.filter(w => w.scope === authScope && w.topic === tenantTopic);
+        return { blocked: recoveryBlocked, recovering: !!recoveringWrites || Array.from(companionRecoveries.values()).some(current => current()),
+            pending: own.length, pendingSince: own.length ? own[0].since : null };
+    };
     db.resumeAcceptedSession = () => {
         if (closed || !writeSessionCurrent()) return false;
         recoveredContext = null;

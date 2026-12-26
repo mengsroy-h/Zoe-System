@@ -15,9 +15,11 @@ const ROOT = process.env.STATEHYG_APP_DIR ? path.resolve(process.env.STATEHYG_AP
 //
 // `reset` = មុខងារពិតដែលរត់ពេលចាកចេញ។ ⛔ កុំដាក់ `setupAuthListener`/`initFirebase` ៖ ពីរនោះដើរដល់ផ្លូវ «ចូល»
 // ទាំងមូល ➜ អថេរដែលសរសេរតែពេលចូល ត្រូវបានរាប់ថា «សម្អាតពេលចេញ» (បៃតងក្លែងក្លាយ)។
+// `opens` = មុខងារដែលផ្លូវចាកចេញហៅ ដើម្បីបើកការងារបន្ទាប់ (ផ្ទាំង PIN របស់ Setup Link ដែលនៅរង់ចាំ) ៖ អ្វីដែលវាសរសេរ
+// ក៏មិនមែនជាការសម្អាតដែរ ➜ ការដើរឈប់ត្រឹមវា។
 const APPS = {
-    ZoeW: { reset: ['logoutApp', 'clearSignedInView', 'updateAuthButton', 'showLoginModalWithPrefill', 'clearSensitiveModalFields'], vars: 300, containers: 80 },
-    ZoeKeyGen: { reset: ['logoutApp', 'showLoginModalWithPrefill', 'clearSigningKey'], vars: 80, containers: 1 }
+    ZoeW: { reset: ['logoutApp', 'clearSignedInView', 'updateAuthButton', 'showLoginModalWithPrefill', 'clearSensitiveModalFields'], opens: ['continueSetupLink'], vars: 300, containers: 80 },
+    ZoeKeyGen: { reset: ['logoutApp', 'showLoginModalWithPrefill', 'clearSigningKey'], opens: [], vars: 80, containers: 1 }
 };
 
 const ACCEPTED = {
@@ -57,6 +59,7 @@ const ACCEPTED = {
         accountOperation: 'សញ្ញាម្ចាស់ register/reset ជា object ទទេ គ្មាន username, password, code ឬទិន្នន័យអតិថិជន; ជំនួសរាល់សំណើថ្មី។ Callback ពិនិត្យ owner, authGeneration, auth, SDK, app និង Supabase scope មុនប្តូរ UI ឬដោះ busy; សញ្ញាដែលនៅសល់មិនរក្សា closure របស់សំណើ (tools/audit-tools/zoew/tests/account-session-race.test.ts)។',
         pickupResumeOwner: 'ម្ចាស់ការស្តារ journal រក្សា database/SDK/authGeneration/scope/uid ដើម; resumePickupIntents បោះម្ចាស់ចាស់ពេល pickupContextIsCurrent មិនត្រូវ ហើយ finally ដោះតែម្ចាស់របស់ខ្លួន។ មិនផ្ទុកកញ្ចប់ ឬ credentials ហើយមិនអាចដោះ busy របស់ session ថ្មី។',
         scanEvidenceNotice: 'memo ព្រមានមាន authGeneration និង scope+pending IDs; មិនមែនភស្តុតាងបញ្ចប់ ឬសិទ្ធិ replay។ Session ថ្មីត្រូវព្រមានម្ដងទៀត ទោះ shop/UID និង pending ដដែល (scan-pending tests); session ដដែលទប់ toast ស្ទួនប៉ុណ្ណោះ។',
+        unfinishedRestoreNotice: 'memo ព្រមានអំពីការស្តារមិនទាន់ចប់ មានតែ authGeneration, scope និង ID ជួរធុងសំរាម; គ្មានទិន្នន័យអតិថិជន ឬ credentials។ Session ថ្មីត្រូវព្រមានម្ដងទៀត ទោះ scope និងជួរដដែល (restore-terminal-cancel tests); session ដដែលទប់ toast ស្ទួនប៉ុណ្ណោះ។',
         pickupResetOwner: 'សញ្ញាម្ចាស់ Reset ជា object ទទេតែមួយ គ្មានទិន្នន័យអតិថិជនឬ credentials; រក្សាទុកក្រោយបញ្ចប់ ហើយជំនួសរាល់ Reset ថ្មី។ Logout បង្កើន authGeneration ភ្លាមៗ; updater/ACK/finally ចាស់ត្រូវផ្គូផ្គងទាំង owner, database និង authGeneration មុនសរសេរឬដោះ busy flag (tools/audit-tools/zoew/tests/pickup-reset-session.test.ts)។',
         exchangeRateRiel: 'business config, not user data; mirrored in localStorage',
         exchangeRateObservedVersion: 'លេខជំនាន់ snapshot អត្រាប្រាក់ គ្មានទិន្នន័យគណនី; ការបរាជ័យយឺតស្តារបានតែពេលជំនាន់មិនប្រែ និង session ដើមនៅដដែល (tools/audit-tools/zoew/tests/exchange-rate-listener-race.test.ts)។',
@@ -139,14 +142,21 @@ const ACCEPTED = {
         modalFocusRefused: 'per-page flag that iOS refused a programmatic focus of a modal field (a boolean about the browser, no customer data); reset by listenModalKeyboard()',
         modalTapFocused: 'the modal text field this device focused from a tap on iOS (an element handle — the field value is never read or kept); cleared on the next focusin anywhere, by listenModalKeyboard() and on dispose · logout closes every modal, so a kept handle only compares identity with a field that is gone',
         keyboardOpenSeen: 'last seen value of uiState.keyboardOpen (a boolean about the APK WebView layout, no customer data); the store subscription re-measures the modal keyboard fit only when it flips · reset by listenModalKeyboard()',
-        scanBurst: 'the current burst of fast hardware-scanner keystrokes (a count, a key event timestamp, the ref name of the field they went into and the characters of that burst): the characters are read only while the next key follows within SCANNER_SUFFIX_GAP_MS, any later key starts a new burst, so nothing of it is shown or sent after a logout · reset by setupHardwareScanner(), by the Enter/Tab that ends a scan and by every non-character key',
-        lastKeyDownAt: 'event timestamp of the last key pressed on this page (a number, no customer data); only tells whether text already in the barcode field is older than SCANNER_LEFTOVER_MS when a scan starts · reset by setupHardwareScanner()',
+        scanBurst: 'the current chain of hardware-scanner keystrokes (counts, key event timestamps, the scan field and the text it held before, the characters of that one code, and the box a held key was typed into): read only while the next key follows within SCANNER_LEFTOVER_MS, any later key starts a new chain, and its notice asks for an allowed session first, so nothing of it is shown or sent after a logout · reset by setupHardwareScanner(), by the Enter/Tab that ends a scan, by every non-character key and by any key pressed without an allowed session',
+        lastKeyDownAt: 'event timestamp of the last key pressed on this page (a number, no customer data); only tells whether the text already in a field is older than the scan that starts · reset by setupHardwareScanner() and by a click',
+        sheetDropAt: 'the element of the Excel import window a dragged file is over (an element handle — neither its text nor the file is read); only tells a crossing between elements from leaving the window, nulled when the file leaves or is dropped',
         shownDay: 'the app-zone day (YYYY-MM-DD) the lists were last drawn for (a date, no customer data); refreshViewsOnNewDay() overwrites it at boot, every 60 s and on return to the app',
         monthlyReportCalendarMonth: 'the calendar month (YYYY-MM) at the last opening of the monthly report (a date, no customer data); only tells whether a new month began since, overwritten on every opening',
-        scanEndedAt: 'event timestamp of the Enter/Tab that ended the last scan (a number, no customer data); a second Enter/Tab within SCANNER_SUFFIX_GAP_MS is swallowed, any character key clears it · reset by setupHardwareScanner()',
-        unsentTimer: 'timer handle (at most SCANNER_UNSENT_NOTICE_MS) for the notice that a scan came without Enter/Tab; cleared by the next key, and when it fires it speaks only if the field still ends with that scan — logout empties both scanner fields, so it stays silent for the next account',
-        heldBreak: 'the last break of a held burst: text carried untyped is taken over at once by the key that broke the burst, and the record of a head already typed is used only by a burst that starts within SCANNER_SUFFIX_GAP_MS of its last key (to take that head back) · older records are ignored and the next held key replaces it, so nothing of it acts after a logout',
-        heldKeys: 'keystrokes held while a modal is open (a scanner burst, or a human keystroke on its way into the focused field) for at most SCANNER_SUFFIX_GAP_MS: its own timer always empties it (typed into the field it was meant for) and a scanner suffix moves it into the scan queue · never outlives the next key or that timer, so nothing survives a logout',
+        pickedBefore: 'the value a date or select field had before the current scanner burst went into it (an element handle, that field value and the date filter mode — no parcel or phone data); lives only as long as scanBurst: any key that starts a new burst replaces it, Enter/Tab and setupHardwareScanner() null it',
+        press: 'the last primary press for the second-tap guard (an element handle, screen coordinates and a timestamp — no text is read or kept); acts only within SECOND_TAP_MS, replaced by the next press, nulled by any key, pointercancel and listenSecondTap()',
+        strayOn: 'the element under a second tap that arrived within SECOND_TAP_MS of a press whose target just left (an element handle — its text is never read); nulled by its own click, the next press, any key, pointercancel and listenSecondTap()',
+        layersSeen: 'last seen open layers for the second-tap guard (modal ids and booleans of drawers, menu and app lock — no customer data); same role as modalStackSeen · reset by listenSecondTap()',
+        layersChangedAt: 'performance.now() of the last change of the open layers (a number, no customer data); only extends the second-tap window · reset by listenSecondTap()',
+        scanEndedAt: 'event timestamp of the Enter/Tab that ended the last scan (a number, no customer data); a second Enter/Tab within SCANNER_SUFFIX_GAP_MS and its auto-repeat are swallowed, any other key clears it · reset by setupHardwareScanner()',
+        unsentTimer: 'timer handle (at most SCANNER_UNSENT_NOTICE_MS) for the notice that a scan came without Enter/Tab; cleared by the next key, and when it fires it speaks only for an allowed session and, on the scan page, only if the field still ends with that scan — logout empties both scanner fields, so it stays silent for the next account',
+        guardedRun: 'the characters of the current run of keystrokes in a guarded box (PIN, account, price) and the value that box had before it, needed to put that value back when the run proves to be a scan: its own timer always empties it SCANNER_UNSENT_NOTICE_MS after the last key, Enter/Tab, a click and any key outside a guarded box empty it at once · never written, sent or shown for a PIN or account box, so no typed PIN or password outlives the box it was typed into',
+        heldKeys: 'at most three keystrokes held while a modal is open (the start of a scanner run, or a human keystroke on its way into the focused field) for at most SCANNER_SUFFIX_GAP_MS: its own timer always empties it (typed into the field it was meant for) and the fourth fast key drops it · never outlives that timer, so nothing survives a logout',
+        devicePlugin: 'the one loader of the native ZoeDevice plugin of this page (the bridge object of the APK, no customer data); nulled when its import fails, so the next question loads it again',
         orientationRequested: 'the screen orientation this page last asked an installed Android PWA for (portrait-primary on a phone · any on a tablet — a string about the device, no customer data); asked again only when the device class changes (a foldable opening)',
         keyboardSession: 'the current Android on-screen keyboard (layout width and full height before it opened, the last inset seen and whether it settled — pixel numbers and booleans, no customer data); started when the visual viewport first shows a keyboard, ended when the keyboard closes, the width changes, on boot-scope dispose and by listenModalKeyboard()',
         keyboardSettleTimer: 'timer handle that records the Android keyboard height once it stays unchanged (KEYBOARD_SETTLE_MS after the layout shrank · KEYBOARD_TRUST_MS in the visual viewport outside the APK; no customer data); cleared with keyboardSession',
@@ -254,11 +264,12 @@ const CONTAINERS = {
     ZoeW: [
         ['គ្រឿងរបស់ទំព័រ (store · DOM · binder · script ដែលផ្ទុក) គ្មានទិន្នន័យអតិថិជន', 'registry ranThisPage elements binders nativeBinders loadedScriptPromises'],
         ['សោការងារតាម id ឬ token ៖ ការងារនីមួយៗដោះសោរបស់ខ្លួនក្នុង finally ឬពេលចប់ ⛔ សម្អាតពេលចេញ = ការងារចាស់ និងថ្មីជាន់គ្នា',
-            'cleanupInFlight cleanupOperationOwners cleanupJournalLive staleRestoreMarkerSweeps cleanupKeySweepInFlight staleClearClaimSweeps liveTrashClaims restoreInFlight restoreCancellationInFlight '
+            'cleanupInFlight cleanupOperationOwners cleanupJournalLive staleRestoreMarkerSweeps cleanupKeySweepInFlight staleClearClaimSweeps liveTrashClaims restoreInFlight purgeInFlight restoreCancellationInFlight '
             + 'livePriceTokens activeScans recoveryAttempts attemptOutcomes scanEvidenceLive scanEvidenceLocks pickupIntentsLive pickupLocks pickupOwners activeJobs busyActions exporting nativePaths connectionLeases txResolvingPaths'],
         ['id ចៃដន្យនៃការស្កេនដែល App ដឹងថាមិនបានផ្ញើ (A842) ៖ ត្រូវរស់ឆ្លងការចាកចេញ ទើបការស្តាររបស់គណនីនោះបិទភស្តុតាងបាន · គ្មាន Barcode ឬប្រាក់', 'unsentScans'],
         ['Promise ឬសោនៃជុំដែលកំពុងរត់ ៖ ម្ចាស់ផ្ទៀង db និង generation', 'cleanupResumeBarrier pickupCleanupBatch palmSignCameraStart shopDeviceLabelSaving'],
-        ['ម៉ោងឃើញលើកដំបូងតាម token/id ចៃដន្យ ៖ គ្មានលេខទូរស័ព្ទ ឬប្រាក់', 'purgeDeductionWaits priceOperationSeen receiptConfirmedAt'],
+        ['ម៉ោងឃើញលើកដំបូងតាម token/id ចៃដន្យ ៖ គ្មានលេខទូរស័ព្ទ ឬប្រាក់', 'purgeDeductionWaits purgeHolds priceOperationSeen receiptConfirmedAt'],
+        ['ម៉ោងជួលនៃការងារ Sign ដែលការចាក់សោ App បានកាត់ ៖ key ជា hash ហើយប្រើតែពេលម៉ោងជួលលើថាសដូចគ្នា · គ្មាន Barcode ឬប្រាក់', 'endedLeases'],
         ['path ដែលបានរាយការណ៍ម្ដង មានពិដាន ២០០', 'txOutcomeUnknownReported'],
         ['លំដាប់បន្ថែម key «យករួច» មានពិដាន ៖ ប្រៀបធៀបតែលើលំដាប់កើន', 'pickupKeyLastAdd'],
         ['key មានឈ្មោះហាង និង authGeneration ៖ session ថ្មីមិនប៉ះតម្លៃចាស់', 'sightings reported'],
@@ -341,7 +352,7 @@ for (const [appName, cfg] of Object.entries(APPS)) {
     }
 
     const reset = new Set();
-    const seen = new Set();
+    const seen = new Set(cfg.opens);
     const queue = [...cfg.reset];
     while (queue.length) {
         const name = queue.shift();
@@ -355,7 +366,7 @@ for (const [appName, cfg] of Object.entries(APPS)) {
     const kept = new Map(CONTAINERS[appName].flatMap(([reason, names]) => names.split(' ').map((name) => [name, reason])));
     console.log(`--- ${appName} --- module state vars: ${vars.size} (reset on logout: ${[...vars].filter((n) => reset.has(n)).length})`
         + `   mutated containers: ${containers.size} (cleared on logout: ${[...containers].filter((n) => reset.has(n)).length})`);
-    cfg.reset.filter((name) => !fns.has(name)).forEach((name) => fail(`${name}  — មុខងារចាកចេញលែងមាន ➜ ការវាស់បាត់ផ្លូវពិត`));
+    [...cfg.reset, ...cfg.opens].filter((name) => !fns.has(name)).forEach((name) => fail(`${name}  — មុខងារចាកចេញលែងមាន ➜ ការវាស់បាត់ផ្លូវពិត`));
     if (vars.size < cfg.vars || containers.size < cfg.containers) fail(`ការវាស់ទទេ ៖ ${vars.size} អថេរ · ${containers.size} container (ត្រូវការ ≥ ${cfg.vars} · ${cfg.containers})`);
     vars.forEach((name) => { if (!reset.has(name) && !reasonOf(appName, name)) fail(`${name}  — neither reset on logout nor documented in ACCEPTED`); });
     containers.forEach((name) => { if (!reset.has(name) && !kept.has(name)) fail(`${name}  — Map/Set/Array/Object ដែលគ្មានការសម្អាតពេលចាកចេញ ហើយគ្មានហេតុផលក្នុង CONTAINERS`); });

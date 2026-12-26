@@ -55,6 +55,22 @@ describe('💡 ការណែនាំសុខភាព', () => {
         expect(advice.healed).toEqual([L.clock]);
     });
 
+    it.each([
+        ['ងាប់ស្ងាត់', /ងាប់ស្ងាត់/], ['មិនទាន់ផ្ទៀងផ្ទាត់', /មានការសរសេរដែលផ្ទៀងផ្ទាត់មិនបាន/], ['កំពុងដំណើរការ', /មានការសរសេរកំពុងដំណើរការ/],
+        ['មិនទាន់អាចផ្ទៀងផ្ទាត់', /មិនទាន់បញ្ជាក់បានថា Supabase ឆ្លើយ/], ['មិនទាន់មកដល់', /ទិន្នន័យខ្លះមិនទាន់មកដល់/], ['ដាច់', /^ដាច់ការតភ្ជាប់ Supabase/]
+    ])('ជួរ Server ៖ «%s» ➜ ការណែនាំរបស់មូលហេតុនោះ មិនមែនរបស់មូលហេតុផ្សេង', (detail, says) => {
+        const rows = healthy();
+        rows[1] = healthRow('bad', 'Supabase', detail);
+        expect(buildHealthAdvice(rows).steps).toEqual([expect.stringMatching(says)]);
+    });
+
+    it.each([['warn', 'ហាង «ក» — ជិតផុតកំណត់ (ថ្ងៃនេះ)', /ជិតផុតកំណត់/], ['warn', 'មិនទាន់ដឹងស្ថានភាពហាង', /មិនទាន់ដឹងស្ថានភាពហាង/], ['bad', 'ហាង «ក» — ផុតកំណត់', /ត្រូវបានបិទ ឬផុតកំណត់/]] as const)(
+        'ជួរ «ហាង (Supabase)» %s «%s»', (state, detail, says) => {
+            const rows = healthy();
+            rows[3] = healthRow(state, L.shop, detail);
+            expect(buildHealthAdvice(rows).steps).toEqual([expect.stringMatching(says)]);
+        });
+
     it('❌ មុន ⚠️ · ពិដាន ' + HEALTH_ADVICE_MAX_STEPS + ' ជំហាន · ជំហានស្ទួនមិនរាយ ២ ដង', () => {
         const rows = healthy();
         rows[2] = healthRow('warn', L.clock, 'sync រួច · ការសម្អាតផ្អាកព្រោះការតភ្ជាប់មិនរស់');

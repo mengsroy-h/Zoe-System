@@ -2,7 +2,7 @@ import { commitNow } from '../app/flush';
 import { elementOf, setFieldValue, videoElement as videoRef } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { scanState, uiState } from '../core/state';
-import { noteAppLockExcuse } from '../features/app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from '../features/app-lock';
 import { showCameraClosedBox, stopCurrentStream } from '../features/daily-stats';
 import { warmZtoLookupProxyNow } from '../features/lookup-api';
 import { LIVE_SCAN_BACKOFF, LIVE_SCAN_MAX_INTERVAL_MS, LIVE_SCAN_MIN_INTERVAL_MS, confirmLiveScan, nativeScanResults, pickScanCode, processScannedCode, scheduleScanFrame, startZxingVideoScan, takeFreshVideoFrame } from './scan-engine';
@@ -12,7 +12,6 @@ import { showToast } from '../ui/toast';
 export const BLANK_VIDEO_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 export function requestCameraPermission() {
-    noteAppLockExcuse();
     if (scanState.isCameraStarting) return;
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
         showToast('⚠️ កម្មវិធីរុករកនេះមិនអនុញ្ញាតឲ្យប្រើកាមេរ៉ាទេ — សូមបើកតាម HTTPS ឬប្រើម៉ាស៊ីនស្កេន/វាយបញ្ចូលដោយដៃ');
@@ -33,8 +32,10 @@ export function requestCameraPermission() {
         }
     };
 
+    const excuse = noteAppLockExcuse();
     navigator.mediaDevices.getUserMedia(constraints)
         .then(stream => {
+            endAppLockExcuse(excuse);
             if (requestId !== scanState.cameraRequestId) {
                 stream.getTracks().forEach(track => track.stop());
                 return;
@@ -54,6 +55,12 @@ export function requestCameraPermission() {
             videoElement.srcObject = stream;
 
             setupTrackCapabilities(stream);
+            stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
+                if (scanState.currentStream !== stream) return;
+                stopCurrentStream();
+                showCameraClosedBox();
+                showToast('⚠️ កាមេរ៉ាត្រូវបានផ្តាច់ — សូមបើកកាមេរ៉ាម្តងទៀត។');
+            }));
 
             const beginScanning = () => {
                 if (!scanState.currentStream) return;
@@ -77,6 +84,7 @@ export function requestCameraPermission() {
             }
         })
         .catch(err => {
+            endAppLockExcuse(excuse);
             if (requestId !== scanState.cameraRequestId) return;
             scanState.isCameraStarting = false;
             let msg = "មិនអាចបើកកាមេរ៉ាបានទេ៖ សូមពិនិត្យមើលសិទ្ធិកាមេរ៉ា ឬ HTTPS ។";

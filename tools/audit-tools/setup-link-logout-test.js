@@ -109,10 +109,12 @@ for (const app of ['ZoeW']) {
         ['deletedSearchQuery', 'expandedTrashGroups', 'pendingHistoryPatches', 'historyPatchFlushInFlight',
             'pendingRegistryReleases', 'registryReleaseFlushInFlight', 'ztoListSignedProbe',
             'ztoListSyncResult', 'ztoListSyncInFlight',
-         'appLockExcuseAt', 'appLockVeiled'].forEach((n) => {
+         'appLockExcuseAt', 'appLockVeiled', 'APP_LOCK_AWAY_KEY'].forEach((n) => {
             const decl = (src.match(new RegExp('^ *(?:let|const) ' + n + ' = .*$', 'm')) || [])[0];
             if (decl) vm.runInContext(decl, ctx);
         });
+        const absenceFn = sliceFn(src, 'forgetAppLockAbsence');
+        if (absenceFn) vm.runInContext(absenceFn, ctx);
         // ស្ថានភាពចលនាផ្ទាំង — ចាក់ **កូដពិត** មិនមែន stub ទទេ ដើម្បីឲ្យ
         // តេស្តពិតជាបញ្ជាក់ថាការចាកចេញដោះការផ្អាក snap។
         ['panelGlideTokens', 'panelGlideEpoch', 'panelGlideRelease'].forEach((n) => {
@@ -270,6 +272,17 @@ for (const app of ['ZoeW']) {
             if (fn) vm.runInContext((src.includes('async function ' + n + '(') ? 'async ' : '') + fn, ctx);
         });
         vm.runInContext("prefilledPassword = 'stale-remembered-secret';", ctx);
+        // ⛔ A898 · Setup Link ដែលកំពុងប្រើនៅពីលើផ្ទាំងចូល (`setupLinkInUse()` ➜ `continueSetupLink()`) ➜ ចាក់កូដ **ពិត** ·
+        //    Link ដែលបោះបង់រួច (គ្មានផ្ទាំង PIN ឬកាត Server របស់វា) ត្រូវភ្លេចនៅផ្លូវចាកចេញ
+        const setupLinkDecl = (src.match(/^ *let urlSetupLink = .*$/m) || [])[0];
+        ok(!!setupLinkDecl, 'រកឃើញ let urlSetupLink ក្នុង ZoeW/src/**');
+        if (setupLinkDecl) vm.runInContext(setupLinkDecl, ctx);
+        ['askPinForSetupLink', 'setupLinkInUse', 'continueSetupLink'].forEach((n) => {
+            const fn = sliceFn(src, n);
+            ok(!!fn, n + '() មានក្នុង ZoeW/src/**');
+            if (fn) vm.runInContext(fn, ctx);
+        });
+        vm.runInContext("urlSetupLink = { payload: { config: 'abandoned-link-secret' }, open() {} };", ctx);
         vm.runInContext(sliceFn(src, 'showLoginModalWithPrefill'), ctx);
 
         let threw = null;
@@ -303,6 +316,7 @@ for (const app of ['ZoeW']) {
         ok(glideState.tokens === 0 && glideState.release === null,
             'ចាកចេញ ➜ ស្ថានភាពចលនាផ្ទាំងត្រូវសម្អាតអស់', glideState);
         ok(!threw, 'logout runs without throwing', threw && threw.message);
+        ok(vm.runInContext('urlSetupLink', ctx) === null, 'ចាកចេញ ➜ Setup Link ដែលបោះបង់រួចមិនរស់រាន');
         const invitationAfter = vm.runInContext('({ operation, timer, activationOwner, pendingLink, code: viewState.invitationCode, busy: viewState.invitationBusy, active: viewState.activationBusy, verification: viewState.invitationVerificationCode, message: viewState.invitationMessage })', ctx);
         ok(ctx.invitationAborted === 1 && invitationAfter.operation === null && invitationAfter.timer === null && invitationAfter.activationOwner === null
             && invitationAfter.code === '' && invitationAfter.busy === false && invitationAfter.active === false && invitationAfter.verification === '' && invitationAfter.message === '',

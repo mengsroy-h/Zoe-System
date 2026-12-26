@@ -1,12 +1,12 @@
 import { setFieldValue, videoElement } from '../app/refs';
 import { createScratchCanvas, loadScratchImage } from '../platform/document-io';
 import { scanState, securityState } from '../core/state';
-import { noteAppLockExcuse } from './app-lock';
+import { endAppLockExcuse, noteAppLockExcuse } from './app-lock';
 import { connectSetupPayload, parseSetupLinkText } from './config';
 import { modalIsOpen } from '../core/modals';
 import { CONFIG_QR_FORMAT_NAMES, CONFIG_QR_SCAN_WIDTH, buildReaderOptions, decodeBarcodeFromCanvasManual, scanEngineReady, scheduleScanFrame } from '../services/scan-engine';
 import { closeModal, openModalHelper } from '../ui/modal';
-import { showToast } from '../ui/toast';
+import { reannounceOrShowToast, showToast } from '../ui/toast';
 
 export function isInAppBrowser() {
     return /FBAN|FBAV|Instagram|Messenger|MicroMessenger|Line\//i.test(navigator.userAgent);
@@ -56,10 +56,10 @@ export async function openConfigQrScanner() {
     const current = () => seq === configQrScanSeq && securityState.configQrScanActive;
     try {
         securityState.configQrReader = buildReaderOptions(false, CONFIG_QR_FORMAT_NAMES);
-        noteAppLockExcuse();
+        const excuse = noteAppLockExcuse();
         const stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: 'environment' }, audio: false
-        });
+        }).finally(() => endAppLockExcuse(excuse));
         if (!current()) {
             try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
             return;
@@ -112,11 +112,11 @@ export function handleConfigQrResult(text) {
     if (!securityState.configQrScanActive) return;
     const result: any = parseSetupLinkText(text);
     if (result.error === 'not-link') {
-        showToast("❌ QR នេះមិនមែនជា Setup Link ត្រឹមត្រូវទេ!");
+        reannounceOrShowToast("❌ QR នេះមិនមែនជា Setup Link ត្រឹមត្រូវទេ!");
         return;
     }
     if (!result.parsed) {
-        showToast("❌ QR Setup Link មិនត្រឹមត្រូវទេ!");
+        reannounceOrShowToast("❌ QR Setup Link មិនត្រឹមត្រូវទេ!");
         return;
     }
 

@@ -1508,7 +1508,7 @@ function firstBody(requests) {
         importMissing === 0, importMissing);
 
     {
-        const calls = { claim: [], save: [], release: [], toast: [], probe: [], close: [], verdict: [], origin: [], cancel: [], operationReads: [], pickupEpoch: [] };
+        const calls = { asked: [], claim: [], save: [], release: [], toast: [], probe: [], close: [], verdict: [], origin: [], cancel: [], operationReads: [], pickupEpoch: [] };
         const box = {
             console: console,
             db: { app: { options: { databaseURL: 'https://zto-import-fixture.invalid' } } },
@@ -1534,7 +1534,7 @@ function firstBody(requests) {
             getServerNow: () => box.__now,
             getFormattedDate: (stamp) => box.__dayKey(stamp || box.__now, 0),
             anyDbListenerViewIsStale: () => box.__stale === true,
-            isBarcodeAlreadyUsed: () => false,
+            isBarcodeAlreadyUsed: (code) => (box.__usedCodes || []).includes(code),
             claimBarcodeInRegistry: (code) => {
                 calls.claim.push(code);
                 if (box.__claimRejects) return Promise.reject(new Error('permission_denied'));
@@ -1573,7 +1573,8 @@ function firstBody(requests) {
             renderZtoListSyncPreview: () => {},
             setZtoListSyncNote: () => {},
             showToast: (msg) => { calls.toast.push(String(msg)); },
-            confirm: () => box.__confirm !== false,
+            // ⛔ សំណួរជាផ្ទាំងរបស់ App ៖ «យល់ព្រម» មានន័យតែពេលអ្វីដែលសួរនៅដដែល (`holds()` ពិតរបស់ App)
+            askInApp: async (text, yes, holds) => { calls.asked.push(String(text)); return box.__confirm !== false && holds(); },
             withTimeout: (promise, ms, msg) => {
                 if (box.__timeoutLabel && String(msg) === box.__timeoutLabel) {
                     return Promise.reject(new Error(msg));
@@ -1637,7 +1638,7 @@ function firstBody(requests) {
                 { barcode: '77130500000902', phone: '85560000155', cod: 2.44, dod: 0, at: '2026-09-10 10:01:00', skip: '' }
             ];
             const reset = () => {
-                calls.claim.length = 0; calls.save.length = 0;
+                calls.asked.length = 0; calls.claim.length = 0; calls.save.length = 0;
                 calls.release.length = 0; calls.toast.length = 0; calls.cancel.length = 0; calls.operationReads.length = 0; calls.pickupEpoch.length = 0;
                 box.__pickupEpochRejects = false;
                 calls.probe.length = 0; calls.close.length = 0; calls.verdict.length = 0; calls.origin.length = 0;
@@ -1654,7 +1655,7 @@ function firstBody(requests) {
                 box.__stale = false; box.__claim = 'claimed';
                 box.__saveThrows = false; box.__saveResult = true; box.__confirm = true;
                 box.__claimHangs = false; box.__saveHangs = false; box.__timeoutLabel = '';
-                box.__claimRejects = false;
+                box.__claimRejects = false; box.__usedCodes = [];
                 box.__claimDeferreds = []; box.__saveDeferreds = [];
                 box.navigator.onLine = true;
                 box.__now = Date.UTC(2026, 8, 11, 9, 0, 0) - box.__offsetMin * 60000;
@@ -1718,6 +1719,14 @@ function firstBody(requests) {
             await runImport();
             ok('⛔ `taken` ➜ **មិនរក្សាទុក** (ស្ទួន)', calls.save.length === 0, calls.save);
 
+            // A926 ៖ ឧបករណ៍ផ្សេងស្កេនកញ្ចប់នោះរួចមុនដល់វេន ➜ មិនសុំ claim ហើយសារបញ្ចប់រាប់វាជា «ស្ទួន» (ផលបូក = ចំនួនដែលបានសួរ)
+            reset();
+            box.__usedCodes = [FRESH[0].barcode];
+            await runImport();
+            ok('⛔ កញ្ចប់ដែលចូល ZoeW រួចមុនដល់វេន ➜ មិនសុំ claim · រាប់ជា «ស្ទួន 1»',
+                calls.claim.length === 1 && calls.save.length === 1
+                    && calls.toast.some((m) => m.startsWith('✅ បញ្ចូល 1 កញ្ចប់ · ♻️ ស្ទួន 1')), { claim: calls.claim, toast: calls.toast });
+
             reset();
             box.__claim = 'unknown';
             await runImport();
@@ -1741,7 +1750,7 @@ function firstBody(requests) {
             reset();
             box.__confirm = false;
             await runImport();
-            ok('⛔ អ្នកប្រើបដិសេធការបញ្ជាក់ ➜ មិនបញ្ចូល', calls.save.length === 0, calls.save);
+            ok('⛔ អ្នកប្រើបដិសេធការបញ្ជាក់ ➜ មិនបញ្ចូល', calls.save.length === 0 && calls.asked.length === 1, { save: calls.save, asked: calls.asked });
 
             reset();
             box.ztoListSyncResult = null;

@@ -534,6 +534,12 @@ export function applySetupLinkFromInput() {
     applySetupLinkText(fieldValue('setupLinkInput'));
 }
 
+let urlSetupLink: { payload: unknown; open: () => void } | null = null;
+
+function askPinForSetupLink() {
+    requestPinBeforeConfig(urlSetupLink.open, 'setupLink');
+}
+
 export function applySetupLinkFromUrl() {
     const fromHash = /^#setup=([^&]*)/.exec(window.location.hash || '');
     let setupParam = new URLSearchParams(window.location.search).get('setup');
@@ -556,12 +562,29 @@ export function applySetupLinkFromUrl() {
         return;
     }
 
-    requestPinBeforeConfig(() => {
-        openConfigModal();
-        if (!parsed.lookup) applySetupPayload(parsed);
-        announceSetupApplied();
-        viewState.configPendingLink = Object.assign(setupLinkSummary(parsed), { payload: parsed });
-    }, 'setupLink');
+    urlSetupLink = {
+        payload: parsed,
+        open: () => {
+            openConfigModal();
+            if (!parsed.lookup) applySetupPayload(parsed);
+            announceSetupApplied();
+            viewState.configPendingLink = Object.assign(setupLinkSummary(parsed), { payload: parsed });
+        }
+    };
+    askPinForSetupLink();
+}
+
+export function setupLinkInUse() {
+    const pinWindow = ['pinModal', 'pinSetupModal'].find((id) => modalIsOpen(id));
+    const inUse = urlSetupLink && (pinWindow ? securityState.pinTargetAction === urlSetupLink.open
+        : modalIsOpen('configModal') && viewState.configPendingLink?.payload === urlSetupLink.payload);
+    if (!inUse) urlSetupLink = null;
+    return urlSetupLink && { pinWindow };
+}
+
+export function continueSetupLink(link) {
+    if (link.pinWindow) openModalHelper(link.pinWindow);
+    else askPinForSetupLink();
 }
 
 export function cancelPinSetupFlow() {

@@ -141,11 +141,11 @@ const REAL_FNS = [
     'barcodeRegistryKey', 'pickupBarcodeKey', 'pickupSetSize', 'tallyPickupPhones',
     'pickupSetFromRecord', 'buildPickupRecordFromSet', 'applyPickupMarksToSet',
     'collectPickupMarks', 'applyPickupMarksInMemory', 'commitPickupMarks',
-    'markPickupBarcodes', 'revertPickupMarks', 'reapplyPickupMarks', 'healPickupKeysLeftRow', 'pickupTruthMarks', 'readPickupTruthViews', 'txRestUrl', 'txReadServerValue',
+    'markPickupBarcodes', 'revertPickupMarks', 'reapplyPickupMarks', 'healPickupKeysLeftRow', 'admitPickupKeysClosedAgain', 'pickupTruthMarks', 'readPickupTruthViews', 'txRestUrl', 'txReadServerValue',
     'getZoneDateKey', 'appZoneParts', 'statsMoney', 'statsPositive', 'ledgerNumber', 'collectedSetFromRecord', 'collectedMarkValueOf', 'collectedDayOfStamp', 'collectedDayHoldingKey',
     'collectedMarksFor', 'commitCollectedMarks', 'markCollectedRevenue', 'reconcileCollectedHistory', 'collectedRetentionCutoffKey',
     'saveSingleDeletedItemToFirebase', 'restoreClaimedItemToScanHistory', 'prepareCleanupClaim', 'cleanupLockManager', 'beginCleanupOperation', 'releaseCleanupOperation', 'markCleanupJournalLive', 'releaseCleanupJournalLive', 'holdCleanupJournalLive',
-    'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult', 'resolveCleanupSlot', 'claimCleanupTrashSlot', 'collectedSettleHolds', 'collectedSettleHeld', 'claimAndCleanupItem', 'removeSingleBarcode', 'deleteSingleItem',
+    'cleanupTrashCodes', 'markCleanupTrashDeducted', 'cleanupBarcodesBackInHistory', 'cleanupHistoryForRecovery', 'settleCleanupDeduction', 'ledgerEventToken', 'ledgerRecordTokens', 'ledgerTokenSeen', 'ledgerPriorSeen', 'ledgerReceiptsStand', 'ledgerTotalsOf', 'ledgerLatestMonths', 'ledgerMonthTrimmed', 'ledgerMirrorStep', 'ledgerEventDecision', 'commitLedgerEventStep', 'cleanupScanDateOf', 'cleanupEventAt', 'cleanupEventAmounts', 'cleanupLedgerUnanchored', 'anchorCleanupLedger', 'cleanupLedgerPrior', 'readRestoreServerNode', 'deductCleanupLedgerKeyed', 'deductCleanupRevenue', 'cleanupJournalClaimMatches', 'patchCleanupJournalEntry', 'noteCleanupLedgerTry', 'undoCleanupLedgerKeyed', 'undoCleanupRevenue', 'cleanupLedgerResult', 'resolveCleanupSlot', 'claimCleanupTrashSlot', 'collectedSettleHolds', 'collectedSettleHeld', 'claimAndCleanupItem', 'removeSingleBarcode', 'deleteSingleItem',
     'holdCollectedSettle', 'toggleIndividualBarcodeClose', 'applyBarcodeCloseChange', 'toggleCloseStatus', 'stampBarcodeCloser', 'claimBarcodeCloser', 'settleClaimedCloser', 'deviceCloserKey'
 ];
 // helper ថ្មីដែលការកែនាំមក — លើ tree មុនកែ វាអវត្តមាន ➜ stub ដើម្បីឲ្យការ
@@ -336,6 +336,7 @@ function buildWorld(seed, opts) {
         shippedDecl(extractConst('LEDGER_OP_RING_MAX'), 'LEDGER_OP_RING_MAX', 'const LEDGER_OP_RING_MAX = 12;'),
         shippedDecl(extractConst('PICKUP_PHONE_KEY_MAX'), 'PICKUP_PHONE_KEY_MAX', 'const PICKUP_PHONE_KEY_MAX = 64;'),
         shippedDecl(extractConst('PICKUP_KEY_ADD_MAX'), 'PICKUP_KEY_ADD_MAX', 'const PICKUP_KEY_ADD_MAX = 2000;'),
+        shippedDecl(extractConst('PICKUP_HEAL_TRIES'), 'PICKUP_HEAL_TRIES', 'const PICKUP_HEAL_TRIES = 4;'),
         (shippedDecl(src.match(/\blet pickupAddClock = [^;\n]+;/), 'pickupAddClock', ['let pickupAddClock = 0;']))[0],
         (shippedDecl(src.match(/\bconst pickupKeyLastAdd = new Map\(\);/), 'pickupKeyLastAdd', ['const pickupKeyLastAdd = new Map();']))[0],
         shippedDecl(extractConst('APP_TIME_ZONE'), 'APP_TIME_ZONE', "const APP_TIME_ZONE = 'Asia/Phnom_Penh';"),
@@ -468,6 +469,14 @@ async function scenarioRemoveLateAbort(mode) {
     check(world.daily().codDollar === 100 && world.daily().totalCount === 5, '⛔ លុយមិនប្រែ ពេល transaction មិន commit', world.daily());
     const live = world.getPath('zoew_scan_history_cod_dod/id_rm');
     check(!!live && live.barcodes.length === 2, 'barcode ទាំង ២ នៅដដែលក្នុងប្រវត្តិ', live && live.barcodes.length);
+    // ⛔ ផ្លូវបរាជ័យយឺត ៖ បុគ្គលិកត្រូវដឹង · សោត្រូវដោះ · server ឆ្លើយថា «មិន commit» ➜ journal លុប · ដាច់ (មិនដឹងលទ្ធផល) ➜ journal នៅជាភស្តុតាង
+    check(world.toasts.filter((t) => t.startsWith('⚠️ ដកកញ្ចប់ (AAA111) មិនបានជោគជ័យ!')).length === 1,
+        '⛔ បុគ្គលិកត្រូវបានប្រាប់ម្តងថា ការដកមិនបានជោគជ័យ', world.toasts);
+    check(!world.context.cleanupInFlight.has('id_rm') && world.context.liveTrashClaims.size === 0,
+        '⛔ សោការដកត្រូវបានដោះ (ដកម្តងទៀតបាន)', [Array.from(world.context.cleanupInFlight), world.context.liveTrashClaims.size]);
+    const kept = world.context.readCleanupJournal().length;
+    check(kept === (mode === 'lateAbort' ? 0 : 1),
+        mode === 'lateAbort' ? '⛔ server ឆ្លើយ «មិន commit» ➜ journal ត្រូវលុប' : '⛔ ដាច់ (មិនដឹងលទ្ធផល) ➜ journal ត្រូវនៅ', kept);
 }
 
 async function scenarioDelete(mode) {

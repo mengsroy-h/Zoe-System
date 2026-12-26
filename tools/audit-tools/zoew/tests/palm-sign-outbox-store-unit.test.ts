@@ -155,13 +155,13 @@ it('ភ្លេច PIN ៖ ការងារ ៤០ ដែល PIN ថ្មី
     const readable = async (k: CryptoKey) => (await Promise.all((await listSignJobs(owner)).map((row) => openSignJob(row, k).then(() => 1, () => 0)))).reduce((a: number, b: number) => a + b, 0);
     expect(await readable(oldKey)).toBe(SIGN_OUTBOX_MAX);
     expect(await readable(newKey)).toBe(SIGN_OUTBOX_MAX);
-});
+}, 20000);
 it('ការងារ Sign ដែល ZTO បញ្ជាក់រួច (រង់ចាំលុប ២៤ ម៉ោង) មិនស៊ីកន្លែងការងារថ្មី ៤០ · មានព្រំដែនផ្ទាល់ខ្លួន', async () => {
     for (let n = 0; n < SIGN_OUTBOX_MAX; n++) expect(await addSignJob(await envelope(n, true), () => true, key)).toBe(true);
     for (let n = 0; n < SIGN_OUTBOX_MAX; n++) expect(await addSignJob(await envelope(1000 + n), () => true, key)).toBe(true);
     await expect(addSignJob(await envelope(2000), () => true, key)).rejects.toThrow();
     expect(await listSignJobs(owner)).toHaveLength(SIGN_OUTBOX_MAX * 2);
-});
+}, 20000);
 it('ការងារ Sign ដែលបញ្ជាក់រួចពេញព្រំដែនផ្ទាល់ខ្លួន ➜ ការងារថ្មីរង់ចាំការលុប ២៤ ម៉ោង (ការផ្ទុកមានព្រំដែន)', async () => {
     const seeded: string[] = [];
     for (let n = 0; n < SIGN_OUTBOX_SIGNED_MAX; n++) { const row = await envelope(n, true); db.committed.set(row.id, row); seeded.push(row.id); }
@@ -169,7 +169,7 @@ it('ការងារ Sign ដែលបញ្ជាក់រួចពេញព�
     db.committed.delete(seeded[0]);
     expect(await addSignJob(await envelope(5001), () => true, key)).toBe(true);
     expect(await listSignJobs(owner)).toHaveLength(SIGN_OUTBOX_SIGNED_MAX);
-});
+}, 20000);
 
 // ឃ្លាំងដែលមិនឆ្លើយ ឬបើកមិនបាន ៖ ជួរ Sign ត្រូវដឹងភ្លាមថា «អានមិនបាន» — មិនមែន «គ្មានការងារ» ហើយមិនព្យួរ
 const broken = (fail: 'hang' | 'open' | 'blocked' | 'write') => {

@@ -693,7 +693,7 @@ describe('ម៉ឺនុយ «...»', () => {
         openRowMenu(ROW);
         choose('លុប');
         expect(dialogs()).toEqual(['askModal']);
-        expect(t('askModal')).toContain('តើអ្នកពិតជាចង់លុបទិន្នន័យនេះមែនទេ?');
+        expect(t('askModal')).toContain('តើអ្នកពិតជាចង់លុបបញ្ជី «012345678» (1 កញ្ចប់) មែនទេ?');
         click(byId('askCancelBtn'));
         expect([dialogs(), dataState.scanHistory.map((item: any) => item.id)]).toEqual([[], ['row-1']]);
     });

@@ -12,7 +12,7 @@ export function LocationWarningModal() {
             close="cancelLocationChange"
         >
             <div className="modal-content">
-                <h3 style={{ color: "var(--warning)" }}>⚠️ កញ្ចប់នេះមានទីតាំងស្រាប់</h3>
+                <h3 style={{ color: "var(--warning-text)" }}>⚠️ កញ្ចប់នេះមានទីតាំងស្រាប់</h3>
                 <p id="locationWarningText">{v.locationWarningText}</p>
                 <div className="modal-btns" style={{ marginTop: "10px" }}>
                     <div className="modal-btns-row">

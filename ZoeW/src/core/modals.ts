@@ -1,4 +1,5 @@
 import { uiState } from './state';
+import { viewState } from './view-state';
 
 export type ModalDisplay = 'flex' | 'none';
 
@@ -45,7 +46,7 @@ export const MODAL_IDS = [
 
 export type ModalId = (typeof MODAL_IDS)[number];
 
-export const BACKDROP_KEEP_MODALS: readonly ModalId[] = ['configModal', 'lookupApiConfigModal', 'sheetImportModal', 'scanRemoveModal', 'batchScanModal', 'ztoListSyncModal', 'ztoPalmSignModal'];
+export const BACKDROP_KEEP_MODALS: readonly ModalId[] = ['configModal', 'lookupApiConfigModal', 'sheetImportModal', 'scanRemoveModal', 'batchScanModal', 'ztoListSyncModal', 'ztoPalmSignModal', 'activationModal'];
 
 export const ROOT_SCREEN_MODALS: readonly string[] = ['loginModal', 'activationModal'];
 
@@ -70,6 +71,10 @@ export function modalMeta(id: string): ModalMeta | null {
 
 export function modalIsMounted(id: string): boolean {
     return meta.has(id);
+}
+
+export function isRootScreen(id: string | null): boolean {
+    return !!id && ROOT_SCREEN_MODALS.includes(id) && !(id === 'activationModal' && viewState.seatEnrollmentOnly);
 }
 
 export const MODAL_BASE_Z = 1000;

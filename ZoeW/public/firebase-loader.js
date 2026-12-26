@@ -27,6 +27,7 @@
                 setPersistence: authMod.setPersistence,
                 browserLocalPersistence: authMod.browserLocalPersistence,
                 browserSessionPersistence: authMod.browserSessionPersistence,
+                indexedDBLocalPersistence: authMod.indexedDBLocalPersistence,
                 getIdTokenResult: authMod.getIdTokenResult,
 
                 getDatabase: dbMod.getDatabase,
@@ -47,6 +48,8 @@
             };
             window.dispatchEvent(new Event('firebasesdkready'));
         }).catch(function () {
+            window.firebaseSDKFailed = true;
+            window.dispatchEvent(new Event('firebasesdkfailed'));
         });
     }
     function configUsesSupabase() {

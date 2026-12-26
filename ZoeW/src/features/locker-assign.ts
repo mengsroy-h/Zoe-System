@@ -23,7 +23,7 @@ export function handleLockerScan(code) {
         openLockerPicker();
         return;
     }
-    if (dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)) {
+    if (!firebaseState.isDatabaseInitialized || dbListenerViewIsStale(DB_LISTENER_KEY_HISTORY)) {
         lockerErrorFeedback();
         showToast(`⚠️ ទិន្នន័យកញ្ចប់មិនទាន់ Sync គ្រប់ — មិនអាចបញ្ជាក់ទីតាំង Barcode "${key}" បានទេ។ សូមរង់ចាំ ហើយស្កេនម្តងទៀត។`);
         safeFocusScanner();
@@ -126,6 +126,7 @@ export async function assignLockerToEntry(code) {
     const assignGeneration = firebaseState.authGeneration;
     const assignIsCurrent = () => firebaseState.db === assignDb && firebaseState.authGeneration === assignGeneration;
     let applied = false;
+    let rowBusy = false;
     let reported = false;
 
     const applyLockerTo = (item) => {
@@ -143,7 +144,7 @@ export async function assignLockerToEntry(code) {
 
     const patchLocalEntry = () => {
         const liveEntry = uiState.lockerBarcodeIndex[key];
-        if (!liveEntry || liveEntry.itemId !== itemId) return;
+        if (!liveEntry || liveEntry.item !== entry.item) return;
         const barcode = Array.isArray(liveEntry.item.barcodes) ? liveEntry.item.barcodes[liveEntry.barcodeIdx] : null;
         if (!barcode) return;
         barcode.locker = targetLocker;
@@ -157,7 +158,7 @@ export async function assignLockerToEntry(code) {
         if (!assignIsCurrent()) return;
         if (!result || !result.committed || !applied) {
             lockerErrorFeedback();
-            showToast('⚠️ កញ្ចប់នេះបានផ្លាស់ប្តូរពីឧបករណ៍ផ្សេងរួចហើយ។ សូមស្កេនម្តងទៀត។');
+            showToast(rowBusy ? '⏳ កញ្ចប់នេះកំពុងផ្ទៀងប្រាក់ — ទីតាំងមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចស្កេនម្តងទៀត។' : '⚠️ កញ្ចប់នេះបានផ្លាស់ប្តូរពីឧបករណ៍ផ្សេងរួចហើយ។ សូមស្កេនម្តងទៀត។');
             return;
         }
         patchLocalEntry();
@@ -180,9 +181,11 @@ export async function assignLockerToEntry(code) {
 
     const writePromise = firebaseState.fb.runTransaction(firebaseState.fb.ref<ParcelRow>(firebaseState.db, `zoew_scan_history_cod_dod/${itemId}`), (currentItem) => {
         applied = false;
+        rowBusy = false;
         if (!assignIsCurrent() || !clock.current()) return;
         if (!currentItem || typeof currentItem !== 'object') return currentItem;
-        if (rowOperationActive(currentItem)) return;
+        rowBusy = rowOperationActive(currentItem);
+        if (rowBusy) return;
         if (currentItem.clearClaim) return currentItem;
         return applyLockerTo({ ...currentItem });
     });

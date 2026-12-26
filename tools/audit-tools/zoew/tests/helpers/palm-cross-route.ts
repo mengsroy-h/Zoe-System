@@ -23,7 +23,7 @@ export const WEB = 'https://zoew.netlify.app';
 type StoreFetch = (input: any, init?: any) => Promise<Response>;
 export type Route = 'netlify' | 'edge';
 export type Reply = { status: number; body: any; headers: Headers };
-export const zto = { dead: new Set<string>(), issued: [] as string[], used: [] as string[], calls: [] as string[], signed: false, dispatched: false, gate: null as null | ((path: string) => Promise<void>), fail: null as null | ((path: string) => Error | null), logins: 0 };
+export const zto = { dead: new Set<string>(), issued: [] as string[], used: [] as string[], calls: [] as string[], signed: false, dispatched: false, arrived: false, gate: null as null | ((path: string) => Promise<void>), fail: null as null | ((path: string) => Error | null), logins: 0 };
 let bundle: any;
 let storeFetch: StoreFetch;
 let netlifyBlobs = new Map<string, string>();
@@ -70,7 +70,8 @@ async function upstream(href: string, init: any) {
     }
     if (path.endsWith('queryTrackInfo')) {
         const action = zto.signed ? '5' : zto.dispatched ? '4' : '3';
-        return reply([{ mail: { mailNo: CODE, isSign: zto.signed ? 1 : 0 }, tracks: [{ mailNo: CODE, action, time: '2026-10-17 09:00:00', siteCode: 'KH001' }] }]);
+        const arrival = zto.arrived ? [{ mailNo: CODE, action: '3', time: '2026-10-17 08:00:00', siteCode: 'KH001' }] : [];
+        return reply([{ mail: { mailNo: CODE, isSign: zto.signed ? 1 : 0 }, tracks: [...arrival, { mailNo: CODE, action, time: '2026-10-17 09:00:00', siteCode: 'KH001' }] }]);
     }
     if (path.endsWith('queryPreOrderByBillCode')) return reply({ billCode: CODE, consigneeName: 'សុខា', agentAmount: 10, fcAmount: 2 });
     if (path.endsWith('saveScanInfo')) {
@@ -169,7 +170,7 @@ export function setupWorld(fetchStore: StoreFetch, extraEnv: Record<string, stri
     storeFetch = fetchStore;
     netlifyBlobs = new Map();
     netlifyMeta = new Map();
-    Object.assign(zto, { dead: new Set(), issued: [], used: [], calls: [], signed: false, dispatched: false, gate: null, fail: null, logins: 0 });
+    Object.assign(zto, { dead: new Set(), issued: [], used: [], calls: [], signed: false, dispatched: false, arrived: false, gate: null, fail: null, logins: 0 });
     accounts.clear();
     core.resetCachesForTests();
     ps.resetRouteRepliesForTests();

@@ -19,6 +19,7 @@ vi.mock('../../../../ZoeW/src/platform/document-io', async (orig) => {
 
 import * as scanEngine from '../../../../ZoeW/src/services/scan-engine';
 import { ConfigModal } from '../../../../ZoeW/src/app/components/modals/ConfigModal';
+import { ConfigQrScanModal } from '../../../../ZoeW/src/app/components/modals/ConfigQrScanModal';
 import { LoginModal } from '../../../../ZoeW/src/app/components/modals/LoginModal';
 import { PinModal } from '../../../../ZoeW/src/app/components/modals/PinModal';
 import { PinSetupModal } from '../../../../ZoeW/src/app/components/modals/PinSetupModal';
@@ -291,6 +292,24 @@ describe('Setup Link ៖ បិទភ្ជាប់ · កាមេរ៉ា ·
         expect(stored()).toEqual(SB);
         expect(initFirebase).toHaveBeenCalledTimes(1);
         expect(toastTexts()).toContain('✅ QR ត្រឹមត្រូវ ➜ បានរក្សាទុក Config ៖ abcd1234.supabase.co');
+    });
+
+    it('⛔ កាមេរ៉ា ៖ QR ខុសនៅមុខកាមេរ៉ា (ឌិកូដរាល់រូបភាព) ➜ សារតែមួយ មិនលោតរាល់រូបភាព · អត្ថបទផ្ទាំងប្រាប់អ្វីដែល App ធ្វើពិត', () => {
+        unmount();
+        mount(<><ConfigModal /><ConfigQrScanModal /></>);
+        step(() => { openConfigModal(); securityState.configQrScanActive = true; });
+        for (let i = 0; i < 25; i++) step(() => handleConfigQrResult('https://www.zto.com/promo?x=1'));
+        expect(toastTexts()).toEqual(['❌ QR នេះមិនមែនជា Setup Link ត្រឹមត្រូវទេ!']);
+        for (let i = 0; i < 25; i++) step(() => handleConfigQrResult('https://zoew.example/?setup=@@@@'));
+        expect(toastTexts()).toHaveLength(2);
+        expect(stored()).toBe(null);
+        expect(securityState.configQrScanActive).toBe(true);
+        const words = document.querySelector('#configQrScanModal p')!.textContent!;
+        step(() => handleConfigQrResult(link(SB)));
+        expect(stored()).toEqual(SB);
+        expect(initFirebase).toHaveBeenCalledTimes(1);
+        expect(words).toContain('រក្សាទុក Config ហើយភ្ជាប់ Server ភ្លាម');
+        expect(words).not.toContain('មិនទាន់រក្សាទុក');
     });
 
     it('QR ពីរូបភាព ៖ Link Firebase ➜ ភ្ជាប់ភ្លាម · QR មិនមែន Link ➜ សារ · គ្មាន QR ➜ សារ (មិនរក្សាទុក)', async () => {

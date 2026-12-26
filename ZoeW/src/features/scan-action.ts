@@ -24,6 +24,7 @@ import { probeDatabaseLiveness } from '../services/connection';
 import { finishPendingScan, notePendingScan, pendingScanIsCurrent, preparePendingScan, releasePendingScan, releasePendingScanAfter, scanEvidenceRefusalText, settlePendingScanRelease } from '../services/scan-pending';
 import { cancelScanOperation, claimScanOperation, commitScanBatchOnServer, saveScanOperation, scanCommitItem, scanImportCollectedOwned } from '../services/scan-operation';
 import { TX_OUTCOME_MAX_GAP_MS, TX_ROOT_READ_TIMEOUT_MS } from '../services/tx-outcome';
+import { writeLocked } from '../services/write-lock';
 import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { closeModal, openModalHelper } from '../ui/modal';
 import { recalcItemMoneyFromBarcodes, rejectScanAndRefocus } from '../ui/modal-stack';
@@ -91,6 +92,13 @@ export function triggerScanAction(barcode, report?: ScanReport, manual?: ManualS
         return;
     }
 
+    const toQueue = uiState.entryScanMode !== 'locker' && uiState.entryScanMode !== 'remove' && !manual && !report && scanQueueActive();
+    if (!toQueue && writeLocked(`Barcode (${cleanBarcode}) ៖ `)) {
+        if (navigator.vibrate) navigator.vibrate([100, 60, 100]);
+        safeFocusScanner();
+        return;
+    }
+
     if (uiState.entryScanMode === 'locker') {
         handleLockerScan(cleanBarcode);
         return;
@@ -108,7 +116,7 @@ export function triggerScanAction(barcode, report?: ScanReport, manual?: ManualS
         return;
     }
 
-    if (!manual && !report && scanQueueActive()) {
+    if (toQueue) {
         enqueueScannedBarcode(cleanBarcode);
         safeFocusScanner();
         return;
@@ -118,7 +126,7 @@ export function triggerScanAction(barcode, report?: ScanReport, manual?: ManualS
     if (navigator.vibrate) navigator.vibrate(150);
 
     scanState.pendingBarcode = cleanBarcode;
-    scanState.pendingScanSession = { db: firebaseState.db, auth: firebaseState.authGeneration };
+    scanState.pendingScanSession = { db: firebaseState.db, auth: firebaseState.authGeneration, ...(firebaseState.auth?.currentUser ? {} : { early: true }) };
     if (report) scanConfirmationReports.set(scanState.pendingScanSession, report);
     if (manual) queueFillSessions.add(scanState.pendingScanSession);
     scanState.phoneModalTyped = false;
@@ -207,6 +215,12 @@ export async function confirmPhone(isSkip = false) {
         const code = scanState.pendingBarcode;
         scanState.pendingBarcode = '';
         scanState.pendingScanSession = null;
+        if (opened?.early && scanQueueActive()) {
+            closeModal('phoneModal');
+            if (enqueueScannedBarcode(code)) showToast(`ℹ️ កញ្ចប់ (${code}) បានដាក់ចូលជួរ «📥» ដើម្បីរកលេខទូរស័ព្ទ និងតម្លៃ`);
+            safeFocusScanner();
+            return;
+        }
         rejectScanAndRefocus(`⚠️ ការភ្ជាប់ Lookup បានប្តូរ (ZTO ↔ Sheet) — កញ្ចប់ (${code}) មិនត្រូវបានរក្សាទុកទេ។ សូមស្កេនម្ដងទៀត។`);
         return;
     }

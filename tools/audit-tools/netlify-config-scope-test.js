@@ -230,10 +230,34 @@ found.forEach((rel) => {
 //     ➜ `vendor/zxing_reader.wasm` ចាស់ជួប `zxing-wasm.js` ថ្មី ➜ `LinkError` ➜ iPhone ស្កេនមិនបាន។
 //     បញ្ជីឯកសារដេរីវេពីអ្វីដែល App ship ពិត (មិនមែនបញ្ជីរឹង)។
 console.log('\n=== ៥. cache យូរ តែលើឯកសារដែលឈ្មោះមាន hash ===');
+//     A990 ៖ hash របស់ Vite អាចជាអក្សរតូចសុទ្ធ (`index-mdjtnifm.js`) ➜ ពាក្យ ៨ អក្សរ («error-fallback.js») ញែកដោយឈ្មោះ ៖ ឯកសារដែល App
+//     មានស្រាប់ក្នុងកូដ ឬឈ្មោះ chunk ក្នុង `vite.config.mts` = គ្មាន hash · ឈ្មោះដែលកើតពេល build ប៉ុណ្ណោះ = មាន hash។
 const HASHED = /[-.]([A-Za-z0-9_-]{8})\.[A-Za-z0-9]+$/;
-function isHashedName(rel) {
-    const m = HASHED.exec(path.basename(rel));
-    return !!m && /[0-9A-Z_]/.test(m[1]);
+function isHashedName(rel, ownNames) {
+    const base = path.basename(rel);
+    const m = HASHED.exec(base);
+    if (!m) return false;
+    return /[0-9A-Z_]/.test(m[1]) || !ownNames.has(base.replace(/\.[A-Za-z0-9]+$/, ''));
+}
+//     ⛔ root វាស់ (`dist-audit`) ៖ `ZoeW/` = លទ្ធផល build ➜ `ZoeW/assets/` ខ្លួនវាជាអ្វីដែលត្រូវវិនិច្ឆ័យ មិនមែនភស្តុតាង ៖ ឈ្មោះ App អានពី repo ពិត (`ZOE_REPO_ROOT`)។
+function ownNamesOf(app) {
+    const names = new Set();
+    const scan = (dir, top) => {
+        let entries = [];
+        try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+        for (const entry of entries) {
+            if (!entry.isDirectory()) { names.add(entry.name.replace(/\.[A-Za-z0-9]+$/, '')); continue; }
+            if (['node_modules', 'dist', 'dist-audit', 'android', '.netlify'].includes(entry.name) || entry.name.startsWith('lab-') || (top && entry.name === 'assets')) continue;
+            scan(path.join(dir, entry.name), false);
+        }
+    };
+    for (const root of new Set([ROOT, process.env.ZOE_REPO_ROOT ? path.resolve(process.env.ZOE_REPO_ROOT) : ROOT])) {
+        scan(path.join(root, app), true);
+        let viteConfig = '';
+        try { viteConfig = fs.readFileSync(path.join(root, app, 'vite.config.mts'), 'utf8'); } catch (e) { /* root វាស់គ្មាន vite.config */ }
+        for (const quoted of viteConfig.matchAll(/['"`]([A-Za-z0-9_.-]+)['"`]/g)) names.add(quoted[1]);
+    }
+    return names;
 }
 function servedFiles(app) {
     const out = [];
@@ -269,11 +293,12 @@ EXPECTED.forEach((rel) => {
     const src = read(rel);
     if (!src) return;
     const files = servedFiles(app);
+    const ownNames = ownNamesOf(app);
     ok(app + ' ៖ ជាន់អប្បបរមា ៖ រកឯកសារដែល ship ឃើញ', files.length >= 5, files.length);
     for (const b of longCacheBlocks(src)) {
         const re = new RegExp('^' + b.pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
         const matched = files.filter((f) => re.test(f));
-        const unhashed = matched.filter((f) => !isHashedName(f));
+        const unhashed = matched.filter((f) => !isHashedName(f, ownNames));
         ok(app + ' ៖ `' + b.pattern + '` (' + b.value + ') ត្រូវតែលើឯកសារដែលឈ្មោះមាន hash',
             !unhashed.length, unhashed.slice(0, 6).join(' · '));
         if (matched.length && !unhashed.length) hashedAccepted += matched.length;
@@ -282,8 +307,10 @@ EXPECTED.forEach((rel) => {
 // ⛔ ទិសផ្ទុយ ៖ asset ដែលមាន hash (Vite `/assets/*`) ត្រូវតែទទួល cache យូរបាន (អ្នកកំណត់ hash មិនតឹងពេក)
 ok('ទិសផ្ទុយ ៖ ឯកសារដែលមាន hash ទទួល cache យូរបាន (យ៉ាងតិច ១)', hashedAccepted >= 1, hashedAccepted);
 ok('ទិសផ្ទុយ ៖ អ្នកកំណត់ hash ៖ `index-Px_7oZO9.js` មាន · `zxing_reader.wasm` · `icon-192.png` · `error-reporting.js` គ្មាន',
-    isHashedName('/assets/index-Px_7oZO9.js') && !isHashedName('/vendor/zxing_reader.wasm') &&
-    !isHashedName('/icon-192.png') && !isHashedName('/error-reporting.js'));
+    isHashedName('/assets/index-Px_7oZO9.js', new Set()) && !isHashedName('/vendor/zxing_reader.wasm', new Set()) &&
+    !isHashedName('/icon-192.png', new Set()) && !isHashedName('/error-reporting.js', new Set()));
+ok('ទិសផ្ទុយ ៖ hash អក្សរតូចសុទ្ធ ៖ `index-mdjtnifm.js` មាន · `error-fallback.js` ដែល App មានស្រាប់ គ្មាន',
+    isHashedName('/assets/index-mdjtnifm.js', new Set(['index', 'error-fallback'])) && !isHashedName('/assets/error-fallback.js', new Set(['index', 'error-fallback'])));
 
 // ៦ — header សុវត្ថិភាពលើគ្រប់ទំព័រ ៖ ⛔ មុននេះគ្មាន checker ណាវាស់វាទេ ➜ ការលុប `frame-ancestors` (clickjacking ផ្ទាំង admin) ·
 //     `nosniff` · HSTS ដោយចៃដន្យ រអិលកាត់ស្ងាត់ៗ។ សិទ្ធិកាមេរ៉ាដេរីវេពីកូដ ship (`getUserMedia`) ➜ App ដែលមិនប្រើ ត្រូវបិទ។

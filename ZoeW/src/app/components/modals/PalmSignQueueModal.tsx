@@ -37,15 +37,15 @@ function SignQueueContents() {
     }}>
         <h3>ការងារ Sign</h3>
         {!locked ? <>
-            <div className="sign-queue-tabs" role="group" aria-label="បញ្ជីការងារ">
+            {v.rows.length + v.recoveryRows.length > 0 ? <div className="sign-queue-tabs" role="group" aria-label="បញ្ជីការងារ">
                 {v.rows.length > 0 ? <button type="button" aria-pressed={!retainedView} onClick={() => setRetained(false)}>{'រង់ចាំ ' + v.rows.length}</button> : null}
                 {v.recoveryRows.length > 0 ? <button type="button" aria-pressed={retainedView} onClick={() => setRetained(true)}>{'សង្គ្រោះ ' + v.recoveryRows.length}</button> : null}
-            </div>
+            </div> : null}
             {v.message ? <p role="alert">{v.message}</p> : null}
             {v.unreadable > 0 ? <div className="modal-btns"><button type="button" className="btn-cancel"
                 onClick={requestDiscardUnreadablePalmSignJobs}>🗑️ លុបការងារ Sign ដែលអានមិនបាន</button></div> : null}
             {retainedView ? <p className="sign-queue-hint">រូបនៅឧបករណ៍នេះ · មិនផ្ញើស្វ័យប្រវត្តិ</p> : null}
-            {!rows.length ? <p className="sign-queue-empty" role="status">{retainedView ? 'គ្មានការងារត្រូវពិនិត្យ។' : 'គ្មានការងារ Sign រង់ចាំ។'}</p> : null}
+            {!rows.length && !v.unreadable ? <p className="sign-queue-empty" role="status">គ្មានការងារ Sign រង់ចាំ។</p> : null}
             {rows.map(row => <SignQueueItem key={row.id} row={row} expanded={menuId === row.id} toggle={() => setMenuId(menuId === row.id ? null : row.id)} close={() => setMenuId(null)} />)}
             {retainedView ? <p className="sign-queue-hint">Sign ដែល ZTO បញ្ជាក់រួចលុបអចិន្ត្រៃយ៍ក្រោយ 24 ម៉ោង។ ការងារមិនទាន់បញ្ជាក់រក្សាទុករហូតដល់អ្នកបន្ត ឬបញ្ជាក់លុប។ ការលុបមិនអាចស្តារបាន។</p> : null}
         </> : null}

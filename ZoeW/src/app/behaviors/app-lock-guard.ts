@@ -1,4 +1,4 @@
-import { APP_LOCK_EXCUSE_SELECTOR, noteAppLockAway, noteAppLockExcuse, relockAppAfterAway } from '../../features/app-lock';
+import { APP_LOCK_EXCUSE_SELECTOR, endAppLockExcuse, noteAppLockAway, noteAppLockExcuse, relockAppAfterAway } from '../../features/app-lock';
 
 export function appLockClickIsExcusable(target) {
     if (!target || typeof target.closest !== 'function') return false;
@@ -11,10 +11,17 @@ export function appLockClickIsExcusable(target) {
 
 export function setupAppLockAwayGuard() {
     document.addEventListener('click', (e) => {
-        if (appLockClickIsExcusable(e.target)) noteAppLockExcuse();
+        if (appLockClickIsExcusable(e.target)) noteAppLockExcuse((e.target as Element).matches('input[type="file"][capture]') ? 2 : 1);
     }, true);
+    const filesChosen = (e: Event) => {
+        if (e.target instanceof HTMLInputElement && e.target.type === 'file') endAppLockExcuse();
+    };
+    document.addEventListener('change', filesChosen, true);
+    document.addEventListener('cancel', filesChosen, true);
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) noteAppLockAway();
         else relockAppAfterAway();
     });
+    window.addEventListener('pagehide', () => noteAppLockAway(true));
+    window.addEventListener('pageshow', (e) => { if (e.persisted) relockAppAfterAway(); });
 }

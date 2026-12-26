@@ -23,19 +23,21 @@ export function acceptAsk(): void {
 }
 
 export async function askInApp(text: string, yes: string, stillHolds: () => boolean): Promise<boolean> {
-    if (!modalIsMounted('askModal')) return confirm(text);
-    if (settleAsk) return false;
     const askedDatabase = firebaseState.db;
     const askedSession = firebaseState.authGeneration;
-    const back = focusReturn(!isMobileDevice() && !isDesktopUaTouchDevice());
-    const answer = new Promise<boolean>((resolve) => { settleAsk = resolve; });
-    uiState.askQuestion = { text, yes };
-    openModalHelper('askModal');
-    focusField('askCancelBtn');
-    const accepted = await answer;
-    if (!accepted) {
-        back();
-        return false;
+    if (!modalIsMounted('askModal')) {
+        if (!confirm(text)) return false;
+    } else {
+        if (settleAsk) return false;
+        const back = focusReturn(!isMobileDevice() && !isDesktopUaTouchDevice());
+        const answer = new Promise<boolean>((resolve) => { settleAsk = resolve; });
+        uiState.askQuestion = { text, yes };
+        openModalHelper('askModal');
+        focusField('askCancelBtn');
+        if (!await answer) {
+            back();
+            return false;
+        }
     }
     if (firebaseState.db === askedDatabase && firebaseState.authGeneration === askedSession && stillHolds()) return true;
     showToast(ASK_CHANGED_TEXT);

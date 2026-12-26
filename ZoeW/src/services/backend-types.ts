@@ -65,10 +65,18 @@ export interface BackendEvidenceAuth {
     _transport: BackendTransport;
 }
 
+export interface BackendRecoveryNote {
+    blocked: number;
+    retired?: Array<{ owner: string; ops: any[] }>;
+}
+
 export interface BackendRecoveryState {
     blocked: number;
     recovering: boolean;
     pending: number;
+    pendingSince?: number | null;
+    deferred?: boolean;
+    external?: number;
 }
 
 export interface BackendDatabaseFeatures {
@@ -314,7 +322,7 @@ export interface BackendSdk {
     evidenceCandidates?(auth: BackendAuth | BackendEvidenceAuth | null, root: string, before: number, limit: number, after?: string | null): Promise<unknown[] | null>;
     registerAccount?(app: BackendApp, body: unknown): Promise<BackendFunctionResponse>;
     resetPassword?(app: BackendApp, body: unknown): Promise<BackendFunctionResponse>;
-    setConnectionFlowReporter?(reporter: () => void): void;
+    setConnectionFlowReporter?(reporter: (note?: BackendRecoveryNote) => void): void;
     connectionEpoch?(reference: BackendReference): number | null;
     recoveryState?(database: BackendDatabase): BackendRecoveryState;
     retryWriteRecovery?(database: BackendDatabase): Promise<unknown>;

@@ -1,13 +1,14 @@
 import { fieldValue, setFieldValue, videoElement } from '../app/refs';
 import { viewState } from '../core/view-state';
 import { dataState, scanState, uiState } from '../core/state';
+import { DB_LISTENER_KEY_DAILY_PICKUP, DB_LISTENER_KEY_DAILY_REVENUE, DB_LISTENER_KEY_HISTORY } from '../core/text';
 import { countPickedUpCustomers, getPickupPhoneKey } from '../domain/pickup';
 import { scanConfirmedBarcodes } from '../domain/scan-protocol';
 import { parseParcelNumber } from '../domain/parcel-number';
-import { rowOperationActive } from '../services/row-operation-lock';
+import { priceValueUnproven } from '../services/row-operation-lock';
 import { getFilterTargetDateKey, pickupStatsAreMeasurable, pickupStatsScope } from './export';
 import { dailyScopeLoaded } from '../services/daily-window';
-import { requestDailyArchive } from '../services/db-listeners';
+import { requestDailyArchive, viewIsMeasurable } from '../services/db-listeners';
 import { MONTHLY_REPORT_UNKNOWN } from './monthly-report';
 import { triggerScanAction } from './scan-action';
 import { resetLiveScanQuality, resetScanConfirm } from '../services/scan-engine';
@@ -17,7 +18,7 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
     let projectionUnknown = false;
     filteredList = filteredList.flatMap(item => {
         const barcodes = scanConfirmedBarcodes(item);
-        if (barcodes === null || item.pricePending && rowOperationActive(item)) { projectionUnknown = true; return []; }
+        if (barcodes === null || item.pricePending && priceValueUnproven(item)) { projectionUnknown = true; return []; }
         return item.scanPending ? [{ ...item, barcodes, count: barcodes.length }] : [item];
     });
     let selectedAllPackages = 0;
@@ -29,9 +30,12 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
     const targetDateKey = getFilterTargetDateKey();
     const statsScoped = !isSearchScoped && (!!targetDateKey || uiState.currentFilterMode === 'all');
     const statsScope = pickupStatsScope();
-    const revenueUnknown = statsScoped && !dailyScopeLoaded(statsScope);
-    if (revenueUnknown) requestDailyArchive();
-    const pickupUnknown = statsScoped && !pickupStatsAreMeasurable(statsScope);
+    const listUnknown = !filteredList.length && !viewIsMeasurable([DB_LISTENER_KEY_HISTORY]);
+    const dailyUnknown = (days, pathKey) => (targetDateKey ? !days[targetDateKey] : !Object.keys(days).length) && !viewIsMeasurable([pathKey]);
+    const archiveNeeded = statsScoped && !dailyScopeLoaded(statsScope);
+    if (archiveNeeded) requestDailyArchive();
+    const revenueUnknown = statsScoped ? archiveNeeded || dailyUnknown(dataState.dailyRevenueData, DB_LISTENER_KEY_DAILY_REVENUE) : listUnknown;
+    const pickupUnknown = statsScoped ? !pickupStatsAreMeasurable(statsScope) || dailyUnknown(dataState.dailyPickupData, DB_LISTENER_KEY_DAILY_PICKUP) : listUnknown;
 
     if (!isSearchScoped && targetDateKey && dataState.dailyRevenueData[targetDateKey]) {
         selectedAllPackages = parseParcelNumber(dataState.dailyRevenueData[targetDateKey].totalCount) || 0;
@@ -93,7 +97,7 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
         return sum + (!item.isClosed ? (parseFloat(item.count) || 1) : 0);
     }, 0);
 
-    viewState.dataSummary = {
+    const summary = {
         grandTotalCount: String(filteredRemainingCount),
         todayTotalCount: revenueUnknown ? MONTHLY_REPORT_UNKNOWN : String(selectedAllPackages),
         todayClosedCount: pickupUnknown ? MONTHLY_REPORT_UNKNOWN : String(selectedClosedCount),
@@ -105,8 +109,9 @@ export function updateDailyScheduleStats(filteredList, isSearchScoped = false) {
         summaryTotalDollar: `$${combinedTotalDollar.toFixed(2)}`,
         summaryTotalRiel: `${totalRiel.toLocaleString()} ៛`
     };
-    if (projectionUnknown) viewState.dataSummary = Object.assign({}, viewState.dataSummary,
-        Object.fromEntries(Object.keys(viewState.dataSummary).map(key => [key, MONTHLY_REPORT_UNKNOWN])));
+    const fromDailyRecords = ['todayTotalCount', 'todayClosedCount', 'todayPackagesPickedUpCount'];
+    for (const key of Object.keys(summary)) if (projectionUnknown || listUnknown && !fromDailyRecords.includes(key)) summary[key] = MONTHLY_REPORT_UNKNOWN;
+    viewState.dataSummary = summary;
 }
 
 export function submitManualBarcode() {

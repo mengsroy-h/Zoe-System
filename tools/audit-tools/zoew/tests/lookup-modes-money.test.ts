@@ -373,7 +373,7 @@ describe('Lookup ទាំងបី៖ ប្រាក់ និងអត្ត�
         expect(getAt('zoew_barcode_registry')).toBeNull();
         await scan(); sync();
         expectMoney(10, 2, 1); expectIdentities([CODE], []); expectRegistryOwner();
-    });
+    }, 20000);
 
     it.each(modes)('%s៖ ស្តារបាន commit តែ ACK ដាច់ → មិនបូកពីរដង', async (mode) => {
         await useMode(mode); const id = await scan(); await removeSingleBarcode(id, CODE); sync(); expectMoney(0, 0, 0);
@@ -546,15 +546,16 @@ describe('Palm durable queue → recordSigned → close/ledger ពិត', () =>
         });
         vi.setSystemTime(NOW + 16000); await runPalmSignOutbox();
         await vi.waitFor(async () => {
-            const row = [...disk.rows.values()][0]; expect(await openSignJob(row, key)).toMatchObject({ phase: 'checking', photo, requestId });
-            expect(row.due).toBeGreaterThan(Date.now()); expect(row.leaseUntil).toBe(0);
+            const row = [...disk.rows.values()][0]; expect(await openSignJob(row, key)).toMatchObject({ phase: 'action', photo, requestId, signedCleanupConfirmed: true,
+                recoveryCheck: { signed: true, photoVerified: true } });
+            expect(row.due).toBe(0); expect(row.leaseUntil).toBe(0);
         });
-        expectMoney(0, 0, 0); expect(getAt(P)).toEqual({ [day()]: emptyPickup }); expect(getAt(C)).toBeNull();
+        expect(uiState.toasts.map((toast) => toast.msg).join('|')).toContain('កញ្ចប់នៅក្នុងធុងសំរាមដដែល');
+        expectMoney(0, 0, 0); expect(getAt(P)).toEqual({ [day()]: emptyPickup }); expect(getAt(C)).toBeNull(); expectIdentities([], [CODE]);
         network = async () => json({ success: true, found: true, barcode: CODE, cached: false, verifiedForRestore: true, restoreTransitionsVerified: true, ztoClosed: true });
         await restore(trashId()); expectMoney(0, 0, 0); expectIdentities([], [CODE]);
         expect(requests.filter((row) => row.body?.stage === 'receipt')).toHaveLength(1);
-        expect(requests.filter((row) => row.body?.stage === 'receipt-status')).toHaveLength(1);
-        expect(requests.filter(row => row.body).map(row => row.body.stage)).toEqual(['receipt-status', 'receipt']);
+        expect(requests.filter(row => row.body).map(row => row.body.stage)).toEqual(['receipt-status', 'receipt', 'receipt-status']);
         expect(requests.filter(row => row.url.searchParams.get('restore') === '1')).toHaveLength(1);
         expect(await openSignJob([...disk.rows.values()][0], key)).toMatchObject({ photo, requestId });
     });

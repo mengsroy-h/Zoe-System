@@ -3,11 +3,11 @@ import { createIdbDocsCache } from './supabase-docs-cache';
 import { createLocalWriteJournal } from './write-journal';
 import { SB_LOGIN_DOMAIN_DEFAULT, isSupabaseConfig } from './supabase-config';
 import { documentIsHidden, onDocumentVisibilityChange } from '../platform/document-io';
-import { localAuthSessionCurrent, localLogoutIntent } from './local-logout-intent';
+import { SESSION_ENDED_TEXT as SB_SESSION_ENDED_TEXT, localAuthSessionCurrent, localLogoutIntent } from './local-logout-intent';
 import type { BackendConfig } from './backend-types';
 import type { SupabaseApp, SupabaseAuth, SupabaseSdk, SupabaseSession, SupabaseUser } from './supabase-types';
 
-export { SB_LOGIN_DOMAIN_DEFAULT, isSupabaseConfig };
+export { SB_LOGIN_DOMAIN_DEFAULT, SB_SESSION_ENDED_TEXT, isSupabaseConfig };
 
 export const SB_ACCOUNT_BLOCKED_TEXT = {
     none: 'គណនីនេះមិនទាន់ចងនឹងហាងណាមួយទេ — សូមចុះឈ្មោះដោយកូដអញ្ជើញពីអ្នកលក់',
@@ -20,8 +20,6 @@ export function sbClockSkewText(offsetMs) {
     return 'ម៉ោងលើឧបករណ៍នេះ' + (offsetMs < 0 ? 'លឿន' : 'យឺត') + 'ជាងម៉ោង Server ប្រហែល ' + minutes
         + ' នាទី — សូមបើក «កំណត់ម៉ោងស្វ័យប្រវត្តិ» ក្នុង Settings (ម៉ោងខុសធ្វើឲ្យការចូលប្រព័ន្ធ និងការភ្ជាប់ Server ដាច់ញឹក)';
 }
-
-export const SB_SESSION_ENDED_TEXT = 'សម័យចូលប្រព័ន្ធលើឧបករណ៍នេះបានបញ្ចប់ (ចាកចេញពីផ្ទាំងផ្សេង ឬ Server លែងទទួលស្គាល់) — សូមចូលប្រព័ន្ធម្តងទៀត';
 
 export function loginEmailFor(input, domain) {
     const text = String(input === null || input === undefined ? '' : input).trim().toLowerCase();
@@ -435,7 +433,7 @@ export function createSupabaseSdk(makeTransport, env): SupabaseSdk {
                     onClockSkew: (offsetMs) => { if (env.onClockSkew) env.onClockSkew(sbClockSkewText(offsetMs)); }
                 }, Object.assign({ docsCache: env.docsCache === undefined ? createIdbDocsCache() : env.docsCache,
                     writeJournal: env.writeJournal === undefined ? availableWriteJournal() : env.writeJournal,
-                    ledgerCompanion: env.ledgerCompanion, registryPurge: env.registryPurge, pickupReset: env.pickupReset }, env.dbOptions));
+                    ledgerCompanion: env.ledgerCompanion, unprovenWrite: env.unprovenWrite, registryPurge: env.registryPurge, pickupReset: env.pickupReset }, env.dbOptions));
                 const user = app._auth && app._auth.currentUser;
                 app._db.setAuthed(!!user, user ? docsCacheScope(app, user.uid) : null);
                 if (app._tenantTopic) app._db.setTenantTopic(app._tenantTopic);

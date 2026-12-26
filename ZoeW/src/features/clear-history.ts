@@ -5,7 +5,7 @@ import { rowOperationActive } from '../services/row-operation-lock';
 import { dataState, firebaseState } from '../core/state';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
 import { TRASH_FINAL_CONFIRM_NOTE } from '../core/text';
-import { generateUniqueId, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
+import { generateUniqueId, rowCodes, stampTrashPolicy, stripHistoryOnlyMarkers, trashEntryIsFinal } from '../domain/barcode';
 import { getManualZtoTrashMode } from './lookup-config';
 import { deleteSingleItem } from './entry-ops';
 import { getCurrentFilterLabel } from './export';
@@ -17,7 +17,7 @@ import { refreshCurrentHistoryView } from '../ui/history-refresh';
 import { CLEAR_HISTORY_CLAIM_LEASE_MS, activeClearHistoryClaims } from '../ui/history-render';
 import { getFilteredDataByDate } from '../ui/more-menu';
 import { askInApp } from '../ui/ask';
-import { showToast } from '../ui/toast';
+import { showToast, startJobToast } from '../ui/toast';
 import { itemHasLiveTrashClaim } from '../domain/trash-claim';
 import type { ParcelRow } from '../domain/parcel';
 import type { BackendFinalization } from '../services/backend-types';
@@ -227,12 +227,18 @@ export async function deleteBesideTakenTrashSlot(id, token, mode = getManualZtoT
     throw new Error('CLEAR_HISTORY_DELETE_FAILED');
 }
 
+function toldClearHistoryRuns() {
+    if (dataState.clearHistoryInFlight) showToast('⏳ ការលុបមុនកំពុងដំណើរការ — សូមរង់ចាំវាចប់សិន។');
+    return dataState.clearHistoryInFlight;
+}
+
 export function requestPinBeforeClearHistory() {
+    if (toldClearHistoryRuns()) return;
     requestPinBeforeConfig(clearHistory, 'clearHistory');
 }
 
 export async function clearHistory() {
-    if (dataState.clearHistoryInFlight) return;
+    if (toldClearHistoryRuns()) return;
     const filterLabel = getCurrentFilterLabel();
     const clearedItems = getFilteredDataByDate();
     const clearedIds = clearedItems.map(item => item.id).filter(Boolean);
@@ -243,8 +249,13 @@ export async function clearHistory() {
     const finalNoteOf = (rows) => trashEntryIsFinal(getManualZtoTrashMode(), rows) ? TRASH_FINAL_CONFIRM_NOTE : '';
     const finalNote = finalNoteOf(clearedItems);
     const asked = new Set(clearedIds);
+    const askedCodes = new Set(clearedItems.flatMap(rowCodes));
+    const askedRowsHold = () => {
+        const rows = dataState.scanHistory.filter(row => asked.has(row.id));
+        return finalNoteOf(rows) === finalNote && rows.every(row => rowCodes(row).every(code => askedCodes.has(code)));
+    };
     if (!await askInApp(`តើអ្នកពិតជាចង់លុបទិន្នន័យក្នុងតម្រង «${filterLabel}» ចំនួន ${clearedIds.length} ធាតុមែនទេ? (ទិន្នន័យថ្ងៃផ្សេងមិនប៉ះពាល់ទេ)${finalNote}`,
-        '🗑️ លុប', () => !dataState.clearHistoryInFlight && finalNoteOf(dataState.scanHistory.filter(row => asked.has(row.id))) === finalNote)) return;
+        '🗑️ លុប', () => !dataState.clearHistoryInFlight && askedRowsHold())) return;
     const safeIdPattern = /^[a-zA-Z0-9_-]+$/;
     if (!firebaseState.dbRefHistory || !firebaseState.dbRefDeleted || !firebaseState.db || !firebaseState.fb || clearedIds.some(id => !safeIdPattern.test(id))) {
         showToast("⚠️ មិនអាចលុបប្រវត្តិបានទេ! សូមពិនិត្យការតភ្ជាប់ Firebase ហើយសាកល្បងម្តងទៀត។");
@@ -261,9 +272,12 @@ export async function clearHistory() {
     let blockedCount = 0;
     let failedCount = 0;
     let stalled = false;
+    const progress = () => `⏳ កំពុងលុប ${clearedCount + blockedCount + failedCount}/${clearedIds.length} ធាតុ...`;
+    const job = startJobToast(progress());
     try {
         for (const id of clearedIds) {
             if (!clearIsCurrent()) return;
+            job.step(progress());
             const previous = activeClearHistoryClaims.get(id);
             const retained = clearTokenOwners.get(id);
             const token = previous && retained?.token === previous && trashGenerationOwnerCurrent(retained.owner) ? previous : generateClearHistoryClaimToken();
@@ -314,6 +328,7 @@ export async function clearHistory() {
             showToast(`⚠️ លុបទិន្នន័យក្នុងតម្រង «${filterLabel}» មិនបានជោគជ័យ! ទិន្នន័យនៅរក្សាទុកដោយសុវត្ថិភាព ហើយអាចសាកល្បងម្តងទៀតបាន។`);
         }
     } finally {
+        job.end();
         if (clearHistoryRun === clearOwner) { clearHistoryRun = null; dataState.clearHistoryInFlight = false; }
     }
 }

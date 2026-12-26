@@ -61,9 +61,11 @@ export function connectionFlowSnapshot() {
     else if (!firebaseState.isDatabaseConnected || firebaseState.dbListenersFailed) phase = 'recovering';
     else if (!firebaseState.isDatabaseInitialized || dbListenerPendingPaths.size) phase = 'syncing';
     else phase = 'ready';
+    const writers = [nativeWriteRecoveryState(firebaseState.db), firebaseState.db && typeof firebaseState.db.recoveryState === 'function' ? firebaseState.db.recoveryState() : null]
+        .filter((state) => state && state.pending);
     return { phase, epoch: firebaseState.authGeneration, pendingViews: dbListenerPendingPaths.size,
-        pendingWrites: (nativeWriteRecoveryState(firebaseState.db).pending || 0)
-            + (firebaseState.db && typeof firebaseState.db.recoveryState === 'function' ? firebaseState.db.recoveryState().pending || 0 : 0),
+        pendingWrites: writers.reduce((total, state) => total + state.pending, 0),
+        pendingSince: writers.length ? Math.min(...writers.map((state) => typeof state.pendingSince === 'number' ? state.pendingSince : -Infinity)) : null,
         canWrite: phase === 'ready' || phase === 'syncing' || phase === 'recovering' || phase === 'offline' };
 }
 
@@ -73,7 +75,7 @@ export function withConnectionOwnership(sdk) {
     const refs = new WeakMap<object, any>();
     const databases = new WeakMap<object, any>();
     const streams = new Set<any>();
-    let report = () => {};
+    let report = (_note?) => {};
     const entryFor = (app) => {
         if (!app || typeof app !== 'object') return null;
         let ownerScope = apps.get(app);
@@ -112,7 +114,7 @@ export function withConnectionOwnership(sdk) {
     const nativeRecovery = (ownerScope, ownedDb) => {
         if (sdk.__supabase || !ownerScope || !ownerScope.auth || ownerScope.auth !== firebaseState.auth || ownedDb !== firebaseState.db || !ownerScope.auth.currentUser) return null;
         const uid = ownerScope.auth.currentUser.uid;
-        if (!ownerScope.recovery || ownerScope.recovery.uid !== uid || !ownerScope.recovery.current()) ownerScope.recovery = createNativeWriteRecovery(sdk, ownerScope.auth, ownedDb, capture(ownerScope), () => report(), captureConnectionOperation);
+        if (!ownerScope.recovery || ownerScope.recovery.uid !== uid || !ownerScope.recovery.current()) ownerScope.recovery = createNativeWriteRecovery(sdk, ownerScope.auth, ownedDb, capture(ownerScope), (note) => report(note), captureConnectionOperation);
         return ownerScope.recovery;
     };
     const listen = (ownerScope, path, callback, start, bound = true, target = null) => {

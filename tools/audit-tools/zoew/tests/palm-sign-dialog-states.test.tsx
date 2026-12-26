@@ -5,8 +5,9 @@ import { ZtoPalmSignModal } from '../../../../ZoeW/src/app/components/modals/Zto
 import { attachPalmSignStream, refTo } from '../../../../ZoeW/src/app/refs';
 import { palmSignState } from '../../../../ZoeW/src/core/palm-sign-state';
 import { dataState, securityState, uiState } from '../../../../ZoeW/src/core/state';
+import { appLocalStore } from '../../../../ZoeW/src/core/storage';
 import { palmSignOutboxState } from '../../../../ZoeW/src/features/palm-sign-outbox';
-import { acceptPalmSignBarcode, cancelPalmSignConfirmation, checkZtoPalmSignStages, confirmPalmSignWarning, palmSignReadyCodes, recheckZtoPalmSign, removePalmSignScan, submitZtoPalmSign } from '../../../../ZoeW/src/features/zto-palm-sign';
+import { acceptPalmSignBarcode, palmSignBlocked, cancelPalmSignConfirmation, checkZtoPalmSignStages, confirmPalmSignWarning, palmSignReadyCodes, recheckZtoPalmSign, removePalmSignScan, submitZtoPalmSign } from '../../../../ZoeW/src/features/zto-palm-sign';
 import { capturePalmSignPhoto, palmSignLocation } from '../../../../ZoeW/src/services/palm-sign-camera';
 import { byId, mount, step, unmount } from './native/react-harness';
 
@@ -19,6 +20,7 @@ vi.mock('../../../../ZoeW/src/features/zto-palm-sign', async (original) => ({ ..
     confirmPalmSignWarning: vi.fn(async () => {}), cancelPalmSignConfirmation: vi.fn(), submitZtoPalmSign: vi.fn(async () => {}) }));
 
 const PHOTO = '/9j/AAECAwQF/9k=';
+const PALM = { enabled: true, url: 'https://zoew.test/.netlify/functions/zto-order-detail?palm=1&billCode={code}' };
 const blank = () => ({ codes: [], selectedCodes: [], photos: {}, checked: {}, checking: false, dispatching: {}, dispatchResults: [], results: [], warnings: {}, problemScans: {}, confirmation: null,
     busy: false, message: '', signMan: 'អ្នកទទួល', itemId: 'r1', itemOf: {}, dayOf: {}, signWaiting: [] });
 type Row = { photo?: boolean; checked?: boolean; dispatch?: [string, string?]; dispatching?: boolean; result?: [string, string, boolean?]; item?: string; day?: string };
@@ -42,12 +44,13 @@ beforeEach(() => {
     Object.assign(palmSignState, blank());
     Object.assign(dataState, { scanHistory: [], exchangeRateRiel: 4100 });
     palmSignLocation.status = 'idle';
+    appLocalStore.setItem('zoew_lookup_api_config', JSON.stringify(PALM));
     uiState.modalDisplay = { ...uiState.modalDisplay, ztoPalmSignModal: 'flex' };
     mount(<ZtoPalmSignModal />);
 });
-afterEach(() => { unmount(); uiState.modalDisplay = { ...uiState.modalDisplay, ztoPalmSignModal: 'none' }; Object.assign(palmSignState, blank()); vi.clearAllMocks(); vi.restoreAllMocks(); });
+afterEach(() => { unmount(); appLocalStore.removeItem('zoew_lookup_api_config'); uiState.modalDisplay = { ...uiState.modalDisplay, ztoPalmSignModal: 'none' }; Object.assign(palmSignState, blank()); vi.clearAllMocks(); vi.restoreAllMocks(); });
 
-it('កញ្ចប់នីមួយៗបង្ហាញស្ថានភាពរបស់ខ្លួន · រូបដែល Sign រួចដកមិនបាន · រាប់តែកញ្ចប់ដែលអាច Sign', () => {
+it('កញ្ចប់នីមួយៗបង្ហាញស្ថានភាពរបស់ខ្លួន · រូបដែល Sign រួច ក្នុងជួរ ឬមិនដឹងលទ្ធផល ដកមិនបាន ➜ គ្មានប៊ូតុង «✕» · រាប់តែកញ្ចប់ដែលអាច Sign', () => {
     show({
         W1: {}, W2: { dispatch: ['dispatched'] }, W3: { photo: true }, W4: { photo: true, checked: true }, OK1: READY, D1: { photo: true, checked: true, dispatching: true },
         D2: { photo: true, checked: true, dispatch: ['failed', 'ZTO បដិសេធ'] }, D3: { photo: true, checked: true, dispatch: ['unknown', 'មិនទាន់ដឹង'] },
@@ -56,10 +59,13 @@ it('កញ្ចប់នីមួយៗបង្ហាញស្ថានភា�
     });
     expect(states()).toEqual({
         W1: ['⏳ រង់ចាំស្កេន', 'is-wait', false], W2: ['🚚 ចែកចាយរួច · ⏳ រង់ចាំស្កេន', 'is-wait', false],
-        W3: ['⏳ កំពុងពិនិត្យ ZTO…', 'is-ready', true], W4: ['✅ បានស្កេន', 'is-ready', true], OK1: ['✅ រួចរាល់ Sign', 'is-ok', true], D1: ['⏳ កំពុងចែកចាយក្នុង ZTO…', 'is-ready', true],
-        D2: ['ZTO បដិសេធ', 'is-error', true], D3: ['មិនទាន់ដឹង', 'is-warn', true], Q1: ['ក្នុងជួរ', 'is-warn', true], U1: ['មិនដឹងលទ្ធផល', 'is-warn', true],
+        W3: ['⚠️ មិនទាន់ពិនិត្យ ZTO — ចុច «🔄 ពិនិត្យស្ថានភាព ZTO»', 'is-warn', true], W4: ['✅ បានស្កេន', 'is-ready', true], OK1: ['✅ រួចរាល់ Sign', 'is-ok', true], D1: ['⏳ កំពុងចែកចាយក្នុង ZTO…', 'is-ready', true],
+        D2: ['ZTO បដិសេធ', 'is-error', true], D3: ['មិនទាន់ដឹង', 'is-warn', true], Q1: ['ក្នុងជួរ', 'is-warn', false], U1: ['មិនដឹងលទ្ធផល', 'is-warn', false],
         S1: ['Sign រួច', 'is-ok', false], S2: ['មិនទាន់កត់', 'is-warn', false], S3: ['Sign នៅ ZTO', 'is-ok', false], F1: ['រក្សាទុកមិនបាន', 'is-error', true]
     });
+    step(() => { palmSignState.checking = true; });
+    expect(states().W3, 'កំពុងពិនិត្យពិត (A981)').toEqual(['⏳ កំពុងពិនិត្យ ZTO…', 'is-ready', true]);
+    step(() => { palmSignState.checking = false; });
     expect(all('.palm-sign-list-head')[0].textContent).toBe('📦 កញ្ចប់ 14 📷 បានស្កេន 12/14');
     expect([button('✍️ Sign')!.textContent, button('✍️ Sign')!.disabled]).toEqual(['✍️ Sign (2)', false]);
     expect(palmSignReadyCodes(), 'ច្បាប់ដែលផ្ញើពិត ដូចចំនួនលើប៊ូតុង').toEqual(['OK1', 'F1']);
@@ -163,10 +169,10 @@ describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង
         expect(prevented).toBe(true);
         expect([palmSignState.photos, palmSignState.selectedCodes]).toEqual([{ B: PHOTO }, ['B']]);
         expect((byId('palmSignBarcode') as HTMLInputElement).value, 'វាលទទេសម្រាប់កញ្ចប់បន្ទាប់').toBe('');
-        expect(states().B[0]).toBe('⏳ កំពុងពិនិត្យ ZTO…');
+        expect(states().B[0]).toBe('⚠️ មិនទាន់ពិនិត្យ ZTO — ចុច «🔄 ពិនិត្យស្ថានភាព ZTO»');
     });
 
-    it('អក្សរធម្មតា ឬវាលទទេ + Enter ➜ មិនថតរូប · កំពុងថត ➜ មិនថតស្ទួន', async () => {
+    it('អក្សរធម្មតា ឬវាលទទេ + Enter ➜ មិនថតរូប · កំពុងថត ➜ មិនថតស្ទួន ហើយវាលទទួលកញ្ចប់បន្ទាប់បាន (A862)', async () => {
         let ready!: (photo: string) => void;
         vi.mocked(capturePalmSignPhoto).mockImplementation(() => new Promise((resolve) => { ready = resolve; }));
         show({ A: {}, B: {} });
@@ -176,12 +182,19 @@ describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង
         expect(capturePalmSignPhoto).not.toHaveBeenCalled();
         step(() => { key('Enter')(); });
         await flushed();
-        expect(all('.palm-sign-status')[0].textContent).toContain('កំពុងអានរូបភាព');
+        const box = byId('palmSignBarcode') as HTMLInputElement;
+        expect([box.value, box.disabled, all('.palm-sign-camera-idle').length], 'កាមេរ៉ានៅបើក · វាលទទេរង់ចាំកញ្ចប់បន្ទាប់').toEqual(['', false, 0]);
+        const readyB = ready;
+        typeInto('palmSignBarcode', 'B');
         step(() => { submit(); });
-        expect(capturePalmSignPhoto).toHaveBeenCalledTimes(1);
-        ready(PHOTO);
+        expect(capturePalmSignPhoto, 'កញ្ចប់ដដែលកំពុងថត').toHaveBeenCalledTimes(1);
+        typeInto('palmSignBarcode', 'A');
+        step(() => { submit(); });
+        expect(capturePalmSignPhoto).toHaveBeenCalledTimes(2);
+        ready('/9j/A');
+        readyB(PHOTO);
         await flushed();
-        expect(Object.keys(palmSignState.photos)).toEqual(['B']);
+        expect(palmSignState.photos, 'រូបនីមួយៗចូលកញ្ចប់របស់វា').toEqual({ A: '/9j/A', B: PHOTO });
     });
 
     it('បិទផ្ទាំងពេលកំពុងថត ➜ រូបមិនចូលការងារ Sign ថ្មី', async () => {
@@ -196,6 +209,20 @@ describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង
         expect(palmSignState.photos).toEqual({});
     });
 
+    it.each([['ផ្ទាំងនៅដដែល', false], ['ផ្ទាំងត្រូវបិទ ហើយបើកសម្រាប់អតិថិជនផ្សេង', true]])('ថតរូបមិនបាន ៖ %s', async (_name, moved) => {
+        let fail!: (error: Error) => void;
+        vi.mocked(capturePalmSignPhoto).mockImplementation(() => new Promise((_resolve, reject) => { fail = reject; }));
+        uiState.toasts = [];
+        show({ A: {} });
+        typeInto('palmSignBarcode', 'A');
+        step(() => { key('Enter')(); });
+        if (moved) step(() => { palmSignState.generation++; });
+        fail(new Error('camera gone'));
+        await flushed();
+        const said = [palmSignState.message, ...uiState.toasts.map((toast: any) => toast.msg)].filter((text) => text.includes('ចាប់រូបភាពមិនបាន'));
+        expect(said.length > 0).toBe(!moved);
+    });
+
     it('«🔄 កាមេរ៉ា» ចុចម្ដងណាក៏បិទកាមេរ៉ាចាស់ រួចបើកថ្មី', () => {
         camera.log.length = 0; camera.opens = 0;
         show({ A: {} });
@@ -206,6 +233,14 @@ describe('ប៊ូតុង និងវាលក្នុងផ្ទាំង
         expect(camera.log.slice(before)).toEqual([0, 1, 2].flatMap((i) => ['បិទ ' + (current + i), 'បើក ' + (current + i + 1)]));
     });
 
+    it.each<[string, Record<string, Row>, any, boolean]>([
+        ['នៅមានកញ្ចប់ត្រូវស្កេន', { A: {}, B: READY }, {}, true], ['កំពុង Sign', { A: {} }, { busy: true }, false],
+        ['សារព្រមានពី ZTO រង់ចាំចម្លើយ', { A: {} }, { confirmation: { code: 'A', message: 'x', current: () => true } }, false],
+        ['Sign រួចទាំងអស់', { A: { ...READY, result: ['signed', 'Sign រួច', true] } }, {}, false]
+    ])('«🔄 កាមេរ៉ា» បង្ហាញតែពេលស្កេនបាន ៖ %s', (_name, rows, extra, wanted) => {
+        show(rows, extra);
+        expect(!!button('🔄 កាមេរ៉ា')).toBe(wanted);
+    });
     it('ឈ្មោះអ្នកទទួលដែលវាយ ចូលការងារ Sign · គ្មានឈ្មោះ ➜ ប៊ូតុង Sign បិទ', () => {
         show({ A: READY }, { signMan: '' });
         const sign = () => all('.palm-sign-submit')[0] as HTMLButtonElement;
@@ -265,4 +300,29 @@ it('ផ្ទាំង «ការងារ Sign» ៖ ផ្ទាំង «រ�
         securityState.appIsLocked = false;
         Object.assign(palmSignOutboxState, { rows: [], recoveryRows: [] });
     }
+});
+
+it('ផ្ទាំង «ការងារ Sign» ៖ គ្មានកញ្ចប់ ➜ គ្មានឆ្នូតទទេ · មានតែការងារដែលអានមិនបាន ➜ មិនប្រាប់ថា «គ្មានការងារ»', () => {
+    unmount();
+    const job = { id: 'job-W1', code: 'W1', message: 'សារ W1', warning: false, phase: 'action' };
+    const seen = () => [document.querySelectorAll('#palmSignQueueModal .sign-queue-tabs').length, document.querySelectorAll('#palmSignQueueModal .sign-queue-tabs button').length,
+        document.querySelector('#palmSignQueueModal .sign-queue-empty')?.textContent || '', document.querySelector('#palmSignQueueModal [role="alert"]')?.textContent || ''];
+    Object.assign(palmSignOutboxState, { rows: [], recoveryRows: [], message: '', unreadable: 0 });
+    uiState.modalDisplay = { ...uiState.modalDisplay, palmSignQueueModal: 'flex' };
+    try {
+        mount(<PalmSignQueueModal />);
+        expect(seen()).toEqual([0, 0, 'គ្មានការងារ Sign រង់ចាំ។', '']);
+        step(() => Object.assign(palmSignOutboxState, { message: '⚠️ អានមិនបាន ២', unreadable: 2 }));
+        expect(seen()).toEqual([0, 0, '', '⚠️ អានមិនបាន ២']);
+        step(() => Object.assign(palmSignOutboxState, { rows: [job] }));
+        expect(seen()).toEqual([1, 1, '', '⚠️ អានមិនបាន ២']);
+        step(() => Object.assign(palmSignOutboxState, { rows: [], recoveryRows: [{ ...job, recovery: true }], message: '', unreadable: 0 }));
+        expect(seen()).toEqual([1, 1, '', '']);
+    } finally { Object.assign(palmSignOutboxState, { rows: [], recoveryRows: [], message: '', unreadable: 0 }); }
+});
+
+it('ជួរកំពុងសរសេរ ៖ កញ្ចប់ដែលចូលជួរ Sign រួច ➜ មិនប្រាប់ឲ្យរង់ចាំ · កញ្ចប់មិនទាន់ Sign ➜ ប្រាប់', () => {
+    dataState.scanHistory = [{ id: 'r1', phone: '012345678', isClosed: false, scanPending: { token: 'other_phone' }, barcodes: [{ code: 'Q', isClosed: false }, { code: 'N', isClosed: false }] }] as any;
+    show({ Q: { ...READY, result: ['queued', 'ក្នុងជួរ'] }, N: READY });
+    expect([palmSignBlocked('Q'), palmSignBlocked('N')]).toEqual(['', expect.stringContaining('⏳')]);
 });

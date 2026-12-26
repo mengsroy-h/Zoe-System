@@ -17,7 +17,7 @@ vi.mock('../../../../ZoeW/src/core/action-registry', () => ({
 }));
 
 import { RecentlyDeletedModal } from '../../../../ZoeW/src/app/components/modals/RecentlyDeletedModal';
-import { dataState, uiState } from '../../../../ZoeW/src/core/state';
+import { dataState, firebaseState, uiState } from '../../../../ZoeW/src/core/state';
 import { setFieldValue } from '../../../../ZoeW/src/app/refs';
 import { TRASH_REASON_META, closeRecentlyDeletedModal, filterRecentlyDeleted, openRecentlyDeletedModal, showMoreTrashRows,
     toggleTrashReasonFilter } from '../../../../ZoeW/src/features/trash';
@@ -53,6 +53,7 @@ const cardMoney = (cls: string) => (card(cls).querySelector('.trash-sum-money') 
 
 beforeEach(() => {
     vi.stubGlobal('IntersectionObserver', FakeIo);
+    firebaseState.isDatabaseInitialized = true;
     uiState.deletedSearchQuery = '';
     uiState.trashReasonFilter = '';
     dataState.exchangeRateRiel = 4000;
@@ -88,6 +89,18 @@ describe('🗑️ ធុងសំរាម ៖ ចុចកាតប្រភេ
             expect(tags()).toHaveLength(8);
         });
     }
+    it('ជួរកំពុងស្តារ ឬលុប ➜ ⏳ ចុចមិនបានទាំង ២ ប៊ូតុង · ជួរផ្សេងនៅចុចបាន', () => {
+        dataState.deletedItems = trashItems(2);
+        mount(<RecentlyDeletedModal />);
+        step(() => { openRecentlyDeletedModal(); });
+        const buttons = () => [...document.querySelectorAll('#deletedTableBody .trash-group-row')].map((row) =>
+            [...row.querySelectorAll<HTMLButtonElement>('.trash-row-actions button')].map((el) => [el.textContent, el.disabled]));
+        const free = [['🔄', false], ['✖️', false]];
+        expect(buttons()).toEqual([free, free]);
+        const view = uiState.trashView as any;
+        step(() => { uiState.trashView = { ...view, rows: view.rows.map((row: any, i: number) => ({ ...row, singleBusy: i === 0 })) }; });
+        expect(buttons()).toEqual([[['⏳', true], ['✖️', true]], free]);
+    });
     it('ចុច «➖ ដក + ត្រឡប់» ➜ តែ «ដក» និង «ត្រឡប់» · ចុចម្តងទៀត ➜ ទាំងអស់', () => {
         dataState.deletedItems = trashItems(8);
         mount(<RecentlyDeletedModal />);
@@ -127,6 +140,25 @@ describe('🗑️ ធុងសំរាម ៖ ចុចកាតប្រភេ
         expect(new Set(tags())).toEqual(new Set(['យករួច', 'លុប']));
         step(() => { card('trash-sum-deducted').click(); });
         expect(new Set(tags())).toEqual(new Set(['ដក', 'ត្រឡប់']));
+    });
+
+    it('A874 · រកតាម Barcode ដែលនៅក្រោម «+N» នៃជួររួម ➜ ជួរបង្ហាញលេខដែលបានរក · លុបពាក្យរក ➜ លំដាប់ដើម', () => {
+        dataState.deletedItems = trashItems(1).flatMap((one: any) => Array.from({ length: 5 }, (_v, i) => (
+            { ...one, id: 'g' + i, deletedAt: 1000 - i, barcodes: [{ ...one.barcodes[0], code: 'GRP' + i }] })));
+        const row = () => document.querySelector('#deletedTableBody .trash-group-row') as HTMLElement;
+        const codes = () => Array.from(row().querySelectorAll('.barcode-tag')).map((el) => el.textContent);
+        const find = (text: string) => step(() => { setFieldValue('deletedSearchInput', text); filterRecentlyDeleted(); });
+        mount(<RecentlyDeletedModal />);
+        step(() => { openRecentlyDeletedModal(); });
+        expect(tags(), 'លក្ខខណ្ឌ ៖ ៥ កញ្ចប់រួមជាជួរតែមួយ').toHaveLength(1);
+        expect(codes()).toEqual(['GRP0', 'GRP1']);
+        find('grp3');
+        expect(codes()).toEqual(['GRP3', 'GRP0']);
+        expect(row().textContent).toContain('+3');
+        find('0' + String(10000000));
+        expect(codes(), 'រកតាមទូរស័ព្ទ មិនប្តូរលំដាប់').toEqual(['GRP0', 'GRP1']);
+        find('');
+        expect(codes()).toEqual(['GRP0', 'GRP1']);
     });
 
     it('ការស្វែងរក + តម្រង ៖ ទាំង ២ អនុវត្ត · រកឃើញតែប្រភេទផ្សេង ➜ សារប្រាប់តម្រង', () => {

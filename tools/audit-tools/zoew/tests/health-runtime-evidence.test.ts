@@ -88,14 +88,19 @@ describe('ភស្តុតាងពិតនៃសុខភាព App', () => 
     });
 
     it('write ថ្មីមិនទាន់ចប់ខណៈ probe រង់ចាំ ➜ មិនអះអាងថាបានរក្សាទុកគ្រប់', async () => {
+        uiState.modalDisplay = { healthCheckModal: 'flex' };
         let finish!: (value: any) => void;
         let pendingWrites = 0;
         (firebaseState.db as any).recoveryState = () => ({ pending: pendingWrites });
         firebaseState.fb.getForHealth = () => new Promise((resolve) => { finish = resolve; });
-        const pending = healthDatabaseLiveRow();
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+        const pending = runHealthCheck();
+        await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
         pendingWrites = 1;
         finish({ val: () => null });
-        expect((await pending).state).toBe('warn');
+        await pending;
+        expect(uiState.healthRows[1].state).toBe('warn');
+        expect(uiState.healthRows[1].detail).toContain('ការសរសេរ 1');
     });
 
     it('Browser online តែគ្មាន server proof ➜ មិនមែនបៃតងអ៊ីនធឺណិត', () => {
@@ -187,11 +192,13 @@ it('watcher ពិតចាប់បាន pending write ហើយផ្លា�
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
     const stop = watchHealthCheck();
     try {
+        await runHealthCheck();
+        expect(uiState.healthRows[1].state).toBe('ok');
         const seq = uiState.healthRunSeq;
         count = 1; firebaseState.touch(); firebaseState.flush();
-        expect(uiState.healthRunSeq).toBeGreaterThan(seq);
-        await vi.advanceTimersByTimeAsync(251);
         expect(uiState.healthRows[1].state).toBe('warn');
         expect(uiState.healthRows[1].detail).toContain('ការសរសេរ 1');
+        await vi.advanceTimersByTimeAsync(2000);
+        expect([uiState.healthRows[1].state, uiState.healthRunSeq]).toEqual(['warn', seq]);
     } finally { stop(); vi.useRealTimers(); }
 });

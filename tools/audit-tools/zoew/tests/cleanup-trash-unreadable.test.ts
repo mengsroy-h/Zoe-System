@@ -209,6 +209,9 @@ beforeEach(() => {
         return read(input, init);
     }));
     vi.stubGlobal('confirm', () => true);
+    // ម៉ោងរង់ចាំខ្លី (ការសម្រាករបស់ `retryAsync()` និង `wait()` ក្នុងឯកសារនេះ) ដើរលឿន ១០០ ដងស្មើគ្នា ⛔ ពិដាន `dbOp` 15 វិ. នៅតាមម៉ោងពិត
+    const pause = globalThis.setTimeout;
+    vi.stubGlobal('setTimeout', (run: () => void, ms = 0, ...rest: unknown[]) => pause(run, ms > 0 && ms < 15000 ? ms / 100 : ms, ...rest as []));
     firebaseState.authGeneration++;
 });
 

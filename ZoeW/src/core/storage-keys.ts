@@ -18,6 +18,7 @@ export const PALM_SIGN_OUTBOX_DB_NAME = 'zoew_palm_sign_outbox_v1';
 export const BIOMETRIC_STORAGE_KEY = 'zoew_biometric_unlock_v1';
 
 export const APP_LOCK_SESSION_KEY = 'zoew_app_unlocked';
+export const APP_LOCK_AWAY_KEY = 'zoew_app_away_v1';
 
 export const NEXT_STEP_SESSION_KEY = 'zoew_next_step_v1';
 
@@ -30,6 +31,8 @@ export const SHEET_IMPORT_STORE_KEY = 'zoew_sheet_import_config';
 export const SHEET_IMPORT_SECRET_SALT = 'zoew_sheet_import_secret_v1';
 
 export const AUTH_STUCK_RECOVERY_FLAG = 'zoe_auth_recovery_attempted';
+
+export const LOGIN_TAB_ONLY_KEY = 'zoew_login_tab_only_v1';
 
 export const CLEANUP_LEGACY_JOURNAL_KEY = 'zoew_cleanup_journal_v1';
 export const CLEANUP_JOURNAL_KEY = 'zoew_cleanup_journal_v2:';

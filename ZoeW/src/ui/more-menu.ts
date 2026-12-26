@@ -37,7 +37,7 @@ export function moreMenuOpenedWidth(): number {
 
 export function moreMenuViewportKey(): string {
     const view = window.visualViewport;
-    return window.innerHeight + ':' + (view ? view.height : '');
+    return window.innerHeight + ':' + (view ? view.height : '') + ':' + uiState.dataPanelSearchFocus;
 }
 
 export function moreMenuOpenedViewport(): string {
@@ -177,6 +177,14 @@ export function filterDataByCustomDate() {
 
     uiState.currentFilterMode = 'custom';
     uiState.customFilterDate = val;
+
+    applyCurrentFilter();
+}
+
+export function restoreDateFilter(mode, date) {
+    if (uiState.currentFilterMode === mode && uiState.customFilterDate === date) return;
+    uiState.currentFilterMode = mode;
+    uiState.customFilterDate = date;
 
     applyCurrentFilter();
 }

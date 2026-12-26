@@ -931,11 +931,16 @@ export async function executeRestoreItem() {
             return;
         }
         const alreadyRestored = !!(error && (error.message === 'ALREADY_RESTORED' || error.message === 'RESTORE_CLAIM_LOST'));
+        const waitText = error && {
+            RESTORE_IN_PROGRESS: '⏳ ឧបករណ៍ផ្សេងកំពុងស្តារកញ្ចប់នេះ — សូមរង់ចាំ។ ក្រោយ 2 នាទីនៅមិនទាន់ចប់ ➜ សូមចុច ⏳🔄 ក្នុង 🗑️ ម្តងទៀត។',
+            ROW_OPERATION_BUSY: '⏳ បញ្ជីរបស់លេខទូរស័ព្ទនេះកំពុងបញ្ចូលកញ្ចប់ ឬផ្ទៀងប្រាក់ — សូមរង់ចាំបន្តិច រួចស្តារម្តងទៀត។',
+            RESTORE_TARGET_CHANGED: '⏳ បញ្ជីរបស់លេខទូរស័ព្ទនេះទើបប្តូរពីឧបករណ៍ផ្សេង — សូមស្តារម្តងទៀត។'
+        }[error.message];
         if (alreadyRestored || error && error.message === 'RESTORE_IN_PROGRESS') {
             activeRestoreClaims.delete(restoredId);
             try { saveRestoreClaim(restoredId, null); } catch (e) {}
         }
-        if (!alreadyRestored) {
+        if (!alreadyRestored && !waitText) {
             console.error("Restore failed: ", restoredId, error);
             if (window.ZoeErrors) ZoeErrors.capture(error, { zone: 'money', context: "Restore failed: " });
         }
@@ -953,6 +958,8 @@ export async function executeRestoreItem() {
         }
         if (alreadyRestored) {
             showToast("⚠️ ទិន្នន័យនេះត្រូវបានស្តារ ឬលុបចោលរួចហើយពី device ផ្សេង! ស្ថានភាពត្រូវបានធ្វើបច្ចុប្បន្នភាពវិញ។");
+        } else if (waitText) {
+            showToast(waitText);
         } else {
             showToast("❌ ស្តារទិន្នន័យបរាជ័យ! ទិន្នន័យនៅរក្សាទុកដោយសុវត្ថិភាព ហើយអាចសាកល្បងម្តងទៀតបាន។\n\nមូលហេតុ: " + (storageRefused(error) ? STORAGE_FULL_TEXT : error && error.message ? error.message : error));
         }

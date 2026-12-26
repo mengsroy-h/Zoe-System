@@ -14,14 +14,17 @@ jobs:
     timeout-minutes: 24
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 8
       matrix:
         include:
           - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_ONLY=restore~kept' }
           - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_ONLY=restore~kept' }
-          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_ONLY=restore~removed' }
-          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_ONLY=restore~removed' }
-          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=restore~kept' }
+          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_ONLY=restore~open' }
+          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_ONLY=restore~open' }
+          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_ONLY=restore~removed~stopped~at~the~money' }
+          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_ONLY=restore~removed~stopped~at~the~money' }
+          - { lab: closetwo, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_ONLY=restore~removed~stopped~at~the~count' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=restore~open' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

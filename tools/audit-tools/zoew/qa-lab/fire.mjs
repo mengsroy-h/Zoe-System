@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEV, slowCpu } from './kit.mjs';
-import { browserOf, signIn, sleep } from './world.mjs';
+import { PLAIN_CAMERA, browserOf, signIn, sleep } from './world.mjs';
 import { LICENSE_STUB } from '../scripts/fake-firebase.mjs';
 import { termsSeed } from '../scripts/terms-seed.mjs';
 
@@ -90,7 +90,7 @@ export async function fireDevice(devName, { user = 'sokha', dark = false, storag
     await ctx.addInitScript(`(() => { const s = ${JSON.stringify(seed)}; for (const k in s) if (window.localStorage.getItem(k) === null) window.localStorage.setItem(k, s[k]); })();`);
     if (d.standalone !== undefined) await ctx.addInitScript(`Object.defineProperty(navigator, 'standalone', { value: ${d.standalone}, configurable: true });`);
     if (d.touch) await ctx.addInitScript(`Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });` + (d.mac ? `Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });` : ''));
-    if (init) await ctx.addInitScript(init);
+    if (init) await ctx.addInitScript(init); if (d.b === 'webkit' && !String(init || '').includes('__cam')) await ctx.addInitScript(PLAIN_CAMERA);
     if (prepare) await prepare(ctx, s);
     await watchFunctions(page, d.b); await page.goto(fire.origin + '/', { waitUntil: 'load' });
     if (d.b === 'webkit') await page.addStyleTag({ content: '.modal, .modal::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }' });

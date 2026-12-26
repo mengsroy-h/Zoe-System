@@ -75,6 +75,8 @@ export interface BackendRecoveryState {
     recovering: boolean;
     pending: number;
     pendingSince?: number | null;
+    deferred?: boolean;
+    external?: number;
 }
 
 export interface BackendDatabaseFeatures {

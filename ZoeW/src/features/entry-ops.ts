@@ -143,7 +143,7 @@ export async function saveEditedPhone() {
         const phonePickupContext = phonePickupKeys.length ? await phonePickupJournal.prepare(item.scanDate || getFormattedDate(), phonePickupKeys, true) : null;
         const windowStays = viewState.editPhoneBusy === saving && modalIsOpen('editPhoneModal');
         if (viewState.editPhoneBusy === saving) viewState.editPhoneBusy = null;
-        if (!phoneSaveIsCurrent() || phonePickupKeys.length && (!phonePickupContext || !phonePickupJournal.start())) { phonePickupJournal.release(); return false; }
+        if (!phoneSaveIsCurrent() || phonePickupKeys.length && (!phonePickupContext || !phonePickupJournal.startPhoneMove(getPickupPhoneKey({ ...item, phone: newPhone })))) { phonePickupJournal.release(); return false; }
         const prevPhone = item.phone;
         const patchFields: any = { phone: newPhone };
         const previousFields: any = { phone: prevPhone };
@@ -184,6 +184,7 @@ export async function saveEditedPhone() {
             pickupMoved = healPickupKeysLeftRow(item.id, reapplyPickupMarks(pickupMoved || { context: phonePickupContext }, closedPickupMarks(serverPickupSource), pickupDate, true));
             phonePickupJournal.note(pickupMoved);
         };
+        let phoneNotApplied = false;
         const settlePhoneSave = async (saved) => {
             if (!phoneSaveIsCurrent()) { phonePickupJournal.release(); return; }
             if (saved) {
@@ -197,7 +198,7 @@ export async function saveEditedPhone() {
                 if (phoneSaveIsCurrent()) showToast(pickupSaved ? '✅ កែប្រែលេខទូរស័ព្ទ និងរក្សាទុកទៅ Firebase រួចរាល់!' : '⏳ កែលេខទូរស័ព្ទរួច — ស្ថិតិយកនៅរង់ចាំផ្ទៀងផ្ទាត់។');
             } else {
                 revertPickupRefMove();
-                await phonePickupJournal.finish();
+                await phonePickupJournal.finish(phoneNotApplied || undefined);
                 updateRecentPhonesList();
                 applyCurrentFilter();
             }
@@ -205,7 +206,7 @@ export async function saveEditedPhone() {
         const phoneSavePromise = patchHistoryItemFields(item, patchFields, previousFields, (serverItem) => {
             serverPickupSource = serverItem;
             serverPickupKey = getPickupPhoneKey(serverItem);
-        }, { onLateSettled: settlePhoneSave }).then(async (saved) => {
+        }, { onLateSettled: settlePhoneSave, onNotApplied: () => { phoneNotApplied = phonePickupJournal.cancel(); } }).then(async (saved) => {
             if (!phoneSaveIsCurrent()) return false;
             if (saved !== 'pending') await settlePhoneSave(saved);
             return saved;

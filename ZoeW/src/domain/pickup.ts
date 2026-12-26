@@ -1118,8 +1118,8 @@ export function pickupIntentTracker(isCurrent, itemId?, kind?) {
     let everProposed = false;
     let closeClock = null;
     let pinnedCloseAt = 0;
-    const start = (closePlan?) => {
-        const saved = !!context && isCurrent() && patchPickupJournalEntry(intent, { stage: 'started', ...(closePlan ? { closePlan } : {}) });
+    const start = (closePlan?, phoneKey?: string) => {
+        const saved = !!context && isCurrent() && patchPickupJournalEntry(intent, { stage: 'started', ...(closePlan ? { closePlan } : {}), ...(phoneKey ? { phoneKey } : {}) });
         if (!saved) admissionFailed = true;
         return saved;
     };
@@ -1210,6 +1210,7 @@ export function pickupIntentTracker(isCurrent, itemId?, kind?) {
             }
         },
         start,
+        startPhoneMove: (phoneKey: string) => start(null, phoneKey),
         bindRestore: (consumption, finalization, item, keys) => {
             const entry = readPickupJournal().find(candidate => candidate.id === intent);
             if (!isCurrent() || !pickupContextIsCurrent(context) || !entry || entry.owner !== pickupPageOwner || entry.item !== item?.id || entry.date !== item?.scanDate) return false;
@@ -1376,6 +1377,7 @@ function pickupKeyInFlight(entry, truth, presentKeys, ended) {
 }
 
 export const PICKUP_KEY_INFLIGHT_HOLD_MS = 30 * 60 * 1000;
+export const PICKUP_PHONE_HOLD_MS = 2 * 60 * 1000;
 
 export function pickupServerStampValid(value) {
     return Number.isSafeInteger(value) && value > 0;
@@ -1386,14 +1388,22 @@ function pickupServerStampNow() {
     return bounds ? Math.ceil(bounds.upperMs) : 0;
 }
 
-function pickupInFlightHoldExpired(entry) {
+function pickupInFlightHoldExpired(entry, holdMs = PICKUP_KEY_INFLIGHT_HOLD_MS) {
     const bounds = getServerClockBounds();
     if (!bounds) return false;
     if (!pickupServerStampValid(entry.serverAt) || entry.serverAt > bounds.upperMs) {
         patchPickupJournalEntry(entry.id, { serverAt: Math.ceil(bounds.upperMs) });
         return false;
     }
-    return bounds.lowerMs - entry.serverAt >= PICKUP_KEY_INFLIGHT_HOLD_MS;
+    return bounds.lowerMs - entry.serverAt >= holdMs;
+}
+
+function pickupPhoneMoveKnown(entry, truth) {
+    const item = truth.history.find((row) => row.id === entry.item);
+    if (item && entry.phoneKey !== undefined && getPickupPhoneKey(item) === entry.phoneKey) return true;
+    const writes = firebaseState.fb.recoveryState?.(firebaseState.db);
+    return !(writes && (writes.blocked || writes.recovering || writes.deferred || writes.external || writes.pending))
+        && pickupInFlightHoldExpired(entry, PICKUP_PHONE_HOLD_MS);
 }
 
 function notePickupInFlightExpired(entry) {
@@ -1516,6 +1526,10 @@ export async function resumePickupIntents() {
                         ...(proven.some((key) => !stored.allowedAddKeys.includes(key)) ? { pickupDone: false } : {}) })) {
                         stored = readPickupJournal().find((e) => e.id === entry.id);
                     }
+                }
+                if (stored && !restore && !resetChanged && stored.existingOnly === true && stored.closePlan === undefined && stored.transitionKnown !== true
+                    && pickupPhoneMoveKnown(stored, truth) && patchPickupJournalEntry(stored.id, { transitionKnown: true })) {
+                    stored = readPickupJournal().find((e) => e.id === entry.id);
                 }
                 if (!resumeIsCurrent() || !stored) return;
                 const planned = !restore && !foreignSatisfied && pickupClosePlanValid(stored);

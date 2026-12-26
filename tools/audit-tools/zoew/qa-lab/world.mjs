@@ -114,7 +114,7 @@ export const blobStore = {
     async get(k) { const e = blobs.get(k); return e ? e.value : null; },
     async set(k, value, o) { const e = blobs.get(k); if (o && o.onlyIfMatch && (!e || e.etag !== o.onlyIfMatch)) return { modified: false }; if (o && o.onlyIfNew && e) return { modified: false }; const t = '"e' + (++etag) + '"'; blobs.set(k, { value, etag: t, metadata: { ...((o && o.metadata) || {}) } }); return { modified: true, etag: t }; },
     async delete(k) { blobs.delete(k); },
-    /* time goes by for what lies in the store (the Sign journal waits 15 minutes before a new start) */
+    /* time goes by for what lies in the store (the Sign journal waits 15 minutes before a new start). The 90 s lease lies inside the sealed value and is NOT moved: a lab waits ≥ 95 s after the last request */
     age(ms, prefix = 'palm-sign-v1/') { let n = 0; for (const [k, e] of blobs) if (k.startsWith(prefix) && e.metadata && Number.isFinite(e.metadata.at)) { e.metadata.at -= ms; n++; } return n; }
 };
 const BLOB_CONTEXT = Buffer.from(JSON.stringify({ url: 'https://blobs.netlify.test', token: 't' })).toString('base64');

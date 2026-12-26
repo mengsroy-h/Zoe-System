@@ -1008,6 +1008,105 @@ describe('ជួរ «📥» ៖ ការចូលជួរ · បណ្តា�
         expect(scanQueueState.rows.map((r) => r.code)).toEqual([A1]);
     });
 
+    describe('A975 ៖ ស្កេនមុនមានអ្នកចូលប្រព័ន្ធ (Firebase SDK មិនទាន់មក) ➜ ជួរនៅក្នុងឧបករណ៍', () => {
+        const B1 = '7711B00000001', B2 = '7711B00000002';
+        const lists = () => Object.fromEntries((JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY) || '{"queues":[]}').queues as any[]).map((q) => [q.uid || '(គ្មានអ្នកចូល)', q.codes]));
+        const nobody = () => { firebaseState.auth = null; firebaseState.db = null; firebaseState.authGeneration++; };
+        const pageReloads = () => { resetScanQueue(); restoreScanQueue(); };
+        const shown = () => scanQueueState.rows.map((r) => r.code);
+
+        it('⛔ ទំព័រផ្ទុកឡើងវិញ ➜ លេខនៅក្នុងជួរ · ចូលប្រព័ន្ធ ➜ ចូលជួររបស់អ្នកនោះម្ដងគត់ · ដកចេញហើយមិនត្រឡប់មកវិញ', () => {
+            enqueueScannedBarcode(B1);
+            nobody();
+            pageReloads();
+            expect(shown(), 'ជួររបស់គណនីមិនបង្ហាញពេលគ្មានអ្នកចូល').toEqual([]);
+            enqueueScannedBarcode(A1);
+            enqueueScannedBarcode(A2);
+            expect(lists()).toEqual({ 'queue-owner': [B1], '(គ្មានអ្នកចូល)': [A1, A2] });
+            pageReloads();
+            expect(shown()).toEqual([A1, A2]);
+            removeScanQueueRow(A2);
+            expect(lists()['(គ្មានអ្នកចូល)']).toEqual([A1]);
+            enqueueScannedBarcode(A3);
+            resetScanQueue();
+            signInAs('queue-owner');
+            restoreScanQueue();
+            expect(shown()).toEqual([B1, A1, A3]);
+            expect(lists()).toEqual({ 'queue-owner': [B1, A1, A3] });
+            removeScanQueueRow(A1);
+            pageReloads();
+            expect(shown()).toEqual([B1, A3]);
+            signInAs('other-account');
+            restoreScanQueue();
+            expect(shown()).toEqual([]);
+        });
+
+        it('ចូលប្រព័ន្ធដោយគ្មានការផ្ទុកទំព័រឡើងវិញ ➜ លេខចូលជួរ ហើយបញ្ជីគ្មានអ្នកចូលទទេ', () => {
+            nobody();
+            enqueueScannedBarcodes([A1, A2]);
+            signInAs('queue-owner');
+            restoreScanQueue();
+            expect(shown()).toEqual([A1, A2]);
+            expect(lists()).toEqual({ 'queue-owner': [A1, A2] });
+        });
+
+        it('⛔ គ្មានអ្នកចូល ➜ មិនសួរ Lookup (លេខទូរស័ព្ទភ្ញៀវមិនលេច · គ្មានផ្ទាំង PIN) · ចូលប្រព័ន្ធ ➜ សួរម្ដងគត់', async () => {
+            upstream = { [A1]: { billCode: A1, consigneeMobile: '081000101', agentAmount: 1 } };
+            nobody();
+            enqueueScannedBarcode(A1);
+            await settle();
+            pageReloads();
+            await settle();
+            expect(functionCalls).toHaveLength(0);
+            expect(row(A1)).toMatchObject({ state: 'wait', phone: '' });
+            lookupConfig({ headerName: 'x-key', headerValue: '', headerValueEnc: 'locked' });
+            pageReloads();
+            await settle();
+            expect(scanQueueState.locked).toBe(false);
+            expect(uiState.modalStack).toEqual([]);
+            lookupConfig();
+            signInAs('queue-owner');
+            restoreScanQueue();
+            await settle();
+            expect(row(A1)).toMatchObject({ state: 'found', phone: '081000101' });
+            expect(functionCalls).toHaveLength(1);
+        });
+
+        it('ហាង ២ មាន Barcode ដដែល ➜ បញ្ជីគ្មានអ្នកចូលរបស់ហាងមួយមិនប៉ះពេលធ្វើការក្នុងហាងមួយទៀត', () => {
+            signInAs('someone', 'https://other-shop.firebaseio.com');
+            nobody();
+            resetScanQueue();
+            enqueueScannedBarcodes([A1, A2]);
+            resetScanQueue();
+            signInAs('queue-owner');
+            restoreScanQueue();
+            expect(shown()).toEqual([]);
+            enqueueScannedBarcode(A1);
+            expect(lists()).toEqual({ 'queue-owner': [A1], '(គ្មានអ្នកចូល)': [A1, A2] });
+        });
+
+        it('ជួរពេញ ➜ លេខដែលមិនចូលនៅក្នុងឧបករណ៍ · ហាងផ្សេងមិនទទួលលេខរបស់ហាងនេះ', () => {
+            const many = Array.from({ length: SCAN_QUEUE_MAX - 1 }, (_, i) => '7711E' + String(i).padStart(8, '0'));
+            enqueueScannedBarcodes(many);
+            nobody();
+            resetScanQueue();
+            enqueueScannedBarcodes([A1, A2, B2]);
+            resetScanQueue();
+            signInAs('queue-owner', 'https://other-shop.firebaseio.com');
+            restoreScanQueue();
+            expect(shown()).toEqual([]);
+            signInAs('queue-owner');
+            restoreScanQueue();
+            expect(shown()).toEqual([...many, A1]);
+            expect(lists()['(គ្មានអ្នកចូល)']).toEqual([A2, B2]);
+            removeScanQueueRow(many[0]);
+            removeScanQueueRow(many[1]);
+            pageReloads();
+            expect(shown().slice(-3)).toEqual([A1, A2, B2]);
+            expect(Object.keys(lists())).not.toContain('(គ្មានអ្នកចូល)');
+        });
+    });
+
     describe('A897 ៖ App បើកក្នុងផ្ទាំង browser ២ (ជួររួមគ្នាក្នុងឧបករណ៍)', () => {
         const B1 = '7711B00000001', B2 = '7711B00000002';
         const saved = (): string[] => (JSON.parse(appLocalStore.getItem(SCAN_QUEUE_KEY) || '{"queues":[]}').queues.find((q: any) => q.uid === 'queue-owner') || { codes: [] }).codes;

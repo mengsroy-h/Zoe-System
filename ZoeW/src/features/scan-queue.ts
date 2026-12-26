@@ -126,9 +126,11 @@ function savedQueues(): { shop: string; uid: string; codes: unknown[] }[] {
 
 function persistScanQueue() {
     const o = owner;
-    if (!o || !o.shop || !o.uid) return;
-    const others = savedQueues().filter((q) => !(q.uid === o.uid && sameShop(q.shop, o.shop)));
+    if (!o || !o.shop) return;
     const mine = new Set(entries.map((e) => e.key));
+    const others = savedQueues().filter((q) => !(q.uid === o.uid && sameShop(q.shop, o.shop)))
+        .map((q) => (q.uid || !sameShop(q.shop, o.shop) ? q : { ...q, codes: q.codes.filter((code) => !mine.has(String(code).toUpperCase())) }))
+        .filter((q) => q.codes.length);
     const otherTabs = storedCodes(o).filter((code) => !mine.has(code.toUpperCase()) && !savedKeys.has(code.toUpperCase()));
     const codes = [...entries.map((e) => e.code), ...otherTabs];
     const queues = codes.length ? [{ shop: o.shop, uid: o.uid, codes }, ...others] : others;
@@ -149,7 +151,7 @@ function newEntry(code: string): QueueEntry {
 }
 
 function storedCodes(o: QueueOwner): string[] {
-    if (!o.shop || !o.uid) return [];
+    if (!o.shop) return [];
     const saved = savedQueues().find((q) => q.uid === o.uid && sameShop(q.shop, o.shop));
     if (!saved) return [];
     const seen = new Set<string>();
@@ -184,7 +186,8 @@ function adoptOwner() {
         owner = next;
         savedKeys = new Set();
         const codes = storedCodes(next).slice(0, SCAN_QUEUE_MAX);
-        kept.forEach((code) => { if (codes.length < SCAN_QUEUE_MAX && !codes.some((c) => c.toUpperCase() === code.toUpperCase())) codes.push(code); });
+        const unowned = next.uid ? storedCodes({ ...next, uid: '' }) : [];
+        [...unowned, ...kept].forEach((code) => { if (codes.length < SCAN_QUEUE_MAX && !codes.some((c) => c.toUpperCase() === code.toUpperCase())) codes.push(code); });
         entries = codes.map(newEntry);
     } else {
         owner = next;
@@ -197,7 +200,7 @@ function adoptOwner() {
 }
 
 export function restoreScanQueue() {
-    if (!firebaseState.auth?.currentUser) return;
+    if (!firebaseState.auth?.currentUser && !storedCodes(liveOwner()).length) return;
     adoptOwner();
     dropUsedEntries();
     pumpScanQueueLookups();
@@ -428,7 +431,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
 
 export function pumpScanQueueLookups() {
     stopPumpTimer();
-    if (!ownerIsLive(owner) || !scanQueueActive()) return;
+    if (!ownerIsLive(owner) || !owner?.uid || !scanQueueActive()) return;
     if ((navigator.onLine as boolean) === false) {
         if (entries.some((e) => e.state === 'wait' || e.state === 'retry')) pumpTimer = setTimeout(pumpScanQueueLookups, SCAN_QUEUE_OFFLINE_RECHECK_MS);
         return;

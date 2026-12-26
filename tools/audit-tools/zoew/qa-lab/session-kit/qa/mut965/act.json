@@ -1,0 +1,1 @@
+[["no gate", "if (WRITE_ACTIONS.has(name) && writeLocked()) return;", ""], ["every action", "if (WRITE_ACTIONS.has(name) && writeLocked()) return;", "if (writeLocked()) return;"]]

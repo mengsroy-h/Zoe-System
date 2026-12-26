@@ -1,0 +1,1 @@
+[["round not awaited", "    if (state) await state.round();\n", "    if (state) void state.round();\n"], ["no round", "    if (state) await state.round();\n", ""], ["round of another moment", "round: () => recovery, owes", "round: () => Promise.resolve(), owes"]]

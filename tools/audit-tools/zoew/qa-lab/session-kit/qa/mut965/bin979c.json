@@ -1,0 +1,5 @@
+[
+ ["false without an answer", "if (current() && out.body?.barcode === job.code && out.body?.ztoClosed === true) signed = true;", "signed = signed || current() && out.body?.barcode === job.code && out.body?.ztoClosed === true;"],
+ ["another barcode's answer counts", "if (current() && out.body?.barcode === job.code && out.body?.ztoClosed === true) signed = true;", "if (current() && out.body?.ztoClosed === true) signed = true;"],
+ ["an answer after a change counts", "if (current() && out.body?.barcode === job.code && out.body?.ztoClosed === true) signed = true;", "if (out.body?.barcode === job.code && out.body?.ztoClosed === true) signed = true;"]
+]

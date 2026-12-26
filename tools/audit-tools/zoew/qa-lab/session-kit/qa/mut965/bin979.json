@@ -1,0 +1,7 @@
+[
+ ["remove not known", ": item.trashReason === 'remove' ? 'remove' : '';", ": '';"],
+ ["returned not known", "item.trashReason === 'returned' ? 'abandon' : item", "item"],
+ ["pickup not known", "return item.trashReason === 'pickup' ? 'close' : item", "return item"],
+ ["any id", "!!partialTrashReason(item) && item.id === cleanupPartialTrashId(job.itemId, partialTrashReason(item), item))", "!!partialTrashReason(item))"],
+ ["reason not kept apart", "item.trashReason === 'remove' ? 'remove' : ''", "item.trashReason === 'remove' ? 'close' : ''"]
+]

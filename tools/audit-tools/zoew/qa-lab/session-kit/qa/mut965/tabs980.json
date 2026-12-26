@@ -1,0 +1,1 @@
+[["tabs: empty strip", "{v.rows.length + v.recoveryRows.length > 0 ? <div", "{true ? <div"], ["tabs: «none waits» beside unreadable jobs", "!rows.length && !v.unreadable", "!rows.length"]]

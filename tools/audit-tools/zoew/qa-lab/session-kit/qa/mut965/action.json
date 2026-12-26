@@ -1,0 +1,1 @@
+[["direct scan not asked", "if (!toQueue && writeLocked(", "if (false && writeLocked("], ["queue asked too", "if (!toQueue && writeLocked(", "if (writeLocked("]]

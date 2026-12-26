@@ -1,0 +1,1 @@
+[["every owner", "if (owner === 'rate') void", "void"], ["nobody told", "if (owner === 'rate') void reportUnsavedRate(ops[0].v);", ""], ["status not drawn", "    renderConnectionStatus();\n", ""]]

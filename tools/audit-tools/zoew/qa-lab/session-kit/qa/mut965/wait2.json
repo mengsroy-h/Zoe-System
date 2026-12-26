@@ -1,0 +1,1 @@
+[["corrupt is judged", "const handled = (record) => record.corrupt || pendingScanIsCurrent", "const handled = (record) => pendingScanIsCurrent"], ["active scan is judged", "record.corrupt || pendingScanIsCurrent(activeScans.get(record.id)) || pendingScanIsLive(record.id)\n        ||", "record.corrupt || pendingScanIsLive(record.id)\n        ||"]]

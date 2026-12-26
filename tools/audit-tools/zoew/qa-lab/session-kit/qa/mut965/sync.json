@@ -1,0 +1,1 @@
+[["warns before the end", "    } else warnPendingScans();\n", "    }\n    warnPendingScans();\n"], ["never warns at a sync", "    } else warnPendingScans();\n", "    }\n"]]

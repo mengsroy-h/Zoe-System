@@ -1,0 +1,6 @@
+[
+ ["rejected left out", ", 'blocked', 'rejected']", ", 'blocked']"],
+ ["signed may restart", ", 'blocked', 'rejected']", ", 'blocked', 'rejected', 'signed']"],
+ ["cancelled may restart", ", 'blocked', 'rejected']", ", 'blocked', 'rejected', 'cancelled']"],
+ ["closed-observed may restart", ", 'blocked', 'rejected']", ", 'blocked', 'rejected', 'closed-observed']"]
+]

@@ -1,0 +1,1 @@
+[["Firebase report not wired", "nextFb.setConnectionFlowReporter(noteWriteRecovery)", "nextFb.setConnectionFlowReporter(renderConnectionStatus)"], ["Supabase report not wired", "onWriteRecovery: noteWriteRecovery,", "onWriteRecovery: () => renderConnectionStatus(),"], ["Supabase owners not wired", "        unprovenWrite: unprovenWriteOwner,\n", ""]]

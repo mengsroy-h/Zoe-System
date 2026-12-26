@@ -1,0 +1,8 @@
+[
+ ["badge not settled", "dismissed: settled || !unverifiedOpen", "dismissed: !unverifiedOpen"],
+ ["parcel not asked", "job.signedCleanupConfirmed === true && retainedParcelCurrent(job);", "job.signedCleanupConfirmed === true;"],
+ ["not signed is settled too", "const settled = !unverifiedOpen && job.signedCleanupConfirmed === true && retainedParcelCurrent(job);", "const settled = !unverifiedOpen && retainedParcelCurrent(job);"],
+ ["open is settled too", "const settled = !unverifiedOpen && job", "const settled = job"],
+ ["old text stays", "settled && job.message === UNVERIFIED_OPEN_SIGN_TEXT ? SIGNED_RETAINED_TEXT : job.message", "job.message"],
+ ["every settled text replaced", "settled && job.message === UNVERIFIED_OPEN_SIGN_TEXT ? SIGNED_RETAINED_TEXT : job.message", "settled ? SIGNED_RETAINED_TEXT : job.message"]
+]

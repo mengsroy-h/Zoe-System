@@ -1,0 +1,1 @@
+[["box: unchecked code says «checking»", "    if (!v.checked[code] && !v.checking) return", "    if (false) return"], ["box: says «press» while it checks", "!v.checked[code] && !v.checking", "!v.checked[code]"]]

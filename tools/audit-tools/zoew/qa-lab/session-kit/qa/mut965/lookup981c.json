@@ -1,0 +1,1 @@
+[["cfg: not tried when the tab changes", "    viewState.lookupMode = mode;\n    void checkStoredLookupSecret();", "    viewState.lookupMode = mode;"]]

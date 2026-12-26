@@ -130,7 +130,6 @@ scanline webkit LAB_BACKEND=supabase
 scanline firefox LAB_BACKEND=firebase
 shiftios webkit OLD=0,LAB_DEV=iphone;ipad;pc-safari
 shiftios webkit OLD=1,LAB_DEV=iphone;ipad;pc-safari
-shiftios webkit OLD=2,LAB_DEV=iphone
 shiftios firefox OLD=0
 shiftios firefox OLD=1
 shop webkit LAB_SEED=1

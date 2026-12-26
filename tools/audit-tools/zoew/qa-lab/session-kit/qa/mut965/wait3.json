@@ -1,0 +1,1 @@
+[["other pages only", "const unsent = unsentScans.has(base.id) || scanNeverSent(handle, base);", "const unsent = scanNeverSent(handle, base);"]]

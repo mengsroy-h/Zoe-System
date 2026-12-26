@@ -1,0 +1,192 @@
+[
+[
+"401 no longer ends the session",
+"if (status === 401) return true;",
+"if (status === 401) return false;"
+],
+[
+"5xx refresh counted as final",
+"if (status < 400 || status >= 500 || SB_REFRESH",
+"if (status < 400 || SB_REFRESH"
+],
+[
+"passing list ignored",
+"|| SB_REFRESH_PASSING_STATUSES.indexOf(status) !== -1) return false;",
+") return false;"
+],
+[
+"402 not passing",
+"= [402, 408, 409, 425, 429];",
+"= [408, 409, 425, 429];"
+],
+[
+"408 not passing",
+"= [402, 408, 409, 425, 429];",
+"= [402, 409, 425, 429];"
+],
+[
+"409 not passing",
+"= [402, 408, 409, 425, 429];",
+"= [402, 408, 425, 429];"
+],
+[
+"425 not passing",
+"= [402, 408, 409, 425, 429];",
+"= [402, 408, 409, 429];"
+],
+[
+"429 not passing",
+"= [402, 408, 409, 425, 429];",
+"= [402, 408, 409, 425];"
+],
+[
+"no mark needed",
+"return !!body && [body.error_code",
+"return true || !!body && [body.error_code"
+],
+[
+"never final by mark",
+"return !!body && [body.error_code, body.code",
+"return false && [body.error_code, body.code"
+],
+[
+"error_code not read",
+"[body.error_code, body.code, body.error, body.msg]",
+"[body.code, body.error, body.msg]"
+],
+[
+"code not read",
+"[body.error_code, body.code, body.error, body.msg]",
+"[body.error_code, body.error, body.msg]"
+],
+[
+"error not read",
+"[body.error_code, body.code, body.error, body.msg]",
+"[body.error_code, body.code, body.msg]"
+],
+[
+"msg not read",
+"[body.error_code, body.code, body.error, body.msg]",
+"[body.error_code, body.code, body.error]"
+],
+[
+"message counts as a mark",
+"[body.error_code, body.code, body.error, body.msg]",
+"[body.error_code, body.code, body.error, body.msg, body.message]"
+],
+[
+"mark of any type",
+"typeof mark === 'string' && !!mark",
+"!!mark"
+],
+[
+"soften also sign-in",
+"|| url.indexOf('grant_type=refresh_token') === -1) return res;",
+") return res;"
+],
+[
+"soften nothing",
+"if (!res || res.ok || url.indexOf('/auth/v1/token')",
+"if (true || !res || res.ok || url.indexOf('/auth/v1/token')"
+],
+[
+"soften answer 500 instead of 503",
+": { status: 503, statusText: 'Service Unavailable', headers: res.headers }));",
+": { status: 500, statusText: 'Service Unavailable', headers: res.headers }));"
+],
+[
+"database code ignored",
+"if (SB_DATABASE_ERROR_CODE.test(code)) return null;",
+""
+],
+[
+"PGRST not a database code",
+"/^(?:PGRST[0-9A-Z]+|[0-9A-Z]{5})$/",
+"/^(?:[0-9A-Z]{5})$/"
+],
+[
+"SQLSTATE not a database code",
+"/^(?:PGRST[0-9A-Z]+|[0-9A-Z]{5})$/",
+"/^(?:PGRST[0-9A-Z]+)$/"
+],
+[
+"code pattern not anchored",
+"/^(?:PGRST[0-9A-Z]+|[0-9A-Z]{5})$/",
+"/(?:PGRST[0-9A-Z]+|[0-9A-Z]{5})/"
+],
+[
+"500 final",
+"return status >= 500 || status === 403",
+"return status > 501 || status === 403"
+],
+[
+"403 final",
+"return status >= 500 || status === 403 || status === 408",
+"return status >= 500 || status === 408"
+],
+[
+"408 final",
+"return status >= 500 || status === 403 || status === 408",
+"return status >= 500 || status === 403"
+],
+[
+"408/403/500 unsent",
+"? new SbNetworkError('HTTP ' + status) : null;",
+"? new SbNetworkError('HTTP ' + status, true) : null;"
+],
+[
+"404 uncertain",
+"status === 403 || status === 408 ?",
+"status === 403 || status === 404 || status === 408 ?"
+],
+[
+"front door not asked in rpc",
+"if (frontDoor) throw frontDoor;",
+""
+],
+[
+"57014 final",
+"if (res.status === 500 && err.code === '57014') throw new SbNetworkError('HTTP 500 57014');",
+""
+],
+[
+"402 uncertain",
+"if (status === 402 || status === 429 || status === 540) return new SbNetworkError('HTTP ' + status, true);",
+"if (status === 429 || status === 540) return new SbNetworkError('HTTP ' + status, true);\n    if (status === 402) return new SbNetworkError('HTTP ' + status);"
+],
+[
+"429 uncertain",
+"if (status === 402 || status === 429 || status === 540) return new SbNetworkError('HTTP ' + status, true);",
+"if (status === 402 || status === 540) return new SbNetworkError('HTTP ' + status, true);\n    if (status === 429) return new SbNetworkError('HTTP ' + status);"
+],
+[
+"540 uncertain",
+"if (status === 402 || status === 429 || status === 540) return new SbNetworkError('HTTP ' + status, true);",
+"if (status === 402 || status === 429) return new SbNetworkError('HTTP ' + status, true);"
+],
+[
+"402 final",
+"if (status === 402 || status === 429 || status === 540) return new SbNetworkError('HTTP ' + status, true);",
+"if (status === 429 || status === 540) return new SbNetworkError('HTTP ' + status, true);"
+],
+[
+"429 final",
+"if (status === 402 || status === 429 || status === 540) return new SbNetworkError('HTTP ' + status, true);",
+"if (status === 402 || status === 540) return new SbNetworkError('HTTP ' + status, true);"
+],
+[
+"gateway statuses unsent",
+"if (sbStatusIsGateway(status)) return new SbNetworkError('HTTP ' + status);",
+"if (sbStatusIsGateway(status)) return new SbNetworkError('HTTP ' + status, true);"
+],
+[
+"gateway line gone",
+"if (sbStatusIsGateway(status)) return new SbNetworkError('HTTP ' + status);",
+""
+],
+[
+"all >=500 unsent",
+"? new SbNetworkError('HTTP ' + status) : null;",
+"? new SbNetworkError('HTTP ' + status, status >= 500) : null;"
+]
+]

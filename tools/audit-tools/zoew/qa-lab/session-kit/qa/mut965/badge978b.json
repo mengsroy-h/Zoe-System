@@ -1,0 +1,1 @@
+[["every settled text replaced", "settled && job.message === UNVERIFIED_OPEN_SIGN_TEXT ? SIGNED_RETAINED_TEXT : job.message", "settled ? SIGNED_RETAINED_TEXT : job.message"]]

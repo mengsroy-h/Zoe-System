@@ -1,0 +1,1 @@
+[["batch while locked", "    if (!scanQueueActive() && writeLocked()) return;\n", ""], ["batch into the queue asked too", "    if (!scanQueueActive() && writeLocked()) return;\n", "    if (writeLocked()) return;\n"]]

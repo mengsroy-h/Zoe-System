@@ -4,7 +4,7 @@
 # Every step can be repeated. It only reads GitHub, npm, nodejs.org and the Ubuntu mirror; it pushes nothing.
 set -u; S=${1:?give an absolute scratch directory}; K=$(cd "$(dirname "$0")" && pwd); R=$(git rev-parse --show-toplevel) || exit 1
 PRB=claude/qa-second-pass; OLD=/tmp/claude-0/s/055719161725/scratchpad; mkdir -p "$S"; say() { echo "== $*"; }
-say "1 scripts"; for d in qa labwf emustress float ft fc; do mkdir -p "$S/$d"; cp "$K/$d"/* "$S/$d/"; done
+say "1 scripts"; for d in qa labwf emustress float ft fc; do mkdir -p "$S/$d"; cp -r "$K/$d"/. "$S/$d/"; done
 [ "$S" = "$OLD" ] || grep -rlF "$OLD" "$S/qa" "$S/labwf" "$S/emustress" "$S/float" "$S/ft" "$S/fc" | xargs -r sed -i "s#$OLD#$S#g"
 sed -i "s#/home/user/Zoe-System#$R#g" "$S"/ft/run.sh "$S"/qa/*.sh
 say "2 Node 24"; if [ ! -x /opt/node24/bin/node ]; then D=$(mktemp -d); ( cd "$D" && U=https://nodejs.org/dist/latest-v24.x && curl -fsSLO $U/SHASUMS256.txt && F=$(grep -o 'node-v24[^ ]*-linux-x64.tar.xz' SHASUMS256.txt | head -1) && curl -fsSLO "$U/$F" && grep " $F\$" SHASUMS256.txt | sha256sum -c - && mkdir -p /opt/node24 && tar -xJf "$F" -C /opt/node24 --strip-components=1 ); fi
@@ -23,6 +23,6 @@ say "9 Java 25 as in CI (the image has another one)"; if [ ! -x "$S/jdk25/root/u
 J=$S/jdk25/root/usr/lib/jvm/java-25-openjdk-amd64   # the package links its settings to /etc, which stays inside our unpacked copy
 find "$J" \( -type l -o -type f -size -200c \) | while read -r f; do if [ -L "$f" ]; then t=$(readlink "$f"); else t=$(head -c 200 "$f" | tr -d '\0'); fi; case $t in /etc/java-25-openjdk/*) [ -f "$S/jdk25/root$t" ] && cp --remove-destination "$S/jdk25/root$t" "$f";; esac; done
 "$J/bin/java" -version 2>&1 | tail -1
-say "10 copies for long checks"; for t in mt chk; do [ -d "$S/$t" ] || git worktree add -q --detach "$S/$t" HEAD; for d in ZoeW supabase tools/firebase-provision; do [ -d "$S/$t/$d/node_modules" ] || cp -al "$S/pr510/$d/node_modules" "$S/$t/$d/node_modules"; done; [ -e "$S/$t/tools/audit-tools/zoew/node_modules" ] || ln -s ../../../ZoeW/node_modules "$S/$t/tools/audit-tools/zoew/node_modules"; done
+say "10 copies for long checks"; for t in mt chk mt2; do [ -d "$S/$t" ] || git worktree add -q --detach "$S/$t" HEAD; for d in ZoeW supabase tools/firebase-provision; do [ -d "$S/$t/$d/node_modules" ] || cp -al "$S/pr510/$d/node_modules" "$S/$t/$d/node_modules"; done; [ -e "$S/$t/tools/audit-tools/zoew/node_modules" ] || ln -s ../../../ZoeW/node_modules "$S/$t/tools/audit-tools/zoew/node_modules"; done
 say "11 lab builds"; bash "$S/qa/build.sh"; bash "$S/qa/build-prod.sh"
 say "ready: S=$S · read $K/HANDOFF.md"

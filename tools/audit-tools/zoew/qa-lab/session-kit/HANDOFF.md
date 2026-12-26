@@ -32,10 +32,10 @@
 
 | What | Value |
 |---|---|
-| PR 510 head (`claude/qa-second-pass`) | read it with `git log -5 origin/claude/qa-second-pass` (`6cb9ba9` = A970 · `86dd2c5` = A971/A972 · `d73981e` = A973/A974 · `66b10a8` = A975 · `dce0a59` = emulator checker of A971 · `a59b1a0` = A976) — ZoeW **2.50.301**, cache **`zoew-v565`** · ZoeKeyGen **2.25.5**, cache **`zoekeygen-v177`** (the owner allowed the second release for the shared SDK function), findings **A858–A976**; next free id **A977**. `session-kit/wip.patch` holds whatever is not committed |
+| PR 510 head (`claude/qa-second-pass`) | read it with `git log -5 origin/claude/qa-second-pass` (`6cb9ba9` = A970 · `86dd2c5` = A971/A972 · `d73981e` = A973/A974 · `66b10a8` = A975 · `dce0a59` = emulator checker of A971 · `a59b1a0` = A976 · `785c4e5` = A977–A979 · then A980–A982) — ZoeW **2.50.301**, cache **`zoew-v565`** · ZoeKeyGen **2.25.5**, cache **`zoekeygen-v177`** (the owner allowed the second release for the shared SDK function), findings **A858–A982**; next free id **A983**. `session-kit/wip.patch` holds whatever is not committed |
 | `main` | `fbd944f` (PR 511, 2.50.300, A848–A857); already merged into the PR |
 | CI | `6cb9ba9` was green in all four workflows; read the result of the newest head first. `affected.py` does not run `emu/` checkers: run them all (`bash $Q/emu25.sh "emu/<name>,…" <tag>`, Java 25) and `bash $Q/textread.sh <tag>` (Vitest files that read the source as text: `related.sh` does not see them) by hand before a push. `money-guardian` has 21 mutations in 7 parts (at most 3 a part). A new test file needs a line in `tools/audit-tools/repository-file-coverage.json` and in the index of `docs/HISTORY.md`. A push cancels a running CI of the branch |
-| Clean rounds | **0 of 2** |
+| Clean rounds | **0 of 2** — the owner gives them to **Claude Duet** («ការងារ ផ្ទៀងផ្ទាត់ 2ជុំ ចាំខ្ញុំអោយ Claude Duet អ្នកផ្ទៀងផ្ទាត់វិញ អ្នកមិនបាច់ធ្វើចំនុចនុងទេ»); the working session does not run them |
 | Lab branch | `claude/affectionate-archimedes-ifsvi4` = PR head + `tools/audit-tools/zoew/qa-lab/` (labs + `session-kit/`). Temporary: delete it after the merge. Save it with `bash $Q/savekit.sh` and then `bash $S/labwf/backup.sh "<Khmer message>"` |
 | Other work of the owner's account | two scheduled tasks belong to another session: leave them |
 
@@ -81,6 +81,15 @@ New labs: `forget` · `asktwo` · `lockkill` · `khfind` (`LAB_DEVICES=…`), `h
 - Interrupted automatic cleanup (phone dies at write n while the app itself closes the 2 h / 7 day / ZTO-returned parcels): `restday.mjs LAB_OPS=twohours|twohourspart|sevendays|sevendayspart|returned|returnedpart LAB_ALONE=1`, matrix `$Q/autoclean2.sh < autoclean2.in`: both backends, `down` and `lost`, 0 and 3 days ➜ all clean.
 - Clock of the machine moved (`$Q/shifted.sh "<UTC time>" <tag>`, `NOPG=1` next to labs, needs `libfaketime`): two minutes before New Year in Phnom Penh ➜ 685 files / 15944 tests pass.
 - New labs: `kgsdk.mjs` (real ZoeKeyGen page), `nosdkscan.mjs`, `longoff.mjs`, `slow.mjs`, `tapqueue.mjs`, `khbatch.mjs`, `camfreeze.mjs`. Rounds n (Safari + Firefox, 186 rows) and c (Chrome with coverage, 182 rows) ran on `6cb9ba9`: every red row explained; `round-n.txt` + `round-c.txt` are the lists of the two final rounds.
+
+**A977–A982 are finished** (Sign and connect key; found by the labs `heldsign` and `signpin`).
+- A977 (Function): a Sign ZTO refused outright (`rejected`) could never be started anew ➜ `restartSign()` allows it with the same protections (journal ≥ 15 min old, no live lease, fresh unsigned ZTO status, sealed token, consent).
+- A978: the Sign button kept counting finished jobs for 24 h. A979: a barcode taken out or returned by another phone while its Sign is unresolved ➜ ZTO is asked once and the queue says where the parcel is.
+- A980: empty strip in the Sign window. A981: after «ភ្លេច PIN?» the lookup dialog said «មានរួច» for a secret the new PIN cannot open, and the Sign box blamed the network ➜ `checkStoredLookupSecret()`, `palmKeyRefused()` (401 without `code`). ⛔ never delete an unreadable secret: the old PIN opens it again.
+- A982 (Function): the server's Sign journal is sealed with the shop's connect key ➜ a new key under the same label (or a new `ZTO_PALM_SESSION_SECRET`) made it unreadable ➜ 503 for ever ➜ now `SEALED_BY_OTHER_KEY` stands in for it as another request's unfinished journal; only `restartSign()` replaces it.
+- Labs: `heldsign.mjs` (ZTO stumbles at 19 points of a Sign; `LAB_CASES=<regex>`, `LAB_WATCH` s, `LAB_PRESS=1`, `LAB_RENEW=1` needs `LAB_WATCH ≥ 100`, `LAB_PARENT=bin;binback;remove;close;binsigned;removesigned`, `LAB_MORE=1` = 11 more cases, `LAB_ANSWERS=1`), `signpin.mjs` (`LAB_WAY=change;forget;rekey`, `LAB_KEYS=only|both`, `LAB_ANSWERS=<regex>`), `boothangall.mjs` (sign-in server hangs), `opensay.mjs`/`openpic.mjs` (what the app says while it opens), `ztoback.mjs` (returned parcels and restore through the real proof Function; `LAB_ZTO=palm|cookie`, `LAB_DOWN=returned|sent|problem|signed|tracks`), `proof.mjs`. In `world.mjs`: `zto.fault(path, body)` ➜ `before|after|cut|cutafter` or a `Response`, `blobStore.age(ms)` makes the server's journal older (it cannot age the sealed 90 s lease ➜ wait ≥ 92 s), `useZto(env, {cookie, certs})`.
+- `restday.mjs LAB_TABS=same|slow|conflict|late` (two windows renew the sign-in at once) and `longoff.mjs LAB_EXPIRED=1` (expired sign-in after a long offline time): clean.
+- `bash $S/labwf/backup.sh "<Khmer message>"` pushes at once and has no help option.
 
 ### What remains, in this order
 

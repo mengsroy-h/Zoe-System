@@ -1,7 +1,5 @@
 #!/bin/bash
-# mutlist.sh : switch-off runs of the two list files in the mutation copy
-Q=/tmp/claude-0/s/055719161725/scratchpad/qa; bash $Q/tomt.sh | tail -1; cd $Q/../mt || exit 1; export MUT_ROOT=$PWD; T=history-reading-place-browser.test.ts
-python3 -u $Q/mut.py ZoeW/src/app/components/history/ReadingPlace.tsx $T "Safari ចាស់" < $Q/mut-a930b.json > $Q/mut-a930b.txt 2>&1
-python3 -u $Q/mut.py ZoeW/src/app/components/history/HistoryTableBody.tsx $T "Android" < $Q/mut-a927d.json > $Q/mut-a927d.txt 2>&1
-python3 -u $Q/mut.py ZoeW/src/app/components/history/HistoryTableBody.tsx $T "Android" < $Q/mut-a927c.json > $Q/mut-a927c.txt 2>&1
-cut -c1-120 $Q/mut-a930b.txt $Q/mut-a927d.txt $Q/mut-a927c.txt
+# mutlist.sh <name:file:tests>… : run mutation lists mut965/<name>.json one after another (each split over mt + mt2); result mut965/<name>.out
+S=/tmp/claude-0/s/055719161725/scratchpad; Q=$S/qa; cd $Q
+export FONTCONFIG_FILE=$S/fc/fonts-ci.conf SUPABASE_PG_BIN=/tmp/zoe-lab-pg/native/bin
+for r in "$@"; do IFS=: read -r n f t <<< "$r"; s=$(date +%s); bash mutsplit.sh $Q/mut965/$n.json $f $t > mut965/$n.out 2>&1; cp ms-a.log mut965/$n.a.log; cp ms-b.log mut965/$n.b.log; echo "== $n $(( $(date +%s) - s ))s :: $(tr '\n' '|' < mut965/$n.out | cut -c1-900)"; done; echo "== mutlist done"

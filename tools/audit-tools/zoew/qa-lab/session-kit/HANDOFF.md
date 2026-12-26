@@ -28,13 +28,13 @@ It rebuilds scripts, worktrees `pr510` · `mt` · `chk` · `mt2`, packages, font
 
 | What | Value |
 |---|---|
-| PR 510 head | **`a65753b2`** = A989 (before it: `b6279dd1` A987–A988, `2256e7b4` A985–A986, `59ed447` A984 = green in all 4 workflows) |
-| CI of `a65753b2` | Registration Auth `51939520145` green · Audit `51939520106` · F03 `51939520100` · Android build check `51939520094` (read them) |
+| PR 510 head | **`d9cd4750`** = A990 (checker only; before it: `a65753b2` A989, `b6279dd1` A987–A988, `2256e7b4` A985–A986, `59ed447` A984 = green in all 4 workflows) |
+| CI | `a65753b2`: all green but Audit shard 4/5 (A990). `d9cd4750`: Registration `51942652080` · Audit `51942652059` · F03 `51942652089` · Android build check `51942652084` (read them) |
 | Versions | ZoeW `2.50.301` / `zoew-v565` · ZoeKeyGen `2.25.5` / `zoekeygen-v177`. `main` = `fbd944f` (2.50.300 / `zoew-v564`, 2.25.4 / `zoekeygen-v176`), already inside the PR branch |
-| Findings | A858–A989 fixed, each in `docs/HISTORY.md`; **next free id A990** |
+| Findings | A858–A990 fixed, each in `docs/HISTORY.md`; **next free id A991** |
 | Manual steps of the PR | no database rules, no SQL. A977 and A982 change a Function (Netlify + Supabase Edge bundle), deployed automatically at the merge. A961 changes Java ➜ a **new APK** must be installed |
 | Whole diff | 392 files, about +21 700 / −1 700 lines (`git diff origin/main...HEAD`) |
-| Clean rounds | 0 of 2; round 1 on `a65753b2` runs since 11:13 UTC (rows in `$S/rounds/r1-*.txt`) |
+| Clean rounds | 0 of 2; round 1 on `d9cd4750` since 11:42 UTC in three lab runs A (round-x + round-d rows, `51942711988`), B (round-n + two reruns of `focus webkit`, `51943627103`), C (round-c, rows in `rounds/r1-C.txt`, start when A is nearly empty); new seeds by `labwf/seeds.py`. Round 1 done: whole diff reread, `related.sh` 574 files / 12 449 tests, `textread.sh` 213 files (8 need a browser = the `vt` rows). Round 2 done: second whole reread (final code of pickup, collected, ledger + every hunk): nothing found. `focus webkit` red on `monthlyReportMonthSel` = lab measured the 150 ms border change after one frame (Safari draws no shadow on a select) ➜ lab repaired |
 | Lab branch | PR head + `tools/audit-tools/zoew/qa-lab/`. Save with `bash $Q/savekit.sh`, then `bash $S/labwf/backup.sh "<Khmer message>"` (pushes at once, no help option) |
 
 ## 3. What remains, in this order

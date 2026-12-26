@@ -1261,7 +1261,8 @@ html.ios-scroll-edge .side-drawer {
     color: #fff;
 }
 
-.trash-restore-btn.is-half {
+.trash-restore-btn.is-half,
+.trash-expand-btn.is-half {
     outline: 2px solid var(--action-warning);
     outline-offset: 1px;
 }

@@ -3342,6 +3342,9 @@
     "tools/audit-tools/zoew/tests/pending-row-lifecycle.test.ts": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/phone-edit-interrupted.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/phone-pickup-stale-view.test.ts": {
       "policy": "zoew-self-verification"
     },

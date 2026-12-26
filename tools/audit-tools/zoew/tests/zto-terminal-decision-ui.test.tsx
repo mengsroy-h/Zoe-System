@@ -176,6 +176,30 @@ it.each(['signed', 'returned'] as const)('%s grouped summary does not promote ev
     expect(dataState.deletedItems).toEqual([observed, decisionOnly]);
 });
 
+// A996 ៖ សារ «សូមបញ្ចប់ការស្តារ (⏳🔄 ក្នុង 🗑️)» ចង្អុលទៅសញ្ញាដែលលាក់ក្រោយ ▼ ពេលអតិថិជនមានធាតុលើសពី ១ ក្នុងក្រុម
+it('a closed group shows ⏳🔄 on its ▼ button while a restore inside it is not finished, and hands the mark to the row once opened', () => {
+    const half: any = { ...source('remove', 'half'), restoreClaim: { token: 'attempt', targetId: 'target', claimedAt: NOW } };
+    show([half, source('remove', 'other')]);
+    const button = () => rows()[0].querySelector<HTMLButtonElement>('.trash-expand-btn')!;
+    expect(rows()).toHaveLength(1);
+    expect(button().textContent).toBe('⏳🔄 ▼ 2');
+    expect(button().classList.contains('is-half')).toBe(true);
+    expect(button().title).toBe('មានការស្តារមិនទាន់ចប់ — ចុចដើម្បីបង្ហាញ');
+    step(() => { button().click(); });
+    expect(button().textContent).toBe('▲ 2');
+    expect(button().classList.contains('is-half')).toBe(false);
+    const marks = Array.from(document.querySelectorAll('.trash-sub-row .trash-restore-btn')).map(node => node.textContent);
+    expect(marks.sort()).toEqual(['⏳🔄', '🔄'].sort());
+});
+
+it('a closed group without an unfinished restore, or whose claim is locked by ZTO, keeps a plain ▼ button', () => {
+    show([source('remove', 'one'), source('remove', 'two')]);
+    expect(rows()[0].querySelector('.trash-expand-btn')!.textContent).toBe('▼ 2');
+    expect(rows()[0].querySelector('.trash-expand-btn')!.classList.contains('is-half')).toBe(false);
+    show([{ ...source('remove', 'one'), ztoTerminalDecision: 'returned', restoreClaim: { token: 'attempt', targetId: 'target', claimedAt: NOW } }, source('remove', 'two')]);
+    for (const node of Array.from(document.querySelectorAll('.trash-expand-btn'))) expect(node.textContent).not.toContain('⏳');
+});
+
 it('a terminal decision with an existing restore claim remains locked instead of showing half-restored action', () => {
     const item = { ...source('remove'), ztoTerminalDecision: 'returned', restoreClaim: { token: 'business-attempt', targetId: 'target', claimedAt: NOW } };
     show([item]);

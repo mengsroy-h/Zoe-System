@@ -38,6 +38,7 @@ export interface TrashRowModel {
     singleHalf: boolean;
     singleBusy: boolean;
     expanded: boolean;
+    groupHalf: boolean;
     itemCount: number;
     subRows: TrashSubRow[];
 }
@@ -144,6 +145,7 @@ export function buildTrashRowModel(group: any, expandedKeys: Set<any>): TrashRow
         singleHalf: group.items.length === 1 && trashRestoreHalf(group.items[0]),
         singleBusy: group.items.length === 1 && trashRowBusy(group.items[0].id),
         expanded,
+        groupHalf: group.items.length > 1 && group.items.some(trashRestoreHalf),
         itemCount: group.items.length,
         subRows: expanded && group.items.length > 1
             ? group.items.map((item: any) => {

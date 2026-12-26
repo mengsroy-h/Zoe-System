@@ -1073,10 +1073,12 @@ export function createSupabaseDatabase(transport, hooks, options?) {
     const companionRow = (row) => !!(ledgerRules && row && row.intent && typeof row.intent === 'object' && row.intent.kind === 'revenue-delta'
         && row.intent.companion && typeof row.intent.companion === 'object' && typeof row.intent.companion.path === 'string'
         && Array.isArray(row.ops) && row.ops.length === 1 && row.ops[0].k === 'cas');
+    const standaloneDeltaRow = (row) => !!(ledgerRules && row && row.intent && typeof row.intent === 'object' && row.intent.kind === 'revenue-delta'
+        && !row.intent.companion && Array.isArray(row.ops) && row.ops.length === 1 && row.ops[0].k === 'cas');
     const companionDecision = (row) => {
         const intent = row.intent;
         const op = row.ops[0];
-        let held = ledgerRules.state(exportVal(cloneCanonical(serverValueAt(parsePath(intent.companion.path)))), intent.companion);
+        let held = intent.companion ? ledgerRules.state(exportVal(cloneCanonical(serverValueAt(parsePath(intent.companion.path)))), intent.companion) : 'holds';
         if (held === 'absent' && typeof ledgerRules.copy === 'function' && Number(intent.companion.createdAt) > 0) {
             held = ledgerRules.copy(['zoew_scan_history_cod_dod', 'zoew_recently_deleted_cod_dod']
                 .map((root) => exportVal(cloneCanonical(serverValueAt(parsePath(root))))), intent.companion);
@@ -1200,6 +1202,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         continue;
                     }
                     if (companionRow(row)) { companions.push(row); continue; }
+                    let undecided = null;
                     try {
                         const scan = scanTransportIntent(row.ops);
                         if (scan && topic === 'zoe:' + serverTenant) {
@@ -1230,6 +1233,7 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         if (topic !== 'zoe:' + serverTenant || row.stage === 'unresolved' || (row.stage !== 'queued' || row.uncertain === true)
                             && (!(row.sentAfter > 0) || !(age >= 0 && age <= SB_OP_REPLAY_SAFE_MS))) {
                             if (topic === 'zoe:' + serverTenant && sbPlainCasRow(row)) writeJournal.remove(scope, topic, row.opId);
+                            else if (topic === 'zoe:' + serverTenant && standaloneDeltaRow(row)) undecided = row;
                             else holdRow(row);
                             continue;
                         }
@@ -1249,9 +1253,13 @@ export function createSupabaseDatabase(transport, hooks, options?) {
                         if (res && res.ok) applyWriteResult(res);
                         else if (res && res.conflict && (sbPlainCasRow(row) || row.sentAfter > 0 && Number.isFinite(res.now)
                             && res.now - row.sentAfter >= 0 && res.now - row.sentAfter <= SB_OP_REPLAY_SAFE_MS)) {
-                            writeJournal.remove(scope, topic, row.opId);
-                        } else holdRow(row);
-                    } finally { dropWrite(row.opId); }
+                            if (standaloneDeltaRow(row)) {
+                                undecided = { ...row, stage: 'queued', sentAfter: 0, uncertain: false };
+                                writeJournal.put(undecided);
+                            } else writeJournal.remove(scope, topic, row.opId);
+                        } else if (standaloneDeltaRow(row)) undecided = row;
+                        else holdRow(row);
+                    } finally { if (undecided) companions.push(undecided); else dropWrite(row.opId); }
                 }
                 for (const row of companions) {
                     if (!current()) return;

@@ -177,7 +177,7 @@ const pickupRuntime = moduleRuntime(ROOT, SRC, ['src/domain/barcode-key.ts', 'sr
     { path: 'src/domain/pickup-reset-proof.ts', expose: ['assertPickupResetApplied', 'preservePickupResetApplied', 'pickupResetAppliedReceipt', 'pickupResetAttemptId', 'pickupResetBatchHash', 'pickupResetBoundReceipt', 'pickupResetCasOf', 'pickupResetCasText', 'pickupResetContextOf', 'pickupResetReceiptMatches'] },
     'src/domain/pickup.ts',
     { path: 'src/services/tx-outcome.ts', expose: ['executeNativePickupReset', 'nativePickupResetStatus'] },
-    { path: 'src/services/pickup-reset.ts', expose: ['PICKUP_RESET_PENDING_TEXT', 'PICKUP_RESET_UNAVAILABLE_TEXT', 'pickupResetPendingState', 'runPickupResetBatch'] },
+    { path: 'src/services/pickup-reset.ts', expose: ['PICKUP_RESET_CHECKED_TEXT', 'PICKUP_RESET_PENDING_TEXT', 'PICKUP_RESET_UNAVAILABLE_TEXT', 'pickupResetPendingState', 'resumePickupResetOutcomes', 'runPickupResetBatch'] },
     'src/domain/parcel-number.ts', 'src/domain/collected.ts', { path: 'src/features/restore.ts', expose: ['clearRestoreFinalization'] }]);
 const toastRuntime = moduleRuntime(ROOT, SRC, [{ path: 'src/ui/toast.ts', expose: ['toastKindOf'] }]);
 

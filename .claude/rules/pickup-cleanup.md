@@ -150,8 +150,13 @@ pickedUpPhones   = count per value        ← derived mirror
   commits its latest day receipt in the same CAS. SQL commits its typed operation receipt atomically; an imported
   receipt-bearing day receives a newly derived physical day receipt without changing the original CAS/hash.
   Ordinary pickup writers preserve valid day proof. Field-unaware writers fail closed after proof admission.
-- Reset recovery reads status only. It never starts another Reset or sends an untouched batch tail. A settled journal (owner ended · no day pending) leaves storage (`retireSettledJournal()`, only while storage still holds its written bytes); pending and unknown journals stay. Missing,
-  replaced, expired or legacy proof remains HOLD; a matching embedded day field cannot replace a missing SQL
+- Reset recovery reads status only. It never starts another Reset or sends an untouched batch tail. A settled journal (owner ended · no day pending) leaves storage (`retireSettledJournal()`, only while storage still holds its written bytes); pending and unknown journals stay while the request may still land (`PICKUP_RESET_LANDING_MS` after the batch
+  began). Past that, and only after a successful server read of that day without our receipt, an attempt closes as
+  `lapsed`: neither applied nor not-applied is claimed, nothing is sent, and the device may Reset again (its CAS
+  names the exact day value, so any later Reset or pickup makes the old request unable to land) ⛔ never a HOLD
+  without an exit ⛔ never lapse on a failed read. A press on a held Reset only rechecks and says so; the next press
+  asks with live counts. Until then missing, replaced or expired proof remains HOLD; legacy v1 or unreadable
+  evidence always does; a matching embedded day field cannot replace a missing SQL
   operation receipt. Keep original pending journals and current UI/confirmation/latest-CAS semantics. Roll out
   canonical rules and typed/compiled SQL migrations before the matching client; document old-writer refusal and
   docs-only backup limits. Keep existing quotas and housekeeping; introduce no arbitrary Reset count/day cap or

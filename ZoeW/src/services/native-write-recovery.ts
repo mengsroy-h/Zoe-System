@@ -1,6 +1,6 @@
 import { REGISTRY_RELEASES_ROOT, REGISTRY_PURGE_MAX_BYTES, boundedRegistryPurgeIntent, registryPurgeIntent, registryPurgeReceiptMatches } from '../domain/registry-purge-proof';
 import { createLocalWriteJournal } from './write-journal';
-import { TX_ROOT_READ_TIMEOUT_MS, txReadServerValue, txReadWasRefused, txRestUrl, txSameValue } from './tx-outcome';
+import { TX_ROOT_READ_TIMEOUT_MS, txHoldServerValue, txReadServerValue, txReadWasRefused, txRestUrl, txSameValue } from './tx-outcome';
 import { ledgerCompanionCopyState, ledgerCompanionState, ledgerJournalRecord, ledgerJournalUpdate, ledgerJournalWitness, ledgerRecordTokens, ledgerOpRing } from '../domain/ledger';
 import { txMutationSources } from './tx-disconnect';
 import { captureClockOperation, getServerClockBounds, getServerNow } from '../core/clock';
@@ -220,6 +220,11 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
         if (held !== 'absent' || !(Number(companion.createdAt) > 0)) return held;
         return ledgerCompanionCopyState(await copyRoots(), companion);
     };
+    const replay = async (op, updater) => {
+        const ref = sdk.ref(db, op.p.join('/'));
+        const release = await txHoldServerValue(sdk, ref);
+        try { return await sdk.runTransaction(ref, updater); } finally { if (release) release(); }
+    };
     const undoAppliedDelta = async (op, intent) => {
         const undo = { ...intent, token: String(intent.token).replace(/^op_/, 'op_r'), cod: -(Number(intent.cod) || 0), dod: -(Number(intent.dod) || 0), count: -(Number(intent.count) || 0) };
         delete undo.companion;
@@ -227,7 +232,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
             if (!current() || ledgerJournalWitness(latest, null, undo) === 'applied') return;
             return ledgerJournalUpdate(latest, undo);
         }, { txOutcomeWitness: (server, prior) => ledgerJournalWitness(server, prior, undo) });
-        await sdk.runTransaction(sdk.ref(db, op.p.join('/')), updater);
+        await replay(op, updater);
     };
     const settleRow = async (row, canReplay, copyRoots) => {
         if (!current()) return;
@@ -299,7 +304,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
                     }
                     return next;
                 }, { txOutcomeWitness: (server, prior) => ledgerJournalWitness(server, prior, intent) });
-                const result = await sdk.runTransaction(sdk.ref(db, op.p.join('/')), updater);
+                const result = await replay(op, updater);
                 if (result && (result.committed || ledgerJournalWitness(result.snapshot?.val(), op.x, intent) === 'applied')) continue;
                 resolved = false; continue;
             }
@@ -307,7 +312,7 @@ export function createNativeWriteRecovery(sdk, auth, db, current, report, leaseF
             const token = op.v && typeof op.v === 'object' && op.v.op;
             if (token && value && (value.op === token || value.ops && value.ops[token])) continue;
             if (canReplay && op.k === 'cas' && token && txSameValue(value, op.x)) {
-                const result = await sdk.runTransaction(sdk.ref(db, op.p.join('/')), latest => {
+                const result = await replay(op, latest => {
                     if (!current() || !txSameValue(latest, op.x)) return;
                     return op.v;
                 });

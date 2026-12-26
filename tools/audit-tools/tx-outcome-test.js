@@ -63,7 +63,7 @@ function sliceConst(src, name) {
 const TX_FNS = ['transactionOutcomeUnknown', 'txCloneJson', 'txCanonical', 'txSameValue', 'txRestUrl',
     'txReadServerValue', 'txDelay', 'txReadWasRefused', 'txResolveOutcome', 'txPathKey', 'txResolvingBlockers', 'txTrackResolving',
     'txSnapshotOf', 'reportTxOutcomeUnknown', 'noteTxOutcomeUnknown',
-    'txDailyDayOf', 'txHoldDailyDay', 'runTransactionLoaded', 'runTransactionResolved', 'withTransactionOutcomeResolution'];
+    'txDailyDayOf', 'txHoldDailyDay', 'txHoldServerValue', 'runTransactionLoaded', 'runTransactionResolved', 'withTransactionOutcomeResolution'];
 const TX_CONSTS = ['TX_ROOT_READ_TIMEOUT_MS', 'TX_OUTCOME_READ_TIMEOUT_MS', 'TX_OUTCOME_RETRY_GAP_MS', 'TX_OUTCOME_MAX_GAP_MS', 'TX_OUTCOME_MAX_REFUSALS', 'TX_OUTCOME_GATE_RELEASE_FAILS', 'txResolvingPaths',
     'txDisconnectResolving', 'txMutationSources', 'TX_DAILY_WINDOW_ROOTS'];
 const APP_FNS = ['appZoneParts', 'getZoneDateKey', 'getFormattedDate', 'elapsedSince', 'withTimeout', 'dbOp', 'dbOpStalled',

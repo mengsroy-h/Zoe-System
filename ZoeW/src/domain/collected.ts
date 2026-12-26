@@ -19,7 +19,7 @@ import { askInApp } from '../ui/ask';
 import { showToast, startJobToast } from '../ui/toast';
 import { parseParcelNumber } from './parcel-number';
 import type { CollectedAmount, CollectedMark, CollectedMarkBatch } from './statistics';
-import { PICKUP_RESET_PENDING_TEXT, PICKUP_RESET_UNAVAILABLE_TEXT, pickupResetPendingState, runPickupResetBatch } from '../services/pickup-reset';
+import { PICKUP_RESET_CHECKED_TEXT, PICKUP_RESET_PENDING_TEXT, PICKUP_RESET_UNAVAILABLE_TEXT, pickupResetPendingState, resumePickupResetOutcomes, runPickupResetBatch } from '../services/pickup-reset';
 
 export const DAILY_COLLECTED_KEEP_DAYS = 7;
 
@@ -487,9 +487,11 @@ export function revertPickupMarks(applied, truthMarks?, refreshFromServer = fals
     return Object.assign({}, applied, { commit: commit, pickupCommit: undefined, marks: undefined, reverted: true });
 }
 
+let pickupResetChecking = false;
+
 function toldPickupResetRuns() {
-    if (dataState.pickupResetInFlight) showToast('⏳ Reset មុនកំពុងដំណើរការ — សូមរង់ចាំវាចប់សិន។');
-    return dataState.pickupResetInFlight;
+    if (dataState.pickupResetInFlight || pickupResetChecking) showToast('⏳ Reset មុនកំពុងដំណើរការ — សូមរង់ចាំវាចប់សិន។');
+    return dataState.pickupResetInFlight || pickupResetChecking;
 }
 
 export function requestPinBeforeResetPickup() {
@@ -507,13 +509,24 @@ function applyPickupResetSnapshot(dateKey, result) {
     dataState.dailyPickupData[dateKey] = { ...saved, pickedUpPhones: saved.pickedUpPhones || {}, pickedUpBarcodes: saved.pickedUpBarcodes || {} };
 }
 
+async function recheckPickupReset(scope, uid) {
+    pickupResetChecking = true;
+    const job = startJobToast('⏳ កំពុងពិនិត្យ Reset មុនជាមួយ Server...');
+    try { await resumePickupResetOutcomes(); }
+    finally { job.end(); pickupResetChecking = false; }
+    if (scope !== liveShopScope() || uid !== firebaseState.auth?.currentUser?.uid) return;
+    const state = pickupResetPendingState(scope, uid);
+    showToast(state === 'unavailable' ? PICKUP_RESET_UNAVAILABLE_TEXT : state ? PICKUP_RESET_PENDING_TEXT : PICKUP_RESET_CHECKED_TEXT);
+}
+
 export async function resetPickupStats() {
     if (toldPickupResetRuns()) return;
     const resetScope = liveShopScope();
     const resetUid = firebaseState.auth?.currentUser?.uid;
     const pendingState = resetScope && resetUid ? pickupResetPendingState(resetScope, resetUid) : '';
+    if (pendingState === 'pending') return recheckPickupReset(resetScope, resetUid);
     if (pendingState) {
-        showToast(pendingState === 'unavailable' ? PICKUP_RESET_UNAVAILABLE_TEXT : PICKUP_RESET_PENDING_TEXT);
+        showToast(PICKUP_RESET_UNAVAILABLE_TEXT);
         return;
     }
     const filterLabel = getCurrentFilterLabel();

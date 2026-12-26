@@ -477,6 +477,15 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
             await Promise.all(devices.map((d) => d.page.evaluate(() => fb.goOnline(db)))); await sleep(100);
         }
     };
+    // ការសម្អាតអានទិដ្ឋភាពរបស់ទូរស័ព្ទ ៖ បញ្ជាវាមុនអាយុថ្មីមកដល់ = គ្មានអ្វីត្រូវសម្អាត ➜ ការចាក់ write មិនបាញ់ (ម៉ាស៊ីនយឺត)។
+    const seesAge = async (dev, id, field, value) => {
+        await dev.page.evaluate(() => fb.goOnline(db));
+        const until = Date.now() + 10000;
+        while (!await dev.page.evaluate(({ id, field, value }) => window.scanHistory.every((it) => it.id !== id || it[field] === value), { id, field, value })) {
+            assert.ok(Date.now() < until, 'ទូរស័ព្ទមិនទាន់ឃើញអាយុថ្មីរបស់កញ្ចប់ក្នុង 10s');
+            await sleep(20);
+        }
+    };
     const verify = async (label, code, where, deducted, change = {}) => {
         await sync();
         const { closedClock, restoredClock, ...intent } = change;
@@ -795,7 +804,7 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
                         await write([{ k: 'set', p: ['zoew_scan_history_cod_dod', id], v: old },
                             ...collectedFixtureAgeOps(beforeStage, beforeStage.zoew_scan_history_cod_dod[id], old, clockSeen.max)]);
                         revenue.expectParcel(code, { closedAt: [old.closedAt, old.closedAt] });
-                        if (mode !== 'offline-online') await dev.page.evaluate(() => fb.goOnline(db));
+                        if (mode !== 'offline-online') await seesAge(dev, id, 'closedAt', old.closedAt);
                     }
                 }
                 if (stage === 'move' && movement === 'abandon8d') {
@@ -805,7 +814,7 @@ async function restoreFlows({ devices, read, write, dateKey, monthKey, knownCode
                     Object.values(old.barcodes || {}).forEach((b) => { b.createdAt = old.createdAt; delete b.restoredAt; });
                     delete old.restoredAt;
                     await write([{ k: 'set', p: ['zoew_scan_history_cod_dod', id], v: old }]);
-                    if (mode !== 'offline-online') await dev.page.evaluate(() => fb.goOnline(db));
+                    if (mode !== 'offline-online') await seesAge(dev, id, 'createdAt', old.createdAt);
                 }
                 const expectedSignedAt = stage === 'move' && movement === 'pickup2h' && authMode === 'palm'
                     ? Date.parse(fixture.world.parcels.get(code).signedAt.replace(' ', 'T') + '+07:00') : 0;

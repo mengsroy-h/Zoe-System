@@ -25,17 +25,20 @@ export const EXPORT_LIBS = {
 
 export const loadedScriptPromises = {};
 
-export function exportFailureMessage(e) {
+export function exportFailureMessage(e, file = 'Excel') {
+    const failed = '❌ Export ' + file + ' បរាជ័យ! ';
     if (e && e.code === 'SCRIPT_LOAD_TIMEOUT') {
-        return "❌ Export Excel បរាជ័យ! ផ្ទុកឯកសារ Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត";
+        return failed + "ផ្ទុកឯកសារ Excel យូរពេក (បណ្តាញឆ្លើយមិនចេញ) — សូមសាកម្តងទៀត";
     }
     if (e && e.code === 'SCRIPT_LOAD_FAILED') {
-        return (navigator.onLine as boolean) === false
-            ? "❌ Export Excel បរាជ័យ! ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារ Excel មិនទាន់ចូល cache ទេ"
-            : "❌ Export Excel បរាជ័យ! ផ្ទុកឯកសារ Excel មិនបានទេ — សូម Refresh ទំព័រម្តង";
+        return failed + ((navigator.onLine as boolean) === false
+            ? "ឧបករណ៍ក្រៅបណ្ដាញ ហើយឯកសារ Excel មិនទាន់ចូល cache ទេ"
+            : "ផ្ទុកឯកសារ Excel មិនបានទេ — សូម Refresh ទំព័រម្តង");
     }
     const detail = e && e.message ? e.message : String(e);
-    return "❌ Export Excel បរាជ័យ! " + detail;
+    if (/ENOSPC|no space left/i.test(detail)) return failed + 'ទំហំផ្ទុកពេញ — សូមលុបរូប ឬ App ដែលមិនប្រើ រួចសាកម្តងទៀត។';
+    if (/sharing is in progress/i.test(detail)) return failed + 'ផ្ទាំងចែករំលែកមុននៅបើក — សូមបិទវា រួចសាកម្តងទៀត។';
+    return failed + detail;
 }
 
 export function loadScriptOnce(key) {
@@ -317,7 +320,7 @@ export function exportDataAsCsvForSheets() {
     saved.then((shared) => showToast(shared === false ? SHARE_CLOSED_NOTICE : doneMessage), (e) => {
         console.error("CSV export failed:", e);
         if (window.ZoeErrors) ZoeErrors.capture(e, { context: "CSV export failed:" });
-        showToast(exportFailureMessage(e));
+        showToast(exportFailureMessage(e, 'CSV'));
     });
 }
 

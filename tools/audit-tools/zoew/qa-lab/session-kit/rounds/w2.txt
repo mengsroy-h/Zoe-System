@@ -1,0 +1,4 @@
+camera webkit LAB_DEV=pc-safari
+camera webkit LAB_DEV=pc-safari,LAB_TRY=2
+camera webkit LAB_DEV=pc-safari,LAB_HIDE=borrowed
+camera webkit LAB_DEV=pc-safari,LAB_HIDE=borrowed,LAB_TRY=2

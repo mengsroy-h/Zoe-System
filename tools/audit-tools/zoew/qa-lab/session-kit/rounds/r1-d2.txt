@@ -1,0 +1,3 @@
+droid chromium LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=apk;push;installer;person
+droid chromium LAB_BACKEND=firebase,LAB_DEVICES=android-sm,LAB_ONLY=apk;push;installer;person
+droid chromium LAB_BACKEND=firebase,LAB_DEVICES=atab,LAB_ONLY=apk;push;installer;person

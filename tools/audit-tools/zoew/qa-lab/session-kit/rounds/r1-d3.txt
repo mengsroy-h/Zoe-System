@@ -1,0 +1,3 @@
+fingerlist chromium LAB_DEV=android-sm
+fingerlist chromium LAB_DEV=atab
+fingerlist chromium LAB_DEV=atab,LAB_TIME=2

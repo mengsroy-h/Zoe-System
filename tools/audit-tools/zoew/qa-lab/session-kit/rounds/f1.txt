@@ -1,0 +1,3 @@
+focus webkit LAB_DEVICES=pc-safari,LAB_ONLY=monthlyReport,LAB_REPEAT=25
+focus webkit LAB_DEVICES=pc-safari,LAB_ONLY=monthlyReport,LAB_REPEAT=25,LAB_TRY=2
+focus webkit LAB_DEVICES=pc-safari,LAB_TRY=3

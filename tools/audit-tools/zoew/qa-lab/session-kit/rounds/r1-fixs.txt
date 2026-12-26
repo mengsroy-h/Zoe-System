@@ -1,0 +1,3 @@
+shiftios webkit OLD=1,LAB_DEV=iphone;ipad;pc-safari
+shiftios webkit OLD=1,LAB_DEV=iphone;iphone;iphone
+shiftios webkit OLD=1,LAB_DEV=iphone;iphone-tab,LAB_TRY=2

@@ -1,0 +1,2 @@
+midtap firefox LAB_DEV=pc-firefox
+midtap firefox LAB_DEV=pc-firefox,LAB_TRY=2

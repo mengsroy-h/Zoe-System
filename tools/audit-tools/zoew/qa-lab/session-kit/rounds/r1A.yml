@@ -1,0 +1,283 @@
+name: QA lab (temporary)
+on:
+  push:
+    branches: ['claude/affectionate-archimedes-ifsvi4']
+permissions:
+  contents: read
+concurrency:
+  group: qa-lab-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  lab:
+    name: ${{ matrix.lab }} ${{ matrix.engine }} ${{ matrix.set }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include:
+          - { lab: acts, engine: webkit, set: 'LAB_DEVICES=pc-safari,LAB_TRY=2' }
+          - { lab: camera, engine: webkit, set: 'LAB_DEV=iphone,LAB_TRY=2' }
+          - { lab: camfreeze, engine: webkit, set: '-' }
+          - { lab: camfreeze, engine: chromium, set: '-' }
+          - { lab: focus, engine: chromium, set: '-' }
+          - { lab: focus, engine: webkit, set: 'LAB_DEVICES=pc-safari' }
+          - { lab: focus, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: contrastbar, engine: chromium, set: '-' }
+          - { lab: lightlook, engine: chromium, set: '-' }
+          - { lab: tapqueue, engine: chromium, set: '-' }
+          - { lab: khbatch, engine: chromium, set: '-' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_OPS=clear;forgood,LAB_N=1;2;3' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=clear;forgood,LAB_N=1;2;3' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_OPS=price,LAB_N=1' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_OPS=price,LAB_N=2' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_OPS=price,LAB_N=3' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=price,LAB_N=1' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=price,LAB_N=2' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=price,LAB_N=3' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_OPS=priceclosed,LAB_N=1' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_OPS=priceclosed,LAB_N=2' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_OPS=priceclosed,LAB_N=3' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=priceclosed,LAB_N=1' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=priceclosed,LAB_N=2' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_OPS=priceclosed,LAB_N=3' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_FULL=both,LAB_REOPEN=1,LAB_OPS=close;reopen;remove;scan' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_FULL=both,LAB_REOPEN=1,LAB_OPS=close;reopen;remove;scan' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_FULL=both,LAB_REOPEN=1,LAB_OPS=price;clear;delete;restore;forgood;rate' }
+          - { lab: restday, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_FULL=both,LAB_REOPEN=1,LAB_OPS=price;clear;delete;restore;forgood;rate' }
+          - { lab: ringlook, engine: webkit, set: 'LAB_DEVICES=pc-safari;iphone' }
+          - { lab: ringlook, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: ringlook, engine: chromium, set: 'LAB_DEVICES=pc-chrome;android' }
+          - { lab: longoff, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari' }
+          - { lab: longoff, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=iphone;pc-safari' }
+          - { lab: longoff, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=iphone;pc-safari,LAB_NOSDK=1' }
+          - { lab: longoff, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox' }
+          - { lab: longoff, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_NOSDK=1' }
+          - { lab: longoff, engine: chromium, set: 'LAB_BACKEND=supabase' }
+          - { lab: longoff, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_NOSDK=1' }
+          - { lab: nosdkscan, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=iphone' }
+          - { lab: nosdkscan, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=iphone,LAB_CLOSE=1' }
+          - { lab: nosdkscan, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-firefox' }
+          - { lab: nosdkscan, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEV=android,LAB_CLOSE=1' }
+          - { lab: kgsdk, engine: webkit, set: '-' }
+          - { lab: kgsdk, engine: firefox, set: '-' }
+          - { lab: kgsdk, engine: chromium, set: '-' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2821,LAB_STEPS=16' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2822,LAB_STEPS=16' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2823,LAB_STEPS=16,LAB_RTT=300' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2824,LAB_STEPS=14,LAB_RTT=300' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2825,LAB_STEPS=16,LAB_TABS=1' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2826,LAB_STEPS=16,LAB_TABS=1' }
+          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_SEED=2827,LAB_STEPS=15' }
+          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=2828,LAB_STEPS=15' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=2829,LAB_STEPS=15' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2830,LAB_STEPS=15' }
+          - { lab: race, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2831,LAB_STEPS=60' }
+          - { lab: race, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2832,LAB_STEPS=40' }
+          - { lab: race, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_SEED=2833,LAB_STEPS=40' }
+          - { lab: race, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2834,LAB_STEPS=30' }
+          - { lab: books, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2841,LAB_STEPS=60,LAB_WILD=1' }
+          - { lab: books, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2842,LAB_STEPS=60,LAB_WILD=1' }
+          - { lab: books, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=2843,LAB_STEPS=60' }
+          - { lab: books, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=2844,LAB_STEPS=60' }
+          - { lab: days, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=121,LAB_STEPS=44,LAB_JUMPS=2.2;26;49;90;170;17' }
+          - { lab: boothangall, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEVICES=pc-safari;iphone,LAB_VERBOSE=1' }
+          - { lab: boothangall, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEVICES=ipad;iphone-se,LAB_VERBOSE=1' }
+          - { lab: boothangall, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEVICES=pc-firefox,LAB_VERBOSE=1' }
+          - { lab: boothangall, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=atab;android-sm,LAB_VERBOSE=1' }
+          - { lab: signpin, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=iphone,LAB_WAY=change' }
+          - { lab: signpin, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-safari,LAB_WAY=forget' }
+          - { lab: signpin, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox,LAB_WAY=forget' }
+          - { lab: signpin, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-firefox,LAB_WAY=change' }
+          - { lab: signpin, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=ipad,LAB_WAY=rekey,LAB_KEYS=only' }
+          - { lab: signpin, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=iphone,LAB_WAY=rekey,LAB_KEYS=both' }
+          - { lab: signpin, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-firefox,LAB_WAY=rekey,LAB_KEYS=only' }
+          - { lab: signpin, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox,LAB_WAY=rekey,LAB_KEYS=both' }
+          - { lab: heldsign, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=iphone,LAB_WATCH=150' }
+          - { lab: heldsign, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-safari,LAB_WATCH=150' }
+          - { lab: heldsign, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox,LAB_WATCH=150' }
+          - { lab: heldsign, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-firefox,LAB_WATCH=150' }
+          - { lab: heldsign, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_DEV=ipad,LAB_MORE=1,LAB_WATCH=25,LAB_PRESS=1,LAB_TURNS=3' }
+          - { lab: heldsign, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_DEV=pc-firefox,LAB_MORE=1,LAB_WATCH=25,LAB_PRESS=1,LAB_TURNS=3' }
+          - { lab: heldsign, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=iphone,LAB_CASES=^(sign.refused|sign.not.taken)$,LAB_WATCH=100,LAB_RENEW=1' }
+          - { lab: exits, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=crash' }
+          - { lab: exits, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-safari;ipad,LAB_ONLY=crash' }
+          - { lab: exits, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=ipad;iphone-se,LAB_ONLY=evidence;stuckprice;bell' }
+          - { lab: exits, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=evidence;stuckprice;bell' }
+          - { lab: exits, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=crash' }
+          - { lab: exits, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=crash' }
+          - { lab: exits, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=evidence;stuckprice;bell' }
+          - { lab: seldom, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=adjust;locker;rename;clearcut' }
+          - { lab: seldom, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-safari;iphone,LAB_ONLY=adjust;locker;clearcut' }
+          - { lab: seldom, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=ipad;pc-safari,LAB_ONLY=health;suggest;queuemore;month;handles;banner' }
+          - { lab: seldom, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=adjust;locker;rename;clearcut' }
+          - { lab: seldom, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=adjust;locker;clearcut' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_OPS=close;reopen;remove,LAB_N=1;2;3' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-safari;iphone,LAB_OPS=scan;delete;restore,LAB_N=1;2;3' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=iphone;pc-safari,LAB_OPS=close;reopen;remove,LAB_N=1;2;3' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_PAIR=ipad;pc-safari,LAB_OPS=scan;delete;restore,LAB_N=1;2;3' }
+          - { lab: restday, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=ipad;pc-safari,LAB_OPS=forgood;clear;rate,LAB_N=1;2;3' }
+          - { lab: restday, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_OPS=close;reopen;remove,LAB_N=1;2;3' }
+          - { lab: restday, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_OPS=scan;delete;restore,LAB_N=1;2;3' }
+          - { lab: restday, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_OPS=close;reopen;remove,LAB_N=1;2;3' }
+          - { lab: ztoback, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_ZTO=palm,LAB_PAIR=iphone;pc-safari' }
+          - { lab: ztoback, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_ZTO=cookie,LAB_PAIR=pc-safari;ipad' }
+          - { lab: ztoback, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_ZTO=cookie,LAB_PAIR=pc-firefox;pc-firefox' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=close~cut~at~the~count;close~cut~at~the~list' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=close:~answer~lost;reopen~cut~at~the~count' }
+          - { lab: closetwo, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=reopen~cut~at~the~list;reopen:~answer~lost' }
+          - { lab: closetwo, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=close~cut~at~the~count;close~cut~at~the~list' }
+          - { lab: closetwo, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=close:~answer~lost;reopen~cut~at~the~count' }
+          - { lab: closetwo, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=reopen~cut~at~the~list;reopen:~answer~lost' }
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200' }
+          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200' }
+          - { lab: slow, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_DEV=iphone,LAB_RTT=500' }
+          - { lab: slow, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_DEV=pc-firefox,LAB_RTT=500' }
+          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_SEED=2901,LAB_STEPS=15' }
+          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=2902,LAB_STEPS=15' }
+          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_SEED=2903,LAB_STEPS=15,LAB_RTT=300' }
+          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=2904,LAB_STEPS=15,LAB_RTT=300' }
+          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_SEED=2905,LAB_STEPS=15' }
+          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=2906,LAB_STEPS=15' }
+          - { lab: race, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_SEED=2907,LAB_STEPS=40' }
+          - { lab: race, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=2908,LAB_STEPS=30' }
+          - { lab: race, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_SEED=2909,LAB_STEPS=40,LAB_TABS=1' }
+          - { lab: race, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=2910,LAB_STEPS=30' }
+          - { lab: books, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_SEED=2911,LAB_STEPS=60' }
+          - { lab: books, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_SEED=2912,LAB_STEPS=60' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=2931,LAB_STEPS=15' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2932,LAB_STEPS=15' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=2933,LAB_STEPS=15,LAB_RTT=300' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2934,LAB_STEPS=15,LAB_RTT=300' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=2935,LAB_STEPS=15' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2936,LAB_STEPS=15' }
+          - { lab: race, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=2937,LAB_STEPS=40' }
+          - { lab: race, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2938,LAB_STEPS=30' }
+          - { lab: race, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=2939,LAB_STEPS=40,LAB_TABS=1' }
+          - { lab: race, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2940,LAB_STEPS=30' }
+          - { lab: books, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=2941,LAB_STEPS=60' }
+          - { lab: books, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2942,LAB_STEPS=60' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2961,LAB_STEPS=15' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2962,LAB_STEPS=15' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2963,LAB_STEPS=15,LAB_RTT=300' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2964,LAB_STEPS=15,LAB_RTT=300' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2965,LAB_STEPS=15' }
+          - { lab: storm, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2966,LAB_STEPS=15' }
+          - { lab: race, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2967,LAB_STEPS=40' }
+          - { lab: race, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2968,LAB_STEPS=30' }
+          - { lab: race, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2969,LAB_STEPS=40,LAB_TABS=1' }
+          - { lab: race, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2970,LAB_STEPS=30' }
+          - { lab: books, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=2971,LAB_STEPS=60' }
+          - { lab: books, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=2972,LAB_STEPS=60' }
+          - { lab: livelag, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_RTT=300,LAB_N=16' }
+          - { lab: livelag, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_RTT=1200,LAB_N=10' }
+          - { lab: livelag, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_RTT=300,LAB_N=16' }
+          - { lab: livelag, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_RTT=300,LAB_N=16' }
+          - { lab: livelag, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_RTT=1200,LAB_N=10' }
+          - { lab: livelag, engine: webkit, set: 'LAB_BACKEND=firebase,LAB_RTT=300,LAB_N=16' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=2933,LAB_STEPS=7,LAB_RTT=300' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=supabase,LAB_SEED=2941,LAB_STEPS=7,LAB_RTT=300' }
+          - { lab: storm, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_SEED=2942,LAB_STEPS=7,LAB_RTT=300' }
+          - { lab: cookiehealth, engine: webkit, set: 'LAB_DEVICES=iphone-se;pc-safari' }
+          - { lab: cookiehealth, engine: firefox, set: 'LAB_DEVICES=pc-firefox' }
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200,LAB_ONLY=normal' }
+          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200,LAB_ONLY=normal' }
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200,LAB_ONLY=admit~cut' }
+          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200,LAB_ONLY=admit~cut' }
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200,LAB_ONLY=admit~lost' }
+          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200,LAB_ONLY=admit~lost' }
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200,LAB_ONLY=commit~cut' }
+          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200,LAB_ONLY=commit~cut' }
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200,LAB_ONLY=commit~lost' }
+          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200,LAB_ONLY=commit~lost' }
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200,LAB_ONLY=settle~cut' }
+          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200,LAB_ONLY=settle~cut' }
+          - { lab: pricecut, engine: webkit, set: 'LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200,LAB_ONLY=settle~lost' }
+          - { lab: pricecut, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200,LAB_ONLY=settle~lost' }
+          - { lab: vt, engine: chromium, set: 'LAB_FILES=connection-browser-boundaries.test.ts;focus-sign-browser.test.ts;history-reading-place-browser.test.ts;license-seat-idb.test.ts;list-text-fit-browser.test.ts;lookup-key-restore-idb.test.ts;manual-adjust-number-browser.test.ts' }
+          - { lab: vt, engine: chromium, set: 'LAB_FILES=modal-nested-scroll-browser.test.ts;palm-sign-outbox-idb.test.ts;pickup-owner-sdk.test.ts;pin-change-outbox-idb.test.ts;queued-sign-photo-layout.test.ts;second-tap-browser.test.ts;two-tabs-login-browser.test.ts' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android,LAB_ONLY=first;back;lock;files' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android,LAB_ONLY=apk;push;installer;person' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android,LAB_ONLY=label;web;scan' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android,LAB_ONLY=sign;photo;away;walk' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android-sm,LAB_ONLY=first;back;lock;files' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android-sm,LAB_ONLY=apk;push;installer;person' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android-sm,LAB_ONLY=label;web;scan' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=android-sm,LAB_ONLY=sign;photo;away;walk' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=atab,LAB_ONLY=first;back;lock;files' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=atab,LAB_ONLY=apk;push;installer;person' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=atab,LAB_ONLY=label;web;scan' }
+          - { lab: droid, engine: chromium, set: 'LAB_DEVICES=atab,LAB_ONLY=sign;photo;away;walk' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=first;back;lock;files' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=apk;push;installer;person' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=label;web;scan' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android,LAB_ONLY=sign;photo;away;walk' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android-sm,LAB_ONLY=first;back;lock;files' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android-sm,LAB_ONLY=apk;push;installer;person' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android-sm,LAB_ONLY=label;web;scan' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=android-sm,LAB_ONLY=sign;photo;away;walk' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=atab,LAB_ONLY=first;back;lock;files' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=atab,LAB_ONLY=apk;push;installer;person' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=atab,LAB_ONLY=label;web;scan' }
+          - { lab: droid, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_DEVICES=atab,LAB_ONLY=sign;photo;away;walk' }
+          - { lab: terms, engine: chromium, set: 'LAB_APK=lab-apk-prod,LAB_DEVICES=android' }
+          - { lab: terms, engine: chromium, set: 'LAB_APK=lab-apk-prod,LAB_DEVICES=android-sm' }
+          - { lab: terms, engine: chromium, set: 'LAB_APK=lab-apk-prod,LAB_DEVICES=atab' }
+          - { lab: dropfile, engine: chromium, set: 'LAB_DEVICES=pc-chrome;pc-1920' }
+          - { lab: fingerlist, engine: chromium, set: 'LAB_DEV=android' }
+          - { lab: fingerlist, engine: chromium, set: 'LAB_DEV=android-sm' }
+          - { lab: fingerlist, engine: chromium, set: 'LAB_DEV=atab' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+          cache: npm
+          cache-dependency-path: ZoeW/package-lock.json
+      - run: npm ci --prefix ZoeW --prefer-offline --no-audit --no-fund
+      - run: npm ci --prefix supabase --prefer-offline --no-audit --no-fund
+      - uses: actions/setup-java@v6
+        if: contains(matrix.set, 'firebase')
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: database emulator
+        if: contains(matrix.set, 'firebase')
+        run: npm ci --prefix tools/firebase-provision --prefer-offline --ignore-scripts --no-audit --no-fund && bash tools/actions-runners/prepare-audit-cache.sh database
+      - run: echo 'Acquire::Retries "6"; Acquire::http::Timeout "15"; Acquire::https::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99lab > /dev/null
+      - run: for n in 1 2 3 4; do timeout 200 node ZoeW/node_modules/playwright-core/cli.js install --with-deps ${{ matrix.engine }} ${{ contains(fromJSON('["bell","account"]'), matrix.lab) && 'chromium' || '' }} > /tmp/pw.log 2>&1 && exit 0; sudo fuser -k -w /var/lib/dpkg/lock-frontend || true; sudo dpkg --configure -a || true; done; tail -40 /tmp/pw.log; exit 1
+      - run: cd ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build ${{ matrix.engine == 'chromium' && '--sourcemap' || '' }} --outDir lab-dist --logLevel error
+      - name: the Android copy
+        if: contains(fromJSON('["droid","droid2","terms"]'), matrix.lab)
+        run: cd ZoeW && test ! -e android/app/google-services.json && echo '{}' > android/app/google-services.json && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --mode android --sourcemap --outDir lab-apk --logLevel error && node node_modules/vite/bin/vite.js build --mode android --outDir lab-apk-prod --logLevel error && rm android/app/google-services.json
+      - name: the live version
+        if: contains(fromJSON('["upgrade","leftover","flingtrace","fingerlist"]'), matrix.lab)
+        run: |
+          git fetch -q --depth 1 origin main && git worktree add -q --detach /tmp/live FETCH_HEAD && ln -s "$PWD/ZoeW/node_modules" /tmp/live/ZoeW/node_modules
+          (cd /tmp/live/ZoeW && VITE_EXPOSE_GLOBALS=1 node node_modules/vite/bin/vite.js build --outDir lab-old --logLevel error) && mv /tmp/live/ZoeW/lab-old ZoeW/lab-old
+          grep -o "zoew-v[0-9]*" ZoeW/lab-old/sw.js | sort -u | head -2; grep -o "zoew-v[0-9]*" ZoeW/lab-dist/sw.js | sort -u | head -2
+      - name: screen tools
+        if: matrix.lab == 'confirm'
+        run: sudo apt-get install -y -qq xvfb xdotool openbox > /tmp/apt.log 2>&1 || (tail -20 /tmp/apt.log; exit 1)
+      - name: a clock that can be moved
+        if: contains(fromJSON('["days","pgclock"]'), matrix.lab)
+        run: (sudo apt-get update -qq && sudo apt-get install -y -qq faketime) > /tmp/apt.log 2>&1 || (tail -20 /tmp/apt.log; exit 1)
+      - name: axe
+        if: contains(fromJSON('["axeall","a11y","contrast","contrastbar","lightlook"]'), matrix.lab)
+        run: npm install --prefix /tmp/axe --no-audit --no-fund --ignore-scripts axe-core@4.14.1 && ls -la /tmp/axe/node_modules/axe-core/axe.min.js
+      - name: the App's own fonts
+        if: matrix.lab == 'vt'
+        run: bash tools/actions-runners/prepare-audit-cache.sh fonts
+      - name: LAB
+        env: { LAB_AXE: /tmp/axe/node_modules/axe-core/axe.min.js, LAB_OUT: /tmp/out, LAB_COV: "${{ matrix.engine == 'chromium' && '/tmp/cov' || '' }}", LAB_DIST: lab-dist, LAB_TAG: new, LAB_ENGINE: '${{ matrix.engine }}', LAB: '${{ matrix.lab }}', SET: '${{ matrix.set }}' }
+        run: |
+          set +e; mkdir -p /tmp/out /tmp/shots
+          for one in ${SET//,/ }; do one="${one//;/,}"; export "${one//\~/ }"; done
+          if [ "$LAB" = confirm ]; then export LAB_HEADED=1; xvfb-run -a -s "-screen 0 1440x900x24" bash -c 'openbox & sleep 1; timeout 900 node tools/audit-tools/zoew/qa-lab/confirm.mjs' > /tmp/lab.log 2>&1; elif [ "$LAB" = days ]; then LAB_VERBOSE=1 bash tools/audit-tools/zoew/qa-lab/clockrun.sh timeout 1000 node tools/audit-tools/zoew/qa-lab/days.mjs > /tmp/lab.log 2>&1; else timeout 900 node tools/audit-tools/zoew/qa-lab/$LAB.mjs > /tmp/lab.log 2>&1; fi
+          code=$?; cut -c1-900 /tmp/lab.log; echo "exit $code"
+          [ -n "$(ls /tmp/shots)" ] && LAB_COV= node tools/audit-tools/zoew/qa-lab/shotlog.mjs /tmp/shots
+          [ -d /tmp/cov ] && node tools/audit-tools/zoew/qa-lab/cov.mjs /tmp/cov --bits
+          grep -q TOTAL /tmp/lab.log || { echo 'NO TOTAL'; exit 3; }
+          ! grep -qE '^ *FAIL' /tmp/lab.log

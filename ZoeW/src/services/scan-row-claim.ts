@@ -33,7 +33,7 @@ function claimId(value) {
 
 async function swapClaim(sdk, db, key: string, from: string | null, to: string | null, current: () => boolean) {
     if (!current()) return { committed: false, value: undefined };
-    const update: any = (value) => current() && (from === null ? value === null || value === undefined : value === from) ? to : undefined;
+    const update: any = (value) => current() && (value === null || value === undefined || value === from) ? to : undefined;
     update.txOutcomeWitness = (value) => (to === null ? value === null || value === undefined : value === to) ? 'applied' : null;
     const result = await sdk.runTransaction(sdk.ref(db, SCAN_ROW_CLAIMS_ROOT + '/' + key), update, { applyLocally: false });
     const value = result?.snapshot && typeof result.snapshot.val === 'function' ? result.snapshot.val() : undefined;

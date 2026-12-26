@@ -118,7 +118,7 @@ export function releaseRegistryKeys(keys) {
     }
     return Promise.all(keys.map((key) => dbOp(operationSdk.runTransaction(
         operationSdk.ref(operationDb, `zoew_barcode_registry/${key}`),
-        (registryValue) => registryValue === true ? null : undefined
+        (registryValue) => registryValue === null || registryValue === true ? null : undefined
     )).then((result) => {
         const serverValue = result?.snapshot?.val();
         if (serverValue !== null && serverValue !== undefined && serverValue !== true) return false;

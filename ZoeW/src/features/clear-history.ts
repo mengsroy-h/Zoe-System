@@ -147,6 +147,7 @@ export async function clearClearHistoryFinalization(id, token, owner = captureTr
     if (!trashGenerationOwnerCurrent(owner)) throw new Error('CLEAR_HISTORY_SESSION_SWITCHED');
     await dbOp(owner.sdk.runTransaction(owner.sdk.ref<BackendFinalization>(owner.db, `zoew_clear_history_finalizations/${id}`), (currentFinalization) => {
         if (!trashGenerationOwnerCurrent(owner)) return;
+        if (currentFinalization === null) return null;
         if (!currentFinalization || currentFinalization.token !== token) return;
         return null;
     }));

@@ -17,10 +17,10 @@ jobs:
       max-parallel: 20
       matrix:
         include:
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_TRY=2' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_HIDE=borrowed' }
-          - { lab: camera, engine: webkit, set: 'LAB_DEV=pc-safari,LAB_HIDE=borrowed,LAB_TRY=2' }
+          - { lab: flingtrace, engine: chromium, set: 'LAB_DEV=atab' }
+          - { lab: flingtrace, engine: chromium, set: 'LAB_DEV=atab,LAB_DIST=lab-old' }
+          - { lab: flingtrace, engine: chromium, set: 'LAB_DEV=android' }
+          - { lab: flingtrace, engine: chromium, set: 'LAB_DEV=android,LAB_DIST=lab-old' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

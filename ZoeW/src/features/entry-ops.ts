@@ -264,6 +264,7 @@ export async function toggleCloseStatus(id?) {
     let signedRefused = false;
     let restoreHeld = false;
     let basisHeld = false;
+    let rowBusy = false;
     const pickupJournal = pickupIntentTracker(closeIsCurrent, id);
     const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), closeKeys, false,
         desiredClosed ? collectPickupMarks(freshItem).filter((mark) => !mark.closed).map((mark) => mark.key) : []);
@@ -355,7 +356,7 @@ export async function toggleCloseStatus(id?) {
             if (acknowledged !== null && (!basisHeld || pickupJournal.originalCloseAborted(closeResult))) pickupJournal.cancel();
             revertCloseLocally();
             pickupJournal.finish();
-            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : '⚠️ បញ្ជីនេះត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។');
+            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : rowBusy ? '⏳ បញ្ជីនេះកំពុងផ្ទៀងប្រាក់ — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចសាកម្តងទៀត។' : '⚠️ បញ្ជីនេះត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។');
             return false;
         }
         if (acknowledged !== undefined) serverPickupMarks = acknowledged;
@@ -386,7 +387,8 @@ export async function toggleCloseStatus(id?) {
             serverPickupMarks = null;
             signedRefused = false;
             basisHeld = false;
-            if (rowOperationActive(currentItem)) { basisHeld = true; return; }
+            rowBusy = rowOperationActive(currentItem);
+            if (rowBusy) { basisHeld = true; return; }
             const closedSlots = (value) => {
                 const seen = new Map<string, number>();
                 return barcodeEntriesOf(value).map(({ barcode }) => {

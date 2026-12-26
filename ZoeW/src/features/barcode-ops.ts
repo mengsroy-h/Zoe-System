@@ -475,6 +475,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
     let signedRefused = false;
     let restoreHeld = false;
     let basisHeld = false;
+    let rowBusy = false;
     const pickupJournal = pickupIntentTracker(closeIsCurrent, itemId);
     const pickupContext = await pickupJournal.prepare(freshItem?.scanDate || getFormattedDate(), [pickupBarcodeKey(barcodeCode)], false, desiredClosed && !freshB?.isClosed ? [pickupBarcodeKey(barcodeCode)] : []);
     if (!pickupContext || !closeIsCurrent() || !pickupJournal.startClose(freshItem, desiredClosed, false, pinnedCloseAt)) { pickupJournal.release(); return false; }
@@ -547,7 +548,7 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
             if (acknowledged !== null && (!basisHeld || pickupJournal.originalCloseAborted(barcodeCloseResult))) pickupJournal.cancel();
             revertBarcodeCloseLocally();
             pickupJournal.finish();
-            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : `⚠️ Barcode (${barcodeCode}) ត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។`);
+            showToast(signedRefused ? ZTO_SIGNED_REOPEN_TEXT : restoreHeld ? RESTORE_IN_PROGRESS_CLOSE_TEXT : rowBusy ? `⏳ Barcode (${barcodeCode}) កំពុងផ្ទៀងប្រាក់ — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។ សូមរង់ចាំបន្តិច រួចសាកម្តងទៀត។` : `⚠️ Barcode (${barcodeCode}) ត្រូវបានផ្លាស់ប្តូរ ឬលុបពីឧបករណ៍ផ្សេង — ស្ថានភាពថ្មីមិនត្រូវបានរក្សាទុក។`);
             return false;
         }
         if (acknowledged !== undefined) serverPickupMarks = acknowledged;
@@ -586,7 +587,8 @@ export async function applyBarcodeCloseChange(itemId, barcodeCode, desiredClosed
             serverCollectedKeys = null;
             signedRefused = false;
             basisHeld = false;
-            if (rowOperationActive(currentItem)) { basisHeld = true; return; }
+            rowBusy = rowOperationActive(currentItem);
+            if (rowBusy) { basisHeld = true; return; }
             const serverWasClosed = Array.isArray(currentItem?.barcodes) && currentItem.barcodes.some((bc) => bc && bc.code === barcodeCode && bc.isClosed === true);
             const planned = pickupJournal.applyClose(currentItem);
             if (planned) {

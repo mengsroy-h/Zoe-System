@@ -239,19 +239,24 @@ function isHashedName(rel, ownNames) {
     if (!m) return false;
     return /[0-9A-Z_]/.test(m[1]) || !ownNames.has(base.replace(/\.[A-Za-z0-9]+$/, ''));
 }
+//     ⛔ root វាស់ (`dist-audit`) ៖ `ZoeW/` = លទ្ធផល build ➜ `ZoeW/assets/` ខ្លួនវាជាអ្វីដែលត្រូវវិនិច្ឆ័យ មិនមែនភស្តុតាង ៖ ឈ្មោះ App អានពី repo ពិត (`ZOE_REPO_ROOT`)។
 function ownNamesOf(app) {
     const names = new Set();
-    (function scan(dir) {
+    const scan = (dir, top) => {
         let entries = [];
         try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
         for (const entry of entries) {
-            if (entry.isDirectory()) {
-                if (!['node_modules', 'dist', 'dist-audit', 'android', '.netlify'].includes(entry.name) && !entry.name.startsWith('lab-')) scan(path.join(dir, entry.name));
-            } else names.add(entry.name.replace(/\.[A-Za-z0-9]+$/, ''));
+            if (!entry.isDirectory()) { names.add(entry.name.replace(/\.[A-Za-z0-9]+$/, '')); continue; }
+            if (['node_modules', 'dist', 'dist-audit', 'android', '.netlify'].includes(entry.name) || entry.name.startsWith('lab-') || (top && entry.name === 'assets')) continue;
+            scan(path.join(dir, entry.name), false);
         }
-    })(path.join(ROOT, app));
-    const viteConfig = read(app + '/vite.config.mts') || '';
-    for (const quoted of viteConfig.matchAll(/['"`]([A-Za-z0-9_.-]+)['"`]/g)) names.add(quoted[1]);
+    };
+    for (const root of new Set([ROOT, process.env.ZOE_REPO_ROOT ? path.resolve(process.env.ZOE_REPO_ROOT) : ROOT])) {
+        scan(path.join(root, app), true);
+        let viteConfig = '';
+        try { viteConfig = fs.readFileSync(path.join(root, app, 'vite.config.mts'), 'utf8'); } catch (e) { /* root វាស់គ្មាន vite.config */ }
+        for (const quoted of viteConfig.matchAll(/['"`]([A-Za-z0-9_.-]+)['"`]/g)) names.add(quoted[1]);
+    }
     return names;
 }
 function servedFiles(app) {

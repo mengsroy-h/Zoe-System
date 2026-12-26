@@ -196,8 +196,8 @@ export async function stopWorld() {
 
 const launched = new Map();
 export async function browserOf(name) {
-    if (name === 'chromium-full') { if (!launched.has(name)) launched.set(name, await pw.chromium.launch({ channel: 'chromium', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })); return launched.get(name); }
-    if (!launched.has(name)) launched.set(name, await pw[name].launch(name === 'chromium' ? { args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }
+    if (name === 'chromium-full') { if (!launched.has(name)) launched.set(name, await pw.chromium.launch({ channel: 'chromium', args: ['--no-sandbox', '--font-render-hinting=none', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })); return launched.get(name); }
+    if (!launched.has(name)) launched.set(name, await pw[name].launch(name === 'chromium' ? { args: ['--no-sandbox', '--font-render-hinting=none', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }
         : name === 'firefox' ? { firefoxUserPrefs: { 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true } } : {}));
     return launched.get(name);
 }

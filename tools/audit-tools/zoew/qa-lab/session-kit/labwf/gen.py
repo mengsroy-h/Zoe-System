@@ -60,7 +60,7 @@ jobs:
       - name: LAB
         env: { LAB_AXE: /tmp/axe/node_modules/axe-core/axe.min.js, LAB_OUT: /tmp/out, LAB_COV: "${{ matrix.engine == 'chromium' && '/tmp/cov' || '' }}", LAB_DIST: lab-dist, LAB_TAG: new, LAB_ENGINE: '${{ matrix.engine }}', LAB: '${{ matrix.lab }}', SET: '${{ matrix.set }}' }
         run: |
-          set +e
+          set +e; mkdir -p /tmp/out
           for one in ${SET//,/ }; do one="${one//;/,}"; export "${one//\\~/ }"; done
           if [ "$LAB" = confirm ]; then export LAB_HEADED=1; xvfb-run -a -s "-screen 0 1440x900x24" bash -c 'openbox & sleep 1; timeout 900 node tools/audit-tools/zoew/qa-lab/confirm.mjs' > /tmp/lab.log 2>&1; elif [ "$LAB" = days ]; then LAB_VERBOSE=1 bash tools/audit-tools/zoew/qa-lab/clockrun.sh timeout 1000 node tools/audit-tools/zoew/qa-lab/days.mjs > /tmp/lab.log 2>&1; else timeout 900 node tools/audit-tools/zoew/qa-lab/$LAB.mjs > /tmp/lab.log 2>&1; fi
           code=$?; cut -c1-900 /tmp/lab.log; echo "exit $code"

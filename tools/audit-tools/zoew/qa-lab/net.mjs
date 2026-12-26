@@ -3,7 +3,7 @@
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 // lag: the usual time for a question and its answer, as on a real phone line (each way takes 25–75 % of it, order kept)
 export function makeLine(isServer, isWrite, lag = 0) {
-    const half = () => lag * (0.25 + Math.random() * 0.5); const later = (e, way, f) => { if (!lag) { f(); return; } const at = Math.max(e[way] || 0, Date.now() + half()); e[way] = at; setTimeout(() => { if (!e.dead) f(); }, at - Date.now()); };
+    const half = () => lag * (0.25 + Math.random() * 0.5); const later = (e, way, f) => { if (!lag) { f(); return; } const at = Math.max(e[way] || 0, Date.now() + half()); e[way] = at; /* two timers of the same moment can fire in the wrong order on a busy machine: each one sends the oldest message that waits */ const q = e['q' + way] = e['q' + way] || []; q.push(f); setTimeout(() => { const g = q.shift(); if (!e.dead) g(); }, at - Date.now()); };
     const st = { lastWrite: 0, names: [], mode: 'ok', held: [], sockets: new Set(), armed: null, writes: 0, hits: [], onHit: null };
     const drop = (e) => { if (e.dead) return; e.dead = true; st.sockets.delete(e); try { e.ws.close(); } catch { /* */ } try { e.server.close(); } catch { /* */ } };
     const flush = async () => { const l = st.held.splice(0); for (const h of l) await h().catch(() => {}); };

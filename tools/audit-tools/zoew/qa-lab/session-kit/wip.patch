@@ -1,0 +1,286 @@
+diff --git a/ZoeW/src/app/behaviors/sheet-drop.ts b/ZoeW/src/app/behaviors/sheet-drop.ts
+index ef6df75..9f46ea5 100644
+--- a/ZoeW/src/app/behaviors/sheet-drop.ts
++++ b/ZoeW/src/app/behaviors/sheet-drop.ts
+@@ -1,20 +1,31 @@
+ import type { DragEvent } from 'react';
+ import { viewState } from '../../core/view-state';
+-import { handleSheetImportFile } from '../../features/sheet-import';
++import { act } from '../actions';
++
++const bringsFile = (evt: DragEvent) => Array.from(evt.dataTransfer?.types ?? []).includes('Files');
++const takesFile = () => !!viewState.siParts.siFileCard;
++
++let sheetDropAt: EventTarget | null = null;
+ 
+ export function sheetDropEnter(evt: DragEvent) {
++    if (!bringsFile(evt)) return;
+     evt.preventDefault();
+-    viewState.siDropHot = true;
++    sheetDropAt = evt.nativeEvent.target;
++    viewState.siDropHot = takesFile();
++    if (!viewState.siDropHot) evt.dataTransfer.dropEffect = 'none';
+ }
+ 
+ export function sheetDropLeave(evt: DragEvent) {
+     evt.preventDefault();
++    if (evt.nativeEvent.target !== sheetDropAt) return;
++    sheetDropAt = null;
+     viewState.siDropHot = false;
+ }
+ 
+ export function sheetDropFile(evt: DragEvent) {
+-    sheetDropLeave(evt);
+-    if (evt.dataTransfer && evt.dataTransfer.files && evt.dataTransfer.files.length) {
+-        handleSheetImportFile(evt.dataTransfer.files[0]);
+-    }
++    if (!bringsFile(evt)) return;
++    evt.preventDefault();
++    sheetDropAt = null;
++    viewState.siDropHot = false;
++    if (takesFile()) act('handleSheetImportFileInput', evt.dataTransfer);
+ }
+diff --git a/ZoeW/src/app/components/modals/SheetImportModal.tsx b/ZoeW/src/app/components/modals/SheetImportModal.tsx
+index c409013..e5fb4f6 100644
+--- a/ZoeW/src/app/components/modals/SheetImportModal.tsx
++++ b/ZoeW/src/app/components/modals/SheetImportModal.tsx
+@@ -25,7 +25,8 @@ export function SheetImportModal() {
+         'siClearBtnBusy', 'siDropHot']);
+     const part = (base: string, id: string) => (v.siParts[id] ? base : (base ? base + ' hidden' : 'hidden'));
+     return (
+-        <Modal id="sheetImportModal" close="closeSheetImportModal" role="dialog" aria-modal="true" aria-labelledby="sheetImportTitle">
++        <Modal id="sheetImportModal" close="closeSheetImportModal" role="dialog" aria-modal="true" aria-labelledby="sheetImportTitle"
++            onDragEnter={sheetDropEnter} onDragOver={sheetDropEnter} onDragLeave={sheetDropLeave} onDrop={sheetDropFile}>
+             <div className="modal-content si-modal-content">
+                 <h3 id="sheetImportTitle">📥 នាំចូល Excel ទៅ Sheet</h3>
+                 <p>អាន .xlsx · .xls · .csv ពីឧបករណ៍ រួចសរសេរចូល Google Sheet ដដែលដែល «API ស្វែងរកអតិថិជន» ទាញយក។</p>
+@@ -74,8 +75,7 @@ export function SheetImportModal() {
+                             <span className="si-step">2</span>
+                             {' '}ជ្រើសឯកសារ
+                         </h4>
+-                        <button type="button" className={v.siDropHot ? 'si-drop si-drop-hot' : 'si-drop'} id="siDrop" onClick={onAct("pickSheetImportFile")}
+-                            onDragEnter={sheetDropEnter} onDragOver={sheetDropEnter} onDragLeave={sheetDropLeave} onDrop={sheetDropFile}>
++                        <button type="button" className={v.siDropHot ? 'si-drop si-drop-hot' : 'si-drop'} id="siDrop" onClick={onAct("pickSheetImportFile")}>
+                             <strong>ចុចដើម្បីជ្រើសឯកសារ</strong>
+                             <span>ឬទម្លាក់ឯកសារនៅទីនេះ — .xlsx · .xls · .csv</span>
+                         </button>
+diff --git a/ZoeW/src/features/sheet-import.ts b/ZoeW/src/features/sheet-import.ts
+index b569d10..d66fe19 100644
+--- a/ZoeW/src/features/sheet-import.ts
++++ b/ZoeW/src/features/sheet-import.ts
+@@ -560,6 +560,16 @@ export function sheetImportLibFailureMessage(e) {
+     return e && e.message ? e.message : String(e);
+ }
+ 
++function readSheetImportWorkbook(bytes, options) {
++    try {
++        return XLSX.read(bytes, options);
++    } catch (e) {
++        throw new Error(/password|encrypt/i.test(String(e?.message || e))
++            ? 'ឯកសារនេះចាក់សោដោយពាក្យសម្ងាត់ — សូមដោះពាក្យសម្ងាត់ក្នុង Excel រួចជ្រើសម្តងទៀត'
++            : 'ឯកសារនេះមិនមែនជា Excel ឬ CSV ឬឯកសារខូច — សូមជ្រើស .xlsx · .xls · .csv ម្តងទៀត', { cause: e });
++    }
++}
++
+ let sheetFileGeneration = 0;
+ 
+ export async function handleSheetImportFile(file) {
+@@ -585,7 +595,7 @@ export async function handleSheetImportFile(file) {
+         const delimiter = validateSheetImportDelimitedBytes(sheetImportBytes, file.name || '');
+         const options = sheetImportReadOptions(sheetImportBytes);
+         if (delimiter) options.FS = delimiter;
+-        sheetImportState.sheetImportWorkbook = XLSX.read(sheetImportBytes, options);
++        sheetImportState.sheetImportWorkbook = readSheetImportWorkbook(sheetImportBytes, options);
+         const names = sheetImportState.sheetImportWorkbook.SheetNames || [];
+         if (!names.length) throw new Error('ឯកសារនេះគ្មាន tab ទេ');
+         patchSheetImportView({ sheetNames: names, sheetValue: names[0] || '' });
+diff --git a/tools/audit-tools/repository-file-coverage.json b/tools/audit-tools/repository-file-coverage.json
+index 9ad8113..3c408cc 100644
+--- a/tools/audit-tools/repository-file-coverage.json
++++ b/tools/audit-tools/repository-file-coverage.json
+@@ -2736,6 +2736,9 @@
+     "tools/audit-tools/zoew/tests/view-refresh.test.tsx": {
+       "policy": "zoew-self-verification"
+     },
++    "tools/audit-tools/zoew/tests/sheet-import-drop.test.tsx": {
++      "policy": "zoew-self-verification"
++    },
+     "tools/audit-tools/zoew/tests/sheet-import-session.test.tsx": {
+       "policy": "zoew-self-verification"
+     },
+diff --git a/tools/audit-tools/state-hygiene.js b/tools/audit-tools/state-hygiene.js
+index c6b3fb2..035a006 100644
+--- a/tools/audit-tools/state-hygiene.js
++++ b/tools/audit-tools/state-hygiene.js
+@@ -144,6 +144,7 @@ const ACCEPTED = {
+         keyboardOpenSeen: 'last seen value of uiState.keyboardOpen (a boolean about the APK WebView layout, no customer data); the store subscription re-measures the modal keyboard fit only when it flips · reset by listenModalKeyboard()',
+         scanBurst: 'the current chain of hardware-scanner keystrokes (counts, key event timestamps, the scan field and the text it held before, the characters of that one code, and the box a held key was typed into): read only while the next key follows within SCANNER_LEFTOVER_MS, any later key starts a new chain, and its notice asks for an allowed session first, so nothing of it is shown or sent after a logout · reset by setupHardwareScanner(), by the Enter/Tab that ends a scan, by every non-character key and by any key pressed without an allowed session',
+         lastKeyDownAt: 'event timestamp of the last key pressed on this page (a number, no customer data); only tells whether the text already in a field is older than the scan that starts · reset by setupHardwareScanner() and by a click',
++        sheetDropAt: 'the element of the Excel import window a dragged file is over (an element handle — neither its text nor the file is read); only tells a crossing between elements from leaving the window, nulled when the file leaves or is dropped',
+         shownDay: 'the app-zone day (YYYY-MM-DD) the lists were last drawn for (a date, no customer data); refreshViewsOnNewDay() overwrites it at boot, every 60 s and on return to the app',
+         monthlyReportCalendarMonth: 'the calendar month (YYYY-MM) at the last opening of the monthly report (a date, no customer data); only tells whether a new month began since, overwritten on every opening',
+         pickedBefore: 'the value a date or select field had before the current scanner burst went into it (an element handle, that field value and the date filter mode — no parcel or phone data); lives only as long as scanBurst: any key that starts a new burst replaces it, Enter/Tab and setupHardwareScanner() null it',
+diff --git a/tools/audit-tools/zoew/tests/sheet-import-drop.test.tsx b/tools/audit-tools/zoew/tests/sheet-import-drop.test.tsx
+new file mode 100644
+index 0000000..2208c71
+--- /dev/null
++++ b/tools/audit-tools/zoew/tests/sheet-import-drop.test.tsx
+@@ -0,0 +1,129 @@
++/**
++ * A984 · «📥 នាំចូល Excel ទៅ Sheet» លើកុំព្យូទ័រ ៖
++ *   ទម្លាក់ឯកសារក្បែរប្រអប់ ➜ App មិនទទួល ហើយ browser បើកឯកសារនោះជំនួស (Chrome ៖ tab ថ្មី)
++ *   ប្រអប់ភ្លឹបភ្លែតពេលឯកសារឆ្លងលើអក្សរក្នុងវា
++ *   ឯកសារមានពាក្យសម្ងាត់ · ខូច · មិនមែន Excel ➜ មូលហេតុជាអង់គ្លេស
++ */
++import { createRequire } from 'node:module';
++import { act } from 'react';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { SheetImportModal } from '../../../../ZoeW/src/app/components/modals/SheetImportModal';
++import { sheetImportState } from '../../../../ZoeW/src/core/state';
++import { viewState } from '../../../../ZoeW/src/core/view-state';
++import * as gate from '../../../../ZoeW/src/core/session-verification';
++import { loadedScriptPromises } from '../../../../ZoeW/src/features/export';
++import { clearSheetImportSession, handleSheetImportFile, showSheetImportConfigSummary } from '../../../../ZoeW/src/features/sheet-import';
++import { byId, mount, step, unmount } from './native/react-harness';
++
++const XLSX = createRequire(import.meta.url)('../../../../ZoeW/public/vendor/xlsx.full.min.js');
++const csv = (name = 'day.csv') => new File(['Barcode,Phone,COD,DOD\n771300009001,012345678,5,0\n'], name, { type: 'text/csv' });
++const KHMER = /[\u1780-\u17FF]/;
++const scripts = loadedScriptPromises as Record<string, unknown>;
++
++function drag(type: string, target: Node, data: { files?: File[]; types?: string[]; into?: Node | null } = {}) {
++    const transfer = { files: data.files ?? [], types: data.types ?? ['Files'], dropEffect: 'copy' };
++    const event = new MouseEvent(type, { bubbles: true, cancelable: true, relatedTarget: data.into ?? null });
++    Object.defineProperty(event, 'dataTransfer', { value: transfer });
++    step(() => { target.dispatchEvent(event); });
++    return { event, transfer };
++}
++const lit = () => byId('siDrop').classList.contains('si-drop-hot');
++const fileText = () => byId('siFileMsg').textContent || '';
++const readText = () => vi.waitFor(async () => {
++    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
++    step(() => {});
++    expect(fileText()).toMatch(/រួចរាល់|មិនបាន/);
++    return fileText();
++}, { timeout: 4000 });
++
++beforeEach(() => {
++    vi.stubGlobal('XLSX', XLSX);
++    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
++    scripts.xlsx = Promise.resolve();
++    mount(<SheetImportModal />);
++    step(() => {
++        Object.assign(sheetImportState, { sheetImportUrl: 'https://script.google.com/macros/s/synthetic/exec', sheetImportPassword: 'synthetic', sheetImportBusy: false });
++        showSheetImportConfigSummary();
++    });
++});
++afterEach(() => {
++    step(() => { clearSheetImportSession(); viewState.siDropHot = false; });
++    unmount();
++    delete scripts.xlsx;
++    vi.restoreAllMocks();
++    vi.unstubAllGlobals();
++});
++
++describe('ទម្លាក់ឯកសារលើផ្ទាំងនាំចូល', () => {
++    const PLACES: [string, () => Element][] = [
++        ['ប្រអប់ទម្លាក់', () => byId('siDrop')], ['ចំណងជើង', () => byId('sheetImportTitle')], ['កាត «ជ្រើសឯកសារ»', () => byId('siFileCard')], ['ផ្ទៃក្រោយផ្ទាំង', () => byId('sheetImportModal')]
++    ];
++    it.each(PLACES)('%s ➜ App អានឯកសារ ហើយ browser មិនបើកវាទេ', async (_name, place) => {
++        expect(drag('dragover', place()).event.defaultPrevented).toBe(true);
++        expect(lit()).toBe(true);
++        expect(drag('drop', place(), { files: [csv()] }).event.defaultPrevented).toBe(true);
++        expect(lit()).toBe(false);
++        expect(await readText()).toContain('«day.csv» រួចរាល់');
++        expect(sheetImportState.sheetImportSheetRows).toHaveLength(2);
++    });
++
++    // លំដាប់ពិតរបស់ browser ៖ ចូលកន្លែងថ្មីមុន រួចទើបចេញពីកន្លែងចាស់ · Safari មិនប្រាប់ relatedTarget · Firefox ចូលដល់អក្សរផ្ទាល់
++    it.each([['Chrome · Firefox', true], ['Safari', false]])('ឆ្លងពីកន្លែងមួយទៅកន្លែងមួយក្នុងផ្ទាំង ➜ ប្រអប់នៅភ្លឺ · ចេញពីផ្ទាំង ➜ រលត់ (%s)', (_browser, tells) => {
++        const words = byId('siDrop').querySelector('strong')!;
++        let at: Node | null = null;
++        const go = (to: Node | null) => {
++            const from = at;
++            if (to) drag('dragenter', to, { into: tells ? from : null });
++            if (from) drag('dragleave', from, { into: tells ? to : null });
++            at = to;
++            return lit();
++        };
++        for (const place of [byId('siDrop'), words, words.firstChild!, words, byId('sheetImportTitle'), byId('sheetImportModal')]) expect(go(place), place.textContent!.slice(0, 40)).toBe(true);
++        expect(go(null)).toBe(false);
++        expect(go(words)).toBe(true);
++    });
++
++    it('មិនទាន់ភ្ជាប់ ➜ browser មិនបើកឯកសារ · គ្មានអ្វីត្រូវបានអាន · សញ្ញាប្រាប់ថាទម្លាក់មិនបាន', async () => {
++        step(() => clearSheetImportSession());
++        const over = drag('dragover', byId('sheetImportTitle'));
++        expect(over.event.defaultPrevented).toBe(true);
++        expect(over.transfer.dropEffect).toBe('none');
++        expect(lit()).toBe(false);
++        expect(drag('drop', byId('sheetImportTitle'), { files: [csv()] }).event.defaultPrevented).toBe(true);
++        await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
++        expect(sheetImportState.sheetImportWorkbook).toBeNull();
++        expect(fileText()).toBe('');
++    });
++
++    it('អូសអក្សរ (គ្មានឯកសារ) ➜ ប្រអប់ URL និងពាក្យសម្ងាត់នៅទទួលតាមធម្មតារបស់ browser', () => {
++        for (const type of ['dragenter', 'dragover', 'drop']) expect(drag(type, byId('siApiUrlInput'), { types: ['text/plain'] }).event.defaultPrevented, type).toBe(false);
++        expect(lit()).toBe(false);
++    });
++
++    it('វគ្គត្រូវផ្ទៀងផ្ទាត់ ➜ ការទម្លាក់ឈប់ដូចការចុចជ្រើស', async () => {
++        const allowed = vi.spyOn(gate, 'sessionUserActionAllowed').mockReturnValue(false);
++        drag('drop', byId('siDrop'), { files: [csv()] });
++        await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
++        expect(allowed).toHaveBeenCalledWith('handleSheetImportFileInput');
++        expect(sheetImportState.sheetImportWorkbook).toBeNull();
++    });
++});
++
++describe('ឯកសារដែលអានមិនបាន ➜ មូលហេតុជាខ្មែរ', () => {
++    const book = () => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Barcode'], ['1']]), 'S'); return new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })); };
++    const locked = () => { const c = XLSX.CFB.utils.cfb_new(); XLSX.CFB.utils.cfb_add(c, '/EncryptedPackage', new Uint8Array(64)); XLSX.CFB.utils.cfb_add(c, '/EncryptionInfo', new Uint8Array([4, 0, 4, 0, 0x40, 0, 0, 0])); return new Uint8Array(XLSX.CFB.write(c, { type: 'array' })); };
++    const png = () => Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
++    it.each([
++        ['មានពាក្យសម្ងាត់', 'locked.xlsx', locked, /ពាក្យសម្ងាត់.*Excel/],
++        ['រូបថត', 'photo.xlsx', png, /មិនមែនជា Excel ឬ CSV/],
++        ['Excel ដាច់ពាក់កណ្តាល', 'cut.xlsx', () => book().slice(0, 900), /ខូច/]
++    ])('%s', async (_name, file, bytes, says) => {
++        await act(async () => { await handleSheetImportFile(new File([bytes()], file)); });
++        step(() => {});
++        const text = fileText();
++        expect(text).toMatch(KHMER);
++        expect(text).toMatch(says);
++        expect(text.replace(/Excel|CSV|\.xlsx|\.xls|\.csv/g, '').match(/[A-Za-z]{3,}/g), text).toBeNull();
++        expect(sheetImportState.sheetImportWorkbook).toBeNull();
++    });
++});
+diff --git a/tools/audit-tools/zoew/tests/sheet-import-session.test.tsx b/tools/audit-tools/zoew/tests/sheet-import-session.test.tsx
+index 6f7e83d..e5894f9 100644
+--- a/tools/audit-tools/zoew/tests/sheet-import-session.test.tsx
++++ b/tools/audit-tools/zoew/tests/sheet-import-session.test.tsx
+@@ -159,9 +159,10 @@ it('អូសឯកសារមកទម្លាក់ ➜ ប្រអប់
+     vi.stubGlobal('XLSX', createRequire(import.meta.url)('../../../../ZoeW/public/vendor/xlsx.full.min.js'));
+     (loadedScriptPromises as Record<string, unknown>).xlsx = Promise.resolve();
+     Object.assign(sheetImportState, { sheetImportUrl: URL_A, sheetImportPassword: 'synthetic-password', sheetImportBusy: false });
++    step(() => showSheetImportConfigSummary());
+     const drag = (kind: string, files: File[] = []) => {
+         const event: any = new Event(kind, { bubbles: true, cancelable: true });
+-        event.dataTransfer = { files };
++        event.dataTransfer = { files, types: ['Files'] };
+         step(() => { byId('siDrop').dispatchEvent(event); });
+         return [event.defaultPrevented, byId('siDrop').classList.contains('si-drop-hot')];
+     };
+diff --git a/tools/audit-tools/zoew/tests/staff-error-language.test.tsx b/tools/audit-tools/zoew/tests/staff-error-language.test.tsx
+index a8c1cc9..9ef7a46 100644
+--- a/tools/audit-tools/zoew/tests/staff-error-language.test.tsx
++++ b/tools/audit-tools/zoew/tests/staff-error-language.test.tsx
+@@ -191,7 +191,7 @@ describe('កន្លែងដែលបង្ហាញ `.message` របស់
+         'features/license.ts submitActivationKey': 'កំហុសក្នុងកូដដែលមិននឹកស្មាន ៖ ប្រយោគខ្មែរនៅមុខ · អត្ថបទដើមសម្រាប់អ្នកលក់',
+         'features/restore.ts executeRestoreItem': 'ប្រយោគខ្មែរប្រាប់អ្វីត្រូវធ្វើ · «មូលហេតុ» ដើមសម្រាប់អ្នកជំនួយ',
+         'features/sheet-import.ts applySheetImportHeaderRow': 'callSheetImportApi() បោះតែប្រយោគខ្មែរ',
+-        'features/sheet-import.ts handleSheetImportFile': 'ប្រយោគខ្មែរនៅមុខ · មូលហេតុរបស់អ្នកអាន Excel',
++        'features/sheet-import.ts handleSheetImportFile': 'readSheetImportWorkbook() · validateSheetImportDelimitedBytes() បោះតែប្រយោគខ្មែរ',
+         'features/sheet-import.ts refreshSheetImportStatus': 'callSheetImportApi() បោះតែប្រយោគខ្មែរ',
+         'features/sheet-import.ts saveSheetImportConfig': 'callSheetImportApi() បោះតែប្រយោគខ្មែរ'
+     };

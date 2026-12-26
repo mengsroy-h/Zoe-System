@@ -9,6 +9,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { watchFunctions } from './cov.mjs';
 import { DEV, ROOT, pw } from './kit.mjs';
 import { signIn, sleep, until, world } from './world.mjs';
 import { fakePrinter } from './niimbot.mjs';
@@ -191,7 +192,7 @@ export async function phone(devName = 'android', { user = 'sokha', dark = false,
     s.start = async () => { java.front = true; await page.goto('https://localhost/', { waitUntil: 'load' }); };
     // the app is closed (swiped away) and started again: same storage, new page, new Java side state for listeners
     s.restart = async () => { java.reset(); java.front = true; await page.goto('about:blank'); await page.goto('https://localhost/', { waitUntil: 'load' }); };
-    await s.start(); if (login) await signIn(s); return s;
+    await watchFunctions(page, 'chromium'); await s.start(); if (login) await signIn(s); return s;
 }
 export { sleep, until };
 void require;

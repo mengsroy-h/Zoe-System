@@ -51,6 +51,8 @@ function answerPin() {
 }
 
 const turns = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); step(() => {}); };
+/** រង់ចាំលទ្ធផលខ្លួនឯង ៖ hash ពិតរបស់ Link (`crypto.subtle`) គណនានៅ thread ផ្សេង ➜ រាប់ជុំមិនមែនជាការរង់ចាំទេ */
+const until = async (met: () => boolean) => { for (const end = performance.now() + 4000; !met() && performance.now() < end;) { await new Promise((r) => setTimeout(r, 0)); await turns(); } };
 function sdkStillHoldsUser() {
     firebaseState.auth = { currentUser: { uid: 'old-user' } } as any;
     firebaseState.sessionExpiryCheck = 'signed-out';
@@ -168,12 +170,12 @@ describe('A898 ៖ Setup Link លើឧបករណ៍ដែលមិនទា�
         answerPin();
         expect(hasPendingInvite()).toBe(true);
         step(() => showLoginModalWithPrefill());
-        for (let i = 0; i < 5; i++) { await new Promise((r) => setTimeout(r, 0)); await turns(); }
+        await until(() => stack().length === 2);
         expect(stack()).toEqual(['loginModal', 'pinModal']);
         answerPin();
         step(() => (byId('configLinkConnectBtn') as HTMLButtonElement).click());
         step(() => showLoginModalWithPrefill());
-        for (let i = 0; i < 5; i++) { await new Promise((r) => setTimeout(r, 0)); await turns(); }
+        await until(() => viewState.loginMode === 'register');
         expect(viewState.loginMode).toBe('register');
         expect(stack()).toEqual(['loginModal']);
         expect((byId('registerInviteInput') as HTMLInputElement).value).toBe('ABCD-ABCD-ABCD-ABCD-ABCD');

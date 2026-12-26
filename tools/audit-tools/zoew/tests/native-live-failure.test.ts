@@ -58,7 +58,10 @@ it('a ledger transaction loses its reply (disconnect) but landed ➜ decided fro
 
 it('a lost reply whose receipt cannot be read yet ➜ kept as unknown, then decided by itself (no other write, no reload) · nothing stays pending · the connection status hears the end', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  const second = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); await vi.advanceTimersByTimeAsync(1000); };
+  // the hash is real work on another thread: the pretend clock moves on only when none is under way
+  const digest = crypto.subtle.digest.bind(crypto.subtle) as (...args: any[]) => Promise<ArrayBuffer>; let hashing = 0;
+  vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (...args: any[]) => { hashing++; try { return await digest(...args); } finally { hashing--; } });
+  const second = async () => { for (let i = 0; i < 5 || hashing; i++) await new Promise((resolve) => setImmediate(resolve)); await vi.advanceTimersByTimeAsync(1000); };
   try {
     let receipt: any = null, readable = false;
     const l = lab(vi.fn(), async (_ref: any, updates: any) => {
@@ -68,7 +71,7 @@ it('a lost reply whose receipt cannot be read yet ➜ kept as unknown, then deci
     vi.stubGlobal('fetch', async () => { if (!readable) throw new TypeError('Failed to fetch'); return Response.json({ ...receipt, at: Date.now() }); });
     const write = l.sdk.set(l.sdk.ref(l.db, 'zoew_settings/exchange_rate'), 4300).then(() => 'sent', (e: any) => e.txOutcome || e.code || e.message);
     let outcome: any = null; void write.then((value: any) => { outcome = value; });
-    for (let i = 0; i < 5000 && !receipt; i++) await new Promise((resolve) => setImmediate(resolve));
+    for (const end = performance.now() + 4000; !receipt && performance.now() < end;) await new Promise((resolve) => setImmediate(resolve));
     expect(receipt).toMatchObject({ uid: 'A' });
     for (let i = 0; i < 60 && outcome === null; i++) await second();
     expect(outcome).not.toBe('sent');

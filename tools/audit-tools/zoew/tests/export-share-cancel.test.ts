@@ -91,6 +91,26 @@ describe.each([['Excel', exportDataAsExcel, '.xlsx'], ['CSV', exportDataAsCsvFor
         expect(h.captured).toHaveBeenCalledOnce();
     });
 
+    it.each([
+        ['ទូរស័ព្ទពេញ', () => h.write.mockRejectedValue(new Error("'writeFile' failed with: write failed: ENOSPC (No space left on device)")), /ទំហំផ្ទុកពេញ/],
+        ['ផ្ទាំងចែករំលែកមុននៅបើក', () => h.share.mockRejectedValue(new Error("Can't share while sharing is in progress")), /ផ្ទាំងចែករំលែកមុននៅបើក/],
+    ])('A983 ⛔ %s ➜ ប្រាប់មូលហេតុ និងអ្វីត្រូវធ្វើជាខ្មែរ · ឈ្មោះឯកសារត្រូវ', async (_why, breaks, reason) => {
+        breaks();
+        await run();
+        await settle();
+        expect(said()).toEqual([expect.stringMatching(/^❌ Export (Excel|CSV) បរាជ័យ! .*សាកម្តងទៀត/)]);
+        expect(said()[0]).toMatch(reason);
+        expect(said()[0]).toContain(ext === '.csv' ? 'Export CSV' : 'Export Excel');
+        expect(said()[0]).not.toMatch(/ENOSPC|device|sharing|writeFile/);
+    });
+
+    it('កំហុសផ្សេង ➜ មូលហេតុពិតនៅដដែល · ឈ្មោះឯកសារត្រូវ', async () => {
+        h.share.mockRejectedValue(new Error('Unable to share'));
+        await run();
+        await settle();
+        expect(said()).toEqual([`❌ Export ${ext === '.csv' ? 'CSV' : 'Excel'} បរាជ័យ! Unable to share`]);
+    });
+
     it('browser ៖ ទាញយកភ្លាម ➜ ✅ គ្មានផ្ទាំង Share', async () => {
         h.native = false;
         await run();

@@ -129,7 +129,7 @@ function persistScanQueue() {
     if (!o || !o.shop) return;
     const mine = new Set(entries.map((e) => e.key));
     const others = savedQueues().filter((q) => !(q.uid === o.uid && sameShop(q.shop, o.shop)))
-        .map((q) => (q.uid || !o.uid ? q : { ...q, codes: q.codes.filter((code) => !mine.has(String(code).toUpperCase())) }))
+        .map((q) => (q.uid || !sameShop(q.shop, o.shop) ? q : { ...q, codes: q.codes.filter((code) => !mine.has(String(code).toUpperCase())) }))
         .filter((q) => q.codes.length);
     const otherTabs = storedCodes(o).filter((code) => !mine.has(code.toUpperCase()) && !savedKeys.has(code.toUpperCase()));
     const codes = [...entries.map((e) => e.code), ...otherTabs];
@@ -431,7 +431,7 @@ function runScanQueueLookup(queuedRow: QueueEntry) {
 
 export function pumpScanQueueLookups() {
     stopPumpTimer();
-    if (!ownerIsLive(owner) || !scanQueueActive()) return;
+    if (!ownerIsLive(owner) || !owner?.uid || !scanQueueActive()) return;
     if ((navigator.onLine as boolean) === false) {
         if (entries.some((e) => e.state === 'wait' || e.state === 'retry')) pumpTimer = setTimeout(pumpScanQueueLookups, SCAN_QUEUE_OFFLINE_RECHECK_MS);
         return;

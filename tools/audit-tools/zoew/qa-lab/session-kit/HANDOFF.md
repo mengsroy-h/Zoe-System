@@ -24,17 +24,17 @@ bash <scratch>/hand/tools/audit-tools/zoew/qa-lab/session-kit/bootstrap.sh <abso
 ```
 It rebuilds scripts, worktrees `pr510` · `mt` · `chk` · `mt2`, packages, fonts, Postgres, database emulator, Java 25 and the lab builds. Tried at the hand-over in a fresh clone: ready after about 45 s, all 19 checks of the lab `dropfile` passed from that copy. Read its output all the same. Then check yourself: `git ls-remote origin claude/qa-second-pass main`, the workflow runs of the head, `gh api repos/mengsroy-h/zoe-system/pulls/510`. If `main` is no longer `fbd944f`: merge it into the PR branch, renumber version/cache/`A<n>` after main's, rounds back to 0.
 
-## 2. State on 2026-12-26 (11:25 UTC, second session)
+## 2. State on 2026-12-26 (12:55 UTC, second session)
 
 | What | Value |
 |---|---|
 | PR 510 head | **`2e822bef`** = A991 (message when a row is busy with a price edit) + A990 repaired for the measure root (before it: `d9cd4750`, `a65753b2` A989, `b6279dd1` A987–A988, `2256e7b4` A985–A986, `59ed447` A984 = green in all 4 workflows) |
-| CI | `d9cd4750`: all green but Audit shard 4/5 (A990, checker). `2e822bef`: Registration `51947606567` · Audit `51947606595` · F03 `51947606573` · Android build check `51947606606` (read them) |
+| CI | `2e822bef`: **all 4 workflows green** (Registration `51947606567` · Audit `51947606595` 8/8 · F03 `51947606573` · Android build check `51947606606`); the CI line of the PR text is ticked |
 | Versions | ZoeW `2.50.301` / `zoew-v565` · ZoeKeyGen `2.25.5` / `zoekeygen-v177`. `main` = `fbd944f` (2.50.300 / `zoew-v564`, 2.25.4 / `zoekeygen-v176`), already inside the PR branch |
 | Findings | A858–A991 fixed, each in `docs/HISTORY.md`; **next free id A992** |
 | Manual steps of the PR | no database rules, no SQL. A977 and A982 change a Function (Netlify + Supabase Edge bundle), deployed automatically at the merge. A961 changes Java ➜ a **new APK** must be installed |
 | Whole diff | 392 files, about +21 700 / −1 700 lines (`git diff origin/main...HEAD`) |
-| Clean rounds | 0 of 2; round 1 on `2e822bef` since 12:27 UTC in three lab runs A (round-x + round-d rows, `51947616737`), B (round-n, `51947628437`), C (round-c, `51947640943`), rows in `rounds/r1-{A,B,C}.txt` (seeds +2000); round 2 = `rounds/r2-*` (seeds +3000). Done for round 1: `related.sh` 574 files / 12 458 tests; to do: `textread.sh`, reread of the A991 diff (the rest of the diff was reread twice on `d9cd4750`, nothing found). Lab repairs: `focus` waits for the 150 ms colour change; `storm` gives a late ✅ of a price edit to the step that asked for it |
+| Clean rounds | 0 of 2; round 1 on `2e822bef` since 12:27 UTC in three lab runs A (round-x + round-d rows, `51947616737`), B (round-n, `51947628437`), C (round-c, `51947640943`), rows in `rounds/r1-{A,B,C}.txt` (seeds +2000). Lab flaws found and repaired, their rows run again: `midtap firefox` (a waiting scanned code opened its window between two cleaning steps) ➜ `rounds/r1-fix.txt` run `51949140982`; `pages android` (the lab took a row's «✕» for the closer of the dialog) ➜ `rounds/r1-fixc.txt`. Round 2 = `rounds/r2-*` (seeds +3000), not started. Done for round 1: `related.sh` 574 files / 12 458 tests, `textread.sh` 5 831 tests (180 skipped, 8 browser files run on Actions), whole diff reread. Done for round 2: whole app diff reread again from `domain` to `sw`, styles, Functions, ZoeKeyGen, Java, `.github`, guide, rules and every deleted test line: nothing found |
 | Lab branch | PR head + `tools/audit-tools/zoew/qa-lab/`. Save with `bash $Q/savekit.sh`, then `bash $S/labwf/backup.sh "<Khmer message>"` (pushes at once, no help option) |
 
 ## 3. What remains, in this order

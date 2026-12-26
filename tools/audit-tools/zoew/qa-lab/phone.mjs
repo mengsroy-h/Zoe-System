@@ -24,7 +24,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 export const TERMS = termsSeed(ROOT);
 
 // ── the web: https://localhost (inside the APK), the site of ZoeW and the font service, each on its own real name with real CORS ──
-export const web = { calls: [], down: false, delay: 0, feed: null, handlers: {}, license: null, port: 0, server: null, google: null };
+export const web = { calls: [], down: false, delay: 0, feed: null, handlers: {}, license: null, licence: '', port: 0, server: null, google: null };
 export async function startWeb() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zoe-phone-')); const key = path.join(dir, 'k.pem'); const cert = path.join(dir, 'c.pem');
     cp.execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,DNS:' + WEB, '-keyout', key, '-out', cert], { stdio: 'ignore' });
@@ -40,7 +40,7 @@ export async function startWeb() {
             if (u.pathname === '/announcements.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' }); res.end(web.feed ? JSON.stringify({ items: web.feed }) : fs.readFileSync(path.join(DIST, 'announcements.json'))); return; }
             const o = new URL(world.origin); const headers = { ...req.headers, host: o.host }; const p = http.request({ host: o.hostname, port: o.port, method: req.method, path: req.url, headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }); p.on('error', () => req.socket.destroy()); p.end(body); return;
         }
-        if (u.pathname === '/license-verify.js' && !web.license) { res.writeHead(200, { 'Content-Type': 'text/javascript' }); res.end(LICENSE_STUB); return; }
+        if (u.pathname === '/license-verify.js' && !web.license) { res.writeHead(200, { 'Content-Type': 'text/javascript' }); res.end(LICENSE_STUB + (web.licence ? '\nwindow.ZoeLicense.activationKeyString = () => ' + JSON.stringify(web.licence) + ';' : '')); return; }
         let f = path.join(DIST, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)); if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { if (path.extname(f)) { res.writeHead(404); res.end(); return; } f = path.join(DIST, 'index.html'); }
         res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'text/plain', 'Cache-Control': 'no-cache' }); res.end(fs.readFileSync(f));
     });

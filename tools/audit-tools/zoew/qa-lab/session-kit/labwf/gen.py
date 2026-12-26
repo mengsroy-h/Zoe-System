@@ -60,6 +60,9 @@ jobs:
       - name: axe
         if: contains(fromJSON('["axeall","a11y","contrast","contrastbar","lightlook"]'), matrix.lab)
         run: npm install --prefix /tmp/axe --no-audit --no-fund --ignore-scripts axe-core@4.14.1 && ls -la /tmp/axe/node_modules/axe-core/axe.min.js
+      - name: the App's own fonts
+        if: matrix.lab == 'vt'
+        run: bash tools/actions-runners/prepare-audit-cache.sh fonts
       - name: LAB
         env: { LAB_AXE: /tmp/axe/node_modules/axe-core/axe.min.js, LAB_OUT: /tmp/out, LAB_COV: "${{ matrix.engine == 'chromium' && '/tmp/cov' || '' }}", LAB_DIST: lab-dist, LAB_TAG: new, LAB_ENGINE: '${{ matrix.engine }}', LAB: '${{ matrix.lab }}', SET: '${{ matrix.set }}' }
         run: |

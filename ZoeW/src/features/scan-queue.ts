@@ -4,7 +4,7 @@ import { captureClockOperation, getServerNow } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { sessionUserActionAllowed } from '../core/session-verification';
 import { shopScope, sameShop } from '../core/shop-scope';
-import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
+import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
 import { SCAN_QUEUE_KEY } from '../core/storage-keys';
 import { latinDigits, normalizeStoredPhone } from '../core/text';
 import { getZoneDateKey } from '../core/timezone';
@@ -92,6 +92,7 @@ let lookupsRunning = 0;
 let pumpTimer: ReturnType<typeof setTimeout> | null = null;
 let importRun: object | null = null;
 let pinAsked = false;
+let queueUnsaved = false;
 const filledRows = new Map<string, QueueEntry>();
 
 function liveOwner(): QueueOwner {
@@ -131,8 +132,10 @@ function persistScanQueue() {
     const otherTabs = storedCodes(o).filter((code) => !mine.has(code.toUpperCase()) && !savedKeys.has(code.toUpperCase()));
     const codes = [...entries.map((e) => e.code), ...otherTabs];
     const queues = codes.length ? [{ shop: o.shop, uid: o.uid, codes }, ...others] : others;
-    safeStoreSet(appLocalStore, SCAN_QUEUE_KEY, JSON.stringify({ v: 2, queues: queues.slice(0, SCAN_QUEUE_OWNERS_MAX) }));
-    savedKeys = mine;
+    const kept = safeStoreSet(appLocalStore, SCAN_QUEUE_KEY, JSON.stringify({ v: 2, queues: queues.slice(0, SCAN_QUEUE_OWNERS_MAX) }));
+    if (kept) savedKeys = mine;
+    else if (!queueUnsaved) showToast('⚠️ ជួរស្កេនមិនបានរក្សាទុកទេ ៖ កុំបិទ App មុនបញ្ចូលរួច — ' + STORAGE_FULL_TEXT);
+    queueUnsaved = !kept;
 }
 
 function publishScanQueue(save = true) {
@@ -209,6 +212,7 @@ export function resetScanQueue() {
     importRun = null;
     lookupsRunning = 0;
     pinAsked = false;
+    queueUnsaved = false;
     scanQueueState.rows = [];
     scanQueueState.importing = false;
     scanQueueState.progress = '';
@@ -219,6 +223,7 @@ function dropUsedEntries() {
     const before = entries.length;
     entries = entries.filter((e) => e.state === 'saving' || !isBarcodeAlreadyUsed(e.code));
     if (entries.length !== before) publishScanQueue();
+    return before - entries.length;
 }
 
 function findEntry(code): QueueEntry | null {
@@ -527,7 +532,7 @@ export async function importScanQueue() {
     if (importRun) { showToast('⏳ កំពុងបញ្ចូលរួចហើយ...'); return; }
     if (writeLocked()) return;
     adoptOwner();
-    dropUsedEntries();
+    let existing = dropUsedEntries();
     const source = currentScanSource();
     const stale = entries.filter((e) => e.state === 'found' && e.src !== source);
     if (stale.length) {
@@ -540,7 +545,7 @@ export async function importScanQueue() {
     }
     const queue = rowsToImport();
     if (!queue.length) {
-        if (!stale.length) showToast('ℹ️ គ្មានកញ្ចប់ដែលរកឃើញត្រូវបញ្ចូលទេ');
+        if (!stale.length) showToast(existing ? 'ℹ️ មានរួច ' + existing : 'ℹ️ គ្មានកញ្ចប់ដែលរកឃើញត្រូវបញ្ចូលទេ');
         return;
     }
     if ((navigator.onLine as boolean) === false) {
@@ -566,7 +571,6 @@ export async function importScanQueue() {
     progress();
     publishScanQueue(false);
     let saved = 0;
-    let existing = 0;
     let taken = 0;
     let pending = 0;
     let failed = 0;
@@ -785,7 +789,7 @@ export async function importScanQueue() {
     if (taken) parts.push('♻️ ស្ទួន ' + taken);
     if (pending) parts.push('⏳ កំពុងរក្សាទុក ' + pending);
     if (failed) parts.push('⚠️ បរាជ័យ ' + failed);
-    if (notTried) parts.push('⏸️ មិនទាន់បញ្ចូល ' + notTried + ' (បណ្ដាញមិនឆ្លើយ ➜ ឈប់)');
+    if (notTried) parts.push('⏸️ មិនទាន់បញ្ចូល ' + notTried + (refusal ? '' : ' (បណ្ដាញមិនឆ្លើយ ➜ ឈប់)'));
     const missing = entries.filter((e) => e.state === 'missing' || e.state === 'failed').length;
     if (missing) parts.push('⚠️ រកមិនឃើញ ' + missing + ' (នៅក្នុងជួរ)');
     showToast(parts.join(' · ') + (refusal ? ' — ' + refusal : ''));

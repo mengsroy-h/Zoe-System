@@ -10,7 +10,7 @@ import { firebaseState, lookupState, securityState, uiState } from '../core/stat
 import { cleanupClockIsTrustworthy, getServerNow, serverClockIsTrustworthy } from '../core/clock';
 import { elapsedSince } from '../core/elapsed';
 import { getZoneDateKey } from '../core/timezone';
-import { appLocalStore, appSessionStore, safeStoreGet } from '../core/storage';
+import { appLocalStore, appSessionStore, safeStoreGet, storeHasRoom } from '../core/storage';
 import { DB_LISTENER_KEYS, ztoExpectedTexts, ztoMismatchTexts, ztoTextWithCodePoints } from '../core/text';
 import { ZTO_TEST_TIMEOUT_MS } from './auto-lookup';
 import { lookupApiIsPalm, lookupApiIsZto, safeLookupReason } from './customer-table-prefetch';
@@ -270,7 +270,7 @@ export function healthStorageWritable(store) {
 
 export function healthStorageRow() {
     const parts = [];
-    if (!healthStorageWritable(appLocalStore)) parts.push('localStorage');
+    if (!healthStorageWritable(appLocalStore) || !storeHasRoom(appLocalStore)) parts.push('localStorage');
     if (!healthStorageWritable(appSessionStore)) parts.push('sessionStorage');
     return parts.length
         ? healthRow('bad', 'ការផ្ទុកក្នុងឧបករណ៍', parts.join(' និង ') + ' អាន/សរសេរមិនបាន — សូមពិនិត្យទំហំទំនេរ និងការអនុញ្ញាតផ្ទុករបស់ Browser')

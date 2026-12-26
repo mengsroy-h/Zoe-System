@@ -2724,6 +2724,9 @@
     "tools/audit-tools/zoew/tests/app-shell-state.test.tsx": {
       "policy": "zoew-self-verification"
     },
+    "tools/audit-tools/zoew/tests/storage-full-messages.test.ts": {
+      "policy": "zoew-self-verification"
+    },
     "tools/audit-tools/zoew/tests/supabase-purged-row-view.test.ts": {
       "policy": "zoew-self-verification"
     },

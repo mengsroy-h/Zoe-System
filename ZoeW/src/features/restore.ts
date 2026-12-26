@@ -4,7 +4,7 @@ import { rowOperationActive } from '../services/row-operation-lock';
 import type { DeletedParcelRow, ParcelRow } from '../domain/parcel';
 import type { BackendFinalization } from '../services/backend-types';
 import { modalIsOpen, setModalDisplay } from '../core/modals';
-import { appLocalStore, safeStoreGet, safeStoreSet } from '../core/storage';
+import { STORAGE_FULL_TEXT, appLocalStore, safeStoreGet, safeStoreSet, storageRefused } from '../core/storage';
 import { liveShopScope, shopScope } from '../core/shop-scope';
 import { dataState, firebaseState, uiState } from '../core/state';
 import { captureClockOperation, cleanupClockIsTrustworthy, getServerNow, getServerClockBounds } from '../core/clock';
@@ -948,7 +948,7 @@ export async function executeRestoreItem() {
         if (alreadyRestored) {
             showToast("⚠️ ទិន្នន័យនេះត្រូវបានស្តារ ឬលុបចោលរួចហើយពី device ផ្សេង! ស្ថានភាពត្រូវបានធ្វើបច្ចុប្បន្នភាពវិញ។");
         } else {
-            showToast("❌ ស្តារទិន្នន័យបរាជ័យ! ទិន្នន័យនៅរក្សាទុកដោយសុវត្ថិភាព ហើយអាចសាកល្បងម្តងទៀតបាន។\n\nមូលហេតុ: " + (error && error.message ? error.message : error));
+            showToast("❌ ស្តារទិន្នន័យបរាជ័យ! ទិន្នន័យនៅរក្សាទុកដោយសុវត្ថិភាព ហើយអាចសាកល្បងម្តងទៀតបាន។\n\nមូលហេតុ: " + (storageRefused(error) ? STORAGE_FULL_TEXT : error && error.message ? error.message : error));
         }
         refreshCurrentHistoryView();
     } finally {

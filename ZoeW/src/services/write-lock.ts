@@ -1,3 +1,4 @@
+import { STORAGE_FULL_TEXT, appLocalStore, storeHasRoom } from '../core/storage';
 import { showToast } from '../ui/toast';
 import { connectionFlowSnapshot } from './connection-flow';
 
@@ -30,7 +31,8 @@ export const WRITE_ACTIONS: ReadonlySet<string> = new Set([
 ]);
 
 export function writeLocked(what = '') {
-    if (connectionFlowSnapshot().phase !== 'blocked') return false;
-    showToast('⚠️ ' + what + 'មិនបានធ្វើទេ — ការសរសេរចាស់ក្នុងឧបករណ៍នេះមិនទាន់ផ្ទៀងផ្ទាត់។ សូមពិនិត្យកញ្ចប់ និងចំណូល រួចបើក ☰ ➜ «ឧបករណ៍» ➜ «លុបការសរសេររង់ចាំ» (PIN)។');
+    const blocked = connectionFlowSnapshot().phase === 'blocked';
+    if (!blocked && storeHasRoom(appLocalStore)) return false;
+    showToast('⚠️ ' + what + 'មិនបានធ្វើទេ — ' + (!blocked ? STORAGE_FULL_TEXT : 'ការសរសេរចាស់ក្នុងឧបករណ៍នេះមិនទាន់ផ្ទៀងផ្ទាត់។ សូមពិនិត្យកញ្ចប់ និងចំណូល រួចបើក ☰ ➜ «ឧបករណ៍» ➜ «លុបការសរសេររង់ចាំ» (PIN)។'));
     return true;
 }

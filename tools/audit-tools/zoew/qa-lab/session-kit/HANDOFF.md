@@ -24,29 +24,24 @@ bash <scratch>/hand/tools/audit-tools/zoew/qa-lab/session-kit/bootstrap.sh <abso
 ```
 It rebuilds scripts, worktrees `pr510` · `mt` · `chk` · `mt2`, packages, fonts, Postgres, database emulator, Java 25 and the lab builds. Tried at the hand-over in a fresh clone: ready after about 45 s, all 19 checks of the lab `dropfile` passed from that copy. Read its output all the same. Then check yourself: `git ls-remote origin claude/qa-second-pass main`, the workflow runs of the head, `gh api repos/mengsroy-h/zoe-system/pulls/510`. If `main` is no longer `fbd944f`: merge it into the PR branch, renumber version/cache/`A<n>` after main's, rounds back to 0.
 
-## 2. State on 2026-12-26
+## 2. State on 2026-12-26 (11:25 UTC, second session)
 
 | What | Value |
 |---|---|
-| PR 510 head | **`59ed447`** = A984 (the commit before it, `0290503`, was green in all 4 workflows: Audit 5/5 shards, Android build check, Registration Auth, F03) |
-| CI of `59ed447` | Registration Auth green; Audit `51933451798`, Android build check `51933451777`, F03 `51933493595` were running at the hand-over: **read them first** (≈ 25 min per run) |
+| PR 510 head | **`a65753b2`** = A989 (before it: `b6279dd1` A987–A988, `2256e7b4` A985–A986, `59ed447` A984 = green in all 4 workflows) |
+| CI of `a65753b2` | Registration Auth `51939520145` green · Audit `51939520106` · F03 `51939520100` · Android build check `51939520094` (read them) |
 | Versions | ZoeW `2.50.301` / `zoew-v565` · ZoeKeyGen `2.25.5` / `zoekeygen-v177`. `main` = `fbd944f` (2.50.300 / `zoew-v564`, 2.25.4 / `zoekeygen-v176`), already inside the PR branch |
-| Findings | A858–A984 fixed, each in `docs/HISTORY.md`; **next free id A985** |
+| Findings | A858–A989 fixed, each in `docs/HISTORY.md`; **next free id A990** |
 | Manual steps of the PR | no database rules, no SQL. A977 and A982 change a Function (Netlify + Supabase Edge bundle), deployed automatically at the merge. A961 changes Java ➜ a **new APK** must be installed |
-| Whole diff | 384 files, about +21 400 / −1 700 lines (`git diff origin/main...HEAD`) |
-| Clean rounds | 0 of 2 |
+| Whole diff | 392 files, about +21 700 / −1 700 lines (`git diff origin/main...HEAD`) |
+| Clean rounds | 0 of 2; round 1 on `a65753b2` runs since 11:13 UTC (rows in `$S/rounds/r1-*.txt`) |
 | Lab branch | PR head + `tools/audit-tools/zoew/qa-lab/`. Save with `bash $Q/savekit.sh`, then `bash $S/labwf/backup.sh "<Khmer message>"` (pushes at once, no help option) |
 
 ## 3. What remains, in this order
 
 **3.1 CI of the head.** `gh api "repos/mengsroy-h/zoe-system/actions/runs?branch=claude/qa-second-pass&per_page=6"`; red job: `gh api repos/mengsroy-h/zoe-system/actions/jobs/<id>/logs | grep -aE "● ចប់.*FAIL| × "`. When green, tick the CI line of the PR text (copy the live body, change it, `gh api -X PATCH …/pulls/510 --input <json>`).
 
-**3.2 Measurements still open** (every one is small; a real fault ➜ section 4):
-1. Android copy: `T=900 W=300 LAB_DIST=lab-apk-prod bash $Q/lab1.sh terms LAB_APK=lab-apk-prod LAB_DEVICES=android,android-sm,atab`; the whole `droid` run on the head (`LAB_DIST=lab-apk … LAB_DEVICES=android` — last result 269/0 on the code of A982, `files` step again on A983). Not measured yet: APK installer trip with the app lock on · push after sign-out and with another person signed in · photo input when CAMERA permission is asked first · a Firebase shop on the APK copy.
-2. Database tests alone under a moved clock (`$Q/shifted.sh "<UTC time>" <tag>` without `NOPG=1`, no lab running). All other tests passed under New Year, 28 Feb 2027, 29 Feb 2028 and +430 days.
-3. `upgrade` lab (the published version ➜ this one keeps queue, journals and settings) on the head, three engines. It reads the builds `ZoeW/lab-old` (= `main`: `git worktree add --detach $S/mainwt origin/main`, `bash $Q/build-main.sh`, then copy `lab-main` to `lab-old`) and `ZoeW/lab-dist` (= copy of `lab-new`).
-4. Pictures of every window read by eye on the head (phone, small phone, tablet, PC, dark and light); `cookiehealth` pictures only partly read.
-5. Functions no lab ever ran: `$Q/left-now2.txt` (577). Most are iOS keyboard, native push, installer or recovery code covered by unit tests; the counter loses what ran before a page reload (`watchFunctions()` in `cov.mjs` keeps only the last document) ➜ save before `goto`/`reload` first, then judge the list. No lab presses 🔔 «Refresh ឥឡូវនេះ», ZTO list «show more» (`ZtoSyncMore`), or drives a Service Worker `controllerchange`.
+**3.2 Open measurements: finished** (Android copy on both backends incl. installer with app lock, push for another person, first CAMERA question; moved clock; `upgrade`; all 47 windows read by eye; functions without a lab are covered by unit tests). A container without Chromium runs every browser lab on Actions: `droid`, `terms`, `dropfile`, `fingerlist` and the 14 Vitest files that need a browser are the rows of `round-d.txt`.
 
 **3.3 Final checks on the final head** (no code change after them):
 - `bash $Q/related.sh final fbd944f` (all Vitest files that depend on the PR's source) · `bash $Q/textread.sh final` · `bash $Q/pre2trees.sh "<area checkers>"` · typecheck, lint, `strip-comments.js --check`.
@@ -56,8 +51,8 @@ It rebuilds scripts, worktrees `pr510` · `mt` · `chk` · `mt2`, packages, font
 - (a) the whole diff reread as if it were wrong (money, barcodes, recovery, locks, texts, deletions: `git diff origin/main -- ZoeW/src ZoeW/public ZoeKeyGen | grep '^-'` explained);
 - (b) all 4 workflows green on that head;
 - (c) labs on Actions: `round-n.txt` (185 rows, Safari + Firefox) · `round-c.txt` (182, Chrome) · `round-x.txt` (178 rows added since: Sign stumbles, connect key, sign-in server, page exit, storms, races, second-phone delay, Cookie 🩺). Start: `python3 $S/labwf/gen.py <abs out.yml> $S/labwf/round-n.txt 20`, then `bash $S/labwf/push2.sh <abs out.yml> HEAD`; read with `bash $Q/actsum.sh <run id>` and `bash $Q/labpart.sh <run id> "<file pattern>" 40`. Wait for one round before the next (one push cancels nothing on the PR branch, but the lab branch holds one workflow at a time);
-- (d) local: `droid` and `terms` (Android copy), `dropfile` (Chrome only: `LAB_DEVICES=pc-chrome;pc-1920`, 38/0), the CDP labs `touch pages turn twice bio printcut tapqueue khbatch ptr fingerlist`;
-- (e) money and barcode with **new seeds** on both backends: `P=1 LAB_DIST=lab-new bash $Q/race.sh 16 supabase:<seed> firebase:<seed>` and `P=2 LAB_DIST=lab-new bash $Q/storm.sh 12 firebase:<seed> supabase:<seed>`; `restday` with `LAB_OPS=…` (phone dies at write n) on both.
+- (d) `round-d.txt` (33 rows) on Actions where no Chromium is installed, else local: `droid` and `terms` (Android copy), `dropfile` (Chrome only: `LAB_DEVICES=pc-chrome;pc-1920`, 38/0), the CDP labs `touch pages turn twice bio printcut tapqueue khbatch ptr fingerlist`;
+- (e) money and barcode with **new seeds** on both backends: on Actions `python3 $S/labwf/seeds.py $S/labwf/round-x.txt <out> <add>` gives the same rows with other seeds (round 1: +2000, round 2: +3000); local: `P=1 LAB_DIST=lab-new bash $Q/race.sh 16 supabase:<seed> firebase:<seed>` and `P=2 LAB_DIST=lab-new bash $Q/storm.sh 12 firebase:<seed> supabase:<seed>`; `restday` with `LAB_OPS=…` (phone dies at write n) on both.
 Any fix ➜ count back to 0. Every red row is either an app fault (fix) or explained and repaired in the lab and rerun.
 
 **3.5 Final report to the owner in Khmer** (section 6 lists what it must say), then wait for «Merge».

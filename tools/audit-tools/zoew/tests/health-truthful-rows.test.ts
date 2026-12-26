@@ -85,6 +85,15 @@ it('Sheet Config មិនមែនភស្តុតាងសេវា live', a
     localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/synthetic/exec' }));
     expect((await healthLookupRow()).state).not.toBe('ok');
 });
+it.each([['Cookie', ''], ['Palm', 'palm=1&']])('Server Lookup ទៅមិនដល់ (%s) ➜ ប្រយោគពេញ គ្មានសញ្ញា «—» ទទេនៅចុង ហើយ 💡 នៅប្រាប់អ្វីត្រូវធ្វើ (A987)', async (_mode, palm) => {
+    localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: '/.netlify/functions/zto-order-detail?' + palm + 'barcode={barcode}' }));
+    for (const [message, detail] of [['Failed to fetch', 'ភ្ជាប់ទៅ Server មិនបាន'], ['Load failed', 'ភ្ជាប់ទៅ Server មិនបាន'], ['ENOTFOUND', 'ភ្ជាប់ទៅ Server មិនបាន — ENOTFOUND']]) {
+        vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError(message); }));
+        const row = await healthLookupRow();
+        expect([row.state, row.detail]).toEqual(['bad', detail]);
+        expect(buildHealthAdvice([row]).steps[0]).toContain('ភ្ជាប់ Server Lookup មិនបាន');
+    }
+});
 it('កំណែ Sheet ជាចម្លើយចុងក្រោយ ត្រូវប្រាប់អាយុប្រភព', () => {
     localStorage.setItem('zoew_lookup_api_config', JSON.stringify({ enabled: true, url: 'https://script.google.com/macros/s/synthetic/exec' }));
     lookupState.sheetScriptVersionSeen = 3;

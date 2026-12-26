@@ -294,6 +294,8 @@ export async function showBars(s) {
 }
 export async function tap(s, sel, opt = {}) {
     if (/^#pageTab(Entry|Data)$/.test(sel)) await showBars(s);
+    // nobody types a name, a password and a key within 350 ms of the PIN: on 360 × 640 «Login ZTO» lies where the PIN button was, and the app drops such a second press on purpose
+    if (/lkp-login-form button\[type=submit\]/.test(sel)) await sleep(500);
     const l = s.page.locator(sel).first();
     try { if (s.dev.touch) await l.tap({ timeout: 12000, ...opt }); else await l.click({ timeout: 12000, ...opt }); } catch (e) { throw await whyNot(s, l, e); }
 }

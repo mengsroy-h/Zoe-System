@@ -3,6 +3,8 @@
  * A868 · បញ្ជីក្នុងផ្ទាំង (`.table-responsive`) លើអេក្រង់ទាប ៖ ផ្ទាំងខ្លួនឯងក៏ត្រូវអូសដែរ។ មុនកែ `overscroll-behavior-y: contain` របស់បញ្ជី
  *        ចាប់ម្រាមជាប់ ➜ ជួរចុងក្រោយ និងប៊ូតុង «បិទ» មិនដែលឡើងមកដល់ (Chromium ពិត · ទូរស័ព្ទផ្តេក 800×360 · ទូរស័ព្ទតូច 360×640)។
  *        តេស្តអូសម្រាមពិតតាម CDP លើ component និង CSS ពិត។
+ * A988 · «📷 ស្កេន QR (Setup Link)» ៖ រូបកាមេរ៉ាខ្ពស់ជាងផ្ទាំងលើកុំព្យូទ័រ laptop និងទូរស័ព្ទផ្តេក ➜ ប៊ូតុង «បោះបង់» នៅក្រោមគែម
+ *        (មុនកាមេរ៉ាបើក ផ្ទាំងជាការ៉េខ្មៅពេញ)។ រូបត្រូវចុះក្នុងផ្ទាំងដោយមិនចាំបាច់អូស។
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { chromium, type Browser } from 'playwright-core';
@@ -23,11 +25,24 @@ beforeAll(async () => {
                 import { flushSync } from 'react-dom';
                 import { ViewListModal } from './src/app/components/modals/ViewListModal';
                 import { RecentlyDeletedModal } from './src/app/components/modals/RecentlyDeletedModal';
+                import { ConfigQrScanModal } from './src/app/components/modals/ConfigQrScanModal';
+                import { openModalHelper } from './src/ui/modal';
                 import { dataState, uiState } from './src/core/state';
                 import { openViewListModal } from './src/features/barcode-ops';
                 import { openRecentlyDeletedModal } from './src/features/trash';
                 const day = '2026-12-23';
                 const code = (i, extra) => ({ code: 'SPXKH0277100' + (10000 + i), cod: 5, dod: 1, locker: 'A1', isClosed: false, isDeducted: false, createdAt: Date.now(), time: '09:00:00 (' + day + ')', ...extra });
+                export async function qr(width, height) {
+                    flushSync(() => createRoot(document.getElementById('root')).render(createElement(ConfigQrScanModal)));
+                    flushSync(() => openModalHelper('configQrScanModal'));
+                    if (!width) return;
+                    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+                    const paint = canvas.getContext('2d');
+                    const video = document.getElementById('configQrVideo');
+                    video.srcObject = canvas.captureStream(10);
+                    setInterval(() => { paint.fillStyle = '#' + (Date.now() % 900 + 100); paint.fillRect(0, 0, width, height); }, 60);
+                    await video.play();
+                }
                 export function open(id) {
                     dataState.scanHistory = [{ id: 'L1', phone: '012345678', cod: 150, dod: 30, price: 180, count: 30, isClosed: false, barcodes: Array.from({ length: 30 }, (_, i) => code(i, {})), scanDate: day, createdAt: Date.now() }];
                     dataState.deletedItems = Array.from({ length: 30 }, (_, i) => ({ id: 't' + i, phone: '01' + (5000000 + i), cod: 5, dod: 1, price: 6, count: 1, isClosed: false, trashReason: 'delete', isFromDeletion: true, deletedAt: Date.now() - i * 60000, barcodes: [code(100 + i, { isFromDeletion: true })], scanDate: day, time: '09:00:00 (' + day + ')', createdAt: Date.now() - i * 60000 }));
@@ -88,6 +103,32 @@ for (const [id, width, height] of [['viewListModal', 800, 360], ['recentlyDelete
                 now = await read();
             }
             expect({ listLeft: now.listLeft < 2, closeShown: now.closeShown, pageY: now.pageY }).toEqual({ listLeft: true, closeShown: true, pageY: 0 });
+        } finally { await context.close(); }
+    }, 30000);
+}
+
+for (const [device, width, height] of [['laptop', 1366, 657], ['ទូរស័ព្ទតូច', 360, 640], ['ទូរស័ព្ទផ្តេក', 740, 360], ['ទូរស័ព្ទ', 412, 915]] as const) {
+    it(`⛔ «ស្កេន QR (Setup Link)» ${device} ${width}×${height} ➜ «បោះបង់» និងរូបកាមេរ៉ានៅលើអេក្រង់ដោយមិនអូស`, async () => {
+        const context = await browser.newContext({ viewport: { width, height } });
+        try {
+            for (const [w, h] of [[0, 0], [640, 480], [480, 640]]) {
+                const page = await context.newPage();
+                await page.route('http://127.0.0.1:38138/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>' }));
+                await page.goto('http://127.0.0.1:38138/');
+                await page.addStyleTag({ content: css });
+                await page.addScriptTag({ content: bundle });
+                await page.evaluate(([a, b]) => (window as any).lab.qr(a, b), [w, h]);
+                await page.waitForFunction((want) => { const v = document.getElementById('configQrVideo') as HTMLVideoElement; return !!v && v.clientHeight > 0 && v.videoWidth === want; }, w, { timeout: 8000 });
+                await page.waitForTimeout(350);
+                const seen = await page.evaluate(() => {
+                    const outer = document.querySelector('#configQrScanModal .modal-content')!;
+                    const o = outer.getBoundingClientRect();
+                    const inside = (el: Element) => { const r = el.getBoundingClientRect(); return r.top >= o.top - 1 && r.bottom <= Math.min(o.bottom, innerHeight) + 1; };
+                    return { cancel: inside(outer.querySelector('.btn-cancel')!), picture: inside(document.getElementById('configQrVideo')!), tall: document.getElementById('configQrVideo')!.clientHeight >= 116 };
+                });
+                expect([w, h, seen]).toEqual([w, h, { cancel: true, picture: true, tall: true }]);
+                await page.close();
+            }
         } finally { await context.close(); }
     }, 30000);
 }

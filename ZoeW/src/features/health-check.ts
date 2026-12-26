@@ -464,6 +464,11 @@ export function ztoSignedMismatchText(body) {
 const HEALTH_LOOKUP_PREP_TIMEOUT_MS = 4000;
 const HEALTH_LOOKUP_PREP_TIMEOUT_TEXT = 'ការរៀបចំសោ Lookup លើសពេលកំណត់ — សូមពិនិត្យម្តងទៀត';
 
+function lookupUnreachableText(error) {
+    const reason = safeLookupReason(error && error.message);
+    return 'ភ្ជាប់ទៅ Server មិនបាន' + (reason ? ' — ' + reason : '');
+}
+
 export async function healthLookupRow(verifyPalm = true, signal?: AbortSignal, current = () => !signal?.aborted) {
     const cfg = getLookupApiConfig(false);
     if (!cfg || !cfg.enabled || !cfg.url) {
@@ -549,7 +554,7 @@ export async function healthLookupRow(verifyPalm = true, signal?: AbortSignal, c
         }
         return healthRow(mismatchText ? 'warn' : 'info', 'Lookup អតិថិជន (ZTO)', 'ZTO ធ្លាប់ទទួលយក ' + durationText(acceptedAgeMs) + 'មុន — សុពលភាពឥឡូវមិនទាន់ផ្ទៀងផ្ទាត់ · ' + cookieText);
     } catch (e) {
-        return healthRow('bad', 'Lookup អតិថិជន (ZTO)', 'ភ្ជាប់ទៅ Server មិនបាន — ' + safeLookupReason(e && e.message));
+        return healthRow('bad', 'Lookup អតិថិជន (ZTO)', lookupUnreachableText(e));
     }
 }
 
@@ -610,7 +615,7 @@ async function healthPalmLookupRow(cfg, headers, signal: AbortSignal | undefined
         const status = Number(res && res.status);
         return healthRow('bad', title, 'Server ឆ្លើយ HTTP ' + (Number.isFinite(status) ? status : 'មិនស្គាល់'));
     } catch (e) {
-        return healthRow('bad', title, 'ភ្ជាប់ទៅ Server មិនបាន — ' + safeLookupReason(e && e.message));
+        return healthRow('bad', title, lookupUnreachableText(e));
     }
 }
 

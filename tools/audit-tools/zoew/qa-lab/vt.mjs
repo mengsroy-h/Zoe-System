@@ -1,0 +1,9 @@
+// Temporary QA lab: Vitest files that need a real browser, run on Actions. LAB_FILES=<name;name> · LAB_OLD=<path;path> puts these source files back to origin/main or to LAB_REF first (the test must then fail). Never merged.
+import cp from 'node:child_process'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..'); const { chromium } = createRequire(path.join(REPO, 'ZoeW/package.json'))('playwright-core');
+const old = (process.env.LAB_OLD || '').split(';').filter(Boolean); if (old.length) { cp.execSync('git fetch -q --depth 1 origin ' + (process.env.LAB_REF || 'main'), { cwd: REPO }); for (const f of old) cp.execSync('git checkout -q FETCH_HEAD -- ' + f, { cwd: REPO }); }
+const files = (process.env.LAB_FILES || '').split(';').filter(Boolean).map((f) => '../tools/audit-tools/zoew/tests/' + f);
+const r = cp.spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--config', '../tools/audit-tools/zoew/vitest.config.mts', ...files], { cwd: path.join(REPO, 'ZoeW'), encoding: 'utf8', maxBuffer: 1e9, env: { ...process.env, ZOEW_TEST_BROWSER: chromium.executablePath() } });
+const out = ((r.stdout || '') + (r.stderr || '')).replace(/\u001b\[[0-9;]*m/g, ''); const n = (re) => Number((re.exec(out) || [])[1] || 0); const p = n(/Tests\s.*?(\d+) passed/), f = n(/Tests\s.*?(\d+) failed/);
+console.log(out.split('\n').filter((l) => / × | ✓ |AssertionError|^\s*[-+] |Error:|Tests |Test Files/.test(l)).slice(0, 80).join('\n').replaceAll('FAIL', 'fail')); const good = old.length ? f > 0 : !r.status && p > 0; if (!good) console.log('FAIL ' + (old.length ? 'the test does not notice the old code' : 'vitest exit ' + r.status));
+console.log('TOTAL vt pass=' + (old.length ? f : p) + ' fail=' + (good ? 0 : 1) + (old.length ? ' (old code: failing is right)' : '')); process.exit(good ? 0 : 1);

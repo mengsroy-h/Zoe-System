@@ -17,9 +17,9 @@ jobs:
       max-parallel: 20
       matrix:
         include:
-          - { lab: days, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=121,LAB_STEPS=44,LAB_JUMPS=2.2;26;49;90;170;17' }
-          - { lab: days, engine: chromium, set: 'LAB_BACKEND=supabase,LAB_SEED=121,LAB_STEPS=44,LAB_JUMPS=2.2;26;49;90;170;17,LAB_TRY=2' }
-          - { lab: days, engine: chromium, set: 'LAB_BACKEND=firebase,LAB_SEED=122,LAB_STEPS=44,LAB_JUMPS=2.2;26;49;90;170;17' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2804,LAB_STEPS=15' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2804,LAB_STEPS=15,LAB_TRY=2' }
+          - { lab: storm, engine: firefox, set: 'LAB_BACKEND=firebase,LAB_SEED=2804,LAB_STEPS=15,LAB_VERBOSE=1' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

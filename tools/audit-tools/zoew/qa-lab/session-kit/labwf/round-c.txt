@@ -110,7 +110,8 @@ bell chromium LAB_DEVICES=pc-chrome;android
 live chromium LAB_BACKEND=supabase
 live chromium LAB_BACKEND=firebase
 slow chromium LAB_BACKEND=supabase
-slow chromium LAB_BACKEND=firebase
+slow chromium LAB_BACKEND=firebase,LAB_ONLY=close;one;price;phone
+slow chromium LAB_BACKEND=firebase,LAB_ONLY=delete;restore;purge;remove
 slow chromium LAB_BACKEND=supabase,LAB_RTT=300
 saves chromium LAB_BACKEND=supabase
 saves chromium LAB_BACKEND=firebase

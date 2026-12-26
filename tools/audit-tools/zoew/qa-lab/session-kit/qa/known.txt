@@ -1,10 +1,1 @@
-midtap firefox LAB_DEV=pc-firefox · NO TOTAL
-LAB_PART=1/2 · TOTAL pages android
-scanQueueModal «✕» twice
-shiftios webkit OLD=1,LAB_DEV=iphone;ipad;pc-safari · TOTAL shiftios runs=54 fail=1 in 73
-iphone [50➜50] at 80 add 1: same rows 2/3 moved 82px
-days chromium LAB_BACKEND=supabase,LAB_SEED=121,LAB_STEPS=44
-["KH-82922100017","where","history","want trash"]
-storm firefox LAB_BACKEND=firebase,LAB_SEED=2804,LAB_STEPS=15
-#13 more parcels: the books fit :: [["unknown code","77131200400012"]
-#13 more parcels: the screen of pc-firefox shows the same
+ZZZ-nothing-known

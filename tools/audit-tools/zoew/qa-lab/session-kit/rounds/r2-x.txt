@@ -111,8 +111,6 @@ closetwo webkit LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=reopen~c
 closetwo firefox LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=close~cut~at~the~count;close~cut~at~the~list
 closetwo firefox LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=close:~answer~lost;reopen~cut~at~the~count
 closetwo firefox LAB_BACKEND=supabase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=reopen~cut~at~the~list;reopen:~answer~lost
-pricecut webkit LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200
-pricecut firefox LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200
 slow webkit LAB_BACKEND=firebase,LAB_DEV=iphone,LAB_RTT=500
 slow firefox LAB_BACKEND=supabase,LAB_DEV=pc-firefox,LAB_RTT=500
 storm webkit LAB_BACKEND=supabase,LAB_SEED=3901,LAB_STEPS=15
@@ -176,3 +174,11 @@ pricecut webkit LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200,LAB_
 pricecut firefox LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200,LAB_ONLY=settle~cut
 pricecut webkit LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_WAIT=200,LAB_ONLY=settle~lost
 pricecut firefox LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_WAIT=200,LAB_ONLY=settle~lost
+closetwo chromium LAB_BACKEND=supabase,LAB_ONLY=close~cut~at~the~money
+closetwo chromium LAB_BACKEND=supabase,LAB_ONLY=reopen~cut~at~the~money
+closetwo chromium LAB_BACKEND=firebase,LAB_ONLY=close~cut~at~the~money
+closetwo chromium LAB_BACKEND=firebase,LAB_ONLY=reopen~cut~at~the~money
+closetwo webkit LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=close~cut~at~the~money
+closetwo webkit LAB_BACKEND=supabase,LAB_PAIR=iphone;pc-safari,LAB_ONLY=reopen~cut~at~the~money
+closetwo firefox LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=close~cut~at~the~money
+closetwo firefox LAB_BACKEND=firebase,LAB_PAIR=pc-firefox;pc-firefox,LAB_ONLY=reopen~cut~at~the~money
